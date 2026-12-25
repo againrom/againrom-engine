@@ -78,6 +78,7 @@
 "load.failure.other_game" = "This save belongs to the other game"
 "load.failure.newer" = "This save was made by a newer version of the game"
 "load.failure.refused" = "This save cannot be opened"
+"load.failure.gone" = "The file is no longer in the save folder"
 
 # Campaign ending, Hall of Fame and credits.
 "mission.abandon" = "Abandon mission"

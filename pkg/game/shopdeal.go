@@ -89,7 +89,7 @@ func (d *shopDeal[T, S]) shelf(r shopRules[T, S], shelf S) []T {
 
 // shownIndex lists the entries of shelf in shown order as indexes into the
 // stored entries. Under keepEmptied an entry with no units keeps its place as
-// an empty cell (R2-ENGINE-5740).
+// an empty cell (SHOP-463, R2-ENGINE-5740).
 func (d *shopDeal[T, S]) shownIndex(r shopRules[T, S], shelf S) []int {
 	items := d.shelves[shelf]
 	var order []int

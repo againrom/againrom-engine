@@ -15,7 +15,52 @@ import (
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/savename"
 	"againrom/pkg/ui"
+	"againrom/pkg/words"
 )
+
+// A save deleted or spoilt while the Load page lists it leaves the mission
+// whole, and the page says why (SAV-2113).
+func TestLoadOfAGoneOrSpoiltSaveKeepsTheMission(t *testing.T) {
+	for reason, spoil := range map[string]func(string) error{
+		"load.failure.gone":    os.Remove,
+		"load.failure.damaged": func(path string) error { return os.Truncate(path, 64) },
+	} {
+		f := currentPoolFixtureFront(t, 91, 92)
+		store := SaveStore{Dir: t.TempDir()}
+		app := f.App("a save that goes")
+		app.SetSaveSeams(f.SaveSeams(store, OriginalStore{}, nil))
+		if err := app.OpenMission(f.MissionOpener(10)); err != nil {
+			t.Fatal(err)
+		}
+		if err := app.HeadlessKey("escape"); err != nil {
+			t.Fatal(err)
+		}
+		if err := app.HeadlessGameMenuAction("save"); err != nil {
+			t.Fatal(err)
+		}
+		rows := f.saveRows(store, OriginalStore{}, true)
+		if len(rows) != 1 {
+			t.Fatalf("saved rows %v: %s", rows, app.HeadlessMessage())
+		}
+		if err := headlessOpenLoad(app); err != nil {
+			t.Fatal(err)
+		}
+		live, town, hash := f.live, f.Town, f.live.world.Hash()
+		file, _ := localOriginalSaveName(rows[0].Name)
+		if err := spoil(filepath.Join(store.Dir, file)); err != nil {
+			t.Fatal(err)
+		}
+		if err := app.HeadlessActivate(rows[0].Label); err != nil {
+			t.Fatal(err)
+		}
+		if want := file + ": " + words.For("").Text(reason); app.Screen() != ui.ScreenLoad || app.HeadlessMessage() != want {
+			t.Errorf("%s: screen %s says %q, want %q", reason, app.Screen(), app.HeadlessMessage(), want)
+		}
+		if f.live != live || f.Town != town || f.live.world.Hash() != hash {
+			t.Errorf("%s: the refused load changed the mission", reason)
+		}
+	}
+}
 
 // labelledSave is a synthetic whole save whose label region holds label.
 func labelledSave(mission uint32, label string) []byte {

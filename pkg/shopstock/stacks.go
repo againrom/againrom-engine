@@ -1,13 +1,16 @@
 package shopstock
 
-// StackKind is a row of the stack table: a potion's, a scroll row's, or any
-// other kept unit's that stacks.
+// StackKind is a row of the stack table: a potion's, a scroll row's, any
+// other kept unit's that stacks, or plain arms' by shape.
 type StackKind uint8
 
 const (
 	PotionStack StackKind = iota
 	ScrollStack
 	UnitStack
+	ArmsShape0
+	ArmsShape1
+	ArmsShape2
 )
 
 // StackRow is the quantity range Least..Least+Span-1 a stack is drawn in, on
@@ -21,12 +24,15 @@ type StackRow struct {
 // stackTable is the one stack table of both games' shops: each potion at
 // 51..100 per pick (SHOP-GEN-005, R2-ENGINE-265), a scroll row at 51..100
 // drawn once (owner, DIV-4870), any other stacking unit at 1..Bound+1 per
-// pick (R2-ENGINE-941). The first game stocks only the potion and scroll
-// rows.
+// pick (R2-ENGINE-941), first-game plain arms at up to 8, 4 or 2 (SHOP-468).
+// The first game stocks no UnitStack.
 var stackTable = [...]StackRow{
 	PotionStack: {Least: 51, Span: 50},
 	ScrollStack: {Least: 51, Span: 50, Once: true},
 	UnitStack:   {Least: 1, Span: 1, Bounded: true},
+	ArmsShape0:  {Least: 1, Span: 8},
+	ArmsShape1:  {Least: 1, Span: 4},
+	ArmsShape2:  {Least: 1, Span: 2},
 }
 
 // Row is k's row of the stack table.

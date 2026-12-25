@@ -2,15 +2,17 @@ package game
 
 import (
 	"errors"
+	"io/fs"
 
 	"againrom/pkg/ui"
 )
 
-// errDamagedSave and errNewerSave are what a saveFault marks: contents that
-// cannot be read, and contents only a newer build writes.
+// errDamagedSave, errNewerSave and errGoneSave are what a saveFault marks:
+// contents that cannot be read, contents only a newer build writes, no file.
 var (
 	errDamagedSave = errors.New("the save is damaged")
 	errNewerSave   = errors.New("the save is from a newer build")
+	errGoneSave    = errors.New("the save is gone")
 )
 
 // saveFault is err marked with its kind; its text is err's alone.
@@ -37,6 +39,8 @@ func saveFileError(file string, err error) error {
 		reason = ui.SaveFileNewer
 	case errors.Is(err, errDamagedSave):
 		reason = ui.SaveFileDamaged
+	case errors.Is(err, errGoneSave):
+		reason = ui.SaveFileGone
 	}
 	return &ui.SaveFileError{File: file, Reason: reason, Err: err}
 }
@@ -45,6 +49,9 @@ func saveFileError(file string, err error) error {
 // and its reason, also one that comes only when the map opens.
 func (f *FrontEnd) loadSaveFile(file string, read func(string) ([]byte, error)) (ui.MapOpener, bool, error) {
 	b, err := read(file)
+	if errors.Is(err, fs.ErrNotExist) {
+		err = &saveFault{errGoneSave, err}
+	}
 	if err != nil {
 		return nil, false, saveFileError(file, err)
 	}

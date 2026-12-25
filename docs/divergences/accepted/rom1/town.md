@@ -1,0 +1,7 @@
+# Divergences: town
+
+State: accepted, open to change. Game: first game. Row format: `docs/divergences/README.md`.
+
+| ID | Subsystem | Owner directive | ROM1 behaviour (claims) | Implemented behaviour | Type | Reason | Revisit condition | Status |
+|---|---|---|---|---|---|---|---|---|
+| DIV-7398 | town shop / the place of a ware you take the last piece of, and the numbers behind the counts of plain arms, first game | - | `SHOP-463` (High): in the Shop of a map a ware at count 0 keeps its place as an empty cell until the visit ends. That the town's shop does the same is an inference: the shelf's take slot is the same (`SHOP-229`). `SHOP-468` (High): the counts of plain arms by shape are drawn after the draw and the sort of their shelf; that they come from the generator of the draws is an inference | The Shop of a map keeps the empty place. The town's shop closes the gap when the last piece leaves, because each entry of its shelf stands for an object of the town's save. The counts by shape are drawn on a generator of their own, seeded from the shop, so the draws after them are not those of the original | FIDELITY-DEBT | An empty place in the town only keeps the other wares from moving; it needs an entry without a saved object. The numbers of the shop's stream stay as they were for every seed | The town's save can hold an entry without an object, or the shop's draws are compared number by number with the original | ACCEPTED |

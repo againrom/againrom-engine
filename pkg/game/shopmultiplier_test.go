@@ -22,9 +22,10 @@ func shopIsPotion(item ShopItem) bool {
 }
 
 // assertShopRolledTimes checks got against base, the same shop and seed
-// generated with one roll: the first three shelves hold n times the drawn
-// units, the books shelf n times the random picks, the first roll is kept
-// whole, and the further units are new draws rather than larger stacks.
+// generated with one roll: the plain shelves hold more, at most n times a
+// kind's most (SHOP-468), Magic Items n times the drawn units, the books shelf
+// n times the random picks; the first roll is kept whole, and the further
+// units are new draws.
 func assertShopRolledTimes(t *testing.T, base, got *Shop, n int64) {
 	t.Helper()
 	if n == 1 {
@@ -74,6 +75,21 @@ func assertShopRolledTimes(t *testing.T, base, got *Shop, n int64) {
 			continue
 		}
 		if len(b) == 0 {
+			continue
+		}
+		if slices.Contains(plainArmsShelves[:], shelf) {
+			for _, item := range g {
+				most := int64(1)
+				if c := item.Code.C(); c < len(plainArmsStacks) {
+					most = int64(plainArmsStacks[c].Row().Span)
+				}
+				if int64(item.Count) > n*most {
+					t.Fatalf("shelf %s holds %d of %#x over %d rolls, want at most %d a roll", shelf, item.Count, item.Code, n, most)
+				}
+			}
+			if shopShelfUnits(g) <= shopShelfUnits(b) {
+				t.Fatalf("shelf %s gained nothing over %d further rolls", shelf, n-1)
+			}
 			continue
 		}
 		if shopShelfUnits(g) != n*shopShelfUnits(b) {

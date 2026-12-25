@@ -184,6 +184,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A computer's mage no longer casts again and again at a unit that entered a shop on the map: he takes another target. A spell already begun still reaches that unit, a weapon's spell now too, as in the original. In a network game all players need this version.
 - [BASE] An order given in the pause is kept by every save, the quick and the automatic ones too: after the load the units carry it out when the pause ends. Before, it was lost.
 - [BASE] The Load and Save pages show the reason of a refusal in plain letters in the Russian games too, and a long one stands whole above the buttons. Before, it was question marks, or its second line lay on the buttons or the frame.
+- [ROM1] In the shop on a map a ware that is sold out leaves an empty place on the shelf, as in the original. Before, the other wares moved up under your pointer.
+- [ROM1] A shop has few pieces of each plain weapon and armour, as in the original: up to 8 of the most common make, fewer of the better ones. Before, a shop with a small choice had dozens of the same thing.
+- [BASE] When the save you choose on the Load page has been deleted in the meantime, the page says that the file is no longer there. Your mission goes on as before.
 
 ### For map makers and modders
 

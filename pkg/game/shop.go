@@ -116,10 +116,8 @@ const ShopTablePlaces = 5
 // ShopItem is one element: a code, what one unit of it costs, and how many units
 // the element holds.
 //
-// A GENERATED ELEMENT ALWAYS HOLDS ONE UNIT. SHOP-DUP-028 establishes the
-// generator appends with a plain Add and nothing dedups, so two draws of one
-// candidate are two elements rather than one at count 2. A count above 1 arrives
-// only from the player's own pack.
+// Equal draws share one element; plain arms then take a count by shape
+// (SHOP-468).
 type ShopItem = shopitem.Item
 
 func shopItemFromInstance(item sim.ItemInstance, count int32) ShopItem {
@@ -615,7 +613,7 @@ func (s *Shop) rules() shopRules[ShopItem, ShopShelf] {
 	p := s.profile()
 	return shopRules[ShopItem, ShopShelf]{
 		places:      ShopTablePlaces,
-		keepEmptied: p.keepEmptied, fallback: p.fallback,
+		keepEmptied: p.keepEmptied || s.placed, fallback: p.fallback,
 		count:     func(i ShopItem) int64 { return int64(i.Count) },
 		price:     func(i ShopItem) int64 { return int64(i.Price) },
 		withCount: func(i ShopItem, n int64) ShopItem { i.Count = int32(n); return i },

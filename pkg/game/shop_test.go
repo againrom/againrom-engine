@@ -112,6 +112,15 @@ func shopTable() *mapload.Table {
 	}
 }
 
+// plentiful gives every plain ware on s's shelves fifty pieces.
+func plentiful(s *Shop) {
+	for _, k := range plainArmsShelves {
+		for i := range s.shelves[k] {
+			s.shelves[k][i].Count = 50
+		}
+	}
+}
+
 // AC-3: one seed gives one assortment, two seeds give two, and a second
 // generation replaces the shelves rather than appending to them.
 func TestShopGenerationIsSeededAndClearsBeforeItFills(t *testing.T) {
@@ -127,47 +136,54 @@ func TestShopGenerationIsSeededAndClearsBeforeItFills(t *testing.T) {
 
 	c := NewShop(1000)
 	c.Generate(table, 8)
-	if reflect.DeepEqual(a.Shelf(ShelfWeapons), c.Shelf(ShelfWeapons)) {
-		t.Error("two seeds gave the same weapon shelf")
+	if reflect.DeepEqual(a.shelves, c.shelves) {
+		t.Error("two seeds gave the same shelves")
 	}
 
-	// THE DRAW COUNT IS IN UNITS, NOT IN ELEMENTS, since `DIV-322`. A shelf
-	// folds its repeats, so the number of elements depends on how many
-	// distinct code+price pairs the pool happened to yield; what the
-	// generator promises is that it drew shopShelfDraws[shelf] times, and
-	// that is the sum of the counts.
-	want := [numShopShelves]int{100, 100, 20}
+	// The plain shelves give each drawn kind 1..8 pieces at shape 0
+	// (SHOP-468); the magic shelf holds its 20 draws.
 	for _, gen := range []int{1, 2} {
 		for shelf := ShopShelf(0); shelf < numShopShelves; shelf++ {
 			var units int
 			for _, item := range a.Shelf(shelf) {
 				units += int(item.Count)
 			}
-			if units != want[shelf] {
-				t.Errorf("generation %d: shelf %v holds %d units, want %d", gen, shelf, units, want[shelf])
-			}
-			if len(a.Shelf(shelf)) > units {
-				t.Errorf("generation %d: shelf %v holds %d elements over %d units",
-					gen, shelf, len(a.Shelf(shelf)), units)
+			cells := len(a.Shelf(shelf))
+			if shelf == ShelfMagic && units != 20 || shelf != ShelfMagic && (units < cells || units > 8*cells) || cells == 0 {
+				t.Errorf("generation %d: shelf %v holds %d units in %d cells", gen, shelf, units, cells)
 			}
 		}
 		a.Generate(table, 7)
 	}
 
-	// Every drawn element carries the row's own price and at least one unit,
-	// and the shelf really did fold: this fixture's weapon pool is far
-	// narrower than the 100 draws, so a shelf of 100 elements would mean
-	// shopStackShelf never ran.
+	// The pool holds two weapons, so a hundred draws fold into two cells.
 	weapons := a.Shelf(ShelfWeapons)
-	var units int
 	for _, item := range weapons {
 		if item.Count < 1 || item.Price != 40 {
 			t.Fatalf("drawn weapon = %+v, want at least one unit at price 40", item)
 		}
-		units += int(item.Count)
 	}
-	if len(weapons) >= units {
-		t.Fatalf("the weapon shelf holds %d elements over %d units, want repeats folded", len(weapons), units)
+	if len(weapons) != 2 {
+		t.Fatalf("the weapon shelf holds %d cells, want the two weapons there are", len(weapons))
+	}
+}
+
+// Plain arms of shape 0, 1 and 2 come in at most 8, 4 and 2 pieces, a later
+// shape in one (SHOP-468).
+func TestPlainArmsTakeACountByTheirShape(t *testing.T) {
+	table := shopTable()
+	table.Weapons = shopCollection{{}, {name: "axe", price: 40, masks: [data.ShopShapes]uint16{1, 1, 1, 1}}}
+	low, high := [4]int32{99, 99, 99, 99}, [4]int32{}
+	for seed := range int64(200) {
+		s := NewShop(1000)
+		s.Generate(table, seed)
+		for _, item := range s.Shelf(ShelfWeapons) {
+			c := item.Code.C()
+			low[c], high[c] = min(low[c], item.Count), max(high[c], item.Count)
+		}
+	}
+	if low != [4]int32{1, 1, 1, 1} || high != [4]int32{8, 4, 2, 1} {
+		t.Fatalf("pieces by shape: from %v to %v, want from 1 to 8, 4, 2 and 1", low, high)
 	}
 }
 
@@ -237,6 +253,7 @@ func shelfUnits(s *Shop, shelf ShopShelf) int {
 func TestTheTableHoldsFivePlacesAndStampsEachSide(t *testing.T) {
 	s := NewShop(1000)
 	s.Generate(shopTable(), 3)
+	plentiful(s)
 	before := shelfUnits(s, ShelfWeapons)
 
 	if !s.TakeFromShelf(ShelfWeapons, 0, 1) {

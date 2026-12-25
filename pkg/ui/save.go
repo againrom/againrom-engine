@@ -45,6 +45,7 @@ const (
 	SaveFileDamaged
 	SaveFileOtherGame
 	SaveFileNewer
+	SaveFileGone
 )
 
 // saveFileWords is what the player reads for each reason.
@@ -53,6 +54,7 @@ var saveFileWords = [...]string{
 	SaveFileDamaged:   "load.failure.damaged",
 	SaveFileOtherGame: "load.failure.other_game",
 	SaveFileNewer:     "load.failure.newer",
+	SaveFileGone:      "load.failure.gone",
 }
 
 // SaveFileError is a LOAD seam's refusal of the save in File. Its text is
@@ -914,11 +916,8 @@ func (f *flow) loadPrepared(open MapOpener, town bool) error {
 // WHICH save, or which key asked, then why in the engine's words (1032 return 1).
 // A refusal without words of its own is told by its reason alone.
 //
-// The name is the row the player just chose. It was absent before, and the
-// reason alone is not enough on a list of thirty rows named by date: a player
-// who pressed the wrong row reads a sentence about a save and cannot tell which
-// one it is about. The line is clipped to pickerCols by the draw, which now
-// marks the cut.
+// The name is the row the player just chose: a player who pressed the wrong
+// row sees which. The draw clips the line to pickerCols and marks the cut.
 func loadFailure(book words.Book, name string, err error) string {
 	if _, ok := err.(*words.Refusal); ok {
 		return name + ": " + words.Said(book, err)

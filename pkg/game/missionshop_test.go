@@ -140,6 +140,31 @@ func missionShopBuy(s *townScreen) {
 	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlButton, Index: 1})
 }
 
+// A ware another customer bought out leaves its place empty, and nothing can be
+// taken there (SHOP-463).
+func TestMissionShopKeepsThePlaceOfASoldOutWare(t *testing.T) {
+	f := missionShopFront(t, 35)
+	missionShopOpened(t, f)
+	s := f.townUI
+	k := shopShelfForItem(ShopItem{Code: 0xe05}, f.Table)
+	var goods [shopShelfCount][]ShopItem
+	goods[k] = []ShopItem{{Code: 0xe05, Price: 5, Count: 2}, {Code: 0xe03, Price: 9, Count: 1}}
+	stockPage(s, goods)
+	var left Shop
+	left.shelves[k] = goods[k][1:]
+	f.live.world.StockShop(s.visit.building.Structure, left.worldShelves())
+	s.visit.refreshGoods(s)
+
+	shelf := s.deal().Shelf(k)
+	at := slices.IndexFunc(shelf, func(i ShopItem) bool { return i.Code == 0xe05 })
+	if len(shelf) != 2 || at < 0 || shelf[at].Count != 0 || shelf[1-at].Count != 1 {
+		t.Fatalf("the shelf shows %+v, want the sold-out ware's empty place beside the other", shelf)
+	}
+	if !s.ShopScreen().Shelf[at].Emptied || s.deal().TakeFromShelf(k, at, 1) {
+		t.Fatal("the empty place shows or gives a thing")
+	}
+}
+
 // On a session map a Shop use opens the town's Shop page over the map; buy and
 // sell act on the hero's pack and purse; the map's clock stands while the page
 // shows; Escape returns to the map, whose clock runs again, and the

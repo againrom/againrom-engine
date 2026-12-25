@@ -1,6 +1,8 @@
 package game
 
 import (
+	"slices"
+
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
 	"againrom/pkg/random"
@@ -44,14 +46,15 @@ func shopFixedBound(n int) shopstock.Bound {
 // stockProfile is the first game's profile of the shared stock generator for
 // this shop (SHOP-GEN-005, SHOP-POOL-006, SHOP-MAGIC-007). The location is the
 // shop's ceiling. Armour and weapons draw 100 plain units each from their
-// filtered definition-table pools within 100 attempts; Magic Items draws 20
+// filtered definition-table pools within 100 attempts, and each kind drawn
+// then takes a count by its shape (plainArmsCounts); Magic Items draws 20
 // enchanted units from both unfiltered pools within 201 attempts; the books
 // shelf draws 1..8 picks from the books and scrolls, then takes the
 // guaranteed books (DIV-1025) and the potions. Each shelf is stacked and
 // sorted. The mods' stocked items join the armour shelf without a draw
-// (DIV-1862). The stock multiplier (DIV-3960) and each scroll pick's
-// quantity (DIV-4870) draw on own generators. A nil draw source stocks no
-// books shelf.
+// (DIV-1862). The stock multiplier (DIV-3960), each scroll pick's quantity
+// (DIV-4870) and the counts by shape draw on own generators. A nil draw
+// source stocks no books shelf.
 func (s *Shop) stockProfile(t *mapload.Table, r shopDrawSource) shopstock.Profile[shopStockCandidate, ShopItem] {
 	record := *s.records[s.location]
 	ceiling := record[ShelfArmour].Max
@@ -117,6 +120,12 @@ func (s *Shop) stockProfile(t *mapload.Table, r shopDrawSource) shopstock.Profil
 			},
 		})
 	}
+	counts := s.ownRolls()
+	for _, k := range plainArmsShelves {
+		p.Categories[k].Finish = func(items []ShopItem, _ shopstock.Source) []ShopItem {
+			return plainArmsCounts(order(items), 1, counts)
+		}
+	}
 	p.Place = func(stock [][]ShopItem) {
 		policy := firstModStock(s.drawSeed, s.restocks, len(armour))
 		var extra []ShopItem
@@ -131,11 +140,39 @@ func (s *Shop) stockProfile(t *mapload.Table, r shopDrawSource) shopstock.Profil
 	p.Multiplier = shopstock.Multiplier[ShopItem]{
 		Factor: int(s.stockMultiplier),
 		Source: s.ownRolls,
-		Join: func(_ int, list, more []ShopItem) []ShopItem {
+		Join: func(category int, list, more []ShopItem) []ShopItem {
+			if slices.Contains(plainArmsShelves[:], ShopShelf(category)) {
+				more = plainArmsCounts(order(more), s.stockMultiplier-1, counts)
+			}
 			return order(append(list[:len(list):len(list)], more...))
 		},
 	}
 	return p
+}
+
+// plainArmsShelves are the shelves whose goods carry no effect.
+var plainArmsShelves = [...]ShopShelf{ShelfArmour, ShelfWeapons}
+
+// plainArmsStacks are the stack-table rows of plain arms, by the shape the code
+// holds; a later shape has one piece.
+var plainArmsStacks = [...]shopstock.StackKind{shopstock.ArmsShape0, shopstock.ArmsShape1, shopstock.ArmsShape2}
+
+// plainArmsCounts writes over each entry's count, the picks of its kind, a new
+// one by its shape (SHOP-468): one draw a roll, for as many of the rolls as
+// picked the kind at most.
+func plainArmsCounts(items []ShopItem, rolls int32, src shopstock.Source) []ShopItem {
+	for i := range items {
+		picked := min(items[i].Count, rolls)
+		items[i].Count = 0
+		for range picked {
+			n := int32(1)
+			if shape := items[i].Code.C(); shape < len(plainArmsStacks) {
+				n = plainArmsStacks[shape].Draw(src, 0)
+			}
+			items[i].Count += n
+		}
+	}
+	return items
 }
 
 // ownRolls is a fresh generator at the shop's seed apart from the shop

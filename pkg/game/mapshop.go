@@ -236,7 +236,7 @@ func shopChange(id sim.StructureID, stock, page [sim.ShopShelves][]sim.ItemStack
 }
 
 // keepCells puts the goods back to the cells they had in was. A cell whose goods
-// are gone stays as an empty one (R2-ENGINE-5740).
+// are gone stays as an empty one (SHOP-463, R2-ENGINE-5740).
 func (s *Shop) keepCells(was [shopShelfCount][]ShopItem) {
 	for k := range was {
 		var out []ShopItem
@@ -288,9 +288,7 @@ func (v *missionShopVisit) refreshGoods(t *townScreen) {
 	places, was := shop.table, shop.shelves
 	shop.table = nil
 	shop.shelveWorld(s.Shelves)
-	if shop.profile().keepEmptied {
-		shop.keepCells(was)
-	}
+	shop.keepCells(was)
 	for _, p := range places {
 		if !p.Mine {
 			var held []ShopItem
@@ -302,11 +300,6 @@ func (v *missionShopVisit) refreshGoods(t *townScreen) {
 			}
 		}
 		shop.table = append(shop.table, p)
-	}
-	if !shop.profile().keepEmptied {
-		for k := range shop.shelves {
-			shop.shelves[k] = slices.DeleteFunc(shop.shelves[k], func(i ShopItem) bool { return i.Count == 0 })
-		}
 	}
 	t.shelfBase = clampGridBase(t.shelfBase, len(shop.Shelf(t.shopShelf)))
 	t.composeShopFaces()

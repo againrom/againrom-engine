@@ -63,7 +63,7 @@ var laterIDs = map[string]bool{"keys.action.message-colours": true, "options.mes
 	"quick.save_failed": true, "quick.load_done": true, "quick.load_failed": true,
 	"picker.title": true, "picker.help": true, "picker.none": true, "picker.extent": true, "picker.refuse.loader": true,
 	"chargen.refuse.hero": true, "chargen.refuse.spread": true, "chargen.refuse.begin": true, "chargen.refuse.name": true,
-	"chargen.refuse.reserved": true, "chargen.refuse.row": true, "load.failure.damaged": true, "load.failure.other_game": true, "load.failure.newer": true, "load.failure.refused": true,
+	"chargen.refuse.reserved": true, "chargen.refuse.row": true, "load.failure.damaged": true, "load.failure.other_game": true, "load.failure.newer": true, "load.failure.refused": true, "load.failure.gone": true,
 	"town.book.page": true, "item.on_kill": true, "item.on_struck": true, "item.chance": true,
 	"item.mode.duration": true, "item.mode.continuous": true, "item.mode.charges": true, "item.mode.single": true,
 	"autosave.timed_failed": true, "autosave.mission_start_failed": true, "autosave.town_leave_failed": true, "autosave.stopped": true,

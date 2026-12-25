@@ -34,8 +34,8 @@ func shopSortShelf(items []ShopItem, t *mapload.Table) {
 // count, and returns the shortened shelf (owner, `DIV-322`).
 //
 // Two lots fold only when code and unit price agree, as on the table
-// (shopLotJoins). The original folds display rows instead and shows the same quantity
-// (SHOP-DUP-028, Medium). Complete-equal instances fold, effect list included.
+// (shopLotJoins). The original folds goods without effects and potions alike
+// (SHOP-468); here equal goods with effects fold too.
 //
 // The first occurrence keeps its position.
 func shopStackShelf(items []ShopItem) []ShopItem {

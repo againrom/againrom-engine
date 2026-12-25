@@ -26,6 +26,7 @@ func shopRoom(t *testing.T, carried []uint16) (*FrontEnd, *townScreen) {
 	f.Town.gold = 500
 	f.Shop = NewShop(1000)
 	f.Shop.Generate(f.Table, 11)
+	plentiful(f.Shop)
 	s := f.TownScreen().(*townScreen)
 	s.room = roomShop
 	return f, s
@@ -768,12 +769,10 @@ func TestArrivingInTheTownStocksTheMerchant(t *testing.T) {
 	if got := f.Shop.Ceiling(); got != 1000 {
 		t.Errorf("ceiling = %d, want chapter 30's own ShopMaxPrice", got)
 	}
-	// A HUNDRED UNITS, IN AS MANY ELEMENTS AS THE POOL YIELDED. The generator
-	// draws shopShelfDraws[shelf] times and the shelf folds its repeats
-	// (`DIV-322`), so the promise is the unit total.
-	first := f.Shop.Shelf(ShelfWeapons)
-	if got := shelfUnits(f.Shop, ShelfWeapons); got != 100 {
-		t.Fatalf("the weapon shelf holds %d units, want 100", got)
+	// The two weapons of the pool, each in 1..8 pieces (SHOP-468).
+	first, magic := f.Shop.Shelf(ShelfWeapons), f.Shop.Shelf(ShelfMagic)
+	if got := shelfUnits(f.Shop, ShelfWeapons); len(first) != 2 || got < 2 || got > 16 {
+		t.Fatalf("the weapon shelf holds %d units in %d cells, want two cells of 1..8", got, len(first))
 	}
 
 	// The same state stocks the same shop, which is provenance A-1's
@@ -790,7 +789,7 @@ func TestArrivingInTheTownStocksTheMerchant(t *testing.T) {
 	if got := f.Shop.Ceiling(); got != 5000 {
 		t.Errorf("ceiling = %d, want chapter 40's own", got)
 	}
-	if reflect.DeepEqual(first, f.Shop.Shelf(ShelfWeapons)) {
+	if reflect.DeepEqual(magic, f.Shop.Shelf(ShelfMagic)) {
 		t.Error("a new chapter stocked the same shop")
 	}
 }

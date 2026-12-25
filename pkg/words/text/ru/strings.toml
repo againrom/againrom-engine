@@ -78,6 +78,7 @@
 "load.failure.other_game" = "Это сохранение от другой игры"
 "load.failure.newer" = "Это сохранение сделано более новой версией игры"
 "load.failure.refused" = "Это сохранение нельзя открыть"
+"load.failure.gone" = "Файла больше нет в папке сохранений"
 
 # Campaign ending, Hall of Fame and credits.
 "editor.person.identity" = "Персонаж и облик"

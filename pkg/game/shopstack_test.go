@@ -38,17 +38,9 @@ func TestGeneratedShelfFoldsItsRepeats(t *testing.T) {
 		}
 	}
 
-	// The fold really happened on the shelf this fixture repeats on, so a
-	// build that never folded could not pass the loop above by drawing
-	// distinct items only.
-	var stacked int
-	for _, item := range s.Shelf(ShelfWeapons) {
-		if item.Count > 1 {
-			stacked++
-		}
-	}
-	if stacked == 0 {
-		t.Error("no weapon cell holds more than one unit, so nothing was folded")
+	// The fold really happened: 100 draws from a pool of two weapons.
+	if got := len(s.Shelf(ShelfWeapons)); got != 2 {
+		t.Errorf("the weapon shelf holds %d cells, want the two weapons there are", got)
 	}
 }
 
