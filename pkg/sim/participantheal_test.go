@@ -39,7 +39,7 @@ func healArmWorld(t *testing.T, order uint8, owner uint32, foe bool, extra ...En
 // hurtUnit is a unit of owner at (x, y) below its maximum health.
 func hurtUnit(id EntityID, owner uint32, x, y, hp int32) Entity {
 	e := spEnt(id, x, y)
-	e.Owner, e.HP, e.MaxHP = owner, hp, 50
+	e.Owner, e.HP, e.MaxHP, e.HealthRegenPeriod = owner, hp, 50, 100
 	return e
 }
 

@@ -59,8 +59,8 @@ type windowSpec struct {
 	Sound func(id int)
 	// DisabledSound: a press on a disabled control asks for the sound too.
 	DisabledSound bool
-	// Drag: a press beside the controls latches the first one the held
-	// pointer meets, with no sound (MENU-364, MENU-532).
+	// Drag: a press beside the controls belongs to the first one the held
+	// pointer meets, a disabled one too, with no sound (MENU-364, MENU-532).
 	Drag bool
 	// Release is the window's rule for a release.
 	Release releaseRule
@@ -253,13 +253,15 @@ func (r *windowRun) point(s windowSpec, in appInput, id int, over bool) (int, bo
 	pressed := s.takes(in, id)
 	switch {
 	case pressed:
-		r.open = !live
+		r.open = !live && !(s.Drag && over && ok)
 		r.press(s, in, id, live && !c.Field)
 		if s.DisabledSound && over && c.Disabled {
 			s.ask(id)
 		}
-	case s.Drag && r.open && live && in.Viewer.PrimaryDown && !in.PrimaryReleased:
-		r.Press(id, true)
+	case s.Drag && r.open && over && ok && in.Viewer.PrimaryDown && !in.PrimaryReleased:
+		if live {
+			r.Press(id, true)
+		}
 		r.open = false
 	}
 	atPress := live && c.AtPress

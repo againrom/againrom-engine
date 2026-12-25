@@ -79,9 +79,9 @@ func (w *World) ClearSeat(slot uint32) {
 	w.inn.InnQuests = slices.DeleteFunc(slices.Clone(w.inn.InnQuests), func(q InnQuest) bool { return q.Owner == slot })
 }
 
-// EnterMember puts a player's member with the holdings of stock on a running
-// session's map by a map start's search around (x, y), or around his side's
-// start cell in team play (R2-ENGINE-529, R2-ENGINE-6143).
+// EnterMember puts a player's hero with the holdings of stock on a running
+// session's map by a map start's search at (x, y), or at his side's start
+// cell in team play (R2-ENGINE-529, R2-ENGINE-6143).
 func (w *World) EnterMember(member Entity, stock Stock, x, y int32, draws *Draws) (EntityID, error) {
 	member.ID, stock.ID = 0, 0
 	held, worn, err := normaliseHoldings([]Entity{member}, []Stock{stock})
@@ -92,13 +92,7 @@ func (w *World) EnterMember(member Entity, stock Stock, x, y int32, draws *Draws
 		x, y = start.X, start.Y
 	}
 	search := func(n *World, i int) (int32, int32, bool) {
-		population := 0
-		for _, e := range n.entities {
-			if n.HumanOwner(e.Owner) {
-				population++
-			}
-		}
-		return missionPlacementCell(x, y, missionPlacementRadius(population), draws.Upto, n.seatClamp, n.seatLow,
+		return partySeat{draws.Upto, n.seatClamp, n.seatLow}.cell(x, y, partyRadius(n.entities, i), true,
 			func(cx, cy int32) bool { return n.placeFree(i, cx, cy) })
 	}
 	id, err := w.createActor(member, held[0], worn[0], x, y, search, false)

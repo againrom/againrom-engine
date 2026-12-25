@@ -101,7 +101,7 @@ func TestRaisedGhostCarriesItsWholeUnitsRow(t *testing.T) {
 			t.Errorf("raised %s = %d, want the corpse store %d", c.name, c.got, c.want)
 		}
 	}
-	if raised.Owner != caster.Owner || raised.Group != caster.Group || raised.GainsXP {
+	if raised.Owner != caster.Owner || raised.Group == caster.Group || raised.GainsXP {
 		t.Errorf("raised owner/group/gains = %d/%d/%v", raised.Owner, raised.Group, raised.GainsXP)
 	}
 }

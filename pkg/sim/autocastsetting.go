@@ -285,9 +285,10 @@ func (w *World) supportCast(ci int) {
 func (w *World) firstHurt(ci int, candidates []int, inReach bool) (int, bool) {
 	caster := w.entities[ci]
 	rule, known := w.bookSpell(caster, uint32(w.spellIDOfArm(autoCastRoleArm(autoCastHealer))))
+	asksPeriod := w.spellRow().playerHealAsksPeriod && !w.computerControlledUnit(caster)
 	for _, ti := range candidates {
 		t := w.entities[ti]
-		if t.MaxHP <= 0 || t.HP/t.MaxHP >= 1 {
+		if t.MaxHP <= 0 || t.HP/t.MaxHP >= 1 || asksPeriod && int16(t.HealthRegenPeriod) == 0 {
 			continue
 		}
 		if inReach && (!known || !w.withinCastReach(&caster, &t, w.castReachOf(caster, rule), reachChoice)) {

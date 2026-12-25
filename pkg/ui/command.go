@@ -867,7 +867,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 	// click bookkeeping is needed the way the inventory's own boxes need one.
 	// cmdDragCell is the drag's own "last cell resolved", reset whenever the
 	// button is not held, so a held drag re-fires exactly once per NEW cell
-	// entered rather than once per frame it sits still.
+	// or margin entered, not once per frame it sits still (DIV-7443).
 	//
 	// RIGHT UP CANCELS; THE OTHER RIGHT EDGES ARE NO-OPS (contract B2).
 	// SecondaryReleased entered appInput with this panel (readAppInput,
@@ -954,15 +954,13 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 	}
 	if v.commandPanelCaptures(in.CursorX, in.CursorY) {
 		cell, cellOK := v.commandCellAt(in.CursorX, in.CursorY)
-		if in.PrimaryPressed {
-			v.cmdDragCell = -1
+		at := int(cell)
+		if !cellOK {
+			at = cmdDragMargin
+		}
+		if in.PrimaryPressed || in.Viewer.PrimaryDown && at != v.cmdDragCell {
 			v.pressCommandPanelCell(cell, cellOK)
-			if cellOK {
-				v.cmdDragCell = int(cell)
-			}
-		} else if in.Viewer.PrimaryDown && cellOK && int(cell) != v.cmdDragCell {
-			v.pressCommandPanelCell(cell, cellOK)
-			v.cmdDragCell = int(cell)
+			v.cmdDragCell = at
 		}
 		if !in.Viewer.PrimaryDown {
 			v.cmdDragCell = -1

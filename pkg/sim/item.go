@@ -251,8 +251,8 @@ func EffectiveJoin(held, incoming ItemInstance, game rules.SpellGame, construct 
 }
 
 // CastSpell returns the first ordered kind-41 effect as spell id and signed
-// power. ITEM-CASTLINK-076 defines the low word as id and the high word as
-// signed i16 power.
+// power: the id is the operand's low byte, the power its signed high word
+// (ITEM-CASTLINK-076).
 func (i ItemInstance) CastSpell() (uint16, int32, bool) {
 	spell, power, _, ok := i.castSpell()
 	return spell, power, ok

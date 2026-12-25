@@ -31,6 +31,9 @@ type spellRow struct {
 	potionKeepsLarger bool
 	// playerHealsFliers: a player mage's automatic Heal may take a flier.
 	playerHealsFliers bool
+	// playerHealAsksPeriod: a player mage's automatic Heal passes over a unit
+	// with no health regeneration period (AI-789; R2-ENGINE-1793 has no test).
+	playerHealAsksPeriod bool
 }
 
 // spellRows holds each game's spell row; every row names every column.
@@ -44,6 +47,8 @@ var spellRows = [rules.SpellGameSecond + 1]spellRow{
 
 		potionKeepsLarger: false,
 		playerHealsFliers: false,
+
+		playerHealAsksPeriod: true,
 	},
 	rules.SpellGameSecond: {
 		spanFloor:     1,
@@ -54,6 +59,8 @@ var spellRows = [rules.SpellGameSecond + 1]spellRow{
 
 		potionKeepsLarger: true,
 		playerHealsFliers: true,
+
+		playerHealAsksPeriod: false,
 	},
 }
 

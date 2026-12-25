@@ -415,8 +415,8 @@ type Start struct {
 	// Fallback reports that the drop cell was drawn rather than read.
 	Fallback bool
 
-	// Cells records party placement in list order. An unplaced actor keeps
-	// Drop as its coordinate but has OffMap set in the returned World.
+	// Cells records party placement in list order. An unplaced actor keeps the
+	// last cell tried for it and has OffMap set in the returned World.
 	Cells []Cell
 
 	// SackCells keeps type-8 ground order before the World folds and sorts cells.
@@ -915,7 +915,11 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 	if t != nil {
 		for _, i := range slices.Sorted(maps.Keys(t.Spill)) {
 			if i >= 0 && i < len(st.Cells) {
-				sacks = append(sacks, sim.Sack{X: st.Cells[i].X, Y: st.Cells[i].Y, ItemInstances: t.Spill[i]})
+				at := st.Cells[i]
+				if ents[st.IDs[i]].OffMap {
+					at = st.Drop
+				}
+				sacks = append(sacks, sim.Sack{X: at.X, Y: at.Y, ItemInstances: t.Spill[i]})
 			}
 		}
 	}

@@ -129,8 +129,10 @@ func TestMenuDragLatchesTheFirstButtonItMeets(t *testing.T) {
 		{"straight onto the button", []int{menu.NewGameButton}, ScreenPicker},
 		{"across another button first", []int{menu.ExitButton, menu.NewGameButton}, ScreenMenu},
 		{"back to the first button", []int{menu.NewGameButton, menu.ExitButton, menu.NewGameButton}, ScreenPicker},
+		{"across the locked LOAD GAME first", []int{menu.LoadGameButton, menu.NewGameButton}, ScreenMenu},
 	} {
 		a := newTestApp(t, appRows(3), okLoader(t))
+		a.flow.pages.files, a.flow.pages.noSave = func() bool { return false }, true
 		if a.buttonAt(0, 0) != 0 {
 			t.Fatal("fixture: the corner holds a button")
 		}

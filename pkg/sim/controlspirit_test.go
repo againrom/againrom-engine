@@ -44,6 +44,27 @@ func TestItemReleaseOfControlSpiritRaisesFromTheCorpseAtTheTargetCell(t *testing
 	}
 }
 
+// Each raised Ghost stands alone in a Group of its own (MAGIC-249).
+func TestEachRaisedGhostHasItsOwnGroup(t *testing.T) {
+	caster := effectMage(1, 1, 1, 1<<25)
+	caster.Owner, caster.Group = 7, 4
+	first, second := spEnt(2, 2, 2), spEnt(3, 4, 2)
+	first.HP, first.Decay = -10, DecayBones
+	second.HP, second.Decay = -10, DecayBones
+	w := hlGhostWorld(t, 31, []SpellRule{csRule()}, hlGhostTemplate(), caster, first, second)
+	var ghosts [2]EntityID
+	for i, corpse := range []EntityID{2, 3} {
+		if _, ghosts[i] = w.raiseControlSpirit(0, indexOfEntity(w.entities, corpse)); ghosts[i] == 0 {
+			t.Fatalf("no Ghost raised from corpse %d", corpse)
+		}
+	}
+	a, b := w.savedGroupFor(ghosts[0]), w.savedGroupFor(ghosts[1])
+	if a == nil || b == nil || a.ID == b.ID || len(a.Members) != 1 || len(b.Members) != 1 {
+		t.Fatalf("the Groups of the two Ghosts are %+v and %+v, want one each", a, b)
+	}
+	cloneWorld(t, w)
+}
+
 // csConsumedOnly fails unless corpse id is gone with its stage-5 row and
 // no actor of the Ghost template stands.
 func csConsumedOnly(t *testing.T, w *World, corpse EntityID) {

@@ -52,6 +52,9 @@ const (
 	commandCellPitch   = 34
 	commandCellOriginX = 8
 	commandCellOriginY = 7
+
+	// cmdDragMargin is cmdDragCell's value between the cells.
+	cmdDragMargin = -2
 )
 
 // commandCellRects is one rectangle per cell, in `commandPanelCell` order, in

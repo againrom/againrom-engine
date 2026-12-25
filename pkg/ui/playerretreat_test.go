@@ -126,6 +126,17 @@ func TestPlayerRetreat1089PanelPhysicalDownDragRelease(t *testing.T) {
 	if calls != 2 {
 		t.Fatal("fresh down did not reissue", calls)
 	}
+	// A drag that leaves the cells puts the light out and keeps the armed
+	// order; back in the cell it arms again (MENU-543).
+	move := commandCellRects(bar)[commandCellMove].Min.Add(image.Pt(4, 4))
+	for i, at := range []image.Point{move, bar.Min.Add(image.Pt(1, 1)), move} {
+		held := atFrame(at.X, at.Y)
+		held.Viewer.PrimaryDown = true
+		a.step(held, atAt)
+		if _, lit := commandPanelSelected(v); lit != (i != 1) || v.aimed != commandMove || calls != 2 {
+			t.Fatalf("drag step %d: lit %v, aimed %v, retreats %d", i, lit, v.aimed, calls)
+		}
+	}
 }
 
 func TestPlayerRetreat1089SpendsUnissuedScrollAim(t *testing.T) {

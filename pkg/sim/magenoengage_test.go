@@ -10,6 +10,7 @@ func mnWorld(t *testing.T, reach uint8, mana int32, auto uint16, heroHP int32) *
 	t.Helper()
 	hero := spEnt(1, 16, 16)
 	hero.Owner, hero.Reach, hero.ScanRange, hero.HP = SelfSlot, 1, sightRings, heroHP
+	hero.HealthRegenPeriod = 10000
 	mage := acCaster(2, 16, 18, mana, 1<<6|1<<1, auto)
 	mage.Owner, mage.Reach = SelfSlot, reach
 	foe := spEnt(3, 17, 16)

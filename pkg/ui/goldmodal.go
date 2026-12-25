@@ -459,10 +459,15 @@ func (v *Viewer) stepGoldPointer(in appInput) {
 	}
 	if onText := hit && c == goldFocusEdit && v.font != nil; onText && (pressed || moved && v.gold.textHeld) {
 		edit, _, _ := v.goldModalControls()
-		v.gold.move(letterAt([]rune(v.gold.text), 0, fx-edit.Min.X, func(s string) int {
+		at := letterAt([]rune(v.gold.text), 0, fx-edit.Min.X, func(s string) int {
 			w, _ := v.font.Measure(s)
 			return w
-		}), !pressed)
+		})
+		if pressed {
+			v.gold.move(at, false)
+		} else {
+			v.gold.edit(TextInputKeys{StretchTo: &at})
+		}
 	}
 	v.gold.textHeld = v.gold.textHeld && !released
 	if activated {

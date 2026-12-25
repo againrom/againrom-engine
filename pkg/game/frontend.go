@@ -1968,9 +1968,8 @@ func heroEntity(ms *Mission) (sim.Entity, bool) {
 // cell with a UNIFORM RANDOM INDEX over the map's array rather than taking
 // the first (MISSION-DROP-002), so re-deriving means reproducing a draw. And
 // a campaign map may itself place units for the player — 5 of the 28 do
-// (MISSION-START-001) — which the placement walk then moves to the drop,
-// so a position taken off the drop table is right on 23 maps and wrong on 5.
-// What the start reports is right on all of them.
+// (MISSION-START-001) — which stay at their own cells (MOVE-472, DIV-7444),
+// so no unit of his on the map marks the start.
 //
 // THE ANCHOR IS THE FIRST MEMBER AND NOT THE PARTY'S EXTENT. The engine places
 // the hero at the drop cell exactly, with radius 0, and crowds everyone else

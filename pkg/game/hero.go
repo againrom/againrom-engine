@@ -143,7 +143,8 @@ var highStartingWeapons = [data.SkillSlots]string{
 }
 
 // The two staff literals character generation hands a mage, both carrying
-// the same spell at the same power. The sex test the original makes picks
+// the same spell at the same power, that of a tier through 10; above 10 the
+// original's Fire Arrow has power 20. The sex test the original makes picks
 // between them: the woman gets the plain staff and the man the Uncommon one
 // (MAGIC-STAFF-022). The two resolve to the same Weapons row and differ in
 // the item code, and so in the picture the doll draws.

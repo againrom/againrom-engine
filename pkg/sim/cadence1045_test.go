@@ -301,7 +301,7 @@ func TestCadence1045InsufficientManaSeparatesOneShotAndRetainedProducers(t *test
 	t.Run("unarmed idle Heal remains behind its affordability gate", func(t *testing.T) {
 		caster := acCaster(1, 0, 0, 10, 1<<6, 0)
 		patient := spEnt(2, 2, 0)
-		patient.HP = 20
+		patient.HP, patient.HealthRegenPeriod = 20, 100
 		w := hlWorld(t, 1045, Relations{}, []SpellRule{hlHeal()}, caster, patient)
 		Step(w, nil)
 		if len(w.bookCasts) != 0 {

@@ -35,6 +35,8 @@ type TextInputKeys struct {
 	Backspace, Delete, Home, End, Left, Right bool
 	SelectAll, Shift, Ctrl, Clamp             bool
 	MoveTo                                    *int
+	// StretchTo is where a held pointer moved a detached selection's caret.
+	StretchTo *int
 }
 
 // EditText applies a field's accepted keys through the shared text model.
@@ -93,6 +95,8 @@ func (m *TextInputState) edit(k TextInputKeys) {
 		switch {
 		case k.MoveTo != nil:
 			m.MoveTo(*k.MoveTo, k.Shift)
+		case k.StretchTo != nil:
+			m.stretchTo(*k.StretchTo)
 		case k.Home:
 			key = "home"
 		case k.End:
@@ -342,6 +346,25 @@ func (m *TextInputState) MoveTo(at int, shift bool) {
 	}
 	if !shift {
 		m.Anchor = m.Caret
+	}
+}
+
+// stretchTo moves the caret of a held pointer. There is no stored start: the
+// near end follows only inside the selection, so a way back over the start
+// leaves the letters after it selected (MENU-583, R2-ENGINE-5964).
+func (m *TextInputState) stretchTo(at int) {
+	m.clamp()
+	old := m.Caret
+	m.Caret = max(0, min(at, len(m.units())))
+	n := m.Caret
+	switch {
+	case n == old:
+	case m.Start == m.End:
+		m.Start, m.End = min(old, n), max(old, n)
+	case n < old && m.Start < n, n > old && m.End <= n:
+		m.End = n
+	default:
+		m.Start = n
 	}
 }
 

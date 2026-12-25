@@ -34,7 +34,7 @@ func TestGuardSightHealStrikeAndPotionFollowTheOriginal(t *testing.T) {
 
 	for _, second := range []bool{false, true} {
 		hurt := engFighter(2, 1, 21, 20)
-		hurt.Domain, hurt.HP = DomainAir, 5
+		hurt.Domain, hurt.HP, hurt.HealthRegenPeriod = DomainAir, 5, 100
 		w = engWorld(t, rel, engFighter(1, 1, 20, 20), hurt)
 		if second {
 			w.game = newGameProfile(ScriptROM2)

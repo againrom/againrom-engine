@@ -61,7 +61,7 @@ const sackFrameCount = 6
 // not once per unit. This record-free form treats each instance as its own
 // record.
 func sackValue(sack sim.Sack) int64 {
-	value := int64(sack.Gold)
+	value := int64(int32(sack.Gold))
 	for _, item := range sack.ItemInstances {
 		value += int64(item.Price)
 	}

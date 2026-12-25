@@ -235,6 +235,16 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] In the druids' shop the tip of the fourth shelf shows also while that shelf is not open yet, as in the original.
 - [ROM2] A unit you send to a well or another building you can use now answers with its voice. Before, it was silent.
 - [ROM2] On the world map a click on the place the party stands at no longer sounds a step.
+- [BASE] A spell at a walking unit now reaches it by where its body is on the way, not by the cell it is walking to. Before, a unit walking away was out of reach half a step too early, and one coming closer was in reach half a step too soon.
+- [ROM1] A mage of yours no longer spends mana on healing a catapult by himself: Heal gives a war machine nothing. He now heals the next wounded unit. Before, he healed the machine again and again, and the wounded waited.
+- [ROM1] Each ghost raised by Control Spirit is now a group of its own. Before, it joined the group of the mage who raised it and followed that group's orders and fights.
+- [BASE] A sack whose gold is below zero now has the smallest picture on the ground. Before, it had the picture of the richest sack.
+- [ROM1] An item that adds to the damage of a blow now states it as one number with its sign, for example "Damage +2". Before, it stated a range.
+- [BASE] Drag the mouse over the text of a save's name or a sum of gold, then back past the letter you began at: the letters you went over stay selected. Before, only the part before that letter was.
+- [BASE] Drag the mouse from a button of the command panel onto its frame: the light goes out and the order stays armed. Drag back onto the same button and it lights again. Before, the button stayed lit.
+- [BASE] In the main menu a held mouse button that crosses the grey Load Game now presses nothing more until you let go. Before, the next button it met was pressed.
+- [BASE] Network game: how far from the start your party is spread now depends on your own units alone. Before, the units of all players counted, so in a full game you began farther from the start.
+- [BASE] Network game: every hero, also one who joins a running map, now starts on the start cell itself if it is free, and beside it if not. Before, only the first player's hero did, and the others were always thrown aside.
 
 ### For map makers and modders
 

@@ -498,6 +498,14 @@ func TestPurseEditorPressPlacesTheCaretAndDragSelects(t *testing.T) {
 	if got, _ := a.HeadlessGold(); got.Text != "275" {
 		t.Fatalf("typing over the selection leaves %q, want 275", got.Text)
 	}
+	// One move back over the start keeps the whole first stretch.
+	at(1)
+	g.press(x, y, false)
+	at(3)
+	g.move(x, y, false)
+	at(0)
+	g.move(x, y, false)
+	want(0, 0, 3)
 }
 
 func TestParseGoldAmount(t *testing.T) {

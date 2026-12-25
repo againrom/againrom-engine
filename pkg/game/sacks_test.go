@@ -3,6 +3,7 @@ package game
 import (
 	"image"
 	"image/color"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -138,7 +139,8 @@ func TestSackFrameIndexWalksTheDecodedValueLadder(t *testing.T) {
 		{99999, 4, "band 4 upper edge"},
 		{100000, 5, "band 5 lower edge, the clamp"},
 		{999999, 5, "well past the clamp"},
-		{4000000000, 5, "a value no sheet frame can exceed"},
+		{math.MaxInt32, 5, "a value no sheet frame can exceed"},
+		{4000000000, 0, "negative gold as a signed dword (ITEM-137, ITEM-320)"},
 	} {
 		if got := sackFrameIndex(sim.Sack{Gold: c.gold}); got != c.want {
 			t.Errorf("sackFrameIndex(gold %d) = %d, want %d (%s)", c.gold, got, c.want, c.label)

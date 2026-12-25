@@ -119,9 +119,9 @@ type Spell struct {
 	MaxRange int32
 
 	// DamageMin and DamageMax are slots 16 and 17, "damageMin" and
-	// "damageMax". A negative cell lands as 0 on each independently, the
-	// same clamp MAGIC-DMG-005's own guard applies before either reaches the
-	// roll.
+	// "damageMax". A negative cell lands as 0 on each, a clamp of this reader.
+	// The apply skips the damage of a zero pair sum, of Heal and of Drain
+	// Life (MAGIC-DMG-005).
 	DamageMin int32
 	DamageMax int32
 
@@ -136,11 +136,8 @@ type Spell struct {
 	// MAGIC-BURST-031 counts the shipped split at 18 point rows and 10 area
 	// rows, the area set being spells 2, 3, 4, 7, 8, 9, 12, 17, 19 and 21.
 	//
-	// THE COLUMN'S OTHER VALUES ARE NOT CARRIED. MAGIC-SHAPE-008 leaves the
-	// value-to-word mapping of that enum explicitly unread, so storing 3
-	// against 5 would be storing a number nothing in this tree can
-	// interpret. One bit is what the claim decodes and one bit is what is
-	// kept.
+	// Area is the predicate alone (MAGIC-SHAPE-008). Distribution below holds
+	// the column's value, of which 5 selects the staged rule.
 	Area bool
 
 	// Distribution and Radius retain the two installed shape cells needed by

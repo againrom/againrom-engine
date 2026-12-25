@@ -63,7 +63,7 @@ func TestCurrentBookModeRetainsNativeMembershipAndConsumers(t *testing.T) {
 		}
 		e := Entity{ID: 7, X: 1, Y: 1, HP: 10, MaxHP: 10, Mana: 20, MaxMana: 20, Book: got, KnownSpells: learned}
 		low, ok := BookRuleFor(e, SpellRule{ID: 1, MaxRange: 3, ManaCost: 99})
-		if ok == absent || !absent && (low.MaxRange != 73 || low.ManaCost != -3 || !low.Defensive || low.bookDefensive != 0x83 || !low.bookInstance) {
+		if ok == absent || !absent && (low.MaxRange != 73 || low.ManaCost != -3 || !low.Defensive || !low.bookInstance) {
 			t.Fatal("ordinary instance admission changed", absent, low, ok)
 		}
 		high, ok := BookRuleFor(e, SpellRule{ID: 31, MaxRange: 17, ManaCost: 9})

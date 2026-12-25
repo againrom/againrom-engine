@@ -44,6 +44,24 @@ func TestAUnitCastReachIsTheFootprintGap(t *testing.T) {
 	}
 }
 
+// TestAUnitCastReachIsMeasuredAtTheFinePoints: a target walking away stays in
+// reach until its body passes the edge, though its cell is already past it
+// (MAGIC-REACH-179, R2-ENGINE-1106).
+func TestAUnitCastReachIsMeasuredAtTheFinePoints(t *testing.T) {
+	t.Parallel()
+
+	caster := Entity{ID: 1, X: 20, Y: 10, TokenSize: 1}
+	target := Entity{ID: 2, X: 31, Y: 10, TokenSize: 1, Transit: 4, TransitTotal: 8,
+		Stride: NativeStride{Present: true, FromX: 30, FromY: 10, ToX: 31, ToY: 10, StepX: 32}}
+	if !(&World{}).withinCastReach(&caster, &target, 10, reachOrder) {
+		t.Fatal("a target halfway to the cell past the reach is refused")
+	}
+	target.Transit, target.Stride = 0, NativeStride{}
+	if (&World{}).withinCastReach(&caster, &target, 10, reachOrder) {
+		t.Fatal("a target at rest past the reach is taken")
+	}
+}
+
 // TestACasterAlwaysReachesItself: the self-target bypass holds at reach 0.
 func TestACasterAlwaysReachesItself(t *testing.T) {
 	t.Parallel()

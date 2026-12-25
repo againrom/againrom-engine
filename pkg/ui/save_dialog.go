@@ -249,7 +249,11 @@ func (a *App) pointText(v pageView, p image.Point, extend bool) {
 		v.edit.textHeld, v.edit.heldStart = true, start
 	}
 	at := letterAt(runes, start, p.X-r.Min.X, measure)
-	v.applyText(TextInputKeys{MoveTo: &at, Shift: extend}, nil)
+	keys := TextInputKeys{MoveTo: &at}
+	if extend {
+		keys = TextInputKeys{StretchTo: &at}
+	}
+	v.applyText(keys, nil)
 }
 
 // editText is the frame's text keys on the page: they edit the field and

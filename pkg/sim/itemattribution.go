@@ -47,11 +47,7 @@ func blowKind(a Entity) int8 {
 // hook with the caster, whether or not the child did damage (MAGIC-643, AI-650,
 // R2-ENGINE-1578).
 func (w *World) pointAttribution(ci, ti int, rule SpellRule) {
-	defensive := rule.Defensive
-	if rule.bookInstance {
-		defensive = rule.bookDefensive == 1
-	}
-	if spellArmOf(rule.arm()).drain || defensive || ci < 0 || ci >= len(w.entities) || ti < 0 || ti >= len(w.entities) {
+	if spellArmOf(rule.arm()).drain || rule.Defensive || ci < 0 || ci >= len(w.entities) || ti < 0 || ti >= len(w.entities) {
 		return
 	}
 	source := &w.entities[ci]

@@ -581,7 +581,8 @@ func (v *Viewer) popupDimPlanOf() (popupDimPlan, bool) {
 	if v.menuBackdropUp() {
 		c = v.menuBackdrop
 	}
-	// The documents sheet darkens nothing (MENU-272).
+	// The documents sheet leaves the backdrop unchanged here. MENU-272 gives
+	// it a gate of its own on simulation and drawing, no rule of dimming.
 	if !v.NoticeOpen() && !v.menuUp {
 		return popupDimPlan{}, false
 	}

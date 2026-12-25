@@ -50,7 +50,7 @@ func TestSupportAutocastCandidatesSkipOffMapFriends(t *testing.T) {
 	caster.Owner = 1
 	friend := spEnt(2, 3, 3)
 	friend.Owner = 1
-	friend.HP = 20
+	friend.HP, friend.HealthRegenPeriod = 20, 100
 	w := hlWorld(t, 29, Relations{}, []SpellRule{hlHeal()}, caster, friend)
 	if got := w.autoCastCandidates(0, AutoCastOwn, false); len(got) != 2 {
 		t.Fatalf("control candidates %v, want the caster and the friend", got)

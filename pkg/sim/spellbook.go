@@ -120,7 +120,7 @@ func BookRuleFor(e Entity, rule SpellRule) (SpellRule, bool) {
 	s := *slot
 	rule.MaxRange, rule.ManaCost = s.Range, int32(int16(s.ManaCost))
 	rule.Defensive = s.Defensive != 0
-	rule.bookInstance, rule.bookDefensive = true, s.Defensive
+	rule.bookInstance = true
 	return rule, true
 }
 

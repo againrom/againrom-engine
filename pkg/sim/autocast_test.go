@@ -215,6 +215,16 @@ func TestIdleHealTakesTheNearestUnitThatIsNoEnemy(t *testing.T) {
 			t.Fatalf("health ally/neutral = %d/%d, want only the neutral healed", spAt(t, w, 2).HP, spAt(t, w, 3).HP)
 		}
 	})
+
+	t.Run("a closer catapult is passed over", func(t *testing.T) {
+		catapult := wounded(3, 1, 3)
+		catapult.HealthRegenPeriod = 0
+		w := build(Relations{}, wounded(2, 1, 5), catapult)
+		spRunUnbidden(w)
+		if spAt(t, w, 2).HP <= 40 || spAt(t, w, 3).HP != 40 {
+			t.Fatalf("health soldier/catapult = %d/%d, want only the soldier healed", spAt(t, w, 2).HP, spAt(t, w, 3).HP)
+		}
+	})
 }
 
 // TestIdleHealLeavesAnActiveMoveOrderAttached prevents the out-of-battle scan
@@ -223,7 +233,7 @@ func TestIdleHealLeavesAnActiveMoveOrderAttached(t *testing.T) {
 	caster := acCaster(1, 2, 2, 50, 1<<6, 0)
 	caster.Owner = 1
 	hurt := spEnt(2, 3, 2)
-	hurt.Owner, hurt.HP = 1, 40
+	hurt.Owner, hurt.HP, hurt.HealthRegenPeriod = 1, 40, 100
 	w := hlWorld(t, 67, Relations{}, []SpellRule{hlHeal()}, caster, hurt)
 	Step(w, []Command{{Kind: KindMoveTo, Entity: 1, X: 15, Y: 2}})
 	ordered := spAt(t, w, 1)

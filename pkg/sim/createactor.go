@@ -16,7 +16,7 @@ var ErrNoFreeCell = errors.New("sim: created actor found no free cell")
 type actorSearch func(n *World, i int) (x, y int32, ok bool)
 
 type actorCreationProfile struct {
-	// inherited keeps a prepared actor's binding, facing, placement and Group.
+	// inherited keeps a prepared actor's binding, facing and placement.
 	inherited bool
 	// transient skips the whole-World check; no cast-tail check replaces it.
 	transient       bool
@@ -139,7 +139,7 @@ func (w *World) createActor(template Entity, pack []ItemStack, worn [EquipSlots]
 		w.keepCandidateDraws(&n, keepDraws)
 		return 0, fmt.Errorf("sim: created source actor cannot derive owned state")
 	}
-	if !p.inherited && !p.ungrouped {
+	if !p.ungrouped {
 		container, owner := w.cheatSummonOwner(template.Owner, anchorX, anchorY)
 		if !n.newSavedCommandGroup([]int{i}, orderNone, cell{x: px, y: py}, true, container, false) {
 			w.keepCandidateDraws(&n, keepDraws)

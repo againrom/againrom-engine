@@ -62,7 +62,7 @@ func acsAttempt(w *World, attempt func(int)) (uint16, EntityID, bool) {
 
 func acsUnit(id EntityID, owner uint32, x int32, hp int32) Entity {
 	e := spEnt(id, x, 2)
-	e.Owner, e.HP = owner, hp
+	e.Owner, e.HP, e.HealthRegenPeriod = owner, hp, 100
 	return e
 }
 

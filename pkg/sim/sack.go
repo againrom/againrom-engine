@@ -56,10 +56,10 @@ func SackTokenValue(gold uint32, items []ItemInstance) uint32 {
 // sackRecordSum is gold plus the unit price of each record a sack's
 // container writes: a stored stack contributes its unit price once, whatever
 // its count, and each unbound instance is its own record. SackTokenValue's
-// dword is its low 32 bits.
+// dword is its low 32 bits. Gold is a signed dword (ITEM-137).
 func (w *World) sackRecordSum(s Sack) int64 {
 	sum := func(items []ItemInstance) int64 {
-		value := int64(s.Gold)
+		value := int64(int32(s.Gold))
 		for _, item := range items {
 			value += int64(item.Price)
 		}

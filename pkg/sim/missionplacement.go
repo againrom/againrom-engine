@@ -3,11 +3,12 @@ package sim
 import "slices"
 
 // PlaceMissionParty seats newly constructed party actors in the order given,
-// nil being the list's. The first of the list is the hero, whom the drop cell
-// itself is offered whenever his turn comes (SAV-1777). The caller owns
-// entities and supplies the terrain base was built from.
+// nil being the list's. The first of each player in the list is his hero, whom
+// the drop cell itself is offered whenever his turn comes (SAV-1777,
+// R2-ENGINE-530). The caller owns entities and supplies the terrain base was
+// built from.
 // Entries marked preserved retain their saved positions. Refused actors remain
-// in the list with OffMap set; they do not occupy the drop cell.
+// in the list with OffMap set, at the last cell tried, which they do not take.
 //
 // MISSION-SCATTER-053 supplies radius, candidate order, retries and fallback.
 // Admission uses our existing full-footprint rules. In a teamplay session each
@@ -15,20 +16,15 @@ import "slices"
 // second names the second game, which base does not know yet.
 func PlaceMissionParty(base *World, grid []byte, entities []Entity, first int, order []int, preserved []bool, x, y int32, draws *Draws, second bool) int {
 	view := World{bounds: base.bounds, grid: grid, entities: entities}
-	keep, low := base.seatClamp, base.seatLow
+	seat := partySeat{draw: draws.Upto, keep: base.seatClamp, low: base.seatLow}
 	if second {
-		low = func(y int32) bool { return secondGameSearch.skips(base, y) }
+		seat.low = func(y int32) bool { return secondGameSearch.skips(base, y) }
 	}
-	population := 0
-	for i := range entities {
-		if view.HumanOwner(entities[i].Owner) {
-			population++
-		}
-		if i >= first && !preserved[i-first] {
-			entities[i].OffMap = true
+	for i := range entities[first:] {
+		if !preserved[i] {
+			entities[first+i].OffMap = true
 		}
 	}
-	radius := missionPlacementRadius(population)
 	refused := 0
 	seated := func(slot uint32) bool {
 		return slices.ContainsFunc(entities[first:], func(e Entity) bool { return e.Owner == slot })
@@ -46,13 +42,8 @@ func PlaceMissionParty(base *World, grid []byte, entities []Entity, first int, o
 			start := base.build.StartCells[TeamOf(entities[i].Owner, seated)]
 			x, y = start.X, start.Y
 		}
-		cx, cy, ok := x, y, false
-		if i == first {
-			cx, cy, ok = missionPlacementCell(x, y, 0, draws.Upto, keep, low, admit)
-		}
-		if !ok {
-			cx, cy, ok = missionPlacementCell(x, y, radius, draws.Upto, keep, low, admit)
-		}
+		hero := !slices.ContainsFunc(entities[first:i], func(e Entity) bool { return e.Owner == entities[i].Owner })
+		cx, cy, ok := seat.cell(x, y, partyRadius(entities, i), hero, admit)
 		entities[i].X, entities[i].Y, entities[i].OffMap = cx, cy, !ok
 		if !ok {
 			refused++
@@ -84,6 +75,19 @@ func (w *World) seatClamp(x, y int32) (int32, int32) {
 // skips the rows below its bound (R2-ENGINE-530, R2-ENGINE-531).
 func (w *World) seatLow(y int32) bool { return w.game.sessionLeave.skips(w, y) }
 
+// partyRadius is the radius the actor at index i is seated by: it counts him
+// and the units of his own player, bodies left out (PARTY-056, R2-ENGINE-529,
+// R2-ENGINE-5905).
+func partyRadius(entities []Entity, i int) int32 {
+	population := 0
+	for j := range entities {
+		if j == i || entities[j].Owner == entities[i].Owner && !terminalRegistryActor(&entities[j]) {
+			population++
+		}
+	}
+	return missionPlacementRadius(population)
+}
+
 func missionPlacementRadius(population int) int32 {
 	// floor(sqrt(n)+4) = floor(sqrt(n))+4. Integer arithmetic keeps
 	// this constructor inside the simulation's deterministic numeric boundary.
@@ -97,8 +101,30 @@ func missionPlacementRadius(population int) int32 {
 	return int32(uint8(max(5, root+4)))
 }
 
+// partySeat is the one rule a member of a party is seated by: at the start of
+// a map, when he enters a running one and when a hero returns.
+type partySeat struct {
+	draw func(int32) int32
+	keep func(x, y int32) (int32, int32)
+	low  func(y int32) bool
+}
+
+// cell offers a hero (x, y) itself, then scatters him by radius like any other
+// member (PARTY-056, R2-ENGINE-530).
+func (s partySeat) cell(x, y, radius int32, hero bool, admit func(x, y int32) bool) (int32, int32, bool) {
+	if hero {
+		if cx, cy, ok := missionPlacementCell(x, y, 0, s.draw, s.keep, s.low, admit); ok {
+			return cx, cy, true
+		}
+	}
+	return missionPlacementCell(x, y, radius, s.draw, s.keep, s.low, admit)
+}
+
+// missionPlacementCell is the first admitted cell, or on a failure the last
+// one tried, which the unit keeps off the map (R2-ENGINE-531, DIV-7442).
 func missionPlacementCell(x, y, radius int32, draw func(int32) int32, keep func(x, y int32) (int32, int32), low func(y int32) bool, admit func(int32, int32) bool) (int32, int32, bool) {
 	half := radius / 2
+	lastX, lastY := x, y
 	axis := func() int32 {
 		if radius == 0 {
 			return 0
@@ -112,15 +138,19 @@ func missionPlacementCell(x, y, radius int32, draw func(int32) int32, keep func(
 		if !low(cy) && admit(cx, cy) {
 			return cx, cy, true
 		}
+		lastX, lastY = cx, cy
 	}
 	if radius != 0 {
 		for cx := x - half; cx <= x+half; cx++ {
 			for cy := y - half; cy <= y+half; cy++ {
-				if kx, ky := keep(cx, cy); !low(cy) && admit(kx, ky) {
-					return kx, ky, true
+				if low(cy) {
+					continue
+				}
+				if lastX, lastY = keep(cx, cy); admit(lastX, lastY) {
+					return lastX, lastY, true
 				}
 			}
 		}
 	}
-	return x, y, false
+	return lastX, lastY, false
 }

@@ -363,15 +363,12 @@ func itemEffectInfoLine(effect sim.ItemEffect, table *mapload.Table, installed .
 		return "#" + words.ItemCasts + " " + name
 	case effect.Kind == 42:
 		return itemSpellFragment(shopstock.OperandLow(effect.Operand), table, words)
-	case effect.Kind == 43 && mapload.SpellPresentationOf(table).SignedDamageCaption:
+	case effect.Kind == 43: // the base alone (ITEM-154, R2-ENGINE-712)
 		return fmt.Sprintf("#%s %+d", name, shopstock.OperandBase(effect.Operand)) + suffix
-	case effect.Kind >= 43 && effect.Kind <= 48:
+	case effect.Kind >= 44 && effect.Kind <= 48:
 		base := shopstock.OperandBase(effect.Operand)
 		spread := shopstock.OperandSpread(effect.Operand)
-		if effect.Kind >= 44 {
-			return fmt.Sprintf("#%s %d-%d", name, base, uint16(base)+uint16(spread)) + suffix
-		}
-		return fmt.Sprintf("#%s: %d-%d", name, base, uint16(base)+uint16(spread)) + suffix
+		return fmt.Sprintf("#%s %d-%d", name, base, uint16(base)+uint16(spread)) + suffix
 	default:
 		value := int32(effect.Operand)
 		if effect.Mode != 0 && effect.Mode != 8 {

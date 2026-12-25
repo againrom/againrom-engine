@@ -186,7 +186,7 @@ func TestSourceBookSignedCostAndRawDefensiveConsumers(t *testing.T) {
 		w := spWorld(t, 1101, []SpellRule{rule}, e, victim)
 		resolved, _ := BookRuleFor(e, rule)
 		w.pointAttribution(0, 1, resolved)
-		if w.entities[1].HasKillCredit != (defensive != 1) {
+		if w.entities[1].HasKillCredit != (defensive == 0) {
 			t.Fatalf("point byte %d", defensive)
 		}
 		if resolved.Defensive != (defensive != 0) {

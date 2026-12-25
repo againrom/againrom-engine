@@ -23,9 +23,6 @@ type SpellPresentation struct {
 	HasBurstLightTail bool
 	// NamedRows is how many spell rows `spell.txt` names, row r by line r-1.
 	NamedRows int
-	// SignedDamageCaption captions an item's effect of tag 43 as its name and
-	// signed value, not as the first game's range (R2-ENGINE-712).
-	SignedDamageCaption bool
 	// BookRows is the spell row of each spellbook slot; `spells.txt` line s
 	// names the row of slot s.
 	BookRows []uint16
@@ -291,7 +288,7 @@ var secondSpellPresentation = SpellPresentation{
 	Game: rules.SpellGameSecond, LastSoundRow: len(rules.SpellProfile(rules.SpellGameSecond)),
 	BurstLightTail: LightStep{3, 0}, HasBurstLightTail: true,
 	BookDurationSep: " -", StoneCurseFromZero: true,
-	SignedDamageCaption: true, NamedRows: len(rules.SpellProfile(rules.SpellGameSecond)), BookRows: rules.SpellBookRows(rules.SpellGameSecond),
+	NamedRows: len(rules.SpellProfile(rules.SpellGameSecond)), BookRows: rules.SpellBookRows(rules.SpellGameSecond),
 	effects: []EffectPresentation{
 		{ID: 10, LifeDivisor: 200, HasTrail: true, Trail: 0, LightKind: LightPoint, Light: LightStep{0, 16}},
 		{ID: 12, LifeDivisor: 384, HasTrail: true, Trail: 1, LightKind: LightPoint, Light: LightStep{1, 16}},

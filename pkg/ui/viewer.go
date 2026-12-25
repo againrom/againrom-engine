@@ -907,8 +907,8 @@ type Viewer struct {
 	// (commandPanelSelected's own doc).
 	//
 	// cmdDragCell is the drag machine's own "last cell resolved" for B2's
-	// left-drag re-entry, -1 for none, reset whenever the primary button is
-	// not held.
+	// left-drag re-entry, -1 for none, cmdDragMargin between the cells, reset
+	// whenever the primary button is not held.
 	//
 	// cmdPendingGuard and cmdPendingStandGround are the one-shot bridge from
 	// a Guard or Stand Ground cell press to app.go's own stance dispatch —

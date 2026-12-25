@@ -16,6 +16,14 @@ func TestMissionPlacementOriginalCandidateControls(t *testing.T) {
 			t.Errorf("population %d radius %d, want %d", c.population, got, c.radius)
 		}
 	}
+	// Only the units of the member's own player widen his square.
+	units := make([]Entity, 9)
+	for i := range units {
+		units[i].Owner = 1 + uint32(i%5)/4
+	}
+	if a, b := partyRadius(units, 0), partyRadius(units, 4); a != 6 || b != 5 {
+		t.Fatalf("radius %d of eight units, %d of one, want 6 and 5", a, b)
+	}
 	draws := 0
 	draw := func(limit int32) int32 {
 		if limit != 32767 {
@@ -36,12 +44,12 @@ func TestMissionPlacementOriginalCandidateControls(t *testing.T) {
 
 	draws = 0
 	var attempts [][2]int32
-	_, _, ok = missionPlacementCell(20, 30, 5, draw, free, anyRow, func(x, y int32) bool {
+	x, y, ok = missionPlacementCell(20, 30, 5, draw, free, anyRow, func(x, y int32) bool {
 		attempts = append(attempts, [2]int32{x, y})
 		return false
 	})
-	if ok || draws != 28 || len(attempts) != 39 {
-		t.Fatalf("refusal control: success %v, draws %d, attempts %d", ok, draws, len(attempts))
+	if ok || draws != 28 || len(attempts) != 39 || attempts[38] != [2]int32{x, y} {
+		t.Fatalf("refusal control: success %v, draws %d, attempts %d, left at (%d,%d)", ok, draws, len(attempts), x, y)
 	}
 	want := [][2]int32{{18, 28}, {18, 29}, {18, 30}, {18, 31}, {18, 32}, {19, 28}}
 	if !reflect.DeepEqual(attempts[14:20], want) || attempts[38] != [2]int32{22, 32} {
@@ -106,5 +114,16 @@ func TestMissionPlacementPreservesSavedCellsAndRespectsWholeFootprints(t *testin
 	PlaceMissionParty(&World{bounds: b}, grid, original, 1, nil, []bool{false, true, false}, 20, 20, NewDraws(1), false)
 	if !reflect.DeepEqual(original, ents) {
 		t.Fatal("same inputs produced different placement")
+	}
+
+	// Each player's hero is offered the drop cell; the next one scatters.
+	heroes := []Entity{
+		{ID: 0, Owner: 1, X: 30, Y: 30, HP: 100, MaxHP: 100},
+		{ID: 1, Owner: 2, HP: 100, MaxHP: 100},
+		{ID: 2, Owner: 3, HP: 100, MaxHP: 100},
+	}
+	refused := PlaceMissionParty(&World{bounds: b}, make([]byte, 1600), heroes, 0, nil, []bool{true, false, false}, 20, 20, NewDraws(1), false)
+	if second, third := heroes[1], heroes[2]; refused != 0 || second.X != 20 || second.Y != 20 || third.OffMap || third.X == 20 && third.Y == 20 {
+		t.Fatalf("refused %d, heroes at (%d,%d) and (%d,%d), want the drop cell and a cell beside it", refused, second.X, second.Y, third.X, third.Y)
 	}
 }

@@ -66,9 +66,8 @@ type SpellRule struct {
 	TargetsUnit           bool
 	Damaging              bool
 	Defensive             bool
-	// Transient book resolution; these fields never enter the table/wire.
-	bookInstance  bool
-	bookDefensive uint8
+	// Transient book resolution; it never enters the table/wire.
+	bookInstance bool
 	// itemCast marks a scroll or weapon release, which the second game's
 	// Stone Curse duration reads (R2-ENGINE-025).
 	itemCast bool
@@ -554,7 +553,7 @@ func (w *World) raisedGhost(ci, ti int, id EntityID, initialised bool) (Entity, 
 	e := c.Actor
 	e.ID, e.X, e.Y, e.Owner = id, src.X, src.Y, caster.Owner
 	if p.creation.inherited {
-		e.Group, e.Facing, e.DesiredFacing = caster.Group, src.Facing, src.Facing
+		e.Facing, e.DesiredFacing = src.Facing, src.Facing
 	}
 	if initialised {
 		src = c.Actor
@@ -644,7 +643,7 @@ func SpellMayTargetCaster(rule SpellRule) bool {
 func normaliseSpells(in []SpellRule) ([]SpellRule, error) {
 	out := append([]SpellRule(nil), in...)
 	for i, sp := range out {
-		if sp.bookInstance || sp.bookDefensive != 0 {
+		if sp.bookInstance {
 			return nil, fmt.Errorf("sim: resolved book instance is not a table row")
 		}
 		if sp.ID == 0 {
@@ -1580,19 +1579,19 @@ func (w *World) unitAimCell(t *Entity) (int32, int32) {
 }
 
 // withinCastReach is the unit-target cast gate. The caster itself is always
-// in reach and any other target is within the cast's reach when the
-// footprint-gap distance of the two bodies does not exceed it (MAGIC-REACH-179;
-// R2-ENGINE-1143 for the second game's order). The automatic cast's candidate
-// test is the same in the first game (AI-1646) and the anchor cells' distance
-// in the second (R2-ENGINE-348). A cast at a cell measures the whole-cell
-// maximum axis (MAGIC-REACH-180).
+// in reach and any other target is within the cast's reach when the gap of the
+// two bodies at their fine points does not exceed it (MAGIC-REACH-179,
+// R2-ENGINE-1143). The automatic cast's candidate test takes the bodies'
+// cells in the first game (AI-1646) and the anchor cells in the second
+// (R2-ENGINE-348). A cast at a cell measures the whole-cell maximum axis
+// (MAGIC-REACH-180).
 func (w *World) withinCastReach(caster, target *Entity, reach int64, test castReachTest) bool {
-	a := castReachEnd{id: caster.ID, x: caster.X, y: caster.Y, size: caster.TokenSize}
-	b := castReachEnd{id: target.ID, x: target.X, y: target.Y, size: target.TokenSize}
 	if test == reachChoice {
+		a := castReachEnd{id: caster.ID, x: caster.X, y: caster.Y, size: caster.TokenSize}
+		b := castReachEnd{id: target.ID, x: target.X, y: target.Y, size: target.TokenSize}
 		return choiceReaches[w.game.choiceReach](a, b, reach)
 	}
-	return withinFootprintCastReach(a, b, reach)
+	return caster.ID == target.ID || int64(w.targetEdgeDistance(*caster, *target)) <= reach
 }
 
 // choiceReaches are the measures of the automatic cast's candidate: the gap of

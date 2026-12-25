@@ -41,18 +41,10 @@ func (w *World) FillReturnedPools(id EntityID) bool {
 // from at (R2-ENGINE-1865), and with every cell of it taken the nearest free
 // one (DIV-5294).
 func (w *World) returnCell(i int, at CellPoint) (int32, int32, bool) {
-	population := 0
-	for _, e := range w.entities {
-		if w.HumanOwner(e.Owner) {
-			population++
-		}
-	}
 	draw := func(top int32) int32 { return w.uniform(top + 1) }
 	admit := func(x, y int32) bool { return w.placeFree(i, x, y) }
-	for _, radius := range [...]int32{0, missionPlacementRadius(population)} {
-		if x, y, ok := missionPlacementCell(at.X, at.Y, radius, draw, w.seatClamp, w.seatLow, admit); ok {
-			return x, y, true
-		}
+	if x, y, ok := (partySeat{draw, w.seatClamp, w.seatLow}).cell(at.X, at.Y, partyRadius(w.entities, i), true, admit); ok {
+		return x, y, true
 	}
 	return nearestFreeCell(at.X, at.Y)(w, i)
 }

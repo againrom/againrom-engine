@@ -87,11 +87,7 @@ func (w *World) queueSpellDelivery(d spellDelivery) {
 		d.Remaining = w.spellDeliveryRemaining(d)
 	}
 	d.aim = areaAim{}
-	// Resolve the transient book flag into the immutable payload before SAVE.
-	if d.Rule.bookInstance {
-		d.Rule.Defensive = d.Rule.bookDefensive == 1
-	}
-	d.Rule.bookInstance, d.Rule.bookDefensive, d.Rule.itemCast = false, 0, false
+	d.Rule.bookInstance, d.Rule.itemCast = false, false
 	d.Rule.Delivery = 1 // the child is already delivered when consumed
 	if d.Payload == nil && !spellDamageExceedsPayload(w.spellRow(), w.rules, d.Rule, d.Power) {
 		payload := w.writeSavedPayload(deliveryPayloadSource(d.Rule, d.Power, indexOfEntity(w.entities, d.Target)))
