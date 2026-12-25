@@ -114,6 +114,7 @@ and adds the new file to the table below.
 |---|
 | `docs/divergences/accepted/base/campaign-and-town.md` |
 | `docs/divergences/accepted/base/client.md` |
+| `docs/divergences/accepted/base/dialogue.md` |
 | `docs/divergences/accepted/base/map-editor-maps-and-units.md` |
 | `docs/divergences/accepted/base/menus.md` |
 | `docs/divergences/accepted/base/saves.md` |

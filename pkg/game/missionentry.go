@@ -610,8 +610,11 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 	mw.openAs(r.fill.localRosterSlot())
 	mw.mission.hero = r.hero
 	if h := r.hero.traits(); h != nil {
-		// The starting hero waits outside the party; the texts ask for him.
+		// The starting hero waits outside the party: replies and hero speakers
+		// ask for him, the iam* arms for the person who plays the map.
+		played := mw.mission.audience
 		mw.mission.audience = partyAudience([]mapload.PartyMember{{Mage: h.Mage, FigureDir: string(r.hero.Dir)}}, mw.npcFaces)
+		mw.mission.audience.player = &played
 	}
 	mw.projectileCounter = ports.projectiles
 	mw.cheats.difficulty = diff

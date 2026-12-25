@@ -148,6 +148,8 @@ type EventAudience struct {
 	HeroFemale bool
 	HeroMage   bool
 	tags       eventTags
+	// player, when set, is the subject of the four `iam*` arms (DIV-7608).
+	player     *EventAudience
 	NPCPresent func(npc int) bool
 
 	Speaker func(npc int) (female, mage, resolved bool)
@@ -318,9 +320,13 @@ func (r eventTagRow) accepts(a EventAudience, tag string) bool {
 		if arm.guard != "" && containsFold(body, arm.guard) {
 			continue
 		}
-		have := a.HeroFemale
+		subject := a
+		if a.player != nil {
+			subject = *a.player
+		}
+		have := subject.HeroFemale
 		if !arm.sex {
-			have = a.HeroMage
+			have = subject.HeroMage
 		}
 		if arm.speaker {
 			if !asked {

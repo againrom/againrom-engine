@@ -136,7 +136,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] `png2spr256` now refuses a PNG of 16 bits a channel when a pixel is nearly transparent or two colours differ by less than a sheet can hold, and names the pixel. Before, it wrote the sheet without them. A picture too large for a sheet is refused too.
 - [ROM1] A creature of a mod that states only the first few numbers of `stats` can stand on a map; the rest keep the game's defaults. Before, the game did not start with such a mod.
 - [ROM1] The creatures you placed on the maps of your mod stay the same when another mod with its own creatures is on. Before, a creature of the other mod could stand in their place.
-- [ROM1] In a guest mission the texts and the replies of a dialogue ask for the hero the player made, also when he waits elsewhere. Before, they asked for the guest.
+- [ROM1] In a guest mission the replies of a dialogue and the man's or woman's voice of the other heroes follow the hero the player made, also when he waits elsewhere. A line written for a man or a woman player still follows the character who plays the map.
 - [BASE] The editor tool open_catalog_map opens the mod or map you name, also from the Mod mode and after new mods were put into the folder. Before, it could open another mod or none.
 - [BASE] When a mod is opened from the editor's list of maps, a change typed in an open window is applied first and the editor asks about unsaved work. Before, the change was lost without a word.
 - [BASE] The editor tool write_dialogue refuses a `when` entry that holds both a pair of conditions and a hero word, and says to split it. Before, it kept the hero word and dropped the pair.
