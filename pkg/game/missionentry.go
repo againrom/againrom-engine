@@ -938,6 +938,7 @@ func seatWorld(r missionRequest, rules *campaignService, table *mapload.Table, m
 		if err := resumeWorld(ms, r.snap, table); err != nil {
 			return err
 		}
+		restoreMovedStructureRecords(ms, table, v)
 		// A fresh viewer has no light yet: light it before openMission
 		// projects the current tick.
 		v.RestoreLightClock(ms.World.Tick())

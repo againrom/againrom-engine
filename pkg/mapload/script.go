@@ -561,7 +561,7 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 			// since 0156, on the same pass and through the same arm the action nodes
 			// above use; this record dropped it until check opcode 17 needed it.
 			// Nothing about the decode changes -- the same Target_Item value reaches
-			// the same scriptItemCodeBase transform whichever node kind carries it.
+			// the same alm.ScriptItemCodeBase transform whichever node kind carries it.
 			Item: refd.item, HasItem: refd.hasItem,
 			// THE STRUCTURE REFERENCE (1033 B3), on the item reference's own
 			// terms above: resolved by bindParams on the same pass.
@@ -798,31 +798,15 @@ func lateReference(p scriptprofile.Profile, t, v uint32) bool {
 // can be checked against.
 func LateReference(p scriptprofile.Profile, t, v uint32) bool { return lateReference(p, t, v) }
 
-// scriptItemCodeBase is what the builder ADDS to a Target_Item value to get
-// the packed item code the compiled record carries.
-//
-// The original's own trigger builder stores `0xe18 + V` into the record's item
-// field as a WORD, and the two item arms then hand that field straight to the
-// item factory. So a Target_Item value is an offset into the class-14 block and
-// not an item code: value 6 becomes 0x0e1e, whose class nibble is 14 and whose
-// index — for class 14 alone, the whole low byte — is 30.
-//
-// THE ADDITION BELONGS HERE AND NOT IN THE ARM. It is a fact about how a map
-// file spells a reference, which is this package's business; pkg/sim reads
-// item codes and holds nothing about the file the world was built from.
-// Every authored value in the shipped corpus is 2..36, so every compiled
-// code is class 14 and none of them is zero.
-const scriptItemCodeBase uint32 = 0x0e18
-
 // ScriptItemCode is the item code a node's Target_Item value v names: the
 // low word is the game's own, the high one the number of an own material.
 func ScriptItemCode(v uint32) data.ItemCode {
-	return data.WideCode(uint16(scriptItemCodeBase+v), uint16(v>>16))
+	return data.WideCode(uint16(alm.ScriptItemCodeBase+v), uint16(v>>16))
 }
 
 // ScriptItemValue is the Target_Item value of code, ScriptItemCode's inverse.
 func ScriptItemValue(code data.ItemCode) uint32 {
-	return uint32(code.Own())<<16 | uint32(uint16(uint32(code.Word())-scriptItemCodeBase))
+	return uint32(code.Own())<<16 | uint32(uint16(uint32(code.Word())-alm.ScriptItemCodeBase))
 }
 
 // OwnScriptItems gives each item of an own material of t that m's script names

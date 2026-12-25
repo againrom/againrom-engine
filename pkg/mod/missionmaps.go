@@ -189,7 +189,7 @@ func (d MissionData) ListedWarnings(held func(int) error, offer func(Mission, st
 		}
 		kept = append(kept, m)
 	}
-	out := MissionData{Order: d.Order, Missions: make([]Mission, 0, len(d.Missions)+len(kept))}
+	out := MissionData{Order: d.Order, Requires: d.Requires, Missions: make([]Mission, 0, len(d.Missions)+len(kept))}
 	next := 0
 	for i, row := range d.Missions {
 		for ; next < len(kept) && kept[next].at <= i; next++ {

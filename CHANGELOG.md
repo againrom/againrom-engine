@@ -29,6 +29,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A save made in a mod where more than 1024 characters have fallen or stand at a place of the world map opens. Before, it was refused.
 - [ROM1] In a mod whose missions part by the hero's class, a mage goes his own way from the first mission on, also after a load of the save made at the start of a mission. Before, he could get the fighter's mission or a mercenary of the fighter's way.
 - [ROM2] A shop cell shows the price a mod gives a shipped item. Before, it showed the game's own price and took the mod's.
+- [BASE] With two or more mods on, the buildings and items on a mod's own maps are now the ones that mod placed. Before, another mod's building or item could stand there, or nothing did.
 
 ### For map makers and modders
 

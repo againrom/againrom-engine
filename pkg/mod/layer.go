@@ -104,8 +104,9 @@ func (p Precedence) After(later, earlier string) bool {
 	return false
 }
 
-// PrecedenceOf is the precedence the manifests of the ordered mods state.
-func PrecedenceOf(ordered []Entry) Precedence {
+// RequiresOf is the requires edges the manifests of the ordered mods state,
+// among the enabled ones.
+func RequiresOf(ordered []Entry) Precedence {
 	enabled := map[string]bool{}
 	for _, m := range ordered {
 		enabled[m.Manifest.ID] = true
@@ -118,6 +119,19 @@ func PrecedenceOf(ordered []Entry) Precedence {
 				p[id] = append(p[id], d.ID)
 			}
 		}
+	}
+	return p
+}
+
+// PrecedenceOf is the precedence the manifests of the ordered mods state.
+func PrecedenceOf(ordered []Entry) Precedence {
+	enabled := map[string]bool{}
+	for _, m := range ordered {
+		enabled[m.Manifest.ID] = true
+	}
+	p := RequiresOf(ordered)
+	for _, m := range ordered {
+		id := m.Manifest.ID
 		for _, l := range m.Manifest.LoadAfter {
 			if enabled[l] {
 				p[id] = append(p[id], l)

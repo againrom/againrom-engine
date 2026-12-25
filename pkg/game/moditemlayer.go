@@ -712,6 +712,12 @@ func (f *FrontEnd) setModItems(items mod.ItemData, materials ...mod.FactorRow) (
 	if err != nil {
 		return nil, err
 	}
+	ownersOf := map[string]string{}
+	for _, p := range patches {
+		if _, ok := ownersOf[p.Key]; !ok {
+			ownersOf[p.Key] = p.Mod
+		}
+	}
 	l, err := mod.Merge(itemRecordKind, itemLayer0(classes), func(r itemRecord) string { return r.key }, patches, items.Order, nil)
 	if err != nil {
 		return nil, err
@@ -719,6 +725,7 @@ func (f *FrontEnd) setModItems(items mod.ItemData, materials ...mod.FactorRow) (
 
 	added := ownMaterialItems(own)
 	allowed := map[*itemClass]map[int]map[itemPair]mod.ItemRow{armors: {}, shields: {}, weapons: {}}
+	var codes []mapload.ModItemCode
 	var addedRows []mod.ItemRow
 	var addedCodes []data.ItemCode
 	names := make(data.ItemNames, len(t.Names)+len(items.Rows))
@@ -810,6 +817,11 @@ func (f *FrontEnd) setModItems(items mod.ItemData, materials ...mod.FactorRow) (
 				Mod: r.Mod, Key: r.Key, Code: uint16(code), Row: uint8(row), StandInCode: uint16(in), StandInRow: uint8(inRow),
 				Price: price, Stock: r.Stock, Layer: layerDepth(r.Layer), Anchor: uint8(r.AnchorNo),
 			})
+			counter := mapload.ModItemCounterArmor
+			if class == shields {
+				counter = mapload.ModItemCounterShield
+			}
+			codes = append(codes, mapload.ModItemCode{Counter: counter, Code: uint16(code), Key: r.Key, Mod: ownersOf[rec.key]})
 			addedRows, addedCodes = append(addedRows, r), append(addedCodes, code)
 			// Each pair the mod's material records allow is an item of the
 			// row: its masks let shops roll it, it is worn as the row's item
@@ -879,6 +891,8 @@ func (f *FrontEnd) setModItems(items mod.ItemData, materials ...mod.FactorRow) (
 			}
 			allowed[weapons][rec.row] = rec.pairs
 			weapons.rows[rec.row] = data.OverlayRow{Name: rec.key, Params: rec.params, Raw: raw, Pairs: pairs, Own: takes}
+			codes = append(codes, mapload.ModItemCode{Counter: mapload.ModItemCounterWeapon,
+				Code: uint16(data.ComposeItemCode(0, rec.class.shop(rec.params), 0, rec.row)), Key: w.Key, Mod: ownersOf[rec.key]})
 			name, err := shown(w.Mod, w.File, w.NameLine, w.Name)
 			if err != nil {
 				return nil, err
@@ -923,6 +937,7 @@ func (f *FrontEnd) setModItems(items mod.ItemData, materials ...mod.FactorRow) (
 			treasureIcons = append(treasureIcons, treasureIcon{row: r, code: code, icon: icon})
 			added = append(added, mapload.ModItem{Mod: r.Mod, Key: r.Key, Code: uint16(code), Row: uint8(code), StandInCode: uint16(code),
 				Price: r.Price, Treasure: true})
+			codes = append(codes, mapload.ModItemCode{Counter: mapload.ModItemCounterCarried, Code: uint16(code), Key: r.Key, Mod: ownersOf[rec.key]})
 		case rec.adds(mod.ItemThing):
 			things = append(things, *rec.added)
 		default:
@@ -984,6 +999,7 @@ func (f *FrontEnd) setModItems(items mod.ItemData, materials ...mod.FactorRow) (
 		folderIcons = append(folderIcons, treasureIcon{row: mod.ItemRow{Mod: r.Mod, File: r.File}, code: code, icon: icon})
 		added = append(added, mapload.ModItem{Mod: r.Mod, Key: key, Code: uint16(code), Row: uint8(code), StandInCode: uint16(code),
 			Treasure: true, Register: r.ID})
+		codes = append(codes, mapload.ModItemCode{Counter: mapload.ModItemCounterCarried, Code: uint16(code), Key: key, Mod: r.Mod})
 	}
 	// A shipped row switched off keeps its shipped numbers and allows no
 	// pair, so no shop rolls it; an item of it a save holds still loads.
@@ -1014,6 +1030,7 @@ func (f *FrontEnd) setModItems(items mod.ItemData, materials ...mod.FactorRow) (
 	}
 	t.Names = names
 	t.Mods.Items = append(t.Mods.Items[:0:0], added...)
+	t.Mods.ItemCodes = append(t.Mods.ItemCodes[:0:0], codes...)
 	var ownPictures []pairPicture
 	for _, c := range []*itemClass{{name: "armour", base: t.Armors, shop: data.ArmorShopClass}, {name: "shield", base: t.Shields, shop: data.ShieldShopClass}, {name: "weapon", base: t.Weapons, shop: data.WeaponShopClass}} {
 		if len(own) == 0 {

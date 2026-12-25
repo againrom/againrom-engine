@@ -179,6 +179,9 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 		return Result{}, fmt.Errorf("the mods set rules the game refuses: %w", err)
 	}
 	sh.data.SetOrder(mod.PrecedenceOf(ordered))
+	if !sh.data.Missions.Empty() {
+		sh.data.Missions.Requires = mod.RequiresOf(ordered)
+	}
 	if !sh.files.Empty() {
 		sh.files.Order = mod.PrecedenceOf(ordered)
 	}

@@ -77,22 +77,146 @@ func (d *Document) Version() uint32 {
 	return binary.LittleEndian.Uint32(d.data[FileFormatVersion:])
 }
 
-// MoveUnitClasses gives each placed unit whose class moved names the class it
-// is moved to. The second game's record holds the class at the same offset.
-func (d *Document) MoveUnitClasses(moved map[int]int) error {
+// ItemKey is an item code's class and row index (the whole low byte for class 14).
+type ItemKey struct {
+	Class, Index uint8
+}
+
+// ItemKeyOf returns the class and row index of item code c.
+func ItemKeyOf(c uint16) ItemKey {
+	return ItemKey{Class: ItemClass(c), Index: ItemIndex(c)}
+}
+
+func withItemKey(code uint16, k ItemKey) uint16 {
+	if k.Class == lootClass14 {
+		return code&^0x0fff | uint16(k.Class&lootClassMask)<<lootClassShift | uint16(k.Index)
+	}
+	return code&^(uint16(lootClassMask)<<lootClassShift|lootIndexMask) |
+		uint16(k.Class&lootClassMask)<<lootClassShift | uint16(k.Index&lootIndexMask)
+}
+
+// Moves maps map-authored class and item numbers to their runtime numbers.
+type Moves struct {
+	Units      map[int]int
+	Structures map[int]int
+	Items      map[ItemKey]ItemKey
+}
+
+// Empty reports that m moves nothing.
+func (m Moves) Empty() bool {
+	return len(m.Units) == 0 && len(m.Structures) == 0 && len(m.Items) == 0
+}
+
+// Move applies moves to the document's records in one pass over the records.
+// Each value is read once and replaced at most once; values not in moves stay.
+func (d *Document) Move(moves Moves) error {
+	if moves.Empty() {
+		return nil
+	}
 	m, err := d.Map()
 	if err != nil {
 		return err
 	}
+	le := binary.LittleEndian
 	for i, id := range d.RecordTypeIDs() {
-		if id != TypeUnits || m.Meta.Count6 == 0 {
-			continue
-		}
 		start, size := d.spans[i].headerOff+RecordHeaderSize, d.spans[i].payloadSize
-		for at := 0; at < size; at += size / int(m.Meta.Count6) {
-			class := d.data[start+at+UnitClass:]
-			if to, ok := moved[int(int16(binary.LittleEndian.Uint16(class)))]; ok {
-				binary.LittleEndian.PutUint16(class, uint16(to))
+		payload := d.data[start : start+size]
+		switch id {
+		case TypeObjects:
+			if len(moves.Structures) == 0 || m.Meta.Count4 == 0 {
+				continue
+			}
+			cur := 0
+			for j := 0; j < int(m.Meta.Count4) && cur+ObjectSize <= len(payload); j++ {
+				rec := payload[cur : cur+ObjectSize]
+				kind := le.Uint32(rec[ObjectKind:])
+				ext := kind == ObjectExtKind || (d.format == dialectROM2 && kind&rom2ObjectExt != 0)
+				if to, ok := moves.Structures[int(uint8(kind))]; ok {
+					le.PutUint32(rec[ObjectKind:], kind&^0xff|uint32(uint8(to)))
+				}
+				cur += ObjectSize
+				if ext {
+					cur += ObjectExtSize
+				}
+			}
+		case TypeUnits:
+			if len(moves.Units) == 0 || m.Meta.Count6 == 0 {
+				continue
+			}
+			stride := size / int(m.Meta.Count6)
+			if stride < UnitClass+2 || stride*int(m.Meta.Count6) != size {
+				continue
+			}
+			for at := 0; at < size; at += stride {
+				class := payload[at+UnitClass:]
+				if to, ok := moves.Units[int(int16(le.Uint16(class)))]; ok {
+					le.PutUint16(class, uint16(to))
+				}
+			}
+		case TypeScript:
+			if len(moves.Items) == 0 {
+				continue
+			}
+			frame, err := FrameScript(payload)
+			if err != nil {
+				continue
+			}
+			for _, arr := range [2]ScriptArray{frame.Actions, frame.Conditions} {
+				for j := 0; j < arr.N; j++ {
+					rec := payload[arr.First+j*arr.Size : arr.First+(j+1)*arr.Size]
+					for k := range ScriptParams {
+						if le.Uint32(rec[ScriptNodeTypes+4*k:]) != ScriptParamItem {
+							continue
+						}
+						code := uint16(ScriptItemCodeBase + le.Uint32(rec[ScriptNodeValues+4*k:]))
+						if to, ok := moves.Items[ItemKeyOf(code)]; ok {
+							next := withItemKey(code, to)
+							le.PutUint32(rec[ScriptNodeValues+4*k:], uint32(uint16(uint32(next)-ScriptItemCodeBase)))
+						}
+					}
+				}
+			}
+		case TypeLoot:
+			if len(moves.Items) == 0 || m.Meta.Word2C == 0 {
+				continue
+			}
+			heads, end, err := lootHeads(m, payload)
+			if err != nil || end != len(payload) {
+				continue
+			}
+			head := LootHeadShort
+			if m.FormatVersion >= LootWideHeadVersion {
+				head = LootHeadWide
+			}
+			for _, h := range heads {
+				elemN := int(le.Uint32(payload[h+LootCount:]))
+				for k := 0; k < elemN; k++ {
+					elem := payload[h+head+k*LootElementSize:]
+					code := le.Uint16(elem[LootElementCode:])
+					if to, ok := moves.Items[ItemKeyOf(code)]; ok {
+						le.PutUint16(elem[LootElementCode:], withItemKey(code, to))
+					}
+				}
+			}
+		case SecondTypeLists:
+			if d.format != dialectROM2 || len(moves.Items) == 0 || listCount(m.Meta.Count11[0]) == 0 {
+				continue
+			}
+			n11 := m.Meta.Count11
+			want := rom2Type11A*listCount(n11[0]) + rom2Type11B*listCount(n11[1]) + rom2Type11C*listCount(n11[2])
+			n11a := rom2Type11A * listCount(n11[0])
+			if uint64(size) != want && !(i == len(d.spans)-1 && uint64(len(d.data)-start) >= want) {
+				continue
+			}
+			offers := d.data[start : start+int(n11a)]
+			for at := 0; at < len(offers); at += rom2Type11A {
+				if le.Uint32(offers[at+4:])&2 == 0 {
+					continue
+				}
+				code := le.Uint16(offers[at+8:])
+				if to, ok := moves.Items[ItemKeyOf(code)]; ok {
+					le.PutUint16(offers[at+8:], withItemKey(code, to))
+				}
 			}
 		}
 	}

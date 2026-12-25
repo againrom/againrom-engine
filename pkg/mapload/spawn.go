@@ -1657,6 +1657,8 @@ type ModContext struct {
 	AcceptUnmarked bool
 	// Items are the items the mods added to the item tables.
 	Items []ModItem
+	// ItemCodes records each added item row in allocation order for map moves.
+	ItemCodes []ModItemCode
 	// Things are the finished things the mods name; nil for none.
 	Things *Things
 	// Characters are the characters the mods edited, for the names the panels
@@ -1679,6 +1681,8 @@ type ModContext struct {
 	Bodies data.BodyList
 	// Missions are the missions the mods add, played by a guest party.
 	Missions mod.MissionData
+	// MovedStructures holds the structure class ids this load moved map records to.
+	MovedStructures map[uint16]bool
 	// Terrain are the tile groups the mods add, each with its land kind and
 	// the frames of its strips.
 	Terrain mod.TerrainData
@@ -1688,6 +1692,25 @@ type ModContext struct {
 	// Documents are the document registers each mod declares; a mission
 	// seats those of the mod that plays it.
 	Documents mod.DocumentData
+}
+
+// ModItemCounter names the allocator counter that gave an added item its code.
+type ModItemCounter uint8
+
+const (
+	ModItemCounterArmor ModItemCounter = iota + 1
+	ModItemCounterShield
+	ModItemCounterWeapon
+	ModItemCounterCarried
+)
+
+// ModItemCode records one added item row in allocation order: its counter,
+// its runtime code, its row key and the mod that owns the row.
+type ModItemCode struct {
+	Counter ModItemCounter
+	Code    uint16
+	Key     string
+	Mod     string
 }
 
 // ModItem is an item a mod added, in the form the save writer and the shop

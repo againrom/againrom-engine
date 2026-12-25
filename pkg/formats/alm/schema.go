@@ -131,6 +131,8 @@ const (
 	ScriptNodeTypes      = 0x74
 	ScriptNodeTexts      = 0x9c
 	ScriptParams         = 10
+	ScriptParamItem      = 8
+	ScriptItemCodeBase   = uint32(0x0e18)
 	ScriptTriggerPairs   = 0x80
 	ScriptTriggerActions = 0x98
 	ScriptTriggerCompare = 0xa8

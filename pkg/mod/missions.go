@@ -241,6 +241,8 @@ func (g GuestMember) ID() string {
 type MissionData struct {
 	Missions []Mission
 	Order    Precedence
+	// Requires maps each enabled mod id to the enabled mod ids it requires.
+	Requires Precedence
 	// HandedOut are the mission numbers a shop, school or tavern row of the
 	// mods' towns hands out; an added campaign mission named here is reached
 	// without an automatic link. The game sets it from the towns file.
@@ -253,6 +255,51 @@ type MissionData struct {
 
 // Empty reports that no mod declares a mission.
 func (d MissionData) Empty() bool { return len(d.Missions) == 0 && len(d.maps) == 0 }
+
+// MapMods returns the distinct mod ids that own a mission map in d.
+func (d MissionData) MapMods() []string {
+	var out []string
+	seen := map[string]bool{}
+	add := func(id string) {
+		if id != "" && !seen[id] {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+	for _, m := range d.Missions {
+		if len(m.MapBytes) > 0 {
+			add(m.Mod)
+		}
+	}
+	for _, m := range d.maps {
+		if len(m.MapBytes) > 0 {
+			add(m.Mod)
+		}
+	}
+	return out
+}
+
+// WithMapBytes returns a copy of d with transform applied to each map's bytes.
+func (d MissionData) WithMapBytes(transform func(modID string, b []byte) []byte) MissionData {
+	out := d
+	if len(out.Missions) > 0 {
+		out.Missions = slices.Clone(out.Missions)
+		for i := range out.Missions {
+			if len(out.Missions[i].MapBytes) > 0 {
+				out.Missions[i].MapBytes = transform(out.Missions[i].Mod, out.Missions[i].MapBytes)
+			}
+		}
+	}
+	if len(out.maps) > 0 {
+		out.maps = slices.Clone(out.maps)
+		for i := range out.maps {
+			if len(out.maps[i].MapBytes) > 0 {
+				out.maps[i].MapBytes = transform(out.maps[i].Mod, out.maps[i].MapBytes)
+			}
+		}
+	}
+	return out
+}
 
 // Heroes is the set of starting heroes the mission plays for.
 func (m Mission) Heroes() herokind.Set { return herokind.Named(m.Class, m.Sex) }
@@ -533,7 +580,7 @@ func MergeMissions(d MissionData) (MissionData, []Override, error) {
 	if err != nil {
 		return MissionData{}, nil, err
 	}
-	out := MissionData{Missions: slices.Clone(l.Records), Order: d.Order, HandedOut: slices.Clone(d.HandedOut)}
+	out := MissionData{Missions: slices.Clone(l.Records), Order: d.Order, Requires: d.Requires, HandedOut: slices.Clone(d.HandedOut)}
 	if err := out.checkChains(); err != nil {
 		return MissionData{}, nil, err
 	}

@@ -917,6 +917,8 @@ switched off keeps its shipped numbers, and every material mask of its tiers is
 emptied, so no shop sells it; an item of it a save already holds still loads.
 A change of an added row sets `off` only; its numbers are its own row's.
 The editor's Items page writes these tables (`docs/story/1601_1700/1666/story.md`).
+On a mod's maps, added items take the numbers of the mod's `requires` set and
+translate at load (see Own numbers on a mod's maps).
 
 ### Item names with magic and bonuses
 
@@ -1988,6 +1990,28 @@ briefing = "prologue.briefing"
 after    = 20
 party    = "npc22"
 ```
+
+### Own numbers on a mod's maps
+
+A mod's map names buildings, items (armour, shields, weapons, their material
+pairs and finished things, treasures and document folders in sacks, script item
+parameters, and second-game inn offers) and creatures by the numbers their rows
+take when only that mod and the mods it `requires` (directly or through another;
+`load-after` does not count) are on, as the editor writes them. With other mods
+on, the game translates those numbers at load in one pass to the numbers those
+rows take in the whole set; the file on disk does not change. With one mod or
+none, nothing changes.
+
+If a mod (or a mod it `requires`) edits or overrides a building, item or
+creature added by another mod without requiring that mod, its maps are read as
+written for the whole set and stay untranslated for all three kinds. The mod
+that added the row still translates as usual, unless another mod outside its
+`requires` set switches one of its added items off (an off item takes no code),
+in which case its maps stay as written too.
+
+A save taken inside a mission by an older version of the game keeps the numbers
+its saved world holds (its placed buildings keep drawing with the saved world's
+classes); a new start of the mission gets the translated numbers.
 
 ### What works only in the first game
 
@@ -4463,7 +4487,9 @@ structure registry or its Buildings table, and the rows of all active mods take
 the next numbers in load order. On the second game's install the first mod class
 is 180. The editor writes the number when you place the class. A map written by
 hand must hold it: open a placed one and read it from
-`--editor -map <map> -select Structure:<n> -snapshot <file>.png`.
+`--editor -map <map> -select Structure:<n> -snapshot <file>.png`. On a mod's
+maps, placed buildings take the numbers of the mod's `requires` set and
+translate at load (see Own numbers on a mod's maps).
 
 ```toml
 [[structure]]
@@ -4558,11 +4584,8 @@ the next id above the highest class id and Units type id, in the order the mods
 state their distinct keys (off rows included). Ids end at 255; more rows are
 refused, naming both counts.
 
-A mod's map names the mod's own creatures by the ids they take when no other mod
-is on, as the editor writes them. With other mods on, the game gives the placed
-creatures the ids their rows take in that set; the file does not change. A mod
-that states a creature key of another mod too is read as made for both: its maps
-name creatures by the ids of the set.
+On a mod's maps, placed creatures take the numbers of the mod's `requires` set
+and translate at load (see Own numbers on a mod's maps).
 
 ```toml
 [[creature]]
