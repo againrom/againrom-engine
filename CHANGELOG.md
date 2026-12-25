@@ -131,6 +131,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In the shop of a map, selling one of two cells of the same potion at different prices now takes the cell you chose. Before, the other cell could be taken instead.
 - [BASE] In a network game, dropping the same pack stack twice before the first drop is carried out no longer drops a second, equal stack.
 - [BASE] The game can be saved while one sack on the ground holds tens of thousands of equal items. Before, the save failed.
+- [BASE] A crash report is now written and shown also when the saves folder you chose is inside the game folder.
+- [BASE] An install whose font is missing now also shows the message about an earlier crash.
+- [BASE] A game folder that lacks one of the game's files now says in your language which file is missing and which folder was searched, and when you start the game on its own the message stays in a window until you close it. Before, the program ended with a technical line and the window closed at once.
+- [BASE] A character file that is damaged, too large or has no worn items now says so in your language and names the file, and asks you to choose another character. Before, the game showed a technical error.
+- [BASE] When a save cannot be written, the game now says in your language which file or folder was not written, why, what to do, and that the earlier saves are unharmed; a save file held by another program on Windows now has its own words too. Before, the message named no file and did not say the earlier saves were safe.
 
 ### For map makers and modders
 

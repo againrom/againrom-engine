@@ -84,3 +84,24 @@ func showLinuxDialog(request Request, lookup func(string) (string, error), run l
 	}
 	return unavailable(request)
 }
+
+func linuxTellArgs(tool, title, text string) []string {
+	if tool == "zenity" {
+		return []string{"--info", "--no-markup", "--title=" + title, "--text=" + text}
+	}
+	return []string{"--title", title, "--msgbox", text}
+}
+
+func showLinuxTell(title, text string, lookup func(string) (string, error), run linuxDialogRunner) error {
+	for _, tool := range []string{"zenity", "kdialog"} {
+		executable, err := lookup(tool)
+		if err != nil {
+			continue
+		}
+		_, code, err := run(executable, linuxTellArgs(tool, title, text))
+		if err == nil && code == 0 {
+			return nil
+		}
+	}
+	return ErrUnavailable
+}

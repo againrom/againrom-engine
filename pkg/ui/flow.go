@@ -610,6 +610,8 @@ type flow struct {
 	townBox townBox
 	// menuBox is the notice box open over the main menu (menubox.go).
 	menuBox *dialogRun
+	// noticeSeen is called once the menu message is drawn on the canvas, then dropped.
+	noticeSeen func()
 	// cover is the screen shown over the running mission, if any (cover.go).
 	cover coverShown
 

@@ -96,3 +96,26 @@ func showOsascript(request Request, run osascriptRunner) (Result, error) {
 	stdout, stderr, err := run(osascriptCommand(request, startDir))
 	return osascriptResult(request.Kind, stdout, stderr, err)
 }
+
+// osascriptTellCommand builds the script of a message window; title and text
+// are arguments, never part of the script text.
+func osascriptTellCommand(title, text string) []string {
+	script := strings.Join([]string{
+		"on run argv",
+		"activate",
+		"display dialog (item 2 of argv) with title (item 3 of argv) buttons {\"OK\"} default button 1",
+		"end run",
+	}, "\n")
+	return []string{"-e", script, osascriptLead, text, title}
+}
+
+func tellOsascript(title, text string, run osascriptRunner) error {
+	_, stderr, err := run(osascriptTellCommand(title, text))
+	if err != nil {
+		if message := strings.TrimSpace(stderr); message != "" {
+			return fmt.Errorf("system message: %w: %s", err, message)
+		}
+		return fmt.Errorf("system message: %w", err)
+	}
+	return nil
+}

@@ -211,11 +211,17 @@
 "save.refused.control_char" = "save name contains a control character"
 "save.refused.reserved_name" = "save name is reserved by the operating system"
 "save.refused.choose_dir" = "choose a save directory"
-"save.refused.read_only" = "The saves folder does not allow writing. Choose another one in the starter."
+"save.refused.read_only" = "Not saved to %s: no right to write, or another program holds it. Close it or change the folder. Earlier saves are unharmed."
+"save.refused.read_only_restore" = "Not saved to %s: no right to write, or another program holds it. The earlier file was not put back: %s"
+"save.refused.saves_folder" = "the saves folder"
 "save.moved.title" = "Your saves are in another folder"
 "save.moved.line" = "The game now keeps your saves in the folder %s"
-"save.refused.disk_full" = "Not saved: the disk is full. Free some space and save again."
+"save.refused.disk_full" = "Not saved to %s: the disk is full. Free some space and save again. Earlier saves are unharmed."
+"save.refused.disk_full_restore" = "Not saved to %s: the disk is full. The earlier file was not put back: %s"
+"save.refused.file_held" = "Not saved to %s: another program holds the file. Close it and save again. Earlier saves are unharmed."
+"save.refused.file_held_restore" = "Not saved to %s: another program holds the file. The earlier file was not put back: %s"
 "save.refused.dir_gone" = "The folder of saves is not there. Is its disk connected?"
+"save.refused.dir_gone_restore" = "The folder of saves is not there. The earlier file was not put back: %s"
 
 # Save and load pages: the answers of the second game's delete question.
 "load.delete.yes" = "Yes"
@@ -231,6 +237,7 @@
 "characters.unstored" = "This game has no character folder to store the character in."
 "characters.unheld" = "This hero no longer fits in his character file. Only his statistics, his money and what he wears were stored."
 "characters.unwritten" = "The character was not written: %v"
+"characters.unusable" = "The character file %s cannot be used: it is damaged, too large or has no worn items. Choose another character."
 
 # Select Connection's one row: the original lists the system's provider name.
 "connect.protocol" = "Internet TCP/IP Connection For DirectPlay"
@@ -5125,3 +5132,5 @@
 "editor.saveresult.pages" = "Map texts"
 "editor.saveresult.labels" = "Variable names and dialogues"
 "editor.saveresult.eventtext" = "Event text"
+# A game folder that lacks required archives.
+"base.not_install" = "The folder %s is missing %s; point the game at the folder of an installed game."

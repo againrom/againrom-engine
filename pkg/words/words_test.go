@@ -41,7 +41,7 @@ var recaptioned = map[string]bool{"keys.action.spell": true, "options.autocast":
 // laterIDs are ids authored after the dump, like the editor words.
 var laterIDs = map[string]bool{"load.mods.material": true, "item.material.adjective_endings": true, "item.material.noun_endings": true, "keys.action.message-colours": true, "options.message_colours": true, "keys.action.unit-names": true, "options.unit_names": true, "keys.action.bind-item": true, "keys.action.bind-spell": true,
 	"characters.title": true, "characters.ok": true, "characters.new": true, "characters.left": true,
-	"characters.full": true, "characters.unstored": true, "characters.unheld": true, "characters.unwritten": true, "connect.protocol": true,
+	"characters.full": true, "characters.unstored": true, "characters.unheld": true, "characters.unwritten": true, "characters.unusable": true, "connect.protocol": true,
 	"gold.title": true, "quick.save_unavailable": true, "quick.load_unavailable": true, "save.nowhere": true, "save.installed": true, "save.installed_kept": true,
 	"save.overwrite.ask": true, "load.worn.title": true, "load.worn.hint": true, "load.worn.pack": true,
 	"load.bodies.title": true, "load.bodies.row": true, "load.lost.title": true, "load.lost.row": true,
@@ -75,8 +75,11 @@ var laterIDs = map[string]bool{"load.mods.material": true, "item.material.adject
 	"save.refused.label_rune": true, "save.refused.bad_name": true, "save.refused.control_char": true,
 	"save.refused.reserved_name": true, "save.refused.choose_dir": true, "save.refused.read_only": true, "save.moved.title": true, "save.moved.line": true,
 	"save.refused.room": true, "save.refused.disk_full": true, "save.refused.dir_gone": true,
+	"save.refused.file_held": true, "save.refused.disk_full_restore": true, "save.refused.read_only_restore": true,
+	"save.refused.file_held_restore": true, "save.refused.dir_gone_restore": true, "save.refused.saves_folder": true,
 	"sound.fault.title": true, "sound.fault.line": true, "sound.fault.none": true,
 	"crash.title": true, "crash.line": true,
+	"base.not_install": true,
 	"win.loss.changes": true, "win.loss.party": true, "win.loss.companion": true, "win.loss.next": true, "win.loss.next.town": true, "win.loss.waiting": true, "win.loss.all": true}
 
 func TestTablesEqualTheReplacedWords(t *testing.T) {
@@ -332,6 +335,9 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 					}
 					if ok && sel.Sel.Name == "records" && len(n.Args) == 1 {
 						args = append(args, n.Args[0])
+					}
+					if ok && sel.Sel.Name == "addMenuNotice" && len(n.Args) >= 2 {
+						args = append(args, n.Args[0], n.Args[1])
 					}
 					if ok && sel.Sel.Name == "wordChoice" && len(n.Args) == 2 {
 						args = append(args, n.Args[1])

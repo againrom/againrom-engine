@@ -849,12 +849,18 @@ func (g *netGame) sessionOpener(source string, rs random.Session, m *runningMap)
 // seatPlayer gives seat i, the host's or the second, to the player of st with
 // his character's party and what he brings.
 func (n *netSeat) seatPlayer(i int, st SessionStart, returning bool) error {
+	// The host seats itself first, a guest second. A peer's file name is not
+	// known here: its character's name stands for it.
+	name := n.file.name
+	if own := n.host == (i == 0); !own {
+		name = st.Name
+	}
 	c, err := n.f.decodeCharacter(n.file.row, st.Character)
 	if err != nil {
-		return err
+		return n.f.characterFileFailure(name, err)
 	}
 	if err := n.f.refuseCharacter(c); err != nil {
-		return err
+		return n.f.characterFileFailure(name, err)
 	}
 	if returning {
 		if st.Name != asciiLabel([]byte(c.result.Name), n.f.textSelector()) {

@@ -637,7 +637,7 @@ func TestFlow(t *testing.T) {
 			// The Diplomacy Settings window's local copy of the relations.
 			"diplomacy": false,
 			// The notice box open over the main menu.
-			"menuBox": false,
+			"menuBox": false, "noticeSeen": false,
 			// The mission screen's carry on its way to the next map's viewer.
 			"kept": false,
 			// The next bird or animal call, which runs on over a LOAD.

@@ -13,6 +13,10 @@ func show(request Request) (Result, error) {
 	return showOsascript(request, runOsascript)
 }
 
+func tell(title, text string) error {
+	return tellOsascript(title, text, runOsascript)
+}
+
 func runOsascript(args []string) (string, string, error) {
 	var stdout, stderr bytes.Buffer
 	command := exec.Command("/usr/bin/osascript", args...)

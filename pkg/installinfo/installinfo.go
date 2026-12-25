@@ -78,6 +78,17 @@ func archiveLanguage(path string) string {
 	return languageEntry(LanguageSelector(fs))
 }
 
+// ArchiveLanguage reads the language entry of the main archive under root
+// through the same reader as Inspect: "english", "russian", "language
+// selector N", or "" when main.res cannot be read.
+func ArchiveLanguage(root string) string {
+	path, err := installpath.New(root).Path(base.MainArchive)
+	if err != nil {
+		return ""
+	}
+	return archiveLanguage(path)
+}
+
 // languageEntry is the language entry of an install language selector: its
 // locale's entry, else "language selector N".
 func languageEntry(selector int) string {

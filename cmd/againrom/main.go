@@ -109,6 +109,7 @@ import (
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
 	"againrom/pkg/namefold"
+	"againrom/pkg/pathdialog"
 	"againrom/pkg/ui"
 )
 
@@ -232,6 +233,7 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == launchset.MapToolFlag {
 		os.Exit(maptool.Main(os.Args[2:]))
 	}
+	desktop.tell = pathdialog.Tell
 	report := openCrashReport(os.Args[1:], os.Stderr)
 	code := run(os.Args[1:], os.Getenv, os.Stdout, os.Stderr)
 	report.Close()
@@ -270,15 +272,34 @@ func crashDirs(profile, root string) []crashreport.Dir {
 }
 
 // desktop is the window system a normal launch ends in: the call that gives the
-// window its icon and the call that opens the window and runs the game in it. A
-// test replaces both to watch a launch without opening a window.
+// window its icon, the call that opens the window and runs the game in it, and
+// the message window of a start that fails. A test replaces the calls to watch
+// a launch without opening a window.
 var desktop = struct {
 	setIcon func([]image.Image)
 	run     func(*ui.App) error
-}{ui.SetWindowIcon, (*ui.App).Run}
+	tell    func(title, text string) error
+}{setIcon: ui.SetWindowIcon, run: (*ui.App).Run}
 
 // gameWindowIcon hands the game's own icon to the window, on every root.
 func gameWindowIcon() { desktop.setIcon(appicon.Images(appicon.Game)) }
+
+// tellPlayer shows sentence in a message window on a direct start.
+func tellPlayer(o options, getenv func(string) string, sentence string) {
+	if desktop.tell != nil && directStart(o, getenv) {
+		_ = desktop.tell("AgainROM", sentence)
+	}
+}
+
+// directStart reports whether the launch shows a message window of its own:
+// not watched by the starter and not a command-line-only mode.
+func directStart(o options, getenv func(string) string) bool {
+	if getenv(crashreport.WatchedEnv) != "" {
+		return false
+	}
+	return !o.editor && !o.version && o.packMod == "" && !o.check && !o.mediaCheck &&
+		o.headless == "" && o.dumpBase == "" && o.fidelityCheck == ""
+}
 
 // launchStamp identifies the source tree a normal window was built from. A
 // `go run` process is otherwise visually indistinguishable from a stale binary,
@@ -796,6 +817,12 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 		fmt.Fprintf(stderr, "againrom: no -assets and no AGAINROM_ASSETS; using the install found at %s\n", root)
 	}
 	if root == "" {
+		// A game folder that lacks an archive is not discovered.
+		if lacking := game.LackingInstall(executable); lacking != nil {
+			code := refuseUsage(stderr, game.NotInstallText(lacking.Root, lacking.Missing))
+			tellPlayer(o, getenv, game.NotInstallText(lacking.Root, lacking.Missing))
+			return code
+		}
 		return refuseUsage(stderr, "no asset root configured; pass -assets or set AGAINROM_ASSETS, or run this binary from inside the game folder")
 	}
 
@@ -868,6 +895,12 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 	front, err := modFrontEnd(root, o, profile.Options, modRun.Files)
 	if err != nil {
 		fmt.Fprintln(stderr, "againrom:", err)
+		var notInstall *base.NotInstallError
+		if errors.As(baseErr, &notInstall) {
+			sentence := game.NotInstallText(notInstall.Root, notInstall.Missing)
+			fmt.Fprintf(stderr, "againrom: %s\n", sentence)
+			tellPlayer(o, getenv, sentence)
+		}
 		return 1
 	}
 	crashreport.Note("game %s", front.Base().Profile.ID)

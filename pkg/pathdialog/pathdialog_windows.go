@@ -22,7 +22,34 @@ var (
 	fileDialogID      = windows.GUID{Data1: 0x42f85136, Data2: 0xdb7e, Data3: 0x439c, Data4: [8]byte{0x85, 0xf1, 0xe4, 0x07, 0x5d, 0x13, 0x5f, 0xc8}}
 	shellItemID       = windows.GUID{Data1: 0x43826d1e, Data2: 0xe718, Data3: 0x42ee, Data4: [8]byte{0xbc, 0x55, 0xa1, 0xe2, 0x61, 0xc3, 0x7b, 0xfe}}
 	findOwnerCallback = windows.NewCallback(findOwnerWindow)
+	user32MessageBox  = windows.NewLazySystemDLL("user32.dll").NewProc("MessageBoxW")
 )
+
+func tell(title, text string) error {
+	if err := user32MessageBox.Find(); err != nil {
+		return fmt.Errorf("%w: %v", ErrUnavailable, err)
+	}
+	textPtr, err := windows.UTF16PtrFromString(text)
+	if err != nil {
+		return err
+	}
+	titlePtr, err := windows.UTF16PtrFromString(title)
+	if err != nil {
+		return err
+	}
+	const mbOK = 0x0
+	const mbIconWarning = 0x30
+	result, _, callErr := user32MessageBox.Call(0, uintptr(unsafe.Pointer(textPtr)), uintptr(unsafe.Pointer(titlePtr)), mbOK|mbIconWarning)
+	runtime.KeepAlive(textPtr)
+	runtime.KeepAlive(titlePtr)
+	if result == 0 {
+		if callErr != nil {
+			return fmt.Errorf("system message: %w", callErr)
+		}
+		return fmt.Errorf("system message: MessageBoxW returned %d", result)
+	}
+	return nil
+}
 
 type comObject struct {
 	vtable *[29]uintptr

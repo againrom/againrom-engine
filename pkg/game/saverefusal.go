@@ -5,11 +5,13 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
 	"syscall"
 
+	"againrom/pkg/hostfile"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
@@ -215,8 +217,11 @@ func (f *FrontEnd) playerSaveError(err error) error {
 		return errors.New(f.Words.Engine.Text(r.playerWord()))
 	}
 	var wr *words.Refusal
-	if !errors.As(err, &wr) && !errors.As(saveDiskError(err), &wr) {
-		return err
+	if !errors.As(err, &wr) {
+		name := f.Words.Engine.Text("save.refused.saves_folder")
+		if !errors.As(saveDiskError(err, name), &wr) {
+			return err
+		}
 	}
 	if errors.As(err, new(syscall.Errno)) {
 		fmt.Fprintln(os.Stderr, "againrom: save:", err)
@@ -231,15 +236,35 @@ var diskFull = map[bool][]syscall.Errno{
 	true:  {39, 112},
 }[runtime.GOOS == "windows"]
 
+// fileHeld are the system's numbers for a file another program holds; Windows
+// answers with its sharing and lock violations.
+var fileHeld = map[bool][]syscall.Errno{
+	false: {syscall.ETXTBSY, syscall.EBUSY},
+	true:  {32, 33},
+}[runtime.GOOS == "windows"]
+
+// savedFolder is how a sentence names the folder of saves at dir.
+func savedFolder(dir string) string { return filepath.Base(dir) + string(filepath.Separator) }
+
+// saveRestoreWords are the rollback-failure sentences of the save errors.
+var saveRestoreWords = map[string]string{
+	"save.refused.disk_full": "save.refused.disk_full_restore",
+	"save.refused.read_only": "save.refused.read_only_restore",
+	"save.refused.file_held": "save.refused.file_held_restore",
+}
+
 // saveDiskError is a failed write into the folder of saves with the words the
-// player reads for a full disk, a closed folder and a folder that is gone. The
-// system's own error stays in the chain; any other failure is itself.
-func saveDiskError(err error) error {
+// player reads for a full disk, a closed folder, a held file and a folder that
+// is gone. The system's own error stays in the chain; any other failure is
+// itself.
+func saveDiskError(err error, name string) error {
 	var number syscall.Errno
 	var word string
 	switch {
 	case errors.As(err, &number) && slices.Contains(diskFull, number):
 		word = "save.refused.disk_full"
+	case errors.As(err, &number) && slices.Contains(fileHeld, number):
+		word = "save.refused.file_held"
 	case errors.Is(err, fs.ErrPermission):
 		word = "save.refused.read_only"
 	case errors.Is(err, fs.ErrNotExist):
@@ -247,7 +272,17 @@ func saveDiskError(err error) error {
 	default:
 		return err
 	}
-	return fmt.Errorf("%w: %w", words.Refuse(word), err)
+	var report *hostfile.RestoreReport
+	if errors.As(err, &report) {
+		if word == "save.refused.dir_gone" {
+			return fmt.Errorf("%w: %w", words.Refuse("save.refused.dir_gone_restore", report.Error()), err)
+		}
+		return fmt.Errorf("%w: %w", words.Refuse(saveRestoreWords[word], name, report.Error()), err)
+	}
+	if word == "save.refused.dir_gone" {
+		return fmt.Errorf("%w: %w", words.Refuse(word), err)
+	}
+	return fmt.Errorf("%w: %w", words.Refuse(word, name), err)
 }
 
 // admitSave is the admission ExportCurrentSave applies before it builds a

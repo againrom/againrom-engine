@@ -356,6 +356,12 @@ func (t *txn) publish(i int) error {
 	return nil
 }
 
+// RestoreReport is a rollback failure that a Set's Restore words reported.
+type RestoreReport struct{ Err error }
+
+func (e *RestoreReport) Error() string { return e.Err.Error() }
+func (e *RestoreReport) Unwrap() error { return e.Err }
+
 // restoreFailed reports a rollback failure of file i when the Words report
 // one, and keeps the backup the report names.
 func (t *txn) restoreFailed(i int, err error) error {
@@ -364,7 +370,7 @@ func (t *txn) restoreFailed(i int, err error) error {
 	}
 	report := say(t.s.Words.Restore, t.s.Files[i].Path, t.backups[i], err)
 	t.backups[i] = ""
-	return report
+	return &RestoreReport{Err: report}
 }
 
 // claim publishes the one staged file under the first free claimed name.

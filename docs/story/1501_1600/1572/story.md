@@ -114,13 +114,18 @@ inside it.
 
 ## Open debt
 
-- A mod's `[[inn]]` table cannot state `class` or `sex`; a row that names neither `zero` nor
-  `nonzero` keeps a layer 0 row's, and one that names either turns them back into slot gates.
-- A replacing mission plays for every starting hero; a per-hero replacement of a campaign map is
-  not offered.
-- The map editor's mission form shows neither key; it keeps them on save and drops them when a
-  mission becomes a replacing one. Whether its test play takes the chosen branch for the hero it
-  plays with is not checked.
-- The second game's campaign restoration (R2-ENGINE-419), which would append one of 93..96, is not
-  built (DIV-2392); built, it takes the catalog's hero slots and the same chooser.
+- A mod's `[[inn]]` table states `class` and `sex` like every offer table; a row that names
+  neither `zero` nor `nonzero` keeps a layer 0 row's hero conditions, and one that names either
+  replaces the matching hero condition with its slot gate.
+- A replacing mission can name `class` or `sex` and play for those starting heroes alone; its map
+  is served at `HeroMapAddress` for them, the other heroes keep the install's map. Such a row names
+  only its key, number, map, class or sex, `off` and `party = "main"`, and no pages or dialogues.
+- The map editor's mission form shows `class` and `sex` on a guest mission but hides them on a
+  campaign or replacing row, so a replacing mission's hero words cannot be edited there; it keeps
+  them on save and drops them when a mission becomes replacing, holding them for the turn back.
+  Test play writes the chosen hero's words into the test mission, and
+  `TestTestPlayWritesTheHeroTheCardsStandBeside` and `TestTestPlayPassesTheWindowsHero` assert it.
+- The second game's campaign restoration (R2-ENGINE-419) is built (`restoreAvailable`): bank 775
+  selects 93..96 from the bank slots 776 and 781 and keeps mod missions; it reads those slots
+  directly, not the catalog's hero slots or the shared chooser.
 - DIV-4409 to DIV-4411 are unused: no second-game mismatch remains in this result.

@@ -1,8 +1,10 @@
 package game
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"againrom/pkg/base"
@@ -51,6 +53,19 @@ func ProcessDirs(executable string) []string {
 		dirs = append(dirs, filepath.Dir(executable))
 	}
 	return dirs
+}
+
+// LackingInstall is the first process folder of executable that holds the main
+// archive and lacks another required one; nil when none does.
+func LackingInstall(executable string) *base.NotInstallError {
+	for _, dir := range ProcessDirs(executable) {
+		_, err := DetectBase(dir)
+		var lacking *base.NotInstallError
+		if errors.As(err, &lacking) && !slices.Contains(lacking.Missing, base.MainArchive) {
+			return lacking
+		}
+	}
+	return nil
 }
 
 // InstallHolding is the install that holds the file at path: the nearest

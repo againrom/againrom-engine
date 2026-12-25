@@ -62,6 +62,12 @@ type Func func(Request) (Result, error)
 
 var ErrUnavailable = errors.New("system path dialog unavailable")
 
+// Tell shows a system message window titled title with text and waits until
+// the player closes it. It is ErrUnavailable where the system has none.
+func Tell(title, text string) error {
+	return tell(title, text)
+}
+
 var dialogMu sync.Mutex
 
 // Show waits for a modal dialog. Call it from a worker, keeping the window's

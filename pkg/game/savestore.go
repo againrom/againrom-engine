@@ -260,7 +260,7 @@ func (s SaveStore) write(data []byte, tempBase, ext string, validate func(saveDi
 		return "", errors.New("no save directory configured")
 	}
 	if err := os.MkdirAll(s.Dir, 0o755); err != nil {
-		return "", saveDiskError(err)
+		return "", saveDiskError(err, savedFolder(s.Dir))
 	}
 	dir, err := resolveSaveDirectory(s.Dir)
 	if err != nil {
@@ -290,7 +290,7 @@ func (s SaveStore) write(data []byte, tempBase, ext string, validate func(saveDi
 		words: claimedSaveWords,
 	})
 	if err != nil {
-		return "", saveDiskError(err)
+		return "", saveDiskError(err, savedFolder(s.Dir))
 	}
 	return result.Name, nil
 }

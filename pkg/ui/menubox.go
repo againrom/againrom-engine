@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -74,9 +75,7 @@ func (a *App) SetCrashNotice(path string, seen func()) {
 	f := a.flow
 	a.addMenuNotice("crash.title", "crash.line", filepath.Base(path), filepath.Dir(path))
 	if f.menuFont == nil {
-		if seen != nil {
-			seen()
-		}
+		f.noticeSeen = seen
 		return
 	}
 	f.menuBox.seen = seen
@@ -118,4 +117,26 @@ func (a *App) composeMenuBox(dst *image.RGBA) {
 	if b := a.flow.menuBox; b != nil {
 		a.composeTextBox(dst, a.flow.menuFont, b)
 	}
+}
+
+const (
+	canvasNoticeLeft = 8
+	canvasNoticeTop  = 8
+	canvasNoticeLine = 16
+	canvasNoticeCols = 104
+)
+
+// canvasNoticeLines splits text into drawn lines: each newline starts a line,
+// and a line past canvasNoticeCols runes continues on the next.
+func canvasNoticeLines(text string) []string {
+	var out []string
+	for _, line := range strings.Split(text, "\n") {
+		r := []rune(line)
+		for len(r) > canvasNoticeCols {
+			out = append(out, string(r[:canvasNoticeCols]))
+			r = r[canvasNoticeCols:]
+		}
+		out = append(out, string(r))
+	}
+	return out
 }

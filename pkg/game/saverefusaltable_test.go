@@ -2,8 +2,11 @@ package game
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"againrom/pkg/base"
@@ -102,6 +105,7 @@ func TestSaveTheDiskRefusesIsToldInTheGamesLanguage(t *testing.T) {
 	}{
 		{diskFull[0], "save.refused.disk_full"},
 		{fs.ErrPermission, "save.refused.read_only"},
+		{fileHeld[0], "save.refused.file_held"},
 		{fs.ErrNotExist, "save.refused.dir_gone"},
 	} {
 		dir := t.TempDir()
@@ -114,7 +118,14 @@ func TestSaveTheDiskRefusesIsToldInTheGamesLanguage(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, err = prepared.Commit(true)
-		if got, want := f.playerSaveError(err).Error(), ru.Text(tc.word); err == nil || got != want || got == words.For("").Text(tc.word) {
+		worded := func(book words.Book) string {
+			text := book.Text(tc.word)
+			if strings.Contains(text, "%s") {
+				return fmt.Sprintf(text, filepath.Base(prepared.Paths[0]))
+			}
+			return text
+		}
+		if got, want := f.playerSaveError(err).Error(), worded(ru); err == nil || got != want || got == worded(words.For("")) {
 			t.Errorf("%s: the player reads %q, want %q", tc.word, got, want)
 		}
 		kept, err := os.ReadFile(older)

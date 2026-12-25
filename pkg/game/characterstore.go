@@ -19,6 +19,7 @@ import (
 	"againrom/pkg/mapload"
 	"againrom/pkg/namefold"
 	"againrom/pkg/ui"
+	"againrom/pkg/words"
 )
 
 // characterFolder is the player profile's folder of character files.
@@ -360,11 +361,37 @@ func readCharacterBytes(path string, limit int64, whole bool) ([]byte, os.FileIn
 	return b, info, err
 }
 
+// characterFileError is a character file the player cannot use, in his
+// language; the technical cause stays in the chain.
+type characterFileError struct {
+	text string
+	err  error
+}
+
+func (e *characterFileError) Error() string { return e.text }
+func (e *characterFileError) Unwrap() error { return e.err }
+
+// characterFileFailure words a character-file failure for the player; an
+// error that already has its own player words stays as it is.
+func (f *FrontEnd) characterFileFailure(name string, err error) error {
+	if err == nil {
+		return nil
+	}
+	var own *characterFileError
+	var wr *words.Refusal
+	if errors.As(err, &own) || errors.Is(err, ErrModMark) || errors.As(err, &wr) {
+		return err
+	}
+	fmt.Fprintln(os.Stderr, "againrom: character file:", err)
+	text := words.Said(f.Words.Engine, words.Refuse("characters.unusable", name))
+	return &characterFileError{text: text, err: err}
+}
+
 // readStoredCharacter reads the listed file name of the game's row in store
 // as the character a map entry takes.
 func (f *FrontEnd) readStoredCharacter(store CharacterStore, row characterStoreRow, name string) (storedCharacter, error) {
 	if row.read == nil {
-		return storedCharacter{}, errors.New(f.Words.Engine.Text("characters.unstored"))
+		return storedCharacter{}, &characterFileError{text: f.Words.Engine.Text("characters.unstored")}
 	}
 	path, err := characterFilePath(store.path(row), name, row, f.characterFences(), store.profile)
 	if err != nil {
@@ -384,7 +411,7 @@ func (f *FrontEnd) enteringCharacter(file sessionFile) (storedCharacter, error) 
 	if err == nil {
 		err = f.refuseCharacter(c)
 	}
-	return c, err
+	return c, f.characterFileFailure(file.name, err)
 }
 
 // refuseCharacter is the refusal of a file no map entry takes: one past the

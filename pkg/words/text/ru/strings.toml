@@ -209,11 +209,17 @@
 "save.refused.control_char" = "имя сохранения содержит управляющий символ"
 "save.refused.reserved_name" = "имя сохранения зарезервировано операционной системой"
 "save.refused.choose_dir" = "выберите папку для сохранения"
-"save.refused.read_only" = "В папку сохранений нельзя писать. Выберите другую в стартере."
+"save.refused.read_only" = "Не сохранено в %s: нет права записи или файл занят другой программой. Закройте ее или смените папку. Прежние сохранения целы."
+"save.refused.read_only_restore" = "Не сохранено в %s: нет права записи или файл занят другой программой. Прежний файл не возвращен: %s"
+"save.refused.saves_folder" = "папку сохранений"
 "save.moved.title" = "Сохранения теперь в другой папке"
 "save.moved.line" = "Теперь игра хранит ваши сохранения в папке %s"
-"save.refused.disk_full" = "Не сохранено: на диске нет места. Освободите место и сохранитесь снова."
+"save.refused.disk_full" = "Не сохранено в %s: на диске нет места. Освободите место и повторите. Прежние сохранения целы."
+"save.refused.disk_full_restore" = "Не сохранено в %s: на диске нет места. Прежний файл не возвращен: %s"
+"save.refused.file_held" = "Не сохранено в %s: файл занят другой программой. Закройте ее и повторите. Прежние сохранения целы."
+"save.refused.file_held_restore" = "Не сохранено в %s: файл занят другой программой. Прежний файл не возвращен: %s"
 "save.refused.dir_gone" = "Папки сохранений нет. Подключен ли ее диск?"
+"save.refused.dir_gone_restore" = "Папки сохранений нет. Прежний файл не возвращен: %s"
 
 # Save and load pages: the answers of the second game's delete question.
 "load.delete.yes" = "Да"
@@ -229,6 +235,7 @@
 "characters.unstored" = "У этой игры нет папки персонажей, куда можно сохранить персонажа."
 "characters.unheld" = "Герой больше не помещается в файл персонажа. Сохранены только его характеристики, деньги и надетые вещи."
 "characters.unwritten" = "Персонаж не записан: %v"
+"characters.unusable" = "Файл персонажа %s нельзя использовать: он поврежден, слишком велик или без надетых вещей. Выберите другого персонажа."
 
 # Select Connection's one row: the original lists the system's provider name.
 "connect.protocol" = "Подключение Internet TCP/IP для DirectPlay"
@@ -5122,3 +5129,5 @@
 "editor.saveresult.pages" = "Тексты карты"
 "editor.saveresult.labels" = "Имена переменных и диалоги"
 "editor.saveresult.eventtext" = "Текст событий"
+# В папке игры не хватает обязательных архивов.
+"base.not_install" = "В папке %s не хватает файлов: %s; укажите игре папку установленной игры."
