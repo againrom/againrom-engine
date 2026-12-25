@@ -181,6 +181,22 @@ func restoredCampaignFixture() (Campaign, sav.CampaignProjection) {
 	return c, p
 }
 
+// MISSION-316: a save of the original may list one side mission twice; it opens
+// with the first record, the marked one.
+func TestASideMissionListedTwiceOpensOnce(t *testing.T) {
+	c, projection := restoredCampaignFixture()
+	again := projection.Children[0]
+	again.Announced, again.Age = false, 0
+	projection.Children = append(projection.Children, again)
+	progress, err := campaignProgressFromSAV(c, projection)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(progress.children) != 2 || !progress.record(41).announced || progress.record(41).age != 1 || progress.record(51) == nil {
+		t.Fatalf("side missions = %+v, want 41 once, marked, and 51", progress.children)
+	}
+}
+
 func TestCompletingRestoredMainRebuildsTheNextRegistryRecord(t *testing.T) {
 	c, projection := restoredCampaignFixture()
 	c.Side = append(c.Side, 61, 62)

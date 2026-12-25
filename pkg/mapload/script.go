@@ -893,7 +893,7 @@ func bindParams(n alm.ScriptNode, refs ScriptRefs, rep *ScriptReport, cond bool,
 			}
 		case t == typeStructure:
 			id, ok := refs.Structures[uint16(v)]
-			if !ok {
+			if ok = ok && (v <= 0xffff || signedWord(v)); !ok {
 				miss(ScriptRefStructure, v)
 			}
 			if !b.hasStructure {
@@ -920,12 +920,23 @@ func resolveROM2Unit(v uint32, refs ScriptRefs) (sim.EntityID, bool) {
 	return id, ok
 }
 
+// signedWord reports whether v is a 16-bit number read with its sign, as a
+// script compares it in all 32 bits (TRIG-383).
+func signedWord(v uint32) bool { return v == uint32(int32(int16(v))) }
+
+// placedUnit is the map unit's number v names: any below the hero band, a
+// negative one included (TRIG-383).
+func placedUnit(v uint32) (uint16, bool) {
+	return uint16(v), int32(v) < scriptHeroBandLow && signedWord(v)
+}
+
 // resolveUnit resolves one Target_Unit value through its three id bands.
 func resolveUnit(v uint32, refs ScriptRefs) (sim.EntityID, bool) {
-	switch {
-	case v < scriptHeroBandLow:
-		id, ok := refs.Units[uint16(v)]
+	if word, ok := placedUnit(v); ok {
+		id, ok := refs.Units[word]
 		return id, ok
+	}
+	switch {
 	case v <= scriptHeroBandHigh:
 		if v == scriptHeroBandLow && refs.HasHero {
 			return refs.Hero, true

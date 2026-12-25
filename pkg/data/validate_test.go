@@ -111,16 +111,6 @@ func TestEveryMalformedCaseIsRejected(t *testing.T) {
 			},
 		},
 
-		// --- a duplicate ID -------------------------------------------------
-		{
-			label: "two classes carry one ID", section: "Unit1", key: "ID",
-			load: func(t *testing.T) (bool, error) {
-				return unitsFail(unitsReg(t, 2,
-					regDir("Unit0", regInt("ID", 1), regInt("File", 0)),
-					regDir("Unit1", regInt("ID", 1), regInt("File", 0))))
-			},
-		},
-
 		// --- the Parent family, four cases ----------------------------------
 		{
 			label: "Parent names an ID no class holds", section: "Unit1", key: "Parent",

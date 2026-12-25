@@ -12,8 +12,8 @@ import (
 //
 // Stage 1 records, per section and per key-table row, own[i][k]: the *reg.Node
 // THAT SECTION'S OWN body carries for row k, or nil. Nothing is inherited here,
-// and the ID -> section index map is built alongside, so a duplicate ID is
-// caught before any inheritance is resolved.
+// and the ID -> section index map is built alongside: of two sections with one
+// ID the later stays (UNIT-892).
 //
 // Stage 2 fills eff[i][k], the node the resolved value is taken from, under the
 // two guards this contract keeps apart. The difference between them is one
@@ -159,6 +159,9 @@ func LoadStructureClasses(r *reg.Reg) (*StructureClasses, error) {
 
 // --- the loader ------------------------------------------------------------
 
+// noParent is the Parent that names no class.
+const noParent = -1
+
 // loadSet is the whole of the three passes, over one registry's key table and
 // descriptor. Every failure path is `return none, err`, and the collection is
 // built by the final statement, so atomicity needs no mechanism of its own.
@@ -200,7 +203,7 @@ func loadSet[T any](r *reg.Reg, rows []keyRow[T], d descriptor, lens lengths, de
 	// with a negative capacity panics.
 	var names []string
 	var owns [][]*reg.Node
-	byID := make(map[int32]int)
+	last := make(map[int32]int)
 	for i := 0; i < count; i++ {
 		name := d.sectionPrefix + strconv.Itoa(i)
 		sec := r.Section(name)
@@ -233,11 +236,7 @@ func loadSet[T any](r *reg.Reg, rows []keyRow[T], d descriptor, lens lengths, de
 		// Validation names, and is left unreachable by ByID rather than rejected
 		// on a rule the contract does not state.
 		if idRow >= 0 && own[idRow] != nil {
-			id := own[idRow].Int
-			if prev, dup := byID[id]; dup {
-				return none, fmt.Errorf("%s: ID: %d is already the ID of %s", name, id, names[prev])
-			}
-			byID[id] = i
+			last[own[idRow].Int] = i
 		}
 
 		names = append(names, name)
@@ -246,25 +245,27 @@ func loadSet[T any](r *reg.Reg, rows []keyRow[T], d descriptor, lens lengths, de
 
 	// --- Stage 2: the resolved node per key, under the two guards -----------
 	effs := make([][]*reg.Node, len(owns))
+	above := make(map[int32]int) // the IDs of the sections before this one
 	for i, own := range owns {
-		// A present Parent is resolved through byID. No entry is unresolvable;
-		// an entry at index >= i is forward, and since every cycle needs at
-		// least one edge to an index not below the child's — a self-reference
-		// included — every cycle IS a forward edge and is rejected as one. No
-		// cycle detector exists, and nothing here compares a Parent to zero:
-		// Parent = 0 is an ordinary hit on the class whose ID is 0.
+		// A Parent names the last section with its ID before this one. An ID
+		// only a later section or this one holds is a forward edge, which
+		// every cycle has. Parent = 0 is an ordinary hit on the class whose
+		// ID is 0, and noParent names none (UNIT-891).
 		parent := -1
-		if parentRow >= 0 && own[parentRow] != nil {
+		if parentRow >= 0 && own[parentRow] != nil && own[parentRow].Int != noParent {
 			pid := own[parentRow].Int
-			p, ok := byID[pid]
+			p, ok := above[pid]
 			if !ok {
+				if later, held := last[pid]; held {
+					return none, fmt.Errorf("%s: Parent: ID %d is %s, which is not below this section",
+						names[i], pid, names[later])
+				}
 				return none, fmt.Errorf("%s: Parent: no class has ID %d", names[i], pid)
 			}
-			if p >= i {
-				return none, fmt.Errorf("%s: Parent: ID %d is %s, which is not below this section",
-					names[i], pid, names[p])
-			}
 			parent = p
+		}
+		if idRow >= 0 && own[idRow] != nil {
+			above[own[idRow].Int] = i
 		}
 
 		eff := make([]*reg.Node, len(rows))
@@ -304,7 +305,8 @@ func loadSet[T any](r *reg.Reg, rows []keyRow[T], d descriptor, lens lengths, de
 	}
 
 	// --- Stage 3: the public structs, once every class is resolved ----------
-	list := make([]*T, len(owns))
+	list := make([]*T, 0, len(owns))
+	index := make(map[int32]*T, len(last))
 	for i, eff := range effs {
 		c := new(T)
 		for k, row := range rows {
@@ -349,12 +351,14 @@ func loadSet[T any](r *reg.Reg, rows []keyRow[T], d descriptor, lens lengths, de
 		}
 		setBase(c, base)
 
-		list[i] = c
-	}
-
-	index := make(map[int32]*T, len(byID))
-	for id, i := range byID {
-		index[id] = list[i]
+		if idRow >= 0 && owns[i][idRow] != nil {
+			id := owns[i][idRow].Int
+			if last[id] != i {
+				continue // a later section took its ID
+			}
+			index[id] = c
+		}
+		list = append(list, c)
 	}
 	return classSet[T]{list: list, index: index}, nil
 }

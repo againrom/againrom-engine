@@ -104,7 +104,7 @@ func TestPlainParametersArePackedInEncounterOrder(t *testing.T) {
 
 func TestTheThreeTargetUnitBands(t *testing.T) {
 	refs := mapload.ScriptRefs{
-		Units:   map[uint16]sim.EntityID{21: 5},
+		Units:   map[uint16]sim.EntityID{21: 5, 0: 6, 0xfffe: 7},
 		Hero:    9,
 		HasHero: true,
 	}
@@ -117,6 +117,9 @@ func TestTheThreeTargetUnitBands(t *testing.T) {
 	}{
 		{"a placed unit", 21, refs, 5, true},
 		{"a placed unit the map does not carry", 22, refs, 0, false},
+		{"the number 0", 0, refs, 6, true},
+		{"a negative number", 0xfffffffe, refs, 7, true},
+		{"a number equal to a unit's in its low 16 bits alone", 0xffff0015, refs, 0, false},
 		{"the hero ordinal", 10001, refs, 9, true},
 		{"the hero ordinal with no hero", 10001,
 			mapload.ScriptRefs{Units: refs.Units}, 0, false},

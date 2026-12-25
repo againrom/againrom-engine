@@ -158,9 +158,12 @@ func TestSavePageListIsRuledAndTheFirstGamesIsNot(t *testing.T) {
 	}
 }
 
-func TestSavePageDeleteLeavesTheEmptySlotChosenAndTheNameEmpty(t *testing.T) {
+// MENU-655, R2-ENGINE-6671: after Delete the row that moved up is chosen, after
+// the last row the new last one, and with no save left the Empty Slot with an
+// empty name.
+func TestSavePageDeleteChoosesTheRowThatMovedUp(t *testing.T) {
 	fake := &pageSeamsFake{entries: []SaveEntry{
-		{Name: "game0001.sav", Label: "Alpha"}, {Name: "game0000.sav", Label: "Beta"}}}
+		{Name: "game0002.sav", Label: "Alpha"}, {Name: "game0001.sav", Label: "Beta"}, {Name: "game0000.sav", Label: "Gamma"}}}
 	a := lookApp(t, fake)
 	if err := a.HeadlessSaveSelect(2); err != nil {
 		t.Fatal(err)
@@ -168,17 +171,22 @@ func TestSavePageDeleteLeavesTheEmptySlotChosenAndTheNameEmpty(t *testing.T) {
 	if got := a.flow.saveScreen.request.Label; got != "Beta" {
 		t.Fatalf("name %q before the delete", got)
 	}
-	v := a.flow.saveScreen.view()
-	a.flow.confirmDeletePage(v)
-	if !v.ui.confirm {
-		t.Fatal("Delete did not ask")
+	for _, want := range []struct {
+		row  int
+		name string
+	}{{2, "Gamma"}, {1, "Alpha"}, {0, ""}} {
+		v := a.flow.saveScreen.view()
+		a.flow.confirmDeletePage(v)
+		if !v.ui.confirm {
+			t.Fatal("Delete did not ask")
+		}
+		a.acceptPage(v)
+		s := a.flow.saveScreen
+		if s.list.Selection() != want.row || s.request.Label != want.name {
+			t.Fatalf("after Delete and Yes: row %d name %q, want row %d name %q", s.list.Selection(), s.request.Label, want.row, want.name)
+		}
 	}
-	a.acceptPage(v)
-	s := a.flow.saveScreen
-	if s.list.Selection() != 0 || len([]rune(s.request.Label)) != 0 {
-		t.Fatalf("after Delete and Yes: row %d name %q, want row 0 and an empty name", s.list.Selection(), s.request.Label)
-	}
-	if rows := a.HeadlessRows(); len(rows) != 2 {
-		t.Fatalf("rows %d after the delete, want Empty Slot and one save", len(rows))
+	if rows := a.HeadlessRows(); len(rows) != 1 {
+		t.Fatalf("rows %d after the deletes, want the Empty Slot alone", len(rows))
 	}
 }

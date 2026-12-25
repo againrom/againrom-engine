@@ -167,6 +167,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In a network game a monster killed by your hero pays you gold at once, as much as the experience it is worth, besides what it drops, as in the original.
 - [BASE] With the right button held the map scrolls by whole cells the way your hand goes, four times as far as the hand, as in the original. Before, the map was dragged along with the pointer. A very short drag is still a click.
 - [ROM2] A mage with Summon set for automatic casting now casts it when he has an enemy to attack and the mana for it, as in the original. Before, he never did.
+- [BASE] After you delete a save on the Save page, the next older save is chosen, or the last one, as in the original and on the Load page. Before, the list jumped to the empty slot.
+- [BASE] The C key no longer presses Continue after a won mission, as in the original: a button answers only the letter marked in its caption. Escape still takes Continue, and Enter or V takes Victory.
+- [ROM1] A save of the original in which one side mission stands twice now opens, and the mission is offered once. Before, it was refused.
 
 ### For map makers and modders
 
@@ -246,6 +249,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A new building or unit in the map editor belongs to another player than yours at first. The map check says when buildings of the player show him the map around them, and one button gives them all away.
 - [ROM2] A new map in the editor has its two players and takes units at once, and the palette shows the pictures of the creatures. Before, a unit was refused on it.
 - [BASE] In the editor a mod's list now has one branch of maps, each with its mission. One press shows the settings of the map, with one question about when it is played; a double press, Enter or Open map opens it. Before, missions and maps stood in two lists and again on the page.
+- [BASE] A table of units or structures in which two records have one number now opens, and the later record counts, as in the original. A parent of -1 means none. Before, the game refused the file.
+- [ROM1] A map script can name a unit whose number is below zero.
+- [BASE] A building number in a map script that is too large for a map names no building. Before, it could name another one.
 
 ### For developers
 

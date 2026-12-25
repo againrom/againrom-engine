@@ -381,7 +381,7 @@ func TestSuccessPanelGeometryAndInputStateTable(t *testing.T) {
 		{name: "Tab then Return", before: appInput{PaneMode: true}, in: appInput{Enter: true}, want: NoticeContinue},
 		{name: "arrow twice then Return", before: appInput{Down: true}, in: appInput{Up: true, Enter: true}, want: NoticeVictory},
 		{name: "letter of Victory", in: appInput{Typed: "v"}, want: NoticeVictory},
-		{name: "letter of Continue", in: appInput{Typed: "C"}, want: NoticeContinue},
+		{name: "no letter of Continue", before: appInput{Typed: "cC"}, in: appInput{Typed: "v"}, want: NoticeVictory},
 		{name: "failure Escape", in: appInput{Escape: true}, want: NoticeLoadGame, failure: true},
 		{name: "failure Return", in: appInput{Enter: true}, want: NoticeExitMain, failure: true},
 		{name: "failure Tab", before: appInput{PaneMode: true}, in: appInput{Enter: true}, want: NoticeLoadGame, failure: true},

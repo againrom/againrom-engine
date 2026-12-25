@@ -217,11 +217,9 @@ func (p *placer) unitSquare(n alm.ScriptNode, c comparison, add func(ScriptAreaS
 			break
 		}
 	}
-	if !found || id >= 10001 {
-		return UnitNotPlaced
-	}
-	unit, ok := p.units[uint16(id)]
-	if !ok {
+	word, placed := placedUnit(id)
+	unit, ok := p.units[word]
+	if !found || !placed || !ok {
 		return UnitNotPlaced
 	}
 	u := p.m.Units[unit]

@@ -111,13 +111,14 @@ func init() {
 		unfocused: (*loadWindow).resetPointer,
 		relisted:  (*loadWindow).resetPointer,
 		deletable: (*flow).canDeletePage,
+		// The row that moved up is chosen, or the last one (MENU-655,
+		// R2-ENGINE-6671).
 		reselect: func(v pageView, row int) {
-			if !v.named() {
-				v.list.Move(row)
-				return
-			}
 			v.list.Select(0)
-			v.pick()
+			v.list.Move(row)
+			if v.named() {
+				v.pick()
+			}
 		},
 		noFont: errors.New("list page has no installed font"),
 	}

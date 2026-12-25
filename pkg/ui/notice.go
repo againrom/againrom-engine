@@ -64,9 +64,8 @@ type noticeKindRow struct {
 	secondGated bool
 	// choices marks a two-button page: Tab and the arrows move the focus,
 	// Return presses the focused button and a button answers the letter after
-	// the tilde in its caption, or its letters entry where the caption has none.
+	// the tilde in its caption; one without a tilde answers none (MENU-656).
 	choices bool
-	letters [2]byte
 }
 
 // noticeControl is one word the headless driver names and the button it
@@ -79,7 +78,7 @@ type noticeControl struct {
 var noticeKinds = [...]noticeKindRow{
 	NoticeDialogue: {dialogue: true, enter: NoticeAdvance, escape: NoticeAdvance, second: NoticeContinue},
 	NoticeOutcome:  {enter: NoticeAdvance, escape: NoticeAdvance, second: NoticeContinue},
-	NoticeSuccess: {enter: NoticeVictory, escape: NoticeContinue, second: NoticeContinue, choices: true, letters: [2]byte{0, 'C'},
+	NoticeSuccess: {enter: NoticeVictory, escape: NoticeContinue, second: NoticeContinue, choices: true,
 		controls: []noticeControl{{"victory", false}, {"continue", true}}},
 	NoticeFailure: {terminal: true, enter: NoticeExitMain, escape: NoticeLoadGame, second: NoticeLoadGame, secondGated: true, choices: true,
 		controls: []noticeControl{{"exit to main menu", false}, {"load game", true}}},
@@ -1207,10 +1206,10 @@ func (v *Viewer) noticeLetterAction(c byte, selector int) (NoticeAction, bool) {
 	}
 	l := v.noticeLayout()
 	c = gameMenuLower(c, selector)
-	if k := gameMenuAccelerator(l.ButtonLabel, row.letters[0], selector); k != 0 && k == c {
+	if k := gameMenuAccelerator(l.ButtonLabel, 0, selector); k != 0 && k == c {
 		return row.enter, true
 	}
-	if k := gameMenuAccelerator(l.SecondaryButtonLabel, row.letters[1], selector); k != 0 && k == c && !l.SecondaryDisabled {
+	if k := gameMenuAccelerator(l.SecondaryButtonLabel, 0, selector); k != 0 && k == c && !l.SecondaryDisabled {
 		return row.second, true
 	}
 	return NoticeAdvance, false

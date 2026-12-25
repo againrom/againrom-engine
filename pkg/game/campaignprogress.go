@@ -181,7 +181,7 @@ func campaignProgressFromSAV(c Campaign, in sav.CampaignProjection) (*campaignPr
 	}
 	seen := map[int]bool{p.main.mission: true}
 	selected := p.selected == p.main.mission
-	p.children = make([]campaignProgressRecord, len(in.Children))
+	p.children = make([]campaignProgressRecord, 0, len(in.Children))
 	for i, child := range in.Children {
 		r := progressRecordFromSAV(child)
 		if r.mission <= 0 || !(containsMission(c.Side, r.mission) || containsMission(c.Offered, r.mission)) {
@@ -191,14 +191,14 @@ func campaignProgressFromSAV(c Campaign, in sav.CampaignProjection) (*campaignPr
 			return nil, fmt.Errorf("original campaign child %d age %d is not retained", i, r.age)
 		}
 		if seen[r.mission] {
-			return nil, fmt.Errorf("original campaign mission %d occurs more than once", r.mission)
+			continue // a side mission listed twice shows its first record alone (MISSION-316)
 		}
 		if err := validateMercenaryTypes(fmt.Sprintf("child %d EnableMercenary", i), r.enableMercenary); err != nil {
 			return nil, err
 		}
 		seen[r.mission] = true
 		selected = selected || p.selected == r.mission
-		p.children[i] = r
+		p.children = append(p.children, r)
 	}
 	if p.selected <= 0 || !selected {
 		return nil, fmt.Errorf("original campaign selected mission %d is neither main nor retained child", p.selected)
