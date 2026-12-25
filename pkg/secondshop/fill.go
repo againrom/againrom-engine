@@ -143,7 +143,7 @@ func (t Tables) SackItem(least, most int32, rnd Rand) (sim.ItemInstance, bool) {
 		kind, first := sackKinds[class].kind, sackKinds[class].first
 		draw := func() Item { return Item{Table: Magic, Row: first + rnd.Intn(shopstock.SackMagicRows)} }
 		if kind != Magic {
-			if draw = t.sackPiece(kind, first, rnd); draw == nil {
+			if draw = t.sackEquipment(kind, first, rnd); draw == nil {
 				return nil
 			}
 		}
@@ -159,43 +159,30 @@ func (t Tables) SackItem(least, most int32, rnd Rand) (sim.ItemInstance, bool) {
 	return t.Instance(it)
 }
 
-// sackPiece draws a piece as the original does: a row, then a class, then a
-// material, each again until the row has it, and all three again for Weapon
-// rows 13 and 14 (R2-ENGINE-6882). It is nil for a table without a piece. The
-// mods' own materials of the row and class stand past the game's.
-func (t Tables) sackPiece(kind Kind, first int, rnd Rand) func() Item {
-	rows, classes, pieces, fits := map[int]bool{}, map[[2]int]bool{}, map[[3]int]bool{}, false
-	refused := func(row int) bool { return kind == Weapon && (row == 13 || row == 14) }
-	t.eachPiece(kind, sackPieces, func(row int) bool { return row >= first }, func(it Item) {
-		rows[it.Row], classes[[2]int{it.Row, it.Class}], pieces[[3]int{it.Row, it.Class, it.Material}] = true, true, true
-		fits = fits || !refused(it.Row)
-	})
-	if !fits {
+// The draw includes empty slots and the row's own materials (R2-ENGINE-6882).
+func (t Tables) sackEquipment(kind Kind, first int, rnd Rand) func() Item {
+	coll := t.equipment(kind)
+	if coll == nil {
 		return nil
 	}
-	until := func(from, n int, has func(int) bool) int {
-		for {
-			if v := from + rnd.Intn(n); has(v) {
-				return v
-			}
-		}
+	var pieces shopstock.SackPieces
+	t.eachPiece(kind, sackPieces, func(row int) bool { return row >= first }, func(it Item) {
+		pieces.Add(shopstock.SackPiece{Row: it.Row, Class: it.Class, Material: it.Material})
+	})
+	draw := pieces.Draw(shopstock.PieceDraw{
+		Rows:    shopstock.PieceRange{First: first, End: coll.Len()},
+		Classes: shopstock.PieceRange{End: classCount + 1},
+		Materials: func(row, class int) shopstock.PieceRange {
+			return shopstock.PieceRange{End: materialBits + 2, Extra: ownMaterials(coll, row, class)}
+		},
+		Refuse: func(row int) bool { return kind == Weapon && (row == 13 || row == 14) },
+	}, rnd.Intn)
+	if draw == nil {
+		return nil
 	}
 	return func() Item {
-		for {
-			row := until(first, t.equipment(kind).Len()-first, func(row int) bool { return rows[row] })
-			class := until(0, classCount+1, func(class int) bool { return classes[[2]int{row, class}] })
-			own := ownMaterials(t.equipment(kind), row, class)
-			at := func(m int) int {
-				if m >= materialBits+2 {
-					return own[m-materialBits-2]
-				}
-				return m
-			}
-			material := at(until(0, materialBits+2+len(own), func(m int) bool { return pieces[[3]int{row, class, at(m)}] }))
-			if !refused(row) {
-				return Item{Table: kind, Row: row, Class: class, Material: material}
-			}
-		}
+		p := draw()
+		return Item{Table: kind, Row: p.Row, Class: p.Class, Material: p.Material}
 	}
 }
 

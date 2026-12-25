@@ -145,21 +145,52 @@ type Reg struct {
 //
 // Parse does not know the game, so it passes deleted records over; ParseStore
 // takes that from the game.
-func Parse(data []byte) (*Reg, error) { return parse(data, false) }
+func Parse(data []byte) (*Reg, error) { return parse(data, false, nil) }
 
 // ParseStore is Parse of a save's store under its game's rule for deleted
 // records. The original checks no record it does not look up, so a store that
 // its marked records make malformed is read without them.
 func ParseStore(data []byte, readsMarked bool) (*Reg, error) {
+	return parseStore(data, readsMarked, nil)
+}
+
+// StateStore reads a flat store of directories and their raw leaves. Accept
+// checks the complete shape on each attempt, including the marked one.
+type StateStore struct {
+	RootKind        uint32
+	ExpectedRecords int // Negative accepts any count within MaxRecords.
+	MaxRecords      uint32
+	MaxBytes        uint64
+	Accept          func([]StateRecord) error
+}
+
+// StateRecord.Bytes borrows the entire heap span, including any NULs.
+type StateRecord struct {
+	Path        string
+	Kind, Value uint32
+	Bytes       []byte
+}
+
+func (r StateRecord) Dir() bool { return directory(r.Kind) }
+
+func (s StateStore) Read(data []byte, readsMarked bool) error {
+	if s.Accept == nil {
+		return errors.New("reg: state store needs a shape check")
+	}
+	_, err := parseStore(data, readsMarked, &s)
+	return err
+}
+
+func parseStore(data []byte, readsMarked bool, state *StateStore) (*Reg, error) {
 	if readsMarked {
-		if r, err := parse(data, true); err == nil {
+		if r, err := parse(data, true, state); err == nil {
 			return r, nil
 		}
 	}
-	return parse(data, false)
+	return parse(data, false, state)
 }
 
-func parse(data []byte, readsMarked bool) (*Reg, error) {
+func parse(data []byte, readsMarked bool, state *StateStore) (*Reg, error) {
 	// --- Framing -----------------------------------------------------------
 	if len(data) < headerSize {
 		return nil, fmt.Errorf("reg: stream too small: %d bytes", len(data))
@@ -171,7 +202,14 @@ func parse(data []byte, readsMarked bool) (*Reg, error) {
 	rootCount := binary.LittleEndian.Uint32(data[0x08:0x0c])
 	rootFlags := binary.LittleEndian.Uint32(data[0x0c:0x10])
 	nodeCount := binary.LittleEndian.Uint32(data[0x10:0x14])
-	// data[0x14:0x18], the header's reserved word, is read and ignored.
+	if state != nil {
+		if rootFlags != state.RootKind || rootFirst != 0 {
+			return nil, fmt.Errorf("reg: state store root is start=%d count=%d kind=%d", rootFirst, rootCount, rootFlags)
+		}
+		if (state.ExpectedRecords >= 0 && uint64(nodeCount) != uint64(state.ExpectedRecords)) || nodeCount > state.MaxRecords {
+			return nil, fmt.Errorf("reg: state store has unsupported record count %d", nodeCount)
+		}
+	}
 
 	// Every length here is uint64: nodeCount and heapSize are u32 read from the
 	// stream, and int is 32 bits on a 32-bit build, so int arithmetic could wrap
@@ -191,8 +229,9 @@ func parse(data []byte, readsMarked bool) (*Reg, error) {
 	if heapEnd > total {
 		return nil, fmt.Errorf("reg: heap [%d, %d) past the end of a %d-byte stream", heapStart, heapEnd, total)
 	}
-	// Bytes past the heap end are tolerated, as the sibling .res reader
-	// tolerates its own unread header words.
+	if state != nil && heapEnd != total {
+		return nil, fmt.Errorf("reg: state extent is %d bytes, store has %d", heapEnd, total)
+	}
 	heap := data[int(heapStart):int(heapEnd)]
 
 	// The root's own child range is a directory range and is checked by the
@@ -208,106 +247,32 @@ func parse(data []byte, readsMarked bool) (*Reg, error) {
 	// conversion to int cannot overflow even on a 32-bit build.
 	count := int(nodeCount)
 
-	// --- Table pass --------------------------------------------------------
-	// Every record is validated and decoded, in index order, orphans included:
-	// "an unreferenced node is ignored" is a statement about reachability, not
-	// a validation exemption, so a malformed record nothing points at is still
-	// a malformed record.
-	nodes := make([]Node, count)
-	first := make([]uint32, count)
-	span := make([]uint32, count)
-	for i := 0; i < count; i++ {
-		rec := data[headerSize+nodeSize*i : headerSize+nodeSize*i+nodeSize]
-		// rec[0x00:0x04], the node's reserved word, is read and ignored.
-		d := binary.LittleEndian.Uint32(rec[0x04:0x08])
-		sz := binary.LittleEndian.Uint32(rec[0x08:0x0c])
-		kind := ReadKind(binary.LittleEndian.Uint32(rec[0x0c:0x10]), readsMarked)
-
-		n := &nodes[i]
-		n.Name = cutNUL(rec[0x10 : 0x10+nameLen])
-		n.Kind = kind
-		n.Dir = kind&flagDir != 0
-		n.Type = ValueType(kind & typeMask)
-		n.index, n.rawD, n.rawSz = i, d, sz
-
-		// A deleted record is never looked up, so its value words are not
-		// checked. A deleted directory keeps a child range that fits.
-		if Deleted(kind) {
-			if n.Dir && uint64(d)+uint64(sz) <= uint64(nodeCount) {
-				first[i], span[i] = d, sz
-			}
-			continue
-		}
-
-		// Bit 0 decides directory-versus-value first.
-		if n.Dir {
-			if kind&typeMask != 0 {
-				return nil, fmt.Errorf("reg: node %d: directory kind %#x claims value type %d",
-					i, kind, kind&typeMask)
-			}
-			if uint64(d)+uint64(sz) > uint64(nodeCount) {
-				return nil, fmt.Errorf("reg: node %d child range [%d, %d) exceeds node count %d",
-					i, d, uint64(d)+uint64(sz), nodeCount)
-			}
-			first[i], span[i] = d, sz
-			n.Children = make([]*Node, 0, sz)
-			continue
-		}
-
-		// A value's type is settled before any type-specific check: a size%4
-		// rule is meaningless on a type that is not an int32 array.
-		switch n.Type {
-		case TypeString:
-			if uint64(d)+uint64(sz) > heapSize {
-				return nil, heapErr(i, d, sz, heapSize)
-			}
-			n.Str = cutNUL(heap[int(d) : int(d)+int(sz)])
-		case TypeInt:
-			n.Int = int32(d)
-		case TypeFloat:
-			// The eight bytes at node offset 0x04 read as one little-endian
-			// binary64: data is the low word, size the high word. No heap.
-			n.Float = math.Float64frombits(uint64(sz)<<32 | uint64(d))
-		case TypeIntArray:
-			if sz%4 != 0 {
-				return nil, fmt.Errorf("reg: node %d: int32 array size %d is not a multiple of 4", i, sz)
-			}
-			if uint64(d)+uint64(sz) > heapSize {
-				return nil, heapErr(i, d, sz, heapSize)
-			}
-			ints := make([]int32, sz/4)
-			for k := range ints {
-				ints[k] = int32(binary.LittleEndian.Uint32(heap[int(d)+4*k:]))
-			}
-			n.Ints = ints
-		case TypeStringArray:
-			if uint64(d)+uint64(sz) > heapSize {
-				return nil, heapErr(i, d, sz, heapSize)
-			}
-			n.Strs = stringArray(heap[int(d) : int(d)+int(sz)])
-		case TypeFloatArray:
-			if uint64(d)+uint64(sz) > heapSize {
-				return nil, heapErr(i, d, sz, heapSize)
-			}
-			// Bytes past the last whole element are ignored.
-			floats := make([]float64, sz/8)
-			for k := range floats {
-				floats[k] = math.Float64frombits(binary.LittleEndian.Uint64(heap[int(d)+8*k:]))
-			}
-			n.Floats = floats
-		default:
-			return nil, fmt.Errorf("reg: node %d: unrecognised value type %d", i, uint32(n.Type))
+	table := nodeTable{data: data, heap: heap, count: nodeCount, readsMarked: readsMarked}
+	if state != nil {
+		if err := table.checkCopies(state, heapStart); err != nil {
+			return nil, err
 		}
 	}
+	// Registry lookup validates even orphans. State reads decode only
+	// reachable records and keep the original bytes instead of typed arrays.
+	var nodes []Node
+	var records []StateRecord
+	root := &Node{Kind: rootFlags, Dir: true}
+	if state == nil {
+		nodes = make([]Node, count)
+		for i := range nodes {
+			if err := table.decode(i, &nodes[i], false); err != nil {
+				return nil, err
+			}
+		}
+		root.Children = make([]*Node, 0, rootCount)
+	} else {
+		records = make([]StateRecord, 0, count)
+	}
 
-	// --- Tree walk ---------------------------------------------------------
-	// seen is the single-parent set: entering an index twice is the rejection,
-	// and it is what bounds total work to O(nodeCount). A cycle, a
-	// self-referencing range and an acyclic shared subtree are all that one
-	// rejection, and none of them can loop.
 	seen := make([]bool, count)
-	var visit func(i, depth int) error
-	visit = func(i, depth int) error {
+	var visit func(i, depth int, parent *Node, prefix string) error
+	visit = func(i, depth int, parent *Node, prefix string) error {
 		if depth > maxDepth {
 			return fmt.Errorf("reg: node %d nests deeper than the depth guard %d", i, maxDepth)
 		}
@@ -315,31 +280,165 @@ func parse(data []byte, readsMarked bool) (*Reg, error) {
 			return fmt.Errorf("reg: node %d referenced more than once (non-tree registry)", i)
 		}
 		seen[i] = true
-		n := &nodes[i]
-		if !n.Dir {
-			return nil
-		}
-		for c := int(first[i]); c < int(first[i])+int(span[i]); c++ {
-			if err := visit(c, depth+1); err != nil {
+		var first, span uint32
+		var dir *Node
+		if state == nil {
+			n := &nodes[i]
+			if !Deleted(n.Kind) {
+				parent.Children = append(parent.Children, n)
+			}
+			// A deleted directory still owns any valid child range.
+			if n.Dir && uint64(n.rawD)+uint64(n.rawSz) <= uint64(nodeCount) {
+				dir, first, span = n, n.rawD, n.rawSz
+			}
+		} else {
+			var n Node
+			if err := table.decode(i, &n, true); err != nil {
 				return err
 			}
-			if !Deleted(nodes[c].Kind) {
-				n.Children = append(n.Children, &nodes[c])
+			if Deleted(n.Kind) {
+				return nil
+			}
+			prefix += "/" + n.Name
+			if n.Dir != (depth == 1) {
+				return fmt.Errorf("reg: state store has nested or non-directory roots at %s", prefix)
+			}
+			r := StateRecord{Path: prefix, Kind: n.Kind, Value: n.rawD}
+			if n.Dir {
+				first, span = n.rawD, n.rawSz
+			} else if stateSpan(n.Kind) {
+				r.Bytes = heap[n.rawD : n.rawD+n.rawSz]
+			}
+			records = append(records, r)
+		}
+		for c := int(first); c < int(first)+int(span); c++ {
+			if err := visit(c, depth+1, dir, prefix); err != nil {
+				return err
 			}
 		}
 		return nil
 	}
 
-	root := &Node{Kind: rootFlags, Dir: true, Children: make([]*Node, 0, rootCount)}
 	for c := int(rootFirst); c < int(rootFirst)+int(rootCount); c++ {
-		if err := visit(c, 1); err != nil {
+		if err := visit(c, 1, root, ""); err != nil {
 			return nil, err
 		}
-		if !Deleted(nodes[c].Kind) {
-			root.Children = append(root.Children, &nodes[c])
-		}
+	}
+	if state != nil {
+		return nil, state.Accept(records)
 	}
 	return &Reg{Root: root, NodeCount: count}, nil
+}
+
+type nodeTable struct {
+	data, heap  []byte
+	count       uint32
+	readsMarked bool
+}
+
+func (t nodeTable) record(i int) (rec []byte, size, kind uint32) {
+	start := headerSize + nodeSize*i
+	rec = t.data[start : start+nodeSize]
+	return rec, binary.LittleEndian.Uint32(rec[8:12]), ReadKind(binary.LittleEndian.Uint32(rec[12:16]), t.readsMarked)
+}
+
+func directory(kind uint32) bool { return kind&flagDir != 0 }
+
+func stateSpan(kind uint32) bool {
+	return kind == uint32(TypeString) || kind == uint32(TypeIntArray)
+}
+
+func (t nodeTable) checkCopies(state *StateStore, declared uint64) error {
+	// Count every declared copy before allocating, including aliases and
+	// unreachable leaves. The walk can visit each index at most once.
+	if declared > state.MaxBytes {
+		return fmt.Errorf("reg: state store record table exceeds %d detached bytes", state.MaxBytes)
+	}
+	for i := range int(t.count) {
+		_, size, kind := t.record(i)
+		if stateSpan(kind) {
+			if uint64(size) > state.MaxBytes-declared {
+				return fmt.Errorf("reg: state store declared detached state bytes exceed %d at record %d", state.MaxBytes, i)
+			}
+			declared += uint64(size)
+		}
+	}
+	return nil
+}
+
+func (t nodeTable) decode(i int, n *Node, raw bool) error {
+	rec, sz, kind := t.record(i)
+	heap, heapSize := t.heap, uint64(len(t.heap))
+	d := binary.LittleEndian.Uint32(rec[4:8])
+	n.Name = cutNUL(rec[0x10 : 0x10+nameLen])
+	n.Kind = kind
+	n.Dir = directory(kind)
+	n.Type = ValueType(kind & typeMask)
+	n.index, n.rawD, n.rawSz = i, d, sz
+
+	if Deleted(kind) {
+		return nil
+	}
+
+	if n.Dir {
+		if kind&typeMask != 0 {
+			return fmt.Errorf("reg: node %d: directory kind %#x claims value type %d",
+				i, kind, kind&typeMask)
+		}
+		if uint64(d)+uint64(sz) > uint64(t.count) {
+			return fmt.Errorf("reg: node %d child range [%d, %d) exceeds node count %d",
+				i, d, uint64(d)+uint64(sz), t.count)
+		}
+		if !raw {
+			n.Children = make([]*Node, 0, sz)
+		}
+		return nil
+	}
+	if raw && kind != uint32(TypeInt) && !stateSpan(kind) {
+		return fmt.Errorf("reg: state value %s has unsupported kind %d", n.Name, kind)
+	}
+	switch n.Type {
+	case TypeString, TypeIntArray:
+		if n.Type == TypeIntArray && sz%4 != 0 {
+			return fmt.Errorf("reg: node %d: int32 array size %d is not a multiple of 4", i, sz)
+		}
+		if uint64(d)+uint64(sz) > heapSize {
+			return heapErr(i, d, sz, heapSize)
+		}
+		if raw {
+			return nil
+		}
+		if n.Type == TypeString {
+			n.Str = cutNUL(heap[int(d) : int(d)+int(sz)])
+		} else {
+			n.Ints = make([]int32, sz/4)
+			for k := range n.Ints {
+				n.Ints[k] = int32(binary.LittleEndian.Uint32(heap[int(d)+4*k:]))
+			}
+		}
+	case TypeInt:
+		n.Int = int32(d)
+	case TypeFloat:
+		n.Float = math.Float64frombits(uint64(sz)<<32 | uint64(d))
+	case TypeStringArray:
+		if uint64(d)+uint64(sz) > heapSize {
+			return heapErr(i, d, sz, heapSize)
+		}
+		n.Strs = stringArray(heap[int(d) : int(d)+int(sz)])
+	case TypeFloatArray:
+		if uint64(d)+uint64(sz) > heapSize {
+			return heapErr(i, d, sz, heapSize)
+		}
+		// Bytes past the last whole element are ignored.
+		floats := make([]float64, sz/8)
+		for k := range floats {
+			floats[k] = math.Float64frombits(binary.LittleEndian.Uint64(heap[int(d)+8*k:]))
+		}
+		n.Floats = floats
+	default:
+		return fmt.Errorf("reg: node %d: unrecognised value type %d", i, uint32(n.Type))
+	}
+	return nil
 }
 
 // stringArray reads a dword count and the NUL-terminated strings behind it.

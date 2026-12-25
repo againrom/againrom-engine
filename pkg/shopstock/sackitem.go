@@ -1,5 +1,7 @@
 package shopstock
 
+import "slices"
+
 // SackClass is an item class of a random sack.
 type SackClass uint8
 
@@ -41,4 +43,86 @@ func SackItem[I any](least, most int32, rnd func() int, pick func(SackClass) fun
 		}
 	}
 	return it, true
+}
+
+type SackPiece struct {
+	Row, Class, Material int
+}
+
+// SackPieces keeps each key in order of first appearance (ITEM-224).
+type SackPieces struct {
+	rows      []int
+	classes   map[int][]int
+	materials map[[2]int][]int
+}
+
+// Add reports whether this is the first entry for the triple.
+func (p *SackPieces) Add(piece SackPiece) bool {
+	if p.classes == nil {
+		p.classes = make(map[int][]int)
+		p.materials = make(map[[2]int][]int)
+	}
+	row, class := piece.Row, piece.Class
+	pair := [2]int{row, class}
+	if slices.Contains(p.materials[pair], piece.Material) {
+		return false
+	}
+	if len(p.classes[row]) == 0 {
+		p.rows = append(p.rows, row)
+	}
+	if len(p.materials[pair]) == 0 {
+		p.classes[row] = append(p.classes[row], class)
+	}
+	p.materials[pair] = append(p.materials[pair], piece.Material)
+	return true
+}
+
+// PieceRange draws from [First, End) followed by Extra, retrying misses.
+// The zero value draws directly from the available keys.
+type PieceRange struct {
+	First, End int
+	Extra      []int
+}
+
+func (r PieceRange) pick(keys []int, intn func(int) int) int {
+	if r.End == 0 && len(r.Extra) == 0 {
+		return keys[intn(len(keys))]
+	}
+	for {
+		key := r.First + intn(r.End-r.First+len(r.Extra))
+		if key >= r.End {
+			key = r.Extra[key-r.End]
+		}
+		if slices.Contains(keys, key) {
+			return key
+		}
+	}
+}
+
+type PieceDraw struct {
+	Rows, Classes PieceRange
+	Materials     func(row, class int) PieceRange
+	Refuse        func(row int) bool
+}
+
+// Draw retries a refused row only after drawing all three keys (R2-ENGINE-6882).
+func (p *SackPieces) Draw(d PieceDraw, intn func(int) int) func() SackPiece {
+	allowed := func(row int) bool { return d.Refuse == nil || !d.Refuse(row) }
+	if !slices.ContainsFunc(p.rows, allowed) {
+		return nil
+	}
+	return func() SackPiece {
+		for {
+			row := d.Rows.pick(p.rows, intn)
+			class := d.Classes.pick(p.classes[row], intn)
+			var span PieceRange
+			if d.Materials != nil {
+				span = d.Materials(row, class)
+			}
+			material := span.pick(p.materials[[2]int{row, class}], intn)
+			if allowed(row) {
+				return SackPiece{row, class, material}
+			}
+		}
+	}
 }

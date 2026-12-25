@@ -2,7 +2,6 @@ package game
 
 import (
 	"math"
-	"slices"
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
@@ -56,32 +55,20 @@ func firstSackPick(t *mapload.Table, class shopstock.SackClass, intn func(int) i
 		shopstock.SackArmour: {t.Armors, data.ArmorShopClass},
 		shopstock.SackShield: {t.Shields, data.ShieldShopClass},
 	}[class]
-	pool := slices.DeleteFunc(data.ShopPool(maskTable(from.rows), from.class, t.Shapes, t.Materials, math.MaxInt32),
-		func(c data.ShopCandidate) bool {
-			return c.ForcedCast || class == shopstock.SackArmour && c.Row < firstSackArmour
-		})
-	if len(pool) == 0 {
+	var pieces shopstock.SackPieces
+	codes := make(map[shopstock.SackPiece]data.ItemCode)
+	for _, c := range data.ShopPool(maskTable(from.rows), from.class, t.Shapes, t.Materials, math.MaxInt32) {
+		if c.ForcedCast || class == shopstock.SackArmour && c.Row < firstSackArmour {
+			continue
+		}
+		piece := shopstock.SackPiece{Row: c.Row, Class: c.Shape, Material: c.Material}
+		if pieces.Add(piece) {
+			codes[piece] = c.Code
+		}
+	}
+	draw := pieces.Draw(shopstock.PieceDraw{}, intn)
+	if draw == nil {
 		return nil
 	}
-	return func() (sim.ItemInstance, int32) { return made(sackPiece(pool, intn)) }
-}
-
-// sackPiece draws a row of pool, then a shape of the row, then a material of
-// both, each evenly (ITEM-224).
-func sackPiece(pool []data.ShopCandidate, intn func(int) int) data.ItemCode {
-	for _, key := range []func(data.ShopCandidate) int{
-		func(c data.ShopCandidate) int { return c.Row },
-		func(c data.ShopCandidate) int { return c.Shape },
-		func(c data.ShopCandidate) int { return c.Material },
-	} {
-		var keys []int
-		for _, c := range pool {
-			if k := key(c); !slices.Contains(keys, k) {
-				keys = append(keys, k)
-			}
-		}
-		at := keys[intn(len(keys))]
-		pool = slices.DeleteFunc(slices.Clone(pool), func(c data.ShopCandidate) bool { return key(c) != at })
-	}
-	return pool[0].Code
+	return func() (sim.ItemInstance, int32) { return made(codes[draw()]) }
 }
