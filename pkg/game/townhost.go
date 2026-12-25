@@ -314,7 +314,7 @@ func (t *townScreen) Back() bool {
 	if t.AtWorldMap() && t.opening != nil {
 		// The game has not begun: Esc never leaves for the town. It
 		// continues where that opens no mission by itself.
-		if s := t.worldMap; s != nil && (!s.scroll || s.scrollMap) {
+		if s := t.worldMapNow(); s != nil && (!s.scroll || s.scrollMap) {
 			worldMapChoose(t.mapPage())
 		}
 		return true
@@ -322,7 +322,7 @@ func (t *townScreen) Back() bool {
 	// Esc does what Enter does on the map: it ends a running route (MENU-473,
 	// R2-ENGINE-432). A map with a town behind it leaves for the square on an
 	// idle Esc, which the original does not answer (DIV-6966).
-	if t.AtWorldMap() && (t.worldMap.travelling() || t.mapPage().policy().Leave != "square") {
+	if t.AtWorldMap() && (t.worldMapNow().travelling() || t.mapPage().policy().Leave != "square") {
 		worldMapChoose(t.mapPage())
 		return true
 	}

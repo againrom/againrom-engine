@@ -215,6 +215,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] The host of a network game sets how fast killed monsters come back: `RepopDelay` in the file `srv.cfg`, from 20 to 500 percent of the usual time. The other player's game follows the host's number.
 - [ROM1] In the rooms of the town Space turns the check box of the tip window on and off while the pointer rests on it, as in the original.
 - [ROM2] The cheat `#summon Hero_Unarmed.f1` makes a woman hero named Lady Moro, as in the original: `f` and a number from 1 to 6 give the women, another letter and a number from 1 to 9 the men, such as `Hero_Unarmed.m5` for Danath.
+- [ROM2] Escape pressed on the world map right after loading a save no longer closes the game with an error.
+- [ROM2] A save made in the original game no longer brings back creatures that are gone from it. Before, slain bats of a mission could stand alive again after the load.
 
 ### For map makers and modders
 

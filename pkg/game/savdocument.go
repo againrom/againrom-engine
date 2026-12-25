@@ -18,8 +18,9 @@ func decodeSavedDocument(raw []byte) (*SnapshotSAVDocument, []sav.DocumentObject
 }
 
 // heldDocument is a document that decoded whole but that no claim admits as
-// complete: the profile places no formation block. The LOAD binds only the
-// world effects through it; the loaded state keeps their family alone.
+// complete: the profile places no formation block. The LOAD reads the file's
+// population and binds the world effects through it; the loaded state keeps
+// their family alone.
 type heldDocument struct {
 	doc     *sav.DocumentData
 	origins []sav.DocumentObjectOrigin

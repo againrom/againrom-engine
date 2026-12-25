@@ -64,6 +64,26 @@ func TestWorldMapEscapeUsesTheMapKeyPolicy(t *testing.T) {
 	}
 }
 
+// A LOAD at the map leaves no map state until something asks for one, and
+// Escape can be the first to ask.
+func TestWorldMapEscapeBeforeTheFirstTick(t *testing.T) {
+	_, app, screen := secondCampaignFixture(t, true)
+	if err := app.HeadlessActivate("new game"); err != nil {
+		t.Fatal(err)
+	}
+	assets := secondMapState(t, secondMapSelect, image.Pt(100, 400)).assets
+	c := screen.state()
+	c.current, c.available, c.mapOpen = partyPlace{}, []partyPlace{{placeTown, 2}}, nil
+	screen.mapArt = func() *worldMapAssets { return assets }
+	screen.worldMap, screen.worldMapOf, screen.worldMapAt = nil, nil, nil
+	if err := app.HeadlessKey("escape"); err != nil {
+		t.Fatal(err)
+	}
+	if app.Screen() != ui.ScreenTown || !screen.AtWorldMap() {
+		t.Fatalf("Escape opened %s, map open=%v; want the map still open", app.Screen(), screen.AtWorldMap())
+	}
+}
+
 func TestTownEscapeStillOpensTheGameMenu(t *testing.T) {
 	_, app, screen := secondCampaignFixture(t, true)
 	if err := app.HeadlessActivate("new game"); err != nil {

@@ -59,7 +59,7 @@ type originalSource struct {
 	missionDocument   *SnapshotSAVDocument
 	documentOrigins   []sav.DocumentObjectOrigin
 	// heldDocument is the decoded document a partial missionDocument could
-	// not admit; only the world effects bind through it.
+	// not admit; the population and the world effects are read through it.
 	heldDocument *heldDocument
 	// fileView is that the first frame comes from the file's state store
 	// when it has no complete document.
@@ -490,11 +490,20 @@ func (src *originalSource) planMission(in originalInstall, units *terrain.UnitSe
 	return &originalMissionPlan{candidate: candidate, restored: restored, report: report, savedPurse: savedPurse}, nil
 }
 
+// populationDocument is the decoded document that lists the file's actors: a
+// second-game file of the original holds it beside its partial state.
+func (src *originalSource) populationDocument() *SnapshotSAVDocument {
+	if held := src.heldDocument; held != nil {
+		return &SnapshotSAVDocument{Document: held.doc}
+	}
+	return src.missionDocument
+}
+
 // prepareMission is the hook the mission opener runs between decoding the map
 // and starting the world. The opener installs the returned fog plane after it.
 func (src *originalSource) prepareMission(in originalInstall, plan *originalMissionPlan) func(*alm.Map) (*originalFog, error) {
 	sf, n, restored, report := src.sf, src.campaign.mission, plan.restored, plan.report
-	graph, dead, missionDocument, hasGround := src.graph, src.dead, src.missionDocument, src.hasGround
+	graph, dead, hasGround := src.graph, src.dead, src.hasGround
 	// The opener installs the returned fog plane after prepare.
 	return func(m *alm.Map) (*originalFog, error) {
 		r := OriginalSaveResume{
@@ -518,7 +527,7 @@ func (src *originalSource) prepareMission(in originalInstall, plan *originalMiss
 		}
 		// Retain the saved population before joining exact authored placements.
 		if !report.Fallback || graph.CurrentPopulation {
-			retainSavedActorPlacements(m, graph, dead, missionDocument)
+			retainSavedActorPlacements(m, graph, dead, src.populationDocument())
 		}
 		registry, err := prepareOriginalActorRegistry(m, graph, restored, &r)
 		if err != nil {

@@ -111,9 +111,9 @@ func (s *worldMapState) pickNearest() bool {
 func (s *worldMapState) graph() *worldMapNodeGraph { return s.assets.mode(s.mode).graph }
 
 // travelling reports whether a travel runs: a chosen record or the homeward
-// trip with its route held.
+// trip with its route held. A map not open yet runs none.
 func (s *worldMapState) travelling() bool {
-	return (s.selected >= 0 || s.returnMission != 0) && (len(s.route) > 0 || s.crossOnly)
+	return s != nil && (s.selected >= 0 || s.returnMission != 0) && (len(s.route) > 0 || s.crossOnly)
 }
 
 func (s *worldMapState) routeEnd() int {

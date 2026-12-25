@@ -91,6 +91,22 @@ func TestSecondTownCompanionKeepsTheStoredOwnName(t *testing.T) {
 	}
 }
 
+// A unit of the map that a file of the records alone does not list is gone:
+// the LOAD takes the actors from the file (R2-ENGINE-830).
+func TestSecondRecordsLoadRaisesNoUnitTheFileLacks(t *testing.T) {
+	guarded := secondGuardMission()
+	left := guarded
+	left.units, left.players = nil, 2
+	_, _, raw := startSecondMissionFixture(t, left)
+	f, _ := loadSecondMissionFixture(t, guarded, withoutEngineDocument(t, raw))
+	secondHeroes(t, f.live.world)
+	for _, e := range f.live.world.Entities() {
+		if e.MapUnitID == 7 || e.MapUnitID == 8 {
+			t.Errorf("map unit %d stands after the LOAD, and the file has no record of it", e.MapUnitID)
+		}
+	}
+}
+
 // One mission file's records carry a named Outpost and Inn, a Pointer's zero
 // count, a companion's literal own name and a corpse's command through LOAD
 // and SAVE.
