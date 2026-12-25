@@ -220,6 +220,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A game folder without patch.res or sfx.res still starts, and the log now says that its labels or sound effects are missing.
 - [ROM1] A game folder or a mod that keeps the unit table loose as World/Data/Data.bin and has no World.res now starts, as in the original. Loose ai.reg and map.reg beside the table are read too.
 - [ROM1] Typing #event 255 in the chat now loses the mission and shows its panel, as in the original. Before, it did nothing.
+- [BASE] The damage on the card of a fighter now counts the fire, water, air, earth or astral damage of the things he wears, on a mission and in the town. Before, he struck harder than his card said.
+- [BASE] With the spellbook open and a spell chosen, an order such as Attack or Move now rules one click, and then the pointer casts the chosen spell again. Before, you had to choose the spell anew.
+- [BASE] A second press of Attack, Move, Swarm or Patrol, by key or button, now leaves the order waiting for your click, and the lit button makes no sound. A right click takes the order back. Before, the second press took it back.
 
 ### For map makers and modders
 
@@ -307,6 +310,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The editor keeps a trap of a map of an older format in the form that format has. A very old map with no units now says it takes none, instead of saving a map that does not open.
 - [BASE] The check of a mod no longer warns of a talk that never ends when each hero has a way out of it.
 - [BASE] The recovery copy of the map editor no longer brings back a dialogue, a page, a map or another file you deleted after an earlier copy.
+- [BASE] A changed `units.reg`, `objects.reg` or `structures.reg` in which an animation has more times than pictures, or fewer, no longer stops the game at the start: the shorter list counts. The mod check names such an animation in a mod's own file and in a creature's or body's row.
 
 ### For developers
 

@@ -12,6 +12,6 @@ func (v *Viewer) armDefend() {
 	if !commandPanelActive(v.sel, v.entities, v.localOwner) {
 		return
 	}
-	v.dropArmedOrder()
+	v.makeWayForOrder()
 	v.aimed = commandDefend
 }

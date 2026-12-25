@@ -238,54 +238,6 @@ func TestEveryMalformedCaseIsRejected(t *testing.T) {
 						regStr("AnimMask", "xxxxx"))))
 			},
 		},
-
-		// --- a paired animation key without its partner, or of another length -
-		{
-			label: "an animation key without its partner", section: "Unit0", key: "AttackAnimTime",
-			load: func(t *testing.T) (bool, error) {
-				return unitsFail(unitsReg(t, 1,
-					regDir("Unit0", regInt("ID", 1), regInt("File", 0),
-						regInts("AttackAnimTime", 1, 2, 3))))
-			},
-		},
-		{
-			label: "an animation pair at two lengths", section: "Unit0", key: "MoveAnimTime",
-			load: func(t *testing.T) (bool, error) {
-				return unitsFail(unitsReg(t, 1,
-					regDir("Unit0", regInt("ID", 1), regInt("File", 0),
-						regInts("MoveAnimTime", 1, 2, 3), regInts("MoveAnimFrame", 4, 5))))
-			},
-		},
-		{
-			// The reason the rule reads RESOLVED values: each node here is
-			// well-formed and the parent loads clean, but the child writes one
-			// half of the pair at three and inherits the other at seven.
-			label: "an animation pair inherited asymmetrically", section: "Unit1", key: "IdleAnimTime",
-			load: func(t *testing.T) (bool, error) {
-				seven := []int32{1, 2, 3, 4, 5, 6, 7}
-				return unitsFail(unitsReg(t, 2,
-					regDir("Unit0", regInt("ID", 1), regInt("File", 0),
-						regInts("IdleAnimTime", seven...), regInts("IdleAnimFrame", seven...)),
-					regDir("Unit1", regInt("ID", 2), regInt("File", 0), regInt("Parent", 1),
-						regInts("IdleAnimTime", 8, 9, 10))))
-			},
-		},
-		{
-			label: "an object animation key without its partner", section: "Object0", key: "AnimationTime",
-			load: func(t *testing.T) (bool, error) {
-				return objectsFail(objectsReg(t, 1,
-					regDir("Object0", regInt("ID", 0), regInt("File", 0),
-						regInts("AnimationTime", 1, 2))))
-			},
-		},
-		{
-			label: "a structure animation pair at two lengths", section: "Structure0", key: "AnimTime",
-			load: func(t *testing.T) (bool, error) {
-				return structuresFail(spriteStructuresReg(t,
-					regDir("Structure0", regInt("ID", 1), regStr("File", "one"),
-						regInts("AnimTime", 1, 2, 3), regInts("AnimFrame", 4, 5))))
-			},
-		},
 	} {
 		t.Run(tc.label, func(t *testing.T) {
 			gotNil, err := tc.load(t)
@@ -326,9 +278,8 @@ func TestTheTwoReadingsThatMustLoad(t *testing.T) {
 	}
 }
 
-// The accept side of the three length rules: the values Validation allows must
-// pass them, inherited ones included. A rule written one comparison too strict
-// fails here and nowhere else.
+// The accept side of the length rules: the values Validation allows must pass
+// them, inherited ones included.
 func TestTheLengthRulesAcceptWhatTheContractAllows(t *testing.T) {
 	shoot := make([]int32, 16)
 	for i := range shoot {
@@ -379,6 +330,42 @@ func TestTheLengthRulesAcceptWhatTheContractAllows(t *testing.T) {
 	if empty.AnimMask != "" || empty.AnimTime != nil || empty.AnimFrame != nil {
 		t.Errorf("the empty-sentinel structure loaded as %q / %v / %v, want \"\" and two nils",
 			empty.AnimMask, empty.AnimTime, empty.AnimFrame)
+	}
+
+	// An animation pair at two lengths loads and is noted: written so, without
+	// a partner, or against the parent's list (R2-ENGINE-7036).
+	seven := []int32{1, 2, 3, 4, 5, 6, 7}
+	units = loadUnits(t, unitsReg(t, 2,
+		regDir("Unit0", regInt("ID", 1), regInt("File", 0),
+			regInts("AttackAnimTime", 1, 2, 3),
+			regInts("IdleAnimTime", seven...), regInts("IdleAnimFrame", seven...)),
+		regDir("Unit1", regInt("ID", 2), regInt("File", 0), regInt("Parent", 1),
+			regInts("AttackAnimFrame", 5), regInts("MoveAnimTime", 1, 2, 3), regInts("MoveAnimFrame", 4, 5),
+			regInts("IdleAnimTime", 1, 1, 1))))
+	objects, err := LoadObjectClasses(objectsReg(t, 1,
+		regDir("Object0", regInt("ID", 0), regInt("File", 0), regInts("AnimationTime", 1, 2))))
+	if err != nil {
+		t.Fatalf("LoadObjectClasses: %v", err)
+	}
+	structures, err = LoadStructureClasses(spriteStructuresReg(t,
+		regDir("Structure0", regInt("ID", 1), regStr("File", "one"), regInts("AnimTime", 1, 2, 3), regInts("AnimFrame", 4, 5))))
+	if err != nil {
+		t.Fatalf("LoadStructureClasses: %v", err)
+	}
+	got := slices.Concat(units.Uneven(), objects.Uneven(), structures.Uneven())
+	if want := []UnevenTrack{
+		{"Unit0", "AttackAnimTime", "AttackAnimFrame", 3, 0},
+		{"Unit1", "AttackAnimTime", "AttackAnimFrame", 3, 1},
+		{"Unit1", "MoveAnimTime", "MoveAnimFrame", 3, 2},
+		{"Unit1", "IdleAnimTime", "IdleAnimFrame", 3, 7},
+		{"Object0", "AnimationTime", "AnimationFrame", 2, 0},
+		{"Structure0", "AnimTime", "AnimFrame", 3, 2},
+	}; !slices.Equal(got, want) {
+		t.Errorf("uneven animations %v, want %v", got, want)
+	}
+	anim := unitByID(t, units, 2).Anim()
+	if !slices.Equal(anim.MoveTrack, []int{4, 5, 5}) || !slices.Equal(anim.IdleTrack, []int{1, 2, 3}) || !slices.Equal(anim.AttackTrack, []int{5}) {
+		t.Errorf("tracks %v, %v and %v, want the shorter lists", anim.MoveTrack, anim.IdleTrack, anim.AttackTrack)
 	}
 }
 

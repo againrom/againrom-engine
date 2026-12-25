@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"testing"
 
+	"againrom/pkg/data"
+	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -165,5 +167,28 @@ func TestSourceRowZeroDefinitionNamesReachTheCardAsInstalledCaptions(t *testing.
 				t.Fatal("row-zero card projection changed ordinary source metadata or World")
 			}
 		})
+	}
+}
+
+// A worn thing's elemental damage and the second pair raise the damage a
+// fighter's card states, in a mission and in the town, and leave another
+// player's card alone.
+func TestCardDamageAddsTheWornElement(t *testing.T) {
+	mw := &mapWorld{localSlot: 1}
+	e := sim.Entity{Owner: 1, Humanoid: true, DamageBase: 10, DamageSpread: 4, SecondBase: 1, SecondSpread: 2,
+		SecondaryDamage: sim.SecondaryDamage{Base: 7, Spread: 9}}
+	if base, spread := mw.cardDamage(&e); base != 18 || spread != 15 {
+		t.Errorf("own fighter cards %d and %d, want 18 and 15", base, spread)
+	}
+	e.Owner = 2
+	if base, spread := mw.cardDamage(&e); base != 10 || spread != 4 {
+		t.Errorf("another player's fighter cards %d and %d, want 10 and 4", base, spread)
+	}
+
+	member := mapload.PartyMember{Profile: data.Profile{HealthColumn: true, Fighter: true}, Hero: data.Hero{Body: 30, Reaction: 22, Mind: 10, Spirit: 10}}
+	bare := partyPanelSubject(member, nil).Combat
+	member.WornItems[1] = sim.ItemInstance{Code: 0x0e0d, Kind: 1, Effects: []sim.ItemEffect{{Kind: 44, Operand: 0x0907}}}
+	if c := partyPanelSubject(member, nil).Combat; c.DamageBase != bare.DamageBase+7 || c.DamageSpread != bare.DamageSpread+9 {
+		t.Errorf("town card %d and %d with the ring, %d and %d without, want 7 and 9 more", c.DamageBase, c.DamageSpread, bare.DamageBase, bare.DamageSpread)
 	}
 }

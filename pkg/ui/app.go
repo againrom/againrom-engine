@@ -1529,6 +1529,7 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 			v.clearAttackMode()
 			if v.aimed == commandDefend {
 				v.aimed = commandNone
+				v.resumeBookCast()
 			}
 		}
 	}
@@ -2103,7 +2104,7 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 		// THE THREE AIMING KEYS, beside the attack key and under both of its
 		// rules (docs/story/1001_1100/1028-command-panel contract B3/B4 for Move): read BEFORE
 		// the gesture, so a key and a press arriving in one frame arm and then
-		// spend in that order, and on this arm alone. Each toggles its own order,
+		// spend in that order, and on this arm alone. Each raises its own order,
 		// and raising any one lowers the other two — armCommand's own
 		// statement, so no ordering here can leave two arms up.
 		//

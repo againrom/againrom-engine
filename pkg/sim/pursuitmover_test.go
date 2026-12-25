@@ -24,6 +24,14 @@ func TestThePursuitSearchTravelsInTheMoverBytes(t *testing.T) {
 		binary.LittleEndian.Uint16(m[0x74:]) != binary.LittleEndian.Uint16(m[0x8c:]) {
 		t.Fatalf("mover % x", m[0x70:0x90])
 	}
+	// The near search's cells: the victim's, and the cell the actor leaves.
+	from := packedCell(e.X, e.Y)
+	if e.Transit > 0 && e.Stride.Present {
+		from = packedCell(e.X-1, e.Y)
+	}
+	if v, own := binary.LittleEndian.Uint16(m[0x94:]), binary.LittleEndian.Uint16(m[0x96:]); v != packedCell(14, 10) || own != from {
+		t.Fatalf("near search cells %#x and %#x, want %#x and %#x", v, own, packedCell(14, 10), from)
+	}
 	p := e.Pursuit
 	want := moverPursuit{Key: 0x5002, Count: p.Count, Aim: packedCell(p.AimX, p.AimY), End: packedCell(p.EndX, p.EndY), Passes: p.Passes, Age: e.Walk.Age}
 	if got := moverPursuitOf(&m); got != want {

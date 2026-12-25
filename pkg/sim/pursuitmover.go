@@ -2,17 +2,39 @@ package sim
 
 // pursuitWalk is what actor e walks beside its held search: searched, the
 // held search itself, for the unit it attacks or for the target of its cast
-// approach; point, a cast approach to a cell.
-type pursuitWalk struct{ searched, point, claimed bool }
+// approach; point, a cast approach to a cell. near holds the cells of the
+// search's last near search while the actor walks it.
+type pursuitWalk struct {
+	searched, point, claimed bool
+	near                     nearSearch
+}
 
 func (w *World) pursuitWalkOf(e Entity) pursuitWalk {
 	p := e.Pursuit
 	if way, ok := w.castApproachEntry(&e); ok {
 		target := !way.atCell && w.entities[way.entry.target].ID == p.Victim
-		return pursuitWalk{searched: p.Held && target, point: way.atCell, claimed: w.claimHeld(e)}
+		return w.withNearSearch(e, pursuitWalk{searched: p.Held && target, point: way.atCell, claimed: w.claimHeld(e)})
 	}
-	return pursuitWalk{searched: p.Held && e.HasAttackTarget && e.AttackTargetKind == AttackTargetUnit && e.AttackTarget == p.Victim,
-		claimed: w.claimHeld(e)}
+	return w.withNearSearch(e, pursuitWalk{searched: p.Held && e.HasAttackTarget && e.AttackTargetKind == AttackTargetUnit && e.AttackTarget == p.Victim,
+		claimed: w.claimHeld(e)})
+}
+
+// withNearSearch adds the near search's cells to the walk of actor e: the
+// victim's cell now, and the cell e's pass stood in, during a crossing the one
+// it leaves. A pass searches near from every cell it steps from (AI-885).
+func (w *World) withNearSearch(e Entity, walk pursuitWalk) pursuitWalk {
+	i := indexOfEntity(w.entities, e.Pursuit.Victim)
+	if !walk.searched || !e.HasTarget || i < 0 {
+		return walk
+	}
+	from := cell{e.X, e.Y}
+	if e.Transit > 0 && e.Stride.Present && e.Transit <= e.TransitTotal {
+		from = strideCell(e.Stride, 0, int32(e.TransitTotal))
+	}
+	victim, victimIn := savCell(w.entities[i].X, w.entities[i].Y)
+	own, ownIn := savCell(from.x, from.y)
+	walk.near = nearSearch{ran: victimIn && ownIn, victim: victim, own: own}
+	return walk
 }
 
 // ProjectPursuit writes actor e's pursuit search into the mover m a SAVE
@@ -77,7 +99,7 @@ func storeMoverPursuit(e Entity, walk pursuitWalk, m *[MoverLen]byte, key func(E
 		if kept != held {
 			// The words a walk shares stay the search's while the actor walks
 			// nowhere: a cast armed during a strike has not begun to walk.
-			putMoverPursuit(m, held, walk.searched || !e.HasTarget, !walk.claimed)
+			putMoverPursuit(m, held, walk.near, walk.searched || !e.HasTarget, !walk.claimed)
 		}
 	}
 }

@@ -158,13 +158,13 @@ func TestArmingIsGatedOnOwnershipAndNotOnClass(t *testing.T) {
 		}
 	})
 
-	t.Run("a second press lowers it", func(t *testing.T) {
+	t.Run("a second press leaves it up", func(t *testing.T) {
 		a, v, _ := atOnMap(t)
 		v.sel = selection{atLoID}
 		atArm(a, v)
 		atArm(a, v)
-		if v.AttackArmed() {
-			t.Error("the key did not lower a mode it had raised")
+		if !v.AttackArmed() {
+			t.Error("the key lowered the mode it had raised")
 		}
 	})
 

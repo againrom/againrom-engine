@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"againrom/pkg/data"
+	"againrom/pkg/formats/reg"
 	"againrom/pkg/herokind"
 	"againrom/pkg/mod"
 	"againrom/pkg/town"
@@ -312,26 +313,96 @@ func (t *townScreen) rowTalk(r town.OfferRow) (payload []byte, voices []string, 
 // longAnimations warns of each creature and body row whose animation times add
 // up past the length a track is cut at.
 func longAnimations(d mod.Data) (warnings mod.Warnings) {
-	check := func(h mod.RowHead, keys []mod.CreatureClassKey) {
+	eachClassTable(d, func(h mod.RowHead, keys []mod.CreatureClassKey) {
 		for _, k := range keys {
 			ticks := int64(max(k.Int, 0))
 			for _, t := range k.Ints {
 				ticks += int64(max(t, 0))
 			}
-			if h.Off || !strings.HasSuffix(k.Name, "AnimTime") || ticks <= data.MaxTrackTicks {
+			if !strings.HasSuffix(k.Name, "AnimTime") || ticks <= data.MaxTrackTicks {
 				continue
 			}
 			line := h.FieldLine("class")
 			warnings = append(warnings, mod.Refuse("editor.mod.warn.longanim",
 				itemFileError(h.Mod, h.File, line, "class key %s adds up to more than %d ticks; the animation is cut there", k.Name, data.MaxTrackTicks), h.File, line, k.Name, data.MaxTrackTicks))
 		}
-	}
+	})
+	return warnings
+}
+
+// eachClassTable visits the class table of each creature and body row that
+// is not off.
+func eachClassTable(d mod.Data, visit func(mod.RowHead, []mod.CreatureClassKey)) {
 	for _, c := range d.Creatures.Creatures {
-		check(c.RowHead, c.Class)
+		if !c.Off {
+			visit(c.RowHead, c.Class)
+		}
 	}
 	for _, b := range d.Bodies.Bodies {
-		check(b.RowHead, b.Class)
+		if !b.Off {
+			visit(b.RowHead, b.Class)
+		}
 	}
+}
+
+// unevenRegistries are the installed class registries, each with the read of
+// its uneven animations. A registry that does not load is refused elsewhere.
+var unevenRegistries = []struct {
+	path   string
+	uneven func(*reg.Reg) []data.UnevenTrack
+}{
+	{UnitRegistry, func(r *reg.Reg) []data.UnevenTrack {
+		if c, err := data.LoadUnitClasses(r); err == nil {
+			return c.Uneven()
+		}
+		return nil
+	}},
+	{ObjectRegistry, func(r *reg.Reg) []data.UnevenTrack {
+		if c, err := data.LoadObjectClasses(r); err == nil {
+			return c.Uneven()
+		}
+		return nil
+	}},
+	{StructureRegistry, func(r *reg.Reg) []data.UnevenTrack {
+		if c, err := data.LoadStructureClasses(r); err == nil {
+			return c.Uneven()
+		}
+		return nil
+	}},
+}
+
+// unevenAnimations warns of each animation of a mod with more times than
+// pictures or the reverse: in a class registry it serves through a, and in a
+// creature or body row that states both lists.
+func unevenAnimations(a *Archives, d mod.Data) (warnings mod.Warnings) {
+	for _, row := range unevenRegistries {
+		id, file, ok := modSource(a, row.path)
+		if !ok {
+			continue
+		}
+		r, err := readRegistry(a.Containers, row.path, false)
+		if err != nil {
+			continue
+		}
+		for _, u := range row.uneven(r) {
+			warnings = append(warnings, mod.Refuse("editor.mod.warn.unevenreg",
+				itemFileError(id, file, 0, "%s: %s has %d entries and %s has %d; the shorter list counts", u.Section, u.TimeKey, u.Times, u.FrameKey, u.Frames),
+				file, u.Section, u.TimeKey, u.Times, u.FrameKey, u.Frames))
+		}
+	}
+	eachClassTable(d, func(h mod.RowHead, keys []mod.CreatureClassKey) {
+		for _, k := range keys {
+			action, ok := strings.CutSuffix(k.Name, "AnimTime")
+			i := slices.IndexFunc(keys, func(o mod.CreatureClassKey) bool { return o.Name == action+"AnimFrame" })
+			if !ok || i < 0 || len(k.Ints) == len(keys[i].Ints) {
+				continue
+			}
+			line, frame := h.FieldLine("class"), keys[i]
+			warnings = append(warnings, mod.Refuse("editor.mod.warn.unevenanim",
+				itemFileError(h.Mod, h.File, line, "class key %s has %d entries and %s has %d; the shorter list counts", k.Name, len(k.Ints), frame.Name, len(frame.Ints)),
+				h.File, line, k.Name, len(k.Ints), frame.Name, len(frame.Ints)))
+		}
+	})
 	return warnings
 }
 

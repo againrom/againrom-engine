@@ -137,9 +137,8 @@ func (c *UnitClass) Anim() UnitAnim {
 //
 // The rule is expandTrack's, unchanged and shared: value i repeated Time[i]
 // times, a non-positive time contributing nothing while still consuming its
-// round, the walk ending when either array runs out. The loader validates the
-// pair to one resolved length, but the rule is total over any two slices and
-// nothing here assumes the equality.
+// round, the walk ending when either array runs out. A loaded
+// pair may differ in length (UnevenTrack).
 func (c *ObjectClass) Timeline() []int { return expandTrack(c.AnimationTime, c.AnimationFrame) }
 
 // Timeline is one STRUCTURE class's animation cycle, expanded: the same
@@ -177,9 +176,8 @@ const MaxTrackTicks = 1 << 20
 // expandTrack is the run-length rule: Frame[i] appended Time[i] times — an
 // entry whose Time <= 0 appends nothing but still consumes its round — both
 // heads dropped each round, ending when either side empties. Order and
-// duplicates are preserved, so [0 1 2 1] survives as written. The loader
-// validates a pair to one resolved length, but the rule is total over any two
-// slices and nothing here assumes the equality.
+// duplicates are preserved, so [0 1 2 1] survives as written. A loaded
+// pair may differ in length (UnevenTrack).
 func expandTrack(times, frames []int32) []int {
 	var track []int
 	for i := 0; i < min(len(times), len(frames)); i++ {

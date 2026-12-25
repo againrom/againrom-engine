@@ -146,9 +146,9 @@ func TestAnAimedOrderIsSpentByThePressWhateverItProduced(t *testing.T) {
 	}
 }
 
-// TestAnAimedKeyTogglesAndReplaces is the arm's own key rule: the same key
-// disarms, the other replaces.
-func TestAnAimedKeyTogglesAndReplaces(t *testing.T) {
+// TestAnAimedKeyStaysAndReplaces is the arm's own key rule: the same key
+// leaves the order armed, the other replaces it.
+func TestAnAimedKeyStaysAndReplaces(t *testing.T) {
 	a, v, _ := vocOnMap(t)
 	v.sel = selection{atLoID}
 
@@ -157,13 +157,21 @@ func TestAnAimedKeyTogglesAndReplaces(t *testing.T) {
 		t.Fatalf("aimed order is %d after the patrol key, want patrol", v.aimedOrder())
 	}
 	vocKey(a, v, func(in *appInput) { in.Patrol = true })
-	if v.aimedOrder() != commandNone {
-		t.Fatalf("aimed order is %d after a second patrol key, want none", v.aimedOrder())
+	if v.aimedOrder() != commandPatrol {
+		t.Fatalf("aimed order is %d after a second patrol key, want patrol", v.aimedOrder())
 	}
-	vocKey(a, v, func(in *appInput) { in.Patrol = true })
-	vocKey(a, v, func(in *appInput) { in.March = true })
-	if v.aimedOrder() != commandSwarm {
-		t.Fatalf("aimed order is %d after patrol then march, want march", v.aimedOrder())
+	for press := 1; press <= 2; press++ {
+		vocKey(a, v, func(in *appInput) { in.March = true })
+		if v.aimedOrder() != commandSwarm {
+			t.Fatalf("aimed order is %d after march key press %d, want march", v.aimedOrder(), press)
+		}
+	}
+
+	rec := &recordingPlayer{}
+	v.SetAudio(rec, fixedUISoundBank())
+	v.pressCommandPanelCell(commandCellSwarm, true)
+	if v.aimedOrder() != commandSwarm || len(rec.plays) != 0 {
+		t.Fatalf("a press on the lit button: order %d, %d sounds, want march and none", v.aimedOrder(), len(rec.plays))
 	}
 }
 

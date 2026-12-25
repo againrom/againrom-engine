@@ -1439,8 +1439,12 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 	// and never reaches the cursor-to-order dispatch at all (`AI-SELECT-122`,
 	// `AI-CLICK-050`), so it is not the press the mode was armed for.
 	if g.tap {
+		ruled := v.armed || v.aimed != commandNone
 		v.armed = false
 		v.aimed = commandNone
+		if ruled {
+			v.resumeBookCast()
+		}
 	}
 	// A book spell stays armed for repeated casts; scrolls go through releaseItemCast.
 	if ok && len(ords) > 0 && ords[0].spell != 0 {
@@ -1494,6 +1498,11 @@ func (v *Viewer) CancelArmed() bool {
 	if !v.armed && v.aimed == commandNone && !v.spellCancelable() && v.itemCast == nil {
 		return false
 	}
+	if v.armed || v.aimed != commandNone {
+		v.makeWayForOrder()
+		v.resumeBookCast()
+		return true
+	}
 	// An armed Cast closes the spell popup whoever opened it (`AI-CURSOR-177`).
 	if v.spellArmed && v.hudShown(hudPanelBook) {
 		v.toggleHudPanel(hudPanelBook)
@@ -1513,50 +1522,60 @@ func (v *Viewer) dropArmedOrder() {
 	v.cmdOverlayHidden = false
 }
 
+// makeWayForOrder is dropArmedOrder for an order that takes the place of what
+// waited: the spell chosen in the book stays chosen, and a Cast raised by C
+// closes the book it opened (AI-1284).
+func (v *Viewer) makeWayForOrder() {
+	if v.castOnce && v.spellArmed {
+		v.endCastOnce()
+	}
+	chosen := v.selectedSpell
+	v.dropArmedOrder()
+	v.selectedSpell = chosen
+}
+
+// resumeBookCast gives the pointer back to the spell chosen in the book when
+// the order that ruled one click is gone. It casts while the book is shown.
+func (v *Viewer) resumeBookCast() {
+	if v.selectedSpell != 0 {
+		v.dropCastKeyArm()
+	}
+}
+
 // spellCancelable: a one-shot Cast arm the right click absorbs (DIV-2265).
 func (v *Viewer) spellCancelable() bool {
 	return v.spellArmed && !v.spellNeedsBook
 }
 
-// armAttack is the arming key's whole effect: it TOGGLES the attack mode,
-// and raising it is gated.
-//
-// Lowering is ungated on purpose — a mode raised by accident must come down by
-// the same key that put it up, and a gate on the way down would be a mode the
-// player could not cancel once his selection changed under him.
+// armAttack is the arming key's whole effect: it raises the attack mode over a
+// selection that may attack. A second press leaves it up (AI-PANEL-123,
+// R2-ENGINE-1179); the right click and the next click on the map lower it.
 //
 // It is UNEXPORTED, which is the mechanism rather than a convention:
 // cmd/mapview is another package and cannot call it, so the standalone
 // viewer gaining no attack mode is Go's export rule.
 func (v *Viewer) armAttack() {
-	v.clearArmedCast()
-	// THE PANEL'S OWN OVERLAY IS CLEARED BEFORE EITHER BRANCH BELOW (docs/story/1001_1100/
-	// 1028-command-panel): a fresh raise or a lower both leave no stale
-	// "hidden by a margin press" state behind them, so a key press and a
-	// panel press reach the same visible result whichever raised the mode.
+	// A press on the panel's margin hides the lit cell; any press of the order
+	// shows it again.
 	v.cmdOverlayHidden = false
-	if v.armed {
-		v.armed = false
+	if v.armed || !canArmAttack(v.sel, v.entities, v.localOwner) {
 		return
 	}
-	v.armed = canArmAttack(v.sel, v.entities, v.localOwner)
-	v.aimed = commandNone
+	v.makeWayForOrder()
+	v.armed = true
 }
 
-// armCommand is the aimed-order keys' whole effect: it TOGGLES the named
-// order, and raising it lowers every other armed mode. Pressing the armed
-// order's own key again disarms; pressing another order's replaces it.
+// armCommand is the aimed-order keys' whole effect: it raises the named order
+// and lowers every other armed mode. Pressing the armed order's own key again
+// leaves it armed, as armAttack's does; another order's replaces it.
 //
 // RAISING IS UNGATED, where armAttack's is: nothing decoded says a standing
 // order is refused over an owned selection, and an order over a selection that
 // holds nothing orderable is a no-op on the far side. A press with nothing
 // selected issues nothing, which decide answers for every press there is.
 func (v *Viewer) armCommand(command uint8) {
-	raise := v.aimed != command
-	v.dropArmedOrder()
-	if raise {
-		v.aimed = command
-	}
+	v.makeWayForOrder()
+	v.aimed = command
 }
 
 // aimedOrder is which aimed order is armed, and it is the one question every
@@ -1586,7 +1605,13 @@ func (v *Viewer) setAttackHeld(held bool) { v.attackHeld = held }
 // that lowered one of the two would leave a mode up that the player has no way
 // to see the reason for. One function, two assignments, and no caller has to
 // know there are two fields.
-func (v *Viewer) clearAttackMode() { v.armed, v.attackHeld = false, false }
+func (v *Viewer) clearAttackMode() {
+	ruled := v.armed
+	v.armed, v.attackHeld = false, false
+	if ruled {
+		v.resumeBookCast()
+	}
+}
 
 // attackMode is whether an attack is armed, by EITHER surface, and it is the
 // one question every reader asks.

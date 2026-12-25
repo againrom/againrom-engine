@@ -2645,6 +2645,8 @@
 "editor.mod.warn.mainparty" = "Mission \"%s\": in this game the main party plays it, so the row's party and gold are not used."
 "editor.mod.warn.endlesstalk" = "Talk %s, line %d: from here every answer leads back to more answers, and the talk never ends. Add an answer that ends it."
 "editor.mod.warn.longanim" = "%s, line %d: the times of %s add up to more than %d ticks; the animation is cut there"
+"editor.mod.warn.unevenanim" = "%s, line %d: %s has %d entries and %s has %d. The shorter list counts, the rest is not shown."
+"editor.mod.warn.unevenreg" = "%s, section %s: %s has %d entries and %s has %d. The shorter list counts, the rest is not shown."
 "editor.mod.warn.title" ="The title «%s» is wider than the world map card, which cuts it. Shorten the title."
 "editor.mod.warn.nothing" = "The map file %s replaces no mission of this install. Name it after a mission of the campaign, or add it as a new mission."
 "editor.mod.warn.other" = "The mod check remarks: %s"

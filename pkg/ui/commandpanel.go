@@ -198,9 +198,14 @@ func commandPanelSelected(v *Viewer) (commandPanelCell, bool) {
 //
 // AI-SPELLCAP-288
 func (v *Viewer) pressCommandPanelCell(cell commandPanelCell, cellOK bool) {
+	enabled := cellOK && !v.commandCellEmpty(cell) && commandPanelActive(v.sel, v.entities, v.localOwner)
+	// A press on the lit cell sends nothing (R2-ENGINE-1191).
+	if lit, on := commandPanelSelected(v); enabled && on && lit == cell {
+		return
+	}
 	// Message 0x40c plays click04 on dispatch, before its disabled/skip gates.
 	v.PlayUISound(UISoundCommandPanel)
-	if !cellOK || v.commandCellEmpty(cell) || !commandPanelActive(v.sel, v.entities, v.localOwner) {
+	if !enabled {
 		v.cmdOverlayHidden = true
 		return
 	}

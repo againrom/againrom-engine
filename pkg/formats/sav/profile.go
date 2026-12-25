@@ -58,6 +58,9 @@ type Profile struct {
 	// shortcutBytes is the width the state store's SpellBook/Shortcuts must
 	// have; negative admits any width (DIV-4154).
 	shortcutBytes int
+	// optionOrder is the order a SAVE writes the GameOptions leaves in; nil
+	// is name order.
+	optionOrder []string
 	// scenarioTail is that the campaign tail after the state store is the
 	// pair list, the Scenario record and the nine client buffers
 	// (R2-SESSION-021), not the first game's campaign record.
@@ -116,7 +119,7 @@ func BuiltPlayerPreference(tail []byte) [PlayerPreferenceLen]byte {
 var FirstGame = &Profile{Game: "", Magic: Magic, programmes: programmes, group: groupProgramme,
 	cellLen: cellRecLen, sessionLen: sessionLen, cellTail: true, cellTriggerAt: 0x2c, cellFootprintAt: 0, cellEmbeddedKeyAt: 0,
 	leafState: false, readsMarked: true, session: firstSessionLayout, extraList: false, maxSpellID: bookIDCeiling, mainSkill: false, packedActorState: false,
-	shortcutBytes: 16, scenarioTail: false, localHeader: false, markerPair: false, wordSelection: false, itemWord: false, damageFifteens: false, form: nil,
+	shortcutBytes: 16, optionOrder: nil, scenarioTail: false, localHeader: false, markerPair: false, wordSelection: false, itemWord: false, damageFifteens: false, form: nil,
 	playerFormation: PlayerTailName, creatureSpells: firstCreatureSpells}
 
 // SecondGame is the second game's `Bsg&` profile. Its Token head stores the
@@ -130,7 +133,7 @@ var FirstGame = &Profile{Game: "", Magic: Magic, programmes: programmes, group: 
 var SecondGame = &Profile{Game: "rom2", Magic: "Bsg&", programmes: secondProgrammes(), group: groupProgramme,
 	cellLen: secondCellLen, sessionLen: secondSessionLen, cellTail: false, cellTriggerAt: 0x34, cellFootprintAt: 0x2c, cellEmbeddedKeyAt: 0x3a,
 	leafState: true, readsMarked: false, session: secondSessionLayout, extraList: true, maxSpellID: bookIDCeiling, mainSkill: true, packedActorState: true,
-	shortcutBytes: -1, scenarioTail: true, localHeader: true, markerPair: true, wordSelection: true, itemWord: true, damageFifteens: true, form: secondForm,
+	shortcutBytes: -1, optionOrder: secondOptionOrder, scenarioTail: true, localHeader: true, markerPair: true, wordSelection: true, itemWord: true, damageFifteens: true, form: secondForm,
 	playerFormation: "", creatureSpells: secondCreatureSpells}
 
 // secondForm is the second game's records written from an engine document:

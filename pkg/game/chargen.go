@@ -433,6 +433,9 @@ func (f *FrontEnd) ChargenPreview(res ui.ChargenResult) ui.ChargenPreview {
 	// production panel owns the corresponding CELL -, - rendering; prediction
 	// of the mission's spawn cell would be a second placement path.
 	preview.Subject.Unplaced = true
+	// This page states the own pair alone (HERO-172).
+	d, _, _ := mapload.PartyDisplayWithTable(member, f.Table)
+	preview.Subject.Combat.DamageBase, preview.Subject.Combat.DamageSpread = shownDamage(d.Combat.DamageBase, d.Combat.DamageSpread)
 	if member.Mage {
 		worn := mapload.MemberItemEquipment(member, f.Table)
 		base, spread, ok := generatorCardDamage(mapload.SpellGameOf(f.Table), worn[0], mapload.TableRules(f.Table), mapload.SpellRules(f.Table))

@@ -82,7 +82,8 @@ func TestReleaseTownFidelity1192(t *testing.T) {
 				t.Fatal("missing siege entity")
 			}
 			wantHP := []int{0, 250, 170}[typ]
-			if card.HP != wantHP || card.HP != int(e.HP) || card.MaxHP != int(e.MaxHP) || card.Combat.DamageBase != int(e.DamageBase) || card.Combat.DamageSpread != int(e.DamageSpread) || card.Combat.ToHit != int(e.ToHit) || card.Combat.Defence != int(e.Defence) || card.Combat.Absorption != int(e.Absorption) || card.Speed != int(e.Speed) || card.Char.Sight != int(e.ScanRange) || candidate.Subject.HP != wantHP || candidate.Subject.Combat != card.Combat {
+			wantBase, wantSpread := f.live.cardDamage(&e)
+			if card.HP != wantHP || card.HP != int(e.HP) || card.MaxHP != int(e.MaxHP) || card.Combat.DamageBase != wantBase || card.Combat.DamageSpread != wantSpread || card.Combat.ToHit != int(e.ToHit) || card.Combat.Defence != int(e.Defence) || card.Combat.Absorption != int(e.Absorption) || card.Speed != int(e.Speed) || card.Char.Sight != int(e.ScanRange) || candidate.Subject.HP != wantHP || candidate.Subject.Combat != card.Combat {
 				t.Fatalf("siege%d card%+v entity%+v candidate%+v", typ, card, e, candidate.Subject)
 			}
 		}

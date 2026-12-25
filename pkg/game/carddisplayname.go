@@ -168,14 +168,39 @@ func (mw *mapWorld) drawnNameWords() *ui.Words {
 	return &words
 }
 
-// cardDamage is the pair e's card states (R2-ENGINE-5887).
+// damagePart is one part of a blow: a base and a spread.
+type damagePart struct{ base, spread uint8 }
+
+// shownDamage is the pair a card states: the own pair with the second and the
+// elemental part added (SAV-HUMPROJECT-461, R2-ENGINE-5887). The sums stay
+// whole where the original keeps their low byte (DIV-7429).
+func shownDamage(base, spread int32, parts ...damagePart) (int, int) {
+	b, s := int(base), int(spread)
+	for _, p := range parts {
+		b, s = b+int(p.base), s+int(p.spread)
+	}
+	return b, s
+}
+
+// cardDamage is the pair e's card states (R2-ENGINE-5887). The added parts
+// reach only the owner's card.
 func (mw *mapWorld) cardDamage(e *sim.Entity) (int, int) {
-	if e.Owner != mw.localSlot && !e.Humanoid && mw.mission != nil {
+	if e.Owner == mw.localSlot {
+		return shownDamage(e.DamageBase, e.DamageSpread, damagePart{e.SecondBase, e.SecondSpread},
+			damagePart{e.SecondaryDamage.Base, e.SecondaryDamage.Spread})
+	}
+	if !e.Humanoid && mw.mission != nil {
 		if base, spread, ok := mapload.RowCardDamage(mw.mission.table, mw.world.UnitsRow(*e)); ok {
 			return int(base), int(spread)
 		}
 	}
-	return int(e.DamageBase), int(e.DamageSpread)
+	return shownDamage(e.DamageBase, e.DamageSpread)
+}
+
+// memberCardDamage is the same pair for a party member in no mission.
+func memberCardDamage(d data.Derived) (int, int) {
+	return shownDamage(d.Combat.DamageBase, d.Combat.DamageSpread, damagePart{d.Combat.SecondBase, d.Combat.SecondSpread},
+		damagePart{d.SecondaryDamage.Base, d.SecondaryDamage.Spread})
 }
 
 func sourceActorDefinitionName(table *mapload.Table, binding sim.SourceBinding) string {

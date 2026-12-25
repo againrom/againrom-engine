@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"againrom/internal/synth"
 	"againrom/pkg/data"
 	"againrom/pkg/mod"
 )
@@ -98,5 +99,33 @@ func TestWeaponBodyLayersFollowLoadAfter(t *testing.T) {
 	_, _, _, _, err = layerModBodies(src, units, weapons, list, d)
 	if err == nil || err.Error() != `mod "b": data/wpnbodies.toml:1: weapon row 2 body is set by mod "a" and by mod "b", and neither loads after the other: add load-after to one of them` {
 		t.Fatalf("unordered: %v", err)
+	}
+}
+
+// A mod's unit registry whose lists of times and pictures differ in length
+// loads, and the check names the class; so does a creature row (DIV-7430).
+func TestAModsUnevenAnimationListsLoadWithAWarning(t *testing.T) {
+	b := modFilesOver(t, mod.Precedence{})
+	raw := synth.UnitsReg([]string{"one"}, []synth.RegNode{
+		{Name: "ID", Kind: 0x02, Int: 1}, {Name: "File", Kind: 0x02},
+		{Name: "MoveAnimTime", Kind: 0x06, Ints: []int32{1, 2, 3}},
+		{Name: "MoveAnimFrame", Kind: 0x06, Ints: []int32{4, 5}},
+	})
+	if err := b.serveBytes("m", "graphics/units/units.reg", UnitRegistry, raw); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadUnitClasses(b.fs); err != nil {
+		t.Fatalf("the registry is refused: %v", err)
+	}
+	row := func(off bool, frames ...int32) mod.Creature {
+		return mod.Creature{RowHead: mod.RowHead{Mod: "m", File: "creatures.toml", Line: 4, Off: off}, Class: []mod.CreatureClassKey{
+			{Name: "IdleAnimTime", Array: true, Ints: []int32{1, 1}}, {Name: "IdleAnimFrame", Array: true, Ints: frames}}}
+	}
+	d := mod.Data{}
+	d.Creatures.Creatures = []mod.Creature{row(false, 0), row(false, 0, 1), row(true, 0)}
+	lines := unevenAnimations(&Archives{Containers: b.fs, mods: b}, d).Lines()
+	if len(lines) != 2 || !strings.Contains(lines[0], "Unit0: MoveAnimTime has 3 entries and MoveAnimFrame has 2") ||
+		!strings.Contains(lines[1], "creatures.toml:4: class key IdleAnimTime has 2 entries and IdleAnimFrame has 1") {
+		t.Fatalf("warnings: %q", lines)
 	}
 }

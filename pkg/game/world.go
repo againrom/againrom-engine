@@ -1459,12 +1459,13 @@ func partyPanelSubject(p mapload.PartyMember, t *mapload.Table, installed ...ui.
 	if d.ManaMax > 0 {
 		maxMana = d.ManaMax
 	}
+	damageBase, damageSpread := memberCardDamage(d)
 	s := ui.PanelSubject{
 		Name: p.Name, HP: int(health), MaxHP: int(maxHP), Mana: int(mana), MaxMana: int(maxMana),
 		UnitNameIndex: int(p.Class), DetailLevel: 7, DetailSet: true, Words: words,
 		OriginalPanel: originalPanelActor(p.PlayerCharacter, p.Class, 0),
-		Combat: ui.UnitCombat{Known: true, DamageBase: int(d.Combat.DamageBase),
-			DamageSpread: int(d.Combat.DamageSpread), ToHit: int(d.Combat.ToHit),
+		Combat: ui.UnitCombat{Known: true, DamageBase: damageBase,
+			DamageSpread: damageSpread, ToHit: int(d.Combat.ToHit),
 			Defence: int(d.Combat.Defence), Absorption: int(d.Combat.Absorption),
 			AttackCharge: int(d.Combat.AttackChargeTime), AttackRelax: int(d.Combat.AttackRelaxTime),
 			AlwaysHits: d.Combat.AlwaysHits},

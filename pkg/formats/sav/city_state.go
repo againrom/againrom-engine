@@ -1,8 +1,10 @@
 package sav
 
 import (
+	"cmp"
 	"encoding/binary"
 	"fmt"
+	"slices"
 	"strings"
 
 	"againrom/pkg/formats/reg"
@@ -38,6 +40,25 @@ var cityStateShape = []stateDirectory{
 	{"Objects", []stateLeaf{{"Selection", 6}}},
 	{"SpellBook", []stateLeaf{{"IsOpen", 2}, {"Pressed", 2}, {"Shortcuts", 6}}},
 	{"View", []stateLeaf{{"X", 2}, {"Y", 2}}},
+}
+
+// secondOptionOrder is the order the second game's town and mission saves hold
+// their options in (R2-SESSION-900, R2-ENGINE-5930).
+var secondOptionOrder = []string{"Wimpy", "ShowHP", "FlyingHP", "Formation", "Speed", "ShowTimeFlow"}
+
+// orderOptions puts the GameOptions leaves of shape in the order p's game
+// writes them. Readers find a leaf by its name.
+func (p *Profile) orderOptions(shape []stateDirectory) []stateDirectory {
+	at := slices.IndexFunc(shape, func(d stateDirectory) bool { return d.directory == "GameOptions" })
+	if at < 0 || p.optionOrder == nil {
+		return shape
+	}
+	out := slices.Clone(shape)
+	out[at].children = slices.Clone(out[at].children)
+	slices.SortStableFunc(out[at].children, func(a, b stateLeaf) int {
+		return cmp.Compare(slices.Index(p.optionOrder, a.name), slices.Index(p.optionOrder, b.name))
+	})
+	return out
 }
 
 type cityStateRecord struct {
@@ -308,7 +329,7 @@ func serializeCityStateFor(state *cityState, p *Profile) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return serializeStateStore(state, shape)
+	return serializeStateStore(state, p.orderOptions(shape))
 }
 
 // serializeStateStore writes names, indices, record tables and the pool anew.

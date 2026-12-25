@@ -259,13 +259,11 @@ var (
 
 // --- the resolved-length rules ---------------------------------------------
 //
-// Three of Validation's cases are about a RESOLVED value's length rather
-// than a key's presence or type: ShootOffset's 16, a structure's AnimMask
-// against TileWidth x FullHeight, and a paired animation key that must
-// resolve to the same length as its partner. They are evaluated after
-// inheritance, so a pair the child writes on one key and inherits on the
-// other is caught as the mismatch it is — which neither node can show on
-// its own.
+// Two of Validation's cases are about a RESOLVED value's length rather than a
+// key's presence or type: ShootOffset's 16 and a structure's AnimMask against
+// TileWidth x FullHeight. A paired animation key of another length than its
+// partner is no fault: it is only noted. All are read after inheritance, so a
+// pair the child writes on one key and inherits on the other is seen.
 //
 // These are tables over key names, as the key table is, and so they sit beside
 // it rather than on the descriptor, which carries one scalar per registry
@@ -285,9 +283,8 @@ type fixedLen struct {
 	n   int
 }
 
-// animPair is two array keys that must resolve to one length. "Without its
-// partner" needs no rule of its own: an absent partner resolves to length 0, and
-// 0 differs from any length the other key has.
+// animPair is the times and the pictures of one animation. An absent partner
+// is a list of length 0.
 type animPair struct{ time, frame string }
 
 // maskRule is a str key whose resolved length must equal the product of two int

@@ -192,7 +192,7 @@ func serializeWorldStateFor(state *cityState, p *Profile) ([]byte, error) {
 	if err := validateStateShape(state, shape, p); err != nil {
 		return nil, err
 	}
-	return serializeStateStore(state, shape)
+	return serializeStateStore(state, p.orderOptions(shape))
 }
 
 func validateWorldState(state *cityState) error { return validateWorldStateFor(state, FirstGame) }

@@ -307,10 +307,23 @@ type moverPursuit struct {
 	Passes, Age     byte
 }
 
-// putMoverPursuit stores f. A walk writes +0x09, +0x74, +0x76 and +0x78 too,
-// so they are stored only for a search its actor pursues (shared), +0x74 and
-// +0x76 unless a walk claim holds them (words).
-func putMoverPursuit(m *[MoverLen]byte, f moverPursuit, shared, words bool) {
+// nearSearch is the two words a pursuit's near search stores (MOVE-241,
+// AI-416): the victim's cell and the actor's own. ran is false where no near
+// search is known, and the words then stay as they are.
+type nearSearch struct {
+	ran         bool
+	victim, own uint16
+}
+
+// putMoverPursuit stores f, and near's cells at +0x94 and +0x96. A walk writes
+// +0x09, +0x74, +0x76 and +0x78 too, so they are stored only for a search its
+// actor pursues (shared), +0x74 and +0x76 unless a walk claim holds them
+// (words).
+func putMoverPursuit(m *[MoverLen]byte, f moverPursuit, near nearSearch, shared, words bool) {
+	if near.ran {
+		binary.LittleEndian.PutUint16(m[0x94:], near.victim)
+		binary.LittleEndian.PutUint16(m[0x96:], near.own)
+	}
 	binary.LittleEndian.PutUint32(m[0x7c:], f.Key)
 	binary.LittleEndian.PutUint16(m[0x8a:], f.Count)
 	binary.LittleEndian.PutUint16(m[0x8c:], f.Aim)

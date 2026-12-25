@@ -84,6 +84,32 @@ func TestOpenBookClickOnEnemyStillCasts(t *testing.T) {
 	}
 }
 
+// An order armed over an open book rules one click, or goes by a right click,
+// and the pointer casts the chosen spell again.
+func TestAnArmedOrderOverAnOpenBookRulesOneClick(t *testing.T) {
+	for name, arm := range map[string]func(*Viewer){
+		"attack": (*Viewer).armAttack,
+		"defend": (*Viewer).armDefend,
+		"move":   func(v *Viewer) { v.armCommand(commandMove) },
+		"swarm":  func(v *Viewer) { v.armCommand(commandSwarm) },
+		"patrol": func(v *Viewer) { v.armCommand(commandPatrol) },
+	} {
+		a, v := bookCloseApp(t)
+		arm(v)
+		if cursor, ords := clickEnemy(t, a, v); cursor == "cast" || len(ords) != 0 && ords[0].kind == orderKindCast {
+			t.Errorf("%s: the first click casts: cursor %q, %+v", name, cursor, ords)
+		}
+		if cursor, ords := clickEnemy(t, a, v); cursor != "cast" || len(ords) != 1 || ords[0].spell != bookCloseTeleport {
+			t.Errorf("%s: the second click: cursor %q, %+v, want the chosen spell", name, cursor, ords)
+		}
+		arm(v)
+		v.cancelMapCommand()
+		if !v.spellModeLive() || v.selectedSpell != bookCloseTeleport || len(v.sel) == 0 {
+			t.Errorf("%s: after a right click the spell is %d, live %v, selection %v", name, v.selectedSpell, v.spellModeLive(), v.sel)
+		}
+	}
+}
+
 func TestArmedAttackOverAChosenSpellDoesNotCast(t *testing.T) {
 	t.Run("armed", func(t *testing.T) {
 		a, v := bookCloseApp(t)
@@ -91,11 +117,11 @@ func TestArmedAttackOverAChosenSpellDoesNotCast(t *testing.T) {
 		cursor, ords := clickEnemy(t, a, v)
 		wantPlainAttack(t, "armed attack", cursor, ords)
 	})
-	t.Run("armed then cancelled", func(t *testing.T) {
+	t.Run("armed twice", func(t *testing.T) {
 		a, v := bookCloseApp(t)
 		v.pressCommandPanelCell(commandCellAttack, true)
 		v.pressCommandPanelCell(commandCellAttack, true)
 		cursor, ords := clickEnemy(t, a, v)
-		wantPlainAttack(t, "cancelled attack", cursor, ords)
+		wantPlainAttack(t, "attack armed twice", cursor, ords)
 	})
 }

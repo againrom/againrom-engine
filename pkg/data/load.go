@@ -48,11 +48,9 @@ import (
 // section index (spec.md, Inheritance), so by the time class i is resolved every
 // class it can inherit from already is.
 //
-// Validation's three length rules — ShootOffset's 16, a structure's
-// AnimMask against its geometry, and an animation pair that must resolve to
-// one length — are evaluated at the end of stage 2, where a class's
-// RESOLVED values are complete and its public struct does not yet exist
-// (keys.go).
+// The length rules — ShootOffset's 16, a structure's AnimMask against its
+// geometry — and the look for an animation pair at two lengths run at the end
+// of stage 2, on a class's RESOLVED values (keys.go).
 
 // --- the collections -------------------------------------------------------
 
@@ -64,9 +62,21 @@ import (
 // holds because there is one list and one set of pointers, not because anything
 // checks it.
 type classSet[T any] struct {
-	list  []*T
-	index map[int32]*T
+	list   []*T
+	index  map[int32]*T
+	uneven []UnevenTrack
 }
+
+// UnevenTrack is an animation of one section whose list of times and list of
+// pictures differ in length. The class loads, and the shorter list counts
+// (R2-ENGINE-7036, DIV-7430).
+type UnevenTrack struct {
+	Section, TimeKey, FrameKey string
+	Times, Frames              int
+}
+
+// Uneven returns the registry's uneven animations in section order.
+func (s *classSet[T]) Uneven() []UnevenTrack { return s.uneven }
 
 // All returns the registry's classes in numeric section order. The slice is a
 // copy, so a caller reordering or truncating it cannot reach the collection; the
@@ -244,6 +254,7 @@ func loadSet[T any](r *reg.Reg, rows []keyRow[T], d descriptor, lens lengths, de
 	}
 
 	// --- Stage 2: the resolved node per key, under the two guards -----------
+	var uneven []UnevenTrack
 	effs := make([][]*reg.Node, len(owns))
 	above := make(map[int32]int) // the IDs of the sections before this one
 	for i, own := range owns {
@@ -292,16 +303,14 @@ func loadSet[T any](r *reg.Reg, rows []keyRow[T], d descriptor, lens lengths, de
 		}
 		effs[i] = eff
 
-		// The length rules, on this class's resolved values. They run here rather
-		// than beside the struct that is filled from them because a length is a
-		// property of the resolution: an animation pair written on one key and
-		// inherited on the other mismatches even though each node it came from is
-		// well-formed.
+		// The length rules, on this class's resolved values: a length is a
+		// property of the resolution.
 		for _, check := range checks {
 			if err := check(names[i], eff); err != nil {
 				return none, err
 			}
 		}
+		uneven = append(uneven, unevenTracks(rows, lens.pairs, names[i], eff)...)
 	}
 
 	// --- Stage 3: the public structs, once every class is resolved ----------
@@ -360,7 +369,7 @@ func loadSet[T any](r *reg.Reg, rows []keyRow[T], d descriptor, lens lengths, de
 		}
 		list = append(list, c)
 	}
-	return classSet[T]{list: list, index: index}, nil
+	return classSet[T]{list: list, index: index, uneven: uneven}, nil
 }
 
 // globalCount reads the count key names from [Global]. A missing [Global] and a
@@ -438,6 +447,20 @@ func defaultsFor[T any](rows []keyRow[T], rules []scalarDefault) (values []int32
 	return values, noInherit
 }
 
+// unevenTracks are the pairs that resolve to two lengths in section.
+func unevenTracks[T any](rows []keyRow[T], pairs []animPair, section string, eff []*reg.Node) (out []UnevenTrack) {
+	for _, p := range pairs {
+		a, b := rowIndex(rows, p.time), rowIndex(rows, p.frame)
+		if a < 0 || b < 0 {
+			continue
+		}
+		if times, frames := arrayLen(eff[a]), arrayLen(eff[b]); times != frames {
+			out = append(out, UnevenTrack{Section: section, TimeKey: p.time, FrameKey: p.frame, Times: times, Frames: frames})
+		}
+	}
+	return out
+}
+
 // lengthChecks resolves one registry's length rules (keys.go) against its key
 // table, once per load, into one closure per rule over a class's resolved nodes.
 // Resolving the names here is what keeps the rules readable as key names while
@@ -461,23 +484,6 @@ func lengthChecks[T any](rows []keyRow[T], lens lengths) []func(section string, 
 			// names only a value of the wrong length.
 			if n := arrayLen(eff[k]); n != 0 && n != rule.n {
 				return fmt.Errorf("%s: %s: length %d, want %d", section, rule.key, n, rule.n)
-			}
-			return nil
-		})
-	}
-
-	for _, rule := range lens.pairs {
-		a, b := rowIndex(rows, rule.time), rowIndex(rows, rule.frame)
-		if a < 0 || b < 0 {
-			continue
-		}
-		out = append(out, func(section string, eff []*reg.Node) error {
-			// The pair is named from its first key so one section reports one
-			// key for the rule whichever half is short — neither is the offender
-			// on its own, and both lengths are what the reader needs.
-			if la, lb := arrayLen(eff[a]), arrayLen(eff[b]); la != lb {
-				return fmt.Errorf("%s: %s: length %d, but %s is length %d",
-					section, rule.time, la, rule.frame, lb)
 			}
 			return nil
 		})
