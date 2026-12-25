@@ -115,7 +115,7 @@ func originalFileSources() []originalFileSource {
 			},
 			captureApplication: func(mw *mapWorld) (OriginalStateData, error) {
 				origin := documentApplicationOrigin(mw.mission.state.savedDocument.Document)
-				return origin.withHeld(mw.heldApplication(origin.rows)).state()
+				return origin.withHeld(mw.heldApplication(origin.rows)).stateIn(mw.world)
 			},
 		},
 		{
@@ -307,7 +307,7 @@ func documentApplicationOrigin(doc *sav.DocumentData) applicationOrigin {
 // origin's application leaves, then the runtime ID of each actor (ids) and
 // structure its selection may name.
 func (o applicationOrigin) read(w *sim.World, ids func() (map[uint32]uint32, error)) (*fileApplication, error) {
-	raw, err := o.state()
+	raw, err := o.stateIn(w)
 	if err != nil {
 		return nil, err
 	}
@@ -322,6 +322,16 @@ func (o applicationOrigin) read(w *sim.World, ids func() (map[uint32]uint32, err
 		}
 	}
 	return &fileApplication{raw: raw, rows: o.rows, ids: actors, structures: applicationStructureIDs(w), unstated: unstated}, nil
+}
+
+// stateIn is state as World w takes its groups: an engine document names no
+// game, so the World decides.
+func (o applicationOrigin) stateIn(w *sim.World) (OriginalStateData, error) {
+	state, err := o.state()
+	if err == nil && w != nil && !w.KeepsEveryGroup() {
+		keepLastGroup(&state.Groups)
+	}
+	return state, err
 }
 
 // state reads the application leaves of the origin's store.
@@ -371,9 +381,6 @@ func (o applicationOrigin) state() (OriginalStateData, error) {
 			return state, fmt.Errorf("original application group %d exceeds 65536 actors", n)
 		}
 		state.Groups[n] = group
-	}
-	if !wordSelection {
-		keepLastGroup(&state.Groups)
 	}
 	if _, err := pressedSpellID(rows, state.Pressed); err != nil {
 		return state, err

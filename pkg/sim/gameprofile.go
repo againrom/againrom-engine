@@ -187,6 +187,9 @@ type gameProfile struct {
 	// keepsCastRetain: a SAVE keeps the retain flag of a manual walk's cast
 	// order (MAGIC-253 states the first game clears it).
 	keepsCastRetain bool
+	// keepsEveryGroup: a unit is in each numbered group that lists it, not in
+	// the last alone (SAV-1487, R2-ENGINE-3087).
+	keepsEveryGroup bool
 	// residueOverBookCasts: a SAVE holds the order residue of an actor with
 	// a current book cast too.
 	residueOverBookCasts bool
@@ -370,6 +373,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				decayWalk:                  sessionDecayWalk,
 				decay:                      decayLadder{finishedHP: controlSpiritCorpseHP, endsEvery: true},
 				keepsCastRetain:            false,
+				keepsEveryGroup:            false,
 				residueOverBookCasts:       false,
 				cellTail:                   cellTailLegacy,
 				cellMoveAir:                false,
@@ -448,6 +452,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				decayWalk:                  nativeDecayWalk,
 				decay:                      decayLadder{heroFloor: true},
 				keepsCastRetain:            true,
+				keepsEveryGroup:            true,
 				residueOverBookCasts:       true,
 				cellTail:                   cellTailTargeted,
 				cellMoveAir:                true,
@@ -503,6 +508,9 @@ func (w *World) NativeMovers() bool { return w.game.movers == moversNative }
 // KeepsCastRetain reports whether a SAVE keeps the retain flag of a manual
 // walk's armed cast order.
 func (w *World) KeepsCastRetain() bool { return w.game.keepsCastRetain }
+
+// KeepsEveryGroup reports whether a unit stays in every group that lists it.
+func (w *World) KeepsEveryGroup() bool { return w.game.keepsEveryGroup }
 
 // ResidueOverBookCasts reports whether a SAVE holds the order residue of an
 // actor with a current book cast too.

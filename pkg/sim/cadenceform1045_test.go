@@ -148,7 +148,7 @@ func TestCadenceForm62RefusesEveryMalformedLifecycleClass(t *testing.T) {
 		{"phase is outside the lifecycle", mutateBook(20, 5)},
 		{"retry progress exceeds three", mutateBook(21, 4)},
 		{"completion is not boolean", mutateBook(22, 2)},
-		{"retention is not boolean", mutateBook(23, 2)},
+		{"retention exceeds a repeated cast", mutateBook(23, 3)},
 		{"charging has no countdown", mutateBook(18, 0)},
 		{"charging carries completion", mutateBook(22, 1)},
 		{"charging carries retry progress", mutateBook(21, 1)},

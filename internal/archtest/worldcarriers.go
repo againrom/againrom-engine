@@ -167,6 +167,7 @@ var worldCarrierDocumentNames = []string{"savedDocument", "SavedDocument", "Docu
 // loaded record against nil, each with why it is no carrier step.
 var worldCarrierNilDocumentReaders = map[string]string{
 	"againrom/pkg/game.mapWorld.virtualDeadDraws":       "a draw that reads the loaded Player records and writes no carrier",
+	"againrom/pkg/game.Mission.leavesOut":               "names the option leaves the loaded file lacks and writes no carrier",
 	"againrom/pkg/game.loadedTavernIDs":                 "tests the city file's own decoded document for the tavern stock, not the mission's loaded record",
 	"againrom/pkg/game.newMissionLeavings":              "reads the ended mission's own records for the town's members and writes no carrier",
 	"againrom/pkg/game.SnapshotSAVDocument.bodyRecords": "names the document the dead bodies' steps read, a partial state's held one, and writes no carrier",

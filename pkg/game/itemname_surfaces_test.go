@@ -42,7 +42,7 @@ var itemNameSurfaceDigests = map[string]string{
 	"none/shopBookLabel":        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 	"none/shopItemName":         "51245858e496734bd3345c9e4bf1d06873308c8977030a8c636a7dd18f56d0b3",
 	"none/weapon":               "50b1801fa2ee152388041320db20bab832ae4472fb2c8c49e3e781286c96c7b3",
-	"second/itemInfoLines":      "5d6846cda0e9800d6673d1cecd87bd5b6df16af6476f43190033604fda0d9fc9",
+	"second/itemInfoLines":      "23c1767ecb64efe8fc44dad4481c1a37ddf4f02f3331f6772e6e4d029090474d",
 	"second/itemName":           "da3e60ff41327c1a138a7e175a2205e2b5aa4289910cde4ba7cf58e47b44e44d",
 	"second/pickup":             "f97c484f6c5315bc31b5f89339f369542a978a78aa70cc8ae5bc7e9dce67f4c5",
 	"second/shopBookLabel":      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",

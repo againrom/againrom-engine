@@ -240,7 +240,7 @@ func (t *townScreen) resetForNewGame() {
 	t.innQueue = nil
 	t.shopChosen, t.shopShelf = shopNoShelf, ShelfArmour
 	t.speechTableRelease, t.detachedHolder, t.refusedDeal, t.held = false, false, false, false
-	t.shelfBase, t.packBase, t.tableBase, t.tableLift = 0, 0, 0, nil
+	t.shelfBase, t.packBase, t.tableBase = 0, 0, 0
 	t.shopMember, t.tavernSelection, t.schoolCell = 0, tavernCandidateKey{}, schoolNoSelection
 	t.schoolHover = -1
 	t.rewardStars = 0

@@ -339,7 +339,7 @@ func TestACastingWindUpStartsAFreshSwingRun(t *testing.T) {
 		if err != nil {
 			t.Fatalf("NewSpelledWorld: %v", err)
 		}
-		mw := &mapWorld{world: w, swing: map[sim.EntityID]int{},
+		mw := &mapWorld{world: w, swing: map[sim.EntityID]int{}, walk: map[sim.EntityID]walkClock{},
 			phase: map[sim.EntityID]sim.AttackPhase{}}
 		// The recorded phase is the zero AttackReady, so this pass is the one
 		// that enters the wind-up.
@@ -387,7 +387,7 @@ func TestABookCastPlaysTheCastersOwnAttackRun(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewSpelledWorld: %v", err)
 	}
-	mw := &mapWorld{world: w, swing: map[sim.EntityID]int{},
+	mw := &mapWorld{world: w, swing: map[sim.EntityID]int{}, walk: map[sim.EntityID]walkClock{},
 		phase: map[sim.EntityID]sim.AttackPhase{}, castRun: map[sim.EntityID]castRun{}, units: castRunUnits(3, 12)}
 
 	if mw.casting(1) {
@@ -441,7 +441,7 @@ func TestOneFireArrowEventStartsOneSwingAndDoesNotRestartDuringFlight(t *testing
 	if err != nil {
 		t.Fatalf("NewSpelledWorld: %v", err)
 	}
-	mw := &mapWorld{world: w, swing: map[sim.EntityID]int{}, phase: map[sim.EntityID]sim.AttackPhase{},
+	mw := &mapWorld{world: w, swing: map[sim.EntityID]int{}, walk: map[sim.EntityID]walkClock{}, phase: map[sim.EntityID]sim.AttackPhase{},
 		castRun: map[sim.EntityID]castRun{}, projectiles: sbSheets(), units: castRunUnits(0, 12)}
 	mw.startCastRuns([]sim.CastStart{{Caster: 1, Spell: 1}})
 	mw.observeCasts([]sim.CastEvent{{Caster: 1, Target: 2, Spell: 1, Owner: 1,

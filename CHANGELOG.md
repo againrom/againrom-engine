@@ -281,7 +281,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] Network game: a hero from his file now wears the face the file states from his first map on, and a file whose header disagrees with the hero it holds enters with that hero's money, class and sex, as in the original. Before, he had the face of the ready-made hero, and the header won.
 - [BASE] A creature that moves while it stands, such as a bee, a bat, a ghost or a dragon, now goes on from the picture its last step, turn or blow left it in, as in the original. Before, its rest and its walk were counted apart.
 - [ROM1] After a LOAD, where the lights of two buildings meet, the building the original draws last by the numbers of the save now lights the place. Before, the order on the map decided.
-- [ROM1] A save of the original opens when it holds a kind of paper the game does not know, a diary of uneven length, no mercenaries for hire or a pack marked in an odd way. Before, such a save was refused.
+- [ROM1] A save of the original opens when it holds a kind of paper the game does not know, a diary of uneven length, no mercenaries for hire, or an odd mark at a pack, a spell book, a hired squad or an offered mission. Before, such a save was refused.
 - [BASE] A save that lacks one of the options, such as the game speed or the open spell book, opens. The option stays as you have it.
 - [BASE] An arrow already drawn now flies even if the target steps out of reach. It does no harm then, as in the original.
 - [ROM1] A computer's mage loaded from a save goes on casting at a place when his order says so. Before, he cast once and stopped.

@@ -329,7 +329,7 @@ func TestReleaseShopGridDrawsThePlaqueOfAnUnpricedItem(t *testing.T) {
 		t.Fatalf("table after the shelf click %+v, want the zero-priced item left on its shelf", table)
 	}
 	f.Shop.table = []ShopPlace{{ShopItem: shopItemFromInstance(zero, 1), From: ShelfArmour}}
-	shopDrag(t, app, point("pack", packCell), point("table", 0), "press", "move", "release")
+	shopDrag(t, app, point("pack", packCell), point("table", 1), "press", "move", "release")
 	if table := f.Shop.Table(); len(table) != 2 || !table[1].Mine || table[1].ShopItem.Price != -1 {
 		t.Fatalf("table after the pack drag %+v, want the access item at price -1 on the player's side", table)
 	}

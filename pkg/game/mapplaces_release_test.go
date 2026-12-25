@@ -30,6 +30,7 @@ func TestReleaseMapPlacesSaveTheHeroAndSellToTwo(t *testing.T) {
 		maps, _ := MultiplayerMaps(probe.Maps, probe.files().multiplayerMaps)
 		for _, m := range maps {
 			f := releaseFront(t)
+			f.SetDeterministicFrames(true)
 			dir := filepath.Join(t.TempDir(), "characters")
 			path := filepath.Join(dir, c.dir, c.file)
 			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {

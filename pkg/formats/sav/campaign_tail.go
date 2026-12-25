@@ -249,14 +249,12 @@ type tailVoice interface {
 	overrun(off, n, size int, what string) error
 	// child is -1 for the main record, else the child ordinal.
 	dword(child, i int) string
-	announced(child int, v uint32) error
 	countLabel(site tailSite, child, i int) string
 	ceiling(site tailSite) uint32
 	bound(site tailSite, child, i int, n uint32, remaining int) error
 	child(i int, err error) error
 	childAge(i int) string
 	hireLabel(i int) string
-	hireFlag(i int, v uint32) error
 	documentLabel(i, field int) string
 	documents(err error) error
 	scalarLabel(i int) string
@@ -281,10 +279,6 @@ func cityTailWho(child int) string {
 
 func (cityTailVoice) dword(child, i int) string {
 	return fmt.Sprintf("%s dword %d", cityTailWho(child), i)
-}
-
-func (cityTailVoice) announced(child int, v uint32) error {
-	return fmt.Errorf("sav: city campaign %s announced flag is %d", cityTailWho(child), v)
 }
 
 func (cityTailVoice) countLabel(site tailSite, child, i int) string {
@@ -323,10 +317,6 @@ func (v cityTailVoice) bound(site tailSite, child, i int, n uint32, _ int) error
 func (cityTailVoice) child(_ int, err error) error { return err }
 func (cityTailVoice) childAge(i int) string        { return fmt.Sprintf("child %d age", i) }
 func (cityTailVoice) hireLabel(i int) string       { return fmt.Sprintf("hire flag %d", i) }
-
-func (cityTailVoice) hireFlag(i int, v uint32) error {
-	return fmt.Errorf("sav: city campaign hire flag %d is %d", i, v)
-}
 
 func (cityTailVoice) documentLabel(i, field int) string {
 	return fmt.Sprintf("document %d %s", i, [...]string{"value", "kind"}[field])
@@ -384,10 +374,6 @@ func (campaignTailVoice) dword(_, i int) string {
 	return fmt.Sprintf("record field %d", i)
 }
 
-func (campaignTailVoice) announced(_ int, v uint32) error {
-	return fmt.Errorf("sav: campaign announcement latch is %d, want 0 or 1", v)
-}
-
 func (campaignTailVoice) countName(site tailSite, i int) string {
 	switch site {
 	case siteRecordArray:
@@ -429,10 +415,6 @@ func (campaignTailVoice) child(i int, err error) error {
 
 func (campaignTailVoice) childAge(int) string  { return "child age" }
 func (campaignTailVoice) hireLabel(int) string { return "mercenary hire flag" }
-
-func (campaignTailVoice) hireFlag(i int, v uint32) error {
-	return fmt.Errorf("sav: campaign mercenary hire flag %d is %d, want 0 or 1", i, v)
-}
 
 func (campaignTailVoice) documentLabel(_, field int) string {
 	return [...]string{"document value", "document kind"}[field]

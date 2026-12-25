@@ -329,6 +329,7 @@ var secondGameFiles = gameFiles{
 	shippedOwnerColours: playerRowColours,
 	hire:                &bankHires,
 	cursorHotspots:      secondCursorHotspots,
+	cursorFrames:        nil,
 	portraitByType: map[int32]image.Point{
 		64:  {X: 30, Y: 72},
 		65:  {X: 26, Y: 23},

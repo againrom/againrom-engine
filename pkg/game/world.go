@@ -2269,9 +2269,8 @@ func (mw *mapWorld) closeNotice() {
 // rate law rates — so an entity that stops being rated keeps the previous
 // crossing's total while crossing a cell per tick, and an index derived from
 // it would read the last tick of a long crossing and pay a whole cell the
-// last share of one. Transit cannot go stale that way: it is zero whenever
-// nothing is owed, so tick + 1 + Transit is the crossing's own length at
-// every tick of it, and TransitTotal is never read here at all.
+// last share of one. Transit is zero whenever nothing is owed, so
+// tick + 1 + Transit is the crossing's own length at every tick of it.
 type walkClock struct {
 	dist int
 	tick int

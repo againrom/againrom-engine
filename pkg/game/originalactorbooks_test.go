@@ -68,8 +68,24 @@ func TestActorSpellbooks1105AllPlayersClassesSparseAndAliases(t *testing.T) {
 	}
 }
 
+// A book byte above 1 is a book, as in both games (SAV-1472,
+// SAV-UNITPROG-156).
+func TestABookByteAboveOneIsABook(t *testing.T) {
+	actor := actorBookFixture(91, &poolFixtureSpell{id: 1, rangeByte: 7, cost: 3})
+	body := poolFixtureBody([]*poolFixturePlayer{{groups: [][]*poolFixtureActor{{actor}}}}, nil)
+	file := &sav.File{Body: body, Head: sav.Head{End: 75, PlayerCount: 1}}
+	want, err := file.ActorSpellbooks()
+	if err != nil || len(want) != 1 || !want[0].HasSpellbook {
+		t.Fatalf("a book byte of 1: %+v %v", want, err)
+	}
+	body[actor.bookOff] = 2
+	if got, err := file.ActorSpellbooks(); err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("a book byte of 2: %+v %v, want %+v", got, err, want)
+	}
+}
+
 func TestActorSpellbooks1105MalformedLatePlayerIsAtomic(t *testing.T) {
-	for _, kind := range []string{"zero id", "id29", "slot", "class", "flag", "count", "truncated"} {
+	for _, kind := range []string{"zero id", "id29", "slot", "class", "count", "truncated"} {
 		t.Run(kind, func(t *testing.T) {
 			good := actorBookFixture(91, &poolFixtureSpell{id: 1, rangeByte: 7, cost: 3})
 			spell := &poolFixtureSpell{id: 1, rangeByte: 9, cost: 4}
@@ -86,8 +102,6 @@ func TestActorSpellbooks1105MalformedLatePlayerIsAtomic(t *testing.T) {
 			}
 			body := poolFixtureBody([]*poolFixturePlayer{{groups: [][]*poolFixtureActor{{good}}}, {groups: [][]*poolFixtureActor{{bad}}}}, nil)
 			switch kind {
-			case "flag":
-				body[bad.bookOff] = 2
 			case "count":
 				binary.LittleEndian.PutUint32(body[bad.bookOff+5:], 65537)
 			case "truncated":
@@ -120,7 +134,7 @@ func TestActorSpellbooks1105MalformedLatePlayerIsAtomic(t *testing.T) {
 			}
 			// Syntactically intact but semantically invalid books appear in the
 			// real picker, then refuse in its App LOAD callback.
-			if kind == "flag" || kind == "count" || kind == "truncated" {
+			if kind == "count" || kind == "truncated" {
 				return
 			}
 			originals := t.TempDir()

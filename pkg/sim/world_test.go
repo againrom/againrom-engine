@@ -66,6 +66,8 @@ func init() {
 	worldWriters = append(worldWriters, "RestoreObjectives")
 	// The SAV head's clock pair.
 	worldMethods = append(worldMethods, "SavedClock")
+	worldMethods = append(worldMethods, "OutcomePass", "StructureRuntimeID", "KeepsEveryGroup")
+	worldArgReaders["StructureRuntimeID"] = []reflect.Value{reflect.ValueOf(StructureID(1))}
 	// A mission's entry seats its mod's global variables.
 	worldMethods = append(worldMethods, "ScriptGlobals", "SeatScriptGlobals")
 	worldWriters = append(worldWriters, "SeatScriptGlobals")

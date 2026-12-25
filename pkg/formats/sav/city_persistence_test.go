@@ -88,7 +88,7 @@ func TestCityDataRejectsMalformedWholeModels(t *testing.T) {
 		"inactive field":    func(d *sav.CityData) { d.Objects[1].Unit.Spells = []uint16{2} },
 		"identity relation": func(d *sav.CityData) { binary.LittleEndian.PutUint32(d.Objects[0].Player.Fixed[43:], 0xdead) },
 		"parallel count":    func(d *sav.CityData) { d.Campaign.Parallel[0] = nil },
-		"state shape":       func(d *sav.CityData) { delete(d.State.Values, "/View/X") },
+		"state shape":       func(d *sav.CityData) { delete(d.State.Values, "/Inventory/IsOpen") },
 		"state alignment": func(d *sav.CityData) {
 			d.State.Values["/Objects/Selection"] = sav.CityStateValueData{Kind: 6, Bytes: []byte{1}}
 		},

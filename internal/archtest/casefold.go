@@ -93,6 +93,7 @@ var CaseFoldAllowed = map[string]string{
 	"pkg/mapload/party.go#stablePartyName":                        "derives a party member key from a name",
 	"pkg/mapload/things.go#ThingEffects":                          "matches a bonus name of a mod's items file",
 	"pkg/modrt/scriptmission.go#ScriptNamesMission":               "matches mission operands in script syntax",
+	"pkg/ui/editortextinput.go#typedWithout":                      "drops typed characters a text field refuses",
 	"pkg/ui/headlesstext.go#headlessSame":                         "matches a target or a label of a scenario script",
 	"pkg/ui/gameoptions.go#gameOptionNamed":                       "matches an option name of a scenario script",
 	"pkg/ui/headless.go#App.headlessActivateTown":                 "matches targets and labels of a scenario script",

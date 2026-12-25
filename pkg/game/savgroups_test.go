@@ -29,7 +29,8 @@ func liveGroups(t *testing.T, f *FrontEnd) savedGroups {
 // A mission file with numbered groups gives them to the player in both games.
 // An id no unit has is skipped, a file without groups gives none, and our
 // SAVE writes the groups a cold LOAD gives back. A list the player left alone
-// keeps its order; a group whose units are gone leaves the file.
+// keeps its order; a group whose units are gone leaves the file. The first
+// game holds a unit in the last group that lists it (SAV-1487).
 func TestMissionFileGroupsReachTheDigitsInBothGames(t *testing.T) {
 	first := func(raw []byte) *FrontEnd {
 		t.Helper()
@@ -100,19 +101,16 @@ func TestMissionFileGroupsReachTheDigitsInBothGames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := savedGroups{0: {entity[b]}, 3: both}
+	want := savedGroups{3: both}
 	f = first(raw)
 	if got := liveGroups(t, f); !reflect.DeepEqual(got, want) {
 		t.Fatalf("groups after LOAD %v, want %v", got, want)
 	}
 	written, doc := save(f)
-	if got := appLeafInts(t, &doc, sav.ObjectGroupPath(0)); !slices.Equal(got, []uint32{b}) {
-		t.Fatalf("Group0 %v, want the one present unit", got)
-	}
 	if got := appLeafInts(t, &doc, sav.ObjectGroupPath(3)); !slices.Equal(got, []uint32{b, a}) {
 		t.Fatalf("Group3 %v, want the file's own order", got)
 	}
-	absent(doc, 1, 9)
+	absent(doc, 0, 1, 9)
 	if got := liveGroups(t, first(written)); !reflect.DeepEqual(got, want) {
 		t.Fatalf("groups after our SAVE and LOAD %v, want %v", got, want)
 	}

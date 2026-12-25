@@ -81,9 +81,6 @@ func parseCampaignTail(raw []byte, v tailVoice) (*cityCampaign, error) {
 				return b, err
 			}
 		}
-		if b.dwords[5] > 1 {
-			return b, v.announced(child, b.dwords[5])
-		}
 		for i := range b.arrays {
 			b.arrays[i], err = readArray(siteRecordArray, child, i)
 			if err != nil {
@@ -131,9 +128,6 @@ func parseCampaignTail(raw []byte, v tailVoice) (*cityCampaign, error) {
 		p.dwords[i], err = c.U32(v.hireLabel(i))
 		if err != nil {
 			return nil, err
-		}
-		if p.dwords[i] > 1 {
-			return nil, v.hireFlag(i, p.dwords[i])
 		}
 	}
 	for i := range p.arrays {
@@ -249,9 +243,6 @@ func serializeCityCampaign(p *cityCampaign) ([]byte, error) {
 		return dst, nil
 	}
 	appendBase := func(dst []byte, what string, b cityCampaignBase) ([]byte, error) {
-		if b.dwords[5] > 1 {
-			return nil, fmt.Errorf("sav: city campaign %s announced flag is %d", what, b.dwords[5])
-		}
 		for _, v := range b.dwords {
 			dst = cityAppendU32(dst, v)
 		}
@@ -291,10 +282,7 @@ func serializeCityCampaign(p *cityCampaign) ([]byte, error) {
 		}
 	}
 	out = cityAppendU32(out, uint32(len(p.dwords)))
-	for i, v := range p.dwords {
-		if v > 1 {
-			return nil, fmt.Errorf("sav: city campaign hire flag %d is %d", i, v)
-		}
+	for _, v := range p.dwords {
 		out = cityAppendU32(out, v)
 	}
 	for i, values := range p.arrays {
@@ -355,6 +343,20 @@ func campaignRecordToBase(record CampaignRecord) (cityCampaignBase, error) {
 	return b, nil
 }
 
+// heldFlag is the word a flag is written as: the word the file held while it
+// says the same, else 1 or 0. The hire flags and the announcement latch are
+// loaded and written as they are (SAV-CAMPPROG-071), and any nonzero word is
+// set (REG-SCN-065, MERC-HIRE-003).
+func heldFlag(held uint32, set bool) uint32 {
+	switch {
+	case (held != 0) == set:
+		return held
+	case set:
+		return 1
+	}
+	return 0
+}
+
 func applyCityCampaignProjection(dst *cityCampaign, update CampaignProjection) error {
 	if dst == nil {
 		return fmt.Errorf("sav: city campaign provenance is nil")
@@ -389,16 +391,25 @@ func applyCityCampaignProjection(dst *cityCampaign, update CampaignProjection) e
 			return fmt.Errorf("sav: city campaign %s has %d elements", name, n)
 		}
 	}
+	latch := func(b *cityCampaignBase, was cityCampaignBase) {
+		if was.dwords[0] == b.dwords[0] {
+			b.dwords[5] = heldFlag(was.dwords[5], b.dwords[5] != 0)
+		}
+	}
+	latch(&base, dst.base)
+	for i := range children[:min(len(children), len(dst.children))] {
+		latch(&children[i].base, dst.children[i].base)
+	}
 	dst.base = base
 	dst.children = children
 	dst.parallel[0] = append([]uint16(nil), update.MercenaryWorking...)
 	dst.parallel[1] = append([]uint16(nil), update.MercenaryPristine...)
-	dst.dwords = make([]uint32, len(update.MercenaryHired))
+	hires := make([]uint32, len(update.MercenaryHired))
+	copy(hires, dst.dwords)
 	for i, hired := range update.MercenaryHired {
-		if hired {
-			dst.dwords[i] = 1
-		}
+		hires[i] = heldFlag(hires[i], hired)
 	}
+	dst.dwords = hires
 	dst.arrays[0] = append([]uint16(nil), update.Mercenaries...)
 	dst.arrays[1] = append([]uint16(nil), update.PermanentMercenaries...)
 	dst.arrays[2] = append([]uint16(nil), update.InnNPC...)

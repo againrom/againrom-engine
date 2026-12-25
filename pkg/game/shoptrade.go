@@ -219,10 +219,10 @@ func (t *shopController) putTable(lot ShopPlace, at ...int) error {
 }
 
 // tableDrop is the place a lot released over to stands before (SHOP-377,
-// R2-ENGINE-6419), or none: past the end, on the counter's rim, off the table,
-// and in a game whose drop asks for no place.
+// R2-ENGINE-6419), or none: past the end, on the counter's rim and off the
+// table.
 func (t *shopController) tableDrop(to ui.ShopControl) []int {
-	if to.Kind != ui.ShopControlTableCell || to.Index < 0 || t.sess == nil || t.deal() == nil || !t.deal().profile().dropPlace {
+	if to.Kind != ui.ShopControlTableCell || to.Index < 0 || t.sess == nil || t.deal() == nil {
 		return nil
 	}
 	if at := t.tableBase + to.Index; at >= 0 && at < len(t.deal().Table()) {

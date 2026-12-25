@@ -640,7 +640,7 @@ func shopGridControlAt(v ShopScreenView, p image.Point) (ShopControl, bool) {
 			return ShopControl{Kind: ShopControlDoll, Index: slot}, true
 		}
 	}
-	if v.bookOpen() && p.In(v.layout().Table) {
+	if v.bookOpen() && overShopCounter(v, p) {
 		return ShopControl{}, false
 	}
 	if c, ok := v.layout().controlAt(p, shopCharacterView(v)); ok {
@@ -658,15 +658,18 @@ func shopDropControlAt(v ShopScreenView, p image.Point) (ShopControl, bool) {
 	if c, ok := shopGridControlAt(v, p); ok {
 		return c, true
 	}
-	return ShopControl{Kind: ShopControlTableCell, Index: -1}, !v.bookOpen() && p.In(v.layout().Table)
+	return ShopControl{Kind: ShopControlTableCell, Index: -1}, !v.bookOpen() && overShopCounter(v, p)
 }
+
+// overShopCounter reports p over the shop's counter, its rim included.
+func overShopCounter(v ShopScreenView, p image.Point) bool { return p.In(v.layout().Table) }
 
 // shopScreenControlAt applies the current presentation mode to the shop's
 // geometry. The book corner draws and answers in both modes:
 // characterPaneCornerDrawn's Book gate is `s&3 != 0`, unconditional on
 // Statistics.
 func shopScreenControlAt(v ShopScreenView, p image.Point) (ShopControl, bool) {
-	if v.bookOpen() && p.In(v.layout().Table) {
+	if v.bookOpen() && overShopCounter(v, p) {
 		i := -1
 		if _, n, ok := shopSpellEntryAt(v, p); ok {
 			i = n

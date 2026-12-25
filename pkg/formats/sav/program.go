@@ -810,17 +810,13 @@ func (w *walker) step(s step, rec *Record, depth int) error {
 			}
 			return fmt.Errorf("%s has no presence flag", s.name)
 		}
-		rec.Value[s.name] = uint32(flag)
 		if flag == 0 {
+			rec.Value[s.name] = 0
 			return nil
 		}
-		if flag != 1 {
-			if s.name == "HasSpellbook" {
-				return fmt.Errorf("%w: presence flag is %d", ErrSpellbook, flag)
-			}
-			// LOAD tests the byte for zero alone, and SAVE writes 1 (SAV-1472).
-			rec.Value[s.name] = 1
-		}
+		// LOAD tests either byte for zero alone, and SAVE writes 1 (SAV-1472,
+		// SAV-UNITPROG-156).
+		rec.Value[s.name] = 1
 		return w.programme(s.sub, rec, depth)
 	case stpContainer:
 		n, err := w.u32()

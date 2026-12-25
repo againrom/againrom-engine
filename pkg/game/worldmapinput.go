@@ -76,9 +76,11 @@ func worldMapMove(c worldMapCampaign, delta int) {
 	if s == nil || len(s.missions) == 0 || delta == 0 || s.brief {
 		return
 	}
-	if line, long := ui.WorldMapCardScroll(c.WorldMapView(), delta); long {
-		s.scrollLine = line
-		return
+	if s.openCard() != noCard {
+		if line, long := ui.WorldMapCardScroll(c.WorldMapView(), delta); long {
+			s.scrollLine = line
+			return
+		}
 	}
 	if s.scroll {
 		return

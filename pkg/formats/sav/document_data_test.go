@@ -495,7 +495,6 @@ func TestDocumentData1115RejectsMalformedAndIgnoredFields(t *testing.T) {
 			d.State = c.State
 		},
 		"campaign parallel mismatch": func(d *DocumentData) { d.Campaign.Parallel[0] = append(d.Campaign.Parallel[0], 3) },
-		"campaign invalid flag":      func(d *DocumentData) { d.Campaign.Base.DWords[5] = 3 },
 		"campaign bad marker":        func(d *DocumentData) { d.Campaign.Markers[0].Text = []byte{'x'} },
 		"blocks unsorted":            func(d *DocumentData) { d.World.Blocks[0], d.World.Blocks[1] = d.World.Blocks[1], d.World.Blocks[0] },
 		"blocks duplicate":           func(d *DocumentData) { d.World.Blocks[1].Cell = d.World.Blocks[0].Cell },

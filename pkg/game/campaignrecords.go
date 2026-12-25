@@ -251,11 +251,12 @@ func (t *Town) restoreCampaignRecords(s Snapshot) {
 			}
 		}
 	}
-	if s.CampaignRecords != nil && int(s.CampaignRecords.Main.Mission) == t.main {
-		return // The win took its record out before the save (MISSION-316).
-	}
-	for _, mission := range s.Won {
-		t.records.removeChild(mission)
+	// A win took its record out before a save that holds the records
+	// (MISSION-316).
+	if s.CampaignRecords == nil || int(s.CampaignRecords.Main.Mission) != t.main {
+		for _, mission := range s.Won {
+			t.records.removeChild(mission)
+		}
 	}
 	t.refreshAvailable()
 }

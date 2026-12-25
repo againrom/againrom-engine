@@ -1080,9 +1080,6 @@ func validateDocumentCampaign(c CityCampaignData) error {
 		return nil
 	}
 	base := func(b CityCampaignBaseData) error {
-		if b.DWords[5] > 1 {
-			return fmt.Errorf("sav: document campaign announced flag is not boolean")
-		}
 		for _, a := range b.Arrays {
 			if err := count(len(a)); err != nil {
 				return err
@@ -1098,8 +1095,8 @@ func validateDocumentCampaign(c CityCampaignData) error {
 			return err
 		}
 	}
-	if len(c.Parallel[0]) != len(c.Parallel[1]) || c.Scalars[4] > 1 {
-		return fmt.Errorf("sav: document campaign parallel arrays/first marker flag are invalid")
+	if len(c.Parallel[0]) != len(c.Parallel[1]) {
+		return fmt.Errorf("sav: document campaign parallel arrays are invalid")
 	}
 	for _, child := range c.Children {
 		if err := base(child.Base); err != nil {
@@ -1109,11 +1106,6 @@ func validateDocumentCampaign(c CityCampaignData) error {
 	for _, a := range c.Arrays {
 		if err := count(len(a)); err != nil {
 			return err
-		}
-	}
-	for _, hired := range c.DWords {
-		if hired > 1 {
-			return fmt.Errorf("sav: document campaign hire flag is not boolean")
 		}
 	}
 	for _, document := range c.Documents {

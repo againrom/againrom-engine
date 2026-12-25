@@ -138,7 +138,8 @@ func TestSecondItemRowSelectsTheClassCollection(t *testing.T) {
 		{0x0e1e, true},
 		{0x0e30, false},
 		{0x0e00, false},
-		{0x0d01, false},
+		{0x0d01, true},
+		{0x0d02, false},
 	} {
 		if got := SecondItemRow(tc.code, table); got != tc.want {
 			t.Errorf("item %#04x has a row = %v, want %v", tc.code, got, tc.want)

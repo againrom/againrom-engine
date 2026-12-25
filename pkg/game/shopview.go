@@ -275,6 +275,15 @@ func (t *shopController) shopEquippedItem(i, n int) (sim.ItemInstance, bool) {
 	return item, true
 }
 
+// speechOf says whether the gesture that begins takes a ware from the shelf to
+// the counter, clicked or dropped: the merchant of the second game speaks of
+// such a ware alone (R2-ENGINE-6084). The returned call ends the gesture.
+func (t *shopController) speechOf(ware bool) func() {
+	previous := t.speechTableRelease
+	t.speechTableRelease = ware
+	return func() { t.speechTableRelease = previous }
+}
+
 // ShopDrag uses the existing shop surfaces and transaction adapters. Pack
 // pairs share the simulation's quantity and merge decision. Trade staging
 // passes the release's Shift modifier to its existing one/whole operation.
@@ -283,9 +292,7 @@ func (t *shopController) ShopDrag(from, to ui.ShopControl) ui.TownAction {
 	if !t.shownRoom() || t.row.wornFixed && (from.Kind == ui.ShopControlDoll || to.Kind == ui.ShopControlDoll) {
 		return ui.TownAction{}
 	}
-	previous := t.speechTableRelease
-	t.speechTableRelease = from.Kind == ui.ShopControlShelfCell && to.Kind == ui.ShopControlTableCell
-	defer func() { t.speechTableRelease = previous }()
+	defer t.speechOf(from.Kind == ui.ShopControlShelfCell && to.Kind == ui.ShopControlTableCell)()
 	onFigure := from.Kind == ui.ShopControlDoll || to.Kind == ui.ShopControlDoll
 	before, sell := t.shopTableUnits(), t.shopDragStages(from, to.Kind)
 	at, base := t.tableDrop(to), t.tableBase
@@ -305,21 +312,25 @@ func (t *shopController) ShopDrag(from, to ui.ShopControl) ui.TownAction {
 // the drop, with the keeper's response, when the drag ends and the table is as
 // it was: the thing went back (SHOP-116, SHOP-SOUND-135, R2-ENGINE-6084).
 func (t *shopController) ShopLift(from ui.ShopControl, up bool) {
-	lifted := t.tableLift
-	t.tableLift = nil
-	if !t.shownRoom() || t.sess == nil || t.deal() == nil {
+	if t.sess == nil || t.deal() == nil {
 		return
 	}
-	table := t.deal().Table()
+	shop := t.deal()
+	lifted := shop.lifted
+	shop.lifted = nil
+	if !t.shownRoom() {
+		return
+	}
+	table := shop.Table()
 	if !up {
 		if lifted != nil && slices.EqualFunc(lifted, table, shopSamePlace) {
-			t.say(lifted[t.tableLiftAt].ShopItem, lifted[t.tableLiftAt].Mine)
+			t.say(lifted[shop.liftedAt].ShopItem, lifted[shop.liftedAt].Mine)
 			t.play("table-drop")
 		}
 		return
 	}
 	if at := t.tableBase + from.Index; from.Kind == ui.ShopControlTableCell && at >= 0 && at < len(table) {
-		t.tableLift, t.tableLiftAt = slices.Clone(table), at
+		shop.lifted, shop.liftedAt = slices.Clone(table), at
 		t.play("table-pick")
 	}
 }
@@ -351,7 +362,7 @@ func (t *shopController) shopDragStages(from ui.ShopControl, to ui.ShopControlKi
 // doll-on when the shown member wears more or other items after it, doll-off
 // when he wears fewer. A drag's pick sounded when it lifted (ShopLift).
 func (t *shopController) shopTableSounds(pick, onFigure bool, act func() ui.TownAction) ui.TownAction {
-	if pick && t.tableLift == nil {
+	if pick && (t.deal() == nil || t.deal().lifted == nil) {
 		t.play("table-pick")
 	}
 	before, places := t.shopTableUnits(), t.shopTablePlaces()
@@ -873,10 +884,7 @@ func (t *shopController) ShopClick(c ui.ShopControl) ui.TownAction {
 		return ui.TownAction{}
 	}
 	pick := c.Kind == ui.ShopControlTableCell && !t.shopBook
-	// The merchant speaks of a clicked ware as of a dropped one (R2-ENGINE-6084).
-	previous := t.speechTableRelease
-	t.speechTableRelease = c.Kind == ui.ShopControlShelfCell
-	defer func() { t.speechTableRelease = previous }()
+	defer t.speechOf(c.Kind == ui.ShopControlShelfCell)()
 	return t.shopTableSounds(pick, c.Kind == ui.ShopControlDoll, func() ui.TownAction { return t.shopClick(c) })
 }
 

@@ -234,17 +234,18 @@ func TestOfferTipsStoreSurvivesPagingAndZeroSuppressesClosePayload(t *testing.T)
 }
 
 func TestOfferPanelMetadataScanBounds(t *testing.T) {
-	for _, value := range []string{"", "+", "-", "2147483648", "-2147483649", "99999999999999999999999999"} {
+	for _, value := range []string{"", "+", "-"} {
 		payload := []byte(fmt.Sprintf("<part=1 tips=%s>no LF", value))
 		d := newTownDialogue(payload)
 		if d.lookup(talkCursor{payload: payload, part: 1}, EventAudience{}, firstTownTalkProfile) || d.tips != 0 || d.text != "Nothing to say" {
 			t.Fatal("invalid integer updated panel or admitted header", value, d)
 		}
 	}
-	for _, value := range []string{"+7;", "-7;", " 7 rest"} {
+	// Five characters hold the number (DLG-KEYS-040).
+	for value, want := range map[string]int{"+7;": 7, "-7;": -7, " 7 rest": 7, "2147483648": 21474, "-2147483649": -2147} {
 		payload := []byte(fmt.Sprintf("<part=1 tips=%s>no LF", value))
 		d := newTownDialogue(payload)
-		if d.lookup(talkCursor{payload: payload, part: 1}, EventAudience{}, firstTownTalkProfile) || d.tips == 0 {
+		if d.lookup(talkCursor{payload: payload, part: 1}, EventAudience{}, firstTownTalkProfile) || d.tips != want {
 			t.Fatal("bounded signed integer store was lost", value, d)
 		}
 	}

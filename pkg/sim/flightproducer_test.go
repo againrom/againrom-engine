@@ -116,13 +116,17 @@ func TestFlightProducerOrdinaryRangedOrders(t *testing.T) {
 func TestFlightProducerShootsAtATargetThatLeftReach(t *testing.T) {
 	w := shotWorld(t, Entity{ID: 1, Class: 14, X: 2, Y: 4, HP: 100, MaxHP: 100, Owner: 1,
 		Reach: 6, AttackCharge: 4, AttackRelax: 12, DamageBase: 7, AlwaysHits: true},
-		Entity{ID: 2, X: 8, Y: 4, HP: 100, MaxHP: 100, Owner: 2})
+		Entity{ID: 2, X: 6, Y: 4, HP: 100, MaxHP: 100, Owner: 2})
 	w.SetFlightInputs(producerInputs(2))
 	Step(w, []Command{Attack(1, 2)})
-	if err := w.HeadlessPlace(2, 9, 4); err != nil {
-		t.Fatal(err)
+	for tick := 0; w.entities[0].AttackPhase != AttackCharging; tick++ {
+		if tick == 16 {
+			t.Fatal("the archer never drew")
+		}
+		Step(w, nil)
 	}
-	for range 4 {
+	w.entities[1].X = 9
+	for range 6 {
 		Step(w, nil)
 	}
 	if got := w.SavedProjectiles().FreeIndex; got != 1 {

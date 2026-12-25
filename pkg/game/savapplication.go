@@ -633,7 +633,7 @@ func projectApplicationState(doc *sav.DocumentData, s Snapshot, world *sim.World
 			return err
 		}
 		origin := documentApplicationOrigin(doc)
-		original, err := origin.state()
+		original, err := origin.stateIn(world)
 		if err != nil {
 			return err
 		}

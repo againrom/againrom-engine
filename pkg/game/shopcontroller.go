@@ -28,10 +28,6 @@ type shopController struct {
 	// shop is the room the page stands in, the row's host.
 	shop               shopHost
 	speechTableRelease bool
-	// tableLift is the table as a drag lifted its place tableLiftAt, nil
-	// while no drag holds one.
-	tableLift   []ShopPlace
-	tableLiftAt int
 	// The shop screen's own state. shopChosen is which of the four rectangles
 	// in the merchant's room has been clicked, shopNoShelf while none has;
 	// shopShelf is the shelf that pairs with it; the two bases are the first

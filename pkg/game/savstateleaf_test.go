@@ -170,14 +170,16 @@ func TestStateLeafWorldApplication(t *testing.T) {
 			snapshot.ApplicationState = nil
 			snapshot.CameraSet, snapshot.CameraX, snapshot.CameraY, snapshot.CameraZoom = true, 12.75, 13.25, 2
 			err = projectApplicationState(&doc, snapshot, world)
-			if !sp.patched {
-				if err == nil {
-					t.Fatal("sorted case variant accepted as View/X")
-				}
-				return
-			}
 			if err != nil {
 				t.Fatal(err)
+			}
+			if !sp.patched {
+				// The variant is no View/X: the SAVE states one beside it, and
+				// the store with both is no store of the common shape.
+				path = "/View/X"
+				if _, err := sav.EncodeDocumentData(doc); err == nil {
+					t.Fatal("sorted case variant accepted as a leaf")
+				}
 			}
 			if got := storedLeafValue(t, doc.State.ValueRecords, path).Int32; got != 13 {
 				t.Fatalf("View/X = %d, want 13", got)

@@ -229,7 +229,6 @@ func TestCampaignProjectionIsDetached(t *testing.T) {
 
 func TestCampaignProjectionRejectsMalformedSetsWithoutAValue(t *testing.T) {
 	_, body := campaignProjectionFixture()
-	hireBlock := campaignPatternOffset(t, body, campaignDWords(15, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), "hire flags")
 	markerPicture := campaignPatternOffset(t, body, []byte("mark.bmp\x00"), "marker picture")
 	cases := []struct {
 		name string
@@ -237,18 +236,10 @@ func TestCampaignProjectionRejectsMalformedSetsWithoutAValue(t *testing.T) {
 		want string
 	}{
 		{"truncated", func(b []byte) []byte { return b[:len(b)-1] }, "overruns"},
-		{"announcement", func(b []byte) []byte {
-			binary.LittleEndian.PutUint32(b[20:], 2)
-			return b
-		}, "announcement latch"},
 		{"child count ceiling", func(b []byte) []byte {
 			binary.LittleEndian.PutUint32(b[36:], maxCampaignElements+1)
 			return b
 		}, "exceeds 4096"},
-		{"hire flag", func(b []byte) []byte {
-			binary.LittleEndian.PutUint32(b[hireBlock+4:], 2)
-			return b
-		}, "hire flag 0"},
 		{"zero marker string", func(b []byte) []byte {
 			binary.LittleEndian.PutUint32(b[markerPicture-4:], 0)
 			return b
@@ -307,6 +298,39 @@ func TestCampaignProjectionBoundsAMarkerPictureTheCityModelKeeps(t *testing.T) {
 	got, err := parseCampaignProjection(body)
 	if err == nil || !strings.Contains(err.Error(), "exceeds 4096") {
 		t.Fatalf("projection = %+v, err %v, want the element ceiling", got, err)
+	}
+}
+
+// A flag word above 1 opens and reads as set. SAVE writes the hire flags and
+// the announcement latch as the file held them, and the first-MapPoint word as
+// 1 (SAV-1331); a flag that changes is written as 0 or 1.
+func TestACampaignFlagAboveOneOpensAndIsKept(t *testing.T) {
+	_, body := campaignProjectionFixture()
+	hires := campaignPatternOffset(t, body, campaignDWords(15, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), "hire flags") + 4
+	first := campaignPatternOffset(t, body, campaignDWords(41, 0xfeedbeef, 50, 40, 1, 1234, 0xdeadbeef), "selected scalars") + 16
+	for at, word := range map[int]uint32{20: 2, hires: 2, hires + 4: 3, first: 5} {
+		binary.LittleEndian.PutUint32(body[at:], word)
+	}
+	campaign, err := parseCityCampaign(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := projectCityCampaign(campaign)
+	if !p.Main.Announced || !p.MercenaryHired[0] || !p.MercenaryHired[1] || !p.FirstMapPoint {
+		t.Fatalf("read as %+v", p)
+	}
+	p.MercenaryHired[1] = false
+	if err := applyCityCampaignProjection(campaign, p); err != nil {
+		t.Fatal(err)
+	}
+	if err := validateDocumentCampaign(cityToDataCampaign(*campaign, nil)); err != nil {
+		t.Fatal(err)
+	}
+	got, err := serializeCityCampaign(campaign)
+	binary.LittleEndian.PutUint32(body[hires+4:], 0)
+	binary.LittleEndian.PutUint32(body[first:], 1)
+	if err != nil || !bytes.Equal(got, body) {
+		t.Fatalf("written back otherwise than read (%v)", err)
 	}
 }
 

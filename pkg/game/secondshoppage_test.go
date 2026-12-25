@@ -167,10 +167,10 @@ func TestSecondShopPageTableHoldsFive(t *testing.T) {
 	if got := c.shop.Table(); len(got) != ShopTablePlaces || c.shop.shelves[0][3].Count != 1 || len(*c.heroBag()) != 1 {
 		t.Fatalf("a sixth distinct lot: table %d places, shelf entry %d, bag %d", len(got), c.shop.shelves[0][3].Count, len(*c.heroBag()))
 	}
-	// The two offers stand before it (R2-ENGINE-6419).
+	// The offers over the rim stand behind it (R2-ENGINE-6419).
 	s.click(ui.ShopControlShelfCell, 0)
-	if got := c.shop.Table(); len(got) != ShopTablePlaces || got[2].ShopItem.Count != 2 || c.shop.shelves[0][0].Count != 0 {
-		t.Fatalf("a joining unit at capacity: table %d places, its pile %d units", len(got), got[2].ShopItem.Count)
+	if got := c.shop.Table(); len(got) != ShopTablePlaces || got[0].ShopItem.Count != 2 || c.shop.shelves[0][0].Count != 0 {
+		t.Fatalf("a joining unit at capacity: table %d places, its pile %d units", len(got), got[0].ShopItem.Count)
 	}
 	v := s.ShopScreen()
 	at := v.Layout.TableCellRect(0).Min.Add(image.Pt(40, 40))

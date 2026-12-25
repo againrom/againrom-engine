@@ -189,7 +189,7 @@ func TestShopMerchantDescribesOnlyHisSaleStock(t *testing.T) {
 
 	point("pack", 0, "press")
 	point("table", 0, "move", "release")
-	places("pack drag after sale stock", false, true)
+	places("pack drag after sale stock", true, false) // SHOP-377
 	idle("pack drag after sale stock", 1)
 	if !r.voices[0].Playing() {
 		t.Fatal("pack drag stopped the merchant's description")

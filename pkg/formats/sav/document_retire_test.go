@@ -270,7 +270,7 @@ func TestRetireDocument1115RefusesDanglingMalformedAndImplicitGC(t *testing.T) {
 		{"wrong document version", func(d *DocumentData, _ *[]uint16) { d.Version++ }},
 		{"bad envelope label", func(d *DocumentData, _ *[]uint16) { d.Label = []byte{'x', 0} }},
 		{"inactive global value", func(d *DocumentData, _ *[]uint16) { d.Marker, d.GlobalDWord = 0, 1 }},
-		{"bad campaign", func(d *DocumentData, _ *[]uint16) { d.Campaign.Base.DWords[5] = 3 }},
+		{"bad campaign", func(d *DocumentData, _ *[]uint16) { d.Campaign.Parallel[0] = append(d.Campaign.Parallel[0], 3) }},
 		{"duplicate state", func(d *DocumentData, _ *[]uint16) {
 			d.State.ValueRecords = append(d.State.ValueRecords, d.State.ValueRecords[0])
 		}},

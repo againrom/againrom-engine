@@ -195,7 +195,7 @@ func TestApplication1170ProjectionRefusalsAreAtomic(t *testing.T) {
 		{"invalid speed", func(s *Snapshot, _ *sav.DocumentData) { s.ApplicationState.View.PeriodUS = -1 }},
 		{"missing leaf", func(_ *Snapshot, d *sav.DocumentData) {
 			for i, r := range d.State.ValueRecords {
-				if r.Path == "/View/Y" {
+				if r.Path == "/Inventory/IsOpen" {
 					d.State.ValueRecords = slices.Delete(d.State.ValueRecords, i, i+1)
 					break
 				}

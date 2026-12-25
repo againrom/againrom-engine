@@ -189,6 +189,10 @@ type Shop struct {
 	// goods are the items the mods keep on sale here, set at each entry;
 	// shelved are those of them shelveGoods put on the shelves of this stock.
 	goods, shelved []ShopItem
+	// lifted is the table as a drag took its place liftedAt off it, nil while
+	// no drag holds one; no save holds it.
+	lifted   []ShopPlace
+	liftedAt int
 }
 
 // NewShop is an empty shop at a ceiling. It stocks nothing: generation is the

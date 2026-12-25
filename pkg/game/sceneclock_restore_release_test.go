@@ -10,7 +10,9 @@ import (
 	"againrom/pkg/ui"
 )
 
-func TestReleaseSavedIdleFramesContinueFromTheWorldTick(t *testing.T) {
+// A LOAD builds every unit's picture anew with its clock at 0 (ANIM-194), so
+// the loaded map draws as the running one does once its clocks start again.
+func TestReleaseALoadedMapStartsItsIdleFramesAnew(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f := releaseFront(t)
 	f.SetDeterministicFrames(true)
@@ -34,6 +36,19 @@ func TestReleaseSavedIdleFramesContinueFromTheWorldTick(t *testing.T) {
 	if g.live.world.Tick() != f.live.world.Tick() || g.live.scene != f.live.scene {
 		t.Fatalf("cold LOAD tick %d scene %d; running tick %d scene %d", g.live.world.Tick(), g.live.scene, f.live.world.Tick(), f.live.scene)
 	}
+	ran := false
+	for _, w := range f.live.walk {
+		ran = ran || w.dist > 0
+	}
+	if !ran {
+		t.Fatal("no idle clock ran before the save")
+	}
+	for id, w := range g.live.walk {
+		if w.dist != 0 {
+			t.Fatalf("actor %d loads with its clock at %d", id, w.dist)
+		}
+	}
+	clear(f.live.walk)
 	compared := 0
 	for step := 0; step <= 5; step++ {
 		before := map[uint32]ui.MapEntity{}

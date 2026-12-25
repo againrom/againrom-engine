@@ -364,6 +364,10 @@ func TestReleaseShopPlaqueIsChosenFromTheStoredPrice(t *testing.T) {
 		shopArrowTap(t, app, down)
 	}
 	shelfPage("shelf, last page")
+	// The same shelf again does nothing (SHOP-407), so the arrow goes back.
+	for n := 0; n < len(pop); n++ {
+		shopArrowTap(t, app, shopOrderControl(t, ui.ShopControlArrowUp))
+	}
 
 	// The merchant's table: five items at a time, then Buy. The merchant's side
 	// draws as it did before, so the first, a middle and the last batch stand
@@ -461,7 +465,7 @@ func TestReleaseShopPlaqueIsChosenFromTheStoredPrice(t *testing.T) {
 			packTo(k)
 			before := len(f.Shop.Table())
 			point("pack", 0, "press")
-			point("table", 0, "move", "release")
+			point("table", i, "move", "release")
 			if len(f.Shop.Table()) != before+1 {
 				t.Fatalf("a drag of the pack stack priced %d put nothing on the table", it.price)
 			}

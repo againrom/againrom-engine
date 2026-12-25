@@ -29,8 +29,11 @@ var originalFileSourceOwners = map[string][]string{
 		"againrom/pkg/game.projectApplicationState",
 	},
 	"againrom/pkg/game.applicationOrigin.state": {
-		"againrom/pkg/game.applicationOrigin.read",
+		"againrom/pkg/game.applicationOrigin.stateIn",
 		"againrom/pkg/game.validateOriginalApplicationSource",
+	},
+	"againrom/pkg/game.applicationOrigin.stateIn": {
+		"againrom/pkg/game.applicationOrigin.read",
 		originalFileSourceTable,
 		"againrom/pkg/game.projectApplicationState",
 	},
