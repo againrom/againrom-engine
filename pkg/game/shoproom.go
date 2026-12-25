@@ -195,12 +195,12 @@ func (t *shopController) shopHasActorContainer() bool {
 	return m == nil || m.Carry == nil || m.Carry.LiveLoad == nil || m.Carry.LiveLoad.Inventory.ContainerPresent
 }
 
-func (t *shopController) shopWeaponFallbackCode(i int) (code uint16, ok bool) {
+func (t *shopController) shopWeaponFallbackCode(i int) (code data.ItemCode, ok bool) {
 	member := t.shopPartyMember(i)
 	if member == nil || member.Weapon == nil || member.WeaponMaterialized {
 		return 0, false
 	}
-	return uint16(member.Weapon.Code), true
+	return member.Weapon.Code, true
 }
 
 func shopItemMatchesSelection(candidate, selected sim.ItemInstance) bool {
@@ -235,13 +235,13 @@ func (t *shopController) shopWearInstance(item sim.ItemInstance) (int, bool, ui.
 	}
 	m := t.shopPartyMember(t.shopMemberIndex())
 	if m == nil || !mapload.HasSourceActor(*m) {
-		return t.shopWear(data.ItemCode(item.Code))
+		return t.shopWear(mapload.CodeOf(item))
 	}
 	slot, ok := sourceWearSlot(item, t.in.Table)
 	if !ok {
 		return 0, false, ui.TownAction{}
 	}
-	if !t.shopUsable(data.ItemCode(item.Code)) {
+	if !t.shopUsable(mapload.CodeOf(item)) {
 		return 0, false, ui.TownAction{}
 	}
 	return slot, true, ui.TownAction{}
@@ -272,7 +272,7 @@ func (t *shopController) shopShieldDisplacesWeapon() bool {
 	if worn == nil {
 		return false
 	}
-	code := worn[0].Code
+	code := mapload.CodeOf(worn[0])
 	if code == 0 {
 		fallback, ok := t.shopWeaponFallbackCode(i)
 		if !ok {
@@ -280,7 +280,7 @@ func (t *shopController) shopShieldDisplacesWeapon() bool {
 		}
 		code = fallback
 	}
-	return mapload.WeaponBlocksShield(data.ItemCode(code), t.in.Table)
+	return mapload.WeaponBlocksShield(code, t.in.Table)
 }
 
 // shopBookReader recognizes the shop's non-World equivalent of KindReadBook.
@@ -391,5 +391,5 @@ func (t *shopController) tableItemValue(item sim.ItemInstance) int32 {
 	if t.in.Table == nil {
 		return 0
 	}
-	return mapload.ItemInstanceFromCode(item.Code, t.in.Table).Price
+	return mapload.MakeItem(mapload.CodeOf(item), t.in.Table).Price
 }

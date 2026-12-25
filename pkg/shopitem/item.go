@@ -56,7 +56,7 @@ func PairCapacity(c any, row, shape, material int) (int32, bool) {
 }
 
 func (i Item) Instance() sim.ItemInstance {
-	return sim.ItemInstance{ObjectID: i.ObjectID, Code: uint16(i.Code), Kind: i.Kind,
+	return sim.ItemInstance{ObjectID: i.ObjectID, Code: i.Code.Word(), Own: i.Code.Own(), Kind: i.Kind,
 		Effects: append([]sim.ItemEffect(nil), i.Effects...), Price: i.Price, Weight: i.Weight, WeightPresent: i.WeightPresent, SourceEquipment: i.SourceEquipment, LoadedWord: i.LoadedWord}.WithInnMarked(i.InnMarked)
 }
 

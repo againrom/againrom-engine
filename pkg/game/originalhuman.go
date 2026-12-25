@@ -22,7 +22,7 @@ func equalTrainingMember(a, b mapload.PartyMember) bool {
 
 func equalCurrentCityTrainingMember(a, b mapload.PartyMember) bool {
 	if a.Weapon != nil && b.Weapon != nil && a.Weapon.Code != 0 && a.Weapon.Code == b.Weapon.Code &&
-		mapload.MemberItemEquipment(a, nil)[0].Code == uint16(a.Weapon.Code) {
+		mapload.CodeOf(mapload.MemberItemEquipment(a, nil)[0]) == a.Weapon.Code {
 		actual, expected := *a.Weapon, *b.Weapon
 		actual.Name, expected.Name = "", ""
 		a.Weapon, b.Weapon = &actual, &expected

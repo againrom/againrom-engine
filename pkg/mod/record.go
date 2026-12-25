@@ -19,6 +19,8 @@ type EntryRecord struct {
 	Version  string          `json:"version"`
 	Digest   string          `json:"digest"`
 	Settings []SettingRecord `json:"settings,omitempty"`
+	// Rest is SetEntry.Rest of a mod that adds a material, empty for another.
+	Rest string `json:"rest,omitempty"`
 }
 
 // SettingRecord is the stored form of one setting value.
@@ -33,6 +35,9 @@ func (s Set) Record() SetRecord {
 	r := SetRecord{Base: s.Base, Mods: []EntryRecord{}}
 	for _, m := range s.Mods {
 		e := EntryRecord{ID: m.ID, Version: m.Version, Digest: m.Digest}
+		if m.Materials {
+			e.Rest = m.Rest
+		}
 		for _, v := range m.Settings {
 			e.Settings = append(e.Settings, SettingRecord{Key: v.Key, Kind: v.Value.Kind.String(), Value: v.Value.String()})
 		}
@@ -45,7 +50,7 @@ func (s Set) Record() SetRecord {
 func (r SetRecord) Set() (Set, error) {
 	s := Set{Base: r.Base}
 	for _, m := range r.Mods {
-		e := SetEntry{ID: m.ID, Version: m.Version, Digest: m.Digest}
+		e := SetEntry{ID: m.ID, Version: m.Version, Digest: m.Digest, Rest: m.Rest, Materials: m.Rest != ""}
 		for _, v := range m.Settings {
 			val, err := parseRecordedValue(v)
 			if err != nil {

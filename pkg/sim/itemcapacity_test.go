@@ -11,7 +11,7 @@ import (
 func TestInnEnchantCountsWithThePiecesOwnCapacity(t *testing.T) {
 	w, _, _ := innVisitWorld(t)
 	w.innMap.Enchant = InnEnchantData{
-		Capacity: func(uint16) int32 { return 1000 },
+		Capacity: func(ItemInstance) int32 { return 1000 },
 		Row:      func(uint8) (int32, int32, bool) { return 2, 100, true },
 	}
 	plain := ItemInstance{Code: 0x1001, Kind: 2, Effects: []ItemEffect{{Kind: 0x14, Operand: 10}}}

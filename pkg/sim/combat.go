@@ -237,7 +237,7 @@ func (w *World) humanoidPenalty(i int) int64 {
 	if !e.Humanoid || w.equipment[i][slotWeapon].Empty() {
 		return 0
 	}
-	v := (int64(w.itemWeightOf(w.equipment[i][slotWeapon].Code)) + 5*(30-int64(e.Reaction))) / 12
+	v := (int64(w.weightByCode(w.equipment[i][slotWeapon])) + 5*(30-int64(e.Reaction))) / 12
 	if v < 0 {
 		return 0
 	}

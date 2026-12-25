@@ -640,14 +640,19 @@ func (t Tree) digest() (string, error) {
 		if err != nil {
 			return "", err
 		}
-		switch namefold.Host(path.Ext(p)) {
-		case ".toml", ".star", ".txt", ".md":
-			data = bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
-		}
-		fmt.Fprintf(h, "%s\x00%d\x00", p, len(data))
-		h.Write(data)
+		hashFile(h, p, data)
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// hashFile adds the file p to a digest, a text file with line ends read as LF.
+func hashFile(h io.Writer, p string, data []byte) {
+	switch namefold.Host(path.Ext(p)) {
+	case ".toml", ".star", ".txt", ".md":
+		data = bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
+	}
+	fmt.Fprintf(h, "%s\x00%d\x00", p, len(data))
+	h.Write(data)
 }
 
 // Files lists the description's digest-covered regular files in path order.

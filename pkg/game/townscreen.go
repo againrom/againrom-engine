@@ -526,7 +526,7 @@ func (t *townScreen) AtTownSurface() bool {
 // a matched hero appearance is written back to member, and the figure is
 // composed from member as it stood. doll is the doll a trigger of the mission
 // the page stands over gave him, 0 for his own.
-func (in *InstallResources) composeMemberFace(member *mapload.PartyMember, id uint32, fallback func() (uint16, bool), lifted int, doll int32) ui.InventorySubject {
+func (in *InstallResources) composeMemberFace(member *mapload.PartyMember, id uint32, fallback func() (data.ItemCode, bool), lifted int, doll int32) ui.InventorySubject {
 	var src entrySource
 	if in.Archives != nil {
 		src = in.Archives.Containers
@@ -549,7 +549,7 @@ func (in *InstallResources) composeMemberFace(member *mapload.PartyMember, id ui
 	// side instead of a reader's.
 	if occupied, _ := eq.Occupied(1); !occupied && fallback != nil {
 		if code, ok := fallback(); ok {
-			eq.SetCode(1, data.ItemCode(code))
+			eq.SetCode(1, code)
 		}
 	}
 	if lifted != 0 {
@@ -585,7 +585,7 @@ func (t *shopController) composeShopFaces() {
 	t.shopFigures = make([]*image.RGBA, len(party))
 	t.shopFigureMasks = make([]*ui.SlotMask, len(party))
 	for i, member := range party {
-		subject := t.in.composeMemberFace(&party[i], uint32(i+1), func() (uint16, bool) { return t.shopWeaponFallbackCode(i) }, 0, t.row.missionDoll())
+		subject := t.in.composeMemberFace(&party[i], uint32(i+1), func() (data.ItemCode, bool) { return t.shopWeaponFallbackCode(i) }, 0, t.row.missionDoll())
 		t.shopFigures[i] = subject.Figure
 		t.shopFigureMasks[i] = subject.SlotMask
 		if i == 0 {

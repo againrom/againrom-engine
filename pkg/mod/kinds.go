@@ -189,11 +189,11 @@ var dataKinds = []DataKind{
 	// a fire or water weapon read the changed factors.
 	{
 		Format: "TOML subset, numbers with a fraction", Language: "shared", Found: "held file", State: true,
-		Name: "factors", Files: []string{FactorsFile}, Key: "`material` or `tier`, its name in the item tables",
+		Name: "factors", Files: []string{FactorsFile}, Key: "`material` or `tier`, its name in the item tables; `key` of a material the mod adds",
 		Class: CatalogData, Layer: LayerMerged,
 		Base:   "the materials and the tiers of the definition table with their seven factors",
 		Shared: mergedShared + "; one field is one factor of one material or tier",
-		read:   factorKind.read, write: factorKind.write,
+		read:   readFactors, write: factorKind.write, text: true,
 		order: func(d *Data) (bool, *Precedence) { return d.Factors.Empty(), &d.Factors.Order },
 		Draft: Drafting{Context: DraftAlways, Held: true}, drop: factorKind.drop,
 		summary: factorKind.summary,

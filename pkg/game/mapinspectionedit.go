@@ -594,14 +594,14 @@ func (s *mapInspectionEdits) AddSack(cell image.Point, item int64) (_ *ui.Inspec
 		if err := s.admitCell(m, cell, wordRef("editor.cell.sack"), ui.KindSack, admitAdd); err != nil {
 			return false, err
 		}
-		if item <= 0 || item > math.MaxUint16 {
+		if !s.inspector.itemCodeBound(item) {
 			return false, wordErr("editor.err.itemcode", item)
 		}
 		if err := s.inspector.checkItem(item); err != nil {
 			return false, err
 		}
 		x, y := placeWords(m, cell, newSackFraction, newSackFraction)
-		_, err := m.Place(mapedit.KindLoot, m.GroundSack(x, y, uint16(item)))
+		_, err := m.Place(mapedit.KindLoot, m.GroundSack(x, y, uint32(item)))
 		return err == nil, err
 	})
 }
@@ -1365,6 +1365,12 @@ func (s *mapInspectionEdits) placementError(view *alm.Map, feet recordFeet, k ma
 	return nil
 }
 
+// itemCodeBound reports that code is one a map's item record may hold: a word,
+// or the code of an own material the table has.
+func (x *MapInspector) itemCodeBound(code int64) bool {
+	return code > 0 && code <= math.MaxUint32 && int64(mapload.LootCode(alm.LootElement{Code: uint32(code)}, x.table)) == code
+}
+
 // checkItem refuses an item code the installed item-name table does not
 // name (DIV-3134), or on the second game's tables a code that resolves to no
 // Data.bin item row (R2-ENGINE-1513, R2-ASSET-319). With a mod open, a pair the mod's items layer
@@ -1373,6 +1379,9 @@ func (x *MapInspector) checkItem(code int64) error {
 	t := x.table
 	if t == nil {
 		return wordErr("editor.err.notables.item", code)
+	}
+	if code != 0 && !x.itemCodeBound(code) {
+		return wordErr("editor.err.noitem", code)
 	}
 	if _, ok := mapload.ShippedItemName(t, data.ItemCode(code)); ok {
 		return nil

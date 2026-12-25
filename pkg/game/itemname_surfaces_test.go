@@ -180,7 +180,7 @@ func surfaceSack(t *testing.T, tab *mapload.Table, codes []uint16) (details, cho
 		t.Fatal(err)
 	}
 	for i, code := range codes {
-		if _, err := m.Place(mapedit.KindLoot, m.GroundSack(uint32(2+i)*256+128, 5*256+128, code)); err != nil {
+		if _, err := m.Place(mapedit.KindLoot, m.GroundSack(uint32(2+i)*256+128, 5*256+128, uint32(code))); err != nil {
 			t.Fatal(err)
 		}
 	}

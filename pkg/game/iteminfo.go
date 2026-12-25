@@ -41,7 +41,7 @@ func liveWeaponCast(w *sim.World, id sim.EntityID, code data.ItemCode) (uint16, 
 		return 0, 0, false
 	}
 	worn, ok := w.EquippedItems(id)
-	if !ok || worn[0].Code != uint16(code) {
+	if !ok || mapload.CodeOf(worn[0]) != code {
 		return 0, 0, false
 	}
 	if spell, power, ok := worn[0].CastSpell(); ok {
@@ -84,7 +84,7 @@ func itemInfoLinesWithWeaponDamage(code data.ItemCode, table *mapload.Table, res
 	words := itemWords(installed)
 	if resolve != nil {
 		if spell, power, ok := resolve(code); ok {
-			item := sim.ItemInstance{Code: uint16(code), Effects: []sim.ItemEffect{castSpellEffect(spell, power)}}
+			item := sim.ItemInstance{Code: code.Word(), Own: code.Own(), Effects: []sim.ItemEffect{castSpellEffect(spell, power)}}
 			if lines, ok := castWeaponInfoLines(item, table, words); ok {
 				return lines
 			}
@@ -164,7 +164,7 @@ func castWeaponInfoLines(item sim.ItemInstance, table *mapload.Table, words ui.W
 	if _, _, ok := item.CastSpell(); !ok || table == nil {
 		return nil, false
 	}
-	code := data.ItemCode(item.Code)
+	code := mapload.CodeOf(item)
 	w, err := data.WeaponFromCode(code, table.Shapes, table.Materials, table.Weapons)
 	if err != nil {
 		return nil, false
@@ -248,7 +248,7 @@ func itemInstanceInfoLinesWithWeaponDamage(item sim.ItemInstance, table *mapload
 	resolve weaponCastResolver, installed ...ui.Words) []string {
 	words := itemWords(installed)
 	if _, _, ok := item.CastSpell(); !ok && resolve != nil {
-		if spell, power, ok := resolve(data.ItemCode(item.Code)); ok {
+		if spell, power, ok := resolve(mapload.CodeOf(item)); ok {
 			item = item.Clone()
 			item.Effects = append(item.Effects, castSpellEffect(spell, power))
 		}
@@ -256,8 +256,8 @@ func itemInstanceInfoLinesWithWeaponDamage(item sim.ItemInstance, table *mapload
 	if lines, ok := castWeaponInfoLines(item, table, words); ok {
 		return lines
 	}
-	lines := itemBaseInfoLines(itemTemplateCode(table, item.Code), table, &words)
-	if face := mapload.ItemFace(table, item); face != data.ItemCode(item.Code) {
+	lines := itemBaseInfoLines(itemTemplateCode(table, mapload.CodeOf(item)), table, &words)
+	if face := mapload.ItemFace(table, item); face != mapload.CodeOf(item) {
 		lines[0] = itemName(face, table)
 	}
 	// Class-14 spell effects continue the name line (TEXT-090, TEXT-092,

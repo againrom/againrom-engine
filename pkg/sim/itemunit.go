@@ -65,7 +65,7 @@ func SameUnit[T ItemUnit](a, b T, rule UnitRule) bool {
 	case UnitObject:
 		return x.ObjectID == y.ObjectID
 	case UnitForm:
-		return x.Code == y.Code && x.Kind == y.Kind && x.Price == y.Price && itemEffectsEqual(x.Effects, y.Effects)
+		return x.Code == y.Code && x.Own == y.Own && x.Kind == y.Kind && x.Price == y.Price && itemEffectsEqual(x.Effects, y.Effects)
 	}
 	i, j := x.view(), y.view()
 	switch rule {
@@ -82,7 +82,7 @@ func SameUnit[T ItemUnit](a, b T, rule UnitRule) bool {
 		i.WeightPresent, i.Weight, i.SourceEquipment = false, 0, SourceEquipment{}
 		j.WeightPresent, j.Weight, j.SourceEquipment = false, 0, SourceEquipment{}
 		if scrolls := rule == UnitMergeScrolls; stacks(i, scrolls) && stacks(j, scrolls) {
-			return i.Code == j.Code && i.innMarked == j.innMarked
+			return i.Code == j.Code && i.Own == j.Own && i.innMarked == j.innMarked
 		}
 		return ItemEqual(i, j) && i.Price == j.Price && nativeItemMergeEqual(i.NativeRecord, j.NativeRecord)
 	case UnitLoaded:

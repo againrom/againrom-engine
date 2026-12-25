@@ -9,7 +9,9 @@ import (
 	"slices"
 	"strings"
 
+	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
 
@@ -98,7 +100,7 @@ func savedCurrentItemRecord(row sim.SavedItemObject, indices map[sim.SavedObject
 	if row.Value.Count > 65535 {
 		return r, fmt.Errorf("saved SAV current Item count exceeds original word")
 	}
-	for _, f := range []sav.DocumentValueData{{Name: "F40", Value: uint32(row.Value.Code)}, {Name: "F42", Value: row.Value.Count}, {Name: "F44", Value: uint32(row.Value.Kind)}, {Name: "F45", Value: uint32(row.F45)}, {Name: "F46", Value: uint32(row.F46)}, {Name: "F47", Value: uint32(row.F47)}, {Name: "F48", Value: uint32(row.CapacityWord())}, {Name: "F4A", Value: uint32(uint16(row.Value.Weight))}} {
+	for _, f := range []sav.DocumentValueData{{Name: "F40", Value: uint32(mapload.CodeOf(row.Value.ItemInstance))}, {Name: "F42", Value: row.Value.Count}, {Name: "F44", Value: uint32(row.Value.Kind)}, {Name: "F45", Value: uint32(row.F45)}, {Name: "F46", Value: uint32(row.F46)}, {Name: "F47", Value: uint32(row.F47)}, {Name: "F48", Value: uint32(row.CapacityWord())}, {Name: "F4A", Value: uint32(uint16(row.Value.Weight))}} {
 		savedObjectSetValue(&r, f.Name, f.Value)
 	}
 	refs, err := savedObjectRefIDs(row.Effects, indices)
@@ -512,7 +514,7 @@ func validateSavedItemBindingWorldDecoded(state *SnapshotSAVDocument, world *sim
 				return fmt.Errorf("saved SAV actor %d %s slot %d lacks current item", actor.EntityID, field, slot)
 			}
 			code, err := savedStructureValue(&state.Document.Objects[ref-1], "F40")
-			if err != nil || uint16(code) != value.Code {
+			if err != nil || data.ItemCode(code) != mapload.CodeOf(value) {
 				return fmt.Errorf("saved SAV actor %d %s slot %d value differs", actor.EntityID, field, slot)
 			}
 			return nil

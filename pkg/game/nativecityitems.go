@@ -27,7 +27,11 @@ type nativeCityItemConstruction struct {
 // equipment classes. Match data's scale-table indices and ftol convention;
 // a partial table cannot supply a source constructor's missing operand.
 func nativeCityItemConstructionFor(code uint16, table *mapload.Table) (nativeCityItemConstruction, error) {
-	c := data.ItemCode(code)
+	return cityItemConstructionOf(data.ItemCode(code), table)
+}
+
+func cityItemConstructionOf(c data.ItemCode, table *mapload.Table) (nativeCityItemConstruction, error) {
+	code := c.Word()
 	if table == nil || table.Shapes == nil || table.Materials == nil ||
 		c.C() >= table.Shapes.Len() || c.A() >= table.Materials.Len() ||
 		len(table.Shapes.EntryDoubles(c.C())) < 9 || len(table.Materials.EntryDoubles(c.A())) < 9 {
@@ -39,7 +43,7 @@ func nativeCityItemConstructionFor(code uint16, table *mapload.Table) (nativeCit
 		return nativeCityItemConstruction{}, originalCityUnsupportedf(
 			"native city item code %d has an unsupported F48 constructor product", code)
 	}
-	return nativeCityItemConstruction{Shape: uint8(c.C()), Material: uint8(c.A()), F48: mapload.NewItemCapacity(code, table)}, nil
+	return nativeCityItemConstruction{Shape: uint8(c.C()), Material: uint8(data.BaseMaterial(c.A())), F48: mapload.NewItemCapacity(c, table)}, nil
 }
 
 // nativeCityItemObjects writes one record of count units of item through

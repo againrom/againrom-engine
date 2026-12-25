@@ -68,6 +68,9 @@ const (
 	// ModMismatchLayer: Who wore clothing layer What of mod Mod, which the
 	// mods no longer define.
 	ModMismatchLayer
+	// ModMismatchMaterial: no mod adds material What of mod Mod any more; its
+	// items are the ones of the material it started from.
+	ModMismatchMaterial
 	// ModMismatchSkill: Who's skill What fell from Saved to the cap Current.
 	ModMismatchSkill
 	// ModMismatchGuest: the guest waiting for mission What of mod Mod no
@@ -168,6 +171,8 @@ func (f *flow) modMismatchWord(k ModMismatchKind) string {
 		return f.word("load.mods.item_worn")
 	case ModMismatchLayer:
 		return f.word("load.mods.layer")
+	case ModMismatchMaterial:
+		return f.word("load.mods.material")
 	case ModMismatchSkill:
 		return f.word("load.mods.skill")
 	case ModMismatchGuest:

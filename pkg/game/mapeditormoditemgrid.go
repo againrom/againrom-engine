@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"fmt"
 	"image"
 	"slices"
@@ -36,14 +37,57 @@ const (
 // material: the cells counted from 1 row by row, a row a material.
 func itemCellValue(shape, material int) int { return material*data.ShopShapes + shape + 1 }
 
+// recordPair is the tier and material of material record m in the scales of t;
+// false for one they lack.
+func recordPair(t *mapload.Table, m mod.ItemRow) (itemPair, bool) {
+	p := itemPair{scaleIndex(t.Shapes, m.Tier, data.ShopShapes), materialPlace(t.Materials, m.Material)}
+	return p, p.shape >= 0 && p.material >= 0
+}
+
 // itemRecordCell is the grid cell of material record m by the scales of t;
 // 0 for a tier or material the grid has no place of.
 func itemRecordCell(t *mapload.Table, m mod.ItemRow) int {
-	shape, material := scaleIndex(t.Shapes, m.Tier, data.ShopShapes), scaleIndex(t.Materials, m.Material, data.ShopMaterials)
-	if shape < 0 || material < 0 {
+	p, ok := recordPair(t, m)
+	if !ok {
 		return 0
 	}
-	return itemCellValue(shape, material)
+	return itemCellValue(p.shape, p.material)
+}
+
+// itemTables are the tables under the open mod with the materials d, its
+// draft, adds: the items page and its grid count by them.
+func (x *MapInspector) itemTables(d mod.Data) *mapload.Table {
+	t, rows := x.contextBase().table, d.Factors.AddedMaterials()
+	if t == nil || len(rows) == 0 {
+		return t
+	}
+	held := 0
+	for i := range data.Materials(t.Materials) {
+		held = max(held, int(data.OwnNumber(i)))
+	}
+	own := addedMaterials(rows, t, held)
+	materials, ok := layOwn(t.Materials, own)
+	if !ok {
+		return t
+	}
+	n := *t
+	n.Materials, n.Mods.Items = materials, slices.Concat(t.Mods.Items, ownMaterialItems(own))
+	return &n
+}
+
+// tables are itemTables of the page's draft.
+func (at *fieldAt) tables() *mapload.Table {
+	return once(at, "tables", func() *mapload.Table { return at.x.itemTables(*at.d) })
+}
+
+// materialText is material i of t by its word.
+func (x *MapInspector) materialText(t *mapload.Table, i int) string {
+	if n := data.OwnNumber(i); n != 0 {
+		if at := slices.IndexFunc(t.Mods.Items, func(m mapload.ModItem) bool { return m.Own == n }); at >= 0 {
+			return cmp.Or(t.Mods.Items[at].Word, t.Mods.Items[at].Key)
+		}
+	}
+	return x.scaleText("material", t.Materials, i)
 }
 
 // itemCellOf is the tier and material of the grid cell v.
@@ -104,41 +148,54 @@ func ownArmourItem(r mod.ItemRow, install []installItem) installItem {
 }
 
 // itemGridSize is the tiers and materials the grid shows: the masks' and
-// the scales' fewer.
+// the scales' fewer, and each material the mods add.
 func itemGridSize(t *mapload.Table) (tiers, materials int) {
 	if t == nil || t.Shapes == nil || t.Materials == nil {
 		return 0, 0
 	}
-	return min(data.ShopShapes, t.Shapes.Len()), min(data.ShopMaterials, t.Materials.Len())
+	for range data.Materials(t.Materials) {
+		materials++
+	}
+	return min(data.ShopShapes, t.Shapes.Len()), materials
 }
 
-// itemGridMasks are base b's masks as the game ships them and after the
-// mod's material records of it, taken in file order as the item layer
-// takes them.
-func itemGridMasks(b itemBase, items mod.ItemData, t *mapload.Table) (shipped, now [data.ShopShapes]uint16) {
-	shipped, now = b.it.masks, b.it.masks
+// itemPairs are the pairs an item has.
+type itemPairs map[itemPair]bool
+
+// itemGridMasks are the pairs of base b in the grid of t as the game ships
+// them and after the mod's material records of it, taken in file order as the
+// item layer takes them. A material the mods add stands where its base stands.
+func itemGridMasks(b itemBase, items mod.ItemData, t *mapload.Table) (shipped, now itemPairs) {
+	shipped, now = itemPairs{}, itemPairs{}
+	said := itemPairs{}
 	for _, m := range items.Of(mod.ItemMaterial) {
-		shape, material := scaleIndex(t.Shapes, m.Tier, data.ShopShapes), scaleIndex(t.Materials, m.Material, data.ShopMaterials)
-		if m.Item != b.recordItem() || shape < 0 || material < 0 {
-			continue
+		if p, ok := recordPair(t, m); ok && m.Item == b.recordItem() {
+			said[p] = m.Allow
 		}
-		if m.Allow {
-			now[shape] |= 1 << uint(material)
-		} else {
-			now[shape] &^= 1 << uint(material)
+	}
+	tiers, _ := itemGridSize(t)
+	for shape := range tiers {
+		for material := range data.Materials(t.Materials) {
+			p, base := itemPair{shape, material}, data.BaseMaterial(material)
+			has := b.it.masks[shape]&(1<<uint(base)) != 0
+			if allow, ok := said[itemPair{shape, base}]; ok && base != material {
+				has = allow
+			}
+			shipped[p], now[p] = has, has
+			if allow, ok := said[p]; ok {
+				now[p] = allow
+			}
 		}
 	}
 	return shipped, now
 }
 
-// itemFilled is the number of cells masks allow among the grid's.
-func itemFilled(masks [data.ShopShapes]uint16, tiers, materials int) int {
+// itemFilled is the number of the pairs that stand.
+func itemFilled(pairs itemPairs) int {
 	n := 0
-	for s := range tiers {
-		for m := range materials {
-			if masks[s]&(1<<uint(m)) != 0 {
-				n++
-			}
+	for _, has := range pairs {
+		if has {
+			n++
 		}
 	}
 	return n
@@ -161,9 +218,8 @@ func (x *MapInspector) installKindName(it installItem) string {
 // itemBases are the things of the items page's base choice: each install
 // row by slot with the rows the mod adds to that slot, the weapon rows the
 // game makes no item of, the mod's treasures, and the records of no base.
-func (s *mapInspectionEdits) itemBases(items mod.ItemData, install []installItem) []itemBase {
+func (s *mapInspectionEdits) itemBases(items mod.ItemData, install []installItem, t *mapload.Table) []itemBase {
 	x := s.inspector
-	t := x.contextBase().table
 	tiers, materials := itemGridSize(t)
 	var out []itemBase
 	count := func(b *itemBase) {
@@ -171,7 +227,7 @@ func (s *mapInspectionEdits) itemBases(items mod.ItemData, install []installItem
 			return
 		}
 		_, now := itemGridMasks(*b, items, t)
-		b.filled, b.total = itemFilled(now, tiers, materials), tiers*materials
+		b.filled, b.total = itemFilled(now), tiers*materials
 		b.label = fmt.Sprintf(x.word("editor.items.grid.count"), b.label, b.filled, b.total)
 	}
 	for _, slot := range mod.EquipmentSlots() {
@@ -240,7 +296,7 @@ func (s *mapInspectionEdits) chooseItemBase(id string, cell int) { s.itemBase, s
 // bases are the things of the base choice, and itemBase the chosen one; false
 // for none.
 func (at *fieldAt) bases() []itemBase {
-	return once(at, "bases", func() []itemBase { return at.s.itemBases(at.d.Items, at.install()) })
+	return once(at, "bases", func() []itemBase { return at.s.itemBases(at.d.Items, at.install(), at.tables()) })
 }
 
 func (at *fieldAt) itemBase() (itemBase, bool) {
@@ -259,7 +315,8 @@ func itemsView(at *fieldAt) (*ui.InspectionDocument, error) {
 		return nil, at.gone
 	}
 	if at.key == itemsGridKey {
-		if v > data.ShopShapes*data.ShopMaterials {
+		t := at.tables()
+		if _, material := itemCellOf(v); t == nil || !hasMaterial(t.Materials, material) {
 			return nil, at.gone
 		}
 		at.s.itemCell = v
@@ -302,14 +359,13 @@ func itemSlots(bases []itemBase) []itemSlot {
 	return out
 }
 
-// heldItems is the items file the draft holds.
-func (s *mapInspectionEdits) heldItems() (mod.ItemData, error) {
+// heldItems is the items and materials the draft holds.
+func (s *mapInspectionEdits) heldItems() (mod.Data, error) {
 	project, err := s.projectOrOpen()
 	if err != nil {
-		return mod.ItemData{}, err
+		return mod.Data{}, err
 	}
-	read, err := s.heldRows(project, s.itemNames, itemFiles()...)
-	return read.Items, err
+	return s.heldRows(project, s.itemNames, append(itemFiles(), mod.FactorsFile)...)
 }
 
 // itemCellState is a grid cell's state: shipped and now its bit in the
@@ -370,12 +426,12 @@ func showItemBases(at *pageAt) shown {
 
 func showItemGrid(at *pageAt) shown {
 	b, ok := at.itemBase()
-	t := at.x.contextBase().table
+	t := at.tables()
 	if at.every || !ok || !b.grid || t == nil {
 		return nil
 	}
 	shipped, now := itemGridMasks(b, at.d.Items, t)
-	return shown{at.s.itemGridField(b, shipped, now, at.install())}
+	return shown{at.s.itemGridField(t, b, shipped, now, at.install())}
 }
 
 // itemsArranged lays the items page out. Read whole, two records may carry one
@@ -395,7 +451,7 @@ func itemsArranged(page *fieldAt, out shown) shown {
 		switch {
 		case !ok && (strings.HasPrefix(f.Key, itemsCellPrefix) || f.Key == itemsBaseChange):
 			card = append(card, f)
-		case !page.every && (f.Key == itemsFactorsKey || row.Kind == itemFactors.name):
+		case !page.every && (f.Key == itemsFactorsKey || f.Key == itemsNewMaterialKey || row.Kind == itemFactors.name):
 			made = append(made, f)
 		case !ok:
 			top = append(top, f)
@@ -423,7 +479,7 @@ func itemsArranged(page *fieldAt, out shown) shown {
 	}
 	head := b.label
 	var fields, cells shown
-	t := x.contextBase().table
+	t := page.tables()
 	grid := b.grid && t != nil
 	for n, bl := range blocks {
 		owner, cell := page.itemOwner(rows[n])
@@ -451,7 +507,7 @@ func itemsArranged(page *fieldAt, out shown) shown {
 	if grid && b.key == "" {
 		_, now := itemGridMasks(b, page.d.Items, t)
 		tiers, materials := itemGridSize(t)
-		head = page.offHead(fmt.Sprintf(x.word("editor.items.grid.head"), b.it.shown, b.block, itemFilled(now, tiers, materials), tiers*materials), rowOff(page.d.Items, b.it.name))
+		head = page.offHead(fmt.Sprintf(x.word("editor.items.grid.head"), b.it.shown, b.block, itemFilled(now), tiers*materials), rowOff(page.d.Items, b.it.name))
 	}
 	return slices.Concat(top, inGroup(head, slices.Concat(fields, card, cells)), made)
 }
@@ -482,31 +538,25 @@ func (x *MapInspector) itemCellCode(b itemBase, shape, material int) data.ItemCo
 
 // itemGridField is base b's grid: a column a tier, a row a material, each
 // cell its item's picture and its state in its tip, an empty cell marked.
-func (s *mapInspectionEdits) itemGridField(b itemBase, shipped, now [data.ShopShapes]uint16, install []installItem) ui.InspectionField {
+func (s *mapInspectionEdits) itemGridField(t *mapload.Table, b itemBase, shipped, now itemPairs, install []installItem) ui.InspectionField {
 	x := s.inspector
-	t := x.contextBase().table
-	tiers, materials := itemGridSize(t)
+	tiers, _ := itemGridSize(t)
 	f := ui.InspectionField{Key: itemsGridKey, Label: x.word("editor.items.grid.cells"), Grid: true, GridInColumn: true, Value: int64(s.itemCell),
 		Icons: map[int64]*image.RGBA{}, Marks: map[int64]string{}}
 	for i := range tiers {
 		f.ColHeads = append(f.ColHeads, x.scaleText("tier", t.Shapes, i))
 	}
-	records := s.cellSprites(b)
-	var mats data.ScaleTable
-	if t != nil {
-		mats = t.Materials
-	}
-	for _, m := range materialOrder(mats, materials) {
+	records := s.cellSprites(t, b)
+	for _, m := range materialOrder(t.Materials) {
 		used := slices.ContainsFunc(install, func(it installItem) bool {
-			return slices.ContainsFunc(it.masks[:], func(w uint16) bool { return w&(1<<uint(m)) != 0 })
+			return slices.ContainsFunc(it.masks[:], func(w uint16) bool { return w&(1<<uint(data.BaseMaterial(m))) != 0 })
 		})
-		f.RowHeads = append(f.RowHeads, x.scaleText("material", t.Materials, m))
+		f.RowHeads = append(f.RowHeads, x.materialText(t, m))
 		for sh := range tiers {
 			v := int64(itemCellValue(sh, m))
-			bit := uint16(1) << uint(m)
-			was, is := shipped[sh]&bit != 0, now[sh]&bit != 0
+			was, is := shipped[itemPair{sh, m}], now[itemPair{sh, m}]
 			code := x.itemCellCode(b, sh, m)
-			name := x.itemCellName(b, code, sh, m)
+			name := x.itemCellName(t, b, code, sh, m)
 			tip := name + ": " + x.itemCellState(was, is)
 			switch {
 			case is:
@@ -549,17 +599,15 @@ func (s *mapInspectionEdits) itemCellPicture(b itemBase, sprites map[int64]strin
 
 // cellSprites is the sprite of the last allowing material record of base
 // b's each cell, by cell value: the picture the item layer serves it.
-func (s *mapInspectionEdits) cellSprites(b itemBase) map[int64]string {
+func (s *mapInspectionEdits) cellSprites(t *mapload.Table, b itemBase) map[int64]string {
 	out := map[int64]string{}
-	items, err := s.heldItems()
-	t := s.inspector.contextBase().table
+	d, err := s.heldItems()
 	if err != nil || t == nil {
 		return out
 	}
-	for _, m := range items.Of(mod.ItemMaterial) {
-		shape, material := scaleIndex(t.Shapes, m.Tier, data.ShopShapes), scaleIndex(t.Materials, m.Material, data.ShopMaterials)
-		if m.Item == b.recordItem() && m.Allow && shape >= 0 && material >= 0 && m.Sprite != "" {
-			out[int64(itemCellValue(shape, material))] = m.Sprite
+	for _, m := range d.Items.Of(mod.ItemMaterial) {
+		if cell := itemRecordCell(t, m); m.Item == b.recordItem() && m.Allow && cell > 0 && m.Sprite != "" {
+			out[int64(cell)] = m.Sprite
 		}
 	}
 	return out
@@ -567,14 +615,13 @@ func (s *mapInspectionEdits) cellSprites(b itemBase) map[int64]string {
 
 // itemCellName is the name of base b's item at tier shape and material:
 // the game's name of code, else its tier, material and base.
-func (x *MapInspector) itemCellName(b itemBase, code data.ItemCode, shape, material int) string {
+func (x *MapInspector) itemCellName(t *mapload.Table, b itemBase, code data.ItemCode, shape, material int) string {
 	if code != 0 && b.key == "" {
 		if name, ok := x.installItemName(code); ok {
 			return name
 		}
 	}
-	t := x.contextBase().table
-	return fmt.Sprintf(x.word("editor.items.cell.name"), x.scaleText("tier", t.Shapes, shape), x.scaleText("material", t.Materials, material), b.it.shown)
+	return fmt.Sprintf(x.word("editor.items.cell.name"), x.scaleText("tier", t.Shapes, shape), x.materialText(t, material), b.it.shown)
 }
 
 // gridCell is the chosen base of the grid and its chosen cell (itemCellValue, 0
@@ -593,7 +640,7 @@ type gridCell struct {
 type gridCellAt = recordAt[gridCell]
 
 func chosenGridCell(at *fieldAt) *gridCell {
-	t := at.x.contextBase().table
+	t := at.tables()
 	if at.every || t == nil {
 		return nil
 	}
@@ -603,14 +650,13 @@ func chosenGridCell(at *fieldAt) *gridCell {
 	}
 	c := &gridCell{b: b}
 	shape, material := itemCellOf(max(at.s.itemCell, 1))
-	if tiers, materials := itemGridSize(t); at.s.itemCell < 1 || shape >= tiers || material >= materials {
+	if tiers, _ := itemGridSize(t); at.s.itemCell < 1 || shape >= tiers || !hasMaterial(t.Materials, material) {
 		return c
 	}
 	shipped, now := itemGridMasks(b, at.d.Items, t)
-	bit := uint16(1) << uint(material)
-	c.cell, c.shape, c.material, c.was, c.is = at.s.itemCell, shape, material, shipped[shape]&bit != 0, now[shape]&bit != 0
+	c.cell, c.shape, c.material, c.was, c.is = at.s.itemCell, shape, material, shipped[itemPair{shape, material}], now[itemPair{shape, material}]
 	c.code = at.x.itemCellCode(b, shape, material)
-	c.name = at.x.itemCellName(b, c.code, shape, material)
+	c.name = at.x.itemCellName(t, b, c.code, shape, material)
 	for _, m := range at.d.Items.Of(mod.ItemMaterial) {
 		if m.Item == b.recordItem() && itemRecordCell(t, m) == c.cell {
 			if c.held = true; m.Allow {
@@ -637,7 +683,7 @@ func (c *gridCell) empty() bool { return c.picked() && !c.was && !c.is }
 // gridCellRecord is the material record that allows the chosen cell, made when the
 // mod has none.
 func gridCellRecord(at *gridCellAt) *mod.ItemRow {
-	return &at.d.Items.Rows[at.x.cellMaterialRecord(&at.d.Items, at.r.b, at.r.cell)]
+	return &at.d.Items.Rows[cellMaterialRecord(at.tables(), &at.d.Items, at.r.b, at.r.cell)]
 }
 
 // gridCells is the card of the grid's chosen cell: what it is, the numbers the
@@ -661,7 +707,7 @@ var gridCells = &recordKind[gridCell]{words: "editor.items.", find: chosenGridCe
 		return at.line(ui.NoteNone, at.x.itemCellState(at.r.was, at.r.is))
 	}},
 	{key: "cell.look", when: func(c *gridCell) bool { return c.is }, show: func(at *gridCellAt) shown {
-		return at.look(at.s.itemCellPicture(at.r.b, at.s.cellSprites(at.r.b), int64(at.r.cell), at.r.code))
+		return at.look(at.s.itemCellPicture(at.r.b, at.s.cellSprites(at.tables(), at.r.b), int64(at.r.cell), at.r.code))
 	}},
 	{key: "cell.number.", when: func(c *gridCell) bool { return c.is }, show: func(at *gridCellAt) shown {
 		return at.x.itemCellNumbers(at.r.b, at.r.code, at.r.shape, at.r.material)
@@ -697,7 +743,7 @@ var gridCells = &recordKind[gridCell]{words: "editor.items.", find: chosenGridCe
 	{key: itemsCellOff, word: "cell.switchoff", when: (*gridCell).picked, show: func(at *gridCellAt) shown {
 		return at.only(at.r.games() && !at.r.b.ownArmour(), at.inline)
 	}, set: func(at *gridCellAt) error {
-		at.d.Items.Rows = append(at.d.Items.Rows, at.x.newItemMaterial(at.r.b.it, at.r.b.recordItem(), at.r.cell, false))
+		at.d.Items.Rows = append(at.d.Items.Rows, newItemMaterial(at.tables(), at.r.b.it, at.r.b.recordItem(), at.r.cell, false))
 		return nil
 	}},
 })}
@@ -756,7 +802,7 @@ func cellDollRows() []fieldRow[gridCell] {
 // tier and material (ITEM-SCALE-017); the card shows them, nothing sets them.
 func (x *MapInspector) itemCellNumbers(b itemBase, code data.ItemCode, shape, material int) []ui.InspectionField {
 	t := x.table
-	if t == nil || code == 0 || t.Shapes == nil || t.Materials == nil {
+	if t == nil || code == 0 || t.Shapes == nil || t.Materials == nil || !hasMaterial(t.Materials, material) {
 		return nil
 	}
 	line := func(n int, text string, args ...any) ui.InspectionField {
@@ -821,14 +867,13 @@ func (x *MapInspector) newItemChange(name string) mod.ItemChange {
 
 // cellMaterialRecord is the place in d.Rows of the last material record
 // allowing cell of base b, which newItemMaterial adds when there is none.
-func (x *MapInspector) cellMaterialRecord(d *mod.ItemData, b itemBase, cell int) int {
-	t := x.contextBase().table
+func cellMaterialRecord(t *mapload.Table, d *mod.ItemData, b itemBase, cell int) int {
 	for i := len(d.Rows) - 1; i >= 0; i-- {
 		r := d.Rows[i]
 		if r.Kind == mod.ItemMaterial && r.Item == b.recordItem() && r.Allow && itemRecordCell(t, r) == cell {
 			return i
 		}
 	}
-	d.Rows = append(d.Rows, x.newItemMaterial(b.it, b.recordItem(), cell, true))
+	d.Rows = append(d.Rows, newItemMaterial(t, b.it, b.recordItem(), cell, true))
 	return len(d.Rows) - 1
 }

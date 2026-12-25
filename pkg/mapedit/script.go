@@ -108,7 +108,7 @@ func nodeFields(p scriptprofile.Profile, condition bool, rec []byte) []Field {
 		case paramStructure:
 			f.Label, f.Min, f.Max, f.Check = "structure id", 1, math.MaxUint32, CheckScriptStructure
 		case 8:
-			f.Label, f.Min, f.Max = "item offset (code = offset + 3608)", 0, math.MaxUint16
+			f.Label, f.Min, f.Max = "item offset (code = offset + 3608)", 0, math.MaxUint32
 		default:
 			continue
 		}

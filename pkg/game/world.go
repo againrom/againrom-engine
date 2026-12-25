@@ -555,7 +555,7 @@ type playerPage struct {
 
 	// invIconCache is buildInventoryPack's own cache, keyed by item code: built
 	// once, at mission open, and never reset while the map is open.
-	invIconCache map[uint16]*image.RGBA
+	invIconCache map[data.ItemCode]*image.RGBA
 
 	invEquipment data.Equipment
 	// invEquipmentItems is the complete-instance half of invEquipment's
@@ -1184,7 +1184,7 @@ func openMission(ms *Mission, t *mapload.Table, units *terrain.UnitSet, v *ui.Vi
 		subject = ui.InventorySubject{NoPack: true}
 	}
 	if mw.invSubjectSet {
-		mw.invIconCache = map[uint16]*image.RGBA{}
+		mw.invIconCache = map[data.ItemCode]*image.RGBA{}
 		// CarriedStacks, not Carried: the pack draws one cell per ELEMENT with its
 		// count, and only the elements reader carries the count back out of the
 		// world at all.
@@ -2639,7 +2639,7 @@ func (mw *mapWorld) switchInventorySubject(selected uint32) {
 	subject, _ := buildInventorySubject(mw.mission.src, one)
 	stacks, _ := mw.world.CarriedStacks(sim.EntityID(selected))
 	if mw.invIconCache == nil {
-		mw.invIconCache = make(map[uint16]*image.RGBA)
+		mw.invIconCache = make(map[data.ItemCode]*image.RGBA)
 	}
 	fillInventoryPack(&subject, mw.mission.src, mw.mission.table, stacks, mw.invIconCache, mw.packFixed)
 	figureDir, figureFace := memberFigure(member)
@@ -2783,8 +2783,8 @@ func (mw *mapWorld) enqueueEquip(idx int) {
 	if idx < 0 || idx >= len(stacks) {
 		return
 	}
-	code := data.ItemCode(stacks[idx].Code)
 	item := stacks[idx].Instance()
+	code := mapload.CodeOf(item)
 	// A scroll arms its cast before the documents gate reads its code.
 	if spell, scroll := sim.ScrollAim(item); scroll {
 		mw.view.ArmItemCast(uint32(id), idx, uint32(spell), itemCastKey(item))
@@ -2829,7 +2829,7 @@ func (mw *mapWorld) enqueueEquip(idx int) {
 	if !ok {
 		return
 	}
-	displace := mapload.EquipmentDisplacement(slot, uint16(code), worn, mw.invParty.table)
+	displace := mapload.EquipmentDisplacement(slot, code, worn, mw.invParty.table)
 	if slot == 2 && worn[0].Empty() && mw.currentWeaponFallbackActive() && mw.invParty.startWeapon != nil {
 		// The drawn fallback becomes a real item in the same tick.
 		// materializeFallbackWeapon first gives it an owned container
@@ -2971,9 +2971,9 @@ func (mw *mapWorld) materializeFallbackWeapon(at sim.PackIndex) (int, bool) {
 	if !ok {
 		return 0, false
 	}
-	code := uint16(mw.invParty.startWeapon.Code)
-	grown := sim.AddToPack(items, at, mw.world.SpellGame(), mapload.ItemInstanceFromCode(code, mw.invParty.table))
-	mapload.DeclareCodeWeights(mw.world, mw.invParty.table, []uint16{code})
+	code := mw.invParty.startWeapon.Code
+	grown := sim.AddToPack(items, at, mw.world.SpellGame(), mapload.MakeItem(code, mw.invParty.table))
+	mapload.DeclareCodeWeights(mw.world, mw.invParty.table, []uint16{code.Word()})
 	if !mw.world.ReplaceStock(sim.Stock{ID: id, ItemInstances: grown, EquippedItems: equipped}) {
 		return 0, false
 	}
@@ -2981,7 +2981,7 @@ func (mw *mapWorld) materializeFallbackWeapon(at sim.PackIndex) (int, bool) {
 	mw.invWeaponEverEquipped = true
 	stacks, _ := mw.world.CarriedStacks(id)
 	for i, stack := range stacks {
-		if stack.Code == code && stack.Count > 0 {
+		if mapload.CodeOf(stack.ItemInstance) == code && stack.Count > 0 {
 			return i, true
 		}
 	}
@@ -3073,8 +3073,8 @@ func (mw *mapWorld) dropAim(id sim.EntityID, x, y int32) sim.CellPoint {
 }
 
 // currentEquipment is the subject's twelve equipment slots, read off the
-// world through sim.World.Equipped and turned into a data.Equipment through
-// hero.go's own equipmentFromSlots — the ONE conversion rearm's own tracking
+// world through sim.World.EquippedItems and turned into a data.Equipment
+// through mapload.EquipmentOf — the ONE conversion rearm's own tracking
 // compare, refreshEquipment's own figure recompose and (since 0134)
 // refreshAppearance's own body recompose all build from, so the world's
 // array is read one way and not three (docs/story/101_200/0134-what-he-wears T4; plan D-6
@@ -3088,11 +3088,11 @@ func (mw *mapWorld) dropAim(id sim.EntityID, x, y int32) sim.CellPoint {
 // than a panic.
 func (mw *mapWorld) currentEquipment() data.Equipment {
 	id, _ := mw.trackedMember()
-	slots, ok := mw.world.Equipped(id)
+	items, ok := mw.world.EquippedItems(id)
 	if !ok {
 		return data.Equipment{}
 	}
-	return equipmentFromSlots(slots)
+	return mapload.EquipmentOf(items)
 }
 
 func (mw *mapWorld) currentEquipmentItems() [sim.EquipSlots]sim.ItemInstance {
@@ -3114,7 +3114,7 @@ func itemEquipmentStateEqual(a, b [sim.EquipSlots]sim.ItemInstance) bool {
 }
 
 func itemStateEqual(a, b sim.ItemInstance) bool {
-	if a.Code != b.Code || a.Kind != b.Kind || a.Price != b.Price || len(a.Effects) != len(b.Effects) {
+	if a.Code != b.Code || a.Own != b.Own || a.Kind != b.Kind || a.Price != b.Price || len(a.Effects) != len(b.Effects) {
 		return false
 	}
 	for k := range a.Effects {
@@ -3251,7 +3251,7 @@ func (mw *mapWorld) currentFigureEquipmentItems() [sim.EquipSlots]sim.ItemInstan
 			items[0] = mapload.MemberItemEquipment(*member, mw.invParty.table)[0]
 		}
 		if items[0].Empty() {
-			items[0] = mapload.ItemInstanceFromCode(uint16(mw.invParty.startWeapon.Code), mw.invParty.table)
+			items[0] = mapload.MakeItem(mw.invParty.startWeapon.Code, mw.invParty.table)
 		}
 	}
 	return items
@@ -3280,7 +3280,7 @@ func (mw *mapWorld) itemWeaponDamage(code data.ItemCode) (uint16, int32, bool) {
 		return 0, 0, false
 	}
 	id := sim.EntityID(mw.invSubject.ID)
-	if equipped, ok := mw.world.Equipped(id); ok && equipped[0] == uint16(code) {
+	if equipped, ok := mw.world.EquippedItems(id); ok && mapload.CodeOf(equipped[0]) == code {
 		return liveWeaponCast(mw.world, id, code)
 	}
 	if mw.currentWeaponFallbackActive() {

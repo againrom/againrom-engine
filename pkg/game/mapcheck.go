@@ -777,7 +777,7 @@ func (c *mapCheck) itemCode() []mapHit {
 	var out []mapHit
 	for i, r := range c.loot.Records {
 		for n, e := range r.Elements {
-			if err := c.x.checkItem(int64(e.ItemCode())); err != nil {
+			if err := c.x.checkItem(int64(e.Code)); err != nil {
 				h := mapHit{Kind: lootKind(r), Index: i, Text: c.say("editor.check.item.element", n, err)}
 				if r.Ground() {
 					h.Cell, h.HasCell = lootCell(c.m, r), true

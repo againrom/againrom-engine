@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"slices"
 
+	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/scriptprofile"
 	"againrom/pkg/sim"
@@ -128,6 +129,9 @@ type ScriptRefs struct {
 	Structures map[uint16]sim.StructureID
 	// ZeroHealthBodies are the entities the map places at health exactly 0.
 	ZeroHealthBodies map[sim.EntityID]bool
+	// OwnItems are the codes the compiled script holds for the items of own
+	// materials the map's script names (OwnScriptItems).
+	OwnItems map[data.ItemCode]uint16
 }
 
 // ScriptZeroHealthBodies lists the bound placements authored at health 0.
@@ -810,6 +814,47 @@ func LateReference(p scriptprofile.Profile, t, v uint32) bool { return lateRefer
 // code is class 14 and none of them is zero.
 const scriptItemCodeBase uint32 = 0x0e18
 
+// ScriptItemCode is the item code a node's Target_Item value v names: the
+// low word is the game's own, the high one the number of an own material.
+func ScriptItemCode(v uint32) data.ItemCode {
+	return data.WideCode(uint16(scriptItemCodeBase+v), uint16(v>>16))
+}
+
+// ScriptItemValue is the Target_Item value of code, ScriptItemCode's inverse.
+func ScriptItemValue(code data.ItemCode) uint32 {
+	return uint32(code.Own())<<16 | uint32(uint16(uint32(code.Word())-scriptItemCodeBase))
+}
+
+// OwnScriptItems gives each item of an own material of t that m's script names
+// a code of class 15, which no item has, so a record's sixteen bits hold it.
+// The numbers follow the script's order; nil where the script names none.
+func OwnScriptItems(m *alm.Map, t *Table) map[data.ItemCode]uint16 {
+	if m == nil || t == nil || t.Materials == nil || t.Materials.Len() <= data.ShopMaterials {
+		return nil
+	}
+	src, err := m.Script()
+	if err != nil {
+		return nil
+	}
+	var out map[data.ItemCode]uint16
+	for _, nodes := range [][]alm.ScriptNode{src.Actions, src.Conditions} {
+		for _, n := range nodes {
+			for i, typ := range n.Type {
+				code := ScriptItemCode(n.Value[i])
+				if typ != typeItem || code.Own() == 0 || t.heldMaterial(code) != code || out[code] != 0 || len(out) == 1<<12 {
+					continue
+				}
+				if out == nil {
+					out = map[data.ItemCode]uint16{}
+				}
+				k := len(out)
+				out[code] = uint16(k>>8<<12 | 0xf<<8 | k&0xff)
+			}
+		}
+	}
+	return out
+}
+
 func bindScriptParams(n alm.ScriptNode, refs ScriptRefs, rep *ScriptReport, cond bool, p scriptprofile.Profile) ([10]int32, bound) {
 	var args [10]int32
 	var b bound
@@ -878,7 +923,10 @@ func bindScriptParams(n alm.ScriptNode, refs ScriptRefs, rep *ScriptReport, cond
 		case t == typeItem:
 			// Every item slot stores a packed code without a lookup, so the
 			// last one holds (TRIG-ITEMBIND-121, R2-ENGINE-1680).
-			b.item, b.hasItem = uint16(scriptItemCodeBase+v), true
+			b.item, b.hasItem = ScriptItemCode(v).Word(), true
+			if own, ok := refs.OwnItems[ScriptItemCode(v)]; ok {
+				b.item = own
+			}
 		case t == typeStructure:
 			id, ok := refs.Structures[uint16(v)]
 			// The number is compared whole with StructureKey (TRIG-383, R2-ENGINE-1725).

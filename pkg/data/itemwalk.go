@@ -11,6 +11,8 @@ type CatalogueRow struct {
 	Params []int32
 	Class  int
 	Masks  [ShopShapes]uint16
+	// Own are the mods' own materials each shape takes beside its mask's.
+	Own [ShopShapes][]int
 }
 
 // CatalogueRows is the one walk of an item collection: every row from 1 that
@@ -33,6 +35,9 @@ func CatalogueRows(c Collection, class ShopClass) iter.Seq[CatalogueRow] {
 			if masks != nil {
 				r.Masks = ItemMasks(masks, row)
 			}
+			for shape := range r.Own {
+				r.Own[shape] = OwnMaterialsOf(c, row, shape)
+			}
 			if !yield(r) {
 				return
 			}
@@ -40,13 +45,60 @@ func CatalogueRows(c Collection, class ShopClass) iter.Seq[CatalogueRow] {
 	}
 }
 
-// Pairs are the (shape, material) pairs the row's masks admit, shapes in
-// order and materials in order within a shape.
+// Pairs are the (shape, material) pairs the row admits, shapes in order and
+// materials in order within a shape: those of its masks, then the mods' own.
 func (r CatalogueRow) Pairs() iter.Seq2[int, int] {
 	return func(yield func(int, int) bool) {
 		for shape, mask := range r.Masks {
 			for material := range ShopMaterials {
 				if mask&(1<<uint(material)) != 0 && !yield(shape, material) {
+					return
+				}
+			}
+			for _, material := range r.Own[shape] {
+				if !yield(shape, material) {
+					return
+				}
+			}
+		}
+	}
+}
+
+// Materials are the places of the materials the table names: the shipped
+// ones, then the mods' own.
+func Materials(t ScaleTable) iter.Seq[int] {
+	return func(yield func(int) bool) {
+		dense, past := scalePlaces(t)
+		for i := range min(dense, ShopMaterials) {
+			if !yield(i) {
+				return
+			}
+		}
+		for _, i := range past {
+			if !yield(i) {
+				return
+			}
+		}
+	}
+}
+
+// RowPairs are the pairs row of c admits at every tier its block has a mask
+// for, five in the first game and seven in the second.
+func RowPairs(c Collection, row int) iter.Seq2[int, int] {
+	return func(yield func(int, int) bool) {
+		masks, ok := c.(MaskTable)
+		if !ok || row <= 0 || row >= c.Len() {
+			return
+		}
+		raw := masks.EntryRaw(row)
+		for shape := range CodeShapes {
+			for material := range ShopMaterials {
+				if MaskOf(raw, shape)&(1<<uint(material)) != 0 && !yield(shape, material) {
+					return
+				}
+			}
+			for _, material := range OwnMaterialsOf(c, row, shape) {
+				if !yield(shape, material) {
 					return
 				}
 			}
@@ -63,7 +115,7 @@ func BuiltPairs(shapes, materials ScaleTable) iter.Seq2[int, int] {
 			return
 		}
 		for shape := range shapes.Len() {
-			for material := range materials.Len() {
+			for material := range Materials(materials) {
 				if !yield(shape, material) {
 					return
 				}

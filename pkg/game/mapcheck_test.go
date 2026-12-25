@@ -308,7 +308,7 @@ func TestMapRulesFindTheirDefectAndNothingInTheCleanMap(t *testing.T) {
 		t.Fatalf("the clean map reports %+v", rows)
 	}
 	ground := func(m *mapedit.Editor, cx, cy uint32, item uint16) {
-		if _, err := m.Place(mapedit.KindLoot, m.GroundSack(cx*256+128, cy*256+128, item)); err != nil {
+		if _, err := m.Place(mapedit.KindLoot, m.GroundSack(cx*256+128, cy*256+128, uint32(item))); err != nil {
 			t.Fatal(err)
 		}
 	}

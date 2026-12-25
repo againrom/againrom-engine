@@ -153,8 +153,8 @@ func TestItemsPageAddsChangesAndSwitchesOffRows(t *testing.T) {
 	// The dagger's change loses its last two fields and goes with them.
 	setItems(t, s, "change.1.range", "")
 	setItems(t, s, "change.1.price", "")
-	if held, err := s.heldItems(); err != nil || len(held.Changes) != 1 {
-		t.Fatalf("changes %+v, %v; want only the cap's", held.Changes, err)
+	if held, err := s.heldItems(); err != nil || len(held.Items.Changes) != 1 {
+		t.Fatalf("changes %+v, %v; want only the cap's", held.Items.Changes, err)
 	}
 	if f, ok := itemsField(s, "material.0.tier"); !ok || f.Value != 1 || len(f.Choices) != 2 {
 		t.Fatalf("the material's tier choice %+v", f)

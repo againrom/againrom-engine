@@ -111,6 +111,24 @@ func materialOfBit(bit int) int {
 	return bit
 }
 
+// bitOfMaterial is materialOfBit's inverse, -1 for a material without a bit.
+func bitOfMaterial(material int) int {
+	for bit := range materialBits {
+		if materialOfBit(bit) == material {
+			return bit
+		}
+	}
+	return -1
+}
+
+// ownMaterials are the mods' own materials a row takes in a class.
+func ownMaterials(c Collection, row, class int) []int {
+	if rows, ok := c.(data.Collection); ok {
+		return data.OwnMaterialsOf(rows, row, class)
+	}
+	return nil
+}
+
 // Kind is an item's table.
 type Kind = shopitem.Table
 
@@ -314,7 +332,7 @@ func (t Tables) Candidates(c Category, rnd Rand) []Item {
 			continue
 		}
 		t.eachPiece(tb.kind, c.Mask, tb.keep, func(it Item) {
-			if tb.kind == Armor && excluded(it.Class, it.Material, it.Row) {
+			if tb.kind == Armor && excluded(it.Class, data.BaseMaterial(it.Material), it.Row) {
 				return
 			}
 			if value, _ := t.basePrice(it); admit(it, int64(value)) {
@@ -358,12 +376,18 @@ func (t Tables) eachPiece(kind Kind, mask uint32, keep func(row int) bool, visit
 		}
 		raw := coll.EntryRaw(row)
 		for class := 0; class < classCount; class++ {
-			if mask&(1<<(classShift+class)) == 0 || 2*class+1 >= len(raw) {
+			if mask&(1<<(classShift+class)) == 0 {
 				continue
 			}
-			word := int(raw[2*class]) | int(raw[2*class+1])<<8
+			word := data.MaskOf(raw, class)
 			for bit := 0; bit < materialBits; bit++ {
 				if m := materialOfBit(bit); mask&(1<<bit) != 0 && word&(1<<m) != 0 && !data.PairOf(coll, row, class, m).NoShop {
+					visit(Item{Table: kind, Row: row, Class: class, Material: m})
+				}
+			}
+			// A mod's own material goes where the mask admits its base.
+			for _, m := range ownMaterials(coll, row, class) {
+				if bit := bitOfMaterial(data.BaseMaterial(m)); bit >= 0 && mask&(1<<bit) != 0 && !data.PairOf(coll, row, class, m).NoShop {
 					visit(Item{Table: kind, Row: row, Class: class, Material: m})
 				}
 			}

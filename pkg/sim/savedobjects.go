@@ -810,7 +810,7 @@ func (r *SavedObjects) TakeOneAt(id SavedObjectID, from SavedItemLocation, expec
 
 func savedOriginalMerge(a, b ItemStack, rule UnitRule) bool {
 	scrolls := rule == UnitMergeScrolls
-	return a.Code == b.Code && stacks(a.view(), scrolls) && stacks(b.view(), scrolls)
+	return a.Code == b.Code && a.Own == b.Own && stacks(a.view(), scrolls) && stacks(b.view(), scrolls)
 }
 
 // savedMergePolicy is the merge policy of the World's own containers.

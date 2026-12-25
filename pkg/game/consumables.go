@@ -1,8 +1,10 @@
 package game
 
 import (
-	"againrom/pkg/sim"
 	"fmt"
+	"strings"
+
+	"againrom/pkg/sim"
 )
 
 // itemCastKey is the item's description: the identity an item cast's arm
@@ -12,12 +14,17 @@ import (
 func itemCastKey(item sim.ItemInstance) string {
 	native := item.NativeRecord
 	item.NativeRecord, item.ObjectID = nil, 0
+	text := fmt.Sprintf("%#v", item)
+	if item.Own == 0 {
+		// A key a save holds from before the field reads the same.
+		text = strings.Replace(text, "Own:0x0, ", "", 1)
+	}
 	if native == nil {
-		return fmt.Sprintf("%#v", item)
+		return text
 	}
 	record := *native
 	record.Token = sim.SavedObjectToken{}
-	return fmt.Sprintf("%#v%+v", item, record)
+	return fmt.Sprintf("%s%+v", text, record)
 }
 
 func (mw *mapWorld) useScroll(owner uint32, index int, key string, target uint32, x, y int, atCell bool) {

@@ -147,7 +147,7 @@ func (w *World) WearCarried(hero EntityID, bought []ItemStack, steps []WearStep)
 		}
 		n.equip(i, index, s.Slot, s.Displace)
 		n.reclassAfterEquipment(i, false)
-		if got := n.equipment[i][s.Slot-1]; got.Code != s.Item.Code {
+		if got := n.equipment[i][s.Slot-1]; got.Code != s.Item.Code || got.Own != s.Item.Own {
 			return false
 		}
 	}

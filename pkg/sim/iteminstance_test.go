@@ -143,7 +143,7 @@ func TestItemInstancesDeepCopyAcrossConstructionReadersAndSplitTransfer(t *testi
 }
 
 func TestInstanceSurvivesEquipDropPickupAndDeathPour(t *testing.T) {
-	carried := ItemInstance{Code: 0x0311, Kind: 1, Price: 812,
+	carried := ItemInstance{Code: 0x0311, Own: 7, Kind: 1, Price: 812,
 		Effects: []ItemEffect{{Kind: 15, Operand: 7}, {Kind: 21, Operand: 4}}, innMarked: true}
 	w := mustStockedWorld(t, 11, []Entity{{ID: 1, X: 4, Y: 4}, {ID: 2, X: 4, Y: 4}},
 		[]Stock{{ID: 1, ItemInstances: []ItemInstance{carried}}})

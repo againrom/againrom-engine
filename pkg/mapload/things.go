@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"againrom/pkg/data"
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/mod"
 	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
@@ -182,17 +183,17 @@ func itemHead(cell string, t *Table) (head string, code data.ItemCode, effects [
 // face, else its own code.
 func ItemFace(t *Table, item sim.ItemInstance) data.ItemCode {
 	if t != nil {
-		if x, ok := t.Mods.Things.of(data.ItemCode(item.Code), item.Effects); ok {
+		if x, ok := t.Mods.Things.of(CodeOf(item), item.Effects); ok {
 			return x.Face
 		}
 	}
-	return data.ItemCode(item.Code)
+	return CodeOf(item)
 }
 
 // WithFaces is eq whose slots show the faces of the worn items.
 func WithFaces(eq data.Equipment, worn [sim.EquipSlots]sim.ItemInstance, t *Table) data.Equipment {
 	for i, item := range worn {
-		if code, _ := eq.Code(i + 1); code == data.ItemCode(item.Code) {
+		if code, _ := eq.Code(i + 1); code == CodeOf(item) {
 			eq.SetFace(i+1, ItemFace(t, item))
 		}
 	}
@@ -213,19 +214,23 @@ func thingPrice(code data.ItemCode, effects []sim.ItemEffect, t *Table) (int32, 
 	return x.Price, ok && x.Price != 0
 }
 
-// declareScriptThings tells w which items the things' faces are, so that a
-// map's script gives, takes and asks for a thing.
-func declareScriptThings(w *sim.World, t *Table) {
+// declareScriptItems tells w which items the things' faces and the codes of
+// OwnScriptItems are, so that m's script gives, takes and asks for a thing and
+// an item of an own material.
+func declareScriptItems(w *sim.World, m *alm.Map, t *Table) {
 	if t == nil {
 		return
 	}
-	things := t.Mods.Things.List()
-	if len(things) == 0 {
+	things, own := t.Mods.Things.List(), OwnScriptItems(m, t)
+	if len(things)+len(own) == 0 {
 		return
 	}
-	items := make(map[uint16]sim.ItemInstance, len(things))
+	items := make(map[uint16]sim.ItemInstance, len(things)+len(own))
 	for _, x := range things {
 		items[uint16(x.Face)] = ItemInstanceFromCode(uint16(x.Face), t)
+	}
+	for code, held := range own {
+		items[held] = MakeItem(code, t)
 	}
 	w.DeclareScriptItems(items)
 }

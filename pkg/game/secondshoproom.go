@@ -359,13 +359,13 @@ func bagItemRows(code uint16) *mapload.ItemRows {
 // name alone.
 func (t *townScreen) shopItemName(it secondshop.Item) []string {
 	tab := t.in.Table
-	if in := it.Instance(); mapload.ItemFace(tab, in) != data.ItemCode(in.Code) {
+	if in := it.Instance(); mapload.ItemFace(tab, in) != mapload.CodeOf(in) {
 		return []string{itemName(mapload.ItemFace(tab, in), tab)}
 	}
 	s := mapload.ItemSubject{Keyless: true, Rows: shopItemRowsOf(it)}
 	if tables, ok := secondShopTables(tab); ok {
 		if key, ok := tables.NameKey(it); ok {
-			s.Code, s.Keyless = data.ItemCode(key), false
+			s.Code, s.Keyless = data.WideCode(key, data.OwnNumber(it.Material)), false
 		}
 	}
 	parts := mapload.ResolveItemName(tab, s).Lines

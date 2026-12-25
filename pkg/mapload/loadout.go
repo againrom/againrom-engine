@@ -12,18 +12,34 @@ func EquipmentFromParty(p PartyMember) data.Equipment {
 	slots := p.Worn
 	if p.Carry != nil {
 		if !itemEquipmentEmpty(p.Carry.EquippedItems) {
-			for i := range slots {
-				slots[i] = p.Carry.EquippedItems[i].Code
-			}
-		} else {
-			slots = p.Carry.Equipped
+			return EquipmentOf(p.Carry.EquippedItems)
 		}
+		slots = p.Carry.Equipped
 	} else if !itemEquipmentEmpty(p.WornItems) {
-		for i := range slots {
-			slots[i] = p.WornItems[i].Code
-		}
+		return EquipmentOf(p.WornItems)
 	}
 	return equipmentFromSlots(slots)
+}
+
+// EquipmentOf is the equipment of the worn items by their whole codes.
+func EquipmentOf(items [sim.EquipSlots]sim.ItemInstance) data.Equipment {
+	var eq data.Equipment
+	for i, item := range items {
+		eq.SetCode(i+1, CodeOf(item))
+	}
+	return eq
+}
+
+// RecordEquipment is the equipment of a member's bare worn codes, with the
+// materials of the mods' own its worn items name.
+func RecordEquipment(p PartyMember) data.Equipment {
+	eq := equipmentFromSlots(p.Worn)
+	for i, item := range p.WornItems {
+		if item.Own != 0 && item.Code == p.Worn[i] {
+			eq.SetCode(i+1, CodeOf(item))
+		}
+	}
+	return eq
 }
 
 // equipmentFromSlots turns a bare worn-slot array into the data.Equipment
@@ -117,7 +133,7 @@ func ResolveItemLoadout(items [sim.EquipSlots]sim.ItemInstance, fallback *data.W
 	weapon := currentWeapon(items[0], fallback, materialized, t)
 	var mod data.EquipMod
 	if t != nil && t.Shapes != nil && t.Materials != nil {
-		mod = data.FoldWear(equipmentFromSlots(itemEquipmentCodes(items)), t.Shapes, t.Materials, t.Shields, t.Armors)
+		mod = data.FoldWear(EquipmentOf(items), t.Shapes, t.Materials, t.Shields, t.Armors)
 	}
 	return data.Loadout{Weapon: weapon, WeaponOffBody: items[0].Empty() && weapon != nil, Mod: mod, Rules: t.rules()},
 		items[0].Empty() || weapon != nil

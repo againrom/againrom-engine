@@ -312,7 +312,7 @@ func (r *savedObjectReader) ids() []SavedObjectID {
 
 func (r *savedObjectReader) stack() ItemStack {
 	id, count := r.id(), r.u32()
-	if r.err != nil || len(r.data) < itemHeadLen || binary.LittleEndian.Uint32(r.data[7:]) > MaxSavedObjects {
+	if r.err != nil || len(r.data) < itemHeadLen || binary.LittleEndian.Uint32(r.data[7:])&^itemOwnFlag > MaxSavedObjects {
 		r.err = fmt.Errorf("sim: saved object item head/effect count is invalid")
 		return ItemStack{}
 	}

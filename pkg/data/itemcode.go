@@ -11,7 +11,36 @@ import (
 // the position of its defining row inside that class's collection — what
 // either FACT MEANS beyond the bits themselves is a later story's question,
 // not this file's.
-type ItemCode uint16
+//
+// The bits above the sixteen are the number of a mod's own material, 0 for a
+// shipped one (DIV-7503). The word below then names the same pair of the
+// material's base, which is what every sixteen-bit record holds for the item.
+type ItemCode uint32
+
+// WideCode is the code of an item that carries the sixteen-bit word and the
+// number of its own material, 0 for none.
+func WideCode(word, own uint16) ItemCode { return ItemCode(own)<<16 | ItemCode(word) }
+
+// Word is the sixteen-bit word of c: its own code, or, for an own material, the
+// code of the same pair of the base material.
+func (c ItemCode) Word() uint16 { return uint16(c) }
+
+// Own is the number of the item's own material, 0 for a shipped one.
+func (c ItemCode) Own() uint16 { return uint16(c >> 16) }
+
+// MaxOwnMaterial is the last number an own material can have.
+const MaxOwnMaterial = 1<<16 - 1
+
+// OwnMaterial is the place own material number n of the shipped material base
+// has in the Materials table: field A of its items' codes.
+func OwnMaterial(n, base int) int { return n<<4 | base&0xf }
+
+// OwnNumber is the number of the own material at a place, 0 for a shipped one.
+func OwnNumber(material int) uint16 { return uint16(material / ShopMaterials) }
+
+// BaseMaterial is the shipped material the one at place material is made from:
+// itself for a shipped one.
+func BaseMaterial(material int) int { return material & 0xf }
 
 // ItemClassCarried is the one value of B the seven-digit name spells
 // differently (spec Terms "Seven-digit name"; HERO-APPEAR-049): the class
@@ -96,11 +125,12 @@ func RaisesDocuments(c ItemCode) bool {
 }
 
 // A, B, C and D read ItemCode's four fields, TOTAL over every one of the
-// 65536 codes (AC-1): none is refused or repaired, and no sentinel is
+// codes (AC-1): none is refused or repaired, and no sentinel is
 // invented for a class that names no item. The four widths are fixed by the
-// word itself and never overlap, so A()<<12 | B()<<8 | C()<<5 | D() always
-// recomposes the code they were read from.
-func (c ItemCode) A() int { return int(c >> 12) }
+// word itself and never overlap, so ComposeItemCode of the four always
+// recomposes the code they were read from. A is the material's place in the
+// Materials table, OwnMaterial's for a mod's own.
+func (c ItemCode) A() int { return OwnMaterial(int(c.Own()), int(c>>12)) }
 func (c ItemCode) B() int { return int((c >> 8) & 0xf) }
 func (c ItemCode) C() int { return int((c >> 5) & 0x7) }
 func (c ItemCode) D() int { return int(c & 0x1f) }
@@ -115,14 +145,15 @@ func (c ItemCode) D() int { return int(c & 0x1f) }
 // in this package now goes through here, which is the write-side of the rule
 // the four field readers already hold on the read side.
 //
-// EACH FIELD IS MASKED TO ITS OWN WIDTH. A caller handing a row of 40 or a
-// material of 20 gets that value's low bits rather than a value that has
-// overflowed into the field above it, which is what the shifts alone would have
-// produced. No shipped table reaches either bound; the mask is what keeps a
-// corrupt or hand-built input from composing a code that names some other item.
+// EACH FIELD IS MASKED TO ITS OWN WIDTH. A caller handing a row of 40 gets
+// that value's low bits rather than a value that has overflowed into the field
+// above it, which is what the shifts alone would have produced. No shipped
+// table reaches the bound; the mask is what keeps a corrupt or hand-built input
+// from composing a code that names some other item. A material past the shipped
+// sixteen is a mod's own (OwnMaterial).
 func ComposeItemCode(material, class, shape, row int) ItemCode {
-	return ItemCode(uint16(material&0xf)<<12 | uint16(class&0xf)<<8 |
-		uint16(shape&0x7)<<5 | uint16(row&0x1f))
+	return WideCode(uint16(BaseMaterial(material))<<12|uint16(class&0xf)<<8|
+		uint16(shape&0x7)<<5|uint16(row&0x1f), uint16(material>>4))
 }
 
 // Unused is the code at place at, from 0, among those of c's class and row

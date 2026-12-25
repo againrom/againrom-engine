@@ -26,7 +26,7 @@ func capturePartyWeapon(p mapload.PartyMember, item sim.ItemInstance) *currentPa
 
 func captureNamedPartyWeapon(p mapload.PartyMember, item sim.ItemInstance) *currentPartyWeapon {
 	out := capturePartyWeapon(p, item)
-	if !item.Empty() && p.Weapon != nil && uint16(p.Weapon.Code) == item.Code && p.Weapon.Name != "" {
+	if !item.Empty() && p.Weapon != nil && p.Weapon.Code == mapload.CodeOf(item) && p.Weapon.Name != "" {
 		out.NameCode, out.Name = item.Code, []byte(p.Weapon.Name)
 	}
 	return out

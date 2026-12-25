@@ -185,8 +185,9 @@ type Piece struct {
 	// Code is the item's appearance word at +0x40. ITEM-APPEAR-023 reads it
 	// as `(material << 12) | (slot << 8) | (shape << 5) | row`, which is
 	// field for field the sixteen-bit code this tree's own data.ItemCode
-	// composes — so this value needs no mapping to become one.
-	Code uint16
+	// composes — so this value needs no mapping to become one. Own is the
+	// number of a mod's own material, whose word names the base pair.
+	Code, Own uint16
 
 	// Row is the head's +0x0c definition row index, and Stack the count at
 	// +0x42. Row is the same five bits Code's low field carries, kept
@@ -511,6 +512,7 @@ func piece(r *Record) Piece {
 	p := Piece{
 		Class:  r.Class,
 		Code:   uint16(r.value("F40")),
+		Own:    uint16(r.value("F40") >> 16),
 		Row:    uint8(r.value("T0C")),
 		Stack:  uint16(r.value("F42")),
 		Kind:   uint8(r.value("F44")),

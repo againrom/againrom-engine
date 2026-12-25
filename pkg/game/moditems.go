@@ -137,7 +137,7 @@ func resolveOriginalItem(r mod.ItemRow, class *itemClass, t *mapload.Table, what
 		}
 	}
 	best := 0
-	for i := 0; i < t.Materials.Len(); i++ {
+	for i := 0; i < t.Materials.Len() && i < data.ShopMaterials; i++ {
 		if n := t.Materials.EntryName(i); len(n) > best && strings.HasPrefix(rest, n+" ") {
 			material, best = i, len(n)
 		}

@@ -13,7 +13,7 @@ func SourceConstructedItem(item sim.ItemInstance, t *Table) sim.ItemInstance {
 	if item.WeightPresent || item.SourceEquipment.Class != 0 || t == nil {
 		return item
 	}
-	c := data.ItemCode(item.Code)
+	c := CodeOf(item)
 	// Source producers must not use the native partial-table identity factor.
 	if t.Shapes == nil || t.Materials == nil || c.C() >= t.Shapes.Len() || c.A() >= t.Materials.Len() ||
 		len(t.Shapes.EntryDoubles(c.C())) < 9 || len(t.Materials.EntryDoubles(c.A())) < 9 {

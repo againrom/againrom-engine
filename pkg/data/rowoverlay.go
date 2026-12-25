@@ -1,6 +1,9 @@
 package data
 
-import "slices"
+import (
+	"maps"
+	"slices"
+)
 
 // OverlayRow is one row of a RowOverlay: a row the base collection does not
 // hold, or a replacement for one it does.
@@ -17,7 +20,13 @@ type OverlayRow struct {
 	Doubles []float64
 	// Pairs are the numbers a mod states for single pairs of the row.
 	Pairs map[PairKey]PairNumbers
+	// Own are the pairs of the mods' own materials the row takes, by shape and
+	// in the order of the table.
+	Own [CodeShapes][]int
 }
+
+// CodeShapes is how many tiers an item code can name.
+const CodeShapes = 8
 
 // RowOverlay is a Collection that answers rows of a base collection except
 // where an overlay row stands in. An overlay row past the end of the base
@@ -30,6 +39,10 @@ type RowOverlay struct {
 	base Collection
 	rows map[int]OverlayRow
 	n    int
+	// past are the rows laid past the end of the lowest base, in order. A
+	// mod's own materials lie far apart (OwnMaterial), so the walks of a table
+	// step over the gaps by it.
+	past []int
 }
 
 // NewRowOverlay lays rows over base. A negative index is ignored, and so is
@@ -40,16 +53,47 @@ func NewRowOverlay(base Collection, rows map[int]OverlayRow) *RowOverlay {
 	if base != nil {
 		o.n = base.Len()
 	}
+	dense := denseLen(base)
+	if under, ok := base.(*RowOverlay); ok {
+		o.past = slices.Clone(under.past)
+	}
 	for i, r := range rows {
 		if i < 0 || i == 0 && (o.n == 0 || base.EntryName(0) == "") {
 			continue
 		}
-		o.rows[i] = OverlayRow{Name: r.Name, Params: append([]int32(nil), r.Params...), Strings: slices.Clone(r.Strings), Raw: append([]byte(nil), r.Raw...), Doubles: slices.Clone(r.Doubles), Pairs: r.Pairs}
+		o.rows[i] = OverlayRow{Name: r.Name, Params: append([]int32(nil), r.Params...), Strings: slices.Clone(r.Strings), Raw: append([]byte(nil), r.Raw...), Doubles: slices.Clone(r.Doubles), Pairs: r.Pairs, Own: r.Own}
 		if i+1 > o.n {
 			o.n = i + 1
 		}
+		if i >= dense && !slices.Contains(o.past, i) {
+			o.past = append(o.past, i)
+		}
 	}
+	slices.Sort(o.past)
 	return o
+}
+
+// denseLen is the length of the collection under every overlay of c.
+func denseLen(c Collection) int {
+	if o, ok := c.(*RowOverlay); ok {
+		return denseLen(o.base)
+	}
+	if c == nil {
+		return 0
+	}
+	return c.Len()
+}
+
+// scalePlaces are the places a tier or material table has entries at: how many
+// stand from 0 on, and those past them.
+func scalePlaces(t ScaleTable) (dense int, past []int) {
+	if o, ok := t.(*RowOverlay); ok {
+		return denseLen(o), o.past
+	}
+	if t == nil {
+		return 0, nil
+	}
+	return t.Len(), nil
 }
 
 // WithPairPrice is c where the pair of row costs price: one overlay over c's
@@ -66,7 +110,9 @@ func WithPairPrice(c Collection, row int, pair PairKey, price int32) Collection 
 			r = own
 		}
 	}
-	r.Pairs = map[PairKey]PairNumbers{}
+	pairs := map[PairKey]PairNumbers{}
+	maps.Copy(pairs, r.Pairs)
+	r.Pairs = pairs
 	for shape := range ShopShapes {
 		for material := range ShopMaterials {
 			if n := PairOf(c, row, shape, material); !n.Empty() {
@@ -74,7 +120,7 @@ func WithPairPrice(c Collection, row int, pair PairKey, price int32) Collection 
 			}
 		}
 	}
-	n := r.Pairs[pair]
+	n := PairOf(c, row, pair.Shape, pair.Material)
 	n.Price = &price
 	r.Pairs[pair], rows[row] = n, r
 	return NewRowOverlay(base, rows)
@@ -178,6 +224,39 @@ func WithFactors(t ScaleTable, set map[int]map[int]float64) (ScaleTable, bool) {
 		rows[i] = OverlayRow{Name: base.EntryName(i), Params: base.EntryParams(i), Doubles: d}
 	}
 	return NewRowOverlay(base, rows), true
+}
+
+// OwnMaterialEntry is a material a mod adds: its number, the shipped material
+// it starts from and the key item names spell it by.
+type OwnMaterialEntry struct {
+	Number, Base int
+	Key          string
+}
+
+// WithOwnMaterials is the materials t with the entries of own past the shipped
+// ones, each with the factors its base has in the install. False for a table no
+// row can be laid over.
+func WithOwnMaterials(t ScaleTable, own []OwnMaterialEntry) (ScaleTable, bool) {
+	base, ok := t.(Collection)
+	if !ok {
+		return t, false
+	}
+	rows := map[int]OverlayRow{}
+	for _, m := range own {
+		rows[OwnMaterial(m.Number, m.Base)] = OverlayRow{Name: m.Key, Params: base.EntryParams(m.Base), Doubles: slices.Clone(InstallScale(t).EntryDoubles(m.Base))}
+	}
+	return NewRowOverlay(base, rows), true
+}
+
+// OwnMaterialsOf are the mods' own materials row of c takes at shape.
+func OwnMaterialsOf(c Collection, row, shape int) []int {
+	if o, ok := c.(*RowOverlay); ok && shape >= 0 && shape < CodeShapes {
+		if r, ok := o.rows[row]; ok {
+			return r.Own[shape]
+		}
+		return OwnMaterialsOf(o.base, row, shape)
+	}
+	return nil
 }
 
 // Factor is factor at of entry i of t, by the same place.

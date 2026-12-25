@@ -73,7 +73,7 @@ func seedItem(t *testing.T, s *mapInspectionEdits, key, value string) {
 				if i := d.Find(mod.ItemArmour, name); i >= 0 {
 					it = ownArmourItem(d.Rows[i], install)
 				}
-				d.Rows = append(d.Rows, x.newItemMaterial(it, name, 0, false))
+				d.Rows = append(d.Rows, newItemMaterial(x.contextBase().table, it, name, 0, false))
 			}
 			return nil
 		})

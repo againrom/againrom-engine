@@ -750,8 +750,8 @@ func (f *FrontEnd) RestoreOriginal(saved []byte) (open ui.MapOpener, town bool, 
 
 // restoreOriginal is RestoreOriginal; a non-nil guest replaces the guest
 // record the save carries, as a guest's win brings her back to the stash.
-// lost lists what a town save loaded under changed mods no longer holds and
-// the worn things the load put in a pack.
+// lost lists what a save loaded under changed mods no longer holds and the
+// worn things the load put in a pack.
 func (f *FrontEnd) restoreOriginal(saved []byte, guest *guestMission) (open ui.MapOpener, town bool, lost []ui.ModMismatchRow, err error) {
 	src, err := f.originalSourceOf(saved)
 	if err != nil {
@@ -1070,7 +1070,7 @@ func (f *FrontEnd) restoreOriginalMission(src *originalSource, in originalInstal
 	if candidate.activate == nil {
 		return nil, false, nil, fmt.Errorf("prepared original mission has no live-driver commit")
 	}
-	return openPrepared(candidate.prepared, func() { f.installCandidate(candidate) }), false, lost, nil
+	return openPrepared(candidate.prepared, func() { f.installCandidate(candidate) }), false, append(slices.Clone(src.mods.records), lost...), nil
 }
 
 // OriginalSaveLabel is the row the LOAD GAME window shows for one such file.

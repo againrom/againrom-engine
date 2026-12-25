@@ -31,13 +31,13 @@ func lootLength(e *Editor, b []byte) int {
 // GroundSack builds one type-8 ground record in this map's head width: owner
 // 0, the cell words x and y, no gold, and one element holding item with a
 // zero second word and no type-9 link.
-func (e *Editor) GroundSack(x, y uint32, item uint16) []byte {
+func (e *Editor) GroundSack(x, y, item uint32) []byte {
 	head := e.lootHead()
 	rec := make([]byte, head+alm.LootElementSize)
 	binary.LittleEndian.PutUint32(rec[alm.LootCount:], 1)
 	binary.LittleEndian.PutUint32(rec[alm.LootX:], x)
 	binary.LittleEndian.PutUint32(rec[alm.LootY:], y)
-	binary.LittleEndian.PutUint16(rec[head:], item)
+	binary.LittleEndian.PutUint32(rec[head:], item)
 	return rec
 }
 
@@ -80,7 +80,7 @@ func lootFields(owned map[bool]sackWords) func(*Editor, []byte) []Field {
 			out = append(out, words.head)
 		}
 		item := func(key, label string, offset int) Field {
-			return Field{Key: key, Label: label, Offset: offset, Width: 2, Min: 0, Max: math.MaxUint16, Check: CheckItemCode,
+			return Field{Key: key, Label: label, Offset: offset, Width: 4, Min: 0, Max: math.MaxUint32, Check: CheckItemCode,
 				Element: alm.LootElementSize, Counter: alm.LootCount}
 		}
 		n := (len(rec) - head) / alm.LootElementSize
@@ -120,7 +120,7 @@ func lootCardFields(e *Editor, rec []byte) []Field {
 		base := head + k*alm.LootElementSize
 		out = append(out,
 			Field{Key: fmt.Sprintf("item%d", k+1), Label: "editor.plain.item",
-				Offset: base + alm.LootElementCode, Width: 2, Min: 0, Max: math.MaxUint16},
+				Offset: base + alm.LootElementCode, Width: 4, Min: 0, Max: math.MaxUint32},
 			Field{Key: fmt.Sprintf("use%d", k+1), Label: "editor.plain.dispatch",
 				Offset: base + alm.LootElementField04, Width: 2, Min: 0, Max: math.MaxUint16},
 			Field{Key: fmt.Sprintf("recipe%d", k+1), Label: "editor.plain.recipe",

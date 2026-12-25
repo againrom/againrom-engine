@@ -138,18 +138,49 @@ type modMarkItem struct {
 	Row    uint8  `json:"row,omitempty"`
 	Mod    string `json:"mod,omitempty"`
 	Key    string `json:"key,omitempty"`
+	// Own, MaterialMod and Material are the number, the mod and the key of the
+	// item's own material; the item of a shipped row then has no Key.
+	Own         uint16 `json:"own,omitempty"`
+	MaterialMod string `json:"material_mod,omitempty"`
+	Material    string `json:"material,omitempty"`
+}
+
+// now is the active mods' item m names by its mods and keys (modItemByKey). A
+// material no active mod adds leaves the item of its base.
+func (m modMarkItem) now(items []mapload.ModItem) (mapload.ModItem, bool) {
+	if m.Own == 0 {
+		return modItemByKey(items, m.Mod, m.Key, m.Code)
+	}
+	c := data.ItemCode(m.Code)
+	row, made := mapload.ModItem{Code: m.Code, Row: uint8(c.D()), StandInCode: m.Code, StandInRow: uint8(c.D())}, true
+	if m.Key != "" {
+		if row, made = modItemByKey(items, m.Mod, m.Key, m.Code); !made {
+			// The row makes no item of the base pair: any other names its row.
+			of := slices.IndexFunc(items, func(i mapload.ModItem) bool { return i.Mod == m.Mod && i.Key == m.Key && i.Own == 0 })
+			if of < 0 {
+				return mapload.ModItem{}, false
+			}
+			row = items[of]
+			row.Code = data.ComposeItemCode(c.A(), c.B(), c.C(), int(row.Row)).Word()
+		}
+	}
+	own := ownNumberNow(items, m.MaterialMod, m.Material)
+	if own == 0 {
+		return row, made
+	}
+	return mapload.ModItemOf(items, data.WideCode(row.Code, own))
 }
 
 // keyed reports that every stamped item and layer names its key.
 func (m modMark) keyed() bool {
-	return !slices.ContainsFunc(m.Items, func(i modMarkItem) bool { return i.Key == "" }) &&
+	return !slices.ContainsFunc(m.Items, func(i modMarkItem) bool { return i.Key == "" && i.Own == 0 }) &&
 		!slices.ContainsFunc(m.Layers, func(l modMarkLayer) bool { return l.Key == "" })
 }
 
 // resolves is whether items hold every item and layer m names.
 func (m modMark) resolves(items []mapload.ModItem) bool {
 	for _, i := range m.Items {
-		if _, ok := modItemByKey(items, i.Mod, i.Key, i.Code); !ok {
+		if _, ok := i.now(items); !ok {
 			return false
 		}
 	}
@@ -314,6 +345,7 @@ func markDocumentForMods(doc *sav.DocumentData, set mod.Set, items []mapload.Mod
 	if err != nil {
 		return err
 	}
+	itemWordsAlone(doc)
 	mark := modMark{Format: modMarkFormat, SetDigest: set.Digest(), SetRecord: set.Record(), Domain: domain, Items: standIns, Layers: layers,
 		Globals: globalKind.mark(globals), Documents: registerKind.mark(documents), Reports: reports.mark(), Dead: slices.Clone(dead), Locations: markLocations(locations),
 		Coded: modMarkNames(items)}
@@ -361,7 +393,8 @@ func markHoldsOwnItems(doc sav.DocumentData) bool {
 		if it.Object < 0 || it.Object >= len(doc.Objects) || !savedItemClass(doc.Objects[it.Object].Class) {
 			continue
 		}
-		if code, err := savedStructureValue(&doc.Objects[it.Object], "F40"); err == nil && uint16(code) == it.Code {
+		// A pair of the game stands in for an item of a mod's own material.
+		if code, err := savedStructureValue(&doc.Objects[it.Object], "F40"); err == nil && uint16(code) == it.Code && (it.Own == 0 || it.Key != "") {
 			return true
 		}
 	}
@@ -436,6 +469,7 @@ func unmarkedRefusal(format string, active mod.Set) error {
 //   - a mark that names a mod now state-free counts that mod while it is active;
 //   - a town save whose mods changed only files, versions, settings or load order
 //     (townAdmits): items matched by mod and key, refused if its mark names none;
+//   - any save whose mods changed only the materials they add (materialsApart);
 //   - mods active and a mark of another set: refused, naming each difference.
 func applyModMark(saved []byte, ctx mapload.ModContext, skills rules.Rules) (modMarkLoad, error) {
 	active := ctx.Set.Marked()
@@ -454,7 +488,7 @@ func applyModMark(saved []byte, ctx mapload.ModContext, skills rules.Rules) (mod
 		return modMarkLoad{}, modMarkRefusal("%v", err)
 	}
 	marked, changed, err := admitModMark(mark, present, ctx, func(saw, active mod.Set, diffs []mod.Difference) bool {
-		return !active.Empty() && townAdmits(saved, saw, active, diffs)
+		return materialsApart(saw, active, diffs) || !active.Empty() && townAdmits(saved, saw, active, diffs)
 	})
 	if err != nil {
 		return modMarkLoad{}, err
@@ -498,6 +532,7 @@ func applyModMark(saved []byte, ctx mapload.ModContext, skills rules.Rules) (mod
 		return modMarkLoad{}, modMarkRefusal("%v", err)
 	}
 	if records != nil {
+
 		if err = records.rename(&doc); err != nil {
 			return modMarkLoad{}, modMarkRefusal("%v", err)
 		}
@@ -556,9 +591,8 @@ func admitModMark(mark modMark, present bool, ctx mapload.ModContext, admits fun
 }
 
 // modMarkLoad is what a save's mod mark gives its LOAD: the bytes to read and
-// the worn layers. changed is a town save admitted under mods whose files,
-// versions or settings changed; lowered and gone are what the active mods no
-// longer hold.
+// the worn layers. changed is a save admitted under mods that differ from its
+// own; lowered and gone are what the active mods no longer hold.
 type modMarkLoad struct {
 	saved   []byte
 	layers  []modMarkLayer
@@ -582,7 +616,8 @@ type modMarkLoad struct {
 	// dropped lists the campaign missions and waiting guests the campaign
 	// decode left out (pruneUndeclaredMissions, adoptChangedGuests).
 	dropped []ui.ModMismatchRow
-	// records lists the items taken out of party records (recordCodes).
+	// records lists the items taken out of party records and the materials no
+	// active mod adds (recordCodes).
 	records []ui.ModMismatchRow
 }
 
@@ -597,6 +632,37 @@ type modLoweredSkill struct {
 type modSkillDomain struct {
 	level int32
 	xp    uint32
+}
+
+// materialsApart reports sets that differ in the materials their mods add and
+// in nothing else that changes the game: a mod gone that did only that, or one
+// whose rest is the same. Their items are the base's then, so a save made in a
+// mission or in town loads.
+func materialsApart(saw, active mod.Set, diffs []mod.Difference) bool {
+	entry := func(s mod.Set, id string) mod.SetEntry {
+		if i := slices.IndexFunc(s.Mods, func(m mod.SetEntry) bool { return m.ID == id }); i >= 0 {
+			return s.Mods[i]
+		}
+		return mod.SetEntry{}
+	}
+	for _, d := range diffs {
+		was := entry(saw, d.Mod).Rest
+		switch d.Kind {
+		case mod.DifferenceMissing:
+			if was != mod.NoRest {
+				return false
+			}
+		case mod.DifferenceVersion, mod.DifferenceFiles:
+			if was == "" || entry(active, d.Mod).Rest != was {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	// Compare names no order beside another difference.
+	left := slices.DeleteFunc(slices.Clone(saw.Mods), func(m mod.SetEntry) bool { return entry(active, m.ID).ID == "" })
+	return len(diffs) != 0 && slices.EqualFunc(left, active.Mods, func(a, b mod.SetEntry) bool { return a.ID == b.ID })
 }
 
 // townAdmits reports that a save whose mods differ from the active ones
@@ -665,10 +731,6 @@ func standInModItems(doc *sav.DocumentData, items []mapload.ModItem) ([]modMarkI
 	if len(items) == 0 {
 		return nil, nil
 	}
-	byCode := make(map[uint16]mapload.ModItem, len(items))
-	for _, m := range items {
-		byCode[m.Code] = m
-	}
 	var out []modMarkItem
 	for i := range doc.Objects {
 		r := &doc.Objects[i]
@@ -679,13 +741,13 @@ func standInModItems(doc *sav.DocumentData, items []mapload.ModItem) ([]modMarkI
 		if err != nil {
 			continue
 		}
-		m, ok := byCode[uint16(code)]
+		m, ok := mapload.ModItemOf(items, data.ItemCode(code))
 		if !ok {
 			continue
 		}
 		next := *r
 		next.Values = slices.Clone(r.Values)
-		mark := modMarkItem{Object: i, Code: m.Code, Mod: m.Mod, Key: m.Key}
+		mark := modMarkItem{Object: i, Code: m.Code, Mod: m.Mod, Key: m.Key, Own: m.Own, MaterialMod: m.MaterialMod, Material: m.Material}
 		if err := savedStructureSetValue(&next, "F40", uint32(m.StandInCode)); err != nil {
 			return nil, fmt.Errorf("mod mark: object %d: %w", i, err)
 		}
@@ -705,16 +767,26 @@ func standInModItems(doc *sav.DocumentData, items []mapload.ModItem) ([]modMarkI
 	return out, nil
 }
 
+// itemWordsAlone leaves in each item record of doc the word of its code, which
+// is what a file's record holds: an own material's number stands in the mark.
+func itemWordsAlone(doc *sav.DocumentData) {
+	for i := range doc.Objects {
+		r := &doc.Objects[i]
+		at := slices.IndexFunc(r.Values, func(v sav.DocumentValueData) bool { return v.Name == "F40" })
+		if !savedItemClass(r.Class) || at < 0 || data.ItemCode(r.Values[at].Value).Own() == 0 {
+			continue
+		}
+		r.Values = slices.Clone(r.Values)
+		r.Values[at].Value = uint32(data.ItemCode(r.Values[at].Value).Word())
+	}
+}
+
 // restoreModItems puts the mod items back. Each named object must still hold
 // the stand-in the active mods give that item, so a mark that does not belong
 // to the save is refused. Under changed mods each object takes the code and
-// row its mod and key have now (modItemByKey), whatever its stand-in; an item
-// no active mod declares keeps the stand-in, and its mark is returned.
+// row its mod and key have now (modMarkItem.now), whatever its stand-in; an
+// item no active mod declares keeps the stand-in, and its mark is returned.
 func restoreModItems(doc *sav.DocumentData, marks []modMarkItem, items []mapload.ModItem, changed bool) ([]modMarkItem, error) {
-	byCode := make(map[uint16]mapload.ModItem, len(items))
-	for _, m := range items {
-		byCode[m.Code] = m
-	}
 	seen := map[int]bool{}
 	var gone []modMarkItem
 	for _, mark := range marks {
@@ -723,10 +795,10 @@ func restoreModItems(doc *sav.DocumentData, marks []modMarkItem, items []mapload
 			return nil, fmt.Errorf("the mod mark names item object %d, which the save does not have once", idx)
 		}
 		seen[idx] = true
-		m, ok := byCode[mark.Code]
+		m, ok := mapload.ModItemOf(items, data.WideCode(mark.Code, mark.Own))
 		row := mark.Row
 		if changed {
-			m, ok = modItemByKey(items, mark.Mod, mark.Key, mark.Code)
+			m, ok = mark.now(items)
 			row = m.Row
 		} else if !ok {
 			return nil, fmt.Errorf("the mod mark names item code %#04x, which no active mod adds", mark.Code)
@@ -742,7 +814,7 @@ func restoreModItems(doc *sav.DocumentData, marks []modMarkItem, items []mapload
 		}
 		next := *r
 		next.Values = slices.Clone(r.Values)
-		if err := savedStructureSetValue(&next, "F40", uint32(m.Code)); err != nil {
+		if err := savedStructureSetValue(&next, "F40", uint32(m.ItemCode())); err != nil {
 			return nil, err
 		}
 		if equipmentRecordClass(r.Class) {

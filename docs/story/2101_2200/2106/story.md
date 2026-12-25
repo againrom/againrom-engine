@@ -21,10 +21,10 @@ Without such a change every number stays what it was.
 2. A factor is a number of 0 or more, with or without a fraction. Counting stops at 2147483647.
 3. Every reader of an item's number sees the changed factor: price, weight, damage, to-hit, defence, absorption, mana.
 4. A pair's own number stands. A changed or added row is counted from the install's factors, then scaled by the mod's.
-5. An item past weight 30000, mana 30000 or a fire or water damage of 255 is refused at the factor's line.
+5. An item of a row's own pairs past weight 30000, mana 30000 or a fire or water damage of 255 is refused at the factor.
 6. Two mods on one factor of one entry follow `load-after`, else the launch is refused with both names.
 7. A name the open game lacks is refused in words with the names it has.
-8. The second game's shop cell shows the counted price of an item whose tier or material has a changed price.
+8. The second game's shop cell shows the counted price of an item whose row, tier or material has a changed price.
 9. The Items page shows the game's own factor in an empty field. Undo and save are those of the page.
 
 ## Code
@@ -55,4 +55,4 @@ Release tests at the release: none.
 
 ## Open debt
 
-- The second game's shop cell still shows the install's price of a row a `[[change]]` prices; it waits for a hotfix.
+- none

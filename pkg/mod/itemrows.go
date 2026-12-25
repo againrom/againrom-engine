@@ -362,12 +362,16 @@ func weaponParamIndex(key string) int {
 // itemText is the shown name a text key gives, refused when the key is absent
 // or its text is not 1 to maxItemNameRunes characters.
 func itemText(file string, line int, key string, text func(string) (string, bool), lang string) (string, error) {
+	return itemTextUpTo(file, line, key, text, lang, maxItemNameRunes)
+}
+
+func itemTextUpTo(file string, line int, key string, text func(string) (string, bool), lang string, most int) (string, error) {
 	name, ok := text(key)
 	if !ok {
 		return "", badAt(file, line, "textabsent", "text key %q is not in %s (nor in %s)", key, StringsFile(lang), StringsFile(locale.Fallback))
 	}
-	if n := utf8.RuneCountInString(name); n == 0 || n > maxItemNameRunes {
-		return "", badAt(file, line, "item.namelength", "the text of %q has %d characters; an item name has 1 to %d", key, n, maxItemNameRunes)
+	if n := utf8.RuneCountInString(name); n == 0 || n > most {
+		return "", badAt(file, line, "item.namelength", "the text of %q has %d characters; an item name has 1 to %d", key, n, most)
 	}
 	return name, nil
 }

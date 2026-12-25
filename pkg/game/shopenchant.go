@@ -78,7 +78,7 @@ func shopEnchant(c data.ShopCandidate, ceiling int32, t *mapload.Table, r shopDr
 		return ShopItem{}, false
 	}
 	price := int32(shopstock.EffectsPrice(int64(c.Price), effects, class, rules.Effects, rules.Spells, shopstock.FirstItemPrice))
-	item := sim.ItemInstance{Code: uint16(c.Code), Kind: c.ItemKind, Price: price, Effects: effects}
+	item := sim.ItemInstance{Code: c.Code.Word(), Own: c.Code.Own(), Kind: c.ItemKind, Price: price, Effects: effects}
 	item.LoadedWord = item.LoadedWord.WithCapacity(uint16(left)).Settled(uint16(c.MagCap))
 	return shopItemFromInstance(item, 1), true
 }

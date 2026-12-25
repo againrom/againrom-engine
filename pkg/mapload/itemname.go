@@ -77,9 +77,9 @@ func ShippedItemName(t *Table, code data.ItemCode) (string, bool) {
 
 // ShippedItemCode is the lowest nonzero code whose shipped name is name.
 func ShippedItemCode(t *Table, name string) (data.ItemCode, bool) {
-	for code := 1; code <= 65535; code++ {
-		if display, ok := ShippedItemName(t, data.ItemCode(code)); ok && display == name {
-			return data.ItemCode(code), true
+	for _, code := range ShippedItemCodes(t) {
+		if code != 0 && t.Names[code] == name {
+			return code, true
 		}
 	}
 	return 0, false

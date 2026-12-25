@@ -350,7 +350,7 @@ func (s *inspectionScript) parameter(r *ui.InspectionRecord, role string, tag, i
 		}
 		label, targets = fmt.Sprintf("Unit ID %d", id), s.units[id]
 	case 8:
-		s.line(r, fmt.Sprintf("Item offset %d / code %#04x; no map anchor", id, uint16(id+0x0e18)), role)
+		s.line(r, fmt.Sprintf("Item offset %d / code %#04x; no map anchor", id, uint32(mapload.ScriptItemCode(uint32(id)))), role)
 		return
 	case 9:
 		label, targets = fmt.Sprintf("Structure ID %d", id), s.structures[id]

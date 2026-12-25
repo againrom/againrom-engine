@@ -561,7 +561,7 @@ func (s *mapInspectionEdits) gearItemChoices() ([]ui.InspectionChoice, map[strin
 // item into its cell.
 func (s *mapInspectionEdits) itemGearName(code int64) (string, bool) {
 	x := s.inspector
-	if x.table == nil || code <= 0 || code > 65535 {
+	if x.table == nil || !x.itemCodeBound(code) {
 		return "", false
 	}
 	for _, kind := range []string{"weapon", "shield", "armour"} {
@@ -585,7 +585,7 @@ func (s *mapInspectionEdits) itemGearName(code int64) (string, bool) {
 // install's shipped name in its own code page becomes UTF-8.
 func (s *mapInspectionEdits) itemGearDisplay(code int64) (string, bool) {
 	x := s.inspector
-	if x.table == nil || code <= 0 || code > 65535 {
+	if x.table == nil || !x.itemCodeBound(code) {
 		return "", false
 	}
 	raw := x.fontUTF8(mapload.ItemDisplayName(x.table, mapload.ItemSubject{Code: data.ItemCode(code), Form: mapload.ItemNameEditorList}))

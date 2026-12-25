@@ -193,7 +193,7 @@ const HeroArmourSlot = 8
 func HeroArmourFacts(e Equipment) (material int, armoured bool) {
 	code, _ := e.Code(HeroArmourSlot)
 	armoured, _ = e.Occupied(HeroArmourSlot)
-	return code.A(), armoured
+	return BaseMaterial(code.A()), armoured
 }
 
 // HeroBodyBase is the extensionless archive address of a body's art: the unit

@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"slices"
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/databin"
@@ -368,7 +369,7 @@ func assembleParty(in partyInputs) []mapload.PartyMember {
 	for i, item := range carriedStates {
 		carried = append(carried, item.Code)
 		if len(item.Effects) == 0 {
-			item = mapload.ItemInstanceFromCode(item.Code, in.Table)
+			item = mapload.MakeItem(mapload.CodeOf(item), in.Table)
 		}
 		carriedItems[i] = item
 	}
@@ -403,10 +404,22 @@ func assembleParty(in partyInputs) []mapload.PartyMember {
 		// stays code-only: the spawn adds its spell from the weapon.
 		for i := range wornItems {
 			if wornItems[i].Code != 0 && i != 0 {
-				wornItems[i] = mapload.ItemInstanceFromCode(wornItems[i].Code, in.Table)
+				wornItems[i] = mapload.MakeItem(mapload.CodeOf(wornItems[i]), in.Table)
 			}
 		}
 		out[0].WornItems = wornItems
+	} else if slices.ContainsFunc(wornItems[:], func(i sim.ItemInstance) bool { return i.Own != 0 }) {
+		// A bare code cannot hold a mod's own material, so the worn items do;
+		// the weapon keeps the spell the code-only one casts.
+		items := mapload.MemberItemEquipment(out[0], in.Table)
+		for i, item := range wornItems {
+			if item.Own != 0 {
+				item.Effects = items[i].Effects
+				item.Price = mapload.RepriceItemInstance(item, in.Table)
+				items[i] = item
+			}
+		}
+		out[0].WornItems = items
 	}
 	look := heroAppearance(nil, 0, out[0], in.List, heroCreated)
 	out[0].Class, out[0].Body, out[0].BodyDir = look.Class, string(look.Body), look.Dir

@@ -373,6 +373,7 @@ func campaignScriptRefsWith(m *alm.Map, table *mapload.Table, party []mapload.Pa
 		placed = append(placed, heroScanActor{ID: sim.EntityID(p.Record), Traits: p.Traits})
 	}
 	refs := campaignScriptPartyRefs(m, table, party, func(i int) sim.EntityID { return mapload.PartyEntity(m, i) }, placed)
+	refs.OwnItems = mapload.OwnScriptItems(m, table)
 	if source == nil {
 		refs.Units, refs.Structures = mapload.ScriptUnits(m, party), mapload.ScriptStructures(m)
 		return refs

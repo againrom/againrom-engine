@@ -245,14 +245,13 @@ func (mw *mapWorld) unitFigure(id sim.EntityID) *image.RGBA {
 // zero value for an entity the world no longer holds — currentEquipment's own
 // reading (world.go), for an id that is not the inventory subject's.
 func (mw *mapWorld) equipmentOf(id sim.EntityID) data.Equipment {
-	slots, ok := mw.world.Equipped(id)
+	worn, ok := mw.world.EquippedItems(id)
 	if !ok {
 		return data.Equipment{}
 	}
-	eq := equipmentFromSlots(slots)
+	eq := mapload.EquipmentOf(worn)
 	if mw.mission == nil {
 		return eq
 	}
-	worn, _ := mw.world.EquippedItems(id)
 	return mapload.WithFaces(eq, worn, mw.mission.table)
 }

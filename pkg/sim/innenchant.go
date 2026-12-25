@@ -11,7 +11,7 @@ import (
 // effect row of a tag, whose weight C is element 0 and whose maximum M
 // element 2.
 type InnEnchantData struct {
-	Capacity func(code uint16) int32
+	Capacity func(item ItemInstance) int32
 	Row      func(tag uint8) (weight, maximum int32, ok bool)
 }
 
@@ -50,7 +50,7 @@ func (w *World) innEnchantCopy(hero int, reward int64, privilege byte) (ItemInst
 		}
 		// The English build reads the piece's own word; the Russian one
 		// counts it anew into the piece and lowers the copy's.
-		fresh := data.Capacity(worn.Code)
+		fresh := data.Capacity(worn)
 		level := int64(fresh)
 		if own, held := worn.LoadedWord.Capacity(); held && w.build.InnEnchantOvershoot {
 			level = int64(int16(own))

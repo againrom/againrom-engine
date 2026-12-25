@@ -126,7 +126,7 @@ func ResolveShield(name string, shapes, materials ScaleTable, shields Collection
 
 	shape, _, rest := takePrefix(rest, shapes)
 	material, materialName, rest := materialPrefix(rest, materials)
-	rest = impliedShapePrefix(materialName, rest)
+	rest = impliedRowName(material, materialName, rest, materials, shields)
 
 	if i := strings.Index(rest, " Shield"); i > 0 {
 		rest = rest[:i]
@@ -228,7 +228,7 @@ func ResolveArmor(name string, shapes, materials ScaleTable, armors Collection) 
 
 	shape, _, rest := takePrefix(rest, shapes)
 	material, materialName, rest := materialPrefix(rest, materials)
-	rest = impliedShapePrefix(materialName, rest)
+	rest = impliedRowName(material, materialName, rest, materials, armors)
 
 	row := findByName(armors, rest)
 	if row == NotFound {

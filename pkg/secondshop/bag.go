@@ -3,6 +3,7 @@ package secondshop
 import (
 	"slices"
 
+	"againrom/pkg/data"
 	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
 )
@@ -93,13 +94,13 @@ func unit(it Item, part int, kind uint8) (sim.ItemInstance, bool) {
 	out := sim.ItemInstance{Price: it.Price, Kind: kind, LoadedWord: it.LoadedWord}
 	switch it.Table {
 	case Armor, Shield, Weapon:
-		if part < partWeapon || part >= partMagic || it.Row < 0 || it.Row > 0x1f || it.Class < 0 || it.Class > 7 || it.Material < 0 || it.Material > 0xf {
+		if part < partWeapon || part >= partMagic || it.Row < 0 || it.Row > 0x1f || it.Class < 0 || it.Class > 7 || it.Material < 0 || it.Material > data.OwnMaterial(data.MaxOwnMaterial, 0xf) {
 			return sim.ItemInstance{}, false
 		}
 		if !enchantForm(it.Effects) {
 			return sim.ItemInstance{}, false
 		}
-		out.Code = itemID(it.Material, part, it.Class, it.Row)
+		out.Code, out.Own = itemID(it.Material, part, it.Class, it.Row), data.OwnNumber(it.Material)
 		out.Effects = slices.Clone(it.Effects)
 	case Magic:
 		if it.Row < 0 || it.Row >= bookRow {
@@ -157,6 +158,9 @@ func validBagType(table Kind, kind uint8) bool {
 func itemOf(in sim.ItemInstance) (Item, bool) {
 	it, ok := idItem(in.Code)
 	if !ok || it.Table != Magic {
+		if in.Own != 0 {
+			it.Material = data.OwnMaterial(int(in.Own), it.Material)
+		}
 		return it, ok
 	}
 	at := slices.IndexFunc(in.Effects, func(e sim.ItemEffect) bool { return e.Kind == tagTeach && e.Mode == 0 })
@@ -283,7 +287,7 @@ func magicPayloadKind(in sim.ItemInstance) uint8 {
 // reads no install table.
 func MissionUnit(u sim.ItemInstance, decode func(code uint16) sim.ItemInstance) sim.ItemInstance {
 	out := decode(u.Code)
-	out.Code, out.Price, out.LoadedWord = u.Code, u.Price, u.LoadedWord
+	out.Code, out.Own, out.Price, out.LoadedWord = u.Code, u.Own, u.Price, u.LoadedWord
 	out = out.WithInnMarked(u.InnMarked())
 	if len(u.Effects) != 0 {
 		out.Effects = slices.Clone(u.Effects)

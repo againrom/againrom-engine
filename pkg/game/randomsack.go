@@ -31,7 +31,7 @@ func firstRandomItems(t *mapload.Table) sim.DeathItemDraw {
 // rows, or a piece of equipment without the staffs, which have no spell here.
 func firstSackPick(t *mapload.Table, class shopstock.SackClass, intn func(int) int) func() (sim.ItemInstance, int32) {
 	made := func(code data.ItemCode) (sim.ItemInstance, int32) {
-		item := mapload.ItemInstanceFromCode(uint16(code), t)
+		item := mapload.MakeItem(code, t)
 		return item, item.Price
 	}
 	if class == shopstock.SackMagic {

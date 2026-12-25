@@ -25,7 +25,7 @@ func CheatItem(name string, t *Table) (sim.ItemInstance, bool) {
 	}
 	if code, ok := ShippedItemCode(t, t.installText(name)); ok {
 		if _, face := t.Mods.Things.Faced(code); !face {
-			return SourceConstructedItem(ItemInstanceFromCode(uint16(code), t), t), true
+			return SourceConstructedItem(MakeItem(code, t), t), true
 		}
 	}
 	if _, _, rejected, err := ParseItemCell(name, t); err != nil || rejected != 0 {

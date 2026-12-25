@@ -509,7 +509,7 @@ func npcFaceList(t *mapload.Table, whole bool) map[int32]data.NPCFace {
 	out := map[int32]data.NPCFace{}
 	if t.Humans != nil {
 		out = data.HumanSpeakerFaces(t.Humans, files.heroSpeaker, companions, func(row int) data.Equipment {
-			return equipmentFromSlots(mapload.RowOutfit(row, t))
+			return mapload.RowOutfit(row, t)
 		})
 	}
 	for k, v := range faces {

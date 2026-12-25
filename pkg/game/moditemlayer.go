@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -37,6 +38,9 @@ type itemRecord struct {
 	// pairs are the [[material]] records that allow a pair, for its picture
 	// and its shown name.
 	pairs map[itemPair]mod.ItemRow
+	// said is what a [[material]] record says of each pair of a mod's own
+	// material, which no mask holds.
+	said map[itemPair]bool
 	// by is the last record of a mod that changed the masks or the damage of
 	// a shipped weapon row; its zero value marks a row no mod touched there.
 	by mod.Source
@@ -311,9 +315,9 @@ func itemMaterialPatch(m mod.ItemRow, classes []*itemClass, t *mapload.Table, ow
 	if shape < 0 {
 		return mod.Patch[string, itemRecord]{}, bad(m.Line, "tier %q is not one of %s", m.Tier, scaleNames(t.Shapes, data.ShopShapes))
 	}
-	material := scaleIndex(t.Materials, m.Material, data.ShopMaterials)
+	material := materialPlace(t.Materials, m.Material)
 	if material < 0 {
-		return mod.Patch[string, itemRecord]{}, bad(m.Line, "material %q is not one of %s", m.Material, scaleNames(t.Materials, data.ShopMaterials))
+		return mod.Patch[string, itemRecord]{}, bad(m.Line, "material %q is not one of %s", m.Material, materialNames(t.Materials))
 	}
 	if added && kind == mod.ItemArmour && shape == data.ModItemShape && material == data.ModItemMaterial {
 		return mod.Patch[string, itemRecord]{}, bad(m.Line, "tier %q material %q of %q is the item the row itself makes; a [[change]] with off switches it", m.Tier, m.Material, m.Item)
@@ -322,7 +326,16 @@ func itemMaterialPatch(m mod.ItemRow, classes []*itemClass, t *mapload.Table, ow
 	return mod.Patch[string, itemRecord]{Source: mod.Source{Mod: m.Mod, File: m.File, Line: m.Line}, Key: key,
 		Fields: []mod.PatchField{{Name: t.Shapes.EntryName(shape) + " " + t.Materials.EntryName(material), Line: m.AllowLine}},
 		Apply: func(rec *itemRecord) {
-			bit := uint16(1) << uint(material)
+			var bit uint16
+			if material < data.ShopMaterials {
+				bit = 1 << uint(material)
+			} else {
+				rec.said = maps.Clone(rec.said)
+				if rec.said == nil {
+					rec.said = map[itemPair]bool{}
+				}
+				rec.said[pair] = m.Allow
+			}
 			pairs := make(map[itemPair]mod.ItemRow, len(rec.pairs)+1)
 			for k, v := range rec.pairs {
 				pairs[k] = v
@@ -380,15 +393,24 @@ func pairNumberTable(pairs map[itemPair]mod.ItemRow) map[data.PairKey]data.PairN
 	return out
 }
 
-// shopless is pairs with every pair of the row kept out of the shops.
-func shopless(pairs map[data.PairKey]data.PairNumbers) map[data.PairKey]data.PairNumbers {
+// shopless is pairs with every pair of the row, those of the mods' own
+// materials among them, kept out of the shops.
+func shopless(pairs map[data.PairKey]data.PairNumbers, own [data.CodeShapes][]int) map[data.PairKey]data.PairNumbers {
 	out := make(map[data.PairKey]data.PairNumbers, data.ShopShapes*data.ShopMaterials)
+	keep := func(shape, material int) {
+		k := data.PairKey{Shape: shape, Material: material}
+		n := pairs[k]
+		n.NoShop = true
+		out[k] = n
+	}
 	for shape := range data.ShopShapes {
 		for material := range data.ShopMaterials {
-			k := data.PairKey{Shape: shape, Material: material}
-			n := pairs[k]
-			n.NoShop = true
-			out[k] = n
+			keep(shape, material)
+		}
+	}
+	for shape, materials := range own {
+		for _, material := range materials {
+			keep(shape, material)
 		}
 	}
 	return out
@@ -422,12 +444,15 @@ func checkWeaponDamage(modID, file string, line int, row string, set []mod.Weapo
 	if lo > hi {
 		return itemFileError(modID, file, line, "%s: damage-min is %d and damage-max is %d; damage-min must not exceed damage-max", row, lo, hi)
 	}
+	// The row is judged by the install's factors; what a mod's own factor does
+	// to it is refused at the factor (settleFactors).
+	install := &mapload.Table{Shapes: data.InstallScale(t.Shapes), Materials: data.InstallScale(t.Materials)}
 	for shape := 0; shape < data.ShopShapes && shape < t.Shapes.Len(); shape++ {
 		for material := 0; material < data.ShopMaterials && material < t.Materials.Len(); material++ {
 			if masks[shape]&(1<<uint(material)) == 0 {
 				continue
 			}
-			if base, spread, fits := byteDamage(params, t, shape, material); !fits {
+			if base, spread, fits := byteDamage(params, install, shape, material); !fits {
 				return itemFileError(modID, file, line, "%s: damage-min %d and damage-max %d scale to base %d and spread %d at tier %q material %q; both must stay within 0..255",
 					row, lo, hi, base, spread, t.Shapes.EntryName(shape), t.Materials.EntryName(material))
 			}
@@ -449,8 +474,9 @@ func byteDamage(params []int32, t *mapload.Table, shape, material int) (base, sp
 
 // pairPicture is the inventory picture of one pair a mod allows: the sprite
 // the mod gives, else the install's icon of the code itself, else the
-// install's icon of from, the same pair of the shipped row an added weapon
-// row copies. A pair with none of them is refused at src. Sheets are the
+// first icon of from: the same pair of the shipped row an added weapon row
+// copies, or the pairs an own material borrows from. A pair with none of them
+// is refused at src. Sheets are the
 // pairs whose figure sheets the pair is worn with (HERO-APPEAR-051), on each
 // figure the first the install holds one of: the copied pair of an added
 // weapon row, and the shipped pairs of the row of a pair a mod adds to it.
@@ -459,7 +485,7 @@ type pairPicture struct {
 	what   string
 	code   data.ItemCode
 	icon   []byte
-	from   data.ItemCode
+	from   []data.ItemCode
 	sheets []data.ItemCode
 	// doll is the pair's own figure layer on each figure of mod.DollFigures,
 	// in the game's sheet format; nil keeps the borrowed layer there.
@@ -503,8 +529,8 @@ func pairPicturesOf(rec itemRecord, bits [data.ShopShapes]uint16, t *mapload.Tab
 				what: fmt.Sprintf("%s row %q tier %q material %q", rec.class.name, rowName(rec), t.Shapes.EntryName(shape), t.Materials.EntryName(material))}
 			if rec.adds(mod.ItemWeapon) {
 				p.src = mod.Source{Mod: rec.added.Mod, File: rec.added.File, Line: rec.added.Line}
-				p.from = data.ComposeItemCode(material, rec.class.shop(rec.params), shape, rec.baseRow)
-				p.sheets = []data.ItemCode{p.from}
+				p.from = []data.ItemCode{data.ComposeItemCode(material, rec.class.shop(rec.params), shape, rec.baseRow)}
+				p.sheets = p.from
 			} else if newBit {
 				p.sheets = siblings
 			}
@@ -625,6 +651,7 @@ func servePairPictures(files *modFiles, pictures []pairPicture) error {
 				}
 			}
 		}
+		from := slices.IndexFunc(p.from, func(c data.ItemCode) bool { return installHas(fs, graphicsPrefix+data.ItemIconPath(c)) })
 		switch {
 		case p.icon != nil:
 			if err := files.serveBytes(p.src.Mod, p.src.File, icon, p.icon); err != nil {
@@ -633,8 +660,8 @@ func servePairPictures(files *modFiles, pictures []pairPicture) error {
 			continue
 		case installHas(fs, icon):
 			continue
-		case p.from != 0 && installHas(fs, graphicsPrefix+data.ItemIconPath(p.from)):
-			from := graphicsPrefix + data.ItemIconPath(p.from)
+		case from >= 0:
+			from := graphicsPrefix + data.ItemIconPath(p.from[from])
 			if err := files.serve(modFileEntry{mod: p.src.Mod, file: p.src.File, address: icon,
 				read: func() ([]byte, error) { return fs.ReadFile(from) }}); err != nil {
 				return err
@@ -661,20 +688,20 @@ func scaleNames(s data.ScaleTable, n int) string {
 	return strings.Join(names, ", ")
 }
 
-// setModItems builds the item tables the mods declare. The mods' item records
-// merge through mod.Merge over layer 0, the shipped armour, shield and weapon
-// rows with their material masks; each merged row a mod named is then
-// written.
-// A changed shipped row is an overlay row with its numbers and, when a mask
-// bit changed, its masks. Each added item and each added weapon row takes the
-// lowest free row of its table, in load order. Names go into the item-name
-// table, pictures into the file system the game reads pictures from, and the
-// save writer and the shop learn the added codes through the table's mod
-// context. Each document register the table's mods declare adds its folder: a
-// treasure row of price 0 named by the register, with the register's icon or
-// the stock documents icon.
-func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
+// setModItems builds the item tables the mods declare. Their item records merge
+// through mod.Merge over layer 0, the shipped rows with their material masks,
+// and each row a mod named is written: a shipped one as an overlay row, an
+// added one in the lowest free row of its table, in load order. Names go into
+// the item-name table, pictures into the file system the game reads pictures
+// from; the save writer and the shop learn the added codes through the table's
+// mod context. Each document register adds its folder: a treasure row of price
+// 0 named by the register, with its icon or the stock one.
+//
+// materials are the ones the mods add: each row takes them where it takes their
+// base, and their pairs are named and pictured last (ownMaterialPairs).
+func (f *FrontEnd) setModItems(items mod.ItemData, materials ...mod.FactorRow) ([]mod.Override, error) {
 	t := f.Table
+	own := addedMaterials(materials, t, 0)
 	docs := t.Mods.Documents
 	armors := &itemClass{name: "armour", base: t.Armors, shop: data.ArmorShopClass, rows: map[int]data.OverlayRow{}, next: t.Armors.Len()}
 	shields := &itemClass{name: "shield", base: t.Shields, shop: data.ShieldShopClass, rows: map[int]data.OverlayRow{}, next: t.Shields.Len()}
@@ -690,7 +717,8 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 		return nil, err
 	}
 
-	var added []mapload.ModItem
+	added := ownMaterialItems(own)
+	allowed := map[*itemClass]map[int]map[itemPair]mod.ItemRow{armors: {}, shields: {}, weapons: {}}
 	var addedRows []mod.ItemRow
 	var addedCodes []data.ItemCode
 	names := make(data.ItemNames, len(t.Names)+len(items.Rows))
@@ -726,6 +754,9 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 	for _, rec := range l.Records {
 		if _, named := l.Named[rec.key]; !named {
 			continue
+		}
+		if r := rec.added; r != nil && r.Kind != mod.ItemTreasure && slices.ContainsFunc(own, func(m ownMaterial) bool { return m.row.Added == r.Key }) {
+			return nil, itemFileError(r.Mod, r.File, r.Line, "key %q is the key of a material a mod adds; an item name could mean either", r.Key)
 		}
 		switch {
 		case rec.adds(mod.ItemArmour):
@@ -783,7 +814,18 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 			// Each pair the mod's material records allow is an item of the
 			// row: its masks let shops roll it, it is worn as the row's item
 			// is, and a save holds the row's stand-in for it.
-			class.rows[row] = data.OverlayRow{Name: r.Key, Params: class.rows[row].Params, Raw: data.ItemMaskRaw(rec.masks), Pairs: pairNumberTable(rec.pairs)}
+			raw := data.ItemMaskRaw(rec.masks)
+			takes := rec.ownPairs(raw, t)
+			if r.Layer != "" {
+				for pair, allow := range rec.said {
+					if m := rec.pairs[pair]; allow {
+						return nil, itemFileError(m.Mod, m.File, m.Line, "%q is a clothing layer, which takes no material a mod adds", r.Key)
+					}
+				}
+				takes = [data.CodeShapes][]int{}
+			}
+			allowed[class][row] = rec.pairs
+			class.rows[row] = data.OverlayRow{Name: r.Key, Params: class.rows[row].Params, Raw: raw, Pairs: pairNumberTable(rec.pairs), Own: takes}
 			for shape := 0; shape < data.ShopShapes; shape++ {
 				for material := 0; material < data.ShopMaterials; material++ {
 					if rec.masks[shape]&(1<<uint(material)) == 0 {
@@ -830,11 +872,13 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 			if err := checkPairDamage(rec.pairs); err != nil {
 				return nil, err
 			}
-			pairs := pairNumberTable(rec.pairs)
+			pairs, raw := pairNumberTable(rec.pairs), data.ItemMaskRaw(rec.masks)
+			takes := rec.ownPairs(raw, t)
 			if w.NoShop {
-				pairs = shopless(pairs)
+				pairs = shopless(pairs, takes)
 			}
-			weapons.rows[rec.row] = data.OverlayRow{Name: rec.key, Params: rec.params, Raw: data.ItemMaskRaw(rec.masks), Pairs: pairs}
+			allowed[weapons][rec.row] = rec.pairs
+			weapons.rows[rec.row] = data.OverlayRow{Name: rec.key, Params: rec.params, Raw: raw, Pairs: pairs, Own: takes}
 			name, err := shown(w.Mod, w.File, w.NameLine, w.Name)
 			if err != nil {
 				return nil, err
@@ -883,7 +927,7 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 			things = append(things, *rec.added)
 		default:
 			shipped := data.ItemMasks(maskTable(rec.class.base), rec.row)
-			if rec.masks == shipped && slices.Equal(rec.params, rec.class.base.EntryParams(rec.row)) && len(rec.pairs) == 0 {
+			if rec.masks == shipped && slices.Equal(rec.params, rec.class.base.EntryParams(rec.row)) && len(rec.pairs) == 0 && len(rec.said) == 0 {
 				continue
 			}
 			// The final masks and damage of a shipped weapon row a mod
@@ -900,7 +944,11 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 			row := data.OverlayRow{Name: rec.class.base.EntryName(rec.row), Params: rec.params, Pairs: pairNumberTable(rec.pairs)}
 			if rec.masks != shipped {
 				row.Raw = data.ItemMaskRaw(rec.masks)
+				row.Own = rec.ownPairs(row.Raw, t)
+			} else {
+				row.Own = rec.ownPairs(rowRaw(rec.class.base, rec.row), t)
 			}
+			allowed[rec.class][rec.row] = rec.pairs
 			rec.class.rows[rec.row] = row
 			var bits [data.ShopShapes]uint16
 			for s := range bits {
@@ -946,6 +994,9 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 	}
 
 	overlay := func(c *itemClass) data.Collection {
+		if len(own) > 0 {
+			layOwnMaterials(c, t)
+		}
 		if len(c.rows) == 0 {
 			return c.base
 		}
@@ -963,6 +1014,18 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 	}
 	t.Names = names
 	t.Mods.Items = append(t.Mods.Items[:0:0], added...)
+	var ownPictures []pairPicture
+	for _, c := range []*itemClass{{name: "armour", base: t.Armors, shop: data.ArmorShopClass}, {name: "shield", base: t.Shields, shop: data.ShieldShopClass}, {name: "weapon", base: t.Weapons, shop: data.WeaponShopClass}} {
+		if len(own) == 0 {
+			break
+		}
+		from := map[string]*itemClass{"armour": armors, "shield": shields, "weapon": weapons}[c.name]
+		pics, err := f.ownMaterialPairs(c, own, allowed[from], items.Pictures, shown)
+		if err != nil {
+			return nil, err
+		}
+		ownPictures = append(ownPictures, pics...)
+	}
 	holds := func(c data.ItemCode) bool {
 		return f.Archives != nil && f.Archives.Containers != nil && installHas(f.Archives.Containers, graphicsPrefix+data.ItemIconPath(c))
 	}
@@ -1044,8 +1107,9 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 				}
 			}
 		}
-		// A thing borrows the pictures of its base, a mod's row among them.
-		if err := servePairPictures(files, thingPictures); err != nil {
+		// An own material and then a thing borrow the pictures of their base, a
+		// mod's row among them.
+		if err := servePairPictures(files, append(ownPictures, thingPictures...)); err != nil {
 			return nil, err
 		}
 	}

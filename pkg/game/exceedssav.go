@@ -55,7 +55,7 @@ func (c *currentSecondCampaign) bagHoldsOwnItems(doc sav.DocumentData) bool {
 		}
 	}
 	return slices.ContainsFunc(c.Party, func(p currentPartyMember) bool {
-		return p.Member != nil && slices.ContainsFunc(p.Member.CarriedItems, func(i sim.ItemInstance) bool { return own[i.Code] || i.CastMarked() })
+		return p.Member != nil && slices.ContainsFunc(p.Member.CarriedItems, func(i sim.ItemInstance) bool { return own[i.Code] || i.Own != 0 || i.CastMarked() })
 	})
 }
 
@@ -255,7 +255,7 @@ func nativeNumbers(w *sim.World, e sim.Entity, table *mapload.Table) []sim.Actor
 
 // markWideItems marks the items whose row holds a number their record cannot.
 func markWideItems(objects []sav.DocumentRecordData, rows []currentOwnedObject, table *mapload.Table) {
-	wide := map[uint16]bool{}
+	wide := map[data.ItemCode]bool{}
 	for i := range rows {
 		row := &rows[i]
 		if row.Object == 0 || int(row.Object) > len(objects) || !savedItemClass(objects[row.Object-1].Class) {
@@ -265,10 +265,11 @@ func markWideItems(objects []sav.DocumentRecordData, rows []currentOwnedObject, 
 		if err != nil {
 			continue
 		}
-		yes, known := wide[uint16(code)]
+		c := data.ItemCode(code)
+		yes, known := wide[c]
 		if !known {
-			yes = mapload.SourceConstructedItem(sim.PlainItem(uint16(code)), table).SourceEquipment.Exceeds()
-			wide[uint16(code)] = yes
+			yes = mapload.SourceConstructedItem(sim.ItemInstance{Code: c.Word(), Own: c.Own()}, table).SourceEquipment.Exceeds()
+			wide[c] = yes
 		}
 		row.Wide = yes
 	}

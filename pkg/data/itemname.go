@@ -19,8 +19,12 @@ type ItemNames map[ItemCode]string
 
 // NameFor is the stored name n holds for code c, and whether it holds one.
 // A nil n answers ("", false) for every code, the ordinary Go read of a nil
-// map: no caller needs a guard of its own before calling this method.
+// map: no caller needs a guard of its own before calling this method. A pair
+// of a mod's own material without a name answers its base pair's.
 func (n ItemNames) NameFor(c ItemCode) (string, bool) {
 	s, ok := n[c]
+	if !ok && c.Own() != 0 {
+		s, ok = n[ItemCode(c.Word())]
+	}
 	return s, ok
 }

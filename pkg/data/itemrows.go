@@ -39,7 +39,7 @@ func ItemRows(c ItemCode, weapons, shields, armors Collection, materials ScaleTa
 	}
 	if materials != nil && c.A() < materials.Len() {
 		out.Material = materials.EntryName(c.A())
-		out.MaterialKey = RowKey(out.Material)
+		out.MaterialKey = RowKey(materials.EntryName(BaseMaterial(c.A())))
 	}
 	return out
 }

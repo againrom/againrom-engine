@@ -163,7 +163,8 @@ func (t Tables) SackItem(least, most int32, rnd Rand) (sim.ItemInstance, bool) {
 
 // sackPiece draws a piece as the original does: a row, then a class, then a
 // material, each again until the row has it, and all three again for Weapon
-// rows 13 and 14 (R2-ENGINE-6882). It is nil for a table without a piece.
+// rows 13 and 14 (R2-ENGINE-6882). It is nil for a table without a piece. The
+// mods' own materials of the row and class stand past the game's.
 func (t Tables) sackPiece(kind Kind, first int, rnd Rand) func() Item {
 	rows, classes, pieces, fits := map[int]bool{}, map[[2]int]bool{}, map[[3]int]bool{}, false
 	refused := func(row int) bool { return kind == Weapon && (row == 13 || row == 14) }
@@ -185,7 +186,14 @@ func (t Tables) sackPiece(kind Kind, first int, rnd Rand) func() Item {
 		for {
 			row := until(first, t.equipment(kind).Len()-first, func(row int) bool { return rows[row] })
 			class := until(0, classCount+1, func(class int) bool { return classes[[2]int{row, class}] })
-			material := until(0, materialBits+2, func(m int) bool { return pieces[[3]int{row, class, m}] })
+			own := ownMaterials(t.equipment(kind), row, class)
+			at := func(m int) int {
+				if m >= materialBits+2 {
+					return own[m-materialBits-2]
+				}
+				return m
+			}
+			material := at(until(0, materialBits+2+len(own), func(m int) bool { return pieces[[3]int{row, class, at(m)}] }))
 			if !refused(row) {
 				return Item{Table: kind, Row: row, Class: class, Material: material}
 			}

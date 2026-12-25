@@ -51,9 +51,14 @@ type ItemEffect = shopstock.Effect
 type ItemInstance struct {
 	ObjectID SavedObjectID
 	Code     uint16
-	Kind     uint8
-	Effects  []ItemEffect
-	Price    int32
+	// Own is the number of the mod's own material the item is made of, 0 for a
+	// shipped one (DIV-7503). Code then names the pair of the material's base.
+	// Such an item always states its weight and, as equipment, its numbers:
+	// the World's code tables hold neither.
+	Own     uint16 `json:",omitempty"`
+	Kind    uint8
+	Effects []ItemEffect
+	Price   int32
 	// Weight is the signed per-unit Item+0x4a value (ITEM-STACK-003).
 	// WeightPresent distinguishes explicit zero from native code-table fallback.
 	Weight          int16
@@ -128,7 +133,7 @@ func (i ItemInstance) Clone() ItemInstance {
 
 // Empty reports the fixed-slot sentinel. An empty instance has no residue.
 func (i ItemInstance) Empty() bool {
-	return i.ObjectID == 0 && i.Code == 0 && i.Kind == 0 && i.Price == 0 && len(i.Effects) == 0 && !i.WeightPresent && i.Weight == 0 && i.SourceEquipment == (SourceEquipment{}) && i.NativeRecord == nil && !i.innMarked
+	return i.ObjectID == 0 && i.Code == 0 && i.Own == 0 && i.Kind == 0 && i.Price == 0 && len(i.Effects) == 0 && !i.WeightPresent && i.Weight == 0 && i.SourceEquipment == (SourceEquipment{}) && i.NativeRecord == nil && !i.innMarked
 }
 
 // HasEnchantment is the single read-only seam for presentation consumers.
@@ -175,7 +180,7 @@ func sameRetainedOperands(a, b SourceEquipment) bool {
 func ItemEqual(a, b ItemInstance) bool {
 	// Merging keeps distinct saved weight/equipment operands apart
 	// instead of merging one source value away.
-	if a.Code != b.Code || a.innMarked != b.innMarked || a.WeightPresent != b.WeightPresent || a.Weight != b.Weight || !sameRetainedOperands(a.SourceEquipment, b.SourceEquipment) {
+	if a.Code != b.Code || a.Own != b.Own || a.innMarked != b.innMarked || a.WeightPresent != b.WeightPresent || a.Weight != b.Weight || !sameRetainedOperands(a.SourceEquipment, b.SourceEquipment) {
 		return false
 	}
 	if a.Kind == 3 || b.Kind == 3 {
@@ -481,7 +486,7 @@ func (s ItemStack) Instance() ItemInstance {
 // price which ItemEqual deliberately ignores outside Potion stacking.
 func StackStateEqual(a, b ItemStack) bool {
 	x, y := a.ItemInstance, b.ItemInstance
-	return a.Count == b.Count && x.ObjectID == y.ObjectID && x.Code == y.Code && x.Kind == y.Kind && x.Price == y.Price &&
+	return a.Count == b.Count && x.ObjectID == y.ObjectID && x.Code == y.Code && x.Own == y.Own && x.Kind == y.Kind && x.Price == y.Price &&
 		x.Weight == y.Weight && x.WeightPresent == y.WeightPresent && x.SourceEquipment == y.SourceEquipment && itemEffectsEqual(x.Effects, y.Effects) && nativeItemRecordEqual(x.NativeRecord, y.NativeRecord) && x.innMarked == y.innMarked
 }
 

@@ -18,13 +18,15 @@ type modMarkName struct {
 	Code uint16 `json:"code"`
 	Mod  string `json:"mod"`
 	Key  string `json:"key"`
+	// Own is the number of a material the mod adds, whose Code is 0.
+	Own uint16 `json:"own,omitempty"`
 }
 
 // modMarkNames is every mod item of items by the code it has now.
 func modMarkNames(items []mapload.ModItem) *[]modMarkName {
 	names := make([]modMarkName, 0, len(items))
 	for _, m := range items {
-		names = append(names, modMarkName{Code: m.Code, Mod: m.Mod, Key: m.Key})
+		names = append(names, modMarkName{Code: m.Code, Mod: m.Mod, Key: m.Key, Own: m.Own})
 	}
 	return &names
 }
@@ -34,15 +36,17 @@ func modMarkNames(items []mapload.ModItem) *[]modMarkName {
 // found by its mod and key (modItemByKey). rows lists what no mod declares.
 type recordCodes struct {
 	names map[uint16]modMarkName
+	// owns are the mods' own materials by the numbers they had.
+	owns  map[uint16]modMarkName
 	items []mapload.ModItem
 	rows  []ui.ModMismatchRow
 }
 
 // movedCodes is the renaming mark asks under items; nil where every code it
 // names is still its item's. A save older than mark.Coded names the codes of
-// its item objects and layers alone.
+// its item objects and layers alone. A material no active mod adds is listed.
 func movedCodes(mark modMark, items []mapload.ModItem) *recordCodes {
-	r := &recordCodes{names: map[uint16]modMarkName{}, items: items}
+	r := &recordCodes{names: map[uint16]modMarkName{}, owns: map[uint16]modMarkName{}, items: items}
 	moved := false
 	add := func(code uint16, id, key string) {
 		if key == "" {
@@ -53,13 +57,26 @@ func movedCodes(mark modMark, items []mapload.ModItem) *recordCodes {
 			moved = true
 		}
 	}
+	addOwn := func(number uint16, id, key string) {
+		if number != 0 {
+			n := modMarkName{Own: number, Mod: id, Key: key}
+			r.owns[number] = n
+			now := ownNumberNow(items, id, key)
+			if moved = moved || now != number; now == 0 {
+				r.lost(n, "", ui.ModMismatchMaterial)
+			}
+		}
+	}
 	if mark.Coded != nil {
 		for _, n := range *mark.Coded {
-			add(n.Code, n.Mod, n.Key)
+			if addOwn(n.Own, n.Mod, n.Key); n.Own == 0 {
+				add(n.Code, n.Mod, n.Key)
+			}
 		}
 	}
 	for _, i := range mark.Items {
 		add(i.Code, i.Mod, i.Key)
+		addOwn(i.Own, i.MaterialMod, i.Material)
 	}
 	for _, l := range mark.Layers {
 		add(l.Code, l.Mod, l.Key)
@@ -79,13 +96,36 @@ func (r *recordCodes) code(old uint16, who string, kind ui.ModMismatchKind) (uin
 	}
 	m, ok := modItemByKey(r.items, n.Mod, n.Key, old)
 	if !ok {
-		row := ui.ModMismatchRow{Kind: kind, Who: who, Mod: n.Mod, What: n.Key}
-		if !slices.Contains(r.rows, row) {
-			r.rows = append(r.rows, row)
-		}
+		r.lost(n, who, kind)
 		return 0, false
 	}
 	return m.Code, true
+}
+
+func (r *recordCodes) lost(n modMarkName, who string, kind ui.ModMismatchKind) {
+	row := ui.ModMismatchRow{Kind: kind, Who: who, Mod: n.Mod, What: n.Key}
+	if !slices.Contains(r.rows, row) {
+		r.rows = append(r.rows, row)
+	}
+}
+
+// own is the number a mod's own material has now; 0 where no active mod adds
+// it: its items are the base's then.
+func (r *recordCodes) own(old uint16) uint16 {
+	if n, named := r.owns[old]; named {
+		return ownNumberNow(r.items, n.Mod, n.Key)
+	}
+	return old
+}
+
+// ownNumberNow is the number the mod's own material of a key has; 0 for none.
+func ownNumberNow(items []mapload.ModItem, modID, key string) uint16 {
+	for _, m := range items {
+		if m.Own != 0 && m.Mod == modID && m.Key == key {
+			return m.Own
+		}
+	}
+	return 0
 }
 
 func (r *recordCodes) codes(list []uint16, who string, kind ui.ModMismatchKind) []uint16 {
@@ -100,7 +140,7 @@ func (r *recordCodes) codes(list []uint16, who string, kind ui.ModMismatchKind) 
 
 func (r *recordCodes) instance(it *sim.ItemInstance, who string, kind ui.ModMismatchKind) {
 	if next, ok := r.code(it.Code, who, kind); ok {
-		it.Code = next
+		it.Code, it.Own = next, r.own(it.Own)
 	} else {
 		*it = sim.ItemInstance{}
 	}
@@ -127,15 +167,17 @@ func (r *recordCodes) weapon(w *data.Weapon, who string) *data.Weapon {
 	if w == nil {
 		return nil
 	}
-	old := uint16(w.Code)
+	old := w.Code.Word()
 	next, ok := r.code(old, who, ui.ModMismatchItemWorn)
 	if !ok {
 		return nil
 	}
+	own := r.own(w.Code.Own())
+	w.Code = data.WideCode(old, own)
 	if _, named := r.names[old]; named {
 		n := r.names[old]
 		m, _ := modItemByKey(r.items, n.Mod, n.Key, old)
-		w.Code, w.Row = data.ItemCode(next), int32(m.Row)
+		w.Code, w.Row = data.WideCode(next, own), int32(m.Row)
 	}
 	return w
 }
@@ -156,6 +198,7 @@ func (r *recordCodes) member(p *currentPartyMember) {
 		// The items of such a record are document objects, which list their
 		// own losses.
 		r.rows = r.rows[:listed]
+		r.template(p.Template)
 		return
 	}
 	for i := range m.Worn {
@@ -185,8 +228,39 @@ func (r *recordCodes) member(p *currentPartyMember) {
 	}
 }
 
-// shortcut renames the code inside an item cell's key (itemCastKey).
+// template renames the own materials of the item records a member on no map
+// holds.
+func (r *recordCodes) template(t *currentPartyTemplate) {
+	if t == nil {
+		return
+	}
+	for i := range t.Records.Objects {
+		o := &t.Records.Objects[i]
+		if !savedItemClass(o.Class) {
+			continue
+		}
+		for k := range o.Values {
+			if v := &o.Values[k]; v.Name == "F40" {
+				c := data.ItemCode(v.Value)
+				v.Value = uint32(data.WideCode(c.Word(), r.own(c.Own())))
+			}
+		}
+	}
+}
+
+// shortcut renames the code and the own material inside an item cell's key
+// (itemCastKey).
 func (r *recordCodes) shortcut(q *currentQuickSpell) {
+	for old, n := range r.owns {
+		if from := fmt.Sprintf("Own:%#x, ", old); strings.Contains(q.Item, from) {
+			to := ""
+			if now := ownNumberNow(r.items, n.Mod, n.Key); now != 0 {
+				to = fmt.Sprintf("Own:%#x, ", now)
+			}
+			q.Item = strings.Replace(q.Item, from, to, 1)
+			break
+		}
+	}
 	for old, n := range r.names {
 		if m, ok := modItemByKey(r.items, n.Mod, n.Key, old); ok {
 			from := fmt.Sprintf("Code:%#x,", old)

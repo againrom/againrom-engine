@@ -255,7 +255,7 @@ func (t *shopController) turnTownBook(page int) ui.TownAction {
 // no hover text and no drag icon over that slot.
 func (t *shopController) shopEquippedCode(i, n int) (data.ItemCode, bool) {
 	item, ok := t.shopEquippedItem(i, n)
-	return data.ItemCode(item.Code), ok
+	return mapload.CodeOf(item), ok
 }
 
 func (t *shopController) shopEquippedItem(i, n int) (sim.ItemInstance, bool) {
@@ -269,7 +269,7 @@ func (t *shopController) shopEquippedItem(i, n int) (sim.ItemInstance, bool) {
 	item := worn[n-1].Clone()
 	if n == 1 && item.Empty() {
 		if code, ok := t.shopWeaponFallbackCode(i); ok {
-			item = mapload.ItemInstanceFromCode(code, t.in.Table)
+			item = mapload.MakeItem(code, t.in.Table)
 		}
 	}
 	return item, true
@@ -511,7 +511,7 @@ func (t *shopController) refreshShopDrag(want int) {
 	// one, with the slot cleared, so the two cannot disagree on fallback weapon,
 	// layers or body.
 	member := party[i]
-	composed := t.in.composeMemberFace(&member, uint32(i+1), func() (uint16, bool) { return t.shopWeaponFallbackCode(i) }, want, t.row.missionDoll())
+	composed := t.in.composeMemberFace(&member, uint32(i+1), func() (data.ItemCode, bool) { return t.shopWeaponFallbackCode(i) }, want, t.row.missionDoll())
 	t.shopSuppressFigure, t.shopSuppressMask = composed.Figure, composed.SlotMask
 }
 
@@ -596,13 +596,13 @@ func (t *shopController) shopDollHover(i int) (*ui.SlotMask, [12][]string) {
 	if m == nil {
 		return t.shopFigureMasks[i], info
 	}
-	return t.shopFigureMasks[i], t.in.wornItemLines(*m, func() (uint16, bool) { return t.shopWeaponFallbackCode(i) })
+	return t.shopFigureMasks[i], t.in.wornItemLines(*m, func() (data.ItemCode, bool) { return t.shopWeaponFallbackCode(i) })
 }
 
 // wornItemLines is the item information lines of each slot m wears, read
 // from his worn items, else his worn codes; fallback is his slot-1 code while
 // slot 1 is empty.
-func (in *InstallResources) wornItemLines(m mapload.PartyMember, fallback func() (uint16, bool)) [12][]string {
+func (in *InstallResources) wornItemLines(m mapload.PartyMember, fallback func() (data.ItemCode, bool)) [12][]string {
 	var info [12][]string
 	var items [sim.EquipSlots]sim.ItemInstance
 	if m.Carry != nil {
@@ -622,7 +622,7 @@ func (in *InstallResources) wornItemLines(m mapload.PartyMember, fallback func()
 	}
 	if items[0].Empty() && fallback != nil {
 		if code, ok := fallback(); ok {
-			items[0] = mapload.ItemInstanceFromCode(code, in.Table)
+			items[0] = mapload.MakeItem(code, in.Table)
 		}
 	}
 	for n, item := range items {
@@ -811,8 +811,8 @@ func (t *shopController) shopPlaceCell(place ShopPlace) ui.ShopCell {
 
 // shopPackCell is one stack of the player's own pack, always on his side.
 func (t *shopController) shopPackCell(st sim.ItemStack) ui.ShopCell {
-	code := data.ItemCode(st.Code)
 	instance := st.Instance()
+	code := mapload.CodeOf(instance)
 	stored := t.shopItemValue(instance)
 	shown := t.shownShopPrice(instance)
 	if t.row.shownPrice == nil {
@@ -842,14 +842,14 @@ func (t *shopController) shopItemIcon(item sim.ItemInstance) *image.RGBA {
 // it does in the pack.
 func (t *shopController) shopIcon(code data.ItemCode) *image.RGBA {
 	cache := t.shopIcons()
-	if icon, tried := cache[uint16(code)]; tried {
+	if icon, tried := cache[code]; tried {
 		return icon
 	}
 	var src entrySource
 	if t.in.Archives != nil {
 		src = t.in.Archives.Containers
 	}
-	icons, _, _ := buildInventoryPack(src, t.in.Table, []sim.ItemStack{{ItemInstance: sim.ItemInstance{Code: uint16(code)}, Count: 1}}, cache)
+	icons, _, _ := buildInventoryPack(src, t.in.Table, []sim.ItemStack{{ItemInstance: sim.ItemInstance{Code: code.Word(), Own: code.Own()}, Count: 1}}, cache)
 	if len(icons) == 0 {
 		return nil
 	}
@@ -859,9 +859,9 @@ func (t *shopController) shopIcon(code data.ItemCode) *image.RGBA {
 // shopIcons is the icon cache the screen resolves through, allocated on first
 // use. It is the front end's, not the frame's: a screen that rebuilt it every
 // frame would re-read every picture sixty times a second.
-func (t *shopController) shopIcons() map[uint16]*image.RGBA {
+func (t *shopController) shopIcons() map[data.ItemCode]*image.RGBA {
 	if t.shopIconCache == nil {
-		t.shopIconCache = map[uint16]*image.RGBA{}
+		t.shopIconCache = map[data.ItemCode]*image.RGBA{}
 	}
 	return t.shopIconCache
 }

@@ -16,7 +16,9 @@ import (
 // wider row's low byte in the record and the row in its AgainromRows leaf:
 // version 1, then the archive index and the row of each such record, in
 // index order. A document whose rows all fit a byte writes no leaf. Decoding
-// gives each record its row back and leaves the leaf out of the state.
+// gives each record its row back and leaves the leaf out of the state. The
+// code F40 of an item of a mod's own material travels the same way: the record
+// holds the word, the leaf the whole code.
 const tokenRowsRefusal = "sav: AgainromRows requires version 1 and ascending archive index, row pairs above 255"
 
 type tokenRow struct {
@@ -28,10 +30,26 @@ type tokenRow struct {
 // and each Building class.
 var wideRowClasses = []string{"Human", "Building", "Outpost", "Tavern", "Shop"}
 
-// wideTokenRow reports a row the first game's one-byte Token row cannot
-// hold and the rows leaf carries.
+// wideCodeClasses are the classes whose item code the rows leaf carries.
+var wideCodeClasses = []string{"Item", "Weapon", "Armor", "Shield"}
+
+// wideField is the field of a class the rows leaf carries, its kind in the
+// record and the most the record and the leaf hold of it.
+func wideField(class string) (name string, kind Kind, held, most uint32) {
+	switch {
+	case slices.Contains(wideRowClasses, class):
+		return "T0C", KindU8, 0xff, 0xffff
+	case slices.Contains(wideCodeClasses, class):
+		return "F40", KindU16, 0xffff, 0xffffffff
+	}
+	return "", 0, 0, 0
+}
+
+// wideTokenRow reports a row or an item code its record's field cannot hold
+// and the rows leaf carries.
 func wideTokenRow(class string, m Member, v uint32) bool {
-	return slices.Contains(wideRowClasses, class) && m.Name == "T0C" && m.Kind == KindU8 && v > 0xff && v <= 0xffff
+	name, kind, held, most := wideField(class)
+	return name != "" && m.Name == name && m.Kind == kind && v > held && v <= most
 }
 
 func validateTokenRows(b []byte) error {
@@ -48,7 +66,7 @@ func decodeTokenRows(b []byte) ([]tokenRow, error) {
 	prior := uint32(0)
 	for at := 4; at < len(b); at += 8 {
 		index, row := le.Uint32(b[at:]), le.Uint32(b[at+4:])
-		if index <= prior || index > 0xffff || row <= 0xff || row > 0xffff {
+		if index <= prior || index > 0xffff || row <= 0xff {
 			return nil, errors.New(tokenRowsRefusal)
 		}
 		prior = index
@@ -154,23 +172,27 @@ func (w *walker) applyFileRows(f *File, complete bool) error {
 	return applyTokenRows(rows, func(i uint16) *Record { return w.objects[i] })
 }
 
-// applyTokenRows gives each record of rows its row. The record must hold the
-// row's low byte in a one-byte T0C.
+// applyTokenRows gives each record of rows its row or its item code. The
+// record must hold the low part of it in its own field.
 func applyTokenRows(rows []tokenRow, record func(uint16) *Record) error {
 	for _, r := range rows {
 		rec := record(r.index)
-		if rec == nil || !slices.Contains(wideRowClasses, rec.Class) || rec.Value == nil || rec.Value["T0C"] != r.row&0xff || !tokenRowByte(rec) {
+		if rec == nil || rec.Value == nil {
 			return fmt.Errorf("sav: AgainromRows names archive object %d, which holds no Token row %d", r.index, r.row)
 		}
-		rec.Value["T0C"] = r.row
+		name, _, held, _ := wideField(rec.Class)
+		if name == "" || rec.Value[name] != r.row&held || !holdsWide(rec, r.row) {
+			return fmt.Errorf("sav: AgainromRows names archive object %d, which holds no Token row %d", r.index, r.row)
+		}
+		rec.Value[name] = r.row
 	}
 	return nil
 }
 
-// tokenRowByte reports whether r's class writes T0C in one byte.
-func tokenRowByte(r *Record) bool {
+// holdsWide reports whether r's class writes v in a field too narrow for it.
+func holdsWide(r *Record, v uint32) bool {
 	prog, ok := r.profile().programmes[r.Class]
-	return ok && programmeHolds(r.profile(), prog, func(m Member) bool { return m.Name == "T0C" && m.Kind == KindU8 })
+	return ok && programmeHolds(r.profile(), prog, func(m Member) bool { return wideTokenRow(r.Class, m, v) })
 }
 
 func programmeHolds(p *Profile, prog []step, match func(Member) bool) bool {

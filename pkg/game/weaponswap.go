@@ -330,7 +330,7 @@ func (mw *mapWorld) nextSwapCommand(p *weaponSwapPlan) (sim.Command, bool) {
 	}
 	t := mw.invParty.table
 	w, shield := p.want.weapon, p.want.shield
-	freeHand := mapload.WeaponAllowsShield(data.ItemCode(w.Code), t)
+	freeHand := mapload.WeaponAllowsShield(mapload.CodeOf(w), t)
 	if p.stage == swapStageWeapon {
 		p.stage = swapStageShield
 		if !sim.SameUnit(worn[0], w, sim.UnitWorn) {
@@ -366,7 +366,7 @@ func (mw *mapWorld) nextSwapCommand(p *weaponSwapPlan) (sim.Command, bool) {
 // swapWears reports whether item goes to equipment slot slot and member's
 // class may wear it: enqueueEquip's own two questions, asked of any member.
 func (mw *mapWorld) swapWears(member mapload.PartyMember, item sim.ItemInstance, slot int) bool {
-	code := data.ItemCode(item.Code)
+	code := mapload.CodeOf(item)
 	t := mw.invParty.table
 	if got, ok := EquipTarget(code, t); !ok || got != slot {
 		return false

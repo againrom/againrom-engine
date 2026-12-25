@@ -47,7 +47,7 @@ func (t *shopController) wearOver(g dealGoods, slot, stack int, take func() (Sho
 	// strip shows a bag instead, each displaced item comes off into it first.
 	if t.shopBag() != nil {
 		worn := *t.shopWornItemSlots(t.shopMemberIndex())
-		for _, off := range []int{mapload.EquipmentDisplacement(slot, uint16(item.Code), worn, t.in.Table), slot} {
+		for _, off := range []int{mapload.EquipmentDisplacement(slot, item.Code, worn, t.in.Table), slot} {
 			if off == 0 || worn[off-1].Empty() {
 				continue
 			}
@@ -119,7 +119,7 @@ func (t *shopController) wearNative(g dealGoods, slot int, item ShopItem) error 
 	if slot == 2 && worn[0].Empty() {
 		if code, ok := t.shopWeaponFallbackCode(i); ok {
 			materializeStartingWeapon(member)
-			worn[0] = mapload.ItemInstanceFromCode(code, t.in.Table)
+			worn[0] = mapload.MakeItem(code, t.in.Table)
 		}
 	}
 	old, _ := t.shopEquippedItem(i, slot)
@@ -130,7 +130,7 @@ func (t *shopController) wearNative(g dealGoods, slot int, item ShopItem) error 
 	// its one-based slot (mapload.EquipmentDisplacement).
 	var other sim.ItemInstance
 	value := item.Instance()
-	otherSlot := mapload.EquipmentDisplacement(slot, value.Code, *worn, t.in.Table)
+	otherSlot := mapload.EquipmentDisplacement(slot, mapload.CodeOf(value), *worn, t.in.Table)
 	if otherSlot != 0 {
 		other = worn[otherSlot-1]
 		worn[otherSlot-1] = sim.ItemInstance{}

@@ -208,16 +208,36 @@ func itemPrice(code data.ItemCode, collection data.Collection, table *Table) int
 
 func equipmentInstance(code data.ItemCode, effects []sim.ItemEffect, collection data.Collection, table *Table) sim.ItemInstance {
 	item := sim.ItemInstance{
-		Code: uint16(code), Effects: append([]sim.ItemEffect(nil), effects...),
+		Code: code.Word(), Own: code.Own(), Effects: append([]sim.ItemEffect(nil), effects...),
 		Price: itemPrice(code, collection, table),
 	}
 	item.Kind = equipmentItemKind(code)
 	if set, ok := thingPrice(code, effects, table); ok {
 		item.Price = set
-		return item
+		return wholeOwnItem(item, table)
 	}
 	item.Price = storedItemPrice(item.Price, effects, itemClass(code), table)
-	return item
+	return wholeOwnItem(item, table)
+}
+
+// CodeOf is the whole code of an item: its word with its own material.
+func CodeOf(item sim.ItemInstance) data.ItemCode { return data.WideCode(item.Code, item.Own) }
+
+// wholeOwnItem is an item of a mod's own material with its weight and numbers,
+// which no code table of the World holds for it; any other item as it is.
+func wholeOwnItem(item sim.ItemInstance, t *Table) sim.ItemInstance {
+	if item.Own == 0 {
+		return item
+	}
+	return SourceConstructedItem(item, t)
+}
+
+// heldMaterial is c, without an own material no mod of t adds.
+func (t *Table) heldMaterial(c data.ItemCode) data.ItemCode {
+	if c.Own() != 0 && (t == nil || t.Materials == nil || c.A() >= t.Materials.Len() || t.Materials.EntryName(c.A()) == "") {
+		return data.ItemCode(c.Word())
+	}
+	return c
 }
 
 // equipmentItemKind is the stored kind of an equipment code: 2 for a weapon, 1
@@ -321,7 +341,7 @@ func SpellBookCost(spell uint16, table *Table) (int32, bool) {
 // and complete ordered effect list. An incomplete table preserves the stored
 // value instead of replacing it with a guessed zero.
 func RepriceItemInstance(item sim.ItemInstance, table *Table) int32 {
-	if set, ok := thingPrice(data.ItemCode(item.Code), item.Effects, table); ok {
+	if set, ok := thingPrice(CodeOf(item), item.Effects, table); ok {
 		return set
 	}
 	if item.Kind == 5 {
@@ -334,7 +354,7 @@ func RepriceItemInstance(item sim.ItemInstance, table *Table) int32 {
 		}
 		return price
 	}
-	base, ok := baseItemPrice(data.ItemCode(item.Code), table)
+	base, ok := baseItemPrice(CodeOf(item), table)
 	if !ok {
 		return item.Price
 	}
@@ -367,7 +387,7 @@ func RepriceItemInstance(item sim.ItemInstance, table *Table) int32 {
 		}
 		return base
 	}
-	return storedItemPrice(base, item.Effects, itemClass(data.ItemCode(item.Code)), table)
+	return storedItemPrice(base, item.Effects, itemClass(CodeOf(item)), table)
 }
 
 func itemEquipmentCodes(items [sim.EquipSlots]sim.ItemInstance) (codes [sim.EquipSlots]uint16) {
@@ -432,21 +452,28 @@ func armourRowCode(c data.ItemCode, table *Table) data.ItemCode {
 // code. Equipment price uses its shape/material scale; class 14 uses its signed
 // MagicItems value and name-derived kind. A thing's face makes the thing.
 func ItemInstanceFromCode(code uint16, table *Table) sim.ItemInstance {
-	c := data.ItemCode(code)
+	return MakeItem(data.ItemCode(code), table)
+}
+
+// MakeItem is ItemInstanceFromCode for a whole code. An own material no loaded
+// mod has leaves the item of its base.
+func MakeItem(c data.ItemCode, table *Table) sim.ItemInstance {
+	c = table.heldMaterial(c)
 	if table != nil {
 		if x, ok := table.Mods.Things.Faced(c); ok {
 			return equipmentInstance(x.Code, x.Effects, equipmentCollection(x.Code, table), table)
 		}
 	}
 	c = armourRowCode(c, table)
-	item := sim.PlainItem(uint16(c))
+	item := sim.PlainItem(c.Word())
+	item.Own = c.Own()
 	item.Kind = equipmentItemKind(c)
 	if table == nil {
 		return item
 	}
 	if c.Family().Equipment() {
 		item.Price = itemPrice(c, equipmentCollection(c, table), table)
-		return item
+		return wholeOwnItem(item, table)
 	}
 	row := int(uint8(c))
 	if c.Family() != data.ItemCarried || table.MagicItems == nil || row <= 0 || row >= table.MagicItems.Len() {

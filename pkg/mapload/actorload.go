@@ -16,7 +16,7 @@ func partyItemWeight(item sim.ItemInstance, t *Table) int32 {
 	if item.Code == 0 || t == nil {
 		return 0
 	}
-	v, ok, err := data.ItemCodeWeight(data.ItemCode(item.Code), t.Shapes, t.Materials, t.Armors, t.Shields, t.Weapons)
+	v, ok, err := data.ItemCodeWeight(CodeOf(item), t.Shapes, t.Materials, t.Armors, t.Shields, t.Weapons)
 	if !ok || err != nil {
 		return 0
 	}

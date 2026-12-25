@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 
 	"againrom/pkg/data"
@@ -45,9 +46,9 @@ func thingCode(r mod.ItemRow, t *mapload.Table) (data.ItemCode, *itemClass, erro
 	if shape < 0 {
 		return bad(r.Line, "tier %q is not one of %s", r.Tier, scaleNames(t.Shapes, data.ShopShapes))
 	}
-	material := scaleIndex(t.Materials, r.Material, data.ShopMaterials)
+	material := materialPlace(t.Materials, r.Material)
 	if material < 0 {
-		return bad(r.Line, "material %q is not one of %s", r.Material, scaleNames(t.Materials, data.ShopMaterials))
+		return bad(r.Line, "material %q is not one of %s", r.Material, materialNames(t.Materials))
 	}
 	params := class.base.EntryParams(row)
 	code := data.ComposeItemCode(material, class.shop(params), shape, row)
@@ -59,7 +60,7 @@ func thingCode(r mod.ItemRow, t *mapload.Table) (data.ItemCode, *itemClass, erro
 		if it.Layer != 0 {
 			return bad(r.BaseLine, "base %q is a clothing layer, which has no tier or material of its own", r.Base)
 		}
-		if own = it.Code == uint16(code); own {
+		if own = it.ItemCode() == code || slices.Contains(data.OwnMaterialsOf(class.base, row, shape), material); own {
 			break
 		}
 	}
@@ -68,7 +69,7 @@ func thingCode(r mod.ItemRow, t *mapload.Table) (data.ItemCode, *itemClass, erro
 	}
 	if class.name == "weapon" {
 		var mask [data.ShopShapes]uint16
-		mask[shape] = 1 << uint(material)
+		mask[shape] = 1 << uint(data.BaseMaterial(material))
 		if err := checkWeaponDamage(r.Mod, r.File, r.Line, "thing "+strconv.Quote(r.Key), nil, params, mask, t); err != nil {
 			return 0, nil, err
 		}
@@ -126,7 +127,7 @@ func buildThings(rows []mod.ItemRow, t *mapload.Table, names data.ItemNames, pic
 			*table = data.WithPairPrice(*table, code.D(), data.PairKey{Shape: code.C(), Material: code.A()}, r.Price)
 		}
 		p := pairPicture{src: mod.Source{Mod: r.Mod, File: r.File, Line: r.Line}, what: fmt.Sprintf("thing %q", r.Key),
-			code: x.Face, from: code, sheets: append([]data.ItemCode{code}, class.pairCodes(code.D())...)}
+			code: x.Face, from: []data.ItemCode{code}, sheets: append([]data.ItemCode{code}, class.pairCodes(code.D())...)}
 		if r.Sprite != "" {
 			if p.icon, err = modItemSprite(r.Mod, r.File, r.SpriteLine, r.Dir, r.Sprite, pictures); err != nil {
 				return nil, nil, err

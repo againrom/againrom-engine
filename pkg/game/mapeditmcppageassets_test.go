@@ -154,6 +154,24 @@ func TestReadWriteItemsPage(t *testing.T) {
 		},
 		refuse: []any{row("item.armour", "price", "66"), row("change.0", "price", "a lot")}, words: "a lot"}.round(t, h)
 
+	// A material the mod adds has its word, base and factors on the page and
+	// goes with the records that name it.
+	adds(ui.ModItemsScope, itemsNewMaterialKey, "", "factor.material-own-material.name.en", "Damascus", "factor.material-own-material.name.ru", "Damascus", "factor.material-own-material.weight", "0.5")(t, h)
+	added := func() []mod.FactorRow {
+		d, err := h.edits().heldItems()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d.Factors.AddedMaterials()
+	}
+	if rows := added(); len(rows) != 1 || rows[0].Base != "Iron" || len(rows[0].Words) != 1 || rows[0].Words[0] != "Damascus" {
+		t.Fatalf("the page adds %+v", rows)
+	}
+	h.must("write_items", map[string]any{"rows": []any{row("factor.material-own-material", "remove", "true")}})
+	if rows := added(); len(rows) != 0 {
+		t.Fatalf("the page leaves %+v", rows)
+	}
+
 	// A sprite comes in as a picture of the computer under a fresh name in
 	// one step; a second picture of that name is the window's question.
 	source, png := assetFile(t, "bone.png", assetPNG(t, 32, 32, color.RGBA{200, 40, 40, 255}))
@@ -289,7 +307,7 @@ func TestModRowPagesAreOneTable(t *testing.T) {
 		}
 	}
 	keys := map[string][]string{
-		ui.ModTerrainScope: {terrainAddKey}, ui.ModCharactersScope: {"new", "change", companionsAddKey}, ui.ModItemsScope: {itemsNewTreasure, itemsNewThing},
+		ui.ModTerrainScope: {terrainAddKey}, ui.ModCharactersScope: {"new", "change", companionsAddKey}, ui.ModItemsScope: {itemsNewTreasure, itemsNewThing, itemsNewMaterialKey},
 		ui.ModBodiesScope: {bodiesAddKey, bodiesWeaponKey}, ui.ModCompanionsScope: {companionsAddKey},
 		ui.ModSettingsScope: {settingsAddKey}, ui.ModSpeakersScope: {speakersAddKey}, ui.ModGlobalsScope: {ui.GlobalNewKey},
 		ui.ModTownsScope: {"add", "offer.N.addwhen", "inn.N.addwhen"}, ui.ModScreensScope: {screensAddKey, screensActionKey, "screen.N.addline"}}

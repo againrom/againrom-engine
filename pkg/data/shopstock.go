@@ -33,8 +33,8 @@ import (
 const ShopShapes = 5
 
 // ShopMaterials is how many bits of a mask name a material, which is also how
-// many entries the Materials collection ships. Field A of an item code is four
-// bits wide, so a seventeenth material could not be named by a code either.
+// many entries the Materials collection ships. The mods' own materials stand
+// past them (OwnMaterial) and in no mask (OverlayRow.Own).
 const ShopMaterials = 16
 
 const itemPriceColumn = 2
@@ -121,12 +121,17 @@ func ItemPrice(price int32, shapes, materials ScaleTable, shape, material int) i
 // missing table, an unwritten entry and a row that names no material at this
 // shape all reach the walk as "no bit is set".
 func itemMask(c MaskTable, row, shape int) uint16 {
-	if c == nil || row < 0 || row >= c.Len() || shape < 0 || shape >= ShopShapes {
+	if c == nil || row < 0 || row >= c.Len() || shape >= ShopShapes {
 		return 0
 	}
-	raw := c.EntryRaw(row)
+	return MaskOf(c.EntryRaw(row), shape)
+}
+
+// MaskOf is the material mask of shape in a row's raw block, 0 where the block
+// ends before it: the first game's block holds five masks, the second's seven.
+func MaskOf(raw []byte, shape int) uint16 {
 	off := shopMaskStride * shape
-	if len(raw) < off+2 {
+	if off < 0 || len(raw) < off+2 {
 		return 0
 	}
 	return binary.LittleEndian.Uint16(raw[off:])

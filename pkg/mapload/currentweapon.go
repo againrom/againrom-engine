@@ -23,7 +23,7 @@ func MemberRearmWeapon(p PartyMember, t *Table) *data.Weapon {
 // the name saved for its code, else its code's.
 func WeaponDisplayName(item sim.ItemInstance, saved string, t *Table) string {
 	face := ItemFace(t, item)
-	if face != data.ItemCode(item.Code) {
+	if face != CodeOf(item) {
 		saved = ""
 	}
 	return ItemDisplayName(t, ItemSubject{Code: face, Saved: saved, Form: ItemNameWeapon})
@@ -35,7 +35,7 @@ func currentWeapon(item sim.ItemInstance, fallback *data.Weapon, materialized bo
 		if weapon != nil {
 			weapon.SpellName, weapon.SpellPower = currentItemWeaponSpell(item, fallback, t)
 			saved := ""
-			if fallback != nil && fallback.Code == data.ItemCode(item.Code) {
+			if fallback != nil && fallback.Code == CodeOf(item) {
 				saved = fallback.Name
 			}
 			weapon.Name = WeaponDisplayName(item, saved, t)
@@ -60,7 +60,7 @@ func CurrentItemWeapon(item sim.ItemInstance, t *Table) *data.Weapon {
 	resolved := false
 	if t != nil {
 		var err error
-		out, err = data.WeaponFromCode(data.ItemCode(item.Code), t.Shapes, t.Materials, t.Weapons)
+		out, err = data.WeaponFromCode(CodeOf(item), t.Shapes, t.Materials, t.Weapons)
 		resolved = err == nil
 	}
 	s := item.SourceEquipment
@@ -68,7 +68,7 @@ func CurrentItemWeapon(item sim.ItemInstance, t *Table) *data.Weapon {
 		if !s.Definition.Present {
 			return nil
 		}
-		out.Code, out.Row = data.ItemCode(item.Code), int32(s.DefinitionRow)
+		out.Code, out.Row = CodeOf(item), int32(s.DefinitionRow)
 		out.ToHit, out.Defence = s.Number(sim.ItemToHit), s.Number(sim.ItemDefence)
 		out.DamageBase, out.DamageSpread = s.Number(sim.ItemDamageBase), s.Number(sim.ItemDamageSpread)
 		out.Range = int32(s.OwnKind)
@@ -76,7 +76,7 @@ func CurrentItemWeapon(item sim.ItemInstance, t *Table) *data.Weapon {
 	} else if s.Class != 0 || !resolved {
 		return nil
 	}
-	out.Code = data.ItemCode(item.Code)
+	out.Code = CodeOf(item)
 	if item.WeightPresent {
 		out.Weight = int32(item.Weight)
 	}

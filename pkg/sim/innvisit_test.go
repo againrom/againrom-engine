@@ -872,7 +872,7 @@ func TestSessionInnBlocksOfferAndSettleEveryKind(t *testing.T) {
 func TestInnEnchantRewardCopiesWornItemAndWearsIt(t *testing.T) {
 	w, _, v := innVisitWorld(t)
 	w.innMap.Enchant = InnEnchantData{
-		Capacity: func(uint16) int32 { return 1000 },
+		Capacity: func(ItemInstance) int32 { return 1000 },
 		Row:      func(uint8) (int32, int32, bool) { return 2, 100, true },
 	}
 	worn := ItemInstance{Code: 0x1001, Kind: 2, Effects: []ItemEffect{{Kind: 0x14, Operand: 10}}}
@@ -927,7 +927,7 @@ func TestInnEnchantRewardCopiesWornItemAndWearsIt(t *testing.T) {
 	applyWorld := func() (*World, BuildingVisit) {
 		w, _, v := innVisitWorld(t)
 		w.innMap.Enchant = InnEnchantData{
-			Capacity: func(uint16) int32 { return 1000 },
+			Capacity: func(ItemInstance) int32 { return 1000 },
 			Row:      func(uint8) (int32, int32, bool) { return 2, 100, true },
 		}
 		w.build.InnEnchantMark = true

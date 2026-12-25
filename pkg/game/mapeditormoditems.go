@@ -238,10 +238,15 @@ func (s *mapInspectionEdits) itemNames(d *editorModDocument) (func(key string) (
 		return nil, err
 	}
 	return func(key string) (string, bool) {
-		if v, ok := look(key); ok && v != "" && utf8.RuneCountInString(v) <= 40 {
-			return v, true
+		// A material's text is the forms of its word parted by '|'.
+		v, ok := look(key)
+		for _, w := range strings.Split(v, "|") {
+			ok = ok && w != "" && utf8.RuneCountInString(w) <= 40
 		}
-		return "?", true
+		if !ok {
+			return "?", true
+		}
+		return v, true
 	}, nil
 }
 
@@ -337,7 +342,7 @@ var itemsRows = pageRows{noted: true, files: func(*editorModDocument) []string {
 	// A change left with no field (its last one set back to the game's) is
 	// dropped, and so is a material or tier left with no factor: the reader refuses it.
 	after: func(_ kindFiles, d *mod.Data) error {
-		d.Factors.Rows = slices.DeleteFunc(d.Factors.Rows, func(r mod.FactorRow) bool { return len(r.Fields) == 0 })
+		d.Factors.Rows = slices.DeleteFunc(d.Factors.Rows, func(r mod.FactorRow) bool { return r.Added == "" && len(r.Fields) == 0 })
 		d.Items.Changes = slices.DeleteFunc(d.Items.Changes, mod.ItemChange.Empty)
 		return nil
 	},
@@ -357,6 +362,7 @@ var itemsRows = pageRows{noted: true, files: func(*editorModDocument) []string {
 		addedItems(mod.ItemThing, "thing", itemBaseName, thingRows()...),
 		itemChanges,
 		itemMaterials,
+		pageOwn("editor.items.", fieldRow[mod.Data]{key: itemsNewMaterialKey, show: (*pageAt).button, set: newOwnMaterial}),
 		itemFactorPick,
 		itemFactors,
 	}}
@@ -692,14 +698,14 @@ func materialHead(at *itemRowAt) string {
 	if !m.Allow {
 		state = x.word("editor.items.state.forbid")
 	}
-	t := x.contextBase().table
+	t := at.tables()
 	shape, material := itemCellOf(cell)
-	return fmt.Sprintf(x.word("editor.items.materialstate"), head, x.scaleText("tier", t.Shapes, shape), x.scaleText("material", t.Materials, material), state)
+	return fmt.Sprintf(x.word("editor.items.materialstate"), head, x.scaleText("tier", t.Shapes, shape), x.materialText(t, material), state)
 }
 
 // materialCell is the grid cell of material record m, 0 for none.
 func (at *fieldAt) materialCell(m mod.ItemRow) int {
-	if t := at.x.contextBase().table; t != nil {
+	if t := at.tables(); t != nil {
 		return itemRecordCell(t, m)
 	}
 	return 0
@@ -732,12 +738,12 @@ func (x *MapInspector) scaleText(axis string, sc data.ScaleTable, i int) string 
 	return x.itemGroupText(axis, name, data.RowKey(name))
 }
 
-// materialOrder is the indices 0..n-1 of the first n entries of sc in the
-// order the map editor lists materials: bronze, iron, steel, mithrill,
-// adamantium, meteoric, crystal, silver, gold, leather, hard leather,
-// dragon leather, wood, magic wood, bone, none. Entries named otherwise
-// follow in index order; nil sc gives none, and n stops at sc.Len().
-func materialOrder(sc data.ScaleTable, n int) []int {
+// materialOrder is the places of the materials of sc in the order the map
+// editor lists them: bronze, iron, steel, mithrill, adamantium, meteoric,
+// crystal, silver, gold, leather, hard leather, dragon leather, wood, magic
+// wood, bone, none. Materials named otherwise, those the mods add among them,
+// follow in the order of their places; nil sc gives none.
+func materialOrder(sc data.ScaleTable) []int {
 	order := []string{
 		"Bronze", "Iron", "Steel", "Mithrill", "Adamantium", "Meteoric",
 		"Crystal", "Silver", "Gold", "Leather", "Hard Leather",
@@ -746,21 +752,20 @@ func materialOrder(sc data.ScaleTable, n int) []int {
 	if sc == nil {
 		return nil
 	}
-	n = min(max(n, 0), sc.Len())
 	rank := make(map[string]int, len(order))
 	for i, name := range order {
 		rank[name] = i
 	}
 	buckets := make([][]int, len(order))
 	var rest []int
-	for i := range n {
+	for i := range data.Materials(sc) {
 		if k, ok := rank[sc.EntryName(i)]; ok {
 			buckets[k] = append(buckets[k], i)
 		} else {
 			rest = append(rest, i)
 		}
 	}
-	out := make([]int, 0, n)
+	var out []int
 	for _, bucket := range buckets {
 		out = append(out, bucket...)
 	}
@@ -770,25 +775,28 @@ func materialOrder(sc data.ScaleTable, n int) []int {
 // itemTierRow and itemMaterialRow are the tier and the material of a row, each a
 // choice of the first entries of its scale by their words.
 func itemTierRow() fieldRow[mod.ItemRow] {
-	return scaleRow("tier", data.ShopShapes, func(t *mapload.Table) data.ScaleTable { return t.Shapes }, func(r *mod.ItemRow) *string { return &r.Tier },
-		func(sc data.ScaleTable, n int) []int {
+	return scaleRow("tier", "pair.tier", func(t *mapload.Table) data.ScaleTable { return t.Shapes }, func(r *mod.ItemRow) *string { return &r.Tier },
+		func(sc data.ScaleTable) []int {
 			var out []int
-			for i := 0; i < sc.Len() && i < n; i++ {
+			for i := 0; i < sc.Len() && i < data.ShopShapes; i++ {
 				out = append(out, i)
 			}
 			return out
-		})
+		}, func(x *MapInspector, t *mapload.Table, i int) string { return x.scaleText("tier", t.Shapes, i) })
 }
 
 func itemMaterialRow() fieldRow[mod.ItemRow] {
-	return scaleRow("material", data.ShopMaterials, func(t *mapload.Table) data.ScaleTable { return t.Materials }, func(r *mod.ItemRow) *string { return &r.Material }, materialOrder)
+	return scaleRow("material", "pair.material", func(t *mapload.Table) data.ScaleTable { return t.Materials }, func(r *mod.ItemRow) *string { return &r.Material }, materialOrder,
+		(*MapInspector).materialText)
 }
 
 // scaleRow is the entry of a tier or material scale the row names at of, among
-// its first n in the order of order, valued by its place counted from 1.
-func scaleRow(axis string, n int, scale func(t *mapload.Table) data.ScaleTable, of func(r *mod.ItemRow) *string, order func(sc data.ScaleTable, n int) []int) fieldRow[mod.ItemRow] {
-	return fieldRow[mod.ItemRow]{key: axis, word: "pair." + axis, show: func(at *itemRowAt) shown {
-		t := at.x.contextBase().table
+// those of order in its order, shown by text and valued by its place counted
+// from 1.
+func scaleRow[R any](key, word string, scale func(t *mapload.Table) data.ScaleTable, of func(r *R) *string, order func(sc data.ScaleTable) []int,
+	text func(x *MapInspector, t *mapload.Table, i int) string) fieldRow[R] {
+	return fieldRow[R]{key: key, word: word, show: func(at *recordAt[R]) shown {
+		t := at.tables()
 		if t == nil {
 			return nil
 		}
@@ -797,21 +805,23 @@ func scaleRow(axis string, n int, scale func(t *mapload.Table) data.ScaleTable, 
 		if sc == nil {
 			return f
 		}
-		for _, i := range order(sc, n) {
-			name := sc.EntryName(i)
-			f[0].Choices = append(f[0].Choices, at.x.textChoice(int64(i+1), at.x.itemGroupText(axis, name, data.RowKey(name))))
-			if name == *of(at.r) {
+		for _, i := range order(sc) {
+			f[0].Choices = append(f[0].Choices, at.x.textChoice(int64(i+1), text(at.x, t, i)))
+			if sc.EntryName(i) == *of(at.r) {
 				f[0].Value = int64(i + 1)
 			}
 		}
 		return f
-	}, set: func(at *itemRowAt) error {
-		t := at.x.contextBase().table
+	}, set: func(at *recordAt[R]) error {
+		t := at.tables()
 		if t == nil || scale(t) == nil {
 			return at.gone
 		}
 		sc := scale(t)
-		i, err := at.picked(min(n, sc.Len()))
+		i, err := at.picked(sc.Len())
+		if err == nil && !slices.Contains(order(sc), i) {
+			err = at.gone
+		}
 		if err == nil {
 			*of(at.r) = sc.EntryName(i)
 		}
@@ -927,8 +937,7 @@ func (at *fieldAt) itemNameText(store func(lang, value string) error) error {
 // (itemCellValue); with cell 0, as "new.material" adds it, the first tier
 // and material its masks do not allow, the first of each for a weapon row
 // the mod adds or a row that allows them all.
-func (x *MapInspector) newItemMaterial(it installItem, name string, cell int, allow bool) mod.ItemRow {
-	t := x.contextBase().table
+func newItemMaterial(t *mapload.Table, it installItem, name string, cell int, allow bool) mod.ItemRow {
 	shape, material := 0, 0
 	if cell > 0 {
 		shape, material = itemCellOf(cell)

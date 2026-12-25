@@ -200,7 +200,7 @@ func innEnchantData(t *Table) sim.InnEnchantData {
 		return sim.InnEnchantData{}
 	}
 	return sim.InnEnchantData{
-		Capacity: func(code uint16) int32 { return int32(int16(NewItemCapacity(code, t))) },
+		Capacity: func(item sim.ItemInstance) int32 { return int32(int16(NewItemCapacity(CodeOf(item), t))) },
 		Row: func(tag uint8) (int32, int32, bool) {
 			if t.Magic == nil || tag == 0 {
 				return 0, 0, false

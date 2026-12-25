@@ -73,14 +73,14 @@ func thingRows() []fieldRow[mod.ItemRow] {
 // newThingEdit adds a thing made of the first weapon of the install, or of
 // its first item, with that item's first tier and material and no magic.
 func (s *mapInspectionEdits) newThingEdit(at *pageAt) error {
-	x, d, sets := s.inspector, &at.d.Items, at.d.Strings
+	d, sets := &at.d.Items, at.d.Strings
 	var base installItem
 	for _, it := range at.install() {
 		if thingBaseRow(it) && (base.name == "" || base.table != "weapon" && it.table == "weapon") {
 			base = it
 		}
 	}
-	t := x.contextBase().table
+	t := at.tables()
 	if base.name == "" || t == nil {
 		return wordErr("editor.tables.none")
 	}

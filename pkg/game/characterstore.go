@@ -548,7 +548,7 @@ func (f *FrontEnd) characterSheet(c storedCharacter) ui.CharacterSheet {
 	s.Subject = partyPanelSubject(member, f.Table, f.Words)
 	s.Subject.Unplaced = true
 	if f.Archives != nil {
-		if doll, _ := composeUnitFigure(f.Archives.Containers, mapload.WithFaces(equipmentFromSlots(member.Worn), member.WornItems, f.Table), memberFigureID(member)); doll != nil {
+		if doll, _ := composeUnitFigure(f.Archives.Containers, mapload.WithFaces(mapload.RecordEquipment(member), member.WornItems, f.Table), memberFigureID(member)); doll != nil {
 			s.Doll = doll
 		}
 	}

@@ -80,8 +80,8 @@ func (s *mapInspectionEdits) equipmentFields(u *unitTemplateView) []ui.Inspectio
 			value = 0
 		}
 		for i, element := range elements {
-			if target, ok := mapload.EquipTarget(data.ItemCode(element.ItemCode()), x.table); ok && element.Field04 != 0 && target == slot.Number {
-				value, recipe = int64(element.ItemCode()), int64(element.TileMarkerIndex)
+			if target, ok := mapload.EquipTarget(mapload.LootCode(element, x.table), x.table); ok && element.Field04 != 0 && target == slot.Number {
+				value, recipe = int64(mapload.LootCode(element, x.table)), int64(element.TileMarkerIndex)
 				elementIndex = i + 1
 			}
 		}
@@ -165,7 +165,7 @@ func (s *mapInspectionEdits) setEquipment(m *mapedit.Editor, index, slot int, pa
 	var matches []int
 	if stock >= 0 {
 		for i, element := range loot.Records[stock].Elements {
-			if target, ok := mapload.EquipTarget(data.ItemCode(element.ItemCode()), t); ok && element.Field04 != 0 && target == slot {
+			if target, ok := mapload.EquipTarget(mapload.LootCode(element, t), t); ok && element.Field04 != 0 && target == slot {
 				matches = append(matches, i+1)
 			}
 		}
@@ -181,9 +181,9 @@ func (s *mapInspectionEdits) setEquipment(m *mapedit.Editor, index, slot int, pa
 		old := loot.Records[stock].Elements[matches[len(matches)-1]-1]
 		oldRecipe = old.TileMarkerIndex
 		if part == "material" || part == "tier" {
-			code := data.ItemCode(old.ItemCode())
+			code := mapload.LootCode(old, t)
 			material, tier := code.A(), code.C()
-			if value < 0 || part == "material" && value > 15 || part == "tier" && value > 7 {
+			if value < 0 || part == "material" && !hasMaterial(t.Materials, int(value)) || part == "tier" && value > 7 {
 				return false, wordErr("editor.err.variantfield")
 			}
 			if part == "material" {
@@ -200,14 +200,14 @@ func (s *mapInspectionEdits) setEquipment(m *mapedit.Editor, index, slot int, pa
 	} else if part != "" {
 		return false, wordErr("editor.err.wornvariant")
 	}
-	if value < -1 || value > 65535 || value == 0 && r.Arm == mapload.ArmNPC {
+	if value < -1 || value > 0 && !s.inspector.itemCodeBound(value) || value == 0 && r.Arm == mapload.ArmNPC {
 		return false, wordErr("editor.equipment.npcempty")
 	}
 	if value > 0 {
 		if target, ok := mapload.EquipTarget(data.ItemCode(value), t); !ok || target != slot {
 			return false, wordErr("editor.err.slotfit", value, slot)
 		}
-		if len(matches) > 0 && int64(loot.Records[stock].Elements[matches[len(matches)-1]-1].ItemCode()) == value {
+		if len(matches) > 0 && int64(mapload.LootCode(loot.Records[stock].Elements[matches[len(matches)-1]-1], t)) == value {
 			return false, nil
 		}
 	}
@@ -259,7 +259,7 @@ func (s *mapInspectionEdits) setEquipment(m *mapedit.Editor, index, slot int, pa
 		}
 	}
 	if value > 0 {
-		if err := s.writeStockItem(m, stock, mapload.ItemInstanceFromCode(uint16(value), t), 1, false); err != nil {
+		if err := s.writeStockItem(m, stock, mapload.MakeItem(data.ItemCode(value), t), 1, false); err != nil {
 			return false, err
 		}
 		if oldRecipe != 0 {
@@ -282,7 +282,7 @@ func (s *mapInspectionEdits) writeStockItem(m *mapedit.Editor, stock int, item s
 	if first {
 		key = "prependitem"
 	}
-	code := uint16(mapload.ItemFace(s.inspector.table, item))
+	code := mapload.ItemFace(s.inspector.table, item)
 	if err := m.SetField(mapedit.KindLoot, stock, key, int64(code)); err != nil {
 		return err
 	}
@@ -306,7 +306,7 @@ func (s *mapInspectionEdits) writeStockItem(m *mapedit.Editor, stock int, item s
 	refuse := func() error {
 		return wordErr("editor.equipment.recipecannot", item.Code)
 	}
-	base := mapload.ItemInstanceFromCode(code, s.inspector.table)
+	base := mapload.MakeItem(code, s.inspector.table)
 	if len(item.Effects) < len(base.Effects) || !slices.Equal(item.Effects[:len(base.Effects)], base.Effects) {
 		return refuse()
 	}

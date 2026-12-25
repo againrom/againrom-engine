@@ -17,7 +17,7 @@ type archiveWriter struct {
 	err     error
 	// prof is the game whose programmes the writer runs.
 	prof *Profile
-	// carryRows admits a Token row above a byte: the writer emits its low
+	// carryRows admits a value wideTokenRow names: the writer emits its low
 	// byte and collects the row for the caller's rows leaf. Without it such
 	// a row is refused.
 	carryRows bool

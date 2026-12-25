@@ -1554,18 +1554,33 @@ func raysFlag(flags uint8, id uint16) bool {
 	return spellArmOf(id).prismatic && flags&(spellFlagArea|spellFlagAreaHitsLo|spellFlagAreaHitsHi) == spellFlagAreaHitsHi
 }
 
+// itemOwnFlag on the effect count says the number of the item's own material,
+// two bytes, stands after its effects. No item without one sets it.
+const itemOwnFlag = 1 << 31
+
 func itemByteLen(item ItemInstance) int {
-	return itemHeadLen + itemEffectLen*len(item.Effects)
+	n := itemHeadLen + itemEffectLen*len(item.Effects)
+	if item.Own != 0 {
+		n += 2
+	}
+	return n
 }
 
 func appendItemBytes(out []byte, item ItemInstance) []byte {
 	out = binary.LittleEndian.AppendUint16(out, item.Code)
 	out = append(out, item.Kind)
 	out = binary.LittleEndian.AppendUint32(out, uint32(item.Price))
-	out = binary.LittleEndian.AppendUint32(out, uint32(len(item.Effects)))
+	count := uint32(len(item.Effects))
+	if item.Own != 0 {
+		count |= itemOwnFlag
+	}
+	out = binary.LittleEndian.AppendUint32(out, count)
 	for _, effect := range item.Effects {
 		out = append(out, effect.Kind, effect.Mode)
 		out = binary.LittleEndian.AppendUint32(out, effect.Operand)
+	}
+	if item.Own != 0 {
+		out = binary.LittleEndian.AppendUint16(out, item.Own)
 	}
 	return out
 }
@@ -1579,8 +1594,13 @@ func decodeItemBytes(data []byte, what string) (ItemInstance, int, error) {
 		Kind:  data[2],
 		Price: int32(binary.LittleEndian.Uint32(data[3:7])),
 	}
-	count := binary.LittleEndian.Uint32(data[7:11])
-	if need := int64(count) * itemEffectLen; need > int64(len(data)-itemHeadLen) {
+	head := binary.LittleEndian.Uint32(data[7:11])
+	count, own := head&^itemOwnFlag, head&itemOwnFlag != 0
+	need := int64(count) * itemEffectLen
+	if own {
+		need += 2
+	}
+	if need > int64(len(data)-itemHeadLen) {
 		return ItemInstance{}, 0, fmt.Errorf("sim: byte form truncated: %s declares %d effect(s), which need %d byte(s), %d left", what, count, need, len(data)-itemHeadLen)
 	}
 	item.Effects = make([]ItemEffect, count)
@@ -1588,6 +1608,12 @@ func decodeItemBytes(data []byte, what string) (ItemInstance, int, error) {
 	for i := range item.Effects {
 		item.Effects[i] = ItemEffect{Kind: data[off], Mode: data[off+1], Operand: binary.LittleEndian.Uint32(data[off+2 : off+6])}
 		off += itemEffectLen
+	}
+	if own {
+		if item.Own = binary.LittleEndian.Uint16(data[off:]); item.Own == 0 {
+			return ItemInstance{}, 0, fmt.Errorf("sim: %s states material 0 as a material of its own", what)
+		}
+		off += 2
 	}
 	if item.Code == 0 && !item.Empty() {
 		return ItemInstance{}, 0, fmt.Errorf("sim: %s has empty code with item metadata", what)

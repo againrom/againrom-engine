@@ -3,6 +3,7 @@ package game
 import (
 	"image"
 
+	"againrom/pkg/data"
 	"againrom/pkg/formats/bmp"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
@@ -78,7 +79,7 @@ type shopController struct {
 	// shopIconCache is the base item pictures the screen has resolved, keyed
 	// by item code and held across frames. Animated stars are a cell-paint
 	// layer and never mutate or duplicate these pictures.
-	shopIconCache map[uint16]*image.RGBA
+	shopIconCache map[data.ItemCode]*image.RGBA
 	// shopSpellAtlasImg/shopSpellAtlasTried/shopSpellIcons are the shop's
 	// install-owned cache for the same spellbook strip the mission view uses.
 	shopSpellAtlasImg   *bmp.Image

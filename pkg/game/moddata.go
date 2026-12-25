@@ -105,13 +105,17 @@ var modDataAppliers = map[string]modDataKind{
 				return name // it is in the install's bytes, or has no form in them
 			}
 		},
-		empty: func(d mod.Data) bool { return d.Items.Empty() && d.Documents.Empty() },
+		empty: func(d mod.Data) bool {
+			return d.Items.Empty() && d.Documents.Empty() && len(d.Factors.AddedMaterials()) == 0
+		},
 		ready: func(f *FrontEnd) bool {
 			t := f.Table
 			return t != nil && t.Shapes != nil && t.Materials != nil && t.Armors != nil && t.Shields != nil && t.Weapons != nil
 		},
 		lacks: noItemTables,
-		set:   layered(func(f *FrontEnd, d mod.Data) ([]mod.Override, error) { return f.setModItems(d.Items) }),
+		set: layered(func(f *FrontEnd, d mod.Data) ([]mod.Override, error) {
+			return f.setModItems(d.Items, d.Factors.AddedMaterials()...)
+		}),
 		check: func(f *FrontEnd, _ mod.Data, r *ModDataReport) error { return f.settleFactors(r.factors) },
 	},
 	"characters": {

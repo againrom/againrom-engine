@@ -255,6 +255,15 @@ func (w *World) instanceWeight(item ItemInstance) int32 {
 	return w.itemWeightOf(item.Code)
 }
 
+// weightByCode is the weight the code table gives the item; an item of a mod's
+// own material, which no code names, has the one it states.
+func (w *World) weightByCode(item ItemInstance) int32 {
+	if item.Own != 0 {
+		return int32(item.Weight)
+	}
+	return w.itemWeightOf(item.Code)
+}
+
 // CarriedLoad is the load law itself, over the two sums an actor's own state
 // gives it, and it is the ONE statement of that law in this tree.
 //

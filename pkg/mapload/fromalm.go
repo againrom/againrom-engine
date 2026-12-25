@@ -374,7 +374,7 @@ func fromALMRoster(m *alm.Map, t *Table, diff Difficulty, start *Start) (*sim.Wo
 				continue
 			}
 			DeclareCodeWeights(w, t, []uint16{item.Code})
-			slot, _ := EquipTarget(data.ItemCode(item.Code), t)
+			slot, _ := EquipTarget(CodeOf(item), t)
 			var retained []sim.ItemInstance
 			if element.use && slot > 0 && slot <= sim.EquipSlots && ItemRecipeEqual(item, inherited[slot-1]) {
 				item = inherited[slot-1].Clone()
@@ -382,7 +382,7 @@ func fromALMRoster(m *alm.Map, t *Table, diff Difficulty, start *Start) (*sim.Wo
 			}
 			e, _ := w.Entity(stock.id)
 			worn, _ := w.EquippedItems(stock.id)
-			displace := EquipmentDisplacement(slot, item.Code, worn, t)
+			displace := EquipmentDisplacement(slot, CodeOf(item), worn, t)
 			slot, use := t.stockUse().admits(e, roster[stock.id].Mage, item, slot, element.use, t)
 			if !w.ReceiveStockItem(stock.id, item, slot, displace, use, retained...) {
 				return nil, nil, fmt.Errorf("mapload: stock item %#04x could not reach actor %d", item.Code, stock.id)
@@ -645,11 +645,17 @@ func LeftOutLoot(element alm.LootElement, m *alm.Map) *LeftOutItem {
 	return nil
 }
 
+// LootCode is the code of the item a map's record holds: its low word, as the
+// game reads it, with the own material above it where the mods have that one.
+func LootCode(element alm.LootElement, t *Table) data.ItemCode {
+	return t.heldMaterial(data.ItemCode(element.Code))
+}
+
 func ItemInstanceFromLoot(element alm.LootElement, m *alm.Map, t *Table) (sim.ItemInstance, error) {
 	if out := LeftOutLoot(element, m); out != nil {
 		return sim.ItemInstance{}, out
 	}
-	item := ItemInstanceFromCode(element.ItemCode(), t)
+	item := MakeItem(LootCode(element, t), t)
 	if element.TileMarkerIndex == 0 {
 		return item, nil
 	}
@@ -700,7 +706,7 @@ func ItemInstanceFromLoot(element alm.LootElement, m *alm.Map, t *Table) (sim.It
 }
 
 func ItemRecipeEqual(a, b sim.ItemInstance) bool {
-	return a.Code == b.Code && a.Kind == b.Kind && a.Price == b.Price && slices.Equal(a.Effects, b.Effects)
+	return a.Code == b.Code && a.Own == b.Own && a.Kind == b.Kind && a.Price == b.Price && slices.Equal(a.Effects, b.Effects)
 }
 
 // relationFrom is the map's own diplomacy, stored the way the engine's map-load
@@ -978,7 +984,7 @@ func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...[sim.EquipSlot
 		// this arm's pre-hotfix loadout (the weapon alone) for that case, so
 		// a table too thin to fold armour still starts a person armed.
 		nativeBasis := nativeInitialModifier(nativeInitialBase(&h.Skill), &hworn, t, h.Skill[0], true, h.Profile().Fighter)
-		loadout, lok := ResolveEquipmentLoadout(equipmentFromSlots(itemEquipmentCodes(hworn)), w, false, t)
+		loadout, lok := ResolveEquipmentLoadout(EquipmentOf(hworn), w, false, t)
 		if !lok {
 			loadout = data.Loadout{Weapon: w, Rules: t.rules()}
 		}

@@ -856,7 +856,7 @@ func (f *FrontEnd) HeadlessSnapshot(screen ui.Screen) HeadlessState {
 		}
 		resolveDamage := func(code data.ItemCode) (uint16, int32, bool) {
 			if hasLiveID && f.live != nil {
-				if equipped, ok := f.live.world.Equipped(id); ok && equipped[0] == uint16(code) {
+				if equipped, ok := f.live.world.Equipped(id); ok && equipped[0] == code.Word() {
 					return liveWeaponCast(f.live.world, id, code)
 				}
 			}

@@ -167,7 +167,12 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 		for _, w := range mod.MapWarnings(mod.MapList(held, id, sh.data.Missions)) {
 			warnings = append(warnings, fmt.Sprintf("mod %q: %s", id, w))
 		}
-		set.Mods = append(set.Mods, mod.SetEntry{ID: id, Version: m.Manifest.Version, Digest: digest, Settings: values, StateFree: !state && !data.maps, MapsOnly: !state && data.maps})
+		rest, materials, err := tree.Rest(id, sh.data)
+		if err != nil {
+			return Result{}, fmt.Errorf("mod %q: %w", id, err)
+		}
+		set.Mods = append(set.Mods, mod.SetEntry{ID: id, Version: m.Manifest.Version, Digest: digest, Settings: values, StateFree: !state && !data.maps, MapsOnly: !state && data.maps,
+			Rest: rest, Materials: materials})
 	}
 	r, err := rules.New(sh.params)
 	if err != nil {

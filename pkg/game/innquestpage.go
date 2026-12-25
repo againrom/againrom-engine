@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"againrom/pkg/data"
+	"againrom/pkg/mapload"
 	"againrom/pkg/render/text"
 	"againrom/pkg/screenart"
 	"againrom/pkg/sim"
@@ -651,7 +653,7 @@ func (t *townScreen) rewardCell(list []innSeat, i int, in *roomSeatInput) {
 			item = sim.PlainItem(o.Item)
 		}
 		in.hover = itemInstanceInfoLines(item, t.in.Table, t.in.Words)
-		cell.Icon = t.rewardIcon(o.Item)
+		cell.Icon = t.rewardIcon(mapload.CodeOf(item))
 		cell.Star, cell.StarPhase = cell.Icon != nil && itemShowsStarTrail(item), t.rewardStars
 	}
 	if i == t.visit.given {
@@ -668,10 +670,10 @@ func (t *townScreen) rewardCell(list []innSeat, i int, in *roomSeatInput) {
 }
 
 // rewardIcon is item code's inventory picture, nil when it does not load.
-func (t *townScreen) rewardIcon(code uint16) *image.RGBA {
+func (t *townScreen) rewardIcon(code data.ItemCode) *image.RGBA {
 	mw := t.visit.live
 	if mw.invIconCache == nil {
-		mw.invIconCache = make(map[uint16]*image.RGBA)
+		mw.invIconCache = make(map[data.ItemCode]*image.RGBA)
 	}
 	src := mw.archive()
 	if src == nil && t.in.Archives != nil {

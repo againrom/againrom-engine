@@ -2400,9 +2400,9 @@ func (w *World) scriptItem(code uint16) ItemInstance {
 // isScriptItem reports that a script means item by code.
 func (w *World) isScriptItem(item ItemInstance, code uint16) bool {
 	if want, ok := w.scriptItems[code]; ok {
-		return item.Code == want.Code && slices.Equal(item.Effects, want.Effects)
+		return item.Code == want.Code && item.Own == want.Own && slices.Equal(item.Effects, want.Effects)
 	}
-	return item.Code == code
+	return item.Code == code && item.Own == 0
 }
 
 // scriptItemHolder is the FOUR REFUSALS both item arms share, and the index

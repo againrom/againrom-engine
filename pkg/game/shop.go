@@ -122,7 +122,7 @@ type ShopItem = shopitem.Item
 
 func shopItemFromInstance(item sim.ItemInstance, count int32) ShopItem {
 	item = item.Clone()
-	return ShopItem{ObjectID: item.ObjectID, Code: data.ItemCode(item.Code), Kind: item.Kind, Effects: item.Effects, Price: item.Price, Count: count, Weight: item.Weight, WeightPresent: item.WeightPresent, SourceEquipment: item.SourceEquipment, LoadedWord: item.LoadedWord, InnMarked: item.InnMarked()}
+	return ShopItem{ObjectID: item.ObjectID, Code: mapload.CodeOf(item), Kind: item.Kind, Effects: item.Effects, Price: item.Price, Count: count, Weight: item.Weight, WeightPresent: item.WeightPresent, SourceEquipment: item.SourceEquipment, LoadedWord: item.LoadedWord, InnMarked: item.InnMarked()}
 }
 
 // shopItemEqual is a page lot's identity: one city node, and one saved
@@ -628,6 +628,6 @@ func (s *Shop) rules() shopRules[ShopItem, ShopShelf] {
 		put:       func(items []ShopItem, i ShopItem) []ShopItem { return p.put(s, items, i) },
 		order:     p.order(s), join: p.join,
 		unsold:    func(i ShopItem) bool { return slices.Contains(p.unsold, i.Code) },
-		unshelved: func(i ShopItem) bool { return mapload.Treasure(s.tbl, uint16(i.Code)) },
+		unshelved: func(i ShopItem) bool { return mapload.Treasure(s.tbl, i.Code.Word()) },
 	}
 }

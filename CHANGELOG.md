@@ -28,6 +28,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] On the world map a companion of a mod walks his whole road, sets out from the town where the mod put it, and no longer comes from a mission you skipped. Before, his road could stop halfway.
 - [BASE] A save made in a mod where more than 1024 characters have fallen or stand at a place of the world map opens. Before, it was refused.
 - [ROM1] In a mod whose missions part by the hero's class, a mage goes his own way from the first mission on, also after a load of the save made at the start of a mission. Before, he could get the fighter's mission or a mercenary of the fighter's way.
+- [ROM2] A shop cell shows the price a mod gives a shipped item. Before, it showed the game's own price and took the mod's.
 
 ### For map makers and modders
 
@@ -47,6 +48,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The editor tool diff_mods also shows where a mission leads each hero. Before, two mods that differed only in that looked the same.
 - [BASE] A mod can change a material or a quality in one place: lighter adamantium, dearer steel, stronger elven things. Every sword, shield and armour of it follows, in shops, on heroes, on maps and in random finds.
 - [BASE] The Items page of the map editor has a list of the materials and qualities with their seven numbers. An empty field shows the number of the game.
+- [BASE] A mod can add a material of its own: a key, a word, the material it starts from and any of its seven numbers. Swords, shields and armours of it then appear in shops, on maps, on heroes and in random finds, and are saved.
+- [BASE] The Items page of the map editor has New material and Remove for a mod's own materials, and the table of every item has a row for each.
 
 ## 0.180.1
 

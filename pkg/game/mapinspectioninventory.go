@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
@@ -221,7 +222,7 @@ func (s *mapInspectionEdits) inventoryFields(index int) []ui.InspectionField {
 			label := fmt.Sprintf(x.word("editor.inventory.item"), ordinal)
 			key := bag.key(element, "")
 			out = append(out, ui.InspectionField{Key: key, Section: "inventory", Label: label, Group: x.word("editor.inventory.added"),
-				Value: int64(line.record.ItemCode()), Choices: choices, Groups: x.itemGroups, Pictures: s.itemPictures})
+				Value: int64(line.record.Code), Choices: choices, Groups: x.itemGroups, Pictures: s.itemPictures})
 			for _, worn := range bag.wornKeys() {
 				out = append(out, ui.InspectionField{Key: bag.key(element, worn), Section: "inventory", Label: label + " / " + x.word("editor.inventory.worn"), Group: x.word("editor.inventory.added"),
 					Value: int64(min(line.record.Field04, 1)), Meaning: x.word("editor.inventory.worn.note"),
@@ -394,11 +395,11 @@ func (b *bagCodec) writeLine(s *mapInspectionEdits, m *mapedit.Editor, index, el
 			return err == nil, err
 		case value == stockDuplicate && s.row().hasStockChoice(value):
 			return s.duplicateStockItem(m, stock, element)
-		case value > 0 && value == int64(line.record.ItemCode()):
+		case value > 0 && value == int64(line.record.Code):
 			return false, nil
 		}
 	}
-	if value < 0 || value > 65535 {
+	if value != 0 && !s.inspector.itemCodeBound(value) {
 		return false, wordErr("editor.err.carriedcode")
 	}
 	if value > 0 {
@@ -407,7 +408,7 @@ func (b *bagCodec) writeLine(s *mapInspectionEdits, m *mapedit.Editor, index, el
 		}
 	}
 	if part == "add" {
-		err = s.writeStockItem(m, stock, mapload.ItemInstanceFromCode(uint16(value), s.inspector.table), 0, false)
+		err = s.writeStockItem(m, stock, mapload.MakeItem(data.ItemCode(value), s.inspector.table), 0, false)
 	} else {
 		err = m.SetField(mapedit.KindLoot, stock, fmt.Sprintf("item%d", element), value)
 	}

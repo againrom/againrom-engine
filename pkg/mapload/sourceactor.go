@@ -27,7 +27,7 @@ func BindSourceItemDefinition(item sim.ItemInstance, t *Table) sim.ItemInstance 
 func LiftItemNumbers(item sim.ItemInstance, t *Table) sim.ItemInstance {
 	s := &item.SourceEquipment
 	if s.Class != 0 && s.Class <= sim.SourceShield && s.Wide == ([sim.ItemNumbers]int32{}) {
-		row := SourceConstructedItem(sim.ItemInstance{Code: item.Code}, t).SourceEquipment
+		row := SourceConstructedItem(sim.ItemInstance{Code: item.Code, Own: item.Own}, t).SourceEquipment
 		for n, v := range row.Wide {
 			if n := sim.ItemNumber(n); v != 0 && row.Class == s.Class {
 				if whole := *s; whole.Number(n) == row.Held(n) {

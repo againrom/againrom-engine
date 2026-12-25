@@ -274,7 +274,7 @@ func recipeItemChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionC
 	}
 	var out []ui.InspectionChoice
 	for i, item := range loot.Records[a.index].Elements {
-		name := s.inspector.fontUTF8(mapload.ItemDisplayName(s.inspector.table, mapload.ItemSubject{Code: data.ItemCode(item.ItemCode()), Form: mapload.ItemNameEditorList}))
+		name := s.inspector.fontUTF8(mapload.ItemDisplayName(s.inspector.table, mapload.ItemSubject{Code: mapload.LootCode(item, s.inspector.table), Form: mapload.ItemNameEditorList}))
 		place := fmt.Sprintf(s.inspector.word("editor.plain.item"), i+1)
 		out = append(out, encodedChoice(int64(i+1), place+": "+name))
 	}
@@ -282,13 +282,15 @@ func recipeItemChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionC
 }
 
 // ItemLook is an item code's name, the editor list's form of the item-name
-// builder, and the icon the inventory shows for it.
+// builder, and the icon the inventory shows for it. An item of an own material
+// the table lacks looks as the item of its base.
 func (s *mapInspectionEdits) ItemLook(code int64) (string, *image.RGBA) {
 	x := s.inspector
-	if x == nil || code <= 0 || code > math.MaxUint16 {
+	if x == nil || code <= 0 || code > math.MaxUint32 {
 		return "", nil
 	}
-	subject := editorItemSubject(x.table, uint16(code))
+	item := mapload.LootCode(alm.LootElement{Code: uint32(code)}, x.table)
+	subject := editorItemSubject(x.table, item)
 	name := x.fontUTF8(mapload.ItemDisplayName(x.table, subject))
 	var src entrySource
 	if art := x.archives.artSource(); art != nil {
@@ -307,7 +309,7 @@ func (s *mapInspectionEdits) ItemLook(code int64) (string, *image.RGBA) {
 	if m, ok := s.itemSpriteRow(code); ok {
 		icon = s.itemsPictureBy(m.Sprite, 0, itemPicture)
 	} else {
-		icon, _ = itemIcon(src, x.table, uint16(code), x.recordPictures["item.icons"])
+		icon, _ = itemIcon(src, x.table, item, x.recordPictures["item.icons"])
 	}
 	x.recordPictures["item"][code] = icon
 	return name, icon
@@ -370,11 +372,11 @@ func stockItemChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionCh
 	if !ok || part != "" || len(rows) == 0 {
 		return rows
 	}
-	var cur uint16
+	var cur data.ItemCode
 	worn := false
 	if m, err := s.model.View(); err == nil {
 		if loot, err := m.Loot(); err == nil && a.index >= 0 && a.index < len(loot.Records) && element <= len(loot.Records[a.index].Elements) {
-			cur = loot.Records[a.index].Elements[element-1].ItemCode()
+			cur = mapload.LootCode(loot.Records[a.index].Elements[element-1], s.inspector.table)
 			worn = loot.Records[a.index].Owner != 0 && loot.Records[a.index].Elements[element-1].Field04 != 0
 		}
 	}
@@ -394,7 +396,7 @@ func stockItemChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionCh
 // withSecondItemChoice adds the Data.bin row name for a second-game sack item
 // code that the shipped item-name table does not list (R2-ENGINE-1513,
 // R2-ASSET-319).
-func (s *mapInspectionEdits) withSecondItemChoice(rows []ui.InspectionChoice, code uint16) []ui.InspectionChoice {
+func (s *mapInspectionEdits) withSecondItemChoice(rows []ui.InspectionChoice, code data.ItemCode) []ui.InspectionChoice {
 	x := s.inspector
 	subject := editorItemSubject(x.table, code)
 	if code == 0 || subject.Rows == nil {
@@ -412,9 +414,9 @@ func (s *mapInspectionEdits) withSecondItemChoice(rows []ui.InspectionChoice, co
 // editorItemSubject is the item the editor names for code: a code the game's
 // rows resolve in the table is named by those rows, any other by the editor
 // list's form.
-func editorItemSubject(t *mapload.Table, code uint16) mapload.ItemSubject {
-	s := mapload.ItemSubject{Code: data.ItemCode(code), Form: mapload.ItemNameEditorList}
-	if rows := itemRowsOf(t, code); rows.Resolves(t) {
+func editorItemSubject(t *mapload.Table, code data.ItemCode) mapload.ItemSubject {
+	s := mapload.ItemSubject{Code: code, Form: mapload.ItemNameEditorList}
+	if rows := itemRowsOf(t, code.Word()); rows.Resolves(t) {
 		s.Rows, s.Form = rows, mapload.ItemNamePlayer
 	}
 	return s

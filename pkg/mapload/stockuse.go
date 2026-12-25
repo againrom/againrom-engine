@@ -29,7 +29,7 @@ func (u StockUse) suits(mage bool, item sim.ItemInstance, t *Table) bool {
 	if !u.Suited {
 		return true
 	}
-	allowed, _ := data.AllowsItem(data.ItemCode(item.Code), mage, t.Weapons, t.Shields, t.Armors)
+	allowed, _ := data.AllowsItem(CodeOf(item), mage, t.Weapons, t.Shields, t.Armors)
 	return allowed
 }
 
@@ -114,5 +114,5 @@ func plainArmourChange(previous, items [sim.EquipSlots]sim.ItemInstance) ([]sim.
 // wornArmour is the defence and absorption worn pieces add to the unit that
 // wears them, whatever its class (ITEM-ARMFOLD-033, R2-ENGINE-4569).
 func wornArmour(worn [sim.EquipSlots]sim.ItemInstance, t *Table) data.EquipMod {
-	return data.FoldWear(equipmentFromSlots(itemEquipmentCodes(worn)), t.Shapes, t.Materials, t.Shields, t.Armors)
+	return data.FoldWear(EquipmentOf(worn), t.Shapes, t.Materials, t.Shields, t.Armors)
 }

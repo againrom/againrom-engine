@@ -141,10 +141,7 @@ func (mw *mapWorld) recomputeCharacter(c *characterDerive, force bool) {
 		mw.derivedSkills[c.id] = derivedSkillState{e.Skill, e.NativeTraining}
 		return
 	}
-	var eq data.Equipment
-	for slot, item := range items {
-		eq.SetCode(slot+1, data.ItemCode(item.Code))
-	}
+	eq := mapload.EquipmentOf(items)
 	// Read the current member's weapon latch; entry derivation inputs are
 	// frozen and cannot record a later equip, unequip or sale.
 	// A person outside the party has only this record of a weapon taken off.
@@ -364,10 +361,7 @@ func (mw *mapWorld) seedItemSpeed(c characterDerive, e sim.Entity, items [sim.Eq
 	if !e.Humanoid {
 		return
 	}
-	var eq data.Equipment
-	for slot, item := range items {
-		eq.SetCode(slot+1, data.ItemCode(item.Code))
-	}
+	eq := mapload.EquipmentOf(items)
 	everEquipped := c.member.WeaponMaterialized || mw.weaponFallbackSpent(eq)
 	if sheet, ok := mw.deriveSheet(&c, e, c.member, items, items, everEquipped); ok {
 		mw.world.SeedItemSpeed(c.id, sheet.d.SpeedModifier)

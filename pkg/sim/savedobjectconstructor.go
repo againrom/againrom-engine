@@ -123,7 +123,7 @@ func (w *World) constructSavedAcquisition(item ItemStack) (ItemStack, bool) {
 		return item, false
 	}
 	if fresh := w.innMap.Enchant.Capacity; fresh != nil && value.NativeRecord == nil && value.SourceEquipment.Class != 0 {
-		row.F48 = uint16(fresh(value.Code))
+		row.F48 = uint16(fresh(value))
 		row.F48 = row.CapacityWord()
 	}
 	n.Items = append(n.Items, row)

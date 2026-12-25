@@ -83,7 +83,7 @@ func (s *Shop) stockProfile(t *mapload.Table, r shopDrawSource) shopstock.Profil
 		}
 	}
 	plain := func(c shopStockCandidate, _ shopstock.Source) (ShopItem, bool) {
-		return shopItemFromInstance(sim.ItemInstance{Code: uint16(c.row.Code), Kind: c.row.ItemKind, Price: c.row.Price}, 1), true
+		return shopItemFromInstance(sim.ItemInstance{Code: c.row.Code.Word(), Own: c.row.Code.Own(), Kind: c.row.ItemKind, Price: c.row.Price}, 1), true
 	}
 	p := shopstock.Profile[shopStockCandidate, ShopItem]{Repeat: shopEffectRepeat}
 	enchanted := func(c shopStockCandidate, src shopstock.Source) (ShopItem, bool) {

@@ -562,7 +562,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 				}
 			}
 			for n, e := range l.Elements {
-				if !mapload.ResolveItemName(x.table, editorItemSubject(x.table, e.ItemCode())).Known && !x.modItemPair(data.ItemCode(e.ItemCode())) {
+				if code := mapload.LootCode(e, x.table); !mapload.ResolveItemName(x.table, editorItemSubject(x.table, code)).Known && !x.modItemPair(code) {
 					r.Warning = joinInspectionWarning(r.Warning, fmt.Sprintf("Item %d name unresolved", n))
 				}
 			}

@@ -369,7 +369,7 @@ func (s *mapInspectionEdits) checkNewValue(r ui.InspectionNewRecord, key string)
 				return err
 			}
 		case "item":
-			if v <= 0 || v > math.MaxUint16 {
+			if !s.inspector.itemCodeBound(v) {
 				return wordErr("editor.err.itemcode", v)
 			}
 			if err := s.inspector.checkItem(v); err != nil {

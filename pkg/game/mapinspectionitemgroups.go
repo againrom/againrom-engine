@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"fmt"
 	"image"
+	"math"
+	"slices"
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
@@ -20,7 +22,7 @@ func (x *MapInspector) itemChoiceGroups(choices []ui.InspectionChoice) []ui.Insp
 	var groups []ui.InspectionChoiceGroup
 	seen := map[itemChoiceKind]int{}
 	for _, choice := range choices {
-		if choice.Value <= 0 || choice.Value > 65535 {
+		if choice.Value <= 0 || choice.Value > math.MaxUint32 {
 			continue
 		}
 		code := data.ItemCode(choice.Value)
@@ -91,45 +93,45 @@ func (s *mapInspectionEdits) itemSpriteRow(code int64) (mod.ItemRow, bool) {
 	}
 	var source []byte
 	if d := s.project0(); d != nil {
-		source = d.Files[mod.ItemsFile]
+		source = slices.Concat(d.Files[mod.ItemsFile], d.Files[mod.FactorsFile])
 	} else {
-		var err error
-		if source, err = modDataFile(x.mod.dir, mod.ItemsFile); err != nil {
-			return mod.ItemRow{}, false
+		for _, file := range []string{mod.ItemsFile, mod.FactorsFile} {
+			held, err := modDataFile(x.mod.dir, file)
+			if err != nil {
+				return mod.ItemRow{}, false
+			}
+			source = append(source, held...)
 		}
 	}
 	if k := x.itemSprites; k == nil || k.mod != x.mod || k.table != x.table || k.base != base || !bytes.Equal(k.source, source) {
-		x.itemSprites = &itemSpriteIndex{mod: x.mod, table: x.table, base: base, source: bytes.Clone(source), rows: s.itemSpriteRows(base)}
+		x.itemSprites = &itemSpriteIndex{mod: x.mod, table: x.table, base: base, source: source, rows: s.itemSpriteRows()}
 	}
 	row, ok := x.itemSprites.rows[code]
 	return row, ok
 }
 
-// itemSpriteRows are itemSpriteRow's rows over the tables t beneath the mod,
-// by the codes the game gives the items they name; none when the held items
-// do not read.
-func (s *mapInspectionEdits) itemSpriteRows(t *mapload.Table) map[int64]mod.ItemRow {
+// itemSpriteRows are itemSpriteRow's rows, by the codes the game gives the
+// items they name; none when the held items do not read.
+func (s *mapInspectionEdits) itemSpriteRows() map[int64]mod.ItemRow {
 	x := s.inspector
-	items, err := s.heldItems()
+	d, err := s.heldItems()
 	if err != nil {
 		return nil
 	}
+	t := x.itemTables(d)
 	install, out := x.installItems(), map[int64]mod.ItemRow{}
-	for _, m := range items.Of(mod.ItemMaterial) {
-		if !m.Allow || m.Sprite == "" {
-			continue
-		}
-		shape, material := scaleIndex(t.Shapes, m.Tier, data.ShopShapes), scaleIndex(t.Materials, m.Material, data.ShopMaterials)
-		if shape < 0 || material < 0 {
+	for _, m := range d.Items.Of(mod.ItemMaterial) {
+		p, ok := recordPair(t, m)
+		if !ok || !m.Allow || m.Sprite == "" {
 			continue
 		}
 		if it, ok := installFind(install, m.Item); ok {
-			out[int64(data.ComposeItemCode(material, it.class, shape, it.row))] = m
+			out[int64(data.ComposeItemCode(p.material, it.class, p.shape, it.row))] = m
 			continue
 		}
 		for _, it := range x.table.Mods.Items {
-			if c := data.ItemCode(it.Code); it.Mod == x.mod.id && it.Key == m.Item && c.A() == material && c.C() == shape {
-				out[int64(c)] = m
+			if c := data.ItemCode(it.Code); it.Mod == x.mod.id && it.Key == m.Item && c.A() == data.BaseMaterial(p.material) && c.C() == p.shape {
+				out[int64(data.WideCode(it.Code, data.OwnNumber(p.material)))] = m
 			}
 		}
 	}

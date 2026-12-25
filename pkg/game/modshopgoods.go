@@ -62,7 +62,7 @@ func (t *townScreen) modGoods() []ShopItem {
 		}
 		for _, name := range row.Things {
 			item, ok := mapload.CheatItem(name, t.in.Table)
-			if unit := (sim.ItemInstance{Code: item.Code, Kind: item.Kind, Effects: item.Effects, Price: item.Price}); ok && !heldOnShelf(out, unit) {
+			if unit := (sim.ItemInstance{Code: item.Code, Own: item.Own, Kind: item.Kind, Effects: item.Effects, Price: item.Price}); ok && !heldOnShelf(out, unit) {
 				out = append(out, shopItemFromInstance(unit, 1))
 			}
 		}
@@ -74,7 +74,7 @@ func (t *townScreen) modGoods() []ShopItem {
 // for none. An emptied place holds none.
 func shelfPlace(items []ShopItem, unit sim.ItemInstance) int {
 	return slices.IndexFunc(items, func(i ShopItem) bool {
-		return i.Count > 0 && uint16(i.Code) == unit.Code && slices.Equal(i.Effects, unit.Effects)
+		return i.Count > 0 && i.Code == mapload.CodeOf(unit) && slices.Equal(i.Effects, unit.Effects)
 	})
 }
 

@@ -8,8 +8,7 @@ import (
 
 // NewItemCapacity is the capacity word +0x48 a new item of code is made with
 // (ITEM-ARMFILL-032, R2-ENGINE-5645): 0 outside the equipment families.
-func NewItemCapacity(code uint16, t *Table) uint16 {
-	c := data.ItemCode(code)
+func NewItemCapacity(c data.ItemCode, t *Table) uint16 {
 	if t == nil || t.Shapes == nil || t.Materials == nil || !c.Family().Equipment() {
 		return 0
 	}
@@ -20,7 +19,7 @@ func NewItemCapacity(code uint16, t *Table) uint16 {
 // item's, so a loaded plain piece and a made one are one value.
 func SettleCapacity(item sim.ItemInstance, t *Table) sim.ItemInstance {
 	if t != nil && t.Shapes != nil && t.Materials != nil {
-		item.LoadedWord = item.LoadedWord.Settled(NewItemCapacity(item.Code, t))
+		item.LoadedWord = item.LoadedWord.Settled(NewItemCapacity(CodeOf(item), t))
 	}
 	return item
 }
@@ -37,7 +36,7 @@ func LowerOverCapacity(item sim.ItemInstance, t *Table) sim.ItemInstance {
 	if item.Empty() || len(item.Effects) == 0 || t == nil || t.Shapes == nil || t.Materials == nil || t.Magic == nil {
 		return item
 	}
-	code := data.ItemCode(item.Code)
+	code := CodeOf(item)
 	if !code.Family().Equipment() {
 		return item
 	}
@@ -65,7 +64,7 @@ func LowerOverCapacity(item sim.ItemInstance, t *Table) sim.ItemInstance {
 		// word (+0x1c) 2: it skips the capacity loop and caps a first effect
 		// of tag 2 at 3 unless the material (+0x46) is 4 or 2.
 		exempt = true
-		if effects[0].Kind != 2 || code.A() == 4 || code.A() == 2 {
+		if effects[0].Kind != 2 || data.BaseMaterial(code.A()) == 4 || data.BaseMaterial(code.A()) == 2 {
 			return counted(effects)
 		}
 		floor = 4

@@ -883,7 +883,7 @@ func unitRowDefinition(t *Table, index int, diff Difficulty) (data.UnitDef, [sim
 	worn := wornFromWeaponItem(weaponItem)
 	cells, _ := creatureGearCells(gear)
 	// A template that states a shield, even an empty one, replaces the row's.
-	if gear.Shield == nil && (weaponItem.Empty() || WeaponAllowsShield(data.ItemCode(weaponItem.Code), t)) {
+	if gear.Shield == nil && (weaponItem.Empty() || WeaponAllowsShield(CodeOf(weaponItem), t)) {
 		cells[cellShield] = shield
 	}
 	gearWorn, _, _, gerr := wearRowItems(cells, anyWearer, t)
@@ -978,7 +978,7 @@ func appendBag(carried []sim.ItemInstance, names []string, t *Table) []sim.ItemI
 
 func wornFromWeaponItem(item sim.ItemInstance) [sim.EquipSlots]sim.ItemInstance {
 	var worn [sim.EquipSlots]sim.ItemInstance
-	if slot, ok := data.EquipSlotFor(data.ItemCode(item.Code)); ok {
+	if slot, ok := data.EquipSlotFor(CodeOf(item)); ok {
 		worn[slot-1] = item.Clone()
 	}
 	return worn
@@ -1246,14 +1246,14 @@ func SpeakerOutfit(sub int32, mage, female bool, t *Table) (worn [sim.EquipSlots
 	}
 	if sid, named := t.npc().ServerID(sub); named {
 		if i := data.FindHumanByServerID(c, sid); i != data.NotFound {
-			if w, name := rowOutfit(c, i, t); w != ([sim.EquipSlots]uint16{}) {
-				return w, name, true
+			if w, name := rowOutfit(c, i, t); !itemEquipmentEmpty(w) {
+				return itemEquipmentCodes(w), name, true
 			}
 		}
 	}
 	if _, i, found := data.ChargenBase(c, mage, female); found {
-		if w, name := rowOutfit(c, i, t); w != ([sim.EquipSlots]uint16{}) {
-			return w, name, true
+		if w, name := rowOutfit(c, i, t); !itemEquipmentEmpty(w) {
+			return itemEquipmentCodes(w), name, true
 		}
 	}
 	return worn, "", false
@@ -1261,21 +1261,21 @@ func SpeakerOutfit(sub int32, mage, female bool, t *Table) (worn [sim.EquipSlots
 
 // RowOutfit is Humans row index's own worn set, as a placement of that row
 // wears it; zero for an index the table does not hold.
-func RowOutfit(index int, t *Table) (worn [sim.EquipSlots]uint16) {
+func RowOutfit(index int, t *Table) data.Equipment {
 	c := t.humans()
 	if c == nil || index <= 0 || index >= c.Len() {
-		return worn
+		return data.Equipment{}
 	}
-	worn, _ = rowOutfit(c, index, t)
-	return worn
+	worn, _ := rowOutfit(c, index, t)
+	return EquipmentOf(worn)
 }
 
 // rowOutfit is one Humans row's own worn set and its name, through the two
 // functions definitionForHuman already puts a placed person's row through.
-func rowOutfit(c data.Collection, index int, t *Table) ([sim.EquipSlots]uint16, string) {
+func rowOutfit(c data.Collection, index int, t *Table) ([sim.EquipSlots]sim.ItemInstance, string) {
 	name := c.EntryName(index)
-	rawWorn, _, wep, _ := WearRow(c.EntryStrings(index), HumanRowMage(index, t), t)
-	return startingLoadout(name, wep, t, rawWorn), name
+	rawWorn, _, wep, _ := wearRowItems(c.EntryStrings(index), personWearer(HumanRowMage(index, t)), t)
+	return startingLoadoutItems(name, wep, t, rawWorn), name
 }
 
 const (
@@ -1384,7 +1384,7 @@ func wearRowCells(names []string, who rowWearer, t *Table) (worn [sim.EquipSlots
 			if resolveErr == nil {
 				if slot, ok := data.EquipSlotFor(s.Code); !ok {
 					at.Err = errNoEquipSlot
-				} else if who.wears(item, t) && (worn[cellWeapon].Empty() || WeaponAllowsShield(data.ItemCode(worn[cellWeapon].Code), t)) {
+				} else if who.wears(item, t) && (worn[cellWeapon].Empty() || WeaponAllowsShield(CodeOf(worn[cellWeapon]), t)) {
 					worn[slot-1], at.Slot = item, slot
 				} else {
 					carried, at.Carried, at.Unsuited = append(carried, item), true, !who.wears(item, t)
@@ -1698,6 +1698,14 @@ type ModItem struct {
 	// Code and Row are the item's own code and its row in the item table.
 	Code uint16
 	Row  uint8
+	// Own is the number of a material the mod adds: the entry is the material
+	// itself, with no code, and ModItemOf the item of it a code names.
+	Own uint16
+	// Word is the shown word of that material, in its first form.
+	Word string
+	// Material and MaterialMod are the key of the own material of an item
+	// ModItemOf answers and the mod that adds it.
+	Material, MaterialMod string
 	// StandInCode and StandInRow are the original item a save holds instead.
 	StandInCode uint16
 	StandInRow  uint8
@@ -1717,6 +1725,9 @@ type ModItem struct {
 	// item. A folder is a treasure of price 0 whose use opens its register.
 	Register int32
 }
+
+// ItemCode is the item's whole code.
+func (m ModItem) ItemCode() data.ItemCode { return data.WideCode(m.Code, m.Own) }
 
 // FolderKey is the item key of the folder of register id: no treasure key
 // holds a dot, so it names no other item of its mod.

@@ -41,12 +41,20 @@ func takePrefix(s string, t ScaleTable) (index int, name string, rest string) {
 	if t == nil {
 		return 0, "", s
 	}
-	for i := t.Len() - 1; i >= 0; i-- {
+	dense, past := scalePlaces(t)
+	for k := dense + len(past) - 1; k >= 0; k-- {
+		i := k
+		if k >= dense {
+			i = past[k-dense]
+		}
 		n := t.EntryName(i)
 		if n == "" {
 			continue
 		}
 		found := strings.Index(s, n)
+		if i >= ShopMaterials && !strings.HasPrefix(s+" ", n+" ") {
+			continue // a mod's own material is a whole word before the row's name
+		}
 		if found < 0 {
 			continue
 		}
@@ -102,6 +110,20 @@ func takeCastSpell(suffix string) (token string, level int32, ok bool) {
 		v = v*10 + int32(d-'0')
 	}
 	return token, v, true
+}
+
+// impliedRowName is the row name a shield's or an armour's name leaves after
+// its material. A mod's own material implies the word of its base, and a name
+// that spells the row whole keeps it.
+func impliedRowName(material int, name, rest string, materials ScaleTable, rows Collection) string {
+	if OwnNumber(material) == 0 {
+		return impliedShapePrefix(name, rest)
+	}
+	implied := impliedShapePrefix(materials.EntryName(BaseMaterial(material)), rest)
+	if findByName(rows, strings.TrimSuffix(implied, " Shield")) == NotFound {
+		return rest
+	}
+	return implied
 }
 
 // impliedShapePrefix is FR-2b: after a shield's or an armour's material word

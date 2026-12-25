@@ -1307,7 +1307,7 @@ func startMissionScripted(m *alm.Map, t *Table, diff Difficulty, party []PartyMe
 	}
 	DeclareSourceConstructors(out, t)
 	declareSpellCreatures(out, t, diff)
-	declareScriptThings(out, t)
+	declareScriptItems(out, m, t)
 	if base.RandomMode() == random.Original {
 		out.SetRandom(random.Original, base.RandomState())
 	}

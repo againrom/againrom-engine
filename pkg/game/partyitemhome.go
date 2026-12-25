@@ -114,6 +114,18 @@ func (h partyItemHome) returnEntry() error {
 	return nil
 }
 
+// wholeOwnUnit is form of a unit of a mod's own material: the unit keeps the
+// material, and in a mission's form the weight and numbers it alone holds. A
+// bag unit of a town states neither.
+func wholeOwnUnit(u sim.ItemInstance, table *mapload.Table, form func(sim.ItemInstance) (sim.ItemInstance, bool)) (sim.ItemInstance, bool) {
+	out, ok := form(u)
+	if out.Own = u.Own; u.Own != 0 && out.WeightPresent {
+		out.WeightPresent, out.Weight, out.SourceEquipment = false, 0, sim.SourceEquipment{}
+		out = mapload.SourceConstructedItem(out, table)
+	}
+	return out, ok
+}
+
 // secondMissionItem is the engine's one item decoder over table, the base
 // object a mission builds for an item ID.
 func secondMissionItem(table *mapload.Table) func(uint16) sim.ItemInstance {
@@ -122,12 +134,13 @@ func secondMissionItem(table *mapload.Table) func(uint16) sim.ItemInstance {
 
 // keptForm is a pack unit in its bag form, false when the bag would lose it.
 func (p partyItemProfile) keptForm(it sim.ItemInstance, table *mapload.Table) (sim.ItemInstance, bool) {
-	return p.kept(it, secondMissionItem(table))
+	return wholeOwnUnit(it, table, func(it sim.ItemInstance) (sim.ItemInstance, bool) { return p.kept(it, secondMissionItem(table)) })
 }
 
 // missionForm is a bag unit in the form a mission holds it.
 func (p partyItemProfile) missionForm(u sim.ItemInstance, table *mapload.Table) sim.ItemInstance {
-	return p.mission(u, secondMissionItem(table))
+	out, _ := wholeOwnUnit(u, table, func(u sim.ItemInstance) (sim.ItemInstance, bool) { return p.mission(u, secondMissionItem(table)), true })
+	return out
 }
 
 // leaveLocation follows a departure from a location: the bag's units join
@@ -462,7 +475,7 @@ func secondHeroBag(chars []sav.Character) ([]sim.ItemInstance, error) {
 			continue
 		}
 		for _, p := range c.Items {
-			unit := sim.ItemInstance{Code: p.Code, Kind: p.Kind, Price: p.Price, LoadedWord: p.Loaded}
+			unit := sim.ItemInstance{Code: p.Code, Own: p.Own, Kind: p.Kind, Price: p.Price, LoadedWord: p.Loaded}
 			for _, e := range p.Effects {
 				unit.Effects = append(unit.Effects, sim.ItemEffect{Kind: e.Kind, Mode: e.Mode, Operand: e.Operand})
 			}

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 
-	"againrom/pkg/data"
 	"againrom/pkg/mapload"
 	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
@@ -159,7 +158,7 @@ func cityJoinForm(held, incoming sim.ItemInstance, table *mapload.Table) (sim.It
 
 func cityConstructItem(v sim.ItemInstance, table *mapload.Table) sim.ItemInstance {
 	built := mapload.SourceConstructedItem(v, table)
-	if !built.WeightPresent && !data.ItemCode(v.Code).Family().Equipment() {
+	if !built.WeightPresent && !mapload.CodeOf(v).Family().Equipment() {
 		built.WeightPresent, built.Weight = true, 1
 	}
 	return built

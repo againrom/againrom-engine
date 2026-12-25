@@ -112,7 +112,7 @@ func TestPiecesKeepTheirOwnCapacity(t *testing.T) {
 
 	table := identityDollTable()
 	piece := (*coldIdentityTown(t, first).Town.second.heroBag())[0]
-	piece.LoadedWord = piece.LoadedWord.WithCapacity(mapload.NewItemCapacity(piece.Code, table))
+	piece.LoadedWord = piece.LoadedWord.WithCapacity(mapload.NewItemCapacity(data.ItemCode(piece.Code), table))
 	if table.Shapes != nil && table.Materials != nil {
 		if _, held := mapload.SettleCapacity(piece, table).LoadedWord.Capacity(); held {
 			t.Error("a new item's capacity stays held")

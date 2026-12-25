@@ -8,13 +8,18 @@ import (
 	"strings"
 
 	"againrom/pkg/data"
+	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/ui"
+	"againrom/pkg/words"
 )
 
 // itemsFactorsKey is the items page's choice of the material or tier whose
 // factors it shows; the choice writes nothing.
 const itemsFactorsKey = "factors"
+
+// itemsNewMaterialKey is the items page's button that adds a material.
+const itemsNewMaterialKey = "new.factor"
 
 type factorAt = recordAt[mod.FactorRow]
 
@@ -27,10 +32,12 @@ type factorEntry struct {
 	place     int
 }
 
-// factorEntries are the materials of the game in the order the editor lists
-// materials (materialOrder), then its tiers.
-func (x *MapInspector) factorEntries() []factorEntry {
-	t := x.contextBase().table
+// ownMaterialID is the id of the entry of the material key a mod adds.
+func ownMaterialID(key string) string { return mod.MaterialFactors + "-own-" + key }
+
+// factorEntries are the materials of t, itemTables of the draft, in the order
+// the editor lists materials (materialOrder), then its tiers.
+func (x *MapInspector) factorEntries(t *mapload.Table) []factorEntry {
 	if t == nil {
 		return nil
 	}
@@ -41,11 +48,19 @@ func (x *MapInspector) factorEntries() []factorEntry {
 			if name == "" {
 				continue
 			}
-			out = append(out, factorEntry{id: axis + "-" + cmp.Or(data.RowKey(name), strconv.Itoa(i)), key: mod.FactorKey{Scale: axis, Name: name},
-				label: fmt.Sprintf(x.word("editor.items.factor."+axis), x.scaleText(axis, sc, i)), scale: sc, place: i})
+			e := factorEntry{id: axis + "-" + cmp.Or(data.RowKey(name), strconv.Itoa(i)), key: mod.FactorKey{Scale: axis, Name: name}, scale: sc, place: i}
+			if axis == mod.MaterialFactors {
+				if e.label = x.materialText(t, i); data.OwnNumber(i) != 0 {
+					e.id = ownMaterialID(name)
+				}
+			} else {
+				e.label = x.scaleText(axis, sc, i)
+			}
+			e.label = fmt.Sprintf(x.word("editor.items.factor."+axis), e.label)
+			out = append(out, e)
 		}
 	}
-	add(mod.MaterialFactors, t.Materials, materialOrder(t.Materials, data.ShopMaterials))
+	add(mod.MaterialFactors, t.Materials, materialOrder(t.Materials))
 	if t.Shapes != nil {
 		var tiers []int
 		for i := range min(maxTiers, t.Shapes.Len()) {
@@ -56,7 +71,9 @@ func (x *MapInspector) factorEntries() []factorEntry {
 	return out
 }
 
-func (at *fieldAt) factorEntries() []factorEntry { return once(at, "factors", at.x.factorEntries) }
+func (at *fieldAt) factorEntries() []factorEntry {
+	return once(at, "factors", func() []factorEntry { return at.x.factorEntries(at.tables()) })
+}
 
 // factorEntry is the entry the id names; false for none.
 func (at *fieldAt) factorEntry(id string) (factorEntry, bool) {
@@ -102,9 +119,9 @@ var itemFactorPick = pageOwn("editor.items.", fieldRow[mod.Data]{key: itemsFacto
 }})
 
 var itemFactors = &recordKind[mod.FactorRow]{words: "editor.items.",
-	pageKind: pageKind{name: "factor", ids: func(s *mapInspectionEdits, _ mod.Data) []string {
+	pageKind: pageKind{name: "factor", ids: func(s *mapInspectionEdits, d mod.Data) []string {
 		var ids []string
-		for _, e := range s.inspector.factorEntries() {
+		for _, e := range s.inspector.factorEntries(s.inspector.itemTables(d)) {
 			ids = append(ids, e.id)
 		}
 		return ids
@@ -139,8 +156,107 @@ var itemFactors = &recordKind[mod.FactorRow]{words: "editor.items.",
 	rows: factorRows(),
 }
 
+// newOwnMaterial adds a material of the mod: a free key, the page's word for
+// one in every language, and the base the game counts most items by.
+func newOwnMaterial(at *pageAt) error {
+	t := at.x.contextBase().table
+	if t == nil || t.Materials == nil {
+		return wordErr("editor.tables.none")
+	}
+	key := mod.RecordKey(mod.MaterialFactors, func(k string) bool { return materialPlace(at.tables().Materials, k) >= 0 || ownItem(at.d.Items, k) })
+	r := mod.FactorRow{Added: key, Base: t.Materials.EntryName(data.ModItemMaterial), NameKey: makeTextKey(at.d.Strings, "material."+key)}
+	r.SetField("name")
+	r.SetField("base")
+	for _, l := range textLanguages() {
+		at.d.Strings[l][r.NameKey] = words.For(l).Text("editor.items.factor.new")
+	}
+	at.d.Factors.Rows = append(at.d.Factors.Rows, r)
+	at.s.factor = ownMaterialID(key)
+	return nil
+}
+
+// materialUsers are the records of the mod that name the material it adds
+// under key, single pairs apart: a finished thing, the gear of a mission row's
+// party or adjusted character and of a character row, and a shop row's things.
+func materialUsers(at *factorAt, key string) ([]string, error) {
+	var users []string
+	add := func(names []string, place string) {
+		if mod.NamesMaterial(names, key) && !slices.Contains(users, place) {
+			users = append(users, place)
+		}
+	}
+	for _, r := range at.d.Items.Of(mod.ItemThing) {
+		if r.Material == key {
+			users = append(users, itemPlaceName(r.Name, r.Key))
+		}
+	}
+	if at.project == nil {
+		return users, nil
+	}
+	for _, m := range at.project.Missions {
+		place := mod.MissionsFile + " " + m.RowID()
+		for _, g := range m.Party {
+			add(g.Names(), place)
+		}
+		for _, a := range m.Adjust {
+			add(a.Names(), place)
+		}
+	}
+	for _, r := range at.project.Towns {
+		add(r.Row.Things, fmt.Sprintf(at.x.word("editor.globals.use.offer"), mod.TownsFile, r.Table, r.Key()))
+	}
+	held, err := at.s.heldRows(at.project, at.s.itemNames, mod.CharactersFile)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range held.Characters.Rows {
+		add(r.Names(), mod.CharactersFile+" "+cmp.Or(r.Key, r.Target))
+	}
+	return users, nil
+}
+
+// removeOwnMaterial takes a material out of the mod with the material records
+// that name it; one another record names stays (materialUsers).
+func removeOwnMaterial(at *factorAt) error {
+	key := at.r.Added
+	users, err := materialUsers(at, key)
+	if err != nil {
+		return err
+	}
+	if len(users) > 0 {
+		e, _ := at.factorEntry(at.id)
+		return wordErr("editor.items.err.used", e.label, strings.Join(users, ", "))
+	}
+	at.d.Items.Rows = slices.DeleteFunc(at.d.Items.Rows, func(r mod.ItemRow) bool { return r.Kind == mod.ItemMaterial && r.Material == key })
+	at.d.Factors.Rows = slices.DeleteFunc(at.d.Factors.Rows, func(r mod.FactorRow) bool { return r.Added == key })
+	return nil
+}
+
+// ownFactorRows are the word and the base of a material the mod adds, before
+// its factors, and removeFactorRow its removal, after them.
+func ownFactorRows() []fieldRow[mod.FactorRow] {
+	added := func(r *mod.FactorRow) bool { return r.Added != "" }
+	base := scaleRow("base", "factor.base", func(t *mapload.Table) data.ScaleTable { return t.Materials }, func(r *mod.FactorRow) *string { return &r.Base },
+		func(sc data.ScaleTable) []int {
+			return slices.DeleteFunc(materialOrder(sc), func(i int) bool { return data.OwnNumber(i) != 0 || sc.EntryName(i) == "" })
+		}, (*MapInspector).materialText)
+	base.when = added
+	return []fieldRow[mod.FactorRow]{
+		{key: "name.", word: "factor.name", when: added, show: func(at *factorAt) shown {
+			return at.langs(func(l string) string { return at.d.Strings[l][at.r.NameKey] })
+		}, set: func(at *factorAt) error {
+			return at.itemNameText(keyText{sets: at.d.Strings, key: &at.r.NameKey, base: "material." + at.r.Added}.set)
+		}},
+		base,
+	}
+}
+
+func removeFactorRow() fieldRow[mod.FactorRow] {
+	return fieldRow[mod.FactorRow]{key: "remove", when: func(r *mod.FactorRow) bool { return r.Added != "" }, show: (*factorAt).action, set: removeOwnMaterial}
+}
+
 func factorRows() []fieldRow[mod.FactorRow] {
-	var rows []fieldRow[mod.FactorRow]
+	rows := ownFactorRows()
 	for i, key := range mod.ItemFactors {
 		word := "pair." + key
 		if i == factorDamage {
@@ -167,5 +283,5 @@ func factorRows() []fieldRow[mod.FactorRow] {
 			return at.r.SetFactor(i, v)
 		}})
 	}
-	return rows
+	return append(rows, removeFactorRow())
 }

@@ -21,11 +21,11 @@ func WeaponAllowsShield(code data.ItemCode, t *Table) bool {
 	return ok && sim.HandsLeaveShieldFree(hands)
 }
 
-func EquipmentDisplacement(slot int, code uint16, worn [sim.EquipSlots]sim.ItemInstance, t *Table) int {
-	if slot == 1 && !worn[1].Empty() && !WeaponAllowsShield(data.ItemCode(code), t) {
+func EquipmentDisplacement(slot int, code data.ItemCode, worn [sim.EquipSlots]sim.ItemInstance, t *Table) int {
+	if slot == 1 && !worn[1].Empty() && !WeaponAllowsShield(code, t) {
 		return 2
 	}
-	if slot == 2 && !worn[0].Empty() && !WeaponAllowsShield(data.ItemCode(worn[0].Code), t) {
+	if slot == 2 && !worn[0].Empty() && !WeaponAllowsShield(CodeOf(worn[0]), t) {
 		return 1
 	}
 	return 0
@@ -37,7 +37,7 @@ func EquipmentDisplacement(slot int, code uint16, worn [sim.EquipSlots]sim.ItemI
 // either collection changed.
 func NormalizeShieldLoadout(worn *[sim.EquipSlots]sim.ItemInstance, carried *[]sim.ItemInstance, t *Table) bool {
 	if worn == nil || carried == nil || worn[1].Empty() || worn[0].Empty() ||
-		WeaponAllowsShield(data.ItemCode(worn[0].Code), t) {
+		WeaponAllowsShield(CodeOf(worn[0]), t) {
 		return false
 	}
 	*carried = append(*carried, worn[1].Clone())

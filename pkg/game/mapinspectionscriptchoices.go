@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
@@ -94,7 +95,7 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 		}
 	}
 	for _, item := range x.recordCatalog("item") {
-		value := uint32(uint16(item.Value - 0xe18))
+		value := mapload.ScriptItemValue(data.ItemCode(item.Value))
 		name := strings.TrimPrefix(item.Label, fmt.Sprintf("%d: ", item.Value))
 		add(mapload.ScriptItem, value, -1, name, fmt.Sprintf("%d: %s", value, name), 0)
 	}

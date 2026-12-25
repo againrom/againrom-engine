@@ -42,8 +42,8 @@ func heroAppearance(w *sim.World, id sim.EntityID, member mapload.PartyMember, l
 	var eq data.Equipment
 	var actor sim.Entity
 	if w != nil {
-		if slots, ok := w.Equipped(id); ok {
-			eq, look.Held = equipmentFromSlots(slots), true
+		if items, ok := w.EquippedItems(id); ok {
+			eq, look.Held = mapload.EquipmentOf(items), true
 			actor, _ = w.Entity(id)
 		}
 	}

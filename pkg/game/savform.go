@@ -1058,6 +1058,7 @@ func writeSecondTownBag(h *formHolding, bag mapload.PartyMember) error {
 		}
 	}
 	secondUnsaleableLast(&b.doc, hero)
+	itemWordsAlone(&b.doc)
 	var moved []uint16
 	if *doc, moved, err = sav.ReindexDocumentData(b.doc); err != nil {
 		return err

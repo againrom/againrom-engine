@@ -16,7 +16,7 @@ type PackLayout struct {
 func NewPackLayout(elements []ItemInstance, index PackIndex) *PackLayout {
 	l := &PackLayout{Index: index}
 	for _, e := range elements {
-		l.Elements = append(l.Elements, ItemInstance{Code: e.Code, Kind: e.Kind, Price: e.Price, Effects: e.Effects})
+		l.Elements = append(l.Elements, ItemInstance{Code: e.Code, Own: e.Own, Kind: e.Kind, Price: e.Price, Effects: e.Effects})
 	}
 	return l
 }
@@ -33,7 +33,9 @@ func (l PackLayout) places(pack []ItemStack) (from, at []int) {
 	}
 	for _, same := range []func(a, b ItemInstance) bool{
 		func(a, b ItemInstance) bool { return SameUnit(a, b, UnitForm) },
-		func(a, b ItemInstance) bool { return a.Code == b.Code && itemEffectsEqual(a.Effects, b.Effects) },
+		func(a, b ItemInstance) bool {
+			return a.Code == b.Code && a.Own == b.Own && itemEffectsEqual(a.Effects, b.Effects)
+		},
 		func(a, b ItemInstance) bool { return a.Code == b.Code },
 	} {
 		for i, e := range l.Elements {

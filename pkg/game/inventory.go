@@ -137,8 +137,8 @@ func buildInventorySubject(src entrySource, ms *Mission) (ui.InventorySubject, [
 // minted from, and the live world carries no equivalent field to prefer over
 // it.
 func missionDollEquipment(w *sim.World, id sim.EntityID, member mapload.PartyMember) (eq data.Equipment, fallback bool) {
-	if slots, ok := equippedIfAny(w, id); ok {
-		eq = equipmentFromSlots(slots)
+	if items, ok := equippedIfAny(w, id); ok {
+		eq = mapload.EquipmentOf(items)
 	} else {
 		eq = mapload.EquipmentFromParty(member)
 	}
@@ -149,18 +149,18 @@ func missionDollEquipment(w *sim.World, id sim.EntityID, member mapload.PartyMem
 	return eq, fallback
 }
 
-// equippedIfAny is w.Equipped(id) widened to tolerate w == nil, which
+// equippedIfAny is w.EquippedItems(id) widened to tolerate w == nil, which
 // buildInventorySubject's own callers can legitimately pass: openMission
 // always has a world by the time it calls missionDollEquipment (the world
 // is built before invSubject is), but a caller composing a subject with no
 // mission context at all — none exists in the shipped tree today, and none
 // is added by this pass — would otherwise panic on a nil receiver rather
 // than falling back to the party record like every pre-C1 caller did.
-func equippedIfAny(w *sim.World, id sim.EntityID) ([sim.EquipSlots]uint16, bool) {
+func equippedIfAny(w *sim.World, id sim.EntityID) ([sim.EquipSlots]sim.ItemInstance, bool) {
 	if w == nil {
-		return [sim.EquipSlots]uint16{}, false
+		return [sim.EquipSlots]sim.ItemInstance{}, false
 	}
-	return w.Equipped(id)
+	return w.EquippedItems(id)
 }
 
 func composeInventorySubject(src entrySource, id uint32, eq data.Equipment,
@@ -572,23 +572,28 @@ func loadItemIcon(src entrySource, addr string) (*image.RGBA, error) {
 // names an installed magic item row is that row's own. The code is read by
 // the second game's book form for every table, as before, so a first-game
 // item keeps its picture.
-func itemTemplateCode(table *mapload.Table, code uint16) data.ItemCode {
-	id, ok := sim.ItemInstance{Code: code}.BookSpell(rules.SpellGameSecond)
+func itemTemplateCode(table *mapload.Table, code data.ItemCode) data.ItemCode {
+	id, ok := sim.ItemInstance{Code: code.Word()}.BookSpell(rules.SpellGameSecond)
 	spell := int(id)
 	if !ok || table == nil || table.Spells == nil || spell >= table.Spells.Len() {
-		return data.ItemCode(code)
+		return code
 	}
 	if table.MagicItems != nil && int(code&0xff) < table.MagicItems.Len() {
-		return data.ItemCode(code)
+		return code
 	}
 	params := table.Spells.EntryParams(spell)
 	if len(params) <= 2 {
-		return data.ItemCode(code)
+		return code
 	}
 	if book := shopSchoolTemplateCode(table, "Book", params[2]); book != 0 {
 		return book
 	}
-	return data.ItemCode(code)
+	return code
+}
+
+// bookTemplateWord is itemTemplateCode for a bag's word.
+func bookTemplateWord(table *mapload.Table, code uint16) uint16 {
+	return itemTemplateCode(table, data.ItemCode(code)).Word()
 }
 
 // buildInventoryPack is T6's own builder, taking an ELEMENT per cell rather
@@ -701,8 +706,8 @@ func inventoryGold(subject ui.InventorySubject) uint32 {
 
 // itemIcon is the icon item code shows and the address it is read from: one
 // read per code, kept in cache; a failed or absent read is a nil icon.
-func itemIcon[K ~uint16 | ~int64](src entrySource, table *mapload.Table, code uint16, cache map[K]*image.RGBA) (*image.RGBA, string) {
-	addr := graphicsPrefix + data.ItemIconPath(itemTemplateCode(table, code))
+func itemIcon[C ~uint16 | ~uint32, K ~uint16 | ~uint32 | ~int64](src entrySource, table *mapload.Table, code C, cache map[K]*image.RGBA) (*image.RGBA, string) {
+	addr := graphicsPrefix + data.ItemIconPath(itemTemplateCode(table, data.ItemCode(code)))
 	if src == nil {
 		return nil, addr
 	}
@@ -716,17 +721,17 @@ func itemIcon[K ~uint16 | ~int64](src entrySource, table *mapload.Table, code ui
 
 // fillInventoryPack sets the subject's per-cell pack fields from the carried
 // stacks: the one place a subject's pack cells are built.
-func fillInventoryPack(subject *ui.InventorySubject, src entrySource, table *mapload.Table, stacks []sim.ItemStack, cache map[uint16]*image.RGBA, fixed func(data.ItemCode) bool) {
+func fillInventoryPack(subject *ui.InventorySubject, src entrySource, table *mapload.Table, stacks []sim.ItemStack, cache map[data.ItemCode]*image.RGBA, fixed func(data.ItemCode) bool) {
 	subject.Pack, subject.PackCount, _ = buildInventoryPack(src, table, stacks, cache)
 	subject.PackKeys = inventoryItemKeys(stacks)
 	subject.PackStars = itemStackStarFlags(stacks)
 	subject.PackFixed = make([]bool, len(stacks))
 	for i := range stacks {
-		subject.PackFixed[i] = fixed(data.ItemCode(stacks[i].Code))
+		subject.PackFixed[i] = fixed(mapload.CodeOf(stacks[i].ItemInstance))
 	}
 }
 
-func buildInventoryPack(src entrySource, table *mapload.Table, stacks []sim.ItemStack, cache map[uint16]*image.RGBA) ([]*image.RGBA, []uint32, []string) {
+func buildInventoryPack[K ~uint16 | ~uint32](src entrySource, table *mapload.Table, stacks []sim.ItemStack, cache map[K]*image.RGBA) ([]*image.RGBA, []uint32, []string) {
 	if len(stacks) == 0 {
 		// A CARRIER OF NOTHING ANSWERS NIL AND NOT AN EMPTY SLICE, which is
 		// the same value ui.InventorySubject's own zero holds — so a subject
@@ -739,7 +744,7 @@ func buildInventoryPack(src entrySource, table *mapload.Table, stacks []sim.Item
 	var unread []string
 	for i, st := range stacks {
 		counts[i] = st.Count
-		icon, addr := itemIcon(src, table, uint16(mapload.ItemFace(table, st.ItemInstance)), cache)
+		icon, addr := itemIcon(src, table, mapload.ItemFace(table, st.ItemInstance), cache)
 		if icon == nil {
 			unread = append(unread, addr)
 			continue

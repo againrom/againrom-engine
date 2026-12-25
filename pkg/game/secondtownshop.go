@@ -133,7 +133,7 @@ func secondShopTables(t *mapload.Table) (secondshop.Tables, bool) {
 	}
 	var out secondshop.Tables
 	out.ItemRecords = t.ItemRecords
-	out.TemplateCode = func(code uint16) uint16 { return uint16(itemTemplateCode(t, code)) }
+	out.TemplateCode = func(code uint16) uint16 { return bookTemplateWord(t, code) }
 	ok := true
 	for _, x := range []struct {
 		dst *secondshop.Collection

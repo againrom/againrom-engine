@@ -1,7 +1,8 @@
 package game
 
 import (
-	"slices"
+	"strconv"
+	"strings"
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
@@ -22,25 +23,75 @@ func factorScales(t *mapload.Table) map[string]factorScale {
 	return map[string]factorScale{mod.MaterialFactors: {&t.Materials, data.ShopMaterials}, mod.TierFactors: {&t.Shapes, maxTiers}}
 }
 
-// entries are the names of the scale's entries, "" for one without.
-func (s factorScale) entries() []string {
-	var names []string
-	for i := 0; *s.table != nil && i < (*s.table).Len() && i < s.most; i++ {
-		names = append(names, (*s.table).EntryName(i))
+// place is the place of the entry name in the scale, -1 for none.
+func (s factorScale) place(name string) int {
+	if *s.table == nil {
+		return -1
 	}
-	return names
+	if s.most == data.ShopMaterials {
+		return materialPlace(*s.table, name)
+	}
+	return scaleIndex(*s.table, name, s.most)
 }
 
-// setModFactors lays the factors the mods change over the install's materials
-// and tiers: every reader of the two tables counts an item by them.
+// materialPlace is the place of a material of t, one a mod adds among them.
+func materialPlace(t data.ScaleTable, name string) int {
+	for i := range data.Materials(t) {
+		if name != "" && t.EntryName(i) == name {
+			return i
+		}
+	}
+	return -1
+}
+
+// hasMaterial reports that place is one of the materials of t.
+func hasMaterial(t data.ScaleTable, place int) bool {
+	for i := range data.Materials(t) {
+		if i == place {
+			return true
+		}
+	}
+	return false
+}
+
+// materialNames lists the materials of t, those the mods add among them.
+func materialNames(t data.ScaleTable) string {
+	var names []string
+	for i := range data.Materials(t) {
+		if name := t.EntryName(i); name != "" {
+			names = append(names, strconv.Quote(name))
+		}
+	}
+	return strings.Join(names, ", ")
+}
+
+// setModFactors lays the materials the mods add and the factors they change
+// over the install's materials and tiers: every reader of the two tables
+// counts an item by them.
 func (f *FrontEnd) setModFactors(d mod.FactorData) ([]mod.FactorRow, []mod.Override, error) {
 	scales := factorScales(f.Table)
-	named := func(scale string) []string {
-		return slices.DeleteFunc(scales[scale].entries(), func(name string) bool { return name == "" })
+	named := func(scale string) (names []string) {
+		s := scales[scale]
+		for i := 0; *s.table != nil && i < (*s.table).Len() && i < s.most; i++ {
+			if name := (*s.table).EntryName(i); name != "" {
+				names = append(names, name)
+			}
+		}
+		return names
 	}
 	rows, overrides, err := mod.MergeFactors(d, named(mod.MaterialFactors), named(mod.TierFactors))
 	if err != nil {
 		return nil, overrides, err
+	}
+	if own := addedMaterials(d.AddedMaterials(), f.Table, 0); len(own) > 0 {
+		if last := own[len(own)-1]; last.number > data.MaxOwnMaterial {
+			return nil, overrides, itemFileError(last.row.Mod, last.row.File, last.row.Line, "the mods add more than %d materials", data.MaxOwnMaterial)
+		}
+		over, ok := layOwn(f.Table.Materials, own)
+		if !ok {
+			return nil, overrides, noItemTables
+		}
+		f.Table.Materials = over
 	}
 	for name, s := range scales {
 		set := map[int]map[int]float64{}
@@ -52,7 +103,7 @@ func (f *FrontEnd) setModFactors(d mod.FactorData) ([]mod.FactorRow, []mod.Overr
 				}
 			}
 			if k.Scale == name {
-				set[slices.Index(s.entries(), k.Name)] = factors
+				set[s.place(k.Name)] = factors
 			}
 		}
 		if len(set) == 0 {
@@ -84,7 +135,7 @@ func (f *FrontEnd) settleFactors(rows []mod.FactorRow) error {
 	t := f.Table
 	for _, r := range rows {
 		k := r.Key()
-		entry := slices.Index(factorScales(t)[k.Scale].entries(), k.Name)
+		entry := factorScales(t)[k.Scale].place(k.Name)
 		for _, c := range []*itemClass{{name: "armour", base: t.Armors, shop: data.ArmorShopClass}, {name: "shield", base: t.Shields, shop: data.ShieldShopClass}, {name: "weapon", base: t.Weapons, shop: data.WeaponShopClass}} {
 			if c.base == nil {
 				continue
@@ -105,52 +156,47 @@ func (f *FrontEnd) settleFactors(rows []mod.FactorRow) error {
 	return nil
 }
 
-// tableItems are the pairs of tier and material the table makes of the row. A
-// tier past the five masks of a row takes the materials of all of them.
+// tableItems are the pairs of tier and material the row admits. A
+// named row that admits none, as the Flame Thrower of a creature, is judged by
+// the item its bare name makes: the common one of no material.
 func tableItems(t *mapload.Table, c *itemClass, row int) []data.PairKey {
-	masks := data.ItemMasks(maskTable(c.base), row)
-	var all uint16
-	for _, m := range masks {
-		all |= m
-	}
 	var out []data.PairKey
-	for shape := 0; shape < maxTiers && shape < t.Shapes.Len(); shape++ {
-		mask := all
-		if shape < data.ShopShapes {
-			mask = masks[shape]
+	for shape, material := range data.RowPairs(c.base, row) {
+		if shape < t.Shapes.Len() && material < t.Materials.Len() {
+			out = append(out, data.PairKey{Shape: shape, Material: material})
 		}
-		for material := 0; material < data.ShopMaterials && material < t.Materials.Len(); material++ {
-			if mask&(1<<uint(material)) != 0 {
-				out = append(out, data.PairKey{Shape: shape, Material: material})
-			}
-		}
+	}
+	if none := data.ShopMaterials - 1; len(out) == 0 && c.base.EntryName(row) != "" && none < t.Materials.Len() {
+		out = append(out, data.PairKey{Material: none})
 	}
 	return out
 }
 
 // checkFactorItem refuses the item of row at pair p whose weight, mana or fire
-// and water damage a factor of r takes past its field. A number the pair
-// states itself is not counted by the factors.
+// and water damage a factor of r takes past its field; of an added material
+// the factors of its base too. A number the pair states itself is not counted
+// by the factors.
 func checkFactorItem(r mod.FactorRow, t *mapload.Table, c *itemClass, row int, p data.PairKey) error {
 	params, own := c.base.EntryParams(row), data.PairOf(c.base, row, p.Shape, p.Material)
+	judged := func(factor int) bool { _, set := r.Factor(factor); return set || r.Added != "" }
 	refuse := func(factor int, format string, args ...any) error {
 		at := r.FactorSource(factor)
 		args = append([]any{c.name, c.base.EntryName(row), t.Shapes.EntryName(p.Shape), t.Materials.EntryName(p.Material)}, args...)
 		return itemFileError(at.Mod, at.File, at.Line, "%s row %q at tier %q material %q "+format, args...)
 	}
 	code := data.ComposeItemCode(p.Material, c.shop(params), p.Shape, row)
-	if _, ok := r.Factor(factorWeight); ok && own.Weight == nil {
+	if judged(factorWeight) && own.Weight == nil {
 		w, _, err := data.ItemCodeWeight(code, t.Shapes, t.Materials, t.Armors, t.Shields, t.Weapons)
 		if err == nil && w > mod.MaxItemLoad {
 			return refuse(factorWeight, "weighs %d; an item weighs at most %d", w, mod.MaxItemLoad)
 		}
 	}
-	if _, ok := r.Factor(factorMana); ok && own.ManaCap == nil {
+	if judged(factorMana) && own.ManaCap == nil {
 		if m := data.ItemMagCap(t.Shapes, t.Materials, p.Shape, p.Material); m > mod.MaxItemLoad {
 			return refuse(factorMana, "holds %d mana; an item holds at most %d", m, mod.MaxItemLoad)
 		}
 	}
-	if _, ok := r.Factor(factorDamage); ok && c.name == "weapon" && (own.DamageMin == nil || own.DamageMax == nil) {
+	if judged(factorDamage) && c.name == "weapon" && (own.DamageMin == nil || own.DamageMax == nil) {
 		if base, spread, fits := byteDamage(params, t, p.Shape, p.Material); !fits {
 			return refuse(factorDamage, "strikes with base %d and spread %d; fire and water damage stay within 0..255", base, spread)
 		}

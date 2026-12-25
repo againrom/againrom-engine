@@ -850,10 +850,12 @@ func projectCurrentSackRoots(b *generatedDocumentBuilder, bindings *SnapshotSAVO
 }
 
 func currentItemRecordValue(item sim.ItemInstance, held bool, weights map[uint16]sim.ItemWeight, table *mapload.Table) sim.ItemInstance {
-	constructor := mapload.SourceConstructedItem(sim.PlainItem(item.Code), table)
+	constructor := mapload.SourceConstructedItem(sim.ItemInstance{Code: item.Code, Own: item.Own}, table)
 	historyClass := item.NativeRecord != nil && item.NativeRecord.Class != 0
 	if item.SourceEquipment.Class == 0 && (held || !item.WeightPresent || historyClass) {
-		item.SourceEquipment = weights[item.Code].Constructor
+		if item.Own == 0 {
+			item.SourceEquipment = weights[item.Code].Constructor
+		}
 		if item.SourceEquipment.Class == 0 {
 			item.SourceEquipment = constructor.SourceEquipment
 		}
@@ -877,7 +879,7 @@ func currentItemRecordValue(item sim.ItemInstance, held bool, weights map[uint16
 	}
 	if !item.WeightPresent {
 		item.WeightPresent, item.Weight = true, constructor.Weight
-		if weight, present := weights[item.Code]; present {
+		if weight, present := weights[item.Code]; present && item.Own == 0 {
 			item.Weight = int16(weight.Weight)
 		}
 	}

@@ -17,6 +17,9 @@ func itemMark(item ItemInstance) uint32 {
 		}
 	}
 	add(uint32(item.Code) | uint32(item.Kind)<<16)
+	if item.Own != 0 {
+		add(uint32(item.Own))
+	}
 	add(uint32(item.Price))
 	for _, e := range item.Effects {
 		add(uint32(e.Kind) | uint32(e.Mode)<<8)

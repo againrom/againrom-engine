@@ -156,7 +156,7 @@ catalog. Every held data file is read automatically before the optional entry sc
 
 | kind | file | key | layer | two mods on one record | see |
 |---|---|---|---|---|---|
-| factors | `data/factors.toml` | `material` or `tier`, its name in the item tables | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; one field is one factor of one material or tier | Materials and tiers in one place |
+| factors | `data/factors.toml` | `material` or `tier`, its name in the item tables; `key` of a material the mod adds | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; one field is one factor of one material or tier | Materials and tiers in one place |
 | items | `data/items.toml` | the row: `key` (an added item or weapon row), `item` (a shipped row); a mask bit is one field of its row | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; one field is one number of a row, one mask bit (row, tier, material) or `off`; two mods adding one key need `load-after` too | Items, `DIV-1861`, `DIV-4005`, `DIV-4006`, `DIV-4007`, `docs/story/1201_1300/1272/story.md`, `docs/story/1501_1600/1509/story.md` |
 | characters | `data/characters.toml` | `key` (a character of the catalog); `target` (an edit of a definition row or a family of tier rows) | catalog, merged | catalog keys: yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a mod's character off; target edits: all operations apply in load order, including overlapping families and rows, without requiring load-after | Guest parties, `docs/story/1201_1300/1278/story.md`, `docs/story/1501_1600/1508/story.md`, `DIV-4002`, `DIV-4003` |
 | screens | `data/screens.toml` | `key`, within the mod | configuration | no: a screen is its mod's own; one action is added by one mod | `DIV-1894`, `DIV-1906`, `docs/story/1201_1300/1277/story.md` |
@@ -565,6 +565,14 @@ when it closes; a quick load opens the same window. The next save carries the
 active mods' mark. A save made inside a mission, another mod or another base is
 refused as below.
 
+One change is taken in a mission as in town: a material a mod adds ("A material
+of the mod's own"). A save loads when the mods differ in added materials alone:
+the material was taken out of its mod or its numbers changed, or a mod that
+does nothing but add materials is gone. An item of a material that is gone is
+the same item of its base, with the price and numbers it was saved with, and
+the list names the material. A mod that is gone and did anything else is
+refused as below.
+
 ### Route values
 
 A mod sets how far computer units search routes by carrying
@@ -585,7 +593,8 @@ is refused by name, the install fails to open), never clamped. A mod without
 the file changes nothing.
 
 The mark names each mod item and clothing layer the save holds by its mod's
-id and its key (`"mod"` and `"key"`). Item codes are handed out in load order,
+id and its key (`"mod"` and `"key"`), and an item of an added material by the
+material's too (`"material_mod"` and `"material"`). Item codes are handed out in load order,
 so adding or removing an item moves the codes of the items after it; under
 changed mods each held item keeps the item its key names, at whatever code
 that item has now. A save written before marks named their items, under
@@ -997,7 +1006,7 @@ other reader of the mask read the mask after the mods.
 |---|---|
 | `item` | an armour, shield or weapon row's name, or the `key` of an `[[item]]` or `[[weapon]]` row this mod or one it loads after adds |
 | `tier` | `Common`, `Uncommon`, `Rare`, `Very Rare` or `Elven` |
-| `material` | a material's name: `Iron` to `Crystal`, or `None` |
+| `material` | a material's name: `Iron` to `Crystal`, or `None`, or the key of a material a mod adds |
 | `allow` | `true` adds the pair to the row, `false` removes it |
 | `sprite` | optional: an 80x80 PNG, the pair's inventory picture |
 | `name` | optional: a text key, the pair's shown name |
@@ -1056,8 +1065,9 @@ moves every pair that states none. The bounds are those of the `[[change]]` keys
 (price, weight, defence and absorption 0 to 1000000000) and of a weapon row's
 keys (below); a number out of its bound, an `absorption` on a weapon pair,
 a weapon number on an armour or shield pair, and any number or `shop` on a
-forbidden pair are refused naming the file and the line. A save holds item
-codes only: the numbers come from the loaded mod. `shop = false` keeps a real
+forbidden pair are refused naming the file and the line. An item a save already
+holds keeps the numbers it was made with (see "Materials and tiers in one
+place"). `shop = false` keeps a real
 item (a map, a trigger or a reward may give it) that no shop rolls by itself.
 The editor's Items page shows each number as a field of the chosen pair, empty
 while the game derives it, and the shop choice beside them.
@@ -1127,15 +1137,84 @@ item's weight, `mana` its magic capacity.
   Iron at a tenth of its price makes the iron item of a changed row ten times
   cheaper and leaves its steel item alone.
 - An item's name is a whole line of its own in both games, so a material or a
-  tier has no name to change here.
+  tier of the game has no name to change here.
+- An item a save already holds keeps its price, its weight and a weapon's
+  damage, to-hit and defence; a worn armour is counted anew. Items made after
+  the change have the new numbers.
+- A price factor of 0 makes goods nobody can buy: a shop keeps an item of price
+  0 on its shelf.
 
 Refused with the file and the line: a name the open game does not have, a row
 with both names, with none or with no factor, a factor below 0, and a factor
 that takes an item of the tables past what an item holds: a weight or a mana
 capacity over 30000, or a damage of a `fire` or `water` weapon outside 0..255.
+Checked are the tiers and materials each row allows, and for a row that allows
+none, as `Flame Thrower`, the common item with no material.
 Two mods on one factor of one material or tier need `load-after`; on different
 factors they need nothing. Both sides of a network game must have the same
 file.
+
+### A material of the mod's own
+
+A `[[factor]]` with a `key` adds a material. It starts from one of the game's:
+every armour, shield and weapon row that takes the base takes the new one too,
+of the same tiers. Shops sell it, maps, rewards, dress and random finds give it.
+
+```toml
+# Damascus: made of whatever steel is made of, stronger and dearer.
+[[factor]]
+key    = "damascus"
+name   = "material.damascus"
+base   = "Steel"
+damage = 1.5
+price  = 4
+```
+
+| key | value |
+|---|---|
+| `key` | the material's key: 1 to 32 of `a`-`z`, `0`-`9` and `_`, starting with a letter |
+| `name` | a text key: the word an item's name carries, 1 to 40 characters |
+| `base` | a material of the game, by its name in the table above |
+| the seven factors | optional, as above; one left out is the base's own of the install, without a mod's change of the base |
+
+The word stands in an item's name where the name of the base pair has the word
+of its material; a name with no such word takes it first. A Russian text may
+give up to four forms parted by `|`: masculine, feminine, neuter and plural, as
+`Булатный|Булатная|Булатное|Булатные`. The name of the item picks the form by
+its ending.
+
+Everything else goes by the key, as by a game material's name:
+
+- a `[[material]]` allows, forbids or sets one pair: its numbers, its `name`,
+  its `sprite` and its `doll_` layers;
+- a `[[factor]]` with `material = "damascus"` in another mod changes it;
+- a `[[thing]]` takes it as its `material`;
+- a gear list, `wear`, `pack` and a `[[shop]]` row's `things` write it before
+  the item: `damascus Long Sword`.
+
+Without a picture of its own a pair shows the base pair's: in the bag, on the
+figure of the hero and on the body on the map. A clothing layer takes no added
+material.
+
+A `.sav`, `.a2c` or `.chr` holds the base pair's item, and the mark beside it
+names the mod and the key: with the mod the item comes back under any load
+order, without it the base pair's item stands, and a load that can go on
+without the mod ("Install files" states which) lists the material. A map holds the item's own number
+in the upper half of the item code; the original game reads the lower half, the
+base pair's item. The number is the material's place among the added ones in
+load order, so a map of your mod wants the mods it was made with, in their
+order. The map editor writes both.
+
+Refused with the file and the line: a `key` without `name` or `base`; a `base`
+that is no material of the game; a key two mods add; an item key equal to it; a
+word over its bound or with more than four forms. The mods of one launch add at
+most 65535 materials.
+
+The editor's Items page adds a material with New material, lists it with the
+game's under Materials and tiers and gives it a row in the grid of every item.
+Remove takes it out with the records of single pairs that name it; it is refused
+while a finished thing, the dress of a character or of a mission's party, or a
+shop's row of the mod names it.
 
 ### How far a number goes
 
@@ -1266,7 +1345,7 @@ unit's dress and an item of a script. Both games.
 | `key` | the row's key: 1 to 32 of `a`-`z`, `0`-`9` and `_`, starting with a letter |
 | `name` | a text key, the shown name |
 | `base` | a row of the armour, shield or weapon table (rings and amulets are armour rows), or the key of an `[[item]]` or `[[weapon]]` row of a loaded mod |
-| `tier`, `material` | the one pair the thing is, by the names of the install's tables |
+| `tier`, `material` | the one pair the thing is, by the names of the install's tables or the key of a material a mod adds |
 | `bonus` | optional: `name=value` parts with commas between them |
 | `spell`, `power` | optional, a weapon only: a spell by its name in the install's tables, and its power, 1 to 255; one needs the other |
 | `chance` | optional: how many of 100 wounding blows or shots cast the spell, 1 to 100; without it every one does, as in the game |
@@ -1367,7 +1446,8 @@ that poisons with no cloud or a number above its field makes it `.chrx` or
 extended file names each item of a mod by the mod's id and the item's key. After
 an update or a changed setting of the mod the hero keeps the item, under the code
 the key has now. When no active mod adds the key, on your machine or on the other
-player's, the file is refused, as a save is, and it stays as it was. A character file of an older version that holds a mod's item still
+player's, the file is refused, as a save is, and it stays as it was. An item of
+an added material no active mod holds comes as the item of its base. A character file of an older version that holds a mod's item still
 loads and becomes extended at the next write.
 
 ## Spell names
@@ -2861,7 +2941,8 @@ original does not know, the first game would write "Script: Bad instant" with th
 (`TRIG-ACT-004`); the second game does nothing on a number above 39 either (`R2-ENGINE-2503`).
 
 An item in a script node is not the item code. The node holds the code less
-3608: the game adds 3608 to the number. Number 1 is code 3609, and code 3662 is
+3608: the game adds 3608 to the number. For an item of an added material the
+upper half of the node's number is the material's. Number 1 is code 3609, and code 3662 is
 written as 54. A `capture` of a headless run and a save show codes. A take with
 the code itself in the node finds nothing and prints nothing.
 

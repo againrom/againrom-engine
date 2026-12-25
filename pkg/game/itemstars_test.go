@@ -47,7 +47,7 @@ func TestShopThreeGridsCarryStarsButWornAndHeldPicturesStayBase(t *testing.T) {
 	potion.Kind = 3
 
 	_, s := shopRoom(t, nil)
-	s.shopIconCache = map[uint16]*image.RGBA{plain.Code: base}
+	s.shopIconCache = map[data.ItemCode]*image.RGBA{data.ItemCode(plain.Code): base}
 	shelf := s.shopShelfCell(shopItemFromInstance(enchanted, 1), 0)
 	place := s.shopPlaceCell(ShopPlace{ShopItem: shopItemFromInstance(enchanted, 1), Mine: true})
 	pack := s.shopPackCell(sim.StackItem(enchanted, 1))

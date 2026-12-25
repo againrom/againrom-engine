@@ -38,8 +38,45 @@ func LayerItemIn(items []ModItem, code uint16) (ModItem, bool) {
 }
 
 // OwnItem reports that a code names an item a mod adds.
-func OwnItem(t *Table, code uint16) bool {
-	return t != nil && code != 0 && slices.ContainsFunc(t.Mods.Items, func(m ModItem) bool { return m.Code == code })
+func OwnItem(t *Table, code data.ItemCode) bool {
+	if t == nil {
+		return false
+	}
+	_, ok := ModItemOf(t.Mods.Items, code)
+	return ok
+}
+
+// ModItemOf is the item of a mod a whole code names. One of a mod's own
+// material stands on the item of its base pair: a mod's row gives its key and
+// its stand-in, and a shipped pair stands in for itself.
+func ModItemOf(items []ModItem, code data.ItemCode) (ModItem, bool) {
+	at := -1
+	if code.Word() != 0 {
+		at = slices.IndexFunc(items, func(m ModItem) bool { return m.Code == code.Word() })
+	}
+	if code.Own() == 0 {
+		if at < 0 {
+			return ModItem{}, false
+		}
+		return items[at], true
+	}
+	own := slices.IndexFunc(items, func(m ModItem) bool { return m.Code == 0 && m.Own == code.Own() })
+	if own < 0 {
+		return ModItem{}, false
+	}
+	if at < 0 {
+		// Every tier and material of a row a mod adds has the row's key.
+		at = slices.IndexFunc(items, func(m ModItem) bool {
+			c := data.ItemCode(m.Code)
+			return m.Code != 0 && !m.Treasure && c.B() == code.B() && c.D() == code.D()
+		})
+	}
+	out := ModItem{Row: uint8(code.D()), StandInCode: code.Word(), StandInRow: uint8(code.D())}
+	if at >= 0 {
+		out = items[at]
+	}
+	out.Code, out.Own, out.Material, out.MaterialMod = code.Word(), code.Own(), items[own].Key, items[own].Mod
+	return out, true
 }
 
 // RowItems are the items of the row a mod adds under key.

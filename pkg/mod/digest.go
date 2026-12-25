@@ -4,8 +4,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"path"
+	"slices"
 	"strconv"
 	"strings"
+
+	"againrom/pkg/namefold"
 )
 
 // ContentDigest fingerprints the files of the mod at dir, its folder or its
@@ -40,6 +44,76 @@ type SetEntry struct {
 	// install may not admit; Settled decides it. It is not part of the
 	// set's canonical form.
 	MapsOnly bool
+	// Rest fingerprints what the mod does besides the materials it adds
+	// (Tree.Rest), and Materials reports that it adds one. Neither is part of
+	// the set's canonical form.
+	Rest      string
+	Materials bool
+}
+
+// NoRest is the Rest of a mod that does nothing but add materials.
+const NoRest = "none"
+
+// Rest fingerprints what the mod id of the tree does besides adding
+// materials, d being the data its files gave; adds reports that it adds one.
+// The rows of a material's own pairs go with the material. The manifest, the
+// words and the pictures and sounds change no state and are left out.
+func (t Tree) Rest(id string, d Data) (rest string, adds bool, err error) {
+	own := map[string]bool{}
+	for _, r := range d.Factors.AddedMaterials() {
+		if r.Mod == id {
+			own[r.Added] = true
+		}
+	}
+	d.Factors.Rows = slices.DeleteFunc(slices.Clone(d.Factors.Rows), func(r FactorRow) bool {
+		return r.Mod != id || r.Added != "" || own[r.Material]
+	})
+	d.Items.Rows = slices.DeleteFunc(slices.Clone(d.Items.Rows), func(r ItemRow) bool {
+		return r.Mod != id || r.Kind == ItemMaterial && own[r.Material]
+	})
+	d.Items.Changes = slices.DeleteFunc(slices.Clone(d.Items.Changes), func(c ItemChange) bool { return c.Mod != id })
+	h, some := sha256.New(), false
+	for _, f := range []struct {
+		rel   string
+		empty bool
+		write func(rel string, source []byte, d Data) ([]byte, error)
+	}{{FactorsFile, d.Factors.Empty(), factorKind.write}, {ItemsFile, d.Items.Empty(), writeItems}} {
+		if f.empty {
+			continue
+		}
+		b, err := f.write(f.rel, nil, d)
+		if err != nil {
+			// Rows the writer has no form for are told by their whole file.
+			if b, err = t.ReadFile(f.rel); err != nil {
+				return "", false, err
+			}
+		}
+		some = true
+		hashFile(h, f.rel, b)
+	}
+	paths, err := t.Files()
+	if err != nil {
+		return "", false, err
+	}
+	for _, p := range paths {
+		switch namefold.Host(path.Ext(p)) {
+		case ".png", ".bmp", ".wav":
+			continue
+		}
+		if p == ManifestName || p == FactorsFile || p == ItemsFile || treeMatch(stringsPattern, p) {
+			continue
+		}
+		b, err := t.ReadFile(p)
+		if err != nil {
+			return "", false, err
+		}
+		some = true
+		hashFile(h, p, b)
+	}
+	if !some {
+		return NoRest, len(own) != 0, nil
+	}
+	return hex.EncodeToString(h.Sum(nil)), len(own) != 0, nil
 }
 
 // Settled is s once the install has admitted its mission maps: a mod whose

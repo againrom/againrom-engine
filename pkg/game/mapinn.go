@@ -5,6 +5,7 @@ import (
 	"slices"
 	"sync"
 
+	"againrom/pkg/data"
 	"againrom/pkg/screenart"
 	"againrom/pkg/sim"
 	"againrom/pkg/town"
@@ -82,7 +83,7 @@ func (t *townScreen) questSeatPicture(page *screenart.Set, seats *town.SeatSpec,
 	if p := t.questPortrait(v.live.world, o); p != nil {
 		pic = p
 	} else if o.Key == parcelKey {
-		if icon := t.rewardIcon(uint16(o.Subject)); icon != nil {
+		if icon := t.rewardIcon(data.ItemCode(uint16(o.Subject))); icon != nil {
 			pic = icon
 		}
 	}

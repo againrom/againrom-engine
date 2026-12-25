@@ -3,6 +3,7 @@ package mod
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // RowGear is what a mission row gives one character to wear and carry, the
@@ -94,6 +95,24 @@ func (g RowGear) fields(table string, str func(field, s string) string) ([]strin
 		out = append(out, l.key+" = "+q)
 	}
 	return out, nil
+}
+
+// Names are the item names g gives, the empty cells left out.
+func (g RowGear) Names() []string {
+	var out []string
+	for _, c := range []*string{g.Weapon, g.Shield} {
+		if c != nil {
+			out = append(out, *c)
+		}
+	}
+	out = append(append(append(out, g.Armour...), g.Wear...), g.Pack...)
+	return slices.DeleteFunc(out, func(s string) bool { return s == "" })
+}
+
+// NamesMaterial reports that one of names is an item of the material a mod
+// adds under key, which stands as a word of its own in an item's name.
+func NamesMaterial(names []string, key string) bool {
+	return slices.ContainsFunc(names, func(s string) bool { return slices.Contains(strings.Fields(s), key) })
 }
 
 // Clone is g with its own cells and lists.

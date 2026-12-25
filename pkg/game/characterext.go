@@ -231,7 +231,9 @@ func (c storedCharacter) readsBack(row characterStoreRow, f *FrontEnd, b []byte)
 			return false
 		}
 	}
-	same := func(x, y sim.ItemInstance) bool { return x.Code == y.Code && slices.Equal(x.Effects, y.Effects) }
+	same := func(x, y sim.ItemInstance) bool {
+		return x.Code == y.Code && x.Own == y.Own && slices.Equal(x.Effects, y.Effects)
+	}
 	// Two stacks of one item are one run, whatever else tells them apart.
 	runs := func(stacks []sim.ItemStack) (out []sim.ItemStack) {
 		for _, s := range stacks {
@@ -266,7 +268,7 @@ func (c storedCharacter) givenBack(row characterStoreRow, f *FrontEnd, b []byte)
 	same := func(filed, item sim.ItemInstance) bool {
 		// A record without effects is a fresh item of its word.
 		return filed.Code == item.Code && (len(item.Effects) == 0 || slices.Equal(filed.Effects, item.Effects)) &&
-			!mapload.OwnItem(f.Table, item.Code)
+			!mapload.OwnItem(f.Table, mapload.CodeOf(item))
 	}
 	for i, item := range c.items.worn {
 		if !same(got.filed.worn[i], item) {

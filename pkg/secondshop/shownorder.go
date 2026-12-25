@@ -6,11 +6,12 @@ import (
 )
 
 // ShownPrice is the price a shop cell and its total show. An item with no
-// effects shows the install's item record, unless a mod prices its pair or
-// changes the price factor of its tier or material: then it shows what the deal takes.
+// effects shows the install's item record, unless a mod prices its row or its
+// pair, adds its material or changes the price factor of its tier or material:
+// then it shows what the deal takes.
 func (t Tables) ShownPrice(it Item) int32 {
 	key, ok := t.NameKey(it)
-	if c := t.equipment(it.Table); c != nil && (data.PairOf(c, it.Row, it.Class, it.Material).Price != nil || repriced(t.Shapes, it.Class) || repriced(t.Materials, it.Material)) {
+	if c := t.equipment(it.Table); c != nil && (data.PairOf(c, it.Row, it.Class, it.Material).Price != nil || rowRepriced(c, it.Row) || data.OwnNumber(it.Material) != 0 || repriced(t.Shapes, it.Class) || repriced(t.Materials, it.Material)) {
 		return it.Price
 	}
 	if ok && len(it.Effects) == 0 {
@@ -22,6 +23,16 @@ func (t Tables) ShownPrice(it Item) int32 {
 		}
 	}
 	return it.Price
+}
+
+// rowRepriced reports that a mod changed the price of the install's row of c.
+func rowRepriced(c Collection, row int) bool {
+	o, ok := c.(*data.RowOverlay)
+	if !ok || row >= o.BaseLen() {
+		return false
+	}
+	p := o.Base().EntryParams(row)
+	return len(p) > colPrice && p[colPrice] != param(c, row, colPrice)
 }
 
 // repriced reports that a mod changed the price factor of entry i of c, a tier
