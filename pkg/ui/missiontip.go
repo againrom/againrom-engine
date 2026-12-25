@@ -35,7 +35,7 @@ type MissionTipDress struct {
 
 // tipControls is a tip's two controls: the check box acts at the press and is
 // silent, Close clicks at the press and acts on its release (TOWN-480,
-// TOWN-547). No key walks them.
+// TOWN-547). No key walks them; a town's Space is stepTownTipPointer's.
 func tipControls(click func(int)) windowSpec {
 	return windowSpec{Controls: []controlSpec{
 		{ID: int(TipControlClose), PointerOnly: true, Double: true},

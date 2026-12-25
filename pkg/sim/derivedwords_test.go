@@ -2,6 +2,49 @@ package sim
 
 import "testing"
 
+// A script's defence and absorption stand on a person until an effect derives
+// him, through the byte form too; a creature keeps them (UNIT-786,
+// R2-ENGINE-7100).
+func TestAScriptsDefenceOnAPersonEndsAtHisNextDerive(t *testing.T) {
+	eachGame(t, scriptDefenceUntilDerive)
+}
+
+func scriptDefenceUntilDerive(t *testing.T, second bool) {
+	var s *Script
+	if second {
+		s = secondGameScript(t, nil, nil, nil)
+	}
+	person := Entity{ID: 1, Owner: 1, X: 5, Y: 5, TokenSize: 1, HP: 50, MaxHP: 50, Humanoid: true, Capacity: 10, Spirit: 16, Defence: 15, Absorption: 2}
+	creature := Entity{ID: 2, Owner: 1, X: 9, Y: 9, TokenSize: 1, HP: 50, MaxHP: 50, Defence: 15, Absorption: 2}
+	built, err := NewStockedSpelledWorld(1, Bounds{Width: 16, Height: 16}, ModeCanonical, Terrain{}, []Entity{person, creature}, s, Relations{}, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, unit := range []EntityID{1, 2} {
+		laNode(built, ScriptInstant{Op: ScriptInstantProperty, Unit: unit, HasUnit: true, Args: [scriptParams]int32{propertyDefence, 90}})
+		laNode(built, ScriptInstant{Op: ScriptInstantProperty, Unit: unit, HasUnit: true, Args: [scriptParams]int32{propertyAbsorption, 200}})
+	}
+	w := cloneWorld(t, built)
+	want := func(when string, i int, defence, absorption int32) {
+		t.Helper()
+		if e := w.entities[i]; e.Defence != defence || e.Absorption != absorption {
+			t.Errorf("%s unit %d has defence %d and absorption %d, want %d and %d", when, e.ID, e.Defence, e.Absorption, defence, absorption)
+		}
+	}
+	want("after the script", 0, 90, 200)
+	want("after the script", 1, 90, 200)
+	for i := range w.entities {
+		w.applyEffectDelta(i, EffectAbsorption, 5)
+	}
+	want("under the effect", 0, 15, 7)
+	want("under the effect", 1, 90, 205)
+	for i := range w.entities {
+		w.applyEffectDelta(i, EffectAbsorption, -5)
+	}
+	want("after the effect", 0, 15, 2)
+	want("after the effect", 1, 90, 200)
+}
+
 // A placed Human holds the values of his map record until his first derive,
 // which the first effect runs at its delivery, after its own duration is
 // computed; a creature holds them for good (UNIT-321, UNIT-351, UNIT-389,

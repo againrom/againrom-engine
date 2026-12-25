@@ -5,10 +5,11 @@ import (
 	"fmt"
 )
 
-// DerivedWords are the defence, absorption, skills and protections a placed
-// Human's derivation gave, kept while his map record's own values stand over
-// them. His next derive puts them back (UNIT-321, UNIT-351, UNIT-352). A
-// creature's derive writes none of these words, so it never holds any.
+// DerivedWords are the defence, absorption, skills and protections a Human's
+// derivation gave, kept while his map record's own values or a script's stand
+// over them. His next derive puts them back (UNIT-321, UNIT-351, UNIT-352,
+// UNIT-786, R2-ENGINE-7100). A creature's derive writes none of these words, so
+// it never holds any.
 type DerivedWords struct {
 	Present             bool
 	Defence, Absorption int32
@@ -16,8 +17,21 @@ type DerivedWords struct {
 	Protection          [5]int32
 }
 
-// takeDerived ends the map record's values on e and reports whether any
-// stood. A body keeps half of the derived defence, as after its fall.
+// holdDerived keeps a native Human's present words as the derived ones before
+// a script stores over them. A body's defence is half of the derived one.
+func (e *Entity) holdDerived() {
+	if !e.nativeHumanoid() || e.Derived.Present {
+		return
+	}
+	e.Derived = DerivedWords{Present: true, Defence: e.Defence, Absorption: e.Absorption, Skill: e.Skill, Protection: e.Protection}
+	if !e.Alive() && e.Decay != DecayNone {
+		e.Derived.Defence = doubledDefence(e.Defence)
+	}
+}
+
+// takeDerived ends the values that stand over e's derived words and reports
+// whether any stood. A body keeps half of the derived defence, as after its
+// fall.
 func (e *Entity) takeDerived() bool {
 	d := e.Derived
 	if !d.Present {
@@ -41,7 +55,7 @@ func (d ActorDefinition) Rederived() ActorDefinition {
 	return d
 }
 
-// deriveAuthored is the derive that ends the map record's values on entity i;
+// deriveAuthored is the derive that ends a map's and a script's values on entity i;
 // the reach its book caches follows the skills.
 func (w *World) deriveAuthored(i int) {
 	if w.entities[i].takeDerived() {

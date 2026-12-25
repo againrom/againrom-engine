@@ -21,6 +21,25 @@ func TestWornGeneralBonusLeavesTheTrainedInverse(t *testing.T) {
 	}
 }
 
+// A worn thing with damage=2-5 adds 2 to the damage, not its packed range
+// (R2-ENGINE-6000, ITEM-EFFSYM-148).
+func TestAWornDamageRangeAddsItsFirstNumber(t *testing.T) {
+	_, effects, rejected, err := ParseItemCell("Ring {damage=2-5}", &Table{})
+	if err != nil || rejected != 0 || len(effects) != 1 {
+		t.Fatalf("effects %+v, %d rejected, %v", effects, rejected, err)
+	}
+	for _, mode := range []uint8{0, 2} {
+		effects[0].Mode = mode
+		var items [sim.EquipSlots]sim.ItemInstance
+		items[2] = sim.ItemInstance{Effects: effects}
+		var loadout data.Loadout
+		ApplyItemEffects(&loadout, items, true)
+		if got := loadout.Mod; got.DamageBase != 2 || got.DamageSpread != 0 {
+			t.Errorf("mode %d adds damage %d with spread %d, want 2 and 0", mode, got.DamageBase, got.DamageSpread)
+		}
+	}
+}
+
 func TestWornProtectionFloorsAtZeroAfterEachAdd(t *testing.T) {
 	neg := sim.ItemEffect{Kind: 21, Operand: ^uint32(9)}
 	pos := sim.ItemEffect{Kind: 21, Operand: 20}

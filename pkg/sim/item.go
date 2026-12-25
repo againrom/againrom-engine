@@ -382,7 +382,7 @@ func applyEquipmentItemState(e *Entity, removed, added ItemInstance, table []Spe
 func itemDirectHealthDelta(item ItemInstance) (health int32) {
 	for _, effect := range item.Effects {
 		if effect.Kind == 6 {
-			health += itemEffectScalar(effect)
+			health += ItemEffectScalar(effect)
 		}
 	}
 	return health
@@ -400,7 +400,7 @@ func learnItemSpells(e *Entity, item ItemInstance, table []SpellRule) {
 
 func itemPoolDelta(item ItemInstance, mage bool) (health, mana int32) {
 	for _, effect := range item.Effects {
-		scalar := itemEffectScalar(effect)
+		scalar := ItemEffectScalar(effect)
 		switch effect.Kind {
 		case 6, 7:
 			health += scalar
@@ -413,7 +413,15 @@ func itemPoolDelta(item ItemInstance, mage bool) (health, mana int32) {
 	return health, mana
 }
 
-func itemEffectScalar(effect ItemEffect) int32 {
+// damageRangeKind is the effect `damage=a-b`: a and b-a, one byte each.
+const damageRangeKind = 43
+
+// ItemEffectScalar is the number an item's effect adds to its field. A damage
+// range adds its first number alone (R2-ENGINE-6000, ITEM-EFFSYM-148).
+func ItemEffectScalar(effect ItemEffect) int32 {
+	if effect.Kind == damageRangeKind {
+		return int32(shopstock.OperandBase(effect.Operand))
+	}
 	if effect.Mode == 0 || effect.Mode == 8 {
 		return int32(effect.Operand)
 	}

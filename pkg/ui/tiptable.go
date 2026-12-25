@@ -28,12 +28,14 @@ type TipTable struct {
 // when the game menu returns to the town, which reopens a closed one;
 // Construct names the room whose popup the town screen builds when it is
 // made; EntryPaint repaints the shown square when a build changes its popup.
+// SpaceToggles lets a typed Space turn the check box under the pointer.
 // The zero value builds only at room entries.
 type TipRooms struct {
-	Resume     bool     `json:"resume"`
-	Construct  string   `json:"construct"`
-	EntryPaint bool     `json:"entry-paint"`
-	Cite       []string `json:"cite"`
+	Resume       bool     `json:"resume"`
+	Construct    string   `json:"construct"`
+	EntryPaint   bool     `json:"entry-paint"`
+	SpaceToggles bool     `json:"space-toggles"`
+	Cite         []string `json:"cite"`
 }
 
 // TipPanelStyle is how a row's text draws: Font "" is the install's tip

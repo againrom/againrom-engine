@@ -209,6 +209,12 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The tip of Auto support now says that automatic healing is a setting of its own, which still works when Auto support is off.
 - [ROM2] In the list of quests on a multiplayer map the quests now stand in rows of one height, a little further apart, as in the original. Before, the rows were closer together.
 - [BASE] In the town shop the buttons now always stand in front of the room. Before, a piece of the room could cover their left edge.
+- [BASE] A defence or armour a mission's script gives a person lasts until the next spell, potion or change of gear works on him, as in the original. A creature keeps it. In mission 151 of the first game four people no longer take 200 less from every weapon blow for the whole mission.
+- [BASE] A thing with a damage range such as 2-5 now adds its first number, 2, to the damage, as in the original. Before, it added hundreds. No thing of the two games has such a range; a mod or a map can give one.
+- [ROM2] On the maps of a network game a killed group of monsters comes back after the time the map gives it, as in the original. Before, every group came back after about two minutes.
+- [ROM2] The host of a network game sets how fast killed monsters come back: `RepopDelay` in the file `srv.cfg`, from 20 to 500 percent of the usual time. The other player's game follows the host's number.
+- [ROM1] In the rooms of the town Space turns the check box of the tip window on and off while the pointer rests on it, as in the original.
+- [ROM2] The cheat `#summon Hero_Unarmed.f1` makes a woman hero named Lady Moro, as in the original: `f` and a number from 1 to 6 give the women, another letter and a number from 1 to 9 the men, such as `Hero_Unarmed.m5` for Danath.
 
 ### For map makers and modders
 

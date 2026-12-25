@@ -11,11 +11,14 @@ func TestDeclareOutpostsFollowsTheEntryValues(t *testing.T) {
 	if len(w.Outposts()) != 0 {
 		t.Fatalf("map values with a shut gate declared %+v", w.Outposts())
 	}
-	w.DeclareOutposts(OutpostMap{Rule: SessionOutpostRule,
-		Entries: []OutpostEntry{{Group: 7, Percent: 5}}})
-	o := outpostOf(t, w, 2, 7)
-	if len(w.Outposts()) != 3 || o.Reload != sessionReturnPasses || !o.KeepsID {
-		t.Fatalf("entry values declared %+v", w.Outposts())
+	// A session group returns after the map's own number, or 120 where the map
+	// gives none, each at the host's percent (R2-ENGINE-4955).
+	for scale, want := range map[int32][2]int32{0: {55, 120}, 20: {11, 24}, 33: {18, 39}, 500: {275, 600}} {
+		w.DeclareOutposts(OutpostMap{Rule: SessionOutpostRule, Scale: scale, Entries: []OutpostEntry{{Group: 7, Percent: 55, Flags: 2}}})
+		named, other := outpostOf(t, w, 2, 7), outpostOf(t, w, 2, 8)
+		if len(w.Outposts()) != 3 || named.Reload != want[0] || named.Countdown != want[0] || other.Reload != want[1] || !named.KeepsID || named.Radius != 0 {
+			t.Fatalf("at %d percent the session declared %+v, want returns after %v", scale, w.Outposts(), want)
+		}
 	}
 	w.DeclareOutposts(OutpostMap{Runs: true, Entries: []OutpostEntry{{Group: 7, Percent: 5}}})
 	if o := outpostOf(t, w, 2, 7); o.Reload != 5 || o.KeepsID {

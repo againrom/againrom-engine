@@ -65,6 +65,9 @@ type Table struct {
 	// heroMode builds every person as a hero: his class is the hero band's by
 	// his sex and mana, not his row's type (UNIT-741).
 	heroMode bool
+	// heroFemale is the sex a summoned template name gives that hero in place
+	// of his row's; nil keeps the row's.
+	heroFemale *bool
 
 	// Edition is the edition the table was read under, carried for the
 	// caller; nil is the first game's. This package reads none of it: the
@@ -422,18 +425,28 @@ func (t *Table) heroTemplate(r Resolution) Resolution {
 		return r
 	}
 	name, _, _ := strings.Cut(t.humans().EntryName(r.Index), ".")
-	if !strings.HasPrefix(name, "Hero") {
+	tail, hero := heroTail(name)
+	if !hero {
 		return r
-	}
-	tail := name[min(len("Hero_"), len(name)):]
-	if !strings.HasPrefix(tail, "Man") {
-		tail = "Man_" + tail
 	}
 	r.HeroName = true
 	if i := data.FindHumanByName(t.humans(), tail); i != data.NotFound {
 		r.Index = i
 	}
 	return r
+}
+
+// heroTail is the row name a template name beginning with Hero stands for;
+// false for any other name.
+func heroTail(name string) (string, bool) {
+	if !strings.HasPrefix(name, "Hero") {
+		return "", false
+	}
+	tail := name[min(len("Hero_"), len(name)):]
+	if !strings.HasPrefix(tail, "Man") {
+		tail = "Man_" + tail
+	}
+	return tail, true
 }
 
 // Found reports whether the search reached an entry. The searched collections
@@ -510,6 +523,9 @@ type UnitKeys interface {
 	// game's record holds a definition id there and no role.
 	innRoles(u alm.Unit) uint32
 	cheatPlacement(name string, t, local *Table, placement alm.Unit) (int, alm.Unit, error)
+	// heroNames are the names a summoned template name beginning with Hero
+	// gives; nil where the game's own are not known.
+	heroNames() *heroNameLists
 	// humanPlacement is the placement that resolves the Humans row with
 	// server id id.
 	humanPlacement(id int32) alm.Unit
@@ -540,7 +556,10 @@ type placementRow struct {
 	rewardMark      bool
 	innRoleMask     uint32
 	humanByServerID bool
+	names           *heroNameLists
 }
+
+func (r placementRow) heroNames() *heroNameLists { return r.names }
 
 type classKeys struct {
 	placementRow
@@ -577,7 +596,7 @@ var (
 	ClassUnitKeys UnitKeys = classKeys{placementRow{classFields: true}, creatureKeyField}
 	// ServerUnitKeys select a creature or, under the person flag, a human by
 	// the placement's server id.
-	ServerUnitKeys UnitKeys = serverKeys{placementRow{firstRow: 12, rewardMark: true, innRoleMask: 7, humanByServerID: true}, creatureRowField}
+	ServerUnitKeys UnitKeys = serverKeys{placementRow{firstRow: 12, rewardMark: true, innRoleMask: 7, humanByServerID: true, names: &secondGameHeroNames}, creatureRowField}
 )
 
 func (t *Table) unitKeys() UnitKeys {

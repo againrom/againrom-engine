@@ -416,7 +416,7 @@ func TestOutpostRunsFirstActionNamingItsGroupInFirstGame(t *testing.T) {
 	if !w.remove([]EntityID{2}) {
 		t.Fatal("remove")
 	}
-	worldPasses(w, sessionReturnPasses+2)
+	worldPasses(w, outpostPercent+2)
 	if _, lost := w.ScriptCounters(); w.registerAt(5) != 2 || lost != 1 || w.outcome != OutcomeLost {
 		t.Fatalf("after the return: register %d, lost %d, outcome %d", w.registerAt(5), lost, w.outcome)
 	}

@@ -35,6 +35,8 @@ type TipPanelView struct {
 	// TextInset (left, top, right, bottom) places the text inside Rect; zero
 	// is the list child's own inset (MENU-137).
 	TextInset [4]int
+	// SpaceToggles is the room rule of the same name (TipRooms).
+	SpaceToggles bool
 	// Owner is the tip table row the popup was built from.
 	Owner TipOwner
 	// Positioned lines replace the text and controls. A pointer keeps views comparable.

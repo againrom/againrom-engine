@@ -193,6 +193,13 @@ func (a *App) validateTipPointer(in appInput) {
 }
 
 func (a *App) stepTownTipPointer(in appInput, v TipPanelView, p image.Point, inside bool) bool {
+	// The pointer gives the check box the focus, and a focused one takes Space
+	// (TOWN-816, TOWN-817).
+	if v.SpaceToggles && in.Typed == " " && inside && !in.Unfocused {
+		if kind, _ := TipPanelControlAt(v, p); kind == TipControlToggle {
+			a.flow.toggleTips()
+		}
+	}
 	if !in.PrimaryPressed && !in.PrimaryReleased {
 		return false
 	}

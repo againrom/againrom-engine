@@ -34,7 +34,13 @@ type startRules struct {
 	// ScoreLimit is the points that end an arena round, 0 for no limit, and
 	// FlagScore the points of a rune brought home, 0 for none.
 	ScoreLimit, FlagScore int32 `json:",omitempty"`
+	// RepopDelay is the percent of its time a killed group returns after, 0
+	// where the config gives none.
+	RepopDelay int32 `json:",omitempty"`
 }
+
+// The bounds of RepopDelay (R2-ENGINE-3115).
+const minRepopDelay, maxRepopDelay = 20, 500
 
 // bind gives the rules of a map's own world to its build.
 func (r startRules) bind(b *sim.BuildRules) {
@@ -49,6 +55,9 @@ func (r startRules) check() error {
 	}
 	if r.ScoreLimit < 0 || r.FlagScore < 0 {
 		return fmt.Errorf("a score limit of %d and %d points for a rune", r.ScoreLimit, r.FlagScore)
+	}
+	if r.RepopDelay != 0 && (r.RepopDelay < minRepopDelay || r.RepopDelay > maxRepopDelay) {
+		return fmt.Errorf("killed groups return at %d percent of their time", r.RepopDelay)
 	}
 	for _, ticks := range [...]uint64{r.MapTicks, r.ArenaTicks} {
 		if ticks%sessionMinuteTicks != 0 {
@@ -76,9 +85,10 @@ type sessionRules struct {
 // sessionRules reads the session config: key GameType (R2-ENGINE-4270,
 // R2-SESSION-506), ArenaTimeLimit in minutes (R2-ENGINE-4583), FragLimit, none
 // below 1 (R2-ENGINE-5760), FlagScore, a stated one at least 1
-// (R2-ENGINE-5863), and section Maps, a map's file name and its time in hours
+// (R2-ENGINE-5863), RepopDelay, a stated one held to its bounds
+// (R2-ENGINE-3115), and section Maps, a map's file name and its time in hours
 // (R2-ENGINE-5616, R2-SESSION-507). Missing or unknown values keep
-// cooperative play, no limit and no points.
+// cooperative play, no limit, no points and the whole time of a return.
 func (a *Archives) sessionRules(config string) sessionRules {
 	r := sessionRules{each: startRules{GameType: sim.GameCooperative}, at: -1}
 	if config == "" || a == nil || a.Loose == nil {
@@ -110,6 +120,9 @@ func (a *Archives) sessionRules(config string) sessionRules {
 	}
 	if points, err := strconv.ParseInt(value("FlagScore"), 10, 32); err == nil {
 		r.each.FlagScore = max(int32(points), 1)
+	}
+	if percent, err := strconv.ParseInt(value("RepopDelay"), 10, 32); err == nil {
+		r.each.RepopDelay = min(max(int32(percent), minRepopDelay), maxRepopDelay)
 	}
 	for _, e := range settings.Entries("Maps") {
 		name, _, _ := strings.Cut(e.Key, ";")

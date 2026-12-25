@@ -25,7 +25,7 @@ func (w *World) sourceItemEffect(i int, effect ItemEffect, sign int32) bool {
 	if s.Class == 0 || effect.Kind > 49 {
 		return false
 	}
-	amount := itemEffectScalar(effect) * sign
+	amount := ItemEffectScalar(effect) * sign
 	if w.clearsSpeedModifier(int16(binary.LittleEndian.Uint16(s.Modifier[4:]))) {
 		binary.LittleEndian.PutUint16(s.Modifier[4:], 0)
 	}

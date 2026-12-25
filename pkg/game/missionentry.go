@@ -192,6 +192,7 @@ func (e mapEntry) declareOutposts(ms *Mission, t *mapload.Table) {
 	in := *e.outposts
 	in.Entries = mapload.Outposts(ms.Map, t).Entries
 	in.SecondRefs = ms.secondGroups
+	in.Scale = e.rules.RepopDelay
 	ms.World.DeclareOutposts(in)
 }
 

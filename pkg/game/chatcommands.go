@@ -341,6 +341,9 @@ func (mw *mapWorld) chatSummon(row chatCommandRow, arg string, hero sim.Entity) 
 	}
 	template.Owner = hero.Owner
 	template.ActorLoad.Source.HasOwner = true
+	if person, ok := mapload.HeroPersonOf(name, mw.mission.table); ok {
+		asHero, arg = true, person.Name
+	}
 	for range count {
 		id, err := mw.world.ChatSummon(template, pack, worn, hero.X, hero.Y)
 		if errors.Is(err, sim.ErrNoFreeCell) {

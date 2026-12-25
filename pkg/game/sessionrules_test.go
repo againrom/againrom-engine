@@ -117,6 +117,30 @@ func openRulesSession(t *testing.T, c sessionCase, configs [2]string) *rulesSess
 	return s
 }
 
+// Both engines build the map with the host's return time of killed groups: the
+// map's own number, or 120, at his percent, held to 500 (R2-ENGINE-4955,
+// R2-ENGINE-3115).
+func TestNetworkSessionTakesTheHostsReturnTimeOfKilledGroups(t *testing.T) {
+	c := monsterCases()[1]
+	c.mapB = func(t *testing.T) []byte {
+		m := secondGuardMission()
+		m.gate, m.level, m.outposts = 2, 1, [][4]uint32{{5, 7, 2, 0}}
+		m.units[1].GroupID = 6
+		return secondMissionMapOf(128, 128, m)
+	}
+	s := newRulesSession(t, c, [2]string{"[Settings]\r\nRepopDelay=900\r\n", "[Settings]\r\nRepopDelay=20\r\n"})
+	for i, f := range s.f {
+		got := map[uint32]int32{}
+		for _, o := range f.live.world.Outposts() {
+			got[o.Group] = o.Reload
+		}
+		if got[5] != 35 || got[6] != 600 {
+			t.Errorf("peer %d's groups return after %v passes, want 35 and 600", i, got)
+		}
+	}
+	s.sameWorld(t, "the start")
+}
+
 func (s *rulesSession) step(t *testing.T, what string, done func() bool) {
 	t.Helper()
 	for deadline := time.Now().Add(20 * time.Second); !done(); time.Sleep(time.Millisecond) {

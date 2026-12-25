@@ -2,6 +2,8 @@ package mapload
 
 import (
 	"fmt"
+	"strconv"
+	"strings"
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
@@ -110,12 +112,52 @@ func CheatActor(name string, hero bool, t *Table, diff Difficulty) (sim.Entity, 
 	}
 	e.NativeClass = sim.NativeClass{}
 	e.NativeTraining = sim.NativeTraining{}
-	if member, ok := SummonedHero(name, t); hero && e.Humanoid && ok && e.SourceBinding.Class != 0 {
+	if member, ok := SummonedHero(name, t); local.heroMode && e.Humanoid && ok && e.SourceBinding.Class != 0 {
 		// Constructor mode 1 keeps the sex bit out of the face byte: the type
 		// word carries it (HERO-252, UNIT-698).
 		e.SourceBinding.Face = uint8(member.FigureFace)
 	}
 	return e, pack, worn, nil
+}
+
+// heroNameLists are the names of the women and the men a template name
+// beginning with Hero makes, by the number it ends in.
+type heroNameLists struct{ female, male []string }
+
+// secondGameHeroNames are the second game's (R2-ENGINE-6323).
+var secondGameHeroNames = heroNameLists{
+	female: []string{"", "Lady Moro", "Reniesta", "Scilla", "Red Hat", "Alice", "Khisanth"},
+	male:   []string{"", "Biker", "Vasya", "Duke Killer", "Samuil", "Danath", "Legolas", "Fat Sam", "Ragnar", "Sir Gerald"},
+}
+
+// HeroPerson is the person a typed template name beginning with Hero makes:
+// the Humans row he is built from, his own name and his sex.
+type HeroPerson struct {
+	Row, Name string
+	Female    bool
+}
+
+// HeroPersonOf reads Hero_<row>.<letter><number>: the letter f and the lack of
+// a point make a woman, another letter a man, and the number picks the name. A
+// number past the list and the lack of a point leave the name Unknown.
+func HeroPersonOf(name string, t *Table) (HeroPerson, bool) {
+	names := t.unitKeys().heroNames()
+	base, end, point := strings.Cut(name, ".")
+	row, hero := heroTail(base)
+	if names == nil || !hero {
+		return HeroPerson{}, false
+	}
+	p := HeroPerson{Row: row, Name: "Unknown", Female: !point || strings.HasPrefix(end, "f")}
+	if point {
+		list := names.male
+		if p.Female {
+			list = names.female
+		}
+		if n, _ := strconv.Atoi(end[min(1, len(end)):]); n >= 0 && n < len(list) {
+			p.Name = list[n]
+		}
+	}
+	return p, true
 }
 
 // SummonedHero is the roster member of the Humans row name built as a player
@@ -124,6 +166,10 @@ func CheatActor(name string, hero bool, t *Table, diff Difficulty) (sim.Entity, 
 func SummonedHero(name string, t *Table) (PartyMember, bool) {
 	if t == nil || t.Humans == nil {
 		return PartyMember{}, false
+	}
+	person, named := HeroPersonOf(name, t)
+	if named {
+		name = person.Row
 	}
 	row := data.FindHumanByName(t.Humans, name)
 	if row == data.NotFound {
@@ -138,7 +184,11 @@ func SummonedHero(name string, t *Table) (PartyMember, bool) {
 	// the bit of the face byte a placed person gets.
 	dir, _ := data.FigureFor(d.TypeID, d.Face, d.Gender)
 	p.Mage = p.Profile.ManaColumn
-	p.FigureDir = string(data.FigureDirFor(p.Mage, dir.Female()))
+	female := dir.Female()
+	if named {
+		p.Name, female = person.Name, person.Female
+	}
+	p.FigureDir = string(data.FigureDirFor(p.Mage, female))
 	return p, true
 }
 
@@ -202,7 +252,9 @@ func (classKeys) cheatPlacement(name string, t, local *Table, placement alm.Unit
 // cheatPlacement keys a placement to the creature row named name, else the
 // human row: the placement resolves a row by its server id (R2-ENGINE-301
 // tries a creature by name, then a human). local sees only that row, so the
-// server id cannot reach another row carrying the same id.
+// server id cannot reach another row carrying the same id. A name beginning
+// with Hero builds its row as a hero with nothing worn (R2-ENGINE-6323,
+// UNIT-313).
 func (serverKeys) cheatPlacement(name string, t, local *Table, placement alm.Unit) (int, alm.Unit, error) {
 	if row := data.FindByName(t.Units, name); row != data.NotFound {
 		if id, ok := data.UnitServerID(t.Units.EntryParams(row)); ok && id > 0 {
@@ -213,6 +265,10 @@ func (serverKeys) cheatPlacement(name string, t, local *Table, placement alm.Uni
 			}
 			return row, placement, nil
 		}
+	}
+	if person, ok := HeroPersonOf(name, t); ok {
+		name = person.Row
+		local.heroMode, local.heroFemale, placement.Tail.SkipGear = true, &person.Female, true
 	}
 	if row := data.FindHumanByName(t.Humans, name); row != data.NotFound {
 		if id, ok := data.HumanServerID(t.Humans.EntryParams(row)); ok && id > 0 {

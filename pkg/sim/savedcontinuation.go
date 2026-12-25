@@ -346,7 +346,7 @@ func readSavedPayload(e *SavedEffect) (savedPayload, bool) {
 	}
 	return savedPayload{
 		kind: kind, mode: mode,
-		mag: itemEffectScalar(ItemEffect{Mode: uint8(mode), Operand: e.E40}),
+		mag: ItemEffectScalar(ItemEffect{Mode: uint8(mode), Operand: e.E40}),
 		dur: uint16(e.E40 >> 16),
 	}, true
 }

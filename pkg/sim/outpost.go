@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"slices"
+
+	"againrom/pkg/intmath"
 )
 
 // Outpost is one type-10 Outpost (R2-ENGINE-510): the computer Group of Owner
@@ -105,6 +107,9 @@ type OutpostMap struct {
 	Runs    bool
 	Entries []OutpostEntry
 	Rule    OutpostRule
+	// Scale is the percent every group's return time is taken at, 0 for the
+	// unchanged time (R2-ENGINE-4955).
+	Scale int32
 	// SecondRefs are the actions whose second group reference names a group.
 	SecondRefs []OutpostRef
 }
@@ -116,22 +121,22 @@ type OutpostRef struct {
 }
 
 // OutpostRule is the part of the type-10 pass an entry states as data: whether
-// the pass ignores the map's gate, takes a group of any owner, returns its
-// members after the profile's delay rather than the map's, and keeps member ids.
+// the pass ignores the map's gate, takes a group of any owner, returns each
+// member to its own cell with no spread radius, and keeps member ids.
 type OutpostRule struct {
-	IgnoresGate   bool
-	AnyOwner      bool
-	ProfileReturn bool
-	KeepsID       bool
+	IgnoresGate bool
+	AnyOwner    bool
+	OwnCells    bool
+	KeepsID     bool
 	// RunsActions runs each Outpost's action inside the pass, as it is built.
 	RunsActions bool
 }
 
 // MapOutpostRule is the rule of a map's own type-10 entries.
-var MapOutpostRule = OutpostRule{IgnoresGate: false, AnyOwner: false, ProfileReturn: false, KeepsID: false, RunsActions: false}
+var MapOutpostRule = OutpostRule{IgnoresGate: false, AnyOwner: false, OwnCells: false, KeepsID: false, RunsActions: false}
 
 // SessionOutpostRule is the rule of a multiplayer session's map.
-var SessionOutpostRule = OutpostRule{IgnoresGate: true, AnyOwner: true, ProfileReturn: true, KeepsID: true, RunsActions: true}
+var SessionOutpostRule = OutpostRule{IgnoresGate: true, AnyOwner: true, OwnCells: true, KeepsID: true, RunsActions: true}
 
 // OutpostEntry is the part of a type-10 entry the pass carries: the group
 // number it matches, the reload percent, the flag bits (R2-ASSET-120) and the
@@ -149,7 +154,8 @@ const OutpostNoAction int32 = -1
 const (
 	// outpostScale is S of R2-ENGINE-1819: the constructor's 100.
 	outpostScale = 100
-	// outpostPercent is the reload percent of a group no entry names.
+	// outpostPercent is the reload percent of a group no entry names, in both
+	// games (DIV-5303).
 	outpostPercent = 120
 	// outpostKeepsSpread is the entry flag whose absence sets the radius to 0.
 	outpostKeepsSpread = 2
@@ -158,10 +164,17 @@ const (
 	outpostRunsAction = 1
 	// outpostLoadedReload is the reload a loaded Outpost holds (R2-SESSION-503).
 	outpostLoadedReload = 120
-	// sessionReturnPasses is a session Outpost's countdown in both games,
-	// 120 passes (DIV-5300, DIV-5303).
-	sessionReturnPasses = 120
 )
+
+// reload is the countdown of a group whose reload percent is percent, in
+// container passes (R2-ENGINE-4955).
+func (in OutpostMap) reload(percent int32) int32 {
+	scale := int64(in.Scale)
+	if scale == 0 {
+		scale = outpostScale
+	}
+	return intmath.Clamp32(int64(percent) * scale / 100)
+}
 
 // DeclareOutposts runs the type-10 pass over the World's Group registry: one
 // Outpost for every Group of a computer owner that has a listed member, at
@@ -173,7 +186,7 @@ func (w *World) DeclareOutposts(in OutpostMap) {
 	if !in.Rule.IgnoresGate && (!w.game.outposts || !in.Runs) {
 		return
 	}
-	fixed := in.Rule.ProfileReturn
+	spread := w.build.OutpostSpread && !in.Rule.OwnCells
 	// Read by index: an action run inside the pass may change the registry.
 	for n := 0; n < len(w.savedGroups.Groups); n++ {
 		g := w.savedGroups.Groups[n]
@@ -190,24 +203,18 @@ func (w *World) DeclareOutposts(in OutpostMap) {
 		if len(members) == 0 {
 			continue
 		}
-		o := Outpost{Owner: owner, Group: g.Selector, Reload: outpostPercent * outpostScale / 100, KeepsID: in.Rule.KeepsID}
+		o := Outpost{Owner: owner, Group: g.Selector, Reload: in.reload(outpostPercent), KeepsID: in.Rule.KeepsID}
 		o.X, o.Y = w.groupCentroid(members, subCellMean)
-		if fixed {
-			o.Reload = sessionReturnPasses
-		}
-		if w.build.OutpostSpread && !fixed {
+		if spread {
 			o.Radius = memberExtent(w.entities, members)
 		}
 		for _, e := range in.Entries {
 			if e.Group != o.Group {
 				continue
 			}
-			// A session keeps its own delay and spread; the entry's action stays.
-			if !fixed {
-				o.Reload = e.Percent * outpostScale / 100
-				if e.Flags&outpostKeepsSpread == 0 {
-					o.Radius = 0
-				}
+			o.Reload = in.reload(e.Percent)
+			if e.Flags&outpostKeepsSpread == 0 {
+				o.Radius = 0
 			}
 			o.HasAction = e.Flags&outpostRunsAction != 0 && e.Action >= 0
 			o.Action = 0

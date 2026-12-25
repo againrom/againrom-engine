@@ -2314,7 +2314,8 @@ func (w *World) setUnitEffectTime(i int, spell, duration int32) {
 //
 // THE VALUE IS STORED WHOLE (DIV-7018) with NO CLAMP, no maximum-health
 // update and no derived-stat recomputation. A health above the unit's own
-// maximum is written and kept.
+// maximum is written and kept. A creature keeps its defence and absorption; a
+// person's end at his next derive (UNIT-786, R2-ENGINE-7100).
 //
 // A HEALTH WRITE STORES THE HEALTH ONLY, in both games: the fall and the halved
 // defence come at the unit's own next actor pass (HERO-DEATH-026,
@@ -2324,6 +2325,9 @@ func (w *World) setUnitEffectTime(i int, spell, duration int32) {
 // transition at once: corpse presentation clears and the death-time defence
 // shift is restored once (HERO-REVIVE-068).
 func (w *World) setUnitProperty(i int, selector, value int32) {
+	if selector == propertyDefence || selector == propertyAbsorption {
+		w.entities[i].holdDerived()
+	}
 	switch selector {
 	case propertyHealth:
 		before := w.storeUnitHealthWord(i, value)

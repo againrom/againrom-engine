@@ -42,7 +42,7 @@ func (w *World) nativeItemEffects(e *Entity, item ItemInstance, sign int) {
 			r.clear(4, 6)
 		}
 		admitted := effect.Mode == 0 || effect.Mode == 1 || effect.Mode == 2 || effect.Mode == 4 || effect.Mode == 8
-		amount := itemEffectScalar(effect)
+		amount := ItemEffectScalar(effect)
 		word := func(at int, scale int32) {
 			r.wideDelta(at, int64(sign)*int64(amount)*int64(scale), admitted)
 		}

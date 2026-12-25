@@ -949,7 +949,11 @@ func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...[sim.EquipSlot
 		typeID := h.TypeID
 		if r := Resolve(u, t); t.heroMode || r.BuiltAsHero(u, t) {
 			dir, _ := data.FigureFor(h.TypeID, h.Face, h.Gender)
-			typeID = sim.HeroTypeID(h.Profile().ManaColumn, dir.Female())
+			female := dir.Female()
+			if t.heroFemale != nil {
+				female = *t.heroFemale
+			}
+			typeID = sim.HeroTypeID(h.Profile().ManaColumn, female)
 		}
 		// THE HUMANS TABLE CARRIES NO PERIOD COLUMN AT ALL: a person's two periods
 		// are the base constructor's own 100 and 50, taken from

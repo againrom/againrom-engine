@@ -17,7 +17,7 @@ func ApplyItemEffects(loadout *data.Loadout, equipped [sim.EquipSlots]sim.ItemIn
 	}
 	for _, item := range equipped {
 		for _, effect := range item.Effects {
-			scalar := itemEffectScalar(effect)
+			scalar := sim.ItemEffectScalar(effect)
 			switch effect.Kind {
 			case 2:
 				loadout.Mod.Body += scalar
@@ -78,11 +78,7 @@ func ApplyItemEffects(loadout *data.Loadout, equipped [sim.EquipSlots]sim.ItemIn
 				if !fighter {
 					loadout.Mod.SkillBonus[effect.Kind-32] += scalar
 				}
-			case 43:
-				// The authored range stays packed in Operand. The original
-				// dispatcher sends that complete state-0 scalar through the
-				// same damage-base arm as kinds 13 and 49; it does not install
-				// a base/spread pair as the five elemental arms below do.
+			case 43: // no pair of base and spread, as the elemental ranges set
 				loadout.Mod.DamageBase += scalar
 			case 44, 45, 46, 47, 48:
 				loadout.Mod.SecondaryDamage = data.SecondaryDamage{
@@ -165,13 +161,6 @@ func TrainedSkills(effective, bonus [data.SkillSlots]int32) [data.SkillSlots]int
 	return base
 }
 
-func itemEffectScalar(effect sim.ItemEffect) int32 {
-	if effect.Mode == 0 || effect.Mode == 8 {
-		return int32(effect.Operand)
-	}
-	return int32(int16(shopstock.OperandLow(effect.Operand)))
-}
-
 func simSecondaryDamage(d data.SecondaryDamage) sim.SecondaryDamage {
 	return sim.SecondaryDamage{Base: d.Base, Spread: d.Spread, Selector: d.Selector}
 }
@@ -183,9 +172,9 @@ func EquippedPoolEffects(equipped [sim.EquipSlots]sim.ItemInstance) (health, man
 		for _, effect := range item.Effects {
 			switch effect.Kind {
 			case 6:
-				health += itemEffectScalar(effect)
+				health += sim.ItemEffectScalar(effect)
 			case 9:
-				mana += itemEffectScalar(effect)
+				mana += sim.ItemEffectScalar(effect)
 			case 42:
 				id := shopstock.OperandLow(effect.Operand)
 				if id < 32 {

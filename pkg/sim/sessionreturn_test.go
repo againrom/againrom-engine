@@ -70,7 +70,7 @@ func stepsUntilBack(w *World, limit int, group uint32, want int) int {
 // sessionLimit is a bound on steps that spans several of the game's
 // countdowns.
 func sessionLimit(w *World, countdowns int) int {
-	return (sessionReturnPasses + 4) * scriptCycle * countdowns
+	return (outpostPercent + 4) * scriptCycle * countdowns
 }
 
 // Both games return each member of a session group under its own id on its
@@ -81,7 +81,7 @@ func TestSessionOutpostsReturnAGroupOnceEveryMemberIsDown(t *testing.T) {
 			w := c.world(t, sessionReturnEntities())
 			w.DeclareOutposts(sessionOutpostValues())
 			o := outpostOf(t, w, 2, 7)
-			if o.Reload != sessionReturnPasses || len(o.Members) != 2 || o.Radius != 0 {
+			if o.Reload != outpostPercent || len(o.Members) != 2 || o.Radius != 0 {
 				t.Fatalf("Outpost %+v", o)
 			}
 			felledSteps(w, 2, 3)
@@ -92,7 +92,7 @@ func TestSessionOutpostsReturnAGroupOnceEveryMemberIsDown(t *testing.T) {
 					waited = n
 				}
 			}
-			if min := sessionReturnPasses * scriptCycle; waited < min || waited > min*3 {
+			if min := outpostPercent * scriptCycle; waited < min || waited > min*3 {
 				t.Fatalf("the group stood again after %d steps, want about %d", waited, min)
 			}
 			for k, e := range groupStanding(w, 7) {
