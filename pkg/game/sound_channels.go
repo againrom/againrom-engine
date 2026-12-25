@@ -9,15 +9,7 @@ import (
 
 var soundChannelOptions = [...]optionInt{
 	{"MusicVolume", 0, audio.MasterUnit}, {"EffectsVolume", 0, audio.MasterUnit}, {"SpeechVolume", 0, audio.MasterUnit}}
-var soundChannelVolumes = startChannelVolumes()
-
-// startChannelVolumes are the three channels of a profile that stores none:
-// -700 hundredths of a decibel (VIDEO-SFX-060, ANIM-128, MENU-308,
-// R2-ENGINE-339) as a share of full amplitude.
-func startChannelVolumes() audio.ChannelVolumes {
-	const start = 45 // 10^(-7/20) of audio.MasterUnit
-	return audio.ChannelVolumes{start, start, start}
-}
+var soundChannelVolumes = audio.FullChannelVolumes()
 
 // SetSoundChannelVolumes supplies startup preferences before devices open,
 // just like SetSoundOptions supplies the master settings.
@@ -28,7 +20,7 @@ func SetSoundChannelVolumes(volumes audio.ChannelVolumes) {
 }
 
 func (s OptionsStore) SoundChannelVolumes() (audio.ChannelVolumes, error) {
-	volumes := startChannelVolumes()
+	volumes := audio.FullChannelVolumes()
 	values, err := s.readAll()
 	if err != nil {
 		return volumes, err

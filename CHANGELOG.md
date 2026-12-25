@@ -22,6 +22,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [BASE] At the first start music, effects and speech are at full volume again. Saved volumes stay.
 - [ROM1] In a mod whose story runs past its first towns without a stop, the side missions of the beginning are given in the first town you do reach. Before, no town gave them.
 - [ROM1] A side mission that comes to the inn of another town this way is told there by its own visitor and can be taken. Before, it could stand with a wrong one.
 - [BASE] A mission of a mod for a companion now starts when its road on the world map leads to the place where he already stands. Before, the map waited without end.
