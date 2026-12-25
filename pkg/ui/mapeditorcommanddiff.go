@@ -4,8 +4,10 @@ import (
 	"againrom/pkg/words"
 	"encoding/json"
 	"maps"
+	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 )
 
 // diff_mods reads two mod folders as data through the host's read of a mod
@@ -14,10 +16,17 @@ import (
 // (modPageRows), the files and the strings by language. It changes nothing.
 
 // ModFolderMission is a mission row of a mod read as data; Successor is -1
-// for none and 0 for the install's.
+// for none and 0 for the install's or for Links, the successors by hero.
 type ModFolderMission struct {
 	Key, Kind, Map           string
 	Number, After, Successor int
+	Links                    []ModFolderLink
+}
+
+// ModFolderLink is a successor and the sex and class it is for, "" for any.
+type ModFolderLink struct {
+	Mission    int
+	Sex, Class string
 }
 
 // ModFolderPage is a page of rows of a mod read as data: its scope, its
@@ -89,8 +98,8 @@ func pageRowValues(p ModFolderPage) map[string]map[string]string {
 	return out
 }
 
-// folderLinks are a mod's graph links by its rows: "KEY after N" and
-// "KEY successor N".
+// folderLinks are a mod's graph links by its rows: "KEY after N",
+// "KEY successor N" and, for a hero, "KEY successor N female mage".
 func folderLinks(m []ModFolderMission) map[string]bool {
 	out := map[string]bool{}
 	for _, r := range m {
@@ -99,6 +108,9 @@ func folderLinks(m []ModFolderMission) map[string]bool {
 		}
 		if r.Successor != 0 {
 			out[r.Key+" successor "+strconv.Itoa(r.Successor)] = true
+		}
+		for _, l := range r.Links {
+			out[strings.Join(strings.Fields(r.Key+" successor "+strconv.Itoa(l.Mission)+" "+l.Sex+" "+l.Class), " ")] = true
 		}
 	}
 	return out
@@ -127,7 +139,7 @@ func (e *MapEditor) readDiffMods(raw json.RawMessage) (any, error) {
 		}
 	}
 	out := map[string]any{
-		"missions": diffKeyed(missions[0], missions[1], func(x, y ModFolderMission) bool { return x == y }),
+		"missions": diffKeyed(missions[0], missions[1], func(x, y ModFolderMission) bool { return reflect.DeepEqual(x, y) }),
 		"links":    diffKeyed(folderLinks(sides[0].Missions), folderLinks(sides[1].Missions), func(x, y bool) bool { return true }),
 		"files":    diffKeyed(sides[0].Files, sides[1].Files, equal),
 	}

@@ -95,7 +95,7 @@ const dialogueLimit = 1 << 20
 func dialogueNodesArg() map[string]any {
 	text := map[string]any{"type": "object", "description": "Text by language code (ru, en); a node also by language and hero variant (ru_woman, ru_man, ru_mage, ru_fighter, ru_woman_mage ...), one variant family per node",
 		"additionalProperties": map[string]any{"type": "string"}}
-	when := map[string]any{"type": "array", "description": "Condition pairs (left, right, cmp 0..5) or a hero word",
+	when := map[string]any{"type": "array", "description": "The conditions of the reply, all of which must hold; each entry is a condition pair (left, right, cmp 0..5) or a hero word, never both",
 		"items": map[string]any{"type": "object", "additionalProperties": false,
 			"properties": map[string]any{"left": intArg("Left condition node"), "right": intArg("Right condition node"),
 				"cmp": intArg("Comparison 0..5"), "hero": textArg("warrior, mage, male, female")}}}
@@ -273,6 +273,9 @@ func (e *MapEditor) dialogueReplyFromArgs(r dialogueReplyArgs) (DialogueReplyDat
 	sc := e.doc.Script
 	for _, w := range r.When {
 		if w.Hero != "" {
+			if w.Left != nil || w.Right != nil || w.Cmp != nil {
+				return reply, words.Refuse("editor.refusal.when_pair_or_hero")
+			}
 			if !slices.Contains(dialogueHeroWords, w.Hero) {
 				return reply, words.Refuse("editor.refusal.hero_word", w.Hero)
 			}

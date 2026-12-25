@@ -53,6 +53,9 @@ func (s *mapInspectionEdits) ModFolder(folder string) (_ ui.ModFolderData, said 
 		if r.AutoGetMission != nil {
 			row.Successor = *r.AutoGetMission
 		}
+		for _, l := range r.Links {
+			row.Links = append(row.Links, ui.ModFolderLink{Mission: l.Mission, Sex: l.Sex, Class: l.Class})
+		}
 		out.Missions = append(out.Missions, row)
 	}
 	was := x.mod

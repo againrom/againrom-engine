@@ -4274,6 +4274,7 @@
 "editor.refusal.parameter_takes_no_text" = "параметр %s не принимает текста; текст называет файл диалога или глобальную переменную"
 "editor.refusal.map_test_play_takes" = "проверка этой карты в игре не берет выбранного отряда: hero, party и standard относятся к окну отряда"
 "editor.refusal.hero" = "hero вне 0..%d"
+"editor.refusal.when_pair_or_hero" = "запись when содержит или пару условий (left, right, cmp), или слово героя, но не то и другое; дайте каждому свою запись"
 "editor.refusal.hero_word" = "условие героя называет warrior, mage, male или female, а не %q"
 "editor.refusal.map_does_play_hero" = "карта не играется за героя %d"
 "editor.refusal.mission_declares_no_party" = "миссия не задает своего отряда; standard для миссии, которая задает"

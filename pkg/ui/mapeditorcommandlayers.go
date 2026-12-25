@@ -90,13 +90,18 @@ func (e *MapEditor) commandSelectGroup(group int) (editorChange, error) {
 	return e.adoptedGroup(r, nil)
 }
 
-// catalogOpen is a catalogue open: the row's text when named, its row index
-// in catalogRows, and whether the call drops unsaved changes.
+// catalogOpen is a catalogue open: the row's text when named, and whether the
+// call drops unsaved changes.
 type catalogOpen struct {
 	name    string
 	named   bool
 	discard bool
-	row     int
+}
+
+// catalogRow is the first choosable catalogue row whose text is name, or -1.
+func (e *MapEditor) catalogRow(name string) int {
+	rows, _ := e.catalogRows()
+	return slices.IndexFunc(rows, func(r PickerRow) bool { return r.Choosable && strings.TrimSpace(r.Text) == name })
 }
 
 func (e *MapEditor) decodeOpenCatalogMap(raw json.RawMessage) (catalogOpen, error) {
@@ -107,19 +112,14 @@ func (e *MapEditor) decodeOpenCatalogMap(raw json.RawMessage) (catalogOpen, erro
 	if err != nil {
 		return catalogOpen{}, err
 	}
-	o := catalogOpen{discard: a.Discard, row: -1}
+	// The mods on the disk now, not those of the last look.
+	e.catalogMods.held = false
+	o := catalogOpen{discard: a.Discard}
 	if a.Name == nil {
 		return o, nil
 	}
 	o.name, o.named = strings.TrimSpace(*a.Name), true
-	rows, _ := e.catalogRows()
-	for n, r := range rows {
-		if r.Choosable && strings.TrimSpace(r.Text) == o.name {
-			o.row = n
-			break
-		}
-	}
-	if o.row < 0 {
+	if e.catalogRow(o.name) < 0 {
 		return catalogOpen{}, words.Refuse("editor.refusal.no_catalog_map", o.name)
 	}
 	return o, nil
@@ -139,12 +139,19 @@ func (e *MapEditor) commandOpenCatalogMap(o catalogOpen) (editorChange, error) {
 		}
 		return editorChange{detail: map[string]any{"maps": names}}, nil
 	}
-	if !e.catalog || e.startShown {
-		e.enterCatalog()
+	if !e.catalog || e.startShown || e.modMode() {
+		if err := e.showCatalog(); err != nil {
+			return editorChange{}, err
+		}
 	}
 	before := e.doc
 	e.listSpec()
-	e.listChoose(o.row, true)
+	// Showing the catalogue may have moved the rows.
+	row := e.catalogRow(o.name)
+	if row < 0 {
+		return editorChange{}, words.Refuse("editor.refusal.no_catalog_map", o.name)
+	}
+	e.listChoose(row, true)
 	if o.discard {
 		if err := e.discardLeave(); err != nil {
 			return editorChange{}, err

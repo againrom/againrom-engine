@@ -211,3 +211,20 @@ func TestTheUnitServerIDSearchRunsUpward(t *testing.T) {
 		t.Errorf("FindUnitByServerID = %d, want NotFound", got)
 	}
 }
+
+// TestAShortUnitRowIsADefinition: a row that states three stats and takes its
+// key pair builds, and every column it leaves out keeps the default.
+func TestAShortUnitRowIsADefinition(t *testing.T) {
+	got, err := NewUnitDef("wolf", WithUnitKeyPair([]int32{20, 40, 10}, 90, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := NewUnitDef("", WithUnitKeyPair(nil, 90, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want.Body, want.Reaction, want.Mind = 20, 40, 10
+	if got != want || got.HealthMax != UnitDefaults().HealthMax {
+		t.Fatalf("definition %+v, want %+v", got, want)
+	}
+}

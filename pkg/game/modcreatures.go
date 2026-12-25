@@ -5,8 +5,10 @@ import (
 	"io/fs"
 	"maps"
 	"path"
+	"slices"
 
 	"againrom/pkg/data"
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/spr256"
 	"againrom/pkg/mod"
 	terrain "againrom/pkg/render/terrain"
@@ -90,6 +92,48 @@ func firstFreeCreatureID(set *terrain.UnitSet, units data.Collection) int {
 		}
 	}
 	return last + 1
+}
+
+// mapsOfOwnCreatures is the missions of d with the creatures on each map under
+// the ids they take in d. A mod's map names its creatures by the ids they take
+// with that mod alone, as the editor writes them. A mod that states a key of
+// another mod too is made for their set, and its maps stay as written.
+func (f *FrontEnd) mapsOfOwnCreatures(d mod.Data) mod.MissionData {
+	if d.Creatures.Empty() || f.Units == nil || f.Table.Units == nil {
+		return d.Missions
+	}
+	first, moved := firstFreeCreatureID(f.Units, f.Table.Units), map[string]map[int]int{}
+	all, own := mod.CreatureIDs(d.Creatures), map[string][]mod.Creature{}
+	for _, c := range d.Creatures.Creatures {
+		own[c.Mod] = append(own[c.Mod], c)
+	}
+	for id, rows := range own {
+		if slices.ContainsFunc(d.Creatures.Creatures, func(c mod.Creature) bool {
+			return c.Mod != id && slices.ContainsFunc(rows, func(r mod.Creature) bool { return r.Key == c.Key })
+		}) {
+			continue
+		}
+		moved[id] = map[int]int{}
+		for key, n := range mod.CreatureIDs(mod.CreatureData{Creatures: rows}) {
+			if all[key] != n {
+				moved[id][first+n] = first + all[key]
+			}
+		}
+	}
+	out := d.Missions
+	out.Missions = slices.Clone(out.Missions)
+	for i := range out.Missions {
+		m := &out.Missions[i]
+		if len(moved[m.Mod]) == 0 || len(m.MapBytes) == 0 {
+			continue
+		}
+		// A map that does not open is refused by the mission's own check.
+		doc, err := alm.OpenDocument(m.MapBytes, alm.FormatNamed(f.Archives.Game().Edition().MapFormat))
+		if err == nil && doc.MoveUnitClasses(moved[m.Mod]) == nil {
+			m.MapBytes = doc.Write()
+		}
+	}
+	return out
 }
 
 // modCreatureBase is the sheet path, without its extension, a row's sheet is

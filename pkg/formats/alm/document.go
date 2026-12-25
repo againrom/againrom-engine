@@ -77,6 +77,28 @@ func (d *Document) Version() uint32 {
 	return binary.LittleEndian.Uint32(d.data[FileFormatVersion:])
 }
 
+// MoveUnitClasses gives each placed unit whose class moved names the class it
+// is moved to. The second game's record holds the class at the same offset.
+func (d *Document) MoveUnitClasses(moved map[int]int) error {
+	m, err := d.Map()
+	if err != nil {
+		return err
+	}
+	for i, id := range d.RecordTypeIDs() {
+		if id != TypeUnits || m.Meta.Count6 == 0 {
+			continue
+		}
+		start, size := d.spans[i].headerOff+RecordHeaderSize, d.spans[i].payloadSize
+		for at := 0; at < size; at += size / int(m.Meta.Count6) {
+			class := d.data[start+at+UnitClass:]
+			if to, ok := moved[int(int16(binary.LittleEndian.Uint16(class)))]; ok {
+				binary.LittleEndian.PutUint16(class, uint16(to))
+			}
+		}
+	}
+	return nil
+}
+
 // RecordTypeIDs returns the records' typeIds in file order, read from each
 // indexed header's typeId word on every call into a fresh slice. Its length is
 // the stream's own record count, which is at least three and need not be ten;

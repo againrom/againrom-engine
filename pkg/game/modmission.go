@@ -1131,7 +1131,7 @@ func (f *FrontEnd) startGuestMission(n int, w *sim.World, assigned *mod.Mission,
 		g.rest = nil
 	}
 	if missions.Follows(m.Number) {
-		p := mapload.StartingHero(f.Carried)
+		p := mapload.StartingHero(waiting)
 		g.hero = &guestHero{Mage: p.Mage, FigureDir: p.FigureDir}
 	} else if g.leavesHeroOut() {
 		// The hero is in no member of the party, and the waiting party keeps

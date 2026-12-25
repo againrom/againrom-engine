@@ -4424,6 +4424,12 @@ the next id above the highest class id and Units type id, in the order the mods
 state their distinct keys (off rows included). Ids end at 255; more rows are
 refused, naming both counts.
 
+A mod's map names the mod's own creatures by the ids they take when no other mod
+is on, as the editor writes them. With other mods on, the game gives the placed
+creatures the ids their rows take in that set; the file does not change. A mod
+that states a creature key of another mod too is read as made for both: its maps
+name creatures by the ids of the set.
+
 ```toml
 [[creature]]
 key = "wolf_5"                                  # a-z, 0-9, _; 1 to 32 characters
@@ -4445,8 +4451,8 @@ states the units.reg keys the sheet needs (size, centre, selection box, phases a
 animation tables); the engine sets `ID`, `File`, `DescText`, `Sound`, `InfoPicture`,
 `Parent`, `Palette`, `Dying`, `InMapEditor` and `Index` itself and refuses them in
 the row. A sheet with fewer frames than the class's animation tables address is
-refused. `stats` is the Units row from its first column; the engine writes the
-type id and face into it. A dead creature leaves itself as its corpse.
+refused. `stats` is the Units row from its first column; a column left out keeps the
+game's default, and the engine writes the type id and face into the row. A dead creature leaves itself as its corpse.
 
 The creature plays by the first game's unit rules: its stats row, its class's
 animation and its sounds; a placed creature saves and loads as any unit of the mod.

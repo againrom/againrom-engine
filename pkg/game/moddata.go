@@ -136,7 +136,7 @@ var modDataAppliers = map[string]modDataKind{
 		ready: func(f *FrontEnd) bool { return hasTable(f) && hasArchives(f) },
 		lacks: errors.New("the front end has no definition table or archives to carry the mods' missions"),
 		set: func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
-			answers, err := f.setModMissions(d.Missions, d.Towns.HandedOut())
+			answers, err := f.setModMissions(f.mapsOfOwnCreatures(d), d.Towns.HandedOut())
 			r.override(answers.overrides)
 			if err != nil {
 				return err

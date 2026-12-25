@@ -165,11 +165,12 @@ func UnitKeyPair(p []int32) (typeID, face int32, ok bool) {
 }
 
 // WithUnitKeyPair is a copy of units row p with typeID and face in the
-// columns UnitKeyPair reads, the row lengthened to hold them.
+// columns UnitKeyPair reads, a shorter row lengthened with empty cells to
+// every column NewUnitDef requires.
 func WithUnitKeyPair(p []int32, typeID, face int32) []int32 {
 	out := append([]int32(nil), p...)
-	for len(out) <= unitFaceSlot {
-		out = append(out, 0)
+	for len(out) <= lastRequiredSlot {
+		out = append(out, unitSentinel)
 	}
 	out[unitTypeIDSlot], out[unitFaceSlot] = typeID, face
 	return out

@@ -470,12 +470,12 @@ func nativeCampaignProjectionForChapter(f *FrontEnd, s Snapshot, chapter int) (s
 		FirstMapPoint: true,
 		// REG-SCN-063: the scenario's own declared successor, or -1
 		// where [Mission<chapter>] declares none.
-		AutoGetMission: autoGetMissionValue(f.CampaignSession.heroCampaign(f.Campaign.Value()), chapter),
+		AutoGetMission: autoGetMissionValue(f.Campaign.Value().forHero(s.startingHero()), chapter),
 		LastMission:    lastMissionValue(f.Campaign.Value(), chapter),
 	}
 	if len(out.PermanentMercenaries) == 0 {
 		var implied []int
-		for _, mission := range impliedMercenaryUnlocks(f.CampaignSession.heroCampaign(f.Campaign.Value()), chapter) {
+		for _, mission := range impliedMercenaryUnlocks(f.Campaign.Value().forHero(s.startingHero()), chapter) {
 			implied = appendMercenaries(implied, f.Campaign.Value().Chapters[mission].EnableMercenary)
 		}
 		out.PermanentMercenaries = u16sFromInts(implied)
@@ -536,7 +536,7 @@ func impliedMercenaryUnlocks(camp Campaign, chapter int) []int {
 	// not a route to the town boundary — imply nothing rather than loop
 	// forever.
 	for step := 0; step <= len(camp.Main); step++ {
-		if m == begins {
+		if m >= begins {
 			return implied
 		}
 		implied = append(implied, m)

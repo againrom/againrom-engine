@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"againrom/pkg/herokind"
+	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/town"
 )
@@ -132,7 +133,29 @@ func (s *CampaignSession) heroCampaign(c Campaign) Campaign {
 	if len(c.Links) == 0 {
 		return c
 	}
-	return c.forHero(s.offerAudience().hero)
+	return c.forHero(s.startingHero())
+}
+
+// startingHero is the kind of hero the session's campaign is played with. Until
+// the first win brings a party home, only the live mission holds it.
+func (s *CampaignSession) startingHero() herokind.Kind {
+	party := s.Carried
+	if len(party) == 0 {
+		party = s.liveParty
+	}
+	return campaignHero(s.Town.guestMission(), party)
+}
+
+// startingHero is the kind of hero the captured campaign is played with.
+func (s Snapshot) startingHero() herokind.Kind { return campaignHero(s.guest, s.Party) }
+
+// campaignHero is the kind of party's starting hero, or, while a guest party
+// plays, of the hero who waits for it.
+func campaignHero(guest *guestMission, party []mapload.PartyMember) herokind.Kind {
+	if guest != nil && len(guest.stash) != 0 {
+		party = guest.heroParty(party)
+	}
+	return mapload.StartingHeroKind(mapload.HeroHold{Party: party})
 }
 
 // campaign is the town's campaign as the starting hero of the party bound to
@@ -148,8 +171,7 @@ func (t *Town) campaign() Campaign {
 // hero, and whether a character's registry key stands in the party, or in
 // the registry of met characters (the party and the waiting records).
 func (s *CampaignSession) offerAudience() *offerAudience {
-	hero := HeroAudience(s.Carried)
-	return &offerAudience{hero: herokind.Of(hero.HeroMage, hero.HeroFemale), holds: func(key, in string) bool {
+	return &offerAudience{hero: s.startingHero(), holds: func(key, in string) bool {
 		if in == town.CompanionMet {
 			_, ok := s.Town.metMember(key, s.Carried)
 			return ok

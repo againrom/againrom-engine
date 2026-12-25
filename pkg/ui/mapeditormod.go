@@ -186,6 +186,11 @@ func (e *MapEditor) openModRow(n int) {
 func (e *MapEditor) openMod(path string) error {
 	e.catalogMods.held = false
 	if !e.ModWindowOpen() {
+		// The window that stands now closes: what it holds is applied first.
+		if err := e.applyWindowDraft(); err != nil {
+			e.message = err.Error()
+			return err
+		}
 		e.selectWindow(&modWindowRow)
 		e.objectHidden = false
 		e.dropObject()

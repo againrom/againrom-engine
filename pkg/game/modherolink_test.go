@@ -240,3 +240,51 @@ func TestAutoGetMissionListOpensTheStartingHerosMission(t *testing.T) {
 		winMissionFlow(t, h, 20)
 	}
 }
+
+// A mage whose first mission already forks by class plays the mage's road: the
+// win of 10, with no party carried yet, opens his mission, and the save a
+// worker writes in 10 and in 12 names his next one, as the save of the frame
+// thread does.
+func TestAMageKeepsHisRoadFromTheFirstMission(t *testing.T) {
+	d, err := heroLinkMod(t, heroLinkFork)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Missions[0].AutoGetMission = nil
+	d.Missions[0].Links = []mod.AutoLink{{Mission: 11, Class: herokind.Fighter}, {Mission: 12, Class: herokind.Mage}}
+	f, err := heroLinkFront(t, d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Table.Humans.(dbCollection)[28].params[0x12] = 1
+	hero, ok := f.townInstall().character(mapload.CharacterSpec{Row: 28, Cells: map[int]string{0: "Wood Staff"}}, "Leader", nil)
+	if !ok {
+		t.Fatal("hero definition was refused")
+	}
+	hero.ID, hero.StartingHero, hero.PlayerCharacter, hero.Mage, hero.FigureDir = "hero", true, true, true, string(data.FigureDirWomanMage)
+	newGame, err := f.prepareNewGameWith(10, 0, []mapload.PartyMember{hero})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, _, _, _, _, _, _, _, err := newGame(); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Carried) != 0 {
+		t.Fatalf("a new game carries %d members before its first win", len(f.Carried))
+	}
+	saves := func(want uint32) {
+		t.Helper()
+		missionFlowSave(t, f, want)
+		s, label, err := f.Snapshot(true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := autoGetCampaign(t, asyncExport(t, f, s, label)).AutoGetMission; got != want {
+			t.Fatalf("the worker's save in %d names %d, want %d", f.liveMission, got, want)
+		}
+	}
+	saves(12)
+	winMissionFlow(t, f, 12)
+	openMissionFlow(t, f, 12)
+	saves(14)
+}

@@ -4277,6 +4277,7 @@
 "editor.refusal.parameter_takes_no_text" = "a %s parameter takes no text; a text names a dialogue file or a global"
 "editor.refusal.map_test_play_takes" = "this map's test play takes no chosen party: hero, party and standard are the party window's"
 "editor.refusal.hero" = "hero is 0..%d"
+"editor.refusal.when_pair_or_hero" = "a when entry holds a condition pair (left, right, cmp) or a hero word, not both; give each its own entry"
 "editor.refusal.hero_word" = "a hero condition names warrior, mage, male or female, not %q"
 "editor.refusal.map_does_play_hero" = "the map does not play for hero %d"
 "editor.refusal.mission_declares_no_party" = "the mission declares no party of its own; standard is for one that does"

@@ -27,6 +27,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mission of a mod for a companion now starts when its road on the world map leads to the place where he already stands. Before, the map waited without end.
 - [BASE] On the world map a companion of a mod walks his whole road, sets out from the town where the mod put it, and no longer comes from a mission you skipped. Before, his road could stop halfway.
 - [BASE] A save made in a mod where more than 1024 characters have fallen or stand at a place of the world map opens. Before, it was refused.
+- [ROM1] In a mod whose missions part by the hero's class, a mage goes his own way from the first mission on, also after a load of the save made at the start of a mission. Before, he could get the fighter's mission or a mercenary of the fighter's way.
 
 ### For map makers and modders
 
@@ -37,6 +38,13 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The Items page of a mod with many materials opens faster.
 - [BASE] The world map page of the map editor no longer sends a companion from a mission that comes later in the story.
 - [BASE] `png2spr256` now refuses a PNG of 16 bits a channel when a pixel is nearly transparent or two colours differ by less than a sheet can hold, and names the pixel. Before, it wrote the sheet without them. A picture too large for a sheet is refused too.
+- [ROM1] A creature of a mod that states only the first few numbers of `stats` can stand on a map; the rest keep the game's defaults. Before, the game did not start with such a mod.
+- [ROM1] The creatures you placed on the maps of your mod stay the same when another mod with its own creatures is on. Before, a creature of the other mod could stand in their place.
+- [ROM1] In a guest mission the texts and the replies of a dialogue ask for the hero the player made, also when he waits elsewhere. Before, they asked for the guest.
+- [BASE] The editor tool open_catalog_map opens the mod or map you name, also from the Mod mode and after new mods were put into the folder. Before, it could open another mod or none.
+- [BASE] When a mod is opened from the editor's list of maps, a change typed in an open window is applied first and the editor asks about unsaved work. Before, the change was lost without a word.
+- [BASE] The editor tool write_dialogue refuses a `when` entry that holds both a pair of conditions and a hero word, and says to split it. Before, it kept the hero word and dropped the pair.
+- [BASE] The editor tool diff_mods also shows where a mission leads each hero. Before, two mods that differed only in that looked the same.
 
 ## 0.180.1
 

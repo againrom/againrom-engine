@@ -449,10 +449,25 @@ func (c Campaign) TownBegins() (int, bool) {
 	return c.Offered[i], true
 }
 
-// firstTown is the main mission whose chapter the party's first town shows:
-// the one the wins from the first mission on lead to, automatic links
-// followed (winRoute), else the first main mission from TownBegins on.
-func (c Campaign) firstTown() (int, bool) {
+// firstTown is the main mission whose chapter the party's first town shows.
+// Where the links by hero lead to different towns it is the last of them, which
+// the hero of an earlier one still reaches.
+func (c Campaign) firstTown() (town int, ok bool) {
+	if len(c.Links) == 0 {
+		return c.routeTown()
+	}
+	for _, k := range herokind.PictureOrder {
+		if n, reached := c.forHero(k).routeTown(); reached {
+			town, ok = max(town, n), true
+		}
+	}
+	return town, ok
+}
+
+// routeTown is the town the wins from the first mission on lead to, the
+// automatic links of Auto followed (winRoute), else the first main mission
+// from TownBegins on.
+func (c Campaign) routeTown() (int, bool) {
 	begins, ok := c.TownBegins()
 	at := slices.IndexFunc(c.Main, func(n int) bool { return n >= begins })
 	if !ok || at < 0 {
