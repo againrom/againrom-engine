@@ -216,7 +216,7 @@ func (mw *mapWorld) runChatCommand(row chatCommandRow, arg string) bool {
 	case chatKillNamed:
 		target, found := uint32(0), false
 		for owner := uint32(0); owner < 50; owner++ {
-			if mw.cheatDisplayPlayerName(owner) == EncodeInstallText(arg, mw.view.TextSelector()) {
+			if mw.holdsPlayer(owner) && mw.cheatDisplayPlayerName(owner) == EncodeInstallText(arg, mw.view.TextSelector()) {
 				mw.world.CheatKillPlayer(owner)
 				target, found = owner, true
 				break

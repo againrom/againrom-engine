@@ -54,21 +54,6 @@ func cityObjectToken(o sav.CityObjectData) []byte {
 	return nil
 }
 
-// markSavedRuntimeID marks one Token id in the document's set. A Human, Unit,
-// Building or Sack carries its id in the allocator's 16-bit space; an Item or
-// Effect Token holds a full identity word, which marks a bit only when it lies
-// inside that space.
-func markSavedRuntimeID(set *sim.RuntimeIDSet, class string, id uint32) {
-	switch class {
-	case "Human", "Unit", "Building", "Sack":
-		set.Mark(id)
-	default:
-		if id <= 0xFFFF {
-			set.Mark(id)
-		}
-	}
-}
-
 // projectCurrentRuntimeIDs writes the runtime-id edges of a SAVE from the
 // World: each carried projectile's actiontarget and the selection. Every
 // placeable record already holds the id its World object carries; no id is
@@ -298,11 +283,11 @@ func mintCityRuntimeID(objects []sav.CityObjectData) (uint32, error) {
 func mintCityRuntimeIDHolding(objects []sav.CityObjectData, held []uint32) (uint32, error) {
 	set := sim.NewRuntimeIDSet()
 	for _, id := range held {
-		markSavedRuntimeID(set, "Item", id)
+		set.Mark(id)
 	}
 	for _, o := range objects {
 		if id, ok := cityTokenRuntimeID(cityObjectToken(o)); ok {
-			markSavedRuntimeID(set, o.Class, id)
+			set.Mark(id)
 		}
 	}
 	id := set.LowestClear()

@@ -209,6 +209,11 @@ func (w *World) resolveScriptCast(c scriptCast, earth int32, obs *castObs) {
 	if c.Announced {
 		ev.Building, ev.Target = true, c.Target
 	}
+	// A bolt the client is sent follows the unit it was cast at
+	// (MAGIC-BOLTLIST-071).
+	if c.AtUnit && rule.Delivery == 2 && spellArmOf(rule.arm()).form == formBolt {
+		ev.Victims = []CastVictim{{ID: c.Target, X: x, Y: y}}
+	}
 	obs.recordScriptCast(ev)
 }
 

@@ -526,6 +526,16 @@ func areaDirection(fromX, fromY, x, y int32) uint8 {
 	return cellHeading(fromX, fromY, x, y) >> 5
 }
 
+// savedAreaDirection reads the direction byte of a saved AreaEffect. A SAVE
+// stores the direction itself, 0..7 (SAV-1940, R2-ENGINE-792); a larger byte
+// is an older engine's direction in the top three bits.
+func savedAreaDirection(b byte) uint8 {
+	if b > 7 {
+		return b >> 5
+	}
+	return b
+}
+
 // canonicalCells is a cell list in the byte form's own order: ascending key,
 // each key once.
 //
@@ -1064,7 +1074,7 @@ func entityCoversCell(e *Entity, x, y int32) bool {
 // entry (MAGIC-SPRAY-136). The secondaries pass the caster group's filters;
 // the primary bypasses them and passes only the shared target gate, so a body
 // above -10 takes its ray (DIV-072).
-func (w *World) applyPrismaticItem(ci, ti int, rule SpellRule, power int32, itemCast bool) []CellPoint {
+func (w *World) applyPrismaticItem(ci, ti int, rule SpellRule, power int32, itemCast bool) []CastVictim {
 	rule.itemCast = itemCast
 	if rule.Delivery == 2 {
 		return w.preparePrismatic(ci, ti, rule, power, itemCast)
@@ -1072,13 +1082,13 @@ func (w *World) applyPrismaticItem(ci, ti int, rule SpellRule, power int32, item
 	if ti < 0 || ti >= len(w.entities) || !w.spellActsOn(w.entities[ti], rule) {
 		return nil
 	}
-	var victims []CellPoint
+	var victims []CastVictim
 	for _, id := range w.victimIDs(w.prismaticVictims(ci, ti, rule, power)) {
 		i := indexOfEntity(w.entities, id)
 		if i < 0 || !w.spellActsOn(w.entities[i], rule) {
 			continue
 		}
-		victims = append(victims, CellPoint{X: w.entities[i].X, Y: w.entities[i].Y})
+		victims = append(victims, CastVictim{ID: id, X: w.entities[i].X, Y: w.entities[i].Y})
 		if w.layPoint(ci, i, rule, power) {
 			w.markSpellEffect(i, rule.ID)
 			if ci >= 0 && !itemCast {

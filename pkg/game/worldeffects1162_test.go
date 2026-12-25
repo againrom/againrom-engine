@@ -64,7 +64,7 @@ func TestWorldEffects1162StagedAppChangedDocumentAndNative(t *testing.T) {
 	for _, tc := range []struct {
 		spell, mode, direction byte
 		limit                  int
-	}{{4, 2, 0, 2}, {9, 2, 64, 6}, {9, 2, 96, 6}, {21, 2, 0, 32}, {7, 0, 0, 1}} {
+	}{{4, 2, 0, 2}, {9, 2, 2, 6}, {9, 2, 3, 6}, {21, 2, 0, 32}, {7, 0, 0, 1}} {
 		t.Run(fmt.Sprintf("%d/%d/%d", tc.spell, tc.mode, tc.direction), func(t *testing.T) {
 			raw := stagedWorldEffectSource(t, tc.spell, tc.mode, tc.direction)
 			f := worldSpellFixtureFront(t)

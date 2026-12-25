@@ -86,7 +86,7 @@ func (w *World) RestoreCurrentAreas(rows []CurrentAreaRestore) error {
 		}
 		d := &n.savedWorldEffects.Areas[at]
 		v := node.Value
-		e := cellEffect{Key: d.Key, Spell: d.Spell, Mode: d.Mode, Direction: v.AE48[2] >> 5, Fine: row.Fine, Remaining: v.AE4C,
+		e := cellEffect{Key: d.Key, Spell: d.Spell, Mode: d.Mode, Direction: savedAreaDirection(v.AE48[2]), Fine: row.Fine, Remaining: v.AE4C,
 			Caster: p.Caster, HasCaster: p.HasCaster, Power: p.Power, Phase: p.CloudPhase, Cells: slices.Clone(d.Cells),
 			Current: &CurrentAreaPayload{Radius: v.AE48[1], Stopped: v.SE40 != 0, Payload: *v.AE44}}
 		if d.Mode == areaModeRing {

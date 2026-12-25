@@ -16,9 +16,10 @@ type ScriptCastEvent struct {
 	Spell        uint16
 	FromX, FromY int32
 	ToX, ToY     int32
-	// Victims is a Prismatic Spray's victim cells in selection order, as
-	// CastEvent.Victims. Observation only; nothing reads it back.
-	Victims []CellPoint
+	// Victims is a Prismatic Spray's victims in selection order, as
+	// CastEvent.Victims, or the actor a cast Lightning aims at. Observation
+	// only; nothing reads it back.
+	Victims []CastVictim
 	// Building: a map building cast; Silent: a cast of a delivery other than 2
 	// has no cast picture and no cast sound (ANIM-491, R2-ENGINE-5701). AtUnit:
 	// a script or cell cast
@@ -85,7 +86,7 @@ type CastEvent struct {
 	//
 	// It is a fresh slice per event, so a consumer may hold it, and no simulation
 	// state reads it — castevent.go's own rule for everything here.
-	Victims []CellPoint
+	Victims []CastVictim
 
 	Facing uint8
 }
@@ -146,7 +147,7 @@ type castObs struct {
 	round            RoundEnd
 	runes            []RuneEvent
 	// fan is the victims of the spray a weapon has just fired, for its record.
-	fan []CellPoint
+	fan []CastVictim
 	// deals is where the deal commands of this step read their lists.
 	deals DealSource
 }
@@ -360,6 +361,12 @@ type AreaPaint struct {
 // uses.
 type CellPoint struct{ X, Y int32 }
 
+// CastVictim is the actor a ray of a cast ends on and its cell at the cast.
+type CastVictim struct {
+	ID   EntityID
+	X, Y int32
+}
+
 // recordPaint reports one staged stage's accepted cells. An empty stage is
 // reported as nothing at all: Acid Stream's sixth stage is intentionally empty
 // on an even orientation, and a stage with no cell sent no message.
@@ -414,7 +421,7 @@ func (o *castObs) recordFromResult(w *World, ci, ti int, rule SpellRule, weapon 
 //
 // A NIL SINK AND AN EMPTY LIST BOTH RECORD NOTHING, so the caller may hand over
 // whatever its apply answered without asking.
-func (o *castObs) recordVictims(victims []CellPoint) {
+func (o *castObs) recordVictims(victims []CastVictim) {
 	if o == nil || len(victims) == 0 || len(o.casts) == 0 {
 		return
 	}
@@ -423,13 +430,13 @@ func (o *castObs) recordVictims(victims []CellPoint) {
 
 // holdFan keeps the victims of a weapon's spray until its cast is recorded;
 // takeFan hands them over.
-func (o *castObs) holdFan(victims []CellPoint) {
+func (o *castObs) holdFan(victims []CastVictim) {
 	if o != nil {
 		o.fan = victims
 	}
 }
 
-func (o *castObs) takeFan() (victims []CellPoint) {
+func (o *castObs) takeFan() (victims []CastVictim) {
 	if o != nil {
 		victims, o.fan = o.fan, nil
 	}

@@ -101,7 +101,7 @@ func projectNativeSpellDeliveries(doc *sav.DocumentData, state *SnapshotSAVDocum
 		index := uint16(len(doc.Objects) + 1)
 		if d.AtCell {
 			savedObjectSetValue(&child, "AE4C", uint32(a.Remaining))
-			child.Raw = append(child.Raw, sav.DocumentRawData{Name: "AE48", Bytes: []byte{0, a.Radius, a.Direction << 5, a.Stage}})
+			child.Raw = append(child.Raw, sav.DocumentRawData{Name: "AE48", Bytes: []byte{0, a.Radius, a.Direction, a.Stage}})
 			savedObjectSetRefs(&child, "AE44", []uint16{index + 2}, false)
 		} else {
 			key := targets[d.Target]

@@ -32,6 +32,13 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] With two or more mods on, the buildings and items on a mod's own maps are now the ones that mod placed. Before, another mod's building or item could stand there, or nothing did.
 - [BASE] The game menu lights one button only, the one Enter presses. Before, Tab or an arrow with the pointer resting on another button lit two.
 - [ROM2] The Russian game's hero name field no longer takes the ~ sign, and the rows of the multiplayer character list answer the pointer only inside the list's view, as in the original.
+- [ROM2] A wounded enemy that Darkness covers after you have struck him down no longer takes the kill away from the one who felled him. Before, the experience and the count went to whoever had cast the cloud.
+- [BASE] The rays of Prismatic Spray, and a Lightning cast by a tower or by the map, stay on their targets as these walk. Before, they ended where the target had stood.
+- [BASE] A Lightning that was in flight when you saved ends on its target after a load.
+- [ROM2] A wounded computer mage that can teleport and has enemies only farther off now strikes the nearest one it sees within its reach. Before, it could stand idle or choose a farther one.
+- [BASE] An acid stream or a wall that was still spreading keeps its direction through a save and a load, also in saves of the original. Before, a loaded one could turn north.
+- [BASE] With cheats on, `#kill` with the number of an empty player place does nothing. Before, it reported success.
+- [BASE] On your own maps a building record of the kind the second game flags as a bridge is built as a bridge, and a building spell that names a unit the map does not have is left out, as in the original.
 
 ### For map makers and modders
 

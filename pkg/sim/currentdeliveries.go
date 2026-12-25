@@ -133,7 +133,7 @@ func (w *World) RestoreCurrentSpellDeliveries(rows []CurrentDeliveryRestore) err
 			}
 			area := n.savedWorldEffects.Areas[at]
 			d.Current = &AreaSaveState{Key: cellKey(d.X, d.Y), Spell: child.Spell, Remaining: child.Value.AE4C, Mode: area.Mode,
-				Radius: child.Value.AE48[1], Direction: child.Value.AE48[2] >> 5, Stage: child.Value.AE48[3]}
+				Radius: child.Value.AE48[1], Direction: savedAreaDirection(child.Value.AE48[2]), Stage: child.Value.AE48[3]}
 			d.Rule.Radius = d.Current.Radius
 		} else if child.HasTarget {
 			d.Target = child.Target

@@ -36,7 +36,7 @@ func pointerSlots(objects []alm.Object, recs []alm.StructureAction, actions []al
 			continue
 		}
 		for i, o := range objects {
-			if StructureKey(o) != r.ID || !sim.PointerKind(uint16(byte(o.Kind))) {
+			if StructureKey(o) != r.ID || !sim.PointerKind(uint16(byte(o.LoadKind()))) {
 				continue
 			}
 			if out == nil {

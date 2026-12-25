@@ -185,16 +185,16 @@ func (w *World) layArea(aim areaAim, rule SpellRule, power uint16, caster Entity
 }
 
 // preparePrismatic queues one delivery per selected victim, in output order.
-func (w *World) preparePrismatic(ci, ti int, rule SpellRule, power int32, itemCast bool) []CellPoint {
+func (w *World) preparePrismatic(ci, ti int, rule SpellRule, power int32, itemCast bool) []CastVictim {
 	if ti < 0 || ti >= len(w.entities) || !w.spellActsOn(w.entities[ti], rule) {
 		return nil
 	}
-	var victims []CellPoint
+	var victims []CastVictim
 	for _, i := range w.prismaticVictims(ci, ti, rule, power) {
 		if !w.queuePointDelivery(ci, i, rule, power) {
 			continue
 		}
-		victims = append(victims, CellPoint{X: w.entities[i].X, Y: w.entities[i].Y})
+		victims = append(victims, CastVictim{ID: w.entities[i].ID, X: w.entities[i].X, Y: w.entities[i].Y})
 		if ci >= 0 && !itemCast {
 			w.awardBookCast(ci, rule.ID)
 		}
@@ -352,13 +352,13 @@ func (w *World) observeAdmissionFans(obs *castObs) {
 		if ci < 0 || ti < 0 {
 			continue
 		}
-		var victims []CellPoint
+		var victims []CastVictim
 		for j := i; j < len(w.deliveries); j++ {
 			p := w.deliveries[j]
 			if j > i && p.FanHead || p.BirthTick != d.BirthTick || p.Caster != d.Caster || !spellArmOf(p.Rule.arm()).prismatic {
 				break
 			}
-			victims = append(victims, CellPoint{X: p.X, Y: p.Y})
+			victims = append(victims, CastVictim{ID: p.Target, X: p.X, Y: p.Y})
 		}
 		obs.recordFrom(w, ci, ti, d.Rule, false, d.FromX, d.FromY)
 		obs.recordVictims(victims)

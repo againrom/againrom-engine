@@ -173,7 +173,7 @@ func Footprints(m *alm.Map, t *Table) ([]Footprint, StructureCounts) {
 // property of what the caller reads, and the two callers read different
 // positions, so each applies its own test and reports its own miss.
 func buildingParams(o alm.Object, c data.Collection) ([]int32, bool) {
-	k := int(uint8(o.Kind))
+	k := int(uint8(o.LoadKind()))
 	if c == nil || k < 1 || k >= c.Len() {
 		return nil, false
 	}

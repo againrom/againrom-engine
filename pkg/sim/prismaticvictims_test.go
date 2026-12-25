@@ -30,7 +30,7 @@ func prismaticWorld(t *testing.T, level int32, ents ...Entity) *World {
 
 // prismaticCast orders the spray at primary and returns the admission
 // observation's ray cells and the queued deliveries' victims, in order.
-func prismaticCast(t *testing.T, w *World, primary EntityID) ([]CellPoint, []EntityID) {
+func prismaticCast(t *testing.T, w *World, primary EntityID) ([]CastVictim, []EntityID) {
 	t.Helper()
 	events := stepRead(w, []Command{spCast(1, primary, 14)})
 	var ids []EntityID
@@ -43,11 +43,11 @@ func prismaticCast(t *testing.T, w *World, primary EntityID) ([]CellPoint, []Ent
 	return events[0].Victims, ids
 }
 
-func prismaticCells(t *testing.T, w *World, ids []EntityID) []CellPoint {
-	var out []CellPoint
+func prismaticCells(t *testing.T, w *World, ids []EntityID) []CastVictim {
+	var out []CastVictim
 	for _, id := range ids {
 		e := spAt(t, w, id)
-		out = append(out, CellPoint{X: e.X, Y: e.Y})
+		out = append(out, CastVictim{ID: e.ID, X: e.X, Y: e.Y})
 	}
 	return out
 }

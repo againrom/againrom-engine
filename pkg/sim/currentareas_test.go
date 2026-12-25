@@ -29,7 +29,7 @@ func currentAreaOrdinaryWorld(t *testing.T, native *World, mutate func(*SavedSpe
 		}
 	}
 	r := rows[0]
-	v := SavedSpellEffect{Class: "AreaEffect", AE48: [4]byte{1, r.Radius, r.Direction << 5, r.Stage}, AE4C: r.Remaining, AE44: &r.Payload}
+	v := SavedSpellEffect{Class: "AreaEffect", AE48: [4]byte{1, r.Radius, r.Direction, r.Stage}, AE4C: r.Remaining, AE44: &r.Payload}
 	if r.Stopped {
 		v.SE40 = 1
 	}

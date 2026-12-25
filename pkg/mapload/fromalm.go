@@ -494,12 +494,12 @@ func Structures(m *alm.Map, t *Table) []sim.Structure {
 	for i, o := range m.Objects {
 		col, row := o.Cell()
 		out[i] = sim.Structure{ID: sim.StructureID(i), Col: int32(col), Row: int32(row), Owner: uint32(uint16(o.Field0E))}
-		StructureUseMetadata(&out[i], uint16(byte(o.Kind)), t)
-		if hp, ok := StructureMaxHealth(t, byte(o.Kind)); ok {
+		StructureUseMetadata(&out[i], uint16(byte(o.LoadKind())), t)
+		if hp, ok := StructureMaxHealth(t, byte(o.LoadKind())); ok {
 			out[i].Field42 = uint16(hp)
 			out[i].MaxHealth = uint16(hp)
 		}
-		if o.Field0C == 0 && !t.keepsOnZeroWord(o.Kind) {
+		if o.Field0C == 0 && !t.keepsOnZeroWord(o.LoadKind()) {
 			out[i].Field42 = 0
 		}
 		if f, ok := resolve(o, c, &StructureCounts{}); ok {

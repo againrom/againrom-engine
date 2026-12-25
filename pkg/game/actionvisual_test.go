@@ -93,7 +93,7 @@ func TestCurrentVisualContinuationKeepsBirthDelayPathAndExpiry(t *testing.T) {
 			ev := sim.CastEvent{Caster: 1, Target: 1, Spell: spell, Owner: 7, TargetOwner: 7, FromX: 8, FromY: 8, ToX: 12, ToY: 8}
 			if c.weapon {
 				// A staff's spray: its set is the one live across a SAVE.
-				ev.Weapon, ev.Victims = true, []sim.CellPoint{{X: 12, Y: 8}, {X: 10, Y: 9}, {X: 9, Y: 6}}
+				ev.Weapon, ev.Victims = true, []sim.CastVictim{{ID: 1, X: 12, Y: 8}, {ID: 2, X: 10, Y: 9}, {ID: 3, X: 9, Y: 6}}
 			}
 			mw.observeCasts([]sim.CastEvent{ev})
 			if c.weapon {

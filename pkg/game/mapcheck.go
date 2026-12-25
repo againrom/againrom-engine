@@ -745,7 +745,7 @@ func (c *mapCheck) playerSight() []mapHit {
 	}
 	h := mapHit{Kind: ui.KindStructure, HasCell: true}
 	for i, o := range c.m.Objects {
-		if o.Field0E&0xffff != sim.SelfSlot || mapload.StructureScanRange(c.x.table, byte(o.Kind)) == 0 {
+		if o.Field0E&0xffff != sim.SelfSlot || mapload.StructureScanRange(c.x.table, byte(o.LoadKind())) == 0 {
 			continue
 		}
 		if len(h.Records) == 0 {
@@ -795,7 +795,7 @@ func (c *mapCheck) structureKind() []mapHit {
 	}
 	var out []mapHit
 	for i, o := range c.m.Objects {
-		if err := c.x.checkStructureKind(int64(byte(o.Kind))); err != nil {
+		if err := c.x.checkStructureKind(int64(byte(o.LoadKind()))); err != nil {
 			out = append(out, mapHit{Kind: ui.KindStructure, Index: i, Cell: image.Pt(o.Cell()), HasCell: true, Text: err.Error()})
 		}
 	}
@@ -1057,7 +1057,7 @@ func (c *mapCheck) stockLink() []mapHit {
 			hit: mapHit{Kind: ui.KindUnit, Index: i, Cell: unitCell(u), HasCell: true}})
 	}
 	for i, o := range c.m.Objects {
-		if alm.IsShopKind(uint32(byte(o.Kind))) {
+		if alm.IsShopKind(uint32(byte(o.LoadKind()))) {
 			owners[ui.KindStructure] = append(owners[ui.KindStructure], stockOwnerRef{id: alm.ShopStockID(o.Field12),
 				hit: mapHit{Kind: ui.KindStructure, Index: i}})
 		}

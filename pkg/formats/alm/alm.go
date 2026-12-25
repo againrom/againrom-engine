@@ -96,15 +96,22 @@ func (o Object) Cell() (col, row int) {
 	return int(x >> 8), int(y >> 8)
 }
 
+// LoadKind is the kind the load stores. The second game flags a 28-byte
+// element with bit 24 of the kind dword, and such a kind is loaded as
+// ObjectExtKind (R2-ENGINE-1288). Kind stays as the file has it.
+func (o Object) LoadKind() uint32 {
+	if o.Kind&rom2ObjectExt != 0 && len(o.Ext) >= ObjectExtSize {
+		return ObjectExtKind
+	}
+	return o.Kind
+}
+
 // VariableExtent is the author-sized rectangle of a bridge record: the low
 // bytes of the extension's two dwords, file +0x14 and +0x18 (ALM-OBJ-062).
-// It needs a kind word of ObjectExtKind and the extension. The second game
-// may also flag the extension with bit 24 of the kind dword and keeps the
-// kind in its low word (R2-ASSET-019, R2-ASSET-123), so a bridge reads 0x21
-// or 0x1000021. ok is false when the two bytes sum to zero, the footprint
+// It needs a loaded kind of ObjectExtKind and the extension. ok is false when the two bytes sum to zero, the footprint
 // arm's gate (TERR-STRUCT-090).
 func (o Object) VariableExtent() (w, h int, ok bool) {
-	if uint16(o.Kind) != ObjectExtKind || len(o.Ext) < ObjectExtSize {
+	if uint16(o.LoadKind()) != ObjectExtKind || len(o.Ext) < ObjectExtSize {
 		return 0, 0, false
 	}
 	w, h = int(o.Ext[0]), int(o.Ext[ObjectHeight-ObjectWidth])

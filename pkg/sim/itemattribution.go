@@ -86,7 +86,8 @@ func (w *World) pointAttribution(ci, ti int, rule SpellRule) {
 // not reach it. Every canonical movement domain maps to the original nonzero
 // byte range (our zero value is ground, not the original null domain), so the
 // unsigned nonzero gate admits all three defined Domain values. Unlike point,
-// either definition or owner loss clears prior credit.
+// either definition or owner loss clears prior credit. The second game's
+// Darkness otherwise leaves the credit as it was (R2-ENGINE-985).
 func (w *World) areaAttribution(ci, ti int, rule SpellRule) {
 	if areaRow(rule.arm()).unattributed || ci < 0 || ci >= len(w.entities) || ti < 0 || ti >= len(w.entities) {
 		return
@@ -99,6 +100,9 @@ func (w *World) areaAttribution(ci, ti int, rule SpellRule) {
 	if !sourceHasDefinition(*source) || source.Owner == 0 {
 		target.KillCreditSource = 0
 		target.HasKillCredit = false
+		return
+	}
+	if w.game.areaKeepsCredit && areaRow(rule.arm()).keepsCredit {
 		return
 	}
 	target.KillCreditSource = source.ID

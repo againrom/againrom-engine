@@ -25,7 +25,7 @@ func TestBoltRoutesDrawTheirPublishedPhaseSequences(t *testing.T) {
 		}, []int{0, 4, 3, 2, 1}},
 		{"source-cell 0x8c", func(mw *mapWorld) {
 			mw.observeScriptCasts([]sim.ScriptCastEvent{{Spell: spPrismatic, FromX: 2, FromY: 2, ToX: 9, ToY: 6,
-				Victims: []sim.CellPoint{{X: 9, Y: 6}}}})
+				Victims: []sim.CastVictim{{X: 9, Y: 6}}}})
 		}, []int{0, 4, 3, 2, 1, 0, 1, 2, 1, 0, 1, 2, 3}},
 	} {
 		mw := spWorld(t)
@@ -50,9 +50,9 @@ func TestBoltRoutesDrawTheirPublishedPhaseSequences(t *testing.T) {
 func TestPrismaticFrameAddsFiveTimesTheVictimIndex(t *testing.T) {
 	t.Parallel()
 	mw := spWorld(t)
-	victims := make([]sim.CellPoint, 10)
+	victims := make([]sim.CastVictim, 10)
 	for k := range victims {
-		victims[k] = sim.CellPoint{X: int32(4 + k%5), Y: int32(6 + k/5)}
+		victims[k] = sim.CastVictim{X: int32(4 + k%5), Y: int32(6 + k/5)}
 	}
 	mw.observeCasts([]sim.CastEvent{{Caster: 1, Target: 2, Spell: spPrismatic, FromX: 1, FromY: 1, ToX: 4, ToY: 6, Victims: victims}})
 	link := func() spellBolt { return mw.recordPaths(flightRecords(mw)[0], 0)[9] }

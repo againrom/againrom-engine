@@ -79,9 +79,9 @@ func TestPrismaticSprayReportsEveryActorItReached(t *testing.T) {
 	if len(events) != 1 {
 		t.Fatalf("the cast was observed %d times, want once", len(events))
 	}
-	want := []CellPoint{{X: 3, Y: 3}, {X: 4, Y: 4}}
+	want := []CastVictim{{ID: 4, X: 3, Y: 3}, {ID: 5, X: 4, Y: 4}}
 	if !reflect.DeepEqual(events[0].Victims, want) {
-		t.Errorf("the observation reports victims %v, want the two hostile cells %v", events[0].Victims, want)
+		t.Errorf("the observation reports victims %v, want the two hostiles %v", events[0].Victims, want)
 	}
 	if got := spAt(t, w, 5).HP; got == 100 {
 		t.Error("the second hostile actor took no damage — the radius did not reach it and the list says nothing")
@@ -111,7 +111,7 @@ func TestPrismaticSprayDoesNotReachCorpses(t *testing.T) {
 	if len(events) != 1 {
 		t.Fatalf("the cast was observed %d times, want once", len(events))
 	}
-	want := []CellPoint{{X: 3, Y: 3}}
+	want := []CastVictim{{ID: 4, X: 3, Y: 3}}
 	if !reflect.DeepEqual(events[0].Victims, want) {
 		t.Errorf("the victim list is %v, want only the live hostile's cell %v — "+
 			"a corpse's cell on it is the defect the owner reported", events[0].Victims, want)

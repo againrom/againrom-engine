@@ -58,3 +58,29 @@ func TestSpellAndBlowKillsTrainTheSchoolTheKillByteNames(t *testing.T) {
 		}
 	})
 }
+
+// A Darkness pulse on an actor another has struck: the second game keeps the
+// name it had, the first takes the caster's (R2-ENGINE-985). A caster with no
+// owner clears it in both.
+func TestDarknessLeavesTheKillWithTheStrikerInTheSecondGame(t *testing.T) {
+	dark := SpellRule{ID: 17, Arm: 17}
+	eachGame(t, func(t *testing.T, second bool) {
+		w := spWorld(t, 1, []SpellRule{dark}, killCreditMage(1, 4), killCreditVictim(2, 10))
+		setTestGame(w, second)
+		target := &w.entities[1]
+		target.KillCreditSource, target.HasKillCredit, target.KillCreditSpell = 9, true, 3
+		w.areaAttribution(0, 1, dark)
+		source, spell := EntityID(1), int8(17)
+		if second {
+			source, spell = 9, 3
+		}
+		if target.KillCreditSource != source || !target.HasKillCredit || target.KillCreditSpell != spell {
+			t.Fatalf("credit %d/%t spell %d, want %d and %d", target.KillCreditSource, target.HasKillCredit, target.KillCreditSpell, source, spell)
+		}
+		w.entities[0].Owner = 0
+		w.areaAttribution(0, 1, dark)
+		if target.KillCreditSource != 0 || target.HasKillCredit {
+			t.Fatalf("a caster with no owner left credit %d/%t", target.KillCreditSource, target.HasKillCredit)
+		}
+	})
+}

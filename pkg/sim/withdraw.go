@@ -220,23 +220,14 @@ func (w *World) teleportEscape(i int, hostile []int, reach int64, needLiving boo
 }
 
 // idlePlanner is the idle planner's attack step: actor i takes an in-place
-// attack order on the nearest hostile it sees within its attack range plus
-// one cell, turning without a step, or plans nothing. R2-ENGINE-3001,
-// R2-ENGINE-1788.
+// attack order on the nearest hostile it sees within its attack range,
+// turning without a step, or plans nothing. It is the standing acquisition.
+// R2-ENGINE-3001, R2-ENGINE-501, R2-ENGINE-1018.
 func (w *World) idlePlanner(i int) {
 	// A human's unit under Retreat or Wimpy reaches the same flee body but
 	// keeps the ordinary orders: the planner is the computer's own.
-	if !w.computerControlledUnit(w.entities[i]) {
-		return
-	}
-	var living []int
-	for _, ci := range w.nearestHostilesWithin(i, w.attackRange(i)+1) {
-		if w.entities[ci].Living() {
-			living = append(living, ci)
-		}
-	}
-	if at := w.chooseTarget(i, living, orderGuard, targetGroupScore); at >= 0 {
-		w.orderAcquire(i, w.entities[at].ID)
+	if w.computerControlledUnit(w.entities[i]) {
+		w.acquireStanding(i)
 	}
 }
 

@@ -181,7 +181,7 @@ func (w *World) paintSavedArea(i int) {
 		return
 	}
 	x, y := keyCell(d.Key)
-	e := cellEffect{Key: d.Key, Spell: d.Spell, Mode: AreaModeCloud, Direction: v.AE48[2] >> 5}
+	e := cellEffect{Key: d.Key, Spell: d.Spell, Mode: AreaModeCloud, Direction: savedAreaDirection(v.AE48[2])}
 	e.Cells = w.cloudPaintCells(rule, x, y, e.Direction, int32(v.AE48[1]))
 	w.resolveLayerConflicts(&e)
 	d.Cells = canonicalCells(e.Cells)

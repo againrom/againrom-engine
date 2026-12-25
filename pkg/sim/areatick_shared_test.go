@@ -21,7 +21,7 @@ func savedTwin(t *testing.T, w *World) *World {
 	if err := twin.UnmarshalBinary(mustMarshal(t, w)); err != nil {
 		t.Fatal(err)
 	}
-	v := SavedSpellEffect{Class: "AreaEffect", AE48: [4]byte{0, r.Radius, r.Direction << 5, r.Stage}, AE4C: r.Remaining, AE44: &r.Payload}
+	v := SavedSpellEffect{Class: "AreaEffect", AE48: [4]byte{0, r.Radius, r.Direction, r.Stage}, AE4C: r.Remaining, AE44: &r.Payload}
 	twin.effects, twin.effectOrder = nil, nil
 	twin.savedSpellGraph = &SavedSpellGraph{Nodes: []SavedSpellNode{{Value: v, Spell: r.Spell}}, Roots: []uint32{1}}
 	twin.savedWorldEffects = &SavedWorldEffects{Areas: []SavedAreaDriver{{ID: 1, Root: 0, Identity: 17, Key: r.Key, Layer: uint8(layer), Mode: r.Mode, Spell: r.Spell}}}

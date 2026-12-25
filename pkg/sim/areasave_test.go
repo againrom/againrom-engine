@@ -60,7 +60,7 @@ func TestAreaSaveRingCutsContinueWithoutReplay(t *testing.T) {
 					t.Fatal("next stage/countdown", r)
 				}
 				cold := makeWorld()
-				cold.savedSpellEffects = []SavedSpellEffect{{Class: "AreaEffect", AE48: [4]byte{1, 0, 96, r.Stage}, AE4C: r.Remaining, AE44: &r.Payload}}
+				cold.savedSpellEffects = []SavedSpellEffect{{Class: "AreaEffect", AE48: [4]byte{1, 0, 3, r.Stage}, AE4C: r.Remaining, AE44: &r.Payload}}
 				cold.savedWorldEffects = &SavedWorldEffects{Areas: []SavedAreaDriver{{ID: 1, Root: 0, Identity: 17, Key: r.Key, Layer: 255, Mode: areaModeRing, Spell: spell}}}
 				for tick := age + 1; tick <= last; tick++ {
 					w.decayCellEffects(nil)

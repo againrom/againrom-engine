@@ -26,6 +26,7 @@ type areaArm struct {
 	// Capabilities, one per consumer question.
 	inert        bool // no payload reaches an actor or a structure
 	unattributed bool
+	keepsCredit  bool // the second game's tail stores no kill credit (R2-ENGINE-985)
 	uncapped     bool // not counted toward a cell's six records
 	sacrifice    bool // damage from the caster's pools at impact
 	footprint    bool // MAGIC-FIREDIV-047
@@ -59,7 +60,7 @@ var areaArms = [...]areaArm{
 		overlay: areaOverlay{drawn: true, slot: 3, secondPass: true}},
 	{arm: 9, layer: noAreaLayer, stages: 6, stage: acidStreamStage, firstStageDelay: 1},
 	{arm: 12, layer: 4, attaches: true, clears: []uint16{12, 17}, cancels: 17, unattributed: true, heldToNextPulse: true},
-	{arm: 17, layer: 5, attaches: true, clears: []uint16{12, 17}, cancels: 12, heldToNextPulse: true},
+	{arm: 17, layer: 5, attaches: true, clears: []uint16{12, 17}, cancels: 12, heldToNextPulse: true, keepsCredit: true},
 	{arm: 19, layer: 3, blocks: true, clears: []uint16{19}, inert: true, unattributed: true,
 		overlay: areaOverlay{drawn: true, slot: 1}},
 	{arm: 21, layer: noAreaLayer, stages: 32, stage: meteorStormStage, firstStageDelay: 1, draws: true},

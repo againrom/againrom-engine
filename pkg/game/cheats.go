@@ -91,6 +91,14 @@ func (mw *mapWorld) cheatHero() (sim.Entity, bool) {
 	return mw.world.Entity(ids[0])
 }
 
+// holdsPlayer reports whether a Player sits in place owner: a map roster
+// entry, the local place or a human's.
+func (mw *mapWorld) holdsPlayer(owner uint32) bool {
+	m := mw.mission
+	onMap := m != nil && m.state != nil && m.state.Map != nil && owner > 0 && int(owner) <= len(m.state.Map.Groups)
+	return onMap || owner == mw.localSlot || mw.world.HumanOwner(owner)
+}
+
 func (mw *mapWorld) cheatPlayerName(owner uint32) string {
 	if party, _ := mw.localParty(); mw.mission.session() && owner == mw.localSlot && len(party) != 0 && party[0].Name != "" {
 		return party[0].Name

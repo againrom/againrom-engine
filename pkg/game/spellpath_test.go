@@ -371,7 +371,7 @@ func TestAPrismaticSprayDrawsOneFigurePerVictimInItsOwnColour(t *testing.T) {
 
 	for _, weapon := range []bool{false, true} {
 		mw := spWorld(t)
-		victims := []sim.CellPoint{{X: 8, Y: 5}, {X: 9, Y: 6}, {X: 7, Y: 3}}
+		victims := []sim.CastVictim{{X: 8, Y: 5}, {X: 9, Y: 6}, {X: 7, Y: 3}}
 		mw.observeCasts([]sim.CastEvent{{Caster: 1, Target: 2, Spell: spPrismatic, Weapon: weapon,
 			FromX: 2, FromY: 2, ToX: 8, ToY: 5, Victims: victims}})
 		if got := flightRecords(mw); len(got) != 1 || got[0].Picture != 36 {
@@ -474,7 +474,7 @@ func TestAStaffSprayDrawsItsVictimsOnceEachAcrossTheRelease(t *testing.T) {
 		mw.observeCasts(evs)
 		mw.advanceShotTrails()
 		cells := spFigureCells(mw.boltDraws(w.Entities()), sheet)
-		var victims []sim.CellPoint
+		var victims []sim.CastVictim
 		for _, ev := range evs {
 			if ev.Spell == spPrismatic && ev.Weapon {
 				victims = ev.Victims
@@ -610,7 +610,7 @@ func TestTheSimulationSeparatesTheTwoWeaponArms(t *testing.T) {
 }
 
 // spVictimIndex is which victim a stamp's far cell names, or -1.
-func spVictimIndex(victims []sim.CellPoint, to image.Point) int {
+func spVictimIndex(victims []sim.CastVictim, to image.Point) int {
 	for k, v := range victims {
 		if int(v.X) == to.X && int(v.Y) == to.Y {
 			return k

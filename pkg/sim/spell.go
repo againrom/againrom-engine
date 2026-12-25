@@ -1012,7 +1012,7 @@ type castSource struct {
 // landCast is the one release of an admitted cast: an area row at (x, y), a
 // point row on entity vi. It returns the prismatic victims and whether
 // anything was built. Admission, cost, marks and awards stay with the source.
-func (w *World) landCast(src castSource, rule SpellRule, power int32, vi int, x, y int32, obs *castObs) ([]CellPoint, bool) {
+func (w *World) landCast(src castSource, rule SpellRule, power int32, vi int, x, y int32, obs *castObs) ([]CastVictim, bool) {
 	switch {
 	case rule.Area:
 		return nil, w.layArea(src.aim, rule, uint16(power), src.caster, src.hasCaster, src.fromX, src.fromY, x, y, obs)

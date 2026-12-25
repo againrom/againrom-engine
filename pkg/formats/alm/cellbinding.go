@@ -3,6 +3,7 @@ package alm
 import (
 	"fmt"
 	"iter"
+	"slices"
 )
 
 // CellBinding is the type-9 cell arm's six-byte payload, not an item recipe
@@ -123,6 +124,11 @@ func (m *Map) BuildingCasters() []BuildingCasterRecord {
 	var out []BuildingCasterRecord
 	for i, r := range m.Enchantments {
 		if r.A&4 == 0 || r.X == 0 && r.Y == 0 || bound[uint32(i)] {
+			continue
+		}
+		// A record with A&8 is looked up as a unit first, and a key no unit
+		// holds ends it (ALM-T9CONTROL-175).
+		if r.A&8 != 0 && !slices.ContainsFunc(m.Units, func(u Unit) bool { return uint32(u.UnitID) == uint32(r.B)|uint32(r.C)<<16 }) {
 			continue
 		}
 		_, whole := r.CellPower()

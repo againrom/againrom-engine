@@ -52,6 +52,9 @@ type gameProfile struct {
 	deathRollAt64 bool
 	// deathItemRoll: the death roll draws the item roll after the gold.
 	deathItemRoll bool
+	// areaKeepsCredit: a cloud arm marked keepsCredit leaves the kill credit
+	// of the actor it reaches.
+	areaKeepsCredit bool
 	// sessionSacks is the rule of the random ground sacks of a session map.
 	sessionSacks sessionSackRule
 	// scrollReplacesUnstarted: a scroll read before the caster's scroll cast
@@ -326,6 +329,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				fillsEmptyCreatureBook:     false,
 				deathRollAt64:              false,
 				deathItemRoll:              false,
+				areaKeepsCredit:            false,
 				sessionSacks:               firstGameSessionSacks,
 				scrollReplacesUnstarted:    false,
 				tickClock:                  sessionTickClock,
@@ -405,6 +409,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				fillsEmptyCreatureBook:     true,
 				deathRollAt64:              true,
 				deathItemRoll:              true,
+				areaKeepsCredit:            true,
 				sessionSacks:               secondGameSessionSacks,
 				scrollReplacesUnstarted:    true,
 				tickClock:                  nativeTickClock,

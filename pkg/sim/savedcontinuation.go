@@ -402,7 +402,7 @@ func savedAreaCell(d SavedAreaDriver, e SavedSpellEffect) cellEffect {
 	if e.AE44 != nil {
 		current.Payload = *e.AE44
 	}
-	return cellEffect{Key: d.Key, Spell: d.Spell, Mode: d.Mode, Direction: e.AE48[2] >> 5, Remaining: e.AE4C, Current: current}
+	return cellEffect{Key: d.Key, Spell: d.Spell, Mode: d.Mode, Direction: savedAreaDirection(e.AE48[2]), Remaining: e.AE4C, Current: current}
 }
 
 func (w *World) tickSavedArea(i int, obs *castObs) {
