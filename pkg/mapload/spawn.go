@@ -140,10 +140,12 @@ type Table struct {
 	FlightInputs *sim.FlightInputs
 	Projectiles  *data.Projectiles
 
-	// DeathItems is the game's death item draw. A table with one gives each
-	// Units actor its row's death item columns and binds the draw to the
-	// World; nil, the first game's, gives none.
+	// DeathItems is the game's draw of random items, bound to the World: a
+	// death's, an Inn's prizes and a random sack's.
 	DeathItems sim.DeathItemDraw
+	// UnitDeathItems gives each Units actor its row's death item columns. No
+	// first-game rule reads them.
+	UnitDeathItems bool
 
 	// Build is the build's rules beside its game's.
 	Build sim.BuildRules
@@ -1499,9 +1501,9 @@ func personRowName(u alm.Unit, t *Table) string {
 func TableRules(t *Table) sim.Rules { return t.rules() }
 
 // deathItem is a Units row's death item columns as an actor holds them:
-// none unless the table carries a death item draw.
+// none unless the game's units roll one.
 func (t *Table) deathItem(d data.UnitDef) sim.DeathItemRoll {
-	if t == nil || t.DeathItems == nil {
+	if t == nil || !t.UnitDeathItems {
 		return sim.DeathItemRoll{}
 	}
 	return sim.DeathItemRoll{Chance: d.ItemChance, Min: d.ItemMin, Max: d.ItemMax, Mask: uint32(d.ItemMask)}

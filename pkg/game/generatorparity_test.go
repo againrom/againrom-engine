@@ -20,7 +20,6 @@ type generatorParityWaiver struct {
 // or waive here.
 var generatorParityWaivers = []generatorParityWaiver{
 	{"loader", "rom1", "the first game's character list keeps its window; only the second game's install has the loader's art (R2-ENGINE-1844)"},
-	{"pre-create.keys.typing-sound", "rom1", "no first-game claim names a sound for a typed name; the second game's is R2-ENGINE-6057"},
 	{"detail.plate-seam", "rom2", "no second-game claim names a strip at the skill column's left edge beside the attribute plate (R2-ENGINE-286)"},
 	{"detail.doll-seam", "rom2", "no second-game claim names a strip at the skill column's right edge beside the inventory (R2-ENGINE-286)"},
 	{"detail.focus", "rom2", "the second game's detail page has no keyboard focus walk (DIV-2771)"},

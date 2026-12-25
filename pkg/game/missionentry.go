@@ -518,6 +518,7 @@ func startSeated(r *missionRequest, mv *MapView, addr string, diff mapload.Diffi
 		}
 		// After the seats: a human's group gets no Outpost (MISSION-112).
 		r.fill.declareOutposts(ms, table)
+		ms.World.LaySessionSacks()
 		// The Self loop reads the local seat, so it runs after it; a LOAD
 		// reads the mark from the file instead (R2-ENGINE-535).
 		ms.World.MarkSelfDiplomacy(mapload.SelfMark(ms.Map))

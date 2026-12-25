@@ -161,6 +161,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] In a Russian game the line that offers the return of a fallen hero stands once. Before, it was written again and again and covered the map.
 - [BASE] On a network map a fallen hero comes back only when you press Space. Before, in the first game he also came back by himself after some minutes, with a second set of his starting things, while his own lay in the sack.
 - [BASE] In a network game the host can turn to another map and back while a map is being sent: it is sent again. Before, it never came and the host could not start it.
+- [ROM1] Network maps now have random bags on the ground: some lie there at the start and new ones come during play, with up to three things or some gold. Before, there were none.
+- [ROM1] Typing the name of a new hero now makes the sound of a letter at each key. Before, it was silent.
 
 ### For map makers and modders
 

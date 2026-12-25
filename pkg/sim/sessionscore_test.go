@@ -70,7 +70,7 @@ func testRuneCarrier(t *testing.T, carrier, other uint32) {
 	if cell, _ := at(); cell != (CellPoint{X: 8, Y: 8}) {
 		t.Errorf("the fallen carrier's rune lies at %v, want his cell", cell)
 	}
-	for x := int32(0); len(w.sacks) <= w.sackCullLimit(); x++ {
+	for x := int32(0); len(w.sacks) <= w.sackLimit(); x++ {
 		w.pourSack(x, 0, 1, nil)
 		w.keepSack(x, 0)
 	}

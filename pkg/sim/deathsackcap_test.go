@@ -136,7 +136,7 @@ func TestSecondGameSessionSackPassCullsAndSpawns(t *testing.T) {
 			t.Fatalf("game type %d: %d sacks at the limit, want 2", mode, len(scroll.Sacks()))
 		}
 	}
-	// Campaign (SessionMap=false) and first game stay inert.
+	// A campaign map and the first game remove none.
 	for _, tc := range []struct{ second, session bool }{{true, false}, {false, true}} {
 		inert := makeWorld(tc.second, tc.session)
 		if err := inert.ReplaceGroundSacks(excess); err != nil {
@@ -158,5 +158,62 @@ func TestSecondGameSessionSackPassCullsAndSpawns(t *testing.T) {
 	bound.sessionSackPass()
 	if err := bound.validateSavedObjects(); err != nil || len(bound.sacks) != 16 || bound.sackAt(10, 20) || !bound.savedObjects.item(10).Retired || !bound.savedObjects.sack(culled).Retired {
 		t.Fatalf("cull over a saved sack with items: %d sacks, %v", len(bound.sacks), err)
+	}
+}
+
+// TestFirstGameSessionMapLaysRandomSacks: a network map of the first game
+// starts with half of one sack per 400 cells, at least ten draws, and is topped
+// up to that count; nothing is taken away, and a campaign map gets none
+// (ITEM-423).
+func TestFirstGameSessionMapLaysRandomSacks(t *testing.T) {
+	makeWorld := func(side int32, session bool) *World {
+		w, err := NewLootWorld(7, Bounds{Width: side, Height: side}, ModeCanonical, Terrain{}, nil, nil, Relations{}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		setTestGame(w, false)
+		w.SetBuildRules(BuildRules{SessionMap: session})
+		w.SetDeathItemDraw(func(roll DeathItemRoll, _ func() int) []ItemInstance {
+			if !roll.Sack {
+				t.Fatalf("a random sack asks for %+v", roll)
+			}
+			return []ItemInstance{{Code: 0x0e01, Kind: 3, Price: roll.Min}}
+		})
+		return w
+	}
+	campaign := makeWorld(256, false)
+	campaign.LaySessionSacks()
+	campaign.sessionSackPass()
+	if n := len(campaign.Sacks()); n != 0 {
+		t.Fatalf("a campaign map got %d random sacks", n)
+	}
+	// Two draws on one cell are one sack, so a few less than the 81 may lie.
+	w := makeWorld(256, true)
+	w.LaySessionSacks()
+	n := len(w.Sacks())
+	if n > 81 || n < 75 {
+		t.Fatalf("a map of 256 by 256 starts with %d sacks, want about 81", n)
+	}
+	for _, s := range w.Sacks() {
+		if s.X < 10 || s.X > 246 || s.Y < 10 || s.Y > 246 || len(s.Items) == 0 && s.Gold < 100 {
+			t.Fatalf("a random sack out of bounds: %+v", s)
+		}
+	}
+	for range 4000 {
+		w.sessionSackPass()
+	}
+	if n := len(w.Sacks()); n != 163 {
+		t.Fatalf("%d sacks after the top-up, want 163", n)
+	}
+	for x := int32(0); x < 9; x++ {
+		w.pourSack(x, 1, 1, nil)
+	}
+	if w.sessionSackPass(); len(w.Sacks()) != 172 {
+		t.Fatalf("the pass left %d of 172 sacks", len(w.Sacks()))
+	}
+	small := makeWorld(40, true)
+	small.LaySessionSacks()
+	if n := len(small.Sacks()); n == 0 || n > 10 {
+		t.Fatalf("a map of 40 by 40 starts with %d sacks, want ten draws", n)
 	}
 }

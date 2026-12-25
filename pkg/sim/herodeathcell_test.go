@@ -27,7 +27,7 @@ func TestSessionHeroSackLandsOnHisCellOrTheNearestFree(t *testing.T) {
 			w := terminalLootFixture(t, route)
 			e := &w.entities[0]
 			e.TypeID, e.Purse = HumanTypeID, 7
-			w.game.sessionSackPass = true
+			w.game.sessionSacks = secondGameSessionSacks
 			w.SetBuildRules(BuildRules{SessionMap: true})
 			w.SetMainHeroes([]EntityID{e.ID})
 			w.SetBuildingVisits(true, []EntityID{e.ID})

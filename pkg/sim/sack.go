@@ -281,8 +281,36 @@ func (w *World) pourSack(x, y int32, gold uint32, items []ItemInstance) {
 	w.registerPlacedSackCell(x, y)
 }
 
+// sessionSackRule is a game's rule of the random ground sacks of a session map.
+type sessionSackRule struct {
+	// The pass lays sacks below a limit: the map's width over perWidth, or its
+	// area over perArea.
+	perWidth, perArea int
+	// chance is how many of 21 passes lay one.
+	chance int32
+	// culls: the pass removes sacks above the limit.
+	culls bool
+	// startLeast is the least a fresh map gets, else half the limit; zero lays
+	// none at the start.
+	startLeast int
+}
+
+var (
+	// ITEM-423, ITEM-SPAWN-027
+	firstGameSessionSacks = sessionSackRule{perArea: 400, chance: 2, startLeast: 10}
+	// R2-ENGINE-4446
+	secondGameSessionSacks = sessionSackRule{perWidth: 2, chance: 1, culls: true}
+)
+
+func (r sessionSackRule) limit(b Bounds) int {
+	if r.perArea != 0 {
+		return int(b.Width) * int(b.Height) / r.perArea
+	}
+	return int(b.Width) / r.perWidth
+}
+
 // runsSackPass reports a map whose world pass culls ground sacks.
-func (w *World) runsSackPass() bool { return w.game.sessionSackPass && w.build.SessionMap }
+func (w *World) runsSackPass() bool { return w.game.sessionSacks.culls && w.build.SessionMap }
 
 // lastSackLaid is the place of the newest sack.
 func (w *World) lastSackLaid() uint32 {
@@ -350,11 +378,11 @@ func (w *World) sessionSackScroll() bool {
 	return w.build.SessionSackEighth && w.build.GameType != GameCooperative
 }
 
-// sackCullLimit is the count the session pass removes sacks above and adds
-// them below: half the map's width, an eighth of that under sessionSackScroll
-// (R2-ENGINE-4446, R2-ENGINE-4447, R2-ENGINE-5621).
-func (w *World) sackCullLimit() int {
-	limit := int(w.bounds.Width) / 2
+// sackLimit is the count the session pass removes sacks above and adds them
+// below: the game's, an eighth of it under sessionSackScroll (R2-ENGINE-4447,
+// R2-ENGINE-5621).
+func (w *World) sackLimit() int {
+	limit := w.game.sessionSacks.limit(w.bounds)
 	if w.sessionSackScroll() {
 		limit /= 8
 	}
@@ -397,16 +425,16 @@ func (w *World) discardSackAt(at int) bool {
 	return true
 }
 
-// sessionSackPass is the second game's multiplayer ground-sack pass
-// (R2-ENGINE-4446): above sackCullLimit it removes the unmarked sacks, the
-// oldest first (R2-ENGINE-5773), and looks at no item: a rune in one is gone
-// until its count sends it home (R2-ENGINE-6438); then at 1/21 below it adds one sack: a SuperScroll under sessionSackScroll, else 0..3
-// items in [10, 500], or 100..500 gold when none came.
+// sessionSackPass is the multiplayer ground-sack pass: above sackLimit the
+// second game's removes the unmarked sacks, the oldest first (R2-ENGINE-5773),
+// and looks at no item: a rune in one is gone until its count sends it home
+// (R2-ENGINE-6438). Below it, by the game's chance, it adds one sack: a
+// SuperScroll under sessionSackScroll, else a random one.
 func (w *World) sessionSackPass() {
-	if !w.runsSackPass() {
+	if !w.build.SessionMap || w.game.sessionSacks.chance == 0 {
 		return
 	}
-	if limit := w.sackCullLimit(); len(w.sacks) > limit {
+	if limit := w.sackLimit(); w.game.sessionSacks.culls && len(w.sacks) > limit {
 		oldest := slices.Clone(w.sacks)
 		slices.SortStableFunc(oldest, func(a, b Sack) int { return cmp.Compare(a.laid, b.laid) })
 		for _, s := range oldest {
@@ -415,13 +443,30 @@ func (w *World) sessionSackPass() {
 			}
 		}
 	}
-	if w.uniform(20) != 0 || len(w.sacks) >= w.sackCullLimit() || w.bounds.Width <= 20 || w.bounds.Height <= 20 {
+	if w.uniform(20) >= w.game.sessionSacks.chance || len(w.sacks) >= w.sackLimit() || w.bounds.Width <= 20 || w.bounds.Height <= 20 {
 		return
 	}
 	if w.sessionSackScroll() {
 		w.sessionScrollSack()
 		return
 	}
+	w.randomSack()
+}
+
+// LaySessionSacks lays the random sacks a fresh session map starts with.
+func (w *World) LaySessionSacks() {
+	least := w.game.sessionSacks.startLeast
+	if !w.build.SessionMap || least == 0 || w.bounds.Width <= 20 || w.bounds.Height <= 20 {
+		return
+	}
+	for range max(least, w.sackLimit()/2) {
+		w.randomSack()
+	}
+}
+
+// randomSack lays one sack of 0..3 items in [10, 500], or of 100..500 gold when
+// none came. A cell that takes no sack loses it (R2-ENGINE-4446, ITEM-423).
+func (w *World) randomSack() {
 	count := int(w.uniform(3))
 	var items []ItemInstance
 	for k := 0; k < count && w.deathItems != nil; k++ {

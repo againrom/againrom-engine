@@ -9,7 +9,7 @@ func TestSessionPassKeepsAFallenHeroesSack(t *testing.T) {
 	for _, route := range []string{"native", "source", "native objects", "source objects"} {
 		for _, hero := range []bool{true, false} {
 			w := terminalLootFixture(t, route)
-			w.game.sessionSackPass = true
+			w.game.sessionSacks = secondGameSessionSacks
 			w.SetBuildRules(BuildRules{SessionMap: true})
 			if hero {
 				w.SetMainHeroes([]EntityID{w.entities[0].ID})

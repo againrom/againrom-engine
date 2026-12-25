@@ -128,50 +128,39 @@ func (t Tables) DeathItems(least, most int32, mask uint32, use uint8, rnd Rand) 
 	return out
 }
 
-// sackClasses are the item classes of a random sack with the draw each one
-// lies below and its tries for a price in range (R2-ENGINE-5809).
-var sackClasses = [...]struct {
-	kind  Kind
-	below float64
-	tries int
-}{{Weapon, 0.4, 51}, {Armor, 0.65, 51}, {Shield, 0.8, 51}, {Magic, 1, 21}}
+// sackKinds are the kinds of a random sack's item classes.
+var sackKinds = [...]Kind{shopstock.SackWeapon: Weapon, shopstock.SackArmour: Armor, shopstock.SackShield: Shield, shopstock.SackMagic: Magic}
 
-// sackMagicRows is the last MagicItems row a random sack draws: the books and
-// the first eight scrolls. sackPieces admits every class and material.
-const (
-	sackMagicRows = 13
-	sackPieces    = 1<<(classShift+classCount) - 1
-)
+// sackPieces admits every class and material.
+const sackPieces = 1<<(classShift+classCount) - 1
 
-// SackItem is one item of a random sack: a class, then rows of it until one
-// costs least to most; the last one drawn stands at any price. Weapon rows 13
-// and 14 are left out (R2-ENGINE-5809).
+// SackItem is one item of a random sack (R2-ENGINE-5809): the MagicItems rows
+// are the books and the first eight scrolls, and Weapon rows 13 and 14 are left
+// out.
 func (t Tables) SackItem(least, most int32, rnd Rand) (sim.ItemInstance, bool) {
-	share, c := float64(rnd())/32767, 0
-	for c < len(sackClasses)-1 && share >= sackClasses[c].below {
-		c++
-	}
-	class := sackClasses[c]
-	var rows []Item
-	if class.kind == Magic {
-		for row := 1; row <= sackMagicRows; row++ {
-			rows = append(rows, Item{Table: Magic, Row: row})
+	it, ok := shopstock.SackItem(least, most, rnd, func(class shopstock.SackClass) func() (Item, int32) {
+		kind := sackKinds[class]
+		var rows []Item
+		if kind == Magic {
+			for row := 1; row <= shopstock.SackMagicRows; row++ {
+				rows = append(rows, Item{Table: Magic, Row: row})
+			}
+		} else {
+			t.eachPiece(kind, sackPieces, func(row int) bool {
+				return kind != Weapon || row != 13 && row != 14
+			}, func(it Item) { rows = append(rows, it) })
 		}
-	} else {
-		t.eachPiece(class.kind, sackPieces, func(row int) bool {
-			return class.kind != Weapon || row != 13 && row != 14
-		}, func(it Item) { rows = append(rows, it) })
-	}
-	if len(rows) == 0 {
+		if len(rows) == 0 {
+			return nil
+		}
+		return func() (Item, int32) {
+			it := rows[rnd.Intn(len(rows))]
+			it.Count, it.Price = 1, int32(t.Price(it))
+			return it, it.Price
+		}
+	})
+	if !ok {
 		return sim.ItemInstance{}, false
-	}
-	var it Item
-	for range class.tries {
-		it = rows[rnd.Intn(len(rows))]
-		it.Count, it.Price = 1, int32(t.Price(it))
-		if it.Price >= least && it.Price <= most {
-			break
-		}
 	}
 	return t.Instance(it)
 }

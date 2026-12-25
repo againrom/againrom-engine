@@ -64,9 +64,10 @@ type gameFiles struct {
 	// creatureDifficulty is the game's arithmetic for a placed creature;
 	// nil is the first game's.
 	creatureDifficulty *mapload.CreatureDifficulty
-	// deathItems builds a table's death item draw; nil, the first game's,
-	// draws no death item.
-	deathItems func(*mapload.Table) sim.DeathItemDraw
+	// deathItems builds a table's draw of random items; unitDeathItems lets a
+	// creature's death take one.
+	deathItems     func(*mapload.Table) sim.DeathItemDraw
+	unitDeathItems bool
 	// mintsWornSpell is mapload.Table.CarriedWornSpellBuild.
 	mintsWornSpell bool
 	// shippedOwnerColours is the column a shipped mission's owners take their
@@ -275,7 +276,8 @@ var firstGameFiles = gameFiles{
 	stockUse:               mapload.StockUse{},
 	spellArms:              nil,
 	creatureDifficulty:     nil,
-	deathItems:             nil,
+	deathItems:             firstRandomItems,
+	unitDeathItems:         false,
 	mintsWornSpell:         false,
 	shippedOwnerColours:    ownerOrdinalColours,
 	itemPacket:             "",
@@ -401,6 +403,7 @@ var secondGameFiles = gameFiles{
 	creatureBooks:       mapload.ClassCellBooks,
 	creatureDifficulty:  mapload.SecondGameCreatureDifficulty,
 	deathItems:          secondDeathItems,
+	unitDeathItems:      true,
 	mintsWornSpell:      true,
 	itemNameKeys:        worldPrefix + "data/itemname.bin",
 	itemPacket:          worldPrefix + "data/itemname.pkt",

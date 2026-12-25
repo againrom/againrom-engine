@@ -52,9 +52,8 @@ type gameProfile struct {
 	deathRollAt64 bool
 	// deathItemRoll: the death roll draws the item roll after the gold.
 	deathItemRoll bool
-	// sessionSackPass: on a session map the world pass culls ground sacks past
-	// W/2 and spawns a random sack at 1/21 below W/2 (R2-ENGINE-4446).
-	sessionSackPass bool
+	// sessionSacks is the rule of the random ground sacks of a session map.
+	sessionSacks sessionSackRule
 	// scrollReplacesUnstarted: a scroll read before the caster's scroll cast
 	// starts replaces that cast, and the first scroll is lost (R2-ENGINE-3587).
 	scrollReplacesUnstarted bool
@@ -320,7 +319,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				fillsEmptyCreatureBook:     false,
 				deathRollAt64:              false,
 				deathItemRoll:              false,
-				sessionSackPass:            false,
+				sessionSacks:               firstGameSessionSacks,
 				scrollReplacesUnstarted:    false,
 				tickClock:                  sessionTickClock,
 				buildingCasters:            firstGameBuildingCasters,
@@ -397,7 +396,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				fillsEmptyCreatureBook:     true,
 				deathRollAt64:              true,
 				deathItemRoll:              true,
-				sessionSackPass:            true,
+				sessionSacks:               secondGameSessionSacks,
 				scrollReplacesUnstarted:    true,
 				tickClock:                  nativeTickClock,
 				buildingCasters:            secondGameBuildingCasters,
