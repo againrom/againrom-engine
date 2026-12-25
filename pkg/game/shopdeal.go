@@ -291,7 +291,7 @@ func (d *shopDeal[T, S]) buy(r shopRules[T, S], purse int64) (bought []T, spend 
 
 // sell settles the customer's places: each the sale takes credits its payout
 // and goes to the shelf shelve names; one of price 0 stays (SHOP-161,
-// R2-ENGINE-2339), as does an unsold one (DIV-5650). A sale of total 0 alone
+// R2-ENGINE-2339), as does an unsold one. A sale of total 0 alone
 // refuses: no compare reads the purse (SHOP-263, R2-ENGINE-5507).
 func (d *shopDeal[T, S]) sell(r shopRules[T, S]) (paid int64, ok bool) {
 	if d.sellTotal(r) == 0 {

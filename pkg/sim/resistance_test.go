@@ -29,7 +29,7 @@ func resistanceBlow(t *testing.T, slot uint8, resistance [5]uint8, absorption, d
 }
 
 // TestEveryWeaponKindSelectsItsOwnResistanceByte is the five-kind indexing
-// witness. Slot zero is the unfilled leading byte and bypasses the family;
+// witness. Slot zero is the unfilled leading byte, which takes nothing off;
 // slots one through five select Blade, Axe, Bludgeon, Pike and Shooting in
 // order. Construction and SetCombat already refuse slots above five, so the
 // subtraction can never index outside this array in a valid world.

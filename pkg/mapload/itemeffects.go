@@ -503,6 +503,19 @@ func MakeItem(c data.ItemCode, table *Table) sim.ItemInstance {
 	return item
 }
 
+// completePotion is item with the effects its code's row gives a potion where
+// it states none, as the second game's draws hold it, so that it joins the
+// potions of that row (DIV-369).
+func completePotion(item sim.ItemInstance, table *Table) sim.ItemInstance {
+	if len(item.Effects) != 0 {
+		return item
+	}
+	if full := ItemInstanceFromCode(item.Code, table); full.Kind == 3 {
+		item.Kind, item.Effects = full.Kind, full.Effects
+	}
+	return item
+}
+
 func resolveWeaponCell(cell string, table *Table) (data.Weapon, sim.ItemInstance, error) {
 	head, code, effects, err := itemHead(cell, table)
 	if err != nil {

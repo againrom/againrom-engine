@@ -845,8 +845,9 @@ func (w *World) countStrikePass(id EntityID) {
 //     physical component at zero;
 //  6. XPSlot 1..5 selects the victim's Blade..Shooting resistance byte. The
 //     component is multiplied by (100-resistance)/100 with the published
-//     +0.75 truncation; slot 0 bypasses the family. A negative result remains
-//     in the total (HERO-CLAMP-030);
+//     +0.75 truncation; slot 0 reads the byte at +0xce itself, byte 16 of the
+//     defence block, and zero there takes nothing off. A negative
+//     result remains in the total (HERO-CLAMP-030);
 //  7. a present second physical pair draws and is reduced by signed Water
 //     protection, then clamped at zero. One secondary triple admitted by step 4 draws its
 //     spread, selects one Fire-through-Astral protection and adds the reduced

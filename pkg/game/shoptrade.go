@@ -101,11 +101,15 @@ func (t *shopController) shopFromPack(i int, whole bool, at ...int) ui.TownActio
 }
 
 // stageOwn puts the shown member's item on the table at the page's price for
-// it. The table refuses one of price 0, which goes back to its source
-// (SHOP-212, R2-ENGINE-5165). pack is the stack it left, -1 for none.
+// it. The table refuses one of price 0, which goes back to its source; a
+// profile that refuses the client price counts a -1 sentinel as 0 (SHOP-212,
+// R2-ENGINE-5165, ITEM-PRICETAG-144). pack is the stack it left, -1 for none.
 func (t *shopController) stageOwn(item ShopItem, pack int, at ...int) error {
 	item = t.ownShopItem(item, pack)
 	price := t.shopItemValue(item.Instance())
+	if t.deal().profile().refuseClientPriceZero {
+		price = shopClientPrice(item.Code, price)
+	}
 	if price == 0 {
 		return shopRefusal("the shop deals in nothing of price 0")
 	}

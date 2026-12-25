@@ -126,8 +126,9 @@ func cellDifferences(got, want *image.RGBA, r image.Rectangle) (int, string) {
 // side and its number in the shelf, on the merchant's table, on the player's
 // place of the table and in the pack, as an item of any other price does; the
 // money element and an empty place draw neither. Through App input the witness
-// finds the created hero's access item in the pack (installed price -1), stages
-// it on the table, stocks the armour shelf with the access item, an equipment
+// finds the created hero's access item in the pack (installed price -1), tries
+// to stage it on the table, where its client price of 0 is refused, stocks the
+// armour shelf with the access item, an equipment
 // code the installed scales price at 0 and an ordinary priced item (the merchant's
 // stock is the fixture) and clicks the last of those onto the table. Each cell of
 // each frame then equals the same screen composed without plaques and figures
@@ -322,17 +323,22 @@ func TestReleaseShopGridDrawsThePlaqueOfAnUnpricedItem(t *testing.T) {
 	blank("shelf", "shelf", 3)
 
 	// A click leaves a stack of price 0 on its shelf (SHOP-212), so the
-	// merchant's zero-priced item is laid on the table by hand for its plaque;
-	// a drag of the access item out of the pack puts it on the player's side.
+	// merchant's zero-priced item is laid on the table by hand for its plaque.
+	// The access item's client price is 0 too, so a drag out of the pack refuses
+	// it, and its player's place is laid on the table by hand as well.
 	click("shelf", 1)
 	if table := f.Shop.Table(); len(table) != 0 {
 		t.Fatalf("table after the shelf click %+v, want the zero-priced item left on its shelf", table)
 	}
 	f.Shop.table = []ShopPlace{{ShopItem: shopItemFromInstance(zero, 1), From: ShelfArmour}}
 	shopDrag(t, app, point("pack", packCell), point("table", 1), "press", "move", "release")
-	if table := f.Shop.Table(); len(table) != 2 || !table[1].Mine || table[1].ShopItem.Price != -1 {
-		t.Fatalf("table after the pack drag %+v, want the access item at price -1 on the player's side", table)
+	if table := f.Shop.Table(); len(table) != 1 || table[0].Mine {
+		t.Fatalf("table after the pack drag %+v, want the zero-priced item alone", table)
 	}
+	if !slices.ContainsFunc(s.shopPackStacks(), func(st sim.ItemStack) bool { return st.Code == uint16(quest) }) {
+		t.Fatal("the refused access item left the pack")
+	}
+	f.Shop.table = append(f.Shop.table, ShopPlace{ShopItem: shopItemFromInstance(access, 1), Mine: true})
 	verify("table", unpricedWant{"table", 0, false, 0})
 	verify("table", unpricedWant{"table", 1, true, 0})
 	blank("table", "table", 2)

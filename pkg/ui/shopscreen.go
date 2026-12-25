@@ -666,13 +666,20 @@ func shopStripAt(v ShopScreenView, p image.Point) bool {
 	return ok && kind == ShopControlPackCell || on && (c.Kind == ShopControlPackLeft || c.Kind == ShopControlPackRight)
 }
 
-// shopDropControlAt is shopGridControlAt for a release: the whole counter
-// takes a thing, and Index -1 is its rim, off every cell (SHOP-204).
+// shopDropControlAt is shopGridControlAt for a release: the whole counter and
+// the whole pack strip take a thing, and Index -1 is off every cell
+// (SHOP-204).
 func shopDropControlAt(v ShopScreenView, p image.Point) (ShopControl, bool) {
 	if c, ok := shopGridControlAt(v, p); ok {
 		return c, true
 	}
-	return ShopControl{Kind: ShopControlTableCell, Index: -1}, !v.bookOpen() && overShopCounter(v, p)
+	if overShopCounter(v, p) && !v.bookOpen() {
+		return ShopControl{Kind: ShopControlTableCell, Index: -1}, true
+	}
+	if shopStripAt(v, p) {
+		return ShopControl{Kind: ShopControlPackCell, Index: -1}, true
+	}
+	return ShopControl{}, false
 }
 
 // overShopCounter reports p over the shop's counter, its rim included.

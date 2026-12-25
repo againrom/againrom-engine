@@ -205,9 +205,6 @@ type Words struct {
 	// DurationUnit is authored UI copy for nominal game seconds. The install
 	// names the duration caption, while its language selector chooses this unit.
 	DurationUnit string
-	// ItemModes is the note of an item effect that does not last, by the
-	// effect's mode: 1, 2 and 4 take their count, 8 has none.
-	ItemModes [9]string
 
 	// SpellBookNames maps spells.txt book cells to spell IDs for the shipped catalog.
 	// A row joins name and description with '#'; only the name is kept.
@@ -353,7 +350,6 @@ func AuthoredWords() Words {
 		ItemChance:   english.Text("item.chance"),
 		ItemSpellOf:  english.Text("item.spell_of"),
 		DurationUnit: english.Text("item.duration_unit"),
-		ItemModes:    ItemModeNotes(english.Text),
 		PauseNotice:  AuthoredPauseNotice,
 		TipClose:     AuthoredTipClose,
 		TipShowNext:  AuthoredTipShowNext,
@@ -571,11 +567,4 @@ func (f *flow) menuText(s string) string {
 		}
 	}
 	return s
-}
-
-// ItemModeNotes is Words.ItemModes from a table's text by its key.
-func ItemModeNotes(text func(string) string) (out [9]string) {
-	out[1], out[2] = text("item.mode.duration"), text("item.mode.continuous")
-	out[4], out[8] = text("item.mode.charges"), text("item.mode.single")
-	return out
 }

@@ -667,7 +667,7 @@ type App struct {
 	// buttons unselected after a return to the menu while the pointer stays
 	// at menuHeldAt.
 	menuAway bool
-	// soundLossTold: the player was told that the sound device is gone.
+	// soundLossTold: the player was told the sound device never opened.
 	soundLossTold bool
 	menuHeld      bool
 	menuHeldAt    image.Point
@@ -3094,12 +3094,6 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 						// so every release here is a genuine cross-cell drag.
 						// The model decides the accepted same-family pairs.
 						a.flow.dragShop(held, dest)
-						a.clicks.cancelPair()
-						a.syncViewerLayout()
-					} else if origin.Kind == ShopControlDoll && shopStripAt(shopView, p) {
-						// An arrow and a rest between the cells give a worn
-						// thing to the end of the pack (TOWN-774).
-						a.flow.dragShop(held, ShopControl{Kind: ShopControlPackCell, Index: -1})
 						a.clicks.cancelPair()
 						a.syncViewerLayout()
 					} else if origin.Kind != ShopControlDoll && shopPaneTakesItemAt(shopView, p) {

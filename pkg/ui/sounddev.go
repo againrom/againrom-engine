@@ -109,7 +109,7 @@ func openAudioContext() (deviceOutput, error) {
 var errNoSoundDevice = errors.New("audio: the system has no output device")
 
 // SoundFault is why this process has no sound output, nil when it has one. A
-// listed device that does not open is told later (tellSoundLoss).
+// listed device that does not open is reported later (tellSoundLoss).
 func SoundFault() error {
 	_, err := openAudioContext()
 	return err

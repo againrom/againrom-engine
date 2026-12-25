@@ -326,26 +326,30 @@ func documentsShop1176(t *testing.T, f *FrontEnd, app *ui.App, pages int) {
 	}
 	requireDocuments(t, f, false, pages)
 	offer(s, findPack(0x0e1c))
+	if table := f.Shop.Table(); len(table) != 0 {
+		t.Fatal("unpriced document reached the table", table)
+	}
 	single, singleGold := f.Shop.Table(), f.Town.Gold()
 	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlButton, Index: 2})
 	if !reflect.DeepEqual(single, f.Shop.Table()) || f.Town.Gold() != singleGold {
 		t.Fatal("standalone document sale changed the source item or purse")
 	}
-	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlTableCell, Index: 0})
 	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlDoll, Index: slot - 1})
 	offer(s, findPack(worn[slot-1]))
-	offer(s, findPack(0x0e1c))
 	table := f.Shop.Table()
-	if len(table) != 2 || table[0].ShopItem.Price <= 0 || table[1].ShopItem.Code != data.QuestDocumentCode || table[1].ShopItem.Price != -1 {
-		t.Fatal("mixed sale needs a real priced item beside the unpriced physical document", table)
+	if len(table) != 1 || table[0].ShopItem.Price <= 0 || table[0].ShopItem.Code == data.QuestDocumentCode {
+		t.Fatal("mixed sale needs a real priced item with the physical document in the pack", table)
+	}
+	offer(s, findPack(0x0e1c))
+	if table := f.Shop.Table(); len(table) != 1 || table[0].ShopItem.Code == data.QuestDocumentCode {
+		t.Fatal("the unpriced document left the pack for the table", table)
 	}
 	gold := f.Town.Gold()
 	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlButton, Index: 2})
 	left := f.Shop.Table()
-	if len(left) != 1 || left[0].ShopItem.Code != data.QuestDocumentCode || left[0].ShopItem.Price != -1 || !left[0].Mine || f.Town.Gold() != gold+int((table[0].ShopItem.Count*table[0].ShopItem.Price+1)/2) {
-		t.Fatal("mixed sale lost the document or failed to sell its priced control", left, gold, f.Town.Gold())
+	if len(left) != 0 || f.Town.Gold() != gold+int((table[0].ShopItem.Count*table[0].ShopItem.Price+1)/2) {
+		t.Fatal("mixed sale lost its priced control or sold the document", left, gold, f.Town.Gold())
 	}
-	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlTableCell, Index: 0})
 	requireDocuments(t, f, false, pages)
 	if err := app.HeadlessKey("escape"); err != nil {
 		t.Fatal(err)

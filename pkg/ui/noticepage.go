@@ -37,7 +37,7 @@ func NoticeMaxLines(l Dialog, f *text.Font) int {
 // so NoticeLayoutOf clamps none of them away (1032 return 1).
 //
 // THE CLAMP IS NOT A DEFECT AND PAGING IS THE ANSWER TO IT. The original's
-// control scrolls and this window has no scrollbar, so NoticeLayoutOf simply
+// text moves by the keys, with no scrollbar; NoticeLayoutOf does not scroll and
 // does not draw the lines past the area, with nothing on screen saying so. A
 // notice longer than the area's lines therefore ends mid-sentence and the rest
 // is unreachable: measured on the real EN font at the earlier dialogue geometry,

@@ -41,8 +41,9 @@ type WorldMapDescription struct {
 	Pick string `json:"pick"`
 	// Preview draws the whole route to the target before travel starts.
 	Preview bool `json:"preview"`
-	// AnyKeySkips lets every key skip a travel; without it only Enter does,
-	// and Up and Down under the nearest pick (MENU-233, R2-ENGINE-428).
+	// AnyKeySkips lets every key skip a travel as Enter does (MENU-233,
+	// R2-ENGINE-428), as both shipped maps state; without it only Enter does,
+	// and Up and Down under the nearest pick.
 	AnyKeySkips bool `json:"any-key-skips"`
 	// Ball names the route dot; Cross the travel target sheet.
 	Ball  string        `json:"ball"`

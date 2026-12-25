@@ -183,9 +183,15 @@ func shownDamage(base, spread int32, parts ...damagePart) (int, int) {
 }
 
 // cardDamage is the pair e's card states (R2-ENGINE-5887). The added parts
-// reach only the owner's card.
+// reach the owner's card and another player's hero: always in the first game,
+// and in the second for an owner who shares his sight.
 func (mw *mapWorld) cardDamage(e *sim.Entity) (int, int) {
-	if e.Owner == mw.localSlot {
+	add := e.Owner == mw.localSlot
+	if e.Humanoid && sim.InPersistBand(e.TypeID) {
+		needSight := mw.mission != nil && tableEdition(mw.mission.table).HeroCardSight
+		add = add || !needSight || mw.world.RevealsOwner(mw.localSlot, e.Owner)
+	}
+	if add {
 		return shownDamage(e.DamageBase, e.DamageSpread, damagePart{e.SecondBase, e.SecondSpread},
 			damagePart{e.SecondaryDamage.Base, e.SecondaryDamage.Spread})
 	}

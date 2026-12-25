@@ -155,7 +155,7 @@ func TestMarksAndNumeralsShareALargeUnitsBodyAnchor(t *testing.T) {
 			off := image.Pt(-16, -48)
 			v.numerals = []damageNumeral{{victim: e.ID, off: off, pic: image.NewRGBA(image.Rect(0, 0, 4, 6))}}
 			placed := v.numeralPlacements()
-			x, y := v.cam.WorldToScreen(float64(body.X+off.X), float64(body.Y+16+off.Y))
+			x, y := v.cam.WorldToScreen(float64(body.X+off.X), float64(body.Y+off.Y))
 			if len(placed) != 1 || placed[0].At != image.Pt(int(x), int(y)) {
 				t.Fatalf("side %d relief %v numeral left the body anchor: %+v", side, relief, placed)
 			}

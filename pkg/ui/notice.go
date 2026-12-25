@@ -620,10 +620,10 @@ func noticeFlowLines(f *text.Font, s string, width int) []string {
 // NoticeLayoutOf is the notice's picture as a list of lines, ALREADY CLAMPED
 // to what its text area holds.
 //
-// THE CLAMP IS THE BEHAVIOUR AND NOT A SIMPLIFICATION OF IT. The original's
-// control can scroll and this window is given no scrollbar and no arm answering
-// one, so the lines past the area are simply not drawn: `min(height/pitch, line
-// count)` is the claim's own formula and it is written here once.
+// The clamp is `min(height/pitch, line count)`, written here once. The
+// original's text control has no scrollbar and moves its top line on PageUp,
+// PageDown, Up and Down while it holds focus (DLG-WRAP-009); this box does not
+// scroll (DIV-5477), so the lines past the area are not drawn.
 func NoticeLayoutOf(l Dialog, f *text.Font, s string) []string {
 	pitch := f.Height() + l.Pitch
 	if pitch <= 0 {

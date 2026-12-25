@@ -46,11 +46,12 @@ func TestSetHeightBlendsByTheRingRule(t *testing.T) {
 	}
 }
 
-// The step limit applies after the blend, to the cells with |dx| < |dy| only:
-// on a plane of 0 with target 127 and R 2 the blend gives 89 beside the centre
-// and above and below it and 56 on the diagonals; the cell above the centre
-// rises to 127-31 = 96 and the one above that to 96-31 = 65, the centre keeps
-// 127, and below it the step 89 to 0 is outside the disc.
+// The step limit applies after the blend, to the cells with |dx| < |dy| out
+// to four rows past the radius: on a plane of 0 with target 127 and R 2 the
+// blend gives 89 beside the centre and above and below it and 56 on the
+// diagonals; the cell above the centre rises to 127-31 = 96 and the one above
+// that to 96-31 = 65, the cells beside that one to 56-31 = 25, the centre
+// keeps 127, and below it the step 89 to 0 is outside the disc.
 func TestSetHeightBoundsTheRowStep(t *testing.T) {
 	ed, _ := mapedit.New(brushMap(0x14, 0))
 	if _, err := ed.Paint(mapedit.Brush{Plane: mapedit.PlaneHeight, Value: 127, Radius: 2, Set: true}, []mapedit.Cell{{X: 12, Y: 12}}, nil); err != nil {
@@ -58,7 +59,7 @@ func TestSetHeightBoundsTheRowStep(t *testing.T) {
 	}
 	_, alts, _ := planes(t, ed.Bytes())
 	want := [5][5]byte{
-		{0, 0, 65, 0, 0},
+		{0, 25, 65, 25, 0},
 		{0, 56, 96, 56, 0},
 		{0, 89, 127, 89, 0},
 		{0, 56, 89, 56, 0},

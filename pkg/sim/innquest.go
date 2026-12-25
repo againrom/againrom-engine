@@ -629,7 +629,7 @@ func (w *World) innPotion(hero Entity, reward int32, privilege byte) (ItemInstan
 	}
 	for {
 		if k := w.uniform(3); below[k] {
-			return PlainItem(innPotions[k].code), true
+			return w.scriptItem(innPotions[k].code), true
 		}
 	}
 }

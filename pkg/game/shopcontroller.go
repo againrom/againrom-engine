@@ -247,11 +247,11 @@ func (t *shopController) packStackOf(i, n int) int {
 }
 
 // packDropStack is the place a pack item released over strip cell i takes: the
-// stack shown there, or the last place over the money element or an empty cell
-// (INV-016, SHOP-264, R2-ENGINE-5508).
+// stack shown there, or the last place over the money element, an empty cell or,
+// with i below 0, the strip off its cells (INV-016, SHOP-264, R2-ENGINE-5508).
 func (t *shopController) packDropStack(i int) int {
 	last := len(t.shopPackStacks()) - 1
-	if k := t.packStack(i); k >= 0 && k < last {
+	if k := t.packStack(i); i >= 0 && k >= 0 && k < last {
 		return k
 	}
 	return last

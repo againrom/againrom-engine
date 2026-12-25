@@ -999,9 +999,9 @@ func startingLoadout(_ string, w *data.Weapon, t *Table, worn [sim.EquipSlots]si
 // SLOT 1 unequip on: `L04625` pushes `0xf` and compares the answer against
 // zero, and a weapon whose column is zero is never taken off the body. It is
 // a runtime column number, i.e. the parameter array's own index, so it is the
-// column the file's title array names one to its right — `sutableFor`, which
-// is a name and not a decode: what the column MEANS is published Unknown and
-// only the behaviour is claimed.
+// column the file's title array names one to its right — `sutableFor`, a
+// mask over the classes that may use the weapon (ITEM-SUIT-035): a weapon
+// suitable for nobody is not dropped at death.
 const weaponCarrySlot = 0xf
 
 const weaponHandsColumn = 0xe
@@ -1215,14 +1215,12 @@ func GeneratedWornItems(cells []string, weapon string, mage bool, t *Table) (wor
 // the EN install, 53 records compose a figure and seven of them name a row
 // of their own whose ten equipment cells are all empty — `PC_Treyrack`,
 // `PC_Lakhlana`, `M10_Witch`, `M30_Healer`, `M40_Hima`, `M151_Lord` and
-// `M71_PoorGuy`. Stopping at the named row would leave those seven naked,
-// which is the state the owner ruled wrong. The archetype rows are dressed:
-// `PC_Danath` fills slots 1, 7 and 12, which is a dressed figure with no
-// helmet.
+// `M71_PoorGuy`. The archetype rows are dressed: `PC_Danath` fills slots 1,
+// 7 and 12, which is a dressed figure with no helmet.
 //
-// IT IS ONLY EVER ASKED FOR A SPEAKER THE WORLD HAS NO LIVE ACTOR FOR. A
-// live speaker wears what the world says he wears, which this function does
-// not read and could not (`DLG-SPEAKER-022`).
+// IT IS A TOOL'S REPORT, asked by `cmd/wearcheck` and tests. The game draws a
+// synthesised speaker bare (`DLG-SPEAKER-022`) and a live speaker in what the
+// world says he wears.
 //
 // carried is dropped rather than returned: a synthesised speaker has no
 // container, and the overflow a row's cells cost belongs to a person who
@@ -1595,7 +1593,7 @@ func (t *Table) deathItemDraw() sim.DeathItemDraw {
 	return func(roll sim.DeathItemRoll, rnd func() int) []sim.ItemInstance {
 		items := t.DeathItems(roll, rnd)
 		for i := range items {
-			items[i] = SourceConstructedItem(items[i], t)
+			items[i] = completePotion(SourceConstructedItem(items[i], t), t)
 		}
 		return items
 	}

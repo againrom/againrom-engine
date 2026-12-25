@@ -195,7 +195,7 @@ func (f *FrontEnd) overlayCampaignRecord(record sav.CampaignProjection, s Snapsh
 		record.SelectedMission = uint32(mission)
 	}
 	// Mission 10 carries its successor 20 under AutoGetMission; every other
-	// mission carries the no-successor sentinel -1 (SAV-1094).
+	// mission carries the no-successor sentinel -1 (REG-SCN-063).
 	if o.successor {
 		record.AutoGetMission = autoGetMissionValue(campaign, mission)
 	}

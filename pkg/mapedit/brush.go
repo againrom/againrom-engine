@@ -513,7 +513,6 @@ func (b Brush) heights(old []byte, at []Cell, w, h int) []byte {
 		target := min(max(b.Value, 0), alm.MaxHeight)
 		b.walk(at[0], w, h, func(x, y, d2 int) {
 			i := y*w + x
-			in[i] = true
 			if d2 == 0 {
 				next[i] = byte(target)
 				return
@@ -522,7 +521,7 @@ func (b Brush) heights(old []byte, at []Cell, w, h int) []byte {
 			v := float64(old[i]) + float64(target-int(old[i]))*math.Cos(d*3.1415926/float64(2*b.Radius))
 			next[i] = byte(min(max(int(v), 0), alm.MaxHeight))
 		})
-		boundSetRows(next, in, at[0], w)
+		boundSetRows(next, at[0], b.Radius, b.Band, w, h)
 		return next
 	}
 	b.addHeights(next, in, at, w, h)
@@ -531,21 +530,23 @@ func (b Brush) heights(old []byte, at []Cell, w, h int) []byte {
 }
 
 // boundSetRows bounds the row step at 31 around the centre c of a
-// height-setting stroke (TERR-251): only the cells with |dx| < |dy| are
-// changed, so the centre keeps its target. Above c the upper cell rises to
-// the cell below it less 31; below c the lower cell falls to the cell above
-// it plus 31; both run away from c.
-func boundSetRows(next []byte, in []bool, c Cell, w int) {
-	for y := c.Y - 1; y >= 0; y-- {
-		for x := 0; x < w; x++ {
-			if i := y*w + x; in[i] && intmath.Abs(x-c.X) < c.Y-y && int(next[i+w])-int(next[i]) > rowStep {
+// height-setting stroke (TERR-251): the cells with |dx| < |dy| out to four
+// rows past the radius are changed, so the centre keeps its target. Above c
+// the upper cell rises to the cell below it less 31; below c the lower cell
+// falls to the cell above it plus 31; both run away from c.
+func boundSetRows(next []byte, c Cell, radius, band, w, h int) {
+	x0, x1 := max(band, c.X-radius), min(w-band, c.X+radius+1)
+	above, below := max(band, c.Y-radius-4), min(h-band, c.Y+radius+5)
+	for y := min(c.Y-1, h-band-1); y >= above; y-- {
+		for x := x0; x < x1; x++ {
+			if i := y*w + x; intmath.Abs(x-c.X) < c.Y-y && int(next[i+w])-int(next[i]) > rowStep {
 				next[i] = next[i+w] - rowStep
 			}
 		}
 	}
-	for y := c.Y + 1; (y+1)*w <= len(next); y++ {
-		for x := 0; x < w; x++ {
-			if i := y*w + x; in[i] && intmath.Abs(x-c.X) < y-c.Y && int(next[i])-int(next[i-w]) > rowStep {
+	for y := max(c.Y+1, band); y < below; y++ {
+		for x := x0; x < x1; x++ {
+			if i := y*w + x; intmath.Abs(x-c.X) < y-c.Y && int(next[i])-int(next[i-w]) > rowStep {
 				next[i] = next[i-w] + rowStep
 			}
 		}

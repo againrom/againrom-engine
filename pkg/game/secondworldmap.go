@@ -355,8 +355,9 @@ func (p *worldMapPage) WorldMapView() ui.WorldMapView {
 		for i := range v.Missions {
 			if v.Missions[i].Enabled && v.Missions[i].Kind != placeTown && v.Missions[i].Object >= 0 && t.worldSelectedOnce[v.Missions[i].Number] {
 				obj := a.data.Objects[v.Missions[i].Object]
-				path, at := t.worldMarker(v.Missions[i].Number, obj.Picture)
-				v.Missions[i].Marker = worldMapOptionalImage(a.marker(path))
+				path, saved := t.worldMarker(v.Missions[i].Number, obj.Picture)
+				picture, at := t.worldMarkerPicture(a, v.Background, v.Missions[i].Number, path, saved)
+				v.Missions[i].Marker = picture
 				v.Missions[i].MarkerAt = ui.WorldMapPlace{TopLeft: true, Offset: at.Sub(v.Missions[i].Anchor)}
 			}
 		}
@@ -377,8 +378,8 @@ func (p *worldMapPage) WorldMapView() ui.WorldMapView {
 				if row != nil {
 					name = row.Picture
 				}
-				path, at := t.worldMarker(mission, name)
-				if picture := worldMapOptionalImage(a.marker(path)); picture != nil {
+				path, saved := t.worldMarker(mission, name)
+				if picture, at := t.worldMarkerPicture(a, v.Background, mission, path, saved); picture != nil {
 					v.Markers = append(v.Markers, ui.WorldMapMarker{At: at, Picture: picture})
 				}
 			}
@@ -387,8 +388,8 @@ func (p *worldMapPage) WorldMapView() ui.WorldMapView {
 					if !t.worldSelectedOnce[m.value] {
 						continue
 					}
-					path, at := m.placed()
-					if picture := worldMapOptionalImage(a.marker(path)); picture != nil {
+					path, saved := m.placed()
+					if picture, at := t.worldMarkerPicture(a, v.Background, m.value, path, saved); picture != nil {
 						v.Markers = append(v.Markers, ui.WorldMapMarker{At: at, Picture: picture})
 					}
 				}

@@ -889,7 +889,7 @@ func (r *SavedObjects) insertSelectedAt(id SavedObjectID, destination SavedObjec
 				rule = UnitMergeScrolls
 			}
 			original, native := savedOriginalMerge(held.Value, row.Value, rule), SameUnit(held.Value, row.Value, rule)
-			if original != native && retains || original && policy == SavedMergeNone {
+			if original != native && retains && itemEffectsEqual(held.Value.Effects, row.Value.Effects) || original && policy == SavedMergeNone {
 				row.Coverage.Unknown |= SavedUnknownMergePolicy
 			}
 			merge := retains && native || policy == SavedMergeOriginalPredicate && original

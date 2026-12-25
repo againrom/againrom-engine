@@ -164,7 +164,6 @@
 "crash.line" = "Один из прошлых запусков прерван внутренней ошибкой. Отчет о ней: файл %s в папке %s"
 "sound.fault.title" = "Нет звука"
 "sound.fault.line" = "Звуковое устройство не открылось: %s. Игра идет без звука."
-"sound.fault.lost" = "Звуковое устройство отключено. Игра идет без звука."
 "sound.fault.none" = "звуковое устройство не найдено"
 
 # Quest Objectives page of a mission without an objective.
@@ -416,11 +415,6 @@
 # Item card and tavern words standing in where the install states none.
 "item.magic" = "МАГИЯ:"
 "item.duration_unit" = "сек"
-# The note after an effect of an item: how long it works in seconds, or its charges.
-"item.mode.duration" = "длительность %d"
-"item.mode.continuous" = "непрерывно %d"
-"item.mode.charges" = "зарядов %d"
-"item.mode.single" = "одноразовое"
 "item.rays" = "Лучи"
 "item.on_kill" = "Действует на убитого этим оружием"
 "item.on_struck" = "Отравляет раненого, без облака; урон приходит каждые полсекунды"

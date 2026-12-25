@@ -366,11 +366,6 @@ func itemWords(installed []ui.Words) ui.Words {
 	if words.DurationUnit == "" {
 		words.DurationUnit = authored.DurationUnit
 	}
-	for i, note := range authored.ItemModes {
-		if words.ItemModes[i] == "" {
-			words.ItemModes[i] = note
-		}
-	}
 	for _, f := range []struct{ dst, src *string }{
 		{&words.ItemCasts, &authored.ItemCasts}, {&words.ItemDamage, &authored.ItemDamage},
 		{&words.ItemRange, &authored.ItemRange}, {&words.ItemRays, &authored.ItemRays},
@@ -395,7 +390,6 @@ func itemEffectInfoLine(effect sim.ItemEffect, table *mapload.Table, installed .
 	if int(effect.Kind) < len(words.ItemStats) && words.ItemStats[effect.Kind] != "" {
 		name = words.ItemStats[effect.Kind]
 	}
-	suffix := itemEffectModeInfo(effect, &words)
 	switch {
 	case effect.Kind == 41:
 		spell, _ := shopstock.CastSpell(shopstock.OperandLow(effect.Operand))
@@ -407,52 +401,27 @@ func itemEffectInfoLine(effect sim.ItemEffect, table *mapload.Table, installed .
 	case effect.Kind == 42:
 		return itemSpellFragment(shopstock.OperandLow(effect.Operand), table, words)
 	case effect.Kind == 43: // the base alone (ITEM-154, R2-ENGINE-712)
-		return fmt.Sprintf("#%s %+d", name, shopstock.OperandBase(effect.Operand)) + suffix
+		return fmt.Sprintf("#%s %+d", name, shopstock.OperandBase(effect.Operand))
 	case effect.Kind >= 44 && effect.Kind <= 48:
 		base := shopstock.OperandBase(effect.Operand)
 		spread := shopstock.OperandSpread(effect.Operand)
-		return fmt.Sprintf("#%s %d-%d", name, base, uint16(base)+uint16(spread)) + suffix
+		return fmt.Sprintf("#%s %d-%d", name, base, uint16(base)+uint16(spread))
 	default:
 		value := int32(effect.Operand)
 		if effect.Mode != 0 && effect.Mode != 8 {
 			value = int32(int16(shopstock.OperandLow(effect.Operand)))
 		}
-		switch effect.Mode {
-		case 1:
-			return fmt.Sprintf("#%s: +%d", name, value) + suffix
-		case 2:
-			return fmt.Sprintf("#%s: +%d%%", name, value) + suffix
-		case 4:
-			return fmt.Sprintf("#%s: %5.1f", name, float64(value)) + suffix
-		case 8:
-			return fmt.Sprintf("#%s %d", name, value) + suffix
-		default:
-			// The default arm appends the literal `%` for tags 8 and 11
-			// (ITEM-154, R2-ENGINE-712); no claim places it against a mode
-			// suffix, so it follows the number.
-			percent := ""
-			if effect.Kind == 8 || effect.Kind == 11 {
-				percent = "%"
-			}
-			if value < 0 {
-				return fmt.Sprintf("#%s ", name) + fmt.Sprintf("-%d", -value) + percent + suffix
-			}
-			return fmt.Sprintf("#%s %+d", name, value) + percent + suffix
+		// One signed form for every mode; tags 8 and 11 carry a percent
+		// (ITEM-154, R2-ENGINE-712).
+		percent := ""
+		if effect.Kind == 8 || effect.Kind == 11 {
+			percent = "%"
 		}
+		if value < 0 {
+			return fmt.Sprintf("#%s ", name) + fmt.Sprintf("-%d", -value) + percent
+		}
+		return fmt.Sprintf("#%s %+d", name, value) + percent
 	}
-}
-
-// itemEffectModeInfo is the note of an effect that does not last, which the
-// original's formatter does not have (ITEM-154), in the player's language.
-func itemEffectModeInfo(effect sim.ItemEffect, words *ui.Words) string {
-	if int(effect.Mode) >= len(words.ItemModes) || words.ItemModes[effect.Mode] == "" {
-		return ""
-	}
-	note := words.ItemModes[effect.Mode]
-	if effect.Mode != 8 {
-		note = fmt.Sprintf(note, shopstock.OperandHigh(effect.Operand)>>4)
-	}
-	return " (" + note + ")"
 }
 
 // slotInfoLines is itemInfoLines run over every OCCUPIED slot of eq, in

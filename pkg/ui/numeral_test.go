@@ -656,6 +656,25 @@ func TestAFigureIsPlacedOffTheStruckUnitsOwnPosition(t *testing.T) {
 	}
 }
 
+// A figure starts at the centre of its unit's cell: on flat ground that is
+// the cell's middle plus the birth offset, not the cell's lower edge.
+func TestAFigureStartsAtItsUnitsCellCentre(t *testing.T) {
+	v := litViewer(t)
+	v.SetLocalOwner(1)
+	numeralMessageFrame(v, at0, numeralUnit(1, 1, 40))
+	numeralMessageFrame(v, at0, numeralUnit(1, 1, 33))
+	placed := v.numeralPlacements()
+	if len(placed) != 1 {
+		t.Fatalf("one figure placed %d times", len(placed))
+	}
+	// Cell (6,6) spans 192..224: its centre is (208,208). The local
+	// participant's own unit starts at the birth offset (16,-48).
+	x, y := v.cam.WorldToScreen(224, 160)
+	if want := image.Pt(int(x), int(y)); placed[0].At != want {
+		t.Errorf("figure at %v, want %v", placed[0].At, want)
+	}
+}
+
 // A displacement mid-crossing carries the figure with the unit.
 func TestAFigureCarriesTheUnitsOwnDisplacement(t *testing.T) {
 	v := litViewer(t)

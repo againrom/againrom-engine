@@ -27,8 +27,9 @@ const (
 	// UnitObject keeps the saved object alone.
 	UnitObject
 	// UnitMerge is a new container merge: items that stack join by code
-	// (ITEM-MERGE-129) when their effect lists are equal too (DIV-369); price
-	// is not compared. Others compare as before (DIV-1473).
+	// (ITEM-MERGE-129), but only where the ordered effects agree (DIV-369); the
+	// joined cell keeps the price of the one already there. Others compare as
+	// before (DIV-1473).
 	UnitMerge
 	// UnitMergeScrolls is UnitMerge where a scroll stacks by code as a potion
 	// does, whatever its price and spell power (R2-ENGINE-402).

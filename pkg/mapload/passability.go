@@ -421,10 +421,10 @@ func Census(m *alm.Map) Counts {
 // the word zero past its end, a long one is ignored past the extent, and no map
 // produces an error, a panic or a plane of any other length.
 //
-// A structure does NOT reach it. A placed building rebuilds the block bytes of
-// the cells it covers and puts their cost baseline back unchanged, so there is
-// no second stage here for a table to feed — which is why this takes a map where
-// the block plane's entry point takes a map and a table. Cost prices with the
+// A structure does not reach this plane: a footprint cell the building leaves
+// open takes the cost of cracked ground later (TERR-STRUCT-071), in
+// sim's savedCellCost. So this takes a map where the block plane's entry point
+// takes a map and a table. Cost prices with the
 // compiled shipped values; CostWith with a given Terrain cost table.
 func Cost(m *alm.Map) []byte { return CostWith(m, classCost) }
 

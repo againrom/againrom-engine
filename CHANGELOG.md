@@ -55,7 +55,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A save made while a hero walks to a sack now opens in the original game with the hero still going to pick it up.
 - [ROM2] An escort offer that nobody has taken no longer hides that unit from other visitors and other inns.
 - [ROM2] Hired mercenaries with the Retreat setting no longer back off early; they only flee when badly wounded, as in the original.
-- [BASE] Two potions or scrolls of one name with different effects now stay in separate stacks, so no effect is lost.
+- [BASE] Two potions or scrolls of one name with different effects now stay in separate stacks. Since 0.179.0 they joined, and the second lost its effects.
 - [BASE] A town save now brings its retreat setting into the next mission. Before, the last one you had chosen took over.
 - [ROM2] A network hero keeps his keys F4 to F12 in his character file and has them again at the next entry.
 - [ROM2] The fourth shelf of the druids' shop is open on multiplayer maps.
@@ -111,6 +111,15 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] A script message with no text now opens a window that says "Nothing to say", and trying its trigger in the map editor shows it. Before, nothing appeared.
 - [BASE] The smoke behind a fire arrow and a fireball keeps the height of the missile on a slope.
 - [ROM1] A press on Delete over New Character on the character page makes its sound again.
+- [BASE] When the sound device is unplugged or switched off, the game goes on without sound. When it does not open at the start, the game says so once. Before, it closed without a word.
+- [BASE] A potion given by a mission script or the inn, or dropped by a slain creature, now holds its effects. Before, drinking it on its own could do nothing.
+- [BASE] An item's information now shows each effect in one form, such as a name and +100, with no colon, duration or charge note, as in the original.
+- [BASE] Damage numbers now start half a cell higher, clear of the unit, as in the original.
+- [BASE] An invisible unit no longer has a smoothing rim round it.
+- [BASE] In the shop, a thing let go on the edge or an arrow of the pack strip now goes into the pack.
+- [BASE] A network card of another player's hero now shows the elemental part of his damage, as in the original; in the second game only when he shares sight with you.
+- [ROM1] The shop table now refuses quest items, so they can no longer be handed over for nothing.
+- [ROM1] Any key now ends the travel on the world map, as in the original.
 
 ### For map makers and modders
 
@@ -144,6 +153,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The line over a mod's campaign graph now says what a double click on a mission really opens.
 - [BASE] Several Russian lines of the editor now say what the English ones and the program do, among them the hint of the drop-zone tool, which now names Esc.
 - [BASE] The trigger wizard now calls the hero whose class it checks the starting hero, and the refusal of `class` or `sex` on a campaign mission says where they belong. Before, the editor spoke of the main hero and of replacing missions.
+- [BASE] A small mission mark that a mod draws on the world map now stands on its mission instead of the top left corner.
+- [BASE] In the map editor, Set height now limits steep steps beyond the brush circle too, as in the original editor.
 
 ## 0.180.1
 

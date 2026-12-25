@@ -24,6 +24,7 @@
      "cite": ["TOWN-120", "TOWN-121"]}
   ],
   "pick": "scroll",
+  "any-key-skips": true,
   "ball": "ball",
   "cross-hold": 2,
   "route-past-end": true,

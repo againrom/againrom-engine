@@ -3,7 +3,7 @@ package sav
 import "encoding/binary"
 
 // GeneratedCityMarker is the fixed sentinel serializeCityDocument requires
-// (SAV-OBJ-014 and the enforcement at archive_document.go/city_semantic.go).
+// (SAV-TRAIL-026 and the enforcement at archive_document.go/city_semantic.go).
 // A generator has no source byte to copy it from, so it is named here once
 // rather than repeated as an unexplained literal at every call site.
 const GeneratedCityMarker = uint32(0xbadface1)

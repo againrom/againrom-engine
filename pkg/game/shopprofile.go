@@ -22,6 +22,7 @@ type shopProfile struct {
 	order                       func(*Shop) func([]ShopItem) []int
 	join                        func(ShopItem, ShopItem) bool
 	lotJoin                     func(ShopItem, ShopItem) bool
+	refuseClientPriceZero       bool // the table refuses an item of client price 0
 	fill                        func(*Shop, *mapload.Table, shopDrawSource) [shopShelfCount][]ShopItem
 	rawStream, derivedRecords   bool
 	departures, stages, unlocks []shopRecordPatch
@@ -37,7 +38,7 @@ var chapterShopProfile = shopProfile{
 	rawStream: false, derivedRecords: true,
 	resetCategoryOnFill: false,
 	departures:          nil, stages: nil, unlocks: nil,
-	unsold: []data.ItemCode{data.QuestDocumentCode}, // DIV-5650
+	unsold: []data.ItemCode{data.QuestDocumentCode}, // the owner: the Quest Documents are not sold
 	// The undo and the drag back file by type (SHOP-162, SHOP-164).
 	home:   func(s *Shop, p ShopPlace) ShopShelf { return shopShelfForItem(p.ShopItem, s.tbl) },
 	shelve: func(s *Shop, i ShopItem) ShopShelf { return shopShelfForItem(i, s.tbl) },
@@ -51,8 +52,9 @@ var chapterShopProfile = shopProfile{
 	order: func(*Shop) func([]ShopItem) []int { return func([]ShopItem) []int { return nil } },
 	// The deal opens a new place for every lot; the page joins a merchant's
 	// lot to a held place of an equal item.
-	join:    func(ShopItem, ShopItem) bool { return false },
-	lotJoin: func(ShopItem, ShopItem) bool { return true },
+	join:                  func(ShopItem, ShopItem) bool { return false },
+	lotJoin:               func(ShopItem, ShopItem) bool { return true },
+	refuseClientPriceZero: true,
 	fill: func(s *Shop, t *mapload.Table, r shopDrawSource) (out [shopShelfCount][]ShopItem) {
 		if s.records[s.location] == nil {
 			return // a town whose file has no Shop record stocks nothing
@@ -93,8 +95,9 @@ var bankShopProfile = shopProfile{
 	order: func(s *Shop) func([]ShopItem) []int {
 		return func(items []ShopItem) []int { return s.tables.Order(secondItems(items)) }
 	},
-	join:    bankShopJoin,
-	lotJoin: bankShopJoin,
+	join:                  bankShopJoin,
+	lotJoin:               bankShopJoin,
+	refuseClientPriceZero: false,
 	fill: func(s *Shop, _ *mapload.Table, src shopDrawSource) [shopShelfCount][]ShopItem {
 		tables := s.tables
 		tables.Rolls = secondshop.Rolls{Factor: int(s.stockMultiplier), Source: func() shopstock.Source {

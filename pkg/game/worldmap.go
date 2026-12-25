@@ -399,6 +399,25 @@ func (m campaignProgressMarker) placed() (string, image.Point) {
 	return markerPictureName(m.picture), image.Pt(int(int32(m.field0)), int(int32(m.field1)))
 }
 
+// worldMarkerPicture is mission's marker picture and the corner it draws at.
+// A new entry states zero dwords: its picture smaller than the map's, as only
+// a mod's can be, is centred on the mission's point (DIV-107). Every other
+// marker stands at the map's origin plus its two dwords.
+func (t *townScreen) worldMarkerPicture(a *worldMapAssets, frame image.Image, mission int, path string, saved image.Point) (image.Image, image.Point) {
+	pic := a.marker(path)
+	if pic == nil {
+		return nil, saved
+	}
+	b := pic.Bounds()
+	if saved == (image.Point{}) && frame != nil && (b.Dx() < frame.Bounds().Dx() || b.Dy() < frame.Bounds().Dy()) {
+		at := worldMapEntryBuilder{assets: a, in: t.in, party: t.partyTown()}.missionPoint(mission)
+		if at.Enabled {
+			return pic, at.Anchor.Sub(image.Pt(b.Dx()/2, b.Dy()/2))
+		}
+	}
+	return pic, saved
+}
+
 func WorldMapTextPaths(mission int) (title, briefing string, ok bool) {
 	t, b := missionTitleSource.at(mission), missionBriefMapSource.at(mission)
 	return t.path, b.path, t.ok

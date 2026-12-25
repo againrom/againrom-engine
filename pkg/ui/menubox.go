@@ -33,19 +33,16 @@ func (a *App) openSoundBox(line string) {
 	a.hasMenu = false
 }
 
-// tellSoundLoss says once that the sound device did not open or was lost while
-// the game runs: over the main menu or on the map, whichever the player has
-// before him first.
+// tellSoundLoss says once that the sound device did not open, over the main
+// menu or on the map, whichever the player has before him first. A device
+// lost after it opened says nothing.
 func (a *App) tellSoundLoss(now time.Time) {
 	f := a.flow
 	lost, opened := soundOutput.Load().lost(now)
-	if a.soundLossTold || !lost {
+	if a.soundLossTold || !lost || opened {
 		return
 	}
-	line := f.menuWord("sound.fault.lost")
-	if !opened {
-		line = f.menuText(fmt.Sprintf(f.word("sound.fault.line"), f.word("sound.fault.none")))
-	}
+	line := f.menuText(fmt.Sprintf(f.word("sound.fault.line"), f.word("sound.fault.none")))
 	switch {
 	case f.screen == ScreenMenu && f.menuBox == nil:
 		a.openSoundBox(line)

@@ -2419,9 +2419,10 @@ func (w *World) scriptItem(code uint16) ItemInstance {
 	return PlainItem(code)
 }
 
-// isScriptItem reports that a script means item by code.
+// isScriptItem reports that a script means item by code. A potion of a
+// row is meant by its code whatever its effects.
 func (w *World) isScriptItem(item ItemInstance, code uint16) bool {
-	if want, ok := w.scriptItems[code]; ok {
+	if want, ok := w.scriptItems[code]; ok && (want.Kind != 3 || want.Code != code) {
 		return item.Code == want.Code && item.Own == want.Own && slices.Equal(item.Effects, want.Effects)
 	}
 	return item.Code == code && item.Own == 0

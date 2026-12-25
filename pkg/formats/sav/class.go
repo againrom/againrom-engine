@@ -148,8 +148,8 @@ type Class struct {
 
 	// Base is the class this one's record begins with past the head, where
 	// its Serialize calls another's. A Weapon record is an Item record and
-	// then Weapon's own members; a Human record is a Unit record and then 24
-	// raw bytes and nothing else.
+	// then Weapon's own members; a Human record is a Unit record, 24 raw bytes
+	// and thirteen object references.
 	Base string
 }
 
@@ -265,8 +265,8 @@ var effectMembers = []Member{
 //
 // THE SET OF CLASSES IS NOT THE SET A CORPUS SHOWS. Four saves introduce eleven;
 // the image carries TWENTY-EIGHT serializable classes, and one save already in
-// the corpus introduces a twelfth, Spell. Seventeen of the twenty-eight have
-// unread Serialize bodies. A reader that knew only the eleven would fail on any
+// the corpus introduces a twelfth, Spell. Some of them have no programme in
+// this table. A reader that knew only the eleven would fail on any
 // save carrying a spellbook and, by construction, on any save from a mission
 // with a shop, a tavern or an outpost — so the names are all here, and Lookup
 // degrades on a name that is not.
@@ -321,7 +321,7 @@ var Classes = map[string]Class{
 	// Programme complete, no constant: two embedded arrays and a reference.
 	"Diary": {Name: "Diary", Extent: ExtentComputable},
 
-	// Named by the image's own class descriptors, Serialize unread. They are
+	// Named by the image's own class descriptors, not walked by this table. They are
 	// here so that meeting one is a known class with no programme rather than
 	// an unknown name, which are different problems for a caller.
 	"Spell": {Name: "Spell", Extent: ExtentComputable},
@@ -350,7 +350,7 @@ var Classes = map[string]Class{
 // an unread extent, so a reader meets "a class whose record I cannot walk" —
 // which it already handles — instead of "a name I have never heard of", which
 // would be a second failure mode for the same situation. Twenty-eight names are
-// known and seventeen of them have no programme; a twenty-ninth would be no
+// known and not all have a programme here; a twenty-ninth would be no
 // different in kind.
 func Lookup(name string) Class {
 	if c, ok := Classes[name]; ok {
@@ -379,7 +379,7 @@ type Fields struct {
 //
 // A derived class's record is its base's record followed by its own members, so
 // the two are concatenated rather than the derived class restating the base —
-// which is what makes "a Human record is a Unit record plus 24 bytes" a fact
+// which is what makes "a Human record is a Unit record and then its own members" a fact
 // this table can hold rather than a comment somebody has to keep true.
 func (c Class) programme(depth int) ([]Member, bool) {
 	if depth > 4 {

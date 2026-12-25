@@ -43,8 +43,8 @@ func (d otoDevice) NewPlayer(src io.Reader) soundPlayer { return d.Context.NewPl
 const (
 	// soundLookEvery is how often the system is asked for its devices.
 	soundLookEvery = 250 * time.Millisecond
-	// soundLossWait is how long the silence lasts before the player is told:
-	// a change of the device takes less.
+	// soundLossWait is how long the silence lasts before a device that never
+	// opened is reported: a change of the device takes less.
 	soundLossWait = 2 * time.Second
 	soundFrame    = 4 // bytes of one stereo sample
 )
@@ -167,8 +167,8 @@ func (o *guardedOutput) lose(now time.Time, err error) {
 	o.silent.Store(true)
 }
 
-// lost reports a silence long enough to tell the player of, and whether the
-// device had been open before it.
+// lost reports a silence long enough to report, and whether the device had
+// been open before it.
 func (o *guardedOutput) lost(now time.Time) (lost, opened bool) {
 	if o == nil || !o.gone.Load() || !cadence(soundLossWait).due(time.Unix(0, o.lostAt.Load()), now) {
 		return false, false

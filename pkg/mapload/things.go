@@ -214,23 +214,31 @@ func thingPrice(code data.ItemCode, effects []sim.ItemEffect, t *Table) (int32, 
 	return x.Price, ok && x.Price != 0
 }
 
-// declareScriptItems tells w which items the things' faces and the codes of
-// OwnScriptItems are, so that m's script gives, takes and asks for a thing and
-// an item of an own material.
+// declareScriptItems tells w which items the things' faces, the codes of
+// OwnScriptItems and the potion rows are, so that m's script gives, takes and
+// asks for a thing and an item of an own material, and a potion it or the inn
+// gives holds its row's effects.
 func declareScriptItems(w *sim.World, m *alm.Map, t *Table) {
 	if t == nil {
 		return
 	}
-	things, own := t.Mods.Things.List(), OwnScriptItems(m, t)
-	if len(things)+len(own) == 0 {
-		return
+	items := map[uint16]sim.ItemInstance{}
+	if t.MagicItems != nil {
+		for row := 1; row < min(t.MagicItems.Len(), 256); row++ {
+			code := uint16(0x0e00 | row)
+			if item := ItemInstanceFromCode(code, t); item.Kind == 3 && len(item.Effects) != 0 {
+				items[code] = item
+			}
+		}
 	}
-	items := make(map[uint16]sim.ItemInstance, len(things)+len(own))
-	for _, x := range things {
+	for _, x := range t.Mods.Things.List() {
 		items[uint16(x.Face)] = ItemInstanceFromCode(uint16(x.Face), t)
 	}
-	for code, held := range own {
+	for code, held := range OwnScriptItems(m, t) {
 		items[held] = MakeItem(code, t)
+	}
+	if len(items) == 0 {
+		return
 	}
 	w.DeclareScriptItems(items)
 }

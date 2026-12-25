@@ -91,7 +91,7 @@ type characterFile struct {
 }
 
 // newestFirst orders files by last write time, newest first, then by file
-// name, as the original orders them by CompareFileTime (R2-ENGINE-2634).
+// name, as the original does (MENU-555, R2-ENGINE-2634).
 func newestFirst(a, b characterFile) int {
 	if c := b.Time.Compare(a.Time); c != 0 {
 		return c

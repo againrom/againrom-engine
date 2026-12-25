@@ -48,8 +48,9 @@ type tavernStockActor struct {
 // tavernTalkCast is the live actor population a talk record resolves over:
 // the carried party in party order, then the stock mercenary units in the
 // stock walk. The original walks one actor map holding both
-// (DLG-SPEAKER-023); where the party falls in that walk is not decoded, so
-// party first is this build's order. The town has no world, so every actor is
+// (DLG-SPEAKER-023); the walk is by buckets of the runtime id, the newest
+// first in a bucket (DLG-ORDER-085, TAVERN-153); party first is this build's
+// order (DIV-3238). The town has no world, so every actor is
 // alive.
 func tavernTalkCast(party []mapload.PartyMember, stock []tavernStockActor) speakerCast {
 	c := newSpeakerCast(party, nil)
@@ -133,9 +134,9 @@ func tavernTalkFrames(art *ui.TownTavernArt, o tavernTalkObject) []image.Image {
 //
 // A record carrying `Platoon` is the mercenary section of type npc. It stands
 // for a carried unit of that type, else for that type's stock unit, as the
-// talk picture does (platoonTalkPicture). The term's predicate is Unknown
-// (TAVERN-TALKSTATS-017); the owner saw the original show the type-2 stock
-// unit's statistics for npc2.
+// talk picture does (platoonTalkPicture). The term compares the npc id with
+// the unit's mercenary type byte (TAVERN-066); the owner saw the original show
+// the type-2 stock unit's statistics for npc2.
 func (t *townScreen) tavernTalkObject(npc int) tavernTalkObject {
 	rec, known := t.in.NPCFaces[int32(npc)]
 	in := innActorInput{party: t.shopParty(), stock: t.tavernStockActors(), record: rec, known: known, campaign: t.state(), install: t.in}

@@ -40,7 +40,7 @@ func (p *lossyPlayer) Seek(offset int64, whence int) (int64, error) {
 
 // The sound device goes away while the game runs. The game goes on: a stream
 // is heard again when the device is back, ends in silence when it is lost for
-// good, and the map says the loss once.
+// good, and the map says nothing of the loss.
 func TestALostSoundDeviceLeavesTheGameRunning(t *testing.T) {
 	device, there := &lossyDevice{}, true
 	o := newGuardedOutput(audio.DeviceRate, func() bool { return there })
@@ -96,17 +96,15 @@ func TestALostSoundDeviceLeavesTheGameRunning(t *testing.T) {
 	}
 	now = now.Add(soundLossWait)
 	o.watch(now)
-	a.step(appInput{}, now)
-	if text, _, open := seam.v.NoticeState(); !open || text != a.flow.menuWord("sound.fault.lost") {
-		t.Fatalf("the loss is not told: %q", text)
-	}
-	a.step(appInput{Enter: true}, now)
 	ticks := seam.ticks
 	for range 3 {
 		a.step(appInput{}, now)
 	}
-	if _, _, open := seam.v.NoticeState(); open || seam.ticks <= ticks || !long.IsPlaying() {
-		t.Errorf("after the notice: open %v, ticks %d after %d, stream playing %v", open, seam.ticks, ticks, long.IsPlaying())
+	if text, _, open := seam.v.NoticeState(); open {
+		t.Errorf("the loss is told: %q", text)
+	}
+	if seam.ticks <= ticks || !long.IsPlaying() {
+		t.Errorf("after the loss: ticks %d after %d, stream playing %v", seam.ticks, ticks, long.IsPlaying())
 	}
 	// A film's stream cannot go back and plays on all the same.
 	film, _ := o.NewPlayer(io.MultiReader(bytes.NewReader(make([]byte, 4096))))

@@ -113,9 +113,9 @@ func TestMerchantItemOfANegativePriceSellsWithAndWithoutTheGraph(t *testing.T) {
 	}
 }
 
-// The first game's sale leaves the Quest Documents on the table beside an
-// item it sells, with the town's item graph as without it, and the undo
-// returns them (DIV-5650). The second game's sale has no such item.
+// The first game's table refuses the Quest Documents, which stay in the pack
+// beside an item it sells, with the town's item graph as without it. The
+// second game's sale has no such item.
 func TestQuestDocumentsStayOutOfTheSale(t *testing.T) {
 	for _, graph := range []bool{false, true} {
 		f, screen := shopRoom(t, nil)
@@ -128,19 +128,22 @@ func TestQuestDocumentsStayOutOfTheSale(t *testing.T) {
 		}
 		gold := f.Town.Gold()
 		screen.shopFromPack(0, true)
+		if table := f.Shop.Table(); len(table) != 0 {
+			t.Errorf("graph=%v: the unpriced document reached the table: %+v", graph, table)
+		}
 		screen.shopSell()
-		if len(f.Shop.Table()) != 1 || f.Town.Gold() != gold {
+		if len(f.Shop.Table()) != 0 || f.Town.Gold() != gold {
 			t.Errorf("graph=%v: a sale of the documents alone left %+v, gold %d", graph, f.Shop.Table(), f.Town.Gold())
 		}
-		screen.shopFromPack(0, true)
+		screen.shopFromPack(1, true)
 		screen.shopSell()
 		left := f.Shop.Table()
-		if len(left) != 1 || left[0].ShopItem.Code != data.QuestDocumentCode || f.Town.Gold() != gold+25 {
-			t.Errorf("graph=%v: the sale left %+v, gold %d, want the documents and %d", graph, left, f.Town.Gold(), gold+25)
+		if len(left) != 0 || f.Town.Gold() != gold+25 {
+			t.Errorf("graph=%v: the sale left %+v, gold %d, want the priced item sold for %d", graph, left, f.Town.Gold(), gold+25)
 		}
 		screen.shopClear()
 		if pack := screen.shopPackStacks(); len(pack) != 1 || pack[0].Code != doc.Code || pack[0].Price != -1 {
-			t.Errorf("graph=%v: the undo returned %+v", graph, pack)
+			t.Errorf("graph=%v: the pack holds %+v, want the documents", graph, pack)
 		}
 	}
 	s := NewShop(1000)

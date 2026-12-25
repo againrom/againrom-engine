@@ -340,7 +340,8 @@ func (v *Viewer) numeralPlacements() []numeralPlacement {
 		// A ONE-PIXEL ARM at the anchor, so what comes back is a position and
 		// not a box: the picture's own size is the picture's, and giving the arm
 		// the glyph's dimensions would scale them by the zoom on the way through.
-		anchor := image.Pt(foot.Min.X+terrain.CellSize/2, foot.Max.Y).
+		// The figure starts at the cell's centre (ANIM-329, ANIM-TELEPORT-167).
+		anchor := image.Pt(foot.Min.X+terrain.CellSize/2, foot.Min.Y+terrain.CellSize/2).
 			Add(n.off).Add(v.entityShift(e))
 		r, vis := v.placeArm(e.Cell, image.Rectangle{Min: anchor, Max: anchor.Add(image.Pt(1, 1))})
 		if !vis {
