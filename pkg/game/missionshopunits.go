@@ -42,6 +42,35 @@ func (v *missionShopVisit) party() []mapload.PartyMember {
 	return mapload.CarryParty(party, v.live.pageWorld(), v.members)
 }
 
+// readPackPlaces gives the page's strip each unit's place in the mission's
+// strip, and keepPackPlaces gives them back: a unit has one place for both
+// (INV-026, R2-ENGINE-6080).
+func (v *missionShopVisit) readPackPlaces() {
+	v.screen.packPlaces = map[string]int{}
+	v.eachPackPlace(func(id sim.EntityID, name string) {
+		v.screen.packPlaces[name] = int(v.live.view.PackScrollBase(uint32(id)))
+	})
+}
+
+func (v *missionShopVisit) keepPackPlaces() {
+	v.eachPackPlace(func(id sim.EntityID, name string) {
+		if place, ok := v.screen.packPlaces[name]; ok {
+			v.live.view.SetPackScroll(uint32(id), place)
+		}
+	})
+}
+
+func (v *missionShopVisit) eachPackPlace(do func(id sim.EntityID, name string)) {
+	if v.live.view == nil {
+		return
+	}
+	for _, id := range v.members {
+		if k := slices.Index(v.live.mission.ids, id); k >= 0 && v.live.mission.party[k].ID != "" {
+			do(id, v.live.mission.party[k].ID)
+		}
+	}
+}
+
 // member is the unit at index i of the page's party.
 func (v *missionShopVisit) member(i int) sim.EntityID {
 	if i < 0 || i >= len(v.members) {

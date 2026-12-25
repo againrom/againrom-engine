@@ -86,6 +86,22 @@ func TestSecondMapRouteSoundsAlternateFromPointTwo(t *testing.T) {
 	}
 }
 
+// The first game asks for a last sound until one point is left. The second
+// tests the counter its paint has reached, 16 points on, and so stops earlier
+// (TOWN-815, R2-ENGINE-463, R2-ENGINE-5162).
+func TestTheLastRoutePointSoundsInTheSecondGameAlone(t *testing.T) {
+	for game, silent := range map[string]int{"rom1": 1, "rom2": 17} {
+		for left, want := range map[int]int{silent: 0, silent + 1: 1} {
+			s, keys, _ := secondTravel(t)
+			s.assets.desc = worldMapDescriptions[game]
+			s.shown = len(s.route) - left
+			if s.routeSound(); len(*keys) != want {
+				t.Fatalf("%s: with %d points left the map asks for %v, want %d sounds", game, left, *keys, want)
+			}
+		}
+	}
+}
+
 // Leaving the map stops both sounds and forgets them.
 func TestSecondMapLeaveStopsRouteSounds(t *testing.T) {
 	s, _, voices := secondTravel(t)

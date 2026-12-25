@@ -613,14 +613,11 @@ type Viewer struct {
 
 	// dragMoved is how far the cursor has travelled since the current gesture
 	// began, in screen pixels: |dx| + |dy| accumulated over every held tick,
-	// which is the very delta that tick panned the view by. So "the view moved"
-	// and "this was a drag" are ONE number and cannot disagree, and a press
-	// that wandered out and back reads as the drag it was.
+	// which is the very delta that tick panned the view by. It starts the lift
+	// of an item (itemLift); a box on the map is marqueeBeyond's question.
 	//
-	// held is whether a primary PRESS edge has been seen and not yet released.
-	// Together with the accumulator it is the whole of the tap/drag question:
-	// a release with no press is nothing at all, and a release under itemLift
-	// is a tap at that release's own position (0028 AC-2).
+	// held is whether a primary PRESS edge has been seen and not yet released:
+	// a release with no press is nothing at all.
 	//
 	// Both are zeroed wherever a gesture begins — dragIntent's anchor branch
 	// and command's press edge — because neither of those alone catches every
@@ -639,9 +636,8 @@ type Viewer struct {
 	// pixels, and boxing is which gesture that press began: true for one that
 	// draws a selection rectangle, false for one that pans.
 	//
-	// All three of these and dragMoved are written in dragIntent's ANCHOR
-	// BRANCH and nowhere else, so one branch decides "a gesture began" and the
-	// press point, the latch and the accumulator cannot disagree about when.
+	// dragIntent's anchor branch writes all three with dragMoved; command's
+	// press edge writes the press point for a gesture of one frame.
 	//
 	// The press point OUTLIVES THE DRAG ANCHOR deliberately. dragX/dragY are
 	// overwritten every held tick, so nothing there remembers where a gesture
@@ -653,8 +649,9 @@ type Viewer struct {
 	// press no longer confines the pointer (heldMapView).
 	pressView image.Point
 	// bookDragCell is the book cell the held button last acted on, counted
-	// from one; 0 is no cell.
+	// from one; 0 is no cell. bookDragAt is where the pointer stood then.
 	bookDragCell int
+	bookDragAt   image.Point
 
 	// commandMode is whether this viewer is the front-end's map screen, with a
 	// world under it, rather than the standalone terrain viewer.

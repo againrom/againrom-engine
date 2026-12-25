@@ -267,9 +267,11 @@ func (v *Viewer) spellbookCaptures(x, y int) bool {
 	return ok && v.spellbookHeld && image.Pt(x, y).In(bar)
 }
 
-// bookDrag is a held button entering another cell of the book: the left one
-// picks a known spell and leaves the pick on any other cell, the right one
-// then drops the pick (MENU-544, R2-ENGINE-6029).
+// bookDrag is a move of the pointer over the book with a button held. The left
+// one picks the known spell of a cell it enters and leaves the pick on any
+// other cell; the right one then drops the pick, inside one cell too while the
+// left one is held (MENU-544, R2-ENGINE-6029). The right one alone does not:
+// its click is the automatic cast.
 func (v *Viewer) bookDrag(in appInput) {
 	left, right := in.Viewer.PrimaryDown && !v.held, in.Viewer.SecondaryDown
 	idx, ok := v.spellbookEntryAt(in.CursorX, in.CursorY)
@@ -277,20 +279,20 @@ func (v *Viewer) bookDrag(in appInput) {
 	if ok {
 		cell = idx + 1
 	}
-	pressed := in.PrimaryPressed || in.SecondaryPressed
-	if pressed || !left && !right || cell == v.bookDragCell {
-		v.bookDragCell = cell
+	at := image.Pt(in.CursorX, in.CursorY)
+	entered, moved := cell != v.bookDragCell, at != v.bookDragAt
+	v.bookDragCell, v.bookDragAt = cell, at
+	if in.PrimaryPressed || in.SecondaryPressed {
 		return
 	}
-	v.bookDragCell = cell
-	if left && ok {
+	if left && ok && entered {
 		if e := v.spellbook[idx]; !e.Unavailable && e.ItemCast == nil && e.ID != v.selectedSpell {
 			v.clearArmedCast()
 			v.selectedSpell = e.ID
 			v.armBookSpell()
 		}
 	}
-	if right {
+	if right && (entered || left && ok && moved) {
 		v.clearArmedCast()
 		v.selectedSpell = 0
 	}

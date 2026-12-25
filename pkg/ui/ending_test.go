@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
+	"slices"
 	"testing"
 	"time"
 
@@ -90,6 +91,15 @@ func TestEndingControlsAndSourceRowsHaveVisibleGeometry(t *testing.T) {
 		if got := a.endingPaint().pix.RGBAAt(570, 420).R; got != c.want {
 			t.Errorf("pointer %v held %v: button ink %d, want %d", c.at, c.held, got, c.want)
 		}
+	}
+
+	// An eleventh record stands under the tenth, and the button stays the one.
+	for len(a.flow.ending.Hall) < 11 {
+		a.flow.ending.Hall = append(a.flow.ending.Hall, EndingHallRow{Name: "Last", Score: 1})
+	}
+	last := slices.IndexFunc(a.endingPaint().texts, func(l savePaintText) bool { return l.text == "11." && l.at == image.Pt(145, 385) })
+	if last < 0 || len(a.flow.endingButtons()) != 1 || a.flow.endingWindow().Release != releaseAlone {
+		t.Errorf("eleven records: eleventh at %d, buttons %q", last, a.flow.endingButtons())
 	}
 }
 

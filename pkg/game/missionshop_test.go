@@ -274,6 +274,36 @@ func TestMissionShopExitButtonReturnsToTheMap(t *testing.T) {
 	}
 }
 
+// The pack strip has one place for the mission and for the page of a map Shop:
+// it goes there and comes back (INV-026, R2-ENGINE-6080).
+func TestThePackStripKeepsItsPlaceInAMapShop(t *testing.T) {
+	f := missionShopFront(t, 34)
+	var extra []sim.ItemStack
+	for i := range 14 {
+		extra = append(extra, sim.StackItem(sim.ItemInstance{Code: 0x0e04, Kind: 3,
+			Effects: []sim.ItemEffect{{Kind: 2, Operand: uint32(i + 1)}}}, 1))
+	}
+	m := missionShopOpened(t, f, extra...)
+	s, view := f.townUI, f.live.view
+	leave := func() {
+		s.ShopClick(ui.ShopControl{Kind: ui.ShopControlButton, Index: 3})
+		if err := m.app.HeadlessStep(); err != nil || s.MissionShopOpen() {
+			t.Fatalf("Exit left the page open: %v", err)
+		}
+	}
+	s.ShopScroll(ui.ShopWheelPack, 2)
+	leave()
+	if got := view.PackScrollBase(uint32(m.hero)); got != 2 {
+		t.Fatalf("after the Shop the mission's strip starts at %d, want 2", got)
+	}
+	view.SetPackScroll(uint32(m.hero), 4)
+	f.live.shop.waiting = true
+	if !s.OpenMissionShop() || s.packBase != 4 {
+		t.Fatalf("the Shop's strip starts at %d, want the mission's 4", s.packBase)
+	}
+	leave()
+}
+
 // A structure use of a class that is not a Shop opens no page.
 func TestMissionNonShopStructureUseOpensNoPage(t *testing.T) {
 	f := missionShopFront(t, 28)

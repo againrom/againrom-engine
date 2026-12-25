@@ -155,6 +155,7 @@ type mapWorld struct {
 	crossing       map[sim.EntityID]crossingMemo
 	deathSlide     map[sim.EntityID]crossingMemo
 	hurt           map[sim.EntityID]int
+	replay         map[sim.EntityID]int // replayFalls' stamps, as hurt's
 	pendingDamage  []damageTickEvent
 	soundEntities  []ui.MapEntity
 	clock          *terrain.Ticker
@@ -524,9 +525,9 @@ type playerPage struct {
 	questTold  map[[4]uint32]bool
 	questOpen  map[[4]uint32]bool
 	questLines map[[4]uint32]string
-	// questSaid holds the kinds of quest notice posted since the notice pass
-	// questPass.
-	questSaid uint8
+	// questDue holds the kinds of quest notice marked since the notice pass
+	// questPass, which the next pass posts.
+	questDue  uint8
 	questPass uint64
 
 	// pagePending counts the local slot's Shop deal and wear commands still
@@ -1296,15 +1297,7 @@ func openMission(ms *Mission, t *mapload.Table, units *terrain.UnitSet, v *ui.Vi
 		}
 	}
 	v.SetInventorySubject(mw.invSubject)
-	// TOWN-350.
-	v.SetWeaponsHeld(func() bool {
-		id := sim.EntityID(mw.invSubject.ID)
-		if _, _, casting := mw.world.CastingSpell(id); casting {
-			return true
-		}
-		e, ok := mw.entity(id)
-		return ok && e.AttackPhase == sim.AttackCharging
-	})
+	v.SetWeaponsHeld(mw.weaponsHeld)
 	// newMapWorldWith's constructor push necessarily ran before mission state
 	// existed. Repeat the pure projection now that the guarded/player-character
 	// set is installed, including any joined actor recovered from a saved world.
@@ -2746,6 +2739,17 @@ func (mw *mapWorld) queuePackOrder(idx int, c sim.Command) {
 	mw.pending = append(mw.pending, c)
 }
 
+// weaponsHeld reports that the inventory subject strikes, shoots or casts, so
+// nothing leaves his hands or comes into them (TOWN-350).
+func (mw *mapWorld) weaponsHeld() bool {
+	id := sim.EntityID(mw.invSubject.ID)
+	if _, _, casting := mw.world.CastingSpell(id); casting {
+		return true
+	}
+	e, ok := mw.entity(id)
+	return ok && e.AttackPhase == sim.AttackCharging
+}
+
 func (mw *mapWorld) enqueueEquip(idx int) {
 	if !mw.invSubjectSet {
 		return
@@ -2794,7 +2798,7 @@ func (mw *mapWorld) enqueueEquip(idx int) {
 	if !ok {
 		return
 	}
-	if !mw.wearAllows(code) {
+	if !mw.wearAllows(code) || slot <= 2 && mw.weaponsHeld() {
 		return
 	}
 	worn, ok := mw.world.EquippedItems(id)
@@ -4625,6 +4629,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	// produced is selected at this tick's scene, following the restored World
 	// tick. It advances here and nowhere else; nothing canonical reads it.
 	mw.scene++
+	mw.replayFalls()
 	// Teleport arrivals reveal their surroundings before the same frame is
 	// pushed. Ordinary updates retain the periodic world-tick cadence.
 	mw.stampMoved()
@@ -5615,7 +5620,7 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 		}
 
 		if !e.Alive() {
-			elapsed := mw.observeDeath(e.ID)
+			elapsed := mw.fallElapsed(e.ID, c)
 			if art, frame, mirror, ok := corpseFrame(c, tier, oct, int(e.Decay), elapsed); ok {
 				draws[i].Art, draws[i].Frame, draws[i].Mirror = art, frame, mirror
 				continue
@@ -5892,6 +5897,49 @@ func (mw *mapWorld) observeDeath(id sim.EntityID) int {
 	return mw.scene - died
 }
 
+// fallReplayTicks is how long the last two frames of a fall take: two ticks
+// each.
+const fallReplayTicks = 4
+
+// replayFalls runs the last two frames of the fall again on each fallen body
+// whose health changed without a blow: a bleed for the player who owns it, a
+// heal that leaves it lying for every player (ANIM-DEATH-007, ANIM-126). A
+// body that still jolts from a blow (DIV-488) starts none.
+func (mw *mapWorld) replayFalls() {
+	for id := range mw.replay {
+		if e, ok := mw.entity(id); !ok || e.Alive() {
+			delete(mw.replay, id)
+		}
+	}
+	for _, was := range mw.heard {
+		if !was.known || was.life == ui.LifeAlive || was.hp < ui.BleedCeiling {
+			continue
+		}
+		e, ok := mw.entity(was.id)
+		if !ok || e.Alive() || e.Decay >= sim.DecayBones {
+			continue
+		}
+		bled := e.HP < was.hp && was.hp < 0 && e.Owner == mw.localSlot
+		if at, jolts := mw.hurt[was.id]; !bled && e.HP <= was.hp || jolts && mw.scene-at < len(fallenDamageJolt) {
+			continue
+		}
+		if mw.replay == nil {
+			mw.replay = make(map[sim.EntityID]int)
+		}
+		mw.replay[was.id] = mw.scene
+	}
+}
+
+// fallElapsed is how far the fall of a body of class c is played: from its
+// start, or from the last replay, which cuts a fall still running.
+func (mw *mapWorld) fallElapsed(id sim.EntityID, c *terrain.UnitClass) int {
+	elapsed := mw.observeDeath(id)
+	if at, ok := mw.replay[id]; ok && c != nil && c.Corpse != nil {
+		return 2*c.Corpse.Anim.DyingSlot - fallReplayTicks + mw.scene - at
+	}
+	return elapsed
+}
+
 // fallenDamageJolt is the three-tick sprite-only twitch requested by the owner.
 // It is authored and recorded as DIV-488: ANIM-BLOW-019 finds no second sprite,
 // flash or overlay in ROM1's take-damage client arm. Alternating two pixels is
@@ -5953,6 +6001,9 @@ func (mw *mapWorld) observeDamage(events []sim.DamageEvent, ticks ...uint64) {
 			mw.hurt = make(map[sim.EntityID]int)
 		}
 		mw.hurt[event.Target] = nextScene
+		if at, ok := mw.replay[event.Target]; ok {
+			mw.replay[event.Target] = min(at, nextScene-fallReplayTicks) // the jolt ends it
+		}
 	}
 }
 

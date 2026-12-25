@@ -52,4 +52,12 @@ func TestGroupDigitDrawsOverBoundUnit(t *testing.T) {
 	if v.groupKey(7, true, false, false); !slices.Contains(v.groups[7], 2) {
 		t.Fatalf("Ctrl+7 with a foreign unit selected left group 7 %v", v.groups[7])
 	}
+	// Alt with a click on one member selects the whole group (AI-SELECT-122).
+	v = commandViewer(t)
+	v.groups[4], v.altLatch = selection{unitBID, unitAID}, true
+	x, y := cellPoint(v, unitACol, unitARow)
+	v.command(appInput{PrimaryPressed: true, PrimaryReleased: true, CursorX: x, CursorY: y})
+	if !slices.Equal(v.sel, selection{unitBID, unitAID}) {
+		t.Fatalf("Alt with a click on a member of group 4 selected %v", v.sel)
+	}
 }

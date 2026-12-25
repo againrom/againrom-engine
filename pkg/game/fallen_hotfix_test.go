@@ -72,6 +72,8 @@ func TestPassiveCorpseDecayNeverStartsTheDamageJolt(t *testing.T) {
 		report := sim.StepReported(w, nil)
 		mw.observeDamage(report.Damages)
 		mw.scene++
+		mw.replayFalls()
+		mw.noteHeard(nil, false)
 		if len(report.Damages) != 0 || mw.damageJolt(7) != (image.Point{}) {
 			t.Fatalf("passive step %d produced damage/jolt: events=%+v jolt=%v",
 				step, report.Damages, mw.damageJolt(7))
@@ -79,6 +81,10 @@ func TestPassiveCorpseDecayNeverStartsTheDamageJolt(t *testing.T) {
 		hp := w.Entities()[0].HP
 		if hp < lastHP {
 			decayed = true
+			// A bleed plays the end of the fall again (ANIM-DEATH-007).
+			if at, ok := mw.replay[7]; step > 0 && lastHP >= -8 && (!ok || at != mw.scene) {
+				t.Fatalf("the bleed from %d to %d at scene %d left the replay at %d, %v", lastHP, hp, mw.scene, at, ok)
+			}
 		}
 		lastHP = hp
 	}

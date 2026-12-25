@@ -53,6 +53,14 @@ func (v *Viewer) marqueeSlop() int {
 	return 1
 }
 
+// marqueeBeyond reports whether (x, y) lies beyond marqueeSlop from the press
+// on either axis, which makes the gesture a box (`AI-INPUT-121`). The way the
+// pointer took does not count.
+func (v *Viewer) marqueeBeyond(x, y int) bool {
+	slop := v.marqueeSlop()
+	return intmath.Abs(x-v.pressX) > slop || intmath.Abs(y-v.pressY) > slop
+}
+
 // selection is the front-end's whole memory of which units are selected:
 // entity ids, ascending, REPLACED WHOLE by a tap or a release and by nothing
 // else.
@@ -916,13 +924,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 	}
 	// A marquee belongs to the map where its press was accepted. HUD hover
 	// must neither consume its release nor press a command while crossing it.
-	// Include the final pointer segment: a fast drag may have no held frame
-	// between its press and release.
-	marqueeMoved := v.dragMoved
-	if in.PrimaryReleased {
-		marqueeMoved += intmath.Abs(in.CursorX-v.dragX) + intmath.Abs(in.CursorY-v.dragY)
-	}
-	if v.held && v.boxing && marqueeMoved > v.marqueeSlop() &&
+	if v.held && v.boxing && v.marqueeBeyond(in.CursorX, in.CursorY) &&
 		(in.Viewer.PrimaryDown || in.PrimaryReleased) {
 		if in.PrimaryReleased {
 			var added []uint32
@@ -1008,7 +1010,9 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 	// TOWN-348, DIV-315
 	if !v.dragActive && in.PrimaryPressed && in.PrimaryDouble && v.oneSelected() {
 		if slot, ok := dollSlotAt(v.dollHover(), image.Pt(in.CursorX, in.CursorY)); ok {
-			v.invDollUnequipRequest = slot + 1
+			if !v.weaponHeld(slot) {
+				v.invDollUnequipRequest = slot + 1
+			}
 			v.paneCornerGrab = false
 			v.endDrag()
 			return nil, false
@@ -1092,7 +1096,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 
 		// THE DRAG ARM: the first move with the button held takes the item, for the
 		// pressed cell (MENU-460, TOWN-774); a weapon may refuse (TOWN-350).
-		striking := v.dragCandKind == dragFromDoll && v.dragCandIdx < 2 && v.weaponsHeld != nil && v.weaponsHeld()
+		striking := v.dragCandKind == dragFromDoll && v.weaponHeld(v.dragCandIdx)
 		if v.dragCandKind != dragNone && !v.dragActive && v.dragMoved >= itemLift && !v.candidateFixed() && !striking {
 			v.dragActive = true
 			v.dragWhole = in.ShiftHeld || in.Viewer.Shift
@@ -1347,6 +1351,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 	if in.PrimaryPressed {
 		v.held = true
 		v.pressView = image.Pt(v.cam.ViewW, v.cam.ViewH)
+		v.pressX, v.pressY = in.CursorX, in.CursorY
 		v.dragMoved = 0
 		v.dragWinPath.begin(v.winCursorX, v.winCursorY)
 	}
@@ -1377,7 +1382,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 		x:         in.CursorX, y: in.CursorY, px: v.pressX, py: v.pressY,
 	}
 	if in.PrimaryReleased {
-		if v.dragMoved <= v.marqueeSlop() {
+		if !v.marqueeBeyond(in.CursorX, in.CursorY) {
 			g.tap = v.held
 		} else {
 			g.boxed = v.held && v.boxing
@@ -1416,6 +1421,13 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 	v.sel = sel
 	if !g.shift {
 		v.noteSelected(added)
+	}
+	// Alt with a click that selected one unit selects its whole stored group,
+	// and the view stays (AI-SELECT-122, R2-ENGINE-6922).
+	if g.tap && !g.shift && v.altLatch && len(added) == 1 {
+		if n := v.groupOf(added[0]); n >= 0 {
+			v.recallGroup(n, false)
+		}
 	}
 	// A plain click that selected no unit selects the structure under it when
 	// the class allows (MISSION-065); one that missed everything clears it.

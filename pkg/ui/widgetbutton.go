@@ -189,6 +189,10 @@ func (b pushButton) ink() color.RGBA {
 // sunk reports the pressed look: the latch held with the pointer inside.
 func (b pushButton) sunk() bool { return b.Pressed && b.Inside }
 
+// keyLineWidth is the length of the line under key letter s: the glyph's own
+// advance without the letter spacing, and one pixel more (TEXT-079).
+func keyLineWidth(f *text.Font, s string) int { return f.Advance(s) - f.Spacing + 1 }
+
 // drawPushButton is the one push-button painter. It draws no art and no
 // fill: the caption with its shadow, then the two-colour bevel from lines
 // and points, raised at rest and swapped while pressed inside, where the
@@ -301,7 +305,7 @@ func drawPushButton(dst *image.RGBA, f *text.Font, b pushButton) {
 			}
 		}
 		if col := gameMenuAcceleratorColumn(b.Label); !b.Literal && col >= 0 && col < len(label) {
-			ux, uw := x+f.Advance(label[:col]), f.Advance(label[col:col+1])
+			ux, uw := x+f.Advance(label[:col]), keyLineWidth(f, label[col:col+1])
 			uy := y + f.Height()
 			for _, pass := range []struct {
 				d int

@@ -266,6 +266,18 @@ func TestMapChoiceSelectOkAndCancel(t *testing.T) {
 			if blue := playersBlue(); blue[0] != 0 || blue[1] == 0 {
 				t.Fatalf("blue player pixels on rows = %v, want the local row 1 blue alone", blue)
 			}
+			// The host's map is found in any case, and a map the joiner lacks
+			// leaves his choice, in a new list too.
+			for _, c := range []struct {
+				host, current string
+				row           int
+			}{{"none.alm", "alpha.alm", 1}, {"ALPHA.alm", "alpha.alm", 0}, {"BETA.alm", "beta.alm", 1}, {"none.alm", "none.alm", 1}} {
+				joinStub.lobby.Selected, joinStub.lobby.CurrentMap = c.host, c.current
+				a.flow.pollMapChoice()
+				if got := a.flow.loadList.Selection(); got != c.row {
+					t.Fatalf("the host's choice of %s left the joiner on row %d, want %d", c.host, got, c.row)
+				}
+			}
 			clickMapChoiceRect(t, a, testMapExtraOKRect, now)
 			if joinStub.started != "" {
 				t.Fatalf("non-host Ok started %q, want none", joinStub.started)

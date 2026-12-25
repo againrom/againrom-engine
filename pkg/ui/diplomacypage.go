@@ -131,8 +131,8 @@ const (
 const (
 	diplomacyHeaderTop = 46
 	diplomacyBarTop    = 66
-	diplomacyBarPitch  = 30
-	diplomacyBarH      = 28
+	diplomacyBarPitch  = 32 // MENU-546, R2-ENGINE-5970
+	diplomacyBarH      = 30
 	diplomacyBarLeft   = 28
 	diplomacyButtonUp  = 60 // the buttons' top above the frame body's bottom
 	diplomacyCheck     = 24

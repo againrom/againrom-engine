@@ -348,8 +348,8 @@ var editRows = map[alm.Format]*editRow{
 		},
 		sheetWords: sheetWords{head: "editor.second.unit.sheet", scaling: "editor.second.unit.scaling"},
 		// Any nonzero type-3 byte blocks a walker inside the band
-		// (R2-ENGINE-1667, R2-ENGINE-2291) and its value names the object
-		// picture (R2-ENGINE-5587).
+		// (R2-ENGINE-1667, R2-ENGINE-2291) until a bridge lies over it
+		// (R2-ENGINE-7102); its value names the object picture (R2-ENGINE-5587).
 		sceneryLabel: "editor.second.scenery", sceneryDetail: "editor.second.scenery.detail",
 		// The mode-below-4 arm reads no mode bit, and a trap casts at the
 		// entering unit alone (R2-ENGINE-1698, R2-ENGINE-1008).

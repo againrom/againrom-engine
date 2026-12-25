@@ -538,7 +538,7 @@ func paintGameMenu(dst *ebiten.Image, f *text.Font, s gameMenuSurface, rows []ga
 			// The mark's column is a byte index into the label, and so is the
 			// font's advance. A column past the label's end marks nothing.
 			if col >= 0 && col < len(label) {
-				ux, uw = tx+f.Advance(label[:col]), f.Advance(label[col:col+1])
+				ux, uw = tx+f.Advance(label[:col]), keyLineWidth(f, label[col:col+1])
 			} else {
 				uw = 0
 			}

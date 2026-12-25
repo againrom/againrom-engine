@@ -650,6 +650,8 @@ func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
 	if _, lines := v.f.live.view.Quests(); len(lines) != 1 {
 		t.Fatalf("map QUESTS panel %q after the quest failed, want its row kept, crossed and red", lines)
 	}
+	v.f.live.pageFor(v.f.live.localSlot).questPass-- // the notice comes with the next pass
+	v.f.live.view.RefreshQuests()
 	if !slices.ContainsFunc(v.f.live.view.MessageLines(), func(m ui.MessageLine) bool { return m.Text == s.in.Words.QuestFailed }) {
 		t.Fatalf("no failed notice among %v", v.f.live.view.MessageLines())
 	}
@@ -680,8 +682,8 @@ func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
 	}
 }
 
-// Quests that end alike between two notice passes give one notice, quests that
-// end otherwise one for each kind: done, failed, lost (R2-ENGINE-6945).
+// Quests that end between two notice passes are told at the second one: one
+// notice for each kind, done, failed, lost (R2-ENGINE-6945).
 func TestQuestsThatEndAlikeTogetherShareOneNotice(t *testing.T) {
 	if questNoticePass(11) == questNoticePass(12) || questNoticePass(12) != questNoticePass(27) {
 		t.Fatal("a notice pass is not the 16 ticks from phase 12")
@@ -701,10 +703,17 @@ func TestQuestsThatEndAlikeTogetherShareOneNotice(t *testing.T) {
 		}
 		return out
 	}
+	page := live.pageFor(live.localSlot)
+	page.questPass, page.questDue = questNoticePass(live.world.Tick()), 0
 	settled := []sim.InnOption{quest(1, true), quest(2, false), quest(3, false), quest(4, true)}
 	s.announceSettled(live, []sim.InnOption{quest(5, false), quest(6, false)}, nil)
 	s.announceSettled(live, nil, settled)
+	if got := told(); len(got) != 0 {
+		t.Fatalf("before the next pass %q are told, want none", got)
+	}
 	want := []string{"done", "return", "failed", "lost"}
+	page.questPass-- // the marks are of an earlier pass
+	s.announceSettled(live, nil, settled)
 	if got := told(); !slices.Equal(got, want) {
 		t.Fatalf("six quests that ended together gave %q, want %q", got, want)
 	}
@@ -713,10 +722,10 @@ func TestQuestsThatEndAlikeTogetherShareOneNotice(t *testing.T) {
 	if got := told(); !slices.Equal(got, want) {
 		t.Fatalf("a quest that failed before the next pass gave %q, want %q", got, want)
 	}
-	live.pageFor(live.localSlot).questPass-- // the last notices are of an earlier pass
+	page.questPass--
 	s.announceSettled(live, nil, append(settled, quest(8, true)))
 	if got := told(); !slices.Equal(got, append(want, "failed")) {
-		t.Fatalf("a quest that failed in a later pass gave %q", got)
+		t.Fatalf("two quests that failed before a later pass gave %q", got)
 	}
 }
 

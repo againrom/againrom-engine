@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"image"
 	"image/color"
 	"slices"
@@ -378,23 +379,43 @@ func (f *flow) syncMapChoiceIcon() {
 	mapChoiceIcons(f.loadList.Rows(), f.loadList.Selection(), f.mapChoiceWords())
 }
 
+// mapChoiceRow finds the row of the map file source, by its exact name first
+// and then without regard to case (R2-ENGINE-6112); -1 is none.
+func (f *flow) mapChoiceRow(source string) int {
+	if source == "" {
+		return -1
+	}
+	if idx := slices.IndexFunc(f.saves, func(e SaveEntry) bool { return e.Name == source }); idx >= 0 {
+		return idx
+	}
+	return slices.IndexFunc(f.saves, func(e SaveEntry) bool { return strings.EqualFold(e.Name, source) })
+}
+
+// followHostMap puts a joined player's choice on the host's map, and leaves it
+// where it is when his list has no such file (R2-ENGINE-6672).
+func (f *flow) followHostMap(source string) {
+	if idx := f.mapChoiceRow(source); idx >= 0 && f.loadList != nil {
+		f.loadList.Select(idx)
+	}
+}
+
+// refreshMapChoiceRows shows a new list with the choice on selectedSource, or
+// on the map chosen before when the list has no such file.
 func (f *flow) refreshMapChoiceRows(items []MapChoiceItem, selectedSource string) {
-	selected := 0
-	if selectedSource != "" {
-		if idx := slices.IndexFunc(items, func(it MapChoiceItem) bool { return it.Source == selectedSource }); idx >= 0 {
-			selected = idx
+	kept := ""
+	if f.loadList != nil {
+		if idx := f.loadList.Selection(); idx >= 0 && idx < len(f.saves) {
+			kept = f.saves[idx].Name
 		}
 	}
-	entries, rows := mapChoiceRowsOf(items, selected, f.mapChoiceWords())
+	entries, rows := mapChoiceRowsOf(items, 0, f.mapChoiceWords())
 	f.saves = entries
 	if f.loadList == nil {
 		f.loadList = NewPicker(rows).SetWindow(mapChoiceVisibleRows)
 	} else {
 		f.loadList.SetRows(rows)
 	}
-	if selectedSource != "" {
-		f.loadList.Select(selected)
-	}
+	f.loadList.Select(max(0, cmp.Or(f.mapChoiceRow(selectedSource)+1, f.mapChoiceRow(kept)+1)-1))
 	f.syncMapChoiceIcon()
 }
 
@@ -459,10 +480,8 @@ func (f *flow) pollMapChoice() bool {
 				}
 			}
 		}
-	} else if l.Selected != "" && f.loadList != nil {
-		if idx := slices.IndexFunc(f.saves, func(e SaveEntry) bool { return e.Name == l.Selected }); idx >= 0 {
-			f.loadList.Select(idx)
-		}
+	} else {
+		f.followHostMap(l.Selected)
 	}
 	return false
 }

@@ -78,7 +78,7 @@ func pageButtonRow(left, top, width int) [3]ui.PageButton {
 	return out
 }
 
-func secondPageButtons(top int) [3]ui.PageButton { return pageButtonRow(154, top, 96) }
+func secondPageButtons(top int) [3]ui.PageButton { return pageButtonRow(153, top, 97) }
 
 // savePageWords are the installed texts of a game's load and save pages: the
 // dialogs.txt and patch.txt rows, which both games number alike (R2-ASSET-098,
@@ -200,7 +200,7 @@ func secondSavePages(f *FrontEnd) *ui.SavePages {
 			w.caption(24, "Load Game", image.Pt(120, 112)),
 		},
 		List: secondLoadList, Rows: secondLoadRows, Ruled: true, RowHint: true,
-		Message: secondLoadMessage, Buttons: secondPageButtons(351),
+		Message: secondLoadMessage, Buttons: secondPageButtons(352),
 		OKNeedsSave: true,
 	}))
 	return &ui.SavePages{Load: load, Save: w.savePage(ui.SlotListPageProfile(), ui.SavePage{

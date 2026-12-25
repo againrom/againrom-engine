@@ -1088,6 +1088,9 @@ func TestTheWheelTurnsOnlyTheRegionItIsGiven(t *testing.T) {
 	if s.shelfBase != shopShelfCols {
 		t.Errorf("turning the strip moved the rack to %d", s.shelfBase)
 	}
+	if click(s, ui.ShopControlShelfPick, roomArmour); s.shelfBase != shopShelfCols {
+		t.Errorf("a press on the open shelf moved it to %d", s.shelfBase)
+	}
 	s.ShopScroll(ui.ShopWheelNone, 1)
 	if s.packBase != 1 || s.shelfBase != shopShelfCols {
 		t.Error("a wheel over nothing moved a grid")

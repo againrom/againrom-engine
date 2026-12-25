@@ -442,7 +442,7 @@ func TestTheSlopSeparatesATapFromADrag(t *testing.T) {
 // TestASmallMarqueeShowsItsOutlineAndIsStillAClick drives one gesture through
 // both consumers of a drag: the outline appears once the rectangle has a width
 // and a height (ANIM-388), and the release is a click up to marqueeSlop
-// (AI-INPUT-121). The travels are read off marqueeSlop.
+// on each axis (AI-INPUT-121). The travels are read off marqueeSlop.
 func TestASmallMarqueeShowsItsOutlineAndIsStillAClick(t *testing.T) {
 	slop := boxViewer(t).marqueeSlop()
 	for _, tc := range []struct {
@@ -452,8 +452,8 @@ func TestASmallMarqueeShowsItsOutlineAndIsStillAClick(t *testing.T) {
 	}{
 		{"a level drag under the threshold", slop - 1, 0, false, false},
 		{"one pixel on both axes", 1, 1, true, false},
-		{"both axes at the threshold", slop - 1, 1, true, false},
-		{"both axes beyond the threshold", slop, 1, true, true},
+		{"a diagonal with each axis at the threshold", slop, slop, true, false},
+		{"one axis beyond the threshold", slop + 1, 1, true, true},
 		{"a level drag beyond the threshold", slop + 1, 0, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

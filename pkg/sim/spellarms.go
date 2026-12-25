@@ -484,8 +484,9 @@ func bookWalkFallback(noFallback bool) (uint32, bool) { return lastBookSpellID, 
 // Blizzard runs arm 21's sampled staged program: 32 pulses three area
 // updates apart, each one cell drawn x then y as RNG(5)-2 and admitted only
 // inside 8..dimension-9 (R2-ENGINE-391, R2-ENGINE-392). Ice Missile and
-// Diamond Dust reach the blank-effect default as Fire Arrow does and run its
-// damage block alone (R2-ENGINE-024). Summon runs armSummon.
+// Diamond Dust run the damage block alone, as Fire Arrow does; only a row
+// without damage reaches the blank default (R2-ENGINE-2004). Summon runs
+// armSummon.
 func SecondGameSpellArm(id uint16) uint16 {
 	return rules.SpellArm(rules.SpellGameSecond, int(id))
 }

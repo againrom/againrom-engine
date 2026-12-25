@@ -236,16 +236,15 @@ const (
 // phase 12 (R2-ENGINE-6945).
 func questNoticePass(tick uint64) uint64 { return (tick + 4) / 16 }
 
-// announceSettled posts one notice for each kind of end the local player's
-// quests met: completed and return to the Inn, failed, or no longer to be
-// completed for an open quest that left without settling. Quests that end alike
-// between two notice passes share it (R2-ENGINE-6945). A quest the Inn has paid
-// or cleared is forgotten.
+// announceSettled marks each kind of end the local player's quests met:
+// completed and return to the Inn, failed, or no longer to be completed for an
+// open quest that left without settling. The next notice pass posts one notice
+// for each kind marked (R2-ENGINE-6945). A quest the Inn has paid or cleared is
+// forgotten.
 func (t *townScreen) announceSettled(live *mapWorld, open, settled []sim.InnOption) {
 	p, words := live.pageFor(live.localSlot), &t.in.Words
 	was, told := p.questOpen, p.questTold
 	p.questOpen, p.questTold = make(map[[4]uint32]bool), make(map[[4]uint32]bool)
-	var ended uint8
 	for _, o := range open {
 		p.questOpen[questKey(o)] = true
 		delete(was, questKey(o))
@@ -256,26 +255,27 @@ func (t *townScreen) announceSettled(live *mapWorld, open, settled []sim.InnOpti
 		switch {
 		case told[questKey(o)]:
 		case o.Failed:
-			ended |= noticeQuestFailed
+			p.questDue |= noticeQuestFailed
 		default:
-			ended |= noticeQuestDone
+			p.questDue |= noticeQuestDone
 		}
 	}
 	if len(was) != 0 {
-		ended |= noticeQuestLost
+		p.questDue |= noticeQuestLost
 	}
-	if pass := questNoticePass(live.world.Tick()); pass != p.questPass {
-		p.questPass, p.questSaid = pass, 0
+	pass := questNoticePass(live.world.Tick())
+	if pass == p.questPass {
+		return
 	}
-	fresh := ended &^ p.questSaid
-	p.questSaid |= ended
-	if fresh&noticeQuestDone != 0 {
+	due := p.questDue
+	p.questPass, p.questDue = pass, 0
+	if due&noticeQuestDone != 0 {
 		questNotice(live.view, words.QuestDone, words.QuestReturn)
 	}
-	if fresh&noticeQuestFailed != 0 {
+	if due&noticeQuestFailed != 0 {
 		questNotice(live.view, words.QuestFailed)
 	}
-	if fresh&noticeQuestLost != 0 {
+	if due&noticeQuestLost != 0 {
 		questNotice(live.view, words.QuestLost)
 	}
 }
@@ -602,8 +602,9 @@ var (
 // shop's cell (ui.ShopCellPicture) holding gold as the money cell, experience
 // as the XP row, an item as its inventory picture, each with its amount in the
 // shop's quantity corner; the Upgrade and magic rows when it is past the
-// second cell and the cell before it is gold or experience; the clicked cell
-// is the shop's selected cell and the chosen cell adds the Selected row.
+// second cell and the cell before it is gold, experience or the ally; the
+// clicked cell is the shop's selected cell and the chosen cell adds the
+// Selected row.
 func (t *townScreen) rewardCell(list []innSeat, i int, in *roomSeatInput) {
 	o := list[i].quest
 	if o.Kind != 0 {

@@ -197,6 +197,32 @@ func TestADoubleClickOnADollSlotWithoutSlopUnequips(t *testing.T) {
 	}
 }
 
+// During a strike neither a double click nor a drag takes the weapon off the
+// figure; after it the double click does (TOWN-350).
+func TestAWeaponStaysOnTheFigureDuringAStrike(t *testing.T) {
+	v, box := openDollAt(t)
+	striking := true
+	v.SetWeaponsHeld(func() bool { return striking })
+	x, y := dollMaskPoint(box, 0, 0)
+
+	dollDoubleClick(v, x, y)
+	if idx, ok := v.TakeInventoryDollUnequip(); ok {
+		t.Fatalf("a double click during a strike takes off slot %d", idx)
+	}
+	dollPress(v, x, y)
+	dollMove(v, x+3, y+3)
+	if v.dragActive {
+		t.Fatal("a drag during a strike lifts the weapon")
+	}
+	dollRelease(v, x+3, y+3)
+
+	striking = false
+	dollDoubleClick(v, x, y)
+	if idx, ok := v.TakeInventoryDollUnequip(); !ok || idx != 0 {
+		t.Fatalf("a double click after the strike = (%d,%v), want (0,true)", idx, ok)
+	}
+}
+
 // A worn item dragged and let go on the figure stays worn, by owner ruling:
 // on its own slot, on another one and beside the figure's pixels.
 // dollMaskFixture's slots are 2 pixels wide, so the test takes a larger one.

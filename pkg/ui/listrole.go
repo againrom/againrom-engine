@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"fmt"
 	"image"
 	"path/filepath"
@@ -354,16 +355,8 @@ func (f *flow) openNetMapChoice(character string, g NetGame) {
 	}))
 	// The host starts on the first row (R2-ENGINE-5857) and the joined player
 	// follows the host's.
-	selected := l.Selected
-	if l.Host {
-		selected = ""
-	} else if selected == "" {
-		selected = l.CurrentMap
-	}
-	if selected != "" && f.loadList != nil {
-		if idx := slices.IndexFunc(f.saves, func(e SaveEntry) bool { return e.Name == selected }); idx >= 0 {
-			f.loadList.Select(idx)
-		}
+	if !l.Host {
+		f.followHostMap(cmp.Or(l.Selected, l.CurrentMap))
 	}
 	f.pollMapChoice()
 }

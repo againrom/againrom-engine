@@ -166,6 +166,9 @@ func (f *flow) endingRows() ([]string, int) {
 	for i, row := range f.ending.Hall {
 		rows[i] = row.Name
 	}
+	if f.hallHasArtButton() {
+		return rows, max(10, len(rows)) // one page of every record (R2-ENGINE-6060)
+	}
 	return rows, 10
 }
 
@@ -188,7 +191,7 @@ type hallOK int
 // hallHasArtButton reports the hall layout whose only control is the art's
 // own button.
 func (f *flow) hallHasArtButton() bool {
-	return f.endingPage == 2 && len(f.ending.Hall) <= 10 && f.ending.HallBackground != nil
+	return f.endingPage == 2 && f.ending.HallBackground != nil
 }
 
 func (f *flow) endingButtonRect(index int) image.Rectangle {
@@ -304,7 +307,7 @@ func (a *App) endingPaint() *savePaint {
 	if f.endingPage == 2 {
 		x, y, pitch, width = 145, 145, 24, 342
 	}
-	for i := 0; i < count && top+i < len(rows); i++ {
+	for i := 0; i < count && top+i < len(rows) && y+i*pitch < frame.H; i++ {
 		if f.endingPage == 2 {
 			row := f.ending.Hall[top+i]
 			// The places and inks are R2-ENGINE-6060's; a name is not cut.
@@ -331,7 +334,7 @@ func (a *App) endingPaint() *savePaint {
 	}
 	focus := f.endingPress.focused(f.endingWindow())
 	for i, name := range f.endingButtons() {
-		if f.endingPage == 2 && len(f.ending.Hall) <= 10 && f.ending.HallBackground != nil {
+		if f.hallHasArtButton() {
 			continue
 		}
 		r := f.endingButtonRect(i)

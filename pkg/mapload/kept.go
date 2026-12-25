@@ -66,7 +66,7 @@ type KeptActor struct {
 	KillValue     int32
 	KillValueHeld bool
 	// HandedOver is the second game's mark of a unit a script or the Inn
-	// gave; nothing clears it (R2-ENGINE-6289).
+	// gave; no store was found that clears it (R2-ENGINE-6289).
 	HandedOver bool
 	// Command is the second game's command block the mission left, of which
 	// the Order holds the action alone (R2-ENGINE-6253); nil for none.

@@ -1012,18 +1012,20 @@ func (t *shopController) shopClickShelfCell(i int, whole bool, at ...int) ui.Tow
 	return t.shopFromShelf(t.shelfBase+i, whole, at...)
 }
 
-// chooseRoomShelf makes one of the four room rectangles the shown shelf and
-// returns the grid to its first row (SHOP-SCREEN-034); a rack that is not
-// stocked cannot be chosen.
+// chooseRoomShelf makes one of the four room rectangles the shown shelf. The
+// grid starts at its first row, but the shelf that is open keeps its place
+// (SHOP-SCREEN-034, R2-ENGINE-6080). A rack that is not stocked cannot be
+// chosen.
 func (t *shopController) chooseRoomShelf(i int) ui.TownAction {
 	if i < 0 || i >= len(t.rack()) || !t.rack()[i].stocked {
 		return ui.TownAction{}
 	}
 	if i != t.shopChosen {
 		t.play("rack-changed")
+		t.shelfBase = 0
 	}
 	t.keeper(shopKeeperRack, i)
-	t.shopChosen, t.shelfBase = i, 0
+	t.shopChosen = i
 	t.shopShelf = t.rack()[i].shelf
 	if t.shop.chose != nil {
 		t.shop.chose(i)

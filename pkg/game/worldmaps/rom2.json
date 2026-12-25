@@ -93,7 +93,7 @@
     {"who": "other", "art": "flagonmap", "at": [-5, -37], "cite": ["R2-ENGINE-430"]}
   ],
   "cycle": {"markers": "flag1", "party": "flag"},
-  "sounds": {"route": ["point1.wav", "point2.wav"], "cite": ["R2-ENGINE-463"]},
+  "sounds": {"route": ["point1.wav", "point2.wav"], "route-short": 17, "cite": ["R2-ENGINE-463", "R2-ENGINE-5162"]},
   "cursor": "select",
   "text": {
     "source": "main/text/globalmap.txt",

@@ -245,6 +245,14 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In the main menu a held mouse button that crosses the grey Load Game now presses nothing more until you let go. Before, the next button it met was pressed.
 - [BASE] Network game: how far from the start your party is spread now depends on your own units alone. Before, the units of all players counted, so in a full game you began farther from the start.
 - [BASE] Network game: every hero, also one who joins a running map, now starts on the start cell itself if it is free, and beside it if not. Before, only the first player's hero did, and the others were always thrown aside.
+- [BASE] The pack strip keeps its place when a unit goes into a Shop on the map and comes back, as in the original. Before, the strip of the Shop started at the first item, and the mission forgot the place of the Shop.
+- [BASE] A press on the shelf of the Shop that is already open keeps its place, as in the original. Before, the shelf went back to its first row.
+- [BASE] A fallen fighter of yours who bleeds jerks at each loss of health, as in the original: the end of his fall plays again. Before, he lay still and only groaned.
+- [BASE] A move of the pointer inside one icon of the spell book with both mouse buttons held drops the chosen spell, as in the original. Before, the pointer had to reach another icon.
+- [BASE] The Hall of Fame shows every record on its page, and its close button works however many there are. Before, a list longer than ten got pages and other buttons.
+- [BASE] While a unit strikes, shoots or casts, a double click no longer takes his weapon or shield off the figure or puts another one on, as in the original. Before, an archer could lose his bow in the middle of a shot.
+- [BASE] With nobody selected, Alt and a click on a unit that carries a group number select its whole group, as in the original. The view stays where it is.
+- [BASE] A click on the map with a hand that slips a little aside is a click now, as in the original, so your order is not lost. Before, a short slanting slip was taken for a selection box.
 
 ### For map makers and modders
 

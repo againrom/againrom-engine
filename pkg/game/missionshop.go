@@ -324,6 +324,7 @@ func (t *townScreen) OpenMissionShop() bool {
 	// A Shop shows the player's own hero first, whoever came in (TOWN-827); an
 	// Inn's one member is his who did.
 	t.shopMember = 0
+	v.readPackPlaces()
 	if sv := t.squareView(); sv != nil {
 		sv.EnterRoom(room)
 	}
@@ -478,6 +479,7 @@ func (t *townScreen) dropMissionShop() {
 		return
 	}
 	v.live.shop.open = false
+	v.keepPackPlaces()
 	if p := v.live.pageFor(v.owner); p != nil {
 		p.shop.open = false
 		if p.visit == v {

@@ -495,6 +495,13 @@ func packMaxScroll(n, cols int) int {
 // SetWeaponsHeld sets the weapon lift refusal (TOWN-350).
 func (v *Viewer) SetWeaponsHeld(held func() bool) { v.weaponsHeld = held }
 
+// weaponHeld reports that the worn item of slot, from 0, may not leave the
+// figure now: a weapon or a shield during a strike, shot or cast (TOWN-350,
+// R2-ENGINE-5671).
+func (v *Viewer) weaponHeld(slot int) bool {
+	return slot < 2 && v.weaponsHeld != nil && v.weaponsHeld()
+}
+
 // SetInventorySubject hands the viewer the one character the inventory can
 // currently show, replacing whatever it held before.
 //
@@ -850,6 +857,19 @@ func (v *Viewer) PackScrollBase(id uint32) uint16 {
 		return uint16(s)
 	}
 	return 0
+}
+
+// SetPackScroll gives unit id's strip the first cell that another page showed;
+// the unit has one place for both (INV-026, R2-ENGINE-6080).
+func (v *Viewer) SetPackScroll(id uint32, place int) {
+	if v.invHasSubject && v.invSubject.ID == id {
+		v.packScroll = place
+		return
+	}
+	if v.packScrolls == nil {
+		v.packScrolls = make(map[uint32]int)
+	}
+	v.packScrolls[id] = place
 }
 
 // ScrollPack moves the mission grid by one element per end-strip press and

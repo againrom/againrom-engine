@@ -87,8 +87,13 @@ type WorldMapCycle struct {
 // Cards is silent cards.
 type WorldMapSounds struct {
 	Route []string `json:"route"`
-	Cards []string `json:"cards"`
-	Cite  []string `json:"cite"`
+	// RouteShort counts the points at the route's end that ask for no sound.
+	// The last point is one in both games. The first tests the reveal before
+	// its paint (TOWN-815); the second tests its counter, 8 ahead, after the
+	// paint has added 8, so it has 16 more (R2-ENGINE-463, R2-ENGINE-5162).
+	RouteShort int      `json:"route-short"`
+	Cards      []string `json:"cards"`
+	Cite       []string `json:"cite"`
 }
 
 // WorldMapPagePolicy supplies the host conditions, record sources and actions
@@ -310,8 +315,8 @@ func decodeWorldMap(data []byte) (*WorldMapDescription, error) {
 	if !art(d.Cycle.Markers) || !art(d.Cycle.Party) {
 		return fail("cycle names no art entry")
 	}
-	if d.Sounds != nil && len(d.Sounds.Route) != 2 {
-		return fail("sounds need exactly two route sounds")
+	if d.Sounds != nil && (len(d.Sounds.Route) != 2 || d.Sounds.RouteShort < 0) {
+		return fail("sounds need exactly two route sounds and no negative route-short")
 	}
 	if d.Sounds != nil && len(d.Sounds.Cards) != 0 && len(d.Sounds.Cards) != 2 {
 		return fail("sounds need two card sounds or none")

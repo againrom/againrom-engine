@@ -3,7 +3,6 @@ package ui
 import (
 	"image"
 	"image/color"
-	"slices"
 
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/render/text"
@@ -211,10 +210,8 @@ func (v *Viewer) unitFlagPlacements() []numeralPlacement {
 
 // groupDigit is the lowest group that holds unit id, "" for none.
 func (v *Viewer) groupDigit(id uint32) string {
-	for n := range v.groups {
-		if slices.Contains(v.groups[n], id) {
-			return string(rune('0' + n))
-		}
+	if n := v.groupOf(id); n >= 0 {
+		return string(rune('0' + n))
 	}
 	return ""
 }

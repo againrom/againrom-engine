@@ -214,7 +214,8 @@ func shopReturnStack(order, table *mapload.Table) shopstock.Stack[ShopItem, stru
 }
 
 // shopGuaranteedBooks is items with one book of each eligible spell the
-// random picks missed, taking no draw (owner policy, DIV-1025).
+// random picks missed, taking no draw (DIV-1025). The original puts one of
+// each in before its picks, so only the count differs (SHOP-468).
 func shopGuaranteedBooks(items, books []ShopItem, game rules.SpellGame) []ShopItem {
 	for _, book := range books {
 		spell, _ := book.Instance().BookSpell(game)

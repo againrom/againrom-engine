@@ -47,8 +47,8 @@ func init() {
 			fields:      structureFields(secondStructureFieldsBase, secondStructureExtFields),
 			removeParts: secondRemoveParts,
 			extBit:      alm.SecondObjectExtBit,
-			// The Building arm copies a zero word 0x0c to +0x42; what a
-			// nonzero word leaves is not stated (R2-ENGINE-1802, R2-ENGINE-2285).
+			// The Building arm copies a zero word 0x0c to +0x42; a nonzero
+			// one leaves the row's parameter 3 there (R2-ENGINE-2656).
 			freshWord: 0,
 		},
 		KindLoot: {name: "sack", typeID: alm.TypeLoot, count: alm.MetaLootCount, x: alm.LootX, y: alm.LootY, create: true,
@@ -89,8 +89,9 @@ func init() {
 	}
 	// The type-1 word's bit 0x2000 and the height plane are read by the game;
 	// a type-3 value names a row of the object registry and any nonzero one
-	// closes the cell (R2-ENGINE-5587, R2-ENGINE-2291), so the object brush
-	// paints any class the host lists or clears. A nonzero type-3 byte stores 5
+	// closes the cell until a bridge lies over it (R2-ENGINE-5587,
+	// R2-ENGINE-2291, R2-ENGINE-7102), so the object brush paints any class the
+	// host lists or clears. A nonzero type-3 byte stores 5
 	// over the bit's 1 (R2-ENGINE-1340), so the passability stroke clears it
 	// to leave the cell closed to move kind 1 alone or open (R2-ENGINE-1805).
 	// The bridge brush paints and erases what the game reads as kind 0x21, a

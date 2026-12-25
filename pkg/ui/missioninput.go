@@ -455,12 +455,34 @@ func (v *Viewer) groupKey(n int, ctrl, alt, shift bool) {
 		return
 	}
 
+	recalled := v.recallGroup(n, shift)
+	if alt && len(recalled) != 0 {
+		// The member mean, in world coordinates, which is what message 0x406
+		// carries the camera to.
+		var sx, sy float64
+		for _, e := range recalled {
+			cx, cy := v.cellWorldCentre(e.Cell)
+			sx, sy = sx+cx, sy+cy
+		}
+		n := float64(len(recalled))
+		v.cam.CenterOn(sx/n, sy/n)
+	}
+}
+
+// groupOf is the lowest group that holds the unit, or -1.
+func (v *Viewer) groupOf(id uint32) int {
+	return slices.IndexFunc(v.groups[:], func(g selection) bool { return slices.Contains(g, id) })
+}
+
+// recallGroup selects the members of group n on the map, beside the selection
+// when add is set, and returns them. An empty group changes nothing.
+func (v *Viewer) recallGroup(n int, add bool) []MapEntity {
 	recalled := presentSelected(v.groups[n], v.entities)
 	if len(recalled) == 0 {
-		return
+		return nil
 	}
 	next := make(selection, 0, len(recalled)+len(v.sel))
-	if shift {
+	if add {
 		next = append(next, v.sel...)
 	} else {
 		v.loadedStructures = nil
@@ -472,16 +494,5 @@ func (v *Viewer) groupKey(n int, ctrl, alt, shift bool) {
 	}
 	slices.Sort(next)
 	v.sel = keepOwnedSelection(next, v.entities, v.localOwner)
-
-	if alt {
-		// The member mean, in world coordinates, which is what message 0x406
-		// carries the camera to.
-		var sx, sy float64
-		for _, e := range recalled {
-			cx, cy := v.cellWorldCentre(e.Cell)
-			sx, sy = sx+cx, sy+cy
-		}
-		n := float64(len(recalled))
-		v.cam.CenterOn(sx/n, sy/n)
-	}
+	return recalled
 }
