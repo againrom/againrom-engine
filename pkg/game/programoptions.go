@@ -13,8 +13,11 @@ import (
 type sessionLabels struct {
 	// retreat is the program's retreat setting: what Ctrl+W cycles from and a
 	// second-game mission LOAD puts in force. Another LOAD never applies it.
-	retreat   int
-	formation heldSetting
+	retreat int
+	// retreatLoaded: a town LOAD gave the retreat setting, which the next map
+	// entry sends in place of the profile's (R2-ENGINE-1402, SAV-1485).
+	retreatLoaded bool
+	formation     heldSetting
 }
 
 // heldSetting is a three-way setting plus one; 0 holds none.
@@ -91,7 +94,7 @@ type townLabel struct {
 var townLabels = [...]townLabel{
 	{"/GameOptions/Formation", func(l *sessionLabels, v int) { l.formation = holdSetting(v) },
 		func(l *sessionLabels) int { return l.formation.setting() }},
-	{"/GameOptions/Wimpy", func(l *sessionLabels, v int) { l.retreat = normalizedWimpy(int32(v)) },
+	{"/GameOptions/Wimpy", func(l *sessionLabels, v int) { l.retreat, l.retreatLoaded = normalizedWimpy(int32(v)), true },
 		func(l *sessionLabels) int { return l.retreat }},
 }
 

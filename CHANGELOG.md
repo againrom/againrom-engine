@@ -57,6 +57,12 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] An escort offer that nobody has taken no longer hides that unit from other visitors and other inns.
 - [ROM2] Hired mercenaries with the Retreat setting no longer back off early; they only flee when badly wounded, as in the original.
 - [BASE] Two potions or scrolls of one name with different effects now stay in separate stacks, so no effect is lost.
+- [BASE] A town save now brings its retreat setting into the next mission. Before, the last one you had chosen took over.
+- [ROM2] A network hero keeps his keys F4 to F12 in his character file and has them again at the next entry.
+- [ROM2] The fourth shelf of the druids' shop is open on multiplayer maps.
+- [ROM1] On a multiplayer map the host now reads "Your character is saved", at entry and when his hero dies, as the joined player does.
+- [ROM1] The card of a ghost you raised now shows no more than you have learned by killing such creatures.
+- [ROM1] The cheats `#summon hero` with an unknown name and `#summon Hero_...` now bring a hero with nothing worn.
 
 ### For map makers and modders
 

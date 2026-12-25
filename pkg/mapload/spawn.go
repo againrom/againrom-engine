@@ -66,6 +66,8 @@ type Table struct {
 	// heroMode builds every person as a hero: his class is the hero band's by
 	// his sex and mana, not his row's type (UNIT-741).
 	heroMode bool
+	// rowless: that hero has no Humans row; he is bound to row 0.
+	rowless bool
 	// heroFemale is the sex a summoned template name gives that hero in place
 	// of his row's; nil keeps the row's.
 	heroFemale *bool
@@ -525,7 +527,7 @@ type UnitKeys interface {
 	innRoles(u alm.Unit) uint32
 	cheatPlacement(name string, t, local *Table, placement alm.Unit) (int, alm.Unit, error)
 	// heroNames are the names a summoned template name beginning with Hero
-	// gives; nil where the game's own are not known.
+	// gives; nil where a game has no such names.
 	heroNames() *heroNameLists
 	// humanPlacement is the placement that resolves the Humans row with
 	// server id id.
@@ -594,7 +596,7 @@ func (t *Table) ClassPlacementFields() bool {
 var (
 	// ClassUnitKeys select a definition by the placement's class and
 	// secondary keys, its npc flag and its definition id.
-	ClassUnitKeys UnitKeys = classKeys{placementRow{classFields: true}, creatureKeyField}
+	ClassUnitKeys UnitKeys = classKeys{placementRow{classFields: true, names: &firstGameHeroNames}, creatureKeyField}
 	// ServerUnitKeys select a creature or, under the person flag, a human by
 	// the placement's server id.
 	ServerUnitKeys UnitKeys = serverKeys{placementRow{firstRow: 12, rewardMark: true, innRoleMask: 7, humanByServerID: true, names: &secondGameHeroNames}, creatureRowField}

@@ -277,9 +277,9 @@ func (mw *mapWorld) cardKnowledge(e sim.Entity) int {
 		return 15
 	}
 	// The show-map word opens every card in both games (UNIT-591,
-	// R2-ENGINE-1269); the second game's card is full for an owner who shares
-	// his sight too (R2-ENGINE-5500).
-	if mw.cheats.showMap || mw.world.RevealsOwner(mw.localSlot, e.Owner) {
+	// R2-ENGINE-1269). An owner who shares his sight shows a full card too
+	// (R2-ENGINE-5500), but for the own creatures the first game grades.
+	if mw.cheats.showMap || !mw.world.OwnGraded(mw.localSlot, e) && mw.world.RevealsOwner(mw.localSlot, e.Owner) {
 		return sim.KnowledgeFull
 	}
 	return mw.world.KnowledgeLevelFor(mw.localSlot, e)

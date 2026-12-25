@@ -44,15 +44,13 @@ const relationLen = firstWidth * firstWidth
 var relationWidths = [...]uint32{scriptprofile.FirstPlayers, scriptprofile.SecondPlayers}
 
 // relationHostile is bit 0: "the row's slot treats the column's slot as an
-// enemy". It is THE ONLY BIT any rule in this build reads.
+// enemy". Bit 1 (allied) and, in the second game, bits 3 and 4 (shared
+// sight) are read too; bit 2 is carried.
 //
-// The others are carried and never interpreted. Bit 1 locks the pair against
-// being turned hostile by combat — it is the one thing that stops a blow,
-// since turnHostile declines to set bit 0 wherever bit 1 is already set — and
-// bit 2 is read by the engine's own mask and used by no shipped map; bit 2
-// alone still belongs to a writer this story does not implement, and masking
-// it away here would make two matrices the byte form distinguishes into one
-// world.
+// Bit 1 locks the pair against being turned hostile by combat: turnHostile
+// declines to set bit 0 wherever it is set.
+// Bit 2 alone belongs to a writer this build has not: masking it away would
+// make two matrices the byte form distinguishes into one world.
 const relationHostile = 1 << 0
 
 // relationLocked is bit 1: the pair is allied and stays that way, against

@@ -120,6 +120,10 @@ type gameFiles struct {
 	// slot, and his colour follows it (R2-ENGINE-5673); the first game's
 	// follows the slot (PAL-SHADE-013).
 	numberedPlayers bool
+	// savedToEveryone: every player, the host too, reads that his character is
+	// saved at his entry and at his hero's death; else a joined one, at the
+	// death alone (MENU-564).
+	savedToEveryone bool
 	// characters is the game's row of the character store.
 	characters characterStoreRow
 	// missionSelectedStarts are the indexes of the mission's start units a
@@ -258,6 +262,7 @@ var firstGameFiles = gameFiles{
 	boundedSaveView:      true,
 	multiplayerMaps:      MultiplayerMapRule{},
 	numberedPlayers:      false,
+	savedToEveryone:      true,
 	characters:           firstCharacterFiles,
 	table:                databin.ROM1Layout,
 	mapFormat:            alm.FirstFormat,
@@ -436,6 +441,7 @@ var secondGameFiles = gameFiles{
 	refusedText:          func(l locale.Locale) string { return l.SecondRefusedText },
 	cardHints:            true,
 	numberedPlayers:      true,
+	savedToEveryone:      false,
 	// The starting rows' server ids give key 21 (R2-ENGINE-072).
 	humanSpeakers: true,
 	heroSpeaker:   21,

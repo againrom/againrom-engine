@@ -358,3 +358,30 @@ func TestCheatActorBuildsUnderAnInstalledCostTable(t *testing.T) {
 		t.Fatal("a map without terrain built installed planes")
 	}
 }
+
+func TestSummonedHeroWithoutARowOrUnderAHeroName(t *testing.T) {
+	table := cheatActorTable()
+	rows := table.Humans.(ghostResistanceCollection)
+	table.Humans = append(rows, ghostResistanceEntry{name: "Man_Named",
+		params: cheatActorParams(26, map[int]int32{0: 30, 16: 7, 17: 2, 18: 0, 24: 100}), strings: []string{"Common Iron Blade"}})
+	if _, _, _, err := CheatActor("Nobody", false, table, DifficultyNormal); err == nil {
+		t.Fatal("a name with no row built a person without the word hero")
+	}
+	for _, tc := range []struct {
+		name   string
+		hero   bool
+		female bool
+		row    uint16
+	}{{"Nobody", true, true, 0}, {"Hero_Named", false, false, uint16(len(rows))}} {
+		e, _, worn, err := CheatActor(tc.name, tc.hero, table, DifficultyNormal)
+		if err != nil {
+			t.Fatal(tc.name, err)
+		}
+		if !e.Humanoid || e.TypeID != sim.HeroTypeID(false, tc.female) || e.SourceBinding.TokenRow != tc.row || worn[0].Code != 0 {
+			t.Fatalf("%s: type %d row %d worn %+v", tc.name, e.TypeID, e.SourceBinding.TokenRow, worn[0])
+		}
+		if _, ok := SummonedHero(tc.name, table); !ok {
+			t.Fatal(tc.name, "no roster member")
+		}
+	}
+}

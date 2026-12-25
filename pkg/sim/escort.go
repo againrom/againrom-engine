@@ -293,7 +293,7 @@ func (w *World) idledPick(i int) bool {
 // occupants of its remembered attacker cell, which this scan ages by one
 // (AI-983, R2-ENGINE-2190). It adds the cell's units; it never walks there.
 // The candidates stand in the order of the on-map actor list, whose later one
-// takes an equal place (AI-1490, AI-ACQUIRE-002; DIV-7434 for the second game).
+// takes an equal place (AI-1490, AI-ACQUIRE-002; R2-ENGINE-7491 for the second game).
 // An invisible unit is dropped before the choice unless a groupmate detects it
 // (AI-553, AI-1177).
 func (w *World) actorCandidates(i int) ([]int, []int) {

@@ -256,9 +256,9 @@ func (w *World) KnowledgeLevel(e Entity) int { return w.KnowledgeLevelFor(SelfSl
 
 // KnowledgeLevelFor is the card level player holds for e: full for a human
 // player's units, otherwise half the kills of a creature's look, and zero for
-// every other unit (UNIT-146, DIV-4990).
+// every other unit (UNIT-146, DIV-4990). OwnGraded units are the exception.
 func (w *World) KnowledgeLevelFor(player uint32, e Entity) int {
-	if w.HumanOwner(e.Owner) {
+	if w.HumanOwner(e.Owner) && !w.OwnGraded(player, e) {
 		return KnowledgeFull
 	}
 	u, ok := diaryBodies[w.game.diary].graded(w, e)
@@ -278,6 +278,18 @@ func (w *World) KnowledgeLevelFor(player uint32, e Entity) int {
 		kills += int(diaryCount(w.savedDiaries[at], int(row)))
 	}
 	return min(kills>>1, KnowledgeFull)
+}
+
+// OwnGraded reports that e is player's own creature whose card his Diary
+// grades as it does a stranger's: the first game's rule for a type its table
+// covers (UNIT-591).
+func (w *World) OwnGraded(player uint32, e Entity) bool {
+	body := diaryBodies[w.game.diary]
+	if e.Owner != player || !body.gradesOwn {
+		return false
+	}
+	_, ok := body.graded(w, e)
+	return ok
 }
 
 func (w *World) knowledgeLevelOf(id EntityID) int {
@@ -336,11 +348,14 @@ type diaryRuleBody struct {
 	graded func(w *World, e Entity) (DiaryUnit, bool)
 	counts func(victim Entity, u DiaryUnit, row int) bool
 	takes  func(e Entity) bool
+	// gradesOwn: a player's own graded creature shows his Diary's level.
+	gradesOwn bool
 }
 
 // diaryBodies holds the body each diaryRule runs.
 var diaryBodies = [...]diaryRuleBody{
 	diaryWindowed: {
+		gradesOwn: true,
 		graded: func(w *World, e Entity) (DiaryUnit, bool) {
 			if e.TypeID < diaryFirstCreatureTID || e.TypeID > diaryLastCreatureTID {
 				return DiaryUnit{}, false

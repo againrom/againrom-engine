@@ -130,19 +130,51 @@ func parseSecondTail(b []byte) (*SecondTail, error) {
 		out.Locations = append(out.Locations, l)
 	}
 	out.Current = r.Dword("")
-	for i := range out.Buffers {
-		buf := SecondBuffer{A: r.Word(""), B: r.Word("")}
-		size := r.Dword("")
-		if r.Err == nil && uint64(size) > uint64(len(b)) {
-			return nil, fmt.Errorf("sav: second-game buffer %d declares %d bytes", i, size)
-		}
-		buf.Data = append([]byte(nil), r.Bytes(int(size), "")...)
-		out.Buffers[i] = buf
+	var err error
+	if out.Buffers, err = readSecondCells(&r); err != nil {
+		return nil, err
 	}
 	if r.Err != nil {
 		return nil, r.Err
 	}
 	return out, nil
+}
+
+// readSecondCells reads the nine client buffers at r.
+func readSecondCells(r *bytecursor.Cursor) (cells [9]SecondBuffer, err error) {
+	for i := range cells {
+		buf := SecondBuffer{A: r.Word(""), B: r.Word("")}
+		size := r.Dword("")
+		if r.Err == nil && uint64(size) > uint64(len(r.B)) {
+			return cells, fmt.Errorf("sav: second-game buffer %d declares %d bytes", i, size)
+		}
+		buf.Data = append([]byte(nil), r.Bytes(int(size), "")...)
+		cells[i] = buf
+	}
+	return cells, r.Err
+}
+
+// SecondCells reads the nine client buffers of b in their stored form, the
+// form of a character file's section C too (R2-SESSION-515). False when b
+// does not hold nine.
+func SecondCells(b []byte) ([9]SecondBuffer, bool) {
+	r := bytecursor.Cursor{B: b, Fail: secondTailOverrun}
+	cells, err := readSecondCells(&r)
+	if err != nil {
+		return [9]SecondBuffer{}, false
+	}
+	return cells, true
+}
+
+// AppendSecondCells appends the nine client buffers in their stored form.
+func AppendSecondCells(out []byte, cells [9]SecondBuffer) []byte {
+	le := binary.LittleEndian
+	for _, b := range cells {
+		out = le.AppendUint16(le.AppendUint16(out, b.A), b.B)
+		out = le.AppendUint32(out, uint32(len(b.Data)))
+		out = append(out, b.Data...)
+	}
+	return out
 }
 
 // secondTailSize is the bytes serializeSecondTail writes for t, bounded
@@ -189,11 +221,7 @@ func serializeSecondTail(t *SecondTail) ([]byte, error) {
 		out = append(out, l.Raw[:]...)
 	}
 	out = le.AppendUint32(out, t.Current)
-	for _, b := range t.Buffers {
-		out = le.AppendUint16(le.AppendUint16(out, b.A), b.B)
-		out = le.AppendUint32(out, uint32(len(b.Data)))
-		out = append(out, b.Data...)
-	}
+	out = AppendSecondCells(out, t.Buffers)
 	if uint64(len(out)) != n {
 		return nil, fmt.Errorf("sav: second-game tail wrote %d of %d bytes", len(out), n)
 	}

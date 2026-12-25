@@ -185,6 +185,9 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 				p.labels.retreat = v
 			}
 		},
+		held: func(p *PersistenceContext) (int, bool) {
+			return p.labels.retreat, p.labels.retreatLoaded
+		},
 		queue: queuedParameter(sim.PlayerParameterRetreat),
 		captions: gameOptionCaptions{label: "Retreat Mode", choices: []string{"Never", "Low Health", "Medium Health"},
 			lines: []int{63, 65, 66, 67}}},
@@ -431,6 +434,7 @@ func (mw *mapWorld) applyGameOption(o ui.GameOption, value int) {
 }
 
 // entryOptions are the options a map entry starts from: the profile's, with
+// the retreat setting of a loaded town file and
 // the formation the program holds, whoever set it (R2-ENGINE-3092).
 func (p *PersistenceContext) entryOptions() (values ui.GameOptionValues, present [len(gameOptionKeys)]bool, err error) {
 	if values, present, err = p.Options.gameOptions(); err != nil {

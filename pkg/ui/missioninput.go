@@ -84,6 +84,8 @@ const (
 
 // missionModeCursor is the armed-mode table (`AI-PANEL-053`): the cursor an
 // armed mode puts up, which is then the cursor a click is dispatched by.
+//
+// modeDefend is armed by armDefend, by D and by the panel's cell.
 func missionModeCursor(mode uint8) (string, bool) {
 	switch mode {
 	case modeAttack:

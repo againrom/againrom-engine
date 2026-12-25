@@ -67,6 +67,10 @@ type storedCharacter struct {
 	// block, nil keeps it.
 	grades []sim.SavedDiaryEntry
 	kills  func(block []byte) []byte
+	// cells is a second-game file's section C, the keys F4..F12; keys, when
+	// set, are what a session's write puts there (R2-SESSION-515).
+	cells []byte
+	keys  *ui.ShortcutSlots
 }
 
 // maxStoredStat bounds a statistic read from a file to the byte the
@@ -166,6 +170,7 @@ func secondStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 	s.filePoints = int32(c.E.Player[2])
 	s.spells = c.E.Spells & storedSpells
 	s.grades = killGradeEntries(c.Kills, f.Table)
+	s.cells = c.Hotkeys
 	for i, xp := range c.E.SkillXP {
 		if xp > math.MaxInt32 {
 			return storedCharacter{}, fmt.Errorf("skill %d experience %d is out of range", i+1, xp)
@@ -244,6 +249,8 @@ type mapSession struct {
 	bank   bool
 	// mark is what the last step left of the values written at once.
 	mark writeMark
+	// tellsEveryone: the game's savedToEveryone (gameFiles).
+	tellsEveryone bool
 	// heroLabels: each human player's hero carries its name label.
 	heroLabels bool
 	// numbered: a player's colour follows his number (playerNumbers).
@@ -315,6 +322,7 @@ func (f *FrontEnd) newMapSession(file sessionFile, source string) (*mapSession, 
 	s.write = func(ms *Mission) string { return f.tellUnstored(f.writeSession(s, ms)) }
 	s.bank = townBookOf(f.Base().Profile).hasBank()
 	s.heroLabels, s.numbered = files.sessionHeroLabels, files.numberedPlayers
+	s.tellsEveryone = files.savedToEveryone
 	s.rules = f.Archives.sessionRules(files.sessionConfig).each
 	return s, nil
 }
@@ -408,6 +416,9 @@ func (f *FrontEnd) sessionOpener(s *mapSession) (ui.MapOpener, error) {
 	}
 	return func() (*ui.Viewer, ui.MapTick, ui.MapOrder, ui.MapCadence, ui.MapAffect, ui.MapAdvance, ui.MapAttack, ui.MapGrab, ui.MapStance, ui.MapMarch, error) {
 		v, tick, order, cad, aff, adv, atk, grab, stance, march, err := open()
+		if err == nil {
+			f.bindCharacterKeys(s)
+		}
 		if err == nil && s.net != nil {
 			// A network session plays its turns over the transport.
 			s.net.finishMap = s.finish
@@ -415,6 +426,9 @@ func (f *FrontEnd) sessionOpener(s *mapSession) (ui.MapOpener, error) {
 		}
 		if err == nil && s.net != nil {
 			s.writeLeaver(f.live)
+		}
+		if err == nil && s.tellsEveryone && f.live != nil {
+			f.live.postSaved()
 		}
 		if err != nil {
 			s.releaseLock()
@@ -538,10 +552,11 @@ func heroStands(ms *Mission, slot uint32) bool {
 
 // fell writes the character at the hero's death, after his things went into the
 // sack and before the return penalty (R2-ENGINE-1868, R2-ENGINE-5559). A
-// joined player reads that he is saved (MENU-564).
+// joined player reads that he is saved, and in the first game every player
+// does (MENU-564).
 func (s *mapSession) fell(mw *mapWorld) {
 	if s.write != nil && mw != nil && mw.mission != nil && mw.mission.state != nil {
-		if line := s.writeOnMap(mw); line == "" && s.net != nil && !s.net.host {
+		if line := s.writeOnMap(mw); line == "" && (s.tellsEveryone || s.net != nil && !s.net.host) {
 			mw.postSaved()
 		}
 	}
@@ -614,6 +629,10 @@ func (f *FrontEnd) writeSession(s *mapSession, ms *Mission) string {
 		return raisedKillGrades(c.grades, block, f.Table)
 	}
 	gains.items, gains.hero = partyItems(party[0], f.Table), &party[0]
+	if f.campaign().shortcutCells && f.live != nil {
+		keys := f.quickSpells
+		gains.keys = &keys
+	}
 	// Every character write sets the time of the last write first, and a write
 	// that fails leaves it set (R2-ENGINE-2171).
 	s.wrote, s.wroteAt = true, s.file.store.now()

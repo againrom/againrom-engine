@@ -166,9 +166,12 @@ var townConditions = map[string]func(t *townScreen) bool{
 	"shelf-1":    bankCondition(func(c *secondCampaign) bool { return c.shop.category == 1 }),
 	"shelf-2":    bankCondition(func(c *secondCampaign) bool { return c.shop.category == 2 }),
 	"shelf-3":    bankCondition(func(c *secondCampaign) bool { return c.shop.category == 3 }),
-	// bank-770-set is the druid shop's fourth-category gate, Scenario query
-	// 0x302 (R2-ENGINE-259).
-	"bank-770-set": bankCondition(func(c *secondCampaign) bool { return c.bank[770] != 0 }),
+	// bank-770-set is the druid shop's fourth-category gate: Scenario query 0x302
+	// in the campaign, open on a session map's visit (R2-ENGINE-259).
+	"bank-770-set": func(t *townScreen) bool {
+		c := t.state()
+		return c != nil && (c.bank[770] != 0 || t.visit != nil && t.visit.live.mission.session())
+	},
 }
 
 // sceneValues answers the values a town description names, under either

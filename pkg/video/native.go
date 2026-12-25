@@ -54,7 +54,7 @@ func InspectNativeInput(f *os.File) (NativeInput, error) {
 	if err := v.Validate(); err != nil {
 		return NativeInput{}, err
 	}
-	// VIDEO-047 proves only block-aligned basic extents. Refuse other sizes.
+	// VIDEO-047 leaves other output extents Unknown: only block-aligned sizes are taken.
 	if v.Width%4 != 0 || v.Height%4 != 0 {
 		return NativeInput{}, fmt.Errorf("video: unsupported non-block-aligned extent")
 	}

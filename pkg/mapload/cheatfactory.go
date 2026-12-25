@@ -110,6 +110,9 @@ func CheatActor(name string, hero bool, t *Table, diff Difficulty) (sim.Entity, 
 	if e.Book.State == sim.BookLegacy && !e.Book.WirePresent(e.KnownSpells) {
 		e.Book.State = sim.BookAbsent
 	}
+	if local.rowless {
+		e.SourceBinding.TokenRow = 0
+	}
 	e.NativeClass = sim.NativeClass{}
 	e.NativeTraining = sim.NativeTraining{}
 	if member, ok := SummonedHero(name, t); local.heroMode && e.Humanoid && ok && e.SourceBinding.Class != 0 {
@@ -122,7 +125,15 @@ func CheatActor(name string, hero bool, t *Table, diff Difficulty) (sim.Entity, 
 
 // heroNameLists are the names of the women and the men a template name
 // beginning with Hero makes, by the number it ends in.
-type heroNameLists struct{ female, male []string }
+type heroNameLists struct {
+	female, male []string
+	// rowSex: the Humans row's sex stands, whatever the name's suffix says.
+	rowSex bool
+}
+
+// firstGameHeroNames: the first game's name tables are not carried, and its
+// row states the sex (UNIT-313, HERO-163).
+var firstGameHeroNames = heroNameLists{rowSex: true}
 
 // secondGameHeroNames are the second game's (R2-ENGINE-6323).
 var secondGameHeroNames = heroNameLists{
@@ -135,6 +146,7 @@ var secondGameHeroNames = heroNameLists{
 type HeroPerson struct {
 	Row, Name string
 	Female    bool
+	RowSex    bool
 }
 
 // HeroPersonOf reads Hero_<row>.<letter><number>: the letter f and the lack of
@@ -147,7 +159,7 @@ func HeroPersonOf(name string, t *Table) (HeroPerson, bool) {
 	if names == nil || !hero {
 		return HeroPerson{}, false
 	}
-	p := HeroPerson{Row: row, Name: "Unknown", Female: !point || strings.HasPrefix(end, "f")}
+	p := HeroPerson{Row: row, Name: "Unknown", Female: !point || strings.HasPrefix(end, "f"), RowSex: names.rowSex}
 	if point {
 		list := names.male
 		if p.Female {
@@ -160,18 +172,44 @@ func HeroPersonOf(name string, t *Table) (HeroPerson, bool) {
 	return p, true
 }
 
+// bareRows is a Humans collection whose rows wear nothing: the rows a first-game
+// name beginning with Hero builds (UNIT-313).
+type bareRows struct{ data.Collection }
+
+func (bareRows) EntryStrings(int) []string { return nil }
+
+// rowlessHero is the collection of a hero built under the typed name when no
+// row is named row: a woman unless the typed suffix says otherwise (HERO-163).
+func rowlessHero(typed, row string) data.Collection {
+	_, suffix, point := strings.Cut(typed, ".")
+	female := !point || strings.HasPrefix(suffix, "f")
+	return data.RowlessHuman(row, sim.HeroTypeID(false, female), female)
+}
+
 // SummonedHero is the roster member of the Humans row name built as a player
 // character; the caller keys it to the actor it creates. He is a mage when his
-// row gives him mana, whatever its type (UNIT-741).
+// row gives him mana, whatever its type (UNIT-741). A name no row holds is the
+// rowless hero in the first game.
 func SummonedHero(name string, t *Table) (PartyMember, bool) {
 	if t == nil || t.Humans == nil {
 		return PartyMember{}, false
 	}
+	typed := name
 	person, named := HeroPersonOf(name, t)
 	if named {
 		name = person.Row
 	}
 	row := data.FindHumanByName(t.Humans, name)
+	if names := t.unitKeys().heroNames(); names != nil && names.rowSex {
+		local := *t
+		if named {
+			local.Humans = bareRows{t.Humans}
+		}
+		if row == data.NotFound {
+			local.Humans, row = rowlessHero(typed, name), 1
+		}
+		t = &local
+	}
 	if row == data.NotFound {
 		return PartyMember{}, false
 	}
@@ -186,7 +224,10 @@ func SummonedHero(name string, t *Table) (PartyMember, bool) {
 	p.Mage = p.Profile.ManaColumn
 	female := dir.Female()
 	if named {
-		p.Name, female = person.Name, person.Female
+		p.Name = person.Name
+		if !person.RowSex {
+			female = person.Female
+		}
 	}
 	p.FigureDir = string(data.FigureDirFor(p.Mage, female))
 	return p, true
@@ -219,7 +260,9 @@ func declareSpellCreatures(w *sim.World, t *Table, diff Difficulty) {
 
 // cheatPlacement keys a placement to the creature row named name by its class
 // and face, else to the human row named name as a composed npc. local sees
-// only that row.
+// only that row. A name beginning with Hero builds its row as a hero with
+// nothing worn (UNIT-313); a hero no row names is the constructor's defaults
+// with nothing worn (HERO-163, UNIT-741).
 func (classKeys) cheatPlacement(name string, t, local *Table, placement alm.Unit) (int, alm.Unit, error) {
 	row := data.FindByName(t.Units, name)
 	if row != data.NotFound {
@@ -238,9 +281,17 @@ func (classKeys) cheatPlacement(name string, t, local *Table, placement alm.Unit
 		}
 	}
 	if row == data.NotFound {
+		typed := name
+		if person, ok := HeroPersonOf(name, t); ok {
+			name = person.Row
+			local.heroMode, local.Humans = true, bareRows{t.Humans}
+		}
 		row = data.FindHumanByName(t.Humans, name)
 		if row == data.NotFound {
-			return row, placement, fmt.Errorf("actor name is unknown")
+			if !local.heroMode {
+				return row, placement, fmt.Errorf("actor name is unknown")
+			}
+			local.Humans, row, local.rowless = rowlessHero(typed, name), 1, true
 		}
 		local.NPC = nil
 		local.composedNPC = map[int32]int{1: row}

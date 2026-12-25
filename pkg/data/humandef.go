@@ -17,6 +17,12 @@ import "fmt"
 // that the bound reaches 25.
 const lastHumanSlot = 25
 
+// The slots of a Humans row's type and sex cells.
+const (
+	humanTypeSlot   = 16
+	humanGenderSlot = 18
+)
+
 // MinHumanRow is the shortest Humans parameter row NewHumanDef accepts. It is
 // EXPORTED so a caller building a synthetic row derives its width instead of
 // writing one down: the bound has moved twice, and the second time a literal 24
@@ -113,6 +119,43 @@ type HumanDef struct {
 func HumanDefaults() HumanDef {
 	d, _ := NewHumanDef("", sentinelRowValues(lastHumanSlot+1))
 	return d
+}
+
+// rowless is the one-entry Humans collection of a name no row holds.
+type rowless struct {
+	name   string
+	params []int32
+}
+
+func (r rowless) Len() int { return 2 }
+
+func (r rowless) EntryName(i int) string {
+	if i != 1 {
+		return ""
+	}
+	return r.name
+}
+
+func (r rowless) EntryParams(i int) []int32 {
+	if i != 1 {
+		return nil
+	}
+	return r.params
+}
+
+func (r rowless) EntryStrings(int) []string { return nil }
+
+// RowlessHuman is what a hero built under a name with no row reads, at index
+// 1: the type and sex the constructor stores, every other value its default,
+// and no equipment (HERO-163, UNIT-741).
+func RowlessHuman(name string, typeID int32, female bool) Collection {
+	params := sentinelRowValues(lastHumanSlot + 1)
+	params[humanTypeSlot] = typeID
+	params[humanGenderSlot] = 0
+	if female {
+		params[humanGenderSlot] = genderFemale
+	}
+	return rowless{name, params}
 }
 
 // NewHumanDef builds a definition from one Humans row: the constructor's

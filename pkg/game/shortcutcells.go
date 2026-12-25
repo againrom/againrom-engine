@@ -90,6 +90,47 @@ func itemCell(item sim.ItemInstance, t *mapload.Table) (sav.SecondBuffer, bool) 
 	return sav.SecondBuffer{A: cellItem, B: item.Code, Data: stream}, len(stream) <= math.MaxUint8
 }
 
+// characterKeys are the bindings of a character file's section C over pack.
+func characterKeys(section []byte, pack []sim.ItemInstance, codec *cellCodec) (keys ui.ShortcutSlots) {
+	cells, _ := sav.SecondCells(section)
+	for slot, c := range cells {
+		if read, ok := codec.binding(c, pack); ok && !slices.Contains(keys[:], read) {
+			keys[slot] = read
+		}
+	}
+	return keys
+}
+
+// characterCells is section C with keys. A bound key writes its cell; an
+// unbound one keeps a cell no other key holds, so an item the pack lacks now
+// stays on its key. A section of another form is kept.
+func characterCells(section []byte, keys ui.ShortcutSlots, pack []sim.ItemInstance, codec *cellCodec) []byte {
+	cells, ok := sav.SecondCells(section)
+	if !ok && len(section) != 0 {
+		return section
+	}
+	for slot, bound := range keys {
+		if bound != (ui.Shortcut{}) {
+			cells[slot], _ = codec.cell(bound, pack)
+		} else if read, held := codec.binding(cells[slot], pack); held && slices.Contains(keys[:], read) {
+			cells[slot] = sav.SecondBuffer{}
+		}
+	}
+	return sav.AppendSecondCells(nil, cells)
+}
+
+// bindCharacterKeys gives a session map the keys of its character's file
+// (R2-SESSION-515); the game without cells keeps the program's.
+func (f *FrontEnd) bindCharacterKeys(s *mapSession) {
+	if !f.campaign().shortcutCells || len(s.party) == 0 {
+		return
+	}
+	f.quickSpells = characterKeys(s.character.cells, mapload.MemberCarriedItems(s.party[0], f.Table), cellCodecOf(f.Table))
+	if f.live != nil && f.live.mission != nil {
+		f.live.mission.entryQuickSpells = f.quickSpells
+	}
+}
+
 // shortcutPack is the second game's hero's pack, which its item bindings
 // name: the live world's on a map, else the campaign's.
 func (s *CampaignSession) shortcutPack(onMap bool, t *mapload.Table) []sim.ItemInstance {

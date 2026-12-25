@@ -556,8 +556,8 @@ var secondFormHolders = []savedFormHolder{
 	// R2-ENGINE-319, R2-ENGINE-320: the experience block opens with the main
 	// skill.
 	{class: "Human", field: "H1CC", site: holderFirstWord, value: secondMainSkillHeld},
-	// R2-ENGINE-320: template load alone writes a Human's +0x1c; every
-	// party Human of the originals' town files holds his row's value.
+	// R2-ENGINE-320: template load writes a Human's +0x1c, and every party
+	// Human of the originals' town files holds his row's value.
 	{class: "Human", field: "T1C", site: holderValue, value: secondRowExperienceHeld},
 	// R2-ENGINE-5227: a creature's template stores his +0x1c.
 	{class: "Unit", field: "T1C", site: holderValue, value: secondUnitExperience},
@@ -866,7 +866,8 @@ func secondUnitExperience(h *formHolding, i int) (uint32, bool) {
 
 // secondRowExperience is a Human's +0x1c: trunc(0.01 x the experience of his
 // Humans row's school skills), which template load writes before the chosen
-// skill and nothing rewrites (R2-ENGINE-320, R2-SESSION-144). A row's -1
+// skill; an item use computes it anew, a skill gain or equip leaves it
+// (R2-ENGINE-320, R2-ENGINE-4957, R2-ENGINE-2258). A row's -1
 // keeps the constructor's 0.
 func secondRowExperience(t *mapload.Table, row uint32) (uint32, bool) {
 	if t == nil || t.Humans == nil || row == 0 || int(row) >= t.Humans.Len() {

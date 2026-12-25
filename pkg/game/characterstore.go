@@ -88,7 +88,7 @@ type characterFile struct {
 }
 
 // newestFirst orders files by last write time, newest first, then by file
-// name. The original orders by CompareFileTime, newest first.
+// name, as the original orders them by CompareFileTime (R2-ENGINE-2634).
 func newestFirst(a, b characterFile) int {
 	if c := b.Time.Compare(a.Time); c != 0 {
 		return c
@@ -198,7 +198,7 @@ func clanNumber(typed string) (string, *uint8) {
 // secondCharacterRecord is the .a2c file's E statistics, counts, money, spells and
 // skill experience over the loaded document; with items, D and F are the worn and
 // carried records and A +0x2f is the server's 4; every other section and
-// field is kept, but B takes the session's kill grades and E +8 the points of
+// field is kept, but C takes the session's keys, B takes the session's kill grades and E +8 the points of
 // a session that keeps a score (R2-SESSION-416, R2-SESSION-517,
 // R2-SESSION-671). A new file is A
 // with the identity pair, the name, the start unit row of the chosen sex and
@@ -253,6 +253,9 @@ func secondCharacterRecord(f *FrontEnd, c storedCharacter, at int) ([]byte, erro
 		}
 		if c.hero != nil {
 			file.E.Spells = c.spells & storedSpells
+		}
+		if c.keys != nil && c.hero != nil {
+			file.Hotkeys = characterCells(file.Hotkeys, *c.keys, mapload.MemberCarriedItems(*c.hero, f.Table), cellCodecOf(f.Table))
 		}
 		for i := range file.E.SkillXP {
 			xp := c.skillXP[data.SkillBlade+int32(i)]

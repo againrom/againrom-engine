@@ -87,8 +87,8 @@ type Profile struct {
 	// records; nil for the first game, whose records the engine writes.
 	form *documentForm
 	// playerFormation is the raw Player member holding the formation block
-	// (PlayerTail); empty where no claim places one. R2-SESSION-020 leaves
-	// the second game's 2,560 and 36 Player bytes unnamed.
+	// (PlayerTail); empty for the second game, whose formation is in its 36
+	// preference bytes (R2-SESSION-150; PlayerPreferenceName).
 	playerFormation string
 	// creatureSpells is where a Unit record holds its class spell slots.
 	creatureSpells creatureSpellWindow
