@@ -3096,6 +3096,12 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 						a.flow.dragShop(held, dest)
 						a.clicks.cancelPair()
 						a.syncViewerLayout()
+					} else if origin.Kind == ShopControlDoll && shopStripAt(shopView, p) {
+						// An arrow and a rest between the cells give a worn
+						// thing to the end of the pack (TOWN-774).
+						a.flow.dragShop(held, ShopControl{Kind: ShopControlPackCell, Index: -1})
+						a.clicks.cancelPair()
+						a.syncViewerLayout()
 					} else if origin.Kind != ShopControlDoll && shopPaneTakesItemAt(shopView, p) {
 						// The whole pane takes the item, its corners and statistics card
 						// too (TOWN-348). ShopDrag reads the doll's Kind alone.

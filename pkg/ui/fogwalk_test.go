@@ -87,6 +87,7 @@ var fogWalkTable = map[string]struct {
 	"issuePlayerRetreat":     {fogWalkNotADraw, "checks the owned selection and queues immediate Retreat; draws no map pixels"},
 	"ArmItemCast":            {fogWalkNotADraw, "validates the owned selected actor; emits no map pixels"},
 	"pressBookScroll":        {fogWalkNotADraw, "arms or clears a carried scroll cast from the book's selected units; it emits no map pixels, and releaseItemCast dispatches through the fog-gated hoverMask"},
+	"scrollDropped":          {fogWalkNotADraw, "asks whether a chosen scroll's owner is still selected; emits no map pixels"},
 	"releaseItemCast":        {fogWalkNotADraw, "dispatches a target from the fog-gated hoverMask; emits no map pixels"},
 	"selectionSummary": {fogWalkNotADraw,
 		"this build's `view+0x144` (story 1034): a flags word derived from the SELECTION -- units the player already holds and can already see. It emits no map pixel and reports nothing about an unselected entity, so there is no unit in the fog for it to reveal"},

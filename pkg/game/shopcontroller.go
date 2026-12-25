@@ -257,6 +257,17 @@ func (t *shopController) packDropStack(i int) int {
 	return last
 }
 
+// packWornPlace is the place a worn thing released over strip cell i takes:
+// before the stack shown there, or the end of the stacks over the money, an
+// empty cell or no cell, i below 0 (TOWN-774).
+func (t *shopController) packWornPlace(i int) int {
+	end := len(t.shopPackStacks())
+	if k := t.packStack(i); i >= 0 && k >= 0 && k < end {
+		return k
+	}
+	return end
+}
+
 // packCell is the strip cell that shows stack k of the pack's list, the
 // inverse of packStack.
 func (t *shopController) packCell(k int) int {

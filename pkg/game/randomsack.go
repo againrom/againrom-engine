@@ -27,8 +27,12 @@ func firstRandomItems(t *mapload.Table) sim.DeathItemDraw {
 	}
 }
 
+// firstSackArmour is the first armour row a random sack draws; the ring and
+// the amulet stand before it (ITEM-468).
+const firstSackArmour = 3
+
 // firstSackPick draws one item of a class: a potion of the first MagicItems
-// rows, or a piece of equipment without the staffs, which have no spell here.
+// rows, or a piece of equipment without the staffs, the ring and the amulet.
 func firstSackPick(t *mapload.Table, class shopstock.SackClass, intn func(int) int) func() (sim.ItemInstance, int32) {
 	made := func(code data.ItemCode) (sim.ItemInstance, int32) {
 		item := mapload.MakeItem(code, t)
@@ -53,7 +57,9 @@ func firstSackPick(t *mapload.Table, class shopstock.SackClass, intn func(int) i
 		shopstock.SackShield: {t.Shields, data.ShieldShopClass},
 	}[class]
 	pool := slices.DeleteFunc(data.ShopPool(maskTable(from.rows), from.class, t.Shapes, t.Materials, math.MaxInt32),
-		func(c data.ShopCandidate) bool { return c.ForcedCast })
+		func(c data.ShopCandidate) bool {
+			return c.ForcedCast || class == shopstock.SackArmour && c.Row < firstSackArmour
+		})
 	if len(pool) == 0 {
 		return nil
 	}

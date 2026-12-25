@@ -302,13 +302,15 @@ type sessionSackRule struct {
 	// startLeast is the least a fresh map gets, else half the limit; zero lays
 	// none at the start.
 	startLeast int
+	// leastPrice is the lowest price of a random item.
+	leastPrice int32
 }
 
 var (
-	// ITEM-423, ITEM-SPAWN-027
+	// ITEM-423, ITEM-468, ITEM-SPAWN-027
 	firstGameSessionSacks = sessionSackRule{perArea: 400, chance: 2, startLeast: 10}
 	// R2-ENGINE-4446
-	secondGameSessionSacks = sessionSackRule{perWidth: 2, chance: 1, culls: true}
+	secondGameSessionSacks = sessionSackRule{perWidth: 2, chance: 1, culls: true, leastPrice: 10}
 )
 
 func (r sessionSackRule) limit(b Bounds) int {
@@ -479,13 +481,13 @@ func (w *World) LaySessionSacks() {
 	}
 }
 
-// randomSack lays one sack of 0..3 items in [10, 500], or of 100..500 gold when
+// randomSack lays one sack of 0..3 items of at most 500, or of 100..500 gold when
 // none came. A cell that takes no sack loses it (R2-ENGINE-4446, ITEM-423).
 func (w *World) randomSack() {
 	count := int(w.uniform(3))
 	var items []ItemInstance
 	for k := 0; k < count && w.deathItems != nil; k++ {
-		for _, it := range w.deathItems(DeathItemRoll{Min: 10, Max: 500, Sack: true}, func() int { return int(w.rng.raw()) }) {
+		for _, it := range w.deathItems(DeathItemRoll{Min: w.game.sessionSacks.leastPrice, Max: 500, Sack: true}, func() int { return int(w.rng.raw()) }) {
 			if !it.Empty() {
 				items = append(items, it.Clone())
 			}

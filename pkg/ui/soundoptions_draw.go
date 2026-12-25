@@ -75,7 +75,7 @@ func soundOptionsPage(f *flow) settingsPage {
 	}
 	g := soundOptionsDialog
 	return settingsPage{dialog: g, titleSpan: g.W(), title: f.soundOptions.Words.Title,
-		rect: soundOptionRect, control: (*App).soundOptionsControl, extras: (*App).soundOptionsExtras,
+		rect: soundOptionRect, control: (*App).soundOptionsControl, extras: (*App).soundOptionsExtras, enterOK: !f.pages.menu.EnterUsesFocus,
 		notice: image.Rect(g.Min.X+40, g.Min.Y+44, g.Max.X-40, g.Min.Y+80)}
 }
 

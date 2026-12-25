@@ -80,6 +80,14 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] On the save and load pages, a button held since a press beside the list now chooses the row you move onto.
 - [BASE] An item of a mod may now weigh up to 1000000 and hold up to 1000000 of magic, and it keeps both, with its bearer's speed, after a save and a load. Before, the limit was 30000.
 - [ROM1] A unit killed in the middle of a step now blocks both cells of that step until its body is gone, as in the original, also after a save and a load. Before, others could walk through one of them at once.
+- [ROM1] Enter in Game Settings and Sound Settings now presses OK whatever box or slider you clicked last; Space and a click switch a box. Before, Enter switched the box.
+- [ROM1] The sliders of the settings windows no longer click; the effects and speech sliders play their sample when you let them go.
+- [ROM1] A scroll you chose stays chosen when you call a group with its owner by a digit or by E. Before, the choice was lost.
+- [ROM1] The pointer over the open pack and spell book no longer turns into the arrow of the screen edge.
+- [ROM1] You now hear blows, hits and cries of a fight you do not see, quieter with distance, in a game alone too. Before, only a network game had them.
+- [ROM1] The cheat #summon now takes a number before the word hero too, and still makes one hero.
+- [BASE] A worn thing dragged onto the pack in the shop now lands before the item you point at, joins equal things, or goes to the end before the gold.
+- [ROM1] The random sacks of a network map no longer hold rings and amulets, and may hold things cheaper than 10.
 
 ### For map makers and modders
 

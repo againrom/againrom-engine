@@ -491,13 +491,14 @@ func (t *shopController) shopUse(item sim.ItemInstance, stack int, take func() (
 	return "worn", t.wearOver(t.goods(), slot, stack, take)
 }
 
-// shopUnequipDoll moves the item worn in the one-based slot into the pack.
-func (t *shopController) shopUnequipDoll(slot int) ui.TownAction {
+// shopUnequipDoll moves the item worn in the one-based slot into the pack,
+// before the stack at names, else at the strip's first shown place.
+func (t *shopController) shopUnequipDoll(slot int, at ...int) ui.TownAction {
 	if !t.shopWears(slot) {
 		return ui.TownAction{}
 	}
 	return t.goods().act(func(n *shopController) (ui.TownAction, error) {
-		_, err := n.shopTakeOff(slot, true)
+		_, err := n.shopTakeOff(slot, true, at...)
 		return ui.TownInfo("off, into the pack"), err
 	})
 }
@@ -525,10 +526,10 @@ func (t *shopController) shopWears(slot int) bool {
 	return ok && !item.Empty()
 }
 
-// shopTakeOff takes the shown member's item off slot, into the pack at the
-// strip's first shown place or out of the party. The pack keeps its insert
-// index (UNIT-346, R2-ENGINE-405).
-func (t *shopController) shopTakeOff(slot int, toPack bool) (ShopItem, error) {
+// shopTakeOff takes the shown member's item off slot, out of the party or into
+// the pack at the place at, else at the strip's first shown one. The pack keeps
+// its insert index (UNIT-346, R2-ENGINE-405).
+func (t *shopController) shopTakeOff(slot int, toPack bool, at ...int) (ShopItem, error) {
 	if !toPack {
 		return t.takeOffOver(t.goods(), slot, false)
 	}
@@ -536,8 +537,11 @@ func (t *shopController) shopTakeOff(slot int, toPack bool) (ShopItem, error) {
 	if owner == nil {
 		return ShopItem{}, shopRefusal("no pack")
 	}
-	kept := owner.PackAt()
-	owner.StorePackAt(sim.PackIndexOf(uint32(max(t.packBase, 0))))
+	kept, place := owner.PackAt(), t.packBase
+	if len(at) != 0 {
+		place = at[0]
+	}
+	owner.StorePackAt(sim.PackIndexOf(uint32(max(place, 0))))
 	item, err := t.takeOffOver(t.goods(), slot, true)
 	t.shopPackOwner().StorePackAt(kept)
 	return item, err

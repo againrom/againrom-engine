@@ -443,7 +443,7 @@ func (t *shopController) shopDrag(from, to ui.ShopControl, at ...int) ui.TownAct
 		// Shelf stamp: the release returns it (SHOP-098).
 		return ui.TownAction{}
 	case from.Kind == ui.ShopControlDoll && to.Kind == ui.ShopControlPackCell:
-		return t.shopUnequipDoll(from.Index + 1)
+		return t.shopUnequipDoll(from.Index+1, t.packWornPlace(to.Index))
 	case from.Kind == ui.ShopControlDoll && (to.Kind == ui.ShopControlShelfCell || to.Kind == ui.ShopControlTableCell):
 		return t.shopUnequipToTable(from.Index+1, at...)
 	case from.Kind == ui.ShopControlPackCell && (to.Kind == ui.ShopControlTableCell || to.Kind == ui.ShopControlShelfCell):

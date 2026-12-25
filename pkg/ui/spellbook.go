@@ -583,7 +583,11 @@ func drawOriginalQuickSpellMark(dst *image.RGBA, font *text.Font, cell image.Rec
 func (v *Viewer) SetSpellbook(owner uint32, entries []SpellEntry) {
 	if !v.spellbookHeld || owner != v.spellbookOwner {
 		v.selectedSpell = 0
-		v.clearArmedCast()
+		if v.scrollOutlasts() {
+			v.clearSpellCast()
+		} else {
+			v.clearArmedCast()
+		}
 	}
 	v.spellbookHeld = true
 	v.spellbookOwner, v.spellbook = owner, entries

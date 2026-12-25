@@ -69,20 +69,19 @@ func (a runtimeMissionAudio) wireEffects(mw *mapWorld, v *ui.Viewer) {
 	v.HearThroughFog(mw.fogSounds()...)
 }
 
-// fogSounds are the sources of a fight heard from out of sight: in a network
-// game of the first game the swing, the blow and the cries (SESSION-425); in
-// the second the swing alone, and not in a network game, whose server withholds
-// the units a player does not see (R2-ENGINE-6024).
+// fogSounds are the sources of a fight heard from out of sight: in the first
+// game the swing, the blow and the cries, alone and in a network game
+// (SESSION-425); in the second the swing alone, and not in a network game,
+// whose server withholds the units a player does not see (R2-ENGINE-6024).
 func (mw *mapWorld) fogSounds() []string {
 	if mw.world == nil {
 		return nil
 	}
-	second, network := mw.world.SpellGame() == rules.SpellGameSecond, mw.lockstep != nil
-	switch {
-	case second && !network:
-		return []string{"unit-swing"}
-	case !second && network:
+	switch second := mw.world.SpellGame() == rules.SpellGameSecond; {
+	case !second:
 		return []string{"unit-swing", "unit-strike", "unit-hurt", "unit-death"}
+	case mw.lockstep == nil:
+		return []string{"unit-swing"}
 	}
 	return nil
 }

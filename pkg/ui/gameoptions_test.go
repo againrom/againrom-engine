@@ -224,6 +224,29 @@ func TestGameOptionsSpeedSliderIsStagedAndStepsLevels(t *testing.T) {
 	}
 }
 
+// TestEnterPressesOKInTheFirstGamesOptions: Enter over a focused check box
+// writes the options and closes the page; in the second game it switches the
+// tick (MENU-748).
+func TestEnterPressesOKInTheFirstGamesOptions(t *testing.T) {
+	for _, second := range []bool{false, true} {
+		values := GameOptionValues{}
+		var log []optionWrite
+		a := optionsApp(t, &values, &log, nil)
+		a.flow.pages.menu.EnterUsesFocus = second
+		clickRect(t, a, gameOptionRect(gameMenuHealth))
+		if err := a.HeadlessKey("enter"); err != nil {
+			t.Fatal(err)
+		}
+		if second {
+			if len(log) != 0 || a.flow.optionValues()[GameOptionHealth] != 0 {
+				t.Fatal("second game: Enter did not switch the tick back", log)
+			}
+		} else if values[GameOptionHealth] != 1 || a.flow.viewer.menuUp {
+			t.Fatal("first game: Enter did not press OK", values, log)
+		}
+	}
+}
+
 // TestGameOptionTableBuildsThePageKeysAndCommit is the one option table: the
 // profile keys of the existing options are unchanged, the page lists the
 // options in the table's focus order with each rectangle its row's, and the

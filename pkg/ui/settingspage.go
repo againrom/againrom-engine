@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"slices"
 
 	"againrom/pkg/render/frame"
 )
@@ -22,6 +23,8 @@ type settingsPage struct {
 	scroll func(a *App) (scrollOwner, bool)
 	// notice is where the page's message wraps, two lines at most.
 	notice image.Rectangle
+	// enterOK: Enter presses OK unless a push button has the focus.
+	enterOK bool
 }
 
 // at is a menu row's control: a push button with the row's words at the row's
@@ -282,6 +285,9 @@ func (a *App) settingsKey(p settingsPage, in appInput) bool {
 	}
 	if in.Enter || in.Panels && c.kind == settingsCheck {
 		// Focused Space toggles a checkbox (MENU-124).
+		if ok := slices.IndexFunc(rows, func(r gameMenuRow) bool { return r.Action == gameMenuPageReturn }); in.Enter && p.enterOK && c.kind != settingsPush && ok >= 0 {
+			f.menuList.Select(ok)
+		}
 		a.chooseGameMenu()
 		a.syncViewerLayout()
 		return true
@@ -371,7 +377,9 @@ func (a *App) settingsPointer(p settingsPage, in appInput) {
 				a.settingsRadioAt(c, pt)
 			case settingsSlider:
 				h.row = i + 1
-				window.ask(i)
+				if f.pages.menu.SliderClicks {
+					window.ask(i)
+				}
 			case settingsPush:
 				f.menuList.Select(i)
 				f.menuPress.press(window, in, i, true)
@@ -389,7 +397,7 @@ func (a *App) settingsPointer(p settingsPage, in appInput) {
 	}
 	if held := h.row - 1; held >= 0 && held < len(controls) && controls[held].kind == settingsSlider {
 		c := controls[held]
-		was := h.slider.active()
+		was, sounds := h.slider.active(), h.slider.drag || f.pages.menu.SliderClicks
 		if pos, set := h.slider.step(a.settingsSlider(c, held), pt, inFrame, in); set {
 			h.value = c.set(pos)
 		}
@@ -397,7 +405,7 @@ func (a *App) settingsPointer(p settingsPage, in appInput) {
 			h.row = 0
 			if c.focusing && inFrame {
 				f.menuList.Select(held)
-				if c.released != nil {
+				if c.released != nil && sounds {
 					c.released()
 				}
 			}
@@ -422,9 +430,8 @@ func (a *App) settingsPointer(p settingsPage, in appInput) {
 }
 
 // settingsWindow is a settings page's controls in the order Tab walks them: a
-// caption and a hidden row take no focus. A slider clicks at its press as a
-// button does; no claim names another sound for it (MENU-149). A group clicks
-// when its row changes.
+// caption and a hidden row take no focus. A slider clicks at its press where
+// GameMenuProfile.SliderClicks says so. A group clicks when its row changes.
 func (a *App) settingsWindow(p settingsPage) windowSpec {
 	s := windowSpec{Sound: a.controlClick}
 	for i, row := range a.flow.menuRows() {

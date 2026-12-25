@@ -66,6 +66,9 @@ type PointerKeys struct {
 	// AttackOverEdge keeps the attack pointer in the scroll band; off, the edge
 	// arrow is shown (AI-CURSOR-190).
 	AttackOverEdge bool
+	// EdgeOverPanels shows the edge arrow over the open pack and book too; off,
+	// the pointer over them is the ordinary one (AI-CURSOR-230).
+	EdgeOverPanels bool
 }
 
 // AmbientDelay is the wait after a bird or crow: Base ms plus a raw draw of

@@ -70,8 +70,8 @@ type chatCommandRow struct {
 	// foldGold compares the create argument with the gold word ignoring case;
 	// fold compares the row's own text so (MENU-112, R2-ENGINE-6114).
 	foldGold, fold bool
-	// countFirst reads a summon count before the hero token.
-	countFirst bool
+	// heroAlone: the word hero makes the summon count 1 (UNIT-282).
+	heroAlone bool
 
 	// modifiers are the #modify arms, tested in order after the target word.
 	modifiers []chatModifierRow
@@ -318,17 +318,12 @@ func (mw *mapWorld) otherNamed(name string) uint32 {
 
 func (mw *mapWorld) chatSummon(row chatCommandRow, arg string, hero sim.Entity) bool {
 	asHero := false
-	count := uint32(1)
-	g := mw.chatGame()
-	if row.countFirst {
-		count, arg = cheatCount(arg)
-		if strings.HasPrefix(arg, "hero ") {
-			asHero, arg = true, g.after(arg, len("hero "))
+	count, arg := cheatCount(arg)
+	if strings.HasPrefix(arg, "hero ") {
+		asHero, arg = true, mw.chatGame().after(arg, len("hero "))
+		if row.heroAlone {
+			count = 1
 		}
-	} else if strings.HasPrefix(arg, "hero ") {
-		asHero, arg = true, g.after(arg, len("hero "))
-	} else {
-		count, arg = cheatCount(arg)
 	}
 	if count > 4096 {
 		return false

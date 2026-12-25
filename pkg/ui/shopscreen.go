@@ -658,6 +658,14 @@ func shopGridControlAt(v ShopScreenView, p image.Point) (ShopControl, bool) {
 	return ShopControl{}, false
 }
 
+// shopStripAt reports a release over the pack strip, its arrows and the rests
+// between its cells included.
+func shopStripAt(v ShopScreenView, p image.Point) bool {
+	kind, ok := v.layout().strips().hit(p)
+	c, on := v.layout().controlAt(p, shopCharacterView(v))
+	return ok && kind == ShopControlPackCell || on && (c.Kind == ShopControlPackLeft || c.Kind == ShopControlPackRight)
+}
+
 // shopDropControlAt is shopGridControlAt for a release: the whole counter
 // takes a thing, and Index -1 is its rim, off every cell (SHOP-204).
 func shopDropControlAt(v ShopScreenView, p image.Point) (ShopControl, bool) {

@@ -28,7 +28,7 @@ func TestSoundSliderReleaseRequestContracts(t *testing.T) {
 			a, _ := speechTestApp(t, bank, speech)
 			a.SetAudio(effects, bank)
 			releaseSlider(t, a, channel)
-			wantEffects := []int{2}
+			var wantEffects []int
 			if channel == audio.EffectsChannel {
 				wantEffects = append(wantEffects, 100)
 			}

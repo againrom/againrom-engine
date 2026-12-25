@@ -18,6 +18,9 @@ func (a *armedCast) armScrollCast(sel *itemCastSelection) {
 	a.itemCast = sel
 }
 
+// clearSpellCast drops the spell and leaves a scroll armed.
+func (a *armedCast) clearSpellCast() { a.spellArmed = false }
+
 // clearScrollCast drops the scroll and leaves a spell armed.
 func (a *armedCast) clearScrollCast() { a.itemCast = nil }
 
@@ -27,16 +30,23 @@ func (a *armedCast) clearArmedCast() {
 	a.itemCast = nil
 }
 
+// scrollOutlasts: a scroll from the pack stays chosen through a change of the
+// selection, as a digit or E makes one (MAGIC-886).
+func (v *Viewer) scrollOutlasts() bool {
+	return v.itemCast != nil && !v.itemCast.fromBook && !v.missionScreen.MultiUnitItemCast
+}
+
 // scrollDropped is the one scroll keep test. A scroll the book did not arm is
-// dropped at a release only. A scroll the book armed is dropped when the book
-// stops listing it, and at a release also when the book is closed.
+// dropped at a release, and when its owner leaves the selection (DIV-7563). A
+// scroll the book armed is dropped when the book stops listing it, and at a
+// release also when the book is closed.
 func (v *Viewer) scrollDropped(release bool) bool {
 	c := v.itemCast
 	if c == nil {
 		return false
 	}
 	if !c.fromBook {
-		return release
+		return release || v.scrollOutlasts() && !v.itemCasterSelected(presentSelected(v.sel, v.entities), c.owner)
 	}
 	return !v.itemCastListed() || release && !v.hudShown(hudPanelBook)
 }

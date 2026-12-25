@@ -1024,6 +1024,12 @@ func (a *App) headlessChooseRow(p *Picker, target int) error {
 		return fmt.Errorf("headless row %d: production controller stopped at %d after %d key press(es) "+
 			"(the picker's own row bound); Down/Up may be inert on this screen", target, p.Selection(), bound)
 	}
+	if page, ok := a.flow.settingsPage(); ok && down == "tab" && page.enterOK {
+		// Enter presses OK there, so the row acts as a click on it does.
+		a.chooseGameMenu()
+		a.syncViewerLayout()
+		return nil
+	}
 	return a.HeadlessKey("enter")
 }
 

@@ -33,8 +33,8 @@ func TestFirstGameRandomSackItem(t *testing.T) {
 	const draws = 4000
 	var count [4]int
 	for range draws {
-		got := draw(sim.DeathItemRoll{Min: 10, Max: 500, Sack: true}, rnd)
-		if len(got) != 1 || got[0].Price < 10 || got[0].Price > 500 {
+		got := draw(sim.DeathItemRoll{Max: 500, Sack: true}, rnd)
+		if len(got) != 1 || got[0].Price < 0 || got[0].Price > 500 {
 			t.Fatalf("a random sack item is %+v", got)
 		}
 		code := data.ItemCode(got[0].Code)
@@ -52,6 +52,9 @@ func TestFirstGameRandomSackItem(t *testing.T) {
 		case code.Class() == 2:
 			count[shopstock.SackShield]++
 		default:
+			if row < firstSackArmour {
+				t.Fatalf("a random sack holds armour row %d", row)
+			}
 			count[shopstock.SackArmour]++
 		}
 	}

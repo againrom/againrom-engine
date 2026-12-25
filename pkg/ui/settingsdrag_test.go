@@ -34,11 +34,11 @@ func TestGameOptionsSpeedDragLeavesTheFocusWhereItWas(t *testing.T) {
 	action := a.flow.menuRows()[row].Action
 	option := GameOption(action - gameMenuDayNight)
 	before := a.flow.optionValues()[option]
-	if err := a.HeadlessKey("enter"); err != nil {
+	if err := a.HeadlessKey("space"); err != nil {
 		t.Fatal(err)
 	}
 	if after := a.flow.optionValues()[option]; after == before {
-		t.Fatal("Enter after the drag did not toggle the focused checkbox")
+		t.Fatal("Space after the drag did not toggle the focused checkbox")
 	}
 }
 

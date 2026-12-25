@@ -19,9 +19,11 @@ func (v *Viewer) SetItemCastSink(sink MapItemCast) { v.itemCastSink = sink }
 func (v *Viewer) SetScrollTargets(unit func(spell uint32) bool) { v.scrollWantsUnit = unit }
 
 func (v *Viewer) itemCastOwnerPresent(present []MapEntity, owner uint32) bool {
-	if !v.missionScreen.MultiUnitItemCast {
-		return len(present) == 1 && present[0].ID == owner && (v.localOwner == 0 || present[0].Owner == v.localOwner)
-	}
+	return (v.missionScreen.MultiUnitItemCast || len(present) == 1) && v.itemCasterSelected(present, owner)
+}
+
+// itemCasterSelected: the scroll's owner is the player's and among the selected.
+func (v *Viewer) itemCasterSelected(present []MapEntity, owner uint32) bool {
 	for _, e := range present {
 		if e.ID == owner {
 			return v.localOwner == 0 || e.Owner == v.localOwner
@@ -136,7 +138,7 @@ func (v *Viewer) releaseItemCast(x, y int) {
 			return
 		}
 	} else {
-		if !v.itemCastOwnerPresent(present, c.owner) {
+		if !v.itemCasterSelected(present, c.owner) {
 			v.clearScrollCast()
 			return
 		}
