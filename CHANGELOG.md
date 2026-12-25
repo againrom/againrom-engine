@@ -311,6 +311,15 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The check of a mod no longer warns of a talk that never ends when each hero has a way out of it.
 - [BASE] The recovery copy of the map editor no longer brings back a dialogue, a page, a map or another file you deleted after an earlier copy.
 - [BASE] A changed `units.reg`, `objects.reg` or `structures.reg` in which an animation has more times than pictures, or fewer, no longer stops the game at the start: the shorter list counts. The mod check names such an animation in a mod's own file and in a creature's or body's row.
+- [ROM1] A parameter of a script without a type now counts as a number, as in the original. Before, it was skipped, and the numbers after it moved one place forward.
+- [BASE] When a check or an action of a script names two items, the last one now counts, as in the original. Before, the first one did.
+- [BASE] A group order of a script to a cell number of 256 or more now counts on from 0 again, as in the original: 269 is 13. Before, the group went to the edge of the map. On a map wider than 256 cells the whole number counts.
+- [BASE] A building whose number is above 32767 now casts the spells its map gives it, as in the original. Before, it never cast.
+- [BASE] A script now names a building above number 32767 by the number the original uses, and the map editor offers that number. A script that holds the plain number no longer finds the building: choose the building again.
+- [BASE] A person of a mod with two pieces of armour for one place now wears the later one and carries the earlier one. Before, the earlier one was gone.
+- [BASE] An armour a map lays down is now worn and drawn at the place its row in the armour table states, as in the original. Before, the place came from the number of the item.
+- [BASE] A creature of a mod whose turn speed is left empty now turns at 8, as in the original. Before, it turned at 16, twice as fast.
+- [ROM2] In the map editor the line of a trap no longer shows a target cell: a trap casts at the unit that steps on it.
 
 ### For developers
 

@@ -1875,14 +1875,13 @@ func preservedPairRoots(resolvedRoot string) []string {
 
 // checkScriptReference refuses a script target the map does not hold: a
 // Target_Unit below the hero band no placed unit carries, a Target_Structure
-// no structure carries, or a Target_Group no unit holds (ALM-TRIG-046). A
-// binding is a cell spell's object id: the hero band is not exempt, and a
-// structure is named by its id word sign-extended, as the game keys it
-// (ALM-T9BIND-334). A Player's group names a Player below the game's width
+// no structure is keyed by (mapload.StructureKey), or a Target_Group no unit
+// holds (ALM-TRIG-046). A binding is a cell spell's object id: the hero band
+// is not exempt. A Player's group names a Player below the game's width
 // (limits).
 func checkScriptReference(check mapedit.FieldCheck, limits scriptprofile.Profile, m *alm.Map, value int64, binding ...bool) error {
 	bind := len(binding) > 0 && binding[0]
-	matches := scriptReferenceCount(check, m, value, bind)
+	matches := scriptReferenceCount(check, m, value)
 	switch check {
 	case mapedit.CheckScriptUnit:
 		if value >= scriptHeroBand && !bind || matches == 1 {
@@ -1913,7 +1912,7 @@ func checkScriptReference(check mapedit.FieldCheck, limits scriptprofile.Profile
 }
 
 // scriptReferenceCount is the number of the map's objects value names.
-func scriptReferenceCount(check mapedit.FieldCheck, m *alm.Map, value int64, binding bool) int {
+func scriptReferenceCount(check mapedit.FieldCheck, m *alm.Map, value int64) int {
 	matches := 0
 	switch check {
 	case mapedit.CheckScriptUnit:
@@ -1924,11 +1923,7 @@ func scriptReferenceCount(check mapedit.FieldCheck, m *alm.Map, value int64, bin
 		}
 	case mapedit.CheckScriptStructure:
 		for _, o := range m.Objects {
-			id := int64(o.Field12)
-			if binding {
-				id = int64(structureBindingID(o))
-			}
-			if id == value {
+			if int64(mapload.StructureKey(o)) == value {
 				matches++
 			}
 		}

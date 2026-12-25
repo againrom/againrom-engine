@@ -122,8 +122,8 @@ func TestInteractiveMessageMatchesCompilerInBothGames(t *testing.T) {
 		wantFirst bool
 		wantSec   bool
 	}{
-		{"third-slot-after-unset", [alm.ScriptParams]uint32{1, 0, 1}, [alm.ScriptParams]uint32{7, 0, 1}, true, false},
-		{"unset-second-slot", [alm.ScriptParams]uint32{1, 0}, [alm.ScriptParams]uint32{7, 1}, false, true},
+		{"third-slot-after-unset", [alm.ScriptParams]uint32{1, 0, 1}, [alm.ScriptParams]uint32{7, 0, 1}, false, false},
+		{"unset-second-slot", [alm.ScriptParams]uint32{1, 0}, [alm.ScriptParams]uint32{7, 1}, true, true},
 	}
 	for _, tc := range cases {
 		n := alm.ScriptNode{Label: "elder", Opcode: 2, ID: 1, Type: tc.types, Value: tc.values}

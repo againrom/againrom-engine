@@ -127,7 +127,8 @@ type Profile struct {
 	// AliveHeldBody: a health-below check's held-body argument is set from
 	// the unit's zero-health state.
 	AliveHeldBody bool
-	// UntypedAsInt: a parameter whose type is unset reads as an integer.
+	// UntypedAsInt: a parameter whose type is unset reads as an integer
+	// (TRIG-PARAM-030, R2-ENGINE-1680).
 	UntypedAsInt bool
 	// Once: where the trigger compiler stores a trigger's fire-once flag
 	// (R2-ENGINE-4292).
@@ -201,7 +202,7 @@ const (
 var (
 	First = Profile{Pairs: RecordPairs, Actions: RecordActions,
 		Registers: FirstRegisters, TickRegister: FirstTickRegister, CounterRegister: FirstCounterRegister, Players: FirstPlayers, Latches: Latches,
-		Triggers: Triggers, Empty: EmptyNil, Records: RecordLookups,
+		Triggers: Triggers, Empty: EmptyNil, Records: RecordLookups, UntypedAsInt: true,
 		Own: RegisterRange{FirstCounterRegister, FirstTickRegister}, ExtendedOwn: RegisterRange{FirstTickRegister, FirstTickRegister}}
 	Second = Profile{Ops: OpsSecond, Pairs: RecordPairs, Actions: RecordActions,
 		Registers: SecondRegisters, TickRegister: SecondTickRegister, CounterRegister: SecondCounterRegister, Players: SecondPlayers, GiveAllEntries: 1024, Latches: Latches,

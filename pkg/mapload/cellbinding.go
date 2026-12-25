@@ -7,6 +7,10 @@ import (
 	"againrom/pkg/sim"
 )
 
+// StructureKey is the number a map structure is keyed by: its id word read
+// with its sign (ALM-T9BIND-334, R2-ENGINE-1288).
+func StructureKey(o alm.Object) uint32 { return uint32(int32(int16(o.Field12))) }
+
 // BuildingCasters resolves a map's caster records against the buildings the
 // world holds, standing, under each map object index. A key no type-4 record
 // names builds none and the load goes on (R2-ENGINE-1006). The caster's owner
@@ -18,7 +22,7 @@ func BuildingCasters(m *alm.Map, w *sim.World) []sim.BuildingCaster {
 	}
 	byKey := make(map[uint32]int, len(m.Objects))
 	for i, o := range m.Objects {
-		byKey[uint32(o.Field12)] = i
+		byKey[StructureKey(o)] = i
 	}
 	standing := standingStructuresByObject(w)
 	var out []sim.BuildingCaster

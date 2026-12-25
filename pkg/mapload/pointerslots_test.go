@@ -51,6 +51,29 @@ func TestAScriptMeansTheLastStructureOfARepeatedNumber(t *testing.T) {
 	}
 }
 
+// A structure of id 40000 is keyed by the word read with its sign, so a check
+// that names 40000 finds nothing (TRIG-383, R2-ENGINE-1725).
+func TestAScriptNamesAStructureByItsWholeNumber(t *testing.T) {
+	m := &alm.Map{Objects: []alm.Object{{Field12: 7}, {Field12: 40000}}}
+	key := StructureKey(m.Objects[1])
+	check := func(id, value uint32) alm.ScriptNode {
+		n := alm.ScriptNode{Opcode: 21, ID: id}
+		n.Type[0], n.Value[0] = typeStructure, value
+		return n
+	}
+	src := alm.Script{Conditions: []alm.ScriptNode{check(1, 40000), check(2, key), check(3, 7)}}
+	for _, c := range []ScriptCompiler{FirstGameScript, SecondGameScript} {
+		s, _, err := c.CompileFrom(src, ScriptRefs{Structures: ScriptStructures(m)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := s.Checks()
+		if got[0].HasStructure || !got[1].HasStructure || got[1].Structure != 1 || !got[2].HasStructure || got[2].Structure != 0 {
+			t.Errorf("structures %+v, want none, 1 and 0", got)
+		}
+	}
+}
+
 // An omitted node before the Pointer's node (unit 7 resolves to nothing) and
 // a high-bit node: the Pointer's slot is the source slot the compiler stamps
 // on the instant it built from the Pointer's node, while that instant sits at

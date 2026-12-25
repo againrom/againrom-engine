@@ -1357,6 +1357,11 @@ func wearRowItems(names []string, t *Table) (worn [sim.EquipSlots]sim.ItemInstan
 			continue //
 		}
 		if slot, ok := data.EquipSlotFor(a.Code); ok {
+			// The piece a later one displaces goes into the container
+			// (ITEM-HUMEQ-030).
+			if !worn[slot-1].Empty() {
+				carried = append(carried, worn[slot-1])
+			}
 			worn[slot-1] = item
 		} else {
 			carried = append(carried, item) //

@@ -8,18 +8,15 @@ import "math"
 // TERR-LIGHT-023 is a viewer choice, not engine fidelity.
 //
 // ShroudObject and ShroudUnit are the per-band shadow/silhouette indices
-// skylight.go's schedule carries: the object-path and unit-path selectors
-// the shadow pass would key on. Nothing in this tree draws a shadow yet, and
-// nothing outside SkyLight and SunAt reads either field -- they exist so
-// that pass inherits them from the one place the schedule is written, rather
-// than a second copy of it appearing when that pass is built.
+// skylight.go's schedule carries: the larger and the smaller level of a
+// shadow. ShadowLevel is their one reader, for the shadow pass of pkg/ui.
 type Light struct {
 	Theta        float64  // sun angle, radians (enters as cos|Theta| and tan|Theta|)
 	Ambient      uint8    // ambient intensity byte (the level's base term)
 	Range        uint8    // directional swing byte (the level's slope term)
 	SkyTint      [3]uint8 // sky RGB tint, added per channel before the shade multiply
-	ShroudObject uint8    // the band's object-path shroud/silhouette index
-	ShroudUnit   uint8    // the band's unit-path shroud/silhouette index
+	ShroudObject uint8    // the band's larger shadow level
+	ShroudUnit   uint8    // the band's smaller shadow level
 }
 
 const (

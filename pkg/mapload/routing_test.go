@@ -192,7 +192,7 @@ func TestAChannelWithNoGapIsWalkedUpToAndNeverCrossed(t *testing.T) {
 		t.Run(m.name, func(t *testing.T) {
 			w, plane := rtWorld(t, rtMap(false, false), m.mode)
 
-			for tick := 1; tick <= 16; tick++ {
+			for tick := 1; tick <= 32; tick++ {
 				var cmds []sim.Command
 				if tick == 1 {
 					cmds = []sim.Command{{Entity: 0, X: rtToX, Y: rtToY}}
@@ -218,12 +218,12 @@ func TestAChannelWithNoGapIsWalkedUpToAndNeverCrossed(t *testing.T) {
 			}
 			// One step at most ONCE FACING THE BANK, and then it is settled: the
 			// order ends on arrival, not on a stall. The canonical unit pays its
-			// turn first — up to eight ticks at this fixture's own about-face and
-			// RotationSpeed 16 — so the sixteen-tick budget above is read whole
+			// turn first — up to sixteen ticks at this fixture's own about-face and
+			// RotationSpeed 8 — so the 32-tick budget above is read whole
 			// rather than tick by tick, and the order must be clear by its end in
 			// both modes.
 			if e := w.Entities()[0]; e.HasTarget {
-				t.Fatalf("after all 16 ticks the unit still heads for (%d,%d) — the bank is reachable and "+
+				t.Fatalf("after all 32 ticks the unit still heads for (%d,%d) — the bank is reachable and "+
 					"an arrival clears the order", e.TargetX, e.TargetY)
 			}
 		})

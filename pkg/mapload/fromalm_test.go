@@ -139,11 +139,11 @@ func wantEntities() []sim.Entity {
 	// gain, so `false` is what this table already says about it by never
 	// writing `GainsXP: true`.
 	return []sim.Entity{
-		{Owner: 1, ID: 0, X: 23, Y: 21, Class: 7, HP: 100, MaxHP: 100, Speed: 10, ScanRange: 5, AttackCharge: 8, AttackRelax: 4, DyingTime: 8, ActorState: 11, Reach: 1, PostX: 23, PostY: 21, HealthRegenPeriod: 100, ManaRegenPeriod: 50, RotationSpeed: 16, Reaction: 30, Mind: 20, Spirit: 20, Capacity: 300},
-		{Owner: 1, ID: 1, X: 20, Y: 20, Class: -24, HP: 100, MaxHP: 100, Speed: 10, ScanRange: 5, AttackCharge: 8, AttackRelax: 4, DyingTime: 8, ActorState: 11, Reach: 1, PostX: 20, PostY: 20, HealthRegenPeriod: 100, ManaRegenPeriod: 50, RotationSpeed: 16, Reaction: 30, Mind: 20, Spirit: 20, Capacity: 300},
-		{Owner: 1, ID: 2, X: 33, Y: 27, Class: 200, HP: 100, MaxHP: 100, Speed: 10, ScanRange: 5, AttackCharge: 8, AttackRelax: 4, DyingTime: 8, ActorState: 11, Reach: 1, PostX: 33, PostY: 27, HealthRegenPeriod: 100, ManaRegenPeriod: 50, RotationSpeed: 16, Reaction: 30, Mind: 20, Spirit: 20, Capacity: 300},
-		{Owner: 1, ID: 3, X: 63, Y: 59, Class: 80, HP: 100, MaxHP: 100, Speed: 10, ScanRange: 5, AttackCharge: 8, AttackRelax: 4, DyingTime: 8, ActorState: 11, Reach: 1, PostX: 63, PostY: 59, HealthRegenPeriod: 100, ManaRegenPeriod: 50, RotationSpeed: 16, Reaction: 30, Mind: 20, Spirit: 20, Capacity: 300},
-		{Owner: 1, ID: 4, X: 16711680, Y: 2, Class: 1, HP: 100, MaxHP: 100, Speed: 10, ScanRange: 5, AttackCharge: 8, AttackRelax: 4, DyingTime: 8, ActorState: 11, Reach: 1, PostX: 16711680, PostY: 2, HealthRegenPeriod: 100, ManaRegenPeriod: 50, RotationSpeed: 16, Reaction: 30, Mind: 20, Spirit: 20, Capacity: 300},
+		{Owner: 1, ID: 0, X: 23, Y: 21, Class: 7, HP: 100, MaxHP: 100, Speed: 10, ScanRange: 5, AttackCharge: 8, AttackRelax: 4, DyingTime: 8, ActorState: 11, Reach: 1, PostX: 23, PostY: 21, HealthRegenPeriod: 100, ManaRegenPeriod: 50, RotationSpeed: 8, Reaction: 30, Mind: 20, Spirit: 20, Capacity: 300},
+		{Owner: 1, ID: 1, X: 20, Y: 20, Class: -24, HP: 100, MaxHP: 100, Speed: 10, ScanRange: 5, AttackCharge: 8, AttackRelax: 4, DyingTime: 8, ActorState: 11, Reach: 1, PostX: 20, PostY: 20, HealthRegenPeriod: 100, ManaRegenPeriod: 50, RotationSpeed: 8, Reaction: 30, Mind: 20, Spirit: 20, Capacity: 300},
+		{Owner: 1, ID: 2, X: 33, Y: 27, Class: 200, HP: 100, MaxHP: 100, Speed: 10, ScanRange: 5, AttackCharge: 8, AttackRelax: 4, DyingTime: 8, ActorState: 11, Reach: 1, PostX: 33, PostY: 27, HealthRegenPeriod: 100, ManaRegenPeriod: 50, RotationSpeed: 8, Reaction: 30, Mind: 20, Spirit: 20, Capacity: 300},
+		{Owner: 1, ID: 3, X: 63, Y: 59, Class: 80, HP: 100, MaxHP: 100, Speed: 10, ScanRange: 5, AttackCharge: 8, AttackRelax: 4, DyingTime: 8, ActorState: 11, Reach: 1, PostX: 63, PostY: 59, HealthRegenPeriod: 100, ManaRegenPeriod: 50, RotationSpeed: 8, Reaction: 30, Mind: 20, Spirit: 20, Capacity: 300},
+		{Owner: 1, ID: 4, X: 16711680, Y: 2, Class: 1, HP: 100, MaxHP: 100, Speed: 10, ScanRange: 5, AttackCharge: 8, AttackRelax: 4, DyingTime: 8, ActorState: 11, Reach: 1, PostX: 16711680, PostY: 2, HealthRegenPeriod: 100, ManaRegenPeriod: 50, RotationSpeed: 8, Reaction: 30, Mind: 20, Spirit: 20, Capacity: 300},
 	}
 }
 

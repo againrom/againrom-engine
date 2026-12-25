@@ -244,7 +244,7 @@ func describeTarget(m *alm.Map, heroes ui.HeroLabels, param, value uint32) (stri
 		return fmt.Sprintf("unit %d (not on the map)", value), image.Point{}, false
 	case scriptStructParam:
 		for _, o := range slices.Backward(m.Objects) {
-			if uint32(o.Field12) == value {
+			if mapload.StructureKey(o) == value {
 				c := image.Pt(int(o.X>>8), int(o.Y>>8))
 				return fmt.Sprintf("structure %d at %d,%d", value, c.X, c.Y), c, true
 			}
@@ -287,12 +287,12 @@ func groupTarget(m *alm.Map, group uint32) (string, image.Point, bool) {
 func goalValue(m *alm.Map, param uint32, kind ui.RecordKind, index int) (uint32, error) {
 	switch {
 	case param == scriptStructParam && kind == ui.KindStructure && index < len(m.Objects):
-		id := uint32(m.Objects[index].Field12)
+		id := mapload.StructureKey(m.Objects[index])
 		if id == 0 {
 			return 0, wordErr("editor.err.structnoid", index)
 		}
 		for i, o := range m.Objects {
-			if i != index && uint32(o.Field12) == id {
+			if i != index && mapload.StructureKey(o) == id {
 				return 0, wordErr("editor.err.structdupid", id, i)
 			}
 		}

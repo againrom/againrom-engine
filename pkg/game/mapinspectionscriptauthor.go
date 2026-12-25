@@ -522,7 +522,7 @@ func scriptSlotAllowed(view *alm.Map, ops scriptprofile.Ops, typ uint32, value i
 // (R2-ENGINE-1725).
 func scriptObjectAllowed(view *alm.Map, ops scriptprofile.Ops, typ uint32, value int64) error {
 	if object := scriptprofile.VocabularyOf(ops).ObjectType; object != 0 && typ == object &&
-		!slices.ContainsFunc(view.Objects, func(o alm.Object) bool { return int64(o.Field12) == value }) {
+		!slices.ContainsFunc(view.Objects, func(o alm.Object) bool { return int64(mapload.StructureKey(o)) == value }) {
 		return wordErr("editor.err.noobjectid", value)
 	}
 	return nil

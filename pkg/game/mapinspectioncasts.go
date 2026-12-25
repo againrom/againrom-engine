@@ -9,6 +9,7 @@ import (
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
+	"againrom/pkg/mapload"
 	"againrom/pkg/scriptprofile"
 	"againrom/pkg/ui"
 )
@@ -140,8 +141,8 @@ func (x *MapInspector) inspectionEnchantment(i int, e alm.Enchantment, m *alm.Ma
 		}
 		r.Label = fmt.Sprintf(word(castWords.Trap), word(from), word(to), spell, power)
 		if cast.trap != "" {
-			source, target := e.Elements[0], e.Elements[1]
-			r.Label = fmt.Sprintf(x.word(cast.trap), spell, uint8(e.SpellRaw>>16), uint8(source.Kind), uint8(source.Low), uint8(target.Kind), uint8(target.Low))
+			source := e.Elements[0]
+			r.Label = fmt.Sprintf(x.word(cast.trap), spell, uint8(e.SpellRaw>>16), uint8(source.Kind), uint8(source.Low))
 		}
 		if move := cast.move; move != 0 && uint32(uint8(e.SpellRaw)) == move {
 			target := e.Elements[1]
@@ -168,7 +169,7 @@ func (x *MapInspector) inspectionEnchantment(i int, e alm.Enchantment, m *alm.Ma
 		r.Label = fmt.Sprintf(word(castWords.Caster), uint32(e.B)|uint32(e.C)<<16, spell, power, e.Tag)
 		if m != nil {
 			for _, o := range m.Objects {
-				if structureBindingID(o) == uint32(e.B)|uint32(e.C)<<16 {
+				if mapload.StructureKey(o) == uint32(e.B)|uint32(e.C)<<16 {
 					r.Cell, r.Spatial = image.Pt(int(o.X>>8), int(o.Y>>8)), true
 					break
 				}
@@ -272,7 +273,7 @@ func spellBound(m *alm.Map, e alm.Enchantment) bool {
 	if !ok || e.X == 0 && e.Y == 0 || m == nil {
 		return true
 	}
-	return scriptReferenceCount(check, m, int64(uint32(e.B)|uint32(e.C)<<16), true) > 0
+	return scriptReferenceCount(check, m, int64(uint32(e.B)|uint32(e.C)<<16)) > 0
 }
 
 // spellRecordBound is spellBound of record index of m.
@@ -297,16 +298,10 @@ func firstSpellObject(m *alm.Map, kind uint16) int64 {
 		}
 	case 4:
 		if len(m.Objects) > 0 {
-			return int64(structureBindingID(m.Objects[0]))
+			return int64(mapload.StructureKey(m.Objects[0]))
 		}
 	}
 	return 0
-}
-
-// structureBindingID is the id a casting structure record names its
-// structure by: the structure's id word sign-extended (ALM-T9BIND-334).
-func structureBindingID(o alm.Object) uint32 {
-	return uint32(int32(int16(o.Field12)))
 }
 
 // objectSpells are the spell records of k's record index, in file order: a
@@ -324,7 +319,7 @@ func objectSpells(m *mapedit.Editor, k mapedit.Kind, index int) ([]int, error) {
 	var out []int
 	switch {
 	case k == mapedit.KindStructure && index >= 0 && index < len(view.Objects):
-		id := structureBindingID(view.Objects[index])
+		id := mapload.StructureKey(view.Objects[index])
 		for j, e := range view.Enchantments {
 			if e.A == 4 && (e.X != 0 || e.Y != 0) && uint32(e.B)|uint32(e.C)<<16 == id {
 				out = append(out, j)

@@ -102,6 +102,22 @@ func TestPlainParametersArePackedInEncounterOrder(t *testing.T) {
 	}
 }
 
+// A slot of type 0 and one of a type past the table are plain numbers, so the
+// money of a gold action after them takes the third place
+// (TRIG-PARAM-030, R2-ENGINE-1680).
+func TestEverySlotThatNamesNoReferenceIsAPlainParameter(t *testing.T) {
+	src := alm.Script{
+		Actions:    []alm.ScriptNode{node("gold", 23, 20, par(3, 1), par(0, 0), par(12, 7), par(1, 100))},
+		Conditions: []alm.ScriptNode{node("TRUE", 0x10002, 1, par(7, 1))},
+		Triggers: []alm.ScriptTrigger{trg("t", [3]uint32{1, 0, 0}, [3]uint32{1, 0, 0}, [3]uint32{0, 0, 0},
+			[4]uint32{20, 0, 0, 0}, 1)},
+	}
+	s, _ := compileBoth(t, src, mapload.ScriptRefs{})
+	if got := s.Instants()[0]; got.Player != 1 || got.Args[0] != 0 || got.Args[1] != 7 || got.Args[2] != 100 {
+		t.Errorf("player %d numbers %v, want player 1 and 0, 7, 100", got.Player, got.Args[:3])
+	}
+}
+
 func TestTheThreeTargetUnitBands(t *testing.T) {
 	refs := mapload.ScriptRefs{
 		Units:   map[uint16]sim.EntityID{21: 5, 0: 6, 0xfffe: 7},
@@ -1130,7 +1146,7 @@ func TestATargetItemParameterCompilesToAPackedItemCode(t *testing.T) {
 	}
 }
 
-func TestOnlyTheFirstTargetItemSlotIsTaken(t *testing.T) {
+func TestTheLastTargetItemSlotIsTaken(t *testing.T) {
 	src := alm.Script{
 		Actions: []alm.ScriptNode{node("two items", 12, 20, par(4, 10001), par(8, 6), par(8, 11))},
 		Conditions: []alm.ScriptNode{
@@ -1143,8 +1159,8 @@ func TestOnlyTheFirstTargetItemSlotIsTaken(t *testing.T) {
 	}
 	s, _ := compileBoth(t, src, mapload.ScriptRefs{Hero: 9, HasHero: true})
 
-	if got := s.Instants()[0]; got.Item != 0x0e1e {
-		t.Errorf("the node carries Item=%#04x, want 0x0e1e — the FIRST slot's 6, not the second's 11",
+	if got := s.Instants()[0]; got.Item != 0x0e23 {
+		t.Errorf("the node carries Item=%#04x, want 0x0e23 — the last slot's 11, not the first's 6",
 			got.Item)
 	}
 }

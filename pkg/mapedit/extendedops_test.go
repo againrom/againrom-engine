@@ -47,11 +47,11 @@ func TestExtendedOnlyMatchesCompilerDialogueBinding(t *testing.T) {
 	if limit := mapedit.ExtendedOnly(scriptprofile.Second, alm.Script{}, alm.Script{Actions: []alm.ScriptNode{unsetSecond}}); limit == nil || limit.Op.Name != "dialogue" {
 		t.Fatalf("ROM2 dialogue [1,0]/[7,1] was not refused: %+v", limit)
 	}
-	if limit := mapedit.ExtendedOnly(scriptprofile.First, alm.Script{}, alm.Script{Actions: []alm.ScriptNode{thirdSlot}}); limit == nil || limit.Op.Name != "dialogue" {
-		t.Fatalf("ROM1 dialogue [1,0,1]/[7,0,1] was not refused: %+v", limit)
+	if limit := mapedit.ExtendedOnly(scriptprofile.First, alm.Script{}, alm.Script{Actions: []alm.ScriptNode{thirdSlot}}); limit != nil {
+		t.Fatalf("ROM1 non-dialogue [1,0,1]/[7,0,1] was refused: %+v", limit)
 	}
-	if limit := mapedit.ExtendedOnly(scriptprofile.First, alm.Script{}, alm.Script{Actions: []alm.ScriptNode{unsetSecond}}); limit != nil {
-		t.Fatalf("ROM1 non-dialogue [1,0]/[7,1] was refused: %+v", limit)
+	if limit := mapedit.ExtendedOnly(scriptprofile.First, alm.Script{}, alm.Script{Actions: []alm.ScriptNode{unsetSecond}}); limit == nil || limit.Op.Name != "dialogue" {
+		t.Fatalf("ROM1 dialogue [1,0]/[7,1] was not refused: %+v", limit)
 	}
 }
 

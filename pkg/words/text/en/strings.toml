@@ -2368,7 +2368,7 @@
 "editor.role.exit" = "Exit cell"
 "editor.node.followslabel" = "%s (as %s)"
 "editor.cast.teleport" = "Teleport: %d,%d to %d,%d"
-"editor.cast.secondtrap" = "Trap: %s, power %d, source %d,%d, target %d,%d"
+"editor.cast.secondtrap" = "Trap: %s, power %d, source %d,%d"
 "editor.err.trapcelltaken" = "This cell already holds a trap."
 "editor.err.trapmove" = "Spell %d is the teleport's cell event: a trap takes another spell."
 "editor.second.scenery" = "Blocking"

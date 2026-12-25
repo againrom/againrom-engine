@@ -415,17 +415,31 @@ func cloneItemEquipment(items [sim.EquipSlots]sim.ItemInstance) (out [sim.EquipS
 	return out
 }
 
+// armourRowCode is code c with the place its Armors row states: the class of
+// an authored code chooses only what is made, and the place where an armour is
+// worn and its picture are the row's (ITEM-PICT-051, ITEM-ARMSLOT-031). A row
+// that states no armour place leaves c.
+func armourRowCode(c data.ItemCode, table *Table) data.ItemCode {
+	if shapes, materials, armors, ok := table.armorItems(); ok {
+		if a, err := data.ArmorFromCode(c, shapes, materials, armors); err == nil && a.Code.Family() == data.ItemArmour {
+			return a.Code
+		}
+	}
+	return c
+}
+
 // ItemInstanceFromCode constructs the complete base object named by a packed
 // code. Equipment price uses its shape/material scale; class 14 uses its signed
 // MagicItems value and name-derived kind. A thing's face makes the thing.
 func ItemInstanceFromCode(code uint16, table *Table) sim.ItemInstance {
-	item := sim.PlainItem(code)
 	c := data.ItemCode(code)
 	if table != nil {
 		if x, ok := table.Mods.Things.Faced(c); ok {
 			return equipmentInstance(x.Code, x.Effects, equipmentCollection(x.Code, table), table)
 		}
 	}
+	c = armourRowCode(c, table)
+	item := sim.PlainItem(uint16(c))
 	item.Kind = equipmentItemKind(c)
 	if table == nil {
 		return item

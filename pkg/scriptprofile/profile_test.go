@@ -11,14 +11,14 @@ import (
 // Players wide (70 in the second game).
 func TestProfilesHoldTheEnginesLimits(t *testing.T) {
 	want := Profile{Pairs: 3, Actions: 4, Registers: 100, TickRegister: 93, CounterRegister: FirstCounterRegister, Latches: 1000, Triggers: 1000,
-		Own: RegisterRange{90, 93}, ExtendedOwn: RegisterRange{93, 93}, Empty: EmptyNil, Players: 50, Records: RecordLookups}
+		Own: RegisterRange{90, 93}, ExtendedOwn: RegisterRange{93, 93}, Empty: EmptyNil, Players: 50, Records: RecordLookups, UntypedAsInt: true}
 	if First != want {
 		t.Errorf("First = %+v, want %+v", First, want)
 	}
 	want.Registers, want.TickRegister, want.CounterRegister, want.Ops, want.Empty, want.Players = 1000, 999, SecondCounterRegister, OpsSecond, EmptyCompiles, 70
 	want.Units, want.Late = UnitByRole, LateReferences
 	want.Own, want.ExtendedOwn = RegisterRange{900, 999}, RegisterRange{900, 999}
-	want.InstantSlots, want.AliveHeldBody, want.UntypedAsInt = true, true, true
+	want.InstantSlots, want.AliveHeldBody = true, true
 	want.Once = OnceOnCompletePair
 	want.LateLow, want.LateHigh, want.GiveAllEntries = 8000, 9999, 1024
 	if Second != want {
@@ -31,7 +31,7 @@ func TestProfilesHoldTheEnginesLimits(t *testing.T) {
 // 10000 triggers with a latch each, the original's codes and id cap.
 func TestExtendedProfileHoldsTheOwnersLimits(t *testing.T) {
 	want := Profile{Pairs: 64, Actions: 64, TickRegister: 93, CounterRegister: FirstCounterRegister, Latches: 10000, Triggers: 10000,
-		Own: RegisterRange{93, 93}, ExtendedOwn: RegisterRange{93, 93}, Variables: 4096, Groups: true, Extended: true, Empty: EmptyNil, Players: 50}
+		Own: RegisterRange{93, 93}, ExtendedOwn: RegisterRange{93, 93}, Variables: 4096, Groups: true, Extended: true, Empty: EmptyNil, Players: 50, UntypedAsInt: true}
 	if Extended != want {
 		t.Errorf("Extended = %+v, want %+v", Extended, want)
 	}

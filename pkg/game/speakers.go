@@ -64,8 +64,9 @@ func (r *speakerResolver) speakerFigure(fig figureID, eq data.Equipment) *image.
 // goblin pictures.
 //
 // THE WINDOW IS PASSED THROUGH AND NOT APPLIED. `REG-NPC-089` states it as an
-// origin in the picture's own pixels and the 72x96 extent is a constant of the
-// PANE, so the rectangle is built by the tier that owns the pane
+// origin in the picture's own pixels; the extent, 72x96 with the record's second
+// portrait word and 72x92 without it, is the PANE's, so the rectangle
+// is built by the tier that owns the pane
 // (ui.NoticeFaceWindow) and this function carries only what the registry said.
 // A record stating no origin hands over the zero rectangle, which is that tier's
 // own "use the engine's default".

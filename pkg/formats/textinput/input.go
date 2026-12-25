@@ -61,8 +61,8 @@ func codePageByte(r rune) (byte, bool) {
 // Selector 1 applies the original's input conversion (TEXT-108): a typed byte
 // 0xC0..0xEF is stored 0x40 lower and 0xF0..0xFF 0x10 lower. The draw then runs
 // render/text.Convert on the stored byte, so a typed byte t reaches record t-0x30
-// over 0xC0..0xEF and t-0x20 over 0xF0..0xFF, the records that hold the typed
-// letter in the 224-record fonts (TEXT-109). Selector 0 stores the typed byte and draws record t-0x20 (TEXT-110).
+// over 0xC0..0xEF and t-0x20 over 0xF0..0xFF. Those hold the typed letter in
+// font1 and font2; in font4 and font5 only the advances agree (TEXT-109). Selector 0 stores the typed byte and draws record t-0x20 (TEXT-110).
 //
 // A code point whose own Windows-1251 byte lies in 0x80..0xAF has no byte of
 // its own at selector 1: there it is the shifted form of a letter in

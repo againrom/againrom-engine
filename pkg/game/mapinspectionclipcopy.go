@@ -119,7 +119,7 @@ func (s *mapInspectionEdits) CopyClipTrigger(c ui.InspectionClip, placed []ui.Re
 			}
 		case r.ref.Kind == ui.KindStructure && p.Index < len(to.Objects):
 			if v, ok := named[mapload.ScriptStructure][r.ref]; ok {
-				renamed[mapload.ScriptStructure][v] = uint32(to.Objects[p.Index].Field12)
+				renamed[mapload.ScriptStructure][v] = mapload.StructureKey(to.Objects[p.Index])
 			}
 		}
 	}

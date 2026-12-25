@@ -23,7 +23,7 @@ import (
 // that kept the file's slot numbering would hand every such arm the wrong
 // numbers.
 const (
-	typeUnset     uint32 = 0 // the slot carries no parameter
+	typeUnset     uint32 = 0 // no type stated: a plain number
 	typeInt       uint32 = 1 // int, and Enum, which serialises as one
 	typeGroup     uint32 = 2
 	typePlayer    uint32 = 3
@@ -52,8 +52,14 @@ func NodeReferences(n alm.ScriptNode) (units, groups, players, structures int) {
 	return units, groups, players, structures
 }
 
+// isPlainParam reports a type that names no reference: the binder packs its
+// value among the plain numbers (TRIG-PARAM-030, R2-ENGINE-1680).
 func isPlainParam(t uint32) bool {
-	return t == typeInt || t == typeX || t == typeY || t == typeConst
+	switch t {
+	case typeGroup, typePlayer, typeUnit, typeItem, typeStructure:
+		return false
+	}
+	return true
 }
 
 // RuntimeAction reports an action node below the build floor: one that
@@ -97,8 +103,9 @@ const scriptMessageOpcode int32 = 2
 //
 // Structures maps a type-4 record's own +0x12 word (`alm.Object.Field12`,
 // `ALM-TRIG-046`) to the structure it became, on Units' own terms (1033 B3):
-// a Target_Structure parameter names one of these words and nothing else,
-// there being no hero band and no static table for this reference kind.
+// a Target_Structure parameter names one of these words, read with its sign
+// (StructureKey), and nothing else, there being no hero band and no static
+// table for this reference kind.
 type ScriptRefs struct {
 	Records         bool
 	Groups, Players map[uint32]bool
@@ -384,7 +391,9 @@ func (c ScriptCompiler) OperationName(condition bool, opcode uint32) string {
 // A NODE THE BINDER DOES NOT BUILD takes no subscript and no register, so
 // every later node takes the one before it, and a slot or pair naming it
 // resolves to subscript or register 0 (TRIG-BIND-010, TRIG-M100-096). Which
-// nodes those are is bound.unbuilt's one rule. A complete binding uses the
+// nodes those are is bound.unbuilt's one rule. A first-game condition above
+// the constant's opcode names the next condition's register instead
+// (TRIG-BINDORDER-101). A complete binding uses the
 // supplied record sets, defaulting groups and players to the map's own.
 func (c ScriptCompiler) Compile(m *alm.Map, refs ScriptRefs) (*sim.Script, ScriptReport, error) {
 	if m == nil {
@@ -887,13 +896,13 @@ func bindParams(n alm.ScriptNode, refs ScriptRefs, rep *ScriptReport, cond bool,
 			}
 			b.seenPlayer++
 		case t == typeItem:
-			// The first item stores a packed code without a lookup (TRIG-ITEMBIND-121).
-			if !b.hasItem {
-				b.item, b.hasItem = uint16(scriptItemCodeBase+v), true
-			}
+			// Every item slot stores a packed code without a lookup, so the
+			// last one holds (TRIG-ITEMBIND-121, R2-ENGINE-1680).
+			b.item, b.hasItem = uint16(scriptItemCodeBase+v), true
 		case t == typeStructure:
 			id, ok := refs.Structures[uint16(v)]
-			if ok = ok && (v <= 0xffff || signedWord(v)); !ok {
+			// The number is compared whole with StructureKey (TRIG-383, R2-ENGINE-1725).
+			if ok = ok && signedWord(v); !ok {
 				miss(ScriptRefStructure, v)
 			}
 			if !b.hasStructure {

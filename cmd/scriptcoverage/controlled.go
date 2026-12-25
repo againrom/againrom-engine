@@ -228,7 +228,7 @@ func expectedCheck(w *sim.World, c sim.ScriptCheck) (value int32, wrote bool, lo
 				value++
 			}
 		}
-		return value, true, 0, "TRIG-COUNT-015: count living members of the resolved group carrying the placed group id", nil
+		return value, true, 0, "TRIG-COUNT-015: count the members still on the resolved group's list, dying ones included", nil
 	case sim.ScriptCheckInBox:
 		if entity.X >= c.Args[0] && entity.X <= c.Args[2] && entity.Y >= c.Args[1] && entity.Y <= c.Args[3] {
 			value = 1
@@ -266,7 +266,7 @@ func expectedCheck(w *sim.World, c sim.ScriptCheck) (value int32, wrote bool, lo
 				value++
 			}
 		}
-		return value, true, 0, "TRIG-REAP-017: count the player's living actors", nil
+		return value, true, 0, "TRIG-REAP-017: count the player's actors still on his list, dying ones included", nil
 	case sim.ScriptCheckTargetID:
 		if entity.HasAttackTarget {
 			if target, ok := entityByID(entities, entity.AttackTarget); ok {
@@ -301,7 +301,7 @@ func expectedCheck(w *sim.World, c sim.ScriptCheck) (value int32, wrote bool, lo
 				value = d
 			}
 		}
-		return value, true, 0, "TRIG-NEAREST-029: minimum byte-masked living-unit distance, seeded 255", nil
+		return value, true, 0, "TRIG-NEAREST-029: minimum byte-masked distance of the units still on the list, dying ones included, seeded 255", nil
 	case sim.ScriptCheckItemDistance:
 		value = 0xff
 		if c.HasItem && carriedCount(w, c.Unit, c.Item) > 0 {

@@ -71,7 +71,7 @@ type editRow struct {
 	// with a name, and the line under every type-3 record; "" words the byte
 	// as an object class number.
 	sceneryLabel, sceneryDetail string
-	// trapWord words a trap's view from its spell, power, source and target;
+	// trapWord words a trap's view from its spell, power and source;
 	// "" words it from the kinds its mode names.
 	trapWord string
 	// bookWord words a unit spell record's view from its unit and spell; ""
@@ -351,8 +351,8 @@ var editRows = map[alm.Format]*editRow{
 		// (R2-ENGINE-1667, R2-ENGINE-2291) and its value names the object
 		// picture (R2-ENGINE-5587).
 		sceneryLabel: "editor.second.scenery", sceneryDetail: "editor.second.scenery.detail",
-		// The mode-below-4 arm reads no mode bit; the spell picks the
-		// entering unit or the target cell (R2-ENGINE-1698).
+		// The mode-below-4 arm reads no mode bit, and a trap casts at the
+		// entering unit alone (R2-ENGINE-1698, R2-ENGINE-1008).
 		trapWord:    "editor.cast.secondtrap",
 		bookWord:    "editor.cast.secondbook",
 		testMission: mod.MissionReplace,

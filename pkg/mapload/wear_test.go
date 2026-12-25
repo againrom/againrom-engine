@@ -205,6 +205,10 @@ func TestAnArmoursSlotIsItsOwnRowsColumnNotItsCellIndex(t *testing.T) {
 	if eq[3] != uint16(want4.Code) {
 		t.Errorf("slot 4 = 0x%04x, want 0x%04x — cell 8's own Slot column", eq[3], uint16(want4.Code))
 	}
+	// An authored code with another place becomes the row's (ITEM-PICT-051).
+	if got := mapload.ItemInstanceFromCode(uint16(want7.Code)&^0x0f00|0x0600, tbl).Code; got != uint16(want7.Code) {
+		t.Errorf("a code of place 6 on the row of place 7 makes 0x%04x, want 0x%04x", got, uint16(want7.Code))
+	}
 	// The slots the two cells' own INDICES would have named, had this build
 	// used them, stay empty.
 	if eq[2] != 0 {
@@ -212,6 +216,29 @@ func TestAnArmoursSlotIsItsOwnRowsColumnNotItsCellIndex(t *testing.T) {
 	}
 	if eq[8] != 0 {
 		t.Errorf("slot 9 (cell 8's own index) = 0x%04x, want empty", eq[8])
+	}
+}
+
+// Of two armours for one place the later cell's is worn and the earlier one is
+// carried (ITEM-HUMEQ-030).
+func TestADisplacedArmourGoesIntoThePack(t *testing.T) {
+	t.Parallel()
+
+	armors := append(wearArmors(), defCollection{{name: "Other7", params: armorRow(7)}}...)
+	tbl := wearTable([]string{"", "", "Arm7", "", "Other7"}, wearWeapons(), wearShields(), armors)
+	w := wearWorld(t, tbl)
+	first, err := data.ResolveArmor("Arm7", tbl.Shapes, tbl.Materials, armors)
+	if err != nil {
+		t.Fatal(err)
+	}
+	later, err := data.ResolveArmor("Other7", tbl.Shapes, tbl.Materials, armors)
+	if err != nil {
+		t.Fatal(err)
+	}
+	eq, _ := w.Equipped(0)
+	carried, _ := w.Carried(0)
+	if eq[6] != uint16(later.Code) || len(carried) != 1 || carried[0] != uint16(first.Code) {
+		t.Errorf("slot 7 = 0x%04x, carried %#04x; want 0x%04x worn and 0x%04x carried", eq[6], carried, uint16(later.Code), uint16(first.Code))
 	}
 }
 

@@ -105,10 +105,11 @@ func ObjectShadowPlace(p StaticPlacement, theta float64, originY int) (StaticPla
 type ShadowKind uint8
 
 const (
-	// ShadowUnit selects Light.ShroudUnit — a unit's own shadow band index.
+	// ShadowUnit selects Light.ShroudUnit, the smaller level: the second
+	// silhouette, a soft edge, reads it (TERR-191).
 	ShadowUnit ShadowKind = iota
-	// ShadowObject selects Light.ShroudObject — the index a structure's
-	// shadow and an object's shadow both read.
+	// ShadowObject selects Light.ShroudObject, the larger level: the first
+	// silhouette of a structure, an object and an ordinary unit reads it.
 	ShadowObject
 )
 

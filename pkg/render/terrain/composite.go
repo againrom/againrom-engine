@@ -185,8 +185,7 @@ func fillCell(dst *image.RGBA, originX, originY, cellpx int, c color.RGBA) {
 }
 
 // DirtTransparentIndex is the dirt palette index that leaves the terrain pixel
-// showing. Index 0 is the transparent key of the game's 8-bpp graphics
-// (SPR256-PAL-013), and the dirt overlay honours it (TERR-DIRT-017).
+// showing: the dirt overlay skips a byte of 0 (TERR-DIRT-017).
 const DirtTransparentIndex = 0
 
 // overlayPixel composites the dirt overlay onto an impassable tile pixel.

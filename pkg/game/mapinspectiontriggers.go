@@ -58,7 +58,7 @@ func inspectScript(d *ui.InspectionDocument, m *alm.Map, script alm.Script, limi
 			s.units[uint32(u.UnitID)] = append(s.units[uint32(u.UnitID)], t)
 			s.groups[u.GroupID] = append(s.groups[u.GroupID], t)
 		case ui.KindStructure:
-			id := uint32(m.Objects[r.Index].Field12)
+			id := mapload.StructureKey(m.Objects[r.Index])
 			s.structures[id] = append(s.structures[id], t)
 		}
 	}

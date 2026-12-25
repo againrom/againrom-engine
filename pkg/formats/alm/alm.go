@@ -65,15 +65,16 @@ type Meta struct {
 // Object is one placed object/structure (type4). X/Y are u32 fixed-point (/256;
 // integer tile = value>>8). Kind (+0x08) is the extension discriminator: a record
 // whose Kind == 0x21 appends an 8-byte extension (ALM-OBJ-034), retained raw in
-// Ext (nil when absent). The ctor fields at +0x0c/+0x0e/+0x12 are raw (their field
-// ids are undecoded, R-2).
+// Ext (nil when absent). +0x0c is the placement word (a shop's stock cap, a
+// building's zero health; ALM-STRUCTREAD-228), +0x0e the owner slot
+// (ALM-OWN-039) and +0x12 the structure id (ALM-TRIG-046).
 type Object struct {
 	X       uint32 // +0x00 (/256)
 	Y       uint32 // +0x04 (/256)
 	Kind    uint32 // +0x08 (0x21 => an extension follows)
-	Field0C uint16 // +0x0c raw
-	Field0E uint32 // +0x0e raw
-	Field12 uint16 // +0x12 raw
+	Field0C uint16 // +0x0c placement word
+	Field0E uint32 // +0x0e owner slot
+	Field12 uint16 // +0x12 structure id
 	Ext     []byte // +0x14 extension (8 bytes) iff Kind==0x21, else nil
 }
 
@@ -728,9 +729,9 @@ func walkRecordsIn(data []byte, d dialect) (recordFrame, error) {
 		return f, errors.New("alm: no type-2 record (altitudes block not found)")
 	}
 	// STRICTER THAN THE ENGINE, deliberately. With no type-0 record the loader
-	// does not default: case 1's grid length and cases 4..8's loop bounds are
-	// read from stack slots only case 0 writes, so a type-0-less file carrying
-	// type-1 or any of 4..9 is UNDEFINED rather than defaulted (ALM-ORD-057).
+	// does not default: case 1's grid length and the loop bounds of cases 4, 5,
+	// 6 and 8 are read from slots only case 0 writes, so a type-0-less file
+	// carrying any of those is UNDEFINED rather than defaulted (ALM-ORD-057).
 	// "Match the engine" has no meaning there, so this reader requires the
 	// record instead of reproducing an undefined read. type-1 is required
 	// above, so in practice type-0 is required of every accepted stream.

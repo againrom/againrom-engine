@@ -96,7 +96,7 @@ func TestSecondMapCellRecordsReadWithNamedFields(t *testing.T) {
 			t.Fatalf("type-9 record %d lists %v, want %v", i, got, w)
 		}
 	}
-	if got := recordByKind(t, d, ui.KindEnchantment, 0).Label; got != "Trap: 5, power 70, source 10,11, target 10,11" {
+	if got := recordByKind(t, d, ui.KindEnchantment, 0).Label; got != "Trap: 5, power 70, source 10,11" {
 		t.Fatalf("the trap reads %q", got)
 	}
 	scenery := recordByKind(t, d, ui.KindScenery, 15*32+15)

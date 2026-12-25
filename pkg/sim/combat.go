@@ -592,7 +592,7 @@ func (e *Entity) swingBegun() bool {
 }
 
 // advanceAttack advances one attack cycle, with at most one blow or release.
-// Ready loads the wind-up and pays its first tick in the same turn. At zero,
+// Ready loads the wind-up; its first tick is paid at the next update. At zero,
 // a blow rechecks weaponSpell and releases an eligible staff spell immediately
 // (HERO-196, R2-ENGINE-1262), keeping the distance term already paid (HERO-197).
 // A loaded cast whose weaponSpell is no longer available returns to Ready;

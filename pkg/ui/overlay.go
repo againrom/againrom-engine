@@ -529,9 +529,9 @@ type MapEntity struct {
 	// simulation's own directional relation and not a same-owner test: two
 	// units under different owners can both be non-hostile, and the relation
 	// is not symmetric (`AI-DIPLO-005`; `pkg/sim/relations.go`'s own header).
-	// `UNIT-VPLAYER-021`/`UNIT-VISBIT-044` decode the original's own hostility
-	// bit as a VIEW-SIDE row on a per-player record, filled once and matching
-	// the session relation matrix on this one bit at Medium confidence — this
+	// `UNIT-VPLAYER-021` decodes the original's own hostility bit, bit 0, as a
+	// VIEW-SIDE row on a per-player record: the client fills it at the entry
+	// and a later message replaces the row (`UNIT-673`) — this
 	// build has no view-side row of its own and reads the session relation
 	// directly, which is the more current answer wherever a script changes a
 	// relation mid-mission (`DIV-259`).

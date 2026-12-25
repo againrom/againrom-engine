@@ -44,10 +44,7 @@ func (b Bounds) clamp(x, y int32, area clampArea) (int32, int32) {
 // byte does not wrap.
 func clampAxis(v, extent int32, area clampArea) int32 {
 	if area == playableCells && extent >= 17 {
-		if extent <= 256 {
-			v = int32(uint8(v))
-		}
-		return clampPlayable(int64(v), int64(extent))
+		return clampPlayable(int64(byteAxis(v, extent)), int64(extent))
 	}
 	if v < 0 || extent <= 0 {
 		return 0
@@ -56,6 +53,15 @@ func clampAxis(v, extent int32, area clampArea) int32 {
 		return extent - 1
 	}
 	return v
+}
+
+// byteAxis is the low byte of v, which is what an axis of the original holds;
+// an extent wider than a byte keeps v whole.
+func byteAxis(v, extent int32) int32 {
+	if extent > 256 {
+		return v
+	}
+	return int32(uint8(v))
 }
 
 // formationSpread is how far a member may stand from its group's centroid, in

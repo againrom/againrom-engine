@@ -400,11 +400,16 @@ func (l ScriptTriggerLayout) Write(rec, name []byte, t ScriptTrigger) {
 func (n ScriptNode) InteractiveMessage(untypedAsInt bool) bool {
 	plain := 0
 	for i, t := range n.Type {
-		if t == 1 || t == 5 || t == 6 || t == 7 || untypedAsInt && t == 0 {
-			plain++
-			if plain == 2 {
-				return scriptprofile.InteractiveDialogue(n.Opcode, int32(n.Value[i]))
+		switch t {
+		case 2, 3, 4, 8, 9:
+			continue
+		case 0:
+			if !untypedAsInt {
+				continue
 			}
+		}
+		if plain++; plain == 2 {
+			return scriptprofile.InteractiveDialogue(n.Opcode, int32(n.Value[i]))
 		}
 	}
 	return false

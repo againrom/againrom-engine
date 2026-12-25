@@ -486,7 +486,8 @@ func (w *World) cmdSavedGroupOrder(in ScriptInstant) {
 	}
 	for _, g := range groups {
 		members, _ := w.savedLiving(g)
-		point := cell{x: in.Args[1], y: in.Args[2]}
+		// The order keeps one byte per axis (TRIG-GROUPBOUNDS-136, R2-ENGINE-1314).
+		point := cell{x: byteAxis(in.Args[1], w.bounds.Width), y: byteAxis(in.Args[2], w.bounds.Height)}
 		switch order {
 		case 1, 3, subCommandDwell:
 			if !w.game.groupRoute.runsGroupOrder(order) {

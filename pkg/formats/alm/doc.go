@@ -13,10 +13,10 @@
 // engine's loader gates the count only at >= 3 and requires just the type-1 and
 // type-2 records, because those two are the planes its world builder
 // dereferences per cell with no null test (ALM-REQ-055). A missing type-3 it
-// manufactures as a W x H zero plane; types 4 and 6..9 it skips, their loop
-// bounds being type-0 fields that read 0 once the records are gone; a typeId at
-// or above 10 selects no case and is stepped over with no error
-// (ALM-REQ-056). This reader follows all of that. It stays deliberately
+// manufactures as a W x H zero plane; types 4 and 6..9 it skips, the loops of
+// 4, 6 and 8 being bounded by type-0 fields and 7 and 9 by counts of their own
+// (ALM-COUNT-195); a typeId at or above 10 selects no case and is stepped over
+// with no error (ALM-REQ-056). This reader follows all of that. It stays deliberately
 // stricter in three places, each stated in docs/story/1_100/0003-alm-container/spec.md:
 // type-0 is required, every payload-size constraint remains a rejection, and
 // formatVersion 1000 is refused as an unimplemented dialect.

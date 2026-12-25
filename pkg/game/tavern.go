@@ -42,7 +42,8 @@ func (t *townScreen) tavernMercenaries() []TavernOffer {
 // number of stock units command 0x37 builds.
 var tavernRule *town.MercenaryRule
 
-// actorMapBuckets is the bucket count of the client's actor map (ANIM-281).
+// actorMapBuckets is the bucket count of the client's actor map
+// (DLG-ORDER-085, ANIM-449).
 const actorMapBuckets = 17
 
 // tavernStockWalk is the mercenary types 1..15 in the order the actor-map walk

@@ -227,12 +227,12 @@ var ElementalSelectorOrder = [5]uint8{0, 1, 2, 3, 4}
 // the footprint side, the movement domain and the tier — and are the reason a
 // definition built from an all-sentinel row is not the zero value.
 //
-// MOVE-LIMIT-033, VERSUS-333
+// MOVE-LIMIT-033, VERSUS-333; the turn speed: MOVE-RATE-052, R2-ENGINE-777
 var unitCtorDefaults = UnitDef{
 	Body: 30, Reaction: 30, Mind: 20, Spirit: 20,
 	Health: 30, HealthMax: 30, HealthRegenPeriod: 100,
 	Mana: 0, ManaMax: 0, ManaRegenPeriod: 50,
-	Speed: 10, RotationSpeed: 16, ScanRange: 5,
+	Speed: 10, RotationSpeed: 8, ScanRange: 5,
 	Sight: 0, Reach: 1,
 	AttackChargeTime: 8, AttackRelaxTime: 4,
 	TokenSize: 1, MovementType: 1, Face: 1,
