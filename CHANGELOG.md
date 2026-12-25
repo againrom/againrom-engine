@@ -336,6 +336,17 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] A town shop opens with no shelf chosen, as in the original: press a shelf in the room to see its goods. The first choice stops whatever the shopkeeper of the first town was doing.
 - [ROM2] The shadows on a map lean the way the map says and keep that lean at every hour, as in the original. Before, they turned with the sun of the first game.
 - [ROM2] Shift, Ctrl and Pause no longer close the credits, and after a delay of the computer the text does not jump.
+- [BASE] An order to a group goes through its units in the order of the original. This decides who leads the group and who stays behind when the group is too large for one order. Before, the units went by their numbers.
+- [BASE] An order that waits for a click, such as Attack, ends when you draw a box over your units instead, as in the original. Before, your next click still gave the order.
+- [BASE] You can no longer save on the world map between a town and a mission, as in the original. Save in the town, or in the mission. The autosave at the start of a mission stays.
+- [BASE] A unit that lies wounded and bleeds shows the end of its fall again also while it is being struck, as in the original. Before, a blow stopped that picture.
+- [ROM1] In a network game you hear a fight in the fog, as in the original: the swings, the blows and the cries, fainter with the distance.
+- [ROM2] Outside a network game you hear the swings of a fight in the fog, as in the original, fainter with the distance.
+- [ROM1] The hero you looked at last in a shop, tavern or school is the one selected when the next mission starts, as in the original. Before, it was always the main hero.
+- [BASE] A mission tip you left open when you won stays through the town and shows in the next mission, as in the original.
+- [BASE] A unit sent to pick up a sack that is already gone leaves its group, as in the original. What it was doing goes on.
+- [BASE] After a LOAD the ground around your units opens on the first step and not on the first picture, as in the original.
+- [ROM1] The Hire button in the tavern is off again when you cannot pay for the squad. A double-click on the squad still draws the innkeeper's refusal.
 
 ### For map makers and modders
 
@@ -454,6 +465,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A creature whose row in the `Units` table names a shield wears it, with its defence and absorption.
 - [BASE] A trigger that names an action the map does not hold shows the message of the map's first action, when that action is a message. Before, it showed nothing.
 - [ROM2] In a map script the unit number 10001 is always the main hero, also when a unit of the map has that number. Before, the script took the map's unit.
+- [BASE] In the script instant that casts a spell from a cell, only a power of 0 stands for the default 99. A multiple of 65536 now casts with power 0, as in the original.
 
 ### For developers
 

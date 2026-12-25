@@ -43,14 +43,20 @@ func (f *flow) showHeroFigure() {
 }
 
 // dropCarry ends the carry on screen s. The passage over the world map, which
-// the town screen draws, leads from mission to mission and keeps it; the town
-// itself does not.
+// the town screen draws, leads from mission to mission and keeps it. The town
+// and the pages over it keep the tip alone (SESS-308, DIV-4020).
 func (f *flow) dropCarry(s Screen) {
-	if s == ScreenMap {
+	switch s {
+	case ScreenMap:
+		return
+	case ScreenTown:
+		if _, passage := townWorldMapScreen(f.town); passage {
+			return
+		}
+	case ScreenGameMenu, ScreenLoad, ScreenSave, ScreenMod, ScreenDocuments, ScreenCutscene:
+	default:
+		f.kept = missionCarry{}
 		return
 	}
-	if _, passage := townWorldMapScreen(f.town); passage && s == ScreenTown {
-		return
-	}
-	f.kept = missionCarry{}
+	f.kept = missionCarry{tip: f.kept.tip, tipOpen: f.kept.tipOpen}
 }

@@ -204,8 +204,8 @@ func TestReleaseTavernCaptionsMatchInstalledSelectionAndPixels(t *testing.T) {
 	partyCount := len(f.Carried)
 	f.Town.gold = price - 1
 	s.TownSurfaceClick(ui.TownSurfaceControl{Kind: ui.TownSurfaceControlButton, Index: 1}, false)
-	// A price above the purse leaves Hire enabled (SHOP-322).
-	check("unaffordable-refusal", hire, ui.GroupDigits(int64(price)), true, true, price-1)
+	// A price above the purse turns Hire off (DIV-4649).
+	check("unaffordable-refusal", hire, ui.GroupDigits(int64(price)), false, true, price-1)
 	if f.Town.MercenaryHired(typ) || len(f.Carried) != partyCount || f.Town.MercenaryPool(typ) != count {
 		t.Fatal("unaffordable Hire changed the squad or party")
 	}

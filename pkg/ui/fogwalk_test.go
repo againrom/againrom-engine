@@ -51,7 +51,7 @@ var fogWalkTable = map[string]struct {
 	"minimapPlanMarks":       {fogWalkNotADraw, "the minimap's one mark walk; it asks the fog of the cell's four corners and not the map's gate (MISSION-085)"},
 	"minimapMarkColours":     {fogWalkNotADraw, "the colour set the headless mark witness compares against; it draws nothing"},
 	"shotScreenRects":        {fogWalkGated, "the shot mark"},
-	"stepSound":              {fogWalkGated, "the blow grunt -- the numeral's other half, and a positional sound carries the direction too"},
+	"stepSound":              {fogWalkNotADraw, "the voices of the blows; playHurt applies the existing visibility and placement gates to each"},
 	"selectionScreenRects":   {fogWalkGated, "the selection rim over a selected enemy that walked into the dark"},
 	"questTargetScreenRects": {fogWalkGated, "the quest mark over a target that walked into the dark"},
 	"pathScreenSegments":     {fogWalkGated, "the ordered route of a selected unit — where he is AND where he is going"},

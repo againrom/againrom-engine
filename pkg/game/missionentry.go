@@ -30,6 +30,8 @@ type missionRequest struct {
 	projectileCounter uint16
 	// savedMap is the map name a loaded save's head holds.
 	savedMap string
+	// shown is the party ID of the hero a town room showed last, "" for none.
+	shown string
 	// hero is who the mission's main hero is, built once at entry.
 	hero missionHero
 	// loaded reads the settled driver of a loaded save.
@@ -996,8 +998,13 @@ func settleMission(r missionRequest, mw *mapWorld, v *ui.Viewer, ms *Mission, fo
 		}
 		selected := mw.files().missionSelectedStarts
 		// The end of a map selects the kept hero, who goes on to the next
-		// mission of the campaign with that mark (UNIT-685).
-		if i, ok := startingHeroIndex(ms.Party); ok && r.town != nil && i < len(r.party) && r.party[i].Carry != nil {
+		// mission of the campaign with that mark, unless a town room between
+		// them showed another (UNIT-685).
+		i, ok := startingHeroIndex(ms.Party)
+		if at := slices.IndexFunc(r.party, func(p mapload.PartyMember) bool { return p.ID == r.shown }); r.shown != "" && at >= 0 {
+			i, ok = at, true
+		}
+		if ok && r.town != nil && i < len(r.party) && r.party[i].Carry != nil {
 			selected = []int{i}
 		}
 		for _, i := range selected {

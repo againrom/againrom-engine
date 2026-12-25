@@ -675,6 +675,9 @@ func (mw *mapWorld) bindLockstep(sched *turnSchedule) {
 	mw.lockstep = sched
 	sched.diplomacy = mw.diplomacyRow()
 	mw.world.SetNetworkSession(true)
+	if mw.view != nil {
+		mw.view.HearThroughFog(mw.fogSounds()...)
+	}
 }
 
 func (mw *mapWorld) drainLocalPending() []sim.Command {

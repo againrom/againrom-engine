@@ -454,10 +454,10 @@ func (t *townScreen) townLines() []string {
 	return lines
 }
 
-// saveAdmitted is the campaign's save admission: an open town and no journey
-// home under way.
+// saveAdmitted is the campaign's save admission: an open town, the world map
+// closed and no journey home under way (TOWN-124, R2-ENGINE-5022).
 func (t *townScreen) saveAdmitted() bool {
-	return t.campaignTown().savePoint() && (t.worldMap == nil || t.worldMap.returnMission == 0)
+	return t.campaignTown().savePoint() && !t.AtWorldMap() && (t.worldMap == nil || t.worldMap.returnMission == 0)
 }
 
 // OnLeave installs what the town calls before a departure changes it.

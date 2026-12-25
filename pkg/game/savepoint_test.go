@@ -146,3 +146,20 @@ func savePointLegacySAV(t *testing.T, raw []byte, mission int) []byte {
 	}
 	return raw
 }
+
+// The world map takes no save, and the town behind it does again once the map
+// is closed (TOWN-124).
+func TestTheWorldMapTakesNoSave(t *testing.T) {
+	town := savePointCity(t).TownScreen().(*townScreen)
+	if !town.CanSave() {
+		t.Fatal("the town square takes no save")
+	}
+	town.openGatesMap()
+	if !town.AtWorldMap() || town.CanSave() {
+		t.Fatalf("at the world map %v, it takes a save %v", town.AtWorldMap(), town.CanSave())
+	}
+	town.closeWorldMap()
+	if !town.CanSave() {
+		t.Fatal("the town takes no save after the world map closed")
+	}
+}

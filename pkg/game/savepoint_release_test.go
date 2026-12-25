@@ -87,11 +87,8 @@ func TestReleaseTwoSavePointsMissionAndCity(t *testing.T) {
 	if !screen.AtTownSquare() || f.Town.Gold() != gold {
 		t.Fatal("ordinary return completion changed purse")
 	}
-	for i, room := range []townRoom{roomSquare, roomShop, roomTavern, roomSchool, roomGates} {
+	for i, room := range []townRoom{roomSquare, roomShop, roomTavern, roomSchool} {
 		screen.room = room
-		if room == roomGates {
-			screen.enterWorldMap()
-		}
 		if err := app.HeadlessKey("ctrl-f2"); err != nil || app.Screen() != ui.ScreenSave {
 			t.Fatal("resolved city room lost F2", room, err)
 		}
@@ -128,7 +125,7 @@ func TestReleaseTwoSavePointsMissionAndCity(t *testing.T) {
 	if !accepted {
 		t.Fatal("city has no acceptable tavern mission")
 	}
-	screen.enterWorldMap()
+	screen.openGatesMap()
 	selected := -1
 	for i, mission := range screen.worldMap.missions {
 		if mission.Enabled {
@@ -143,8 +140,12 @@ func TestReleaseTwoSavePointsMissionAndCity(t *testing.T) {
 	if len(screen.worldMap.route) == 0 {
 		t.Fatal("outward route is absent")
 	}
+	if err := app.HeadlessKey("ctrl-f2"); err != nil || app.Screen() != ui.ScreenTown {
+		t.Fatal("the world map opened SAVE", err, app.Screen())
+	}
+	screen.closeWorldMap()
 	if err := app.HeadlessKey("ctrl-f2"); err != nil || app.Screen() != ui.ScreenSave {
-		t.Fatal("outward city lost F2", err)
+		t.Fatal("the city behind the world map lost F2", err)
 	}
 	if err := app.HeadlessSaveEdit(store.Dir, "outward-city", ui.SaveSAV); err != nil {
 		t.Fatal(err)

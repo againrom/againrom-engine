@@ -62,7 +62,7 @@ func compareFogResave(input, got, want []byte, cols int) fogDelta {
 
 // TestReleaseFogStampAfterColdLoad repeats the owner's mission-150 run
 // (TERR-FOG-265, SAV-1308): a cold LOAD of an engine-written document, a SAVE
-// before any world tick and a SAVE after 96 world ticks, each compared with the
+// after the first world tick and a SAVE 96 world ticks later, each compared with the
 // original's at-once resave of the same input. The owner files are read from
 // AGAINROM_FOG_STAMP_DIR/<en|ru>/ and never committed; a language with no
 // files there is skipped.
@@ -116,6 +116,7 @@ func TestReleaseFogStampAfterColdLoad(t *testing.T) {
 	}
 	input, want := savFogCells(t, raw), savFogCells(t, atOnce)
 	cols := mw.fog.cols
+	mw.tick()
 	first := save("at once")
 	hash := mw.world.Hash()
 	for n := 0; n < 96; n++ {

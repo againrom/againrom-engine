@@ -114,6 +114,11 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 					found = found || sack.X == c.X && sack.Y == c.Y
 				}
 				if !found {
+					// The order still puts its unit in a Group of its own; the
+					// unit's action goes on (ITEM-250).
+					if e.Alive() && !e.OffMap {
+						w.regroupWithoutTarget([]int{i})
+					}
 					obs.recordSackPickup(SackPickupSettled{SackPickup{Taker: c.Entity, Order: c}, SackPickupAbsent})
 					continue
 				}

@@ -429,9 +429,9 @@ func TestMercenaryKeepsItsTemplateMagicStaffInStatsAndEquipment(t *testing.T) {
 	}
 }
 
-// A price above the purse leaves the Hire button on, and its press hires
-// nobody (SHOP-322).
-func TestTavernDearCardKeepsTheHireButtonAndRefuses(t *testing.T) {
+// A price above the purse turns the Hire button off, and its press hires
+// nobody (DIV-4649).
+func TestTavernDearCardTurnsTheHireButtonOffAndRefuses(t *testing.T) {
 	f := shellFrontEnd()
 	f.Town.gold = 0
 	s := f.townUI
@@ -442,7 +442,7 @@ func TestTavernDearCardKeepsTheHireButtonAndRefuses(t *testing.T) {
 	}
 	s.TownSurfaceClick(ui.TownSurfaceControl{Kind: ui.TownSurfaceControlCell, Index: merc}, false)
 	v = s.TownSurface()
-	if !v.Cells[merc].Selected || !v.Buttons[tavernButtonHire].Enabled || !v.Buttons[tavernButtonTalk].Enabled {
+	if !v.Cells[merc].Selected || v.Buttons[tavernButtonHire].Enabled || !v.Buttons[tavernButtonTalk].Enabled {
 		t.Fatalf("dear card = selected %v Hire %v Talk %v", v.Cells[merc].Selected,
 			v.Buttons[tavernButtonHire].Enabled, v.Buttons[tavernButtonTalk].Enabled)
 	}

@@ -24,6 +24,11 @@ func ListsUnits(kind uint8) bool {
 	return isGroupKind(kind)
 }
 
+// SameOrder reports that commands a and b list units of one player's one order.
+func SameOrder(a, b Command) bool {
+	return ListsUnits(a.Kind) && a.Kind == b.Kind && a.Group == b.Group && a.Player == b.Player && a.X == b.X && a.Y == b.Y
+}
+
 // listedUnit is the entity index a player's order resolves command c to, or
 // -1: no such unit, one in the dead state, or one the ordering player does not
 // own (AI-1019, R2-ENGINE-2314). A command that names no player is any

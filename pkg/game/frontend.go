@@ -1566,6 +1566,9 @@ func (f *FrontEnd) requestOpener(req missionRequest) ui.MapOpener {
 		address, _ := MissionMap(n)
 		crashreport.Note("mission %d, map %s", n, address)
 		previousGuest := f.missionIdentity(n).record
+		if request.fresh() {
+			request.shown = f.takeShownHero()
+		}
 		if err := request.fill.seatParty(&request); err != nil {
 			return nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, err
 		}

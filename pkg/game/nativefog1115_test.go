@@ -9,9 +9,8 @@ import (
 )
 
 // An ordinary SAVE between two scheduled samples carries the visible plane
-// beside exploration (DIV-805). LOAD restores both and ORs the stamp of
-// the party's bodies at a cell's centre into them (TERR-FOG-268), so the cells
-// the sample still showed behind a moved body stay visible after LOAD, as they do in the
+// beside exploration (DIV-805). LOAD restores both, so the cells the sample
+// still showed behind a moved body stay visible after LOAD, as they do in the
 // session that was not loaded.
 func TestNativeFog1115CheckpointBetweenSamples(t *testing.T) {
 	f, app, _ := sackObjectsOpen(t, nil)
@@ -39,7 +38,6 @@ func TestNativeFog1115CheckpointBetweenSamples(t *testing.T) {
 	}
 	visible := append([]byte(nil), f.live.fog.visible...)
 	explored := append([]byte(nil), f.live.fog.explored...)
-	stamp := centredSight(f.live.world, sim.SelfSlot)
 	newSample := newFogPlane(f.live.fog.cols, f.live.fog.rows)
 	newSample.refresh(f.live.world, sim.SelfSlot)
 	if bytes.Equal(newSample.visible, visible) {
@@ -73,25 +71,8 @@ func TestNativeFog1115CheckpointBetweenSamples(t *testing.T) {
 		t.Fatal("current SAV checkpoint", err)
 	}
 	itemMutationSame1115(t, before, after)
-	wantExplored := append([]byte(nil), explored...)
-	stale := 0
-	for i := range visible {
-		lit := i < len(stamp) && stamp[i] != 0
-		if lit {
-			wantExplored[i] = 1
-		}
-		if visible[i] != 0 && !lit {
-			stale++
-		}
-		if (cold.live.fog.visible[i] != 0) != (lit || visible[i] != 0) {
-			t.Fatalf("cell %d: visible after LOAD is %d, saved %d, the party's stamp %t", i, cold.live.fog.visible[i], visible[i], lit)
-		}
-	}
-	if !bytes.Equal(wantExplored, cold.live.fog.explored) {
-		t.Fatal("LOAD exploration is not the saved plane ORed with the party's stamp")
-	}
-	if stale == 0 {
-		t.Fatal("the saved sample showed no cell outside the party's stamp; the fixture does not discriminate")
+	if !bytes.Equal(visible, cold.live.fog.visible) || !bytes.Equal(explored, cold.live.fog.explored) {
+		t.Fatal("LOAD did not restore the two saved planes")
 	}
 	refreshes := 0
 	for range 64 {

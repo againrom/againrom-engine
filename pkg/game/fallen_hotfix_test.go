@@ -72,7 +72,7 @@ func TestPassiveCorpseDecayNeverStartsTheDamageJolt(t *testing.T) {
 		report := sim.StepReported(w, nil)
 		mw.observeDamage(report.Damages)
 		mw.scene++
-		mw.replayFalls()
+		mw.replayFalls(report.Damages)
 		mw.noteHeard(nil, false)
 		if len(report.Damages) != 0 || mw.damageJolt(7) != (image.Point{}) {
 			t.Fatalf("passive step %d produced damage/jolt: events=%+v jolt=%v",

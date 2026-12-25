@@ -124,7 +124,7 @@ func missionTipViewer(t *testing.T) *Viewer {
 }
 
 // TestMissionTipOutlivesMission (SESS-309, R2-ENGINE-5753): an open tip box
-// stays through a load into the next mission, but not through the main menu.
+// stays through a load or a town into the next mission, not the main menu.
 func TestMissionTipOutlivesMission(t *testing.T) {
 	const text = "a mission tip"
 	enter := func(f *flow, v *Viewer) {
@@ -145,6 +145,18 @@ func TestMissionTipOutlivesMission(t *testing.T) {
 		got := f.viewer.MissionTip()
 		if got.Text != text || !got.Showing() {
 			t.Fatalf("new mission tip %q showing %v, want %q showing", got.Text, got.Showing(), text)
+		}
+	})
+	t.Run("through the town", func(t *testing.T) {
+		f := newFlow(NewPicker(flowFixture()), nil)
+		old, fresh := missionTipViewer(t), missionTipViewer(t)
+		enter(f, old)
+		old.ShowMissionTip(text)
+		f.leaveMap()
+		f.dropCarry(ScreenTown)
+		enter(f, fresh)
+		if got := fresh.MissionTip(); got.Text != text || !got.Showing() {
+			t.Fatalf("tip %q showing %v after the town, want %q showing", got.Text, got.Showing(), text)
 		}
 	})
 	t.Run("through toMenu", func(t *testing.T) {

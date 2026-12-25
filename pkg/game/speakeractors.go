@@ -479,6 +479,33 @@ func speakerBefore(a, b uint32) bool {
 	return ba < bb || ba == bb && a > b
 }
 
+// walkOrders puts the units of each player order in cmds in the order the
+// original lists them, its walk of the unit map: the first one leads the order
+// and those past the list's end stay (AI-1828, R2-ENGINE-3815).
+func (mw *mapWorld) walkOrders(cmds []sim.Command) {
+	var walk speakerCast
+	for first, end := 0, 0; first < len(cmds); first = end {
+		c := cmds[first]
+		for end = first + 1; end < len(cmds) && sim.SameOrder(c, cmds[end]); end++ {
+		}
+		if end-first < 2 {
+			continue
+		}
+		if walk.key == nil {
+			walk = speakerCast{key: mw.speakerKey, place: mw.entryPlaces()}
+		}
+		slices.SortStableFunc(cmds[first:end], func(a, b sim.Command) int {
+			switch {
+			case walk.before(a.Entity, b.Entity):
+				return -1
+			case walk.before(b.Entity, a.Entity):
+				return 1
+			}
+			return 0
+		})
+	}
+}
+
 // entryPlaces is each unit's place, from 1, in the World's list, which a unit
 // joins at its tail as it enters the map and a LOAD builds from the file.
 func (mw *mapWorld) entryPlaces() map[sim.EntityID]int {

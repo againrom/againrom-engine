@@ -402,8 +402,7 @@ func TestReleaseApplication1170CurrentFogSelectionOptionsAndColdSave(t *testing.
 	if err != nil || !bytes.Equal(fog.Cells, wantFog) {
 		t.Fatal("ordinary SAVE kept historical Fog")
 	}
-	// LOAD already stamps the party into exploration (TERR-FOG-268), so the
-	// Fog control is the loaded document's own plane, not the first snapshot.
+	// The Fog control is the loaded document's own plane.
 	sourceFile, err := sav.Open(input)
 	if err != nil {
 		t.Fatal(err)

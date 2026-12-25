@@ -519,3 +519,17 @@ func TestOnePressIsOneGroupOrderAndTwoPressesAreTwo(t *testing.T) {
 			"twice to one cell is two orders, not one group naming it twice", got)
 	}
 }
+
+// An order to a group lists its units in the original's walk of the unit map,
+// not by number: here the newest unit comes first and leads (AI-1828).
+func TestAGroupOrderListsItsUnitsInTheWalkOfTheUnitMap(t *testing.T) {
+	mw := groupDriver(t)
+	enqueueGroup(mw)
+	var got []sim.EntityID
+	for _, c := range mw.commands() {
+		got = append(got, c.Entity)
+	}
+	if want := []sim.EntityID{14, 9, 5, 2}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("the order lists units %v, want %v", got, want)
+	}
+}

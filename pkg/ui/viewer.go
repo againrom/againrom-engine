@@ -1520,6 +1520,7 @@ type Viewer struct {
 	speechPlayer            audio.Player
 	audioScope              *AudioScope
 	soundBank               SoundBank
+	throughFog              []string
 	voices                  map[uint32]voiceMemory
 	idleVoices, namedVoices SFXVoices
 	entrySounds             []MapEntity

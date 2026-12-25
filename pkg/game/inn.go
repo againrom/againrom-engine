@@ -591,9 +591,9 @@ const (
 func innButtons(p innProfile, home *Town, seat *innSeat, sleep bool) [4]bool {
 	buttons := [4]bool{sleep, false, false, true}
 	if seat != nil {
-		// A price above the purse leaves the button on; the press is refused
-		// with its sound (SHOP-322).
-		buttons[innHire] = seat.hire()
+		// Hire is off for a squad the purse cannot pay; a double-click on its
+		// cell still draws the refusal (DIV-4649).
+		buttons[innHire] = seat.hire() && (seat.word.affordable || p.hire == nil || p.hire.cost != hireGold)
 		buttons[innTalk] = true
 	}
 	return buttons

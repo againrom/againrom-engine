@@ -73,7 +73,31 @@ func (v *Viewer) finishMarquee(x, y int) {
 			v.loadedStructures = nil
 		}
 	}
+	v.spendArmedBox(v.shiftLatch, added)
 	v.held, v.boxSpent = false, true
+}
+
+// spendArmedOrder ends the order that waited for a click once a release has
+// used it. A spell chosen in the book takes the pointer back.
+func (v *Viewer) spendArmedOrder() {
+	ruled := v.armed || v.aimed != commandNone
+	v.armed, v.aimed = false, commandNone
+	if ruled {
+		v.resumeBookCast()
+	}
+}
+
+// spendArmedBox ends the waiting order after a box, which selects and never
+// gives it. A box without Shift that took no unit leaves it waiting (AI-1829,
+// R2-ENGINE-6853).
+func (v *Viewer) spendArmedBox(shift bool, added []uint32) {
+	if !shift && len(added) == 0 {
+		return
+	}
+	v.spendArmedOrder()
+	if v.spellArmed && !v.spellNeedsBook {
+		v.dropCastKeyArm()
+	}
 }
 
 // selection is the front-end's whole memory of which units are selected:
@@ -1442,23 +1466,16 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 		}
 	}
 
-	// ONE ACTING RELEASE, ONE ARM, SPENT (moved onto the left button by this
-	// story). It is lowered after decide has read it and by the TAP alone --
-	// whatever that tap produced, including a tap that produced nothing at all
-	// and one that fell outside the map. Spending it only on a tap that issued
-	// something would leave the mode up after a misfire, and the next tap would
-	// attack a unit the player was reaching for with a move.
-	//
-	// A MARQUEE DOES NOT SPEND IT. A rectangle goes to the selection routine
-	// and never reaches the cursor-to-order dispatch at all (`AI-SELECT-122`,
-	// `AI-CLICK-050`), so it is not the press the mode was armed for.
-	if g.tap {
-		ruled := v.armed || v.aimed != commandNone
-		v.armed = false
-		v.aimed = commandNone
-		if ruled {
-			v.resumeBookCast()
-		}
+	// ONE ACTING RELEASE, ONE ARM, SPENT. It is lowered after decide has read
+	// it, by a TAP whatever that tap produced, including nothing at all or a
+	// point outside the map. Spending it only on a tap that issued something
+	// would leave the mode up after a misfire, and the next tap would attack a
+	// unit the player was reaching for with a move.
+	switch {
+	case g.tap:
+		v.spendArmedOrder()
+	case g.boxed:
+		v.spendArmedBox(g.shift, added)
 	}
 	// A book spell stays armed for repeated casts; scrolls go through releaseItemCast.
 	if ok && len(ords) > 0 && ords[0].spell != 0 {

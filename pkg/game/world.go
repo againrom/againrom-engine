@@ -4464,6 +4464,7 @@ func (mw *mapWorld) commands() []sim.Command {
 			}
 			joined = append(joined, c)
 		}
+		mw.walkOrders(joined[len(cmds):])
 		cmds = joined
 	}
 	return cmds
@@ -4627,7 +4628,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	// produced is selected at this tick's scene, following the restored World
 	// tick. It advances here and nowhere else; nothing canonical reads it.
 	mw.scene++
-	mw.replayFalls()
+	mw.replayFalls(report.Damages)
 	// Teleport arrivals reveal their surroundings before the same frame is
 	// pushed. Ordinary updates retain the periodic world-tick cadence.
 	mw.stampMoved()
@@ -5910,10 +5911,10 @@ func (mw *mapWorld) observeDeath(id sim.EntityID) int {
 const fallReplayTicks = 4
 
 // replayFalls runs the last two frames of the fall again on each fallen body
-// whose health changed without a blow: a bleed for the player who owns it, a
-// heal that leaves it lying for every player (ANIM-DEATH-007, ANIM-126). A
-// body that still jolts from a blow (DIV-488) starts none.
-func (mw *mapWorld) replayFalls() {
+// whose health changed beside the tick's blows: a bleed for the player who owns
+// it, a heal that leaves it lying for every player. A blow plays none and stops
+// none (ANIM-765); it only jolts the body (DIV-488).
+func (mw *mapWorld) replayFalls(blows []sim.DamageEvent) {
 	for id := range mw.replay {
 		if e, ok := mw.entity(id); !ok || e.Alive() {
 			delete(mw.replay, id)
@@ -5927,8 +5928,14 @@ func (mw *mapWorld) replayFalls() {
 		if !ok || e.Alive() || e.Decay >= sim.DecayBones {
 			continue
 		}
-		bled := e.HP < was.hp && sim.LifeDead.Holds(int64(was.hp), 0, false) && e.Owner == mw.localSlot
-		if at, jolts := mw.hurt[was.id]; !bled && e.HP <= was.hp || jolts && mw.scene-at < len(fallenDamageJolt) {
+		struck := was.hp
+		for _, blow := range blows {
+			if blow.Target == was.id && blow.AfterHP < blow.BeforeHP {
+				struck += blow.AfterHP - blow.BeforeHP
+			}
+		}
+		bled := e.HP < struck && sim.LifeDead.Holds(int64(struck), 0, false) && e.Owner == mw.localSlot
+		if !bled && e.HP <= struck {
 			continue
 		}
 		if mw.replay == nil {
@@ -6009,9 +6016,6 @@ func (mw *mapWorld) observeDamage(events []sim.DamageEvent, ticks ...uint64) {
 			mw.hurt = make(map[sim.EntityID]int)
 		}
 		mw.hurt[event.Target] = nextScene
-		if at, ok := mw.replay[event.Target]; ok {
-			mw.replay[event.Target] = min(at, nextScene-fallReplayTicks) // the jolt ends it
-		}
 	}
 }
 

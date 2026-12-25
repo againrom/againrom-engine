@@ -21,7 +21,13 @@ func TestAStampAfterLoadOpensTheBlockOfAWordWithNoWholeCell(t *testing.T) {
 		e.NativeBasis.Scalars[sim.ScalarUA4] = tc.low
 		mw := fogMoverWorld(t, e)
 		mw.fog = newFogPlane(int(fogTestBounds.Width), int(fogTestBounds.Height))
+		mw.stampMoved()
 		mw.stampAfterLoad()
+		if got := countState(mw.fog.explored, 1); got != 0 {
+			t.Errorf("saved low byte %#x: LOAD itself explores %d cells", tc.low, got)
+		}
+		sim.Step(mw.world, nil)
+		mw.stampMoved()
 		if got := countState(mw.fog.visible, 1); got != tc.want {
 			t.Errorf("saved low byte %#x: the stamp after LOAD lights %d visible cells, want %d", tc.low, got, tc.want)
 		}

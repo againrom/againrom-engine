@@ -3,6 +3,7 @@ package ui
 import (
 	"image"
 	"math"
+	"slices"
 	"strconv"
 	"time"
 
@@ -155,6 +156,10 @@ func (v *Viewer) playSlotAt(slot int, owner uint32, cell image.Point) {
 	v.PlayEffectAtFine("map-effect", slot, owner, cell, cell.Mul(256).Add(image.Pt(128, 128)))
 }
 
+// HearThroughFog names the sources that sound from out of sight, placed and
+// faded as any other. Every other source keeps to the cells in sight.
+func (v *Viewer) HearThroughFog(sources ...string) { v.throughFog = sources }
+
 // placeAndPlay plays the sample resolve answers at cell, placed against the
 // listener, on player. The sample is resolved only after every
 // gate has passed.
@@ -162,7 +167,7 @@ func (v *Viewer) placeAndPlay(player audio.Player, owner uint32, cell, fine imag
 	if player == nil {
 		return
 	}
-	if !v.fogGateEntity(owner, cell.X, cell.Y) {
+	if !v.fogGateEntity(owner, cell.X, cell.Y) && !slices.Contains(v.throughFog, source) {
 		return
 	}
 	geometry, ok := v.soundGeometry()
@@ -380,14 +385,10 @@ func (v *Viewer) stepSound(now time.Time) {
 			v.receiveDamageNumeral(e, message.tick, e.HP-message.afterHP, now)
 			if m.framed {
 				if m.hp == hp {
-					if v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {
-						v.playHurt(e, hurtNone)
-					}
+					v.playHurt(e, hurtNone)
 				} else if k, ok := hurtEvent(m.hp, e.MaxHP); ok && m.claim(now, GruntThrottle) {
 					v.voices[e.ID] = m
-					if v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {
-						v.playHurt(e, k)
-					}
+					v.playHurt(e, k)
 				}
 			}
 			m.hp, m.damaged = hp, true
@@ -399,13 +400,11 @@ func (v *Viewer) stepSound(now time.Time) {
 			healed := lying && !m.alive && e.Life != LifeAlive && e.HP > m.hp && e.HP <= 0
 			if (bled || healed) && m.claim(now, GruntThrottle) {
 				v.voices[e.ID] = m
-				if v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {
-					v.playHurt(e, hurtHard)
-				}
+				v.playHurt(e, hurtHard)
 			}
 			// A blow to below -10 skips the fallen stage and its cue
 			// (R2-ENGINE-5832, ANIM-095).
-			if fell && e.HP >= GruntFloor && v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {
+			if fell && e.HP >= GruntFloor {
 				v.playHurt(e, hurtDie)
 			}
 			m.framed, m.hp, m.alive, m.damaged = true, e.HP, e.Life == LifeAlive, false

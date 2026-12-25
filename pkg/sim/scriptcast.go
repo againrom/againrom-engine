@@ -36,10 +36,10 @@ type scriptCast struct {
 // (TRIG-CASTACTOR-044). Instant 24 has no default and stores its word as is.
 const scriptCastDefaultPower = 99
 
-// scriptCastPower applies instant 21's substitution; instant 24 stores its
-// authored power as is, zero included.
+// scriptCastPower applies instant 21's substitution, which tests the whole
+// argument before its low word is stored (TRIG-CASTACTOR-044, R2-ENGINE-1741).
 func scriptCastPower(p int32) uint16 {
-	if uint16(p) == 0 {
+	if p == 0 {
 		return scriptCastDefaultPower
 	}
 	return uint16(p)

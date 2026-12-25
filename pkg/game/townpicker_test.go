@@ -231,3 +231,17 @@ func TestSchoolTrainsAPlayerCharacterAfterSteppingPastASquad(t *testing.T) {
 		}
 	}
 }
+
+// The hero a town room showed last enters the next mission selected, and the
+// mission after that takes the first one again (UNIT-685).
+func TestTheHeroShownLastInTownIsTakenOnce(t *testing.T) {
+	f := shellFrontEnd()
+	f.Carried = []mapload.PartyMember{{ID: "first"}, {ID: "second"}}
+	f.townUI.shopMember = 1
+	if got := f.takeShownHero(); got != "second" {
+		t.Fatalf("the town hands over %q, want the hero it showed", got)
+	}
+	if got := f.takeShownHero(); got != "" {
+		t.Fatalf("a second mission takes %q, want none", got)
+	}
+}

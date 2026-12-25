@@ -78,4 +78,14 @@ func TestASwingInTheFogIsSilent(t *testing.T) {
 	if len(rec.plays) != 1 {
 		t.Fatalf("plays = %d, want 1 — a swing in a visible cell sounds", len(rec.plays))
 	}
+
+	// A source named as heard through the fog sounds there, and no other.
+	v.HearThroughFog("unit-swing")
+	dark := image.Pt(2, 2)
+	for _, source := range []string{"unit-swing", "map-effect"} {
+		v.PlayEffectAtFine(source, soundSwingSlot, 2, dark, dark.Mul(256))
+	}
+	if len(rec.plays) != 2 {
+		t.Fatalf("plays = %d, want 2 — the swing alone is heard through the fog", len(rec.plays))
+	}
 }

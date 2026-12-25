@@ -200,37 +200,15 @@ func atCellCentre(w *sim.World, e sim.Entity) bool {
 	return e.Transit == 0 && (!loaded || x == 0x80 && y == 0x80)
 }
 
-// centredSight is the stamp of every body at a cell's centre that the stamp's
-// gate admits for viewer.
-func centredSight(w *sim.World, viewer uint32) []byte {
-	var ids []sim.EntityID
-	for _, e := range w.EntityView() {
-		if atCellCentre(w, e) {
-			ids = append(ids, e.ID)
-		}
-	}
-	return w.SightOf(viewer, ids)
-}
-
-// stampAfterLoad is the party's first stamp after a LOAD (TERR-FOG-268). The
-// original explores more cells within two sub-ticks (SAV-1311), by an unread
-// route; this game stamps before the first visible frame (DIV-3445): the sight
-// of the bodies at a cell's centre joins the visible and the explored layers.
-// A body between two cells has lit neither: it stamps where it lands. A fresh
-// body of the second game stamps on its first update too, as nothing sets its
-// last stamped cell before (R2-ENGINE-5731, Medium).
+// stampAfterLoad leaves every body unlit after a LOAD: one at a cell's centre
+// stamps on the first step, not before the first frame, and one between two
+// cells where it lands (TERR-FOG-268, TERR-FOG-280, R2-ENGINE-5731).
 func (mw *mapWorld) stampAfterLoad() {
 	if mw.fog == nil || mw.world == nil {
 		return
 	}
 	for id := range mw.stamped {
-		if e, ok := mw.world.Entity(id); ok && !atCellCentre(mw.world, e) {
-			mw.stamped[id] = image.Pt(-1, -1)
-		}
-	}
-	mw.fog.fold(centredSight(mw.world, mw.localSlot))
-	if mw.view != nil {
-		mw.push()
+		mw.stamped[id] = image.Pt(-1, -1)
 	}
 }
 

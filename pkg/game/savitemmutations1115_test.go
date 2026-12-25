@@ -108,31 +108,6 @@ func itemMutationOpen(t *testing.T, defensive int32, shared bool) (*FrontEnd, *u
 	return f, app
 }
 
-// expectLoadedFog is what a first-game LOAD makes of a saved snapshot's fog.
-// Both planes cross the save (DIV-805), and the party's stamp at the loaded
-// state (TERR-FOG-268) is ORed into both. The second game takes no stamp.
-func expectLoadedFog(t *testing.T, s *Snapshot) {
-	t.Helper()
-	if s.Residue.FogVisible == nil {
-		return
-	}
-	var world sim.World
-	if err := world.UnmarshalBinary(s.World); err != nil {
-		t.Fatal(err)
-	}
-	if playsSecondGame(&world) {
-		return
-	}
-	stamp := centredSight(&world, sim.SelfSlot)
-	visible, explored := slices.Clone(s.Residue.FogVisible), slices.Clone(s.Residue.FogExplored)
-	for i := range visible {
-		if i < len(stamp) && stamp[i] != 0 {
-			visible[i], explored[i] = 1, 1
-		}
-	}
-	s.Residue.FogVisible, s.Residue.FogExplored = visible, explored
-}
-
 func itemMutationSame1115(t *testing.T, want, got Snapshot) {
 	t.Helper()
 	// The retained input Document is transport provenance, not the live item
@@ -146,7 +121,6 @@ func itemMutationSame1115(t *testing.T, want, got Snapshot) {
 	if err := world.UnmarshalBinary(want.World); err != nil {
 		t.Fatal(err)
 	}
-	expectLoadedFog(t, &want)
 	want.CurrentRoster = maps.Clone(want.CurrentRoster)
 	for _, e := range world.Entities() {
 		member, ok := want.CurrentRoster[e.ID]
