@@ -95,16 +95,40 @@ func withItemKey(code uint16, k ItemKey) uint16 {
 		uint16(k.Class&lootClassMask)<<lootClassShift | uint16(k.Index&lootIndexMask)
 }
 
-// Moves maps map-authored class and item numbers to their runtime numbers.
+// ScriptItem is the item a script node's value names: the code's word, and the
+// number of a mod's own material above it (DIV-7504).
+func ScriptItem(v uint32) (word, own uint16) { return uint16(ScriptItemCodeBase + v), uint16(v >> 16) }
+
+// ScriptItemValue is ScriptItem's inverse.
+func ScriptItemValue(word, own uint16) uint32 {
+	return uint32(own)<<16 | uint32(uint16(uint32(word)-ScriptItemCodeBase))
+}
+
+// Moves maps map-authored class, item and material numbers to their runtime
+// numbers. A material is the upper half of an item's number.
 type Moves struct {
 	Units      map[int]int
 	Structures map[int]int
 	Items      map[ItemKey]ItemKey
+	Materials  map[uint16]uint16
+}
+
+// item is the item of word and own after the moves, and whether they move it.
+func (m Moves) item(word, own uint16) (uint16, uint16, bool) {
+	key, row := m.Items[ItemKeyOf(word)]
+	if row {
+		word = withItemKey(word, key)
+	}
+	to, material := m.Materials[own]
+	if material {
+		own = to
+	}
+	return word, own, row || material
 }
 
 // Empty reports that m moves nothing.
 func (m Moves) Empty() bool {
-	return len(m.Units) == 0 && len(m.Structures) == 0 && len(m.Items) == 0
+	return len(m.Units) == 0 && len(m.Structures) == 0 && len(m.Items) == 0 && len(m.Materials) == 0
 }
 
 // Move applies moves to the document's records in one pass over the records.
@@ -154,7 +178,7 @@ func (d *Document) Move(moves Moves) error {
 				}
 			}
 		case TypeScript:
-			if len(moves.Items) == 0 {
+			if len(moves.Items) == 0 && len(moves.Materials) == 0 {
 				continue
 			}
 			frame, err := FrameScript(payload)
@@ -168,16 +192,15 @@ func (d *Document) Move(moves Moves) error {
 						if le.Uint32(rec[ScriptNodeTypes+4*k:]) != ScriptParamItem {
 							continue
 						}
-						code := uint16(ScriptItemCodeBase + le.Uint32(rec[ScriptNodeValues+4*k:]))
-						if to, ok := moves.Items[ItemKeyOf(code)]; ok {
-							next := withItemKey(code, to)
-							le.PutUint32(rec[ScriptNodeValues+4*k:], uint32(uint16(uint32(next)-ScriptItemCodeBase)))
+						value := rec[ScriptNodeValues+4*k:]
+						if word, own, ok := moves.item(ScriptItem(le.Uint32(value))); ok {
+							le.PutUint32(value, ScriptItemValue(word, own))
 						}
 					}
 				}
 			}
 		case TypeLoot:
-			if len(moves.Items) == 0 || m.Meta.Word2C == 0 {
+			if len(moves.Items) == 0 && len(moves.Materials) == 0 || m.Meta.Word2C == 0 {
 				continue
 			}
 			heads, end, err := lootHeads(m, payload)
@@ -192,9 +215,9 @@ func (d *Document) Move(moves Moves) error {
 				elemN := int(le.Uint32(payload[h+LootCount:]))
 				for k := 0; k < elemN; k++ {
 					elem := payload[h+head+k*LootElementSize:]
-					code := le.Uint16(elem[LootElementCode:])
-					if to, ok := moves.Items[ItemKeyOf(code)]; ok {
-						le.PutUint16(elem[LootElementCode:], withItemKey(code, to))
+					code := le.Uint32(elem[LootElementCode:])
+					if word, own, ok := moves.item(uint16(code), uint16(code>>16)); ok {
+						le.PutUint32(elem[LootElementCode:], uint32(own)<<16|uint32(word))
 					}
 				}
 			}
@@ -208,6 +231,7 @@ func (d *Document) Move(moves Moves) error {
 			if uint64(size) != want && !(i == len(d.spans)-1 && uint64(len(d.data)-start) >= want) {
 				continue
 			}
+			// An offer holds sixteen bits, so it names no own material.
 			offers := d.data[start : start+int(n11a)]
 			for at := 0; at < len(offers); at += rom2Type11A {
 				if le.Uint32(offers[at+4:])&2 == 0 {

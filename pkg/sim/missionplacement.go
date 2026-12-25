@@ -129,9 +129,7 @@ func (s partySeat) cell(x, y, radius int32, hero bool, admit func(x, y int32) bo
 }
 
 // missionPlacementCell is the first admitted cell of the radius search, or on
-// failure the last one tried (R2-ENGINE-531, DIV-7442). The first game widens
-// from the offered cell; a failed second-game search keeps that last cell off
-// the map.
+// failure the last one tried (R2-ENGINE-531, DIV-7442).
 func missionPlacementCell(x, y, radius int32, draw func(int32) int32, keep func(x, y int32) (int32, int32), low func(y int32) bool, admit func(int32, int32) bool) (int32, int32, bool) {
 	half := radius / 2
 	lastX, lastY := x, y
@@ -165,11 +163,9 @@ func missionPlacementCell(x, y, radius int32, draw func(int32) int32, keep func(
 	return lastX, lastY, false
 }
 
-// missionPlacementWiden seats a first-game member the radius search could not
-// place on the first admitted cell of growing square rings d = 1, 2, ... around
-// the offered cell (MISSION-401). Every ring cell passes through keep and low
-// and the same admit; the order is fixed and no draw is taken, so later draws
-// do not move. It reports false only when the whole map admits no cell.
+// missionPlacementWiden is the first admitted cell of growing square rings
+// around the offered cell (DIV-7517), false when the whole map admits none. The
+// order is fixed and no draw is taken, so later draws do not move.
 func missionPlacementWiden(x, y int32, keep func(x, y int32) (int32, int32), low func(y int32) bool, admit func(int32, int32) bool, bounds Bounds) (int32, int32, bool) {
 	abs := func(v int32) int32 {
 		if v < 0 {

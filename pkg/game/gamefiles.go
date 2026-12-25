@@ -199,8 +199,6 @@ type gameFiles struct {
 	spreadFullFirstLine bool
 	// arrowLightsByPage is ui.DocumentPanelArt's rule of the same name.
 	arrowLightsByPage bool
-	// documentLineGap is ui.DocumentPanelArt's LineGap.
-	documentLineGap int
 	// packHolds names the carried items no drag lifts off the mission strip.
 	packHolds itemSet
 }
@@ -309,7 +307,6 @@ var firstGameFiles = gameFiles{
 	spreadFullFirstLine:    false,
 	arrowLightsByPage:      false,
 	fallenAirPassed:        false,
-	documentLineGap:        2,
 	missionSelectedStarts:  nil,
 	gameMenu:               ui.GameMenuProfile{},
 	humanSpeakers:          false,
@@ -390,7 +387,6 @@ var secondGameFiles = gameFiles{
 	arrowLightsByPage:     true,
 	fallenAirPassed:       true,
 	shadowsByMap:          true,
-	documentLineGap:       0,
 	missionSelectedStarts: []int{0},
 	missionScreen:         ui.MissionScreen{NoticeOnScreen: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, AnimalGroups: true, ClampedGold: true, UnitInManyGroups: true, GrazingBox: true, Pointer: ui.PointerKeys{CtrlSwarmsFoe: true, AltFirst: true, BookCastTakesSack: true, BookCastSelects: true, UngatedOrderKeys: true, AttackOverEdge: true}, SteamUnlit: true},
 	gameMenu:              secondGameMenu,

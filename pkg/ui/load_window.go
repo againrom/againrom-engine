@@ -32,6 +32,8 @@ type loadWindow struct {
 	// loads only after one; focus loss, a key or wheel step, a scroll bar
 	// gesture, a press off the rows, a load and a closed list clear it.
 	rowPressed bool
+	// besidePressed is a held press on no control of a HeldPick page.
+	besidePressed bool
 	// doubled: a double click's second press; its release loads.
 	doubled bool
 	// place is where the open page last saw the pointer: only a move gives a
@@ -491,7 +493,8 @@ func (a *App) stepPage(v pageView, in appInput) {
 		}, v.page.plaques.Layout.Detail.Nav.Rect.Rectangle())
 	}
 	if !in.PrimaryPressed && !in.PrimaryReleased {
-		if v.ui.rowPressed && in.Viewer.PrimaryDown && ok && !v.confirming() && role.side.moves(f) {
+		v.ui.besidePressed = v.ui.besidePressed && in.Viewer.PrimaryDown
+		if (v.ui.rowPressed || v.ui.besidePressed) && in.Viewer.PrimaryDown && ok && !v.confirming() && role.side.moves(f) {
 			// The choice follows the held pointer (R2-ENGINE-5961).
 			if row, on := a.rowAt(v, p); on {
 				l.Select(row)
@@ -521,6 +524,7 @@ func (a *App) stepPage(v pageView, in appInput) {
 		row, rowOK = a.rowAt(v, p)
 	}
 	if in.PrimaryPressed {
+		v.ui.besidePressed = v.page.HeldPick && !hit
 		if !v.confirming() {
 			if hit && !f.controlState(v, c).disabled {
 				v.takeFocus(c)

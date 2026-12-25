@@ -37,6 +37,8 @@ type TipPanelView struct {
 	TextInset [4]int
 	// SpaceToggles is the room rule of the same name (TipRooms).
 	SpaceToggles bool
+	// TextPasses is the row rule of the same name (TipRow).
+	TextPasses bool
 	// Owner is the tip table row the popup was built from.
 	Owner TipOwner
 	// Positioned lines replace the text and controls. A pointer keeps views comparable.
@@ -141,7 +143,7 @@ func TipPanelEventAt(v TipPanelView, p image.Point, down bool) (TipControlKind, 
 	if l.holds(int(TipControlClose), p) {
 		return TipControlClose, true
 	}
-	if !down && p.In(v.textRect()) {
+	if !down && !v.TextPasses && p.In(v.textRect()) {
 		return TipControlNone, true
 	}
 	if l.holds(int(TipControlToggle), p) {

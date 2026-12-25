@@ -594,8 +594,7 @@ func scriptNodeIndex(nodes []alm.ScriptNode, id uint32) int {
 // scriptGroupParam is the parameter type code of a Target_Group value, and
 // scriptHeroBand to scriptHeroTop the Target_Unit values that name the party
 // and no placed unit. A value above the band is the name band 11001..11008,
-// which a mission with a party resolves but this check supplies no party, so
-// it names the value as it names a missing placement (TRIG-456).
+// which needs a party; the check has none and names it as a missing placement.
 const (
 	scriptGroupParam = 2
 	scriptHeroBand   = 10001

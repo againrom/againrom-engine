@@ -953,3 +953,24 @@ func TestDollSlotDragToPackUnequipsAtEveryScaledPressPixel(t *testing.T) {
 		}
 	}
 }
+
+// A worn thing let go over the pack names the place before the pointed item,
+// and the end of the pack past the last one (TOWN-774).
+func TestPackReleasePlacesAWornThingBeforeThePointedItem(t *testing.T) {
+	for _, tc := range []struct{ cell, place int }{{1, 1}, {4, 3}} {
+		v, box := openDollAt(t)
+		v.invSubject.Pack = make([]*image.RGBA, 3)
+		v.invSubject.PackCount, v.invSubject.PackPurse = nil, nil
+		sx, sy := dollMaskPoint(box, 0, 0)
+		px, py := packCellCenter(t, v, tc.cell)
+
+		dollPress(v, sx, sy)
+		dollMove(v, sx+3*TapSlop, sy)
+		dollRelease(v, px, py)
+
+		place, pointed := v.InventoryDollUnequipPlace()
+		if !pointed || place != tc.place {
+			t.Errorf("release over cell %d: place %d,%v want %d", tc.cell, place, pointed, tc.place)
+		}
+	}
+}

@@ -29,7 +29,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A save made in a mod where more than 1024 characters have fallen or stand at a place of the world map opens. Before, it was refused.
 - [ROM1] In a mod whose missions part by the hero's class, a mage goes his own way from the first mission on, also after a load of the save made at the start of a mission. Before, he could get the fighter's mission or a mercenary of the fighter's way.
 - [ROM2] A shop cell shows the price a mod gives a shipped item. Before, it showed the game's own price and took the mod's.
-- [BASE] With two or more mods on, the buildings and items on a mod's own maps are now the ones that mod placed. Before, another mod's building or item could stand there, or nothing did.
+- [BASE] With two or more mods on, the buildings and items on a mod's own maps, those of an added material too, are now the ones that mod placed. Before, another mod's building or item could stand there, or nothing did.
 - [BASE] The game menu lights one button only, the one Enter presses. Before, Tab or an arrow with the pointer resting on another button lit two.
 - [ROM2] The Russian game's hero name field no longer takes the ~ sign, and the rows of the multiplayer character list answer the pointer only inside the list's view, as in the original.
 - [ROM2] A wounded enemy that Darkness covers after you have struck him down no longer takes the kill away from the one who felled him. Before, the experience and the count went to whoever had cast the cloud.
@@ -41,7 +41,6 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] On your own maps a building record of the kind the second game flags as a bridge is built as a bridge, and a building spell that names a unit the map does not have is left out, as in the original.
 - [ROM1] Flying units, their health bars and the shots to and from them are now drawn at ground level, as in the original. Before, they floated above their cell.
 - [BASE] The picture of a sack on the ground now counts equal things lying in it together once, as in the original. Before, a pile of potions could show a richer sack.
-- [BASE] A mage who changes weapon while a staff spell is being cast now finishes the spell of the old staff. Before, he cast the new weapon's spell or struck with it.
 - [ROM1] A member of your party who finds no free cell near the start of a mission now stands on the nearest free cell farther off. Before, he was left off the map for the whole mission.
 - [BASE] With a thing in your hand the command panel no longer gives or arms an order when the pointer crosses it.
 - [ROM1] M, S and P do nothing when you have no units of your own selected. With Attack armed, the scroll arrow now shows at the edge of the screen.
@@ -70,6 +69,15 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A character file from a multiplayer map now describes the defence, armour and damage of worn things for the original game.
 - [BASE] With several heroes chosen at one sack, P now picks the same one as the original, also after a hero came out of a shop.
 - [ROM2] A mod that changes the sight shift no longer changes your own fog, only what computer units see.
+- [BASE] A mage can no longer change or take off a staff or shield while the staff is casting, and no weapon or shield can be dragged out of the pack during a blow. If the staff goes another way, the spell already begun is still his; before, he cast the new weapon's spell or struck with it.
+- [BASE] A worn thing dragged onto the pack now lands before the item you point at.
+- [ROM2] A click through the text of an open tip now works on the ground in a mission and on the buildings of a town square.
+- [ROM1] The lines of a document stand closer, as in the original, and a full page stays inside its frame.
+- [ROM1] Putting another ware on the counter no longer cuts off what the merchant is saying.
+- [ROM1] A shop shelf now opens as soon as you press it.
+- [BASE] A selected building's health bar no longer covers the bar of a unit on the same cell.
+- [BASE] The Drop Gold window keeps its caret and button from one mission or load to the next; Alt+S now takes a picture on the credits and in the list of films.
+- [ROM2] On the save and load pages, a button held since a press beside the list now chooses the row you move onto.
 
 ### For map makers and modders
 

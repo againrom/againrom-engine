@@ -100,20 +100,12 @@ func TestDocumentsPanelDrawsItsThreeControlsAtTheirOwnRects(t *testing.T) {
 // between lines, and that a page holds at most 21 of them.
 //
 // The expectation is drawn here with direct font.Draw calls from
-// (92+docParagraphIndent, 72) at the font's height and each game's gap, and
-// compared over the whole frame. Every fixture line is a paragraph of one
-// word, so it is set in and never justified.
+// (92+docParagraphIndent, 72) at the font's height, and compared over the
+// whole frame. Every fixture line is a paragraph of one word, so it is set in
+// and never justified.
 func TestDocumentsPanelDrawsTheTextPageAtItsOwnOriginAndPitch(t *testing.T) {
-	for _, gap := range []int{2, 0} {
-		documentsPageAtGap(t, gap)
-	}
-}
-
-func documentsPageAtGap(t *testing.T, gap int) {
-	t.Helper()
 	font := documentsTestFont()
 	art := documentsTestArt()
-	art.LineGap = gap
 	p := newDocumentPanel(art, font, []DocumentPage{{Text: documentsTestBody()}})
 	lines := p.lines[0]
 	if len(lines) <= docPageLines {
@@ -128,12 +120,12 @@ func documentsPageAtGap(t *testing.T, gap int) {
 
 	want := composeDocumentsPanel(newDocumentPanel(documentsTestArt(), nil, nil))
 	for i := 0; i < docPageLines; i++ {
-		font.Draw(want, lines[i].text, 92+docParagraphIndent, 72+i*(font.Height()+gap), docTextColor)
+		font.Draw(want, lines[i].text, 92+docParagraphIndent, 72+i*font.Height(), docTextColor)
 	}
 
 	got := composeDocumentsPanel(p)
 	if !bytes.Equal(got.Pix, want.Pix) {
-		t.Fatalf("gap %d: the composed text page does not match 21 lines drawn from (92+docParagraphIndent,72)", gap)
+		t.Fatal("the composed text page does not match 21 lines drawn from (92+docParagraphIndent,72)")
 	}
 
 	// The second page starts at line 21 and holds what is left, which is what
@@ -143,7 +135,7 @@ func documentsPageAtGap(t *testing.T, gap int) {
 	}
 	want2 := composeDocumentsPanel(newDocumentPanel(documentsTestArt(), nil, nil))
 	for i := docPageLines; i < len(lines); i++ {
-		font.Draw(want2, lines[i].text, 92+docParagraphIndent, 72+(i-docPageLines)*(font.Height()+gap), docTextColor)
+		font.Draw(want2, lines[i].text, 92+docParagraphIndent, 72+(i-docPageLines)*font.Height(), docTextColor)
 	}
 	if !bytes.Equal(composeDocumentsPanel(p).Pix, want2.Pix) {
 		t.Fatal("the second page does not match the lines from 21 on, drawn from (92+docParagraphIndent,72)")

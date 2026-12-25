@@ -57,8 +57,7 @@ const (
 	// scriptHeroBandLow/High and spelled here on the same terms as the opcodes
 	// above. A value below the low edge is a placed record's own unit id; the
 	// band itself is an ordinal into the live player list; above the high edge
-	// is the name band 11001..11008, which resolves only from roles this verb
-	// supplies none of (TRIG-456). The listing needs them to say why a
+	// is the name band 11001..11008 (TRIG-456). The listing needs them to say why a
 	// reference did not resolve, which is four facts and not one.
 	heroBandLow  = 10001
 	heroBandHigh = 11000
@@ -487,9 +486,8 @@ func unitBand(v uint32) string {
 // ordinal names nobody in a one-player build even with a party, which is a
 // standing limitation of this tree and not of the run.
 //
-// Above the high edge is the name band 11001..11008. pkg/mapload carries its
-// table, but this verb supplies no party or roles, so a name-band reference
-// still fails here by construction (TRIG-456).
+// Above the high edge is the name band, which fails here for want of a party
+// too.
 func unitFailureNote(v uint32) string {
 	switch {
 	case v < heroBandLow:

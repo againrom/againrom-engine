@@ -230,6 +230,9 @@ type SavePage struct {
 	// Overwrite is the window asking before a write over an existing file, on
 	// a page whose row asks; without one the page lists the files in its body.
 	Overwrite PageConfirm
+	// HeldPick lets a button held since a press on no control choose the row
+	// the pointer comes onto (R2-ENGINE-5961).
+	HeldPick bool
 	// Ruled rules every list row and fills the chosen row opaque and dark.
 	Ruled bool
 	// Framed draws every list row as its own sunken frame, with no well

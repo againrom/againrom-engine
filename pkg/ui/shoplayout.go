@@ -47,6 +47,10 @@ type ShopLayout struct {
 	// corner opens over the table strip; it needs Character.
 	Character, Book bool
 
+	// ShelfAtPress opens a shelf of the room picture at the press (TOWN-478,
+	// SHOP-407).
+	ShelfAtPress bool
+
 	// BookOffset moves the open book from the table strip's corner.
 	BookOffset image.Point
 
@@ -110,7 +114,7 @@ var firstShopLayout = ShopLayout{
 	ArrowUp: shopArrowUpRect, ArrowDown: shopArrowDownRect, PackLeft: shopPackLeftRect, PackRight: shopPackRightRect,
 	ShelfPick: shopShelfPickRects, Merchant: shopMerchantRect, Button: shopButtonRects,
 	Room: shopRoomOrigin, Frame: shopFrameOrigin, Message: shopMessageRect,
-	Character: true, Book: true, HeldItemRegions: true,
+	Character: true, Book: true, HeldItemRegions: true, ShelfAtPress: true,
 	UndoWide:     image.Rect(0, 20, 141, 52), // (494,35)-(635,67), SHOP-SCREEN-035
 	ShelfCaption: [4]int{62, 63, 64, 65},
 }

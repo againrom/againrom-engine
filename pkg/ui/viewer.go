@@ -1015,6 +1015,9 @@ type Viewer struct {
 	// for the one field, each holding the same INDEX PLUS ONE encoding
 	// invUnequipRequest already does.
 	invDollUnequipRequest int
+	// invDollUnequipPlace is the pack place that request names, plus one; 0
+	// names none (TOWN-774).
+	invDollUnequipPlace int
 
 	// dollSuppressOwner/dollSuppressSlot/dollSuppressPic/dollSuppressMask are
 	// SetDollSuppressedFigure's own value (inventory.go): which entity, which

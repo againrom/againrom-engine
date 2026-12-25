@@ -351,7 +351,7 @@ func (c *secondCampaign) noticePending(talk talkCursor) bool {
 const secondTownText = mainPrefix + "text/town.txt"
 
 // readSecondTownTalk reads the npc%dtalk%d section a TALK dispatches; a
-// missing section shows no conversation.
+// missing section opens a page that says "Nothing to say".
 func readSecondTownTalk(install *InstallResources, key string) ([]byte, error) {
 	return townTalkPayload(install, townTalkSection(key))
 }

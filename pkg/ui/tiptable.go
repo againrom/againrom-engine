@@ -65,19 +65,22 @@ type TipText struct {
 // text once per activation when the host's condition holds; Fit moves the
 // bottom edge up to the text's own height.
 type TipRow struct {
-	Name    string   `json:"name"`
-	Event   string   `json:"event"`
-	Town    string   `json:"town"`
-	Room    string   `json:"room"`
-	Class   string   `json:"class"`
-	Text    TipText  `json:"text"`
-	Second  TipText  `json:"second"`
-	Rect    [4]int   `json:"rect"`
-	Fit     bool     `json:"fit"`
-	Panel   string   `json:"panel"`
-	Once    string   `json:"once"`
-	Pointer string   `json:"pointer"`
-	Cite    []string `json:"cite"`
+	Name string `json:"name"`
+	// TextPasses lets a release over the panel's text reach the page beneath
+	// (R2-ENGINE-5968).
+	TextPasses bool     `json:"text-passes"`
+	Event      string   `json:"event"`
+	Town       string   `json:"town"`
+	Room       string   `json:"room"`
+	Class      string   `json:"class"`
+	Text       TipText  `json:"text"`
+	Second     TipText  `json:"second"`
+	Rect       [4]int   `json:"rect"`
+	Fit        bool     `json:"fit"`
+	Panel      string   `json:"panel"`
+	Once       string   `json:"once"`
+	Pointer    string   `json:"pointer"`
+	Cite       []string `json:"cite"`
 }
 
 // TipOwner is the row a showing popup was built from and the pointer route

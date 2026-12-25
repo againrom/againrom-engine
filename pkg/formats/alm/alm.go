@@ -108,8 +108,8 @@ func (o Object) LoadKind() uint32 {
 
 // VariableExtent is the author-sized rectangle of a bridge record: the low
 // bytes of the extension's two dwords, file +0x14 and +0x18 (ALM-OBJ-062).
-// It needs a loaded kind of ObjectExtKind and the extension. ok is false when the two bytes sum to zero, the footprint
-// arm's gate (TERR-STRUCT-090).
+// It needs a loaded kind of ObjectExtKind and the extension. ok is false when
+// the two bytes sum to zero, the footprint arm's gate (TERR-STRUCT-090).
 func (o Object) VariableExtent() (w, h int, ok bool) {
 	if uint16(o.LoadKind()) != ObjectExtKind || len(o.Ext) < ObjectExtSize {
 		return 0, 0, false

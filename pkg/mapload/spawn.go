@@ -988,14 +988,7 @@ func wornFromWeaponItem(item sim.ItemInstance) [sim.EquipSlots]sim.ItemInstance 
 
 // startingLoadout retains the prior Human-row policy. Units use their held
 // weapon directly; a zero Suitable value suppresses its death drop instead.
-func startingLoadout(_ string, w *data.Weapon, t *Table, worn [sim.EquipSlots]uint16) [sim.EquipSlots]uint16 {
-	if !carriable(w, t) {
-		worn[cellWeapon] = 0
-	}
-	return worn
-}
-
-func startingLoadoutItems(_ string, w *data.Weapon, t *Table, worn [sim.EquipSlots]sim.ItemInstance) [sim.EquipSlots]sim.ItemInstance {
+func startingLoadout(_ string, w *data.Weapon, t *Table, worn [sim.EquipSlots]sim.ItemInstance) [sim.EquipSlots]sim.ItemInstance {
 	if !carriable(w, t) {
 		worn[cellWeapon] = sim.ItemInstance{}
 	}
@@ -1138,7 +1131,7 @@ func HumanRowEquipment(cells []string, mage bool, t *Table) (worn [sim.EquipSlot
 	if err != nil {
 		return worn, nil, nil, err
 	}
-	return startingLoadoutItems("", weapon, t, rawWorn), carried, weapon, nil
+	return startingLoadout("", weapon, t, rawWorn), carried, weapon, nil
 }
 
 func rowMage(d data.HumanDef) bool {
@@ -1196,7 +1189,7 @@ func GeneratedWornItems(cells []string, weapon string, mage bool, t *Table) (wor
 	row[cellWeapon] = weapon
 
 	rawWorn, carried, wep, _ := wearRowItems(row, personWearer(mage), t)
-	return startingLoadoutItems("", wep, t, rawWorn), carried
+	return startingLoadout("", wep, t, rawWorn), carried
 }
 
 // SpeakerOutfit is the worn set the row behind one dialogue speaker record
@@ -1277,7 +1270,7 @@ func RowOutfit(index int, t *Table) data.Equipment {
 func rowOutfit(c data.Collection, index int, t *Table) ([sim.EquipSlots]sim.ItemInstance, string) {
 	name := c.EntryName(index)
 	rawWorn, _, wep, _ := wearRowItems(c.EntryStrings(index), personWearer(HumanRowMage(index, t)), t)
-	return startingLoadoutItems(name, wep, t, rawWorn), name
+	return startingLoadout(name, wep, t, rawWorn), name
 }
 
 const (

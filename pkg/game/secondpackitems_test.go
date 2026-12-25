@@ -92,10 +92,6 @@ func TestSecondQuestDocumentsShowTheirSheet(t *testing.T) {
 		capp.SetSaveSeams(save, list, load)
 		groundAppLoad(t, capp, list, entries[0].Name)
 		pages(cold, want...)
-		// 21 lines of 16 pixels stay inside the parchment (R2-ENGINE-6059).
-		if gap := cold.files().documentLineGap; gap != 0 {
-			t.Errorf("the lines of the sheet stand %d pixels apart, want none", gap)
-		}
 	}
 }
 

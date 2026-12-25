@@ -257,7 +257,9 @@ func (a *App) stepMedia(in appInput, now time.Time) {
 		// A key-down or a left-button press ends the roll; the right button
 		// does not (FAME-031).
 		bindings := a.assets.Bindings()
-		anyKey := in.AnyKey && !(bindings.CreditsKeepModifiers && modifiersOnly(in.Keys))
+		// A key with Alt is no key-down of the original's: Alt+S takes its
+		// picture and the roll stays.
+		anyKey := in.AnyKey && !in.Viewer.Alt && !(bindings.CreditsKeepModifiers && modifiersOnly(in.Keys))
 		if in.Escape || anyKey || in.Enter || in.PrimaryPressed {
 			a.closeCredits()
 			return

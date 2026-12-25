@@ -97,18 +97,21 @@ func (t *townScreen) speakSchoolTraining(slot int, level int32) {
 const shopItemSpeechPercent = 30
 
 type shopSpeechRules struct {
-	dir          string
-	effects      [][2]uint8
-	bookTag      uint8
-	kindMask     int
-	numberMask   int
-	rawScaled    bool
+	dir        string
+	effects    [][2]uint8
+	bookTag    uint8
+	kindMask   int
+	numberMask int
+	rawScaled  bool
+	// skipBusy leaves a recording that still plays and asks for none
+	// (VIDEO-SFX-099).
+	skipBusy     bool
 	tableRelease bool
 }
 
 var firstShopSpeech = shopSpeechRules{
 	dir: "shop", effects: [][2]uint8{{2, 11}, {27, 31}, {33, 37}},
-	bookTag: 42, kindMask: 15, numberMask: 31,
+	bookTag: 42, kindMask: 15, numberMask: 31, skipBusy: true,
 }
 
 var secondShopSpeech = shopSpeechRules{
@@ -140,6 +143,9 @@ func (t *townScreen) shopItemResponse(item ShopItem, mine bool) {
 		return t.sceneDraw("idle", n)
 	}
 	if draw(100) >= shopItemSpeechPercent || mine {
+		return
+	}
+	if rules.skipBusy && t.speech.voice != nil && t.speech.voice.Playing() {
 		return
 	}
 	t.startTownResponse([]string{shopItemSpeech(item, rules, draw)})

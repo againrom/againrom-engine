@@ -22,7 +22,7 @@ type statusBar struct {
 	Fill           int
 	Faded          bool
 	Value, Maximum int
-	air            bool
+	air, structure bool
 }
 
 // statusBars admits visible units with positive pool maxima. A ground unit
@@ -66,16 +66,19 @@ func (v *Viewer) statusBars() []statusBar {
 	}
 	bars = append(bars, v.structureBars()...)
 	// One sweep over the cells, rows downward and columns from right to left;
-	// in a cell the ground unit before the flyer, each health before mana
-	// (UNIT-248, TERR-SPR-138). A later bar lies over an earlier one.
+	// in a cell the structure, the ground unit, then the flyer, each health
+	// before mana (UNIT-248, TERR-SPR-138). A later bar lies over an earlier one.
 	slices.SortStableFunc(bars, func(a, b statusBar) int {
-		ground := func(air bool) int {
-			if air {
-				return 1
+		rank := func(s statusBar) int {
+			switch {
+			case s.structure:
+				return 0
+			case s.air:
+				return 2
 			}
-			return 0
+			return 1
 		}
-		return cmp.Or(a.Cell.Y-b.Cell.Y, b.Cell.X-a.Cell.X, ground(a.air)-ground(b.air))
+		return cmp.Or(a.Cell.Y-b.Cell.Y, b.Cell.X-a.Cell.X, rank(a)-rank(b))
 	})
 	return bars
 }

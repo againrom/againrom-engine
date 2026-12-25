@@ -2771,7 +2771,7 @@ func (mw *mapWorld) weaponsHeld() bool {
 		return true
 	}
 	e, ok := mw.entity(id)
-	return ok && e.AttackPhase == sim.AttackCharging
+	return ok && windUp(e.AttackPhase)
 }
 
 func (mw *mapWorld) enqueueEquip(idx int) {
@@ -2891,11 +2891,15 @@ func (mw *mapWorld) unequipFromWorn() {
 // double click on the doll and a double-click on the worn box are two ways
 // to raise the identical command rather than two rules that could disagree.
 func (mw *mapWorld) unequipFromDoll() {
+	place, pointed := mw.view.InventoryDollUnequipPlace()
 	idx, ok := mw.view.TakeInventoryDollUnequip()
 	if !ok {
 		return
 	}
-	mw.enqueueUnequip(idx)
+	if !pointed {
+		place = -1
+	}
+	mw.enqueueUnequipAt(idx, place)
 }
 
 // enqueueUnequip turns idx, the zero-based worn-box slot index a drained
@@ -2915,7 +2919,11 @@ func (mw *mapWorld) unequipFromDoll() {
 // actor; the bounds check beside it is defensive, since every idx
 // TakeInventoryUnequip can hand back already names one of the twelve worn
 // cells.
-func (mw *mapWorld) enqueueUnequip(idx int) {
+func (mw *mapWorld) enqueueUnequip(idx int) { mw.enqueueUnequipAt(idx, -1) }
+
+// enqueueUnequipAt puts the thing before the pack element place; a negative
+// place is the first cell the strip shows.
+func (mw *mapWorld) enqueueUnequipAt(idx, place int) {
 	if !mw.invSubjectSet {
 		return
 	}
@@ -2923,10 +2931,13 @@ func (mw *mapWorld) enqueueUnequip(idx int) {
 		return
 	}
 	id := sim.EntityID(mw.invSubject.ID)
-	// The item enters the pack at the first cell the strip shows
-	// (UNIT-346, R2-ENGINE-405).
+	// A double click and the book panel give the first cell the strip shows
+	// (UNIT-346, R2-ENGINE-405), a drag the pointed cell (TOWN-774,
+	// R2-ENGINE-5671).
 	var base uint16
-	if mw.view != nil {
+	if place >= 0 {
+		base = uint16(place)
+	} else if mw.view != nil {
 		base = mw.view.PackScrollBase(uint32(id))
 	}
 	if idx == 0 {

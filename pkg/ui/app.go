@@ -1488,6 +1488,12 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 	if a.flow.screen == ScreenChargen && a.flow.chargen != nil {
 		a.flow.chargen.advancePresentation(now, !in.Unfocused)
 	}
+	// The screenshot key works on every screen (SESS-247, R2-ENGINE-5750).
+	if in.Viewer.Alt && in.AltLetter != 0 && !in.Unfocused && (a.flow.missionCheatInput() || in.AltLetter == 'S') {
+		a.dispatchCheatAlt(in.AltLetter)
+		in.AltLetter = 0
+		in.Typed = ""
+	}
 	if h := screenHandlers[a.flow.screen]; h.OwnsTick {
 		return h.Step(a, &in, now)
 	}
@@ -1546,12 +1552,6 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 		in.SecondaryPressed, in.SecondaryReleased, in.Viewer.SecondaryDown = false, false, false
 	}
 
-	// The screenshot key works on every screen (SESS-247, R2-ENGINE-5750).
-	if in.Viewer.Alt && in.AltLetter != 0 && !in.Unfocused && (a.flow.missionCheatInput() || in.AltLetter == 'S') {
-		a.dispatchCheatAlt(in.AltLetter)
-		in.AltLetter = 0
-		in.Typed = ""
-	}
 	in = a.stepCheatChat(in, now)
 	if a.flow.screen == ScreenGameMenu && a.player.capture != "" {
 		a.holdMapUnderMenu(in, now)

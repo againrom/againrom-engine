@@ -2,6 +2,7 @@ package game
 
 import (
 	"maps"
+	"slices"
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
@@ -75,6 +76,28 @@ func itemStatements(d mod.ItemData) ([]keyStatement, map[string]string) {
 		}
 	}
 	return stmts, owner
+}
+
+// materialStatements returns the rows that add a material, then those that name
+// an added one by its key.
+func materialStatements(d mod.Data) []keyStatement {
+	added := map[string]bool{}
+	var stmts []keyStatement
+	for _, r := range d.Factors.AddedMaterials() {
+		added[r.Added] = true
+		stmts = append(stmts, keyStatement{mod: r.Mod, key: r.Added})
+	}
+	for _, r := range d.Factors.Rows {
+		if added[r.Material] {
+			stmts = append(stmts, keyStatement{mod: r.Mod, key: r.Material})
+		}
+	}
+	for _, r := range d.Items.Rows {
+		if added[r.Material] {
+			stmts = append(stmts, keyStatement{mod: r.Mod, key: r.Material})
+		}
+	}
+	return stmts
 }
 
 // itemSwitchedOffOutside reports whether a mod outside inSet switches off an
@@ -175,13 +198,39 @@ func itemMovesFor(codes []mapload.ModItemCode, first map[mapload.ModItemCounter]
 	return out
 }
 
+// materialMoves maps the number of each added material of inSet from its place
+// in inSet to its place in all rows, by addedMaterials.
+func materialMoves(rows []mod.FactorRow, t *mapload.Table, inSet map[string]bool) map[uint16]uint16 {
+	outside := func(r mod.FactorRow) bool { return !inSet[r.Mod] }
+	alone := addedMaterials(slices.DeleteFunc(slices.Clone(rows), outside), t, 0)
+	var out map[uint16]uint16
+	for _, m := range addedMaterials(rows, t, 0) {
+		if outside(m.row) {
+			continue
+		}
+		if from := alone[0].number; from != m.number {
+			if out == nil {
+				out = map[uint16]uint16{}
+			}
+			out[uint16(from)] = uint16(m.number)
+		}
+		alone = alone[1:]
+	}
+	return out
+}
+
 // modMapMoves builds, per mod id, the map moves from each mod's requires set
-// to the whole set across creatures, structures and recorded item allocations.
+// to the whole set.
 func (f *FrontEnd) modMapMoves(d mod.Data, items []mapload.ModItemCode) map[string]alm.Moves {
 	firstUnit, _, hasUnits := creatureClassKind.open(f)
 	firstStruct, _, hasStructs := structureClassKind.open(f)
 	firstItem := itemFirstNumbers(items)
 	itemStmts, itemOwner := itemStatements(d.Items)
+	var materials []mod.FactorRow
+	if f.Table != nil && f.Table.Materials != nil {
+		materials = d.Factors.AddedMaterials()
+	}
+	materialStmts := materialStatements(d)
 
 	mods := map[string]bool{}
 	for _, id := range d.Missions.MapMods() {
@@ -196,6 +245,9 @@ func (f *FrontEnd) modMapMoves(d mod.Data, items []mapload.ModItemCode) map[stri
 	for _, e := range items {
 		mods[e.Mod] = true
 	}
+	for _, r := range materials {
+		mods[r.Mod] = true
+	}
 
 	out := map[string]alm.Moves{}
 	for id := range mods {
@@ -203,6 +255,7 @@ func (f *FrontEnd) modMapMoves(d mod.Data, items []mapload.ModItemCode) map[stri
 		if usesForeignKey(d.Creatures.Creatures, func(c mod.Creature) string { return c.Mod }, func(c mod.Creature) string { return c.Key }, inSet) ||
 			usesForeignKey(d.Structures.Structures, func(s mod.Structure) string { return s.Mod }, func(s mod.Structure) string { return s.Key }, inSet) ||
 			usesForeignKey(itemStmts, func(s keyStatement) string { return s.mod }, func(s keyStatement) string { return s.key }, inSet) ||
+			usesForeignKey(materialStmts, func(s keyStatement) string { return s.mod }, func(s keyStatement) string { return s.key }, inSet) ||
 			itemSwitchedOffOutside(d.Items, itemOwner, inSet) {
 			continue
 		}
@@ -222,6 +275,7 @@ func (f *FrontEnd) modMapMoves(d mod.Data, items []mapload.ModItemCode) map[stri
 				firstStruct, structureClassKind.noun, structureClassKind.behaviour, inSet)
 		}
 		mv.Items = itemMovesFor(items, firstItem, inSet)
+		mv.Materials = materialMoves(materials, f.Table, inSet)
 		if !mv.Empty() {
 			out[id] = mv
 		}
@@ -289,7 +343,7 @@ func restoreMovedStructureRecords(ms *Mission, table *mapload.Table, v *ui.Viewe
 		if st.Kind == 0 || uint64(st.ID) >= uint64(len(objects)) {
 			continue
 		}
-		mapClass := uint16(uint8(objects[st.ID].Kind))
+		mapClass := uint16(uint8(objects[st.ID].LoadKind()))
 		if !moved[mapClass] || st.Kind == mapClass {
 			continue
 		}

@@ -26,6 +26,7 @@ type missionTip struct {
 type MissionTipDress struct {
 	Rect                    image.Rectangle
 	Owner                   TipOwner
+	TextPasses              bool
 	Art                     *TipPanelArt
 	Font                    *text.Font
 	CloseLabel, ToggleLabel string
@@ -102,6 +103,7 @@ func (v *Viewer) MissionTip() TipPanelView {
 		Art:         d.Art,
 		Font:        font,
 		Owner:       d.Owner,
+		TextPasses:  d.TextPasses,
 	}
 	if v.hasCursor {
 		view.Pointer, view.PointerOK = image.Pt(v.cursorX, v.cursorY), true

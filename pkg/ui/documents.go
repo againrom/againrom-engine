@@ -55,14 +55,9 @@ const docContentWidth = 456
 // docPageLines is the page step: 0x15 = 21 lines (MENU-DOC-009).
 const docPageLines = 21
 
-// linePitch is how far apart two drawn lines sit: the font's height and the
-// game's own gap.
-func (p *documentPanel) linePitch() int {
-	if p.art == nil {
-		return p.font.Height()
-	}
-	return p.font.Height() + p.art.LineGap
-}
+// linePitch is how far apart two drawn lines sit, the font's height
+// (TEXT-139, R2-ENGINE-6059).
+func (p *documentPanel) linePitch() int { return p.font.Height() }
 
 // docTextColor is what a page's lines are drawn in. font4's own records carry
 // a per-pixel level and no usable colour of its own (every painted
@@ -102,9 +97,6 @@ type DocumentPanelArt struct {
 	// it the arrow asks for a document that way only (MENU-591,
 	// R2-ENGINE-6354).
 	ArrowLightsByPage bool
-	// LineGap is the pixels between two lines of a text page: 2 in the first
-	// game (DLG-WRAP-009), 0 in the second (R2-ENGINE-6059).
-	LineGap int
 }
 
 // DocumentPage is one element of the campaign document collection, already

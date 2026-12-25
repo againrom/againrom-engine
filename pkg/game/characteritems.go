@@ -185,8 +185,8 @@ func secondFileItems(worn, bag []byte, t *mapload.Table) (*storedItems, error) {
 }
 
 // firstLong is l with the money, the creation bytes and the worn entries of
-// items, each with the base pairs of its word in t, and archive after the payload's Player bytes; each occupied slot
-// dword holds 1 (DIV-6999).
+// items, each with the base pairs of its word in t, and archive after the
+// payload's Player bytes; each occupied slot dword holds 1 (DIV-6999).
 func firstLong(l alch.Long, c alch.Character, money uint32, tally sim.PlayerTally, items *storedItems, archive []byte, t *mapload.Table) alch.Long {
 	l.Money = money
 	l.SetPayload(money, archive)

@@ -726,7 +726,10 @@ func fillInventoryPack(subject *ui.InventorySubject, src entrySource, table *map
 	subject.PackKeys = inventoryItemKeys(stacks)
 	subject.PackStars = itemStackStarFlags(stacks)
 	subject.PackFixed = make([]bool, len(stacks))
+	subject.PackHand = make([]bool, len(stacks))
 	for i := range stacks {
+		slot, worn := EquipTarget(mapload.CodeOf(stacks[i].ItemInstance), table)
+		subject.PackHand[i] = worn && slot <= 2
 		subject.PackFixed[i] = fixed(mapload.CodeOf(stacks[i].ItemInstance))
 	}
 }

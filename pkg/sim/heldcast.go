@@ -2,12 +2,10 @@ package sim
 
 import "encoding/binary"
 
-// heldCastFormVersion carries the weapon-spell pair a begun AttackCasting
-// swing keeps when its weapon changes under it (ANIM-775). A World holding
+// heldCastFormVersion carries the held pairs of begun casts. A World holding
 // none writes no form and keeps its bytes.
 const heldCastFormVersion byte = 172
 
-// heldCastRows writes each entity's held pair while its cast runs.
 var heldCastRows = entityFact{version: heldCastFormVersion, what: "held cast spell", size: entityIndexLen + 6,
 	held: func(w *World, i int) bool {
 		e := &w.entities[i]
@@ -25,8 +23,8 @@ var heldCastRows = entityFact{version: heldCastFormVersion, what: "held cast spe
 }.section()
 
 // holdWeaponCast keeps the old weapon-spell pair of a begun cast when an
-// equipment change replaces it with a different pair (ANIM-775). A second
-// change keeps the first held pair.
+// equipment change replaces it (ANIM-775). A second change keeps the first held
+// pair.
 func (e *Entity) holdWeaponCast(nextSpell uint16, nextLevel int32) {
 	if e.AttackPhase != AttackCasting || e.HeldCastSpell != 0 {
 		return
@@ -49,8 +47,8 @@ func (w *World) heldCastRule(e Entity) (SpellRule, bool) {
 	return rule, true
 }
 
-// castPower is the power a begun staff cast uses: its held level while a pair
-// is held, else the worn weapon's (ANIM-775).
+// castPower is the power of a begun staff cast: the held level, else the worn
+// weapon's.
 func (e Entity) castPower() int32 {
 	if e.AttackPhase == AttackCasting && e.HeldCastSpell != 0 {
 		return e.HeldCastLevel
@@ -58,5 +56,4 @@ func (e Entity) castPower() int32 {
 	return e.WeaponSpellLevel
 }
 
-// clearHeldCast drops the pair held for a begun cast.
 func (e *Entity) clearHeldCast() { e.HeldCastSpell, e.HeldCastLevel = 0, 0 }

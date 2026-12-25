@@ -74,13 +74,15 @@ func townSquareWindow(c RoomControl) windowSpec {
 }
 
 // shopWindow is the shop's control c that is no cell. An arrow acts at the
-// press and not at the second one of a double click (SHOP-356, R2-ENGINE-6081).
+// press and not at the second one of a double click (SHOP-356, R2-ENGINE-6081),
+// and so does a shelf of the room picture where the layout says (TOWN-478).
 // A press asks the shop for its own sound, over a button that cannot act too
 // (SHOP-SOUND-136, R2-ENGINE-6089); an arrow asks at every scroll.
 func (a *App) shopWindow(v ShopScreenView, c ShopControl) windowSpec {
 	arrow := c.isArrow()
-	return windowSpec{DisabledSound: true, Controls: []controlSpec{{ID: shopLatchID(c), PointerOnly: true, AtPress: arrow,
-		Double: !arrow, Disabled: c.Kind == ShopControlButton && !v.Live[c.Index]}}, Sound: func(int) {
+	atPress := arrow || c.Kind == ShopControlShelfPick && v.layout().ShelfAtPress
+	return windowSpec{DisabledSound: true, Controls: []controlSpec{{ID: shopLatchID(c), PointerOnly: true, AtPress: atPress,
+		Double: !atPress, Disabled: c.Kind == ShopControlButton && !v.Live[c.Index]}}, Sound: func(int) {
 		if presser, ok := a.flow.town.(ShopPresser); ok && !arrow {
 			presser.ShopPress(c)
 		}

@@ -34,8 +34,8 @@ const characterPaneSeamW = 16
 // inverted so SHOWN is the zero value (hudtoggles.go), so a fresh Viewer
 // starts on the doll exactly as a freshly constructed widget does, and
 // hudShown(hudPanelDoll) IS `this+0x70 != 0` with no second field to keep in
-// step. Rect C, the Tab key (`TOWN-355`, `AI-KEY-125`) and the D binding all
-// flip the one flag.
+// step. In a mission rect C (outside the tall layout) and the key J flip the
+// one flag; Tab belongs to the town rooms (`TOWN-355`, `AI-KEY-125`).
 
 // SetCharacterPaneArt hands the viewer the pane's two mode-switched shipped
 // bodies and the nine shipped corner bitmaps.
@@ -267,9 +267,9 @@ func (v *Viewer) TakeCharacterPaneMenu() bool {
 // goes, or false for a frame with no room or no card font.
 //
 // IT ANSWERS FALSE WHILE THE PANE ITSELF HOLDS THE CARD. The pane's mode is
-// still live on this screen through Tab so a
-// player who switches the pane to statistics would
-// otherwise see the same card twice. The pane's mode decides which box holds
+// live in a mission through rect C and the key J, so a player who switches the
+// pane to statistics would otherwise see the same card twice. The pane's mode
+// decides which box holds
 // the card and never how many do.
 //
 // IT COMPOSES THE BODY ALONE, never DrawTownCharacterRegion: the six corner

@@ -48,7 +48,11 @@ func TestModMapMovesTranslatesOwnBuildingAndItem(t *testing.T) {
 	binary.LittleEndian.PutUint32(sack[alm.LootCount:], 1)
 	binary.LittleEndian.PutUint32(sack[alm.LootX:], 3<<8)
 	binary.LittleEndian.PutUint32(sack[alm.LootY:], 3<<8)
-	binary.LittleEndian.PutUint32(sack[alm.LootHeadWide+alm.LootElementCode:], uint32(itemAlone))
+	binary.LittleEndian.PutUint32(sack[alm.LootHeadWide+alm.LootElementCode:], uint32(itemAlone)|1<<16)
+	// One node names the item of the own material, one the material on a pair of the game.
+	shipped := uint16(data.ComposeItemCode(data.ModItemMaterial, mod.ItemSlots["body"], data.ModItemShape, 1))
+	script := scriptPayload([]scriptNode{{label: "Give", opcode: 1, id: 1, tags: []uint32{alm.ScriptParamItem, alm.ScriptParamItem},
+		values: []uint32{alm.ScriptItemValue(itemAlone.Word(), 1), alm.ScriptItemValue(shipped, 1)}}}, nil)
 
 	raw := base.Write()
 	orig := append([]byte(nil), raw[:alm.FileHeaderSize]...)
@@ -65,6 +69,9 @@ func TestModMapMovesTranslatesOwnBuildingAndItem(t *testing.T) {
 		case alm.TypeObjects:
 			pay = obj
 			binary.LittleEndian.PutUint32(hdr[alm.RecordPayloadSize:], uint32(len(pay)))
+		case alm.TypeScript:
+			pay = script
+			binary.LittleEndian.PutUint32(hdr[alm.RecordPayloadSize:], uint32(len(pay)))
 		case alm.TypeLoot:
 			pay = sack
 			binary.LittleEndian.PutUint32(hdr[alm.RecordPayloadSize:], uint32(len(pay)))
@@ -74,6 +81,10 @@ func TestModMapMovesTranslatesOwnBuildingAndItem(t *testing.T) {
 	before := bytes.Clone(orig)
 
 	d := mod.Data{
+		Factors: mod.FactorData{Rows: []mod.FactorRow{
+			{RowHead: mod.RowHead{Mod: "first"}, Added: "first_ore", Base: "Iron"},
+			{RowHead: mod.RowHead{Mod: "second"}, Added: "second_ore", Base: "Iron"},
+		}},
 		Items: mod.ItemData{
 			Mods: []string{"first", "second"},
 			Rows: []mod.ItemRow{firstItem, secondItem},
@@ -108,7 +119,14 @@ func TestModMapMovesTranslatesOwnBuildingAndItem(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read translated loot: %v", err)
 	}
-	if len(loot.Records) != 1 || len(loot.Records[0].Elements) != 1 || loot.Records[0].Elements[0].ItemCode() != uint16(itemWhole) {
-		t.Fatalf("translated loot = %+v, want item code %#04x", loot.Records, uint16(itemWhole))
+	if len(loot.Records) != 1 || len(loot.Records[0].Elements) != 1 || loot.Records[0].Elements[0].Code != uint32(itemWhole)|2<<16 {
+		t.Fatalf("translated loot = %+v, want item code %#x", loot.Records, uint32(itemWhole)|2<<16)
+	}
+	nodes, err := m.Script()
+	if err != nil {
+		t.Fatalf("read translated script: %v", err)
+	}
+	if want := []uint32{alm.ScriptItemValue(itemWhole.Word(), 2), alm.ScriptItemValue(shipped, 2)}; len(nodes.Actions) != 1 || nodes.Actions[0].Value[0] != want[0] || nodes.Actions[0].Value[1] != want[1] {
+		t.Fatalf("translated script items = %+v, want %#x", nodes.Actions, want)
 	}
 }

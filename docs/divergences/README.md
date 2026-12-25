@@ -191,6 +191,9 @@ and adds the new file to the table below.
 | `docs/divergences/unknown/rom1/simulation.md` |
 | `docs/divergences/unknown/rom1/town.md` |
 | `docs/divergences/unknown/rom2/campaign.md` |
+| `docs/divergences/unknown/rom2/client.md` |
+| `docs/divergences/unknown/rom2/magic.md` |
 | `docs/divergences/unknown/rom2/multiplayer.md` |
+| `docs/divergences/unknown/rom2/orders.md` |
 | `docs/divergences/unknown/rom2/saves-records.md` |
 | `docs/divergences/unknown/rom2/town-shop.md` |

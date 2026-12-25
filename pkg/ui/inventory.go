@@ -168,6 +168,9 @@ type InventorySubject struct {
 	// the one pack number the grouping routine formats (TOWN-469); item-stack
 	// counts stay ungrouped.
 	PackPurse []bool
+	// PackHand marks the weapons and shields of the pack, parallel to Pack:
+	// no drag lifts one while the weapons are held (UNIT-346).
+	PackHand []bool
 	// PackFixed marks the elements no drag lifts, parallel to Pack.
 	PackFixed         []bool
 	PackInfo          [][]string
@@ -494,6 +497,13 @@ func packMaxScroll(n, cols int) int {
 
 // SetWeaponsHeld sets the weapon lift refusal (TOWN-350).
 func (v *Viewer) SetWeaponsHeld(held func() bool) { v.weaponsHeld = held }
+
+// packHandHeld reports that the pack element idx is a weapon or a shield and
+// the weapons are held.
+func (v *Viewer) packHandHeld(idx int) bool {
+	hand := v.invSubject.PackHand
+	return idx >= 0 && idx < len(hand) && hand[idx] && v.weaponsHeld != nil && v.weaponsHeld()
+}
 
 // weaponHeld reports that the worn item of slot, from 0, may not leave the
 // figure now: a weapon or a shield during a strike, shot or cast (TOWN-350,
@@ -1025,6 +1035,16 @@ func (v *Viewer) packDropIndexAt(x, y int) (int, bool) {
 	return min(place, items-1), true
 }
 
+// packInsertIndexAt is packDropIndexAt for a thing that enters the pack: it
+// stands before the pointed item, and past the last item at the end.
+func (v *Viewer) packInsertIndexAt(x, y int) (int, bool) {
+	place, ok := v.packDropIndexAt(x, y)
+	if cell, on := v.packPlaceAt(x, y); ok && on && cell > place {
+		place++
+	}
+	return place, ok
+}
+
 // packArrowAt reports which decoded end strip, if any, the window pixel names:
 // -1 for back and +1 for forward.
 func (v *Viewer) packArrowAt(x, y int) (int, bool) {
@@ -1284,12 +1304,20 @@ func (v *Viewer) TakeInventoryUnequip() (int, bool) {
 // TakeInventoryUnequip's own index does — the same rule, not a second copy
 // of it.
 func (v *Viewer) TakeInventoryDollUnequip() (int, bool) {
+	v.invDollUnequipPlace = 0
 	if v.invDollUnequipRequest == 0 {
 		return 0, false
 	}
 	idx := v.invDollUnequipRequest - 1
 	v.invDollUnequipRequest = 0
 	return idx, true
+}
+
+// InventoryDollUnequipPlace is the pack place the pending doll request names,
+// false for the first shown cell. TakeInventoryDollUnequip drops it, so it is
+// read first.
+func (v *Viewer) InventoryDollUnequipPlace() (int, bool) {
+	return v.invDollUnequipPlace - 1, v.invDollUnequipPlace != 0
 }
 
 // raiseGroundDrop is command.go's one writer for the ground-drop request

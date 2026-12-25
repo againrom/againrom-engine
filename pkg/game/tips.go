@@ -61,6 +61,7 @@ func (b roomTipBuilder) view(row *ui.TipRow, text string, revision uint64) ui.Ti
 	}
 	v := b.panel(row, text, row.Rectangle(), revision)
 	v.Owner, v.SpaceToggles = row.Owner(), TipTable(b.in.profile().Edition()).Rooms.SpaceToggles
+	v.TextPasses = row.TextPasses
 	if row.Fit || !ui.TipPanelFits(v) {
 		v.Rect = ui.TipPanelShrinkRect(v.Rect, v.Font, text)
 	}

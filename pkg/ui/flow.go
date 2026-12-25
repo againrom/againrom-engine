@@ -372,6 +372,9 @@ type flow struct {
 	viewer                *Viewer
 	// kept goes from a dropped viewer into the next map's viewer.
 	kept missionCarry
+	// gold is the Drop Gold window's kept state: the original builds the
+	// window once (R2-ENGINE-5742, MENU-321).
+	gold goldState
 
 	cursor *CursorManager
 
@@ -1180,6 +1183,9 @@ func (f *flow) enter(v *Viewer, tick MapTick, order MapOrder, cadence MapCadence
 		}
 	}
 	v.carryIn(f.kept)
+	if !v.gold.used {
+		v.gold = f.gold
+	}
 	f.kept = missionCarry{}
 	// wait/default (B4): TOWN-372's R1317, pushing music\map.wav, is this
 	// exact surface among its ten wait/default routines.
@@ -1365,6 +1371,10 @@ func (f *flow) leaveMap() {
 			f.kept = missionCarry{}
 		}
 		f.dollHidden = !f.viewer.hudShown(hudPanelDoll)
+		if f.viewer.gold.used {
+			f.gold = f.viewer.gold.closed()
+			f.gold.request, f.gold.requested = GoldDrop{}, false
+		}
 		f.viewer.DestroyAudio()
 		// A viewer retained by its caller after map teardown becomes an ordinary
 		// paced standalone viewer again, just as commandMode is cleared below.

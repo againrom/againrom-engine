@@ -1156,7 +1156,8 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 
 		// THE DRAG ARM: the first move with the button held takes the item, for the
 		// pressed cell (MENU-460, TOWN-774); a weapon may refuse (TOWN-350).
-		striking := v.dragCandKind == dragFromDoll && v.weaponHeld(v.dragCandIdx)
+		striking := v.dragCandKind == dragFromDoll && v.weaponHeld(v.dragCandIdx) ||
+			v.dragCandKind == dragFromPack && v.packHandHeld(v.dragCandIdx)
 		if v.dragCandKind != dragNone && !v.dragActive && v.dragMoved >= itemLift && !v.candidateFixed() && !striking {
 			v.dragActive = true
 			v.dragWhole = in.ShiftHeld || in.Viewer.Shift
@@ -1263,6 +1264,9 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 					switch {
 					case inBar && p.In(bar), v.spellbookCaptures(in.CursorX, in.CursorY):
 						v.invDollUnequipRequest = v.dragCandIdx + 1
+						if place, pointed := v.packInsertIndexAt(in.CursorX, in.CursorY); pointed && p.In(bar) {
+							v.invDollUnequipPlace = place + 1
+						}
 					case v.mapSurfaceCaptures(in.CursorX, in.CursorY) &&
 						!v.groundSurfaceCaptures(in.CursorX, in.CursorY) && v.oneSelected():
 						// worn is true: the origin is equipment slot

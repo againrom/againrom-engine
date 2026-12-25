@@ -81,13 +81,11 @@ const (
 )
 
 // ScriptNameBandLow is the first Target_Unit value of the name band: 11001+k
-// names an actor whose Humans row name begins "PC_" + ScriptHeroNames[k]
-// (TRIG-456).
+// names the first actor whose Humans row name begins "PC_" + ScriptHeroNames[k],
+// case sensitive (TRIG-456).
 const ScriptNameBandLow = 11001
 
-// ScriptHeroNames are the eight names the name band resolves, in value order.
-// A row matches a name only when it begins with the exact "PC_"+name prefix,
-// case sensitive (TRIG-456).
+// ScriptHeroNames are the names of the name band, in value order.
 var ScriptHeroNames = [...]string{
 	"Danath", "Reniesta", "Fergard", "Naira", "Treyrak", "Brian", "Glaen", "Woman",
 }
@@ -106,7 +104,7 @@ const scriptMessageOpcode int32 = 2
 // identified hero-band subjects and the name band's values 11001..11008, which
 // the caller fills from the party and the map's actors; none is a raw party
 // subscript. Presence flags and map membership distinguish entity zero from
-// absence. A name-band value the caller does not supply resolves nothing.
+// absence.
 //
 // Records says the compile is a complete binding: any failed reference omits
 // its node (TRIG-251, R2-ENGINE-044). A nil Groups or Players looks no such
@@ -575,7 +573,7 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 			// since 0156, on the same pass and through the same arm the action nodes
 			// above use; this record dropped it until check opcode 17 needed it.
 			// Nothing about the decode changes -- the same Target_Item value reaches
-			// the same alm.ScriptItemCodeBase transform whichever node kind carries it.
+			// the same ScriptItemCode transform whichever node kind carries it.
 			Item: refd.item, HasItem: refd.hasItem,
 			// THE STRUCTURE REFERENCE (1033 B3), on the item reference's own
 			// terms above: resolved by bindParams on the same pass.
@@ -815,12 +813,12 @@ func LateReference(p scriptprofile.Profile, t, v uint32) bool { return lateRefer
 // ScriptItemCode is the item code a node's Target_Item value v names: the
 // low word is the game's own, the high one the number of an own material.
 func ScriptItemCode(v uint32) data.ItemCode {
-	return data.WideCode(uint16(alm.ScriptItemCodeBase+v), uint16(v>>16))
+	return data.WideCode(alm.ScriptItem(v))
 }
 
 // ScriptItemValue is the Target_Item value of code, ScriptItemCode's inverse.
 func ScriptItemValue(code data.ItemCode) uint32 {
-	return uint32(code.Own())<<16 | uint32(uint16(uint32(code.Word())-alm.ScriptItemCodeBase))
+	return alm.ScriptItemValue(code.Word(), code.Own())
 }
 
 // OwnScriptItems gives each item of an own material of t that m's script names
@@ -980,9 +978,7 @@ func resolveUnit(v uint32, refs ScriptRefs) (sim.EntityID, bool) {
 			return refs.Companion, true
 		}
 	}
-	// Roles holds the remaining hero-band values and the name band 11001+k,
-	// where the game binds the first actor whose Humans row begins "PC_" + the
-	// name (TRIG-456). A value above 11008 resolves nothing.
+	// The remaining hero-band values and the name band.
 	id, ok := refs.Roles[v]
 	return id, ok
 }

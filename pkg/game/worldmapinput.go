@@ -21,8 +21,9 @@ type worldMapCampaign interface {
 }
 
 // worldMapHover is the pointer. The nearest pick targets the record nearest
-// it (R2-ENGINE-431). The scroll pick hovers a card first, then a record's
-// region (`TOWN-118`), and tests a pointer that moved only (`TOWN-528`).
+// it (R2-ENGINE-431). The scroll pick hovers a card only; a record's region
+// gives the site's hint (`TOWN-040`). It tests a pointer that moved only
+// (`TOWN-528`).
 func worldMapHover(c worldMapCampaign, p image.Point, moved bool) {
 	s := c.worldMapNow()
 	if s == nil || s.brief {

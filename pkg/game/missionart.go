@@ -91,6 +91,7 @@ func (s viewerArtSource) resolve() viewerArt {
 	}
 	if row := TipTable(s.in.profile().Edition()).Row("dialogue-close", "", ""); row != nil {
 		art.missionTip.Rect, art.missionTip.Owner = row.Rectangle(), row.Owner()
+		art.missionTip.TextPasses = row.TextPasses
 	}
 	if pc := s.pc; pc != nil {
 		art.missionTip.TipsOn = func() bool { return !pc.tipsOffNow() }

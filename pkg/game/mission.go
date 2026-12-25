@@ -419,10 +419,9 @@ func campaignScriptPartyRefs(m *alm.Map, table *mapload.Table, party []mapload.P
 	return refs
 }
 
-// bindScriptNames binds the name band (value 11001+k) to the first actor whose
-// Humans row name begins "PC_" + the name: party members in list order, then
-// placed units in map order, the first player's before the rest (TRIG-456). A name with no match stays unbound;
-// a session map is already excluded by the caller.
+// bindScriptNames binds the name band: party members in list order, then placed
+// units in map order, the first player's before the rest (TRIG-456). A name with
+// no match stays unbound.
 func bindScriptNames(m *alm.Map, table *mapload.Table, party []mapload.PartyMember, entity func(int) sim.EntityID, refs *mapload.ScriptRefs) {
 	if table == nil || table.Humans == nil {
 		return
@@ -437,7 +436,6 @@ func bindScriptNames(m *alm.Map, table *mapload.Table, party []mapload.PartyMemb
 	if m == nil {
 		return
 	}
-	// The first player's units stand before the rest of the world.
 	for _, first := range []bool{true, false} {
 		for i, u := range m.Units {
 			if (u.Owner == 1) != first {
@@ -452,8 +450,8 @@ func bindScriptNames(m *alm.Map, table *mapload.Table, party []mapload.PartyMemb
 	}
 }
 
-// bindScriptNameActor binds every name-band value whose "PC_"+name prefix
-// rowName begins, unless that value is already bound (TRIG-456).
+// bindScriptNameActor binds the name-band values rowName answers and no actor
+// holds yet.
 func bindScriptNameActor(refs *mapload.ScriptRefs, rowName string, id sim.EntityID) {
 	for k, name := range mapload.ScriptHeroNames {
 		if !strings.HasPrefix(rowName, "PC_"+name) {

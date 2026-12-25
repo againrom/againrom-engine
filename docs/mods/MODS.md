@@ -1203,9 +1203,9 @@ names the mod and the key: with the mod the item comes back under any load
 order, without it the base pair's item stands, and a load that can go on
 without the mod ("Install files" states which) lists the material. A map holds the item's own number
 in the upper half of the item code; the original game reads the lower half, the
-base pair's item. The number is the material's place among the added ones in
-load order, so a map of your mod wants the mods it was made with, in their
-order. The map editor writes both.
+base pair's item. The number is the material's place among those your mod and
+the mods it `requires` add; beside other mods the game translates it at load
+(see "Own numbers on a mod's maps"). The map editor writes both.
 
 Refused with the file and the line: a `key` without `name` or `base`; a `base`
 that is no material of the game; a key two mods add; an item key equal to it; a
@@ -1995,16 +1995,16 @@ party    = "npc22"
 
 A mod's map names buildings, items (armour, shields, weapons, their material
 pairs and finished things, treasures and document folders in sacks, script item
-parameters, and second-game inn offers) and creatures by the numbers their rows
-take when only that mod and the mods it `requires` (directly or through another;
+parameters, and second-game inn offers), the materials a mod adds and creatures
+by the numbers their rows take when only that mod and the mods it `requires` (directly or through another;
 `load-after` does not count) are on, as the editor writes them. With other mods
 on, the game translates those numbers at load in one pass to the numbers those
 rows take in the whole set; the file on disk does not change. With one mod or
 none, nothing changes.
 
-If a mod (or a mod it `requires`) edits or overrides a building, item or
-creature added by another mod without requiring that mod, its maps are read as
-written for the whole set and stay untranslated for all three kinds. The mod
+If a mod (or a mod it `requires`) edits or overrides a building, item, material
+or creature added by another mod without requiring that mod, its maps are read
+as written for the whole set and stay untranslated for every kind. The mod
 that added the row still translates as usual, unless another mod outside its
 `requires` set switches one of its added items off (an off item takes no code),
 in which case its maps stay as written too.

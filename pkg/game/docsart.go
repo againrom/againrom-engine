@@ -202,7 +202,7 @@ func (f *FrontEnd) documentArt() *ui.DocumentPanelArt {
 	if err != nil {
 		return nil
 	}
-	a.SpreadFullFirstLine, a.LineGap = f.files().spreadFullFirstLine, f.files().documentLineGap
+	a.SpreadFullFirstLine = f.files().spreadFullFirstLine
 	a.ArrowLightsByPage = f.files().arrowLightsByPage
 	return f.docArtCache.store(a)
 }

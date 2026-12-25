@@ -201,10 +201,9 @@ func clanNumber(typed string) (string, *uint8) {
 // secondCharacterRecord is the .a2c file's E statistics, counts, money, spells and
 // skill experience over the loaded document; with items, D and F are the worn and
 // carried records and A +0x2f is the server's 4; every other section and
-// field is kept, but C takes the session's keys, B takes the session's kill grades and E +8 the points of
-// a session that keeps a score (R2-SESSION-416, R2-SESSION-517,
-// R2-SESSION-671). A new file is A
-// with the identity pair, the name, the start unit row of the chosen sex and
+// field is kept, but C takes the session's keys, B its kill grades and E +8 the
+// points of a session that keeps a score (R2-SESSION-416, R2-SESSION-517,
+// R2-SESSION-671). A new file is A with the identity pair, the name, the start unit row of the chosen sex and
 // class, the figure's face, the chosen skill slot and +0x2f = 5, B and C
 // empty, D the generator's hero's worn records and E with the start money, the
 // four statistics and the generator's skill experience (R2-SESSION-670,
