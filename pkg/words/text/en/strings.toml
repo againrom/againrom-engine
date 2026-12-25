@@ -1470,6 +1470,8 @@
 "editor.save.replaced" = "%s was another map. It is written over, and the earlier files are kept in %s"
 "editor.save.replacedpart" = "%s was another map. It is written over. Not all of the earlier files could be copied: %s. The others are kept in %s"
 "editor.save.replacednocopy" = "%s was another map. It is written over. No copy of the earlier files was made: %s"
+"editor.save.replacedbeside" = "%s had dialogue files beside it. They are written over, and the earlier ones are kept in %s"
+"editor.save.besidenocopy" = "Dialogue files beside %s are written over. Not all of them could be copied: %s"
 "editor.save.textsaside" = "The texts folder %s was left by another map. It is kept as %s"
 "editor.save.rowsleft" = "%s is not written: %v. The rest of the mod is saved; your rows stay in the window and in the recovery copy as %s"
 "editor.save.writing" = "Saving..."

@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -26,6 +27,7 @@ type replacedMap struct {
 	why    error             // why the copy lacks a file, or was not made
 	files  map[string][]byte // by slash path from the target's folder
 	taken  []string          // the names clear removed
+	beside bool              // no map lies at target; files are those beside it
 	grants []*runtimeProfileAccess
 }
 
@@ -80,6 +82,43 @@ func (s *mapInspectionEdits) keepReplaced(to string, grants ...*runtimeProfileAc
 		}
 	}
 	return k, nil
+}
+
+// keepBeside copies, where no map lies at to, the dialogue files beside it
+// that the save writes over: a map of the same stem with another extension
+// owns them. Nil when there are none.
+func (s *mapInspectionEdits) keepBeside(to string, grants ...*runtimeProfileAccess) *replacedMap {
+	x, root := s.inspector, ""
+	if x.archives != nil {
+		root = x.archives.Root
+	}
+	_, target, err := editedMapTarget(root, s.source, to, true, grants...)
+	if err != nil || sameSaveName(mapTextFolder(target), mapTextFolder(s.source)) {
+		return nil
+	}
+	k := &replacedMap{target: target, files: map[string][]byte{}, grants: grants, beside: true}
+	for name, b := range s.dialogueHeld() {
+		file := dialogueFile(target, name)
+		have, err := os.ReadFile(file)
+		if b == nil || errors.Is(err, os.ErrNotExist) || err == nil && bytes.Equal(have, b) {
+			continue
+		}
+		rel, relErr := filepath.Rel(filepath.Dir(target), file)
+		if err = errors.Join(err, relErr); err != nil {
+			k.why = err
+		} else {
+			k.files[filepath.ToSlash(rel)] = have
+		}
+	}
+	if len(k.files) == 0 && k.why == nil {
+		return nil
+	}
+	if len(k.files) > 0 {
+		if k.at, err = x.keepCopy(k.files); err != nil {
+			k.why = err
+		}
+	}
+	return k
 }
 
 // keepCopy writes files into a folder of their own beside the recovery copies,
@@ -230,8 +269,12 @@ func (s *mapInspectionEdits) noteReplaced(k *replacedMap) {
 	}
 	x, name := s.inspector, filepath.Base(k.target)
 	switch {
+	case k.why == nil && k.beside:
+		s.addSaveNote(fmt.Sprintf(x.word("editor.save.replacedbeside"), name, k.at))
 	case k.why == nil:
 		s.addSaveNote(fmt.Sprintf(x.word("editor.save.replaced"), name, k.at))
+	case k.beside:
+		s.addSaveNote(fmt.Sprintf(x.word("editor.save.besidenocopy"), name, x.inLanguage(k.why)))
 	case k.at != "":
 		s.addSaveNote(fmt.Sprintf(x.word("editor.save.replacedpart"), name, x.inLanguage(k.why), k.at))
 	default:
@@ -295,7 +338,12 @@ func (s *mapInspectionEdits) saveOver(path string) (string, error) {
 		return "", err
 	}
 	if k == nil {
-		return s.save(path, false)
+		beside := s.keepBeside(to, grant)
+		target, err := s.save(path, false)
+		if err == nil {
+			s.noteReplaced(beside)
+		}
+		return target, err
 	}
 	s.over = to
 	defer func() { s.over = "" }()

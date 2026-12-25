@@ -72,6 +72,14 @@ func secondRemoveParts(e *Editor, w walk, i int) (edit, error) {
 		return nil, err
 	}
 	goneSack, goneMarker := map[int]bool{}, map[int]bool{}
+	// An element an item binds is that item's recipe and no object's spell.
+	itemBound := map[int]bool{}
+	for j := 0; hasSacks && j < sacks.n(); j++ {
+		p, n := sacks.at(j)
+		for q := alm.LootHeadWide; q+alm.LootElementSize <= n; q += alm.LootElementSize {
+			itemBound[int(e.u32(p+q+alm.LootElementMarker))-1] = true
+		}
+	}
 	switch w.sec.typeID {
 	case alm.TypeUnits:
 		b.cut(w.span, at, l)
@@ -80,13 +88,21 @@ func secondRemoveParts(e *Editor, w walk, i int) (edit, error) {
 			break
 		}
 		id := e.u32(at+alm.SecondUnitTag) & 0xffff
-		for j := 0; hasSacks && id != 0 && j < sacks.n(); j++ {
-			if p, _ := sacks.at(j); e.u32(p+alm.LootOwner) == id {
+		if hasSacks && id != 0 {
+			view, err := e.Map()
+			if err != nil {
+				return nil, err
+			}
+			owned, err := ownedStocks(view, id)
+			if err != nil {
+				return nil, err
+			}
+			for _, j := range owned {
 				goneSack[j] = true
 			}
 		}
 		for k, m := range ms {
-			if m.mode == 8 && m.key == id {
+			if m.mode == 8 && m.key == id && !itemBound[k] {
 				goneMarker[k] = true
 			}
 		}
@@ -95,7 +111,7 @@ func secondRemoveParts(e *Editor, w walk, i int) (edit, error) {
 		b.words[w.countAt]--
 		id := uint32(binary.LittleEndian.Uint16(e.data[at+alm.ObjectIdentity:]))
 		for k, m := range ms {
-			if m.mode == 4 && m.key == id {
+			if m.mode == 4 && m.key == id && !itemBound[k] {
 				goneMarker[k] = true
 			}
 		}

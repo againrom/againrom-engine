@@ -153,18 +153,15 @@ func (e *Editor) UnitStock(index int, allowUnowned ...bool) (int, error) {
 			ambiguous = true
 		}
 	}
-	loot, err := view.Loot()
+	stocks, err := ownedStocks(view, id)
 	if err != nil {
 		return -1, err
 	}
 	stock := -1
-	for i, r := range loot.Records {
-		if r.Owner == id {
-			if stock >= 0 {
-				return -1, fmt.Errorf("mapedit: unit %d owns several stocks", index)
-			}
-			stock = i
-		}
+	if len(stocks) > 1 {
+		return -1, fmt.Errorf("mapedit: unit %d owns several stocks", index)
+	} else if len(stocks) == 1 {
+		stock = stocks[0]
 	}
 	if ambiguous && stock >= 0 {
 		return -1, fmt.Errorf("mapedit: stocked unit identity %d is ambiguous", id)
@@ -179,6 +176,22 @@ func (e *Editor) UnitStock(index int, allowUnowned ...bool) (int, error) {
 		}
 	}
 	return stock, nil
+}
+
+// ownedStocks is the loot records unit identity id owns, a linked record
+// taking its unit's (alm.Map.LinkedLoot), in file order.
+func ownedStocks(view *alm.Map, id uint32) ([]int, error) {
+	loot, err := view.LinkedLoot()
+	if err != nil {
+		return nil, err
+	}
+	var owned []int
+	for i, r := range loot.Records {
+		if r.Owner == id {
+			owned = append(owned, i)
+		}
+	}
+	return owned, nil
 }
 
 // ownedStockDeletionParts removes, in the unit's own edit, every loot record
@@ -197,23 +210,22 @@ func ownedStockDeletionParts(e *Editor, units walk, index int) ([]part, error) {
 	if err != nil {
 		return nil, nil
 	}
-	var owned []int
-	for i := 0; i < loot.n(); i++ {
-		p, _ := loot.at(i)
-		if e.u32(p+alm.LootOwner) == id {
-			owned = append(owned, i)
-		}
+	view, err := e.Map()
+	if err != nil {
+		return nil, err
 	}
-	if len(owned) == 0 {
-		return nil, nil
+	owned, err := ownedStocks(view, id)
+	if err != nil || len(owned) == 0 {
+		return nil, err
 	}
 	return e.lootRemovalParts(loot, owned, index), nil
 }
 
 // cloneUnitStockParts copies the stock the source unit's id owns, with its
 // items' recipes, for the new unit rec and links it. The game gives a stock by
-// that id (ITEM-270, R2-ENGINE-2345), so a link to a record the unit does not
-// own is not copied; a stock whose copy would lose something is refused.
+// that id (ITEM-270, R2-ENGINE-2345), a linked record taking its unit's
+// (alm.Map.LinkedLoot), so a record the unit does not own that way is not
+// copied; a stock whose copy would lose something is refused.
 func cloneUnitStockParts(e *Editor, units walk, src *Editor, sunits walk, source int, rec []byte, _ bool) ([]part, error) {
 	row := units.sec
 	linked := false

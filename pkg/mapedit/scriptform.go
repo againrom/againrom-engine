@@ -203,13 +203,19 @@ func (f scriptForms) original(t alm.ScriptTrigger) alm.ScriptTrigger {
 }
 
 // originals is ts as the type-7 record holds them, each through original. A
-// pairless trigger that runs gives its drop zones up, each to a trigger of
-// its own at the end as the game's maps have them: beside an action that runs
-// the zone's slot would run the first built action (TRIG-BINDORDER-101). A
-// zone another trigger names stays with that one (TRIG-DROP-013). Past most
-// triggers no trigger is added and the zones stay where they are.
-func (f scriptForms) originals(ts []alm.ScriptTrigger, most int) []alm.ScriptTrigger {
-	mixed := func(t alm.ScriptTrigger) bool { return t.Pairs() == 0 && f.runs(t.Acts) }
+// trigger that runs gives its drop zones up, each to a trigger of its own at
+// the end as the game's maps have them: in a running trigger the zone's slot
+// would run the first built action (TRIG-BINDORDER-101). A zone another
+// trigger that never runs names stays with that one (TRIG-DROP-013). False
+// when most triggers leave no room for a zone's own.
+func (f scriptForms) originals(ts []alm.ScriptTrigger, most int) ([]alm.ScriptTrigger, bool) {
+	mixed := func(t alm.ScriptTrigger) bool {
+		if t.Pairs() == 0 {
+			return f.runs(t.Acts)
+		}
+		first, _, _ := t.Pair(0)
+		return first != 0
+	}
 	placed := map[uint32]bool{}
 	for _, t := range ts {
 		for _, id := range t.Acts {
@@ -221,10 +227,13 @@ func (f scriptForms) originals(ts []alm.ScriptTrigger, most int) []alm.ScriptTri
 		if mixed(t) {
 			var acts []uint32
 			for _, id := range t.Acts {
-				if f.dropOnly[id] && !placed[id] && len(ts)+len(zones) < most {
+				if f.dropOnly[id] && !placed[id] {
+					if len(ts)+len(zones) >= most {
+						return nil, false
+					}
 					zones, placed[id] = append(zones, f.original(dropZoneTrigger(id))), true
 				}
-				if !f.dropOnly[id] || !placed[id] {
+				if !f.dropOnly[id] {
 					acts = append(acts, id)
 				}
 			}
@@ -232,7 +241,7 @@ func (f scriptForms) originals(ts []alm.ScriptTrigger, most int) []alm.ScriptTri
 		}
 		out = append(out, f.original(t))
 	}
-	return append(out, zones...)
+	return append(out, zones...), true
 }
 
 // extended is type-7 trigger t as the record holds it, firing as the
@@ -418,7 +427,10 @@ func (e *Editor) FoldScript() error {
 		return err
 	}
 	var recs []byte
-	triggers := forms.originals(r.Triggers, first.Triggers)
+	triggers, room := forms.originals(r.Triggers, first.Triggers)
+	if !room {
+		return &ScriptLimitError{Limit: LimitTriggers, Max: int64(first.Triggers), Got: int64(len(r.Triggers))}
+	}
 	for _, t := range triggers {
 		b, err := e.triggerBytes(false, 0, first, t, nil)
 		if err != nil {

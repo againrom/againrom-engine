@@ -269,9 +269,9 @@ func TestSecondUnitCopyTakesItsOwnIdSackAndBoundElement(t *testing.T) {
 	}
 }
 
-// A copied unit takes the sack its id owns, as in the first game: a link to a
-// sack it does not own gives the copy none, and an item whose recipe is not
-// there refuses the copy and writes nothing.
+// A copied unit takes the sack it owns, as in the first game: a sack it links
+// is its own, and an item whose recipe is not there refuses the copy and writes
+// nothing.
 func TestSecondUnitCopyFollowsTheOwnerAndRefusesABrokenRecipe(t *testing.T) {
 	raw := secondPlacedMap()
 	link := secondRecordOffset(t, raw, alm.TypeUnits) + alm.SecondUnitSize + alm.SecondUnitSack
@@ -282,7 +282,7 @@ func TestSecondUnitCopyFollowsTheOwnerAndRefusesABrokenRecipe(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec, _ := e.Record(mapedit.KindUnit, i)
-	if got := secondLE.Uint32(rec[alm.SecondUnitSack:]); got != 0 || e.Count(mapedit.KindLoot) != 2 {
+	if got := secondLE.Uint32(rec[alm.SecondUnitSack:]); got != 3 || e.Count(mapedit.KindLoot) != 3 {
 		t.Fatalf("the copy links sack %d of %d", got, e.Count(mapedit.KindLoot))
 	}
 	if err := e.SetField(mapedit.KindLoot, 0, "recipe1", 99); err != nil {

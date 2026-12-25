@@ -160,8 +160,9 @@ func (s *mapInspectionEdits) MapDirty() bool {
 	if saved.Project != nil {
 		base = saved.Project.Files
 	}
-	// The texts of a map the mod does not hold are no drafts of the project.
-	dirty := !ok && !sameTexts(s.workspace, &saved)
+	// The texts of a map the mod does not hold are no drafts of the project,
+	// and a text the saved state alone holds has no draft left to compare.
+	dirty := !sameTexts(s.workspace, &saved)
 	if ok {
 		for _, name := range s.ownDrafts(d, m) {
 			if was, held := base[name]; name != m.Map && (!held || !bytes.Equal(was, d.Files[name])) {

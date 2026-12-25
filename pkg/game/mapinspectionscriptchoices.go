@@ -60,10 +60,11 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 		add(mapload.ScriptGroup, g, -1, name, "", groups[g])
 		out[mapload.ScriptGroup][len(out[mapload.ScriptGroup])-1].Held = held[g]
 	}
+	counts := countTargets(m)
 	for i, r := range d.Records {
 		switch r.Kind {
 		case ui.KindUnit:
-			if id, err := goalValue(m, mapload.ScriptUnit, r.Kind, r.Index); err == nil {
+			if id, err := goalValue(m, mapload.ScriptUnit, r.Kind, r.Index, counts); err == nil {
 				choice := r.Name
 				if r.Definition != "" {
 					choice += "; " + r.Definition
@@ -71,7 +72,7 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 				add(mapload.ScriptUnit, id, i, r.Name, choice, 0)
 			}
 		case ui.KindStructure:
-			if id, err := goalValue(m, mapload.ScriptStructure, r.Kind, r.Index); err == nil {
+			if id, err := goalValue(m, mapload.ScriptStructure, r.Kind, r.Index, counts); err == nil {
 				add(mapload.ScriptStructure, id, i, r.Label, fmt.Sprintf(x.word("editor.param.structurechoice"), id, r.Label), 0)
 			}
 		case ui.KindPlayer:

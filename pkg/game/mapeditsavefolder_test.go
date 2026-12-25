@@ -13,6 +13,7 @@ import (
 
 	"againrom/internal/synth"
 	"againrom/pkg/render/terrain"
+	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
 )
 
@@ -281,5 +282,24 @@ func TestAnExtendedSaveKeepsTheAlmxItWritesOver(t *testing.T) {
 				t.Fatalf("the copy at %q, note %q", kept, s.SaveNote())
 			}
 		})
+	}
+}
+
+// A map of the same stem with another extension reads the same dialogue
+// files: a Save As that writes over them keeps their copy.
+func TestSaveAsKeepsTheDialoguesOfAMapOfTheSameStem(t *testing.T) {
+	f := newSaveFolderFixture(t, "")
+	writeTestPlayInput(t, filepath.Join(f.maps, "other.almx"), []byte("another map"))
+	writeTestPlayInput(t, filepath.Join(f.maps, "other.dialogs", "intro.toml"), []byte("its words"))
+	d := ui.DialogueData{Nodes: []ui.DialogueNodeData{{ID: 1, Name: "start", Text: bothLanguages("Short.")}}}
+	if _, err := f.edits.WriteDialogue("intro", d); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.edits.SaveAs(filepath.Join(f.maps, "other.alm")); err != nil {
+		t.Fatal(err)
+	}
+	kept, at := map[string]string{"other.dialogs/intro.toml": "its words"}, f.edits.ReplacedCopy()
+	if at == "" || !reflect.DeepEqual(tree(t, at), kept) || !strings.Contains(f.edits.SaveNote(), at) {
+		t.Fatalf("the copy at %q, note %q", at, f.edits.SaveNote())
 	}
 }

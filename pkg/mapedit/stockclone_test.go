@@ -54,6 +54,7 @@ func TestUnitCloneCopiesItsOwnedStockAsOneIndependentEdit(t *testing.T) {
 }
 
 func TestUnitCloneDoesNotInheritForeignOrInvalidStockLinks(t *testing.T) {
+	// Link 1 names the sack, which the unit then owns; the others name none.
 	for _, link := range []uint32{1, 99, 0xffffffff} {
 		e := freshRecords(t)
 		u, _ := firstUnitRecord(e, 10*256+128, 11*256+128, 40, 2, 2)
@@ -65,7 +66,11 @@ func TestUnitCloneDoesNotInheritForeignOrInvalidStockLinks(t *testing.T) {
 		}
 		clone, _ := e.UnitRecord(1)
 		source, _ := e.UnitRecord(0)
-		if binary.LittleEndian.Uint32(clone[0x18:]) != 0 || binary.LittleEndian.Uint32(source[0x18:]) != link || e.Count(mapedit.KindLoot) != 1 {
+		copied, sacks := uint32(0), 1
+		if link == 1 {
+			copied, sacks = 2, 2
+		}
+		if binary.LittleEndian.Uint32(clone[0x18:]) != copied || binary.LittleEndian.Uint32(source[0x18:]) != link || e.Count(mapedit.KindLoot) != sacks {
 			t.Fatal("foreign or invalid stock link survived clone", link)
 		}
 	}

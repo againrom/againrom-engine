@@ -148,6 +148,8 @@ func TestFoldScriptWritesTheOriginalRecords(t *testing.T) {
 	if e.Extended() {
 		t.Fatal("the folded map still carries the record")
 	}
+	// Action 1 is a drop cell: it leaves the running trigger for its own.
+	fits.Acts = []uint32{2}
 	want, err := mapedit.NewScriptTrigger(fits)
 	if err != nil {
 		t.Fatal(err)

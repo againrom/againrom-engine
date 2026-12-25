@@ -280,20 +280,43 @@ func groupTarget(m *alm.Map, group uint32) (string, image.Point, bool) {
 	return fmt.Sprintf("group %d (%d units)", group, n), at, n > 0
 }
 
+// targetCounts is how many records of a map hold each unit id and structure
+// id, counted once for a list of targets.
+type targetCounts struct{ units, structures map[uint32]int }
+
+func countTargets(m *alm.Map) *targetCounts {
+	c := &targetCounts{units: map[uint32]int{}, structures: map[uint32]int{}}
+	for _, u := range m.Units {
+		c.units[uint32(u.UnitID)]++
+	}
+	for _, o := range m.Objects {
+		c.structures[mapload.StructureKey(o)]++
+	}
+	return c
+}
+
 // goalValue is the value the record picked on the map gives a target
 // parameter: a unit's id, a unit's group id or a structure's id word. A value
 // another record also holds would name that record in the script, and a unit id
-// of the hero band or above it names no placed unit, so each is refused.
-func goalValue(m *alm.Map, param uint32, kind ui.RecordKind, index int) (uint32, error) {
+// of the hero band or above it names no placed unit, so each is refused. A
+// list of targets passes the map's counts, and only a shared value is looked
+// for among the records.
+func goalValue(m *alm.Map, param uint32, kind ui.RecordKind, index int, counted ...*targetCounts) (uint32, error) {
+	var held *targetCounts
+	if len(counted) > 0 {
+		held = counted[0]
+	}
 	switch {
 	case param == scriptStructParam && kind == ui.KindStructure && index < len(m.Objects):
 		id := mapload.StructureKey(m.Objects[index])
 		if id == 0 {
 			return 0, wordErr("editor.err.structnoid", index)
 		}
-		for i, o := range m.Objects {
-			if i != index && mapload.StructureKey(o) == id {
-				return 0, wordErr("editor.err.structdupid", id, i)
+		if held == nil || held.structures[id] > 1 {
+			for i, o := range m.Objects {
+				if i != index && mapload.StructureKey(o) == id {
+					return 0, wordErr("editor.err.structdupid", id, i)
+				}
 			}
 		}
 		return id, nil
@@ -305,9 +328,11 @@ func goalValue(m *alm.Map, param uint32, kind ui.RecordKind, index int) (uint32,
 		if id >= scriptHeroBand {
 			return 0, wordErr("editor.err.unitheroid", id)
 		}
-		for i, u := range m.Units {
-			if i != index && uint32(u.UnitID) == id {
-				return 0, wordErr("editor.err.unitdupid", id, i)
+		if held == nil || held.units[id] > 1 {
+			for i, u := range m.Units {
+				if i != index && uint32(u.UnitID) == id {
+					return 0, wordErr("editor.err.unitdupid", id, i)
+				}
 			}
 		}
 		return id, nil

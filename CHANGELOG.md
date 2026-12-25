@@ -483,6 +483,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] In a map script the unit number 10001 is always the main hero, also when a unit of the map has that number. Before, the script took the map's unit.
 - [BASE] In the script instant that casts a spell from a cell, only a power of 0 stands for the default 99. A multiple of 65536 now casts with power 0, as in the original.
 - [BASE] A mod's spell damage table now counts once for a spell that flies to its target. Before, the table multiplied its damage a second time on arrival.
+- [BASE] Save As in the map editor keeps a copy of the dialogue files it writes over where they belong to a map of the same name with another extension. Before, they were lost.
+- [BASE] Closing a map of a mod after you undo a saved dialogue now asks about unsaved changes. Before, the undo was dropped without a word.
+- [BASE] In the map editor a sack that a unit is linked to counts as that unit's own items, as in the game, and a copy of the unit takes them. Deleting a unit removes them, and leaves a sack linked to another unit.
+- [ROM2] Deleting a unit in the map editor no longer takes the magic off an item in a sack.
 
 ### For developers
 

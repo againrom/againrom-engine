@@ -144,7 +144,7 @@ func enchantmentLayout(e *Editor, sp span) (arrayLayout, error) {
 		return arrayLayout{}, fmt.Errorf("type-9 payload has no count")
 	}
 	n := uint64(e.u32(sp.payloadOff))
-	if n > uint64(sp.payloadSize-4)/enchantmentHead {
+	if n > uint64(sp.payloadSize-4)/uint64(enchantmentHead-enchantmentOmitted(e, sp)) {
 		return arrayLayout{}, fmt.Errorf("type-9 record count exceeds its payload")
 	}
 	return arrayLayout{countAt: sp.payloadOff, first: 4, n: int(n)}, nil
