@@ -237,7 +237,7 @@ func TestAPendingCastResolvesOnTheNextTickAndLeavesAnAreaEffect(t *testing.T) {
 	// R2-ENGINE-5136), so the area has had its first update.
 	life := uint16((15<<4)+(99<<4)/10) - 1
 	want := []CellEffect{{X: 38, Y: 33, Spell: scAreaSpell, Remaining: life, Phase: 1,
-		Power: 99, Mode: areaModeCloud, Cells: [][2]int32{{37, 31}, {38, 31}, {37, 32}, {38, 32},
+		Power: 99, Mode: areaModeCloud, Reach: 1, Cells: [][2]int32{{37, 31}, {38, 31}, {37, 32}, {38, 32},
 			{37, 33}, {38, 33}, {37, 34}, {38, 34}, {37, 35}, {38, 35}}}}
 	if got := w.CellEffects(); !reflect.DeepEqual(got, want) {
 		t.Errorf("the world holds %+v, want %+v", got, want)

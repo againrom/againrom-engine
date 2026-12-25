@@ -270,7 +270,7 @@ func (a *App) stepMedia(in appInput, now time.Time) {
 			a.media.at = now
 		case a.media.at.IsZero() || cadence(creditsStepGap).due(a.media.at, now):
 			// The remainder of a gap is kept, a whole missed gap is not.
-			if late := now.Sub(a.media.at); bindings.CreditsCatchUp && late < 2*creditsStepGap {
+			if bindings.CreditsCatchUp && !cadence(2*creditsStepGap).due(a.media.at, now) {
 				a.media.at = a.media.at.Add(creditsStepGap)
 			} else {
 				a.media.at = now

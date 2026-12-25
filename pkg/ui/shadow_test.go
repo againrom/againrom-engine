@@ -269,8 +269,8 @@ func TestShadowDrawsCarrySlopeAndPivotForAllThreeCasters(t *testing.T) {
 	}
 
 	// A map's own angle holds the lean at every hour (R2-ENGINE-6023): 2/3 of
-	// it, 0.05 at least.
-	for _, tc := range [][2]float64{{-0.6, -0.4}, {0.01, 0.05}, {-0.01, -0.05}} {
+	// it, 0.05 at least, and none for an angle of 0.
+	for _, tc := range [][2]float64{{-0.6, -0.4}, {0.01, 0.05}, {-0.01, -0.05}, {0, 0}} {
 		v.SetShadowTheta(terrain.MapShadowTheta(float32(tc[0])))
 		v.sun.Theta += 0.2
 		for i, d := range v.shadowDraws() {

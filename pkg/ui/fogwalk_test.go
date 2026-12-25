@@ -75,6 +75,8 @@ var fogWalkTable = map[string]struct {
 	"recallGroup":            {fogWalkNotADraw, "selects the player's own units of a control group; emits no map pixels"},
 	"Groups":                 {fogWalkNotADraw, "the units of the ten control groups, as a SAVE records them; emits no map pixels"},
 	"castCursorAt":           {fogWalkNotADraw, "tests whether a selected unit reaches a sack; it answers the cursor's name"},
+	"castKeyCursor":          {fogWalkNotADraw, "names the cursor of a held key over a chosen cast; its unit facts come through the fog-gated hoverMask and the selection"},
+	"finishMarquee":          {fogWalkNotADraw, "selects the units under the ended selection box; decide takes the player's own units; emits no map pixels"},
 	"SelectedUnits":          {fogWalkNotADraw, "returns the already-selected accepted ID population for book composition; emits no map pixels"},
 	"SetEntityAutocast":      {fogWalkNotADraw, "writes one autocast spell id into the held snapshot; emits no map pixels"},
 	"SelectUnit":             {fogWalkNotADraw, "selects one owned selectable unit by id at a mission's opening; emits no map pixels"},

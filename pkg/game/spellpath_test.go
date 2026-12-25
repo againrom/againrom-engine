@@ -150,9 +150,9 @@ func TestAPathObjectIsDeterministic(t *testing.T) {
 	}
 }
 
-// TestTheSecondPathPictureOffsetsItsPhaseByTheRecordTag is what picture 36's
-// thirty-five frames are for: seven tags of five phases.
-func TestTheSecondPathPictureOffsetsItsPhaseByTheRecordTag(t *testing.T) {
+// The tag of picture 36 is the place in the cast's own victim list, so two
+// casts at one victim each draw one block of its frames (MAGIC-275).
+func TestTheSecondPathPictureTagsAnOnlyVictimZero(t *testing.T) {
 	t.Parallel()
 
 	mw := spWorld(t)
@@ -167,9 +167,9 @@ func TestTheSecondPathPictureOffsetsItsPhaseByTheRecordTag(t *testing.T) {
 	for _, d := range mw.boltDraws(nil) {
 		byTag[d.Frame] = true
 	}
-	// Call 1 of the normal route is phase 4; tag 1 adds five.
-	if len(byTag) != 2 || !byTag[4] || !byTag[4+boltChainStride] {
-		t.Errorf("the two sets drew frames %v, want 4 and %d", byTag, 4+boltChainStride)
+	// Call 1 of the normal route is phase 4.
+	if len(byTag) != 1 || !byTag[4] {
+		t.Errorf("the two sets drew frames %v, want 4 alone", byTag)
 	}
 }
 

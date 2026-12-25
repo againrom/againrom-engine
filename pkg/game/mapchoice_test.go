@@ -222,11 +222,11 @@ func TestMultiplayerMapChoiceListsSecondGameWithLevelAndCountsBadFiles(t *testin
 	}{
 		{
 			base.ROM2EN, "english",
-			[]string{"Keep\t16x16\tEasy", "Citadel\t16x16\tLevel 5"},
+			[]string{"Keep\t16x16\tEasy", "Citadel\t16x16\tHorror!"},
 		},
 		{
 			base.ROM2RU, "russian",
-			[]string{"Keep\t16x16\tЛегкий", "Citadel\t16x16\tУровень 5"},
+			[]string{"Keep\t16x16\tЛегкий", "Citadel\t16x16\tУжас!"},
 		},
 	} {
 		t.Run(tc.id, func(t *testing.T) {

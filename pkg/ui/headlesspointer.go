@@ -405,6 +405,7 @@ func (a *App) HeadlessSpellAutocast(spell uint32) (bool, error) {
 // picker's two buttons come from ShopControlAt, which is the hit test the
 // release arm asks for a control that is not a grid cell. `doll_box` asks
 // neither: it is the shared character figure's own middle, unconditionally.
+// An open tip panel takes the clicks over it, so a pixel beside it goes first.
 func (a *App) HeadlessShopPoint(kind string, index int) (int, int, error) {
 	if a == nil || a.flow == nil || a.flow.screen != ScreenTown {
 		return 0, 0, fmt.Errorf("headless shop point: the town screen is not showing")
@@ -497,7 +498,7 @@ func shopWantRegion(view ShopScreenView, want ShopControl) image.Rectangle {
 }
 
 func shopHitPixels(view ShopScreenView, want ShopControl, grid bool, dollSlot int, region image.Rectangle) []image.Point {
-	var hits []image.Point
+	var hits, covered []image.Point
 	for y := region.Min.Y; y < region.Max.Y; y++ {
 		for x := region.Min.X; x < region.Max.X; x++ {
 			p := image.Pt(x, y)
@@ -515,10 +516,19 @@ func shopHitPixels(view ShopScreenView, want ShopControl, grid bool, dollSlot in
 			default:
 				got, ok = shopScreenControlAt(view, p)
 			}
-			if ok && got == want {
+			if !ok || got != want {
+				continue
+			}
+			_, pressed := TipPanelEventAt(view.TipPanel, p, true)
+			if _, released := TipPanelEventAt(view.TipPanel, p, false); pressed || released {
+				covered = append(covered, p)
+			} else {
 				hits = append(hits, p)
 			}
 		}
+	}
+	if len(hits) == 0 {
+		return covered
 	}
 	return hits
 }

@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"strings"
@@ -122,6 +123,24 @@ func savedContainer(b []byte) []byte {
 func savedFileWithSession(t *testing.T, mission uint32, actors []savedActor,
 	latch int, latchValue byte, from, to int, relation byte) []byte {
 	t.Helper()
+	return savedContainer(savedTrailer(savedSessionBody(mission, actors, latch, latchValue, from, to, relation)))
+}
+
+// savedFileWithoutHuman is a session save whose only Player is a computer.
+func savedFileWithoutHuman(t *testing.T) []byte {
+	t.Helper()
+	body := savedSessionBody(10, tenActors(), -1, 0, -1, 0, 0)
+	gold := binary.LittleEndian.AppendUint32(nil, 700^0x5c073f4d)
+	at := bytes.Index(body, gold)
+	if at < 6 {
+		t.Fatal("the fixture holds no gold")
+	}
+	body[at-6] = 1 // the control word, two bytes before the gold
+	return savedContainer(savedTrailer(body))
+}
+
+func savedSessionBody(mission uint32, actors []savedActor,
+	latch int, latchValue byte, from, to int, relation byte) []byte {
 	body := savedBody(mission, actors)
 	body = append(body, 1)                  // world present
 	body = append(body, make([]byte, 8)...) // empty Buildings / SpellEffects
@@ -143,8 +162,7 @@ func savedFileWithSession(t *testing.T, mission uint32, actors []savedActor,
 		session[1856+from*50+to] = relation
 	}
 	body = append(body, session...)
-	body = append(body, make([]byte, 4)...) // authoritative empty Sack list
-	return savedContainer(savedTrailer(body))
+	return append(body, make([]byte, 4)...) // authoritative empty Sack list
 }
 
 type savedActor struct {
@@ -322,11 +340,11 @@ func TestPlayerOriginalSaveCarriesRawSessionSpansThroughActorStockStaging(t *tes
 	}
 }
 
-func TestPlayerOriginalSaveRejectsAnInvalidLatchBeforeOpeningTheMap(t *testing.T) {
-	saved := savedFileWithSession(t, 10, tenActors(), 999, 2, 3, 4, 1)
+func TestPlayerOriginalSaveRejectsASessionWithNoHumanBeforeOpeningTheMap(t *testing.T) {
+	saved := savedFileWithoutHuman(t)
 	_, r, err := loadOriginalMission(originalMissionFixture(missionSource{}), saved)
-	if err == nil || !strings.Contains(err.Error(), "latch 999 is 2") {
-		t.Fatalf("RestoreOriginal error = %v, want invalid latch refusal", err)
+	if err == nil || !strings.Contains(err.Error(), "0 human participants") {
+		t.Fatalf("RestoreOriginal error = %v, want the refusal of the session", err)
 	}
 	if r.SessionApplied {
 		t.Fatal("a refused original session was reported as applied")
@@ -334,14 +352,14 @@ func TestPlayerOriginalSaveRejectsAnInvalidLatchBeforeOpeningTheMap(t *testing.T
 }
 
 func TestFrontEndRejectsAnInvalidOriginalSessionBeforeResettingTheLiveGame(t *testing.T) {
-	saved := savedFileWithSession(t, 10, tenActors(), 999, 2, 3, 4, 1)
+	saved := savedFileWithoutHuman(t)
 	f := &FrontEnd{InstallResources: InstallResources{Campaign: resolved(Campaign{}, nil)}, CampaignSession: CampaignSession{Town: NewTown(Campaign{}), Carried: []mapload.PartyMember{{Name: "the current game's hero", Class: 7}}}}
 	f.Town.gold = 321
 	beforeTown := f.Town
 
 	open, town, err := f.RestoreOriginal(saved)
-	if err == nil || !strings.Contains(err.Error(), "latch 999 is 2") {
-		t.Fatalf("RestoreOriginal error = %v, want invalid latch refusal", err)
+	if err == nil || !strings.Contains(err.Error(), "0 human participants") {
+		t.Fatalf("RestoreOriginal error = %v, want the refusal of the session", err)
 	}
 	if open != nil || town {
 		t.Fatalf("refused load returned opener %v, town %v", open != nil, town)

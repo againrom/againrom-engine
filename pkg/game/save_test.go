@@ -840,7 +840,7 @@ func TestEveryMapWorldFieldIsRuled(t *testing.T) {
 		"spellAtlasImg": true, "spellAtlasTried": true, "spellIcons": true,
 		"skillPosted": true, "xpSeen": true,
 		"stopped": true, "unpaced": true, "mission": true, "projectiles": true,
-		"derives": true, "derivedSkills": true, "skillBonus": true, "derivedPotions": true,
+		"derives": true, "derivedSkills": true, "skillBonus": true, "derivedPotions": true, "lying": true,
 		"collectPress": true, "deals": true, "lockstep": true,
 		"playerPage": true, "pages": true, "innTimeUS": true, "shownFormation": true, "shopStock": true,
 	}

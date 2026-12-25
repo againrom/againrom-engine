@@ -57,7 +57,12 @@ func TestStoneDrawUsesFacingAndCanonicalPosition(t *testing.T) {
 			if action == "attack" && !frozen.HasAttackTarget {
 				t.Fatal("attacking control lost its admitted attack before the curse")
 			}
+			// The first game folds the facing onto nine frames (MAGIC-STONEDRAW-084).
 			wantFacing := ((int(frozen.DrawnFacing()) >> 4) + 8) & 15
+			wantMirror := wantFacing > 8
+			if wantMirror {
+				wantFacing = 16 - wantFacing
+			}
 			wantCell, wantX, wantY := image.Pt(int(frozen.X), int(frozen.Y)), uint8(128), uint8(128)
 			if frozen.Stride.Present {
 				x := frozen.Stride.FromX*256 + 128 + int32(frozen.Stride.StepX)*int32(frozen.TransitTotal-frozen.Transit)
@@ -69,7 +74,7 @@ func TestStoneDrawUsesFacingAndCanonicalPosition(t *testing.T) {
 					if draw.ID != 2 {
 						continue
 					}
-					if !draw.Stone || draw.Frame != mw.ownerFrame(art, frames[wantFacing], 2, true) || draw.Mirror || !draw.FinePosition ||
+					if !draw.Stone || draw.Frame != mw.ownerFrame(art, frames[wantFacing], 2, true) || draw.Mirror != wantMirror || !draw.FinePosition ||
 						draw.Cell != wantCell || draw.FineX != wantX || draw.FineY != wantY {
 						t.Fatalf("tick %d: frame=%d mirror=%t cell=%v fine=%t:%d,%d; want facing=%d cell=%v fine=%d,%d",
 							tick, stoneFrameIndex(draw.Frame, frames), draw.Mirror, draw.Cell, draw.FinePosition,

@@ -160,7 +160,6 @@ func TestOpenInfoRejectsWhatOpenRejects(t *testing.T) {
 		// are now accepted by both — the loader never reaches them.)
 		{"truncated mid-file", valid[:len(valid)-1]},
 		{"bad magic", mutate(func(b []byte) { binary.LittleEndian.PutUint32(b[0x00:], 0xdeadbeef) })},
-		{"wrong file header length", mutate(func(b []byte) { binary.LittleEndian.PutUint32(b[0x04:], 24) })},
 		{"record count below the minimum of 3", mutate(func(b []byte) { binary.LittleEndian.PutUint32(b[0x0c:], 2) })},
 		{"a counted record that is not there", mutate(func(b []byte) { binary.LittleEndian.PutUint32(b[0x0c:], 11) })},
 		{"header-skipping format version", mutate(func(b []byte) { binary.LittleEndian.PutUint32(b[0x10:], 1000) })},

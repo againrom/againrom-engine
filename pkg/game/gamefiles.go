@@ -252,6 +252,8 @@ var firstGameFiles = gameFiles{
 	cursorFrames:         &firstCursorFrames,
 	portraitByType:       nil,
 	optionHints:          true,
+	cardHints:            false,
+	shadowsByMap:         false,
 	missionScreen:        ui.MissionScreen{NoticeOnScreen: true},
 	boundedSaveView:      true,
 	multiplayerMaps:      MultiplayerMapRule{},

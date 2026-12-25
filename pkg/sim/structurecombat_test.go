@@ -129,7 +129,7 @@ func TestStructurePhysicalDamageAndDrawBoundaries(t *testing.T) {
 // it reaches a unit, and a save in between keeps it (MAGIC-531).
 func TestLightningOfAStaffHitsABuildingAfterItsWait(t *testing.T) {
 	a := structureCombatActor()
-	a.WeaponSpell, a.AttackRelax = 13, 60
+	a.WeaponSpell, a.AttackRelax, a.MaxMana, a.Mana = 13, 60, 100, 1
 	w := structureCombatWorld(t, 0, a, structureCombatTarget())
 	w.spells = []SpellRule{{ID: 13, TargetsUnit: true, Damaging: true, DamageMin: 40, DamageMax: 41, MaxRange: 5, Delivery: 2, EffectSpeed: 200}}
 	stepRead(w, []Command{AttackStructure(0, 0)})
@@ -152,8 +152,9 @@ func TestLightningOfAStaffHitsABuildingAfterItsWait(t *testing.T) {
 		for ; waited < 40 && v.structures[0].Field42 == 100; waited++ {
 			Step(v, nil)
 		}
-		if v.structures[0].Field42 != 64 || waited != 10 && waited != 11 {
-			t.Fatalf("%s: HP=%d after %d ticks, want 64 after 10 or 11", name, v.structures[0].Field42, waited)
+		// 40 and a roll of 0 or 1, less five.
+		if hp := v.structures[0].Field42; hp != 64 && hp != 65 || waited != 10 && waited != 11 {
+			t.Fatalf("%s: HP=%d after %d ticks, want 64 or 65 after 10 or 11", name, v.structures[0].Field42, waited)
 		}
 	}
 }

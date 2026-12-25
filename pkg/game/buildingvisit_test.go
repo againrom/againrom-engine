@@ -187,6 +187,8 @@ func TestSessionShopEquipsTheVisitingHero(t *testing.T) {
 					deal.tables.Weapons = secondShopTestCollection{1: {0, 0, 0, 0, 1}, 2: {0, 0, 0, 0, 1}}
 					if source != "carried" {
 						stockPage(s, [shopShelfCount][]ShopItem{secondShopItems(deal.tables, []secondshop.Item{{Table: secondshop.Weapon, Row: 2, Count: 1, Price: 40}})})
+						// The second game opens with no category chosen (R2-ENGINE-6850).
+						s.ShopClick(ui.ShopControl{Kind: ui.ShopControlShelfPick, Index: 0})
 						if source == "bought" {
 							missionShopBuy(s)
 						}

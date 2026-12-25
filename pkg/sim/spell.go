@@ -1034,8 +1034,8 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 	if refusal != "" {
 		return false
 	}
-	if at, ok := w.bookCastIndex(casterID); ok {
-		rule.unbidden = w.bookCasts[at].Unbidden
+	if s := w.orderStateAt(ci); s.book != castNone {
+		rule.unbidden = w.bookCasts[s.bookAt].Unbidden
 	}
 	vi := indexOfEntity(w.entities, victim)
 	if vi < 0 || !rule.Restorative && !w.spellActsOn(w.entities[vi], rule) && !strikesTorn(rule) {
@@ -2553,8 +2553,8 @@ func (w *World) startUnbidden(ci int, c Command, start func(int, Command) bool) 
 		return false
 	}
 	e, ti := &w.entities[ci], indexOfEntity(w.entities, EntityID(uint32(c.X)))
-	if at, ok := w.bookCastIndex(e.ID); ok && ti >= 0 && w.entities[ti].Owner == e.Owner && w.hostileTo(e, e) && !w.computerControlledUnit(*e) {
-		w.bookCasts[at].Unbidden = true
+	if s := w.orderStateAt(ci); s.book != castNone && ti >= 0 && w.entities[ti].Owner == e.Owner && w.hostileTo(e, e) && !w.computerControlledUnit(*e) {
+		w.bookCasts[s.bookAt].Unbidden = true
 	}
 	return true
 }

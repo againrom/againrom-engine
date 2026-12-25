@@ -88,6 +88,8 @@ func TestAHeroHealedAfterHisDyingWindowPlaysOn(t *testing.T) {
 		{ID: "hero", PlayerCharacter: true, StartingHero: true},
 		{ID: "npc:22", PlayerCharacter: true},
 	}, []sim.EntityID{1, 2})
+	// The members state no sheet, and a raised person is derived from his.
+	mw.derives = nil
 
 	mw.affect(1, true)
 	for tick := 0; tick < 40; tick++ {

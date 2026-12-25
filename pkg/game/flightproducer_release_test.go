@@ -118,7 +118,7 @@ func TestFlightProducerCastConsumers(t *testing.T) {
 			}
 			command := sim.Cast(1, 2, sim.SpellID(spell))
 			if family == "client-lightning" || family == "client-chain" {
-				command = sim.MoveTo(1, sim.CellPoint{X: 15, Y: 14})
+				command = sim.GroupMoveTo(1, sim.CellPoint{X: 15, Y: 14}, 1) // the window's order
 				window.enqueue(1, 15, 14)
 			} else if family == "staff" || family == "weapon-rider" {
 				window.strike(1, 2)

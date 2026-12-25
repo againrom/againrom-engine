@@ -435,7 +435,8 @@ func TileIndex(cell uint16) uint16 { return cell & TileIndexMask }
 func Impassable(cell uint16) bool { return cell&TileImpassable != 0 }
 
 // Open reads a ROM1 .alm map from an in-memory byte stream. It validates the
-// 20-byte file header (magic, recordCount>=3, formatVersion<=1001 and not the 1000 header-skipping dialect), walks that many length-prefixed
+// 20-byte file header (magic, recordCount>=3, formatVersion<=1001 and not the
+// 1000 header-skipping dialect), walks that many length-prefixed
 // records from 0x14, then decodes the type-0 metadata, the three W x H grids and
 // whichever content records the file carried. Each record is typed from its own
 // 20-byte header, so an empty (payloadSize 0) record is typed directly.
@@ -616,7 +617,8 @@ type recordFrame struct {
 // interpreting any of them.
 //
 // What it rejects, and nothing else: a stream shorter than the file header, a
-// bad magic, a recordCount below minRecordCount (3), the unimplemented header-skipping formatVersion and any
+// bad magic, a recordCount below minRecordCount (3), the unimplemented
+// header-skipping formatVersion and any
 // version past maxFormatVersion, a record header that does not fit before EOF,
 // a record tag or hdrLen that is not the constant, a payload that overruns EOF,
 // and then the three records the open path needs — type-1 and type-2, whose

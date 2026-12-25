@@ -123,6 +123,9 @@ func TestCheatChatConsumesGameplayAndEditsBoundedText(t *testing.T) {
 	// Tab reads the last row alone: a = at its front is no part of the word
 	// (R2-ENGINE-6052).
 	a.SetChatNames(func() []string { return []string{"Annnnnnn"} })
+	if _, last, _ = a.chatRows(v, a.cheatInput.line[:240]); last == 0 {
+		t.Fatal("240 characters stand in one row")
+	}
 	front := a.cheatInput.line[:last] + "="
 	a.cheatInput.line = front + "Annnnnn"
 	if a.completeChatName(); a.cheatInput.line != front+"Annnnnnn" {

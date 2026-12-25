@@ -17,12 +17,13 @@ func ShadowAngle(theta float64) float64 {
 }
 
 // MapShadowTheta is the sun angle whose shadows lean by a second-game map's
-// own angle v, at all hours: 2/3 of v, never under 0.05 (R2-ENGINE-6023).
+// own angle v, at all hours: 2/3 of v, never under 0.05, and none at all for a
+// v of 0, by the half turn ShadowAngle makes of 3/2 pi (R2-ENGINE-6023).
 // Angles past a right angle, which no shipped map has, are held there.
 func MapShadowTheta(v float32) float64 {
 	theta := float64(v)
-	if math.IsNaN(theta) {
-		theta = 0
+	if math.IsNaN(theta) || theta == 0 {
+		return 1.5 * math.Pi
 	}
 	theta = max(min(theta, math.Pi/2), -math.Pi/2)
 	if theta < 0 {

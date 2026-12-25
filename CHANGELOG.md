@@ -304,7 +304,6 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Opening the pack or the spell book while you draw a selection box now ends the box where the pointer stood. Before, the box went on and took units you had not reached.
 - [BASE] The line you type in the chat stands at the left edge and the bottom of the map, above an open pack or spell book. Before, a gap was left around it.
 - [BASE] The frame rate no longer changes while a menu or a box stands over the map.
-- [BASE] The hint of the Resistance heading on the statistics card shows over the whole width of its column. Before, only over the word itself.
 - [BASE] The spark on the page where you choose a hero falls on its places as in the original and no longer skips pictures on a slow computer.
 - [BASE] A save whose one-time trigger holds an unusual mark opens, and the trigger counts as fired. Before, such a save was refused.
 - [BASE] A kill by a hero of a computer player counts in that player's diary and stays in the save. Before, it was not counted.
@@ -313,7 +312,6 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] With units chosen, the pointer over an enemy's building, a fountain for one, is the pointer that selects. Before, it was the one of use, or of attack with Ctrl held.
 - [BASE] In a shop on a map the hidden menu button at the hero's portrait sounds when you click it, and the hidden buttons there show no hint.
 - [ROM1] In the training yard the sound no longer breaks off at once when you change from a fighter to a mage.
-- [ROM1] The hint of a heading on a creature's card shows from the left edge of the card.
 - [BASE] A Heal you order on your own unit does nothing while your player is set as an enemy of himself; the mana is still spent. Before, such a Heal worked.
 - [BASE] A hero or a hired person raised from the dead gets the whole defence back. Before, an odd defence came back one point lower.
 - [ROM2] In the team rune game a returned rune is taken out of every bag on the ground that holds one. Before, only the first bag lost it.
@@ -333,7 +331,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In Select Connection the row has the focus first and is gold only while it has it; Enter still means Ok.
 - [ROM2] The chat lines of a Russian copy no longer take the character `~`, as in the original.
 - [BASE] Tab in a chat line of several rows completes a name after `=` or `-` at the front of the last row too.
-- [ROM2] The hints of the hero sheet answer over the whole column of a row, from the left edge of the sheet and in the gap before the number too. In the first game this holds for the headings and the four lowest rows.
+- [BASE] The hints of the hero sheet answer over the whole column of a row, from the left edge of the sheet and in the gap before the number too. In the first game this holds for the headings and the four lowest rows.
 - [ROM2] A network map of level 5 to 9 shows the level "Horror!" in the list of maps, as in the original. Before, it showed "Level 5".
 - [ROM2] A town shop opens with no shelf chosen, as in the original: press a shelf in the room to see its goods. The first choice stops whatever the shopkeeper of the first town was doing.
 - [ROM2] The shadows on a map lean the way the map says and keep that lean at every hour, as in the original. Before, they turned with the sun of the first game.
