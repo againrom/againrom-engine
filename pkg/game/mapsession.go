@@ -249,8 +249,8 @@ type mapSession struct {
 	bank   bool
 	// mark is what the last step left of the values written at once.
 	mark writeMark
-	// tellsEveryone: the game's savedToEveryone (gameFiles).
-	tellsEveryone bool
+	// savedLine: the game's rule of that name (gameFiles).
+	savedLine bool
 	// heroLabels: each human player's hero carries its name label.
 	heroLabels bool
 	// numbered: a player's colour follows his number (playerNumbers).
@@ -322,7 +322,7 @@ func (f *FrontEnd) newMapSession(file sessionFile, source string) (*mapSession, 
 	s.write = func(ms *Mission) string { return f.tellUnstored(f.writeSession(s, ms)) }
 	s.bank = townBookOf(f.Base().Profile).hasBank()
 	s.heroLabels, s.numbered = files.sessionHeroLabels, files.numberedPlayers
-	s.tellsEveryone = files.savedToEveryone
+	s.savedLine = files.savedLine
 	s.rules = f.Archives.sessionRules(files.sessionConfig).each
 	return s, nil
 }
@@ -427,8 +427,8 @@ func (f *FrontEnd) sessionOpener(s *mapSession) (ui.MapOpener, error) {
 		if err == nil && s.net != nil {
 			s.writeLeaver(f.live)
 		}
-		if err == nil && s.tellsEveryone && f.live != nil {
-			f.live.postSaved()
+		if err == nil {
+			s.postSaved(f.live)
 		}
 		if err != nil {
 			s.releaseLock()
@@ -551,13 +551,12 @@ func heroStands(ms *Mission, slot uint32) bool {
 }
 
 // fell writes the character at the hero's death, after his things went into the
-// sack and before the return penalty (R2-ENGINE-1868, R2-ENGINE-5559). A
-// joined player reads that he is saved, and in the first game every player
-// does (MENU-564).
+// sack and before the return penalty (R2-ENGINE-1868, R2-ENGINE-5559), and
+// says that he is saved.
 func (s *mapSession) fell(mw *mapWorld) {
 	if s.write != nil && mw != nil && mw.mission != nil && mw.mission.state != nil {
-		if line := s.writeOnMap(mw); line == "" && (s.tellsEveryone || s.net != nil && !s.net.host) {
-			mw.postSaved()
+		if line := s.writeOnMap(mw); line == "" {
+			s.postSaved(mw)
 		}
 	}
 }
@@ -576,9 +575,10 @@ func (s *mapSession) writeOnMap(mw *mapWorld) string {
 // savedNoticeLife is how long the saved line stands (MENU-564).
 const savedNoticeLife = 30 * time.Second
 
-// postSaved posts that the character is saved, in grey.
-func (mw *mapWorld) postSaved() {
-	if mw.view == nil {
+// postSaved posts on mw that the character is saved, in grey, where the game
+// says so.
+func (s *mapSession) postSaved(mw *mapWorld) {
+	if !s.savedLine || mw == nil || mw.view == nil {
 		return
 	}
 	if line := mw.view.Words().SaveAcknowledgement; line != "" {
@@ -686,7 +686,7 @@ func (s *mapSession) saved(mw *mapWorld) {
 		mw.postSessionNotice(line)
 		return
 	}
-	mw.postSaved()
+	s.postSaved(mw)
 }
 
 const dealWriteGap = 15 * time.Second

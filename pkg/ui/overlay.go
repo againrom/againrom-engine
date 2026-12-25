@@ -390,6 +390,8 @@ type MapEntity struct {
 	// world-owning tier. Stone selects a grayscale copy of the unit texture;
 	// Translucent draws a detected or owner-visible invisible unit at half alpha.
 	Stone, Translucent bool
+	// SharesSight: the owner is the local player or shares his sight with him.
+	SharesSight bool
 
 	// Step is the cell delta this entity moved by on the most recent advance,
 	// zero for one that did not move and for one that has taken no step yet.

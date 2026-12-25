@@ -106,10 +106,18 @@ func (f *FrontEnd) campaignEnding() (ui.EndingView, bool) {
 
 // leaveCampaignEnding is the terminal route's campaign reset (FAME-029). A
 // result the hall store has not accepted keeps the completed campaign so the
-// hall can retry it.
+// hall can retry it. The credits rule outlives the reset.
 func (f *FrontEnd) leaveCampaignEnding() {
 	if result := f.fame.Result; result != nil && !result.Recorded {
 		return
 	}
+	hall := f.Town.creditsToHall()
 	f.resetSessionForNewGame()
+	f.Town.creditsHall = hall
+}
+
+// creditsToHall reports that the credits of the main menu close to the Hall
+// of Fame: the second game's campaign stands at its end (R2-ENGINE-442).
+func (t *Town) creditsToHall() bool {
+	return t != nil && (t.creditsHall || t.second != nil && t.second.ended())
 }

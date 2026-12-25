@@ -16,11 +16,9 @@ type Stock [4][]Item
 var castSpells = [2][]uint16{{1, 10, 11, 18, 26, 5, 16}, {18, 26}}
 
 // R2-ENGINE-941: stop above ten failures per draw or at a book timeout.
-// Books enter at quantity 2 (R2-ENGINE-265).
 const (
 	bookRetries    = 1000
 	failuresFactor = 10
-	bookQuantity   = 2
 )
 
 // stackOf is the stack-table row a kept unit of it is drawn at: a scroll's,
@@ -48,7 +46,7 @@ func (t Tables) Fill(r Record, rnd Rand) Stock {
 
 // Profile is record r as the shared generator's profile (R2-ENGINE-265).
 // Each category admits its candidates; the magic category first takes each
-// admitted book at quantity 2 and the six potions; each draw then picks a
+// admitted book once and the six potions; each draw then picks a
 // candidate, redrawing a book; an enchanted category enchants its pick and
 // drops a price outside the range. Failures above ten times its draws end
 // it (R2-ENGINE-941); Sort orders it (R2-ENGINE-710). Mods' stocked items then
@@ -201,7 +199,8 @@ func (t Tables) sackPiece(kind Kind, first int, rnd Rand) func() Item {
 	}
 }
 
-// lead preloads a nonempty magic category: books at 2, six potions at 51..100.
+// lead preloads a nonempty magic category: one copy of each book
+// (R2-ENGINE-5199), six potions at 51..100.
 func (t Tables) lead(cat Category, cands []Item, src shopstock.Source) []Item {
 	if cat.Mask&kindMagic == 0 {
 		return nil
@@ -209,7 +208,7 @@ func (t Tables) lead(cat Category, cands []Item, src shopstock.Source) []Item {
 	var list []Item
 	for _, it := range cands {
 		if it.Table == Book {
-			it.Count, it.Price = bookQuantity, int32(t.Price(it))
+			it.Count, it.Price = 1, int32(t.Price(it))
 			list = append(list, it)
 		}
 	}

@@ -21,9 +21,6 @@ type gameProfile struct {
 	// fogOwners: which other owner's bodies the fog stamp admits
 	// (fogOwnerRules).
 	fogOwners fogOwnerRule
-	// stampsNewBodies: a body that appears during a mission lights its sight
-	// where it stands, before its first step (TERR-FOG-268).
-	stampsNewBodies bool
 	// bodyKeepsStep: a unit felled in a step holds both its cells (MOVE-641); not read in the second game (DIV-7569).
 	bodyKeepsStep bool
 	// groupRoute: the saved Group AI's routes and handler rules.
@@ -318,7 +315,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 			return gameProfile{
 				spellGame:                  rules.SpellGameFirst,
 				fogOwners:                  fogOwnersByAlliance,
-				stampsNewBodies:            true,
 				bodyKeepsStep:              true,
 				groupRoute:                 groupRouteProfile{},
 				creatureAim:                firstGameCreatureAim,
@@ -399,7 +395,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 			return gameProfile{
 				spellGame:                  rules.SpellGameSecond,
 				fogOwners:                  fogOwnersByRelation,
-				stampsNewBodies:            false,
 				bodyKeepsStep:              false,
 				groupRoute:                 secondGameGroupRoute,
 				creatureAim:                secondGameCreatureAim,
@@ -522,9 +517,6 @@ func (w *World) KeepsEveryGroup() bool { return w.game.keepsEveryGroup }
 // ResidueOverBookCasts reports whether a SAVE holds the order residue of an
 // actor with a current book cast too.
 func (w *World) ResidueOverBookCasts() bool { return w.game.residueOverBookCasts }
-
-// StampsNewBodies reports the game's rule of that name.
-func (w *World) StampsNewBodies() bool { return w.game.stampsNewBodies }
 
 func (w *World) UsesCellEntries() bool { return w.game.cellEntries }
 

@@ -94,7 +94,7 @@ func TestSecondShopMultiplierOffAndDeathItems(t *testing.T) {
 	}
 }
 
-// The magic category's books at quantity 2 and six potions are taken first
+// The magic category's books and six potions are taken first
 // and stay once; the further rolls add only drawn items.
 func TestSecondShopMultiplierKeepsTheLeadOnce(t *testing.T) {
 	tb := enchantTables()

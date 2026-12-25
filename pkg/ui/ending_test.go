@@ -249,6 +249,31 @@ func TestEndingMenuHallDoesNotResetCampaign(t *testing.T) {
 	}
 }
 
+// The menu's credits close to the hall while the campaign stands at its end,
+// and the hall to the menu; else straight to the menu (R2-ENGINE-442).
+func TestMenuCreditsLeadToTheHallAfterAFinishedCampaign(t *testing.T) {
+	for _, hall := range []bool{true, false} {
+		a := endingTestApp(t)
+		exits := 0
+		a.SetCampaignEndingExit(func() { exits++ })
+		a.SetHallOfFame(func() EndingView { return EndingView{Hall: []EndingHallRow{{Name: "First"}}, HallAvailable: true} })
+		a.SetCredits(func() CreditsView { return CreditsView{Lines: []string{"Author"}, Hall: hall} })
+		a.openCredits(ScreenMenu)
+		a.closeCredits()
+		if hall {
+			if a.Screen() != ScreenEnding || a.flow.endingPage != 2 {
+				t.Fatal("the credits must lead to the hall", a.Screen(), a.flow.endingPage)
+			}
+			if err := a.HeadlessActivate("Back"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if a.Screen() != ScreenMenu || exits != 0 {
+			t.Fatalf("hall %v: screen %v after %d campaign resets, want the menu and none", hall, a.Screen(), exits)
+		}
+	}
+}
+
 func TestEndingMissingAndEmptyCreditsShowLocalizedFallback(t *testing.T) {
 	for _, selector := range []int{0, text.SelectorConverting} {
 		for _, source := range [][]string{nil, {""}, {" 	", ""}} {

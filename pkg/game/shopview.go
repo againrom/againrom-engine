@@ -725,12 +725,12 @@ func (t *shopController) shopShelfCell(item ShopItem, purse int32) ui.ShopCell {
 	// it, which is what a default click buys.
 	back := t.merchantBack(item.Code, item.Price > 0 && purse >= item.Price)
 	instance := item.Instance()
-	price := t.shownShopPrice(instance)
+	price, plaque := t.cellPrices(item.Code, t.shownShopPrice(instance), false)
 	return ui.ShopCell{
 		Icon:        t.shopItemIcon(instance),
 		Count:       uint32(item.Count),
-		Price:       shopGridPrice(item.Code, price, false),
-		PlaquePrice: shopClientPrice(item.Code, price),
+		Price:       price,
+		PlaquePrice: plaque,
 		Back:        back,
 		Star:        itemShowsStarTrail(instance),
 		Info:        t.itemInfo(instance),
@@ -742,6 +742,17 @@ func (t *shopController) shownShopPrice(in sim.ItemInstance) int32 {
 		return t.row.shownPrice(in)
 	}
 	return in.Price
+}
+
+// cellPrices are the number a cell prints for an item of the shown price and
+// the price its plaque follows. The second game's client keeps a price of -1
+// (R2-ENGINE-7541), the first game's by shopClientPrice.
+func (t *shopController) cellPrices(code data.ItemCode, shown int32, mine bool) (price, plaque int32) {
+	plaque = shown
+	if t.row.shownPrice == nil {
+		plaque = shopClientPrice(code, shown)
+	}
+	return shopGridPrice(plaque, mine), plaque
 }
 
 func (t *shopController) shownShopTotals() (buy, sell int32) {
@@ -772,15 +783,14 @@ func shopClientPrice(code data.ItemCode, price int32) int32 {
 	return price
 }
 
-// shopGridPrice is the number a grid cell prints for an item whose stored unit
+// shopGridPrice is the number a grid cell prints for an item whose client's
 // price is price, on the merchant's side or the player's (SHOP-SCREEN-037,
-// ITEM-PRICETAG-144): the client's price, which the player's side halves to
+// ITEM-PRICETAG-144): that price, which the player's side halves to
 // (price+1)/2 with the original's truncating division, so a price of 0 or -1
 // prints 0 and -1250 prints -624. Nothing is clamped: a price of 0 or less is
-// drawn like any other. The plaque under the number is chosen from
-// shopClientPrice, not from this figure.
-func shopGridPrice(code data.ItemCode, price int32, mine bool) int32 {
-	price = shopClientPrice(code, price)
+// drawn like any other. The plaque under the number follows the client's
+// price, not this figure.
+func shopGridPrice(price int32, mine bool) int32 {
 	if mine {
 		return int32(shopHalfUp(int64(price)))
 	}
@@ -796,12 +806,12 @@ func (t *shopController) shopPlaceCell(place ShopPlace) ui.ShopCell {
 	price := place.ShopItem.Price
 	affordable := !place.Mine && price > 0 && int64(t.sess.Town.Gold()) >= int64(price)
 	instance := place.ShopItem.Instance()
-	shown := t.shownShopPrice(instance)
+	shown, plaque := t.cellPrices(place.ShopItem.Code, t.shownShopPrice(instance), place.Mine)
 	return ui.ShopCell{
 		Icon:        t.shopItemIcon(instance),
 		Count:       uint32(place.ShopItem.Count),
-		Price:       shopGridPrice(place.ShopItem.Code, shown, place.Mine),
-		PlaquePrice: shopClientPrice(place.ShopItem.Code, shown),
+		Price:       shown,
+		PlaquePrice: plaque,
 		Back:        t.placeBack(place, affordable),
 		Mine:        place.Mine,
 		Star:        itemShowsStarTrail(instance),
@@ -818,11 +828,12 @@ func (t *shopController) shopPackCell(st sim.ItemStack) ui.ShopCell {
 	if t.row.shownPrice == nil {
 		shown = stored
 	}
+	price, plaque := t.cellPrices(code, shown, true)
 	return ui.ShopCell{
 		Icon:        t.shopItemIcon(instance),
 		Count:       st.Count,
-		Price:       shopGridPrice(code, shown, true),
-		PlaquePrice: shopClientPrice(code, shown),
+		Price:       price,
+		PlaquePrice: plaque,
 		Back:        shopCellBack(t.shopUsable(code), false),
 		Mine:        true,
 		Star:        itemShowsStarTrail(instance),

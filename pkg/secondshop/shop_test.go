@@ -170,8 +170,8 @@ func TestReleaseSecondShopTownOneFill(t *testing.T) {
 		switch {
 		case it.Table == Book:
 			books++
-			if it.Count != 2 {
-				t.Errorf("book %+v, want quantity 2", it)
+			if it.Count != 1 {
+				t.Errorf("book %+v, want one copy", it)
 			}
 		case it.Row >= potionFirst && it.Row <= potionLast:
 			potions++

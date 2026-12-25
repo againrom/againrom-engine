@@ -158,8 +158,8 @@ func (p *fogPlane) project() []byte {
 // stands stamps there (R2-ENGINE-2832, TERR-FOG-268).
 //
 // The first call, the constructor's, only records each body's cell: the opening
-// refresh lights them. A body met later is raised, summoned or handed over:
-// where the game stamps a new body, it lights where it stands.
+// refresh lights them. A body met later is raised, summoned or handed over and
+// lights where it stands (TERR-FOG-268, R2-ENGINE-7543).
 func (mw *mapWorld) stampMoved() {
 	if mw.fog == nil {
 		return
@@ -168,7 +168,6 @@ func (mw *mapWorld) stampMoved() {
 	if first {
 		mw.stamped = make(map[sim.EntityID]image.Point)
 	}
-	lightNew := !first && mw.world.StampsNewBodies()
 	var moved []sim.EntityID
 	refreshed := mw.world.Tick()%fogPeriod == 0
 	for _, e := range mw.world.EntityView() {
@@ -182,10 +181,10 @@ func (mw *mapWorld) stampMoved() {
 			if !seen {
 				mw.stamped[e.ID] = image.Pt(-1, -1)
 			}
-		case !seen && lightNew && atCellCentre(mw.world, e):
+		case !seen && !first && atCellCentre(mw.world, e):
 			moved = append(moved, e.ID)
 			mw.stamped[e.ID] = at
-		case !seen && lightNew:
+		case !seen && !first:
 			mw.stamped[e.ID] = image.Pt(-1, -1)
 		case !seen || refreshed:
 			mw.stamped[e.ID] = at

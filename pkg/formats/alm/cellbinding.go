@@ -127,7 +127,7 @@ func (m *Map) BuildingCasters() []BuildingCasterRecord {
 			continue
 		}
 		// A record with A&8 is looked up as a unit first, and a key no unit
-		// holds ends it (ALM-T9CONTROL-175).
+		// holds ends it (ALM-T9CONTROL-175, R2-ENGINE-1292).
 		if r.A&8 != 0 && !slices.ContainsFunc(m.Units, func(u Unit) bool { return uint32(u.UnitID) == uint32(r.B)|uint32(r.C)<<16 }) {
 			continue
 		}

@@ -19,6 +19,9 @@ type CutsceneLibraryWords struct{ Title, OK, Cancel string }
 type CreditsView struct {
 	Lines []string // installed text bytes, including empty lines
 	Logos map[string]*image.RGBA
+	// Hall: the roll opened from the menu closes to the Hall of Fame
+	// (R2-ENGINE-442).
+	Hall bool
 }
 
 type mediaMessages struct{ Empty, Unavailable, HistoryFailed string }
@@ -385,6 +388,9 @@ func (a *App) openCredits(back Screen) {
 
 func (a *App) closeCredits() {
 	a.flow.setScreen(a.media.back)
+	if a.media.roll.Hall && a.media.back == ScreenMenu {
+		a.flow.showHallOfFame()
+	}
 	a.media.roll = CreditsView{}
 	// A key/click which leaves the roll belongs entirely to that screen.
 	a.cutsceneDrain = true

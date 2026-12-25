@@ -140,14 +140,15 @@ func (v *Viewer) shadowDraws() []shadowDraw {
 	// A unit's shadow is up to two silhouettes (TERR-191): the drawn sheet's
 	// frame at the object-path level, then the paired spritesb frame at the
 	// unit-path level when Smoothing is on. An invisible unit casts a shadow
-	// only on its owner's client, one silhouette at the unit-path level.
+	// only for a player its owner shares sight with, one silhouette at the
+	// paler unit-path level (R2-ENGINE-7542).
 	// A CAirUnit's silhouettes are translated and not sheared (TERR-193).
 	sprites, _, marked := v.entityLayer()
 	displaced := v.Mode() == ModeDisplaced
 	shear16 := terrain.ShadowShear16(theta)
 	for i, p := range sprites {
 		e := marked[i]
-		if e.Translucent && e.Owner != v.localOwner {
+		if e.Translucent && !e.SharesSight {
 			continue
 		}
 		firstKind := terrain.ShadowObject

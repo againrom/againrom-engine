@@ -247,39 +247,46 @@ func TestReleaseSecondTownShopFullBagRefusesPurchase(t *testing.T) {
 	}
 }
 
-// TestReleaseSecondTownShopBookPartialBuy clicks one shelf book of town 1
-// twice by pointer, each unit in its own table place, and buys with gold for
-// one: the whole purchase is refused, so the gold is kept, the bag stays
-// empty and both books stay pending (R2-ENGINE-265, R2-ENGINE-269).
+// TestReleaseSecondTownShopBookPartialBuy clicks two shelf books of town 1 by
+// pointer, one copy of each there (R2-ENGINE-5199), and buys with gold for the
+// first: the whole purchase is refused, so the gold is kept, the bag stays
+// empty and both books stay pending (R2-ENGINE-269).
 func TestReleaseSecondTownShopBookPartialBuy(t *testing.T) {
 	secondGameRoot(t)
 	f, app, s, _ := secondShopTownOne(t)
 	secondShopEnter(t, f, app, s)
 	c := f.Town.second
 	*c.heroBag() = nil
-	entry := -1
-	var book secondshop.Item
-	for k := 0; k < 4 && entry < 0; k++ {
-		if !s.shelfOpen(k) {
-			continue
-		}
-		secondShopActivate(t, f, app, []string{"SHELF 1", "SHELF 2", "SHELF 3", "SHELF 4"}[k])
+	shown := func() []int {
+		var at []int
 		for i, it := range c.shop.shownShelf() {
-			if it.Table == secondshop.Book && it.Count >= 2 && it.Price > 0 && entry < 0 {
-				entry, book = i, it
+			if it.Table != secondshop.Book || it.Count == 0 || it.Price <= 0 {
+				continue
 			}
+			if it.Count != 1 {
+				t.Fatalf("book spell %d lies there %d times", it.Spell, it.Count)
+			}
+			at = append(at, i)
+		}
+		return at
+	}
+	for k := 0; k < 4 && len(shown()) < 2; k++ {
+		if s.shelfOpen(k) {
+			secondShopActivate(t, f, app, []string{"SHELF 1", "SHELF 2", "SHELF 3", "SHELF 4"}[k])
 		}
 	}
-	if entry < 0 {
-		t.Fatal("town 1's shelves hold no book of two units")
+	if len(shown()) < 2 {
+		t.Fatal("town 1's shelves hold no two books")
 	}
-	s.ShopScroll(ui.ShopWheelShelf, entry/2)
-	at := secondShopPagePoint(t, app, "shelf", entry-s.shelfBase)
+	book := c.shop.shownShelf()[shown()[0]]
 	f.Town.gold = int(book.Price)
-	shopTap(t, app, at, "press", "release")
-	shopTap(t, app, at, "press", "release")
+	for range 2 {
+		entry := shown()[0]
+		s.ShopScroll(ui.ShopWheelShelf, (entry-s.shelfBase)/2)
+		shopTap(t, app, secondShopPagePoint(t, app, "shelf", entry-s.shelfBase), "press", "release")
+	}
 	if len(c.shop.Table()) != 2 {
-		t.Fatalf("two units of book spell %d staged as %d places", book.Spell, len(c.shop.Table()))
+		t.Fatalf("two books staged as %d places", len(c.shop.Table()))
 	}
 	secondShopActivate(t, f, app, "BUY")
 	if f.Town.gold != int(book.Price) || len(*c.heroBag()) != 0 || secondShopUnits(c) != 2 {

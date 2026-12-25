@@ -49,7 +49,7 @@ func TestReleaseShopPricesFitTheirPlaques(t *testing.T) {
 		100000, 199998, 200000, 999999, 1000000, 1999998, 2000000, 9999999} {
 		for _, mine := range []bool{false, true} {
 			for grid, r := range cells {
-				price := shopGridPrice(gridWeapon, stored, mine)
+				price := shopGridPrice(shopClientPrice(gridWeapon, stored), mine)
 				cell := ui.ShopCell{Back: ui.ShopBackItem, Count: 1, Price: price, PlaquePrice: shopClientPrice(gridWeapon, stored), Mine: mine}
 				ink, figure := ui.ShopPricePlacement(art, font, cell, r)
 				name := fmt.Sprintf("%s stored price %d prints %d mine %v", grid, stored, price, mine)

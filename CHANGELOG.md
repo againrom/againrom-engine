@@ -97,6 +97,13 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] A script order to attack a unit that is already dead now stops the group, and it looks for enemies where it stands. Before, the order did nothing.
 - [ROM2] With the Retreat setting on, your mage or archer no longer backs away from every enemy; he flees at low health only, as your fighter does.
 - [ROM2] The E key now selects your flying units too.
+- [ROM2] A shop has one copy of each book on its shelf, as in the original. Before, each lay there twice.
+- [ROM2] After a finished campaign the Credits of the main menu lead on to the Hall of Fame, and from there to the menu, until you start or load a game, as in the original.
+- [ROM2] A creature you summon or raise, and a unit you are given, opens the dark around itself at once. Before, it could take two seconds.
+- [ROM2] The merchant finishes his sentence when you lay the next thing on the counter. Before, he broke off and began a new one.
+- [BASE] An invisible unit of an ally who shares his sight with you now has a shadow, a pale one, as your own has.
+- [ROM2] A player who joined a network game no longer reads that his character is saved when his hero dies: the original says nothing there. The character is saved as before.
+- [ROM2] A quest thing without a price that you sold together with other goods shows -1 on the shelf, as in the original: you get one coin for taking it back.
 
 ### For map makers and modders
 

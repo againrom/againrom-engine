@@ -44,10 +44,10 @@ func TestShopGridPriceIsTheFigureTheOriginalPrints(t *testing.T) {
 		{"a class 14 item at -1250 keeps it", quest, -1250, -1250, -624},
 		{"a class 14 item with a price", gridPotion, 50, 50, 25},
 	} {
-		if got := shopGridPrice(tc.code, tc.price, false); got != tc.shelf {
+		if got := shopGridPrice(shopClientPrice(tc.code, tc.price), false); got != tc.shelf {
 			t.Errorf("%s: the merchant's side prints %d, want %d", tc.name, got, tc.shelf)
 		}
-		if got := shopGridPrice(tc.code, tc.price, true); got != tc.mine {
+		if got := shopGridPrice(shopClientPrice(tc.code, tc.price), true); got != tc.mine {
 			t.Errorf("%s: the player's side prints %d, want %d", tc.name, got, tc.mine)
 		}
 	}

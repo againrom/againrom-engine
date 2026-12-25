@@ -159,22 +159,22 @@ func TestUnitShadowFlatArmForAirUnitsOnly(t *testing.T) {
 	_ = e
 }
 
-func TestUnitShadowOfAnInvisibleUnitIsTheOwnersAlone(t *testing.T) {
-	invisible := func(owner uint32) func(*MapEntity) {
-		return func(e *MapEntity) { e.Translucent, e.Owner = true, owner }
+func TestUnitShadowOfAnInvisibleUnitNeedsSharedSight(t *testing.T) {
+	invisible := func(shared bool) func(*MapEntity) {
+		return func(e *MapEntity) { e.Translucent, e.Owner, e.SharesSight = true, 2, shared }
 	}
-	v, _, _ := armsViewer(t, invisible(1))
+	v, _, _ := armsViewer(t, invisible(true))
 	v.SetLocalOwner(1)
 	sun := v.Sun()
 	draws := v.shadowDraws()
 	if len(draws) != 1 {
-		t.Fatalf("an owner's invisible unit casts %d silhouettes, want 1", len(draws))
+		t.Fatalf("an ally's invisible unit casts %d silhouettes, want 1", len(draws))
 	}
 	if got, want := draws[0].Alpha, float32(sun.ShroudUnit)/16; got != want {
-		t.Errorf("owner's invisible silhouette alpha %v, want the unit-path level %v", got, want)
+		t.Errorf("ally's invisible silhouette alpha %v, want the unit-path level %v", got, want)
 	}
 
-	v, _, _ = armsViewer(t, invisible(2))
+	v, _, _ = armsViewer(t, invisible(false))
 	v.SetLocalOwner(1)
 	if n := len(v.shadowDraws()); n != 0 {
 		t.Errorf("a detected enemy invisible unit casts %d silhouettes, want none", n)

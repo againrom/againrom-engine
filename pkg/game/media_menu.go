@@ -127,7 +127,7 @@ func (f *FrontEnd) HoverBall() image.Image {
 }
 
 func (f *FrontEnd) creditsView() ui.CreditsView {
-	v := ui.CreditsView{Logos: map[string]*image.RGBA{}}
+	v := ui.CreditsView{Logos: map[string]*image.RGBA{}, Hall: f.Town.creditsToHall()}
 	if f.Archives == nil || f.Archives.Containers == nil {
 		return v
 	}

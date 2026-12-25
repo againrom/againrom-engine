@@ -97,21 +97,18 @@ func (t *townScreen) speakSchoolTraining(slot int, level int32) {
 const shopItemSpeechPercent = 30
 
 type shopSpeechRules struct {
-	dir        string
-	effects    [][2]uint8
-	bookTag    uint8
-	kindMask   int
-	numberMask int
-	rawScaled  bool
-	// skipBusy leaves a recording that still plays and asks for none
-	// (VIDEO-SFX-099).
-	skipBusy     bool
+	dir          string
+	effects      [][2]uint8
+	bookTag      uint8
+	kindMask     int
+	numberMask   int
+	rawScaled    bool
 	tableRelease bool
 }
 
 var firstShopSpeech = shopSpeechRules{
 	dir: "shop", effects: [][2]uint8{{2, 11}, {27, 31}, {33, 37}},
-	bookTag: 42, kindMask: 15, numberMask: 31, skipBusy: true,
+	bookTag: 42, kindMask: 15, numberMask: 31,
 }
 
 var secondShopSpeech = shopSpeechRules{
@@ -122,7 +119,8 @@ var secondShopSpeech = shopSpeechRules{
 // shopItemResponse requests one table item's recording: the first name its code
 // and effects give, silent when the install lacks it (SHOP-109, ITEM-SOUND-183,
 // ITEM-SOUND-184, R2-ENGINE-862). A thing of the customer's own takes the draw
-// and stays silent.
+// and stays silent. A recording that still plays goes on, and none is asked for
+// (VIDEO-SFX-099, R2-ENGINE-7544).
 func (t *townScreen) shopItemResponse(item ShopItem, mine bool) {
 	if t.draws == nil {
 		return
@@ -145,7 +143,7 @@ func (t *townScreen) shopItemResponse(item ShopItem, mine bool) {
 	if draw(100) >= shopItemSpeechPercent || mine {
 		return
 	}
-	if rules.skipBusy && t.speech.voice != nil && t.speech.voice.Playing() {
+	if t.speech.voice != nil && t.speech.voice.Playing() {
 		return
 	}
 	t.startTownResponse([]string{shopItemSpeech(item, rules, draw)})

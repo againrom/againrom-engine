@@ -5551,6 +5551,7 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 			Restorable: e.MaxHP > 0 && e.OrdinaryTargetable(),
 			DamageJolt: mw.damageJolt(e.ID),
 			Stone:      stone, Translucent: mw.world.HasEffectArm(e.ID, sim.InvisibilitySpellArm()),
+			SharesSight: mw.world.RevealsOwner(mw.localSlot, e.Owner),
 			// The mana pair beside it, read off the same copy-handing entity read as
 			// everything else here and carried whole — no period, no remainder: the
 			// panel states a pool, not a rate.

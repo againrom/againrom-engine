@@ -180,8 +180,8 @@ func TestOwnerVisibleInvisibilityCrossesTheSeamAsTranslucent(t *testing.T) {
 	mw := &mapWorld{world: w, localSlot: sim.SelfSlot, projectiles: emSheets()}
 	for _, d := range mw.entityDraws() {
 		if d.ID == 2 {
-			if !d.Translucent {
-				t.Fatal("owner-visible invisible target crossed the seam opaque")
+			if !d.Translucent || !d.SharesSight {
+				t.Fatal("owner-visible invisible target crossed the seam opaque or without its shadow")
 			}
 			return
 		}
