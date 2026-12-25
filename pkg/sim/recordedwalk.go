@@ -102,6 +102,12 @@ func (w *World) importRecordedWalk(i int, r RecordedWalk) {
 	if e.HasTarget || e.HasAttackTarget || e.Transit != 0 || e.X != at.x || e.Y != at.y {
 		return
 	}
+	if !e.Alive() && e.Decay == DecayFallen && !e.OffMap {
+		if s := recordedFelledStride(at, &m.Mover); s.Present {
+			e.Stride = s
+		}
+		return
+	}
 	lists := SavedActorMotion{Position: m.Position, StaticRoute: m.StaticRoute, DynamicRoute: m.DynamicRoute}
 	lists.Position.FineX, lists.Position.FineY = 128, 128
 	if w.motionAdmissionIssue(lists, *e) != "" {
@@ -198,8 +204,11 @@ func (w *World) continueRecordedRoute(i int, m *SavedActorMotion, o *SavedActorO
 // goal's cell +0x8c (R2-ENGINE-1962).
 func (w *World) ProjectRecordedWalk(e Entity, m SavedActorMotion, key func(EntityID) uint32, known func(uint32) bool) (SavedActorMotion, bool) {
 	i := indexOfEntity(w.entities, e.ID)
-	if old := w.motionFor(e.ID); i < 0 || old != nil && old.Current || !e.Alive() || e.OffMap {
+	if old := w.motionFor(e.ID); i < 0 || old != nil && old.Current || e.OffMap {
 		return m, false
+	}
+	if !e.Alive() {
+		return w.recordedFelledStep(e, m)
 	}
 	if e.Transit != 0 || e.HasTarget || e.Turning() {
 		moving, err := w.ProjectActorMotion(e, m, nil, false)

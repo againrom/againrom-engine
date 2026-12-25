@@ -127,7 +127,7 @@ func (v *Viewer) mapFrameKey(terrainKey uint64) uint64 {
 // litUnit is the ID plus one of the unit the pointer lights the way
 // hoverSpriteFactor answers it, and zero when it lights none.
 func (v *Viewer) litUnit() uint64 {
-	if v.graphics.DisableLighting || v.unshaded {
+	if v.unshaded {
 		return 0
 	}
 	ref, ok := v.hoverInspection()

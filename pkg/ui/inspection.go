@@ -178,9 +178,9 @@ func (v *Viewer) refreshHoverLighting() {
 }
 
 // hoverSpriteFactor selects shading zero for the stored hovered unit.
-// AI-770 and R2-ENGINE-851 establish the argument; brightening is Medium.
+// Dynamic lighting has no part in it (AI-770, R2-ENGINE-7568).
 func (v *Viewer) hoverSpriteFactor(id uint32) (float32, bool) {
-	if v.graphics.DisableLighting || v.unshaded {
+	if v.unshaded {
 		return 1, false
 	}
 	if v.pinnedHover.set {

@@ -30,6 +30,9 @@ type orderProfile struct {
 	// keepsWaitingScroll leaves a scroll whose cast has not begun to its unit
 	// through an order whose target is gone (R2-ENGINE-5044).
 	keepsWaitingScroll bool
+	// silentNoSack: an order for a sack that is gone is reported to nobody
+	// (R2-ENGINE-7566); the first game's host reads a line (ITEM-250).
+	silentNoSack bool
 	// attackRegroup is the unit attack order's regroup, read at the prologue
 	// and at each unit's step (AI-1111, AI-CMD-054).
 	attackRegroup attackRegroupRule

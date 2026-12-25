@@ -377,9 +377,6 @@ func (a *App) settingsPointer(p settingsPage, in appInput) {
 				a.settingsRadioAt(c, pt)
 			case settingsSlider:
 				h.row = i + 1
-				if f.pages.menu.SliderClicks {
-					window.ask(i)
-				}
 			case settingsPush:
 				f.menuList.Select(i)
 				f.menuPress.press(window, in, i, true)
@@ -397,7 +394,7 @@ func (a *App) settingsPointer(p settingsPage, in appInput) {
 	}
 	if held := h.row - 1; held >= 0 && held < len(controls) && controls[held].kind == settingsSlider {
 		c := controls[held]
-		was, sounds := h.slider.active(), h.slider.drag || f.pages.menu.SliderClicks
+		was, dragged := h.slider.active(), h.slider.drag
 		if pos, set := h.slider.step(a.settingsSlider(c, held), pt, inFrame, in); set {
 			h.value = c.set(pos)
 		}
@@ -405,7 +402,7 @@ func (a *App) settingsPointer(p settingsPage, in appInput) {
 			h.row = 0
 			if c.focusing && inFrame {
 				f.menuList.Select(held)
-				if c.released != nil && sounds {
+				if c.released != nil && dragged {
 					c.released()
 				}
 			}
@@ -430,8 +427,8 @@ func (a *App) settingsPointer(p settingsPage, in appInput) {
 }
 
 // settingsWindow is a settings page's controls in the order Tab walks them: a
-// caption and a hidden row take no focus. A slider clicks at its press where
-// GameMenuProfile.SliderClicks says so. A group clicks when its row changes.
+// caption and a hidden row take no focus. A slider has no click (MENU-149,
+// R2-ENGINE-5963). A group clicks when its row changes.
 func (a *App) settingsWindow(p settingsPage) windowSpec {
 	s := windowSpec{Sound: a.controlClick}
 	for i, row := range a.flow.menuRows() {

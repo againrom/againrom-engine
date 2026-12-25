@@ -4034,8 +4034,8 @@ func (mw *mapWorld) observePickups(settled []sim.SackPickupSettled) {
 
 // postNoSack tells the host of a session that an order, any player's, found no
 // sack at its cell: the program's own English text in grey for thirty seconds
-// (TEXT-137, ITEM-250). Nobody else sees a line, and a campaign has none. For
-// the second game the first one's rule is assumed.
+// (TEXT-137, ITEM-250). Nobody else sees a line, and a campaign has none. The
+// second game reports no such order.
 func (mw *mapWorld) postNoSack(order sim.Command) {
 	if s := mw.lockstep; s == nil || s.localSlot != s.host || mw.view == nil {
 		return

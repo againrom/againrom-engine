@@ -79,7 +79,6 @@ Release tests at the release: none.
 ## Open debt
 
 - `DIV-7377`: in the first game a press on a disabled button clicks too; here it is silent.
-- `DIV-7378`: the click of a slider and of the second game's Close is not read in the originals.
 - The releases of the hall and of the documents have no new test.
 - A quick second click on the next page of an outcome is dropped. `MENU-340` reads one button; that it holds
   from one window to the next is an inference: the double click goes by time and place.

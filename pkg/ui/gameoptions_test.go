@@ -225,8 +225,7 @@ func TestGameOptionsSpeedSliderIsStagedAndStepsLevels(t *testing.T) {
 }
 
 // TestEnterPressesOKInTheFirstGamesOptions: Enter over a focused check box
-// writes the options and closes the page; in the second game it switches the
-// tick (MENU-748).
+// writes the options and closes the page, in both games (MENU-748).
 func TestEnterPressesOKInTheFirstGamesOptions(t *testing.T) {
 	values := GameOptionValues{}
 	var log []optionWrite

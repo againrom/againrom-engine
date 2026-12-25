@@ -21,8 +21,6 @@ type gameProfile struct {
 	// fogOwners: which other owner's bodies the fog stamp admits
 	// (fogOwnerRules).
 	fogOwners fogOwnerRule
-	// bodyKeepsStep: a unit felled in a step holds both its cells (MOVE-641); not read in the second game (DIV-7569).
-	bodyKeepsStep bool
 	// groupRoute: the saved Group AI's routes and handler rules.
 	groupRoute groupRouteProfile
 	// creatureAim: the creature slot cast's aims and planner gates.
@@ -315,7 +313,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 			return gameProfile{
 				spellGame:                  rules.SpellGameFirst,
 				fogOwners:                  fogOwnersByAlliance,
-				bodyKeepsStep:              true,
 				groupRoute:                 groupRouteProfile{},
 				creatureAim:                firstGameCreatureAim,
 				suppressedRewards:          false,
@@ -395,7 +392,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 			return gameProfile{
 				spellGame:                  rules.SpellGameSecond,
 				fogOwners:                  fogOwnersByRelation,
-				bodyKeepsStep:              false,
 				groupRoute:                 secondGameGroupRoute,
 				creatureAim:                secondGameCreatureAim,
 				suppressedRewards:          true,
@@ -470,6 +466,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 					supportOrder:       true,
 					collect:            collectAtPass,
 					keepsWaitingScroll: true,
+					silentNoSack:       true,
 					attackRegroup: attackRegroupRule{
 						vetoRegroup:       true,
 						attachLeaveStates: []uint8{actorStateDefend, actorStateFollow, actorStateAcquire, actorStateRetreat, actorStatePickupComplete, actorStateSupport},

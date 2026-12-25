@@ -563,9 +563,6 @@ type GameMenuProfile struct {
 	// MissionBackdrop overrides the popup wash; zero keeps the notice backdrop.
 	MissionBackdrop color.RGBA
 	Conduct         GameMenuConduct
-	// SliderClicks: a slider clicks at its press, and its end pieces play the
-	// test sound too; off, only a held knob plays it (MENU-149).
-	SliderClicks bool
 }
 
 // GameMenuConduct is where the menu's confirmation pages open their focus;

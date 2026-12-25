@@ -65,7 +65,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A trap a mission script sets on a cell under a Wall of Earth is no longer laid. Before, it sprang once the wall was gone.
 - [ROM2] In deathmatch and teamplay the Poison Cloud of a mage under Bless now takes four times the health.
 - [ROM2] A network hero's new gold is written to his character file at once.
-- [ROM1] A unit you raise, summon or are given now opens the fog where it stands, before its first step.
+- [BASE] A unit you raise, summon or are given now opens the fog where it stands, before its first step.
 - [ROM1] A character file from a multiplayer map now describes the defence, armour and damage of worn things for the original game.
 - [BASE] With several heroes chosen at one sack, P now picks the same one as the original, also after a hero came out of a shop.
 - [ROM2] A mod that changes the sight shift no longer changes your own fog, only what computer units see.
@@ -73,14 +73,14 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A worn thing dragged onto the pack now lands before the item you point at.
 - [ROM2] A click through the text of an open tip now works on the ground in a mission and on the buildings of a town square.
 - [ROM1] The lines of a document stand closer, as in the original, and a full page stays inside its frame.
-- [ROM1] Putting another ware on the counter no longer cuts off what the merchant is saying.
+- [BASE] Putting another ware on the counter no longer cuts off what the merchant is saying.
 - [ROM1] A shop shelf now opens as soon as you press it.
 - [BASE] A selected building's health bar no longer covers the bar of a unit on the same cell.
 - [BASE] The Drop Gold window keeps its caret and button from one mission or load to the next; Alt+S now takes a picture on the credits and in the list of films.
 - [ROM2] On the save and load pages, a button held since a press beside the list now chooses the row you move onto.
 - [BASE] An item of a mod may now weigh up to 1000000 and hold up to 1000000 of magic, and it keeps both, with its bearer's speed, after a save and a load. Before, the limit was 30000.
-- [ROM1] A unit killed in the middle of a step now blocks both cells of that step until its body is gone, as in the original, also after a save and a load. Before, others could walk through one of them at once.
-- [ROM1] The sliders of the settings windows no longer click; the effects and speech sliders play their sample when you let them go.
+- [BASE] A unit killed in the middle of a step now blocks both cells of that step until its body is gone or it is raised, as in the original, also after a save and a load. Before, others could walk through one of them at once.
+- [BASE] The sliders of the settings windows no longer click; the effects and speech sliders play their sample when you let the track or the thumb go, and not after an arrow.
 - [ROM1] A scroll you chose stays chosen when you call a group with its owner by a digit or by E. Before, the choice was lost.
 - [ROM1] The pointer over the open pack and spell book no longer turns into the arrow of the screen edge.
 - [ROM1] You now hear blows, hits and cries of a fight you do not see, quieter with distance, in a game alone too. Before, only a network game had them.
@@ -99,8 +99,6 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] The E key now selects your flying units too.
 - [ROM2] A shop has one copy of each book on its shelf, as in the original. Before, each lay there twice.
 - [ROM2] After a finished campaign the Credits of the main menu lead on to the Hall of Fame, and from there to the menu, until you start or load a game, as in the original.
-- [ROM2] A creature you summon or raise, and a unit you are given, opens the dark around itself at once. Before, it could take two seconds.
-- [ROM2] The merchant finishes his sentence when you lay the next thing on the counter. Before, he broke off and began a new one.
 - [BASE] An invisible unit of an ally who shares his sight with you now has a shadow, a pale one, as your own has.
 - [ROM2] A player who joined a network game no longer reads that his character is saved when his hero dies: the original says nothing there. The character is saved as before.
 - [ROM2] A quest thing without a price that you sold together with other goods shows -1 on the shelf, as in the original: you get one coin for taking it back.
@@ -128,6 +126,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] The map editor no longer deletes on its own a sack that a unit holds: it goes with the unit. Before, a sack whose record named no owner could be deleted from under him.
 - [BASE] A mission script can name Danath, Reniesta, Fergard, Naira and four other characters by the unit numbers 11001 to 11008, as the original does. Before, such a condition or action did nothing.
 - [ROM2] An action or a check of a map script that names two buildings now uses the last one. Before, it used the first.
+- [ROM2] The host of a network game no longer reads "Sack not found" when a unit is sent to a sack that is gone.
+- [BASE] The unit under the pointer is lit up with Dynamic lighting off too, as in the original.
 
 ## 0.180.1
 

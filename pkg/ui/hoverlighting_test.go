@@ -90,17 +90,16 @@ func TestHoverLightingUsesHoverInspectionNotTheSelectedFallback(t *testing.T) {
 	}
 }
 
-// TestHoverSpriteFactorRespectsDisableLighting mirrors spellSpriteFactor's
-// own gate (overlay.go): every lighting behaviour this hotfix batch adds
-// must stay off under the diagnostic.
-func TestHoverSpriteFactorRespectsDisableLighting(t *testing.T) {
+// The unit under the pointer takes shade row 0 with Dynamic lighting off too
+// (AI-770, R2-ENGINE-7568).
+func TestHoverSpriteFactorStandsWithDynamicLightingOff(t *testing.T) {
 	a, v := inspectionFixture(t, image.Pt(1024, 768))
 	giveEntitiesArt(v)
 	inspectionHover(t, a, v, InspectionSubject{InspectionUnit, 7})
 	v.refreshHoverLighting()
 	v.SetGraphicsOptions(GraphicsOptions{DisableLighting: true})
 
-	if got, engaged := v.hoverSpriteFactor(7); engaged || got != 1 {
-		t.Fatalf("hoverSpriteFactor under DisableLighting = %v/%v, want 1/false", got, engaged)
+	if _, lit := v.hoverSpriteFactor(7); !lit || v.litUnit() != 8 {
+		t.Fatalf("with Dynamic lighting off the pointer lights unit 7: %v, lit unit %d", lit, v.litUnit())
 	}
 }

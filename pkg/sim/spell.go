@@ -2909,8 +2909,9 @@ func (w *World) computerHealOwnerRule(caster, t Entity) bool {
 }
 
 // listedHealPatient is a human participant's mage's Heal patient: itself
-// when its health differs from the maximum, above it too (AI-1113), else the first hurt non-hostile unit of the block around it,
-// centre first then each ring out to the reach (MENU-221, R2-ENGINE-1793). The
+// when its health differs from the maximum, above it too (AI-1113), else the
+// first hurt non-hostile unit of the block around it, centre first then each
+// ring out to the reach (MENU-221, R2-ENGINE-1793). The
 // candidate side and sight are the support list's (autoCastCandidates); a
 // candidate the spell cannot take is dropped. The first game's block holds no
 // flier (AI-1610); the second builds its list from the world (R2-ENGINE-364).

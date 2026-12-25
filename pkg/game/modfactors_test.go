@@ -150,7 +150,7 @@ func TestAnItemOfAnAddedMaterial(t *testing.T) {
 				return mapload.MemberCarriedItems(f.Carried[0], f.Table)
 			}},
 		{"mission", m.save(t, m.f), []uint16{sword.Code, great.Code},
-			func() *FrontEnd { return itemMutationFront1115(t, 1) },
+			func() *FrontEnd { return itemMutationFront(t, 1) },
 			func(f *FrontEnd, open ui.MapOpener) []sim.ItemInstance {
 				if err := f.App("own material").OpenMission(open); err != nil {
 					t.Fatal(err)
