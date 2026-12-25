@@ -1482,18 +1482,24 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 // right-click and the mission character pane's right-up call this helper, so
 // the pane cannot grow a second interpretation of the map message it posts.
 func (v *Viewer) cancelMapCommand() {
-	switch {
-	case v.armed || v.aimed != commandNone || v.spellCancelable() || v.itemCast != nil:
-		// An armed Cast closes the spell popup whoever opened it
-		// (`AI-CURSOR-177`).
-		if v.spellArmed && v.hudShown(hudPanelBook) {
-			v.toggleHudPanel(hudPanelBook)
-		}
-		v.dropArmedOrder()
-	default:
+	if !v.CancelArmed() {
 		v.sel, v.loadedStructures = nil, nil
 		v.selStructure = InspectionSubject{}
 	}
+}
+
+// CancelArmed is that command's first half, which a map Inn's opening does too
+// (R2-ENGINE-6853). It answers whether an order was armed.
+func (v *Viewer) CancelArmed() bool {
+	if !v.armed && v.aimed == commandNone && !v.spellCancelable() && v.itemCast == nil {
+		return false
+	}
+	// An armed Cast closes the spell popup whoever opened it (`AI-CURSOR-177`).
+	if v.spellArmed && v.hudShown(hudPanelBook) {
+		v.toggleHudPanel(hudPanelBook)
+	}
+	v.dropArmedOrder()
+	return true
 }
 
 // dropArmedOrder lowers whatever waits for a click on the map: attack, aimed

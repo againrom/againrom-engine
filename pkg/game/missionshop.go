@@ -341,9 +341,14 @@ func (t *townScreen) OpenMissionShop() bool {
 
 // selectShown selects the unit the Shop page shows, as its opening and each
 // step to another unit do; closing it selects none (R2-ENGINE-6442, TOWN-827).
+// An Inn's opening only takes an armed order off (R2-ENGINE-6853).
 func (v *missionShopVisit) selectShown() {
-	if v.building.Class == sim.VisitShop && v.live.view != nil {
+	switch {
+	case v.live.view == nil:
+	case v.building.Class == sim.VisitShop:
 		v.live.view.SelectShown(uint32(v.shown()))
+	default:
+		v.live.view.CancelArmed()
 	}
 }
 

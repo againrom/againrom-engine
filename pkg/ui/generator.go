@@ -183,6 +183,9 @@ type GeneratorNameField struct {
 	Prompt    GeneratorPrompt `json:"prompt"`
 	EnterLine int             `json:"enter-line"`
 	Unnamed   string          `json:"unnamed"`
+	// EmptyOutside opens the field empty for a character made outside the
+	// campaign; else Unnamed stands there too, as in a new campaign.
+	EmptyOutside bool `json:"empty-outside-campaign"`
 	// Over mixes the prompt's and the name's coverage glyphs into the page
 	// (text.Font.DrawOver) instead of drawing them darkened.
 	Over bool     `json:"over"`

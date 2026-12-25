@@ -13,6 +13,10 @@ type HoverProfile struct {
 	StructureRectangle func(*terrain.StructureClass) image.Rectangle
 	UnitPhases         [3]int
 	StructurePhases    [2]int
+	// FallenAirPassed leaves the body of an air unit out of the walk, as every
+	// other body is (R2-ENGINE-6796). Else it registers at any stage of its
+	// fall (ANIM-330).
+	FallenAirPassed bool
 }
 
 // KindRectangleHover follows AI-768/769 and R2-ENGINE-849/850.
@@ -79,8 +83,7 @@ func (v *Viewer) hoverRegistrations() []hoverRegistration {
 	var out []hoverRegistration
 	for i := range v.entities {
 		e := &v.entities[i]
-		// An air unit registers at any stage of its fall (ANIM-330).
-		body := e.Untargetable && e.DrawCategory != terrain.UnitAir
+		body := e.Untargetable && (p.FallenAirPassed || e.DrawCategory != terrain.UnitAir)
 		if body && !v.hoverAllowsBody() || !v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {
 			continue
 		}

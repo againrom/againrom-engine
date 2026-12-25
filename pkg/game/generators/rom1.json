@@ -18,8 +18,8 @@
     "name": {
       "rect": [224, 310, 362, 337], "text-at": [224, 321], "ink": [101, 39, 61], "cap": 10, "caret-ms": 500, "tooltip": 256,
       "prompt": {"slot": 125, "at": [224, 305], "align": "left", "ink": [65, 47, 20], "cite": ["TEXT-077"]},
-      "enter-line": 20, "unnamed": "Unnamed", "over": false,
-      "cite": ["TEXT-073", "TEXT-074", "TEXT-075", "TEXT-076", "TEXT-077", "DIV-1496"]
+      "enter-line": 20, "unnamed": "Unnamed", "empty-outside-campaign": false, "over": false,
+      "cite": ["HERO-240", "TEXT-073", "TEXT-074", "TEXT-075", "TEXT-076", "TEXT-077", "DIV-1496"]
     },
     "heroes": [
       {"sex": 0, "class": 0, "mask": 80, "name-line": 20, "tooltip": 250,

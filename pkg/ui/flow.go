@@ -353,6 +353,7 @@ type flow struct {
 	// (MENU-316, ANIM-435).
 	fps                   fpsMeter
 	fpsShown              bool
+	dollHidden            bool      // the hero panel's face for the next map (R2-ENGINE-6853)
 	ambientDue            time.Time // next bird or animal call of the program's run
 	endingSeams           endingSeams
 	hallFromMenu          bool
@@ -1064,6 +1065,7 @@ func (f *flow) armChargen(c *Chargen, begin func(ChargenResult) (MapOpener, erro
 	f.chargen = c
 	f.chargenBegin = begin
 	f.chargenBack = back
+	f.showHeroFigure()
 	// wait/default (B4): TOWN-372 names R0909, pushing music\chrgen.wav, as
 	// this exact surface — the character-generation screen — among its ten
 	// wait/default routines.
@@ -1101,6 +1103,9 @@ func (f *flow) enter(v *Viewer, tick MapTick, order MapOrder, cadence MapCadence
 	f.viewer = v
 	v.fps = &f.fps
 	v.fpsShown = f.fpsShown
+	if !v.applicationRestored { // a save that holds the face has set it
+		v.hudHidden[hudPanelDoll] = f.dollHidden
+	}
 	v.keepAmbientDue(&f.ambientDue)
 	v.engineText = f.menuText
 	v.beginSoundEntry()
@@ -1359,6 +1364,7 @@ func (f *flow) leaveMap() {
 		} else {
 			f.kept = missionCarry{}
 		}
+		f.dollHidden = !f.viewer.hudShown(hudPanelDoll)
 		f.viewer.DestroyAudio()
 		// A viewer retained by its caller after map teardown becomes an ordinary
 		// paced standalone viewer again, just as commandMode is cleared below.

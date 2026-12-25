@@ -205,12 +205,14 @@ func TestNewCharacterIsGeneratedStoredAndListed(t *testing.T) {
 
 // The campaign's starts keep their setup: the second game's accept shows the
 // town and the first game's opens the mission; the character start shows
-// neither and opens no map.
+// neither and opens no map. Its name field opens empty in the second game
+// alone (HERO-240, TEXT-073, R2-ENGINE-6791).
 func TestCharacterStartLeavesTheCampaignStarts(t *testing.T) {
 	for _, tc := range []struct {
 		id   string
 		town bool
-	}{{base.ROM1EN, false}, {base.ROM2EN, true}} {
+		name string
+	}{{base.ROM1EN, false, "Unnamed"}, {base.ROM2EN, true, ""}} {
 		f := storeFront(t, tc.id)
 		f.Archives.Containers = townTextFS(t, nil)
 		if got := f.ChargenSetup().AcceptShowsTown; got != tc.town {
@@ -223,6 +225,10 @@ func TestCharacterStartLeavesTheCampaignStarts(t *testing.T) {
 		open, err := f.generatorBegin(generatorStartCharacter, generatorTarget{store: store})(ui.ChargenResult{Name: "Aeryn"})
 		if open != nil || err != nil {
 			t.Errorf("%s: the character start opens %v, %v", tc.id, open != nil, err)
+		}
+		f.ChargenAssets = &ChargenAssets{Presentation: &ui.ChargenPresentation{}}
+		if campaign, own := f.ChargenSetup().Name, f.chargenSetup(generatorStartCharacter).Name; campaign != "Unnamed" || own != tc.name {
+			t.Errorf("%s: the names open as %q and %q, want Unnamed and %q", tc.id, campaign, own, tc.name)
 		}
 	}
 }

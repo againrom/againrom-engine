@@ -254,6 +254,7 @@ func (f *flow) acceptCharacter() {
 // showCharacters opens the character list over back with the first row pick
 // accepts selected, and answers that row's name.
 func (f *flow) showCharacters(back Screen, pick func(SaveEntry) bool) (string, bool) {
+	f.showHeroFigure()
 	f.openListPage(back, characterListRole())
 	for j, s := range f.saves {
 		if pick(s) {

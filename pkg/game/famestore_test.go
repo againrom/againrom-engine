@@ -68,10 +68,32 @@ func TestFameStoreRefusesInstalledOutput(t *testing.T) {
 	}
 }
 
+// With no installed seed the hall starts empty, over an empty file of the
+// profile too. With a seed the empty file counts as a missing one, so the
+// installed rows stay (FAME-SEED-015, R2-ENGINE-6861).
 func TestFameStoreStartsWithoutAnInstalledSeed(t *testing.T) {
-	store := fameStore{Dir: filepath.Join(t.TempDir(), "profile")}
-	rows, err := store.add(fame.Record{Name: "first", Score: 7})
-	if err != nil || len(rows) != 1 || rows[0].Score != 7 {
-		t.Fatal(rows, err)
+	install := t.TempDir()
+	seed, _ := fame.Marshal([]fame.Record{{Name: "old", Score: 50}})
+	if err := os.WriteFile(filepath.Join(install, fameFileName), seed, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		empty   bool
+		install string
+		rows    int
+	}{{false, "", 1}, {true, "", 1}, {true, install, 2}} {
+		store := fameStore{Dir: filepath.Join(t.TempDir(), "profile"), OriginalDir: tc.install}
+		if tc.empty {
+			if err := os.MkdirAll(store.Dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(store.Dir, fameFileName), nil, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		rows, err := store.add(fame.Record{Name: "first", Score: 7})
+		if err != nil || len(rows) != tc.rows || rows[tc.rows-1].Score != 7 {
+			t.Fatal(tc, rows, err)
+		}
 	}
 }

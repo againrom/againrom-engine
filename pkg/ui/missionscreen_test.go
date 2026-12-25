@@ -184,9 +184,16 @@ func TestSelectUnitTakesOneOwnedUnit(t *testing.T) {
 // The unit a map Shop's page shows is selected alone. An order armed as the page
 // opens is cancelled instead and he joins the units selected before; the next
 // step of the picker leaves the one it shows alone. Closing the page adds none
-// (R2-ENGINE-6442, TOWN-827).
+// (R2-ENGINE-6442, TOWN-827). An Inn's opening takes the armed order off and
+// leaves the selection (R2-ENGINE-6853).
 func TestTheUnitAShopPageShowsIsSelected(t *testing.T) {
 	v := &Viewer{sel: selection{7, 8}}
+	v.armed = true
+	for _, armed := range []bool{true, false} {
+		if v.CancelArmed() != armed || v.AttackArmed() || !slices.Equal(v.sel, selection{7, 8}) {
+			t.Fatalf("at an Inn: armed %v, selected %v, want 7 and 8", v.AttackArmed(), v.sel)
+		}
+	}
 	v.armed = true
 	v.SelectShown(1)
 	if v.AttackArmed() || !slices.Equal(v.sel, selection{7, 8, 1}) {

@@ -125,6 +125,8 @@ type gameFiles struct {
 	// optionHints gives a patched Game Options caption as its box's hint too
 	// (MENU-068); no box of the second game has a hint (R2-ENGINE-5730).
 	optionHints bool
+	// fallenAirPassed is the game's ui.HoverProfile.FallenAirPassed.
+	fallenAirPassed bool
 	// missionScreen is the game's mission screen layout data.
 	missionScreen ui.MissionScreen
 	// messagePolicy is the delivery row of the game's mission messages.
@@ -371,6 +373,7 @@ var secondGameFiles = gameFiles{
 	packHolds:             secondPackHolds,
 	spreadFullFirstLine:   true,
 	arrowLightsByPage:     true,
+	fallenAirPassed:       true,
 	documentLineGap:       0,
 	missionSelectedStarts: []int{0},
 	missionScreen:         ui.MissionScreen{NoticeOnScreen: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, AnimalGroups: true, ClampedGold: true, UnitInManyGroups: true, Pointer: ui.PointerKeys{CtrlSwarmsFoe: true, AltFirst: true, BookCastTakesSack: true, BookCastSelects: true}},

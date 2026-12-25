@@ -604,6 +604,7 @@ func (f *flow) openLoad(back Screen) { f.openListPage(back, loadListRole()) }
 // makes its connection boxes answer Create or Join Game with Create.
 func (f *flow) openCharacters(creates bool) {
 	f.loadUI.connect.creates = creates
+	f.showHeroFigure()
 	f.openListPage(ScreenMenu, characterListRole())
 }
 

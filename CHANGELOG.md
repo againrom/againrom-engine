@@ -170,6 +170,13 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] After you delete a save on the Save page, the next older save is chosen, or the last one, as in the original and on the Load page. Before, the list jumped to the empty slot.
 - [BASE] The C key no longer presses Continue after a won mission, as in the original: a button answers only the letter marked in its caption. Escape still takes Continue, and Enter or V takes Victory.
 - [ROM1] A save of the original in which one side mission stands twice now opens, and the mission is offered once. Before, it was refused.
+- [ROM2] The name of a new character for network games starts empty, so you type your own at once. Before, a ready name stood there and had to be wiped first.
+- [BASE] When you turn the hero's panel to his statistics with Tab, it stays so in the next mission; a new game begins with his figure. Before, each mission did.
+- [BASE] An order that waits for a click on the map, such as an attack, is taken off when an Inn on the map opens, as at a Shop. Before, it still waited after the Inn, and your next click gave it.
+- [BASE] An empty hall of fame file now counts as a missing one: the hall shows the names the game came with and takes your result. Before, the result could not be written.
+- [ROM2] The body of a flying creature no longer catches the pointer, so you reach what lies under it. Before, it did, unlike every other body.
+- [ROM2] A random sack no longer holds a ring, an amulet or bare hands in place of a real thing. Both players of a network game need this version.
+- [ROM2] The innkeeper of the first town goes on with the drink or the deep breath he was at when you come back at once. Before, he stood still and began his wait anew.
 
 ### For map makers and modders
 

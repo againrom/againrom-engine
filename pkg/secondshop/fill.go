@@ -128,8 +128,12 @@ func (t Tables) DeathItems(least, most int32, mask uint32, use uint8, rnd Rand) 
 	return out
 }
 
-// sackKinds are the kinds of a random sack's item classes.
-var sackKinds = [...]Kind{shopstock.SackWeapon: Weapon, shopstock.SackArmour: Armor, shopstock.SackShield: Shield, shopstock.SackMagic: Magic}
+// sackKinds are the kinds of a random sack's item classes and the first row of
+// each: bare hands, the ring and the amulet never lie in one (R2-ENGINE-6882).
+var sackKinds = [...]struct {
+	kind  Kind
+	first int
+}{shopstock.SackWeapon: {Weapon, 2}, shopstock.SackArmour: {Armor, 3}, shopstock.SackShield: {Shield, 1}, shopstock.SackMagic: {Magic, 1}}
 
 // sackPieces admits every class and material.
 const sackPieces = 1<<(classShift+classCount) - 1
@@ -139,15 +143,15 @@ const sackPieces = 1<<(classShift+classCount) - 1
 // out.
 func (t Tables) SackItem(least, most int32, rnd Rand) (sim.ItemInstance, bool) {
 	it, ok := shopstock.SackItem(least, most, rnd, func(class shopstock.SackClass) func() (Item, int32) {
-		kind := sackKinds[class]
+		kind, first := sackKinds[class].kind, sackKinds[class].first
 		var rows []Item
 		if kind == Magic {
-			for row := 1; row <= shopstock.SackMagicRows; row++ {
+			for row := first; row <= shopstock.SackMagicRows; row++ {
 				rows = append(rows, Item{Table: Magic, Row: row})
 			}
 		} else {
 			t.eachPiece(kind, sackPieces, func(row int) bool {
-				return kind != Weapon || row != 13 && row != 14
+				return row >= first && (kind != Weapon || row != 13 && row != 14)
 			}, func(it Item) { rows = append(rows, it) })
 		}
 		if len(rows) == 0 {

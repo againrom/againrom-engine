@@ -32,6 +32,16 @@ func (v *Viewer) carryIn(c missionCarry) {
 	v.SetSpellBookShown(c.book)
 }
 
+// showHeroFigure turns the hero panel back to the figure: a new game, the page
+// of a new hero and the list of network characters open with it (TOWN-351,
+// MENU-168, MENU-169). The viewer of the map before may still hold the face.
+func (f *flow) showHeroFigure() {
+	f.dollHidden = false
+	if f.viewer != nil {
+		f.viewer.hudHidden[hudPanelDoll] = false
+	}
+}
+
 // dropCarry ends the carry on screen s. The passage over the world map, which
 // the town screen draws, leads from mission to mission and keeps it; the town
 // itself does not.

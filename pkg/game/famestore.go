@@ -46,6 +46,10 @@ func readFameFile(path string) ([]fame.Record, []byte, error) {
 	if len(b) > 5<<20 {
 		return nil, nil, fmt.Errorf("hall file is too large")
 	}
+	if len(b) == 0 {
+		// An empty file counts as a missing one (FAME-SEED-015, R2-ENGINE-6861).
+		return nil, b, fmt.Errorf("empty hall file: %w", os.ErrNotExist)
+	}
 	rows, err := fame.Parse(b)
 	return rows, b, err
 }
@@ -126,18 +130,15 @@ func (s fameStore) add(row fame.Record) ([]fame.Record, error) {
 	if before != nil && !hostfile.IsFile(before) {
 		return nil, fmt.Errorf("hall target is not a regular file")
 	}
-	err = nil
 	var rows []fame.Record
 	var old []byte
 	if before != nil {
 		rows, old, err = readFameFile(path)
-	} else if s.OriginalDir != "" {
-		rows, err = readInstalledFame(s.OriginalDir)
-		if errors.Is(err, os.ErrNotExist) {
-			err = nil
-		}
 	}
-	if err != nil {
+	if errors.Is(err, os.ErrNotExist) && s.OriginalDir != "" {
+		rows, err = readInstalledFame(s.OriginalDir)
+	}
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
 	rows, err = fame.Insert(rows, row, 10)
@@ -194,7 +195,7 @@ func (s fameStore) add(row fame.Record) ([]fame.Record, error) {
 				return fmt.Errorf("hall table changed")
 			}
 			_, actual, err := readFameFile(path)
-			if err != nil {
+			if err != nil && !errors.Is(err, os.ErrNotExist) {
 				return err
 			}
 			if !bytes.Equal(old, actual) {

@@ -334,7 +334,9 @@ func newMapViewer(m *alm.Map, row mapViewerRow) (*ui.Viewer, error) {
 		viewer.SetSpellBookShown(false)
 		viewer.SetPackShown(false)
 		viewer.SetMissionScreen(files.missionScreen)
-		viewer.SetHoverProfile(ui.KindRectangleHover)
+		hover := ui.KindRectangleHover
+		hover.FallenAirPassed = files.fallenAirPassed
+		viewer.SetHoverProfile(hover)
 	}
 
 	// Cells are derived once and handed over per overlay. An overlay that was

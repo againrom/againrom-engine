@@ -18,8 +18,8 @@
     "name": {
       "rect": [300, 433, 464, 449], "text-at": [300, 434], "ink": [255, 255, 116], "cap": 10, "caret-ms": 500, "tooltip": 256,
       "prompt": {"slot": 365, "at": [290, 434], "align": "right", "ink": [185, 159, 73], "cite": ["R2-ENGINE-284", "R2-ENGINE-386", "DIV-2769"]},
-      "enter-line": 20, "unnamed": "Unnamed", "over": true,
-      "cite": ["R2-ENGINE-284", "R2-ENGINE-285", "R2-ENGINE-384", "R2-ENGINE-386", "DIV-2769"]
+      "enter-line": 20, "unnamed": "Unnamed", "empty-outside-campaign": true, "over": true,
+      "cite": ["R2-ENGINE-284", "R2-ENGINE-285", "R2-ENGINE-384", "R2-ENGINE-386", "R2-ENGINE-6791", "DIV-2769"]
     },
     "clan": {
       "rect": [300, 450, 464, 466], "text-at": [300, 451], "ink": [255, 255, 116], "cap": 10, "caret-ms": 500,

@@ -155,6 +155,9 @@ func (f *FrontEnd) chargenSetup(start generatorStart) ui.ChargenSetup {
 		// into the enter line's installed name (TEXT-073).
 		name := l.PreCreate.Name
 		setup.Name = name.Unnamed
+		if name.EmptyOutside && start == generatorStartCharacter {
+			setup.Name = ""
+		}
 		setup.PreCreate = &ui.ChargenPreCreate{Prompt: a.Prompt, ClanPrompt: a.ClanPrompt, Back: a.Back, Art: a.Presentation,
 			HeroNames: a.HeroNames, Unnamed: name.Unnamed, EnterName: a.EnterName}
 		setup.ClanSeparator = ui.ClanSeparator
