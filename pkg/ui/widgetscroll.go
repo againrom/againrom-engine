@@ -413,11 +413,12 @@ type listBox struct {
 	Look *listLook
 }
 
-// listLook is a list's own row look: the rows' ink, the selected row's ink
-// and the opaque fill under it, and the ink of the row under the pointer.
+// listLook is a list's own row look: the rows' ink, the selected row's ink,
+// the ink of the row under the pointer and the level that darkens the ground
+// of the selected row.
 type listLook struct {
-	Row, Selected, Fill color.RGBA
-	Hover               color.RGBA
+	Row, Selected, Hover color.RGBA
+	Level                uint8
 }
 
 // listColumnGap is the room between a column's text and the next column.
@@ -502,6 +503,9 @@ func listRowLead(row PickerRow, pitch, inset int) int {
 
 // Bar is the attached bar's rectangle.
 func (l listBox) Bar() image.Rectangle {
+	if l.Look != nil {
+		return image.Rectangle{}
+	}
 	x := l.Rect.Max.X + l.BarGap
 	return image.Rect(x, l.Rect.Min.Y, x+widgetSpriteSize, l.Rect.Max.Y)
 }
@@ -647,7 +651,7 @@ func drawListBox(dst *image.RGBA, f *text.Font, frames []*image.RGBA, l listBox,
 					ink = listUnlitInk
 				}
 				if l.Look != nil {
-					draw.Draw(dst, r, &image.Uniform{C: l.Look.Fill}, image.Point{}, draw.Src)
+					darkenLevel(dst, r, l.Look.Level)
 					ink = l.Look.Selected
 				} else if l.Framed {
 					// The frame's top line and right edge stay lit.

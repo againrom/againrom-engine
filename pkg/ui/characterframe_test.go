@@ -245,6 +245,21 @@ func TestMpRestSettingsOverSelectNewCharacterBrightAndColumnScroll(t *testing.T)
 		t.Fatal("the selected New Character row draws no selected ink")
 	}
 
+	// A press on an empty row or beside the list, where a bar would stand,
+	// keeps the character (R2-ENGINE-6058).
+	build.flow.loadList.Select(0)
+	list := build.pageListBox(build.flow.loadView())
+	for i, p := range []image.Point{list.Row(9).Min.Add(image.Pt(40, 8)), {X: list.Rect.Max.X + 10, Y: list.Row(12).Min.Y}, list.Row(1).Min.Add(image.Pt(40, 8))} {
+		x, y, ok := build.nativeFrameToWindow(p)
+		if !ok {
+			t.Fatalf("%v is not in the window", p)
+		}
+		clickAt(build, time.Unix(1_700_000_000, 0).Add(time.Duration(i)*time.Minute), image.Pt(x, y))
+		if want := i / 2; build.HeadlessListSelection() != want {
+			t.Fatalf("a press at %v chose row %d, want %d", p, build.HeadlessListSelection(), want)
+		}
+	}
+
 	// With more rows than fit, the scrolled list leaves the column whole.
 	scroll := multiplayerApps(t)["second"]
 	scroll.flow.menuFont = gameMenuTestFont()

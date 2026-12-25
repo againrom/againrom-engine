@@ -150,27 +150,37 @@ func panelTooltipSlot(field PanelField, s PanelSubject) int {
 	return -1
 }
 
-// protectionRowField is the field under column x of a card row that shows a
-// protection or their heading, by the original's columns: a left cell, once
-// disclosed, wins where the two overlap, the left heading does not (MENU-593,
-// R2-ENGINE-6056). row is false for any other row.
-func protectionRowField(l PanelLayout, it panelItem, x int) (field PanelField, hit, row bool) {
-	if !l.CompactCard || l.Background == nil || !it.right {
+// cardColumnField is the field under column x of a card row, by the original's
+// columns and not the drawn letters: a shown left cell wins where the two
+// overlap (MENU-593, R2-ENGINE-6056). upper takes the attribute and combat rows
+// too. row is false for a row that answers by its text.
+func cardColumnField(l PanelLayout, it panelItem, x int, upper bool) (field PanelField, hit, row bool) {
+	if !l.CompactCard || l.Background == nil {
 		return 0, false, false
 	}
-	if it.field == PanelFieldSkillsHeading { // the row of both headings (TEXT-209)
-		if x < cardRightLabelPen {
-			return it.field, true, true
-		}
-		return it.rightField, x < cardRightHintEnd, true
-	}
-	if it.rightField < PanelFieldProtFire || it.rightField > PanelFieldProtAstral {
+	leftPen, leftEnd, rightPen, rightEnd := 0, cardRightLabelPen, cardRightLabelPen, cardRightHintEnd
+	shown := it.label != "" || it.value != ""
+	switch group := characterCardGroup(it.field); {
+	case group == cardGroupTotals && !it.right:
+		leftPen, leftEnd = cardTotalsPen, cardTotalsHintEnd
+	case group == cardGroupGauge:
+		leftPen, leftEnd = cardGaugePen+1, cardGaugeHintEnd
+	case it.right && it.rightField >= PanelFieldProtFire && it.rightField <= PanelFieldProtAstral:
+		leftEnd = cardLeftHintEnd
+	case it.field == PanelFieldSkillsHeading:
+		// The left place answers while the right heading stands alone too
+		// (TEXT-209).
+		shown = true
+	case upper && (it.field == PanelFieldDamage || it.field == PanelFieldToHit):
+	case upper && slices.Contains([]PanelField{PanelFieldBody, PanelFieldReaction, PanelFieldMind, PanelFieldSpirit}, it.field):
+		leftEnd, rightPen = cardLeftHintEnd, cardLeftHintEnd
+	default:
 		return 0, false, false
 	}
-	if (it.label != "" || it.value != "") && x < cardLeftHintEnd {
+	if shown && x >= leftPen && x < leftEnd {
 		return it.field, true, true
 	}
-	return it.rightField, x >= cardRightLabelPen && x < cardRightHintEnd, true
+	return it.rightField, it.right && it.rightLabel+it.rightValue != "" && x >= rightPen && x < rightEnd, true
 }
 
 // Hit the rows the card paints; a hidden field has no hint.
@@ -204,7 +214,7 @@ func characterStatsTooltip(v TownCharacterView, w Words, p image.Point) tooltipT
 				field, hit = items[i].rightField, true
 			}
 		}
-		if f, in, row := protectionRowField(l, items[i], p.X); row {
+		if f, in, row := cardColumnField(l, items[i], p.X, w.CardHints); row {
 			field, hit = f, in
 		}
 		if hit {

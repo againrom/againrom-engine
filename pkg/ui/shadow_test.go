@@ -21,6 +21,7 @@ package ui
 
 import (
 	"image"
+	"math"
 	"testing"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -264,6 +265,18 @@ func TestShadowDrawsCarrySlopeAndPivotForAllThreeCasters(t *testing.T) {
 		}
 		if want := terrain.ShadowPivotRow(d.Frame); d.PivotRow != want {
 			t.Errorf("%s: PivotRow = %d, want %d — the drawn frame's own height (FR-4, FR-14)", name, d.PivotRow, want)
+		}
+	}
+
+	// A map's own angle holds the lean at every hour (R2-ENGINE-6023): 2/3 of
+	// it, 0.05 at least.
+	for _, tc := range [][2]float64{{-0.6, -0.4}, {0.01, 0.05}, {-0.01, -0.05}} {
+		v.SetShadowTheta(terrain.MapShadowTheta(float32(tc[0])))
+		v.sun.Theta += 0.2
+		for i, d := range v.shadowDraws() {
+			if math.Abs(d.Slope-math.Tan(tc[1])) > 1e-6 {
+				t.Errorf("map angle %v: shadow %d leans by %v, want %v", tc[0], i, d.Slope, math.Tan(tc[1]))
+			}
 		}
 	}
 }

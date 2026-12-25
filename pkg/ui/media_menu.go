@@ -11,6 +11,7 @@ import (
 
 	"againrom/pkg/namefold"
 	"againrom/pkg/render/frame"
+	"github.com/hajimehoshi/ebiten/v2"
 )
 
 type CutsceneEntry struct{ Directory, Title string }
@@ -72,16 +73,16 @@ func (a *App) SetHoverArt(ball image.Image) { a.tooltip.ball = ball }
 func (a *App) seenCutscenes() []CutsceneEntry {
 	var entries []CutsceneEntry
 	for _, entry := range a.media.catalog {
-		if a.media.seen[entry.Directory] {
+		if a.media.seen[entry.Directory] || entry.Directory == "intro" && a.assets.Bindings().FilmsListedAtOnce {
 			entries = append(entries, entry)
 		}
 	}
 	return entries
 }
 
-// Only successfully presented movies unlock their installed catalog group.
-// Logos and failed opens cannot unlock an entry. A multipart group replays its
-// complete numbered sequence in the selected archive family.
+// encounterCutscene lists the catalog group of the movie and keeps it in the
+// profile. A logo has no group. A multipart group replays its complete
+// numbered sequence in the selected archive family.
 func (a *App) encounterCutscene(name string) {
 	directory, _, ok := strings.Cut(namefold.Archive(strings.ReplaceAll(name, `\`, "/")), "/")
 	if !ok {
@@ -232,6 +233,19 @@ func (a *App) replayMovie() {
 	}
 }
 
+// modifiersOnly reports keys that are all Shift, Ctrl or Pause.
+func modifiersOnly(keys []ebiten.Key) bool {
+	for _, k := range keys {
+		switch k {
+		case ebiten.KeyShift, ebiten.KeyShiftLeft, ebiten.KeyShiftRight, ebiten.KeyPause,
+			ebiten.KeyControl, ebiten.KeyControlLeft, ebiten.KeyControlRight:
+		default:
+			return false
+		}
+	}
+	return len(keys) > 0
+}
+
 func (a *App) stepMedia(in appInput, now time.Time) {
 	if in.Unfocused {
 		a.media.press.Clear()
@@ -240,9 +254,11 @@ func (a *App) stepMedia(in appInput, now time.Time) {
 		return
 	}
 	if a.flow.screen == ScreenCredits {
-		// Any key-down or a left-button press ends the roll; the right
-		// button does not (FAME-031).
-		if in.Escape || in.AnyKey || in.Enter || in.PrimaryPressed {
+		// A key-down or a left-button press ends the roll; the right button
+		// does not (FAME-031).
+		bindings := a.assets.Bindings()
+		anyKey := in.AnyKey && !(bindings.CreditsKeepModifiers && modifiersOnly(in.Keys))
+		if in.Escape || anyKey || in.Enter || in.PrimaryPressed {
 			a.closeCredits()
 			return
 		}
@@ -253,16 +269,13 @@ func (a *App) stepMedia(in appInput, now time.Time) {
 		case a.media.at.IsZero() && a.media.steps > 0:
 			a.media.at = now
 		case a.media.at.IsZero() || cadence(creditsStepGap).due(a.media.at, now):
-			n := 1
-			if a.media.at.IsZero() || !a.assets.Bindings().CreditsCatchUp {
-				a.media.at = now
+			// The remainder of a gap is kept, a whole missed gap is not.
+			if late := now.Sub(a.media.at); bindings.CreditsCatchUp && late < 2*creditsStepGap {
+				a.media.at = a.media.at.Add(creditsStepGap)
 			} else {
-				// A table with CreditsCatchUp takes every step the elapsed
-				// time holds and keeps the remainder.
-				n = int(now.Sub(a.media.at) / creditsStepGap)
-				a.media.at = a.media.at.Add(time.Duration(n) * creditsStepGap)
+				a.media.at = now
 			}
-			a.media.steps += n
+			a.media.steps++
 		}
 		// The roll ends after creditsStart plus line count times line pitch
 		// steps (FAME-030).

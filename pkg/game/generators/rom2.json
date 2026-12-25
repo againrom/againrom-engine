@@ -187,7 +187,7 @@
     "pitch": 16,
     "row-ink": [232, 200, 96],
     "selected-ink": [232, 200, 96],
-    "selected-fill": [44, 44, 44],
+    "selected-level": 8,
     "message": [184, 296, 456, 328],
     "counts": [
       {"label": [0, 47, 160, 59], "value": [0, 60, 160, 76], "cite": ["owner"]},

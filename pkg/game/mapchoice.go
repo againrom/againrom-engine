@@ -27,6 +27,8 @@ func (f *FrontEnd) mapChoiceWords() ui.MapChoiceWords {
 		Chat:     encodeEngineWord(f.Words.Engine.Text("mapchoice.chat"), selector),
 		Players:  encodeEngineWord(f.Words.Engine.Text("mapchoice.players"), selector),
 		Mark:     f.mapChoiceMark(),
+
+		RefusedText: f.refusedText(),
 	}
 }
 

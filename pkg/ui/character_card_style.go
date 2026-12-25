@@ -260,6 +260,8 @@ const (
 	cardGaugeValueEnd  = 106
 	cardLeftHintEnd    = 80
 	cardRightHintEnd   = 159
+	cardTotalsHintEnd  = 144
+	cardGaugeHintEnd   = 120
 )
 
 type cardRowGroup int

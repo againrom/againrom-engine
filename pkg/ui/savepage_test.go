@@ -135,9 +135,9 @@ func TestServerButtonCreatesAGameAndCutscenesOpen(t *testing.T) {
 		a.Layout(640, 480)
 		a.SetCutsceneLibrary(entries, seen, nil, CutsceneLibraryWords{})
 		clickButton(a, cut, now)
-		// The library opens whatever has been seen; its rows are the seen
-		// scenes (R2-ENGINE-442, R2-ENGINE-565).
-		if a.Screen() != ScreenCutsceneLibrary || len(a.seenCutscenes()) != len(seen) {
+		// The library opens whatever has been seen; the second game's intro
+		// is always a row (R2-ENGINE-423, R2-ENGINE-565).
+		if a.Screen() != ScreenCutsceneLibrary || len(a.seenCutscenes()) != 1 {
 			t.Errorf("seen %v: Cut Scenes opens %v with %d rows", seen, a.Screen(), len(a.seenCutscenes()))
 		}
 	}

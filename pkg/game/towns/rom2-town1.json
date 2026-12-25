@@ -462,7 +462,7 @@
        "advance-when": "active",
        "actors": [
          {"name": "racks", "program": "selector", "frames": 11, "loop-at": 9, "loop-to": 3, "stop-at": 10, "release": 9,
-          "selected": "shelf",
+          "selected": "shelf", "raise-first": "category-first",
           "members": [
             {"name": "rack-armour", "art": "rack/0", "cite": ["R2-ENGINE-249", "DIV-4091"]},
             {"name": "rack-weapons", "art": "rack/1", "cite": ["R2-ENGINE-249", "DIV-4091"]},
@@ -482,6 +482,7 @@
             {"name": "no", "art": "no", "complete": 11, "steps": 12, "cite": ["R2-ENGINE-268", "R2-ENGINE-269"]}
           ],
           "on": [
+            {"event": "category-first", "do": "rest", "cite": ["R2-ENGINE-269"]},
             {"event": "category-changed", "do": "yes", "cite": ["R2-ENGINE-269"]},
             {"event": "bought", "do": "yes", "cite": ["R2-ENGINE-269"]},
             {"event": "refused", "do": "no", "cite": ["R2-ENGINE-269"]},

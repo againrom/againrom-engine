@@ -963,8 +963,9 @@ var secondActions = []Op{
 	// (p2, p3); the source and target are (p4, p5) and (p6, p7) when p4 is not
 	// 0 (R2-ENGINE-1775). Event 23 moves a unit that reaches the cell's centre
 	// to the target (R2-ENGINE-1778); its power and source are not read
-	// (R2-ENGINE-1779, Medium). Every shipped node holds p1 255 and the source
-	// equal to the cell (R2-ASSET-386, R2-ASSET-387). Any other nonzero event
+	// (R2-ENGINE-1779, Medium). Every shipped node holds event 23 and the source
+	// equal to the cell (R2-ASSET-387), the one of map 53 p1 255
+	// (R2-ASSET-386). Any other nonzero event
 	// casts that spell on the unit that enters (R2-ENGINE-673, R2-ENGINE-1698).
 	{Ops: OpsSecond, ID: 25, Name: "Cell event", Word: "editor.second.action.25", Decoded: true, Offered: true, Signature: sig(number(""), number(""), cell("cell"), cell("cell2"), cell("")),
 		Presets: []WizardPreset{{Order: 35, Word: "editor.second.action.25.teleport", Command: CellMoveEvent}},

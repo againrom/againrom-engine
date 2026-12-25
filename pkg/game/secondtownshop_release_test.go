@@ -51,6 +51,9 @@ func secondShopActivate(t *testing.T, f *FrontEnd, app *ui.App, rows ...string) 
 		switch {
 		case strings.HasPrefix(row, "ITEM "):
 			fmt.Sscanf(row, "ITEM %d", &n)
+			if s.shopChosen < 0 { // no category is chosen at the entry
+				secondShopActivate(t, f, app, "SHELF 1")
+			}
 			if visible := f.Town.second.shop.visibleShelf(); n >= 1 && n <= len(visible) {
 				kind, index = "shelf", visible[n-1]-s.shelfBase
 			}
@@ -177,6 +180,7 @@ func secondShopColdProof(t *testing.T, path string, id int) {
 	if reflect.DeepEqual(fresh, seeded) {
 		t.Fatal("cold LOAD: the stock is the draw the session seed fixes")
 	}
+	secondShopActivate(t, f, app, "SHELF 1")
 	first := c.shop.shownShelf()[c.shop.visibleShelf()[0]]
 	hero := len(c.heroItems())
 	secondShopActivate(t, f, app, "UNDO", "ITEM 1", "BUY")
@@ -256,6 +260,7 @@ func TestReleaseSecondTownShopDealAndSave(t *testing.T) {
 	secondShopWitness(t, app, "town1-shop-open")
 	secondShopNamesResolve(t, f)
 	f.Town.gold = 5000
+	secondShopActivate(t, f, app, "SHELF 1")
 	first := c.shop.shownShelf()[c.shop.visibleShelf()[0]]
 	secondShopActivate(t, f, app, "ITEM 1", "BUY")
 	if f.Town.gold != 5000-int(first.Price) || len(c.heroItems()) != 1 || c.heroItems()[0].Count != 1 {

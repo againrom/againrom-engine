@@ -2374,10 +2374,16 @@ func (m *menuSelection) State() menu.State { return menu.StateOf(m.hit, m.button
 
 // menuWindow is the main menu's buttons, which no key walks. A press on one, a
 // locked one too, requests ok.wav unless it plays; closing the menu stops it
-// (MENU-532). With Shift or Ctrl it is silent (R2-ENGINE-6064).
+// (MENU-532). With Shift or Ctrl a press is silent and nothing goes down; the
+// release runs the button under the pointer (MENU-729, R2-ENGINE-6064). A
+// button already down keeps the ordinary rule.
 func (a *App) menuWindow(in appInput) windowSpec {
 	s := windowSpec{DisabledSound: true, Drag: a.assets.Bindings().DragLatches}
-	if !in.Viewer.Shift && !in.Viewer.Ctrl {
+	if in.Viewer.Shift || in.Viewer.Ctrl {
+		if !a.sel.Holds() {
+			s.Drag, s.Loose, s.Release = false, true, releaseAlone
+		}
+	} else {
 		s.Sound = func(int) {
 			a.menuSounds.RequestFor("main-menu", a.soundPlayer, a.namedSounds(), a.interfaceGenerator.OKSound())
 		}

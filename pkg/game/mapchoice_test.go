@@ -315,6 +315,9 @@ func TestMultiplayerMapChoiceWordsFollowInstallLanguage(t *testing.T) {
 			Chat:     encodeEngineWord(tc.chat, 0),
 			Players:  encodeEngineWord(tc.players, 0),
 		}
+		if tc.id == base.ROM2RU {
+			want.RefusedText = "~"
+		}
 		if got := f.mapChoiceWords(); got != want {
 			t.Errorf("%s: words = %+v, want %+v", tc.id, got, want)
 		}

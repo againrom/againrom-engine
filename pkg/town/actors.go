@@ -63,7 +63,7 @@ func answersStates(a ActorSpec) (out []string) {
 	for _, s := range a.States {
 		out = append(out, s.Name)
 	}
-	return out
+	return append(out, "rest")
 }
 
 // programs are the programs an actor may run, in either scene.

@@ -113,6 +113,9 @@ func (a *App) nextCutscene() bool {
 	for len(a.cutsceneQueue) > 0 {
 		name := a.cutsceneQueue[0]
 		a.cutsceneQueue = a.cutsceneQueue[1:]
+		if a.assets.Bindings().FilmsListedAtOnce {
+			a.encounterCutscene(name)
+		}
 		p, err := a.cutsceneSource.Open(name)
 		if err != nil || p == nil {
 			if p != nil {

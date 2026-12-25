@@ -82,15 +82,21 @@ func (a *App) SetCheatPrivilege(unlocked func() bool) { a.cheatInput.unlocked = 
 // SetChatNames installs the human players' names Tab completes.
 func (a *App) SetChatNames(names func() []string) { a.cheatInput.names = names }
 
-// completeChatName puts the first player's name that starts with the line's
-// last word in that word's place; a leading = or - is no part of the word
-// (R2-ENGINE-6052, R2-ENGINE-6119).
+// completeChatName puts the first player's name that starts with the last word
+// of the line's last row in that word's place; a = or - at the front of the
+// row is no part of the word (R2-ENGINE-6052, R2-ENGINE-6119).
 func (a *App) completeChatName() {
 	c := &a.cheatInput
-	at := strings.LastIndexAny(c.line, chatSeparators) + 1
-	if at == 0 && (strings.HasPrefix(c.line, "=") || strings.HasPrefix(c.line, "-")) {
+	row := c.line
+	if v := c.viewer; v != nil && v.font != nil {
+		_, last, _ := a.chatRows(v, c.line)
+		row = string([]rune(c.line)[last:])
+	}
+	at := strings.LastIndexAny(row, chatSeparators) + 1
+	if at == 0 && (strings.HasPrefix(row, "=") || strings.HasPrefix(row, "-")) {
 		at = 1
 	}
+	at += len(c.line) - len(row)
 	if at == len(c.line) || c.names == nil {
 		return
 	}
@@ -178,6 +184,7 @@ func (a *App) stepCheatChat(in appInput, now time.Time) appInput {
 		default:
 			if !in.Viewer.Alt {
 				keys := textInputKeys(in)
+				keys.Typed = typedWithout(keys.Typed, v.refusedText)
 				rules := chatInput
 				if keys.Backspace {
 					word := keys.Ctrl && c.line != ""
@@ -194,7 +201,7 @@ func (a *App) stepCheatChat(in appInput, now time.Time) appInput {
 				if keys.Typed != "" {
 					if v.font != nil {
 						rules.Fits = func(line string) bool {
-							_, held := a.chatRows(v, line)
+							_, _, held := a.chatRows(v, line)
 							return held == utf8.RuneCountInString(line)
 						}
 					}
@@ -250,7 +257,7 @@ func (a *App) cheatChatPicture() (*image.RGBA, image.Point) {
 		return nil, image.Point{}
 	}
 	width := max(1, v.cam.ViewW-2*messageOriginX)
-	rows, _ := a.chatRows(v, a.cheatInput.line)
+	rows, _, _ := a.chatRows(v, a.cheatInput.line)
 	height := v.font.Height()
 	if height <= 0 {
 		return nil, image.Point{}
@@ -279,9 +286,9 @@ func (a *App) cheatChatPicture() (*image.RGBA, image.Point) {
 }
 
 // chatRows breaks a chat line, in the install's bytes, into the rows it shows
-// (chatRule) and counts the characters they hold: what follows a full last
-// row is not held.
-func (a *App) chatRows(v *Viewer, line string) (rows []string, held int) {
+// (chatRule) and counts the characters before the last row and those the rows
+// hold: what follows a full last row is not held.
+func (a *App) chatRows(v *Viewer, line string) (rows []string, last, held int) {
 	drawn := make([]byte, 0, len(line))
 	for _, r := range line {
 		b, ok := byte(r), r >= 32 && r < 127
@@ -295,9 +302,9 @@ func (a *App) chatRows(v *Viewer, line string) (rows []string, held int) {
 	}
 	width := v.cam.ViewW - 2*messageOriginX - 8 - v.font.Advance(chatPrompt) - v.font.Advance("_")
 	for _, l := range chatRule.lines(lineBox{Measure: v.font.Advance, Width: width, MaxLines: chatRowLimit}, inkRun{Text: string(drawn)}) {
-		rows, held = append(rows, l.Text()), l.To
+		rows, last, held = append(rows, l.Text()), l.From, l.To
 	}
-	return rows, held
+	return rows, last, held
 }
 
 func (a *App) HeadlessChatState() (string, bool) {

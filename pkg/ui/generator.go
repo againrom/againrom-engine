@@ -281,7 +281,7 @@ type GeneratorLoader struct {
 	Pitch    int                    `json:"pitch"`
 	RowInk   GeneratorInk           `json:"row-ink"`
 	Selected GeneratorInk           `json:"selected-ink"`
-	Fill     GeneratorInk           `json:"selected-fill"`
+	Level    uint8                  `json:"selected-level"` // darkens the selected row's ground
 	Message  GeneratorRect          `json:"message"`
 	Counts   [4]GeneratorLoaderLine `json:"counts"`
 	LabelInk GeneratorInk           `json:"label-ink"`

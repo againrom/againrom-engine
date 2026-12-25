@@ -49,6 +49,9 @@ func (v *Viewer) shadowDraws() []shadowDraw {
 	}
 	sun := v.Sun()
 	theta := sun.Theta
+	if v.shadowTheta != nil {
+		theta = *v.shadowTheta
+	}
 	zoom := v.cam.Zoom
 	slope := terrain.ShadowSlope(theta)
 	var out []shadowDraw

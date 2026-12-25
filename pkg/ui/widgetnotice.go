@@ -64,19 +64,26 @@ func (w *dialogRun) spec(panel image.Rectangle, art *DialogFrame, display func(s
 	if len(s.Answers) > 1 && !w.under {
 		s.Focus = w.press.focused(w.window()) + 1
 	}
+	s.RowUnlit = s.Focus > 0
 	return s
 }
 
-// dialogField is the edit line among a window's controls.
+// dialogField is the edit line or the chosen row's list among a window's
+// controls.
 const dialogField = -1
 
 // window is the window's answers as controls, the Default focused first. An
-// edit line stands before them with the focus, and its keys give it back.
+// edit line or a list with a chosen row stands before them with the focus,
+// and a line's keys give it back.
 func (w *dialogRun) window() windowSpec {
 	s := windowSpec{First: w.Default, Enter: w.Default, Sound: func(int) { w.took = true }}
-	if w.fielded {
+	if w.fielded || w.HasSelectedRow {
+		field := controlSpec{ID: dialogField, Field: true}
+		if w.fielded {
+			field.Keys = textKeyed
+		}
 		s.First = dialogField
-		s.Controls = append(s.Controls, controlSpec{ID: dialogField, Field: true, Keys: textKeyed})
+		s.Controls = append(s.Controls, field)
 	}
 	for i := range max(len(w.Answers), 1) {
 		s.Controls = append(s.Controls, controlSpec{ID: i, Disabled: w.answer(i).Disabled})
@@ -163,7 +170,7 @@ func (w *dialogRun) step(in appInput, p image.Point, ok bool, l dialogLayout, li
 		return 0, false
 	}
 	at, on := l.answerAt(p)
-	if w.fielded && l.Edit != nil && p.In(l.Edit.Field.Rect) {
+	if w.fielded && l.Edit != nil && p.In(l.Edit.Field.Rect) || w.HasSelectedRow && p.In(l.List.Rect) {
 		at, on = dialogField, true
 	}
 	return w.press.point(s, in, at, ok && on)

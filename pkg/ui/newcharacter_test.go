@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"againrom/pkg/random"
 )
 
 // acceptChargen presses Enter on the generator until it leaves, through the
@@ -36,6 +38,8 @@ func TestNewCharacterRowRunsTheStoresGenerator(t *testing.T) {
 				}}
 			}
 			a.SetCharacterFiles(files)
+			device := &recordingMusicDevice{}
+			a.SetMusic(map[string]*MusicDescription{"first": firstMusic, "second": secondMusic}[name], &recordingMusicSource{}, device, random.NewStream(3))
 			if err := a.HeadlessActivate("multi player"); err != nil {
 				t.Fatal(err)
 			}
@@ -56,9 +60,15 @@ func TestNewCharacterRowRunsTheStoresGenerator(t *testing.T) {
 			}
 			a.flow.loadList.Select(1)
 			clickPageButton(t, a, 0, now)
+			a.syncMusic()
 			acceptChargen(t, a)
 			if a.Screen() != ScreenLoad || !slices.Equal(begun, []string{"Hero"}) {
 				t.Fatalf("Accept left %v with %q begun", a.Screen(), begun)
+			}
+			// The generator's track ends with the accept (R2-ENGINE-6440, MENU-475).
+			a.syncMusic()
+			if n := len(device.events); n < 2 || device.events[n-1] != "stop" {
+				t.Fatalf("after Accept the music did %v", device.events)
 			}
 			if rows := rowTexts(a); !slices.Equal(rows, []string{"Hero", "Beta", "New Character"}) || a.HeadlessListSelection() != 0 {
 				t.Fatalf("the list after Accept shows %q with row %d selected", rows, a.HeadlessListSelection())

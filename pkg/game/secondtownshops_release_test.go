@@ -148,6 +148,7 @@ func TestReleaseSecondTownShopLaterTowns(t *testing.T) {
 			witness := map[int]string{2: "town2", 3: "town3"}[tc.id]
 			secondShopWitness(t, app, witness+"-shop-open")
 			f.Town.gold = 500000
+			secondShopActivate(t, f, app, "SHELF 1")
 			first := c.shop.shownShelf()[c.shop.visibleShelf()[0]]
 			// Since the bag goes into the mission and comes back at the next
 			// town, a later town's bag already holds the hero's start unit:

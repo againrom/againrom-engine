@@ -111,6 +111,7 @@ func (m Mode) String() string {
 type Viewer struct {
 	missionScreen       MissionScreen
 	refusedText         string
+	shadowTheta         *float64
 	minimapHeld         bool
 	minimapDim          bool
 	mtip                missionTip

@@ -116,9 +116,23 @@ func TestCheatChatConsumesGameplayAndEditsBoundedText(t *testing.T) {
 	}
 	v.SetFont(messageFont())
 	a.cheatInput.line = strings.Repeat("aaaaaaa ", 200)
-	rows, held := a.chatRows(v, a.cheatInput.line)
+	rows, last, held := a.chatRows(v, a.cheatInput.line)
 	if len(rows) != chatRowLimit || held >= len(a.cheatInput.line) || strings.HasPrefix(rows[1], " ") || !strings.HasSuffix(rows[0], "a") {
 		t.Fatalf("%d of %d characters stand in rows %q", held, len(a.cheatInput.line), rows)
+	}
+	// Tab reads the last row alone: a = at its front is no part of the word
+	// (R2-ENGINE-6052).
+	a.SetChatNames(func() []string { return []string{"Annnnnnn"} })
+	front := a.cheatInput.line[:last] + "="
+	a.cheatInput.line = front + "Annnnnn"
+	if a.completeChatName(); a.cheatInput.line != front+"Annnnnnn" {
+		t.Fatalf("Tab left %q at the end of the line", a.cheatInput.line[last:])
+	}
+	// The install's refused character is not typed (R2-ENGINE-6050).
+	v.SetRefusedText("~")
+	a.cheatInput.line = ""
+	if err := a.HeadlessType("a~b", false); err != nil || a.cheatInput.line != "ab" {
+		t.Fatalf("typed %q, %v", a.cheatInput.line, err)
 	}
 	for _, s := range [][2]string{{"one two", "one"}, {"one two,", "one two"}, {"one", ""}, {"", ""}} {
 		if got := widgetkit.EditText(TextInputState{Text: s[0]}, TextInputKeys{Backspace: true, Ctrl: true}, chatInput).Text; got != s[1] {

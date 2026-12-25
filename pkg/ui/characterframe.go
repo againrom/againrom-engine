@@ -186,11 +186,11 @@ func (c *CharacterFrame) rowFont() *text.Font {
 // (R2-ENGINE-5861, R2-ENGINE-5171).
 var characterHoverInk = color.RGBA{255, 255, 116, 255}
 
-// rowLook is the column's row look: the loader's inks, the selected row's
-// dark bar and the yellow row under the pointer.
+// rowLook is the column's row look: the loader's inks, the darkened picture
+// under the selected row and the yellow row under the pointer.
 func (c *CharacterFrame) rowLook() *listLook {
 	lo := c.loader()
-	return &listLook{Row: lo.RowInk.RGBA(), Selected: lo.Selected.RGBA(), Fill: lo.Fill.RGBA(), Hover: characterHoverInk}
+	return &listLook{Row: lo.RowInk.RGBA(), Selected: lo.Selected.RGBA(), Hover: characterHoverInk, Level: lo.Level}
 }
 
 // characterSheet is the selected row's sheet; the New row and a store

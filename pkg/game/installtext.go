@@ -548,6 +548,9 @@ type InstallWords struct {
 	// names and which row each `spells.txt` line names. Nil reads the first
 	// game's.
 	Spells *data.SpellPresentation
+
+	// CardHints is the game's rule for the hints of the hero sheet.
+	CardHints bool
 }
 
 // LoadInstallWords reads the tables once, in the font's code page under
@@ -641,7 +644,7 @@ func (w *InstallWords) Words() ui.Words {
 	out := ui.AuthoredWords()
 	if w != nil {
 		book := words.For(w.Language)
-		out.Engine = book
+		out.Engine, out.CardHints = book, w.CardHints
 		encode := func(s string) string { return EncodeInstallText(s, w.Selector) }
 		out.ItemMagic = encode(book.Text("item.magic"))
 		out.DurationUnit = encode(book.Text("item.duration_unit"))

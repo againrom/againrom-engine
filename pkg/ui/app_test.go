@@ -118,31 +118,38 @@ func centreOf(button int) (int, int) {
 	return (r.Min.X + r.Max.X) / 2, (r.Min.Y + r.Max.Y) / 2
 }
 
-// A press begun on no button belongs to the first button it meets (MENU-364).
+// A press begun on no button belongs to the first button it meets (MENU-364);
+// with Shift or Ctrl the release alone names the button (MENU-729).
 func TestMenuDragLatchesTheFirstButtonItMeets(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	for _, tc := range []struct {
-		name string
-		path []int
-		want Screen
+		name  string
+		path  []int
+		shift bool
+		want  Screen
 	}{
-		{"straight onto the button", []int{menu.NewGameButton}, ScreenPicker},
-		{"across another button first", []int{menu.ExitButton, menu.NewGameButton}, ScreenMenu},
-		{"back to the first button", []int{menu.NewGameButton, menu.ExitButton, menu.NewGameButton}, ScreenPicker},
-		{"across the locked LOAD GAME first", []int{menu.LoadGameButton, menu.NewGameButton}, ScreenMenu},
+		{"straight onto the button", []int{menu.NewGameButton}, false, ScreenPicker},
+		{"across another button first", []int{menu.ExitButton, menu.NewGameButton}, false, ScreenMenu},
+		{"back to the first button", []int{menu.NewGameButton, menu.ExitButton, menu.NewGameButton}, false, ScreenPicker},
+		{"across the locked LOAD GAME first", []int{menu.LoadGameButton, menu.NewGameButton}, false, ScreenMenu},
+		{"across another button first with Shift", []int{menu.ExitButton, menu.NewGameButton}, true, ScreenPicker},
+		{"onto the locked LOAD GAME with Shift", []int{menu.NewGameButton, menu.LoadGameButton}, true, ScreenMenu},
 	} {
 		a := newTestApp(t, appRows(3), okLoader(t))
 		a.flow.pages.files, a.flow.pages.noSave = func() bool { return false }, true
 		if a.buttonAt(0, 0) != 0 {
 			t.Fatal("fixture: the corner holds a button")
 		}
-		a.step(appInput{PrimaryPressed: true, Viewer: Input{PrimaryDown: true}}, now)
+		a.step(appInput{PrimaryPressed: true, Viewer: Input{PrimaryDown: true, Shift: tc.shift}}, now)
 		x, y := 0, 0
 		for _, b := range tc.path {
 			x, y = centreOf(b)
-			a.step(appInput{CursorX: x, CursorY: y, Viewer: Input{PrimaryDown: true, CursorX: x, CursorY: y}}, now)
+			a.step(appInput{CursorX: x, CursorY: y, Viewer: Input{PrimaryDown: true, Shift: tc.shift, CursorX: x, CursorY: y}}, now)
+			if tc.shift && a.sel.State().Pressed {
+				t.Errorf("%s: button %d went down", tc.name, b)
+			}
 		}
-		if exit := a.step(appInput{CursorX: x, CursorY: y, PrimaryReleased: true}, now); exit || a.Screen() != tc.want {
+		if exit := a.step(appInput{CursorX: x, CursorY: y, PrimaryReleased: true, Viewer: Input{Shift: tc.shift}}, now); exit || a.Screen() != tc.want {
 			t.Errorf("%s: screen %v, exit %v, want %v", tc.name, a.Screen(), exit, tc.want)
 		}
 	}

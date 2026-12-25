@@ -67,6 +67,10 @@ func (v *Viewer) UseOwnerMinimapMark() { v.missionScreen.MinimapLocalRow0 = fals
 // SetRefusedText sets the characters a sum of gold does not take.
 func (v *Viewer) SetRefusedText(s string) { v.refusedText = s }
 
+// SetShadowTheta holds the shadows at one sun angle whatever the hour; their
+// depth and the light of the ground still follow the day.
+func (v *Viewer) SetShadowTheta(theta float64) { v.shadowTheta = &theta }
+
 // SetMissionScreen adopts the game's mission screen layout data.
 func (v *Viewer) SetMissionScreen(s MissionScreen) {
 	v.hover.valid = false

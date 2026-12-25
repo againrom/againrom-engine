@@ -796,6 +796,7 @@ func newInstallResources(in installInputs) (InstallResources, error) {
 	// profile's; the font's selector only converts bytes.
 	words.Language = archives.Base.Profile.Language
 	words.Spells = data.SpellPresentationNamed(archives.Game().Edition().Spells)
+	words.CardHints = filesOf(archives.Game()).cardHints
 	if patch, err := openInstallContainers(archives, patchArchive); err == nil {
 		words.patch = LoadTextTable(patch, patchTextPath, InstallTextCode(archives.Containers, archives.Game().Edition()))
 	} else {

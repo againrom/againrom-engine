@@ -249,7 +249,7 @@ type SavePage struct {
 	// row 0, and asks before an overwrite only where the page's row says so.
 	NameBox   image.Rectangle
 	NameLimit int
-	// RefusedText are the characters the name does not take.
+	// RefusedText are the characters the page's edit line does not take.
 	RefusedText string
 	EmptySlot   string
 	// EmptyInk draws the Empty Slot row in this colour; zero keeps the list's.

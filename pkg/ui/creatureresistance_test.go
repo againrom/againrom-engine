@@ -267,6 +267,16 @@ func TestCreatureResistanceHeadingHoverWithVisibleCombat(t *testing.T) {
 	alone := v
 	alone.Subject.DetailLevel = 6
 	check("right column alone", alone, image.Pt(74, row), 177)
+	// The combat rows answer by column in the second game alone
+	// (R2-ENGINE-6056).
+	if got := characterStatsTooltip(v, s.Words, image.Pt(2, attack.at.Y)); got.key() != "" {
+		t.Errorf("a point left of the caption has the hint %v", got.lines)
+	}
+	s.Words.CardHints = true
+	check("attack column from the edge", v, image.Pt(2, attack.at.Y), 162)
+	check("attack column to its end", v, image.Pt(73, attack.at.Y), 162)
+	check("defence column to its edge", v, image.Pt(158, attack.at.Y), 164)
+	s.Words.CardHints = false
 	human := v
 	human.Subject.Char.Band = CharacterBandPerson
 	check("human heading unchanged", human, image.Pt(left, heading.at.Y), 168)

@@ -295,6 +295,7 @@ func (f *flow) newCharacter() {
 				f.loadUI.connect.under = e.Model
 			}
 		}
+		f.loadUI.connect.silences = true
 		return nil, nil
 	}
 	f.armChargen(e.Model, begin, ScreenLoad)

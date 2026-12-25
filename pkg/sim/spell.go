@@ -2886,9 +2886,9 @@ func goesAtFoes(rule SpellRule) bool {
 	return !spellArmOf(rule.arm()).controlSpirit && (rule.Damaging || !rule.Defensive && !rule.Restorative)
 }
 
-// CastsUnbidden reports a row an automatic cast can ever choose: one aimed at
-// foes, bones or the hurt, an effect laid on a unit, or Summon. Light and
-// Teleport wait for the player's own cast (R2-ENGINE-2028, R2-ENGINE-2177).
+// CastsUnbidden reports a row the ordinary automatic choice can take: one aimed
+// at foes, bones or the hurt, an effect laid on a unit, or Summon, not Light or
+// Teleport (R2-ENGINE-2028, R2-ENGINE-2177); a flight has its own Teleport.
 func CastsUnbidden(rule SpellRule) bool {
 	arm := spellArmOf(rule.arm())
 	return autoCastable(rule) && (goesAtFoes(rule) || rule.Restorative || arm.controlSpirit || !rule.Area)

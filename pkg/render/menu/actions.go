@@ -41,15 +41,21 @@ type Button struct {
 // EscapeStays makes Escape on the menu do nothing instead of ending the
 // program.
 // CaptionAfterMove shows no button under a resting pointer after a return to
-// the menu until the pointer moves (R2-ENGINE-565). CreditsCatchUp makes the
-// credits roll take every one-pixel step the elapsed time holds, so it rises
-// one pixel per 23 ms (R2-ENGINE-6062) whatever the tick rate, our own rule.
+// the menu until the pointer moves (R2-ENGINE-565). CreditsCatchUp keeps what
+// a tick leaves of the credits' gap, so the roll rises one pixel per 23 ms at
+// our tick rate too, never two at once (R2-ENGINE-6062).
 type Actions struct {
 	Buttons          [ButtonCount]Button
 	EscapeStays      bool
 	CaptionAfterMove bool
 	CreditsCatchUp   bool
 	DragLatches      bool // Selection.Drag follows a held press (MENU-364, R2-ENGINE-6064)
+	// CreditsKeepModifiers: Shift, Ctrl and Pause leave the credits open
+	// (R2-ENGINE-6062); off, any key closes them (FAME-031).
+	CreditsKeepModifiers bool
+	// FilmsListedAtOnce lists a film before it plays, skipped or missing, and
+	// the intro always (R2-ENGINE-423); off, its first frame lists it.
+	FilmsListedAtOnce bool
 }
 
 // FirstActions binds the first game's eight buttons.
@@ -85,10 +91,12 @@ var SecondActions = Actions{
 		{ActionHallOfFame, "hall of fame"},
 		{ActionExit, "exit"},
 	},
-	EscapeStays:      true,
-	CaptionAfterMove: true,
-	CreditsCatchUp:   true,
-	DragLatches:      true,
+	EscapeStays:          true,
+	CaptionAfterMove:     true,
+	CreditsCatchUp:       true,
+	DragLatches:          true,
+	CreditsKeepModifiers: true,
+	FilmsListedAtOnce:    true,
 }
 
 // Binding is button b's binding, or the zero Button outside 1..8 or without

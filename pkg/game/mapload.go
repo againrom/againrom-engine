@@ -334,6 +334,9 @@ func newMapViewer(m *alm.Map, row mapViewerRow) (*ui.Viewer, error) {
 		viewer.SetSpellBookShown(false)
 		viewer.SetPackShown(false)
 		viewer.SetMissionScreen(files.missionScreen)
+		if files.shadowsByMap {
+			viewer.SetShadowTheta(terrain.MapShadowTheta(m.Angle))
+		}
 		hover := ui.KindRectangleHover
 		hover.FallenAirPassed = files.fallenAirPassed
 		viewer.SetHoverProfile(hover)

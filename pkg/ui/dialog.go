@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"image"
 	"image/color"
-	"image/draw"
 
 	"againrom/pkg/render/text"
 )
@@ -73,10 +72,11 @@ type Dialog struct {
 	// HeadLift raises a list window's heads above their row (DIV-6200); zero
 	// keeps today's row. ListBarGap is the space between each list's rows and
 	// its bar, shortening the rows on the bar side; zero keeps today's edge.
-	// HasSelectedRow fills SelectedRow's row dark across its full width.
-	HeadLift, ListBarGap int
-	HasSelectedRow       bool
-	SelectedRow          int
+	// HasSelectedRow marks SelectedRow's row with the lists' dark bar, and
+	// RowUnlit takes the gold from its text while the list is out of focus.
+	HeadLift, ListBarGap     int
+	HasSelectedRow, RowUnlit bool
+	SelectedRow              int
 	// TitleInk and TextInk, when set, replace a notice window's title ink
 	// and its rows' or lines' ink; HeadInks the heads' inks by index.
 	// TextLeft starts a text window's lines at its text box's left edge;
@@ -296,7 +296,7 @@ func drawDialogParts(dst *image.RGBA, f *text.Font, frames []*image.RGBA, s Dial
 		drawEditField(dst, w, nil)
 	}
 	if !l.RowFill.Empty() {
-		draw.Draw(dst, l.RowFill, &image.Uniform{C: listSelectDark}, image.Point{}, draw.Src)
+		darkenLevel(dst, l.RowFill, listSelectionLevel)
 	}
 	for _, b := range l.Bars {
 		drawVScrollBar(dst, frames, b)
@@ -706,14 +706,18 @@ func placeDialogListRows(l *dialogLayout, s Dialog, f *text.Font, others []listB
 		}
 		if s.HasSelectedRow && s.SelectedRow >= 0 && s.SelectedRow < l.List.Rows {
 			r := l.List.Row(s.SelectedRow)
-			l.RowFill = image.Rect(r.Min.X, r.Min.Y, r.Max.X, r.Max.Y-1)
+			// The frame's top line and right edge stay lit.
+			l.RowFill = image.Rect(r.Min.X, r.Min.Y+1, r.Max.X-1, r.Max.Y-1)
 		}
 	}
 	for i := 0; i < l.List.Rows && top+i < len(lines); i++ {
 		ln := lines[top+i]
-		r := l.List.Row(i)
+		r, ink := l.List.Row(i), cmp.Or(s.TextInk, listRowInk)
+		if s.HasSelectedRow && s.RowUnlit && i == s.SelectedRow {
+			ink = listUnlitInk
+		}
 		l.Lines = append(l.Lines, dialogLine{Runs: ln.runs, At: image.Pt(r.Min.X+listTextX+ln.indent, r.Min.Y+listTextY),
-			Clip: r.Inset(1), Ink: cmp.Or(s.TextInk, listRowInk), AlertInk: noticeAlertInk})
+			Clip: r.Inset(1), Ink: ink, AlertInk: noticeAlertInk})
 	}
 	for i, box := range others {
 		if i >= len(s.Lists) {

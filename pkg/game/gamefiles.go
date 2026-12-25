@@ -110,9 +110,12 @@ type gameFiles struct {
 	// line restarts its clock (R2-ENGINE-5523); the first game's restarts for
 	// one line only (MISSION-MSGLINE-057).
 	messageRestart bool
-	// refusedText are the characters a save's name and a sum of gold do not
-	// take in an install's language (R2-ENGINE-5964, R2-ENGINE-5550).
+	// refusedText are the characters a save's name, a sum of gold and a chat
+	// line do not take in an install's language (R2-ENGINE-5964).
 	refusedText func(locale.Locale) string
+	// cardHints: the upper rows of the hero sheet give their hints by the
+	// original's columns (R2-ENGINE-6056).
+	cardHints bool
 	// numberedPlayers: a session gives each player a number apart from his
 	// slot, and his colour follows it (R2-ENGINE-5673); the first game's
 	// follows the slot (PAL-SHADE-013).
@@ -129,6 +132,9 @@ type gameFiles struct {
 	optionHints bool
 	// fallenAirPassed is the game's ui.HoverProfile.FallenAirPassed.
 	fallenAirPassed bool
+	// shadowsByMap: the shadows lean by the map's own angle at every hour
+	// (R2-ENGINE-6023); off, by the hour.
+	shadowsByMap bool
 	// missionScreen is the game's mission screen layout data.
 	missionScreen ui.MissionScreen
 	// messagePolicy is the delivery row of the game's mission messages.
@@ -376,6 +382,7 @@ var secondGameFiles = gameFiles{
 	spreadFullFirstLine:   true,
 	arrowLightsByPage:     true,
 	fallenAirPassed:       true,
+	shadowsByMap:          true,
 	documentLineGap:       0,
 	missionSelectedStarts: []int{0},
 	missionScreen:         ui.MissionScreen{NoticeOnScreen: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, AnimalGroups: true, ClampedGold: true, UnitInManyGroups: true, Pointer: ui.PointerKeys{CtrlSwarmsFoe: true, AltFirst: true, BookCastTakesSack: true, BookCastSelects: true}},
@@ -425,6 +432,7 @@ var secondGameFiles = gameFiles{
 	mapShop:              secondMapShop,
 	messageRestart:       true,
 	refusedText:          func(l locale.Locale) string { return l.SecondRefusedText },
+	cardHints:            true,
 	numberedPlayers:      true,
 	// The starting rows' server ids give key 21 (R2-ENGINE-072).
 	humanSpeakers: true,
@@ -439,7 +447,7 @@ var secondGameFiles = gameFiles{
 	actorKindWords: true,
 	// R2-ENGINE-2656.
 	structureKeepsZeroWord: mapedit.SecondKeepsOnZeroWord,
-	// R2-ASSET-150.
+	// DIV-4086, R2-ENGINE-5013.
 	manaSpellcaster: true,
 	// R2-ENGINE-583.
 	fallbackSpeakers: true,

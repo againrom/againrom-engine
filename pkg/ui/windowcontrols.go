@@ -62,6 +62,8 @@ type windowSpec struct {
 	// Drag: a press beside the controls belongs to the first one the held
 	// pointer meets, a disabled one too, with no sound (MENU-364, MENU-532).
 	Drag bool
+	// Loose keeps no press: nothing goes down (MENU-729, R2-ENGINE-6064).
+	Loose bool
 	// Release is the window's rule for a release.
 	Release releaseRule
 }
@@ -252,6 +254,8 @@ func (r *windowRun) point(s windowSpec, in appInput, id int, over bool) (int, bo
 	}
 	pressed := s.takes(in, id)
 	switch {
+	case pressed && s.Loose:
+		r.open = true
 	case pressed:
 		r.open = !live && !(s.Drag && over && ok)
 		r.press(s, in, id, live && !c.Field)

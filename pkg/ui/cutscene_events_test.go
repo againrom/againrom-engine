@@ -66,6 +66,29 @@ func TestCutsceneStartupThenNewGameButton(t *testing.T) {
 	}
 }
 
+// The second game lists a film before it plays, so one skipped before its
+// first frame and one that does not open stay in the list (R2-ENGINE-423).
+func TestSecondGameListsASkippedFilm(t *testing.T) {
+	a := NewApp("t", secondAppAssets(t), appRows(1), okLoader(t))
+	a.Layout(640, 480)
+	var kept []string
+	a.SetCutsceneLibrary([]CutsceneEntry{{"intro", "Intro"}, {"m20", "Victory"}, {"m30", "Later"}}, nil,
+		func(key string) error { kept = append(kept, key); return nil }, CutsceneLibraryWords{})
+	r, w := io.Pipe()
+	defer w.Close()
+	a.SetCutscenes(&testCutsceneSource{stream: r})
+	a.PlayCutscene("m20/01.smk")
+	a.step(appInput{AnyKey: true}, time.Now())
+	if a.Screen() == ScreenCutscene || a.CutsceneFrameNumber() != 0 {
+		t.Fatal("the film was not skipped before its first frame")
+	}
+	a.SetCutscenes(&eventMovies{})
+	a.PlayCutscene("m30/01.smk")
+	if !reflect.DeepEqual(kept, []string{"m20", "m30"}) || len(a.seenCutscenes()) != 3 {
+		t.Fatalf("kept %v, %d rows", kept, len(a.seenCutscenes()))
+	}
+}
+
 func TestCutsceneCampaignStartAndLaterMissionAreDistinct(t *testing.T) {
 	a := newTestApp(t, appRows(1), okLoader(t))
 	source := &eventMovies{present: map[string]bool{"start/01.smk": true, "m10/01.smk": true, "m20/01.smk": true}}

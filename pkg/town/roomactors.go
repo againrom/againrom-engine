@@ -273,7 +273,8 @@ func (a *Alternating) draw(s *Scene, dst *image.RGBA, layer LayerSpec) {
 // Selector is a group of members of which one is selected. Entry selects the
 // member a host value names. Selecting another member starts it from its
 // first frame and sends the previously selected running member to its release
-// frame; a change raises the actor's event. Each step moves every running
+// frame; a change raises the actor's event, after its first-choice event when
+// none was selected. Each step moves every running
 // member one frame: LoopAt returns to LoopTo and StopAt stops it. A member
 // whose art is incomplete shows its first frame always; before entry every
 // member shows its first frame.
@@ -316,6 +317,8 @@ func (sel *Selector) event(s *Scene, do string, args []int) bool {
 	}
 	if old := sel.Selected; old >= 0 && old < len(sel.Enabled) && sel.Enabled[old] {
 		sel.Index[old] = sel.spec.Release
+	} else if old < 0 && sel.spec.OnFirst != "" {
+		s.Event(sel.spec.OnFirst)
 	}
 	sel.Selected = m
 	sel.Enabled[m], sel.Index[m] = true, 0
@@ -405,6 +408,10 @@ func (q *Priority) event(s *Scene, do string, args []int) bool {
 			q.Raised[i] = true
 			return true
 		}
+	}
+	if do == "rest" { // lowers every state, the index stays
+		clear(q.Raised)
+		return true
 	}
 	return false
 }

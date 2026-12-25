@@ -1362,7 +1362,7 @@ func (d *Description) uses() []nameUse {
 		ops(prefix+"pointer", s.Pointer.Off)
 		raised := map[string]bool{}
 		for _, a := range s.Actors {
-			raised[a.Raise] = true
+			raised[a.Raise], raised[a.OnFirst] = true, true
 		}
 		var when func(w *WhenSpec)
 		when = func(w *WhenSpec) {

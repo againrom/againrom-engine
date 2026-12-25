@@ -1366,7 +1366,7 @@ func (w *World) Route(id EntityID) [][2]int32 {
 // order and differ only in what they do with the number afterwards.
 //
 // The multiplier is the world's own: the build rules' [Path Finding]
-// SpeedMultiplier. Whether a map file overrides it is Unknown (DIV-5051).
+// SpeedMultiplier, which the second game's map.reg gives as 8 (DIV-5051).
 //
 // The cost accessor's write-back is carried by readCost: a ground mover's read
 // of a layered cell divides the stored byte by four and keeps the quotient,

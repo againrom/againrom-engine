@@ -326,6 +326,18 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The Guard and Stand Ground keys end a spell or an order that waits for a click. Before, the next click still used it.
 - [BASE] A large monster that defends someone steps away from its charge as the original's does. Before, it measured from the middle of its body and could choose another cell.
 - [BASE] A Lightning bolt follows its target while it is drawn. Before, it kept pointing at the cell where the target stood at the cast.
+- [ROM2] A film you skip before its first picture stays in the Cut Scenes list, and the intro is always there. Before, a film skipped that early was lost for the list.
+- [BASE] In the main menu with Shift or Ctrl held, a button does not go down and makes no sound, and letting go runs the button under the pointer, as in the originals.
+- [BASE] The music of the character creation stops when you accept a new hero for a network game, as in the originals.
+- [ROM2] On the page of network characters a press on an empty place or beside the list keeps the chosen character, and the chosen row shows the picture under it, darkened. Before, such a press could choose another row.
+- [BASE] In Select Connection the row has the focus first and is gold only while it has it; Enter still means Ok.
+- [ROM2] The chat lines of a Russian copy no longer take the character `~`, as in the original.
+- [BASE] Tab in a chat line of several rows completes a name after `=` or `-` at the front of the last row too.
+- [ROM2] The hints of the hero sheet answer over the whole column of a row, from the left edge of the sheet and in the gap before the number too. In the first game this holds for the headings and the four lowest rows.
+- [ROM2] A network map of level 5 to 9 shows the level "Horror!" in the list of maps, as in the original. Before, it showed "Level 5".
+- [ROM2] A town shop opens with no shelf chosen, as in the original: press a shelf in the room to see its goods. The first choice stops whatever the shopkeeper of the first town was doing.
+- [ROM2] The shadows on a map lean the way the map says and keep that lean at every hour, as in the original. Before, they turned with the sun of the first game.
+- [ROM2] Shift, Ctrl and Pause no longer close the credits, and after a delay of the computer the text does not jump.
 
 ### For map makers and modders
 

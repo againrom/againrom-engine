@@ -359,6 +359,7 @@ type ActorSpec struct {
 	Release   int           `json:"release"`
 	Selected  string        `json:"selected"`
 	Raise     string        `json:"raise"`
+	OnFirst   string        `json:"raise-first"`
 	Endpoints []int         `json:"endpoints"`
 	Order     [][]int       `json:"order"`
 	Variants  []VariantSpec `json:"variants"`

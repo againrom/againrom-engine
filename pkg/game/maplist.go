@@ -520,9 +520,11 @@ func mapSizeText(w, h int) string {
 	return fmt.Sprintf("%dx%d", w, h)
 }
 
+// mapLevelText is a map's level in words, by its last decimal digit: 0 and 1
+// are the first word, 4 and above the last (R2-ENGINE-5859).
 func mapLevelText(level uint32, levelWords [4]string, levelFmt string) string {
-	if level >= 1 && level <= 4 && levelWords[level-1] != "" {
-		return levelWords[level-1]
+	if word := levelWords[max(min(level%10, 4), 1)-1]; word != "" {
+		return word
 	}
 	if levelFmt != "" {
 		return fmt.Sprintf(levelFmt, level)

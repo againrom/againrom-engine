@@ -23,6 +23,8 @@ type MapChoiceWords struct {
 	Title, OK, Cancel, Empty   string
 	ColName, ColSize, ColLevel string
 	Chat, Players              string
+	// RefusedText are the characters the Chat line does not take.
+	RefusedText string
 	// Mark is the installed picture beside the chosen row; nil keeps the
 	// engine's own.
 	Mark *image.RGBA
@@ -286,6 +288,7 @@ func mapChoicePage(w MapChoiceWords) SavePage {
 		Ruled:       true,
 		RowHint:     true,
 		OKNeedsSave: true,
+		RefusedText: w.RefusedText,
 	}
 	okRect, noRect := mapChoiceBaseOKRect, mapChoiceBaseNoRect
 	if w.Extras {
@@ -536,6 +539,7 @@ func (a *App) stepMapChoiceExtras(v pageView, in appInput, p image.Point, pointe
 	}
 	if !in.Unfocused {
 		keys := textInputKeys(in)
+		keys.Typed = typedWithout(keys.Typed, v.page.RefusedText)
 		typing := keys.Typed != "" || keys.Backspace || m.chatFocus && (keys.Delete || keys.Left || keys.Right || keys.Home || keys.End)
 		if typing {
 			m.chatFocus = true

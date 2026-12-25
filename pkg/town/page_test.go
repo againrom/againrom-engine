@@ -184,6 +184,30 @@ func TestPageIdleCycleRequiresItsHoverValue(t *testing.T) {
 	}
 }
 
+// The first choice lowers the running state before it raises its own; a later
+// choice adds its own (R2-ENGINE-269).
+func TestPageFirstChoiceRestsThePriorityActor(t *testing.T) {
+	scene := keeperScene()
+	scene["art"] = append(scene["art"].(list), series("m0", 3), series("m1", 3))
+	q := scene["actors"].(list)[0].(obj)
+	q["on"] = list{obj{"event": "first", "do": "rest"}, obj{"event": "pick", "do": "a2"}}
+	scene["actors"] = list{obj{"name": "racks", "program": "selector", "frames": 3,
+		"loop-at": 2, "loop-to": 1, "stop-at": 3, "release": 2, "selected": "chosen", "raise-first": "first",
+		"members": list{obj{"name": "r0", "art": "m0"}, obj{"name": "r1", "art": "m1"}},
+		"on":      list{obj{"event": "pick", "do": "select"}}}, q}
+	h := &fakeHost{values: map[string]int{"chosen": -1}}
+	art := map[string][]image.Image{"base": pageFrames(5, 1), "a1": pageFrames(6, 3), "a2": pageFrames(7, 3), "m0": pageFrames(1, 3), "m1": pageFrames(2, 3)}
+	p := newTestPage(t, scene, art, h)
+	p.Enter()
+	keeper := p.Actor("q").(*Priority)
+	for _, step := range []struct{ member, running int }{{0, 1}, {1, 0}} {
+		keeper.Raised[0] = true
+		if !p.Event("pick", step.member) || !keeper.Raised[1] || keeper.Running() != step.running {
+			t.Fatalf("choice %d: raised %v, want state %d to run", step.member, keeper.Raised, step.running)
+		}
+	}
+}
+
 func TestPageSelectorSelectsReleasesStopsAndRaises(t *testing.T) {
 	scene := bounceScene()
 	scene["art"] = append(scene["art"].(list), series("m0", 6), series("m1", 6))

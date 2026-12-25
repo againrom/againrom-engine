@@ -196,9 +196,10 @@ func (a *App) syncMusic() {
 			a.music.renew = a.music.renew || desc.RenewOnVisitClose
 		}
 	}
-	// Cancel in a connection box and a refused join stop the music. No page of
-	// the way to a network game asks for a track, so it is silent until the main
-	// menu or the generator does (R2-ENGINE-6440, MENU-475).
+	// Cancel in a connection box, a refused join and the accept of a new
+	// character stop the music. No page of the way to a network game asks for a
+	// track, so it is silent until the main menu or the generator does
+	// (R2-ENGINE-6440, MENU-475).
 	if a.flow != nil && a.flow.loadUI.connect.silences {
 		a.flow.loadUI.connect.silences = false
 		a.music.requestFrom(musicRequest{scene: MusicSilent}, false)

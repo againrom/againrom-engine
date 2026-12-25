@@ -173,8 +173,7 @@ func (f *FrontEnd) ShopTables() (secondshop.Tables, bool) { return secondShopTab
 
 // enter opens the page at location: the stock is drawn from the location's
 // record when its first category is empty (entryFills), so a record write
-// reaches the shelves at the next arrival (R2-ENGINE-471, R2-ENGINE-473); the
-// first category shows.
+// reaches the shelves at the next arrival (R2-ENGINE-471, R2-ENGINE-473).
 func (s *Shop) enter(tables secondshop.Tables, location int, rnd secondshop.Rand, bag *[]sim.ItemInstance) {
 	s.undo(bag)
 	s.category, s.tables, s.location = 0, tables, location

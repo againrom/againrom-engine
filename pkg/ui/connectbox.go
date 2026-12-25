@@ -123,7 +123,8 @@ type connection struct {
 	game    NetGame
 	hosting bool
 	lobby   NetLobby
-	// silences: a Cancel or a refused join asks the music to stop (syncMusic).
+	// silences: a Cancel, a refused join or the accept of a new character asks
+	// the music to stop (syncMusic).
 	silences bool
 }
 
