@@ -544,7 +544,8 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 		r.Details = fieldEdits.recordFieldDetails(ui.KindStructure, i)
 		add(r)
 	}
-	loot, lootErr := m.Loot()
+	// A sack that a unit's link names is that unit's stock and lies nowhere.
+	loot, lootErr := m.LinkedLoot()
 	var sacks []ui.MapSack
 	if lootErr == nil {
 		for i, l := range loot.Records {

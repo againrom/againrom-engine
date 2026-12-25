@@ -167,6 +167,27 @@ func scrollGoesByItsKind(t *testing.T, screen MissionScreen) {
 	}
 }
 
+// A box that takes a unit drops the scroll of the pack: the next click on the
+// ground is a move and casts nothing.
+func TestABoxDropsThePackScroll(t *testing.T) {
+	v, shots := bookScrollFighter(t)
+	v.toggleHudPanel(hudPanelBook)
+	if !v.ArmItemCast(panelCasterID, 2, 3, "scroll") {
+		t.Fatal("the scroll does not arm")
+	}
+	at := castCells.caster
+	x0, y0, x1, y1 := cellSpan(v, at[0], at[1], at[0], at[1])
+	v.command(appInput{PrimaryPressed: true, CursorX: x0, CursorY: y0})
+	v.finishMarquee(x1, y1)
+	if !slices.Equal(v.sel, selection{panelCasterID}) {
+		t.Fatalf("the box left %v, want the reader", v.sel)
+	}
+	x, y := cellPoint(v, castCells.ground[0], castCells.ground[1])
+	if ords, _ := tapAt(v, x, y); len(ords) != 1 || ords[0].kind != orderKindMove || len(*shots) != 0 {
+		t.Errorf("the click after the box: orders %+v, casts %+v; want one move", ords, *shots)
+	}
+}
+
 // A second press on the armed cell clears the arm, as on a spell cell, and a
 // press on a cell no scroll fills arms nothing.
 func TestABookScrollCellSecondPressClearsAndAnEmptyCellArmsNothing(t *testing.T) {

@@ -395,7 +395,7 @@ func (x *MapInspector) checkNamedMap(model *mapedit.Editor, source, name string,
 	}
 	c := &mapCheck{x: x, model: model, m: m, source: source, name: name, pages: pages, globals: globals, dolls: dolls, vars: numbersOf(model, w), workspace: w}
 	c.script, c.scriptErr = m.Script()
-	c.loot, c.lootErr = m.Loot()
+	c.loot, c.lootErr = m.LinkedLoot()
 	var errs, warnings []ui.InspectionFinding
 	row := rowFor(model)
 	var skipped []string
@@ -1063,7 +1063,9 @@ func (c *mapCheck) stockLink() []mapHit {
 		}
 	}
 	entries := map[ui.RecordKind][]int64{}
-	for _, r := range c.loot.Records {
+	// The owners the file states, against which the links are checked.
+	stated, _ := c.m.Loot()
+	for _, r := range stated.Records {
 		entries[ui.KindStock] = append(entries[ui.KindStock], int64(r.Owner))
 	}
 	stocks, _ := c.m.ShopStocks()

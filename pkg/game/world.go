@@ -5948,6 +5948,10 @@ func (mw *mapWorld) replayFalls(blows []sim.DamageEvent) {
 			delete(mw.replay, id)
 		}
 	}
+	lost := make(map[sim.EntityID]int32, len(blows))
+	for _, blow := range blows {
+		lost[blow.Target] += min(blow.AfterHP-blow.BeforeHP, 0)
+	}
 	for _, was := range mw.heard {
 		if !was.known || was.life == ui.LifeAlive || sim.LifeBones.Holds(int64(was.hp), 0, false) {
 			continue
@@ -5956,12 +5960,7 @@ func (mw *mapWorld) replayFalls(blows []sim.DamageEvent) {
 		if !ok || e.Alive() || e.Decay >= sim.DecayBones {
 			continue
 		}
-		struck := was.hp
-		for _, blow := range blows {
-			if blow.Target == was.id && blow.AfterHP < blow.BeforeHP {
-				struck += blow.AfterHP - blow.BeforeHP
-			}
-		}
+		struck := was.hp + lost[was.id]
 		bled := e.HP < struck && sim.LifeDead.Holds(int64(struck), 0, false) && e.Owner == mw.localSlot
 		if !bled && e.HP <= struck {
 			continue

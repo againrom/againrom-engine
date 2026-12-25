@@ -364,12 +364,13 @@ func assembleParty(in partyInputs) []mapload.PartyMember {
 	for i := range wornItems {
 		worn[i] = wornItems[i].Code
 	}
-	for _, item := range carriedStates {
+	carriedItems := make([]sim.ItemInstance, len(carriedStates))
+	for i, item := range carriedStates {
 		carried = append(carried, item.Code)
-	}
-	carriedItems := make([]sim.ItemInstance, len(carried))
-	for i, code := range carried {
-		carriedItems[i] = mapload.ItemInstanceFromCode(code, in.Table)
+		if len(item.Effects) == 0 {
+			item = mapload.ItemInstanceFromCode(item.Code, in.Table)
+		}
+		carriedItems[i] = item
 	}
 
 	in.Profile.Female = in.Table != nil && in.Table.ClassStatCaps && in.Dir.Female()

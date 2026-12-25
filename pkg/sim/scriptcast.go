@@ -188,7 +188,8 @@ func (w *World) resolveScriptCast(c scriptCast, earth int32, obs *castObs) {
 	if !ok {
 		return
 	}
-	victims, landed := w.landCast(castSource{ci: -1, fromX: int32(c.FromX), fromY: int32(c.FromY)}, rule, c.skill(), vi, x, y, obs)
+	victims, landed := w.landCast(castSource{ci: -1, fromX: int32(c.FromX), fromY: int32(c.FromY),
+		aim: areaAim{Target: c.Target, Has: c.AtUnit}}, rule, c.skill(), vi, x, y, obs)
 	if !landed {
 		return
 	}
@@ -215,7 +216,8 @@ func (w *World) resolveScriptCast(c scriptCast, earth int32, obs *castObs) {
 // false when it lands nothing. A cell cast lands an area row on the record's
 // own cell and a point row nowhere: a point effect requires a target unit, and
 // the original prints an error and builds nothing. A unit cast lands on the
-// target's current cell; a target the world no longer holds, or one past the
+// target's current cell, an area row on the cell a mage's cast aims at; a target
+// the world no longer holds, or one past the
 // -10 ordinary-target boundary, takes nothing. None of the eight refusals of a
 // commanded cast is asked: the script has no caster to be alive, a mage, in
 // range, off its cadence floor or able to pay. The landing is landCast's at
@@ -232,6 +234,10 @@ func (w *World) scriptCastDestination(c scriptCast, rule SpellRule) (int, int32,
 	i := indexOfEntity(w.entities, c.Target)
 	if i < 0 || !w.spellActsOn(w.entities[i], rule) {
 		return -1, 0, 0, false
+	}
+	if rule.Area {
+		x, y := w.unitAimCell(&w.entities[i])
+		return i, x, y, true
 	}
 	return i, w.entities[i].X, w.entities[i].Y, true
 }

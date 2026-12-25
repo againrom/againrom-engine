@@ -216,9 +216,8 @@ func (w *World) savedGuard(i int, o *SavedActorOrder) {
 }
 
 // AI-MOVE-023's group arm has its own arrival/acquire latch. The actor-state
-// move and Patrol's issue-move do not run this group-level latch protocol. g is
-// the Group of member i.
-func (w *World) savedGroupMove(g *SavedGroup, i int, o *SavedActorOrder) {
+// move and Patrol's issue-move do not run this group-level latch protocol.
+func (w *World) savedGroupMove(id uint32, i int, o *SavedActorOrder) {
 	e := w.entities[i]
 	// An order that was never sent anywhere holds the constructor's zero
 	// destination (SAV-1220); the member acquires where it stands rather than
@@ -244,7 +243,7 @@ func (w *World) savedGroupMove(g *SavedGroup, i int, o *SavedActorOrder) {
 	if last || e.PendingOrder.Kind != PendingNone || w.orderStateAt(i).approaching() {
 		return
 	}
-	if w.besideHeldGoal(g, i, o) {
+	if w.besideHeldGoal(id, i, o) {
 		w.savedAcquire(i, o)
 		return
 	}
@@ -256,12 +255,12 @@ func (w *World) savedGroupMove(g *SavedGroup, i int, o *SavedActorOrder) {
 // game whose arm then plans in the same pass. The member is not latched and
 // the order keeps the cell, so the first pass that finds it open sends the
 // member on to it (R2-ENGINE-5463, R2-ENGINE-6292).
-func (w *World) besideHeldGoal(g *SavedGroup, i int, o *SavedActorOrder) bool {
+func (w *World) besideHeldGoal(id uint32, i int, o *SavedActorOrder) bool {
 	e := &w.entities[i]
 	if !w.game.groupRoute.plansBesideGoal || !w.computerControlledUnit(*e) || e.Transit != 0 || !w.restsOnCell(*e) {
 		return false
 	}
-	if g == nil || g.AI[10] != o.Raw[10] || g.AI[11] != o.Raw[11] {
+	if g := w.savedGroupByID(id); g == nil || g.AI[10] != o.Raw[10] || g.AI[11] != o.Raw[11] {
 		return false
 	}
 	return w.besideClosedCell(nil, i, unpackCell(binary.LittleEndian.Uint16(o.Raw[10:])))
@@ -362,7 +361,7 @@ func (w *World) savedDecision(g *SavedGroup, order uint8, obs *castObs) {
 			}
 		}
 		if order == orderMove || order == orderSwarm2 && len(cands) == 0 {
-			w.savedGroupMove(w.savedGroupByID(id), i, o)
+			w.savedGroupMove(id, i, o)
 			return
 		}
 		human := w.playerControlledUnit(w.entities[i])

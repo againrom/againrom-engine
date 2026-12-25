@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"bytes"
 	"encoding/binary"
 	"fmt"
 	"slices"
@@ -107,19 +108,31 @@ func (w *World) noteSavedCommand(id EntityID, ordered, posted bool) {
 // noteCommandOrder marks a loaded command's order as replaced.
 func (w *World) noteCommandOrder(id EntityID) { w.noteSavedCommand(id, true, false) }
 
-// noteCommandOffset writes a new formation offset into an actor's loaded
-// command too. A SAVE keeps the loaded pair where the current order holds
-// zero, so without this a zero the order stored would not be saved.
-func (w *World) noteCommandOffset(id EntityID, pair []byte) {
-	at, ok := slices.BinarySearchFunc(w.savedCommands, SavedCommand{Entity: id}, savedCommandOrder)
-	if !ok {
+// noteCommandOffsets writes the members' new formation offsets into their
+// loaded commands too. A SAVE keeps the loaded pair where the current order
+// holds zero, so without this a zero the order stored would not be saved.
+func (w *World) noteCommandOffsets(members []int) {
+	if len(w.savedCommands) == 0 {
 		return
 	}
-	r := w.savedCommands[at]
-	r.Bytes = slices.Clone(r.Bytes)
-	copy(r.Bytes[0x24:0x28], pair)
-	w.savedCommands = slices.Clone(w.savedCommands)
-	w.savedCommands[at] = r
+	copied := false
+	for _, i := range members {
+		id := w.entities[i].ID
+		at, ok := slices.BinarySearchFunc(w.savedCommands, SavedCommand{Entity: id}, savedCommandOrder)
+		if !ok {
+			continue
+		}
+		pair, row := w.savedOrder(id).Raw[0x24:0x28], w.savedCommands[at].Bytes
+		if bytes.Equal(row[0x24:0x28], pair) {
+			continue
+		}
+		if !copied {
+			w.savedCommands, copied = slices.Clone(w.savedCommands), true
+		}
+		row = slices.Clone(row)
+		copy(row[0x24:0x28], pair)
+		w.savedCommands[at].Bytes = row
+	}
 }
 
 // latchPost makes actor i's post its own cell.

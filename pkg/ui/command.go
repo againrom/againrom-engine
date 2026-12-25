@@ -105,6 +105,9 @@ func (v *Viewer) spendArmedBox(shift bool, added []uint32) {
 	if v.spellArmed && !v.spellNeedsBook {
 		v.dropCastKeyArm()
 	}
+	if v.scrollDropped(true) {
+		v.clearScrollCast()
+	}
 }
 
 // endSelection is what a click and a box do after they selected. Alt with one

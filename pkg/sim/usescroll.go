@@ -612,7 +612,8 @@ func (w *World) releaseScroll(ci int, c ScrollCast, rule SpellRule, power int32,
 	a := w.entities[ci]
 	w.castStartHiding(a.ID, c.Target, c.AtCell)
 	arm := spellArmOf(rule.arm())
-	if c.AtCell && arm.controlSpirit {
+	atCell := c.AtCell
+	if atCell && arm.controlSpirit {
 		// The arm reads the cell alone, so its corpse is the target.
 		corpse := w.controlSpiritCorpseAt(c.X, c.Y)
 		if corpse < 0 {
@@ -654,6 +655,9 @@ func (w *World) releaseScroll(ci int, c ScrollCast, rule SpellRule, power int32,
 		return
 	}
 	x, y := w.unitAimCell(&w.entities[ti])
+	if atCell {
+		x, y = c.X, c.Y // a wide body has its centre in another cell
+	}
 	vi := ti
 	if arm.controlSpirit {
 		// The arm finds its corpse by the target's cell and never reads the

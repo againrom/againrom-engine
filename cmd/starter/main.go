@@ -59,6 +59,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 
 	"againrom/internal/toolpic"
@@ -124,7 +125,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	var report *crashreport.Report
 	if *shot == "" {
 		_, _, s, _ := readSettings(*iniPath)
-		report = openCrashReport(self, s.profileFolder(self, runtime.GOOS))
+		named := launch.NamedSaves(strings.TrimSpace(s.Saves), os.Getenv(launch.ProfileEnv)) != ""
+		report = openCrashReport(self, s.profileFolder(self, runtime.GOOS), named)
 	}
 	a := newApp(*iniPath, self, runtime.GOOS, program.Version(), d)
 	if *shot != "" {
@@ -143,15 +145,17 @@ func run(args []string, stdout, stderr io.Writer) int {
 // openCrashReport starts the starter's crash report in profile, where the game
 // looks for it at its next start. A folder that cannot be written, or that
 // lies in an install and is not the private profile, gives way to the user
-// configuration directory's.
-func openCrashReport(self, profile string) *crashreport.Report {
+// configuration directory's. A profile the player named is never the private
+// one.
+func openCrashReport(self, profile string, named bool) *crashreport.Report {
 	profiles := []string{profile}
 	if config, err := os.UserConfigDir(); err == nil {
 		profiles = append(profiles, filepath.Join(config, launch.PrivateProfile))
 	}
 	fence := hostfile.Fence{Archives: basepkg.MarkArchives()}
-	for _, dir := range profiles {
-		if filepath.Base(dir) != launch.PrivateProfile && fence.RefuseOriginalWriteTarget(filepath.Join(dir, crashreport.Folder), "") != nil {
+	for i, dir := range profiles {
+		private := filepath.Base(dir) == launch.PrivateProfile && (i > 0 || !named)
+		if !private && fence.RefuseOriginalWriteTarget(filepath.Join(dir, crashreport.Folder), "") != nil {
 			continue
 		}
 		report, err := crashreport.Open(filepath.Join(dir, crashreport.Folder), "starter", versionLine(),

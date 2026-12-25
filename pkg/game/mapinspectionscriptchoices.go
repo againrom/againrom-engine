@@ -22,13 +22,12 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 	add := func(kind, value uint32, record int, name, choice string, members int) {
 		out[kind] = append(out[kind], ui.InspectionScriptTarget{Value: value, Record: record, Name: name, Choice: choice, Members: members})
 	}
-	// A number names the Group the game resolves it to (mapload.NamedMapGroup).
-	holder, shared := map[uint32]uint32{}, map[uint32]bool{}
+	// A number names the Group the game resolves it to.
+	holder, shared := mapload.NamedMapGroups(m.Units), map[uint32]bool{}
 	var order []uint32
 	for _, u := range m.Units {
-		if _, seen := holder[u.GroupID]; !seen {
+		if _, seen := shared[u.GroupID]; !seen {
 			order = append(order, u.GroupID)
-			holder[u.GroupID], _ = mapload.NamedMapGroup(m.Units, u.GroupID)
 		}
 		shared[u.GroupID] = shared[u.GroupID] || u.Owner != holder[u.GroupID]
 	}

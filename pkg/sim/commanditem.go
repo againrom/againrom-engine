@@ -29,6 +29,13 @@ func itemMark(item ItemInstance) uint32 {
 	return max(h, 1)
 }
 
+// looseItemMark is itemMark without the saved object: the mark an older save
+// holds.
+func looseItemMark(item ItemInstance) uint32 {
+	item.ObjectID = 0
+	return itemMark(item)
+}
+
 // findCommandItem puts into c the place its item has now in the pack of entity
 // i, the nearest one when several are alike. It answers false when the pack
 // holds no such item any more. A command without a mark keeps its place.
@@ -46,10 +53,15 @@ func (w *World) findCommandItem(i int, c *Command) bool {
 		return true
 	}
 	found, away := -1, 0
-	for k := range w.carried[i] {
-		d := max(k-place, place-k)
-		if (found < 0 || d < away) && itemMark(w.carried[i][k].ItemInstance) == c.Item {
-			found, away = k, d
+	for _, mark := range []func(ItemInstance) uint32{itemMark, looseItemMark} {
+		for k := range w.carried[i] {
+			d := max(k-place, place-k)
+			if (found < 0 || d < away) && mark(w.carried[i][k].ItemInstance) == c.Item {
+				found, away = k, d
+			}
+		}
+		if found >= 0 {
+			break
 		}
 	}
 	if found < 0 {

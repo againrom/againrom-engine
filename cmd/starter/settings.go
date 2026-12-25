@@ -171,7 +171,12 @@ func (s settings) storeChanges(f, was *ini.File) {
 	}
 	for _, sec := range was.Sections() {
 		for _, k := range was.Keys(sec) {
-			if _, ok := now.Get(sec, k); !ok {
+			if _, ok := now.Get(sec, k); ok {
+				continue
+			}
+			// The key of a removed base may name a base another window added.
+			old, _ := was.Get(sec, k)
+			if v, _ := f.Get(sec, k); sec != secBases || v == old {
 				f.Delete(sec, k)
 			}
 		}

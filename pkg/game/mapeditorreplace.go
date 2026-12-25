@@ -93,7 +93,7 @@ func (s *mapInspectionEdits) keepBeside(to string, grants ...*runtimeProfileAcce
 		root = x.archives.Root
 	}
 	_, target, err := editedMapTarget(root, s.source, to, true, grants...)
-	if err != nil || sameSaveName(mapTextFolder(target), mapTextFolder(s.source)) {
+	if err != nil || sameSaveName(target, s.source) {
 		return nil
 	}
 	k := &replacedMap{target: target, files: map[string][]byte{}, grants: grants, beside: true}

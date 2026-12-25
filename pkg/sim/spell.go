@@ -368,7 +368,7 @@ func (w *World) ordinaryEffectPayload(ci, ti int, rule SpellRule, power int32) b
 		w.relocateActor(ci, w.entities[ti].X, w.entities[ti].Y, w.castObservation)
 		return true
 	case arm.controlSpirit:
-		if ci < 0 || w.corpseRaiseProfile().prefer && !bonesCorpse(w.entities[ti]) || w.controlSpiritCorpseAt(w.unitAimCell(&w.entities[ti])) < 0 {
+		if ci < 0 || w.corpseRaiseProfile().prefer && !bonesCorpse(w.entities[ti]) {
 			return false
 		}
 		consumed, _ := w.raiseControlSpirit(ci, ti)
@@ -1021,7 +1021,7 @@ func (w *World) landCast(src castSource, rule SpellRule, power int32, vi int, x,
 	case spellArmOf(rule.arm()).prismatic:
 		return w.applyPrismaticItem(src.ci, vi, rule, power, rule.itemCast), true
 	case rule.Delivery == 2 && !src.hasCaster:
-		w.queueSpellDelivery(spellDelivery{Target: w.entities[vi].ID, X: x, Y: y, FromX: src.fromX, FromY: src.fromY, Rule: rule, Power: power})
+		w.queueSpellDelivery(spellDelivery{Target: w.entities[vi].ID, X: x, Y: y, FromX: src.fromX, FromY: src.fromY, Rule: rule, Power: power, aim: src.aim})
 		return nil, true
 	}
 	return nil, w.layPoint(src.ci, vi, rule, power)

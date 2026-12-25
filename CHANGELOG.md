@@ -370,6 +370,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In a shop, Page Up or Page Down pressed at the moment you let a thing go on the table puts there the thing you picked up. Before, it was another one from the new page.
 - [ROM2] The warnings before the map of a network game changes come every time. Before, they could stay out for the rest of the map after the connection had been slow for a moment.
 - [BASE] Large battles and maps with many buildings run and load a little faster.
+- [BASE] An area spell that a map casts at a large unit now falls on the middle of the unit, as a mage's does. Before, it fell on the unit's corner.
 
 ### For map makers and modders
 
@@ -504,6 +505,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] The card of a weapon with a spell of a power above 255 shows the damage that power gives. Before, it counted the power from zero again past 255 and showed too little.
 - [BASE] A unit can hold more than 65,535 pieces of one thing. Before, picking up the piece past that number made the whole pile disappear.
 - [ROM2] The runes of the team game and the things that raise all skills work when a mod puts them in row 160 of the item table or later. Before, a hero could take such a rune, but bringing it home counted nothing.
+- [ROM2] A new or copied unit no longer takes a number that a spell record without a unit still names. Before, it could know a spell nobody gave it.
 
 ### For developers
 

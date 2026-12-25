@@ -78,13 +78,21 @@ func handedPlacements(m *alm.Map, t *Table, refs ScriptRefs, ops scriptprofile.O
 // on a map: the mission start builds one Group per owner and number, walked
 // in slot order (constructedGroups), so the greatest carrying owner wins.
 func NamedMapGroup(units []alm.Unit, number uint32) (owner uint32, ok bool) {
-	i := sim.NamedGroup(len(units), func(i int) (int, bool) {
-		return int(units[i].Owner), units[i].GroupID == number
-	})
-	if i < 0 {
-		return 0, false
+	owner, ok = NamedMapGroups(units)[number]
+	return owner, ok
+}
+
+// NamedMapGroups is NamedMapGroup of every group number units carry.
+func NamedMapGroups(units []alm.Unit) map[uint32]uint32 {
+	owners := map[uint32][]uint32{}
+	for _, u := range units {
+		owners[u.GroupID] = append(owners[u.GroupID], u.Owner)
 	}
-	return units[i].Owner, true
+	out := make(map[uint32]uint32, len(owners))
+	for number, of := range owners {
+		out[number] = of[sim.NamedGroup(len(of), func(i int) (int, bool) { return int(of[i]), true })]
+	}
+	return out
 }
 
 // RegistryNPC is the companion identity placement u places, by the game's

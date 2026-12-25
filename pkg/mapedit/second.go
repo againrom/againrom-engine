@@ -312,8 +312,8 @@ func (e *Editor) secondIDs() (map[uint32]bool, error) {
 }
 
 // takeID gives the lowest id from 1 that no structure or unit holds and no
-// parameter of the script names (DIV-7343), and raises the session's next id
-// above it.
+// parameter of the script or unit spell record names (DIV-7343), and raises the
+// session's next id above it.
 func (e *Editor) takeID() (uint32, error) {
 	used, err := e.secondIDs()
 	if err != nil {
@@ -323,6 +323,13 @@ func (e *Editor) takeID() (uint32, error) {
 		if err := e.scriptTargets(param, func(id uint32) { used[id] = true }); err != nil {
 			return 0, err
 		}
+	}
+	view, err := e.View()
+	if err != nil {
+		return 0, err
+	}
+	for id := range view.UnitSpellKeys() {
+		used[id] = true
 	}
 	for id := uint32(1); id <= secondMaxID; id++ {
 		if !used[id] {

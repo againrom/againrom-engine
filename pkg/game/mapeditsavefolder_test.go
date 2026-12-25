@@ -127,6 +127,32 @@ func TestSaveAsWritesIntoTheProfileMapsFolderInsideTheInstall(t *testing.T) {
 	}
 }
 
+// A map saved beside its own file under another extension shares its dialogue
+// files with it: the save keeps a copy of the one it writes over.
+func TestSaveAsBesideTheSourceKeepsItsDialogue(t *testing.T) {
+	f := newSaveFolderFixture(t, "")
+	save := func(text, name string) {
+		t.Helper()
+		d := ui.DialogueData{Nodes: []ui.DialogueNodeData{{ID: 1, Name: "start", Text: bothLanguages(text)}}}
+		if _, err := f.edits.WriteDialogue("intro", d); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.edits.SaveAs(filepath.Join(f.maps, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save("First.", "one.alm")
+	first, err := os.ReadFile(filepath.Join(f.maps, "one.dialogs", "intro.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	save("Second.", "one.almx")
+	kept, at := map[string]string{"one.dialogs/intro.toml": string(first)}, f.edits.ReplacedCopy()
+	if at == "" || !reflect.DeepEqual(tree(t, at), kept) || !strings.Contains(f.edits.SaveNote(), at) {
+		t.Fatalf("the copy at %q, note %q", at, f.edits.SaveNote())
+	}
+}
+
 // Every other folder in the install stays refused, with nothing written there
 // but the recovery copy in the maps folder and no install file changed: the install, the profile beside the maps folder, the
 // saves folder and a folder the install holds.
