@@ -133,7 +133,7 @@ func (k *fieldsKeep) generation(fields []InspectionField) uint64 {
 	maps := 0
 	for i := range fields {
 		f := &fields[i]
-		maps += len(f.Icons) + len(f.IconNotes) + len(f.Variations) + len(f.Marks) + len(f.Captions) + len(f.Langs) + len(f.ChoiceRows)
+		maps += len(f.Icons) + len(f.IconNotes) + len(f.SpeakerNotes) + len(f.Variations) + len(f.Marks) + len(f.Captions) + len(f.Langs) + len(f.ChoiceRows)
 	}
 	if maps != k.maps || !bytes.Equal(fieldMemory(k.held), fieldMemory(fields)) {
 		k.held, k.maps = slices.Clone(fields), maps

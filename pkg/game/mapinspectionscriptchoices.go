@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"image"
 	"maps"
 	"slices"
 	"strconv"
@@ -53,11 +54,13 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 		}
 	}
 	for _, g := range order {
-		name := fmt.Sprintf(x.word("editor.param.groupchoice"), g, groups[g])
+		name, more := fmt.Sprintf(x.word("editor.param.groupchoice"), g, groups[g]), ""
 		if shared[g] {
-			name += x.word("editor.param.groupshared")
+			more = x.word("editor.param.groupshared")
 		}
-		add(mapload.ScriptGroup, g, -1, name, "", groups[g])
+		choice := name + x.groupChoiceDetail(d, m, x.testPlayNumber(w), holder[g], held[g]) + more
+		name += more
+		add(mapload.ScriptGroup, g, -1, name, choice, groups[g])
 		out[mapload.ScriptGroup][len(out[mapload.ScriptGroup])-1].Held = held[g]
 	}
 	counts := countTargets(m)
@@ -164,6 +167,46 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 		Name: x.word("editor.param.newvariable"), NewChoice: ui.NewVariableChoice})
 	x.messageTargets(out, w, row.messages)
 	return out
+}
+
+// groupChoiceDetail tells one group from another in a list: the owning player,
+// the kinds or persons of its units (three at most, repeats counted) and the
+// first unit's cell. A unit with no definition goes by its class name.
+func (x *MapInspector) groupChoiceDetail(d *ui.InspectionDocument, m *alm.Map, mission int, owner uint32, held []int) string {
+	player := ""
+	for _, r := range d.Records {
+		if r.Kind == ui.KindPlayer && uint32(r.Index+1) == owner {
+			player = r.Label
+			break
+		}
+	}
+	counts, names := map[string]int{}, []string{}
+	for _, i := range held {
+		name := d.Records[i].Label
+		if id, _, ok := mapload.IdentifyAt(m.Units[d.Records[i].Index], x.table, mission); ok && x.table != nil {
+			name = x.identityText(id)
+		}
+		if counts[name] == 0 {
+			names = append(names, name)
+		}
+		counts[name]++
+	}
+	var units []string
+	for _, name := range names {
+		if len(units) == 3 {
+			units = append(units, "...")
+			break
+		}
+		if n := counts[name]; n > 1 {
+			name += fmt.Sprintf(" x%d", n)
+		}
+		units = append(units, name)
+	}
+	var cell image.Point
+	if len(held) > 0 {
+		cell = unitCell(m.Units[d.Records[held[0]].Index])
+	}
+	return fmt.Sprintf(x.word("editor.param.groupdetail"), player, strings.Join(units, ", "), cell.X, cell.Y)
 }
 
 // presetVariableLabel is the name a map author gave the variable whose

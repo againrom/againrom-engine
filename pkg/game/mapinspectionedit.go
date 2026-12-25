@@ -95,6 +95,10 @@ type mapInspectionEdits struct {
 	factsFor []byte
 
 	speakers *editorSpeakers // the map at mission start for the speaker list and its pick
+	// messageOwner is where a message not yet made is to be named, and naming
+	// the units the speaker previews put first while MessageFields runs.
+	messageOwner *ui.InspectionMessageOwner
+	naming       map[uint32]bool
 
 	// batch is the model every edit call writes while AddRecord runs the
 	// calls of one new record; nil otherwise.

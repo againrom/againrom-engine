@@ -169,6 +169,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In the map editor, Set height now limits steep steps beyond the brush circle too, as in the original editor.
 - [BASE] The Players window of the map editor no longer has the number field: it changes nothing in play. A map keeps the value it holds, and a new player gets 5000 as before.
 - [BASE] Clicking a person in the map editor to make him a line's speaker no longer writes a hired soldier's number, which names nobody on the map. The guide now says how to name one person for certain.
+- [BASE] The face beside a line in the map editor's message window is now the one the game will show: of several people who fit, the one the trigger is about.
+- [BASE] The trigger wizard's list of groups now says whose each group is, who is in it and where it stands, so two groups of one size can be told apart.
+- [BASE] The message window of the map editor now says under a line with npc 1 to 15 that these are the catapult, the ballista and kinds of hired soldiers, not persons of the map.
+- [BASE] The refusal of `class` or `sex` on a campaign mission no longer says that such a mission plays for every starting hero.
 
 ## 0.180.0
 

@@ -100,6 +100,38 @@ func newSpeakerUnits(here speakerMap, m *alm.Map, t *mapload.Table, held func(ui
 	return out
 }
 
+// namedUnitValues adds to named each script unit a condition names: a value
+// whose type is mapload.ScriptUnit and which is not 0.
+func namedUnitValues(named map[uint32]bool, types, values []uint32) {
+	for i, v := range values {
+		if v != 0 && types[i] == mapload.ScriptUnit {
+			named[v] = true
+		}
+	}
+}
+
+// triggerNamedUnits are the script units named by the conditions of the
+// triggers of s that pass.
+func triggerNamedUnits(s alm.Script, pass func(alm.ScriptTrigger) bool) map[uint32]bool {
+	conditions := make(map[uint32]alm.ScriptNode, len(s.Conditions))
+	for _, c := range s.Conditions {
+		conditions[c.ID] = c
+	}
+	named := map[uint32]bool{}
+	for _, t := range s.Triggers {
+		if !pass(t) {
+			continue
+		}
+		for _, id := range slices.Concat(t.Left, t.Right) {
+			if id != 0 {
+				c := conditions[id]
+				namedUnitValues(named, c.Type[:], c.Value[:])
+			}
+		}
+	}
+	return named
+}
+
 // messageUnits are the script numbers of the units the conditions name in the
 // triggers that send message event: whom the message is about.
 func (ms *Mission) messageUnits(event int32) map[uint32]bool {
@@ -121,24 +153,9 @@ func (ms *Mission) messageUnits(event int32) map[uint32]bool {
 		}
 		sends[a.ID] = at == event
 	}
-	conditions := make(map[uint32]alm.ScriptNode, len(s.Conditions))
-	for _, c := range s.Conditions {
-		conditions[c.ID] = c
-	}
-	named := map[uint32]bool{}
-	for _, t := range s.Triggers {
-		if !slices.ContainsFunc(t.Acts, func(id uint32) bool { return id != 0 && sends[id] }) {
-			continue
-		}
-		for _, id := range slices.Concat(t.Left, t.Right) {
-			for i, v := range conditions[id].Value {
-				if id != 0 && v != 0 && conditions[id].Type[i] == mapload.ScriptUnit {
-					named[v] = true
-				}
-			}
-		}
-	}
-	return named
+	return triggerNamedUnits(s, func(t alm.ScriptTrigger) bool {
+		return slices.ContainsFunc(t.Acts, func(id uint32) bool { return id != 0 && sends[id] })
+	})
 }
 
 // messageNames reports whether the trigger of the open message names unit id.

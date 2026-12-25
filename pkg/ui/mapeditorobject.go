@@ -883,6 +883,15 @@ func choiceNote(f InspectionField, text string) string {
 	return ""
 }
 
+// speakerNote is the remark of the speaker whose value the text holds, empty
+// for none.
+func speakerNote(f InspectionField, text string) string {
+	if v, err := strconv.ParseInt(strings.TrimSpace(text), 10, 64); err == nil {
+		return f.SpeakerNotes[v]
+	}
+	return ""
+}
+
 // choiceText is the label of the choice whose value the text holds.
 func choiceText(f InspectionField, text string) string {
 	if v, err := strconv.ParseInt(strings.TrimSpace(text), 10, 64); err == nil {

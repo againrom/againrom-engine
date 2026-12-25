@@ -32,6 +32,13 @@ type InspectionMessages interface {
 	UnitSpeaker(unit int) (int64, SpeakerMiss)
 }
 
+// InspectionMessageSender is implemented by edits whose speaker previews depend
+// on the trigger: SetMessageSender says where a message not yet made is to be
+// named, nil when nowhere or the page exists.
+type InspectionMessageSender interface {
+	SetMessageSender(owner *InspectionMessageOwner)
+}
+
 // InspectionMessageFit measures a message part against the game's message
 // box: the wrapped lines parts[i]'s body needs, and the lines the box shows in
 // full. The box's shape follows the whole message, so every part is passed. A
@@ -344,6 +351,18 @@ func (e *MapEditor) beginMessage(owner InspectionMessageOwner, back bool) {
 	e.obj.doc = nil
 	e.loadObject()
 	e.obj.focus = e.firstMessageField()
+}
+
+// messageOwner is where the new page is to be named, nil when nowhere or the
+// page exists. An owner that carries the wizard's plan is preferred.
+func (e *MapEditor) messageOwner() *InspectionMessageOwner {
+	switch {
+	case e.messagePage != NewMessagePage:
+		return nil
+	case e.messageNew.Trigger != nil || e.messageFor == nil && e.messageNew != (InspectionMessageOwner{}):
+		return &e.messageNew
+	}
+	return e.messageFor
 }
 
 // firstMessageField is the first field the message window shows to type in:
@@ -691,6 +710,12 @@ func (e *MapEditor) messageCard(s *popupSpec, i, end, number, live int) {
 			scroll.first = 0
 		}
 		s.Rows = append(s.Rows, popupRow{Kind: popupMultiline, Value: strings.Join(lines, "\n"), Focus: o.focus == 2*c, Lines: 3, Whole: true, First: scroll.first, Scrolled: scrolled, Portrait: choicePicture(o.fields[speaker], o.buf[speaker]), PortraitTip: choiceNote(o.fields[speaker], o.buf[speaker])})
+		if note := speakerNote(o.fields[speaker], o.buf[speaker]); note != "" {
+			width := s.Width*(100-messageListShare)/100 - 2*popupPad - 2*popupTextInset
+			for _, line := range editorTextLines(e.bodyFont(), note, width) {
+				s.Rows = append(s.Rows, popupRow{Kind: popupText, Label: line})
+			}
+		}
 		if fit, ok := Seam[InspectionMessageFit](e.doc.Edits); ok {
 			if used, limit := fit.MessageFit(e.messageFitParts(), c); limit > 0 {
 				s.Rows = append(s.Rows, popupRow{Kind: popupText, Label: fmt.Sprintf(e.word("editor.message.fit"), used, limit)})
@@ -1008,6 +1033,9 @@ func (e *MapEditor) loadMessageFields(parts []InspectionMessagePart) {
 	host, ok := Seam[InspectionMessages](e.doc.Edits)
 	if !ok {
 		return
+	}
+	if sender, ok := Seam[InspectionMessageSender](e.doc.Edits); ok {
+		sender.SetMessageSender(e.messageOwner())
 	}
 	o := &e.obj
 	o.messageParts, o.fields, o.buf, o.textFirst = slices.Clone(parts), nil, nil, nil

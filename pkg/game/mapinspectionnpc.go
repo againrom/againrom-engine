@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"image"
+	"maps"
 	"math"
 	"math/bits"
 	"slices"
@@ -60,7 +61,7 @@ func (x *MapInspector) npcChoices(maxID int64, roles []heroRole) []ui.Inspection
 // the map the mission opens (border placements withdrawn), the world built
 // from it at Normal difficulty, the cast missionSpeakers makes over that
 // world's placements and liveness, each creature's tier, the speaker records,
-// and the speaker list's faces.
+// and the speaker list's faces. The faces are those of the naming key.
 type editorSpeakers struct {
 	from  []byte
 	table *mapload.Table
@@ -79,6 +80,7 @@ type editorSpeakers struct {
 	// heroFaces are the faces tried for a speaker with a planted starting
 	// hero, nil for none.
 	heroFaces map[heroFaceKey]*image.RGBA
+	naming    string
 }
 
 // heroFaceKey is a speaker and a planted starting hero, a bit of
@@ -92,10 +94,19 @@ type heroFaceKey struct {
 // bytes, the table or the mod the map lives in changed.
 func (s *mapInspectionEdits) missionStart() *editorSpeakers {
 	b, t, here := s.model.Bytes(), s.inspector.table, s.speakerHere()
+	naming := ""
+	if len(s.naming) > 0 {
+		naming = fmt.Sprint(slices.Sorted(maps.Keys(s.naming)))
+	}
 	if sp := s.speakers; sp != nil && sp.table == t && sp.here == here && bytes.Equal(sp.from, b) {
+		if sp.naming != naming {
+			sp.naming = naming
+			clear(sp.faces)
+			clear(sp.heroFaces)
+		}
 		return sp
 	}
-	sp := &editorSpeakers{from: b, table: t, here: here, faces: map[int64]*image.RGBA{}, heroFaces: map[heroFaceKey]*image.RGBA{}}
+	sp := &editorSpeakers{from: b, table: t, here: here, naming: naming, faces: map[int64]*image.RGBA{}, heroFaces: map[heroFaceKey]*image.RGBA{}}
 	s.speakers = sp
 	authored, err := s.model.Map()
 	if err != nil || t == nil {
@@ -156,7 +167,8 @@ func (s *mapInspectionEdits) speakerHere() speakerMap {
 }
 
 // speakerResolver resolves speakers over sp, through the inspector's picture
-// caches.
+// caches. Its cast puts first the units s.naming holds, by the game's own
+// test (DIV-7587).
 func (s *mapInspectionEdits) speakerResolver(sp *editorSpeakers) *speakerResolver {
 	x := s.inspector
 	if x.speakerPictures == nil {
@@ -167,8 +179,12 @@ func (s *mapInspectionEdits) speakerResolver(sp *editorSpeakers) *speakerResolve
 	if x.archives != nil {
 		src = x.archives.artSource()
 	}
+	cast := sp.cast
+	if len(s.naming) > 0 && sp.world != nil {
+		cast.named = (&mapWorld{world: sp.world, mission: &missionNotices{named: s.naming}}).messageNames
+	}
 	return &speakerResolver{src: src, units: x.units, npcFaces: sp.records,
-		portraits: x.speakerPictures, figurePics: x.speakerFigures, cast: sp.cast}
+		portraits: x.speakerPictures, figurePics: x.speakerFigures, cast: cast}
 }
 
 // npcPortraits are the faces of the NPC records the choices name, by choice

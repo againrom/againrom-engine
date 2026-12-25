@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"againrom/pkg/data"
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/herokind"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/ui"
@@ -90,6 +91,66 @@ func (x *MapInspector) heroFaceNotes(roles []heroRole) map[int64]string {
 		notes[r.ID] = x.word("editor.message.herofacetip")
 	}
 	return notes
+}
+
+// speakerNotes are the remarks of the speaker numbers that name no person of
+// the map: 1 and 2 are the catapult and the ballista, 3 to 15 are kinds of
+// hired soldiers (DIV-7586). The records are the mission start's.
+func (s *mapInspectionEdits) speakerNotes() map[int64]string {
+	notes := map[int64]string{}
+	for id, rec := range s.missionStart().records {
+		if id >= 1 && id <= 15 && mercenaryRecord(rec) {
+			notes[int64(id)] = s.inspector.word("editor.message.npc")
+		}
+	}
+	return notes
+}
+
+// SetMessageSender keeps where a message not yet made is to be named.
+func (s *mapInspectionEdits) SetMessageSender(owner *ui.InspectionMessageOwner) {
+	s.messageOwner = nil
+	if owner != nil {
+		kept := *owner
+		s.messageOwner = &kept
+	}
+}
+
+// messageNamed are the units whom page is about: of the triggers that send an
+// existing page, or of the trigger that is to send a page not yet made, taken
+// from its wizard plan, its own row or the rows that hold the owner's action.
+func (s *mapInspectionEdits) messageNamed(page uint32) map[uint32]bool {
+	owner := s.messageOwner
+	if page == ui.NewMessagePage && owner == nil {
+		return nil
+	}
+	if page == ui.NewMessagePage && owner.Trigger != nil {
+		named := map[uint32]bool{}
+		for _, p := range owner.Trigger.Pairs {
+			namedUnitValues(named, p.Left.Types[:], p.Left.Values[:])
+			namedUnitValues(named, p.Right.Types[:], p.Right.Values[:])
+		}
+		return named
+	}
+	m, err := s.model.Map()
+	if err != nil {
+		return nil
+	}
+	if page != ui.NewMessagePage {
+		return (&Mission{Map: m}).messageUnits(int32(page))
+	}
+	sc, err := m.Script()
+	if err != nil || owner.Index < 0 {
+		return nil
+	}
+	switch {
+	case owner.Kind == ui.KindTrigger && owner.Index < len(sc.Triggers):
+		sc.Triggers = sc.Triggers[owner.Index : owner.Index+1]
+		return triggerNamedUnits(sc, func(alm.ScriptTrigger) bool { return true })
+	case owner.Kind == ui.KindAction && owner.Index < len(sc.Actions):
+		id := sc.Actions[owner.Index].ID
+		return triggerNamedUnits(sc, func(t alm.ScriptTrigger) bool { return id != 0 && slices.Contains(t.Acts, id) })
+	}
+	return nil
 }
 
 func (s *mapInspectionEdits) MessageFields(page uint32, source ...int) []ui.InspectionField {
@@ -185,11 +246,13 @@ func (s *mapInspectionEdits) MessageFields(page uint32, source ...int) []ui.Insp
 	for _, c := range choices {
 		captions[c.Value] = speakerChoiceName(c.Label)
 	}
+	s.naming = s.messageNamed(page)
+	defer func() { s.naming = nil }()
 	icons, notes := s.npcPortraits(choices), x.heroFaceNotes(roles)
 	if len(source) > 1 {
 		s.heroFaces(ui.HeroAudience(source[1]), &icons, notes)
 	}
-	return []ui.InspectionField{workspaceText("body", x.word("editor.pages.body"), body), {Key: "speaker", Label: x.word("editor.message.speaker"), Value: speaker, Choices: choices, Icons: icons, IconTip: true, IconNotes: notes, Grid: true, Captions: captions}}
+	return []ui.InspectionField{workspaceText("body", x.word("editor.pages.body"), body), {Key: "speaker", Label: x.word("editor.message.speaker"), Value: speaker, Choices: choices, Icons: icons, IconTip: true, IconNotes: notes, SpeakerNotes: s.speakerNotes(), Grid: true, Captions: captions}}
 }
 
 // speakerChoiceName is a speaker choice's label without its leading id: the
@@ -250,7 +313,7 @@ func (s *mapInspectionEdits) heroFace(id int64, heroes ui.HeroAudience) (*image.
 		pic, tried := sp.heroFaces[key]
 		if !tried {
 			r := s.speakerResolver(sp)
-			r.cast = newSpeakerCast(plantedHero(k), &speakerWorld{actors: sp.cast.actors, alive: sp.cast.alive, worn: sp.cast.worn, units: sp.cast.units, picture: sp.cast.picture})
+			r.cast = newSpeakerCast(plantedHero(k), &speakerWorld{actors: sp.cast.actors, alive: sp.cast.alive, worn: sp.cast.worn, units: sp.cast.units, picture: sp.cast.picture, named: r.cast.named})
 			if f, window, ok := r.SpeakerFace(int(id)); ok {
 				pic = ui.SpeakerPortrait(f, window)
 			}

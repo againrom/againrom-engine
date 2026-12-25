@@ -99,6 +99,10 @@ func TestScriptParameterChoicesAndTypedBytes(t *testing.T) {
 			for _, c := range host {
 				if c.Value == tc.value {
 					found = true
+					// A group's list row goes on to say who is in it.
+					if tc.kind == "group" && strings.HasPrefix(c.Label, tc.name+"; ") && strings.Contains(c.Label, " at ") {
+						tc.name = c.Label
+					}
 					if c.Label != tc.name {
 						t.Fatalf("choice %q want whole line %q", c.Label, tc.name)
 					}
