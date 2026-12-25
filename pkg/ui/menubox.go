@@ -57,15 +57,18 @@ func (a *App) tellSoundLoss(now time.Time) {
 
 // SetCrashNotice opens the notice window over the main menu that says an
 // earlier run ended by a fault and where its report is. It takes the place of
-// a sound notice, which the next start says again.
-func (a *App) SetCrashNotice(path string) {
+// a sound notice, which the next start says again. seen is called when the
+// words are on the screen.
+func (a *App) SetCrashNotice(path string, seen func()) {
 	f := a.flow
 	text := f.menuWord("crash.title") + "\n\n" + f.menuText(fmt.Sprintf(f.word("crash.line"), filepath.Base(path), filepath.Dir(path)))
 	if f.menuFont == nil {
 		f.sayInstall(text)
+		seen()
 		return
 	}
 	f.menuBox = f.textBox(text)
+	f.menuBox.seen = seen
 	a.hasMenu = false
 }
 

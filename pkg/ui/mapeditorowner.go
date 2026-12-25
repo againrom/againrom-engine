@@ -83,11 +83,15 @@ func (e *MapEditor) groupsGivenAway(units []RecordRef, owner int) []groupWarning
 	if e.groupScope().ownerMask != 0 {
 		return e.groupEmptied(moving, -1)
 	}
+	goingAt := make(map[int]bool, len(moving))
+	for _, r := range moving {
+		goingAt[at[r]] = true
+	}
 	var out []groupWarning
 	for _, g := range e.groups() {
 		goes := 0
 		for _, id := range g.members {
-			if slices.Contains(moving, RecordRef{e.doc.Records[id].Kind, e.doc.Records[id].Index}) {
+			if goingAt[id] {
 				goes++
 			}
 		}

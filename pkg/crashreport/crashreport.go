@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 const (
@@ -126,16 +127,25 @@ func Fault(value any, stack []byte) {
 }
 
 // Untold answers the newest report of a fault in folder that the player was
-// not told of, and marks every report there as told; empty when there is none.
-func Untold(folder string, dirs ...Dir) string {
-	newest := ""
+// not told of; empty when there is none. It marks nothing: Seen does, once the
+// player has the report's name before him.
+func Untold(folder string) string {
 	files := reports(folder)
 	for i := len(files) - 1; i >= 0; i-- {
-		if Tell(files[i], dirs...) && i == len(files)-1 {
-			newest = files[i]
+		if raw, err := os.ReadFile(files[i]); err == nil && !strings.Contains(string(raw), shown) {
+			return files[i]
 		}
 	}
-	return newest
+	return ""
+}
+
+// Seen marks the report at path and every older one beside it as told.
+func Seen(path string, dirs ...Dir) {
+	for _, name := range reports(filepath.Dir(path)) {
+		if name <= path {
+			Tell(name, dirs...)
+		}
+	}
 }
 
 // Tell marks the report at path as told to the player, scrubbing it first. It
@@ -148,11 +158,22 @@ func Tell(path string, dirs ...Dir) bool {
 	return os.WriteFile(path, []byte(scrub(string(raw), dirs)+shown), 0o600) == nil
 }
 
+// named are the report files in folder, oldest first. The folder is read, not
+// matched: its own name may hold the characters of a pattern.
+func named(folder string) []string {
+	entries, _ := os.ReadDir(folder)
+	var out []string
+	for _, e := range entries {
+		if ok, _ := filepath.Match(pattern, e.Name()); ok {
+			out = append(out, filepath.Join(folder, e.Name()))
+		}
+	}
+	return out
+}
+
 // reports are the files in folder that hold a fault, oldest first.
 func reports(folder string) []string {
-	all, _ := filepath.Glob(filepath.Join(folder, pattern))
-	slices.Sort(all)
-	return slices.DeleteFunc(all, func(name string) bool {
+	return slices.DeleteFunc(named(folder), func(name string) bool {
 		raw, err := os.ReadFile(name)
 		return err != nil || !strings.Contains(string(raw), trace)
 	})
@@ -162,8 +183,7 @@ func reports(folder string) []string {
 // and takes the personal paths out of what stays.
 func prune(folder string, dirs []Dir) {
 	faults := reports(folder)
-	all, _ := filepath.Glob(filepath.Join(folder, pattern))
-	for _, name := range all {
+	for _, name := range named(folder) {
 		if info, err := os.Stat(name); err == nil && !slices.Contains(faults, name) && time.Since(info.ModTime()) > abandoned {
 			os.Remove(name)
 		}
@@ -195,11 +215,12 @@ func scrub(text string, dirs []Dir) string {
 		}
 		slashed := filepath.ToSlash(path)
 		for _, form := range []string{path, slashed, strings.ReplaceAll(path, `\`, `\\`)} {
-			expr := regexp.QuoteMeta(form)
-			if runtime.GOOS == "windows" {
-				expr = "(?i)" + expr
+			// A path of bytes that are no UTF-8 makes no expression.
+			if runtime.GOOS == "windows" && utf8.ValidString(form) {
+				text = regexp.MustCompile("(?i)"+regexp.QuoteMeta(form)).ReplaceAllLiteralString(text, d.Name)
+			} else {
+				text = strings.ReplaceAll(text, form, d.Name)
 			}
-			text = regexp.MustCompile(expr).ReplaceAllLiteralString(text, d.Name)
 		}
 	}
 	return userFolder.ReplaceAllString(text, "${1}user")

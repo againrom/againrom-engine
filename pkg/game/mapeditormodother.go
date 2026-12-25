@@ -434,6 +434,16 @@ func (s *mapInspectionEdits) otherWritten(k *otherKind) map[int64]int64 {
 	return out
 }
 
+// otherHeld are the mod's values of the classes it took of kind k, each under
+// the class's palette value.
+func (s *mapInspectionEdits) otherHeld(k *otherKind) map[int64]int64 {
+	held := map[int64]int64{}
+	for v, other := range s.otherWritten(k) {
+		held[other] = v
+	}
+	return held
+}
+
 // ownRows are the mod's rows of the kind, each under the value its palette cell
 // has: a row taken from the other game under its class's.
 func (k *otherKind) ownRows(s *mapInspectionEdits, d mod.Data, own func(v int64, key, id string)) {
@@ -471,7 +481,8 @@ func (s *mapInspectionEdits) otherObjects() []int {
 }
 
 // withOtherObjects is the object list rows with the other game's classes after
-// them, and without the rows the mod took from those classes.
+// them, and without the rows the mod took from those classes. The one row of a
+// taken class stands in the palette the mod's row has.
 func (s *mapInspectionEdits) withOtherObjects(rows []ui.BrushObject) []ui.BrushObject {
 	other := s.otherObjects()
 	if len(other) == 0 {
@@ -479,8 +490,11 @@ func (s *mapInspectionEdits) withOtherObjects(rows []ui.BrushObject) []ui.BrushO
 	}
 	written := s.otherWritten(otherObjectKind)
 	out := make([]ui.BrushObject, 0, len(rows)+len(other))
+	taken := map[int64]ui.Palette{}
 	for _, r := range rows {
-		if _, copied := written[int64(r.Code)]; !copied {
+		if other, copied := written[int64(r.Code)]; copied {
+			taken[other] = r.Palette
+		} else {
 			out = append(out, r)
 		}
 	}
@@ -488,6 +502,9 @@ func (s *mapInspectionEdits) withOtherObjects(rows []ui.BrushObject) []ui.BrushO
 	for _, b := range other {
 		oc, _ := catalog.ByCode(byte(b))
 		palette, _ := editorPalette(objectPaletteInput(oc))
+		if p, ok := taken[otherObjectKind.value(b)]; ok {
+			palette = p
+		}
 		out = append(out, ui.BrushObject{Code: int(otherObjectKind.value(b)), Palette: palette,
 			Name: fmt.Sprintf(s.inspector.word("editor.other.object"), otherObjectName(catalog, b))})
 	}
@@ -506,10 +523,7 @@ func (s *mapInspectionEdits) placedObjects(op ui.BrushStroke) (_ ui.BrushStroke,
 	if len(op.Forest.Kinds) == 0 {
 		return op, true, nil
 	}
-	held := map[int64]int64{}
-	for v, other := range s.otherWritten(otherObjectKind) {
-		held[other] = v
-	}
+	held := s.otherHeld(otherObjectKind)
 	var kinds []int
 	for _, code := range op.Forest.Kinds {
 		v := int64(code)

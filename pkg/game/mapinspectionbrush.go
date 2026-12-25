@@ -129,12 +129,16 @@ func (s *mapInspectionEdits) Paint(op ui.BrushStroke) (_ *ui.InspectionDocument,
 
 // BrushObjectIcon is the picture of an object class the forest grid shows:
 // its frame from the installed sprites, or the other game's for a class of
-// it, nil where the install has none.
+// it the mod has not taken, nil where the install has none.
 func (s *mapInspectionEdits) BrushObjectIcon(code int) *image.RGBA {
 	set := s.inspector.statics
 	if b, other := otherObjectKind.class(int64(code)); other {
-		set, _, _ = s.otherGameObjects()
-		code = b
+		if v, ok := s.otherHeld(otherObjectKind)[int64(code)]; ok && set != nil && v > 0 && v < int64(len(set.Classes)) && set.Classes[v] != nil {
+			code = int(v)
+		} else {
+			set, _, _ = s.otherGameObjects()
+			code = b
+		}
 	}
 	if set != nil && code > 0 && code < len(set.Classes) && set.Classes[code] != nil && set.Classes[code].Frame != nil {
 		return set.Classes[code].Frame.RGBA()

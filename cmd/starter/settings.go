@@ -188,6 +188,11 @@ func (s settings) basePath(key string) (string, bool) {
 	return "", false
 }
 
+// hasPath reports whether a base names the folder path.
+func (s settings) hasPath(path string) bool {
+	return slices.ContainsFunc(s.Bases, func(b base) bool { return namefold.HostEqual(b.Path, path) })
+}
+
 // addBase records path under a key made from its last folder name, adding a
 // numeric suffix when the key is taken. An existing entry with the same path is
 // reused. It returns the key.

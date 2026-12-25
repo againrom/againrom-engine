@@ -833,31 +833,21 @@ func oldSummaryForeign(present []MapEntity, localOwner uint32) bool {
 	return present[0].Owner != localOwner
 }
 
-// toggled adds an id to the selection or removes it, keeping the set ASCENDING
-// -- the invariant every reader of `selection` depends on and nothing sorts.
+// toggled adds an id to the selection or removes it. A new id goes before the
+// first larger one. A present id is removed wherever it stands: SelectShown
+// appends, so the set is not always ascending.
 func toggled(cur selection, id uint32) selection {
-	next := make(selection, 0, len(cur)+1)
-	placed := false
-	for _, have := range cur {
-		if have == id {
-			// Present: this is a removal, so it is not copied and nothing is
-			// inserted in its place.
-			placed = true
-			continue
+	if i := slices.Index(cur, id); i >= 0 {
+		if len(cur) == 1 {
+			return nil
 		}
-		if have > id && !placed {
-			next = append(next, id)
-			placed = true
-		}
-		next = append(next, have)
+		return slices.Concat(cur[:i], cur[i+1:])
 	}
-	if !placed {
-		next = append(next, id)
+	i := slices.IndexFunc(cur, func(have uint32) bool { return have > id })
+	if i < 0 {
+		i = len(cur)
 	}
-	if len(next) == 0 {
-		return nil
-	}
-	return next
+	return slices.Insert(slices.Clone(cur), i, id)
 }
 
 // dropOffMapCell is the ground drop's own off-map sentinel (1005 round 2,

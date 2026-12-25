@@ -18,6 +18,7 @@ import (
 	"againrom/pkg/launch"
 	"againrom/pkg/locale"
 	"againrom/pkg/mod"
+	"againrom/pkg/namefold"
 	"againrom/pkg/pathdialog"
 	"againrom/pkg/ui/widgetkit"
 )
@@ -1394,10 +1395,13 @@ func (a *app) writeSettings() error {
 	if err != nil {
 		return err
 	}
-	// A folder added here takes a key no other folder has in the file.
+	// A folder added here takes a key no other folder has in the file. A row
+	// of the file that this window removed holds its key no longer.
 	last := a.s.LastBase
+	was := loadSettings(a.file)
+	now.Bases = slices.DeleteFunc(now.Bases, func(b base) bool { return was.hasPath(b.Path) && !a.s.hasPath(b.Path) })
 	for i, b := range a.s.Bases {
-		if _, old := a.file.Get(secBases, b.Key); old {
+		if path, old := a.file.Get(secBases, b.Key); old && namefold.HostEqual(path, b.Path) {
 			continue
 		}
 		a.s.Bases[i].Key = now.addBase(b.Path)
@@ -1405,11 +1409,11 @@ func (a *app) writeSettings() error {
 			a.s.LastBase = a.s.Bases[i].Key
 		}
 	}
-	was := a.file
+	before := a.file
 	if len(f.Sections()) == 0 {
-		was, _ = ini.Parse(nil) // the file is gone or empty: it gets every setting
+		before, _ = ini.Parse(nil) // the file is gone or empty: it gets every setting
 	}
-	a.s.storeChanges(f, was)
+	a.s.storeChanges(f, before)
 	path, perm := a.iniPath, os.FileMode(0o644)
 	if real, err := filepath.EvalSymlinks(path); err == nil {
 		path = real

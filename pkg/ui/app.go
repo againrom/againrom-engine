@@ -4405,6 +4405,10 @@ func (a *App) drawMenu() {
 		a.menuText = text.RecordStream(func() { pix, _ = a.composeScreen() })
 		a.writeCanvas(pix)
 		a.composed, a.hasMenu = state, true
+		if b := a.flow.menuBox; b != nil && b.seen != nil {
+			b.seen()
+			b.seen = nil
+		}
 	}
 	// The canvas keeps the composed menu across frames; its glyphs are
 	// re-captured each frame so the overlay smooths them every frame.

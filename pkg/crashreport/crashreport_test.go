@@ -36,6 +36,7 @@ func TestPanicInAnotherGoroutineLeavesReport(t *testing.T) {
 			t.Errorf("report does not hold %q:\n%s", want, raw)
 		}
 	}
+	Seen(path)
 	if again := Untold(folder); again != "" {
 		t.Errorf("the report was told twice: %s", again)
 	}

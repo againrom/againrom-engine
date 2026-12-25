@@ -1072,9 +1072,12 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 		}
 	}
 
-	if profile.Directory != "" {
-		if path := crashreport.Untold(filepath.Join(profile.Directory, crashreport.Folder), crashDirs(profile.Directory, root)...); path != "" {
-			app.SetCrashNotice(path)
+	// The folder the report was opened in, checked the same way: a profile in an
+	// install has none, and nothing there is read or marked.
+	if _, folder, err := game.CrashFolder(o.saves, executable, userConfigDir); err == nil {
+		if path := crashreport.Untold(folder); path != "" {
+			dirs := crashDirs(profile.Directory, root)
+			app.SetCrashNotice(path, func() { crashreport.Seen(path, dirs...) })
 		}
 	}
 	if brought > 0 {

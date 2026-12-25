@@ -62,7 +62,9 @@ import (
 	"time"
 
 	"againrom/internal/toolpic"
+	basepkg "againrom/pkg/base"
 	"againrom/pkg/crashreport"
+	"againrom/pkg/hostfile"
 	"againrom/pkg/installinfo"
 	"againrom/pkg/launch"
 )
@@ -139,14 +141,19 @@ func run(args []string, stdout, stderr io.Writer) int {
 }
 
 // openCrashReport starts the starter's crash report in profile, where the game
-// looks for it at its next start. A folder that cannot be written gives way to
-// the user configuration directory's.
+// looks for it at its next start. A folder that cannot be written, or that
+// lies in an install and is not the private profile, gives way to the user
+// configuration directory's.
 func openCrashReport(self, profile string) *crashreport.Report {
 	profiles := []string{profile}
 	if config, err := os.UserConfigDir(); err == nil {
 		profiles = append(profiles, filepath.Join(config, launch.PrivateProfile))
 	}
+	fence := hostfile.Fence{Archives: basepkg.MarkArchives()}
 	for _, dir := range profiles {
+		if filepath.Base(dir) != launch.PrivateProfile && fence.RefuseOriginalWriteTarget(filepath.Join(dir, crashreport.Folder), "") != nil {
+			continue
+		}
 		report, err := crashreport.Open(filepath.Join(dir, crashreport.Folder), "starter", versionLine(),
 			crashreport.Dir{Name: "<profile>", Path: dir}, crashreport.Dir{Name: "<program>", Path: filepath.Dir(self)})
 		if err == nil {
