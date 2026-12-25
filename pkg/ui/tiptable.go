@@ -28,7 +28,7 @@ type TipTable struct {
 // when the game menu returns to the town, which reopens a closed one;
 // Construct names the room whose popup the town screen builds when it is
 // made; EntryPaint repaints the shown square when a build changes its popup.
-// SpaceToggles lets a typed Space turn the check box under the pointer.
+// SpaceToggles lets a typed Space turn the check box that has the focus.
 // The zero value builds only at room entries.
 type TipRooms struct {
 	Resume       bool     `json:"resume"`

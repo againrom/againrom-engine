@@ -29,7 +29,7 @@ func ArchivesIn(files *installpath.Resolver) []string {
 	if loose, _ := present(LooseTable); !loose {
 		return all
 	}
-	if game, err := rootGame(present); err != nil || game.Game != GameROM1 {
+	if game, err := rootGame(present); err != nil || !game.NoTableArchive {
 		return all
 	}
 	return slices.DeleteFunc(all, func(name string) bool { return name == tableArchive })

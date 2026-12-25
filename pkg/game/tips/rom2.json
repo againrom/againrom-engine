@@ -5,7 +5,7 @@
     {"name": "generator", "font": "text", "inset": [20, 24, 28, 36], "cite": ["R2-ENGINE-314", "R2-ENGINE-274", "DIV-2769"]},
     {"name": "room", "font": "text", "inset": [20, 24, 28, 36], "cite": ["R2-ENGINE-274", "R2-ENGINE-313"]}
   ],
-  "rooms": {"resume": false, "construct": "", "entry-paint": false, "space-toggles": false, "cite": ["R2-ENGINE-310", "DIV-4063"]},
+  "rooms": {"resume": false, "construct": "", "entry-paint": false, "space-toggles": true, "cite": ["R2-ENGINE-310", "R2-ENGINE-7105", "DIV-4063"]},
   "rows": [
     {"name": "mission", "event": "dialogue-close",
      "text": {"file": "main/text/mission%d.txt", "section": "tips%d"}, "rect": [10, 20, 370, 188],

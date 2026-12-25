@@ -360,7 +360,7 @@ rom1 loaded seat 2 sleep closed party [hero mercenary:3:2 mercenary:3:3] availab
 rom1 loaded seat 2 sleep SAV 4866 16ed93e52938af045acec3874e239595e2e48899c45399a781ef788cf9f04c69
 rom2 entry bank 512=0 769=0
 rom2 entry party [hero] available [2:2] queue []
-rom2 entry SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 entry SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 entry hires 1
 rom2 entry seat 0 word 1/0/1/false
 rom2 entry seat 1 word 3/30/22/false
@@ -373,7 +373,7 @@ rom2 entry seat 0 hire open bank 512=1 769=0
 rom2 entry seat 0 hire open party [hero] available [2:2] queue []
 rom2 entry seat 0 hire closed bank 512=1 769=0
 rom2 entry seat 0 hire closed party [hero] available [2:2] queue []
-rom2 entry seat 0 hire SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 entry seat 0 hire SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 entry seat 0 talk shown true enabled true caption true
 rom2 entry seat 0 talk result ""
 rom2 entry seat 0 talk dialogue "npc1about" npc 0 candidate 0 text "About hire.\r\n"
@@ -381,7 +381,7 @@ rom2 entry seat 0 talk open bank 512=0 769=0
 rom2 entry seat 0 talk open party [hero] available [2:2] queue []
 rom2 entry seat 0 talk closed bank 512=0 769=0
 rom2 entry seat 0 talk closed party [hero] available [2:2] queue []
-rom2 entry seat 0 talk SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 entry seat 0 talk SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 entry seat 0 exit shown true enabled true caption true
 rom2 entry seat 0 exit result ""
 rom2 entry seat 0 exit dialogue "" npc 0 candidate 0 text ""
@@ -389,7 +389,7 @@ rom2 entry seat 0 exit open bank 512=0 769=0
 rom2 entry seat 0 exit open party [hero] available [2:2] queue []
 rom2 entry seat 0 exit closed bank 512=0 769=0
 rom2 entry seat 0 exit closed party [hero] available [2:2] queue []
-rom2 entry seat 0 exit SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 entry seat 0 exit SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 entry seat 0 sleep shown true enabled true caption true
 rom2 entry seat 0 sleep result ""
 rom2 entry seat 0 sleep dialogue "" npc 0 candidate 0 text ""
@@ -397,14 +397,14 @@ rom2 entry seat 0 sleep open bank 512=0 769=0
 rom2 entry seat 0 sleep open party [hero] available [2:2] queue []
 rom2 entry seat 0 sleep closed bank 512=0 769=0
 rom2 entry seat 0 sleep closed party [hero] available [2:2] queue []
-rom2 entry seat 0 sleep SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 entry seat 0 sleep SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 entry seat 1 hire shown true enabled false caption false
 rom2 entry seat 1 hire dialogue "" npc 0 candidate 0 text ""
 rom2 entry seat 1 hire open bank 512=0 769=0
 rom2 entry seat 1 hire open party [hero] available [2:2] queue []
 rom2 entry seat 1 hire closed bank 512=0 769=0
 rom2 entry seat 1 hire closed party [hero] available [2:2] queue []
-rom2 entry seat 1 hire SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 entry seat 1 hire SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 entry seat 1 talk shown true enabled true caption false
 rom2 entry seat 1 talk result ""
 rom2 entry seat 1 talk dialogue "npc22talk30" npc 0 candidate 0 text "A quest.\r\n"
@@ -412,7 +412,7 @@ rom2 entry seat 1 talk open bank 512=0 769=0
 rom2 entry seat 1 talk open party [hero] available [2:2 1:30] queue []
 rom2 entry seat 1 talk closed bank 512=0 769=0
 rom2 entry seat 1 talk closed party [hero npc:22] available [2:2 1:30] queue []
-rom2 entry seat 1 talk SAV 12812 0304e63f0e9ea4b9a530993dee4b81756d6fb3bbf02e35bb4aa59e5883434655
+rom2 entry seat 1 talk SAV 12812 5d823e33ed9681d80ef8619d12d4f42dd3a7702e45a0a0b76ab8942f27f3d3bd
 rom2 entry seat 1 exit shown true enabled true caption false
 rom2 entry seat 1 exit result ""
 rom2 entry seat 1 exit dialogue "" npc 0 candidate 0 text ""
@@ -420,7 +420,7 @@ rom2 entry seat 1 exit open bank 512=0 769=0
 rom2 entry seat 1 exit open party [hero] available [2:2] queue []
 rom2 entry seat 1 exit closed bank 512=0 769=0
 rom2 entry seat 1 exit closed party [hero] available [2:2] queue []
-rom2 entry seat 1 exit SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 entry seat 1 exit SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 entry seat 1 sleep shown true enabled true caption false
 rom2 entry seat 1 sleep result ""
 rom2 entry seat 1 sleep dialogue "" npc 0 candidate 0 text ""
@@ -428,14 +428,14 @@ rom2 entry seat 1 sleep open bank 512=0 769=0
 rom2 entry seat 1 sleep open party [hero] available [2:2] queue []
 rom2 entry seat 1 sleep closed bank 512=0 769=0
 rom2 entry seat 1 sleep closed party [hero] available [2:2] queue []
-rom2 entry seat 1 sleep SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 entry seat 1 sleep SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 entry seat 2 hire shown true enabled false caption false
 rom2 entry seat 2 hire dialogue "" npc 0 candidate 0 text ""
 rom2 entry seat 2 hire open bank 512=0 769=0
 rom2 entry seat 2 hire open party [hero] available [2:2] queue []
 rom2 entry seat 2 hire closed bank 512=0 769=0
 rom2 entry seat 2 hire closed party [hero] available [2:2] queue []
-rom2 entry seat 2 hire SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 entry seat 2 hire SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 entry seat 2 talk shown true enabled true caption false
 rom2 entry seat 2 talk result ""
 rom2 entry seat 2 talk dialogue "npc2108talk31" npc 0 candidate 0 text "Another quest.\r\n"
@@ -443,7 +443,7 @@ rom2 entry seat 2 talk open bank 512=0 769=0
 rom2 entry seat 2 talk open party [hero] available [2:2 1:31] queue []
 rom2 entry seat 2 talk closed bank 512=0 769=0
 rom2 entry seat 2 talk closed party [hero] available [2:2 1:31] queue []
-rom2 entry seat 2 talk SAV 11741 af069e78799682a4553722fa6e4f09202f26139dc63519bdac44d5f34151330d
+rom2 entry seat 2 talk SAV 11741 b0dfce0862510d368692748c9ec30a9e7686c4328f5cacd5fa633179c9a0f063
 rom2 entry seat 2 exit shown true enabled true caption false
 rom2 entry seat 2 exit result ""
 rom2 entry seat 2 exit dialogue "" npc 0 candidate 0 text ""
@@ -451,7 +451,7 @@ rom2 entry seat 2 exit open bank 512=0 769=0
 rom2 entry seat 2 exit open party [hero] available [2:2] queue []
 rom2 entry seat 2 exit closed bank 512=0 769=0
 rom2 entry seat 2 exit closed party [hero] available [2:2] queue []
-rom2 entry seat 2 exit SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 entry seat 2 exit SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 entry seat 2 sleep shown true enabled true caption false
 rom2 entry seat 2 sleep result ""
 rom2 entry seat 2 sleep dialogue "" npc 0 candidate 0 text ""
@@ -459,14 +459,14 @@ rom2 entry seat 2 sleep open bank 512=0 769=0
 rom2 entry seat 2 sleep open party [hero] available [2:2] queue []
 rom2 entry seat 2 sleep closed bank 512=0 769=0
 rom2 entry seat 2 sleep closed party [hero] available [2:2] queue []
-rom2 entry seat 2 sleep SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 entry seat 2 sleep SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 entry seat 3 hire shown true enabled false caption false
 rom2 entry seat 3 hire dialogue "" npc 0 candidate 0 text ""
 rom2 entry seat 3 hire open bank 512=0 769=0
 rom2 entry seat 3 hire open party [hero] available [2:2] queue []
 rom2 entry seat 3 hire closed bank 512=0 769=0
 rom2 entry seat 3 hire closed party [hero] available [2:2] queue []
-rom2 entry seat 3 hire SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 entry seat 3 hire SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 entry seat 3 talk shown true enabled true caption false
 rom2 entry seat 3 talk result ""
 rom2 entry seat 3 talk dialogue "npc2110talk39" npc 0 candidate 0 text "Words.\r\n"
@@ -474,7 +474,7 @@ rom2 entry seat 3 talk open bank 512=0 769=0
 rom2 entry seat 3 talk open party [hero] available [2:2] queue []
 rom2 entry seat 3 talk closed bank 512=0 769=0
 rom2 entry seat 3 talk closed party [hero] available [2:2] queue []
-rom2 entry seat 3 talk SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 entry seat 3 talk SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 entry seat 3 exit shown true enabled true caption false
 rom2 entry seat 3 exit result ""
 rom2 entry seat 3 exit dialogue "" npc 0 candidate 0 text ""
@@ -482,7 +482,7 @@ rom2 entry seat 3 exit open bank 512=0 769=0
 rom2 entry seat 3 exit open party [hero] available [2:2] queue []
 rom2 entry seat 3 exit closed bank 512=0 769=0
 rom2 entry seat 3 exit closed party [hero] available [2:2] queue []
-rom2 entry seat 3 exit SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 entry seat 3 exit SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 entry seat 3 sleep shown true enabled true caption false
 rom2 entry seat 3 sleep result ""
 rom2 entry seat 3 sleep dialogue "" npc 0 candidate 0 text ""
@@ -490,10 +490,10 @@ rom2 entry seat 3 sleep open bank 512=0 769=0
 rom2 entry seat 3 sleep open party [hero] available [2:2] queue []
 rom2 entry seat 3 sleep closed bank 512=0 769=0
 rom2 entry seat 3 sleep closed party [hero] available [2:2] queue []
-rom2 entry seat 3 sleep SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 entry seat 3 sleep SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 talk bank 512=0 769=0
 rom2 talk party [hero npc:22] available [2:2 1:30] queue []
-rom2 talk SAV 12812 0304e63f0e9ea4b9a530993dee4b81756d6fb3bbf02e35bb4aa59e5883434655
+rom2 talk SAV 12812 5d823e33ed9681d80ef8619d12d4f42dd3a7702e45a0a0b76ab8942f27f3d3bd
 rom2 talk hires 1
 rom2 talk seat 0 word 1/0/1/false
 rom2 talk seat 1 word 3/30/22/false
@@ -506,7 +506,7 @@ rom2 talk seat 0 hire open bank 512=1 769=0
 rom2 talk seat 0 hire open party [hero npc:22] available [2:2 1:30] queue []
 rom2 talk seat 0 hire closed bank 512=1 769=0
 rom2 talk seat 0 hire closed party [hero npc:22] available [2:2 1:30] queue []
-rom2 talk seat 0 hire SAV 12812 2d83e0ea4394a14d25e6592b8e03af9984effd85c332e983ef57df55676f0363
+rom2 talk seat 0 hire SAV 12812 f27524d1a3a8ed69879e9e1bd8bbdbb35a4d0f2c359c85e99ff6ff93e5e90ae3
 rom2 talk seat 0 talk shown true enabled true caption true
 rom2 talk seat 0 talk result ""
 rom2 talk seat 0 talk dialogue "npc1about" npc 0 candidate 0 text "About hire.\r\n"
@@ -514,7 +514,7 @@ rom2 talk seat 0 talk open bank 512=0 769=0
 rom2 talk seat 0 talk open party [hero npc:22] available [2:2 1:30] queue []
 rom2 talk seat 0 talk closed bank 512=0 769=0
 rom2 talk seat 0 talk closed party [hero npc:22] available [2:2 1:30] queue []
-rom2 talk seat 0 talk SAV 12812 0304e63f0e9ea4b9a530993dee4b81756d6fb3bbf02e35bb4aa59e5883434655
+rom2 talk seat 0 talk SAV 12812 5d823e33ed9681d80ef8619d12d4f42dd3a7702e45a0a0b76ab8942f27f3d3bd
 rom2 talk seat 0 exit shown true enabled true caption true
 rom2 talk seat 0 exit result ""
 rom2 talk seat 0 exit dialogue "" npc 0 candidate 0 text "A quest.\r\n"
@@ -522,7 +522,7 @@ rom2 talk seat 0 exit open bank 512=0 769=0
 rom2 talk seat 0 exit open party [hero npc:22] available [2:2 1:30] queue []
 rom2 talk seat 0 exit closed bank 512=0 769=0
 rom2 talk seat 0 exit closed party [hero npc:22] available [2:2 1:30] queue []
-rom2 talk seat 0 exit SAV 12812 0304e63f0e9ea4b9a530993dee4b81756d6fb3bbf02e35bb4aa59e5883434655
+rom2 talk seat 0 exit SAV 12812 5d823e33ed9681d80ef8619d12d4f42dd3a7702e45a0a0b76ab8942f27f3d3bd
 rom2 talk seat 0 sleep shown true enabled true caption true
 rom2 talk seat 0 sleep result ""
 rom2 talk seat 0 sleep dialogue "" npc 0 candidate 0 text "A quest.\r\n"
@@ -530,14 +530,14 @@ rom2 talk seat 0 sleep open bank 512=0 769=0
 rom2 talk seat 0 sleep open party [hero npc:22] available [2:2 1:30] queue []
 rom2 talk seat 0 sleep closed bank 512=0 769=0
 rom2 talk seat 0 sleep closed party [hero npc:22] available [2:2 1:30] queue []
-rom2 talk seat 0 sleep SAV 12812 0304e63f0e9ea4b9a530993dee4b81756d6fb3bbf02e35bb4aa59e5883434655
+rom2 talk seat 0 sleep SAV 12812 5d823e33ed9681d80ef8619d12d4f42dd3a7702e45a0a0b76ab8942f27f3d3bd
 rom2 talk seat 1 hire shown true enabled false caption false
 rom2 talk seat 1 hire dialogue "" npc 0 candidate 0 text "A quest.\r\n"
 rom2 talk seat 1 hire open bank 512=0 769=0
 rom2 talk seat 1 hire open party [hero npc:22] available [2:2 1:30] queue []
 rom2 talk seat 1 hire closed bank 512=0 769=0
 rom2 talk seat 1 hire closed party [hero npc:22] available [2:2 1:30] queue []
-rom2 talk seat 1 hire SAV 12812 0304e63f0e9ea4b9a530993dee4b81756d6fb3bbf02e35bb4aa59e5883434655
+rom2 talk seat 1 hire SAV 12812 5d823e33ed9681d80ef8619d12d4f42dd3a7702e45a0a0b76ab8942f27f3d3bd
 rom2 talk seat 1 talk shown true enabled true caption false
 rom2 talk seat 1 talk result ""
 rom2 talk seat 1 talk dialogue "npc22talk30" npc 0 candidate 0 text "A quest.\r\n"
@@ -545,7 +545,7 @@ rom2 talk seat 1 talk open bank 512=0 769=0
 rom2 talk seat 1 talk open party [hero npc:22] available [2:2 1:30] queue []
 rom2 talk seat 1 talk closed bank 512=0 769=0
 rom2 talk seat 1 talk closed party [hero npc:22] available [2:2 1:30] queue []
-rom2 talk seat 1 talk SAV 12812 0304e63f0e9ea4b9a530993dee4b81756d6fb3bbf02e35bb4aa59e5883434655
+rom2 talk seat 1 talk SAV 12812 5d823e33ed9681d80ef8619d12d4f42dd3a7702e45a0a0b76ab8942f27f3d3bd
 rom2 talk seat 1 exit shown true enabled true caption false
 rom2 talk seat 1 exit result ""
 rom2 talk seat 1 exit dialogue "" npc 0 candidate 0 text "A quest.\r\n"
@@ -553,7 +553,7 @@ rom2 talk seat 1 exit open bank 512=0 769=0
 rom2 talk seat 1 exit open party [hero npc:22] available [2:2 1:30] queue []
 rom2 talk seat 1 exit closed bank 512=0 769=0
 rom2 talk seat 1 exit closed party [hero npc:22] available [2:2 1:30] queue []
-rom2 talk seat 1 exit SAV 12812 0304e63f0e9ea4b9a530993dee4b81756d6fb3bbf02e35bb4aa59e5883434655
+rom2 talk seat 1 exit SAV 12812 5d823e33ed9681d80ef8619d12d4f42dd3a7702e45a0a0b76ab8942f27f3d3bd
 rom2 talk seat 1 sleep shown true enabled true caption false
 rom2 talk seat 1 sleep result ""
 rom2 talk seat 1 sleep dialogue "" npc 0 candidate 0 text "A quest.\r\n"
@@ -561,14 +561,14 @@ rom2 talk seat 1 sleep open bank 512=0 769=0
 rom2 talk seat 1 sleep open party [hero npc:22] available [2:2 1:30] queue []
 rom2 talk seat 1 sleep closed bank 512=0 769=0
 rom2 talk seat 1 sleep closed party [hero npc:22] available [2:2 1:30] queue []
-rom2 talk seat 1 sleep SAV 12812 0304e63f0e9ea4b9a530993dee4b81756d6fb3bbf02e35bb4aa59e5883434655
+rom2 talk seat 1 sleep SAV 12812 5d823e33ed9681d80ef8619d12d4f42dd3a7702e45a0a0b76ab8942f27f3d3bd
 rom2 talk seat 2 hire shown true enabled false caption false
 rom2 talk seat 2 hire dialogue "" npc 0 candidate 0 text "A quest.\r\n"
 rom2 talk seat 2 hire open bank 512=0 769=0
 rom2 talk seat 2 hire open party [hero npc:22] available [2:2 1:30] queue []
 rom2 talk seat 2 hire closed bank 512=0 769=0
 rom2 talk seat 2 hire closed party [hero npc:22] available [2:2 1:30] queue []
-rom2 talk seat 2 hire SAV 12812 0304e63f0e9ea4b9a530993dee4b81756d6fb3bbf02e35bb4aa59e5883434655
+rom2 talk seat 2 hire SAV 12812 5d823e33ed9681d80ef8619d12d4f42dd3a7702e45a0a0b76ab8942f27f3d3bd
 rom2 talk seat 2 talk shown true enabled true caption false
 rom2 talk seat 2 talk result ""
 rom2 talk seat 2 talk dialogue "npc2108talk31" npc 0 candidate 0 text "Another quest.\r\n"
@@ -576,7 +576,7 @@ rom2 talk seat 2 talk open bank 512=0 769=0
 rom2 talk seat 2 talk open party [hero npc:22] available [2:2 1:30 1:31] queue []
 rom2 talk seat 2 talk closed bank 512=0 769=0
 rom2 talk seat 2 talk closed party [hero npc:22] available [2:2 1:30 1:31] queue []
-rom2 talk seat 2 talk SAV 12852 b8b65f117bcee50a2b5044004f659ae3e688d812ce262f30fbf780080485db7a
+rom2 talk seat 2 talk SAV 12852 a5535f1d8497a40cd04ed9862e45c5e8b769b018863486b85d8390f0ce81fb15
 rom2 talk seat 2 exit shown true enabled true caption false
 rom2 talk seat 2 exit result ""
 rom2 talk seat 2 exit dialogue "" npc 0 candidate 0 text "A quest.\r\n"
@@ -584,7 +584,7 @@ rom2 talk seat 2 exit open bank 512=0 769=0
 rom2 talk seat 2 exit open party [hero npc:22] available [2:2 1:30] queue []
 rom2 talk seat 2 exit closed bank 512=0 769=0
 rom2 talk seat 2 exit closed party [hero npc:22] available [2:2 1:30] queue []
-rom2 talk seat 2 exit SAV 12812 0304e63f0e9ea4b9a530993dee4b81756d6fb3bbf02e35bb4aa59e5883434655
+rom2 talk seat 2 exit SAV 12812 5d823e33ed9681d80ef8619d12d4f42dd3a7702e45a0a0b76ab8942f27f3d3bd
 rom2 talk seat 2 sleep shown true enabled true caption false
 rom2 talk seat 2 sleep result ""
 rom2 talk seat 2 sleep dialogue "" npc 0 candidate 0 text "A quest.\r\n"
@@ -592,14 +592,14 @@ rom2 talk seat 2 sleep open bank 512=0 769=0
 rom2 talk seat 2 sleep open party [hero npc:22] available [2:2 1:30] queue []
 rom2 talk seat 2 sleep closed bank 512=0 769=0
 rom2 talk seat 2 sleep closed party [hero npc:22] available [2:2 1:30] queue []
-rom2 talk seat 2 sleep SAV 12812 0304e63f0e9ea4b9a530993dee4b81756d6fb3bbf02e35bb4aa59e5883434655
+rom2 talk seat 2 sleep SAV 12812 5d823e33ed9681d80ef8619d12d4f42dd3a7702e45a0a0b76ab8942f27f3d3bd
 rom2 talk seat 3 hire shown true enabled false caption false
 rom2 talk seat 3 hire dialogue "" npc 0 candidate 0 text "A quest.\r\n"
 rom2 talk seat 3 hire open bank 512=0 769=0
 rom2 talk seat 3 hire open party [hero npc:22] available [2:2 1:30] queue []
 rom2 talk seat 3 hire closed bank 512=0 769=0
 rom2 talk seat 3 hire closed party [hero npc:22] available [2:2 1:30] queue []
-rom2 talk seat 3 hire SAV 12812 0304e63f0e9ea4b9a530993dee4b81756d6fb3bbf02e35bb4aa59e5883434655
+rom2 talk seat 3 hire SAV 12812 5d823e33ed9681d80ef8619d12d4f42dd3a7702e45a0a0b76ab8942f27f3d3bd
 rom2 talk seat 3 talk shown true enabled true caption false
 rom2 talk seat 3 talk result ""
 rom2 talk seat 3 talk dialogue "npc2110talk39" npc 0 candidate 0 text "Words.\r\n"
@@ -607,7 +607,7 @@ rom2 talk seat 3 talk open bank 512=0 769=0
 rom2 talk seat 3 talk open party [hero npc:22] available [2:2 1:30] queue []
 rom2 talk seat 3 talk closed bank 512=0 769=0
 rom2 talk seat 3 talk closed party [hero npc:22] available [2:2 1:30] queue []
-rom2 talk seat 3 talk SAV 12812 0304e63f0e9ea4b9a530993dee4b81756d6fb3bbf02e35bb4aa59e5883434655
+rom2 talk seat 3 talk SAV 12812 5d823e33ed9681d80ef8619d12d4f42dd3a7702e45a0a0b76ab8942f27f3d3bd
 rom2 talk seat 3 exit shown true enabled true caption false
 rom2 talk seat 3 exit result ""
 rom2 talk seat 3 exit dialogue "" npc 0 candidate 0 text "A quest.\r\n"
@@ -615,7 +615,7 @@ rom2 talk seat 3 exit open bank 512=0 769=0
 rom2 talk seat 3 exit open party [hero npc:22] available [2:2 1:30] queue []
 rom2 talk seat 3 exit closed bank 512=0 769=0
 rom2 talk seat 3 exit closed party [hero npc:22] available [2:2 1:30] queue []
-rom2 talk seat 3 exit SAV 12812 0304e63f0e9ea4b9a530993dee4b81756d6fb3bbf02e35bb4aa59e5883434655
+rom2 talk seat 3 exit SAV 12812 5d823e33ed9681d80ef8619d12d4f42dd3a7702e45a0a0b76ab8942f27f3d3bd
 rom2 talk seat 3 sleep shown true enabled true caption false
 rom2 talk seat 3 sleep result ""
 rom2 talk seat 3 sleep dialogue "" npc 0 candidate 0 text "A quest.\r\n"
@@ -623,10 +623,10 @@ rom2 talk seat 3 sleep open bank 512=0 769=0
 rom2 talk seat 3 sleep open party [hero npc:22] available [2:2 1:30] queue []
 rom2 talk seat 3 sleep closed bank 512=0 769=0
 rom2 talk seat 3 sleep closed party [hero npc:22] available [2:2 1:30] queue []
-rom2 talk seat 3 sleep SAV 12812 0304e63f0e9ea4b9a530993dee4b81756d6fb3bbf02e35bb4aa59e5883434655
+rom2 talk seat 3 sleep SAV 12812 5d823e33ed9681d80ef8619d12d4f42dd3a7702e45a0a0b76ab8942f27f3d3bd
 rom2 hired bank 512=1 769=0
 rom2 hired party [hero] available [2:2] queue []
-rom2 hired SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 hired SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 hired hires 1
 rom2 hired seat 0 word 1/0/1/false
 rom2 hired seat 1 word 3/30/22/false
@@ -639,7 +639,7 @@ rom2 hired seat 0 hire open bank 512=0 769=0
 rom2 hired seat 0 hire open party [hero] available [2:2] queue []
 rom2 hired seat 0 hire closed bank 512=0 769=0
 rom2 hired seat 0 hire closed party [hero] available [2:2] queue []
-rom2 hired seat 0 hire SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 hired seat 0 hire SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 hired seat 0 talk shown true enabled true caption true
 rom2 hired seat 0 talk result ""
 rom2 hired seat 0 talk dialogue "npc1about" npc 0 candidate 0 text "About hire.\r\n"
@@ -647,7 +647,7 @@ rom2 hired seat 0 talk open bank 512=1 769=0
 rom2 hired seat 0 talk open party [hero] available [2:2] queue []
 rom2 hired seat 0 talk closed bank 512=1 769=0
 rom2 hired seat 0 talk closed party [hero] available [2:2] queue []
-rom2 hired seat 0 talk SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 hired seat 0 talk SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 hired seat 0 exit shown true enabled true caption true
 rom2 hired seat 0 exit result ""
 rom2 hired seat 0 exit dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
@@ -655,7 +655,7 @@ rom2 hired seat 0 exit open bank 512=1 769=0
 rom2 hired seat 0 exit open party [hero] available [2:2] queue []
 rom2 hired seat 0 exit closed bank 512=1 769=0
 rom2 hired seat 0 exit closed party [hero] available [2:2] queue []
-rom2 hired seat 0 exit SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 hired seat 0 exit SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 hired seat 0 sleep shown true enabled true caption true
 rom2 hired seat 0 sleep result ""
 rom2 hired seat 0 sleep dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
@@ -663,14 +663,14 @@ rom2 hired seat 0 sleep open bank 512=1 769=0
 rom2 hired seat 0 sleep open party [hero] available [2:2] queue []
 rom2 hired seat 0 sleep closed bank 512=1 769=0
 rom2 hired seat 0 sleep closed party [hero] available [2:2] queue []
-rom2 hired seat 0 sleep SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 hired seat 0 sleep SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 hired seat 1 hire shown true enabled false caption false
 rom2 hired seat 1 hire dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
 rom2 hired seat 1 hire open bank 512=1 769=0
 rom2 hired seat 1 hire open party [hero] available [2:2] queue []
 rom2 hired seat 1 hire closed bank 512=1 769=0
 rom2 hired seat 1 hire closed party [hero] available [2:2] queue []
-rom2 hired seat 1 hire SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 hired seat 1 hire SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 hired seat 1 talk shown true enabled true caption false
 rom2 hired seat 1 talk result ""
 rom2 hired seat 1 talk dialogue "npc22talk30" npc 0 candidate 0 text "A quest.\r\n"
@@ -678,7 +678,7 @@ rom2 hired seat 1 talk open bank 512=1 769=0
 rom2 hired seat 1 talk open party [hero] available [2:2 1:30] queue []
 rom2 hired seat 1 talk closed bank 512=1 769=0
 rom2 hired seat 1 talk closed party [hero npc:22] available [2:2 1:30] queue []
-rom2 hired seat 1 talk SAV 12812 2d83e0ea4394a14d25e6592b8e03af9984effd85c332e983ef57df55676f0363
+rom2 hired seat 1 talk SAV 12812 f27524d1a3a8ed69879e9e1bd8bbdbb35a4d0f2c359c85e99ff6ff93e5e90ae3
 rom2 hired seat 1 exit shown true enabled true caption false
 rom2 hired seat 1 exit result ""
 rom2 hired seat 1 exit dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
@@ -686,7 +686,7 @@ rom2 hired seat 1 exit open bank 512=1 769=0
 rom2 hired seat 1 exit open party [hero] available [2:2] queue []
 rom2 hired seat 1 exit closed bank 512=1 769=0
 rom2 hired seat 1 exit closed party [hero] available [2:2] queue []
-rom2 hired seat 1 exit SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 hired seat 1 exit SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 hired seat 1 sleep shown true enabled true caption false
 rom2 hired seat 1 sleep result ""
 rom2 hired seat 1 sleep dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
@@ -694,14 +694,14 @@ rom2 hired seat 1 sleep open bank 512=1 769=0
 rom2 hired seat 1 sleep open party [hero] available [2:2] queue []
 rom2 hired seat 1 sleep closed bank 512=1 769=0
 rom2 hired seat 1 sleep closed party [hero] available [2:2] queue []
-rom2 hired seat 1 sleep SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 hired seat 1 sleep SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 hired seat 2 hire shown true enabled false caption false
 rom2 hired seat 2 hire dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
 rom2 hired seat 2 hire open bank 512=1 769=0
 rom2 hired seat 2 hire open party [hero] available [2:2] queue []
 rom2 hired seat 2 hire closed bank 512=1 769=0
 rom2 hired seat 2 hire closed party [hero] available [2:2] queue []
-rom2 hired seat 2 hire SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 hired seat 2 hire SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 hired seat 2 talk shown true enabled true caption false
 rom2 hired seat 2 talk result ""
 rom2 hired seat 2 talk dialogue "npc2108talk31" npc 0 candidate 0 text "Another quest.\r\n"
@@ -709,7 +709,7 @@ rom2 hired seat 2 talk open bank 512=1 769=0
 rom2 hired seat 2 talk open party [hero] available [2:2 1:31] queue []
 rom2 hired seat 2 talk closed bank 512=1 769=0
 rom2 hired seat 2 talk closed party [hero] available [2:2 1:31] queue []
-rom2 hired seat 2 talk SAV 11741 2956660a8a333a91c53cb96d3842015524046e68e2cba37ea04dbbadaf7eab30
+rom2 hired seat 2 talk SAV 11741 389f85426e3c9307b157aedd61eb4e3f72788e4feaca9edb184dd1057ef40d36
 rom2 hired seat 2 exit shown true enabled true caption false
 rom2 hired seat 2 exit result ""
 rom2 hired seat 2 exit dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
@@ -717,7 +717,7 @@ rom2 hired seat 2 exit open bank 512=1 769=0
 rom2 hired seat 2 exit open party [hero] available [2:2] queue []
 rom2 hired seat 2 exit closed bank 512=1 769=0
 rom2 hired seat 2 exit closed party [hero] available [2:2] queue []
-rom2 hired seat 2 exit SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 hired seat 2 exit SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 hired seat 2 sleep shown true enabled true caption false
 rom2 hired seat 2 sleep result ""
 rom2 hired seat 2 sleep dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
@@ -725,14 +725,14 @@ rom2 hired seat 2 sleep open bank 512=1 769=0
 rom2 hired seat 2 sleep open party [hero] available [2:2] queue []
 rom2 hired seat 2 sleep closed bank 512=1 769=0
 rom2 hired seat 2 sleep closed party [hero] available [2:2] queue []
-rom2 hired seat 2 sleep SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 hired seat 2 sleep SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 hired seat 3 hire shown true enabled false caption false
 rom2 hired seat 3 hire dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
 rom2 hired seat 3 hire open bank 512=1 769=0
 rom2 hired seat 3 hire open party [hero] available [2:2] queue []
 rom2 hired seat 3 hire closed bank 512=1 769=0
 rom2 hired seat 3 hire closed party [hero] available [2:2] queue []
-rom2 hired seat 3 hire SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 hired seat 3 hire SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 hired seat 3 talk shown true enabled true caption false
 rom2 hired seat 3 talk result ""
 rom2 hired seat 3 talk dialogue "npc2110talk39" npc 0 candidate 0 text "Words.\r\n"
@@ -740,7 +740,7 @@ rom2 hired seat 3 talk open bank 512=1 769=0
 rom2 hired seat 3 talk open party [hero] available [2:2] queue []
 rom2 hired seat 3 talk closed bank 512=1 769=0
 rom2 hired seat 3 talk closed party [hero] available [2:2] queue []
-rom2 hired seat 3 talk SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 hired seat 3 talk SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 hired seat 3 exit shown true enabled true caption false
 rom2 hired seat 3 exit result ""
 rom2 hired seat 3 exit dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
@@ -748,7 +748,7 @@ rom2 hired seat 3 exit open bank 512=1 769=0
 rom2 hired seat 3 exit open party [hero] available [2:2] queue []
 rom2 hired seat 3 exit closed bank 512=1 769=0
 rom2 hired seat 3 exit closed party [hero] available [2:2] queue []
-rom2 hired seat 3 exit SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 hired seat 3 exit SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 hired seat 3 sleep shown true enabled true caption false
 rom2 hired seat 3 sleep result ""
 rom2 hired seat 3 sleep dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
@@ -756,10 +756,10 @@ rom2 hired seat 3 sleep open bank 512=1 769=0
 rom2 hired seat 3 sleep open party [hero] available [2:2] queue []
 rom2 hired seat 3 sleep closed bank 512=1 769=0
 rom2 hired seat 3 sleep closed party [hero] available [2:2] queue []
-rom2 hired seat 3 sleep SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 hired seat 3 sleep SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 dismissed bank 512=0 769=0
 rom2 dismissed party [hero] available [2:2] queue []
-rom2 dismissed SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 dismissed SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 dismissed hires 1
 rom2 dismissed seat 0 word 1/0/1/false
 rom2 dismissed seat 1 word 3/30/22/false
@@ -772,7 +772,7 @@ rom2 dismissed seat 0 hire open bank 512=1 769=0
 rom2 dismissed seat 0 hire open party [hero] available [2:2] queue []
 rom2 dismissed seat 0 hire closed bank 512=1 769=0
 rom2 dismissed seat 0 hire closed party [hero] available [2:2] queue []
-rom2 dismissed seat 0 hire SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 dismissed seat 0 hire SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 dismissed seat 0 talk shown true enabled true caption true
 rom2 dismissed seat 0 talk result ""
 rom2 dismissed seat 0 talk dialogue "npc1about" npc 0 candidate 0 text "About hire.\r\n"
@@ -780,7 +780,7 @@ rom2 dismissed seat 0 talk open bank 512=0 769=0
 rom2 dismissed seat 0 talk open party [hero] available [2:2] queue []
 rom2 dismissed seat 0 talk closed bank 512=0 769=0
 rom2 dismissed seat 0 talk closed party [hero] available [2:2] queue []
-rom2 dismissed seat 0 talk SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 dismissed seat 0 talk SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 dismissed seat 0 exit shown true enabled true caption true
 rom2 dismissed seat 0 exit result ""
 rom2 dismissed seat 0 exit dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
@@ -788,7 +788,7 @@ rom2 dismissed seat 0 exit open bank 512=0 769=0
 rom2 dismissed seat 0 exit open party [hero] available [2:2] queue []
 rom2 dismissed seat 0 exit closed bank 512=0 769=0
 rom2 dismissed seat 0 exit closed party [hero] available [2:2] queue []
-rom2 dismissed seat 0 exit SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 dismissed seat 0 exit SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 dismissed seat 0 sleep shown true enabled true caption true
 rom2 dismissed seat 0 sleep result ""
 rom2 dismissed seat 0 sleep dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
@@ -796,14 +796,14 @@ rom2 dismissed seat 0 sleep open bank 512=0 769=0
 rom2 dismissed seat 0 sleep open party [hero] available [2:2] queue []
 rom2 dismissed seat 0 sleep closed bank 512=0 769=0
 rom2 dismissed seat 0 sleep closed party [hero] available [2:2] queue []
-rom2 dismissed seat 0 sleep SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 dismissed seat 0 sleep SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 dismissed seat 1 hire shown true enabled false caption false
 rom2 dismissed seat 1 hire dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
 rom2 dismissed seat 1 hire open bank 512=0 769=0
 rom2 dismissed seat 1 hire open party [hero] available [2:2] queue []
 rom2 dismissed seat 1 hire closed bank 512=0 769=0
 rom2 dismissed seat 1 hire closed party [hero] available [2:2] queue []
-rom2 dismissed seat 1 hire SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 dismissed seat 1 hire SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 dismissed seat 1 talk shown true enabled true caption false
 rom2 dismissed seat 1 talk result ""
 rom2 dismissed seat 1 talk dialogue "npc22talk30" npc 0 candidate 0 text "A quest.\r\n"
@@ -811,7 +811,7 @@ rom2 dismissed seat 1 talk open bank 512=0 769=0
 rom2 dismissed seat 1 talk open party [hero] available [2:2 1:30] queue []
 rom2 dismissed seat 1 talk closed bank 512=0 769=0
 rom2 dismissed seat 1 talk closed party [hero npc:22] available [2:2 1:30] queue []
-rom2 dismissed seat 1 talk SAV 12812 0304e63f0e9ea4b9a530993dee4b81756d6fb3bbf02e35bb4aa59e5883434655
+rom2 dismissed seat 1 talk SAV 12812 5d823e33ed9681d80ef8619d12d4f42dd3a7702e45a0a0b76ab8942f27f3d3bd
 rom2 dismissed seat 1 exit shown true enabled true caption false
 rom2 dismissed seat 1 exit result ""
 rom2 dismissed seat 1 exit dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
@@ -819,7 +819,7 @@ rom2 dismissed seat 1 exit open bank 512=0 769=0
 rom2 dismissed seat 1 exit open party [hero] available [2:2] queue []
 rom2 dismissed seat 1 exit closed bank 512=0 769=0
 rom2 dismissed seat 1 exit closed party [hero] available [2:2] queue []
-rom2 dismissed seat 1 exit SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 dismissed seat 1 exit SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 dismissed seat 1 sleep shown true enabled true caption false
 rom2 dismissed seat 1 sleep result ""
 rom2 dismissed seat 1 sleep dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
@@ -827,14 +827,14 @@ rom2 dismissed seat 1 sleep open bank 512=0 769=0
 rom2 dismissed seat 1 sleep open party [hero] available [2:2] queue []
 rom2 dismissed seat 1 sleep closed bank 512=0 769=0
 rom2 dismissed seat 1 sleep closed party [hero] available [2:2] queue []
-rom2 dismissed seat 1 sleep SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 dismissed seat 1 sleep SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 dismissed seat 2 hire shown true enabled false caption false
 rom2 dismissed seat 2 hire dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
 rom2 dismissed seat 2 hire open bank 512=0 769=0
 rom2 dismissed seat 2 hire open party [hero] available [2:2] queue []
 rom2 dismissed seat 2 hire closed bank 512=0 769=0
 rom2 dismissed seat 2 hire closed party [hero] available [2:2] queue []
-rom2 dismissed seat 2 hire SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 dismissed seat 2 hire SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 dismissed seat 2 talk shown true enabled true caption false
 rom2 dismissed seat 2 talk result ""
 rom2 dismissed seat 2 talk dialogue "npc2108talk31" npc 0 candidate 0 text "Another quest.\r\n"
@@ -842,7 +842,7 @@ rom2 dismissed seat 2 talk open bank 512=0 769=0
 rom2 dismissed seat 2 talk open party [hero] available [2:2 1:31] queue []
 rom2 dismissed seat 2 talk closed bank 512=0 769=0
 rom2 dismissed seat 2 talk closed party [hero] available [2:2 1:31] queue []
-rom2 dismissed seat 2 talk SAV 11741 af069e78799682a4553722fa6e4f09202f26139dc63519bdac44d5f34151330d
+rom2 dismissed seat 2 talk SAV 11741 b0dfce0862510d368692748c9ec30a9e7686c4328f5cacd5fa633179c9a0f063
 rom2 dismissed seat 2 exit shown true enabled true caption false
 rom2 dismissed seat 2 exit result ""
 rom2 dismissed seat 2 exit dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
@@ -850,7 +850,7 @@ rom2 dismissed seat 2 exit open bank 512=0 769=0
 rom2 dismissed seat 2 exit open party [hero] available [2:2] queue []
 rom2 dismissed seat 2 exit closed bank 512=0 769=0
 rom2 dismissed seat 2 exit closed party [hero] available [2:2] queue []
-rom2 dismissed seat 2 exit SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 dismissed seat 2 exit SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 dismissed seat 2 sleep shown true enabled true caption false
 rom2 dismissed seat 2 sleep result ""
 rom2 dismissed seat 2 sleep dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
@@ -858,14 +858,14 @@ rom2 dismissed seat 2 sleep open bank 512=0 769=0
 rom2 dismissed seat 2 sleep open party [hero] available [2:2] queue []
 rom2 dismissed seat 2 sleep closed bank 512=0 769=0
 rom2 dismissed seat 2 sleep closed party [hero] available [2:2] queue []
-rom2 dismissed seat 2 sleep SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 dismissed seat 2 sleep SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 dismissed seat 3 hire shown true enabled false caption false
 rom2 dismissed seat 3 hire dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
 rom2 dismissed seat 3 hire open bank 512=0 769=0
 rom2 dismissed seat 3 hire open party [hero] available [2:2] queue []
 rom2 dismissed seat 3 hire closed bank 512=0 769=0
 rom2 dismissed seat 3 hire closed party [hero] available [2:2] queue []
-rom2 dismissed seat 3 hire SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 dismissed seat 3 hire SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 dismissed seat 3 talk shown true enabled true caption false
 rom2 dismissed seat 3 talk result ""
 rom2 dismissed seat 3 talk dialogue "npc2110talk39" npc 0 candidate 0 text "Words.\r\n"
@@ -873,7 +873,7 @@ rom2 dismissed seat 3 talk open bank 512=0 769=0
 rom2 dismissed seat 3 talk open party [hero] available [2:2] queue []
 rom2 dismissed seat 3 talk closed bank 512=0 769=0
 rom2 dismissed seat 3 talk closed party [hero] available [2:2] queue []
-rom2 dismissed seat 3 talk SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 dismissed seat 3 talk SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 dismissed seat 3 exit shown true enabled true caption false
 rom2 dismissed seat 3 exit result ""
 rom2 dismissed seat 3 exit dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
@@ -881,7 +881,7 @@ rom2 dismissed seat 3 exit open bank 512=0 769=0
 rom2 dismissed seat 3 exit open party [hero] available [2:2] queue []
 rom2 dismissed seat 3 exit closed bank 512=0 769=0
 rom2 dismissed seat 3 exit closed party [hero] available [2:2] queue []
-rom2 dismissed seat 3 exit SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 dismissed seat 3 exit SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 dismissed seat 3 sleep shown true enabled true caption false
 rom2 dismissed seat 3 sleep result ""
 rom2 dismissed seat 3 sleep dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
@@ -889,10 +889,10 @@ rom2 dismissed seat 3 sleep open bank 512=0 769=0
 rom2 dismissed seat 3 sleep open party [hero] available [2:2] queue []
 rom2 dismissed seat 3 sleep closed bank 512=0 769=0
 rom2 dismissed seat 3 sleep closed party [hero] available [2:2] queue []
-rom2 dismissed seat 3 sleep SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 dismissed seat 3 sleep SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 loaded bank 512=1 769=0
 rom2 loaded party [hero] available [2:2] queue []
-rom2 loaded SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 loaded SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 loaded hires 1
 rom2 loaded seat 0 word 1/0/1/true
 rom2 loaded seat 1 word 3/30/22/false
@@ -905,7 +905,7 @@ rom2 loaded seat 0 hire open bank 512=0 769=0
 rom2 loaded seat 0 hire open party [hero] available [2:2] queue []
 rom2 loaded seat 0 hire closed bank 512=0 769=0
 rom2 loaded seat 0 hire closed party [hero] available [2:2] queue []
-rom2 loaded seat 0 hire SAV 11697 0f5683566efcc43a2230e15e5f0a45ff7374da46dfec718991f9191d19d08bdf
+rom2 loaded seat 0 hire SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d
 rom2 loaded seat 0 talk shown true enabled true caption true
 rom2 loaded seat 0 talk result ""
 rom2 loaded seat 0 talk dialogue "npc1about" npc 0 candidate 0 text "About hire.\r\n"
@@ -913,7 +913,7 @@ rom2 loaded seat 0 talk open bank 512=1 769=0
 rom2 loaded seat 0 talk open party [hero] available [2:2] queue []
 rom2 loaded seat 0 talk closed bank 512=1 769=0
 rom2 loaded seat 0 talk closed party [hero] available [2:2] queue []
-rom2 loaded seat 0 talk SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 loaded seat 0 talk SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 loaded seat 0 exit shown true enabled true caption true
 rom2 loaded seat 0 exit result ""
 rom2 loaded seat 0 exit dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
@@ -921,7 +921,7 @@ rom2 loaded seat 0 exit open bank 512=1 769=0
 rom2 loaded seat 0 exit open party [hero] available [2:2] queue []
 rom2 loaded seat 0 exit closed bank 512=1 769=0
 rom2 loaded seat 0 exit closed party [hero] available [2:2] queue []
-rom2 loaded seat 0 exit SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 loaded seat 0 exit SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 loaded seat 0 sleep shown true enabled true caption true
 rom2 loaded seat 0 sleep result ""
 rom2 loaded seat 0 sleep dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
@@ -929,14 +929,14 @@ rom2 loaded seat 0 sleep open bank 512=1 769=0
 rom2 loaded seat 0 sleep open party [hero] available [2:2] queue []
 rom2 loaded seat 0 sleep closed bank 512=1 769=0
 rom2 loaded seat 0 sleep closed party [hero] available [2:2] queue []
-rom2 loaded seat 0 sleep SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 loaded seat 0 sleep SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 loaded seat 1 hire shown true enabled false caption false
 rom2 loaded seat 1 hire dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
 rom2 loaded seat 1 hire open bank 512=1 769=0
 rom2 loaded seat 1 hire open party [hero] available [2:2] queue []
 rom2 loaded seat 1 hire closed bank 512=1 769=0
 rom2 loaded seat 1 hire closed party [hero] available [2:2] queue []
-rom2 loaded seat 1 hire SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 loaded seat 1 hire SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 loaded seat 1 talk shown true enabled true caption false
 rom2 loaded seat 1 talk result ""
 rom2 loaded seat 1 talk dialogue "npc22talk30" npc 0 candidate 0 text "A quest.\r\n"
@@ -944,7 +944,7 @@ rom2 loaded seat 1 talk open bank 512=1 769=0
 rom2 loaded seat 1 talk open party [hero] available [2:2 1:30] queue []
 rom2 loaded seat 1 talk closed bank 512=1 769=0
 rom2 loaded seat 1 talk closed party [hero npc:22] available [2:2 1:30] queue []
-rom2 loaded seat 1 talk SAV 12812 2d83e0ea4394a14d25e6592b8e03af9984effd85c332e983ef57df55676f0363
+rom2 loaded seat 1 talk SAV 12812 f27524d1a3a8ed69879e9e1bd8bbdbb35a4d0f2c359c85e99ff6ff93e5e90ae3
 rom2 loaded seat 1 exit shown true enabled true caption false
 rom2 loaded seat 1 exit result ""
 rom2 loaded seat 1 exit dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
@@ -952,7 +952,7 @@ rom2 loaded seat 1 exit open bank 512=1 769=0
 rom2 loaded seat 1 exit open party [hero] available [2:2] queue []
 rom2 loaded seat 1 exit closed bank 512=1 769=0
 rom2 loaded seat 1 exit closed party [hero] available [2:2] queue []
-rom2 loaded seat 1 exit SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 loaded seat 1 exit SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 loaded seat 1 sleep shown true enabled true caption false
 rom2 loaded seat 1 sleep result ""
 rom2 loaded seat 1 sleep dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
@@ -960,14 +960,14 @@ rom2 loaded seat 1 sleep open bank 512=1 769=0
 rom2 loaded seat 1 sleep open party [hero] available [2:2] queue []
 rom2 loaded seat 1 sleep closed bank 512=1 769=0
 rom2 loaded seat 1 sleep closed party [hero] available [2:2] queue []
-rom2 loaded seat 1 sleep SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 loaded seat 1 sleep SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 loaded seat 2 hire shown true enabled false caption false
 rom2 loaded seat 2 hire dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
 rom2 loaded seat 2 hire open bank 512=1 769=0
 rom2 loaded seat 2 hire open party [hero] available [2:2] queue []
 rom2 loaded seat 2 hire closed bank 512=1 769=0
 rom2 loaded seat 2 hire closed party [hero] available [2:2] queue []
-rom2 loaded seat 2 hire SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 loaded seat 2 hire SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 loaded seat 2 talk shown true enabled true caption false
 rom2 loaded seat 2 talk result ""
 rom2 loaded seat 2 talk dialogue "npc2108talk31" npc 0 candidate 0 text "Another quest.\r\n"
@@ -975,7 +975,7 @@ rom2 loaded seat 2 talk open bank 512=1 769=0
 rom2 loaded seat 2 talk open party [hero] available [2:2 1:31] queue []
 rom2 loaded seat 2 talk closed bank 512=1 769=0
 rom2 loaded seat 2 talk closed party [hero] available [2:2 1:31] queue []
-rom2 loaded seat 2 talk SAV 11741 2956660a8a333a91c53cb96d3842015524046e68e2cba37ea04dbbadaf7eab30
+rom2 loaded seat 2 talk SAV 11741 389f85426e3c9307b157aedd61eb4e3f72788e4feaca9edb184dd1057ef40d36
 rom2 loaded seat 2 exit shown true enabled true caption false
 rom2 loaded seat 2 exit result ""
 rom2 loaded seat 2 exit dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
@@ -983,7 +983,7 @@ rom2 loaded seat 2 exit open bank 512=1 769=0
 rom2 loaded seat 2 exit open party [hero] available [2:2] queue []
 rom2 loaded seat 2 exit closed bank 512=1 769=0
 rom2 loaded seat 2 exit closed party [hero] available [2:2] queue []
-rom2 loaded seat 2 exit SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 loaded seat 2 exit SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 loaded seat 2 sleep shown true enabled true caption false
 rom2 loaded seat 2 sleep result ""
 rom2 loaded seat 2 sleep dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
@@ -991,14 +991,14 @@ rom2 loaded seat 2 sleep open bank 512=1 769=0
 rom2 loaded seat 2 sleep open party [hero] available [2:2] queue []
 rom2 loaded seat 2 sleep closed bank 512=1 769=0
 rom2 loaded seat 2 sleep closed party [hero] available [2:2] queue []
-rom2 loaded seat 2 sleep SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 loaded seat 2 sleep SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 loaded seat 3 hire shown true enabled false caption false
 rom2 loaded seat 3 hire dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
 rom2 loaded seat 3 hire open bank 512=1 769=0
 rom2 loaded seat 3 hire open party [hero] available [2:2] queue []
 rom2 loaded seat 3 hire closed bank 512=1 769=0
 rom2 loaded seat 3 hire closed party [hero] available [2:2] queue []
-rom2 loaded seat 3 hire SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 loaded seat 3 hire SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 loaded seat 3 talk shown true enabled true caption false
 rom2 loaded seat 3 talk result ""
 rom2 loaded seat 3 talk dialogue "npc2110talk39" npc 0 candidate 0 text "Words.\r\n"
@@ -1006,7 +1006,7 @@ rom2 loaded seat 3 talk open bank 512=1 769=0
 rom2 loaded seat 3 talk open party [hero] available [2:2] queue []
 rom2 loaded seat 3 talk closed bank 512=1 769=0
 rom2 loaded seat 3 talk closed party [hero] available [2:2] queue []
-rom2 loaded seat 3 talk SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 loaded seat 3 talk SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 loaded seat 3 exit shown true enabled true caption false
 rom2 loaded seat 3 exit result ""
 rom2 loaded seat 3 exit dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
@@ -1014,7 +1014,7 @@ rom2 loaded seat 3 exit open bank 512=1 769=0
 rom2 loaded seat 3 exit open party [hero] available [2:2] queue []
 rom2 loaded seat 3 exit closed bank 512=1 769=0
 rom2 loaded seat 3 exit closed party [hero] available [2:2] queue []
-rom2 loaded seat 3 exit SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 loaded seat 3 exit SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5
 rom2 loaded seat 3 sleep shown true enabled true caption false
 rom2 loaded seat 3 sleep result ""
 rom2 loaded seat 3 sleep dialogue "" npc 0 candidate 0 text "Accepted.\r\n"
@@ -1022,4 +1022,4 @@ rom2 loaded seat 3 sleep open bank 512=1 769=0
 rom2 loaded seat 3 sleep open party [hero] available [2:2] queue []
 rom2 loaded seat 3 sleep closed bank 512=1 769=0
 rom2 loaded seat 3 sleep closed party [hero] available [2:2] queue []
-rom2 loaded seat 3 sleep SAV 11697 7295e1169df284a0b804db0100c6144b0370928b4e91969808334a447200ab9d
+rom2 loaded seat 3 sleep SAV 11697 f93610ea5d44eb4c4b37d8b25fc0003b03444f3ec29ecb890f01a49ab274ffb5

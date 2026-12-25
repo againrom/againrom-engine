@@ -20,13 +20,17 @@ type GameRow struct {
 	// ModFamily are the words a mod's applies-to list names every base of
 	// the game by, beside each base's own id.
 	ModFamily []string
+
+	// NoTableArchive is that a loose definition table stands for world.res
+	// (DAT-137).
+	NoTableArchive bool
 }
 
 // games is the one table of games. The first row is the default game: the
 // empty Game, a game without a row and a root holding no other row's marks
 // are it. A further game is a further row.
 var games = []GameRow{
-	{Game: GameROM1, Edition: firstEdition, Unrecognised: unrecognised, ModFamily: []string{"rom1"}},
+	{Game: GameROM1, Edition: firstEdition, Unrecognised: unrecognised, ModFamily: []string{"rom1"}, NoTableArchive: true},
 	{Game: GameROM2, Marks: []string{"allods2.exe", "scenario.dll"}, Edition: secondEdition, Unrecognised: unrecognisedROM2, ModFamily: []string{"rom2"}},
 }
 

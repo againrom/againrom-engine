@@ -802,6 +802,7 @@ type App struct {
 	blink              caretBlink
 	townTipPress       windowRun
 	townTipPressOwner  townTipOwner
+	townTipFocus       townTipFocus
 	townPaintAdmission func() bool
 
 	// worldMapTickAt is the wall-clock time WorldMapTick last fired

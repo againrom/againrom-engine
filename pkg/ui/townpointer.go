@@ -192,13 +192,22 @@ func (a *App) validateTipPointer(in appInput) {
 	}
 }
 
+// townTipFocus is the control of a town popup the pointer passed over last. It
+// keeps the focus until the pointer passes over the other one, and a new popup
+// has none (R2-ENGINE-7105, TOWN-817).
+type townTipFocus struct {
+	owner   townTipOwner
+	control TipControlKind
+}
+
 func (a *App) stepTownTipPointer(in appInput, v TipPanelView, p image.Point, inside bool) bool {
-	// The pointer gives the check box the focus, and a focused one takes Space
-	// (TOWN-816, TOWN-817).
-	if v.SpaceToggles && in.Typed == " " && inside && !in.Unfocused {
-		if kind, _ := TipPanelControlAt(v, p); kind == TipControlToggle {
-			a.flow.toggleTips()
+	if inside && !in.Unfocused {
+		if kind, _ := TipPanelControlAt(v, p); kind != TipControlNone {
+			a.townTipFocus = townTipFocus{owner: tipPanelOwner(v), control: kind}
 		}
+	}
+	if v.SpaceToggles && in.Typed == " " && !in.Unfocused && a.townTipFocus == (townTipFocus{owner: tipPanelOwner(v), control: TipControlToggle}) {
+		a.flow.toggleTips()
 	}
 	if !in.PrimaryPressed && !in.PrimaryReleased {
 		return false

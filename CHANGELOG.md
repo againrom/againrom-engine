@@ -213,7 +213,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A thing with a damage range such as 2-5 now adds its first number, 2, to the damage, as in the original. Before, it added hundreds. No thing of the two games has such a range; a mod or a map can give one.
 - [ROM2] On the maps of a network game a killed group of monsters comes back after the time the map gives it, as in the original. Before, every group came back after about two minutes.
 - [ROM2] The host of a network game sets how fast killed monsters come back: `RepopDelay` in the file `srv.cfg`, from 20 to 500 percent of the usual time. The other player's game follows the host's number.
-- [ROM1] In the rooms of the town Space turns the check box of the tip window on and off while the pointer rests on it, as in the original.
+- [BASE] In the town Space turns the check box of the tip window on and off once the pointer has passed over it, also after the pointer has left it, until it passes over Close, as in the original.
 - [ROM2] The cheat `#summon Hero_Unarmed.f1` makes a woman hero named Lady Moro, as in the original: `f` and a number from 1 to 6 give the women, another letter and a number from 1 to 9 the men, such as `Hero_Unarmed.m5` for Danath.
 - [ROM2] Escape pressed on the world map right after loading a save no longer closes the game with an error.
 - [ROM2] A save made in the original game no longer brings back creatures that are gone from it. Before, slain bats of a mission could stand alive again after the load.

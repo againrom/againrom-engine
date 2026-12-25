@@ -40,6 +40,26 @@ func TestTownTipCheckboxCommitsOnDown(t *testing.T) {
 	}
 }
 
+// R2-ENGINE-7105: a typed Space turns the check box once the pointer has passed
+// over it, also from outside, until the pointer passes over Close.
+func TestSpaceTurnsTheTownTipsCheckBox(t *testing.T) {
+	a, town := tipPhaseApp(t)
+	town.tip.SpaceToggles = true
+	box, _ := sampleInside(TipPanelToggleRect(TownTipRect))
+	button, _ := sampleInside(TipPanelCloseRect(TownTipRect))
+	away := image.Pt(0, 479)
+	for i, step := range []struct {
+		at    image.Point
+		typed string
+		want  int
+	}{{away, " ", 0}, {box, " ", 1}, {box, "x", 1}, {away, " ", 2}, {button, " ", 2}, {away, " ", 2}, {box, "", 2}, {away, " ", 3}} {
+		a.step(appInput{CursorX: step.at.X, CursorY: step.at.Y, Typed: step.typed}, time.Unix(int64(i+1), 0))
+		if town.toggled != step.want || town.closed != 0 {
+			t.Fatalf("step %d: %d turns and %d closes, want %d and none", i, town.toggled, town.closed, step.want)
+		}
+	}
+}
+
 func TestTownTipCloseRequiresRegisteredDown(t *testing.T) {
 	a, town := tipPhaseApp(t)
 	p, ok := sampleInside(TipPanelCloseRect(TownTipRect))

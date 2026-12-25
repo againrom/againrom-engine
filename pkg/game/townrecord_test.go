@@ -195,13 +195,13 @@ func TestTownStateAndArtRecord(t *testing.T) {
 	}
 	want := map[string]string{
 		"bank/entry":              "6d7c529090e2fc7dcaf75a942954de73fc842cae2f6a440bc313d23e60e47f6d",
-		"bank/entry/sav":          "cd3a73475125ac0b526dc72c068eb1a2818bc8cc888de1665858b47c0e25e593",
+		"bank/entry/sav":          "0c9e5bd10f49d316c57a692af1033bb7d8ccc0c7a54c25aee960e188b02e0bef",
 		"bank/mission-return":     "547b7b1245345639bfa00f4a07c45c737ba19dc2a76d5230f7d80bac210235e1",
-		"bank/mission-return/sav": "03bbc6e667a3c6fc8086300e98eee1a25208f3e22ca5e57dff5eaf0cf1585e35",
+		"bank/mission-return/sav": "2a92431bb60efaff7912c1c6387f7da7aee9fa6df9578667a25539852e7d6793",
 		"bank/return":             "365859704d53f4f2da2dc4d149ef8b7a1e3b5753fbea9f737862766d3b6bbd95",
-		"bank/return/sav":         "aea9d24447d6952867c60ef1555fc7cd4b1e6edeaa0e172f9c4dfae74a18e28d",
+		"bank/return/sav":         "8b8acb82c2dadec62194b2d2d1f26c38e3edbcc391483e1c6a6c1de1850497c5",
 		"bank/travel":             "b62cf863696d74813be085bc7d1632fb53bb466f60125bf9c531ec1d107b3b08",
-		"bank/travel/sav":         "33ae7649c94a5d28eb12ead52bb79dbdf1f929c589c2c539df3db199e0f7f805",
+		"bank/travel/sav":         "1dd11ddf3ba32fdc87f42dd9a8cb8932776571af3846c7864324123daf0599ad",
 		"chapters/east":           "1c12c9ad5825c0a5f36628b2a4b93e9281f937b1bb7fdb98e8f3edb60f15f1df",
 		"chapters/east/sav":       "bf1cd8b13fe5b116bcf6de0559c0479f1fb766d36d11b56678f6135c89990d27",
 		"chapters/entry":          "a31c10aa2138e0b7d4537f982fc090d2bd891a77c1c152264a37ed704276b3f9",
