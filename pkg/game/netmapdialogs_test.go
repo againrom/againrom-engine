@@ -99,6 +99,31 @@ func TestAJoinedPlayerAnswersADialogueOfTheHostsMap(t *testing.T) {
 	}
 }
 
+func TestSentMapSkipsOnlyTheReservedDialogue(t *testing.T) {
+	const source = "maps/visit.almx"
+	b := synth.ALM(synth.ALMOptions{Width: 32, Height: 32, Type7Payload: scriptPayload([]scriptNode{
+		{label: "con", opcode: 2, id: 1, values: []uint32{1, 1}, tags: []uint32{1, 1}},
+		{label: "elder", opcode: 2, id: 2, values: []uint32{1, 1}, tags: []uint32{1, 1}},
+	}, nil)})
+	b, err := alm.AppendScriptRecord(b, alm.ScriptRecord{Variables: 150})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := mod.MissionPlace{Map: source}.Dialogs()
+	files := withDialogues(b, source, mapSource{
+		dir + "/con.toml":   []byte(savedDialogue),
+		dir + "/elder.toml": []byte(savedDialogue),
+	})
+	got, err := splitMapFiles(files.whole(), len(b))
+	if err != nil || len(got.dialogs) != 1 || string(got.dialogs["elder"]) != savedDialogue {
+		t.Fatalf("want only elder, got %d dialogues (%v)", len(got.dialogs), err)
+	}
+	files.dialogs["con"] = []byte(savedDialogue)
+	if _, err := splitMapFiles(files.whole(), len(b)); err == nil {
+		t.Fatal("receiver accepted a reserved file name")
+	}
+}
+
 // A reply that only turns the page does not take the dialogue of a session, so
 // whoever answers after its player is lost starts from the first page. A reply
 // with an effect takes it, and so does the end of the talk.

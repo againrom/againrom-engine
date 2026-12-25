@@ -223,8 +223,11 @@ type InspectionField struct {
 	// ValueWidth is the characters the field's widest value takes in decimal,
 	// sign included, from the editor's bound for it; a card input holds that.
 	ValueWidth int `json:"-"`
-	// Group is the heading the field shows under; "" for none.
-	Group string
+	// Group is the heading and GroupOrder its place on the page.
+	Group      string
+	GroupOrder int `json:"-"`
+	// List gives each choice a row.
+	List bool `json:"-"`
 	// Detail, on a field of a list page's thing, is the view of the thing
 	// the field shows in: "" for the thing's own view, else the name a
 	// button of the key ModDetailKey+name opens, whose fields replace it.

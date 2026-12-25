@@ -57,12 +57,16 @@ func splitMapFiles(whole []byte, size int) (netMapFiles, error) {
 	return f, nil
 }
 
+func netDialogueName(name string) bool {
+	return mod.ValidDialogueName(name) && !namefold.WindowsReserved(name)
+}
+
 // checkDialogues refuses files that are not dialogues the map raises, by a plain
 // name every system takes, within the bounds.
 func checkDialogues(files map[string][]byte, raised []string) error {
 	total := 0
 	for name, b := range files {
-		if !slices.Contains(raised, name) || !mod.ValidDialogueName(name) || namefold.WindowsReserved(name) {
+		if !slices.Contains(raised, name) || !netDialogueName(name) {
 			return fmt.Errorf("%q is no dialogue file of the map", name)
 		}
 		if total += len(b); len(b) > netDialogueLimit || total > netDialoguesLimit {
@@ -100,7 +104,8 @@ func raisedDialogues(data []byte) (names []string) {
 func withDialogues(data []byte, source string, src entrySource) netMapFiles {
 	files, raised := map[string][]byte{}, raisedDialogues(data)
 	for _, name := range raised {
-		if !mod.ValidDialogueName(name) {
+		if !netDialogueName(name) {
+			tellDialogueLoss(source, fmt.Sprintf("dialogue %q", name), "invalid or reserved file name")
 			continue
 		}
 		b, err := src.ReadFile(mod.MissionPlace{Map: source}.Dialogs() + "/" + name + ".toml")
@@ -119,7 +124,11 @@ func withDialogues(data []byte, source string, src entrySource) netMapFiles {
 }
 
 func tellNoDialogues(source string, err error) {
-	fmt.Fprintf(os.Stderr, "network game: the map %q goes without its dialogues: %v\n", source, err)
+	tellDialogueLoss(source, "its dialogues", err.Error())
+}
+
+func tellDialogueLoss(source, missing, reason string) {
+	fmt.Fprintf(os.Stderr, "network game: the map %q goes without %s: %s\n", source, missing, reason)
 }
 
 // looseFiles is looseMap with the dialogues beside it.
@@ -227,7 +236,7 @@ func removeKeptMap(file string) {
 		return
 	}
 	for _, name := range raised {
-		if mod.ValidDialogueName(name) && !namefold.WindowsReserved(name) {
+		if netDialogueName(name) {
 			_ = os.Remove(filepath.Join(dir, name+".toml"))
 		}
 	}

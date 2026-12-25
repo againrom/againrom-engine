@@ -33,6 +33,7 @@ func saveControlRect(c saveControl) image.Rectangle { return saveDialogLayout.re
 
 type saveTextBlock struct {
 	word               string
+	message            bool
 	at                 image.Point
 	width, rows, pitch int
 }
@@ -58,7 +59,7 @@ func firstSavePage() SavePage {
 		pageGround:  pageGround{colour: color.RGBA{R: 8, G: 10, B: 14, A: 255}}, fill: layout.Fill, border: layout.Border,
 		frame: image.Rect(8, 0, 632, 480),
 		blocks: []saveTextBlock{{word: "context", at: image.Pt(38, 307), width: 560, rows: 3, pitch: 16},
-			{word: "message-hint", at: image.Pt(38, 388), width: 560, rows: 2, pitch: 16}},
+			{word: "key-hint", message: true, at: image.Pt(38, 388), width: 560, rows: 2, pitch: 16}},
 		empty: label("empty", 44, 96), detail: label("", 40, 241),
 		confirmHeading: label("confirm", 38, 58), deleteHeading: label("delete-confirm", 38, 58),
 		scrollHint: label("scroll-hint", 38, 408),
@@ -134,10 +135,7 @@ func (f *flow) saveCaption(word, fallback string) string {
 			return w.MapSAVDetail
 		}
 		return w.TownDetail
-	case "message-hint":
-		if f.msg != "" {
-			return f.msg
-		}
+	case "key-hint":
 		return w.KeyHint
 	}
 	return fallback

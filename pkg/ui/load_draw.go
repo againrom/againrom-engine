@@ -299,11 +299,15 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 			}
 		}
 		for _, block := range page.blocks {
-			lines, encoded := []string(nil), block.word == "message-hint" && a.flow.msg != "" && font != nil
+			value, encoded := a.flow.saveCaption(block.word, ""), false
+			if block.message && a.flow.msg != "" {
+				value, encoded = a.flow.msg, font != nil
+			}
+			var lines []string
 			if encoded {
-				lines = noticeFlowLines(font, a.flow.msg, block.width)
+				lines = noticeFlowLines(font, value, block.width)
 			} else {
-				lines = a.saveLines(a.flow.saveCaption(block.word, ""), block.width)
+				lines = a.saveLines(value, block.width)
 			}
 			for i, line := range lines {
 				if i >= block.rows {

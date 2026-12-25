@@ -389,6 +389,14 @@ func TestMapEditorGroupsByOwnerScopeTheNewNumberAndTheWarning(t *testing.T) {
 	if text := strings.Join(s.Notes, " "); !strings.Contains(text, "Group 1 of player 1 will have no units") {
 		t.Fatalf("the warning reads %q", text)
 	}
+	e.cancelPopup()
+	e.doc.Records[3].Group = 1
+	target := e.doc.Script.OpenTarget(scriptGroup, 1)
+	target.Held, target.Members = []int{3}, 1
+	warnings := e.groupEmptied([]RecordRef{{"Unit", 0}, {"Unit", 1}, {"Unit", 3}}, -1)
+	if len(warnings) != 1 || warnings[0].player != 2 {
+		t.Fatalf("only player 2 holds the group the script names, got %v", warnings)
+	}
 }
 
 // Ctrl+1..9 puts the selection's units in that group; with a group of that

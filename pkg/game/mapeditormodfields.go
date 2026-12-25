@@ -90,7 +90,7 @@ func (s *mapInspectionEdits) missionSpec(w *editorWorkspaceState, p *editorPacka
 var missionSpecs *recordKind[editorPackageSpec]
 
 func init() {
-	missionSpecs = &recordKind[editorPackageSpec]{words: "editor.mod.", rows: slices.Concat(missionRows(), partyTable.fields(), adjustTable.fields(), linksTable.fields())}
+	missionSpecs = &recordKind[editorPackageSpec]{words: "editor.mod.", rows: missionRows()}
 }
 
 // inCampaign reports a row that stands in the campaign: its own or one that
@@ -110,12 +110,12 @@ func (d *editorModDocument) chosen() *mod.Mission {
 // missionRows are the fields of a mission's row beside its tables, each shown
 // as a line where locked tells.
 func missionRows() []fieldRow[editorPackageSpec] {
-	row := func(locked func(at *specAt) bool, f fieldRow[editorPackageSpec]) fieldRow[editorPackageSpec] {
+	row := func(group int, locked func(at *specAt) bool, f fieldRow[editorPackageSpec]) fieldRow[editorPackageSpec] {
 		show := f.show
 		f.show = func(at *specAt) shown {
 			out := show(at)
 			for i := range out {
-				out[i].Column = 1
+				out[i].Column, out[i].GroupOrder = 1, group
 				if locked != nil && locked(at) {
 					out[i].ReadOnly = true
 					out[i].Lines = []ui.InspectionLine{{Text: out[i].Label + ": " + at.x.readOnlyValue(out[i])}}
@@ -150,7 +150,7 @@ func missionRows() []fieldRow[editorPackageSpec] {
 	}
 	linked := func(at *specAt) bool { return at.r.inCampaign() && at.s.campaignLocked() != nil }
 	hero := func(key string, of func(p *editorPackageSpec) *string) fieldRow[editorPackageSpec] {
-		return row(nil, fieldRow[editorPackageSpec]{key: key, show: func(at *specAt) shown {
+		return row(groupWho, nil, fieldRow[editorPackageSpec]{key: key, show: func(at *specAt) shown {
 			return at.only(!at.r.inCampaign(), func() shown { return shown{at.x.heroField(key, *of(at.r))} })
 		}, set: func(at *specAt) error {
 			word, ok := heroWord(key, at.value)
@@ -162,7 +162,7 @@ func missionRows() []fieldRow[editorPackageSpec] {
 		}})
 	}
 	text := func(key string) fieldRow[editorPackageSpec] {
-		return row(nil, fieldRow[editorPackageSpec]{key: key + ".", spaces: true, show: func(at *specAt) shown { return at.s.missionTextFields(key) },
+		return row(groupReads, nil, fieldRow[editorPackageSpec]{key: key + ".", spaces: true, show: func(at *specAt) shown { return at.s.missionTextFields(key) },
 			set: func(at *specAt) error { return at.s.editMissionText(at.k.w, at.key, at.value) }})
 	}
 	placed := number("number", 1, 65535, func(p *editorPackageSpec) *int { return &p.Number }, nil, nil)
@@ -173,29 +173,29 @@ func missionRows() []fieldRow[editorPackageSpec] {
 		}
 		return typed(at)
 	}
-	return []fieldRow[editorPackageSpec]{
-		row(fixed, fieldRow[editorPackageSpec]{key: "kind", show: showMissionKind, set: setMissionKind}),
-		row(fixed, fieldRow[editorPackageSpec]{key: "key", show: func(at *specAt) shown {
+	fields := []fieldRow[editorPackageSpec]{
+		row(groupRest, fixed, fieldRow[editorPackageSpec]{key: "kind", show: showMissionKind, set: setMissionKind}),
+		row(groupRest, fixed, fieldRow[editorPackageSpec]{key: "key", show: func(at *specAt) shown {
 			m := at.project.chosen()
 			return at.only(m != nil, func() shown { return at.typed(m.Key) })
 		}, set: func(at *specAt) error { return at.s.editMissionKey(at.k.w, at.value) }}),
-		row(fixed, placed),
-		row(func(at *specAt) bool { return at.r.inCampaign() }, number("after", 1, 65535, func(p *editorPackageSpec) *int { return &p.After }, missionAfterChoices, func(at *specAt) {
+		row(groupRest, fixed, placed),
+		row(groupRest, func(at *specAt) bool { return at.r.inCampaign() }, number("after", 1, 65535, func(p *editorPackageSpec) *int { return &p.After }, missionAfterChoices, func(at *specAt) {
 			if len(at.r.Party) == 0 && !at.r.MainParty {
 				if town, ok := at.s.modDestination(at.k.w); ok {
 					at.r.Chapter = town
 				}
 			}
 		})),
-		row(func(at *specAt) bool { return joined(at) || len(at.r.Party) > 0 }, number("guest", 1, 65535, func(p *editorPackageSpec) *int { return &p.Guest }, func(at *specAt) []ui.InspectionChoice {
+		row(groupWho, func(at *specAt) bool { return joined(at) || len(at.r.Party) > 0 }, number("guest", 1, 65535, func(p *editorPackageSpec) *int { return &p.Guest }, func(at *specAt) []ui.InspectionChoice {
 			met := at.x.campaignCompanions()
 			return slices.DeleteFunc(slices.Clone(at.x.npcChoices(65535, at.s.row().heroRoles)), func(c ui.InspectionChoice) bool {
 				return c.Value <= 0 || c.Value > 65535 || !met.holds(int(c.Value))
 			})
 		}, nil)),
-		row(func(*specAt) bool { return true }, number("chapter", 1, 65535, func(p *editorPackageSpec) *int { return &p.Chapter }, nil, nil)),
-		row(joined, number("gold", 0, 1_000_000, func(p *editorPackageSpec) *int { return &p.Gold }, nil, nil)),
-		row(linked, fieldRow[editorPackageSpec]{key: "AutoGetMission", show: func(at *specAt) shown {
+		row(groupWin, func(*specAt) bool { return true }, number("chapter", 1, 65535, func(p *editorPackageSpec) *int { return &p.Chapter }, nil, nil)),
+		row(groupWho, joined, number("gold", 0, 1_000_000, func(p *editorPackageSpec) *int { return &p.Gold }, nil, nil)),
+		row(groupWin, linked, fieldRow[editorPackageSpec]{key: "AutoGetMission", show: func(at *specAt) shown {
 			if !at.r.inCampaign() {
 				return nil
 			}
@@ -217,7 +217,7 @@ func missionRows() []fieldRow[editorPackageSpec] {
 			at.r.AutoGetMission = &n
 			return nil
 		}}),
-		row(linked, fieldRow[editorPackageSpec]{key: "landing", show: func(at *specAt) shown {
+		row(groupWho, linked, fieldRow[editorPackageSpec]{key: "landing", show: func(at *specAt) shown {
 			// The landing is the main hero's current party (a campaign row's
 			// default) or one companion, for every kind of row; a row already
 			// written with a party array shows that form and keeps it until
@@ -230,26 +230,35 @@ func missionRows() []fieldRow[editorPackageSpec] {
 		}, set: setMissionLanding}),
 		hero("class", func(p *editorPackageSpec) *string { return &p.Class }),
 		hero("sex", func(p *editorPackageSpec) *string { return &p.Sex }),
-		{key: "carry", show: func(at *specAt) shown {
+		row(groupWin, nil, fieldRow[editorPackageSpec]{key: "carry", show: func(at *specAt) shown {
 			npc := at.r.mission(nil, nil, mod.MissionPlace{}).Companion()
 			return at.only(npc != 0, func() shown { return shown{at.x.modLine(at.key, at.s.joinPlace(npc))} })
-		}},
-		row(nil, missionPick("report", "report", "editor.mod.reportnone", func(at *specAt) []string { return at.s.reportNames(at.k.w) },
+		}}),
+		row(groupWin, nil, missionPick("report", "report", "editor.mod.reportnone", func(at *specAt) []string { return at.s.reportNames(at.k.w) },
 			func(at *specAt, name string) string { return name }, func(p *editorPackageSpec, name string) {
 				// A row without a report names no place either.
 				if p.Report = name; name == "" {
 					p.ReportPlace = ""
 				}
 			}, func(p *editorPackageSpec) string { return p.Report })),
-		row(nil, missionPick("route_color", "routecolor", "editor.mod.routecolor.auto", func(*specAt) []string { return mod.RouteColorNames() },
+		row(groupRoad, nil, missionPick("route_color", "routecolor", "editor.mod.routecolor.auto", func(*specAt) []string { return mod.RouteColorNames() },
 			func(at *specAt, name string) string { return at.x.word("editor.mod.routecolor." + name) },
 			func(p *editorPackageSpec, name string) { p.RouteColor = name }, func(p *editorPackageSpec) string { return p.RouteColor })),
-		{key: "off", show: func(at *specAt) shown {
+		row(groupRest, nil, fieldRow[editorPackageSpec]{key: "off", show: func(at *specAt) shown {
 			m := at.project.chosen()
 			return at.only(m != nil && m.Off, func() shown { return shown{at.x.modLine(at.key, at.x.word("editor.mod.offyes"))} })
-		}},
+		}}),
 		text(missionTitleKey), text(missionBriefKey),
 	}
+	table := func(group int, rows []fieldRow[editorPackageSpec]) {
+		for _, f := range rows {
+			fields = append(fields, row(group, nil, f))
+		}
+	}
+	table(groupWho, partyTable.fields())
+	table(groupWho, adjustTable.fields())
+	table(groupWin, linksTable.fields())
+	return fields
 }
 
 // missionPick is a name of names, valued by its place from 1, or none, 0; the
@@ -379,7 +388,7 @@ func (s *mapInspectionEdits) missionBlock(out []ui.InspectionField) []ui.Inspect
 		out = slices.Delete(out, i, i+1)
 	}
 	if summary != "" {
-		chain := ui.InspectionField{Key: ui.ModChainKey, ReadOnly: true, Text: true, TextValue: summary, Column: 1, Group: x.word("editor.mod.source"),
+		chain := ui.InspectionField{Key: ui.ModChainKey, ReadOnly: true, Text: true, TextValue: summary, Column: 1, GroupOrder: groupRest,
 			Lines: []ui.InspectionLine{{Text: x.word("editor.mod.listplace")}}}
 		if chosen {
 			chain.Value = 1

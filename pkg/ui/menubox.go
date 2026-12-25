@@ -14,23 +14,40 @@ func (a *App) SetSoundFault(fault error) {
 	if fault == nil {
 		return
 	}
-	f := a.flow
 	why := fault.Error()
 	if errors.Is(fault, errNoSoundDevice) {
-		why = f.word("sound.fault.none")
+		why = a.flow.noticeWord("sound.fault.none")
 	}
-	a.openSoundBox(f.menuText(fmt.Sprintf(f.word("sound.fault.line"), why)))
+	a.addMenuNotice("sound.fault.title", "sound.fault.line", why)
 }
 
-func (a *App) openSoundBox(line string) {
-	f := a.flow
-	text := f.menuWord("sound.fault.title") + "\n\n" + line
+func (f *flow) noticeWord(id string) string {
 	if f.menuFont == nil {
+		return AuthoredWords().Engine.Text(id)
+	}
+	return f.word(id)
+}
+
+func (a *App) addMenuNotice(title, line string, args ...any) {
+	f := a.flow
+	title, line = f.noticeWord(title), fmt.Sprintf(f.noticeWord(line), args...)
+	if f.menuFont != nil {
+		title, line = f.menuText(title), f.menuText(line)
+	}
+	text := title + "\n\n" + line
+	a.hasMenu = false
+	if f.menuFont == nil {
+		if f.msg != "" {
+			text = f.msg + "\n" + text
+		}
 		f.sayInstall(text)
 		return
 	}
-	f.menuBox = f.textBox(text)
-	a.hasMenu = false
+	if f.menuBox == nil {
+		f.menuBox = f.textBox(text)
+		return
+	}
+	f.menuBox.Runs = append(f.menuBox.Runs, f.textBox("\n"+text).Runs...)
 }
 
 // tellSoundLoss says once that the sound device did not open, over the main
@@ -42,48 +59,33 @@ func (a *App) tellSoundLoss(now time.Time) {
 	if a.soundLossTold || !lost || opened {
 		return
 	}
-	line := f.menuText(fmt.Sprintf(f.word("sound.fault.line"), f.word("sound.fault.none")))
 	switch {
 	case f.screen == ScreenMenu && f.menuBox == nil:
-		a.openSoundBox(line)
+		a.SetSoundFault(errNoSoundDevice)
 		a.soundLossTold = true
 	case f.screen == ScreenMap && !f.popupOpen():
+		line := f.menuText(fmt.Sprintf(f.word("sound.fault.line"), f.word("sound.fault.none")))
 		a.soundLossTold = f.showTextNotice(line)
 	}
 }
 
-// SetCrashNotice opens the notice window over the main menu that says an
-// earlier run ended by a fault and where its report is. It takes the place of
-// a sound notice, which the next start says again. seen is called when the
-// words are on the screen.
+// SetCrashNotice adds the location of the previous crash report to the menu.
 func (a *App) SetCrashNotice(path string, seen func()) {
 	f := a.flow
-	text := f.menuWord("crash.title") + "\n\n" + f.menuText(fmt.Sprintf(f.word("crash.line"), filepath.Base(path), filepath.Dir(path)))
+	a.addMenuNotice("crash.title", "crash.line", filepath.Base(path), filepath.Dir(path))
 	if f.menuFont == nil {
-		f.sayInstall(text)
-		seen()
+		if seen != nil {
+			seen()
+		}
 		return
 	}
-	f.menuBox = f.textBox(text)
 	f.menuBox.seen = seen
-	a.hasMenu = false
 }
 
 // SetSavesNotice says over the main menu which folder holds the saves now. It
 // is said once, so it joins a notice that is open already.
 func (a *App) SetSavesNotice(dir string) {
-	f := a.flow
-	text := f.menuWord("save.moved.title") + "\n\n" + f.menuText(fmt.Sprintf(f.word("save.moved.line"), dir))
-	if f.menuFont == nil {
-		f.sayInstall(text)
-		return
-	}
-	if f.menuBox != nil {
-		f.menuBox.Runs = append(f.menuBox.Runs, f.textBox("\n"+text).Runs...)
-		return
-	}
-	f.menuBox = f.textBox(text)
-	a.hasMenu = false
+	a.addMenuNotice("save.moved.title", "save.moved.line", dir)
 }
 
 // stepMenuBox drives the main menu's open notice and reports whether one was

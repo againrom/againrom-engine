@@ -99,7 +99,7 @@ func (e *MapEditor) groupsGivenAway(units []RecordRef, owner int) []groupWarning
 		if goes == 0 || goes == len(g.members) {
 			continue
 		}
-		if users := usersOf(g.group); len(users) > 0 {
+		if users := usersOf(g); len(users) > 0 {
 			out = append(out, groupWarning{group: g.group, player: g.player, users: users})
 		}
 	}

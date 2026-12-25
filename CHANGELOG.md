@@ -116,6 +116,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The smoke behind a fire arrow and a fireball keeps the height of the missile on a slope.
 - [ROM1] A press on Delete over New Character on the character page makes its sound again.
 - [BASE] When the sound device is unplugged or switched off, the game goes on without sound. When it does not open at the start, the game says so once. Before, it closed without a word.
+- [BASE] At startup, the sound warning, crash report location and new save folder can appear together. If a dialogue file has a reserved name, the host still sends the other dialogues with the map.
 - [BASE] A potion given by a mission script or the inn, or dropped by a slain creature, now holds its effects. Before, drinking it on its own could do nothing.
 - [BASE] An item's information now shows each effect in one form, such as a name and +100, with no colon, duration or charge note, as in the original.
 - [BASE] Damage numbers now start half a cell higher, clear of the unit, as in the original.

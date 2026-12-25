@@ -284,12 +284,11 @@ func (e *MapEditor) modMapColumns(width int) {
 	}
 }
 
-// modMapMissionRows are the missions that play the chosen map, a row each
-// with the one whose settings show marked.
-func (e *MapEditor) modMapMissionRows(s *popupSpec, links *[]int, f InspectionField) {
+// modChoiceRows shows each choice as a row and marks the selected one.
+func (e *MapEditor) modChoiceRows(s *popupSpec, links *[]int, f InspectionField) {
 	s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Label: f.Label}), append(*links, 0)
 	for _, c := range f.Choices {
-		e.obj.missionRow[len(s.Rows)] = strconv.FormatInt(c.Value, 10)
+		e.obj.listRows[len(s.Rows)] = ModField{Key: f.Key, Value: strconv.FormatInt(c.Value, 10)}
 		s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Label: c.Label, Tip: c.Label, Focus: c.Value == f.Value, List: true}), append(*links, 0)
 	}
 }

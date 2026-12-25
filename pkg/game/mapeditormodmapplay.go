@@ -46,25 +46,13 @@ const (
 	groupRest
 )
 
-var missionGroupWords = []string{"editor.mod.group.map", "editor.mod.group.read", "editor.mod.group.who",
-	"editor.mod.group.win", "editor.mod.group.road", "editor.mod.group.rest"}
-
-// missionGroup is the group of the mission's field key.
-func missionGroup(key string) int {
-	base, _, _ := strings.Cut(key, ".")
-	switch base {
-	case missionTitleKey, missionBriefKey:
-		return groupReads
-	case "landing", "guest", "class", "sex", "gold", "party", "adjust":
-		return groupWho
-	case "AutoGetMission", "links", "chapter", "report", "carry":
-		return groupWin
-	case "route_color":
-		return groupRoad
-	case "source", "add", "remove", ui.ModMapFileKey, ui.ModMapOpenKey, ui.ModMapMissionsKey, mapAnotherKey, mapPlayKey, mapPlayAfterKey, mapPlayInsteadKey, "playsay":
-		return groupHead
-	}
-	return groupRest
+var missionGroupWords = [...]string{
+	groupHead:  "editor.mod.group.map",
+	groupReads: "editor.mod.group.read",
+	groupWho:   "editor.mod.group.who",
+	groupWin:   "editor.mod.group.win",
+	groupRoad:  "editor.mod.group.road",
+	groupRest:  "editor.mod.group.rest",
 }
 
 // groupMissionFields heads the mission's fields of out, the ones of column 1,
@@ -74,11 +62,11 @@ func (x *MapInspector) groupMissionFields(out []ui.InspectionField) {
 	var fields []ui.InspectionField
 	for i, f := range out {
 		if f.Column == 1 {
-			f.Group = x.word(missionGroupWords[missionGroup(f.Key)])
+			f.Group = x.word(missionGroupWords[f.GroupOrder])
 			at, fields = append(at, i), append(fields, f)
 		}
 	}
-	slices.SortStableFunc(fields, func(a, b ui.InspectionField) int { return cmp.Compare(missionGroup(a.Key), missionGroup(b.Key)) })
+	slices.SortStableFunc(fields, func(a, b ui.InspectionField) int { return cmp.Compare(a.GroupOrder, b.GroupOrder) })
 	for k, i := range at {
 		out[i] = fields[k]
 	}
@@ -229,7 +217,7 @@ func (s *mapInspectionEdits) mapHeadFields() []ui.InspectionField {
 	}
 	if rel != "" && row != nil {
 		if rows := missionRowsOfMap(d.Missions, row.Map); len(rows) > 1 {
-			f := ui.InspectionField{Key: ui.ModMapMissionsKey, Label: x.word("editor.mod.map.missions"), ReadOnly: true, Column: 1, Value: int64(d.Selected + 1)}
+			f := ui.InspectionField{Key: ui.ModMapMissionsKey, Label: x.word("editor.mod.map.missions"), ReadOnly: true, List: true, Column: 1, Value: int64(d.Selected + 1)}
 			for _, i := range rows {
 				f.Choices = append(f.Choices, x.textChoice(int64(i+1), s.missionRowName(d, d.Missions[i])))
 			}

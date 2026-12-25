@@ -67,12 +67,11 @@ type objectEdit struct {
 	rowField  map[int]int
 	rowField2 map[int]int
 	rowActs   map[int][]string
-	// modKeys are the host keys of the mod window's row buttons, where one
-	// is not the mission choice; rowActs holds their values.
+	// modKeys holds the field keys of row buttons and rowActs their values.
 	modKeys map[int][]string
-	// missionRow is the mission a row of the shown map's missions stands for.
-	missionRow map[int]string
-	rowOpen    map[int]int
+	// listRows maps a choice row to the field and value it sets.
+	listRows map[int]ModField
+	rowOpen  map[int]int
 	// rowBlock maps a spec row to the plain view block it opens and closes;
 	// usesShown reports that the plain view listed the script nodes naming
 	// the record; viewOffer marks a view switch offer.
@@ -520,8 +519,8 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 				}
 				s.Rows, *links = append(s.Rows, popupRow{Kind: popupLink, Label: "> " + label}), append(*links, -(id+1))
 			}
-			if f.Key == ModMapMissionsKey {
-				e.modMapMissionRows(s, links, f)
+			if f.List {
+				e.modChoiceRows(s, links, f)
 				deferColumn()
 				return -1
 			}

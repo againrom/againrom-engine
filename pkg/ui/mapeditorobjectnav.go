@@ -258,10 +258,11 @@ func (e *MapEditor) openParameter(field int) {
 	}
 	// The members are the host's: the units the game's group of that number
 	// holds, not those another player's group of the number has.
-	if len(target.Held) == 0 {
+	player, held := e.groupHolder(&target)
+	if !held {
 		return
 	}
-	g := editorGroup{group: int(target.Value), set: true, player: e.doc.Records[target.Held[0]].Player, members: slices.Clone(target.Held)}
+	g := editorGroup{group: int(target.Value), set: true, player: player, members: slices.Clone(target.Held)}
 	back := append(e.objectBack, e.objectPlace())
 	e.chooseGroup(g, true)
 	e.objectBack = back

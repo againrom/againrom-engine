@@ -79,10 +79,7 @@ func (e *MapEditor) objectUses() []InspectionScriptUse {
 	}
 	m := e.doc.Script
 	if e.groupSel.set && e.selected < 0 {
-		if target := m.OpenTarget(scriptGroup, uint32(e.groupSel.group)); target != nil {
-			return target.Uses
-		}
-		return nil
+		return e.groupUses(e.groupSel, m.OpenTarget(scriptGroup, uint32(e.groupSel.group)))
 	}
 	for _, kind := range []uint32{scriptUnit, scriptStructure, scriptPlayer} {
 		for _, target := range m.Targets[kind] {

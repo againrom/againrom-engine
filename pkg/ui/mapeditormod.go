@@ -930,7 +930,7 @@ func (e *MapEditor) modNativeKeys(in editorNativeInput) (bool, error) {
 func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 	e.loadObject()
 	o := &e.obj
-	o.rowActs, o.modKeys, o.missionRow = map[int][]string{}, map[int][]string{}, map[int]string{}
+	o.rowActs, o.modKeys, o.listRows = map[int][]string{}, map[int][]string{}, map[int]ModField{}
 	s := popupSpec{Title: e.word("editor.mod.window"), At: e.keptCorner(popObject), Bounds: e.popupBounds(), Columns: 2, NoteInk: editorPaper, LabelWidth: 80}
 	var links []int
 	if s.Tabs, s.ActiveTab = e.modTabs(); len(s.Tabs) > 0 {
@@ -1486,8 +1486,8 @@ func (e *MapEditor) modActs() popupActs {
 				if e.applyModField() != nil {
 					return
 				}
-				if v, ok := e.obj.missionRow[c.n]; ok {
-					_ = e.modAction(ModMapMissionsKey, v)
+				if field, ok := e.obj.listRows[c.n]; ok {
+					_ = e.modAction(field.Key, field.Value)
 					return
 				}
 				if k, ok := e.modListRow[c.n]; ok && e.pageRules().emptyWord != "" {
