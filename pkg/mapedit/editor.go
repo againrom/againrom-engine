@@ -75,14 +75,25 @@ func New(data []byte) (*Editor, error) {
 	if m.UnevenPlanes {
 		return nil, errors.New("mapedit: a tile, height or object record has a size other than the map's cells give")
 	}
-	if len(m.Units) > 0 && alm.UnitRecordSize(m.FormatVersion) != alm.UnitSize {
-		return nil, fmt.Errorf("mapedit: a map of version %d holds shorter unit records, which the editor does not edit", m.FormatVersion)
+	if len(m.Units) > 0 {
+		if err := checkUnitLayout(m.FormatVersion); err != nil {
+			return nil, err
+		}
 	}
 	e := &Editor{format: format, data: doc.Write(), view: m, setsAt: []spellSets{nil}, keysAt: []map[int]recordIdentity{{}}, nextKey: new(uint64)}
 	if !bytes.Equal(e.data, data) {
 		e.noSave = "the map does not write back as the file it was read from"
 	}
 	return e, nil
+}
+
+// checkUnitLayout refuses a version whose unit records the editor cannot
+// read or write.
+func checkUnitLayout(version uint32) error {
+	if alm.UnitRecordSize(version) != alm.UnitSize {
+		return fmt.Errorf("mapedit: a map of version %d holds shorter unit records, which the editor does not edit", version)
+	}
+	return nil
 }
 
 // Format is the map's file format, the key of the format's row.

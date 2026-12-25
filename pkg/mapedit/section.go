@@ -51,6 +51,9 @@ type section struct {
 	// length measures the record at the start of b, or answers -1 when it
 	// does not fit.
 	length func(e *Editor, b []byte) int
+	// omitted, when set, is how many leading bytes of a record the section
+	// leaves out: every record outside the buffer is the whole one.
+	omitted func(e *Editor, sp span) int
 	// cellless reports a record whose coordinates the game never reads.
 	cellless  func(rec []byte) bool
 	checkCell func(x, y uint32) error
@@ -236,6 +239,7 @@ type walk struct {
 	span    span
 	countAt int // absolute offset of the word that counts the records
 	starts  []int
+	omitted int // leading record bytes the buffer does not hold
 }
 
 // arrayLayout is where one counted array sits in its payload: the absolute
@@ -251,6 +255,18 @@ func (w walk) n() int { return len(w.starts) - 1 }
 func (w walk) at(i int) (int, int) {
 	return w.span.abs(w.starts[i]), w.starts[i+1] - w.starts[i]
 }
+
+// record is a fresh copy of record i with the bytes the buffer leaves out
+// as zeros.
+func (w walk) record(e *Editor, i int) []byte {
+	at, l := w.at(i)
+	rec := make([]byte, w.omitted+l)
+	copy(rec[w.omitted:], e.data[at:at+l])
+	return rec
+}
+
+// stored is the part of a whole record the buffer holds.
+func (w walk) stored(rec []byte) []byte { return rec[w.omitted:] }
 
 // walkSection locates k's record and walks its count word's worth of records
 // through the grammar. A section that does not consume its payload exactly
@@ -294,8 +310,16 @@ func (e *Editor) walkRow(f frame, sec *section, what string) (walk, error) {
 	w := walk{frame: f, sec: sec, span: sp, countAt: lay.countAt, starts: []int{lay.first}}
 	payload := e.data[sp.payloadOff : sp.payloadOff+sp.payloadSize]
 	off := lay.first
+	if sec.omitted != nil {
+		w.omitted = sec.omitted(e, sp)
+	}
 	for i := 0; i < lay.n; i++ {
-		l := sec.length(e, payload[off:])
+		var l int
+		if sec.omitted != nil {
+			l = alm.EnchantmentRecordSize(payload[off:], w.omitted)
+		} else {
+			l = sec.length(e, payload[off:])
+		}
 		if l <= 0 {
 			return walk{}, fmt.Errorf("mapedit: cannot %s: %s record %d does not fit in the type-%d payload", what, sec.name, i, sec.typeID)
 		}
@@ -326,6 +350,11 @@ func (e *Editor) placementSection(k Kind, what string) (walk, error) {
 	sec, err := sectionFor(k, f)
 	if err != nil {
 		return walk{}, err
+	}
+	if k == KindUnit {
+		if err := checkUnitLayout(e.u32(alm.FileFormatVersion)); err != nil {
+			return walk{}, err
+		}
 	}
 	if f.carries(sec.typeID) || !sec.create {
 		return e.walkSection(k, what)
@@ -359,8 +388,7 @@ func (e *Editor) Record(k Kind, i int) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	at, l := w.at(i)
-	return cloneBytes(e.data[at : at+l]), nil
+	return w.record(e, i), nil
 }
 
 // Position returns the raw fixed-point X and Y words of k's record i, and an
@@ -403,7 +431,7 @@ func (e *Editor) appendRecord(w walk, record []byte) int {
 }
 
 func (e *Editor) appendRecordParts(w walk, record []byte) (int, edit) {
-	return e.appendRecordsParts(w, record, 1)
+	return e.appendRecordsParts(w, w.stored(record), 1)
 }
 
 func (e *Editor) appendRecordsParts(w walk, record []byte, count int) (int, edit) {
@@ -484,8 +512,7 @@ func (e *Editor) cloneFrom(src *Editor, copyOf bool, k Kind, i int, x, y uint32)
 	if err != nil {
 		return -1, err
 	}
-	at, l := sw.at(i)
-	rec := cloneBytes(src.data[at : at+l])
+	rec := sw.record(src, i)
 	if sw.sec.cellless != nil && sw.sec.cellless(rec) {
 		return -1, fmt.Errorf("mapedit: cannot clone %s %d: it has no map cell", sw.sec.name, i)
 	}
@@ -531,8 +558,8 @@ func (e *Editor) Move(k Kind, i int, x, y uint32) error {
 	if err != nil {
 		return err
 	}
-	at, l := w.at(i)
-	if w.sec.cellless != nil && w.sec.cellless(e.data[at:at+l]) {
+	at, _ := w.at(i)
+	if w.sec.cellless != nil && w.sec.cellless(w.record(e, i)) {
 		return fmt.Errorf("mapedit: cannot move %s %d: it has no map cell", w.sec.name, i)
 	}
 	x, y = x>>w.sec.cellShift, y>>w.sec.cellShift
@@ -549,11 +576,11 @@ func (e *Editor) Move(k Kind, i int, x, y uint32) error {
 		extra = w.sec.moveParts(e, w, i, x, y)
 	}
 	if w.sec.y == w.sec.x+4 {
-		p := at + w.sec.x
+		p := at + w.sec.x - w.omitted
 		e.apply(append(edit{replace(p, e.data[p:p+8], img[:])}, extra...))
 		return nil
 	}
-	px, py := at+w.sec.x, at+w.sec.y
+	px, py := at+w.sec.x-w.omitted, at+w.sec.y-w.omitted
 	e.apply(append(edit{replace(px, e.data[px:px+4], img[:4]), replace(py, e.data[py:py+4], img[4:])}, extra...))
 	return nil
 }
@@ -676,7 +703,7 @@ func (e *Editor) PlaceAll(batch []Placement) ([]int, error) {
 		w, ok := walks[p.Kind]
 		if !ok {
 			var err error
-			if w, err = e.walkSection(p.Kind, "place a "+sectionName(p.Kind)); err != nil {
+			if w, err = e.placementSection(p.Kind, "place a "+sectionName(p.Kind)); err != nil {
 				return nil, err
 			}
 			if w.sec.layout == nil {
@@ -689,7 +716,7 @@ func (e *Editor) PlaceAll(batch []Placement) ([]int, error) {
 		}
 		index[i] = w.n() + counts[p.Kind]
 		counts[p.Kind]++
-		added[p.Kind] = append(added[p.Kind], p.Record...)
+		added[p.Kind] = append(added[p.Kind], w.stored(p.Record)...)
 	}
 	// An array's new records end where the next array's count word begins, so
 	// the two parts share an offset and are one splice: records, then the word.

@@ -244,6 +244,11 @@ func (d Dialogue) Pages() ([]DialogueNode, error) {
 // Shown are the nodes a talk can show, in file order: those reached from the
 // first by a page's next and by its replies.
 func (d Dialogue) Shown() []DialogueNode {
+	return d.shown(func(DialogueReply) bool { return true })
+}
+
+// shown is Shown over the replies open admits.
+func (d Dialogue) shown(open func(DialogueReply) bool) []DialogueNode {
 	seen := map[int]bool{}
 	var visit func(id int)
 	visit = func(id int) {
@@ -256,7 +261,9 @@ func (d Dialogue) Shown() []DialogueNode {
 			visit(n.Next)
 		}
 		for _, r := range n.Replies {
-			visit(r.Next)
+			if open(r) {
+				visit(r.Next)
+			}
 		}
 	}
 	if len(d.Nodes) > 0 {
@@ -347,12 +354,15 @@ func (d Dialogue) CanEnd(from int, open func(n DialogueNode, i int) bool) bool {
 	return false
 }
 
-// Endless is the first node the talk can show from which no reply ever leads
-// to an end, whatever the conditions; ok is false for a talk without one.
-func (d Dialogue) Endless() (n DialogueNode, ok bool) {
-	for _, n := range d.Shown() {
-		if !d.CanEnd(n.ID, func(DialogueNode, int) bool { return true }) {
-			return n, true
+// Endless is the first node a talk can show one of the heroes from which no
+// reply open to that hero ever leads to an end; ok is false for a talk without
+// one. Each of heroes reports the replies one hero can ever be offered.
+func (d Dialogue) Endless(heroes []func(DialogueReply) bool) (n DialogueNode, ok bool) {
+	for _, open := range heroes {
+		for _, n := range d.shown(open) {
+			if !d.CanEnd(n.ID, func(n DialogueNode, i int) bool { return open(n.Replies[i]) }) {
+				return n, true
+			}
 		}
 	}
 	return DialogueNode{}, false

@@ -21,15 +21,31 @@ const SpellPowerMax = math.MaxUint8
 // field table fields.
 func enchantmentSection(fields func(*Editor, []byte) []Field) *section {
 	return &section{name: "enchantment", typeID: alm.TypeTileMarkers, layout: enchantmentLayout, x: 4, y: 8, cellShift: 8,
-		length: enchantmentLength, cellless: notCellSpell, checkCell: checkSpellCell, fields: fields,
+		length: enchantmentLength, omitted: enchantmentOmitted, cellless: notCellSpell, checkCell: checkSpellCell, fields: fields,
 		deleteParts: enchantmentDeleteParts,
 	}
 }
 
+// enchantmentOmitted is how many leading bytes of a record the map's type-9
+// section leaves out. The editor's records are always the whole head: walk
+// widens what it reads and narrows what it writes.
+func enchantmentOmitted(e *Editor, sp span) int {
+	if sp.payloadSize < 4 {
+		return 0
+	}
+	return alm.EnchantmentOmitted(e.u32(alm.FileFormatVersion), e.u32(sp.payloadOff), e.data[sp.payloadOff+4:sp.payloadOff+sp.payloadSize])
+}
+
+// untagged reports a map whose type-9 records hold no tag word.
+func (e *Editor) untagged() bool {
+	sp, ok := e.locate().at(alm.TypeTileMarkers)
+	return ok && enchantmentOmitted(e, sp) > 0
+}
+
 func enchantmentDeleteParts(e *Editor, recipes walk, index int) ([]part, error) {
-	at, size := recipes.at(index)
-	spatial := e.u32(at+4) != 0 || e.u32(at+8) != 0
-	if spatial && !spellRecordKnown(e.data[at:at+size]) {
+	rec := recipes.record(e, index)
+	spatial := !spellCellless(rec)
+	if spatial && !spellRecordKnown(rec) {
 		return nil, fmt.Errorf("mapedit: unknown spell record kind is read-only")
 	}
 	if !e.locate().carries(alm.TypeLoot) {
@@ -86,7 +102,7 @@ func (e *Editor) recipeRemovalParts(loot walk, gone []int) []part {
 	drop := map[int]bool{}
 	for _, i := range gone {
 		links(i, func(_ int, link uint32) {
-			if at, _ := recipes.at(int(link) - 1); e.u32(at+4) == 0 && e.u32(at+8) == 0 {
+			if spellCellless(recipes.record(e, int(link)-1)) {
 				drop[int(link)-1] = true
 			}
 		})
@@ -120,14 +136,7 @@ func (e *Editor) recipeRemovalParts(loot walk, gone []int) []part {
 }
 
 func enchantmentLength(_ *Editor, b []byte) int {
-	if len(b) < enchantmentHead {
-		return -1
-	}
-	n := uint64(binary.LittleEndian.Uint32(b[22:]))
-	if n > uint64(len(b)-enchantmentHead)/6 {
-		return -1
-	}
-	return enchantmentHead + int(n)*6
+	return alm.EnchantmentRecordSize(b, 0)
 }
 
 func enchantmentLayout(e *Editor, sp span) (arrayLayout, error) {
@@ -166,7 +175,8 @@ func enchantmentFields(e *Editor, rec []byte) []Field {
 		{Key: "spell", Label: "editor.cast.spell", Offset: 18, Width: 2, Min: 0, Max: 28},
 		{Key: "power", Label: "editor.cast.power", Offset: 20, Width: 2, Min: 0, Max: SpellPowerMax, WholePower: binary.LittleEndian.Uint16(rec[12:]) != 8},
 	}
-	if binary.LittleEndian.Uint16(rec[12:]) == 4 {
+	// The scan range is the tag word, which an untagged record does not hold.
+	if binary.LittleEndian.Uint16(rec[12:]) == 4 && !e.untagged() {
 		out = append(out, Field{Key: "range", Label: "editor.cast.range", Offset: 0, Width: 4, Min: 0, Max: math.MaxUint8})
 	}
 	if IsTrapKind(binary.LittleEndian.Uint16(rec[12:])) {

@@ -69,16 +69,22 @@ func bindCellTails(w *sim.World, m *alm.Map) error {
 	}
 	tails := make([]sim.CellTail, len(bindings))
 	for i, b := range bindings {
-		tails[i] = sim.CellTail{X: int32(b.X), Y: int32(b.Y),
-			Bytes: [6]byte{b.Spell, b.Power, b.SourceX, b.SourceY, b.LastX, b.LastY}}
+		tails[i] = bindingTail(b)
 	}
 	return w.DeclareCellTails(CapCellTails(m, w, tails))
 }
 
+// bindingTail is the six-byte record a map's binding puts on its cell.
+func bindingTail(b alm.CellBinding) sim.CellTail {
+	return sim.CellTail{X: int32(b.X), Y: int32(b.Y),
+		Bytes: [6]byte{b.Spell, b.Power, b.SourceX, b.SourceY, b.LastX, b.LastY}}
+}
+
 // CapCellTails states of each trap whether w casts it at its game's cap: its
-// power is above the cap and m's last record on the cell, of the same spell
-// and power, carries no mark. A rebuild and a LOAD, whose saved record holds
-// the six bytes alone, ask the map again.
+// power is above the cap, its six bytes are those of m's last record on the
+// cell and that record carries no mark. A trap a script wrote differs in them
+// and casts whole. A rebuild and a LOAD, whose saved record holds the six
+// bytes alone, ask the map again.
 func CapCellTails(m *alm.Map, w *sim.World, tails []sim.CellTail) []sim.CellTail {
 	bindings, err := m.CellBindings()
 	if err != nil {
@@ -89,8 +95,8 @@ func CapCellTails(m *alm.Map, w *sim.World, tails []sim.CellTail) []sim.CellTail
 		t := &out[i]
 		t.Capped = false
 		for _, b := range bindings {
-			if int32(b.X) == t.X && int32(b.Y) == t.Y && b.Spell == t.Bytes[0] && b.Power == t.Bytes[1] {
-				t.Capped = !b.Whole && w.CapsMapPower(b.Power)
+			if own := bindingTail(b); own.X == t.X && own.Y == t.Y {
+				t.Capped = own.Bytes == t.Bytes && !b.Whole && w.CapsMapPower(b.Power)
 			}
 		}
 	}

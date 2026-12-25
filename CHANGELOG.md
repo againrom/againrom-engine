@@ -198,6 +198,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A network game no longer breaks off because the host's map file was changed after he chose the map: both play the map he chose.
 - [BASE] In a network game a long talk with replies keeps working when a map raises many other dialogues meanwhile, and of two players' different answers only one counts. Before, the later replies did nothing, or both answers did.
 - [BASE] A player can join a network game while the host is on his way to an inn, or to a shop of the second game's later towns. Before, he was refused.
+- [ROM1] A map of an older format with a trap added in the map editor starts again. Before, the game refused it.
+- [ROM1] A trap a map script lays with a power above 100 keeps that power after a load, also on a cell where the map has a trap of its own.
 
 ### For map makers and modders
 
@@ -282,6 +284,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A building number in a map script that is too large for a map names no building. Before, it could name another one.
 - [BASE] The list of a map's text pages in the editor names each page by what it is for, such as Briefing. Before, it showed file names; the search still finds them.
 - [BASE] A mod's road picture of the world map may have two places side by side: they are joined. Before, the game hung when it opened that map.
+- [BASE] The editor keeps a trap of a map of an older format in the form that format has. A very old map with no units now says it takes none, instead of saving a map that does not open.
+- [BASE] The check of a mod no longer warns of a talk that never ends when each hero has a way out of it.
 
 ### For developers
 

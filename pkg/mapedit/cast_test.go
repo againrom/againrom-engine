@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"testing"
 
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
 )
 
@@ -169,4 +170,47 @@ func TestCellSpellConstructorRecords(t *testing.T) {
 	if _, err := e.AddSpellFrom(mapedit.SpellConstructor(0), 0, 0, 0); err == nil || !bytes.Equal(before, e.Bytes()) {
 		t.Fatal("constructed a trap at the item-recipe cell")
 	}
+}
+
+// A map older than the tag version keeps its records without the tag word, and
+// one an earlier editor added a tagged trap to still opens.
+func TestTrapOfAnUntaggedVersionMapReadsBack(t *testing.T) {
+	trapped := func(version uint32, data []byte) *mapedit.Editor {
+		data = bytes.Clone(data)
+		binary.LittleEndian.PutUint32(data[alm.FileFormatVersion:], version)
+		e, err := mapedit.New(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return e
+	}
+	check := func(e *mapedit.Editor, size int) {
+		t.Helper()
+		again, err := mapedit.New(e.Bytes())
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, err := again.Map()
+		if err != nil {
+			t.Fatal(err)
+		}
+		cells, err := m.CellBindings()
+		if err != nil || len(cells) != 1 || cells[0].X != 20 || cells[0].Y != 21 || cells[0].SourceX != 20 {
+			t.Fatalf("cell bindings %+v, %v", cells, err)
+		}
+		if got := len(m.TileMarkers.Body); got != size {
+			t.Fatalf("section body %d bytes, want %d", got, size)
+		}
+	}
+	add := func(e *mapedit.Editor) *mapedit.Editor {
+		t.Helper()
+		if _, err := e.AddSpellFrom(mapedit.SpellConstructor(0), 20, 21, 0); err != nil {
+			t.Fatal(err)
+		}
+		return e
+	}
+	plain := freshRecords(t).Bytes()
+	check(add(trapped(989, plain)), 34)
+	tagged := add(trapped(990, plain)).Bytes()
+	check(trapped(989, tagged), 38)
 }

@@ -314,8 +314,7 @@ func (e *Editor) resizeRecords(off Cell, w, h int, admits func(ResizeItem, int, 
 			return nil, err
 		}
 		for i := range wk.n() {
-			at, l := wk.at(i)
-			rec := e.data[at : at+l]
+			rec := wk.record(e, i)
 			r := resizeRecord{item: ResizeItem{Kind: k, Name: sec.name, Index: i}}
 			first := [2]bool{}
 			if sec.cellless == nil || !sec.cellless(rec) {

@@ -6,6 +6,7 @@ import (
 
 const enchantmentHeadSize = 26
 const enchantmentElementSize = 6
+const enchantmentTagSize = 4
 
 // WholePowerMark in the high byte of a cell spell's power word says the cast
 // takes the low byte whole. The first game reads the low byte alone and casts
@@ -39,6 +40,47 @@ func HeldPowerOf(word uint16) (power uint16, held bool) {
 	return WholePowerFrom, true
 }
 
+// EnchantmentRecordSize is the length of the type-9 record at the start of b,
+// whose head leaves out omitted leading bytes, or -1 when it does not fit.
+func EnchantmentRecordSize(b []byte, omitted int) int {
+	head := enchantmentHeadSize - omitted
+	if len(b) < head {
+		return -1
+	}
+	n := uint64(binary.LittleEndian.Uint32(b[head-4:]))
+	if n > uint64(len(b)-head)/enchantmentElementSize {
+		return -1
+	}
+	return head + int(n)*enchantmentElementSize
+}
+
+// EnchantmentOmitted is how many leading bytes the records of a type-9 body
+// leave out of the head, for the map reader and the editor alike. A record of
+// a file older than the tag version has no tag. A body of such a file that
+// reads only with the tag is one an earlier editor of ours added to.
+func EnchantmentOmitted(version, count uint32, body []byte) int {
+	if version >= enchantmentTagVersion {
+		return 0
+	}
+	if !enchantmentsFill(count, body, enchantmentTagSize) && enchantmentsFill(count, body, 0) {
+		return 0
+	}
+	return enchantmentTagSize
+}
+
+// enchantmentsFill reports count records that take body exactly.
+func enchantmentsFill(count uint32, body []byte, omitted int) bool {
+	off := 0
+	for i := uint32(0); i < count; i++ {
+		size := EnchantmentRecordSize(body[off:], omitted)
+		if size < 0 {
+			return false
+		}
+		off += size
+	}
+	return off == len(body)
+}
+
 func (m *Map) decodeEnchantments() error {
 	if !m.Present(TypeTileMarkers) {
 		m.Enchantments = nil
@@ -46,11 +88,8 @@ func (m *Map) decodeEnchantments() error {
 	}
 	b := m.TileMarkers.Body
 	off := 0
-	// An older file's record has no leading tag; the tag reads as zero.
-	tag := 0
-	if m.FormatVersion < enchantmentTagVersion {
-		tag = 4
-	}
+	// An untagged record's tag reads as zero.
+	tag := EnchantmentOmitted(m.FormatVersion, m.TileMarkers.Count, b)
 	head := enchantmentHeadSize - tag
 	// Count comes from the file. Bound the capacity by the smallest possible
 	// number of records the already in-bounds body could hold before allocating;

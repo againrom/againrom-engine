@@ -160,8 +160,7 @@ func (e *Editor) Fields(k Kind, i int) ([]Field, error) {
 	if err != nil {
 		return nil, err
 	}
-	at, l := w.at(i)
-	fields := w.sec.fields(e, e.data[at:at+l])
+	fields := w.sec.fields(e, w.record(e, i))
 	if w.sec.locked != nil {
 		fields = slices.Clone(fields)
 		for j := range fields {
@@ -177,7 +176,6 @@ func (e *Editor) CardFields(k Kind, i int) ([]Field, error) {
 	if err != nil {
 		return nil, err
 	}
-	at, l := w.at(i)
 	list := w.sec.cardFields
 	if list == nil {
 		list = w.sec.fields
@@ -185,7 +183,7 @@ func (e *Editor) CardFields(k Kind, i int) ([]Field, error) {
 	if list == nil {
 		return nil, nil
 	}
-	fields := list(e, e.data[at:at+l])
+	fields := list(e, w.record(e, i))
 	if w.sec.locked != nil {
 		fields = slices.Clone(fields)
 		for j := range fields {
@@ -268,9 +266,10 @@ func (e *Editor) SetFields(k Kind, i int, sets ...FieldSet) error {
 	if err != nil {
 		return err
 	}
-	at, l := w.at(i)
-	rec := e.data[at : at+l]
+	at, _ := w.at(i)
+	rec := w.record(e, i)
 	next := cloneBytes(rec)
+	l := len(rec)
 	lo, hi := l, 0
 	var extra []part
 	seen := map[string]bool{}
@@ -315,10 +314,10 @@ func (e *Editor) SetFields(k Kind, i int, sets ...FieldSet) error {
 		lo, hi = min(lo, f.Offset), max(hi, f.Offset+f.Width)
 	}
 	if len(next) == l {
-		e.apply(append(edit{replace(at+lo, rec[lo:hi], next[lo:hi])}, extra...))
+		e.apply(append(edit{replace(at+lo-w.omitted, rec[lo:hi], next[lo:hi])}, extra...))
 		return nil
 	}
-	e.apply(append(edit{replace(at, rec, next), e.sizeWordPart(w.span, len(next)-l)}, extra...))
+	e.apply(append(edit{replace(at, w.stored(rec), w.stored(next)), e.sizeWordPart(w.span, len(next)-l)}, extra...))
 	return nil
 }
 
@@ -342,8 +341,8 @@ func (e *Editor) SetTextField(k Kind, i int, key, value string) error {
 	if err != nil {
 		return err
 	}
-	at, l := w.at(i)
-	f, ok := fieldByKey(w.sec.fields(e, e.data[at:at+l]), key)
+	rec := w.record(e, i)
+	f, ok := fieldByKey(w.sec.fields(e, rec), key)
 	if !ok || f.Text == nil {
 		return fmt.Errorf("mapedit: no %s text field %q", w.sec.name, key)
 	}
@@ -354,7 +353,8 @@ func (e *Editor) SetTextField(k Kind, i int, key, value string) error {
 	if err != nil {
 		return fmt.Errorf("mapedit: %s: %w", f.said(), err)
 	}
-	p := at + f.Offset
+	at, _ := w.at(i)
+	p := at + f.Offset - w.omitted
 	e.apply(edit{replace(p, e.data[p:p+f.Width], out)})
 	return nil
 }

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"againrom/pkg/data"
+	"againrom/pkg/herokind"
 	"againrom/pkg/mod"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
@@ -334,6 +335,22 @@ func longAnimations(d mod.Data) (warnings mod.Warnings) {
 	return warnings
 }
 
+// heroReplies is, for each starting hero, whether a reply's hero conditions
+// admit him; every other condition can hold in some game.
+func heroReplies() (out []func(mod.DialogueReply) bool) {
+	for _, hero := range []herokind.Kind{
+		herokind.Of(false, false), herokind.Of(false, true), herokind.Of(true, false), herokind.Of(true, true),
+	} {
+		s := innState{audience: &offerAudience{hero: hero}}
+		out = append(out, func(r mod.DialogueReply) bool {
+			return !slices.ContainsFunc(r.When, func(c mod.DialogueCondition) bool {
+				return c.Hero != "" && !s.holds(c.OfferCondition())
+			})
+		})
+	}
+	return out
+}
+
 // endlessTalks warns of each talk of the missions' maps, and of each mod's
 // town folder, with a page from which no reply leads to an end.
 func endlessTalks(d mod.MissionData, towns map[string]map[string][]byte) (warnings mod.Warnings) {
@@ -344,7 +361,7 @@ func endlessTalks(d mod.MissionData, towns map[string]map[string][]byte) (warnin
 			if err != nil {
 				continue
 			}
-			if n, endless := talk.Endless(); endless {
+			if n, endless := talk.Endless(heroReplies()); endless {
 				warnings = append(warnings, mod.Refuse("editor.mod.warn.endlesstalk",
 					itemFileError(id, file, n.Line, "node %d: every reply leads back to more replies, and the talk never ends; add a reply that ends it", n.ID), file, n.Line))
 			}

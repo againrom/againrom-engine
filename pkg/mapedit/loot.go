@@ -308,16 +308,16 @@ func cloneStockRecipeParts(e, src *Editor, rec []byte, share bool) ([]part, erro
 		if uint64(link) > uint64(from.n()) {
 			return nil, fmt.Errorf("mapedit: stock item links missing recipe %d", link)
 		}
-		at, size := from.at(int(link - 1))
-		if src.u32(at+4) != 0 || src.u32(at+8) != 0 {
+		recipe := from.record(src, int(link-1))
+		if !spellCellless(recipe) {
 			return nil, fmt.Errorf("mapedit: stock item links coordinate-bearing recipe %d", link)
 		}
 		if share && src != e && uint64(link) <= uint64(recipes.n()) {
-			if here, n := recipes.at(int(link - 1)); n == size && bytes.Equal(e.data[here:here+n], src.data[at:at+size]) {
+			if bytes.Equal(recipes.record(e, int(link-1)), recipe) {
 				continue
 			}
 		}
-		data = append(data, src.data[at:at+size]...)
+		data = append(data, recipes.stored(recipe)...)
 		count++
 		binary.LittleEndian.PutUint32(rec[p:], uint32(recipes.n()+count))
 	}
