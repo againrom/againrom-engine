@@ -12,14 +12,14 @@ import (
 // unitHiredInputs pins source files whose hired party members the engine
 // presents under its own convention: the mercenary backing type in U148 for a
 // hired Human whose raw record holds 0, and a manifest Name that is empty for a
-// standard hire name or the hired type's name for a nameless Unit. Each such
-// difference is dropped from the comparison only for a hired party member and
-// only when the raw record is nameless or carries the standard hire name; the
-// count of dropped differences is pinned.
+// standard hire name. Each such difference is dropped from the comparison only
+// for a hired party member and only when the raw record carries the standard
+// hire name; the count of dropped differences is pinned. A hired siege engine
+// is nameless in both (PARTY-060).
 var unitHiredInputs = map[string]int{
-	"2026-10-02/projectiles-original-en/game0022.sav": 29,
-	"2026-10-02/projectiles-original-en/game0023.sav": 29,
-	"2026-10-02/projectiles-original-en/game0024.sav": 29,
+	"2026-10-02/projectiles-original-en/game0022.sav": 14,
+	"2026-10-02/projectiles-original-en/game0023.sav": 14,
+	"2026-10-02/projectiles-original-en/game0024.sav": 14,
 }
 
 var unitD8Inputs = map[string]struct {
@@ -159,7 +159,7 @@ func TestMilestone2UnitScalars(t *testing.T) {
 				_, standard := mercenaryHireTypeFromName(rawName[archive])
 				convention := strings.HasSuffix(difference, "live manifest Name differs") ||
 					strings.Contains(difference, " U148: World=") && strings.HasSuffix(difference, " raw=0x0")
-				if isHired && convention && (rawName[archive] == "" || standard) {
+				if isHired && convention && standard {
 					dropped++
 					continue
 				}

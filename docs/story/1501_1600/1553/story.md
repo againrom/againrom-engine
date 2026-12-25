@@ -116,8 +116,8 @@ Release witnesses the next release must run on `rom2-en` and `rom2-ru`:
 `TestReleaseSecondOriginalTownLoadRoundTrip`, `TestReleaseSecondOriginalTownLoadFollowsTheFile`,
 `TestReleaseSecondOriginalMissionLoadIsRefused`, `TestReleaseSecondTownNamedSaveContinuation`,
 `TestReleaseSecondTownSaveEntryPoints`, `TestReleaseSecondTownTwoContinuation`,
-`TestReleaseSecondMissionTwentyFailureDoesNotLeave`, `TestReleaseCampaignActorInnIdentity` and
-`TestReleaseCampaignActorFireAfterTownLoad`, and `TestReleaseSecondOriginalMissionFileKeepsTheCompanion`,
+`TestReleaseSecondMissionTwentyFailureDoesNotLeave`, `TestReleaseSecondCampaignActorInnIdentity` and
+`TestReleaseSecondCampaignActorFireAfterTownLoad`, and `TestReleaseSecondOriginalMissionFileKeepsTheCompanion`,
 which LOADs the corpus mission 30 files `game0012` and `game9999` and the owner's mission 31 files
 `game0017` and `game9999` from `gameversions/saves/2026-10-30` and checks `npc:22`, his reason 3
 and the campaign's identities 21 and 22. The mission LOAD's carried party and the shared group

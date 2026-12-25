@@ -48,7 +48,7 @@ experience and carried items only until the program closes.
 | `TestInstalledShapeFileEntersWithItsItemsAndSkill` | 7 |
 | `TestOversizedCarriedItemsAreRefused` | 7 |
 
-Release tests at the release: `TestReleaseMultiplayerRouteFirstGame`, `TestReleaseMultiplayerRouteSecondGame`,
+Release tests at the release: `TestReleaseMultiplayerRouteFirstGame`, `TestReleaseSecondGameMultiplayerRoute`,
 `TestReleaseInstalledCharacterFilesReadAndWriteBack`, `TestReleaseCharacterStoreDecodesTheInstalledCharacterFiles`.
 
 ## Open debt

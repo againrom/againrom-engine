@@ -8,8 +8,7 @@ type missionCarry struct {
 	tip     string
 	tipOpen bool
 	// next marks a mission that was won: into the next one the pack strip and
-	// the spell book go over as well (SESS-308). The mark is the entry's: the map
-	// end selects the primary hero, a town room can move it (UNIT-685).
+	// the spell book go over as well (SESS-308).
 	next       bool
 	pack, book bool
 }

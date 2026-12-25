@@ -40,13 +40,13 @@ intercept or raid quest now walks to the Inn once the quest is taken; before, no
 
 | test | rules |
 |---|---|
-| `TestReleaseSessionInnRewardCellsShowPrizesAndAllyAndTheAllyIsDrawn` | 3, 4, 5, 7 |
+| `TestReleaseSecondGameInnRewardCellsShowPrizesAndAllyAndTheAllyIsDrawn` | 3, 4, 5, 7 |
 | `TestCheatActorUsesItsExactRowAndCompleteConstructor` (extended) | 3 |
-| `TestReleaseSessionInnInterceptUnitSetsOutForTheInn` | 1, 2, 6, 8 |
+| `TestReleaseSecondGameInnInterceptUnitSetsOutForTheInn` | 1, 2, 6, 8 |
 | `TestSessionInnBlocksOfferAndSettleEveryKind` (extended) | 8 |
 
-Release tests at the release: `TestReleaseSessionInnRewardCellsShowPrizesAndAllyAndTheAllyIsDrawn`,
-`TestReleaseSessionInnInterceptUnitSetsOutForTheInn`.
+Release tests at the release: `TestReleaseSecondGameInnRewardCellsShowPrizesAndAllyAndTheAllyIsDrawn`,
+`TestReleaseSecondGameInnInterceptUnitSetsOutForTheInn`.
 
 ## Open debt
 

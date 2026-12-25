@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"image"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -87,10 +88,11 @@ func groupDriver(t *testing.T) *mapWorld {
 // this kind sharing a tag inside one advance as ONE order, so a press over a
 // selection is one group order and not that many single ones. The tag's VALUE is
 // not the driver's and is compared nowhere — a tag reaches no world field, so
-// what has to agree is the partition.
+// what has to agree is the partition. The units stand in the walk of the unit
+// map, one bucket here and its newest first (AI-1828).
 func groupCommands() []sim.Command {
 	cmds := make([]sim.Command, 0, len(groupIDs))
-	for _, id := range groupIDs {
+	for _, id := range slices.Backward(groupIDs) {
 		cmds = append(cmds, sim.Command{Kind: sim.KindGroupMoveTo,
 			Entity: sim.EntityID(id), X: groupTargetX, Y: groupTargetY})
 	}

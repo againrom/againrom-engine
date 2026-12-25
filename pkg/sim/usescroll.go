@@ -370,6 +370,27 @@ func (w *World) returnScroll(ci int) bool {
 	return w.cancelScroll(ci) && w.dropQueuedScroll(ci)
 }
 
+// forfeitScroll ends the scroll cast of a reader whose scroll has no pack to go
+// back to: the scroll is lost, so that a SAVE names no missing target
+// (DIV-3310). A World still without its derivation keeps the cast, since the
+// scroll may go back once it has one.
+func (w *World) forfeitScroll(ci int) bool {
+	s := w.orderStateAt(ci)
+	if s.scroll == scrollNone || w.entities[ci].ActorLoad.Source.Class == 2 && w.sourceDerive == nil {
+		return false
+	}
+	k := s.scrollAt
+	if !w.destroyScroll(k) {
+		// The scroll's saved row is gone; the cast alone is left.
+		w.scrollCasts = append(w.scrollCasts[:k], w.scrollCasts[k+1:]...)
+	}
+	w.clearOrder(ci)
+	if w.entities[ci].PendingOrder.Kind == PendingScroll {
+		w.entities[ci].PendingOrder = PendingOrder{}
+	}
+	return true
+}
+
 func (w *World) cancelScrollAt(ci, k int) bool {
 	if !w.sourceMutationReady(ci) || !w.hasActorContainer(ci) {
 		return false

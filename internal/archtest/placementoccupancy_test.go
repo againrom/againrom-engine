@@ -6,10 +6,10 @@ import (
 	"testing"
 )
 
-// placementOccupancyFile holds placementOpen, the fit test placement asks.
+// placementOccupancyFile holds placementOpenOn, the fit test placement asks.
 const placementOccupancyFile = "pkg/sim/route.go"
 
-// TestPlacementAsksOneOccupancyPredicate: placementOpen holds no occupancy loop.
+// TestPlacementAsksOneOccupancyPredicate: placementOpenOn holds no occupancy loop.
 func TestPlacementAsksOneOccupancyPredicate(t *testing.T) {
 	wd, err := os.Getwd()
 	if err != nil {
@@ -27,20 +27,20 @@ func TestPlacementAsksOneOccupancyPredicate(t *testing.T) {
 	if !ok {
 		t.Fatalf("%s is missing; the guard checks nothing", placementOccupancyFile)
 	}
-	start := strings.Index(src, "func (w *World) placementOpen(")
+	start := strings.Index(src, "func (w *World) placementOpenOn(")
 	if start < 0 {
-		t.Fatal("placementOpen is missing; the guard checks nothing")
+		t.Fatal("placementOpenOn is missing; the guard checks nothing")
 	}
 	body := src[start:]
 	if end := strings.Index(body, "\n}\n"); end >= 0 {
 		body = body[:end]
 	}
 	if !strings.Contains(body, "w.occupancyOpenFootprint(") {
-		t.Errorf("placementOpen no longer asks occupancyOpenFootprint")
+		t.Errorf("placementOpenOn no longer asks occupancyOpenFootprint")
 	}
 	for _, banned := range []string{"footprintsOverlap(", "range w.entities", "heldCell()"} {
 		if strings.Contains(body, banned) {
-			t.Errorf("placementOpen spells its own occupancy rule: %s", banned)
+			t.Errorf("placementOpenOn spells its own occupancy rule: %s", banned)
 		}
 	}
 }

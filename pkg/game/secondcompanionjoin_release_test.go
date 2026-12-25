@@ -386,10 +386,10 @@ func TestReleaseSecondMissionThirtyWithoutTheTalk(t *testing.T) {
 	}
 }
 
-// TestSecondTestPlayPartyHoldsTheCompanionsTheCampaignHasJoined starts missions
+// TestReleaseSecondGameTestPlayPartyHoldsTheCompanionsTheCampaignHasJoined starts missions
 // 20 and 50 the way test play does and checks the party: the hero alone
 // before Iglez and Daina join, the hero with both after.
-func TestSecondTestPlayPartyHoldsTheCompanionsTheCampaignHasJoined(t *testing.T) {
+func TestReleaseSecondGameTestPlayPartyHoldsTheCompanionsTheCampaignHasJoined(t *testing.T) {
 	f := secondGameFront(t)
 	class, female := defaultChargenAxes()
 	res := ui.ChargenResult{Name: "Hero", Choices: []int{int(boolInt32(female)), int(boolInt32(class)), 0}, Stats: []int{31, 27, 24, 29}}

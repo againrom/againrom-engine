@@ -54,13 +54,23 @@ const selfTestName = "TestScanMatchesTheCheckedInPopulationList"
 // audit unless scripts/check-milestone2-acceptance.sh opened it.
 const corpusAuditGate = "sessionCorpusAudit"
 
+// secondGameGate is the pkg/game test helper that skips a test unless the
+// install holds the second game. The release run of that game starts the tests
+// named secondGameName alone.
+const (
+	secondGameGate = "secondGameRoot"
+	secondGameName = "TestReleaseSecond"
+)
+
 // Test names one gated test function: its package import path, its own
 // function name, and the first helper on a route to the skip. Via is empty
-// when the test contains the skip itself.
+// when the test contains the skip itself. Second says that the test reaches
+// secondGameGate.
 type Test struct {
 	Package string
 	Func    string
 	Via     string
+	Second  bool
 }
 
 // ID is the manifest key: "<package>.<func>".
@@ -149,10 +159,12 @@ func scanDir(dir, importPath string) (release, audits []Test, err error) {
 			}
 		}
 		audit := reaching(bodies, func(name string, _ *ast.BlockStmt) bool { return name == corpusAuditGate })
+		second := reaching(bodies, func(name string, _ *ast.BlockStmt) bool { return name == secondGameGate })
 		for name, via := range reaching(bodies, func(_ string, body *ast.BlockStmt) bool { return bodyHasGatedSkip(body) }) {
 			if IsTestFunc(bodies[name]) {
 				if _, found := audit[name]; !found {
-					release = append(release, Test{Package: importPath, Func: name, Via: via})
+					_, ofSecond := second[name]
+					release = append(release, Test{Package: importPath, Func: name, Via: via, Second: ofSecond})
 				}
 			}
 		}

@@ -107,8 +107,8 @@ func TestSecondRecordsLoadRaisesNoUnitTheFileLacks(t *testing.T) {
 	}
 }
 
-// One mission file's records carry a named Outpost and Inn, a Pointer's zero
-// count, a companion's literal own name and a corpse's command through LOAD
+// One mission file's records carry a named Outpost and Inn, a Pointer's own
+// slot, a companion's literal own name and a corpse's command through LOAD
 // and SAVE.
 func TestSecondMissionProducerKeepsEachRecordField(t *testing.T) {
 	sign := pointerSaveRecord()
@@ -156,8 +156,8 @@ func TestSecondMissionProducerKeepsEachRecordField(t *testing.T) {
 		for _, r := range doc.Objects {
 			key, _ := secondRecordValue(r, "Identity")
 			if want, ok := classes[key]; ok {
-				if word, has := secondRecordValue(r, "P6C"); r.Class != want || has && word != 0 {
-					t.Fatalf("%s: structure %#x is a %s of word %#x, want a %s and word 0", name, key, r.Class, word, want)
+				if word, has := secondRecordValue(r, "P6C"); r.Class != want || has && word != sign.word {
+					t.Fatalf("%s: structure %#x is a %s of word %#x, want a %s and word %#x", name, key, r.Class, word, want, sign.word)
 				}
 				delete(classes, key)
 			}

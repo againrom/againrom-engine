@@ -14,11 +14,11 @@ import (
 	"againrom/pkg/ui"
 )
 
-// TestReleaseSessionInnPageIsItsKindsInnScreen enters a session map's Inn
+// TestReleaseSecondGameInnPageIsItsKindsInnScreen enters a session map's Inn
 // of each kind on the install and reads the drawn frame: the town Inn's
 // centre art of that kind, the original's button panel over the right, and
 // the Inn's offers as cards along the bottom, with no campaign tip.
-func TestReleaseSessionInnPageIsItsKindsInnScreen(t *testing.T) {
+func TestReleaseSecondGameInnPageIsItsKindsInnScreen(t *testing.T) {
 	for _, tc := range secondVisitTowns {
 		t.Run(tc.name, func(t *testing.T) {
 			c := visitCasesOf(tc.inn)[1]
@@ -116,10 +116,10 @@ func sessionInnShare(frame *image.RGBA, pic image.Image, r image.Rectangle, at i
 	return float64(same) / float64(all)
 }
 
-// TestReleaseSessionInnTakenQuestShowsItsTextOnTheMap takes a quest at a
+// TestReleaseSecondGameInnTakenQuestShowsItsTextOnTheMap takes a quest at a
 // session Inn and reads the map's QUESTS panel with text smoothing on: every
 // session kind has a card line, and no glyph of the panel is hidden.
-func TestReleaseSessionInnTakenQuestShowsItsTextOnTheMap(t *testing.T) {
+func TestReleaseSecondGameInnTakenQuestShowsItsTextOnTheMap(t *testing.T) {
 	c := visitCasesOf(67)[1]
 	c.front = func(t *testing.T) *FrontEnd { return secondGameFront(t) }
 	c.mapB = func(t *testing.T) []byte {

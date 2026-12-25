@@ -49,9 +49,9 @@ its seats from town options (`inn.go` innInput) and is left as it was: it holds 
 | `TestMapInnQuestsSurviveMissionSaveAndPayOnce`, the `pkg/game` Inn page tests | 2 |
 | `TestInnKindsAreReadFromTheTable`, `TestCheckInnKindsNamesAKindOutsideTheTable` | 4 |
 
-Release tests at the release: `TestReleaseSessionInnPageIsItsKindsInnScreen`.
+Release tests at the release: `TestReleaseSecondGameInnPageIsItsKindsInnScreen`.
 
 ## Open debt
 
-- `TestReleaseSessionInnPageIsItsKindsInnScreen` fails on engine main `623055e19` as on this change (the ogre
+- `TestReleaseSecondGameInnPageIsItsKindsInnScreen` fails on engine main `623055e19` as on this change (the ogre
   portrait of the selected hunt card is not drawn); it waits for a hotfix of its own.

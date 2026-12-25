@@ -12,7 +12,7 @@ import (
 // arms went through one restore: the application state, the explored plane,
 // the animation clock and the actor IDs the selection binds.
 var firstFrameBaseDigests = map[string]string{
-	"decoded document":        "774b13f21c49adebc7757c8b",
+	"decoded document":        "a4290265c8126dacfc4272cb",
 	"file store speed 4":      "24dd4f259c9ba6cc33868845",
 	"file store speed 8 book": "54ab2b0349e722962ea59813",
 }

@@ -1168,7 +1168,7 @@ func secondCampaignTail(s Snapshot) (*sav.SecondTail, error) {
 func secondUnsaleableLast(doc *sav.DocumentData, hero uint16) {
 	unsaleable := func(ref uint16) int {
 		if ref != 0 && int(ref) <= len(doc.Objects) {
-			if price, err := savedStructureValue(&doc.Objects[ref-1], "F48"); err == nil && int32(price) < 0 {
+			if price, err := savedStructureValue(&doc.Objects[ref-1], "T1C"); err == nil && int32(price) < 0 {
 				return 1
 			}
 		}

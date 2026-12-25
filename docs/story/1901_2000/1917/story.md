@@ -35,7 +35,7 @@ may not; `internal/archtest` names `init` beside the table.
 | the `pkg/game` Inn and town page tests, unchanged | 1, 2, 3 |
 | `TestInnPageHasOneBuilderPerPart` | 3 |
 
-Release tests: `TestReleaseSessionInnPageIsItsKindsInnScreen`, `TestReleaseSecondInnPatrons`.
+Release tests: `TestReleaseSecondGameInnPageIsItsKindsInnScreen`, `TestReleaseSecondInnPatrons`.
 
 ## Open debt
 

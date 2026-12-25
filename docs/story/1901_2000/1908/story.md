@@ -53,7 +53,7 @@ framed rows and its buttons clear of the corners.
 | `TestCharacterPageIsTheGamesRow`, `TestCharacterStoreListsEachGamesFolder` | 3, 8 |
 | `TestGeneratorDescriptionsShareEveryField`, `TestGeneratorDescriptionsEveryValueIsCited` | 1, 8 |
 
-Release tests at the release: `TestReleaseMultiplayerOpensTheCharacterList`, `TestReleaseMultiplayerRouteSecondGame`.
+Release tests at the release: `TestReleaseMultiplayerOpensTheCharacterList`, `TestReleaseSecondGameMultiplayerRoute`.
 Frames and the screen-by-screen comparison: `review/story1908-mp-screens/RESULT.md`, `RESULT-2.md`.
 
 ## Open debt

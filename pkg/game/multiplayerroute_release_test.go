@@ -320,6 +320,6 @@ func TestReleaseMultiplayerRouteFirstGame(t *testing.T) {
 }
 
 // The owner's multiplayer route on an installed second game.
-func TestReleaseMultiplayerRouteSecondGame(t *testing.T) {
+func TestReleaseSecondGameMultiplayerRoute(t *testing.T) {
 	routeInstalled(t, secondGameFront(t))
 }

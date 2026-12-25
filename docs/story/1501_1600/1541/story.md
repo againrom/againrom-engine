@@ -41,7 +41,7 @@ The current SAV preserves membership and appearance through its existing policy 
 
 ## Proof
 
-The installed witnesses are `TestReleaseCampaignActorInnIdentity`, `TestReleaseCampaignActorHireRoute`, `TestReleaseCampaignActorFireAfterTownLoad` and `TestReleaseCampaignActorLossControls`. Each process reads one explicit root. They drive App headless selection and ordinary SAVE/LOAD routes; no window or audio is required.
+The installed witnesses are `TestReleaseSecondCampaignActorInnIdentity`, `TestReleaseSecondCampaignActorHireRoute`, `TestReleaseSecondCampaignActorFireAfterTownLoad` and `TestReleaseCampaignActorLossControls`. Each process reads one explicit root. They drive App headless selection and ordinary SAVE/LOAD routes; no window or audio is required.
 
 Git archives of the requested base `698240cb51f50233dbd6db12040a604b0b9e0fd7` and integrated main `08613cb0b8d8bac88b44ef50103b8d9fcb111dca` receive the same witness source as the candidate. Each comparison has 178 equal files per ROM1 root and 18 per ROM2 root: 390 of 390, including raw SAV. Loss controls cover all fifteen first-game squad types at the four levels, five companion IDs across four sex/class inputs and four mission bands, 17 party portraits and production sprite frames, mission-30 World and raw SAV. The second-game control covers the existing Iglez join and the slot-773 Dina addition producer. Receipts stay outside the repository in the lane notes.
 

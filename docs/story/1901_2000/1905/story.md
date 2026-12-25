@@ -52,7 +52,7 @@ it as before; Games and Join do nothing yet. Cancel or Escape goes one box back,
 | `TestCharacterRowEntersAMultiplayerMapWithTheStoredCharacter` | 1, 5, 6 |
 | `TestNewCharacterIsGeneratedStoredAndListed` | 2, 8 |
 
-Release tests at the release: `TestReleaseMultiplayerRouteFirstGame`, `TestReleaseMultiplayerRouteSecondGame`,
+Release tests at the release: `TestReleaseMultiplayerRouteFirstGame`, `TestReleaseSecondGameMultiplayerRoute`,
 `TestReleaseMultiplayerOpensTheCharacterList`. Evidence: review folder story1905-mp-connect-create, RESULT.md.
 
 ## Open debt

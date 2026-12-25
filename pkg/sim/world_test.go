@@ -68,6 +68,7 @@ func init() {
 	worldMethods = append(worldMethods, "SavedClock")
 	worldMethods = append(worldMethods, "OutcomePass", "StructureRuntimeID", "KeepsEveryGroup")
 	worldArgReaders["StructureRuntimeID"] = []reflect.Value{reflect.ValueOf(StructureID(1))}
+	worldArgReaders["InnTimeRuns"] = []reflect.Value{reflect.ValueOf(uint64(1))}
 	// A mission's entry seats its mod's global variables.
 	worldMethods = append(worldMethods, "ScriptGlobals", "SeatScriptGlobals")
 	worldWriters = append(worldWriters, "SeatScriptGlobals")

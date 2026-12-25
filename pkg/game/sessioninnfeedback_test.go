@@ -124,6 +124,11 @@ func TestSessionInnControlsShowTheirPressAndSound(t *testing.T) {
 	if !requested(rec, from, "talk.wav") {
 		t.Errorf("About quest released on its plaque requested %v, want talk.wav", rec.keys(from))
 	}
+	// A kind with no text of its own says the default one in a box.
+	if s.TownBox() == "" {
+		t.Error("About quest opened no box")
+	}
+	s.CloseTownBox()
 	for _, name := range []string{"get", "leave"} {
 		at := centre(plaque[name])
 		pointer("move", at)

@@ -57,9 +57,9 @@ Under an open game menu the picture holds still from tick to tick; it already di
 
 Release tests at the release: `TestReleaseActivePauseRenderedWorld`, `TestReleaseMessageLineDrawsInstalledPickupText`,
 `TestReleaseCheatOrdinaryChatAndNamesUseInstalledAlphabet`, `TestReleaseMissionTipControlsAndTipsMode`,
-`TestReleaseSessionInnTakenQuestShowsItsTextOnTheMap`, `TestReleaseAClickOutsideTheEscMenuReachesNothing`,
+`TestReleaseSecondGameInnTakenQuestShowsItsTextOnTheMap`, `TestReleaseAClickOutsideTheEscMenuReachesNothing`,
 `TestReleasePauseMenuVisitsEveryDestination`, `TestReleaseSecondGameMenuDrawsInstalledArt`, `TestReleaseHeadlessFrame*`,
-`TestReleaseDialogueBackdropMissionPlayerRoute`, `TestReleaseMultiplayerRouteSecondGame`.
+`TestReleaseDialogueBackdropMissionPlayerRoute`, `TestReleaseSecondGameMultiplayerRoute`.
 
 ## Open debt
 

@@ -55,7 +55,7 @@ death return on Space keeps the nearest free cell search: it never called the le
 | `TestSecondPlacementSkipsRowsBelowTwelveOnASessionMapOnly` | 7 |
 | `TestSessionLeaveFromInsideTheBandStartsRadiusThreeOnTheClampedCell` | 4 |
 
-Release tests at the release: `TestReleaseMultiplayerRouteSecondGame`, `TestReleaseMultiplayerRouteFirstGame`,
+Release tests at the release: `TestReleaseSecondGameMultiplayerRoute`, `TestReleaseMultiplayerRouteFirstGame`,
 `TestReleaseStructureUse1150`.
 
 ## Open debt

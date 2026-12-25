@@ -31,7 +31,7 @@ func TestCmdGroupGuardAnchorsEveryLivingMembersCurrentCell(t *testing.T) {
 	b.Group = group
 	c := engFighter(3, owner, 7, 7)
 	c.Group = group
-	c.HP = -3 // dead: excluded from groupLivingMembers
+	c.HP = -3 // fallen: the setter still reaches him (AI-1017, R2-ENGINE-1696)
 	w := engWorld(t, engRel(t), a, b, c)
 
 	ia, ib, ic := indexOfEntity(w.entities, 1), indexOfEntity(w.entities, 2), indexOfEntity(w.entities, 3)
@@ -48,9 +48,9 @@ func TestCmdGroupGuardAnchorsEveryLivingMembersCurrentCell(t *testing.T) {
 	if got := entityAt(t, w, 2); got.PostX != 22 || got.PostY != 23 {
 		t.Errorf("entity 2 (living): post is (%d,%d), want its current cell (22,23)", got.PostX, got.PostY)
 	}
-	if got := entityAt(t, w, 3); got.PostX != 7 || got.PostY != 7 {
-		t.Errorf("entity 3 (dead): post is (%d,%d), want the constructed cell (7,7) unchanged — "+
-			"a member that is not alive must not be written", got.PostX, got.PostY)
+	if got := entityAt(t, w, 3); got.PostX != 24 || got.PostY != 25 {
+		t.Errorf("entity 3 (fallen): post is (%d,%d), want its current cell (24,25): the setter asks no member",
+			got.PostX, got.PostY)
 	}
 }
 
@@ -66,7 +66,7 @@ func TestCmdGroupStandGroundAnchorsEveryLivingMembersCurrentCell(t *testing.T) {
 	a.Group = group
 	b := engFighter(2, owner, 6, 6)
 	b.Group = group
-	b.HP = -3 // dead: excluded
+	b.HP = -3 // fallen
 	w := engWorld(t, engRel(t), a, b)
 
 	ia, ib := indexOfEntity(w.entities, 1), indexOfEntity(w.entities, 2)
@@ -83,9 +83,9 @@ func TestCmdGroupStandGroundAnchorsEveryLivingMembersCurrentCell(t *testing.T) {
 	if got := entityAt(t, w, 1); got.PostX != 30 || got.PostY != 31 {
 		t.Errorf("entity 1 (living): post is (%d,%d), want its current cell (30,31)", got.PostX, got.PostY)
 	}
-	if got := entityAt(t, w, 2); got.PostX != 6 || got.PostY != 6 {
-		t.Errorf("entity 2 (dead): post is (%d,%d), want the constructed cell (6,6) unchanged — "+
-			"a member that is not alive must not be written", got.PostX, got.PostY)
+	if got := entityAt(t, w, 2); got.PostX != 32 || got.PostY != 33 {
+		t.Errorf("entity 2 (fallen): post is (%d,%d), want its current cell (32,33): the setter asks no member",
+			got.PostX, got.PostY)
 	}
 }
 

@@ -199,7 +199,12 @@ func TestAPlacedPersonOfTheSecondGameWearsOnlyWhatSuitsHisClass(t *testing.T) {
 		tbl := wearTable([]string{"Sword", "", "Arm3", "Arm7"}, wearWeapons(), wearShields(), armors)
 		tbl.StockUse = tc.rule
 		tbl.Humans.(defCollection)[1].params[slotHumanType] = tc.typeID
-		w := wearWorld(t, tbl)
+		m := humanMap()
+		m.Units[0].ClassID = int16(tc.typeID)
+		w, err := mapload.FromALMWith(m, tbl, mapload.DifficultyNormal)
+		if err != nil {
+			t.Fatal(err)
+		}
 		worn, _ := w.Equipped(0)
 		pack, _ := w.Carried(0)
 		if worn[6] == 0 {

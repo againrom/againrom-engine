@@ -55,8 +55,8 @@ No `internal/archtest` guard: no cheap static check separates a rule table from 
 | `TestShopNullAndCastEarlyReturnsUseTheirExactDrawPrefixes`, `TestShopMageWeightedCastTakesAHundredTimesThePrice` | 1, 4 |
 | `TestShopCastPriceUsesThePublishedScalarPowerControls`, `TestDeathItemsAreTheShopDrawOfOneCategory` | 1, 4 |
 
-Release tests at the release: `TestReleaseSessionInnPageIsItsKindsInnScreen`,
-`TestReleaseSessionInnTakenQuestShowsItsTextOnTheMap`, `TestReleaseShopEnchantedSalesKeepMagicShelfAndValues`,
+Release tests at the release: `TestReleaseSecondGameInnPageIsItsKindsInnScreen`,
+`TestReleaseSecondGameInnTakenQuestShowsItsTextOnTheMap`, `TestReleaseShopEnchantedSalesKeepMagicShelfAndValues`,
 `TestReleaseEnchantedItemProducerPopulation`, `TestReleaseEnchantedItemStarsChangeEveryMeasuredShopGrid`.
 
 ## Open debt

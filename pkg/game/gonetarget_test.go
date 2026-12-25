@@ -98,22 +98,23 @@ func TestASaveInTheTurnLoadsTheSameWalk(t *testing.T) {
 	}
 }
 
-// A fallen first unit of a press is skipped; one in the dead state ends it.
+// A fallen first unit of a press is skipped; one in the dead state ends it. The
+// walk of the unit map meets 102 before 101 (AI-1828).
 func TestTheClientPressSkipsAFallenFirstUnit(t *testing.T) {
 	for _, second := range []bool{false, true} {
 		for damage, want := range map[int32]bool{0: true, 50: true, 59: true, 60: false} {
 			f := corpseDecayedFixtureFront(t, second, orderFixtureUnit(101, 14), orderFixtureUnit(102, 16))
 			mw := f.live
 			if damage > 0 {
-				sim.Step(mw.world, []sim.Command{sim.Damage(101, damage)})
+				sim.Step(mw.world, []sim.Command{sim.Damage(102, damage)})
 			}
 			mw.tick()
 			mw.enqueue(101, 14, 22)
 			mw.enqueue(102, 14, 22)
 			mw.tick()
-			if e, _ := mw.world.Entity(102); e.HasTarget != want {
-				first, _ := mw.world.Entity(101)
-				t.Errorf("second game %v, first unit HP %d: unit 102 ordered %v, want %v", second, first.HP, e.HasTarget, want)
+			if e, _ := mw.world.Entity(101); e.HasTarget != want {
+				first, _ := mw.world.Entity(102)
+				t.Errorf("second game %v, first unit HP %d: unit 101 ordered %v, want %v", second, first.HP, e.HasTarget, want)
 			}
 		}
 	}

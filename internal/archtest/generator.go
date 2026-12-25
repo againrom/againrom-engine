@@ -53,7 +53,7 @@ var generatorGameNames = map[string]bool{
 
 // generatorPartyProducers are the two producers that assemble a party: the
 // default party and the generated one.
-var generatorPartyProducers = map[string]bool{"MissionPartyAs": true, "generatorParty": true}
+var generatorPartyProducers = map[string]bool{"MissionPartyOf": true, "generatorParty": true}
 
 // generatorWitnessBegins open a witness's own mission with the generated
 // party; they choose no game's start.

@@ -9,7 +9,7 @@ import (
 // A second-game signpost the hero has seen and left behind stays drawn on the
 // explored map, but gives no hover and a click opens no message until it is in
 // sight again (R2-ENGINE-5376).
-func TestSignpostOutOfSightGivesNoHoverOrMessage(t *testing.T) {
+func TestReleaseSecondGameSignpostOutOfSightGivesNoHoverOrMessage(t *testing.T) {
 	f := secondGameFront(t)
 	app := f.App("second")
 	app.Layout(1024, 768)

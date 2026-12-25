@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"image"
+	"maps"
 	"os"
 	"sort"
 	"strings"
@@ -112,12 +113,9 @@ func generatorTipFrames(t *testing.T, f *FrontEnd, picture int) map[string]tipFr
 	return out
 }
 
-// TestReleaseTipFrameDigests composes every tip the engine shows on the
-// installed root and records its rectangle, text and pixels: the rooms, the
-// shop's second text, the generator steps and the first mission tip. Two
-// revisions that draw the same tips print the same lines; the lines go to
-// AGAINROM_TIP_FRAME_DIGESTS when it names a file.
-func TestReleaseTipFrameDigests(t *testing.T) {
+// firstTipRoot skips the test for a root that holds the second game.
+func firstTipRoot(t *testing.T) {
+	t.Helper()
 	root := os.Getenv("AGAINROM_ASSETS")
 	if root == "" {
 		t.Skip("no AGAINROM_ASSETS: tip frames need a lawful install")
@@ -126,60 +124,82 @@ func TestReleaseTipFrameDigests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	second := archives.Game() == base.GameROM2
-	frames := map[string]tipFrame{}
-	if second {
-		for picture := range 4 {
-			f := secondGameFront(t)
-			f.Options = OptionsStore{}
-			f.PersistenceContext.tipsOff = false
-			for k, v := range generatorTipFrames(t, f, picture) {
-				frames[k] = v
-			}
-		}
-	} else {
-		for _, room := range []struct {
-			name   string
-			choose int
-		}{{"tavern", 0}, {"shop", 1}, {"school", 2}} {
-			f := missionTipFront(t)
-			s := f.TownScreen().(*townScreen)
-			if room.name == "tavern" {
-				sq := s.TownSquareView()
-				frames["room-square"] = tipFrame{view: sq.Tip, panel: tipPanelAlone(sq.Tip, 640, 480), frame: ui.ComposeTownSquare(sq)}
-			}
-			s.Choose(room.choose)
-			switch room.name {
-			case "shop":
-				v := s.ShopScreen()
-				frames["room-shop"] = tipFrame{view: v.TipPanel, panel: tipPanelAlone(v.TipPanel, 640, 480), frame: ui.ComposeShopScreen(v, image.Point{}, false, nil, false)}
-			default:
-				v := s.TownSurface()
-				frames["room-"+room.name] = tipFrame{view: v.Tip, panel: tipPanelAlone(v.Tip, 640, 480), frame: ui.ComposeTownSurface(v)}
-			}
-		}
-		f := missionTipFront(t)
-		app := roomTipTownApp(t, f)
-		s := roomTipEnterShop(t, f, app)
-		roomTipSteps(t, app, 3)
-		roomTipPutOnTable(t, s)
-		roomTipSteps(t, app, 1)
-		v := s.ShopScreen()
-		frames["room-shop-second"] = tipFrame{view: v.TipPanel, panel: tipPanelAlone(v.TipPanel, 640, 480), frame: ui.ComposeShopScreen(v, image.Point{}, false, nil, false)}
-
-		for picture := range 4 {
-			g := missionTipFront(t)
-			for k, v := range generatorTipFrames(t, g, picture) {
-				frames[k] = v
-			}
-		}
-
-		m := missionTipFront(t)
-		mapp, live := openMissionTipMap(t, m, 10)
-		pageMissionDialogue(t, mapp, live, "start dialogue")
-		mv := live.view.MissionTip()
-		frames["mission-10-start"] = tipFrame{view: mv, panel: tipPanelAlone(mv, 1024, 768), frame: ui.ComposeMissionTip(live.view, 1024, 768)}
+	if archives.Game() == base.GameROM2 {
+		t.Skip("the root holds the second game")
 	}
+}
+
+// TestReleaseTipFrameDigests composes every tip the engine shows on the
+// installed root and records its rectangle, text and pixels: the rooms, the
+// shop's second text, the generator steps and the first mission tip. Two
+// revisions that draw the same tips print the same lines; the lines go to
+// AGAINROM_TIP_FRAME_DIGESTS when it names a file.
+func TestReleaseTipFrameDigests(t *testing.T) {
+	firstTipRoot(t)
+	frames := map[string]tipFrame{}
+	for _, room := range []struct {
+		name   string
+		choose int
+	}{{"tavern", 0}, {"shop", 1}, {"school", 2}} {
+		f := missionTipFront(t)
+		s := f.TownScreen().(*townScreen)
+		if room.name == "tavern" {
+			sq := s.TownSquareView()
+			frames["room-square"] = tipFrame{view: sq.Tip, panel: tipPanelAlone(sq.Tip, 640, 480), frame: ui.ComposeTownSquare(sq)}
+		}
+		s.Choose(room.choose)
+		switch room.name {
+		case "shop":
+			v := s.ShopScreen()
+			frames["room-shop"] = tipFrame{view: v.TipPanel, panel: tipPanelAlone(v.TipPanel, 640, 480), frame: ui.ComposeShopScreen(v, image.Point{}, false, nil, false)}
+		default:
+			v := s.TownSurface()
+			frames["room-"+room.name] = tipFrame{view: v.Tip, panel: tipPanelAlone(v.Tip, 640, 480), frame: ui.ComposeTownSurface(v)}
+		}
+	}
+	f := missionTipFront(t)
+	app := roomTipTownApp(t, f)
+	s := roomTipEnterShop(t, f, app)
+	roomTipSteps(t, app, 3)
+	roomTipPutOnTable(t, s)
+	roomTipSteps(t, app, 1)
+	v := s.ShopScreen()
+	frames["room-shop-second"] = tipFrame{view: v.TipPanel, panel: tipPanelAlone(v.TipPanel, 640, 480), frame: ui.ComposeShopScreen(v, image.Point{}, false, nil, false)}
+
+	for picture := range 4 {
+		g := missionTipFront(t)
+		for k, v := range generatorTipFrames(t, g, picture) {
+			frames[k] = v
+		}
+	}
+
+	m := missionTipFront(t)
+	mapp, live := openMissionTipMap(t, m, 10)
+	pageMissionDialogue(t, mapp, live, "start dialogue")
+	mv := live.view.MissionTip()
+	frames["mission-10-start"] = tipFrame{view: mv, panel: tipPanelAlone(mv, 1024, 768), frame: ui.ComposeMissionTip(live.view, 1024, 768)}
+	recordTipFrames(t, frames)
+}
+
+// TestReleaseSecondGameTipFrameDigests does the same with the generator steps
+// of the second game.
+func TestReleaseSecondGameTipFrameDigests(t *testing.T) {
+	frames := map[string]tipFrame{}
+	for picture := range 4 {
+		maps.Copy(frames, generatorTipFrames(t, secondTipFront(t), picture))
+	}
+	recordTipFrames(t, frames)
+}
+
+func secondTipFront(t *testing.T) *FrontEnd {
+	f := secondGameFront(t)
+	f.Options = OptionsStore{}
+	f.PersistenceContext.tipsOff = false
+	return f
+}
+
+func recordTipFrames(t *testing.T, frames map[string]tipFrame) {
+	t.Helper()
 	names := make([]string, 0, len(frames))
 	for k, v := range frames {
 		if !v.view.Showing() {
@@ -220,46 +240,9 @@ func withTipRow(t *testing.T, e base.Edition, event, room, class string, change 
 // whose rectangle or text changes changes its family's frame, so equal
 // digests come from equal rows, not from a frame that ignores them.
 func TestReleaseTipFramesFollowTheirRows(t *testing.T) {
-	root := os.Getenv("AGAINROM_ASSETS")
-	if root == "" {
-		t.Skip("no AGAINROM_ASSETS: tip frames need a lawful install")
-	}
-	archives, err := OpenArchives(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	e := archives.Game().Edition()
-	generator := func(t *testing.T) string {
-		var f *FrontEnd
-		if archives.Game() == base.GameROM2 {
-			f = secondGameFront(t)
-			f.Options = OptionsStore{}
-			f.PersistenceContext.tipsOff = false
-		} else {
-			f = missionTipFront(t)
-		}
-		c := ui.NewChargen(f.ChargenSetup())
-		return tipDigest(ui.ComposeChargenFrame(c))
-	}
-	t.Run("generator", func(t *testing.T) {
-		before := generator(t)
-		withTipRow(t, e, "pre-create-enter", "", "", func(r *ui.TipRow) { r.Rect[1] += 8; r.Rect[3] += 8 })
-		if generator(t) == before {
-			t.Error("a moved pre-create row left the generator frame unchanged")
-		}
-	})
-	t.Run("generator text", func(t *testing.T) {
-		before := generator(t)
-		withTipRow(t, e, "pre-create-enter", "", "", func(r *ui.TipRow) {
-			r.Text = tipTables[e.Tips].Row("first-skill-click", "", "").Text
-		})
-		if generator(t) == before {
-			t.Error("a retexted pre-create row left the generator frame unchanged")
-		}
-	})
-	if archives.Game() == base.GameROM2 {
-		return
-	}
+	firstTipRoot(t)
+	e := base.GameROM1.Edition()
+	generatorTipsFollowTheirRows(t, e, missionTipFront)
 	square := func(t *testing.T) string {
 		f := missionTipFront(t)
 		return tipDigest(ui.ComposeTownSquare(f.TownScreen().(*townScreen).TownSquareView()))
@@ -299,6 +282,34 @@ func TestReleaseTipFramesFollowTheirRows(t *testing.T) {
 		withTipRow(t, e, "dialogue-close", "", "", func(r *ui.TipRow) { r.Text.File = "main/text/battle/m%d/tips%02d.txt.missing" })
 		if v, after := mission(t); after == before || v.Showing() {
 			t.Error("a mission row naming no shipped text still showed the popup")
+		}
+	})
+}
+
+// TestReleaseSecondGameTipFramesFollowTheirRows is the same control for the
+// second game's generator.
+func TestReleaseSecondGameTipFramesFollowTheirRows(t *testing.T) {
+	generatorTipsFollowTheirRows(t, base.GameROM2.Edition(), func(t *testing.T) *FrontEnd { return secondTipFront(t) })
+}
+
+func generatorTipsFollowTheirRows(t *testing.T, e base.Edition, front func(*testing.T) *FrontEnd) {
+	generator := func(t *testing.T) string {
+		return tipDigest(ui.ComposeChargenFrame(ui.NewChargen(front(t).ChargenSetup())))
+	}
+	t.Run("generator", func(t *testing.T) {
+		before := generator(t)
+		withTipRow(t, e, "pre-create-enter", "", "", func(r *ui.TipRow) { r.Rect[1] += 8; r.Rect[3] += 8 })
+		if generator(t) == before {
+			t.Error("a moved pre-create row left the generator frame unchanged")
+		}
+	})
+	t.Run("generator text", func(t *testing.T) {
+		before := generator(t)
+		withTipRow(t, e, "pre-create-enter", "", "", func(r *ui.TipRow) {
+			r.Text = tipTables[e.Tips].Row("first-skill-click", "", "").Text
+		})
+		if generator(t) == before {
+			t.Error("a retexted pre-create row left the generator frame unchanged")
 		}
 	})
 }

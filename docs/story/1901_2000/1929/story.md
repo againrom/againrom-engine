@@ -52,7 +52,7 @@ a death, and a value cannot say where to look):
 | `TestInnKindAddedAsRowIsOfferedDrawnAndPaid`, the Inn offer, arrival and message tests in `pkg/sim`, the Inn page tests in `pkg/game` (unchanged) | 1, 2, 3, 4 |
 | `TestInnKindsAreReadFromTheTable`, `TestCheckInnKindsNamesAKindOutsideTheTable` (unchanged) | 5 |
 
-Release tests at the release: `TestReleaseSessionInnPageIsItsKindsInnScreen`, `TestReleaseSecondInnPatrons`.
+Release tests at the release: `TestReleaseSecondGameInnPageIsItsKindsInnScreen`, `TestReleaseSecondInnPatrons`.
 
 ## Open debt
 

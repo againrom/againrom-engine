@@ -47,7 +47,7 @@ grey out and take no press. Every other control of these screens already pressed
 | `TestMultiplayerPageControlsShowTheirStatesAndSounds` | 5, 6, 7 |
 | `TestSecondInnRequestsItsRoomSounds`, `TestConnectionBoxesLeadFromAcceptToTheMapChoice` | 2, 6 |
 
-Release tests at the release: `TestReleaseSessionInnPageIsItsKindsInnScreen`, `TestReleaseSecondInnPatrons`.
+Release tests at the release: `TestReleaseSecondGameInnPageIsItsKindsInnScreen`, `TestReleaseSecondInnPatrons`.
 Census and evidence: the review folder story1913-mp-screen-feedback, `RESULT.md`.
 
 ## Open debt

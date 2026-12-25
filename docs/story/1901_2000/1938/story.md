@@ -49,7 +49,7 @@ shows, its shroud edge or its heal patients by naming a value; no flag of one ga
 Release tests at the release: `TestReleaseFogStampAfterColdLoad`, `TestReleaseSecondGameMinimapMarks`,
 `TestReleaseAutoHealing1191MenuNativeAndOriginalSave`, `TestReleaseGroupAttackKeepsAStafflessMageHealing`,
 `TestReleaseMission90CastleMeetsViewTop`, `TestReleaseMultiplayerRouteFirstGame`,
-`TestReleaseMultiplayerRouteSecondGame`, `TestReleaseAPickupWhoseSackWentCompletesAfterColdLoad`.
+`TestReleaseSecondGameMultiplayerRoute`, `TestReleaseAPickupWhoseSackWentCompletesAfterColdLoad`.
 
 ## Open debt
 

@@ -36,9 +36,9 @@ panels already were row text keys. The six callers of questPage ask the row's on
 | `TestCheckInnPageNamesEachPlantedShape`, new case "a board read at a call site" | 3 |
 | existing Inn, tavern and town tests (unchanged) | 1, 2 |
 
-Release tests at the release: `TestReleaseSessionInnPageIsItsKindsInnScreen`, `TestReleaseSecondInnPatrons`,
+Release tests at the release: `TestReleaseSecondGameInnPageIsItsKindsInnScreen`, `TestReleaseSecondInnPatrons`,
 `TestReleaseSecondInnHireSeatAbout`, `TestReleaseSecondTownInnHireSaveAndFire`,
-`TestReleaseCampaignActorInnIdentity`, `TestReleaseReniestaTavernJoinAndMapKeepBothCharacters`.
+`TestReleaseSecondCampaignActorInnIdentity`, `TestReleaseReniestaTavernJoinAndMapKeepBothCharacters`.
 
 ## Open debt
 

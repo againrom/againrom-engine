@@ -53,22 +53,6 @@ func TestReleaseCampaignActorLossControls(t *testing.T) {
 	if os.Getenv("AGAINROM_ASSETS") == "" {
 		t.Skip("set AGAINROM_ASSETS to a lawful install")
 	}
-	if filepath.Base(os.Getenv("AGAINROM_ASSETS")) == "rom2-en" || filepath.Base(os.Getenv("AGAINROM_ASSETS")) == "rom2-ru" {
-		for _, dina := range []bool{false, true} {
-			f, app, _ := secondIglezJoins(t)
-			name := "controlled"
-			if dina {
-				f.Town.second.bank[773] = 23
-				f.CampaignSession.leftLocation(f.townInstall(), true)
-				name += "-dina"
-			}
-			actorWitnessReceipt(t, name+"-party", f.Carried)
-			secondLaterChoose(t, app, "EXIT", "GATES")
-			secondLaterEnter(t, f, app, 30)
-			actorWitnessMission(t, f, app, name)
-		}
-		return
-	}
 	f := releaseFront(t)
 	f.SetDeterministicFrames(true)
 	f.Carried = f.ChargenParty(ui.ChargenResult{Name: "Actor", Choices: []int{0, 0, 3}, Stats: []int{31, 27, 24, 29}})
@@ -118,6 +102,22 @@ func TestReleaseCampaignActorLossControls(t *testing.T) {
 	actorWitnessMission(t, f, app, "first")
 }
 
+func TestReleaseSecondCampaignActorLossControls(t *testing.T) {
+	for _, dina := range []bool{false, true} {
+		f, app, _ := secondIglezJoins(t)
+		name := "controlled"
+		if dina {
+			f.Town.second.bank[773] = 23
+			f.CampaignSession.leftLocation(f.townInstall(), true)
+			name += "-dina"
+		}
+		actorWitnessReceipt(t, name+"-party", f.Carried)
+		secondLaterChoose(t, app, "EXIT", "GATES")
+		secondLaterEnter(t, f, app, 30)
+		actorWitnessMission(t, f, app, name)
+	}
+}
+
 func actorWitnessMission(t *testing.T, f *FrontEnd, app *ui.App, name string) {
 	t.Helper()
 	actorWitnessReceipt(t, name+"-world", f.live.world.Hash())
@@ -154,7 +154,7 @@ func actorWitnessMission(t *testing.T, f *FrontEnd, app *ui.App, name string) {
 	}
 }
 
-func TestReleaseCampaignActorInnIdentity(t *testing.T) {
+func TestReleaseSecondCampaignActorInnIdentity(t *testing.T) {
 	f, app, s, _ := secondTownTwo(t)
 	secondLaterChoose(t, app, "TAVERN")
 	s.TownSquareActive(true)
@@ -212,7 +212,7 @@ func actorWitnessSelect(t *testing.T, app *ui.App, s *townScreen, npc int) {
 	t.Fatalf("NPC %d has no seat", npc)
 }
 
-func TestReleaseCampaignActorHireRoute(t *testing.T) {
+func TestReleaseSecondCampaignActorHireRoute(t *testing.T) {
 	for _, hire := range []int{1, 2, 3, 4, 5, 6, 7} {
 		t.Run(fmt.Sprint(hire), func(t *testing.T) {
 			f, app, s, _ := secondTownTwo(t)
@@ -324,7 +324,7 @@ func TestReleaseCampaignActorHireRoute(t *testing.T) {
 	}
 }
 
-func TestReleaseCampaignActorFireAfterTownLoad(t *testing.T) {
+func TestReleaseSecondCampaignActorFireAfterTownLoad(t *testing.T) {
 	for _, fired := range []int{1, 3} {
 		t.Run(fmt.Sprint(fired), func(t *testing.T) {
 			f, app, s := secondIglezJoins(t)
@@ -338,13 +338,15 @@ func TestReleaseCampaignActorFireAfterTownLoad(t *testing.T) {
 				secondLaterChoose(t, app, fmt.Sprintf("HIRE %d", id))
 				secondInnNotice(t, app)
 			}
+			// The inn refuses SAVE, and the LOAD opens the square.
+			secondLaterChoose(t, app, "EXIT")
 			out := t.TempDir()
 			secondTownNamedSave(t, f, app, out, "Selected hires")
 			cold, coldApp := secondTownCold(t, out, secondSaveFile(t, out, "Selected hires"))
 			cs := cold.TownScreen().(*townScreen)
 			coldApp.SetTown(cs)
 			cs.TownSquareActive(true)
-			secondLaterChoose(t, coldApp, fmt.Sprintf("FIRE %d", fired))
+			secondLaterChoose(t, coldApp, "TAVERN", fmt.Sprintf("FIRE %d", fired))
 			other := 4 - fired
 			if cold.Town.second.bank[511+fired] != 0 || cold.Town.second.bank[511+other] != 1 || len(cold.Carried) != 2 || cold.Carried[1].CompanionNPC != 22 {
 				t.Fatal("Fire changed another hire or the hero")

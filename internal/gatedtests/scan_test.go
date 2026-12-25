@@ -241,6 +241,11 @@ func TestScanMatchesTheCheckedInPopulationList(t *testing.T) {
 		t.Fatalf("Scan: %v", err)
 	}
 	compareWithList(t, release, "testdata/population.txt", populationColumns)
+	for _, test := range release {
+		if test.Second && !strings.HasPrefix(test.Func, secondGameName) {
+			t.Errorf("%s needs the second game's install and no release run starts it; name it %s...", test.ID(), secondGameName)
+		}
+	}
 	compareWithList(t, audits, "testdata/corpusaudit.txt", nil)
 }
 

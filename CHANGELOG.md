@@ -223,7 +223,6 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The damage on the card of a fighter now counts the fire, water, air, earth or astral damage of the things he wears, on a mission and in the town. Before, he struck harder than his card said.
 - [BASE] With the spellbook open and a spell chosen, an order such as Attack or Move now rules one click, and then the pointer casts the chosen spell again. Before, you had to choose the spell anew.
 - [BASE] A second press of Attack, Move, Swarm or Patrol, by key or button, now leaves the order waiting for your click, and the lit button makes no sound. A right click takes the order back. Before, the second press took it back.
-- [ROM1] With a scroll of Fire Arrow chosen, a click on free ground now sends your hero there, as in the original. Before, it was taken for a cast.
 - [BASE] A unit that defends another now goes at a large enemy as soon as any part of it is close to the one defended. Before, only one corner of the enemy counted.
 - [ROM1] When a script puts your hero beside sleeping guards, they notice him a moment later, as in the original. Before, they could strike at once.
 - [ROM2] A petrified unit with little health and an enemy beside it steps back when the Stone Curse ends, as in the original. Before, it did not decide to step back while petrified.
@@ -356,12 +355,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] A selection box takes your unit as soon as it touches a small part of it, and a straight drag becomes a box two pixels sooner, as in the original. Before, the box had to cover more than half of the unit.
 - [ROM2] With Alt held, a box that takes one unit with a group number selects the whole group, as a click does.
 - [BASE] A scroll of an area spell or Teleport clicked over a unit goes to that place, even if the unit walks away, as in the originals; in the second game so does Control Spirit. Before, it followed the unit.
-- [BASE] A scroll from the pack that needs a target does nothing on bare ground, as in the originals. Chosen in the open spell book it stays ready there, and the hero walks to the place.
+- [BASE] A scroll from the pack that needs a target does nothing on bare ground, as in the originals. Chosen in the open spell book it stays ready there, and the hero walks to the place. Before, the first game took such a click for a cast.
 - [BASE] If you choose another unit while a worn thing hangs on the pointer, the thing goes to the pack of the one who wore it. Before, he went on wearing it.
 - [BASE] A press between the buttons of the order panel closes the spell book when a cast waits for its target; the cast stays ready.
 - [ROM2] In an inn on a map, About on a quest without a text says "Nothing to say". Before, nothing opened.
 - [BASE] In an inn on a map where you already have a quest, the first button reads "Cancel quest" and About stays silent and carries no word, as in the original.
-- [BASE] A Heal on a unit whose health stands above its maximum, as some saves keep it, leaves that health. Before, it took health down to the maximum.
 - [ROM2] A town save opened by the original game now shows the hero's full load, and the quest scroll lies after the other things in his bag. Before, the weight left out most of the bag and the scroll lay before them.
 - [ROM1] A hero of a network game who leaves the map through a church with two scrolls ordered and neither read keeps both. Before, the second one was lost.
 - [ROM2] In a network game a courier who comes after the time limit gets no reward, also when the game stood still for a moment waiting for another player just before he came. Before, he was paid.
@@ -372,6 +370,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Large battles and maps with many buildings run and load a little faster.
 - [BASE] An area spell that a map casts at a large unit now falls on the middle of the unit, as a mage's does. Before, it fell on the unit's corner.
 - [BASE] A game is saved also right after `#killall` or a map script has struck a unit that has already fallen, that cannot die or that another unit was about to attack. Before, such a save was refused.
+- [ROM1] A game is saved also when a unit reads a scroll at a target that has left the map and has no pack to put the scroll back into. The unit stops and the scroll is lost. Before, every save was refused.
 - [ROM2] A mission in which you led somebody to an inn can be saved however long you play on, and a save from a long game there opens and saves too. Before, the game grew slower and in the end refused every save.
 - [ROM2] A mage whose gear pushes the level of a school below zero keeps that level while he gains experience. Before, the first small gain raised it to zero until his gear or a level changed.
 

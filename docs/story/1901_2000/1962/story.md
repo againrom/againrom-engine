@@ -46,7 +46,7 @@ gate's six skill bands, and section D's twelve worn records at character accept 
 | `TestMultiplayerMapChoiceFiltersFirstGameAndCountsBadFiles`, `TestFirstGameEntryAndMapChoiceKeepEveryMap` | 6 |
 
 Release tests at the release: `TestReleaseSecondGameMultiplayerMapChoiceCountsInstalledMaps`,
-`TestReleaseFirstGameMultiplayerMapChoiceCountsInstalledMaps`, `TestReleaseMultiplayerRouteSecondGame`.
+`TestReleaseFirstGameMultiplayerMapChoiceCountsInstalledMaps`, `TestReleaseSecondGameMultiplayerRoute`.
 
 ## Open debt
 

@@ -47,6 +47,7 @@ var almReferences = nameTable{
 	"editor.go/(*Editor).SaveBytes":     {"alm.SaveForm"},
 	"editor.go/(*Editor).Map":           {"alm.Map", "alm.OpenFormat"},
 	"unit.go/(*Editor).scriptTargets":   {"alm.ScriptNode"},
+	"loot.go/ownedStocks":               {"alm.Map"},
 	"meta.go/(*Editor).SetEncodedName":  {"alm.MapNameText", "alm.MetaTexts"},
 	"meta.go/(*Editor).SetName":         {"alm.EncodeName", "alm.MetaTexts"},
 	"meta.go/(*Editor).SetWord70":       {"alm.MetaModeAt"},

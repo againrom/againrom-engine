@@ -3,11 +3,9 @@ package game
 import (
 	"image"
 	"math/rand"
-	"os"
 	"strings"
 	"testing"
 
-	"againrom/pkg/base"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -40,34 +38,29 @@ func scrollOfSpell(t *testing.T, f *FrontEnd, name string) sim.ItemInstance {
 	return sim.ItemInstance{}
 }
 
-// scrollRouteMission opens the installed game's first playable mission with
-// the party's first member carrying only item, and returns the front.
+// scrollRouteMission opens the first game's first playable mission with the
+// party's first member carrying only item, and returns the front.
 func scrollRouteMission(t *testing.T, item func(*FrontEnd) sim.ItemInstance) (*FrontEnd, *ui.App) {
 	t.Helper()
-	root := os.Getenv("AGAINROM_ASSETS")
-	if root == "" {
-		t.Skip("no AGAINROM_ASSETS")
-	}
-	archives, err := OpenArchives(root)
-	if err != nil {
+	f := releaseFront(t)
+	f.SetDeterministicFrames(true)
+	scroll := item(f)
+	party := MissionPartyAs(false, f.StartWeapon.Value(), f.Bodies, f.Table)
+	party[0].KnownSpells = 0
+	party[0].CarriedItems = []sim.ItemInstance{scroll}
+	party[0].Carried = []uint16{scroll.Code}
+	f.Carried = party
+	a := f.App("scroll inventory cast")
+	a.Layout(1024, 768)
+	if err := a.OpenMission(f.MissionOpener(10)); err != nil {
 		t.Fatal(err)
 	}
-	if archives.Game() != base.GameROM2 {
-		f := releaseFront(t)
-		f.SetDeterministicFrames(true)
-		scroll := item(f)
-		party := MissionPartyAs(false, f.StartWeapon.Value(), f.Bodies, f.Table)
-		party[0].KnownSpells = 0
-		party[0].CarriedItems = []sim.ItemInstance{scroll}
-		party[0].Carried = []uint16{scroll.Code}
-		f.Carried = party
-		a := f.App("scroll inventory cast")
-		a.Layout(1024, 768)
-		if err := a.OpenMission(f.MissionOpener(10)); err != nil {
-			t.Fatal(err)
-		}
-		return f, a
-	}
+	return f, a
+}
+
+// secondScrollRouteMission is the same in the second game, from its town.
+func secondScrollRouteMission(t *testing.T, item func(*FrontEnd) sim.ItemInstance) (*FrontEnd, *ui.App) {
+	t.Helper()
 	f := secondGameFront(t)
 	scroll := item(f)
 	a := f.App("scroll inventory cast")
@@ -102,18 +95,30 @@ func carriedUnits(mw *mapWorld, id sim.EntityID) int {
 	return n
 }
 
-// TestInventoryScrollRoutesReachTheCast drives a carried scroll through the
-// pack's double click and through a key bound to it, then clicks the map: the
-// scroll is armed, the click makes the order, the scroll is used once and the
-// spell takes effect.
 func TestInventoryScrollRoutesReachTheCast(t *testing.T) {
+	inventoryScrollRoutes(t, func(t *testing.T, item func(*FrontEnd) sim.ItemInstance) (*FrontEnd, *ui.App) {
+		return scrollRouteMission(t, item)
+	})
+}
+
+func TestReleaseSecondGameInventoryScrollRoutesReachTheCast(t *testing.T) {
+	inventoryScrollRoutes(t, func(t *testing.T, item func(*FrontEnd) sim.ItemInstance) (*FrontEnd, *ui.App) {
+		return secondScrollRouteMission(t, item)
+	})
+}
+
+// inventoryScrollRoutes drives a carried scroll through the pack's double
+// click and through a key bound to it, then clicks the map: the scroll is
+// armed, the click makes the order, the scroll is used once and the spell
+// takes effect.
+func inventoryScrollRoutes(t *testing.T, open func(*testing.T, func(*FrontEnd) sim.ItemInstance) (*FrontEnd, *ui.App)) {
 	for _, spell := range []struct {
 		name string
 		self bool
 	}{{"Teleport", false}, {"Fire Ball", false}, {"Shield", true}} {
 		for _, route := range []string{"doubleclick", "boundkey"} {
 			t.Run(spell.name+"/"+route, func(t *testing.T) {
-				f, a := scrollRouteMission(t, func(f *FrontEnd) sim.ItemInstance { return scrollOfSpell(t, f, spell.name) })
+				f, a := open(t, func(f *FrontEnd) sim.ItemInstance { return scrollOfSpell(t, f, spell.name) })
 				mw := f.live
 				id := mw.mission.ids[0]
 				caster := releaseEntity(t, mw, id)

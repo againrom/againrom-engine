@@ -58,7 +58,7 @@ items, and its last item is the enchant row, which today gives that item unchang
 | `TestInnQuestRewardUsesTheVisitingUnitOnce` | 8, 9, 11, 12 |
 | `TestSessionInnRewardGridPaysTheMarkedCellOrKeepsTheList` | 8, 9, 10 |
 
-Release tests at the release: `TestReleaseSessionInnPageIsItsKindsInnScreen`,
+Release tests at the release: `TestReleaseSecondGameInnPageIsItsKindsInnScreen`,
 `TestReleaseInnRegistrationSAVAndNextAction`.
 
 ## Open debt

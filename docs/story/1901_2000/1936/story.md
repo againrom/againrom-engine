@@ -43,8 +43,8 @@ built from these values is added as a row with no code in either package.
 | the Inn page and visit tests in `pkg/game` (unchanged) | 4 |
 | `TestInnKindsAreReadFromTheTable`, `TestCheckInnKindsNamesAKindOutsideTheTable` (unchanged) | 6 |
 
-Release tests at the release: `TestReleaseSessionInnPageIsItsKindsInnScreen`,
-`TestReleaseSessionInnTakenQuestShowsItsTextOnTheMap`, `TestReleaseSecondInnPatrons`,
+Release tests at the release: `TestReleaseSecondGameInnPageIsItsKindsInnScreen`,
+`TestReleaseSecondGameInnTakenQuestShowsItsTextOnTheMap`, `TestReleaseSecondInnPatrons`,
 `TestReleaseInnRegistrationSAVAndNextAction`.
 
 ## Open debt

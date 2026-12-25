@@ -184,7 +184,7 @@ func (w *World) hasMissingTargetCast(e *Entity) bool {
 func (w *World) dropMissingTargetCast(i int) bool {
 	id := w.entities[i].ID
 	for _, c := range w.scrollCasts {
-		if c.Caster == id && !c.AtCell && !c.Queued && indexOfEntity(w.entities, c.Target) < 0 && !w.cancelScroll(i) {
+		if c.Caster == id && !c.AtCell && !c.Queued && indexOfEntity(w.entities, c.Target) < 0 && !w.cancelScroll(i) && !w.forfeitScroll(i) {
 			return false
 		}
 	}

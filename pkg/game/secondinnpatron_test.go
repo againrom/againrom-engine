@@ -301,7 +301,7 @@ func TestSecondInnPersonName(t *testing.T) {
 	}
 }
 
-func TestSecondInnPatronNamesInstalled(t *testing.T) {
+func TestReleaseSecondInnPatronNamesInstalled(t *testing.T) {
 	archives := secondGameRoot(t)
 	in := &InstallResources{Archives: archives}
 	payload, err := archives.Containers.ReadFile(npcNamesPath)

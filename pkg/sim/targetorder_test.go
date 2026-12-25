@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"bytes"
 	"encoding/binary"
 	"reflect"
 	"strconv"
@@ -387,7 +386,9 @@ func TestMissingScrollTargetRefundsReservationAcrossStartedStates(t *testing.T) 
 	}
 }
 
-func TestMissingScrollTargetFailedRefundPreservesStateAndRefusesSave(t *testing.T) {
+// A reader whose target has left the map and whose scroll has no pack to go
+// back to stands and loses the scroll, and the game is saved (DIV-3310).
+func TestMissingScrollTargetFailedRefundLosesTheScrollAndSaves(t *testing.T) {
 	for _, row := range []byte{0, 5, 8} {
 		for _, started := range []bool{false, true} {
 			t.Run(strconv.Itoa(int(row))+"/"+strconv.FormatBool(started), func(t *testing.T) {
@@ -410,24 +411,27 @@ func TestMissingScrollTargetFailedRefundPreservesStateAndRefusesSave(t *testing.
 				}
 				e.ActorState = actorStateEngage
 				o := w.ensureSavedOrder(0)
-				o.State, o.Raw[8] = uint32(actorStateEngage), row
-				hash, actor, order := w.Hash(), *e, *o
-				casts, objects := w.ScrollCasts(), w.savedObjects.Clone()
+				o.State, o.Raw[8], o.Raw[0x68] = uint32(actorStateEngage), row, 0x7d
+				hash, reserved := w.Hash(), c.Item.ObjectID
 				if w.cancelScroll(0) || w.Hash() != hash {
 					t.Fatal("no-container fixture did not refuse its refund atomically")
 				}
 				w.normaliseSavedTargetOrders()
-				if w.Hash() != hash || !reflect.DeepEqual(w.entities[0], actor) || !reflect.DeepEqual(*w.savedOrder(1), order) || !reflect.DeepEqual(w.ScrollCasts(), casts) || !reflect.DeepEqual(w.savedObjects, objects) {
-					t.Fatal("failed missing-target refund changed actor, order or reservation")
+				w.syncCurrentActionCarriers()
+				if row := w.savedObjects.item(reserved); len(w.ScrollCasts()) != 0 || row != nil && !row.Retired {
+					t.Fatal("the reader kept a scroll that cannot go back")
 				}
-				storage := bytes.Repeat([]byte{0x5a}, 4096)
-				before := bytes.Clone(storage)
-				written, err := w.MarshalBinaryInto(storage[:3])
-				if written != nil || err == nil || err.Error() != "sim: actor 1 retains an unresolved cast target" || len(err.Error()) > 128 {
-					t.Fatalf("unrefunded missing-target cast did not return its bounded SAVE refusal: %v", err)
+				if stock, _ := w.CarriedStacks(1); len(stock) != 0 {
+					t.Fatalf("a reader without a pack holds %+v", stock)
 				}
-				if !bytes.Equal(storage, before) || w.Hash() != hash {
-					t.Fatal("refused SAVE changed caller storage or world state")
+				requireTargetStand(t, w)
+				form, err := w.MarshalBinary()
+				if err != nil {
+					t.Fatal("the save was refused", err)
+				}
+				var cold World
+				if err := cold.UnmarshalBinary(form); err != nil || cold.Hash() != w.Hash() {
+					t.Fatal("the lost scroll changed across a native LOAD", err)
 				}
 			})
 		}

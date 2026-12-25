@@ -342,22 +342,32 @@ func TestTheArmIsSpentByOnePress(t *testing.T) {
 		})
 	}
 
-	// A MARQUEE LEAVES IT UP, and it is the marquee rather than the tap that
-	// does so now. A rectangle goes to the selection routine and never reaches
-	// the cursor-to-order dispatch (`AI-SELECT-122`, `AI-CLICK-050`), so it is
-	// not the press the mode was armed for; a TAP does reach the dispatch and
-	// does spend it, which the cases above assert.
-	t.Run("a marquee leaves it up and the next tap orders the new selection", func(t *testing.T) {
+	// A box never gives the order. It ends the mode when it takes a unit, and
+	// one over no unit leaves it for the next click (AI-1829).
+	t.Run("a box over a unit ends it and gives no order", func(t *testing.T) {
 		a, v, s := atOnMap(t)
 		v.sel = selection{atLoID}
 		atArm(a, v)
 
 		atDrag(a, v, atHiCol, atHiRow, atHiCol, atHiRow)
-		if !v.AttackArmed() {
-			t.Fatal("a marquee spent the mode")
+		if v.AttackArmed() {
+			t.Error("the mode survived a box that took a unit")
 		}
 		if !slices.Equal(v.sel, selection{atHiID}) {
-			t.Fatalf("the marquee left %v, want the unit it covered", v.sel)
+			t.Errorf("the box left %v, want the unit it covered", v.sel)
+		}
+		if len(s.attacks) != 0 || len(s.orders) != 0 {
+			t.Errorf("the box ordered %v and %v", s.attacks, s.orders)
+		}
+	})
+	t.Run("a box over no unit leaves it up and the next tap orders", func(t *testing.T) {
+		a, v, s := atOnMap(t)
+		v.sel = selection{atHiID}
+		atArm(a, v)
+
+		atDrag(a, v, atEmptyCol, atEmptyRow, atEmptyCol, atEmptyRow)
+		if !v.AttackArmed() {
+			t.Fatal("a box over no unit spent the mode")
 		}
 
 		atPress(a, v, atFoeCol, atFoeRow)

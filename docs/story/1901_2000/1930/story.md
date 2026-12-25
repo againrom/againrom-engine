@@ -50,7 +50,7 @@ kind, not by the disabled value: audit row 3, its own story.
 | `TestSecondGameLoadPageAsksInTheSameWindow`, `TestFirstGameLoadPageStillAsksInItsBody` | 3, 4 |
 
 Release tests at the release: `TestReleaseMultiplayerOpensTheCharacterList`, `TestReleaseMultiplayerRouteFirstGame`,
-`TestReleaseMultiplayerRouteSecondGame`, `TestReleaseSaveDialogUsesInstalledFontWithoutClipping`,
+`TestReleaseSecondGameMultiplayerRoute`, `TestReleaseSaveDialogUsesInstalledFontWithoutClipping`,
 `TestReleaseSaveDialog1173TownPairOverwriteAndRefusal`, `TestReleaseSharedDialogFrames1185`,
 `TestReleaseSecondGameSavePageWritesSlotsAndLoadPageLoadsThem`, `TestReleaseLoadPageListsEveryModMismatch`.
 

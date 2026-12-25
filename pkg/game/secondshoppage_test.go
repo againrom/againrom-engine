@@ -336,11 +336,11 @@ func TestSecondShopPlaqueAnchorsCheckTheCaptionPositions(t *testing.T) {
 	}
 }
 
-// TestSecondShopPlaqueAnchorsOnTheInstall draws towns 2 and 3's shop pages
+// TestReleaseSecondShopPlaqueAnchorsOnTheInstall draws towns 2 and 3's shop pages
 // from the root AGAINROM_ASSETS names and skips without it, and checks the
 // command plaques at the anchors of R2-ENGINE-2672 and R2-ENGINE-4640 for
 // values of both widths, and a pressed plaque one pixel lower.
-func TestSecondShopPlaqueAnchorsOnTheInstall(t *testing.T) {
+func TestReleaseSecondShopPlaqueAnchorsOnTheInstall(t *testing.T) {
 	root := os.Getenv("AGAINROM_ASSETS")
 	if root == "" {
 		t.Skip("no AGAINROM_ASSETS: the second game's shop pages need a lawful install")

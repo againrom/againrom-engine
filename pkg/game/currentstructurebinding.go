@@ -26,8 +26,7 @@ type currentStructureBinding struct {
 }
 
 // pointerSlot is the action slot the record of a Pointer kind held, false for
-// a form that holds none. A negative word runs nothing, whatever its value
-// (R2-ENGINE-5284).
+// a form that holds none. A negative word runs nothing, whatever its value.
 func (row currentStructureBinding) pointerSlot() (int32, bool) {
 	switch {
 	case row.Class == sim.SavedPointer:

@@ -40,13 +40,13 @@ upper left board in the small card letters, and the hire tip of the town Inn no 
 
 | test | rules |
 |---|---|
-| `TestReleaseSessionInnPageIsItsKindsInnScreen` (new, EN and RU) | 1, 2, 4, 5, 7 |
+| `TestReleaseSecondGameInnPageIsItsKindsInnScreen` (new, EN and RU) | 1, 2, 4, 5, 7 |
 | `TestSessionSecondInnShowsNoCampaignSpeaker` (extended) | 2, 4, 6 |
 | `TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne` | 2, 5 |
 | `TestSecondInnButtonsAreSleepFirstInTheShopsLayout`, `TestRom2TownDescriptionShape` | 3 |
 | `TestMapInnQuestsSurviveMissionSaveAndPayOnce` (the campaign map Inn's list) | 3 |
 
-Release tests at the release: `TestReleaseSessionInnPageIsItsKindsInnScreen`, `TestReleaseSecondInnHire*`,
+Release tests at the release: `TestReleaseSecondGameInnPageIsItsKindsInnScreen`, `TestReleaseSecondInnHire*`,
 `TestTavernInterior*`. Frames and the comparison: review folder story1910-mp-inn-graphics, RESULT.md.
 
 ## Open debt

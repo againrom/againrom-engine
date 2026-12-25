@@ -170,21 +170,22 @@ func TestAWoundingBlowOfControlSpiritLeavesTheCorpseUnderTheTarget(t *testing.T)
 }
 
 // A Scroll of Control Spirit uses the same cell-found corpse, read at a unit on
-// the cell or at the cell itself.
+// the cell or, where the spell's row names a cell, at the cell itself.
 func TestScrollOfControlSpiritRaisesFromTheCorpseAtTheTargetCell(t *testing.T) {
-	for _, order := range []Command{UseScroll(1, 0, 2), UseScrollAt(1, 0, CellPoint{X: 2, Y: 2})} {
-		scrollOfControlSpiritRaises(t, order)
-	}
+	atCell := csRule()
+	atCell.TargetsUnit = false
+	scrollOfControlSpiritRaises(t, csRule(), UseScroll(1, 0, 2))
+	scrollOfControlSpiritRaises(t, atCell, UseScrollAt(1, 0, CellPoint{X: 2, Y: 2}))
 }
 
-func scrollOfControlSpiritRaises(t *testing.T, order Command) {
+func scrollOfControlSpiritRaises(t *testing.T, rule SpellRule, order Command) {
 	t.Helper()
 	caster := spEnt(1, 1, 1)
 	caster.Owner, caster.AttackCharge, caster.AttackRelax = 7, 4, 2
 	target := spEnt(2, 2, 2)
 	target.Domain, target.TokenSize = DomainAir, 1
 	corpse := spEnt(3, 2, 2)
-	w := hlGhostWorld(t, 32, []SpellRule{csRule()}, hlGhostTemplate(), caster, target, corpse)
+	w := hlGhostWorld(t, 32, []SpellRule{rule}, hlGhostTemplate(), caster, target, corpse)
 	w.entities[2].HP, w.entities[2].Decay = -10, DecayBones
 	item := ItemInstance{Code: 0xe10, Kind: 4, Price: 50, Effects: []ItemEffect{{Kind: 41, Operand: 25 | 60<<16}}}
 	w.carried[0] = []ItemStack{StackItem(item, 1)}

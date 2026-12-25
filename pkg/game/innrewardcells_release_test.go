@@ -11,11 +11,11 @@ import (
 	"againrom/pkg/ui"
 )
 
-// TestReleaseSessionInnRewardCellsShowPrizesAndAllyAndTheAllyIsDrawn reads the
+// TestReleaseSecondGameInnRewardCellsShowPrizesAndAllyAndTheAllyIsDrawn reads the
 // reward page of a finished quest: an item cell hovers the prize as the quest
 // made it, the ally cell carries its unit's picture and name, and the ally
 // that joins is drawn from its own class art.
-func TestReleaseSessionInnRewardCellsShowPrizesAndAllyAndTheAllyIsDrawn(t *testing.T) {
+func TestReleaseSecondGameInnRewardCellsShowPrizesAndAllyAndTheAllyIsDrawn(t *testing.T) {
 	c := visitCasesOf(67)[1]
 	c.front = func(t *testing.T) *FrontEnd { return secondGameFront(t) }
 	c.mapB = func(t *testing.T) []byte {

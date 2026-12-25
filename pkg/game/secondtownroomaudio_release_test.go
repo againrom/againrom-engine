@@ -92,7 +92,7 @@ func (r *townAudioRun) keeps(phase string) {
 // A town shown after another in one process keeps the sound of its square,
 // inn, inn talk and shop: the hidden scenes of the town shown earlier hold
 // the same room names and must not release the shown room's audio.
-func TestReleaseLaterTownKeepsItsRoomSounds(t *testing.T) {
+func TestReleaseSecondTownKeepsItsRoomSounds(t *testing.T) {
 	r := newTownAudioRun(t)
 	f := secondGameFront(t)
 	app := f.App("later town sound")
@@ -170,7 +170,7 @@ func TestReleaseLaterTownKeepsItsRoomSounds(t *testing.T) {
 }
 
 // Loading a save of the town shown earlier keeps that town's square sound.
-func TestReleaseLoadOfTheEarlierTownKeepsItsSquareSound(t *testing.T) {
+func TestReleaseSecondTownLoadOfTheEarlierTownKeepsItsSquareSound(t *testing.T) {
 	r := newTownAudioRun(t)
 	dir := t.TempDir()
 	f0, app0 := secondTownNew(t, false, false)
@@ -210,7 +210,7 @@ func TestReleaseLoadOfTheEarlierTownKeepsItsSquareSound(t *testing.T) {
 }
 
 // A save loaded from the main menu of a fresh process keeps its square sound.
-func TestReleaseFreshLoadKeepsItsSquareSound(t *testing.T) {
+func TestReleaseSecondTownFreshLoadKeepsItsSquareSound(t *testing.T) {
 	r := newTownAudioRun(t)
 	dir := t.TempDir()
 	f0, app0, _, _ := secondTownTwoOf(t, secondGameFront(t))

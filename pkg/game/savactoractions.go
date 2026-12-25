@@ -414,7 +414,7 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 		if !movesOnly && !victims.between && (action == 0 || action == 1 || action == 2 || action == 3) {
 			a.Target, a.HasTarget = keys.Resolve(value("U5C"))
 			if s, ok := buildings[value("U5C")]; ok && !a.HasTarget {
-				a.Target, a.TargetKind, a.HasTarget = s, sim.AttackTargetStructure, true
+				a.Target, a.TargetKind, a.HasTarget = sim.EntityID(s), sim.AttackTargetStructure, true
 			}
 			if body, ok := bodyKeys[value("U5C")]; ok && !a.HasTarget {
 				// The word maps to a dead actor of the file as to a living one
@@ -545,7 +545,7 @@ type savedVictims struct {
 	stands bool
 }
 
-func savedVictimsOf(buildings map[uint32]sim.EntityID, keys *savedActorKeys, bodies savedActorNames, byID map[sim.EntityID]sim.Entity, id sim.EntityID, r *sav.DocumentRecordData, order []byte, state uint32) savedVictims {
+func savedVictimsOf(buildings map[uint32]sim.StructureID, keys *savedActorKeys, bodies savedActorNames, byID map[sim.EntityID]sim.Entity, id sim.EntityID, r *sav.DocumentRecordData, order []byte, state uint32) savedVictims {
 	var v savedVictims
 	stage, err := savedStructureValue(r, "Stage")
 	source := byID[id]
@@ -568,7 +568,7 @@ func savedVictimsOf(buildings map[uint32]sim.EntityID, keys *savedActorKeys, bod
 	}
 	key := binary.LittleEndian.Uint32(order[0x0c:])
 	if s, ok := buildings[key]; ok && !keys.Holds(key) {
-		v.queued, v.queuedKind, v.hasQueued = s, sim.AttackTargetStructure, true
+		v.queued, v.queuedKind, v.hasQueued = sim.EntityID(s), sim.AttackTargetStructure, true
 		return v
 	}
 	v.queued, v.hasQueued = keys.Resolve(key)
@@ -579,12 +579,12 @@ func savedVictimsOf(buildings map[uint32]sim.EntityID, keys *savedActorKeys, bod
 
 // savedVictimStructures is the structure each victim word can name: LOAD maps
 // the word to the Building as it maps it to a unit (UNIT-649).
-func savedVictimStructures(w *sim.World) map[uint32]sim.EntityID {
+func savedVictimStructures(w *sim.World) map[uint32]sim.StructureID {
 	rows, _, _ := w.SavedStructures()
-	named := make(map[uint32]sim.EntityID, len(rows))
+	named := make(map[uint32]sim.StructureID, len(rows))
 	for _, s := range rows {
 		if _, ok := named[s.SourceKey]; !ok && s.SourceKey != 0 {
-			named[s.SourceKey] = sim.EntityID(s.ID)
+			named[s.SourceKey] = s.ID
 		}
 	}
 	return named

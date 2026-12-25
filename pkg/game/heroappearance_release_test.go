@@ -76,6 +76,17 @@ func bowAndSwordHero(t *testing.T) (*FrontEnd, *mapWorld, sim.EntityID) {
 	return f, f.live, id
 }
 
+// carriedPlace is the place of the carried code in id's pack.
+func carriedPlace(t *testing.T, mw *mapWorld, id sim.EntityID, code uint16) int {
+	t.Helper()
+	carried, _ := mw.world.CarriedItems(id)
+	index := slices.IndexFunc(carried, func(item sim.ItemInstance) bool { return item.Code == code })
+	if index < 0 {
+		t.Fatalf("hero carries no %#x", code)
+	}
+	return index
+}
+
 // queueWeapon queues, through the inventory, the order that wears the carried
 // code in slot 1; the next tickStep applies it.
 func queueWeapon(t *testing.T, mw *mapWorld, id sim.EntityID, code uint16) {
@@ -83,11 +94,7 @@ func queueWeapon(t *testing.T, mw *mapWorld, id sim.EntityID, code uint16) {
 	if !mw.invSubjectSet || mw.invSubject.ID != uint32(id) {
 		t.Fatalf("the inventory subject is not hero %d", id)
 	}
-	carried, _ := mw.world.CarriedItems(id)
-	index := slices.IndexFunc(carried, func(item sim.ItemInstance) bool { return item.Code == code })
-	if index < 0 {
-		t.Fatalf("hero carries no %#x", code)
-	}
+	index := carriedPlace(t, mw, id, code)
 	queued := len(mw.pending)
 	mw.enqueueEquip(index)
 	if len(mw.pending) != queued+1 || mw.pending[queued].Kind != sim.KindEquip {
@@ -243,7 +250,9 @@ func stepStarts(mw *mapWorld, picture int32) []sim.FlightStart {
 // attacks the nearest hostile and his first arrow leaves in step R. If his
 // bow becomes a short sword in step R, no arrow leaves then or later. A
 // swordsman who takes up the bow in step R looses none in that step, as his
-// sword's reach holds until the step ends, and shoots later.
+// sword's reach holds until the step ends, and shoots later. The archer's pack
+// takes no weapon in step R (TOWN-350), so his order is one given earlier that
+// arrives then.
 func TestReleaseAWeaponSwapInTheReleaseStepDecidesThatStepsShot(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	const window = 240
@@ -275,7 +284,15 @@ func TestReleaseAWeaponSwapInTheReleaseStepDecidesThatStepsShot(t *testing.T) {
 				t.Fatalf("%#x: an arrow left in step %d, before the release step %d", tc.first, s, release)
 			}
 		}
-		queueWeapon(t, mw, id, tc.second)
+		if tc.first == witnessBow {
+			at := carriedPlace(t, mw, id, tc.second)
+			if mw.enqueueEquip(at); len(mw.pending) != 0 {
+				t.Fatalf("the pack gave a weapon to an archer in his shot: %+v", mw.pending)
+			}
+			mw.pending = append(mw.pending, sim.Equip(id, sim.ItemSlot(at), 1))
+		} else {
+			queueWeapon(t, mw, id, tc.second)
+		}
 		if got := stepStarts(mw, arrow); len(got) > 0 {
 			t.Fatalf("%#x to %#x in the release step %d: arrows %+v leave, want none", tc.first, tc.second, release, got)
 		}

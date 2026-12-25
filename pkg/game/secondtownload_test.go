@@ -53,7 +53,7 @@ func TestSecondTownHeroLoadCountsTheWholeBag(t *testing.T) {
 		t.Errorf("load %d with own weight %d and bag %d, want own weight and half the bag", load, own, bag)
 	}
 	refs, _ := savedObjectRefs(record, "Inventory")
-	if len(refs) < 2 || refs[len(refs)-1] == 0 || int32(value(&doc.Objects[refs[len(refs)-1]-1], "F48")) != -1 {
+	if len(refs) < 2 || refs[len(refs)-1] == 0 || int32(value(&doc.Objects[refs[len(refs)-1]-1], "T1C")) != -1 {
 		t.Errorf("bag %v does not end with the quest scroll", refs)
 	}
 	for i := range doc.Objects {

@@ -216,14 +216,13 @@ func (w *World) resolveScriptCast(c scriptCast, earth int32, obs *castObs) {
 // false when it lands nothing. A cell cast lands an area row on the record's
 // own cell and a point row nowhere: a point effect requires a target unit, and
 // the original prints an error and builds nothing. A unit cast lands on the
-// target's current cell, an area row on the cell a mage's cast aims at; a target
-// the world no longer holds, or one past the
-// -10 ordinary-target boundary, takes nothing. None of the eight refusals of a
-// commanded cast is asked: the script has no caster to be alive, a mage, in
-// range, off its cadence floor or able to pay. The landing is landCast's at
-// the cast's own power (the authored one, or the 99 instant 21 substitutes for
-// a zero); an area lifetime is `(AreaDuration << 4) + (power << 4)/10`
-// (MAGIC-SHAPE-008), the second term only for a non-zero power.
+// target's current cell, an area row on the cell a mage's cast aims at: the
+// temporary caster runs the same cast (TRIG-CAST-033, MAGIC-450,
+// R2-ENGINE-1742). A target the world no longer holds, or one past the -10
+// ordinary-target boundary, takes nothing. None of the eight refusals of a
+// commanded cast is asked, since no commanded unit casts. The landing is
+// landCast's at the cast's own power; an area lifetime is `(AreaDuration << 4)
+// + (power << 4)/10` (MAGIC-SHAPE-008), the second term only for a power.
 func (w *World) scriptCastDestination(c scriptCast, rule SpellRule) (int, int32, int32, bool) {
 	if flightWithoutSpeedRefusal(rule) != "" {
 		return -1, 0, 0, false

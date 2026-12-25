@@ -28,22 +28,11 @@ const itemLift = 1
 // (DIV-047) stays a click, though the first pixel lifted the item.
 const shiftClickTravel = 4
 
-// marqueeSlop is the mission map's own marquee threshold, which `AI-INPUT-121`
-// gives as `screenW*10/640` -- 10, 12 and 16 pixels at the three shipped screen
-// widths -- and states as a STRICT comparison: "a rectangle strictly beyond it
-// goes to selection". A release at or under it is a click.
-//
-// IT IS THE MISSION FRAME'S OWN WIDTH and not the window's. This build composes
-// the mission at a fixed frame size and scales that frame to the window
-// (`DIV-249`), so the pixels a gesture is measured in are frame pixels; reading
-// the window here would make the same hand movement a click at one window size
-// and a marquee at another, which is the failure `DIV-249` records for the
-// cursor picture and story `1031` for the edge band.
-//
-// IT REPLACES itemLift FOR THE BOX/MARQUEE GESTURE ON THIS SCREEN, at every site
-// that decides it: the release (below). The outline and the cursor do not read
-// it: they answer the first pixel of travel on both axes (marqueeLive,
-// ANIM-388). itemLift governs the lift of an item alone.
+// marqueeSlop is the width or height a box on the map must exceed; at or under
+// it a release is a click: screenW*10/640 (AI-INPUT-121). It is measured in the
+// mission frame and not in the window, which scales that frame (DIV-249), so a
+// movement of the hand means the same at every window size. The outline and the
+// cursor do not read it (ANIM-388), and itemLift is for items alone.
 func (v *Viewer) marqueeSlop() int {
 	if s := v.frameW * 10 / 640; s > 1 {
 		return s
@@ -51,8 +40,7 @@ func (v *Viewer) marqueeSlop() int {
 	return 1
 }
 
-// gestureBox is the box from the press to (x, y). With GrazingBox one without
-// width or height grows by a pixel on each side.
+// gestureBox is the box from the press to (x, y), grown as GrazingBox says.
 func (v *Viewer) gestureBox(x, y int) image.Rectangle {
 	box := image.Rect(v.pressX, v.pressY, x, y)
 	if v.missionScreen.GrazingBox && (box.Dx() == 0 || box.Dy() == 0) {
@@ -76,9 +64,6 @@ func (v *Viewer) finishMarquee(x, y int) {
 	v.sel, added, _, _ = decide(v.sel, v.entities, v.groundCellAt, v.entityPickRect, v.localOwner, gesture{
 		boxed: true, graze: v.missionScreen.GrazingBox, shift: v.shiftLatch, x: box.Max.X, y: box.Max.Y, px: box.Min.X, py: box.Min.Y,
 	})
-	if !v.shiftLatch && len(added) > 0 {
-		v.loadedStructures = nil
-	}
 	v.endSelection(added, v.shiftLatch, true)
 	v.spendArmedBox(v.shiftLatch, added)
 	v.held, v.boxSpent = false, true
@@ -110,13 +95,17 @@ func (v *Viewer) spendArmedBox(shift bool, added []uint32) {
 	}
 }
 
-// endSelection is what a click and a box do after they selected. Alt with one
+// endSelection is what a click and a box do after they selected. Units selected
+// without Shift take the place of the structures a LOAD selected. Alt with one
 // unit selected selects its whole stored group, and the view stays: by a plain
 // click in both games (AI-SELECT-122), with GrazingBox by a box and with Shift
 // too (R2-ENGINE-6922).
 func (v *Viewer) endSelection(added []uint32, shift, boxed bool) {
 	if !shift {
 		v.noteSelected(added)
+		if len(added) > 0 {
+			v.loadedStructures = nil
+		}
 	}
 	if !v.altLatch || len(added) != 1 || len(presentSelected(v.sel, v.entities)) != 1 ||
 		(shift || boxed) && !v.missionScreen.GrazingBox {
@@ -712,8 +701,7 @@ func clickSelection(cur selection, present []MapEntity, ents []MapEntity, localO
 }
 
 // rectangleSelection returns the next selection and the qualified units it
-// holds: every one for a plain rectangle, those toggled on for Shift. With
-// graze a unit qualifies once more than ten of its pixels are covered.
+// holds: every one for a plain rectangle, those toggled on for Shift.
 func rectangleSelection(cur selection, present []MapEntity, ents []MapEntity, at func(MapEntity) (screenRect, bool), localOwner uint32, x0, y0, x1, y1 float64, shift, graze bool) (selection, []uint32) {
 	var qualified []uint32
 	for _, e := range picked(ents, at, x0, y0, x1, y1) {
@@ -1455,13 +1443,12 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 		x:         in.CursorX, y: in.CursorY, px: v.pressX, py: v.pressY,
 	}
 	if in.PrimaryReleased {
+		// finishMarquee has taken a box before this.
 		if !v.marqueeBeyond(in.CursorX, in.CursorY) {
 			g.tap = v.held
 			slop := v.marqueeSlop()
 			g.box = v.gestureBox(in.CursorX, in.CursorY)
 			g.wide = g.box.Dx() == slop || g.box.Dy() == slop
-		} else {
-			g.boxed = v.held && v.boxing
 		}
 		v.held = false
 	}
@@ -1495,7 +1482,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 	hadUnits := len(presentSelected(v.sel, v.entities)) > 0
 	sel, added, ords, ok := decide(v.sel, v.entities, v.groundCellAt, v.entityPickRect, v.localOwner, g)
 	v.sel = sel
-	v.endSelection(added, g.shift, g.boxed || g.wide)
+	v.endSelection(added, g.shift, g.wide)
 	// A plain click that selected no unit selects the structure under it when
 	// the class allows (MISSION-065); one that missed everything clears it.
 	if g.tap && !g.wide && !g.shift && !ok && (!hadUnits || g.cursor == "select") {
@@ -1505,16 +1492,10 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 		}
 	}
 
-	// ONE ACTING RELEASE, ONE ARM, SPENT. It is lowered after decide has read
-	// it, by a TAP whatever that tap produced, including nothing at all or a
-	// point outside the map. Spending it only on a tap that issued something
-	// would leave the mode up after a misfire, and the next tap would attack a
-	// unit the player was reaching for with a move.
-	switch {
-	case g.tap:
+	// A tap spends the arm after decide has read it, whatever it produced: an
+	// arm left up by a misfire would turn the next click into an attack.
+	if g.tap {
 		v.spendArmedOrder()
-	case g.boxed:
-		v.spendArmedBox(g.shift, added)
 	}
 	// A book spell stays armed for repeated casts; scrolls go through releaseItemCast.
 	if ok && len(ords) > 0 && ords[0].spell != 0 {

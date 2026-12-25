@@ -10,10 +10,10 @@ import (
 	"againrom/pkg/ui"
 )
 
-// TestReleaseSessionInnInterceptUnitSetsOutForTheInn takes the intercept
+// TestReleaseSecondGameInnInterceptUnitSetsOutForTheInn takes the intercept
 // quest an installed second-game session map offers a levelled hero and
 // reads that the unit it names walks toward the Inn.
-func TestReleaseSessionInnInterceptUnitSetsOutForTheInn(t *testing.T) {
+func TestReleaseSecondGameInnInterceptUnitSetsOutForTheInn(t *testing.T) {
 	f := secondGameFront(t)
 	app := f.App("intercept")
 	app.Layout(640, 480)

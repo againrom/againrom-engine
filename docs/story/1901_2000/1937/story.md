@@ -43,10 +43,11 @@ description conditions `map-quests` and `town-inn` read `questPage`, the board's
 | `TestCheckInnPageNamesEachPlantedShape`, cases "the page builder reads the row's board", "the one board reader" | 5 |
 | existing Inn, tavern, tip, quest and town tests in `pkg/game` (unchanged) | 1, 2, 3, 4 |
 
-Release tests at the release: `TestReleaseSessionInnPageIsItsKindsInnScreen`, `TestReleaseSecondInnPatrons`,
-`TestReleaseSessionInnTakenQuestShowsItsTextOnTheMap`, `TestReleaseSecondInnHireSeatAbout`, `TestReleaseMultiplayer*`,
-`TestReleaseSecondTownInnHireSaveAndFire`, `TestReleaseCampaignActorInnIdentity`, `TestReleaseTavernTipPanel*`,
-`TestReleaseInnRegistrationSAVAndNextAction`, `TestReleaseTavernInterior1121InstalledAppFramesSoundsAndNative`.
+Release tests at the release: `TestReleaseSecondGameInnPageIsItsKindsInnScreen`, `TestReleaseSecondInnPatrons`,
+`TestReleaseSecondGameInnTakenQuestShowsItsTextOnTheMap`, `TestReleaseSecondInnHireSeatAbout`,
+`TestReleaseMultiplayer*`, `TestReleaseSecondTownInnHireSaveAndFire`, `TestReleaseSecondCampaignActorInnIdentity`,
+`TestReleaseTavernTipPanel*`, `TestReleaseInnRegistrationSAVAndNextAction`,
+`TestReleaseTavernInterior1121InstalledAppFramesSoundsAndNative`.
 
 ## Open debt
 

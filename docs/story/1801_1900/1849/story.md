@@ -43,7 +43,7 @@ enters level 1 maps only. The first game is unchanged.
 | `TestSecondGameEntryRefusesTooWeakAndTooStrong` | 3 |
 | `TestFirstGameEntryAndMapChoiceKeepEveryMap` | 4 |
 
-Release tests at the release: `TestReleaseMultiplayerRouteSecondGame`, `TestReleaseMultiplayerRouteFirstGame`,
+Release tests at the release: `TestReleaseSecondGameMultiplayerRoute`, `TestReleaseMultiplayerRouteFirstGame`,
 `TestReleaseSecondGameMultiplayerMapChoiceCountsInstalledMaps`,
 `TestReleaseFirstGameMultiplayerMapChoiceCountsInstalledMaps`.
 

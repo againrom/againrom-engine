@@ -53,7 +53,7 @@ What remains a branch, and why:
 | `TestDetailedStatTextUsesDecodedPlateBoxes` | 4 |
 
 Release tests the change can reach: `TestReleaseMultiplayerOpensTheCharacterList`,
-`TestReleaseSessionInnPageIsItsKindsInnScreen`, `TestReleaseSecondInnPatrons`, `TestReleaseSecondInnHireSeatAbout`.
+`TestReleaseSecondGameInnPageIsItsKindsInnScreen`, `TestReleaseSecondInnPatrons`, `TestReleaseSecondInnHireSeatAbout`.
 Evidence: the review folder story1920-arch-disabled-state, `RESULT.md`.
 
 ## Open debt
