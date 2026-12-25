@@ -179,7 +179,7 @@ func shopOrderShelves(t *testing.T, app *ui.App, s *townScreen, stage string) [n
 // price cheapest first (shopOrderInOrder). It returns the shelf's elements.
 func shopOrderShelf(t *testing.T, app *ui.App, s *townScreen, room int, stage string) []ShopItem {
 	t.Helper()
-	shopPointer(t, app)("shelf_pick", room, "press", "release")
+	shopOrderOpen(t, app, s, room)
 	down := shopOrderControl(t, ui.ShopControlArrowDown)
 	items := s.sess.Shop.Shelf(shopRoomShelves[room].shelf)
 	painted := make([]bool, len(items))
@@ -295,11 +295,25 @@ func shopOrderBuy(t *testing.T, app *ui.App, s *townScreen, shelves [numShopShel
 	return item, room, at
 }
 
+// shopOrderOpen opens the room's shelf rectangle and pages up to its first row:
+// the shelf that is open already keeps its place (SHOP-SCREEN-034).
+func shopOrderOpen(t *testing.T, app *ui.App, s *townScreen, room int) {
+	t.Helper()
+	shopPointer(t, app)("shelf_pick", room, "press", "release")
+	up := shopOrderControl(t, ui.ShopControlArrowUp)
+	for n := 0; s.ShopScreen().ShelfOffset > 0; n++ {
+		if n >= 64 {
+			t.Fatalf("the up arrow left shelf %d at offset %d", room, s.ShopScreen().ShelfOffset)
+		}
+		shopArrowTap(t, app, up)
+	}
+}
+
 // shopOrderShow opens the room's shelf rectangle, pages with the down arrow
 // until element at is painted and returns the cell that paints it.
 func shopOrderShow(t *testing.T, app *ui.App, s *townScreen, room, at int) int {
 	t.Helper()
-	shopPointer(t, app)("shelf_pick", room, "press", "release")
+	shopOrderOpen(t, app, s, room)
 	down := shopOrderControl(t, ui.ShopControlArrowDown)
 	for n := 0; s.ShopScreen().ShelfOffset+len(ui.ShopScreenView{}.Shelf) <= at && n < 64; n++ {
 		shopArrowTap(t, app, down)

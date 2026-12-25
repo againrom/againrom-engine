@@ -59,7 +59,7 @@ func TestReleaseZeroHealthStageOneRemainsHealable(t *testing.T) {
 		t.Fatal(err)
 	}
 	rood = worldEntityByRuntimeID(t, f, 258)
-	if rood.HP != 86 || rood.MaxHP != 86 || rood.Decay != sim.DecayNone || rood.Defence != 52 || rood.Owner != 5 || rood.Group != 16 {
+	if rood.HP != 86 || rood.MaxHP != 86 || rood.Decay != sim.DecayNone || rood.Defence != roodHealedDefence || rood.Owner != 5 || rood.Group != 16 {
 		t.Fatal("ordinary health write did not revive Rood in his Group", rood.HP, rood.MaxHP, rood.Decay, rood.Defence, rood.Owner, rood.Group)
 	}
 }
@@ -80,7 +80,7 @@ func TestReleaseHealedActorSAVUsesCurrentStage(t *testing.T) {
 		t.Fatal(err)
 	}
 	rood = worldEntityByRuntimeID(t, f, 258)
-	if rood.HP != 86 || rood.MaxHP != 86 || rood.Decay != sim.DecayNone || rood.Defence != 52 || rood.Owner != 5 || rood.Group != 16 {
+	if rood.HP != 86 || rood.MaxHP != 86 || rood.Decay != sim.DecayNone || rood.Defence != roodHealedDefence || rood.Owner != 5 || rood.Group != 16 {
 		t.Fatal("ordinary health write did not revive Rood in his Group", rood.HP, rood.MaxHP, rood.Decay, rood.Defence, rood.Owner, rood.Group)
 	}
 	written, err := sav.DecodeDocumentData(saveRoodMission(t, f))

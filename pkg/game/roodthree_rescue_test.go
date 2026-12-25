@@ -69,12 +69,19 @@ func ownerRoodPartyEntity(t *testing.T, f *FrontEnd) sim.Entity {
 // Rood's Defence in saverood.sav and the two values the claims derive from
 // it. HERO-DEATH-026: the death arm's first tick halves the defence, a signed
 // division by two. HERO-REVIVE-068: the heal that carries health from
-// non-positive back above zero doubles it with a left shift. An odd defence
-// therefore does not return: 53 reads 26 while fallen and 52 once healed.
+// non-positive back above zero doubles it with a left shift, and UNIT-351: a
+// person is then derived again. An odd defence therefore returns whole: 53
+// reads 26 while fallen and 53 once healed.
 const (
 	roodHealthyDefence = 53
 	roodFallenDefence  = roodHealthyDefence / 2
-	roodHealedDefence  = roodFallenDefence << 1
+	roodHealedDefence  = roodHealthyDefence
+
+	// The save holds older maxima, 110 and 452, until his next derive. That
+	// derive gives, over the sum of his skill experience and Body 14
+	// (HERO-HP-005), trunc(14 + 91.17) * 1.0380 = 108 health, and 448 mana.
+	roodDerivedHP   = 108
+	roodDerivedMana = 448
 )
 
 // requireRoodSAV reads Rood's Human record from a written SAV: current
@@ -242,6 +249,8 @@ func roodFallAndHeal(t *testing.T, input []byte, fallenHP int32) {
 	if err := f.live.world.HeadlessDamage(healthy.ID, healthy.HP-fallenHP); err != nil {
 		t.Fatal(err)
 	}
+	// The rise derives him again (UNIT-351).
+	healthy.MaxHP, healthy.MaxMana = roodDerivedHP, roodDerivedMana
 	fallen := ownerRoodPartyEntity(t, f)
 	checkFallen("fall", fallen)
 	if !fallen.Dying() || fallenHP == 0 && (!fallen.Downed() || fallen.Dead()) ||
@@ -335,7 +344,7 @@ func TestRoodThreeOwnerSaveRescueContinuation(t *testing.T) {
 		}
 		alive := worldEntityByRuntimeID(t, f, 258)
 		if alive.ID != before.ID || alive.SourceBinding != before.SourceBinding || alive.Group != before.Group || alive.Owner != before.Owner ||
-			alive.HP != 86 || alive.Decay != sim.DecayNone || alive.Defence != 52 {
+			alive.HP != 86 || alive.Decay != sim.DecayNone || alive.Defence != roodHealedDefence {
 			t.Fatalf("heal lost actor identity, lifecycle or Defence: before=%+v after=%+v", before, alive)
 		}
 		saved := saveRoodMission(t, f)

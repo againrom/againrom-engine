@@ -136,6 +136,13 @@ func TestReleaseALoadedSpelllessStaffAttacksWithoutACast(t *testing.T) {
 	if k := slices.IndexFunc(carried, func(s sim.ItemStack) bool { return s.Code == staff.Code }); k < 0 || carried[k].SourceEquipment.Spell.Present {
 		t.Fatalf("the cold LOAD holds the staff taken off at %d with a Spell", k)
 	}
+	// No weapon comes into the hands of a mage in his wind-up (TOWN-350).
+	for n := 0; f.live.weaponsHeld(); n++ {
+		if n >= 256 {
+			t.Fatal("the mage's wind-up without the staff never ended")
+		}
+		f.live.tick()
+	}
 	if again, _ := equipStaff(t, f, mage, index); again != spell {
 		t.Fatalf("worn again the staff names spell %d", again)
 	}

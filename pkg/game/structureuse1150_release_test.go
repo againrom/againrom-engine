@@ -100,6 +100,30 @@ func TestReleaseStructureUse1150(t *testing.T) {
 			if err = a.HeadlessPointer("hover", x, y); err != nil {
 				t.Fatal(err)
 			}
+			// A building of a hostile player takes the plain pointer, whose click
+			// gives no order (AI-CURSOR-226, AI-CLICK-050). Peace with him
+			// gives the use back.
+			if owner := m.Objects[tc.id].Field0E & 0xffff; world.Relations().Hostile(live.localSlot, uint32(owner)) {
+				if cursor, ok := a.HeadlessMapCursor(); !ok || cursor != "select" {
+					t.Fatalf("hostile class%d cursor=%q,%v", tc.kind, cursor, ok)
+				}
+				for _, edge := range []string{"press", "release"} {
+					if err = a.HeadlessPointer(edge, x, y); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if len(live.pending) != 0 {
+					t.Fatalf("a click on a hostile building queued %+v", live.pending)
+				}
+				sim.Step(world, []sim.Command{sim.SetRelation(live.localSlot, uint32(owner), 1, 0)})
+				if err = a.HeadlessSelectEntity(uint32(actor.ID)); err != nil {
+					t.Fatal(err)
+				}
+				live.push()
+				if err = a.HeadlessPointer("hover", x, y); err != nil {
+					t.Fatal(err)
+				}
+			}
 			usableHoverProof(t, f, a, tc.kind, uint32(target.ID))
 			for _, edge := range []string{"press", "release"} {
 				if err = a.HeadlessPointer(edge, x, y); err != nil {

@@ -85,7 +85,8 @@ func (w *World) latchGuardPost(i int) {
 
 // standScriptedMembers is a setter's stand for one group's members: it
 // stands each where it is, ending a walk or pursuit and a patrol or escort, and
-// keeps a loaded cycle as Hold does (AI-370).
+// keeps a loaded cycle as Hold does (AI-370). A fallen member's order alone
+// takes the state: his own tick stores none in him (HERO-DYINGTICK-145).
 func (w *World) standScriptedMembers(members []int, hold memberHold) {
 	for _, mi := range members {
 		w.holdReplacesPendingRow(mi)
@@ -94,9 +95,11 @@ func (w *World) standScriptedMembers(members []int, hold memberHold) {
 		e.clearGroupSpeed()
 		e.clearPatrol()
 		w.clearEscort(mi)
-		e.ActorState = hold.state
+		if e.Alive() {
+			e.ActorState = hold.state
+		}
 		w.syncSavedHold(mi, hold)
-		w.ensureSavedOrder(mi).State = uint32(e.ActorState)
+		w.ensureSavedOrder(mi).State = uint32(hold.state)
 		if hold.state == actorStateGuard {
 			w.latchGuardPost(mi)
 		}

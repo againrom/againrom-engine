@@ -32,10 +32,12 @@ func TestReleaseSecondGameSupportCensus(t *testing.T) {
 	if LanguageSelector(archives.Containers) == 1 {
 		placed, triggers = 4234, 714
 	}
+	// Of the 298 health words of the maps, 32 stand on persons with two equal
+	// words, which author neither (R2-ENGINE-1511, R2-ENGINE-2153).
 	got := SecondTotals(census)
 	want := SecondCensusTotals{
 		Maps: 46, Started: 46, Ran: 46, Lost: 0,
-		Placements: placed, Withdrawn: 0, AuthoredHP: 298, BornFallen: 4, NoSpellMaps: 0,
+		Placements: placed, Withdrawn: 0, AuthoredHP: 266, BornFallen: 4, NoSpellMaps: 0,
 		Events: 425, NoReasonText: 2,
 		Checks: 986, Instants: 1334, Triggers: triggers, SharedNodes: 1146,
 		FixtureMaps: 0, EntryMaps: 46, WinMaps: 46, Ready: 46,

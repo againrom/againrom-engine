@@ -188,7 +188,8 @@ func TestReleaseShopMerchantDescribesOnlyHisSaleStock(t *testing.T) {
 	}
 
 	dragPack()
-	places("pack drag after sale stock", false, true)
+	// The lot is released over the sale stock and stands before it (SHOP-377).
+	places("pack drag after sale stock", true, false)
 	recorded("pack drag after sale stock", 1)
 	if !r.voices[base].Playing() {
 		t.Fatal("pack drag stopped the merchant's description")
