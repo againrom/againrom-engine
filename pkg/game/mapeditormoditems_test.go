@@ -499,7 +499,8 @@ func TestItemsPageModPublishesAndShopsOfferIt(t *testing.T) {
 
 // The overview's Items line counts what the Items page lists: an added
 // Two records made from one game item are two list rows: the page's groups
-// are one per record in both languages, and itemThings counts them.
+// are one per record in both languages, and itemThings counts them. The
+// materials and tiers of the tables are rows beside them.
 func TestItemsPageListsTwoRecordsOfOneGameItemAsTwoRows(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
 		x, s, _ := itemsPage(t)
@@ -512,7 +513,7 @@ func TestItemsPageListsTwoRecordsOfOneGameItemAsTwoRows(t *testing.T) {
 		setItems(t, s, "material.1.tier", "2")
 		var groups []string
 		for _, f := range itemsEvery(s) {
-			if f.Group != "" && !slices.Contains(groups, f.Group) {
+			if f.Group != "" && !strings.HasPrefix(f.Key, "factor.") && !slices.Contains(groups, f.Group) {
 				groups = append(groups, f.Group)
 			}
 		}

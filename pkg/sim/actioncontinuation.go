@@ -99,8 +99,8 @@ type ActorCurrentContinuation struct {
 	WeaponSpell       uint16
 	WeaponSpellLevel  int32
 	WeaponSpellSource WeaponSpellSource
-	HeldCastSpell     uint16
-	HeldCastLevel     int32
+	HeldCastSpell     uint16 `json:",omitempty"`
+	HeldCastLevel     int32  `json:",omitempty"`
 	SpellFX           uint16
 	SpellFXSpell      uint8
 }

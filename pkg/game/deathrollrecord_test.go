@@ -90,21 +90,22 @@ func firstDeathRollRecord(t *testing.T) string {
 // firstDeathRollWant is firstDeathRollRecord at the engine before the
 // second game's death item roll: the first game's gold, sacks, World and
 // SAV bytes after the deaths, a new pack at insert index 10000 and each
-// actor at detector 1.
+// actor at detector 1. Script register 92 starts at 1 in each World and SAV
+// (SAV-650).
 const firstDeathRollWant = `round 0 sack (12,16) gold 76 items []
 round 0 sack (15,16) gold 113 items []
 round 0 sack (21,16) gold 348 items []
-round 0 hash 354f3e67f03f101b sav 6779983e72efb794860f5f62c085b7380695c038b664703d288f536ca8ce525b
+round 0 hash ccad398681911630 sav 5d729fa2f4649cc1cd20dc8d5bd7e2bdd86d7e1814b8cb05edbba5885d0b7a36
 round 1 sack (15,16) gold 173 items []
 round 1 sack (21,16) gold 232 items []
-round 1 hash 59bb33d003941ad2 sav 8c75534467ebd1bcd879481314409c1a110d5069e1eacf78d593fcb1b4430a1a
+round 1 hash a3db5aad431789bb sav abcbb0f15d061c92cbc86f38c8355a093a006f21e056496b5e0aa8b1f91827c6
 round 2 sack (12,16) gold 100 items []
 round 2 sack (21,16) gold 232 items []
-round 2 hash 612dd4bba74d40cf sav 4e581bff4609fd3a5df24b353922d3b0ddd2640f8b9fbbd8d09104177608b5e7
+round 2 hash 625a5390365d97de sav dd25670f2c33200ca1f6e982c7ab6e1ee795e1885bb17133f15f11215a292221
 round 3 sack (12,16) gold 100 items []
 round 3 sack (15,16) gold 218 items []
 round 3 sack (21,16) gold 371 items []
-round 3 hash 1158b800ae2e8478 sav 2b7eec9c551af8f467860ddbad38f163ddde5d1c029c12ca82a0350fba7c244d`
+round 3 hash ce04dc847fea0ed sav 80ff3d2f0b2b67778c479c616d6a1816fcd2ab15c9281d4dbd427763b14d7891`
 
 // The first game's death roll keeps its gold, its sacks, its World hash and
 // its SAV bytes: four rounds of four deaths, an orc and an ogre whose rows
