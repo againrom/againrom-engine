@@ -3,6 +3,7 @@ package game
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"againrom/pkg/base"
@@ -26,7 +27,8 @@ const (
 
 // RequiredArchives is the fixed order OpenArchives opens the five in, and the
 // same set DiscoverAssetRoot looks for when it decides whether a directory is an
-// install.
+// install. Both take it through base.ArchivesIn, which leaves out world.res
+// for a first game that has a loose table instead.
 //
 // It is spelt ONCE, here, beside the constants it lists, for the reason
 // graphicsPrefix is spelt beside its own. A second spelling in the discovery path
@@ -163,12 +165,9 @@ func (a *Archives) BaseID() string {
 // that was pinned before either joined is a pair of the other three, and
 // appending changes none of them.
 //
-// WorldArchive is REQUIRED and not optional, because what lies behind it is the
-// movement domain and the per-class health of every placed unit. A front-end
-// that ran without it would give every mover the ground domain and one health
-// constant — which is a defect this tree has already had once, and would then
-// have again on any install that lost the file, silently and with every test
-// still green.
+// WorldArchive is REQUIRED, because what lies behind it is the movement domain
+// and the per-class health of every placed unit, unless the first game's table
+// lies loose (base.ArchivesIn). Then map.reg and ai.reg are read loose too.
 //
 // MoviesArchive is REQUIRED for the same reason: it carries the shop merchant's
 // own static picture (SHOP-MERCHANT-046), and an install missing it should say
@@ -180,7 +179,7 @@ func (a *Archives) BaseID() string {
 // second place in this function that could produce it.
 func OpenArchives(root string) (*Archives, error) {
 	files := installpath.New(root)
-	names := RequiredArchives()
+	names := base.ArchivesIn(files)
 	hosts := make([]string, 0, len(names))
 	for _, name := range names {
 		host, err := files.Path(name)
@@ -206,9 +205,16 @@ func OpenArchives(root string) (*Archives, error) {
 	if match, err := DetectBase(root); err == nil {
 		a.Base = match
 	}
-	if _, ok := loose.Locate(tableAddress); ok && a.Base.ID() != "" {
-		// A loose data.bin stands over the archive's (DAT-LOC-001, R2-ASSET-495).
-		containers.Overlay(tableAddress, func() ([]byte, error) { return loose.ReadFile(tableAddress) })
+	// A loose data.bin stands over the archive's (DAT-LOC-001, R2-ASSET-495).
+	// With no world archive its two registries are read loose as well.
+	overlaid := []string{tableAddress}
+	if !slices.Contains(names, WorldArchive) {
+		overlaid = append(overlaid, terrainCostsAddress, guardRangeAddress)
+	}
+	for _, address := range overlaid {
+		if _, ok := loose.Locate(address); ok && a.Base.ID() != "" {
+			containers.Overlay(address, func() ([]byte, error) { return loose.ReadFile(address) })
+		}
 	}
 	followUpdateList(containers, root)
 	return a, nil

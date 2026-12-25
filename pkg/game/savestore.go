@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"againrom/pkg/base"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/hostfile"
 	"againrom/pkg/savename"
@@ -395,7 +396,7 @@ func isOwnedSaveTempName(name string) bool {
 
 // installFence is the host-file transaction's preserved-install fence over
 // this game's archives. The names below bind it for the game's writers.
-var installFence = hostfile.Fence{Archives: []string{MainArchive, GraphicsArchive, ScenarioArchive, WorldArchive, MoviesArchive}}
+var installFence = hostfile.Fence{Archives: base.MarkArchives()}
 
 var errWriteUnderInstall = hostfile.ErrWriteUnderInstall
 

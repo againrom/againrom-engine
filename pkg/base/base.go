@@ -437,7 +437,7 @@ func detect(files *installpath.Resolver, root string, profiles []Profile, langua
 		return err == nil && !e.Dir, nil
 	}
 	var missing []string
-	for _, name := range RequiredArchives() {
+	for _, name := range ArchivesIn(files) {
 		ok, err := present(name)
 		if err != nil {
 			return Match{}, err

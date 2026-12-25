@@ -60,7 +60,7 @@ func (s settings) profileFolder(self, goos string) string {
 	if abs, err := filepath.Abs(dir); err == nil {
 		dir = abs
 	}
-	fence := hostfile.Fence{Archives: basepkg.RequiredArchives()}
+	fence := hostfile.Fence{Archives: basepkg.MarkArchives()}
 	_, inInstall, err := fence.InstallAncestor(dir)
 	return launch.ProfileFolder(strings.TrimSpace(s.Saves), os.Getenv(launch.ProfileEnv), dir, err == nil && inInstall)
 }

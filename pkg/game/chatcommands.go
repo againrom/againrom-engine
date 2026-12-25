@@ -32,9 +32,10 @@ const (
 	chatShowMap
 	chatHideMap
 	chatVictory
-	// chatEventDialogue opens the event's dialogue directly; chatEventMessage
-	// raises the event as the mission script would, through the campaign
-	// service's message route.
+	// chatEventDialogue opens the event's dialogue directly, but for a number
+	// a script's message does not open as one; chatEventMessage raises the
+	// event as the mission script would, through the campaign service's
+	// message route.
 	chatEventDialogue
 	chatEventMessage
 	chatUnlock
@@ -250,7 +251,9 @@ func (mw *mapWorld) runChatCommand(row chatCommandRow, arg string) bool {
 		mw.recordMissionOutcome(sim.OutcomeWon, lossCause{})
 		mw.showOutcome()
 	case chatEventDialogue:
-		mw.openDialogue(int(cheatInteger(arg)))
+		if event := cheatInteger(arg); !mw.applyMissionMessage(event) {
+			mw.openDialogue(int(event))
+		}
 	case chatEventMessage:
 		mw.observeScriptMessages([]int32{cheatInteger(arg)})
 	case chatUnlock:

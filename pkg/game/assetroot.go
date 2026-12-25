@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"againrom/pkg/base"
 	"againrom/pkg/installpath"
 	"againrom/pkg/launch"
 )
@@ -199,7 +200,7 @@ func hasRequiredArchives(dir string) bool {
 
 // requiredArchivesIn is hasRequiredArchives over the resolver of a directory.
 func requiredArchivesIn(files *installpath.Resolver) bool {
-	for _, name := range RequiredArchives() {
+	for _, name := range base.ArchivesIn(files) {
 		e, err := files.Resolve(name)
 		if err != nil || e.Dir {
 			return false

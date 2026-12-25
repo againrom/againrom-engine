@@ -217,6 +217,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] The cheat `#summon Hero_Unarmed.f1` makes a woman hero named Lady Moro, as in the original: `f` and a number from 1 to 6 give the women, another letter and a number from 1 to 9 the men, such as `Hero_Unarmed.m5` for Danath.
 - [ROM2] Escape pressed on the world map right after loading a save no longer closes the game with an error.
 - [ROM2] A save made in the original game no longer brings back creatures that are gone from it. Before, slain bats of a mission could stand alive again after the load.
+- [BASE] A game folder without patch.res or sfx.res still starts, and the log now says that its labels or sound effects are missing.
+- [ROM1] A game folder or a mod that keeps the unit table loose as World/Data/Data.bin and has no World.res now starts, as in the original. Loose ai.reg and map.reg beside the table are read too.
+- [ROM1] Typing #event 255 in the chat now loses the mission and shows its panel, as in the original. Before, it did nothing.
 
 ### For map makers and modders
 

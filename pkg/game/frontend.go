@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"os"
 	"strings"
 	"time"
 
@@ -708,6 +709,9 @@ func newInstallResources(in installInputs) (InstallResources, error) {
 	if soundBank == nil {
 		soundBank = OpenSounds(root)
 	}
+	if soundBank == nil {
+		fmt.Fprintf(os.Stderr, "%s cannot be read: the game goes on without sound effects\n", SfxArchive)
+	}
 	soundClasses := share.unitSounds
 	musicBank := OpenMusicFor(root, GameMusic(archives.Base.Profile))
 	campaign, campaignErr := in.Campaign, in.CampaignErr
@@ -794,6 +798,8 @@ func newInstallResources(in installInputs) (InstallResources, error) {
 	words.Spells = data.SpellPresentationNamed(archives.Game().Edition().Spells)
 	if patch, err := openInstallContainers(archives, patchArchive); err == nil {
 		words.patch = LoadTextTable(patch, patchTextPath, InstallTextCode(archives.Containers, archives.Game().Edition()))
+	} else {
+		fmt.Fprintf(os.Stderr, "%s cannot be read: the game goes on without its labels: %v\n", patchArchive, err)
 	}
 
 	// THE LANGUAGE SELECTOR IS READ ONCE, HERE, and written onto the one font
