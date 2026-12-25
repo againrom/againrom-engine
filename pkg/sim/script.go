@@ -661,6 +661,38 @@ type ScriptNames struct {
 	HasGroup          bool
 }
 
+// OfCheck is the part of a check's names that marks a Group: the first unit
+// that resolved, the second only where the first did not (TRIG-277). The
+// original's save of the entry into mission 10 of the second game leaves both
+// units a distance check names after the hero unmarked (R2-SESSION-916). An
+// action marks through both units (AI-1410).
+func (n ScriptNames) OfCheck() ScriptNames {
+	n.HasUnit2 = n.HasUnit2 && !n.HasUnit
+	return n
+}
+
+// markingNames gives visit the names through which each record of s marks a
+// Group active at the mission start, a left-out record's too (TRIG-277). A
+// group-count check marks nothing (AI-452, R2-ENGINE-044).
+func (s *Script) markingNames(visit func(ScriptNames)) {
+	if s == nil {
+		return
+	}
+	for _, c := range s.checks {
+		if c.Op != ScriptCheckGroupCount {
+			visit(ScriptNames{Unit: c.Unit, Unit2: c.Unit2, HasUnit: c.HasUnit, HasUnit2: c.HasUnit2,
+				Group: c.Group, HasGroup: c.HasGroup}.OfCheck())
+		}
+	}
+	for _, in := range s.instants {
+		visit(ScriptNames{Unit: in.Unit, Unit2: in.Unit2, HasUnit: in.HasUnit, HasUnit2: in.HasUnit2,
+			Group: in.Group, HasGroup: in.HasGroup})
+	}
+	for _, n := range s.leftOut {
+		visit(n)
+	}
+}
+
 // NameLeftOut gives s the names of the records its compiler left out, for the
 // activity marks they leave at the mission start (TRIG-277). A group-count
 // check marks nothing (AI-452), so its caller passes none.

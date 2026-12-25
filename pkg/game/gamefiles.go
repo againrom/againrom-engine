@@ -141,8 +141,6 @@ type gameFiles struct {
 	schoolPoolExperience bool
 	// classStatCaps caps each statistic at its class-and-sex base.
 	classStatCaps bool
-	// derivedPersonSight is mapload.Table.DerivedPersonSight.
-	derivedPersonSight bool
 	// lastWeaponReach takes a creature's reach from its last weapon alone.
 	lastWeaponReach bool
 	// actorKindWords gives every actor a kind word and a main skill.
@@ -301,7 +299,6 @@ var firstGameFiles = gameFiles{
 	heroSpeaker:            0,
 	schoolPoolExperience:   false,
 	classStatCaps:          false,
-	derivedPersonSight:     false,
 	lastWeaponReach:        false,
 	actorKindWords:         false,
 	structureKeepsZeroWord: nil,
@@ -431,7 +428,7 @@ var secondGameFiles = gameFiles{
 	// R2-ENGINE-579.
 	schoolPoolExperience: true,
 	// R2-ENGINE-290.
-	classStatCaps: true, derivedPersonSight: true,
+	classStatCaps: true,
 	// R2-ENGINE-5400.
 	lastWeaponReach: true,
 	// R2-ENGINE-319, R2-ENGINE-320, R2-ENGINE-525.

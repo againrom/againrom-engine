@@ -68,14 +68,6 @@ const SpawnHP int32 = 100
 // not available to take instead.
 var DefaultSpeed = data.UnitDefaults().Speed
 
-// riderBonus is a placed person's rider speed term.
-func riderBonus(typeID int32) int32 {
-	if data.RiderTypeID(typeID) {
-		return data.RiderSpeedBonus
-	}
-	return 0
-}
-
 // unitCell is the cell a placed unit stands on, and the ONLY conversion from
 // a unit record to a cell in this package.
 //
@@ -993,9 +985,11 @@ func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...[sim.EquipSlot
 		// The constructor derives from the row; the stat stores and the
 		// second derivation follow, which leave the live health and mana at
 		// the lesser of the two derivations' maxima.
-		template := h.DerivedWithLoadout(h.Profile(), loadout)
+		profile := h.Profile()
+		profile.Rider = data.RiderTypeID(typeID)
+		template := h.DerivedWithLoadout(profile, loadout)
 		h = humanWithTailStats(h, u.Tail)
-		der := h.DerivedWithLoadout(h.Profile(), loadout)
+		der := h.DerivedWithLoadout(profile, loadout)
 		var skillXP [data.SkillSlots]int32
 		for i, level := range der.Skill {
 			skillXP[i] = t.rules().SkillXPExtended(level)
@@ -1013,10 +1007,12 @@ func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...[sim.EquipSlot
 				mana = 0
 			}
 		}
-		sight := h.ScanRange + der.Sight - template.Sight
-		if t.DerivedPersonSight {
-			sight = der.Sight
-		}
+		// The derivation runs at creation and overwrites the row's speed and
+		// sight (HERO-SPEED-008, HERO-SIGHT-007, HERO-HP-072, MOVE-120,
+		// R2-ENGINE-321). It holds the equipment's terms already. An authored
+		// value replaces its base and the equipment adds to that.
+		speed := storedStat(der.Speed-loadout.Mod.Speed, u.Tail.Speed) + loadout.Mod.Speed
+		sight := storedStat(der.Sight-loadout.Mod.Sight, u.Tail.Sight) + loadout.Mod.Sight
 		_, _, taught := EquippedPoolEffects(hworn)
 		kind, main := RowActorKind(true, Resolve(u, t).Index, t)
 		return spawnBlock{class: class, health: der.HealthMax, hp: hp, hpSet: true, domain: domainForCode(h.MovementType),
@@ -1024,12 +1020,9 @@ func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...[sim.EquipSlot
 			nativeBasis: nativeBasis.WithBody(der.Body),
 			nativeClass: sim.NativeClass{Present: true, Fighter: h.Profile().Fighter},
 			humanoid:    true,
-			// The row's speed and sight move with a stored Reaction and Mind
-			// as the derivation moves them (HERO-SPEED-008, HERO-SIGHT-007);
-			// an authored value replaces that base and equipment adds to it.
-			speed:    storedStat(h.Speed+riderBonus(typeID)+der.Speed-template.Speed, u.Tail.Speed) + loadout.Mod.Speed,
-			speedMod: loadout.Mod.Speed,
-			sight:    sightOf(storedStat(sight, u.Tail.Sight) + loadout.Mod.Sight), seeInvisible: t.detector(reg), dying: h.DyingTime,
+			speed:       speed,
+			speedMod:    loadout.Mod.Speed,
+			sight:       sightOf(sight), seeInvisible: t.detector(reg), dying: h.DyingTime,
 			combat: der.Combat, protection: der.Protection,
 			resistance: data.DamageKindResistance(der.Resistance), tokenSize: uint8(h.TokenSize), skill: der.Skill, skillXP: skillXP,
 			capacity: der.Capacity,
@@ -1049,7 +1042,7 @@ func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...[sim.EquipSlot
 			// ever reads KnownSpells from.
 			knownSpells:        h.KnownSpells | taught,
 			healthRegeneration: der.HealthRegeneration, manaRegeneration: der.ManaRegeneration,
-			rotationSpeed:      HumanTurnRate(storedStat(der.Speed-loadout.Mod.Speed, u.Tail.Speed) + loadout.Mod.Speed),
+			rotationSpeed:      HumanTurnRate(speed),
 			secondaryDamage:    der.SecondaryDamage,
 			suppressCorpseLoot: SuppressesCorpseLoot(personRowName(u, t)),
 			worn:               hworn, carried: hcarried}, nil

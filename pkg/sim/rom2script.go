@@ -180,26 +180,19 @@ func (w *World) initializeROM2Script() {
 	for _, g := range w.groups {
 		w.rom2.Groups = append(w.rom2.Groups, CurrentROM2GroupActivity{Owner: g.owner, Group: g.group})
 	}
-	for _, c := range w.script.checks {
-		if n, marks := c.activityNames(); marks {
-			w.forceROM2References(n.Group, n.HasGroup, n.Unit, n.HasUnit, n.Unit2, n.HasUnit2)
-		}
-	}
-	for _, in := range w.script.instants {
-		w.forceROM2References(in.Group, in.HasGroup, in.Unit, in.HasUnit, in.Unit2, in.HasUnit2)
-	}
+	w.script.markingNames(w.forceROM2References)
 }
 
-func (w *World) forceROM2References(group uint32, hasGroup bool, unit EntityID, hasUnit bool, unit2 EntityID, hasUnit2 bool) {
-	if hasGroup {
-		if owner, ok := w.scriptGroupOwner(group); ok {
-			w.setROM2GroupForced(owner, group, true)
+func (w *World) forceROM2References(n ScriptNames) {
+	if n.HasGroup {
+		if owner, ok := w.scriptGroupOwner(n.Group); ok {
+			w.setROM2GroupForced(owner, n.Group, true)
 		}
 	}
 	for _, ref := range []struct {
 		id  EntityID
 		has bool
-	}{{unit, hasUnit}, {unit2, hasUnit2}} {
+	}{{n.Unit, n.HasUnit}, {n.Unit2, n.HasUnit2}} {
 		if !ref.has {
 			continue
 		}

@@ -113,11 +113,6 @@ type Table struct {
 	// (R2-ENGINE-290); false is the first game's 50.
 	ClassStatCaps bool
 
-	// DerivedPersonSight gives a placed person the sight his statistics
-	// derive, in place of his row's (R2-ENGINE-321, R2-SESSION-916); false,
-	// the first game's, keeps the row's.
-	DerivedPersonSight bool
-
 	// LastWeaponReach takes a creature row's reach from its last resolving
 	// weapon alone (R2-ENGINE-5400); false is the first game's sum, whose
 	// equip adds each weapon's term (ITEM-WEAPCOL-021).

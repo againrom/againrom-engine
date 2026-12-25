@@ -236,37 +236,20 @@ func (w *World) nativeGroupRecord(owner, group uint32) *groupAI {
 
 // scriptNamedGroups reports whether the compiled script names a Group by its
 // selector or names one of its members as a unit: the references the trigger
-// binder resolves to a Group (AI-452). The instants are the binder's first
-// record pass and the checks its second; a group-count check (opcode 1)
-// leaves the wake mark of its group alone. A record left out for one name
-// marks the Groups its other names reach (TRIG-277).
-// A check that names two units marks the Group of the first (activityNames).
+// binder resolves to a Group (AI-452), as markingNames gives them.
 func (w *World) scriptNamedGroups() func(selector uint32, members []int) bool {
 	groups, units := map[uint32]bool{}, map[EntityID]bool{}
-	note := func(group uint32, hasGroup bool, u, u2 EntityID, has, has2 bool) {
-		if hasGroup {
-			groups[group] = true
+	w.script.markingNames(func(n ScriptNames) {
+		if n.HasGroup {
+			groups[n.Group] = true
 		}
-		if has {
-			units[u] = true
+		if n.HasUnit {
+			units[n.Unit] = true
 		}
-		if has2 {
-			units[u2] = true
+		if n.HasUnit2 {
+			units[n.Unit2] = true
 		}
-	}
-	if w.script != nil {
-		for _, c := range w.script.checks {
-			if n, marks := c.activityNames(); marks {
-				note(n.Group, n.HasGroup, n.Unit, n.Unit2, n.HasUnit, n.HasUnit2)
-			}
-		}
-		for _, in := range w.script.instants {
-			note(in.Group, in.HasGroup, in.Unit, in.Unit2, in.HasUnit, in.HasUnit2)
-		}
-		for _, n := range w.script.leftOut {
-			note(n.Group, n.HasGroup, n.Unit, n.Unit2, n.HasUnit, n.HasUnit2)
-		}
-	}
+	})
 	return func(selector uint32, members []int) bool {
 		if groups[selector] {
 			return true
@@ -278,17 +261,6 @@ func (w *World) scriptNamedGroups() func(selector uint32, members []int) bool {
 		}
 		return false
 	}
-}
-
-// activityNames is the names of c whose Groups the binder's second pass marks,
-// and false for a group-count check, which marks none. The mark goes to the
-// first unit that resolved, to the second only where the first did not
-// (TRIG-277): the original's save of the entry into mission 10 of the second
-// game leaves both units a distance check names after the hero unmarked
-// (R2-SESSION-916).
-func (c ScriptCheck) activityNames() (ScriptNames, bool) {
-	n := ScriptNames{Unit: c.Unit, Unit2: c.Unit2, HasUnit: c.HasUnit, HasUnit2: c.HasUnit2 && !c.HasUnit, Group: c.Group, HasGroup: c.HasGroup}
-	return n, c.Op != ScriptCheckGroupCount
 }
 
 // constructGroupPlayers attaches the Group Players sub-carrier: the World's

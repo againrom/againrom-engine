@@ -34,6 +34,7 @@ const (
 	srcHumanReaction = 33
 	srcHumanHealth   = 57
 	srcHumanSpeed    = 19
+	wantHumanSpeed   = 18 // Reaction 30 / 5 + 12 (HERO-SPEED-008)
 	srcHumanSkill    = 25
 	srcHumanCharge   = 21
 	srcHumanRelax    = 6
@@ -196,8 +197,8 @@ func TestAPlacedPersonCarriesHisDerivedHealthRateAndCadence(t *testing.T) {
 	if wantHealth == srcHumanHealth {
 		t.Fatal("the fixture's derived maximum collides with the row's own health column, so this test cannot tell a derived placement from a column-fed one")
 	}
-	if e.Speed != srcHumanSpeed {
-		t.Errorf("rate %d, want the row's own %d", e.Speed, srcHumanSpeed)
+	if e.Speed != wantHumanSpeed {
+		t.Errorf("rate %d, want the %d his Reaction gives, not the row's %d", e.Speed, wantHumanSpeed, srcHumanSpeed)
 	}
 	if e.AttackCharge != srcHumanCharge || e.AttackRelax != srcHumanRelax {
 		t.Errorf("cadence %d/%d, want the row's own %d/%d",

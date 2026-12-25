@@ -177,6 +177,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] The body of a flying creature no longer catches the pointer, so you reach what lies under it. Before, it did, unlike every other body.
 - [ROM2] A random sack no longer holds a ring, an amulet or bare hands in place of a real thing. Both players of a network game need this version.
 - [ROM2] The innkeeper of the first town goes on with the drink or the deep breath he was at when you come back at once. Before, he stood still and began his wait anew.
+- [BASE] A person placed on a map walks as fast as his reaction gives, as in the original. On the maps of the two games this changes Dina alone, who walks at 18 in place of 19. In the first game the people of a mod now see as far as their mind and reaction give, too. Players of a network game all need this version.
 
 ### For map makers and modders
 

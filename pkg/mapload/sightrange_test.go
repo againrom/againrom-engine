@@ -20,11 +20,12 @@ const (
 
 // The values this file loads. NEITHER IS 5, which is the constructor's own
 // default and therefore the one number a loader that never read the column would
-// still produce; and the two differ from each other, so a build that read one
-// band's slot on both arms fails rather than agreeing by accident.
+// still produce. A person's derivation overwrites his column (HERO-SIGHT-007,
+// HERO-HP-072): the default Mind and Reaction of 30 each give 6.
 const (
 	srcUnitScan  int32 = 11
 	srcHumanScan int32 = 7
+	srcHumanWant uint8 = 6
 )
 
 // srcMap places ONE unit on a key at the class-key floor's upper side, so the
@@ -54,7 +55,7 @@ func srcLoad(t *testing.T, m *alm.Map, tbl *mapload.Table) sim.Entity {
 // TestAPlacementsRangeIsItsOwnBandsColumn is AC-5 and AC-6.
 //
 // Four arms in one table because they are one claim with four answers: the
-// creature band's column, the person band's, the empty cell that keeps the
+// creature band's column, the person's derivation, the empty cell that keeps the
 // constructor's value, and the placement that reached no entry at all. The last
 // two produce the SAME number by two different routes, and both are stated —
 // which is exactly the pair a build reading no column would collapse into one.
@@ -89,7 +90,7 @@ func TestAPlacementsRangeIsItsOwnBandsColumn(t *testing.T) {
 	}{
 		{"a creature row states its range", srcMap(0x40), creature, uint8(srcUnitScan)},
 		{"a creature row leaving the cell empty keeps the constructor's", srcMap(0x40), silent, 5},
-		{"a person row states its range", srcMap(7), person, uint8(srcHumanScan)},
+		{"a person derives his range whatever his row states", srcMap(7), person, srcHumanWant},
 		{"a placement that resolves to nothing keeps the constructor's", srcMap(0x40), silent, 5},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

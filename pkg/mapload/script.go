@@ -531,7 +531,7 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 			}
 			rep.OmittedChecks = append(rep.OmittedChecks, n.ID)
 			if int32(n.Opcode) != sim.ScriptCheckGroupCount {
-				leftOut = append(leftOut, refd.names())
+				leftOut = append(leftOut, refd.names().OfCheck())
 			}
 			continue
 		}

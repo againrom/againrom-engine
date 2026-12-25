@@ -752,6 +752,15 @@ func TestAWorldBuiltWithATableCarriesTheResolvedHealth(t *testing.T) {
 				if ents[i].RotationSpeed != wantTurnRate {
 					t.Errorf("entity %d turn rate %d, want %d", ents[i].ID, ents[i].RotationSpeed, wantTurnRate)
 				}
+				// A person's sight and speed are the derivation's: Mind and
+				// Reaction 30 give 6 and 18.
+				wantSight, wantSpeed := base[i].ScanRange, base[i].Speed
+				if wantHumanoid {
+					wantSight, wantSpeed = 6, 18
+				}
+				if ents[i].ScanRange != wantSight || ents[i].Speed != wantSpeed {
+					t.Errorf("entity %d sight %d speed %d, want %d and %d", ents[i].ID, ents[i].ScanRange, ents[i].Speed, wantSight, wantSpeed)
+				}
 				if ents[i].NativeTraining.Present != wantHumanoid || ents[i].NativeTraining.Levels != ([data.SkillSlots]int32{}) {
 					t.Fatalf("entity %d native training = %+v", ents[i].ID, ents[i].NativeTraining)
 				}
@@ -788,6 +797,7 @@ func TestAWorldBuiltWithATableCarriesTheResolvedHealth(t *testing.T) {
 				a.Capacity, b.Capacity = 0, 0
 				a.Humanoid, b.Humanoid = false, false
 				a.RotationSpeed, b.RotationSpeed = 0, 0
+				a.ScanRange, b.ScanRange, a.Speed, b.Speed = 0, 0, 0, 0
 				// A row without the value detects at radius 1; no table, no row.
 				a.SeeInvisible, b.SeeInvisible = 0, 0
 				if a != b {
