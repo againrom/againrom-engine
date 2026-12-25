@@ -106,7 +106,10 @@ func (s *mapInspectionEdits) UnsavedParts() []ui.UnsavedPart {
 		return bytes.Equal(x, y)
 	}
 	now, then := s.workspace.Package, saved.Package
-	if !same(d.Missions, was.Missions) || now.ID != then.ID || now.Title != then.Title || !same(now.Manifest, then.Manifest) {
+	if now.ID != then.ID || now.Title != then.Title || !same(now.Manifest, then.Manifest) {
+		add(ui.UnsavedPart{Page: ui.ModAboutPage})
+	}
+	if !same(d.Missions, was.Missions) {
 		add(ui.UnsavedPart{Page: ui.ModMissionsPage})
 	}
 	if !same(d.Towns, was.Towns) || !same(d.TownRecords, was.TownRecords) {
@@ -145,7 +148,9 @@ func (s *mapInspectionEdits) UnsavedParts() []ui.UnsavedPart {
 func (s *mapInspectionEdits) partOf(d *editorModDocument, name string) ui.UnsavedPart {
 	key := namefold.ModTree(name)
 	switch key {
-	case mod.ManifestName, mod.MissionsFile:
+	case mod.ManifestName:
+		return ui.UnsavedPart{Page: ui.ModAboutPage}
+	case mod.MissionsFile:
 		return ui.UnsavedPart{Page: ui.ModMissionsPage}
 	case mod.TownsFile:
 		return ui.UnsavedPart{Page: ui.ModPageName(ui.ModTownsScope)}

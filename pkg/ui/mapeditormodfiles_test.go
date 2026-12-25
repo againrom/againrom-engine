@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -24,10 +25,10 @@ func TestModWindowHoldsTheFilesPageBack(t *testing.T) {
 	e, _ := newModesEditor(t, "workspace")
 	e.doc.Edits = filesHost{e.doc.Edits.(*modesWorkspace)}
 	_ = e.Key("package")
-	if tabs, _ := e.modTabs(); len(tabs) != 0 {
+	if tabs, _ := e.modTabs(); len(tabs) != 2 {
 		t.Fatalf("tabs %v", tabs)
 	}
-	if e.modPages()[len(e.modPages())-1] == modPageFiles || e.turnModPage(1) {
+	if slices.Contains(e.modPages(), modPageFiles) {
 		t.Fatal("the files page is reachable")
 	}
 	_ = e.Key("package")

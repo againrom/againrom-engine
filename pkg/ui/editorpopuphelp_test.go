@@ -64,7 +64,7 @@ func TestEditorHelpMarkShowsAtOnce(t *testing.T) {
 }
 
 // Every page of the mod window has its title help in both languages, and
-// the Missions page shows it and its keys behind the title's mark, not as
+// the Maps page shows it and its keys behind the title's mark, not as
 // lines in the window.
 func TestModPagesSayWhatTheyAreForBehindTheTitleMark(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
@@ -78,7 +78,7 @@ func TestModPagesSayWhatTheyAreForBehindTheTitleMark(t *testing.T) {
 		s, _, _ := e.modSpec()
 		want := (e.plainWord("editor.mod.missions.help") + "\n" + e.plainWord("editor.mod.keys"))
 		if s.TitleHelp != want {
-			t.Errorf("%s: the Missions page's title help is %q", lang, s.TitleHelp)
+			t.Errorf("%s: the Maps page's title help is %q", lang, s.TitleHelp)
 		}
 		for _, note := range s.Notes {
 			if strings.Contains(note, ("Ctrl+S")) {

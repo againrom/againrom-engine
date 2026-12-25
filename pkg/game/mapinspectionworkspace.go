@@ -718,6 +718,7 @@ func (s *mapInspectionEdits) packageFields() []ui.InspectionField {
 	if s.inspector.mod == nil {
 		return s.startScreenFields()
 	}
+	s = s.overShown()
 	p := s.workspace.Package
 	dir := s.inspector.mod.dir
 	out := []ui.InspectionField{workspaceText("folder", "Mod folder: Enter creates or opens", dir), workspaceText("id", "Mod ID (new folder's name)", p.ID), workspaceText("title", "Mod title", p.Title)}
@@ -742,7 +743,13 @@ func (s *mapInspectionEdits) packageFields() []ui.InspectionField {
 		}
 		out = append(out, field)
 	}
-	return s.modFields(out)
+	out = s.modFields(out)
+	if d := s.workspace.Project; d != nil && d.chosen() == nil && s.namedMission(d.Loose) != 0 {
+		// A map only its file's name makes a mission has its head alone.
+		head := s.inspector.word(missionGroupWords[groupHead])
+		out = slices.DeleteFunc(out, func(f ui.InspectionField) bool { return f.Column == 1 && f.Group != head })
+	}
+	return out
 }
 
 // opensMod reports whether a W field change opens, unpacks or closes a mod
@@ -778,6 +785,14 @@ func (s *mapInspectionEdits) SetWorkspaceField(scope, key, value string) (_ *ui.
 // setPackageField writes a package field, or opens, unpacks or closes a mod
 // with no map open.
 func (s *mapInspectionEdits) setPackageField(key, value string) (*ui.InspectionDocument, error) {
+	if s.inspector.mod != nil {
+		if err := s.prepareWorkspace(); err != nil {
+			return nil, err
+		}
+		if d, taken, err := s.setShownMap(key, value); taken {
+			return d, err
+		}
+	}
 	if s.model == nil && (!isManifestField(key) && !campaignFieldKey(key) && key != secondGamePickKey && key != "source" && key != "map" && key != "makemission" && key != "addmaps" && key != copyModMapsKey && key != copyModMapsReplaceKey && key != "save" && key != modMoveOldKey && key != "output" && key != "folder" && key != startPathKey && key != "newmod" && key != "closemod" && key != "unpack" && key != "unpack-replace" && key != "publish" && key != "publish-save" && key != "publish-replace" && !isMissionTextKey(key) && !isModAssetKey(key)) {
 		if !opensMod("package", key, value) {
 			return nil, wordErr("editor.mod.nomap")

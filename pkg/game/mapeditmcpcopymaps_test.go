@@ -294,7 +294,7 @@ func TestCopyModMapsReadsTheOtherModAsDiffModsDoes(t *testing.T) {
 			}
 			writeTestPlayInput(t, filepath.Join(other, filepath.FromSlash(c.file)), raw)
 			_, must := editorMCP(t, e)
-			report := commandReport(t, must("copy_mod_maps", map[string]any{"from_mod": other, "to_mod": "ambush", "maps": []string{c.file}}))
+			report := commandReport(t, must("copy_mod_maps", map[string]any{"from_mod": filepath.Join(other, "mod.toml"), "to_mod": "ambush", "maps": []string{c.file}}))
 			missions, _ := report["missions"].([]any)
 			if len(missions) != 1 {
 				t.Fatalf("copy_mod_maps added %v", report)

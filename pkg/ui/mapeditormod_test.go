@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -34,7 +35,13 @@ type modesWorkspace struct {
 	actions     []ModMapAction
 	actionsOpen bool
 	stepOnMap   bool // the next undo is a change of the map
+	// contents is what the mod's list holds, and shown the thing it showed.
+	contents map[string][]ModThing
+	shown    string
 }
+
+func (p *modesWorkspace) ModContents() map[string][]ModThing { return p.contents }
+func (p *modesWorkspace) ShowModThing(page, key string)      { p.shown = page + " " + key }
 
 func (p *modesWorkspace) StepOnMap(bool) bool { return p.stepOnMap }
 
@@ -216,7 +223,7 @@ func TestModWindowTabAnswersAWaitingConfirmationAsCancel(t *testing.T) {
 			want = modPageFields
 		} else {
 			s, _, _ := e.modSpec()
-			r := layoutPopup(s, e.font, e.bodyFont()).Tabs[1]
+			r := layoutPopup(s, e.font, e.bodyFont()).Tabs[2]
 			e.windowPress(popObject, r.Min.Add(r.Size().Div(2)), false)
 		}
 		if e.modPage != want || e.modMode() == byKey || e.modConfirm != "" || len(calls.lines) != before {
@@ -227,23 +234,20 @@ func TestModWindowTabAnswersAWaitingConfirmationAsCancel(t *testing.T) {
 
 func TestModWindowMouseMissionSwitchAcceptsTheFocusedField(t *testing.T) {
 	e, _ := newModesEditor(t, "workspace")
+	p := e.doc.Edits.(*modesWorkspace)
+	p.contents = map[string][]ModThing{ModMissionsPage: {{Key: "bridge", Label: "10. Bridge (bridge.alm)"}, {Key: "river", Label: "20. River (river.alm)"}}}
 	_ = e.Key("package")
 	e.FocusModField("title")
 	_ = e.Key("clear")
 	e.TextInput("Accepted by click")
-	s, _, _ := e.modSpec()
-	l := layoutPopup(s, e.font, e.bodyFont())
-	clicked := false
-	for _, row := range l.Rows {
-		if actions := e.obj.rowActs[row.Index]; len(actions) > 0 && actions[0] == "2" && len(row.Buttons) > 0 {
-			modesClick(e, center(row.Buttons[0]))
-			clicked = true
-			break
-		}
+	row := slices.IndexFunc(e.TreeLines(), func(l string) bool { return strings.Contains(l, "River") })
+	r, ok := e.FindControl(ControlQuery{Role: ControlTreeRow, N: row})
+	if row < 0 || !ok {
+		t.Fatalf("the list has no second map: %q", e.TreeLines())
 	}
-	p := e.doc.Edits.(*modesWorkspace)
-	if !clicked || p.fields[1].TextValue != "Accepted by click" || p.fields[3].Value != 2 {
-		t.Fatal("mission switch discarded the focused field", p.fields)
+	modesClick(e, center(r))
+	if p.fields[1].TextValue != "Accepted by click" || p.shown != ModMissionsPage+" river" || e.modPage != modPageFields {
+		t.Fatalf("a press on a map showed %q on page %d with the title %q", p.shown, e.modPage, p.fields[1].TextValue)
 	}
 }
 
@@ -267,44 +271,6 @@ func TestModWindowClickOnAnotherFieldAppliesTheTypedField(t *testing.T) {
 	}
 }
 
-func TestModWindowMissionRowsHaveNoDropdownInBothLanguages(t *testing.T) {
-	for _, lang := range []string{"en", "ru"} {
-		for _, size := range []image.Point{{1024, 768}, {640, 480}} {
-			t.Run(fmt.Sprintf("%s/%dx%d", lang, size.X, size.Y), func(t *testing.T) {
-				e := modesWordsEditor(t, "workspace", lang, size)
-				host := e.doc.Edits.(*modesWorkspace)
-				host.graph = modesGraph()
-				if err := e.Key("package"); err != nil {
-					t.Fatal(err)
-				}
-				for tab, page := range e.modPages() {
-					e.turnModPage(tab)
-					s, _, _ := e.modSpec()
-					l := layoutPopup(s, e.font, e.bodyFont())
-					rows := 0
-					for _, rr := range l.Rows {
-						if len(e.obj.rowActs[rr.Index]) == 0 {
-							continue
-						}
-						rows++
-						row := s.Rows[rr.Index]
-						if !rr.Control.Empty() || row.Label == "" || len(rr.Buttons) != 1 || len(row.Buttons) != 1 || row.Buttons[0] != e.word("editor.mod.open") {
-							t.Errorf("page %d mission %q: control %v, buttons %v / %q", page, row.Label, rr.Control, rr.Buttons, row.Buttons)
-						}
-					}
-					want := 0
-					if page == modPageFields {
-						want = len(host.fields[3].Choices)
-					}
-					if rows != want {
-						t.Errorf("page %d: laid out %d mission rows, want %d", page, rows, want)
-					}
-				}
-			})
-		}
-	}
-}
-
 func TestModWindowUsesSharedRowsAndFocusedFieldsBlockCanvasInBothLanguages(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
 		e, calls := newModesEditor(t, "workspace")
@@ -316,7 +282,7 @@ func TestModWindowUsesSharedRowsAndFocusedFieldsBlockCanvasInBothLanguages(t *te
 		}
 		s, _, ok := e.objectSpec()
 		l := layoutPopup(s, e.font, e.bodyFont())
-		if !ok || s.Columns != 2 || !l.Rect.In(image.Rect(0, e.barHeight(), 640, 480)) || len(l.Buttons) != len(modButtons) {
+		if !ok || s.Columns != 1 || !l.Rect.In(image.Rect(0, e.barHeight(), 640, 480)) || len(l.Buttons) != len(modButtons) {
 			t.Fatalf("%s mod window layout: %v", lang, l.Rect)
 		}
 		if !e.FocusModField("folder") {
@@ -405,23 +371,23 @@ func TestModWindowOpensOnMissionsWithStatusLineAndStartScreen(t *testing.T) {
 	host.status = ModStatus{
 		Open:     true,
 		Issues:   []string{"The game refuses its missions: bad map"},
-		Warnings: []ModStatusLine{{Text: "Check missions", Page: ModMissionsPage}},
+		Warnings: []ModStatusLine{{Text: "Check missions", Page: ModMissionsPage, Here: true}, {Text: "Another map", Page: ModMissionsPage}},
 	}
 	_ = e.Key("package")
 	s, _, ok := e.modSpec()
-	if !ok || e.modPage != modPageFields || len(s.Tabs) != 2 || s.ActiveTab != 0 {
+	if !ok || e.modPage != modPageFields || len(s.Tabs) != 3 || s.ActiveTab != 1 {
 		t.Fatalf("page %d tabs %v active %d", e.modPage, s.Tabs, s.ActiveTab)
 	}
 	lines := strings.Join(e.PopupLines(), "\n")
-	for _, want := range []string{"The game refuses its missions: bad map", "Check missions", "River"} {
+	for _, want := range []string{"The game refuses its missions: bad map", "Check missions"} {
 		if !strings.Contains(lines, want) {
 			t.Fatalf("mod window lacks %q:\n%s", want, lines)
 		}
 	}
-	e.turnModPage(1)
-	if e.modPage != modPageGraph {
-		t.Fatalf("tab 1 left page %d", e.modPage)
+	if want := fmt.Sprintf(e.plainWord("editor.notes.rest"), 1); strings.Contains(lines, "Another map") || !strings.Contains(lines, want) {
+		t.Fatalf("the notes of the other maps are not one line %q:\n%s", want, lines)
 	}
+	turnTo(t, e, modPageGraph)
 	s, _, _ = e.modSpec()
 	l := layoutPopup(s, e.font, e.bodyFont())
 	clicked := false
@@ -445,6 +411,7 @@ func TestModWindowOpensOnMissionsWithStatusLineAndStartScreen(t *testing.T) {
 		whost.status.Warnings = append(whost.status.Warnings, ModStatusLine{Text: texts[i], Page: ModMissionsPage})
 	}
 	_ = we.Key("package")
+	turnTo(t, we, modPageAbout)
 	for top := range 3 {
 		we.modNotesTop = top
 		s, _, _ := we.modSpec()
@@ -509,16 +476,16 @@ func TestModWindowOpensWithNoMapOpen(t *testing.T) {
 		t.Fatalf("W with no map: field %d, control %d", field, e.obj.focus)
 	}
 	s, _, ok := e.modSpec()
-	if !ok || e.modPage != modPageFields || len(s.Tabs) != 2 {
+	if !ok || e.modPage != modPageFields || len(s.Tabs) != 3 {
 		t.Fatalf("page %d tabs %v", e.modPage, s.Tabs)
 	}
 	l := layoutPopup(s, e.font, e.bodyFont())
 	_ = e.ChromeImage()
-	for _, p := range []image.Point{center(l.Tabs[1]), {X: 2, Y: 2}, {X: 900, Y: 500}} {
+	for _, p := range []image.Point{center(l.Tabs[2]), {X: 2, Y: 2}, {X: 900, Y: 500}} {
 		e.Pointer(Input{CursorX: p.X, CursorY: p.Y}, time.Unix(1, 0))
 		_ = e.ChromeImage()
 	}
-	modesClick(e, center(l.Tabs[1]))
+	modesClick(e, center(l.Tabs[2]))
 	if e.modPage != modPageGraph || !e.ModWindowOpen() {
 		t.Fatalf("the graph tab left page %d", e.modPage)
 	}

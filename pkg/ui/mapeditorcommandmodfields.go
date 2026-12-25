@@ -14,7 +14,7 @@ import (
 // scope's fields, and a set goes W's field route (modSetField, then the
 // command table's set of a workspace field). A scope's buttons are its
 // controls that are no field: W's button row, a map's make buttons on the
-// Missions page, the folder a leave drops changes for, the graph's picks.
+// Maps page, the folder a leave drops changes for, the graph's picks.
 
 // modButtonState is a control of a scope that is no field: the key and value
 // set_mod_field takes, its caption, the row it stands on and its help. A

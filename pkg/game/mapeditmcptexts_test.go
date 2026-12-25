@@ -17,7 +17,7 @@ func textsMill(t *testing.T) (*ui.MapEditor, *mapInspectionEdits, func(string, a
 	e, s, _, tool, must := millDialogueMod(t)
 	must("write_dialogue", map[string]any{"name": "talk", "nodes": talkNodes})
 	must("add_record", map[string]any{"kind": "Message", "parts": []any{map[string]any{"body": "Will you help the mill?"}}})
-	// The Missions page's title field of the chosen row, in each language.
+	// The Maps page's title field of the chosen row, in each language.
 	for key, title := range map[string]string{"missiontitle.en": "Help the mill", "missiontitle.ru": "Помоги мельнице"} {
 		if _, err := s.editKind(func(k kindFiles) error { return s.editMissionText(k.w, key, title) }); err != nil {
 			t.Fatal(err)

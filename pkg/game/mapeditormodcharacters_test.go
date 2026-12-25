@@ -312,7 +312,7 @@ func TestModCharactersPageGuestsBuildAtMissionLevelsWithEquipment(t *testing.T) 
 				}
 			}
 			if !offered {
-				t.Fatal("the Missions page does not offer the new character")
+				t.Fatal("the Maps page does not offer the new character")
 			}
 			weapon, shield := "Dagger", "Buckler"
 			for _, level := range []int{1, 4} {
@@ -345,7 +345,7 @@ func TestModCharactersPageGuestsBuildAtMissionLevelsWithEquipment(t *testing.T) 
 
 // A mission row's gear is one model for its two tables: a party member given
 // cells and an adjust entry given the same items by name wear the same; the
-// Missions page offers both tables the same gear fields; and the tables' one
+// Maps page offers both tables the same gear fields; and the tables' one
 // Up and Down move a row of either in one undo step.
 func TestMissionRowTablesShareGearFieldsAndMoves(t *testing.T) {
 	x, s, _ := charactersPage(t, "en")

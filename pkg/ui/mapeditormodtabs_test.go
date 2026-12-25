@@ -38,7 +38,7 @@ func tabClicks(t *testing.T, size image.Point) {
 	e.doc.Edits = pagesHost{e.doc.Edits.(*modesWorkspace)}
 	_ = e.Key("package")
 	pages := e.modPages()
-	if len(pages) != 3 {
+	if len(pages) != 4 {
 		t.Fatalf("pages %v", pages)
 	}
 	for _, p := range pages {

@@ -70,10 +70,9 @@ type objectEdit struct {
 	// modKeys are the host keys of the mod window's row buttons, where one
 	// is not the mission choice; rowActs holds their values.
 	modKeys map[int][]string
-	// modPicks are the fields a map action row's buttons ask first; nil for
-	// a button that acts at once.
-	modPicks map[int][]*InspectionField
-	rowOpen  map[int]int
+	// missionRow is the mission a row of the shown map's missions stands for.
+	missionRow map[int]string
+	rowOpen    map[int]int
 	// rowBlock maps a spec row to the plain view block it opens and closes;
 	// usesShown reports that the plain view listed the script nodes naming
 	// the record; viewOffer marks a view switch offer.
@@ -254,7 +253,7 @@ func (e *MapEditor) loadObject() {
 	*o = objectEdit{doc: e.doc, record: e.objectRecord(), focus: -1, open: -1, cell: -1, pickField: -1}
 	if scope := e.windowRules().scope; scope != nil {
 		if host, ok := e.workspace(); ok {
-			o.fields = host.WorkspaceFields(scope(e))
+			o.fields = e.modPageView(host.WorkspaceFields(scope(e)))
 			if e.pageRules().graph {
 				page, _ := e.modGraph()
 				if graphEditable(page) {
@@ -521,6 +520,11 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 				}
 				s.Rows, *links = append(s.Rows, popupRow{Kind: popupLink, Label: "> " + label}), append(*links, -(id+1))
 			}
+			if f.Key == ModMapMissionsKey {
+				e.modMapMissionRows(s, links, f)
+				deferColumn()
+				return -1
+			}
 			if w.chain != "" && f.Key == w.chain {
 				e.modChainRow(s, links, f)
 				deferColumn()
@@ -540,6 +544,8 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 			lineWidth := textWidth
 			if w.action != nil && slices.ContainsFunc(o.fields, func(g InspectionField) bool { return g.Action && g.Of == f.Key }) {
 				lineWidth = max(textWidth, max(s.Width, e.modWindowSize().X)/max(1, s.Columns)-2*popupPad-popupButtonW-60)
+			} else if w.scope != nil && e.pageRules().missions {
+				lineWidth = max(textWidth, e.modWindowSize().X/max(1, s.Columns)-2*popupPad-20)
 			}
 			if f.Table != nil && s.List == nil {
 				e.hostTable(s, f.Table)
@@ -643,9 +649,6 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 			if slices.ContainsFunc(o.fields, func(g InspectionField) bool { return g.Key == gone && g.Action }) {
 				row.Buttons = append(row.Buttons, e.word("editor.mod.remove"))
 			}
-		}
-		if w.source != "" && f.Key == w.source && len(f.Choices) > 0 {
-			row.Buttons = []string{e.word("editor.mod.remove")}
 		}
 		// The field's meaning is its (?) help, never lines in the window.
 		meaning := f.Meaning
@@ -778,7 +781,7 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 	default:
 		for _, i := range fieldOrder(o.fields) {
 			f := o.fields[i]
-			if w.action != nil && f.Action && (f.Of != "" || !e.pageRules().graph && f.Column == 0 && slices.Contains(w.toolbar, f.Key)) {
+			if w.action != nil && f.Action && (f.Of != "" || !e.pageRules().graph && !e.pageRules().missions && f.Column == 0 && slices.Contains(w.toolbar, f.Key)) {
 				continue
 			}
 			if w.scope != nil && f.Parent != "" && f.Parent != o.detail {

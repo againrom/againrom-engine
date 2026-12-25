@@ -12,7 +12,7 @@ import (
 	"againrom/pkg/ui"
 )
 
-// missionPageField is the Missions page's field key of the chosen row.
+// missionPageField is the Maps page's field key of the chosen row.
 func missionPageField(t *testing.T, s *mapInspectionEdits, key string) (ui.InspectionField, bool) {
 	t.Helper()
 	for _, f := range s.WorkspaceFields("package") {
@@ -23,7 +23,7 @@ func missionPageField(t *testing.T, s *mapInspectionEdits, key string) (ui.Inspe
 	return ui.InspectionField{}, false
 }
 
-// The Missions page offers a row played after a win the main party beside
+// The Maps page offers a row played after a win the main party beside
 // one companion and shows it: the landing reads main party, the companion
 // and purse are lines and no join line stands. Choosing a companion and the
 // main party again saves party = "main", which the game's mod reader loads.

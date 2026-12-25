@@ -68,20 +68,14 @@ func russianModWindow(t *testing.T) (*testPlayFixture, *ui.MapEditor) {
 	return f, e
 }
 
-// The mod window's mission rows read in Russian as its Mission drop-down
-// does: the choice's text, which is already in the font's bytes, reaches the
-// row unchanged. No page of the window shows a run of question marks.
+// The mod's list names its maps in Russian, and no page of the window shows
+// a run of question marks.
 func TestRussianModWindowMissionRowsKeepTheirWords(t *testing.T) {
 	f, e := russianModWindow(t)
-	replace := f.x.word("editor.mod.replace")
-	if replace != "Замена миссии кампании" {
-		t.Fatalf("the Russian word book reads %q", replace)
-	}
-	lines := e.PopupLines()
-	for _, n := range []int{10, 20, 30} {
-		want := plainText(fmt.Sprintf("m%d / %s: %d", n, replace, n))
-		if !slices.Contains(lines, want) {
-			t.Errorf("no row reads %q:\n%q", f.x.messageUTF8([]byte(want)), lines)
+	lines := strings.Join(e.TreeLines(), "\n")
+	for _, want := range []string{f.x.word("editor.mod.about"), f.x.word("editor.modlist.maps") + " (3)", "  10", "  20", "  30"} {
+		if !strings.Contains(lines, want) {
+			t.Errorf("no row reads %q:\n%s", want, lines)
 		}
 	}
 	for page := 0; page < 3; page++ {
@@ -248,30 +242,27 @@ func TestRussianModWindowLeavesTheMapItsInput(t *testing.T) {
 		}
 	})
 	t.Run("open row", func(t *testing.T) {
-		f, e := russianModWindow(t)
+		_, e := russianModWindow(t)
 		m := &mapProbe{t: t, e: e, now: time.Unix(100, 0)}
 		selected := func() int { return e.Document().Edits.(*mapInspectionEdits).workspace.Project.Selected }
 		if selected() != 0 {
 			t.Fatalf("mission %d is open", selected())
 		}
-		row := -1
-		for n := range e.PopupLines() {
-			if b := e.PopupRowButtons(n); len(b) == 1 && b[0] == f.x.word("editor.mod.open") {
-				row = n + 1 // the second of the three rows: mission 20
-				break
-			}
-		}
-		r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupRow, N: row})
+		row := slices.IndexFunc(e.TreeLines(), func(l string) bool { return strings.HasPrefix(l, "  20") })
+		r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlTreeRow, N: row})
 		if !ok {
-			t.Fatal("no mission row with an Open button")
+			t.Fatalf("the list has no map of mission 20: %q", e.TreeLines())
 		}
-		for x := r.Max.X - 3; x > r.Max.X-60 && selected() == 0; x -= 4 {
-			m.click(image.Pt(x, r.Min.Y+r.Dy()/2))
+		m.click(r.Min.Add(r.Size().Div(2)))
+		if selected() != 0 || !e.ModWindowOpen() {
+			t.Fatalf("one press left mission %d open, window %v", selected(), e.ModWindowOpen())
 		}
-		if selected() != 1 || !e.ModWindowOpen() {
-			t.Fatalf("Open left mission %d open, window %v", selected(), e.ModWindowOpen())
+		if err := e.Key("enter"); err != nil {
+			t.Fatal(err)
 		}
-		_ = e.Key("package")
+		if selected() != 1 || e.ModWindowOpen() {
+			t.Fatalf("Enter left mission %d open, window %v", selected(), e.ModWindowOpen())
+		}
 		e.Layout(1280, 800)
 		if got := m.hears(); got != all {
 			t.Fatalf("after Open the map hears %+v", got)

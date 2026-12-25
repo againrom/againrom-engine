@@ -77,11 +77,11 @@ func (s *mapInspectionEdits) PlaceModMission(mission string, to ui.ModMissionPla
 // from the flow s keeps for the workspace before the edit.
 func (s *mapInspectionEdits) editsOver(w *editorWorkspaceState) *mapInspectionEdits {
 	trial := *s
-	trial.workspace, trial.draftFlow = w, nil
+	trial.workspace, trial.draftFlow, trial.pageShown = w, nil, ""
 	return &trial
 }
 
-// placeModMission is the Missions page's own work on one mission: a draft
+// placeModMission is the Maps page's own work on one mission: a draft
 // becomes a mission through the map's make button, a row changes through
 // the fields kind, number and after with the row chosen, and a row goes back
 // to a draft through Remove. The chosen row stays chosen, a row keeps its
@@ -155,8 +155,13 @@ func (s *mapInspectionEdits) keepChosenRow(w *editorWorkspaceState, edit func(*e
 	if d.Selected >= 0 && d.Selected < len(d.Missions) {
 		chosen, held = d.Missions[d.Selected].RowID(), d.Missions[d.Selected].Map
 	}
+	rows := len(d.Missions)
 	if err := edit(d); err != nil {
 		return err
+	}
+	named := func(m mod.Mission) bool { return m.RowID() == chosen }
+	if now := d.chosen(); chosen != "" && now != nil && now.Map == held && len(d.Missions) == rows && !slices.ContainsFunc(d.Missions, named) {
+		chosen = now.RowID() // the edit gave the chosen row another key
 	}
 	w.chooseHeldRow(chosen, held)
 	_, err := s.missionDraft(w)
@@ -164,9 +169,12 @@ func (s *mapInspectionEdits) keepChosenRow(w *editorWorkspaceState, edit func(*e
 }
 
 // missionRowNamed is the index of the row of d that is on and has key
-// mission, else of the one row of map mission; -1 when there is none.
+// mission or is off and named so by shownID, else of the one row of map
+// mission; -1 when there is none.
 func missionRowNamed(d *editorModDocument, mission string) int {
-	at := slices.IndexFunc(d.Missions, func(m mod.Mission) bool { return !m.Off && m.Key == mission })
+	at := slices.IndexFunc(d.Missions, func(m mod.Mission) bool {
+		return !m.Off && m.Key == mission || m.Off && shownID(m) == mission
+	})
 	if at < 0 {
 		if rows := missionRowsOfMap(d.Missions, mission); len(rows) == 1 {
 			at = rows[0]
@@ -225,9 +233,9 @@ func (s *mapInspectionEdits) routeMission(w *editorWorkspaceState, at int, to ui
 // writeMissionRow sets fields of row at in order with the row chosen, each
 // as the window sends it: the successor, and a campaign or replacing row's
 // route fields, through the Graph page's mission fields (editCampaignField);
-// Move up, Move down and Remove through the Missions page's controls; the
+// Move up, Move down and Remove through the Maps page's controls; the
 // passage, its briefing screen and the map point as the World map page writes
-// them; the rest through its fields. A field the Missions page does not offer
+// them; the rest through its fields. A field the Maps page does not offer
 // the row, or shows as a line, is refused. Each field's edit reaches the row
 // before the next.
 func (s *mapInspectionEdits) writeMissionRow(w *editorWorkspaceState, at int, fields []ui.ModField) error {
@@ -270,7 +278,7 @@ func (s *mapInspectionEdits) writeMissionRow(w *editorWorkspaceState, at int, fi
 	return nil
 }
 
-// offeredMissionField refuses key unless the Missions page offers it to the
+// offeredMissionField refuses key unless the Maps page offers it to the
 // chosen row as one of the mission's own fields that takes a value.
 func (s *mapInspectionEdits) offeredMissionField(w *editorWorkspaceState, key string) error {
 	for _, f := range s.editsOver(w).WorkspaceFields("package") {
@@ -289,15 +297,15 @@ func (s *mapInspectionEdits) offeredMissionField(w *editorWorkspaceState, key st
 }
 
 // chooseHeldRow chooses again the row of id that held map held before the edit.
-// A row the edit took away leaves held as the map no row names, and a map no
-// row named that the edit made a mission is chosen as that row, as Make
-// mission chooses it.
+// A row the edit took away leaves the first other row of held chosen, or held
+// as the map no row names; a map no row named that the edit made a mission is
+// chosen as that row, as Make mission chooses it.
 func (w *editorWorkspaceState) chooseHeldRow(id, held string) {
 	d := w.Project
 	d.Selected, d.Loose = -1, held
 	at := slices.IndexFunc(d.Missions, func(m mod.Mission) bool { return !m.Off && id != "" && m.RowID() == id })
-	if id == "" && held != "" {
-		if rows := missionRowsOfMap(d.Missions, held); len(rows) == 1 {
+	if at < 0 && held != "" {
+		if rows := missionRowsOfMap(d.Missions, held); len(rows) == 1 || id != "" && len(rows) > 0 {
 			at = rows[0]
 		}
 	}

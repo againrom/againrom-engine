@@ -127,7 +127,7 @@ func TestModWindowGraphPageLabelsKeepTheirLetters(t *testing.T) {
 			ws.graph = modesHandoutGraph()
 			ws.graphFields = modesCampaignFields()
 			_ = e.Key("package")
-			e.turnModPage(1)
+			turnTo(t, e, modPageGraph)
 			if e.modPage != modPageGraph {
 				t.Fatalf("W shows page %d", e.modPage)
 			}

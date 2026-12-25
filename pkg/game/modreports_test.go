@@ -264,7 +264,7 @@ func TestModMissionWithoutAReportWritesNoReportMark(t *testing.T) {
 	}
 }
 
-// reportField is the Missions page's report field of s.
+// reportField is the Maps page's report field of s.
 func reportField(t *testing.T, s *mapInspectionEdits) ui.InspectionField {
 	t.Helper()
 	for _, f := range s.WorkspaceFields("package") {
@@ -272,7 +272,7 @@ func reportField(t *testing.T, s *mapInspectionEdits) ui.InspectionField {
 			return f
 		}
 	}
-	t.Fatal("the Missions page has no report field")
+	t.Fatal("the Maps page has no report field")
 	return ui.InspectionField{}
 }
 
@@ -290,7 +290,7 @@ func checkReportChoices(t *testing.T, s *mapInspectionEdits, want int64) {
 	}
 }
 
-// The first game's Missions page picks the report from the map's dialogues
+// The first game's Maps page picks the report from the map's dialogues
 // by name and the project writer saves it into the row; None takes it out.
 func TestEditorMissionFormWritesTheReportByNameInTheFirstGame(t *testing.T) {
 	f, e := workspaceFixture(t)
@@ -330,7 +330,7 @@ func TestEditorMissionFormWritesTheReportByNameInTheFirstGame(t *testing.T) {
 	}
 }
 
-// The Missions page offers the road colour as Auto and the palette; the
+// The Maps page offers the road colour as Auto and the palette; the
 // chosen name is saved into the row and loads back, Auto takes it out, and
 // the game's mod load refuses a name outside the palette by mod, file and
 // line.
@@ -355,7 +355,7 @@ func TestEditorMissionFormWritesTheRoadColour(t *testing.T) {
 			}
 			return
 		}
-		t.Fatal("the Missions page has no road colour field")
+		t.Fatal("the Maps page has no road colour field")
 	}
 	table := func() []byte {
 		t.Helper()
@@ -402,7 +402,7 @@ func TestEditorMissionFormWritesTheRoadColour(t *testing.T) {
 	}
 }
 
-// The second game's Missions page picks the report of a mission that
+// The second game's Maps page picks the report of a mission that
 // replaces a campaign mission by name, and the project writer saves it.
 func TestEditorMissionFormWritesTheReportByNameInTheSecondGame(t *testing.T) {
 	dir := writeEditorMod(t, t.TempDir(), "[[mission]]\nkey = 'first'\nkind = 'replace'\nnumber = 30\nmap = 'maps/first.alm'\n")

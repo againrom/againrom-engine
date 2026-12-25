@@ -231,13 +231,13 @@ func TestReleaseMapEditorOwnerFrames(t *testing.T) {
 		t.Fatal(err)
 	}
 	shot(e, "mod-window-small", image.Rectangle{})
-	if !e.FocusModField("source") {
-		t.Fatal("missing mission choice")
-	}
-	_ = e.Key("clear")
-	e.TextInput("2")
-	if err := e.Key("enter"); err != nil {
+	if err := modMapsOpen(t, e, 2); err != nil {
 		t.Fatal(err)
+	}
+	if !e.ModWindowOpen() {
+		if err := e.NextModPage(); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if !e.FocusModField("party.1.weapon") {
 		t.Fatal("missing member equipment")

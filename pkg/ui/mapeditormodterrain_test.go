@@ -33,7 +33,7 @@ func TestModWindowAddGroundButtonAsksForAPicture(t *testing.T) {
 		if e.modFieldScope() == ModTerrainScope {
 			break
 		}
-		e.turnModPage(1)
+		e.turnModPage(-1)
 	}
 	if e.modFieldScope() != ModTerrainScope {
 		t.Fatalf("no terrain page: scope %q", e.modFieldScope())
@@ -173,7 +173,7 @@ func manyGroundsEditor(t *testing.T, size image.Point, bare bool) (*MapEditor, *
 		if e.modFieldScope() == ModTerrainScope {
 			return e, calls, requests
 		}
-		e.turnModPage(1)
+		e.turnModPage(-1)
 	}
 	t.Fatalf("no terrain page: scope %q", e.modFieldScope())
 	return nil, nil, nil

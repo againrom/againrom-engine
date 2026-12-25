@@ -245,6 +245,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] On a Russian screen the map editor names creatures, people, players and spells in Russian, and the search finds either name. The spell of a finished thing is chosen from a list.
 - [BASE] A new building or unit in the map editor belongs to another player than yours at first. The map check says when buildings of the player show him the map around them, and one button gives them all away.
 - [ROM2] A new map in the editor has its two players and takes units at once, and the palette shows the pictures of the creatures. Before, a unit was refused on it.
+- [BASE] In the editor a mod's list now has one branch of maps, each with its mission. One press shows the settings of the map, with one question about when it is played; a double press, Enter or Open map opens it. Before, missions and maps stood in two lists and again on the page.
 
 ### For developers
 

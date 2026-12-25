@@ -187,7 +187,7 @@ func TestScriptsListRowsKeepTheirPopupAndSelection(t *testing.T) {
 		if !ok {
 			t.Fatal("no direct popup", id)
 		}
-		e.treeChoose(e.TreeMemberRow("scripts", n))
+		e.treeChoose(e.TreeMemberRow("scripts", n), false)
 		after, _, ok := e.objectSpec()
 		if !ok || e.Selected() != id || before.Title != after.Title || !reflect.DeepEqual(before.Rows, after.Rows) || !reflect.DeepEqual(before.Buttons, after.Buttons) {
 			t.Fatal("list row changed the record popup", id)
@@ -197,7 +197,7 @@ func TestScriptsListRowsKeepTheirPopupAndSelection(t *testing.T) {
 	if e.selectedTrigger() != 0 {
 		t.Fatal("trigger row lost the area selection")
 	}
-	e.treeChoose(e.TreeMemberRow("scripts", 0) - 1)
+	e.treeChoose(e.TreeMemberRow("scripts", 0)-1, false)
 	if e.Selected() != 2 {
 		t.Fatal("heading selected a record")
 	}

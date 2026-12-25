@@ -112,13 +112,13 @@ func ModRowKey(key string) (kind string, i int, field string, ok bool) {
 	return kind, i, field, found && err == nil && i >= 0
 }
 
-// ModMissionRowTables are the Missions page's tables of rows of a mission,
+// ModMissionRowTables are the Maps page's tables of rows of a mission,
 // each named by the kind its keys begin with ("<table>.<n>.<field>"): the
 // party's members, the adjust's entries, then the AutoGetMission variants.
 var ModMissionRowTables = [...]string{"party", "adjust", "links"}
 
 // ModMissionRowTable is the table of ModMissionRowTables a field or button
-// key of the Missions page belongs to; "" for none.
+// key of the Maps page belongs to; "" for none.
 func ModMissionRowTable(key string) string {
 	kind, _, found := strings.Cut(key, ".")
 	if found && slices.Contains(ModMissionRowTables[:], kind) {

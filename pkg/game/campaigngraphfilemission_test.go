@@ -49,11 +49,12 @@ func clickGraphMission(t *testing.T, e *ui.MapEditor, n int) {
 }
 
 // openGraphMission double-clicks the box of mission n: the first click
-// selects it, the second opens its map.
+// selects it, the second shows its map's settings, whose button opens it.
 func openGraphMission(t *testing.T, e *ui.MapEditor, n int) {
 	t.Helper()
 	clickGraphMission(t, e, n)
 	clickGraphMission(t, e, n)
+	openShownMap(t, e)
 }
 
 // A mod that replaces missions by map files named as their numbers, with no

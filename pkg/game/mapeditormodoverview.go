@@ -2,7 +2,9 @@ package game
 
 import (
 	"bytes"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"againrom/pkg/mapedit"
@@ -29,6 +31,7 @@ type modStatusKeep struct {
 	held   bool
 	key    modStatusKey
 	value  ui.ModStatus
+	logs   []string // each warning of value as its check logs it
 	builds int
 }
 
@@ -48,9 +51,28 @@ func (s *mapInspectionEdits) modStatusKey() modStatusKey {
 	return k
 }
 
-func cloneModStatus(st ui.ModStatus) ui.ModStatus {
+// statusShown is a copy of the kept status with the warnings about the map
+// whose settings show marked: they name its file or the number of its mission.
+func (s *mapInspectionEdits) statusShown() ui.ModStatus {
+	st := s.statusKeep.value
 	st.Issues = slices.Clone(st.Issues)
 	st.Warnings = slices.Clone(st.Warnings)
+	d := s.project0()
+	row, file := s.pageMap(d)
+	var names []string
+	if file != "" {
+		names = append(names, regexp.QuoteMeta(file))
+	}
+	if row >= 0 {
+		names = append(names, "mission "+strconv.Itoa(d.Missions[row].Number))
+	}
+	if len(st.Warnings) == 0 || len(names) == 0 {
+		return st
+	}
+	about := regexp.MustCompile(`(?i)\b(?:` + strings.Join(names, "|") + `)\b`)
+	for i := range st.Warnings {
+		st.Warnings[i].Here = about.MatchString(s.statusKeep.logs[i])
+	}
 	return st
 }
 
@@ -66,7 +88,7 @@ func (s *mapInspectionEdits) ModStatus() ui.ModStatus {
 	}
 	key := s.modStatusKey()
 	if s.statusKeep.held && s.statusKeep.key == key {
-		return cloneModStatus(s.statusKeep.value)
+		return s.statusShown()
 	}
 	st := ui.ModStatus{Open: true, ID: m.id, Packed: m.packed}
 	if refusal := x.modContextRefusal(); refusal != "" {
@@ -75,6 +97,7 @@ func (s *mapInspectionEdits) ModStatus() ui.ModStatus {
 	if m.refusal != "" {
 		st.Issues = append(st.Issues, x.word("editor.mod.overview.refused")+" "+x.modRefusal(m.refusal, m.refusalCause))
 	}
+	var logs []string
 	graphWarnings := map[string]bool{}
 	if len(m.report.warnings) != 0 && s.campaignLocked() == nil {
 		_, _, _ = m.description().WithMissions(nil).ListedWithOffers(x.missionAnswer(), func(_ mod.Mission, line string) {
@@ -85,10 +108,10 @@ func (s *mapInspectionEdits) ModStatus() ui.ModStatus {
 		if graphWarnings[w.Error()] {
 			continue
 		}
-		st.Warnings = append(st.Warnings, s.modWarningLine(w))
+		st.Warnings, logs = append(st.Warnings, s.modWarningLine(w)), append(logs, w.Error())
 	}
-	s.statusKeep = modStatusKeep{held: true, key: key, value: st, builds: s.statusKeep.builds + 1}
-	return cloneModStatus(st)
+	s.statusKeep = modStatusKeep{held: true, key: key, value: st, logs: logs, builds: s.statusKeep.builds + 1}
+	return s.statusShown()
 }
 
 // checkWarnings are the check's warnings for the mission rows the project
@@ -120,7 +143,7 @@ func (s *mapInspectionEdits) checkWarnings() mod.Warnings {
 
 // modPageTab is the tab word of each page a status warning opens.
 var modPageTab = map[string]string{
-	ui.ModMissionsPage:     "editor.mod.missions",
+	ui.ModMissionsPage:     "editor.modlist.maps",
 	ui.ModTerrainScope:     "editor.mod.terrain",
 	ui.ModCharactersScope:  "editor.mod.characters",
 	ui.ModAdjustmentsScope: "editor.mod.adjustments",
@@ -142,7 +165,7 @@ var modPageTab = map[string]string{
 
 // warningPage is the page that edits the file a check warning names, and
 // whether it names one; a warning that names none of the pages' files opens
-// the Missions page and is shown as its own text.
+// the Maps page and is shown as its own text.
 func warningPage(warning string) (string, bool) {
 	for _, p := range []struct {
 		page  string

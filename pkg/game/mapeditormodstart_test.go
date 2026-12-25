@@ -258,7 +258,7 @@ func TestStartScreenFormTypingIsNotUnsavedAndOpeningAModAsksNothing(t *testing.T
 }
 
 // Create with a map open puts the map into the new mod as a draft no row
-// names and shows the Missions page; Add open map then makes it a mission
+// names and shows the Maps page; played after a mission it is a mission
 // keyed by the map's name, with no second copy of the map.
 func TestNewModWithAMapOpenAddsTheMapAsADraft(t *testing.T) {
 	mods := filepath.Join(t.TempDir(), "mods")
@@ -282,15 +282,15 @@ func TestNewModWithAMapOpenAddsTheMapAsADraft(t *testing.T) {
 	if e.Dirty() {
 		t.Fatal("the new mod is unsaved after New mod")
 	}
-	report = commandReport(t, must("press", map[string]any{"key": "add"}))
+	report = commandReport(t, must("set_popup_field", map[string]any{"key": ui.ModMapPlayKey, "value": "1"}))
 	stem := strings.TrimSuffix(path.Base(maps[0]), path.Ext(maps[0]))
 	want := map[string]any{"map": maps[0], "kind": "guest", "key": mod.RecordKey(stem, func(string) bool { return false })}
 	if missions, _ = report["missions"].([]any); len(missions) != 1 {
-		t.Fatalf("Add open map leaves the missions %v", missions)
+		t.Fatalf("the answer leaves the missions %v", missions)
 	}
 	row, _ := missions[0].(map[string]any)
 	if row["map"] != want["map"] || row["kind"] != want["kind"] || row["key"] != want["key"] {
-		t.Fatalf("Add open map made %v, want %v", row, want)
+		t.Fatalf("the answer made %v, want %v", row, want)
 	}
 }
 

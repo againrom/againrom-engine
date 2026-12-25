@@ -113,6 +113,10 @@ type mapInspectionEdits struct {
 	// homeKeep and unsavedKeep hold the last answers of the home row.
 	homeKeep    homeKeep
 	unsavedKeep unsavedKeep
+	// pageShown is the mission row, or the map no row names, whose settings
+	// the mod window shows, and pagePath its map; empty shows the map these
+	// edits hold.
+	pageShown, pagePath string
 	// contentsKeep holds the last list of what the mod holds.
 	contentsKeep contentsKeep
 	// ownKeep holds the last answer of which palette choices are the mod's.

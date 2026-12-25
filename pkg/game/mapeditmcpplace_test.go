@@ -176,7 +176,7 @@ func TestPlaceMissionKeepsTheMovedMissionsDialogues(t *testing.T) {
 }
 
 // A language map (maps/{lang}/x.alm, one file per language) becomes a guest or
-// a replacement through place_mission, add_map_to_mod and the Missions page's
+// a replacement through place_mission, add_map_to_mod and the Maps page's
 // make button; the saved row keeps the {lang} path and the game's mod reader
 // resolves it to each language's file. A refused number leaves the edit as it
 // was.

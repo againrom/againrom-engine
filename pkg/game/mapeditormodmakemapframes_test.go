@@ -51,7 +51,7 @@ func TestMissionsPageShowsTheUnusedMapActionsInEachLanguage(t *testing.T) {
 					}
 				}
 				if _, open := spare.ModMapActions(); !open || !e.ModWindowOpen() {
-					t.Fatal("the Missions page lists no map actions")
+					t.Fatal("the Maps page lists no map actions")
 				}
 				shot := func(what string) {
 					t.Helper()

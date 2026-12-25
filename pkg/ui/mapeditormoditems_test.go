@@ -22,10 +22,10 @@ func TestModWindowShowsTheItemsPageOfItsHost(t *testing.T) {
 	e.doc.Edits = itemsHost{e.doc.Edits.(*modesWorkspace)}
 	_ = e.Key("package")
 	tabs, _ := e.modTabs()
-	if len(tabs) != 2 || tabs[1] != "Items" {
+	if len(tabs) != 3 || tabs[2] != "Items" {
 		t.Fatalf("tabs %v", tabs)
 	}
-	e.turnModPage(1)
+	turnTo(t, e, modPageItems)
 	if e.modPage != modPageItems || e.modFieldScope() != ModItemsScope {
 		t.Fatalf("page %d scope %q", e.modPage, e.modFieldScope())
 	}

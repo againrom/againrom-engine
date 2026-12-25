@@ -77,6 +77,8 @@ func TestModWindowFolderFieldAndCtrlOAskThePathWindow(t *testing.T) {
 	chosen := filepath.Join(t.TempDir(), "other-mod", "mod.toml")
 	for _, door := range []string{"click", "click-focused", "enter", "ctrl+o", "typed"} {
 		e, calls, requests := modOpenEditor(t, chosen, nil)
+		turnTo(t, e, modPageAbout)
+		e.loadObject()
 		folder := slices.IndexFunc(e.obj.fields, func(f InspectionField) bool { return f.Key == "folder" })
 		focus := "folder"
 		if door == "click" {
@@ -265,22 +267,25 @@ func TestModWindowLabelsAreWholeInBothLanguages(t *testing.T) {
 				t.Fatal(err)
 			}
 			whole := map[string]bool{}
-			for top := 0; ; top++ {
-				e.objectTop = top
-				s, _, _ := e.modSpec()
-				l := layoutPopup(s, e.font, e.bodyFont())
-				for _, rr := range l.Rows {
-					row := s.Rows[rr.Index]
-					if row.Label != "" && row.Kind != popupHeading && editorClip(e.bodyFont(), row.Label, rr.Label.Dx()-2) == row.Label {
-						whole[row.Label] = true
+			for _, page := range []int{modPageAbout, modPageFields} {
+				turnTo(t, e, page)
+				for top := 0; ; top++ {
+					e.objectTop = top
+					s, _, _ := e.modSpec()
+					l := layoutPopup(s, e.font, e.bodyFont())
+					for _, rr := range l.Rows {
+						row := s.Rows[rr.Index]
+						if row.Label != "" && row.Kind != popupHeading && editorClip(e.bodyFont(), row.Label, rr.Label.Dx()-2) == row.Label {
+							whole[row.Label] = true
+						}
 					}
-				}
-				if e.objectTop != top || top >= popupRowCount(specWindow(s)) {
-					break
+					if e.objectTop != top || top >= popupRowCount(specWindow(s)) {
+						break
+					}
 				}
 			}
 			for _, f := range fields {
-				if label := f.Label; !f.Action && !whole[label] {
+				if label := f.Label; !f.Action && f.Key != "source" && !whole[label] {
 					t.Errorf("%s %v: label %q is not drawn whole", lang, size, f.Label)
 				}
 			}

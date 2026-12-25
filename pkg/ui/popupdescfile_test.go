@@ -15,7 +15,7 @@ const fileDesc = `{
   "title": "editor.mod.window",
   "width": 900,
   "columns": 2,
-  "tabs": ["editor.mod.missions", "editor.mod.terrain"],
+  "tabs": ["editor.modlist.maps", "editor.mod.terrain"],
   "tab": 1,
   "rows": [
     {"kind": "file", "label": "editor.mod.output"},

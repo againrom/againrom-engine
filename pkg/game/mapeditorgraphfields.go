@@ -46,7 +46,7 @@ func (s *mapInspectionEdits) graphNodeLabel(node ui.CampaignGraphNode) string {
 
 // successorField is the Follows at once choice of campaign mission n, whose
 // row holds auto: the campaign's own route (0), no arrow (-1) or one of the
-// missions the graph shows. The Graph page and the Missions page both show
+// missions the graph shows. The Graph page and the Maps page both show
 // the field this one way.
 func (s *mapInspectionEdits) successorField(page ui.CampaignGraphPage, n int, auto *int) ui.InspectionField {
 	x := s.inspector

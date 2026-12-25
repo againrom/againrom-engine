@@ -49,8 +49,8 @@ func TestModPagesHaveTheirLayoutPropertiesOnTheTargetScreen(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
 		e, _ := pagesEditor(t, lang)
 		pages := e.modPages()
-		if len(pages) != 6 {
-			t.Fatalf("%s: W shows %d pages, want 6: %v", lang, len(pages), pages)
+		if len(pages) != 7 {
+			t.Fatalf("%s: W shows %d pages, want 7: %v", lang, len(pages), pages)
 		}
 		for k, n := range pages {
 			e.turnModPage(k)

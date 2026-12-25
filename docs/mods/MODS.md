@@ -2214,7 +2214,7 @@ hash of its keys (`npc22`, or the members' keys in name order joined by
 commas) modulo 8, in the table's order. Two parties can share a colour; a
 row's `route_color` separates them. Any other value is refused by
 `againrom -check` and at launch, naming the mod, the file and the line. The
-mod window's Missions page offers the field as Road colour: Auto (no
+mod window's Maps page offers the field as Road colour: Auto (no
 `route_color`) or a palette name.
 
 ```toml
@@ -2238,7 +2238,7 @@ The town marks the report played as it opens. The waiting and played marks are
 saved with the mod's campaign state, so a LOAD neither plays a played report
 again nor loses a waiting one. A report whose mod is not active waits. A
 dialogue whose shown node offers replies is refused at load with its file and
-line. A row without `report` behaves as before. The map editor's Missions page
+line. A row without `report` behaves as before. The map editor's Maps page
 picks the report from the map's dialogues by name; None removes it
 (`DIV-5771`). A node's `voice` plays while its page shows (see Interactive
 dialogues). When the tavern or inn where the report plays offers a talk row
@@ -2593,7 +2593,7 @@ loaded original save, such as the party that waits in its save, takes the
 whole change through that state, as training and the shop change him. A
 key the mission meets nowhere changes nothing.
 
-In the map editor the Missions page shows each adjustment as rows
+In the map editor the Maps page shows each adjustment as rows
 (`adjust.N.character`, the numbers, the gear fields of Row gear,
 `adjust.N.documents`, Up, Down, Remove) and an Add adjustment button; the editor tools' `write_mission`
 writes the same `adjust.N.*` fields and `mod_missions` reads `adjust` back.
@@ -2602,7 +2602,7 @@ The mod window's Character adjustments page lists every adjustment of the
 mod's missions as one block each (`adjust.KEY.N`), headed by its mission and
 character: its character (the main hero included), the four statistics, the
 five skills and the gear fields of Row gear. The page edits them in the
-missions file; it adds, removes and moves no block, which the Missions page
+missions file; it adds, removes and moves no block, which the Maps page
 does.
 
 ### Row gear
@@ -2622,7 +2622,7 @@ keys, read and written alike:
 A party member is built from his row with the named cells in place of the
 row's; an adjustment has no row to build from, so the named cells are worn
 over what he wears. Item names cannot empty a cell or replace the whole
-armour set, so the cells stay. The Missions page shows the same gear fields
+armour set, so the cells stay. The Maps page shows the same gear fields
 under each party member and each adjustment (`weapon`, `shield`, `armour`
 with its eight cells, `wear`, `pack`), and Up, Down and Remove act alike on
 both tables, each one undo step.
@@ -5206,8 +5206,8 @@ creates `<mods folder>/<id>` with `mod.toml` immediately (no open map needed),
 the list beside it shows every folder mod and packed `mod-<id>.res` in the mods
 folder together with any load refusal line (the start screen shows load
 refusals only, no page warnings), and Open other opens any mod through
-the file dialog. With a mod open, W shows Missions and the other mod pages
-(without separate Overview or Texts tabs), shows any load refusal, packed state
+the file dialog. With a mod open, W shows its Maps page (About the mod
+when the mod has no map) and the other mod pages, shows any load refusal, packed state
 or page warning in the status line (warnings jump to their page on click), and
 Close mod returns to the start screen. Typing in the New mod form marks nothing
 unsaved. With a map open, New mod also adds that map to the new mod as its first
@@ -5222,11 +5222,30 @@ language (a town shows its talk input only when that file reads). A mod with
 texts in one language loads in every game language: a text reads the game's
 language, else English, else any other language the mod holds.
 
-On the Missions page, the left column holds the mod folder, ID, name,
-mission list and Publish folder. Its scrolling right column edits the manifest's
-version, author, description, target base, requirements, conflicts and load order
-hints, followed by the selected mission's route, After win, companion or party, purse, the starting hero's
-class and sex (Any writes no key), and read-only lines for carry and off. Enter accepts a value; Tab and
+The mod's list at the left begins with About the mod, the page of the whole mod: its folder, ID, name,
+version, author, description, target base, requirements, conflicts, load order hints and Publish folder,
+with every note on the mod below. Under it stands one branch, Maps: every map of the mod with its mission,
+`10. Stone bridge (10.alm)`, in the order of the campaign, then the maps without a mission by name,
+`bridge.alm, no mission`. A map several missions play stands once. A mission that plays a map of the game,
+is switched off or names a file the mod does not hold stands there too and says so. The buttons under the
+list are New map, Add maps and From another mod.
+
+One press on a map shows its settings on the Maps page and leaves the open map as it is. A double press,
+Enter or the page's Open map button opens the map on the field. The page asks When this map is played:
+
+| Answer | What it writes |
+|---|---|
+| After mission | a `guest` row played after the chosen mission; a mission of the campaign takes its place after that one |
+| Instead of the game's mission | a `replace` row for the chosen number |
+| Not played | removes the map's row, asked first as Remove asks; the map stays in the mod |
+
+The line under the answer says what the game will do; the map itself does not change. A map that several
+missions play lists them at the head of the page, and One more mission on this map adds another. Below stand
+what the player reads (name, briefing), who goes and with what (companion or party, purse, the starting hero's
+class and sex; Any writes no key), what the victory gives, the road on the world map and the rest (order in
+the mod's file, key, number). Notes on this map stand under them; one line leads to the other notes on the
+About the mod page. Every way to a mission leads to these settings: a double press on the campaign graph, the
+world map page, a note of the checks. Enter accepts a value; Tab and
 Shift+Tab move focus. Choice lists search by name as text is typed. Select a
 member's detail button to edit level and equipment. Template retains the
 character's equipment; Empty removes it. Override all armour replaces every
@@ -5235,12 +5254,12 @@ Existing declared characters are choices. Creating character definitions and
 adding new tiles are outside this window.
 
 The Campaign graph tab shows the install's campaign, or the open mod's
-current draft. With no mod open it says Read-only. In a mod, Edit missions
-changes clicks from opening maps to selecting missions. Select a mission to see
+current draft. With no mod open it says Read-only. A double press on a mission
+of the mod shows the settings of its map, and Open map opens it. Select a mission to see
 what leads to it and what follows at once. Choose a successor from the list,
 or choose Draw arrow and click the destination. Remove automatic arrow ends
 the automatic link. Choose the inherited link to use the install's route.
-Esc cancels a pending arrow. Open maps restores the map-opening clicks.
+Esc cancels a pending arrow.
 
 A new arrow asks For whom it holds: all heroes, one of the four starting
 heroes, or a class or a sex. For all it writes one number; for some it writes
@@ -5277,7 +5296,7 @@ plays from, the install's video archive, so a film the install does not hold
 gets no node. A mod cannot add or replace a film. A second-game mod graph
 shows incoming links from its catalog towns and hand-outs.
 
-The selected mission uses the Missions page's Lands as field: Main party
+The selected mission uses the Maps page's Lands as field: Main party
 (the default of a new row) or one Companion, with a read-only line naming
 the town, the tavern talk or the map where the game joins his record. A row already written with a Party
 array shows it and keeps its member fields. These write only the existing
@@ -5342,7 +5361,7 @@ The map stays in the mod, together with its own pages under `battle/m<N>/`
 and its `mission<N>.txt`. Handwritten offer dialogue also stays. Only added
 missions have these controls.
 
-A number change on either the Missions page or the graph updates links,
+A number change on either the Maps page or the graph updates links,
 town offers, win conditions and numbered text files together. Tavern, shop
 and school dialogue follows its offer. If a separate scenario or script names
 the old mission in a reference the editor recognises but cannot update, its filename appears
@@ -5355,8 +5374,8 @@ the folder the starter and game read. Save writes into that folder; a folder
 already there is refused and nothing is written. Another folder can be opened or
 typed instead.
 
-Open an unregistered map and choose Add map to append it. Move up/down or
-Alt+Up/Down changes list order; After win changes the chain. Removing a chain
+Up and Down beside Order in the mod's file, or Alt+Up/Down, change the order of
+the missions in `missions.toml`; After mission changes the chain. Removing a chain
 link asks before reconnecting its successors. Undo after Save makes the
 project dirty again.
 
@@ -5370,15 +5389,16 @@ open; choosing a map there opens it as a tab and stays in the mod. An unused
 map is edited and saved like any other: Ctrl+S writes it at its own path and
 adds no mission row.
 
-The mod window's Missions page lists, under the mission rows, each map no
-mission uses and each map that replaces a mission by its file name. Make
-mission on an unused map writes a guest row (the number, the mission it plays
-after and the party the Add button gives) or, with Replace N, a row that
-replaces the lowest mission number the install holds and no row of the mod
-replaces; the number can be changed in the mission's fields. Make row on a map
-named by a mission number writes the row that names that same map. The row
-key is the map's stem written as a row key (`m10` for `10.alm`). Add folder of
-maps opens the system folder window and adds every `.alm` and `.almx` at the
+The answer After mission on a map without a mission writes a guest row (a free
+number, the mission it plays after and a party); Instead of the game's mission
+writes a row that replaces the mission of the file's number when it is free,
+else the lowest number the install holds and no row of the mod replaces. Both
+can be changed in the settings. A map named by a mission number replaces that
+mission by its name; the first change of its settings writes its row, and so
+does One more mission on this map. It cannot be Not played while its file has
+that name: rename the file. The row
+key is the map's stem written as a row key (`m10` for `10.alm`). Add maps
+opens the system folder window and adds every `.alm` and `.almx` at the
 folder's top with its `<stem>.text/` pages and `<stem>.variables`; a stem of
 digits takes the `m` prefix. Where the system has no folder window a typed
 path is asked for. Each action is one Undo step and Ctrl+S writes it. F5 on an

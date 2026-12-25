@@ -87,7 +87,7 @@ func TestEditorChromeComposesOnlyWhenItsInputsChange(t *testing.T) {
 	}
 
 	composed = e.chromeComposes + e.chromePartFrames
-	e.turnModPage(0)
+	turnTo(t, e, modPageFields)
 	changed, _, _, _, _ := e.chromePicture()
 	if e.chromeComposes+e.chromePartFrames != composed+1 {
 		t.Fatalf("the changed chrome was drawn %d times, want 1", e.chromeComposes+e.chromePartFrames-composed)

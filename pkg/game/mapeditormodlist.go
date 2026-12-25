@@ -3,8 +3,7 @@ package game
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
-	"path"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -84,10 +83,11 @@ type contentsKeep struct {
 	saved     *byte
 	lang      string
 	things    map[string][]ui.ModThing
+	maps      []listedMap
 }
 
 // ModContents is everything the open mod holds, by the name of the page that
-// shows it; the maps stand under ui.ModMapsList.
+// shows it: its maps, each with its missions, and its records.
 func (s *mapInspectionEdits) ModContents() map[string][]ui.ModThing {
 	if s.inspector == nil || s.inspector.mod == nil {
 		return nil
@@ -103,48 +103,46 @@ func (s *mapInspectionEdits) ModContents() map[string][]ui.ModThing {
 	}
 	k, lang := &s.contentsKeep, s.inspector.pageLanguage()
 	if k.things == nil || k.workspace != s.workspace || k.saved != saved || k.lang != lang {
-		*k = contentsKeep{workspace: s.workspace, saved: saved, lang: lang, things: s.modThings(d, parts)}
+		*k = contentsKeep{workspace: s.workspace, saved: saved, lang: lang, things: s.modThings(d, parts), maps: s.listedMaps(d)}
+		s.markMaps(d, k.maps)
 	}
-	out := map[string][]ui.ModThing{ui.ModMapsList: s.mapThings(d, parts)}
-	for page, things := range k.things {
-		out[page] = things
-	}
+	out := maps.Clone(k.things)
+	out[ui.ModMissionsPage] = s.mapThings(d, k.maps, parts)
 	return out
 }
 
-// mapThings are the mod's maps: an open map is changed by its own unsaved
-// work, another by its files' drafts.
-func (s *mapInspectionEdits) mapThings(d *editorModDocument, parts []ui.UnsavedPart) []ui.ModThing {
-	x := s.inspector
-	list, _ := s.mapList(d)
-	var out []ui.ModThing
-	for n, m := range list {
-		t := ui.ModThing{Key: m.Path, Label: strings.TrimPrefix(m.Path, mod.MapsFolder+"/"), Value: int64(n + 1),
-			Changed: slices.Contains(parts, ui.UnsavedPart{Name: path.Base(m.Path)})}
-		if len(m.Rows) == 0 {
-			t.Label += " (" + strings.Join(x.mapRoles(m), ", ") + ")"
-		}
-		for _, o := range s.openEdits() {
-			if o.model != nil && o.ownMap() != "" && mapEntryOf(list, o.ownMap()) == n {
-				t.Open, t.Changed = true, o.MapDirty()
-			}
-		}
-		out = append(out, t)
-	}
-	return out
-}
-
-// modThings are the mod's missions, dialogues and records by page, each
-// changed when the last save holds none of its value.
-func (s *mapInspectionEdits) modThings(d *editorModDocument, parts []ui.UnsavedPart) map[string][]ui.ModThing {
-	was := &editorModDocument{}
+// savedProject is the project as the last save wrote it, an empty one for a
+// mod with nothing unsaved.
+func (s *mapInspectionEdits) savedProject(parts []ui.UnsavedPart) *editorModDocument {
 	if len(parts) > 0 && len(s.savedWorkspace) > 0 {
 		var saved editorWorkspaceState
 		decodeWorkspace(s.savedWorkspace, &saved)
 		if saved.Project != nil {
-			was = saved.Project
+			return saved.Project
 		}
 	}
+	return &editorModDocument{}
+}
+
+// markMaps marks the maps whose missions the last save holds otherwise.
+func (s *mapInspectionEdits) markMaps(d *editorModDocument, held []listedMap) {
+	parts := s.UnsavedParts()
+	if !slices.ContainsFunc(parts, func(p ui.UnsavedPart) bool { return p.Page == ui.ModMissionsPage }) {
+		return
+	}
+	saved := map[string]bool{}
+	for _, m := range s.savedProject(parts).Missions {
+		saved[rowValue(m)] = true
+	}
+	for i := range held {
+		held[i].thing.Changed = slices.ContainsFunc(held[i].rows, func(row int) bool { return !saved[rowValue(d.Missions[row])] })
+	}
+}
+
+// modThings are the mod's dialogues and records by page, each changed when
+// the last save holds none of its value.
+func (s *mapInspectionEdits) modThings(d *editorModDocument, parts []ui.UnsavedPart) map[string][]ui.ModThing {
+	was := s.savedProject(parts)
 	unsaved := func(page string) bool {
 		return slices.ContainsFunc(parts, func(p ui.UnsavedPart) bool { return p.Page == page })
 	}
@@ -160,18 +158,6 @@ func (s *mapInspectionEdits) modThings(d *editorModDocument, parts []ui.UnsavedP
 		}
 		out[page] = things
 	}
-	missions := func(d *editorModDocument) []heldRow {
-		var out []heldRow
-		for n, m := range d.Missions {
-			label := strings.TrimSpace(m.Title)
-			if label == "" {
-				label = m.RowID()
-			}
-			out = append(out, heldRow{key: strconv.Itoa(n + 1), label: fmt.Sprintf("%d. %s", m.Number, label), value: rowValue(m)})
-		}
-		return out
-	}
-	add(ui.ModMissionsPage, missions(d), missions(was))
 	dialogues := ui.ModPageName(ui.ModDialoguesScope)
 	for _, name := range s.DialogueNames() {
 		changed := false
@@ -201,6 +187,8 @@ func (s *mapInspectionEdits) modThings(d *editorModDocument, parts []ui.UnsavedP
 func (s *mapInspectionEdits) ShowModThing(page, key string) {
 	_, id, _ := strings.Cut(key, ".")
 	switch page {
+	case ui.ModMissionsPage:
+		s.showMission(key)
 	case ui.ModPageName(ui.ModItemsScope):
 		d, err := s.projectOrOpen()
 		if err != nil {

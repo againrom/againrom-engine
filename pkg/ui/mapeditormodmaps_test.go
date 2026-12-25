@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"fmt"
-	"image"
 	"strings"
 	"testing"
 
@@ -10,29 +8,9 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
-// The Missions page keeps its maps folder row (the Add folder button) inside
-// the window at each size, with nine map actions paging above it.
-func TestModMapsFolderRowHasFocusedLayoutProperties(t *testing.T) {
-	for _, size := range modPageSizes {
-		e := modesWordsEditor(t, "workspace", "en", size)
-		host := e.doc.Edits.(*modesWorkspace)
-		host.graph = modesGraph()
-		host.actionsOpen = true
-		for i := range 9 {
-			host.actions = append(host.actions, ModMapAction{Label: fmt.Sprintf("map%d.alm: unused", i), Buttons: []ModMapButton{{Caption: "Make mission", Key: "makemission", Value: "x"}, {Caption: "Remove", Key: "removemap", Value: "x"}}})
-		}
-		_ = e.Key("package")
-		e.turnModPage(0)
-		if e.modPage != modPageFields {
-			t.Fatalf("%v: W shows page %d, not the Missions page", size, e.modPage)
-		}
-		modPageProperties(t, e, image.Rect(0, 0, size.X, size.Y), fmt.Sprint(size))
-	}
-}
-
-// The mod window has no page of the mod's maps: its tabs are Missions and
-// the graph, while the Open window still lists every map.
-func TestModWindowHasNoMapsTab(t *testing.T) {
+// The mod's maps have one tab, their settings, between the mod's own and the
+// graph, and the Open window still lists every map.
+func TestModWindowHasOneMapsTab(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
 		e, _ := newModesEditor(t, "workspace")
 		e.SetWords(words.For(lang))
@@ -40,13 +18,8 @@ func TestModWindowHasNoMapsTab(t *testing.T) {
 		host.graph = modesGraph()
 		_ = e.Key("package")
 		s, _, _ := e.modSpec()
-		if len(s.Tabs) != 2 {
+		if len(s.Tabs) != 3 || s.Tabs[1] != e.word("editor.modlist.maps") {
 			t.Fatalf("%s tabs %q", lang, s.Tabs)
-		}
-		for _, tab := range s.Tabs {
-			if tab == "Maps" || tab == "Карты" {
-				t.Fatalf("%s tabs %q hold the maps tab", lang, s.Tabs)
-			}
 		}
 		if rows, maps := e.catalogRows(); len(rows) < 2 || maps[1] >= 0 {
 			t.Fatalf("%s: the Open window lost the mod's maps: %v", lang, rows)

@@ -73,6 +73,10 @@ type PickerRow struct {
 	// face when it has one, the rows under it in the list's own.
 	Heading bool
 
+	// Tail is how many last bytes of Text a list box never cuts: a mark that
+	// stands whole after a name cut short.
+	Tail int
+
 	// Indent moves the row's text right by that many steps of a tree; zero
 	// draws the row as every flat list does.
 	Indent int

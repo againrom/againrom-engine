@@ -42,9 +42,10 @@ func sevenMissionMod(t *testing.T, entry string) (*testPlayFixture, *ui.MapEdito
 	return f, e, dir
 }
 
-// The missions page of a mod that replaces seven missions by file name
-// offers all seven, in the order the maps page lists them.
-func TestModWindowMissionsPageOffersEveryMissionOfTheMod(t *testing.T) {
+// The list of a mod that replaces seven missions by file name holds all
+// seven maps, each with its mission's number and its file, in the
+// campaign's order, and a map shown gives the settings of its mission.
+func TestModListHoldsEveryMapWithItsMission(t *testing.T) {
 	for _, entry := range []string{"english", "russian"} {
 		t.Run(entry, func(t *testing.T) {
 			f, e, _ := sevenMissionMod(t, entry)
@@ -52,37 +53,17 @@ func TestModWindowMissionsPageOffersEveryMissionOfTheMod(t *testing.T) {
 				t.Fatalf("the mod is not open: %+v", f.x.mod)
 			}
 			s := e.Document().Edits.(*mapInspectionEdits)
-			var missions, maps []string
-			for _, c := range func() []ui.InspectionChoice {
-				for _, field := range s.WorkspaceFields("package") {
-					if field.Key == "source" {
-						return field.Choices
-					}
+			var got []string
+			for _, thing := range s.ModContents()[ui.ModMissionsPage] {
+				got = append(got, thing.Label)
+				s.ShowModThing(ui.ModMissionsPage, thing.Key)
+				if row, rel := s.pageMap(s.project0()); row < 0 || s.project0().Missions[row].RowID() != thing.Key || !strings.Contains(thing.Label, "("+rel+")") {
+					t.Fatalf("%+v shows mission row %d of map %q", thing, row, rel)
 				}
-				return nil
-			}() {
-				missions = append(missions, strings.SplitN(c.Label, " ", 2)[0])
 			}
-			for _, c := range s.ModMaps().Choices {
-				maps = append(maps, strings.SplitN(c.Label, ":", 2)[0])
-			}
-			if got, want := strings.Join(missions, " "), strings.Join(maps, " "); got != want || len(maps) != 7 {
-				t.Fatalf("the missions list %q, the maps list %q", got, want)
-			}
-			// Each is a row of the page, whichever the selected one is.
-			e.Layout(1280, 800)
-			if !e.ModWindowOpen() {
-				_ = e.NextModPage()
-			}
-			// Turn to the page whose rows read "<file> / <mode>".
-			for turn := 0; turn < 5 && !strings.Contains(strings.Join(e.PopupLines(), "\n"), maps[0]+" /"); turn++ {
-				_ = e.NextModPage()
-			}
-			lines := strings.Join(e.PopupLines(), "\n")
-			for _, name := range maps {
-				if !strings.Contains(lines, name+" /") {
-					t.Fatalf("the missions page has no row of %s:\n%s", name, lines)
-				}
+			want := "10 (10.alm)|20 (20.alm)|30 (30.alm)|31 (31.almx)|40 (40.almx)|41 (41.almx)|71 (71.alm)"
+			if strings.Join(got, "|") != want {
+				t.Fatalf("the list holds %q, want %q", got, want)
 			}
 		})
 	}

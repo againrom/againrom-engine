@@ -13,7 +13,7 @@ import (
 	"againrom/pkg/ui"
 )
 
-// missionTable is one table of rows E of the Missions page. words are label,
+// missionTable is one table of rows E of the Maps page. words are label,
 // the word of a row's character field, which leader adds to on the first row
 // ("" for none); add, of its Add button; full, last, none and field, of its
 // refusals (no room, the last row, no such row, no such field). rows are its

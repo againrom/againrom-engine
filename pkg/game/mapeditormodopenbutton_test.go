@@ -57,6 +57,9 @@ func TestModWindowOpenButtonOpensAModAndASaveWithoutEditKeepsItsBytes(t *testing
 	if x.mod == nil || x.mod.dir != folder || x.mod.packed || !e.ModWindowOpen() {
 		t.Fatalf("opened %+v, window %v", x.mod, e.ModWindowOpen())
 	}
+	if !e.FocusModField("version") {
+		t.Fatal("W has no version field")
+	}
 	lines := strings.Join(e.PopupLines(), "\n")
 	for _, want := range []string{x.word("editor.mod.id"), "authored-map", x.word("editor.mod.version"), x.word("editor.mod.applies-to")} {
 		if !strings.Contains(lines, want) {

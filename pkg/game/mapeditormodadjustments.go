@@ -13,7 +13,7 @@ import (
 // mod's missions, by its mission key and place, written whole.
 var adjustmentsRows = pageRows{files: heldFiles(), records: []pageRecords{adjustmentRecords()}}
 
-// adjustmentRecords are the rows of the Missions page's adjust table taken by
+// adjustmentRecords are the rows of the Maps page's adjust table taken by
 // the mission's key; a row shows no button that adds, removes or moves it.
 func adjustmentRecords() *recordKind[mod.Adjustment] {
 	k := adjustTable.records("editor.adjustments.character")

@@ -41,7 +41,7 @@ func actionOf(t *testing.T, s *mapInspectionEdits, rel string) (ui.ModMapAction,
 	t.Helper()
 	actions, open := s.ModMapActions()
 	if !open {
-		t.Fatal("the Missions page lists no map actions")
+		t.Fatal("the Maps page lists no map actions")
 	}
 	for _, a := range actions {
 		if name := strings.TrimPrefix(rel, mod.MapsFolder+"/"); strings.HasPrefix(a.Label, name+":") || strings.HasPrefix(a.Label, name+" ") {

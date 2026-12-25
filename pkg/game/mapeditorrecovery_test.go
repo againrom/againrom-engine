@@ -184,7 +184,7 @@ func TestSaveKeepsTheWorkWhateverRefusesIt(t *testing.T) {
 					return
 				}
 				if tc.name == "refused id of the mod" { // the save of the map says nothing of it
-					if s.MapDirty() || s.SaveNote() != "" || homeMarksOf(s) != ui.ModMissionsPage {
+					if s.MapDirty() || s.SaveNote() != "" || homeMarksOf(s) != ui.ModAboutPage {
 						t.Fatalf("map dirty %v, note %q, unsaved %q", s.MapDirty(), s.SaveNote(), homeMarksOf(s))
 					}
 					return

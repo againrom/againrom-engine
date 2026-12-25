@@ -55,7 +55,7 @@ func (x *MapInspector) modRefusal(line string, cause error) string {
 
 // modWarningLine is a check warning of the mod's run in the window's words:
 // what is wrong, which mission by its name and what to do. The page a
-// warning opens is the Missions page unless the file it names has a page.
+// warning opens is the Maps page unless the file it names has a page.
 func (s *mapInspectionEdits) modWarningLine(warning error) ui.ModStatusLine {
 	x := s.inspector
 	page, _, reason := modLineParts(warning.Error())

@@ -192,7 +192,7 @@ func (s *mapInspectionEdits) closeMod(force bool) (*ui.InspectionDocument, error
 }
 
 // createNewMod makes a new mod of the New mod form, needing no open map. An
-// open map goes in as a map no row names; the Missions page then offers its
+// open map goes in as a map no row names; the Maps page then offers its
 // make buttons, and the author picks the kind and the number.
 func (s *mapInspectionEdits) createNewMod() (*ui.InspectionDocument, error) {
 	target, err := s.changeHome(s.newModFolder)

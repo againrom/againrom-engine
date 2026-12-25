@@ -74,7 +74,7 @@ func TestTestPlayPlaysAModMapNoMissionNames(t *testing.T) {
 	}
 	t.Log(err)
 	d.Missions[0].Off = true
-	if _, err = s.TestPlay(); err == nil || !strings.Contains(err.Error(), "«Миссии»") {
+	if _, err = s.TestPlay(); err == nil || !strings.Contains(err.Error(), "«Карты»") {
 		t.Fatalf("a mission that is off: %v", err)
 	}
 	t.Log(err)

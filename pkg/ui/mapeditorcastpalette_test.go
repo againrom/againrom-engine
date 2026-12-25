@@ -71,7 +71,7 @@ func TestEditorCellSpellPaletteUsesTreeSelection(t *testing.T) {
 	rows := e.treeRowsNow()
 	for n, row := range rows {
 		if row.of == "cellspells" && row.member {
-			e.treeChoose(n)
+			e.treeChoose(n, false)
 			if e.selected != row.record {
 				t.Fatal("tree did not use shared selection")
 			}

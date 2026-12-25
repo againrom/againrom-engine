@@ -160,7 +160,7 @@ func (x *MapInspector) barredInInstall(dir string) (bool, error) {
 }
 
 // describedMod is the mod of entry e at dir as the editor reads it: its
-// missions in lang, listed as the Missions page lists them, its tree's
+// missions in lang, listed as the Maps page lists them, its tree's
 // files and the source of its missions file. SetMod opens it; diff_mods
 // reads another mod through it.
 func (x *MapInspector) describedMod(dir string, e mod.Entry, tree mod.Tree, lang string) (*editorMod, error) {

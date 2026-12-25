@@ -13,7 +13,7 @@ import (
 	"againrom/pkg/ui"
 )
 
-// packageField returns the Missions page field key; false when absent.
+// packageField returns the Maps page field key; false when absent.
 func packageField(s *mapInspectionEdits, key string) (ui.InspectionField, bool) {
 	for _, f := range s.WorkspaceFields("package") {
 		if f.Key == key {

@@ -23,7 +23,7 @@ var modStartButtons = []modButtonRow{
 }
 
 // modButtons is W's button row with a mod open, in order. Each acts on the
-// window; a mission's own actions stand on the Missions page beside it.
+// window; a map's own actions stand on its page.
 var modButtons = []modButtonRow{
 	{action: "save", word: "editor.mod.save"},
 	{action: "publish", word: "editor.mod.publish"},
@@ -94,16 +94,15 @@ func (e *MapEditor) FocusModField(key string) bool {
 		return true
 	}
 	page := e.modPage
-	if !pageRule(page).graph && modPageScope(page) == "" {
-		return false
-	}
-	// The graph page and the pages of a scope of their own hold their own
-	// fields only: a field of the mod's own page is focused there.
-	e.modPage = modPageFields
-	e.dropObject()
-	e.loadObject()
-	if focus() {
-		return true
+	// Each page holds its own fields only: a field of the chosen map or of
+	// the whole mod is focused on its page.
+	for _, own := range []int{modPageFields, modPageAbout} {
+		e.modPage = own
+		e.dropObject()
+		e.loadObject()
+		if focus() {
+			return true
+		}
 	}
 	e.modPage = page
 	e.dropObject()
@@ -120,8 +119,8 @@ type InspectionModMaps interface {
 	ModMaps() InspectionField
 }
 
-// modMapList is the open mod's list of maps as the host gives it. W's rows
-// and the Open window's group of the mod's maps both read it.
+// modMapList is the open mod's list of maps as the host gives it, which the
+// Open window's group of the mod's maps reads.
 func (e *MapEditor) modMapList() (InspectionField, bool) {
 	host, ok := Seam[InspectionModMaps](e.modEdits())
 	if !ok {
@@ -227,6 +226,9 @@ func (e *MapEditor) leaveModField() bool {
 func (e *MapEditor) modAction(key, value string) error {
 	if strings.HasPrefix(key, "graph.") {
 		return e.graphAction(key, value)
+	}
+	if key == ModMapOpenKey {
+		return e.openShownMap()
 	}
 	if _, ok := e.workspace(); !ok {
 		return nil
@@ -585,7 +587,11 @@ func (e *MapEditor) modOpenQuestion(field string) pathQuestion {
 		},
 		start: func() string {
 			start := e.mapsStart()
-			for _, f := range e.obj.fields {
+			var fields []InspectionField
+			if host, ok := Seam[InspectionWorkspace](e.modEdits()); ok {
+				fields = host.WorkspaceFields("package")
+			}
+			for _, f := range fields {
 				if folder := strings.TrimSpace(fieldInput(f)); f.Key == field && filepath.IsAbs(folder) {
 					start = filepath.Dir(filepath.Clean(folder))
 				}
@@ -668,7 +674,7 @@ func (e *MapEditor) modKey(key string) (bool, error) {
 	if e.pageRules().graph && e.graphKey(key) {
 		return true, nil
 	}
-	if !e.pageRules().missions && modPageScope(e.modPage) == "" && !e.graphEditing() && (key == "tab" || key == "backtab") {
+	if r := e.pageRules(); !r.missions && !r.about && modPageScope(e.modPage) == "" && !e.graphEditing() && (key == "tab" || key == "backtab") {
 		n, step := e.modButtonCount(), 1
 		if key == "backtab" {
 			step = n - 1
@@ -696,7 +702,12 @@ func (e *MapEditor) modKey(key string) (bool, error) {
 		}
 		return true, nil
 	case "testplay":
-		if err := e.showMapMode(); err != nil {
+		// The map whose settings show is the one played.
+		show := e.showMapMode
+		if e.shownMapOpens() {
+			show = e.openShownMap
+		}
+		if err := show(); err != nil || e.modMode() {
 			return true, err
 		}
 		return true, e.keyTestPlay(key)
@@ -759,6 +770,9 @@ func (e *MapEditor) modKey(key string) (bool, error) {
 	case "enter":
 		if o.focus >= len(o.fields) {
 			return true, e.modButton(o.focus - len(o.fields))
+		}
+		if o.focus < 0 && !e.treeTyping() && e.shownMapOpens() {
+			return true, e.openShownMap()
 		}
 		if e.dropdownOpen() && o.choice != nil {
 			e.chooseObjectChoice(o.choice.Selection())
@@ -911,7 +925,7 @@ func (e *MapEditor) modNativeKeys(in editorNativeInput) (bool, error) {
 func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 	e.loadObject()
 	o := &e.obj
-	o.rowActs, o.modKeys, o.modPicks = map[int][]string{}, map[int][]string{}, map[int][]*InspectionField{}
+	o.rowActs, o.modKeys, o.missionRow = map[int][]string{}, map[int][]string{}, map[int]string{}
 	s := popupSpec{Title: e.word("editor.mod.window"), At: e.keptCorner(popObject), Bounds: e.popupBounds(), Columns: 2, NoteInk: editorPaper, LabelWidth: 80}
 	var links []int
 	if s.Tabs, s.ActiveTab = e.modTabs(); len(s.Tabs) > 0 {
@@ -935,6 +949,7 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 		graph, _ := e.modGraph()
 		e.modGraphRows(&s, &links, graph)
 	} else {
+		e.modMapColumns(size.X)
 		e.objectFieldRows(&s, &links)
 		for _, f := range o.fields {
 			if f.Grid {
@@ -959,29 +974,6 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 			s.Rows[k].Column = 1
 		}
 		s.Columns = 2
-	}
-	for _, f := range o.fields {
-		if f.Key != w.source || !page.missions {
-			continue
-		}
-		// Every mission of the mod is a row under the mod's maps; the
-		// window's scroll reaches the ones the page has no room to show.
-		s.Rows, links = append(s.Rows, popupRow{Kind: popupHeading, Label: e.word("editor.mod.maps")}), append(links, 0)
-		for n := range f.Choices {
-			// A choice's label is already in the font's bytes, as the
-			// Mission drop-down draws it.
-			row := popupRow{Kind: popupText, Label: f.Choices[n].Label, Tip: f.Choices[n].Label, Buttons: []string{e.word("editor.mod.open")}, Column: 0, Focus: int64(n+1) == f.Value, List: true}
-			index := len(s.Rows)
-			s.Rows = append(s.Rows, row)
-			links = append(links, 0)
-			if o.rowActs == nil {
-				o.rowActs = map[int][]string{}
-			}
-			o.rowActs[index] = []string{strconv.FormatInt(f.Choices[n].Value, 10)}
-		}
-	}
-	if page.missions && status.Open {
-		e.modMapRows(&s, &links)
 	}
 	// A page whose rows all stand in the first column is one column wide,
 	// its label column as wide as its labels need (Fit).
@@ -1036,18 +1028,11 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 	if note := e.modSaveState(); note != "" {
 		e.addNote(&foot, NoteInfo, "", note, width)
 	}
+	// A map's page holds what is about the map and what keeps the mod from
+	// loading; the rest is one line that leads to the mod's own page.
+	rest := 0
 	if status.Open {
-		// A refusal the page's mission line already says is not said twice.
-		shown := ""
-		for _, f := range o.fields {
-			if f.Key == w.chain {
-				shown = f.TextValue
-			}
-		}
 		for _, issue := range status.Issues {
-			if issue == shown {
-				continue
-			}
 			e.addNote(&foot, NoteWarning, "", issue, width)
 		}
 		if e.modConfirm == "" {
@@ -1062,6 +1047,10 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 					continue
 				}
 				seen[warn] = true
+				if page.missions && !warn.Here {
+					rest++
+					continue
+				}
 				text := warn.Text
 				if n := counts[warn]; n > 1 {
 					text += fmt.Sprintf(" x%d", n)
@@ -1084,9 +1073,13 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 	}
 	notes := w.notes
 	*notes.last = 0
-	if len(foot.Notes) > notes.lines {
+	lines := notes.lines
+	if page.about {
+		lines = max(lines, size.Y/(fontHeight(e.bodyFont(), 15)+popupRowExtra)/4)
+	}
+	if len(foot.Notes) > lines {
 		// Reserve the last line for the range of visible records.
-		total, room := len(foot.Notes), notes.lines-1
+		total, room := len(foot.Notes), lines-1
 		var starts []int
 		for i, m := range foot.NoteMeta {
 			if !m.Cont {
@@ -1117,8 +1110,19 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 			fmt.Sprintf(e.word("editor.mod.notes.more"), *notes.top+1, shown, entries))
 		foot.NoteMeta = append(slices.Clone(foot.NoteMeta[from:to]), noteMeta{Kind: NoteInfo, Tag: e.noteTag(NoteInfo)})
 	}
+	head := e.plainWord("editor.notes.head")
+	if page.missions && status.Open {
+		head = e.plainWord("editor.notes.map")
+	}
+	if rest > 0 {
+		at := len(foot.Notes)
+		e.addNote(&foot, NoteInfo, "", fmt.Sprintf(e.plainWord("editor.notes.rest"), rest), width)
+		for ; at < len(foot.Notes); at++ {
+			e.modStatusLinks[at] = modPageAbout
+		}
+	}
 	if len(foot.Notes) > 0 {
-		foot.NoteMeta[0].Head = fmt.Sprintf(e.plainWord("editor.notes.head"), entries)
+		foot.NoteMeta[0].Head = fmt.Sprintf(head, entries)
 	}
 	// The page's block comes first, the window's after it; a link's line is
 	// counted from the top of the notes.
@@ -1279,41 +1283,6 @@ type InspectionModMapActions interface {
 	ModMapActions() ([]ModMapAction, bool)
 }
 
-// modMapRows adds the unused maps with their make buttons, and the rows that
-// add the open map or a folder of maps, to W's Missions page.
-func (e *MapEditor) modMapRows(s *popupSpec, links *[]int) {
-	host, ok := Seam[InspectionModMapActions](e.modEdits())
-	if !ok {
-		return
-	}
-	actions, open := host.ModMapActions()
-	if !open {
-		return
-	}
-	o := &e.obj
-	add := func(row popupRow, keys, values []string, picks []*InspectionField) {
-		index := len(s.Rows)
-		s.Rows = append(s.Rows, row)
-		*links = append(*links, 0)
-		o.rowActs[index], o.modKeys[index], o.modPicks[index] = values, keys, picks
-	}
-	if len(actions) > 0 {
-		s.Rows, *links = append(s.Rows, popupRow{Kind: popupHeading, Label: e.word("editor.mod.mapactions")}), append(*links, 0)
-	}
-	for _, a := range actions {
-		row := popupRow{Kind: popupText, Label: editorClip(e.bodyFont(), a.Label, s.Width-20), Column: 0}
-		var keys, values []string
-		var picks []*InspectionField
-		for _, b := range a.Buttons {
-			row.Buttons = append(row.Buttons, b.Caption)
-			row.ButtonTips = append(row.ButtonTips, b.Tip)
-			keys, values, picks = append(keys, b.Key), append(values, b.Value), append(picks, b.Pick)
-		}
-		add(row, keys, values, picks)
-	}
-	add(popupRow{Kind: popupText, Label: e.word("editor.mod.addmaps.label"), Buttons: []string{e.word("editor.mod.addmaps")}, Column: 0}, []string{"addmaps"}, []string{""}, nil)
-}
-
 // modListRows lays a page of things: left, the page's adders (its fields of
 // no group) and the list of its things, one row each, none where the
 // page's grid lists them; right, the chosen thing's name line with its
@@ -1397,23 +1366,23 @@ func (e *MapEditor) modListRows(s *popupSpec, links *[]int, fieldRows func(int, 
 	}
 }
 
-// ModChainKey is the Missions page's read-only field of the chosen mission's
-// campaign chain: its line, and a Value of 1 while the mission can move up
-// and down the mod's list.
+// ModChainKey is the read-only field of the chosen mission's campaign chain:
+// its text, the line that heads Move up and Move down, and a Value of 1 while
+// the mission can move up and down the mod's file.
 const ModChainKey = "chain"
 
-// modChainRow is the chain field f as one line in the Mission block, cut to
-// its width with the whole line in its tip, Move up and Move down on it.
+// modChainRow is the line of the chain field f with Move up and Move down on
+// it; none while the mission cannot move.
 func (e *MapEditor) modChainRow(s *popupSpec, links *[]int, f InspectionField) {
+	if f.Value != 1 {
+		return
+	}
 	line := ""
 	if len(f.Lines) > 0 {
 		line = f.Lines[0].Text
 	}
-	row := popupRow{Kind: popupText, Label: line, Tip: line}
-	var keys []string
-	if f.Value == 1 {
-		row.Buttons, keys = []string{e.word("editor.mod.up"), e.word("editor.mod.down")}, []string{"up", "down"}
-	}
+	keys := []string{"up", "down"}
+	row := popupRow{Kind: popupText, Label: line, Tip: line, Buttons: []string{e.word("editor.mod.up"), e.word("editor.mod.down")}}
 	e.obj.rowActs[len(s.Rows)], e.obj.modKeys[len(s.Rows)] = make([]string, len(keys)), keys
 	s.Rows, *links = append(s.Rows, row), append(*links, 0)
 }
@@ -1512,6 +1481,10 @@ func (e *MapEditor) modActs() popupActs {
 				if e.applyModField() != nil {
 					return
 				}
+				if v, ok := e.obj.missionRow[c.n]; ok {
+					_ = e.modAction(ModMapMissionsKey, v)
+					return
+				}
 				if k, ok := e.modListRow[c.n]; ok && e.pageRules().emptyWord != "" {
 					e.modChosen[e.modPage], e.obj.detail = k, ""
 					return
@@ -1539,29 +1512,15 @@ func (e *MapEditor) modRowButton(c popupPress) {
 			_ = w.action(e, detail+"remove", "")
 			return
 		}
-		if key == w.source {
-			_ = w.action(e, "remove", "")
-			return
-		}
 	}
 	actions := e.obj.rowActs[row]
 	if k >= len(actions) {
 		e.objectRowPress(c.part, row)
 		return
 	}
-	// A row's button opens its mission, or runs the key its map action names.
 	key := w.source
 	if keys := e.obj.modKeys[row]; k < len(keys) && keys[k] != "" {
 		key = keys[k]
-	}
-	if picks := e.obj.modPicks[row]; k < len(picks) && picks[k] != nil {
-		f := *picks[k]
-		first := ""
-		if len(f.Choices) > 0 {
-			first = strconv.FormatInt(f.Choices[0].Value, 10)
-		}
-		e.openPrompt(editorPrompt{kind: promptModChoice, path: first, pick: &modPick{field: f, key: key, value: actions[k]}})
-		return
 	}
 	if ask := modPathRows[key]; ask != nil && actions[k] == "" {
 		e.askPathQuestion(ask(e))

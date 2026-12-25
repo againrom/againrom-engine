@@ -375,6 +375,18 @@ func openGraphBox(t *testing.T, e *ui.MapEditor, want string) {
 	}
 	clickCanvasBox(t, e, i)
 	clickCanvasBox(t, e, i)
+	openShownMap(t, e)
+}
+
+// openShownMap opens the map whose settings a press on the graph showed; the
+// graph still shown means that the mission is not the mod's.
+func openShownMap(t *testing.T, e *ui.MapEditor) {
+	t.Helper()
+	if boxes, _ := e.PopupCanvasBoxes(); len(boxes) == 0 && e.FocusModField(ui.ModMapOpenKey) {
+		if err := e.Key("enter"); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // clickCanvasBox clicks box i of the shown graph, first turning the wheel

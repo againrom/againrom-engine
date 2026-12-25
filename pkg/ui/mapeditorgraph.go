@@ -1291,6 +1291,9 @@ func (e *MapEditor) graphAction(key, value string) error {
 	case "graph.open":
 		if i := slices.IndexFunc(page.Nodes, func(n CampaignGraphNode) bool { return n.Kind == GraphMission && n.Number == e.graphMission }); i >= 0 && !e.graphPicked {
 			e.openGraphNode(page.Nodes[i])
+			if page.Nodes[i].ModMission > 0 && e.shownMapOpens() {
+				return e.openShownMap()
+			}
 		}
 		return nil
 	case "graph.legend":
@@ -1334,14 +1337,14 @@ func (e *MapEditor) graphDrag(p image.Point, down bool) {
 	e.graphFrom = p
 }
 
-// openGraphNode opens a mission node's map by the route its owner already
-// has: a mission of the open mod as its row's Open button in W does, an
-// install mission as the map list does. Both ask about unsaved changes.
+// openGraphNode leads on from a mission node: a mission of the open mod to
+// the settings of its map, an install mission to its map, as the map list
+// opens it.
 func (e *MapEditor) openGraphNode(n CampaignGraphNode) {
 	switch {
 	case n.Kind != GraphMission:
 	case n.ModMission > 0:
-		_ = e.modAction("source", strconv.Itoa(n.ModMission))
+		_ = e.showModThing(ModMissionsPage, ModThing{Key: n.MissionKey})
 	case n.Source != "":
 		_ = e.Open(n.Source)
 	}

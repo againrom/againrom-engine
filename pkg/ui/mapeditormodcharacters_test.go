@@ -63,10 +63,10 @@ func TestModWindowShowsCharactersThroughTheScopeTable(t *testing.T) {
 	e.doc.Edits = charactersHost{modesWorkspace: host}
 	_ = e.Key("package")
 	tabs, _ := e.modTabs()
-	if len(tabs) != 2 || tabs[1] != "Characters" {
+	if len(tabs) != 3 || tabs[2] != "Characters" {
 		t.Fatalf("tabs %v", tabs)
 	}
-	e.turnModPage(1)
+	turnTo(t, e, modPageCharacters)
 	if e.modPage != modPageCharacters || e.modFieldScope() != ModCharactersScope || len(e.obj.fields) != 1 {
 		t.Fatalf("characters page %d scope %q fields %+v", e.modPage, e.modFieldScope(), e.obj.fields)
 	}

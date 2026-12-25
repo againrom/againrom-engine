@@ -189,7 +189,11 @@ func (s *mapInspectionEdits) openModMap(index int, loose string) (*ui.Inspection
 		rel = d.Missions[index-1].Map
 	}
 	if t := s.openMapAt(rel); t != nil {
+		s.pageShown = ""
 		if t != s {
+			if t.pageShown = loose; loose == "" {
+				t.pageShown = d.Missions[index-1].RowID()
+			}
 			return nil, &ui.MapOpen{Edits: t}
 		}
 		if loose != "" || index-1 == d.Selected {
@@ -204,6 +208,7 @@ func (s *mapInspectionEdits) openModMap(index int, loose string) (*ui.Inspection
 		s.refreshModSelection()
 		return nil, err
 	}
+	s.pageShown = ""
 	return doc, nil
 }
 

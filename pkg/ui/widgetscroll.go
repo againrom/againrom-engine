@@ -575,7 +575,11 @@ func (l listBox) captions(body *text.Font, list *Picker) listRowText {
 		if l.wrapPitch > 0 || len(l.Columns) > 0 {
 			return row.Text
 		}
-		return editorClip(l.rowFace(body, row), row.Text, width)
+		face := l.rowFace(body, row)
+		if cut := len(row.Text) - row.Tail; row.Tail > 0 && cut > 0 && face.Advance(row.Text) > width {
+			return editorClip(face, row.Text[:cut], width-face.Advance(row.Text[cut:])) + row.Text[cut:]
+		}
+		return editorClip(face, row.Text, width)
 	}
 }
 

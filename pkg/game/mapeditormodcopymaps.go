@@ -13,7 +13,8 @@ import (
 
 // copyModMapsKey is the package control that adds maps of another mod:
 // its value is the mod's folder or packed file, then each map, by mission
-// key or path in that mod, all joined by "|", which no path holds.
+// key or path in that mod, all joined by "|", which no path holds; no map
+// named takes them all.
 const copyModMapsKey = "copymaps"
 const copyModMapsReplaceKey = "copymaps-replace"
 
@@ -29,7 +30,7 @@ type sourceModMap struct {
 // through Add maps, each with its pages, labels and dialogues, as one
 // draft step. A map that replaces mission N there, by a row or by its file
 // name, replaces N here, and a guest mission's map is a guest mission here
-// by the Missions page's Make mission; any other map stays a draft. The
+// by the Maps page's Make mission; any other map stays a draft. The
 // speaker records the map is bound to or its dialogues show come with their
 // pictures; a number the project holds for another record refuses.
 func (s *mapInspectionEdits) copyModMaps(w *editorWorkspaceState, value string, replace bool) error {
@@ -38,7 +39,7 @@ func (s *mapInspectionEdits) copyModMaps(w *editorWorkspaceState, value string, 
 		return wordErr("editor.mod.err.nomission")
 	}
 	parts := strings.Split(value, "|")
-	folder, names := strings.TrimSpace(parts[0]), parts[1:]
+	folder, names := manifestFolder(strings.TrimSpace(parts[0])), parts[1:]
 	entry := mod.Load(folder)
 	if entry.Err != nil {
 		return wordErr("editor.mod.err.folder", folder, entry.Err)
@@ -53,6 +54,14 @@ func (s *mapInspectionEdits) copyModMaps(w *editorWorkspaceState, value string, 
 	}
 	files := other.files
 	list := mod.MapList(files, other.id, other.missions)
+	if len(names) == 0 {
+		// The mod alone names every map of it.
+		for _, e := range list {
+			if len(e.Files) > 0 && len(e.Languages) == 0 {
+				names = append(names, e.Path)
+			}
+		}
+	}
 	var picked []sourceModMap
 	for _, name := range names {
 		at := slices.IndexFunc(list, func(e mod.MapEntry) bool {

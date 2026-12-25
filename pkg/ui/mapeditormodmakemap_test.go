@@ -2,8 +2,8 @@ package ui
 
 import (
 	"errors"
-	"fmt"
 	"image"
+	"slices"
 	"strings"
 	"testing"
 
@@ -26,67 +26,15 @@ func modMapActionsEditor(t *testing.T, lang string, size image.Point) (*MapEdito
 	return e, p
 }
 
-func pageButton(t *testing.T, e *MapEditor, caption string) image.Point {
+// listButton is the button under the mod's list with the caption.
+func listButton(t *testing.T, e *MapEditor, caption string) image.Point {
 	t.Helper()
-	for top := 0; top < 40; top++ {
-		e.objectTop = top
-		s, _, _ := e.modSpec()
-		l := layoutPopup(s, e.font, e.bodyFont())
-		for _, rr := range l.Rows {
-			for k, b := range rr.Buttons {
-				if k < len(s.Rows[rr.Index].Buttons) && s.Rows[rr.Index].Buttons[k] == caption && len(e.obj.modKeys[rr.Index]) > 0 {
-					if body := e.bodyFont(); body.Advance(caption)+2 > b.Dx() || !b.In(l.Rect) {
-						t.Errorf("button %q is cut: %v of %v", caption, b, l.Rect)
-					}
-					return center(b)
-				}
-			}
-		}
+	s, _ := e.treeSpec()
+	n := slices.Index(s.Buttons, caption)
+	if n < 0 {
+		t.Fatalf("under the list stand %q, not %q", s.Buttons, caption)
 	}
-	t.Fatalf("the Missions page has no button %q", caption)
-	return image.Point{}
-}
-
-func TestModWindowMissionsPageOffersTheMapActions(t *testing.T) {
-	for _, lang := range []string{"en", "ru"} {
-		for _, size := range []image.Point{{640, 480}, {1280, 800}} {
-			t.Run(fmt.Sprintf("%s/%dx%d", lang, size.X, size.Y), func(t *testing.T) {
-				e, p := modMapActionsEditor(t, lang, size)
-				for _, c := range []struct{ caption, line string }{
-					{e.word("editor.mod.makemission"), `Workspace package makemission "maps/spare.alm"`},
-					{e.word("editor.mod.makereplace"), `Workspace package makemission "50|maps/spare.alm"`},
-				} {
-					modesClick(e, pageButton(t, e, c.caption))
-					if e.prompt.kind == promptModChoice {
-						// The button asks first: the choice is made, then the action runs.
-						if e.prompt.path != "30" {
-							t.Fatalf("the choice opens at %q", e.prompt.path)
-						}
-						if err := e.Key("down"); err != nil {
-							t.Fatal(err)
-						}
-						if err := e.Key("enter"); err != nil {
-							t.Fatal(err)
-						}
-					}
-					if got := p.calls.lines[len(p.calls.lines)-1]; got != c.line {
-						t.Fatalf("%q reached the host as %q, want %q", c.caption, got, c.line)
-					}
-				}
-			})
-		}
-	}
-}
-
-func TestModWindowMissionsPageHasNoMapRowsWithoutTheHost(t *testing.T) {
-	e, _ := newModesEditor(t, "workspace")
-	_ = e.Key("package")
-	s, _, _ := e.modSpec()
-	for _, r := range s.Rows {
-		if r.Label == e.word("editor.mod.addmaps.label") || r.Label == e.word("editor.mod.mapactions") {
-			t.Fatalf("the page holds a map row %q without a host", r.Label)
-		}
-	}
+	return center(layoutPopup(s, e.font, e.bodyFont()).Buttons[n])
 }
 
 func TestAddMapsFromFolderAsksTheSystemFolderWindow(t *testing.T) {
@@ -96,7 +44,7 @@ func TestAddMapsFromFolderAsksTheSystemFolderWindow(t *testing.T) {
 		requests <- r
 		return pathdialog.Result{Path: "C:/maps"}, nil
 	}, t.TempDir())
-	modesClick(e, pageButton(t, e, e.word("editor.mod.addmaps")))
+	modesClick(e, listButton(t, e, e.word("editor.modlist.add")))
 	finishEditorDialog(t, e)
 	if r := <-requests; r.Kind != pathdialog.ChooseFolder {
 		t.Fatalf("the window asked for kind %v", r.Kind)
@@ -120,7 +68,7 @@ func TestAddMapsFromFolderFallsBackToATypedFolder(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			e, p := modMapActionsEditor(t, "en", image.Pt(1280, 800))
 			bindEditorDialog(e, ask, t.TempDir())
-			modesClick(e, pageButton(t, e, e.word("editor.mod.addmaps")))
+			modesClick(e, listButton(t, e, e.word("editor.modlist.add")))
 			finishEditorDialog(t, e)
 			if e.prompt.kind != promptMapsFolder {
 				t.Fatalf("no typed field asks: prompt %d", e.prompt.kind)
@@ -136,55 +84,5 @@ func TestAddMapsFromFolderFallsBackToATypedFolder(t *testing.T) {
 				t.Fatal("the prompt has no title")
 			}
 		})
-	}
-}
-
-func TestModWindowMissionsPageShowsEveryMapCaptionWhole(t *testing.T) {
-	for _, lang := range []string{"en", "ru"} {
-		// The editor targets 1920x1080 and above (owner ruling).
-		for _, size := range []image.Point{{1920, 1080}} {
-			t.Run(fmt.Sprintf("%s/%dx%d", lang, size.X, size.Y), func(t *testing.T) {
-				e, p := modMapActionsEditor(t, lang, size)
-				p.actions = append(p.actions, ModMapAction{Label: "spare.alm: " + e.plainWord("editor.mod.map.missing")},
-					ModMapAction{Label: "9.alm: " + fmt.Sprintf(e.plainWord("editor.mod.map.guest"), 31, 20)})
-				s0, _, _ := e.modSpec()
-				stem, tail := "", ": "+fmt.Sprintf(e.plainWord("editor.mod.map.byname"), 20)
-				for e.bodyFont().Advance((stem + tail)) <= s0.Width/2-52 {
-					stem += "m"
-				}
-				p.actions = append(p.actions, ModMapAction{Label: stem + tail})
-				for _, open := range []bool{false, true} {
-					p.actionsOpen = open
-					e.objectTop = 0
-					s, _, _ := e.modSpec()
-					l := layoutPopup(s, e.font, e.bodyFont())
-					for _, rr := range l.Rows {
-						for i, caption := range s.Rows[rr.Index].Buttons {
-							if caption == "..." {
-								continue
-							}
-							if i >= len(rr.Buttons) || rr.Buttons[i].Dx() < popupButtonW ||
-								!rr.Buttons[i].In(l.Rect) || e.bodyFont().Advance(caption)+16 > rr.Buttons[i].Dx() {
-								t.Errorf("button %q does not fit row %d in %v", caption, rr.Index, l.Rect)
-							}
-						}
-					}
-					for _, a := range p.actions {
-						found := false
-						for _, r := range s.Rows {
-							found = found || r.Label == a.Label
-						}
-						for _, rr := range l.Rows {
-							if s.Rows[rr.Index].Label == a.Label && e.bodyFont().Advance(s.Rows[rr.Index].Label) > rr.Label.Dx() {
-								t.Errorf("caption %q is wider than its room %v", a.Label, rr.Label)
-							}
-						}
-						if open && !found {
-							t.Errorf("caption %q is not whole on the page", a.Label)
-						}
-					}
-				}
-			})
-		}
 	}
 }

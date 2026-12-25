@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"image"
 	"slices"
 	"strings"
 	"testing"
@@ -61,13 +60,13 @@ func turnTo(t *testing.T, e *MapEditor, n int) {
 }
 
 // Answer 1: every page of W is as wide as its tab row needs to keep the
-// eight Russian captions on one line, the same width on each page.
+// Russian captions on one line, the same width on each page.
 func TestModWindowKeepsItsTabsOnOneRowAtOneWidth(t *testing.T) {
 	e, _ := answersEditor(t, "ru")
 	_ = e.Key("package")
 	pages := e.modPages()
-	if len(pages) != 6 {
-		t.Fatalf("W shows %d pages, want 6: %v", len(pages), pages)
+	if len(pages) != 7 {
+		t.Fatalf("W shows %d pages, want 7: %v", len(pages), pages)
 	}
 	width := 0
 	for k := range pages {
@@ -156,86 +155,4 @@ func TestModMissionBlockCarriesTheChainLine(t *testing.T) {
 		return
 	}
 	t.Fatalf("no row holds the chain line: %+v", s.Rows)
-}
-
-// Answer 10: a long mission name on the Missions page is one line, cut to
-// its width, the whole name in its tip.
-func TestModMissionRowShowsALongNameWholeInItsTip(t *testing.T) {
-	e, _ := answersEditor(t, "en")
-	host := e.doc.Edits.(everyPageHost)
-	long := strings.Repeat("The long road over the northern pass ", 8) + "(25)"
-	for i := range host.fields {
-		if host.fields[i].Key == "source" {
-			host.fields[i].Choices[0].Label = long
-		}
-	}
-	_ = e.Key("package")
-	turnTo(t, e, modPageFields)
-	s, _, _ := e.modSpec()
-	l := layoutPopup(s, e.font, e.bodyFont())
-	for _, r := range l.Rows {
-		row := s.Rows[r.Index]
-		if row.Kind != popupText || !strings.HasPrefix(long, strings.TrimSuffix(row.Label, "...")) || row.Label == "" {
-			continue
-		}
-		if row.Tip != long {
-			t.Fatalf("the mission row %q has the tip %q", row.Label, row.Tip)
-		}
-		if r.Rect.Dy() > fontHeight(e.bodyFont(), 15)+popupRowExtra {
-			t.Fatalf("the mission row takes %d px, more than one line", r.Rect.Dy())
-		}
-		if len(r.Buttons) != 1 || r.Label.Max.X > r.Buttons[0].Min.X {
-			t.Fatalf("the mission row's label %v runs under its Open button %v", r.Label, r.Buttons)
-		}
-		return
-	}
-	t.Fatalf("no mission row shows the long name: %+v", s.Rows)
-}
-
-// Answer 3: Remove stands beside the mission and Make mission on the map
-// rows of the Missions page; a press on each reaches the host; the window's
-// button row is its own four.
-func TestModMissionsPageCarriesRemoveAndMakeMission(t *testing.T) {
-	e, p := modMapActionsEditor(t, "en", image.Pt(1920, 1080))
-	turnTo(t, e, modPageFields)
-	press := func(want string, on func(r popupRowRect) (image.Rectangle, bool)) {
-		t.Helper()
-		s, _, _ := e.modSpec()
-		l := layoutPopup(s, e.font, e.bodyFont())
-		if len(s.Buttons) != len(modButtons) {
-			t.Fatalf("the window's buttons %q", s.Buttons)
-		}
-		for _, r := range l.Rows {
-			if b, ok := on(r); ok {
-				count := len(p.calls.lines)
-				modesClick(e, boxMidpoint(b))
-				if got := strings.Join(p.calls.lines[count:], "\n"); !strings.Contains(got, want) {
-					t.Fatalf("the press ran %q, want %q", got, want)
-				}
-				return
-			}
-		}
-		t.Fatalf("no row carries the button for %q: %+v", want, s.Rows)
-	}
-	press("package remove", func(r popupRowRect) (image.Rectangle, bool) {
-		i, ok := e.obj.rowField[r.Index]
-		if !ok || e.obj.fields[i].Key != "source" || len(r.Buttons) != 1 {
-			return image.Rectangle{}, false
-		}
-		s, _, _ := e.modSpec()
-		return r.Buttons[0], s.Rows[r.Index].Buttons[0] == e.word("editor.mod.remove")
-	})
-	press("package makemission", func(r popupRowRect) (image.Rectangle, bool) {
-		s, _, _ := e.modSpec()
-		row := s.Rows[r.Index].Buttons
-		return firstButton(r), len(row) > 0 && row[0] == e.word("editor.mod.makemission")
-	})
-}
-
-// firstButton is r's first row button, empty for none.
-func firstButton(r popupRowRect) image.Rectangle {
-	if len(r.Buttons) == 0 {
-		return image.Rectangle{}
-	}
-	return r.Buttons[0]
 }

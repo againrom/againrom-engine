@@ -390,10 +390,10 @@ func editorCommandRows() []editorCommand {
 		windowCommand("new_mod", "Create a mod as the mod window's (W) start page does: its id and title, then Create; W opens when it is not shown",
 			[]commandArg{req("id", textArg("Mod id, the new folder's name")), req("title", textArg("Mod title"))},
 			(*MapEditor).decodeNewMod, (*MapEditor).commandNewMod),
-		windowCommand("add_map_to_mod", "Add a map to the open mod as W's Missions page does: path is a map the page offers (maps/name.alm) or a map file of the computer, which Add maps copies in first; kind guest makes a guest mission, replace a replacement of mission number, draft adds the map alone. The result's map is the map's path in the mod",
+		windowCommand("add_map_to_mod", "Add a map to the open mod as W's Maps page does: path is a map the page offers (maps/name.alm) or a map file of the computer, which Add maps copies in first; kind guest makes a guest mission, replace a replacement of mission number, draft adds the map alone. The result's map is the map's path in the mod",
 			[]commandArg{req("path", textArg("Map path in the mod, or a map file")), req("kind", textArg("What the map becomes", "guest", "replace", "draft")), opt("number", intArg("For replace: the mission number it replaces"))},
 			(*MapEditor).decodeAddMapToMod, (*MapEditor).commandAddMapToMod),
-		windowCommand("place_mission", "Change the kind and place of a map of the open mod as W's Missions page does on that mission: draft takes the mission row away and keeps the map, guest makes a guest mission played after the win of mission after, replace a replacement of campaign mission number, campaign a chain mission after mission after (the Graph page's place). The game's mod reader checks the change, the mission keeps its key, and the Graph page shows it at its new place. state's missions lists each map with its key, kind, number and after",
+		windowCommand("place_mission", "Change the kind and place of a map of the open mod as W's Maps page does on that mission: draft takes the mission row away and keeps the map, guest makes a guest mission played after the win of mission after, replace a replacement of campaign mission number, campaign a chain mission after mission after (the Graph page's place). The game's mod reader checks the change, the mission keeps its key, and the Graph page shows it at its new place. state's missions lists each map with its key, kind, number and after",
 			[]commandArg{req("mission", textArg("Mission key, or the map's path in the mod for a draft")), req("kind", textArg("What the map becomes", "draft", "guest", "replace", "campaign")),
 				opt("number", intArg("For replace: the campaign mission it replaces; for guest, campaign: the number it runs as")), opt("after", intArg("For guest, campaign: the mission whose win starts it")), linkClassArg, linkSexArg},
 			(*MapEditor).decodePlaceMission, (*MapEditor).commandPlaceMission),
@@ -843,7 +843,7 @@ func (e *MapEditor) setMapField(f mapField) (editorChange, error) {
 		if checkErr := checkOpened(next); checkErr != nil {
 			return editorChange{}, checkErr
 		}
-		if _, ok := e.mapSet(); ok && f.Scope == "package" && (f.Key == "source" || f.Key == "map") {
+		if _, ok := e.mapSet(); ok && f.Scope == "package" && (f.Key == "source" || f.Key == "map" || f.Key == ModMapOpenKey) {
 			// Another mission's map opens beside the open maps.
 			if addErr := e.addOpenMap(next); addErr != nil {
 				return editorChange{}, addErr

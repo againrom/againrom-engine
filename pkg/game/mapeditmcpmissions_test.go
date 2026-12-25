@@ -235,7 +235,7 @@ func TestMoveAndLinkMissionChangeTheGraphRead(t *testing.T) {
 	}
 }
 
-// A change the Missions page or the game's mod reader refuses is refused in
+// A change the Maps page or the game's mod reader refuses is refused in
 // its words and leaves the mod and the undo history as they were, the fields
 // set before it in the same call included.
 func TestMissionToolsRefuseAndLeaveTheModUnchanged(t *testing.T) {
@@ -267,7 +267,7 @@ func TestMissionToolsRefuseAndLeaveTheModUnchanged(t *testing.T) {
 	}
 }
 
-// remove_mission of a guest another guest follows asks the Missions page's
+// remove_mission of a guest another guest follows asks the Maps page's
 // reconnect question and changes nothing; confirmed removes the row,
 // reconnects the follower and keeps the map as a draft. add_maps_from_folder
 // adds the follower's map from a folder of the computer.

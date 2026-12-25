@@ -57,6 +57,8 @@ func editorPathRows(saveDir string) []pathRow {
 		{
 			name: "mod folder field, click", editor: modRowsEditor,
 			door: func(t *testing.T, e *MapEditor) {
+				turnTo(t, e, modPageAbout)
+				e.loadObject()
 				folder := slices.IndexFunc(e.obj.fields, func(f InspectionField) bool { return f.Key == "folder" })
 				if folder < 0 || !e.FocusModField("title") {
 					t.Fatal("W has no folder field")
@@ -98,7 +100,7 @@ func editorPathRows(saveDir string) []pathRow {
 				e, _ := modMapActionsEditor(t, "en", image.Pt(1280, 800))
 				return e
 			},
-			door: func(t *testing.T, e *MapEditor) { modesClick(e, pageButton(t, e, e.word("editor.mod.addmaps"))) },
+			door: func(t *testing.T, e *MapEditor) { modesClick(e, listButton(t, e, e.word("editor.modlist.add"))) },
 			want: func(e *MapEditor, base, maps string) pathdialog.Request {
 				return pathdialog.Request{Kind: pathdialog.ChooseFolder, Title: e.plainWord("editor.mod.addmaps.title"), StartDir: orMaps(base, maps)}
 			},
@@ -162,9 +164,10 @@ func TestEditorPathRowsAskAsOnBase(t *testing.T) {
 	}
 	e := modRowsEditor(t)
 	folder := t.TempDir()
-	for i := range e.obj.fields {
-		if e.obj.fields[i].Key == "folder" {
-			e.obj.fields[i].TextValue = filepath.Join(folder, "mod.toml")
+	fields := e.doc.Edits.(*modesWorkspace).fields
+	for i := range fields {
+		if fields[i].Key == "folder" {
+			fields[i].TextValue = filepath.Join(folder, "mod.toml")
 		}
 	}
 	if got := e.questionRequest(modPathRows["open"](e)).StartDir; got != folder {
@@ -187,6 +190,7 @@ func TestModPublishFolderRowChoosesInTheFolderWindow(t *testing.T) {
 		e.Layout(1920, 1080)
 		bindEditorDialog(e, ask, t.TempDir())
 		_ = e.Key("package")
+		turnTo(t, e, modPageAbout)
 		s, _, _ := e.modSpec()
 		l := layoutPopup(s, e.font, e.bodyFont())
 		for _, r := range l.Rows {

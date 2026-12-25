@@ -21,10 +21,9 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 	for i := range out {
 		f := &out[i]
 		f.Label = x.modFieldLabel(f.Key)
-		// The mod's own fields stand left under Mod, the chosen mission's
-		// right under Mission.
+		// Column 0 holds the mod's own fields, column 1 the chosen map's.
 		f.Column, f.Group = 1, x.word("editor.mod.source")
-		if _, manifest := mod.ManifestKeyNamed(f.Key); manifest || f.Key == "folder" || f.Key == "id" || f.Key == "title" || f.Key == secondGamePickKey {
+		if _, manifest := mod.ManifestKeyNamed(f.Key); manifest || f.Key == "folder" || f.Key == "id" || f.Key == "title" || f.Key == secondGamePickKey || f.Key == secondGameKey+".info" {
 			f.Column, f.Group = 0, x.word("editor.mod.window")
 		}
 		if f.Key == "id" && x.mod != nil {
@@ -49,7 +48,9 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 	out = append(out, ui.InspectionField{Key: secondGameChooseKey, Label: x.word("editor.mod.second-game.choose"), Action: true, Of: secondGameKey,
 		Meaning: x.word("editor.pick.folder.help")})
 	s.normalizeModFields(out)
-	return s.missionBlock(out)
+	out = s.missionBlock(out)
+	x.groupMissionFields(out)
+	return out
 }
 
 // normalizeModFields gives each field its (?) help and its heading where it
@@ -69,12 +70,13 @@ func (s *mapInspectionEdits) normalizeModFields(out []ui.InspectionField) {
 	}
 }
 
-// missionFields is the Missions page's Mission block of the selected row of
+// missionFields is the Maps page's Mission block of the selected row of
 // w as p holds it; the graph page shows the same block for its selected
 // mission through this one builder.
 func (s *mapInspectionEdits) missionFields(w *editorWorkspaceState, p *editorPackageSpec) []ui.InspectionField {
 	out := s.missionSpec(w, p, "").shows()
 	s.normalizeModFields(out)
+	s.inspector.groupMissionFields(out)
 	return out
 }
 
@@ -362,29 +364,35 @@ func setMissionLanding(at *specAt) error {
 	return nil
 }
 
-// missionBlock leads the Mission block with the mission choice, its chain
-// line with Move up and Move down, and, while the open map is no mission of
-// the mod, the button that adds it: the actions a mission has stand beside
-// it, not in the window's button row.
+// missionBlock leads the chosen map's fields with its head, the mission
+// choice, its chain line with Move up and Move down, and, while the open map
+// is no map of the mod, the button that adds it.
 func (s *mapInspectionEdits) missionBlock(out []ui.InspectionField) []ui.InspectionField {
 	x := s.inspector
 	row := s.workspace.Project.chosen()
 	chosen := row != nil && !row.Off
 	summary := s.ModSummary()
-	head := []ui.InspectionField{}
+	head := s.mapHeadFields()
+	s.normalizeModFields(head)
 	if i := slices.IndexFunc(out, func(f ui.InspectionField) bool { return f.Key == "source" }); i >= 0 {
 		head = append(head, out[i])
 		out = slices.Delete(out, i, i+1)
 	}
 	if summary != "" {
 		chain := ui.InspectionField{Key: ui.ModChainKey, ReadOnly: true, Text: true, TextValue: summary, Column: 1, Group: x.word("editor.mod.source"),
-			Lines: []ui.InspectionLine{{Text: summary}}}
+			Lines: []ui.InspectionLine{{Text: x.word("editor.mod.listplace")}}}
 		if chosen {
 			chain.Value = 1
 		}
 		head = append(head, chain)
 	}
-	if i := slices.IndexFunc(out, func(f ui.InspectionField) bool { return f.Key == "add" }); i >= 0 && !chosen {
+	// The open map of no mod is added here; a mission switched off has no
+	// answer to change and is removed here.
+	action := "add"
+	if row != nil && row.Off {
+		action = "remove"
+	}
+	if i := slices.IndexFunc(out, func(f ui.InspectionField) bool { return f.Key == action }); i >= 0 && !chosen && (row != nil || s.workspace.Project.ownMap() == "") {
 		out[i].Column, out[i].Group = 1, x.word("editor.mod.source")
 		head = append(head, out[i])
 		out = slices.Delete(out, i, i+1)
@@ -425,7 +433,7 @@ func (s *mapInspectionEdits) reportNames(w *editorWorkspaceState) []string {
 	return slices.Sorted(maps.Keys(held))
 }
 
-// modFieldHelp is the (?) help of the Missions page field key, the word
+// modFieldHelp is the (?) help of the Maps page field key, the word
 // "editor.mod.help.<key>" with the key's numbers dropped ("party.0.level"
 // reads "party.level"); "" when the table has none.
 func (x *MapInspector) modFieldHelp(key string) string {

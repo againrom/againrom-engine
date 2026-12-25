@@ -558,7 +558,7 @@ func (e *MapEditor) decodeAddMapToMod(raw json.RawMessage) (addMapArgs, error) {
 	return a, nil
 }
 
-// modMapPaths are the mod paths of the maps W's Missions page offers to
+// modMapPaths are the mod paths of the maps W's Maps page offers to
 // make missions of.
 func (e *MapEditor) modMapPaths() []string {
 	host, ok := Seam[InspectionModMapActions](e.modEdits())
@@ -577,7 +577,7 @@ func (e *MapEditor) modMapPaths() []string {
 	return out
 }
 
-// commandAddMapToMod adds a map to the open mod as W's Missions page does: a
+// commandAddMapToMod adds a map to the open mod as W's Maps page does: a
 // map file of the computer through Add maps, then the map's make button.
 // path names a map the page offers, or a map file to add first.
 func (e *MapEditor) commandAddMapToMod(a addMapArgs) (editorChange, error) {
@@ -588,7 +588,7 @@ func (e *MapEditor) commandAddMapToMod(a addMapArgs) (editorChange, error) {
 		return editorChange{}, words.Refuse("editor.refusal.no_mod_open_new")
 	}
 	if !e.pageRules().missions {
-		e.turnModPage(0)
+		e.turnModPage(slices.Index(e.modPages(), modPageFields))
 	}
 	before := e.doc
 	rel := a.Path
@@ -696,7 +696,7 @@ type ModField struct{ Key, Value string }
 
 // ModMissionPlacer is the optional host seam of the mission tools and of
 // state's missions: the open mod's maps as missions, the change of one's
-// kind and place as the Missions page makes it, and the write of several
+// kind and place as the Maps page makes it, and the write of several
 // fields of one mission row as one edit.
 type ModMissionPlacer interface {
 	ModMissionPlaces() []ModMissionPlace
@@ -853,7 +853,7 @@ func (e *MapEditor) decodePlaceMission(raw json.RawMessage) (missionPlaceArgs, e
 }
 
 // commandPlaceMission changes a map's kind and place in the open mod as W's
-// Missions page does on that mission, and shows W's page again.
+// Maps page does on that mission, and shows W's page again.
 func (e *MapEditor) commandPlaceMission(a missionPlaceArgs) (editorChange, error) {
 	heroes, err := a.heroes()
 	if err != nil {

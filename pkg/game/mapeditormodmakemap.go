@@ -187,6 +187,9 @@ func (s *mapInspectionEdits) makeMission(w *editorWorkspaceState, value string) 
 	if err != nil {
 		return err
 	}
+	if e.ByName && len(missionRowsOfMap(d.Missions, e.Path)) == 0 {
+		e.ByName = false // its row is gone: the file's name alone declares it
+	}
 	if e.Role() != mod.MapUnused {
 		return x.mapRefusal(mod.ErrMapNamed, e.Path, 0)
 	}

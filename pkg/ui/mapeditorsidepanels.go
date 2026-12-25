@@ -1388,9 +1388,10 @@ func (e *MapEditor) treeSpecBuilt() (popupSpec, bool) {
 		search.Focus = true
 		search.Edit = e.inputView(editorTextSpan{0, len([]rune(e.tree.search))}, false)
 	}
-	s.List, s.ListRows, s.Acts.List = m, 1, func(n int, _ bool) { e.treeChoose(n) }
+	s.List, s.ListRows, s.Acts.List = m, 1, func(n int, double bool) { e.treeChoose(n, double) }
 	if e.modMode() {
 		s.Title = fmt.Sprintf(e.word("editor.modlist.title"), e.homeMod())
+		e.modListButtons(&s)
 	}
 	s = e.inPanel(s, panelLeft)
 	if n := layoutPopup(s, e.font, e.bodyFont()).ListRows; n != e.tree.window {
@@ -1510,9 +1511,9 @@ func (e *MapEditor) controlGroupDeleteRect() (image.Rectangle, bool) {
 // list's row chose it (chooseListed, or chooseGroup for a group), and a
 // member of another branch than the last one chosen shows its branch's
 // palette.
-func (e *MapEditor) treeChoose(n int) {
+func (e *MapEditor) treeChoose(n int, double bool) {
 	if e.modMode() {
-		e.modListChoose(n)
+		e.modListChoose(n, double)
 		return
 	}
 	if n < 0 || n >= len(e.tree.rows) || e.doc == nil {

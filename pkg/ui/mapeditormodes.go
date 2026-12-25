@@ -190,6 +190,9 @@ func (e *MapEditor) openModMode() {
 	if e.doc != nil && !was {
 		kept = e.mapModeNow()
 	}
+	if host, ok := Seam[InspectionModContents](e.modEdits()); ok && !was {
+		host.ShowModThing(ModMissionsPage, "") // the open map's settings
+	}
 	e.leave(leaveDrag | leavePick | leaveReport)
 	e.message, e.modConfirm = "", ""
 	e.selectWindow(&modWindowRow)

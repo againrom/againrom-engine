@@ -36,19 +36,28 @@ func workspaceHolds(host InspectionWorkspace, scope string) bool {
 
 // ModStatusLine is one warning line in W's status area; Page, where set,
 // is the page a press on the line opens: a scope of modScopePages, or
-// ModMissionsPage; "" opens none.
+// ModMissionsPage; "" opens none. Here says it is about the map whose
+// settings show, or the mission it is played as.
 type ModStatusLine struct {
 	Text string
 	Page string
+	Here bool
 }
 
-// ModMissionsPage names the Missions page as a page a status warning opens.
-const ModMissionsPage = "missions"
+// ModMissionsPage names the page of a map's settings: the mission the map is
+// played as. ModAboutPage names the page of the whole mod's own fields.
+const (
+	ModMissionsPage = "missions"
+	ModAboutPage    = "about"
+)
 
 // modPageNamed is W's page a status warning names, false for none.
 func modPageNamed(name string) (int, bool) {
-	if name == ModMissionsPage {
+	switch name {
+	case ModMissionsPage:
 		return modPageFields, true
+	case ModAboutPage:
+		return modPageAbout, true
 	}
 	for _, p := range modScopePages {
 		if p.scope == name && name != "" {
@@ -116,7 +125,7 @@ func (e *MapEditor) currentModStatus() ModStatus {
 
 // W's pages, as modPage holds them.
 const (
-	modPageFields  = iota // the start screen (no mod open) or the mod's fields and missions
+	modPageFields  = iota // the start screen (no mod open) or the chosen map's settings
 	modPageGraph          // the campaign as a graph
 	modPageTerrain        // the mod's tile groups and their strips
 	modPageItems          // the item rows the mod adds, changes or switches off
@@ -138,11 +147,12 @@ const (
 	modPageStructures  // the mod's structure classes
 	modPageObjects     // the mod's map object classes
 	modPageCreatures   // the mod's creatures
+	modPageAbout       // the whole mod's own fields
 )
 
 type modPageRule struct {
 	name, tabWord, helpWord, emptyWord string
-	missions, graph, dialogues         bool
+	missions, graph, dialogues, about  bool
 	firstColumn                        int
 }
 
@@ -168,7 +178,7 @@ func ModPageName(scope string) string {
 // word and the help its title's (?) mark shows, what the page changes in the
 // game, in the order of the pages.
 var modPageWords = []modPageRule{
-	{name: "missions", tabWord: "editor.mod.missions", helpWord: "editor.mod.missions.help", missions: true},
+	{name: "missions", tabWord: "editor.modlist.maps", helpWord: "editor.mod.missions.help", missions: true},
 	{name: "graph", tabWord: "editor.graph.tab", helpWord: "editor.graph.help", graph: true},
 	{name: "terrain", tabWord: "editor.mod.terrain", helpWord: "editor.terrain.help", emptyWord: "editor.terrain.empty"},
 	{name: "items", tabWord: "editor.mod.items", helpWord: "editor.items.help", emptyWord: "editor.items.empty"},
@@ -190,6 +200,7 @@ var modPageWords = []modPageRule{
 	{name: "structures", tabWord: "editor.mod.structures", helpWord: "editor.structures.help", emptyWord: "editor.structures.empty"},
 	{name: "objects", tabWord: "editor.bar.objects", helpWord: "editor.objects.help", emptyWord: "editor.objects.empty"},
 	{name: "creatures", tabWord: "editor.mod.creatures", helpWord: "editor.creatures.help", emptyWord: "editor.creatures.empty"},
+	{name: ModAboutPage, tabWord: "editor.mod.about", helpWord: "editor.mod.about.help", about: true},
 }
 
 // The workspace scopes of W's pages of a scope of their own.
@@ -279,13 +290,14 @@ func modPageScope(n int) string {
 }
 
 // modPages is W's pages in tab order: the start screen alone with no mod
-// open, else the mod's fields, the campaign graph when the host draws one,
+// open, else the whole mod's fields, the maps, the campaign graph when the host draws one,
 // then each page of modScopePages the host gives fields for.
 func (e *MapEditor) modPages() []int {
 	pages := []int{modPageFields}
 	if !e.currentModStatus().Open {
 		return pages
 	}
+	pages = []int{modPageAbout, modPageFields}
 	if _, ok := e.modGraph(); ok {
 		pages = append(pages, modPageGraph)
 	}
@@ -349,9 +361,7 @@ func (e *MapEditor) turnModPage(n int) bool {
 // showModPage shows W's page n: its rows and its graph from the top, the
 // keyboard on its first control.
 func (e *MapEditor) showModPage(n int) {
-	// The graph page and the pages of modScopePages hold fields of their
-	// own scope.
-	reload := e.pageRules().graph || pageRule(n).graph || modPageScope(e.modPage) != "" || modPageScope(n) != ""
+	reload := n != e.modPage || pageRule(n).graph || modPageScope(n) != ""
 	if !pageRule(n).graph {
 		e.graphLink = false
 	}
@@ -362,15 +372,20 @@ func (e *MapEditor) showModPage(n int) {
 		e.dropObject()
 		e.loadObject()
 	}
-	if !pageRule(n).missions && modPageScope(n) == "" {
+	if r := pageRule(n); !r.missions && !r.about && modPageScope(n) == "" {
 		e.obj.focus = len(e.obj.fields)
 	}
 }
 
-// openModPage shows the page W opens a mod on: the mod's fields (or the
-// start screen when no mod is open).
+// openModPage shows the page W opens a mod on: its maps' settings (or the
+// start screen when no mod is open), the mod's own fields when it has no map.
 func (e *MapEditor) openModPage() {
 	e.modPage = modPageFields
+	if host, ok := Seam[InspectionModContents](e.modEdits()); ok && e.currentModStatus().Open && len(host.ModContents()[ModMissionsPage]) == 0 {
+		e.modPage = modPageAbout
+	}
+	e.dropObject()
+	e.loadObject()
 	e.obj.focus = -1
 }
 

@@ -15,8 +15,8 @@ func (h allPagesHost) WorkspaceFields(scope string) []InspectionField {
 	return h.pagesHost.WorkspaceFields(scope)
 }
 
-// The mod window opens at a width where each of its five tabs (missions,
-// campaign graph, terrain, items, characters) is whole in one row.
+// The mod window opens at a width where each of its six tabs (the mod, its
+// maps, campaign graph, terrain, items, characters) is whole in one row.
 func TestModWindowDefaultWidthHoldsEveryTabInOneRow(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
 		e := modesWordsEditor(t, "workspace", lang, image.Pt(1280, 800))
@@ -24,12 +24,12 @@ func TestModWindowDefaultWidthHoldsEveryTabInOneRow(t *testing.T) {
 		host.graph = modesGraph()
 		e.doc.Edits = allPagesHost{pagesHost{host}}
 		_ = e.Key("package")
-		if n := len(e.modPages()); n != 5 {
-			t.Fatalf("%s: %d pages, want 5", lang, n)
+		if n := len(e.modPages()); n != 6 {
+			t.Fatalf("%s: %d pages, want 6", lang, n)
 		}
 		s, _, _ := e.objectSpec()
 		l := layoutPopup(s, e.font, e.bodyFont())
-		if len(l.Tabs) != 5 {
+		if len(l.Tabs) != 6 {
 			t.Fatalf("%s: %d tab rectangles", lang, len(l.Tabs))
 		}
 		for i, r := range l.Tabs {

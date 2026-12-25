@@ -62,7 +62,7 @@ func graphEditor(t *testing.T, page CampaignGraphPage) (*MapEditor, *modesCalls)
 	e.places[popObject].placed = false
 	e.doc.Edits.(*modesWorkspace).graph = page
 	_ = e.Key("package")
-	e.turnModPage(1)
+	turnTo(t, e, modPageGraph)
 	if !e.ModWindowOpen() || e.modPage != modPageGraph {
 		t.Fatalf("W shows page %d, open %v", e.modPage, e.ModWindowOpen())
 	}
@@ -178,12 +178,12 @@ func TestModWindowTurnsToTheCampaignGraph(t *testing.T) {
 	host.graph = modesGraph()
 	_ = e.Key("package")
 	s, _, _ := e.modSpec()
-	if e.modPage != modPageFields || len(s.Tabs) != 2 || s.Tabs[1] != "Campaign graph" {
+	if e.modPage != modPageFields || len(s.Tabs) != 3 || s.ActiveTab != 1 || s.Tabs[2] != "Campaign graph" {
 		t.Fatalf("page %d tabs %q", e.modPage, s.Tabs)
 	}
 	l := layoutPopup(s, e.font, e.bodyFont())
-	modesClick(e, center(l.Tabs[1]))
-	if s, _, _ = e.modSpec(); e.modPage != modPageGraph || s.ActiveTab != 1 || s.Canvas == nil {
+	modesClick(e, center(l.Tabs[2]))
+	if s, _, _ = e.modSpec(); e.modPage != modPageGraph || s.ActiveTab != 2 || s.Canvas == nil {
 		t.Fatalf("the graph's tab shows page %d, tab %d", e.modPage, s.ActiveTab)
 	}
 	before := len(e.doc.Edits.(*modesWorkspace).calls.lines)
@@ -213,19 +213,19 @@ func TestModWindowTurnsToTheCampaignGraph(t *testing.T) {
 			t.Errorf("the Russian graph lacks %q", want)
 		}
 	}
-	if s, _, _ = e.modSpec(); s.Tabs[1] != "Граф кампании" {
-		t.Errorf("the Russian tab is %q", s.Tabs[1])
+	if s, _, _ = e.modSpec(); s.Tabs[2] != "Граф кампании" {
+		t.Errorf("the Russian tab is %q", s.Tabs[2])
 	}
 	if got := len(e.doc.Edits.(*modesWorkspace).calls.lines); got != before {
 		t.Errorf("showing the graph called the host %d times", got-before)
 	}
-	// A host with a graph alone gives W its page beside Missions.
+	// A host with a graph alone gives W its page after the mod's and the maps'.
 	two, _ := graphEditor(t, modesGraph())
-	if s, _, _ := two.modSpec(); len(s.Tabs) != 2 || s.ActiveTab != 1 {
+	if s, _, _ := two.modSpec(); len(s.Tabs) != 3 || s.ActiveTab != 2 {
 		t.Fatalf("with a graph alone: tabs %q active %d", s.Tabs, s.ActiveTab)
 	}
 	two.doc.Edits.(*modesWorkspace).graph = CampaignGraphPage{}
-	if s, _, _ := two.modSpec(); len(s.Tabs) != 0 || two.modPage != modPageFields {
+	if s, _, _ := two.modSpec(); len(s.Tabs) != 2 || two.modPage != modPageFields {
 		t.Fatalf("with the graph gone: tabs %q page %d", s.Tabs, two.modPage)
 	}
 }
@@ -400,7 +400,7 @@ func TestCampaignGraphNodeOpensItsMissionsMap(t *testing.T) {
 	_, l = graphLayout(t, e)
 	// On the page of a mod one click selects the mission and shows its
 	// fields, with no mode to switch; the second press of a double click
-	// opens the map as its row does.
+	// shows the settings of its map and opens nothing.
 	modesClick(e, center(l.CanvasBoxes.rect(modesGraphSide)))
 	if want := held.Nodes[modesGraphSide].Number; e.graphMission != want || e.modFieldScope() != fmt.Sprintf("campaign.%d", want) {
 		t.Fatalf("a click selected mission %d in scope %s, want %d", e.graphMission, e.modFieldScope(), want)
@@ -412,8 +412,8 @@ func TestCampaignGraphNodeOpensItsMissionsMap(t *testing.T) {
 		t.Fatalf("a single click opened the map: %q", calls.lines)
 	}
 	modesClick(e, center(l.CanvasBoxes.rect(modesGraphSide)))
-	if want := `Workspace package source "2"`; !slices.Contains(calls.lines, want) {
-		t.Fatalf("a double click did not open the mod's mission as its row does: %q", calls.lines)
+	if e.modPage != modPageFields || e.doc.Source != "map0" || slices.ContainsFunc(calls.lines, func(l string) bool { return strings.Contains(l, "source") }) {
+		t.Fatalf("a double click shows page %d over map %q: %q", e.modPage, e.doc.Source, calls.lines)
 	}
 }
 
