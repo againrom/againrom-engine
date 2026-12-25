@@ -54,6 +54,41 @@ func waitingWalkerCountsAndSaves(t *testing.T, second bool) {
 	}
 }
 
+// A unit goes round one that walks in vain: to the cell the asker stands on or
+// to one a third unit holds. It waits for one whose goal is open (MOVE-132,
+// MOVE-181, AI-1221).
+func TestAWalkRefusedBesideItsGoalHoldsNobodyUp(t *testing.T) {
+	eachGame(t, func(t *testing.T, second bool) {
+		for _, tc := range []struct {
+			name string
+			goal cell
+			want uint8
+		}{
+			{"the cell of the asker", cell{x: 10, y: 10}, 0},
+			{"the cell of a third unit", cell{x: 11, y: 11}, 0},
+			{"an open cell", cell{x: 11, y: 9}, 2},
+		} {
+			for _, asker := range []EntityID{1, 3} {
+				w := mustWorld(t, 1, Bounds{Width: 32, Height: 32}, []Entity{
+					{ID: asker, Owner: SelfSlot, X: 10, Y: 10, HP: 100, MaxHP: 100, Speed: 1000, Facing: 64, DesiredFacing: 64, TokenSize: 1, RotationSpeed: 100},
+					{ID: 2, Owner: SelfSlot, X: 11, Y: 10, HP: 100, MaxHP: 100, Speed: 1000, TokenSize: 1, RotationSpeed: 100},
+					{ID: 4, Owner: SelfSlot, X: 11, Y: 11, HP: 100, MaxHP: 100, Speed: 1000, TokenSize: 1, RotationSpeed: 100},
+				})
+				if second {
+					asSecondGame(t, w)
+				}
+				i, j := indexOfEntity(w.entities, asker), indexOfEntity(w.entities, 2)
+				a, b := &w.entities[i], &w.entities[j]
+				a.HasTarget, a.TargetX, a.TargetY = true, 15, 10
+				b.HasTarget, b.TargetX, b.TargetY = true, tc.goal.x, tc.goal.y
+				if got := w.blockedVerdict(i, cell{x: 11, y: 10}); got != tc.want {
+					t.Errorf("asker %d before a walk to %s: verdict %d, want %d", asker, tc.name, got, tc.want)
+				}
+			}
+		}
+	})
+}
+
 func TestBareOriginalMoverImportHydratesWalkRefreshCounters(t *testing.T) {
 	t.Run("claimed step refresh boundary", func(t *testing.T) {
 		for _, tc := range []struct {

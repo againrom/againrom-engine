@@ -289,6 +289,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] When you load a save, a unit waits for a neighbour who is just leaving the cell ahead. Before, it went round him.
 - [ROM1] A unit put in two number groups of a save answers to the later number alone, as in the original.
 - [ROM1] A side mission that stands twice in a save keeps both places. Winning it takes one away.
+- [BASE] A unit you send off goes round a companion who stands in its way and pushes for a cell that is taken. Before, a hero whose party had been sent to his own cell could stand still for good, for instance after a load, and never reach the sack you clicked.
 
 ### For map makers and modders
 

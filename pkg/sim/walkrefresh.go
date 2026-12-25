@@ -90,6 +90,14 @@ func (w *World) endBlockedWaits() {
 	}
 }
 
+// besideClosedCell reports that entity i stands next to goal while goal is
+// closed to it: a walk there is refused on its first pass, and the unit stands
+// until the Group pass sends it again (MOVE-181, AI-1221, R2-ENGINE-1970). The
+// walk of a player keeps its target through that stand (DIV-2561).
+func (w *World) besideClosedCell(i int, goal cell) bool {
+	return cellOf(&w.entities[i]).chebyshevTo(goal) == 1 && !w.placementOpen(i, goal.x, goal.y)
+}
+
 // blockedVerdict is the blocked-cell verdict for asker i at cell c
 // (MOVE-132): 0 lets the asker search round, 1 or 2 makes it wait. Only a
 // one-cell unit of a human participant waits. A direct occupant waits it
@@ -98,7 +106,8 @@ func (w *World) endBlockedWaits() {
 // listed step or its target. With no direct occupant, a mover still between
 // cells that left c waits it. Whatever the asker's domain, the units it reads
 // are the ground layer's: a flyer waits for the ground unit under the cell and
-// never for another flyer (MOVE-220, R2-ENGINE-2318).
+// never for another flyer (MOVE-220, R2-ENGINE-2318). A walk refused beside its
+// closed goal holds nobody up (besideClosedCell).
 func (w *World) blockedVerdict(i int, c cell) uint8 {
 	a := &w.entities[i]
 	if footprintSide(a.TokenSize) != 1 || w.computerControlledUnit(*a) || w.claimOf(i).covers(a.ID, c.x, c.y) {
@@ -119,6 +128,9 @@ func (w *World) blockedVerdict(i int, c cell) uint8 {
 			}
 			return 0
 		case b.HasTarget && !b.Walk.Waited:
+			if !b.HasAttackTarget && w.besideClosedCell(j, cell{x: b.TargetX, y: b.TargetY}) {
+				return 0
+			}
 			if a.TargetX != c.x || a.TargetY != c.y {
 				return 2
 			}
