@@ -207,6 +207,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A talk of a mod whose one open reply only leads back to pages you have read now ends when you press Enter or Escape. Before, it opened again and again and you could not leave it.
 - [BASE] In the Russian game the lowest and the highest level of Auto support in Game Options are cut short, so the words stay inside their button. Before, they ran over both its edges.
 - [BASE] The tip of Auto support now says that automatic healing is a setting of its own, which still works when Auto support is off.
+- [ROM2] In the list of quests on a multiplayer map the quests now stand in rows of one height, a little further apart, as in the original. Before, the rows were closer together.
+- [BASE] In the town shop the buttons now always stand in front of the room. Before, a piece of the room could cover their left edge.
 
 ### For map makers and modders
 

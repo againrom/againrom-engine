@@ -1136,6 +1136,10 @@ func ComposeShopScreen(v ShopScreenView, hover image.Point, hasHover bool, dragI
 		drawPicture(dst, art.Frame, l.Frame, dst.Bounds(), pictureOver)
 		drawPicture(dst, art.Table, l.Table.Min, dst.Bounds(), pictureOver)
 		drawPicture(dst, art.Pack, l.Pack.Min, dst.Bounds(), pictureOver)
+		// The buttons cover the last 16 columns of the room (R2-ENGINE-7032).
+		if v.Scene != nil {
+			v.Scene.Paint(dst, "interior")
+		}
 	}
 	panel := shopButtonPanel(v, hover, hasHover)
 	panel.drawBody(dst)
@@ -1164,9 +1168,6 @@ func ComposeShopScreen(v ShopScreenView, hover image.Point, hasHover bool, dragI
 				}
 				drawPicture(dst, art.PackArrow[n], image.Pt(r.Min.X, r.Min.Y+packArrowDY), dst.Bounds(), pictureOver)
 			}
-		}
-		if v.Scene != nil {
-			v.Scene.Paint(dst, "interior")
 		}
 	}
 	for i := 0; i < shopShelfN; i++ {

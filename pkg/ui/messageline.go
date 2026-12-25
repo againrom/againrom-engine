@@ -524,6 +524,10 @@ const (
 	questTextX      = 54
 	questTextW      = 266
 	questPanelTop   = 21
+	// The first quest stands questRowsTop below the frame top and the next
+	// questRowStep further, and as much closes the card (R2-ENGINE-7037).
+	questRowsTop = 40
+	questRowStep = 32
 )
 
 // SetQuests sets the QUESTS panel to title over lines, one per open quest;
@@ -638,7 +642,7 @@ func (q questPanel) card(f *text.Font, art *TipPanelArt, mark, tick, cross image
 	title := dialogLine{Runs: []inkRun{{Text: q.title}}, At: image.Pt((questPanelW-f.Advance(q.title))/2, questPanelInset),
 		Ink: ink, Shadow: messageShadow}
 	lines := []dialogLine{title}
-	y := title.At.Y + pitch
+	y := questRowsTop
 	marks := make([]int, len(q.lines))
 	for i, s := range q.lines {
 		rowInk := ink
@@ -650,11 +654,11 @@ func (q questPanel) card(f *text.Font, art *TipPanelArt, mark, tick, cross image
 		}
 		rows, end := questLines(f, []string{s}, image.Pt(questTextX, y), questTextW, pitch, rowInk)
 		lines = append(lines, rows...)
-		rowH := max(end-y, questMarkSize)
 		marks[i] = y - questMarkRise
-		y += rowH
+		// A text longer than the step holds keeps all its lines (DIV-6226).
+		y = max(end, y+questRowStep)
 	}
-	box := image.Rect(0, 0, questPanelW+shadow, tipFrameHeight(y-messageLinePad+questPanelInset+shadow))
+	box := image.Rect(0, 0, questPanelW+shadow, tipFrameHeight(y+questRowStep))
 	out := image.NewRGBA(box)
 	ComposeTipPanel(out, TipPanelView{Rect: box, Art: art, Font: f, list: &lines})
 	for i, my := range marks {

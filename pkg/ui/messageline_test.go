@@ -452,14 +452,14 @@ func TestQuestPanelUsesTipFrame(t *testing.T) {
 		t.Fatalf("QUESTS drew %d widgets %v, want one frame and one unchecked box", len(calls), calls)
 	}
 	frame := calls[0].state.(frameSpec)
-	want := image.Rect(0, 0, 360, 104)
+	want := image.Rect(0, 0, 360, 136)
 	if frame.Kind != frameTip || frame.Art != art.Frame || frame.Rect != want || pic.Bounds() != want || at != image.Pt(messageOriginX, questPanelTop) {
 		t.Fatalf("QUESTS frame kind %d at %v, picture %v at %v, want the mission tip frame at %v", frame.Kind, frame.Rect, pic.Bounds(), at, want)
 	}
 	if pic.RGBAAt(0, 0) != art.Frame.Pieces[1].RGBAAt(0, 0) {
 		t.Fatal("QUESTS did not paint the tip corner")
 	}
-	for _, p := range []image.Point{{173, 16}, {questTextX, 33}, {questTextX, 50}} {
+	for _, p := range []image.Point{{173, 16}, {questTextX, 40}, {questTextX, 57}} {
 		if pic.RGBAAt(p.X, p.Y) != messageInkColor(MessageGrey) {
 			t.Errorf("missing title or wrapped quest text at %v", p)
 		}
@@ -472,6 +472,17 @@ func TestQuestPanelUsesTipFrame(t *testing.T) {
 	_, _, draws, _ := v.MessageLog()
 	if pic.Bounds() != want || at != image.Pt(messageOriginX, questPanelTop) || len(draws) != 1 || draws[0].Pen.Y != messageOriginY {
 		t.Fatalf("QUESTS card %v at %v with a message line at %v, want the card where it was and the line where it always is", pic.Bounds(), at, draws)
+	}
+	// Quests of up to one step stand 32 apart and add 32 each (R2-ENGINE-7037).
+	v.SetQuests("A", []string{"A", "A", "A"})
+	pic, _, _ = v.QuestCard()
+	if h := pic.Bounds().Dy(); h != 72+3*32 {
+		t.Fatalf("three short quests make a card %d high, want 168", h)
+	}
+	for i := range 3 {
+		if y := 40 + 32*i; pic.RGBAAt(questTextX, y) != messageInkColor(MessageGrey) || pic.RGBAAt(questTextX, y-1) == messageInkColor(MessageGrey) {
+			t.Errorf("quest %d does not start at row %d", i, y)
+		}
 	}
 }
 

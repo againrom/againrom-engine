@@ -432,13 +432,19 @@ func TestTheCharacterPanelUsesTheSharedFigureCropAndControls(t *testing.T) {
 // the merchant and the four racks are the scene's, not the composer's.
 func TestComposeShopScreenPaintsTheRoomSceneInterior(t *testing.T) {
 	scene := &recordingScene{}
-	pic := ComposeShopScreen(ShopScreenView{Chosen: -1, Art: &ShopScreenArt{}, Scene: scene}, image.Point{}, false, nil, false)
+	buttons := color.RGBA{G: 0x22, A: 0xff}
+	art := &ShopScreenArt{Menu: solidPic(shopButtonRegion.Dx(), shopButtonRegion.Dy(), buttons)}
+	pic := ComposeShopScreen(ShopScreenView{Chosen: -1, Art: art, Scene: scene}, image.Point{}, false, nil, false)
 	if len(scene.groups) != 1 || scene.groups[0] != "interior" {
 		t.Fatalf("painted groups = %v, want one interior", scene.groups)
 	}
 	corner := shopMerchantRect.Min
 	if got := pic.RGBAAt(corner.X, corner.Y); got != (color.RGBA{R: 0x11, A: 0xff}) {
 		t.Errorf("merchant corner = %+v, want the scene's own picture", got)
+	}
+	// The buttons are painted after the room and cover its last 16 columns.
+	if got := pic.RGBAAt(shopButtonRegion.Min.X, 0); got != buttons {
+		t.Errorf("first column of the buttons = %+v, want the buttons over the room", got)
 	}
 }
 
@@ -448,6 +454,7 @@ func (r *recordingScene) Paint(dst *image.RGBA, groups ...string) {
 	group := groups[0]
 	r.groups = append(r.groups, group)
 	dst.SetRGBA(shopMerchantRect.Min.X, shopMerchantRect.Min.Y, color.RGBA{R: 0x11, A: 0xff})
+	dst.SetRGBA(shopButtonRegion.Min.X, 0, color.RGBA{R: 0x11, A: 0xff})
 }
 
 // The shop's own doll, its hit test and hover (1005 round 2: shopDollSlotAt,
