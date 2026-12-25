@@ -26,6 +26,7 @@ type CurrentDeliveryPolicy struct {
 	Origin        *CellPoint               `json:",omitempty"`
 	ReleasedTimer *uint16                  `json:",omitempty"`
 	MissingTarget *EntityID                `json:",omitempty"`
+	Structure     *EntityID                `json:",omitempty"` // the building aimed at
 	Special       *CurrentDeliveryOperands `json:",omitempty"`
 }
 
@@ -134,6 +135,8 @@ func (w *World) RestoreCurrentSpellDeliveries(rows []CurrentDeliveryRestore) err
 			d.Target = child.Target
 		} else if p.MissingTarget != nil {
 			d.Target = *p.MissingTarget
+		} else if p.Structure != nil {
+			d.Target, d.TargetKind = *p.Structure, AttackTargetStructure
 		} else {
 			return fmt.Errorf("sim: current point delivery lost its target")
 		}
@@ -157,7 +160,7 @@ func (w *World) RestoreCurrentSpellDeliveries(rows []CurrentDeliveryRestore) err
 			d.Rule.Damaging = false
 			// The magnitude of a payload is at its power already. One the row
 			// gives at this power keeps the row, which takes the power as it lands.
-			row := deliveryPayloadSource(baseRule, d.Power, indexOfEntity(n.entities, d.Target))
+			row := deliveryPayloadSource(baseRule, d.Power, n.deliveryUnit(d))
 			if d.AtCell {
 				row = n.areaPayloadSource(cellEffect{Spell: child.Spell, Power: uint16(d.Power)}, baseRule)
 			}
@@ -176,7 +179,7 @@ func (w *World) RestoreCurrentSpellDeliveries(rows []CurrentDeliveryRestore) err
 			}
 		}
 		if p.WholePair && d.Current == nil && spellDamageExceedsPayload(n.spellRow(), n.rules, baseRule, d.Power) &&
-			*d.Payload == n.writeSavedPayload(deliveryPayloadSource(baseRule, d.Power, indexOfEntity(n.entities, d.Target))) {
+			*d.Payload == n.writeSavedPayload(deliveryPayloadSource(baseRule, d.Power, n.deliveryUnit(d))) {
 			d.Payload = nil
 		}
 		removed[id] = true

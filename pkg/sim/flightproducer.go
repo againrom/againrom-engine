@@ -261,11 +261,12 @@ func (w *World) produceScriptCast(ev *ScriptCastEvent, obs *castObs) {
 		segments = p.segments(0, 0)
 	default:
 		// No client ID: delivery 2 alone (MAGIC-287).
-		if rule, ok := w.findSpell(uint32(ev.Spell)); ev.Silent || !ok || rule.Delivery != 2 {
+		rule, ok := w.findSpell(uint32(ev.Spell))
+		if ev.Silent || !ok || rule.Delivery != 2 {
 			return
 		}
-		tx, ty := w.flightAim(ev.Target, atUnit, ev.ToX, ev.ToY)
-		segments = p.segments(tx-x, ty-y)
+		// The message carries the delivery's own wait (MAGIC-DELIVER-035).
+		segments = int32(w.spellFlightTicks(rule, x, y, ev.ToX, ev.ToY, areaAim{Target: ev.Target, Has: ev.AtUnit}))
 	}
 	target, _ := w.Entity(ev.Target)
 	ev.Records = append(ev.Records, w.releaseFlight(CastRecord{Picture: picture, X: x, Y: y, Client: true, Segments: segments,

@@ -75,6 +75,25 @@ type CellEffect struct {
 	Caster    EntityID
 	HasCaster bool
 	Cells     [][2]int32
+	// Reach is the spell's radius plus one, 0 for a row the world lacks.
+	Reach uint16
+}
+
+// ShownCells are the cells the client is told of: those in the square of the
+// spell's radius. A wall of radius 1 covers more (MAGIC-OVERLAY-050,
+// R2-ENGINE-796).
+func (e CellEffect) ShownCells() [][2]int32 {
+	r := int32(e.Reach) - 1
+	if r < 0 {
+		return e.Cells
+	}
+	var out [][2]int32
+	for _, c := range e.Cells {
+		if max(c[0]-e.X, e.X-c[0], c[1]-e.Y, e.Y-c[1]) <= r {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // CellEffects returns a detached view in execution order: retained original
@@ -86,6 +105,9 @@ func (w *World) CellEffects() []CellEffect {
 		x, y := keyCell(e.Key)
 		out[i] = CellEffect{X: x, Y: y, Spell: e.Spell, Remaining: e.Remaining,
 			Power: e.Power, Mode: e.Mode, Phase: e.Phase, Caster: e.Caster, HasCaster: e.HasCaster}
+		if rule, ok := w.findSpell(uint32(e.Spell)); ok || e.Current != nil {
+			out[i].Reach = uint16(areaRule(e, rule).Radius) + 1
+		}
 		out[i].Cells = make([][2]int32, len(e.Cells))
 		for k, key := range e.Cells {
 			cx, cy := keyCell(key)
@@ -99,7 +121,7 @@ func (w *World) CellEffects() []CellEffect {
 			}
 			e := w.savedSpellEffects[d.Root]
 			x, y := keyCell(d.Key)
-			view := CellEffect{X: x, Y: y, Spell: d.Spell, Remaining: e.AE4C, Mode: areaModeCloud}
+			view := CellEffect{X: x, Y: y, Spell: d.Spell, Remaining: e.AE4C, Mode: areaModeCloud, Reach: uint16(e.AE48[1]) + 1}
 			for _, key := range d.Cells {
 				cx, cy := keyCell(key)
 				view.Cells = append(view.Cells, [2]int32{cx, cy})

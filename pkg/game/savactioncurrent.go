@@ -744,6 +744,11 @@ func projectCurrentActions(doc *sav.DocumentData, state *SnapshotSAVDocument, w 
 				return err
 			}
 		}
+		if d.Policy.Structure != nil {
+			if _, err := ref(*d.Policy.Structure, true); err != nil {
+				return err
+			}
+		}
 	}
 	if state.Objects != nil {
 		objectIndices := savedObjectIndices(state.Objects)
@@ -976,6 +981,13 @@ func resolveCurrentActions(ms *Mission, a *currentActionData) (map[sim.EntityID]
 				return nil, err
 			}
 			p.MissingTarget = &id
+		}
+		if p.Structure != nil {
+			id, err := ref(*p.Structure, true)
+			if err != nil {
+				return nil, err
+			}
+			p.Structure = &id
 		}
 	}
 	if a.Inventory != nil {

@@ -223,14 +223,16 @@ func (w *World) fillSplitObjectSpell(id SavedObjectID) bool {
 	if !ok {
 		return true // native placeholder stays explicitly uncovered
 	}
-	value := sourceSpellFromRule(rule)
+	value := SourceSpellOf(rule)
 	child.Value, row.Value.SourceEquipment.Spell = value, value
 	child.Coverage.Unknown &^= SavedUnknownSpellInitialization
 	row.Coverage.Unknown &^= SavedUnknownSpellInitialization
 	return true
 }
 
-func sourceSpellFromRule(rule SpellRule) SourceItemSpell {
+// SourceSpellOf is the Spell a weapon's constructor makes of rule. Its cost is
+// the low word of the row's, so -1 is 65535 (ITEM-SPELLMOVE-132).
+func SourceSpellOf(rule SpellRule) SourceItemSpell {
 	defensive := uint8(0)
 	if rule.Defensive {
 		defensive = 1

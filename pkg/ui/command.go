@@ -61,6 +61,21 @@ func (v *Viewer) marqueeBeyond(x, y int) bool {
 	return intmath.Abs(x-v.pressX) > slop || intmath.Abs(y-v.pressY) > slop
 }
 
+// finishMarquee ends the held selection rectangle with its corner at (x, y).
+func (v *Viewer) finishMarquee(x, y int) {
+	var added []uint32
+	v.sel, added, _, _ = decide(v.sel, v.entities, v.groundCellAt, v.entityPickRect, v.localOwner, gesture{
+		boxed: true, shift: v.shiftLatch, x: x, y: y, px: v.pressX, py: v.pressY,
+	})
+	if !v.shiftLatch {
+		v.noteSelected(added)
+		if len(added) > 0 {
+			v.loadedStructures = nil
+		}
+	}
+	v.held, v.boxSpent = false, true
+}
+
 // selection is the front-end's whole memory of which units are selected:
 // entity ids, ascending, REPLACED WHOLE by a tap or a release and by nothing
 // else.
@@ -927,18 +942,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 	if v.held && v.boxing && v.marqueeBeyond(in.CursorX, in.CursorY) &&
 		(in.Viewer.PrimaryDown || in.PrimaryReleased) {
 		if in.PrimaryReleased {
-			var added []uint32
-			v.sel, added, _, _ = decide(v.sel, v.entities, v.groundCellAt, v.entityPickRect, v.localOwner, gesture{
-				boxed: true, shift: v.shiftLatch,
-				x: in.CursorX, y: in.CursorY, px: v.pressX, py: v.pressY,
-			})
-			if !v.shiftLatch {
-				v.noteSelected(added)
-				if len(added) > 0 {
-					v.loadedStructures = nil
-				}
-			}
-			v.held = false
+			v.finishMarquee(in.CursorX, in.CursorY)
 		}
 		if in.SecondaryReleased && !v.rightPanned {
 			v.cancelMapCommand()

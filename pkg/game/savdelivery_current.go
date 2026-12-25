@@ -42,6 +42,10 @@ func projectNativeSpellDeliveries(doc *sav.DocumentData, state *SnapshotSAVDocum
 		return err
 	}
 	targets := savedActorKeysOf(state).Targets(world.Entities(), world.OriginalDeadActors())
+	structures, err := currentStructureObjects(doc, world)
+	if err != nil {
+		return err
+	}
 	actions, err := readCurrentActions(doc)
 	if err != nil {
 		return err
@@ -86,7 +90,14 @@ func projectNativeSpellDeliveries(doc *sav.DocumentData, state *SnapshotSAVDocum
 			child.Raw = append(child.Raw, sav.DocumentRawData{Name: "AE48", Bytes: []byte{0, a.Radius, a.Direction << 5, a.Stage}})
 			savedObjectSetRefs(&child, "AE44", []uint16{index + 2}, false)
 		} else {
-			savedObjectSetValue(&child, "PE44", targets[d.Target])
+			key := targets[d.Target]
+			if d.Policy.Structure != nil {
+				key = 0
+				if at := structures[*d.Policy.Structure]; at != 0 && int(at) <= len(doc.Objects) {
+					key, _ = savedStructureValue(&doc.Objects[at-1], "Identity")
+				}
+			}
+			savedObjectSetValue(&child, "PE44", key)
 			savedObjectSetRefs(&child, "PE48", []uint16{index + 2}, false)
 		}
 		slices.SortFunc(child.Raw, func(a, b sav.DocumentRawData) int { return strings.Compare(a.Name, b.Name) })

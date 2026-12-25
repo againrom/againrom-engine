@@ -125,6 +125,39 @@ func TestStructurePhysicalDamageAndDrawBoundaries(t *testing.T) {
 	}
 }
 
+// Lightning of a staff reaches a Building 10 or 11 ticks behind its release, as
+// it reaches a unit, and a save in between keeps it (MAGIC-531).
+func TestLightningOfAStaffHitsABuildingAfterItsWait(t *testing.T) {
+	a := structureCombatActor()
+	a.WeaponSpell, a.AttackRelax = 13, 60
+	w := structureCombatWorld(t, 0, a, structureCombatTarget())
+	w.spells = []SpellRule{{ID: 13, TargetsUnit: true, Damaging: true, DamageMin: 40, DamageMax: 41, MaxRange: 5, Delivery: 2, EffectSpeed: 200}}
+	stepRead(w, []Command{AttackStructure(0, 0)})
+	for n := 0; n < 100 && w.PendingSpellDeliveries() == 0; n++ {
+		Step(w, nil)
+	}
+	if w.PendingSpellDeliveries() != 1 || w.structures[0].Field42 != 100 {
+		t.Fatalf("release: %d waiting, HP=%d", w.PendingSpellDeliveries(), w.structures[0].Field42)
+	}
+	form, err := w.MarshalBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back World
+	if err := back.UnmarshalBinary(form); err != nil {
+		t.Fatal(err)
+	}
+	for name, v := range map[string]*World{"live": w, "loaded": &back} {
+		waited := 0
+		for ; waited < 40 && v.structures[0].Field42 == 100; waited++ {
+			Step(v, nil)
+		}
+		if v.structures[0].Field42 != 64 || waited != 10 && waited != 11 {
+			t.Fatalf("%s: HP=%d after %d ticks, want 64 after 10 or 11", name, v.structures[0].Field42, waited)
+		}
+	}
+}
+
 // The recovery follows the blow that fells a Building as it follows any other
 // (HERO-198, R2-ENGINE-1262), through the World's byte form too, and the
 // attack ends with it.

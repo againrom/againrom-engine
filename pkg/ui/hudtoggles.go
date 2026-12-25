@@ -44,7 +44,8 @@ func (v *Viewer) hudShown(p hudPanel) bool { return !v.hudHidden[p] }
 // set whatever is selected, and the box it enables appears the moment
 // something worth drawing is.
 //
-// It writes no selection or order. Pack and Book can change camera ViewH; the
+// It gives no order. Pack and Book first finish a selection rectangle being
+// drawn, at the pointer's last place (MENU-542). They change camera ViewH; the
 // clamp then moves X/Y only when a newly enlarged surface would cross the map
 // edge. Away from an edge the world origin is untouched and closing a panel
 // simply reveals more terrain below.
@@ -58,11 +59,15 @@ func (v *Viewer) toggleHudPanel(p hudPanel) {
 	if p < 0 || p >= hudPanelCount {
 		return
 	}
+	bottom := p == hudPanelPack || p == hudPanelBook
+	if bottom && v.held && v.boxing && v.marqueeBeyond(v.dragX, v.dragY) {
+		v.finishMarquee(v.dragX, v.dragY)
+	}
 	v.hudHidden[p] = !v.hudHidden[p]
 	v.syncMapViewport()
 	// The original plays ibook after each child-2/3 add or remove. Pack and
 	// book are those two children; doll and worn are not (VIDEO-SFX-016).
-	if p == hudPanelPack || p == hudPanelBook {
+	if bottom {
 		v.PlayUISound(UISoundBookToggle)
 	}
 }

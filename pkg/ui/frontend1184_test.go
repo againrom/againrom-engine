@@ -221,7 +221,7 @@ func TestChargenPresetsAndSparkles1184(t *testing.T) {
 	c.advancePresentation(start, true)
 	first := ComposeChargenFrame(c)
 	shown := ComposeChargenFrame(c)
-	c.advancePresentation(start.Add(63*time.Millisecond), true)
+	c.advancePresentation(start.Add(64*time.Millisecond), true)
 	hidden := ComposeChargenFrame(c)
 	if bytes.Equal(hidden.Pix, shown.Pix) || !bytes.Equal(first.Pix, shown.Pix) {
 		t.Fatal("sparkle never composed")

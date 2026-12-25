@@ -155,7 +155,7 @@ func shopItemSpeech(item ShopItem, names shopSpeechRules, draw func(int) int) st
 			return fmt.Sprintf("speech/%s/effects/%02d.wav", names.dir, effect.Kind)
 		}
 		if effect.Kind == names.bookTag {
-			spell = int(effect.Operand)
+			spell = int(uint8(effect.Operand)) // the high word is a duration
 		}
 	}
 	if spell != 0 {

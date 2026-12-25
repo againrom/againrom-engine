@@ -34,11 +34,22 @@ func (w *World) resolveDamageAttribution(ci, ti int, damageKind int8) {
 // blowKind is the damage kind a blow hands the resolver: the attacker's live
 // element kind, 1..5 for a Fire..Astral triple and 0 with none, so a mage's
 // blow kill trains the School of that Spells row (MAGIC-639, R2-ENGINE-3567).
-func blowKind(a Entity) int8 {
-	if d := a.SecondaryDamage; d.Base != 0 || d.Spread != 0 {
+// A worn element of 0-0 damage counts too; the worn things name it.
+func (w *World) blowKind(ai int) int8 {
+	if d := w.entities[ai].SecondaryDamage; d != (SecondaryDamage{}) {
 		return int8(d.Selector) + 1
 	}
-	return 0
+	kind := int8(0)
+	if ai < len(w.equipment) {
+		for _, worn := range w.equipment[ai] {
+			for _, e := range worn.Effects {
+				if e.Kind >= 44 && e.Kind <= 48 {
+					kind = int8(e.Kind - 43)
+				}
+			}
+		}
+	}
+	return kind
 }
 
 // pointAttribution is the non-Defensive PointEffect tail. Drain Life builds no

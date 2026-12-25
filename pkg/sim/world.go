@@ -1986,6 +1986,9 @@ type World struct {
 	equipmentClass EquipmentClassRule
 	turnSteps      map[EntityID]struct{}
 	turnStepScope  bool
+	// blowMarksRead holds the attackers whose blow has asked for its Bless and
+	// Curse; a SAV loses their marks without an effect. It is not state.
+	blowMarksRead map[EntityID]struct{}
 
 	// A source session uses tick as its uint32 SubTick and keeps FullTick
 	// independently. Without this presence bit the historical native uint64

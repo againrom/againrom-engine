@@ -69,8 +69,14 @@ func (v *Viewer) FPSShown() bool { return v.fpsShown }
 func FPSLine(fps float64) string { return fmt.Sprintf("%3.1f fps", fps) }
 
 // FPSReadout samples one draw and composes its readout, including text capture.
+// Under a menu or a box the map draws no frame, so the last rate stands
+// (MENU-081, MENU-242); the time there is not counted.
 func (v *Viewer) FPSReadout(ms int64) (rate float64, pic *image.RGBA, at image.Point, shown bool) {
-	rate = v.fps.frame(ms)
+	if v.popupOpen() || v.goldModalOpen() {
+		rate, v.fps.seen = v.fps.value, false
+	} else {
+		rate = v.fps.frame(ms)
+	}
 	start := beginTextCapture(v.textSmoothingEnabled)
 	pic, at, shown = v.fpsPresent(rate)
 	endTextCapture(start, at)

@@ -273,7 +273,9 @@ func (a *App) cheatChatPicture() (*image.RGBA, image.Point) {
 			v.font.Draw(pic, caption, x, at.Y+i*height, messageInkColor(MessageWhite))
 		}
 	})
-	return pic, image.Pt(messageOriginX, max(messageOriginY, v.cam.ViewH-pic.Bounds().Dy()-messageOriginY))
+	// On the map view's left edge and bottom, above an open band (MENU-241,
+	// R2-ENGINE-6050).
+	return pic, image.Pt(0, max(0, v.cam.ViewH-pic.Bounds().Dy()))
 }
 
 // chatRows breaks a chat line, in the install's bytes, into the rows it shows

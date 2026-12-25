@@ -245,7 +245,7 @@ func (mw *mapWorld) wallFireLightStamps(out []ui.LightStamp) []ui.LightStamp {
 		if !light.Stamped {
 			continue
 		}
-		for _, c := range effect.Cells {
+		for _, c := range effect.ShownCells() {
 			cell := image.Pt(int(c[0]), int(c[1]))
 			out = pointLightStamps(out, cell, light.StampRadius, wallFireLightLevel(mw.scene, cell))
 		}

@@ -646,6 +646,8 @@ type Viewer struct {
 	// that.
 	pressX, pressY int
 	boxing         bool
+	// boxSpent marks a rectangle already finished while its button stays down.
+	boxSpent bool
 	// pressView is the map view's size at a press on the map, zero when the
 	// press no longer confines the pointer (heldMapView).
 	pressView image.Point
@@ -3167,7 +3169,7 @@ func (v *Viewer) dragIntent(in Input) (dx, dy float64) {
 		// no pan at all, and Shift is the selection routine's own toggle modifier
 		// (`AI-SELECT-122`), not a second gesture. The camera is the RIGHT
 		// button's (`AI-INPUT-127`).
-		v.boxing = v.commandMode
+		v.boxing, v.boxSpent = v.commandMode, false
 		v.dragMoved = 0
 		v.dragWinPath.begin(v.winCursorX, v.winCursorY)
 		return 0, 0

@@ -192,8 +192,8 @@ type GeneratorNameField struct {
 	Cite []string `json:"cite"`
 }
 
-// GeneratorSparkle is the pre-create sparkle sprite. It steps one frame per
-// StepMS of shown time, frame 0 hidden, then waits GapMS plus a draw divided
+// GeneratorSparkle is the pre-create sparkle sprite. A paint steps one frame when
+// over StepMS passed, frame 0 hidden, then it waits GapMS plus a draw divided
 // by GapDrawDivisor milliseconds. Each run is placed at a random point of a
 // random control named in Within: the picture's corner with Corner, else its
 // middle.

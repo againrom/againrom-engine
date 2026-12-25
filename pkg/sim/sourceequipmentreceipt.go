@@ -164,7 +164,7 @@ func CloneSplitItemValue(item ItemInstance, rules []SpellRule) ItemInstance {
 		out.SourceEquipment.Spell = SourceItemSpell{Present: true, ID: spell.ID}
 		for _, rule := range rules {
 			if rule.ID == uint16(spell.ID) {
-				out.SourceEquipment.Spell = sourceSpellFromRule(rule)
+				out.SourceEquipment.Spell = SourceSpellOf(rule)
 				break
 			}
 		}

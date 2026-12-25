@@ -407,6 +407,14 @@ func projectSavedActorEffects(state *SnapshotSAVDocument, world *sim.World) erro
 		}
 		savedObjectSetValue(actor, "U144", mask|uint32(1)<<row.Spell)
 	}
+	for id, index := range actors {
+		if stale := world.StaleBlowMarks(id); stale != 0 && index != 0 && int(index) <= len(next.Document.Objects) {
+			actor := &next.Document.Objects[index-1]
+			if mask, err := savedStructureValue(actor, "U144"); err == nil && mask&stale != 0 {
+				savedObjectSetValue(actor, "U144", mask&^stale)
+			}
+		}
+	}
 	if len(retired) > 0 || created {
 		doc, permutation, err := sav.RetireDocumentData(*next.Document, retired)
 		if err != nil {

@@ -24,6 +24,8 @@ type spellDelivery struct {
 	Current          *AreaSaveState `json:",omitempty"`
 	TransportStopped bool           `json:",omitempty"`
 	ChildStopped     bool           `json:",omitempty"`
+	// TargetKind says whose ID Target is, a unit's or a building's.
+	TargetKind AttackTargetKind `json:",omitempty"`
 	// aim names the actor aimed at; it sets the countdown and is not kept.
 	aim areaAim
 	// fresh marks a delivery an order of this step made: the order acts with
@@ -52,15 +54,21 @@ func (w *World) spellDeliveryRemaining(d spellDelivery) uint16 {
 	if spellArmOf(d.Rule.arm()).form != formFlight {
 		return fixedDeliveryTicks
 	}
-	if d.Rule.EffectSpeed <= 0 {
-		return 0
-	}
 	fx, fy := d.FromX*256+128, d.FromY*256+128
 	if i := indexOfEntity(w.entities, d.Caster); d.HasCaster && i >= 0 {
 		fx, fy = w.savedProjectileTargetPoint(w.entities[i])
 	}
-	tx, ty := d.X*256+128, d.Y*256+128
-	if i := indexOfEntity(w.entities, d.aim.Target); d.aim.Has && i >= 0 {
+	return w.spellFlightTicks(d.Rule, fx, fy, d.X, d.Y, d.aim)
+}
+
+// spellFlightTicks is the flight of rule from a point to aim's actor, else to
+// the cell (x, y).
+func (w *World) spellFlightTicks(rule SpellRule, fx, fy, x, y int32, aim areaAim) uint16 {
+	if rule.EffectSpeed <= 0 {
+		return 0
+	}
+	tx, ty := x*256+128, y*256+128
+	if i := indexOfEntity(w.entities, aim.Target); aim.Has && i >= 0 {
 		tx, ty = w.savedProjectileTargetPoint(w.entities[i])
 		if side := footprintSide(w.entities[i].TokenSize); side > 1 {
 			// A footprint wider than one cell aims at its centre less one
@@ -70,7 +78,7 @@ func (w *World) spellDeliveryRemaining(d spellDelivery) uint16 {
 		}
 	}
 	dx, dy := int64(tx)-int64(fx), int64(ty)-int64(fy)
-	return uint16(min(isqrt64(dx*dx+dy*dy)/int64(d.Rule.EffectSpeed), 0xffff))
+	return uint16(min(isqrt64(dx*dx+dy*dy)/int64(rule.EffectSpeed), 0xffff))
 }
 
 // Speed 0 flight does not fire: the original divides by it (R2-ENGINE-1567/1568).
@@ -90,12 +98,20 @@ func (w *World) queueSpellDelivery(d spellDelivery) {
 	d.Rule.bookInstance, d.Rule.itemCast = false, false
 	d.Rule.Delivery = 1 // the child is already delivered when consumed
 	if d.Payload == nil && !spellDamageExceedsPayload(w.spellRow(), w.rules, d.Rule, d.Power) {
-		payload := w.writeSavedPayload(deliveryPayloadSource(d.Rule, d.Power, indexOfEntity(w.entities, d.Target)))
+		payload := w.writeSavedPayload(deliveryPayloadSource(d.Rule, d.Power, w.deliveryUnit(d)))
 		d.Payload = &payload
 	}
 	w.prepareEffectAppend()
 	w.deliveries = append(w.deliveries, d)
 	w.noteEffectAppend(WorldEffectRef{Kind: EffectNativeDelivery, Index: uint32(len(w.deliveries) - 1)})
+}
+
+// deliveryUnit is the index of the unit d falls on, below zero for none.
+func (w *World) deliveryUnit(d spellDelivery) int {
+	if d.TargetKind != AttackTargetUnit {
+		return -1
+	}
+	return indexOfEntity(w.entities, d.Target)
 }
 
 func (w *World) queuePointDelivery(ci, ti int, rule SpellRule, power int32) bool {
@@ -210,6 +226,18 @@ func (w *World) applySpellDelivery(d spellDelivery, obs *castObs) {
 		w.landAreaAimed(areaAim{}, d.Rule, uint16(d.Power), d.Caster, d.HasCaster, d.FromX, d.FromY, d.X, d.Y, obs, current)
 		return
 	}
+	if d.TargetKind == AttackTargetStructure {
+		if si := indexOfStructure(w.structures, StructureID(d.Target)); si >= 0 {
+			rule, power := d.Rule, d.Power
+			if d.Payload != nil && d.Payload.IsDirectDamage() {
+				applySavedDirectDamage(&rule, d.Payload)
+				power = 0
+			}
+			w.applyStructureSpell(&w.structures[si], rule, power)
+			w.endFallenStructureAttacks(si)
+		}
+		return
+	}
 	ti := indexOfEntity(w.entities, d.Target)
 	if ti < 0 {
 		return
@@ -319,7 +347,7 @@ func (w *World) observeAdmissionFans(obs *castObs) {
 		if !d.FanHead || d.BirthTick != w.tick {
 			continue
 		}
-		ci, ti := indexOfEntity(w.entities, d.Caster), indexOfEntity(w.entities, d.Target)
+		ci, ti := indexOfEntity(w.entities, d.Caster), w.deliveryUnit(d)
 		if ci < 0 || ti < 0 {
 			continue
 		}

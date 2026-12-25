@@ -75,8 +75,8 @@ var itemStarAlpha = [...]uint8{63, 127, 191, 255, 191, 127, 63}
 // startup only centres already introduced are present; afterwards seven age
 // buckets remain. The only clip is dst.Bounds: the shop passes its full frame,
 // matching ITEM-STARCOMP-100's renderer-global half-open clip, and no caller
-// adds a per-cell clip. The authored mission bar's narrower intermediate target
-// is the disclosed DIV-498 debt.
+// adds a per-cell clip. The mission pack's layer spans the frame's width, and a
+// trail stays within its height.
 func drawItemStarTrail(dst *image.RGBA, origin image.Point, phase uint32, field *itemStarField) {
 	if dst == nil || field == nil {
 		return

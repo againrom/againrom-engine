@@ -189,6 +189,7 @@ func (w *World) spellDeliveryFault() error {
 		// signed actor domain. Table validation must not narrow either source.
 		if d.Rule.Delivery != 1 || d.Rule.bookInstance || d.Rule.itemCast || d.Rule.ID == 0 ||
 			d.Rule.DamageMin < 0 || d.Rule.DamageMax < 0 ||
+			d.TargetKind > AttackTargetStructure || d.TargetKind == AttackTargetStructure && d.AtCell ||
 			!d.HasCaster && d.Caster != 0 || d.AtCell != d.Rule.Area ||
 			d.BirthTick > w.tick || d.FanHead && (!d.HasCaster || !spellArmOf(d.Rule.arm()).prismatic || d.AtCell) {
 			return fmt.Errorf("sim: invalid prepared spell delivery")

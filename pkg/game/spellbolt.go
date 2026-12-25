@@ -414,8 +414,8 @@ func (mw *mapWorld) burningSceneryDraws() []ui.SpellBolt {
 // did not spread.
 //
 // FOUR SPELLS HAVE OVERLAY ART AND SIX REACH THE CLOUD MODE
-// (`MAGIC-OVERLAYART-051`, data.OverlayPicture). The other two paint their
-// cells, damage through them and draw nothing.
+// (`MAGIC-OVERLAYART-051`, data.OverlayPicture). Light and Darkness have no
+// sprite; they change sight and light (MAGIC-LIGHTDARK-044).
 //
 // THE PHASE IS NOT THE RECORD'S AGE. What a cloud puts on the client carries no
 // object, no counter and no phase per cell (`MAGIC-OVERLAY-050`), so a cell
@@ -465,7 +465,7 @@ func (mw *mapWorld) areaEffectDraws(effects []sim.CellEffect, ents []sim.Entity)
 				owner = caster.Owner
 			}
 		}
-		for _, c := range e.Cells {
+		for _, c := range e.ShownCells() {
 			at := image.Pt(int(c[0]), int(c[1]))
 			i, seen := indices[at]
 			if !seen {

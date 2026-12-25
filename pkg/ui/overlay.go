@@ -1421,5 +1421,5 @@ func (v *Viewer) marqueeScreenRects() []screenRect {
 // drag shows an outline and its release is still a click. A gesture the open
 // inventory window took is no marquee.
 func (v *Viewer) marqueeLive() bool {
-	return v.dragging && v.boxing && !v.invGrab && v.dragX != v.pressX && v.dragY != v.pressY
+	return v.dragging && v.boxing && !v.boxSpent && !v.invGrab && v.dragX != v.pressX && v.dragY != v.pressY
 }

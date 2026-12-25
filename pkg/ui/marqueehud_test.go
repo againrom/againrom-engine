@@ -95,6 +95,46 @@ func marqueeWindowPoint(t *testing.T, v *Viewer, p image.Point) (int, int) {
 	return 0, 0
 }
 
+// The pack or the book opened during a rectangle ends it at the pointer's last
+// place; the rest of the drag selects nothing (MENU-542).
+func TestPackOrBookOpenedDuringAMarqueeEndsIt(t *testing.T) {
+	for _, book := range []bool{false, true} {
+		a, v := inspectionFixture(t, image.Pt(1024, 768))
+		v.SetLocalOwner(1)
+		v.SetEntities([]MapEntity{
+			{ID: 1, Owner: 1, Life: LifeAlive, Cell: image.Pt(4, 4)},
+			{ID: 2, Owner: 1, Life: LifeAlive, Cell: image.Pt(6, 4)},
+		})
+		v.sel = nil
+		first, _ := v.entityPickRect(MapEntity{Cell: image.Pt(4, 4)})
+		second, _ := v.entityPickRect(MapEntity{Cell: image.Pt(6, 4)})
+		x, y := int(second.X)-4, int(first.Y+first.H)+4
+		step := func(in appInput, x, y int) {
+			t.Helper()
+			in.CursorX, in.CursorY = x, y
+			in.Viewer.CursorX, in.Viewer.CursorY = x, y
+			if a.step(in, a.headlessAt()) {
+				t.Fatal("exit")
+			}
+		}
+		held := Input{PrimaryDown: true}
+		step(appInput{PrimaryPressed: true, Viewer: held}, 90, 90)
+		step(appInput{Viewer: held}, x, y)
+		if !v.marqueeLive() {
+			t.Fatal("no rectangle before the key")
+		}
+		step(appInput{Viewer: held, Inventory: !book, Book: book}, x, y)
+		if v.marqueeLive() {
+			t.Fatal("the rectangle outlived the key")
+		}
+		step(appInput{Viewer: held}, x+100, y)
+		step(appInput{PrimaryReleased: true}, x+100, y)
+		if got := a.HeadlessSelection(); !reflect.DeepEqual(got, []uint32{1}) {
+			t.Fatalf("book %v: selected %v, want the first unit alone", book, got)
+		}
+	}
+}
+
 func TestMapMarqueeFastReleaseAndShiftAcrossActiveCommand(t *testing.T) {
 	for _, heldFrame := range []bool{false, true} {
 		a, v := inspectionFixture(t, image.Pt(1024, 768))

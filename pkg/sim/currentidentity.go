@@ -156,7 +156,7 @@ func (w *World) actorIdentityFields(ref func(*EntityID)) {
 	for i := range w.deliveries {
 		d := &w.deliveries[i]
 		optional(&d.Caster, d.HasCaster)
-		optional(&d.Target, !d.AtCell)
+		optional(&d.Target, !d.AtCell && d.TargetKind == AttackTargetUnit)
 	}
 	for i := range w.effects {
 		e := &w.effects[i]

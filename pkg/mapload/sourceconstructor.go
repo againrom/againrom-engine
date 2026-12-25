@@ -107,13 +107,7 @@ func EquippedWeaponSpell(item sim.ItemInstance, t *Table) sim.SourceItemSpell {
 	if int(id) > len(rules) || rules[id-1].ID != id {
 		return sim.SourceItemSpell{}
 	}
-	rule := rules[id-1]
-	mana := max(int32(0), min(rule.ManaCost, int32(0xffff)))
-	spell := sim.SourceItemSpell{Present: true, ID: uint8(id), Range: rule.MaxRange, ManaCost: uint16(mana)}
-	if rule.Defensive {
-		spell.Defensive = 1
-	}
-	return spell
+	return sim.SourceSpellOf(rules[id-1])
 }
 
 // DeclareSourceConstructors adds integer constructor operands to the world's

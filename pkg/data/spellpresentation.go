@@ -38,7 +38,11 @@ type SpellPresentation struct {
 	// StoneCurseFromZero Stone Curse's least one is 0 there (R2-ENGINE-5821).
 	BookDurationSep    string
 	StoneCurseFromZero bool
-	effects            []EffectPresentation
+	// StoneMirrorsAll folds the facing of a petrified unit onto nine frames
+	// whatever its class stores (MAGIC-STONEDRAW-084); the second game folds
+	// none of a class with sixteen (R2-ENGINE-784).
+	StoneMirrorsAll bool
+	effects         []EffectPresentation
 }
 
 // CountsFigures reports a class whose spells the popup's figures count. A mod's
@@ -257,7 +261,7 @@ var burstLightSteps = []LightStep{{1, 16}, {2, 8}, {3, 0}, {3, 0}, {3, 8}, {3, 1
 var firstSpellPresentation = SpellPresentation{
 	Game: rules.SpellGameFirst, LastSoundRow: len(rules.SpellProfile(rules.SpellGameFirst)),
 	NamedRows: len(rules.SpellProfile(rules.SpellGameFirst)), BookRows: rules.SpellBookRows(rules.SpellGameFirst), DrainLifeAliasRow: 11,
-	BookFigureClasses: []int32{23, 24}, LastInstallClass: 80, BookDurationSep: "-",
+	BookFigureClasses: []int32{23, 24}, LastInstallClass: 80, BookDurationSep: "-", StoneMirrorsAll: true,
 	effects: []EffectPresentation{
 		{ID: 10, LifeDivisor: 200, HasTrail: true, Trail: 0, LightKind: LightPoint, Light: LightStep{0, 16}},
 		{ID: 12, LifeDivisor: 384, HasTrail: true, Trail: 1, LightKind: LightPoint, Light: LightStep{1, 16}},

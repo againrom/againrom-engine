@@ -71,7 +71,7 @@ func (h worldWornHolder) BuildWeaponSpell(_ int, item *ItemInstance) bool {
 	if source.Class != SourceWeapon {
 		return false
 	}
-	source.Spell = sourceSpellFromRule(rule)
+	source.Spell = SourceSpellOf(rule)
 	if item.ObjectID == 0 {
 		item.SourceEquipment = source
 		return true

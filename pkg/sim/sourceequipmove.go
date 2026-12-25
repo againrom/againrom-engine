@@ -251,7 +251,7 @@ func (w *World) sourcePrepareWeaponTraced(item *ItemInstance, trace *sourceEquip
 		if !ok {
 			return false
 		}
-		if !w.replaceObjectSpell(item, sourceSpellFromRule(rule)) {
+		if !w.replaceObjectSpell(item, SourceSpellOf(rule)) {
 			return false
 		}
 		return w.sourceTraceSpell(trace, ticket, item.SourceEquipment.Spell)

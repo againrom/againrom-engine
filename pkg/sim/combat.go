@@ -888,7 +888,7 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 	}
 	if !w.reachesUnit(t) {
 		w.flipOnResolvedBlow(ai, ti)
-		w.resolveDamageAttribution(ai, ti, blowKind(*a))
+		w.resolveDamageAttribution(ai, ti, w.blowKind(ai))
 		w.reportPhysicalBlow(*t, ti)
 		return
 	}
@@ -906,7 +906,7 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 	if !primaryAdmitted && !secondPresent {
 		// A miss reaches the attacker store like any swing (AI-641).
 		w.flipOnResolvedBlow(ai, ti)
-		w.resolveDamageAttribution(ai, ti, blowKind(*a))
+		w.resolveDamageAttribution(ai, ti, w.blowKind(ai))
 		w.reportPhysicalBlow(*t, ti)
 		w.weaponRiderApply(ai, ti, blowMissed, obs)
 		return
@@ -956,7 +956,7 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 		}
 	}
 	if dmg <= 0 {
-		w.resolveDamageAttribution(ai, ti, blowKind(*a))
+		w.resolveDamageAttribution(ai, ti, w.blowKind(ai))
 		w.reportPhysicalBlow(*t, ti)
 		w.weaponRiderApply(ai, ti, blowStopped, obs)
 		return
@@ -969,7 +969,7 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 	// The physical resolver writes attribution before an item rider can replace
 	// it. Fighter sources store zero; the point/area spell envelope then stores
 	// its actual id when that rider applies.
-	w.resolveDamageAttribution(ai, ti, blowKind(*a))
+	w.resolveDamageAttribution(ai, ti, w.blowKind(ai))
 	landing := blowWounded
 	if !w.entities[ti].Living() {
 		landing = blowOnBody
@@ -1080,6 +1080,10 @@ func (w *World) blessCurseDraws(a Entity) (blessed, cursed bool) {
 	if a.Owner == 0 {
 		return false, false
 	}
+	if w.blowMarksRead == nil {
+		w.blowMarksRead = map[EntityID]struct{}{}
+	}
+	w.blowMarksRead[a.ID] = struct{}{}
 	if chance, ok := w.attachedMagnitude(a.ID, w.blessingSpell()); ok {
 		blessed = w.uniform(100) < chance
 	}

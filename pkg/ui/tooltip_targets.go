@@ -147,10 +147,15 @@ func panelTooltipSlot(field PanelField, s PanelSubject) int {
 }
 
 // protectionRowField is the field under column x of a card row that shows a
-// protection, by the original's columns: the left one, once disclosed, wins
-// where the two overlap (MENU-593). row is false for any other row.
+// protection or their heading, by the original's columns: a left cell, once
+// disclosed, wins where the two overlap, the left heading does not (MENU-593,
+// R2-ENGINE-6056). row is false for any other row.
 func protectionRowField(l PanelLayout, it panelItem, x int) (field PanelField, hit, row bool) {
-	if !l.CompactCard || l.Background == nil || !it.right || it.rightField < PanelFieldProtFire || it.rightField > PanelFieldProtAstral {
+	card := l.CompactCard && l.Background != nil && it.right
+	if card && it.rightField == PanelFieldResistHeading && x >= cardRightLabelPen {
+		return it.rightField, x < cardRightHintEnd, true
+	}
+	if !card || it.rightField < PanelFieldProtFire || it.rightField > PanelFieldProtAstral {
 		return 0, false, false
 	}
 	if (it.label != "" || it.value != "") && x < cardLeftHintEnd {

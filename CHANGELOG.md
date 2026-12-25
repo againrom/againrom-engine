@@ -299,6 +299,13 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] With a spell chosen in the open book, Alt over a building your hero can enter shows the town pointer, and a click sends him in. Before, he only walked up to it.
 - [BASE] While you draw a selection box, the attack pointer gives way to the ordinary arrow, and a spell chosen in the book keeps its own pointer. Before, it was the other way round.
 - [BASE] A save made during a retreat, a pursuit, a walk ordered during a cast or an escort holds the orders as the original writes them.
+- [BASE] Lightning and other flying spells of a staff now harm a building when they reach it, about half a second after the cast. Before, it lost its health at the moment of the cast.
+- [BASE] A Prismatic Spray scroll picks its victims when the cast begins, like the spell from the book. Before, a scroll read at once chose them one step later, and an enemy could walk out of the spray.
+- [BASE] Opening the pack or the spell book while you draw a selection box now ends the box where the pointer stood. Before, the box went on and took units you had not reached.
+- [BASE] The line you type in the chat stands at the left edge and the bottom of the map, above an open pack or spell book. Before, a gap was left around it.
+- [BASE] The frame rate no longer changes while a menu or a box stands over the map.
+- [BASE] The hint of the Resistance heading on the statistics card shows over the whole width of its column. Before, only over the word itself.
+- [BASE] The spark on the page where you choose a hero falls on its places as in the original and no longer skips pictures on a slow computer.
 
 ### For map makers and modders
 
@@ -407,6 +414,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] In `npc.reg`, a speaker with `Start` among his flags takes the face of his sex and trade even when he has a `Face` of his own, and `PortraitY1` alone decides whether his portrait has its own window. Both are as in the original.
 - [ROM1] A line of `update.lst` longer than 255 bytes is read in pieces of 255, as in the original.
 - [BASE] A map file whose header names another header length than 20 opens, as in the original. Before, it was refused.
+- [BASE] A Wall of Fire of radius 1 shows and lights only the cells of its square, as in the original. It still burns on all its cells.
+- [BASE] A mage whose blow kills with a thing of elemental damage 0-0 now gets the experience of its element. Before, the kill gave him none.
+- [ROM1] A petrified unit of a class with sixteen standing pictures now shows the original's picture for the side it stands on. Before, it showed another one.
+- [BASE] A flying spell cast by a script takes the time its speed in the spell table gives, also in what you see. Before, a changed speed moved the harm alone.
+- [BASE] When you put a thing that teaches a spell for a time on the merchant's table, he now names the spell. Before, he was silent.
 
 ### For developers
 

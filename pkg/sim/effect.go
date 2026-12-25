@@ -47,6 +47,20 @@ func (w *World) setNativeAttachedEffectMask(target EntityID, spell uint16, prese
 	}
 }
 
+// StaleBlowMarks are the Bless and Curse bits a blow of id has cleared, having
+// found no such effect behind them (MAGIC-ATTACH-016).
+func (w *World) StaleBlowMarks(id EntityID) uint32 {
+	mask := uint32(0)
+	if _, read := w.blowMarksRead[id]; read {
+		for _, spell := range []uint16{w.blessingSpell(), w.cursingSpell()} {
+			if spell != 0 && spell < 32 && !w.hasAttachedSpell(id, spell) {
+				mask |= 1 << spell
+			}
+		}
+	}
+	return mask
+}
+
 // setAttachedEffectDuration compares the zero-extended effect byte with the
 // full parameter (TRIG-EFFECTTIME-034, TRIG-EFFECTDOMAIN-142). Every match is
 // written; a missing match creates nothing.

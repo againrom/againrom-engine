@@ -5101,7 +5101,7 @@ func wallFireAmbientCells(effects []sim.CellEffect) []image.Point {
 		if !sim.AreaArmAmbient(effect.Spell) {
 			continue
 		}
-		for _, cell := range effect.Cells {
+		for _, cell := range effect.ShownCells() {
 			out = append(out, image.Pt(int(cell[0]), int(cell[1])))
 		}
 	}
@@ -5182,7 +5182,7 @@ func spellLightingCells(effects []sim.CellEffect, bounds sim.Bounds, lightOf fun
 		if terrainBrightness == 0 && spriteBrightness == 0 {
 			continue
 		}
-		for _, cell := range effect.Cells {
+		for _, cell := range effect.ShownCells() {
 			put(image.Pt(int(cell[0]), int(cell[1])), terrainBrightness, spriteBrightness)
 		}
 	}
@@ -5675,7 +5675,11 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 			if draw.Art != nil {
 				frames := draw.Art.TierFrames(mw.tiers[e.ID])
 				if len(frames) > 0 {
-					frame, mirror := terrain.SelectStandingFrame(draw.Art.Anim, len(frames), drawnFacing(*e))
+					anim := draw.Art.Anim
+					if mw.spells().StoneMirrorsAll {
+						anim.S = 9
+					}
+					frame, mirror := terrain.SelectStandingFrame(anim, len(frames), drawnFacing(*e))
 					draw.Frame, draw.Mirror = frames[frame], mirror
 				}
 			}

@@ -73,6 +73,7 @@ var nstPinned = []struct {
 		{"equipmentClass", "sim.EquipmentClassRule"},
 		{"turnSteps", "map[sim.EntityID]struct {}"},
 		{"turnStepScope", "bool"},
+		{"blowMarksRead", "map[sim.EntityID]struct {}"},
 		{"hasSessionClock", "bool"},
 		{"fullTick", "uint32"},
 		{"rng", "sim.rng"},

@@ -28,7 +28,7 @@ func (w *World) NativeSpellDeliverySaveStates() []SpellDeliverySaveState {
 		if a.Mode == areaModeCloud {
 			a.Remaining = spellDurationOf(w.spellRow(), w.rules, d.Rule, d.Power, durationArea) - 1
 		}
-		a.Payload = w.writeSavedPayload(deliveryPayloadSource(d.Rule, d.Power, indexOfEntity(w.entities, d.Target)))
+		a.Payload = w.writeSavedPayload(deliveryPayloadSource(d.Rule, d.Power, w.deliveryUnit(d)))
 		if d.Payload != nil {
 			a.Payload = *d.Payload
 		}
@@ -54,7 +54,12 @@ func (w *World) NativeSpellDeliverySaveStates() []SpellDeliverySaveState {
 			p.Special = &CurrentDeliveryOperands{Damaging: d.Rule.Damaging, DamageMin: d.Rule.DamageMin, DamageMax: d.Rule.DamageMax, Kind: d.Rule.EffectKind,
 				Mode: d.Rule.EffectMode, Magnitude: d.Rule.EffectMagnitude, Duration: d.Rule.EffectDuration, SpellDuration: d.Rule.SpellDuration}
 		}
-		out = append(out, SpellDeliverySaveState{Remaining: d.Remaining, Released: d.Released, Attribution: d.AtCell || !d.Rule.Defensive, Target: d.Target, HasTarget: !d.AtCell, Caster: d.Caster, HasCaster: d.HasCaster, FromX: d.FromX, FromY: d.FromY, Area: a, AtCell: d.AtCell, Policy: p, TransportStopped: d.TransportStopped, ChildStopped: d.ChildStopped})
+		target, atUnit := d.Target, !d.AtCell
+		if d.TargetKind == AttackTargetStructure {
+			p.Structure = &target
+			target, atUnit = 0, false
+		}
+		out = append(out, SpellDeliverySaveState{Remaining: d.Remaining, Released: d.Released, Attribution: d.AtCell || !d.Rule.Defensive, Target: target, HasTarget: atUnit, Caster: d.Caster, HasCaster: d.HasCaster, FromX: d.FromX, FromY: d.FromY, Area: a, AtCell: d.AtCell, Policy: p, TransportStopped: d.TransportStopped, ChildStopped: d.ChildStopped})
 	}
 	return out
 }

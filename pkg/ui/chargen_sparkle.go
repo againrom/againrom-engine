@@ -3,14 +3,17 @@ package ui
 import (
 	"image"
 	"time"
+
+	"againrom/pkg/random"
 )
 
-// sparkleRun is the current run: its step clock, length and place.
+// sparkleRun is the current run: its frame, 0 while hidden, the time of the last
+// step, the pause behind it and its place.
 type sparkleRun struct {
-	placed, first bool
-	start         time.Duration
-	length        time.Duration
-	at            image.Point
+	placed       bool
+	frame        int
+	stamp, pause time.Duration
+	at           image.Point
 }
 
 func (c *Chargen) advancePresentation(now time.Time, active bool) {
@@ -38,50 +41,48 @@ func (c *Chargen) sparkleDraw() int {
 	return c.setup.Draws.Raw()
 }
 
-// placeSparkle begins a run: its length and its place.
-func (c *Chargen) placeSparkle(s *GeneratorSparkle, frames int) {
+// sparkleShare is a draw divided down to 0..n, as the original divides it.
+func (c *Chargen) sparkleShare(n int) int {
+	return c.sparkleDraw() / max(1, random.RandMax/max(1, n))
+}
+
+// placeSparkle begins a run: its rectangle, its place, then the pause behind it.
+func (c *Chargen) placeSparkle(s *GeneratorSparkle) {
 	run := &c.spark
-	// Frames 2 and up last a step each; the gap is the hidden frame 0.
-	run.length = time.Duration(frames-2)*ms(s.StepMS) + ms(s.GapMS)
-	if s.GapDrawDivisor > 0 {
-		run.length += ms(c.sparkleDraw() / s.GapDrawDivisor)
-	}
-	id, _ := generatorControlNamed(s.Within[c.sparkleDraw()%len(s.Within)])
+	// The original's highest draws read past its list.
+	id, _ := generatorControlNamed(s.Within[min(c.sparkleShare(len(s.Within)), len(s.Within)-1)])
 	r := preControlRect(c, id)
 	run.at = r.Min
 	if !r.Empty() {
-		run.at = run.at.Add(image.Pt(c.sparkleDraw()%r.Dx(), c.sparkleDraw()%r.Dy()))
+		run.at.X += c.sparkleShare(r.Dx())
+		run.at.Y += c.sparkleShare(r.Dy())
 	}
-	run.placed, run.first = true, true
+	run.pause = ms(s.GapMS)
+	if s.GapDrawDivisor > 0 {
+		run.pause += ms(c.sparkleDraw() / s.GapDrawDivisor)
+	}
+	// The clock is not set here, so the next paint steps at once.
+	run.placed, run.frame, run.stamp = true, 1, c.sparkElapsed-ms(s.StepMS)-1
 }
 
-// paintSparkle draws frame 1 for one paint, then steps (MENU-365).
+// paintSparkle draws frame 1 for one paint, then steps at most one frame a
+// paint (MENU-365).
 func (c *Chargen) paintSparkle(dst *image.RGBA) {
 	l, p := c.layout(), c.art()
 	if l == nil || p == nil || l.PreCreate.Sparkle == nil || len(p.Sparkles) < 2 {
 		return
 	}
-	s, frames := l.PreCreate.Sparkle, p.Sparkles
-	if !c.spark.placed {
-		c.spark = sparkleRun{}
-		c.placeSparkle(s, len(frames))
+	s, frames, run := l.PreCreate.Sparkle, p.Sparkles, &c.spark
+	switch waited := c.sparkElapsed - run.stamp; {
+	case !run.placed || run.frame == 0 && waited > run.pause:
+		c.placeSparkle(s)
+	case run.frame != 0 && waited > ms(s.StepMS):
+		run.frame, run.stamp = (run.frame+1)%len(frames), c.sparkElapsed
 	}
-	if !c.spark.first && c.spark.start >= 0 && c.sparkElapsed >= c.spark.start+c.spark.length {
-		c.placeSparkle(s, len(frames))
-	}
-	frame := 1
-	if c.spark.first {
-		c.spark.first, c.spark.start = false, -1
-	} else {
-		if c.spark.start < 0 {
-			c.spark.start = c.sparkElapsed
-		}
-		frame = 2 + int((c.sparkElapsed-c.spark.start)/ms(s.StepMS))
-	}
-	if frame >= len(frames) || frames[frame] == nil {
+	if run.frame == 0 || run.frame >= len(frames) || frames[run.frame] == nil {
 		return
 	}
-	pic := frames[frame]
+	pic := frames[run.frame]
 	at := c.spark.at
 	if !s.Corner {
 		at = at.Sub(pic.Bounds().Size().Div(2))

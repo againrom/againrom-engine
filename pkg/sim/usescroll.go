@@ -548,24 +548,20 @@ func (w *World) stepScrollCasts(id EntityID, obs *castObs) (released bool) {
 			}
 			atCell := c.AtCell || indexOfEntity(w.entities, c.Target) < 0
 			w.turnToCastAim(ci, c.Target, atCell, c.X, c.Y)
+			w.admitScrollFan(ci, k, rule, power.Signed)
 			obs.holdStart(e.ID)
 			k++
 			continue
 		}
 		if e.Turning() {
+			w.admitScrollFan(ci, k, rule, power.Signed)
 			obs.holdStart(e.ID)
 			k++
 			continue
 		}
 		if c.Remaining == castWindupTicks(*e) {
 			w.startSpellAction(ci)
-			if !c.FanPrepared && spellArmOf(rule.arm()).prismatic && rule.Delivery == 2 && !c.AtCell {
-				if ti := indexOfEntity(w.entities, c.Target); ti >= 0 {
-					w.castStartHiding(e.ID, c.Target, false)
-					w.admitPrismaticFan(ci, ti, rule, power.Signed, true)
-					c.FanPrepared = true
-				}
-			}
+			w.admitScrollFan(ci, k, rule, power.Signed)
 		}
 		if c.Remaining > 0 {
 			c.Remaining--
@@ -593,6 +589,21 @@ func (w *World) stepScrollCasts(id EntityID, obs *castObs) (released bool) {
 		released = true
 	}
 	return released
+}
+
+// admitScrollFan picks the victims of a scroll's Prismatic Spray at the cast's
+// admission, before its wind-up is counted, on the tick a book cast pays
+// (paymentWaits; MAGIC-487, R2-ENGINE-2236).
+func (w *World) admitScrollFan(ci, k int, rule SpellRule, power int32) {
+	c, id := &w.scrollCasts[k], w.entities[ci].ID
+	if c.FanPrepared || !spellArmOf(rule.arm()).prismatic || rule.Delivery != 2 || c.AtCell || w.motionActive(id) || w.turnHeldNextTick(ci) {
+		return
+	}
+	if ti := indexOfEntity(w.entities, c.Target); ti >= 0 {
+		w.castStartHiding(id, c.Target, false)
+		w.admitPrismaticFan(ci, ti, rule, power, true)
+		w.scrollCasts[k].FanPrepared = true
+	}
 }
 
 func (w *World) releaseScroll(ci int, c ScrollCast, rule SpellRule, power int32, obs *castObs) {
