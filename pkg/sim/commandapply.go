@@ -33,7 +33,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			continue
 		}
 		if c.Kind == KindLeaveSession {
-			w.markLeave(c.Player)
+			w.markLeave(c.Player, c.Group)
 			continue
 		}
 		if c.Kind == KindSessionReady {

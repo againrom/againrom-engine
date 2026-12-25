@@ -127,7 +127,13 @@ func (mw *mapWorld) settleHeroFall(leaving bool) {
 	down := false
 	for _, id := range ids {
 		e, ok := mw.entity(id)
-		if !ok || e.Owner != mw.localSlot || e.Alive() {
+		if !ok || e.Alive() || e.Owner != mw.localSlot && !mw.world.PlayerDisconnected(e.Owner) {
+			continue
+		}
+		if !leaving && !e.CorpseRemoved() && !e.InLife(sim.LifeBones) {
+			mw.pending = append(mw.pending, sim.Finish(id, e.HP+sessionHeroFallHealth))
+		}
+		if e.Owner != mw.localSlot {
 			continue
 		}
 		down = true
@@ -138,10 +144,6 @@ func (mw *mapWorld) settleHeroFall(leaving bool) {
 					m.buildings.fell(mw)
 				}
 			}
-			continue
-		}
-		if !e.InLife(sim.LifeBones) {
-			mw.pending = append(mw.pending, sim.Finish(id, e.HP+sessionHeroFallHealth))
 		}
 	}
 	switch pass := mw.world.Tick()%16 == 14; {

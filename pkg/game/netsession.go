@@ -2,9 +2,14 @@ package game
 
 import (
 	"cmp"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/binary"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -61,6 +66,8 @@ type netSeat struct {
 	guest   *netGuest
 	self    SessionStart
 	entrant *SessionStart
+	fallen  map[uint64]sessionCarry // One record per guest on the map.
+	level   uint32
 	// sent is the host's running map as it goes to another player.
 	sent sentMap
 	// joined is the running map the local player enters, nil at a map's start.
@@ -313,6 +320,40 @@ type netDial struct {
 	err error
 }
 
+// netIdentity binds the two words of a guest to his file across character writes.
+// Both forms share the same stem. Another file gets new words.
+func (p *PersistenceContext) netIdentity(file sessionFile, doc []byte, id uint64) uint64 {
+	options := p.Options
+	stem := strings.TrimSuffix(file.name, filepath.Ext(file.name))
+	key := fmt.Sprintf("NetCharacter.%x", sha256.Sum256([]byte(file.row.dir+"/"+stem)))
+	sum := fmt.Sprintf("%x", sha256.Sum256(doc))
+	if id == 0 {
+		value := file.identities[key]
+		if value == "" && options.Path != "" {
+			value, _ = options.readText(key)
+		}
+		word, held, _ := strings.Cut(value, " ")
+		if known, err := strconv.ParseUint(word, 16, 64); err == nil && known != 0 && held == sum {
+			return known
+		}
+		var b [8]byte
+		for id == 0 {
+			_, _ = rand.Read(b[:])
+			id = binary.LittleEndian.Uint64(b[:])
+		}
+	}
+	value := fmt.Sprintf("%x %s", id, sum)
+	if file.identities != nil {
+		file.identities[key] = value
+	}
+	if options.Path != "" {
+		_ = options.setText(key, value)
+	}
+	return id
+}
+
+const netProtocol = "/2"
+
 // newNetGame reads the character file a network game tells the other peer.
 func (f *FrontEnd) newNetGame(file sessionFile, host bool) (*netGame, error) {
 	c, err := f.enteringCharacter(file)
@@ -328,8 +369,11 @@ func (f *FrontEnd) newNetGame(file sessionFile, host bool) (*netGame, error) {
 		return nil, err
 	}
 	opts.Values, opts.Present = values, present
-	self := SessionStart{Game: f.Base().Profile.ID, Build: f.runtime.build, Mods: f.modDigest(), Name: asciiLabel([]byte(c.result.Name), f.textSelector()), Character: c.doc,
+	self := SessionStart{Game: f.Base().Profile.ID, Build: f.runtime.build + netProtocol, Mods: f.modDigest(), Name: asciiLabel([]byte(c.result.Name), f.textSelector()), Character: c.doc,
 		Options: opts, Launch: f.runtime.launchOptions()}
+	if !host {
+		self.Identity = f.netIdentity(file, c.doc, 0)
+	}
 	return &netGame{f: f, file: file, self: self, host: host}, nil
 }
 
@@ -767,13 +811,15 @@ func (g *netGame) Close() {
 // the rules of the host's start, whatever the joined peer's own config says.
 func (g *netGame) sessionOpener(source string, rs random.Session, m *runningMap) (ui.MapOpener, error) {
 	f := g.f
-	s, err := f.newMapSession(g.file, source)
+	file := g.file
+	file.skipLevel = m != nil && m.Returning
+	s, err := f.newMapSession(file, source)
 	if err != nil {
 		return nil, err
 	}
 	n := &netSeat{
 		local: g.slot(), seats: sessionSeats(), random: rs, transport: g.t,
-		f: f, file: g.file, source: source, host: g.host, gen: g.gen, rules: g.rules, joined: m,
+		f: f, file: g.file, source: source, host: g.host, gen: g.gen, rules: g.rules, joined: m, self: g.self,
 	}
 	starts := []SessionStart{g.self}
 	if g.peer != nil {
@@ -783,14 +829,15 @@ func (g *netGame) sessionOpener(source string, rs random.Session, m *runningMap)
 		}
 	}
 	for i, st := range starts {
-		if err := n.seatPlayer(i, st); err != nil {
+		if err := n.seatPlayer(i, st, false); err != nil {
 			s.releaseLock()
 			return nil, err
 		}
 	}
 	s.rules, n.launch, n.mapTicks = starts[0].Rules, starts[0].Launch, starts[0].Rules.MapTicks
 	if g.host {
-		n.door, n.self, n.sent = g.netDoor, g.self, g.sent
+		n.door, n.sent, n.entrant = g.netDoor, g.sent, g.peer
+		n.level = f.files().multiplayerMaps.mapLevel(s.entry.Word74)
 		n.self.Gen, n.self.Running = g.gen, true
 	}
 	s.net = n
@@ -799,13 +846,29 @@ func (g *netGame) sessionOpener(source string, rs random.Session, m *runningMap)
 
 // seatPlayer gives seat i, the host's or the second, to the player of st with
 // his character's party and what he brings.
-func (n *netSeat) seatPlayer(i int, st SessionStart) error {
+func (n *netSeat) seatPlayer(i int, st SessionStart, returning bool) error {
 	c, err := n.f.decodeCharacter(n.file.row, st.Character)
 	if err != nil {
 		return err
 	}
 	if err := n.f.refuseCharacter(c); err != nil {
 		return err
+	}
+	if returning {
+		if st.Name != asciiLabel([]byte(c.result.Name), n.f.textSelector()) {
+			return fmt.Errorf("the character name differs")
+		}
+		return nil
+	}
+	if n.live != nil {
+		if err := n.f.refuseLevel(n.f.levelBounds(c), n.level); err != nil {
+			return err
+		}
+		if kept, ok := n.fallen[st.Identity]; ok {
+			n.parties[i], n.brought[i] = mapload.CloneParty(kept.party), kept.seatRecord
+			n.brought[i].asked, n.brought[i].options = c.asked, st.Options
+			return nil
+		}
 	}
 	party := n.f.storedParty(c)
 	if len(party) == 0 {

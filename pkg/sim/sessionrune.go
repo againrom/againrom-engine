@@ -85,7 +85,17 @@ func (w *World) TeamStart(player uint32) (CellPoint, bool) {
 // markReady takes player's word that he is ready; the last one's lays both
 // runes, once in a session (R2-ENGINE-5863).
 func (w *World) markReady(player uint32) {
-	if !w.hasRunes() || !w.HumanOwner(player) || w.score.Runes[0].Laid {
+	if !w.AwaitsReady() || !w.presentPlayer(player) {
+		return
+	}
+	w.score.Ready[player] = true
+	w.layReadyRunes()
+}
+
+func (w *World) layReadyRunes() {
+	if !w.AwaitsReady() || slices.ContainsFunc(w.HumanOwners(), func(p uint32) bool {
+		return w.presentPlayer(p) && !w.score.Ready[p]
+	}) {
 		return
 	}
 	for t, name := range runeNames {
@@ -96,10 +106,6 @@ func (w *World) markReady(player uint32) {
 		if _, ok := w.innMap.Rewards.Named(name); !ok {
 			return
 		}
-	}
-	w.score.Ready[player] = true
-	if slices.ContainsFunc(w.HumanOwners(), func(p uint32) bool { return !w.score.Ready[p] }) {
-		return
 	}
 	for t := range runeNames {
 		w.sendRuneHome(t)

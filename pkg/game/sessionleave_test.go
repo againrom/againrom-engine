@@ -49,7 +49,7 @@ func unitsOf(w *sim.World, slot uint32) int {
 	return len(slices.DeleteFunc(w.Entities(), func(e sim.Entity) bool { return e.Owner != slot }))
 }
 
-// A player leaves by the Church, by the menu and by a lost link, and every
+// A player leaves by the Church or by the menu, and every
 // engine takes his units off the map at one tick, 14 to 29 ticks after the
 // mark; the others play on with equal worlds. Without a session the same
 // command and the same Church do nothing.
@@ -118,7 +118,8 @@ func TestOnePlayerLeavesAndTheOthersPlayOn(t *testing.T) {
 		for turn := range 12 {
 			lockstepTurnWithin(t, host, turn)
 		}
-		if host.lockstep.end != SessionPlaying || !host.world.PlayerLeft(2) || unitsOf(host.world, 2) != 0 || !host.lockstep.alone() {
+		if host.lockstep.end != SessionPlaying || !host.lockstep.alone() ||
+			host.world.PlayerLeft(2) == lost || (unitsOf(host.world, 2) != 0) != lost {
 			t.Fatalf("host after the other's leave (lost link %v): end %d, %d units of player 2", lost, host.lockstep.end, unitsOf(host.world, 2))
 		}
 	}
@@ -131,7 +132,7 @@ func TestOnePlayerLeavesAndTheOthersPlayOn(t *testing.T) {
 		for w.Tick() < 32+phase {
 			sim.Step(w, nil)
 		}
-		sim.Step(w, []sim.Command{sim.LeaveSession(2)}) // no session: nothing
+		sim.Step(w, []sim.Command{sim.LeaveSession(2, 0)}) // no session: nothing
 		for range 40 {
 			sim.Step(w, nil)
 		}
@@ -146,6 +147,130 @@ func TestOnePlayerLeavesAndTheOthersPlayOn(t *testing.T) {
 	}
 }
 
+func TestLostLineExpiresAtTheFirstPassAfterThreeHundredFullTicks(t *testing.T) {
+	host, _, _, line := lockstepFixtureNetPair(t)
+	_ = line.Close()
+	var marked uint64
+	for turn := 0; !host.world.PlayerLeaving(2); turn++ {
+		marked = host.world.Tick()
+		if turn > 10 {
+			t.Fatal("the lost player was never marked")
+		}
+		lockstepTurnWithin(t, host, turn)
+	}
+	w := host.world
+	at := marked + 300*16 + 28 - marked%16
+	if marked%16 == 15 {
+		at += 16
+	}
+	for w.Tick() < at {
+		sim.Step(w, nil)
+	}
+	if w.PlayerLeft(2) || unitsOf(w, 2) == 0 {
+		t.Fatal("the player left early")
+	}
+	sim.Step(w, nil)
+	if !w.PlayerLeft(2) || unitsOf(w, 2) != 0 {
+		t.Fatal("the next pass kept the player")
+	}
+
+	for _, c := range sessionEndCases() {
+		for _, late := range []bool{false, true} {
+			t.Run(c.name, func(t *testing.T) {
+				s := newRulesSession(t, c, [2]string{})
+				s.turns(t, 3)
+				host, guest := s.f[0].live, s.f[1].live
+				slot := guest.localSlot
+				id := netPlayHero(t, guest, slot).ID
+				for _, mw := range []*mapWorld{host, guest} {
+					if !mw.world.CheatAddItem(id, sim.StackItem(sim.PlainItem(eqSwordCode), 2)) {
+						t.Fatal("the swords were refused")
+					}
+				}
+				stacks, _ := guest.world.CarriedStacks(id)
+				sword := slices.IndexFunc(stacks, func(item sim.ItemStack) bool { return item.Code == eqSwordCode })
+				guest.pending = append(guest.pending, sim.Equip(id, sim.ItemSlot(sword), 1))
+				s.turns(t, 2*LockstepCommandDelay+2)
+				w := host.world
+				if worn, _ := w.EquippedItems(id); worn[0].Code != eqSwordCode {
+					t.Fatal("no sword on the hero")
+				}
+				want := 1
+				carried, _ := w.Carried(id)
+				for _, code := range carried {
+					if code == eqSwordCode {
+						want++
+					}
+				}
+				if want < 2 {
+					t.Fatal("no second sword in the pack")
+				}
+				s.loseGuest(t)
+				if !w.CheatAddGold(slot, 71) {
+					t.Fatal("the purse was refused")
+				}
+				gold := w.Purse(slot)
+				hero := netPlayHero(t, host, slot)
+				host.pending = append(host.pending, sim.Damage(id, hero.HP+3))
+				for turn := 0; ; turn++ {
+					if e, ok := w.Entity(id); ok && e.CorpseRemoved() {
+						break
+					}
+					if turn >= 100 {
+						t.Fatal("the absent hero never dropped his things")
+					}
+					lockstepTurnWithin(t, host, turn)
+				}
+				if late {
+					for range 301*16 + 32 {
+						if w.PlayerLeft(slot) {
+							break
+						}
+						sim.Step(w, nil)
+					}
+				}
+				if w.PlayerLeft(slot) != late {
+					t.Fatalf("late %v, removed %v", late, w.PlayerLeft(slot))
+				}
+				s.joinRunning(t, "the player of the fallen hero")
+				joined := s.f[1].live
+				if !late {
+					if body, waiting := joined.waitingHero(); !waiting || body != id {
+						t.Fatalf("the fallen hero %d was replaced by %d, waiting %v", id, body, waiting)
+					}
+					sessionKey(t, s.app[1], "space")
+				}
+				s.turns(t, 20)
+				for _, mw := range []*mapWorld{host, joined} {
+					now := netPlayHero(t, mw, slot)
+					w := mw.world
+					pack, _ := w.Carried(now.ID)
+					worn, _ := w.EquippedItems(now.ID)
+					if slices.Contains(pack, uint16(eqSwordCode)) || worn[0].Code == eqSwordCode || w.Purse(slot) != gold {
+						t.Fatalf("late %v: pack %v, weapon %d, purse %d, want %d", late, pack, worn[0].Code, w.Purse(slot), gold)
+					}
+					swords := 0
+					for _, sack := range w.Sacks() {
+						if sack.X == hero.X && sack.Y == hero.Y {
+							for _, code := range sack.Items {
+								if code == eqSwordCode {
+									swords++
+								}
+							}
+							if sack.Gold != 0 {
+								t.Fatalf("the sack also holds %d gold", sack.Gold)
+							}
+						}
+					}
+					if swords != want {
+						t.Fatalf("late %v: the sack holds %d swords, want %d", late, swords, want)
+					}
+				}
+			})
+		}
+	}
+}
+
 // leaveAtTheClaimedTick marks slot at tick phase p and wants his removal 28 - p
 // ticks later, 29 from phase 15 (R2-ENGINE-3083).
 func leaveAtTheClaimedTick(t *testing.T, w *sim.World, slot uint32) {
@@ -155,7 +280,7 @@ func leaveAtTheClaimedTick(t *testing.T, w *sim.World, slot uint32) {
 	if phase == 15 {
 		want = 29
 	}
-	sim.Step(w, []sim.Command{sim.LeaveSession(slot)})
+	sim.Step(w, []sim.Command{sim.LeaveSession(slot, 0)})
 	var ticks uint64
 	for ; !w.PlayerLeft(slot) && ticks < 40; ticks++ {
 		sim.Step(w, nil)
@@ -316,7 +441,7 @@ func TestTheChurchTakesOnePlayerToTheSessionWindow(t *testing.T) {
 		s.play(t, [2]uint64{at.ask, at.ask})
 		joined = s.f[1].live
 		hero := netPlayHero(t, joined, joined.localSlot).ID
-		joined.pending = append(joined.pending, sim.LeaveSession(joined.localSlot))
+		joined.pending = append(joined.pending, sim.LeaveSession(joined.localSlot, 0))
 		if at.out > 973 {
 			s.play(t, [2]uint64{981, 981}) // the pass that tears the fallen heroes down
 			if e, ok := joined.world.Entity(hero); !ok || e.Alive() {

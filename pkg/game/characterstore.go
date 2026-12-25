@@ -547,6 +547,7 @@ func (f *FrontEnd) characterFiles(store CharacterStore) ui.CharacterFiles {
 	fences := f.characterFences()
 	carried := sessionCarries{}
 	locks := characterLocks{}
+	identities := map[string]string{}
 	out := ui.CharacterFiles{
 		List: func() ([]ui.SaveEntry, string) {
 			files, skipped, err := listCharacters(dir, row)
@@ -597,7 +598,7 @@ func (f *FrontEnd) characterFiles(store CharacterStore) ui.CharacterFiles {
 		return f.hostGame(sessionFile{store: store, row: row, name: character, locks: locks}, source, address)
 	}
 	out.Join = func(character, address string) (ui.NetGame, error) {
-		return f.joinGame(sessionFile{store: store, row: row, name: character, locks: locks}, address)
+		return f.joinGame(sessionFile{store: store, row: row, name: character, locks: locks, identities: identities}, address)
 	}
 	out.Sheet = func(character string) (ui.CharacterSheet, bool) {
 		c, err := f.readStoredCharacter(store, row, character)

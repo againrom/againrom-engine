@@ -202,7 +202,11 @@ func (w *World) ShopsToRefill() []StructureID {
 // ShopCustomer reports whether a Shop trades with the unit id: he is inside
 // one, or stands near one (SHOP-213).
 func (w *World) ShopCustomer(id EntityID) bool {
-	return slices.ContainsFunc(w.shops, func(s ShopStock) bool { return containsID(s.Guests, id) }) || w.AtShop(id)
+	return w.inShop(id) || w.AtShop(id)
+}
+
+func (w *World) inShop(id EntityID) bool {
+	return slices.ContainsFunc(w.shops, func(s ShopStock) bool { return containsID(s.Guests, id) })
 }
 
 // leaveShops takes the units gone out of their Shops. The table of a player with

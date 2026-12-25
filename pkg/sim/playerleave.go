@@ -16,6 +16,12 @@ const multiplayerChurch uint16 = 66
 // playerLeft is the leave word of a player already taken out.
 const playerLeft uint32 = math.MaxUint32
 
+// LostLine adds this many full ticks to the leave mark (SESSION-388, R2-ENGINE-6142).
+const LostLine uint32 = 300
+
+// The low bits hold the first eligible full tick. A return cancels only a lost line.
+const returnable uint32 = 1 << 31
+
 // leftUnitHealth is the health word a leaving player's units take as they go
 // (R2-SESSION-671).
 const leftUnitHealth = -600
@@ -43,13 +49,35 @@ func (w *World) PlayerLeaving(player uint32) bool {
 	return player < uint32(len(w.leaves)) && w.leaves[player] != 0 && w.leaves[player] != playerLeft
 }
 
-// markLeave marks player for the first leave pass that reads a later whole
-// tick, 14 to 29 ticks after the mark (R2-ENGINE-3083). A second mark moves
-// nothing. The word is the whole tick plus one, so a mark of whole tick 0
-// counts.
-func (w *World) markLeave(player uint32) {
-	if w.networkSession && w.HumanOwner(player) && w.leaves[player] == 0 {
-		w.leaves[player] = w.fullTick + 1
+// PlayerDisconnected reports a leave a return may cancel until the removal pass.
+func (w *World) PlayerDisconnected(player uint32) bool {
+	return w.PlayerLeaving(player) && w.leaves[player]&returnable != 0
+}
+
+func (w *World) presentPlayer(player uint32) bool {
+	return w.HumanOwner(player) && !w.PlayerLeft(player) && !w.PlayerDisconnected(player)
+}
+
+func (w *World) markLeave(player, wait uint32) {
+	if !w.networkSession || !w.HumanOwner(player) {
+		return
+	}
+	if w.leaves[player] != 0 && !(wait == 0 && w.PlayerDisconnected(player)) {
+		return
+	}
+	w.leaves[player] = w.fullTick + 1
+	if wait != LostLine {
+		return
+	}
+	w.leaves[player] = (w.leaves[player] + wait) | returnable
+	w.freeDialogues(player)
+	w.layReadyRunes()
+	for i := range w.entities {
+		e := &w.entities[i]
+		if e.Owner == player && e.Alive() && e.OffMap &&
+			(w.inShop(e.ID) || slices.ContainsFunc(w.inn.InnGuests, func(v BuildingVisit) bool { return v.Entity == e.ID })) {
+			w.leaveBuilding(i)
+		}
 	}
 }
 
@@ -58,7 +86,7 @@ func (w *World) markLeave(player uint32) {
 // the runes' pass alone follows it, and finds the carrier who left gone.
 func (w *World) leavePass() {
 	for slot := range w.leaves {
-		if at := w.leaves[slot]; at == 0 || at == playerLeft || w.fullTick < at {
+		if at := w.leaves[slot]; at == 0 || at == playerLeft || w.fullTick < at&^returnable {
 			continue
 		}
 		player := uint32(slot)
@@ -70,6 +98,7 @@ func (w *World) leavePass() {
 		w.removePlayerUnits(player)
 		w.leaves[slot] = playerLeft
 		w.freeDialogues(player)
+		w.layReadyRunes()
 	}
 }
 

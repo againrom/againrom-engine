@@ -12,12 +12,15 @@ func TestADialogueIsAnsweredByThePlayerWhoseUnitRaisedIt(t *testing.T) {
 		name  string
 		left  int32 // the check the trigger tests against 1
 		leave bool
+		lost  bool
 		who   uint32
 		taken uint32
 	}{
-		{"his unit", 1, false, other, other},
-		{"no unit", 0, false, 0, SelfSlot},
-		{"he left", 1, true, 0, SelfSlot},
+		{"his unit", 1, false, false, other, other},
+		{"no unit", 0, false, false, 0, SelfSlot},
+		{"he left", 1, true, false, 0, SelfSlot},
+		{"lost before", 1, false, true, 0, SelfSlot},
+		{"lost after", 1, true, true, 0, SelfSlot},
 	} {
 		s, err := NewExtendedScript(ScriptROM1, 150, []ScriptCheck{
 			constCheck(0, 1),
@@ -36,9 +39,14 @@ func TestADialogueIsAnsweredByThePlayerWhoseUnitRaisedIt(t *testing.T) {
 		})
 		w.humanSlots[other] = humanSlotSeated
 		w.SetNetworkSession(true)
+		if c.lost && !c.leave {
+			w.markLeave(other, LostLine)
+		}
 		scriptTicks(w, 16, nil)
-		if c.leave {
-			w.markLeave(other)
+		if c.lost && c.leave {
+			w.markLeave(other, LostLine)
+		} else if c.leave {
+			w.markLeave(other, 0)
 			scriptTicks(w, 48, nil)
 		}
 		rows := w.RaisedDialogues()

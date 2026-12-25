@@ -148,11 +148,13 @@ func (g *netGame) wantMap(name string, sum, choice uint32) {
 	g.sendFile(NetMapFile{Name: name, Sum: sum, Choice: choice})
 }
 
-// holdMap tells the host that the map is here, once the joined character may
-// enter it.
+// holdMap confirms the map. A running host checks the level only after
+// distinguishing a new player from one taking his old seat.
 func (g *netGame) holdMap(name string, sum, choice uint32) {
 	if !g.kept {
-		s, err := g.f.newMapSession(g.file, name)
+		file := g.file
+		file.skipLevel = g.peer != nil && g.peer.Running
+		s, err := g.f.newMapSession(file, name)
 		if err != nil {
 			g.refuseMap(name, err)
 			return

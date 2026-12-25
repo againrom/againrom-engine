@@ -224,7 +224,12 @@ func TestEachEndOfANetworkGameOpensItsPage(t *testing.T) {
 					}
 				}
 				if tc.pages[0] == onMap {
-					s.step(t, "the host playing on", func() bool { return unitsOf(host.world, joinSlot) == 0 })
+					s.step(t, "the host playing on", func() bool {
+						if tc.name == "lost link" {
+							return host.world.PlayerLeaving(joinSlot) && unitsOf(host.world, joinSlot) != 0
+						}
+						return unitsOf(host.world, joinSlot) == 0
+					})
 					if s.f[0].live != host || host.lockstep.end != SessionPlaying {
 						t.Errorf("the host's game ended with the joined player's: %d", host.lockstep.end)
 					}

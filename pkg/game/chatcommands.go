@@ -305,8 +305,8 @@ func (mw *mapWorld) otherNamed(name string) uint32 {
 		return 0
 	}
 	name = EncodeInstallText(name, mw.view.TextSelector())
-	for _, slot := range mw.lockstep.players {
-		if mw.lockstep.removable(slot) && mw.cheatDisplayPlayerName(slot) == name {
+	for _, slot := range mw.world.HumanOwners() {
+		if mw.removable(slot) && mw.cheatDisplayPlayerName(slot) == name {
 			return slot
 		}
 	}

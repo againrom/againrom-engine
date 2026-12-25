@@ -123,14 +123,13 @@ func (w *World) checkPlayer(k int32) uint32 {
 		return 0
 	}
 	c := w.script.checks[k]
-	seated := func(slot uint32) bool { return w.HumanOwner(slot) && !w.PlayerLeft(slot) }
-	if c.HasPlayer && (c.Op == ScriptCheckNearest || c.Op == ScriptCheckPopulation) && seated(c.Player) {
+	if c.HasPlayer && (c.Op == ScriptCheckNearest || c.Op == ScriptCheckPopulation) && w.presentPlayer(c.Player) {
 		return c.Player
 	}
-	if e, ok := w.scriptEntity(c.Unit, c.HasUnit); ok && seated(e.Owner) {
+	if e, ok := w.scriptEntity(c.Unit, c.HasUnit); ok && w.presentPlayer(e.Owner) {
 		return e.Owner
 	}
-	if e, ok := w.scriptEntity(c.Unit2, c.HasUnit2); ok && seated(e.Owner) {
+	if e, ok := w.scriptEntity(c.Unit2, c.HasUnit2); ok && w.presentPlayer(e.Owner) {
 		return e.Owner
 	}
 	return 0

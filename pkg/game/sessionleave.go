@@ -22,7 +22,7 @@ func (s *turnSchedule) depart(player uint32, reason SessionEnd) {
 		s.end = reason
 		return
 	}
-	s.gone[player] = true
+	s.gone[player] = reason
 }
 
 // lose is a transport that carries no more: the host's engine has lost the
@@ -33,35 +33,44 @@ func (s *turnSchedule) lose() {
 		return
 	}
 	for _, slot := range s.players {
-		if slot != s.localSlot {
-			s.gone[slot] = true
+		if slot != s.localSlot && s.gone[slot] == SessionPlaying {
+			s.depart(slot, SessionLost)
 		}
 	}
 }
 
 // putOut is the host's word that player is out: what he sent before it still
-// runs, and he goes as one whose link is lost.
+// runs, and he goes at the next pass.
 func (s *turnSchedule) putOut(player uint32) {
 	switch {
-	case player == s.host || !slices.Contains(s.players, player) || s.gone[player]:
+	case player == s.host || !slices.Contains(s.players, player) || s.gone[player] != SessionPlaying:
 	case player == s.localSlot:
 		s.end = SessionKicked
 	default:
-		s.gone[player] = true
+		s.gone[player] = SessionKicked
 		s.out = append(s.out, player)
 	}
 }
 
 // removable reports a player the local one may put out: the host any other.
-func (s *turnSchedule) removable(player uint32) bool {
+func (mw *mapWorld) removable(player uint32) bool {
+	s := mw.lockstep
 	return s != nil && s.end == SessionPlaying && s.localSlot == s.host && player != s.host &&
-		slices.Contains(s.players, player) && !s.gone[player]
+		(slices.Contains(s.players, player) || mw.world.PlayerDisconnected(player)) &&
+		(s.gone[player] == SessionPlaying || s.gone[player] == SessionLost)
 }
 
 // disconnect puts player out of the running session on every engine.
 func (mw *mapWorld) disconnect(player uint32) {
 	s := mw.lockstep
-	if !s.removable(player) {
+	if !mw.removable(player) {
+		return
+	}
+	if mw.world.PlayerDisconnected(player) || s.gone[player] == SessionLost {
+		// Put the dropped seat through its missing turn again to replace the deadline.
+		s.players = normalizeLockstepPlayers(append(s.players, player))
+		delete(s.gone, player)
+		s.putOut(player)
 		return
 	}
 	// A link lost before ends him too.
@@ -86,7 +95,7 @@ func (mw *mapWorld) namePutOut() {
 
 // alone reports that no other player sends packets any more.
 func (s *turnSchedule) alone() bool {
-	return !slices.ContainsFunc(s.players, func(slot uint32) bool { return slot != s.localSlot && !s.gone[slot] })
+	return !slices.ContainsFunc(s.players, func(slot uint32) bool { return slot != s.localSlot && s.gone[slot] == SessionPlaying })
 }
 
 // drop takes player out of the schedule: no turn waits for him and nothing
@@ -95,6 +104,13 @@ func (s *turnSchedule) drop(player uint32) {
 	s.players = slices.DeleteFunc(s.players, func(p uint32) bool { return p == player })
 	delete(s.gone, player)
 	s.hashes.drop(player)
+	for _, row := range s.packets {
+		delete(row, player)
+		if pkt := row[s.host]; player == s.entering && pkt.Enter {
+			pkt.Enter = false
+			row[s.host] = pkt
+		}
+	}
 	if player == s.entering {
 		s.entering, s.enterTurn = 0, 0
 	}
@@ -127,14 +143,31 @@ func (s *turnSchedule) stepOut() {
 func (s *mapSession) writeLeaver(mw *mapWorld) {
 	mw.world.SetNetworkSession(true)
 	mw.world.SetLeaveWriter(func(player uint32, w *sim.World) {
-		if player != missionLocalSlot(mw) || mw.mission == nil || mw.mission.state == nil {
+		if mw.mission == nil || mw.mission.state == nil {
+			return
+		}
+		ms := *mw.mission.state
+		ms.World = w
+		if player != missionLocalSlot(mw) {
+			n := s.net
+			if n == nil || !n.host || n.entrant == nil || n.entrant.Identity == 0 || player != n.seats[1] {
+				return
+			}
+			id := n.entrant.Identity
+			if _, known := n.fallen[id]; !known && heroStands(&ms, player) {
+				return
+			}
+			if c := sessionState(&ms, player); len(c.party) != 0 {
+				if n.fallen == nil {
+					n.fallen = make(map[uint64]sessionCarry)
+				}
+				n.fallen[id] = c
+			}
 			return
 		}
 		// A hero felled in this very step has no file of his fall yet; the
 		// session's end writes none for a hero who is down.
 		mw.settleHeroFall(true)
-		ms := *mw.mission.state
-		ms.World = w
 		s.out = true
 		s.finish(&ms)
 	})

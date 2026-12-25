@@ -69,7 +69,7 @@ var laterIDs = map[string]bool{"keys.action.message-colours": true, "options.mes
 	"autosave.timed_failed": true, "autosave.mission_start_failed": true, "autosave.town_leave_failed": true, "autosave.stopped": true,
 	"autosave.timed_sequence_exhausted": true, "autosave.timed_slots_protected": true,
 	"quick.save_no_dir": true, "quick.save_sequence_exhausted": true, "quick.save_slots_protected": true, "quick.load_none": true,
-	"diplomacy.visible": true, "diplomacy.disconnect": true, "diplomacy.disconnect.ask": true, "session.net.kicked": true, "session.net.removed": true,
+	"diplomacy.visible": true, "diplomacy.disconnect": true, "diplomacy.disconnect.ask": true, "session.net.kicked": true, "session.net.removed": true, "session.net.returned": true,
 	"save.refused.no_game": true, "save.refused.completed": true, "save.refused.world_map_return": true,
 	"save.refused.list_map": true, "save.refused.passage": true,
 	"save.refused.label_rune": true, "save.refused.bad_name": true, "save.refused.control_char": true,

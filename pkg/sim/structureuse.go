@@ -219,7 +219,7 @@ func (w *World) applyStructureUse(i, si int) {
 		return
 	}
 	if class := w.visitClass(s.Kind); class != VisitNone {
-		if slices.Contains(w.visitors, w.entities[i].ID) {
+		if slices.Contains(w.visitors, w.entities[i].ID) && !w.PlayerDisconnected(w.entities[i].Owner) {
 			w.enterBuilding(i, s, class)
 		}
 		return
@@ -235,7 +235,7 @@ func (w *World) applyStructureUse(i, si int) {
 		// The arm takes the unit's owner and asks for no hero (R2-ENGINE-5252,
 		// SESS-248).
 		owner := w.entities[i].Owner
-		w.markLeave(owner)
+		w.markLeave(owner, 0)
 		if o := w.castObservation; o != nil && w.game.churchSaves && !w.networkSession && w.HumanOwner(owner) {
 			o.characterSaves = append(o.characterSaves, owner)
 		}

@@ -1,6 +1,8 @@
 package game
 
 import (
+	"fmt"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -127,8 +129,15 @@ func TestAPlayerEntersAndReentersARunningMap(t *testing.T) {
 				if other := netPlayHero(t, host, joined.localSlot); other.ID != own.ID || unitsOf(host.world, joined.localSlot) != 1 {
 					t.Fatalf("round %d: the host has %d units of the player, hero %d for %d", round, unitsOf(host.world, joined.localSlot), other.ID, own.ID)
 				}
-				if name, lines := host.cheatDisplayPlayerName(joined.localSlot), host.view.MessageLines(); name != "Stored" || len(lines) != 0 {
-					t.Fatalf("round %d: the host reads the player's name %q and the lines %v", round, name, lines)
+				name := host.cheatDisplayPlayerName(joined.localSlot)
+				if name != "Stored" {
+					t.Fatalf("round %d: the host reads the player's name %q", round, name)
+				}
+				for _, line := range host.view.MessageLines() {
+					words := host.view.Words().Engine
+					if round == 0 || line.Text != words.Text("session.net.lost") && line.Text != fmt.Sprintf(words.Text("session.net.returned"), name) {
+						t.Fatalf("round %d: unexpected line %q", round, line.Text)
+					}
 				}
 				joined.enqueue(uint32(own.ID), int(own.X)+3, int(own.Y))
 				s.play(t, [2]uint64{tick + 80, tick + 80})
@@ -164,6 +173,7 @@ func TestAPlayerEntersAndReentersARunningMap(t *testing.T) {
 func TestARunningMapRefusesAnotherBuildAndAThirdPlayer(t *testing.T) {
 	c := sessionEndCases()[1]
 	s := openRulesSession(t, c, [2]string{})
+	s.f[1].Options.Path = filepath.Join(t.TempDir(), "options.txt")
 	if err := s.app[0].HeadlessConnectionAnswer(2); err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +190,7 @@ func TestARunningMapRefusesAnotherBuildAndAThirdPlayer(t *testing.T) {
 	}
 	build := s.f[1].runtime.build
 	s.f[1].runtime.build = "other"
-	refused("another build", (&netGame{f: s.f[1], self: SessionStart{Build: "other"}}).unlike(SessionStart{Build: build}))
+	refused("another build", (&netGame{f: s.f[1], self: SessionStart{Build: "other" + netProtocol}}).unlike(SessionStart{Build: build + netProtocol}))
 	s.f[1].runtime.build = build
 	host := s.f[0].live
 	at := host.world.Tick()
@@ -209,6 +219,14 @@ func TestARunningMapRefusesAnotherBuildAndAThirdPlayer(t *testing.T) {
 			}
 			return len(starts) != 0
 		})
+		if name == "Stored" {
+			f := s.f[1]
+			g, err := f.newNetGame(sessionFile{store: CharacterStore{Dir: filepath.Dir(s.dir[1])}, row: f.files().characters, name: c.file}, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			st.Identity, st.Character = g.self.Identity, g.self.Character
+		}
 		st.Name = name
 		if err := line.Send(TurnPacket{Player: slot, Start: &st}); err != nil {
 			t.Fatal(err)
@@ -268,4 +286,180 @@ func TestARunningMapRefusesAnotherBuildAndAThirdPlayer(t *testing.T) {
 	tick := max(s.f[0].live.world.Tick(), s.f[1].live.world.Tick()) + 40
 	s.play(t, [2]uint64{tick, tick})
 	s.sameWorld(t, "the next map")
+}
+
+func (s *rulesSession) loseGuest(t *testing.T) {
+	t.Helper()
+	host, guest := s.f[0].live, s.f[1].live
+	_ = guest.lockstep.transport.Close()
+	s.step(t, "the broken line", func() bool {
+		if s.app[1].HeadlessNoticeOpen() {
+			sessionKey(t, s.app[1], "enter")
+		}
+		_, open := s.app[1].HeadlessConnection()
+		return open && host.world.PlayerDisconnected(guest.localSlot)
+	})
+}
+
+func TestBrokenLineReturnsTheStandingParty(t *testing.T) {
+	for _, readyFirst := range []bool{false, true} {
+		c := runeCase([2]sim.CellPoint{{X: 16, Y: 16}, {X: 34, Y: 16}})
+		s := newRulesSession(t, c, [2]string{"[Settings]\r\nGameType=TEAMPLAY\r\n", ""})
+		host := s.f[0].live
+		if readyFirst {
+			host.chatCommand("#ready")
+			s.turns(t, 8)
+		}
+		if !host.world.AwaitsReady() {
+			t.Fatal("the runes did not wait for both players")
+		}
+		s.loseGuest(t)
+		if !readyFirst {
+			host.chatCommand("#ready")
+			for turn := range 8 {
+				lockstepTurnWithin(t, host, turn)
+			}
+		}
+		if host.world.AwaitsReady() {
+			t.Fatalf("the runes waited for the lost player, host ready first %v", readyFirst)
+		}
+	}
+	for _, c := range visitCases() {
+		t.Run(c.name, func(t *testing.T) {
+			made := c.front
+			c.front = func(t *testing.T) *FrontEnd {
+				f := made(t)
+				f.Options.Path = filepath.Join(t.TempDir(), "options.txt")
+				return f
+			}
+			s := newRulesSession(t, c, [2]string{})
+			s.turns(t, 3)
+			host, guest := s.f[0].live, s.f[1].live
+			slot := guest.localSlot
+			id := netPlayHero(t, guest, slot).ID
+			f := s.f[1]
+			row := f.files().characters
+			file := sessionFile{store: CharacterStore{Dir: filepath.Dir(s.dir[1])}, row: row, name: c.file}
+			first, err := f.newNetGame(file, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			d := sim.RaisedDialogue{Event: 5000, Raised: uint32(host.world.Tick()), Who: slot}
+			for _, mw := range []*mapWorld{host, guest} {
+				form, err := mw.world.MarshalBinary()
+				if err != nil {
+					t.Fatal(err)
+				}
+				m := runningMap{world: form, Words: mw.world.SessionWords(), Hash: mw.world.Hash(),
+					Party: mw.mission.party, IDs: mw.mission.ids}
+				m.Words.Dialogues = []sim.RaisedDialogue{d}
+				if err := m.restore(mw.world, mw.mission.table); err != nil {
+					t.Fatal(err)
+				}
+			}
+			guest.useStructure(uint32(id), uint32(guest.world.Structures()[0].ID))
+			for turns := 0; !netPlayHero(t, host, slot).OffMap; turns++ {
+				if turns > 1000 {
+					t.Fatal("the hero never reached the shop")
+				}
+				s.turns(t, 1)
+			}
+			s.step(t, "the guest in the shop", s.f[1].townUI.MissionShopOpen)
+			s.loseGuest(t)
+			if now, ok := host.world.RaisedDialogue(d.Event, d.Raised); !ok || now.Who != 0 || now.Taken != 0 {
+				t.Fatalf("the lost player still owns the question: %+v", now)
+			}
+			here := netPlayHero(t, host, slot)
+			if !host.lockstep.alone() || here.ID != id || here.OffMap {
+				t.Fatalf("the missing guest left %+v", here)
+			}
+			count := func(key string, args ...any) int {
+				line := fmt.Sprintf(host.view.Words().Engine.Text(key), args...)
+				n := 0
+				for _, l := range host.view.MessageLines() {
+					if l.Text == line {
+						n++
+					}
+				}
+				return n
+			}
+			if count("session.net.lost") != 1 {
+				t.Fatalf("loss lines %v", host.view.MessageLines())
+			}
+
+			list, _, err := listCharacters(s.dir[1], row)
+			if err != nil || len(list) != 1 {
+				t.Fatalf("guest character files %v, %v", list, err)
+			}
+			file.name = list[0].File
+			g, err := f.newNetGame(file, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if first.self.Identity == 0 || first.self.Identity != g.self.Identity {
+				t.Fatal("the character changed identity on disk")
+			}
+			for _, want := range []SessionEnd{SessionFull, SessionRefused} {
+				line, err := joinNet(s.address, netJoinWait)
+				if err != nil {
+					t.Fatal(err)
+				}
+				start := g.self
+				start.Identity ^= 1
+				if want == SessionFull {
+					start.Name = "Another"
+				}
+				if err := line.Send(TurnPacket{Player: slot, Start: &start}); err != nil {
+					t.Fatal(err)
+				}
+				s.step(t, "another character at the door", func() bool {
+					return line.takePeerEnd(0, slot) == want
+				})
+				_ = line.Close()
+			}
+			ally, err := host.world.CheatSummon(sim.Entity{Owner: slot, HP: 100, MaxHP: 100, Reach: 1, DyingTime: 8},
+				nil, [sim.EquipSlots]sim.ItemInstance{}, here.X+1, here.Y)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !host.world.CheatAddGold(slot, 71) {
+				t.Fatal("the purse was refused")
+			}
+			gold := host.world.Purse(slot)
+			if f.files().multiplayerMaps.mapLevel(4) != 0 {
+				f.Maps[0].Word74 = 4
+				if _, err := f.newMapSession(file, c.mapAt); err == nil {
+					t.Fatal("the map must refuse this character on a fresh entry")
+				}
+			}
+			s.joinRunning(t, "the same character")
+			if count("session.net.returned", host.cheatDisplayPlayerName(slot)) != 1 {
+				t.Fatalf("return lines %v", host.view.MessageLines())
+			}
+			s.turns(t, 20)
+			for _, f := range s.f {
+				w := f.live.world
+				hero := netPlayHero(t, f.live, slot)
+				if now, ok := w.RaisedDialogue(d.Event, d.Raised); !ok || now.Who != 0 || now.Taken != 0 {
+					t.Fatalf("the question changed hands on return: %+v", now)
+				}
+				other, ok := w.Entity(ally)
+				if w.PlayerLeaving(slot) || hero.ID != id || hero.X != here.X || hero.Y != here.Y ||
+					!ok || other.Owner != slot || unitsOf(w, slot) != 2 || w.Purse(slot) != gold {
+					t.Fatalf("on return: hero %+v, ally %+v, gold %d", hero, other, w.Purse(slot))
+				}
+			}
+			s.loseGuest(t)
+			if !host.removable(slot) {
+				t.Fatal("the host cannot dismiss the lost player")
+			}
+			host.disconnect(slot)
+			for turn := 0; !host.world.PlayerLeft(slot); turn++ {
+				if turn > 32 {
+					t.Fatal("dismissal kept the lost player's extension")
+				}
+				lockstepTurnWithin(t, host, turn)
+			}
+		})
+	}
 }

@@ -193,7 +193,10 @@ type sessionFile struct {
 	// locks are the character files the running sessions hold, by resolved
 	// path. They live in memory and end with the session, so a stop never
 	// leaves a character blocked (R2-SESSION-776).
-	locks characterLocks
+	locks      characterLocks
+	identities map[string]string
+	// A running map decides the level at admission, once the host knows who returns.
+	skipLevel bool
 	// lent is the host's map as this player was sent it; a session of that
 	// name opens it in place of his own. A host has the map he sends here.
 	lent *MapEntry
@@ -202,13 +205,13 @@ type sessionFile struct {
 // characterLocks is the set of character files the running sessions hold.
 type characterLocks map[string]bool
 
-// sessionCarry is what a session's end leaves for the next entry of its file
-// in this process: the bytes it wrote, and the party and purse they were
-// written from, which also hold what the file cannot (DIV-5259).
+// sessionCarry holds the party and seat behind a character write (DIV-5259).
+// For a fallen guest the host keeps it on this map without writing the file.
 type sessionCarry struct {
-	doc   []byte
-	party []mapload.PartyMember
-	purse uint32
+	doc    []byte
+	party  []mapload.PartyMember
+	scored bool
+	seatRecord
 }
 
 // sessionCarries are the carries by listed file name.
@@ -283,8 +286,10 @@ func (f *FrontEnd) newMapSession(file sessionFile, source string) (*mapSession, 
 	if err != nil {
 		return nil, err
 	}
-	if err := f.refuseLevel(f.levelBounds(c), files.multiplayerMaps.mapLevel(kept[at].Word74)); err != nil {
-		return nil, err
+	if !file.skipLevel {
+		if err := f.refuseLevel(f.levelBounds(c), files.multiplayerMaps.mapLevel(kept[at].Word74)); err != nil {
+			return nil, err
+		}
 	}
 	party, purse := f.storedParty(c), c.purse
 	if k, ok := file.carried[file.name]; ok && bytes.Equal(k.doc, c.doc) {
@@ -560,14 +565,32 @@ func (mw *mapWorld) postSaved() {
 	}
 }
 
-func (f *FrontEnd) writeSession(s *mapSession, ms *Mission) string {
-	slot := missionLocalSlot(f.live)
+func sessionState(ms *Mission, slot uint32) sessionCarry {
 	members, ids := partyOf(ms, slot)
-	party := carriedParty(members, ms.World, ids, ms.Start.Roster)
-	if !heroStands(ms, slot) {
+	var party []mapload.PartyMember
+	if heroStands(ms, slot) {
+		party = carriedParty(members, ms.World, ids, ms.Start.Roster)
+	} else {
 		party = mapload.DropObjectIDs(mapload.DropHired(mapload.CarryPartyOf(members, ms.World, ids, func(sim.Entity) bool { return true })))
 	}
 	if len(party) == 0 || party[0].Carry == nil || len(ids) == 0 {
+		return sessionCarry{}
+	}
+	c := sessionCarry{party: party}
+	c.purse, c.tally = ms.World.Purse(slot), ms.World.PlayerTally(slot)
+	c.grades = slices.Clone(ms.World.PlayerDiaryEntries(slot))
+	for _, score := range ms.World.PlayerScores() {
+		if score.Player == slot {
+			c.points, c.scored = score.Points, true
+		}
+	}
+	return c
+}
+
+func (f *FrontEnd) writeSession(s *mapSession, ms *Mission) string {
+	c := sessionState(ms, missionLocalSlot(f.live))
+	party := c.party
+	if len(party) == 0 {
 		return ""
 	}
 	gains := s.character
@@ -576,15 +599,13 @@ func (f *FrontEnd) writeSession(s *mapSession, ms *Mission) string {
 	for i, v := range [4]int32{h.Body, h.Reaction, h.Mind, h.Spirit} {
 		gains.result.Stats[characterStats[i]] = int(v)
 	}
-	gains.purse, gains.tally = ms.World.Purse(slot), ms.World.PlayerTally(slot)
+	gains.purse, gains.tally = c.purse, c.tally
 	gains.skillXP = party[0].Carry.SkillXP
-	for _, score := range ms.World.PlayerScores() {
-		if score.Player == slot {
-			gains.points = &score.Points
-		}
+	if c.scored {
+		gains.points = &c.points
 	}
 	gains.kills = func(block []byte) []byte {
-		return raisedKillGrades(ms.World.PlayerDiaryEntries(slot), block, f.Table)
+		return raisedKillGrades(c.grades, block, f.Table)
 	}
 	gains.items, gains.hero = partyItems(party[0], f.Table), &party[0]
 	// Every character write sets the time of the last write first, and a write
@@ -597,8 +618,12 @@ func (f *FrontEnd) writeSession(s *mapSession, ms *Mission) string {
 	s.renamed(name)
 	s.unheld = s.file.row.graph && !holdsGraph(doc) && (s.unheld || holdsGraph(s.character.doc))
 	s.character.doc = doc
+	if s.net != nil && !s.net.host && s.net.self.Identity != 0 {
+		f.netIdentity(s.file, doc, s.net.self.Identity)
+	}
 	if s.file.carried != nil {
-		s.file.carried[s.file.name] = sessionCarry{doc: doc, party: mapload.CloneParty(party), purse: gains.purse}
+		c.doc, c.party = doc, mapload.CloneParty(party)
+		s.file.carried[s.file.name] = c
 	}
 	if s.unheld {
 		return f.Words.Engine.Text("characters.unheld")

@@ -200,6 +200,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A player can join a network game while the host is on his way to an inn, or to a shop of the second game's later towns. Before, he was refused.
 - [ROM1] A map of an older format with a trap added in the map editor starts again. Before, the game refused it.
 - [ROM1] A trap a map script lays with a power above 100 keeps that power after a load, also on a cell where the map has a trap of its own.
+- [BASE] After a broken connection you have about five minutes at normal speed to reclaim your units with the same character. If your hero falls, his gear stays in the sack even if you join that map again later.
 
 ### For map makers and modders
 

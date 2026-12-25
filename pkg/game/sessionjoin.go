@@ -16,6 +16,7 @@ import (
 	"againrom/pkg/mapload"
 	"againrom/pkg/random"
 	"againrom/pkg/sim"
+	"againrom/pkg/ui"
 )
 
 // A player enters a running map in four steps. The host's door takes his
@@ -39,7 +40,9 @@ const (
 	netSeatWait = 30 * time.Second
 	// newPlayerLine is the main.txt line before the name of a player who joins;
 	// the line after it follows the name (SESSION-364).
-	newPlayerLine = 204
+	newPlayerLine    = 204
+	returnPlayerLine = 206
+	welcomeBackLine  = 208
 )
 
 // netGuestWait bounds the silence of a player at the door before he has the map,
@@ -160,22 +163,34 @@ func (n *netSeat) pollDoor(mw *mapWorld) {
 		}
 	}
 	late := time.Now().After(g.by)
+	slot := n.seats[1]
+	returning := mw.world.PlayerDisconnected(slot)
 	switch {
 	case g.t.Err() != nil, late && !g.held,
 		g.start != nil && (g.start.Game != n.self.Game || n.self.unlike(*g.start, n.f.Words.Engine) != ""):
 		// His own game tells an unlike player why.
 		_ = g.t.Close()
 		n.guest = nil
-	case late, g.start != nil && !s.alone() && g.start.Name != n.peerName:
+	case late, g.start != nil && (!s.alone() || returning) && g.start.Name != n.peerName:
 		// The seat is another player's, or the old line of his own still holds.
 		turnAway(g.t, n.gen, n.local, SessionFull)
 		n.guest = nil
-	case g.start != nil && g.held && !slices.Contains(s.players, n.seats[1]) && !mw.world.PlayerLeaving(n.seats[1]):
-		// The hero of the player who left is off the map (R2-ENGINE-5992).
+	case g.start != nil && returning && (n.entrant == nil ||
+		g.start.Identity == 0 || g.start.Identity != n.entrant.Identity):
+		turnAway(g.t, n.gen, n.local, SessionRefused)
+		n.guest = nil
+	case g.start != nil && g.held && !slices.Contains(s.players, slot) && (returning || !mw.world.PlayerLeaving(slot)):
 		n.guest = nil
 		if err := n.takeGuest(mw, g); err != nil {
 			fmt.Fprintf(os.Stderr, "network game: %q could not enter the running map: %v\n", g.start.Name, err)
-			turnAway(g.t, n.gen, n.local, SessionRefused)
+			reason := SessionRefused
+			if refusal, ok := err.(joinRefusal); ok {
+				reason = SessionTooStrong
+				if refusal.kind == joinTooWeak {
+					reason = SessionTooWeak
+				}
+			}
+			turnAway(g.t, n.gen, n.local, reason)
 		}
 	}
 }
@@ -183,18 +198,34 @@ func (n *netSeat) pollDoor(mw *mapWorld) {
 // takeGuest puts the player at the door on the running map and sends it to him.
 // A failure leaves the World and the mission as they were.
 func (n *netSeat) takeGuest(mw *mapWorld, g *netGuest) error {
-	if err := n.seatPlayer(1, *g.start); err != nil {
+	slot := n.seats[1]
+	returning := mw.world.PlayerDisconnected(slot)
+	if returning {
+		_, ids := partyOf(mw.mission.state, slot)
+		if len(ids) == 0 {
+			return fmt.Errorf("no hero for the returning player")
+		}
+		if hero, ok := mw.world.Entity(ids[0]); !ok || hero.Owner != slot || hero.Alive() && hero.OffMap {
+			return fmt.Errorf("the returning hero is unavailable")
+		}
+	}
+	if err := n.seatPlayer(1, *g.start, returning); err != nil {
 		return err
 	}
 	world, mission, state := *mw.world, *mw.mission, *mw.mission.state
-	m, err := n.enterGuest(mw)
+	m, err := n.enterGuest(mw, returning)
 	if err != nil {
 		*mw.world, *mw.mission, *mission.state = world, mission, state
 		return err
 	}
 	n.transport, n.peerName, n.entrant = g.t, g.start.Name, g.start
 	m.Turn, m.Pace = mw.lockstep.admit(n.seats[1], g.t), mw.lockstep.paceAt
-	mw.postNameLine(newPlayerLine, n.seats[1], sessionNoticeLife)
+	if !returning {
+		mw.postNameLine(newPlayerLine, slot, sessionNoticeLife)
+	} else if !mw.postNameLine(returnPlayerLine, slot, sessionNoticeLife) {
+		line := EncodeInstallText(mw.view.Words().Engine.Text("session.net.returned"), mw.view.TextSelector())
+		mw.view.PostMessage(fmt.Sprintf(line, mw.cheatDisplayPlayerName(slot)), ui.MessageWhite, sessionNoticeLife)
+	}
 	go func() {
 		b, err := m.pack()
 		if err != nil {
@@ -212,31 +243,33 @@ func (n *netSeat) takeGuest(mw *mapWorld, g *netGuest) error {
 	return nil
 }
 
-// enterGuest gives the second seat to its player, who enters as at a first
-// join (R2-ENGINE-5992), and answers the map as he takes it over.
-func (n *netSeat) enterGuest(mw *mapWorld) (runningMap, error) {
+// enterGuest gives the guest the running map. Only a fresh entry brings a party.
+func (n *netSeat) enterGuest(mw *mapWorld, returning bool) (runningMap, error) {
 	w, ms, slot := mw.world, mw.mission.state, n.seats[1]
-	seats := n.seatRecords()
-	if n.f.files().numberedPlayers {
-		seats = numberSeats(seats)
-	}
 	w.ClearSeat(slot)
-	if err := seatHumans(ms, n.seats[:1], seats[1]); err != nil {
-		return runningMap{}, err
+	if !returning {
+		seats := n.seatRecords()
+		if n.f.files().numberedPlayers {
+			seats = numberSeats(seats)
+		}
+		if err := seatHumans(ms, n.seats[:1], seats[1]); err != nil {
+			return runningMap{}, err
+		}
+		member := entryMember(n.parties[1][0], mw.mission.table)
+		member.Owner = slot
+		id, err := mapload.EnterMember(w, member, mw.mission.table, ms.Start.Drops, sim.NewDraws(w.Tick()))
+		if err != nil {
+			return runningMap{}, err
+		}
+		captureNativeHistories(w, []mapload.PartyMember{member}, []sim.EntityID{id})
+		mw.enterMember(member, id)
+		if err := seatEntrant(carrierSeat{r: seatsRequest(seats[1:]), ms: ms, mw: mw,
+			profile: &n.f.PersistenceContext}); err != nil {
+			return runningMap{}, err
+		}
 	}
-	member := entryMember(n.parties[1][0], mw.mission.table)
-	member.Owner = slot
-	id, err := mapload.EnterMember(w, member, mw.mission.table, ms.Start.Drops, sim.NewDraws(w.Tick()))
-	if err != nil {
-		return runningMap{}, err
-	}
-	captureNativeHistories(w, []mapload.PartyMember{member}, []sim.EntityID{id})
-	mw.enterMember(member, id)
-	if err := seatEntrant(carrierSeat{r: seatsRequest(seats[1:]), ms: ms, mw: mw,
-		profile: &n.f.PersistenceContext}); err != nil {
-		return runningMap{}, err
-	}
-	m := runningMap{Party: ms.Party, IDs: ms.Start.IDs, Random: n.f.randomService().Session()}
+	var err error
+	m := runningMap{Returning: returning, Party: ms.Party, IDs: ms.Start.IDs, Random: n.f.randomService().Session()}
 	if m.Actors, err = snapshotActorManifest(ms.ActorManifest, w); err != nil {
 		return m, err
 	}
@@ -276,16 +309,17 @@ func (mw *mapWorld) enterMember(member mapload.PartyMember, id sim.EntityID) {
 // the World's byte form and digest, the session words beside it, the party with
 // its entities, the actors made in play, the first turn he runs and the pace.
 type runningMap struct {
-	Turn   uint64
-	Pace   uint8
-	Hash   uint64
-	Words  sim.SessionWords
-	Party  []mapload.PartyMember
-	IDs    []sim.EntityID
-	Actors *SnapshotActorManifest `json:",omitempty"`
-	Random random.Session
-	world  []byte
-	Clocks strikeClocks
+	Returning bool `json:",omitempty"`
+	Turn      uint64
+	Pace      uint8
+	Hash      uint64
+	Words     sim.SessionWords
+	Party     []mapload.PartyMember
+	IDs       []sim.EntityID
+	Actors    *SnapshotActorManifest `json:",omitempty"`
+	Random    random.Session
+	world     []byte
+	Clocks    strikeClocks
 }
 
 // pack is m for the wire: the length of its JSON, the JSON and the byte form,
@@ -372,6 +406,9 @@ func (n *netSeat) follow(mw *mapWorld) error {
 	mw.askAgain()
 	if mw.view == nil {
 		return nil
+	}
+	if n.joined.Returning {
+		mw.postNameLine(welcomeBackLine, n.local, sessionNoticeLife)
 	}
 	if _, ids := partyOf(mw.mission.state, n.local); len(ids) > 0 {
 		if e, ok := mw.world.Entity(ids[0]); ok {

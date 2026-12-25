@@ -57,6 +57,10 @@ func (w *World) ClearSeat(slot uint32) {
 	if slot == 0 || slot >= scriptprofile.MaxPlayers {
 		return
 	}
+	if w.PlayerDisconnected(slot) {
+		w.leaves[slot] = 0
+		return
+	}
 	if c := cloneCurrentPlayers(w.currentPlayers); c != nil && !slices.ContainsFunc(c.Players, func(p SavedGroupPlayer) bool { return p.Slot == slot }) {
 		p := SavedGroupPlayer{ID: 1, Slot: slot}
 		if n := len(c.Players); n != 0 {

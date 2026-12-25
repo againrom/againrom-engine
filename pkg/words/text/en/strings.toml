@@ -274,6 +274,7 @@
 "session.net.waits" = "Waiting for the other player..."
 # The host put a player out: what that player reads, and the others (%s is his name).
 "session.net.kicked" = "The host has disconnected you from the game."
+"session.net.returned" = "Player %s returned to the game."
 "session.net.removed" = "%s was disconnected by the host."
 "session.net.desync" = "The two games differ at turn %d. The game is over."
 # An interactive dialogue of a network game (%s is a player's name): the line under

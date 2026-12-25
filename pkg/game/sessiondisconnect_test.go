@@ -79,7 +79,7 @@ func TestTheHostDisconnectsAPlayer(t *testing.T) {
 					if err := s.app[0].HeadlessGameMenuAction(action); err != nil {
 						t.Fatal(err)
 					}
-					if action != "disconnect-confirm" && host.lockstep.gone[slot] {
+					if action != "disconnect-confirm" && host.lockstep.gone[slot] != SessionPlaying {
 						t.Fatalf("%s put the player out", action)
 					}
 				}

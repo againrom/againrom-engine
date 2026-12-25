@@ -399,7 +399,9 @@ func sameCharacter(a, b string) bool {
 // message, if any, on its line.
 func (f *flow) characterAgain(back Screen, character string) func(string) {
 	return func(message string) {
-		f.showCharacters(back, func(s SaveEntry) bool { return sameCharacter(s.Name, character) })
+		if file, ok := f.showCharacters(back, func(s SaveEntry) bool { return sameCharacter(s.Name, character) }); ok {
+			f.loadUI.connect.character = file
+		}
 		if message != "" {
 			f.sayEngine(message)
 		}

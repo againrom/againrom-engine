@@ -267,8 +267,8 @@ func LeaveBuilding(visitor EntityID) Command {
 }
 
 // LeaveSession takes player out of a network session's map.
-func LeaveSession(player uint32) Command {
-	return Command{Kind: KindLeaveSession, Player: player}
+func LeaveSession(player, wait uint32) Command {
+	return Command{Kind: KindLeaveSession, Player: player, Group: wait}
 }
 
 // SessionReady is player's word that he is ready for the runes of teamplay.

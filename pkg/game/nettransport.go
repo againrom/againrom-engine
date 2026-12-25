@@ -411,11 +411,8 @@ func (t *netTransport) startAfter(gen uint32) bool {
 	return slices.ContainsFunc(t.starts.pkts, func(p TurnPacket) bool { return p.Start.Gen > gen })
 }
 
-// takePeerEnd drops turn packets from older generations and answers why the
-// peer ended the game before its map at gen or later: SessionLeft,
-// SessionNoMap, SessionFull, SessionOver, SessionRefused or SessionKicked, or
-// SessionPlaying for no end. Current-generation turn packets stay queued for
-// the next map's lockstep.
+// takePeerEnd drops older packets and reports a refusal or departure before
+// the map opens, else SessionPlaying. Turns at gen or later stay queued.
 func (t *netTransport) takePeerEnd(gen, self uint32) SessionEnd {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -426,7 +423,7 @@ func (t *netTransport) takePeerEnd(gen, self uint32) SessionEnd {
 			continue
 		}
 		switch p.End {
-		case SessionLeft, SessionNoMap, SessionFull, SessionOver, SessionRefused, SessionKicked:
+		case SessionLeft, SessionNoMap, SessionFull, SessionOver, SessionRefused, SessionKicked, SessionTooStrong, SessionTooWeak:
 			if p.Player != self && (p.End != SessionKicked || p.Out == self) {
 				end = p.End
 				continue

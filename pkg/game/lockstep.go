@@ -98,6 +98,8 @@ const (
 	SessionRefused
 	// SessionKicked: the host put a player out; it ends that one's session.
 	SessionKicked
+	SessionTooStrong
+	SessionTooWeak
 )
 
 // SessionStart is what a network peer tells the other before turn zero: its
@@ -112,6 +114,7 @@ type SessionStart struct {
 	Mods      string
 	Name      string
 	Character []byte
+	Identity  uint64 `json:",omitempty"`
 	Map       string
 	// MapSum is mapFileSum of the host's map.
 	MapSum uint32 `json:",omitempty"`
@@ -368,7 +371,7 @@ type turnSchedule struct {
 	// host is the founder's slot, the lowest: the session ends with him. gone
 	// are the players whose last packet is here and who still stand on the map.
 	host      uint32
-	gone      map[uint32]bool
+	gone      map[uint32]SessionEnd
 	transport TurnTransport
 	gen       uint32
 	nextTurn  uint64
@@ -446,7 +449,7 @@ func emptyTurnSchedule(localSlot uint32, players []uint32, transport TurnTranspo
 		localSlot: localSlot,
 		players:   norm,
 		host:      norm[0],
-		gone:      make(map[uint32]bool),
+		gone:      make(map[uint32]SessionEnd),
 		transport: transport,
 		gen:       g,
 		packets:   make(map[uint64]map[uint32]TurnPacket),
@@ -489,7 +492,7 @@ func (s *turnSchedule) ended() (SessionEnd, HashMismatch) {
 
 func (s *turnSchedule) take(pkts []TurnPacket) {
 	for _, pkt := range pkts {
-		if !slices.Contains(s.players, pkt.Player) || s.gone[pkt.Player] || pkt.Start != nil || pkt.Chat != nil || pkt.Gen != s.gen {
+		if !slices.Contains(s.players, pkt.Player) || s.gone[pkt.Player] != SessionPlaying || pkt.Start != nil || pkt.Chat != nil || pkt.Gen != s.gen {
 			continue
 		}
 		if pkt.End == SessionKicked {
@@ -511,8 +514,10 @@ func (s *turnSchedule) take(pkts []TurnPacket) {
 		if pkt.Player != s.host && pkt.Turn > s.nextTurn+2*maxTurnDelay {
 			continue // no guest is so far ahead: his turns wait for the host's
 		}
-		// A command for another player's slot is no one's to author.
-		if slices.ContainsFunc(pkt.Commands, func(c sim.Command) bool { return namesPlayer(c) && c.Player != pkt.Player }) {
+		// Only a missing packet can give a leave its delay.
+		if slices.ContainsFunc(pkt.Commands, func(c sim.Command) bool {
+			return namesPlayer(c) && c.Player != pkt.Player || c.Kind == sim.KindLeaveSession && c.Group != 0
+		}) {
 			s.finish(SessionDesync)
 			return
 		}
@@ -543,7 +548,7 @@ func (s *turnSchedule) ready(turn uint64) bool {
 	}
 	row := s.packets[turn]
 	for _, slot := range s.players {
-		if _, ok := row[slot]; !ok && !s.gone[slot] && !s.outside(slot, turn) {
+		if _, ok := row[slot]; !ok && s.gone[slot] == SessionPlaying && !s.outside(slot, turn) {
 			return false
 		}
 	}
@@ -582,13 +587,17 @@ func (s *turnSchedule) takeReadyTurn() (turn uint64, cmds []sim.Command, trades 
 	var tags map[groupKey]uint32
 	for _, slot := range slices.Clone(s.players) {
 		pkt, sent := row[slot]
-		if !sent && !s.gone[slot] {
+		if !sent && s.gone[slot] == SessionPlaying {
 			continue // he is outside this turn
 		}
 		if !sent {
 			// Every engine holds the same last packet of a player who is gone,
 			// so all take him out on the same turn.
-			cmds = append(cmds, sim.LeaveSession(slot))
+			var wait uint32
+			if s.gone[slot] == SessionLost {
+				wait = sim.LostLine
+			}
+			cmds = append(cmds, sim.LeaveSession(slot, wait))
 			s.drop(slot)
 			continue
 		}
@@ -703,6 +712,9 @@ func (mw *mapWorld) tryLockstepTurn() (ticks, applied int) {
 	mw.pending = append(mw.pending[:0], turnCmds...)
 	mw.pendingIgnored = mw.pendingIgnored[:0]
 	for _, c := range turnCmds {
+		if c.Kind == sim.KindLeaveSession && c.Group == sim.LostLine && mw.view != nil && !mw.world.PlayerLeaving(c.Player) {
+			mw.view.PostEngineMessage(mw.view.Words().Engine.Text("session.net.lost"), ui.MessageWhite, sessionNoticeLife)
+		}
 		if c.Entity != 0 {
 			mw.commanded[c.Entity] = true
 		}
@@ -900,6 +912,10 @@ func sessionEndLine(words interface{ Text(string) string }, s *turnSchedule) str
 		return words.Text("connect.refused")
 	case SessionKicked:
 		return words.Text("session.net.kicked")
+	case SessionTooStrong:
+		return words.Text(joinRefusalWords[joinTooStrong])
+	case SessionTooWeak:
+		return words.Text(joinRefusalWords[joinTooWeak])
 	}
 	return ""
 }
