@@ -134,11 +134,17 @@ func TestSecondSaveSlotNeverTakesAnExistingOrHiddenName(t *testing.T) {
 	if got := secondSaveSlot(dir, "boss", nil); got != "boss 2.sav" {
 		t.Fatalf("the name of a .savx save gave %q", got)
 	}
-	if got := secondSaveSlot(dir, "game9999-rom1", nil); got != "game0000.sav" {
+	if got := secondSaveSlot(dir, "game9999-rom1", nil); got != "game9999-rom1 2.sav" {
 		t.Fatalf("a restore point's name gave %q", got)
+	}
+	if got := secondSaveSlot(dir, "game9999-river", nil); got != "game9999-river.sav" {
+		t.Fatalf("a name no restore point takes gave %q", got)
 	}
 	hidden := secondSaveHidden()
 	for _, h := range hidden {
+		if strings.Contains(h, "[") {
+			continue // the pattern of many names, no name itself
+		}
 		base := strings.TrimSuffix(h, savename.Original)
 		if got := secondSaveSlot(dir, base, nil); got == h || strings.EqualFold(got, h) {
 			t.Fatalf("label %q took hidden name %q", base, got)

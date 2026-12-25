@@ -12,6 +12,7 @@ import (
 	"againrom/pkg/base"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mod"
+	"againrom/pkg/namefold"
 	"againrom/pkg/savename"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -50,10 +51,14 @@ func writeRestartSlot(slot string, g base.Game, mods mod.Set, store SaveStore, o
 	return err
 }
 
+// restartSpares is the last number a restart save's own name may carry.
+const restartSpares = 9
+
 // restartSlotName is the file base of game g's restart save under mods: slot,
-// or, where slot holds the restore point of another game or of other mods, a
-// name of its own, which stays in use once it is there. Mods are told apart by
-// their names, not by their versions.
+// or, where slot holds a file of another game, of other mods or of the player,
+// a name of its own, which stays in use once it is there. An own name such a
+// file holds gets a number. The name is empty, which no writer takes, when all
+// are held. Mods are told apart by their names, not by their versions.
 func restartSlotName(dir, slot string, g base.Game, mods mod.Set) validatedSaveName {
 	var ids []string
 	for _, m := range mods.Marked().Mods {
@@ -64,24 +69,56 @@ func restartSlotName(dir, slot string, g base.Game, mods mod.Set) validatedSaveN
 	if len(ids) != 0 {
 		own += fmt.Sprintf("-%.6x", sha256.Sum256([]byte(strings.Join(ids, "\n"))))
 	}
-	if saveFileAt(dir, own, savename.Extensions()...) {
-		return validatedSaveName(own)
-	}
-	for _, ext := range savename.Extensions() {
-		raw, err := ReadSaveFile(filepath.Join(dir, slot+ext))
-		if err == nil && restorePointOf(raw, g, ids) != nil || err != nil && saveFileAt(dir, slot, ext) {
-			return validatedSaveName(own)
+	free := ""
+	for n := 1; n <= restartSpares; n++ {
+		name := own
+		if n > 1 {
+			name = fmt.Sprintf("%s-%d", own, n)
 		}
+		there, ours := restartSaveAt(dir, name, g, ids)
+		if ours {
+			return validatedSaveName(name)
+		}
+		if !there && free == "" {
+			free = name
+		}
+	}
+	if there, ours := restartSaveAt(dir, slot, g, ids); there && !ours {
+		return validatedSaveName(free)
 	}
 	return validatedSaveName(slot)
 }
 
-// errOtherMods is the refusal of a restore point other mods made.
-var errOtherMods = errors.New("the save is of other mods")
+// restartSaveAt reports whether dir holds a save named name, and whether each
+// file of that name is a restart save the next one replaces.
+func restartSaveAt(dir, name string, g base.Game, ids []string) (there, ours bool) {
+	ours = true
+	for _, ext := range savename.Extensions() {
+		if !saveFileAt(dir, name, ext) {
+			continue
+		}
+		there = true
+		raw, err := ReadSaveFile(filepath.Join(dir, name+ext))
+		ours = ours && err == nil && restorePointOf(raw, name, g, ids) == nil
+	}
+	return there, there && ours
+}
 
-// restorePointOf refuses raw unless it is a save of game g under the mods named
-// ids. A file that opens as no save is nobody's and is written over.
-func restorePointOf(raw []byte, g base.Game, ids []string) error {
+// errOtherMods is the refusal of a restore point other mods made, and
+// errNamedSave that of a save the player named.
+var (
+	errOtherMods = errors.New("the save is of other mods")
+	errNamedSave = errors.New("the player named the save")
+)
+
+// restorePointOf refuses raw, the file named name, unless it is a save of game
+// g under the mods named ids. A save whose own label gives its file name is
+// the player's: a restart save has another label. Any other file that opens as
+// no save is nobody's and is written over.
+func restorePointOf(raw []byte, name string, g base.Game, ids []string) error {
+	if namefold.HostEqual(saveFileBase(asciiLabel(sav.LabelAt(raw), 0)), name) {
+		return errNamedSave
+	}
 	if _, err := sav.Open(raw); err != nil {
 		return nil
 	}

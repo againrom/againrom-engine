@@ -66,7 +66,8 @@ func decodeScrolls(b []byte, entities []Entity, bounds Bounds, spells []SpellRul
 			c.Queued && (c.Started || c.Remaining != 0 || c.FanPrepared) || c.Held && (!c.Queued || c.Spent) {
 			return nil, 0, fmt.Errorf("sim: invalid scroll lifecycle")
 		}
-		if ci := indexOfEntity(entities, c.Caster); ci < 0 || !entities[ci].Living() || entities[ci].OffMap {
+		// A body, or a unit off the map, keeps its scroll until its next step.
+		if indexOfEntity(entities, c.Caster) < 0 {
 			return nil, 0, fmt.Errorf("sim: invalid scroll caster")
 		}
 		// A caster has one scroll cast and at most one queued scroll after it.

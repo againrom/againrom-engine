@@ -148,7 +148,7 @@ func (w *World) appendROM2MissionSave(b []byte) []byte {
 	return endWrapper(b, ws, rom2MissionSaveFormVersion)
 }
 
-// readWrappedWaits gives each listed living entity, whose wait byte is 0,
+// readWrappedWaits gives each listed entity that may wait, its wait byte 0,
 // the wait wrappedRecovery; the list is nonempty and ascending.
 func readWrappedWaits(entities []Entity, s []byte, at int) ([]Entity, int, bool) {
 	if at+4 > len(s) {
@@ -164,7 +164,7 @@ func readWrappedWaits(entities []Entity, s []byte, at int) ([]Entity, int, bool)
 	for range n {
 		i := int64(binary.LittleEndian.Uint32(s[at:]))
 		at += 4
-		if i <= prior || i >= int64(len(out)) || !out[i].Alive() {
+		if i <= prior || i >= int64(len(out)) || !out[i].Alive() && !out[i].HealthOnly() {
 			return nil, 0, false
 		}
 		// The base form wrote the low byte, so a listed wait reads 0 there.

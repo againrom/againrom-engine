@@ -201,6 +201,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A map of an older format with a trap added in the map editor starts again. Before, the game refused it.
 - [ROM1] A trap a map script lays with a power above 100 keeps that power after a load, also on a cell where the map has a trap of its own.
 - [BASE] After a broken connection you have about five minutes at normal speed to reclaim your units with the same character. If your hero falls, his gear stays in the sack even if you join that map again later.
+- [BASE] Quick, automatic and ordinary saves are now written also at the moment a unit falls on its way to a well, in the middle of a spell or with a scroll in hand. Before, the save failed until a moment later.
+- [BASE] The restart save of a mission no longer takes the place of a save you named yourself or of a save of the other game, whatever its name: it goes beside it under a name of its own.
+- [ROM2] A save you named `game9999-` with words of your own behind it stands in the list of the Save page again, so you can write over it. Before, only the Load page showed it.
+- [BASE] A talk of a mod whose one open reply only leads back to pages you have read now ends when you press Enter or Escape. Before, it opened again and again and you could not leave it.
 
 ### For map makers and modders
 
@@ -287,6 +291,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mod's road picture of the world map may have two places side by side: they are joined. Before, the game hung when it opened that map.
 - [BASE] The editor keeps a trap of a map of an older format in the form that format has. A very old map with no units now says it takes none, instead of saving a map that does not open.
 - [BASE] The check of a mod no longer warns of a talk that never ends when each hero has a way out of it.
+- [BASE] The recovery copy of the map editor no longer brings back a dialogue, a page, a map or another file you deleted after an earlier copy.
 
 ### For developers
 

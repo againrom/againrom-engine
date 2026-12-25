@@ -713,7 +713,7 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 	for i, use := range n.structureUses {
 		actor := indexOfEntity(n.entities, use.Entity)
 		structure := indexOfStructure(n.structures, use.Structure)
-		if i > 0 && n.structureUses[i-1].Entity == use.Entity || actor < 0 || structure < 0 || !n.entities[actor].Alive() || n.entities[actor].OffMap {
+		if i > 0 && n.structureUses[i-1].Entity == use.Entity || actor < 0 || structure < 0 || !n.entities[actor].Alive() && !n.entities[actor].HealthOnly() || n.entities[actor].OffMap {
 			return fmt.Errorf("sim: invalid current structure use")
 		}
 	}

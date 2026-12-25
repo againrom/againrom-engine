@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"againrom/pkg/hostfile"
@@ -37,7 +38,8 @@ type recoveryRecord struct {
 
 // recoveryState is the state of this editor's recovery copy. done answers the
 // write under way, promised holds a copy the author was told of, which the
-// clock does not remove.
+// clock does not remove. laid are the files its copies wrote, each under the
+// folder of its copy.
 type recoveryState struct {
 	sum      [sha256.Size]byte
 	written  time.Time // of the copy sum names
@@ -45,6 +47,7 @@ type recoveryState struct {
 	failed   error
 	promised bool
 	hold     io.Closer // of recoveryHoldName
+	laid     map[string]bool
 }
 
 // holdRecovery holds the recovery folder of this editor. A folder that cannot
@@ -71,10 +74,12 @@ func (x *MapInspector) leaveRecovery() {
 	x.recovery, x.copies = "", recoveryState{}
 }
 
-// recoveryJob is one recovery copy made in memory and not yet written.
+// recoveryJob is one recovery copy made in memory and not yet written; gone
+// are the files of the earlier copies that the work no longer holds.
 type recoveryJob struct {
 	run, folder string
 	files       map[string][]byte
+	gone        []string
 	record      recoveryRecord
 	grant       *runtimeProfileAccess
 }
@@ -83,7 +88,11 @@ func (j recoveryJob) write() error {
 	if err := os.MkdirAll(j.folder, 0o755); err != nil {
 		return err
 	}
-	if err := writeProjectCopy(j.folder, j.files, j.grant); err != nil {
+	files := maps.Clone(j.files)
+	for _, name := range j.gone {
+		files[name] = nil
+	}
+	if err := writeProjectCopy(j.folder, files, j.grant); err != nil {
 		return err
 	}
 	b, err := json.Marshal(j.record)
@@ -117,6 +126,7 @@ func (s *mapInspectionEdits) stageRecovery() (recoveryJob, error) {
 	}
 	id, files := s.recoveryFiles()
 	j := recoveryJob{run: x.recovery, folder: filepath.Join(x.recovery, id), files: files, grant: grant}
+	j.gone = x.copies.lay(id, files)
 	j.record = recoveryRecord{Open: j.folder, Written: time.Now()}
 	if x.mod != nil {
 		j.record.Target = x.mod.dir
@@ -132,6 +142,27 @@ func (s *mapInspectionEdits) stageRecovery() (recoveryJob, error) {
 		}
 	}
 	return j, nil
+}
+
+// lay notes files as written in the copy folder id and answers those of an
+// earlier copy there that files lacks, by names as the host compares them.
+func (c *recoveryState) lay(id string, files map[string][]byte) (gone []string) {
+	if c.laid == nil {
+		c.laid = map[string]bool{}
+	}
+	held := map[string]bool{}
+	for name := range files {
+		held[namefold.Host(name)] = true
+	}
+	for at := range c.laid {
+		if name, in := strings.CutPrefix(at, id+"/"); in && !held[namefold.Host(name)] {
+			gone = append(gone, name)
+		}
+	}
+	for name := range files {
+		c.laid[id+"/"+name] = true
+	}
+	return gone
 }
 
 // awaitCopy waits for the write under way and keeps its failure.

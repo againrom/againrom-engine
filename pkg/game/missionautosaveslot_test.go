@@ -1,6 +1,8 @@
 package game
 
 import (
+	"bytes"
+	"encoding/binary"
 	"os"
 	"path/filepath"
 	"slices"
@@ -59,6 +61,63 @@ func TestMissionStartAutosaveReplacesOneSlotInBothGames(t *testing.T) {
 		}
 		if len(names) != 3 || !names[missionStartSlot] {
 			t.Fatalf("restart saves %v, want one for each set of mods", names)
+		}
+	}
+}
+
+// A restart save never takes a file the player named or one of the other game,
+// not even under a name of its own, and the names it takes instead are the ones
+// the Save page hides.
+func TestARestartSaveLeavesTheFileThePlayerNamed(t *testing.T) {
+	alpha := mod.Set{Mods: []mod.SetEntry{{ID: "alpha"}}}
+	named := func(raw []byte, label string) []byte {
+		raw = bytes.Clone(raw)
+		copy(raw[binary.LittleEndian.Uint32(raw[4:]):], label+"\x00")
+		if got := string(sav.LabelAt(raw)); got != label {
+			t.Fatalf("the save is labelled %q", got)
+		}
+		return raw
+	}
+	for _, c := range []struct {
+		name  string
+		game  base.Game
+		mods  mod.Set
+		first []byte // what game9999 holds
+		held  func(own string) []byte
+	}{
+		{"the first game's own label", base.GameROM1, alpha, markedSave(t, base.GameROM1, mod.Set{}),
+			func(own string) []byte { return named(markedSave(t, base.GameROM1, alpha), own) }},
+		{"the second game's own label", base.GameROM2, alpha, markedSave(t, base.GameROM2, mod.Set{}),
+			func(own string) []byte { return named(markedSave(t, base.GameROM2, alpha), own) }},
+		{"a save of the other game", base.GameROM1, mod.Set{}, markedSave(t, base.GameROM2, mod.Set{}),
+			func(string) []byte { return markedSave(t, base.GameROM2, mod.Set{}) }},
+	} {
+		dir, original := t.TempDir(), OriginalStore{Dir: t.TempDir()}
+		write := func(name string, raw []byte) {
+			if err := os.WriteFile(filepath.Join(dir, name+".sav"), raw, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		write(missionStartSlot, c.first)
+		own := string(restartSlotName(dir, missionStartSlot, c.game, c.mods))
+		held := c.held(own)
+		write(own, held)
+		for range 2 {
+			if got := string(restartSlotName(dir, missionStartSlot, c.game, c.mods)); got != own+"-2" {
+				t.Fatalf("%s: the restart save is %q beside %q", c.name, got, own)
+			}
+			if err := writeRestartSlot(missionStartSlot, c.game, c.mods, SaveStore{Dir: dir}, original, markedSave(t, c.game, c.mods)); err != nil {
+				t.Fatalf("%s: %v", c.name, err)
+			}
+		}
+		if got, err := os.ReadFile(filepath.Join(dir, own+".sav")); err != nil || !bytes.Equal(got, held) {
+			t.Fatalf("%s: the restart save replaced %s: %v", c.name, own, err)
+		}
+		hides := func(name string) bool {
+			return slices.ContainsFunc(saveHidden(missionStartSlot), func(h string) bool { return savename.Match(h, name+".sav") })
+		}
+		if !hides(own) || !hides(own+"-2") || hides("game9999-river") || hides(own+" 2") {
+			t.Fatalf("%s: the save page hides other names than a restart writes", c.name)
 		}
 	}
 }

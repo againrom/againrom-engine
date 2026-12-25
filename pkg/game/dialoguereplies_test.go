@@ -399,4 +399,31 @@ next = 2
 	if _, _, open := v.NoticeState(); !open || v.NoticeReplyCount() != 2 {
 		t.Fatal("a talk with an end was left without a reply")
 	}
+
+	// A page whose one open reply leads round shows each page once and ends.
+	mw, v = interactiveMissionFile(t, `[[node]]
+id = 1
+en = "One."
+[[reply]]
+en = "Go on."
+next = 2
+
+[[node]]
+id = 2
+en = "Two."
+[[reply]]
+en = "Again."
+next = 1
+[[reply]]
+en = "Leave."
+when = [{ left = 3, right = 5, cmp = 0 }]
+`)
+	mw.advanceNotice(ui.NoticeAdvance)
+	if text, _, open := v.NoticeState(); !open || !strings.HasPrefix(text, "Two.") {
+		t.Fatalf("the talk ended before its second page: open %v, %q", open, text)
+	}
+	mw.advanceNotice(ui.NoticeAdvance)
+	if _, _, open := v.NoticeState(); open || len(mw.pending) != 0 {
+		t.Fatalf("the one reply that leads round: open %v pending %v", open, mw.pending)
+	}
 }

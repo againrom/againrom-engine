@@ -114,4 +114,27 @@ func TestUnsavedWorkReachesTheDiskByTheClock(t *testing.T) {
 	if _, err := os.Stat(run); !os.IsNotExist(err) || next().leftWork() != nil {
 		t.Fatalf("the copy stays after a whole save: %v", err)
 	}
+
+	// A file the work lost between two copies leaves the copy, of any kind.
+	var c recoveryState
+	run = t.TempDir()
+	at := filepath.Join(run, "work")
+	const kept = "maps/one.almx"
+	lost := []string{"maps/one.dialogs/elder.toml", "maps/one.labels.toml", "maps/two.almx", "text/en/event01.txt"}
+	whole := map[string][]byte{kept: []byte("one")}
+	for _, name := range lost {
+		whole[name] = []byte(name)
+	}
+	for _, files := range []map[string][]byte{whole, {kept: []byte("changed")}} {
+		j := recoveryJob{run: run, folder: at, files: files, gone: c.lay("work", files)}
+		if err := j.write(); err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range append([]string{kept}, lost...) {
+			got, err := os.ReadFile(filepath.Join(at, filepath.FromSlash(name)))
+			if want, holds := files[name]; holds != (err == nil) || !bytes.Equal(got, want) {
+				t.Fatalf("the copy of %d files holds %q as %q, %v", len(files), name, got, err)
+			}
+		}
+	}
 }

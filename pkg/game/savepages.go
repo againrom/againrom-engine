@@ -220,13 +220,22 @@ func secondSaveHidden() []string { return saveHidden(townLeaveSlot, missionStart
 
 // saveHidden are the names, as savename.Match reads them, that a save page
 // does not list: the game's restore points (MENU-472 for the first game's one)
-// under every name of restartSlotName, and the engine's quick and timed slots,
-// which only their own keys write (DIV-3080, DIV-7176).
+// under every name of restartSlotName and no other, and the engine's quick and
+// timed slots, which only their own keys write (DIV-3080, DIV-7176).
 func saveHidden(restore ...string) []string {
 	var out []string
+	mods := "-" + strings.Repeat("[0-9a-f]", 12)
+	spare := fmt.Sprintf("-[2-%d]", restartSpares)
 	for _, slot := range restore {
-		for _, ext := range savename.Extensions() {
-			out = append(out, slot+ext, slot+"-*"+ext)
+		names := []string{slot}
+		for _, g := range base.Games() {
+			own := slot + "-" + g.Edition().SlotWord
+			names = append(names, own, own+spare, own+mods, own+mods+spare)
+		}
+		for _, name := range names {
+			for _, ext := range savename.Extensions() {
+				out = append(out, name+ext)
+			}
 		}
 	}
 	for _, k := range allOwnedSlotKinds() {

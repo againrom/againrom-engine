@@ -70,6 +70,61 @@ func TestAFelledUnitFallsInItsOwnStep(t *testing.T) {
 	}
 }
 
+// A felled unit keeps the order it held until its own next step, and a body
+// its scroll: the World between the two steps saves and loads, and the loaded
+// one goes on as the other (AI-1658, R2-ENGINE-6233).
+func TestAFelledUnitSavesWithTheOrderItHeld(t *testing.T) {
+	uses := func(w *World) int { return len(w.structureUses) }
+	books := func(w *World) int { return len(w.bookCasts) }
+	scrolls := func(w *World) int { return len(w.scrollCasts) }
+	for _, c := range []struct {
+		name  string
+		world func() *World
+		order Command
+		held  func(w *World) int
+	}{
+		{"well", func() *World {
+			w := structureUseWorld(t, 15)
+			w.structures[0].Col = 13
+			return w
+		}, UseStructure(0, 0), uses},
+		{"spell", func() *World { return scrollApproachWorld(t, 3, false, false) }, spCast(1, 2, 1), books},
+		{"scroll", func() *World { return scrollApproachWorld(t, 12, true, false) }, UseScroll(1, 0, 2), scrolls},
+	} {
+		for _, second := range []bool{false, true} {
+			for _, byAnother := range []bool{true, false} {
+				w := c.world()
+				if second {
+					asSecondGame(t, w)
+				}
+				stepRead(w, []Command{c.order})
+				if c.held(w) != 1 {
+					t.Fatalf("%s, second %v: the unit holds %d orders", c.name, second, c.held(w))
+				}
+				w.walk.waits = byAnother
+				w.entities[0].loseHealth(int64(w.entities[0].HP) + 2)
+				w.clearFelled(0)
+				w.walk = unitWalk{}
+				if w.entities[0].HealthOnly() != byAnother || byAnother && c.held(w) != 1 {
+					t.Fatalf("%s, second %v, by another %v: the felled unit holds %d orders", c.name, second, byAnother, c.held(w))
+				}
+				loaded := cloneWorld(t, w)
+				loaded.CopyCarriedInputs(w)
+				for n := range 3 {
+					Step(w, nil)
+					Step(loaded, nil)
+					if w.Hash() != loaded.Hash() {
+						t.Fatalf("%s, second %v, by another %v: the loaded World parts at step %d", c.name, second, byAnother, n)
+					}
+				}
+				if w.entities[0].Decay != DecayFallen || c.held(w) != 0 {
+					t.Fatalf("%s, second %v, by another %v: stage %d, orders %d after its own step", c.name, second, byAnother, w.entities[0].Decay, c.held(w))
+				}
+			}
+		}
+	}
+}
+
 // A machine that runs a fight and one that loads it at each point of interest
 // hold the same World at every step: a blow fells unit 3, its body is torn
 // down and paid for, and the last unit of the list raises it.

@@ -51,12 +51,14 @@ type talkWalk struct {
 
 	// at is the shown node, rows its replies as shown and choice whether
 	// they take the button's place; seen are the nodes shown since the last
-	// reply, so that pages without replies that lead round end the talk; done
-	// are the replies taken since it opened, by node and place.
+	// reply, so that pages without replies that lead round end the talk; shown
+	// are all the nodes shown since it opened; done are the replies taken since
+	// then, by node and place.
 	at     int
 	rows   []dialogueReply
 	choice bool
 	seen   map[int]bool
+	shown  map[int]bool
 	done   map[[2]int]bool
 
 	// watch is a talk another player answers: a page that offers replies shows
@@ -67,7 +69,7 @@ type talkWalk struct {
 // newTalkWalk is the walk of nodes in the language of src, before its place
 // gives it rules.
 func newTalkWalk(src entrySource, nodes []mod.DialogueNode) *talkWalk {
-	w := &talkWalk{nodes: nodes, seen: map[int]bool{}, done: map[[2]int]bool{}}
+	w := &talkWalk{nodes: nodes, seen: map[int]bool{}, shown: map[int]bool{}, done: map[[2]int]bool{}}
 	w.selector, w.lang = talkLanguage(src)
 	return w
 }
@@ -105,7 +107,7 @@ func (w *talkWalk) show(n int) {
 	}
 	w.at = n - 1
 	node := w.nodes[w.at]
-	w.seen[node.ID] = true
+	w.seen[node.ID], w.shown[node.ID] = true, true
 	if len(node.Replies) == 0 {
 		if node.Next > 0 {
 			w.rows = []dialogueReply{{next: node.Next, index: -1}}
@@ -143,13 +145,13 @@ func (w *talkWalk) met(r mod.DialogueReply) bool {
 	return !slices.ContainsFunc(r.When, func(c mod.DialogueCondition) bool { return !w.holds(c) })
 }
 
-// trapped reports a choice from which, as things stand, no reply leads to an
-// end of the talk. A reply that changes something and was not taken yet may
+// trapped reports replies from which, as things stand, none leads to an end
+// of the talk. A reply that changes something and was not taken yet may
 // still open one, so the talk is not given up before it. The player leaves a
 // trapped talk as he leaves a page without a choice, and it ends with no
 // answer: nothing is done and no reply is marked as taken (DIV-4998).
 func (w *talkWalk) trapped() bool {
-	if w == nil || !w.choice {
+	if w == nil || len(w.rows) == 0 || w.rows[0].index < 0 {
 		return false
 	}
 	fresh := false
@@ -183,12 +185,17 @@ func (w *talkWalk) offers(k int) bool {
 }
 
 // follow takes row k (from 1) of the shown page, the button's being row 1,
-// and answers the page it leads to, 0 for the end of the talk.
+// and answers the page it leads to, 0 for the end of the talk. The one reply of
+// a trapped page is not taken back to a page the player has read: it ends the
+// talk as Escape ends a trapped choice.
 func (w *talkWalk) follow(k int) int {
 	if k > len(w.rows) {
 		return 0
 	}
 	row := w.rows[k-1]
+	if !w.choice && w.shown[row.next] && w.trapped() {
+		return 0
+	}
 	if row.index >= 0 {
 		n := w.nodes[w.at]
 		reply := n.Replies[row.index]
