@@ -156,12 +156,19 @@ func WriteLong(l Long) ([]byte, error) {
 	return append(append(b, l.Payload...), l.Tail...), nil
 }
 
-// NewItem is the entry of an item: tag 1 with the price, then, when it has
-// effects, the marker pair and the effect pairs, flags 0x20 and, for a cast,
-// 0x10 (ITEM-PRICETAG-144, ITEM-152).
-func NewItem(word uint16, price uint32, effects []itemrec.Effect) Item {
-	it := Item{Word: word, Count: 1, Stream: binary.LittleEndian.AppendUint32([]byte{itemrec.TagPrice}, price)}
+// NewItem is the entry of an item: tag 1 with the price, its base pairs, then,
+// when it has effects, the marker pair and the effect pairs, flags 0x20 and,
+// for a cast, 0x10 (ITEM-PRICETAG-144, ITEM-152, ITEM-155).
+func NewItem(word uint16, price uint32, base [][2]byte, effects []itemrec.Effect) Item {
 	pairs, cast := itemrec.Pairs(effects)
+	// The effects stay where the stream's length byte cannot hold both.
+	if 5+2*(len(base)+1+len(pairs)) > 0xff {
+		base = nil
+	}
+	it := Item{Word: word, Count: 1 + byte(len(base)), Stream: binary.LittleEndian.AppendUint32([]byte{itemrec.TagPrice}, price)}
+	for _, p := range base {
+		it.Stream = append(it.Stream, p[0], p[1])
+	}
 	if len(pairs) == 0 {
 		return it
 	}
@@ -173,10 +180,12 @@ func NewItem(word uint16, price uint32, effects []itemrec.Effect) Item {
 	return it
 }
 
-// Parse reads the stream: tag 1 a dword price, the marker skipped, every
-// other tag one byte, in effect pairs.
+// Parse reads the stream: tag 1 a dword price, every other tag one byte. The
+// pairs after the marker are the effects; those before it are the base pairs
+// of the item's word, which are not effects.
 func (it Item) Parse() (price uint32, hasPrice bool, effects []itemrec.Effect, err error) {
 	var pairs [][2]byte
+	marked := false
 	for s := it.Stream; len(s) > 0; {
 		switch {
 		case s[0] == itemrec.TagPrice && len(s) >= 5:
@@ -184,7 +193,9 @@ func (it Item) Parse() (price uint32, hasPrice bool, effects []itemrec.Effect, e
 		case len(s) < 2 || s[0] == itemrec.TagPrice:
 			return 0, false, nil, ErrLong
 		default:
-			if s[0] != itemrec.TagMarker {
+			if s[0] == itemrec.TagMarker {
+				marked = true
+			} else if marked {
 				pairs = append(pairs, [2]byte{s[0], s[1]})
 			}
 			s = s[2:]

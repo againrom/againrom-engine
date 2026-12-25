@@ -18,7 +18,7 @@ func (w *World) reacquisitionVictim(i int) int {
 
 // nearestHostilesWithin is the sight list actor i sees within reach cells: a
 // hostile invisible to it is dropped; the living list comes first and the
-// bodies when no living hostile is listed. R2-ENGINE-4420, R2-ENGINE-4421.
+// bodies when no living hostile is listed. R2-ENGINE-4423, R2-ENGINE-4421.
 func (w *World) nearestHostilesWithin(i int, reach int64) []int {
 	self := w.entities[i]
 	nearest := reach

@@ -61,7 +61,7 @@ func (s *spellRow) pointMagnitude(r Rules, rule SpellRule, power int32) int32 {
 			mag = arm.magnitude(mag, low)
 		}
 		if arm.poisonScaled {
-			return poisonMagnitudeUnder(s, r, rule, power)
+			return poisonMagnitudeUnder(s, r, rule, power, 1)
 		}
 	}
 	if m, ok := magnitudeUnder(r, rule, low); ok && reads {

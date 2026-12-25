@@ -3973,18 +3973,13 @@ func (mw *mapWorld) grab(entity uint32, col, row int, action ui.GrabAction) {
 }
 
 // collectTaker is the member of a collect press the collect key admits first
-// in the original client's unit map: by bucket of the unit's key, and in one
-// bucket the unit that arrived later (R2-ENGINE-5254).
+// in the original client's unit map, in the order speakerCast.before states
+// (R2-ENGINE-5254).
 func (mw *mapWorld) collectTaker(press []sim.EntityID) (taker sim.EntityID, ok bool) {
-	best := uint32(0)
-	pressed := make(map[sim.EntityID]bool, len(press))
+	walk := speakerCast{key: mw.speakerKey, place: mw.entryPlaces()}
 	for _, id := range press {
-		pressed[id] = true
-	}
-	for _, e := range mw.world.EntityView() {
-		bucket := e.SourceBinding.RuntimeID >> 4 % 17
-		if pressed[e.ID] && mw.world.SackCollector(e.ID) && (!ok || bucket <= best) {
-			taker, best, ok = e.ID, bucket, true
+		if mw.world.SackCollector(id) && (!ok || walk.before(id, taker)) {
+			taker, ok = id, true
 		}
 	}
 	return taker, ok

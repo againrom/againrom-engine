@@ -157,16 +157,18 @@ func (p *fogPlane) project() []byte {
 // nothing and keeps its last stamped cell, so sight that comes back where it
 // stands stamps there (R2-ENGINE-2832, TERR-FOG-268).
 //
-// A body met for the first time only records its cell: the opening refresh,
-// the period and the teleport arrival already light it. The constructor
-// records every body once, so the first step already compares.
+// The first call, the constructor's, only records each body's cell: the opening
+// refresh lights them. A body met later is raised, summoned or handed over:
+// where the game stamps a new body, it lights where it stands.
 func (mw *mapWorld) stampMoved() {
 	if mw.fog == nil {
 		return
 	}
-	if mw.stamped == nil {
+	first := mw.stamped == nil
+	if first {
 		mw.stamped = make(map[sim.EntityID]image.Point)
 	}
+	lightNew := !first && mw.world.StampsNewBodies()
 	var moved []sim.EntityID
 	refreshed := mw.world.Tick()%fogPeriod == 0
 	for _, e := range mw.world.EntityView() {
@@ -180,6 +182,11 @@ func (mw *mapWorld) stampMoved() {
 			if !seen {
 				mw.stamped[e.ID] = image.Pt(-1, -1)
 			}
+		case !seen && lightNew && atCellCentre(mw.world, e):
+			moved = append(moved, e.ID)
+			mw.stamped[e.ID] = at
+		case !seen && lightNew:
+			mw.stamped[e.ID] = image.Pt(-1, -1)
 		case !seen || refreshed:
 			mw.stamped[e.ID] = at
 		case last != at && atCellCentre(mw.world, e):

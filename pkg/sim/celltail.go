@@ -109,11 +109,12 @@ func (w *World) ImportOriginalCellTails(tails []CellTail) error {
 // world rather than of the order the writes happened in, and the digest is
 // taken over exactly the bytes that form produces.
 //
-// A game that stores cell entries refuses a cell whose plane bit 0 is set, as
-// a Wall of Earth sets it (R2-ENGINE-4852, R2-ENGINE-5807).
+// A cell closed to the ground, as by a Wall of Earth, takes no write: by its
+// plane bit 0 in both games (TRIG-CELLTAIL-035, R2-ENGINE-4852,
+// R2-ENGINE-5807).
 //
-// NO VALUE IS REFUSED. There is no other test in front of the store — not on the
-// spell, not on the power, and not on a cell that lies outside this world's own
+// NO VALUE IS REFUSED. There is no test on the spell or on the power, and
+// none on a cell that lies outside this world's own
 // bounds, because the key is a packed byte pair and every packing names some
 // cell of the 256x256 space the key can address. Runtime footprint entry reads
 // only byte-addressable cells inside the world. DeclareCellTails applies the
@@ -124,6 +125,9 @@ func (w *World) setCellTail(in ScriptInstant) {
 	if planes && w.savedCellPlanes.Dynamic[key]&1 != 0 {
 		return
 	}
+	if !w.game.cellEntries && w.closedToTrap(int32(key&255), int32(key>>8)) {
+		return
+	}
 	entry := planes && w.createSavedCell(key) == ""
 	w.writeCellTail(key, w.cellTailBytes(in.Args))
 	if entry {
@@ -132,6 +136,16 @@ func (w *World) setCellTail(in ScriptInstant) {
 		w.recomputeSavedCell(key)
 		w.refreshPlaneBlocks(int32(key&255), int32(key>>8), 1)
 	}
+}
+
+// closedToTrap is dynamic bit 0 of the cell (x, y) in the first game: the
+// saved planes' byte, or without them the grid's ground and wall bits.
+func (w *World) closedToTrap(x, y int32) bool {
+	if w.groundBlockedSackCell(x, y) {
+		return true
+	}
+	i, ok := w.cellIndex(x, y)
+	return ok && w.savedCellPlanes == nil && i < len(w.grid) && w.grid[i]&blockMagicWall != 0
 }
 
 type cellTailRule uint8

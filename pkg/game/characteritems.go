@@ -185,9 +185,9 @@ func secondFileItems(worn, bag []byte, t *mapload.Table) (*storedItems, error) {
 }
 
 // firstLong is l with the money, the creation bytes and the worn entries of
-// items, and archive after the payload's Player bytes; each occupied slot
+// items, each with the base pairs of its word in t, and archive after the payload's Player bytes; each occupied slot
 // dword holds 1 (DIV-6999).
-func firstLong(l alch.Long, c alch.Character, money uint32, tally sim.PlayerTally, items *storedItems, archive []byte) alch.Long {
+func firstLong(l alch.Long, c alch.Character, money uint32, tally sim.PlayerTally, items *storedItems, archive []byte, t *mapload.Table) alch.Long {
 	l.Money = money
 	l.SetPayload(money, archive)
 	l.SetCounts([3]uint32{tally.Monsters, tally.Players, tally.Deaths})
@@ -200,7 +200,7 @@ func firstLong(l alch.Long, c alch.Character, money uint32, tally sim.PlayerTall
 	for i, item := range items.worn {
 		l.Slots[i], l.Items[i] = 0, alch.Item{}
 		if item.Code != 0 {
-			l.Slots[i], l.Items[i] = 1, alch.NewItem(item.Code, uint32(item.Price), recordEffects(item.Effects))
+			l.Slots[i], l.Items[i] = 1, alch.NewItem(item.Code, uint32(item.Price), storedBasePairs(itemTemplateCode(t, data.ItemCode(item.Code)), t), recordEffects(item.Effects))
 		}
 	}
 	return l

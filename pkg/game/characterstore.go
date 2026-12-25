@@ -68,6 +68,9 @@ type characterStoreRow struct {
 	lock bool
 	// grades is that the file holds the character's kill grades.
 	grades bool
+	// purse is that a change of gold writes the file at once
+	// (R2-ENGINE-4444).
+	purse bool
 }
 
 // characterStats are the generator's four statistics in the order both
@@ -121,7 +124,7 @@ var secondCharacterFiles = characterStoreRow{dir: "rom2", ext: ".a2c",
 	// The name is the identity pair's two numbers, as the original's; the
 	// pair is (1, at) in place of a counter reading.
 	fileName: func(at int) (string, bool) { return fmt.Sprintf("1%d.a2c", at), at <= lastCharacterName },
-	record:   secondCharacterRecord, read: secondStoredCharacter, lock: true, grades: true}
+	record:   secondCharacterRecord, read: secondStoredCharacter, lock: true, grades: true, purse: true}
 
 // firstCharacterRecord is the AlCh file's four statistics over the loaded
 // document. A new file is the short form with flags 5, the name, the class
@@ -162,7 +165,7 @@ func firstCharacterRecord(f *FrontEnd, c storedCharacter, _ int) ([]byte, error)
 			}
 		}
 		file.Flags &^= alch.FlagShort
-		if file.Long, err = alch.WriteLong(firstLong(long, file, c.purse, c.tally, c.items, archive)); err != nil {
+		if file.Long, err = alch.WriteLong(firstLong(long, file, c.purse, c.tally, c.items, archive, f.Table)); err != nil {
 			return nil, err
 		}
 	}

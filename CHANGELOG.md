@@ -63,6 +63,13 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] On a multiplayer map the host now reads "Your character is saved", at entry and when his hero dies, as the joined player does.
 - [ROM1] The card of a ghost you raised now shows no more than you have learned by killing such creatures.
 - [ROM1] The cheats `#summon hero` with an unknown name and `#summon Hero_...` now bring a hero with nothing worn.
+- [ROM1] A trap a mission script sets on a cell under a Wall of Earth is no longer laid. Before, it sprang once the wall was gone.
+- [ROM2] In deathmatch and teamplay the Poison Cloud of a mage under Bless now takes four times the health.
+- [ROM2] A network hero's new gold is written to his character file at once.
+- [ROM1] A unit you raise, summon or are given now opens the fog where it stands, before its first step.
+- [ROM1] A character file from a multiplayer map now describes the defence, armour and damage of worn things for the original game.
+- [BASE] With several heroes chosen at one sack, P now picks the same one as the original, also after a hero came out of a shop.
+- [ROM2] A mod that changes the sight shift no longer changes your own fog, only what computer units see.
 
 ### For map makers and modders
 

@@ -21,10 +21,9 @@ type gameProfile struct {
 	// fogOwners: which other owner's bodies the fog stamp admits
 	// (fogOwnerRules).
 	fogOwners fogOwnerRule
-	// fogScansByRegistry: the fog stamp marches at the world's ScanShift, as
-	// the AI sight does (R2-ENGINE-4540); else at the compiled shift, the
-	// constant 7 of the first game's fog (TERR-FOG-088).
-	fogScansByRegistry bool
+	// stampsNewBodies: a body that appears during a mission lights its sight
+	// where it stands, before its first step (TERR-FOG-268).
+	stampsNewBodies bool
 	// groupRoute: the saved Group AI's routes and handler rules.
 	groupRoute groupRouteProfile
 	// creatureAim: the creature slot cast's aims and planner gates.
@@ -323,7 +322,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 			return gameProfile{
 				spellGame:                  rules.SpellGameFirst,
 				fogOwners:                  fogOwnersByAlliance,
-				fogScansByRegistry:         false,
+				stampsNewBodies:            true,
 				groupRoute:                 groupRouteProfile{},
 				creatureAim:                firstGameCreatureAim,
 				suppressedRewards:          false,
@@ -403,7 +402,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 			return gameProfile{
 				spellGame:                  rules.SpellGameSecond,
 				fogOwners:                  fogOwnersByRelation,
-				fogScansByRegistry:         true,
+				stampsNewBodies:            false,
 				groupRoute:                 secondGameGroupRoute,
 				creatureAim:                secondGameCreatureAim,
 				suppressedRewards:          true,
@@ -527,6 +526,9 @@ func (w *World) KeepsEveryGroup() bool { return w.game.keepsEveryGroup }
 // ResidueOverBookCasts reports whether a SAVE holds the order residue of an
 // actor with a current book cast too.
 func (w *World) ResidueOverBookCasts() bool { return w.game.residueOverBookCasts }
+
+// StampsNewBodies reports the game's rule of that name.
+func (w *World) StampsNewBodies() bool { return w.game.stampsNewBodies }
 
 func (w *World) UsesCellEntries() bool { return w.game.cellEntries }
 

@@ -380,6 +380,11 @@ func (w *World) ordinaryEffectPayload(ci, ti int, rule SpellRule, power int32) b
 	if kind == EffectNone && !secondBlankCurse(w.spellRow(), rule) {
 		return false
 	}
+	// Poison Cloud's factor is four times as large under that Bless
+	// (R2-ENGINE-4264).
+	if spellArmOf(rule.arm()).poisonScaled && w.sessionBlessed(ci) {
+		mag = poisonMagnitudeUnder(w.spellRow(), w.rules, rule, power, 4)
+	}
 	duration, lasts := w.drawnEffectDuration(ti, rule, power, duration)
 	return lasts && w.applyPointEffect(ci, ti, rule, kind, mag, duration, mode)
 }
@@ -1192,15 +1197,23 @@ func (w *World) castBookAt(ci int, x, y int32, spellID uint32, obs *castObs) boo
 func (w *World) payloadPair(ci int, rule SpellRule, power int32) (base, spread int64) {
 	base, spread = w.spellRow().damageUnder(w.rules, rule, power)
 	spread = max(spread, 0)
-	if ci >= 0 && ci < len(w.entities) && w.sessionBlessRules() {
-		if _, blessed := w.attachedMagnitude(w.entities[ci].ID, w.blessingSpell()); blessed {
-			if w.spellRow().blessWhole(w.rules, rule, power) {
-				return base * 4, spread * 4
-			}
-			return (base * 4) & 0xff, (spread * 4) & 0xff
+	if w.sessionBlessed(ci) {
+		if w.spellRow().blessWhole(w.rules, rule, power) {
+			return base * 4, spread * 4
 		}
+		return (base * 4) & 0xff, (spread * 4) & 0xff
 	}
 	return base, spread
+}
+
+// sessionBlessed reports whether unit ci casts under the Bless of a session
+// that multiplies its spells.
+func (w *World) sessionBlessed(ci int) bool {
+	if ci < 0 || ci >= len(w.entities) || !w.sessionBlessRules() {
+		return false
+	}
+	_, blessed := w.attachedMagnitude(w.entities[ci].ID, w.blessingSpell())
+	return blessed
 }
 
 func (w *World) applySpellDamage(ci, vi int, rule SpellRule, power int32) {

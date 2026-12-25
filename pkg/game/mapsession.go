@@ -719,6 +719,7 @@ type writeMark struct {
 	spells uint32
 	stats  [4]int32
 	grades uint32
+	purse  uint32
 }
 
 // stepped writes the character without the wait of autosave after a step that
@@ -736,6 +737,9 @@ func (s *mapSession) stepped(mw *mapWorld) {
 	mark, was := writeMark{taken: true, hero: hero.ID, spells: hero.KnownSpells, stats: hero.PotionStats}, s.mark
 	if s.file.row.grades {
 		mark.grades = killGradeSum(ms.World.PlayerDiaryEntries(slot))
+	}
+	if s.file.row.purse {
+		mark.purse = ms.World.Purse(slot)
 	}
 	if s.mark = mark; was.taken && was.hero == mark.hero && was != mark {
 		s.writeOnMap(mw)
