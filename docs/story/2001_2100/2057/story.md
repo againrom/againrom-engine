@@ -5,7 +5,7 @@
 A mage sent to cast at a target he cannot reach no longer forgets the order when the passage is closed.
 He stands, tries again about once a second, and casts when the way opens or when the target comes within range.
 Any other order ends it. Both games do this, and a save of this engine keeps the order.
-A mage whose staff is taken off during his swing now strikes a blow; before, the attack stopped with nothing.
+A mage whose staff is taken off mid-swing still casts the spell he began; before, the attack stopped with nothing.
 
 ## Authority
 
@@ -25,7 +25,7 @@ A mage whose staff is taken off during his swing now strikes a blow; before, the
 4. When a try finds the target in range, he casts from where he stands and no way is searched, in both games.
 5. When another order comes or the target is gone, the cast order ends.
 6. When the game is saved between two tries, the file holds state 13 or 14, pending kind 0, the Spell and the aim.
-7. When a mage's staff is off as his wind-up ends, he strikes a blow; when another staff is on, it casts its spell.
+7. When a mage's staff is taken off or changed in his wind-up, he still casts the spell he began (`ANIM-775`).
 
 ## Code
 
@@ -45,7 +45,7 @@ A mage whose staff is taken off during his swing now strikes a blow; before, the
 | test | rules |
 |---|---|
 | `TestACastBehindAClosedPassageIsCastOnceItOpens` | 1, 2, 3, 4, 5, 6 |
-| `TestAStaffTakenOffInTheWindUpLeavesABlow` | 7 |
+| `TestAStaffTakenOffInTheWindUpStillCasts` | 7 |
 
 Release tests at the release: `TestReleasePlayerCastApproachSaveColdLoad`,
 `TestReleaseAMageKeepsItsOrderedEnemyAndResumesAfterASelfCast`, `TestReleaseAStaffedMageCastsFromItsWeaponReach`.

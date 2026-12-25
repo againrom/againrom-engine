@@ -240,7 +240,7 @@ func TestItemsPageTypesOnlyNamesAndNumbers(t *testing.T) {
 	setItems(t, s, itemsNewWeapon, installValue(t, x, "Dagger"))
 	setItems(t, s, itemsNewChange, installValue(t, x, "Cap"))
 	setItems(t, s, itemsNewMaterial, installValue(t, x, "Soft Mail"))
-	numbers := []string{"defence", "absorption", "weight", "price"}
+	numbers := mod.ItemFactors[:]
 	for _, p := range mod.WeaponParams {
 		numbers = append(numbers, p.Key)
 	}

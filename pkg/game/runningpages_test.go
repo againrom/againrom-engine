@@ -140,11 +140,15 @@ func TestSessionPageFollowsTheRunningWorldAndClosesForTheOutcome(t *testing.T) {
 			}
 			sessionKey(t, v.app, "escape")
 			frames(v, 3)
-			if len(mw.mission.pendingMessages) != 0 {
-				t.Fatalf("the message still waits after the page: %v", mw.mission.pendingMessages)
-			}
-			if v.app.HeadlessNoticeOpen() {
+			// The second game shows its default text for each event with no
+			// file, the first game nothing (R2-ENGINE-3532).
+			defaults := 0
+			for ; defaults < 3 && v.app.HeadlessNoticeOpen(); defaults++ {
 				sessionKey(t, v.app, "enter")
+				frames(v, 3)
+			}
+			if want := map[bool]int{true: 2}[mw.mission.files().missingEventDialogue]; defaults != want || len(mw.mission.pendingMessages) != 0 {
+				t.Fatalf("after the page %d default texts, want %d, and %v still wait", defaults, want, mw.mission.pendingMessages)
 			}
 			v.leave(t)
 			if got := mw.world.Purse(owner); got != want {

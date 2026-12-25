@@ -19,14 +19,14 @@ import (
 // producers built them. The runs begin with the read of the order, up to
 // sixteen steps after the click (SESS-283).
 var flightWitnessDigests = map[string]string{
-	"first/shot":              "25972b68131cd5c3",
-	"first/book":              "e6de1f74691028b4",
-	"first/staff":             "30e020cd52bbb066",
-	"first/staged":            "2501ddbc3fa8b2f6",
-	"first/fire-ball":         "05e43c81b69b6fc3",
-	"first/client-lightning":  "4186dafcdf6866e9",
-	"first/client-chain":      "04c8b1894789702e",
-	"first/teleport-moved":    "7ff5ce3416cdf8cd",
+	"first/shot":              "b35b41f6d86808c7",
+	"first/book":              "ad1eebf08fa37603",
+	"first/staff":             "2204c1c559424ec9",
+	"first/staged":            "b6d71e8458b0e515",
+	"first/fire-ball":         "fd97d6ac953dc0a8",
+	"first/client-lightning":  "8fdc45cf65bfe841",
+	"first/client-chain":      "a8a8c9ad96228bd8",
+	"first/teleport-moved":    "15d5cc8de1ca382a",
 	"second/shot":             "302a8f0f94c70ddb",
 	"second/book":             "1633f771a3dfff8b",
 	"second/staff":            "25f5e59354f792c8",

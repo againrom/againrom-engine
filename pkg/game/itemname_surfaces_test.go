@@ -31,7 +31,7 @@ var itemNameSurfaceDigests = map[string]string{
 	"first/editorItemList":      "64171d6e476d93d6195fdc9e4ecd0ae812e5781cf29c00b4322ef2f635827e38",
 	"first/editorRecipeItems":   "f7714fb5e9b6164a4959df2ac474374f220e176df3c136ee74d7c489617e82f2",
 	"first/editorSack":          "42ef3c6c1e24ffcc615b6ed1292e59e00733038c4fe25a5e91b0cea57a4a2998",
-	"first/itemInfoLines":       "76b9384ac872c935a355e5b1737d71a5734ebaca1ae33a0b07d130527b5b53f1",
+	"first/itemInfoLines":       "74c060b3888050d9bea9396b38780a0dee2c2248f5bf24980331d7e6e291f3e7",
 	"first/itemName":            "2ad0c7549c608b5b395dbb00d8192f56492248f7cecc87a4218748d7dc9441a0",
 	"first/pickup":              "4d3bdf7ec1375f315b445479cc0abc5510fbb8a70fec8b18a05c011f5f517ab0",
 	"first/shopBookLabel":       "909cb81127c5e1944b16dc5944ade59facb822c7a3f250d1f0256293bfd3c055",

@@ -32,7 +32,8 @@ func sessionAward(t *testing.T, f *FrontEnd, kind uint16) {
 
 // In both games a session's experience award writes the character file when
 // more than 15000 ms (strictly) have passed since the file was last written,
-// and the first award writes it.
+// and the first award writes it. The second game writes the gold the kill pays
+// at once (R2-ENGINE-4444); with that off its award keeps the same gap.
 func TestSessionExperienceWritesTheFileAfterMoreThanFifteenSeconds(t *testing.T) {
 	for _, c := range visitCases() {
 		t.Run(c.name, func(t *testing.T) {
@@ -54,6 +55,13 @@ func TestSessionExperienceWritesTheFileAfterMoreThanFifteenSeconds(t *testing.T)
 				}
 				return !fi.ModTime().Equal(old)
 			}
+			stamp()
+			sessionAward(t, f, 9)
+			if got, want := written(), f.files().characters.purse; got != want || want != (c.name == "rom2-en") {
+				t.Fatalf("a kill that pays gold, at +0s: file written %v, want %v", got, want)
+			}
+			f.live.mission.buildings.stepped = dealNothing
+			sessionAward(t, f, 8)
 			// The setup's kill is the first award: the session wrote the
 			// file at that moment, which starts the gap.
 			stamp()

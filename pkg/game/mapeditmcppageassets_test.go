@@ -121,6 +121,7 @@ func TestReadWriteItemsPage(t *testing.T) {
 	h := modFieldsMod(t, func(t *testing.T, x *MapInspector) string {
 		x.setEditorMod(nil)
 		x.table = fixtureItemTable(10, 5, 5)
+		x.table.Materials = wholeScale{x.table.Materials.(fixtureScale)}
 		itemIcons(x)
 		return ""
 	})
@@ -156,7 +157,7 @@ func TestReadWriteItemsPage(t *testing.T) {
 
 	// A material the mod adds has its word, base and factors on the page and
 	// goes with the records that name it.
-	adds(ui.ModItemsScope, itemsNewMaterialKey, "", "factor.material-own-material.name.en", "Damascus", "factor.material-own-material.name.ru", "Damascus", "factor.material-own-material.weight", "0.5")(t, h)
+	adds(ui.ModItemsScope, itemsNewMaterialKey, "", "factor.material-own-material.name.en", "Damascus", "factor.material-own-material.weight", "0.5")(t, h)
 	added := func() []mod.FactorRow {
 		d, err := h.edits().heldItems()
 		if err != nil {
@@ -167,7 +168,7 @@ func TestReadWriteItemsPage(t *testing.T) {
 	if rows := added(); len(rows) != 1 || rows[0].Base != "Iron" || len(rows[0].Words) != 1 || rows[0].Words[0] != "Damascus" {
 		t.Fatalf("the page adds %+v", rows)
 	}
-	h.must("write_items", map[string]any{"rows": []any{row("factor.material-own-material", "remove", "true")}})
+	h.must("write_items", map[string]any{"rows": []any{map[string]any{"key": "factor.material-own-material", "remove": true}}})
 	if rows := added(); len(rows) != 0 {
 		t.Fatalf("the page leaves %+v", rows)
 	}

@@ -121,6 +121,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] The shop table now refuses quest items, so they can no longer be handed over for nothing.
 - [ROM1] Any key now ends the travel on the world map, as in the original.
 - [BASE] Equal potions bought at different prices now keep cells of their own, each with its price.
+- [ROM1] In a mod's mission the guard or the huntress who stops your hero speaks with his or her own face again. Since 0.179 the hero's own face could stand beside their words.
+- [BASE] When several people of a map share the face a talk line names, the one the talk is about now speaks. Before, another in other clothes could be shown.
 
 ### For map makers and modders
 
@@ -157,16 +159,6 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A small mission mark that a mod draws on the world map now stands on its mission instead of the top left corner.
 - [BASE] In the map editor, Set height now limits steep steps beyond the brush circle too, as in the original editor.
 - [BASE] The Players window of the map editor no longer has the number field: it changes nothing in play. A map keeps the value it holds, and a new player gets 5000 as before.
-
-## 0.180.1
-
-### For players
-
-- [ROM1] In a mod's mission the guard or the huntress who stops your hero speaks with his or her own face again. Since 0.179 the hero's own face could stand beside their words.
-- [BASE] When several people of a map share the face a talk line names, the one the talk is about now speaks. Before, another in other clothes could be shown.
-
-### For map makers and modders
-
 - [BASE] Clicking a person in the map editor to make him a line's speaker no longer writes a hired soldier's number, which names nobody on the map. The guide now says how to name one person for certain.
 
 ## 0.180.0

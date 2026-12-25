@@ -7,10 +7,10 @@ import (
 	"againrom/pkg/sim"
 )
 
-// A strike reads the worn weapon when its wind-up ends: with the staff taken
-// off meanwhile the mage strikes with what he has, through a SAVE and a LOAD
-// in the wind-up (MAGIC-540, MAGIC-377, R2-ENGINE-1763).
-func TestAStaffTakenOffInTheWindUpLeavesABlow(t *testing.T) {
+// A cast begun with a staff keeps the staff's spell: with the staff taken off in
+// the wind-up the mage casts it all the same, once, through a SAVE and a LOAD in
+// the wind-up (ANIM-775, DIV-7518).
+func TestAStaffTakenOffInTheWindUpStillCasts(t *testing.T) {
 	f := midStrikeCastFront(t)
 	staff := sim.ItemInstance{Code: 0x0101, Kind: 2, WeightPresent: true, Weight: 3,
 		SourceEquipment: sim.SourceEquipment{Class: sim.SourceWeapon, DefinitionRow: 1},
@@ -34,23 +34,24 @@ func TestAStaffTakenOffInTheWindUpLeavesABlow(t *testing.T) {
 	}
 	sim.Step(w, []sim.Command{sim.Unequip(1, 1)})
 	mage := pendingVictimEntity(t, w, 1)
-	if mage.WeaponSpell != 0 || mage.AttackPhase != sim.AttackCasting || mage.AttackCountdown < 2 {
+	if mage.WeaponSpell != 0 || mage.HeldCastSpell != 6 || mage.AttackPhase != sim.AttackCasting || mage.AttackCountdown < 2 {
 		t.Fatalf("fixture: no wind-up without the staff: %+v", mage)
 	}
 	hp := pendingVictimEntity(t, w, 3).HP
 	raw, _, _ := saveCurrentEffect(t, f)
 	cold := openCurrentEffectSave(t, f, raw).live.world
-	for range mage.AttackCountdown {
+	for left := mage.AttackCountdown; left > 0; left-- {
 		if pendingVictimEntity(t, w, 3).HP != hp {
-			t.Fatal("the blow landed before the wind-up ended")
+			t.Fatal("the cast landed before the wind-up ended")
 		}
-		if events := sim.StepObserved(w, nil); len(events) != 0 {
-			t.Fatalf("the staff in the pack released %+v", events)
+		events := sim.StepObserved(w, nil)
+		if cast := len(events) == 1 && events[0].Spell == 6 && events[0].Caster == 1 && events[0].Target == 3; cast != (left == 1) || !cast && len(events) != 0 {
+			t.Fatalf("%d steps before the end of the wind-up: released %+v", left-1, events)
 		}
 		sim.Step(cold, nil)
 		assertCurrentWorldEqual(t, w, cold, "wind-up without the staff")
 	}
-	if got := pendingVictimEntity(t, w, 3).HP; got >= hp || pendingVictimEntity(t, w, 1).AttackPhase != sim.AttackRelaxing {
-		t.Fatalf("victim HP %d from %d, phase %d; want a blow and its recovery", got, hp, pendingVictimEntity(t, w, 1).AttackPhase)
+	if mage = pendingVictimEntity(t, w, 1); mage.AttackPhase != sim.AttackRelaxing || mage.HeldCastSpell != 0 {
+		t.Fatalf("after the cast: phase %d, held spell %d; want the recovery and none", mage.AttackPhase, mage.HeldCastSpell)
 	}
 }

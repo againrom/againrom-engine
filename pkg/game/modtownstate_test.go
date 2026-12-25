@@ -69,7 +69,7 @@ func modTownStateFronts(t *testing.T) (plain, modded *FrontEnd) {
 // only by "mod":"skill-cap","key":"x" on the one stamped item and by the row
 // that names the code: without them its bytes are the same. The hashes hold
 // new Items and Effects with id 0 (SAV-1369) and each member's position block
-// as his loaded record has it (SAV-1393).
+// as his loaded record has it (SAV-1393); the mark lists no world-map place.
 func TestAnUnchangedModTownSaveAddsOnlyTheItemKeys(t *testing.T) {
 	plain, modded := modTownStateFronts(t)
 	sum := func(b []byte) string {
@@ -117,5 +117,5 @@ const (
 	modTownStateNoMod     = "a0b20ed972a254402bc658811e890064f3776370d6d669ad10f64d6805092757"
 	modTownStateUnchanged = "a0b20ed972a254402bc658811e890064f3776370d6d669ad10f64d6805092757"
 	modTownSaveNoMod      = "577ca33ffd1fb0f22f9b8481f5ec7e3e47898df9eafbe3218f5cc8c9d4acdde4"
-	modTownSaveUnchanged  = "c8b006cb2239472992a14f6a0817f333e59c90281ef0d8da2f176701f6e0874b"
+	modTownSaveUnchanged  = "16fc1b9b38f74db155749258394f9f539a3293c7a8c38b78b664f6ad76b8cd57"
 )
