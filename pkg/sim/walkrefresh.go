@@ -73,7 +73,7 @@ func (w *World) waitsBehind(s *routeScratch, i int) bool {
 		return false
 	}
 	c := route[0]
-	if (cell{x: e.X, y: e.Y}).chebyshevTo(c) != 1 || w.cellsOpen(s, i, c.x, c.y, e.TokenSize, true) || w.blockedVerdict(i, c) == 0 {
+	if (cell{x: e.X, y: e.Y}).chebyshevTo(c) != 1 || w.cellsOpen(s, i, c.x, c.y, e.TokenSize, true) || w.blockedVerdict(s, i, c) == 0 {
 		return false
 	}
 	w.turnToStep(i, c.x, c.y)
@@ -93,9 +93,10 @@ func (w *World) endBlockedWaits() {
 // besideClosedCell reports that entity i stands next to goal while goal is
 // closed to it: a walk there is refused on its first pass, and the unit stands
 // until the Group pass sends it again (MOVE-181, AI-1221, R2-ENGINE-1970). The
-// walk of a player keeps its target through that stand (DIV-2561).
-func (w *World) besideClosedCell(i int, goal cell) bool {
-	return cellOf(&w.entities[i]).chebyshevTo(goal) == 1 && !w.placementOpen(i, goal.x, goal.y)
+// walk of a player keeps its target through that stand (DIV-2561). s is the
+// walk's settled grid, nil outside a walk.
+func (w *World) besideClosedCell(s *routeScratch, i int, goal cell) bool {
+	return cellOf(&w.entities[i]).chebyshevTo(goal) == 1 && !w.placementOpenOn(s, i, goal.x, goal.y)
 }
 
 // blockedVerdict is the blocked-cell verdict for asker i at cell c
@@ -108,7 +109,7 @@ func (w *World) besideClosedCell(i int, goal cell) bool {
 // are the ground layer's: a flyer waits for the ground unit under the cell and
 // never for another flyer (MOVE-220, R2-ENGINE-2318). A walk refused beside its
 // closed goal holds nobody up (besideClosedCell).
-func (w *World) blockedVerdict(i int, c cell) uint8 {
+func (w *World) blockedVerdict(s *routeScratch, i int, c cell) uint8 {
 	a := &w.entities[i]
 	if footprintSide(a.TokenSize) != 1 || w.computerControlledUnit(*a) || w.claimOf(i).covers(a.ID, c.x, c.y) {
 		return 0
@@ -128,7 +129,7 @@ func (w *World) blockedVerdict(i int, c cell) uint8 {
 			}
 			return 0
 		case b.HasTarget && !b.Walk.Waited:
-			if !b.HasAttackTarget && w.besideClosedCell(j, cell{x: b.TargetX, y: b.TargetY}) {
+			if !b.HasAttackTarget && w.besideClosedCell(s, j, cell{x: b.TargetX, y: b.TargetY}) {
 				return 0
 			}
 			if a.TargetX != c.x || a.TargetY != c.y {

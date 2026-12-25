@@ -264,7 +264,7 @@ func (w *World) besideHeldGoal(i int, o *SavedActorOrder) bool {
 	if g == nil || g.AI[10] != o.Raw[10] || g.AI[11] != o.Raw[11] {
 		return false
 	}
-	return w.besideClosedCell(i, unpackCell(binary.LittleEndian.Uint16(o.Raw[10:])))
+	return w.besideClosedCell(nil, i, unpackCell(binary.LittleEndian.Uint16(o.Raw[10:])))
 }
 
 func (w *World) savedRoamReroll(g *SavedGroup, members []int) bool {

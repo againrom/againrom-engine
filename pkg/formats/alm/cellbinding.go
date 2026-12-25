@@ -1,6 +1,9 @@
 package alm
 
-import "fmt"
+import (
+	"fmt"
+	"iter"
+)
 
 // CellBinding is the type-9 cell arm's six-byte payload, not an item recipe
 // or a building caster. Coordinates are narrowed by the builder (UNIT-M10CELL-054).
@@ -66,12 +69,34 @@ func (m *Map) UnitSpellRecords(id uint16) map[uint16][]int {
 	if m == nil {
 		return out
 	}
-	bound := m.SackBound()
-	for i, r := range m.Enchantments {
-		if r.A&8 != 0 && !bound[uint32(i)] && uint32(r.B)|uint32(r.C)<<16 == uint32(id) {
-			spell := uint16(r.SpellRaw & 0xff)
+	for i, key := range m.unitSpellKeys() {
+		if key == uint32(id) {
+			spell := uint16(m.Enchantments[i].SpellRaw & 0xff)
 			out[spell] = append(out[spell], i)
 		}
+	}
+	return out
+}
+
+// unitSpellKeys are the unit spell records by their index in Enchantments, each
+// with the key it names.
+func (m *Map) unitSpellKeys() iter.Seq2[int, uint32] {
+	return func(yield func(int, uint32) bool) {
+		bound := m.SackBound()
+		for i, r := range m.Enchantments {
+			if r.A&8 != 0 && !bound[uint32(i)] && !yield(i, uint32(r.B)|uint32(r.C)<<16) {
+				return
+			}
+		}
+	}
+}
+
+// UnitSpellKeys are the unit ids the unit spell records name, whether or not a
+// unit holds them.
+func (m *Map) UnitSpellKeys() map[uint32]bool {
+	out := map[uint32]bool{}
+	for _, key := range m.unitSpellKeys() {
+		out[key] = true
 	}
 	return out
 }

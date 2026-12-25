@@ -515,7 +515,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 	g := mapGrid(m, nil, x.table)
 	structureNames := w.ownNames(namedStructure)
 	for i, o := range m.Objects {
-		r := ui.InspectionRecord{Kind: ui.KindStructure, Section: 4, Index: i, Cell: image.Pt(int(o.X>>8), int(o.Y>>8)), Spatial: true, Size: image.Pt(1, 1), Footprint: feet.structures[i], Label: namedLabel(structureNames[o.Field12], fmt.Sprintf("kind %d", o.Kind)), Player: int(o.Field0E & 0xffff), ScriptID: int(mapload.StructureKey(o)), SpellLink: int64(mapload.StructureKey(o))}
+		r := ui.InspectionRecord{Kind: ui.KindStructure, Section: 4, Index: i, Cell: image.Pt(o.Cell()), Spatial: true, Size: image.Pt(1, 1), Footprint: feet.structures[i], Label: namedLabel(structureNames[o.Field12], fmt.Sprintf("kind %d", o.Kind)), Player: int(o.Field0E & 0xffff), ScriptID: int(mapload.StructureKey(o)), SpellLink: int64(mapload.StructureKey(o))}
 		own := structureNames[o.Field12]
 		one := g
 		one.Structures = g.Structures[i : i+1]
@@ -550,7 +550,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 		for i, l := range loot.Records {
 			r := ui.InspectionRecord{Kind: lootKind(l), Section: 8, Index: i, Label: fmt.Sprintf("owner %d", l.Owner), Size: image.Pt(1, 1)}
 			if l.Ground() {
-				r.Label, r.Spatial, r.Cell = "ground loot", true, image.Pt(int(l.CellX()), int(l.CellY()))
+				r.Label, r.Spatial, r.Cell = "ground loot", true, lootCell(m, l)
 				sacks = append(sacks, ui.MapSack{Cell: r.Cell})
 				if len(x.sacks) > 0 {
 					r.Preview = x.sacks[0]

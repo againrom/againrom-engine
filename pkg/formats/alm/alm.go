@@ -85,7 +85,10 @@ type Object struct {
 // Anchor is where the structure stands, X and Y in 1/256 of a cell. The games
 // keep its cell in a word, so higher bits of X and Y are dropped
 // (ALM-PLACE-033).
-func (o Object) Anchor() (x, y uint32) { return o.X & 0xffffff, o.Y & 0xffffff }
+func (o Object) Anchor() (x, y uint32) { return o.X & ObjectCellBits, o.Y & ObjectCellBits }
+
+// ObjectCellBits are the bits of an Object's X and Y that Anchor keeps.
+const ObjectCellBits uint32 = 0xffffff
 
 // Cell is the cell of the anchor.
 func (o Object) Cell() (col, row int) {

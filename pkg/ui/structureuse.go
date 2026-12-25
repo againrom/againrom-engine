@@ -75,20 +75,34 @@ func (v *Viewer) dropUnseenStructures() {
 	if v.selStructure.Kind != InspectionStructure && len(v.loadedStructures) == 0 {
 		return
 	}
+	loaded := make(map[uint32]bool, len(v.loadedStructures))
+	for _, id := range v.loadedStructures {
+		loaded[id] = true
+	}
+	owners := make(map[uint32]uint32, len(v.structureStates))
+	// Backwards, so the first state of an id wins, as in structureState.
+	for _, s := range slices.Backward(v.structureStates) {
+		owners[s.ID] = s.Owner
+	}
+	unseen := map[uint32]bool{}
 	for _, record := range v.grid.Structures {
 		ref := InspectionSubject{InspectionStructure, record.ID}
-		if ref != v.selStructure && !slices.Contains(v.loadedStructures, record.ID) {
+		if ref != v.selStructure && !loaded[record.ID] {
 			continue
 		}
 		c := v.structureInfo[record.ID]
-		s, _ := v.structureState(ref)
 		col, row := terrain.AnchorCell(record.X, record.Y)
-		if c == nil || v.structureSight(s.Owner, c, image.Pt(col, row)) == FogVisible {
+		if c == nil || v.structureSight(owners[record.ID], c, image.Pt(col, row)) == FogVisible {
 			continue
 		}
 		if ref == v.selStructure {
 			v.selStructure = InspectionSubject{}
 		}
-		v.loadedStructures = slices.DeleteFunc(slices.Clone(v.loadedStructures), func(id uint32) bool { return id == record.ID })
+		if loaded[record.ID] {
+			unseen[record.ID] = true
+		}
+	}
+	if len(unseen) > 0 {
+		v.loadedStructures = slices.DeleteFunc(slices.Clone(v.loadedStructures), func(id uint32) bool { return unseen[id] })
 	}
 }

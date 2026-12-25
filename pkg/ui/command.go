@@ -925,6 +925,15 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 	// is the point of mapping here rather than in each of them.
 	in.CursorX, in.CursorY = v.windowToFrame(in.CursorX, in.CursorY)
 
+	// A rectangle already finished keeps its press: the primary button does
+	// nothing more until it goes down anew.
+	if in.PrimaryPressed {
+		v.boxSpent = false
+	}
+	if v.boxSpent {
+		in.Viewer.PrimaryDown, in.PrimaryReleased, in.PrimaryDouble = false, false, false
+	}
+
 	// THE INVENTORY'S OWN BOXES SWALLOW THEIR OWN BUTTONS, and it is the FIRST
 	// statement here so that nothing below can have already run for a press
 	// one of them took (hotfix: the window is drawn over the world and the

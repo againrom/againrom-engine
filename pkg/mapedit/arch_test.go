@@ -138,6 +138,9 @@ var almReferences = nameTable{
 	"groupbrush.go/" + fileScope:                 {"alm.InstallTileGroups", "alm.TileGroupCount"},
 	"corner.go/wordGroup":                        {"alm.TileGroup"},
 
+	// The bits of a coordinate the game reads are the format's to state.
+	"section.go/(*Editor).cellBits": {"alm.ObjectCellBits", "alm.SackCellBits"},
+
 	// The Againrom speakers record is read and written whole through its codec.
 	"speakers.go/(*Editor).MapSpeakers":    {"alm.DecodeSpeakersRecord", "alm.MapSpeaker", "alm.SpeakersRecordTypeID"},
 	"speakers.go/(*Editor).SetMapSpeakers": {"alm.FrameSpeakersRecord", "alm.MapSpeaker", "alm.SpeakersRecordTypeID"},

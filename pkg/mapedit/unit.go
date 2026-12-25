@@ -68,7 +68,8 @@ func renumberUnit(e *Editor, w walk, rec []byte) error {
 }
 
 // nextUnitID is the unit id one above the highest of the units w walks and of
-// the Target_Unit parameters of the script.
+// the Target_Unit parameters of the script, past every id a surviving unit
+// spell record names: a unit that took it would take the spell.
 func (e *Editor) nextUnitID(w walk) (uint16, error) {
 	highest := uint32(0)
 	for k := 0; k < w.n(); k++ {
@@ -80,6 +81,13 @@ func (e *Editor) nextUnitID(w walk) (uint16, error) {
 		return 0, err
 	}
 	highest = max(highest, scripted)
+	view, err := e.Map()
+	if err != nil {
+		return 0, err
+	}
+	for named := view.UnitSpellKeys(); highest < 0xFFFF && named[highest+1]; {
+		highest++
+	}
 	if highest >= 0xFFFF {
 		return 0, fmt.Errorf("the highest unit id is already %d", highest)
 	}

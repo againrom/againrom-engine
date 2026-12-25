@@ -711,14 +711,21 @@ func footprintsOverlap(ax, ay int32, as uint8, bx, by int32, bs uint8) bool {
 // placementOpen is the fit test outside a search: terrain-open on every cell and
 // admitted by occupancyOpenFootprint over a pooled one-off plan.
 func (w *World) placementOpen(self int, x, y int32) bool {
+	return w.placementOpenOn(nil, self, x, y)
+}
+
+// placementOpenOn is placementOpen over the caller's settled grid s, or with
+// none over a pooled one-off plan.
+func (w *World) placementOpenOn(s *routeScratch, self int, x, y int32) bool {
 	e := w.entities[self]
 	if !w.terrainOpenFootprint(e, x, y) {
 		return false
 	}
-	s := tickRouteScratch(w)
-	ok := w.occupancyOpenFootprint(s, self, x, y)
-	releaseRouteScratch(s)
-	return ok
+	if s == nil {
+		s = tickRouteScratch(w)
+		defer releaseRouteScratch(s)
+	}
+	return w.occupancyOpenFootprint(s, self, x, y)
 }
 
 // occupancyOpenFootprint is placementOpen's scratch-backed occupancy half.

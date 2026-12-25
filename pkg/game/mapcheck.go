@@ -461,6 +461,12 @@ func (c *mapCheck) holds(r image.Rectangle) bool {
 
 func unitCell(u alm.Unit) image.Point { return image.Pt(int(u.X>>8), int(u.Y>>8)) }
 
+// lootCell is the cell the game lays the sack r of m on.
+func lootCell(m *alm.Map, r alm.LootRecord) image.Point {
+	x, y := m.SackCell(r)
+	return image.Pt(int(x), int(y))
+}
+
 // lootKind is the inspection kind of type-8 record r.
 func lootKind(r alm.LootRecord) ui.RecordKind {
 	if r.Ground() {
@@ -528,7 +534,7 @@ func (c *mapCheck) recordOutside() []mapHit {
 		}
 	}
 	for i, st := range mapload.Structures(c.m, c.x.table) {
-		anchor := image.Pt(int(c.m.Objects[i].X>>8), int(c.m.Objects[i].Y>>8))
+		anchor := image.Pt(c.m.Objects[i].Cell())
 		r := structureFootprint(st)
 		switch {
 		case !c.inside(anchor):
@@ -543,7 +549,7 @@ func (c *mapCheck) recordOutside() []mapHit {
 		if !r.Ground() {
 			continue
 		}
-		if cell := image.Pt(int(r.CellX()), int(r.CellY())); !c.inside(cell) {
+		if cell := lootCell(c.m, r); !c.inside(cell) {
 			out = append(out, mapHit{Kind: ui.KindSack, Index: i, Cell: cell, HasCell: true,
 				Text: c.say("editor.check.outside.sack", cell.X, cell.Y, c.width(), c.height())})
 		}
@@ -568,7 +574,7 @@ func (c *mapCheck) structureBorder() []mapHit {
 		} else if r.In(play) {
 			continue
 		}
-		anchor := image.Pt(int(c.m.Objects[i].X>>8), int(c.m.Objects[i].Y>>8))
+		anchor := image.Pt(c.m.Objects[i].Cell())
 		out = append(out, mapHit{Kind: ui.KindStructure, Index: i, Cell: anchor, HasCell: true,
 			Text: c.say("editor.check.border.footprint", r.Min.X, r.Min.Y, r.Dx(), r.Dy(), c.playableText(play), c.tail("structure-border", ""))})
 	}
@@ -743,7 +749,7 @@ func (c *mapCheck) playerSight() []mapHit {
 			continue
 		}
 		if len(h.Records) == 0 {
-			h.Index, h.Cell = i, image.Pt(int(o.X>>8), int(o.Y>>8))
+			h.Index, h.Cell = i, image.Pt(o.Cell())
 		}
 		h.Records = append(h.Records, ui.RecordRef{Kind: ui.KindStructure, Index: i})
 	}
@@ -758,7 +764,7 @@ func (c *mapCheck) ownerSlot() []mapHit {
 	var out []mapHit
 	for i, o := range c.m.Objects {
 		if err := rosterSlotError(c.m, o.Field0E&0xffff); err != nil {
-			out = append(out, mapHit{Kind: ui.KindStructure, Index: i, Cell: image.Pt(int(o.X>>8), int(o.Y>>8)), HasCell: true, Text: c.say("editor.check.owner.structure", c.x.inLanguage(err).Error(), c.tail("owner-slot", ""))})
+			out = append(out, mapHit{Kind: ui.KindStructure, Index: i, Cell: image.Pt(o.Cell()), HasCell: true, Text: c.say("editor.check.owner.structure", c.x.inLanguage(err).Error(), c.tail("owner-slot", ""))})
 		}
 	}
 	return out
@@ -774,7 +780,7 @@ func (c *mapCheck) itemCode() []mapHit {
 			if err := c.x.checkItem(int64(e.ItemCode())); err != nil {
 				h := mapHit{Kind: lootKind(r), Index: i, Text: c.say("editor.check.item.element", n, err)}
 				if r.Ground() {
-					h.Cell, h.HasCell = image.Pt(int(r.CellX()), int(r.CellY())), true
+					h.Cell, h.HasCell = lootCell(c.m, r), true
 				}
 				out = append(out, h)
 			}
@@ -790,7 +796,7 @@ func (c *mapCheck) structureKind() []mapHit {
 	var out []mapHit
 	for i, o := range c.m.Objects {
 		if err := c.x.checkStructureKind(int64(byte(o.Kind))); err != nil {
-			out = append(out, mapHit{Kind: ui.KindStructure, Index: i, Cell: image.Pt(int(o.X>>8), int(o.Y>>8)), HasCell: true, Text: err.Error()})
+			out = append(out, mapHit{Kind: ui.KindStructure, Index: i, Cell: image.Pt(o.Cell()), HasCell: true, Text: err.Error()})
 		}
 	}
 	return out
@@ -854,7 +860,7 @@ func (c *mapCheck) leftOut() []mapHit {
 				hit.Text = c.say("editor.check.leftout.link", n, why.Record-1)
 			}
 			if r.Ground() {
-				hit.Cell, hit.HasCell = image.Pt(int(r.CellX()), int(r.CellY())), true
+				hit.Cell, hit.HasCell = lootCell(c.m, r), true
 			}
 			out = append(out, hit)
 		}
@@ -893,7 +899,7 @@ func (c *mapCheck) structureOverlap() []mapHit {
 		refused := mapload.StructureCensus(&cut, c.x.table).Refused
 		if refused > prev {
 			o := c.m.Objects[i]
-			out = append(out, mapHit{Kind: ui.KindStructure, Index: i, Cell: image.Pt(int(o.X>>8), int(o.Y>>8)), HasCell: true,
+			out = append(out, mapHit{Kind: ui.KindStructure, Index: i, Cell: image.Pt(o.Cell()), HasCell: true,
 				Text: c.say("editor.check.structure.overlap", refused-prev, c.tail("structure-overlap", ""))})
 		}
 		prev = refused
@@ -908,7 +914,7 @@ func (c *mapCheck) sackDuplicate() []mapHit {
 		if !r.Ground() {
 			continue
 		}
-		cell := image.Pt(int(r.CellX()), int(r.CellY()))
+		cell := lootCell(c.m, r)
 		if !c.inside(cell) {
 			continue
 		}

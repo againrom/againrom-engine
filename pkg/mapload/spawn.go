@@ -882,7 +882,8 @@ func unitRowDefinition(t *Table, index int, diff Difficulty) (data.UnitDef, [sim
 	}
 	worn := wornFromWeaponItem(weaponItem)
 	cells, _ := creatureGearCells(gear)
-	if cells[cellShield] == "" && (weaponItem.Empty() || WeaponAllowsShield(data.ItemCode(weaponItem.Code), t)) {
+	// A template that states a shield, even an empty one, replaces the row's.
+	if gear.Shield == nil && (weaponItem.Empty() || WeaponAllowsShield(data.ItemCode(weaponItem.Code), t)) {
 		cells[cellShield] = shield
 	}
 	gearWorn, _, _, gerr := wearRowItems(cells, anyWearer, t)

@@ -167,7 +167,7 @@ func (f *flow) endingRows() ([]string, int) {
 		rows[i] = row.Name
 	}
 	if f.hallHasArtButton() {
-		return rows, max(10, len(rows)) // one page of every record (R2-ENGINE-6060)
+		return rows, hallFit // one page of every record (R2-ENGINE-6060)
 	}
 	return rows, 10
 }
@@ -188,10 +188,14 @@ var hallEndRect = image.Rect(0x230, 0x1a0, 0x25c, 0x1c0)
 // hallOK is the picture over hallEndRect: none, HallOK's first or its second.
 type hallOK int
 
+// hallFit is how many of the hall's rows, 24 pixels apart from row 145, start
+// inside the 480-pixel frame.
+const hallFit = 14
+
 // hallHasArtButton reports the hall layout whose only control is the art's
-// own button.
+// own button: a list with more rows than fit takes pages and their buttons.
 func (f *flow) hallHasArtButton() bool {
-	return f.endingPage == 2 && f.ending.HallBackground != nil
+	return f.endingPage == 2 && len(f.ending.Hall) <= hallFit && f.ending.HallBackground != nil
 }
 
 func (f *flow) endingButtonRect(index int) image.Rectangle {

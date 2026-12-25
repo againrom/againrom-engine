@@ -81,7 +81,7 @@ func TestAWalkRefusedBesideItsGoalHoldsNobodyUp(t *testing.T) {
 				a, b := &w.entities[i], &w.entities[j]
 				a.HasTarget, a.TargetX, a.TargetY = true, 15, 10
 				b.HasTarget, b.TargetX, b.TargetY = true, tc.goal.x, tc.goal.y
-				if got := w.blockedVerdict(i, cell{x: 11, y: 10}); got != tc.want {
+				if got := w.blockedVerdict(nil, i, cell{x: 11, y: 10}); got != tc.want {
 					t.Errorf("asker %d before a walk to %s: verdict %d, want %d", asker, tc.name, got, tc.want)
 				}
 			}

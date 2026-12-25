@@ -231,7 +231,7 @@ func (w *World) applySpellDelivery(d spellDelivery, obs *castObs) {
 		if si := indexOfStructure(w.structures, StructureID(d.Target)); si >= 0 {
 			rule, power := d.Rule, d.Power
 			if d.Payload != nil && d.Payload.IsDirectDamage() {
-				applySavedDirectDamage(&rule, d.Payload)
+				w.applySavedDirectDamage(&rule, d.Payload)
 				power = 0
 			}
 			w.applyStructureSpell(&w.structures[si], rule, power)
@@ -270,7 +270,7 @@ func (w *World) damageTornBody(ci, ti int, d spellDelivery) {
 		if read, ok := readSavedPayload(d.Payload); !ok || !read.direct {
 			return
 		}
-		applySavedDirectDamage(&rule, d.Payload)
+		w.applySavedDirectDamage(&rule, d.Payload)
 		power = 0
 	}
 	if body.Owner == 0 || !w.reachesUnit(body) || untornActor(body) || !rule.Damaging || spellArmOf(rule.arm()).drain {

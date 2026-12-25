@@ -249,7 +249,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A press on the shelf of the Shop that is already open keeps its place, as in the original. Before, the shelf went back to its first row.
 - [BASE] A fallen fighter of yours who bleeds jerks at each loss of health, as in the original: the end of his fall plays again. Before, he lay still and only groaned.
 - [BASE] A move of the pointer inside one icon of the spell book with both mouse buttons held drops the chosen spell, as in the original. Before, the pointer had to reach another icon.
-- [BASE] The Hall of Fame shows every record on its page, and its close button works however many there are. Before, a list longer than ten got pages and other buttons.
+- [BASE] The Hall of Fame shows up to fourteen records on one page with its own close button. Before, a list longer than ten got pages and other buttons.
 - [BASE] While a unit strikes, shoots or casts, a double click no longer takes his weapon or shield off the figure or puts another one on, as in the original. Before, an archer could lose his bow in the middle of a shot.
 - [BASE] With nobody selected, Alt and a click on a unit that carries a group number select its whole group, as in the original. The view stays where it is.
 - [BASE] A click on the map with a hand that slips a little aside is a click now, as in the original, so your order is not lost. Before, a short slanting slip was taken for a selection box.
@@ -361,6 +361,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A press between the buttons of the order panel closes the spell book when a cast waits for its target; the cast stays ready.
 - [ROM2] In an inn on a map, About on a quest without a text says "Nothing to say". Before, nothing opened.
 - [BASE] In an inn on a map where you already have a quest, the first button reads "Cancel quest" and About stays silent and carries no word, as in the original.
+- [BASE] A Heal on a unit whose health stands above its maximum, as some saves keep it, leaves that health. Before, it took health down to the maximum.
 
 ### For map makers and modders
 
@@ -480,6 +481,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A trigger that names an action the map does not hold shows the message of the map's first action, when that action is a message. Before, it showed nothing.
 - [ROM2] In a map script the unit number 10001 is always the main hero, also when a unit of the map has that number. Before, the script took the map's unit.
 - [BASE] In the script instant that casts a spell from a cell, only a power of 0 stands for the default 99. A multiple of 65536 now casts with power 0, as in the original.
+- [BASE] A mod's spell damage table now counts once for a spell that flies to its target. Before, the table multiplied its damage a second time on arrival.
 
 ### For developers
 

@@ -912,7 +912,7 @@ func (w *World) applyAreaCells(e cellEffect, rule SpellRule, cells []uint16) {
 			return
 		}
 		if kept.direct {
-			applySavedDirectDamage(&rule, stored)
+			w.applySavedDirectDamage(&rule, stored)
 			// The stored pair is whole: no power and no other pair joins it.
 			e.Current, e.Power, e.DamageMin, e.DamageMax = nil, 0, 0, 0
 		}

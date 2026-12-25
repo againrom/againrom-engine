@@ -143,6 +143,7 @@ func (e *Editor) resizeApply(r Resize, rep ResizeReport, w, h int) ([]ResizeItem
 	if err != nil {
 		return nil, err
 	}
+	sackBits := e.cellBits(KindLoot)
 	for _, rc := range recs {
 		if rep.Offset == (Cell{}) {
 			break
@@ -166,6 +167,16 @@ func (e *Editor) resizeApply(r Resize, rep ResizeReport, w, h int) ([]ResizeItem
 	f := e.locate()
 	loaded := e.u32(f.required(alm.TypeMeta).abs(alm.MetaBitmask))
 	e.apply(e.sizeEdit(f, w, h, r.Width, r.Height))
+	// A map grown past 256 cells reads a sack's whole words.
+	if e.cellBits(KindLoot) != sackBits {
+		for _, rc := range recs {
+			if rc.own && rc.item.Kind == KindLoot {
+				if err := e.Move(rc.item.Kind, rc.item.Index, rc.x, rc.y); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
 	// Every old cell keeps its planes wherever it lands, the second game's
 	// band included: no plane's band bounds a size change.
 	if _, err := e.pastePatch(patch, Cell{ox + rep.Offset.X, oy + rep.Offset.Y}, [3]int{}); err != nil {
@@ -318,8 +329,9 @@ func (e *Editor) resizeRecords(off Cell, w, h int, admits func(ResizeItem, int, 
 			r := resizeRecord{item: ResizeItem{Kind: k, Name: sec.name, Index: i}}
 			first := [2]bool{}
 			if sec.cellless == nil || !sec.cellless(rec) {
-				x := int64(binary.LittleEndian.Uint32(rec[sec.x:])) << sec.cellShift
-				y := int64(binary.LittleEndian.Uint32(rec[sec.y:])) << sec.cellShift
+				bits := int64(e.cellBits(k))
+				x := int64(binary.LittleEndian.Uint32(rec[sec.x:])) << sec.cellShift & bits
+				y := int64(binary.LittleEndian.Uint32(rec[sec.y:])) << sec.cellShift & bits
 				nx, ny := x+int64(off.X)<<8, y+int64(off.Y)<<8
 				r.own, r.item.From, first = true, Cell{int(x >> 8), int(y >> 8)}, [2]bool{true, true}
 				r.item.To = Cell{int(nx >> 8), int(ny >> 8)}

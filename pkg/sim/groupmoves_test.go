@@ -587,7 +587,7 @@ func TestAFlyerWaitsForGroundUnitsAlone(t *testing.T) {
 			if e.Transit == 0 {
 				t.Fatal("fixture: unit 2 never left its tile")
 			}
-			if got := w.blockedVerdict(0, cell{e.X, e.Y}); got != c.want {
+			if got := w.blockedVerdict(nil, 0, cell{e.X, e.Y}); got != c.want {
 				t.Errorf("a flyer before a moving %s: verdict %d, want %d", c.name, got, c.want)
 			}
 		}

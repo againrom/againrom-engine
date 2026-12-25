@@ -249,7 +249,7 @@ func (w *World) applyFrozenPoint(ci, ti int, rule SpellRule, payload *SavedEffec
 		return
 	}
 	if read.direct {
-		applySavedDirectDamage(&rule, payload)
+		w.applySavedDirectDamage(&rule, payload)
 		rule.Delivery = 1
 		if w.ordinaryEffect(ci, ti, rule, 0) {
 			w.markSpellEffect(ti, rule.ID)

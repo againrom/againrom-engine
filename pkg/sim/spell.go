@@ -73,9 +73,10 @@ type SpellRule struct {
 	itemCast bool
 	// unbidden marks a release of a bookCast.Unbidden record.
 	unbidden bool
-	// pairFixed marks an area's pair already divided by the struck unit's
-	// footprint: the columns are the pair itself, and no table or power scales
-	// it again. fixedBlessWhole is blessWhole of the undivided pair.
+	// pairFixed marks a pair already made: an area's, divided by the struck
+	// unit's footprint, or a stored direct-damage one. The columns are the pair
+	// itself, and no table or power scales it again. fixedBlessWhole is what
+	// blessWhole answers for it.
 	pairFixed, fixedBlessWhole bool
 	// struckAlone marks a weapon's spell that lands its effect on the struck
 	// unit without its area.
@@ -1407,7 +1408,8 @@ func (w *World) weaponRiderApply(ai, ti int, landing blowLanding, obs *castObs) 
 
 // applySpellHealing rolls a restorative cast of ci, below 0 for a cast with no
 // caster (MAGIC-302, MAGIC-485, R2-ENGINE-2235), skipping before the draw when
-// MaxHP <= 0 or HealthRegenPeriod == 0, and caps the gain at MaxHP - HP.
+// MaxHP <= 0 or HealthRegenPeriod == 0, and caps the gain at MaxHP - HP, or
+// at 0 for health that stands above the maximum.
 func (w *World) applySpellHealing(ci, vi int, rule SpellRule, power int32) {
 	target := &w.entities[vi]
 	if target.MaxHP <= 0 || int16(target.HealthRegenPeriod) == 0 {
@@ -1416,7 +1418,7 @@ func (w *World) applySpellHealing(ci, vi int, rule SpellRule, power int32) {
 	before := target.HP
 	base, spread := w.payloadPair(ci, rule, power)
 	amount := w.spellRow().healAmount(w, base, spread)
-	if cap := int64(target.MaxHP) - int64(target.HP); amount > cap {
+	if cap := max(int64(target.MaxHP)-int64(target.HP), 0); amount > cap {
 		amount = cap
 	}
 	target.setCurrentHealth(int32(int64(target.HP) + amount))

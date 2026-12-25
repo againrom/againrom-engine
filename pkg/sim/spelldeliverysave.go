@@ -57,7 +57,8 @@ func (w *World) NativeSpellDeliverySaveStates() []SpellDeliverySaveState {
 		}
 		target, atUnit := d.Target, !d.AtCell
 		if d.TargetKind == AttackTargetStructure {
-			p.Structure = &target
+			structure := target
+			p.Structure = &structure
 			target, atUnit = 0, false
 		}
 		out = append(out, SpellDeliverySaveState{Remaining: d.Remaining, Released: d.Released, Attribution: d.AtCell || !d.Rule.Defensive, Target: target, HasTarget: atUnit, Caster: d.Caster, HasCaster: d.HasCaster, FromX: d.FromX, FromY: d.FromY, Area: a, AtCell: d.AtCell, Policy: p, TransportStopped: d.TransportStopped, ChildStopped: d.ChildStopped})

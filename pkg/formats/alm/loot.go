@@ -70,11 +70,17 @@ func (r LootRecord) CellY() int32 { return int32(r.Y) >> 8 }
 // coordinate (ALM-SACK-065). A map past 256 cells, which only this engine
 // loads, keeps the whole coordinate.
 func (m *Map) SackCell(r LootRecord) (x, y int32) {
-	x, y = r.CellX(), r.CellY()
-	if m.Width > 256 || m.Height > 256 {
-		return x, y
+	bits := SackCellBits(int(m.Width), int(m.Height))
+	return int32(uint32(r.X)&bits) >> 8, int32(uint32(r.Y)&bits) >> 8
+}
+
+// SackCellBits are the bits of a sack's X and Y that make its cell on a map of
+// width x height cells.
+func SackCellBits(width, height int) uint32 {
+	if width > 256 || height > 256 {
+		return ^uint32(0)
 	}
-	return x & 0xff, y & 0xff
+	return 0xffff
 }
 
 // Loot is a map's decoded type-8 payload: every loot record the section

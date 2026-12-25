@@ -402,7 +402,31 @@ func (e *Editor) Position(k Kind, i int) (x, y uint32, err error) {
 	if sec.cellless != nil && sec.cellless(rec) {
 		return 0, 0, fmt.Errorf("mapedit: %s %d has no map cell", sec.name, i)
 	}
-	return binary.LittleEndian.Uint32(rec[sec.x:]) << sec.cellShift, binary.LittleEndian.Uint32(rec[sec.y:]) << sec.cellShift, nil
+	bits := e.cellBits(k)
+	x = binary.LittleEndian.Uint32(rec[sec.x:]) << sec.cellShift & bits
+	y = binary.LittleEndian.Uint32(rec[sec.y:]) << sec.cellShift & bits
+	return x, y, nil
+}
+
+// cellBits are the bits of a k record's X and Y that make its cell on this map,
+// as the game reads them: every bit of a kind it does not mask.
+func (e *Editor) cellBits(k Kind) uint32 {
+	switch k {
+	case KindStructure:
+		return alm.ObjectCellBits
+	case KindLoot:
+		return alm.SackCellBits(e.GridSize())
+	}
+	return ^uint32(0)
+}
+
+// keepUnread is v with the bits of old outside bits. A v that reaches outside
+// them itself is written whole.
+func keepUnread(old, v, bits uint32) uint32 {
+	if v&^bits != 0 {
+		return v
+	}
+	return old&^bits | v
 }
 
 // Place appends record after k's last record and returns its index. The
@@ -551,8 +575,8 @@ func (e *Editor) cloneFrom(src *Editor, copyOf bool, k Kind, i int, x, y uint32)
 }
 
 // Move sets the X and Y words of k's record i to the raw fixed-point values
-// x and y, leaving every other byte as it arrived. Neither value is checked
-// against the map; the host owns that check.
+// x and y, leaving every other byte and every bit the game does not read as it
+// arrived. Neither value is checked against the map; the host owns that check.
 func (e *Editor) Move(k Kind, i int, x, y uint32) error {
 	w, err := e.walkIndex(k, "move", i)
 	if err != nil {
@@ -561,6 +585,11 @@ func (e *Editor) Move(k Kind, i int, x, y uint32) error {
 	at, _ := w.at(i)
 	if w.sec.cellless != nil && w.sec.cellless(w.record(e, i)) {
 		return fmt.Errorf("mapedit: cannot move %s %d: it has no map cell", w.sec.name, i)
+	}
+	if bits := e.cellBits(k); bits != ^uint32(0) {
+		rec := w.record(e, i)
+		x = keepUnread(binary.LittleEndian.Uint32(rec[w.sec.x:])<<w.sec.cellShift, x, bits)
+		y = keepUnread(binary.LittleEndian.Uint32(rec[w.sec.y:])<<w.sec.cellShift, y, bits)
 	}
 	x, y = x>>w.sec.cellShift, y>>w.sec.cellShift
 	if w.sec.checkCell != nil {

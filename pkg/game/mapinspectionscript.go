@@ -245,7 +245,7 @@ func describeTarget(m *alm.Map, heroes ui.HeroLabels, param, value uint32) (stri
 	case scriptStructParam:
 		for _, o := range slices.Backward(m.Objects) {
 			if mapload.StructureKey(o) == value {
-				c := image.Pt(int(o.X>>8), int(o.Y>>8))
+				c := image.Pt(o.Cell())
 				return fmt.Sprintf("structure %d at %d,%d", value, c.X, c.Y), c, true
 			}
 		}

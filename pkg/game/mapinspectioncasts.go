@@ -170,7 +170,7 @@ func (x *MapInspector) inspectionEnchantment(i int, e alm.Enchantment, m *alm.Ma
 		if m != nil {
 			for _, o := range m.Objects {
 				if mapload.StructureKey(o) == uint32(e.B)|uint32(e.C)<<16 {
-					r.Cell, r.Spatial = image.Pt(int(o.X>>8), int(o.Y>>8)), true
+					r.Cell, r.Spatial = image.Pt(o.Cell()), true
 					break
 				}
 			}
