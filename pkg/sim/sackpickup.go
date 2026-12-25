@@ -229,6 +229,9 @@ func (w *World) stepSackPickup(i int, obs *castObs) (completed bool) {
 	if outcome == SackPickupTaken {
 		completed = true
 		taken = w.afterCollect(i, e.PendingOrder, taken)
+	} else {
+		w.latchPost(i) // Every end of a pickup posts the unit where it stands (AI-645).
+		w.syncSavedPost(i)
 	}
 	obs.recordSackPickup(SackPickupSettled{taken, outcome})
 	return completed

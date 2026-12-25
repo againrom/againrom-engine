@@ -178,12 +178,13 @@ type bareRows struct{ data.Collection }
 
 func (bareRows) EntryStrings(int) []string { return nil }
 
-// rowlessHero is the collection of a hero built under the typed name when no
-// row is named row: a woman unless the typed suffix says otherwise (HERO-163).
-func rowlessHero(typed, row string) data.Collection {
+// rowlessHero is rows with a hero built under the typed name when no row is
+// named row, and his index: a woman unless the typed suffix says otherwise
+// (HERO-163).
+func rowlessHero(rows data.Collection, typed, row string) (data.Collection, int) {
 	_, suffix, point := strings.Cut(typed, ".")
 	female := !point || strings.HasPrefix(suffix, "f")
-	return data.RowlessHuman(row, sim.HeroTypeID(false, female), female)
+	return data.RowlessHuman(rows, row, sim.HeroTypeID(false, female), female)
 }
 
 // SummonedHero is the roster member of the Humans row name built as a player
@@ -206,7 +207,7 @@ func SummonedHero(name string, t *Table) (PartyMember, bool) {
 			local.Humans = bareRows{t.Humans}
 		}
 		if row == data.NotFound {
-			local.Humans, row = rowlessHero(typed, name), 1
+			local.Humans, row = rowlessHero(t.Humans, typed, name)
 		}
 		t = &local
 	}
@@ -291,7 +292,8 @@ func (classKeys) cheatPlacement(name string, t, local *Table, placement alm.Unit
 			if !local.heroMode {
 				return row, placement, fmt.Errorf("actor name is unknown")
 			}
-			local.Humans, row, local.rowless = rowlessHero(typed, name), 1, true
+			local.rowless = true
+			local.Humans, row = rowlessHero(t.Humans, typed, name)
 		}
 		local.NPC = nil
 		local.composedNPC = map[int32]int{1: row}

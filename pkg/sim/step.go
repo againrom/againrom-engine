@@ -1008,14 +1008,20 @@ func (w *World) attachMoveOrder(i int, x, y int32, pickup bool) {
 	e.clearGroupSpeed()
 	order := orderMove
 	if pickup {
-		// The walk to a sack stands in a Group of order 0 and leaves the
-		// order the unit held (AI-1223, R2-ENGINE-1626).
-		order, e.ActorState, e.Retreat = orderNone, actorStateAcquire, RetreatContinuation{}
+		// The walk to a sack stands in a Group of order 0 (AI-1223).
+		order = orderNone
 	}
 	// commandGroup takes the member out of the group it stood in and puts it,
 	// alone, into a fresh command group held at the move order, which has no
 	// walk home.
 	w.commandGroup([]int{i}, order, cell{x: x, y: y})
+	if pickup {
+		// The new Group leaves its member at Guard; a pickup leaves the order
+		// the unit held, so no post calls it back (AI-1223, R2-ENGINE-1626).
+		// Its progress stands: a strike the order has left does not hold it.
+		e.ActorState = actorStateAcquire
+		w.syncSavedOrderState(i)
+	}
 	w.syncSavedDestination(i)
 }
 

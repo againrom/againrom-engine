@@ -3,12 +3,12 @@ package sim
 import "testing"
 
 // An idle Teleport-ready computer unit with a hostile 8 cells away inside
-// its attack range plus one takes the in-place attack order on it and does
-// not move. R2-ENGINE-3001, R2-ENGINE-1788.
+// its attack range takes the in-place attack order on it and does not
+// move. R2-ENGINE-3001, R2-ENGINE-501.
 func TestIdlePlannerAttacksTheNearestHostileInRangeWithoutMoving(t *testing.T) {
 	w := teleportWorld(t, true, true, 10, 30, 0, 30)
 	self := &w.entities[0]
-	self.Reach = 8
+	self.Reach, self.ScanRange = 8, 10
 	self.Book.Slots[22].Defensive = 1 // Teleport is defensive; no engage draw to cast.
 	self.AttackCharge, self.AlwaysHits, self.DamageBase = 1, true, 1
 	self.Facing = 64
@@ -41,7 +41,7 @@ func TestIdlePlannerAttacksTheNearestHostileInRangeWithoutMoving(t *testing.T) {
 }
 
 // An idle Teleport-ready computer unit whose only hostile stands beyond its
-// attack range plus one stays where it is and walks nowhere.
+// attack range stays where it is and walks nowhere.
 func TestIdlePlannerStaysWhenEveryHostileIsBeyondItsRange(t *testing.T) {
 	w := teleportWorld(t, true, true, 10, 30, 0, 30)
 	self := &w.entities[0]

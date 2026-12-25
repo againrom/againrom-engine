@@ -109,7 +109,7 @@ func TestNativeCityItemKnownFieldsUseConstructorOperands(t *testing.T) {
 	for _, tc := range []struct {
 		product float64
 		want    uint16
-	}{{-1.75, 0xffff}, {65536.75, 0}} {
+	}{{-1.75, 0xffff}, {65536.75, 0x7fff}} { // Past the word, the nearest value (DIV-7560).
 		table := nativeItemTestTable()
 		table.Shapes = nativeItemScale{1, 1, 1, tc.product}
 		table.Materials = nativeItemScale{1, 1, 1, 1, 1, 1, 1, 1, 1, 1}

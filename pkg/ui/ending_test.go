@@ -264,6 +264,8 @@ func TestMenuCreditsLeadToTheHallAfterAFinishedCampaign(t *testing.T) {
 			if a.Screen() != ScreenEnding || a.flow.endingPage != 2 {
 				t.Fatal("the credits must lead to the hall", a.Screen(), a.flow.endingPage)
 			}
+			// The input that closed the roll ends before the hall takes one.
+			a.step(appInput{}, time.Now())
 			if err := a.HeadlessActivate("Back"); err != nil {
 				t.Fatal(err)
 			}

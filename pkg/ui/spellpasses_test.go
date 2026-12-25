@@ -90,7 +90,7 @@ func newSpellPassFixture(t *testing.T) (*Viewer, *spellPassTarget) {
 	v := commandViewer(t)
 	v.cam.X, v.cam.Y = 0, 0
 	v.unshaded = true
-	v.sun.Theta, v.sun.ShroudObject, v.sun.ShroudUnit = 0.05, 8, 4 // the fixture units are invisible owners: each casts one quarter-darkness shadow at the unit-path level
+	v.sun.Theta, v.sun.ShroudObject, v.sun.ShroudUnit = 0.05, 8, 4 // the fixture units are invisible and share their sight (TERR-191): each casts one quarter-darkness shadow at the unit-path level
 	r := &spellPassTarget{t: t, v: v, pixels: image.NewRGBA(image.Rect(0, 0, 256, 256)),
 		effects: make(map[*terrain.EffectFrame]string), bodies: make(map[*terrain.StaticFrame]string)}
 	var entities []MapEntity
@@ -98,7 +98,7 @@ func newSpellPassFixture(t *testing.T) (*Viewer, *spellPassTarget) {
 		art := unitArt(32, 32, 16, 16, 32, 32)
 		art.Frames[0].Palette[5] = c
 		entity := withFrame(image.Pt(4, 4), art)
-		entity.ID, entity.Translucent = uint32(i+1), true
+		entity.ID, entity.Translucent, entity.SharesSight = uint32(i+1), true, true
 		entities = append(entities, entity)
 		r.bodies[art.Frames[0]] = []string{"body1", "body2"}[i]
 	}

@@ -254,7 +254,7 @@ func TestRetireDocument1115RefusesDanglingMalformedAndImplicitGC(t *testing.T) {
 		{"retired unknown class", func(d *DocumentData, _ *[]uint16) { d.Objects[2].Class = "Unknown" }},
 		{"retired bad count", func(d *DocumentData, _ *[]uint16) { *documentCountForField(t, &d.Objects[1], "Contents") = 3 }},
 		{"retired overflow count", func(d *DocumentData, _ *[]uint16) { *documentCountForField(t, &d.Objects[1], "Contents") = 0xffffffff }},
-		{"retired bad scalar width", func(d *DocumentData, _ *[]uint16) { *documentValue1115(t, &d.Objects[2], "F40") = 65536 }},
+		{"retired bad scalar width", func(d *DocumentData, _ *[]uint16) { *documentValue1115(t, &d.Objects[2], "F42") = 65536 }},
 		{"retired missing scalar", func(d *DocumentData, _ *[]uint16) { d.Objects[2].Values = d.Objects[2].Values[1:] }},
 		{"retired duplicate scalar", func(d *DocumentData, _ *[]uint16) {
 			d.Objects[2].Values = append(d.Objects[2].Values, d.Objects[2].Values[0])

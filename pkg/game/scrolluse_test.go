@@ -1,7 +1,6 @@
 package game
 
 import (
-	"fmt"
 	"slices"
 	"testing"
 
@@ -171,7 +170,7 @@ func TestAFighterReadsAScrollThroughThePackUse(t *testing.T) {
 			if len(mw.pending) != 0 {
 				t.Fatalf("the pack use queued %+v, want the map arm alone", mw.pending)
 			}
-			mw.useScroll(7, 0, fmt.Sprintf("%#v", tc.item), 8, 0, 0, false)
+			mw.useScroll(7, 0, itemCastKey(tc.item), 8, 0, 0, false)
 			if len(mw.pending) != 1 || mw.pending[0].Kind != sim.KindUseScroll {
 				t.Fatalf("the release queued %+v, want one scroll use", mw.pending)
 			}

@@ -19,7 +19,7 @@ func TestABodyFelledInAStepHoldsBothCellsUntilItGoes(t *testing.T) {
 			{ID: 1, X: 5, Y: 5, Speed: 16, HP: 10, MaxHP: 10, DyingTime: 6},
 			{ID: 2, X: 9, Y: 5, Speed: 16, HP: 10, MaxHP: 10},
 		})
-		Step(w, []Command{MoveTo(1, CellPoint{X: 10, Y: 5})})
+		Step(w, []Command{MoveTo(1, CellPoint{X: 8, Y: 5})})
 		for n := 0; n < 64 && !(w.entities[0].stepping() && cellOf(&w.entities[0]) == body); n++ {
 			Step(w, nil)
 		}

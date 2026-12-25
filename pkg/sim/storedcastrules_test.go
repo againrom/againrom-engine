@@ -25,7 +25,10 @@ func TestStoredScrollAndWeaponCastsKeepTheRulesOfADirectCast(t *testing.T) {
 			for _, known := range []bool{false, true} {
 				w.applyAreaCells(cellEffect{Key: cellKey(6, 6), Spell: 17, Mode: areaModeRing, Caster: 1, HasCaster: known,
 					Current: &CurrentAreaPayload{Payload: payload}}, area, []uint16{cellKey(6, 6)})
-				if e := w.entities[1]; e.HasKillCredit != known || known && (e.KillCreditSource != 1 || e.KillCreditSpell != 17) {
+				// Row 17 is Darkness, which in the second game stores no credit
+				// (R2-ENGINE-985).
+				want := known && !second
+				if e := w.entities[1]; e.HasKillCredit != want || want && (e.KillCreditSource != 1 || e.KillCreditSpell != 17) {
 					t.Errorf("caster known %v: the kill goes to %d/%v spell %d", known, e.KillCreditSource, e.HasKillCredit, e.KillCreditSpell)
 				}
 			}

@@ -129,7 +129,7 @@ func (w *World) blockedVerdict(s *routeScratch, i int, c cell) uint8 {
 				return 1
 			}
 			return 0
-		case b.HasTarget && !b.Walk.Waited && !b.HasAttackTarget && !w.walksToCast(*b):
+		case b.HasTarget && !b.Walk.Waited && !b.HasAttackTarget && !w.orderState(b).approaching():
 			if w.besideClosedCell(s, j, cell{x: b.TargetX, y: b.TargetY}) {
 				return 0
 			}

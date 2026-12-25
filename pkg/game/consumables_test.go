@@ -2,7 +2,6 @@ package game
 
 import (
 	"againrom/pkg/sim"
-	"fmt"
 	"testing"
 )
 
@@ -17,11 +16,11 @@ func TestScrollDisplayArmCannotSpendAChangedSlot(t *testing.T) {
 	mw := &mapWorld{world: w, localSlot: sim.SelfSlot, commanded: make(map[sim.EntityID]bool)}
 	changed := item.Clone()
 	changed.Effects[0].Operand += 1 << 16
-	mw.useScroll(1, 0, fmt.Sprintf("%#v", changed), 1, 2, 2, false)
+	mw.useScroll(1, 0, itemCastKey(changed), 1, 2, 2, false)
 	if len(mw.pending) != 0 {
 		t.Fatal("stale display identity issued a use")
 	}
-	mw.useScroll(1, 0, fmt.Sprintf("%#v", item), 1, 2, 2, false)
+	mw.useScroll(1, 0, itemCastKey(item), 1, 2, 2, false)
 	if len(mw.pending) != 1 || mw.pending[0].Kind != sim.KindUseScroll {
 		t.Fatal("unchanged display identity refused")
 	}

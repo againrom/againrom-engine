@@ -79,8 +79,9 @@ func TestATownLoadUnderChangedModsWithoutTheFontSaysItOnTheMessageLine(t *testin
 
 // TestAQuickLoadUnderChangedModsNamesWhatWent: a quick load from the town
 // paints the whole list in the Load page's mod window, every row in its
-// alert ink inside the well, and closing it enters the town. A build without
-// the font says it on the message line under the word book's prefix.
+// alert ink as the list scrolls through the well, and closing it enters the
+// town. A build without the font says it on the message line under the word
+// book's prefix.
 func TestAQuickLoadUnderChangedModsNamesWhatWent(t *testing.T) {
 	a := mismatchApp(t, nil)
 	a.flow.town = &stubTown{rows: []TownRow{{Text: "gates", Choosable: true}}}
@@ -94,17 +95,25 @@ func TestAQuickLoadUnderChangedModsNamesWhatWent(t *testing.T) {
 	if !open || !reflect.DeepEqual(got.Rows, changedModsRows) || got.Title != "The save was loaded under changed mods" {
 		t.Fatalf("window %v on %v: %q %q, message %q", open, a.Screen(), got.Title, got.Rows, a.flow.msg)
 	}
-	pix := loadScrollTestFrame(t, a)
 	l := layoutDialog(Dialog{Panel: loadPanel}, a.flow.menuFont)
 	lines := a.flow.loadUI.mismatch.noticeLines(a.flow.menuFont, l, a.modMismatchDisplay)
-	if len(lines) < len(changedModsRows) || len(lines) > l.List.Rows {
-		t.Fatalf("%d lines in a well of %d", len(lines), l.List.Rows)
+	if len(lines) < len(changedModsRows) {
+		t.Fatalf("%d lines for %d rows", len(lines), len(changedModsRows))
 	}
+	pix := loadScrollTestFrame(t, a)
 	for i := range lines {
+		top := a.flow.loadUI.mismatch.top
+		if i >= top+l.List.Rows {
+			mismatchKey(t, a, "down")
+			if top = a.flow.loadUI.mismatch.top; i >= top+l.List.Rows {
+				t.Fatalf("line %d of %d stays below a well of %d at %d", i, len(lines), l.List.Rows, top)
+			}
+			pix = loadScrollTestFrame(t, a)
+		}
 		if !slices.ContainsFunc(lines[i].runs, func(r inkRun) bool { return r.Alert }) {
 			continue
 		}
-		r, alert := l.List.Row(i), 0
+		r, alert := l.List.Row(i-top), 0
 		for y := r.Min.Y; y < r.Max.Y; y++ {
 			for x := r.Min.X; x < r.Max.X; x++ {
 				if pix.RGBAAt(x, y) == noticeAlertInk {
@@ -113,7 +122,7 @@ func TestAQuickLoadUnderChangedModsNamesWhatWent(t *testing.T) {
 			}
 		}
 		if alert == 0 {
-			t.Errorf("row %d %q painted no alert ink", i, changedModsRows[i])
+			t.Errorf("line %d painted no alert ink", i)
 		}
 	}
 	mismatchKey(t, a, "enter")

@@ -649,6 +649,8 @@ func TestFlow(t *testing.T) {
 			// The open multiplayer result window's round and its list.
 			"round": false, "roundList": false,
 			"disconnecting": false,
+			// The Drop Gold window as it was left, for the next map.
+			"gold": false,
 		}
 		if ft.NumField() != len(wantFields) {
 			names := make([]string, ft.NumField())

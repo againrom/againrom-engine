@@ -170,7 +170,8 @@ func TestCheatActorUsesItsExactRowAndCompleteConstructor(t *testing.T) {
 		diff Difficulty
 	}{
 		{"", false, DifficultyNormal},
-		{"named person", true, DifficultyNormal},
+		// A hero under a name no row holds is built (HERO-163, UNIT-741).
+		{"named person", false, DifficultyNormal},
 		{"unknown", false, DifficultyNormal},
 		{"Named Creature", false, 0},
 	} {

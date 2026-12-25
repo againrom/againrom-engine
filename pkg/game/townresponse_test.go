@@ -168,7 +168,7 @@ func TestSchoolTeacherSpeaksAfterAPaidStepOncePerLatch(t *testing.T) {
 	}
 }
 
-func TestShopSelectionSpeaksOneRecordingAndNewSelectionReplacesIt(t *testing.T) {
+func TestShopSelectionSpeaksOneRecordingAndLetsItEnd(t *testing.T) {
 	f := shellFrontEnd()
 	f.SpeechBank = responseBank(t, []synth.File{
 		{Path: "shop/s01i02p1.wav", Data: speechWAV(1000)},
@@ -212,7 +212,8 @@ func TestShopSelectionSpeaksOneRecordingAndNewSelectionReplacesIt(t *testing.T) 
 		t.Fatal("a press on the merchant restarted or stopped the current item's description")
 	}
 	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlShelfCell, Index: 0})
-	if r.voices[1].Playing() || len(r.samples) != 2 || len(f.Shop.Table()) != 3 {
-		t.Fatal("an unvoiced item kept the previous description or prevented trading")
+	// Item speech is skipped while its last recording plays (VIDEO-SFX-099).
+	if !r.voices[1].Playing() || len(r.samples) != 2 || len(f.Shop.Table()) != 3 {
+		t.Fatal("the next item cut the description that plays or prevented trading")
 	}
 }

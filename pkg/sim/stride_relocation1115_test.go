@@ -267,8 +267,14 @@ func TestNativeStrideRelocation1115HeadlessDeathAndCompaction(t *testing.T) {
 		if w.entities[0].Alive() {
 			t.Fatal("damage did not kill the actor")
 		}
-		// Felled before its crossing, the body keeps the departure cell (MOVE-089).
-		strideRelocationAbsent1115(t, w.entities[0], 2, 2, 0, 0)
+		// Felled before its crossing, the body keeps the departure cell
+		// (MOVE-089) and holds the next one with no crossing (MOVE-641).
+		e := w.entities[0]
+		if e.Stride != felledStride(cell{2, 2}, cell{3, 2}) {
+			t.Fatalf("the body holds %+v", e.Stride)
+		}
+		e.clearStride()
+		strideRelocationAbsent1115(t, e, 2, 2, 0, 0)
 	})
 	t.Run("compaction preserves survivor identity", func(t *testing.T) {
 		a := spEnt(1, 2, 2)

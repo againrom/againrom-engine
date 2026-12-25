@@ -383,6 +383,8 @@ var nstPinned = []struct {
 		// written by nothing this package.
 		{"WeaponSpell", "uint16"}, {"WeaponSpellLevel", "int32"},
 		{"WeaponSpellSource", "sim.WeaponSpellSource"},
+		{"HeldCastSpell", "uint16"},
+		{"HeldCastLevel", "int32"},
 		{"AutoSpell", "uint16"}, {"CastWait", "uint16"},
 		{"SpellFX", "uint16"}, {"SpellFXSpell", "uint8"},
 		{"Protection", "[5]int32"}, {"Resistance", "[5]uint8"}, {"TokenSize", "uint8"},

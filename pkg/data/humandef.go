@@ -121,41 +121,43 @@ func HumanDefaults() HumanDef {
 	return d
 }
 
-// rowless is the one-entry Humans collection of a name no row holds.
+// rowless is a Humans collection with one entry more: a name no row holds.
 type rowless struct {
+	Collection
 	name   string
 	params []int32
 }
 
-func (r rowless) Len() int { return 2 }
+func (r rowless) Len() int { return r.Collection.Len() + 1 }
 
 func (r rowless) EntryName(i int) string {
-	if i != 1 {
-		return ""
+	if i != r.Collection.Len() {
+		return r.Collection.EntryName(i)
 	}
 	return r.name
 }
 
 func (r rowless) EntryParams(i int) []int32 {
-	if i != 1 {
-		return nil
+	if i != r.Collection.Len() {
+		return r.Collection.EntryParams(i)
 	}
 	return r.params
 }
 
 func (r rowless) EntryStrings(int) []string { return nil }
 
-// RowlessHuman is what a hero built under a name with no row reads, at index
-// 1: the type and sex the constructor stores, every other value its default,
-// and no equipment (HERO-163, UNIT-741).
-func RowlessHuman(name string, typeID int32, female bool) Collection {
+// RowlessHuman is rows with what a hero built under a name with no row reads
+// as its last entry: the type and sex the constructor stores, every other value
+// its default, and no equipment (HERO-163, UNIT-741). The other rows stay: a
+// hero is defined by one of them too.
+func RowlessHuman(rows Collection, name string, typeID int32, female bool) (Collection, int) {
 	params := sentinelRowValues(lastHumanSlot + 1)
 	params[humanTypeSlot] = typeID
 	params[humanGenderSlot] = 0
 	if female {
 		params[humanGenderSlot] = genderFemale
 	}
-	return rowless{name, params}
+	return rowless{rows, name, params}, rows.Len()
 }
 
 // NewHumanDef builds a definition from one Humans row: the constructor's

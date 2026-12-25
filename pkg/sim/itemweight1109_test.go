@@ -90,7 +90,8 @@ func TestInstanceWeightTransferLoadAndAllCarriers(t *testing.T) {
 		t.Fatal("death weight")
 	}
 	check()
-	// Signed multiplication wraps at int32; halving truncates toward zero.
+	// Halving truncates toward zero. A sum past the dword stops at its end,
+	// where the load is flat (DIV-7560).
 	w.carried[0] = []ItemStack{StackItem(negative, 3)}
 	w.recomputeLoad(0)
 	if w.entities[0].Load != -13 {
@@ -98,8 +99,8 @@ func TestInstanceWeightTransferLoadAndAllCarriers(t *testing.T) {
 	}
 	w.carried[0] = []ItemStack{StackItem(item, 0x80000000)}
 	w.recomputeLoad(0)
-	if w.entities[0].Load != -1073741824 {
-		t.Fatal("signed product width", w.entities[0].Load)
+	if w.entities[0].Load != 32000 {
+		t.Fatal("sum past the dword", w.entities[0].Load)
 	}
 }
 
