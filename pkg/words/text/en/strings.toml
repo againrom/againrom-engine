@@ -261,7 +261,7 @@
 # The autocast gestures: no spell is selected; the spell waits for a cast by
 # hand.
 "autocast.choose" = "Autocast: first select a spell in the book, or right-click it."
-"autocast.manual" = "This spell is never cast by itself: cast it by hand."
+"autocast.manual" = "This spell is only cast by hand."
 # A network game's end: the other player left, the connection was lost, or
 # the two games' worlds differ at a turn (%d); a join's refusals.
 "session.net.left" = "The other player has left the game."

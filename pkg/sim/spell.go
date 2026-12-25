@@ -2748,7 +2748,28 @@ func (w *World) autoCastTarget(ci int, rule SpellRule) (EntityID, bool) {
 		level = caster.Skill[rule.School]
 	}
 	power := spellPowerUnder(w.rules, rule, level, caster.Mind)
+	if spellArmOf(rule.arm()).summon {
+		return caster.ID, w.summonsNow(ci, spellRangeOf(w.rules, rule, power, rangeCast))
+	}
 	return w.autoCastTargetWithin(ci, rule, spellRangeOf(w.rules, rule, power, rangeCast), power)
+}
+
+// summonsNow reports when a mage casts his selected Summon, at himself: he
+// holds a unit he is to attack, however far it stands, or sees a hostile
+// within reach (R2-ENGINE-458, R2-ENGINE-902, R2-ENGINE-1628).
+func (w *World) summonsNow(ci int, reach int64) bool {
+	caster := w.entities[ci]
+	if caster.HasAttackTarget && caster.AttackTargetKind == AttackTargetUnit {
+		return true
+	}
+	var sight autoChoiceSight
+	for i := range w.entities {
+		t := &w.entities[i]
+		if t.Alive() && w.hostileTo(&caster, t) && w.withinCastReach(&caster, t, reach, reachChoice) && w.autoChoiceSees(ci, i, &sight) {
+			return true
+		}
+	}
+	return false
 }
 
 // computerHealRefuses reports a target outside a computer mage's automatic heal
@@ -2803,11 +2824,11 @@ func goesAtFoes(rule SpellRule) bool {
 }
 
 // CastsUnbidden reports a row an automatic cast can ever choose: one aimed at
-// foes, bones or the hurt, or an effect laid on a unit. Light, Teleport and
-// Summon wait for the player's own cast.
+// foes, bones or the hurt, an effect laid on a unit, or Summon. Light and
+// Teleport wait for the player's own cast (R2-ENGINE-2028, R2-ENGINE-2177).
 func CastsUnbidden(rule SpellRule) bool {
 	arm := spellArmOf(rule.arm())
-	return autoCastable(rule) && !arm.summon && (goesAtFoes(rule) || rule.Restorative || arm.controlSpirit || !rule.Area)
+	return autoCastable(rule) && (goesAtFoes(rule) || rule.Restorative || arm.controlSpirit || !rule.Area)
 }
 
 // attacksFoes reports a row a mage may fight with from its range: not one the

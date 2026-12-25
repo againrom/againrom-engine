@@ -135,15 +135,18 @@ func healAlly(t *testing.T, mw *mapWorld, casterID, allyID sim.EntityID, wound i
 	if err := mw.world.HeadlessDamage(allyID, wound); err != nil {
 		t.Fatal(err)
 	}
-	before := hpOf(mw, allyID)
 	mw.castAt(uint32(casterID), uint32(allyID), healSpellID)
-	for tick := 0; hpOf(mw, allyID) == before; tick++ {
-		if tick > 300 {
-			t.Fatalf("the heal never reached the ally (health %d)", before)
-		}
+	// The order waits for the group pass, so the ally's own regeneration can
+	// move its health before the Heal lands.
+	for range 300 {
+		before := hpOf(mw, allyID)
 		mw.tick()
+		if gain := hpOf(mw, allyID) - before; gain > formulaRegenSlack {
+			return gain
+		}
 	}
-	return hpOf(mw, allyID) - before
+	t.Fatalf("the heal never reached the ally (health %d)", hpOf(mw, allyID))
+	return 0
 }
 
 func blessOf(mw *mapWorld, allyID sim.EntityID) (sim.ActiveEffect, bool) {

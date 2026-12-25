@@ -54,4 +54,19 @@ func TestReleaseAnAutomaticSpellStaysForTheNextMission(t *testing.T) {
 	if e, _ := f.live.entity(f.live.mission.ids[0]); e.AutoSpell != fireArrow || e.Owner != sim.SelfSlot {
 		t.Fatalf("the next mission opened with spell %d for player %d, want %d", e.AutoSpell, e.Owner, fireArrow)
 	}
+
+	// A save may hold a spell no unit casts by itself: the mark goes, with words.
+	for _, r := range f.live.world.Spells() {
+		if sim.CastsUnbidden(r) {
+			continue
+		}
+		carried[0].AutoSpell = r.ID
+		if err := app.OpenMission(f.MissionOpenerWith(n, carried)); err != nil {
+			t.Fatal(err)
+		}
+		e, _ := f.live.entity(f.live.mission.ids[0])
+		if got := f.live.autocastShown(e.ID, e.AutoSpell); got != 0 || len(f.live.view.MessageLines()) == 0 {
+			t.Errorf("spell %d stands as %d with messages %v", r.ID, got, f.live.view.MessageLines())
+		}
+	}
 }

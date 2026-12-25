@@ -646,16 +646,24 @@ func (mw *mapWorld) setAutocast(entity, spell uint32) {
 }
 
 // dropOffAutocast clears the player units' autocast of a spell the mods turn
-// off, so a setting made before the mod stops running. The unit keeps the spell.
+// off, and one a save holds of a spell no unit casts by itself, which it says
+// in the words the gesture's refusal uses. The unit keeps the spell.
 func (mw *mapWorld) dropOffAutocast() {
-	if mw.bookRows == nil {
-		return
-	}
+	manual := false
 	for _, e := range mw.world.EntityView() {
-		if e.Owner == mw.localSlot && e.AutoSpell != 0 && mw.autocastShown(e.ID, e.AutoSpell) != 0 &&
-			!slices.Contains(mw.bookRows, e.AutoSpell) {
-			mw.setAutocast(uint32(e.ID), 0)
+		if e.Owner != mw.localSlot || e.AutoSpell == 0 || mw.autocastShown(e.ID, e.AutoSpell) == 0 {
+			continue
 		}
+		off := mw.bookRows != nil && !slices.Contains(mw.bookRows, e.AutoSpell)
+		rule, known := mw.world.Spell(uint32(e.AutoSpell))
+		waits := known && !sim.CastsUnbidden(rule)
+		if off || waits {
+			mw.setAutocast(uint32(e.ID), 0)
+			manual = manual || !off
+		}
+	}
+	if manual {
+		mw.view.RefuseManualAutocast()
 	}
 }
 

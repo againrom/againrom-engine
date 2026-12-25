@@ -260,7 +260,7 @@
 # The autocast gestures: no spell is selected; the spell waits for a cast by
 # hand.
 "autocast.choose" = "Автокастинг: сначала выберите заклинание в книге или щелкните по нему правой кнопкой."
-"autocast.manual" = "Это заклинание само не читается: читайте его вручную."
+"autocast.manual" = "Это заклинание читается только вручную."
 # A network game's end: the other player left, the connection was lost, or
 # the two games' worlds differ at a turn (%d); a join's refusals.
 "session.net.left" = "Другой игрок покинул игру."

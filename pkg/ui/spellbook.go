@@ -739,7 +739,7 @@ func (v *Viewer) toggleAutocast(spell uint32) {
 		return
 	}
 	if turnOn && v.bookManualOnly(spell) {
-		v.refuseAutocast(v.words.Engine.Text("autocast.manual"))
+		v.RefuseManualAutocast()
 		return
 	}
 	next := spell
@@ -751,9 +751,16 @@ func (v *Viewer) toggleAutocast(spell uint32) {
 	}
 }
 
-// refuseAutocast says on the message line why the gesture set nothing.
+// RefuseManualAutocast says that no unit casts the spell by itself.
+func (v *Viewer) RefuseManualAutocast() { v.refuseAutocast(v.words.Engine.Text("autocast.manual")) }
+
+// refuseAutocast says on the message line why nothing is set, once while the
+// line stands.
 func (v *Viewer) refuseAutocast(why string) {
-	v.PostEngineMessage(why, MessageWhite, 2*settingNoticeLife)
+	if v.engineText != nil {
+		why = v.engineText(why)
+	}
+	v.PostMessageUnlessNewest(why, MessageWhite, 2*settingNoticeLife)
 }
 
 // bookManualOnly reports a book cell whose spell no unit casts by itself.
