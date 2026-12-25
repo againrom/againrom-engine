@@ -868,7 +868,7 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 			}
 			for _, p := range t.pairs {
 				if (p.key == "class" || p.key == "sex") && m.Kind != MissionReplace {
-					return MissionData{}, bad(p.line, "replaceguest", "%s belongs to a guest mission or a replacing one; a campaign mission plays for every starting hero", p.key)
+					return MissionData{}, bad(p.line, "replaceguest", "%s belongs to a guest mission or a replacing one; a campaign mission plays for every starting hero, and the mission before it can lead each hero to his own", p.key)
 				}
 				if m.Heroes() != herokind.Every && !slices.Contains(heroReplaceKeys, p.key) && !(p.key == "party" && p.val.kind == tomlString && p.val.str == PartyMain) {
 					return MissionData{}, bad(p.line, "replacehero", "%s cannot go with class or sex; a replacing mission for some starting heroes names only its key, number, map and party = \"main\"", p.key)

@@ -368,14 +368,18 @@ type InspectionScriptUse struct {
 	Triggers   []int
 }
 
+// targetOpen reports that OpenTarget admits t for kind and value.
+func targetOpen(t *InspectionScriptTarget, kind, value uint32) bool {
+	return t.NewChoice == 0 && t.Value == value && (t.Record >= 0 || kind == ScriptVariableParameter && t.Record <= -2 || kind == scriptGroup && value != 0 && t.Members > 0 || kind == ScriptMessageParameter)
+}
+
 // OpenTarget admits exactly the host choices that parameter Open can follow.
 func (m *InspectionScriptModel) OpenTarget(kind, value uint32) *InspectionScriptTarget {
 	if m == nil || kind == scriptItem || kind == scriptUnit && value >= 10001 {
 		return nil
 	}
 	for i := range m.Targets[kind] {
-		t := &m.Targets[kind][i]
-		if t.NewChoice == 0 && t.Value == value && (t.Record >= 0 || kind == ScriptVariableParameter && t.Record <= -2 || kind == scriptGroup && value != 0 && t.Members > 0 || kind == ScriptMessageParameter) {
+		if t := &m.Targets[kind][i]; targetOpen(t, kind, value) {
 			return t
 		}
 	}

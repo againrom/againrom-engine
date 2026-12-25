@@ -256,7 +256,7 @@ func TestCampaignGraphStatesTheModMarksInWords(t *testing.T) {
 			t.Errorf("the graph lacks %q in\n%s", want, strings.Join(lines, "\n"))
 		}
 	}
-	if want := "The campaign with the open mod's changes. A click selects, a double click opens the map."; !strings.Contains(squashLines(lines), want) {
+	if want := "The campaign with the open mod's changes. A click selects; a double click on a mission opens its settings where the mod gives its map, else the map itself."; !strings.Contains(squashLines(lines), want) {
 		t.Errorf("the graph lacks %q", want)
 	}
 	s, _ := graphLayout(t, e)

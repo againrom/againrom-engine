@@ -37,7 +37,7 @@ func TestEditorIdentityGroupsKeepTableOrderAndEveryRow(t *testing.T) {
 			heads := []string{"Humans", "Catapults", "Goblins", "Orcs", "Ogres and trolls", "Bats, ghosts and bees", "Squirrels, caterpillars and turtles", "Dragons", "Daemon", "Other creatures", "Story heroes", "Player characters", "Others: fighters"}
 			blocks := []string{"Humans and Creatures", "Named characters"}
 			if lang == "ru" {
-				heads = []string{"Люди", "Катапульты", "Гоблины", "Орки", "Людоеды и тролли", "Мыши, духи и осы", "Белки, гусеницы и черепахи", "Драконы", "Демон", "Другие существа", "Сюжетные герои", "Персонажи игрока", "Прочие: бойцы"}
+				heads = []string{"Люди", "Катапульты", "Гоблины", "Орки", "Людоеды и тролли", "Мыши, духи и пчелы", "Белки, гусеницы и черепахи", "Драконы", "Демон", "Другие существа", "Сюжетные герои", "Персонажи игрока", "Прочие: бойцы"}
 				blocks = []string{"Люди и Существа", "Именованные персонажи"}
 			}
 			if len(step.Groups) != len(heads) {

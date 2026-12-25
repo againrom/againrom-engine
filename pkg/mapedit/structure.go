@@ -186,9 +186,39 @@ func renumberStructure(e *Editor, w walk, rec []byte) error {
 		return err
 	}
 	highest = max(highest, scripted)
+	named, err := e.recordNumbers()
+	if err != nil {
+		return err
+	}
+	for highest < math.MaxInt16 && named[highest+1] {
+		highest++
+	}
 	if highest >= math.MaxInt16 {
 		return fmt.Errorf("mapedit: no positive signed structure identity above %d", highest)
 	}
 	binary.LittleEndian.PutUint16(rec[alm.ObjectIdentity:], uint16(highest+1))
 	return nil
+}
+
+// recordNumbers are the numbers a type-9, shop stock or inn offer record of
+// the map names: the building and unit keys and the sign-extended type-4
+// identities a stock or an offer carries.
+func (e *Editor) recordNumbers() (map[uint32]bool, error) {
+	view, err := e.View()
+	if err != nil {
+		return nil, err
+	}
+	used := view.BuildingSpellKeys()
+	for key := range view.UnitSpellKeys() {
+		used[key] = true
+	}
+	stocks, _ := view.ShopStocks()
+	for _, s := range stocks {
+		used[s.ID] = true
+	}
+	offers, _ := view.InnOffers()
+	for _, o := range offers {
+		used[o.ID] = true
+	}
+	return used, nil
 }

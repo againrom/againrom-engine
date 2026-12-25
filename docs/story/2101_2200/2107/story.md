@@ -27,20 +27,18 @@ The Items page of the map editor adds and removes such a material and shows it i
 7. Both games' shops, random finds and the reward of an inn draw it as they draw the base.
 8. A gear list, a shop row, a finished thing and a change of dress name it by its key before the item's name.
 9. Every save holds the base pair's item, and its mark names the mod and the key. A load order moves no item.
-10. In a mission and in town, a load without the material gives the base pair's item and lists the material. A mod that is gone and did more than add materials is refused, as before.
+10. A load without it gives the base pair's item and lists it, on a map or in town; a gone mod that did more is refused.
 11. Without an added material every save, digest and network frame keeps its bytes.
-12. The Items page adds, names and removes a material. One a finished thing, a character's dress or a shop's row names is not removed.
+12. The Items page adds, names and removes a material; one that a finished thing, a dress or a shop row names stays.
 
 ## Code
 
 | kind | its one builder | change |
 |---|---|---|
-| item code | `data.ItemCode`, `data.ComposeItemCode` | 32 bits; the upper half is the material's number |
+| item code and item made of it | `data.ItemCode`, `data.ComposeItemCode`, `mapload.MakeItem`, `mapload.LootCode`, `bindParams` | 32 bits; the upper half is the material's number |
 | item of the world | `sim.ItemInstance` | `Own`, written only where an item has one |
-| item made of a code | `mapload.MakeItem`, `mapload.LootCode`, `bindParams` | take the whole code |
 | table under a mod | `data.RowOverlay` | materials past the sixteen, and the ones a row takes |
-| mod data kind | `factorKind` with `readFactors` | `key`, `name` and `base` |
-| mod items | `setModItems` with `ownMaterialPairs` | names, pictures and masks of the new pairs |
+| mod data kind and its items | `factorKind` with `readFactors`, `setModItems` with `ownMaterialPairs` | `key`, `name`, `base`; names, pictures and masks of the new pairs |
 | save mark | `modMarkItem` | the material beside the row; its item without the material is the base's |
 | record field too narrow for its value | `wideTokenRow` | the item code beside the Token row |
 | saved mod set | `mod.SetEntry` with `Tree.Rest` | what a mod does besides its materials |

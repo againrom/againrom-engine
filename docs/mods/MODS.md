@@ -2496,11 +2496,11 @@ A map's trigger tests the starting hero's class through one check:
 |---|---|---|---|
 | Starting hero class | check | class | writes 1 where the starting hero is of the class, else 0 |
 
-The class slot is 0 for a fighter and 1 for a mage. The hero is the main hero
+The class slot is 0 for a fighter and 1 for a mage. The hero is the one
 the campaign started with, marked in the party: a joined companion, a prisoner
 or a hireling is never read. A mission with no starting hero (a map played
 with no campaign hero) writes 0, so the condition is false. The trigger
-wizard offers the check under Hero as "The main hero is of a class", with the
+wizard offers the check under Hero as "The starting hero is of a class", with the
 guest rows' words Warrior and Mage to choose from; MCP's `write_trigger`
 takes it as the item `c.heroclass`, and `trigger_items` lists the two classes
 under the parameter's `choices`. The check runs only on an extended map

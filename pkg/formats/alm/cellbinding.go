@@ -79,24 +79,41 @@ func (m *Map) UnitSpellRecords(id uint16) map[uint16][]int {
 	return out
 }
 
-// unitSpellKeys are the unit spell records by their index in Enchantments, each
-// with the key it names.
-func (m *Map) unitSpellKeys() iter.Seq2[int, uint32] {
+// spellKeys are the type-9 records whose A holds bit with no sack binding, by
+// their index in Enchantments, each with the key it names.
+func (m *Map) spellKeys(bit uint16) iter.Seq2[int, uint32] {
 	return func(yield func(int, uint32) bool) {
+		if m == nil {
+			return
+		}
 		bound := m.SackBound()
 		for i, r := range m.Enchantments {
-			if r.A&8 != 0 && !bound[uint32(i)] && !yield(i, uint32(r.B)|uint32(r.C)<<16) {
+			if r.A&bit != 0 && !bound[uint32(i)] && !yield(i, uint32(r.B)|uint32(r.C)<<16) {
 				return
 			}
 		}
 	}
 }
 
+// unitSpellKeys are the unit spell records by their index in Enchantments, each
+// with the key it names.
+func (m *Map) unitSpellKeys() iter.Seq2[int, uint32] { return m.spellKeys(8) }
+
 // UnitSpellKeys are the unit ids the unit spell records name, whether or not a
 // unit holds them.
 func (m *Map) UnitSpellKeys() map[uint32]bool {
 	out := map[uint32]bool{}
 	for _, key := range m.unitSpellKeys() {
+		out[key] = true
+	}
+	return out
+}
+
+// BuildingSpellKeys are the building keys the mode-4 type-9 records name,
+// bound by no sack and whether or not the record has a cell (R2-ENGINE-1006).
+func (m *Map) BuildingSpellKeys() map[uint32]bool {
+	out := map[uint32]bool{}
+	for _, key := range m.spellKeys(4) {
 		out[key] = true
 	}
 	return out

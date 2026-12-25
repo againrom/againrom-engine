@@ -88,6 +88,7 @@ func (e *MapEditor) groupsGivenAway(units []RecordRef, owner int) []groupWarning
 		goingAt[at[r]] = true
 	}
 	var out []groupWarning
+	usersOf := e.groupUsersOf()
 	for _, g := range e.groups() {
 		goes := 0
 		for _, id := range g.members {
@@ -95,7 +96,10 @@ func (e *MapEditor) groupsGivenAway(units []RecordRef, owner int) []groupWarning
 				goes++
 			}
 		}
-		if users := e.groupUsers(g.group); goes > 0 && goes < len(g.members) && len(users) > 0 {
+		if goes == 0 || goes == len(g.members) {
+			continue
+		}
+		if users := usersOf(g.group); len(users) > 0 {
 			out = append(out, groupWarning{group: g.group, player: g.player, users: users})
 		}
 	}

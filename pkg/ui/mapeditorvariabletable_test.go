@@ -58,7 +58,7 @@ func TestVariablesTableOpensFromTheWindowMenuWithItsColumns(t *testing.T) {
 		heads []string
 	}{
 		{"", "Variables table", []string{"Variable", "Value", "Comparison or action", "Trigger"}},
-		{"russian", "Таблица переменных", []string{"Номер переменной", "Значение", "=, >, < и так далее", "Название триггера"}},
+		{"russian", "Таблица переменных", []string{"Номер переменной", "Значение", "Сравнение/действие", "Название триггера"}},
 	} {
 		t.Run(fmt.Sprintf("%q", c.lang), func(t *testing.T) {
 			e := variableTableEditor(t, c.lang)

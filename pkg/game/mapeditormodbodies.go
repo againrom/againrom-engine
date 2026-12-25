@@ -666,8 +666,10 @@ func importBodyPicture(at *bodyAt, dir string, of func(b *mod.BodySheet) *string
 	} else {
 		files, err = at.s.bodyPictureFile(at.value)
 	}
-	return at.brings(files, false, func(at *bodyAt, rels []string) error {
+	note := new(string)
+	im := at.brings(files, false, func(at *bodyAt, rels []string) error {
 		rel, old := rels[0], *of(at.r)
+		*note = bodyOldSheetNote(at, of, rel)
 		*of(at.r) = rel
 		if err := dropSheets(at.k, unusedSheets(*at.list, old), *at.list, rel); err != nil {
 			return err
@@ -677,7 +679,24 @@ func importBodyPicture(at *bodyAt, dir string, of func(b *mod.BodySheet) *string
 			return nil
 		}
 		return at.k.drop(overlay)
-	}), err
+	})
+	im.note = note
+	return im, err
+}
+
+// bodyOldSheetNote says which armour still names the sheet that rel replaces,
+// as the body stands before the field takes rel; a file replaced in place
+// leaves no old sheet.
+func bodyOldSheetNote(at *bodyAt, of func(b *mod.BodySheet) *string, rel string) string {
+	other, word := &at.r.HeroesLight, "editor.bodies.sheetlight.old"
+	if of(at.r) == &at.r.HeroesLight {
+		other, word = &at.r.Heroes, "editor.bodies.sheet.old"
+	}
+	old := *of(at.r)
+	if old == "" || *other == "" || namesFile(rel, old) || !namesFile(old, *other) {
+		return ""
+	}
+	return fmt.Sprintf(at.x.word(word), old)
 }
 
 // freeSheetDir is the directory of body name's .256 sheets a new sheet in

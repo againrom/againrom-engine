@@ -1092,13 +1092,74 @@ func (e *MapEditor) catalogRows() ([]PickerRow, []int) {
 	}
 	// The mods the editor can open: each opens through the mod window's
 	// open command, as a row of its start screen opens its mod.
-	if mods := e.openMods(); len(mods) > 0 {
+	mods := e.openMods()
+	if len(mods) > 0 {
 		rows, maps = append(rows, PickerRow{Text: e.word("editor.picker.mods")}), append(maps, -1)
 		for n, m := range mods {
 			rows, maps = append(rows, PickerRow{Text: "  " + m.Label, Choosable: true}), append(maps, catalogModTarget(n))
 		}
 	}
+	// Rows whose text two choosable rows share get their folder, and where
+	// they still share it, their place among the shared rows.
+	shared := map[string]int{}
+	for _, r := range rows {
+		if r.Choosable {
+			shared[strings.TrimSpace(r.Text)]++
+		}
+	}
+	seen := map[string]int{}
+	for i := range rows {
+		r := &rows[i]
+		if !r.Choosable {
+			continue
+		}
+		key := strings.TrimSpace(r.Text)
+		if shared[key] < 2 {
+			continue
+		}
+		switch target := maps[i]; {
+		case target >= 0 && target < len(e.maps):
+			if folder := mapSourceFolder(e.maps[target].Key); folder != "" {
+				r.Text += " (" + folder + ")"
+			}
+		default:
+			if n, ok := catalogModOf(target); ok && n < len(mods) {
+				if base := pathLast(mods[n].Path); base != "" {
+					r.Text += " (" + base + ")"
+				}
+			}
+		}
+		key = strings.TrimSpace(r.Text)
+		seen[key]++
+		if seen[key] > 1 {
+			r.Text += fmt.Sprintf(" [%d]", seen[key])
+		}
+	}
 	return rows, maps
+}
+
+// mapSourceFolder is the folder that tells a map row's shared text apart:
+// scenario for an archive map, the folder of a path that has one, else none.
+func mapSourceFolder(key string) string {
+	src := ParseMapSource(key)
+	switch src.Kind {
+	case SourceScenario:
+		return "scenario"
+	case SourceLoose, SourceHost:
+		if i := strings.LastIndexAny(src.Path, `/\`); i > 0 {
+			return src.Path[:i]
+		}
+	}
+	return ""
+}
+
+// pathLast is the last element of a path written with either separator.
+func pathLast(p string) string {
+	p = strings.TrimRight(p, `/\`)
+	if i := strings.LastIndexAny(p, `/\`); i >= 0 {
+		return p[i+1:]
+	}
+	return p
 }
 
 func (e *MapEditor) reportListRows() (rows []PickerRow, sel int) {

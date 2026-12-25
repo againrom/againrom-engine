@@ -128,6 +128,13 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] An action or a check of a map script that names two buildings now uses the last one. Before, it used the first.
 - [ROM2] The host of a network game no longer reads "Sack not found" when a unit is sent to a sack that is gone.
 - [BASE] The unit under the pointer is lit up with Dynamic lighting off too, as in the original.
+- [BASE] In the map editor two maps or mods with the same name in the Maps window are now told apart by their folder or a number. Before, choosing one by name always opened the first.
+- [BASE] Giving units to another player in the editor no longer freezes the window on a map with thousands of groups.
+- [BASE] A new building in the editor no longer takes a number that a spell on the map already points at, so the spell does not move onto the new building.
+- [BASE] Replacing one armour's sheet of a body in a mod now says in the status line when the other armour still uses the old sheet.
+- [BASE] The line over a mod's campaign graph now says what a double click on a mission really opens.
+- [BASE] Several Russian lines of the editor now say what the English ones and the program do, among them the hint of the drop-zone tool, which now names Esc.
+- [BASE] The trigger wizard now calls the hero whose class it checks the starting hero, and the refusal of `class` or `sex` on a campaign mission says where they belong. Before, the editor spoke of the main hero and of replacing missions.
 
 ## 0.180.1
 

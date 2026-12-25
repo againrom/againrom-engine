@@ -352,6 +352,9 @@ func (s *mapInspectionEdits) importModFiles(w *editorWorkspaceState, im pageImpo
 		return nil, nil, err
 	}
 	s.saveNote = fmt.Sprintf(s.inspector.word("editor.asset.imported"), strings.Join(rels, ", "))
+	if im.note != nil && *im.note != "" {
+		s.saveNote += ". " + *im.note
+	}
 	return rels, d, nil
 }
 
@@ -376,11 +379,13 @@ func (s *mapInspectionEdits) importPlaces(files []modDraftFile, replace bool) ([
 
 // pageImport is host files on their way into the mod for a record: their
 // paths and bytes, whether a held file there is the record's own, and the
-// record's edit (nil: none), given the files' paths.
+// record's edit (nil: none), given the files' paths. note, filled by the edit,
+// follows the imported text in the status line.
 type pageImport struct {
 	files []modDraftFile
 	own   bool
 	edit  func(w *editorWorkspaceState, rels []string) error
+	note  *string
 }
 
 // importFiles is im in the draft step k; files the step put already with

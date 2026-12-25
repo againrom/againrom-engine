@@ -156,22 +156,43 @@ func (e *MapEditor) nextNumbered(have []editorGroup) editorGroup {
 	return have[0]
 }
 
+// groupUsersOf reads the script's group targets once and answers the rows
+// naming a group number, by OpenTarget's group admission rule; number 0 names
+// no group.
+func (e *MapEditor) groupUsersOf() func(int) []string {
+	if e.doc == nil || e.doc.Script == nil {
+		return func(int) []string { return nil }
+	}
+	targets := map[uint32]*InspectionScriptTarget{}
+	for i := range e.doc.Script.Targets[scriptGroup] {
+		t := &e.doc.Script.Targets[scriptGroup][i]
+		if t.Value != 0 && targetOpen(t, scriptGroup, t.Value) {
+			if _, ok := targets[t.Value]; !ok {
+				targets[t.Value] = t
+			}
+		}
+	}
+	return func(n int) []string {
+		if n == 0 {
+			return nil
+		}
+		t := targets[uint32(n)]
+		if t == nil || len(t.Uses) == 0 {
+			return nil
+		}
+		var out []string
+		for _, row := range e.usesRows(t.Uses) {
+			out = append(out, row.title)
+		}
+		return out
+	}
+}
+
 // groupUsers are the script rows that name group n, as the group popup's
 // Used by section names them: each trigger with its nodes, then each node no
 // trigger runs.
 func (e *MapEditor) groupUsers(n int) []string {
-	if e.doc == nil || e.doc.Script == nil || n == 0 {
-		return nil
-	}
-	target := e.doc.Script.OpenTarget(scriptGroup, uint32(n))
-	if target == nil {
-		return nil
-	}
-	var out []string
-	for _, row := range e.usesRows(target.Uses) {
-		out = append(out, row.title)
-	}
-	return out
+	return e.groupUsersOf()(n)
 }
 
 // groupWarning is a group a trigger names that an edit would leave with no
@@ -193,6 +214,7 @@ func (e *MapEditor) groupEmptied(units []RecordRef, group int) []groupWarning {
 		}
 	}
 	var out []groupWarning
+	usersOf := e.groupUsersOf()
 	for _, g := range e.groups() {
 		if g.group == group {
 			continue
@@ -201,7 +223,10 @@ func (e *MapEditor) groupEmptied(units []RecordRef, group int) []groupWarning {
 		same := func(w groupWarning) bool {
 			return e.groupIDOf(w.player, w.group) == e.groupIDOf(g.player, g.group)
 		}
-		if users := e.groupUsers(g.group); !left && len(users) > 0 && !slices.ContainsFunc(out, same) {
+		if left || slices.ContainsFunc(out, same) {
+			continue
+		}
+		if users := usersOf(g.group); len(users) > 0 {
 			out = append(out, groupWarning{group: g.group, player: g.player, users: users})
 		}
 	}
@@ -489,6 +514,7 @@ func (e *MapEditor) groupsList(width int) ([]popupRow, []editorGroup) {
 		rows, of = append(rows, row), append(of, g)
 	}
 	player := 0
+	usersOf := e.groupUsersOf()
 	for _, g := range e.groups() {
 		if g.player != player {
 			player = g.player
@@ -501,7 +527,7 @@ func (e *MapEditor) groupsList(width int) ([]popupRow, []editorGroup) {
 			row.Label, row.Ink = "> "+label, editorGold
 		}
 		add(row, g)
-		if users := e.groupUsers(g.group); len(users) > 0 {
+		if users := usersOf(g.group); len(users) > 0 {
 			for _, part := range editorTextLines(e.bodyFont(), fmt.Sprintf(e.word("editor.group.usedby"), strings.Join(users, "; ")), width) {
 				add(popupRow{Kind: popupText, Label: part}, editorGroup{})
 			}

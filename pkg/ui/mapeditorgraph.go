@@ -1150,8 +1150,9 @@ func (e *MapEditor) graphKey(key string) bool {
 
 // graphPress is a press on the graph: on a box of a mod it selects the box
 // and shows its fields, and a second press of a double click on a mission
-// opens its map; on a page that edits nothing a press on a mission opens its
-// map; on the ground it takes hold of the sheet.
+// opens its settings where the mod gives its map, else its map; on a page
+// that edits nothing a press on a mission opens its map; on the ground it
+// takes hold of the sheet.
 func (e *MapEditor) graphPress(part popupPart, n int, p image.Point) {
 	if part == popupCanvasGround {
 		e.graphHeld, e.graphFrom = true, p
