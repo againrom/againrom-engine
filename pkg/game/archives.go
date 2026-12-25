@@ -1,6 +1,7 @@
 package game
 
 import (
+	"iter"
 	"os"
 	"path/filepath"
 	"slices"
@@ -248,7 +249,11 @@ func followUpdateList(containers *vfs.FS, root string) (named []string) {
 		return nil
 	}
 	skips := filesOf(match.Profile.GameOf()).updateListSkips
-	for line := range strings.Lines(string(list)) {
+	bound := 0
+	if skips {
+		bound = updateListPiece
+	}
+	for line := range updateListPieces(string(list), bound) {
 		line = strings.TrimRight(line, "\r\n")
 		switch {
 		case skips && (line == "" || !isAlphanumeric(line[0])):
@@ -262,6 +267,27 @@ func followUpdateList(containers *vfs.FS, root string) (named []string) {
 		}
 	}
 	return named
+}
+
+// updateListPiece is the most bytes of a line the first game reads at once: the
+// rest of a longer line is a line of its own (RES-MASK-035).
+const updateListPiece = 0xff
+
+// updateListPieces is list by lines, each cut after bound bytes; 0 cuts none.
+func updateListPieces(list string, bound int) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		for line := range strings.Lines(list) {
+			for bound > 0 && len(line) > bound {
+				if !yield(line[:bound]) {
+					return
+				}
+				line = line[bound:]
+			}
+			if !yield(line) {
+				return
+			}
+		}
+	}
 }
 
 func isAlphanumeric(c byte) bool {

@@ -76,13 +76,22 @@ type SavedDiaryEntry struct {
 }
 
 // SavedDiary is one Diary record's carried content, the sim-layer mirror of
-// sav.Diary. Length is the two arrays' own shared declared element count,
+// sav.Diary. Length is the count of the elements both arrays have,
 // carried separately from len(Entries) so a byte-for-byte re-export can
-// reproduce an all-default Diary's own array length too.
+// reproduce an all-default Diary's own array length too. CountTail or
+// WordTail is what the longer array of a loaded file holds past Length
+// (SAV-DIARY-042): no kill reaches it and SAVE writes it back.
 type SavedDiary struct {
-	Owner   SavedDiaryOwner
-	Length  int
-	Entries []SavedDiaryEntry
+	Owner     SavedDiaryOwner
+	Length    int
+	Entries   []SavedDiaryEntry
+	CountTail []uint32
+	WordTail  []uint16
+}
+
+// Untouched reports a Diary with nothing past what its constructor writes.
+func (d SavedDiary) Untouched() bool {
+	return len(d.Entries) == 0 && len(d.CountTail) == 0 && len(d.WordTail) == 0
 }
 
 // sortSavedDiaries puts rows in the World's order of owners.
@@ -93,7 +102,8 @@ func sortSavedDiaries(rows []SavedDiary) {
 func cloneSavedDiaries(diaries []SavedDiary) []SavedDiary {
 	out := make([]SavedDiary, len(diaries))
 	for i, d := range diaries {
-		out[i] = SavedDiary{Owner: d.Owner, Length: d.Length, Entries: append([]SavedDiaryEntry(nil), d.Entries...)}
+		out[i] = SavedDiary{Owner: d.Owner, Length: d.Length, Entries: append([]SavedDiaryEntry(nil), d.Entries...),
+			CountTail: slices.Clone(d.CountTail), WordTail: slices.Clone(d.WordTail)}
 	}
 	return out
 }
@@ -131,7 +141,7 @@ func (w *World) ImportOriginalDiaries(diaries []SavedDiary) error {
 		return err
 	}
 	diaries = slices.DeleteFunc(slices.Clone(diaries), func(d SavedDiary) bool {
-		return d.Owner.PlayerID != 0 && len(d.Entries) == 0 && d.Length == w.DiaryRows()
+		return d.Owner.PlayerID != 0 && d.Untouched() && d.Length == w.DiaryRows()
 	})
 	w.savedDiaries = cloneSavedDiaries(diaries)
 	w.constructPlayerDiary()

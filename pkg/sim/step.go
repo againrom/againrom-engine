@@ -816,11 +816,9 @@ func (w *World) walkUnit(scratch *routeScratch, i int, retreatHold bool) (cellHe
 	// makes its way back to the route by the rule that already returns any
 	// off-route step to it.
 	//
-	// A FLYER'S NEAR SEARCH READS TERRAIN ALONE. It flies through moving and
-	// resting units alike, routing only around what its own domain's terrain
-	// closes to it, so its step is a straight line and never a detour. Where
-	// it may come to REST is the one place occupancy reaches it, and that is
-	// asked of the order and not of the step.
+	// A flyer's near search reads the units of its own layer, as a ground
+	// unit's does: it plans round another flyer and over whatever stands
+	// below (MOVE-220).
 	//
 	// THE NEAR ROUTE IS LISTED, and its head is stepped to without a new
 	// search until the step takes it or the dynamic counter passes 32
@@ -863,7 +861,9 @@ func (w *World) walkUnit(scratch *routeScratch, i int, retreatHold bool) (cellHe
 	if w.advanceStep(scratch, i, next, heldFirstCall) != stepTaken {
 		return false
 	}
-	e.Walk.Age, e.Walk.Listed, e.Walk.NextX, e.Walk.NextY = 0, false, 0, 0
+	// The step keeps the count of passes; the near search restarts it
+	// (MOVE-282, R2-ENGINE-1761).
+	e.Walk.Listed, e.Walk.NextX, e.Walk.NextY = false, 0, 0
 
 	if next.x == e.TargetX && next.y == e.TargetY {
 		w.restAt(scratch, i)
@@ -1665,7 +1665,11 @@ func (w *World) advanceStep(scratch *routeScratch, i int, next cell, heldFirstCa
 	}
 	// A step refused at its start enters no cell, so it fires no trap
 	// (MOVE-194, MOVE-404).
-	if !w.cellsOpen(scratch, i, next.x, next.y, e.TokenSize, true) {
+	open := w.cellsOpen(scratch, i, next.x, next.y, e.TokenSize, true)
+	if at, listed := e.listedStep(); !open && listed && at == next {
+		open = w.listedStepOpen(scratch, i, next)
+	}
+	if !open {
 		return stepBlocked
 	}
 	w.invalidateActorMotion(e.ID, "native cell step supersedes original movement")

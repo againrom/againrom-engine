@@ -20,7 +20,7 @@ func ProjectDocumentDiary(data DocumentRecordData, current Diary) (DocumentRecor
 	if _, err := ReadDocumentDiary(data); err != nil {
 		return DocumentRecordData{}, err
 	}
-	if current.Length < 0 || current.Length > maxListElements {
+	if current.Length < 0 || current.Length+max(len(current.CountTail), len(current.WordTail)) > maxListElements {
 		return DocumentRecordData{}, fmt.Errorf("sav: Diary length is outside the archive bound")
 	}
 	dwords, words, err := encodeDiaryArrays(current)
@@ -39,8 +39,11 @@ func ProjectDocumentDiary(data DocumentRecordData, current Diary) (DocumentRecor
 		}
 	}
 	for i := range out.Counts {
-		if out.Counts[i].Name == "Journal" || out.Counts[i].Name == "JournalWords" {
-			out.Counts[i].Count = uint32(current.Length)
+		switch out.Counts[i].Name {
+		case "Journal":
+			out.Counts[i].Count = uint32(len(dwords) / 4)
+		case "JournalWords":
+			out.Counts[i].Count = uint32(len(words) / 2)
 		}
 	}
 	return out, nil

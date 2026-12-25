@@ -487,15 +487,10 @@ func nativeCampaignProjectionForChapter(f *FrontEnd, s Snapshot, chapter int) (s
 	for _, d := range t.documents {
 		out.Documents = append(out.Documents, sav.CampaignDocument{Value: uint32(d.Value), Kind: uint32(d.Kind)})
 	}
-	for i := 1; i < 16; i++ {
-		// The campaign record working array is authoritative even while a
-		// type is hired. Hiring only toggles its flag; mission end writes the
-		// live tally back to this cell (MERC-POOL-012, SAV-1085).
-		working := t.mercPool[i]
-		out.MercenaryWorking = append(out.MercenaryWorking, uint16(working))
-		out.MercenaryPristine = append(out.MercenaryPristine, uint16(t.mercCapacity[i]))
-		out.MercenaryHired = append(out.MercenaryHired, t.mercHired[i])
-	}
+	// The campaign record working array is authoritative even while a
+	// type is hired. Hiring only toggles its flag; mission end writes the
+	// live tally back to its cell (MERC-POOL-012, SAV-1085).
+	mercenaryShape{pools: mercenaryTypes, hires: mercenaryTypes}.write(&out, t.mercPool, t.mercCapacity, t.mercHired)
 	return f.campaignMapObjects(f.currentCampaignMarkers(out, s.WorldSelectedOnce)), nil
 }
 

@@ -305,7 +305,12 @@ func (f *FrontEnd) installCandidate(c *restoreCandidate) {
 	c.activate()
 	f.takeShortcuts(true)
 	if f.live != nil && f.live.applicationState != nil {
-		f.labels.retreat = normalizedWimpy(f.live.applicationState.Original.Wimpy)
+		app := f.live.applicationState
+		if f.live.mission != nil && f.live.mission.state.leavesOut("/GameOptions/Wimpy") {
+			app.WimpyBaseline = normalizedWimpy(int32(f.labels.retreat))
+			app.Original.Wimpy = int32(app.WimpyBaseline)
+		}
+		f.labels.retreat = normalizedWimpy(app.Original.Wimpy)
 	}
 	// A new game's door has set the labels, a network session's kept them.
 	if c.newGame || f.live == nil || f.live.world == nil {

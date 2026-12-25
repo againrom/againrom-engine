@@ -290,6 +290,7 @@ func (f *FrontEnd) citySnapshotFromMission(captured Snapshot) (*FrontEnd, Snapsh
 		for i := range progress.children {
 			if progress.children[i].mission == captured.Mission {
 				progress.children[i].announced = true
+				break
 			}
 		}
 	}

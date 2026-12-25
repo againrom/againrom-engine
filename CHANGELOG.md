@@ -281,6 +281,14 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] Network game: a hero from his file now wears the face the file states from his first map on, and a file whose header disagrees with the hero it holds enters with that hero's money, class and sex, as in the original. Before, he had the face of the ready-made hero, and the header won.
 - [BASE] A creature that moves while it stands, such as a bee, a bat, a ghost or a dragon, now goes on from the picture its last step, turn or blow left it in, as in the original. Before, its rest and its walk were counted apart.
 - [ROM1] After a LOAD, where the lights of two buildings meet, the building the original draws last by the numbers of the save now lights the place. Before, the order on the map decided.
+- [ROM1] A save of the original opens when it holds a kind of paper the game does not know, a diary of uneven length, no mercenaries for hire or a pack marked in an odd way. Before, such a save was refused.
+- [BASE] A save that lacks one of the options, such as the game speed or the open spell book, opens. The option stays as you have it.
+- [BASE] An arrow already drawn now flies even if the target steps out of reach. It does no harm then, as in the original.
+- [ROM1] A computer's mage loaded from a save goes on casting at a place when his order says so. Before, he cast once and stopped.
+- [BASE] A wall of earth raised in front of a unit that is just turning to step no longer stops that step.
+- [ROM1] When you load a save, a unit waits for a neighbour who is just leaving the cell ahead. Before, it went round him.
+- [ROM1] A unit put in two number groups of a save answers to the later number alone, as in the original.
+- [ROM1] A side mission that stands twice in a save keeps both places. Winning it takes one away.
 
 ### For map makers and modders
 
@@ -386,6 +394,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A thing of a map whose code has the class 13 is now an armour, in the game and in the save, as in the original. Before, it was a plain thing without a name.
 - [BASE] A building or a sack whose coordinate in the map file has extra high bits now stands where the original puts it, in the picture and in the game. Before, such a building was not drawn and such a sack was missing. A map wider than 256 cells keeps its sacks as they were.
 - [ROM1] In the map editor a deleted building now leaves the enchantment a thing uses, and a deleted unit leaves a trap that also names it, as in the original editor. Before, both went with it. A casting record of the building without a cell now goes too.
+- [ROM1] In `npc.reg`, a speaker with `Start` among his flags takes the face of his sex and trade even when he has a `Face` of his own, and `PortraitY1` alone decides whether his portrait has its own window. Both are as in the original.
+- [ROM1] A line of `update.lst` longer than 255 bytes is read in pieces of 255, as in the original.
 
 ### For developers
 

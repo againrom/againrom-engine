@@ -79,21 +79,18 @@ func LoadDocumentPage(src terrain.EntrySource, screens *Screens, d Document, cod
 	if src == nil {
 		return ui.DocumentPage{}, false
 	}
-	switch d.Kind {
-	case DocumentPicture:
+	if d.Kind == DocumentPicture {
 		frames, err := screenArtOf(src).Bind("documents", screens.Art("documents"), "page", d.Value)
 		if err != nil || len(frames) == 0 {
 			return ui.DocumentPage{}, false
 		}
 		return ui.DocumentPage{Picture: rgbaOf(frames[0])}, true
-	case DocumentText:
-		s, ok := ReadShopTip(src, DocumentTextPath(d.Value), code)
-		if !ok || s == "" {
-			return ui.DocumentPage{}, false
-		}
-		return ui.DocumentPage{Text: s}, true
 	}
-	return ui.DocumentPage{}, false
+	s, ok := ReadShopTip(src, DocumentTextPath(d.Value), code)
+	if !ok || s == "" {
+		return ui.DocumentPage{}, false
+	}
+	return ui.DocumentPage{Text: s}, true
 }
 
 // documentSource is the front end's ui.DocumentSource: the collection the town

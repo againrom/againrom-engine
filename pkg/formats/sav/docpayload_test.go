@@ -280,12 +280,14 @@ func TestCampaignProjectionCarrierPolicies(t *testing.T) {
 	}
 }
 
-func TestCampaignProjectionKeepsRefusalOfPlainBadKind(t *testing.T) {
-	if _, err := parseCampaignProjection(projectionWithPairs([][2]uint32{{1, 2}})); err == nil {
-		t.Fatal("kind 2 accepted")
-	}
-	if _, err := parseCityCampaign(projectionWithPairs([][2]uint32{{1, 0x7fffffff}})); err == nil {
-		t.Fatal("kind 0x7fffffff accepted")
+// A kind above 1 without the carrier bit is a text the file keeps as it is
+// (SAV-1783).
+func TestCampaignProjectionKeepsAKindAboveOne(t *testing.T) {
+	for _, kind := range []uint32{2, 0x7fffffff} {
+		got, err := parseCampaignProjection(projectionWithPairs([][2]uint32{{1, kind}}))
+		if err != nil || len(got.Documents) != 1 || got.Documents[0] != (CampaignDocument{Value: 1, Kind: kind}) {
+			t.Fatalf("kind %#x: %v, %v", kind, got.Documents, err)
+		}
 	}
 }
 

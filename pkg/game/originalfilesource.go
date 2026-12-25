@@ -3,6 +3,8 @@ package game
 import (
 	"encoding/binary"
 	"fmt"
+	"math"
+	"slices"
 
 	"againrom/pkg/base"
 	"againrom/pkg/data"
@@ -112,7 +114,8 @@ func originalFileSources() []originalFileSource {
 				return (mw.applicationState == nil || mw.applicationState.LocalOnly) && mw.mission != nil && mw.mission.state != nil && mw.mission.state.savedDocument != nil && mw.mission.state.savedDocument.Document != nil
 			},
 			captureApplication: func(mw *mapWorld) (OriginalStateData, error) {
-				return documentApplicationOrigin(mw.mission.state.savedDocument.Document).withHeldSpeed(nearestOriginalSpeed(mw.clock.Period())).state()
+				origin := documentApplicationOrigin(mw.mission.state.savedDocument.Document)
+				return origin.withHeld(mw.heldApplication(origin.rows)).state()
 			},
 		},
 		{
@@ -195,17 +198,96 @@ type applicationOrigin struct {
 	store         sav.DocumentStateData
 	rows          []uint16
 	wordSelection bool
-	heldSpeed     int32
-	speedHeld     bool
+	held          *OriginalStateData
 	err           error
 }
 
-// withHeldSpeed names the speed index a running map held before the load: a
-// store of either game without sav.SpeedPath keeps it (SAV-1485,
-// R2-ENGINE-4602).
-func (o applicationOrigin) withHeldSpeed(speed int) applicationOrigin {
-	o.heldSpeed, o.speedHeld = int32(speed), true
+// withHeld names what a running map held before the load: a store of either
+// game keeps it for each of sav.OptionalLeaves it lacks.
+func (o applicationOrigin) withHeld(held OriginalStateData) applicationOrigin {
+	o.held = &held
 	return o
+}
+
+// unstatedApplication is what a program that holds nothing gives for the
+// leaves a store may lack.
+func unstatedApplication() OriginalStateData {
+	return OriginalStateData{Speed: int32(terrain.DefaultSpeedIndex), Pressed: -1, ShowHP: 1, FlyingHP: 1, ShowTimeFlow: 1, Formation: 1}
+}
+
+// heldApplication is what the running map holds of the leaves a store may
+// lack; rows are the book rows a pressed spell is counted in.
+func (mw *mapWorld) heldApplication(rows []uint16) OriginalStateData {
+	held := unstatedApplication()
+	held.Speed = int32(nearestOriginalSpeed(mw.clock.Period()))
+	if mw.world != nil {
+		held.Formation = int32(mw.formationSetting())
+	}
+	if mw.view == nil {
+		return held
+	}
+	now := mw.view.SaveApplication()
+	held.ShowHP, held.FlyingHP, held.ShowTimeFlow = boolToInt32(now.ShowHealth), boolToInt32(now.FlyingHP), boolToInt32(now.TimeFlow)
+	held.ViewX, held.ViewY = int32(math.Round(now.ViewX)), int32(math.Round(now.ViewY))
+	if now.PressedSpell != 0 {
+		held.Pressed = int32(slices.Index(rows, uint16(now.PressedSpell)))
+	}
+	return held
+}
+
+// applicationField is one integer leaf of a saved application state.
+type applicationField struct {
+	path  string
+	value *int32
+}
+
+// applicationFields are the option, panel and view leaves of state.
+func applicationFields(state *OriginalStateData) []applicationField {
+	return []applicationField{
+		{"/GameOptions/Wimpy", &state.Wimpy}, {"/GameOptions/ShowHP", &state.ShowHP},
+		{"/GameOptions/FlyingHP", &state.FlyingHP}, {"/GameOptions/Formation", &state.Formation},
+		{sav.SpeedPath, &state.Speed}, {"/GameOptions/ShowTimeFlow", &state.ShowTimeFlow},
+		{"/Inventory/IsOpen", &state.InventoryOpen}, {"/SpellBook/IsOpen", &state.BookOpen},
+		{"/SpellBook/Pressed", &state.Pressed}, {"/View/X", &state.ViewX}, {"/View/Y", &state.ViewY},
+	}
+}
+
+// fill gives state the held value of each leaf in unstated.
+func (state *OriginalStateData) fill(unstated []string, held OriginalStateData) {
+	held.Speed = int32(terrain.ClampSpeedIndex(int(held.Speed)))
+	values := applicationLeaves(held)
+	for _, f := range applicationFields(state) {
+		if slices.Contains(unstated, f.path) {
+			*f.value = values[f.path]
+		}
+	}
+}
+
+// unstatedLeaves are the optional leaves store lacks.
+func unstatedLeaves(store sav.DocumentStateData) ([]string, error) {
+	var out []string
+	for _, path := range sav.OptionalLeaves {
+		if _, present, err := store.ReadLeaf(path); err != nil {
+			return nil, err
+		} else if !present {
+			out = append(out, path)
+		}
+	}
+	return out, nil
+}
+
+// leavesOut reports that the file ms was loaded from lacks the leaf path.
+func (ms *Mission) leavesOut(path string) bool {
+	switch {
+	case ms == nil:
+		return false
+	case ms.fileApplication != nil:
+		return slices.Contains(ms.fileApplication.unstated, path)
+	case ms.savedDocument == nil || ms.savedDocument.Document == nil:
+		return false
+	}
+	_, present, err := ms.savedDocument.Document.State.ReadLeaf(path)
+	return err == nil && !present
 }
 
 // documentApplicationOrigin is an original save's decoded document as an
@@ -233,11 +315,13 @@ func (o applicationOrigin) read(w *sim.World, ids func() (map[uint32]uint32, err
 	if err != nil {
 		return nil, err
 	}
-	_, stated, err := o.store.ReadLeaf(sav.SpeedPath)
-	if err != nil {
-		return nil, err
+	var unstated []string
+	if o.held == nil {
+		if unstated, err = unstatedLeaves(o.store); err != nil {
+			return nil, err
+		}
 	}
-	return &fileApplication{raw: raw, rows: o.rows, ids: actors, structures: applicationStructureIDs(w), noSpeed: !stated && !o.speedHeld}, nil
+	return &fileApplication{raw: raw, rows: o.rows, ids: actors, structures: applicationStructureIDs(w), unstated: unstated}, nil
 }
 
 // state reads the application leaves of the origin's store.
@@ -247,35 +331,26 @@ func (o applicationOrigin) state() (OriginalStateData, error) {
 	}
 	store, rows, wordSelection := o.store, o.rows, o.wordSelection
 	var state OriginalStateData
-	for _, leaf := range []struct {
-		path string
-		dst  *int32
-	}{
-		{"/GameOptions/Wimpy", &state.Wimpy}, {"/GameOptions/ShowHP", &state.ShowHP},
-		{"/GameOptions/FlyingHP", &state.FlyingHP}, {"/GameOptions/Formation", &state.Formation},
-		{sav.SpeedPath, &state.Speed}, {"/GameOptions/ShowTimeFlow", &state.ShowTimeFlow},
-		{"/Inventory/IsOpen", &state.InventoryOpen}, {"/SpellBook/IsOpen", &state.BookOpen},
-		{"/SpellBook/Pressed", &state.Pressed}, {"/View/X", &state.ViewX}, {"/View/Y", &state.ViewY},
-	} {
-		if leaf.path == sav.SpeedPath {
-			_, present, err := store.ReadLeaf(leaf.path)
-			if err != nil {
-				return state, err
-			}
-			if !present {
-				held := int32(terrain.DefaultSpeedIndex)
-				if o.speedHeld {
-					held = o.heldSpeed
-				}
-				*leaf.dst = int32(terrain.ClampSpeedIndex(int(held)))
-				continue
-			}
+	unstated, err := unstatedLeaves(store)
+	if err != nil {
+		return state, err
+	}
+	if len(unstated) != 0 {
+		held := unstatedApplication()
+		if o.held != nil {
+			held = *o.held
+		}
+		state.fill(unstated, held)
+	}
+	for _, leaf := range applicationFields(&state) {
+		if slices.Contains(unstated, leaf.path) {
+			continue
 		}
 		value, err := readStateLeaf(store, leaf.path, 2)
 		if err != nil {
 			return state, err
 		}
-		*leaf.dst = value.Int32
+		*leaf.value = value.Int32
 	}
 	selection, err := originalSelectionState(store, wordSelection)
 	if err != nil {
@@ -297,10 +372,28 @@ func (o applicationOrigin) state() (OriginalStateData, error) {
 		}
 		state.Groups[n] = group
 	}
+	if !wordSelection {
+		keepLastGroup(&state.Groups)
+	}
 	if _, err := pressedSpellID(rows, state.Pressed); err != nil {
 		return state, err
 	}
 	return state, nil
+}
+
+// keepLastGroup leaves each id in the last group that lists it: the first
+// game's reader writes one group number on a unit, group by group (SAV-1487).
+// The second game keeps a unit in every group that lists it (R2-ENGINE-3087).
+func keepLastGroup(groups *[sav.ObjectGroups][]uint32) {
+	last := map[uint32]int{}
+	for n, ids := range groups {
+		for _, id := range ids {
+			last[id] = n
+		}
+	}
+	for n, ids := range groups {
+		groups[n] = slices.DeleteFunc(ids, func(id uint32) bool { return last[id] != n })
+	}
 }
 
 // originalSelectionState reads Objects/Selection, which every store holds.

@@ -286,6 +286,7 @@ func (w *World) issueSavedGroupDestination(g *SavedGroup, members []int, ordered
 			// below reads its low byte alone (MOVE-216, R2-ENGINE-2311).
 			x += formationOffset(e.X - cx)
 			y += formationOffset(e.Y - cy)
+			w.ensureSavedOrder(i).setFormationOffset(e.X-cx, e.Y-cy)
 			e.GroupSpeed = term
 			if g := w.savedGroupFor(e.ID); g != nil {
 				// A formation order writes its Group's rate byte (MOVE-GATE-035).

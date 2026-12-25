@@ -148,6 +148,7 @@ func (k *KeptActor) Clone() *KeptActor {
 	if k.Diary != nil {
 		diary := *k.Diary
 		diary.Entries = slices.Clone(k.Diary.Entries)
+		diary.CountTail, diary.WordTail = slices.Clone(k.Diary.CountTail), slices.Clone(k.Diary.WordTail)
 		out.Diary = &diary
 	}
 	out.Unnamed = slices.Clone(k.Unnamed)

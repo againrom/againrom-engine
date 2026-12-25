@@ -61,6 +61,42 @@ func TestOriginalOrderedBookCastStartsInFull(t *testing.T) {
 	}
 }
 
+// A computer mage whose saved order repeats a cast at a cell casts there again
+// and again, across a save of ours too (SAV-1786).
+func TestOriginalRepeatedCellCastGoesOn(t *testing.T) {
+	book, known := creatureBookOf(map[uint32]uint8{2: 7})
+	w := creatureWorld(t, creatureAimRules(), [CreatureSpellSlots]CreatureSpell{}, known, book)
+	w.entities[0].Mana, w.entities[0].MaxMana = 50, 50
+	// No enemy stands in sight: the order alone keeps the mage casting.
+	if err := w.HeadlessPlace(2, 40, 40); err != nil {
+		t.Fatal(err)
+	}
+	order := OriginalBookCast{Entity: 1, Spell: 2, X: 9, Y: 5, AtCell: true, Ordered: true, Retained: true}
+	if n := w.ImportOriginalBookCasts([]OriginalBookCast{order}); n != 1 {
+		t.Fatalf("admitted %d casts, want 1", n)
+	}
+	back := creatureWorld(t, creatureAimRules(), [CreatureSpellSlots]CreatureSpell{}, known, book)
+	if err := back.UnmarshalBinary(mustMarshal(t, w)); err != nil {
+		t.Fatal(err)
+	}
+	starts, charging := 0, false
+	for tick := 1; tick <= 200 && starts < 2; tick++ {
+		Step(back, nil)
+		at, casting := back.bookCastIndex(1)
+		if !casting {
+			t.Fatalf("tick %d: the order ended after %d casts", tick, starts)
+		}
+		now := back.bookCasts[at].Phase == bookCharging
+		if now && !charging {
+			starts++
+		}
+		charging = now
+	}
+	if starts < 2 {
+		t.Fatalf("%d casts in 200 ticks, want the order repeated", starts)
+	}
+}
+
 // A book wind-up an original document holds counts on to its release at its
 // unit or cell and is not charged again (SAV-1807).
 func TestOriginalBookWindUpReleasesOnItsCountdown(t *testing.T) {

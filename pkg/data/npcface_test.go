@@ -198,11 +198,14 @@ func TestNPCFacesCarriesThePaneWindow(t *testing.T) {
 			regInt("PortraitX2", 52), regInt("PortraitY2", 19)),
 		// A record stating NEITHER — the ordinary case, 57 of the 105.
 		regDir("npc25", regStr("Flags", "Hero,Face,!Female,!Mage"), regInt("Face", 1)),
-		// HALF A CORNER IS NOT A CORNER. No shipped section states one without
-		// the other; a registry that did would otherwise cut a window at an
-		// origin it never named.
+		// Y1 ALONE DECIDES, and -1 is its absent value. No shipped section
+		// states one coordinate without the other.
 		regDir("npc60", regStr("Flags", "Human,Face"), regInt("Face", 2),
 			regInt("PortraitX1", 40)),
+		regDir("npc62", regStr("Flags", "Human,Face"), regInt("Face", 2),
+			regInt("PortraitX1", 40), regInt("PortraitY1", -1)),
+		regDir("npc63", regStr("Flags", "Human,Face"), regInt("Face", 2),
+			regInt("PortraitY1", 12)),
 		// ZERO IS A LEGAL ORIGIN, which is why the presence flag exists rather
 		// than a sentinel coordinate: the shipped domain starts at 0.
 		regDir("npc61", regStr("Flags", "Human,Face"), regInt("Face", 2),
@@ -219,6 +222,8 @@ func TestNPCFacesCarriesThePaneWindow(t *testing.T) {
 		{25, 0, 0, false},
 		{60, 0, 0, false},
 		{61, 0, 0, true},
+		{62, 0, 0, false},
+		{63, -1, 12, true},
 	} {
 		got := faces[tc.id]
 		if got.WindowX != tc.wantX || got.WindowY != tc.wantY || got.HasWindow != tc.wantHas {

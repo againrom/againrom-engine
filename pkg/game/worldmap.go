@@ -357,10 +357,15 @@ func (a *worldMapAssets) marker(name string) *image.RGBA {
 func (t *townScreen) worldMarker(mission int, picture string) (string, image.Point) {
 	if t.sess != nil {
 		if m, ok := t.sess.Town.marker(mission); ok {
-			return markerPictureName(m.picture), image.Pt(int(int32(m.field0)), int(int32(m.field1)))
+			return m.placed()
 		}
 	}
 	return picture, image.Point{}
+}
+
+// placed is the picture m names and the corner its two saved dwords state.
+func (m campaignProgressMarker) placed() (string, image.Point) {
+	return markerPictureName(m.picture), image.Pt(int(int32(m.field0)), int(int32(m.field1)))
 }
 
 func WorldMapTextPaths(mission int) (title, briefing string, ok bool) {

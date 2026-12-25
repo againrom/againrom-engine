@@ -30,6 +30,17 @@ func savedDiaryEntriesToSav(entries []sim.SavedDiaryEntry) []sav.DiaryEntry {
 	return out
 }
 
+// savedDiaryOf is owner's Diary d as the World holds it.
+func savedDiaryOf(owner sim.SavedDiaryOwner, d sav.Diary) sim.SavedDiary {
+	return sim.SavedDiary{Owner: owner, Length: d.Length, Entries: savDiaryEntriesToSaved(d.Entries),
+		CountTail: d.CountTail, WordTail: d.WordTail}
+}
+
+// savDiaryOf is the World's Diary d as a record holds it, without its Self.
+func savDiaryOf(d sim.SavedDiary) sav.Diary {
+	return sav.Diary{Length: d.Length, Entries: savedDiaryEntriesToSav(d.Entries), CountTail: d.CountTail, WordTail: d.WordTail}
+}
+
 // applyOriginalDiaries is shared by both original LOAD doors, called after
 // admitOriginalActorRegistry and before restoreOriginalActors: a
 // Humanoid-owned Diary's owner resolves to a live EntityID through
@@ -59,11 +70,7 @@ func applyOriginalDiaries(ms *Mission, playerRec *sav.Record, chars []sav.Charac
 		return fmt.Errorf("original diaries: %w", err)
 	}
 	if hasPlayer {
-		diaries = append(diaries, sim.SavedDiary{
-			Owner:   sim.SavedDiaryOwner{Player: true},
-			Length:  playerDiary.Length,
-			Entries: savDiaryEntriesToSaved(playerDiary.Entries),
-		})
+		diaries = append(diaries, savedDiaryOf(sim.SavedDiaryOwner{Player: true}, playerDiary))
 	} else if grades, found := killGradeDiary(playerRec, table); found {
 		diaries = append(diaries, grades)
 	}
@@ -80,11 +87,7 @@ func applyOriginalDiaries(ms *Mission, playerRec *sav.Record, chars []sav.Charac
 		if bound == nil {
 			continue // Not an admitted living actor: dead, excluded, or otherwise not joined.
 		}
-		diaries = append(diaries, sim.SavedDiary{
-			Owner:   sim.SavedDiaryOwner{Actor: bound.ID},
-			Length:  c.Diary.Length,
-			Entries: savDiaryEntriesToSaved(c.Diary.Entries),
-		})
+		diaries = append(diaries, savedDiaryOf(sim.SavedDiaryOwner{Actor: bound.ID}, c.Diary))
 	}
 	if err := ms.World.ImportOriginalDiaries(diaries); err != nil {
 		return fmt.Errorf("original diaries: %w", err)

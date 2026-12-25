@@ -1117,8 +1117,8 @@ func validateDocumentCampaign(c CityCampaignData) error {
 		}
 	}
 	for _, document := range c.Documents {
-		if document[1] > 1 {
-			return fmt.Errorf("sav: document campaign document kind is not boolean")
+		if IsCarrierKind(document[1]) {
+			return fmt.Errorf("sav: document campaign document kind has the carrier bit")
 		}
 	}
 	if len(c.Documents)+len(c.Carriers) > maxCampaignDocumentPairs {

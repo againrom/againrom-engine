@@ -307,7 +307,7 @@ func serializeCityCampaign(p *cityCampaign) ([]byte, error) {
 	}
 	out = cityAppendU32(out, uint32(len(p.documents)+len(p.carriers)))
 	for i, document := range p.documents {
-		if document[1] > 1 {
+		if IsCarrierKind(document[1]) {
 			return nil, fmt.Errorf("sav: city campaign document %d kind is %d", i, document[1])
 		}
 		out = cityAppendU32(out, document[0])
@@ -412,7 +412,7 @@ func applyCityCampaignProjection(dst *cityCampaign, update CampaignProjection) e
 	dst.carriers = carriers
 	dst.documents = make([][2]uint32, len(update.Documents))
 	for i, document := range update.Documents {
-		if document.Kind > 1 {
+		if IsCarrierKind(document.Kind) {
 			return fmt.Errorf("sav: city campaign document %d kind is %d", i, document.Kind)
 		}
 		dst.documents[i] = [2]uint32{document.Value, document.Kind}

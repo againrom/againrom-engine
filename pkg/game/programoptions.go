@@ -115,7 +115,23 @@ func (f *FrontEnd) savedTownOptions(city *SnapshotOriginalCity) ([]sav.CityState
 	if err != nil {
 		return nil, err
 	}
-	return f.labels.townOptions(leaves), nil
+	out := f.labels.townOptions(leaves)
+	if len(leaves) == 0 {
+		return out, nil
+	}
+	// A loaded file without a key keeps the program's value (SAV-1485).
+	state := func(path string, v int32) {
+		if !slices.ContainsFunc(out, func(r sav.CityStateRecordData) bool { return r.Path == path }) {
+			out = append(slices.Clip(out), sav.CityStateRecordData{Path: path, Value: sav.CityStateValueData{Kind: 2, Int32: v}})
+		}
+	}
+	for o, row := range gameOptionRows {
+		if row.leaf != "" {
+			state(row.leaf, int32(f.offMapOption(ui.GameOption(o))))
+		}
+	}
+	state("/SpellBook/Pressed", -1)
+	return out, nil
 }
 
 // townOptions are the option leaves a town SAVE writes: leaves, which the town

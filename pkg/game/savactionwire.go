@@ -123,6 +123,7 @@ func writeCrossingProgress(order []byte, e sim.Entity) {
 type castOrderWords struct {
 	kind, step            uint8
 	armed, retain, atCell bool
+	repeats               bool // the order itself repeats its cast (SAV-1786)
 	target, spell         uint32
 	x, y                  int32
 	reach                 uint8
@@ -135,10 +136,10 @@ func (c castOrderWords) put(w *sim.World, caster sim.Entity, raw [144]byte) [144
 		raw[9] = 0
 	}
 	raw = sim.ProjectCastOrderOperands(raw, c.target, c.spell, c.x, c.y, c.reach, c.atCell)
-	if c.retain {
+	if c.retain || c.repeats {
 		// MAGIC-253: manual walks clear the flag; selectors keep 1.
 		raw[0x60] = 1
-		if !w.KeepsCastRetain() && c.armed && !caster.HasAttackTarget {
+		if !w.KeepsCastRetain() && c.armed && !caster.HasAttackTarget && !c.repeats {
 			raw[0x60] = 0
 		}
 	}
@@ -235,7 +236,7 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 	}
 	// write projects one cast: the actor fields from the cast in flight f
 	// (AI-1093), the order block from the order's own operands.
-	write := func(caster, target sim.EntityID, atCell bool, x, y int32, spell uint16, f sim.ActorCast, remaining, phase, progress uint8, complete bool, book, retain bool) error {
+	write := func(caster, target sim.EntityID, atCell bool, x, y int32, spell uint16, f sim.ActorCast, remaining, phase, progress uint8, complete bool, book, retain, repeats bool) error {
 		index := actors[caster]
 		if index == 0 {
 			return fmt.Errorf("current cast has no caster object")
@@ -297,7 +298,7 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 			return err
 		}
 		e, _ := w.Entity(caster)
-		raw := castOrderWords{kind: inner, step: progress, armed: armed, retain: retain, atCell: atCell,
+		raw := castOrderWords{kind: inner, step: progress, armed: armed, retain: retain, repeats: repeats, atCell: atCell,
 			target: key, spell: spellKey, x: x, y: y, reach: rangeByte}.put(w, e, [144]byte(order))
 		copy(order, raw[:])
 		for _, e := range w.Entities() {
@@ -352,7 +353,7 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 			f = *c.Flight
 		}
 		if err := write(c.Caster, c.Target, c.AtCell, c.X, c.Y, c.Spell, f, c.Remaining, c.Phase, c.Progress, c.Complete, true,
-			c.Retained && creatureHoldsSlots(caster)); err != nil {
+			c.Retained && creatureHoldsSlots(caster), c.Repeats); err != nil {
 			return err
 		}
 	}
@@ -408,7 +409,7 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 			phase = 1
 		}
 		f := sim.OrderCast(c.Target, c.X, c.Y, id, c.AtCell)
-		if err := write(c.Caster, c.Target, c.AtCell, c.X, c.Y, id, f, c.Remaining, phase, 0, false, false, false); err != nil {
+		if err := write(c.Caster, c.Target, c.AtCell, c.X, c.Y, id, f, c.Remaining, phase, 0, false, false, false, false); err != nil {
 			return err
 		}
 	}

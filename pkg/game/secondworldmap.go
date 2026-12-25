@@ -381,6 +381,17 @@ func (p *worldMapPage) WorldMapView() ui.WorldMapView {
 					v.Markers = append(v.Markers, ui.WorldMapMarker{At: at, Picture: picture})
 				}
 			}
+			if t.sess != nil {
+				for _, m := range t.sess.Town.repeatedMarkers() {
+					if !t.worldSelectedOnce[m.value] {
+						continue
+					}
+					path, at := m.placed()
+					if picture := worldMapOptionalImage(a.marker(path)); picture != nil {
+						v.Markers = append(v.Markers, ui.WorldMapMarker{At: at, Picture: picture})
+					}
+				}
+			}
 		}
 	}
 	return v

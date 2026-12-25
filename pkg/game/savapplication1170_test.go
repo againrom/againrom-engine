@@ -324,7 +324,7 @@ func TestApplicationOriginalSpeedDefaultsToTheHeldSpeed(t *testing.T) {
 	doc.State.ValueRecords = slices.Delete(doc.State.ValueRecords, speed, speed+1)
 	rows := data.SpellPresentationOf(rules.SpellGameSecond).BookRows
 	for _, tc := range []struct{ held, want int32 }{{12, 8}, {3, 3}} {
-		raw, err := applicationOrigin{store: doc.State, rows: rows, wordSelection: true}.withHeldSpeed(int(tc.held)).state()
+		raw, err := applicationOrigin{store: doc.State, rows: rows, wordSelection: true}.withHeld(OriginalStateData{Speed: tc.held}).state()
 		if err != nil || raw.Speed != tc.want {
 			t.Fatalf("held speed %d reads %d, want %d: %v", tc.held, raw.Speed, tc.want, err)
 		}
@@ -337,8 +337,20 @@ func TestApplicationOriginalSpeedDefaultsToTheHeldSpeed(t *testing.T) {
 	if app, err := (&firstFrameSource{loaded: file}).application(running); err != nil || app.raw.Speed != 3 {
 		t.Fatalf("a file's own state store gives speed %d, want the running map's 3: %v", app.raw.Speed, err)
 	}
-	if raw, err := (applicationOrigin{store: doc.State, rows: originalBookIDs}).withHeldSpeed(3).state(); err != nil || raw.Speed != 3 {
+	if raw, err := (applicationOrigin{store: doc.State, rows: originalBookIDs}).withHeld(OriginalStateData{Speed: 3}).state(); err != nil || raw.Speed != 3 {
 		t.Fatalf("a first-game document without the Speed leaf reads speed %d, want the held 3: %v", raw.Speed, err)
+	}
+	doc.State.ValueRecords = slices.DeleteFunc(doc.State.ValueRecords, func(r sav.CityStateRecordData) bool {
+		return slices.Contains(sav.OptionalLeaves, r.Path)
+	})
+	held := OriginalStateData{Wimpy: 2, ShowHP: 1, Formation: 2, Speed: 4, ShowTimeFlow: 1, Pressed: -1, ViewX: 9, ViewY: 10}
+	raw, err := applicationOrigin{store: doc.State, rows: originalBookIDs}.withHeld(held).state()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := applicationLeaves(raw); !slices.ContainsFunc(sav.OptionalLeaves, func(path string) bool { return got[path] != 0 }) ||
+		raw.ShowHP != 1 || raw.FlyingHP != 0 || raw.Wimpy != 2 || raw.Pressed != -1 || raw.ViewX != 9 {
+		t.Fatalf("a document without options reads %+v, want the held %+v", raw, held)
 	}
 }
 

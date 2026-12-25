@@ -388,6 +388,14 @@ func (w *World) savedMoveGroup(id EntityID) bool {
 	return g != nil && g.AI[0x20] == orderMove
 }
 
+// setFormationOffset stores a member's displacement from its group's centre,
+// one signed word per axis, as the formation arm does before it adds the low
+// bytes (MOVE-216, R2-ENGINE-2311).
+func (o *SavedActorOrder) setFormationOffset(dx, dy int32) {
+	binary.LittleEndian.PutUint16(o.Raw[0x24:], uint16(dx))
+	binary.LittleEndian.PutUint16(o.Raw[0x26:], uint16(dy))
+}
+
 // syncSavedDestination writes the entity's destination to its saved order,
 // which keeps the cell it asks for while the walk is still its own, and clears
 // the static-refusal latch word. The withdrawal tail restores that word around

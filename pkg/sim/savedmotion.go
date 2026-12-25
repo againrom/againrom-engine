@@ -182,7 +182,7 @@ func (w *World) ImportOriginalActorMotions(motions []SavedActorMotion, cells []S
 			return fmt.Errorf("saved motion names missing actor %d", m.Entity)
 		}
 		e := &staged.entities[at]
-		nameClaimedRouteCell(&m.Mover)
+		fillRouteCell(&m.Mover)
 		m.Current, m.Active, m.Issue = true, false, ""
 		e.X, e.Y = int32(m.Position.Cell&255), int32(m.Position.Cell>>8)
 		e.clearTransit()

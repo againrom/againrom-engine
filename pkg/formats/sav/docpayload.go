@@ -154,16 +154,13 @@ func DecodeDocPayload(chunks []uint32) (*DocPayload, error) {
 
 // splitDocumentPairs separates a campaign document list into vanilla pairs,
 // in file order, and carrier chunks, in file order wherever they sit between
-// the vanilla pairs. A pair with the high bit clear and a kind above 1 is not
-// a carrier and is refused.
+// the vanilla pairs. A vanilla kind is kept raw: 0 is a picture and any other
+// value a text (SAV-1783).
 func splitDocumentPairs(pairs [][2]uint32) (vanilla, carriers [][2]uint32, err error) {
-	for i, pair := range pairs {
-		switch {
-		case IsCarrierKind(pair[1]):
+	for _, pair := range pairs {
+		if IsCarrierKind(pair[1]) {
 			carriers = append(carriers, pair)
-		case pair[1] > 1:
-			return nil, nil, fmt.Errorf("document %d kind is %d, want 0 or 1, or a carrier", i, pair[1])
-		default:
+		} else {
 			vanilla = append(vanilla, pair)
 		}
 	}

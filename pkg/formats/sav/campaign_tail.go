@@ -24,7 +24,7 @@ type CampaignRecord struct {
 }
 
 // CampaignDocument is one persisted campaign document pair. Kind 0 is a
-// picture and kind 1 is text (SAV-CAMPAIGN-085).
+// picture and any other kind a text (SAV-CAMPAIGN-085, SAV-1783).
 type CampaignDocument struct {
 	Value uint32
 	Kind  uint32

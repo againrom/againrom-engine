@@ -181,9 +181,10 @@ func restoredCampaignFixture() (Campaign, sav.CampaignProjection) {
 	return c, p
 }
 
-// MISSION-316: a save of the original may list one side mission twice; it opens
-// with the first record, the marked one.
-func TestASideMissionListedTwiceOpensOnce(t *testing.T) {
+// MISSION-316: a save of the original may list one side mission twice. The
+// first record, the marked one, answers for the mission; both stay in the next
+// save, and the win takes the first alone.
+func TestASideMissionListedTwiceKeepsBothRecords(t *testing.T) {
 	c, projection := restoredCampaignFixture()
 	again := projection.Children[0]
 	again.Announced, again.Age = false, 0
@@ -192,8 +193,17 @@ func TestASideMissionListedTwiceOpensOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(progress.children) != 2 || !progress.record(41).announced || progress.record(41).age != 1 || progress.record(51) == nil {
-		t.Fatalf("side missions = %+v, want 41 once, marked, and 51", progress.children)
+	if !progress.record(41).announced || progress.record(41).age != 1 || progress.record(51) == nil {
+		t.Fatalf("side missions = %+v, want 41 marked and 51", progress.children)
+	}
+	if got := progress.projection().Children; !reflect.DeepEqual(got, projection.Children) {
+		t.Fatalf("next save lists %+v, want %+v", got, projection.Children)
+	}
+	if side, ok := progress.complete(c, 41); !side || !ok {
+		t.Fatalf("the win of 41 = side %v, ok %v", side, ok)
+	}
+	if left := progress.record(41); left == nil || left.announced || left.age != 0 {
+		t.Fatalf("after the win 41 = %+v, want the second, unmarked record", left)
 	}
 }
 
@@ -311,6 +321,25 @@ func TestRestoredOneShotGrantsDocumentsAndSelectionMutateProjection(t *testing.T
 	// DIV-904
 	if got := progress.selectedMarkers(); !reflect.DeepEqual(got, []int{41}) {
 		t.Fatalf("selected marker history = %v, want the loaded marker's own mission 41", got)
+	}
+}
+
+// A town save whose mercenary pools are empty opens, sells no man of any type
+// and is written back with the same extents (SAV-1085).
+func TestATownSaveWithAnEmptyMercenaryPoolOpensAndIsKept(t *testing.T) {
+	c, projection := restoredCampaignFixture()
+	projection.MercenaryWorking, projection.MercenaryPristine = nil, nil
+	progress, err := campaignProgressFromSAV(c, projection)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if progress.mercenaryWorking != [16]int{} || !progress.mercenaryHired[3] {
+		t.Fatalf("pools %v, hired %v", progress.mercenaryWorking, progress.mercenaryHired)
+	}
+	got := progress.projection()
+	if len(got.MercenaryWorking) != 0 || len(got.MercenaryPristine) != 0 ||
+		!reflect.DeepEqual(got.MercenaryHired, projection.MercenaryHired) {
+		t.Fatalf("written back as %v, %v, %v", got.MercenaryWorking, got.MercenaryPristine, got.MercenaryHired)
 	}
 }
 

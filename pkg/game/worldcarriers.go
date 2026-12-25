@@ -797,7 +797,7 @@ func carryTownKnowledge(c carrierTown) error {
 	c.t.knowledge = nil
 	for _, d := range c.w.SavedDiaries() {
 		// An untouched Diary is no knowledge (savedPlayerDiary).
-		if d.Owner.Player && len(d.Entries) != 0 {
+		if d.Owner.Player && !d.Untouched() {
 			c.t.knowledge = []sim.SavedDiary{d}
 		}
 	}
@@ -842,7 +842,7 @@ func projectTownKnowledge(doc *sav.DocumentData, knowledge []sim.SavedDiary) err
 			if r.Inline[j].Record.Class != "Diary" {
 				continue
 			}
-			next, err := sav.ProjectDocumentDiary(r.Inline[j].Record, sav.Diary{Length: carried.Length, Entries: savedDiaryEntriesToSav(carried.Entries)})
+			next, err := sav.ProjectDocumentDiary(r.Inline[j].Record, savDiaryOf(*carried))
 			if err != nil {
 				return err
 			}
@@ -866,10 +866,11 @@ func savedPlayerDiary(player *sav.Record, table *mapload.Table) []sim.SavedDiary
 		}
 		return nil
 	}
-	if len(d.Entries) == 0 {
+	saved := savedDiaryOf(sim.SavedDiaryOwner{Player: true}, d)
+	if saved.Untouched() {
 		return nil
 	}
-	return []sim.SavedDiary{{Owner: sim.SavedDiaryOwner{Player: true}, Length: d.Length, Entries: savDiaryEntriesToSaved(d.Entries)}}
+	return []sim.SavedDiary{saved}
 }
 
 // captureWorldCarriers copies onto a captured Snapshot what the live World's

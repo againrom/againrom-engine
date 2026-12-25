@@ -1,6 +1,8 @@
 package game
 
 import (
+	"slices"
+
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/town"
 )
@@ -17,7 +19,7 @@ type SnapshotCampaignRecords struct {
 
 func newCampaignRecords(c Campaign, main int) campaignRecords {
 	r := campaignRecords{main: progressRecordFromCampaign(c, main)}
-	for _, mission := range candidateSides(c.chapter(main)) {
+	for _, mission := range offeredSides(c.chapter(main)) {
 		r.children = append(r.children, progressRecordFromCampaign(c, mission))
 	}
 	return r
@@ -56,38 +58,47 @@ func holdSideAges(record *sav.CityCampaignData, s *currentSessionData) {
 }
 
 // liftSideAges gives a loaded record its whole ages back. A record whose row
-// no longer keeps it that long stays at the age the document holds.
+// no longer keeps it that long stays at the age the document holds. Two
+// records of one mission take their rows in the order they were written.
 func liftSideAges(c Campaign, record *sav.CampaignProjection, s *currentSessionData) {
 	if s == nil {
 		return
 	}
+	next := 0
 	for _, row := range s.SideAges {
 		life := c.sideLife(int(row.Mission))
-		for i := range record.Children {
-			if child := &record.Children[i]; child.Mission == row.Mission && (life == 0 || int(row.Age) < life) {
-				child.Age = row.Age
-			}
+		at := slices.IndexFunc(record.Children[next:], func(child sav.CampaignRecord) bool {
+			return child.Mission == row.Mission && child.Age == originalSideLife-1
+		})
+		if at < 0 {
+			continue
+		}
+		at += next
+		next = at + 1
+		if life == 0 || int(row.Age) < life {
+			record.Children[at].Age = row.Age
 		}
 	}
 }
 
+// loadMain opens a main mission: the side records age, and each one the
+// mission's keys name is added behind them without a test for one that stands
+// there already (MISSION-316).
 func (r *campaignRecords) loadMain(c Campaign, main int, announced bool) {
 	kept := r.children[:0]
-	seen := make(map[int]bool)
 	for _, child := range r.children {
 		child.age++
 		if life := c.sideLife(child.mission); life == 0 || child.age < life {
 			kept = append(kept, child)
-			seen[child.mission] = true
 		}
 	}
 	r.children = kept
 	r.main = progressRecordFromCampaign(c, main)
 	r.main.announced = announced
-	for _, mission := range candidateSides(c.chapter(main)) {
-		if !seen[mission] {
+	for _, mission := range offeredSides(c.chapter(main)) {
+		// A record a mod's row keeps until it is won needs no second one.
+		if c.sideLife(mission) != 0 || r.record(mission) == nil {
 			r.children = append(r.children, progressRecordFromCampaign(c, mission))
-			seen[mission] = true
 		}
 	}
 }
@@ -239,6 +250,9 @@ func (t *Town) restoreCampaignRecords(s Snapshot) {
 				record.announced = true
 			}
 		}
+	}
+	if s.CampaignRecords != nil && int(s.CampaignRecords.Main.Mission) == t.main {
+		return // The win took its record out before the save (MISSION-316).
 	}
 	for _, mission := range s.Won {
 		t.records.removeChild(mission)

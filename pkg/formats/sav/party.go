@@ -146,10 +146,8 @@ type Character struct {
 	// HasDiary reports that the thirteenth Humanoid reference resolved to a
 	// record, and JournalLen and JournalWords the two array lengths inside
 	// it (SAV-DIARY-042). Diary is the same record decoded into typed,
-	// sparse entries (SAV-667, SAV-668, diary.go); Diary.Length repeats
-	// JournalLen/JournalWords (SAV-667: the two always agree), kept
-	// separately because it is what a byte-for-byte re-export needs even
-	// when Diary.Entries is empty.
+	// sparse entries (SAV-667, SAV-668, diary.go); Diary.Length is the
+	// smaller of JournalLen and JournalWords.
 	HasDiary                 bool
 	JournalLen, JournalWords int
 	Diary                    Diary

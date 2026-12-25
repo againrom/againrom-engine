@@ -237,7 +237,7 @@ func TestStateLeafReadCodec(t *testing.T) {
 						state.values[path] = value
 					}
 					err = validateCityState(state)
-					if (err != nil) != (variant == "missing" && path != SpeedPath || variant == "duplicate") {
+					if (err != nil) != (variant == "missing" && !slices.Contains(OptionalLeaves, path) || variant == "duplicate") {
 						t.Fatal(err)
 					}
 					if err != nil {

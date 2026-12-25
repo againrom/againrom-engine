@@ -345,7 +345,7 @@ func (w *World) ReleaseClientShots(clock ShotClock) Released {
 		if c.Projectile <= 0 || w.flightInputs.Profile.ShotsNeedArt && !w.flightInputs.Pictures[c.Projectile].Drawn {
 			continue
 		}
-		if int64(swing) != c.shotTick() || !w.shotInReach(e) {
+		if int64(swing) != c.shotTick() {
 			continue
 		}
 		w.releaseShot(e, c, &obs)
@@ -353,21 +353,10 @@ func (w *World) ReleaseClientShots(clock ShotClock) Released {
 	return Released{FlightStarts: obs.flightStarts}
 }
 
-func (w *World) shotInReach(e Entity) bool {
-	switch e.AttackTargetKind {
-	case AttackTargetStructure:
-		if at := indexOfStructure(w.structures, StructureID(e.AttackTarget)); at >= 0 {
-			return InStructureReach(e, w.structures[at])
-		}
-	case AttackTargetUnit:
-		if at := indexOfEntity(w.entities, e.AttackTarget); at >= 0 {
-			return w.blowInReach(e, w.entities[at])
-		}
-	}
-	return false
-}
-
-// releaseShot builds the record of a shot that leaves on this tick.
+// releaseShot builds the record of a shot that leaves on this tick. The shot
+// asks for its target alone: one that stepped out of reach since the draw is
+// shot at still, and only the blow asks for reach (SAV-1130, SAV-1132,
+// DIV-7460).
 func (w *World) releaseShot(e Entity, c FlightClass, obs *castObs) {
 	dx, dy, _ := c.shotOffset(e.Facing)
 	w.ReleaseUnitShot(UnitShot{Shooter: e.ID, Picture: c.Projectile, Phases: w.flightInputs.Pictures[c.Projectile].Phases, OffsetX: dx, OffsetY: dy, PreMove: w.flightPreMove(obs, FlightStart{Picture: c.Projectile, Shooter: e.ID, HasShooter: true})})
@@ -408,7 +397,7 @@ func (w *World) produceUnitShots(obs *castObs) {
 		if !r.Active || r.Kind != AttackCharging || e.Reach <= 1 {
 			continue
 		}
-		if int64(r.Elapsed) != c.shotTick() || !w.shotInReach(*e) {
+		if int64(r.Elapsed) != c.shotTick() {
 			continue
 		}
 		w.releaseShot(*e, c, obs)

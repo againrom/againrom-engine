@@ -117,7 +117,7 @@ func (w *World) listSavedClaim(s *routeScratch, i int, m *SavedActorMotion) {
 	if route := w.routes[i]; len(route) > 0 && route[0] != next && here.chebyshevTo(route[0]) == 1 {
 		return
 	}
-	if !w.cellsOpen(s, i, next.x, next.y, e.TokenSize, true) {
+	if !w.listedStepOpen(s, i, next) {
 		e.Walk = WalkRefresh{}
 		return
 	}

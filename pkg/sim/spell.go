@@ -1475,6 +1475,9 @@ type bookCast struct {
 	AtCell    bool
 	Retained  bool
 	Paid      bool
+	// Repeats marks a loaded order that casts at its cell again with no
+	// victim.
+	Repeats bool
 	// Flight is the actor's cast in flight once a draw has rewritten the
 	// order under it (HoldsFlight); the fields above are the order's.
 	Flight      ActorCast

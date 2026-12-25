@@ -330,7 +330,7 @@ func (l missionLeavings) action(k *mapload.KeptActor, e sim.Entity, raw [144]byt
 		// A refused cast leaves its operands beside the order that runs.
 		if c.Phase != sim.BookPhaseRefused {
 			cast(castOrderWords{kind: l.world.PendingCastKind(e.ID), step: c.Progress, armed: c.Phase == sim.BookPhaseApproach,
-				retain: c.Retained && creatureHoldsSlots(e), atCell: c.AtCell, target: target(c.Target, c.AtCell),
+				retain: c.Retained && creatureHoldsSlots(e), repeats: c.Repeats, atCell: c.AtCell, target: target(c.Target, c.AtCell),
 				spell: l.spells[e.ID][k.OrderSpell], x: c.X, y: c.Y}, c.Spell, c.Remaining)
 		}
 	}
@@ -519,8 +519,7 @@ func writeTownDiaries(b *generatedDocumentBuilder, party []mapload.PartyMember, 
 		if p.Kept == nil || p.Kept.Diary == nil || b.doc.Objects[actors[i]-1].Class == "Unit" {
 			continue
 		}
-		record, err := sav.ProjectDocumentDiary(mustNewDiaryRecord(0, 0),
-			sav.Diary{Length: p.Kept.Diary.Length, Entries: savedDiaryEntriesToSav(p.Kept.Diary.Entries)})
+		record, err := sav.ProjectDocumentDiary(mustNewDiaryRecord(0, 0), savDiaryOf(*p.Kept.Diary))
 		if err != nil {
 			return err
 		}
@@ -540,7 +539,7 @@ func writeTownDiaries(b *generatedDocumentBuilder, party []mapload.PartyMember, 
 func keptDiaries(ms *Mission) []sim.SavedDiary {
 	var out []sim.SavedDiary
 	for i, p := range ms.Party {
-		if i < len(ms.Start.IDs) && p.Kept != nil && p.Kept.Diary != nil && len(p.Kept.Diary.Entries) != 0 {
+		if i < len(ms.Start.IDs) && p.Kept != nil && p.Kept.Diary != nil && !p.Kept.Diary.Untouched() {
 			d := *p.Kept.Diary
 			d.Owner = sim.SavedDiaryOwner{Actor: ms.Start.IDs[i]}
 			out = append(out, d)
@@ -623,7 +622,8 @@ func keptFromCharacter(c sav.Character) *mapload.KeptActor {
 	}
 	keepPosition(k, t.Position)
 	if c.HasDiary {
-		k.Diary = &sim.SavedDiary{Length: c.Diary.Length, Entries: savDiaryEntriesToSaved(c.Diary.Entries)}
+		d := savedDiaryOf(sim.SavedDiaryOwner{}, c.Diary)
+		k.Diary = &d
 	}
 	keepUnnamed(k, func(field string, _ bool) []byte { return t.Fields[field] })
 	k.Built = k.State == townBuiltState && k.Done == townBuiltDone && k.Deadline == townBuiltDeadline && k.Timer == 0 &&

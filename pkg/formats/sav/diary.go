@@ -30,9 +30,11 @@ type DiaryEntry struct {
 	Remaining uint16
 }
 
-// Diary is one Diary record's complete decoded content. Length is the two
-// arrays' own shared declared element count (SAV-667: dword_count==word_count
-// on 542 of 542 corpus records) — carried separately from len(Entries)
+// Diary is one Diary record's complete decoded content. Length is the count of
+// the elements both arrays have, and CountTail or WordTail holds what the
+// longer array has past it: the two counts are independent (SAV-DIARY-042),
+// though equal on 542 of 542 corpus records (SAV-667). Length is
+// carried separately from len(Entries)
 // because most elements are still at the construction default and are not
 // reported as entries, so Length alone says how large the file's own arrays
 // were, which a byte-for-byte re-export needs even when Entries is empty.
@@ -44,40 +46,43 @@ type DiaryEntry struct {
 // self-identity is known to consume it, so it is carried for completeness
 // and is not itself gameplay state.
 type Diary struct {
-	Length  int
-	Entries []DiaryEntry
-	Self    uint32
+	Length    int
+	Entries   []DiaryEntry
+	CountTail []uint32
+	WordTail  []uint16
+	Self      uint32
 }
 
 // diaryFromRecord decodes a "Diary"-class record's two parallel arrays —
 // Journal, the CDWordArray at +0x04, and JournalWords, the CWordArray at
 // +0x18 (SAV-DIARY-042) — into the typed, sparse form above.
 //
-// It refuses a record whose two declared counts disagree, or whose retained
-// array bytes do not match their own declared count: SAV-667 finds the two
-// counts equal on every one of 542 corpus records and program.go's walker
-// already bounds each array's own declared count against maxListElements and
-// the stream's remaining length before allocating it (stpDWordArray,
-// stpWordArray), so a record failing either check here is hostile or
-// unreadable input, not a shape this reader guesses at.
+// It refuses a record whose retained array bytes do not match their own
+// declared count: program.go's walker already bounds each array's own declared
+// count against maxListElements and the stream's remaining length before
+// allocating it (stpDWordArray, stpWordArray).
 func diaryFromRecord(r *Record) (Diary, error) {
 	if r == nil {
 		return Diary{}, fmt.Errorf("sav: no diary record")
 	}
-	n := r.Counts["Journal"]
-	if w := r.Counts["JournalWords"]; w != n {
-		return Diary{}, fmt.Errorf("sav: diary at %d declares %d dword and %d word elements", r.Off, n, w)
-	}
+	dwordCount, wordCount := r.Counts["Journal"], r.Counts["JournalWords"]
+	n := min(dwordCount, wordCount)
 	if n < 0 {
 		return Diary{}, fmt.Errorf("sav: diary at %d declares a negative element count", r.Off)
 	}
 	dwords, words := r.Raw["Journal"], r.Raw["JournalWords"]
-	if len(dwords) != 4*n || len(words) != 2*n {
-		return Diary{}, fmt.Errorf("sav: diary at %d has %d/%d array bytes for %d elements",
-			r.Off, len(dwords), len(words), n)
+	if len(dwords) != 4*dwordCount || len(words) != 2*wordCount {
+		return Diary{}, fmt.Errorf("sav: diary at %d has %d/%d array bytes for %d/%d elements",
+			r.Off, len(dwords), len(words), dwordCount, wordCount)
 	}
 	arrays := decodeDiaryArrays(dwords, words)
 	d := Diary{Length: n, Self: r.value("D2C")}
+	if dwordCount > n {
+		d.CountTail = arrays.dwords[n:]
+	}
+	if wordCount > n {
+		d.WordTail = arrays.words[n:]
+	}
 	for i := 0; i < n; i++ {
 		count, remaining := arrays.dwords[i], arrays.words[i]
 		if count == 0 && remaining == 1024 {
@@ -131,6 +136,8 @@ func encodeDiaryArrays(d Diary) (dwords, words []byte, err error) {
 		arrays.dwords[e.Index] = e.Count
 		arrays.words[e.Index] = e.Remaining
 	}
+	arrays.dwords = append(arrays.dwords, d.CountTail...)
+	arrays.words = append(arrays.words, d.WordTail...)
 	dwords, words = arrays.encode()
 	return dwords, words, nil
 }
@@ -187,7 +194,7 @@ func appendLEWords(dst []byte, values []uint16) []byte {
 // PlayerDiary) decoded: this function replays the same count parse
 // diaryFromRecord's own walk performed, starting at rec.Off, so it finds the
 // identical byte offsets without a separate offset ever being retained on
-// Record. d.Length must equal the record's own declared count: SAV-667 gives
+// Record. d must have the record's own two declared counts: SAV-667 gives
 // no rebuild that ever changes a Diary's own array length after load, and
 // this package's own carried state (docs/divergences) never mutates entry
 // count either, so a length mismatch is a caller error, not a shape to grow
@@ -196,9 +203,10 @@ func (f *File) SetDiary(rec *Record, d Diary) error {
 	if rec == nil || rec.Class != "Diary" {
 		return fmt.Errorf("sav: SetDiary requires a Diary record")
 	}
-	if d.Length != rec.Counts["Journal"] || d.Length != rec.Counts["JournalWords"] {
-		return fmt.Errorf("sav: diary length %d does not match the record's own %d/%d",
-			d.Length, rec.Counts["Journal"], rec.Counts["JournalWords"])
+	dwordCount, wordCount := d.Length+len(d.CountTail), d.Length+len(d.WordTail)
+	if dwordCount != rec.Counts["Journal"] || wordCount != rec.Counts["JournalWords"] {
+		return fmt.Errorf("sav: diary lengths %d/%d do not match the record's own %d/%d",
+			dwordCount, wordCount, rec.Counts["Journal"], rec.Counts["JournalWords"])
 	}
 	dwords, words, err := encodeDiaryArrays(d)
 	if err != nil {
@@ -206,7 +214,7 @@ func (f *File) SetDiary(rec *Record, d Diary) error {
 	}
 	w := &walker{Cursor: bytecursor.Cursor{B: f.Body, Off: rec.Off}, prof: f.profile()}
 	n1, err := w.count()
-	if err != nil || n1 != d.Length {
+	if err != nil || n1 != dwordCount {
 		return fmt.Errorf("sav: diary at %d: cannot relocate its own dword array", rec.Off)
 	}
 	journalOff := w.Off
@@ -215,7 +223,7 @@ func (f *File) SetDiary(rec *Record, d Diary) error {
 	}
 	w.Off += len(dwords)
 	n2, err := w.count()
-	if err != nil || n2 != d.Length {
+	if err != nil || n2 != wordCount {
 		return fmt.Errorf("sav: diary at %d: cannot relocate its own word array", rec.Off)
 	}
 	wordsOff := w.Off

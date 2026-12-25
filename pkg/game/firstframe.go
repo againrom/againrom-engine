@@ -19,18 +19,19 @@ type firstFrameSource struct {
 // actor and structure its selection may name; nil is no first frame.
 func (src *firstFrameSource) application(mw *mapWorld) (*fileApplication, error) {
 	if src.document == nil {
-		if src.loaded == nil || !src.loaded.noSpeed {
+		if src.loaded == nil || len(src.loaded.unstated) == 0 {
 			return src.loaded, nil
 		}
 		held := *src.loaded
-		held.raw.Speed = int32(nearestOriginalSpeed(mw.clock.Period()))
+		held.raw.fill(held.unstated, mw.heldApplication(held.rows))
 		return &held, nil
 	}
 	document := src.document.Document
 	if document == nil {
 		return nil, nil
 	}
-	return documentApplicationOrigin(document).withHeldSpeed(nearestOriginalSpeed(mw.clock.Period())).read(mw.world, func() (map[uint32]uint32, error) {
+	origin := documentApplicationOrigin(document)
+	return origin.withHeld(mw.heldApplication(origin.rows)).read(mw.world, func() (map[uint32]uint32, error) {
 		return applicationActorIDs(document, src.document.Actors, mw.world)
 	})
 }

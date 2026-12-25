@@ -146,8 +146,9 @@ func projectSavedActorActions(state *SnapshotSAVDocument, world *sim.World, load
 		// LOAD reads action 0xd/0xe at phase 7 as cast wait (DIV-3357). While
 		// the imported cast action is the actor's current motion, that wait is
 		// written back as the recovery it was read from: phase 7 and the
-		// remaining wait as countdown.
-		recovery := castMotion[e.ID] && (e.Alive() || e.HealthOnly()) && e.CastWait != 0 && !keepLoadedOrder &&
+		// remaining wait as countdown. A caster who stands after his Teleport
+		// recovers in action 0 (SAV-1254).
+		recovery := (castMotion[e.ID] || boundaryIdleMotion[e.ID]) && (e.Alive() || e.HealthOnly()) && e.CastWait != 0 && !keepLoadedOrder &&
 			!e.HasAttackTarget && !e.Retreat.Known && e.PendingOrder.Kind == sim.PendingNone
 		if recovery {
 			phase = 7
@@ -466,8 +467,9 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 			}
 		}
 		// R2-ENGINE-4089: a strike recovery with no victim goes on too, and the
-		// unit takes its next order after it.
-		if action == 3 && phase == 7 && !a.HasTarget && value("U6C") <= 255 {
+		// unit takes its next order after it. So does the recovery of a caster
+		// a Teleport left standing in his acquire order (SAV-1254).
+		if (action == 3 || action == 0 && command == 12) && phase == 7 && !a.HasTarget && value("U6C") <= 255 {
 			a.CastWait = sim.RecoverySteps(uint8(value("U6C")))
 		}
 		took[b.EntityID] = a.HasTarget

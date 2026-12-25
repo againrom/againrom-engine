@@ -421,7 +421,8 @@ func (r LeadRule) String() string {
 // IT IS THE FALLBACK NOW AND NOT THE RULE. SAV-ID-015 grades this use Medium
 // as a law: a corpse decay frees its bitmap bit and the next spawn reuses
 // the lowest free one, so a save with mid-session churn could carry no id 1
-// or, through a reuse this corpus does not show, two. It is kept because it
+// or give it to a later actor in place of the first; the decay clears the old
+// holder's field, so no two hold it at once. It is kept because it
 // is measured to agree with the decoded field on all 18 distinct corpus
 // saves, so it costs nothing and covers a file whose named character does
 // not resolve to anyone the walk reached.

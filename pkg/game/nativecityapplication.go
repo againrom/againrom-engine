@@ -22,12 +22,11 @@ var cityApplicationLeaves = []string{
 // applicationLeaves are the option, panel and view leaves of the state r, for
 // a town file and a mission file alike.
 func applicationLeaves(r OriginalStateData) map[string]int32 {
-	return map[string]int32{
-		"/GameOptions/Wimpy": r.Wimpy, "/GameOptions/ShowHP": r.ShowHP, "/GameOptions/FlyingHP": r.FlyingHP,
-		"/GameOptions/Formation": r.Formation, "/GameOptions/Speed": r.Speed, "/GameOptions/ShowTimeFlow": r.ShowTimeFlow,
-		"/Inventory/IsOpen": r.InventoryOpen, "/SpellBook/IsOpen": r.BookOpen, "/SpellBook/Pressed": r.Pressed,
-		"/View/X": r.ViewX, "/View/Y": r.ViewY,
+	out := map[string]int32{}
+	for _, f := range applicationFields(&r) {
+		out[f.path] = *f.value
 	}
+	return out
 }
 
 // keepMissionView gives the town the option, panel and view leaves of the

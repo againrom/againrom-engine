@@ -111,6 +111,28 @@ func TestFlightProducerOrdinaryRangedOrders(t *testing.T) {
 	}
 }
 
+// An arrow drawn at a target that then steps out of reach still flies; only
+// the blow asks for reach (SAV-1130, SAV-1132).
+func TestFlightProducerShootsAtATargetThatLeftReach(t *testing.T) {
+	w := shotWorld(t, Entity{ID: 1, Class: 14, X: 2, Y: 4, HP: 100, MaxHP: 100, Owner: 1,
+		Reach: 6, AttackCharge: 4, AttackRelax: 12, DamageBase: 7, AlwaysHits: true},
+		Entity{ID: 2, X: 8, Y: 4, HP: 100, MaxHP: 100, Owner: 2})
+	w.SetFlightInputs(producerInputs(2))
+	Step(w, []Command{Attack(1, 2)})
+	if err := w.HeadlessPlace(2, 9, 4); err != nil {
+		t.Fatal(err)
+	}
+	for range 4 {
+		Step(w, nil)
+	}
+	if got := w.SavedProjectiles().FreeIndex; got != 1 {
+		t.Fatalf("%d shots left the bow, want 1", got)
+	}
+	if target, _ := w.Entity(2); target.HP != 100 {
+		t.Fatalf("the blow reached a target out of reach: health %d", target.HP)
+	}
+}
+
 func TestFlightProducerLateShotContinuesAcrossWorldDecode(t *testing.T) {
 	w := shotWorld(t, Entity{ID: 1, Class: 14, X: 2, Y: 4, HP: 100, MaxHP: 100, Owner: 1,
 		Reach: 6, AttackCharge: 4, AttackRelax: 12}, Entity{ID: 2, X: 6, Y: 4, HP: 100, MaxHP: 100, Owner: 2})

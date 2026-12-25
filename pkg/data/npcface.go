@@ -148,8 +148,9 @@ const (
 type NPCKind int
 
 const (
-	// NPCNoPicture names neither picture key. Its Start token selects an
-	// archetype only after the live speaker search finds nobody (DLG-SYNTH-042).
+	// NPCNoPicture names no picture of its own. Its Start token selects an
+	// archetype only after the live speaker search finds nobody
+	// (DLG-SYNTH-042), whatever Face the record states (REG-NPC-088).
 	NPCNoPicture NPCKind = iota
 	// NPCFigure is a `Human` record: compose a figure from Dir and Face.
 	NPCFigure
@@ -295,16 +296,14 @@ func loadNPCFaces(r *reg.Reg) map[int32]NPCFace {
 		if hasPic {
 			v.Class, v.HasClass = pic, true
 		}
-		if x, okX := r.GetInt(sec.Name, npcWindowXKey); okX {
-			if y, okY := r.GetInt(sec.Name, npcWindowYKey); okY {
-				// BOTH OR NEITHER, because the pane's window needs a corner and
-				// not a coordinate: `REG-NPC-089`'s branch tests `top` alone
-				// against the loader's key-absent default, but every one of the
-				// 48 shipped sections that states either states both, so a
-				// record with one of them is outside the corpus and takes the
-				// default rather than half of a window.
-				v.WindowX, v.WindowY, v.HasWindow = int(x), int(y), true
+		// An absent coordinate is -1, and Y1 alone says whether the record cuts
+		// a window of its own (REG-NPC-089).
+		if y, ok := r.GetInt(sec.Name, npcWindowYKey); ok && y != -1 {
+			x, ok := r.GetInt(sec.Name, npcWindowXKey)
+			if !ok {
+				x = -1
 			}
+			v.WindowX, v.WindowY, v.HasWindow = int(x), int(y), true
 		}
 		if hasFace {
 			// THE FACE IS READ BEFORE THE ARM IS CHOSEN, because both arms use
@@ -316,8 +315,13 @@ func loadNPCFaces(r *reg.Reg) map[int32]NPCFace {
 		// THE FLAG DECIDES BEFORE THE KEY, and it has to: 33 shipped records
 		// carry BOTH keys, and all 33 are `!Human` creatures whose `Face` value
 		// would otherwise compose a person out of a tier digit.
-		case !tokens.Has(NPCTokenHuman) && hasPic:
+		case !tokens.Has(NPCTokenHuman) && hasPic && tokens.Has(NPCTokenPicture):
 			v.Kind = NPCPortrait
+			if _, face, _, ok := v.SynthesisedFigure("", false); ok {
+				v.Face = face
+			}
+		case v.Archetype:
+			// Start takes the archetype's face over the record's own.
 		case hasFace:
 			v.Kind = NPCFigure
 			v.Dir = FigureDirFor(tokens.Has(NPCTokenMage), tokens.Has(NPCTokenFemale))

@@ -133,33 +133,17 @@ func structureTargetPoint(s Structure) (int32, int32) {
 // insertProjectile adds one record to the carried store and its driver row: it
 // takes the id the shared counter holds, moves the counter to id + 1 and places
 // the id at the head of its hash bucket, the order the manager's serializer
-// walks (SAV-1131, SAV-1146). A record already holding the id is replaced, as
-// the manager replaces a node whose id is reused. It returns the driver row's
-// index.
+// walks (SAV-1131, SAV-1146). A record already holding the id is replaced where
+// it stands, as the manager keeps the node of a reused id (DIV-7460). It
+// returns the driver row's index.
 func (w *World) insertProjectile(record SavedProjectile, d SavedProjectileDriver) int {
 	id := w.savedProjectiles.FreeIndex
 	w.savedProjectiles.FreeIndex = id + 1
-	if existing := w.savedProjectile(id); existing != nil {
-		w.dropSavedProjectile(id)
-	}
 	record.ID, d.ID = id, id
-	inOrder := len(w.savedProjectiles.Items) == len(w.savedProjectiles.IDs)
-	for k := 0; inOrder && k < len(w.savedProjectiles.Items); k++ {
-		inOrder = w.savedProjectiles.Items[k].ID == w.savedProjectiles.IDs[k]
-	}
-	w.savedProjectiles.Items = append(w.savedProjectiles.Items, record)
-	w.savedProjectiles.IDs = insertProjectileID(w.savedProjectiles.IDs, id)
-	// Items follow the saved order of IDs, the order a LOAD returns them in.
-	order := w.savedProjectiles.IDs
-	if inOrder {
-		items := w.savedProjectiles.Items
-		at := slices.Index(order, id)
-		copy(items[at+1:], items[at:len(items)-1])
-		items[at] = record
+	if existing := w.savedProjectile(id); existing != nil {
+		*existing = record
 	} else {
-		slices.SortStableFunc(w.savedProjectiles.Items, func(a, b SavedProjectile) int {
-			return slices.Index(order, a.ID) - slices.Index(order, b.ID)
-		})
+		w.addSavedProjectile(record)
 	}
 	// A first-game World holds the table from construction; a second-game
 	// World's first projectile creates it.
@@ -177,13 +161,26 @@ func (w *World) insertProjectile(record SavedProjectile, d SavedProjectileDriver
 	return i
 }
 
-// dropSavedProjectile removes one record and its driver row, the way the
-// manager replaces a node whose id is reused.
-func (w *World) dropSavedProjectile(id uint16) {
-	w.savedProjectiles.Items = slices.DeleteFunc(w.savedProjectiles.Items, func(p SavedProjectile) bool { return p.ID == id })
-	w.savedProjectiles.IDs = slices.DeleteFunc(w.savedProjectiles.IDs, func(v uint16) bool { return v == id })
-	if w.savedWorldEffects != nil {
-		w.savedWorldEffects.Projectiles = slices.DeleteFunc(w.savedWorldEffects.Projectiles, func(d SavedProjectileDriver) bool { return d.ID == id })
+// addSavedProjectile puts a record whose id no other holds into the store.
+func (w *World) addSavedProjectile(record SavedProjectile) {
+	id := record.ID
+	inOrder := len(w.savedProjectiles.Items) == len(w.savedProjectiles.IDs)
+	for k := 0; inOrder && k < len(w.savedProjectiles.Items); k++ {
+		inOrder = w.savedProjectiles.Items[k].ID == w.savedProjectiles.IDs[k]
+	}
+	w.savedProjectiles.Items = append(w.savedProjectiles.Items, record)
+	w.savedProjectiles.IDs = insertProjectileID(w.savedProjectiles.IDs, id)
+	// Items follow the saved order of IDs, the order a LOAD returns them in.
+	order := w.savedProjectiles.IDs
+	if inOrder {
+		items := w.savedProjectiles.Items
+		at := slices.Index(order, id)
+		copy(items[at+1:], items[at:len(items)-1])
+		items[at] = record
+	} else {
+		slices.SortStableFunc(w.savedProjectiles.Items, func(a, b SavedProjectile) int {
+			return slices.Index(order, a.ID) - slices.Index(order, b.ID)
+		})
 	}
 }
 

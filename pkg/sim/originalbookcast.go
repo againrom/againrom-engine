@@ -46,8 +46,11 @@ func (w *World) ImportOriginalBookCasts(casts []OriginalBookCast) int {
 		if _, ok := w.bookSpell(e, uint32(p.Spell)); !ok || !e.Alive() || !knowsSpell(e, uint32(p.Spell)) {
 			continue
 		}
+		// A computer's cast at a cell has no victim to go on for: its order
+		// alone says whether it repeats (SAV-1786, R2-ENGINE-1105).
 		c := bookCast{Caster: e.ID, Spell: p.Spell, X: p.X, Y: p.Y, AtCell: p.AtCell, Retained: p.Retained,
-			Phase: bookCharging, Remaining: p.Countdown, Paid: true}
+			Repeats: p.Retained && p.AtCell && w.computerControlledUnit(e),
+			Phase:   bookCharging, Remaining: p.Countdown, Paid: true}
 		if !p.AtCell {
 			t := indexOfEntity(w.entities, p.Target)
 			if t < 0 {

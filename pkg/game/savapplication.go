@@ -134,9 +134,9 @@ type fileApplication struct {
 	rows       []uint16
 	ids        map[uint32]uint32
 	structures map[uint32]uint32
-	// noSpeed is a store that states no speed: the first frame keeps the
-	// running map's (SAV-1485, R2-ENGINE-4602).
-	noSpeed bool
+	// unstated are the optional leaves the store lacks: the first frame keeps
+	// the running map's values (SAV-1485, R2-ENGINE-4602).
+	unstated []string
 }
 
 // applicationStructureIDs is the runtime ID of each structure the World keeps
@@ -740,12 +740,12 @@ func projectApplicationState(doc *sav.DocumentData, s Snapshot, world *sim.World
 			return err
 		}
 	}
-	_, stated, err := doc.State.ReadLeaf(sav.SpeedPath)
+	unstated, err := unstatedLeaves(doc.State)
 	if err != nil {
 		return err
 	}
 	for path := range ints {
-		if path == sav.SpeedPath && !stated {
+		if slices.Contains(unstated, path) {
 			continue
 		}
 		if _, err := readOriginalStateLeaf(doc, path, 2); err != nil {
@@ -770,9 +770,11 @@ func projectApplicationState(doc *sav.DocumentData, s Snapshot, world *sim.World
 		}
 	}
 	records := slices.Clone(doc.State.ValueRecords)
-	if !stated {
-		// A SAVE states the current speed also where the loaded file had none.
-		records = append(records, sav.CityStateRecordData{Path: sav.SpeedPath})
+	if len(unstated) != 0 {
+		// A SAVE states the current value also where the loaded file had none.
+		for _, path := range unstated {
+			records = append(records, sav.CityStateRecordData{Path: path})
+		}
 		slices.SortFunc(records, func(a, b sav.CityStateRecordData) int { return strings.Compare(a.Path, b.Path) })
 	}
 	set := func(path string, value sav.CityStateValueData) {

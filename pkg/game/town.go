@@ -242,7 +242,7 @@ type Document struct {
 }
 
 // The two document kinds, as the appending routines assign them
-// (REG-SCN-097).
+// (REG-SCN-097). A save may hold another: any kind but 0 is a text (SAV-1783).
 const (
 	DocumentPicture = 0
 	DocumentText    = 1
@@ -369,9 +369,7 @@ func newTownFromCampaignProgress(c Campaign, p *campaignProgress) *Town {
 			t.available[r.mission] = true
 		}
 	}
-	for _, d := range p.documents {
-		t.addDocument(d)
-	}
+	t.documents = slices.Clone(p.documents)
 	t.docMission = p.main.mission
 	return t
 }
@@ -430,7 +428,7 @@ func (t *Town) collectGrants(n int) {
 // clear, and the pair deduplicated.
 func (t *Town) addDocument(d Document) {
 	for _, have := range t.documents {
-		if have == d {
+		if have.Value == d.Value && (have.Kind == DocumentPicture) == (d.Kind == DocumentPicture) {
 			return
 		}
 	}

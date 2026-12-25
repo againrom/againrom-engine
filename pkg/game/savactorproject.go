@@ -500,12 +500,11 @@ func savedActorValueRecord(record sav.DocumentRecordData, e sim.Entity, fresh bo
 	// SAV-1096/AI-POST-042/AI-GRPGUARD-074: every AI-owned mission-start
 	// original carries the idle-turn/guard state 0x0b and its own post
 	// (PostX/PostY, the cell the guard/group-order-1 leash anchors to) in
-	// the AI-start order block. (The mover's own copy of the post and its
-	// 5,255/0x80,0x80 constants are sim.ProjectActorMotion's own write,
-	// currentmotion.go: projectMotion's later, unconditional whole-block
-	// copy from Mover makes any write to that slice here dead before it
-	// ever reaches the document.) SAV-1096's own corpus (game9232/9233/9234,
-	// three mission-start saves) is entirely AI actors; DIV-1388 records
+	// the AI-start order block. The post belongs to the order alone: the
+	// entry cell in the mover of a fresh idle AI is the cell he stands on,
+	// and sim.ProjectActorMotion writes it. SAV-1096 compares a generated
+	// zero case, a patched case and a reload with original mission starts,
+	// all of AI actors; DIV-1388 records
 	// that against game9237 (the byte-corrected mission-10 reference SAV
 	// that plays combat correctly) and three real corpus mission-10
 	// originals sharing the same hero row, the player's own hero carries

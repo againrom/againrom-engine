@@ -408,7 +408,7 @@ func (w *World) startApproachedCast(i int, c *bookCast) {
 	rule, _ := w.bookSpell(caster, uint32(c.Spell))
 	c.Phase, c.Remaining, c.Progress, c.Complete = bookCharging, castWindupTicks(caster), 0, false
 	c.installFlight()
-	c.Retained = retained
+	c.Retained = retained || c.Repeats
 	w.turnToCastAim(i, c.Target, c.AtCell, c.X, c.Y)
 	w.chargeBookCast(i, rule)
 }

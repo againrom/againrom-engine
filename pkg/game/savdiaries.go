@@ -102,7 +102,7 @@ func importSavedDiaries(ms *Mission, state *SnapshotSAVDocument) error {
 		if err != nil {
 			return err
 		}
-		diaries = append(diaries, sim.SavedDiary{Owner: owner, Length: d.Length, Entries: savDiaryEntriesToSaved(d.Entries)})
+		diaries = append(diaries, savedDiaryOf(owner, d))
 	}
 	return ms.World.ImportOriginalDiaries(diaries)
 }
@@ -135,7 +135,7 @@ func projectSavedDiaries(state *SnapshotSAVDocument, world *sim.World) error {
 			}
 			return worldSaveUnsupportedf("current Diary owner has no exact object binding")
 		}
-		next, err := sav.ProjectDocumentDiary(*r, sav.Diary{Length: d.Length, Entries: savedDiaryEntriesToSav(d.Entries)})
+		next, err := sav.ProjectDocumentDiary(*r, savDiaryOf(d))
 		if err != nil {
 			return err
 		}

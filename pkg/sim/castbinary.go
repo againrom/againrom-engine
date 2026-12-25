@@ -65,7 +65,7 @@ func (w *World) encodeCasting(b []byte, off int) int {
 			b[off+22] = 1
 		}
 		if c.Retained {
-			b[off+23] = 1
+			b[off+23] = 1 + layoutBool(c.Repeats)
 		}
 		off += bookRecordLen
 	}
@@ -181,8 +181,8 @@ func decodeCasting(row *spellRow, data []byte, spells []SpellRule) ([]scriptCast
 			}
 			switch data[off+23] {
 			case 0:
-			case 1:
-				c.Retained = true
+			case 1, 2:
+				c.Retained, c.Repeats = true, data[off+23] == 2
 			default:
 				return nil, nil, nil, nil, 0, fmt.Errorf("sim: book cast %d has invalid retained flag", len(book))
 			}

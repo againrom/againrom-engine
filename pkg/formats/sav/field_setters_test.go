@@ -382,8 +382,8 @@ func TestCampaignEditsRefuseOutOfRangeAndOverBoundInput(t *testing.T) {
 	if err := f.SetCampaignArray(6, nil); err == nil {
 		t.Fatal("array index 6 (out of range) was accepted")
 	}
-	if err := f.SetCampaignDocuments([]CampaignDocument{{Kind: 2}}); err == nil {
-		t.Fatal("document kind 2 was accepted")
+	if err := f.SetCampaignDocuments([]CampaignDocument{{Kind: 1 << 31}}); err == nil {
+		t.Fatal("a document kind with the carrier bit was accepted")
 	}
 	empty := open(t, standard())
 	if err := empty.SetCampaignScalar(0, 0); err == nil {

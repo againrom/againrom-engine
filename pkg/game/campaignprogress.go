@@ -17,6 +17,7 @@ type campaignProgress struct {
 	mercenaryWorking  [16]int
 	mercenaryPristine [16]int
 	mercenaryHired    [16]bool
+	mercenaryShape    mercenaryShape
 	mercenaries       []int
 	permanent         []int
 	innNPC            []int
@@ -128,6 +129,47 @@ func validateCampaignLocation(c Campaign, p *campaignProgress, mission int, sour
 	return nil
 }
 
+// mercenaryShape is the extent of a campaign record's mercenary arrays. LOAD
+// takes both counts from the file, an empty pool included (SAV-1085); a type
+// past the pool has no men. The tails are what the file holds past the types
+// a town keeps, and SAVE writes them back.
+type mercenaryShape struct {
+	pools, hires      int
+	working, pristine []uint16
+	hired             []bool
+}
+
+// mercenaryTypes is the count of the types a town keeps, and the extent of the
+// arrays a campaign of our own writes.
+const mercenaryTypes = len(campaignProgress{}.mercenaryHired) - 1
+
+func mercenaryShapeOf(in sav.CampaignProjection) mercenaryShape {
+	pools, hires := len(in.MercenaryWorking), len(in.MercenaryHired)
+	return mercenaryShape{pools: pools, hires: hires,
+		working:  slices.Clone(in.MercenaryWorking[min(pools, mercenaryTypes):]),
+		pristine: slices.Clone(in.MercenaryPristine[min(pools, mercenaryTypes):]),
+		hired:    slices.Clone(in.MercenaryHired[min(hires, mercenaryTypes):])}
+}
+
+// write puts a town's pools and hire flags into out at the shape's extent. A
+// flag set past the file's own count makes the array longer.
+func (s mercenaryShape) write(out *sav.CampaignProjection, working, pristine [16]int, hired [16]bool) {
+	out.MercenaryWorking, out.MercenaryPristine, out.MercenaryHired = nil, nil, nil
+	for i := 1; i <= min(s.pools, mercenaryTypes); i++ {
+		out.MercenaryWorking = append(out.MercenaryWorking, uint16(working[i]))
+		out.MercenaryPristine = append(out.MercenaryPristine, uint16(pristine[i]))
+	}
+	out.MercenaryWorking = append(out.MercenaryWorking, s.working...)
+	out.MercenaryPristine = append(out.MercenaryPristine, s.pristine...)
+	hires := min(s.hires, mercenaryTypes)
+	for i := hires + 1; i < len(hired); i++ {
+		if hired[i] {
+			hires = i
+		}
+	}
+	out.MercenaryHired = append(append(out.MercenaryHired, hired[1:hires+1]...), s.hired...)
+}
+
 // campaignProgressFromSAV validates the complete projection before returning
 // any state. Callers install only the returned value, so a malformed field set
 // cannot partially replace a running campaign. An offer of a mission already
@@ -139,9 +181,9 @@ func campaignProgressFromSAV(c Campaign, in sav.CampaignProjection) (*campaignPr
 	if in.Main.Mission == 0 || !containsMission(c.Main, int(in.Main.Mission)) {
 		return nil, fmt.Errorf("original campaign main mission %d is not a declared main mission", in.Main.Mission)
 	}
-	if len(in.MercenaryWorking) != 15 || len(in.MercenaryPristine) != 15 || len(in.MercenaryHired) != 15 {
-		return nil, fmt.Errorf("original campaign mercenary arrays are %d/%d/%d, want 15/15/15",
-			len(in.MercenaryWorking), len(in.MercenaryPristine), len(in.MercenaryHired))
+	if len(in.MercenaryWorking) != len(in.MercenaryPristine) {
+		return nil, fmt.Errorf("original campaign mercenary arrays are %d/%d, want equal counts",
+			len(in.MercenaryWorking), len(in.MercenaryPristine))
 	}
 
 	dropSpentOffers(c, &in)
@@ -161,15 +203,16 @@ func campaignProgressFromSAV(c Campaign, in sav.CampaignProjection) (*campaignPr
 		scoreEvents:      in.ScoreEvents,
 		scoreEventsKnown: in.ScoreEventsKnown,
 		markerSelected:   len(in.Markers) > 0,
+		mercenaryShape:   mercenaryShapeOf(in),
 	}
 	for len(p.innMission) < len(p.innNPC) {
 		p.innMission = append(p.innMission, 0) // TOWN-786: an NPC with no mission value offers none
 	}
-	for i := 1; i < 16; i++ {
+	for i := 1; i <= min(len(in.MercenaryWorking), mercenaryTypes); i++ {
 		p.mercenaryWorking[i] = int(in.MercenaryWorking[i-1])
 		p.mercenaryPristine[i] = int(in.MercenaryPristine[i-1])
-		p.mercenaryHired[i] = in.MercenaryHired[i-1]
 	}
+	copy(p.mercenaryHired[1:], in.MercenaryHired)
 	if err := validateMercenaryTypes("Mercenaries", p.mercenaries); err != nil {
 		return nil, err
 	}
@@ -190,9 +233,6 @@ func campaignProgressFromSAV(c Campaign, in sav.CampaignProjection) (*campaignPr
 		if life := c.sideLife(r.mission); r.age < 0 || r.age >= originalSideLife && life != 0 && r.age >= life {
 			return nil, fmt.Errorf("original campaign child %d age %d is not retained", i, r.age)
 		}
-		if seen[r.mission] {
-			continue // a side mission listed twice shows its first record alone (MISSION-316)
-		}
 		if err := validateMercenaryTypes(fmt.Sprintf("child %d EnableMercenary", i), r.enableMercenary); err != nil {
 			return nil, err
 		}
@@ -212,10 +252,7 @@ func campaignProgressFromSAV(c Campaign, in sav.CampaignProjection) (*campaignPr
 	if err := validateCandidateMissions(c, p.main.mission, seen, "ShopMission", p.shopMission, false); err != nil {
 		return nil, err
 	}
-	for i, d := range in.Documents {
-		if d.Kind > DocumentText {
-			return nil, fmt.Errorf("original campaign document %d kind %d is outside 0..1", i, d.Kind)
-		}
+	for _, d := range in.Documents {
 		p.documents = append(p.documents, Document{Value: int(d.Value), Kind: int(d.Kind)})
 	}
 	for _, m := range in.Markers {
@@ -260,8 +297,8 @@ func (p *campaignProgress) lowerMainBlocked(mission int) bool {
 }
 
 // selectedMarkers reads the mission identities TAVERN-024 guards in the
-// persisted marker collection TOWN-123 identifies. Presentation coalesces
-// imported duplicates in list order (DIV-904); projection retains the payloads.
+// persisted marker collection TOWN-123 identifies, each mission once in list
+// order (DIV-904); repeatedMarkers holds the other entries.
 func (p *campaignProgress) selectedMarkers() []int {
 	if p == nil || len(p.markers) == 0 {
 		return nil
@@ -274,6 +311,23 @@ func (p *campaignProgress) selectedMarkers() []int {
 		}
 		seen[m.value] = true
 		out = append(out, m.value)
+	}
+	return out
+}
+
+// repeatedMarkers lists the entries behind the first of their mission, in list
+// order: the map draws each at its own place (SAV-1784).
+func (t *Town) repeatedMarkers() []campaignProgressMarker {
+	if t == nil || t.progress == nil {
+		return nil
+	}
+	seen := make(map[int]bool, len(t.progress.markers))
+	var out []campaignProgressMarker
+	for _, m := range t.progress.markers {
+		if seen[m.value] {
+			out = append(out, m)
+		}
+		seen[m.value] = true
 	}
 	return out
 }
@@ -316,11 +370,7 @@ func (p *campaignProgress) projection() sav.CampaignProjection {
 		FirstMapPoint: p.firstMapPoint, MissionTime: p.missionTime,
 		ScoreEvents: p.scoreEvents, ScoreEventsKnown: p.scoreEventsKnown,
 	}
-	for i := 1; i < 16; i++ {
-		out.MercenaryWorking = append(out.MercenaryWorking, uint16(p.mercenaryWorking[i]))
-		out.MercenaryPristine = append(out.MercenaryPristine, uint16(p.mercenaryPristine[i]))
-		out.MercenaryHired = append(out.MercenaryHired, p.mercenaryHired[i])
-	}
+	p.mercenaryShape.write(&out, p.mercenaryWorking, p.mercenaryPristine, p.mercenaryHired)
 	for _, child := range p.children {
 		out.Children = append(out.Children, child.savRecord(true))
 	}
@@ -348,13 +398,24 @@ func progressRecordFromCampaign(c Campaign, mission int) campaignProgressRecord 
 func candidateSides(ch Chapter) []int {
 	seen := make(map[int]bool)
 	var out []int
-	for _, list := range [][]int{ch.Inn, ch.School, ch.Shop} {
-		for _, mission := range list {
-			if mission <= 0 || mission%mainMissionStride == 0 || seen[mission] {
-				continue
-			}
+	for _, mission := range offeredSides(ch) {
+		if !seen[mission] {
 			seen[mission] = true
 			out = append(out, mission)
+		}
+	}
+	return out
+}
+
+// offeredSides lists the side missions of a chapter's three keys, a number
+// two keys give twice: each one makes a record of its own (MISSION-316).
+func offeredSides(ch Chapter) []int {
+	var out []int
+	for _, list := range [][]int{ch.Inn, ch.School, ch.Shop} {
+		for _, mission := range list {
+			if mission > 0 && mission%mainMissionStride != 0 {
+				out = append(out, mission)
+			}
 		}
 	}
 	return out

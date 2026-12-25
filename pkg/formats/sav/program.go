@@ -818,7 +818,8 @@ func (w *walker) step(s step, rec *Record, depth int) error {
 			if s.name == "HasSpellbook" {
 				return fmt.Errorf("%w: presence flag is %d", ErrSpellbook, flag)
 			}
-			return fmt.Errorf("%s presence flag is %d, not 0 or 1", s.name, flag)
+			// LOAD tests the byte for zero alone, and SAVE writes 1 (SAV-1472).
+			rec.Value[s.name] = 1
 		}
 		return w.programme(s.sub, rec, depth)
 	case stpContainer:

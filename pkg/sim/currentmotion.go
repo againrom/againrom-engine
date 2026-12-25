@@ -129,22 +129,37 @@ func projectActorMotion(e Entity, old SavedActorMotion, route [][2]int32, fresh 
 	return m, nil
 }
 
-// ProjectMotion is ProjectActorMotion with the walk counts.
+// ProjectMotion is ProjectActorMotion with the walk counts. A pursuer's route
+// is its static list, which the first pass after a LOAD counts, and the step
+// it is on its near one (SAV-1590); any other walk keeps one list.
 func (w *World) ProjectMotion(e Entity, old SavedActorMotion, fresh bool) (SavedActorMotion, error) {
-	m, err := w.ProjectActorMotion(e, old, w.Route(e.ID), fresh)
-	if err == nil {
-		moverBodies[w.game.movers].storeWalk(e, w.pursuitWalkOf(e), &m.Mover)
+	walk, route, static := w.pursuitWalkOf(e), w.Route(e.ID), [][2]int32(nil)
+	if walk.searched {
+		route, static = nil, route
 	}
-	return m, err
+	m, err := w.ProjectActorMotion(e, old, route, fresh)
+	if err != nil {
+		return m, err
+	}
+	for _, c := range static {
+		key, ok := savCell(c[0], c[1])
+		if !ok {
+			return m, fmt.Errorf("actor %d route exceeds SAV cells", e.ID)
+		}
+		m.StaticRoute = append(m.StaticRoute, key)
+	}
+	if at, ok := e.listedStep(); ok && len(static) > 0 {
+		m.DynamicRoute = append(m.DynamicRoute, packedCell(at.x, at.y))
+	}
+	moverBodies[w.game.movers].storeWalk(e, walk, &m.Mover)
+	return m, nil
 }
 
-// SavedMover is the mover block a SAV record carries for m. MOVE-CLAIM-007:
-// the route step reads the next route cell into +06 and stores that cell as
-// the claim +0x80, so while a claim is outstanding +06 names it. SAV-1119: a
-// non-centred actor's drawable is created at +06, so a zero there puts it at
-// cell 0,0. With no claim, +06 keeps the bytes m already holds.
+// SavedMover is the mover block a SAV record carries for m. SAV-1119: a
+// non-centred actor's drawable is created at +06, so a zero there would put it
+// at cell 0,0; any other cell stays as m holds it.
 func (m SavedActorMotion) SavedMover() [180]byte {
-	nameClaimedRouteCell(&m.Mover)
+	fillRouteCell(&m.Mover)
 	return m.Mover
 }
 

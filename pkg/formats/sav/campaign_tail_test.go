@@ -230,7 +230,6 @@ func TestCampaignProjectionIsDetached(t *testing.T) {
 func TestCampaignProjectionRejectsMalformedSetsWithoutAValue(t *testing.T) {
 	_, body := campaignProjectionFixture()
 	hireBlock := campaignPatternOffset(t, body, campaignDWords(15, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), "hire flags")
-	documentBlock := campaignPatternOffset(t, body, campaignDWords(2, 1, 1, 2, 0), "documents")
 	markerPicture := campaignPatternOffset(t, body, []byte("mark.bmp\x00"), "marker picture")
 	cases := []struct {
 		name string
@@ -250,10 +249,6 @@ func TestCampaignProjectionRejectsMalformedSetsWithoutAValue(t *testing.T) {
 			binary.LittleEndian.PutUint32(b[hireBlock+4:], 2)
 			return b
 		}, "hire flag 0"},
-		{"document kind", func(b []byte) []byte {
-			binary.LittleEndian.PutUint32(b[documentBlock+8:], 2)
-			return b
-		}, "document 0 kind"},
 		{"zero marker string", func(b []byte) []byte {
 			binary.LittleEndian.PutUint32(b[markerPicture-4:], 0)
 			return b

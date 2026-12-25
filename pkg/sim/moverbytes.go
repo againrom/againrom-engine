@@ -206,11 +206,20 @@ func putStepClaim(m *[MoverLen]byte, packed uint16) {
 	binary.LittleEndian.PutUint16(m[0x80:], packed)
 }
 
-// nameClaimedRouteCell names an outstanding claim +0x80 at +0x06
-// (MOVE-CLAIM-007, SAV-1119).
+// nameClaimedRouteCell names an outstanding claim +0x80 at +0x06, as a new
+// step does (MOVE-CLAIM-007).
 func nameClaimedRouteCell(m *[MoverLen]byte) {
 	if claim := binary.LittleEndian.Uint16(m[0x80:]); claim != 0 {
 		binary.LittleEndian.PutUint16(m[0x06:], claim)
+	}
+}
+
+// fillRouteCell names the claim at +0x06 where that word is zero, which only a
+// file of an older engine holds. A cell a file names there is its own: the
+// loaded unit is first drawn on it (SAV-1119).
+func fillRouteCell(m *[MoverLen]byte) {
+	if binary.LittleEndian.Uint16(m[0x06:]) == 0 {
+		nameClaimedRouteCell(m)
 	}
 }
 

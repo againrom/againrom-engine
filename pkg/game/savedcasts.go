@@ -73,6 +73,7 @@ func savedCastsOf(r *sav.DocumentRecordData, id sim.EntityID, command, action, p
 	c := sim.OriginalBookCast{AtCell: kind == 9, Ordered: true}
 	switch {
 	case savedCastWaits(order):
+		c.Retained = binary.LittleEndian.Uint32(order[0x60:]) != 0
 	case cast && kind == 0 && !item:
 		c = sim.OriginalBookCast{AtCell: command == 0xe, Stored: true}
 	case cast && kind == 6 && !item && !runs && progress <= 1:

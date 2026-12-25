@@ -113,6 +113,10 @@ const (
 	carriedDiaryActor       byte = 0
 	carriedDiaryLocalPlayer byte = 1
 	carriedDiaryOtherPlayer byte = 2
+	// These bits of the kind byte say that a tail of the longer array follows
+	// the entries. No older form sets them.
+	carriedDiaryCountTail byte = 0x40
+	carriedDiaryWordTail  byte = 0x80
 )
 
 // carriedSpellEffectMinLen is the smallest one spell-effect node can be: the
@@ -577,6 +581,12 @@ func appendCarriedDiaries(dst []byte, diaries []SavedDiary) []byte {
 		} else if d.Owner.PlayerID != 0 {
 			kind, id = carriedDiaryOtherPlayer, d.Owner.PlayerID
 		}
+		if len(d.CountTail) != 0 {
+			kind |= carriedDiaryCountTail
+		}
+		if len(d.WordTail) != 0 {
+			kind |= carriedDiaryWordTail
+		}
 		dst = append(dst, kind)
 		dst = binary.LittleEndian.AppendUint32(dst, id)
 		dst = binary.LittleEndian.AppendUint32(dst, uint32(d.Length))
@@ -586,8 +596,33 @@ func appendCarriedDiaries(dst []byte, diaries []SavedDiary) []byte {
 			dst = binary.LittleEndian.AppendUint32(dst, e.Count)
 			dst = binary.LittleEndian.AppendUint16(dst, e.Remaining)
 		}
+		if len(d.CountTail) != 0 {
+			dst = binary.LittleEndian.AppendUint32(dst, uint32(len(d.CountTail)))
+			for _, v := range d.CountTail {
+				dst = binary.LittleEndian.AppendUint32(dst, v)
+			}
+		}
+		if len(d.WordTail) != 0 {
+			dst = binary.LittleEndian.AppendUint32(dst, uint32(len(d.WordTail)))
+			for _, v := range d.WordTail {
+				dst = binary.LittleEndian.AppendUint16(dst, v)
+			}
+		}
 	}
 	return dst
+}
+
+// carriedDiaryTailLen reads the count of a Diary tail whose elements are size
+// bytes each.
+func carriedDiaryTailLen(r *savedObjectReader, size uint64) uint32 {
+	n := r.u32()
+	if r.err == nil && (n == 0 || uint64(n)*size > uint64(len(r.data))) {
+		r.err = fmt.Errorf("sim: carried diary tail count %d is empty or exceeds payload", n)
+	}
+	if r.err != nil {
+		return 0
+	}
+	return n
 }
 
 func readCarriedDiaries(r *savedObjectReader) []SavedDiary {
@@ -611,7 +646,7 @@ func readCarriedDiaries(r *savedObjectReader) []SavedDiary {
 		if r.err != nil {
 			return nil
 		}
-		switch kind {
+		switch kind &^ (carriedDiaryCountTail | carriedDiaryWordTail) {
 		case carriedDiaryActor:
 			d.Owner.Actor = EntityID(id)
 		case carriedDiaryLocalPlayer:
@@ -638,10 +673,9 @@ func readCarriedDiaries(r *savedObjectReader) []SavedDiary {
 			r.err = fmt.Errorf("sim: carried diary entry count exceeds payload")
 			return nil
 		}
-		if nEntries == 0 {
-			continue
+		if nEntries != 0 {
+			d.Entries = make([]SavedDiaryEntry, nEntries)
 		}
-		d.Entries = make([]SavedDiaryEntry, nEntries)
 		for k := range d.Entries {
 			idx := int(r.u32())
 			d.Entries[k].Index = idx
@@ -658,6 +692,19 @@ func readCarriedDiaries(r *savedObjectReader) []SavedDiary {
 				r.err = fmt.Errorf("sim: carried diary entries are not strictly ascending by index")
 				return nil
 			}
+		}
+		if kind&carriedDiaryCountTail != 0 {
+			for range carriedDiaryTailLen(r, 4) {
+				d.CountTail = append(d.CountTail, r.u32())
+			}
+		}
+		if kind&carriedDiaryWordTail != 0 {
+			for range carriedDiaryTailLen(r, 2) {
+				d.WordTail = append(d.WordTail, r.u16())
+			}
+		}
+		if r.err != nil {
+			return nil
 		}
 	}
 	if err := savedDiaryOwnerFault(out); err != nil {

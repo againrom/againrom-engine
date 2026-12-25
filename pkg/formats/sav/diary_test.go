@@ -73,17 +73,28 @@ func TestDiaryFromRecordAllDefaultIsAnEmptyPresentDiary(t *testing.T) {
 	}
 }
 
-// TestDiaryFromRecordRefusesMismatchedCounts is SAV-667's own corpus-exact
-// dword_count==word_count relationship, enforced as a refusal rather than
-// silently reading past one array into the other's own bytes: 542 of 542
-// corpus records agree, so a record that does not is hostile or unreadable
-// input (B1), not a shape this reader guesses at.
-func TestDiaryFromRecordRefusesMismatchedCounts(t *testing.T) {
-	r := diaryRecordFixture([]uint32{0, 0, 0, 0}, []uint16{1024, 1024, 1024}, 0)
-	r.Counts["Journal"] = 4
-	r.Counts["JournalWords"] = 3
-	if _, err := diaryFromRecord(r); err == nil {
-		t.Fatal("diaryFromRecord accepted a 4-dword/3-word record")
+// The two arrays of a Diary have independent counts (SAV-DIARY-042): what the
+// longer one holds past the other is kept, and encoding gives both back.
+func TestDiaryFromRecordKeepsUnmatchedElements(t *testing.T) {
+	for _, tc := range []struct {
+		dwords []uint32
+		words  []uint16
+	}{
+		{[]uint32{0, 2, 0, 9}, []uint16{1024, 1022, 1024}},
+		{[]uint32{0, 2, 0}, []uint16{1024, 1022, 1024, 7}},
+	} {
+		r := diaryRecordFixture(tc.dwords, tc.words, 0)
+		d, err := diaryFromRecord(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d.Length != 3 || len(d.Entries) != 1 || len(d.CountTail)+len(d.WordTail) != 1 {
+			t.Fatalf("%d/%d elements: %+v", len(tc.dwords), len(tc.words), d)
+		}
+		dwords, words, err := encodeDiaryArrays(d)
+		if err != nil || !bytes.Equal(dwords, r.Raw["Journal"]) || !bytes.Equal(words, r.Raw["JournalWords"]) {
+			t.Fatalf("%d/%d elements came back as %v %v, %v", len(tc.dwords), len(tc.words), dwords, words, err)
+		}
 	}
 }
 

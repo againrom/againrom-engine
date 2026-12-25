@@ -113,7 +113,7 @@ func (w *World) blockedVerdict(i int, c cell) uint8 {
 		switch {
 		case b.InLife(LifeDecaying):
 			return 0
-		case b.Transit > 0:
+		case w.offCentre(b):
 			if !a.Walk.Listed || a.Walk.NextX != c.x || a.Walk.NextY != c.y {
 				return 1
 			}
@@ -127,11 +127,53 @@ func (w *World) blockedVerdict(i int, c cell) uint8 {
 	}
 	for j := range w.entities {
 		b := &w.entities[j]
-		if j != i && counted(b) && b.Domain.layer() == layer && b.stepping() && b.Stride.FromX == c.x && b.Stride.FromY == c.y {
+		if j != i && counted(b) && b.Domain.layer() == layer && w.leavesCell(b, c) {
 			return 2
 		}
 	}
 	return 0
+}
+
+// loadedStep is the mover of a unit whose loaded step still runs, or nil.
+func (w *World) loadedStep(b *Entity) *SavedActorMotion {
+	if m := w.motionFor(b.ID); m != nil && m.Current && m.Active {
+		return m
+	}
+	return nil
+}
+
+// offCentre reports a unit between two cell centres, on its own step or on
+// one a LOAD brought.
+func (w *World) offCentre(b *Entity) bool { return b.Transit > 0 || w.loadedStep(b) != nil }
+
+// leavesCell reports that unit b, off centre, comes from cell c (MOVE-220,
+// R2-ENGINE-2318). A loaded step names that cell once it has crossed out.
+func (w *World) leavesCell(b *Entity, c cell) bool {
+	if b.stepping() {
+		return b.Stride.FromX == c.x && b.Stride.FromY == c.y
+	}
+	m := w.loadedStep(b)
+	if m == nil {
+		return false
+	}
+	from := moverClaimWords(&m.Mover)[1]
+	return from != 0 && from != m.Position.Cell && unpackCell(from) == c
+}
+
+// listedStepOpen reports that unit i may take next, the step it has listed.
+// Such a step asks no plane again, so a wall raised since the search does not
+// hold it (MOVE-WAIT-008, MOVE-219; DIV-7460); a unit on the cell does
+// (DIV-2028).
+func (w *World) listedStepOpen(s *routeScratch, i int, next cell) bool {
+	e := &w.entities[i]
+	if w.cellsOpen(s, i, next.x, next.y, e.TokenSize, true) {
+		return true
+	}
+	walled := !eachFootprintCell(e.TokenSize, next.x, next.y, edgeKeepAll, func(x, y int32) bool {
+		at, ok := w.cellIndex(x, y)
+		return ok && w.grid[at]&blockMagicWall == 0
+	})
+	return walled && e.Domain != DomainAir && w.cellsOpen(s, i, next.x, next.y, e.TokenSize, false)
 }
 
 // walkRefreshFormVersion wraps only Worlds with a mover holding walk refresh

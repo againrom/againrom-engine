@@ -277,14 +277,7 @@ func capturedOfferLabels(t *Town, source offerLabelSource) *currentOfferLabels {
 // document payload and its documents.
 func progressCampaignRecord(t *Town) sav.CampaignProjection {
 	record := t.progress.projection()
-	record.MercenaryWorking = record.MercenaryWorking[:0]
-	record.MercenaryPristine = record.MercenaryPristine[:0]
-	record.MercenaryHired = record.MercenaryHired[:0]
-	for i := 1; i < 16; i++ {
-		record.MercenaryWorking = append(record.MercenaryWorking, uint16(t.mercPool[i]))
-		record.MercenaryPristine = append(record.MercenaryPristine, uint16(t.mercCapacity[i]))
-		record.MercenaryHired = append(record.MercenaryHired, t.mercHired[i])
-	}
+	t.progress.mercenaryShape.write(&record, t.mercPool, t.mercCapacity, t.mercHired)
 	record.Payload = t.docPayload.Clone()
 	record.Documents = record.Documents[:0]
 	for _, d := range t.documents {
