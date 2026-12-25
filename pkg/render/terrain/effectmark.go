@@ -54,7 +54,7 @@ const (
 	MarkInvisibility    = 0x26 // spell 15 — no mark; the actor's own sprite arm
 	MarkProtectionAir   = 0x28 // spell 16
 	MarkShield          = 0x2c // spell 18
-	MarkStoneCurse      = 0x30 // spell 20 — no mark; the animation-hold arm
+	MarkStoneCurse      = 0x30 // spell 20 — no mark; grey standing frame
 	MarkProtectionEarth = 0x34 // spell 22
 	MarkBless           = 0x36 // spell 23
 	MarkCurse           = 0x3e // spell 27

@@ -544,6 +544,8 @@ func (p SavePage) asCharacterList(c CharacterPage) SavePage {
 	if c.Frame.usable() {
 		c.Frame.place(&p, c.Delete)
 		p.blocked = blockedLive
+	} else {
+		p.blocked = blockedPressed
 	}
 	return p
 }

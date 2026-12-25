@@ -52,10 +52,14 @@ type SpellBolt struct {
 	Mirror            bool
 	Owner             uint32
 	Raise             int
-	Pass              SpellPass
-	Effect            SpellEffect
-	Phase             int
-	Mapping           *refraction.Map
+	// ShotCell and ShotPos carry the shot's cell and fine point for a trail
+	// stamp's ground lift (ANIM-550, ANIM-140).
+	ShotCell image.Point
+	ShotPos  image.Point
+	Pass     SpellPass
+	Effect   SpellEffect
+	Phase    int
+	Mapping  *refraction.Map
 	// InFlight marks an object in flight that is drawn whatever the fog of its cell (ANIM-525).
 	InFlight bool
 }
@@ -65,6 +69,7 @@ type SpellLift uint8
 const (
 	SpellLiftCell SpellLift = iota
 	SpellLiftPoint
+	SpellLiftShot
 )
 
 type SpellEffect uint8
@@ -233,6 +238,7 @@ func (v *Viewer) boltFrame(b SpellBolt) int {
 var spellBoltLifts = [...]func(*Viewer, SpellBolt) int{
 	SpellLiftCell:  (*Viewer).spellBoltCellLift,
 	SpellLiftPoint: (*Viewer).spellBoltPointLift,
+	SpellLiftShot:  (*Viewer).spellBoltShotLift,
 }
 
 // spellBoltLift is one stamp's relief by b.Lift (`MAGIC-BOLTSHAPE-070`,
@@ -247,6 +253,10 @@ func (v *Viewer) spellBoltLift(b SpellBolt) int {
 
 func (v *Viewer) spellBoltPointLift(b SpellBolt) int {
 	return v.cellSpace().groundLift(b.Cell, finePoint(b.Pos, b.AbsolutePosition), SpellLiftPoint)
+}
+
+func (v *Viewer) spellBoltShotLift(b SpellBolt) int {
+	return v.cellSpace().groundLift(b.ShotCell, b.ShotPos, SpellLiftShot)
 }
 
 func (v *Viewer) spellBoltCellLift(b SpellBolt) int {

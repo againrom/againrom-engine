@@ -113,7 +113,7 @@ func (w *World) groupsForm() *savedGroupState {
 // slot stores only +0x20 = 3 (AI-451, SAV-1219); every other Player's Groups
 // take the guard setter (AI-450, SAV-1218); the trigger binder sets +0x48 = 1
 // on a Group the script names (AI-452). A member's order holds its post cell,
-// +0x14 its reach and +0x71 one (SAV-1220), in state 0x0b under Guard and
+// +0x14 its reach and +0x71 one, the constructor's, in state 0x0b under Guard and
 // 0x0c under Stand Ground. With native set the registry is an older engine's:
 // a pair with a native Group record takes its order, notice base, commanded
 // cell and roam counter, the AI bytes that engine held.
@@ -204,7 +204,7 @@ func (w *World) constructedGroup(owner, selector uint32, members []int, named fu
 }
 
 // constructedOrder is a member's order block after the stance setter: the post
-// cell, reach and +0x71 one. A member already under a native actor order
+// cell, reach and +0x71 one, the constructor's. A member already under a native actor order
 // (patrol, escort, retreat) keeps that order, authored as a native command.
 func constructedOrder(e Entity, state uint32) SavedActorOrder {
 	o := SavedActorOrder{Entity: e.ID, State: state}

@@ -2850,11 +2850,16 @@ type ScriptCell struct {
 }
 
 // seedScriptRegisters writes the profile's session-start register value
-// (R2-SESSION-265).
+// (R2-SESSION-265, SAV-650). The first game's network and campaign maps are
+// started by one loader, which builds the session and its registers
+// (SESS-090, ALM-MODE-070). An extended program keeps only the registers
+// in its profile's ExtendedOwn range.
 func (w *World) seedScriptRegisters() {
-	if seed := w.game.scriptSeed; seed.value != 0 {
-		w.setRegisterAt(seed.register, seed.value)
+	seed := w.game.scriptSeed
+	if seed.value == 0 || w.script.Extended() && !w.game.scriptLimits().ExtendedOwn.Holds(uint32(seed.register)) {
+		return
 	}
+	w.setRegisterAt(seed.register, seed.value)
 }
 
 func (w *World) defaultWideRegister(r int32) int32 {

@@ -1650,8 +1650,8 @@ func (w *World) aimFine(aim areaAim, x, y int32) AimFine {
 // in reach and any other target is within the cast's reach when the gap of the
 // two bodies at their fine points does not exceed it (MAGIC-REACH-179,
 // R2-ENGINE-1143). The automatic cast's candidate test takes the bodies'
-// cells in the first game (AI-1646) and the anchor cells in the second
-// (R2-ENGINE-348). A cast at a cell measures the whole-cell maximum axis
+// cells in the first game, our choice (AI-1646 gates the ordered cast), and the
+// anchor cells in the second (R2-ENGINE-348). A cast at a cell measures the whole-cell maximum axis
 // (MAGIC-REACH-180).
 func (w *World) withinCastReach(caster, target *Entity, reach int64, test castReachTest) bool {
 	if test == reachChoice {

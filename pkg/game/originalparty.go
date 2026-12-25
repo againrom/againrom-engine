@@ -59,8 +59,8 @@ type RestoredParty struct {
 	// length of its two arrays — a bare count kept for this report; the typed
 	// content (sav.Diary) is carried separately as sim.SavedDiary
 	// (originaldiaries.go), NOT through RestoredParty: this tree has no journal
-	// content itself. What a decoded entry's Count/Remaining pair means beyond
-	// its own shape is still Unknown (SAV-DIARY-042, SAV-668).
+	// content itself. The pair counts the Player's kills of
+	// the row (SAV-DIARY-042, SAV-842).
 	JournalChars, JournalEntries int
 
 	// Capacity and Unknowns count restored capacity and own-weight/load words

@@ -195,7 +195,8 @@ func TestSoundOptionsEscapeDiscardsLocalChoicesAndRetainsImmediateChanges(t *tes
 					t.Fatal(err)
 				}
 			}
-			if oldList.Selection() != 3 || a.music.Playing() != "B00.wav" {
+			mission := firstMusic.sceneTracks(MusicMission, false)
+			if oldList.Selection() != 3 || a.music.Playing() != mission[random.NewStream(1).Raw()%len(mission)] {
 				t.Fatal("track choice changed playback", oldList.Selection(), a.music.Playing())
 			}
 			wantVolumes := audio.ChannelVolumes{25, 50, 75}

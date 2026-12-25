@@ -350,12 +350,12 @@ func unitStatisticsLines(rows []unitStatRow) []string {
 // cheatUnitStatistics prints the units hostile to the local player with the
 // experience a kill of each is worth, for a human a hundredth of his skill
 // experience (AI-1452, R2-ENGINE-5551). The list holds no unit off the map and
-// no body past its fall (AI-LIST-003, TRIG-OFFMAP-041, TRIG-REAP-017).
+// no body past its teardown (AI-LIST-003, TRIG-OFFMAP-041, HERO-DEATH-026).
 func (mw *mapWorld) cheatUnitStatistics() {
 	var rows []unitStatRow
 	oneBlank, relations := mw.chatGame().oneBlankRow, mw.world.Relations()
 	for _, e := range mw.world.Entities() {
-		if !relations.Hostile(mw.localSlot, e.Owner) || e.OffMap || e.InLife(sim.LifeBones) {
+		if !relations.Hostile(mw.localSlot, e.Owner) || e.OffMap || e.ReachedTeardown() {
 			continue
 		}
 		row := unitStatRow{kind: e.Class, humanoid: e.Humanoid, xp: uint64(max(0, e.ExperienceValue()))}

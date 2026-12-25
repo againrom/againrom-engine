@@ -55,12 +55,15 @@ type gameFiles struct {
 	scriptCompiler mapload.ScriptCompiler
 	menuLayout     menu.Layout
 	// task is where the game keeps a mission's briefing and sub-objectives.
-	task         missionTextPages
-	eventText    func(src entrySource, e base.Edition, mission, event int) ([]byte, bool)
-	unitKeys     mapload.UnitKeys
-	stockUse     mapload.StockUse
-	spellArms    func([]sim.SpellRule)
-	freshPlayers mapload.PlayerPolicy
+	task      missionTextPages
+	eventText func(src entrySource, e base.Edition, mission, event int) ([]byte, bool)
+	// missingEventDialogue opens the default dialogue for an event with no
+	// message text (R2-ENGINE-3532); false keeps the first game silent.
+	missingEventDialogue bool
+	unitKeys             mapload.UnitKeys
+	stockUse             mapload.StockUse
+	spellArms            func([]sim.SpellRule)
+	freshPlayers         mapload.PlayerPolicy
 	// creatureBooks is the creature book source; nil is the first game's.
 	creatureBooks *mapload.CreatureBooks
 	// creatureDifficulty is the game's arithmetic for a placed creature;
@@ -396,6 +399,7 @@ var secondGameFiles = gameFiles{
 	scriptCompiler:        mapload.SecondGameScript,
 	menuLayout:            menu.SecondLayout,
 	task:                  missionTextPages{sections: true},
+	missingEventDialogue:  true,
 	eventText: func(src entrySource, e base.Edition, mission, event int) ([]byte, bool) {
 		// A page at the first game's address is a map's own, which a mod
 		// serves there; it goes before the mission text's section.

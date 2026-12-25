@@ -101,8 +101,8 @@ func (w *World) engagementPassTraced(obs *castObs, withdrawals *withdrawalObs) {
 
 // mageEngageCast is the full-book draw of the engage routine (AI-554,
 // MAGIC-AI-012) for a computer mage given its victim. Above Mind 59 a 30 in
-// 100 draw hands the pass back to the ordinary engage, in the second game
-// after a nested planner level's draws (offensiveChoice). Otherwise it draws
+// 100 draw hands the pass back to the ordinary engage, in both games after a
+// nested planner level's draws (AI-1094, R2-ENGINE-3585). Otherwise it draws
 // uniformly from the affordable non-defensive ids 1..28 of its book; an empty
 // list casts id 28 when the book holds it. The cast is aimed at the victim; out
 // of reach the mage walks into reach with the cast armed, and during a loaded

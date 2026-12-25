@@ -9,14 +9,13 @@ import (
 // DiaryEntry is one element pair from a Diary's own two parallel arrays
 // (SAV-DIARY-042) that departs from their shared construction default:
 // dword[Index]==0, word[Index]==1024 (SAV-667's own zero-fill loop). Index is
-// the array position, which SAV-667 places as a Units-table row — a unit
-// type, from the LIVE installed catalog a fresh Diary sizes itself from —
-// once a save has been loaded at all; this package is asset-free and does
+// the array position: the victim's Units row, or its Humans row for a person
+// (SAV-844); this package is asset-free and does
 // not resolve an index to the catalog entry it names. Count is the raw
 // dword and Remaining the raw word exactly as the file carries them:
 // SAV-668 measures word==1024-count with no exception across the full
 // preserved corpus, and that word is a floor-limited countdown a located
-// mutator decrements while the dword array's own writer was not found, but
+// mutator decrements; the dword writer adds 1 a kill up to 17 (SAV-842), but
 // this reader carries both as observed rather than deriving one from the
 // other — a file where they disagree is a corpus question for research, not
 // something to normalise away (B1).

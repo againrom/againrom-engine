@@ -21,8 +21,9 @@ type ActorHoldings struct {
 // It is not a derive result. Zero load and absent container are independent.
 //
 // OwnWeight and Load are StatOwnWeight/StatLoad (+0x8e/+0x90): SAV-792 finds
-// +0x8e incrementally maintained by real weight changes, with +0x90 a second,
-// far-better-connected writer of ITEM-LOAD-005's own derive; SAV-794 shows the
+// +0x8e incrementally maintained by real weight changes, with a second,
+// better connected writer; +0x90 is computed anew at each of its calls.
+// SAV-794 shows the
 // load import path reads +0x90 back and keeps it rather than recomputing it
 // from the record's own container, so a caller must round-trip Load exactly
 // as read, including a value the container alone could not reproduce.

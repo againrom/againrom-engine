@@ -70,8 +70,8 @@ var retreatModeRules = [...]func(w *World, player uint32, percent int64, known b
 }
 
 // uniformRetreatMode is the first game's rule: the percentage applies
-// uniformly to Withdraw, Wimpy is 0, and an unknown mode changes nothing
-// (AI-CLASS-030).
+// uniformly to Withdraw, Wimpy is 0. An unknown mode changes nothing here, where
+// the original takes 0 percent (AI-720); no option sends one.
 func (w *World) uniformRetreatMode(player uint32, percent int64, known bool) {
 	if !known {
 		return

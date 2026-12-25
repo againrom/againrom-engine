@@ -2062,11 +2062,12 @@ func (mw *mapWorld) refuseWin() {
 // openDialogue reads the event text an announcement names and shows its part
 // 1, and reports whether there was anything to show.
 //
-// A FILE THAT DOES NOT SHIP PRODUCES NOTHING AT ALL — no notice, no placeholder,
-// no message, no error and no change to anything else. Of the 242 numbers the
+// A FILE THAT DOES NOT SHIP SHOWS NOTHING IN THE FIRST GAME — no notice, no
+// placeholder, no message, no error and no change to anything else. The second
+// game opens the default text instead (R2-ENGINE-3532). Of the 242 numbers the
 // shipped campaign scripts raise, 19 name no file. A file that ships and yields
 // no part 1 shows the game's default text, and the next press tries part 2
-// (DLG-PAGES-091); a game with no default opens nothing for it.
+// (DLG-PAGES-091).
 //
 // The read happens HERE, at the moment the announcement fires, and nothing
 // reads any event text when a map is loaded.
@@ -2079,7 +2080,13 @@ func (mw *mapWorld) openDialogue(event int) bool {
 	}
 	payload, ok := m.files().eventText(m.src, m.edition(), m.number, event)
 	if !ok {
-		return mw.openNotFound(event, strconv.Itoa(event))
+		if mw.openNotFound(event, strconv.Itoa(event)) {
+			return true
+		}
+		if !m.files().missingEventDialogue {
+			return false
+		}
+		payload = nil
 	}
 	audience := mw.eventAudience(event)
 	r := readDialoguePart(payload, 1, audience, nil)

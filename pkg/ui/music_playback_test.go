@@ -12,7 +12,9 @@ func TestMusic1189SequentialPlayStopAndRandomOrder(t *testing.T) {
 	m := NewMusicController(firstMusic, source, device, random.NewStream(1189))
 	m.SetPreferences(MusicPreferences{Enabled: true})
 	m.SetScene(MusicMission, false)
-	if !slices.Equal(m.Candidates(), firstMusic.sceneTracks(MusicMission, false)) || m.Playing() != "B00.wav" {
+	tracks := firstMusic.sceneTracks(MusicMission, false)
+	start := random.NewStream(1189).Raw() % len(tracks)
+	if !slices.Equal(m.Candidates(), tracks) || m.Playing() != tracks[start] {
 		t.Fatal("sequential bank/start", m.Candidates(), m.Playing())
 	}
 	if !m.Play(3) || m.Playing() != "B03.wav" {
@@ -42,10 +44,18 @@ func TestMusic1189SequentialPlayStopAndRandomOrder(t *testing.T) {
 		t.Fatal("Play cannot resume in new context")
 	}
 	m.SetScene(MusicMission, false)
+	if !slices.Equal(m.Candidates(), tracks) {
+		t.Fatalf("mission list order = %v, want %v", m.Candidates(), tracks)
+	}
+	started := m.Playing()
+	at := slices.Index(tracks, started)
+	if at < 0 {
+		t.Fatalf("mission list started %q, not a candidate", started)
+	}
 	device.ended = true
 	m.Update()
-	if m.Playing() != "B01.wav" {
-		t.Fatal("sequential EOF did not advance")
+	if want := tracks[(at+1)%len(tracks)]; m.Playing() != want {
+		t.Fatalf("sequential EOF played %q, want %q after %q", m.Playing(), want, started)
 	}
 	if m.Play(-1) || m.Play(12) {
 		t.Fatal("invalid list index played")

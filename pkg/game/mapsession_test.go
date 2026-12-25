@@ -226,12 +226,13 @@ func TestMultiplayerSessionGameType(t *testing.T) {
 					t.Fatal(app.HeadlessMessage())
 				}
 				// Both entries hold the session timer (SAV-1868), the first
-				// game's also the random sacks a map starts with, the second
+				// game's also the random sacks a map starts with and script
+				// register 92 at 1 (SAV-650, SESS-090, ALM-MODE-070), the second
 				// game's the two Diaries (SAV-667) and the Groups' activity
 				// counted at the entry (R2-ENGINE-5851).
 				want, hash := tc.mode, uint64(0x5f34845d8f34acf4)
 				if c.name == base.ROM1EN {
-					want, hash = sim.GameCooperative, 0xd576babdcfbd308f
+					want, hash = sim.GameCooperative, 0x7b16bd4530c3cfa6
 				}
 				if got := f.live.world.BuildRules().GameType; got != want {
 					t.Errorf("game type %d, want %d", got, want)
@@ -246,7 +247,8 @@ func TestMultiplayerSessionGameType(t *testing.T) {
 
 // A campaign's new game opens the same world it opened before a character
 // row could enter a map. The first game's hash holds a new pack's insert
-// index in the hero's saved container (ITEM-CONT-004); the second game's holds
+// index in the hero's saved container (ITEM-CONT-004) and script register 92
+// at 1 (SAV-650); the second game's holds
 // his detector 1 (R2-ENGINE-777). A start holds the session timer (SAV-1868).
 // The first map's two units in the border stand on the nearest inner cell.
 func TestCampaignNewGameWorldIsUnchanged(t *testing.T) {
@@ -255,7 +257,7 @@ func TestCampaignNewGameWorldIsUnchanged(t *testing.T) {
 		front func(t *testing.T) *FrontEnd
 		want  uint64
 	}{
-		{base.ROM1EN, missionFrontEnd, 0x68750d89be13eb44},
+		{base.ROM1EN, missionFrontEnd, 0xd7cb34667d13330b},
 		{base.ROM2EN, secondMissionFront, 0x8fa36d8827310be3},
 	} {
 		t.Run(c.name, func(t *testing.T) {

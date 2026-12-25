@@ -188,7 +188,7 @@ func basePairLines(pairs []basePair, words ui.Words) []string {
 		switch p := pairs[i]; p.tag {
 		case 13:
 			i++
-			lines = append(lines, fmt.Sprintf("#%s: %d-%d", words.ItemStats[43], p.value, p.value+pairs[i].value))
+			lines = append(lines, fmt.Sprintf("#%s %d-%d", words.ItemStats[43], p.value, p.value+pairs[i].value))
 		case 38:
 			lines = append(lines, fmt.Sprintf("#%s %d", words.ItemStats[38], p.value))
 		default:

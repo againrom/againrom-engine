@@ -128,12 +128,12 @@ func (w *World) StoneHolds(id EntityID) bool {
 // InvisibleTo reports whether target is hidden from the participant in roster
 // slot owner (1002; MAGIC-ACTOR-066).
 //
-// MAGIC-ACTOR-066: the unit draw skips an invisible actor's sprite on a
-// per-player bit whose owning table was not identified. The participant's
+// The unit draw skips an invisible actor's sprite on bit 3 of the owner's word
+// in the local player's row (UNIT-VISBIT-044). The participant's
 // actors decide it as a group under the perception query, so what a
 // participant sees and what its units may attack cannot come apart. DIV-074.
 // The second game shows an invisible unit to its owner and to whoever its owner
-// shares his sight with (R2-ENGINE-5555); the first game admits the owner alone.
+// shares his sight with (R2-ENGINE-5555); the first game the owner, and on a network map his allies (UNIT-673).
 // Observation only: nothing here is read by the simulation or stored.
 func (w *World) InvisibleTo(target EntityID, owner uint32) bool {
 	if i := indexOfEntity(w.entities, target); i >= 0 && w.fogRevealed(owner, w.entities[i].Owner) {

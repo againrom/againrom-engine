@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"image"
 	"image/color"
-	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -191,10 +190,6 @@ func (a *App) stepCheatChat(in appInput, now time.Time) appInput {
 					c.line = widgetkit.EditText(TextInputState{Text: c.line}, TextInputKeys{Backspace: true, Ctrl: word}, rules).Text
 					if !word {
 						c.line = trimChatFront(c.line)
-					}
-					if n := len(c.history); !word && c.line == "" && n > 0 {
-						c.line = trimChatFront(c.history[n-1])
-						c.history = slices.Delete(c.history, n-1, n)
 					}
 					keys.Backspace = false
 				}

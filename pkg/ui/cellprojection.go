@@ -53,6 +53,7 @@ func (s cellSpace) lift(cell image.Point) int {
 var groundHeights = [...]func(*terrain.Projection, image.Point, image.Point) int{
 	SpellLiftCell:  cellAnchorHeight,
 	SpellLiftPoint: pointGroundHeight,
+	SpellLiftShot:  pointGroundHeight,
 }
 
 func cellAnchorHeight(proj *terrain.Projection, cell, _ image.Point) int {

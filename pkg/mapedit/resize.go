@@ -409,7 +409,7 @@ func cellFields(e *Editor, k Kind, sec *section, rec []byte) []cellField {
 }
 
 // resizeFills are the cell planes a size edit writes and the cell each new
-// cell holds: the new map's tile word and height (ALM-NEWMAP-237, TERR-246),
+// cell holds: the new map's tile word and height (TERR-246),
 // and 0, the object byte the loader reads on a map without the plane.
 var resizeFills = func() []struct {
 	typeID uint32

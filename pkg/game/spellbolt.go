@@ -131,8 +131,8 @@ func (mw *mapWorld) effectTileSize(id sim.EntityID) int {
 // and that sheet holds seven blocks of five phases.
 //
 // recordPaths tags by the place in the cast's victim list, 0 for the only
-// victim (MAGIC-275, R2-ENGINE-1516). What fills the caster's victim array in
-// the original is not decoded (`MAGIC-BOLTLIST-071`'s Unknown).
+// victim (MAGIC-275, R2-ENGINE-1516). The caster's victim array holds the chosen
+// ids in order (MAGIC-SPRAY-136).
 const chainTagCount = 7
 
 // castSeed is the live seed rule: a replay draws the same bolt, and two casts
@@ -650,6 +650,8 @@ func (mw *mapWorld) savedProjectileTrail(p sim.SavedProjectile) []ui.SpellBolt {
 		return nil
 	}
 	var out []ui.SpellBolt
+	shotCell := image.Pt(floorDiv(int(p.X), ui.ShotScale), floorDiv(int(p.Y), ui.ShotScale))
+	shotPos := image.Pt(int(p.X), int(p.Y))
 	trail := mw.shots.trail[p.ID]
 	for k, at := range trail {
 		frame, _, ok := terrain.SelectEffectFrame(sheet, 0, k)
@@ -657,7 +659,8 @@ func (mw *mapWorld) savedProjectileTrail(p sim.SavedProjectile) []ui.SpellBolt {
 			continue
 		}
 		cell := image.Pt(at.X/ui.ShotScale, at.Y/ui.ShotScale)
-		out = append(out, ui.SpellBolt{Cell: cell, To: cell, Pos: at, AbsolutePosition: true, Sheet: sheet, Frame: frame})
+		out = append(out, ui.SpellBolt{Cell: cell, To: cell, Pos: at, AbsolutePosition: true,
+			Lift: ui.SpellLiftShot, ShotCell: shotCell, ShotPos: shotPos, Sheet: sheet, Frame: frame})
 	}
 	return out
 }

@@ -421,7 +421,7 @@ func (mw *mapWorld) chatModify(row chatCommandRow, arg string, hero sim.Entity, 
 
 // cheatHeroBook reports whether the hero holds a spellbook: a book the
 // engine's book model carries, or the starting hero built as a mage, whose
-// book the engine's second-game hero does not model.
+// book can be empty here (in the second game it is not modelled).
 func (mw *mapWorld) cheatHeroBook(hero sim.Entity) bool {
 	if hero.Book.WirePresent(hero.KnownSpells) {
 		return true

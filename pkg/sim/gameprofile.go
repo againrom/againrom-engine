@@ -337,7 +337,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				holdsScriptState:           false,
 				objectives:                 objectivesOwn,
 				dropsEmptyScript:           true,
-				scriptSeed:                 scriptRegisterSeed{},
+				scriptSeed:                 scriptRegisterSeed{register: 92, value: 1},
 				activity:                   activityByCovers,
 				formHoldsConstructedGroups: false,
 				nativeEffectDriver:         false,

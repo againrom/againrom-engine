@@ -73,7 +73,7 @@ var firstChat = chatAdapter{
 		{text: "#create ", effect: chatCreate, gate: chatUnlocked, refuse: 6, reply: 7},
 		{text: "#modify ", effect: chatModify, modifiers: []chatModifierRow{
 			{text: "+god", op: chatModifyGod, reply: 7},
-			{text: "+spell ", op: chatModifySpell, reply: 7},
+			{text: "+spell ", op: chatModifySpell, reply: 7, book: true},
 			{text: "+spells", op: chatModifyAllSpells, reply: 7, spells: 28},
 			{text: "+knowledge", op: chatModifyKnowledge, reply: 7},
 		}},

@@ -73,7 +73,7 @@ func TestItemInfoLinesStatesAResolvableWeaponsDamageAndCombat(t *testing.T) {
 	got := itemInfoLines(data.ItemCode(eqSwordCode), table)
 	want := []string{
 		"Sword",
-		fmt.Sprintf("#Damage: %d-%d", w.DamageBase, w.DamageBase+w.DamageSpread),
+		fmt.Sprintf("#Damage %d-%d", w.DamageBase, w.DamageBase+w.DamageSpread),
 		fmt.Sprintf("#To-hit %+d", w.ToHit),
 		fmt.Sprintf("#Defence %+d", w.Defence),
 		fmt.Sprintf("#Range %d", w.Range),
@@ -221,7 +221,7 @@ func TestSpellWeaponTextFollowsTheWeaponStream(t *testing.T) {
 	}{
 		{"Staff", 5, 2, []string{"Staff", "Magic:", "#casts Fire Arrow", "Damage: 10-20", "Range: 5"}},
 		{"Shaman Staff", 4, 2, []string{"Shaman Staff", "Magic:", "#casts Fire Arrow", "Damage: 10-20", "Range: 4"}},
-		{"Crossbow", 6, 1, []string{"Crossbow", "#" + words.ItemStats[43] + ": 0-0", "#" + words.ItemStats[38] + " 6",
+		{"Crossbow", 6, 1, []string{"Crossbow", "#" + words.ItemStats[43] + " 0-0", "#" + words.ItemStats[38] + " 6",
 			"Magic:", "#casts Fire Arrow", "Damage: 10-20", "Range: 6"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -513,11 +513,11 @@ func TestItemInfoLinesBasePairsFollowTheWeaponStream(t *testing.T) {
 		row  int
 		want []string
 	}{
-		{1, []string{"Bow", "#Damage: 10-20", "#Range 6"}},
-		{2, []string{"Sword", "#Damage: 10-20", "#To-hit +5", "#Defence +3"}},
-		{3, []string{"Spear", "#Damage: 10-20", "#Range 2"}},
+		{1, []string{"Bow", "#Damage 10-20", "#Range 6"}},
+		{2, []string{"Sword", "#Damage 10-20", "#To-hit +5", "#Defence +3"}},
+		{3, []string{"Spear", "#Damage 10-20", "#Range 2"}},
 		{4, []string{"Wand"}},
-		{5, []string{"Flamer", "#Damage: 10-20", "#Range 8"}},
+		{5, []string{"Flamer", "#Damage 10-20", "#Range 8"}},
 		{6, []string{"Beam", "#Range 4"}},
 		{7, []string{"Mace"}},
 	} {

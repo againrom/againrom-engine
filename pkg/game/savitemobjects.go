@@ -387,7 +387,7 @@ func savedDocumentIncoming(doc *sav.DocumentData) map[uint16]uint32 {
 // add() ever follows to bind an Item/Weapon/Armor/Shield object to a live
 // owner: a Sack's Contents, and a Unit/Humanoid's pack, held and worn slots.
 // No other slot in the whole SAV grammar targets an Item-class object except
-// Unit's "U68" (ITEM-CASTSTATE-056, SAV-655 "Unit::Serialize" +0x68): "Both
+// Unit's "U68" (ITEM-CASTSTATE-056, SAV-908 "Unit::Serialize" +0x68): "Both
 // routes set actor+0x64 = weapon+0x80 and actor+0x68 = weapon, and clear both
 // after the attempt... Unit::Serialize writes +0x68 as an archive object
 // reference". That field is a transient item-cast borrow of the SAME weapon

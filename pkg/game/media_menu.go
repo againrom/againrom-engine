@@ -12,7 +12,8 @@ import (
 
 const seenMoviesKey = "EncounteredCutscenes"
 
-// The two installed tables are positional peers (TEXT-NAMETAB-026). A group
+// cutpaths.txt names the directory of the title at the same line of
+// cutscene.txt; it holds paths and is not translated (TEXT-NAMETAB-026). A group
 // is a word of up to 16 lowercase letters (the first game's intro, newgame
 // and start, the second game's intro, teleport, stars, crown, knights and
 // druids; R2-ENGINE-423) or a canonical mission directory, never a file path

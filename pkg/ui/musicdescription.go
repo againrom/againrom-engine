@@ -79,11 +79,11 @@ type MusicAreaSpec struct {
 	Cite         []string `json:"cite"`
 }
 
-// The list rules. Shuffled: an ordinary list is permuted when Random Order is
-// on and starts at its first entry; on the original's shared stream it draws
-// a start entry and swaps n times only in Random Order. Ordered: a list keeps
-// its order and starts at one draw modulo its length; Random Order does not
-// apply.
+// The list rules. Shuffled: an ordinary list starts at one draw when Random
+// Order is off and is permuted when Random Order is on; on the original's
+// shared stream it draws a start entry and swaps n times only in Random Order.
+// Ordered: a list keeps its order and starts at one draw modulo its length;
+// Random Order does not apply.
 const (
 	MusicListShuffled = "shuffled"
 	MusicListOrdered  = "ordered"

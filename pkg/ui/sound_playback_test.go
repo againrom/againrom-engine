@@ -52,7 +52,8 @@ func TestSound1189SelectionFocusPlayStopAndFailedWrite(t *testing.T) {
 	}
 	row := soundTrackBox(a.flow.menuFont).Row(3)
 	click(image.Pt(row.Min.X+60, row.Min.Y+row.Dy()/2))
-	if list.Selection() != 3 || a.music.Playing() != "B00.wav" {
+	mission := firstMusic.sceneTracks(MusicMission, false)
+	if list.Selection() != 3 || a.music.Playing() != mission[random.NewStream(1189).Raw()%len(mission)] {
 		t.Fatal("selection changed playback", list.Selection(), a.music.Playing())
 	}
 	button(gameMenuMusicPlay)

@@ -1127,7 +1127,7 @@ const (
 	xpHalving   = 2
 	xpBlowBonus = 1
 
-	// HERO-XP-010
+	// HERO-209
 	xpMindSlope   = 4
 	xpMindOffset  = 30
 	xpMindDivisor = 120

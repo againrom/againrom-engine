@@ -66,9 +66,9 @@ func savedDiaryOwnerFault(diaries []SavedDiary) error {
 }
 
 // SavedDiaryEntry is the sim-layer mirror of sav.DiaryEntry: one element pair
-// departing from the array's own construction default. What either number
-// counts is Unknown (SAV-668); this project carries them, it does not
-// interpret them (docs/divergences).
+// departing from the array's own construction default. In the Player's
+// Diary they are his kills of the row and the remainder (SAV-842); an actor's
+// own Diary has no known purpose (SAV-846).
 type SavedDiaryEntry struct {
 	Index     int
 	Count     uint32

@@ -391,6 +391,9 @@ func (t *triggerTrial) message(event int32) (*ui.TrialMessage, string) {
 		return &ui.TrialMessage{Page: event}, t.word("editor.trial.why.notice")
 	}
 	text, ok := t.s.messagePage(uint32(event))
+	if !ok && tableFiles(t.s.inspector.table).missingEventDialogue {
+		return &ui.TrialMessage{Page: event, Text: dialogueDefaultText}, fmt.Sprintf(t.word("editor.trial.why.defaultpage"), event)
+	}
 	if !ok {
 		return nil, fmt.Sprintf(t.word("editor.trial.why.nopage"), event)
 	}

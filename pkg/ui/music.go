@@ -316,8 +316,8 @@ func (m *MusicController) requestFrom(next musicRequest, fresh bool) {
 }
 
 // RequestScene replaces the ordinary candidate list whether or not the scene
-// changed, as a fresh request does: the current stream stops, the list is
-// reordered and its first entry starts. A one-file list restarts its file.
+// changed, as a fresh request does: the current stream stops, the list is set
+// and its starting entry starts. A one-file list restarts its file.
 func (m *MusicController) RequestScene(scene MusicScene, mageFirst bool) {
 	if m == nil {
 		return
@@ -348,6 +348,10 @@ func (m *MusicController) replaceRequest(next musicRequest) {
 	default:
 		m.order = m.shuffle(tracks)
 		m.position = 0
+		// With Random Order off the start entry is drawn as the original does (MAGIC-286).
+		if !m.preferences.RandomOrder && m.draws != nil && len(tracks) != 0 {
+			m.position = m.draws.Raw() % len(tracks)
+		}
 	}
 	if next.scene == MusicMission {
 		m.enterAreas()

@@ -37,7 +37,7 @@ func TestReleaseShippedWeaponsShowTheOriginalsBasePairs(t *testing.T) {
 		bit0 := p[data.SutableForColumn]&1 != 0
 		var want []string
 		if bit0 {
-			want = append(want, fmt.Sprintf("#%s: %d-%d", words.ItemStats[43], w.DamageBase, w.DamageBase+w.DamageSpread))
+			want = append(want, fmt.Sprintf("#%s %d-%d", words.ItemStats[43], w.DamageBase, w.DamageBase+w.DamageSpread))
 			if w.ToHit > 0 {
 				want = append(want, fmt.Sprintf("#%s %+d", words.ItemStats[12], uint8(w.ToHit)))
 			}

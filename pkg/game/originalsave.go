@@ -320,8 +320,8 @@ type OriginalSaveResume struct {
 	// Player's own inline Diary and the Diary of every Human or Humanoid it
 	// builds, whichever Player owns it, less those its writer marked absent.
 	// Each is typed sparse entries (SAV-667, SAV-668) bound to its owner
-	// (sim.SavedDiaryOwner). What an entry's Count/Remaining pair means is
-	// Unknown, so nothing here acts on it beyond carrying it.
+	// (sim.SavedDiaryOwner). The Player's pair counts his kills
+	// (SAV-842); pkg/sim/diaryknowledge.go grades by it.
 	Diaries        int
 	DiariesApplied bool
 
@@ -736,7 +736,7 @@ func clearRestoredMissionPosition(party []mapload.PartyMember) {
 
 // RestoreOriginal opens a mission or town from the original-format SAV graph.
 // Bind the imported baseline before hired-roster growth can replace its slices.
-// SAV-608 excludes rebuilt hired members from bound-record counts; SAV-609's
+// A hired squad is a saved group of its own (SAV-614, SAV-617); SAV-609's
 // application map flags come from current state rather than a lazy UI cache.
 // A save loaded under changed mods, or with worn things moved to a pack,
 // answers that list as a *ui.ModLoadNotice; the load is complete.

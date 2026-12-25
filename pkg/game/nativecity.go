@@ -236,7 +236,8 @@ func nativeCityUnitData(identity, owner uint32, member, hero mapload.PartyMember
 	// hired Human writes his own row's type (SAV-614, SAV-627).
 	typeWord := uint16(member.ServerTypeID())
 	order := sim.ConstructorOrder()
-	// SAV-678: every install Human token holds publication mask 2.
+	// A Human token's publication mask is 0 before its first full send and 2
+	// after it in single play (SAV-1847).
 	// The head holds the row's low byte; a record builder sets a wider row
 	// after (currentMemberActorRecord, nativeCityHeadRows) and a writer of
 	// the head alone refuses it (nativeCityWideRow).

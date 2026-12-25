@@ -20,7 +20,7 @@ func TestSecondGameFighterWeaponWithSpellStatesItsOwnDamage(t *testing.T) {
 		item := sim.ItemInstance{Code: uint16(weapon.Code), Effects: []sim.ItemEffect{castSpellEffect(uint16(spellID), power)}}
 		return itemInstanceInfoLines(item, table, words), itemBaseInfoLines(weapon.Code, table, &words)
 	}
-	baseLines := []string{"#" + words.ItemStats[43] + ": 12-17", "#" + words.ItemStats[12] + " +3",
+	baseLines := []string{"#" + words.ItemStats[43] + " 12-17", "#" + words.ItemStats[12] + " +3",
 		"#" + words.ItemStats[15] + " +2", "#" + words.ItemStats[38] + " 4"}
 	got, _ := build("Sword", 1, 1, "Fire Arrow", 30)
 	want := append(append([]string{"Sword"}, baseLines...), words.Hover[189])

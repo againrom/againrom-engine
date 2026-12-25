@@ -89,7 +89,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] The random sacks of a network map no longer hold rings and amulets, and may hold things cheaper than 10.
 - [BASE] In Game Options and Sound Options, Enter now presses OK, as in the original, unless another button has the focus. Space still ticks a box.
 - [BASE] A computer mage or creature at its post stops casting once its target is out of its reach. Before, it could repeat the spell at a target that was gone.
-- [BASE] Alt+U no longer counts the dead and the units that are not on the map.
+- [BASE] Alt+U no longer counts the dead once their fall is over, or units that are not on the map.
 - [ROM2] The keys Move, Swarm and Patrol now do nothing while no unit of yours is selected.
 - [ROM2] At the edge of the screen the scroll arrow now shows in place of an armed attack.
 - [BASE] A click on the very edge of the screen puts out an armed order or spell and sends nothing, as in the original.
@@ -102,6 +102,15 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] An invisible unit of an ally who shares his sight with you now has a shadow, a pale one, as your own has.
 - [ROM2] A player who joined a network game no longer reads that his character is saved when his hero dies: the original says nothing there. The character is saved as before.
 - [ROM2] A quest thing without a price that you sold together with other goods shows -1 on the shelf, as in the original: you get one coin for taking it back.
+- [BASE] A spell taken by its key is cast by a click on the map with Ctrl, Shift or Alt held, as in the original. Before, the click sent the party swarming, selected or walked.
+- [BASE] Backspace on an emptied chat line leaves it empty. Before, it brought back the last command sent and removed it from the list that Up reads.
+- [BASE] The damage line of a weapon description reads without a colon, as in the original.
+- [ROM1] With Random Order off, a mission no longer starts with the same tune each time.
+- [ROM1] `#modify self +spell` gives a fighter without a spell book nothing.
+- [ROM1] Script variable 92 starts a mission at 1, as in the original; only maps of your own could read it.
+- [ROM2] A script message with no text now opens a window that says "Nothing to say", and trying its trigger in the map editor shows it. Before, nothing appeared.
+- [BASE] The smoke behind a fire arrow and a fireball keeps the height of the missile on a slope.
+- [ROM1] A press on Delete over New Character on the character page makes its sound again.
 
 ### For map makers and modders
 

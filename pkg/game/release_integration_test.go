@@ -1597,7 +1597,7 @@ func TestReleaseReniestaTavernJoinAndMapKeepBothCharacters(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolve Danath weapon: %v", err)
 	}
-	wantPhysical := fmt.Sprintf("#%s: %d-%d", f.Words.ItemStats[43], danathWeapon.DamageBase,
+	wantPhysical := fmt.Sprintf("#%s %d-%d", f.Words.ItemStats[43], danathWeapon.DamageBase,
 		danathWeapon.DamageBase+danathWeapon.DamageSpread)
 	if got := f.live.invSubject.SlotInfo[0]; !hasLine(got, wantPhysical) {
 		t.Fatalf("Danath weapon tooltip = %v, want physical interval %q", got, wantPhysical)

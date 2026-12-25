@@ -4188,6 +4188,7 @@
 "editor.trial.why.onmap" = "it is already on the map"
 "editor.trial.why.noroom" = "the game found no free cell to put it back on"
 "editor.trial.why.other" = "it changed a part of the world this answer does not list"
+"editor.trial.why.defaultpage" = "the map has no message page %d, so the game opens an empty one"
 "editor.trial.why.nopage" = "the map has no message page %d, so the game shows nothing"
 "editor.trial.why.pagedropped" = "the game drops this page: another message of the same pass takes the screen first"
 "editor.trial.why.notice" = "the game keeps this page number for a notice of its own and shows that, not a page of the map"
