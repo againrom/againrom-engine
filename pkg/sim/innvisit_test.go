@@ -280,6 +280,46 @@ func TestInnQuestEscortPositionAndConditionalDeath(t *testing.T) {
 	}
 }
 
+func TestADeliveredEscortKeepsTheListOfGroupsShortAndALongOneSaves(t *testing.T) {
+	w, _, v := innVisitWorld(t)
+	w.build.InnEscortStepHandover = true
+	enterQuestInn(t, w, v, 0)
+	if !chooseInn(v, w, 0) {
+		t.Fatal("escort refused")
+	}
+	w.leaveBuilding(0)
+	w.placeAt(1, 10, 10)
+	pass := func(n int) int {
+		for range n {
+			w.checkInnArrivalsAt(w.innTime())
+		}
+		return len(w.savedGroups.Groups)
+	}
+	settled := pass(4)
+	if e := w.entities[1]; w.inn.InnQuests[0].State != innFinished || e.Owner != 2 {
+		t.Fatalf("escort of player %d not delivered: %+v", e.Owner, w.inn.InnQuests)
+	}
+	if got := pass(20); got != settled {
+		t.Fatalf("the list went from %d to %d groups in 20 passes", settled, got)
+	}
+	s := w.savedGroups
+	at := slices.IndexFunc(s.Groups, func(g SavedGroup) bool { return g.Authored && len(g.Members) == 0 && g.Owner.Owner == 2 })
+	if at < 0 {
+		t.Fatal("no emptied group stands in the list")
+	}
+	grown := make([]SavedGroup, 65536)
+	for i := range grown {
+		s.HighWater++
+		grown[i] = s.Groups[at]
+		grown[i].ID = s.HighWater
+	}
+	s.Groups = slices.Insert(s.Groups, at, grown...)
+	cheatCold(t, w)
+	if got := pass(1); got != settled {
+		t.Fatalf("a grown list keeps %d groups after a pass, want %d", got, settled)
+	}
+}
+
 func TestInnQuestCleanupKeepsTheParcelAndOtherOwner(t *testing.T) {
 	w, _, v := innVisitWorld(t)
 	enterQuestInn(t, w, v, 0)

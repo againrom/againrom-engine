@@ -93,7 +93,12 @@ func (e Entity) HealthOnly() bool {
 	return e.CheatKilled && !e.Alive() && e.Decay == DecayNone
 }
 
-func (e *Entity) deferFall() { e.CheatKilled = true }
+// deferFall marks e for the fall of its next actor pass; a unit that stays
+// alive or has fallen already waits for none.
+func (e *Entity) deferFall() {
+	e.CheatKilled = true
+	e.CheatKilled = e.HealthOnly()
+}
 
 // cheatKillIndex is the cheat kill's one store-only builder: it stores the
 // health word -50 without the immediate fallen, action and defence

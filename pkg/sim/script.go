@@ -2366,6 +2366,9 @@ func (w *World) storeUnitHealthWord(i int, value int32) int32 {
 	previous := *e
 	e.setCurrentHealth(value)
 	w.reportHealthLoss(previous, i)
+	if previous.OrdinaryTargetable() && !e.OrdinaryTargetable() {
+		w.clearInvalidTargetReferences(previous.ID)
+	}
 	return before
 }
 

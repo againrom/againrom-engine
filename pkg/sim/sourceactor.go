@@ -239,10 +239,12 @@ func (w *World) sourceSkillAward(i int, slot int32, gain int32) bool {
 	}
 	// The no-raise tail restores only class skills from base plus modifier.
 	for j := 1; j <= 5; j++ {
-		level := binary.LittleEndian.Uint16(s.Base[2+2*j:]) + binary.LittleEndian.Uint16(s.Modifier[20+2*j:])
-		level = uint16(max(0, min(w.rules.SkillCap(), int32(int16(level)))))
-		binary.LittleEndian.PutUint16(s.Attack[2+2*j:], level)
-		e.Skill[j] = int32(level)
+		level := w.rules.EffectiveSkill(int32(int16(binary.LittleEndian.Uint16(s.Base[2+2*j:]))), int32(int16(binary.LittleEndian.Uint16(s.Modifier[20+2*j:]))))
+		if !w.rules.UnflooredSkill() {
+			level = min(level, w.rules.SkillCap())
+		}
+		binary.LittleEndian.PutUint16(s.Attack[2+2*j:], uint16(level))
+		e.Skill[j] = level
 	}
 	e.ActorLoad.Source = s
 	// The lift adds to the source terms, so start from them as publishSource

@@ -355,7 +355,11 @@ func (w *World) syncSourceGroupSelectors() {
 
 func (w *World) handOverSaved(i int, player uint32) {
 	// PARTY-JOIN-025 constructs directly in the destination Player; it does
-	// not call the ordinary command wrapper's first-rejected cleanup.
+	// not call the ordinary command wrapper's first-rejected cleanup. An owner
+	// given his own unit again and again keeps no Group each time emptied.
+	if w.entities[i].Owner == player {
+		w.dropSpentCommandGroups(player)
+	}
 	if !w.newSavedCommandGroup([]int{i}, orderStandGround, cell{}, false, w.uniqueSavedPlayerSlot(player), false) {
 		return
 	}
@@ -365,16 +369,21 @@ func (w *World) handOverSaved(i int, player uint32) {
 	w.standScriptedUnit(i, actorStateAcquire, keepOrderDestination)
 }
 
+// dropSpentCommandGroups drops the empty Groups commands left with player.
+func (w *World) dropSpentCommandGroups(player uint32) {
+	owner := SavedGroupReference{Class: 1, Owner: player}
+	w.savedGroups.Groups = slices.DeleteFunc(w.savedGroups.Groups, func(g SavedGroup) bool {
+		return g.Authored && len(g.Members) == 0 && g.Owner == owner
+	})
+}
+
 func (w *World) freeSavedSelector() uint32 {
+	taken := make(map[uint32]bool, len(w.savedGroups.Groups))
+	for _, g := range w.savedGroups.Groups {
+		taken[g.Selector] = true
+	}
 	for id := w.commandFloor(); id != 0; id++ {
-		taken := false
-		for _, g := range w.savedGroups.Groups {
-			if g.Selector == id {
-				taken = true
-				break
-			}
-		}
-		if !taken {
+		if !taken[id] {
 			return id
 		}
 	}

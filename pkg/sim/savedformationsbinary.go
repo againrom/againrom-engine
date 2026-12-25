@@ -64,7 +64,7 @@ func splitSavedFormations(data []byte) ([]byte, []SavedPlayerFormation, []SavedG
 	}
 	n = binary.LittleEndian.Uint32(payload)
 	payload = payload[4:]
-	if n > savedGroupPlayerLimit || uint64(n)*8 != uint64(len(payload)) {
+	if uint64(n)*8 != uint64(len(payload)) {
 		return fail()
 	}
 	var owners []SavedGroupOwner

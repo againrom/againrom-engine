@@ -371,6 +371,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] The warnings before the map of a network game changes come every time. Before, they could stay out for the rest of the map after the connection had been slow for a moment.
 - [BASE] Large battles and maps with many buildings run and load a little faster.
 - [BASE] An area spell that a map casts at a large unit now falls on the middle of the unit, as a mage's does. Before, it fell on the unit's corner.
+- [BASE] A game is saved also right after `#killall` or a map script has struck a unit that has already fallen, that cannot die or that another unit was about to attack. Before, such a save was refused.
+- [ROM2] A mission in which you led somebody to an inn can be saved however long you play on, and a save from a long game there opens and saves too. Before, the game grew slower and in the end refused every save.
+- [ROM2] A mage whose gear pushes the level of a school below zero keeps that level while he gains experience. Before, the first small gain raised it to zero until his gear or a level changed.
 
 ### For map makers and modders
 

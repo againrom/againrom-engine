@@ -83,8 +83,8 @@ func splitSavedGroupPlayerSection(data []byte) ([]byte, *savedGroupPlayerSection
 	}
 	count = binary.LittleEndian.Uint32(payload)
 	payload = payload[4:]
-	if count > savedGroupPlayerLimit || uint64(count)*8 != uint64(len(payload)) {
-		return nil, nil, fmt.Errorf("sim: saved Group container count does not match payload or limit")
+	if uint64(count)*8 != uint64(len(payload)) {
+		return nil, nil, fmt.Errorf("sim: saved Group container count does not match payload")
 	}
 	if count != 0 {
 		s.containers = make([]SavedGroupContainer, count)

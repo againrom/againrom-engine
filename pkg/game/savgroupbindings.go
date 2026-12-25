@@ -97,7 +97,7 @@ func cloneSavedGroupBindings(src *SnapshotSAVGroupBindings, doc *sav.DocumentDat
 	if src.PlayersConstructed && (!src.PlayersPresent || src.FormationsPresent) {
 		return nil, fmt.Errorf("constructed Player roots conflict with native carrier presence")
 	}
-	if doc == nil || src.Version != 1 || len(src.Unavailable) > 4096 || strings.ContainsRune(src.Unavailable, '\x00') || len(src.Groups) > savedGroupFieldListLimit || len(src.Members) > len(doc.Objects) {
+	if doc == nil || src.Version != 1 || len(src.Unavailable) > 4096 || strings.ContainsRune(src.Unavailable, '\x00') || len(src.Members) > len(doc.Objects) {
 		return nil, fmt.Errorf("saved SAV Group bindings have invalid version or bounds")
 	}
 	roots := make(map[uint16]bool)

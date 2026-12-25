@@ -35,7 +35,7 @@ func (w *World) ImportSavedGroupPlayers(players []SavedGroupPlayer, containers [
 	if w.savedGroups.PlayersPresent {
 		return fmt.Errorf("sim: initial Player containers require an unbound saved Group registry")
 	}
-	if len(players) > savedGroupPlayerLimit || len(containers) > savedGroupPlayerLimit || len(containers) != len(w.savedGroups.Groups) {
+	if len(players) > savedGroupPlayerLimit || len(containers) != len(w.savedGroups.Groups) {
 		return fmt.Errorf("sim: Player container counts are invalid")
 	}
 	s := cloneSavedGroups(w.savedGroups)
@@ -74,7 +74,7 @@ func maxSavedGroupID(groups []SavedGroup) uint32 {
 }
 
 func savedGroupPlayersFault(s *savedGroupState) error {
-	if len(s.Players) > savedGroupPlayerLimit || len(s.Groups) > savedGroupPlayerLimit || s.HighWater < maxSavedGroupID(s.Groups) || !s.PlayersPresent && len(s.Players) != 0 {
+	if len(s.Players) > savedGroupPlayerLimit || s.HighWater < maxSavedGroupID(s.Groups) || !s.PlayersPresent && len(s.Players) != 0 {
 		return fmt.Errorf("sim: invalid saved Player registry bounds or Group highwater")
 	}
 	players := make(map[uint32]bool, len(s.Players))

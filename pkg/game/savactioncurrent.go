@@ -187,7 +187,7 @@ func readCurrentActions(doc *sav.DocumentData) (*currentActionData, error) {
 	if a.Version > 1 || a.NativeHistoryVersion > 1 {
 		return nil, newerSave(fmt.Errorf("current action version %d/%d is newer than this build", a.Version, a.NativeHistoryVersion))
 	}
-	if a.Version != 1 || len(a.Bindings) > 131072 || len(a.Actions.Actors) > 32767 || len(a.Groups) > 65534 || len(a.CellCosts) > 65536 || len(a.SpellCasters) > 65534 || len(a.AbsentStructureCells) > 65536 || len(a.WorldEffectTokens) > 65534 {
+	if a.Version != 1 || len(a.Bindings) > 131072 || len(a.Actions.Actors) > 32767 || len(a.CellCosts) > 65536 || len(a.SpellCasters) > 65534 || len(a.AbsentStructureCells) > 65536 || len(a.WorldEffectTokens) > 65534 {
 		return nil, fmt.Errorf("current action version/population is invalid")
 	}
 	if a.WriterCarriers & ^currentCarrierAll != 0 {

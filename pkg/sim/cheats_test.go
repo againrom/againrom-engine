@@ -144,6 +144,30 @@ func TestCheatKillStoresTheHealthWordOnlyUntilTheNextActorPass(t *testing.T) {
 	}
 }
 
+func TestAKillOfAPlayersUnitsLeavesAWorldThatSaves(t *testing.T) {
+	for name, prepare := range map[string]func(w *World){
+		"fallen": func(w *World) {
+			w.entities[1].DyingTime = 40
+			w.entities[1].setCurrentHealth(-1)
+			w.clearFelled(1)
+		},
+		"undying": func(w *World) { w.setUndying(1, true) },
+		"queued victim": func(w *World) {
+			a := &w.entities[0]
+			a.PendingAttackTarget, a.HasPendingAttackTarget = 2, true
+		},
+	} {
+		w := cheatWorld(t)
+		prepare(w)
+		cheatCold(t, w)
+		w.CheatKillPlayer(2)
+		cold := cheatCold(t, w)
+		if e := cold.entities[1]; e.HP != -50 || e.CheatKilled != (name == "queued victim") {
+			t.Errorf("%s: after the kill HP %d, awaits its fall %v", name, e.HP, e.CheatKilled)
+		}
+	}
+}
+
 func TestCheatItemRefusesExpandedValuesAndCumulativeMergeAtomically(t *testing.T) {
 	w := cheatWorld(t)
 	effects := make([]ItemEffect, 16)
