@@ -68,15 +68,16 @@ func (mw *mapWorld) answererLine(id string, who uint32, selector int) string {
 	return fmt.Sprintf(EncodeModText(mw.view.Words().Engine.Text(id), selector), mw.cheatDisplayPlayerName(who))
 }
 
-// endTalk tells the session of a talk that ends here with no reply chosen: the
+// endTalk tells the session of a talk that ends here with no reply sent: the
 // player who answers ends it for all, one who only read it may still get to
-// answer it, and a talk open to all or without replies may be shown again.
+// answer it, and a talk open to all in which he chose nothing or one without
+// replies may be shown again.
 func (mw *mapWorld) endTalk() {
 	m := mw.mission
 	d, w := m.turn.open, m.dialogue
 	switch {
 	case d.Event == 0:
-	case !w.asks() || d.Who == 0 && !w.answered:
+	case !w.asks() || d.Who == 0 && !w.replied:
 		delete(m.turn.shown, raiseKey{d.Event, d.Raised})
 	case w.answered:
 	case w.watch:

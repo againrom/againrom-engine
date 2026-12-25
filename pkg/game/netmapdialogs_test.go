@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -95,5 +96,48 @@ func TestAJoinedPlayerAnswersADialogueOfTheHostsMap(t *testing.T) {
 	s.turns(t, 2*LockstepCommandDelay)
 	if h, g := host.world.ScriptRegister(141), guest.world.ScriptRegister(141); h != 3 || g != 3 || host.mission.open || guest.mission.open {
 		t.Errorf("after the reply the variable is %d and %d, want 3; a page is open %v and %v", h, g, host.mission.open, guest.mission.open)
+	}
+}
+
+// A reply that only turns the page does not take the dialogue of a session, so
+// whoever answers after its player is lost starts from the first page. A reply
+// with an effect takes it, and so does the end of the talk.
+func TestATurnedPageDoesNotTakeTheDialogue(t *testing.T) {
+	const mark = 120
+	self := sessionSeats()[1]
+	nodes := []mod.DialogueNode{
+		{ID: 1, Replies: []mod.DialogueReply{{Next: 2}}},
+		{ID: 2, Replies: []mod.DialogueReply{{Next: 3, Once: true, Mark: mark}}},
+		{ID: 3},
+	}
+	for _, who := range []uint32{self, 0} {
+		d := sim.RaisedDialogue{Event: 5000, Raised: 7, Who: who}
+		mw := &mapWorld{localSlot: self, mission: &missionNotices{}}
+		m := mw.mission
+		m.turn.open = d
+		turned := func() *talkWalk {
+			t.Helper()
+			mw.pending = nil
+			w := mw.mapWalk(nodes)
+			w.spent = func(mod.DialogueReply) bool { return false }
+			m.dialogue = w
+			w.show(1)
+			if next := w.follow(1); next != 2 || len(mw.pending) != 0 {
+				t.Fatalf("player %d: the first reply leads to page %d and sends %+v, want page 2 and nothing", who, next, mw.pending)
+			}
+			w.show(2)
+			return w
+		}
+		w := turned()
+		w.follow(1)
+		mw.endTalk()
+		if want := []sim.Command{sim.AnswerDialogue(self, d), sim.OfAnswer(sim.SetVariable(mark, 1), self, d)}; !slices.Equal(mw.pending, want) {
+			t.Errorf("player %d: the reply with a mark sends %+v, want %+v", who, mw.pending, want)
+		}
+		turned()
+		mw.endTalk()
+		if want := []sim.Command{sim.AnswerDialogue(self, d)}; !slices.Equal(mw.pending, want) {
+			t.Errorf("player %d: the talk left on its second page sends %+v, want %+v", who, mw.pending, want)
+		}
 	}
 }

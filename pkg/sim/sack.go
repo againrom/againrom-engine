@@ -439,7 +439,13 @@ func (w *World) sessionSackPass() {
 		oldest := slices.Clone(w.sacks)
 		slices.SortStableFunc(oldest, func(a, b Sack) int { return cmp.Compare(a.laid, b.laid) })
 		for _, s := range oldest {
-			if at := w.savedGroundIndex(s.X, s.Y); len(w.sacks) > limit && !s.kept && at >= 0 {
+			if len(w.sacks) <= limit {
+				break
+			}
+			if s.kept {
+				continue
+			}
+			if at := w.savedGroundIndex(s.X, s.Y); at >= 0 {
 				w.discardSackAt(at)
 			}
 		}

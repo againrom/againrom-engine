@@ -43,10 +43,10 @@ func (mw *mapWorld) observeVisits(visits []sim.BuildingVisit) {
 		}
 		p := mw.pageFor(owner)
 		p.shop.inside = append(p.shop.inside, v.Entity)
+		mw.noteReturnCell(owner, v.Entity)
 		if mw.managedMember(v.Entity) < 0 {
 			continue
 		}
-		mw.noteReturnCell(v.Entity)
 		if mw.view != nil {
 			p.shop.customer, p.shop.waiting, p.shop.class, p.shop.town = v.Entity, true, v.Class, v.Town
 			p.shop.structure = v.Structure

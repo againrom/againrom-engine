@@ -92,7 +92,7 @@ func (t *Town) enterTavern(party []mapload.PartyMember) {
 			delete(t.partyIDs, p.ID)
 		}
 	}
-	for t.tavernIDs.LowestClear() < uint32(tavernRule.StockIDPhase) {
+	for id := t.tavernIDs.LowestClear(); id != 0 && id < uint32(tavernRule.StockIDPhase); id = t.tavernIDs.LowestClear() {
 		t.tavernIDs.Take(1)
 	}
 	t.tavernStockIDs = t.tavernIDs.Take(tavernRule.StockTypes)

@@ -52,21 +52,28 @@ func (mw *mapWorld) sendReturn() {
 		return
 	}
 	m := mw.mission
-	at := m.returnCell
-	if start, ok := mw.world.TeamStart(mw.localSlot); !m.hasReturnCell && ok {
+	at, visited := m.returnCells[mw.localSlot]
+	if start, ok := mw.world.TeamStart(mw.localSlot); !visited && ok {
 		at = mapload.Cell{X: start.X, Y: start.Y}
-	} else if !m.hasReturnCell {
+	} else if !visited {
 		at, _ = mapload.DrawDrop(m.state.Start.Drops, sim.NewDraws(mw.world.Tick()))
 	}
 	mw.pending = append(mw.pending, sim.ReturnHero(id, sim.CellPoint{X: at.X, Y: at.Y}))
 	m.returning = append(m.returning, id)
 }
 
-func (mw *mapWorld) noteReturnCell(id sim.EntityID) {
-	if m := mw.mission; m != nil && m.fall == fallReturns {
-		if e, ok := mw.entity(id); ok {
-			m.returnCell, m.hasReturnCell = mapload.Cell{X: e.X, Y: e.Y}, true
+// noteReturnCell keeps where unit id of the player owner went into a building,
+// of every player: the host tells it to one who comes back to the map.
+func (mw *mapWorld) noteReturnCell(owner uint32, id sim.EntityID) {
+	m := mw.mission
+	if m == nil || m.fall != fallReturns || !slices.Contains(m.ids, id) {
+		return
+	}
+	if e, ok := mw.entity(id); ok {
+		if m.returnCells == nil {
+			m.returnCells = map[uint32]mapload.Cell{}
 		}
+		m.returnCells[owner] = mapload.Cell{X: e.X, Y: e.Y}
 	}
 }
 

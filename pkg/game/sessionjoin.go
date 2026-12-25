@@ -248,6 +248,7 @@ func (n *netSeat) enterGuest(mw *mapWorld, returning bool) (runningMap, error) {
 	w, ms, slot := mw.world, mw.mission.state, n.seats[1]
 	w.ClearSeat(slot)
 	if !returning {
+		delete(mw.mission.returnCells, slot)
 		seats := n.seatRecords()
 		if n.f.files().numberedPlayers {
 			seats = numberSeats(seats)
@@ -279,6 +280,9 @@ func (n *netSeat) enterGuest(mw *mapWorld, returning bool) (runningMap, error) {
 	m.Words, m.Hash = w.SessionWords(), w.Hash()
 	m.Party = mapload.CloneParty(m.Party)
 	m.Clocks = mw.strikeClocks()
+	if at, ok := mw.mission.returnCells[slot]; ok {
+		m.ReturnCell = &at
+	}
 	return m, m.restore(w, mw.mission.table)
 }
 
@@ -308,18 +312,20 @@ func (mw *mapWorld) enterMember(member mapload.PartyMember, id sim.EntityID) {
 // runningMap is a running map as its host hands it to the player who enters:
 // the World's byte form and digest, the session words beside it, the party with
 // its entities, the actors made in play, the first turn he runs and the pace.
+// ReturnCell is the cell of his last visit to a building, nil for none.
 type runningMap struct {
-	Returning bool `json:",omitempty"`
-	Turn      uint64
-	Pace      uint8
-	Hash      uint64
-	Words     sim.SessionWords
-	Party     []mapload.PartyMember
-	IDs       []sim.EntityID
-	Actors    *SnapshotActorManifest `json:",omitempty"`
-	Random    random.Session
-	world     []byte
-	Clocks    strikeClocks
+	Returning  bool `json:",omitempty"`
+	Turn       uint64
+	Pace       uint8
+	Hash       uint64
+	Words      sim.SessionWords
+	Party      []mapload.PartyMember
+	IDs        []sim.EntityID
+	Actors     *SnapshotActorManifest `json:",omitempty"`
+	Random     random.Session
+	world      []byte
+	Clocks     strikeClocks
+	ReturnCell *mapload.Cell `json:",omitempty"`
 }
 
 // pack is m for the wire: the length of its JSON, the JSON and the byte form,
@@ -403,6 +409,9 @@ func (n *netSeat) follow(mw *mapWorld) error {
 	mw.lockstep.takePace(n.joined.Pace + 1)
 	mw.lockstep.receive()
 	n.joined.Clocks.restore(mw)
+	if at := n.joined.ReturnCell; at != nil {
+		mw.mission.returnCells = map[uint32]mapload.Cell{n.local: *at}
+	}
 	mw.askAgain()
 	if mw.view == nil {
 		return nil

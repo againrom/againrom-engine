@@ -237,6 +237,7 @@ func (g *netGame) takeWorld(m NetMapFile) {
 		return
 	}
 	g.world = nil
+	g.t.fetch(false)
 	g.begin(world.Random, world)
 }
 

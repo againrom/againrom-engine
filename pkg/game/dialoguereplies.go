@@ -62,8 +62,9 @@ type talkWalk struct {
 	done   map[[2]int]bool
 
 	// watch is a talk another player answers: a page that offers replies shows
-	// none, and its button ends the talk. answered is that a reply was sent.
-	watch, answered bool
+	// none, and its button ends the talk. replied is that a reply was chosen,
+	// answered that one was sent.
+	watch, replied, answered bool
 }
 
 // newTalkWalk is the walk of nodes in the language of src, before its place
@@ -298,7 +299,9 @@ func dialogueNodePortrait(speaks bool) bool { return speaks }
 // offer row's is, and a condition pair is asked of the world's one pair
 // evaluator through the check subscripts the script compiled, a pair naming a
 // condition node the script does not have failing. A reply queues one
-// run-instant for each action and one set-variable for a once reply's mark.
+// run-instant for each action and one set-variable for a once reply's mark. In a
+// session a reply that only turns the page is not sent: were its player lost
+// after it, a dialogue taken by it would be over for the others with nothing done.
 func (mw *mapWorld) mapWalk(nodes []mod.DialogueNode) *talkWalk {
 	m := mw.mission
 	w := newTalkWalk(m.src, nodes)
@@ -315,6 +318,10 @@ func (mw *mapWorld) mapWalk(nodes []mod.DialogueNode) *talkWalk {
 	w.chosen = func(r mod.DialogueReply) {
 		send := func(c sim.Command) { mw.pending = append(mw.pending, c) }
 		if d := m.turn.open; d.Event != 0 {
+			w.replied = true
+			if r.Next != 0 && !r.Once && len(r.Do) == 0 {
+				return
+			}
 			w.answered = true
 			send(sim.AnswerDialogue(mw.localSlot, d))
 			send = func(c sim.Command) { mw.pending = append(mw.pending, sim.OfAnswer(c, mw.localSlot, d)) }

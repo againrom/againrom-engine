@@ -976,12 +976,12 @@ type missionNotices struct {
 	// Native residue carries this membership across a cold load.
 	departed map[sim.EntityID]bool
 
-	fall          fallRule
-	buildings     buildingRule
-	heroLabels    bool
-	returnCell    mapload.Cell
-	hasReturnCell bool
-	returning     []sim.EntityID
+	fall       fallRule
+	buildings  buildingRule
+	heroLabels bool
+	// returnCells are the cells of the last Shop or Inn entry by player.
+	returnCells map[uint32]mapload.Cell
+	returning   []sim.EntityID
 	// fellWritten is set once the hero's fall has run the fall rule,
 	// fallMarked once an outcome pass has seen him down and returnAsked by
 	// Space; all are cleared when he stands again.
@@ -2735,8 +2735,14 @@ func (mw *mapWorld) equipFromPack() {
 }
 
 // queuePackOrder queues a command on the item at place idx of its unit's pack,
-// given for that item: the orders already waiting may move it.
+// given for that item: the orders already waiting may move it. A stack one of
+// them drops whole still stands in the pack shown on pause and takes no other.
 func (mw *mapWorld) queuePackOrder(idx int, c sim.Command) {
+	if slices.ContainsFunc(mw.pending, func(p sim.Command) bool {
+		return p.Kind == sim.KindDropCarried && p.Group != 0 && p.Entity == c.Entity && int(p.Spell) == idx
+	}) {
+		return
+	}
 	if stacks, _ := mw.world.CarriedStacks(c.Entity); idx >= 0 && idx < len(stacks) {
 		c = c.ForItem(stacks[idx].Instance())
 	}

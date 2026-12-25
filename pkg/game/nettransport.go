@@ -35,6 +35,9 @@ const (
 	// netQueueLimit bounds the frames that wait to be taken, in wire bytes: past
 	// it the line is not read, and the peer's own system holds him back.
 	netQueueLimit = 1 << 20
+	// netBacklogLimit bounds, in the same bytes, the turns that wait while the
+	// player is sent a running map: he can run none before he has it.
+	netBacklogLimit = 1 << 25
 	// netWritePart is how much of a frame one write takes.
 	netWritePart = 1 << 12
 	// netCloseDrain bounds how long a closed connection keeps reading.
@@ -86,6 +89,8 @@ type netTransport struct {
 
 	turns, starts, files netQueue
 	chats                []TurnPacket
+	// fetching is that the peer sends a running map beside its turns.
+	fetching bool
 	// room tells the reader that packets were taken.
 	room *sync.Cond
 	err  error
@@ -192,7 +197,7 @@ func (t *netTransport) read() {
 			return
 		}
 		t.mu.Lock()
-		for t.turns.size+t.starts.size+t.files.size >= netQueueLimit && !t.closing {
+		for t.full() && !t.closing {
 			t.room.Wait()
 		}
 		t.hearBeat(pkt)
@@ -201,6 +206,30 @@ func (t *netTransport) read() {
 		}
 		t.mu.Unlock()
 	}
+}
+
+// full reports that the reader waits until packets are taken; the caller holds
+// mu.
+func (t *netTransport) full() bool {
+	if t.fetching {
+		return t.turns.size >= netBacklogLimit || t.starts.size+t.files.size >= netQueueLimit
+	}
+	return t.turns.size+t.starts.size+t.files.size >= netQueueLimit
+}
+
+// fetch tells whether the peer sends a running map.
+func (t *netTransport) fetch(on bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.fetching = on
+	t.room.Signal()
+}
+
+// overrun reports more turns beside a running map than may wait for it.
+func (t *netTransport) overrun() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.fetching && t.turns.size >= netBacklogLimit
 }
 
 // hearBeat has a beat answered and keeps the time of an answer; the caller holds

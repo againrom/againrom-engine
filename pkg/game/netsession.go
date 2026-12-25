@@ -3,6 +3,7 @@ package game
 import (
 	"cmp"
 	"crypto/sha256"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -334,9 +335,9 @@ func (f *FrontEnd) netIdentity(file sessionFile, doc []byte, id uint64) uint64 {
 		if known, err := strconv.ParseUint(word, 16, 64); err == nil && known != 0 && held == sum {
 			return known
 		}
-		for id == 0 {
-			id = uint64(f.randomService().FreshSeed(random.NetCharacter))
-		}
+		// Two guests may play with one fixed seed, so it gives no identity.
+		fresh := sha256.Sum256(fmt.Appendf(nil, "%d %s %s", clockSessionSeed(), key, sum))
+		id = max(1, binary.BigEndian.Uint64(fresh[:]))
 	}
 	value := fmt.Sprintf("%x %s", id, sum)
 	if file.identities != nil {
@@ -514,6 +515,10 @@ func (g *netGame) poll() {
 		g.part(g.endLine(end))
 		return
 	}
+	if g.t.overrun() {
+		g.refuse(g.endLine(SessionRefused))
+		return
+	}
 	for _, p := range g.t.takeStarts() {
 		st := *p.Start
 		if g.kept && st.Gen < g.gen {
@@ -541,6 +546,7 @@ func (g *netGame) poll() {
 		if !st.Running {
 			g.world = nil // that map is over; this start names the next one
 		}
+		g.t.fetch(!g.host && st.Running)
 		if !g.host && st.Begin {
 			g.begin(st.Random, nil)
 			return

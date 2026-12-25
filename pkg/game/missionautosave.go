@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -42,7 +43,7 @@ const townLeaveSlot = "game9998"
 // one of game g under mods, under the extension its state needs.
 func writeRestartSlot(slot string, g base.Game, mods mod.Set, store SaveStore, original OriginalStore, raw []byte) error {
 	files, _ := store.files.(namedSaveFileOps)
-	prepared, err := prepareNamedSave(store.Dir, restartSlotName(store.Dir, slot, g, mods),
+	prepared, err := prepareNamedSave(store.Dir, restartSlotName(store.Dir, slot, g, mods, sav.LabelAt(raw)),
 		[]namedSavePayload{{saveExtOf(raw), raw}}, []string{original.Dir}, files, store.profile)
 	if err != nil {
 		return err
@@ -58,8 +59,10 @@ const restartSpares = 9
 // or, where slot holds a file of another game, of other mods or of the player,
 // a name of its own, which stays in use once it is there. An own name such a
 // file holds gets a number. The name is empty, which no writer takes, when all
-// are held. Mods are told apart by their names, not by their versions.
-func restartSlotName(dir, slot string, g base.Game, mods mod.Set) validatedSaveName {
+// are held. Mods are told apart by their names, not by their versions. A
+// file under an own name is a restart save only with label, the new one's:
+// earlier versions left those names to the player.
+func restartSlotName(dir, slot string, g base.Game, mods mod.Set, label []byte) validatedSaveName {
 	var ids []string
 	for _, m := range mods.Marked().Mods {
 		ids = append(ids, m.ID)
@@ -75,7 +78,7 @@ func restartSlotName(dir, slot string, g base.Game, mods mod.Set) validatedSaveN
 		if n > 1 {
 			name = fmt.Sprintf("%s-%d", own, n)
 		}
-		there, ours := restartSaveAt(dir, name, g, ids)
+		there, ours := restartSaveAt(dir, name, g, ids, func(saved []byte) bool { return sameRestartLabel(saved, label) })
 		if ours {
 			return validatedSaveName(name)
 		}
@@ -83,15 +86,16 @@ func restartSlotName(dir, slot string, g base.Game, mods mod.Set) validatedSaveN
 			free = name
 		}
 	}
-	if there, ours := restartSaveAt(dir, slot, g, ids); there && !ours {
+	if there, ours := restartSaveAt(dir, slot, g, ids, func([]byte) bool { return true }); there && !ours {
 		return validatedSaveName(free)
 	}
 	return validatedSaveName(slot)
 }
 
 // restartSaveAt reports whether dir holds a save named name, and whether each
-// file of that name is a restart save the next one replaces.
-func restartSaveAt(dir, name string, g base.Game, ids []string) (there, ours bool) {
+// file of that name is a restart save the next one replaces, one whose label
+// marks it as such.
+func restartSaveAt(dir, name string, g base.Game, ids []string, marks func(label []byte) bool) (there, ours bool) {
 	ours = true
 	for _, ext := range savename.Extensions() {
 		if !saveFileAt(dir, name, ext) {
@@ -99,9 +103,16 @@ func restartSaveAt(dir, name string, g base.Game, ids []string) (there, ours boo
 		}
 		there = true
 		raw, err := ReadSaveFile(filepath.Join(dir, name+ext))
-		ours = ours && err == nil && restorePointOf(raw, name, g, ids) == nil
+		ours = ours && err == nil && marks(sav.LabelAt(raw)) && restorePointOf(raw, name, g, ids) == nil
 	}
 	return there, there && ours
+}
+
+// sameRestartLabel reports two labels of one kind of restart save, which may
+// differ in the number of the mission at their end.
+func sameRestartLabel(a, b []byte) bool {
+	const digits = "0123456789"
+	return bytes.Equal(bytes.TrimRight(a, digits), bytes.TrimRight(b, digits))
 }
 
 // errOtherMods is the refusal of a restore point other mods made, and

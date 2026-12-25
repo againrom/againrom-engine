@@ -6,7 +6,8 @@ package sim
 // applied.
 
 // itemMark is a number for what an item is: UnitForm's code, kind, price and
-// effects. It is never zero.
+// effects, and the saved object of a stack that has one, which tells it from an
+// equal stack beside it. It is never zero.
 func itemMark(item ItemInstance) uint32 {
 	h := uint32(2166136261)
 	add := func(v uint32) {
@@ -20,6 +21,10 @@ func itemMark(item ItemInstance) uint32 {
 	for _, e := range item.Effects {
 		add(uint32(e.Kind) | uint32(e.Mode)<<8)
 		add(e.Operand)
+	}
+	if id := uint64(item.ObjectID); id != 0 {
+		add(uint32(id))
+		add(uint32(id >> 32))
 	}
 	return max(h, 1)
 }

@@ -26,7 +26,7 @@ func TestAMoveMemberBesideItsHeldGoalPlansThere(t *testing.T) {
 					t.Fatalf("foe %v, %s: latched %v, order cell %v; want no latch and %v", foe, when, latched(o), o.walkCell(), goal)
 				}
 			}
-			w.savedGroupMove(0, w.savedOrder(1))
+			w.savedGroupMove(w.savedGroupFor(1), 0, w.savedOrder(1))
 			keeps("goal held")
 			if e := w.entities[0]; e.HasTarget == second || e.HasAttackTarget != (second && foe) {
 				t.Fatalf("foe %v: walks %v, attacks %v beside the held goal", foe, e.HasTarget, e.HasAttackTarget)
@@ -34,7 +34,7 @@ func TestAMoveMemberBesideItsHeldGoalPlansThere(t *testing.T) {
 			if !w.takeOffMap(1) {
 				t.Fatal("fixture: the holder stayed")
 			}
-			w.savedGroupMove(0, w.savedOrder(1))
+			w.savedGroupMove(w.savedGroupFor(1), 0, w.savedOrder(1))
 			keeps("goal open")
 			if e := w.entities[0]; !e.HasTarget || e.HasAttackTarget || e.TargetX != goal.x || e.TargetY != goal.y {
 				t.Fatalf("foe %v: the open goal was not walked to: %+v", foe, e)

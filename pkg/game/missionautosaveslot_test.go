@@ -47,12 +47,13 @@ func TestMissionStartAutosaveReplacesOneSlotInBothGames(t *testing.T) {
 		dir, original := t.TempDir(), OriginalStore{Dir: t.TempDir()}
 		names := map[validatedSaveName]bool{}
 		for _, mods := range []mod.Set{alpha, {}, beta, alpha, {}} {
-			name := restartSlotName(dir, missionStartSlot, game, mods)
+			raw := markedSave(t, game, mods)
+			name := restartSlotName(dir, missionStartSlot, game, mods, sav.LabelAt(raw))
 			names[name] = true
-			if err := writeRestartSlot(missionStartSlot, game, mods, SaveStore{Dir: dir}, original, markedSave(t, game, mods)); err != nil {
+			if err := writeRestartSlot(missionStartSlot, game, mods, SaveStore{Dir: dir}, original, raw); err != nil {
 				t.Fatal(err)
 			}
-			if again := restartSlotName(dir, missionStartSlot, game, mods); again != name {
+			if again := restartSlotName(dir, missionStartSlot, game, mods, sav.LabelAt(raw)); again != name {
 				t.Fatalf("the restart save moved from %q to %q", name, again)
 			}
 			if page := (string(name) + ".sav"); !slices.ContainsFunc(saveHidden(missionStartSlot), func(h string) bool { return savename.Match(h, page) }) {
@@ -89,6 +90,8 @@ func TestARestartSaveLeavesTheFileThePlayerNamed(t *testing.T) {
 			func(own string) []byte { return named(markedSave(t, base.GameROM1, alpha), own) }},
 		{"the second game's own label", base.GameROM2, alpha, markedSave(t, base.GameROM2, mod.Set{}),
 			func(own string) []byte { return named(markedSave(t, base.GameROM2, alpha), own) }},
+		{"another label of the player's", base.GameROM2, mod.Set{}, markedSave(t, base.GameROM1, mod.Set{}),
+			func(string) []byte { return named(markedSave(t, base.GameROM2, mod.Set{}), "Bridge") }},
 		{"a save of the other game", base.GameROM1, mod.Set{}, markedSave(t, base.GameROM2, mod.Set{}),
 			func(string) []byte { return markedSave(t, base.GameROM2, mod.Set{}) }},
 	} {
@@ -99,14 +102,15 @@ func TestARestartSaveLeavesTheFileThePlayerNamed(t *testing.T) {
 			}
 		}
 		write(missionStartSlot, c.first)
-		own := string(restartSlotName(dir, missionStartSlot, c.game, c.mods))
+		raw := markedSave(t, c.game, c.mods)
+		own := string(restartSlotName(dir, missionStartSlot, c.game, c.mods, sav.LabelAt(raw)))
 		held := c.held(own)
 		write(own, held)
 		for range 2 {
-			if got := string(restartSlotName(dir, missionStartSlot, c.game, c.mods)); got != own+"-2" {
+			if got := string(restartSlotName(dir, missionStartSlot, c.game, c.mods, sav.LabelAt(raw))); got != own+"-2" {
 				t.Fatalf("%s: the restart save is %q beside %q", c.name, got, own)
 			}
-			if err := writeRestartSlot(missionStartSlot, c.game, c.mods, SaveStore{Dir: dir}, original, markedSave(t, c.game, c.mods)); err != nil {
+			if err := writeRestartSlot(missionStartSlot, c.game, c.mods, SaveStore{Dir: dir}, original, raw); err != nil {
 				t.Fatalf("%s: %v", c.name, err)
 			}
 		}
