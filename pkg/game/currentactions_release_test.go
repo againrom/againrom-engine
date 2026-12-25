@@ -286,6 +286,19 @@ func requireCurrentActionWire(t *testing.T, doc sav.DocumentData, w *sim.World, 
 		check(c.Caster, c.Target, c.AtCell, c.Remaining, c.Phase, c.Progress, c.Complete, c.Spell)
 	}
 	for _, c := range w.ScrollCasts() {
+		if e, _ := w.Entity(c.Caster); e.PendingOrder.Kind == sim.PendingScroll {
+			// The setter stores the target and pending kind 0; the actor's action
+			// begins once the group pass has read the order (AI-356, AI-1261).
+			r := actor(c.Caster)
+			order, key := savedRecordRawForTest(t, *r, "U158"), savedRecordValueForTest(t, *actor(c.Target), "Identity")
+			command, action := binary.LittleEndian.Uint32(savedRecordRawForTest(t, *r, "U50")), binary.LittleEndian.Uint32(savedRecordRawForTest(t, *r, "U54"))
+			if command != 13 || binary.LittleEndian.Uint32(order[0x28:]) != key || order[0x5c] != 1 ||
+				(order[8] == 8) != e.PendingOrder.RowAdmitted || (action == 13) != e.PendingOrder.RowAdmitted {
+				t.Fatalf("waiting scroll wire: command %d action %d order kind %d target %#x, want target %#x and read %v",
+					command, action, order[8], binary.LittleEndian.Uint32(order[0x28:]), key, e.PendingOrder.RowAdmitted)
+			}
+			continue
+		}
 		phase := uint8(0)
 		if c.Started {
 			phase = 1
@@ -357,6 +370,16 @@ func TestReleaseCurrentActionScrollSAV(t *testing.T) {
 			if len(f.live.world.ScrollCasts()) != 1 {
 				items, _ := f.live.world.CarriedItems(id)
 				t.Fatalf("real inventory/map input did not reserve: pending%v items%+v actor%+v", f.live.pending, items, e)
+			}
+			// The refund is saved while the order waits for the group pass, the
+			// release while the scroll is being read (AI-356, SESS-283).
+			for n := 0; mode == "release" && n < 40 && len(f.live.world.ScrollCasts()) == 1 && !f.live.world.ScrollCasts()[0].Started; n++ {
+				if err = stepConsumableApp(app); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if casts := f.live.world.ScrollCasts(); len(casts) != 1 || casts[0].Started != (mode == "release") {
+				t.Fatalf("%s: the scroll did not reach its moment: %+v", mode, casts)
 			}
 			c := f.live.world.ScrollCasts()[0]
 			if c.Item.ObjectID == 0 {
@@ -436,14 +459,17 @@ func TestReleaseCurrentActionBookSAV(t *testing.T) {
 	}
 	caster := worldEntityByRuntimeID(t, f, 6)
 	f.live.attackOrCast(uint32(caster.ID), 0, 7, 64, 118, true)
-	for range 3 {
-		f.live.tick()
-	}
-	books := f.live.world.Actions().Books
+	// The order waits up to 16 steps for the group pass, which installs the
+	// cast; the next step pays it (AI-356, SESS-283, AI-489).
+	var books []sim.BookContinuation
 	found := false
-	for _, c := range books {
-		if c.Caster == caster.ID && c.Spell == 7 && c.Remaining > 0 && c.Paid {
-			found = true
+	for n := 0; n < 40 && !found; n++ {
+		f.live.tick()
+		books = f.live.world.Actions().Books
+		for _, c := range books {
+			if c.Caster == caster.ID && c.Spell == 7 && c.Remaining > 0 && c.Paid {
+				found = true
+			}
 		}
 	}
 	if !found {

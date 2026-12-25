@@ -131,13 +131,12 @@ func roodHealer(t *testing.T, f *FrontEnd, rood sim.EntityID) (sim.EntityID, uin
 // guards him. His party binding, Group and stock survive every step.
 //
 // The fall is the mission script's health write (instant 34, selector 6,
-// TRIG-PROPERTY-036) that sim.HeadlessDamage performs, the game's route to an
-// exact health; it runs the death transition every blow runs. The Heal is the
-// player's cast order at the body through the map screen's attack seam. It
-// lands while the body is still dying, before any mission-loss rule applies.
-// Mana and the current action are not compared once he rises: his own AI acts
-// in that tick, and the saved autohealing reserve of 0 percent starts his own
-// Heal.
+// TRIG-PROPERTY-036) that sim.HeadlessDamage performs. The Heal is the player's
+// cast order through the map screen's attack seam. It waits up to 16 steps for
+// the group pass (AI-356, SESS-283), past the body's 12 steps of dying: Rood can
+// be raised, and the mission is not lost, until his health reaches -10
+// (HERO-REVIVE-068, DIV-219). Mana and the current action are not compared once
+// he rises: the saved autohealing reserve of 0 percent starts his own Heal.
 func roodFallAndHeal(t *testing.T, input []byte, fallenHP int32) {
 	f := loadRoodMission(t, input)
 	healthy := ownerRoodPartyEntity(t, f)
@@ -154,6 +153,20 @@ func roodFallAndHeal(t *testing.T, input []byte, fallenHP int32) {
 	if !healthy.Alive() || healthy.HP <= 0 || healthy.Decay != sim.DecayNone || healthy.Defence != roodHealthyDefence {
 		t.Fatalf("source Rood is not a healthy party member with Defence %d: %+v", roodHealthyDefence, healthy)
 	}
+	// A body below zero loses one health on every fourth full tick
+	// (HERO-DECAY-069), which would end the case at -9. The fall comes right
+	// after that turn, so the Heal has more than 32 steps.
+	for n := 0; ; n++ {
+		clock, ok := f.live.world.SessionClock()
+		if !ok || n > 64 {
+			t.Fatalf("no full tick after the decay turn in %d steps: %+v %t", n, clock, ok)
+		}
+		if clock.FullTick&3 == 1 {
+			break
+		}
+		f.live.tick()
+	}
+	healthy = ownerRoodPartyEntity(t, f)
 	stockOf := func(front *FrontEnd) sim.Stock {
 		for _, stock := range front.live.world.Stock() {
 			if stock.ID == healthy.ID {
@@ -250,6 +263,7 @@ func roodFallAndHeal(t *testing.T, input []byte, fallenHP int32) {
 	caster, heal := roodHealer(t, f, fallen.ID)
 	f.live.attackOrCast(uint32(caster), uint32(fallen.ID), uint32(heal), 0, 0, false)
 	var restored int32
+	steps := 0
 	for landed := false; !landed; {
 		var casts []sim.CastEvent
 		f.live.tickWithCastSink(func(events []sim.CastEvent) { casts = append(casts, events...) })
@@ -263,10 +277,10 @@ func roodFallAndHeal(t *testing.T, input []byte, fallenHP int32) {
 			landed, restored = true, cast.HealthRestored
 		}
 		if body := ownerRoodPartyEntity(t, f); !landed {
-			if !body.Dying() {
-				t.Fatalf("party caster %d's Heal did not land inside the dying window: %+v", caster, body)
+			if steps++; !body.Restorable() || steps > 32 {
+				t.Fatalf("party caster %d's Heal did not land in %d steps while Rood could be raised: %+v", caster, steps, body)
 			}
-			checkFallen("dying window", body)
+			checkFallen("before the Heal", body)
 		}
 	}
 	healed := ownerRoodPartyEntity(t, f)

@@ -138,8 +138,9 @@ func TestReleaseCapturedFieldsThroughProductionSaveRoutes(t *testing.T) {
 			t.Fatal(err)
 		}
 		if file.World != nil {
-			shown := route == "town-next-entry"
-			routePanelBytes(t, raw, shown, shown)
+			// The next mission opens with the worn things shown and the hero
+			// panel's face as the player left it (R2-ENGINE-6853, DIV-7393).
+			routePanelBytes(t, raw, false, route == "town-next-entry")
 		}
 		for _, record := range doc.State.ValueRecords {
 			if record.Path == "/Character/Name" && string(record.Value.Bytes) != "Captured current hero\x00" {

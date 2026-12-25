@@ -109,15 +109,21 @@ func applicationPointerPanWitness(t *testing.T, legacy, toggleOption bool) {
 			t.Fatal(err)
 		}
 	}
-	// The established cell origin is 12,24 at 32 pixels/cell and zoom 1.
-	// A real right-button drag moves it by -15,-11 map pixels.
-	wantX, wantY := 12.-15./32, 24.-11./32
+	// The established cell origin is 12,24 at 32 pixels/cell and zoom 1. A
+	// right drag of 15,11 pixels scrolls one whole cell the way of the hand
+	// (AI-INPUT-127, DIV-7389). The middle drag moves the map with the hand
+	// (DIV-3723): -47,-43 map pixels leave the origin inside a cell.
+	wantX, wantY := 13.-47./32, 25.-43./32
 	for _, event := range []struct {
 		action string
 		x, y   int
-	}{{"right-press", 400, 300}, {"right-move", 415, 311}, {"right-release", 415, 311}} {
+	}{{"right-press", 400, 300}, {"right-move", 415, 311}, {"right-release", 415, 311},
+		{"middle-press", 400, 300}, {"middle-move", 447, 343}, {"middle-release", 447, 343}} {
 		if err := app.HeadlessPointer(event.action, event.x, event.y); err != nil {
 			t.Fatal(err)
+		}
+		if view := f.live.view.SaveApplication(); event.action == "right-release" && (view.ViewX != 13 || view.ViewY != 25) {
+			t.Fatalf("the right drag left the origin at %v,%v, want 13,25", view.ViewX, view.ViewY)
 		}
 	}
 	view := f.live.view.SaveApplication()

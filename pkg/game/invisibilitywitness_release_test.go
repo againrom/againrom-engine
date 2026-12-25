@@ -133,6 +133,7 @@ func (tr *invizTrace) castsAt(target sim.EntityID, spell uint16, from uint64) in
 // time. Case c: a second Invisibility on the mage itself sets the remaining
 // time back to one fresh duration (MAGIC-400). An effect works from the step
 // after the cast that lays it and spends its first count there (MAGIC-938).
+// An order waits 1 to 16 steps for the group pass (AI-356, SESS-283).
 func TestReleaseAPlayersCastsSeeItsOwnInvisibleUnit(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	const loadTick, landTick, fresh = 6646786, 6646805, 6011
@@ -193,13 +194,14 @@ func TestReleaseAPlayersCastsSeeItsOwnInvisibleUnit(t *testing.T) {
 	t.Logf("c mage power %d, Invisibility MaxRange %d, cast range %d", power, rule.MaxRange, int32(rule.MaxRange)+power/30)
 	f.live.pending = append(f.live.pending, sim.Cast(invizMage, invizMage, sim.SpellID(invizSpell)))
 	var landed []uint16
+	var at []uint64
 	released := false
 	for i := 0; i < 120; i++ {
 		before, _ := invizRemaining(w, invizMage, invizSpell)
 		casts := f.LiveAdvanceCasts(1)
 		if released {
 			after, _ := invizRemaining(w, invizMage, invizSpell)
-			landed = append(landed, before, after)
+			landed, at = append(landed, before, after), append(at, w.Tick())
 			t.Logf("c tick %d self Invisibility: remaining before %d after %d", w.Tick(), before, after)
 		}
 		released = slices.ContainsFunc(casts, func(c sim.CastEvent) bool { return c.Spell == invizSpell })
@@ -207,7 +209,13 @@ func TestReleaseAPlayersCastsSeeItsOwnInvisibleUnit(t *testing.T) {
 			f.live.pending = append(f.live.pending, sim.Cast(invizMage, invizMage, sim.SpellID(invizSpell)))
 		}
 	}
-	if fmt.Sprint(landed) != "[0 6010 5960 6010]" || loadTick+120 != w.Tick() {
-		t.Fatalf("c: self Invisibility landings %v at tick %d", landed, w.Tick())
+	if len(at) != 2 || loadTick+120 != w.Tick() {
+		t.Fatalf("c: self Invisibility landings %v at ticks %v, now tick %d", landed, at, w.Tick())
+	}
+	// The second order is given at loadTick+60. Its effect counts nine steps
+	// later, and later still by its wait and the step that installs the cast.
+	const unwaited = loadTick + 60 + 9
+	if want := []uint16{0, fresh - 1, uint16(fresh - (at[1] - at[0])), fresh - 1}; !slices.Equal(landed, want) || at[1] <= unwaited || at[1] > unwaited+17 {
+		t.Fatalf("c: self Invisibility landings %v at ticks %v, want %v and the second in %d to %d", landed, at, want, unwaited+1, unwaited+17)
 	}
 }

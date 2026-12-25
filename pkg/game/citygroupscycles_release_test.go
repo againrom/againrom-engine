@@ -3,6 +3,7 @@ package game
 import (
 	"encoding/binary"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"testing"
@@ -205,6 +206,10 @@ func TestReleaseCityGroupsRepeatedHireCyclesF2SAV(t *testing.T) {
 			t.Fatalf("cycle %d: the cold town's SAVE moved members between groups: %v, then %v", cycle, saved, got)
 		}
 
+		// A LOAD keeps the id of a hired Unit marked and builds a new one beside
+		// it (SAV-1137); the town that hired it holds one id. From one set of ids
+		// the missions are the same.
+		live.Town.tavernIDs, live.Town.partyIDs = cold.Town.tavernIDs.Clone(), maps.Clone(cold.Town.partyIDs)
 		var worlds []*sim.World
 		for _, target := range []*FrontEnd{live, cold} {
 			mission := target.App("city groups mission")

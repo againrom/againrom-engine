@@ -504,6 +504,9 @@ func TestReleaseDocuments1176ActualGrantsReturnShopColdSave(t *testing.T) {
 	// grants pages; each later page must come from its actual mission entry.
 	f.Town.Won(30)
 	f.Town.Won(40)
+	// The documents of a main mission come with its chapter, at the win before
+	// it and not at its entry (REG-SCN-097).
+	requireDocuments(t, f, false, 4)
 	for _, mission := range []int{50, 60} {
 		takeCampaignOffer(t, f, mission)
 		if err := app.OpenMission(f.MissionOpenerWith(mission, f.NextParty())); err != nil {
@@ -519,8 +522,8 @@ func TestReleaseDocuments1176ActualGrantsReturnShopColdSave(t *testing.T) {
 		f, app, _ = documentsUISave(t, f, app, pages)
 		documentsObjective(t, f, app, mission)
 		campaignReturn(t, f, app)
-		requireDocuments(t, f, false, pages)
-		f, app, _ = documentsUISave(t, f, app, pages)
+		requireDocuments(t, f, false, 5)
+		f, app, _ = documentsUISave(t, f, app, 5)
 	}
 	f, app, raw := documentsUISave(t, f, app, 5)
 	documentsRawSAV1176(t, raw, 5)

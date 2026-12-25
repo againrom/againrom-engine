@@ -112,8 +112,14 @@ func activePauseCold(t *testing.T, path string) {
 	}
 	if proof.QueueLost {
 		got := activePauseSampleNow(t, f)
-		if !bytes.Equal(got.World, proof.Samples[0].World) || got.Hash != proof.Samples[0].Hash || !reflect.DeepEqual(got.View, proof.Samples[0].View) || len(got.Queue) != 0 || len(proof.Samples[0].Queue) == 0 {
-			t.Fatal("queue-only loss changed pre-resume World/View or retained commands")
+		// The save keeps the waiting game options in a list of their own too: a
+		// file without the queue gives back those and no order.
+		options := slices.DeleteFunc(slices.Clone(proof.Samples[0].Queue), func(c sim.Command) bool { return c.Kind != sim.KindPlayerParameter })
+		if len(options) == 0 || len(options) == len(proof.Samples[0].Queue) || !slices.Equal(got.Queue, options) {
+			t.Fatalf("queue-only loss holds %+v of the waiting %+v, want %+v", got.Queue, proof.Samples[0].Queue, options)
+		}
+		if !bytes.Equal(got.World, proof.Samples[0].World) || got.Hash != proof.Samples[0].Hash || !reflect.DeepEqual(got.View, proof.Samples[0].View) {
+			t.Fatal("queue-only loss changed pre-resume World/View")
 		}
 	} else {
 		activePauseCompare(t, activePauseSampleNow(t, f), proof.Samples[0])
