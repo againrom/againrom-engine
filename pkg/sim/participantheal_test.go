@@ -165,6 +165,34 @@ func TestTheGroupPassAndIdleHealingChooseTheSamePatient(t *testing.T) {
 	}
 }
 
+// TestAShortHealerHealsOnceHisManaIsBack: the Heal of the group pass asks on
+// past its third refusal, its healer keeps his Group's order, and he heals when
+// the mana is there (AI-1259).
+func TestAShortHealerHealsOnceHisManaIsBack(t *testing.T) {
+	t.Parallel()
+
+	w := healArmWorld(t, orderStandGround, SelfSlot, true, hurtUnit(4, SelfSlot, 9, 9, 20))
+	rule := hlHeal()
+	rule.ManaCost = 30
+	w.spells = []SpellRule{rule}
+	w.SetAutoHealing(SelfSlot, 20)
+	w.entities[0].Mana = 26
+	for range 100 {
+		Step(w, nil)
+	}
+	g := w.savedGroupFor(1)
+	if got, cast := healOrderedAt(w); !cast || got != 4 || g == nil || g.AI[0x20] != orderStandGround {
+		t.Fatalf("after 100 steps Heal is ordered %v at %d in Group %+v, want at 4 under Stand Ground", cast, got, g)
+	}
+	w.entities[0].Mana = 100
+	for range 100 {
+		Step(w, nil)
+	}
+	if m := w.entities[0].Mana; m > 80 {
+		t.Errorf("the healer still holds %d mana, want a Heal paid", m)
+	}
+}
+
 // AI-1259, AI-967.
 func TestAWalkingOrShortHealerKeepsTheHealOrder(t *testing.T) {
 	t.Parallel()

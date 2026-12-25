@@ -91,11 +91,9 @@ func (v *Viewer) missionHoverCursor() (string, bool) {
 		return "", false
 	}
 	// REPLACEMENT (1), THE MARQUEE (`AI-CURSOR-230`): a live marquee gives
-	// `default`. It is tested first here rather than last because every arm
-	// below it would be overwritten by it anyway, and a replacement that
-	// overwrites unconditionally and a gate that returns early are the same
-	// function.
-	if v.marqueeLive() {
+	// `default` over the ordinary pointer and over an armed mode's. A cast
+	// chosen in the book keeps its own pointer.
+	if v.marqueeLive() && !v.castFromBook() {
 		return "default", true
 	}
 	// REPLACEMENTS (2) AND (3), the map view's children 2 and 3.

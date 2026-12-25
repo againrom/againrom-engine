@@ -296,6 +296,14 @@ func clearPursuitVictim(m *[MoverLen]byte) {
 	clear(m[0x7c:0x80])
 }
 
+// putClosedSearch stores the count and the aim of a search that ended, with no
+// victim.
+func putClosedSearch(m *[MoverLen]byte, count, aim uint16) {
+	binary.LittleEndian.PutUint16(m[0x8a:], count)
+	binary.LittleEndian.PutUint16(m[0x8c:], aim)
+	clearPursuitVictim(m)
+}
+
 // moverClaim is the claim +0x80.
 func moverClaim(m *[MoverLen]byte) uint16 {
 	return binary.LittleEndian.Uint16(m[0x80:])

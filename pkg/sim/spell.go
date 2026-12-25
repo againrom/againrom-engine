@@ -1475,8 +1475,9 @@ type bookCast struct {
 	AtCell    bool
 	Retained  bool
 	Paid      bool
-	// Repeats marks a loaded order that casts at its cell again with no
-	// victim.
+	// Repeats marks an order that repeats by itself (order +0x60): a loaded
+	// one that casts at its cell again with no victim, and the Heal the group
+	// pass stores for a player's healer, which keeps his Group's order.
 	Repeats bool
 	// Flight is the actor's cast in flight once a draw has rewritten the
 	// order under it (HoldsFlight); the fields above are the order's.
@@ -1865,13 +1866,14 @@ func (w *World) RestoreOneShotPlayerCasts() int {
 	for _, cast := range w.bookCasts {
 		ci := indexOfEntity(w.entities, cast.Caster)
 		if !cast.Retained || ci < 0 || !w.walksToCast(w.entities[ci]) ||
-			cast.Phase == bookApproach && w.approachHeld(ci, cast) || cast.Phase == bookRefused {
+			cast.Phase == bookApproach && w.approachHeld(ci, cast) || cast.Phase == bookRefused ||
+			cast.Phase == bookPending && cast.Repeats {
 			out = append(out, cast)
 			continue
 		}
 		repaired++
 		if cast.Phase == bookCharging {
-			cast.Retained = false
+			cast.Retained, cast.Repeats = false, false
 			out = append(out, cast)
 			continue
 		}
@@ -2000,8 +2002,9 @@ func (w *World) stepBookCast(id EntityID, obs *castObs) (released bool) {
 		}
 		if c.Complete && c.Progress == 3 {
 			// The third refused pass clears the progress: a creature's order
-			// is installed again, a player's ends (MAGIC-340, MAGIC-541).
-			if byHand {
+			// is installed again, and so is the Heal the group pass stored; a
+			// player's own order ends (MAGIC-340, MAGIC-541, AI-1259).
+			if byHand && !w.healAsksOn(ci, *c) {
 				gone := *c
 				w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
 				// The player's order stood its caster in a Group of order 0;
@@ -2044,7 +2047,7 @@ func (w *World) stepBookCast(id EntityID, obs *castObs) (released bool) {
 		}
 		c.Phase, c.Remaining, c.Progress, c.Complete = bookCharging,
 			castWindupTicks(w.entities[ci]), 0, false
-		c.Retained = c.Retained && !byHand
+		c.Retained, c.Repeats = c.Retained && !byHand, c.Repeats && !byHand
 		c.installFlight()
 		rule, _ := w.bookSpell(w.entities[ci], uint32(c.Spell))
 		// A retained order re-entering faces its aim again, as each
@@ -2086,7 +2089,7 @@ func (w *World) stepBookCast(id EntityID, obs *castObs) (released bool) {
 			// (AI-350, MAGIC-239, R2-ENGINE-546).
 			switch {
 			case w.crossingDefersCast(ci):
-			case w.walkingCast(ci, *c) && w.walksToCast(w.entities[ci]):
+			case w.walkingCast(ci, *c) && w.walksToCast(w.entities[ci]) && !c.Repeats:
 				w.installApproachedCast(ci, i)
 			default:
 				w.startApproachedCast(ci, c)
@@ -2541,11 +2544,12 @@ func (w *World) idleHealArm(ci int) bool {
 		return false
 	}
 	heal, ok := w.unarmedHeal(ci)
-	if !ok {
-		return false
+	target, found := EntityID(0), false
+	if ok {
+		target, found = w.autoCastTarget(ci, heal)
 	}
-	target, found := w.autoCastTarget(ci, heal)
 	if !found {
+		w.dropWaitingHeal(ci)
 		return false
 	}
 	e := w.entities[ci]
@@ -2554,16 +2558,41 @@ func (w *World) idleHealArm(ci int) bool {
 			return true
 		}
 	}
+	w.dropWaitingHeal(ci)
 	cast := Cast(e.ID, target, SpellID(heal.ID))
 	// The cast replaces a walk.
 	walking := w.motionActive(e.ID) || e.HasTarget
 	if walking && w.walksToCast(e) && w.manualCastRefusal(cast) == "" {
-		return w.beginCastApproach(ci, cast)
+		return w.beginCastApproach(ci, cast, true)
 	}
 	if w.castOrder(ci, cast) {
 		return true
 	}
-	return w.manualCastApproach(cast) && w.beginCastApproach(ci, cast)
+	return w.manualCastApproach(cast) && w.beginCastApproach(ci, cast, true)
+}
+
+// dropWaitingHeal ends the group pass's Heal that waits for its mana: the pass
+// stored another order (AI-1259).
+func (w *World) dropWaitingHeal(ci int) {
+	if s := w.orderStateAt(ci); s.book == castWaiting && w.bookCasts[s.bookAt].Repeats && w.walksToCast(w.entities[ci]) {
+		w.bookCasts = append(w.bookCasts[:s.bookAt], w.bookCasts[s.bookAt+1:]...)
+	}
+}
+
+// healAsksOn reports that a refused order c is the group pass's Heal and its
+// reason still holds: the Group's order is one whose arm heals, and the
+// patient lives below full health.
+func (w *World) healAsksOn(ci int, c bookCast) bool {
+	g, ti := w.savedGroupFor(c.Caster), indexOfEntity(w.entities, c.Target)
+	if !c.Repeats || g == nil || ti < 0 {
+		return false
+	}
+	switch g.AI[0x20] {
+	case orderGuard, orderSwarm, orderStandGround, orderSwarm2:
+		t := &w.entities[ti]
+		return !t.OffMap && t.restorativeTargetable() && t.HP < t.MaxHP
+	}
+	return false
 }
 
 // autoCast is one unbidden attempt. It chooses a target and then reaches

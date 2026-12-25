@@ -401,7 +401,10 @@ func (w *World) startApproachedCast(i int, c *bookCast) {
 	_, kind, held := w.orderVictim(e)
 	retained := c.Retained && pursues && held && kind == AttackTargetUnit
 	w.standForCreatureCast(i)
-	if !pursues {
+	if c.Repeats && w.walksToCast(e) {
+		// The group pass's Heal is cast once and stands nobody (AI-1259).
+		c.Repeats = false
+	} else if !pursues {
 		w.standCaster(i, *c)
 	}
 	caster := w.entities[i]

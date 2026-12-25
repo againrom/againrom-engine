@@ -397,7 +397,16 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 			if e.PendingOrder.RowAdmitted {
 				order[8], order[9] = sim.CastOrderKind(c.AtCell), 2
 				mustSetRaw(r, "U54", binary.LittleEndian.AppendUint32(nil, stateCode))
-				savedObjectSetValue(r, "U5C", target)
+				if c.AtCell {
+					// The install stands the order down, sets its latch and
+					// leaves the actor's old target (AI-1261, R2-ENGINE-543).
+					mustSetRaw(r, "U50", binary.LittleEndian.AppendUint32(nil, 0xc))
+					order[8], order[0x15] = 0, 0
+					binary.LittleEndian.PutUint32(order[0x50:], 1)
+					binary.LittleEndian.PutUint32(order[0x60:], 0)
+				} else {
+					savedObjectSetValue(r, "U5C", target)
+				}
 				savedObjectSetValue(r, "U60", uint32(uint8(c.X)))
 				savedObjectSetValue(r, "U61", uint32(uint8(c.Y)))
 				savedObjectSetValue(r, "U64", 0)

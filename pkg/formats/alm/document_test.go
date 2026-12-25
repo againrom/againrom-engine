@@ -307,7 +307,6 @@ func TestDocumentRejectsSpecRejectionList(t *testing.T) {
 	}{
 		{"short stream", buildMap(sections())[:10]},
 		{"bad magic", buildFile(fileHeader(0xBAD0BAD0, 20, 999, 10, 990), wrapAll(sections()))},
-		{"file hdrLen not 20", buildFile(fileHeader(almMagic, 24, 999, 10, 990), wrapAll(sections()))},
 		{"recordCount below the minimum of 3", buildFile(fileHeader(almMagic, 20, 999, 2, 990), wrapAll(sections()))},
 		{"formatVersion 1000", buildFile(fileHeader(almMagic, 20, 999, 10, 1000), wrapAll(sections()))},
 		{"formatVersion above 1001", buildFile(fileHeader(almMagic, 20, 999, 10, 1002), wrapAll(sections()))},

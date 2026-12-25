@@ -290,6 +290,15 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A unit put in two number groups of a save answers to the later number alone, as in the original.
 - [ROM1] A side mission that stands twice in a save keeps both places. Winning it takes one away.
 - [BASE] A unit you send off goes round a companion who stands in its way and pushes for a cell that is taken. Before, a hero whose party had been sent to his own cell could stand still for good, for instance after a load, and never reach the sack you clicked.
+- [BASE] An order to a group is carried out by the rest also when its first member has just fallen. Before, all of them could ignore it.
+- [BASE] A scout who falls lets his group see from his place until his fall ends. Before, the group lost sight at once.
+- [BASE] The Guard order now ends a march: the units stand where they are. Before, they walked on to the old place.
+- [BASE] A guard on his way back reaches the middle of his post before he rests or heals. A save made while he fights far from the post keeps the way back.
+- [BASE] On an attack move, a soldier who sees only a flying enemy he cannot strike now stops, and goes on when it is gone. Before, he walked on under it.
+- [ROM1] A mage short of mana for his automatic Heal keeps his order and heals once the mana is back. Before, he gave up after three tries and lost his standing order.
+- [ROM1] With a spell chosen in the open book, Alt over a building your hero can enter shows the town pointer, and a click sends him in. Before, he only walked up to it.
+- [BASE] While you draw a selection box, the attack pointer gives way to the ordinary arrow, and a spell chosen in the book keeps its own pointer. Before, it was the other way round.
+- [BASE] A save made during a retreat, a pursuit, a walk ordered during a cast or an escort holds the orders as the original writes them.
 
 ### For map makers and modders
 
@@ -397,6 +406,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] In the map editor a deleted building now leaves the enchantment a thing uses, and a deleted unit leaves a trap that also names it, as in the original editor. Before, both went with it. A casting record of the building without a cell now goes too.
 - [ROM1] In `npc.reg`, a speaker with `Start` among his flags takes the face of his sex and trade even when he has a `Face` of his own, and `PortraitY1` alone decides whether his portrait has its own window. Both are as in the original.
 - [ROM1] A line of `update.lst` longer than 255 bytes is read in pieces of 255, as in the original.
+- [BASE] A map file whose header names another header length than 20 opens, as in the original. Before, it was refused.
 
 ### For developers
 

@@ -44,8 +44,9 @@ func (w *World) armDefend(i int) {
 	if e := w.entities[i]; e.HasTarget && !e.HasAttackTarget && e.EscortOrder == escortOrderNone {
 		return
 	}
-	// The compare takes the stored byte, zero included; its fallback serves the
-	// step away (AI-FOLLOWGAP-114, R2-ENGINE-1184).
+	// The compare takes the stored byte, zero included; the fallback for zero
+	// is the approach's stop distance alone (AI-911, AI-FOLLOWGAP-114,
+	// R2-ENGINE-1184).
 	if dist > int64(w.entities[i].EscortRange) {
 		w.escortClose(i, ti)
 		return
@@ -334,7 +335,7 @@ func (w *World) escortStepAway(i, ti int, stop int64) {
 
 // escortStepPoint is the point a defender or a follower steps away to: its own
 // exact point moved by its range away from its charge (AI-FOLLOWGAP-114,
-// AI-FOLLOWGAP-115, AI-911, R2-ENGINE-1184, R2-ENGINE-1929, R2-ENGINE-4153).
+// AI-FOLLOWRANGE-115, AI-911, R2-ENGINE-1184, R2-ENGINE-1929, R2-ENGINE-4153).
 func (w *World) escortStepPoint(e, t Entity, stop int64) (int64, int64) {
 	x, y := w.moverFinePoint(e)
 	dx, dy := x-int64(t.X)*subCell, y-int64(t.Y)*subCell

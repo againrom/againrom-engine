@@ -102,10 +102,20 @@ func (v *Viewer) castArmCursor(x, y int) (string, bool) {
 	return "", false
 }
 
+// castFromBook reports a cast chosen in the open book, with no order mode
+// raised for it.
+func (v *Viewer) castFromBook() bool {
+	if v.itemCast != nil {
+		return v.itemCast.fromBook
+	}
+	return v.spellNeedsBook && v.spellModeLive()
+}
+
 // castKeyCursor is the pointer a held key gives in place of a cast chosen in
 // the book: Alt moves, Ctrl attacks a unit and swarms anywhere else, Shift
-// selects on the ground (AI-CURSOR-052, R2-ENGINE-5823). A cast from the pack
-// reads no key.
+// selects on the ground (AI-CURSOR-052, R2-ENGINE-5823). In the first game Alt
+// over a building the one hero can enter is town (AI-CURSOR-209). A cast from
+// the pack reads no key.
 func (v *Viewer) castKeyCursor(x, y int) (string, bool) {
 	if v.itemCast != nil && !v.itemCast.fromBook || !v.altLatch && !v.ctrlLatch && !v.shiftLatch {
 		return "", false
@@ -113,6 +123,9 @@ func (v *Viewer) castKeyCursor(x, y int) (string, bool) {
 	mask, _, _ := v.hoverMask(x, y)
 	switch {
 	case v.altLatch:
+		if !v.missionScreen.Pointer.AltFirst && v.castFromBook() && townGate(presentSelected(v.sel, v.entities), mask) {
+			return "town", true
+		}
 		return "move", true
 	case v.ctrlLatch && mask&(hoverMaskUnit|hoverMaskAirUnit) != 0:
 		return "attack", true

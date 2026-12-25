@@ -453,9 +453,11 @@ func TestRejectBadHeader(t *testing.T) {
 		hdr := fileHeader(0xDEADBEEF, 20, 999, 10, 990)
 		openReject(t, buildFile(hdr, blobs))
 	})
-	t.Run("hdrLen != 20", func(t *testing.T) {
+	t.Run("a length word the game does not read", func(t *testing.T) {
 		hdr := fileHeader(almMagic, 24, 999, 10, 990)
-		openReject(t, buildFile(hdr, blobs))
+		if m := openOK(t, buildFile(hdr, blobs)); m.HdrLen != 24 {
+			t.Errorf("HdrLen = %d, want the file's 24", m.HdrLen)
+		}
 	})
 	t.Run("recordCount below the loader's minimum of 3", func(t *testing.T) {
 		p := baseSections(2, 2, 0, 0, 0)

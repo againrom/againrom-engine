@@ -47,9 +47,10 @@ func (w *World) ImportOriginalBookCasts(casts []OriginalBookCast) int {
 			continue
 		}
 		// A computer's cast at a cell has no victim to go on for: its order
-		// alone says whether it repeats (SAV-1786, R2-ENGINE-1105).
+		// alone says whether it repeats (SAV-1786, R2-ENGINE-1105). A player's
+		// Heal order repeats when the group pass stored it (AI-1259).
 		c := bookCast{Caster: e.ID, Spell: p.Spell, X: p.X, Y: p.Y, AtCell: p.AtCell, Retained: p.Retained,
-			Repeats: p.Retained && p.AtCell && w.computerControlledUnit(e),
+			Repeats: p.Retained && (p.AtCell && w.computerControlledUnit(e) || !p.AtCell && p.Spell == w.healSpell() && w.healArmRules(e)),
 			Phase:   bookCharging, Remaining: p.Countdown, Paid: true}
 		if !p.AtCell {
 			t := indexOfEntity(w.entities, p.Target)

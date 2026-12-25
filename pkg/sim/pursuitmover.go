@@ -114,6 +114,15 @@ func shareSearchClaim(w *World, i int) {
 	w.setWalkClaim(e.ID, c)
 }
 
+// closeMoverSearch keeps in actor i's loaded mover the count and the aim of the
+// search that ended on its route end, and no victim.
+func closeMoverSearch(w *World, i int) {
+	e := &w.entities[i]
+	if m := w.motionFor(e.ID); m != nil {
+		putClosedSearch(&m.Mover, e.Pursuit.Count, packedCell(e.Pursuit.AimX, e.Pursuit.AimY))
+	}
+}
+
 // ImportOriginalPursuits adopts, for each actor in victims, the search its
 // loaded mover holds for the victim the identity map gave that mover's key.
 // The caller maps only a nonzero key the map holds, for an actor at stage

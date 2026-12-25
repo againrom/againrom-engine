@@ -33,6 +33,12 @@ func (w *World) refuseCastApproach(i int) bool {
 	if !s.approaching() || !w.walkingCast(i, w.bookCasts[s.bookAt]) {
 		return false
 	}
+	if w.bookCasts[s.bookAt].Repeats && w.walksToCast(w.entities[i]) {
+		// The group pass's Heal keeps its Group, whose next pass asks again.
+		w.dropCastApproach(i)
+		w.answerRefusedRoute(i, refusedWalk)
+		return true
+	}
 	w.bookCasts[s.bookAt].Phase = bookRefused
 	if g := w.savedGroupFor(w.entities[i].ID); g == nil || g.AI[0x20] != orderNone {
 		// The approach walked in a Move Group; the original's caster stands in

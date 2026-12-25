@@ -410,7 +410,7 @@ func TestACrowdedEscortStepsAwayAlongTheLine(t *testing.T) {
 
 	// Both step the range from their own exact point, half a cell past their
 	// cell's corner, away from the corner of the subject's cell
-	// (AI-FOLLOWGAP-114, AI-FOLLOWGAP-115).
+	// (AI-FOLLOWGAP-114, AI-FOLLOWRANGE-115).
 	const span = 3
 	for _, tc := range []struct {
 		dx, dy int32

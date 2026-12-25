@@ -435,8 +435,7 @@ func TileIndex(cell uint16) uint16 { return cell & TileIndexMask }
 func Impassable(cell uint16) bool { return cell&TileImpassable != 0 }
 
 // Open reads a ROM1 .alm map from an in-memory byte stream. It validates the
-// 20-byte file header (magic, hdrLen==20, recordCount>=3, formatVersion<=1001
-// and not the 1000 header-skipping dialect), walks that many length-prefixed
+// 20-byte file header (magic, recordCount>=3, formatVersion<=1001 and not the 1000 header-skipping dialect), walks that many length-prefixed
 // records from 0x14, then decodes the type-0 metadata, the three W x H grids and
 // whichever content records the file carried. Each record is typed from its own
 // 20-byte header, so an empty (payloadSize 0) record is typed directly.
@@ -617,8 +616,7 @@ type recordFrame struct {
 // interpreting any of them.
 //
 // What it rejects, and nothing else: a stream shorter than the file header, a
-// bad magic, a file hdrLen that is not fileHdrLen, a recordCount below
-// minRecordCount (3), the unimplemented header-skipping formatVersion and any
+// bad magic, a recordCount below minRecordCount (3), the unimplemented header-skipping formatVersion and any
 // version past maxFormatVersion, a record header that does not fit before EOF,
 // a record tag or hdrLen that is not the constant, a payload that overruns EOF,
 // and then the three records the open path needs — type-1 and type-2, whose
@@ -628,6 +626,8 @@ type recordFrame struct {
 // What it deliberately does NOT reject, each backed by the loader's own
 // behaviour rather than by leniency:
 //
+//   - a file hdrLen other than 20. No game reads it, and the records start at
+//     20 whatever it says (ALM-META-024, R2-ASSET-020); HdrLen keeps the word.
 //   - a repeated typeId. It overwrites, because the loader's switch case simply
 //     runs again over the same pointer field (ALM-REQ-055).
 //   - a typeId outside the jump table (>= typeIDCount). It selects no case and
@@ -646,9 +646,6 @@ func walkRecordsIn(data []byte, d dialect) (recordFrame, error) {
 		return f, fmt.Errorf("alm: bad magic %#08x", magic)
 	}
 	fh.hdrLen = binary.LittleEndian.Uint32(data[FileHeaderLength : FileHeaderLength+4])
-	if fh.hdrLen != fileHdrLen {
-		return f, fmt.Errorf("alm: file header length %d, want %d", fh.hdrLen, fileHdrLen)
-	}
 	fh.dataSize = binary.LittleEndian.Uint32(data[FileDataSize : FileDataSize+4])
 	fh.recordCount = binary.LittleEndian.Uint32(data[FileRecordCount : FileRecordCount+4])
 	if fh.recordCount < minRecordCount {

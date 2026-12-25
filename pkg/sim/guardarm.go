@@ -6,18 +6,11 @@ import "sort"
 // nothing above it is deciding for it, and what a patroller runs before it
 // takes another step.
 //
-// THE SIGHT TEST BETWEEN THE ANCHOR AND THE BLOCK IS NOT WRITTEN HERE.
-// `AI-BREAK-041` reads `L00267`…`L00331` — `Chebyshev(me, post) >=
-// actor+0xa5` writes `ord+0x08 = 1`, `ord+0x0a = post` — and grades it
-// "behaviourally dead" in the law itself: every branch after it overwrites
-// both fields it writes, and its one surviving corner is an engage that
-// refuses while its acquire fallback writes nothing. That corner does not
-// exist below. orderAttack refusing one candidate leaves the scan running,
-// and a scan that engages nothing falls into the walk-home and the standing
-// acquisition exactly as an empty block does, so every path through this arm
-// writes the actor's order from scratch. The test is omitted rather than
-// transcribed dead, which is the shape savedGuard (savedgroupsai.go) already
-// carries for the same routine on the original-runtime side.
+// THE SIGHT TEST BETWEEN THE ANCHOR AND THE BLOCK moves nobody
+// (`AI-BREAK-041`): an actor as far from his post as he sees stores the walk
+// to it, and every branch after it stores another pending order. An engage
+// stores no destination (`AI-651`), so the post stays in the order and in a
+// SAV beside the attack; guardDecide writes that word.
 //
 // WHAT THE ARM DOES NOT DECIDE is who reaches it: the dispatch carries that
 // gate; see actorLayerDecides.
@@ -132,6 +125,9 @@ const (
 func (w *World) guardDecide(i int) guardVerdict {
 	e := &w.entities[i]
 	post := cell{x: e.PostX, y: e.PostY}
+	if o := w.savedOrder(e.ID); o != nil && cellOf(e).chebyshevTo(post) >= int64(e.ScanRange) {
+		o.setDestination(packedCell(post.x, post.y))
+	}
 	if w.postRefused(i, post) {
 		return guardAcquire
 	}

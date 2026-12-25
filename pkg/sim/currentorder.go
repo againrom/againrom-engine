@@ -25,6 +25,9 @@ func ProjectActorOrderTargets(e Entity, o SavedActorOrder, attack, escort uint32
 		if o.Raw[8] == 4 {
 			binary.LittleEndian.PutUint32(o.Raw[0x18:], escort)
 			o.Raw[0x14] = e.EscortRange
+			if o.Raw[0x14] == 0 {
+				o.Raw[0x14] = e.ScanRange // AI-911
+			}
 		}
 	}
 	return o

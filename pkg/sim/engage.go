@@ -348,11 +348,30 @@ func (w *World) groupLivingMembers(owner, group uint32) []int {
 // (`DIV-442`).
 func (w *World) candidates(g aiGroup) []int { return w.groupCandidates(g, true) }
 
+// groupWatch is members with the fallen members of their Group on the map: a
+// fallen one gives his sight until his teardown takes him off the Group's list
+// (AI-GROUPSEE-068, AI-1258).
+func (w *World) groupWatch(members []int) []int {
+	g := w.savedGroupFor(w.entities[members[0]].ID)
+	if g == nil {
+		return members
+	}
+	watch := members[:len(members):len(members)]
+	for _, m := range g.Members {
+		i := indexOfEntity(w.entities, m.Entity)
+		if !m.Bound || i < 0 || w.entities[i].Alive() || w.entities[i].OffMap || !untornActor(&w.entities[i]) {
+			continue
+		}
+		watch = append(watch, i)
+	}
+	return watch
+}
+
 // groupCandidates is candidates; consume false reads the attack notices
 // without ageing them, for a test that decides nothing.
 func (w *World) groupCandidates(g aiGroup, consume bool) []int {
 	decider := w.entities[g.members[0]]
-	stamp := w.membersSight(g.members, consume)
+	stamp := w.membersSight(w.groupWatch(g.members), consume)
 	// AN OFF-MAP UNIT IS NOT A CANDIDATE. The builder's walk is this package's
 	// spelling of the law's own head-to-tail walk of the global on-map actor
 	// list, and the removal arm's whole effect on acquisition is that the

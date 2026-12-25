@@ -132,7 +132,7 @@ func (w *World) beginManualCast(i int, c Command, installed bool) bool {
 		r.aim.installed = true
 		refusal = w.castRefusal(r, false)
 		if isManaRefusal(refusal) && w.walksToCast(w.entities[i]) {
-			return w.beginCastApproach(i, c)
+			return w.beginCastApproach(i, c, false)
 		}
 	}
 	if refusal != "" {
@@ -145,7 +145,7 @@ func (w *World) beginManualCast(i int, c Command, installed bool) bool {
 		if w.castStrikeWaits(r, "") {
 			return w.castAfterStrike(i, c)
 		}
-		return w.beginCastApproach(i, c)
+		return w.beginCastApproach(i, c, false)
 	}
 	if w.manualCastContinues(c) {
 		if w.entities[i].PendingOrder.IsCastRow() {
@@ -277,8 +277,9 @@ func (w *World) ownerSees(owner uint32, id EntityID) bool {
 }
 
 // beginCastApproach replaces the caster's order with a walk into reach and
-// arms the cast; stepBookCast starts it when the target is in reach.
-func (w *World) beginCastApproach(i int, c Command) bool {
+// arms the cast; stepBookCast starts it when the target is in reach. repeats
+// marks the Heal of the group pass, whose caster keeps his Group (AI-1259).
+func (w *World) beginCastApproach(i int, c Command, repeats bool) bool {
 	if !w.cancelScroll(i) || w.castStrikeWaits(manualRequestOf(i, c), "") || w.stoneCursed(i) {
 		return false
 	}
@@ -295,6 +296,7 @@ func (w *World) beginCastApproach(i int, c Command) bool {
 		t := w.entities[indexOfEntity(w.entities, EntityID(uint32(c.X)))]
 		rec = bookCast{Caster: e.ID, Target: t.ID, Spell: uint16(c.Y), X: t.X, Y: t.Y, Retained: true}
 	}
+	rec.Repeats = repeats
 	if isManaRefusal(w.approachRefusal(i, rec)) {
 		w.waitForMana(i, &rec)
 	} else if !w.armCastApproach(i, &rec, rec.Target, false) {
@@ -310,9 +312,14 @@ func (w *World) beginCastApproach(i int, c Command) bool {
 }
 
 // waitForMana stands a player's caster in reach of its aim and lets the cast
-// ask for its mana again on three passes (MAGIC-340, MAGIC-541).
+// ask for its mana again on three passes (MAGIC-340, MAGIC-541). The group
+// pass's Heal leaves the caster its Group and asks on (AI-1259).
 func (w *World) waitForMana(i int, c *bookCast) {
-	w.standCaster(i, *c)
+	if c.Repeats {
+		w.clearOrder(i)
+	} else {
+		w.standCaster(i, *c)
+	}
 	w.holdForMana(i, c)
 }
 

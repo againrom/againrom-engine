@@ -61,7 +61,7 @@ var (
 		stop:  func(w *World, i int) uint8 { return uint8(w.entities[i].Reach) },
 		words: []int{0x38, 0x50, 0x60},
 	}
-	// scriptDwell is a script's Guard, and the second game's area defence:
+	// scriptDwell is Guard, a script's and a player's, and the second game's area defence:
 	// order 0xb, the range byte, the words at +0x50 and +0x60 (AI-831,
 	// R2-ENGINE-2191).
 	scriptDwell = memberHold{
@@ -71,7 +71,19 @@ var (
 	}
 )
 
-// standScriptedMembers is a script setter's stand for one group's members: it
+// latchGuardPost makes a guard's post the cell he stands on, or between two
+// cells the one his step enters (AI-831, R2-ENGINE-2191).
+func (w *World) latchGuardPost(i int) {
+	w.latchPost(i)
+	e := &w.entities[i]
+	e.PostX, e.PostY = e.StepCell()
+	if x, y, ok := w.LoadedStepEnd(e.ID); ok {
+		e.PostX, e.PostY = int32(x), int32(y)
+	}
+	w.syncSavedPost(i)
+}
+
+// standScriptedMembers is a setter's stand for one group's members: it
 // stands each where it is, ending a walk or pursuit and a patrol or escort, and
 // keeps a loaded cycle as Hold does (AI-370, DIV-1582).
 func (w *World) standScriptedMembers(members []int, hold memberHold) {
@@ -85,6 +97,9 @@ func (w *World) standScriptedMembers(members []int, hold memberHold) {
 		e.ActorState = hold.state
 		w.syncSavedHold(mi, hold)
 		w.ensureSavedOrder(mi).State = uint32(e.ActorState)
+		if hold.state == actorStateGuard {
+			w.latchGuardPost(mi)
+		}
 	}
 }
 

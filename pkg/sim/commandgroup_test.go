@@ -110,6 +110,24 @@ func TestACommandedActorLeavesItsPlacedGroup(t *testing.T) {
 	}
 }
 
+// TestAGroupMoveReachesTheRestWhileItsFirstMemberFalls: a first listed unit
+// below -10 whose fall still runs is in the list, so the order goes on to the
+// living one (AI-1019, R2-ENGINE-2314).
+func TestAGroupMoveReachesTheRestWhileItsFirstMemberFalls(t *testing.T) {
+	t.Parallel()
+
+	w := engWorld(t, Relations{}, engFighter(1, SelfSlot, 5, 5), engFighter(2, SelfSlot, 6, 5))
+	fallen := &w.entities[indexOfEntity(w.entities, 1)]
+	fallen.HP, fallen.Decay, fallen.Dwell = -12, DecayFallen, 200
+	Step(w, []Command{
+		GroupMoveTo(1, CellPoint{X: 20, Y: 20}, 7),
+		GroupMoveTo(2, CellPoint{X: 20, Y: 20}, 7),
+	})
+	if g := w.savedGroupFor(2); g == nil || g.AI[0x20] != orderMove || g.AI[10] != 20 || g.AI[11] != 20 {
+		t.Errorf("the living member's Group is %+v, want the move to (20,20)", g)
+	}
+}
+
 // -------------------------------------------------------------------- AC-4
 
 // TestAGroupMoveBuildsOneCommandGroup: two

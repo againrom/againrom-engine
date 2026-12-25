@@ -179,10 +179,16 @@ func CastOrderKind(atCell bool) uint8 {
 }
 
 // PendingCastKind is the pending kind actor id's order holds for its book
-// cast; a SAVE writes it at order +8.
+// cast; a SAVE writes it at order +8. A walk ordered while the cast runs has
+// stored its own kind 1 there (AI-1512).
 func (w *World) PendingCastKind(id EntityID) uint8 {
 	if i := indexOfEntity(w.entities, id); i >= 0 {
-		return w.orderStateAt(i).castKind()
+		s, e := w.orderStateAt(i), &w.entities[i]
+		runs := s.charging() || s.book == castRecovering
+		if runs && e.HasTarget && !e.HasAttackTarget && !e.HasEscortTarget {
+			return 1
+		}
+		return s.castKind()
 	}
 	return 0
 }

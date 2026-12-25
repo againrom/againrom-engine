@@ -189,6 +189,10 @@ func (w *World) commandStance(members []int, order int32) {
 		w.latchPost(mi)
 	}
 	switch order {
+	case OrderGuard:
+		// The player's Guard and the script's are one setter: a walk ends
+		// with the step under way (AI-831, R2-ENGINE-2191).
+		w.standScriptedMembers(members, scriptDwell)
 	case OrderStandGround:
 		w.commandStandGround(members)
 	case OrderSupport:

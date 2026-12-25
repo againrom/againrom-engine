@@ -220,6 +220,7 @@ type moverBody struct {
 	storePursuit      func(e Entity, walk pursuitWalk, m *[MoverLen]byte, key func(EntityID) uint32, known func(uint32) bool)
 	adoptPursuits     func(w *World, victims map[EntityID]EntityID)
 	shareSearch       func(w *World, i int)
+	closeSearch       func(w *World, i int)
 	supplementPursuit func(p PursuitSearch) *PursuitSearch
 }
 
@@ -271,6 +272,7 @@ var moverBodies = [...]moverBody{
 		storePursuit:      storeMoverPursuit,
 		adoptPursuits:     adoptMoverPursuits,
 		shareSearch:       shareSearchClaim,
+		closeSearch:       closeMoverSearch,
 		supplementPursuit: func(PursuitSearch) *PursuitSearch { return nil },
 	},
 	moversNative: {
@@ -294,6 +296,7 @@ var moverBodies = [...]moverBody{
 		},
 		adoptPursuits:     func(*World, map[EntityID]EntityID) {},
 		shareSearch:       func(*World, int) {},
+		closeSearch:       func(*World, int) {},
 		supplementPursuit: func(p PursuitSearch) *PursuitSearch { return &p },
 		keepMotion: func(kept *savedActorMotionState, noRows bool) *savedActorMotionState {
 			if noRows {

@@ -619,9 +619,7 @@ func (w *World) savedActorDispatch(i int) {
 				if progress == 0 {
 					progress = w.executorProgress(i)
 				}
-				complete := e.AttackPhase == AttackBoundaryOne ||
-					e.HeldOrder.Kind == HeldOrderResidue && e.HeldOrder.Complete != 0
-				e.Retreat = RetreatContinuation{Known: true, Progress: progress, Counter: o.Raw[0x15], Complete: complete}
+				e.Retreat = w.retreatContinuationOf(i, progress, o.Raw[0x15])
 			}
 		}
 		w.armRetreat(i)

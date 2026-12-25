@@ -82,8 +82,12 @@ func (w *World) pursue(s *routeScratch, i int, entry pursuitEntry, heldFirstCall
 	w.walkTo(s, i, p.EndX, p.EndY)
 	if e.X == p.EndX && e.Y == p.EndY && p.AimX == victim.x && p.AimY == victim.y {
 		// The pass after this one sees a changed victim, which resets every
-		// field here, so the counted pass is not kept.
+		// field here; a SAVE before it holds the counted pass and the search's
+		// count and aim without the victim (AI-415, AI-885, AI-1251).
+		passes := p.Passes + 1
+		moverBodies[w.game.movers].closeSearch(w, i)
 		*p = PursuitSearch{}
+		e.Walk.Searches = passes
 		return
 	}
 

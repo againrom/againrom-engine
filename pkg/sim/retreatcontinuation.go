@@ -11,6 +11,32 @@ func (w *World) executorProgress(i int) uint8 {
 	return uint8(w.admission(i).arm)
 }
 
+// retreatContinuationOf is the action a Retreat order finds unit i in: its
+// progress, the passes since its install and whether it has ended
+// (AI-RETREAT-272, AI-364).
+func (w *World) retreatContinuationOf(i int, progress, passes uint8) RetreatContinuation {
+	e := &w.entities[i]
+	complete := e.AttackPhase == AttackBoundaryOne ||
+		e.HeldOrder.Kind == HeldOrderResidue && e.HeldOrder.Complete != 0
+	return RetreatContinuation{Known: true, Progress: progress, Counter: passes, Complete: complete}
+}
+
+// orderPasses is the count of passes since unit i's strike or cast was
+// installed, the byte +0x15 of its order (AI-1512).
+func (w *World) orderPasses(i int, progress uint8) uint8 {
+	switch progress {
+	case 1:
+		if o := w.savedOrder(w.entities[i].ID); o != nil {
+			return o.Raw[0x15]
+		}
+	case 2:
+		if s := w.orderStateAt(i); s.booked() {
+			return w.bookCasts[s.bookAt].Progress
+		}
+	}
+	return 0
+}
+
 func (w *World) ensureRetreatContinuation(i int) {
 	e := &w.entities[i]
 	if !e.Retreat.Known {

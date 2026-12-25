@@ -27,10 +27,11 @@ func ListsUnits(kind uint8) bool {
 // listedUnit is the entity index a player's order resolves command c to, or
 // -1: no such unit, one in the dead state, or one the ordering player does not
 // own (AI-1019, R2-ENGINE-2314). A command that names no player is any
-// owner's. Retreat lists a living unit on the map alone (DIV-574).
+// owner's. A fallen unit is in the dead state from its teardown on, not
+// before. Retreat lists a living unit on the map alone (DIV-574).
 func (w *World) listedUnit(c Command) int {
 	i := indexOfEntity(w.entities, c.Entity)
-	if i < 0 || !w.entities[i].OrdinaryTargetable() || c.Player != 0 && w.entities[i].Owner != c.Player {
+	if i < 0 || !untornActor(&w.entities[i]) || c.Player != 0 && w.entities[i].Owner != c.Player {
 		return -1
 	}
 	e := &w.entities[i]

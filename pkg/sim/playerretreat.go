@@ -15,7 +15,8 @@ func (w *World) commandRetreat(members []int) {
 		w.clearEscort(i)
 		e.PendingOrder = PendingOrder{}
 		e.ActorState = actorStateRetreat
-		e.Retreat = RetreatContinuation{Known: true, Progress: w.executorProgress(i)}
+		progress := w.executorProgress(i)
+		e.Retreat = w.retreatContinuationOf(i, progress, w.orderPasses(i, progress))
 		e.clearGroupSpeed()
 		// The already committed crossing and loaded attack/cast survive. Only
 		// the old pending destination is cancelled (AI-RETREAT-271/272).

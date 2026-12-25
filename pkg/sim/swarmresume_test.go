@@ -106,6 +106,37 @@ func TestSwarm2GroupThatReachedItsCellStaysOnIt(t *testing.T) {
 	}
 }
 
+// TestSwarm2StandsWhileOnlyAFlierIsInSight: a man of reach 1 on an attack move
+// stops while the one foe in sight is a flier he cannot strike, and walks on to
+// his cell once it is gone (AI-SWARM2GATE-107, AI-1113).
+func TestSwarm2StandsWhileOnlyAFlierIsInSight(t *testing.T) {
+	t.Parallel()
+
+	rel := engRel(t, [3]uint32{1, 3, 1})
+	flier := engFighter(2, 3, 14, 10)
+	flier.Domain = DomainAir
+	man := swarmFighter(1, SelfSlot, 5, 10)
+	man.Reach = 1
+	w := engWorld(t, rel, man, flier)
+	to := cell{x: 30, y: 10}
+	Step(w, []Command{GroupSwarmTo(1, CellPoint{X: to.x, Y: to.y}, 1)})
+	for n := 0; n < 600; n++ {
+		Step(w, nil)
+	}
+	if e := entityAt(t, w, 1); e.HasTarget || e.HasAttackTarget || e.X >= 14 {
+		t.Fatalf("with a flier in sight he is at (%d,%d), HasTarget=%v, HasAttackTarget=%v; want him standing before it",
+			e.X, e.Y, e.HasTarget, e.HasAttackTarget)
+	}
+	w.entities[indexOfEntity(w.entities, 2)].OffMap = true
+	for n := 0; n < 600; n++ {
+		Step(w, nil)
+	}
+	e := entityAt(t, w, 1)
+	if d := cellOf(&e).chebyshevTo(to); d > formationSpread {
+		t.Errorf("with the flier gone he is at (%d,%d), %d cells from his cell", e.X, e.Y, d)
+	}
+}
+
 // TestHoldPressedMidFightEndsTheAttackMoveResume: a member of an attack-move
 // group that is told to hold its ground while it fights belongs to the new
 // Stand Ground group, whose arm never walks (AI-STAND-076), so once the fight
