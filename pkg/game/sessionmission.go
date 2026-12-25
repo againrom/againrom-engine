@@ -261,15 +261,9 @@ func restoreRegistryDead(c carrierTown) error {
 	return nil
 }
 
-// maxRegistryDead bounds the registry dead a save may hold.
-const maxRegistryDead = 1024
-
-// markedDead is the registry dead a mod mark holds: at most maxRegistryDead
-// keys, each non-empty, strictly ascending.
+// markedDead is the registry dead a mod mark holds: each key non-empty,
+// strictly ascending. Their count is the writer's own.
 func markedDead(keys []string) ([]string, error) {
-	if len(keys) > maxRegistryDead {
-		return nil, fmt.Errorf("the mod mark holds %d registry dead, more than %d", len(keys), maxRegistryDead)
-	}
 	for i, k := range keys {
 		if k == "" || i > 0 && keys[i-1] >= k {
 			return nil, fmt.Errorf("the mod mark's registry dead %q is empty or out of order", k)

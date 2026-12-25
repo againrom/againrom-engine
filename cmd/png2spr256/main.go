@@ -148,17 +148,33 @@ func colorKey(r, g, b uint8) uint32 {
 	return uint32(r)<<16 | uint32(g)<<8 | uint32(b)
 }
 
-// opaquePixel reads one frame pixel, rejecting partial alpha by frame and x,y.
+// wholePixel is the colour of c in 8 bits a channel and whether it is opaque.
+// It refuses partial alpha and an opaque colour of 16 bits a channel that no
+// colour of 8 bits equals.
+func wholePixel(c color.Color) (color.NRGBA, bool, error) {
+	n := nrgba(c)
+	r, g, b, a := c.RGBA()
+	switch {
+	case a == 0:
+		return n, false, nil
+	case a != 0xffff && a%0x101 == 0:
+		return n, false, fmt.Errorf("alpha %d is neither transparent (0) nor opaque (255)", n.A)
+	case a != 0xffff:
+		return n, false, fmt.Errorf("16-bit alpha %d is neither transparent (0) nor opaque (65535)", a)
+	case r%0x101 != 0 || g%0x101 != 0 || b%0x101 != 0:
+		return n, false, fmt.Errorf("16-bit colour (%d,%d,%d) has no equal of 8 bits a channel; save the picture with 8 bits a channel", r, g, b)
+	}
+	return n, true, nil
+}
+
+// opaquePixel reads one frame pixel, naming a refused one by frame and x,y.
 func opaquePixel(img image.Image, frame, x, y int) (color.NRGBA, bool, error) {
 	b := img.Bounds()
-	c := nrgba(img.At(b.Min.X+x, b.Min.Y+y))
-	if c.A == 0 {
-		return c, false, nil
+	c, opaque, err := wholePixel(img.At(b.Min.X+x, b.Min.Y+y))
+	if err != nil {
+		return c, false, fmt.Errorf("frame %d pixel (%d,%d): %w", frame, x, y, err)
 	}
-	if c.A != 0xff {
-		return c, false, fmt.Errorf("frame %d pixel (%d,%d): alpha %d is neither transparent (0) nor opaque (255)", frame, x, y, c.A)
-	}
-	return c, true, nil
+	return c, opaque, nil
 }
 
 func frameSize(img image.Image) (int, int) {
@@ -355,8 +371,11 @@ func paletteFromPNG(img image.Image) ([]spr256.Color, error) {
 	b := img.Bounds()
 	for y := b.Min.Y; y < b.Max.Y; y++ {
 		for x := b.Min.X; x < b.Max.X; x++ {
-			c := nrgba(img.At(x, y))
-			if c.A == 0 {
+			c, opaque, err := wholePixel(img.At(x, y))
+			if err != nil {
+				return nil, fmt.Errorf("pixel (%d,%d): %w", x-b.Min.X, y-b.Min.Y, err)
+			}
+			if !opaque {
 				continue
 			}
 			key := rgbKey(c)

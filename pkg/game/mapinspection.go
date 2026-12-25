@@ -53,6 +53,7 @@ type MapInspector struct {
 	rules          []mapRule     // the map report's rule table; nil is mapRules
 	recordOptions  map[string][]ui.InspectionChoice
 	recordPictures map[string]map[int64]*image.RGBA
+	itemSprites    *itemSpriteIndex
 	decoded        map[installString]string // the texts fontUTF8 decoded
 	unitNames      *TextTable               // the install's names of its unit classes (gameUnitName)
 	itemGroups     []ui.InspectionChoiceGroup

@@ -213,7 +213,7 @@ func (p *worldMapPage) worldMapNow() *worldMapState {
 func (p *worldMapPage) entry(l partyPlace) worldMapEntry {
 	e := worldMapEntry{place: l, point: "catalog"}
 	if l.kind == placeTown {
-		e.town, _ = TownCatalog(p.host.in.profile()).Town(l.id)
+		e.town, _ = p.host.in.townEntry(l.id)
 	}
 	return e
 }
@@ -265,7 +265,7 @@ func (p *worldMapPage) openWorldMap(from worldMapEntry, records []worldMapEntry)
 	} else {
 		a = t.art.worldMap()
 	}
-	builder := worldMapEntryBuilder{assets: a, in: t.in}
+	builder := worldMapEntryBuilder{assets: a, in: t.in, party: t.partyTown()}
 	s := builder.open(from, records)
 	name := row.Mode
 	if row.RouteMode != "" && t.state().mapOpen.route {

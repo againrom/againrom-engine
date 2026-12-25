@@ -1235,11 +1235,23 @@ type worldMapEntry struct {
 // worldMapEntryBuilder resolves every map record, including the party's home.
 // open is the only producer of the open state's record list. rows, when
 // set, are the mission rows a row's point is read from in place of the
-// active mods' (the mod window's draft).
+// active mods' (the mod window's draft). party is the party's town, beside
+// which an offered mission without a point stands; the zero entry is the
+// starting town.
 type worldMapEntryBuilder struct {
 	assets *worldMapAssets
 	in     *InstallResources
 	rows   *mod.MissionData
+	party  town.Entry
+}
+
+// townEntry is the catalog entry of town id as the campaign holds it, with
+// the mods' town rows; the edition's own where no campaign holds the town.
+func (in *InstallResources) townEntry(id int) (town.Entry, bool) {
+	if e, ok := in.Campaign.Value().Towns.entries().Town(id); ok {
+		return e, true
+	}
+	return TownCatalog(in.profile()).Town(id)
 }
 
 // missionPoint is mission n's record as a passage and a return read its
@@ -1256,7 +1268,7 @@ func (b worldMapEntryBuilder) placePoint(p partyPlace) ui.WorldMapMission {
 	}
 	e := chapterTownEntry
 	if b.in != nil {
-		if t, ok := TownCatalog(b.in.profile()).Town(p.id); ok {
+		if t, ok := b.in.townEntry(p.id); ok {
 			e = t
 		}
 	}
@@ -1311,7 +1323,7 @@ func (b worldMapEntryBuilder) record(e worldMapEntry) ui.WorldMapMission {
 		} else if state == missionAbsent {
 			home := worldMapNoPoint
 			if a != nil && e.admission == "mission" {
-				home = worldMapHome(chapterTownEntry, a)
+				home = worldMapHome(b.party, a)
 			}
 			fallback = unlisted(&m, home)
 		}

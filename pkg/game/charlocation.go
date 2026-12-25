@@ -88,9 +88,15 @@ func deriveLocations(missions mod.MissionData, won, pointed func(int) bool) char
 		}
 	}
 	slices.Sort(numbers)
+	return playedLocations(missions, slices.DeleteFunc(numbers, func(n int) bool { return !won(n) }), pointed)
+}
+
+// playedLocations are the places the missions wins, won in that order, give
+// the party members that played them (deriveLocations).
+func playedLocations(missions mod.MissionData, wins []int, pointed func(int) bool) characterLocations {
 	var out characterLocations
-	for _, n := range numbers {
-		if !won(n) || !pointed(n) {
+	for _, n := range wins {
+		if !pointed(n) {
 			continue
 		}
 		walker := missionWalker(missions, n)
@@ -129,9 +135,6 @@ func restoreCharacterLocations(c carrierTown) error {
 	return nil
 }
 
-// maxMarkedLocations bounds the character locations a mod mark may hold.
-const maxMarkedLocations = 1024
-
 // modMarkLocation is one party member's place in the mod mark.
 type modMarkLocation struct {
 	Key  string `json:"key"`
@@ -139,12 +142,9 @@ type modMarkLocation struct {
 	ID   int    `json:"id"`
 }
 
-// markLocations is the character locations in the mod mark's form; nil for
-// none.
+// markLocations is the character locations in the mod mark's form, an empty
+// list for none.
 func markLocations(l characterLocations) []modMarkLocation {
-	if len(l) == 0 {
-		return nil
-	}
 	out := make([]modMarkLocation, len(l))
 	for i, e := range l {
 		out[i] = modMarkLocation{Key: e.key, Kind: e.at.kind, ID: e.at.id}
@@ -152,14 +152,14 @@ func markLocations(l characterLocations) []modMarkLocation {
 	return out
 }
 
-// markedLocations reads a mod mark's character locations: at most
-// maxMarkedLocations, each key non-empty and strictly ascending, each kind a
-// mission or a town, each id positive.
+// markedLocations reads a mod mark's character locations, nil for a mark
+// without the list: each key non-empty and strictly ascending, each kind a
+// mission or a town, each id positive. Their count is the writer's own.
 func markedLocations(list []modMarkLocation) (characterLocations, error) {
-	if len(list) > maxMarkedLocations {
-		return nil, fmt.Errorf("the mod mark holds %d character locations, more than %d", len(list), maxMarkedLocations)
+	if list == nil {
+		return nil, nil
 	}
-	var out characterLocations
+	out := characterLocations{}
 	for i, l := range list {
 		if l.Key == "" || i > 0 && list[i-1].Key >= l.Key {
 			return nil, fmt.Errorf("the mod mark's character location %q is empty or out of order", l.Key)

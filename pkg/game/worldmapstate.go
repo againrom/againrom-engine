@@ -117,11 +117,20 @@ func (s *worldMapState) travelling() bool {
 	return s != nil && (s.selected >= 0 || s.returnMission != 0) && (len(s.route) > 0 || s.crossOnly)
 }
 
+// routePoints is the length of the travel's longest road.
+func (s *worldMapState) routePoints() int {
+	n := len(s.route)
+	for _, road := range s.roads {
+		n = max(n, len(road))
+	}
+	return n
+}
+
 func (s *worldMapState) routeEnd() int {
 	if d := s.desc(); d != nil && d.RoutePastEnd {
-		return len(s.route) + 1
+		return s.routePoints() + 1
 	}
-	return len(s.route)
+	return s.routePoints()
 }
 
 func (s *worldMapState) crossPassedEnd() bool {
@@ -265,9 +274,9 @@ func (s *worldMapState) aim(p image.Point) {
 
 // tick advances one paint: the party and marker counters, and while a travel
 // runs the Cross counter by one and the route reveal by 8 coordinates,
-// clamped to the route's own length (`TOWN-120`, R2-ENGINE-432). It reports
-// that the travel has ended: the reveal has reached the route's end and the
-// Cross animation has passed its end.
+// clamped to the longest road's length (`TOWN-120`, R2-ENGINE-432). It
+// reports that the travel has ended: the reveal has reached the route's end
+// and the Cross animation, where one is drawn, has passed its end.
 func (s *worldMapState) tick() bool {
 	s.frame++
 	s.marks++
@@ -288,7 +297,7 @@ func (s *worldMapState) tick() bool {
 	if d := s.desc(); d != nil {
 		lead = d.RevealLead
 	}
-	return s.shown+lead >= s.routeEnd() && s.crossPassedEnd()
+	return s.shown+lead >= s.routeEnd() && (s.crossPassedEnd() || !s.crossDrawn())
 }
 
 // routeSound alternates the description's two route sounds while the reveal
@@ -296,7 +305,7 @@ func (s *worldMapState) tick() bool {
 // has no channel the slot toggles and the other sound starts (R2-ENGINE-463).
 func (s *worldMapState) routeSound() {
 	d := s.desc()
-	if d == nil || d.Sounds == nil || s.play == nil || s.shown >= len(s.route)-d.Sounds.RouteShort {
+	if d == nil || d.Sounds == nil || s.play == nil || s.shown >= s.routePoints()-d.Sounds.RouteShort {
 		return
 	}
 	if v := s.voices[s.slot]; v != nil && v.Playing() {
@@ -403,7 +412,7 @@ func (s *worldMapState) view(in worldMapViewInput) ui.WorldMapView {
 		Sites:     missionSites(s.missions),
 		CrossOnly: s.crossOnly,
 		Hovered:   s.hovered, Selected: s.selected, Route: append([]image.Point(nil), s.route...),
-		RouteShown: min(s.shown, len(s.route)), Roads: cloneWorldMapRoads(s.roads), Position: s.current, AtHome: s.current == s.home(),
+		RouteShown: min(s.shown, s.routePoints()), Roads: cloneWorldMapRoads(s.roads), Position: s.current, AtHome: s.current == s.home(),
 		HideScrolls: s.hideScrolls(),
 		Returning:   s.returnMission != 0, Destination: s.home(),
 		Task:    s.task,

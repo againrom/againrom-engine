@@ -2,6 +2,7 @@ package game
 
 import (
 	"encoding/json"
+	"fmt"
 	"image"
 	"reflect"
 	"slices"
@@ -39,6 +40,36 @@ func charLocationFront(t *testing.T, d mod.MissionData) *FrontEnd {
 func charLocationPoint(f *FrontEnd) (worldMapEntryBuilder, func(partyPlace) bool) {
 	b := worldMapEntryBuilder{assets: f.worldMapAssets(), in: &f.InstallResources}
 	return b, func(p partyPlace) bool { return b.placePoint(p).Enabled }
+}
+
+// The places a save's mark holds are read back whatever their number, and a
+// mark with none says so: only an older save's are derived from its wins.
+func TestEveryPlaceASaveWritesOpensAgain(t *testing.T) {
+	many := characterLocations{}
+	for i := range 1500 {
+		many = append(many, characterLocation{key: fmt.Sprintf("char:c%04d", i), at: partyPlace{placeMission, 10}})
+	}
+	set := modTestSet(150)
+	for _, want := range []characterLocations{many, nil} {
+		doc, err := sav.DecodeDocumentData(modTestSAV(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := markDocumentForMods(&doc, set, nil, nil, nil, nil, nil, want); err != nil {
+			t.Fatal(err)
+		}
+		encoded, err := sav.EncodeDocumentData(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		loaded, err := applyModMark(encoded, mapload.ModContext{Set: set}, rules.Rules{})
+		if err != nil {
+			t.Fatalf("a save with %d places does not open: %v", len(want), err)
+		}
+		if loaded.locations == nil || !slices.Equal(loaded.locations, want) {
+			t.Fatalf("a save with %d places reads %d of them (list read %t)", len(want), len(loaded.locations), loaded.locations != nil)
+		}
+	}
 }
 
 func TestCharacterLocationsDriveTheRoads(t *testing.T) {

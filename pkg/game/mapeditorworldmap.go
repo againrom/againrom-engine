@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -117,7 +118,7 @@ func (s *mapInspectionEdits) worldMapFields() []ui.InspectionField {
 		return []ui.InspectionField{x.pageLine(ui.NoteHint, "catalog", "", x.word("editor.worldmap.catalog"))}
 	}
 	chosen := s.chosenWorldMission(numbers)
-	b := x.worldMapEntries(flow)
+	b := s.worldMapEntries(flow)
 	pick := ui.InspectionField{Key: worldMapMissionKey, Label: x.word("editor.worldmap.mission"), Meaning: x.word("editor.worldmap.mission.hint"), Value: int64(chosen)}
 	marks := s.worldMapMarks(b, numbers, chosen, titles)
 	for _, n := range numbers {
@@ -187,13 +188,13 @@ func (s *mapInspectionEdits) worldMapFields() []ui.InspectionField {
 }
 
 // worldMapEntries is the record builder of the campaign flow: the install's
-// map, flow's rows and the texts flow's fork serves.
-func (x *MapInspector) worldMapEntries(flow *campaignFlow) worldMapEntryBuilder {
-	in := flow.in
+// map, flow's rows, the texts flow's fork serves and the open mod's town.
+func (s *mapInspectionEdits) worldMapEntries(flow *campaignFlow) worldMapEntryBuilder {
+	x, in := s.inspector, flow.in
 	if in == nil {
 		in = &InstallResources{Archives: x.archives, Table: x.table}
 	}
-	return worldMapEntryBuilder{assets: x.worldMapArt(), in: in, rows: &flow.missions}
+	return worldMapEntryBuilder{assets: x.worldMapArt(), in: in, rows: &flow.missions, party: s.partyTownRecord().town}
 }
 
 // passageFields are the choices of how mission n opens: its passage, where
@@ -289,8 +290,10 @@ func (s *mapInspectionEdits) worldMapRoad(flow *campaignFlow, b worldMapEntryBui
 		walks := b.record(home).Enabled
 		return worldMapTrip{play: true, cross: !walks, passage: passage{to: n, kind: passageMap, crossOnly: !walks}, from: home, line: x.word("editor.worldmap.road.town")}
 	}
-	done := func(m int) bool { return !start && worldWon(m) && m != n }
-	locations := deriveLocations(flow.missions, done, func(m int) bool { return b.missionPoint(m).Enabled })
+	var locations characterLocations
+	if !start {
+		locations = playedLocations(flow.missions, s.winsBefore(flow, n), func(m int) bool { return b.missionPoint(m).Enabled })
+	}
 	p := passageOf(flow.missions, flow.campaign, func(int) bool { return !start }, won, n, point, locations)
 	p.scroll = p.scroll && p.kind != passageBrief
 	t := worldMapTrip{chosen: true, start: start, play: p.kind == passageMap || p.scroll}
@@ -341,6 +344,54 @@ func (s *mapInspectionEdits) worldMapRoad(flow *campaignFlow, b worldMapEntryBui
 	return t
 }
 
+// winsBefore are the missions the page takes for won when mission n opens, in
+// play order: those whose arrows on the campaign graph lead to n and to which
+// none leads back from it, ascending, then the ones that open each other up
+// to n (openedBy).
+func (s *mapInspectionEdits) winsBefore(flow *campaignFlow, n int) []int {
+	page := s.CampaignGraph()
+	reached := func(ahead bool) map[int]bool {
+		out, seen, queue := map[int]bool{}, make([]bool, len(page.Nodes)), []int(nil)
+		for i, node := range page.Nodes {
+			if node.Kind == ui.GraphMission && node.Number == n {
+				queue = append(queue, i)
+			}
+		}
+		for len(queue) > 0 {
+			at := queue[0]
+			queue = queue[1:]
+			for _, e := range page.Routes {
+				from, to := e.From, e.To
+				if !ahead {
+					from, to = to, from
+				}
+				if from != at || to < 0 || to >= len(seen) || seen[to] {
+					continue
+				}
+				seen[to], queue = true, append(queue, to)
+				if page.Nodes[to].Kind == ui.GraphMission {
+					out[page.Nodes[to].Number] = true
+				}
+			}
+		}
+		return out
+	}
+	var line []int
+	for x := n; ; {
+		prev, ok := openedBy(flow.missions, flow.campaign, worldWon, x)
+		if !ok || prev == n || slices.Contains(line, prev) {
+			break
+		}
+		line, x = append(line, prev), prev
+	}
+	slices.Reverse(line)
+	ahead := reached(true)
+	before := slices.DeleteFunc(slices.Sorted(maps.Keys(reached(false))), func(m int) bool {
+		return m == n || ahead[m] || slices.Contains(line, m)
+	})
+	return append(before, line...)
+}
+
 // partyTownRecord is the record of the party's town as the open mod makes
 // it: where the map's opening position stands.
 func (s *mapInspectionEdits) partyTownRecord() worldMapEntry {
@@ -379,10 +430,7 @@ func (s *mapInspectionEdits) worldMapView(b worldMapEntryBuilder, numbers []int,
 	v.HideScrolls = st.briefed == 0
 	if s.worldPlay == nil {
 		// Every road is drawn whole, a longer one past the first one's end too.
-		v.RouteShown = len(v.Route)
-		for _, road := range v.Roads {
-			v.RouteShown = max(v.RouteShown, len(road))
-		}
+		v.RouteShown = st.routePoints()
 	}
 	if stands := trip.passage.kind == passageMap && !trip.cross || trip.start; !trip.play || !stands {
 		// The page knows no place the party stands at: its flag is off the map.
@@ -481,7 +529,7 @@ func (s *mapInspectionEdits) toggleWorldPath() error {
 		return wordErr("editor.mod.err.nomission")
 	}
 	chosen := s.chosenWorldMission(numbers)
-	b := s.inspector.worldMapEntries(flow)
+	b := s.worldMapEntries(flow)
 	trip := s.worldMapRoad(flow, b, chosen)
 	if !trip.play {
 		return errors.New(trip.line)

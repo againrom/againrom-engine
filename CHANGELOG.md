@@ -20,6 +20,24 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ## Unreleased
 
+### For players
+
+- [ROM1] In a mod whose story runs past its first towns without a stop, the side missions of the beginning are given in the first town you do reach. Before, no town gave them.
+- [ROM1] A side mission that comes to the inn of another town this way is told there by its own visitor and can be taken. Before, it could stand with a wrong one.
+- [BASE] A mission of a mod for a companion now starts when its road on the world map leads to the place where he already stands. Before, the map waited without end.
+- [BASE] On the world map a companion of a mod walks his whole road, sets out from the town where the mod put it, and no longer comes from a mission you skipped. Before, his road could stop halfway.
+- [BASE] A save made in a mod where more than 1024 characters have fallen or stand at a place of the world map opens. Before, it was refused.
+
+### For map makers and modders
+
+- [BASE] Save As in the map editor over a second name of the same file on the disk (a hard link) writes the name you chose and leaves the open map alone. Before, the open map was changed and the chosen file stayed old.
+- [BASE] A new sheet for one armour of a body no longer takes away the outline that the other armour or another body uses: it goes to a folder of its own.
+- [BASE] The pictures a mod gives to the materials of its own weapon no longer show on the game's weapon it was made from, and are found when their file name differs in capital letters.
+- [BASE] On the Items page a click on a cell chooses that cell also in a narrow window, where the table now stands below both columns. Before, the field hidden under the cell took the click.
+- [BASE] The Items page of a mod with many materials opens faster.
+- [BASE] The world map page of the map editor no longer sends a companion from a mission that comes later in the story.
+- [BASE] `png2spr256` now refuses a PNG of 16 bits a channel when a pixel is nearly transparent or two colours differ by less than a sheet can hold, and names the pixel. Before, it wrote the sheet without them. A picture too large for a sheet is refused too.
+
 ## 0.180.1
 
 ### For players

@@ -383,8 +383,14 @@ func (w *World) InsertSackRuntimeIDs(order ...CellPoint) {
 			}
 		}
 	}
+	at := map[CellPoint]int{}
+	if len(order) > 0 {
+		for i, s := range slices.Backward(w.sacks) {
+			at[CellPoint{X: s.X, Y: s.Y}] = i
+		}
+	}
 	for _, cell := range order {
-		if i := w.savedGroundIndex(cell.X, cell.Y); i >= 0 {
+		if i, ok := at[cell]; ok {
 			insert(i)
 		}
 	}

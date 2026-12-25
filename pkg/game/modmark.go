@@ -45,9 +45,10 @@ type modMark struct {
 	// Dead are the registry keys dead in the registry, sorted; absent from
 	// an older save, which reads as none.
 	Dead []string `json:"dead,omitempty"`
-	// Locations are the party members' world-map places, sorted by key;
-	// absent from an older save, whose places are derived from its wins.
-	Locations []modMarkLocation `json:"locations,omitempty"`
+	// Locations are the party members' world-map places, sorted by key, an
+	// empty list for none; absent from an older save, whose places are
+	// derived from its wins.
+	Locations []modMarkLocation `json:"locations,omitzero"`
 	// Coded are the mod items by the codes the save's records hold; absent
 	// from an older save, which names its item objects and layers alone.
 	Coded *[]modMarkName `json:"names,omitempty"`

@@ -662,7 +662,7 @@ func importBodyPicture(at *bodyAt, dir string, of func(b *mod.BodySheet) *string
 	var files []modDraftFile
 	var err error
 	if cur.Is256() {
-		files, err = at.s.body256Files(cur.Name, dir, at.value)
+		files, err = at.s.body256Files(cur.Name, freeSheetDir(*at.list, cur.Name, dir, *of(at.r)), at.value)
 	} else {
 		files, err = at.s.bodyPictureFile(at.value)
 	}
@@ -678,6 +678,26 @@ func importBodyPicture(at *bodyAt, dir string, of func(b *mod.BodySheet) *string
 		}
 		return at.k.drop(overlay)
 	}), err
+}
+
+// freeSheetDir is the directory of body name's .256 sheets a new sheet in
+// place of old goes to: dir, numbered while another sheet of bodies stands
+// there, since the sheets of one directory share its outline.
+func freeSheetDir(bodies []mod.BodySheet, name, dir, old string) string {
+	var others []string
+	for _, b := range bodies {
+		others = append(others, b.Heroes, b.HeroesLight)
+	}
+	if i := slices.Index(others, old); i >= 0 {
+		others = slices.Delete(others, i, i+1)
+	}
+	at := dir
+	for n := 2; slices.ContainsFunc(others, func(p string) bool {
+		return p != "" && namesFile(path.Dir(p), path.Join(mod.AssetsFolder, bodiesAssets, name, at))
+	}); n++ {
+		at = dir + strconv.Itoa(n)
+	}
+	return at
 }
 
 // unusedSheets are the pictures of old that no body of bodies names.

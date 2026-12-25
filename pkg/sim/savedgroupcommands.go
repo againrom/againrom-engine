@@ -408,9 +408,11 @@ func (o *SavedActorOrder) setFormationOffset(dx, dy int32) {
 
 // syncSavedDestination writes the entity's destination to its saved order,
 // which keeps the cell it asks for while the walk is still its own, and clears
-// the static-refusal latch word. The withdrawal tail restores that word around
-// this call, so a flee walk keeps the member's latch (AI-661, AI-1112).
-func (w *World) syncSavedDestination(i int) {
+// the static-refusal latch word.
+func (w *World) syncSavedDestination(i int) { w.syncSavedWalk(i, false) }
+
+// syncSavedWalk is syncSavedDestination, the latch word kept with latched.
+func (w *World) syncSavedWalk(i int, latched bool) {
 	e := w.entities[i]
 	o := w.ensureSavedOrder(i)
 	if e.HasTarget {
@@ -419,7 +421,9 @@ func (w *World) syncSavedDestination(i int) {
 		}
 		o.Raw[8] = 1
 	}
-	binary.LittleEndian.PutUint32(o.Raw[0x50:], 0)
+	if !latched {
+		binary.LittleEndian.PutUint32(o.Raw[0x50:], 0)
+	}
 	if g := w.savedGroupFor(e.ID); g != nil && g.Authored && g.AI[0x44] == 0 && e.GroupSpeed != 0 {
 		setGroupWords(w, g, nil, rowSpeed, groupValues{speed: e.GroupSpeed})
 	}

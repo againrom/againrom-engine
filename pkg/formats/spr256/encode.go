@@ -3,6 +3,7 @@ package spr256
 import (
 	"encoding/binary"
 	"fmt"
+	"math"
 )
 
 // paletteEntrySize is the bytes one palette entry occupies: [B, G, R, 0].
@@ -46,8 +47,11 @@ func Encode(s *Sprite) ([]byte, error) {
 		out = append(out, palette...)
 		trailer |= hasPaletteBit
 	}
-	for _, f := range s.Frames {
+	for i, f := range s.Frames {
 		block := rle256(f)
+		if uint64(len(block)) > math.MaxUint32 {
+			return nil, fmt.Errorf("spr256: frame %d %dx%d packs to %d bytes, more than the %d a frame record can state", i, f.Width, f.Height, len(block), uint32(math.MaxUint32))
+		}
 		out = binary.LittleEndian.AppendUint32(out, uint32(f.Width))
 		out = binary.LittleEndian.AppendUint32(out, uint32(f.Height))
 		out = binary.LittleEndian.AppendUint32(out, uint32(len(block)))

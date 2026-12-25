@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"fmt"
 	"image"
 
@@ -67,6 +68,15 @@ func (s *mapInspectionEdits) itemPictures(choices []ui.InspectionChoice) map[int
 	return s.inspector.recordPictures["item"]
 }
 
+// itemSpriteIndex is itemSpriteRow's rows by item code, and what they were
+// read from.
+type itemSpriteIndex struct {
+	mod         *editorMod
+	table, base *mapload.Table
+	source      []byte
+	rows        map[int64]mod.ItemRow
+}
+
 // itemSpriteRow is the last held material row that allows its material and
 // names a picture for item code: the row the page pairs with the code, the
 // one its grid cell shows; false for none.
@@ -75,17 +85,36 @@ func (s *mapInspectionEdits) itemSpriteRow(code int64) (mod.ItemRow, bool) {
 	if x == nil || x.mod == nil {
 		return mod.ItemRow{}, false
 	}
+	base := x.contextBase().table
+	if base == nil || base.Shapes == nil || base.Materials == nil {
+		return mod.ItemRow{}, false
+	}
+	var source []byte
+	if d := s.project0(); d != nil {
+		source = d.Files[mod.ItemsFile]
+	} else {
+		var err error
+		if source, err = modDataFile(x.mod.dir, mod.ItemsFile); err != nil {
+			return mod.ItemRow{}, false
+		}
+	}
+	if k := x.itemSprites; k == nil || k.mod != x.mod || k.table != x.table || k.base != base || !bytes.Equal(k.source, source) {
+		x.itemSprites = &itemSpriteIndex{mod: x.mod, table: x.table, base: base, source: bytes.Clone(source), rows: s.itemSpriteRows(base)}
+	}
+	row, ok := x.itemSprites.rows[code]
+	return row, ok
+}
+
+// itemSpriteRows are itemSpriteRow's rows over the tables t beneath the mod,
+// by the codes the game gives the items they name; none when the held items
+// do not read.
+func (s *mapInspectionEdits) itemSpriteRows(t *mapload.Table) map[int64]mod.ItemRow {
+	x := s.inspector
 	items, err := s.heldItems()
 	if err != nil {
-		return mod.ItemRow{}, false
+		return nil
 	}
-	t := x.contextBase().table
-	if t == nil || t.Shapes == nil || t.Materials == nil {
-		return mod.ItemRow{}, false
-	}
-	install := x.installItems()
-	var out mod.ItemRow
-	found := false
+	install, out := x.installItems(), map[int64]mod.ItemRow{}
 	for _, m := range items.Of(mod.ItemMaterial) {
 		if !m.Allow || m.Sprite == "" {
 			continue
@@ -95,20 +124,14 @@ func (s *mapInspectionEdits) itemSpriteRow(code int64) (mod.ItemRow, bool) {
 			continue
 		}
 		if it, ok := installFind(install, m.Item); ok {
-			if int64(data.ComposeItemCode(material, it.class, shape, it.row)) == code {
-				out, found = m, true
-			}
+			out[int64(data.ComposeItemCode(material, it.class, shape, it.row))] = m
 			continue
 		}
-		for _, r := range items.Of(mod.ItemWeapon) {
-			if r.Key != m.Item {
-				continue
-			}
-			base := installOf(install, r.Base)
-			if base.name != "" && int64(data.ComposeItemCode(material, base.class, shape, base.row)) == code {
-				out, found = m, true
+		for _, it := range x.table.Mods.Items {
+			if c := data.ItemCode(it.Code); it.Mod == x.mod.id && it.Key == m.Item && c.A() == material && c.C() == shape {
+				out[int64(c)] = m
 			}
 		}
 	}
-	return out, found
+	return out
 }

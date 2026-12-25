@@ -262,7 +262,7 @@ func (s *mapInspectionEdits) itemsPictureBy(rel string, code int64, read func([]
 		if err != nil {
 			return nil
 		}
-		pic, err := read(d.Files[rel])
+		pic, err := read(s.heldBytes(d, rel))
 		if err != nil {
 			return nil
 		}

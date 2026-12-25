@@ -122,7 +122,7 @@ func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rule
 	}
 	if decoded.town != nil {
 		locations := marked.locations
-		if len(locations) == 0 && pointed != nil {
+		if locations == nil && pointed != nil {
 			locations = deriveLocations(mods.Missions, decoded.town.Done, pointed)
 		}
 		_ = seatTownCarriers(townMarked, carrierTown{t: decoded.town, s: &Snapshot{globals: marked.globals, registers: marked.documents, reports: marked.reports, dead: marked.dead, locations: locations}})

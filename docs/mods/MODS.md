@@ -1454,9 +1454,9 @@ To make a `.256` sheet from drawings, `png2spr256 -o out.256 frame0.png
 paletted with one shared palette of at most 256 colours keep it; otherwise one
 palette is built from all the frames' colours. Fully transparent pixels stay
 transparent. `-palette pal.png` or `-palette pal.pal` (JASC-PAL) forces a
-palette. It refuses more than 256 colours, a half-transparent pixel, and a
-pixel missing from a forced palette, naming the frame and the x,y; it never
-reduces colours itself. It prints the frame count, the size and the palette
+palette. It refuses more than 256 colours, a half-transparent pixel, a colour
+of 16 bits a channel that 8 bits cannot hold, and a pixel missing from a forced
+palette, naming the frame and the x,y; it never reduces colours itself. It prints the frame count, the size and the palette
 source.
 
 The mod's rows govern the game the mod runs, the flight time of each cast

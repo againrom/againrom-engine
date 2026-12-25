@@ -449,20 +449,43 @@ func (c Campaign) TownBegins() (int, bool) {
 	return c.Offered[i], true
 }
 
-// settleChapterZeroSides moves each side mission 1 to 9 named in a chapter's
-// building lists into the first town's chapter (the first main mission from
-// TownBegins on), so the ordinary offer path hands it out in the first town
-// reached. An inn entry moves with its NPC; no town, no move.
-func (c Campaign) settleChapterZeroSides() Campaign {
+// firstTown is the main mission whose chapter the party's first town shows:
+// the one the wins from the first mission on lead to, automatic links
+// followed (winRoute), else the first main mission from TownBegins on.
+func (c Campaign) firstTown() (int, bool) {
 	begins, ok := c.TownBegins()
+	at := slices.IndexFunc(c.Main, func(n int) bool { return n >= begins })
+	if !ok || at < 0 {
+		return 0, false
+	}
+	if at > 0 {
+		n := c.Main[0]
+		for range c.Main {
+			_, _, offer, ok := c.winRoute(n, n)
+			if !ok {
+				break
+			}
+			if n = offer.Mission; offer.Town {
+				return n, true
+			}
+		}
+	}
+	return c.Main[at], true
+}
+
+// settleChapterZeroSides moves each side mission 1 to 9 named in a chapter's
+// building lists into the first town's chapter (firstTown), so the ordinary
+// offer path hands it out in the first town reached. An inn entry moves with
+// its NPC; no town, no move.
+func (c Campaign) settleChapterZeroSides() Campaign {
+	target, ok := c.firstTown()
 	if !ok {
 		return c
 	}
-	at := slices.IndexFunc(c.Main, func(n int) bool { return n >= begins })
-	if at < 0 {
-		return c
+	c.movedSides = slices.DeleteFunc(slices.Clone(c.movedSides), func(s movedSide) bool { return s.from <= target })
+	for i := range c.movedSides {
+		c.movedSides[i].to = target
 	}
-	target := c.Main[at]
 	chapters := maps.Clone(c.Chapters)
 	dest := chapters[target]
 	dest.Mission = target
@@ -493,7 +516,7 @@ func (c Campaign) settleChapterZeroSides() Campaign {
 		ch := chapters[n]
 		if n > target {
 			for _, m := range slices.Concat(ch.Inn[:min(len(ch.Inn), len(ch.InnNPC))], ch.Shop, ch.School) {
-				if isChapterZeroSide(m) {
+				if isChapterZeroSide(m) && !slices.ContainsFunc(c.movedSides, func(s movedSide) bool { return s.side == m }) {
 					c.movedSides = append(c.movedSides, movedSide{side: m, from: n, to: target})
 				}
 			}
@@ -502,8 +525,10 @@ func (c Campaign) settleChapterZeroSides() Campaign {
 		for i, m := range ch.Inn {
 			switch {
 			case i < len(ch.InnNPC) && isChapterZeroSide(m):
-				if !slices.Contains(dest.Inn, m) {
-					dest.Inn, dest.InnNPC = append(dest.Inn, m), append(dest.InnNPC, ch.InnNPC[i])
+				// The pair goes behind the last one that is whole: a mission or
+				// a visitor without the other stays behind it.
+				if at := min(len(dest.Inn), len(dest.InnNPC)); !slices.Contains(dest.Inn[:at], m) {
+					dest.Inn, dest.InnNPC = slices.Insert(dest.Inn, at, m), slices.Insert(dest.InnNPC, at, ch.InnNPC[i])
 				}
 				moved = true
 			default:
@@ -749,7 +774,8 @@ func (c Campaign) withModMissions(d mod.MissionData) (Campaign, error) {
 			c.Shown[m.Number] = n
 		}
 	}
-	return c, nil
+	// The mods' links may lead past the town the registry's own lead to.
+	return c.settleChapterZeroSides(), nil
 }
 
 // shown is the number the player's text names mission n by: the map's own

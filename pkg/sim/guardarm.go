@@ -1,6 +1,9 @@
 package sim
 
-import "sort"
+import (
+	"slices"
+	"sort"
+)
 
 // THE PER-ACTOR GUARD ARM: what one actor decides on its own tick when
 // nothing above it is deciding for it, and what a patroller runs before it
@@ -47,14 +50,9 @@ func (w *World) postEngage(i int, post cell) bool {
 // detects is dropped (AI-553).
 func (w *World) postCandidates(i int, post cell) []int {
 	radius := w.fleeSearchRadius(i)
-	foes, _ := w.foeCandidates(foeSweep{
-		owner: w.entities[i].Owner,
-		skip:  func(ci int, _ *Entity) bool { return ci == i },
-		keep:  func(ci int, _ *Entity) bool { return !w.invisible(ci) || !w.withdrawalHidden(i, ci) },
-	})
 	var out []int
 	ranks := map[int]postRingRank{}
-	for _, ci := range foes {
+	for _, ci := range w.postFoes(i) {
 		w.eachGroundBodyCell(post, ci, radius, func(at cell) {
 			r := postRingRankOf(post, at)
 			best, listed := ranks[ci]
@@ -68,6 +66,16 @@ func (w *World) postCandidates(i int, post cell) []int {
 	}
 	sort.SliceStable(out, func(a, b int) bool { return ranks[out[a]].before(ranks[out[b]]) })
 	return out
+}
+
+// postFoes is every foe postCandidates may take from the block, in id order.
+func (w *World) postFoes(i int) []int {
+	foes, _ := w.foeCandidates(foeSweep{
+		owner: w.entities[i].Owner,
+		skip:  func(ci int, _ *Entity) bool { return ci == i },
+		keep:  func(ci int, _ *Entity) bool { return !w.invisible(ci) || !w.withdrawalHidden(i, ci) },
+	})
+	return foes
 }
 
 type postRingRank struct {
@@ -105,7 +113,14 @@ func postRingRankOf(post, c cell) postRingRank {
 // then refuses (engageRefused). The refusal is the standing acquisition, and
 // its order replaces the walk home of the sight test (AI-886, AI-349).
 func (w *World) postRefused(i int, post cell) bool {
-	return w.engageRefused(i, false) && len(w.postCandidates(i, post)) > 0
+	if !w.engageRefused(i, false) {
+		return false
+	}
+	radius := w.fleeSearchRadius(i)
+	return slices.ContainsFunc(w.postFoes(i), func(ci int) (stands bool) {
+		w.eachGroundBodyCell(post, ci, radius, func(cell) { stands = true })
+		return stands
+	})
 }
 
 // guardVerdict is what the block scan decides for one guarding actor whose

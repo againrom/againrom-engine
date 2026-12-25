@@ -1752,8 +1752,13 @@ func placeWindow(s uiWindow, title, body *editorFace) popupLayout {
 			right -= widgetSpriteSize + 2
 		}
 		left, columnRight := popupColumnSpan(s, 0, right, shareBar, barShown, 0)
-		gridW = (columnRight - left) + 2*popupPad
-		gridRest = h - rowsH + leftRowsH
+		if g := s.Grid; g.Cols > 0 && columnRight-left < g.HeadW+g.Cols*g.side()+widgetSpriteSize+2 {
+			// A matrix wider than the column stands under both.
+			inColumn = false
+		} else {
+			gridW = (columnRight - left) + 2*popupPad
+			gridRest = h - rowsH + leftRowsH
+		}
 	}
 	s.Grid = fitGrid(s, gridW, gridRest, sizedH, sized)
 	if inColumn {

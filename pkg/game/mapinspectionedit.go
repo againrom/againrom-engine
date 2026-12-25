@@ -1407,18 +1407,16 @@ func (s *mapInspectionEdits) Redo() (_ *ui.InspectionDocument, said error) {
 	return s.modelHistory(false)
 }
 
-// sameSaveFile reports whether path names own, by name or by the file both
-// paths name when both exist.
+// sameSaveFile reports whether path names own, by name or by the name both
+// paths resolve to. Two hard links to one file are two files to a save, which
+// replaces the one name it writes.
 func sameSaveFile(path, own string) bool {
 	if sameSaveName(path, own) {
 		return true
 	}
-	a, err := os.Stat(path)
-	if err != nil {
-		return false
-	}
-	b, err := os.Stat(own)
-	return err == nil && os.SameFile(a, b)
+	a, errA := hostfile.ResolvePath(path)
+	b, errB := hostfile.ResolvePath(own)
+	return errA == nil && errB == nil && sameSaveName(a, b)
 }
 
 // OwnFile is the host file Save writes over: the map's own file when it is an

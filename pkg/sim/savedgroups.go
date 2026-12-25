@@ -775,15 +775,7 @@ func (w *World) savedWithdrawalTail(g *SavedGroup, withdrawals *withdrawalObs) {
 		w.withdrawalActor(i, withdrawals)
 		if after := w.entities[i]; after.HasTarget && (after.TargetX != before.TargetX || after.TargetY != before.TargetY || !before.HasTarget) {
 			// The flee walk keeps the static-refusal latch (AI-661, AI-1112).
-			latch := uint32(0)
-			o := w.savedOrder(after.ID)
-			if o != nil {
-				latch = binary.LittleEndian.Uint32(o.Raw[0x50:])
-			}
-			w.syncSavedDestination(i)
-			if o != nil {
-				binary.LittleEndian.PutUint32(o.Raw[0x50:], latch)
-			}
+			w.syncSavedWalk(i, true)
 		}
 	})
 }
