@@ -11,11 +11,6 @@ const (
 	UnitAir
 )
 
-// AirHeight is how many pixels a flying body, its bars and marks stand above
-// its ground point; its shadow stays on the ground (ANIM-CATEGORY-084,
-// ANIM-044, UNIT-268).
-const AirHeight = 16
-
 // UnitCategoryFor reads the placed class before any art substitution.
 // REG-UNITS-061 and ANIM-CATEGORY-084: nonzero Z selects CAirUnit regardless
 // of corpse stage; CUnit stages >=2 use the alternate registration.

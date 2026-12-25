@@ -39,6 +39,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] An acid stream or a wall that was still spreading keeps its direction through a save and a load, also in saves of the original. Before, a loaded one could turn north.
 - [BASE] With cheats on, `#kill` with the number of an empty player place does nothing. Before, it reported success.
 - [BASE] On your own maps a building record of the kind the second game flags as a bridge is built as a bridge, and a building spell that names a unit the map does not have is left out, as in the original.
+- [ROM1] Flying units, their health bars and the shots to and from them are now drawn at ground level, as in the original. Before, they floated above their cell.
+- [BASE] The picture of a sack on the ground now counts equal things lying in it together once, as in the original. Before, a pile of potions could show a richer sack.
 
 ### For map makers and modders
 

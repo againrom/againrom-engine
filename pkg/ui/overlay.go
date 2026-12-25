@@ -805,7 +805,7 @@ func (v *Viewer) entityShift(e MapEntity) image.Point {
 	shift := footprintCentre(e.TokenSize).Add(v.entityMotion(e))
 	shift.Y -= v.unitRise(e.Cell, shift)
 	if e.Airborne() {
-		shift.Y -= terrain.AirHeight
+		shift.Y -= v.airHeight
 	}
 	return shift
 }

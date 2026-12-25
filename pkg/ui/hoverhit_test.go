@@ -22,6 +22,7 @@ func hoverHitFixture(t *testing.T, second bool) (*App, *Viewer) {
 	}
 	v.structureInfo[7].Selection = image.Rect(0, 0, 48, 48)
 	v.entities[1].Hostile = true
+	v.SetAirHeight(16)
 	return a, v
 }
 

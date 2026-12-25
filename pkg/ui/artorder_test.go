@@ -31,6 +31,7 @@ func TestCellArtCompositionKeepsActorDepthAgainstTreesAndBuildings(t *testing.T)
 				art.Frames[0].Palette[5] = red
 				scenery := &terrain.StaticClass{Width: 64, Height: 96, CenterX: 32, CenterY: 80, Frame: art.Frames[0], Frames: art.Frames}
 				v, target := occlusionViewer(t, scenery, tc.scenery)
+				v.SetAirHeight(16)
 				p := v.staticPlacements()[0]
 				if building {
 					// A declared synthetic non-flat structure strip with the same

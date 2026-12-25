@@ -1,0 +1,7 @@
+# Divergences: client
+
+State: unknown. Game: second game. Row format: `docs/divergences/README.md`.
+
+| ID | Subsystem | Owner directive | ROM1 behaviour (claims) | Implemented behaviour | Type | Reason | Revisit condition | Status |
+|---|---|---|---|---|---|---|---|---|
+| DIV-7536 | second game / the height of a flying unit, its bars and its shots | - | `ANIM-770`, `ANIM-561` (High / Medium), first game: a flier is drawn at height 0, also in flight. No run of the second game is read | A flying unit of the second game stands 16 pixels above its ground point, and its shots run from that height (`flightProfile.airHeight`, `pkg/game/gamefiles.go`); the first game takes 0 | UNKNOWN | The second game keeps the height this build drew before until its own run is read | A read run of the second game with a flier | OPEN |

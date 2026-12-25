@@ -22,6 +22,9 @@ type flightProfile struct {
 	classRule    func(*mapWorld) sim.FlightClassRule
 	// overFog marks shots drawn whatever the fog (ANIM-525).
 	overFog bool
+	// airHeight is the height a flying body and its shots are drawn at, in
+	// pixels above the ground point (ANIM-770, ANIM-561; DIV-7536).
+	airHeight int
 }
 
 // storedFlightClass is flightClassRule, which reads no map world.

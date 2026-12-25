@@ -37,6 +37,7 @@ type viewerArt struct {
 	missionTip     ui.MissionTipDress
 	minimapPaint   *ui.MinimapPaint
 	refusedText    string
+	airHeight      int
 }
 
 // artScope is what differs between viewers; the zero value is a mission
@@ -77,6 +78,7 @@ func (s viewerArtSource) resolve() viewerArt {
 	art.paneFigure, art.paneStats = panes.Figure, panes.Stats
 	art.paneCorners = s.pr.characterPaneCorners(s.in)
 	art.sackFrames, art.sackBoundaries = s.in.SackFrames, s.in.SackBoundaries
+	art.airHeight = editionFiles(s.in.profile().Edition()).flight.airHeight
 	if s.scope.bare {
 		return art
 	}
@@ -114,6 +116,7 @@ func (a viewerArt) apply(v *ui.Viewer) {
 	v.SetBottomHUDArt(a.bottomHUD)
 	v.SetCharacterPaneArt(a.paneFigure, a.paneStats, a.paneCorners)
 	v.SetSackFrames(a.sackFrames)
+	v.SetAirHeight(a.airHeight)
 	v.SetSackBoundaries(a.sackBoundaries)
 	if !a.scope.bare {
 		v.SetCharacterPaneFillerArt(a.paneFiller)

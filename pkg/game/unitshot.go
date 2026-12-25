@@ -130,11 +130,12 @@ func (mw *mapWorld) airborne(id sim.EntityID) bool {
 // shotEnds is the heights a record flies from and to: the drawn heights of its
 // shooter and of its target (AI-674, AI-675, MAGIC-713).
 func (mw *mapWorld) shotEnds(p sim.SavedProjectile, row sim.SavedProjectileDriver) (from, to int) {
+	air := mw.files().flight.airHeight
 	if mw.shots.high[p.ID] {
-		from = terrain.AirHeight
+		from = air
 	}
 	if row.HasTarget && !row.TargetDetached && !row.TargetStructure && mw.airborne(row.Target) {
-		to = terrain.AirHeight
+		to = air
 	}
 	return from, to
 }

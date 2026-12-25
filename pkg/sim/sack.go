@@ -55,9 +55,10 @@ func SackTokenValue(gold uint32, items []ItemInstance) uint32 {
 }
 
 // sackRecordSum is gold plus the unit price of each record a sack's
-// container writes: a stored stack contributes its unit price once, whatever
-// its count, and each unbound instance is its own record. SackTokenValue's
-// dword is its low 32 bits. Gold is a signed dword (ITEM-137).
+// container writes: a stack contributes its unit price once, whatever its
+// count, and units with no stored record are folded as the container folds
+// them. SackTokenValue's dword is its low 32 bits. Gold is a signed dword
+// (ITEM-137, R2-ENGINE-7490).
 func (w *World) sackRecordSum(s Sack) int64 {
 	sum := func(items []ItemInstance) int64 {
 		value := int64(int32(s.Gold))
@@ -66,9 +67,16 @@ func (w *World) sackRecordSum(s Sack) int64 {
 		}
 		return value
 	}
+	folded := func() int64 {
+		value := int64(int32(s.Gold))
+		for _, stack := range FoldItems(s.ItemInstances) {
+			value += int64(stack.Price)
+		}
+		return value
+	}
 	c := w.savedObjects.container(SavedObjectOwner{Kind: SavedOwnerSack, Object: s.ObjectID})
 	if s.ObjectID == 0 || c == nil {
-		return sum(s.ItemInstances)
+		return folded()
 	}
 	records := make([]ItemInstance, 0, len(c.Items))
 	next := 0
@@ -82,7 +90,7 @@ func (w *World) sackRecordSum(s Sack) int64 {
 		}
 		row := w.savedObjects.item(id)
 		if row == nil {
-			return sum(s.ItemInstances)
+			return folded()
 		}
 		records = append(records, row.Value.Instance())
 		next += int(row.Value.Count)

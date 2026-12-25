@@ -40,6 +40,7 @@ type MapInspector struct {
 	structures     *terrain.StructureSet
 	units          *terrain.UnitSet
 	sacks          []*terrain.StaticFrame
+	airHeight      int
 	table          *mapload.Table
 	font           *text.Font
 	body           *text.Font // the documents font: rows, labels, values and report text
@@ -137,6 +138,7 @@ func NewMapInspector(root string) (*MapInspector, error) {
 	}
 	x.table = defs.Table
 	x.sacks = LoadSackFrames(a.Containers)
+	x.airHeight = editionFiles(a.Game().Edition()).flight.airHeight
 	panelWords := LoadInstallWords(a.Containers, InstallTextCode(a.Containers, a.Game().Edition())).Words()
 	x.panelWords = &panelWords
 	// Shipped font1 keeps catalogue/body text legible at the small supported
@@ -587,6 +589,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 		}
 	}
 	v.SetSackFrames(x.sacks)
+	v.SetAirHeight(x.airHeight)
 	v.SetSacks(sacks)
 	// A row with a scenery word labels a nonzero byte by the name of its
 	// object class, or by the row's word where the class has no name; the

@@ -161,7 +161,7 @@ func (v *Viewer) shadowDraws() []shadowDraw {
 		}
 		place := func(body terrain.StaticPlacement) (terrain.StaticPlacement, float64) {
 			if flat {
-				body.TopLeft = body.TopLeft.Add(image.Pt(shear16/2000, terrain.AirHeight))
+				body.TopLeft = body.TopLeft.Add(image.Pt(shear16/2000, v.airHeight))
 				return body, 0
 			}
 			body.TopLeft.X -= pivot

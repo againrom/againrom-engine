@@ -378,6 +378,11 @@ type Viewer struct {
 	// per map and never rebuilt per frame.
 	sackFrames []*terrain.StaticFrame
 
+	// airHeight is how many pixels a flying body, its bars and marks stand
+	// above its ground point in the viewer's game; its shadow stays on the
+	// ground (ANIM-770, ANIM-561).
+	airHeight int
+
 	// sacks is this refresh's ground-sack list: one MapSack per entry of the
 	// world's own list, in the world's own order, or nil for a viewer never
 	// given any.
@@ -2440,6 +2445,9 @@ type MapSack struct {
 func (v *Viewer) SetSackFrames(frames []*terrain.StaticFrame) {
 	v.sackFrames = frames
 }
+
+// SetAirHeight sets the game's height of a flying unit.
+func (v *Viewer) SetAirHeight(pixels int) { v.airHeight = pixels }
 
 // SetSacks hands the viewer the world's ground-sack list for this refresh:
 // one MapSack per entry, in the world's own order. It mirrors SetEntities'
