@@ -7,6 +7,7 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alch"
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/herokind"
 	"againrom/pkg/mapload"
 	"againrom/pkg/rules"
 	"againrom/pkg/sim"
@@ -65,6 +66,12 @@ func (s *storedCharacter) readArchive(blob []byte, t *mapload.Table) error {
 	member.FigureFace = ordinaryPartyFace(hero)
 	s.archived, s.skillXP, s.spells = &member, member.Carry.SkillXP, member.KnownSpells
 	s.hasXP = s.hasXP || s.skillXP != [data.SkillSlots]int32{}
+	// The archived Human gives class and sex, not the header (HERO-246).
+	if kind := int32(c.Basis.Human.TypeID) - sim.HumanTypeID; kind >= 0 && kind <= int32(herokind.FemaleMage) && len(s.result.Choices) > 0 {
+		k := herokind.Kind(kind)
+		s.result.Choices[chargenChoiceSex] = int(boolInt32(k.Female()))
+		s.result.Choices[chargenChoiceClass] = int(boolInt32(k.Mage()))
+	}
 	if len(s.result.Stats) != 0 {
 		for i, row := range characterStats {
 			s.result.Stats[row] = archivedStat(c, i, s.result.Stats[row], t)
@@ -75,8 +82,8 @@ func (s *storedCharacter) readArchive(blob []byte, t *mapload.Table) error {
 }
 
 // archivedOver is the archived hero as the member a map entry takes. The
-// file's header made generated, so his identity, class and start weapon stand;
-// a face the archive leaves out does too. The archive's place, pools and load
+// file made generated, so his identity, class and start weapon stand; a face
+// the archive leaves out does too. The archive's place, pools and load
 // belong to the map he left (PARTY-LOSS-006). Every other fact is the archive's.
 func archivedOver(generated, archived mapload.PartyMember) mapload.PartyMember {
 	p := mapload.CloneParty([]mapload.PartyMember{archived})[0]

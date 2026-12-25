@@ -45,7 +45,7 @@ func unitD8Values(class string, values map[string]uint32, live bool) (map[string
 		normalized["Capacity"] = 300
 		capacity = true
 	}
-	if normalized["U8E"] == 0 && normalized["U90"] != 0 {
+	if capacity && normalized["U8E"] == 0 && normalized["U90"] != 0 {
 		normalized["U8E"] = normalized["U90"]
 		ownWeight = true
 	}

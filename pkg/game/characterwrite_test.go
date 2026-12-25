@@ -261,6 +261,11 @@ func TestStoredCharacterReadsBackAsGenerated(t *testing.T) {
 	if c, err := alch.Read(b); err != nil || string(c.Name) != "Aeryn" || c.Stats != [4]uint32{21, 22, 23, 24} || c.Flags != 5 || c.Store74 != 0xc0 {
 		t.Fatalf("first game read %+v, %v", c, err)
 	}
+	faced := newAlchFile("Aeryn", [4]int{21, 22, 23, 24})
+	faced[0x68] = 3
+	if c, err := firstStoredCharacter(first, faced); err != nil || first.storedParty(c)[0].FigureFace != 3 {
+		t.Fatalf("a file with face 3 entered with %+v, %v", c.result, err)
+	}
 	row := firstCharacterFiles
 	row.fileName = func(at int) (string, bool) { return "game0000.chr", at == 0 }
 	if name, _, err := first.writeCharacter(row, store, storedCharacter{result: res(0, 0)}, ""); err == nil ||

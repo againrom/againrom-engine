@@ -294,9 +294,10 @@ func TestSecondEditorUnitBookGivesTheSpellAlone(t *testing.T) {
 // them, and one Undo brings unit and records back.
 func TestEditorDeletingAUnitTakesItsSpellRecords(t *testing.T) {
 	// A record of the unit arm that holds no cell: the game binds it by the
-	// id alone, so it goes with the unit all the same.
+	// id alone, so it goes with the unit all the same. One that is a trap too
+	// stays (ALM-EDITDEL-299).
 	const spell = 6
-	e := spellMap(t, cellSpellBytes(0, 0, 0, 8, 0, spell, 30))
+	e := spellMap(t, cellSpellBytes(0, 0, 0, 8, 0, spell, 30), cellSpellBytes(0, 1, 1, 9, 0, 7, 30))
 	s := e.Document().Edits.(*mapInspectionEdits)
 	withBook := bytes.Clone(s.model.Bytes())
 	if _, given := unitBookRecords(t, withBook, spell); len(given) != 1 {
@@ -313,6 +314,9 @@ func TestEditorDeletingAUnitTakesItsSpellRecords(t *testing.T) {
 		if e.A&8 != 0 && uint16(e.SpellRaw&0xff) == spell {
 			t.Fatalf("record %d still gives spell %d after the unit was deleted", i, spell)
 		}
+	}
+	if !slices.ContainsFunc(m.Enchantments, func(e alm.Enchantment) bool { return e.A == 9 }) {
+		t.Fatal("the unit took a trap with it")
 	}
 	if !s.model.Undo() {
 		t.Fatal("nothing to undo")

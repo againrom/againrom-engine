@@ -59,7 +59,11 @@ func dialoguePart(payload []byte, part int, audience EventAudience) (string, boo
 // tips is the `tips=` value the accepted tag carries, and whether it carries
 // one (TRIG-TIPS-087). Tags are case-folded, so `Tips=3` counts.
 func (r dialogueRead) tips() (int, bool) {
-	return r.number("tips=")
+	if !r.accepted {
+		return 0, false
+	}
+	n, digits, _ := tagNumber(r.tag, "tips=")
+	return n, digits
 }
 
 func (r dialogueRead) number(key string) (int, bool) {

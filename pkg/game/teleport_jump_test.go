@@ -58,7 +58,7 @@ func TestCellDisplacementDrawsOnlyAdjacentSteps(t *testing.T) {
 				adjacent := delta.X >= -1 && delta.X <= 1 && delta.Y >= -1 && delta.Y <= 1
 				wantStep, wantDistance := image.Point{}, 0
 				if idle {
-					wantDistance = 32
+					wantDistance = 33
 				}
 				if adjacent && delta != (image.Point{}) {
 					wantStep = delta
@@ -117,7 +117,8 @@ func TestMapPlacementDrawsAtDestination(t *testing.T) {
 	mw.advanceOdometers()
 	mw.push()
 	draw := teleportJumpPushed(t, mw, 1)
-	if draw.Cell != destination || draw.Step != (image.Point{}) || mw.drawnMoving[1] || mw.walk[1].dist != 0 {
+	// The class has an idle cycle, so the clock counts one tick at rest.
+	if draw.Cell != destination || draw.Step != (image.Point{}) || mw.drawnMoving[1] || mw.walk[1].dist != 1 {
 		t.Fatalf("placement cell=%v step=%v moving=%t distance=%d", draw.Cell, draw.Step, mw.drawnMoving[1], mw.walk[1].dist)
 	}
 	if mw.world.Hash() != before {

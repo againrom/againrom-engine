@@ -258,8 +258,9 @@ func TestAStopResetsOnlyAClassWithNoIdleCycle(t *testing.T) {
 	if got := mw.walk[0].dist; got != 0 {
 		t.Errorf("a class with no idle cycle stood still and kept %d units, want 0", got)
 	}
-	if got := mw.walk[1].dist; got != 256 {
-		t.Errorf("a class with an idle cycle stood still and kept %d units, want its own 256", got)
+	// One clock serves the walk and the rest (ANIM-PHASE-003, ANIM-WALK-013).
+	if got := mw.walk[1].dist; got != 257 {
+		t.Errorf("a class with an idle cycle stood one tick and has %d units, want 257", got)
 	}
 }
 

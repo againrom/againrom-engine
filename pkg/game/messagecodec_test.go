@@ -27,6 +27,9 @@ func TestMessageCodecKeepsAttributesAndOtherPages(t *testing.T) {
 	if got, err := d.write(edits, false); err != nil || got != strings.Replace(raw, "npc=21", "npc=23", 1) {
 		t.Fatal("speaker write changed an opaque attribute", err, got)
 	}
+	if got := setMessageAttribute("part=1,npc= +21,tips=7", speakerTag, 23); got != "part=1,npc=23,tips=7" {
+		t.Fatal("speaker write left a sign or a digit", got)
+	}
 	edits[0].Speaker = 21
 	edits[1].Body = "Changed"
 	got, err := d.write(edits, false)

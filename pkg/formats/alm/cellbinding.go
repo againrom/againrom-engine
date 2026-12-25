@@ -41,9 +41,9 @@ func (m *Map) CellBindings() ([]CellBinding, error) {
 	return out, nil
 }
 
-// sackBound is the set of type-9 record indexes a loot element links to: the
+// SackBound is the set of type-9 record indexes a loot element links to: the
 // sack binding the building and unit arms both exclude.
-func (m *Map) sackBound() map[uint32]bool {
+func (m *Map) SackBound() map[uint32]bool {
 	bound := map[uint32]bool{}
 	if loot, err := m.Loot(); err == nil {
 		for _, r := range loot.Records {
@@ -66,7 +66,7 @@ func (m *Map) UnitSpellRecords(id uint16) map[uint16][]int {
 	if m == nil {
 		return out
 	}
-	bound := m.sackBound()
+	bound := m.SackBound()
 	for i, r := range m.Enchantments {
 		if r.A&8 != 0 && !bound[uint32(i)] && uint32(r.B)|uint32(r.C)<<16 == uint32(id) {
 			spell := uint16(r.SpellRaw & 0xff)
@@ -94,7 +94,7 @@ func (m *Map) BuildingCasters() []BuildingCasterRecord {
 	if m == nil {
 		return nil
 	}
-	bound := m.sackBound()
+	bound := m.SackBound()
 	var out []BuildingCasterRecord
 	for i, r := range m.Enchantments {
 		if r.A&4 == 0 || r.X == 0 && r.Y == 0 || bound[uint32(i)] {

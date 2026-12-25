@@ -62,6 +62,10 @@ type Meta struct {
 	Extra   [2]uint32
 }
 
+// SessionMode reports the mode word of a map for several players: above 1 as
+// a signed number (ALM-MODE-070, R2-ENGINE-2651).
+func SessionMode(word70 uint32) bool { return int32(word70) > 1 }
+
 // Object is one placed object/structure (type4). X/Y are u32 fixed-point (/256;
 // integer tile = value>>8). Kind (+0x08) is the extension discriminator: a record
 // whose Kind == 0x21 appends an 8-byte extension (ALM-OBJ-034), retained raw in
@@ -76,6 +80,17 @@ type Object struct {
 	Field0E uint32 // +0x0e owner slot
 	Field12 uint16 // +0x12 structure id
 	Ext     []byte // +0x14 extension (8 bytes) iff Kind==0x21, else nil
+}
+
+// Anchor is where the structure stands, X and Y in 1/256 of a cell. The games
+// keep its cell in a word, so higher bits of X and Y are dropped
+// (ALM-PLACE-033).
+func (o Object) Anchor() (x, y uint32) { return o.X & 0xffffff, o.Y & 0xffffff }
+
+// Cell is the cell of the anchor.
+func (o Object) Cell() (col, row int) {
+	x, y := o.Anchor()
+	return int(x >> 8), int(y >> 8)
 }
 
 // VariableExtent is the author-sized rectangle of a bridge record: the low

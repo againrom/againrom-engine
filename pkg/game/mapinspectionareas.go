@@ -45,7 +45,7 @@ func addBoxArea(m *mapedit.Editor, vars *variableNumbers, box image.Rectangle, t
 	if err != nil {
 		return err
 	}
-	if view.Meta.Word70 > 1 {
+	if alm.SessionMode(view.Meta.Word70) {
 		return wordErr("editor.err.areahero")
 	}
 	if box.Empty() || !box.In(image.Rect(0, 0, min(view.Width, 256), min(view.Height, 256))) {

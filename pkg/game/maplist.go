@@ -407,10 +407,6 @@ func (m *archiveMaps) Read(name string) ([]byte, error) {
 	return readMapSource(m.containers, nil, ui.MapSource{Kind: ui.SourceScenario, Path: name})
 }
 
-// multiplayerMinWord70 is the least +0x70/+0x84 word of a map either game's
-// choice lists (SESS-100, R2-ENGINE-2635).
-const multiplayerMinWord70 = 2
-
 // MultiplayerMapRule is one game's multiplayer map choice rule: ShowLevel shows +0x88
 // (R2-ENGINE-1842), and LevelMin..LevelMax clamps the choice level bounds.
 // Extras gives the page Size and Level columns, Chat, Players and the host
@@ -450,7 +446,9 @@ func MultiplayerMaps(list []MapEntry, rule MultiplayerMapRule) (kept []MapEntry,
 			failed++
 			continue
 		}
-		if int32(e.Word70) < multiplayerMinWord70 {
+		// Either game's choice lists the maps for several players alone
+		// (SESS-100, R2-ENGINE-2635).
+		if !alm.SessionMode(e.Word70) {
 			continue
 		}
 		kept = append(kept, e)

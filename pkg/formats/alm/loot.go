@@ -66,6 +66,17 @@ func (r LootRecord) Ground() bool { return r.Owner == 0 }
 func (r LootRecord) CellX() int32 { return int32(r.X) >> 8 }
 func (r LootRecord) CellY() int32 { return int32(r.Y) >> 8 }
 
+// SackCell is the cell of the sack r lays on m: the low byte of each cell
+// coordinate (ALM-SACK-065). A map past 256 cells, which only this engine
+// loads, keeps the whole coordinate.
+func (m *Map) SackCell(r LootRecord) (x, y int32) {
+	x, y = r.CellX(), r.CellY()
+	if m.Width > 256 || m.Height > 256 {
+		return x, y
+	}
+	return x & 0xff, y & 0xff
+}
+
 // Loot is a map's decoded type-8 payload: every loot record the section
 // authors, in file order.
 type Loot struct {
@@ -86,7 +97,8 @@ func ItemIndex(code uint16) uint8 {
 // LinkedLoot is Loot as both games hold it once the units are read: a record a
 // unit's own link names takes that unit's id as owner, whatever its head says,
 // a later unit's over an earlier one's (ALM-LINK-321, R2-ASSET-119). A link
-// past the records, which the original reads outside them, joins nothing.
+// past the records joins nothing here; the original's signed test admits those
+// from 0x80000001 on, which aliases record 0, and what the rest reach is unknown.
 func (m *Map) LinkedLoot() (Loot, error) {
 	loot, err := m.Loot()
 	if err != nil {

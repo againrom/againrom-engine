@@ -392,11 +392,11 @@ type heroScanActor struct {
 // campaignScriptPartyRefs binds the hero band (value 10001+k) through the
 // binder, mapload.BindHeroBand: the party in list order, then placed in scan
 // order (TRIG-MAPORD-105, TRIG-MAPORD-108). Members count as named; a map
-// with player capacity above one resolves nothing. A party it resolves
+// for several players resolves nothing. A party it resolves
 // against is the binding roster (ScriptRefs.Roster).
 func campaignScriptPartyRefs(m *alm.Map, table *mapload.Table, party []mapload.PartyMember, entity func(int) sim.EntityID, placed []heroScanActor) mapload.ScriptRefs {
 	var refs mapload.ScriptRefs
-	if len(party) == 0 || m != nil && m.Meta.Word70 > 1 {
+	if len(party) == 0 || m != nil && alm.SessionMode(m.Meta.Word70) {
 		return refs
 	}
 	refs.Roster, refs.PartyHeroes = true, true

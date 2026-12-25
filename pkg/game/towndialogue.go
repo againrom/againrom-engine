@@ -50,11 +50,10 @@ func (d *townDialogueState) lookup(c talkCursor, audience EventAudience, p townT
 	if c.part < townTalkLowestPart {
 		return false
 	}
-	rules := audience.tagRules()
 	var note func(tag string)
 	if p.standingFace {
 		note = func(tag string) {
-			speaker, named := rules.speaker(tag)
+			speaker, named := tagSpeaker(tag)
 			d.portrait = named
 			if named {
 				d.speaker = speaker
@@ -71,7 +70,7 @@ func (d *townDialogueState) lookup(c talkCursor, audience EventAudience, p townT
 	d.text, d.tag, d.displayPart, d.shown = r.text, r.tag, c.part, true
 	d.QueueMusicTune(r.musicTune())
 	if !p.standingFace {
-		d.speaker, d.portrait = rules.speaker(r.tag)
+		d.speaker, d.portrait = tagSpeaker(r.tag)
 		if !d.portrait {
 			d.face, d.faceWindow = nil, image.Rectangle{}
 		}
@@ -80,7 +79,7 @@ func (d *townDialogueState) lookup(c talkCursor, audience EventAudience, p townT
 }
 
 func dialogueInteger(s string) (int, bool) {
-	s = strings.TrimLeft(s, " \t\r\n")
+	s = strings.TrimLeft(s, " \t\r\n\v\f")
 	end := 0
 	if len(s) > 0 && (s[0] == '+' || s[0] == '-') {
 		end++

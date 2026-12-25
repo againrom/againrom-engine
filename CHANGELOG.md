@@ -278,6 +278,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] A key of an original save bound to a potion or another item the hero no longer carries works again as soon as he carries one. It stayed dead until the next load.
 - [BASE] An inn on a map counts a unit that lies unconscious too: for the quests it offers, for their pay and among the raised units it asks you to bring, as in the original. Before, such a unit was passed over.
 - [ROM2] In the Russian game an inn on a map offers a potion of a statistic by the hero's own value, without what he wears, as in the original. Before, a worn bonus could take the potion off the list.
+- [ROM1] Network game: a hero from his file now wears the face the file states from his first map on, and a file whose header disagrees with the hero it holds enters with that hero's money, class and sex, as in the original. Before, he had the face of the ready-made hero, and the header won.
+- [BASE] A creature that moves while it stands, such as a bee, a bat, a ghost or a dragon, now goes on from the picture its last step, turn or blow left it in, as in the original. Before, its rest and its walk were counted apart.
+- [ROM1] After a LOAD, where the lights of two buildings meet, the building the original draws last by the numbers of the save now lights the place. Before, the order on the map decided.
 
 ### For map makers and modders
 
@@ -378,6 +381,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A pointer sheet of a mod with more pictures than the game's own shows as many as the game names, and the text of the F1 window ends at the first zero byte of `help.txt` (that also in the second game), as in the original.
 - [ROM2] A script that puts a unit back on a map or in place of another tries the cells in the original's order, and in a multiplayer game leaves the top rows free. A check for the unit someone attacks reads a number of 32768 or more as negative, as in the original.
 - [ROM2] The health and the maximum health you set for a unit on a map are what it has in play at every difficulty, as in the original. Before, the maximum was not read, and the easy level halved the health.
+- [BASE] A campaign map whose mode is a negative number now keeps the hero in the conditions of its script, as in the original. Before, no condition or action about the hero worked there.
+- [BASE] The number after `npc=` and `tips=` in a dialogue is now read as in the original: from the five characters after `=`, where a space or a sign may stand before the digits. Before, `npc=+21` named nobody, and a longer number counted whole.
+- [BASE] A thing of a map whose code has the class 13 is now an armour, in the game and in the save, as in the original. Before, it was a plain thing without a name.
+- [BASE] A building or a sack whose coordinate in the map file has extra high bits now stands where the original puts it, in the picture and in the game. Before, such a building was not drawn and such a sack was missing. A map wider than 256 cells keeps its sacks as they were.
+- [ROM1] In the map editor a deleted building now leaves the enchantment a thing uses, and a deleted unit leaves a trap that also names it, as in the original editor. Before, both went with it. A casting record of the building without a cell now goes too.
 
 ### For developers
 

@@ -481,7 +481,7 @@ func (e *MapEditor) keyDrawArea(string) error {
 		e.message = e.plainWord("editor.area.noscript")
 		return nil
 	}
-	if p, ok := e.mapPanel(); ok && p.MapFacts().Mode > 1 {
+	if e.multiplayer() {
 		e.message = e.plainWord("editor.area.multiplayer")
 		return nil
 	}

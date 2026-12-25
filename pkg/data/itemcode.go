@@ -32,11 +32,15 @@ const (
 	ItemCarried
 )
 
+// lastArmourClass is the last class made as an armour, one past the doll's
+// slots (ITEM-CODE-029, ITEM-LOAD-180).
+const lastArmourClass = 13
+
 // itemFamilies is the family of each value of field B.
 var itemFamilies = func() (t [16]ItemFamily) {
 	t[weaponItemClass] = ItemWeapon
 	t[shieldItemClass] = ItemShield
-	for b := shieldItemClass + 1; b <= EquipSlots; b++ {
+	for b := shieldItemClass + 1; b <= lastArmourClass; b++ {
 		t[b] = ItemArmour
 	}
 	t[ItemClassCarried] = ItemCarried

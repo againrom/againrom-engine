@@ -198,10 +198,13 @@ func TestARecordOutsideTheMapIsDroppedAndTheLoadSucceeds(t *testing.T) {
 		llHead(0, 0, llCell(5), llCell(5), 1),
 		// record 1: ground, cell (50,50) — outside it.
 		llHead(0, 0, llCell(50), llCell(50), 2),
+		// record 2: ground, cell (262,5) — a cell is a byte, so (6,5)
+		// (ALM-SACK-065).
+		llHead(0, 0, llCell(262), llCell(5), 100),
 	)
 	m := &alm.Map{
 		Width: 10, Height: 10, FormatVersion: 990,
-		Meta:        alm.Meta{Word2C: 2},
+		Meta:        alm.Meta{Word2C: 3},
 		LootSection: alm.LootSection{Body: body},
 		Units:       []alm.Unit{{Owner: 1, X: 0x0180, Y: 0x0180}},
 	}
@@ -214,8 +217,12 @@ func TestARecordOutsideTheMapIsDroppedAndTheLoadSucceeds(t *testing.T) {
 		t.Errorf("the map's own unit did not load: %d entities, want 1", len(got))
 	}
 	got := w.Sacks()
-	if len(got) != 1 || got[0].X != 5 || got[0].Y != 5 {
-		t.Errorf("Sacks() = %+v, want exactly one sack at (5,5) — the out-of-bounds record dropped", got)
+	if len(got) != 2 || got[0].X != 5 || got[0].Y != 5 || got[1].X != 6 || got[1].Y != 5 || got[1].Gold != 100 {
+		t.Errorf("Sacks() = %+v, want sacks at (5,5) and (6,5) — the out-of-bounds record dropped", got)
+	}
+	m.Width = 300
+	if x, y := m.SackCell(alm.LootRecord{X: llCell(262), Y: llCell(5)}); x != 262 || y != 5 {
+		t.Errorf("SackCell = (%d,%d) of a map past 256 cells, want (262,5)", x, y)
 	}
 }
 

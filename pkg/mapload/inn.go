@@ -31,7 +31,8 @@ func InnPlacements(m *alm.Map, t *Table) sim.InnMap {
 	inns.Rewards = innRewardItems(t)
 	for i, o := range m.Objects {
 		key := alm.ShopStockID(o.Field12)
-		site := sim.InnSite{Structure: sim.StructureID(i), Key: key, Col: int32(o.X >> 8), Row: int32(o.Y >> 8), Word: words[key], Flags: flags[key]}
+		col, row := o.Cell()
+		site := sim.InnSite{Structure: sim.StructureID(i), Key: key, Col: int32(col), Row: int32(row), Word: words[key], Flags: flags[key]}
 		inns.Sites = append(inns.Sites, site)
 	}
 	if t != nil {

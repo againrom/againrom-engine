@@ -221,7 +221,7 @@ func TestTheTwoSpeakerTestsAreDifferentTests(t *testing.T) {
 }
 
 func TestEventPartSpeakerReadsThePartsOwnTag(t *testing.T) {
-	payload := []byte("<NPC=21, Part=1, female, tips=2 >first<Part=2>second<npc=44,part=3>third")
+	payload := []byte("<NPC=21, Part=1, female, tips=2 >first<Part=2>second<npc=44,part=3>third<part=7,npc=123456>long<part=8,npc= +21>signed")
 	for _, tc := range []struct {
 		part    int
 		want    int
@@ -232,6 +232,8 @@ func TestEventPartSpeakerReadsThePartsOwnTag(t *testing.T) {
 		{2, 0, false, "a part that names nobody"},
 		{3, 44, true, "a later part naming a different speaker"},
 		{4, 0, false, "a part that is not there"},
+		{7, 12345, true, "a number past five characters (DLG-NPCTAG-018)"},
+		{8, 21, true, "white space and a sign before the number"},
 	} {
 		got, named := game.EventPartSpeaker(payload, tc.part, game.EventAudience{})
 		if got != tc.want || named != tc.named {

@@ -991,11 +991,11 @@ func (e *MapEditor) syncEntryFields() {
 	}
 }
 
-// multiplayer reports a map whose player capacity is above one: a hero
-// number names no unit there (TRIG-HEROORD-075).
+// multiplayer reports a map whose mode, a signed number, is above one: a hero
+// number names no unit there (TRIG-HEROORD-075, ALM-MODE-070).
 func (e *MapEditor) multiplayer() bool {
 	p, ok := e.mapPanel()
-	return ok && p.MapFacts().Mode > 1
+	return ok && int32(p.MapFacts().Mode) > 1
 }
 
 // Single-player rows default to hero 1, others to the first target on the map.

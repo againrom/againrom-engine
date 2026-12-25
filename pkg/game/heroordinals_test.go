@@ -105,6 +105,11 @@ func TestHeroOrdinalRefsUnresolvedAndGatedCases(t *testing.T) {
 	if refs := campaignScriptPartyRefs(multi, table, two, id, nil); refs.HasHero || refs.HasCompanion {
 		t.Fatal("a map whose player capacity exceeds one resolved a hero ordinal", refs)
 	}
+	// The mode word is a signed number (ALM-MODE-070).
+	multi.Meta.Word70 = 0xffffffff
+	if refs := campaignScriptPartyRefs(multi, table, two, id, nil); !refs.HasHero || !refs.HasCompanion {
+		t.Fatal("a map with a negative mode resolved no hero", refs)
+	}
 	if refs := campaignScriptPartyRefs(&alm.Map{}, nil, two, id, nil); !refs.HasHero || refs.HasCompanion {
 		t.Fatal("without a registry only ordinal 0 resolves", refs)
 	}

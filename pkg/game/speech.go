@@ -141,7 +141,7 @@ func (names townSpeechNames) name(source, tag string, audience EventAudience) (t
 		return townSpeechName{}, true
 	}
 	f := names.families[at]
-	npc, _ := audience.tagRules().speaker(tag)
+	npc, _ := tagSpeaker(tag)
 	middle := f.fixed
 	if middle == "" {
 		letter := names.plainLetter
@@ -261,7 +261,7 @@ func (t *townScreen) townSpeechPath() (string, bool) {
 		class = "m"
 	}
 	// A speaker whose sex/class recording the install lacks plays the
-	// pager's own leaf name (DLG-SOUND-028, DLG-VOICE-074).
+	// pager's own leaf name (DLG-SOUND-028): the engine's choice (DIV-3238).
 	if hero := path.Dir(name) + "/" + sex + class + "_" + strings.TrimPrefix(leaf, "npc"); t.in.SpeechBank.has(hero) {
 		return hero, true
 	}

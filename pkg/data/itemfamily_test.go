@@ -14,7 +14,7 @@ func TestItemFamilyByClass(t *testing.T) {
 			want = data.ItemWeapon
 		case b == 2:
 			want = data.ItemShield
-		case b >= 3 && b <= 12:
+		case b >= 3 && b <= 13: // ITEM-CODE-029
 			want = data.ItemArmour
 		case b == data.ItemClassCarried:
 			want = data.ItemCarried

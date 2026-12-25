@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"cmp"
 	"encoding/binary"
 	"fmt"
 	"slices"
@@ -93,6 +94,18 @@ func cloneSavedStructures(src []SavedStructure) []SavedStructure {
 // SavedStructures distinguishes absent legacy state from a saved empty roster.
 func (w *World) SavedStructures() ([]SavedStructure, []SavedStructureCell, bool) {
 	return cloneSavedStructures(w.savedStructures), slices.Clone(w.savedStructureCells), w.hasSavedStructures
+}
+
+// StructureRuntimeID is the runtime id a structure was made or saved with, or
+// false where the World holds none.
+func (w *World) StructureRuntimeID(id StructureID) (uint32, bool) {
+	i, ok := slices.BinarySearchFunc(w.savedStructures, id, func(s SavedStructure, id StructureID) int {
+		return cmp.Compare(s.ID, id)
+	})
+	if !ok {
+		return 0, false
+	}
+	return w.savedStructures[i].RuntimeID, w.savedStructures[i].RuntimeID != 0
 }
 
 func validateSavedStructures(structures []Structure, source []SavedStructure, cells []SavedStructureCell) error {

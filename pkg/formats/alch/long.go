@@ -50,10 +50,24 @@ func (l Long) Archive() []byte {
 	return l.Payload[min(playerSize, len(l.Payload)):]
 }
 
-// Counts are the rows +0x90, +0x94 and +0x98: Player +0x48, +0x4c and +0x54.
+// Purse is the money the hero joins with: the Player bytes' (HERO-246), the
+// header's where the payload holds none.
+func (l Long) Purse() uint32 {
+	if len(l.Payload) < playerSize {
+		return l.Money
+	}
+	return binary.LittleEndian.Uint32(l.Payload)
+}
+
+// Counts are Player +0x48, +0x4c and +0x54 the hero joins with, from the
+// payload as Purse; the rows +0x90, +0x94 and +0x98 repeat them.
 func (l Long) Counts() (c [3]uint32) {
+	from := l.Rows[:]
+	if len(l.Payload) >= playerSize {
+		from = l.Payload[4:]
+	}
 	for i := range c {
-		c[i] = binary.LittleEndian.Uint32(l.Rows[4*i:])
+		c[i] = binary.LittleEndian.Uint32(from[4*i:])
 	}
 	return c
 }

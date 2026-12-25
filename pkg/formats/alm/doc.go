@@ -10,8 +10,9 @@
 // (payloadSize 0) record is typed directly.
 //
 // TEN RECORDS IS THE SHIPPED WRITER'S HABIT, NOT THE CONTAINER'S RULE. The
-// engine's loader gates the count only at >= 3 and requires just the type-1 and
-// type-2 records, because those two are the planes its world builder
+// engine's loader gates the count only at >= 3 and sets an error status for a
+// missing type-1 or type-2 record alone. Its mission caller tests type-2 only,
+// and a whole run without type-1 is unknown: both are planes the world builder
 // dereferences per cell with no null test (ALM-REQ-055). A missing type-3 it
 // manufactures as a W x H zero plane; types 4 and 6..9 it skips, the loops of
 // 4, 6 and 8 being bounded by type-0 fields and 7 and 9 by counts of their own

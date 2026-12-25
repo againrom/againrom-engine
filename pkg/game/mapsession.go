@@ -73,11 +73,15 @@ type storedCharacter struct {
 // generator's pages hold.
 const maxStoredStat = 255
 
+// storedFaceBits are the bits of a stored face that name one (SESS-HERO-014).
+const storedFaceBits = 0x3f
+
 // firstStoredCharacter reads an AlCh file: its name, class and sex bits 7
-// and 6, four statistics and skill slot (HERO-241). A short form joins with
-// the purse 100 and its statistics, all four 25 past the budget (HERO-244);
-// a long form gives its money and the archived hero, or, without an archive,
-// the worn entries (HERO-246, HERO-247, ITEM-281). An archive no reader takes
+// and 6, four statistics, skill slot and face, 0 the preset's (HERO-241). A
+// short form joins with the purse 100 and its statistics, all four 25 past
+// the budget (HERO-244); a long form gives its payload's money and archived
+// hero, or, without an archive, the worn entries (HERO-246, HERO-247,
+// ITEM-281). An archive no reader takes
 // refuses the file, which keeps its bytes (DIV-6999).
 func firstStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 	c, err := alch.Read(b)
@@ -99,6 +103,7 @@ func firstStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 		return storedCharacter{}, err
 	}
 	s.purse = initialPlayerPurse
+	s.result.Face = int(c.Store90[4] & storedFaceBits)
 	if long {
 		l, err := alch.ReadLong(c.Long)
 		if err != nil {
@@ -107,7 +112,7 @@ func firstStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 		if s.items, err = firstItems(l, f.Table); err != nil {
 			return storedCharacter{}, err
 		}
-		s.purse = l.Money
+		s.purse = l.Purse()
 		counts := l.Counts()
 		s.tally = sim.PlayerTally{Monsters: counts[0], Players: counts[1], Deaths: counts[2]}
 		if archive := l.Archive(); len(archive) > 0 {

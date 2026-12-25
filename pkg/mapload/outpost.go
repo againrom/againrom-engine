@@ -5,9 +5,8 @@ import (
 	"againrom/pkg/sim"
 )
 
-// sessionMap reports a map for several players: its mode word above 1, as a
-// signed number (R2-ENGINE-2651).
-func sessionMap(m *alm.Map) bool { return m != nil && int32(m.Meta.Word70) > 1 }
+// sessionMap reports a map for several players (alm.SessionMode).
+func sessionMap(m *alm.Map) bool { return m != nil && alm.SessionMode(m.Meta.Word70) }
 
 // SelfMark is what the map gives the Self loop: the gate, type-0 dword 0x84
 // above 1, and the slot of the first type-5 record, in file order, whose name

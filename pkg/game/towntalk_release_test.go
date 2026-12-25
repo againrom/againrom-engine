@@ -121,7 +121,7 @@ func TestReleaseSecondTownTalkOKThroughTheWindow(t *testing.T) {
 		if page > 64 || !ok || f.Town.talk.part != page {
 			t.Fatalf("page %d: part %d, installed part found %v", page, f.Town.talk.part, ok)
 		}
-		speaker, named := audience.tagRules().speaker(r.tag)
+		speaker, named := tagSpeaker(r.tag)
 		face, window, found := s.resolver.SpeakerFace(speaker)
 		if !named || !found || face == nil {
 			t.Fatalf("page %d: speaker %d named %v has no face", page, speaker, named)

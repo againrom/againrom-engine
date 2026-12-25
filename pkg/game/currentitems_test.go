@@ -594,7 +594,7 @@ func TestCurrentItemRecordPreservesValueAndConcreteClass(t *testing.T) {
 	}{
 		{"held weapon with known weight", sim.ItemInstance{Code: 0x810d, WeightPresent: true, Weight: 19, Price: 731, Kind: 0, Effects: []sim.ItemEffect{{Kind: 41, Operand: 0x70002}}}, true, "Weapon"},
 		{"explicit pack BaseItem", sim.ItemInstance{Code: 0x810d, WeightPresent: true, Weight: 19, Price: 731, Kind: 0}, false, "Item"},
-		{"plain potion", sim.PlainItem(0x0d0d), false, "Item"},
+		{"armour of class 13", sim.PlainItem(0x0d0d), false, "Armor"},
 		{"plain scroll", sim.PlainItem(0x0e0d), false, "Item"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

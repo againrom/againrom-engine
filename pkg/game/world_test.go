@@ -664,7 +664,7 @@ func TestEntityStandsOnItsOwnUnitsMarkerCellAtTickZero(t *testing.T) {
 // freshly opened screen stands at scene 0 with an empty facing memory, so
 // every entity is idle at octant 0. Classes 3 (S 9, no idle cycle), 7 and 34
 // (zero descriptors) stand — g = 2*0 = 0, frame 0, plain. Class 21 plays its
-// idle cycle: TailBase 16 + slot 0*2 + IdleTrack[(scene 0 + id 2) mod 2 = 0]
+// idle cycle: TailBase 16 + slot 0*2 + IdleTrack[its clock 0 mod 2 = 0]
 // = 16, plain. The 16 is the discriminating value — the T4 interim wired
 // Frames[0] for every entity, and this is the assertion that buried it.
 func TestEntityDrawsHandArtExactlyWhereTheBundleHoldsAFrame(t *testing.T) {
@@ -684,7 +684,7 @@ func TestEntityDrawsHandArtExactlyWhereTheBundleHoldsAFrame(t *testing.T) {
 	// the standing index 8 is outside their own sheets and each selector's guard
 	// answers frame 0 — the same square they drew before, reached by the guard
 	// rather than by the arithmetic. Class 21 plays its idle cycle: TailBase 16 +
-	// slot 4*2 + IdleTrack[(scene 0 + id 2) mod 2 = 0] = 24.
+	// slot 4*2 + IdleTrack[its clock 0 mod 2 = 0] = 24.
 	tickZeroFrames := []int{8, 0, 24, 0}
 	for i, d := range draws {
 		if d.Cell != worldFixtureCells[i] {

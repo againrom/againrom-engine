@@ -215,6 +215,24 @@ func TestArchivedHeroReadsBackWhole(t *testing.T) {
 	if err := new(storedCharacter).readArchive(append(firstArchive(hero, f.Table), 0xff), f.Table); err != nil {
 		t.Fatalf("a padded archive was refused: %v", err)
 	}
+	// A header of another class, sex and money leaves the body's (HERO-246).
+	other, err := alch.Read(slices.Clone(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	other.Store74 ^= 0xc0
+	copy(other.Long, []byte{5, 0, 0, 0})
+	mixed, err := alch.Write(other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := firstStoredCharacter(f, mixed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := f.storedParty(body)[0]; body.purse != 77 || p.Mage != hero.Mage || p.FigureDir != hero.FigureDir || p.Class != back.Class {
+		t.Fatalf("a header of another hero entered with %d gold, mage %v, figure %q, class %d", body.purse, p.Mage, p.FigureDir, p.Class)
+	}
 
 	got.doc = doc
 	got.items, got.hero, got.result.Name = nil, nil, "Other"

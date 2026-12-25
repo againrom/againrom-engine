@@ -121,13 +121,18 @@ func (mw *mapWorld) burningTreeLightStamps(out []ui.LightStamp) []ui.LightStamp 
 
 // structureLightRank orders the structure walk: buckets of the runtime id
 // ascending, in one bucket the later file record first (ANIM-449, UNIT-711).
-// File record 0 has runtime id 2 (SAV-ID-015).
-func structureLightRank(a, b sim.Structure) int {
-	bucket := func(s sim.Structure) uint32 { return ((uint32(s.ID) + 2) >> 4) % 17 }
-	if c := cmp.Compare(bucket(a), bucket(b)); c != 0 {
-		return c
+// Where the World holds no id, file record 0 has 2 (SAV-ID-015).
+func structureLightRank(w *sim.World) func(a, b sim.Structure) int {
+	bucket := func(s sim.Structure) uint32 {
+		id, ok := w.StructureRuntimeID(s.ID)
+		if !ok {
+			id = uint32(s.ID) + 2
+		}
+		return uint32(uint16(id)>>4) % 17
 	}
-	return cmp.Compare(b.ID, a.ID)
+	return func(a, b sim.Structure) int {
+		return cmp.Or(cmp.Compare(bucket(a), bucket(b)), cmp.Compare(b.ID, a.ID))
+	}
 }
 
 // structureLightStamps is the structure walk (structureLightRank): a class
@@ -142,7 +147,7 @@ func (mw *mapWorld) structureLightStamps(out []ui.LightStamp) []ui.LightStamp {
 	}
 	tick := int32(mw.view.AnimationCounter())
 	structures := mw.world.Structures()
-	slices.SortFunc(structures, structureLightRank)
+	slices.SortFunc(structures, structureLightRank(mw.world))
 	for _, s := range structures {
 		c := mw.view.StructureClass(s.Kind)
 		if c == nil || c.LightRadius == 0 || structureHealthWord(s) <= 0 {

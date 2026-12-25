@@ -84,12 +84,10 @@ func validEquipSlot(n int) bool { return n >= 1 && n <= EquipSlots }
 // constant naming any one particular slot, because every slot number that
 // reaches a caller is a number an item's own code already carried. It reuses
 // validEquipSlot — the one bound Code, SetCode and Occupied already share
-// — rather than re-spelling it, so ItemClassCarried (14) and a B of 0 fall
-// out of that single comparison with no arm of their own: 14 is past
-// EquipSlots and 0 is below it. The two named non-slots are therefore a
-// CONSEQUENCE of one test, not two special cases written beside it.
+// — rather than re-spelling it, so ItemClassCarried (14), the armour class 13 and
+// a B of 0 fall out of that single comparison with no arm of their own.
 func EquipSlotFor(c ItemCode) (int, bool) {
-	return c.Class(), c.Family().Equipment()
+	return c.Class(), validEquipSlot(c.Class())
 }
 
 // Code is the item code equipment slot n carries, and whether n named a slot

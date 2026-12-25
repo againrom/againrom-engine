@@ -492,7 +492,8 @@ func Structures(m *alm.Map, t *Table) []sim.Structure {
 	c := t.buildings()
 	out := make([]sim.Structure, len(m.Objects))
 	for i, o := range m.Objects {
-		out[i] = sim.Structure{ID: sim.StructureID(i), Col: int32(o.X >> 8), Row: int32(o.Y >> 8), Owner: uint32(uint16(o.Field0E))}
+		col, row := o.Cell()
+		out[i] = sim.Structure{ID: sim.StructureID(i), Col: int32(col), Row: int32(row), Owner: uint32(uint16(o.Field0E))}
 		StructureUseMetadata(&out[i], uint16(byte(o.Kind)), t)
 		if hp, ok := StructureMaxHealth(t, byte(o.Kind)); ok {
 			out[i].Field42 = uint16(hp)
@@ -530,7 +531,7 @@ func sacksFrom(m *alm.Map, t *Table) ([]sim.Sack, error) {
 		if !r.Ground() {
 			continue
 		}
-		x, y := r.CellX(), r.CellY()
+		x, y := m.SackCell(r)
 		if x < 0 || y < 0 || int(x) >= w || int(y) >= h {
 			continue
 		}

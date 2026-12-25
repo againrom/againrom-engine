@@ -123,7 +123,7 @@ type StructureLayer struct {
 func MarkerCells(m *alm.Map) (objects, units []image.Point) {
 	objects = make([]image.Point, 0, len(m.Objects))
 	for _, o := range m.Objects {
-		col, row := terrain.AnchorCell(o.X, o.Y)
+		col, row := o.Cell()
 		objects = append(objects, image.Point{X: col, Y: row})
 	}
 	units = make([]image.Point, 0, len(m.Units))

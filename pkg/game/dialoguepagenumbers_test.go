@@ -75,6 +75,7 @@ func TestMissionDialogueKeepsTheTipsOfAPageWithoutWords(t *testing.T) {
 	for _, tc := range []struct{ name, payload string }{
 		{"page 1", "<part=1 tips=7>"},
 		{"page 2", "<part=1>\r\none\r\n<part=2 tips=7>"},
+		{"the five characters", "<part=1 tips= +0071>"}, // DLG-KEYS-040
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			driver, viewer := missionDialogue(t, tc.payload, nil)

@@ -242,9 +242,10 @@ func resolve(o alm.Object, c data.Collection, counts *StructureCounts) (Footprin
 	// Each extent is the LOW BYTE of its parameter, so neither can exceed 255;
 	// each set is the parameter's own 32 bits reinterpreted, so a row's empty
 	// cell — stored as -1 — reads as an all-ones set rather than as an error.
+	col, row := o.Cell()
 	f := Footprint{
-		Col:      int(o.X >> 8),
-		Row:      int(o.Y >> 8),
+		Col:      col,
+		Row:      row,
 		Width:    int(uint8(p[sizeXSlot])),
 		Height:   int(uint8(p[sizeYSlot])),
 		Blocking: uint32(p[blockingSlot]),

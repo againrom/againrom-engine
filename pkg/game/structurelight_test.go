@@ -171,6 +171,18 @@ func TestLightStructuresOfAClassPulseInPhase(t *testing.T) {
 			}
 		}
 	}
+	// The runtime ids a save states order the walk (ANIM-449): 16 is one bucket
+	// past 2, so the Well's light stands on the shared vertex.
+	mw = structureLightWorld(t, []sim.Structure{litStructure(0, 12, 1, 1, 2, 2), litStructure(1, 15, 3, 1, 2, 2)})
+	if err := mw.world.ConstructSavedStructures([]sim.SavedStructure{
+		{ID: 0, Class: sim.GeneratedBuilding, SourceKey: 21, RuntimeID: 2, Position: [12]byte{1, 1}, Kind: 12},
+		{ID: 1, Class: sim.GeneratedBuilding, SourceKey: 22, RuntimeID: 16, Position: [12]byte{3, 1}, Kind: 15}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	setLightTick(t, mw, 0)
+	if got := lightGrid(mw.objectLightStamps(nil))[image.Pt(3, 2)]; got != 32 {
+		t.Fatalf("the shared vertex is %d, want the Well's 32", got)
+	}
 }
 
 // TERR-LIGHT-288: the structure walk runs before the projectile walk, so a

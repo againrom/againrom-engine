@@ -234,8 +234,12 @@ func TestStructureRecordsCarryOnlyTheWholeKind21Extent(t *testing.T) {
 		{X: 1, Y: 2, Kind: 0x21, Ext: ext},
 		{X: 3, Y: 4, Kind: 0x121, Ext: ext},
 		{X: 5, Y: 6, Kind: 0x21, Ext: []byte{3, 0, 0, 0}},
-		{X: 7, Y: 8, Kind: 0x21, Ext: make([]byte, 8)},
+		{X: 0x01001480, Y: 0x1480, Kind: 0x21, Ext: make([]byte, 8)},
 	})
+	// The cell of an anchor is a word (ALM-PLACE-033).
+	if got := recs[3]; got.X != 0x1480 || got.Y != 0x1480 {
+		t.Errorf("anchor %#x,%#x, want 0x1480,0x1480", got.X, got.Y)
+	}
 	if got := recs[0]; got.VariableWidth != 3 || got.VariableHeight != 6 {
 		t.Fatalf("kind 0x21 extent = %dx%d, want 3x6", got.VariableWidth, got.VariableHeight)
 	}

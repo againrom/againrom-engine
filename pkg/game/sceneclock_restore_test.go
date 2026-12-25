@@ -8,7 +8,7 @@ import (
 	"againrom/pkg/sim"
 )
 
-func TestRestoredMapStartsItsIdleFrameAtTheWorldTick(t *testing.T) {
+func TestRestoredMapKeepsItsIdleFrame(t *testing.T) {
 	m := worldFixtureMap()
 	units := worldFixtureUnitSet()
 	open := func(w *sim.World) *mapWorld {
@@ -52,6 +52,14 @@ func TestRestoredMapStartsItsIdleFrameAtTheWorldTick(t *testing.T) {
 		t.Fatal(err)
 	}
 	cold := open(&world)
+	ids := map[sim.EntityID]sim.EntityID{}
+	for _, e := range world.Entities() {
+		ids[e.ID] = e.ID
+	}
+	// The save holds the clock of the frame (ANIM-PHASE-003).
+	if err := cold.restoreCurrentAnimation(captureCurrentMapMotion(fresh), ids); err != nil {
+		t.Fatal(err)
+	}
 	if cold.world.Tick() != fresh.world.Tick() || cold.scene != fresh.scene {
 		t.Fatalf("after cold load world tick %d, scene %d; running scene %d", cold.world.Tick(), cold.scene, fresh.scene)
 	}

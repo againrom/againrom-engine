@@ -80,10 +80,15 @@ func messageAttribute(tag, key string) (start, end int, ok bool) {
 }
 
 // setMessageAttribute is tag with key set to value, added after a comma when
-// absent; a negative value cuts key, its digits and one separator beside them.
+// absent; a negative value cuts key, its number and one separator beside them.
 func setMessageAttribute(tag, key string, value int) string {
 	start, end, ok := messageAttribute(tag, key)
 	if ok {
+		// White space and a sign belong to the number (tagNumber).
+		if at := end + len(tag[end:]) - len(strings.TrimLeft(tag[end:], " \t\r\n\v\f+-")); end == start && at < len(tag) && tag[at] >= '0' && tag[at] <= '9' {
+			for end = at; end < len(tag) && tag[end] >= '0' && tag[end] <= '9'; end++ {
+			}
+		}
 		if value < 0 {
 			return cutTagWord(tag, start-len(key), end-start+len(key))
 		}

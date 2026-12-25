@@ -41,7 +41,7 @@ func (x *MapInspector) messageUTF8(b []byte) string {
 func splitMessage(raw string) (string, int64) {
 	speaker := int64(-1)
 	if header, body, ok := messageHeader(raw); ok {
-		if id, named := (EventAudience{}).tagRules().speaker(header); named {
+		if id, named := tagSpeaker(header); named {
 			speaker = int64(id)
 		}
 		return body, speaker
@@ -323,12 +323,11 @@ func messageCells(d messageMarkupDocument, heroes [4]EventAudience) []ui.Inspect
 	for i, tag := range d.Tags {
 		at[tag.Open] = i
 	}
-	rules := heroes[0].tagRules()
 	cell := func(source, n int) ui.InspectionMessagePart {
 		tag := d.Tags[source]
 		_, body, _ := tag.text()
 		speaker := int64(-1)
-		if id, named := rules.speaker(tag.Tag); named {
+		if id, named := tagSpeaker(tag.Tag); named {
 			speaker = int64(id)
 		}
 		return ui.InspectionMessagePart{Source: source, Number: n, Body: body, Tag: tag.Tag, Speaker: speaker, Other: tagOthers(tag.Tag, 0)}

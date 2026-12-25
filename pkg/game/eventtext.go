@@ -2,7 +2,6 @@ package game
 
 import (
 	"strconv"
-	"strings"
 
 	"againrom/pkg/base"
 	"againrom/pkg/data"
@@ -271,10 +270,9 @@ var eventArms = []eventArm{
 func (a EventAudience) accepts(tag string) bool { return a.tagRules().accepts(a, tag) }
 
 // eventTags is how a game's tag bodies are read: whether a tag survives an
-// audience, and the speaker number a part's tag names.
+// audience.
 type eventTags interface {
 	accepts(a EventAudience, tag string) bool
-	speaker(tag string) (int, bool)
 }
 
 // eventTagRow is the one eventTags of the games: whether the four speaker
@@ -286,8 +284,6 @@ type eventTagRow struct {
 	// presenceGates rejects a tag whose npcalive= names a speaker not on the
 	// map, or whose npcdead= names one on it.
 	presenceGates bool
-	// keyedSpeaker reads a tag's speaker as the second game's npc= number.
-	keyedSpeaker bool
 }
 
 // firstEventTags read the eight arms with the speaker gate.
@@ -295,20 +291,13 @@ var firstEventTags = eventTagRow{}
 
 // secondEventTags read the four hero arms and the npcalive= and npcdead=
 // gates.
-var secondEventTags = eventTagRow{heroArmsOnly: true, presenceGates: true, keyedSpeaker: true}
+var secondEventTags = eventTagRow{heroArmsOnly: true, presenceGates: true}
 
 func (a EventAudience) tagRules() eventTags {
 	if a.tags == nil {
 		return firstEventTags
 	}
 	return a.tags
-}
-
-func (r eventTagRow) speaker(tag string) (int, bool) {
-	if r.keyedSpeaker {
-		return secondGameTagNumber(tag, speakerTag)
-	}
-	return tagSpeaker(tag)
 }
 
 // accepts is the one tag acceptance over the row's arms and gates.
@@ -356,7 +345,7 @@ func (r eventTagRow) accepts(a EventAudience, tag string) bool {
 		key  string
 		want bool
 	}{{"npcalive=", true}, {"npcdead=", false}} {
-		if npc, named := secondGameTagNumber(tag, gate.key); named {
+		if npc, _, named := tagNumber(tag, gate.key); named {
 			present := a.NPCPresent != nil && a.NPCPresent(npc)
 			if present != gate.want {
 				return false
@@ -487,60 +476,35 @@ func EventHasSpeaker(payload []byte) bool {
 // after it therefore still names a speaker — the pane is refreshed — for
 // a speaker whose number is absent, which resolves to no picture.
 //
-// The number is the run of decimal digits immediately following, and it stops at
-// the first byte that is not one: `npc=21,` is 21. A run too long for the type is
-// no number, not a wrapped one.
+// The number stops at the first byte that is no digit: `npc=21,` is 21
+// (tagNumber).
 func EventPartSpeaker(payload []byte, n int, aud EventAudience) (speaker int, named bool) {
 	tag, _, ok := eventPartTag(payload, n, aud)
 	if !ok {
 		return 0, false
 	}
-	return aud.tagRules().speaker(tag)
+	return tagSpeaker(tag)
 }
 
-// ROM2's header scan parses a five-byte substring, rather than the complete
-// numeric run. The native atoi-style prefix admits whitespace and a sign.
-func secondGameTagNumber(tag, key string) (int, bool) {
+// tagNumber is the number after key in one tag body: the five characters
+// after key hold it, and white space and a sign may lead it (DLG-NPCTAG-018,
+// DLG-KEYS-040). digits is false where they hold none.
+func tagNumber(tag, key string) (n int, digits, named bool) {
 	i := indexFold(tag, key)
 	if i < 0 {
-		return 0, false
+		return 0, false, false
 	}
 	s := tag[i+len(key):]
-	if len(s) > 5 {
-		s = s[:5]
-	}
-	s = strings.TrimLeft(s, " \t\r\n\v\f")
-	n := 0
-	if len(s) > 0 && (s[0] == '+' || s[0] == '-') {
-		n++
-	}
-	digits := n
-	for n < len(s) && s[n] >= '0' && s[n] <= '9' {
-		n++
-	}
-	if n == digits {
-		return 0, true
-	}
-	v, _ := strconv.Atoi(s[:n])
-	return v, true
+	n, digits = dialogueInteger(s[:min(len(s), 5)])
+	return n, digits, true
 }
 
 // tagSpeaker is the `npc=` number one tag body names, split out because the four
 // speaker arms need it of a tag the scan has not accepted yet — the gate is part
 // of deciding whether to accept it.
 func tagSpeaker(tag string) (speaker int, named bool) {
-	start, end, ok := messageAttribute(tag, speakerTag)
-	if !ok {
-		return 0, false
-	}
-	if end == start {
-		return 0, true
-	}
-	v, err := strconv.Atoi(tag[start:end])
-	if err != nil {
-		return 0, true
-	}
-	return v, true
+	speaker, _, named = tagNumber(tag, speakerTag)
+	return speaker, named
 }
 
 // EventPart is the content of part n of an event text, and whether the payload

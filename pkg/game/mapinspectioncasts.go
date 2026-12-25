@@ -304,10 +304,10 @@ func firstSpellObject(m *alm.Map, kind uint16) int64 {
 	return 0
 }
 
-// objectSpells are the spell records of k's record index, in file order: a
-// structure's casting records (kind 4) and a unit's spell entries (which
-// need no cell) whose id is the object's, as the original editor's delete
-// selects them (ALM-EDITDEL-299); no item recipe (cell 0,0).
+// objectSpells are the spell records of k's record index, in file order, as
+// the original editor's delete selects them (ALM-EDITDEL-299): of kind 4 alone
+// for a structure and 8 alone for a unit, with the object's id, and linked by
+// no loot element. A record that is a trap besides is no object's own.
 func objectSpells(m *mapedit.Editor, k mapedit.Kind, index int) ([]int, error) {
 	if !slices.Contains(rowFor(m).castOwners, k) {
 		return nil, nil
@@ -316,20 +316,22 @@ func objectSpells(m *mapedit.Editor, k mapedit.Kind, index int) ([]int, error) {
 	if err != nil {
 		return nil, err
 	}
+	linked := view.SackBound()
 	var out []int
 	switch {
 	case k == mapedit.KindStructure && index >= 0 && index < len(view.Objects):
 		id := mapload.StructureKey(view.Objects[index])
 		for j, e := range view.Enchantments {
-			if e.A == 4 && (e.X != 0 || e.Y != 0) && uint32(e.B)|uint32(e.C)<<16 == id {
+			if e.A == 4 && !linked[uint32(j)] && uint32(e.B)|uint32(e.C)<<16 == id {
 				out = append(out, j)
 			}
 		}
 	case k == mapedit.KindUnit && index >= 0 && index < len(view.Units):
-		for _, at := range view.UnitSpellRecords(view.Units[index].UnitID) {
-			out = append(out, at...)
+		for j, e := range view.Enchantments {
+			if e.A == 8 && !linked[uint32(j)] && uint32(e.B)|uint32(e.C)<<16 == uint32(view.Units[index].UnitID) {
+				out = append(out, j)
+			}
 		}
-		slices.Sort(out)
 	}
 	return out, nil
 }

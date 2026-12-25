@@ -3,6 +3,8 @@ package game
 import (
 	"strings"
 	"time"
+
+	"againrom/pkg/formats/alm"
 )
 
 // chatKey names one debug-letter operation.
@@ -146,7 +148,7 @@ func (g *chatAdapter) after(s string, n int) string {
 // columns in order: the participant rule, the campaign's command set, the
 // unlock gate.
 func (g *chatAdapter) admit(mw *mapWorld, line string) chatAdmission {
-	if g.participantRule && mw.mission.state != nil && mw.mission.state.Map != nil && int32(mw.mission.state.Map.Meta.Word70) > 1 {
+	if g.participantRule && mw.mission.state != nil && mw.mission.state.Map != nil && alm.SessionMode(mw.mission.state.Map.Meta.Word70) {
 		return chatEnds
 	}
 	if g.hostOutsideCampaign && !mw.cheats.campaign {

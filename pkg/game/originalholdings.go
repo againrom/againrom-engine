@@ -252,19 +252,16 @@ func restoreOriginalActorStock(ms *Mission, source []sav.ActorHoldings, table *m
 	return nil
 }
 
-// restoreUnitLoad gives a loaded Unit a capacity when its record holds zero,
-// and an own weight when its record holds zero against a load the load law
-// (ITEM-LOAD-005) does not reach from its container alone. An engine file
-// written with those zeros then loads as the state it saves. An original Unit
-// record holds both and is unchanged.
+// restoreUnitLoad repairs a Unit of an engine file written with a zero
+// capacity, which no original holds: it gets the capacity, and the own weight
+// its load leaves over its container (ITEM-LOAD-005) where that is zero too.
+// Any other Unit keeps the weights of its record (HERO-170).
 func restoreUnitLoad(load *sim.ActorLoadSnapshot, basis *sim.SourceActor) {
-	carried := load.Inventory.CurrentLoad()
-	held := load.Inventory.OwnWeight != 0 || load.Load == carried
 	if load.Capacity == 0 {
 		load.Capacity = data.UnitCapacity()
-	}
-	if !held && load.Load > carried {
-		load.Inventory.OwnWeight = int16(load.Load - carried)
+		if carried := load.Inventory.CurrentLoad(); load.Inventory.OwnWeight == 0 && load.Load > carried {
+			load.Inventory.OwnWeight = int16(load.Load - carried)
+		}
 	}
 	if load.Movement.Present {
 		load.Movement.Capacity = load.Capacity

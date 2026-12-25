@@ -647,10 +647,10 @@ func currentRecordActor(e sim.Entity, member, hero mapload.PartyMember, placemen
 }
 
 // keepsRecordName reports that the record of an actor outside the party has a
-// name: a person the map places through its NPC flag. The spawner names no
-// other person and no creature (HERO-NAME-079). The original picks who speaks
-// a line among the named actors alone, and its card shows the class of the
-// unnamed ones.
+// name: a person the map places through its NPC flag, the engine's own test.
+// The original's spawner writes a name after it makes a person, and its pick
+// of a speaker skips the empty names (HERO-NAME-079). Its card shows the class
+// of the unnamed ones.
 func keepsRecordName(e sim.Entity, placement *alm.Unit, t *mapload.Table) bool {
 	return e.Humanoid && (placement == nil || mapload.Resolve(*placement, t).Arm == mapload.ArmNPC)
 }

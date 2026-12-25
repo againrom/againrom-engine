@@ -2259,8 +2259,9 @@ func (mw *mapWorld) closeNotice() {
 	mw.view.ClearNotice()
 }
 
-// walkClock is one entity's walk state: the distance it has walked since it
-// last stood still, in 1/256 of a cell, and which tick of its current crossing
+// walkClock is one entity's picture clock: dist gains the distance of a step,
+// in 1/256 of a cell, and 1 on each tick at rest of a class with an idle cycle
+// (ANIM-PHASE-003, ANIM-WALK-013). tick is which tick of its current crossing
 // has just run, counted from 0.
 //
 // THE TICK IS COUNTED AND NOT DERIVED FROM TransitTotal. That total outlives
@@ -4733,8 +4734,8 @@ func (mw *mapWorld) cellStep(id sim.EntityID, cell image.Point) (image.Point, bo
 }
 
 // advanceOdometers pays each entity the distance it walked on the tick that
-// has just run, and resets the count of one that stood still and has no idle
-// cycle to draw.
+// has just run. At rest the count goes on by 1 for a class with an idle cycle
+// and returns to zero for one without; a turn starts it anew (ANIM-WALK-013).
 //
 // Both the odometer and the pushed snapshot use cellStep. A newly seen
 // entity or a relocation has no crossing distance.
@@ -4744,10 +4745,7 @@ func (mw *mapWorld) cellStep(id sim.EntityID, cell image.Point) (image.Point, bo
 // owes n-1-k, so k + 1 + Transit is n at every tick of it, and it is 1 for a
 // mover that crosses a cell per tick whatever a stale total says.
 //
-// THE RESET IS THE ENGINE'S OWN FORK. A tick on which an entity covered no
-// ground pins the count to zero for a class with no idle cycle and leaves it for
-// a class with one, which is the engine's test on the same class scalar. It is a
-// SECOND lookup of the bundle — the push resolves classes on the far side of
+// The rest forks on the class (ANIM-IDLE-009). It is a SECOND lookup of the bundle — the push resolves classes on the far side of
 // this, and resolving here is what keeps the push a pure read — and it reads the
 // entity's OWN class, never the corpse class the death path substitutes: the
 // substitution is a fact about drawing a body, not about which unit walked. A
@@ -4774,10 +4772,11 @@ func (mw *mapWorld) advanceOdometers() {
 
 		if loaded || step == (image.Point{}) {
 			// Standing still — blocked, waiting, ordered nowhere, downed or
-			// dead. A class that fidgets keeps its place in the walk; one that
-			// does not restarts from the cycle's first step.
-			if c := classes[e.Class]; c == nil || !c.Anim.IdleOK || len(c.Anim.IdleTrack) == 0 {
+			// dead. The run of an attack or a cast counts on too.
+			if c := classes[e.Class]; c == nil || !c.Anim.IdleOK || len(c.Anim.IdleTrack) == 0 || e.Turning() {
 				w.dist = 0
+			} else if e.Alive() && !loaded {
+				w.dist++
 			}
 			mw.walk[e.ID] = w
 			continue
@@ -4845,6 +4844,12 @@ func (mw *mapWorld) advanceSwings() {
 			if _, held := mw.shots.run[e.ID]; !held && windUp(e.AttackPhase) {
 				mw.shots.begin(e.ID, e.AttackPhase)
 			}
+		}
+		// A run starts the picture clock anew, and idle goes on from it.
+		if mw.swing[e.ID] == 0 {
+			w := mw.walk[e.ID]
+			w.dist = 0
+			mw.walk[e.ID] = w
 		}
 
 		// The swing and cast sounds ride this walk, which owns the counter: the
@@ -5642,8 +5647,8 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 		}
 
 		if len(frames) > 0 {
-			frame, mirror := terrain.SelectUnitFacingFrame(c.Anim, len(frames), moving, facing,
-				mw.scene+int(e.ID), mw.walk[e.ID].dist)
+			clock := mw.walk[e.ID].dist
+			frame, mirror := terrain.SelectUnitFacingFrame(c.Anim, len(frames), moving, facing, clock, clock)
 			draws[i].Art = c
 			draws[i].Frame = frames[frame]
 			draws[i].Mirror = mirror
