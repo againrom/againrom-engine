@@ -13,15 +13,10 @@ const (
 	playerLimit = 16
 )
 
-// playerNumberField is the roster word the original's player window edits
-// as a number and the game does not read.
-var playerNumberField = Field{Key: "number", Label: "Number (the game does not read it)", Offset: alm.GroupScalar, Width: 4, Min: 0, Max: math.MaxUint32}
-
 var playerBaseFields = []Field{
 	{Key: "name", Label: "Name", Offset: alm.GroupName, Width: alm.GroupNameLen, Text: &alm.PlayerNameText},
 	{Key: "colour", Label: "Colour slot", Offset: alm.GroupColour, Width: 4, Min: 0, Max: 15},
 	{Key: "control", Label: "Control (0 human, 1 computer)", Offset: alm.GroupControl, Width: 4, Min: 0, Max: 1},
-	playerNumberField,
 }
 
 func playerFields(e *Editor, _ []byte) []Field {
@@ -86,7 +81,6 @@ var secondPlayerBaseFields = []Field{
 	playerBaseFields[0],
 	{Key: "colour", Label: "Colour slot", Offset: alm.GroupColour, Width: 4, Min: 1, Max: 15},
 	{Key: "flags", Label: "Word +4 (unread by claims)", Offset: alm.GroupControl, Width: 4, Min: 0, Max: math.MaxUint32},
-	playerNumberField,
 }
 
 func secondPlayerFields(e *Editor, rec []byte) []Field {
@@ -126,7 +120,7 @@ func validatePlayerRow(w walk, rec []byte, fields []Field, diagonal int) error {
 		return fmt.Errorf("mapedit: the roster already has %d players; maximum %d", w.n(), playerLimit)
 	}
 	for _, f := range fields {
-		if f.Text == nil && f.Key != "number" && f.Key != "flags" {
+		if f.Text == nil && f.Key != "flags" {
 			if v := f.decode(rec[f.Offset:]); v < f.Min || v > f.Max {
 				return fmt.Errorf("mapedit: %s %d is outside %d..%d", f.said(), v, f.Min, f.Max)
 			}

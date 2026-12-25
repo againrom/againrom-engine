@@ -1,10 +1,14 @@
 package alch
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
+
+	"againrom/pkg/formats/itemrec"
 )
 
 // pageFile is a network character file in the hero format page's write
@@ -94,5 +98,21 @@ func TestReadHeaderRefusesBadTagAndShortFile(t *testing.T) {
 	}
 	if _, err := ReadHeader(nil); !errors.Is(err, ErrTag) {
 		t.Errorf("empty: %v", err)
+	}
+}
+
+// An entry states the base pairs of its item ahead of the marker and the
+// effects behind it, and reads back the effects alone, a Defence effect beside
+// a base Defence too (ITEM-155).
+func TestAnEntryReadsBackItsEffectsWithoutTheBasePairs(t *testing.T) {
+	effects := []itemrec.Effect{{Tag: 15, Value: 4}}
+	it := NewItem(0x101, 7, [][2]byte{{13, 10}, {15, 3}}, effects)
+	want := []byte{1, 7, 0, 0, 0, 13, 10, 15, 3, itemrec.TagMarker, 0, 15, 4}
+	if it.Count != 5 || !bytes.Equal(it.Stream, want) {
+		t.Fatalf("entry %+v, want 5 attributes % x", it, want)
+	}
+	price, has, got, err := it.Parse()
+	if err != nil || !has || price != 7 || !slices.Equal(got, effects) {
+		t.Fatalf("read %d %v %+v, %v, want 7 and %+v", price, has, got, err, effects)
 	}
 }

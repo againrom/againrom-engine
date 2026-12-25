@@ -162,6 +162,37 @@ func TestFirstGameKeepsHundredRegistersAndSlot93Tick(t *testing.T) {
 	}
 }
 
+// Register 92 is 1 from the start of a World of the first game, with a script
+// or with none (SAV-650). A second-game World, a copy into that game and an
+// extended program, whose variables are the author's own, hold 0.
+func TestOnlyAFirstGameWorldStartsWithRegisterAtOne(t *testing.T) {
+	first := mustScript(t, []ScriptCheck{constCheck(0, 1)}, nil, nil)
+	second := secondGameScript(t, nil, nil, nil)
+	controlled := func(base, s *Script) *World {
+		w, err := NewControlledScriptWorld(scriptWorld(t, base, nil), s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return w
+	}
+	for _, c := range []struct {
+		name string
+		w    *World
+		want int32
+	}{
+		{"first game", scriptWorld(t, first, nil), 1},
+		{"first game, no script", scriptWorld(t, nil, nil), 1},
+		{"copy into the first game", controlled(second, first), 1},
+		{"second game", scriptWorld(t, second, nil), 0},
+		{"copy into the second game", controlled(first, second), 0},
+		{"extended program", scriptWorld(t, extendedProgram(t), nil), 0},
+	} {
+		if got := c.w.ScriptRegister(92); got != c.want {
+			t.Errorf("%s: register 92 is %d, want %d", c.name, got, c.want)
+		}
+	}
+}
+
 func TestCheck20CountsPlayerStructuresWithPositiveHealth(t *testing.T) {
 	checks := []ScriptCheck{
 		{Op: ScriptCheckPlayerStructures, Register: 0, Player: 2, HasPlayer: true},

@@ -115,7 +115,7 @@ var rtfBytesV76 = widenedSourceBindingPin(rtfBytesV75)
 
 // rtfEnts' own highest id is 9 too (rtfEnts above); no originalDead and no
 // script, so its floor is exactly that plus one, the same as pinBytes'.
-var rtfBytes = widenedEntityIDFloorPin(constructedSessionClockPin(rtfBytesV76), 10)
+var rtfBytes = widenedEntityIDFloorPin(constructedSessionClockPin(startRegisterPin(rtfBytesV76)), 10)
 
 // rtfBytesHistorical is rtfBytes before the session clock was constructed with
 // every first-game World, on pinBytesHistorical's own terms.
@@ -763,8 +763,9 @@ func rtfHead() []byte {
 // this routed world carries no resume state either, so the span stays
 // explicitly absent. Form87 adds only its four zero counter-footer bytes and
 // version tag.
-// Repinned: the session clock is constructed with the World.
-const rtfDigestV91 uint64 = 0x899d57fe952e888c
+// Repinned: the session clock is constructed with the World, and script
+// register 92 starts at 1.
+const rtfDigestV91 uint64 = 0x4d0b6408a00fa7c9
 
 var rtfDigest = entityIDFloorDigest1177(rtfBytes, rtfDigestV91, 10)
 
@@ -1204,7 +1205,11 @@ func rtfBuild(version byte, tick uint64, seed uint64, b Bounds, mode Mode, grid 
 	// The script section, which for a world running none is the fixed volatile
 	// half and three zero counts, and then the relation, which for a world where
 	// nobody is hostile to anybody is relationLen zeros.
-	out = append(out, rtfScriptSection()...)
+	script := rtfScriptSection()
+	if version == formatVersion {
+		script[4*92] = 1 // A first-game World starts register 92 at 1 (SAV-650).
+	}
+	out = append(out, script...)
 	if version >= 70 {
 		out = put32(out, 0)
 	}

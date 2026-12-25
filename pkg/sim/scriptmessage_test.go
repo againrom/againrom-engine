@@ -55,6 +55,9 @@ func TestMessageInstantRunsAndWritesNothing(t *testing.T) {
 		if i == 0 {
 			want = 1 // the build-time constant this trigger reads
 		}
+		if i == 92 {
+			want = 1 // its value from session start (SAV-650)
+		}
 		if i == 93 {
 			want = 4 // the script clock advances before each of the four passes
 		}

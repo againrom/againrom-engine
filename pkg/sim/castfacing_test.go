@@ -65,7 +65,7 @@ func TestAComputerCasterFacesItsTargetWhenItsCastStarts(t *testing.T) {
 // cast at a victim behind its caster. The cast facing gate left it as it was;
 // the shared draw order of a spell damage roll and the installing step before
 // the wind-up (AI-489) moved it.
-const castFacingManualHash = 0x760220c42d36edfe
+const castFacingManualHash = 0x36e60a5ad1befde3
 
 // Control: a first-game player's cast at a unit behind it turns at admission
 // and releases facing it, and the run hashes as before.

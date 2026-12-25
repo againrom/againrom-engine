@@ -250,7 +250,7 @@ func TestFirstControlSpiritKeepsRecordedWorld(t *testing.T) {
 	}
 	t.Logf("ROM1 Control Spirit hash=%016x", w.Hash())
 	// The World holds the consumed corpse's whole actor for its SAVE record.
-	if w.Hash() != 0x202a8f82569866fb {
+	if w.Hash() != 0xb1643ce8eefb9802 {
 		t.Fatal("first-game World hash changed")
 	}
 	if len(w.entities) != 3 || w.entities[2].Owner != 7 || w.entities[2].Reaction != 21 {

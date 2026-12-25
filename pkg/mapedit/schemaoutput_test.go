@@ -13,9 +13,9 @@ import (
 
 // editorOutputDigest hashes every byte image, field list and error in the
 // scripted editor session, including the drop trigger's first left ID 0
-// (TRIG-BINDORDER-101), the player's number field and the script count a
-// save writes (ALM-EDITOR-153, ALM-TRIGMETA-166).
-const editorOutputDigest = "f2b9d6a442854f8fa5b1fac726573c47d841b206afb87762976ef6abf8dddba0"
+// (TRIG-BINDORDER-101) and the script count a save writes (ALM-EDITOR-153,
+// ALM-TRIGMETA-166).
+const editorOutputDigest = "8513c8bd7f3ff8472a09f922b77c5ee0ce4a13dabe75cc2264ea151849e1bb95"
 
 func TestEditorOutputKeepsItsBytes(t *testing.T) {
 	e, err := mapedit.NewMap(alm.DefaultNewMap())

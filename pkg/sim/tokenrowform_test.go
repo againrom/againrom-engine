@@ -16,7 +16,7 @@ func TestTokenRowsWithinAByteKeepTheirForm(t *testing.T) {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256(form)
-	const wantForm, wantHash = "4d61a847fbfdcf645e0a6e6d29387ea397c960d2d20f5fcd12c288ef7805484c", uint64(0xd468916c09322196)
+	const wantForm, wantHash = "d97600131eb27856090b2a54c4753dafaf4f8515a27523bef21bc0932623fb82", uint64(0x8dec8c3cc12342bd)
 	if got := hex.EncodeToString(sum[:]); got != wantForm || w.Hash() != wantHash || form[0] != formatVersion {
 		t.Fatalf("form %d %s hash %#x, want %d %s %#x", form[0], got, w.Hash(), formatVersion, wantForm, wantHash)
 	}

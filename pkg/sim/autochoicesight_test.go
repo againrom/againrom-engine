@@ -48,6 +48,7 @@ func autoChoiceSightWorld(t *testing.T, second bool) *World {
 	}
 	if second {
 		w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
+		w.registers[92] = 0 // the first game's start value alone
 	}
 	for i := range w.groups {
 		if w.groups[i].owner != SelfSlot {
@@ -110,7 +111,7 @@ func TestTheAutomaticChoiceSeesWhatItsSidePerceives(t *testing.T) {
 		want   string
 	}{
 		{name: "first game", want: "sees 101111111101 near 3 far 3 heal 1 support [0 3 4 6 7 9 11] " +
-			"side 101100111101 own 100000000101 hash de571932e2d4ebe6"},
+			"side 101100111101 own 100000000101 hash 805fa612aa420c87"},
 		{name: "second game", second: true, want: "sees 101111111101 near 3 far 3 heal 1 support [0 3 4 6 7 9 11] " +
 			"side 101100111101 own 100000000101 hash 5a017c57f8cea8b9"},
 	} {

@@ -119,4 +119,4 @@ func TestFirstGameRelationKeepsItsWidthAndHash(t *testing.T) {
 
 // firstGameRelationHash is TestFirstGameRelationKeepsItsWidthAndHash's World
 // hash at the engine before the second game's 70 by 70 matrix.
-const firstGameRelationHash uint64 = 0xdfcf9b19b8505414
+const firstGameRelationHash uint64 = 0x764489e7e810df8d

@@ -217,7 +217,7 @@ func TestEmptyWalkStopAndArrivalKeepDifferentLatches(t *testing.T) {
 
 func TestFirstGameOrderCellsKeepTheirBytes(t *testing.T) {
 	t.Parallel()
-	for primary, want := range map[uint8]uint64{4: 5805865302469363402, 7: 9004684697731107807, 255: 4594238136890969559} {
+	for primary, want := range map[uint8]uint64{4: 10618960234711935931, 7: 1376947730087446646, 255: 5967641741710033886} {
 		w := primaryCellScene(t, false, primary)
 		for range 20 {
 			Step(w, nil)
@@ -230,12 +230,12 @@ func TestFirstGameOrderCellsKeepTheirBytes(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			w := orderFallbackScene(t, false, kind)
 			want := map[string]uint64{
-				"body veto": 17157284657881764089, "body flier": 2656693272788140708,
-				"body reserve": 18085316621644716136, "saved acquisition": 11465139470068790403,
-				"joined score": 5348864682282054721, "cover preference": 7302902234668619361,
-				"idle escort": 16410490491839632455, "computer support": 1085492860677328990,
-				"empty guard": 15679626204088644423, "empty pursuit": 15888789541174563191,
-				"empty none": 17122016091738015506, "repick range": 16341346082256859235,
+				"body veto": 15397484249506675764, "body flier": 4416493681163229033,
+				"body reserve": 8589216350908398221, "saved acquisition": 4690191419422003392,
+				"joined score": 2466885173240405292, "cover preference": 17800806010114098980,
+				"idle escort": 10976591929690215762, "computer support": 3300132926250067801,
+				"empty guard": 1785259225689113130, "empty pursuit": 6461501840292258618,
+				"empty none": 638221089918188247, "repick range": 11205969691013666006,
 			}[kind]
 			if got := w.Hash(); got != want {
 				t.Fatalf("first-game %s hash=%d, want recorded %d", kind, got, want)
@@ -264,10 +264,10 @@ func TestFirstGameOrderCellsKeepTheirBytes(t *testing.T) {
 				w.answerRefusedWalk(0, searchStatic)
 			}
 			want := map[string]uint64{
-				"idle":       2619609495786289145,
-				"score":      14172829896077500475,
-				"admission":  8132807006168412081,
-				"empty walk": 3291890885520310301,
+				"idle":       4427114896383784574,
+				"score":      11290850387035851046,
+				"admission":  9220155792411799958,
+				"empty walk": 6594271924719970494,
 			}[kind]
 			if got := w.Hash(); got != want {
 				t.Fatalf("first-game %s hash=%d, want recorded %d", kind, got, want)

@@ -58,10 +58,10 @@ func TestPlayerFieldsAreTheRosterSectionRows(t *testing.T) {
 	b := playerFixture(t, 4)
 	e := newEditor(t, b)
 	fields, err := e.Fields(mapedit.KindPlayer, 2)
-	if err != nil || len(fields) != 8 {
+	if err != nil || len(fields) != 7 {
 		t.Fatalf("fields: %+v, %v", fields, err)
 	}
-	want := []string{"name", "colour", "control", "number", "relation0", "relation1", "relation2", "relation3"}
+	want := []string{"name", "colour", "control", "relation0", "relation1", "relation2", "relation3"}
 	for i, f := range fields {
 		if f.Key != want[i] || ((f.Text != nil) != (i == 0)) {
 			t.Fatalf("field %d: %+v", i, f)

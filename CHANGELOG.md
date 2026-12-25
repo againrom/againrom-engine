@@ -156,6 +156,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The trigger wizard now calls the hero whose class it checks the starting hero, and the refusal of `class` or `sex` on a campaign mission says where they belong. Before, the editor spoke of the main hero and of replacing missions.
 - [BASE] A small mission mark that a mod draws on the world map now stands on its mission instead of the top left corner.
 - [BASE] In the map editor, Set height now limits steep steps beyond the brush circle too, as in the original editor.
+- [BASE] The Players window of the map editor no longer has the number field: it changes nothing in play. A map keeps the value it holds, and a new player gets 5000 as before.
 
 ## 0.180.1
 

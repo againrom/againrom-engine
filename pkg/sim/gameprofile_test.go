@@ -26,19 +26,19 @@ func (r gameProfileRow) String() string {
 // gameProfileRows pin construction and stepped state for every build path;
 // the stepped state counts the passes of a strike (AI-1512).
 var gameProfileRows = map[string]gameProfileRow{
-	"first decoded":                 {second: false, native: false, route: "first", aim: "first", spell: 0, built: 0x65b50eb30e0d455b, stepped: 0x2ae3b811b1fa9cf},
-	"first loaded":                  {second: false, native: false, route: "first", aim: "first", spell: 0, built: 0x9d503846558ecf57, stepped: 0x25012dfdb09d6141},
-	"first loaded decoded":          {second: false, native: false, route: "first", aim: "first", spell: 0, built: 0x9d503846558ecf57, stepped: 0x25012dfdb09d6141},
-	"first loaded script copy":      {second: false, native: false, route: "first", aim: "first", spell: 0, built: 0x9d503846558ecf57, stepped: 0x25012dfdb09d6141},
-	"first script copy":             {second: false, native: false, route: "first", aim: "first", spell: 0, built: 0x65b50eb30e0d455b, stepped: 0x2ae3b811b1fa9cf},
+	"first decoded":                 {second: false, native: false, route: "first", aim: "first", spell: 0, built: 0x3685f4b342402646, stepped: 0x480284e72e103138},
+	"first loaded":                  {second: false, native: false, route: "first", aim: "first", spell: 0, built: 0xcf8b324e736e6f4c, stepped: 0x789a63e05b363056},
+	"first loaded decoded":          {second: false, native: false, route: "first", aim: "first", spell: 0, built: 0xcf8b324e736e6f4c, stepped: 0x789a63e05b363056},
+	"first loaded script copy":      {second: false, native: false, route: "first", aim: "first", spell: 0, built: 0xcf8b324e736e6f4c, stepped: 0x789a63e05b363056},
+	"first script copy":             {second: false, native: false, route: "first", aim: "first", spell: 0, built: 0x3685f4b342402646, stepped: 0x480284e72e103138},
 	"first script copy other game":  {second: true, native: false, route: "second", aim: "second", spell: 1, built: 0x1916bc2a70486da1, stepped: 0x55479382002bf875},
-	"first start":                   {second: false, native: false, route: "first", aim: "first", spell: 0, built: 0x65b50eb30e0d455b, stepped: 0x2ae3b811b1fa9cf},
+	"first start":                   {second: false, native: false, route: "first", aim: "first", spell: 0, built: 0x3685f4b342402646, stepped: 0x480284e72e103138},
 	"second decoded":                {second: true, native: false, route: "second", aim: "second", spell: 1, built: 0x1916bc2a70486da1, stepped: 0x55479382002bf875},
 	"second loaded":                 {second: true, native: false, route: "second", aim: "second", spell: 1, built: 0x687df14b7092c10b, stepped: 0x93349072febcd2aa},
 	"second loaded decoded":         {second: true, native: false, route: "second", aim: "second", spell: 1, built: 0x687df14b7092c10b, stepped: 0x93349072febcd2aa},
 	"second loaded script copy":     {second: true, native: false, route: "second", aim: "second", spell: 1, built: 0x687df14b7092c10b, stepped: 0x93349072febcd2aa},
 	"second script copy":            {second: true, native: false, route: "second", aim: "second", spell: 1, built: 0x1916bc2a70486da1, stepped: 0x55479382002bf875},
-	"second script copy other game": {second: false, native: false, route: "first", aim: "first", spell: 0, built: 0x65b50eb30e0d455b, stepped: 0x2ae3b811b1fa9cf},
+	"second script copy other game": {second: false, native: false, route: "first", aim: "first", spell: 0, built: 0x3685f4b342402646, stepped: 0x480284e72e103138},
 	"second start":                  {second: true, native: false, route: "second", aim: "second", spell: 1, built: 0x1916bc2a70486da1, stepped: 0x55479382002bf875},
 }
 

@@ -37,4 +37,4 @@ func TestFirstGameAwardsKeepTheirWorldHash(t *testing.T) {
 	}
 }
 
-const firstGameAwardHash = 0x5f76d79a89621ea4
+const firstGameAwardHash = 0x6e7b7e8966d9958b

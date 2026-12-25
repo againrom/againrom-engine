@@ -3,6 +3,7 @@ package sim
 import (
 	"bytes"
 	"encoding/binary"
+	"fmt"
 	"testing"
 )
 
@@ -31,8 +32,8 @@ func widenedEntityIDFloorPin(old []byte, floor uint64) []byte {
 func entityIDFloorDigest1177(current []byte, previous91 uint64, floor uint64) uint64 {
 	old := strippedAttackNoticePin(current)
 	old[0] = 91
-	if fnv1a(old) != previous91 {
-		panic("form91 frozen predecessor digest changed")
+	if got := fnv1a(old); got != previous91 {
+		panic(fmt.Sprintf("form91 predecessor digest is %#x, want %#x", got, previous91))
 	}
 	old[0] = 92
 	return fnv1a(widenedEntityIDFloorPin(widenedAttackNoticePin(old), floor))

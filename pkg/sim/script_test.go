@@ -319,7 +319,10 @@ func TestAnAuthoredRegisterSubscriptOutsideTheFileIsRefused(t *testing.T) {
 		}
 		for r := int32(2); r < scriptRegisters; r++ {
 			want := int32(0)
-			if r == 93 {
+			switch r {
+			case 92:
+				want = 1 // its value from session start (SAV-650)
+			case 93:
 				want = 3 // the three script passes, independently of the refused writes
 			}
 			if got := w.ScriptRegister(r); got != want {

@@ -1282,8 +1282,6 @@
 "editor.player.name.orcs" = "Orcs"
 "editor.player.name.computer" = "Computer"
 "editor.player.colour" = "Colour slot"
-"editor.player.number" = "Number"
-"editor.player.number.tip" = "The player's number. The game does not read it; the original editor accepts at most 2147483647."
 "editor.meta.players" = "Recommended players"
 "editor.meta.players.help" = "From 1 to 50. 1 is a single-player map; with 2 or more the map starts under the multiplayer rules and stands in the list of multiplayer maps."
 "editor.meta.level" = "Minimum level"

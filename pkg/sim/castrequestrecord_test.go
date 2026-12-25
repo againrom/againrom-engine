@@ -354,6 +354,7 @@ func castRequestRecord(t *testing.T, w *World, c castRequestCase, second bool) [
 	t.Helper()
 	if second {
 		w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
+		w.registers[92] = 0 // the first game's start value alone
 	}
 	r := &castRequestRecorder{caster: c.caster}
 	r.note(w, "start")

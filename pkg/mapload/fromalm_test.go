@@ -1701,6 +1701,13 @@ func strippedOfCurrentProfile1107(form []byte) []byte {
 		out[0] = 73
 	}
 	if out[0] >= 73 {
+		// A first-game World starts script register 92 at 1 (SAV-650); the
+		// older forms held 0. Both stand here on a World that runs no script.
+		end := len(out) - formRelationLen
+		end -= 4 + int(binary.LittleEndian.Uint32(out[end-4:]))
+		if at := end - scriptSectionEmptyLen + 4*92; binary.LittleEndian.Uint32(out[at:]) == 1 {
+			out[at] = 0
+		}
 		base := 34 + 3*int(binary.LittleEndian.Uint32(out[30:34]))
 		for i := int(binary.LittleEndian.Uint32(out[25:29])) - 1; i >= 0; i-- {
 			at := base + 457*i + 456

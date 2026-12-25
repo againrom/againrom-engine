@@ -37,7 +37,7 @@ func TestStructureRowsWithinAByteKeepTheirForm(t *testing.T) {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256(form)
-	const wantForm, wantHash = "8a0c272d912caccbe24115790a9466504fa5be48f488b53decc67f74161d6331", uint64(0xfb4114809efa98f4)
+	const wantForm, wantHash = "f4412c9d753c500673d728755927d9e4cfa3e8f8c0176c4699c7046a4f988b8f", uint64(0x6052b87b87285b25)
 	if got := hex.EncodeToString(sum[:]); got != wantForm || w.Hash() != wantHash {
 		t.Fatalf("form %d %s hash %#x, want %s %#x", form[0], got, w.Hash(), wantForm, wantHash)
 	}

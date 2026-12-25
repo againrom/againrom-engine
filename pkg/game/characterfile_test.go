@@ -147,7 +147,10 @@ func TestSecondCharacterFileCarriesWornAndCarriedItems(t *testing.T) {
 
 // A first-game hero who left a map is written as the long form: money at
 // +0x8c and in the payload, a slot dword and an entry for the sword with tag
-// 1 and its price (HERO-247, ITEM-281); a new process enters with both.
+// 1 and its price, then the Weapon's own pairs: damage base 13 and spread 14,
+// to-hit 12, defence 15 and range 38 (HERO-247, ITEM-281, ITEM-155). A new
+// process enters with both, and the pairs add nothing to the hero: he fights
+// as he did on the map, and as with a file that has the price alone.
 func TestFirstCharacterLongFileKeepsMoneyAndWornItems(t *testing.T) {
 	c := sessionEndCases()[0]
 	_, _, _, g := sessionFirstMap(t, c, "leave")
@@ -160,9 +163,10 @@ func TestFirstCharacterLongFileKeepsMoneyAndWornItems(t *testing.T) {
 		t.Fatal(err)
 	}
 	it := long.Items[0]
+	price := binary.LittleEndian.AppendUint32([]byte{1}, uint32(g.worn[0].Price))
+	pairs := []byte{13, 10, 14, 10, 12, 5, 15, 3, 38, 2}
 	if long.Money != g.purse || binary.LittleEndian.Uint32(long.Payload) != g.purse || long.Slots[0] != 1 ||
-		it.Word != eqSwordCode || it.Count != 1 || len(it.Stream) != 5 || it.Stream[0] != 1 ||
-		int32(binary.LittleEndian.Uint32(it.Stream[1:])) != g.worn[0].Price {
+		it.Word != eqSwordCode || it.Count != 6 || it.Flags != 0 || !bytes.Equal(it.Stream, append(bytes.Clone(price), pairs...)) {
 		t.Fatalf("long form %+v, want money %d and the sword %+v", long, g.purse, g.worn[0])
 	}
 	again := fileEnter(t, c, g.file)
@@ -171,6 +175,29 @@ func TestFirstCharacterLongFileKeepsMoneyAndWornItems(t *testing.T) {
 	}
 	if got := fileWorn(t, again); got[0] != eqSwordCode {
 		t.Fatalf("worn %v, want the sword first", got)
+	}
+	played, app, _ := sessionApp(t, c)
+	sessionKey(t, app, "enter", "enter", "enter", "enter", "enter")
+	sessionGain(t, played)
+	long.Items[0].Count, long.Items[0].Stream = 1, price
+	if file.Long, err = alch.WriteLong(long); err != nil {
+		t.Fatal(err)
+	}
+	plain, err := alch.Write(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fights := func(f *FrontEnd) [4]int32 {
+		hero := secondMissionActor(t, f.live.world)
+		worn, _ := f.live.world.EquippedItems(hero.ID)
+		if it := worn[0]; it.Code != eqSwordCode || it.Price != g.worn[0].Price || len(it.Effects) != 0 {
+			t.Fatalf("the sword is %+v, want its price %d and no effect", it, g.worn[0].Price)
+		}
+		return [4]int32{hero.DamageBase, hero.DamageSpread, hero.ToHit, hero.Defence}
+	}
+	was, now, bare := fights(played), fights(again), fights(fileEnter(t, c, plain))
+	if now != was || now != bare {
+		t.Fatalf("damage, spread, to-hit and defence %v, want %v as on the map and %v without the pairs", now, was, bare)
 	}
 }
 

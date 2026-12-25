@@ -1276,8 +1276,6 @@
 "editor.player.name.goblins" = "Гоблины"
 "editor.player.name.orcs" = "Орки"
 "editor.player.name.computer" = "Компьютер"
-"editor.player.number" = "Число"
-"editor.player.number.tip" = "Число игрока. Игра его не читает; оригинальный редактор принимает не больше 2147483647."
 "editor.meta.players" = "Рекомендуемое число игроков"
 "editor.meta.players.help" = "От 1 до 50. 1 это карта для одиночной игры; от 2 и выше карта идет по правилам сетевой игры и стоит в списке сетевых карт."
 "editor.meta.level" = "Минимальный уровень"

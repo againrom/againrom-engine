@@ -225,8 +225,9 @@ func fnv1a(b []byte) uint64 {
 // TestSavedCellPlanes1115Historical83LiteralPinDigests's own predecessor
 // check on strippedCurrentObjectsPin/widenedCurrentObjectsPin. Form87 adds
 // only its four zero counter-footer bytes and version tag.
-// Repinned: the session clock is constructed with the World.
-const pinDigestV91 uint64 = 0x62256160d0d00ed9
+// Repinned: the session clock is constructed with the World, and script
+// register 92 starts at 1.
+const pinDigestV91 uint64 = 0x9eb75556c5eeef9c
 
 var pinDigest = entityIDFloorDigest1177(pinBytes, pinDigestV91, 10)
 

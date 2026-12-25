@@ -76,9 +76,9 @@ type relationMatrix struct {
 	players []int
 	labels  []string
 	fields  [][]InspectionField
-	// names, control and numbers are each player's name, control and number
-	// fields; a player the host offers no such field for holds the zero field.
-	names, control, numbers []InspectionField
+	// names and control are each player's name and control fields; a player the
+	// host offers no such field for holds the zero field.
+	names, control []InspectionField
 	// records are the players' document indices.
 	records []int
 	// top is the first matrix row shown while the window holds fewer rows
@@ -126,7 +126,7 @@ func (e *MapEditor) relationMatrixOf() *relationMatrix {
 	n := len(m.players)
 	for _, p := range m.players {
 		row := make([]InspectionField, n)
-		var name, control, number InspectionField
+		var name, control InspectionField
 		for _, f := range e.doc.Edits.Fields(KindPlayer, p) {
 			switch {
 			case f.Toward >= 1 && f.Toward <= n && !f.Text:
@@ -135,44 +135,38 @@ func (e *MapEditor) relationMatrixOf() *relationMatrix {
 				name = f
 			case f.Key == playerControlField && !f.Text:
 				control = f
-			case f.Key == playerNumberField && !f.Text:
-				number = f
 			}
 		}
 		m.fields, m.names, m.control = append(m.fields, row), append(m.names, name), append(m.control, control)
-		m.numbers = append(m.numbers, number)
 	}
 	return m
 }
 
-// playerNameField, playerColourField, playerControlField and
-// playerNumberField are the keys of a player's name, its colour slot, its
-// control, 0 human and 1 computer, and its number.
+// playerNameField, playerColourField and playerControlField are the keys of
+// a player's name, its colour slot and its control, 0 human and 1 computer.
 const (
 	playerNameField    = "name"
 	playerColourField  = "colour"
 	playerControlField = "control"
-	playerNumberField  = "number"
 )
 
 // playerHeadRows are the controls left of each matrix row, as rows that
 // stand in the row's head box: the human/computer switch, the player's
 // number, its name field and the cross that asks before the delete. A press
-// on a field selects the player and takes the keyboard, Enter writing it as
+// on the name selects the player and takes the keyboard, Enter writing it as
 // one edit. placeHeadColumn stands them in the grid's head column at their
 // natural widths.
 func (e *MapEditor) playerHeadRows(m *relationMatrix, g *popupGrid) []popupRow {
 	focus, typed := e.playerTyping()
-	numberFocus, number := e.playerTypingField(playerNumberField)
 	var rows []popupRow
 	var cols []int
 	add := func(r popupRow, col int) {
 		rows, cols = append(rows, r), append(cols, col)
 	}
-	typing := func(i int, key string) func() {
+	typing := func(i int) func() {
 		return func() {
-			if focus, _ := e.playerTypingField(key); focus != i {
-				e.typePlayerField(m.players[i], key)
+			if focus, _ := e.playerTyping(); focus != i {
+				e.typePlayerName(m.players[i])
 			}
 		}
 	}
@@ -183,25 +177,16 @@ func (e *MapEditor) playerHeadRows(m *relationMatrix, g *popupGrid) []popupRow {
 		}
 		add(popupRow{Kind: popupText, Value: strconv.Itoa(m.players[i] + 1), HeadOf: head}, 1)
 		if f := m.names[i]; f.Key != "" {
-			name := popupRow{Kind: popupEdit, Value: f.TextValue, HeadOf: head, Press: typing(i, playerNameField)}
+			name := popupRow{Kind: popupEdit, Value: f.TextValue, HeadOf: head, Press: typing(i)}
 			if focus == i {
 				name.Value, name.Focus = typed, true
 				name.Edit = e.inputView(editorTextSpan{0, len([]rune(typed))}, false)
 			}
 			add(name, 2)
 		}
-		if f := m.numbers[i]; f.Key != "" {
-			row := popupRow{Kind: popupEdit, Label: e.word("editor.player.number"), Value: fieldInput(f), Tip: e.word("editor.player.number.tip"), HeadOf: head,
-				Press: typing(i, playerNumberField)}
-			if numberFocus == i {
-				row.Value, row.Focus = number, true
-				row.Edit = e.inputView(editorTextSpan{0, len([]rune(number))}, false)
-			}
-			add(row, 3)
-		}
 		// The first player is the one the map cannot lose.
 		add(popupRow{Kind: popupText, Buttons: []string{e.word("editor.players.delete")}, Disabled: []bool{m.players[i] == 0}, Tip: e.word("editor.players.delete.tip"), HeadOf: head,
-			Button: func(int) { e.askPlayerDelete(m.players[i]) }}, 4)
+			Button: func(int) { e.askPlayerDelete(m.players[i]) }}, 3)
 	}
 	placeHeadColumn(g, rows, cols, e.bodyFont())
 	return rows
@@ -221,8 +206,6 @@ func (e *MapEditor) playerFieldRow(f InspectionField) popupRow {
 		row.Label = e.word("editor.add.name")
 	case f.Key == playerColourField && !f.Text:
 		row.Label = e.word("editor.player.colour")
-	case f.Key == playerNumberField && !f.Text:
-		row.Label = e.word("editor.player.number")
 	case f.Key == playerControlField && !f.Text:
 		row.Label, row.Value = e.word("editor.add.control"), e.controlName(f.Value)
 	case f.Toward > 0 && !f.Text:
@@ -262,13 +245,8 @@ func (e *MapEditor) controlName(v int64) string {
 // playerTyping is the matrix row whose name the keyboard edits and the text
 // typed so far; -1 while none is.
 func (e *MapEditor) playerTyping() (int, string) {
-	return e.playerTypingField(playerNameField)
-}
-
-// playerTypingField is playerTyping for the field of key.
-func (e *MapEditor) playerTypingField(key string) (int, string) {
 	kind, index := e.selectedRecord()
-	if kind != KindPlayer || !e.objectTyping() || e.obj.fields[e.obj.focus].Key != key {
+	if kind != KindPlayer || !e.objectTyping() || e.obj.fields[e.obj.focus].Key != playerNameField {
 		return -1, ""
 	}
 	m := e.relationMatrixOf()
@@ -292,11 +270,6 @@ func (e *MapEditor) playerControlTurn(i int) {
 // typePlayerName selects player index and gives the keyboard to its name
 // field in the Players window; Enter writes the name as one edit.
 func (e *MapEditor) typePlayerName(index int) {
-	e.typePlayerField(index, playerNameField)
-}
-
-// typePlayerField is typePlayerName for the field of key.
-func (e *MapEditor) typePlayerField(index int, key string) {
 	m := e.relationMatrixOf()
 	for i, p := range m.players {
 		if p != index {
@@ -307,7 +280,7 @@ func (e *MapEditor) typePlayerField(index int, key string) {
 		}
 		e.loadObject()
 		for k, f := range e.obj.fields {
-			if f.Key == key {
+			if f.Key == playerNameField {
 				e.focusObjectField(k)
 			}
 		}
@@ -387,9 +360,6 @@ func (e *MapEditor) relationGridSpec() (*popupGrid, []popupRow, bool) {
 		return nil, nil, false
 	}
 	focus, _ := e.playerTyping()
-	if focus < 0 {
-		focus, _ = e.playerTypingField(playerNumberField)
-	}
 	if focus >= 0 && e.obj.note != "" {
 		// Why the typed name was not written; the name stays typed.
 		rows = append(rows, popupRow{Kind: popupText, Label: e.obj.note})

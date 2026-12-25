@@ -766,7 +766,8 @@ func TestMarshalPutsEveryFieldAtItsDocumentedOffsetAndWidth(t *testing.T) {
 	}
 	next += 4
 	// The SCRIPT SECTION closes the form and is a run of zeros on a world running
-	// no script — the volatile half and three zero counts. It is checked as a
+	// no script but for register 92, which starts at 1 in the first game
+	// (SAV-650) — the volatile half and three zero counts. It is checked as a
 	// span rather than transcribed field by field, because on this world every
 	// one of those fields is zero and a table of 1421 zeros would check nothing
 	// the length and the span do not. The partition still has to be exact.
@@ -775,8 +776,12 @@ func TestMarshalPutsEveryFieldAtItsDocumentedOffsetAndWidth(t *testing.T) {
 			scriptStateLen+scriptCountsLen)
 	} else {
 		for i, c := range rest {
-			if c != 0 {
-				t.Errorf("script section byte %d is %#02x on a world running no script", i, c)
+			want := byte(0)
+			if i == 4*92 {
+				want = 1
+			}
+			if c != want {
+				t.Errorf("script section byte %d is %#02x on a world running no script, want %#02x", i, c, want)
 				break
 			}
 		}
@@ -976,12 +981,38 @@ var pinBytesV76 = widenedSourceBindingPin(pinBytesV75)
 
 // pinWorld's own highest entity id is 9 (entity list above); no originalDead
 // and no script, so its floor is exactly that plus one.
-var pinBytes = widenedEntityIDFloorPin(constructedSessionClockPin(pinBytesV76), 10)
+var pinBytes = widenedEntityIDFloorPin(constructedSessionClockPin(startRegisterPin(pinBytesV76)), 10)
 
 // pinBytesHistorical is the same world's form written before the session clock
-// was constructed with every first-game World: the clock suffix is absent. The
+// was constructed with every first-game World and before its script register 92
+// started at 1: the clock suffix is absent and the register is 0. The
 // frozen digests of forms 77 through 93 are of its predecessors.
 var pinBytesHistorical = widenedEntityIDFloorPin(widenedSessionClockPin(pinBytesV76), 10)
+
+// startRegisterPin is a form 76 of a World that runs no script with script
+// register 92 at 1, as a first-game World starts (SAV-650). Before the 2500
+// relation bytes stand three empty spans and the 1421 bytes of the script
+// section, which opens with the registers.
+func startRegisterPin(old []byte) []byte {
+	out := bytes.Clone(old)
+	out[len(out)-2500-3*4-1421+4*92] = 1
+	return out
+}
+
+// strippedStartRegisterPin puts back the 0 the register held in the forms that
+// predate its start at 1. It takes a form 73, whose one span before the
+// relation is the original dead's; a World with a script keeps its bytes.
+func strippedStartRegisterPin(form []byte) []byte {
+	end := len(form) - 2500
+	end -= 4 + int(binary.LittleEndian.Uint32(form[end-4:]))
+	at := end - 1421 + 4*92
+	if form[0] != 73 || !bytes.Equal(form[end-12:end], make([]byte, 12)) || binary.LittleEndian.Uint32(form[at:]) != 1 {
+		return form
+	}
+	out := bytes.Clone(form)
+	out[at] = 0
+	return out
+}
 
 func widenedCurrentProfilePin(old []byte, cells, records int) []byte {
 	base := 34 + 3*cells
@@ -1001,6 +1032,7 @@ func strippedWorldOfCurrentProfile(form []byte) []byte {
 	if out[0] < 73 {
 		return out
 	}
+	out = strippedStartRegisterPin(out)
 	cells := int(binary.LittleEndian.Uint32(out[30:34]))
 	records := int(binary.LittleEndian.Uint32(out[25:29]))
 	base := 34 + 3*cells
