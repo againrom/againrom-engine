@@ -42,37 +42,104 @@ func (w *World) manualCastOwned(c Command) bool {
 	return ok && w.castOwned(r)
 }
 
+type manualCastStep uint8
+
+const (
+	castStepRefused manualCastStep = iota
+	castStepApproaches
+	castStepContinues
+	castStepOwned
+	castStepScrollNotDropped
+	castStepStrikeWaits
+	castStepBegins
+)
+
+// manualCastPolicy states how a manual-cast entry walks its gates: the setter
+// drops a queued scroll and sends an approach cast through the same queue path,
+// while execution enters an approach directly and may receive an installed row.
+type manualCastPolicy struct {
+	installed        bool
+	dropQueuedScroll bool
+	approachNow      bool
+}
+
+func (w *World) manualCastStepOf(i int, c Command, p manualCastPolicy) (manualCastStep, castRequest) {
+	r := manualRequestOf(i, c)
+	var refusal string
+	if p.installed {
+		r = w.castRowRequest(i, c)
+		r.aim.installed = true
+		refusal = w.castRefusal(r, false)
+		if isManaRefusal(refusal) && w.walksToCast(w.entities[i]) {
+			return castStepApproaches, r
+		}
+	} else {
+		refusal = w.manualCastRefusal(c)
+	}
+	if refusal != "" {
+		if !w.manualCastApproach(c) {
+			return castStepRefused, r
+		}
+		if p.approachNow {
+			if w.manualCastOwned(c) {
+				return castStepOwned, r
+			}
+			if w.castStrikeWaits(r, "") {
+				return castStepStrikeWaits, r
+			}
+			return castStepApproaches, r
+		}
+	}
+	if p.dropQueuedScroll && !w.dropQueuedScroll(i) {
+		return castStepScrollNotDropped, r
+	}
+	if w.manualCastContinues(c) {
+		return castStepContinues, r
+	}
+	if w.manualCastOwned(c) {
+		return castStepOwned, r
+	}
+	if !w.cancelScroll(i) {
+		return castStepScrollNotDropped, r
+	}
+	// A step between two cells completes, a loaded one too (MOVE-199): the
+	// cast waits for its end like one behind a strike, and the figure is
+	// never moved to the cell centre.
+	if w.castStrikeWaits(r, "") || w.entities[i].Transit != 0 || w.savedStepActive(c.Entity) {
+		return castStepStrikeWaits, r
+	}
+	return castStepBegins, r
+}
+
 // orderManualCast is the setter of the book cast command c: it ends the walk
 // and the attack between two strikes, and stores the cast behind the strike,
 // step or paid cast that runs. The group pass reads it (storeOrder), and
 // takePendingOrder installs it in the unit's own step and begins it in the next.
 func (w *World) orderManualCast(i int, c Command) bool {
-	r := manualRequestOf(i, c)
-	if w.manualCastRefusal(c) != "" && !w.manualCastApproach(c) || !w.dropQueuedScroll(i) {
+	step, _ := w.manualCastStepOf(i, c, manualCastPolicy{dropQueuedScroll: true})
+	switch step {
+	case castStepRefused, castStepScrollNotDropped:
 		return false
-	}
-	e := &w.entities[i]
-	switch {
-	case w.manualCastContinues(c):
-		if e.PendingOrder.IsCastRow() {
-			e.PendingOrder = PendingOrder{}
+	case castStepContinues:
+		if w.entities[i].PendingOrder.IsCastRow() {
+			w.entities[i].PendingOrder = PendingOrder{}
 		}
 		return true
-	case w.manualCastOwned(c):
+	case castStepOwned:
 		w.castAfterWindUp(i, c)
-	case !w.cancelScroll(i):
-		return false
-	default:
-		e = &w.entities[i]
-		if !w.castStrikeWaits(r, "") && e.Transit == 0 && !w.savedStepActive(c.Entity) {
-			w.invalidateActorMotion(c.Entity, "manual cast supersedes original movement")
-			e.Retreat = RetreatContinuation{}
-			e.clearAttack()
-			e.clearStride()
-			e.clearTurn()
-			e.clearGroupSpeed()
-		}
+	case castStepStrikeWaits:
 		w.castAfterStrike(i, c)
+	case castStepBegins:
+		e := &w.entities[i]
+		w.invalidateActorMotion(c.Entity, "manual cast supersedes original movement")
+		e.Retreat = RetreatContinuation{}
+		e.clearAttack()
+		e.clearStride()
+		e.clearTurn()
+		e.clearGroupSpeed()
+		w.castAfterStrike(i, c)
+	default:
+		return false
 	}
 	w.storeOrder(i, c)
 	return true
@@ -121,64 +188,42 @@ func (c bookCast) command() Command {
 // wind-up in reach, else the approach. An installed cast begins its wind-up
 // without a second test of reach, and only its mana can still hold it.
 func (w *World) beginManualCast(i int, c Command, installed bool) bool {
-	r := manualRequestOf(i, c)
-	refusal := w.manualCastRefusal(c)
-	if installed {
-		r = w.castRowRequest(i, c)
-		r.aim.installed = true
-		refusal = w.castRefusal(r, false)
-		if isManaRefusal(refusal) && w.walksToCast(w.entities[i]) {
-			return w.beginCastApproach(i, c, false)
-		}
-	}
-	if refusal != "" {
-		if !w.manualCastApproach(c) {
-			return false
-		}
-		if w.manualCastOwned(c) {
-			return w.castAfterWindUp(i, c)
-		}
-		if w.castStrikeWaits(r, "") {
-			return w.castAfterStrike(i, c)
-		}
+	step, r := w.manualCastStepOf(i, c, manualCastPolicy{installed: installed, approachNow: true})
+	switch step {
+	case castStepRefused, castStepScrollNotDropped:
+		return false
+	case castStepApproaches:
 		return w.beginCastApproach(i, c, false)
-	}
-	if w.manualCastContinues(c) {
+	case castStepContinues:
 		if w.entities[i].PendingOrder.IsCastRow() {
 			w.entities[i].PendingOrder = PendingOrder{}
 		}
 		return true
-	}
-	if w.manualCastOwned(c) {
+	case castStepOwned:
 		return w.castAfterWindUp(i, c)
-	}
-	if !w.cancelScroll(i) {
-		return false
-	}
-	// A step between two cells completes, a loaded one too (MOVE-199): the
-	// cast waits for its end like one behind a strike, and the figure is
-	// never moved to the cell centre.
-	if w.castStrikeWaits(r, "") || w.entities[i].Transit != 0 || w.savedStepActive(c.Entity) {
+	case castStepStrikeWaits:
 		return w.castAfterStrike(i, c)
+	case castStepBegins:
+		// The cast ends every order before it, an attack too: the unit stands, and
+		// its group pass picks the nearest enemy in reach (AI-1853, R2-ENGINE-5935).
+		w.clearActorCast(i)
+		w.clearOrder(i)
+		w.invalidateActorMotion(c.Entity, "manual cast supersedes original movement")
+		e := &w.entities[i]
+		e.PendingOrder = PendingOrder{}
+		e.Retreat = RetreatContinuation{}
+		e.clearAttack()
+		e.clearTransit()
+		e.clearStride()
+		e.clearTurn()
+		e.clearGroupSpeed()
+		w.commandGroup([]int{i}, orderNone, cell{})
+		w.acquireInPlace(i)
+		w.syncSavedActorCommand(i)
+		w.syncSavedPost(i)
+		return w.beginBookCast(i, r.aim, r.spell, false)
 	}
-	// The cast ends every order before it, an attack too: the unit stands, and
-	// its group pass picks the nearest enemy in reach (AI-1853, R2-ENGINE-5935).
-	w.clearActorCast(i)
-	w.clearOrder(i)
-	w.invalidateActorMotion(c.Entity, "manual cast supersedes original movement")
-	e := &w.entities[i]
-	e.PendingOrder = PendingOrder{}
-	e.Retreat = RetreatContinuation{}
-	e.clearAttack()
-	e.clearTransit()
-	e.clearStride()
-	e.clearTurn()
-	e.clearGroupSpeed()
-	w.commandGroup([]int{i}, orderNone, cell{})
-	w.acquireInPlace(i)
-	w.syncSavedActorCommand(i)
-	w.syncSavedPost(i)
-	return w.beginBookCast(i, r.aim, r.spell, false)
+	return false
 }
 
 // pendingCast is the pending row of the book cast command c.

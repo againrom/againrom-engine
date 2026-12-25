@@ -10,15 +10,7 @@ package sim
 
 // storesOrder reports a command whose setter leaves the order to the group
 // pass. A collect order's next search is a pass already.
-func storesOrder(c Command) bool {
-	switch c.Kind {
-	case KindPickUp:
-		return c.Spell != pickupCollectsOn
-	case KindAttack, KindAttackStructure, KindCast, KindCastAt, KindUseScroll, KindUseScrollAt, KindUseStructure:
-		return true
-	}
-	return false
-}
+func storesOrder(c Command) bool { return commandKinds[c.Kind].storesOrder(c) }
 
 // storeOrder marks the order c has just written on unit i as not yet read. A
 // loaded walk the setter ended at a cell centre leaves progress 3 with no walk

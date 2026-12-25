@@ -561,7 +561,7 @@ func capturePendingCommands(mw *mapWorld, r *SnapshotResidue) {
 	r.PendingGameOptions = pendingGameOptions(mw.pending, mw.localSlot)
 	r.PendingQueue = &SnapshotPendingQueue{}
 	for i, c := range mw.pending {
-		if pendingKindValid(c) {
+		if sim.CommandClassOf(c.Kind).Pending {
 			r.PendingQueue.Commands = append(r.PendingQueue.Commands, c)
 			r.PendingQueue.Ignored = append(r.PendingQueue.Ignored, i < len(mw.pendingIgnored) && mw.pendingIgnored[i])
 		}

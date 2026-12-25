@@ -396,27 +396,8 @@ func (mw *mapWorld) packIndex(id sim.EntityID, item sim.ItemInstance) int {
 // its pack or its worn items.
 func (mw *mapWorld) inventoryOrderPending(id sim.EntityID) bool {
 	return slices.ContainsFunc(mw.pending, func(c sim.Command) bool {
-		return c.Entity == id && changesInventory(c.Kind)
+		return c.Entity == id && sim.CommandClassOf(c.Kind).ChangesInventory
 	})
-}
-
-func changesInventory(k uint8) bool {
-	switch k {
-	case sim.KindEquip, sim.KindUnequip, sim.KindDropCarried, sim.KindDropWorn, sim.KindPickUp,
-		sim.KindReadBook, sim.KindUsePotion, sim.KindUseScroll, sim.KindUseScrollAt, sim.KindRearrangeCarried:
-		return true
-	}
-	return false
-}
-
-// changesWorn reports an order that puts things on its actor's body or takes
-// them off: the inventory's, and the one a Shop's page sends.
-func changesWorn(k uint8) bool {
-	switch k {
-	case sim.KindEquip, sim.KindUnequip, sim.KindDropWorn, sim.KindWearCarried:
-		return true
-	}
-	return false
 }
 
 // wornBefore is a party member's worn items before the step that applies its
@@ -436,7 +417,7 @@ type wornBefore struct {
 func (mw *mapWorld) queuedEquipActors() []wornBefore {
 	var out []wornBefore
 	for i, c := range mw.pending {
-		if !changesWorn(c.Kind) ||
+		if !sim.CommandClassOf(c.Kind).ChangesWorn ||
 			i < len(mw.pendingIgnored) && mw.pendingIgnored[i] ||
 			slices.ContainsFunc(out, func(b wornBefore) bool { return b.id == c.Entity }) {
 			continue

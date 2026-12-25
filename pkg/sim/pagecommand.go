@@ -104,13 +104,7 @@ func (o *castObs) recordSettled(kind uint8, key uint32, ok bool) {
 
 // PageKind reports a command kind a page issues while it holds the world,
 // StepHeld's only kinds.
-func PageKind(kind uint8) bool {
-	switch kind {
-	case KindTradeCarried, KindWearCarried, KindOpenInn, KindChooseInn, KindPickUpUnderfoot:
-		return true
-	}
-	return false
-}
+func PageKind(kind uint8) bool { return commandKinds[kind].Page }
 
 // innVisit is the building visit an Inn command names.
 func innVisit(c Command) BuildingVisit {

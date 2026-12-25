@@ -156,18 +156,7 @@ func (w *World) groupOrder(cmds []Command, first int, runs *orderRuns) {
 	}
 }
 
-// isGroupKind reports whether a command kind is one of the four the group
-// arm takes. It is a function and not a set literal at the call site so that
-// the four kinds and the switch at groupOrder's foot are read together: a
-// kind admitted here with no arm there would consume its commands and change
-// nothing, which is a silent drop rather than an unimplemented order.
-func isGroupKind(kind uint8) bool {
-	switch kind {
-	case KindGroupMoveTo, KindGroupSwarmTo, KindGroupStance, KindGroupPatrolTo, KindGroupDefend, KindGroupRetreat:
-		return true
-	}
-	return false
-}
+func isGroupKind(kind uint8) bool { return commandKinds[kind].Group }
 
 // stanceAdmitted reports a stance order this World's game has: Guard and Stand
 // Ground in both games, L's order in the second.

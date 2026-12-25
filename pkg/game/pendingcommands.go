@@ -24,28 +24,6 @@ type currentPendingQueue struct {
 	Commanded []currentActionBinding
 }
 
-// pendingPlayerScoped reports a command that addresses a roster slot rather
-// than an actor, so it carries no issuer binding and never loses an endpoint.
-func pendingPlayerScoped(c sim.Command) bool {
-	return c.Kind == sim.KindPlayerParameter || c.Kind == sim.KindPlayerDropGold || c.Kind == sim.KindSetVariable || c.Kind == sim.KindRunInstant ||
-		c.Kind == sim.KindSetRelation || c.Kind == sim.KindDocumentRead || c.Kind == sim.KindPassInnTime || c.Kind == sim.KindLeaveSession ||
-		c.Kind == sim.KindSessionReady || c.Kind == sim.KindAnswerDialogue
-}
-
-func pendingKindValid(c sim.Command) bool {
-	return c.Kind <= sim.KindPickUpUnderfoot || c.Kind == sim.KindWearLayer || pendingPlayerScoped(c)
-}
-
-func pendingTarget(c sim.Command) (present, structure bool) {
-	switch c.Kind {
-	case sim.KindAttack, sim.KindCast, sim.KindUseScroll, sim.KindGroupDefend:
-		return true, false
-	case sim.KindAttackStructure, sim.KindUseStructure:
-		return true, true
-	}
-	return false, false
-}
-
 func validateSnapshotPending(q *SnapshotPendingQueue) error {
 	if q == nil {
 		return nil
@@ -54,7 +32,7 @@ func validateSnapshotPending(q *SnapshotPendingQueue) error {
 		return fmt.Errorf("pending command population is invalid")
 	}
 	for _, c := range q.Commands {
-		if !pendingKindValid(c) {
+		if !sim.CommandClassOf(c.Kind).Pending {
 			return fmt.Errorf("pending command kind %d is invalid", c.Kind)
 		}
 	}
@@ -76,17 +54,18 @@ func validateCurrentPending(q *currentPendingQueue) error {
 	}
 	for _, p := range q.Commands {
 		c := p.Command
-		if !pendingKindValid(c) {
+		cl := sim.CommandClassOf(c.Kind)
+		if !cl.Pending {
 			return fmt.Errorf("pending command kind %d is invalid", c.Kind)
 		}
-		if pendingPlayerScoped(c) {
+		if cl.PlayerScoped {
 			if p.Issuer != nil {
 				return fmt.Errorf("player command has an actor binding")
 			}
 		} else if err := check(p.Issuer, c.Entity, false); err != nil {
 			return err
 		}
-		if target, structure := pendingTarget(c); target {
+		if target, structure := cl.TargetBinding(); target {
 			if err := check(p.Target, sim.EntityID(uint32(c.X)), structure); err != nil {
 				return err
 			}
@@ -119,10 +98,11 @@ func projectCurrentPending(r SnapshotResidue, actors, structures map[sim.EntityI
 	q := &currentPendingQueue{Commands: make([]currentPendingCommand, 0, len(r.PendingQueue.Commands))}
 	for i, c := range r.PendingQueue.Commands {
 		p := currentPendingCommand{Command: c, Ignored: r.PendingQueue.Ignored[i]}
-		if !pendingPlayerScoped(c) {
+		cl := sim.CommandClassOf(c.Kind)
+		if !cl.PlayerScoped {
 			p.Issuer = bind(c.Entity, false)
 		}
-		if target, structure := pendingTarget(c); target {
+		if target, structure := cl.TargetBinding(); target {
 			p.Target = bind(sim.EntityID(uint32(c.X)), structure)
 		}
 		q.Commands = append(q.Commands, p)
@@ -200,13 +180,14 @@ func (mw *mapWorld) restoreCurrentPending(q *currentPendingQueue, actors map[uin
 
 func (mw *mapWorld) pendingEndpointAbsent(c sim.Command) bool {
 	// World resolves a listed order's units and target itself (AI-1018, AI-1019).
-	if pendingPlayerScoped(c) || sim.ListsUnits(c.Kind) {
+	cl := sim.CommandClassOf(c.Kind)
+	if cl.PlayerScoped || cl.ListsUnits() {
 		return false
 	}
 	if _, ok := mw.world.Entity(c.Entity); !ok {
 		return true
 	}
-	if target, structure := pendingTarget(c); target {
+	if target, structure := cl.TargetBinding(); target {
 		id := sim.EntityID(uint32(c.X))
 		if !structure {
 			_, ok := mw.world.Entity(id)

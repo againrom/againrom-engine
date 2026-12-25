@@ -16,13 +16,7 @@ func newOrderRuns(n int) *orderRuns {
 // ListsUnits reports a command kind whose commands list one player order's
 // units: World resolves the units and the target itself, so an absent one
 // still reaches it.
-func ListsUnits(kind uint8) bool {
-	switch kind {
-	case KindAttack, KindAttackStructure, KindCast, KindUseScroll:
-		return true
-	}
-	return isGroupKind(kind)
-}
+func ListsUnits(kind uint8) bool { return commandKinds[kind].ListsUnits() }
 
 // SameOrder reports that commands a and b list units of one player's one order.
 func SameOrder(a, b Command) bool {

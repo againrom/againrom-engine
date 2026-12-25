@@ -12,8 +12,7 @@ func repairCurrentNativePacks(ms *Mission, a *currentActionData, actorIDs map[si
 			if p.Ignored {
 				continue
 			}
-			switch p.Command.Kind {
-			case sim.KindEquip, sim.KindReadBook, sim.KindUsePotion, sim.KindDropCarried, sim.KindUseScroll, sim.KindUseScrollAt, sim.KindRearrangeCarried:
+			if sim.CommandClassOf(p.Command.Kind).CarriedItem != sim.CommandItemNone {
 				if id, ok := actorIDs[p.Command.Entity]; ok {
 					blocked = append(blocked, id)
 				}

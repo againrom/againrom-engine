@@ -18,7 +18,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 		if runs == nil {
 			runs = newOrderRuns(len(cmds))
 		}
-		if runs.consumed[k] {
+		if runs.consumed[k] || !commandKinds[c.Kind].Known {
 			continue
 		}
 		// Opcode 0x46 addresses a PLAYER, not an entity. Its dispatch therefore

@@ -4150,14 +4150,8 @@ func (mw *mapWorld) cancelQueuedPickupPredecessors(id sim.EntityID) {
 	kept := mw.pending[:0]
 	ignored := make([]bool, 0, len(mw.pending))
 	for i, c := range mw.pending {
-		if c.Entity == id {
-			switch c.Kind {
-			case sim.KindMoveTo, sim.KindPickUp, sim.KindGroupMoveTo, sim.KindGroupSwarmTo,
-				sim.KindGroupStance, sim.KindGroupPatrolTo, sim.KindGroupDefend,
-				sim.KindGroupRetreat, sim.KindAttack, sim.KindAttackStructure,
-				sim.KindCast, sim.KindCastAt, sim.KindUseScroll, sim.KindUseScrollAt:
-				continue
-			}
+		if c.Entity == id && sim.CommandClassOf(c.Kind).PickupPredecessor {
+			continue
 		}
 		kept = append(kept, c)
 		ignored = append(ignored, i < len(mw.pendingIgnored) && mw.pendingIgnored[i])

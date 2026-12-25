@@ -43,17 +43,13 @@ func looseItemMark(item ItemInstance) uint32 {
 // i, the nearest one when several are alike. It answers false when the pack
 // holds no such item any more. A command without a mark keeps its place.
 func (w *World) findCommandItem(i int, c *Command) bool {
-	if c.Item == 0 {
+	slot := commandKinds[c.Kind].CarriedItem
+	if c.Item == 0 || slot == CommandItemNone {
 		return true
 	}
-	var place int
-	switch c.Kind {
-	case KindEquip, KindRearrangeCarried, KindReadBook, KindUsePotion:
-		place = int(c.X)
-	case KindDropCarried, KindUseScroll, KindUseScrollAt:
+	place := int(c.X)
+	if slot == CommandItemSpell {
 		place = int(c.Spell)
-	default:
-		return true
 	}
 	found, away := -1, 0
 	for _, mark := range []func(ItemInstance) uint32{itemMark, looseItemMark} {
@@ -70,10 +66,9 @@ func (w *World) findCommandItem(i int, c *Command) bool {
 	if found < 0 {
 		return false
 	}
-	switch c.Kind {
-	case KindDropCarried, KindUseScroll, KindUseScrollAt:
+	if slot == CommandItemSpell {
 		c.Spell = uint16(found)
-	default:
+	} else {
 		c.X = int32(found)
 	}
 	return true

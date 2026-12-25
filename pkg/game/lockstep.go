@@ -141,18 +141,6 @@ type netOptions struct {
 	Present [len(gameOptionKeys)]bool
 }
 
-// namesPlayer reports whether the command's Player field is a roster slot
-// and not another field's value.
-func namesPlayer(c sim.Command) bool {
-	switch c.Kind {
-	case sim.KindPlayerParameter, sim.KindPlayerDropGold, sim.KindGroupRetreat, sim.KindSetRelation, sim.KindLeaveSession, sim.KindSessionReady, sim.KindAnswerDialogue:
-		return true
-	case sim.KindRunInstant, sim.KindSetVariable:
-		return c.Player != 0
-	}
-	return false
-}
-
 // HashMismatch names the first turn boundary at which two human players'
 // world digests disagreed.
 type HashMismatch struct {
@@ -516,7 +504,7 @@ func (s *turnSchedule) take(pkts []TurnPacket) {
 		}
 		// Only a missing packet can give a leave its delay.
 		if slices.ContainsFunc(pkt.Commands, func(c sim.Command) bool {
-			return namesPlayer(c) && c.Player != pkt.Player || c.Kind == sim.KindLeaveSession && c.Group != 0
+			return sim.CommandClassOf(c.Kind).NamesPlayer(c) && c.Player != pkt.Player || c.Kind == sim.KindLeaveSession && c.Group != 0
 		}) {
 			s.finish(SessionDesync)
 			return
