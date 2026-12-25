@@ -248,7 +248,7 @@ func (w *World) damageTornBody(ci, ti int, d spellDelivery) {
 		applySavedDirectDamage(&rule, d.Payload)
 		power = 0
 	}
-	if body.Owner == 0 || untornActor(body) || !rule.Damaging || spellArmOf(rule.arm()).drain {
+	if body.Owner == 0 || !w.reachesUnit(body) || untornActor(body) || !rule.Damaging || spellArmOf(rule.arm()).drain {
 		return
 	}
 	base, spread := w.payloadPair(ci, rule, power)

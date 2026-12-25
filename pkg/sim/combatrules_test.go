@@ -68,9 +68,9 @@ func TestBlowReachReadsTheFinePointOfAWalkingTarget(t *testing.T) {
 }
 
 // A blow already begun at a unit the script takes off the map lands in the
-// first game (AI-464) and takes no health in the second (R2-ENGINE-6175). A
-// weapon spell due there takes none in either, and its recovery follows
-// (MAGIC-540, R2-ENGINE-1262).
+// first game (AI-464) and takes no health in the second (R2-ENGINE-6175). So
+// does a weapon spell due there, and its recovery follows in both (MAGIC-540,
+// MAGIC-949, R2-ENGINE-1262).
 func TestBegunBlowAtAUnitTakenOffTheMap(t *testing.T) {
 	eachGame(t, func(t *testing.T, second bool) {
 		w := walkerWorld(t, second)
@@ -92,11 +92,81 @@ func TestBegunBlowAtAUnitTakenOffTheMap(t *testing.T) {
 		e.HasAttackTarget, e.AttackTarget, e.AttackPhase, e.AttackCountdown = true, 2, AttackCasting, 2
 		w.advanceAttack(0, nil)
 		w.advanceAttack(0, nil)
-		if e.AttackPhase != AttackRelaxing || e.AttackCountdown < 4 || w.entities[1].HP != hp {
-			t.Errorf("a weapon spell due off the map: phase %d, countdown %d, health %d of %d; want a recovery and no loss",
-				e.AttackPhase, e.AttackCountdown, w.entities[1].HP, hp)
+		phase, countdown := e.AttackPhase, e.AttackCountdown
+		w.stepSpellDeliveries(nil)
+		if phase != AttackRelaxing || countdown < 4 || second != (w.entities[1].HP == hp) {
+			t.Errorf("a weapon spell due off the map: phase %d, countdown %d, health %d of %d, second game %v; want a recovery",
+				phase, countdown, w.entities[1].HP, hp, second)
 		}
 	})
+}
+
+// The second game applies no spell or area to a unit off the map, and its
+// creature takes another target (R2-ENGINE-6175); the first game's begun spell
+// lands (MAGIC-949). The unit that returns is a target again.
+func TestASpellAtAUnitInTheShopDoesNothingAndTheCasterTakesAnother(t *testing.T) {
+	arrow := SpellRule{ID: 1, ManaCost: 3, School: 1, MaxRange: 7, TargetsUnit: true, Damaging: true, DamageMin: 4, DamageMax: 8, Delivery: 1}
+	area := SpellRule{ID: 3, ManaCost: 3, School: 1, MaxRange: 7, Area: true, Damaging: true, DamageMin: 4, DamageMax: 8, Radius: 1}
+	eachGame(t, func(t *testing.T, second bool) {
+		w := walkerWorld(t, second)
+		for _, row := range []SpellRule{arrow, area} {
+			if second {
+				row = secondRow(row)
+			}
+			if !w.takeOffMap(1) {
+				t.Fatal("the unit stays on the map")
+			}
+			if got := w.pointEffectRefusal(0, 1, row, 0); (got != "") != second {
+				t.Errorf("spell %d at a unit in the shop: refusal %q, second game %v", row.ID, got, second)
+			}
+			if !w.returnToMap(1) {
+				t.Fatal("the unit does not return")
+			}
+			if got := w.pointEffectRefusal(0, 1, row, 0); got != "" {
+				t.Errorf("spell %d at the unit that returned: refusal %q", row.ID, got)
+			}
+		}
+	})
+
+	book, known := creatureBookOf(map[uint32]uint8{1: 7})
+	// The victims are the player's: a second-game Group sleeps with no party near.
+	ents := []Entity{engFighter(1, 2, 5, 5), engFighter(2, SelfSlot, 9, 5), engFighter(3, SelfSlot, 5, 9)}
+	for i := range ents {
+		ents[i].HP, ents[i].MaxHP, ents[i].DamageBase = 5000, 5000, 0
+	}
+	ents[0].Book, ents[0].KnownSpells, ents[0].CreatureSpells = book, known, creatureCertainSlot(1)
+	ents[0].Mana, ents[0].MaxMana = 5000, 5000
+	s, err := newScript(ScriptROM2, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rel := engRel(t, [3]uint32{2, SelfSlot, relationHostile}, [3]uint32{SelfSlot, 2, relationLocked})
+	w, err := NewStockedSpelledWorld(1, engBounds, ModeCanonical, Terrain{}, ents, s, rel, nil, nil, []SpellRule{secondRow(arrow)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wakeGroups(w)
+	if got := runEngageCall(w); !got.cast || got.castAt.target != 2 {
+		t.Fatalf("the creature began no cast at its target: %+v", got)
+	}
+	w.takeOffMap(1)
+	hp, other := w.entities[1].HP, false
+	for range 200 {
+		Step(w, nil)
+		if w.entities[1].HP != hp {
+			t.Fatalf("the unit in the shop lost %d health", hp-w.entities[1].HP)
+		}
+		e := w.entities[0]
+		if k, ok := w.bookCastIndex(1); ok && w.bookCasts[k].Target == 3 || e.HasAttackTarget && e.AttackTarget == 3 {
+			other = true
+		}
+	}
+	if k, ok := w.bookCastIndex(1); ok && w.bookCasts[k].Target == 2 {
+		t.Error("the creature still casts at the unit in the shop")
+	}
+	if !other {
+		t.Error("the creature took no other target")
+	}
 }
 
 // hidden builds an attacker holding Invisibility beside or far from its victim.

@@ -23,10 +23,12 @@ import (
 // less its shadow, and the texts, name box and lists at their own places in
 // it (R2-ENGINE-2804); the buttons as the EN original draws them (DIV-3078).
 var (
-	secondPagePanel   = image.Rect(80, 44, 560, 396)
-	secondPageTitle   = image.Rect(102, 70, 538, 98)
-	secondPageMessage = image.Rect(120, 375, 527, 395)
-	secondPageName    = image.Rect(120, 112, 527, 136)
+	secondPagePanel = image.Rect(80, 44, 560, 396)
+	secondPageTitle = image.Rect(102, 70, 538, 98)
+	secondPageName  = image.Rect(120, 112, 527, 136)
+	// The message lines stand between the list and the buttons.
+	secondLoadMessage = image.Rect(120, 331, 527, 349)
+	secondSaveMessage = image.Rect(120, 309, 527, 329)
 	// savePageQuestion is the delete question's window as the second game's
 	// EN original draws it at 1024x768 (DIV-4176).
 	savePageQuestion = ui.Dialog{ShapeSize: image.Pt(288, 224), TextTop: 57, TextWidth: 208, LinePitch: 17,
@@ -58,7 +60,7 @@ var (
 	firstPageName    = image.Rect(116, 128, 524, 152)
 	firstPageHeading = image.Pt(116, 164)
 	firstSaveList    = image.Rect(116, 188, 497, 188)
-	firstPageMessage = image.Rect(116, 376, 516, 404)
+	firstPageMessage = image.Rect(116, 325, 516, 345)
 )
 
 const (
@@ -198,13 +200,13 @@ func secondSavePages(f *FrontEnd) *ui.SavePages {
 			w.caption(24, "Load Game", image.Pt(120, 112)),
 		},
 		List: secondLoadList, Rows: secondLoadRows, Ruled: true, RowHint: true,
-		Message: secondPageMessage, Buttons: secondPageButtons(351),
+		Message: secondLoadMessage, Buttons: secondPageButtons(351),
 		OKNeedsSave: true,
 	}))
 	return &ui.SavePages{Load: load, Save: w.savePage(ui.SlotListPageProfile(), ui.SavePage{
 		Panel: secondPagePanel,
 		List:  secondSaveList, Rows: secondSaveRows, Ruled: true,
-		Message: secondPageMessage, Buttons: secondPageButtons(331),
+		Message: secondSaveMessage, Buttons: secondPageButtons(331),
 		// The name box limit is the install language's record (R2-ENGINE-443).
 		NameBox: secondPageName, NameLimit: locale.OfEntry(f.Base().Profile.Language).SecondSaveNameLimit,
 		EmptyInk: secondEmptyInk,

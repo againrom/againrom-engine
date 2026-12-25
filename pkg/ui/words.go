@@ -545,12 +545,8 @@ func (f *flow) menuWord(id string) string { return f.menuText(f.word(id)) }
 // The town message line has these entry points and no other writer. sayEngine
 // takes engine text (UTF-8: engine words, Go errors) and converts it once;
 // sayInstall takes an install word as it is; sayInstallThenEngine takes an
-// install word followed by engine text; sayPage takes a list page's own line
-// in UTF-8, which the page encodes when it draws; clearMessage empties the line.
-func (f *flow) sayPage(s string) {
-	f.sayInstall(s)
-	f.loadUI.said = s
-}
+// install word followed by engine text; clearMessage empties the line. The line
+// is in the menu font's bytes, so whoever draws it encodes nothing.
 func (f *flow) sayEngine(s string)  { f.msg = f.menuText(s) }
 func (f *flow) sayInstall(s string) { f.msg = s }
 func (f *flow) sayInstallThenEngine(word, engine string) {

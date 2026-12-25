@@ -71,7 +71,7 @@ var (
 	mapChoiceChatInput   = image.Rect(72, 336, 374, 360)
 	mapChoicePlayersHead = image.Pt(386, 216)
 	mapChoicePlayersArg  = image.Rect(386, 234, 544, 234)
-	mapChoiceMessage     = image.Rect(72, 366, 568, 386)
+	mapChoiceMessage     = image.Rect(72, 363, 568, 386)
 	mapChoiceOKRect      = image.Rect(160, 396, 256, 420)
 	mapChoiceNoRect      = image.Rect(384, 396, 480, 420)
 	// mapUnavailableInk draws a map the session's level bounds refuse.

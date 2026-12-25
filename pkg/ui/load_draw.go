@@ -21,7 +21,10 @@ type savePaint struct {
 }
 
 type savePaintText struct {
-	text  string
+	text string
+	// encoded: text is in the font's bytes.
+	encoded bool
+
 	at    image.Point
 	color color.RGBA
 }
@@ -52,7 +55,11 @@ func (a *App) composePage(v pageView) (*image.RGBA, error) {
 		return nil, fmt.Errorf("list page has no installed font")
 	}
 	for _, label := range s.texts {
-		a.flow.menuFont.Draw(s.pix, a.flow.menuDisplayText(label.text), label.at.X, label.at.Y, label.color)
+		value := label.text
+		if !label.encoded {
+			value = a.flow.menuDisplayText(value)
+		}
+		a.flow.menuFont.Draw(s.pix, value, label.at.X, label.at.Y, label.color)
 	}
 	return s.pix, nil
 }
@@ -290,11 +297,17 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 			}
 		}
 		for _, block := range page.blocks {
-			for i, line := range a.saveLines(a.flow.saveCaption(block.word, ""), block.width) {
+			lines, encoded := []string(nil), block.word == "message-hint" && a.flow.msg != "" && font != nil
+			if encoded {
+				lines = noticeFlowLines(font, a.flow.msg, block.width)
+			} else {
+				lines = a.saveLines(a.flow.saveCaption(block.word, ""), block.width)
+			}
+			for i, line := range lines {
 				if i >= block.rows {
 					break
 				}
-				s.label(line, block.at.X, block.at.Y+i*block.pitch, ink)
+				s.texts = append(s.texts, savePaintText{text: line, encoded: encoded, at: image.Pt(block.at.X, block.at.Y+i*block.pitch), color: ink})
 			}
 		}
 	}
@@ -411,22 +424,49 @@ func (a *App) drawPageList(pix *image.RGBA, font *text.Font, v pageView, rowText
 	drawListBox(pix, font, a.media.scroll, box, v.list, rowText, pointer, pointerOK)
 }
 
-// drawPageMessage wraps the refusal or detail below the list.
+const pageMessageInset = 4
+
+// drawPageMessage draws the refusal or detail between the list and the
+// buttons, or, if it is too long, in a box over the list's last rows.
 func (a *App) drawPageMessage(pix *image.RGBA, font *text.Font, v pageView) {
 	message := a.flow.pageMessage(v)
 	if message == "" {
 		return
 	}
-	y := v.page.Message.Min.Y
+	box, list, pitch := v.page.Message, a.pageListBox(v).Rect, font.Height()+1
 	if !v.confirmingInPage() {
-		y = max(y, a.pageListBox(v).Rect.Max.Y+2)
+		box.Min.Y = max(box.Min.Y, list.Max.Y+2)
 	}
-	for i, line := range noticeFlowLines(font, a.flow.menuDisplayText(message), v.page.Message.Dx()) {
-		if i >= 2 {
+	lines, end := noticeFlowLines(font, message, box.Dx()), v.page.messageEnd(box)
+	if !v.confirmingInPage() && box.Min.Y+len(lines)*pitch-1 > end {
+		lines = noticeFlowLines(font, message, list.Dx()-2*pageMessageInset)
+		top := max(end-len(lines)*pitch-2*pageMessageInset, list.Min.Y)
+		box = image.Rect(list.Min.X, top, list.Max.X, end)
+		draw.Draw(pix, box, image.NewUniform(listSelectDark), image.Point{}, draw.Src)
+		drawEditField(pix, editField{Rect: box}, nil)
+		box = box.Inset(pageMessageInset)
+	}
+	for i, line := range lines {
+		y := box.Min.Y + i*pitch
+		if y+pitch-1 > end {
 			break
 		}
-		font.Draw(pix, string(line), v.page.Message.Min.X, y+i*(font.Height()+1), townShellText)
+		font.Draw(pix, line, box.Min.X, y, townShellText)
 	}
+}
+
+// messageEnd is where a message in box ends: above a button, else in the page.
+func (p SavePage) messageEnd(box image.Rectangle) int {
+	end := frame.H
+	if !p.Panel.Empty() {
+		end = p.Panel.Max.Y
+	}
+	for _, b := range p.Buttons {
+		if r := b.Rect; !r.Empty() && r.Min.Y >= box.Min.Y && r.Min.X < box.Max.X && r.Max.X > box.Min.X {
+			end = min(end, r.Min.Y)
+		}
+	}
+	return end - 2
 }
 
 func (a *App) loadMessage() string {
@@ -440,7 +480,7 @@ func (a *App) loadMessage() string {
 }
 
 // pageMessage is the refusal, else the selected save's detail, else its
-// label.
+// label, in the menu font's bytes.
 func (f *flow) pageMessage(v pageView) string {
 	if f.msg != "" {
 		return f.msg
@@ -450,9 +490,9 @@ func (f *flow) pageMessage(v pageView) string {
 		return ""
 	}
 	if entry.Detail != "" {
-		return entry.Detail
+		return f.menuText(entry.Detail)
 	}
-	return entry.Label
+	return f.menuText(entry.Label)
 }
 
 // The installed font is proportional, so a row is clipped by measured pixels

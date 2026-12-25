@@ -641,7 +641,7 @@ func (f *flow) openListPage(back Screen, role *listRole) {
 	f.menuPlacement().underlay.raise(f)
 	// A listing may keep the line that stands.
 	if l.message != f.msg {
-		f.sayPage(l.message)
+		f.sayEngine(l.message)
 	}
 }
 

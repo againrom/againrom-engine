@@ -496,6 +496,10 @@ func (w *World) controlSpiritCellRefusal(ci int, x, y int32) string {
 }
 
 func (w *World) pointEffectRefusal(ci, vi int, rule SpellRule, power int32) string {
+	if !w.reachesUnit(&w.entities[vi]) {
+		// An area aimed at the unit is not laid either (R2-ENGINE-6175).
+		return "target is off the map"
+	}
 	arm := spellArmOf(rule.arm())
 	if rule.Area || rule.Damaging || rule.Restorative || arm.drain || arm.prismatic {
 		return ""
@@ -2006,6 +2010,11 @@ func (w *World) stepBookCast(id EntityID, obs *castObs) (released bool) {
 				return false
 			}
 			c.Progress = 0
+			return false
+		}
+		if (c.Complete || !byHand) && w.approachTargetGone(ci, *c) {
+			// The caster looks for another target (R2-ENGINE-6175).
+			w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
 			return false
 		}
 		refusal := w.retainedBookRefusal(ci, *c)

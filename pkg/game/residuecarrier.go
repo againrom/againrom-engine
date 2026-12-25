@@ -554,11 +554,18 @@ func restoreAttackClocks(mw *mapWorld, r SnapshotResidue) {
 	}
 }
 
-// capturePendingCommands writes no waiting command (SAV-1951): only the game
-// options among them, which the save keeps. A file with a queue still loads.
+// capturePendingCommands writes the waiting commands in their order, which the
+// original's SAVE leaves out (SAV-1951, DIV-2176). One of an open page or a
+// network session has no form and is left out.
 func capturePendingCommands(mw *mapWorld, r *SnapshotResidue) {
 	r.PendingGameOptions = pendingGameOptions(mw.pending, mw.localSlot)
 	r.PendingQueue = &SnapshotPendingQueue{}
+	for i, c := range mw.pending {
+		if pendingKindValid(c) {
+			r.PendingQueue.Commands = append(r.PendingQueue.Commands, c)
+			r.PendingQueue.Ignored = append(r.PendingQueue.Ignored, i < len(mw.pendingIgnored) && mw.pendingIgnored[i])
+		}
+	}
 	for id := range mw.commanded {
 		r.Commanded = append(r.Commanded, uint32(id))
 	}

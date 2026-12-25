@@ -759,9 +759,6 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 	rule, casting := w.weaponSpell(*e)
 	attackerID := w.entities[i].ID
 	switch {
-	case casting && !structure && w.entities[ti].OffMap:
-		// The off-map admission is the strike's alone: no spell is released
-		// there, and the recovery follows all the same (MAGIC-540).
 	case casting && structure:
 		w.releaseStructureSpell(i, rule, obs)
 	case casting:
@@ -888,7 +885,10 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 	if w.game.blow.flyerRefusal && w.refusesFlyerBlow(ai, *t) {
 		return
 	}
-	if t.OffMap && offMapBlows[w.game.blow.offMap](w, ai, ti) {
+	if !w.reachesUnit(t) {
+		w.flipOnResolvedBlow(ai, ti)
+		w.resolveDamageAttribution(ai, ti, blowKind(*a))
+		w.reportPhysicalBlow(*t, ti)
 		return
 	}
 
@@ -1012,28 +1012,15 @@ type blowRule struct {
 	// whose attack type is not 5 strikes no flyer (R2-ENGINE-1605,
 	// R2-ENGINE-3747; refusesFlyerBlow).
 	flyerRefusal bool
-	// offMap is a begun blow at a unit the script took off the map
-	// (offMapBlows).
-	offMap uint8
+	// sparesOffMap: an act begun at a unit that left the map does nothing.
+	sparesOffMap bool
 }
 
-const (
-	offMapLands uint8 = iota
-	offMapSpared
-)
-
-// offMapBlows report whether the blow ended here. The first game's lands
-// (AI-464). The second game's draws nothing and takes no health, nor does its
-// weapon's spell (R2-ENGINE-6175).
-var offMapBlows = [...]func(w *World, ai, ti int) bool{
-	offMapLands: func(*World, int, int) bool { return false },
-	offMapSpared: func(w *World, ai, ti int) bool {
-		w.flipOnResolvedBlow(ai, ti)
-		w.resolveDamageAttribution(ai, ti, blowKind(w.entities[ai]))
-		w.reportPhysicalBlow(w.entities[ti], ti)
-		return true
-	},
-}
+// reachesUnit reports whether a begun blow, spell, flight or area reaches unit
+// t. One in a Shop or an Inn, or removed by a script, is off the map: the first
+// game's act still lands (AI-464, MAGIC-540, MAGIC-949), the second game's
+// does not (R2-ENGINE-6175).
+func (w *World) reachesUnit(t *Entity) bool { return !t.OffMap || !w.game.blow.sparesOffMap }
 
 // flyerBlowAttackType is the attack type that spares a Human or Humanoid
 // attacker the flyer refusal: the bow, crossbow and thrower class
@@ -1063,7 +1050,7 @@ func (w *World) refusesFlyerBlow(ai int, t Entity) bool {
 
 var firstGameBlow = blowRule{}
 
-var secondGameBlow = blowRule{unguardedMaxBlows: true, flyerRefusal: true, offMap: offMapSpared}
+var secondGameBlow = blowRule{unguardedMaxBlows: true, flyerRefusal: true, sparesOffMap: true}
 
 // blowValue is the physical pair's value and makes its draws. Bless that takes
 // effect gives base plus spread, Curse the base; the spread draws only when

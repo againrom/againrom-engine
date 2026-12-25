@@ -131,7 +131,7 @@ func (a *App) settingsPicture(p settingsPage) *image.RGBA {
 		}
 	}
 	if !p.notice.Empty() {
-		for i, line := range noticeFlowLines(font, f.menuDisplayText(f.msg), p.notice.Dx()) {
+		for i, line := range noticeFlowLines(font, f.msg, p.notice.Dx()) {
 			if i == 2 {
 				break
 			}

@@ -26,8 +26,11 @@ func spellTargetable(target Entity, rule SpellRule) bool {
 
 // spellActsOn is the rule of a cast's release and application: a body takes
 // every spell but Heal and Drain Life until its teardown (MAGIC-872,
-// R2-ENGINE-3819).
+// R2-ENGINE-3819), and a unit off the map what reachesUnit says.
 func (w *World) spellActsOn(target Entity, rule SpellRule) bool {
+	if !w.reachesUnit(&target) {
+		return false
+	}
 	if spellTargetable(target, rule) {
 		return true
 	}

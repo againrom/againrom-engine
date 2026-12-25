@@ -275,11 +275,7 @@ func (a *App) HeadlessLoadRefusal() string { return a.flow.loadUI.refusal }
 
 // HeadlessMessageText is HeadlessMessage in UTF-8.
 func (a *App) HeadlessMessageText() string {
-	msg := a.HeadlessMessage()
-	if msg == "" || msg == a.flow.loadUI.said {
-		return msg
-	}
-	return a.HeadlessText(msg)
+	return a.HeadlessText(a.HeadlessMessage())
 }
 
 // headlessFrame returns the current CPU composition: the CPU steps of
@@ -1035,16 +1031,8 @@ func isHeadlessSpace(b byte) bool {
 	return b == ' ' || b == '\t'
 }
 
-// headlessMenuButton presses one brooch button on the main menu.
-//
-// THE MAIN MENU IS POINTER-ONLY. stepMenu reads no key except L, so NEW GAME
-// was unreachable to a scenario until this existed and every front-end file had
-// to start from a save. This is the same press-and-release pair
-// HeadlessSelectEntity dispatches, and the same oracle: the point is found by
-// asking the production hit test, App.buttonAt, rather than by computing one
-// from the placement table. A button whose mask region moved is therefore still
-// found, and a button with no region at all is an error rather than a press
-// that lands on the brooch background.
+// headlessMenuButton presses one brooch button on the main menu, at a point
+// App.buttonAt finds. A button with no region is an error.
 func (a *App) headlessMenuButton(target string) error {
 	entries := a.flow.modScreenIndexes(false)
 	k, err := headlessMatch(target, "menu entries", len(entries), func(i int) bool {

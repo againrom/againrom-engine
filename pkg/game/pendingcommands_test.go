@@ -20,36 +20,6 @@ func pendingResumeStep(mw *mapWorld) {
 	sim.Step(mw.world, commands)
 }
 
-// saveWithQueue writes f as an earlier build did, with the waiting commands in
-// the file; a SAVE now leaves them out (SAV-1951).
-func saveWithQueue(t *testing.T, f *FrontEnd) ([]byte, sav.DocumentData, *currentActionData) {
-	t.Helper()
-	f.live.bindFlightInputs()
-	snapshot, _, err := f.Snapshot(true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if q := snapshot.Residue.PendingQueue; q == nil || len(q.Commands) != 0 {
-		t.Fatal("SAVE wrote waiting commands", q)
-	}
-	ignored := make([]bool, len(f.live.pending))
-	copy(ignored, f.live.pendingIgnored)
-	snapshot.Residue.PendingQueue = &SnapshotPendingQueue{Commands: slices.Clone(f.live.pending), Ignored: ignored}
-	raw, err := f.ExportCurrentSave(snapshot, "queue")
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc, err := sav.DecodeDocumentData(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	a, err := readCurrentActions(&doc)
-	if err != nil || a == nil {
-		t.Fatal(err)
-	}
-	return raw, doc, a
-}
-
 func TestPendingCommandsSAVKeepsOrderedSource(t *testing.T) {
 	f := castOrderFront(t)
 	f.live.setCadence(62000, true)
@@ -58,7 +28,7 @@ func TestPendingCommandsSAVKeepsOrderedSource(t *testing.T) {
 	f.live.enqueue(1, 16, 12)
 	queue := append([]sim.Command(nil), f.live.pending...)
 	before, hash := marshalWorld(t, f.live.world), f.live.world.Hash()
-	raw, _, _ := saveWithQueue(t, f)
+	raw, _, _ := saveCurrentEffect(t, f)
 	if !bytes.Equal(before, marshalWorld(t, f.live.world)) || hash != f.live.world.Hash() || !reflect.DeepEqual(queue, f.live.pending) {
 		t.Fatal("SAVE changed World or consumed pending commands")
 	}
@@ -69,12 +39,42 @@ func TestPendingCommandsSAVKeepsOrderedSource(t *testing.T) {
 	}
 }
 
+// Every save holds the orders given in a pause (DIV-2176); a waiting command of
+// an open page does not refuse it.
+func TestAnOrderGivenInAPauseLastsThroughSaveAndLoad(t *testing.T) {
+	at := sim.CellPoint{X: 14, Y: 10}
+	orders := []sim.Command{
+		sim.MoveTo(1, at), sim.GroupMoveTo(1, at, 19), sim.GroupMoveTo(2, at, 19), sim.Attack(1, 2), sim.Cast(1, 2, 6),
+		sim.CastAt(1, 3, at), sim.PickUp(1, at), sim.PickUpUnderfoot(1),
+	}
+	for name, mode := range map[string]saveCaptureMode{"player and quick": captureCommitted, "timed": captureTimer} {
+		t.Run(name, func(t *testing.T) {
+			f := castOrderFront(t)
+			f.live.setCadence(62000, true)
+			f.live.bindFlightInputs()
+			f.live.pending = append(slices.Clone(orders), sim.OpenInn(sim.BuildingVisit{}, 0))
+			var raw []byte
+			err := f.captureSave(mode, true, func(s Snapshot, label string) (err error) {
+				raw, err = f.ExportCurrentSave(s, label)
+				return err
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			cold := openCurrentEffectSave(t, f, raw)
+			if !slices.Equal(cold.live.pending, orders) {
+				t.Fatalf("orders after LOAD %+v, want %+v", cold.live.pending, orders)
+			}
+		})
+	}
+}
+
 func TestPendingCommandsResumeAndLossControls(t *testing.T) {
 	f := midStrikeCastFront(t)
 	f.live.pending = []sim.Command{sim.MoveTo(1, sim.CellPoint{X: 16, Y: 12}), sim.Attack(1, 2)}
 	f.live.commanded[1] = true
 	before, actions := marshalWorld(t, f.live.world), f.live.world.Actions()
-	raw, doc, _ := saveWithQueue(t, f)
+	raw, doc, _ := saveCurrentEffect(t, f)
 	cold := openCurrentEffectSave(t, f, raw)
 	if !bytes.Equal(before, marshalWorld(t, cold.live.world)) || !reflect.DeepEqual(actions, cold.live.world.Actions()) {
 		t.Fatal("paused queued replacement changed old physical strike clocks at LOAD")
@@ -130,7 +130,7 @@ func TestPendingCommandsOperandLossControls(t *testing.T) {
 				f.live.pending = append(f.live.pending, sim.GroupMoveTo(2, sim.CellPoint{X: 16, Y: 12}, 19))
 			}
 			before := marshalWorld(t, f.live.world)
-			_, doc, _ := saveWithQueue(t, f)
+			_, doc, _ := saveCurrentEffect(t, f)
 			altered := control.command
 			cold := midStrikeSAVActionsControl(t, f, doc, func(a *currentActionData) {
 				control.change(&a.Pending.Commands[0])
@@ -197,7 +197,7 @@ func TestPendingCommandsMissingEndpointDoesNotMintOrReplay(t *testing.T) {
 	f := castOrderFront(t)
 	f.live.pending = []sim.Command{sim.Attack(1, 9000), sim.UseStructure(1, 9000), sim.MoveTo(9000, sim.CellPoint{X: 14, Y: 10})}
 	before := marshalWorld(t, f.live.world)
-	raw, _, a := saveWithQueue(t, f)
+	raw, _, a := saveCurrentEffect(t, f)
 	if a.Pending == nil || !a.Pending.Commands[0].Target.Missing || !a.Pending.Commands[1].Target.Structure || !a.Pending.Commands[2].Issuer.Missing {
 		t.Fatal("missing endpoint policy was not explicit")
 	}
@@ -205,7 +205,7 @@ func TestPendingCommandsMissingEndpointDoesNotMintOrReplay(t *testing.T) {
 	if !bytes.Equal(before, marshalWorld(t, cold.live.world)) || !slices.Equal(cold.live.pendingIgnored, []bool{false, true, true}) {
 		t.Fatal("missing queue endpoint mutated World or ID floors")
 	}
-	_, _, second := saveWithQueue(t, cold)
+	_, _, second := saveCurrentEffect(t, cold)
 	// The attack lists its unit and its absent target reaches the World; the
 	// other two are dropped for good.
 	for k, c := range second.Pending.Commands {
@@ -224,7 +224,7 @@ func TestPendingCommandsMissingEndpointDoesNotMintOrReplay(t *testing.T) {
 func TestPendingCommandsRemintReindexAndMalformedAtomicLOAD(t *testing.T) {
 	f := castOrderFront(t)
 	f.live.pending = []sim.Command{sim.Cast(1, 2, 6), sim.GroupMoveTo(2, sim.CellPoint{X: 15, Y: 10}, 3)}
-	_, doc, _ := saveWithQueue(t, f)
+	_, doc, _ := saveCurrentEffect(t, f)
 	reindexed, _, err := sav.ReindexDocumentData(doc)
 	if err != nil {
 		t.Fatal(err)
@@ -279,7 +279,7 @@ func TestPendingCommandsConsumablesHaveOneResumeDebit(t *testing.T) {
 		f := midStrikeScrollFront(t)
 		f.live.pending = []sim.Command{command}
 		before := marshalWorld(t, f.live.world)
-		raw, _, _ := saveWithQueue(t, f)
+		raw, _, _ := saveCurrentEffect(t, f)
 		cold := openCurrentEffectSave(t, f, raw)
 		if !bytes.Equal(before, marshalWorld(t, f.live.world)) || !bytes.Equal(before, marshalWorld(t, cold.live.world)) {
 			t.Fatal("paused SAVE/LOAD spent a resource")
@@ -371,7 +371,7 @@ func TestPendingCommandsPotionSlotOrderAndSingleDebit(t *testing.T) {
 	startFixtureWorld(t, f, w)
 	f.live.pending = []sim.Command{sim.UsePotion(1, 0), sim.UsePotion(1, 1)}
 	before := marshalWorld(t, w)
-	raw, doc, _ := saveWithQueue(t, f)
+	raw, doc, _ := saveCurrentEffect(t, f)
 	cold := openCurrentEffectSave(t, f, raw)
 	swap := midStrikeSAVActionsControl(t, f, doc, func(a *currentActionData) {
 		a.Pending.Commands[0], a.Pending.Commands[1] = a.Pending.Commands[1], a.Pending.Commands[0]

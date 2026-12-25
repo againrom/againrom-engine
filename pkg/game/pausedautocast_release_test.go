@@ -109,8 +109,7 @@ func TestReleasePausedAutocastShowsAtOnceAndHoldsAfterResume(t *testing.T) {
 	if now, _ := live.entity(mage); now.AutoSpell != 0 {
 		t.Fatal("the paused changes wrote the World before the next tick")
 	}
-	// A SAVE while paused writes no waiting order (SAV-1951), so a LOAD shows
-	// the setting the World held; the player gives it again.
+	// A SAVE while paused carries the setting, and a LOAD shows it at once.
 	s, _, err := f.Snapshot(true)
 	if err != nil {
 		t.Fatal(err)
@@ -127,14 +126,16 @@ func TestReleasePausedAutocastShowsAtOnceAndHoldsAfterResume(t *testing.T) {
 	if err != nil || actions == nil || actions.Pending == nil {
 		t.Fatal("the SAV carries no pending queue", err)
 	}
-	if len(actions.Pending.Commands) != 0 {
-		t.Fatalf("a SAV made while paused holds waiting orders: %+v", actions.Pending.Commands)
+	carried := false
+	for _, c := range actions.Pending.Commands {
+		if c.Command.Kind == sim.KindAutocast && c.Command.X == int32(spell) {
+			carried = true
+		}
+	}
+	if !carried {
+		t.Fatalf("a SAV made while paused lost the autocast change: %+v", actions.Pending.Commands)
 	}
 	lf, la := pausedAutocastLoad(t, raw, mage, spell)
-	pausedAutocastRightClick(t, la, spell)
-	if !pausedAutocastFrame(t, la, spell) {
-		t.Fatal("after LOAD the book does not show the autocast setting given again")
-	}
 	pausedAutocastResume(t, f, a, mage, spell)
 	pausedAutocastResume(t, lf, la, mage, spell)
 }
@@ -191,8 +192,8 @@ func pausedAutocastLoad(t *testing.T, raw []byte, mage sim.EntityID, spell uint3
 	if e, _ := live.entity(mage); e.AutoSpell != 0 {
 		t.Fatal("the LOAD wrote the pending setting into the World")
 	}
-	if pausedAutocastFrame(t, app, spell) {
-		t.Fatal("after LOAD the book shows a setting the save did not hold")
+	if !pausedAutocastFrame(t, app, spell) {
+		t.Fatal("after LOAD the book does not show the saved autocast setting")
 	}
 	return f, app
 }

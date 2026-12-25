@@ -272,12 +272,11 @@ func TestWeaponSwapOfSeveralUnitsMatchesTheInventoryEquip(t *testing.T) {
 	}
 }
 
-// A SAVE while a swap's order of a unit that is not the inventory subject is
-// still queued writes no order (SAV-1951): the reopened unit keeps its weapon.
-// A file that holds the order, as one an earlier build wrote, applies it to the
-// same world, hash for hash: the re-derivation follows the pending orders and
-// no App state. The loss control steps the reopened World with the same order
-// and no re-derivation.
+// A SAV written while a swap's order of a unit that is not the inventory
+// subject is still queued holds that order, and the reopened mission applies
+// it to the same world, hash for hash: the re-derivation follows the pending
+// orders, which the SAV holds, and no App state. The loss control steps the
+// reopened World with the same order and no re-derivation.
 func TestWeaponSwapQueuedBeforeASaveAppliesAfterTheLoad(t *testing.T) {
 	table := shieldWearTable(t)
 	var worn [2][sim.EquipSlots]sim.ItemInstance
@@ -292,23 +291,15 @@ func TestWeaponSwapQueuedBeforeASaveAppliesAfterTheLoad(t *testing.T) {
 		t.Fatalf("setup: W queued %+v, want one order of unit 8", mw.pending)
 	}
 	raw := marshalWorld(t, mw.world)
-	residue := mw.residue()
 	reopen := func() *mapWorld {
 		w := new(sim.World)
 		if err := w.UnmarshalBinary(raw); err != nil {
 			t.Fatal(err)
 		}
 		cold := swapMission(t, w, table)
-		cold.applyResidue(residue)
+		cold.applyResidue(mw.residue())
 		return cold
 	}
-	dropped := reopen()
-	held, _ := swapHeld(t, dropped.world, 8)
-	swapFrames(dropped, 1)
-	if now, _ := swapHeld(t, dropped.world, 8); len(residue.PendingQueue.Commands) != 0 || held != swGreatswordCode || now != held {
-		t.Fatalf("the SAVE wrote orders %+v and unit 8 holds %#x, then %#x, want none and the greatsword", residue.PendingQueue.Commands, held, now)
-	}
-	residue.PendingQueue = &SnapshotPendingQueue{Commands: slices.Clone(mw.pending), Ignored: make([]bool, len(mw.pending))}
 	cold := reopen()
 	if len(cold.pending) != 1 || len(cold.weaponSwap.plans) != 0 {
 		t.Fatalf("setup: the reopened mission holds orders %+v and plans %+v", cold.pending, cold.weaponSwap.plans)

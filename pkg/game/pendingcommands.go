@@ -33,7 +33,7 @@ func pendingPlayerScoped(c sim.Command) bool {
 }
 
 func pendingKindValid(c sim.Command) bool {
-	return c.Kind <= sim.KindRearrangeCarried || pendingPlayerScoped(c)
+	return c.Kind <= sim.KindPickUpUnderfoot || c.Kind == sim.KindWearLayer || pendingPlayerScoped(c)
 }
 
 func pendingTarget(c sim.Command) (present, structure bool) {

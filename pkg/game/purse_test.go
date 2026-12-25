@@ -200,8 +200,8 @@ func purseGround(t *testing.T, w *sim.World) (gold uint32, n int) {
 
 // The whole route, in the order the player meets it: the purse cell is dragged
 // to the ground while the game is actively paused, the request waits in the
-// pending queue with the server purse untouched, a SAVE leaves the request out
-// and a cold LOAD drops nothing, the first resumed tick drops the gold once,
+// pending queue with the server purse untouched, a SAVE keeps exactly that
+// state, a cold LOAD restores it, the first resumed tick drops the gold once,
 // a SAVE and cold LOAD keep the ground sack, and the ordinary pickup returns
 // every coin and retires the sack.
 func TestPurseDragDropsGoldThroughPauseSaveColdLoadAndPickup(t *testing.T) {
@@ -254,14 +254,13 @@ func TestPurseDragDropsGoldThroughPauseSaveColdLoadAndPickup(t *testing.T) {
 	if gold, _ := purseSavedSacks(doc, t); len(gold) != 0 {
 		t.Fatalf("SAV holds ground gold %v before the request ran", gold)
 	}
-	if actions.Pending == nil || len(actions.Pending.Commands) != 0 {
-		t.Fatalf("SAV pending %+v, want none", actions.Pending)
+	if actions.Pending == nil || len(actions.Pending.Commands) != 1 || actions.Pending.Commands[0].Command != request || actions.Pending.Commands[0].Issuer != nil {
+		t.Fatalf("SAV pending %+v, want the one request", actions.Pending)
 	}
 
-	// Cold LOAD: the whole purse and no request; the running game spends it
-	// once on its first resumed tick.
+	// Cold LOAD: the same state, then the first resumed tick spends it once.
 	cold := openCurrentEffectSave(t, f, raw)
-	if cold.live.world.Purse(sim.SelfSlot) != 2500 || len(cold.live.pending) != 0 {
+	if cold.live.world.Purse(sim.SelfSlot) != 2500 || len(cold.live.pending) != 1 || cold.live.pending[0] != request {
 		t.Fatalf("cold LOAD purse %d pending %+v", cold.live.world.Purse(sim.SelfSlot), cold.live.pending)
 	}
 	if g, n := purseGround(t, cold.live.world); n != 0 || g != 0 {
@@ -271,17 +270,21 @@ func TestPurseDragDropsGoldThroughPauseSaveColdLoadAndPickup(t *testing.T) {
 	w.SetPurse(sim.SelfSlot, w.Purse(sim.SelfSlot)) // the live world resumes below
 	f.live.stopped = false
 	f.live.tick()
-	if g, n := purseGround(t, cold.live.world); cold.live.world.Purse(sim.SelfSlot) != 2500 || g != 0 || n != 0 {
-		t.Fatalf("the loaded game dropped the gold: purse %d ground %d/%d", cold.live.world.Purse(sim.SelfSlot), g, n)
+	for name, mw := range map[string]*mapWorld{"live": f.live, "cold": cold.live} {
+		if mw.world.Purse(sim.SelfSlot) != 1500 || len(mw.pending) != 0 {
+			t.Fatalf("%s first tick: purse %d pending %d", name, mw.world.Purse(sim.SelfSlot), len(mw.pending))
+		}
+		if g, n := purseGround(t, mw.world); g != 1000 || n != 1 {
+			t.Fatalf("%s first tick: ground %d/%d, want 1000 in one sack", name, g, n)
+		}
 	}
-	for range 2 {
-		if len(f.live.pending) != 0 || w.Purse(sim.SelfSlot) != 1500 {
-			t.Fatalf("resumed: purse %d pending %d", w.Purse(sim.SelfSlot), len(f.live.pending))
-		}
-		if g, n := purseGround(t, w); g != 1000 || n != 1 {
-			t.Fatalf("resumed: ground %d/%d, want 1000 in one sack", g, n)
-		}
-		f.live.tick()
+	if f.live.world.Hash() != cold.live.world.Hash() {
+		t.Fatal("live and cold worlds differ after the first tick")
+	}
+	f.live.tick()
+	cold.live.tick()
+	if g, n := purseGround(t, cold.live.world); cold.live.world.Purse(sim.SelfSlot) != 1500 || g != 1000 || n != 1 {
+		t.Fatalf("the second tick repeated the drop: purse %d ground %d/%d", cold.live.world.Purse(sim.SelfSlot), g, n)
 	}
 	sack := f.live.world.Sacks()[0]
 	actor, _ := f.live.world.Entity(sim.EntityID(subject))

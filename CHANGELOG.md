@@ -180,6 +180,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A person placed on a map walks as fast as his reaction gives, as in the original. On the maps of the two games this changes Dina alone, who walks at 18 in place of 19. In the first game the people of a mod now see as far as their mind and reaction give, too. Players of a network game all need this version.
 - [BASE] The AutoCast mode setting of Game Options is now called Auto support: it sets which healing and support spells your mages cast by themselves. A spell you marked in the book is cast whatever it says. A tip on the row says this.
 - [ROM2] What a creature drops and what lies in a random sack weighs from the moment it is there. Before, it weighed nothing until you loaded a save.
+- [ROM2] A spell already on its way to a hero who enters a shop on the map no longer hurts him, and the mage takes another target. Before, the hero could be killed while you stood on the shop page. In a network game all players need this version.
+- [ROM1] A computer's mage no longer casts again and again at a unit that entered a shop on the map: he takes another target. A spell already begun still reaches that unit, a weapon's spell now too, as in the original. In a network game all players need this version.
+- [BASE] An order given in the pause is kept by every save, the quick and the automatic ones too: after the load the units carry it out when the pause ends. Before, it was lost.
+- [BASE] The Load and Save pages show the reason of a refusal in plain letters in the Russian games too, and a long one stands whole above the buttons. Before, it was question marks, or its second line lay on the buttons or the frame.
 
 ### For map makers and modders
 

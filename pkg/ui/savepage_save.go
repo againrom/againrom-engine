@@ -87,7 +87,7 @@ func (f *flow) submitSavePage() {
 	}
 	target, ok := v.page.rules().target(v)
 	if !ok || f.saveDialogSeams.Prepare == nil {
-		f.sayPage(f.saveWords().Unavailable)
+		f.sayEngine(f.saveWords().Unavailable)
 		return
 	}
 	request := e.request
@@ -98,7 +98,7 @@ func (f *flow) submitSavePage() {
 		return
 	}
 	if prepared.Commit == nil || len(prepared.Paths) == 0 {
-		f.sayPage(f.saveWords().Unavailable)
+		f.sayEngine(f.saveWords().Unavailable)
 		return
 	}
 	e.prepared = &prepared

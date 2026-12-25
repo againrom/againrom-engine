@@ -412,8 +412,8 @@ func (w *World) startApproachedCast(i int, c *bookCast) {
 	w.chargeBookCast(i, rule)
 }
 
-// approachTargetGone reports that caster ci's armed cast ends unpaid: its
-// target left the map, and it is no player's order (handCast).
+// approachTargetGone reports that caster ci's cast order ends before its next
+// cast: its target left the map, and it is no player's order (handCast).
 func (w *World) approachTargetGone(ci int, c bookCast) bool {
 	ti := indexOfEntity(w.entities, c.Target)
 	return !c.AtCell && ti >= 0 && w.entities[ti].OffMap && !w.handCast(ci, c)
