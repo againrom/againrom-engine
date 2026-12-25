@@ -82,7 +82,13 @@ func projectActorMotion(e Entity, old SavedActorMotion, route [][2]int32, fresh 
 				return m, err
 			}
 			m.Position.Cell, m.Position.PackedCell, m.Position.FineX, m.Position.FineY = near, near, byte(x), byte(y)
-			putMoverStride(&m.Mover, moverStride{Claim: here, From: uint16(stride.FromX) | uint16(stride.FromY)<<8, Rate: uint16(stride.Rate),
+			// Up to the border +0xa6 names the next cell as +0x80 does, and
+			// past it the cell left (MOVE-641, MOVE-096).
+			from := uint16(stride.FromX) | uint16(stride.FromY)<<8
+			if near == from {
+				from = here
+			}
+			putMoverStride(&m.Mover, moverStride{Claim: here, From: from, Rate: uint16(stride.Rate),
 				Total: e.TransitTotal, Elapsed: elapsed, Direction: uint16(stride.Direction), StepX: byte(stride.StepX), StepY: byte(stride.StepY)})
 		} else {
 			// Historical unrated transit has no accepted fractional stride.

@@ -2168,9 +2168,6 @@ type World struct {
 	// mainHeroes are the entities of the party's permanent members, set by the
 	// session from the party and never saved: a load sets them again.
 	mainHeroes []EntityID
-	// hiredMembers are the entities of the party's hired men, set and left
-	// unsaved as mainHeroes.
-	hiredMembers []EntityID
 	// networkSession, leaves and leaveWriter are the network session's leaves
 	// (playerleave.go), in no byte form.
 	networkSession bool

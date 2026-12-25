@@ -7,8 +7,7 @@ import (
 )
 
 // The panel is silent while an item is in the hand (MENU-543). M raises no
-// mode without a selection in the first game (AI-PANEL-060) and does in the
-// second (DIV-7543).
+// mode without a selection (AI-PANEL-060, R2-ENGINE-1178).
 func TestThePanelAndTheOrderKeysRefuseAsTheOriginalDoes(t *testing.T) {
 	v, err := NewViewer("panel-refusal", terrain.Grid{
 		Width: 32, Height: 32, Tiles: make([]uint16, 32*32),
@@ -35,11 +34,6 @@ func TestThePanelAndTheOrderKeysRefuseAsTheOriginalDoes(t *testing.T) {
 	v.sel, v.aimed = nil, 0
 	v.armCommand(commandMove)
 	if v.aimedOrder() != 0 {
-		t.Fatalf("first game, no selection: order %d, want none", v.aimedOrder())
-	}
-	v.missionScreen.Pointer.UngatedOrderKeys = true
-	v.armCommand(commandMove)
-	if v.aimedOrder() != commandMove {
-		t.Fatalf("second game, no selection: order %d, want Move", v.aimedOrder())
+		t.Fatalf("no selection: order %d, want none", v.aimedOrder())
 	}
 }

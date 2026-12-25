@@ -87,7 +87,7 @@ func gameOptionsPage(f *flow) settingsPage {
 	}
 	g := gameOptionsDialog
 	return settingsPage{dialog: g, titleSpan: g.Body().Dx(), title: f.gameOptions.Words.Title,
-		rect: gameOptionRect, control: (*App).gameOptionsControl, enterOK: !f.pages.menu.EnterUsesFocus}
+		rect: gameOptionRect, control: (*App).gameOptionsControl, enterOK: true}
 }
 
 // gameOptionsControl is a Game Options row's control. The speed slider is

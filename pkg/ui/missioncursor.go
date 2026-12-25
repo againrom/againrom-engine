@@ -48,6 +48,15 @@ func (v *Viewer) edgeScrollBands(primaryDown bool) (left, right, top, bottom boo
 	return missionEdgeBands(v.winCursorX, v.winCursorY, win.X, win.Y, v.edgeMargin())
 }
 
+// onScreenEdge reports a window position on the originals' own scroll edge: the
+// first pixel or the last two (AI-CURSOR-190, R2-ENGINE-5823). A click there
+// finds an arrow and gives no armed order; the rest of our wider strip still
+// gives it (DIV-253).
+func (v *Viewer) onScreenEdge(x, y int) bool {
+	win := v.place.WindowSize()
+	return win.X > 0 && win.Y > 0 && (x <= 0 || y <= 0 || x >= win.X-2 || y >= win.Y-2)
+}
+
 func missionEdgeArrow(left, right, top, bottom bool) (string, bool) {
 	switch {
 	case left && top:

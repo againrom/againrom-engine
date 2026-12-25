@@ -126,17 +126,6 @@ func TestSecondGameFleeAndBackOffCastTeleportWhenBookedAndPaid(t *testing.T) {
 	}
 }
 
-// A second-game Human takes the class of its book, not its mana: a mana pool
-// without a book is no mage.
-func TestSecondGameClassReadsTheBookNotTheManaPool(t *testing.T) {
-	booked := Entity{ID: 1, Owner: 3, X: 2, Y: 2, HP: 100, MaxHP: 100, MaxMana: 50, Mana: 50, Reach: 1, Humanoid: true, KnownSpells: 1 << 24}
-	manaOnly := Entity{ID: 2, Owner: 3, X: 4, Y: 2, HP: 100, MaxHP: 100, MaxMana: 50, Mana: 50, Reach: 1, Humanoid: true}
-	w := secondWorld(t, 1, Bounds{Width: 16, Height: 16}, nil, booked, manaOnly)
-	if a, b := w.withdrawalClass(0), w.withdrawalClass(1); a != withdrawalMage || b != withdrawalMelee {
-		t.Fatalf("classes (book %d, mana only %d), want (%d, %d)", a, b, withdrawalMage, withdrawalMelee)
-	}
-}
-
 // The first game's decision is unchanged: the mover's radius of 5, no spell
 // and the built thresholds.
 func TestFirstGameWithdrawUnchanged(t *testing.T) {

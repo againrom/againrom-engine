@@ -16,7 +16,7 @@ func TestMissionScreenIsEachGamesData(t *testing.T) {
 		want  ui.MissionScreen
 	}{
 		{"first", &firstGameFiles, ui.MissionScreen{NoticeOnScreen: true}},
-		{"second", &secondGameFiles, ui.MissionScreen{NoticeOnScreen: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, AnimalGroups: true, ClampedGold: true, UnitInManyGroups: true, GrazingBox: true, Pointer: ui.PointerKeys{CtrlSwarmsFoe: true, AltFirst: true, BookCastTakesSack: true, BookCastSelects: true, UngatedOrderKeys: true, AttackOverEdge: true, EdgeOverPanels: true}, SteamUnlit: true}},
+		{"second", &secondGameFiles, ui.MissionScreen{NoticeOnScreen: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, AnimalGroups: true, ClampedGold: true, UnitInManyGroups: true, GrazingBox: true, Pointer: ui.PointerKeys{CtrlSwarmsFoe: true, AltFirst: true, BookCastTakesSack: true, BookCastSelects: true, EdgeOverPanels: true}, SelectAllFliers: true}},
 	} {
 		if tc.files.missionScreen != tc.want {
 			t.Errorf("%s game: mission screen %+v, want %+v", tc.name, tc.files.missionScreen, tc.want)

@@ -1,10 +1,6 @@
 package sim
 
-import (
-	"slices"
-
-	"againrom/pkg/intmath"
-)
+import "againrom/pkg/intmath"
 
 // WithdrawalDecision is one successful withdrawal arm observed at its exact
 // phase-6 boundary. Before is the ordinary group, actor or player decision the
@@ -33,29 +29,6 @@ func (w *World) patrolWithdrawal(i int, obs *withdrawalObs) {
 	}
 	w.withdrawalActor(i, obs)
 	w.syncNativePatrol(i)
-}
-
-const (
-	withdrawalMelee = iota
-	withdrawalRanged
-	withdrawalMage
-)
-
-// withdrawalClass is the threshold class of R2-ENGINE-506, read by a player's
-// Retreat setting (byClassRetreatMode). A hired man's class is 0, whatever he
-// bears: he flees and never backs off (R2-ENGINE-7492).
-func (w *World) withdrawalClass(i int) int {
-	e := &w.entities[i]
-	switch {
-	case !e.Humanoid || slices.Contains(w.hiredMembers, e.ID):
-		return withdrawalMelee
-	case e.Book.WirePresent(e.KnownSpells):
-		return withdrawalMage
-	case e.Domain != DomainAir && w.attackRange(i) > 1:
-		return withdrawalRanged
-	default:
-		return withdrawalMelee
-	}
 }
 
 // withdrawArm is the arm of the withdrawal test an actor meets.

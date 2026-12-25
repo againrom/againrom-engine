@@ -80,7 +80,6 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] On the save and load pages, a button held since a press beside the list now chooses the row you move onto.
 - [BASE] An item of a mod may now weigh up to 1000000 and hold up to 1000000 of magic, and it keeps both, with its bearer's speed, after a save and a load. Before, the limit was 30000.
 - [ROM1] A unit killed in the middle of a step now blocks both cells of that step until its body is gone, as in the original, also after a save and a load. Before, others could walk through one of them at once.
-- [ROM1] Enter in Game Settings and Sound Settings now presses OK whatever box or slider you clicked last; Space and a click switch a box. Before, Enter switched the box.
 - [ROM1] The sliders of the settings windows no longer click; the effects and speech sliders play their sample when you let them go.
 - [ROM1] A scroll you chose stays chosen when you call a group with its owner by a digit or by E. Before, the choice was lost.
 - [ROM1] The pointer over the open pack and spell book no longer turns into the arrow of the screen edge.
@@ -88,6 +87,16 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] The cheat #summon now takes a number before the word hero too, and still makes one hero.
 - [BASE] A worn thing dragged onto the pack in the shop now lands before the item you point at, joins equal things, or goes to the end before the gold.
 - [ROM1] The random sacks of a network map no longer hold rings and amulets, and may hold things cheaper than 10.
+- [BASE] In Game Options and Sound Options, Enter now presses OK, as in the original, unless another button has the focus. Space still ticks a box.
+- [BASE] A computer mage or creature at its post stops casting once its target is out of its reach. Before, it could repeat the spell at a target that was gone.
+- [BASE] Alt+U no longer counts the dead and the units that are not on the map.
+- [ROM2] The keys Move, Swarm and Patrol now do nothing while no unit of yours is selected.
+- [ROM2] At the edge of the screen the scroll arrow now shows in place of an armed attack.
+- [BASE] A click on the very edge of the screen puts out an armed order or spell and sends nothing, as in the original.
+- [ROM2] Steam over burning water now goes with the option Lighting: off, there is none.
+- [ROM2] A script order to attack a unit that is already dead now stops the group, and it looks for enemies where it stands. Before, the order did nothing.
+- [ROM2] With the Retreat setting on, your mage or archer no longer backs away from every enemy; he flees at low health only, as your fighter does.
+- [ROM2] The E key now selects your flying units too.
 
 ### For map makers and modders
 
@@ -111,6 +120,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The Items page of the map editor has New material and Remove for a mod's own materials, and the table of every item has a row for each.
 - [ROM2] The map editor no longer deletes on its own a sack that a unit holds: it goes with the unit. Before, a sack whose record named no owner could be deleted from under him.
 - [BASE] A mission script can name Danath, Reniesta, Fergard, Naira and four other characters by the unit numbers 11001 to 11008, as the original does. Before, such a condition or action did nothing.
+- [ROM2] An action or a check of a map script that names two buildings now uses the last one. Before, it used the first.
 
 ## 0.180.1
 

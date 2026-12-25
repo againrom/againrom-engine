@@ -626,7 +626,7 @@ func (w *World) advanceSavedMotion(i int, scratch *routeScratch) bool {
 		// The qualified native stride instead retains its accepted origin:
 		// a negative diagonal can cross its two near-cell boundaries on
 		// adjacent ticks, without starting a second stride (DIV-1189).
-		if !nativeStride {
+		if !nativeStride || words[1] == words[0] {
 			putStrideOrigin(&m.Mover, p.PackedCell)
 		}
 		if w.moveMotionSlots(i, next.Cell) {

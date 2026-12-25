@@ -13,7 +13,7 @@ func TestSavedStride1170QualifiedBoundaryAndNearMatchGuards(t *testing.T) {
 		{"qualified", nil},
 		{"position", func(m *SavedActorMotion) { m.Position.FineX-- }},
 		{"packed-position", func(m *SavedActorMotion) { m.Position.PackedCell++ }},
-		{"old-cell", func(m *SavedActorMotion) { m.Mover[0xa6]++ }},
+		{"old-cell", func(m *SavedActorMotion) { m.Mover[0xa6] += 2 }},
 		{"accepted-cell", func(m *SavedActorMotion) { m.Mover[0x80]++ }},
 		{"rate", func(m *SavedActorMotion) { m.Mover[0xa8]++ }},
 		{"wide-rate", func(m *SavedActorMotion) { m.Mover[0xa9]++ }},

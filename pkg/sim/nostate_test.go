@@ -186,7 +186,6 @@ var nstPinned = []struct {
 		{"inn", "sim.innRecords"},
 		{"shops", "[]sim.ShopStock"},
 		{"mainHeroes", "[]sim.EntityID"},
-		{"hiredMembers", "[]sim.EntityID"},
 		{"networkSession", "bool"},
 		{"leaves", "[70]uint32"},
 		{"leaveWriter", "sim.LeaveWriter"},

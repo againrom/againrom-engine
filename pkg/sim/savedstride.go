@@ -12,6 +12,10 @@ func (m SavedActorMotion) NativeStrideCompatible() bool {
 	word := func(at int) uint16 { return binary.LittleEndian.Uint16(m.Mover[at:]) }
 	s, total, elapsed, ok := m.strideOperands()
 	from, to := unpackCell(word(0xa6)), unpackCell(word(0x80))
+	if from == to {
+		// Up to the border both words name the next cell (MOVE-641).
+		from = unpackCell(m.Position.Cell)
+	}
 	// A pursuer's step stands alone in its near list beside the static one.
 	lists := len(m.StaticRoute) == 0 && len(m.DynamicRoute) != 0 || len(m.DynamicRoute) == 1
 	if !ok || m.ActorAction != 1 || !lists || m.DynamicRoute[0] != word(0x80) ||

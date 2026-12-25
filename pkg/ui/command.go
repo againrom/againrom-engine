@@ -904,6 +904,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 	// spellbook, the minimap, the unit panel, the control panel, the ground
 	// surface and the drop cell. None of them changed for this story, and that
 	// is the point of mapping here rather than in each of them.
+	onEdge := v.onScreenEdge(in.CursorX, in.CursorY)
 	in.CursorX, in.CursorY = v.windowToFrame(in.CursorX, in.CursorY)
 
 	// A rectangle already finished keeps its press: the primary button does
@@ -1459,6 +1460,15 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 	// Read AFTER the release has been accounted for, so the frame a press ends
 	// on is not itself "a press in progress".
 	g.held = v.held
+	// On the edge the click sends nothing and puts the armed order out
+	// (R2-ENGINE-1190); a spell chosen in the open book stays.
+	if g.tap && onEdge && v.missionMode() != modeNone {
+		if v.castOnce && v.spellArmed {
+			v.endCastOnce()
+		}
+		v.spendArmedBox(true, nil)
+		return nil, false
+	}
 	castMoved := g.tap && g.cursor == "move" && v.missionMode() == modeCast && !v.castSightAt(g.x, g.y)
 	if g.tap && v.itemCast != nil && g.cursor == "cast" {
 		v.releaseItemCast(g.x, g.y)
@@ -1634,12 +1644,10 @@ func (v *Viewer) armAttack() {
 // and lowers every other armed mode. Pressing the armed order's own key again
 // leaves it armed, as armAttack's does; another order's replaces it.
 //
-// The first game raises no mode with no selection, a foreign primary or a
-// structure (AI-PANEL-060, MENU-054, MENU-270), armAttack's own test. The
-// second game raises it over any selection (PointerKeys.UngatedOrderKeys,
-// DIV-7543).
+// No mode rises with no selection, a foreign primary or a structure
+// (AI-PANEL-060, MENU-054, MENU-270, R2-ENGINE-1178), armAttack's own test.
 func (v *Viewer) armCommand(command uint8) {
-	if !v.missionScreen.Pointer.UngatedOrderKeys && !commandPanelActive(v.sel, v.entities, v.localOwner) {
+	if !commandPanelActive(v.sel, v.entities, v.localOwner) {
 		return
 	}
 	v.makeWayForOrder()

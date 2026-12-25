@@ -127,6 +127,9 @@ type Profile struct {
 	// AliveHeldBody: a health-below check's held-body argument is set from
 	// the unit's zero-health state.
 	AliveHeldBody bool
+	// LastStructure: of two building slots the last holds (R2-ENGINE-1680);
+	// off, the first, which no claim states.
+	LastStructure bool
 	// Once: where the trigger compiler stores a trigger's fire-once flag
 	// (R2-ENGINE-4292).
 	Once OnceRule
@@ -204,7 +207,7 @@ var (
 	Second = Profile{Ops: OpsSecond, Pairs: RecordPairs, Actions: RecordActions,
 		Registers: SecondRegisters, TickRegister: SecondTickRegister, CounterRegister: SecondCounterRegister, Players: SecondPlayers, GiveAllEntries: 1024, Latches: Latches,
 		Triggers: Triggers, Records: RecordLookups, Units: UnitByRole, Late: LateReferences,
-		InstantSlots: true, AliveHeldBody: true, LateLow: 8000, LateHigh: 9999,
+		InstantSlots: true, AliveHeldBody: true, LastStructure: true, LateLow: 8000, LateHigh: 9999,
 		Once: OnceOnCompletePair,
 		Own:  RegisterRange{900, SecondTickRegister}, ExtendedOwn: RegisterRange{900, SecondTickRegister}}
 	Extended = First.onExtendedMachine()

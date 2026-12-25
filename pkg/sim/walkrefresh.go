@@ -170,8 +170,9 @@ func (w *World) leavesCell(b *Entity, c cell) bool {
 	if m == nil {
 		return false
 	}
-	from := moverClaimWords(&m.Mover)[1]
-	return from != 0 && from != m.Position.Cell && unpackCell(from) == c
+	words := moverClaimWords(&m.Mover)
+	from := words[1]
+	return from != 0 && from != words[0] && from != m.Position.Cell && unpackCell(from) == c
 }
 
 // listedStepOpen reports that unit i may take next, the step it has listed.

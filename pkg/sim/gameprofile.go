@@ -221,12 +221,6 @@ type gameProfile struct {
 	diaryCountCap uint32
 	sessionFields bool
 	cellEntries   bool
-	// pickupMoveGroup: a walk to a sack stands in a Move Group; the zero
-	// value is the first game's Group of order 0 (AI-1223).
-	pickupMoveGroup bool
-	// deadVictimRefused: a script attack on a dead unit changes nothing; the
-	// zero value is the first game's stop and acquire (TRIG-GRPARM-047).
-	deadVictimRefused bool
 	// itemSpeedState: the item part of a native Human's speed modifier is
 	// World state the form and the SAV carry; otherwise it is a
 	// cache a LOAD derives from the worn items.
@@ -444,7 +438,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				signedMapIDs:               true,
 				blowRelation:               blowRelationAreaGated,
 				bookWalkNoFallback:         true,
-				retreatMode:                retreatModeByClass,
+				retreatMode:                retreatModeFlight,
 				fleeSightExtra:             5,
 				fleeTeleports:              true,
 				cellMoveRetries:            true,
@@ -488,14 +482,12 @@ func newGameProfile(d ScriptDialect) gameProfile {
 						leftOut:           attackLeftOutShortMage,
 					},
 				},
-				diary:             diaryServerKeyed,
-				diaryCountCap:     secondGameDiaryCountCap,
-				sessionFields:     true,
-				pickupMoveGroup:   true,
-				deadVictimRefused: true,
-				cellEntries:       true,
-				itemSpeedState:    false,
-				mapRuntimeIDs:     0x6000,
+				diary:          diaryServerKeyed,
+				diaryCountCap:  secondGameDiaryCountCap,
+				sessionFields:  true,
+				cellEntries:    true,
+				itemSpeedState: false,
+				mapRuntimeIDs:  0x6000,
 			}
 		}},
 	)

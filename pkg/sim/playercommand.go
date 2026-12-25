@@ -1,7 +1,5 @@
 package sim
 
-import "againrom/pkg/intmath"
-
 // PlayerParameterFormation is opcode 0x46 selector 2, the authored Formation
 // setting (`AI-FORM-037`). The command's value is a UI setting index, not the
 // stored mode byte: the dispatch remaps it before it reaches the same raw store
@@ -63,12 +61,12 @@ type retreatModeRule uint8
 
 const (
 	retreatModeUniform retreatModeRule = iota
-	retreatModeByClass
+	retreatModeFlight
 )
 
 var retreatModeRules = [...]func(w *World, player uint32, percent int64, known bool){
 	retreatModeUniform: (*World).uniformRetreatMode,
-	retreatModeByClass: (*World).byClassRetreatMode,
+	retreatModeFlight:  (*World).flightRetreatMode,
 }
 
 // uniformRetreatMode is the first game's rule: the percentage applies
@@ -85,15 +83,13 @@ func (w *World) uniformRetreatMode(player uint32, percent int64, known bool) {
 	}
 }
 
-// byClassRetreatMode is the second game's rule: the unit's class scales
-// Withdraw and the setting's percentage is Wimpy; an unknown mode clears both
-// (R2-ENGINE-1499, R2-ENGINE-1421).
-func (w *World) byClassRetreatMode(player uint32, percent int64, _ bool) {
+// flightRetreatMode is the second game's rule: the setting's percentage is
+// Wimpy, and Withdraw is 0, for the class byte of every unit a player commands
+// is 0 (R2-ENGINE-1499, R2-ENGINE-7492). An unknown mode clears both.
+func (w *World) flightRetreatMode(player uint32, percent int64, _ bool) {
 	for i := range w.entities {
 		if e := &w.entities[i]; e.Owner == player {
-			base := int64(e.MaxHP) * percent
-			withdraw := base * [...]int64{0, 2, 3}[w.withdrawalClass(i)]
-			e.Withdraw, e.Wimpy = intmath.Clamp32(withdraw/100), int32(base/100)
+			e.Withdraw, e.Wimpy = 0, int32(int64(e.MaxHP)*percent/100)
 		}
 	}
 }

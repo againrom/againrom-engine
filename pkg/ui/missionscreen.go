@@ -42,10 +42,9 @@ type MissionScreen struct {
 	GrazingBox bool
 	// Pointer is what Ctrl and Alt do to the pointer over the map.
 	Pointer PointerKeys
-	// SteamUnlit keeps the steam over burning water with Dynamic lighting off;
-	// off, the first game draws none (MAGIC-273). The second game's is unread
-	// (DIV-7544).
-	SteamUnlit bool
+	// SelectAllFliers lets the E key take the flying units too (R2-ENGINE-7517);
+	// off, it takes the walkers alone (AI-SELECT-122).
+	SelectAllFliers bool
 }
 
 // PointerKeys are the rules of the mission pointer the games do not
@@ -60,12 +59,6 @@ type PointerKeys struct {
 	// BookCastSelects: a hostile-only book spell leaves the ordinary pointer
 	// over another unit (R2-ENGINE-5941); off, it shows move (AI-1411).
 	BookCastSelects bool
-	// UngatedOrderKeys raises Move, Swarm and Patrol over any selection; off,
-	// only over an owned one (AI-PANEL-060).
-	UngatedOrderKeys bool
-	// AttackOverEdge keeps the attack pointer in the scroll band; off, the edge
-	// arrow is shown (AI-CURSOR-190).
-	AttackOverEdge bool
 	// EdgeOverPanels shows the edge arrow over the open pack and book too; off,
 	// the pointer over them is the ordinary one (AI-CURSOR-230).
 	EdgeOverPanels bool

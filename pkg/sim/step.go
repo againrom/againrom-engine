@@ -1007,9 +1007,9 @@ func (w *World) attachMoveOrder(i int, x, y int32, pickup bool) {
 	// term starts at zero.
 	e.clearGroupSpeed()
 	order := orderMove
-	if pickup && !w.game.pickupMoveGroup {
+	if pickup {
 		// The walk to a sack stands in a Group of order 0 and leaves the
-		// order the unit held (AI-1223).
+		// order the unit held (AI-1223, R2-ENGINE-1626).
 		order, e.ActorState, e.Retreat = orderNone, actorStateAcquire, RetreatContinuation{}
 	}
 	// commandGroup takes the member out of the group it stood in and puts it,

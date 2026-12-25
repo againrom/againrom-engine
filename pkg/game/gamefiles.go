@@ -327,7 +327,7 @@ var firstGameFiles = gameFiles{
 // secondGameMenu's town popup stands at (100,100), 440x340 (R2-ENGINE-441).
 var secondGameMenu = ui.GameMenuProfile{Rows: ui.SecondGameMenuRows, TownRootPanel: image.Rect(100, 100, 540, 440),
 	NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 48},
-	Conduct: ui.GameMenuConduct{EndQuestFocus: 1, AbortGameFocus: 2}, EnterUsesFocus: true, SliderClicks: true}
+	Conduct: ui.GameMenuConduct{EndQuestFocus: 1, AbortGameFocus: 2}, SliderClicks: true}
 
 var secondGameFiles = gameFiles{
 	messagePolicy:       reportMessagePolicy,
@@ -388,7 +388,7 @@ var secondGameFiles = gameFiles{
 	fallenAirPassed:       true,
 	shadowsByMap:          true,
 	missionSelectedStarts: []int{0},
-	missionScreen:         ui.MissionScreen{NoticeOnScreen: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, AnimalGroups: true, ClampedGold: true, UnitInManyGroups: true, GrazingBox: true, Pointer: ui.PointerKeys{CtrlSwarmsFoe: true, AltFirst: true, BookCastTakesSack: true, BookCastSelects: true, UngatedOrderKeys: true, AttackOverEdge: true, EdgeOverPanels: true}, SteamUnlit: true},
+	missionScreen:         ui.MissionScreen{NoticeOnScreen: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, AnimalGroups: true, ClampedGold: true, UnitInManyGroups: true, GrazingBox: true, Pointer: ui.PointerKeys{CtrlSwarmsFoe: true, AltFirst: true, BookCastTakesSack: true, BookCastSelects: true, EdgeOverPanels: true}, SelectAllFliers: true},
 	gameMenu:              secondGameMenu,
 	table:                 databin.ROM2Layout,
 	mapFormat:             alm.SecondFormat,

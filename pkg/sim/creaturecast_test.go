@@ -232,6 +232,36 @@ func TestAMissWhilePendingEndsTheRetainedOrderAndKeepsTheRecovery(t *testing.T) 
 	}
 }
 
+// The idle order ends the drawn cast (AI-763, R2-ENGINE-7516).
+func TestAComputerCasterWithNoVictimLeftRepeatsNoCast(t *testing.T) {
+	book, known := creatureBookOf(map[uint32]uint8{1: 7})
+	w := creatureWorld(t, []SpellRule{hlArrow()}, creatureCertain, known, book)
+	engRun(w, 1)
+	var remaining uint8
+	for range 400 {
+		Step(w, nil)
+		if k, ok := w.bookCastIndex(1); ok && w.bookCasts[k].Phase == bookRelaxing && w.bookCasts[k].Retained {
+			remaining = w.bookCasts[k].Remaining
+			break
+		}
+	}
+	if remaining == 0 {
+		t.Fatal("the cast never reached a retained recovery")
+	}
+	w.entities[w.indexOf(2)].OffMap = true
+	for gi := range w.savedGroups.Groups {
+		if g := &w.savedGroups.Groups[gi]; g.Owner.Owner == 2 {
+			w.savedDecision(g, orderGuard, nil)
+		}
+	}
+	if k, ok := w.bookCastIndex(1); ok {
+		t.Errorf("the pass with no victim left the cast order %+v", w.bookCasts[k])
+	}
+	if got := creatureEntity(w).CastWait; got != uint16(remaining) {
+		t.Errorf("the recovery left %d ticks, want %d", got, remaining)
+	}
+}
+
 func TestAnAllZeroSlotBlockDrawsNothingAndTheDefaultEngageRuns(t *testing.T) {
 	for name, slots := range map[string][CreatureSpellSlots]CreatureSpell{
 		"all zero":             {},

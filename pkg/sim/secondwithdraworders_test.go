@@ -85,8 +85,8 @@ func TestRetreatModeThresholdsByGame(t *testing.T) {
 		{"first game high", false, RetreatModeHigh, [4][2]int32{{23, 0}, {23, 0}, {23, 0}, {23, 0}}},
 		{"first game unknown", false, -1, [4][2]int32{{63, 19}, {63, 19}, {63, 19}, {63, 19}}},
 		{"second game off", true, RetreatModeOff, [4][2]int32{}},
-		{"second game low", true, RetreatModeLow, [4][2]int32{{0, 7}, {15, 7}, {23, 7}, {0, 7}}},
-		{"second game high", true, RetreatModeHigh, [4][2]int32{{0, 23}, {47, 23}, {71, 23}, {0, 23}}},
+		{"second game low", true, RetreatModeLow, [4][2]int32{{0, 7}, {0, 7}, {0, 7}, {0, 7}}},
+		{"second game high", true, RetreatModeHigh, [4][2]int32{{0, 23}, {0, 23}, {0, 23}, {0, 23}}},
 		{"second game unknown", true, -1, [4][2]int32{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -108,21 +108,5 @@ func TestRetreatModeThresholdsByGame(t *testing.T) {
 				t.Errorf("another owner's thresholds = %d/%d, want %d/%d", e.Withdraw, e.Wimpy, before.Withdraw, before.Wimpy)
 			}
 		})
-	}
-}
-
-func TestAHiredManTakesNoBackOffThreshold(t *testing.T) {
-	archer := Entity{ID: 1, Owner: SelfSlot, X: 8, Y: 8, HP: 79, MaxHP: 79, Humanoid: true, Reach: 4}
-	mage := archer
-	mage.ID, mage.X, mage.Reach, mage.Book.State = 2, 9, 1, BookPresent
-	hero := mage
-	hero.ID, hero.X = 3, 10
-	w := secondWorld(t, 1, engBounds, nil, archer, mage, hero)
-	w.SetHiredMembers([]EntityID{1, 2})
-	Step(w, []Command{SetPlayerParameter(SelfSlot, PlayerParameterRetreat, RetreatModeHigh)})
-	for i, want := range [3][2]int32{{0, 23}, {0, 23}, {71, 23}} {
-		if e := w.entities[i]; [2]int32{e.Withdraw, e.Wimpy} != want {
-			t.Errorf("actor %d thresholds = %d/%d, want %v", e.ID, e.Withdraw, e.Wimpy, want)
-		}
 	}
 }

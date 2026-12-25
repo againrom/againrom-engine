@@ -231,8 +231,8 @@ func fillRouteCell(m *[MoverLen]byte) {
 	}
 }
 
-// moverStride is a crossing's state: the claim +0x80, the origin +0xa6, the
-// rate +0xa8, the interval +0xaa, the elapsed count +0xac, the direction
+// moverStride is a crossing's state: the claim +0x80, the origin +0xa6 (the
+// claim too up to the border), the rate +0xa8, the interval +0xaa, the elapsed count +0xac, the direction
 // +0xae and the per-tick steps +0xb0, +0xb1.
 type moverStride struct {
 	Claim, From, Rate, Total, Elapsed, Direction uint16

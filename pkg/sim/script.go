@@ -2570,7 +2570,7 @@ func (w *World) targetVetoed(mi, ci int) bool {
 //
 // A node naming no group, no unit or a unit this world does not hold changes
 // nothing. A dead unit still held stops the group, and every member acquires
-// in place (TRIG-GRPARM-047); the second game refuses it (DIV-7532).
+// in place (TRIG-GRPARM-047, R2-ENGINE-7518).
 func (w *World) cmdGroupAttack(in ScriptInstant) {
 	if !in.HasUnit {
 		return
@@ -2580,9 +2580,6 @@ func (w *World) cmdGroupAttack(in ScriptInstant) {
 		return
 	}
 	dead := !w.entities[ti].OrdinaryTargetable()
-	if dead && w.game.deadVictimRefused {
-		return
-	}
 	for _, mi := range w.stopGroupMembers(in.Group) {
 		if dead || mi == ti || w.targetVetoed(mi, ti) {
 			w.acquireInPlace(mi)

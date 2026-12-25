@@ -298,6 +298,17 @@ func (w *World) savedRoam(g *SavedGroup, members []int) {
 	// Swarm2 evaluation follows; its Move fallback reads actor destinations.
 }
 
+// endDrawnCast is the idle order the pass writes over a computer's member with
+// no victim: the cast he drew ends as begun and is not repeated (AI-763,
+// R2-ENGINE-7516). An escort's Heal and a repeating order are no draws of a
+// victim and stay.
+func (w *World) endDrawnCast(i int) {
+	e := w.entities[i]
+	if k, ok := w.bookCastIndex(e.ID); ok && !w.bookCasts[k].Repeats && !escortState(e.ActorState) {
+		w.endRetainedCast(i)
+	}
+}
+
 func (w *World) savedDecision(g *SavedGroup, order uint8, obs *castObs) {
 	members, complete := w.savedLiving(g)
 	guard := order == orderGuard
@@ -413,6 +424,7 @@ func (w *World) savedDecision(g *SavedGroup, order uint8, obs *castObs) {
 		} else if order == orderSwarm && !human {
 			// On its cell with nothing assigned the order byte is idle (AI-910).
 			w.releaseAttack(i)
+			w.endDrawnCast(i)
 			if o != nil {
 				o.Raw[8] = 0xb
 			}
@@ -445,6 +457,7 @@ func (w *World) savedDecision(g *SavedGroup, order uint8, obs *castObs) {
 			// Player or the possibly null/discordant saved Group owner lookup.
 			if !human {
 				w.releaseAttack(i)
+				w.endDrawnCast(i)
 			}
 			if o != nil {
 				o.Raw[8] = 0xb

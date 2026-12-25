@@ -390,7 +390,7 @@ func cursorOrderKind(cursor string) orderKind {
 // EXACT-NAME `CUnit` leaves out the flying units, whose class is CAirUnit
 // (REG-UNITS-061; Medium for the category). Structures are not in the entity
 // snapshot, so ownership and flight are the whole filter. The second game
-// takes the same rule, unread there (DIV-7545).
+// takes the fliers too (MissionScreen.SelectAllFliers).
 //
 // A LOCAL PARTICIPANT OF ZERO TAKES EVERYTHING, which is `ownedCandidate`'s
 // own reading of an unestablished participant and is what the developer viewer
@@ -398,7 +398,7 @@ func cursorOrderKind(cursor string) orderKind {
 func (v *Viewer) selectAllOwnedUnits() {
 	next := make(selection, 0, len(v.entities))
 	for _, e := range v.entities {
-		if !selectableEntity(e) || e.Airborne() {
+		if !selectableEntity(e) || e.Airborne() && !v.missionScreen.SelectAllFliers {
 			continue
 		}
 		if v.localOwner != 0 && e.Owner != v.localOwner {
