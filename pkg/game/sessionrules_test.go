@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"againrom/pkg/base"
+	"againrom/pkg/formats/a2c"
+	"againrom/pkg/formats/alch"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -30,12 +32,42 @@ func newRulesSession(t *testing.T, c sessionCase, configs [2]string) *rulesSessi
 	if err := s.app[1].HeadlessConnectionAnswer(1); err != nil {
 		t.Fatal(err)
 	}
-	netPlayLobby(t, s.app[0], s.app[1], []string{"Stored", "Stored"})
+	netPlayLobby(t, s.app[0], s.app[1], []string{sessionHostName, "Stored"})
 	if err := s.app[0].HeadlessConnectionAnswer(2); err != nil {
 		t.Fatal(err)
 	}
 	s.step(t, "start", func() bool { return s.f[0].live != nil && s.f[1].live != nil })
 	return s
+}
+
+// sessionHostName is the host's name in a session of two stored characters:
+// two of one name do not play together (R2-SESSION-1092).
+const sessionHostName = "Keeper"
+
+// namedRecord is the character file of c under name.
+func namedRecord(t *testing.T, c sessionCase, name string) []byte {
+	t.Helper()
+	var out []byte
+	if c.dir == base.ROM1 {
+		file, err := alch.Read(c.record(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		file.Name = []byte(name)
+		if out, err = alch.Write(file); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	file, err := a2c.Read(c.record(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	file.A.Name = []byte(name)
+	if out, err = a2c.Write(file); err != nil {
+		t.Fatal(err)
+	}
+	return out
 }
 
 // openRulesSession has the host of case c in his lobby and the other player
@@ -54,7 +86,12 @@ func openRulesSession(t *testing.T, c sessionCase, configs [2]string) *rulesSess
 		return f
 	}
 	s := &rulesSession{}
+	guest := c
+	c.record = func(t *testing.T) []byte { return namedRecord(t, guest, sessionHostName) }
 	for i, config := range configs {
+		if i == 1 {
+			c = guest
+		}
 		f, app, dir := sessionApp(t, c)
 		f.SetDeterministicFrames(false) // the pacing carries the session
 		f.Archives.Loose.Overlay("srv.cfg", func() ([]byte, error) { return []byte(config), nil })

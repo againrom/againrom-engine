@@ -245,6 +245,25 @@ func TestWorldMapRoadKeepsTheDeadEnd(t *testing.T) {
 	}
 }
 
+// The build ends on every mask of three by three pixels, and two places side by
+// side are joined and leave the road beyond them open.
+func TestWorldMapNodeGraphEndsOnAnyMask(t *testing.T) {
+	for n := range 19683 {
+		mask := image.NewPaletted(image.Rect(0, 0, 3, 3), worldMapPalette)
+		for i, rest := 0, n; i < len(mask.Pix); i, rest = i+1, rest/3 {
+			mask.Pix[i] = uint8(rest % 3)
+		}
+		buildWorldMapNodeGraph(mask)
+	}
+	mask := image.NewPaletted(image.Rect(0, 0, 5, 1), worldMapPalette)
+	copy(mask.Pix, []uint8{2, 2, 1, 1, 2})
+	route, ok := buildWorldMapNodeGraph(mask).Route(image.Pt(0, 0), image.Pt(4, 0))
+	want := []image.Point{{X: 0}, {X: 1}, {X: 1}, {X: 2}, {X: 3}, {X: 4}}
+	if !ok || !reflect.DeepEqual(route, want) {
+		t.Fatalf("route = %v, want %v", route, want)
+	}
+}
+
 func worldMapFixtureFS(t *testing.T) *vfs.FS {
 	t.Helper()
 	return worldMapFixtureFSWith(t, worldMapRegistryFixture())

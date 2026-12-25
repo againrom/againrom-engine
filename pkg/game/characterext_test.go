@@ -53,7 +53,8 @@ func extendedPair(t *testing.T, c sessionCase, doc []byte) [2][]byte {
 			t.Fatal(err)
 		}
 		if i == 0 {
-			address = games[0].(*netGame).listener.Addr().String()
+			host := games[0].(*netGame)
+			host.self.Name, address = sessionHostName, host.listener.Addr().String()
 		}
 	}
 	var open [2]ui.MapOpener

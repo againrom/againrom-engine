@@ -225,14 +225,27 @@ func questNotice(v *ui.Viewer, lines ...string) {
 	v.PlayUISound(ui.UISoundQuestNotice)
 }
 
-// announceSettled posts the lines of each of the local player's quests once
-// when it settles: completed and return to the Inn, failed, or no longer to be
-// completed for an open quest that left without settling. A quest the Inn has
-// paid or cleared is forgotten.
+// The kinds of quest notice, in the order they are told.
+const (
+	noticeQuestDone uint8 = 1 << iota
+	noticeQuestFailed
+	noticeQuestLost
+)
+
+// questNoticePass numbers the notice pass before tick: one in 16 ticks, at
+// phase 12 (R2-ENGINE-6945).
+func questNoticePass(tick uint64) uint64 { return (tick + 4) / 16 }
+
+// announceSettled posts one notice for each kind of end the local player's
+// quests met: completed and return to the Inn, failed, or no longer to be
+// completed for an open quest that left without settling. Quests that end alike
+// between two notice passes share it (R2-ENGINE-6945). A quest the Inn has paid
+// or cleared is forgotten.
 func (t *townScreen) announceSettled(live *mapWorld, open, settled []sim.InnOption) {
 	p, words := live.pageFor(live.localSlot), &t.in.Words
 	was, told := p.questOpen, p.questTold
 	p.questOpen, p.questTold = make(map[[4]uint32]bool), make(map[[4]uint32]bool)
+	var ended uint8
 	for _, o := range open {
 		p.questOpen[questKey(o)] = true
 		delete(was, questKey(o))
@@ -243,12 +256,26 @@ func (t *townScreen) announceSettled(live *mapWorld, open, settled []sim.InnOpti
 		switch {
 		case told[questKey(o)]:
 		case o.Failed:
-			questNotice(live.view, words.QuestFailed)
+			ended |= noticeQuestFailed
 		default:
-			questNotice(live.view, words.QuestDone, words.QuestReturn)
+			ended |= noticeQuestDone
 		}
 	}
-	for range was {
+	if len(was) != 0 {
+		ended |= noticeQuestLost
+	}
+	if pass := questNoticePass(live.world.Tick()); pass != p.questPass {
+		p.questPass, p.questSaid = pass, 0
+	}
+	fresh := ended &^ p.questSaid
+	p.questSaid |= ended
+	if fresh&noticeQuestDone != 0 {
+		questNotice(live.view, words.QuestDone, words.QuestReturn)
+	}
+	if fresh&noticeQuestFailed != 0 {
+		questNotice(live.view, words.QuestFailed)
+	}
+	if fresh&noticeQuestLost != 0 {
 		questNotice(live.view, words.QuestLost)
 	}
 }

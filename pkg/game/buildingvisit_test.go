@@ -680,6 +680,46 @@ func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
 	}
 }
 
+// Quests that end alike between two notice passes give one notice, quests that
+// end otherwise one for each kind: done, failed, lost (R2-ENGINE-6945).
+func TestQuestsThatEndAlikeTogetherShareOneNotice(t *testing.T) {
+	if questNoticePass(11) == questNoticePass(12) || questNoticePass(12) != questNoticePass(27) {
+		t.Fatal("a notice pass is not the 16 ticks from phase 12")
+	}
+	v := visitEnter(t, visitCasesOf(67)[1])
+	s, live := v.f.townUI, v.f.live
+	words := &s.in.Words
+	words.QuestDone, words.QuestReturn, words.QuestFailed, words.QuestLost = "done", "return", "failed", "lost"
+	quest := func(subject uint32, failed bool) sim.InnOption {
+		return sim.InnOption{Kind: 2, Subject: subject, Settled: true, Failed: failed}
+	}
+	told := func() (out []string) {
+		for _, m := range live.view.MessageLines() {
+			if slices.Contains([]string{"done", "return", "failed", "lost"}, m.Text) {
+				out = append(out, m.Text)
+			}
+		}
+		return out
+	}
+	settled := []sim.InnOption{quest(1, true), quest(2, false), quest(3, false), quest(4, true)}
+	s.announceSettled(live, []sim.InnOption{quest(5, false), quest(6, false)}, nil)
+	s.announceSettled(live, nil, settled)
+	want := []string{"done", "return", "failed", "lost"}
+	if got := told(); !slices.Equal(got, want) {
+		t.Fatalf("six quests that ended together gave %q, want %q", got, want)
+	}
+	settled = append(settled, quest(7, true))
+	s.announceSettled(live, nil, settled)
+	if got := told(); !slices.Equal(got, want) {
+		t.Fatalf("a quest that failed before the next pass gave %q, want %q", got, want)
+	}
+	live.pageFor(live.localSlot).questPass-- // the last notices are of an earlier pass
+	s.announceSettled(live, nil, append(settled, quest(8, true)))
+	if got := told(); !slices.Equal(got, append(want, "failed")) {
+		t.Fatalf("a quest that failed in a later pass gave %q", got)
+	}
+}
+
 // The hero carries its name over its clan in blue; the local player's held
 // kill target and each unit of his hunt's key carry Goal over quests in pink,
 // his escort's unit in blue; another player's quest and an unrelated unit

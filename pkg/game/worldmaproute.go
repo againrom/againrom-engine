@@ -36,9 +36,9 @@ var worldMapDirs = [8]image.Point{
 // first neighbour that is another node or an unmarked corridor pixel and never
 // goes back; marks stay for the whole build. A walk that ends on a node with
 // no road from this one stores the list both ways and empties it; any other
-// walk keeps its pixels for the next. A walk that adds nothing ends the node,
-// where the original would repeat without end. A nil or nodeless mask yields
-// a nil graph.
+// walk keeps its pixels for the next. A walk passes a node beside its start
+// that has a road already, and one that adds nothing ends the node; the
+// original repeats both without end. No node, no graph.
 func buildWorldMapNodeGraph(mask *image.Paletted) *worldMapNodeGraph {
 	if mask == nil {
 		return nil
@@ -61,10 +61,11 @@ func buildWorldMapNodeGraph(mask *image.Paletted) *worldMapNodeGraph {
 	marked := make(map[image.Point]bool)
 	stored := make(map[[2]int]bool)
 	for id, src := range g.nodes {
+		joined := func(p image.Point) bool { return stored[[2]int{id, g.index[p]}] }
 		list := []image.Point{src}
 		for {
 			before := len(list)
-			list = walkWorldMapRoad(mask, marked, src, list)
+			list = walkWorldMapRoad(mask, marked, src, list, joined)
 			if len(list) == before {
 				break
 			}
@@ -83,7 +84,7 @@ func buildWorldMapNodeGraph(mask *image.Paletted) *worldMapNodeGraph {
 }
 
 // walkWorldMapRoad appends one walk from src to list (`UNIT-733`).
-func walkWorldMapRoad(mask *image.Paletted, marked map[image.Point]bool, src image.Point, list []image.Point) []image.Point {
+func walkWorldMapRoad(mask *image.Paletted, marked map[image.Point]bool, src image.Point, list []image.Point, joined func(image.Point) bool) []image.Point {
 	p := src
 next:
 	for {
@@ -101,7 +102,7 @@ next:
 					continue next
 				}
 			case 2:
-				if q != src {
+				if q != src && (p != src || !joined(q)) {
 					return append(list, q)
 				}
 			}

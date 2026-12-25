@@ -251,6 +251,9 @@ func (f *flow) openGameMenu(back Screen) {
 	}
 	f.menuBack = back
 	f.rebuildGameMenu(gameMenuRoot, 0)
+	if !f.menuList.Rows()[0].Choosable {
+		f.menuList.MoveChoice(1) // the first open row (R2-ENGINE-6912)
+	}
 	f.setScreen(ScreenGameMenu)
 	f.setMenuUp(true)
 }
@@ -563,7 +566,8 @@ type GameMenuProfile struct {
 	Conduct         GameMenuConduct
 }
 
-// GameMenuConduct is where the menu's confirmation pages open their focus.
+// GameMenuConduct is where the menu's confirmation pages open their focus;
+// EndQuestFocus counts while the page's first row is closed.
 type GameMenuConduct struct {
 	EndQuestFocus  int
 	AbortGameFocus int

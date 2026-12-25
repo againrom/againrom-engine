@@ -20,23 +20,31 @@ type diplomacyWindow struct {
 	held []GameMenuRelation
 }
 
-// pollDiplomacy makes the open window anew, unconfirmed marks lost, when a
-// player joins or leaves the map or a relation of the local one moves
-// (MENU-586).
+// pollDiplomacy makes the open window anew when a player joins or leaves the
+// map or a relation of the local one moves. The unconfirmed marks toward a
+// player whose row did not move stay (DIV-7404).
 func (f *flow) pollDiplomacy() {
 	if f.menuSurface != gameMenuMission || f.viewer == nil {
 		return
 	}
 	ctx, held := f.viewer.readGameMenuContext(), f.diplomacy.held
 	f.diplomacy.held = ctx.Relations
-	if held == nil || slices.EqualFunc(held, ctx.Relations, func(a, b GameMenuRelation) bool {
+	same := func(a, b GameMenuRelation) bool {
 		return a.Slot == b.Slot && a.Name == b.Name && a.Marks == b.Marks && a.Removable == b.Removable
-	}) {
+	}
+	if held == nil || slices.EqualFunc(held, ctx.Relations, same) {
 		return
 	}
+	was, marked := f.menuContext.Relations, f.diplomacy.relations
 	f.menuContext, f.settingsHold = ctx, settingsHold{}
 	f.openDiplomacy()
 	f.diplomacy.held = ctx.Relations
+	for i := range f.diplomacy.relations {
+		row := &f.diplomacy.relations[i]
+		if at := slices.IndexFunc(was, func(r GameMenuRelation) bool { return same(r, *row) }); at >= 0 && at < len(marked) {
+			row.Marks = marked[at].Marks
+		}
+	}
 	f.rebuildGameMenu(f.menuPage, 0)
 }
 

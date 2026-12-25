@@ -138,7 +138,7 @@ func init() {
 		},
 		gameMenuEndQuestConfirmation: {
 			openAction: gameMenuEndQuest,
-			openFocus:  func(f *flow) int { return f.menuConduct().EndQuestFocus },
+			openFocus:  (*flow).endQuestFocus,
 			rows:       (*flow).endQuestRows,
 			panel:      menuPanelTown,
 		},
@@ -256,6 +256,15 @@ func (f *flow) endQuestRows() []gameMenuRow {
 		gameMenuRow{Label: f.words.MenuExitMain, Fallback: 'E', Action: gameMenuExitMain, Enabled: true},
 		gameMenuRow{Label: f.words.MenuExitWindows, Fallback: 'W', Action: gameMenuExitWindows, Enabled: true},
 		gameMenuRow{Label: f.words.MenuReturn, Fallback: 'R', Action: gameMenuPageReturn, Enabled: true})
+}
+
+// endQuestFocus is the row the End Quest page opens on: the first one, Victory
+// or the change of the map, while it is open (R2-ENGINE-6912).
+func (f *flow) endQuestFocus() int {
+	if f.endQuestRows()[0].Enabled {
+		return 0
+	}
+	return f.menuConduct().EndQuestFocus
 }
 
 func (f *flow) abortGameRows() []gameMenuRow {

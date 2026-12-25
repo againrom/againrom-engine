@@ -187,6 +187,12 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] In the shop on a map a ware that is sold out leaves an empty place on the shelf, as in the original. Before, the other wares moved up under your pointer.
 - [ROM1] A shop has few pieces of each plain weapon and armour, as in the original: up to 8 of the most common make, fewer of the better ones. Before, a shop with a small choice had dozens of the same thing.
 - [BASE] When the save you choose on the Load page has been deleted in the meantime, the page says that the file is no longer there. Your mission goes on as before.
+- [BASE] When several quests of the Inn on a map end alike at the same moment, one message tells it. Before, each quest gave the same message again.
+- [BASE] Two characters of the same name can no longer play one network game together. The player who joins reads how to help it: add a clan to one of the names with the rename button of the character list.
+- [ROM2] The End Quest page opens on Victory once the mission is won, and on Change Map on a multiplayer map, as in the original. Before, it opened on the second button.
+- [ROM1] On a multiplayer map the End Quest page opens on Change Map. Before, it opened on the second button.
+- [BASE] When you cannot save at the moment, the game menu opens on its first button that works. Before, it opened on the dark Save button.
+- [BASE] When a player joins or leaves while your Diplomacy window is open, the marks you have not confirmed yet stay. Before, they were gone.
 
 ### For map makers and modders
 
@@ -270,6 +276,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A map script can name a unit whose number is below zero.
 - [BASE] A building number in a map script that is too large for a map names no building. Before, it could name another one.
 - [BASE] The list of a map's text pages in the editor names each page by what it is for, such as Briefing. Before, it showed file names; the search still finds them.
+- [BASE] A mod's road picture of the world map may have two places side by side: they are joined. Before, the game hung when it opened that map.
 
 ### For developers
 

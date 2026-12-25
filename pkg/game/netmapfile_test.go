@@ -34,6 +34,7 @@ func TestAJoinedPlayerIsSentTheHostsMap(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			h.(*netGame).self.Name = sessionHostName
 			j, err := join.joinGame(at(join, joinDir), h.(*netGame).listener.Addr().String())
 			if err != nil {
 				t.Fatal(err)
@@ -110,6 +111,7 @@ func TestAReceivedMapIsKeptForTheNextRun(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		h.(*netGame).self.Name = sessionHostName
 		defer h.Close()
 		j, err := join.joinGame(at(join, profile), h.(*netGame).listener.Addr().String())
 		if err != nil {

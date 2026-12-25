@@ -49,6 +49,7 @@ func TestAJoinedPlayerAnswersADialogueOfTheHostsMap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	h.(*netGame).self.Name = sessionHostName
 	defer h.Close()
 	j, err := s.f[1].joinGame(files[1], h.(*netGame).listener.Addr().String())
 	if err != nil {

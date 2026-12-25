@@ -524,6 +524,10 @@ type playerPage struct {
 	questTold  map[[4]uint32]bool
 	questOpen  map[[4]uint32]bool
 	questLines map[[4]uint32]string
+	// questSaid holds the kinds of quest notice posted since the notice pass
+	// questPass.
+	questSaid uint8
+	questPass uint64
 
 	// pagePending counts the local slot's Shop deal and wear commands still
 	// waiting for the world's step, and flights names them in order. ahead is the world as they leave it, which the page reads and

@@ -66,9 +66,9 @@ func TestConfirmationFirstFocusByProfile(t *testing.T) {
 		session          bool
 	}{
 		{"first", firstMenuProfile, 0, 0, gameMenuConfirmEndQuest, gameMenuExitMain, false},
-		{"second", secondMenuProfile, 1, 2, gameMenuExitMain, gameMenuPageReturn, false},
+		{"second", secondMenuProfile, 0, 2, gameMenuConfirmEndQuest, gameMenuPageReturn, false},
 		{"first session", firstMenuProfile,
-			1, 2, gameMenuExitMain, gameMenuPageReturn, true},
+			0, 2, gameMenuConfirmEndQuest, gameMenuPageReturn, true},
 	} {
 		t.Run(p.game, func(t *testing.T) {
 			f := openMissionMenu(t)

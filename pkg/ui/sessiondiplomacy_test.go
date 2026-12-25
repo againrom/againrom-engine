@@ -135,15 +135,23 @@ func TestDiplomacyWindowColumnsOkAndCancel(t *testing.T) {
 		t.Fatal("the window opened after a refused change does not show the mark that holds")
 	}
 	// A player who enters the map makes the open window anew: his bar stands
-	// there and the marks without OK are gone (MENU-586).
+	// there and the marks without OK stay (DIV-7404). They go with their player.
 	click(controls[len(words)+1].rect)
-	if !f.diplomacy.relations[1].Marks[DiplomacyAlliance] {
+	marked := f.diplomacy.relations[1]
+	if !marked.Marks[DiplomacyAlliance] {
 		t.Fatal("the mark before the entry was not taken")
 	}
 	state = append(slices.Clone(state), GameMenuRelation{Slot: 7, Name: "Late"})
 	a.step(appInput{}, now)
+	want = slices.Clone(state)
+	want[1] = marked
+	if !slices.Equal(f.diplomacy.relations, want) || len(f.menuRows()) != len(want)*len(words)+2 {
+		t.Fatalf("after an entry the window holds %+v in %d rows, want %+v", f.diplomacy.relations, len(f.menuRows()), want)
+	}
+	state = slices.Delete(slices.Clone(state), 1, 2)
+	a.step(appInput{}, now)
 	if !slices.Equal(f.diplomacy.relations, state) || len(f.menuRows()) != len(state)*len(words)+2 {
-		t.Fatalf("after an entry the window holds %+v in %d rows, want %+v", f.diplomacy.relations, len(f.menuRows()), state)
+		t.Fatalf("after a leave the window holds %+v in %d rows, want %+v", f.diplomacy.relations, len(f.menuRows()), state)
 	}
 	f.pages.menu = GameMenuProfile{}
 	if f.rebuildGameMenu(gameMenuDiplomacyPage, 0); len(f.menuRows()) != len(state)*4+2 {

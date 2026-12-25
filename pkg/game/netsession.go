@@ -571,8 +571,9 @@ func (g *netGame) slot() uint32 {
 	return sessionSeats()[1]
 }
 
-// unlike names what keeps the other player's World from being this one's: the
-// program or the mods. It is empty when both are the same.
+// unlike names what keeps the other player out of this game: another program,
+// other mods, or a character of the same name (R2-SESSION-1092). It is empty
+// when nothing does.
 func (g *netGame) unlike(st SessionStart) string { return g.self.unlike(st, g.f.Words.Engine) }
 
 func (own SessionStart) unlike(st SessionStart, words interface{ Text(string) string }) string {
@@ -581,6 +582,8 @@ func (own SessionStart) unlike(st SessionStart, words interface{ Text(string) st
 		return fmt.Sprintf(words.Text("connect.otherbuild"), cmp.Or(own.Build, "?"), cmp.Or(st.Build, "?"))
 	case st.Mods != own.Mods:
 		return words.Text("connect.othermods")
+	case st.Name != "" && st.Name == own.Name:
+		return words.Text("connect.samename")
 	}
 	return ""
 }
