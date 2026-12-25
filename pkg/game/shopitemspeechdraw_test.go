@@ -28,7 +28,7 @@ func TestShopItemResponseContinuesBelowThirty(t *testing.T) {
 	f.ShopRandom = shopDrawSeam(values, &calls)
 	for i, v := range values {
 		base := len(r.samples)
-		s.shopItemResponse(item)
+		s.shopItemResponse(item, false)
 		if got := shopSpeechDrain(t, app, r, base); got != want[i] {
 			t.Fatalf("draw %d: %d recording(s), want %d", v, got, want[i])
 		}
@@ -40,11 +40,11 @@ func TestShopItemResponseContinuesBelowThirty(t *testing.T) {
 	calls = 0
 	f.ShopRandom = shopDrawSeam([]int{5, 60}, &calls)
 	base := len(r.samples)
-	s.shopItemResponse(item)
+	s.shopItemResponse(item, false)
 	if len(r.samples) != base+1 || !r.voices[base].Playing() {
 		t.Fatalf("draw 5 started %d recording(s)", len(r.samples)-base)
 	}
-	s.shopItemResponse(item)
+	s.shopItemResponse(item, false)
 	if len(r.samples) != base+1 || !r.voices[base].Playing() {
 		t.Fatal("a failed draw stopped or replaced the recording that was playing")
 	}
@@ -68,7 +68,7 @@ func TestShopItemResponseCountOverFixedSeed(t *testing.T) {
 	got := 0
 	for range values {
 		base := len(r.samples)
-		s.shopItemResponse(item)
+		s.shopItemResponse(item, false)
 		got += shopSpeechDrain(t, app, r, base)
 	}
 	if got != want || want == 0 || want == len(values) {

@@ -652,6 +652,15 @@ func shopGridControlAt(v ShopScreenView, p image.Point) (ShopControl, bool) {
 	return ShopControl{}, false
 }
 
+// shopDropControlAt is shopGridControlAt for a release: the whole counter
+// takes a thing, and Index -1 is its rim, off every cell (SHOP-204).
+func shopDropControlAt(v ShopScreenView, p image.Point) (ShopControl, bool) {
+	if c, ok := shopGridControlAt(v, p); ok {
+		return c, true
+	}
+	return ShopControl{Kind: ShopControlTableCell, Index: -1}, !v.bookOpen() && p.In(v.layout().Table)
+}
+
 // shopScreenControlAt applies the current presentation mode to the shop's
 // geometry. The book corner draws and answers in both modes:
 // characterPaneCornerDrawn's Book gate is `s&3 != 0`, unconditional on

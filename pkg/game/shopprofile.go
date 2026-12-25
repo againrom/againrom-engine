@@ -52,10 +52,9 @@ var chapterShopProfile = shopProfile{
 	order: func(*Shop) func([]ShopItem) []int { return func([]ShopItem) []int { return nil } },
 	// The deal opens a new place for every lot; the page joins a merchant's
 	// lot to a held place of an equal item.
-	join:    func(ShopItem, ShopItem) bool { return false },
-	lotJoin: func(ShopItem, ShopItem) bool { return true },
-	// A drop appends (SHOP-164).
-	dropPlace: false,
+	join:      func(ShopItem, ShopItem) bool { return false },
+	lotJoin:   func(ShopItem, ShopItem) bool { return true },
+	dropPlace: true, // SHOP-377
 	fill: func(s *Shop, t *mapload.Table, r shopDrawSource) (out [shopShelfCount][]ShopItem) {
 		if s.records[s.location] == nil {
 			return // a town whose file has no Shop record stocks nothing

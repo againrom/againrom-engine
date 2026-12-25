@@ -574,8 +574,8 @@ type Viewer struct {
 	// point: a mirrored sprite's pixels are identical and its reflection is a
 	// GeoM, where two rows are genuinely two sets of pixels. With one row per
 	// rendered frame this holds one entry per frame in the ordinary case and
-	// two across an unshaded toggle — and, from 0100 on, one per distinct
-	// band a session actually draws under, bounded by TERR-LIGHT-128's 24.
+	// two across an unshaded toggle, and one per distinct band a session draws
+	// under: 24 by the clock, up to 170 by forced relights (TERR-LIGHT-128).
 	//
 	// It is NIL UNTIL THE FIRST DRAW BUILDS ONE, and deliberately not made in
 	// the constructor: a viewer that has been built, queried and culled but
@@ -1777,11 +1777,11 @@ func (v *Viewer) staticPlacements() []terrain.StaticPlacement {
 }
 
 // staticAnimationVisible is the live animation gate for map objects. Objects
-// stay drawn in explored fog, but their cycle advances only while the owning
-// cell is visible now. fogAt also makes a viewer with no fog plane animate all
-// cycle-capable objects.
+// stay drawn in explored fog, but their cycle advances only while their cell is
+// in sight by its four corners (TERR-SPR-042, TERR-TILE-044). A viewer with no
+// fog plane animates all cycle-capable objects.
 func (v *Viewer) staticAnimationVisible(col, row int) bool {
-	return v.fogAt(col, row) == FogVisible
+	return v.cellInSight(col, row)
 }
 
 // samePlacements reports whether two slices are the same run of memory. It is

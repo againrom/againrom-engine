@@ -37,6 +37,7 @@ type gameFiles struct {
 	heroLabelSpeakers   []int64
 	testMissionRefusals map[string]error
 	cursorHotspots      [28]image.Point
+	cursorFrames        *[28]int // the registered frame counts, nil for each sheet's own
 	table               databin.Layout
 	mapFormat           alm.Format
 	// objectMargins are the edge cells that draw no object: the second game's
@@ -242,6 +243,7 @@ var firstGameFiles = gameFiles{
 	choiceCatalogs:       firstChoiceCatalogs,
 	hire:                 &tavernHires,
 	cursorHotspots:       firstCursorHotspots,
+	cursorFrames:         &firstCursorFrames,
 	portraitByType:       nil,
 	optionHints:          true,
 	missionScreen:        ui.MissionScreen{NoticeOnScreen: true},

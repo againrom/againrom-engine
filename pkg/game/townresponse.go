@@ -118,8 +118,9 @@ var secondShopSpeech = shopSpeechRules{
 
 // shopItemResponse requests one table item's recording: the first name its code
 // and effects give, silent when the install lacks it (SHOP-109, ITEM-SOUND-183,
-// ITEM-SOUND-184, R2-ENGINE-862).
-func (t *townScreen) shopItemResponse(item ShopItem) {
+// ITEM-SOUND-184, R2-ENGINE-862). A thing of the customer's own takes the draw
+// and stays silent.
+func (t *townScreen) shopItemResponse(item ShopItem, mine bool) {
 	if t.draws == nil {
 		return
 	}
@@ -138,7 +139,7 @@ func (t *townScreen) shopItemResponse(item ShopItem) {
 		}
 		return t.sceneDraw("idle", n)
 	}
-	if draw(100) >= shopItemSpeechPercent {
+	if draw(100) >= shopItemSpeechPercent || mine {
 		return
 	}
 	t.startTownResponse([]string{shopItemSpeech(item, rules, draw)})

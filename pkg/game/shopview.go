@@ -301,6 +301,29 @@ func (t *shopController) ShopDrag(from, to ui.ShopControl) ui.TownAction {
 	return a
 }
 
+// ShopLift sounds the pick of a drag as it takes a place off the table, and
+// the drop, with the keeper's response, when the drag ends and the table is as
+// it was: the thing went back (SHOP-116, SHOP-SOUND-135, R2-ENGINE-6084).
+func (t *shopController) ShopLift(from ui.ShopControl, up bool) {
+	lifted := t.tableLift
+	t.tableLift = nil
+	if !t.shownRoom() || t.sess == nil || t.deal() == nil {
+		return
+	}
+	table := t.deal().Table()
+	if !up {
+		if lifted != nil && slices.EqualFunc(lifted, table, shopSamePlace) {
+			t.say(lifted[t.tableLiftAt].ShopItem, lifted[t.tableLiftAt].Mine)
+			t.play("table-drop")
+		}
+		return
+	}
+	if at := t.tableBase + from.Index; from.Kind == ui.ShopControlTableCell && at >= 0 && at < len(table) {
+		t.tableLift, t.tableLiftAt = slices.Clone(table), at
+		t.play("table-pick")
+	}
+}
+
 // shopDragStages reports whether a drag from a cell to a grid carries an item
 // to the trade table; an empty cell carries none.
 func (t *shopController) shopDragStages(from ui.ShopControl, to ui.ShopControlKind) bool {
@@ -326,9 +349,9 @@ func (t *shopController) shopDragStages(from ui.ShopControl, to ui.ShopControlKi
 // drop sound after them (SHOP-SOUND-135). A gesture that ends or starts on
 // the figure (onFigure) requests the figure's sound instead of the table's:
 // doll-on when the shown member wears more or other items after it, doll-off
-// when he wears fewer.
+// when he wears fewer. A drag's pick sounded when it lifted (ShopLift).
 func (t *shopController) shopTableSounds(pick, onFigure bool, act func() ui.TownAction) ui.TownAction {
-	if pick {
+	if pick && t.tableLift == nil {
 		t.play("table-pick")
 	}
 	before, places := t.shopTableUnits(), t.shopTablePlaces()
@@ -756,11 +779,11 @@ func shopGridPrice(code data.ItemCode, price int32, mine bool) int32 {
 // shopPlaceCell is one table place. The side its stamp names selects the plaque
 // family and the figure: the player's side prints ceil(price/2), which is what
 // the merchant pays a unit, on the plaque of the whole price (SHOP-SCREEN-037,
-// SHOP-TRAY-027). Where the room's rules say so, the merchant's item takes the
-// shelf's back: backinvs while the purse covers a unit.
+// SHOP-TRAY-027). The merchant's item takes the shelf's back: backinvs while
+// the purse covers a unit (SHOP-SCREEN-036).
 func (t *shopController) shopPlaceCell(place ShopPlace) ui.ShopCell {
 	price := place.ShopItem.Price
-	affordable := !place.Mine && t.pageRules().TableShelfBack && price > 0 && int64(t.sess.Town.Gold()) >= int64(price)
+	affordable := !place.Mine && price > 0 && int64(t.sess.Town.Gold()) >= int64(price)
 	instance := place.ShopItem.Instance()
 	shown := t.shownShopPrice(instance)
 	return ui.ShopCell{

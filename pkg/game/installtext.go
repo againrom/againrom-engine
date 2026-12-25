@@ -568,7 +568,8 @@ func LoadInstallWords(src terrain.EntrySource, code TextCode) *InstallWords {
 		Selector:       LanguageSelector(src),
 	}
 	if help := installText(src, helpTextSource.at(), code); help.present() {
-		w.help = string(help.bytes())
+		text, _, _ := bytes.Cut(help.bytes(), []byte{0}) // TEXT-086
+		w.help = string(text)
 	}
 	return w
 }

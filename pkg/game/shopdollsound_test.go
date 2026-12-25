@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -51,6 +52,25 @@ func TestShopDollRequestsPutOnAndPutOff(t *testing.T) {
 		if !reflect.DeepEqual(*events, st.want) {
 			t.Errorf("%s: requested %v, want %v", st.name, *events, st.want)
 		}
+	}
+}
+
+// A drag from the table sounds as it lifts the thing, and again, with the
+// keeper's response, only when the thing goes back to the table (SHOP-116).
+func TestShopDragFromTheTableSoundsAtTheLiftAndAtTheReturn(t *testing.T) {
+	f, s := shopRoom(t, nil)
+	f.Carried[0].Carry.Items = []uint16{uint16(f.Shop.Shelf(ShelfArmour)[0].Code)}
+	offer(s, s.packCell(0))
+	events := dollSoundRecord(s)
+	s.shop.speak = func(_ ShopItem, mine bool) { *events = append(*events, fmt.Sprintf("speak mine=%t", mine)) }
+	table := ui.ShopControl{Kind: ui.ShopControlTableCell}
+	s.ShopLift(table, true)
+	s.ShopLift(table, false)
+	s.ShopLift(table, true)
+	s.ShopDrag(table, ui.ShopControl{Kind: ui.ShopControlPackCell, Index: s.packCell(0)})
+	s.ShopLift(table, false)
+	if want := []string{"table-pick", "speak mine=true", "table-drop", "table-pick"}; !reflect.DeepEqual(*events, want) || len(f.Shop.Table()) != 0 {
+		t.Errorf("requested %v, want %v; the table holds %+v", *events, want, f.Shop.Table())
 	}
 }
 

@@ -85,12 +85,12 @@ func spellLightPopulationViewer(t *testing.T) (*Viewer, image.Point, map[string]
 	return v, cell, frames
 }
 
-// TestSpellLightingAffectsOnlyTerrainAndActors is MAGIC-LIGHTDRAW-055 and
+// TestSpellLightingReachesTerrainActorsAndObjects is MAGIC-LIGHTDRAW-055 and
 // MAGIC-UNITLIGHT-057 at one mixed cell. The former names the terrain plane;
-// the latter names the unit-body input. Static objects and sacks share the cell
-// deliberately but are outside both decoded populations; the structure's own art
-// takes the unit-body factor (TERR-LIGHT-288) while the flat pass stays unlit.
-func TestSpellLightingAffectsOnlyTerrainAndActors(t *testing.T) {
+// the latter the unit-body input, which static objects read too (TERR-LIGHT-061)
+// and the structure's own art (TERR-LIGHT-288). A sack and the flat pass stay
+// unlit.
+func TestSpellLightingReachesTerrainActorsAndObjects(t *testing.T) {
 	v, cell, frames := spellLightPopulationViewer(t)
 	tests := []struct {
 		name        string
@@ -118,14 +118,9 @@ func TestSpellLightingAffectsOnlyTerrainAndActors(t *testing.T) {
 			if got := brightness[frames["actor"]]; got != tc.actorFactor {
 				t.Errorf("actor brightness factor = %v, want %v", got, tc.actorFactor)
 			}
-			for _, kind := range []string{"object", "sack"} {
-				got, ok := brightness[frames[kind]]
-				if !ok {
-					t.Errorf("%s was not submitted; the normal-brightness assertion has no subject", kind)
-					continue
-				}
-				if got != 0 {
-					t.Errorf("%s brightness factor = %v, want normal draw options (0)", kind, got)
+			for kind, want := range map[string]float32{"object": tc.actorFactor, "sack": 0} {
+				if got, ok := brightness[frames[kind]]; !ok || got != want {
+					t.Errorf("%s brightness factor = %v (%t), want %v", kind, got, ok, want)
 				}
 			}
 			if got, ok := brightness[frames["structure"]]; !ok {

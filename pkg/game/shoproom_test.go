@@ -64,9 +64,10 @@ func click(s *townScreen, kind ui.ShopControlKind, i int) ui.TownAction {
 	return s.ShopClick(ui.ShopControl{Kind: kind, Index: i})
 }
 
-// offer drags one unit of the pack stack at strip cell i onto the trade table.
+// offer drags one unit of the pack stack at strip cell i onto the trade
+// table's rim, which adds it at the end.
 func offer(s *townScreen, i int) ui.TownAction {
-	return s.ShopDrag(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: i}, ui.ShopControl{Kind: ui.ShopControlTableCell})
+	return s.ShopDrag(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: i}, ui.ShopControl{Kind: ui.ShopControlTableCell, Index: -1})
 }
 
 // clickShift is click with the shift+click convention held (owner, DIV-046,

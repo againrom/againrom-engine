@@ -18,7 +18,7 @@ import (
 type CursorSlot struct {
 	// Name is the slot's name, e.g. "wait", "default", "attack" (SPR16A-CURSOR-067).
 	Name string
-	// Frames holds len(Frames) == FrameCount pictures in sheet order. A slot
+	// Frames holds at least FrameCount pictures in sheet order. A slot
 	// with one frame (nineteen of the 28) still carries a one-element slice.
 	Frames []*image.RGBA
 	// Hotspot is the pixel within a frame that the cursor point names, read out
@@ -28,8 +28,7 @@ type CursorSlot struct {
 	// FrameCount is the registered frame count, an executable constant
 	// independent of the sheet's own frame count (G2, SPR16A-CURSOR-061). It
 	// equals len(Frames) for every one of the 28 shipped registrations; a
-	// caller comparing the two is comparing a resource fact to an executable
-	// one that happen to agree today.
+	// longer sheet of a mod shows its first FrameCount frames.
 	FrameCount int
 	// PeriodMillis is the registered period argument in milliseconds, the
 	// second executable constant a set copies into the manager

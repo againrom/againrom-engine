@@ -82,7 +82,8 @@ func lineTextRows() []lineTextRow {
 			func(src entrySource, _ []byte, code TextCode) any { return LoadInstallWords(src, code).help },
 			func(src entrySource, _ []byte, code TextCode) any {
 				if b, err := src.ReadFile(HelpTextPath); err == nil {
-					return string(code.Bytes(b))
+					text, _, _ := strings.Cut(string(code.Bytes(b)), "\x00") // TEXT-086
+					return text
 				}
 				return ""
 			}},

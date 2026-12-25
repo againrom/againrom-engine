@@ -567,8 +567,8 @@ type RegionSpec struct {
 }
 
 // ShopSpec is a shop page's rules as data. MoneyLast shows gold after the
-// bag's items; MoneySigned draws a purse below zero; TableShelfBack draws
-// merchant items on the table on shelf backs; LabelOffset and ValueOffset
+// bag's items; MoneySigned draws a purse below zero; TableShelfBack draws a
+// merchant's item the purse does not cover as unusable; LabelOffset and ValueOffset
 // move each command plaque's label and value lines; CentreCaptions centres
 // each line on its plaque's midpoint; ShelfGems dims a shelf scroll gem when
 // it cannot turn.

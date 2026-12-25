@@ -64,6 +64,12 @@ var firstCursorHotspots = [28]image.Point{
 	{15, 5}, {16, 25}, {6, 16}, {25, 15}, {8, 9}, {8, 23}, {22, 8}, {23, 22},
 	{2, 2}, {}, {}, {}, {}, {}, {38, 36}, {16, 16}, {16, 16}, {16, 16}, {16, 16},
 }
+
+// firstCursorFrames is how many frames of its sheet each registration shows
+// (SPR16A-CURSOR-046, SPR16A-CURSOR-061). The second game's counts are unread.
+var firstCursorFrames = [28]int{
+	1, 5, 5, 10, 8, 1, 8, 14, 15, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 15, 10, 1,
+}
 var secondCursorHotspots = [28]image.Point{
 	{4, 4}, {2, 3}, {2, 3}, {3, 3}, {16, 16}, {3, 3}, {8, 25}, {16, 16}, {16, 12},
 	{16, 6}, {16, 28}, {5, 16}, {26, 16}, {8, 9}, {8, 24}, {23, 9}, {23, 24},
@@ -125,11 +131,15 @@ func loadCursorArt(src terrain.EntrySource, games ...base.Game) cursorArt {
 			}
 			continue
 		}
+		shown := len(frames)
+		if registered := filesOf(g).cursorFrames; registered != nil {
+			shown = min(shown, registered[i])
+		}
 		slots[i] = ui.CursorSlot{
 			Name:         reg.name,
 			Frames:       frames,
 			Hotspot:      hotspots[i],
-			FrameCount:   len(frames),
+			FrameCount:   shown,
 			PeriodMillis: reg.periodMillis,
 		}
 	}

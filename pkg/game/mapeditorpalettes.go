@@ -55,8 +55,8 @@ func editorPalette(r paletteInput) (ui.Palette, string) {
 	case r.Tree:
 		return ui.PaletteTrees, ""
 	}
-	// Indestructible, not usable, not flat: it draws no change and takes no
-	// click (TERR-STRUCT-210), whatever its maximum health.
+	// Indestructible, not usable, not flat: it keeps its art (TERR-STRUCT-210)
+	// and takes no click (UNIT-153, AI-SELECT-122), whatever its maximum health.
 	return ui.PaletteObjects, ""
 }
 

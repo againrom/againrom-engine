@@ -264,6 +264,13 @@ func TestStaticObjectAnimationFollowsLiveFogWithoutViewerRebuild(t *testing.T) {
 	if got, want := explored.Frame, explored.Class.Frame; got != want {
 		t.Errorf("explored-hidden target drew live frame %p, want built Index frame %p", got, want)
 	}
+	// Its east corners in sight and its west ones explored: it cycles on.
+	plane[1], plane[4] = FogVisible, FogVisible
+	v.SetFog(plane, 3, 4)
+	edge, ok := findTarget(v.staticPlacements())
+	if !ok || edge.Frame != edge.Class.Frames[1] {
+		t.Errorf("target at the edge of sight drew %p (%t), want cycle frame %p", edge.Frame, ok, visible.Class.Frames[1])
+	}
 
 	setTargetFog(FogVisible)
 	visibleAgain, ok := findTarget(v.staticPlacements())

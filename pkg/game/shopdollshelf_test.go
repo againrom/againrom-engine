@@ -53,8 +53,8 @@ func TestSecondShopDollItemsOnTableStayDistinct(t *testing.T) {
 	}
 }
 
-// The first game's table keeps two items put from the doll apart as well, and
-// the shop's leave returns both to the pack.
+// The first game's table keeps two items put from the doll apart as well, the
+// second before the one it was let go over (SHOP-377).
 func TestFirstShopDollItemsOnTableStayDistinct(t *testing.T) {
 	f, s := shopRoom(t, nil)
 	f.Archives = shopFigureArchive(t)
@@ -65,10 +65,10 @@ func TestFirstShopDollItemsOnTableStayDistinct(t *testing.T) {
 	cell := func(i int) ui.ShopControl { return ui.ShopControl{Kind: ui.ShopControlTableCell, Index: i} }
 
 	s.ShopDrag(doll(1), cell(0))
-	s.ShopDrag(doll(6), cell(1))
+	s.ShopDrag(doll(6), cell(0))
 	places := f.Shop.Table()
-	if len(places) != 2 || places[0].ShopItem.Code != data.ItemCode(axe) || places[1].ShopItem.Code != data.ItemCode(helm) {
-		t.Fatalf("the table holds %+v, want the axe and the helm", places)
+	if len(places) != 2 || places[0].ShopItem.Code != data.ItemCode(helm) || places[1].ShopItem.Code != data.ItemCode(axe) {
+		t.Fatalf("the table holds %+v, want the helm before the axe it was let go over", places)
 	}
 	if v := s.ShopScreen(); v.Table[0].Price == v.Table[1].Price {
 		t.Fatalf("the cells hold one price %d", v.Table[0].Price)

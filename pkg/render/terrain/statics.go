@@ -329,8 +329,8 @@ func StaticPlacements(g Grid, set *StaticSet, lift func(col, row int) int, origi
 }
 
 // animGateBits are the two top bits of a tile word the cycle's gate reads —
-// bits 15 and 14, which splitTileWord masks off and no other reader consults
-// (TERR-TILE-044).
+// bits 15 and 14, which the choice of the texture masks off (TERR-TILE-044)
+// and the shroud and the drawables read too (TERR-FOG-082).
 //
 // BOTH must be set in the OR of four words for a cell's cycle to open. The map
 // files set neither bit in 880,704 shipped cells; `TERR-TILE-079` identifies

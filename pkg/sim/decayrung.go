@@ -29,8 +29,10 @@ type decayOutcome struct {
 	Expire bool
 }
 
-// settleDecay reads the rung health names, raises the stage to it and makes the
-// teardown. A held record has no entity, so its caller writes the outcome back.
+// settleDecay puts the stage at the rung health names and makes the teardown.
+// Health at or above the first threshold names none and keeps a deeper stage
+// (SAV-1837, R2-ENGINE-1825). A held record has no entity, so its caller writes
+// the outcome back.
 func (w *World) settleDecay(c decayCall) decayOutcome {
 	out := decayOutcome{Stage: c.Stage}
 	if !c.Settled {
@@ -44,7 +46,11 @@ func (w *World) settleDecay(c decayCall) decayOutcome {
 			w.decayTeardown(c, c.OnGone)
 			return out
 		}
-		out.Stage = max(out.Stage, s)
+		if s >= DecayBones && out.Stage <= decayLast {
+			out.Stage = s
+		} else {
+			out.Stage = max(out.Stage, s)
+		}
 		if c.Index >= 0 {
 			w.entities[c.Index].Decay = out.Stage
 		}

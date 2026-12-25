@@ -124,6 +124,25 @@ func TestTheApplicationDragsFromTheDollToAShelfCell(t *testing.T) {
 	}
 }
 
+// A thing let go on the counter's rim, off every cell, reaches the table
+// (SHOP-204), and Undo answers a press beside its picture (SHOP-SCREEN-035).
+func TestShopCounterRimTakesAThingAndUndoAnswersBesideItsPicture(t *testing.T) {
+	a, town := shopDragTestApp(t)
+	now := time.Unix(1_700_000_000, 0)
+	rim := image.Pt(shopTableRegion.Min.X+10, shopTableRegion.Min.Y+40)
+	a.step(appInput{CursorX: shopDragShelfPoint.X, CursorY: shopDragShelfPoint.Y, PrimaryPressed: true}, now)
+	a.step(appInput{CursorX: rim.X, CursorY: rim.Y}, now)
+	a.step(appInput{CursorX: rim.X, CursorY: rim.Y, PrimaryReleased: true}, now)
+	if want := [][2]ShopControl{{{Kind: ShopControlShelfCell}, {Kind: ShopControlTableCell, Index: -1}}}; !reflect.DeepEqual(town.dragged, want) {
+		t.Errorf("dragged = %+v, want %+v", town.dragged, want)
+	}
+	for p, want := range map[image.Point]bool{{X: 634, Y: 66}: true, {X: 634, Y: 34}: false, {X: 635, Y: 50}: false} {
+		if c, ok := ShopControlAt(p); (ok && c == ShopControl{Kind: ShopControlButton}) != want {
+			t.Errorf("the control at %v is %+v (%t), want Undo %t", p, c, ok, want)
+		}
+	}
+}
+
 // TestTheApplicationDragsFromPackToAnUnwornDollArea is the doll's own
 // fallback (round-2 adversarial review, tenth pass): a release inside
 // shopDollAreaAt that names no marked slot at all — shopTestMask marks

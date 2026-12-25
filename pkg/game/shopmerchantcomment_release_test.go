@@ -284,7 +284,7 @@ func TestReleaseShopMerchantSpeaksOneLinePerItem(t *testing.T) {
 			want := shopItemSpeech(item, firstShopSpeech, f.ShopRandom)
 			sample, ok := f.SpeechBank.Sample(want)
 			base := len(r.samples)
-			s.shopItemResponse(item)
+			s.shopItemResponse(item, false)
 			got := shopSpeechDrain(t, app, r, base)
 			if !ok && got == 0 {
 				continue // The drawn part does not ship.
@@ -332,7 +332,7 @@ func TestReleaseShopMerchantSpeaksOnThirtyPercentDraw(t *testing.T) {
 	for i := 0; i < 300; i++ {
 		item := items[i%len(items)]
 		base := len(r.samples)
-		s.shopItemResponse(item)
+		s.shopItemResponse(item, false)
 		got := shopSpeechDrain(t, app, r, base)
 		if gate >= 30 && got != 0 || got > 1 {
 			t.Fatalf("placement %d: draw %d, %d recording(s)", i, gate, got)

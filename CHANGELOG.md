@@ -267,6 +267,12 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The name line of the save page shows its caret only while it has the focus, as in the original: a pointer over the list takes it away, and a typed letter brings it back. The letter still goes into the name.
 - [ROM2] The Russian game takes no tilde in the name of a save and in a sum of gold, as the original: 1~2 gives 12 coins, where only 1 was dropped before.
 - [BASE] The caret of a text line shows at once when a letter or an editing key is pressed, as in the original. Before, it kept blinking on its own time.
+- [BASE] A moving thing of the map, such as a flag or a fire, goes on moving at the edge of what your units see. Before, it stood still when only its right or lower side was in sight.
+- [BASE] Lightning lights the trees, stones and other things it passes, and Light and Darkness fall on them too. Before, only units and buildings took this light.
+- [ROM1] In a shop a thing you drop on the counter takes the place under the pointer, the wares there you can pay for are marked like those on the shelf, and Undo also answers a little beside its picture, all as in the original.
+- [BASE] In a shop you can let a thing go anywhere on the counter, also on its rim. Before, it went back when it missed a cell.
+- [BASE] In a shop a thing you drag off the counter sounds as you lift it, and again if it goes back there, as in the original. Before, it sounded only when you let it go.
+- [BASE] A dead body of a loaded save whose decay runs ahead of its health is shown as its health says, as in the original. Before, it stayed ahead.
 
 ### For map makers and modders
 
@@ -364,6 +370,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] An armour a map lays down is now worn and drawn at the place its row in the armour table states, as in the original. Before, the place came from the number of the item.
 - [BASE] A creature of a mod whose turn speed is left empty now turns at 8, as in the original. Before, it turned at 16, twice as fast.
 - [ROM2] In the map editor the line of a trap no longer shows a target cell: a trap casts at the unit that steps on it.
+- [ROM1] A pointer sheet of a mod with more pictures than the game's own shows as many as the game names, and the text of the F1 window ends at the first zero byte of `help.txt` (that also in the second game), as in the original.
 
 ### For developers
 

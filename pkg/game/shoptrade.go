@@ -79,7 +79,7 @@ func (t *shopController) shopFromShelf(i int, whole bool, at ...int) ui.TownActi
 		if err := n.putTable(ShopPlace{ShopItem: item, From: n.shopShelf}, at...); err != nil {
 			return ui.TownAction{}, err
 		}
-		n.say(item)
+		n.say(item, false)
 		return ui.TownAction{}, nil
 	})
 }
@@ -115,7 +115,11 @@ func (t *shopController) stageOwn(item ShopItem, pack int, at ...int) error {
 			return err
 		}
 	}
-	return t.putTable(ShopPlace{ShopItem: item, Mine: true}, at...)
+	err := t.putTable(ShopPlace{ShopItem: item, Mine: true}, at...)
+	if err == nil {
+		t.say(item, true)
+	}
+	return err
 }
 
 // takeShelf takes one unit, or the whole cell, off the cell of shelf shown at
@@ -214,11 +218,11 @@ func (t *shopController) putTable(lot ShopPlace, at ...int) error {
 	return nil
 }
 
-// tableDrop is the place a lot released over to stands before, or none: past
-// the end, off the table, and in a game whose drop appends (SHOP-164,
-// R2-ENGINE-6419).
+// tableDrop is the place a lot released over to stands before (SHOP-377,
+// R2-ENGINE-6419), or none: past the end, on the counter's rim, off the table,
+// and in a game whose drop asks for no place.
 func (t *shopController) tableDrop(to ui.ShopControl) []int {
-	if to.Kind != ui.ShopControlTableCell || t.sess == nil || t.deal() == nil || !t.deal().profile().dropPlace {
+	if to.Kind != ui.ShopControlTableCell || to.Index < 0 || t.sess == nil || t.deal() == nil || !t.deal().profile().dropPlace {
 		return nil
 	}
 	if at := t.tableBase + to.Index; at >= 0 && at < len(t.deal().Table()) {

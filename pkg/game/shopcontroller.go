@@ -28,6 +28,10 @@ type shopController struct {
 	// shop is the room the page stands in, the row's host.
 	shop               shopHost
 	speechTableRelease bool
+	// tableLift is the table as a drag lifted its place tableLiftAt, nil
+	// while no drag holds one.
+	tableLift   []ShopPlace
+	tableLiftAt int
 	// The shop screen's own state. shopChosen is which of the four rectangles
 	// in the merchant's room has been clicked, shopNoShelf while none has;
 	// shopShelf is the shelf that pairs with it; the two bases are the first
@@ -97,8 +101,9 @@ type shopHost struct {
 	// shopKeeperEvent order.
 	scene  func() *town.Scene
 	events [shopKeeperEvents]string
-	// speak is the keeper's response to an item put on the table.
-	speak func(item ShopItem)
+	// speak is the keeper's response to an item put on the table, mine the
+	// customer's own.
+	speak func(item ShopItem, mine bool)
 	// fresh is the party a page with no customer yet trades for.
 	fresh func() []mapload.PartyMember
 	// dress fills the room's parts of a frame: art, scene, tip panel and
@@ -190,12 +195,12 @@ func (t *shopController) keeper(e shopKeeperEvent, args ...int) {
 	}
 }
 
-func (t *shopController) say(item ShopItem) {
+func (t *shopController) say(item ShopItem, mine bool) {
 	if t.row.speech.tableRelease && !t.speechTableRelease {
 		return
 	}
 	if t.shop.speak != nil {
-		t.shop.speak(item)
+		t.shop.speak(item, mine)
 	}
 }
 

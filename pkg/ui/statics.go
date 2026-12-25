@@ -269,6 +269,7 @@ func (v *Viewer) planeSprites() []staticScreenRect {
 				continue
 			}
 			p := objects[ref.Index]
+			brightness = v.spriteBrightness(p.Cell) // TERR-LIGHT-061
 			order = artOrder{phase: artMainCell, cell: p.Cell, rank: 4, index: ref.Index, part: 1}
 			f, rect = p.Frame, p.Rect()
 		}

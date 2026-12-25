@@ -377,6 +377,12 @@ type ShopHolder interface {
 	ShopThingAt(at ShopControl, thing any) (ShopControl, bool)
 }
 
+// ShopLifter hears a drag take the thing of a cell onto the pointer, and with
+// up false the drag's end, after the release acted or with none.
+type ShopLifter interface {
+	ShopLift(from ShopControl, up bool)
+}
+
 // TownClickSounds reports whether the town's tavern and school buttons request
 // only their rooms' own sounds, as the first game's do (TOWN-548, TAVERN-028,
 // TOWN-551). The buttons of another town click; the second game's inn is no

@@ -184,6 +184,25 @@ func TestCorpseDecayedByteFormRoundTripAndRefusal(t *testing.T) {
 	}
 }
 
+// A loaded body whose stage is ahead of its health takes the stage of its
+// health below -10 and keeps its own at -10 and above (SAV-1837, R2-ENGINE-1825).
+func TestDecayPassPutsALoadedStageAtItsHealth(t *testing.T) {
+	w, err := NewWorld(1, Bounds{Width: 8, Height: 8}, ModeCanonical, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		hp          int32
+		stage, want DecayStage
+	}{
+		{-15, 4, 2}, {-25, 4, 3}, {-45, 2, 4}, {-10, 4, 4}, {-10, 1, 1},
+	} {
+		if got := w.settleDecay(decayCall{Index: -1, HP: c.hp, Stage: c.stage}); got.Stage != c.want || got.Gone {
+			t.Errorf("health %d at stage %d: %+v, want stage %d", c.hp, c.stage, got, c.want)
+		}
+	}
+}
+
 // A second-game body of class word 0x21..0x24 loses health only at -60 and
 // above, so the walk stops it at -61; class 0x25 walks on (R2-ENGINE-1825). The
 // death call at an even count takes one before the ten passes (R2-ENGINE-4708).

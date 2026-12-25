@@ -72,6 +72,10 @@ type ShopLayout struct {
 	// CutCorners leaves the two corners beside the narrow part of the first
 	// and last button without an answer (R2-ENGINE-6089).
 	CutCorners bool
+
+	// UndoWide is a further place, from its corner, where the first button
+	// takes a press.
+	UndoWide image.Rectangle
 }
 
 // The height of a button's narrow part and the widths its left and right
@@ -81,6 +85,9 @@ const shopCutH, shopCutLeft, shopCutRight = 20, 21, 24
 // buttonParts is where command button i, whose rectangle is r, takes a press.
 func (l *ShopLayout) buttonParts(i int, r image.Rectangle) []image.Rectangle {
 	if !l.CutCorners || i != 0 && i != len(l.Button)-1 {
+		if i == 0 && !l.UndoWide.Empty() {
+			return []image.Rectangle{r, l.UndoWide.Add(r.Min)}
+		}
 		return []image.Rectangle{r}
 	}
 	wide, narrow := r, r
@@ -104,6 +111,7 @@ var firstShopLayout = ShopLayout{
 	ShelfPick: shopShelfPickRects, Merchant: shopMerchantRect, Button: shopButtonRects,
 	Room: shopRoomOrigin, Frame: shopFrameOrigin, Message: shopMessageRect,
 	Character: true, Book: true, HeldItemRegions: true,
+	UndoWide:     image.Rect(0, 20, 141, 52), // (494,35)-(635,67), SHOP-SCREEN-035
 	ShelfCaption: [4]int{62, 63, 64, 65},
 }
 

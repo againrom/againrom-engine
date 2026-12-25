@@ -2544,12 +2544,21 @@ func (a *App) stepPicker(in appInput) {
 // stale origin cannot survive into a later frame or a later room (round-2
 // adversarial review, item 2).
 func (a *App) clearShopDrag() {
+	if a.shopDragArmed && a.shopDragMoved >= itemLift {
+		a.shopLift(a.shopDragOrigin, false)
+	}
 	a.shopDragArmed, a.shopDragOrigin, a.shopDragMoved = false, ShopControl{}, 0
 	a.shopArrow, a.shopDragPath = shopArrowHold{}, windowDragPath{}
 	a.shopButtonPress.Clear()
 	a.shopDragOriginBase = 0
 	a.shopDragThing, a.shopPressStale = nil, false
 	a.shopDragIcon = nil
+}
+
+func (a *App) shopLift(from ShopControl, up bool) {
+	if town, ok := a.flow.town.(ShopLifter); ok {
+		town.ShopLift(from, up)
+	}
 }
 
 // followShopThing keeps an armed press on the thing it took hold of: the origin
@@ -2977,6 +2986,7 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 			}
 			if held && a.shopDragMoved >= itemLift {
 				a.shopDragLiftShift = in.ShiftHeld
+				a.shopLift(shopDragOriginAt(shopView, a.shopDragOrigin, a.shopDragOriginBase), true)
 			}
 		}
 		a.flow.cursor.SetCursor(a.shopDragCursorName(shopView, in))
@@ -3067,7 +3077,7 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 							a.clickShop(held)
 							a.syncViewerLayout()
 						}
-					} else if dest, ok := shopGridControlAt(shopView, p); ok {
+					} else if dest, ok := shopDropControlAt(shopView, p); ok {
 						// A release naming no recognised surface at all
 						// (`ok` false) is `ITEM-DROP-008`'s counterpart for a
 						// town screen, DIV-088's own "no ground on a town
@@ -3095,6 +3105,7 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 						a.syncViewerLayout()
 					}
 				}
+				a.shopLift(origin, false)
 			case a.shopPressStale:
 				// The cell under the pointer is not the one pressed.
 			case armed && origin.Kind == ShopControlDoll && a.shopPressDouble:

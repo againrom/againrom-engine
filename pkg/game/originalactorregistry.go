@@ -189,8 +189,9 @@ func planOriginalActors(m *alm.Map, graph sav.SavedActorGraph, party []mapload.P
 	return registry, units, nil
 }
 
-// repeatedPlacements settles the map units that share one number. LOAD joins no
-// saved actor to a map unit (SAV-1835): each saved actor stands by its record,
+// repeatedPlacements settles the map units that share one number. The cell pass
+// of LOAD binds saved keys and asks no actor's place (SAV-1835), and a dead one
+// joins no map unit (SAV-DEADLOAD-125): each saved actor stands by its record,
 // and the units leave the map. Only a Humanoid, which no record builds alone,
 // keeps one, of his own type before another. It returns the unit each Humanoid
 // of a shared number keeps, by archive index, and the units withdrawn.

@@ -86,8 +86,8 @@ var strips = [...]strip{
 }
 
 // waterGroup is the strip group the editor writes for water. The four water
-// groups 8 to 11 draw one image set in turn, and every one of them reads as
-// water (TERR-PASS-050).
+// groups 8 to 11 draw one image set in turn and set the raw water block; a cell
+// of sub-cell 4 and blend 1 still reads as land (TERR-PASS-050).
 const waterGroup = 8
 
 // word is the in-strip part of a tile word: blend column and sub-cell.
