@@ -13,7 +13,8 @@ import (
 // Diplomacy window or by the typed line, in both games. That player reads why
 // and may join again; the host reads one line and plays on. A third engine
 // takes the player out at the host's tick, also when every turn waits for him.
-// A guest puts nobody out, and the host not himself.
+// A guest puts nobody out, and the host not himself. A question that stood while
+// the player left puts out nobody who has his place since.
 func TestTheHostDisconnectsAPlayer(t *testing.T) {
 	mws := leaveFixture(t)
 	for turn := range 4 {
@@ -102,6 +103,26 @@ func TestTheHostDisconnectsAPlayer(t *testing.T) {
 			}
 			s.joinRunning(t, "his return")
 			s.turns(t, 3)
+			sessionMenuPage("diplomacy")(t, s.f[0], s.app[0])
+			if err := s.app[0].HeadlessGameMenuAction("disconnect"); err != nil {
+				t.Fatal(err)
+			}
+			sessionChangeMap(t, s.f[1], s.app[1])
+			s.step(t, "his window", func() bool {
+				if s.app[1].HeadlessNoticeOpen() {
+					sessionKey(t, s.app[1], "enter")
+				}
+				_, open := s.app[1].HeadlessConnection()
+				return open
+			})
+			s.joinRunning(t, "the next player")
+			if err := s.app[0].HeadlessGameMenuAction("disconnect-confirm"); err != nil {
+				t.Fatal(err)
+			}
+			s.turns(t, 2*LockstepCommandDelay)
+			if end := s.f[1].live.lockstep.end; end != SessionPlaying || len(host.lockstep.players) != 2 {
+				t.Fatalf("the question about the one who left ended the next player's session: %d, players %v", end, host.lockstep.players)
+			}
 		})
 	}
 }

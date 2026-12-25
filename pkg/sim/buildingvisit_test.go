@@ -72,6 +72,7 @@ func TestVisitTakesTheUserOffTheMapAndLeaveBringsItBack(t *testing.T) {
 	}{
 		{"first game Shop", ScriptROM1, 34, VisitShop, 0},
 		{"first game Shop 2", ScriptROM1, 35, VisitShop, 0},
+		{"first game Inn of a mod", ScriptROM1, 67, VisitInn, 0},
 		{"second game Shop", ScriptROM2, 34, VisitShop, 1},
 		{"second game Kaarg Shop", ScriptROM2, 93, VisitShop, 2},
 		{"second game Druid Shop", ScriptROM2, 107, VisitShop, 3},
@@ -81,6 +82,19 @@ func TestVisitTakesTheUserOffTheMapAndLeaveBringsItBack(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := visitWorld(t, tc.d, tc.kind, true)
+			// The byte form holds a unit on its way to the building.
+			if !w.beginStructureUse(0, 0) {
+				t.Fatal("the use was refused")
+			}
+			raw, err := w.MarshalBinary()
+			game := w.game
+			cold := World{formGame: &game}
+			if err == nil {
+				err = cold.UnmarshalBinary(raw)
+			}
+			if err != nil || len(cold.StructureUses()) != 1 {
+				t.Fatalf("the form of the way to the building: %v, uses %v", err, cold.StructureUses())
+			}
 			got := visitUse(t, w)
 			if len(got) != 1 || got[0] != (BuildingVisit{Entity: 0, Structure: 0, Class: tc.class, Town: tc.town}) {
 				t.Fatalf("visits %+v, want one of class %d", got, tc.class)

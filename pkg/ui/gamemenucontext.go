@@ -11,6 +11,8 @@ type GameMenuRelation struct {
 	Score     string
 	Marks     [DiplomacyColumnKinds]bool
 	Removable bool
+	// Entry tells the player from one who had the slot before him.
+	Entry uint32
 }
 
 // DiplomacyColumn is what one column of the Diplomacy Settings window marks.
@@ -78,13 +80,16 @@ type GameMenuContext struct {
 	Objective   string
 	Objectives  []QuestObjective
 	Relations   []GameMenuRelation
+	// live are Relations as the map gave them, without what OK kept since.
+	live []GameMenuRelation
 	// Teams are the lines of a team session's sides, shown in the Diplomacy
 	// window's bars after the players.
 	Teams []string
 	// Diplomacy keeps the window's relations; nil shows them unchangeable.
 	Diplomacy GameMenuDiplomacy
-	// Disconnect puts a Removable player's slot out of the session.
-	Disconnect func(slot uint32)
+	// Disconnect puts a Removable player out of the session: the one of slot and
+	// entry, not one who has the slot since.
+	Disconnect func(slot, entry uint32)
 }
 
 // Session says the map is a multiplayer session: no save, no load.
@@ -252,6 +257,7 @@ func (v *Viewer) readGameMenuContext() GameMenuContext {
 	}
 	c := v.gameMenuContext()
 	c.Relations = append([]GameMenuRelation(nil), c.Relations...)
+	c.live = c.Relations
 	c.Objectives = append([]QuestObjective(nil), c.Objectives...)
 	return c
 }

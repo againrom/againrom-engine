@@ -101,6 +101,13 @@ func (w *World) takesUse(s Structure) bool {
 	return s.Usable() || w.game.everyPointerUsable && PointerKind(s.Kind) && s.Width != 0 && s.Height != 0
 }
 
+// holdsUse reports a structure a unit may be on its way to. The byte form does
+// not say whether units visit buildings, so it takes a Shop and an Inn too; where
+// they do not, the unit's next step ends the use.
+func (w *World) holdsUse(s Structure) bool {
+	return w.takesUse(s) || w.game.buildings.class(s.Kind) != VisitNone
+}
+
 func (w *World) enterBuilding(i int, s Structure, class VisitClass) {
 	if !w.takeOffMap(i) {
 		return

@@ -215,7 +215,7 @@ func (w *World) advanceStructureUse(scratch *routeScratch, i int) bool {
 func (w *World) applyStructureUse(i, si int) {
 	s := w.structures[si]
 	if slot := s.pointerSlot(); slot > 0 {
-		w.runSlotAction(slot, true)
+		w.runSlotAction(slot, true, w.entities[i].Owner)
 		return
 	}
 	if class := w.visitClass(s.Kind); class != VisitNone {
@@ -267,20 +267,31 @@ func (w *World) applyStructureUse(i, si int) {
 // Outpost's action. A Pointer's word indexes the compiled program (byIndex),
 // so with earlier nodes omitted it runs a later node's instant, and an index
 // past the program runs nothing (R2-ENGINE-4131, R2-ENGINE-3609). An Outpost
-// names the source action slot; a slot no instant came from runs nothing.
-func (w *World) runSlotAction(slot int32, byIndex bool) {
+// names the source action slot; a slot no instant came from runs nothing. An
+// interactive dialogue waits for the player by, whose unit ran the slot.
+func (w *World) runSlotAction(slot int32, byIndex bool, by uint32) {
 	if w.script == nil {
 		return
 	}
+	run := func(in ScriptInstant) {
+		// Only a game with a message body of its own reports a message from here.
+		if w.game.scriptOps.instant[in.Op].own && w.raisesDialogue(in) {
+			if !w.HumanOwner(by) {
+				by = 0
+			}
+			w.raiseDialogue(in.Args[0], by)
+		}
+		w.runInstantObserved(in, w.castObservation)
+	}
 	if byIndex {
 		if slot >= 0 && int(slot) < len(w.script.instants) {
-			w.runInstantObserved(w.script.instants[slot], w.castObservation)
+			run(w.script.instants[slot])
 		}
 		return
 	}
 	for _, in := range w.script.instants {
 		if in.Slot == slot {
-			w.runInstantObserved(in, w.castObservation)
+			run(in)
 			return
 		}
 	}

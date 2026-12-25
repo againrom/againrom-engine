@@ -129,7 +129,7 @@ func init() {
 		gameMenuDiplomacyPage: {
 			openAction: gameMenuDiplomacy,
 			rows:       (*flow).diplomacyRows,
-			open:       (*flow).openDiplomacy,
+			open:       (*flow).enterDiplomacy,
 			keep:       (*flow).keepDiplomacyPage,
 			drop:       (*flow).dropDiplomacy,
 			poll:       (*flow).pollDiplomacy,

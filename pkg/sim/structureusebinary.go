@@ -100,7 +100,7 @@ func (w *World) structureUseFault() error {
 	}
 	for k, u := range w.structureUses {
 		i, si := indexOfEntity(w.entities, u.Entity), indexOfStructure(w.structures, u.Structure)
-		if i < 0 || si < 0 || !w.entities[i].Alive() || w.entities[i].OffMap || !w.takesUse(w.structures[si]) || k > 0 && w.structureUses[k-1].Entity >= u.Entity {
+		if i < 0 || si < 0 || !w.entities[i].Alive() || w.entities[i].OffMap || !w.holdsUse(w.structures[si]) || k > 0 && w.structureUses[k-1].Entity >= u.Entity {
 			return fmt.Errorf("sim: invalid structure-use actor/target %d/%d", u.Entity, u.Structure)
 		}
 	}

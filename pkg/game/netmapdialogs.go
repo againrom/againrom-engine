@@ -144,6 +144,20 @@ type sentMap struct {
 	size   int
 }
 
+// entry is the map as it goes out, for the host's own start, so all play the same
+// bytes whatever became of the file; nil where these are not source with sum.
+func (s sentMap) entry(source string, sum uint32) *MapEntry {
+	if s.source != source || s.sum != sum || len(s.whole) == 0 {
+		return nil
+	}
+	files, _ := splitMapFiles(s.whole, s.size)
+	e, err := receivedEntry(source, files, sum)
+	if err != nil {
+		return nil
+	}
+	return &e
+}
+
 // ReadFile is the dialogue file named, whatever folder name gives: a received
 // map's dialogues are its own.
 func (m *receivedMap) ReadFile(name string) ([]byte, error) {

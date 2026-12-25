@@ -56,3 +56,54 @@ func TestADialogueIsAnsweredByThePlayerWhoseUnitRaisedIt(t *testing.T) {
 		}
 	}
 }
+
+// A talk that goes on and every dialogue that still waits for its answer outlive
+// any number raised after them: the later replies of the talk count, and of two
+// opposite answers one. Dialogues whose talk is over go past the bound.
+func TestATalkAndWaitingDialoguesOutliveNewerOnes(t *testing.T) {
+	const talk, first, other = 5000, 6000, uint32(2)
+	s, err := NewExtendedScript(ScriptROM1, 150, []ScriptCheck{constCheck(0, 1)}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := scriptWorld(t, s, []Entity{{ID: 1, X: 10, Y: 10, HP: 50, MaxHP: 50, Owner: SelfSlot}, {ID: 2, X: 20, Y: 20, HP: 50, MaxHP: 50, Owner: other}})
+	w.humanSlots[other] = humanSlotSeated
+	w.SetNetworkSession(true)
+	raise := func(event int32) RaisedDialogue {
+		t.Helper()
+		w.raiseDialogue(event, other)
+		d, ok := w.RaisedDialogue(event, uint32(w.tick))
+		if !ok {
+			t.Fatalf("dialogue %d is not kept", event)
+		}
+		return d
+	}
+	reply := func(player uint32, d RaisedDialogue, variable int32) []Command {
+		return []Command{AnswerDialogue(player, d), OfAnswer(SetVariable(variable, 1), player, d)}
+	}
+	open := raise(talk)
+	Step(w, reply(other, open, 120))
+	var waiting []RaisedDialogue
+	for i := range int32(maxRaisedDialogues + 1) {
+		waiting = append(waiting, raise(first+i))
+	}
+	Step(w, reply(other, open, 121))
+	if a, b := w.ScriptRegister(120), w.ScriptRegister(121); a != 1 || b != 1 {
+		t.Errorf("the two replies of one talk set %d and %d, want both 1", a, b)
+	}
+	Step(w, append(reply(other, waiting[0], 122), reply(SelfSlot, waiting[0], 123)...))
+	if a, b := w.ScriptRegister(122), w.ScriptRegister(123); a != 1 || b != 0 {
+		t.Errorf("the opposite replies set %d and %d, want his whose unit raised the dialogue alone", a, b)
+	}
+	for _, d := range waiting[1:] {
+		Step(w, []Command{AnswerDialogue(other, d)})
+	}
+	raise(talk)
+	last := waiting[len(waiting)-1]
+	if _, ok := w.RaisedDialogue(last.Event, last.Raised); !ok || len(w.RaisedDialogues()) != maxRaisedDialogues {
+		t.Errorf("%d dialogues are kept, the last answered one %v; want %d with it", len(w.RaisedDialogues()), ok, maxRaisedDialogues)
+	}
+	if _, ok := w.RaisedDialogue(open.Event, open.Raised); ok {
+		t.Error("the talk that is over is still kept")
+	}
+}

@@ -268,19 +268,15 @@ func normalizeLockstepPlayers(players []uint32) []uint32 {
 	return slices.Compact(out)
 }
 
-type turnPlayerKey struct {
-	turn   uint64
-	player uint32
-}
-
 // LoopbackTransport is the deterministic, in-process TurnTransport carrying
 // TurnPackets between human players on one machine and comparing their K-turn
 // boundary hashes.
 type LoopbackTransport struct {
 	players []uint32
 	inboxes map[uint32][]TurnPacket
-	sent    map[turnPlayerKey]bool
-	hashes  turnHashLedger
+	// sent is the turn after the last each player sent; his turns only go up.
+	sent   map[uint32]uint64
+	hashes turnHashLedger
 }
 
 // NewLoopbackTransport creates an in-process deterministic loopback hub for
@@ -294,7 +290,7 @@ func NewLoopbackTransport(players []uint32) *LoopbackTransport {
 	return &LoopbackTransport{
 		players: norm,
 		inboxes: inboxes,
-		sent:    make(map[turnPlayerKey]bool),
+		sent:    make(map[uint32]uint64),
 		hashes:  newTurnHashLedger(norm),
 	}
 }
@@ -326,12 +322,11 @@ func (e *loopbackEndpoint) Send(pkt TurnPacket) error {
 	if pkt.Player != e.player || !slices.Contains(e.bus.players, pkt.Player) {
 		return fmt.Errorf("game: packet player %d does not match loopback endpoint %d", pkt.Player, e.player)
 	}
-	key := turnPlayerKey{turn: pkt.Turn, player: pkt.Player}
 	if pkt.End == SessionPlaying && pkt.Start == nil && pkt.Chat == nil {
-		if e.bus.sent[key] {
+		if pkt.Turn < e.bus.sent[pkt.Player] {
 			return fmt.Errorf("game: duplicate packet for turn %d player %d", pkt.Turn, pkt.Player)
 		}
-		e.bus.sent[key] = true
+		e.bus.sent[pkt.Player] = pkt.Turn + 1
 	}
 	if pkt.HasHash {
 		e.bus.hashes.record(pkt.HashTurn, pkt.Player, pkt.WorldHash)
@@ -398,6 +393,8 @@ type turnSchedule struct {
 	entering  uint32
 	enterTurn uint64
 	level     bool
+	// entries is how often each slot was given to a player who entered.
+	entries map[uint32]uint32
 	// unsent is what the next local packet carries, sent the last turn that has
 	// one, and paceAt the pace of the turn that runs.
 	unsent TurnPacket

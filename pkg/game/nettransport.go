@@ -213,8 +213,14 @@ func (t *netTransport) hearBeat(pkt TurnPacket) {
 	}
 	if sent := time.Duration(pkt.Pong); sent > t.heard && sent <= now.Sub(t.born) {
 		t.heard = sent
+		t.forgetAnswers(now)
 		t.answers = append(t.answers, netAnswer{now, now.Sub(t.born) - sent})
 	}
+}
+
+// forgetAnswers drops the answers older than paceMemory; the caller holds mu.
+func (t *netTransport) forgetAnswers(now time.Time) {
+	t.answers = slices.DeleteFunc(t.answers, func(a netAnswer) bool { return now.Sub(a.at) > paceMemory })
 }
 
 // answerTime is the worst answer time of the last paceMemory, and at least how
@@ -223,7 +229,7 @@ func (t *netTransport) answerTime() (time.Duration, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	now := time.Now()
-	t.answers = slices.DeleteFunc(t.answers, func(a netAnswer) bool { return now.Sub(a.at) > paceMemory })
+	t.forgetAnswers(now)
 	if len(t.answers) == 0 {
 		return 0, false
 	}

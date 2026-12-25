@@ -195,7 +195,7 @@ type sessionFile struct {
 	// leaves a character blocked (R2-SESSION-776).
 	locks characterLocks
 	// lent is the host's map as this player was sent it; a session of that
-	// name opens it in place of his own.
+	// name opens it in place of his own. A host has the map he sends here.
 	lent *MapEntry
 }
 

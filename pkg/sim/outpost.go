@@ -262,7 +262,7 @@ func (w *World) RunBuiltOutpostActions() {
 // with none runs nothing.
 func (w *World) runOutpostAction(o Outpost) {
 	if o.HasAction {
-		w.runSlotAction(o.Action, w.game.groupOutpostAction)
+		w.runSlotAction(o.Action, w.game.groupOutpostAction, 0)
 	}
 }
 

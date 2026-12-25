@@ -3450,7 +3450,7 @@ func (w *World) unmarshalBinary(data []byte) error {
 	}
 	for _, u := range structureUses {
 		i, si := indexOfEntity(ents, u.Entity), indexOfStructure(candidate.structures, u.Structure)
-		if i < 0 || si < 0 || !ents[i].Alive() || ents[i].OffMap || !candidate.takesUse(candidate.structures[si]) {
+		if i < 0 || si < 0 || !ents[i].Alive() || ents[i].OffMap || !candidate.holdsUse(candidate.structures[si]) {
 			return fmt.Errorf("sim: invalid structure-use actor/target %d/%d", u.Entity, u.Structure)
 		}
 	}

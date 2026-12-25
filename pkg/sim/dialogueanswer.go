@@ -12,8 +12,9 @@ import (
 // before entity lookup.
 const KindAnswerDialogue uint8 = 0x54
 
-// maxRaisedDialogues is how many raised dialogues a session keeps. The oldest
-// answered one goes first, else the oldest; no reply in it is taken any more.
+// maxRaisedDialogues is how many raised dialogues a session keeps before the
+// oldest one whose talk is over goes. One that waits for its answer and the last
+// a player answered stay past it: each dialogue of the map waits once at most.
 const maxRaisedDialogues = 64
 
 // RaisedDialogue is one interactive dialogue a trigger raised in a network
@@ -28,7 +29,8 @@ type RaisedDialogue struct {
 	Taken  uint32
 }
 
-// RaisedDialogues are the raised dialogues the session keeps, oldest first.
+// RaisedDialogues are the raised dialogues the session keeps, oldest first; an
+// answered one stands where its answer came.
 func (w *World) RaisedDialogues() []RaisedDialogue { return slices.Clone(w.dialogues) }
 
 // RaisedDialogue is the dialogue event raised on tick raised as it stands now.
@@ -44,30 +46,48 @@ func (w *World) raisedAt(event int32, raised uint32) int {
 }
 
 // raiseDialogues keeps the interactive dialogues among the actions of t, which
-// holds now, with the player who answers them. One still unanswered is not
-// raised again: a repeating trigger holds on every pass while its page is open.
+// holds now, with the player who answers them.
 func (w *World) raiseDialogues(t ScriptTrigger) {
-	if !w.networkSession || !w.script.Extended() {
-		return
-	}
 	for _, k := range t.actions() {
-		if k == ScriptNone {
-			continue
+		if k != ScriptNone && w.raisesDialogue(w.script.instants[k]) {
+			w.raiseDialogue(w.script.instants[k].Args[0], w.triggerPlayer(t))
 		}
-		in := w.script.instants[k]
-		if in.Op != ScriptInstantMessage || !scriptprofile.InteractiveDialogue(uint32(in.Op), in.Args[1]) ||
-			slices.ContainsFunc(w.dialogues, func(d RaisedDialogue) bool {
-				return d.Event == in.Args[0] && (d.Taken == 0 || d.Raised == uint32(w.tick))
-			}) {
-			continue
-		}
-		kept := slices.Clone(w.dialogues)
-		if len(kept) >= maxRaisedDialogues {
-			oldest := max(0, slices.IndexFunc(kept, func(d RaisedDialogue) bool { return d.Taken != 0 }))
-			kept = slices.Delete(kept, oldest, oldest+1)
-		}
-		w.dialogues = append(kept, RaisedDialogue{Event: in.Args[0], Raised: uint32(w.tick), Who: w.triggerPlayer(t)})
 	}
+}
+
+// raisesDialogue reports an action that raises an interactive dialogue of a
+// network session now. One still unanswered is not raised again: a repeating
+// trigger holds on every pass while its page is open.
+func (w *World) raisesDialogue(in ScriptInstant) bool {
+	return w.networkSession && w.script.Extended() &&
+		in.Op == ScriptInstantMessage && scriptprofile.InteractiveDialogue(uint32(in.Op), in.Args[1]) &&
+		!slices.ContainsFunc(w.dialogues, func(d RaisedDialogue) bool {
+			return d.Event == in.Args[0] && (d.Taken == 0 || d.Raised == uint32(w.tick))
+		})
+}
+
+// raiseDialogue keeps the dialogue event, raised now, for player who, 0 for any.
+func (w *World) raiseDialogue(event int32, who uint32) {
+	kept := slices.Clone(w.dialogues)
+	for len(kept) >= maxRaisedDialogues {
+		over := finishedDialogue(kept)
+		if over < 0 {
+			break
+		}
+		kept = slices.Delete(kept, over, over+1)
+	}
+	w.dialogues = append(kept, RaisedDialogue{Event: event, Raised: uint32(w.tick), Who: who})
+}
+
+// finishedDialogue is the first of rows whose talk is over, -1 for none. A player
+// has one page open, so his talk goes on until he answers in another dialogue.
+func finishedDialogue(rows []RaisedDialogue) int {
+	for i, d := range rows {
+		if d.Taken != 0 && slices.ContainsFunc(rows[i+1:], func(o RaisedDialogue) bool { return o.Taken == d.Taken }) {
+			return i
+		}
+	}
+	return -1
 }
 
 // triggerPlayer is the player whose unit set t off: the first that a condition
@@ -128,13 +148,13 @@ func (w *World) answerDialogue(c Command) {
 	if d.Taken != 0 || d.Who != 0 && d.Who != c.Player {
 		return
 	}
-	if c.Y != 0 {
-		d.Who = 0
-	} else {
-		d.Taken = c.Player
-	}
 	w.dialogues = slices.Clone(w.dialogues)
-	w.dialogues[i] = d
+	if c.Y != 0 {
+		w.dialogues[i].Who = 0
+		return
+	}
+	d.Taken = c.Player
+	w.dialogues = append(slices.Delete(w.dialogues, i, i+1), d)
 }
 
 // answerCounts reports whether c, which a reply gave (OfAnswer), comes from the

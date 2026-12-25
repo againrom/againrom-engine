@@ -235,6 +235,12 @@ func TestLockstepTwoLoopbackPlayersStayHashEqual(t *testing.T) {
 	if ticks, _ := soloLoop.tryLockstepTurn(); ticks != LockstepTurnTicks {
 		t.Fatalf("solo loopback turn ran %d ticks, want %d", ticks, LockstepTurnTicks)
 	}
+	for range 20 {
+		soloLoop.tryLockstepTurn()
+	}
+	if len(soloBus.sent) != 1 || soloBus.sent[sim.SelfSlot] < 20 {
+		t.Fatalf("the loopback of one player keeps %v, want his last turn alone", soloBus.sent)
+	}
 
 	sp := lockstepFixtureWorld(t, m, []uint32{sim.SelfSlot})
 	spNow := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)

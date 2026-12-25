@@ -391,6 +391,10 @@ func (s *turnSchedule) admit(player uint32, t TurnTransport) uint64 {
 	s.receive()
 	s.players = normalizeLockstepPlayers(append(s.players, player))
 	s.transport, s.entering, s.enterTurn, s.level = t, player, 0, false
+	if s.entries == nil {
+		s.entries = map[uint32]uint32{}
+	}
+	s.entries[player]++
 	s.slowPace()
 	for turn := s.nextTurn; ; turn++ {
 		pkt, ok := s.packets[turn][s.localSlot]
@@ -399,6 +403,14 @@ func (s *turnSchedule) admit(player uint32, t TurnTransport) uint64 {
 		}
 		_ = t.Send(pkt)
 	}
+}
+
+// entry is how often slot was given to a player who entered the running map.
+func (s *turnSchedule) entry(slot uint32) uint32 {
+	if s == nil {
+		return 0
+	}
+	return s.entries[slot]
 }
 
 // outside reports a turn that does not wait for slot, who enters later.

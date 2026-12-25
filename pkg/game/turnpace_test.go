@@ -18,6 +18,11 @@ func (l *meteredLine) answerTime() (time.Duration, bool) { return l.took, true }
 // each pace at one turn, every order is carried out once, at one tick on both,
 // and the worlds stay equal through the change down and the change up.
 func TestBothSidesTakeOnePaceOfTheTurns(t *testing.T) {
+	// A side that never asks for the answer time forgets the old answers too.
+	quiet := &netTransport{born: time.Now().Add(-time.Hour), answers: []netAnswer{{at: time.Now().Add(-2 * paceMemory)}}}
+	if quiet.hearBeat(TurnPacket{Pong: int64(time.Second)}); len(quiet.answers) != 1 || quiet.answers[0].took < time.Minute {
+		t.Fatalf("a side that asks nothing keeps the answers %+v, want the last alone", quiet.answers)
+	}
 	mw1, mw2, bus := lockstepFixturePair(t)
 	host, guest := mw1.lockstep, mw2.lockstep
 	line := &meteredLine{TurnTransport: host.transport}

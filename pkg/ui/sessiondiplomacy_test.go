@@ -339,3 +339,47 @@ func TestFirstGameDiplomacyWindowAddsVisibleColumn(t *testing.T) {
 		}
 	}
 }
+
+// The Diplomacy window opens on the map as it is then, not as it was when the
+// menu came up. While it stands the points and the team lines follow the map, and
+// a mark without OK stays. The question names the player it was asked about, not
+// one who has his place since.
+func TestDiplomacyWindowFollowsTheMap(t *testing.T) {
+	a := nativeMenuApp(t, image.Pt(1024, 768))
+	f := a.flow
+	f.words = installedWords()
+	state := []GameMenuRelation{{Slot: 1, Name: "Host", Score: "0"}}
+	teams := []string{"team 1: 0"}
+	var out [][2]uint32
+	f.viewer.SetGameMenuContext(func() GameMenuContext {
+		return GameMenuContext{Campaign: true, Exit: GameMenuExitLeavesMap, Relations: state, Teams: teams,
+			Diplomacy:  func([]GameMenuRelation) bool { return true },
+			Disconnect: func(slot, entry uint32) { out = append(out, [2]uint32{slot, entry}) }}
+	})
+	now := time.Unix(0, 0)
+	f.openGameMenu(ScreenMap)
+	guest := GameMenuRelation{Slot: 2, Name: "Guest", Score: "0", Removable: true, Entry: 1}
+	state = append(slices.Clone(state), guest)
+	f.rebuildGameMenu(gameMenuDiplomacyPage, 0)
+	if !slices.Equal(f.diplomacy.relations, state) {
+		t.Fatalf("the window opened on %+v, want %+v", f.diplomacy.relations, state)
+	}
+
+	f.toggleDiplomacyMark(len(diplomacyColumns) + slices.Index(diplomacyColumns, DiplomacyAlliance))
+	state = slices.Clone(state)
+	state[1].Score, teams = "15", []string{"team 1: 5"}
+	a.step(appInput{}, now)
+	bars := a.diplomacyExtras()[1:]
+	if !strings.HasSuffix(bars[1].label, " 15") || bars[2].label != "team 1: 5" || !f.diplomacy.relations[1].Marks[DiplomacyAlliance] {
+		t.Fatalf("after the points moved the window shows %q and %q with the marks %v", bars[1].label, bars[2].label, f.diplomacy.relations[1].Marks)
+	}
+
+	f.askDisconnect(1)
+	state = slices.Clone(state)
+	state[1].Name, state[1].Entry = "Next", 2
+	a.step(appInput{}, now)
+	f.confirmDisconnect()
+	if len(out) != 1 || out[0] != [2]uint32{guest.Slot, guest.Entry} {
+		t.Fatalf("the answer put out %v, want the slot and entry asked about", out)
+	}
+}

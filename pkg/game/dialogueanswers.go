@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 
 	"againrom/pkg/mapload"
@@ -30,20 +31,21 @@ type dialogueTurn struct {
 }
 
 // takeRaise makes the unanswered raise of event the open one, and reports false
-// where it was shown here already or every raise the session keeps is answered.
+// where a session keeps none that was not shown here already: a reply in a talk
+// that is over would count for nobody.
 func (mw *mapWorld) takeRaise(event int32) bool {
 	turn := &mw.mission.turn
 	turn.open = sim.RaisedDialogue{}
 	if mw.lockstep == nil {
 		return true
 	}
-	kept := false
 	for _, d := range mw.world.RaisedDialogues() {
-		if d.Event != event {
-			continue
-		}
-		kept = true
-		if key := (raiseKey{event, d.Raised}); d.Taken == 0 && !turn.shown[key] {
+		if key := (raiseKey{event, d.Raised}); d.Event == event && d.Taken == 0 && !turn.shown[key] {
+			// What the session no longer keeps is not asked for again.
+			maps.DeleteFunc(turn.shown, func(k raiseKey, _ bool) bool {
+				_, kept := mw.world.RaisedDialogue(k.event, k.raised)
+				return !kept
+			})
 			if turn.shown == nil {
 				turn.shown = map[raiseKey]bool{}
 			}
@@ -51,7 +53,7 @@ func (mw *mapWorld) takeRaise(event int32) bool {
 			return true
 		}
 	}
-	return !kept
+	return false
 }
 
 // watches reports that the player of the open dialogue is another.

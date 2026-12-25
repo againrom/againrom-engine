@@ -27,7 +27,7 @@ func (f *flow) pollDiplomacy() {
 	if f.menuSurface != gameMenuMission || f.viewer == nil {
 		return
 	}
-	ctx, held := f.viewer.readGameMenuContext(), f.diplomacy.held
+	ctx, held := f.liveDiplomacy(), f.diplomacy.held
 	f.diplomacy.held = ctx.Relations
 	same := func(a, b GameMenuRelation) bool {
 		return a.Slot == b.Slot && a.Name == b.Name && a.Marks == b.Marks && a.Removable == b.Removable
@@ -46,6 +46,43 @@ func (f *flow) pollDiplomacy() {
 		}
 	}
 	f.rebuildGameMenu(f.menuPage, 0)
+}
+
+// enterDiplomacy opens the window on the map as it is now, not as the menu found
+// it. Marks an OK kept stand until the map has carried them out.
+func (f *flow) enterDiplomacy() {
+	if f.menuSurface == gameMenuMission && f.viewer != nil && f.viewer.gameMenuContext != nil {
+		ctx, was := f.viewer.readGameMenuContext(), f.menuContext
+		ctx.Relations = slices.Clone(ctx.live)
+		for i := range ctx.Relations {
+			row := &ctx.Relations[i]
+			at := slices.IndexFunc(was.live, func(r GameMenuRelation) bool {
+				return r.Slot == row.Slot && r.Entry == row.Entry && r.Name == row.Name && r.Marks == row.Marks
+			})
+			if at >= 0 && at < len(was.Relations) {
+				row.Marks = was.Relations[at].Marks
+			}
+		}
+		f.menuContext = ctx
+	}
+	f.openDiplomacy()
+	f.diplomacy.held = f.menuContext.live
+}
+
+// liveDiplomacy is the map's state now. The points and the teams of the open
+// window follow it at once, and a row stands for the player who has it now.
+func (f *flow) liveDiplomacy() GameMenuContext {
+	ctx := f.viewer.readGameMenuContext()
+	f.menuContext.Teams = ctx.Teams
+	for _, rows := range [][]GameMenuRelation{f.diplomacy.relations, f.menuContext.Relations} {
+		for i := range rows {
+			at := slices.IndexFunc(ctx.live, func(r GameMenuRelation) bool { return r.Slot == rows[i].Slot && r.Name == rows[i].Name })
+			if at >= 0 {
+				rows[i].Score, rows[i].Entry = ctx.live[at].Score, ctx.live[at].Entry
+			}
+		}
+	}
+	return ctx
 }
 
 // diplomacyLines counts the window's rows: the players, then the teams.
@@ -132,11 +169,10 @@ func (f *flow) diplomacyRows() []gameMenuRow {
 		gameMenuRow{Label: cmp.Or(f.words.MenuCancel, a.MenuCancel), Fallback: 'C', Action: gameMenuOptionsCancel, Enabled: true})
 }
 
-// disconnectQuestion asks whether to put the player in slot out; window is the
-// Diplomacy window it was asked from.
+// disconnectQuestion asks whether to put player out; window is the Diplomacy
+// window it was asked from.
 type disconnectQuestion struct {
-	slot   uint32
-	name   string
+	player GameMenuRelation
 	window diplomacyWindow
 }
 
@@ -144,14 +180,13 @@ func (f *flow) askDisconnect(i int) {
 	if i < 0 || i >= len(f.diplomacy.relations) {
 		return
 	}
-	r := f.diplomacy.relations[i]
-	f.disconnecting = disconnectQuestion{slot: r.Slot, name: r.Name, window: f.diplomacy}
+	f.disconnecting = disconnectQuestion{player: f.diplomacy.relations[i], window: f.diplomacy}
 	f.rebuildGameMenu(gameMenuDisconnectConfirmation, 3)
 }
 
 func (f *flow) disconnectRows() []gameMenuRow {
 	ask, _ := f.fitMenuRowLabel(f.menuWord("diplomacy.disconnect.ask"))
-	name, _ := f.fitMenuRowLabel(f.disconnecting.name)
+	name, _ := f.fitMenuRowLabel(f.disconnecting.player.Name)
 	return []gameMenuRow{
 		{Label: ask, Literal: true, Status: true},
 		{Label: name, Literal: true, Status: true},
@@ -161,18 +196,18 @@ func (f *flow) disconnectRows() []gameMenuRow {
 }
 
 func (f *flow) confirmDisconnect() {
-	slot, disconnect := f.disconnecting.slot, f.menuContext.Disconnect
+	player, disconnect := f.disconnecting.player, f.menuContext.Disconnect
 	f.closeGameMenu()
 	if disconnect != nil {
-		disconnect(slot)
+		disconnect(player.Slot, player.Entry)
 	}
 }
 
 // dropDisconnect goes back to the window with its marks as they were.
 func (f *flow) dropDisconnect() {
-	window := f.disconnecting.window
+	ctx, window := f.menuContext, f.disconnecting.window
 	f.rebuildGameMenu(gameMenuDiplomacyPage, 0)
-	f.diplomacy = window
+	f.menuContext, f.diplomacy = ctx, window
 	f.rebuildGameMenu(gameMenuDiplomacyPage, 0)
 }
 

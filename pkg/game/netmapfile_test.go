@@ -17,16 +17,17 @@ import (
 //
 // The host turns twice to a map both have and back while the file is on its way:
 // at once, so both choices meet a later part of the first, and again after the joined
-// player answered. Each choice has the file sent from its beginning.
+// player answered. Each choice has the file sent from its beginning. The host's
+// file is another one by the start: he too plays the map he offered.
 func TestAJoinedPlayerIsSentTheHostsMap(t *testing.T) {
 	const both = "both.alm"
 	for k, c := range sessionEndCases() {
 		t.Run(c.name, func(t *testing.T) {
 			c.others = map[string][]byte{both: sessionCases()[k].mapB(t)}
-			host, _, hostDir := sessionApp(t, c)
+			host, hostApp, hostDir := sessionApp(t, c)
 			own := c
 			own.mapB = func(t *testing.T) []byte { return append(c.mapB(t), 1, 0, 0, 0) }
-			join, _, joinDir := sessionApp(t, own)
+			join, joinApp, joinDir := sessionApp(t, own)
 			at := func(f *FrontEnd, dir string) sessionFile {
 				return sessionFile{store: CharacterStore{Dir: filepath.Dir(dir), Now: sessionNow}, row: f.files().characters, name: c.file}
 			}
@@ -81,6 +82,27 @@ func TestAJoinedPlayerIsSentTheHostsMap(t *testing.T) {
 			disk, err := join.Archives.Loose.ReadFile(c.mapAt)
 			if err != nil || !bytes.Equal(disk, own.mapB(t)) {
 				t.Fatalf("the joined player's installed file changed (%v)", err)
+			}
+			host.Archives.Loose.Overlay(c.mapAt, func() ([]byte, error) { return bytes.Clone(c.others[both]), nil })
+			h.Start()
+			if err := hostApp.OpenMission(h.Lobby().Open); err != nil {
+				t.Fatal(err)
+			}
+			var open ui.MapOpener
+			for end := time.Now().Add(10 * time.Second); open == nil; time.Sleep(time.Millisecond) {
+				l := j.Lobby()
+				if open = l.Open; l.Refused != "" || time.Now().After(end) {
+					t.Fatalf("the joined player's map did not open: %q", l.Refused)
+				}
+			}
+			if err := joinApp.OpenMission(open); err != nil {
+				t.Fatal(err)
+			}
+			if m := host.live.mission.loose.(*receivedMap); !bytes.Equal(m.files.data, want) {
+				t.Errorf("the host plays %d other bytes than he offered", len(m.files.data))
+			}
+			if a, b := host.live.world.Hash(), join.live.world.Hash(); a != b {
+				t.Errorf("the worlds differ at the start: %#x and %#x", a, b)
 			}
 		})
 	}

@@ -193,6 +193,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] On a multiplayer map the End Quest page opens on Change Map. Before, it opened on the second button.
 - [BASE] When you cannot save at the moment, the game menu opens on its first button that works. Before, it opened on the dark Save button.
 - [BASE] When a player joins or leaves while your Diplomacy window is open, the marks you have not confirmed yet stay. Before, they were gone.
+- [BASE] If a player leaves a network game while you are asked whether to disconnect him, your answer no longer disconnects the one who took his place.
+- [BASE] The Diplomacy window shows a player who joined while the game menu was open, and the points in an open window follow the game. Before, you had to close it and open it again.
+- [BASE] A network game no longer breaks off because the host's map file was changed after he chose the map: both play the map he chose.
+- [BASE] In a network game a long talk with replies keeps working when a map raises many other dialogues meanwhile, and of two players' different answers only one counts. Before, the later replies did nothing, or both answers did.
+- [BASE] A player can join a network game while the host is on his way to an inn, or to a shop of the second game's later towns. Before, he was refused.
 
 ### For map makers and modders
 

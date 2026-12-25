@@ -30,10 +30,16 @@ func gameMenuContext(mw *mapWorld, campaign bool, objective string) ui.GameMenuC
 		for c, bit := range diplomacyBits {
 			r.Marks[c] = cell&bit != 0
 		}
+		r.Entry = mw.lockstep.entry(slot)
 		ctx.Relations = append(ctx.Relations, r)
 	}
 	ctx.Teams = mw.teamLines()
-	ctx.Diplomacy, ctx.Disconnect = mw.keepDiplomacy, mw.disconnect
+	ctx.Diplomacy = mw.keepDiplomacy
+	ctx.Disconnect = func(slot, entry uint32) {
+		if mw.lockstep.entry(slot) == entry { // else another has his place now
+			mw.disconnect(slot)
+		}
+	}
 	return ctx
 }
 
