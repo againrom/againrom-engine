@@ -178,9 +178,8 @@ func commandPanelSelected(v *Viewer) (commandPanelCell, bool) {
 // AND ARMS NOTHING, leaving whatever mode was already armed intact. This is
 // `TOWN-092`'s own stored, signed selected-index field read alongside
 // `MENU-COMBAT-018`'s account of a margin or disabled left-down: the drawn
-// selection and the armed mode are two different pieces of state, and this
-// build keeps them apart in `cmdOverlayHidden` and `v.armed`/`v.aimed`/
-// `v.spellArmed` for the same reason.
+// selection and the armed mode are two different pieces of state. An armed Cast
+// also closes the open book and stays armed (MENU-543, R2-ENGINE-1191).
 //
 // GUARD AND STAND GROUND ISSUE IMMEDIATELY, onto a one-shot pending flag
 // consumed once by app.go's own stance dispatch — the same seam the two
@@ -210,6 +209,10 @@ func (v *Viewer) pressCommandPanelCell(cell commandPanelCell, cellOK bool) {
 	v.PlayUISound(UISoundCommandPanel)
 	if !enabled {
 		v.cmdOverlayHidden = true
+		castMode := v.spellCancelable() || v.itemCast != nil && !v.itemCast.fromBook
+		if castMode && v.hudShown(hudPanelBook) && commandPanelActive(v.sel, v.entities, v.localOwner) {
+			v.toggleHudPanel(hudPanelBook)
+		}
 		return
 	}
 	v.cmdOverlayHidden = false

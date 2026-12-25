@@ -2597,6 +2597,12 @@ func (mw *mapWorld) switchInventorySubject(selected uint32) {
 	if mw == nil || mw.mission == nil || mw.world == nil || mw.view == nil {
 		return
 	}
+	// A worn thing in the hand goes to its holder's pack when another unit takes
+	// the lead, as a pack thing does (PARTY-072, R2-ENGINE-5743).
+	if slot, held := mw.view.DraggedDollSlot(); held && mw.invSubject.ID != selected &&
+		mw.playerMayManage(sim.EntityID(mw.invSubject.ID), false) {
+		mw.enqueueUnequip(slot)
+	}
 	index := mw.managedMember(sim.EntityID(selected))
 	member, pack := mw.swapMember(sim.EntityID(selected))
 	if !pack {

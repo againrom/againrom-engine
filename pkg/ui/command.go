@@ -4,8 +4,6 @@ import (
 	"image"
 	"math"
 	"slices"
-
-	"againrom/pkg/intmath"
 )
 
 // SetSpellTakesBody sets the question a cast pick asks of a spell id: whether
@@ -53,26 +51,35 @@ func (v *Viewer) marqueeSlop() int {
 	return 1
 }
 
-// marqueeBeyond reports whether (x, y) lies beyond marqueeSlop from the press
-// on either axis, which makes the gesture a box (`AI-INPUT-121`). The way the
-// pointer took does not count.
+// gestureBox is the box from the press to (x, y). With GrazingBox one without
+// width or height grows by a pixel on each side.
+func (v *Viewer) gestureBox(x, y int) image.Rectangle {
+	box := image.Rect(v.pressX, v.pressY, x, y)
+	if v.missionScreen.GrazingBox && (box.Dx() == 0 || box.Dy() == 0) {
+		box = image.Rectangle{Min: box.Min.Sub(image.Pt(1, 1)), Max: box.Max.Add(image.Pt(1, 1))}
+	}
+	return box
+}
+
+// marqueeBeyond reports whether the box to (x, y) is over marqueeSlop wide or
+// high, which makes the gesture a box (`AI-INPUT-121`). The way the pointer
+// took does not count.
 func (v *Viewer) marqueeBeyond(x, y int) bool {
-	slop := v.marqueeSlop()
-	return intmath.Abs(x-v.pressX) > slop || intmath.Abs(y-v.pressY) > slop
+	slop, box := v.marqueeSlop(), v.gestureBox(x, y)
+	return box.Dx() > slop || box.Dy() > slop
 }
 
 // finishMarquee ends the held selection rectangle with its corner at (x, y).
 func (v *Viewer) finishMarquee(x, y int) {
 	var added []uint32
+	box := v.gestureBox(x, y)
 	v.sel, added, _, _ = decide(v.sel, v.entities, v.groundCellAt, v.entityPickRect, v.localOwner, gesture{
-		boxed: true, shift: v.shiftLatch, x: x, y: y, px: v.pressX, py: v.pressY,
+		boxed: true, graze: v.missionScreen.GrazingBox, shift: v.shiftLatch, x: box.Max.X, y: box.Max.Y, px: box.Min.X, py: box.Min.Y,
 	})
-	if !v.shiftLatch {
-		v.noteSelected(added)
-		if len(added) > 0 {
-			v.loadedStructures = nil
-		}
+	if !v.shiftLatch && len(added) > 0 {
+		v.loadedStructures = nil
 	}
+	v.endSelection(added, v.shiftLatch, true)
 	v.spendArmedBox(v.shiftLatch, added)
 	v.held, v.boxSpent = false, true
 }
@@ -97,6 +104,23 @@ func (v *Viewer) spendArmedBox(shift bool, added []uint32) {
 	v.spendArmedOrder()
 	if v.spellArmed && !v.spellNeedsBook {
 		v.dropCastKeyArm()
+	}
+}
+
+// endSelection is what a click and a box do after they selected. Alt with one
+// unit selected selects its whole stored group, and the view stays: by a plain
+// click in both games (AI-SELECT-122), with GrazingBox by a box and with Shift
+// too (R2-ENGINE-6922).
+func (v *Viewer) endSelection(added []uint32, shift, boxed bool) {
+	if !shift {
+		v.noteSelected(added)
+	}
+	if !v.altLatch || len(added) != 1 || len(presentSelected(v.sel, v.entities)) != 1 ||
+		(shift || boxed) && !v.missionScreen.GrazingBox {
+		return
+	}
+	if n := v.groupOf(added[0]); n >= 0 {
+		v.recallGroup(n, shift)
 	}
 }
 
@@ -248,6 +272,11 @@ type gesture struct {
 	bodySpell bool // the spell's pick may name a body
 	x, y      int
 	px, py    int
+	// graze is MissionScreen.GrazingBox. wide is a tap whose box is as wide or
+	// high as the limit: where it selects, it selects by the box (AI-INPUT-121,
+	// R2-ENGINE-7420).
+	graze, wide bool
+	box         image.Rectangle
 
 	// cursor IS WHAT DECIDES THE ORDER, and it replaces this struct's own
 	// `armed` and `command` fields (`AI-CLICK-050`: a map click is turned into
@@ -433,16 +462,21 @@ func (r screenRect) meets(x0, y0, x1, y1 float64) bool {
 // half-open reading is only correct for a rectangle with area, and an inverted
 // one would otherwise be "covered" by a gesture beside it.
 func (r screenRect) coveredMoreThanHalf(x0, y0, x1, y1 float64) bool {
+	return 2*r.covered(x0, y0, x1, y1) > r.W*r.H
+}
+
+// covered is the area of this rectangle inside [x0,x1] x [y0,y1], 0 for none.
+func (r screenRect) covered(x0, y0, x1, y1 float64) float64 {
 	if !(r.W > 0) || !(r.H > 0) {
-		return false
+		return 0
 	}
 	ix0, ix1 := math.Max(r.X, x0), math.Min(r.X+r.W, x1)
 	iy0, iy1 := math.Max(r.Y, y0), math.Min(r.Y+r.H, y1)
 	iw, ih := ix1-ix0, iy1-iy0
 	if !(iw > 0) || !(ih > 0) {
-		return false
+		return 0
 	}
-	return 2*iw*ih > r.W*r.H
+	return iw * ih
 }
 
 // spanned normalises two opposite corners into a closed rectangle, low end
@@ -524,7 +558,7 @@ func decide(cur selection, ents []MapEntity, groundAt func(x, y float64) (col, r
 
 	if g.boxed {
 		x0, y0, x1, y1 := spanned(float64(g.px), float64(g.py), float64(g.x), float64(g.y))
-		next, added := rectangleSelection(cur, present, ents, at, localOwner, x0, y0, x1, y1, g.shift)
+		next, added := rectangleSelection(cur, present, ents, at, localOwner, x0, y0, x1, y1, g.shift, g.graze)
 		return next, added, nil, false
 	}
 
@@ -532,8 +566,15 @@ func decide(cur selection, ents []MapEntity, groundAt func(x, y float64) (col, r
 		return cur, nil, nil, false
 	}
 
+	pick := func() (selection, []uint32) {
+		if b := g.box; g.wide {
+			return rectangleSelection(cur, present, ents, at, localOwner,
+				float64(b.Min.X), float64(b.Min.Y), float64(b.Max.X), float64(b.Max.Y), g.shift, g.graze)
+		}
+		return clickSelection(cur, present, ents, localOwner, g.hit, g.shift)
+	}
 	if len(present) == 0 {
-		next, added := clickSelection(cur, present, ents, localOwner, g.hit, g.shift)
+		next, added := pick()
 		return next, added, nil, false
 	}
 
@@ -555,7 +596,7 @@ func decide(cur selection, ents []MapEntity, groundAt func(x, y float64) (col, r
 		// eight edge arrows and the five minimap cursors have no arm.
 		return cur, nil, nil, false
 	case orderKindSelect:
-		next, added := clickSelection(cur, present, ents, localOwner, g.hit, g.shift)
+		next, added := pick()
 		return next, added, nil, false
 	case orderKindPickup:
 		// PICKUP IS ONE ORDER AND NOT ONE PER SELECTED UNIT. Its own cursor
@@ -668,15 +709,16 @@ func clickSelection(cur selection, present []MapEntity, ents []MapEntity, localO
 }
 
 // rectangleSelection returns the next selection and the qualified units it
-// holds: every one for a plain rectangle, those toggled on for Shift.
-func rectangleSelection(cur selection, present []MapEntity, ents []MapEntity, at func(MapEntity) (screenRect, bool), localOwner uint32, x0, y0, x1, y1 float64, shift bool) (selection, []uint32) {
+// holds: every one for a plain rectangle, those toggled on for Shift. With
+// graze a unit qualifies once more than ten of its pixels are covered.
+func rectangleSelection(cur selection, present []MapEntity, ents []MapEntity, at func(MapEntity) (screenRect, bool), localOwner uint32, x0, y0, x1, y1 float64, shift, graze bool) (selection, []uint32) {
 	var qualified []uint32
 	for _, e := range picked(ents, at, x0, y0, x1, y1) {
 		if !ownedCandidate(ents, e.ID, localOwner) {
 			continue
 		}
 		r, ok := at(e)
-		if !ok || !r.coveredMoreThanHalf(x0, y0, x1, y1) {
+		if !ok || graze && !(r.covered(x0, y0, x1, y1) > 10) || !graze && !r.coveredMoreThanHalf(x0, y0, x1, y1) {
 			continue
 		}
 		qualified = append(qualified, e.ID)
@@ -1407,11 +1449,15 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 		unitCast:  v.bookTargetsUnit(v.selectedSpell),
 		bodySpell: v.spellNamesBody(v.selectedSpell),
 		shift:     v.shiftLatch,
+		graze:     v.missionScreen.GrazingBox,
 		x:         in.CursorX, y: in.CursorY, px: v.pressX, py: v.pressY,
 	}
 	if in.PrimaryReleased {
 		if !v.marqueeBeyond(in.CursorX, in.CursorY) {
 			g.tap = v.held
+			slop := v.marqueeSlop()
+			g.box = v.gestureBox(in.CursorX, in.CursorY)
+			g.wide = g.box.Dx() == slop || g.box.Dy() == slop
 		} else {
 			g.boxed = v.held && v.boxing
 		}
@@ -1425,9 +1471,9 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 		v.releaseItemCast(g.x, g.y)
 		return nil, false
 	}
-	// A click under the move cursor an item cast shows outside sight moves
-	// and drops the item cast, as a refused item release did before.
-	if g.tap && v.itemCast != nil {
+	// A click under any other cursor drops a scroll from the pack; one picked in
+	// the open book stays, as a spell does (R2-ENGINE-1190).
+	if g.tap && v.scrollDropped(true) {
 		v.clearScrollCast()
 	}
 
@@ -1447,19 +1493,10 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 	hadUnits := len(presentSelected(v.sel, v.entities)) > 0
 	sel, added, ords, ok := decide(v.sel, v.entities, v.groundCellAt, v.entityPickRect, v.localOwner, g)
 	v.sel = sel
-	if !g.shift {
-		v.noteSelected(added)
-	}
-	// Alt with a click that selected one unit selects its whole stored group,
-	// and the view stays (AI-SELECT-122, R2-ENGINE-6922).
-	if g.tap && !g.shift && v.altLatch && len(added) == 1 {
-		if n := v.groupOf(added[0]); n >= 0 {
-			v.recallGroup(n, false)
-		}
-	}
+	v.endSelection(added, g.shift, g.boxed || g.wide)
 	// A plain click that selected no unit selects the structure under it when
 	// the class allows (MISSION-065); one that missed everything clears it.
-	if g.tap && !g.shift && !ok && (!hadUnits || g.cursor == "select") {
+	if g.tap && !g.wide && !g.shift && !ok && (!hadUnits || g.cursor == "select") {
 		v.selStructure, v.loadedStructures = InspectionSubject{}, nil
 		if ref, hit := v.hoverAt(g.x, g.y); hit && len(sel) == 0 && v.selectableStructure(ref) {
 			v.selStructure = ref

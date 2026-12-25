@@ -611,6 +611,14 @@ func (w *World) releaseScroll(ci int, c ScrollCast, rule SpellRule, power int32,
 	a := w.entities[ci]
 	w.castStartHiding(a.ID, c.Target, c.AtCell)
 	arm := spellArmOf(rule.arm())
+	if c.AtCell && arm.controlSpirit {
+		// The arm reads the cell alone, so its corpse is the target.
+		corpse := w.controlSpiritCorpseAt(c.X, c.Y)
+		if corpse < 0 {
+			return
+		}
+		c.Target, c.AtCell = w.entities[corpse].ID, false
+	}
 	if c.AtCell {
 		applied := false
 		if arm.teleport {

@@ -102,7 +102,8 @@ func (s *SeatSpec) Seat(i int) image.Rectangle {
 // as the engine's named word, which keeps its authored text where the
 // install has none. Value names the number drawn beside the caption.
 // A button with If exists only while the host's condition holds: it is not
-// drawn, hit or chosen otherwise.
+// drawn, hit or chosen otherwise. Text is a caption the host sets itself; no
+// description holds one.
 type ButtonSpec struct {
 	Name     string   `json:"name"`
 	Rect     Rect     `json:"rect"`
@@ -112,6 +113,7 @@ type ButtonSpec struct {
 	Fire     *int     `json:"fire-caption"`
 	Authored bool     `json:"authored"`
 	Word     string   `json:"word"`
+	Text     string   `json:"-"`
 	Value    string   `json:"value"`
 	If       string   `json:"if"`
 	Cite     []string `json:"cite"`

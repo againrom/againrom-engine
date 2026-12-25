@@ -34,9 +34,10 @@ func (v *Viewer) spellAim(id uint32) spellAim {
 // castCursorAt is the cursor an armed spell answers over the game area, and
 // false where the ordinary cursor stands. Where castSightAt fails, off the map
 // too, every cast arm answers move (MENU-CAST-153, R2-ENGINE-1190).
-// Otherwise an item cast answers everywhere, one that wants a unit over a unit
-// alone (AI-1625), and an area spell answers everywhere; a target spell
-// over a unit the party sees; a self spell over a selected unit that holds it.
+// Otherwise an item cast answers everywhere, but one picked in the book that
+// wants a unit over a unit alone (AI-CURSOR-229, R2-ENGINE-5823); an area spell
+// everywhere; a target spell over a unit the party sees; a self spell over a
+// selected unit that holds it.
 // The click is made under the answer, so elsewhere it is the ordinary click.
 // A hostile-only book spell answers PointerKeys.BookCastSelects elsewhere.
 // Where a book cast of the second game answers move, a sack in the caster's
@@ -64,7 +65,7 @@ func (v *Viewer) castArmCursor(x, y int) (string, bool) {
 		return "move", true
 	}
 	if c := v.itemCast; c != nil {
-		if v.scrollWantsUnit != nil && v.scrollWantsUnit(c.spell) {
+		if c.fromBook && v.scrollWantsUnit != nil && v.scrollWantsUnit(c.spell) {
 			if mask, _, _ := v.hoverMask(x, y); mask&(hoverMaskUnit|hoverMaskAirUnit) == 0 {
 				return "move", true
 			}

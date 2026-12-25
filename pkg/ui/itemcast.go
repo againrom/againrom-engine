@@ -14,7 +14,8 @@ type MapItemCast func(owner uint32, index int, key string, victim uint32, x, y i
 
 func (v *Viewer) SetItemCastSink(sink MapItemCast) { v.itemCastSink = sink }
 
-// SetScrollTargets sets which spells' scrolls want a unit (AI-1625).
+// SetScrollTargets sets which spells' scrolls want a unit (AI-1625,
+// R2-ENGINE-7424); the other scrolls go to a cell.
 func (v *Viewer) SetScrollTargets(unit func(spell uint32) bool) { v.scrollWantsUnit = unit }
 
 func (v *Viewer) itemCastOwnerPresent(present []MapEntity, owner uint32) bool {
@@ -145,7 +146,18 @@ func (v *Viewer) releaseItemCast(x, y int) {
 		return
 	}
 	col, row, _ := v.groundCellAt(float64(x), float64(y))
-	_, hit, hasHit := v.hoverMask(x, y)
+	mask, hit, hasHit := v.hoverMask(x, y)
+	if v.scrollWantsUnit != nil {
+		// A spell for a cell goes to the cell under a unit too. One for a unit
+		// goes to the cell of a structure or a sack, and nowhere on bare ground
+		// (AI-1283).
+		switch wants := v.scrollWantsUnit(c.spell); {
+		case !wants:
+			hit, hasHit = 0, false
+		case !hasHit && mask&(hoverMaskStructure|hoverMaskDrawable) == 0:
+			return
+		}
+	}
 	for _, u := range targets {
 		v.itemCastSink(u.Owner, u.Index, u.Key, hit, col, row, !hasHit)
 	}

@@ -106,6 +106,7 @@ const (
 	patchSlotQuestReturn       = 0x5a
 	patchSlotQuestFailed       = 0x5b
 	patchSlotQuestLost         = 0x5c
+	patchSlotQuestCancel       = 0x60
 	patchSlotMapLevel          = 0x62
 	patchSlotMessageColours    = 0x55
 	patchSlotMapChangeMinutes  = 0xca
@@ -796,7 +797,7 @@ func (w *InstallWords) Words() ui.Words {
 		slot int
 		word *string
 	}{{patchSlotQuestAccepted, &out.QuestAccepted}, {patchSlotQuestDone, &out.QuestDone}, {patchSlotQuestReturn, &out.QuestReturn},
-		{patchSlotQuestFailed, &out.QuestFailed}, {patchSlotQuestLost, &out.QuestLost}} {
+		{patchSlotQuestFailed, &out.QuestFailed}, {patchSlotQuestLost, &out.QuestLost}, {patchSlotQuestCancel, &out.QuestCancel}} {
 		if s, ok := w.patchRow(row.slot); ok {
 			*row.word = s
 		}

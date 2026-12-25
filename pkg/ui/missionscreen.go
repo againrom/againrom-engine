@@ -36,6 +36,10 @@ type MissionScreen struct {
 	// UnitInManyGroups lets Ctrl+Shift+digit add a group to a unit
 	// (R2-ENGINE-6021); off, a unit holds one group (SAV-1487).
 	UnitInManyGroups bool
+	// GrazingBox: a box without width or height counts one pixel more on each
+	// side, and a box takes a unit once it covers more than ten of its pixels
+	// (R2-ENGINE-7420); off, it covers more than half (AI-SELECT-122).
+	GrazingBox bool
 	// Pointer is what Ctrl and Alt do to the pointer over the map.
 	Pointer PointerKeys
 }

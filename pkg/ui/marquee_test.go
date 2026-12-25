@@ -3,6 +3,7 @@ package ui
 import (
 	"image"
 	"image/color"
+	"slices"
 	"testing"
 	"time"
 )
@@ -52,6 +53,42 @@ func marqueeMove(v *Viewer, shift bool, x, y int) {
 func marqueeRelease(v *Viewer, shift bool, x, y int) {
 	v.step(Input{Shift: shift, CursorX: x, CursorY: y}, marqueeFrozen)
 	v.command(appInput{PrimaryReleased: true, CursorX: x, CursorY: y})
+}
+
+// The second game counts a straight drag two pixels longer, takes a unit by a
+// corner of its box, and with Alt selects the group of the one unit a box took
+// (R2-ENGINE-7420, R2-ENGINE-6922). The first game does none of the three.
+func TestABoxCountsAsItsGameDoes(t *testing.T) {
+	for _, second := range []bool{false, true} {
+		v := boxViewer(t)
+		v.SetMissionScreen(MissionScreen{GrazingBox: second})
+		selectThree(t, v)
+		x, y := cellPoint(v, 6, 6)
+		if _, moved := dragTo(v, x, y, x+v.marqueeSlop()-1, y); moved == second {
+			t.Errorf("second game %v: a level drag one pixel under the limit ordered a move: %v", second, moved)
+		}
+
+		x0, y0, x1, y1 := cellSpan(v, 2, 2, 2, 2)
+		v.groups[4], v.altLatch = selection{3, 8}, true
+		for _, tc := range []struct {
+			name          string
+			px, py, x, y  int
+			first, second selection
+		}{
+			{"a corner", x0 - 20, y0 - 20, x0 + 4, y0 + 4, nil, selection{3, 8}},
+			{"the whole unit", x0, y0, x1, y1, selection{3}, selection{3, 8}},
+		} {
+			want := tc.first
+			if second {
+				want = tc.second
+			}
+			v.sel, v.pressX, v.pressY = nil, tc.px, tc.py
+			v.finishMarquee(tc.x, tc.y)
+			if !slices.Equal(v.sel, want) {
+				t.Errorf("second game %v: Alt with a box over %s selected %v, want %v", second, tc.name, v.sel, want)
+			}
+		}
+	}
 }
 
 func wantFrame(ax, ay, bx, by int) []screenRect {

@@ -168,6 +168,7 @@ func (w *InstallWords) fillInnWords(out *ui.Words) {
 		{patchSlotQuestReturn, &out.QuestReturn, book.Text("inn.return")},
 		{patchSlotQuestFailed, &out.QuestFailed, book.Text("inn.failed")},
 		{patchSlotQuestLost, &out.QuestLost, book.Text("inn.lost")},
+		{patchSlotQuestCancel, &out.QuestCancel, book.Text("inn.cancel")},
 	} {
 		if _, ok := w.patchRow(l.row); !ok {
 			*l.word = encode(l.text)

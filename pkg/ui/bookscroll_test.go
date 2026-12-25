@@ -3,6 +3,7 @@ package ui
 import (
 	"image"
 	"image/color"
+	"slices"
 	"testing"
 )
 
@@ -105,6 +106,64 @@ func TestABookScrollCellArmsTheItemCastAndReachesHisOwnFigure(t *testing.T) {
 	tapAt(v, vx, vy)
 	if len(*shots) != 1 || (*shots)[0] != (bookScrollShot{allyID, panelVictimID, 5, "scrollB"}) {
 		t.Fatalf("inventory item cast shots = %+v", *shots)
+	}
+}
+
+// In both games a scroll for a cell goes to the cell under a unit too, and one
+// for a unit is dropped on bare ground with no cast and no move; picked in the
+// open book it stays armed there and the click moves (AI-1283, R2-ENGINE-7424).
+func TestAScrollGoesByItsKind(t *testing.T) {
+	for _, screen := range []MissionScreen{{}, {MultiUnitItemCast: true}} {
+		scrollGoesByItsKind(t, screen)
+	}
+}
+
+func scrollGoesByItsKind(t *testing.T, screen MissionScreen) {
+	t.Helper()
+	type shot struct {
+		victim uint32
+		x, y   int
+		cell   bool
+	}
+	const area, target uint32 = 3, 24
+	v, _ := bookScrollFighter(t)
+	v.SetMissionScreen(screen)
+	v.SetScrollTargets(func(spell uint32) bool { return spell == target })
+	var shots []shot
+	v.SetItemCastSink(func(_ uint32, _ int, _ string, victim uint32, x, y int, cell bool) {
+		shots = append(shots, shot{victim, x, y, cell})
+	})
+	unit, ground := castCells.other, castCells.ground
+	for _, tc := range []struct {
+		name  string
+		spell uint32
+		at    [2]int
+		want  []shot
+	}{
+		{"a cell spell over a unit", area, unit, []shot{{0, unit[0], unit[1], true}}},
+		{"a cell spell on the ground", area, ground, []shot{{0, ground[0], ground[1], true}}},
+		{"a unit spell over a unit", target, unit, []shot{{panelVictimID, unit[0], unit[1], false}}},
+		{"a unit spell on the ground", target, ground, nil},
+	} {
+		shots = nil
+		if !v.ArmItemCast(panelCasterID, 2, tc.spell, "scroll") {
+			t.Fatalf("%s: the scroll does not arm", tc.name)
+		}
+		x, y := cellPoint(v, tc.at[0], tc.at[1])
+		if ords, ok := tapAt(v, x, y); ok || len(ords) != 0 {
+			t.Errorf("%s: the click ordered %+v", tc.name, ords)
+		}
+		if !slices.Equal(shots, tc.want) || v.itemCast != nil {
+			t.Errorf("%s: casts %+v, in hand %v; want %+v and an empty hand", tc.name, shots, v.itemCast != nil, tc.want)
+		}
+	}
+
+	shots = nil
+	bx, by := bookCellCentre(t, v, 4)
+	sbClick(v, bx, by)
+	x, y := cellPoint(v, ground[0], ground[1])
+	if ords, _ := tapAt(v, x, y); len(ords) != 1 || ords[0].kind != orderKindMove || len(shots) != 0 || v.itemCast == nil {
+		t.Errorf("a unit spell of the open book on the ground: orders %+v, casts %+v, armed %v; want one move and the arm kept", ords, shots, v.itemCast != nil)
 	}
 }
 

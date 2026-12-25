@@ -243,7 +243,14 @@ func TestCastHookKeepsItsCursorByKindAfterTheBookCloses(t *testing.T) {
 			if !v.hudShown(hudPanelBook) || !v.castOnce {
 				t.Fatalf("C: book %v once %v", v.hudShown(hudPanelBook), v.castOnce)
 			}
-			pressPanelKey(t, a, "book")
+			if c.castOn {
+				pressPanelKey(t, a, "book")
+			} else {
+				// A press on the order panel's margin closes it too (MENU-543,
+				// R2-ENGINE-1191).
+				bar, _ := v.commandPanelBar()
+				tapAt(v, bar.Min.X, bar.Min.Y)
+			}
 			if v.hudShown(hudPanelBook) || !v.castOnce || !v.spellModeLive() {
 				t.Fatalf("closing the book: book %v once %v live %v", v.hudShown(hudPanelBook), v.castOnce, v.spellModeLive())
 			}

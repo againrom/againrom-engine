@@ -72,8 +72,9 @@ func (t *townScreen) pageRoom(r *town.RoomSpec) *town.RoomSpec {
 }
 
 // questListButton is plaque b as the page's state shows it: the quest
-// captions over offers, the award captions over a reward list, none over an
-// empty page. Only the caption follows the state; the plaque keeps its look.
+// captions over offers, the award captions over a reward list, Cancel quest
+// alone over an open quest (R2-ENGINE-3931) and none over an empty page. Only
+// the caption follows the state; the plaque keeps its look.
 func (t *townScreen) questListButton(b town.ButtonSpec) town.ButtonSpec {
 	if b.Caption == nil {
 		return b
@@ -85,31 +86,51 @@ func (t *townScreen) questListButton(b town.ButtonSpec) town.ButtonSpec {
 	switch {
 	case t.rewardPage():
 		b.Caption = &to
-	case len(t.questSeats()) == 0:
+	case innButtonVerbs[b.Name] == innGet && t.holdsInnQuest():
+		b.Text = t.in.Words.QuestCancel
+	case len(t.questSeats()) == 0, t.holdsInnQuest():
 		b.Caption = nil
 	}
 	return b
 }
 
+// holdsInnQuest reports that the visitor has an open quest of this map Inn.
+func (t *townScreen) holdsInnQuest() bool {
+	if t.visit == nil {
+		return false
+	}
+	_, held := t.visit.building.InnHeld(t.visit.live.world)
+	return held
+}
+
 // questAction is Get and About quest on the selected card. Get marks the
 // card GIVEN, takes the mark off a card that has it and moves it from any
 // other; on the held quest's card it takes the mark off and puts it back
-// (R2-ENGINE-3731). About quest shows the kind's description.
+// (R2-ENGINE-3731). About quest shows the kind's description, the default text
+// for a kind without one (R2-ENGINE-3856), and nothing for the held quest.
 func (t *townScreen) questAction(seat *innSeat, verb innVerb) ui.TownAction {
 	v := t.visit
 	if v == nil || seat == nil || seat.quest == nil {
 		return ui.TownAction{}
 	}
+	held := t.holdsInnQuest()
 	if verb == innAbout {
+		if held {
+			return ui.TownAction{}
+		}
 		v.about = questAbout(v.questText, seat.quest.Key)
-		if v.about == "" && v.page != nil {
+		switch {
+		case v.about != "":
+		case v.page != nil:
 			// The first game's text has no quest file (DIV-7241).
 			word := "inn.about." + seat.quest.Key
 			v.about = t.in.engineWord(word)
+		default:
+			v.about = dialogueDefaultText
 		}
 		return ui.TownAction{}
 	}
-	if _, held := v.building.InnHeld(v.live.world); held {
+	if held {
 		v.giveUp = !v.giveUp
 		return ui.TownAction{}
 	}
@@ -317,7 +338,7 @@ func (mw *mapWorld) innPrivilege(owner uint32) byte {
 
 // questAbout is part 1 of quest.txt section key: questN, a quest kind's
 // description, or a reward entry's treasure section (R2-ENGINE-3855,
-// R2-ENGINE-3856). A key the file lacks shows no box.
+// R2-ENGINE-3856), empty for a key the file lacks.
 func questAbout(src lineText, key string) string {
 	body, ok := src.sectionText(key)
 	if !ok {

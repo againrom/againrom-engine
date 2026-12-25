@@ -723,9 +723,12 @@ func innButtonSlot(b town.ButtonSpec, hireSeat, hired bool) *int {
 	return b.Caption
 }
 
-// roomButtonCaption is button b's caption: its engine word, else its slot's
-// main text word.
+// roomButtonCaption is button b's caption: the host's text, else its engine
+// word, else its slot's main text word.
 func (in *InstallResources) roomButtonCaption(b town.ButtonSpec, hireSeat, hired bool) string {
+	if b.Text != "" {
+		return b.Text
+	}
 	if b.Word != "" {
 		return in.engineWord(b.Word)
 	}
@@ -786,9 +789,9 @@ func (t *townScreen) TownSquareButton(i int) ui.TownAction {
 	if !ok {
 		return ui.TownAction{}
 	}
-	// About quest requests Talk on its release while the page lists cards,
-	// chosen card or none (R2-ENGINE-3930).
-	if verb == innAbout && len(seats) != 0 {
+	// About quest requests Talk on its release while the page lists offers or
+	// rewards, chosen card or none (R2-ENGINE-3930).
+	if verb == innAbout && len(seats) != 0 && !t.holdsInnQuest() {
 		t.raiseShownRoomEvent(roomEventTalk)
 	}
 	if selected < 0 || selected >= len(seats) {

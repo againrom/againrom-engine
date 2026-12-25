@@ -112,6 +112,9 @@ type Words struct {
 	QuestFailed string
 	QuestLost   string
 	QuestReward string
+	// QuestCancel is patch.txt row 0x60, the first button of a map Inn over an
+	// open quest (R2-ENGINE-3931).
+	QuestCancel string
 	// MapLevels are patch.txt rows 0x62 to 0x65, the words of a map's level in
 	// Select map to play; empty keeps the engine's (R2-ENGINE-5859).
 	MapLevels [4]string
@@ -381,6 +384,7 @@ func AuthoredWords() Words {
 		QuestDone:       "You have completed the quest",
 		QuestFailed:     "You have failed the quest",
 		QuestLost:       "The quest can no longer be completed",
+		QuestCancel:     "Cancel quest",
 		QuestNone:       "NO QUESTS",
 		QuestReturn:     "Return back to the Inn to get a reward!",
 		QuestReward:     "Reward: %d gold, %d experience, %d items",

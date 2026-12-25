@@ -63,6 +63,10 @@ func TestInnRowGivenABoardShowsItsPageCaptionsAndActions(t *testing.T) {
 		var out []string
 		for _, b := range r.Buttons {
 			b = s.questListButton(b)
+			if b.Text != "" {
+				out = append(out, b.Name+":"+b.Text)
+				continue
+			}
 			if b.Caption == nil {
 				out = append(out, b.Name+":-")
 				continue
@@ -104,7 +108,22 @@ func TestInnRowGivenABoardShowsItsPageCaptionsAndActions(t *testing.T) {
 	if s.TownBox() != "Kill several." || !requested(rec, from, "talk.wav") {
 		t.Fatalf("About quest box %q, sounds %v; want the kind's description and talk.wav", s.TownBox(), rec.keys(from))
 	}
+	// A kind without a text opens the default one (R2-ENGINE-3856), and the held
+	// quest nothing (R2-ENGINE-3930, R2-ENGINE-3931).
 	s.CloseTownBox()
+	s.visit.questText.body = []byte("#quest3\r\n<part=1>Other.\r\n")
+	if s.TownSquareButton(1); s.TownBox() != dialogueDefaultText {
+		t.Fatalf("About quest without a text shows %q, want %q", s.TownBox(), dialogueDefaultText)
+	}
+	s.CloseTownBox()
+	restore(sim.InnQuest{Kind: 2, State: 0, Owner: owner, Giver: 7, Subject: 9, Count: 2})
+	from = len(rec.requests)
+	s.TownSquareButton(1)
+	s.in.Words.QuestCancel = "Cancel quest"
+	if got, want := captions(r), "[get:Cancel quest about:- leave:232]"; !s.holdsInnQuest() || s.TownBox() != "" || requested(rec, from, "talk.wav") || got != want {
+		t.Fatalf("About over the held quest shows %q, sounds %v, captions %s; want nothing", s.TownBox(), rec.keys(from), got)
+	}
+	restore(sim.InnQuest{Kind: 2, State: 3, Owner: owner, Giver: 7, Subject: 9, Count: 2}, sim.InnQuest{Kind: 2, State: 3, Owner: owner, Giver: 7, Subject: 9, Count: 3})
 	s.TownSquareButton(0)
 	if s.visit.given != 0 {
 		t.Fatalf("Get on the first card marks %d, want 0", s.visit.given)

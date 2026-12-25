@@ -169,8 +169,16 @@ func TestAWoundingBlowOfControlSpiritLeavesTheCorpseUnderTheTarget(t *testing.T)
 	}
 }
 
-// A Scroll of Control Spirit uses the same cell-found corpse.
+// A Scroll of Control Spirit uses the same cell-found corpse, read at a unit on
+// the cell or at the cell itself.
 func TestScrollOfControlSpiritRaisesFromTheCorpseAtTheTargetCell(t *testing.T) {
+	for _, order := range []Command{UseScroll(1, 0, 2), UseScrollAt(1, 0, CellPoint{X: 2, Y: 2})} {
+		scrollOfControlSpiritRaises(t, order)
+	}
+}
+
+func scrollOfControlSpiritRaises(t *testing.T, order Command) {
+	t.Helper()
 	caster := spEnt(1, 1, 1)
 	caster.Owner, caster.AttackCharge, caster.AttackRelax = 7, 4, 2
 	target := spEnt(2, 2, 2)
@@ -180,7 +188,7 @@ func TestScrollOfControlSpiritRaisesFromTheCorpseAtTheTargetCell(t *testing.T) {
 	w.entities[2].HP, w.entities[2].Decay = -10, DecayBones
 	item := ItemInstance{Code: 0xe10, Kind: 4, Price: 50, Effects: []ItemEffect{{Kind: 41, Operand: 25 | 60<<16}}}
 	w.carried[0] = []ItemStack{StackItem(item, 1)}
-	Step(w, []Command{UseScroll(1, 0, 2)})
+	Step(w, []Command{order})
 	if len(w.ScrollCasts()) != 1 {
 		t.Fatal("scroll not admitted")
 	}

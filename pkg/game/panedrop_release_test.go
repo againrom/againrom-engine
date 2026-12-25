@@ -118,4 +118,22 @@ func TestReleasePackItemDraggedOntoThePaneIsWornInBothModes(t *testing.T) {
 			t.Fatalf("%s: the drop changed the pane's mode to statistics = %v", label, statistics())
 		}
 	}
+
+	// A worn thing in the hand goes to its holder's pack when the lead passes to
+	// a unit without a pack (PARTY-072, UNIT-603).
+	showStatistics(false)
+	sx, sy, err := app.HeadlessDollSlotPoint(slot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pointer(sx, sy, "press")
+	pointer(sx-60, sy, "move")
+	if _, held := live.view.DraggedDollSlot(); !held {
+		t.Fatal("the drag lifted nothing off the figure")
+	}
+	live.switchInventorySubject(uint32(id) + 9999)
+	settle(3)
+	if now, _ := live.world.Equipped(id); now[slot-1] != 0 || carries(code) < 0 {
+		t.Fatalf("the lifted thing: slot %d wears %#x and the pack index is %d, want it carried", slot, now[slot-1], carries(code))
+	}
 }

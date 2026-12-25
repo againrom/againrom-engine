@@ -373,23 +373,27 @@ func TestTheSlopSeparatesATapFromADrag(t *testing.T) {
 	// strictly beyond it goes to selection". Both boundary cases below are read
 	// off `v.marqueeSlop()` rather than off a number written here, so they
 	// follow the frame this fixture happens to compose at.
-	t.Run("exactly the threshold is still a tap at the release position", func(t *testing.T) {
-		v := commandViewer(t)
-		x, y := cellPoint(v, unitACol, unitARow)
-		slop := v.marqueeSlop()
+	// At the threshold itself the click selects by its box, here a line that
+	// covers nothing.
+	t.Run("up to the threshold is a tap at the release position", func(t *testing.T) {
+		slop := commandViewer(t).marqueeSlop()
 		if slop < 2 {
 			t.Fatalf("the fixture's marquee threshold is %d; this case needs room to move inside it", slop)
 		}
+		for travel, want := range map[int]selection{slop - 1: {unitAID}, slop: nil} {
+			v := commandViewer(t)
+			x, y := cellPoint(v, unitACol, unitARow)
 
-		press(v, x, y)
-		move(v, x+slop, y)
-		release(v, x+slop, y)
+			press(v, x, y)
+			move(v, x+travel, y)
+			release(v, x+travel, y)
 
-		if got := v.dragMoved; got != slop {
-			t.Fatalf("the gesture travelled %d screen pixels, want exactly %d — the fixture is not driving dragIntent", got, slop)
-		}
-		if want := (selection{unitAID}); !slices.Equal(v.sel, want) {
-			t.Errorf("selection = %+v, want %+v — at the threshold it is still a click", v.sel, want)
+			if got := v.dragMoved; got != travel {
+				t.Fatalf("the gesture travelled %d screen pixels, want exactly %d — the fixture is not driving dragIntent", got, travel)
+			}
+			if !slices.Equal(v.sel, want) {
+				t.Errorf("travel %d of %d: selection = %+v, want %+v", travel, slop, v.sel, want)
+			}
 		}
 	})
 

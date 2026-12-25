@@ -353,6 +353,14 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] A person placed on a map no longer wears a thing his class may not wear, such as a mage in a cuirass: it lies in his pack, as in the original. No person of the installed game carries one.
 - [ROM2] A mage of yours with no staff and too little mana for his spell now stops on an attack move while an enemy is in sight, and walks on when none is left, as in the original. Before, he hit an enemy beside him with his bare hand.
 - [BASE] A unit that lies fallen while a script sends its group elsewhere goes there too once you heal it, as in the original. Before, it walked to the place of the older order.
+- [ROM2] A selection box takes your unit as soon as it touches a small part of it, and a straight drag becomes a box two pixels sooner, as in the original. Before, the box had to cover more than half of the unit.
+- [ROM2] With Alt held, a box that takes one unit with a group number selects the whole group, as a click does.
+- [BASE] A scroll of an area spell or Teleport clicked over a unit goes to that place, even if the unit walks away, as in the originals; in the second game so does Control Spirit. Before, it followed the unit.
+- [BASE] A scroll from the pack that needs a target does nothing on bare ground, as in the originals. Chosen in the open spell book it stays ready there, and the hero walks to the place.
+- [BASE] If you choose another unit while a worn thing hangs on the pointer, the thing goes to the pack of the one who wore it. Before, he went on wearing it.
+- [BASE] A press between the buttons of the order panel closes the spell book when a cast waits for its target; the cast stays ready.
+- [ROM2] In an inn on a map, About on a quest without a text says "Nothing to say". Before, nothing opened.
+- [BASE] In an inn on a map where you already have a quest, the first button reads "Cancel quest" and About stays silent and carries no word, as in the original.
 
 ### For map makers and modders
 
