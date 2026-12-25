@@ -96,7 +96,8 @@ type HumanModifier struct {
 // operation.
 type HumanState struct {
 	Body, Reaction, Mind, Spirit    int32
-	Speed, Weight, Load             uint16
+	Speed                           uint16
+	Weight, Load                    int32
 	Capacity, Health, HealthMax     int32
 	Mana, ManaMax, ManaFloor        int32
 	HealthPeriod, ManaPeriod, Sight uint16
@@ -235,8 +236,8 @@ func (h HumanState) RefreshInventoryLoad() (HumanState, bool, error) {
 		return h, false, fmt.Errorf("Human load refresh would divide by zero capacity")
 	}
 	n := h
-	n.Load = humanLoad(n.Weight, n.InventoryWeight)
-	derived := humanSigned(h.Load)/h.Capacity != humanSigned(n.Load)/h.Capacity
+	n.Load = rules.CarriedLoad(n.Weight, n.InventoryWeight)
+	derived := h.Load/h.Capacity != n.Load/h.Capacity
 	if derived {
 		if err := n.derive(); err != nil {
 			return h, false, err
@@ -273,8 +274,8 @@ func (h *HumanState) derive() error {
 		}
 		in.Terms.SkillBonus[i] = humanSigned(m.Attack.Skill[i])
 	}
-	h.Load = humanLoad(h.Weight, h.InventoryWeight)
-	in.Load = humanSigned(h.Load)
+	h.Load = rules.CarriedLoad(h.Weight, h.InventoryWeight)
+	in.Load = h.Load
 	in.Terms = HumanTerms{Speed: humanSigned(m.Speed), Capacity: m.Capacity, HealthMax: m.HealthMax,
 		ManaMax: m.ManaMax, Sight: humanSigned(m.Sight), SkillBonus: in.Terms.SkillBonus,
 		ToHit: m.Attack.ToHit, DamageBase: m.Attack.DamageBase, DamageSpread: m.Attack.DamageSpread,
@@ -311,17 +312,8 @@ func (h *HumanState) derive() error {
 		h.ManaFloor = intmath.MulDiv(int32(h.ManaReservePercent), h.ManaMax, 100)
 	}
 	h.MoverSpeed = uint8(h.Speed)
-	h.Load = uint16(max(0, humanSigned(h.Load)))
+	h.Load = max(0, h.Load)
 	return nil
-}
-
-// humanLoad is the carried load: own weight plus half the container's
-// running weight, or 32000 from a running weight of 64000 (HERO-SIGHT-007).
-func humanLoad(weight uint16, inventory int32) uint16 {
-	if inventory >= 64000 {
-		return 32000
-	}
-	return weight + uint16(inventory/2)
 }
 
 func (h HumanState) Hero() Hero {

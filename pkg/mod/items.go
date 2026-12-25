@@ -1,6 +1,7 @@
 package mod
 
 import (
+	"againrom/pkg/itemvalue"
 	"againrom/pkg/locale"
 	"againrom/pkg/namefold"
 	"errors"
@@ -80,7 +81,7 @@ const (
 // Bounds of the numbers an item row carries.
 const (
 	maxItemNumber    = 1_000_000_000
-	maxItemWeight    = 30000
+	maxItemWeight    = itemvalue.MaxMeasure
 	maxItemPrice     = 100_000_000
 	maxItemNameRunes = 40
 )

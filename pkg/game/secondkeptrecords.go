@@ -3,6 +3,7 @@ package game
 import (
 	"encoding/binary"
 	"fmt"
+	"math"
 	"slices"
 
 	"againrom/pkg/data"
@@ -267,14 +268,21 @@ func secondLoadedRecords(sf *sav.File, town bool) (*secondKeptRecords, error) {
 	return out, out.validate()
 }
 
-// keepMember notes a member's bag fields.
+// keepMember notes a member's bag fields. A piece past its weight word leaves
+// no excess to tell: the rest is its own weight (recordUnitWeight).
 func (k *secondKeptRecords) keepMember(member uint16, a *sav.Record) {
 	if index, held := a.Value["Inventory1C"]; held {
 		var sum uint32
+		past := false
 		for _, it := range a.Refs["Inventory"] {
 			sum += uint32(int16(it.Value["F4A"])) * it.Value["F42"]
+			past = past || it.Value["F4A"] == math.MaxInt16
 		}
-		if excess := a.Value["Inventory20"] - sum; index != 0x7fff || excess != 0 {
+		excess := a.Value["Inventory20"] - sum
+		if past {
+			excess = 0
+		}
+		if index != 0x7fff || excess != 0 {
 			k.Bags = append(k.Bags, secondKeptBag{member, index, excess})
 		}
 	}

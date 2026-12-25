@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"againrom/pkg/data"
+	"againrom/pkg/itemvalue"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 )
@@ -186,14 +187,14 @@ func checkFactorItem(r mod.FactorRow, t *mapload.Table, c *itemClass, row int, p
 	}
 	code := data.ComposeItemCode(p.Material, c.shop(params), p.Shape, row)
 	if judged(factorWeight) && own.Weight == nil {
-		w, _, err := data.ItemCodeWeight(code, t.Shapes, t.Materials, t.Armors, t.Shields, t.Weapons)
-		if err == nil && w > mod.MaxItemLoad {
-			return refuse(factorWeight, "weighs %d; an item weighs at most %d", w, mod.MaxItemLoad)
+		_, _, err := data.ItemCodeWeight(code, t.Shapes, t.Materials, t.Armors, t.Shields, t.Weapons)
+		if w := data.ScaledWeight(params, p.Shape, p.Material, t.Shapes, t.Materials); err == nil && w > itemvalue.MaxMeasure {
+			return refuse(factorWeight, "weighs %d; an item weighs at most %d", w, itemvalue.MaxMeasure)
 		}
 	}
 	if judged(factorMana) && own.ManaCap == nil {
-		if m := data.ItemMagCap(t.Shapes, t.Materials, p.Shape, p.Material); m > mod.MaxItemLoad {
-			return refuse(factorMana, "holds %d mana; an item holds at most %d", m, mod.MaxItemLoad)
+		if m := data.ItemMagCap(t.Shapes, t.Materials, p.Shape, p.Material); m > itemvalue.MaxMeasure {
+			return refuse(factorMana, "holds %d mana; an item holds at most %d", m, itemvalue.MaxMeasure)
 		}
 	}
 	if judged(factorDamage) && c.name == "weapon" && (own.DamageMin == nil || own.DamageMax == nil) {

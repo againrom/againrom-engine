@@ -7,7 +7,7 @@ package sim
 //
 // Every expectation here is written out as a literal worked from the claim's
 // own arithmetic, never read back off the constants or the helpers under test:
-// a test that computed "worn + sum/carryHalving" would pass against any
+// a test that computed "worn + sum/2" would pass against any
 // divisor.
 
 import (

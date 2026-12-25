@@ -243,6 +243,10 @@ func TestStructureRecordsCarryOnlyTheWholeKind21Extent(t *testing.T) {
 	if got := recs[0]; got.VariableWidth != 3 || got.VariableHeight != 6 {
 		t.Fatalf("kind 0x21 extent = %dx%d, want 3x6", got.VariableWidth, got.VariableHeight)
 	}
+	// Bit 24 over any kind is the second game's bridge, as the World loads it.
+	if got := game.StructureRecords([]alm.Object{{Kind: 0x01000005, Ext: ext}})[0]; got.Key != alm.ObjectExtKind || got.VariableWidth != 3 || got.VariableHeight != 6 {
+		t.Errorf("a flagged bridge is %+v, want kind 0x21 of 3x6", got)
+	}
 	for i := 1; i < len(recs); i++ {
 		if recs[i].VariableWidth != 0 || recs[i].VariableHeight != 0 {
 			t.Errorf("record %d extent = %dx%d, want absent", i,

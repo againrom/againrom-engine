@@ -1,6 +1,7 @@
 package game
 
 import (
+	"againrom/pkg/intmath"
 	"againrom/pkg/savedclass"
 	"bytes"
 	"cmp"
@@ -243,7 +244,7 @@ func savedItemRecord(doc *sav.DocumentData, index uint16) (sim.SavedItemObject, 
 			return out, err
 		}
 	}
-	out.Value = sim.ItemStack{ItemInstance: sim.ItemInstance{Code: data.ItemCode(v[0]).Word(), Own: data.ItemCode(v[0]).Own(), Kind: uint8(v[2]), Price: int32(out.Token.T1C), Weight: int16(v[7]), WeightPresent: true}, Count: v[1]}
+	out.Value = sim.ItemStack{ItemInstance: sim.ItemInstance{Code: data.ItemCode(v[0]).Word(), Own: data.ItemCode(v[0]).Own(), Kind: uint8(v[2]), Price: int32(out.Token.T1C), Weight: int32(int16(v[7])), WeightPresent: true}, Count: v[1]}
 	out.F45, out.F46, out.F47, out.F48 = uint8(v[3]), uint8(v[4]), uint8(v[5]), uint16(v[6])
 	if out.Value.Code == 0 || out.Value.Count == 0 {
 		return out, fmt.Errorf("saved SAV Item has zero code/count")
@@ -317,6 +318,21 @@ func savedItemRecord(doc *sav.DocumentData, index uint16) (sim.SavedItemObject, 
 		source.DefinitionRow = out.Token.T0C
 	}
 	return out, nil
+}
+
+// savedUnit is an item read from its record with what the record cannot state
+// of the live item it stands for: the installed row of a weapon, and a weight
+// or a number past its field.
+func savedUnit(v sim.ItemStack, live sim.ItemInstance) sim.ItemStack {
+	v.SourceEquipment.Definition = live.SourceEquipment.Definition
+	if live.WeightPresent && uint16(v.Weight) == intmath.Word(live.Weight) {
+		v.Weight = live.Weight
+	}
+	whole := v.SourceEquipment
+	if whole.Wide = live.SourceEquipment.Wide; whole == live.SourceEquipment {
+		v.SourceEquipment = whole
+	}
+	return v
 }
 
 func savedSackAdoptable(doc *sav.DocumentData, record *sav.DocumentRecordData) bool {
@@ -429,9 +445,8 @@ func attachSavedItemObjects(state *SnapshotSAVDocument, world *sim.World, regist
 		if err != nil {
 			return 0, err
 		}
-		// Definition is the already-bound installed table operand, not a SAV
-		// field. All actual serialized instance operands are compared below.
-		row.Value.SourceEquipment.Definition = native.SourceEquipment.Definition
+		// All actual serialized instance operands are compared below.
+		row.Value = savedUnit(row.Value, native.Instance())
 		row.Value.LoadedWord = native.LoadedWord
 		if owner.Kind == sim.SavedOwnerActorWorn {
 			native.Count = row.Value.Count

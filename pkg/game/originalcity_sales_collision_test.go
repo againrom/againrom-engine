@@ -19,7 +19,7 @@ func cityCollisionBinding(t *testing.T, a, b sim.ItemInstance) originalCityBindi
 	t.Helper()
 	piece := func(i sim.ItemInstance) sav.Piece {
 		return sav.Piece{Class: "Weapon", Code: i.Code, Row: i.SourceEquipment.DefinitionRow,
-			Stack: 1, Kind: i.Kind, Price: i.Price, Weight: i.Weight}
+			Stack: 1, Kind: i.Kind, Price: i.Price, Weight: int16(i.Weight)}
 	}
 	return originalCityBinding{
 		partyID:            "collision",
@@ -28,8 +28,8 @@ func cityCollisionBinding(t *testing.T, a, b sim.ItemInstance) originalCityBindi
 			Carry: &mapload.Carry{ItemInstances: []sim.ItemInstance{a.Clone(), b.Clone()},
 				Items: []uint16{a.Code, b.Code}}},
 		inventory: []sav.CityInventoryItem{
-			{Piece: piece(a), Weight: a.Weight, Exclusive: true},
-			{Piece: piece(b), Weight: b.Weight, Exclusive: true},
+			{Piece: piece(a), Weight: int16(a.Weight), Exclusive: true},
+			{Piece: piece(b), Weight: int16(b.Weight), Exclusive: true},
 		},
 	}
 }

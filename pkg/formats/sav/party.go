@@ -504,7 +504,7 @@ func recordCapacity(shape, material uint8, capacity uint16) (b itemvalue.Bytes) 
 	if shape == 0 && material == 0 && capacity == 0 {
 		return b
 	}
-	return b.WithCapacity(capacity)
+	return b.WithCapacity(int32(int16(capacity)))
 }
 
 // piece reads one item record into the view above.

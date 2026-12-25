@@ -978,7 +978,7 @@ key it leaves out keeps the row's value.
 
 | key | rows | value |
 |---|---|---|
-| `price`, `weight` | every row | the common iron item's number, as `[[item]]` states it |
+| `price`, `weight` | every row | the common iron item's number, as `[[item]]` states it; a weight is 0 to 1000000 |
 | `defence`, `absorption` | armour and shield | the common iron item's number |
 | `damage-min`, `damage-max`, `to-hit`, `range` | weapon | as in a `[[weapon]]` row, the same bounds |
 | `kind`, `two-handed`, `swing`, `rest` | weapon | as in a `[[weapon]]` row |
@@ -1064,7 +1064,8 @@ damage, the mana capacity, the inventory card and the editor's numbers) reads it
 from the same place that derives the others. A number left out stays derived from
 the row's column by the tier and the material, so a `[[change]]` of the row still
 moves every pair that states none. The bounds are those of the `[[change]]` keys
-(price, weight, defence and absorption 0 to 1000000000) and of a weapon row's
+(price 0 to 100000000, weight and mana capacity 0 to 1000000, defence and
+absorption 0 to 1000000000) and of a weapon row's
 keys (below); a number out of its bound, an `absorption` on a weapon pair,
 a weapon number on an armour or shield pair, and any number or `shop` on a
 forbidden pair are refused naming the file and the line. An item a save already
@@ -1149,7 +1150,7 @@ item's weight, `mana` its magic capacity.
 Refused with the file and the line: a name the open game does not have, a row
 with both names, with none or with no factor, a factor below 0, and a factor
 that takes an item of the tables past what an item holds: a weight or a mana
-capacity over 30000, or a damage of a `fire` or `water` weapon outside 0..255.
+capacity over 1000000, or a damage of a `fire` or `water` weapon outside 0..255.
 Checked are the tiers and materials each row allows, and for a row that allows
 none, as `Flame Thrower`, the common item with no material.
 Two mods on one factor of one material or tier need `load-after`; on different
@@ -1257,7 +1258,7 @@ install, `DAT-WEAPCELLS-023`); a fifth added row is refused.
 | `name` | | a text key, the shown name of every pair | |
 | `base` | | the shipped weapon row it copies | |
 | `price` | 2 | price of the common iron item | `SHOP-103`, `ITEM-WEAPCOL-021` |
-| `weight` | 3 | weight | `ITEM-SCALE-017` |
+| `weight` | 3 | weight, 0 to 1000000 | `ITEM-SCALE-017` |
 | `damage-min`, `damage-max` | 6, 7 | physical damage, 0 to 1000000000 | `ITEM-DMGCOL-018`, `ITEM-WEAPCOL-021` |
 | `to-hit` | 8 | to-hit, 0 to 1000000000 | `ITEM-SCALE-017` |
 | `defence` | 9 | defence, 0 to 1000000000 | `ITEM-SCALE-017` |

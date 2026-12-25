@@ -149,7 +149,7 @@ func projectWornOwnWeight(document *sav.DocumentData, bindings []SnapshotSAVActo
 			continue
 		}
 		if worn, ok := world.WornWeight(e.ID); ok {
-			if err := savedActorSetValue(record, "U8E", uint32(uint16(worn))); err != nil {
+			if err := savedActorSetValue(record, "U8E", uint32(intmath.Word(worn))); err != nil {
 				return err
 			}
 		}

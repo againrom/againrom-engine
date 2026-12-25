@@ -53,7 +53,7 @@ func constructItemWith(ws []ItemWeight, item ItemInstance) ItemInstance {
 		return item
 	}
 	item.SourceEquipment = ws[i].Constructor
-	item.WeightPresent, item.Weight = true, int16(ws[i].Weight)
+	item.WeightPresent, item.Weight = true, ws[i].Weight
 	item.Kind = 1
 	if item.SourceEquipment.Class == SourceWeapon {
 		item.Kind = 2
@@ -181,7 +181,7 @@ func (w *World) sourceEquipmentLoad(i int, delta int32) bool {
 		return false
 	}
 	old, capacity := e.Load, e.Capacity
-	e.ActorLoad.OwnWeight += int16(delta)
+	e.ActorLoad.OwnWeight = intmath.Add32(e.ActorLoad.OwnWeight, delta)
 	e.Load = e.ActorLoad.CurrentLoad()
 	e.HumanMovement.Load = e.Load
 	e.ActorLoad.Source = e.SourceNow()
@@ -209,7 +209,8 @@ func (w *World) sourcePutCarriedTraced(i int, item ItemInstance, trace *sourceEq
 	} else if !w.addCarried(i, StackItem(item, 1)) {
 		return false
 	}
-	w.entities[i].ActorLoad.Accumulator += int32(item.Weight) * int32(trace.quantity(ticket))
+	a := &w.entities[i].ActorLoad
+	a.Accumulator = packWeight(a.Accumulator, item.Weight, int64(trace.quantity(ticket)))
 	w.syncSavedPack(i)
 	return true
 }
@@ -322,7 +323,7 @@ func (w *World) sourceRemoveEquipmentTraced(i, slot int, trace *sourceEquipmentT
 	}
 	switch item.SourceEquipment.Class {
 	case SourceArmor, SourceShield:
-		if !w.sourceEquipmentLoad(i, -int32(item.Weight)) {
+		if !w.sourceEquipmentLoad(i, -item.Weight) {
 			return ItemInstance{}, false
 		}
 		w.sourceEquipmentDefence(i, item, -1)
@@ -340,7 +341,7 @@ func (w *World) sourceRemoveEquipmentTraced(i, slot int, trace *sourceEquipmentT
 		e.Reach -= item.SourceEquipment.OwnKind - 1
 		e.AttackCharge, e.AttackRelax = 8, 4
 		e.ActorLoad.Source = e.SourceNow()
-		if !w.sourceEquipmentLoad(i, -int32(item.Weight)) {
+		if !w.sourceEquipmentLoad(i, -item.Weight) {
 			return ItemInstance{}, false
 		}
 		if !w.replaceObjectSpell(&item, SourceItemSpell{}) {
@@ -432,7 +433,7 @@ func (w *World) sourceAttachEquipmentTraced(i int, item ItemInstance, trace *sou
 	} else {
 		w.sourceEquipmentDefence(i, item, 1)
 	}
-	if !w.sourceEquipmentLoad(i, int32(item.Weight)) || !w.sourceEquipmentEffects(i, item, 1) {
+	if !w.sourceEquipmentLoad(i, item.Weight) || !w.sourceEquipmentEffects(i, item, 1) {
 		return ItemInstance{}, 0, false
 	}
 	return displaced, displacedTicket, true
@@ -450,21 +451,22 @@ func (w *World) sourceEquipCommandTraced(i, index int, trace *sourceEquipmentTra
 	if _, ok := sourceEquipmentSlot(item, w.entities[i].SourceNow()); !ok {
 		return false
 	}
-	w.entities[i].ActorLoad.Accumulator -= int32(item.Weight)
-	w.entities[i].ActorLoad.InsertIndex = uint32(index)
+	a := &w.entities[i].ActorLoad
+	a.Accumulator = packWeight(a.Accumulator, item.Weight, -1)
+	a.InsertIndex = uint32(index)
 	split := w.carried[i][index].Count > 1
 	if split && item.ObjectID != 0 {
 		// A node quantity change also removes one unit from every other
 		// occurrence. The selected occurrence already ran its source callback.
 		for j, held := range w.carried[i] {
 			if j != index && held.ObjectID == item.ObjectID {
-				w.entities[i].ActorLoad.Accumulator -= int32(item.Weight)
+				a.Accumulator = packWeight(a.Accumulator, item.Weight, -1)
 			}
 		}
 	} else if split && trace != nil {
 		for _, alias := range trace.aliases {
 			w.carried[i][alias].Count--
-			w.entities[i].ActorLoad.Accumulator -= int32(item.Weight)
+			a.Accumulator = packWeight(a.Accumulator, item.Weight, -1)
 		}
 	}
 	taken, ok := w.takeCarriedObject(i, index, false)

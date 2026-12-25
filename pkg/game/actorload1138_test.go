@@ -27,7 +27,10 @@ func TestOriginalActorLoad1138DoesNotRecomputeFromContainer(t *testing.T) {
 	}
 	// A Unit keeps a zero own weight too (HERO-170); only an engine file of a
 	// zero capacity is repaired.
-	for _, tc := range []struct{ capacity, own int16 }{{300, 0}, {0, 5}} {
+	for _, tc := range []struct {
+		capacity int16
+		own      int32
+	}{{300, 0}, {0, 5}} {
 		load, basis := originalActorLoad(sav.ActorLoadState{Present: true, Load: 5, Capacity: tc.capacity}, 20), sim.SourceActor{}
 		restoreUnitLoad(load, &basis)
 		if load.Capacity != 300 || load.Inventory.OwnWeight != tc.own || basis.Stats[sav.StatOwnWeight] != uint16(tc.own) || load.Load != 5 {

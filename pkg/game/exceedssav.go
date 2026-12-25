@@ -41,9 +41,10 @@ func exceedsSAV(saved []byte) bool {
 	return a.exceeds(&doc, profile.DamageFifteens()) || a.Session != nil && a.Session.Second.bagHoldsOwnItems(doc)
 }
 
-// bagHoldsOwnItems reports a bag that holds an item of a mod's own code or a
-// marked cast. The second game keeps the bag beside the item objects, where
-// neither markHoldsOwnItems nor saveHoldsStruckCast looks.
+// bagHoldsOwnItems reports a bag that holds an item of a mod's own code, a
+// marked cast or a weight past its word. The second game keeps the bag beside
+// the item objects, where neither markHoldsOwnItems nor saveHoldsStruckCast
+// looks.
 func (c *currentSecondCampaign) bagHoldsOwnItems(doc sav.DocumentData) bool {
 	if c == nil {
 		return false
@@ -55,7 +56,9 @@ func (c *currentSecondCampaign) bagHoldsOwnItems(doc sav.DocumentData) bool {
 		}
 	}
 	return slices.ContainsFunc(c.Party, func(p currentPartyMember) bool {
-		return p.Member != nil && slices.ContainsFunc(p.Member.CarriedItems, func(i sim.ItemInstance) bool { return own[i.Code] || i.Own != 0 || i.CastMarked() })
+		return p.Member != nil && slices.ContainsFunc(p.Member.CarriedItems, func(i sim.ItemInstance) bool {
+			return own[i.Code] || i.Own != 0 || i.CastMarked() || outsideWord(int64(i.Weight))
+		})
 	})
 }
 
@@ -181,7 +184,9 @@ func (a *currentActionData) exceeds(doc *sav.DocumentData, fifteens bool) bool {
 }
 
 func (row currentOwnedObject) exceeds() bool {
-	return row.Wide || row.CountLift != nil || row.Item != nil && row.Item.Value.Count > math.MaxUint16
+	own, _ := row.Word.Capacity()
+	return row.Wide || row.CountLift != nil || outsideWord(int64(own)) ||
+		row.Item != nil && (row.Item.Value.Count > math.MaxUint16 || outsideWord(int64(row.Item.Value.Weight)))
 }
 
 func (p currentPartyMember) exceeds() bool {
@@ -212,6 +217,8 @@ func memberNumbers(member mapload.PartyMember, unit bool, table *mapload.Table) 
 	if load := currentCityLoad(member); load != nil && load.Inventory.Source.Class != 0 {
 		s := load.Inventory.Source
 		s.SetNumber(sim.NumberCapacity, load.Capacity)
+		s.SetNumber(sim.NumberOwnWeight, load.Inventory.OwnWeight)
+		s.SetNumber(sim.NumberLoad, load.Load)
 		return sim.SourceResidues(s), nil
 	}
 	if unit {
@@ -268,7 +275,8 @@ func markWideItems(objects []sav.DocumentRecordData, rows []currentOwnedObject, 
 		c := data.ItemCode(code)
 		yes, known := wide[c]
 		if !known {
-			yes = mapload.SourceConstructedItem(sim.ItemInstance{Code: c.Word(), Own: c.Own()}, table).SourceEquipment.Exceeds()
+			made := mapload.SourceConstructedItem(sim.ItemInstance{Code: c.Word(), Own: c.Own()}, table)
+			yes = made.SourceEquipment.Exceeds() || outsideWord(int64(made.Weight)) || outsideWord(int64(mapload.NewItemCapacity(c, table)))
 			wide[c] = yes
 		}
 		row.Wide = yes

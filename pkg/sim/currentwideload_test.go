@@ -70,22 +70,17 @@ func TestCurrentWideLoadAndCapacityRoundTripWithoutActorLoad(t *testing.T) {
 	}
 }
 
-// A wide Load on an actor-load record is refused atomically.
-func TestCurrentWideLoadWithActorLoadIsRefusedAtomically(t *testing.T) {
-	for _, field := range []uint8{loadField} {
-		w := deadWorld(t)
-		w.entities[1].Load, w.entities[1].Capacity = 7, 7
-		w.entities[1].ActorLoad = ActorLoad{Present: true, Source: SourceActor{Class: 1}}
-		before := w.Hash()
-		values := wideLoadValues(w, 2, ActorNumericResidue{Field: field, Wire: 7, Lift: 65536})
-		err := w.RestoreCurrentContinuation(nil, values, w.Actions(), nil)
-		const want = "sim: restored current actions: sim: original actor load exceeds signed word"
-		if err == nil || err.Error() != want || w.Hash() != before {
-			t.Fatalf("field %d: wide operand on an actor-load record: err=%v, World changed=%t", field, err, w.Hash() != before)
-		}
-		// Control: without the operand the actor is admitted.
-		if err := w.RestoreCurrentContinuation(nil, wideLoadValues(w, 2), w.Actions(), nil); err != nil {
-			t.Fatalf("field %d: control without operand refused: %v", field, err)
-		}
+// A wide Load and own weight on an actor-load record are restored whole.
+func TestCurrentWideLoadWithActorLoadIsRestored(t *testing.T) {
+	w := deadWorld(t)
+	w.entities[1].Load, w.entities[1].Capacity = 7, 7
+	w.entities[1].ActorLoad = ActorLoad{Present: true, OwnWeight: 9, Source: SourceActor{Class: 1}}
+	values := wideLoadValues(w, 2, ActorNumericResidue{Field: loadField, Wire: 7, Lift: 65536},
+		ActorNumericResidue{Field: sourceResidueField + uint8(NumberOwnWeight), Wire: 9, Lift: 65536})
+	if err := w.RestoreCurrentContinuation(nil, values, w.Actions(), nil); err != nil {
+		t.Fatal(err)
+	}
+	if e, _ := w.Entity(2); e.Load != 65543 || e.ActorLoad.OwnWeight != 65545 {
+		t.Fatalf("load %d, own weight %d", e.Load, e.ActorLoad.OwnWeight)
 	}
 }

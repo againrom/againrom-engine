@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 
+	"againrom/pkg/intmath"
 	"againrom/pkg/rules"
 )
 
@@ -19,12 +20,6 @@ type ItemWeight struct {
 	// override. The optional source-equipment section hashes it with this row.
 	Constructor SourceEquipment
 }
-
-const (
-	carrySaturation    int32 = 0xfa00
-	carrySaturatedLoad int32 = 0x7d00
-	carryHalving       int32 = 2
-)
 
 // normaliseItemWeights is the one legal representation of a weight table:
 // sorted by code, at most one entry per code, and no entry for the zero code.
@@ -139,9 +134,6 @@ func (w *World) ItemWeights() []ItemWeight {
 func (w *World) itemWeightOf(code uint16) int32 {
 	i := sort.Search(len(w.itemWeights), func(i int) bool { return w.itemWeights[i].Code >= code })
 	if i < len(w.itemWeights) && w.itemWeights[i].Code == code {
-		if w.itemWeights[i].Constructor.Class != 0 {
-			return int32(int16(w.itemWeights[i].Weight))
-		}
 		return w.itemWeights[i].Weight
 	}
 	return 0
@@ -155,18 +147,20 @@ func (w *World) itemWeightOf(code uint16) int32 {
 // This recomputation is not preservation of a saved accumulator or current
 // actor load.
 //
-// THE ARITHMETIC IS 32-BIT AND WRAPS, which is the original's dword and not an
-// accident here. Count is uint32 in this package and u16 in the original (0138
-// D-1's own widening), so a container this package can build but the original
-// cannot may reach a product no dword holds; wrapping is what the original's
-// own IMUL does with the low half, and it is a defined operation in Go for a
-// sized signed type.
+// THE SUM IS THE ORIGINAL'S DWORD AND DOES NOT WRAP: a container past its end
+// stands at the end (DIV-7560).
 func (w *World) containerWeight(i int) int32 {
-	var sum int32
+	var sum int64
 	for _, st := range w.carried[i] {
-		sum += w.stackUnitWeight(st) * int32(st.Count)
+		sum += int64(w.stackUnitWeight(st)) * int64(st.Count)
 	}
-	return sum
+	return intmath.Clamp32(sum)
+}
+
+// packWeight is a pack's sum after count units of weight join it, or leave it
+// where count is negative; like containerWeight it stops at the dword's end.
+func packWeight(sum, weight int32, count int64) int32 {
+	return intmath.Clamp32(int64(sum) + int64(weight)*count)
 }
 
 // ContainerWeight is entity id's container running sum, containerWeight's
@@ -223,8 +217,8 @@ func (w *World) WornWeight(id EntityID) (int32, bool) {
 	return w.wornWeight(i), true
 }
 
-// loadOf is the carried load, `actor+0x90`, exactly as ITEM-LOAD-005 gives
-// the derive at `L03920`..`L03921`:
+// loadOf is the carried load, `actor+0x90`, as ITEM-LOAD-005 gives the derive
+// at `L03920`..`L03921`:
 //
 //	load = ownWeight
 //	if container != nil:
@@ -241,16 +235,14 @@ func (w *World) WornWeight(id EntityID) (int32, bool) {
 // is unreachable rather than dropped.
 //
 // THE SATURATION ASSIGNS AND DOES NOT ADD. A container at or past 64 000 puts
-// the load at a flat 32 000 whatever the actor is wearing. That is the
-// instruction the claim names, and it is why this returns rather than falling
-// through.
+// the load at a flat 32 000, or at a worn set heavier than that (DIV-7560).
 func (w *World) loadOf(i int) int32 {
 	return CarriedLoad(w.wornWeight(i), w.containerWeight(i))
 }
 
 func (w *World) instanceWeight(item ItemInstance) int32 {
 	if item.WeightPresent {
-		return int32(item.Weight)
+		return item.Weight
 	}
 	return w.itemWeightOf(item.Code)
 }
@@ -259,13 +251,13 @@ func (w *World) instanceWeight(item ItemInstance) int32 {
 // own material, which no code names, has the one it states.
 func (w *World) weightByCode(item ItemInstance) int32 {
 	if item.Own != 0 {
-		return int32(item.Weight)
+		return item.Weight
 	}
 	return w.itemWeightOf(item.Code)
 }
 
-// CarriedLoad is the load law itself, over the two sums an actor's own state
-// gives it, and it is the ONE statement of that law in this tree.
+// CarriedLoad is the load law (rules.CarriedLoad) over the two sums an actor's
+// own state gives it.
 //
 // IT IS EXPORTED FOR A CALLER WITH NO WORLD. A party member between missions
 // has a worn set and a carried list and no entity anywhere, and his sheet has
@@ -277,10 +269,7 @@ func (w *World) weightByCode(item ItemInstance) int32 {
 // caller's own job: inside a world they are the container and the equipment
 // arrays, and outside one they are whatever the caller holds.
 func CarriedLoad(worn, container int32) int32 {
-	if container >= carrySaturation {
-		return carrySaturatedLoad
-	}
-	return worn + container/carryHalving
+	return rules.CarriedLoad(worn, container)
 }
 
 // LoadStepsWith reports whether putting on and taking off pieces can move the

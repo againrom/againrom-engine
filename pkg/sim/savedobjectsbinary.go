@@ -3,6 +3,8 @@ package sim
 import (
 	"encoding/binary"
 	"fmt"
+
+	"againrom/pkg/intmath"
 )
 
 const savedObjectsSpanLen = 4
@@ -116,7 +118,7 @@ func appendSavedObjectStack(dst []byte, v ItemStack) []byte {
 	dst = binary.LittleEndian.AppendUint32(dst, v.Count)
 	dst = appendItemBytes(dst, v.Instance())
 	dst = appendSavedObjectFixed(dst, v.WeightPresent)
-	dst = binary.LittleEndian.AppendUint16(dst, uint16(v.Weight))
+	dst = binary.LittleEndian.AppendUint16(dst, intmath.Word(v.Weight))
 	return appendSavedObjectFixed(dst, v.SourceEquipment)
 }
 
@@ -322,7 +324,7 @@ func (r *savedObjectReader) stack() ItemStack {
 		return ItemStack{}
 	}
 	r.take(uint64(used))
-	item.ObjectID, item.WeightPresent, item.Weight = id, r.boolean(), int16(r.u16())
+	item.ObjectID, item.WeightPresent, item.Weight = id, r.boolean(), int32(int16(r.u16()))
 	if b := r.take(sourceEquipmentLen); b != nil {
 		if b[49] > 1 || b[70] > 1 || b[76] > 1 {
 			r.err = fmt.Errorf("sim: noncanonical saved object equipment boolean")

@@ -115,7 +115,8 @@ func readCurrentItem(doc *sav.DocumentData, row currentOwnedObject, table *maplo
 			}
 		}
 	}
-	v.Value.SourceEquipment = mapload.LiftItemNumbers(v.Value.Instance(), table).SourceEquipment
+	whole := mapload.LiftItemNumbers(v.Value.Instance(), table)
+	v.Value.SourceEquipment, v.Value.Weight = whole.SourceEquipment, whole.Weight
 	v.ID, v.Value.ObjectID, v.Value.LoadedWord = row.ID, row.ID, row.Word
 	if row.ID == 0 {
 		weightEdited := record.Class != 0 && !row.WeightKnown && v.Value.WeightPresent

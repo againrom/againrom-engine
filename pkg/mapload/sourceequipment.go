@@ -50,7 +50,7 @@ func changeSourceHuman(p PartyMember, r sim.Rules, change func(data.HumanState) 
 	}
 	s := p.Carry.LiveLoad
 	h := SourceHumanState(s.Inventory.Source, s.Inventory.Accumulator).WithRules(r)
-	h.Weight, h.Load, h.Capacity = uint16(s.Inventory.OwnWeight), uint16(s.Load), s.Capacity
+	h.Weight, h.Load, h.Capacity = s.Inventory.OwnWeight, s.Load, s.Capacity
 	n, err := change(h)
 	if err != nil {
 		return p, err

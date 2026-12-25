@@ -692,13 +692,13 @@ func currentActorSource(e sim.Entity, source sim.SourceActor) sim.SourceActor {
 	if e.NativeClass.Present {
 		source.Fighter = e.NativeClass.Fighter
 	}
-	for i, v := range map[int]int32{4: e.SpeedWord(), 5: int32(e.ActorLoad.OwnWeight), 6: e.Load, 10: e.HealthRegenPeriod, 13: e.ManaRegenPeriod} {
+	for i, v := range map[int]int32{4: e.SpeedWord(), 10: e.HealthRegenPeriod, 13: e.ManaRegenPeriod} {
 		source.Stats[i] = intmath.Word(v)
 	}
 	for n, v := range map[sim.SourceNumber]int32{sim.NumberReaction: e.Reaction, sim.NumberMind: e.Mind, sim.NumberSpirit: e.Spirit,
 		sim.NumberCapacity: e.Capacity, sim.NumberHealth: e.HP, sim.NumberHealthMax: e.MaxHP, sim.NumberMana: e.Mana, sim.NumberManaMax: e.MaxMana,
 		sim.NumberToHit: e.ToHit, sim.NumberDamageBase: e.DamageBase, sim.NumberDamageSpread: e.DamageSpread,
-		sim.NumberDefence: e.Defence, sim.NumberAbsorption: e.Absorption,
+		sim.NumberDefence: e.Defence, sim.NumberAbsorption: e.Absorption, sim.NumberOwnWeight: e.ActorLoad.OwnWeight, sim.NumberLoad: e.Load,
 		sim.NumberModHealthRegeneration: e.HealthRegeneration, sim.NumberModManaRegeneration: e.ManaRegeneration} {
 		source.SetNumber(n, v)
 	}

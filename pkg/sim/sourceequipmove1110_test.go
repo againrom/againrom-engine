@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func sourceEquipmentWeapon(code uint16, weight int16, hit, damage, defence byte, hands int32) ItemInstance {
+func sourceEquipmentWeapon(code uint16, weight int32, hit, damage, defence byte, hands int32) ItemInstance {
 	return ItemInstance{Code: code, WeightPresent: true, Weight: weight,
 		SourceEquipment: SourceEquipment{Class: SourceWeapon, DefinitionRow: 1, OwnKind: 4,
 			Attack: [24]byte{0: hit, 14: damage}, Defence: [22]byte{defence},

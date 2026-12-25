@@ -18,10 +18,6 @@ var ItemFactors = [...]string{"price", "weight", "damage", "to-hit", "defence", 
 // items themselves, where both factors and the row are known.
 const MaxFactor = 2147483647
 
-// MaxItemLoad is the most an item may weigh and the most mana it may hold: an
-// item keeps both in signed 16-bit fields.
-const MaxItemLoad = maxItemWeight
-
 // The two scales an item's numbers go by, and the keys that name their rows.
 const (
 	MaterialFactors = "material"

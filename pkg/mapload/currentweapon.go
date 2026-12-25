@@ -78,7 +78,7 @@ func CurrentItemWeapon(item sim.ItemInstance, t *Table) *data.Weapon {
 	}
 	out.Code = CodeOf(item)
 	if item.WeightPresent {
-		out.Weight = int32(item.Weight)
+		out.Weight = item.Weight
 	}
 	out.SpellName, out.SpellPower = currentItemWeaponSpell(item, nil, t)
 	return &out

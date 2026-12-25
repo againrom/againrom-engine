@@ -1,6 +1,10 @@
 package data
 
-import "fmt"
+import (
+	"fmt"
+
+	"againrom/pkg/itemvalue"
+)
 
 // The weight column and the factor it is scaled by.
 //
@@ -47,12 +51,18 @@ const (
 // every shipped row on either root carries the column, and a row that did
 // not would be an item whose table states no weight, which is exactly zero.
 //
-// THE RESULT IS SIGNED AND IS NOT CLAMPED. The original's field is a signed
+// THE RESULT IS SIGNED. The tier and the material can take it past the most a
+// row states, and it stops at itemvalue.MaxMeasure. The original's field is a
 // word (`item+0x4a`, ITEM-STACK-003), the shipped Weapons collection carries
 // a `rem` row whose price and weight columns are both -1, and a negative
 // product is therefore a state the shipped tables can produce. Clamping it
 // here would state something the table does not.
 func itemWeight(p []int32, shape, material int, shapes, materials ScaleTable) int32 {
+	return min(ScaledWeight(p, shape, material, shapes, materials), itemvalue.MaxMeasure)
+}
+
+// ScaledWeight is itemWeight before its limit.
+func ScaledWeight(p []int32, shape, material int, shapes, materials ScaleTable) int32 {
 	f := scale(shapes, shape, scaleWeightSlot) * scale(materials, material, scaleWeightSlot)
 	return ftol(float64(float64(armorColumn(p, itemWeightColumn))*f) + 0.5)
 }

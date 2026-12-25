@@ -169,7 +169,7 @@ func cellSquareSheet(frames []*terrain.StaticFrame) []*terrain.StaticFrame {
 // to the placement records the structure layer reads.
 //
 // It derives nothing: the anchor the games keep (alm.Object.Anchor) and the
-// whole stored key travel across, and the two
+// whole key the load stores (alm.Object.LoadKind) travel across, and the two
 // conventions applied to them — the anchor cell's shift and the key's low
 // byte — are applied together, at the builder's own one site. A conversion
 // that masked the key here would put the registry's identity convention into
@@ -183,7 +183,7 @@ func StructureRecords(objects []alm.Object) []terrain.StructureRecord {
 	out := make([]terrain.StructureRecord, 0, len(objects))
 	for i, o := range objects {
 		x, y := o.Anchor()
-		rec := terrain.StructureRecord{ID: uint32(i), X: x, Y: y, Key: o.Kind}
+		rec := terrain.StructureRecord{ID: uint32(i), X: x, Y: y, Key: o.LoadKind()}
 		if w, h, ok := o.VariableExtent(); ok {
 			rec.VariableWidth, rec.VariableHeight = w, h
 		}

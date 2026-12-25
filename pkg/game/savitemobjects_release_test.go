@@ -61,7 +61,7 @@ func requireAlteredItemWeight(t *testing.T, saved *sim.World, raw []byte, id sim
 		t.Fatal("loss-control Item is absent", id)
 	}
 	altered := loadAlteredSAV(t, raw, func(doc *sav.DocumentData) bool {
-		return setSavedItemWeight(doc, row.Value.Code, row.Value.Weight+1)
+		return setSavedItemWeight(doc, row.Value.Code, int16(row.Value.Weight+1))
 	}).live.world.SavedObjects()
 	got, ok := altered.Item(id)
 	if !ok || got.Value.Weight != row.Value.Weight+1 || !reflect.DeepEqual(altered.Locations(id), saved.SavedObjects().Locations(id)) {
@@ -153,7 +153,7 @@ func TestReleaseOriginalItemObjects1115PickupTransferEquipContinuation(t *testin
 		for i, piece := range character.Items {
 			st := pack[i]
 			row, ok := registry.Item(st.ObjectID)
-			if !ok || st.Code != piece.Code || st.Count != uint32(piece.Stack) || st.Price != piece.Price || st.Weight != piece.Weight || !st.WeightPresent || st.Kind != piece.Kind || !registry.HasLocation(row.ID, sim.SavedItemLocation{Owner: sim.SavedObjectOwner{Kind: sim.SavedOwnerActorPack, Entity: id}, Index: uint32(i)}) {
+			if !ok || st.Code != piece.Code || st.Count != uint32(piece.Stack) || st.Price != piece.Price || st.Weight != int32(piece.Weight) || !st.WeightPresent || st.Kind != piece.Kind || !registry.HasLocation(row.ID, sim.SavedItemLocation{Owner: sim.SavedObjectOwner{Kind: sim.SavedOwnerActorPack, Entity: id}, Index: uint32(i)}) {
 				t.Fatal("source pack values/order/ownership changed", i)
 			}
 		}

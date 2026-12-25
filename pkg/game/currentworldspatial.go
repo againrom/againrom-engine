@@ -8,6 +8,7 @@ import (
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/intmath"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/sim"
@@ -329,7 +330,7 @@ func (b *generatedDocumentBuilder) currentSpatial(w *sim.World, m *alm.Map, t *m
 					return err
 				}
 				refs = append(refs, index)
-				weight += int32(value.Weight)
+				weight = intmath.Add32(weight, value.Weight)
 				resolved = append(resolved, value)
 			}
 		}

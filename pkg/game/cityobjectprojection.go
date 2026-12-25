@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/intmath"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
@@ -604,7 +605,7 @@ func (p *cityObjectProjection) packRefs(b *generatedDocumentBuilder, root cityPa
 		}
 		refs = append(refs, p.chunks[id]...)
 		v := p.items[id]
-		weight += int32(currentCityItem(v.Instance(), b.table).Weight) * int32(v.Count)
+		weight = intmath.Clamp32(int64(weight) + int64(currentCityItem(v.Instance(), b.table).Weight)*int64(v.Count))
 	}
 	return refs, weight
 }

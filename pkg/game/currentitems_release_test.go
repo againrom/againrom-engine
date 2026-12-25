@@ -19,7 +19,7 @@ type currentItemValue struct {
 	Code, Kind uint16
 	Count      uint32
 	Price      int32
-	Weight     int16
+	Weight     int32
 	Effects    []sim.ItemEffect
 }
 
@@ -36,7 +36,7 @@ type currentObjectProof struct {
 	NextCode     uint16
 	NextCount    uint32
 	NextPrice    int32
-	NextWeight   int16
+	NextWeight   int32
 	After        []currentItemOwner
 	InputSHA256  string
 	Crossing     uint32

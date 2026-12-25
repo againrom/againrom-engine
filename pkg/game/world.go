@@ -1497,7 +1497,7 @@ func partyPanelSubject(p mapload.PartyMember, t *mapload.Table, installed ...ui.
 	if h, ok := p.OriginalHumanState(); ok {
 		s.MaxHP, s.MaxMana = int(h.HealthMax), int(h.ManaMax)
 		s.Char.Sight256 = h.Sight
-		s.Weight, s.Speed = int(int16(h.Load)), int(int16(h.Speed))
+		s.Weight, s.Speed = int(h.Load), int(int16(h.Speed))
 		s.Char.Experience = int(int32(h.Experience))
 	}
 	if p.Carry != nil && p.Carry.LiveLoad != nil {

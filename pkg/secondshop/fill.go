@@ -239,7 +239,7 @@ func (t Tables) make(it Item, cat Category, src shopstock.Source) (Item, bool) {
 			return it, false
 		}
 		it.Effects = effects
-		it.LoadedWord = it.LoadedWord.WithCapacity(uint16(left)).Settled(uint16(base.Capacity))
+		it.LoadedWord = it.LoadedWord.WithCapacity(left).Settled(base.Capacity)
 	}
 	p := t.Price(it)
 	it.Price = int32(p)

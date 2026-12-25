@@ -60,7 +60,7 @@ func (w *World) memberItem(item ItemInstance) ItemInstance {
 	item = item.Clone()
 	item.ObjectID, item.NativeRecord, item.LoadedWord = 0, nil, 0
 	if !item.WeightPresent {
-		item.Weight, item.WeightPresent = int16(w.itemWeightOf(item.Code)), true
+		item.Weight, item.WeightPresent = w.itemWeightOf(item.Code), true
 	}
 	item.SourceEquipment.Definition = SourceWeaponDefinition{}
 	item.SourceEquipment.EffectsUnsupported = false

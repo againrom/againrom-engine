@@ -38,7 +38,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] A wounded computer mage that can teleport and has enemies only farther off now strikes the nearest one it sees within its reach. Before, it could stand idle or choose a farther one.
 - [BASE] An acid stream or a wall that was still spreading keeps its direction through a save and a load, also in saves of the original. Before, a loaded one could turn north.
 - [BASE] With cheats on, `#kill` with the number of an empty player place does nothing. Before, it reported success.
-- [BASE] On your own maps a building record of the kind the second game flags as a bridge is built as a bridge, and a building spell that names a unit the map does not have is left out, as in the original.
+- [BASE] On your own maps a building record of the kind the second game flags as a bridge is built and drawn as a bridge, and a building spell that names a unit the map does not have is left out, as in the original.
 - [ROM1] Flying units, their health bars and the shots to and from them are now drawn at ground level, as in the original. Before, they floated above their cell.
 - [BASE] The picture of a sack on the ground now counts equal things lying in it together once, as in the original. Before, a pile of potions could show a richer sack.
 - [ROM1] A member of your party who finds no free cell near the start of a mission now stands on the nearest free cell farther off. Before, he was left off the map for the whole mission.
@@ -78,6 +78,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A selected building's health bar no longer covers the bar of a unit on the same cell.
 - [BASE] The Drop Gold window keeps its caret and button from one mission or load to the next; Alt+S now takes a picture on the credits and in the list of films.
 - [ROM2] On the save and load pages, a button held since a press beside the list now chooses the row you move onto.
+- [BASE] An item of a mod may now weigh up to 1000000 and hold up to 1000000 of magic, and it keeps both, with its bearer's speed, after a save and a load. Before, the limit was 30000.
 
 ### For map makers and modders
 

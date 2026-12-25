@@ -1,14 +1,20 @@
 package sim
 
-import "fmt"
+import (
+	"fmt"
+
+	"againrom/pkg/intmath"
+	"againrom/pkg/rules"
+)
 
 // ActorLoad is the actor's live weight bookkeeping. Load and Capacity remain
-// Entity fields; Items remain World.carried. Present selects original signed
-// word arithmetic, not whether the current load happens to be nonzero.
+// Entity fields; Items remain World.carried. Present selects the original's
+// stored sums, not whether the current load happens to be nonzero. The sums
+// are whole: a record keeps OwnWeight in a word (DIV-7560).
 // An absent original container is distinct from a present empty container.
 type ActorLoad struct {
 	Present          bool
-	OwnWeight        int16
+	OwnWeight        int32
 	ContainerPresent bool
 	InsertIndex      uint32
 	Accumulator      int32
@@ -28,25 +34,15 @@ func (a ActorLoad) Validate() error {
 	return nil
 }
 
-// CurrentLoad refreshes the signed word without inferring that a saved current
-// value was already refreshed. ITEM-LOAD-005 and SAV-CITYSALE-513.
-//
-// SAV-793 (High for width/signedness/boundary) adds the integer facts this
-// already matches: the 64000 compare is signed (a Go int32 Accumulator
-// compared with >=, not cast unsigned first), the halved sum truncates into
-// OwnWeight's own int16 width before it is added, and the sum sign-extends
-// back out through int32(v) exactly as the original's own MOVSX does. A
-// caller must not widen this to a 32-bit accumulate: SAV-793 executed that
-// alternative and it predicts a different stored value at the boundary.
+// CurrentLoad refreshes the load without inferring that a saved current value
+// was already refreshed. ITEM-LOAD-005 and SAV-CITYSALE-513. The original
+// stores a word of the sum, and a heavier one turns negative there (SAV-793);
+// here it stays whole.
 func (a ActorLoad) CurrentLoad() int32 {
-	v := a.OwnWeight
 	if a.ContainerPresent {
-		if a.Accumulator >= 64000 {
-			return 32000
-		}
-		v += int16(a.Accumulator / 2)
+		return rules.CarriedLoad(a.OwnWeight, a.Accumulator)
 	}
-	return int32(v)
+	return a.OwnWeight
 }
 
 type loadMutation struct{ worn, carried int32 }
@@ -71,9 +67,6 @@ func (s ActorLoadSnapshot) Validate() error {
 	}
 	if !s.Inventory.Present {
 		return fmt.Errorf("sim: live actor load lacks bookkeeping")
-	}
-	if s.Load != int32(int16(s.Load)) {
-		return fmt.Errorf("sim: original actor load exceeds signed word")
 	}
 	if s.Movement.Present && (s.Movement.Load != s.Load || s.Movement.Capacity != s.Capacity || s.Movement.NativeSpeed != s.Speed) {
 		return fmt.Errorf("sim: current load movement disagrees with actor")
@@ -179,8 +172,8 @@ func (w *World) finishLoadMutation(i int, before loadMutation) bool {
 	oldLoad := e.Load
 	if e.ActorLoad.Present {
 		_, retained := e.RetainedHumanSpeed()
-		e.ActorLoad.OwnWeight += int16(w.wornWeight(i) - before.worn)
-		e.ActorLoad.Accumulator += w.containerWeight(i) - before.carried
+		e.ActorLoad.OwnWeight = intmath.Add32(e.ActorLoad.OwnWeight, w.wornWeight(i)-before.worn)
+		e.ActorLoad.Accumulator = intmath.Add32(e.ActorLoad.Accumulator, w.containerWeight(i)-before.carried)
 		e.Load = e.ActorLoad.CurrentLoad()
 		if e.ActorLoad.Source.Class != 0 {
 			e.ActorLoad.Source = e.SourceNow()

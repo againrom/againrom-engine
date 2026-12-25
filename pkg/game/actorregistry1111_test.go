@@ -389,7 +389,7 @@ func TestActorRegistry1111SourceOnlyHumanEquipmentNativeNextCommand(t *testing.T
 		t.Helper()
 		eq, _ := w.EquippedItems(id)
 		pack, _ := w.CarriedStacks(id)
-		wantCount, wantDefence, wantOwn := uint32(2), uint16(0), int16(0)
+		wantCount, wantDefence, wantOwn := uint32(2), uint16(0), int32(0)
 		if worn {
 			// Armor adds literal7 to saved defence0. Neither load crosses a
 			// capacity quotient, so this attach does not request a full derive.

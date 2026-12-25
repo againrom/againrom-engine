@@ -525,7 +525,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 		places, counts, _ := terrain.StructurePlacements(one, x.structures, nil, 0)
 		if len(places) > 0 {
 			c := places[0].Class
-			r.Label, r.Also, r.Preview = namedLabel(own, x.buildingText(o.Kind, c.Name)), c.Name, places[0].Frame
+			r.Label, r.Also, r.Preview = namedLabel(own, x.buildingText(o.LoadKind(), c.Name)), c.Name, places[0].Frame
 			r.Size = image.Pt(c.TileWidth, c.TileHeight)
 			if c.VariableSize {
 				r.Size = image.Pt(one.Structures[0].VariableWidth, one.Structures[0].VariableHeight)
@@ -538,8 +538,8 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 		}
 		var names []string
 		for _, label := range row.structureLabels {
-			entry := x.structureEntry(o.Kind)
-			entry.name = namedLabel(own, x.buildingText(o.Kind, entry.name))
+			entry := x.structureEntry(o.LoadKind())
+			entry.name = namedLabel(own, x.buildingText(o.LoadKind(), entry.name))
 			names = append(names, label.line(x, entry, o))
 		}
 		r.Name = strings.Join(names, "\n")

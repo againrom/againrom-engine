@@ -6,7 +6,7 @@ import "math"
 // counts it.
 func (w *World) stackUnitWeight(st ItemStack) int32 {
 	if st.WeightPresent {
-		return int32(st.Weight)
+		return st.Weight
 	}
 	return w.itemWeightOf(st.Code)
 }

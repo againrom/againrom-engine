@@ -61,7 +61,7 @@ type ItemInstance struct {
 	Price   int32
 	// Weight is the signed per-unit Item+0x4a value (ITEM-STACK-003).
 	// WeightPresent distinguishes explicit zero from native code-table fallback.
-	Weight          int16
+	Weight          int32
 	WeightPresent   bool
 	SourceEquipment SourceEquipment
 	NativeRecord    *NativeItemRecord

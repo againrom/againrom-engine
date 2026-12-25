@@ -312,9 +312,9 @@ func secondStructureRows(c *SecondMapCensus, m *alm.Map, t *mapload.Table) {
 	_, counts := mapload.Footprints(m, t)
 	c.NoStructureRowKeys = counts.Unresolved
 	for _, o := range m.Objects {
-		k := int(uint8(o.Kind))
+		k := int(uint8(o.LoadKind()))
 		if t == nil || t.Buildings == nil || k < 1 || k >= t.Buildings.Len() {
-			c.NoStructureRow = insertSorted(c.NoStructureRow, uint16(o.Kind))
+			c.NoStructureRow = insertSorted(c.NoStructureRow, uint16(o.LoadKind()))
 		}
 	}
 }

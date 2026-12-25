@@ -3,6 +3,8 @@ package sim
 import (
 	"encoding/binary"
 	"fmt"
+
+	"againrom/pkg/intmath"
 )
 
 const sourceActorLen = 209
@@ -38,7 +40,7 @@ func (w *World) encodeActorLoads(dst []byte, off int) int {
 			continue
 		}
 		binary.LittleEndian.PutUint32(dst[off:], uint32(e.ID))
-		binary.LittleEndian.PutUint16(dst[off+4:], uint16(a.OwnWeight))
+		binary.LittleEndian.PutUint16(dst[off+4:], intmath.Word(a.OwnWeight))
 		if a.ContainerPresent {
 			dst[off+6] = 1
 		}
@@ -79,7 +81,7 @@ func decodeActorLoads(data []byte, entities []Entity) error {
 				return fmt.Errorf("sim: noncanonical source actor boolean")
 			}
 		}
-		entities[i].ActorLoad = ActorLoad{Present: true, OwnWeight: int16(binary.LittleEndian.Uint16(data[off+4:])),
+		entities[i].ActorLoad = ActorLoad{Present: true, OwnWeight: int32(int16(binary.LittleEndian.Uint16(data[off+4:]))),
 			ContainerPresent: data[off+6] != 0, InsertIndex: binary.LittleEndian.Uint32(data[off+7:]), Accumulator: int32(binary.LittleEndian.Uint32(data[off+11:]))}
 		getSourceActor(data[off+15:off+actorLoadRecordLen], &entities[i].ActorLoad.Source)
 		if err := entities[i].CurrentActorLoad().Validate(); err != nil {

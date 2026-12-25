@@ -115,7 +115,7 @@ func TestAPlacedHumanHoldsHisMapValuesUntilHisFirstDerive(t *testing.T) {
 	})
 	t.Run("load", func(t *testing.T) {
 		w := build(t, 50)
-		take := func(weight int16) {
+		take := func(weight int32) {
 			before := w.beginLoadMutation(0)
 			w.carried[0] = append(w.carried[0], StackItem(ItemInstance{Code: 1, Weight: weight, WeightPresent: true}, 1))
 			w.finishLoadMutation(0, before)

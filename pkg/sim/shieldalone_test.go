@@ -18,7 +18,7 @@ func sourceShieldWorld(t *testing.T, worn ItemInstance) *World {
 	w.equipment[0][0] = worn
 	e := &w.entities[0]
 	e.ActorLoad.Source.EquipmentRuntimePresent = true
-	e.ActorLoad.OwnWeight, e.ActorLoad.Accumulator = int16(worn.Weight), 3
+	e.ActorLoad.OwnWeight, e.ActorLoad.Accumulator = worn.Weight, 3
 	e.Reach = 4
 	return w
 }

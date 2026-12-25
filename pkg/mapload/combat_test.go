@@ -447,7 +447,7 @@ func TestWearArmourKeepsAPlacedPersonsOwnNumbers(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name   string
-		weight int16
+		weight int32
 		effect bool
 		weapon bool
 		kept   bool

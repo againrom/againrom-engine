@@ -147,7 +147,7 @@ func BindMergeOperands(w *sim.World, t *Table) {
 	for _, iw := range w.ItemWeights() {
 		built := SourceConstructedItem(sim.PlainItem(iw.Code), t)
 		if built.SourceEquipment.Class != 0 {
-			rows = append(rows, sim.ItemWeight{Code: iw.Code, Weight: int32(built.Weight), Constructor: built.SourceEquipment})
+			rows = append(rows, sim.ItemWeight{Code: iw.Code, Weight: built.Weight, Constructor: built.SourceEquipment})
 		}
 	}
 	// The error is dropped for DeclareItemWeights' reason: each code is

@@ -662,12 +662,11 @@ func (c *SavedObjectContainer) weight(item ItemStack, count uint32, add bool) {
 		c.Coverage.Unknown |= SavedUnknownContainerLoad
 		return
 	}
-	delta := int32(uint32(int64(item.Weight) * int64(count)))
-	if add {
-		c.Accumulator += delta
-	} else {
-		c.Accumulator -= delta
+	units := int64(count)
+	if !add {
+		units = -units
 	}
+	c.Accumulator = packWeight(c.Accumulator, item.Weight, units)
 }
 
 func (r *SavedObjects) detach(row *SavedItemObject, from SavedItemLocation, count uint32, whole bool) error {

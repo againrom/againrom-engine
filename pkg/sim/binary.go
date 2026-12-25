@@ -3208,8 +3208,10 @@ func (w *World) unmarshalBinary(data []byte) error {
 	if err := decodeActorLoads(data[actorsStart:actorsEnd], ents); err != nil {
 		return err
 	}
-	if err := (&World{entities: ents}).decodeWideNumbers(wideNumbers, wideNumberOfActor); err != nil {
-		return err
+	for _, kind := range []byte{wideNumberOfActor, wideWeightOfActor} {
+		if err := (&World{entities: ents}).decodeWideNumbers(wideNumbers, kind); err != nil {
+			return err
+		}
 	}
 	if err := sourceBindingsFault(ents); err != nil {
 		return err
@@ -3368,6 +3370,11 @@ func (w *World) unmarshalBinary(data []byte) error {
 	}
 	if err := weighted.decodeInstanceWeights(data[weightStart:weightEnd]); err != nil {
 		return err
+	}
+	for _, kind := range []byte{wideWeightOfItem, wideWeightOfSavedItem} {
+		if err := weighted.decodeWideNumbers(wideNumbers, kind); err != nil {
+			return err
+		}
 	}
 
 	if err := savedGroupsFault(saved, ents, dead); err != nil {

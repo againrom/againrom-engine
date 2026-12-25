@@ -76,7 +76,7 @@ func TestReleaseOriginalUnitResidualFieldsRestoreOnLoad1138(t *testing.T) {
 
 	for id, w := range cases {
 		entity := poolEntity(t, f.live.world, id)
-		if entity.ActorLoad.OwnWeight != w.ownWeight || entity.Load != int32(w.load) {
+		if entity.ActorLoad.OwnWeight != int32(w.ownWeight) || entity.Load != int32(w.load) {
 			t.Errorf("map unit %d: LOAD live OwnWeight/Load = %d/%d, want %d/%d",
 				id, entity.ActorLoad.OwnWeight, entity.Load, w.ownWeight, w.load)
 		}

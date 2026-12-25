@@ -84,7 +84,7 @@ func TestMilestone2DyingOwnerActors(t *testing.T) {
 				e.Mana != int32(want.mana) || e.MaxMana != int32(want.maxMana) ||
 				uint8(e.Decay) != want.stage || e.Dwell != uint16(want.timer) ||
 				e.X != int32(want.cell&255) || e.Y != int32(want.cell>>8) ||
-				!e.ActorLoad.Present || e.ActorLoad.OwnWeight != want.weight || e.Load != int32(want.load) {
+				!e.ActorLoad.Present || e.ActorLoad.OwnWeight != int32(want.weight) || e.Load != int32(want.load) {
 				mismatches++
 				t.Errorf("dying source %#x: file=%+v; live HP=%d/%d mana=%d/%d stage=%d dwell=%d xy=%d,%d weight/load=%d/%d present=%v alive=%v", want.identity, want, e.HP, e.MaxHP, e.Mana, e.MaxMana, e.Decay, e.Dwell, e.X, e.Y, e.ActorLoad.OwnWeight, e.Load, e.ActorLoad.Present, e.Alive())
 			}

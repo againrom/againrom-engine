@@ -87,7 +87,7 @@ func checkCityEquipmentGraph(g *sav.CityEquipmentGraph, p mapload.PartyMember) e
 		if err != nil {
 			return err
 		}
-		item.Value.SourceEquipment.Definition = want[slot].SourceEquipment.Definition
+		item.Value = savedUnit(item.Value, want[slot])
 		if history := want[slot].NativeRecord; history != nil {
 			if nativeItemRecord(item) != *history {
 				return fmt.Errorf("city current worn slot %d lost native record", slot)
@@ -130,7 +130,7 @@ func checkCityItemGraph(g *sav.CityItemGraph, p mapload.PartyMember) error {
 		if err != nil {
 			return err
 		}
-		item.Value.SourceEquipment.Definition = stacks[i].SourceEquipment.Definition
+		item.Value = savedUnit(item.Value, stacks[i].Instance())
 		if history := stacks[i].NativeRecord; history != nil {
 			if nativeItemRecord(item) != *history {
 				return fmt.Errorf("city current pack item %d lost native record", i)

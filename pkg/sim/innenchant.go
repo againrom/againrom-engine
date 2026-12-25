@@ -3,6 +3,7 @@ package sim
 import (
 	"slices"
 
+	"againrom/pkg/intmath"
 	"againrom/pkg/shopstock"
 )
 
@@ -53,7 +54,7 @@ func (w *World) innEnchantCopy(hero int, reward int64, privilege byte) (ItemInst
 		fresh := data.Capacity(worn)
 		level := int64(fresh)
 		if own, held := worn.LoadedWord.Capacity(); held && w.build.InnEnchantOvershoot {
-			level = int64(int16(own))
+			level = int64(own)
 		}
 		for _, e := range worn.Effects {
 			if w.build.InnEnchantOvershoot {
@@ -63,7 +64,7 @@ func (w *World) innEnchantCopy(hero int, reward int64, privilege byte) (ItemInst
 			level -= row.Points(e.Operand)
 		}
 		if !w.build.InnEnchantOvershoot {
-			worn.LoadedWord = worn.LoadedWord.WithCapacity(uint16(level)).Settled(uint16(fresh))
+			worn.LoadedWord = worn.LoadedWord.WithCapacity(intmath.Clamp32(level)).Settled(fresh)
 			w.equipment[hero][slot-1].LoadedWord = worn.LoadedWord
 		}
 		row, ok := data.row(worn.Effects[0].Kind)
@@ -89,7 +90,7 @@ func (w *World) innEnchantCopy(hero int, reward int64, privilege byte) (ItemInst
 		piece.Effects = slices.Clone(piece.Effects)
 		piece.Effects[0].Operand = row.Raise(piece.Effects[0].Operand, uint32(a))
 		if !w.build.InnEnchantOvershoot {
-			piece.LoadedWord = piece.LoadedWord.WithCapacity(uint16(level - a*weight)).Settled(uint16(fresh))
+			piece.LoadedWord = piece.LoadedWord.WithCapacity(intmath.Clamp32(level - a*weight)).Settled(fresh)
 		}
 		if w.innEnchantMarks() {
 			w.equipment[hero][slot-1].innMarked = true

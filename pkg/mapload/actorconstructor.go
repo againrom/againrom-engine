@@ -207,19 +207,21 @@ func ConstructActorBasis(e sim.Entity, member PartyMember, placement *alm.Unit, 
 // ConstructActorLoad completes the same basis after the actual native stock
 // has been enriched. Own weight and container load are independent accumulators.
 func ConstructActorLoad(e sim.Entity, worn [sim.EquipSlots]sim.ItemInstance, pack []sim.ItemStack) sim.Entity {
-	var own, carried int32
+	var own int32
+	var carried int64
 	for _, item := range worn {
 		if item.Code != 0 {
-			own += int32(item.Weight)
+			own += item.Weight
 		}
 	}
 	for _, item := range pack {
-		carried += int32(item.Weight) * int32(item.Count)
+		carried += int64(item.Weight) * int64(item.Count)
 	}
-	e.ActorLoad.OwnWeight, e.ActorLoad.Accumulator = int16(own), carried
+	e.ActorLoad.OwnWeight, e.ActorLoad.Accumulator = own, intmath.Clamp32(carried)
 	e.Load = e.ActorLoad.CurrentLoad()
 	e.HumanMovement.Load = e.Load
-	e.ActorLoad.Source.Stats[5], e.ActorLoad.Source.Stats[6] = uint16(e.ActorLoad.OwnWeight), intmath.Word(e.Load)
+	e.ActorLoad.Source.SetNumber(sim.NumberOwnWeight, own)
+	e.ActorLoad.Source.SetNumber(sim.NumberLoad, e.Load)
 	// Preserve the already-computed current mover rate independently of +8c.
 	e.ActorLoad.Source.SetNumber(sim.NumberModHealthRegeneration, e.HealthRegeneration)
 	return e

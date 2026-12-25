@@ -1,6 +1,7 @@
 package game
 
 import (
+	"againrom/pkg/intmath"
 	"againrom/pkg/savedclass"
 	"encoding/binary"
 	"math"
@@ -43,7 +44,7 @@ func cityItemConstructionOf(c data.ItemCode, table *mapload.Table) (nativeCityIt
 		return nativeCityItemConstruction{}, originalCityUnsupportedf(
 			"native city item code %d has an unsupported F48 constructor product", code)
 	}
-	return nativeCityItemConstruction{Shape: uint8(c.C()), Material: uint8(data.BaseMaterial(c.A())), F48: mapload.NewItemCapacity(c, table)}, nil
+	return nativeCityItemConstruction{Shape: uint8(c.C()), Material: uint8(data.BaseMaterial(c.A())), F48: intmath.Word(mapload.NewItemCapacity(c, table))}, nil
 }
 
 // nativeCityItemObjects writes one record of count units of item through
@@ -69,7 +70,7 @@ func nativeCityItemObjects(base int, item sim.ItemInstance, count uint32, owner 
 	binary.LittleEndian.PutUint16(fields[2:4], uint16(v.Count))
 	fields[4], fields[5], fields[6], fields[11] = v.Kind, row.F45, row.F46, row.F47
 	binary.LittleEndian.PutUint16(fields[7:9], row.CapacityWord())
-	binary.LittleEndian.PutUint16(fields[9:11], uint16(v.Weight))
+	binary.LittleEndian.PutUint16(fields[9:11], intmath.Word(v.Weight))
 	var derived []byte
 	s := v.SourceEquipment
 	switch s.Class {
@@ -276,7 +277,11 @@ func nativeCityAttachItemsConstruct(objects []sav.CityObjectData, unit *sav.City
 				return nil, err
 			}
 			unit.Container = append(unit.Container, ref)
-			totalWeight += int32(int16(binary.LittleEndian.Uint16(objects[ref-1].Item.Fields[9:11]))) * int32(count)
+			weight := int32(int16(binary.LittleEndian.Uint16(objects[ref-1].Item.Fields[9:11])))
+			if outsideWord(int64(item.Weight)) {
+				weight = item.Weight
+			}
+			totalWeight = intmath.Clamp32(int64(totalWeight) + int64(weight)*int64(count))
 		}
 	}
 	unit.ContainerTails = [2]uint32{member.PackAt().Field(nativeCityEmptyContainerIndex), uint32(totalWeight)}

@@ -267,6 +267,10 @@ func (e Entity) Values() ActorValues {
 		}
 	}
 	v.Widths = append(v.Widths, SourceResidues(e.SourceNow())...)
+	if own := e.ActorLoad.OwnWeight; e.ActorLoad.Source.Class == 0 && int32(int16(own)) != own {
+		held := int32(int16(intmath.Word(own)))
+		v.Widths = append(v.Widths, ActorNumericResidue{sourceResidueField + uint8(NumberOwnWeight), uint32(held), int64(own) - int64(held)})
+	}
 	return v
 }
 
@@ -362,6 +366,9 @@ func (e *Entity) restoreValues(v ActorValues) error {
 		if source := x.Field >= sourceResidueField; seen[x.Field] || source && number >= SourceNumbers || !source && int(x.Field) >= len(fields) {
 			return fmt.Errorf("sim: invalid current numeric residue")
 		} else if seen[x.Field] = true; source {
+			if a := &e.ActorLoad; number == NumberOwnWeight && a.Present && a.OwnWeight == int32(x.Wire) {
+				a.OwnWeight = intmath.Clamp32(int64(a.OwnWeight) + x.Lift)
+			}
 			if e.ActorLoad.Source.Class != 0 {
 				if err := e.ActorLoad.Source.RestoreNumber(x); err != nil {
 					return err

@@ -1,6 +1,7 @@
 package game
 
 import (
+	"againrom/pkg/intmath"
 	"againrom/pkg/savedclass"
 	"cmp"
 	"encoding/binary"
@@ -590,7 +591,7 @@ func projectCurrentUnboundSackRoots(b *generatedDocumentBuilder, state *Snapshot
 				return nil, err
 			}
 			refs = append(refs, index)
-			weight += int32(value.Weight)
+			weight = intmath.Add32(weight, value.Weight)
 			resolved = append(resolved, value)
 		}
 		mustSetRefs(&record, "Contents", refs)
@@ -649,8 +650,7 @@ func currentUnboundSackMatchesSource(doc *sav.DocumentData, index uint16, sack s
 			return false
 		}
 		for range row.Value.Count {
-			value := row.Value.Clone()
-			value.SourceEquipment.Definition = current[unit].SourceEquipment.Definition
+			value := savedUnit(row.Value.Clone(), current[unit])
 			if !sim.SameUnit(value, sim.StackItem(current[unit], row.Value.Count), sim.UnitStack) {
 				return false
 			}
@@ -880,7 +880,7 @@ func currentItemRecordValue(item sim.ItemInstance, held bool, weights map[uint16
 	if !item.WeightPresent {
 		item.WeightPresent, item.Weight = true, constructor.Weight
 		if weight, present := weights[item.Code]; present && item.Own == 0 {
-			item.Weight = int16(weight.Weight)
+			item.Weight = weight.Weight
 		}
 	}
 	return item

@@ -58,7 +58,7 @@ func TestPiecesKeepTheirOwnCapacity(t *testing.T) {
 		name  string
 		magic enchantMagic
 		draws []int
-		want  uint16
+		want  int32
 		held  bool
 	}{
 		{"the chain's end", enchantMagic{2: ordinary}, []int{0, 2, 50, 25}, 94, true},
@@ -87,7 +87,7 @@ func TestPiecesKeepTheirOwnCapacity(t *testing.T) {
 		t.Fatalf("no piece of the filled shelf holds its capacity: %+v", filled)
 	}
 	filled = filled[at : at+1]
-	left := uint16(60 - filled[0].Effects[0].Operand)
+	left := int32(60 - filled[0].Effects[0].Operand)
 	s.shelves = [shopShelfCount][]ShopItem{filled}
 	for _, step := range []string{"filled", "a purchase undone", "a sale"} {
 		s.category = slices.IndexFunc(s.shelves[:], func(shelf []ShopItem) bool { return len(shelf) != 0 })

@@ -2,6 +2,7 @@ package mapload
 
 import (
 	"encoding/binary"
+	"math"
 
 	"againrom/pkg/data"
 	"againrom/pkg/intmath"
@@ -21,15 +22,19 @@ func BindSourceItemDefinition(item sim.ItemInstance, t *Table) sim.ItemInstance 
 	return LiftItemNumbers(SettleCapacity(item, t), t)
 }
 
-// LiftItemNumbers gives an item read from a record its whole numbers: the
-// record of a number past its field holds the field's end, and the item's row
-// holds the number.
+// LiftItemNumbers gives an item read from a record its whole numbers and
+// weight: the record of a number past its field holds the field's end, and the
+// item's row holds the number.
 func LiftItemNumbers(item sim.ItemInstance, t *Table) sim.ItemInstance {
-	s := &item.SourceEquipment
-	if s.Class != 0 && s.Class <= sim.SourceShield && s.Wide == ([sim.ItemNumbers]int32{}) {
-		row := SourceConstructedItem(sim.ItemInstance{Code: item.Code, Own: item.Own}, t).SourceEquipment
+	s, end := &item.SourceEquipment, item.WeightPresent && item.Weight == math.MaxInt16
+	if class := s.Class != 0 && s.Class <= sim.SourceShield && s.Wide == ([sim.ItemNumbers]int32{}); class || end {
+		made := SourceConstructedItem(sim.ItemInstance{Code: item.Code, Own: item.Own}, t)
+		row := made.SourceEquipment
+		if end && row.Class != 0 {
+			item.Weight = max(item.Weight, made.Weight)
+		}
 		for n, v := range row.Wide {
-			if n := sim.ItemNumber(n); v != 0 && row.Class == s.Class {
+			if n := sim.ItemNumber(n); v != 0 && class && row.Class == s.Class {
 				if whole := *s; whole.Number(n) == row.Held(n) {
 					s.SetNumber(n, v)
 				}
@@ -101,12 +106,12 @@ func humanNumbers(h *data.HumanState) [sim.SourceNumbers]*int32 {
 		&h.Attack.ToHit, &h.Attack.DamageBase, &h.Attack.DamageSpread, &h.Defence.Defence, &h.Defence.Absorption,
 		&m.StatCap[0], &m.StatCap[1], &m.StatCap[2], &m.StatCap[3],
 		&m.Capacity, &m.HealthMax, &m.HealthRegeneration, &m.ManaMax, &m.ManaRegeneration,
-		&m.Attack.ToHit, &m.Attack.DamageBase, &m.Attack.DamageSpread, &m.Defence.Defence, &m.Defence.Absorption}
+		&m.Attack.ToHit, &m.Attack.DamageBase, &m.Attack.DamageSpread, &m.Defence.Defence, &m.Defence.Absorption, &h.Weight, &h.Load}
 }
 
 func SourceHumanState(s sim.SourceActor, accumulator int32) data.HumanState {
 	v, b := s.Stats, s.Modifier
-	h := data.HumanState{Speed: v[4], Weight: v[5], Load: v[6], HealthPeriod: v[10], ManaPeriod: v[13],
+	h := data.HumanState{Speed: v[4], HealthPeriod: v[10], ManaPeriod: v[13],
 		Attack: data.ReadHumanAttack(s.Attack[:]), Base: data.ReadHumanAttack(s.Base[:]), Defence: data.ReadHumanDefence(s.Defence[:]), SkillXP: s.SkillXP, Experience: s.Experience, Sight: s.Sight, TypeID: s.TypeID, MoverSpeed: s.MoverSpeed, Fighter: s.Fighter, HasSpellbook: s.HasSpellbook, HasOwner: s.HasOwner, ManaReservePercent: s.ManaReservePercent, InventoryWeight: accumulator,
 		Modifier: data.HumanModifier{Speed: binary.LittleEndian.Uint16(b[4:]), Sight: binary.LittleEndian.Uint16(b[16:]), Attack: data.ReadHumanAttack(b[18:42]), Defence: data.ReadHumanDefence(b[42:64])}}
 	for n, p := range humanNumbers(&h) {
@@ -116,7 +121,7 @@ func SourceHumanState(s sim.SourceActor, accumulator int32) data.HumanState {
 }
 
 func HumanSourceActor(h data.HumanState, class uint8) sim.SourceActor {
-	s := sim.SourceActor{Class: class, Stats: [14]uint16{4: h.Speed, 5: h.Weight, 6: h.Load, 10: h.HealthPeriod, 13: h.ManaPeriod},
+	s := sim.SourceActor{Class: class, Stats: [14]uint16{4: h.Speed, 10: h.HealthPeriod, 13: h.ManaPeriod},
 		Attack: h.Attack.Bytes(), Base: h.Base.Bytes(), Defence: h.Defence.Bytes(), SkillXP: h.SkillXP, Experience: h.Experience, Sight: h.Sight, TypeID: h.TypeID, MoverSpeed: h.MoverSpeed, Fighter: h.Fighter, HasSpellbook: h.HasSpellbook, HasOwner: h.HasOwner, ManaReservePercent: h.ManaReservePercent}
 	b, m := &s.Modifier, h.Modifier
 	binary.LittleEndian.PutUint16(b[4:], m.Speed)

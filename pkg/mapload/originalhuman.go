@@ -79,7 +79,7 @@ func originalHumanSpawn(p PartyMember, t *Table) (data.Derived, int32, int32, bo
 	if p.Carry != nil && p.Carry.LiveLoad != nil && p.Carry.LiveLoad.Inventory.Source.Class == 2 {
 		s := p.Carry.LiveLoad
 		h := SourceHumanState(s.Inventory.Source, s.Inventory.Accumulator)
-		h.Weight, h.Load, h.Capacity, h.Speed = uint16(s.Inventory.OwnWeight), uint16(s.Load), s.Capacity, uint16(s.Movement.RawSpeed)
+		h.Weight, h.Load, h.Capacity, h.Speed = s.Inventory.OwnWeight, s.Load, s.Capacity, uint16(s.Movement.RawSpeed)
 		d := h.Derived(MemberWeapon(p, t), int32(h.MoverSpeed))
 		currentHumanWeaponSpell(&d, p, t)
 		if v := s.Inventory.Source; v.EquipmentRuntimePresent {
@@ -111,7 +111,7 @@ func initializeOriginalHumanMovement(w *sim.World, party []PartyMember, st Start
 			break
 		}
 		if h, ok := p.OriginalHumanState(); ok {
-			w.SetHumanMovement(st.IDs[i], int16(h.Speed), int32(int16(h.Load)))
+			w.SetHumanMovement(st.IDs[i], int16(h.Speed), h.Load)
 		}
 		if p.Carry != nil && p.Carry.LiveLoad != nil {
 			if err := w.RestoreActorLoad(st.IDs[i], *p.Carry.LiveLoad); err != nil {

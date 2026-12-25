@@ -32,7 +32,7 @@ type Item struct {
 	Effects         []sim.ItemEffect
 	Price           int32
 	Count           int32
-	Weight          int16
+	Weight          int32
 	WeightPresent   bool
 	SourceEquipment sim.SourceEquipment
 	LoadedWord      itemvalue.Bytes `json:"-"`

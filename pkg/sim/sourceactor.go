@@ -28,7 +28,7 @@ type SourceActor struct {
 	ManaReservePercent               uint32
 	Reach, AttackCharge, AttackRelax uint8
 	EquipmentRuntimePresent          bool
-	Wide                             [SourceNumbers]int32
+	Wide                             SourceWide
 }
 
 // SourceDerive is pure arithmetic over this value and the signed container
@@ -59,7 +59,7 @@ func (e Entity) SourceNow() SourceActor {
 	if s.Class == 0 {
 		return s
 	}
-	s.Stats[4], s.Stats[5], s.Stats[6] = uint16(e.HumanMovement.RawSpeed), uint16(e.ActorLoad.OwnWeight), intmath.Word(e.Load)
+	s.Stats[4] = uint16(e.HumanMovement.RawSpeed)
 	if !e.HumanMovement.Present {
 		s.Stats[4] = intmath.Word(e.Speed)
 	}
@@ -69,7 +69,7 @@ func (e Entity) SourceNow() SourceActor {
 		n SourceNumber
 		v int32
 	}{{NumberCapacity, e.Capacity}, {NumberHealth, e.HP}, {NumberHealthMax, e.MaxHP}, {NumberMana, e.Mana}, {NumberManaMax, e.MaxMana},
-		{NumberDefence, e.Defence}, {NumberAbsorption, e.Absorption}} {
+		{NumberDefence, e.Defence}, {NumberAbsorption, e.Absorption}, {NumberOwnWeight, e.ActorLoad.OwnWeight}, {NumberLoad, e.Load}} {
 		s.SetNumber(v.n, v.v)
 	}
 	if s.EquipmentRuntimePresent {
@@ -370,7 +370,7 @@ func (w *World) publishSource(i int, s SourceActor) {
 	if s.EquipmentRuntimePresent {
 		e.Reach, e.AttackCharge, e.AttackRelax = s.Reach, int32(s.AttackCharge), int32(s.AttackRelax)
 	}
-	e.Load, e.Capacity, e.Speed, e.SpeedModifier = int32(int16(s.Stats[6])), s.Number(NumberCapacity), int32(int16(s.Stats[4])), 0
+	e.Load, e.Capacity, e.Speed, e.SpeedModifier = s.Number(NumberLoad), s.Number(NumberCapacity), int32(int16(s.Stats[4])), 0
 	e.HumanMovement = HumanMovement{Present: true, RawSpeed: int16(s.Stats[4]), NativeSpeed: e.Speed, Load: e.Load, Capacity: e.Capacity}
 	e.HP, e.MaxHP, e.Mana, e.MaxMana = s.Number(NumberHealth), s.Number(NumberHealthMax), s.Number(NumberMana), s.Number(NumberManaMax)
 	e.HealthRegenPeriod, e.ManaRegenPeriod = int32(int16(s.Stats[10])), int32(int16(s.Stats[13]))

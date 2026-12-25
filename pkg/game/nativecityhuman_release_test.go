@@ -113,7 +113,7 @@ func checkNativeCityKnownFields(t *testing.T, f *FrontEnd, p *sav.CityProvenance
 			}
 		}
 		wantLoad := worn + int16(int32(unit.ContainerTails[1])/2)
-		if h.Weight != uint16(worn) || h.Load != uint16(wantLoad) || h.ManaFloor != h.ManaMax*95/100 || h.Sight == 0 || h.MoverSpeed != byte(h.Speed) {
+		if h.Weight != int32(worn) || h.Load != int32(wantLoad) || h.ManaFloor != h.ManaMax*95/100 || h.Sight == 0 || h.MoverSpeed != byte(h.Speed) {
 			t.Fatal("weight/load/floor/sight/mover", character.Name, h)
 		}
 		// Equal-load sale is a no-op; the current stored basis must remain

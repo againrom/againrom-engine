@@ -70,7 +70,7 @@ func humanSpeedRecords(t *testing.T, raw []byte) (law, word []int16, mover []byt
 
 func humanSpeedEntity(e sim.Entity) (law, mover int16) {
 	s := e.SourceNow()
-	law = humanSpeedLaw(s.Stats[0], s.Stats[1], s.Modifier[:], s.TypeID, e.ActorLoad.OwnWeight, e.ActorLoad.Accumulator)
+	law = humanSpeedLaw(s.Stats[0], s.Stats[1], s.Modifier[:], s.TypeID, int16(e.ActorLoad.OwnWeight), e.ActorLoad.Accumulator)
 	mover, _ = e.RetainedHumanSpeed()
 	return law, mover
 }

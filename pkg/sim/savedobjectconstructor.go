@@ -1,6 +1,10 @@
 package sim
 
-import "fmt"
+import (
+	"fmt"
+
+	"againrom/pkg/intmath"
+)
 
 // ConstructSavedItem constructs a new graph from explicit current operands.
 // The caller owns transactional ID/key allocation and the final insertion.
@@ -63,7 +67,7 @@ func ConstructSavedItem(value ItemStack, mint func() (SavedObjectID, SavedObject
 // else its record's.
 func (v SavedItemObject) CapacityWord() uint16 {
 	if own, held := v.Value.LoadedWord.Capacity(); held {
-		return own
+		return intmath.Word(own)
 	}
 	return v.F48
 }
@@ -79,11 +83,7 @@ func (w *World) constructSavedAcquisition(item ItemStack) (ItemStack, bool) {
 		return item, false
 	}
 	if !value.WeightPresent {
-		weight := w.itemWeightOf(value.Code)
-		if weight < -32768 || weight > 32767 {
-			return item, false
-		}
-		value.WeightPresent, value.Weight = true, int16(weight)
+		value.WeightPresent, value.Weight = true, w.itemWeightOf(value.Code)
 	}
 	n := w.savedObjects.Clone()
 	used := make(map[uint32]bool)
@@ -123,7 +123,7 @@ func (w *World) constructSavedAcquisition(item ItemStack) (ItemStack, bool) {
 		return item, false
 	}
 	if fresh := w.innMap.Enchant.Capacity; fresh != nil && value.NativeRecord == nil && value.SourceEquipment.Class != 0 {
-		row.F48 = uint16(fresh(value))
+		row.F48 = intmath.Word(fresh(value))
 		row.F48 = row.CapacityWord()
 	}
 	n.Items = append(n.Items, row)

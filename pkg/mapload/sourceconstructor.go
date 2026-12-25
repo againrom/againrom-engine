@@ -47,7 +47,7 @@ func SourceConstructedItem(item sim.ItemInstance, t *Table) sim.ItemInstance {
 	default:
 		return item
 	}
-	item.SourceEquipment, item.WeightPresent, item.Weight = s, true, int16(weight)
+	item.SourceEquipment, item.WeightPresent, item.Weight = s, true, weight
 	item.Kind = 1
 	if s.Class == sim.SourceWeapon {
 		item.Kind = 2
@@ -73,7 +73,7 @@ func sourceWeaponItem(item sim.ItemInstance, weapon data.Weapon, t *Table) sim.I
 		}
 		item.SourceEquipment.Definition = definition
 	}
-	item.WeightPresent, item.Weight, item.Kind = true, int16(weapon.Weight), 2
+	item.WeightPresent, item.Weight, item.Kind = true, weapon.Weight, 2
 	return item
 }
 
@@ -81,7 +81,7 @@ func sourceDefenceItem(item sim.ItemInstance, class, slot uint8, defence, absorp
 	s := sim.SourceEquipment{Class: class, DefinitionRow: uint8(data.ItemCode(item.Code).D()), OwnKind: slot}
 	s.SetNumber(sim.ItemDefence, defence)
 	s.SetNumber(sim.ItemAbsorption, absorption)
-	item.SourceEquipment, item.WeightPresent, item.Weight, item.Kind = s, true, int16(weight), 1
+	item.SourceEquipment, item.WeightPresent, item.Weight, item.Kind = s, true, weight, 1
 	return item
 }
 

@@ -96,7 +96,7 @@ func TestUnitResidualCorpusAudit1138(t *testing.T) {
 				own, load, sight := unitResidualWantForAudit(a.Character)
 				// An entity without a load record holds no own weight word;
 				// its SAVE derives one, and is checked below.
-				ownHeld := !e.ActorLoad.Present || e.ActorLoad.OwnWeight == own
+				ownHeld := !e.ActorLoad.Present || e.ActorLoad.OwnWeight == int32(own)
 				if !e.ActorLoad.Present {
 					unbound = append(unbound, a)
 				}

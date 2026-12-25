@@ -22,7 +22,7 @@ func originalActorLoad(source sav.ActorLoadState, nativeSpeed int32) *sim.ActorL
 		return nil
 	}
 	return &sim.ActorLoadSnapshot{
-		Inventory: sim.ActorLoad{Present: true, OwnWeight: source.OwnWeight,
+		Inventory: sim.ActorLoad{Present: true, OwnWeight: int32(source.OwnWeight),
 			ContainerPresent: source.ContainerPresent, InsertIndex: source.InsertIndex, Accumulator: source.Accumulator},
 		Load: int32(source.Load), Capacity: int32(source.Capacity), Speed: nativeSpeed,
 		Movement:         sim.HumanMovement{Present: true, RawSpeed: source.Speed, NativeSpeed: nativeSpeed, Load: int32(source.Load), Capacity: int32(source.Capacity)},
@@ -260,12 +260,12 @@ func restoreUnitLoad(load *sim.ActorLoadSnapshot, basis *sim.SourceActor) {
 	if load.Capacity == 0 {
 		load.Capacity = data.UnitCapacity()
 		if carried := load.Inventory.CurrentLoad(); load.Inventory.OwnWeight == 0 && load.Load > carried {
-			load.Inventory.OwnWeight = int16(load.Load - carried)
+			load.Inventory.OwnWeight = load.Load - carried
 		}
 	}
 	if load.Movement.Present {
 		load.Movement.Capacity = load.Capacity
 	}
-	basis.Stats[sav.StatOwnWeight] = uint16(load.Inventory.OwnWeight)
+	basis.SetNumber(sim.NumberOwnWeight, load.Inventory.OwnWeight)
 	basis.SetNumber(sim.NumberCapacity, load.Capacity)
 }

@@ -50,9 +50,9 @@ func packOnLoad(load *sim.ActorLoadSnapshot, packed []packedWorn) {
 	before := load.Inventory.CurrentLoad()
 	load.Inventory.ContainerPresent = true
 	own := int64(load.Inventory.OwnWeight)
-	load.Inventory.OwnWeight = int16(max(own-worn, min(own, 0)))
+	load.Inventory.OwnWeight = int32(max(own-worn, min(own, 0)))
 	load.Inventory.Accumulator = int32(min(int64(load.Inventory.Accumulator)+carried, math.MaxInt32))
-	load.Load = min(max(load.Load+load.Inventory.CurrentLoad()-before, math.MinInt16), math.MaxInt16)
+	load.Load += load.Inventory.CurrentLoad() - before
 	if load.Movement.Present {
 		load.Movement.Load = load.Load
 	}

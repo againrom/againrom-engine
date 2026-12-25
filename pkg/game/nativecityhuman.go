@@ -92,7 +92,7 @@ func (s cityHumanSource) state(member mapload.PartyMember, table *mapload.Table,
 	case s.load != nil:
 		load, source := s.load, s.load.Inventory.Source
 		h := mapload.SourceHumanState(source, load.Inventory.Accumulator)
-		h.Speed, h.Weight, h.Load, h.Capacity = uint16(load.Speed), uint16(load.Inventory.OwnWeight), uint16(load.Load), load.Capacity
+		h.Speed, h.Weight, h.Load, h.Capacity = uint16(load.Speed), load.Inventory.OwnWeight, load.Load, load.Capacity
 		if load.Movement.Present {
 			h.Speed = uint16(load.Movement.RawSpeed)
 		}
@@ -121,7 +121,7 @@ func (s cityHumanSource) state(member mapload.PartyMember, table *mapload.Table,
 		h.HealthPeriod, h.ManaPeriod = uint16(e.HealthRegenPeriod), uint16(e.ManaRegenPeriod)
 		h.Attack.SecondBase, h.Attack.SecondSpread = e.SecondBase, e.SecondSpread
 		if current := currentCityLoad(member); current != nil {
-			h.Weight, h.InventoryWeight, h.Load, h.Capacity = uint16(current.Inventory.OwnWeight), current.Inventory.Accumulator, uint16(int16(current.Load)), current.Capacity
+			h.Weight, h.InventoryWeight, h.Load, h.Capacity = current.Inventory.OwnWeight, current.Inventory.Accumulator, current.Load, current.Capacity
 			if current.Movement.Present {
 				h.Speed = uint16(current.Movement.RawSpeed)
 			}
@@ -165,7 +165,7 @@ func (s cityHumanSource) state(member mapload.PartyMember, table *mapload.Table,
 	}
 	if member.Carry != nil && member.Carry.LiveLoad != nil {
 		load := member.Carry.LiveLoad
-		h.Weight, h.Load, h.Capacity = uint16(load.Inventory.OwnWeight), uint16(load.Load), load.Capacity
+		h.Weight, h.Load, h.Capacity = load.Inventory.OwnWeight, load.Load, load.Capacity
 		h.Speed = uint16(load.Speed)
 		if load.Movement.Present {
 			h.Speed = uint16(load.Movement.RawSpeed)
@@ -234,7 +234,7 @@ func nativeCityHumanFromDerived(member mapload.PartyMember, table *mapload.Table
 	}
 	for _, item := range mapload.MemberItemEquipment(member, table) {
 		if item.Code != 0 {
-			h.Weight += uint16(mapload.SourceConstructedItem(item, table).Weight)
+			h.Weight += mapload.SourceConstructedItem(item, table).Weight
 		}
 	}
 	loadout := mapload.PartyLoadout(member, table)

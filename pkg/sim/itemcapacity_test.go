@@ -15,7 +15,7 @@ func TestInnEnchantCountsWithThePiecesOwnCapacity(t *testing.T) {
 		Row:      func(uint8) (int32, int32, bool) { return 2, 100, true },
 	}
 	plain := ItemInstance{Code: 0x1001, Kind: 2, Effects: []ItemEffect{{Kind: 0x14, Operand: 10}}}
-	own := func(word uint16) ItemInstance {
+	own := func(word int32) ItemInstance {
 		piece := plain.Clone()
 		piece.LoadedWord = piece.LoadedWord.WithCapacity(word)
 		return piece
@@ -26,13 +26,13 @@ func TestInnEnchantCountsWithThePiecesOwnCapacity(t *testing.T) {
 		english bool
 		raised  bool
 		value   uint32
-		word    uint16
+		word    int32
 		held    bool
 	}{
 		{"English, a new item's", plain, true, true, 15, 0, false},
 		{"English, own 6", own(6), true, true, 13, 6, true},
 		{"English, own 1", own(1), true, false, 0, 0, false},
-		{"English, own -10", own(0xfff6), true, false, 0, 0, false},
+		{"English, own -10", own(-10), true, false, 0, 0, false},
 		{"Russian, own 6", own(6), false, true, 15, 970, true},
 	} {
 		w.build.InnEnchantOvershoot = c.english

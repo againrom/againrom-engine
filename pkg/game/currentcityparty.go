@@ -268,6 +268,17 @@ func currentOrdinaryPartyState(doc *sav.DocumentData, actor uint16, p currentPar
 				*pool = basis.Number(n)
 			}
 		}
+		if load := state.Load; load != nil {
+			if basis.Wide[sim.NumberOwnWeight] != 0 {
+				load.Inventory.OwnWeight = basis.Number(sim.NumberOwnWeight)
+			}
+			if basis.Wide[sim.NumberLoad] != 0 {
+				load.Load = basis.Number(sim.NumberLoad)
+				if load.Movement.Present {
+					load.Movement.Load = load.Load
+				}
+			}
+		}
 	}
 	if actor == 0 || int(actor) > len(doc.Objects) {
 		return nil, fmt.Errorf("current city member lost ordinary actor")

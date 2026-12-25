@@ -2,6 +2,7 @@ package sim
 
 import (
 	"encoding/binary"
+	"encoding/json"
 	"fmt"
 
 	"againrom/pkg/intmath"
@@ -41,8 +42,23 @@ const (
 	NumberModDamageSpread
 	NumberModDefence
 	NumberModAbsorption
+	NumberOwnWeight
+	NumberLoad
 	SourceNumbers
 )
+
+// SourceWide is the whole values of the numbers past their fields, zero where
+// the field holds the number.
+type SourceWide [SourceNumbers]int32
+
+// MarshalJSON writes the two weights only where one is wide, so the document
+// of an actor whose weights their words hold keeps its bytes.
+func (w SourceWide) MarshalJSON() ([]byte, error) {
+	if w[NumberOwnWeight] == 0 && w[NumberLoad] == 0 {
+		return json.Marshal(w[:NumberOwnWeight])
+	}
+	return json.Marshal(w[:])
+}
 
 // ItemNumber is SourceNumber for the source equipment block of an item.
 type ItemNumber uint8
@@ -133,6 +149,8 @@ func (f numberField) set(v int32) int32 {
 
 func (s *SourceActor) field(n SourceNumber) numberField {
 	switch {
+	case n >= NumberOwnWeight:
+		return numberField{word: &s.Stats[5+n-NumberOwnWeight]}
 	case n <= NumberSpirit:
 		return numberField{word: &s.Stats[n]}
 	case n == NumberManaFloor:
@@ -189,12 +207,16 @@ func (s *SourceEquipment) SetNumber(n ItemNumber, v int32) { s.Wide[n] = s.field
 
 // The wide section: one row for each wide value, in order. A World without one
 // writes nothing, so its bytes and digest stay. A row is a kind, an entity id,
-// item ordinal or registry index, the number and its value.
+// item ordinal or registry index, the number and its value. The last three
+// kinds are weights, whose number is 0.
 const (
 	wideNumberRowLen      = 10
 	wideNumberOfActor     = 0
 	wideNumberOfItem      = 1
 	wideNumberOfSavedItem = 2
+	wideWeightOfActor     = 3
+	wideWeightOfItem      = 4
+	wideWeightOfSavedItem = 5
 	wideNumberFlag        = 1 << 30
 	actorLoadSpanMask     = 1<<30 - 1
 	sourceEquipmentPrefix = 1 << 31
@@ -208,12 +230,34 @@ func (w *World) eachWideNumber(visit func(kind byte, key uint32, n uint8, v int3
 	w.eachSourceEquipment(func(o uint32, _ uint16, s *SourceEquipment) {
 		s.eachWide(func(n ItemNumber, _, v int32) { visit(wideNumberOfItem, o, uint8(n), v) })
 	})
-	if w.savedObjects == nil {
-		return
+	if w.savedObjects != nil {
+		for i := range w.savedObjects.Items {
+			s := &w.savedObjects.Items[i].Value.SourceEquipment
+			s.eachWide(func(n ItemNumber, _, v int32) { visit(wideNumberOfSavedItem, uint32(i), uint8(n), v) })
+		}
 	}
-	for i := range w.savedObjects.Items {
-		s := &w.savedObjects.Items[i].Value.SourceEquipment
-		s.eachWide(func(n ItemNumber, _, v int32) { visit(wideNumberOfSavedItem, uint32(i), uint8(n), v) })
+	for kind := byte(wideWeightOfActor); kind <= wideWeightOfSavedItem; kind++ {
+		w.eachWeight(kind, func(key uint32, v *int32) {
+			if int32(int16(*v)) != *v {
+				visit(kind, key, 0, *v)
+			}
+		})
+	}
+}
+
+// eachWeight visits the weights of one kind of the wide section.
+func (w *World) eachWeight(kind byte, visit func(key uint32, v *int32)) {
+	switch {
+	case kind == wideWeightOfActor:
+		for i := range w.entities {
+			visit(uint32(w.entities[i].ID), &w.entities[i].ActorLoad.OwnWeight)
+		}
+	case kind == wideWeightOfItem:
+		w.eachOwnedItem(func(o uint32, _ itemPlace, i *ItemInstance) { visit(o, &i.Weight) })
+	case kind == wideWeightOfSavedItem && w.savedObjects != nil:
+		for i := range w.savedObjects.Items {
+			visit(uint32(i), &w.savedObjects.Items[i].Value.Weight)
+		}
 	}
 }
 
@@ -268,7 +312,10 @@ func (w *World) decodeWideNumbers(rows []byte, kind byte) error {
 	if len(rows)%wideNumberRowLen != 0 {
 		return fmt.Errorf("sim: invalid wide number span")
 	}
-	items := map[uint32]*SourceEquipment{}
+	items, weights := map[uint32]*SourceEquipment{}, map[uint32]*int32{}
+	if len(rows) != 0 {
+		w.eachWeight(kind, func(key uint32, v *int32) { weights[key] = v })
+	}
 	switch {
 	case kind == wideNumberOfItem:
 		w.eachSourceEquipment(func(o uint32, _ uint16, s *SourceEquipment) { items[o] = s })
@@ -279,14 +326,18 @@ func (w *World) decodeWideNumbers(rows []byte, kind byte) error {
 	}
 	for ; len(rows) != 0; rows = rows[wideNumberRowLen:] {
 		key, n, v := binary.LittleEndian.Uint32(rows[1:]), rows[5], int32(binary.LittleEndian.Uint32(rows[6:]))
-		if rows[0] > wideNumberOfSavedItem {
+		if rows[0] > wideWeightOfSavedItem {
 			return fmt.Errorf("sim: invalid wide number kind")
 		}
 		if rows[0] != kind {
 			continue
 		}
 		ok := false
-		if kind != wideNumberOfActor {
+		if kind >= wideWeightOfActor {
+			if held := weights[key]; held != nil && n == 0 && *held != v && int32(int16(intmath.Word(v))) == *held {
+				*held, ok = v, true
+			}
+		} else if kind != wideNumberOfActor {
 			if s := items[key]; s != nil && n < uint8(ItemNumbers) {
 				ok = widenField(s.field(ItemNumber(n)), &s.Wide[n], v)
 			}

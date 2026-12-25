@@ -208,7 +208,8 @@ func (w *World) sourceTopologyPutCarried(i int, item ItemInstance, trace *source
 			if node == g.pack[at] {
 				w.carried[i][alias].Count += quantity
 				if alias != at {
-					w.entities[i].ActorLoad.Accumulator += int32(held.Weight) * int32(quantity)
+					a := &w.entities[i].ActorLoad
+					a.Accumulator = packWeight(a.Accumulator, held.Weight, int64(quantity))
 				}
 			}
 		}

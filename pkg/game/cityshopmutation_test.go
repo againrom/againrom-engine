@@ -490,7 +490,7 @@ func TestCityShopMergedSaleRefreshesEveryExplicitSourceOwner(t *testing.T) {
 	for i := range f.Carried {
 		want := currentCitySaleHuman(t, before[i])
 		want.InventoryWeight -= 7
-		want.Load = uint16(int16(want.Weight) + int16(want.InventoryWeight/2))
+		want.Load = want.Weight + want.InventoryWeight/2
 		if got := currentCitySaleHuman(t, f.Carried[i]); got != want || f.Carried[i].Carry.OrderedStacks[0].Count != 2 {
 			t.Fatal("sale did not refresh the exact removed source owner", i, got, want)
 		}

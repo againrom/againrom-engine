@@ -5,21 +5,22 @@ import "testing"
 func TestHumanSaleEqualQuotientsPreserveAllOtherFields(t *testing.T) {
 	for _, v := range []struct {
 		name                   string
-		load, weight, capacity uint16
+		load, weight, capacity int32
 		inventory              int32
-		want                   uint16
+		want                   int32
 	}{
 		{"ordinary", 90, 40, 411, 14, 47},
 		{"negative-odd", 0, 40, 411, -15, 33},
-		{"negative-load", 65530, 65534, 411, -15, 65527},
-		{"negative-capacity", 90, 40, 65125, 14, 47},
-		{"threshold", 32000, 60000, 32001, 64000, 32000},
+		{"negative-load", -6, -2, 411, -15, -9},
+		{"negative-capacity", 90, 40, -411, 14, 47},
+		{"threshold", 32000, 500, 32001, 64000, 32000},
+		{"threshold, a heavier worn set", 60000, 60000, 32001, 64000, 60000},
 		{"before-threshold", 32039, 40, 32040, 63999, 32039},
-		{"word-wrap", 65530, 40000, 32767, 52000, 464},
+		{"past a word", 65530, 40000, 32767, 51000, 65500},
 	} {
 		t.Run(v.name, func(t *testing.T) {
 			h := trainingHuman()
-			h.Load, h.Weight, h.Capacity, h.InventoryWeight = v.load, v.weight, int32(int16(v.capacity)), v.inventory
+			h.Load, h.Weight, h.Capacity, h.InventoryWeight = v.load, v.weight, v.capacity, v.inventory
 			want := h
 			want.Load = v.want
 			n, derived, err := h.RefreshInventoryLoad()

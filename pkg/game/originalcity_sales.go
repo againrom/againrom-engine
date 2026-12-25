@@ -5,6 +5,7 @@ import (
 	"reflect"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/intmath"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
@@ -213,7 +214,7 @@ func replayCityMember(b originalCityBinding) (mapload.PartyMember, error) {
 				return m, fmt.Errorf("original city sale exceeds native pack")
 			}
 			items = kept
-			h.InventoryWeight -= int32(source.Weight) * int32(sale.Quantity)
+			h.InventoryWeight = intmath.Clamp32(int64(h.InventoryWeight) - int64(source.Weight)*int64(sale.Quantity))
 			if sale.Commit {
 				var derived bool
 				var err error

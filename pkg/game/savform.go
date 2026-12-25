@@ -1,9 +1,11 @@
 package game
 
 import (
+	"againrom/pkg/intmath"
 	"againrom/pkg/rowtable"
 	"againrom/pkg/savedclass"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -989,7 +991,7 @@ func secondTownLoad(h *formHolding, i int) (uint32, bool) {
 	if h.s.Mission != 0 || errOwn != nil || errBag != nil {
 		return 0, false
 	}
-	return uint32(uint16(sim.CarriedLoad(int32(int16(own)), int32(bag)))), true
+	return uint32(intmath.Word(sim.CarriedLoad(int32(int16(own)), int32(bag)))), true
 }
 
 // secondTownOutcome is 1 for the local Player of a town the campaign reached
@@ -1000,6 +1002,18 @@ func secondTownOutcome(h *formHolding, i int) (uint32, bool) {
 		return 0, false
 	}
 	return 1, true
+}
+
+// recordUnitWeight is the weight of one unit of an item record: its word, and
+// past the word's end the item's own.
+func recordUnitWeight(r *sav.DocumentRecordData, t *mapload.Table) (int32, error) {
+	word, err := savedStructureValue(r, "F4A")
+	code, errCode := savedStructureValue(r, "F40")
+	if err != nil || errCode != nil {
+		return 0, errors.Join(err, errCode)
+	}
+	c := data.ItemCode(code)
+	return mapload.LiftItemNumbers(sim.ItemInstance{Code: c.Word(), Own: c.Own(), Weight: int32(int16(word)), WeightPresent: true}, t).Weight, nil
 }
 
 // secondBagWeight is the weight of a Human's bag: its Inventory's Items.
@@ -1013,10 +1027,10 @@ func secondBagWeight(h *formHolding, i int) (uint32, bool) {
 			if ref == 0 || int(ref) > len(h.doc.Objects) {
 				continue
 			}
-			unit, errW := savedStructureValue(&h.doc.Objects[ref-1], "F4A")
+			unit, errW := recordUnitWeight(&h.doc.Objects[ref-1], h.table)
 			count, errC := savedStructureValue(&h.doc.Objects[ref-1], "F42")
 			if errW == nil && errC == nil {
-				weight += uint32(int16(unit)) * count
+				weight += uint32(unit) * count
 			}
 		}
 	}

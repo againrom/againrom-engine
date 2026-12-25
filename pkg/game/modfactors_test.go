@@ -1,6 +1,7 @@
 package game
 
 import (
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -89,6 +90,19 @@ func TestAnItemOfAnAddedMaterial(t *testing.T) {
 	}
 	if !sold(tab, mail) || sold(tab, limp) || !sold(tab, data.ItemCode(limp.Word())) {
 		t.Error("the shop's pool has not the mail, or has the forbidden cap")
+	}
+
+	// An added material may take an item past a word: the item, the item read
+	// from a record that holds the word's end, and its capacity stay whole.
+	heavy := apply("[[factor]]\nkey = \"lead\"\nname = \"n\"\nbase = \"Iron\"\nweight = 20000\nmana = 400000\n", mod.ItemData{}).Table
+	made := mapload.MakeItem(mail, heavy)
+	word := made.Clone()
+	word.Weight = math.MaxInt16
+	if back := mapload.LiftItemNumbers(word, heavy); made.Weight != 800000 || back.Weight != made.Weight || back.Own != 1 {
+		t.Errorf("the lead mail weighs %d and %d from a record, want 800000", made.Weight, back.Weight)
+	}
+	if got := mapload.NewItemCapacity(mail, heavy); got != 400000 {
+		t.Errorf("the lead mail holds %d of magic, want 400000", got)
 	}
 
 	set := mod.Set{Base: "rom1-en", Mods: []mod.SetEntry{{ID: "m", Version: "1.0.0", Digest: "abc", Rest: mod.NoRest, Materials: true}}}
@@ -289,10 +303,10 @@ func TestAChangedFactorMovesEveryItemOfIt(t *testing.T) {
 		t.Errorf("a damage within the byte is refused: %v", err)
 	}
 	for factors, says := range map[string]string{
-		"[[factor]]\nmaterial = \"Iron\"\nprice = 1\ndamage = 100\n":  "Fire Rod",
-		"[[factor]]\ntier = \"Common\"\nprice = 1\ndamage = 100\n":    "Fire Rod",
-		"[[factor]]\nmaterial = \"Iron\"\nprice = 1\nweight = 1000\n": "at most 30000",
-		"[[factor]]\ntier = \"Common\"\nprice = 1\nmana = 40000\n":    "at most 30000",
+		"[[factor]]\nmaterial = \"Iron\"\nprice = 1\ndamage = 100\n":    "Fire Rod",
+		"[[factor]]\ntier = \"Common\"\nprice = 1\ndamage = 100\n":      "Fire Rod",
+		"[[factor]]\nmaterial = \"Iron\"\nprice = 1\nweight = 100000\n": "at most 1000000",
+		"[[factor]]\ntier = \"Common\"\nprice = 1\nmana = 4000000\n":    "at most 1000000",
 	} {
 		if _, err := apply(factors, mod.ItemData{}); err == nil || !strings.Contains(err.Error(), mod.FactorsFile+":4:") || !strings.Contains(err.Error(), says) {
 			t.Errorf("%q: %v; want a refusal at line 4 with %q", factors, err, says)

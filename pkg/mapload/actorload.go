@@ -6,12 +6,13 @@ import (
 	"slices"
 
 	"againrom/pkg/data"
+	"againrom/pkg/intmath"
 	"againrom/pkg/sim"
 )
 
 func partyItemWeight(item sim.ItemInstance, t *Table) int32 {
 	if item.WeightPresent {
-		return int32(item.Weight)
+		return item.Weight
 	}
 	if item.Code == 0 || t == nil {
 		return 0
@@ -28,7 +29,7 @@ func partyWeightSums(p PartyMember, t *Table) (worn, carried int32) {
 		worn += partyItemWeight(item, t)
 	}
 	for _, item := range MemberCarriedItems(p, t) {
-		carried += partyItemWeight(item, t)
+		carried = intmath.Add32(carried, partyItemWeight(item, t))
 	}
 	return
 }
@@ -112,11 +113,11 @@ func updatePartyLoad(before PartyMember, p *PartyMember, t *Table, refresh, deri
 	}
 	oldWorn, oldCarry := partyWeightSums(before, t)
 	newWorn, newCarry := partyWeightSums(*p, t)
-	s.Inventory.OwnWeight += int16(newWorn - oldWorn)
-	s.Inventory.Accumulator += newCarry - oldCarry
+	s.Inventory.OwnWeight = intmath.Add32(s.Inventory.OwnWeight, newWorn-oldWorn)
+	s.Inventory.Accumulator = intmath.Add32(s.Inventory.Accumulator, newCarry-oldCarry)
 	if s.Inventory.Source.Class == 2 && !derive {
 		h := SourceHumanState(s.Inventory.Source, s.Inventory.Accumulator).WithRules(t.rules())
-		h.Weight, h.Load, h.Capacity = uint16(s.Inventory.OwnWeight), uint16(s.Load), s.Capacity
+		h.Weight, h.Load, h.Capacity = s.Inventory.OwnWeight, s.Load, s.Capacity
 		if refresh {
 			if _, err := h.Derive(); err != nil {
 				return err
@@ -128,7 +129,7 @@ func updatePartyLoad(before PartyMember, p *PartyMember, t *Table, refresh, deri
 			h = n
 		}
 		s.Inventory.Source = humanSourceWithRuntime(h, s.Inventory.Source)
-		s.Load, s.Capacity, s.Speed = int32(int16(h.Load)), h.Capacity, int32(int16(h.Speed))
+		s.Load, s.Capacity, s.Speed = h.Load, h.Capacity, int32(int16(h.Speed))
 		s.Movement = sim.HumanMovement{Present: true, RawSpeed: int16(h.Speed), NativeSpeed: s.Speed, Load: s.Load, Capacity: s.Capacity}
 		p.Carry.LiveLoad = &s
 		p.Hero = h.Hero()
@@ -279,9 +280,9 @@ func applyHumanLoad(p *PartyMember, state data.HumanState) {
 		return
 	}
 	s := *p.Carry.LiveLoad
-	s.Inventory.OwnWeight, s.Inventory.Accumulator = int16(state.Weight), state.InventoryWeight
+	s.Inventory.OwnWeight, s.Inventory.Accumulator = state.Weight, state.InventoryWeight
 	s.Inventory.Source = humanSourceWithRuntime(state, s.Inventory.Source)
-	s.Load, s.Capacity, s.Speed = int32(int16(state.Load)), state.Capacity, int32(int16(state.Speed))
+	s.Load, s.Capacity, s.Speed = state.Load, state.Capacity, int32(int16(state.Speed))
 	s.Movement = sim.HumanMovement{Present: true, RawSpeed: int16(state.Speed), NativeSpeed: s.Speed, Load: s.Load, Capacity: s.Capacity}
 	p.Carry.LiveLoad = &s
 }
