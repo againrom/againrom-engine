@@ -99,7 +99,10 @@ type StaticClass struct {
 	// FireObject is the ambient selector carried by the object registry. It is
 	// compared only: -2 is the crow population, >=0 the potential bird arm.
 	FireObject int32
-	Frame      *StaticFrame
+	// Phases is the registry's phase count. With Dead it names the animals
+	// heard near the object in the second game.
+	Phases int
+	Frame  *StaticFrame
 
 	Frames   []*StaticFrame
 	Index    int

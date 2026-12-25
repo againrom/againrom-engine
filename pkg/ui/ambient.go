@@ -39,9 +39,22 @@ type AmbientDevice interface {
 	SetSettings(audio.Settings)
 }
 
+// The animals of the second game are heard near three groups of objects: a
+// tree that moves, one that stands still, and a dead one. Each group has ten
+// day calls and ten night calls in the sound table (R2-ENGINE-6670).
+const (
+	animalSlot      = 600
+	animalGroupStep = 20
+	animalNightStep = 10
+	animalGroups    = 3
+	animalTries     = 64
+)
+
 type ambientStaticCell struct {
 	cell       image.Point
 	fireObject int32
+	// group is the object's animal group plus one, 0 for none.
+	group int
 }
 
 type ambientSnapshot struct {
@@ -52,6 +65,8 @@ type ambientSnapshot struct {
 	wallFire []image.Point
 	birds    []image.Point
 	crows    []image.Point
+	animals  [animalGroups][]image.Point
+	night    bool
 }
 
 type ambientLoopState struct {
@@ -113,6 +128,10 @@ func (c *ambientController) update(now time.Time, s ambientSnapshot) {
 	if !due {
 		return
 	}
+	if c.callAnimal(s) {
+		*c.next = now.Add(c.nextDelay())
+		return
+	}
 	total := len(s.birds) + len(s.crows)
 	if total == 0 {
 		return
@@ -138,6 +157,45 @@ func (c *ambientController) update(now time.Time, s ambientSnapshot) {
 		}
 	}
 	*c.next = now.Add(c.nextDelay())
+}
+
+// callAnimal plays one call of the second game's animals and reports whether
+// an object with animals is near. The group is drawn by its share of the
+// objects; a slot the archive leaves empty is drawn again.
+func (c *ambientController) callAnimal(s ambientSnapshot) bool {
+	var all []image.Point
+	for _, cells := range s.animals {
+		all = append(all, cells...)
+	}
+	if len(all) == 0 || c.draws == nil {
+		return false
+	}
+	slot, at := animalSlot, c.draws.Raw()*len(all)>>15
+	for _, cells := range s.animals {
+		if at < len(cells) {
+			break
+		}
+		at -= len(cells)
+		slot += animalGroupStep
+	}
+	if s.night {
+		slot += animalNightStep
+	}
+	if c.ones == nil || c.bank == nil {
+		return true
+	}
+	for range animalTries {
+		n := slot + c.draws.Raw()*11>>15
+		sample, ok := c.bank.Sample(n)
+		if !ok {
+			continue
+		}
+		if request, ok := audio.AnimalRequest("mission-animal", "registry:"+strconv.Itoa(n), all, s.geometry); ok {
+			audio.Dispatch(c.ones, sample, request)
+		}
+		break
+	}
+	return true
 }
 
 func (c *ambientController) updateLoop(kind AmbientLoop, slot int, geometry audio.ViewGeometry, hasView bool, cells []image.Point) {
@@ -227,16 +285,30 @@ func ambientStaticCells(g terrain.Grid, set *terrain.StaticSet) []ambientStaticC
 			continue
 		}
 		class := set.Classes[code]
+		group := animalGroup(class)
 		if len(g.Tiles) == g.Width*g.Height && terrain.IsImpassable(g.Tiles[i]) && class.Dead != nil {
 			class = class.Dead
 		}
 		fire := class.FireObject
-		if fire < 0 && fire != -2 {
+		if fire < 0 && fire != -2 && group == 0 {
 			continue
 		}
-		out = append(out, ambientStaticCell{cell: image.Pt(i%g.Width, i/g.Width), fireObject: fire})
+		out = append(out, ambientStaticCell{cell: image.Pt(i%g.Width, i/g.Width), fireObject: fire, group: group})
 	}
 	return out
+}
+
+// animalGroup is ambientStaticCell.group of an object as the map places it.
+func animalGroup(class *terrain.StaticClass) int {
+	switch {
+	case class.Dead != nil && class.Phases > 1:
+		return 1
+	case class.Dead != nil:
+		return 2
+	case class.FireObject == -2:
+		return 3
+	}
+	return 0
 }
 
 func (v *Viewer) ambientSnapshot() ambientSnapshot {
@@ -265,8 +337,16 @@ func (v *Viewer) ambientSnapshot() ambientSnapshot {
 			s.wallFire = append(s.wallFire, cell)
 		}
 	}
+	hour := (terrain.ClockMinute(v.lightClock) + terrain.ClockOriginMinute) / 60 % 24
+	s.night = hour < 4 || hour >= 20
 	for _, source := range v.ambientStatics {
 		if !visible(source.cell) {
+			continue
+		}
+		if v.missionScreen.AnimalGroups {
+			if source.group != 0 {
+				s.animals[source.group-1] = append(s.animals[source.group-1], source.cell)
+			}
 			continue
 		}
 		if source.fireObject >= 0 {

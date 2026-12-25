@@ -27,10 +27,25 @@ func AmbientRequest(source, selector string, repeat bool, cells []image.Point, g
 	if !ok {
 		return Request{}, false
 	}
+	return ambientRequest(source, selector, repeat, terms, geometry), true
+}
+
+// AnimalRequest is one animal call of the second game: the side of its cells,
+// at the loudness of the setting whatever their distance (R2-ENGINE-6670).
+func AnimalRequest(source, selector string, cells []image.Point, geometry ViewGeometry) (Request, bool) {
+	terms, ok := AmbientTerms(cells, geometry, false)
+	if !ok {
+		return Request{}, false
+	}
+	terms.Attenuation = 0
+	return ambientRequest(source, selector, false, terms, geometry), true
+}
+
+func ambientRequest(source, selector string, repeat bool, terms SpatialTerms, geometry ViewGeometry) Request {
 	request := FixedRequest(source, selector, EffectsChannel, 220, repeat, SpatialPlacement(terms))
 	request.VolumeTerm, request.Attenuation, request.Pan = "ambient+setting", terms.Attenuation, terms.Pan
 	request.Geometry = geometry
-	return request, true
+	return request
 }
 
 type SampleRequester interface {

@@ -83,6 +83,7 @@ func staticsOf(src terrain.EntrySource, classes *ObjectCatalog) *terrain.StaticS
 			CenterX:    int(c.CenterX),
 			CenterY:    int(c.CenterY),
 			FireObject: c.FireObject,
+			Phases:     int(c.Phases),
 			Frame:      sheets.frame(path, c.Index),
 			Frames:     frames,
 			Index:      int(c.Index),

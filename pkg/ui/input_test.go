@@ -555,7 +555,7 @@ func TestTheMapGestureIsFixedAtThePressAndNotReadAgain(t *testing.T) {
 //
 // IT IS THE SAME THREE-TICK GESTURE the left cases above run, on the other
 // button, so the two are directly comparable: the map screen answers (0,0) to
-// the left drag and the whole (-20,+10) to the right one.
+// the left drag and whole cells, the way the hand goes, to the right one.
 //
 // THE MARK IS ASSERTED TOO. A drag that moved must mark itself, because
 // `AI-INPUT-127` makes the mark the difference between a right release that
@@ -570,8 +570,10 @@ func TestTheRightDragPansTheMissionCamera(t *testing.T) {
 	for _, p := range [3][2]int{{400, 300}, {450, 320}, {420, 290}} {
 		v.step(Input{SecondaryDown: true, CursorX: p[0], CursorY: p[1]}, dragFrozen)
 	}
-	if dx, dy := v.Camera().X-x0, v.Camera().Y-y0; dx != -20 || dy != +10 {
-		t.Errorf("the camera moved by (%v,%v), want (-20,10)", dx, dy)
+	// 50 and 20 pixels are 6 and 2 cells; the way back, less the rest that
+	// waited, is 3 and 3 cells.
+	if dx, dy := v.Camera().X-x0, v.Camera().Y-y0; dx != 96 || dy != -32 {
+		t.Errorf("the camera moved by (%v,%v), want (96,-32)", dx, dy)
 	}
 	if !v.rightPanned {
 		t.Error("the right drag did not mark itself; a marked drag is what suppresses the cancel")

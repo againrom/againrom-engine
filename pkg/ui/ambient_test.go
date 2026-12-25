@@ -367,6 +367,67 @@ func TestAmbientStaticSelectorCarriesNegativeTwoAndPotentialNonNegative(t *testi
 	}
 }
 
+// R2-ENGINE-6670: trees that move, trees that stand and dead trees of the
+// second game have calls of their own, others by night, at full loudness; an
+// empty slot is drawn again. Without the groups the same map has a crow alone.
+func TestSecondGameAnimalsCallByObjectAndHour(t *testing.T) {
+	const size = 64
+	dead := &terrain.StaticClass{FireObject: -2}
+	set := new(terrain.StaticSet)
+	set.Classes[1] = &terrain.StaticClass{FireObject: -1, Phases: 7, Dead: dead}
+	set.Classes[2] = &terrain.StaticClass{FireObject: -1, Phases: 1, Dead: dead}
+	set.Classes[3] = dead
+	set.Classes[4] = &terrain.StaticClass{FireObject: -1, Phases: 7}
+	for _, tc := range []struct {
+		name  string
+		code  uint8
+		clock uint64
+		off   bool
+		lo    int
+	}{
+		{"moving tree by day", 1, 0, false, 600},
+		{"standing tree by day", 2, 0, false, 620},
+		{"dead tree by day", 3, 0, false, 640},
+		{"moving tree at 20:00", 1, 14 * 60 * terrain.SubTicksPerMinute, false, 610},
+		{"dead tree at 03:59", 3, (22*60 - 1) * terrain.SubTicksPerMinute, false, 650},
+		{"stone", 4, 0, false, 0},
+		{"dead tree without the groups", 3, 0, true, ambientCrowSlot},
+	} {
+		grid := terrain.Grid{Width: size, Height: size, Tiles: make([]uint16, size*size), Overlay: make([]uint8, size*size)}
+		grid.Overlay[30*size+30] = tc.code
+		v, err := NewViewerWithStatics("animals", grid, &terrain.Tileset{}, set, false, false, false, nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		v.cam.X, v.cam.Y, v.cam.Zoom, v.cam.ViewW, v.cam.ViewH = 26*32, 26*32, 1, 8*32, 8*32
+		v.missionScreen.AnimalGroups = !tc.off
+		v.lightClock = tc.clock
+		// Every slot but the first of a group has a sample.
+		bank := &ambientBank{samples: map[int]audio.Sample{ambientCrowSlot: ambientSample(70)}}
+		for slot := 601; slot < 661; slot++ {
+			if slot%10 != 0 {
+				bank.samples[slot] = ambientSample(int16(slot))
+			}
+		}
+		ones := &ambientOneShot{}
+		v.SetAmbientAudio(ones, bank, nil, random.NewStream(71))
+		v.ambient.update(time.Unix(20, 0), v.ambientSnapshot())
+		if tc.lo == 0 {
+			if len(ones.samples) != 0 || len(bank.reads) != 0 {
+				t.Errorf("%s: called", tc.name)
+			}
+			continue
+		}
+		if len(ones.samples) != 1 || !v.ambient.next.After(time.Unix(20, 0)) {
+			t.Errorf("%s: %d calls, next %v", tc.name, len(ones.samples), v.ambient.next)
+			continue
+		}
+		if slot := int(ones.samples[0].PCM[0]); slot < tc.lo || slot > tc.lo+10 {
+			t.Errorf("%s: slot %d, want %d to %d", tc.name, slot, tc.lo, tc.lo+10)
+		}
+	}
+}
+
 func TestExitToMainStopsActiveAmbientWithoutReleasingSession(t *testing.T) {
 	bank := &ambientBank{samples: map[int]audio.Sample{ambientRiverSlot: ambientSample(50)}}
 	device := &ambientLoopRecorder{}

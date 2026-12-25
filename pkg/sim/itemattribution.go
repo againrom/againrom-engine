@@ -110,11 +110,30 @@ func (w *World) awardKill(i int) {
 	w.innEscortDeath(w.entities[i])
 	w.innKillDeath(w.entities[i])
 	w.recordDiaryKill(i)
+	w.payKill(i)
 	w.processKillCredit(i)
 	reached := w.scoreKill(i)
 	w.dropRune(i)
 	if reached {
 		w.endArenaRound(RoundScoreReached)
+	}
+}
+
+// payKill gives the player of a living hero-typed killer gold for a creature
+// killed on a map for several players: as much as its experience value, beside
+// what falls to the ground. A person's death and a kill by a creature pay
+// nothing (R2-ENGINE-6587).
+func (w *World) payKill(ti int) {
+	dead := &w.entities[ti]
+	if !w.build.SessionMap || !dead.HasKillCredit || dead.holdsHumanExperienceValue() {
+		return
+	}
+	ci := indexOfEntity(w.entities, dead.KillCreditSource)
+	if ci < 0 {
+		return
+	}
+	if killer := &w.entities[ci]; InPersistBand(killer.TypeID) && killer.InLife(LifeNonNegative) {
+		w.creditMoney(killer.Owner, uint32(dead.ExperienceValue()))
 	}
 }
 

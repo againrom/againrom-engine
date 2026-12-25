@@ -27,6 +27,9 @@ type MissionScreen struct {
 	MultiUnitItemCast bool
 	// AmbientDelay is the wait after a bird or crow before the next scan.
 	AmbientDelay AmbientDelay
+	// AnimalGroups gives trees, bushes and dead trees calls of their own, by
+	// day and by night (R2-ENGINE-6670); off, a map has birds and crows.
+	AnimalGroups bool
 	// ClampedGold holds the amount of Drop Gold in 0 to the purse
 	// (R2-ENGINE-5550); off, it follows the first game's scan (MENU-391).
 	ClampedGold bool

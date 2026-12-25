@@ -163,6 +163,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In a network game the host can turn to another map and back while a map is being sent: it is sent again. Before, it never came and the host could not start it.
 - [ROM1] Network maps now have random bags on the ground: some lie there at the start and new ones come during play, with up to three things or some gold. Before, there were none.
 - [ROM1] Typing the name of a new hero now makes the sound of a letter at each key. Before, it was silent.
+- [ROM2] The woods are no longer silent: birds and beasts call near trees, near palms and bushes, and near dead trees, with other calls at night. Before, the game asked for sounds that only the first game has.
+- [BASE] In a network game a monster killed by your hero pays you gold at once, as much as the experience it is worth, besides what it drops, as in the original.
+- [BASE] With the right button held the map scrolls by whole cells the way your hand goes, four times as far as the hand, as in the original. Before, the map was dragged along with the pointer. A very short drag is still a click.
 
 ### For map makers and modders
 

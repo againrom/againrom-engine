@@ -221,3 +221,43 @@ func TestSessionScoreByGameType(t *testing.T) {
 		t.Errorf("the loaded World hashes to %#x, want %#x, and not %#x of a World without a score", j, h, bare)
 	}
 }
+
+// R2-ENGINE-6587: on a map for several players a creature killed by a hero
+// pays his player its experience value. A person, a creature's kill, a fallen
+// killer and a map for one pay nothing.
+func TestACreatureKilledOnASessionMapPaysGold(t *testing.T) {
+	const hero, wolf, bear, guard = 1, 2, 3, 4
+	for _, c := range []struct {
+		name         string
+		session      bool
+		dead, killer EntityID
+		fallen       bool
+		want         uint32
+	}{
+		{"a hero's kill", true, wolf, hero, false, 140},
+		{"a map for one", false, wolf, hero, false, 100},
+		{"a creature's kill", true, wolf, bear, false, 100},
+		{"a person's death", true, guard, hero, false, 100},
+		{"a fallen killer", true, wolf, hero, true, 100},
+	} {
+		h, a, b, g := spEnt(hero, 2, 2), spEnt(wolf, 4, 4), spEnt(bear, 6, 6), spEnt(guard, 8, 8)
+		h.Owner, a.Owner, b.Owner, g.Owner = 1, 2, 1, 2
+		h.TypeID, a.TypeID, b.TypeID, g.TypeID = HumanTypeID, 66, 67, PersistHigh
+		g.Humanoid = true
+		a.XPValue, g.XPValue = 40, 40
+		w := spWorld(t, 1, nil, h, a, b, g)
+		w.build.SessionMap = c.session
+		if !w.SetPurse(1, 100) {
+			t.Fatal("no purse for player 1")
+		}
+		i := indexOfEntity(w.entities, c.dead)
+		w.entities[i].HP, w.entities[i].KillCreditSource, w.entities[i].HasKillCredit = -50, c.killer, true
+		if c.fallen {
+			w.entities[0].HP = -5
+		}
+		awardKills(w, c.dead)
+		if got := w.Purse(1); got != c.want {
+			t.Errorf("%s: purse %d, want %d", c.name, got, c.want)
+		}
+	}
+}

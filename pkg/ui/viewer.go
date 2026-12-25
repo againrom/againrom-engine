@@ -3192,46 +3192,42 @@ func (v *Viewer) dragIntent(in Input) (dx, dy float64) {
 	return -float64(sdx) / z, -float64(sdy) / z
 }
 
-// rightDragIntent is dragIntent's counterpart for the SECONDARY button, and
-// it is the mission map's only pan by drag (`AI-INPUT-127`: right down
-// captures and stores the origin, each delivered move pans, right up
-// releases).
+// rightScrollPixels is the hand's travel, in frame pixels, that scrolls the
+// map by one cell (AI-INPUT-127, R2-ENGINE-6468).
+const rightScrollPixels = 8
+
+// rightDragIntent is the mission map's scroll by the held secondary button:
+// the view goes the way the hand goes, a whole cell for each
+// rightScrollPixels, whatever the zoom. A shorter travel waits in the anchor,
+// so a slow hand scrolls too; the original loses it and holds the pointer in
+// its place (DIV-7389).
 //
-// IT MARKS THE DRAG rather than measuring a slop threshold, which is the
-// decoded shape: the right contract has no threshold anywhere. `rightPanned` is
-// raised on the first tick that actually moves the camera, and `command` reads
-// it at the release to tell a drag from a click — a marked drag performs no
-// cancel and a click cancels an armed mode or deselects everything.
+// rightPanned is raised by the first scroll. command reads it at the release:
+// a marked drag cancels nothing, a click cancels an armed mode or deselects.
 //
-// A PRESS AND A RELEASE IN ONE FRAME PANS NOTHING AND IS A CLICK, because the
-// anchor branch returns zero by construction exactly as dragIntent's does.
 // pan is whether the surface under this sample belongs to the map. A false
-// value still advances the anchor but neither moves nor marks the gesture;
-// this is how the mission character pane absorbs movement without banking a
-// delta that fires when an unowned gesture leaves it.
+// value moves the anchor alone, so the mission character pane banks no travel
+// that would scroll when the gesture leaves it.
 func (v *Viewer) rightDragIntent(in Input, pan bool) (dx, dy float64) {
 	if !in.SecondaryDown {
 		// Nothing survives a release: the next press starts a fresh anchor.
 		v.rightDragging = false
 		return 0, 0
 	}
-	if !v.rightDragging {
+	if !v.rightDragging || !pan {
 		v.rightDragging = true
 		v.rightDragX, v.rightDragY = in.CursorX, in.CursorY
 		return 0, 0
 	}
-	sdx := in.CursorX - v.rightDragX
-	sdy := in.CursorY - v.rightDragY
-	v.rightDragX, v.rightDragY = in.CursorX, in.CursorY
-	if sdx == 0 && sdy == 0 {
+	cols := (in.CursorX - v.rightDragX) / rightScrollPixels
+	rows := (in.CursorY - v.rightDragY) / rightScrollPixels
+	if cols == 0 && rows == 0 {
 		return 0, 0
 	}
-	if !pan {
-		return 0, 0
-	}
+	v.rightDragX += cols * rightScrollPixels
+	v.rightDragY += rows * rightScrollPixels
 	v.rightPanned = true
-	z := v.cam.Zoom
-	return -float64(sdx) / z, -float64(sdy) / z
+	return float64(cols * terrain.CellSize), float64(rows * terrain.CellSize)
 }
 
 // middleDragIntent is the middle button's drag, in world pixels: the camera
