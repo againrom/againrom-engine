@@ -693,8 +693,9 @@ func (t *townScreen) commitMissionWorn(v *missionShopVisit, others []worldPack, 
 // shopDealDiff matches the world's pack, unit by unit, against the units the
 // page holds. An unmatched world unit is sold, named by its stack's index; an
 // unmatched held unit is bought. A unit matches by every field the pack
-// merges on but its saved object and its price, which the page's table does
-// not keep.
+// merges on but its saved object and its price, which the page may restate.
+// The price orders the match: every unit claims one of its own price before
+// any claims one of another, so the cell the page kept is the one that stays.
 //
 // A unit the wear took off lands in the world's pack in the form it was worn
 // in, which the page's pack cannot hold; the page holds it in the pack's own
@@ -703,6 +704,7 @@ func (t *townScreen) commitMissionWorn(v *missionShopVisit, others []worldPack, 
 func shopDealDiff(stacks []sim.ItemStack, held, taken []sim.ItemInstance, rule *visitRule, table *mapload.Table, pageForm func(sim.ItemInstance) sim.ItemInstance) (sold []int, bought []sim.ItemStack) {
 	used := make([]bool, len(held))
 	takenUsed := make([]bool, len(taken))
+	left := make([]uint32, len(stacks))
 	for e, s := range stacks {
 		unit, shown := rule.viewOf(table, s.Instance())
 		if !shown {
@@ -720,11 +722,8 @@ func shopDealDiff(stacks []sim.ItemStack, held, taken []sim.ItemInstance, rule *
 					continue
 				}
 				form := pageForm(taken[k])
-				j := 0
-				for j < len(held) && (used[j] || !sim.SameUnit(form, held[j], sim.UnitDeal)) {
-					j++
-				}
-				if j == len(held) {
+				j := dealIndex(held, form, func(k int) bool { return !used[k] })
+				if j < 0 {
 					continue
 				}
 				takenUsed[k], used[j] = true, true
@@ -733,16 +732,28 @@ func shopDealDiff(stacks []sim.ItemStack, held, taken []sim.ItemInstance, rule *
 			}
 			continue
 		}
+		left[e] = s.Count
 		for range s.Count {
-			j := 0
-			for j < len(held) && (used[j] || !sim.SameUnit(unit, held[j], sim.UnitDeal)) {
-				j++
+			k := dealIndex(held, unit, func(k int) bool { return !used[k] })
+			if k < 0 || held[k].Price != unit.Price {
+				continue
 			}
-			if j == len(held) {
+			used[k] = true
+			left[e]--
+		}
+	}
+	for e, s := range stacks {
+		unit, shown := rule.viewOf(table, s.Instance())
+		if !shown {
+			continue
+		}
+		for ; left[e] > 0; left[e]-- {
+			k := dealIndex(held, unit, func(k int) bool { return !used[k] })
+			if k < 0 {
 				sold = append(sold, e)
 				continue
 			}
-			used[j] = true
+			used[k] = true
 		}
 	}
 	for j, h := range held {

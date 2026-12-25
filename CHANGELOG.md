@@ -124,6 +124,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Equal potions bought at different prices now keep cells of their own, each with its price.
 - [ROM1] In a mod's mission the guard or the huntress who stops your hero speaks with his or her own face again. Since 0.179 the hero's own face could stand beside their words.
 - [BASE] When several people of a map share the face a talk line names, the one the talk is about now speaks. Before, another in other clothes could be shown.
+- [BASE] In the shop of a map, selling one of two cells of the same potion at different prices now takes the cell you chose. Before, the other cell could be taken instead.
+- [BASE] In a network game, dropping the same pack stack twice before the first drop is carried out no longer drops a second, equal stack.
+- [BASE] The game can be saved while one sack on the ground holds tens of thousands of equal items. Before, the save failed.
 
 ### For map makers and modders
 

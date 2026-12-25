@@ -124,14 +124,28 @@ func (v *missionShopVisit) worldPacks(t *townScreen) []worldPack {
 	return out
 }
 
-// find is the first unit equal to u that is not gone and that ok admits.
-func (p *worldPack) find(u sim.ItemInstance, ok func(k int) bool) int {
-	for k := range p.units {
-		if !p.gone[k] && ok(k) && sim.SameUnit(p.units[k], u, sim.UnitDeal) {
+// dealIndex is the index of the first free unit equal to u, one of the same
+// price before any other.
+func dealIndex(units []sim.ItemInstance, u sim.ItemInstance, free func(k int) bool) int {
+	first := -1
+	for k, x := range units {
+		if !free(k) || !sim.SameUnit(x, u, sim.UnitDeal) {
+			continue
+		}
+		if x.Price == u.Price {
 			return k
 		}
+		if first < 0 {
+			first = k
+		}
 	}
-	return -1
+	return first
+}
+
+// find is the first unit equal to u that is not gone and that ok admits,
+// preferring one of the same price.
+func (p *worldPack) find(u sim.ItemInstance, ok func(k int) bool) int {
+	return dealIndex(p.units, u, func(k int) bool { return !p.gone[k] && ok(k) })
 }
 
 // lost is the first unit equal to u that the page's pack does not hold.

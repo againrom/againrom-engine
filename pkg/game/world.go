@@ -2755,16 +2755,47 @@ func (mw *mapWorld) equipFromPack() {
 	mw.enqueueEquip(idx)
 }
 
+// ordersNotCarried returns the local orders not carried out yet: those in
+// mw.pending, those the turn schedule holds unsent, and the local player's
+// commands in the packets of turns still to run.
+func (mw *mapWorld) ordersNotCarried() []sim.Command {
+	cmds := slices.Clone(mw.pending)
+	s := mw.lockstep
+	if s == nil {
+		return cmds
+	}
+	cmds = append(cmds, s.unsent.Commands...)
+	for turn, row := range s.packets {
+		if turn >= s.nextTurn {
+			cmds = append(cmds, row[s.localSlot].Commands...)
+		}
+	}
+	return cmds
+}
+
 // queuePackOrder queues a command on the item at place idx of its unit's pack,
-// given for that item: the orders already waiting may move it. A stack one of
-// them drops whole still stands in the pack shown on pause and takes no other.
+// given for that item: the orders already waiting may move it. It takes no
+// order on a stack whose shown units the orders not carried out leave nothing
+// of: one whole drop, or single drops as many as the stack holds.
 func (mw *mapWorld) queuePackOrder(idx int, c sim.Command) {
-	if slices.ContainsFunc(mw.pending, func(p sim.Command) bool {
-		return p.Kind == sim.KindDropCarried && p.Group != 0 && p.Entity == c.Entity && int(p.Spell) == idx
-	}) {
+	stacks, _ := mw.world.CarriedStacks(c.Entity)
+	have := idx >= 0 && idx < len(stacks)
+	var whole bool
+	var units uint32
+	for _, p := range mw.ordersNotCarried() {
+		if p.Kind != sim.KindDropCarried || p.Entity != c.Entity || int(p.Spell) != idx {
+			continue
+		}
+		if p.Group != 0 {
+			whole = true
+			break
+		}
+		units++
+	}
+	if whole || have && units >= stacks[idx].Count {
 		return
 	}
-	if stacks, _ := mw.world.CarriedStacks(c.Entity); idx >= 0 && idx < len(stacks) {
+	if have {
 		c = c.ForItem(stacks[idx].Instance())
 	}
 	mw.pending = append(mw.pending, c)

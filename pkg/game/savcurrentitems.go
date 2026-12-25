@@ -474,6 +474,39 @@ func rejectRetiringSackAliases(state *SnapshotSAVDocument, world *sim.World) err
 	return nil
 }
 
+// Above this many units a Sack with no saved object writes a run of equal
+// units as one counted Item record: a document has too few objects for one
+// record a unit.
+const unboundSackRunBound = 4096
+
+// sackUnitRecords writes the Item records of a Sack with no saved object
+// under key. It returns their refs, one resolved value a unit, and the
+// units' weight.
+func (b *generatedDocumentBuilder) sackUnitRecords(items []sim.ItemInstance, table *mapload.Table, key uint32) (refs []uint16, resolved []sim.ItemInstance, weight int32, err error) {
+	many := len(items) > unboundSackRunBound
+	for at, end := 0, 0; at < len(items); at = end {
+		end = at + 1
+		for many && end < len(items) && items[at].NativeRecord == nil && items[end].NativeRecord == nil && sim.SameUnit(sim.StackItem(items[at], 1), sim.StackItem(items[end], 1), sim.UnitStack) {
+			end++
+		}
+		value := constructedGeneratedItem(items[at], table)
+		for range end - at {
+			weight = intmath.Add32(weight, value.Weight)
+			resolved = append(resolved, value)
+		}
+		for left := uint32(end - at); left != 0; {
+			part := min(left, uint32(65535))
+			index, err := b.item(value, part, key)
+			if err != nil {
+				return nil, nil, 0, err
+			}
+			refs = append(refs, index)
+			left -= part
+		}
+	}
+	return refs, resolved, weight, nil
+}
+
 // A merged unbound Sack replaces all source roots at its cell with one
 // current root. Retaining a stale source row would resurrect old contents.
 func projectCurrentUnboundSackRoots(b *generatedDocumentBuilder, state *SnapshotSAVDocument, world *sim.World, reconcileAmbiguousSacks bool) (map[uint16]bool, error) {
@@ -581,18 +614,9 @@ func projectCurrentUnboundSackRoots(b *generatedDocumentBuilder, state *Snapshot
 		mustSetRaw(&record, "Block12", constructedPositionBlock(sack.X, sack.Y, b.doc.World.TerrainIdentity))
 		mustSetValue(&record, "S3C", sack.Gold)
 		items := currentSackItemInstances(sack)
-		refs := make([]uint16, 0, len(items))
-		resolved := make([]sim.ItemInstance, 0, len(items))
-		var weight int32
-		for _, item := range items {
-			value := constructedGeneratedItem(item, b.table)
-			index, err := b.item(value, 1, key)
-			if err != nil {
-				return nil, err
-			}
-			refs = append(refs, index)
-			weight = intmath.Add32(weight, value.Weight)
-			resolved = append(resolved, value)
+		refs, resolved, weight, err := b.sackUnitRecords(items, b.table, key)
+		if err != nil {
+			return nil, err
 		}
 		mustSetRefs(&record, "Contents", refs)
 		mustSetCount(&record, "Contents", uint32(len(refs)))
