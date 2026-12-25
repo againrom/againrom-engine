@@ -209,6 +209,7 @@ func TestTriggerWizardNewMessageCancelAndRefusalKeepHistory(t *testing.T) {
 			before, pages, steps := bytes.Clone(s.model.Bytes()), cloneWorkspace(s.workspace).Pages, len(s.undoWorkspace)
 			if pending {
 				messageField(t, e, 0)
+				_ = e.Key("end") // the click selected the name
 				e.TextInput(" pending")
 			}
 			configure(t, e, "a0.item")

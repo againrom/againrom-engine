@@ -15,7 +15,7 @@ import (
 // scripted editor session, including the drop trigger's first left ID 0
 // (TRIG-BINDORDER-101), the player's number field and the script count a
 // save writes (ALM-EDITOR-153, ALM-TRIGMETA-166).
-const editorOutputDigest = "b30508befd6df5e56b1fe149fd725bc9054075b0c9826538f31c6c013c203baa"
+const editorOutputDigest = "fbd212ec533d85ea8643312a035a3c9ce9917c0a1a65f2bd5a7f0d3976f36546"
 
 func TestEditorOutputKeepsItsBytes(t *testing.T) {
 	e, err := mapedit.NewMap(alm.DefaultNewMap())

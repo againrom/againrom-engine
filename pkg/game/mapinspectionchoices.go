@@ -421,10 +421,12 @@ func editorItemSubject(t *mapload.Table, code uint16) mapload.ItemSubject {
 }
 
 type choiceCatalog struct {
-	cache      string
-	zeroLabel  string // the word id of the choice 0
-	dedup      bool
-	units      bool // the names are the unit tables' own
+	cache     string
+	zeroLabel string // the word id of the choice 0
+	dedup     bool
+	// text is how the page writes the row of a value by its table's name; nil
+	// writes the name itself.
+	text       func(x *MapInspector, value int64, name string) string
 	built      func(x *MapInspector, rows []ui.InspectionChoice)
 	rows       func(x *MapInspector, emit func(value int64, name string))
 	currentRow func(s *mapInspectionEdits, a fieldChoiceAsk) (ui.InspectionChoice, bool)
@@ -456,6 +458,7 @@ func structureKindCatalog(t structureTableRow) choiceCatalog {
 	cat := choiceCatalog{
 		cache: "kind",
 		dedup: true,
+		text:  func(x *MapInspector, kind int64, name string) string { return x.buildingText(uint32(kind), name) },
 		rows: func(x *MapInspector, emit func(int64, string)) {
 			for kind := 1; kind <= math.MaxUint8; kind++ {
 				if e := t.entry(x, uint32(kind)); e.present {
@@ -477,7 +480,7 @@ func serverIDCatalog(cache, zeroLabel string, pick func(*mapload.Table) data.Col
 		cache:     cache,
 		zeroLabel: zeroLabel,
 		dedup:     true,
-		units:     true,
+		text:      unitRowText,
 		rows: func(x *MapInspector, emit func(int64, string)) {
 			if x.table == nil {
 				return
@@ -574,7 +577,8 @@ func extendedKindChoice(t structureTableRow, s *mapInspectionEdits, a fieldChoic
 		return ui.InspectionChoice{}, false
 	}
 	if e := t.entry(s.inspector, raw); e.present {
-		return s.inspector.textChoice(int64(raw), fmt.Sprintf("%d: %s", e.row, e.name)), true
+		x := s.inspector
+		return x.namedChoice(int64(raw), fmt.Sprintf("%d: %s", e.row, x.buildingText(raw, e.name)), fmt.Sprintf("%d: %s", e.row, e.name)), true
 	}
 	return ui.InspectionChoice{}, false
 }
@@ -605,8 +609,8 @@ func (x *MapInspector) buildChoiceList(cat choiceCatalog) []ui.InspectionChoice 
 			name = fmt.Sprintf("raw %s %d", cat.cache, value)
 		}
 		text := name
-		if cat.units {
-			text = x.tableText(name)
+		if cat.text != nil {
+			text = cat.text(x, value, name)
 		}
 		rows = append(rows, x.namedChoice(value, fmt.Sprintf("%d: %s", value, text), fmt.Sprintf("%d: %s", value, name)))
 	}
@@ -667,7 +671,7 @@ func (x *MapInspector) recordCatalog(category string) []ui.InspectionChoice {
 
 // recordCatalogRows are the editor's record catalogs, duplicates kept.
 var recordCatalogRows = []choiceCatalog{
-	{cache: "class", units: true, rows: func(x *MapInspector, emit func(int64, string)) {
+	{cache: "class", text: unitRowText, rows: func(x *MapInspector, emit func(int64, string)) {
 		if x.units == nil {
 			return
 		}

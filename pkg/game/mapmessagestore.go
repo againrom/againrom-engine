@@ -262,11 +262,10 @@ func (s *mapInspectionEdits) pageFields() []ui.InspectionField {
 			s.page = names[0]
 		}
 	}
-	place := cmp.Or(s.workspace.Sections, "title/briefing/eventNN/tipsNN.txt")
-	page := workspaceText("page", fmt.Sprintf(x.word("editor.pages.file"), place), s.page)
+	page := workspaceText("page", x.word("editor.pages.file"), s.page)
 	readers := s.pageReaders()
 	for i, name := range names {
-		page.Choices = append(page.Choices, x.textChoice(int64(i+1), name+": "+readers(name)))
+		page.Choices = append(page.Choices, x.namedChoice(int64(i+1), s.pageTitle(name)+": "+readers(name), name))
 	}
 	body, _ := x.pageText(s.workspace, s.page)
 	label := x.word("editor.pages.body")
@@ -922,4 +921,11 @@ func (s *mapInspectionEdits) mapTexts(w *editorWorkspaceState) (texts, rest []by
 		}
 	}
 	return texts, workspaceBytes(w)
+}
+
+// ownPage is the open map's page name where each page is a file of its own;
+// a map whose texts are the sections of one file has none.
+func (w *editorWorkspaceState) ownPage(name string) ([]byte, bool) {
+	b, ok := w.Pages[name]
+	return b, ok && w.Sections == ""
 }

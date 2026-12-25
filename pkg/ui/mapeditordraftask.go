@@ -23,9 +23,7 @@ func (e *MapEditor) closeWindow() {
 		e.cancelPopup()
 		return
 	}
-	e.prompt = editorPrompt{kind: promptDraft, draft: &draftAsk{held: e.prompt, message: e.message}}
-	e.message, e.input = "", editorInputState{}
-	e.popupOpened(popPrompt)
+	e.swapPrompt(editorPrompt{kind: promptDraft, draft: &draftAsk{held: e.prompt, message: e.message}}, "")
 }
 
 // draftSpec is the question.
@@ -37,8 +35,7 @@ func (e *MapEditor) draftSpec() popupSpec {
 // draftStay returns to the window with what is typed in it.
 func (e *MapEditor) draftStay() {
 	d := e.prompt.draft
-	e.prompt, e.message, e.input = d.held, d.message, editorInputState{}
-	e.popupOpened(popPrompt)
+	e.swapPrompt(d.held, d.message)
 }
 
 // draftDrop closes the window without what is typed in it.

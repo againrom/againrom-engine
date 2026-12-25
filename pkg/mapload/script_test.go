@@ -131,7 +131,13 @@ func TestTheThreeTargetUnitBands(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			src := alm.Script{Conditions: []alm.ScriptNode{
 				node("c", 7, 4, par(4, tc.value), par(5, 1), par(6, 2))}}
-			s, rep := compileBoth(t, src, tc.refs)
+			var s *sim.Script
+			var rep mapload.ScriptReport
+			if tc.name == "a negative number" { // the first game's rule alone
+				s, rep = compileWith(t, mapload.FirstGameScript, src, tc.refs)
+			} else {
+				s, rep = compileBoth(t, src, tc.refs)
+			}
 			got := s.Checks()[0]
 			if got.HasUnit != tc.resolve || got.Unit != tc.want {
 				t.Errorf("resolved to (%d, %v), want (%d, %v)",

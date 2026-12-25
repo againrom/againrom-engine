@@ -740,6 +740,9 @@ func (s *mapInspectionEdits) ModSummary() string {
 		return s.inspector.word("editor.mod.brokenchain")
 	}
 	if w.Project.Selected < 0 || w.Project.Selected >= len(w.Project.Missions) {
+		if w.Project.ownMap() != "" {
+			return s.inspector.word("editor.mod.play.not.say")
+		}
 		return s.inspector.word("editor.mod.unregistered")
 	}
 	m := w.Project.Missions[w.Project.Selected]

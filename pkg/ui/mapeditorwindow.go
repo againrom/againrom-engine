@@ -1979,10 +1979,7 @@ func (e *MapEditor) promptSpecBase() (popupSpec, bool) {
 		s := a.spec(e)
 		if a := e.prompt.area; a != nil && !a.box.Empty() && e.doc != nil {
 			// The question about a box drawn on the map leaves the box in view.
-			size, room, box := layoutPopup(s, e.font, e.bodyFont()).Rect.Size(), e.mapArea(), e.cellsOnScreen(a.box)
-			if (image.Rectangle{Min: s.At, Max: s.At.Add(size)}).Overlaps(box) {
-				s.At = freeSide([]popupSide{{right: true}, {x: room.Min.X}}, size, room, box, image.Rectangle{}).corner(size, room)
-			}
+			s.At = e.clearCorner(s, e.cellsOnScreen(a.box))
 		}
 		return s, true
 	}

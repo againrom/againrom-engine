@@ -82,6 +82,15 @@ type (
 	UnitFieldCheck = FieldCheck
 )
 
+// said is how an error names the field: its label, or its key where the label
+// is a word id of the editor.
+func (f Field) said() string {
+	if strings.HasPrefix(f.Label, "editor.") {
+		return f.Key
+	}
+	return f.Label
+}
+
 // unitFields is the one table of type-6 fields a caller may set. Offsets are
 // file offsets into the record (ALM-UNIT-040).
 var unitFields = []Field{
@@ -225,7 +234,7 @@ func (e *Editor) FieldValue(k Kind, i int, key string) (int64, error) {
 		return 0, fmt.Errorf("mapedit: no %s field %q", row.name, key)
 	}
 	if f.Text != nil {
-		return 0, fmt.Errorf("mapedit: %s is a text field", f.Label)
+		return 0, fmt.Errorf("mapedit: %s is a text field", f.said())
 	}
 	if f.Insert || f.CopyOffset > 0 || f.Offset >= len(rec) {
 		return 0, nil
@@ -271,23 +280,23 @@ func (e *Editor) SetFields(k Kind, i int, sets ...FieldSet) error {
 			return fmt.Errorf("mapedit: no %s field %q", w.sec.name, set.Key)
 		}
 		if f.Text != nil {
-			return fmt.Errorf("mapedit: %s is a text field", f.Label)
+			return fmt.Errorf("mapedit: %s is a text field", f.said())
 		}
 		if w.sec.locked != nil && w.sec.locked(i, f) {
-			return fmt.Errorf("mapedit: %s is read-only", f.Label)
+			return fmt.Errorf("mapedit: %s is read-only", f.said())
 		}
 		if seen[set.Key] {
 			return fmt.Errorf("mapedit: %s field %q is named twice", w.sec.name, set.Key)
 		}
 		seen[set.Key] = true
 		if set.Value < f.Min || set.Value > f.Max {
-			return fmt.Errorf("mapedit: %s %d is outside %d..%d", f.Label, set.Value, f.Min, f.Max)
+			return fmt.Errorf("mapedit: %s %d is outside %d..%d", f.said(), set.Value, f.Min, f.Max)
 		}
 		if f.Check == CheckUnitGroup && e.Profile().ReservedGroup(uint32(set.Value)) {
-			return fmt.Errorf("mapedit: %s %d is a value a script reads as a set of units", f.Label, set.Value)
+			return fmt.Errorf("mapedit: %s %d is a value a script reads as a set of units", f.said(), set.Value)
 		}
 		if f.Offset >= len(next) && set.Value == 0 {
-			return fmt.Errorf("mapedit: %s 0 adds nothing", f.Label)
+			return fmt.Errorf("mapedit: %s 0 adds nothing", f.said())
 		}
 		if f.Check == CheckStructureIdentity {
 			parts, err := e.structureIdentityParts(i, f.decode(next[f.Offset:]), set.Value)
@@ -301,7 +310,7 @@ func (e *Editor) SetFields(k Kind, i int, sets ...FieldSet) error {
 			next = w.sec.reshape(next)
 		}
 		if w.sec.length(e, next) != len(next) {
-			return fmt.Errorf("mapedit: %s %d would not be one type-%d record", f.Label, set.Value, w.sec.typeID)
+			return fmt.Errorf("mapedit: %s %d would not be one type-%d record", f.said(), set.Value, w.sec.typeID)
 		}
 		lo, hi = min(lo, f.Offset), max(hi, f.Offset+f.Width)
 	}
@@ -339,11 +348,11 @@ func (e *Editor) SetTextField(k Kind, i int, key, value string) error {
 		return fmt.Errorf("mapedit: no %s text field %q", w.sec.name, key)
 	}
 	if !utf8.ValidString(value) || strings.IndexByte(value, 0) >= 0 {
-		return fmt.Errorf("mapedit: %s needs valid text without NUL", f.Label)
+		return fmt.Errorf("mapedit: %s needs valid text without NUL", f.said())
 	}
 	out, err := e.TextField(*f.Text).Image(value)
 	if err != nil {
-		return fmt.Errorf("mapedit: %s: %w", f.Label, err)
+		return fmt.Errorf("mapedit: %s: %w", f.said(), err)
 	}
 	p := at + f.Offset
 	e.apply(edit{replace(p, e.data[p:p+f.Width], out)})

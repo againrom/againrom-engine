@@ -85,7 +85,7 @@ func scriptWindowTry(t *testing.T, e *ui.MapEditor, kind string, index int, key,
 	e.TextInput(value)
 	err := e.Key("enter")
 	if err != nil {
-		_ = e.Key("escape")
+		dropWindow(e)
 	}
 	return err
 }

@@ -83,7 +83,7 @@ func TestSecondMapClickPicksTheSpeaker(t *testing.T) {
 	}{{secondSpeakerCells[0], ""}, {secondSpeakerCells[1], "npc=12"}} {
 		e := ui.NewMapEditor(nil, nil, func(string) (*ui.InspectionDocument, error) { return doc, nil })
 		e.SetCardFont(viewsCardFont())
-		e.Layout(1920, 1200)
+		e.Layout(2400, 1200) // the list at the left leaves both cells free
 		e.SetPanelProfile([]byte(`{"right":{"minimized":true,"view":"plain","width":520}}`), nil, nil)
 		if err := e.Open("second.alm"); err != nil {
 			t.Fatal(err)

@@ -63,8 +63,9 @@ func TestScorched1149ViewerUsesDeadGeometryAndPreservesMap(t *testing.T) {
 			t.Fatalf("dead sheet/geometry differs: %+v", places)
 		}
 	}
-	if len(v.ambientStatics) != 1 || v.ambientStatics[0].fireObject != -2 {
-		t.Fatal("burned scenery retained living ambience")
+	// Both cells keep the animals of the object as it was placed.
+	if len(v.ambientStatics) != 2 || v.ambientStatics[0].fireObject != -2 || v.ambientStatics[1].fireObject != -1 {
+		t.Fatalf("burned scenery retained living ambience: %+v", v.ambientStatics)
 	}
 	v.SetScorchedCells(nil)
 	if !slices.Equal(v.grid.Tiles, base) || v.staticsFlat[0].Class != live {

@@ -310,9 +310,9 @@
          {"on": "talk", "slot": "talk", "cite": ["R2-ENGINE-246", "R2-ENGINE-687"]}
        ], "cite": ["R2-ENGINE-248", "DIV-2967", "DIV-4372"]},
        "clocks": [
-         {"name": "inn-cycle", "period-ms": 100, "compare": "greater", "process": true, "unstamped": "stamp", "cite": ["R2-ENGINE-248", "R2-ENGINE-6851"]},
-         {"name": "inn-tender", "period-ms": 83, "compare": "greater", "process": true, "unstamped": "stamp", "cite": ["R2-ENGINE-248", "R2-ENGINE-6851"]},
-         {"name": "inn-steam", "period-ms": 10000, "compare": "greater", "process": true, "unstamped": "stamp", "cite": ["R2-ENGINE-248", "R2-ENGINE-6851"]}
+         {"name": "inn-cycle", "period-ms": 100, "compare": "greater", "process": true, "unstamped": "stamp", "cite": ["R2-ENGINE-248"]},
+         {"name": "inn-tender", "period-ms": 83, "compare": "greater", "process": true, "unstamped": "stamp", "cite": ["R2-ENGINE-248"]},
+         {"name": "inn-steam", "period-ms": 10000, "compare": "greater", "process": true, "unstamped": "stamp", "cite": ["R2-ENGINE-248"]}
        ],
        "lifecycle": "shown",
        "advance-when": "active",
@@ -320,7 +320,7 @@
          {"name": "candle", "program": "loop", "art": "candle", "frames": 10, "loop": 9, "cite": ["R2-ENGINE-248", "DIV-2967"]},
          {"name": "cauldron", "program": "loop", "art": "cauldron", "frames": 21, "loop": 20, "cite": ["R2-ENGINE-248", "DIV-2967"]},
          {"name": "tender", "program": "alternating", "clock": "inn-tender", "keep": true,
-          "delay": {"draw": "tender", "raw": 32768, "divide": 16, "base": 3000, "cite": ["R2-ENGINE-248", "R2-ENGINE-6851"]},
+          "delay": {"draw": "tender", "raw": 32768, "divide": 16, "base": 3000, "cite": ["R2-ENGINE-248"]},
           "states": [
             {"name": "drink", "art": "drink", "complete": 40, "when": "odd", "motion": "ping-pong",
              "frame-sounds": [{"frame": 30, "slot": "drink", "cite": ["R2-ENGINE-248"]}],

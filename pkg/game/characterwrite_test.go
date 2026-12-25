@@ -206,7 +206,7 @@ func TestNewCharacterIsGeneratedStoredAndListed(t *testing.T) {
 // The campaign's starts keep their setup: the second game's accept shows the
 // town and the first game's opens the mission; the character start shows
 // neither and opens no map. Its name field opens empty in the second game
-// alone (HERO-240, TEXT-073, R2-ENGINE-6791).
+// alone (HERO-240, TEXT-073).
 func TestCharacterStartLeavesTheCampaignStarts(t *testing.T) {
 	for _, tc := range []struct {
 		id   string

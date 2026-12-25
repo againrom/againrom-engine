@@ -66,9 +66,9 @@ var panelCloses = []struct {
 		left:  func(e *MapEditor) bool { return e.prompt.open() },
 	},
 	{
-		name:  "metadata prompt typed, Esc",
+		name:  "metadata prompt typed, Esc and Do not apply",
 		setup: func(e *MapEditor) { e.openMetadata("name"); e.TextInput("x") },
-		close: func(e *MapEditor) error { return e.Key("escape") },
+		close: func(e *MapEditor) error { err := e.Key("escape"); e.draftDrop(); return err },
 		left:  func(e *MapEditor) bool { return e.prompt.open() },
 	},
 	{

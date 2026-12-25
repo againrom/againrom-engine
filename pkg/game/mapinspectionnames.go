@@ -27,18 +27,23 @@ func (x *MapInspector) otherWord(id string) string {
 	return ""
 }
 
+// tableWord is otherWord of name under prefix, whose ids are in small letters.
+func (x *MapInspector) tableWord(prefix, name string) string {
+	return x.otherWord(prefix + strings.ToLower(name))
+}
+
 // unitWord is the page's word for the table row name: of the name before its
 // variant, or of the name without its last number, the number after it.
 func (x *MapInspector) unitWord(name string) string {
 	stem, _, _ := strings.Cut(name, ".")
-	if w := x.otherWord("editor.unit.name." + strings.ToLower(stem)); w != "" {
+	if w := x.tableWord("editor.unit.name.", stem); w != "" {
 		return w
 	}
 	base := strings.TrimRight(stem, "0123456789")
 	if base == stem {
 		return ""
 	}
-	if w := x.otherWord("editor.unit.name." + strings.ToLower(base)); w != "" {
+	if w := x.tableWord("editor.unit.name.", base); w != "" {
 		return w + " " + stem[len(base):]
 	}
 	return ""
@@ -56,6 +61,9 @@ func (x *MapInspector) tableText(name string) string {
 	}
 	return w
 }
+
+// unitRowText is tableText as the text of a catalog of unit rows.
+func unitRowText(x *MapInspector, _ int64, name string) string { return x.tableText(name) }
 
 // gameUnitName is the name the install's own text gives unit class id, ""
 // for none.
@@ -97,6 +105,20 @@ func (x *MapInspector) rowText(id mapload.Identity) string {
 	return table
 }
 
+// buildingText is how the page names structure kind, whose table row is name:
+// the install's own name of the kind with the table's name after it, or name
+// itself on an English page and where the install names none.
+func (x *MapInspector) buildingText(kind uint32, name string) string {
+	if x.pageLanguage() == words.English {
+		return name
+	}
+	own := strings.TrimSpace(x.fontUTF8(ui.BuildingDisplayName(x.panelWords, int(byte(kind)), "")))
+	if own == "" || own == name {
+		return name
+	}
+	return fmt.Sprintf(x.word("editor.unit.name.both"), own, name)
+}
+
 // rowName is the table's own name of identity id's row.
 func (x *MapInspector) rowName(id mapload.Identity) string {
 	if id.Kind == mapload.UnitCreature {
@@ -108,7 +130,7 @@ func (x *MapInspector) rowName(id mapload.Identity) string {
 // playerText is how the page shows the player a map names name: the page's
 // word for a name the game's own maps use, else the name.
 func (x *MapInspector) playerText(name string) string {
-	if w := x.otherWord("editor.player.name." + strings.ToLower(strings.TrimSpace(name))); w != "" {
+	if w := x.tableWord("editor.player.name.", strings.TrimSpace(name)); w != "" {
 		return w
 	}
 	return name

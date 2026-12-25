@@ -30,6 +30,7 @@ func TestEditorPersonWindowNativeDraftSaveAndColdLoad(t *testing.T) {
 			if err := e.Open("person.alm"); err != nil {
 				t.Fatal(err)
 			}
+			e.PopupRect() // the list stands before the unit opens
 			selectUnitFull(t, e, recordOf(doc, "Unit", 0), false)
 			c := &editorClicker{t: t}
 			var field func(string) ui.InspectionField

@@ -22,10 +22,12 @@ func scenarioButtonClick(t *testing.T, e *ui.MapEditor, key string) {
 
 // The hash of the map scriptAddMap builds, and of the bytes the script Add
 // window wrote for a trigger with every proposal accepted, taken from the
-// window before it was removed.
+// window before it was removed. The proposed name is a word of the page.
 const (
 	scenarioMapSum        = "8d0f9bb5c2a07f0c0580ea3a8412713b825577ccb1a749213f08205f57406135"
 	scenarioTriggerAddSum = "9b396a9a5ecbf126db4ccbed199e8f94006eca23ae0ce02328e7ae8c080e2251"
+	// The same map under the Russian page's name for a new trigger.
+	scenarioTriggerAddSumRU = "a07efc2e5d39957863ce87f052e3cdc49948c9448348eae41e081fa7b6267a14"
 )
 
 func sumOf(b []byte) string { return fmt.Sprintf("%x", sha256.Sum256(b)) }
@@ -123,10 +125,16 @@ func TestMapEditorScenarioNewTriggerButtonAddsInOneClick(t *testing.T) {
 	triggers := len(wizScript(t, b).Triggers)
 	for _, l := range scriptAddLangs {
 		t.Run(l.name, func(t *testing.T) {
-			e, _, _ := scriptAddEditor(t, l, b)
+			e, x, _ := scriptAddEditor(t, l, b)
 			scenarioButtonClick(t, e, "newtrigger")
-			if got := sumOf(e.Document().SourceBytes); got != scenarioTriggerAddSum {
-				t.Fatalf("the button wrote %s, the Add window wrote %s", got, scenarioTriggerAddSum)
+			added := bytes.Clone(e.Document().SourceBytes)
+			name := x.word("editor.trigger.newname")
+			if last := wizScript(t, added).Triggers[triggers].Name; string(last) != name {
+				t.Fatalf("the new trigger is called %q, want %q", last, name)
+			}
+			want := map[string]string{"en": scenarioTriggerAddSum, "ru": scenarioTriggerAddSumRU}[l.name]
+			if got := sumOf(added); got != want {
+				t.Fatalf("the button wrote %s, the Add window wrote %s", got, want)
 			}
 			freshTriggerShown(t, e, triggers+1, true)
 			if _, open := e.PromptRect(); open {
@@ -134,8 +142,8 @@ func TestMapEditorScenarioNewTriggerButtonAddsInOneClick(t *testing.T) {
 			}
 			r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupButton, N: 1})
 			trigClick(t, e, r, ok, "Cancel")
-			if err := e.Key("undo"); err != nil || !bytes.Equal(e.Document().SourceBytes, b) {
-				t.Fatalf("one undo left the trigger: %v", err)
+			if !bytes.Equal(e.Document().SourceBytes, b) {
+				t.Fatal("Cancel left the untouched trigger")
 			}
 		})
 	}

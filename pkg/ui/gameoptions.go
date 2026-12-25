@@ -49,6 +49,9 @@ type gameOptionDefinition struct {
 	// label when wordWins, and stands in for an absent one otherwise.
 	word     string
 	wordWins bool
+	// hint is the engine's word for the row's hover hint, and hintOff the
+	// one that follows it where the page offers Off.
+	hint, hintOff string
 	// choiceWords stand in for absent choice captions, one per value.
 	choiceWords []string
 	// unknown: a negative value, a party with no reading, shows "--".
@@ -92,12 +95,12 @@ var gameOptionTable = [gameOptionCount]gameOptionDefinition{
 		word: "options.loot_dots", wordWins: true},
 	// The automatic-casting level: Off, Minimum, Average, Maximum. The first
 	// game offers all four and starts Off (DIV-3006); the second offers its
-	// three levels and starts at Average, the constructor's (DIV-3007). The
-	// row reads the install's captions when the game supplies them, the
-	// engine's words otherwise (DIV-3011).
+	// three levels and starts at Average, the constructor's (DIV-3007). Its
+	// name is the engine's word in both games (DIV-7396); a level reads the
+	// install's caption when the game supplies it (DIV-3011).
 	GameOptionAutoCast: {key: "AutoCastMode", name: "autocast-mode", choices: 4, rect: image.Rect(240, 340, 456, 364), focus: 140, commit: 13,
 		steps: &gameOptionSteps{map[string][]int{"": {0, 1, 2, 3}, "rom1": {0, 1, 2, 3}, "rom2": {1, 2, 3}}, map[string]int{"": 0, "rom1": 0, "rom2": 2}},
-		word:  "options.autocast", choiceWords: []string{"options.autocast_off", "options.autocast_minimum", "options.autocast_average", "options.autocast_maximum"}},
+		word:  "options.autocast", wordWins: true, hint: "options.autocast_hint", hintOff: "options.autocast_hint_off", choiceWords: []string{"options.autocast_off", "options.autocast_minimum", "options.autocast_average", "options.autocast_maximum"}},
 	// The second game's row alone (R2-ENGINE-1195, R2-ASSET-150).
 	GameOptionMessageColours: {key: "MessageColours", name: "message-colours", choices: 2, rect: image.Rect(240, 364, 456, 388), focus: 150, commit: 12,
 		only: "rom2", word: "options.message_colours"},
@@ -238,6 +241,12 @@ func (a *App) SetGameOptionControls(c GameOptionControls) {
 		for o, d := range gameOptionTable {
 			if d.word != "" && (d.wordWins || c.Words.Labels[o] == "") {
 				c.Words.Labels[o] = f.menuWord(d.word)
+			}
+			if d.hint != "" {
+				c.Words.Hints[o] = f.menuWord(d.hint)
+				if GameOption(o).Offered(c.Column, 0) {
+					c.Words.Hints[o] += " " + f.menuWord(d.hintOff)
+				}
 			}
 			for i, word := range d.choiceWords {
 				if c.Words.Choices[o][i] == "" {

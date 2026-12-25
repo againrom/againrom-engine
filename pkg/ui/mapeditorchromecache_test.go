@@ -236,7 +236,7 @@ func TestEditorUnitNameTypingBuildsPreviewAfterPause(t *testing.T) {
 	}
 	e.obj.focus = name
 	base := counted.builds
-	typed := e.obj.buf[name]
+	typed := "" // the first letter replaces the name the field opened with
 	for _, s := range []string{"x", "y", "z"} {
 		e.TextInput(s)
 		typed += s

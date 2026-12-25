@@ -27,6 +27,7 @@ var CaseFoldAllowed = map[string]string{
 	"cmd/divcensus/main.go#main":                                  "reads a ledger row's status text",
 	"cmd/divcensus/main.go#visible":                               "reads a ledger row's subsystem text",
 	"pkg/editorapp/run.go#runAs":                                  "matches a record kind typed on the command line",
+	"pkg/game/mapinspectionnames.go#MapInspector.tableWord":       "makes the word id of a table's name",
 	"cmd/savtool/document.go#sameLeaves":                          "folds the record paths of a save's state tree, which are not file names",
 	"cmd/screenshot/town.go#captureSelectedTavern":                "matches a button label in a witness",
 	"cmd/starter/app.go#app.layout":                               "compares ini keys of the starter's bases",

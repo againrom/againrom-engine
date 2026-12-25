@@ -131,7 +131,7 @@ func TestEditorCastingStructureFieldsStopAt255(t *testing.T) {
 					if !bytes.Equal(before, s.model.Bytes()) || !strings.Contains(shown, "0..255") {
 						t.Fatalf("%s %s 256: bytes changed or no message (%q)", route, key, shown)
 					}
-					_ = e.Key("escape")
+					dropWindow(e)
 					continue
 				}
 				want := bytes.Clone(before)

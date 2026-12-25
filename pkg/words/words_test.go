@@ -31,9 +31,10 @@ var sameWord = map[string]string{
 const editorPrefix = "editor."
 
 // recaptioned holds ids whose words were changed on purpose after the dump:
-// the shortcut slots now serve books and inventory, not spells only. A row led
-// by a language holds for that language alone.
-var recaptioned = map[string]bool{"keys.action.spell": true,
+// the shortcut slots now serve books and inventory, not spells only, and the
+// owner named the support setting anew. A row led by a language holds for that
+// language alone.
+var recaptioned = map[string]bool{"keys.action.spell": true, "options.autocast": true,
 	"ru options.loot_dots": true, "ru options.pathfinding": true, "ru tooltip.delay": true, "ru tooltip.delay_options": true}
 
 // laterIDs are ids authored after the dump, like the editor words.
@@ -53,6 +54,7 @@ var laterIDs = map[string]bool{"keys.action.message-colours": true, "options.mes
 	"mapchoice.empty": true, "mapchoice.received": true, "session.return": true,
 	"session.score.team": true,
 	"autocast.choose":    true, "autocast.manual": true,
+	"options.autocast_hint": true, "options.autocast_hint_off": true,
 	"session.net.left": true, "session.net.lost": true, "session.net.desync": true,
 	"session.net.waits":   true,
 	"connect.unreachable": true, "connect.fetchmap": true, "connect.othergame": true, "connect.otherbuild": true, "connect.othermods": true, "connect.nomap": true, "connect.full": true, "connect.refused": true, "connect.over": true, "session.net.nomap": true,
@@ -280,7 +282,14 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 					if fn, ok := n.Fun.(*ast.Ident); ok && (fn.Name == "word" || fn.Name == "text") && len(n.Args) == 1 {
 						args = append(args, n.Args[0])
 					}
-					if ok && (sel.Sel.Name == "wordChoices" || sel.Sel.Name == "num" || sel.Sel.Name == "choice") {
+					if ok && (sel.Sel.Name == "wordChoices" || sel.Sel.Name == "num" || sel.Sel.Name == "choice" || sel.Sel.Name == "plainWord") {
+						args = append(args, n.Args...)
+					}
+					// The names a table gives are words under a prefix.
+					if ok && sel.Sel.Name == "tableWord" && len(n.Args) == 2 {
+						args = append(args, &ast.BinaryExpr{X: n.Args[0], Op: token.ADD})
+					}
+					if fn, ok := n.Fun.(*ast.Ident); ok && fn.Name == "serverIDCatalog" {
 						args = append(args, n.Args...)
 					}
 					// wordErr(id, figures...) holds the id the editor reads in
@@ -461,6 +470,15 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 		// The character store's game rows hold the list's last row word as a
 		// struct field.
 		if id == "characters.new" {
+			continue
+		}
+		// The rows of Game Options hold their hints as struct fields.
+		if strings.HasPrefix(id, "options.autocast_hint") {
+			continue
+		}
+		// The question about units given to another owner or group holds its
+		// button's word in a variable.
+		if id == "editor.group.warngo" || id == "editor.owner.warngo" {
 			continue
 		}
 		// The place windows of the editor take their help word as an argument.

@@ -44,9 +44,13 @@ func (e *MapEditor) ownerSpec() popupSpec {
 			buildings++
 		}
 	}
+	notes := []string{fmt.Sprintf(e.word("editor.owner.text"), buildings, len(p.units)-buildings)}
+	if p.list.Len() == 0 {
+		notes = []string{e.word("editor.owner.noplayers")}
+	}
 	return e.questionSpec(question{title: e.word("editor.owner.title"), list: p.list, listRows: min(groupListRows, max(1, p.list.Len())),
-		notes: []string{fmt.Sprintf(e.word("editor.owner.text"), buildings, len(p.units)-buildings)}, state: true,
-		buttons: []string{e.word("editor.button.ok"), e.word("editor.button.cancel")}})
+		notes: notes, state: true,
+		buttons: []string{e.word("editor.button.ok"), e.word("editor.button.cancel")}, disabled: []bool{p.list.Len() == 0, false}})
 }
 
 // ownerChosen gives the records to the highlighted player as one edit and one
@@ -76,7 +80,7 @@ func (e *MapEditor) groupsGivenAway(units []RecordRef, owner int) []groupWarning
 		i, ok := at[r]
 		return !ok || r.Kind != KindUnit || e.doc.Records[i].Player == owner
 	})
-	if e.doc.GroupsByOwner {
+	if e.groupScope().ownerMask != 0 {
 		return e.groupEmptied(moving, -1)
 	}
 	var out []groupWarning

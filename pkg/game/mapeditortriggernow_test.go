@@ -78,8 +78,8 @@ func freshTriggerShown(t *testing.T, e *ui.MapEditor, triggers int, palette bool
 }
 
 // Typing replaces the selected name and Apply writes it; one undo takes the
-// named trigger out and one redo puts it back. Cancel leaves the trigger in
-// the map; one undo takes it out and one redo puts it back. The palette
+// named trigger out and one redo puts it back. Cancel takes the untouched
+// trigger out; one redo puts it back and one undo takes it out. The palette
 // stays open when the wizard closes. EN and RU.
 func TestMapEditorOneClickTriggerUndoesInOneStep(t *testing.T) {
 	b := scriptAddMap(t)
@@ -115,12 +115,12 @@ func TestMapEditorOneClickTriggerUndoesInOneStep(t *testing.T) {
 			added := slices.Clone(c.Document().SourceBytes)
 			r, ok := c.FindControl(ui.ControlQuery{Role: ui.ControlPopupButton, N: 1})
 			trigClick(t, c, r, ok, "Cancel")
-			if !slices.Equal(c.OpenWindows(), []string{"list"}) || !bytes.Equal(c.Document().SourceBytes, added) {
+			if !slices.Equal(c.OpenWindows(), []string{"list"}) || !bytes.Equal(c.Document().SourceBytes, b) {
 				t.Fatalf("Cancel left windows %q, the trigger kept %v", c.OpenWindows(), bytes.Equal(c.Document().SourceBytes, added))
 			}
 			e = c
-			step("undo", b)
 			step("redo", added)
+			step("undo", b)
 		})
 	}
 }
@@ -174,8 +174,8 @@ func TestMapEditorNewTriggerKeyWorksFromTheMap(t *testing.T) {
 }
 
 // The join with the add ends with the wizard session the click opened. A
-// save between the add and the rename, and a Cancel followed by a later
-// opening of the same trigger, each leave the rename its own history entry.
+// save between the add and the rename, and a Cancel followed by a redo and a
+// later opening of the trigger, each leave the rename its own history entry.
 // EN and RU.
 func TestMapEditorOneClickJoinEndsWithTheWizardSession(t *testing.T) {
 	b := scriptAddMap(t)
@@ -229,6 +229,7 @@ func TestMapEditorOneClickJoinEndsWithTheWizardSession(t *testing.T) {
 			if !slices.Equal(c.OpenWindows(), []string{"list"}) {
 				t.Fatalf("Cancel left windows %q", c.OpenWindows())
 			}
+			step(c, "redo", added, "after a Cancel")
 			shown := false
 			for row := 0; row < 64 && !shown; row++ {
 				scenarioOpen(t, c)

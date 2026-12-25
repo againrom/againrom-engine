@@ -316,7 +316,7 @@ func TestMissionMapTitleAndBriefingPagesAreTheRowsTexts(t *testing.T) {
 		t.Fatal("no page body field")
 		return ui.InspectionField{}
 	}
-	if f := body("briefing.txt"); !strings.Contains(f.Label, "briefing.txt") {
+	if f := body("briefing.txt"); f.Label != s.inspector.word("editor.panel.briefing") {
 		t.Fatalf("the text window does not name its page: %q", f.Label)
 	}
 	s.workspace.Pages[briefingPage] = []byte("Old page\r\n")

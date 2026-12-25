@@ -14,22 +14,22 @@ section says what differs in the second.
 Good to know:
 
 - Ctrl+Z takes the last change back. F1 lists all keys.
-- A window lies over the map. Drag it aside by its title, or close it with the x.
+- You can drag a window aside by its title, or close it with the x.
 - Esc puts down what you hold: a brush, a unit, a building.
 
 ## New map
 
 1. Press **New map...** in the **Map** column.
-2. The **New map size** field already holds a size. Erase it with Backspace,
-   type `48x48` and press Enter. Each side is 32 to 256 and divides by 8.
+2. Type `48x48` in **New map size** and press Enter. Each side is 32 to 256 and
+   divides by 8.
 3. In **New map mode** leave the height and the land as they are and press
    **Single-player**.
 
 The map opens under the **Map** window. The bright square is the part of the map
 where play goes on. Put everything inside it.
 
-4. In the **Map** window press the **Name** row, erase the old name, type
-   `Goblins on the road` and press Enter.
+4. In the **Map** window press the **Name** row, type `Goblins on the road` and
+   press Enter.
 
 The **Victory** row is red: **nothing wins this map: it is endless**. You will
 mend this below.
@@ -39,7 +39,7 @@ mend this below.
 1. Press the **Terrain brush** button above the map, or the T key.
 2. In the **Terrain** window press the picture of **Road**. Rest the pointer on a
    picture to read its name.
-3. Press **-** beside **Size** once. Drag the window aside.
+3. Press **-** beside **Size** once.
 4. Hold the left button and draw a road from the lower left corner of the bright
    square to the upper right one.
 
@@ -47,15 +47,15 @@ mend this below.
 
 1. Press **Trees** at the top. The tool **Forest** is chosen.
 2. Press two pictures of trees: this ticks them.
-3. Press **Dense**, move the window aside, and click beside the road. Nothing
-   grew? Click again: the brush leaves some cells empty.
+3. Press **Dense** and click beside the road. Nothing grew? Click again: the brush
+   leaves some cells empty.
 4. Press **Structures** at the top and choose a house. Click on the grass beside
    the road. Press Esc.
 
 ## Three enemies
 
 1. Press **Units** at the top.
-2. Set **Player** to **2: Enemy**. What you place now belongs to the enemy.
+2. **Player** stands on **2: Enemy**: what you place now belongs to the enemy.
 3. Find the heading **Goblins** and press the first picture: the weakest goblin.
 4. Click three cells of the road, about five cells apart. Goblins that stand
    together attack together, and a new hero falls to them.
@@ -77,9 +77,6 @@ A trigger is a rule: when something is so, do something.
 4. Press **Add action** and choose **Start dialog** in **Action**.
 5. Press **Configure** beside it. Type `Three goblins hold the road. Drive them
    off.` and press **Apply**.
-
-Esc in the trigger window drops what you typed without a question. Press
-**Apply** first.
 
 ## The objective
 
@@ -135,8 +132,6 @@ shows how, with this same map.
 The ground, trees, buildings, units, the start place, saving and F5 work the same
 way. This differs:
 
-- The new map has no players. Press **Players** at the top, then **Add** twice:
-  for the party and for the enemy. Do this before you place units.
 - The start message is the action **Show event text** with a number, for example
   1. Press **Apply**, close the window, press X, enter the page `event1` and write
   its text.

@@ -38,6 +38,9 @@ func (s *mapInspectionEdits) AddScript(kind ui.RecordKind) (_ *ui.InspectionDocu
 	})
 }
 
+// newTriggerName is the name a trigger placed without one takes.
+const newTriggerName = "Trigger"
+
 // addNamedTrigger places a new trigger called name that fires once.
 func addNamedTrigger(m *mapedit.Editor, name string) error {
 	limits := m.Profile()
@@ -61,7 +64,7 @@ func addScriptRecord(m *mapedit.Editor, k mapedit.Kind) (uint32, error) {
 	var id uint32
 	limits := m.Profile()
 	if k == mapedit.KindTrigger {
-		return 0, addNamedTrigger(m, "Trigger")
+		return 0, addNamedTrigger(m, newTriggerName)
 	}
 	if k == mapedit.KindCondition && limits.Registers > 0 && m.Count(k) >= limits.Checks() {
 		return 0, errChecksFull(limits)

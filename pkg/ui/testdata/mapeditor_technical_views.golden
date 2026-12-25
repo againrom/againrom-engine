@@ -39,7 +39,7 @@ title "Unit #0"
 1 "Corpse drops" "" [] ""
 2 "Add carried item" "0" [] ""
 3 "Carried item 1" "0x0102: Mace" [] ""
-tabs [] active 0 columns 3
+tabs [] active 0 columns 2
 buttons ["Apply" "Cancel" "Reset overrides" "Compact"]
 == en Unit section 1
 title "Unit #0"
@@ -82,7 +82,7 @@ title "Unit #0"
 1 "Corpse drops" "" [] ""
 2 "Add carried item" "0" [] ""
 3 "Carried item 1" "0x0102: Mace" [] ""
-tabs [] active 0 columns 3
+tabs [] active 0 columns 2
 buttons ["Apply" "Cancel" "Reset overrides" "Compact"]
 == en Unit section 2
 title "Unit #0"
@@ -125,7 +125,7 @@ title "Unit #0"
 1 "Corpse drops" "" [] ""
 2 "Add carried item" "0" [] ""
 3 "Carried item 1" "0x0102: Mace" [] ""
-tabs [] active 0 columns 3
+tabs [] active 0 columns 2
 buttons ["Apply" "Cancel" "Reset overrides" "Compact"]
 == en Unit section 3
 title "Unit #0"
@@ -168,7 +168,7 @@ title "Unit #0"
 1 "Corpse drops" "" [] ""
 2 "Add carried item" "0" [] ""
 3 "Carried item 1" "0x0102: Mace" [] ""
-tabs [] active 0 columns 3
+tabs [] active 0 columns 2
 buttons ["Apply" "Cancel" "Reset overrides" "Compact"]
 == en Structure section 0
 title "Structure #0"
@@ -243,7 +243,7 @@ title "Unit #0"
 1 "Corpse drops" "" [] ""
 2 "Add carried item" "0" [] ""
 3 "Carried item 1" "0x0102: Mace" [] ""
-tabs [] active 0 columns 3
+tabs [] active 0 columns 2
 buttons ["Применить" "Отмена" "Сброс параметров" "Кратко"]
 == ru Unit section 1
 title "Unit #0"
@@ -286,7 +286,7 @@ title "Unit #0"
 1 "Corpse drops" "" [] ""
 2 "Add carried item" "0" [] ""
 3 "Carried item 1" "0x0102: Mace" [] ""
-tabs [] active 0 columns 3
+tabs [] active 0 columns 2
 buttons ["Применить" "Отмена" "Сброс параметров" "Кратко"]
 == ru Unit section 2
 title "Unit #0"
@@ -329,7 +329,7 @@ title "Unit #0"
 1 "Corpse drops" "" [] ""
 2 "Add carried item" "0" [] ""
 3 "Carried item 1" "0x0102: Mace" [] ""
-tabs [] active 0 columns 3
+tabs [] active 0 columns 2
 buttons ["Применить" "Отмена" "Сброс параметров" "Кратко"]
 == ru Unit section 3
 title "Unit #0"
@@ -372,7 +372,7 @@ title "Unit #0"
 1 "Corpse drops" "" [] ""
 2 "Add carried item" "0" [] ""
 3 "Carried item 1" "0x0102: Mace" [] ""
-tabs [] active 0 columns 3
+tabs [] active 0 columns 2
 buttons ["Применить" "Отмена" "Сброс параметров" "Кратко"]
 == ru Structure section 0
 title "Structure #0"

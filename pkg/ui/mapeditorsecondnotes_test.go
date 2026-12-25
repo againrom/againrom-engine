@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"strings"
 	"testing"
 
 	"againrom/pkg/scriptprofile"
@@ -53,18 +52,18 @@ func TestMapPanelLinesCarryTheirNotes(t *testing.T) {
 		seen[l.label] = l
 	}
 	mode := seen[e.word("editor.panel.mode")]
-	if !strings.HasSuffix(mode.value, "\nmode note") || mode.link != linkMode {
+	if mode.note != "mode note" || mode.link != linkMode {
 		t.Errorf("mode line %+v", mode)
 	}
-	if l := seen[e.word("editor.panel.start")]; !strings.HasSuffix(l.value, "\nstart note") || l.link != linkStart {
+	if l := seen[e.word("editor.panel.start")]; l.note != "start note" || l.link != linkStart {
 		t.Errorf("start line %+v", l)
 	}
-	if l := seen[e.word("editor.panel.players")]; !strings.HasSuffix(l.value, "\nsides note") || l.link != linkPlayers {
+	if l := seen[e.word("editor.panel.players")]; l.note != "sides note" || l.link != linkPlayers {
 		t.Errorf("players line %+v", l)
 	}
 	plain := e.panelLines(InspectionMapFacts{Mode: 1}, nil)
 	for _, l := range plain {
-		if strings.Contains(l.value, "note") {
+		if l.note != "" {
 			t.Errorf("a line with no note carries one: %+v", l)
 		}
 		if l.label == e.word("editor.panel.mode") && l.link != linkMode {

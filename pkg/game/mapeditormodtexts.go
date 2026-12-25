@@ -340,8 +340,8 @@ func (s *mapInspectionEdits) missionPageOf(m mod.Mission, key, lang string) stri
 	if key == missionBriefKey {
 		page = briefingPage
 	}
-	b, ok := s.workspace.Pages[page]
-	if !ok || !s.opensMission(m) || s.workspace.Sections != "" || lang != x.pageLanguage() {
+	b, ok := s.workspace.ownPage(page)
+	if !ok || !s.opensMission(m) || lang != x.pageLanguage() {
 		layer, err := m.ReadPageLayer(mod.PageMod, x.mod.dir, lang)
 		if err != nil || layer.Lang != lang {
 			return ""

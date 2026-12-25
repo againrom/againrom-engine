@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	"againrom/pkg/data"
 	"againrom/pkg/sim"
 )
 
@@ -53,6 +54,26 @@ func TestSourceConstructor1110LiteralOperandsAndMissingTable(t *testing.T) {
 	table.Shapes = nil
 	if got := SourceConstructedItem(sim.PlainItem(0x0101), table); got.SourceEquipment.Class != 0 {
 		t.Fatal("partial table invented identity factors")
+	}
+}
+
+// TestAThingMadeDuringAMissionHasItsWeight: what a death or a random sack draws
+// weighs at once, as its code does, and keeps its price and effects.
+func TestAThingMadeDuringAMissionHasItsWeight(t *testing.T) {
+	table := sourceActorConstructorTable()
+	drawn := sim.ItemInstance{Code: 0x0701, Price: 40, Effects: []sim.ItemEffect{{Kind: 2, Operand: 3}}}
+	table.DeathItems = func(sim.DeathItemRoll, func() int) []sim.ItemInstance {
+		return []sim.ItemInstance{drawn, sim.PlainItem(0x0101), {}}
+	}
+	got := table.deathItemDraw()(sim.DeathItemRoll{Sack: true}, nil)
+	if len(got) != 3 || !got[2].Empty() || got[0].Price != 40 || !reflect.DeepEqual(got[0].Effects, drawn.Effects) {
+		t.Fatalf("the draw became %+v", got)
+	}
+	for _, item := range got[:2] {
+		want, ok, err := data.ItemCodeWeight(data.ItemCode(item.Code), table.Shapes, table.Materials, table.Armors, table.Shields, table.Weapons)
+		if err != nil || !ok || !item.WeightPresent || int32(item.Weight) != want {
+			t.Errorf("code %#x weighs %d (%v), want %d (%v, %v)", item.Code, item.Weight, item.WeightPresent, want, ok, err)
+		}
 	}
 }
 

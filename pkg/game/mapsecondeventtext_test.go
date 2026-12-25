@@ -79,7 +79,7 @@ func TestSecondMapEditorShowsAndEditsTheMissionTextSections(t *testing.T) {
 		labels = append(labels, c.Label)
 	}
 	unnamed := x.word("editor.text.unnamed")
-	if want := []string{"briefing: " + unnamed, "event5: Action 1", "event7: " + unnamed}; !slices.Equal(labels, want) {
+	if want := []string{"Briefing: " + unnamed, "Message 5: Action 1", "Message 7: " + unnamed}; !slices.Equal(labels, want) {
 		t.Fatalf("section choices %q, want %q", labels, want)
 	}
 	if kind := d.Script.Catalog.ParameterKind(false, 2, [10]uint32{mapload.ScriptInt}, 0); kind != ui.ScriptMessageParameter {

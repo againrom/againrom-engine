@@ -7,7 +7,7 @@ import (
 )
 
 // The editor's host text folds Ё, ё and the guillemets to their plain forms on
-// the Russian selector and keeps every other byte of the install's alphabet.
+// every selector and keeps every other byte of the install's alphabet.
 func TestInspectionHostTextFoldsEditorGlyphs(t *testing.T) {
 	x := &MapInspector{font: &text.Font{Selector: 1}}
 	want := EncodeInstallText(`"Елка" еще`, 1)
@@ -18,7 +18,7 @@ func TestInspectionHostTextFoldsEditorGlyphs(t *testing.T) {
 		t.Errorf("host text = %q", got)
 	}
 	en := &MapInspector{font: &text.Font{Selector: 0}}
-	if got, want := en.faceEncode("«a"), "\xaba"; got != want {
+	if got, want := en.faceEncode("«a"), `"a`; got != want {
 		t.Errorf("selector 0 host text = % x, want % x", got, want)
 	}
 }

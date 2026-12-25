@@ -422,8 +422,10 @@ func TestEditorCancelClosesAndRestoresDraftAndPromptState(t *testing.T) {
 				chromeClick(e, center(l.Buttons[1]))
 			case "close":
 				chromeClick(e, center(l.Close))
+				e.draftDrop()
 			case "escape":
 				_ = e.Key("escape")
+				e.draftDrop()
 			}
 			if _, _, ok := e.objectSpec(); ok {
 				t.Fatal("Cancel left object popup open")

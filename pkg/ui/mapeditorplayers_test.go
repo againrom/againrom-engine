@@ -165,6 +165,7 @@ func TestMapEditorPlayerPromptKeepsTextAndErrors(t *testing.T) {
 		t.Fatal("the Players window does not say why the name was refused")
 	}
 	_ = e.Key("escape")
+	e.draftDrop()
 	problem = fmt.Errorf("Player 2 still owns Unit #0")
 	e.doc.Edits = refusedPlayerFields{InspectionEdits: e.doc.Edits, problem: problem}
 	_ = e.Key("delete")

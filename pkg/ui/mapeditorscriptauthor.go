@@ -101,7 +101,7 @@ func (e *MapEditor) nodeLabel(v scriptView) string {
 	}
 	for _, ops := range []scriptprofile.Ops{scriptprofile.OpsFirst, scriptprofile.OpsSecond} {
 		row, ok := scriptprofile.OpRow(ops, v.condition, n.Opcode)
-		if name, _, _ := strings.Cut(row.Name, " ("); ok && name != "" && (n.Label == row.Name || n.Label == name) {
+		if name, _, _ := strings.Cut(row.Name, " ("); ok && name != "" && (n.Label == row.Name || n.Label == name) && e.doc.Script.Catalog.named(v.condition, n.Opcode) {
 			return e.nodeOpName(v.condition, n.Opcode, n.Values[0])
 		}
 	}

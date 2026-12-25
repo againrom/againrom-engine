@@ -148,13 +148,7 @@ func TestModWindowKeepsFieldKeysFromTheMap(t *testing.T) {
 	if err := e.Key("package"); err != nil || !e.modMode() {
 		t.Fatalf("W: %v, open %v", err, e.ModWindowOpen())
 	}
-	s, _, _ := e.modSpec()
-	for _, rr := range layoutPopup(s, e.font, e.bodyFont()).Rows {
-		if field, ok := e.obj.rowField[rr.Index]; ok && e.obj.fields[field].Key == "title" {
-			modesClick(e, center(rr.Control))
-			break
-		}
-	}
+	e.FocusModField("title")
 	if !e.objectTyping() || e.obj.fields[e.obj.focus].Key != "title" {
 		t.Fatal("the title field does not hold the keyboard")
 	}

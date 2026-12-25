@@ -1145,8 +1145,8 @@ when the mod loads, naming the row, both values and the pair. Parameters 0, 1,
 A gear list names the new weapon by a material word and the `key`, as
 `Iron war_glaive`; the `key` alone is the material `None` (see "Item names with
 magic and bonuses"). Both games' shops draw an added weapon row as they draw a
-shipped one, by its material masks, `price` and `for`; in the second game a
-death's item list and a random sack draw it too.
+shipped one, by its material masks, `price` and `for`. In both games a random
+sack of a network map draws it too, in the second game also a death's item list.
 `[[material]]` tables name the new row by its `key`. A
 `data/wpnbodies.toml` record names it by its `key` as `weapon` to draw it with
 another body; the hero's class key stays the base row's.
@@ -5303,7 +5303,7 @@ array shows it and keeps its member fields. These write only the existing
 `party`, `guest` and `gold` keys. Moving an added guest
 mission to a new place keeps the party and puts the mission on the campaign route.
 
-With Edit missions on, a click on a town or a hand-out selects it. A town
+A click on a town or a hand-out in the graph selects it. A town
 offers Add a tavern talk (an NPC record and a mission, `22 31`), Add a shop
 hand-out and Add a school hand-out (a mission); the new row stands in that
 chapter, in the town of the chapter's first row. A hand-out shows Hands out

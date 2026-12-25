@@ -166,7 +166,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] The woods are no longer silent: birds and beasts call near trees, near palms and bushes, and near dead trees, with other calls at night. Before, the game asked for sounds that only the first game has.
 - [BASE] In a network game a monster killed by your hero pays you gold at once, as much as the experience it is worth, besides what it drops, as in the original.
 - [BASE] With the right button held the map scrolls by whole cells the way your hand goes, four times as far as the hand, as in the original. Before, the map was dragged along with the pointer. A very short drag is still a click.
-- [ROM2] A mage with Summon set for automatic casting now casts it when he has an enemy to attack and the mana for it, as in the original. Before, he never did.
+- [ROM2] A mage with Summon set for automatic casting now casts it when he has an enemy to attack and the mana for it. Before, he never did. A standing mage with a staff casts it too, before his first shot at an enemy within its reach; in the original he stands idle.
 - [BASE] After you delete a save on the Save page, the next older save is chosen, or the last one, as in the original and on the Load page. Before, the list jumped to the empty slot.
 - [BASE] The C key no longer presses Continue after a won mission, as in the original: a button answers only the letter marked in its caption. Escape still takes Continue, and Enter or V takes Victory.
 - [ROM1] A save of the original in which one side mission stands twice now opens, and the mission is offered once. Before, it was refused.
@@ -178,6 +178,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] A random sack no longer holds a ring, an amulet or bare hands in place of a real thing. Both players of a network game need this version.
 - [ROM2] The innkeeper of the first town goes on with the drink or the deep breath he was at when you come back at once. Before, he stood still and began his wait anew.
 - [BASE] A person placed on a map walks as fast as his reaction gives, as in the original. On the maps of the two games this changes Dina alone, who walks at 18 in place of 19. In the first game the people of a mod now see as far as their mind and reaction give, too. Players of a network game all need this version.
+- [BASE] The AutoCast mode setting of Game Options is now called Auto support: it sets which healing and support spells your mages cast by themselves. A spell you marked in the book is cast whatever it says. A tip on the row says this.
+- [ROM2] What a creature drops and what lies in a random sack weighs from the moment it is there. Before, it weighed nothing until you loaded a save.
 
 ### For map makers and modders
 
@@ -253,13 +255,14 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A save made in a campaign mission of a mod that has its own party opens again when the mission was started by its number. Before, such a save and its automatic save were refused; those already written open too.
 - [BASE] A save in the map editor is not stopped when the copy of the earlier files cannot be made: the editor saves and says that there is no copy, or which file it lacks, and why.
 - [BASE] The map editor is easier to begin with: a window opens beside the place it speaks of, a filled field is selected so typing replaces it, Esc asks before it drops what you typed, and a closed button says why it is closed.
-- [BASE] On a Russian screen the map editor names creatures, people, players and spells in Russian, and the search finds either name. The spell of a finished thing is chosen from a list.
+- [BASE] On a Russian screen the map editor names creatures, people, players, buildings and spells in Russian, and the search finds either name. The spell of a finished thing is chosen from a list.
 - [BASE] A new building or unit in the map editor belongs to another player than yours at first. The map check says when buildings of the player show him the map around them, and one button gives them all away.
 - [ROM2] A new map in the editor has its two players and takes units at once, and the palette shows the pictures of the creatures. Before, a unit was refused on it.
 - [BASE] In the editor a mod's list now has one branch of maps, each with its mission. One press shows the settings of the map, with one question about when it is played; a double press, Enter or Open map opens it. Before, missions and maps stood in two lists and again on the page.
 - [BASE] A table of units or structures in which two records have one number now opens, and the later record counts, as in the original. A parent of -1 means none. Before, the game refused the file.
 - [ROM1] A map script can name a unit whose number is below zero.
 - [BASE] A building number in a map script that is too large for a map names no building. Before, it could name another one.
+- [BASE] The list of a map's text pages in the editor names each page by what it is for, such as Briefing. Before, it showed file names; the search still finds them.
 
 ### For developers
 

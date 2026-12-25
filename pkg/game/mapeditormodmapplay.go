@@ -586,7 +586,7 @@ func (s *mapInspectionEdits) setMissionKind(id, kind string, number int) (*ui.In
 			}
 			// A number is one mission's, and a win leads a hero to one guest.
 			taken := func(m mod.Mission) bool {
-				return !m.Off && m.RowID() != row.RowID() && (m.Number == row.Number || m.Kind == mod.MissionGuest && m.After == row.After && m.Heroes().Overlaps(row.Heroes()))
+				return !m.Off && m.RowID() != row.RowID() && (m.Number == row.Number || m.Kind == mod.MissionGuest && m.After == row.After && m.SharesHeroes(*row))
 			}
 			if row.After == 0 || slices.ContainsFunc(d.Missions, taken) {
 				others := *d

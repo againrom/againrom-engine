@@ -32,11 +32,11 @@ import (
 //
 // Every runtime act that moves an item — a pick-up, a drop, a transfer, an
 // equip, a corpse's loot, a give-all pour — moves a code that was already
-// inside one of those four, so no runtime path can introduce a code this pass
-// did not see. The acts that CAN are a caller replacing an actor's whole
-// holdings from outside the mission (sim.ReplaceStock) and a Shop on the map
-// drawing its goods; each declares its own codes, and sim.DeclareItemWeights
-// is additive precisely so it can.
+// inside one of those four. The acts that bring a new code are a caller
+// replacing an actor's whole holdings from outside the mission
+// (sim.ReplaceStock) and a Shop on the map drawing its goods, which declare
+// their own codes (sim.DeclareItemWeights is additive), and the death item
+// draw and the console, whose things carry their weight (SourceConstructedItem).
 //
 // WHAT THIS INSTRUMENT CANNOT SEE: a code whose class field names no equipment
 // slot at all — a quest document, a carried token — resolves to no item and is

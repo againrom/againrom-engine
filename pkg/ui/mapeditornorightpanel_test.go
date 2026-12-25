@@ -16,8 +16,8 @@ func TestMapEditorRecordWindowFloatsWithoutRightPanel(t *testing.T) {
 				t.Fatal("selected record has no window")
 			}
 			r := layoutPopup(s, e.font, e.bodyFont()).Rect
-			if s.Fit || r.Min != e.centreCorner(r.Size(), openPlace{}) {
-				t.Errorf("record window %v, want a floating window centred at %v", r, e.centreCorner(r.Size(), openPlace{}))
+			if _, unit := e.popupAbout(popObject); s.Fit || !r.In(e.mapArea()) || unit.Empty() || r.Overlaps(unit) {
+				t.Errorf("record window %v, want a floating window beside its unit at %v", r, unit)
 			}
 			for _, r := range e.panelRects() {
 				if r.Min.X > 0 && r.Max.X == 1920 && r.Min.Y < e.mapArea().Max.Y {
@@ -27,7 +27,10 @@ func TestMapEditorRecordWindowFloatsWithoutRightPanel(t *testing.T) {
 			if got := e.mapArea().Max.X; got != 1920 {
 				t.Errorf("map right edge = %d, want 1920", got)
 			}
-			d := image.Pt(-50, -30)
+			d := image.Pt(50, 30)
+			if r.Max.X+d.X > 1920 {
+				d.X = -d.X
+			}
 			dragTitle(t, e, d)
 			at := r.Min.Add(d)
 			s, _, _ = e.objectSpec()

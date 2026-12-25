@@ -334,8 +334,8 @@ func (e *MapEditor) inputPointer(in Input) bool {
 		}
 		if v, box := e.inputAt(p, false); v != nil {
 			at := v.hit(p, box, e.bodyFont())
-			if e.input.fresh && at != e.input.press {
-				e.input.model.Drag(e.input.press, false)
+			if e.input.fresh && at != e.input.freshAt {
+				e.input.model.Drag(e.input.freshAt, false)
 				e.input.fresh = false
 			}
 			if !e.input.fresh {
@@ -359,7 +359,7 @@ func (e *MapEditor) inputPointer(in Input) bool {
 	was := e.input.key
 	if v, box := at(p, true); v != nil && e.modPathShown() == nil {
 		press := v.hit(p, box, e.bodyFont())
-		e.input.fresh, e.input.press = e.input.key != was && e.input.model.Caret != e.input.model.Anchor, press
+		e.input.fresh, e.input.freshAt = e.input.key != was && e.input.model.Caret != e.input.model.Anchor, press
 		if !e.input.fresh {
 			e.input.model.Drag(press, in.Shift)
 		}

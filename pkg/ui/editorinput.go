@@ -45,9 +45,9 @@ type editorInputState struct {
 	key    string
 	drag   bool
 	// fresh marks a press that gave the field its focus: the whole text stays
-	// selected unless the pointer moves on from press.
-	fresh bool
-	press int
+	// selected unless the pointer moves on from the caret place freshAt.
+	fresh   bool
+	freshAt int
 	// before is the model as the last editing call found it; undo and redo
 	// hold the steps this input has taken, and end with the input's focus.
 	before     typingStep

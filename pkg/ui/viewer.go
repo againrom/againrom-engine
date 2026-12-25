@@ -3227,7 +3227,7 @@ func (v *Viewer) rightDragIntent(in Input, pan bool) (dx, dy float64) {
 	v.rightDragX += cols * rightScrollPixels
 	v.rightDragY += rows * rightScrollPixels
 	v.rightPanned = true
-	return float64(cols * terrain.CellSize), float64(rows * terrain.CellSize)
+	return cellSpace{}.corner(cols, rows)
 }
 
 // middleDragIntent is the middle button's drag, in world pixels: the camera

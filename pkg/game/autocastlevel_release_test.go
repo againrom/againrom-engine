@@ -119,19 +119,14 @@ func TestReleaseAutoCastLevelsSurviveSAVEAndColdLOAD(t *testing.T) {
 	if label == "" || choice == "" || caption == "" || strings.Contains(caption, "::") {
 		t.Fatalf("Game Options has no automatic-casting row %q: %q", label, caption)
 	}
-	ascii := strings.IndexFunc(label, func(r rune) bool { return r > 0x7e }) < 0
-	if f.Archives.Game() != base.GameROM2 && ascii && label != "AutoCast mode" {
-		t.Fatalf("first game's caption %q is not the engine word", label)
+	if ascii := strings.IndexFunc(label, func(r rune) bool { return r > 0x7e }) < 0; ascii && label != "Auto support" {
+		t.Fatalf("caption %q is not the engine word", label)
 	}
 	if f.Archives.Game() == base.GameROM2 {
 		table := LoadTextTable(f.Archives.Containers, DialogsTextPath, f.textCode())
-		for i, want := range []string{words.Labels[ui.GameOptionAutoCast], words.Choices[ui.GameOptionAutoCast][1], words.Choices[ui.GameOptionAutoCast][2], words.Choices[ui.GameOptionAutoCast][3]} {
-			line, ok := table.At(170 + i)
-			if i == 0 {
-				line = strings.TrimSuffix(strings.TrimSpace(line), ":")
-			}
-			if !ok || line != want || line == "" {
-				t.Fatalf("caption %d is %q, the install's dialogs line %d is %q", i, want, 170+i, line)
+		for i, want := range words.Choices[ui.GameOptionAutoCast][1:] {
+			if line, ok := table.At(171 + i); !ok || line != want || line == "" {
+				t.Fatalf("level %d is %q, the install's dialogs line %d is %q", i+1, want, 171+i, line)
 			}
 		}
 	}

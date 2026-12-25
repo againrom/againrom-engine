@@ -28,7 +28,7 @@ func TestEditRowAuthoredStructureAndRecordFields(t *testing.T) {
 		fields, written string
 	}{
 		{"first", first.Document().Edits.(*mapInspectionEdits).inspector, firstBytes, 5, 1,
-			"2246f98b43de3fe3655e197cee6fe8aed1dde8414f9adedb557a4bd9a3a721be", "50f95494165d1827ed62760bdfef5121b424cb8a7544ac1ac3b0f416ed3767c3"},
+			"eb386a46a82991fc080397918b177163e585def4ff31445a50af0d4e32639c9c", "50f95494165d1827ed62760bdfef5121b424cb8a7544ac1ac3b0f416ed3767c3"},
 		{"second", secondTestInspector(t), secondFixtureMap(), 34, 2,
 			"7d23731a0f4e2f5d70ae40258fb648de2894b1a40e1fb59d9cbc094d240bf80e", "d1b0f6a6deedc97a990b3781281e994732fc380036af2e660f9f0ab45e1053d4"},
 	} {

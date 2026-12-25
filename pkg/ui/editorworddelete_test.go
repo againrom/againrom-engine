@@ -91,6 +91,7 @@ func TestEditorWordDeletionUpdate(t *testing.T) {
 			e.obj.focus = 2
 			e.obj.buf[2] = "one два"
 			m, _ := e.inputModel()
+			m.Drag(len([]rune(e.obj.buf[2])), false)
 			want := "one "
 			if key == ebiten.KeyDelete {
 				m.Drag(0, false)

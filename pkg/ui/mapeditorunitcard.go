@@ -169,10 +169,20 @@ func unitColumn(section string, shown []string, columns int) int {
 	return min(k, max(1, columns)-1)
 }
 
+// In a room lower than unitLowRoom one column would show the card and no
+// field, so the columns are unitLowColumn wide there and two of them fit.
+const (
+	unitLowRoom   = 400
+	unitLowColumn = 300
+)
+
 // unitColumnWidth is the width of one column of the unit window: the least
 // column width, or wider when the card or the figure needs it.
 func (e *MapEditor) unitColumnWidth(s popupSpec) int {
 	w := personColumnWidth
+	if e.popupRoom().Dy() < unitLowRoom {
+		w = unitLowColumn
+	}
 	if s.Card != nil {
 		w = max(w, compactPanelW*cardScale+2*popupPad)
 	}

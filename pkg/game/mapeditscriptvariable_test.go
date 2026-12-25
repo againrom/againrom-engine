@@ -62,7 +62,7 @@ func packedVariableAttempt(t *testing.T, e *ui.MapEditor, value int64) error {
 		e.TextInput(strconv.FormatInt(value, 10))
 		err := e.Key("enter")
 		if err != nil {
-			_ = e.Key("escape")
+			dropWindow(e)
 		}
 		return err
 	}

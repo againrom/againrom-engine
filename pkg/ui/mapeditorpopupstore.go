@@ -571,3 +571,70 @@ func unsizedSpec(s popupSpec) popupSpec {
 	s.Size, s.MinWidth = image.Point{}, 0
 	return s
 }
+
+// besideCorner is where popup id's window of spec s stands over the map while
+// nobody dragged or sized it: at the side of the map area that leaves its
+// subject and the other window free. A palette takes the left side first and
+// a record's window the right one. The place is chosen when the window opens
+// or turns to another subject that it would hide, so a scroll of the map does
+// not move it. A window too wide to leave a side free has none. One with two
+// views stands where its larger view fits, so the view's switch keeps its
+// first column; its smaller view takes the left side first.
+func (e *MapEditor) besideCorner(id editorPopupID, s *popupSpec) (image.Point, bool) {
+	p := &e.places[id]
+	if !e.popupOnMap(id) || p.placed {
+		return image.Point{}, false
+	}
+	room := e.mapArea()
+	probe := *s
+	probe.At = e.popupBounds().Min
+	size := layoutPopup(probe, e.font, e.bodyFont()).Rect.Size()
+	views, full := s.CentreSize != (image.Point{}), image.Pt(max(size.X, s.CentreSize.X), max(size.Y, s.CentreSize.Y))
+	if !views && 3*size.X > 2*room.Dx() {
+		return image.Point{}, false
+	}
+	about, subject := e.popupAbout(id)
+	if !p.open || p.about != about {
+		sides := []popupSide{{x: room.Min.X}, {right: true}, {x: room.Min.X, bottom: true}, {right: true, bottom: true}}
+		other := e.otherWindow(id)
+		if id == popObject {
+			sides = []popupSide{{right: true}, {x: room.Min.X}, {right: true, bottom: true}, {x: room.Min.X, bottom: true}}
+			if !other.Empty() {
+				sides = append(sides, popupSide{x: other.Max.X}, popupSide{x: other.Min.X - full.X})
+			}
+			if views {
+				sides[0], sides[1] = sides[1], sides[0]
+			}
+		}
+		if p.open {
+			sides = append([]popupSide{p.side}, sides...)
+		}
+		p.side, p.about = freeSide(sides, size, full, room, subject, other), about
+	}
+	return p.side.corner(full, room), true
+}
+
+// clearCorner is where window s, a question about box of the screen, stands:
+// its own place, or beside the map's edge where it would hide the box.
+func (e *MapEditor) clearCorner(s popupSpec, box image.Rectangle) image.Point {
+	size, room := layoutPopup(s, e.font, e.bodyFont()).Rect.Size(), e.mapArea()
+	if (image.Rectangle{Min: s.At, Max: s.At.Add(size)}).Intersect(box).Empty() {
+		return s.At
+	}
+	return freeSide([]popupSide{{right: true}, {x: room.Min.X}}, size, size, room, box, image.Rectangle{}).corner(size, room)
+}
+
+// popupShown puts popup id's window in front when it opens. The mod window
+// opens over a list and stays there.
+func (e *MapEditor) popupShown(id editorPopupID) {
+	about := ""
+	if id == popList {
+		about = e.listKind()
+	}
+	if p := &e.places[id]; !p.shown || p.front != about {
+		p.shown, p.front = true, about
+		if id != popList || e.windowRules().scope == nil {
+			e.raisePopup(id)
+		}
+	}
+}

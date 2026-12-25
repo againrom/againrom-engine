@@ -1504,12 +1504,28 @@ func (t *Table) deathItem(d data.UnitDef) sim.DeathItemRoll {
 	return sim.DeathItemRoll{Chance: d.ItemChance, Min: d.ItemMin, Max: d.ItemMax, Mask: uint32(d.ItemMask)}
 }
 
+// deathItemDraw is the table's draw of the things a mission makes: what a death
+// drops and what lies in a random sack. Each is built by the item constructor,
+// as a thing the console gives, so it weighs from the moment it lies there.
+func (t *Table) deathItemDraw() sim.DeathItemDraw {
+	if t.DeathItems == nil {
+		return nil
+	}
+	return func(roll sim.DeathItemRoll, rnd func() int) []sim.ItemInstance {
+		items := t.DeathItems(roll, rnd)
+		for i := range items {
+			items[i] = SourceConstructedItem(items[i], t)
+		}
+		return items
+	}
+}
+
 // bindTableInputs binds the table's rules and death item draw to w.
 func (t *Table) bindTableInputs(w *sim.World, m *alm.Map) {
 	w.SetRules(t.rules())
 	var build sim.BuildRules
 	if t != nil {
-		w.SetDeathItemDraw(t.DeathItems)
+		w.SetDeathItemDraw(t.deathItemDraw())
 		build = t.Build
 	}
 	build.SessionMap = sessionMap(m)

@@ -175,17 +175,18 @@ func (e *MapEditor) tipAt(p image.Point) (popupTip, bool) {
 		}
 		return hoverTip(bounds, body, r, cell.Tip, pic), true
 	}
+	tipIn := func(l popupLayout) (popupTip, bool) { return popupTipAt(bounds, e.font, body, popupSpec{}, l, p, true) }
 	switch id := e.chromeHit(p); {
 	case id == popMapTabs:
 		_, tabs := e.mapTabStrip()
-		return popupTipAt(bounds, e.font, body, popupSpec{}, popupLayout{TabControls: &tabs}, p, true)
+		return tipIn(popupLayout{TabControls: &tabs})
 	case id == popHome:
-		return popupTipAt(bounds, e.font, body, popupSpec{}, e.homeRowLayout(), p, true)
+		return tipIn(e.homeRowLayout())
 	case id == popStatus:
 		s := e.statusSpec()
 		return popupTipAt(bounds, e.font, body, s, layoutPopup(s, e.font, body), p, true)
 	case id == popToolbar:
-		if tip, ok := popupTipAt(bounds, e.font, body, popupSpec{}, e.toolbarLayout(), p, true); ok {
+		if tip, ok := tipIn(e.toolbarLayout()); ok {
 			return tip, true
 		}
 	case id == popMenu && e.searchTyping():
@@ -194,14 +195,14 @@ func (e *MapEditor) tipAt(p image.Point) (popupTip, bool) {
 			l := popupLayout{HasList: true, List: d.listBox(body)}
 			return popupTipAt(bounds, body, body, popupSpec{List: d.List}, l, p, true)
 		}
-		return popupTipAt(bounds, e.font, body, popupSpec{}, e.searchLayout(), p, true)
+		return tipIn(e.searchLayout())
 	case id == popMenu:
 		if why, r, ok := e.menuTip(p); ok {
 			return hoverTip(bounds, body, r, why, nil), true
 		}
 		return popupTip{}, false
 	case id == popBar:
-		return popupTipAt(bounds, e.font, body, popupSpec{}, e.barTips(), p, true)
+		return tipIn(e.barTips())
 	}
 	for i := len(e.tip.windows) - 1; i >= 0; i-- {
 		w := e.tip.windows[i]

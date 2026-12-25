@@ -32,7 +32,7 @@ var popupStateNames = map[string]bool{
 
 // popupCornerSources are the store methods whose result may become a popup
 // spec's corner.
-var popupCornerSources = map[string]bool{"keptCorner": true, "centreCorner": true}
+var popupCornerSources = map[string]bool{"keptCorner": true, "centreCorner": true, "clearCorner": true}
 
 // popupSpecSize are the spec fields that hold a popup's size and slack.
 var popupSpecSize = map[string]bool{"Size": true, "MinWidth": true, "Slack": true}

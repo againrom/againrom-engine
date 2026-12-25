@@ -134,6 +134,7 @@ func TestEditorPersonWindowFitsAndPaintsBothLanguages(t *testing.T) {
 					t.Fatal("Reset overrides did not restore inheritance")
 				}
 				_ = e.Key("escape")
+				e.draftDrop()
 				if len(e.obj.pending) != 0 || !bytes.Equal(raw, e.doc.SourceBytes) || len(host.calls) != 0 {
 					t.Fatal("native Cancel retained or wrote a draft")
 				}

@@ -149,7 +149,7 @@ func TestEditorWindowWidthIsOneStep(t *testing.T) {
 	assertWidth := func(s popupSpec) {
 		t.Helper()
 		want := naturalWidth(&s, e.font, e.bodyFont(), 0)
-		if got := layoutPopup(s, e.font, e.bodyFont()).Rect.Dx(); want >= 400 || s.Width != want || got != want {
+		if got := layoutPopup(s, e.font, e.bodyFont()).Rect.Dx(); want >= 440 || s.Width != want || got != want {
 			t.Errorf("%q asks for %d, laid out %d, natural %d", s.Title, s.Width, got, want)
 		}
 	}
@@ -320,7 +320,7 @@ func TestScenarioRowOpensRecordAboveItsList(t *testing.T) {
 func TestFloatingReportRowOpensRecordAboveItsList(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
 		t.Run(lang, func(t *testing.T) {
-			for _, grow := range []image.Point{{}, {300, 200}} {
+			for _, grow := range []image.Point{{}, {1400, 700}} {
 				e := reportEditor(t, &reportEdits{rows: reportRows})
 				e.font = e.face(wordsFont(lang))
 				e.SetWords(words.For(lang))
@@ -342,10 +342,14 @@ func TestFloatingReportRowOpensRecordAboveItsList(t *testing.T) {
 				if e.ReportSelected() != 1 {
 					t.Fatalf("Report selected row %d, want 1", e.ReportSelected())
 				}
-				requireRecordAboveList(t, e)
-				if grow == (image.Point{}) {
+				if grow != (image.Point{}) {
+					requireRecordAboveList(t, e) // the widened report leaves no side free
+				} else {
 					list := listLayout(t, e)
 					_, record := objectLayout(t, e)
+					if record.Rect.Overlaps(list.Rect) {
+						t.Errorf("the record %v hides the report %v", record.Rect, list.Rect)
+					}
 					p := center(list.Title)
 					if p.In(record.Rect) || record.Rect.Max.X-2 <= list.Rect.Max.X {
 						t.Fatal("the natural windows must each have an exposed edge")

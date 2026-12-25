@@ -128,7 +128,7 @@ func validatePlayerRow(w walk, rec []byte, fields []Field, diagonal int) error {
 	for _, f := range fields {
 		if f.Text == nil && f.Key != "number" && f.Key != "flags" {
 			if v := f.decode(rec[f.Offset:]); v < f.Min || v > f.Max {
-				return fmt.Errorf("mapedit: %s %d is outside %d..%d", f.Label, v, f.Min, f.Max)
+				return fmt.Errorf("mapedit: %s %d is outside %d..%d", f.said(), v, f.Min, f.Max)
 			}
 		}
 	}

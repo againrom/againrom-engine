@@ -14,6 +14,7 @@ import (
 func TestEditorInputInsertsAtCaret(t *testing.T) {
 	e := NewMapEditor(nil, nil, nil)
 	e.openPrompt(editorPrompt{kind: promptOpen, path: "abcd"})
+	_ = e.Key("end") // the field opened with its text selected
 	_ = e.Key("left")
 	e.TextInput("X")
 	if e.prompt.path != "abcXd" {
@@ -419,6 +420,7 @@ func TestEditorTextSpansRetainWhitespaceAndBoundaries(t *testing.T) {
 func TestTypedRowIsOneEditField(t *testing.T) {
 	e := NewMapEditor(nil, nil, nil)
 	e.openPrompt(editorPrompt{kind: promptNewMode, path: "one два"})
+	_ = e.Key("end") // a choice row shows a text view while its text is selected
 	rows := []popupRow{{Kind: popupEdit}, {Kind: popupMultiline, First: 2}, {Kind: popupChoice}, {Kind: popupText}}
 	for typed := range rows {
 		s := e.typedRows(popupSpec{Rows: slices.Clone(rows)}, func(i int) bool { return i == typed })

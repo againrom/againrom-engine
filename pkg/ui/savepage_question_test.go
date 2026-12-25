@@ -170,7 +170,7 @@ func TestSecondGameDeleteYesDeletes(t *testing.T) {
 				t.Fatal(err)
 			}
 			s := a.flow.saveScreen
-			if len(fake.entries) != 1 || fake.entries[0].Label != "Alpha" || s.ui.confirm || s.list.Selection() != 0 || len([]rune(s.request.Label)) != 0 {
+			if len(fake.entries) != 1 || fake.entries[0].Label != "Alpha" || s.ui.confirm || s.list.Selection() != 1 || s.request.Label != "Alpha" {
 				t.Fatalf("after Yes: saves %+v asking %v row %d name %q", fake.entries, s.ui.confirm, s.list.Selection(), s.request.Label)
 			}
 		})

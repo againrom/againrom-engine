@@ -2,7 +2,6 @@ package game
 
 import (
 	"fmt"
-	"strings"
 
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
@@ -90,15 +89,13 @@ type gameOptionQueue struct {
 // gameOptionCaptions are a row's English words and the install text lines
 // that replace them. lines are the dialogs lines of the label and then of
 // each choice, negative for none; perGame names them from the game's files
-// instead. patch is the patch text row of the label, 0 for none. trimColon
-// drops the colon a label line carries; the page adds its own.
+// instead. patch is the patch text row of the label, 0 for none.
 type gameOptionCaptions struct {
-	label     string
-	choices   []string
-	lines     []int
-	perGame   func(files *gameFiles) []int
-	patch     int
-	trimColon bool
+	label   string
+	choices []string
+	lines   []int
+	perGame func(files *gameFiles) []int
+	patch   int
 }
 
 // graphicsFlag is a graphics option's renderer flag; hides marks a flag that
@@ -250,12 +247,12 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 			}
 			return sim.AutoCastSetting(y).LevelNumber(), true
 		}},
-		// The second game's dialogs lines name the row and its three levels
-		// (R2-ASSET-085); the first game's root has none and the page
-		// supplies the engine's words (DIV-3011).
-		captions: gameOptionCaptions{trimColon: true, perGame: func(files *gameFiles) []int {
-			if c := files.autoCastCaptions; len(c) == 4 {
-				return []int{c[0], -1, c[1], c[2], c[3]}
+		// The second game's dialogs lines name its three levels (R2-ASSET-085);
+		// the page supplies the row's name and the first game's levels
+		// (DIV-3011, DIV-7396).
+		captions: gameOptionCaptions{perGame: func(files *gameFiles) []int {
+			if c := files.autoCastCaptions; len(c) == 3 {
+				return []int{-1, -1, c[0], c[1], c[2]}
 			}
 			return nil
 		}}},
@@ -590,9 +587,6 @@ func (f *FrontEnd) gameOptionWords() ui.GameOptionWords {
 			default:
 				w.Choices[o][i-1] = s
 			}
-		}
-		if c.trimColon && len(lines) != 0 {
-			w.Labels[o] = strings.TrimSuffix(strings.TrimSpace(w.Labels[o]), ":")
 		}
 		patched = patched || c.patch != 0
 	}

@@ -130,7 +130,7 @@ func TestMapEditorEditsStructuresAndSacksWithChecks(t *testing.T) {
 		if err == nil || !bytes.Equal(e.Document().SourceBytes, history[len(history)-1]) {
 			t.Fatalf("%s was accepted or wrote", what)
 		}
-		_ = e.Key("escape")
+		dropWindow(e)
 	}
 
 	// Move: select the structure, then drag it from its anchor.

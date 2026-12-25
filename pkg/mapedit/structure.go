@@ -35,15 +35,15 @@ func reshapeStructure(rec []byte) []byte {
 }
 
 var structureFieldsBase = []Field{
-	{Key: "kind", Label: "Kind (structures.reg ID)", Offset: alm.ObjectKind, Width: 4, Min: 1, Max: 255, Check: CheckStructureKind},
-	{Key: "owner", Label: "Owner slot", Offset: alm.ObjectOwner, Width: 2, Min: 1, Max: 16, Check: CheckRosterSlot},
-	{Key: "identity", Label: "Script target id", Offset: alm.ObjectIdentity, Width: 2, Min: 1, Max: math.MaxInt16, Check: CheckStructureIdentity},
-	{Key: "placement", Label: "Hit points", Offset: alm.ObjectPlacement, Width: 2, Signed: true, Min: math.MinInt16, Max: math.MaxInt16},
+	{Key: "kind", Label: "editor.plain.type", Offset: alm.ObjectKind, Width: 4, Min: 1, Max: 255, Check: CheckStructureKind},
+	{Key: "owner", Label: "editor.plain.owner", Offset: alm.ObjectOwner, Width: 2, Min: 1, Max: 16, Check: CheckRosterSlot},
+	{Key: "identity", Label: "editor.plain.target", Offset: alm.ObjectIdentity, Width: 2, Min: 1, Max: math.MaxInt16, Check: CheckStructureIdentity},
+	{Key: "placement", Label: "editor.plain.word", Offset: alm.ObjectPlacement, Width: 2, Signed: true, Min: math.MinInt16, Max: math.MaxInt16},
 }
 
 var structureExtFields = []Field{
-	{Key: "width", Label: "Footprint width (0 = table)", Offset: alm.ObjectWidth, Width: 1, Min: 0, Max: 255},
-	{Key: "height", Label: "Footprint height (0 = table)", Offset: alm.ObjectHeight, Width: 1, Min: 0, Max: 255},
+	{Key: "width", Label: "editor.plain.width", Offset: alm.ObjectWidth, Width: 1, Min: 0, Max: 255},
+	{Key: "height", Label: "editor.plain.height", Offset: alm.ObjectHeight, Width: 1, Min: 0, Max: 255},
 }
 
 // structureFields are the settable fields of a type-4 record: those base

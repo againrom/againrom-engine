@@ -77,7 +77,8 @@ func TestChromePreviewUsesEditorRects(t *testing.T) {
 						t.Errorf("tool %d hits %v/%d", b.Index, part, index)
 					}
 					tip, ok := popupTipAt(screen, font, font, popupSpec{}, tools, center(b.Rect), true)
-					if !ok || tip.Text != e.toolWord(toolButtons[b.Index]) || !tip.Rect.In(screen) {
+					// A tool the map does not take says so after its word.
+					if !ok || !strings.HasPrefix(tip.Text, e.toolWord(toolButtons[b.Index])) || !tip.Rect.In(screen) {
 						t.Errorf("tool %d shows tip %q at %v", b.Index, tip.Text, tip.Rect)
 					}
 				}

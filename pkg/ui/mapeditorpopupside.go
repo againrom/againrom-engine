@@ -88,65 +88,18 @@ func (e *MapEditor) otherWindow(id editorPopupID) image.Rectangle {
 	return image.Rectangle{}
 }
 
-// besideCorner is where popup id's window of spec s stands over the map while
-// nobody dragged or sized it: at the side of the map area that leaves its
-// subject and the other window free. A palette takes the left side first and
-// a record's window the right one. The place is chosen when the window opens
-// or turns to another subject that it would hide, so a scroll of the map does
-// not move it. A window too wide to leave a side free has none.
-func (e *MapEditor) besideCorner(id editorPopupID, s *popupSpec) (image.Point, bool) {
-	p := &e.places[id]
-	if !e.popupOnMap(id) || p.placed {
-		return image.Point{}, false
-	}
-	room := e.mapArea()
-	probe := *s
-	probe.At = e.popupBounds().Min
-	size := layoutPopup(probe, e.font, e.bodyFont()).Rect.Size()
-	if 3*size.X > 2*room.Dx() {
-		return image.Point{}, false
-	}
-	about, subject := e.popupAbout(id)
-	if !p.open || p.about != about {
-		sides := []popupSide{{x: room.Min.X}, {right: true}, {x: room.Min.X, bottom: true}, {right: true, bottom: true}}
-		other := e.otherWindow(id)
-		if id == popObject {
-			sides = []popupSide{{right: true}, {x: room.Min.X}, {right: true, bottom: true}, {x: room.Min.X, bottom: true}}
-			if !other.Empty() {
-				sides = append(sides, popupSide{x: other.Max.X}, popupSide{x: other.Min.X - size.X})
-			}
-		}
-		if p.open {
-			sides = append([]popupSide{p.side}, sides...)
-		}
-		p.side, p.about = freeSide(sides, size, room, subject, other), about
-	}
-	return p.side.corner(size, room), true
-}
-
 // freeSide is the first of sides where a window of size hides least: of its
-// subject before anything else, then of the other window.
-func freeSide(sides []popupSide, size image.Point, room, subject, other image.Rectangle) popupSide {
+// subject before anything else, then of the other window. The window stands
+// where one of size full would.
+func freeSide(sides []popupSide, size, full image.Point, room, subject, other image.Rectangle) popupSide {
 	area := func(r image.Rectangle) int { return r.Dx() * r.Dy() }
 	best, least := sides[0], math.MaxInt
 	for _, s := range sides {
-		at := s.corner(size, room)
+		at := s.corner(full, room)
 		r := image.Rectangle{Min: at, Max: at.Add(size)}
 		if hides := 1000*area(r.Intersect(subject)) + area(r.Intersect(other)); hides < least {
 			best, least = s, hides
 		}
 	}
 	return best
-}
-
-// popupShown puts popup id's window in front when it opens.
-func (e *MapEditor) popupShown(id editorPopupID) {
-	about := ""
-	if id == popList {
-		about = e.listKind()
-	}
-	if p := &e.places[id]; !p.shown || p.front != about {
-		p.shown, p.front = true, about
-		e.raisePopup(id)
-	}
 }

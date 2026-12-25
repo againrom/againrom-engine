@@ -257,6 +257,9 @@ func (d MissionData) Empty() bool { return len(d.Missions) == 0 && len(d.maps) =
 // Heroes is the set of starting heroes the mission plays for.
 func (m Mission) Heroes() herokind.Set { return herokind.Named(m.Class, m.Sex) }
 
+// SharesHeroes reports that one starting hero plays both missions.
+func (m Mission) SharesHeroes(n Mission) bool { return m.Heroes().Overlaps(n.Heroes()) }
+
 func (m Mission) Campaign() bool { return m.Kind == MissionReplace || m.Kind == MissionCampaign }
 
 // AutoLink is one variant of an AutoGetMission list: the mission a win
@@ -546,7 +549,7 @@ func (d MissionData) checkChains() error {
 			continue
 		}
 		for _, first := range d.Missions[:i] {
-			if !first.Campaign() && first.After == m.After && first.Heroes().Overlaps(m.Heroes()) {
+			if !first.Campaign() && first.After == m.After && first.SharesHeroes(m) {
 				return refuseSource(at(m), "chainmulti", "mod %q already plays a mission after mission %d%s (mission %d, %s:%d); one mission follows one win",
 					first.Mod, m.After, forHeroes(first.Heroes()&m.Heroes()), first.Number, first.File, first.Line)
 			}

@@ -113,6 +113,20 @@ func enterField(e *ui.MapEditor, field int, text string) error {
 	return e.Key("enter")
 }
 
+// dropWindow closes the open record's window with Escape, its open choice
+// list first, and answers the question about typed values with the button
+// that drops them.
+func dropWindow(e *ui.MapEditor) {
+	for n := 0; n == 0 || n < 3 && slices.Contains(e.OpenWindows(), "object"); n++ {
+		_ = e.Key("escape")
+		if r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPromptButton, N: 1}); ok {
+			p := r.Min.Add(r.Size().Div(2))
+			e.Pointer(ui.Input{CursorX: p.X, CursorY: p.Y, PrimaryDown: true}, time.Time{})
+			e.Pointer(ui.Input{CursorX: p.X, CursorY: p.Y}, time.Time{})
+		}
+	}
+}
+
 func TestMapEditorClonesAUnitOntoAClickedCell(t *testing.T) {
 	b, e := openAuthoring(t)
 	// The map window would take the click
@@ -214,7 +228,7 @@ func TestMapEditorSetsUnitFieldsWithChecks(t *testing.T) {
 		if err := enterField(e, s.field, s.refuse); err == nil || err.Error() == "" || !bytes.Equal(e.Document().SourceBytes, before) {
 			t.Fatalf("field %d accepted %s", s.field, s.refuse)
 		}
-		_ = e.Key("escape")
+		dropWindow(e)
 		if err := enterField(e, s.field, s.accept); err != nil {
 			t.Fatalf("field %d refused %s: %v", s.field, s.accept, err)
 		}

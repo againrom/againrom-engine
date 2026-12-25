@@ -309,10 +309,10 @@ func TestDataBinVerbCensusesTheHumansCollection(t *testing.T) {
 // provisional pair, and the one whose class entry names the air column reported
 // as flying where the other three are not.
 //
-// The synthetic table names no speed column, so every placement here takes the
-// constructor's own default and the alphabet is one value wide; what the line
-// pins is that the number is REPORTED and reported off the entity, and the
-// census beside it that a map's alphabet is summed and counted.
+// The synthetic table names no speed column, so a unit takes the constructor's
+// own default, and the one person the speed of his reaction (HERO-SPEED-008);
+// what the line pins is that the number is REPORTED and reported off the entity,
+// and the census beside it that the alphabet is summed.
 func TestDataBinVerbResolvesAMapsPlacements(t *testing.T) {
 	res := synthWorld(t)
 	m := synthMap(t, filepath.Dir(res))
@@ -328,7 +328,7 @@ func TestDataBinVerbResolvesAMapsPlacements(t *testing.T) {
 
 	for _, want := range [][]string{
 		{"0", "key", "0x00c8/0x0000", "arm", "units", "entry", "1", "owner", "1", "healthMax", "150", "speed", "10", "domain", "air"},
-		{"1", "key", "0x0007/0x0000", "arm", "humans", "entry", "1", "owner", "1", "healthMax", "70", "speed", "10", "domain", "ground"},
+		{"1", "key", "0x0007/0x0000", "arm", "humans", "entry", "1", "owner", "1", "healthMax", "70", "speed", "18", "domain", "ground"},
 		{"2", "key", "0x0007/0x0000", "arm", "npc", "entry", "0", "owner", "1", "healthMax", "100", "speed", "10", "domain", "ground"},
 		{"3", "key", "0x00c9/0x0000", "arm", "units", "entry", "0", "owner", "1", "healthMax", "100", "speed", "10", "domain", "ground"},
 	} {
@@ -348,10 +348,11 @@ func TestDataBinVerbResolvesAMapsPlacements(t *testing.T) {
 		{"domain", "ghost", "0"},
 		{"domain", "air", "1"},
 		{"domain", "total", "4", "of", "4", "placement(s)"},
-		// The speed alphabet: one value here, carried by all four, and the
-		// distinct count beside it.
-		{"speed", "10", "4", "placement(s)"},
-		{"speed", "--", "1", "distinct", "value(s)"},
+		// The speed alphabet: the default of three, the person's own, and the
+		// distinct count too.
+		{"speed", "10", "3", "placement(s)"},
+		{"speed", "18", "1", "placement(s)"},
+		{"speed", "--", "2", "distinct", "value(s)"},
 	} {
 		found := false
 		for _, line := range strings.Split(got, "\n") {
@@ -668,7 +669,7 @@ func TestTheCombatReportLeavesTheVerbsExistingRowsAlone(t *testing.T) {
 		{"0", "key", "0x00c8/0x0000", "arm", "units", "entry", "1", "owner", "1", "healthMax", "150", "speed", "10", "domain", "air"},
 		{"arm", "units", "taken", "2", "reached", "an", "entry", "1"},
 		{"domain", "total", "4", "of", "4", "placement(s)"},
-		{"speed", "--", "1", "distinct", "value(s)"},
+		{"speed", "--", "2", "distinct", "value(s)"},
 	} {
 		found := false
 		for _, line := range strings.Split(got, "\n") {

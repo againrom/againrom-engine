@@ -451,6 +451,14 @@ func (e *MapEditor) openPrompt(p editorPrompt) {
 	}
 }
 
+// swapPrompt puts prompt p in the front with its message and no field in
+// use, and keeps the popup's cancel point: the question about typed values
+// over their window, and that window again after it.
+func (e *MapEditor) swapPrompt(p editorPrompt, message string) {
+	e.prompt, e.message, e.input = p, message, editorInputState{}
+	e.popupOpened(popPrompt)
+}
+
 // restorePrompt shows prompt p again with why its text was refused, when it
 // types an edit and no other prompt stands.
 func (e *MapEditor) restorePrompt(p editorPrompt, why string) {

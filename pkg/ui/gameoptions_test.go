@@ -256,7 +256,9 @@ func TestGameOptionTableBuildsThePageKeysAndCommit(t *testing.T) {
 		values := GameOptionValues{1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 0, 1}
 		var log []optionWrite
 		a := optionsApp(t, &values, &log, nil)
-		a.flow.gameOptions.Column = tc.column
+		c := a.flow.gameOptions
+		c.Column = tc.column
+		a.SetGameOptionControls(c)
 		var page []gameMenuAction
 		for _, row := range a.flow.menuRows() {
 			if _, ok := actionOption(row.Action); ok {
@@ -273,6 +275,9 @@ func TestGameOptionTableBuildsThePageKeysAndCommit(t *testing.T) {
 		if !reflect.DeepEqual(page, want) {
 			t.Fatalf("page options %v, want %v", page, want)
 		}
+		if hint := a.flow.gameOptions.Words.Hints[GameOptionAutoCast]; hint == "" || strings.Contains(hint, "Off:") != (tc.column != "rom2") {
+			t.Errorf("column %q: the row's hint is %q", tc.column, hint)
+		}
 		captions := [...]string{"Off", "Minimum", "Average", "Maximum"}
 		for _, step := range tc.steps {
 			clickRect(t, a, gameOptionRect(gameMenuAutoCast))
@@ -281,7 +286,7 @@ func TestGameOptionTableBuildsThePageKeysAndCommit(t *testing.T) {
 			}
 			found := false
 			for _, row := range a.HeadlessRows() {
-				found = found || row.Text == "AutoCast: "+captions[step]
+				found = found || row.Text == "Auto support: "+captions[step]
 			}
 			if !found {
 				t.Fatalf("column %q: no row shows %q", tc.column, captions[step])

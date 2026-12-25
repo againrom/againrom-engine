@@ -29,7 +29,11 @@ func (e *MapEditor) scriptPopupLink(s *popupSpec, links *[]int, row scriptPopupL
 	pad := strings.Repeat(" ", row.indent)
 	// A window of columns or a column width gives each row a place narrower
 	// than the window; the layout takes the same place for the row.
-	place := popupColumnWidth(uiWindow{Body: uiBody{Columns: s.Columns, ColumnWidth: s.ColumnWidth}}, s.Width-2*popupPad)
+	room := s.Width - 2*popupPad
+	if s.Columns > 1 {
+		room -= widgetSpriteSize + 2 // the bar the columns share
+	}
+	place := popupColumnWidth(uiWindow{Body: uiBody{Columns: s.Columns, ColumnWidth: s.ColumnWidth}}, room)
 	width := place - 8
 	if b := e.bodyFont(); b != nil {
 		width -= b.Advance(pad)

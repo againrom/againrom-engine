@@ -204,6 +204,8 @@ func init() {
 	worldWriters = append(worldWriters, "StartDiary")
 	worldMethods = append(worldMethods, "ShopStockFor", "StoreGroupActivity", "BuildWornWeaponSpells")
 	worldWriters = append(worldWriters, "StoreGroupActivity", "BuildWornWeaponSpells")
+	worldMethods = append(worldMethods, "LaySessionSacks")
+	worldWriters = append(worldWriters, "LaySessionSacks")
 	worldArgReaders["ShopStockFor"] = []reflect.Value{reflect.ValueOf(StructureID(1)), reflect.ValueOf(uint32(SelfSlot))}
 	worldArgReaders["DiaryCounts"] = []reflect.Value{reflect.ValueOf([]SavedDiaryEntry(nil))}
 	worldArgReaders["PlayerDiaryEntries"] = []reflect.Value{reflect.ValueOf(uint32(SelfSlot))}

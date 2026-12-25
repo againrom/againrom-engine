@@ -23,8 +23,11 @@ func TestModMissionSetHasOneBuilder(t *testing.T) {
 	byName := map[string][]string{
 		"pkg/game/mapeditorcampaign.go": {"campaignRow"},
 		"pkg/game/mapeditormod.go":      {"selected", "fileMissionFixed", "retainedPackageFiles"},
-		"pkg/game/mapedittestplay.go":   {"testPlayAsDeclared"},
-		"cmd/starter/app.go":            {"missionLabel"},
+		"pkg/game/mapeditormodtexts.go": {"opensMission"},
+		// The page of a map says which mission its file's name gives it.
+		"pkg/game/mapeditormodmapplay.go": {"playFields", "anotherMission"},
+		"pkg/game/mapedittestplay.go":     {"testPlayAsDeclared"},
+		"cmd/starter/app.go":              {"missionLabel"},
 	}
 	var files []string
 	for _, dir := range []string{"pkg/game", "cmd/starter"} {

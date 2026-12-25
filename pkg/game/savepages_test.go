@@ -410,7 +410,7 @@ func TestFirstGameSaveListNumbersNewFilesAndAsksBeforeOverwrite(t *testing.T) {
 		t.Fatalf("Delete did not ask: %+v", s)
 	}
 	must(app.HeadlessSaveAction("confirm"))
-	if s := state(); s.Confirmation || len(s.Entries) != 3 || s.Request.Label != "" {
+	if s := state(); s.Confirmation || len(s.Entries) != 3 || s.Request.Label != "Camp two" {
 		t.Fatalf("after the delete: %+v", s)
 	}
 	if _, err := os.Stat(filepath.Join(store.Dir, "game0000.sav")); !os.IsNotExist(err) {

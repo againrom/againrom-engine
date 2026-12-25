@@ -114,12 +114,14 @@ const (
 )
 
 // mapLine is one line of the panel: its label, its value and its link, and
-// the page a linkPage line opens. Warn marks a line a check finds wanting.
+// the page a linkPage line opens. Note states what a claim leaves Unknown of
+// the value; the row's tip alone holds it. Warn marks a line a check finds
+// wanting.
 type mapLine struct {
-	label, value string
-	link         panelLink
-	page         string
-	warn         bool
+	label, value, note string
+	link               panelLink
+	page               string
+	warn               bool
 }
 
 // panelFindings are the report's findings, or none when the host has no
@@ -187,14 +189,14 @@ func (e *MapEditor) panelLines(f InspectionMapFacts, findings []InspectionFindin
 	if f.NoSides {
 		players.value = fmt.Sprintf(e.word("editor.panel.playersonly"), f.Players)
 	}
-	players.value = noted(players.value, f.SidesNote)
+	players.note = f.SidesNote
 	lines = append(lines, players)
 	if !f.NoMode {
-		lines = append(lines, mapLine{label: e.word("editor.panel.mode"), value: noted(e.modeWord(f.Mode), f.ModeNote), link: link(linkMode)})
+		lines = append(lines, mapLine{label: e.word("editor.panel.mode"), value: e.modeWord(f.Mode), note: f.ModeNote, link: link(linkMode)})
 	}
 	if !f.NoStart {
 		start := e.startLine(f.Drops, ruled[RuleDropCell])
-		start.value = noted(start.value, f.StartNote)
+		start.note = f.StartNote
 		lines = append(lines, start)
 	}
 	lines = append(lines, e.victoryLine(f, ruled[RuleVictory]), e.defeatLine(f))
@@ -206,15 +208,6 @@ func (e *MapEditor) panelLines(f InspectionMapFacts, findings []InspectionFindin
 		mapLine{label: e.word("editor.panel.report"), value: fmt.Sprintf(e.word("editor.panel.reportvalue"), errs, warnings), link: linkReport, warn: errs > 0},
 		mapLine{label: e.word("editor.panel.testplay"), value: e.word("editor.panel.testplayvalue"), link: linkTestPlay})
 	return lines
-}
-
-// noted is a line's value followed by the note that states what a claim
-// leaves Unknown; the popup keeps the whole text as the row's tip.
-func noted(value, note string) string {
-	if note == "" {
-		return value
-	}
-	return value + "\n" + note
 }
 
 // startLine is the start point: the drop cell, or the random cell the party
@@ -302,6 +295,9 @@ func (e *MapEditor) panelSpec() popupSpec {
 		r := popupRow{Kind: kind, Label: l.label, Value: l.value, Ink: ink, Press: func() { e.panelFollowLine(l) }}
 		if strings.ContainsAny(r.Value, "\r\n") {
 			r.Value, r.Tip = collapseGaps(r.Value), r.Value
+		}
+		if l.note != "" {
+			r.Tip = l.value + "\n" + l.note
 		}
 		s.Rows = append(s.Rows, r)
 	}

@@ -124,10 +124,8 @@ const (
 // newMapSize is the size typed for a new map as a source writes it, and
 // whether it is two sides a map takes.
 func newMapSize(text string) (string, bool) {
-	sides := strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return r == 'x' || r == ' ' })
-	if len(sides) != 2 {
-		return "", false
-	}
+	wide, tall, _ := strings.Cut(strings.NewReplacer("X", "x", " ", "x").Replace(strings.TrimSpace(text)), "x")
+	sides := []string{wide, strings.TrimLeft(tall, "x")}
 	for i, side := range sides {
 		n, err := strconv.Atoi(side)
 		if err != nil || n < newMapLeast || n > newMapMost || n%newMapStep != 0 {

@@ -204,9 +204,11 @@ func TestMapEditorCommandsMatchTheWindowRoutes(t *testing.T) {
 		{"write_trigger", goal(image.Pt(12, 12)), func(t *testing.T, e *ui.MapEditor) {
 			// The one-click add and the rename in a later wizard session are two
 			// history entries, as the commands add_record and write_trigger are.
+			// Cancel takes the untouched trigger out, a redo puts it back.
 			wizNewTrigger(t, e, "")
 			r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupButton, N: 1})
 			trigClick(t, e, r, ok, "Cancel")
+			_ = e.Key("redo")
 			e.Select(recordOf(e.Document(), "Trigger", len(e.Document().Script.Triggers)-1), true)
 			wizType(t, e, "name", "Treasure")
 			wizPress(t, e, "", 0)

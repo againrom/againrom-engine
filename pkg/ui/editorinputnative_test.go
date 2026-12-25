@@ -48,6 +48,7 @@ func TestEditorNativePopupArrowsOwnCaret(t *testing.T) {
 	e.loadObject()
 	e.obj.focus = 2
 	m, _ := e.inputModel()
+	m.Drag(2, false) // the field got the keyboard with its text selected
 	c := e.doc.Viewer.Camera()
 	c.Zoom, c.X, c.Y = 2, 400, 400
 	c.Clamp()
