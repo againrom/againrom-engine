@@ -229,25 +229,19 @@ func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell b
 	w.dropWaitingCast(ci)
 	_, waiting := w.queuedScrollIndex(e.ID)
 	queued := w.castOwned(r) || waiting
-	c := ScrollCast{Caster: e.ID, Target: target, X: x, Y: y, AtCell: atCell, Index: uint16(index), Item: item.Clone(), Reservation: reservation, Queued: queued}
-	if atCell {
-		c.Target = 0
-	}
+	c := newScrollCast(e.ID, target, x, y, atCell, item)
+	c.Index, c.Reservation, c.Queued = uint16(index), reservation, queued
 	c.Held = queued && w.orderStateAt(ci).scrollBegun()
-	k := sort.Search(len(w.scrollCasts), func(i int) bool { return w.scrollCasts[i].Caster >= e.ID })
 	if queued {
 		// A third scroll replaces the waiting one. A scroll the pointer held
 		// is lost, a spent one owns no item; any other returns its item.
 		if old, ok := w.queuedScrollIndex(e.ID); ok && !w.dropWaitingScroll(ci, old) {
 			return false
 		}
-		k = sort.Search(len(w.scrollCasts), func(i int) bool { return w.scrollCasts[i].Caster > e.ID })
 	} else {
 		w.armScroll(ci, r, c, rule)
 	}
-	w.scrollCasts = append(w.scrollCasts, ScrollCast{})
-	copy(w.scrollCasts[k+1:], w.scrollCasts[k:])
-	w.scrollCasts[k] = c
+	w.insertScroll(c)
 	if !w.savedMutationValid() {
 		return false
 	}
@@ -255,6 +249,18 @@ func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell b
 		*live = *w
 	}
 	return true
+}
+
+func newScrollCast(caster, target EntityID, x, y int32, atCell bool, item ItemInstance) ScrollCast {
+	if atCell {
+		target = 0
+	}
+	return ScrollCast{Caster: caster, Target: target, X: x, Y: y, AtCell: atCell, Item: item.Clone()}
+}
+
+func (w *World) insertScroll(c ScrollCast) {
+	k, _ := slices.BinarySearchFunc(w.scrollCasts, c, scrollOrder)
+	w.scrollCasts = slices.Insert(w.scrollCasts, k, c)
 }
 
 // armScroll gives the caster the order a scroll cast runs under: the pending

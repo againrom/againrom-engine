@@ -819,7 +819,12 @@ func writerCensusSave(f *FrontEnd, onMap bool, dir string) ([]byte, string, erro
 	if _, err := prepared.Commit(true); err != nil {
 		return nil, "SAVE-COMMIT", err
 	}
-	raw, err := ReadSaveFile(filepath.Join(dir, "census.sav"))
+	// A hero above a field of SAV is written as SAVX.
+	path := filepath.Join(dir, "census.sav")
+	if _, err := os.Stat(path); err != nil {
+		path += "x"
+	}
+	raw, err := ReadSaveFile(path)
 	if err != nil {
 		return nil, "READ", err
 	}

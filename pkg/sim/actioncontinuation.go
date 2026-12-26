@@ -101,6 +101,7 @@ type ActorCurrentContinuation struct {
 	WeaponSpellSource WeaponSpellSource
 	HeldCastSpell     uint16 `json:",omitempty"`
 	HeldCastLevel     int32  `json:",omitempty"`
+	SprayAtStart      bool   `json:",omitempty"`
 	SpellFX           uint16
 	SpellFXSpell      uint8
 }
@@ -253,6 +254,7 @@ func (w *World) Actions() ActionContinuations {
 			EscortOrder: e.EscortOrder, EscortTurnPending: e.EscortTurnPending,
 			Current: &ActorCurrentContinuation{Class: &class, AdmittedBookSpell: e.AdmittedBookSpell, RotationSpeed: e.RotationSpeed, WeaponSpell: e.WeaponSpell, WeaponSpellLevel: e.WeaponSpellLevel, WeaponSpellSource: e.WeaponSpellSource, HeldCastSpell: e.HeldCastSpell, HeldCastLevel: e.HeldCastLevel, SpellFX: e.SpellFX, SpellFXSpell: e.SpellFXSpell},
 		})
+		a.Actors[len(a.Actors)-1].Current.SprayAtStart = w.sprayAtStart(e)
 		if e.Pursuit.Held {
 			a.Actors[len(a.Actors)-1].Pursuit = moverBodies[w.game.movers].supplementPursuit(e.Pursuit)
 		}
@@ -559,6 +561,9 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 		}
 		e.AttackPhase, e.AttackCountdown, e.CastWait, e.AutoSpell = v.AttackPhase, v.AttackCountdown, v.CastWait, v.AutoSpell
 		e.ActionClock, e.Withdraw, e.Wimpy = v.ActionClock, v.Withdraw, v.Wimpy
+		if (v.Current == nil || !v.Current.SprayAtStart) && n.sprayAtStart(*e) && !n.swingHasRay(*e) {
+			e.HeldCastSpell, e.HeldCastLevel = e.WeaponSpell, e.WeaponSpellLevel
+		}
 		if at := v.BlessPrepared; at != 0 && (at-1 > n.tick || n.tick-(at-1) > blessPauseTicks) {
 			return fmt.Errorf("sim: invalid Bless mark")
 		}

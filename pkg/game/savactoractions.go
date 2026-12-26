@@ -344,7 +344,7 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 		complete, _ := savedStructureValue(r, "U136")
 		freeze(body, binary.LittleEndian.Uint32(phase), complete)
 	}
-	spells := savedSpellIDs(state.Document)
+	spells := savedCastSourcesOf(state.Document)
 	buildings := savedVictimStructures(ms.World)
 	var bookCasts []sim.OriginalBookCast
 	took := map[sim.EntityID]bool{}

@@ -224,14 +224,19 @@ func (w *World) paintSavedArea(i int) {
 }
 
 func (w *World) applySavedPoint(n SavedSpellNode) {
-	if !n.HasTarget {
-		return
-	}
-	ti := indexOfEntity(w.entities, n.Target)
 	rule, ok := w.findSpell(uint32(n.Spell))
 	if !ok {
 		return
 	}
+	if !n.HasTarget {
+		if p := n.Value.PE48; n.Value.PE44 != 0 && p != nil && p.IsDirectDamage() {
+			if s, _, found := w.savedCellBuilding(n.Value.PE44); found {
+				w.applySpellDelivery(spellDelivery{Target: EntityID(s.ID), TargetKind: AttackTargetStructure, Rule: rule, Payload: p}, nil)
+			}
+		}
+		return
+	}
+	ti := indexOfEntity(w.entities, n.Target)
 	rule.Defensive = n.Value.SE41 == 0
 	ci := -1
 	if n.HasCaster {

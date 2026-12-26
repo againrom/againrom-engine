@@ -1,12 +1,22 @@
 package game
 
 import (
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 	"fmt"
 	"slices"
 )
+
+// T08 holds the signed map word or the unsigned word of an engine save.
+func savedStructureWord(key uint32) uint16 {
+	word := uint16(key)
+	if key == uint32(word) || key == alm.ShopStockID(word) {
+		return word
+	}
+	return 0
+}
 
 // applyOriginalStructures installs the exact source roster and saved cell
 // overlay. ALM is only an authored-script binding and terrain baseline.
@@ -30,10 +40,10 @@ func applyOriginalStructuresCurrent(ms *Mission, source []sav.Building, present 
 	if err != nil {
 		return err
 	}
-	byMapID := make(map[uint32][]int)
+	byMapID := make(map[uint16][]int)
 	for i, object := range ms.Map.Objects {
 		if object.Field12 != 0 {
-			byMapID[uint32(object.Field12)] = append(byMapID[uint32(object.Field12)], i)
+			byMapID[object.Field12] = append(byMapID[object.Field12], i)
 		}
 	}
 	playerSlot := make(map[uint32]uint32)
@@ -58,9 +68,12 @@ func applyOriginalStructuresCurrent(ms *Mission, source []sav.Building, present 
 		if s.AuthoredID != 0 {
 			seen[s.AuthoredID] = true
 		}
-		targets := byMapID[s.AuthoredID]
+		targets := byMapID[savedStructureWord(s.AuthoredID)]
 		if subjects == nil && len(targets) > 1 {
-			return fmt.Errorf("original structures: ambiguous map authored ID %d", s.AuthoredID)
+			if s.AuthoredID <= 0xffff {
+				return fmt.Errorf("original structures: ambiguous map authored ID %d", s.AuthoredID)
+			}
+			targets = nil
 		}
 		id := sim.StructureID(len(ms.Map.Objects) + i)
 		ss := sim.SavedStructure{SourceKey: s.Identity, ArchiveIndex: s.ArchiveIndex,
@@ -75,7 +88,7 @@ func applyOriginalStructuresCurrent(ms *Mission, source []sav.Building, present 
 			if row.HasAuthored {
 				matched[int(row.AuthoredIndex)] = true
 			}
-		} else if len(targets) == 1 {
+		} else if len(targets) == 1 && !matched[targets[0]] {
 			id = sim.StructureID(targets[0])
 			ss.HasAuthored, ss.AuthoredIndex = true, uint32(targets[0])
 			matched[targets[0]] = true

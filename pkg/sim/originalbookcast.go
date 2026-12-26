@@ -2,7 +2,7 @@ package sim
 
 import "slices"
 
-// OriginalBookCast is a book cast an original SAV stores in its wind-up: actor
+// OriginalBookCast is a book or scroll cast in an original SAV: actor
 // state 13 at a unit or 14 at a cell, in sub-phase 5, with its countdown, its
 // target key or destination bytes and its Spell (SAV-1807, SAV-1254). The
 // countdown counts the actor ticks left before the application. Ordered marks
@@ -16,6 +16,8 @@ type OriginalBookCast struct {
 	Retained  bool // the order's repeat flag (SAV-1786)
 	Countdown uint8
 	Ordered   bool
+	Scroll    *ItemInstance
+	Installed bool
 	// Stored marks an order whose pending kind is still 0: the next group pass
 	// reads it (AI-356, R2-ENGINE-6445).
 	Stored bool
@@ -24,16 +26,9 @@ type OriginalBookCast struct {
 	Refused bool
 }
 
-// ImportOriginalBookCasts admits each stored wind-up of either game as the
-// charging book cast an engine admission leaves: paid, aimed at its unit or
-// cell, with the stored countdown, so it releases on the tick the original
-// does (SAV-1807, R2-ENGINE-1401). An ordered cast is armed as an approach,
-// which turns, pays and winds up in full once in reach, and a stored one waits
-// as the player's own order does (storeOrder). A row this build cannot run is left out
-// and not counted: a
-// caster without a living body or that Spell in its book, an absent target, a
-// cell off the map, or a caster already holding a book cast. It
-// answers how many it admitted.
+// ImportOriginalBookCasts restores the aim and countdown of an admitted
+// cast (SAV-1807, R2-ENGINE-1401). A scroll has already left the pack.
+// A row the World cannot run is left out of the count.
 func (w *World) ImportOriginalBookCasts(casts []OriginalBookCast) int {
 	w.bookCasts = slices.Clone(w.bookCasts)
 	admitted := 0
@@ -43,14 +38,18 @@ func (w *World) ImportOriginalBookCasts(casts []OriginalBookCast) int {
 			continue
 		}
 		e := w.entities[i]
-		if _, ok := w.bookSpell(e, uint32(p.Spell)); !ok || !e.Alive() || !knowsSpell(e, uint32(p.Spell)) {
+		if !e.Alive() {
 			continue
 		}
-		// A computer's cast at a cell has no victim to go on for: its order
-		// alone says whether it repeats (SAV-1786, R2-ENGINE-1105). A player's
-		// Heal order repeats when the group pass stored it (AI-1259).
+		held := w.orderState(&e)
+		if held.scroll != scrollNone {
+			continue
+		}
+		// Both planners mark Heal (AI-1259, R2-ENGINE-1200). The profile
+		// decides whether a refused Heal repeats.
+		heal := p.Retained && !p.AtCell && p.Spell == w.healSpell()
 		c := bookCast{Caster: e.ID, Spell: p.Spell, X: p.X, Y: p.Y, AtCell: p.AtCell, Retained: p.Retained,
-			Repeats: p.Retained && (p.AtCell && w.computerControlledUnit(e) || !p.AtCell && p.Spell == w.healSpell() && w.healArmRules(e)),
+			Repeats: p.Retained && p.AtCell && w.computerControlledUnit(e) || heal && w.healArmRules(e),
 			Phase:   bookCharging, Remaining: p.Countdown, Paid: true}
 		if !p.AtCell {
 			t := indexOfEntity(w.entities, p.Target)
@@ -61,6 +60,34 @@ func (w *World) ImportOriginalBookCasts(casts []OriginalBookCast) int {
 		}
 		if _, inside := cellIndexIn(w.bounds, c.X, c.Y); !inside {
 			continue
+		}
+		if p.Scroll != nil {
+			rule, ok := w.findSpell(uint32(p.Spell))
+			if !ok || !spellApplicable(rule) || c.AtCell && rule.TargetsUnit || !e.Living() || e.OffMap {
+				continue
+			}
+			if held.book != castNone || e.HasPendingAttackTarget || e.PendingOrder.Kind != PendingNone {
+				continue
+			}
+			sc := newScrollCast(e.ID, c.Target, c.X, c.Y, c.AtCell, *p.Scroll)
+			sc.Started, sc.Remaining = p.Countdown != 0, p.Countdown
+			if sc.Started {
+				sc.FanPrepared = !c.AtCell && laidAtInstall(rule)
+			} else {
+				if o := w.savedOrder(e.ID); p.Installed && o != nil && o.Raw[9] == 2 {
+					o.Raw[9] = 0
+				}
+				w.entities[i].PendingOrder = PendingOrder{Kind: PendingScroll, RowAdmitted: p.Installed && w.pendingOrderReady(i), Stored: p.Stored}
+			}
+			w.insertScroll(sc)
+			admitted++
+			continue
+		}
+		if _, ok := w.bookSpell(e, uint32(p.Spell)); !ok || !knowsSpell(e, uint32(p.Spell)) {
+			continue
+		}
+		if heal {
+			c.Unbidden = w.unbiddenOwnTarget(i, c.Target)
 		}
 		if p.Stored {
 			if w.walksToCast(e) {

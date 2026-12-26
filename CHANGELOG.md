@@ -158,6 +158,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Repeatedly switching a unit between players no longer fills a save with empty groups.
 - [BASE] Large saves now use SAVX for up to 65,535 objects and class entries combined.
 - [BASE] Town packs can now hold more than 65,536 items across a save and reload. Large stacks keep their place and full count in SAVX.
+- [BASE] Loading an original save now lets a caster finish reading a scroll when the save still holds the scroll and its target.
+- [BASE] A damaging spell already flying towards a building in an original save now hits the building after loading.
+- [BASE] On maps where a player is hostile to their own units, an automatic Heal marked in an original save can finish healing them after loading.
+- [BASE] A staff swing saved before Prismatic Spray began firing at the start of the swing now releases its rays at the end.
 
 ### For map makers and modders
 
@@ -212,6 +216,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] You can open each map and mod by name even when another name already includes the folder or number the editor adds to tell them apart.
 - [BASE] Before you move or resize an area, the editor warns if dialogue replies also use it.
 - [BASE] In Test path, hover over a long briefing and use the wheel or the Up and Down keys to read it to the end.
+- [BASE] Map scripts can find buildings numbered above 32767 after loading an original save.
 
 ## 0.180.0
 

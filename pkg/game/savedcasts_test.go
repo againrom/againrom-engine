@@ -9,9 +9,7 @@ import (
 	"againrom/pkg/sim"
 )
 
-// TestSavedCastsOfReadsEachStageOfACast: a saved unit's cast at a cell is read
-// at every stage its record can hold it. Controls: a unit with no cast, a cast
-// that names an item and one whose Spell the file does not hold read as none.
+// A cast without a readable Spell or scroll stays idle.
 func TestSavedCastsOfReadsEachStageOfACast(t *testing.T) {
 	const key = 0x5000
 	cast := func(c sim.OriginalBookCast) []sim.OriginalBookCast {
@@ -43,7 +41,7 @@ func TestSavedCastsOfReadsEachStageOfACast(t *testing.T) {
 		{name: "begun, not tried", command: 0xe, action: 0xe, kind: 9, progress: 2, spell: key, want: running(sim.OriginalBookCast{Ordered: true})},
 		{name: "in its wind-up", command: 0xe, action: 0xe, phase: 5, count: 9, kind: 9, progress: 2, spell: key, want: running(sim.OriginalBookCast{Countdown: 9})},
 		{name: "in its recovery", command: 0xe, action: 0xe, phase: 7, count: 4, kind: 9, progress: 2, spell: key, wait: 4},
-		{name: "a scroll's", command: 0xe, kind: 0, spell: key, item: true},
+		{name: "missing scroll record", command: 0xe, kind: 0, spell: key, item: true},
 		{name: "a Spell the file does not hold", command: 0xe, kind: 9, spell: key + 1},
 	} {
 		order := make([]byte, 0xb8)
@@ -54,7 +52,7 @@ func TestSavedCastsOfReadsEachStageOfACast(t *testing.T) {
 		if tc.item {
 			r.RefSlots = []sav.DocumentRefsData{{Name: "U68", Objects: []uint16{12}}}
 		}
-		casts, wait := savedCastsOf(r, 7, tc.command, tc.action, tc.phase, order, nil, map[uint32]uint32{key: 3})
+		casts, wait := savedCastsOf(r, 7, tc.command, tc.action, tc.phase, order, nil, &savedCastSources{spells: map[uint32]uint32{key: 3}})
 		if !slices.Equal(casts, tc.want) || wait != tc.wait {
 			t.Errorf("%s: read %+v and a recovery of %d, want %+v and %d", tc.name, casts, wait, tc.want, tc.wait)
 		}

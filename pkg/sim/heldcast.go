@@ -1,9 +1,11 @@
 package sim
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+	"slices"
+)
 
-// heldCastFormVersion carries the pair an older save holds beside a staff
-// swing. No rule reads or makes one (ANIM-789); it goes when the swing ends.
+// A held Spray still owes its rays at release. The pair ends with the swing.
 const heldCastFormVersion byte = 172
 
 var heldCastRows = entityFact{version: heldCastFormVersion, what: "held cast spell", size: entityIndexLen + 6,
@@ -23,3 +25,21 @@ var heldCastRows = entityFact{version: heldCastFormVersion, what: "held cast spe
 }.section()
 
 func (e *Entity) clearHeldCast() { e.HeldCastSpell, e.HeldCastLevel = 0, 0 }
+
+func (w *World) sprayAtStart(e Entity) bool {
+	if e.AttackPhase != AttackCasting || !e.HasAttackTarget || e.AttackTargetKind != AttackTargetUnit || e.HeldCastSpell != 0 {
+		return false
+	}
+	rule, ok := w.weaponSpell(e)
+	return ok && laidAtInstall(rule)
+}
+
+// Before the start was marked in saves, a ray born with the swing
+// already carried its release.
+func (w *World) swingHasRay(e Entity) bool {
+	elapsed, known := w.WindUpElapsed(e.ID)
+	return slices.ContainsFunc(w.deliveries, func(d spellDelivery) bool {
+		return d.HasCaster && d.Caster == e.ID && d.Rule.ID == e.WeaponSpell &&
+			(!known || w.tick-d.BirthTick == uint64(elapsed))
+	})
+}

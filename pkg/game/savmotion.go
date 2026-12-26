@@ -136,7 +136,7 @@ func importRecordedWalks(ms *Mission, held *heldDocument) error {
 	}
 	var rows []sim.RecordedWalk
 	var casts []sim.OriginalBookCast
-	spells := savedSpellIDs(held.doc)
+	spells := savedCastSourcesOf(held.doc)
 	for _, binding := range view.Actors {
 		record := &held.doc.Objects[binding.ObjectIndex-1]
 		command, commandErr := savedMotionRaw(record, "URaw184", 184)

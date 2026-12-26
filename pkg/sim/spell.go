@@ -2609,11 +2609,15 @@ func (w *World) startUnbidden(ci int, c Command, start func(int, Command) bool) 
 	if !start(ci, c) {
 		return false
 	}
-	e, ti := &w.entities[ci], indexOfEntity(w.entities, EntityID(uint32(c.X)))
-	if s := w.orderStateAt(ci); s.book != castNone && ti >= 0 && w.entities[ti].Owner == e.Owner && w.hostileTo(e, e) && !w.computerControlledUnit(*e) {
+	if s := w.orderStateAt(ci); s.book != castNone && w.unbiddenOwnTarget(ci, EntityID(uint32(c.X))) {
 		w.bookCasts[s.bookAt].Unbidden = true
 	}
 	return true
+}
+
+func (w *World) unbiddenOwnTarget(ci int, target EntityID) bool {
+	e, ti := &w.entities[ci], indexOfEntity(w.entities, target)
+	return ti >= 0 && w.entities[ti].Owner == e.Owner && w.hostileTo(e, e) && !w.computerControlledUnit(*e)
 }
 
 // idleHealArm is the group pass's Heal; a walking or short member keeps it

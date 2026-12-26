@@ -138,8 +138,9 @@ func currentStructureSubjects(a *currentActionData, ms *Mission, source []sav.Bu
 		if !ok || savedStructureClass(row.Class) != s.Class {
 			return nil, fmt.Errorf("current structures: physical subject differs")
 		}
-		if row.HasAuthored && (uint64(row.AuthoredIndex) >= uint64(len(ms.Map.Objects)) || s.AuthoredID == 0 ||
-			uint32(ms.Map.Objects[row.AuthoredIndex].Field12) != s.AuthoredID) {
+		word := savedStructureWord(s.AuthoredID)
+		if row.HasAuthored && (uint64(row.AuthoredIndex) >= uint64(len(ms.Map.Objects)) || word == 0 ||
+			ms.Map.Objects[row.AuthoredIndex].Field12 != word) {
 			return nil, fmt.Errorf("current structures: authored coordinate differs")
 		}
 	}

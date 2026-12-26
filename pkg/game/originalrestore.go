@@ -598,8 +598,9 @@ func (l originalLoad) scriptRecordSource() scriptRecordSource {
 	if rows, _, ok := ms.World.SavedStructures(); ok {
 		source.Structures = make(map[uint16]sim.StructureID)
 		for _, row := range rows {
-			if row.AuthoredID != 0 && row.AuthoredID <= 65535 {
-				source.Structures[uint16(row.AuthoredID)] = row.ID
+			word := savedStructureWord(row.AuthoredID)
+			if _, held := source.Structures[word]; word != 0 && (!held || row.HasAuthored) {
+				source.Structures[word] = row.ID
 			}
 		}
 	}

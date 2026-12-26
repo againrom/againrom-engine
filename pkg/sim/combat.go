@@ -766,7 +766,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 	switch {
 	case casting && structure:
 		w.releaseStructureSpell(i, rule, obs)
-	case casting && laidAtInstall(rule):
+	case casting && laidAtInstall(rule) && e.HeldCastSpell != rule.ID:
 	case casting:
 		w.releaseWeaponSpell(i, ti, rule, obs)
 	case structure:
