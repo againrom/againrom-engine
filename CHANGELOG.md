@@ -20,443 +20,340 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ## Unreleased
 
+## 0.181.0
+
 ### For players
 
-- [BASE] With several units selected the figure panel shows only their number, as in the original, no longer the first one's figure as well.
-- [BASE] Modules, Missions and Settings of the starter now open on a sheet of parchment in the look of the first page. Its red seal leads back.
-- [BASE] In the starter each game now has its own list of modules, and one choice starts it as a plain game. Your list is taken over for both games.
-- [BASE] Every setting of the starter now has a line that explains it, numbers can be typed on the page, and each change is kept at once without a Save button.
-- [BASE] The first town save of a new campaign now holds your display options, such as health numbers and the clock. Before, it wrote them as off.
-- [ROM2] A save of a mission in which someone wears a thing that does not belong in its place now opens, and the thing goes into the pack. Before, the game refused such a save.
-- [ROM2] The game now runs from its archives alone: `allods2.exe` and `scenario.dll` are not needed. Before, such a folder was taken for the first game and stopped with a data error.
-- [ROM1] Music and movies are now found beside `main.res` as well as in the `Allods` folder.
-- [Starter] A folder that mixes `main.res` and `world.res` of the two games is now named as such.
-- [BASE] Switching to a hired unit as you release an item keeps it in the hero's pack, even over open ground.
-- [BASE] Bees and ghosts no longer cast shadows on the ground.
-- [BASE] When a mod changes the base of a material, items on maps, in saves and in character files keep that material.
-- [BASE] SAVX now keeps very high item weights and equipment stats through mod updates. When an older save needs the current tables for those values, the load window lists the mod changes.
-- [BASE] Equipment in a save keeps its quality and material even when a mod stops offering that combination.
-- [BASE] If a mod reuses an item key for a different slot or switches between equipment and treasure, loading in town lists the old item as lost.
-- [BASE] You can spend and carry more than 2,147,483,647 gold between town and missions. SAVX keeps the full balance when you save.
-- [BASE] Multiplayer heroes keep more than 2,147,483,647 gold when they fall, change maps or reload their character file.
-- [BASE] Gold dropped on the same spot now adds up in one sack even above 2,147,483,647. Saving and picking it up keeps the full amount.
-- [BASE] If someone else takes a sack first, a hero reaching its empty spot can turn to attack a nearby enemy before trying to pick it up.
-- [ROM1] Light and Darkness now leave a character's scripted defence and armour absorption in place.
-- [ROM2] Dragging the pointer out of the inn's button panel cancels the press, even if you return before letting go.
-- [BASE] Joining a network game with a computer player's name now shows the same warning as using another player's name.
-- [BASE] A save renamed to game9999 or game9998 is safe from autosaves when it has a different label.
-- [BASE] If a quicksave is incomplete, F3 tells you which quicksave it loaded.
-- [BASE] When saves remain in the user profile, the game lists their names and folder once without copying them.
-- [BASE] Load shows readable copies left by an interrupted save as read-only recovery entries.
-- [ROM2] The pointer stays ordinary over the open pack and spell book, even when the map scrolls at the edge. A held item still shows its picture.
-- [ROM2] Invisible units seen through shared sight now have the same soft edges as visible units.
-- [ROM1] In town shops, dropping an item from your pack or equipment onto gold, an empty cell or the space beside the cells joins a matching stack or puts the item at the end of the pack.
-- [ROM2] Under Russian deathmatch and teamplay rules, Bless strengthens Poison Cloud only if active when the spell is cast.
-- [ROM1] At mission start, all experience now counts towards maximum health and mana. If either maximum rises, the extra points take time to regenerate.
-- [BASE] At the first start music, effects and speech are at full volume again. Saved volumes stay.
-- [ROM1] In a mod whose story runs past its first towns without a stop, the side missions of the beginning are given in the first town you do reach. Before, no town gave them.
-- [ROM1] A side mission that comes to the inn of another town this way is told there by its own visitor and can be taken. Before, it could stand with a wrong one.
-- [BASE] A mission of a mod for a companion now starts when its road on the world map leads to the place where he already stands. Before, the map waited without end.
-- [BASE] On the world map a companion of a mod walks his whole road, sets out from the town where the mod put it, and no longer comes from a mission you skipped. Before, his road could stop halfway.
-- [BASE] A save made in a mod where more than 1024 characters have fallen or stand at a place of the world map opens. Before, it was refused.
-- [ROM1] In a mod whose missions part by the hero's class, a mage goes his own way from the first mission on, also after a load of the save made at the start of a mission. Before, he could get the fighter's mission or a mercenary of the fighter's way.
-- [ROM2] A shop cell shows the price a mod gives a shipped item. Before, it showed the game's own price and took the mod's.
-- [BASE] With two or more mods on, the buildings and items on a mod's own maps, those of an added material too, are now the ones that mod placed. Before, another mod's building or item could stand there, or nothing did.
-- [BASE] The game menu lights one button only, the one Enter presses. Before, Tab or an arrow with the pointer resting on another button lit two.
-- [ROM2] The Russian game's hero name field no longer takes the ~ sign, and the rows of the multiplayer character list answer the pointer only inside the list's view, as in the original.
-- [BASE] The multiplayer map list now opens with the first map found and adds further maps while the page stays open, keeping your chosen row and scroll position. A map put into the folder while the game runs is in the list too.
-- [ROM2] A wounded enemy that Darkness covers after you have struck him down no longer takes the kill away from the one who felled him. Before, the experience and the count went to whoever had cast the cloud.
-- [BASE] The rays of Prismatic Spray, and a Lightning cast by a tower or by the map, stay on their targets as these walk. Before, they ended where the target had stood.
-- [BASE] A Lightning that was in flight when you saved ends on its target after a load.
-- [ROM2] A wounded computer mage that can teleport and has enemies only farther off now strikes the nearest one it sees within its reach. Before, it could stand idle or choose a farther one.
-- [BASE] An acid stream or a wall that was still spreading keeps its direction through a save and a load, also in saves of the original. Before, a loaded one could turn north.
-- [BASE] With cheats on, `#kill` with the number of an empty player place does nothing. Before, it reported success.
-- [BASE] On your own maps a building record of the kind the second game flags as a bridge is built and drawn as a bridge, and a building spell that names a unit the map does not have is left out, as in the original.
-- [BASE] Flying units, their health bars and the shots to and from them are now drawn at ground level, as in the original. Before, they floated above their cell.
-- [BASE] The picture of a sack on the ground now counts equal things lying in it together once, as in the original. Before, a pile of potions could show a richer sack.
-- [ROM1] A member of your party who finds no free cell near the start of a mission now stands on the nearest free cell farther off. Before, he was left off the map for the whole mission.
-- [BASE] With a thing in your hand the command panel no longer gives or arms an order when the pointer crosses it.
-- [ROM1] M, S and P do nothing when you have no units of your own selected. With Attack armed, the scroll arrow now shows at the edge of the screen.
-- [BASE] E no longer selects your flying units.
-- [ROM2] A unit turned to stone in the middle of a step, a blow or a spell is drawn at once as a still grey figure.
-- [ROM1] The stones of Meteor Storm fall before they burst, and with Dynamic lighting off no steam rises over burning water.
-- [ROM1] When a mission orders a group to attack someone already dead, the group now leaves its post and looks for enemies nearby. Before, it went on guarding or patrolling.
-- [BASE] A unit that teleports by a spell or a scroll now holds the place where it landed. Before, it could walk back to where it had cast from.
-- [BASE] A wounded unit on its way to a well, a lever or a building now backs off from nearby enemies, as on any other order.
-- [BASE] A computer unit that a mission script fails to move while it walks now guards the cell it is stepping into, not the one it is leaving.
-- [BASE] A unit walking to a place now goes round a comrade who is chasing a foe or walking to cast, instead of waiting behind it.
-- [ROM1] A save made while a hero walks to a sack now opens in the original game with the hero still going to pick it up.
-- [ROM2] An escort offer that nobody has taken no longer hides that unit from other visitors and other inns.
-- [ROM2] Hired mercenaries with the Retreat setting no longer back off early; they only flee when badly wounded, as in the original.
-- [BASE] Two potions or scrolls of one name with different effects now stay in separate stacks. Since 0.179.0 they joined, and the second lost its effects.
-- [BASE] A town save now brings its retreat setting into the next mission. Before, the last one you had chosen took over.
-- [ROM2] A network hero keeps his keys F4 to F12 in his character file and has them again at the next entry.
-- [ROM2] The fourth shelf of the druids' shop is open on multiplayer maps.
-- [ROM1] On a multiplayer map the host now reads "Your character is saved", at entry and when his hero dies, as the joined player does.
-- [ROM1] The card of a ghost you raised now shows no more than you have learned by killing such creatures.
-- [ROM1] The cheats `#summon hero` with an unknown name and `#summon Hero_...` now bring a hero with nothing worn.
-- [ROM1] A trap a mission script sets on a cell under a Wall of Earth is no longer laid. Before, it sprang once the wall was gone.
-- [ROM2] In deathmatch and teamplay the Poison Cloud of a mage under Bless now takes four times the health.
-- [ROM2] A network hero's new gold is written to his character file at once.
-- [BASE] A unit you raise, summon or are given now opens the fog where it stands, before its first step.
-- [ROM1] A character file from a multiplayer map now describes the defence, armour and damage of worn things for the original game.
-- [BASE] With several heroes chosen at one sack, P now picks the same one as the original, also after a hero came out of a shop.
-- [ROM2] A mod that changes the sight shift no longer changes your own fog, only what computer units see.
-- [BASE] A mage can no longer change or take off a staff or shield while the staff is casting, and no weapon or shield can be dragged out of the pack during a blow.
-- [BASE] The rays of a Prismatic Spray staff now leave as the mage begins his swing, as in the original. Before, they left at its end.
-- [BASE] The two face arrows of a new network character stand two pixels lower, as in the original.
-- [BASE] A mage whom you make cast a spell on himself or on another during an attack you ordered now takes the nearest enemy in reach afterwards, and stands if there is none, as in the original. Before, he went back to the enemy you had named.
-- [BASE] A worn thing dragged onto the pack now lands before the item you point at.
-- [ROM2] A click through the text of an open tip now works on the ground in a mission and on the buildings of a town square.
-- [ROM1] The lines of a document stand closer, as in the original, and a full page stays inside its frame.
-- [BASE] Putting another ware on the counter no longer cuts off what the merchant is saying.
-- [ROM1] A shop shelf now opens as soon as you press it.
-- [BASE] When a building and units share a cell, their health bars appear in order from back to front, with the building first and flying units last.
-- [BASE] The Drop Gold window keeps its caret and button from one mission or load to the next; Alt+S now takes a picture on the credits and in the list of films.
-- [ROM2] On the save and load pages, a button held since a press beside the list now chooses the row you move onto.
-- [BASE] An item of a mod may now weigh up to 1000000 and hold up to 1000000 of magic, and it keeps both, with its bearer's speed, after a save and a load. Before, the limit was 30000.
-- [BASE] A unit killed in the middle of a step now blocks both cells of that step until its body is gone or it is raised, as in the original, also after a save and a load. Before, others could walk through one of them at once.
-- [BASE] The sliders of the settings windows no longer click; the effects and speech sliders play their sample when you let the track or the thumb go, and not after an arrow.
-- [ROM1] A scroll you chose stays chosen when you call a group with its owner by a digit or by E. Before, the choice was lost.
-- [ROM1] The pointer over the open pack and spell book no longer turns into the arrow of the screen edge.
-- [ROM1] You now hear blows, hits and cries of a fight you do not see, quieter with distance, in a game alone too. Before, only a network game had them.
-- [ROM1] The cheat #summon now takes a number before the word hero too, and still makes one hero.
-- [BASE] A worn thing dragged onto the pack in the shop now lands before the item you point at, joins equal things, or goes to the end before the gold.
-- [ROM1] The random sacks of a network map no longer hold rings and amulets, and may hold things cheaper than 10.
-- [BASE] In Game Options and Sound Options, Enter now presses OK, as in the original, unless another button has the focus. Space still ticks a box.
-- [BASE] A computer mage or creature at its post stops casting once its target is out of its reach. Before, it could repeat the spell at a target that was gone.
-- [BASE] Alt+U no longer counts the dead once their fall is over, or units that are not on the map.
-- [ROM2] The keys Move, Swarm and Patrol now do nothing while no unit of yours is selected.
-- [ROM2] At the edge of the screen the scroll arrow now shows in place of an armed attack.
-- [BASE] A click on the very edge of the screen puts out an armed order or spell and sends nothing, as in the original.
-- [ROM2] Steam over burning water now goes with the option Lighting: off, there is none.
-- [ROM2] A script order to attack a unit that is already dead now stops the group, and it looks for enemies where it stands. Before, the order did nothing.
-- [ROM2] With the Retreat setting on, your mage or archer no longer backs away from every enemy; he flees at low health only, as your fighter does.
-- [ROM2] The E key now selects your flying units too.
-- [ROM2] A shop has one copy of each book on its shelf, as in the original. Before, each lay there twice.
-- [ROM2] After a finished campaign the Credits of the main menu lead on to the Hall of Fame, and from there to the menu, until you start or load a game, as in the original.
-- [BASE] An invisible unit of an ally who shares his sight with you now has a shadow, a pale one, as your own has.
-- [ROM2] A player who joined a network game no longer reads that his character is saved when his hero dies: the original says nothing there. The character is saved as before.
-- [ROM2] A quest thing without a price that you sold together with other goods shows -1 on the shelf, as in the original: you get one coin for taking it back.
-- [BASE] A spell taken by its key is cast by a click on the map with Ctrl, Shift or Alt held, as in the original. Before, the click sent the party swarming, selected or walked.
-- [BASE] Backspace on an emptied chat line leaves it empty. Before, it brought back the last command sent and removed it from the list that Up reads.
-- [BASE] The damage line of a weapon description reads without a colon, as in the original.
-- [ROM1] With Random Order off, a mission no longer starts with the same tune each time.
-- [ROM1] `#modify self +spell` gives a fighter without a spell book nothing.
-- [ROM1] Script variable 92 starts a mission at 1, as in the original; only maps of your own could read it.
-- [ROM2] A script message with no text now opens a window that says "Nothing to say", and trying its trigger in the map editor shows it. Before, nothing appeared.
-- [BASE] The smoke behind a fire arrow and a fireball keeps the height of the missile on a slope.
-- [ROM1] A press on Delete over New Character on the character page makes its sound again.
-- [BASE] When the sound device is unplugged or switched off, the game goes on without sound. When it does not open at the start, the game says so once. Before, it closed without a word.
-- [BASE] At startup, the sound warning, crash report location and new save folder can appear together. If a dialogue file has a reserved name, the host still sends the other dialogues with the map.
-- [BASE] A potion given by a mission script or the inn, or dropped by a slain creature, now holds its effects. Before, drinking it on its own could do nothing.
-- [BASE] An item's information now shows each effect in one form, such as a name and +100, with no colon, duration or charge note, as in the original.
-- [BASE] Damage numbers now start half a cell higher, clear of the unit, as in the original.
-- [BASE] An invisible unit no longer has a smoothing rim round it.
-- [BASE] In the shop, a thing let go on the edge or an arrow of the pack strip now goes into the pack.
-- [BASE] A network card of another player's hero now shows the elemental part of his damage, as in the original; in the second game only when he shares sight with you.
-- [ROM1] The shop table now refuses quest items, so they can no longer be handed over for nothing.
-- [ROM1] Any key now ends the travel on the world map, as in the original.
-- [BASE] Equal potions bought at different prices now keep cells of their own, each with its price.
-- [ROM1] In a mod's mission the guard or the huntress who stops your hero speaks with his or her own face again. Since 0.179 the hero's own face could stand beside their words.
-- [BASE] When several people of a map share the face a talk line names, the one the talk is about now speaks. Before, another in other clothes could be shown.
-- [BASE] In the shop of a map, selling one of two cells of the same potion at different prices now takes the cell you chose. Before, the other cell could be taken instead.
-- [BASE] In a network game, dropping the same pack stack twice before the first drop is carried out no longer drops a second, equal stack.
-- [BASE] The game can be saved while one sack on the ground holds tens of thousands of equal items. Before, the save failed.
-- [BASE] A crash report is now written and shown also when the saves folder you chose is inside the game folder.
-- [BASE] An install whose font is missing now also shows the message about an earlier crash.
-- [BASE] A game folder that lacks one of the game's files now says in your language which file is missing and which folder was searched, and when you start the game on its own the message stays in a window until you close it. Before, the program ended with a technical line and the window closed at once.
-- [BASE] A character file that is damaged, too large or has no worn items now says so in your language and names the file, and asks you to choose another character. Before, the game showed a technical error.
-- [BASE] When a save cannot be written, the game now says in your language which file or folder was not written, why, what to do, and that the earlier saves are unharmed; a save file held by another program on Windows now has its own words too. Before, the message named no file and did not say the earlier saves were safe.
-- [BASE] You can save and load after dropping tens of thousands of identical items into a sack that was already on the ground.
-- [BASE] Saving a large stack in a new sack no longer counts its price once per item or shifts where the next item goes.
-- [BASE] When a potion from an older save has no price, its stack takes the first stated price. Potions at another price stay separate.
-- [BASE] In a network game, a pending drop follows its stack when another item leaves the pack. You can still give orders for the item that took its place.
-- [BASE] Equipment made of a material added by a mod keeps its magic capacity after a save in town or on a mission.
-- [ROM2] Saving a bag with thousands of heavy items from a mod no longer turns its weight negative.
-- [BASE] After you reorder mods, equipment made from a mod material keeps its quality and material when you load a save. Companions away from the party keep the right equipment too.
-- [BASE] You can scroll through long startup messages even if the menu font is missing. The game waits until it shows the last line before marking a crash report or list of saves as seen.
-- [BASE] Messages still on screen after a victory carry over to the next mission. Time in town counts towards the oldest message.
-- [BASE] The crash report path shows Cyrillic folder names even when the menu font is missing.
-- [BASE] Repeatedly switching a unit between players no longer fills a save with empty groups.
-- [BASE] Large saves now use SAVX for up to 65,535 objects and class entries combined.
-- [BASE] Town packs can now hold more than 65,536 items across a save and reload. Large stacks keep their place and full count in SAVX.
-- [BASE] Loading an original save now lets a caster finish reading a scroll when the save still holds the scroll and its target.
-- [BASE] A damaging spell already flying towards a building in an original save now hits the building after loading.
-- [BASE] On maps where a player is hostile to their own units, an automatic Heal marked in an original save can finish healing them after loading.
-- [BASE] A staff swing saved before Prismatic Spray began firing at the start of the swing now releases its rays at the end.
-- [ROM1] If the waiting party's save is damaged, Victory warns you what will be lost. Choose Victory again to continue with the characters still available.
-- [BASE] Choosing Victory again after a failed return no longer counts fallen mercenaries as living hires.
-- [BASE] When you load an older mod save, companions no longer start their journey from a mission you skipped.
-- [BASE] A layer of clothing put on or taken off in a map shop stays that way when the page refreshes, for both host and guest.
-- [BASE] Orders given in one pause now move, equip or use the chosen stack even when an earlier order shifts an identical stack into its place.
-- [ROM2] After loading a game, Summon and Animate Dead keep the creatures already on the map and start a fresh list of bodies to reuse.
-- [ROM1] In older saves, selling a potion in town takes the stack you selected, even when some potions have no recorded price.
-- [ROM1] Taking the last item from a town shop cell leaves its place empty until you leave the shop.
-- [BASE] A mage who holds fire to protect allies tells you why once per wait.
-- [BASE] Random sacks can appear on network maps exactly 20 cells wide or high.
-- [BASE] Control Spirit and Animate Dead can raise bodies from an original save even when the map has no matching unit.
-- [ROM2] After a player leaves, Summon and Animate Dead can reuse that player's units in their original order.
-- [BASE] Dropping gold or moving a whole stack while paused no longer splits the next group order.
-- [BASE] If a companion cannot pass quest documents to the hero, the sack and its gold stay on the ground.
-- [BASE] The shop leaves the whole purchase on the table if you cannot afford an item before a later credit.
-- [BASE] A large shop credit no longer turns your balance negative on the buttons or after you buy.
-- [ROM2] If character creation cannot open, the default hero now starts with 1,000 gold instead of 100.
-- [ROM2] Potions with different prices keep their own prices when you sell them together or undo the sale.
-- [ROM2] Loading an original mission save no longer applies the town bag limit to the hero’s pack.
-- [ROM2] If a town save holds more items than fit in the bag, the rest stay in the hero’s pack.
-- [ROM2] Taking off equipment in a town shop now leaves room in the bag for everything you can take back from the counter.
-- [BASE] Large trades no longer flip the sign of the projected shop balance.
-- [BASE] The merchant now signals refusal when a purchase costs more than the maximum purse can hold.
-- [BASE] When you rejoin the same running map, your hero keeps the results of orders that took effect after you left. Gold you dropped stays in the sack only.
-- [BASE] If the next network map cannot open because your character or settings cannot be read, you return to the connection window with a message.
-- [BASE] When you join a network game, the map and its dialogues stay as checked even if the files change before play starts.
-- [BASE] Cancelling a network connection while it opens no longer leaves the host waiting for you.
-- [BASE] A dialogue available in only one language now uses the line for your hero even when the game runs in the other language.
-- [Starter] The game and map editor open the same game and mod folders the starter checked, even with relative paths.
-- [Starter] If settings cannot be saved, Play still starts the game and leaves the starter open with the error.
+- [ROM2] The game now runs from its archives alone, without `allods2.exe` and `scenario.dll`. Before, such a folder was taken for the first game and stopped with a data error.
+- [BASE] A game folder that lacks one of the game's files now says in your language which file is missing and where it was looked for. When you start the game on its own, the message stays until you close it.
 - [BASE] If a game folder, mod or window fails to load, the game shows the error even when started directly or with Close after Play on.
-- [Starter] On small screens the minimum window size now fits the available space.
-- [Starter] If the first start of the Linux AppImage or Mac app is interrupted, the next start no longer reads half-written settings.
-- [BASE] The game and editor can leave crash reports in the user profile when their usual report folder is read-only or the configuration folder is missing.
-- [BASE] Mission keys you set with Alt, such as Alt+F5 for the pack, now work on the map.
-- [BASE] On maps with the quests panel, Keys shows Shift+W as the default for swapping weapons.
-- [BASE] When a computer mage chooses another spell during a cast, the first spell costs mana only once. Prismatic Spray no longer repeats its rays or their experience awards.
-- [ROM1] Mages choosing their own targets now check where a blast or wall will land around a large enemy before risking a hit on a friend.
-- [BASE] Reading a scroll aimed at another unit or a cell breaks Invisibility as casting starts. A spell already underway leaves newly granted Invisibility in place.
-- [BASE] Control Spirit and Animate Dead scrolls now show their effect on the creature they raise. A failed raise no longer marks an unrelated unit.
-- [BASE] A mage ordered to attack alone now obeys even if you just sent another unit against the same enemy.
-- [BASE] Repeated orders now work on maps with Main Heroes triggers or very high group numbers.
-- [ROM1] When a town save lists a character in several numbered groups, only the last group keeps them.
-- [ROM2] Loading a town save now restores numbered groups even when the file lists just one character as a single number.
-- [ROM2] Selected characters and numbered groups survive a town save when the game uses only part of each stored character ID.
-- [ROM2] Loading a mission saved in the original game now restores the gold of computer players.
-- [ROM2] Each player keeps their kill and death counts when you continue a mission from an original save.
-- [ROM2] Loading an original mission save now restores each player's mana reserve for automatic healing.
-- [BASE] If you continue playing after victory and a script sends the defeat message, the defeat screen now opens and the Victory option disappears.
-- [BASE] A dialogue reply can now open another dialogue. In a network game the player who chose the reply answers it.
-- [BASE] Rewards from dialogue replies now show the gold or items received. Completing or failing an objective through a reply plays its sound.
-- [BASE] Turning the mouse wheel as you let go of an item in the shop now finishes the drag before scrolling.
-- [BASE] Switching away from the game cancels a held shop button or item drag. Opening the mission menu, chat or Help also cancels a drag from the pack or the character.
-- [BASE] Switching away from the game stops text selection in Drop Gold and Save, and releases scroll bars in the file browser, Help and mod pages.
-- [BASE] Long mod page titles now fit inside the frame.
-- [Starter] Tab on the About page no longer lets you type into a hidden folder field.
-- [Starter] When the starter scans mods again, typing can no longer change a different setting in the same row.
-- [BASE] Trees and decorations on a mod's maps keep their pictures when another mod loads first.
-- [BASE] When you load a town after changing mods, a waiting companion keeps the right equipment. Removing the last piece no longer puts another item in its place.
-- [BASE] The game releases the memory used by an autosave once the write finishes.
-- [BASE] Maps with many sacks take less work to open and redraw.
-- [BASE] Saving large battles uses less memory when many units, bodies and sacks are on the map.
-- [BASE] Saving and loading a battle with many flying shots or clouds takes less work.
-- [BASE] Looping sounds keep their place when the sound device reconnects. The sound clock also keeps working after a long sleep or more than 29 hours of playback.
-- [ROM2] A guard who cannot reach an enemy can walk away, return to his post and try again even before anyone hits him.
-- [ROM2] Outposts resume their countdown when you load a game. Older saves use the delay set by the map.
+- [BASE] A character file that is damaged, too large or has no worn items is now named in your language, and you are asked to choose another character.
+- [BASE] When a save cannot be written, the game says which file or folder it was, why and what to do, and that earlier saves are unharmed.
+- [BASE] A crash report is written and shown also when your saves folder is inside the game folder, and when the game's font is missing. It goes to your user profile if the usual folder cannot be written.
+- [BASE] Startup warnings can now appear together and be scrolled even without the menu font, which also shows Cyrillic folder names in the crash report path.
+- [BASE] When saves remain in your user profile, the game names them and their folder once, without copying them.
+- [BASE] Load shows readable copies left by an interrupted save as read-only recovery entries. If a quicksave is incomplete, F3 tells you which one it loaded.
+- [BASE] A save renamed to game9999 or game9998 with a different label is safe from autosaves.
+- [BASE] Saves too big for .sav are now written as .savx: very many things or items, huge packs, or item values a mod has raised. F3 loads either kind, and a save goes back to .sav when it fits, leaving no second copy.
+- [BASE] .savx keeps very high item weights and equipment stats through mod updates; if an older save needs the current values, the load window lists the mod changes.
+- [ROM2] A save in which someone wears a thing that does not belong in its place now opens, and the thing goes into the pack.
+- [ROM1] A save with an empty place among its ground sacks, or two buildings with the same script number, now opens. Before, it was refused.
+- [ROM2] A save with an empty place among its buildings, ground sacks or spell effects now opens. Before, it was refused.
+- [BASE] A save with an unusually written empty list of buildings, sacks or spell effects, or a single shot, now loads correctly.
 - [ROM2] Saves with both a server label and a player label now open under the player's label.
-- [BASE] The starter and game show why a shortcut failed, including an unknown option or an unexpected file name.
-- [BASE] Check stays in the starter even if an extra argument is missing its value. A failed check shows the reason first.
-- [BASE] After you type a different mods folder, Play and Check use the mods in that folder even if you skip Enter.
-- [BASE] When you change the game program, the starter stops showing the previous copy's version.
-- [BASE] On Windows, switching back to a window uses the current monitor's scale and taskbar position.
-- [BASE] The starter opens inside the Windows work area even with the taskbar on the side.
-- [BASE] If you put on a weapon and a shield during one pause, the last choice wins when the weapon needs both hands.
+- [BASE] You can save and load with tens of thousands of equal items in one sack on the ground. Before, the save failed.
+- [BASE] Saving a large stack in a new sack no longer spoils its price or shifts where the next item goes.
+- [ROM2] Saving a bag with thousands of heavy items from a mod no longer turns its weight negative.
+- [BASE] Repeatedly moving a unit between players no longer fills a save with empty groups.
+- [BASE] Equipment in a save keeps its quality and material when a mod changes, reorders or stops offering them, also for companions away from the party. Items on maps and in character files keep their material too.
+- [BASE] If a mod reuses an item for another slot or turns equipment into treasure, loading in town lists the old item as lost.
+- [BASE] Equipment of a mod's own material keeps its magic capacity after a save.
+- [BASE] A mod's item may now weigh up to 1000000 and hold up to 1000000 of magic, and keeps both after a save. Before, the limit was 30000.
+- [BASE] After changing mods, a waiting companion keeps the right equipment and no longer starts his journey from a mission you skipped.
+- [BASE] A save made in a mod where more than 1024 characters have fallen or wait on the world map opens.
+- [BASE] Town saves and new campaigns keep your settings: the first town save holds display options, and the retreat setting carries into the next mission.
+- [ROM2] Selected characters and numbered groups are restored after a town save.
+- [ROM1] When a town save lists a character in several numbered groups, only the last one keeps them.
+- [ROM2] Loading a mission saved in the original game now restores computer players' gold, kill and death counts and mana reserve for automatic healing, and does not apply the town bag limit to the hero's pack.
+- [BASE] Saves from the original game now keep scrolls being read, damaging spells flying at buildings, automatic healing, retreats in progress and the bodies Control Spirit and Animate Dead can raise.
+- [BASE] Acid streams and walls still spreading, and Lightning in flight, keep their course through a save and load, also in saves of the original.
+- [ROM1] A save made while a hero walks to a sack now opens in the original game with the hero still going for it.
+- [ROM2] After loading, Summon and Animate Dead keep the creatures on the map and start a fresh list of bodies. After a player leaves, they can reuse that player's units.
+- [ROM2] Outposts resume their countdown when you load a game.
+- [BASE] A Fire Ball's scorch marks in the map corner are now complete after a load.
+- [BASE] Saving and loading large battles, and maps with many sacks, take less memory and work.
+- [ROM1] At mission start, all experience counts towards maximum health and mana; extra points take time to regenerate.
+- [ROM2] A new hero's page shows health and mana as the original does: the chosen skill raises the maximum, and the hero is filled up when you accept.
+- [ROM2] If character creation cannot open, the default hero now starts with 1,000 gold instead of 100.
+- [BASE] Light on units, trees and buildings near fire, flying spells, Light and Darkness now has the original's colours. Where Light and Darkness share a cell, Darkness wins.
+- [ROM1] Light and Darkness no longer remove a character's scripted defence and armour absorption.
+- [ROM2] An enemy wounded by you and then covered by Darkness still gives the kill to whoever felled him.
+- [ROM2] Under Russian deathmatch and teamplay rules, Bless strengthens Poison Cloud only if active at the cast, and a mage's cloud under Bless takes four times the health.
+- [BASE] A Prismatic Spray staff releases its rays as the mage begins his swing, as in the original, also after loading an older save.
+- [BASE] Prismatic Spray rays, and Lightning cast by a tower or the map, stay on their walking targets.
+- [BASE] A mage can no longer change or remove a staff or shield while the staff casts, and no weapon or shield can be dragged from the pack during a blow.
+- [BASE] A mage made to cast during an ordered attack takes the nearest enemy in reach afterwards, as in the original.
+- [BASE] A mage ordered to attack alone now obeys even if you just sent another unit against the same enemy.
+- [BASE] A mage who holds fire to protect allies tells you why once per wait.
+- [BASE] A computer mage who changes spells mid-cast pays for the first only once.
+- [BASE] A computer mage or creature at its post stops casting once its target is out of reach.
+- [ROM2] A wounded computer mage who can teleport strikes the nearest enemy he sees within reach, and an enemy mage whose escape fails tries again.
+- [ROM1] Mages choosing their own targets check where a blast or wall will land around a large enemy before risking a friend.
+- [BASE] Reading a scroll at another unit or a cell breaks Invisibility as casting starts.
+- [BASE] Control Spirit and Animate Dead scrolls show their effect on the creature they raise.
+- [ROM1] A Control Spirit scroll can target a saved body even when it has no unit on the map.
+- [ROM2] In the Russian game, Summon and Control Spirit use only a plain creature's body, as in the original.
+- [ROM2] A unit turned to stone mid-step, mid-blow or mid-spell is drawn at once as a still grey figure.
+- [ROM1] Meteor Storm stones fall before they burst.
+- [BASE] Steam over burning water follows the lighting option: with Lighting or Dynamic lighting off there is none.
+- [BASE] A unit that teleports holds the place where it landed.
+- [BASE] A unit killed mid-step blocks both cells until its body is gone or raised, as in the original.
+- [BASE] A wounded unit going to a well, lever or building now backs off from nearby enemies.
+- [BASE] A unit walking to a place now goes round a comrade who is chasing a foe or walking to cast.
+- [ROM2] With Retreat on, mages, archers and hired mercenaries flee only when badly wounded, as your fighter does.
+- [ROM2] A guard who cannot reach an enemy walks back to his post and tries again, even before anyone hits him.
+- [BASE] A unit sent to a sack that is already gone ends that order before looking for an enemy.
+- [BASE] A computer unit a mission script fails to move now guards the cell it is stepping into.
+- [ROM1] A script order to attack someone already dead makes the group leave its post and look for enemies nearby.
+- [ROM2] A script order to attack a dead unit now stops the group, which looks for enemies where it stands.
+- [ROM1] A trap a script sets under a Wall of Earth is no longer laid.
 - [BASE] An order to take off or drop a worn item leaves its replacement alone.
-- [BASE] In network games, swapping weapons waits for earlier pack moves and brings back the matching shield even when orders take several turns to arrive.
-- [BASE] If a hero reaches town still striking, the shop keeps the weapon and shield in hand until the next mission or a reload.
+- [BASE] If you equip a weapon and a shield in one pause, the last choice wins when the weapon needs both hands.
+- [BASE] Orders given in one pause act on the chosen stack even when an earlier order moves an identical one into its place.
+- [BASE] Dropping gold or moving a whole stack while paused no longer splits the next group order.
+- [BASE] Switching to a hired unit as you release an item keeps it in the hero's pack.
+- [BASE] With several heroes at one sack, P picks the same one as the original.
+- [ROM1] M, S and P do nothing with no units of yours selected.
+- [ROM2] Move, Swarm and Patrol keys do nothing with no unit of yours selected.
+- [BASE] With a thing in your hand the command panel no longer gives or arms an order.
+- [BASE] A click on the very edge of the screen cancels an armed order or spell, as in the original.
+- [BASE] A spell taken by its key is cast by a click with Ctrl, Shift or Alt held.
+- [ROM1] A chosen scroll stays chosen when you call a group by a digit or E.
+- [ROM1] E no longer selects your flying units.
+- [BASE] Very large packs: dropping, reading scrolls, picking up loot and taking off equipment now act on the right item.
+- [BASE] Town packs can hold more than 65,536 items through a save.
+- [BASE] More than 2,147,483,647 gold is now kept, spent and saved: between missions, in sacks on the ground and by multiplayer heroes.
+- [BASE] A sack's picture counts equal things together once, so a pile of potions no longer looks richer.
+- [BASE] A hero who reaches a sack someone else emptied can attack a nearby enemy before trying to pick it up.
+- [BASE] A unit you raise, summon or are given opens the fog where it stands at once.
+- [BASE] Allies' invisible units cast a pale shadow when they share sight with you.
+- [BASE] An invisible unit has no smoothing rim; in the second game, one seen through shared sight has the same soft edges as a visible unit.
+- [BASE] Flying units, their health bars and shots are drawn at ground level, as in the original.
+- [BASE] Health bars of a building and units in one cell are layered from back to front, flying units last.
+- [BASE] Damage numbers start half a cell higher, clear of the unit.
+- [BASE] A bat's shot ripple follows the slope beneath it.
+- [BASE] Smoke behind fire arrows and fireballs keeps the missile's height on slopes.
+- [BASE] Spell walls and clouds hide and reappear with your sight, and zooming no longer skips their frames.
+- [BASE] Fog edges on slopes match the original more closely.
+- [ROM2] A mod that changes sight shift no longer changes your own fog, only what computer units see.
+- [BASE] On your own maps, a second-game bridge record is built and drawn as a bridge, and a building spell naming a missing unit is left out.
+- [ROM1] A party member with no free cell at mission start stands on the nearest one farther off instead of being left out.
+- [BASE] A potion given by a mission script or the inn, or dropped by a slain creature, now holds its effects.
+- [BASE] Potions or scrolls of one name with different effects stay in separate stacks. Since 0.179.0 they joined and the second lost its effects.
+- [BASE] Equal potions bought at different prices keep their own cells and prices, and selling takes the cell you chose.
+- [ROM2] Potions with different prices keep them when you sell them together or undo the sale.
+- [ROM1] Selling a potion in town takes the stack you selected, even in older saves with no recorded price.
+- [BASE] A potion from an older save with no price takes the first stated price.
+- [BASE] A worn thing dragged onto the pack lands before the item you point at; in the shop it also joins equal things or goes before the gold.
+- [ROM1] In town shops, dropping an item onto gold, an empty cell or beside the cells joins a matching stack or goes to the end of the pack.
+- [BASE] In the shop, a thing let go on the edge or arrow of the pack strip goes into the pack.
+- [BASE] A layer of clothing put on or off in a map shop stays that way when the page refreshes.
 - [BASE] A hero without a pack can put on a one-handed weapon beside a shield in the shop.
-- [BASE] In very large packs, dropping an item or reading a scroll no longer takes another item from the start of the pack. These actions still need the item in the first 65,536 slots.
-- [BASE] Victory waits for the last dialogue reply to give its reward before you leave the mission.
-- [BASE] After using #victory and choosing Continue, you can still claim Victory, but you can no longer abandon or restart the won mission.
-- [BASE] Enemies killed in an attempt you abandon or restart no longer inflate your campaign score.
-- [BASE] If your score could not be recorded, the Hall of Fame tries again after the credits and when you reopen it from the main menu.
-- [BASE] Clicking or dragging on an enlarged minimap now centres the view on the cell under the pointer, even at the edge of a coloured dot.
-- [BASE] Your spell walls and clouds disappear when their cells leave sight and reappear when you see them again.
-- [BASE] Zooming without moving the view no longer skips animation frames on spell walls and clouds.
-- [BASE] The ripple of a bat's shot follows the slope beneath it and stays visible under the same conditions as other shots.
-- [BASE] Looking along the bottom edge of a large map takes fewer calculations per frame.
-- [BASE] On Windows and macOS, you can start without a sound device and connect one while playing.
-- [BASE] Rivers, fire and wildlife can be heard again when a film ends or you skip it and return to the mission.
-- [BASE] Film frames follow the sound already played, including while the sound buffer refills.
-- [BASE] When you join a game in progress, character and weapon names keep their original letters. Both players need the updated game.
-- [ROM2] If a network map fails to open, you can try again with the same character.
-- [BASE] A new guest no longer inherits the previous guest's Formation Mode and Auto support settings.
-- [BASE] Maps larger than 16 MiB stay whole when both players already have them. The download limit remains 16 MiB.
-- [BASE] Quick saves and timed autosaves now use .savx when your game needs it. F3 can load either file type.
-- [BASE] Overwriting a save switches back to .sav when the game fits again. A separate save with the same name stays safe.
-- [BASE] A change between .sav and .savx no longer leaves two copies of the mission start or town departure save.
-- [BASE] The save list refreshes the name when a synced folder replaces a file with one of the same size and timestamp.
-- [BASE] In packs with more than 65,536 slots, you can drop items, read scrolls, pick up loot and take off equipment at the intended place. SAVX keeps the extra slots.
-- [ROM2] In deathmatch and teamplay, a scroll that casts on pickup no longer uses up a stronger or weaker scroll from your pack.
-- [ROM1] A Control Spirit scroll can now target a body by its saved number even when the body has no unit on the map.
-- [BASE] Town saves now use .savx when a mod raises an item's weight, magic capacity or stats beyond the limits of .sav. This includes items in the hero's bag in the second game.
-- [ROM2] In multiplayer, an item keeps its shortcut when you die. If you enter a map without the item, the key works again once you pick it up.
-- [BASE] A save that marks an empty list of buildings, sacks or spell effects in an unusual way now loads.
-- [BASE] If a sound effect or spoken line fails to load, the game tries again the next time it plays.
-- [ROM2] The shopkeeper in the first town no longer nods when you click the shelf that is already open.
-- [BASE] After loading a save from the original game, a unit can resume its retreat immediately, even before its group chooses where to run next.
-- [BASE] After loading a game just before a Fire Ball blackens the map corner, the scorch marks also reach the last tile of the top row.
-- [BASE] Fog edges on slopes now match the original shading more closely.
-- [BASE] Before creating a hero, you can hold the left mouse button and drag across the difficulty pictures to change the selection.
-- [ROM1] The `#create` command now accepts the word `Gold` in any letter case.
-- [BASE] Loading a save with a single projectile number stored instead of a list now restores the right projectile.
-- [ROM2] In the first town a resting pointer now triggers the building sound and hint on the next square animation step. Moving the pointer still works immediately.
-- [ROM2] Long mission failure messages now scroll so you can read the last lines.
-- [BASE] Characters saved at the same time stay in the order their folder lists them.
-- [ROM2] A town conversation with no first page for your hero now shows “Nothing to say”. Press OK to read the next page.
-- [ROM2] When a town dialogue continues without naming a new speaker, the previous portrait stays on screen.
-- [BASE] Empty credits now close immediately. The roll skips an unfinished last line.
-- [BASE] Long lines in the credits stay centred. Only a quote in the first column starts a picture reference.
-- [ROM2] In a map shop, when the last piece of an item is sold its place on the shelf stays empty instead of closing up, other items do not shift, and clicking the empty place buys nothing. A player who enters the shop afterwards sees no such empty place.
-- [ROM2] An enemy mage who was casting and whose escape by Teleport fails now tries the Teleport again instead of standing idle.
-- [ROM2] Kills for the quest of an inn on the map are counted a moment later and in the order they happened, as in the original.
-- [BASE] Winning the last mission of the campaign no longer stops on a Victory panel: the film, the credits and the hall of fame follow at once.
-- [BASE] Enchanted goods are now drawn as in the original: when an item has no room left for another effect, nothing more is drawn for it. Shops therefore offer a partly different set of goods than before.
-- [ROM1] A save whose list of ground sacks has an empty place now opens. Before, the load was refused.
-- [ROM2] A save with an empty place among its buildings, ground sacks, spell effects or building casters now opens. Before, the load was refused.
-- [ROM1] A save in which two buildings carry the same script number now opens: both stand on the map, the script uses the last one, and both stay after saving. Before, the load was refused.
-- [Starter] The starter remembers which game a folder holds, so a folder on a disk that is off stays with its own game. The same folder typed with a slash at its end is no longer added twice.
-- [Starter] With a settings file that cannot be written the starter says so once in full, then in one line on the page. Before, the message covered the page at every change.
-- [BASE] The Bee and the Ghost cast a shadow like every other unit that walks. Before, they had none.
-- [BASE] A unit sent to a sack that is already gone first ends that order and only then looks for an enemy, as in the original. Before, it could turn on an enemy at once.
-- [ROM2] The page of a new hero shows health and mana as the original does, 139 of 142 for the first fighter: the chosen skill raises the greatest value, and the hero is filled up when you accept.
-- [BASE] A mission tip left open does not come back in the next mission once you have closed a tip in the town.
-- [BASE] The line about a unit the game does not know stays ten seconds. Before, it was gone after five.
-- [ROM2] In the Russian game, Summon and Control Spirit no longer use the body of a fallen person or humanoid for the new creature. Only a plain creature's body is used, as in the original.
-- [BASE] A unit, tree or building beside a fire, a flying spell or in a cell of Light or Darkness now has the original's colours for that light. Before, its ordinary colours were only made lighter or darker. Where Light and Darkness lie on one cell, Darkness wins.
+- [BASE] A hero who reaches town still striking keeps weapon and shield in hand until the next mission or reload.
+- [BASE] The shop keeps the whole purchase on the table if you cannot afford an item before a later credit, and the merchant refuses a purchase above the maximum purse.
+- [BASE] Large trades and credits no longer turn the shop balance negative.
+- [BASE] Turning the wheel while releasing an item in the shop finishes the drag first.
+- [BASE] Putting another ware on the counter no longer cuts off the merchant's speech.
+- [BASE] Enchanted goods are drawn as in the original, so shops offer a partly different set.
+- [ROM1] The shop table refuses quest items.
+- [ROM1] Taking the last item from a town shop cell leaves it empty until you leave; a shelf opens as soon as you press it.
+- [ROM2] In a map shop, a sold-out item leaves an empty place and nothing shifts.
+- [ROM2] A shop has one copy of each book on its shelf.
+- [ROM2] The fourth shelf of the druids' shop is open on multiplayer maps.
+- [ROM2] A quest thing without a price sold with other goods shows -1 on the shelf, as in the original.
+- [ROM2] A shop cell shows the price a mod gives a shipped item.
+- [ROM2] If a town save holds more items than fit in the bag, the rest stay in the hero's pack. Taking off equipment in a shop leaves room for everything on the counter.
+- [ROM2] The first town's shopkeeper no longer nods when you click the open shelf.
+- [ROM2] In the first town a resting pointer now triggers the building sound and hint.
+- [ROM2] A town conversation with no first page for your hero shows "Nothing to say"; press OK for the next page. A new page without a new speaker keeps the portrait.
+- [ROM2] An untaken escort offer no longer hides that unit from other visitors and inns.
+- [ROM2] Kills for a map inn's quest are counted a moment later and in order, as in the original.
+- [ROM1] In a mod whose story runs past its first towns, early side missions are given in the first town you reach, each told by its own visitor.
+- [ROM1] In a mod whose missions part by hero class, a mage goes his own way from the first mission.
+- [BASE] A mod's mission for a companion starts when its road on the world map reaches where he stands.
+- [BASE] A mod's companion walks his whole road on the world map and sets out from the town where he was put.
+- [BASE] With two or more mods, a mod's own maps show the buildings and items that mod placed.
+- [BASE] Trees and decorations on a mod's maps keep their pictures when another mod loads first.
+- [BASE] When several map people share a talk line's face, the one the talk is about speaks.
+- [ROM1] The guard or huntress who stops your hero in a mod's mission speaks with their own face again (broken since 0.179).
+- [BASE] A dialogue line in one language only is used for your hero even when the game runs in the other.
+- [BASE] A dialogue reply can open another dialogue, and rewards from replies show what you got and play their sound.
+- [BASE] Victory waits for the last dialogue reply to give its reward.
+- [BASE] If a companion cannot pass quest documents to the hero, the sack and its gold stay on the ground.
+- [BASE] Messages still on screen after a victory carry over to the next mission.
+- [BASE] A mission tip left open does not return next mission once you have closed a tip in town.
+- [BASE] Winning the last campaign mission goes straight to the film, credits and hall of fame.
+- [BASE] If you continue after victory and a script sends defeat, the defeat screen opens.
+- [BASE] After #victory and Continue you can still claim Victory, but no longer abandon or restart the won mission.
+- [ROM1] If the waiting party's save is damaged, Victory warns what will be lost; choose it again to continue.
+- [BASE] Choosing Victory again after a failed return no longer counts fallen mercenaries as living.
+- [BASE] Enemies killed in an abandoned or restarted attempt no longer raise your score.
+- [BASE] An unrecorded score is tried again after the credits and on reopening the Hall of Fame.
+- [ROM2] After a finished campaign, Credits lead on to the Hall of Fame and then the menu.
+- [BASE] Mission keys set with Alt now work on the map, and Keys shows Shift+W for swapping weapons on maps with the quests panel.
+- [BASE] With several units selected the figure panel shows only their number, as in the original.
+- [BASE] The game menu lights only the button Enter presses.
+- [BASE] In Game Options and Sound Options, Enter presses OK unless another button has focus.
+- [BASE] Sliders no longer click; effects and speech sliders play their sample when you let go.
+- [BASE] Switching away from the game, or opening a menu, chat or Help, cancels held drags and buttons.
+- [BASE] The Drop Gold window keeps its caret and button between missions, and Alt+S takes a picture on the credits and films list.
+- [BASE] An item's information shows each effect in one form, with no colon, duration or charge note, and the weapon damage line has no colon.
+- [BASE] You can drag across the difficulty pictures before creating a hero.
+- [BASE] Clicking or dragging on an enlarged minimap centres on the cell under the pointer.
+- [ROM2] At the screen edge the scroll arrow shows in place of an armed attack.
+- [ROM1] The scroll arrow now shows at the screen edge with Attack armed.
+- [ROM1] The pointer over the open pack and spell book no longer turns into the edge arrow.
+- [ROM2] The pointer stays ordinary over the open pack and spell book.
+- [ROM2] On save and load pages, a button held from beside the list chooses the row you move onto.
+- [ROM2] Dragging out of the inn's button panel cancels the press.
+- [ROM2] A click through an open tip's text works on the ground and on town buildings.
+- [ROM2] Long mission failure messages scroll.
+- [ROM1] Any key ends travel on the world map.
+- [ROM1] Briefing and document lines stand closer and a full page stays in its frame.
+- [ROM2] A script message with no text opens a window saying "Nothing to say".
+- [BASE] Long mod page titles fit the frame, long credits lines stay centred, and empty credits close at once.
+- [BASE] Characters saved at the same time keep their folder order.
+- [BASE] A line about an unknown unit stays ten seconds.
+- [BASE] On Windows, switching back to a window uses the current monitor's scale and taskbar position.
+- [ROM1] Music and movies are also found beside `main.res`.
+- [ROM1] You now hear blows, hits and cries of fights you do not see, also in a single-player game.
+- [BASE] At the first start music, effects and speech are at full volume again; saved volumes stay.
+- [ROM1] With Random Order off, a mission no longer starts with the same tune each time.
+- [ROM1] Delete over New Character makes its sound again.
+- [BASE] Sound effects or speech that fail to load are tried again next time.
+- [BASE] On Windows and macOS you can start without a sound device and connect one while playing.
+- [BASE] Looping sounds keep their place when the device reconnects and after long sleep or very long play.
+- [BASE] Rivers, fire and wildlife are heard again after a film.
+- [BASE] Film pictures follow the sound, even while it buffers.
+- [ROM1] The cheat `#summon` takes a number before "hero" and makes one hero; an unknown name brings a hero with nothing worn.
+- [ROM1] `#create` accepts `Gold` in any case, and `#modify self +spell` gives a fighter without a spell book nothing.
+- [BASE] With cheats on, `#kill` for an empty player place does nothing.
+- [BASE] Backspace on an emptied chat line leaves it empty.
+- [BASE] Alt+U no longer counts the dead once fallen, or units not on the map.
+- [BASE] The multiplayer map list opens with the first map found, adds more while open and keeps your chosen row.
+- [BASE] When you join a game in progress, names keep their original letters; both players need the updated game.
+- [BASE] When you join a network game, its map and dialogues stay as checked even if files change before play.
+- [BASE] A dialogue file with a reserved name no longer stops the host sending the other dialogues with the map.
+- [BASE] Joining with a computer player's name shows the same warning as another player's name.
+- [BASE] Cancelling a connection while it opens no longer leaves the host waiting.
+- [BASE] If the next network map cannot open because your character or settings cannot be read, you return to the connection window with a message.
+- [ROM2] If a network map fails to open, you can retry with the same character.
+- [BASE] A new guest no longer inherits the previous guest's Formation Mode and Auto support.
+- [BASE] Rejoining a running map keeps orders that took effect after you left; dropped gold stays only in the sack.
+- [BASE] In network games, a pending drop follows its stack, a double drop no longer drops an equal stack, and weapon swaps wait for earlier pack moves.
+- [BASE] Maps over 16 MiB stay whole when both players have them; the download limit remains 16 MiB.
+- [BASE] Random sacks can appear on network maps exactly 20 cells wide or high.
+- [ROM1] Random sacks on network maps hold no rings or amulets, and may hold things cheaper than 10.
+- [ROM2] In multiplayer an item keeps its shortcut when you die.
+- [ROM2] In deathmatch and teamplay, a scroll cast on pickup no longer uses up a different-strength scroll from your pack.
+- [ROM2] A network hero keeps keys F4 to F12 in his character file, and new gold is written at once.
+- [ROM2] A player who joined no longer reads that his character is saved when his hero dies, as in the original.
+- [ROM1] The host now reads "Your character is saved", at entry and on death, as a joined player does.
+- [ROM1] A multiplayer character file describes worn things' defence, armour and damage for the original game.
+- [ROM1] The card of a ghost you raised shows only what you have learned by killing such creatures.
+- [BASE] A network card of another player's hero shows elemental damage, in the second game only with shared sight.
+- [BASE] A new network character's face arrows stand two pixels lower, as in the original.
+- [ROM2] The Russian game's name field no longer takes ~, and multiplayer character rows answer only inside the list.
+- [Starter] The starter is version 1.0: it opens like the first game's main menu, and clicking a game's logo plays it. Its pictures come from your own game files.
+- [Starter] Modules, Missions and Settings open on a parchment sheet in the same look; the red seal leads back.
+- [Starter] Each game has its own module list and can be started as a plain game; your list is carried over to both.
+- [Starter] Every setting is explained, numbers can be typed, and changes are kept at once without a Save button.
+- [Starter] Choose Russian or English with RU or EN; games keep their own language. A first start asks where the game is and offers one found beside the starter.
+- [Starter] It remembers which game each folder holds, even on a disk that is off, and names a folder that mixes the two games.
+- [Starter] If settings cannot be saved, Play still starts the game; the starter says so once and then in one line.
+- [Starter] The game and editor open the folders the starter checked, a typed mods folder counts without Enter, and a changed game program no longer shows the old version.
+- [Starter] Shortcut and check failures say why.
+- [Starter] The window fits small screens and a taskbar at the side, and an interrupted first start on Linux or Mac no longer leaves half-written settings.
+- [Starter] Tab on the About page no longer types into a hidden field, and rescanning mods no longer changes another setting.
 
 ### For map makers and modders
 
-- [BASE] In the map editor, the Dolls and Speakers pages can take dolls and talking faces of the other game into your mod, each shown with its picture first. Publishing now also warns about buildings, objects and creatures copied from the other game.
-- [BASE] In the map editor, File > Close map (Ctrl+W) closes the map shown and asks about unsaved changes; with no mod open the start page returns, and with a mod open the Mod mode stays. Before, the last open map could not be closed.
-- [BASE] In the map editor, the MCP connection window no longer opens by itself when the server starts; Window > MCP connection opens and closes it. A failed start from the switch still opens it with the reason, and one from the saved switch writes the line in the status strip and the reason on that menu row.
-- [BASE] In the map editor, the list of errors from a save now closes at the next save without errors, also after an undo in between.
-- [ROM1] One tavern speaker can give several one-time talks in order without offering a mission. Each talk has its own box on the campaign graph.
-- [ROM1] A speaker with several quests leaves when the only quest left on offer is already on the world map.
-- [ROM1] Saves now record whether the party is home even when the town is at the centre of the map. Missions without coordinates can appear beside it.
-- [BASE] Missions placed automatically near the right or bottom edge of the world map stay within reach.
-- [ROM2] A mission without coordinates appears beside the preceding mission even when a mod added both.
-- [BASE] Turning off Texts inside moves the embedded pages of a mod map to its folder in both languages. Switching tabs keeps the change for Save mod and recovery.
-- [BASE] Test play and recovery keep embedded pages when they make a separate copy of a mod map.
-- [BASE] Deleting a player keeps scripts aimed at the same players. A script that names the departing player's group prevents deletion.
-- [BASE] Picking a unit for a script group now warns when its number would target another player or a special group.
-- [ROM2] Groups of different players with the same number stay separate when pasted into another map.
-- [BASE] Two new maps of the same size get separate groups on paste. Pasting back into the same map after Save As keeps its groups.
-- [BASE] Returning to a map tab restores the selection frame, including terrain with no units or buildings.
-- [BASE] If an unfinished edit blocks a tab change, closing or copying to another tab leaves the current map alone.
-- [BASE] When two units share a number and the second cannot be placed, scripts, goods and the editor now use the first unit.
-- [BASE] When a mod map has damaged sacks, the editor keeps a copy of the original file before saving the readable sacks, even without the game archives.
-- [BASE] Two missions with no map file yet now keep their map edits, pages, variable labels and dialogues separate.
-- [BASE] If Save and publish cannot write your edits, the editor tries to keep a recovery copy and tells you where it is or why the copy failed.
-- [BASE] Saving a packed mod keeps the previous folder of the same name in a separate location shown by the editor. Files found only in that folder stay out of the saved mod.
-- [ROM2] Scenarios run without a window can now report the current town, check the open shop and select items by code.
-- [BASE] In a shop, scenarios run without a window can now list the command buttons and press them by name.
-- [BASE] Mod warnings now name the map and explain why its numbers could not be updated for other active mods. In mod tables, a space and an underscore now match in row names.
-- [BASE] Save As in the map editor over a second name of the same file on the disk (a hard link) writes the name you chose and leaves the open map alone. Before, the open map was changed and the chosen file stayed old.
-- [BASE] A new sheet for one armour of a body no longer takes away the outline that the other armour or another body uses: it goes to a folder of its own.
-- [BASE] The pictures a mod gives to the materials of its own weapon no longer show on the game's weapon it was made from, and are found when their file name differs in capital letters.
-- [BASE] On the Items page a click on a cell chooses that cell also in a narrow window, where the table now stands below both columns. Before, the field hidden under the cell took the click.
-- [BASE] The Items page of a mod with many materials opens faster.
-- [BASE] The world map page of the map editor no longer sends a companion from a mission that comes later in the story.
-- [BASE] `png2spr256` now refuses a PNG of 16 bits a channel when a pixel is nearly transparent or two colours differ by less than a sheet can hold, and names the pixel. Before, it wrote the sheet without them. A picture too large for a sheet is refused too.
-- [ROM1] A creature of a mod that states only the first few numbers of `stats` can stand on a map; the rest keep the game's defaults. Before, the game did not start with such a mod.
-- [ROM1] The creatures you placed on the maps of your mod stay the same when another mod with its own creatures is on. Before, a creature of the other mod could stand in their place.
-- [ROM1] In a guest mission the replies of a dialogue and the man's or woman's voice of the other heroes follow the hero the player made, also when he waits elsewhere. A line written for a man or a woman player still follows the character who plays the map.
-- [BASE] The editor tool open_catalog_map opens the mod or map you name, also from the Mod mode and after new mods were put into the folder. Before, it could open another mod or none.
-- [BASE] When a mod is opened from the editor's list of maps, a change typed in an open window is applied first and the editor asks about unsaved work. Before, the change was lost without a word.
-- [BASE] The editor tool write_dialogue refuses a `when` entry that holds both a pair of conditions and a hero word, and says to split it. Before, it kept the hero word and dropped the pair.
-- [BASE] The editor tool diff_mods also shows where a mission leads each hero. Before, two mods that differed only in that looked the same.
-- [BASE] A mod can change a material or a quality in one place: lighter adamantium, dearer steel, stronger elven things. Every sword, shield and armour of it follows, in shops, on heroes, on maps and in random finds.
-- [BASE] The Items page of the map editor has a list of the materials and qualities with their seven numbers. An empty field shows the number of the game.
-- [BASE] A mod can add a material of its own: a key, a word, the material it starts from and any of its seven numbers. Swords, shields and armours of it then appear in shops, on maps, on heroes and in random finds, and are saved.
-- [BASE] The Items page of the map editor has New material and Remove for a mod's own materials, and the table of every item has a row for each.
-- [ROM2] The map editor no longer deletes on its own a sack that a unit holds: it goes with the unit. Before, a sack whose record named no owner could be deleted from under him.
-- [BASE] A mission script can name Danath, Reniesta, Fergard, Naira and four other characters by the unit numbers 11001 to 11008, as the original does. Before, such a condition or action did nothing.
-- [ROM2] An action or a check of a map script that names two buildings now uses the last one. Before, it used the first.
-- [ROM2] The host of a network game no longer reads "Sack not found" when a unit is sent to a sack that is gone.
-- [BASE] The unit under the pointer is lit up with Dynamic lighting off too, as in the original.
-- [BASE] In the map editor two maps or mods with the same name in the Maps window are now told apart by their folder or a number. Before, choosing one by name always opened the first.
-- [BASE] Giving units to another player in the editor no longer freezes the window on a map with thousands of groups.
-- [BASE] A new building in the editor no longer takes a number that a spell on the map already points at, so the spell does not move onto the new building.
-- [BASE] Replacing one armour's sheet of a body in a mod now says in the status line when the other armour still uses the old sheet.
-- [BASE] The line over a mod's campaign graph now says what a double click on a mission really opens.
-- [BASE] Several Russian lines of the editor now say what the English ones and the program do, among them the hint of the drop-zone tool, which now names Esc.
-- [BASE] The trigger wizard now calls the hero whose class it checks the starting hero, and the refusal of `class` or `sex` on a campaign mission says where they belong. Before, the editor spoke of the main hero and of replacing missions.
-- [BASE] A small mission mark that a mod draws on the world map now stands on its mission instead of the top left corner.
-- [BASE] In the map editor, Set height now limits steep steps beyond the brush circle too, as in the original editor.
-- [BASE] The Players window of the map editor no longer has the number field: it changes nothing in play. A map keeps the value it holds, and a new player gets 5000 as before.
-- [BASE] Clicking a person in the map editor to make him a line's speaker no longer writes a hired soldier's number, which names nobody on the map. The guide now says how to name one person for certain.
-- [BASE] The face beside a line in the map editor's message window is now the one the game will show: of several people who fit, the one the trigger is about.
-- [BASE] The trigger wizard's list of groups now says whose each group is, who is in it and where it stands, so two groups of one size can be told apart.
-- [BASE] The message window of the map editor now says under a line with npc 1 to 15 that these are the catapult, the ballista and kinds of hired soldiers, not persons of the map.
-- [BASE] The refusal of `class` or `sex` on a campaign mission no longer says that such a mission plays for every starting hero.
-- [ROM2] Changing one material on an existing item keeps the materials available at the two highest quality levels.
-- [BASE] Armour and shields added by a mod also take materials based on their starting material. In the editor you can change each variant’s name or picture, or turn it off.
+- [BASE] If Save and publish cannot write your edits, the editor tries to keep a recovery copy and says where, or why not.
+- [BASE] Saving over a second name of the same file (a hard link) writes the name you chose and leaves the open map alone.
+- [BASE] Saving a packed mod keeps the previous folder of that name elsewhere, shown by the editor.
+- [BASE] When saving a mod map overwrites an outside edit, the editor keeps a copy, also twice in one second.
+- [BASE] When a mod map has damaged sacks, the editor keeps a copy of the original before saving the readable ones.
+- [BASE] After Save As or unpacking, undo keeps the new file as your next save's target. Long sessions use less memory.
+- [BASE] Opening a mod from the list of maps applies a typed change first and asks about unsaved work.
+- [BASE] The Dolls and Speakers pages can take dolls and talking faces of the other game into your mod, shown by picture first. Publishing warns about buildings, objects and creatures copied from the other game.
+- [BASE] File > Close map (Ctrl+W) closes the shown map, asking about unsaved changes.
+- [BASE] The MCP connection window no longer opens by itself; use Window > MCP connection. A failed start shows its reason.
+- [BASE] The list of save errors closes at the next clean save.
+- [BASE] A mod can change a material or quality in one place, and every sword, shield and armour follows, in shops, on heroes, maps and random finds.
+- [BASE] A mod can add its own material, starting from another; its items appear in shops, maps, heroes and finds, and are saved.
+- [BASE] The Items page lists materials and qualities with their seven numbers and has New material and Remove.
+- [BASE] A mod's armour and shields also take materials based on their starting material; each variant's name or picture can be changed or turned off.
+- [ROM2] Changing one material on an item keeps the materials available at the two highest qualities.
 - [BASE] The item grid no longer offers mod materials for clothing layers that cannot use them.
-- [BASE] You can open each map and mod by name even when another name already includes the folder or number the editor adds to tell them apart.
-- [BASE] Before you move or resize an area, the editor warns if dialogue replies also use it.
-- [BASE] In Test path, hover over a long briefing and use the wheel or the Up and Down keys to read it to the end.
-- [BASE] Map scripts can find buildings numbered above 32767 after loading an original save.
-- [ROM1] If heroes reach different towns first, each hero now finds side missions 1 to 9 in their own first town.
-- [BASE] Giving a unit sight 255 no longer shrinks the area its group guards when the unit stands away from the centre.
-- [BASE] Use `sound=` on a mission event page to play a recording from `speech.res`. Turning the page stops the previous recording.
-- [BASE] Long map editing sessions use less memory. Saving no longer replays every edit since the map opened.
-- [BASE] After Save As or unpacking a mod, undo keeps the new file as the target of your next save.
-- [BASE] The editor identifies units, buildings and items that need another enabled mod. Add the missing mods under Requires and choose Save mod to keep the same objects in play.
-- [ROM1] Players can scroll a long briefing on the black screen before a mission with the wheel or arrow keys.
-- [BASE] A trigger dialogue keeps its translation and chosen voice even when it has no replies. Clearing a translation now removes it.
-- [BASE] Merging lines for different heroes keeps the text you enter. Changing how you split a line keeps the other language’s variants.
-- [BASE] The mod check now names the dialogue and line when a tavern or inn voice is missing, unreadable or supplied by another mod.
-- [BASE] A missing text key now points to both language files on an English install.
-- [BASE] The list of games a mod supports can now span several lines in mod.toml.
-- [BASE] A flying spell with zero speed no longer hits a building from a staff, triggers on a weapon hit or sets a mage's attack range.
-- [BASE] A Prismatic Spray changed to hit an area now lands once over that area from a book or scroll, without firing extra rays.
-- [BASE] If the target of an Attack, Defend or Follow order is missing, Main Heroes keep their previous orders.
-- [BASE] A new order for Main Heroes or a patrol order for a unit cancels its trip to a building or lever.
-- [BASE] Replies that share a one-time mark now disappear together, even on the next page of the same conversation.
-- [BASE] The map editor now includes trees and decorations when it offers to add required mods and updates the map's numbers.
-- [BASE] If the game runs out of numbers for buildings, creatures or decorations, it names the mod, file and first entry that does not fit.
-- [BASE] If the installation lacks the list of buildings, creatures or decorations a mod needs, the error points to the first entry that needs it.
-- [BASE] A mod's script and the files it loads now share one limit of 20 million steps.
-- [BASE] The script memory check counts every column of a `zip` result before building the list.
-- [BASE] Opening an .almx file with AgainROM starts the map editor just like opening an .alm file. If the editor cannot start, it shows the reason.
-- [BASE] When a spell wall or cloud has fewer frames, scrolling back to an available frame shows it immediately, even while paused.
-- [BASE] Spell walls, clouds, lightning, prismatic spray, meteors and teleportation use only the main picture, even when a mod supplies a separate outline.
-- [BASE] The sound check catches WAV files that play no complete frame or would expand past 256 MiB during playback conversion.
-- [BASE] The first mod lesson explains which map files to keep together, how to start with a new hero and where a friend installs the mod.
-- [BASE] The mod guide explains when a new mod needs a mission and which save command writes all open maps.
-- [BASE] The guide explains which other mods the editor loads, what Publish includes and what F5 can leave out.
-- [BASE] The guide shows how to remove the local game folder name before sharing imported spell pictures.
-- [BASE] A worked example shows how to change the training limit and set a spell cost that overrides the general discount.
-- [BASE] The guide lists clothing layers, character equipment choices and the limits on building size.
-- [ROM1] A new example shows how to make a companion wait for a tavern conversation.
-- [BASE] When saving a mod map overwrites an outside edit, the editor keeps a copy even if you made no changes.
-- [BASE] The editor keeps both copies when it backs up outside edits to the same file twice in one second.
-- [BASE] Undo and Redo restore the correct map shape even when a resize keeps the same number of cells.
-- [BASE] Pasting at the edge of a map without an object layer now works when all copied objects fall outside the editable area.
-- [ROM2] Moving a selection stops before it can lose or duplicate trees at the protected border.
-- [ROM2] Height, object and passability brush outlines stop at the protected border.
-- [ROM2] The bridge outline now shows the right size for a click, a drag or an erase.
-- [BASE] Renaming a mission before its first map save keeps its draft map, pages, dialogues and variable labels together.
-- [BASE] Removing a required mod keeps the remaining buildings, creatures, scenery, items and materials on the open map under their new numbers.
-- [BASE] Campaign previews keep missions and towns from required mods when you edit the project.
-- [BASE] Editing a mod keeps spell changes from required mods and warns when two mods set the same spell field.
-- [BASE] Save and publish now checks the draft with its required mods enabled.
-- [BASE] When a mission starts, a warning names each unit skipped because its class is unknown.
-- [BASE] Spell effects now read counts such as duration=20s the same way item effects do.
-- [ROM1] A dialogue page can now select a music track with tune= and keep it playing.
-- [BASE] Dialogue pages read up to five characters after tune= when choosing a track.
-- [BASE] Shops roll again when an enchantment has no name. If all weights are zero, the shop spends all 100 attempts before skipping the item.
-- [BASE] For text settings in .reg files, the game reads the first string of a list or the low 32 bits of a floating-point number as a signed integer.
-- [BASE] If an integer list in a .reg file ends partway through a number, the game reads all the complete numbers.
-- [BASE] Alt+U groups hostile creatures by their Units row and lists rows 1 through 199.
+- [BASE] The Items page opens faster, and a narrow window selects the cell you click.
+- [BASE] A new armour sheet for one body goes to its own folder, so the other armour or body keeps its outline; the status line says if the other still uses the old sheet.
+- [BASE] A mod's pictures for its own weapon materials no longer show on the game's weapon, and are found despite capital letters.
+- [BASE] `png2spr256` refuses 16-bit PNGs it cannot keep faithfully, naming the pixel, and pictures too large for a sheet.
+- [ROM1] A mod creature that states only its first few `stats` numbers can stand on a map.
+- [ROM1] Creatures you placed stay the same when another mod with creatures is on.
+- [BASE] A missing-mod unit, building or item is identified; add the mod under Requires and choose Save mod. The editor offers this for trees and decorations too.
+- [BASE] Removing a required mod keeps the other objects and materials on the open map.
+- [BASE] Campaign previews, spell changes and Save and publish now take required mods into account, warning when two set one spell field.
+- [BASE] Mod warnings name the map and why its numbers could not be updated; a space and an underscore match in row names.
+- [BASE] Errors for too many or missing buildings, creatures or decorations name the mod, file and first entry concerned.
+- [BASE] A mod's script and the files it loads share a limit of 20 million steps, and `zip` results are counted fully.
+- [BASE] Turning off Texts inside moves a mod map's embedded pages into its folder in both languages. Test play and recovery keep them.
+- [BASE] Two maps of the same name can each be opened by name, told apart by folder or number.
+- [BASE] Missions without a map file keep separate edits, pages, variable labels and dialogues, also when renamed.
+- [BASE] Deleting a player keeps scripts aimed at the same players; a script naming that player's group prevents it.
+- [BASE] Picking a unit for a script group warns if its number would target another player or a special group.
+- [ROM2] Groups of different players with the same number stay separate when pasted into another map.
+- [BASE] New maps of one size get separate groups on paste, and pasting back after Save As keeps them.
+- [BASE] Undo and redo keep the map's shape after a resize, and pasting at the edge works without an object layer.
+- [BASE] Returning to a map tab restores the selection frame, and an unfinished edit no longer lets a tab change act on the wrong map.
+- [ROM2] Moving a selection and the height, object and passability brushes stop at the protected border; the bridge outline shows its real size.
+- [BASE] Set height limits steep steps beyond the brush circle too.
+- [BASE] Giving units to another player no longer freezes on maps with thousands of groups.
+- [BASE] A new building no longer takes a number a spell already points at. The Players window no longer has the number field, which did nothing.
+- [BASE] Two units with one number: if the second cannot be placed, scripts, goods and editor use the first.
+- [BASE] Giving a unit sight 255 no longer shrinks its group's guard area.
+- [BASE] The warning before moving or resizing an area includes dialogue replies that use it.
+- [BASE] In Test path, scroll a long briefing with the wheel or Up and Down.
+- [ROM1] Players can scroll a long briefing before a mission with wheel or arrows.
+- [BASE] The message window shows the face the game will show, and no longer writes a hired soldier's number as a speaker. It says which numbers 1 to 15 are siege engines and hired kinds.
+- [BASE] The trigger wizard's group list says whose each group is, who is in it and where it stands.
+- [BASE] The wizard and campaign graph wording now match what the program does, including the starting hero, double click and Russian hints.
+- [BASE] A trigger dialogue keeps its translation and voice without replies, and clearing a translation removes it.
+- [BASE] Merging or re-splitting lines for heroes keeps your text and the other language's variants.
+- [BASE] The mod check names the dialogue and line with a bad or foreign tavern or inn voice, and the sound check catches unplayable or oversized WAV files.
+- [BASE] A missing text key points to both language files on an English install.
+- [BASE] The list of supported games in mod.toml can span several lines.
+- [BASE] A mission script can name Danath, Reniesta, Fergard, Naira and four others by unit numbers 11001 to 11008.
+- [BASE] Map scripts find buildings numbered above 32767 after loading an original save.
+- [ROM2] A script action or check naming two buildings uses the last one.
+- [ROM1] Script variable 92 starts a mission at 1, as in the original.
+- [BASE] A script order for Main Heroes, or a unit patrol, cancels a trip to a building or lever; a missing target keeps their orders.
+- [BASE] Repeated orders work on maps with Main Heroes triggers or very high group numbers.
+- [BASE] Replies sharing a one-time mark disappear together.
+- [ROM1] One tavern speaker can give several one-time talks without a mission, each with its own box on the graph.
+- [ROM1] A speaker with several quests leaves when the only one left is already on the world map.
+- [ROM1] Saves record whether the party is home when the town is in the map centre; missions without coordinates appear beside it.
+- [BASE] Automatically placed missions near the right or bottom world map edge stay reachable.
+- [ROM2] A mod mission without coordinates appears beside the preceding one.
+- [BASE] A mod's small mission mark on the world map stands on its mission, and no companion is sent from a later mission.
+- [ROM1] If heroes reach different towns first, each finds side missions 1 to 9 in their own.
+- [ROM1] In a guest mission, replies and the other heroes' voice follow the hero the player made.
+- [BASE] A mission start warns of each unit skipped for an unknown class.
+- [BASE] Use `sound=` on a mission event page to play a recording from `speech.res`.
+- [ROM1] A dialogue page can pick a music track with `tune=`, up to five characters.
+- [BASE] A flying spell with zero speed no longer hits from a staff, triggers on a weapon hit or sets a mage's attack range.
+- [BASE] A Prismatic Spray changed to hit an area lands once from a book or scroll.
+- [BASE] Spell walls, clouds, lightning, spray, meteors and teleport use only the main picture, and fewer-frame walls show at once when scrolled back.
+- [BASE] Spell effects read counts such as `duration=20s` like item effects.
+- [BASE] Shops roll again when an enchantment has no name, skipping the item after 100 tries if all weights are zero.
+- [BASE] In `.reg` files, a text setting reads the first string of a list, and a short integer list reads its complete numbers.
+- [ROM2] A mission sack held by a unit is no longer deleted by the editor.
+- [ROM2] A road sign placed with zero health shows 0/1000 and works.
+- [ROM2] Inn speakers follow the campaign stage when a matching character exists.
+- [ROM2] Creatures sharing a server ID use the last named row of the creature table.
+- [BASE] Alt+U groups hostile creatures by their creature table row.
 - [ROM2] Alt+U flags unit numbers above 10000 and leaves them out of the totals.
-- [ROM2] Inn speakers use the current campaign stage when a matching character is available. The speaker number still works as a fallback.
-- [ROM2] When several creatures share a server ID, maps and saved kill counts use the last named row in the Units table.
-- [ROM2] A road sign placed with zero health now shows 0/1000 on its card and still works.
-- [BASE] The starter is version 1.0. It opens on a page like the main menu of the first game, in its gold frame. Click the logo of a game to play it; the pictures come from your own game files.
-- [BASE] The map editor asks which game to open when the starter knows both. Before, it took the game selected in the list.
-- [BASE] The starter speaks Russian or English as you choose: press RU or EN in the corner, or use the settings. The games keep their own language.
-- [BASE] A first start asks where the game is, in the language of your computer, and offers a game it finds beside itself.
-- [ROM2] A shortcut key that held an item and now holds a spell keeps the item's data in the save, and the key an item left keeps its word and bytes, as in the original. Before, the save dropped them.
+- [BASE] The unit under the pointer is lit with Dynamic lighting off too.
+- [ROM2] A network host no longer reads "Sack not found" for a sack that is gone.
+- [BASE] An .almx file opened with AgainROM starts the editor like an .alm file.
+- [BASE] The map editor asks which game to open when the starter knows both.
+- [BASE] The guides cover a first mod, when a mod needs a mission, publishing and testing, spell pictures, training limits and costs, clothing layers and building size; a new example shows a companion waiting for a tavern talk.
+
+### For developers
+
+- [ROM2] Scenarios run without a window can report the town, check the open shop and select items by code.
+- [BASE] Such scenarios can list the shop's command buttons and press them by name.
+- [BASE] The editor tool open_catalog_map opens the mod or map you name, write_dialogue refuses a condition pair mixed with a hero word, and diff_mods shows where a mission leads each hero.
 
 ## 0.180.0
 
