@@ -182,9 +182,23 @@ func TestCutsceneDevicePlayedBytes(t *testing.T) {
 	if n, _ := d.PlayedBytes(); n != 20 {
 		t.Fatalf("after 40 stereo bytes: %d, want 20 mono bytes", n)
 	}
-	bp.buffered = 10
+	bp.buffered = 24
+	if n, _ := d.PlayedBytes(); n != 20 {
+		t.Fatalf("with only padding buffered: %d, want 20", n)
+	}
+	bp.buffered = 24 + 10
 	if n, _ := d.PlayedBytes(); n != 15 {
-		t.Fatalf("with 10 stereo bytes buffered: %d, want 15", n)
+		t.Fatalf("with 10 stereo bytes and padding buffered: %d, want 15", n)
+	}
+	q.push(make([]byte, 32))
+	q.Read(buf)
+	bp.buffered = 64 + 24 + 10
+	if n, _ := d.PlayedBytes(); n != 15 {
+		t.Fatalf("after a refill across silence: %d, want 15", n)
+	}
+	bp.buffered = 32
+	if n, _ := d.PlayedBytes(); n != 36 {
+		t.Fatalf("halfway through the next refill: %d, want 36", n)
 	}
 	d.Stop()
 	if _, ok := d.PlayedBytes(); ok {

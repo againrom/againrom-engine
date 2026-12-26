@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sync"
 	"testing"
+	"time"
 
 	"againrom/pkg/audio"
 	"againrom/pkg/ui/soundoutput"
@@ -85,11 +86,10 @@ func openAudioContext() (deviceOutput, error) {
 		}()
 		// The library may play into nothing on a system without a device and
 		// say no word of it.
-		if !soundoutput.Present() {
-			audioContextErr = errNoSoundDevice
-			return
-		}
 		out := newGuardedOutput(audio.DeviceRate, soundoutput.Present)
+		if !out.present() {
+			out.lose(time.Now(), errNoSoundDevice)
+		}
 		audioContext = out
 		soundOutput.Store(out)
 		if gameLoopRuns.Load() {
@@ -111,7 +111,10 @@ var errNoSoundDevice = errors.New("audio: the system has no output device")
 // SoundFault is why this process has no sound output, nil when it has one. A
 // listed device that does not open is reported later (tellSoundLoss).
 func SoundFault() error {
-	_, err := openAudioContext()
+	ctx, err := openAudioContext()
+	if out, ok := ctx.(*guardedOutput); ok && out.gone.Load() && !out.opened.Load() {
+		return errNoSoundDevice
+	}
 	return err
 }
 

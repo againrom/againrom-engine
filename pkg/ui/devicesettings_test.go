@@ -10,11 +10,12 @@ import (
 	"againrom/pkg/audio"
 )
 
-// settingsStream is the one device fake with the two stream methods it lacks.
+// settingsStream is the one device fake with the few stream methods it lacks.
 type settingsStream struct{ *devicefake.Player }
 
 func (s settingsStream) PauseAndStopReading()        { s.Pause() }
 func (s settingsStream) SetBufferSize(time.Duration) {}
+func (s settingsStream) BufferedSize() int           { return 0 }
 
 // settingsOutput is a fake process-wide output that keeps every stream it opens.
 type settingsOutput struct {

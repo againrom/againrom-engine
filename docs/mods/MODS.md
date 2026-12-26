@@ -520,7 +520,7 @@ mod reader takes a path with such a component (see "Packed mods").
 | kind | extension | rule |
 |---|---|---|
 | picture | `.bmp` | the bit depth (8 or 24) and the size of the install's picture at that path |
-| sound | `.wav` | 8-bit or 16-bit PCM, or 4-bit Microsoft ADPCM; mono or stereo |
+| sound | `.wav` | Mono or stereo 8-bit or 16-bit PCM, or 4-bit Microsoft ADPCM. Conversion to 22,050 Hz stereo 16-bit PCM must produce at least one complete frame and at most 256 MiB. |
 | text | `.txt` | UTF-8; the game writes it into the install's bytes, so one file reads right on English and Russian. A character the install's alphabet has no byte for is refused |
 | registry | `map.reg`, `scenario.reg`, `globalmap.reg`, `npc.reg` | the registry format; `map.reg` only at `world/data/map.reg` (see "Route values"), the other three at `scenario/` (see "Campaign registries") |
 

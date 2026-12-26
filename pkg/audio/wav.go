@@ -2,6 +2,7 @@ package audio
 
 import (
 	"encoding/binary"
+	"math"
 )
 
 // Sample is decoded mono PCM at a stated rate: the playable form of one slot
@@ -32,8 +33,11 @@ func DecodeWAV(b []byte, rate int) (Sample, error) {
 }
 
 // resampledFrames is the output length for n input frames, in int64.
-func resampledFrames(n, from, to int) int {
-	return int(int64(n) * int64(to) / int64(from))
+func resampledFrames(n, from, to int) int64 {
+	if int64(n) > math.MaxInt64/int64(to) {
+		return -1
+	}
+	return int64(n) * int64(to) / int64(from)
 }
 
 // sourceFrame is the input frame output frame i takes, in int64.

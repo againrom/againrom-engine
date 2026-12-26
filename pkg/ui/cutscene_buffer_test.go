@@ -35,7 +35,7 @@ func TestCutsceneDarwinBufferFillsDeviceCallbacks(t *testing.T) {
 			t.Fatalf("callback %d: movie buffer supplied %d/%d stereo frames; %d frames became silence with PCM still queued", callback, n/pcmFrameBytes, callbackFrames, callbackFrames-n/pcmFrameBytes)
 		}
 	}
-	if q.consumed() >= int64(len(pcm)) {
+	if q.consumed(nil) >= int64(len(pcm)) {
 		t.Fatal("the callback witness exhausted its queued PCM")
 	}
 }

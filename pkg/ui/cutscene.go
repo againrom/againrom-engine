@@ -130,7 +130,7 @@ func (a *App) nextCutscene() bool {
 		a.cutsceneName = name
 		a.clearShopDrag()
 		if v := a.flow.viewer; v != nil {
-			v.StopAmbient()
+			v.ambient.stop()
 			v.clearAttackMode()
 			v.dragging, v.boxing, v.rightDragging, v.middleDragging = false, false, false, false
 			v.primaryDown, v.secondaryDown, v.rightPanned = false, false, false

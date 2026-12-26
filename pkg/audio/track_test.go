@@ -51,3 +51,16 @@ func TestDecodeTrackWAVMalformedIsAnError(t *testing.T) {
 		t.Fatalf("complete track: %v", err)
 	}
 }
+
+func TestDecodeWAVRejectsEmptyOrOversizedPlayback(t *testing.T) {
+	for name, raw := range map[string][]byte{
+		"empty stereo": buildWAV(2, 16, DeviceRate, nil, false),
+		"incomplete":   buildWAV(1, 16, DeviceRate, []byte{1}, false),
+		"too short":    buildWAV(1, 8, 2*DeviceRate, []byte{1}, false),
+		"expansion":    buildWAV(1, 8, 1, make([]byte, 4096), false),
+	} {
+		if _, err := DecodeWAV(raw, DeviceRate); err == nil {
+			t.Errorf("%s decoded without error", name)
+		}
+	}
+}

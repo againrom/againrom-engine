@@ -162,10 +162,16 @@ func (d *cutsceneAudioDevice) SetSettings(st audio.Settings) {
 type cutsceneAudioQueue struct {
 	mono   bool
 	played int64 // queued bytes handed to the player, silence excluded
+	sent   int64
+	pcm    []movieAudioSpan
 	mu     sync.Mutex
 	cond   *sync.Cond
 	buf    []byte
 	closed bool
+}
+
+type movieAudioSpan struct {
+	start, end int64
 }
 
 func newCutsceneAudioQueue(channels int) *cutsceneAudioQueue {
@@ -215,6 +221,17 @@ func (q *cutsceneAudioQueue) Read(p []byte) (int, error) {
 	n := copy(p, q.buf)
 	q.buf = q.buf[n:]
 	q.played += int64(n)
+	if n > 0 {
+		if last := len(q.pcm) - 1; last >= 0 && q.pcm[last].end == q.sent {
+			q.pcm[last].end += int64(n)
+		} else {
+			q.pcm = append(q.pcm, movieAudioSpan{q.sent, q.sent + int64(n)})
+		}
+	}
+	q.sent += int64(len(p))
+	for len(q.pcm) > 0 && q.pcm[0].end <= q.sent-audio.DeviceRate*soundFrame {
+		q.pcm = q.pcm[1:]
+	}
 	q.mu.Unlock()
 	clear(p[n:])
 	return len(p), nil
@@ -228,12 +245,22 @@ func (q *cutsceneAudioQueue) closeQueue() {
 	q.mu.Unlock()
 }
 
-// consumed is how many queued bytes the player has taken so far; silence
-// supplied for an empty queue is not counted.
-func (q *cutsceneAudioQueue) consumed() int64 {
+// consumed counts movie bytes before the playback cursor. A refill can
+// include silence after the final movie sample.
+func (q *cutsceneAudioQueue) consumed(player cutscenePlayer) int64 {
+	q.mu.Lock()
+	cursor := q.sent
+	q.mu.Unlock()
+	if b, ok := player.(interface{ BufferedSize() int }); ok {
+		cursor -= int64(b.BufferedSize())
+	}
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	return q.played
+	n := q.played
+	for i := len(q.pcm) - 1; i >= 0 && q.pcm[i].end > cursor; i-- {
+		n -= q.pcm[i].end - max(cursor, q.pcm[i].start)
+	}
+	return n
 }
 
 // PlayedBytes is the movie's own audio the device has played, in the movie's
@@ -249,10 +276,7 @@ func (d *cutsceneAudioDevice) PlayedBytes() (int64, bool) {
 	if s == nil {
 		return 0, false
 	}
-	n := s.q.consumed()
-	if b, ok := s.pl.(interface{ BufferedSize() int }); ok {
-		n -= min(int64(b.BufferedSize()), n)
-	}
+	n := s.q.consumed(s.pl)
 	if s.q.mono {
 		n /= 2
 	}

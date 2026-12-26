@@ -65,6 +65,7 @@ var (
 // would.
 type guardedOutput struct {
 	present func() bool
+	open    func() (soundDevice, error)
 	reading *readingDevice
 	opening sync.Once
 	device  soundDevice // set before silent first falls
@@ -82,7 +83,7 @@ type guardedOutput struct {
 }
 
 func newGuardedOutput(rate int, present func() bool) *guardedOutput {
-	o := &guardedOutput{present: present, reading: newReadingDevice(rate), playing: make(map[*guardedStream]struct{})}
+	o := &guardedOutput{present: present, open: openSoundDevice, reading: newReadingDevice(rate), playing: make(map[*guardedStream]struct{})}
 	o.silent.Store(true)
 	return o
 }
@@ -100,30 +101,29 @@ func startSoundDevice() {
 func (o *guardedOutput) start() {
 	o.opening.Do(func() {
 		go func() {
-			ctx, ready, err := oto.NewContext(&oto.NewContextOptions{
-				SampleRate: audio.DeviceRate, ChannelCount: 2, Format: oto.FormatSignedInt16LE})
-			if err == nil {
-				<-ready
-				err = ctx.Err()
-			}
-			if err != nil {
-				o.dead = true
-				o.lose(time.Now(), err)
-			} else {
-				o.arrive(otoDevice{ctx})
-			}
 			for {
-				time.Sleep(readingTick)
 				o.watch(time.Now())
+				time.Sleep(readingTick)
 			}
 		}()
 	})
+}
+
+func openSoundDevice() (soundDevice, error) {
+	ctx, ready, err := oto.NewContext(&oto.NewContextOptions{
+		SampleRate: audio.DeviceRate, ChannelCount: 2, Format: oto.FormatSignedInt16LE})
+	if err != nil {
+		return nil, err
+	}
+	<-ready
+	return otoDevice{ctx}, ctx.Err()
 }
 
 // arrive gives the output its open device.
 func (o *guardedOutput) arrive(device soundDevice) {
 	o.device = device
 	o.opened.Store(true)
+	o.gone.Store(false)
 	o.silent.Store(false)
 }
 
@@ -131,20 +131,30 @@ func (o *guardedOutput) arrive(device soundDevice) {
 // is suspended, which keeps the library from giving up on it, and resumed once
 // the system has one again.
 func (o *guardedOutput) watch(now time.Time) {
-	if !o.dead {
+	if !o.dead && o.device != nil {
 		if err := o.device.Err(); err != nil {
 			o.dead = true
 			o.lose(now, err)
-		} else if cadence(soundLookEvery).step(&o.looked, now) {
-			switch there := o.present(); {
-			case !there && !o.silent.Load():
+		}
+	}
+	if !o.dead && cadence(soundLookEvery).step(&o.looked, now) {
+		switch there := o.present(); {
+		case !there && !o.gone.Load():
+			if o.device != nil {
 				_ = o.device.Suspend()
-				o.lose(now, errNoSoundDevice)
-			case there && o.silent.Load():
-				_ = o.device.Resume()
-				o.gone.Store(false)
-				o.silent.Store(false)
 			}
+			o.lose(now, errNoSoundDevice)
+		case there && o.device == nil:
+			device, err := o.open()
+			if err != nil {
+				o.dead = true
+				o.lose(now, err)
+			} else {
+				o.arrive(device)
+			}
+		case there && o.silent.Load() && o.device.Resume() == nil:
+			o.gone.Store(false)
+			o.silent.Store(false)
 		}
 	}
 	o.mu.Lock()
@@ -243,7 +253,7 @@ func (s *guardedStream) back() deviceStream {
 		}
 		playing = s.unseen.IsPlaying()
 		s.unseen.PauseAndStopReading()
-		held = s.unseen.held()
+		held = int64(s.unseen.BufferedSize())
 	}
 	// What the old player had read and not played is read again; a source that
 	// cannot go back loses it.
@@ -350,6 +360,12 @@ func (s *guardedStream) SetBufferSize(size time.Duration) {
 	defer s.mu.Unlock()
 	s.buffer = size
 	s.back().SetBufferSize(size)
+}
+
+func (s *guardedStream) BufferedSize() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.back().BufferedSize()
 }
 
 // deviceTrack gives a library player's stream in time. The device takes

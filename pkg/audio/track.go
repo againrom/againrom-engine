@@ -33,12 +33,20 @@ func DecodeTrackWAV(b []byte, rate int) (Track, error) {
 		return Track{}, err
 	}
 	frames := p.Frames()
+	const maxStereoBytes = 256 << 20
+	count := resampledFrames(frames, p.Rate, rate)
+	if count == 0 {
+		return Track{}, fmt.Errorf("audio: no complete frame at %d Hz", rate)
+	}
+	if count < 0 || count > maxStereoBytes/4 {
+		return Track{}, fmt.Errorf("audio: decoded track exceeds %d bytes at %d Hz", maxStereoBytes, rate)
+	}
 	if p.Channels == 2 && p.BitsPerSample == 16 && p.Rate == rate {
 		// The shipped MUSIC.RES population takes this identity path. Retaining
 		// the data slice avoids a second roughly track-sized allocation.
 		return Track{Rate: rate, StereoPCM: p.Data[:frames*4]}, nil
 	}
-	outFrames := resampledFrames(frames, p.Rate, rate)
+	outFrames := int(count)
 	out := make([]byte, outFrames*4)
 	for i := 0; i < outFrames; i++ {
 		from := sourceFrame(i, p.Rate, rate)

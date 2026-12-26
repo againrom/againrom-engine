@@ -40,6 +40,7 @@ type deviceStream interface {
 	Volume() float64
 	SetVolume(float64)
 	SetBufferSize(time.Duration)
+	BufferedSize() int
 }
 
 // deviceOutput opens streams on the process-wide output: the guarded sound

@@ -134,10 +134,10 @@ func (s *readingStream) advanceLocked(now time.Time) {
 }
 
 // held is how many bytes are read and not consumed.
-func (s *readingStream) held() int64 {
+func (s *readingStream) BufferedSize() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.buffered
+	return int(s.buffered)
 }
 
 func (s *readingStream) Play() {

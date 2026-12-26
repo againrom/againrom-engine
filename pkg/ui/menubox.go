@@ -19,6 +19,7 @@ func (a *App) SetSoundFault(fault error) {
 	}
 	why := fault.Error()
 	if errors.Is(fault, errNoSoundDevice) {
+		a.soundLossTold = true
 		why = a.flow.noticeWord("sound.fault.none")
 	}
 	a.addMenuNotice("sound.fault.title", "sound.fault.line", why)
@@ -72,7 +73,6 @@ func (a *App) tellSoundLoss(now time.Time) {
 	switch {
 	case f.screen == ScreenMenu && f.menuBox == nil:
 		a.SetSoundFault(errNoSoundDevice)
-		a.soundLossTold = true
 	case f.screen == ScreenMap && !f.popupOpen():
 		line := f.menuText(fmt.Sprintf(f.word("sound.fault.line"), f.word("sound.fault.none")))
 		a.soundLossTold = f.showTextNotice(line)

@@ -261,6 +261,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Zooming without moving the view no longer skips animation frames on spell walls and clouds.
 - [BASE] The ripple of a bat's shot follows the slope beneath it and stays visible under the same conditions as other shots.
 - [BASE] Looking along the bottom edge of a large map takes fewer calculations per frame.
+- [BASE] On Windows and macOS, you can start without a sound device and connect one while playing.
+- [BASE] Rivers, fire and wildlife can be heard again when a film ends or you skip it and return to the mission.
+- [BASE] Film frames now follow the sound already played, even when some of the recording is still buffered.
 
 ### For map makers and modders
 
@@ -355,6 +358,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Opening an .almx file with AgainROM starts the map editor just like opening an .alm file. If the editor cannot start, it shows the reason.
 - [BASE] When a spell wall or cloud has fewer frames, scrolling back to an available frame shows it immediately, even while paused.
 - [BASE] Spell walls, clouds, lightning, prismatic spray, meteors and teleportation use only the main picture, even when a mod supplies a separate outline.
+- [BASE] The sound check catches WAV files that play no complete frame or would expand past 256 MiB during playback conversion.
 
 ## 0.180.0
 

@@ -252,6 +252,7 @@ func (c *ambientController) stop() {
 		c.device.Stop()
 	}
 	c.loop = [ambientLoopCount]ambientLoopState{}
+	c.originReady = false
 }
 
 func (c *ambientController) nextDelay() time.Duration {
