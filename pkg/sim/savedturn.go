@@ -6,6 +6,18 @@ func pendingSavedMotionTurn(m SavedActorMotion) bool {
 	return m.Mover[0] != m.Mover[1] || binary.LittleEndian.Uint32(m.Mover[0xa0:]) != 0
 }
 
+// The motion issues of an attack order given over a loaded turn: the unit ends
+// that turn, and takes the step it turned for, before the attack turns it
+// (SAV-2223).
+const (
+	attackAfterTurn        = "attack waits for the saved turn"
+	attackAfterTurnAndStep = "attack waits for the saved turn and step"
+)
+
+func attackWaits(issue string) bool {
+	return issue == attackAfterTurn || issue == attackAfterTurnAndStep
+}
+
 // Older native saves retain the old admission refusal verbatim. Reconsider
 // only those two turn-specific refusals, on an executed body update; LOAD
 // itself does not rewrite their saved state or hash. Other issues stay deferred.
@@ -14,7 +26,8 @@ func savedTurnQueued(m *SavedActorMotion) bool {
 		return false
 	}
 	switch m.Issue {
-	case "", "centered original turn continuation is not executed", "original pending turn after crossing is not executed":
+	case "", "centered original turn continuation is not executed", "original pending turn after crossing is not executed",
+		attackAfterTurn, attackAfterTurnAndStep:
 		return true
 	}
 	return false
@@ -30,7 +43,7 @@ func (w *World) advanceSavedTurn(i int, m *SavedActorMotion) bool {
 		return false
 	}
 	e := &w.entities[i]
-	if m.Issue != "" {
+	if m.Issue != "" && !attackWaits(m.Issue) {
 		m.Issue = w.motionAdmissionIssue(*m, *e)
 		if m.Issue != "" {
 			return true
@@ -69,7 +82,9 @@ func (w *World) advanceSavedTurn(i int, m *SavedActorMotion) bool {
 	if newDesired {
 		e.startAction(w.tick, int64(m.Mover[0xa4]))
 	}
-	if flag == 0 {
+	if flag == 0 && attackWaits(m.Issue) {
+		m.Current = false
+	} else if flag == 0 {
 		// A saved standing facing can carry an old route: its order says
 		// whether the route is used (savedWalk).
 		if o := w.savedOrder(e.ID); o != nil && o.RepairStage == 0 && o.Raw[9] == 0 {
@@ -100,4 +115,43 @@ func (w *World) stepSupersededTurn(m *SavedActorMotion) {
 	e.clearTurn()
 	e.TurnState = TurnState{Present: true, Drawn: drawn, DrawTarget: drawn >> 4}
 	w.markTurnStepped(e.ID)
+}
+
+// holdAttackOverTurn keeps a queued loaded turn running under an attack order
+// and, while the order still names the old walk, keeps that walk's next cell
+// as the whole near list.
+func (w *World) holdAttackOverTurn(m *SavedActorMotion) bool {
+	i := indexOfEntity(w.entities, m.Entity)
+	if i < 0 || !savedTurnQueued(m) {
+		return false
+	}
+	if attackWaits(m.Issue) {
+		return true
+	}
+	m.Issue = attackAfterTurn
+	o := w.savedOrder(m.Entity)
+	if o == nil || o.RepairStage != 0 || o.Raw[9] != 0 {
+		return true
+	}
+	far, near, _, _, ok := w.savedWalk(i, m)
+	if !ok {
+		return true
+	}
+	here := cell{x: w.entities[i].X, y: w.entities[i].Y}
+	for _, next := range append(near, far...) {
+		if next != here {
+			if here.chebyshevTo(next) == 1 {
+				m.Issue = attackAfterTurnAndStep
+				m.DynamicRoute = []uint16{cellKey(next.x, next.y)}
+			}
+			break
+		}
+	}
+	return true
+}
+
+// stepUnderHeldAttack takes the old walk's next step once its turn has ended.
+func (w *World) stepUnderHeldAttack(scratch *routeScratch, i int, next cell) {
+	w.entities[i].clearTurn()
+	w.advanceStep(scratch, i, next, false)
 }

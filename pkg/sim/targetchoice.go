@@ -23,6 +23,9 @@ type orderProfile struct {
 	// of a player's member as any other (DIV-1651).
 	standGroundScore bool
 	primaryCells     bool
+	// attackCutsLoadedTurn: an attack order takes a loaded turn over as any
+	// order does; else it waits for that turn and its step (SAV-2223).
+	attackCutsLoadedTurn bool
 	// supportOrder admits L's order: programme 0x13 over member order 0x17.
 	supportOrder bool
 	// collect: when a collector looks for the next sack after a take.

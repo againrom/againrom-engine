@@ -26,9 +26,9 @@ func strippedSavedMotionPin(form []byte) []byte {
 	return out
 }
 
-func savedMotionFixture(t *testing.T, fineX, fineY uint8, stepX, stepY int8, direction, elapsed, total uint16) (*World, SavedActorMotion, []SavedActorCell, []SavedActorBlock) {
+func savedMotionFixture(t *testing.T, fineX, fineY uint8, stepX, stepY int8, direction, elapsed, total uint16, others ...Entity) (*World, SavedActorMotion, []SavedActorCell, []SavedActorBlock) {
 	t.Helper()
-	w := mustWorld(t, 1115, Bounds{32, 32}, []Entity{{ID: 7, Owner: 1, X: 15, Y: 16, HP: 100, MaxHP: 100, Speed: 1000, Facing: 64}})
+	w := mustWorld(t, 1115, Bounds{32, 32}, append([]Entity{{ID: 7, Owner: 1, X: 15, Y: 16, HP: 100, MaxHP: 100, Speed: 1000, Facing: 64}}, others...))
 	o := SavedActorOrder{Entity: 7, State: 0xb}
 	o.Raw[8], o.Raw[9], o.Raw[10], o.Raw[11] = 1, 3, 20, 16
 	g := SavedGroup{ID: 1, Selector: 1, Members: []SavedGroupMember{{Archive: 1, Entity: 7, Bound: true}}}

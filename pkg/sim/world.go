@@ -1989,6 +1989,9 @@ type World struct {
 	equipmentDisplacement EquipmentDisplacementRule
 	turnSteps             map[EntityID]struct{}
 	turnStepScope         bool
+	// attackIssued is up while an attack command of a game that lets a loaded
+	// turn end first is applied.
+	attackIssued bool
 	// blowMarksRead holds the attackers whose blow has asked for its Bless and
 	// Curse; a SAV loses their marks without an effect. It is not state.
 	blowMarksRead map[EntityID]struct{}

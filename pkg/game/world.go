@@ -1672,6 +1672,13 @@ func redressedLook(w *sim.World, id sim.EntityID, member mapload.PartyMember, li
 	return look, look.Held && look.Matched
 }
 
+// dropsAtHolder reports a hired man over whom a thing let go lands at its
+// holder's cell.
+func (mw *mapWorld) dropsAtHolder(id sim.EntityID) bool {
+	member := mw.missionPartyMember(id)
+	return member != nil && member.Hired() && mw.files().hiredDropAtHolder
+}
+
 // equippedMember is the party member a step's equipment order on id
 // re-derives, or nil for an absent or hired one.
 func (mw *mapWorld) equippedMember(id sim.EntityID) *mapload.PartyMember {
@@ -5686,9 +5693,10 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 			// The population ordinary Heal may target: a positive
 			// maximum and health above the finished-body floor. The minimap
 			// drops a fallen unit's mark once this is false.
-			Restorable: e.MaxHP > 0 && e.OrdinaryTargetable(),
-			DamageJolt: mw.damageJolt(e.ID),
-			Stone:      stone, Translucent: mw.world.HasEffectArm(e.ID, sim.InvisibilitySpellArm()),
+			Restorable:    e.MaxHP > 0 && e.OrdinaryTargetable(),
+			DropsAtHolder: mw.dropsAtHolder(e.ID),
+			DamageJolt:    mw.damageJolt(e.ID),
+			Stone:         stone, Translucent: mw.world.HasEffectArm(e.ID, sim.InvisibilitySpellArm()),
 			SharesSight: mw.world.RevealsOwner(mw.localSlot, e.Owner),
 			// The mana pair beside it, read off the same copy-handing entity read as
 			// everything else here and carried whole — no period, no remainder: the

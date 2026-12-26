@@ -74,6 +74,7 @@ var nstPinned = []struct {
 		{"equipmentDisplacement", "sim.EquipmentDisplacementRule"},
 		{"turnSteps", "map[sim.EntityID]struct {}"},
 		{"turnStepScope", "bool"},
+		{"attackIssued", "bool"},
 		{"blowMarksRead", "map[sim.EntityID]struct {}"},
 		{"hasSessionClock", "bool"},
 		{"fullTick", "uint32"},

@@ -15,7 +15,9 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 	// runs marks the commands a listed-unit order has already taken.
 	var runs *orderRuns
 	places := w.repeatedPlaces(cmds)
+	defer func() { w.attackIssued = false }()
 	for k, c := range cmds {
+		w.attackIssued = c.Kind == KindAttack && !w.game.orders.attackCutsLoadedTurn
 		if runs == nil {
 			runs = newOrderRuns(len(cmds))
 		}

@@ -71,6 +71,31 @@ func TestAnItemReleasedOverAUnitKeepsTheSelection(t *testing.T) {
 	}
 }
 
+// A thing let go over a hired man is aimed at no cell, so it lands at its
+// holder's, and nobody is selected (MENU-772).
+func TestAnItemReleasedOverAHiredManIsAimedAtNoCell(t *testing.T) {
+	v, _ := openDollAt(t)
+	for i := range v.entities {
+		v.entities[i].DropsAtHolder = v.entities[i].ID == 6
+	}
+	other, ok := v.entityByID(6)
+	if !ok {
+		t.Fatal("setup: no second unit")
+	}
+	r, ok := v.entityPickRect(other)
+	if !ok {
+		t.Fatal("setup: the second unit has no place on the screen")
+	}
+	armPackDrag(t, v, 1)
+	dollRelease(v, int(r.X+r.W/2), int(r.Y+r.H/2))
+	if _, _, x, y, ok := v.TakeInventoryDrop(); !ok || x != dropOffMapCell || y != dropOffMapCell {
+		t.Errorf("the drop aims at %d,%d (%v), want no cell", x, y, ok)
+	}
+	if want := (selection{5}); !slices.Equal(v.sel, want) {
+		t.Errorf("the release left %v selected, want %v", v.sel, want)
+	}
+}
+
 func TestHireRecallAndReleaseReturnTheItemToTheHero(t *testing.T) {
 	for _, worn := range []bool{false, true} {
 		for _, where := range []string{"figure", "pack", "ground"} {

@@ -421,6 +421,9 @@ func (w *World) clearRestoredFelledActions(i int) {
 
 func (w *World) noteActorMotionOrder(id EntityID) {
 	if m := w.motionFor(id); m != nil && m.Current {
+		if w.attackIssued && w.holdAttackOverTurn(m) {
+			return
+		}
 		w.stepSupersededTurn(m)
 		m.Issue = "native order supersedes original route continuation"
 		if !m.Active {
@@ -588,6 +591,9 @@ func (w *World) advanceSavedMotion(i int, scratch *routeScratch) bool {
 			w.refreshMotionBlocks(i, touched)
 			scratch.occupy(w)
 			moverBodies[w.game.movers].listClaim(w, scratch, i, m)
+			if m.Issue == attackAfterTurnAndStep {
+				w.stepUnderHeldAttack(scratch, i, unpackCell(m.DynamicRoute[0]))
+			}
 		}
 		return advanced
 	}

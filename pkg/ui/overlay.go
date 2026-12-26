@@ -583,6 +583,9 @@ type MapEntity struct {
 	// entry never reads it, and its zero value gives a hand-built fallen entry
 	// no mark.
 	Restorable bool
+	// DropsAtHolder: an item let go over this unit is aimed at no cell, so it
+	// lands where its holder stands.
+	DropsAtHolder bool
 	// DamageJolt is a presentation-only offset for the unit sprite on this
 	// frame. It never moves the cell footprint, selection rim, bars, marks or
 	// depth anchor, so a struck fallen body twitches without its click target

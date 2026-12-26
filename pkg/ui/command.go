@@ -854,6 +854,12 @@ const dropOffMapCell int32 = 1 << 20
 // carries into a sim.Command: groundCellAt's own cell when the point falls
 // on a drawn tile, dropOffMapCell on both axes otherwise.
 func (v *Viewer) dropCellAt(x, y int) (int32, int32) {
+	if ref, ok := v.hoverAt(x, y); ok && ref.Kind == InspectionUnit {
+		// An off-map aim lands at the holder's own cell (MENU-772).
+		if e, found := v.entityByID(ref.ID); found && e.DropsAtHolder {
+			return dropOffMapCell, dropOffMapCell
+		}
+	}
 	col, row, inside := v.groundCellAt(float64(x), float64(y))
 	if !inside {
 		return dropOffMapCell, dropOffMapCell

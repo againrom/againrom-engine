@@ -126,6 +126,9 @@ type gameFiles struct {
 	// cardHints: the upper rows of the hero sheet give their hints by the
 	// original's columns (R2-ENGINE-6056).
 	cardHints bool
+	// hiredDropAtHolder: a thing let go over a hired man lands at its holder's
+	// cell (MENU-772).
+	hiredDropAtHolder bool
 	// numberedPlayers: a session gives each player a number apart from his
 	// slot, and his colour follows it (R2-ENGINE-5673); the first game's
 	// follows the slot (PAL-SHADE-013).
@@ -274,6 +277,7 @@ var firstGameFiles = gameFiles{
 	copiedPortraits:      nil,
 	optionHints:          true,
 	cardHints:            false,
+	hiredDropAtHolder:    true,
 	shadowsByMap:         false,
 	missionScreen:        ui.MissionScreen{NoticeOnScreen: true},
 	boundedSaveView:      true,
@@ -455,6 +459,7 @@ var secondGameFiles = gameFiles{
 	messageRestart:       true,
 	refusedText:          func(l locale.Locale) string { return l.SecondRefusedText },
 	cardHints:            true,
+	hiredDropAtHolder:    false,
 	numberedPlayers:      true,
 	savedLine:            false,
 	// The starting rows' server ids give key 21 (R2-ENGINE-072).
