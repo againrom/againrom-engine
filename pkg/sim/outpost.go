@@ -162,8 +162,6 @@ const (
 	// outpostRunsAction is the entry flag that sets the action; a matching
 	// entry without it sets none (R2-ENGINE-1670).
 	outpostRunsAction = 1
-	// outpostLoadedReload is the reload a loaded Outpost holds (R2-SESSION-503).
-	outpostLoadedReload = 120
 )
 
 // reload is the countdown of a group whose reload percent is percent, in
@@ -300,16 +298,53 @@ func (o Outpost) clone() Outpost {
 	return o
 }
 
-// AdoptLoadedOutposts gives every Outpost the state a load builds: no member
-// or template, group 0, reload 120 and a stopped countdown (R2-SESSION-503).
-// Owner and cell stay; the countdown a load leaves is Unknown.
-func (w *World) AdoptLoadedOutposts() {
-	if len(w.outposts) == 0 {
+// AdoptLoadedOutposts joins the map's templates to the loaded population.
+// The ordinary records have no countdown (R2-SESSION-503). Start at the map
+// delay unless the saved policy supplies the remaining passes.
+func (w *World) AdoptLoadedOutposts(start *World) {
+	if start == nil || !w.game.outposts {
 		return
 	}
-	loaded := make([]Outpost, len(w.outposts))
-	for i, o := range w.outposts {
-		loaded[i] = Outpost{Owner: o.Owner, X: o.X, Y: o.Y, Reload: outpostLoadedReload}
+	ids := make(map[uint16][]EntityID)
+	for _, e := range w.entities {
+		ids[e.MapUnitID] = append(ids[e.MapUnitID], e.ID)
+	}
+	for _, d := range w.originalDead {
+		if indexOfEntity(w.entities, d.ID) < 0 {
+			ids[d.Source.MapUnitID] = append(ids[d.Source.MapUnitID], d.ID)
+		}
+	}
+	for _, d := range w.currentTerminalActors {
+		if d.MapUnitID != 0 && len(ids[d.MapUnitID]) == 0 {
+			ids[d.MapUnitID] = []EntityID{d.ID}
+		}
+	}
+	loaded := start.Outposts()
+	for _, o := range loaded {
+		for i := range o.Members {
+			m := &o.Members[i]
+			key := m.Body.MapUnitID
+			list := ids[key]
+			at := 0
+			if key == 0 || len(list) > 1 {
+				at = slices.IndexFunc(list, func(id EntityID) bool {
+					j := indexOfEntity(w.entities, id)
+					return j >= 0 && w.entities[j].Owner == o.Owner && w.entities[j].Group == o.Group
+				})
+			}
+			if at >= 0 && at < len(list) {
+				m.ID = list[at]
+				ids[key] = slices.Delete(list, at, at+1)
+			} else {
+				id, ok := w.NextEntityID()
+				if !ok {
+					return
+				}
+				m.ID = id
+				w.ReserveEntityIDs([]EntityID{id})
+			}
+			m.Body.ID = m.ID
+		}
 	}
 	w.outposts = loaded
 }

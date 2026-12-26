@@ -149,13 +149,14 @@ func Open(b []byte) (*File, error) {
 	if err != nil {
 		return nil, err
 	}
+	tail := playerLabel(b[blobEnd:], profile)
 	f := &File{
 		Version:     version,
 		Profile:     profile,
 		Body:        body,
-		LabelRegion: append([]byte(nil), b[blobEnd:blobEnd+labelLen]...),
+		LabelRegion: append([]byte(nil), tail[:labelLen]...),
 	}
-	f.splitTail(b[blobEnd+labelLen:])
+	f.splitTail(tail[labelLen:])
 	f.Label = labelOf(f.LabelRegion)
 	if err := f.index(); err != nil {
 		return nil, err
@@ -226,7 +227,23 @@ func LabelAt(b []byte) []byte {
 	if end < headerLen || end+labelLen > int64(len(b)) {
 		return nil
 	}
-	return labelOf(b[end : end+labelLen])
+	profile, _ := ProfileOf(b)
+	return labelOf(playerLabel(b[end:], profile)[:labelLen])
+}
+
+// R2-SESSION-1223. Only skip the server label when the player's label
+// is followed by a framed store.
+func playerLabel(tail []byte, profile *Profile) []byte {
+	if profile == nil || !profile.localHeader || len(tail) < 2*labelLen {
+		return tail
+	}
+	if _, err := reg.Size(tail[labelLen:]); err == nil {
+		return tail
+	}
+	if _, err := reg.Size(tail[2*labelLen:]); err == nil {
+		return tail[labelLen:]
+	}
+	return tail
 }
 
 // index builds every offset the rest of the package edits through.

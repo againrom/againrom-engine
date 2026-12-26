@@ -249,22 +249,34 @@ func TestOutpostActionThirtyOneSetsMatchingCountdowns(t *testing.T) {
 	}
 }
 
-func TestOutpostLoadedStateHoldsNoMember(t *testing.T) {
+func TestOutpostLoadKeepsTheRemainingPassesAndTemplates(t *testing.T) {
 	w := outpostWorld(t)
-	w.DeclareOutposts(OutpostMap{Runs: true, Entries: []OutpostEntry{{Group: 7, Percent: 0}}})
-	w.AdoptLoadedOutposts()
-	for _, o := range w.Outposts() {
-		if o.Group != 0 || o.Reload != 120 || o.Countdown != 0 || o.Counting || o.Radius != 0 || len(o.Members) != 0 || o.Owner == 0 {
-			t.Fatalf("loaded Outpost = %+v", o)
-		}
-	}
+	in := OutpostMap{Runs: true, Entries: []OutpostEntry{{Group: 7, Percent: 4}}}
+	w.DeclareOutposts(in)
 	if !w.remove([]EntityID{2, 3}) {
 		t.Fatal("remove")
 	}
-	before := w.Outposts()
-	worldPasses(w, 3)
-	if indexOfEntity(w.entities, 2) >= 0 || !reflect.DeepEqual(before, w.Outposts()) {
-		t.Fatal("a loaded Outpost acted")
+	worldPasses(w, 2)
+	cold := outpostWorld(t)
+	cold.DeclareOutposts(in)
+	if !cold.remove([]EntityID{2, 3}) {
+		t.Fatal("remove")
+	}
+	p := w.CurrentPolicy().ROM2
+	p.Outposts[0], p.Outposts[2] = p.Outposts[2], p.Outposts[0]
+	if err := cold.restoreCurrentROM2Policy(p); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(cold.Outposts(), w.Outposts()) {
+		t.Fatal("the count, owner or templates changed on LOAD")
+	}
+	worldPasses(cold, 2)
+	if a, b := outpostOf(t, cold, 2, 7), outpostOf(t, cold, 3, 7); !a.Counting || a.Countdown != 0 || b.Counting || b.Countdown != 4 {
+		t.Fatalf("the two owners of group 7 have counts %+v and %+v", a, b)
+	}
+	worldPasses(cold, 1)
+	if !cold.EntityAlive(2) || !cold.EntityAlive(3) || outpostOf(t, cold, 2, 7).Countdown != 4 {
+		t.Fatal("the group did not return after the remaining passes")
 	}
 }
 

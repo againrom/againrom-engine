@@ -643,6 +643,29 @@ func (l originalLoad) bindScriptRecords() error {
 	return ms.World.RestoreScriptProgram(program)
 }
 
+// restoreOutposts uses the placements before LOAD moved or dropped actors.
+// If the map no longer builds under the installed mods, keep the templates
+// the loaded population supplied. Neither build runs the start actions.
+func (l originalLoad) restoreOutposts() error {
+	ms, table := l.ms, l.in.table
+	if !mapload.Outposts(ms.Map, table).Runs || len(ms.authoredUnits) == 0 {
+		return nil
+	}
+	m := *ms.Map
+	m.Units = ms.authoredUnits
+	mapload.WithdrawBorderPlacements(&m, table)
+	withdrawSavedPartyPlacements(&m, ms.Party)
+	source := ms.World
+	if !slices.Equal(m.Units, ms.Map.Units) {
+		start, err := startMissionFromWith(&m, ms.Address, ms.Number, table, l.src.campaign.difficulty, ms.Party, nil)
+		if err == nil {
+			source = start.World
+		}
+	}
+	ms.World.AdoptLoadedOutposts(source)
+	return nil
+}
+
 // originalLoadStep is one step of an original LOAD once the fog plane is
 // applied. apply binds the step's arguments from the load; a step without
 // apply runs every carrier row that decodes carrier.
@@ -718,6 +741,7 @@ func originalLoadSteps() []originalLoadStep {
 			return importOriginalWorldEffects(l.ms, l.in.table, l.in.archives.Containers, l.src.heldDocument, l.r)
 		}},
 		{apply: func(l originalLoad) error { return importRecordedWalks(l.ms, l.src.heldDocument) }},
+		{apply: originalLoad.restoreOutposts},
 		{apply: func(l originalLoad) error { return restoreOriginalActions(l.ms, l.in.table) }},
 		{apply: func(l originalLoad) error {
 			restoreLoadedRuntimeIDs(l.ms, l.src.missionDocument, l.src.documentOrigins)

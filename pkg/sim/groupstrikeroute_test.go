@@ -29,7 +29,7 @@ type routePass struct {
 	stamped      bool
 	at           cell
 	// window: the member holds the hero as its target, runs no attack and
-	// walks to the blow's cell, or holds its cell with no blow.
+	// walks to the blow's cell or toward the corner.
 	window bool
 	// attacks: the member holds the hero and its attack runs.
 	attacks bool
@@ -50,10 +50,7 @@ func routePasses(w *World, n int, away cell, held bool) []routePass {
 		p := routePass{clock: w.groupClock(), stamp: o.Strike.Stamp, stamped: o.Strike.Stamped, at: cellOf(&m)}
 		hero := target && v == leashHero
 		walks := walksTo(w, away)
-		if !held {
-			walks = !m.HasTarget
-		}
-		p.window = hero && m.PursuitIdle && walks
+		p.window = hero && m.PursuitIdle && (walks || !held && o.Raw[8] == 1)
 		p.attacks = hero && !m.PursuitIdle && o.Raw[8] == 5
 		out = append(out, p)
 	}
@@ -64,10 +61,22 @@ func routePasses(w *World, n int, away cell, held bool) []routePass {
 // away for the stamp's window and then attacks again: the approach's route
 // search fails and stamps cmd +0x16 with server word +0; for 10 group ticks
 // (30 while hurt) the member keeps its target and walks to the blow's cell
-// +0x9c, or holds its cell with no blow; then it attacks, the search fails
-// and stamps again (R2-ENGINE-873, R2-ENGINE-874, R2-ENGINE-844 cases 1
-// and 2, DIV-4544).
+// +0x9c. Before a blow the walk can take it out of sight, back to its post
+// and into sight again (R2-ENGINE-3006).
 func TestSecondGuardThatCannotReachItsTargetStepsAwayAndAttacksAgain(t *testing.T) {
+	t.Run("each member takes its own direction", func(t *testing.T) {
+		w := missionStartWorld(t, []cell{{15, 15}, {30, 25}})
+		for _, id := range []EntityID{2, 3} {
+			o := w.savedOrder(id)
+			o.Raw[8] = 5
+			o.Strike = SavedStrike{Stamped: true, Stamp: w.groupClock()}
+			w.holdStrikeWindow(indexOfEntity(w.entities, id), o, false)
+		}
+		near, far := leashAt(w, 2), leashAt(w, 3)
+		if !near.HasTarget || near.TargetX <= near.X || near.TargetY <= near.Y || !far.HasTarget || far.TargetX != 0 || far.TargetY != 0 {
+			t.Fatalf("near member chose (%d,%d), far member (%d,%d)", near.TargetX, near.TargetY, far.TargetX, far.TargetY)
+		}
+	})
 	for _, c := range []struct {
 		name       string
 		blow, hurt bool
@@ -79,7 +88,15 @@ func TestSecondGuardThatCannotReachItsTargetStepsAwayAndAttacksAgain(t *testing.
 		{"no blow, whole", false, false, 10},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			w := missionStartWorld(t, []cell{{20, 20}}, Terrain{Block: routeWallGrid()})
+			grid := routeWallGrid()
+			if !c.blow {
+				for i := range grid {
+					if (int32(i)%engBounds.Width < seatEdge || int32(i)/engBounds.Width < seatEdge) && int32(i) != 5*engBounds.Width+5 {
+						grid[i] = blockGround
+					}
+				}
+			}
+			w := missionStartWorld(t, []cell{{20, 20}}, Terrain{Block: grid})
 			leashAt(w, leashHero).HP, leashAt(w, leashHero).MaxHP = 4000, 4000
 			leashRun(w, 1)
 			m := leashAt(w, 2)
@@ -98,7 +115,11 @@ func TestSecondGuardThatCannotReachItsTargetStepsAwayAndAttacksAgain(t *testing.
 				m.HP = m.MaxHP / 4
 			}
 			leashMove(t, w, leashHero, routeWallCell.x, routeWallCell.y)
-			passes := routePasses(w, int(3*c.window), away, c.blow)
+			n := int(3 * c.window)
+			if !c.blow {
+				n += 40
+			}
+			passes := routePasses(w, n, away, c.blow)
 			open := -1
 			for k, p := range passes {
 				if p.window {
@@ -121,6 +142,20 @@ func TestSecondGuardThatCannotReachItsTargetStepsAwayAndAttacksAgain(t *testing.
 			if k == len(passes) || passes[k-1].clock != s+c.window-1 || passes[k].clock != s+c.window {
 				t.Fatalf("window from stamp %d: want %d group ticks; passes %v", s, c.window, passes[open:min(k+2, len(passes))])
 			}
+			if !c.blow {
+				far := passes[k-1].at
+				if far.x >= 20 || far.y >= 20 || far.x < 8 || far.y < 8 {
+					t.Fatalf("guard at %v did not walk toward the playable corner", far)
+				}
+				returned := false
+				for _, p := range passes[k:] {
+					returned = returned || p.at.chebyshevTo(cell{20, 20}) < far.chebyshevTo(cell{20, 20})
+					if returned && p.stamp != s && p.window {
+						return
+					}
+				}
+				t.Fatal("the guard never came back and tried the unreachable enemy again")
+			}
 			if !passes[k].attacks && passes[k].stamp != passes[k].clock {
 				t.Fatalf("the member did not attack after the window: %v", passes[k-1:min(k+2, len(passes))])
 			}
@@ -132,13 +167,8 @@ func TestSecondGuardThatCannotReachItsTargetStepsAwayAndAttacksAgain(t *testing.
 			if again+2 >= len(passes) || passes[again].stamp < s+c.window || !passes[again+1].window && !passes[again+2].window {
 				t.Fatalf("the attack after the window did not fail and stamp again: %v", passes[k:min(again+3, len(passes))])
 			}
-			for j := open + 2; !c.blow && j < k; j++ {
-				if passes[j].at != passes[open+1].at {
-					t.Fatalf("pass %d: the member with no blow left its cell inside the window: %v", j, passes[open:k])
-				}
-			}
 			m = leashAt(w, 2)
-			if c.blow && (m.X <= 20 || cellOf(m).chebyshevTo(routeWallCell) <= 2) {
+			if m.X <= 20 || cellOf(m).chebyshevTo(routeWallCell) <= 2 {
 				t.Fatalf("the member at (%d,%d) did not walk toward +0x9c %v", m.X, m.Y, away)
 			}
 		})

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"againrom/pkg/data"
@@ -343,6 +344,49 @@ func TestInstalledShapeFileEntersWithItsItemsAndSkill(t *testing.T) {
 		}
 		if rows, _ := seams.List(); len(rows) != 1 || rows[0].Label != "Stored|Иван" {
 			t.Fatalf("selector %d: rows %+v, want the name read back", tc.selector, rows)
+		}
+	}
+}
+
+func TestNetworkCharacterWithThousandsOfItemsAndFileLimits(t *testing.T) {
+	c := sessionEndCases()[1]
+	bag := make([]a2c.Item, 3000)
+	for i := range bag {
+		bag[i] = a2c.Item{Word: eqSwordCode, Count: 1}
+	}
+	doc := installFile(t, c, make([]a2c.Item, a2c.WornRecords), bag)
+	p := TurnPacket{Start: &SessionStart{Character: doc}}
+	frame, err := encodeNetFrame(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := readNetFrame(bytes.NewReader(frame))
+	if err != nil || got.Start == nil || !bytes.Equal(got.Start.Character, doc) {
+		t.Fatalf("the character changed in transit: %v", err)
+	}
+	f := c.front(t)
+	hero, err := f.decodeCharacter(f.files().characters, got.Start.Character)
+	if err != nil || hero.filed == nil || len(hero.filed.carried) != len(bag) {
+		t.Fatalf("the %d-byte file lost items: %v", len(doc), err)
+	}
+	if err := f.refuseCharacter(hero); err != nil {
+		t.Fatal(err)
+	}
+	// The transport checks the envelope size before decoding its records.
+	p.Start.Character = joinCharacter(doc, make([]byte, netExtendedLimit-extendedCharacterHead-len(doc)))
+	if _, err := encodeNetFrame(p); err != nil {
+		t.Fatal(err)
+	}
+	for _, over := range []struct {
+		file    []byte
+		message string
+	}{
+		{make([]byte, netCharacterLimit+1), "65536 bytes, more than 65535"},
+		{append(p.Start.Character, 0), "524289 bytes, more than 524288"},
+	} {
+		p.Start.Character = over.file
+		if _, err := encodeNetFrame(p); err == nil || !strings.Contains(err.Error(), over.message) {
+			t.Fatalf("wanted the entry refusal %q, got %v", over.message, err)
 		}
 	}
 }

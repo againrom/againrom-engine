@@ -28,6 +28,12 @@ type CurrentROM2CellExtra struct {
 	EmbeddedKey        uint16             `json:",omitempty"`
 }
 
+type currentOutpostCount struct {
+	Owner, Group uint32
+	Countdown    int32
+	Counting     bool
+}
+
 type CurrentROM2Policy struct {
 	innRecords
 	Scenario  [1024]int32
@@ -41,6 +47,7 @@ type CurrentROM2Policy struct {
 	CellOrder   []uint16               `json:",omitempty"`
 	Commands    []SavedCommand         `json:",omitempty"`
 	Players     []SavedPlayerTable     `json:",omitempty"`
+	Outposts    []currentOutpostCount  `json:",omitempty"`
 }
 
 // wideStanceLen is how many cells of the second game's relation lie outside
@@ -59,6 +66,7 @@ func (p *CurrentROM2Policy) UnmarshalJSON(raw []byte) error {
 		CellOrder   json.RawMessage
 		Commands    json.RawMessage
 		Players     json.RawMessage
+		Outposts    json.RawMessage
 	}
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.DisallowUnknownFields()
@@ -96,8 +104,13 @@ func (p *CurrentROM2Policy) UnmarshalJSON(raw []byte) error {
 	if err != nil {
 		return err
 	}
+	outposts, err := currentROM2Rows[currentOutpostCount](fields.Outposts, maxROM2Groups)
+	if err != nil {
+		return err
+	}
 	next := CurrentROM2Policy{
-		Groups: groups, Registers: registers, WideStances: fields.WideStances,
+		Outposts: outposts,
+		Groups:   groups, Registers: registers, WideStances: fields.WideStances,
 		Session: fields.Session, CellExtras: cellExtras, CellOrder: cellOrder, Commands: commands, Players: players,
 	}
 	if next.innRecords, err = fields.decode(); err != nil {
@@ -117,6 +130,9 @@ func (p *CurrentROM2Policy) validate() error {
 	}
 	if err := groupActivityFault(p.Groups); err != nil {
 		return err
+	}
+	if len(p.Outposts) > maxROM2Groups {
+		return fmt.Errorf("sim: current ROM2 outposts exceed group limit")
 	}
 	if want := scriptprofile.SecondRegisters - scriptRegisters; len(p.Registers) != 0 && len(p.Registers) != want {
 		return fmt.Errorf("sim: current ROM2 registers must hold %d values, got %d", want, len(p.Registers))
@@ -181,6 +197,9 @@ func (w *World) currentROM2Policy() *CurrentROM2Policy {
 		p.CellOrder = slices.Clone(w.cellChain)
 	}
 	p.Commands, p.Players = w.SavedCommands(), w.SavedPlayerTables()
+	for _, o := range w.outposts {
+		p.Outposts = append(p.Outposts, currentOutpostCount{o.Owner, o.Group, o.Countdown, o.Counting})
+	}
 	return p
 }
 
@@ -242,6 +261,22 @@ func (w *World) restoreCurrentROM2Policy(p *CurrentROM2Policy) error {
 	w.cellChain = slices.Clone(p.CellOrder)
 	w.savedCommands = cloneSavedCommands(p.Commands)
 	w.savedPlayerTables = cloneSavedPlayerTables(p.Players)
+	// The map supplies the templates and the delay for files without counts.
+	if len(p.Outposts) != 0 {
+		counts := make(map[[2]uint32][]currentOutpostCount)
+		for _, c := range p.Outposts {
+			key := [2]uint32{c.Owner, c.Group}
+			counts[key] = append(counts[key], c)
+		}
+		w.outposts = slices.Clone(w.outposts)
+		for i, o := range w.outposts {
+			key := [2]uint32{o.Owner, o.Group}
+			if rows := counts[key]; len(rows) != 0 {
+				w.outposts[i].Countdown, w.outposts[i].Counting = rows[0].Countdown, rows[0].Counting
+				counts[key] = rows[1:]
+			}
+		}
+	}
 	return nil
 }
 

@@ -175,8 +175,7 @@ func (w *World) ImportLoadedStrikes(rows []LoadedStrike) error {
 // no human's unit keeps its unit target with its pursuit idle and its
 // search forgotten, so the target case attacks it again after the window
 // and its approach searches afresh (R2-ENGINE-874); any other target is
-// released. A member holding a blow walks to +0x9c; one holding none
-// holds its cell (DIV-4544).
+// released. Before a blow the requested cell is zero (R2-ENGINE-3006).
 func (w *World) holdStrikeWindow(i int, o *SavedActorOrder, human bool) {
 	e := &w.entities[i]
 	if !human && e.HasAttackTarget {
@@ -189,13 +188,24 @@ func (w *World) holdStrikeWindow(i int, o *SavedActorOrder, human bool) {
 	if e.HasAttackTarget && !e.PursuitIdle {
 		return
 	}
-	if !o.Strike.Held {
+	if !o.Strike.Held && !o.Strike.Stamped {
 		if e.HasTarget {
 			w.clearOrder(i)
 		}
 		return
 	}
-	w.walkToCell(i, int32(o.Strike.Away&0xff), int32(o.Strike.Away>>8), true)
+	away := unpackCell(o.Strike.Away)
+	if !o.Strike.Held && away == (cell{}) {
+		if o.Raw[8] == 1 && (e.HasTarget || o.walkCell() == cellOf(e)) {
+			return
+		}
+		// Approximate the wrapped goal near the corner when the search
+		// cannot reach the first playable ring (R2-ENGINE-7631, DIV-4544).
+		if footprintSide(e.TokenSize) == 1 && settleRings(settleOrdered, cellOf(e), away) <= int64(seatEdge) {
+			away.x, away.y = w.bounds.clamp(255, 254, playableCells)
+		}
+	}
+	w.walkToCell(i, away.x, away.y, true)
 	if w.entities[i].HasTarget {
 		w.syncSavedDestination(i)
 	}

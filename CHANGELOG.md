@@ -232,6 +232,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Saving large battles uses less memory when many units, bodies and sacks are on the map.
 - [BASE] Saving and loading a battle with many flying shots or clouds takes less work.
 - [BASE] Looping sounds keep their place when the sound device reconnects. The sound clock also keeps working after a long sleep or more than 29 hours of playback.
+- [ROM2] A guard who cannot reach an enemy can walk away, return to his post and try again even before anyone hits him.
+- [ROM2] Outposts resume their countdown when you load a game. Older saves use the delay set by the map.
+- [ROM2] Saves with both a server label and a player label now open under the player's label.
 
 ### For map makers and modders
 
