@@ -46,7 +46,7 @@ func layOwn(t data.ScaleTable, own []ownMaterial) (data.ScaleTable, bool) {
 func ownMaterialItems(own []ownMaterial) []mapload.ModItem {
 	var out []mapload.ModItem
 	for _, m := range own {
-		x := mapload.ModItem{Mod: m.row.Mod, Key: m.row.Added, Own: uint16(m.number)}
+		x := mapload.ModItem{Mod: m.row.Mod, Key: m.row.Added, Own: uint16(m.number), MaterialPlace: m.place()}
 		if len(m.row.Words) > 0 {
 			x.Word = m.row.Words[0]
 		}

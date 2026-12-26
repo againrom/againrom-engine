@@ -135,6 +135,10 @@ func (c ItemCode) B() int { return int((c >> 8) & 0xf) }
 func (c ItemCode) C() int { return int((c >> 5) & 0x7) }
 func (c ItemCode) D() int { return int(c & 0x1f) }
 
+func (c ItemCode) WithMaterial(place int) ItemCode {
+	return ComposeItemCode(place, c.B(), c.C(), c.D())
+}
+
 // ComposeItemCode packs a material, a class, a shape and a row into the
 // sixteen-bit word an item carries: material in bits 15..12, class in 11..8,
 // shape in 7..5 and row in 4..0 — A, B, C and D above, written rather than read.

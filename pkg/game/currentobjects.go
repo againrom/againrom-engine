@@ -38,9 +38,10 @@ type currentOwnedObject struct {
 	WeightKnown, EquipmentKnown   bool
 	WeightAnchor, EquipmentAnchor *[32]byte             `json:",omitempty"`
 	CountLift                     *currentItemCountLift `json:",omitempty"`
-	// Wide marks an item whose row holds a number its record cannot; LOAD
-	// reads the number from the row (mapload.LiftItemNumbers).
-	Wide               bool `json:",omitempty"`
+	// Older saves have only Wide and need the active table to lift the fields.
+	Wide               bool                   `json:",omitempty"`
+	WideWeight         int32                  `json:",omitempty"`
+	WideEquipment      [sim.ItemNumbers]int32 `json:",omitzero"`
 	Definition         sim.SourceWeaponDefinition
 	DefinitionRow      *uint8 `json:",omitempty"`
 	EffectsUnsupported bool
@@ -71,6 +72,12 @@ func currentItemPolicy(v sim.ItemStack, object uint16) currentOwnedObject {
 	if v.SourceEquipment.Class == sim.SourceWeapon {
 		def := v.SourceEquipment.DefinitionRow
 		row.DefinitionRow = &def
+	}
+	if object != 0 && v.WeightPresent && outsideWord(int64(v.Weight)) {
+		row.WideWeight = v.Weight
+	}
+	if object != 0 && v.SourceEquipment.Exceeds() {
+		row.WideEquipment = v.SourceEquipment.Wide
 	}
 	if object != 0 && v.Count > 65535 {
 		row.CountLift = &currentItemCountLift{Wire: 65535, Lift: v.Count - 65535}
@@ -114,6 +121,20 @@ func readCurrentItem(doc *sav.DocumentData, row currentOwnedObject, table *maplo
 				v.Value.SourceEquipment = mapload.BindSourceItemDefinition(v.Value.Instance(), table).SourceEquipment
 			}
 		}
+	}
+	if row.WideWeight != 0 || row.WideEquipment != ([sim.ItemNumbers]int32{}) {
+		live := v.Value.Instance()
+		if row.WeightKnown && outsideWord(int64(row.WideWeight)) {
+			live.Weight = row.WideWeight
+		}
+		if row.EquipmentKnown && live.SourceEquipment.Class != 0 {
+			for i, number := range row.WideEquipment {
+				if number != 0 {
+					live.SourceEquipment.SetNumber(sim.ItemNumber(i), number)
+				}
+			}
+		}
+		v.Value = savedUnit(v.Value, live)
 	}
 	whole := mapload.LiftItemNumbers(v.Value.Instance(), table)
 	v.Value.SourceEquipment, v.Value.Weight = whole.SourceEquipment, whole.Weight

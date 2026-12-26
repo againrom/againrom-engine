@@ -235,6 +235,9 @@ func wholeOwnItem(item sim.ItemInstance, t *Table) sim.ItemInstance {
 // heldMaterial is c, without an own material no mod of t adds.
 func (t *Table) heldMaterial(c data.ItemCode) data.ItemCode {
 	if c.Own() != 0 && (t == nil || t.Materials == nil || c.A() >= t.Materials.Len() || t.Materials.EntryName(c.A()) == "") {
+		if m, ok := MaterialItem(t, c.Own()); ok && m.MaterialPlace != 0 {
+			return c.WithMaterial(m.MaterialPlace)
+		}
 		return data.ItemCode(c.Word())
 	}
 	return c

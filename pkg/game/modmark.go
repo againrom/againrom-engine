@@ -79,27 +79,25 @@ func modMarkLayers(party []mapload.PartyMember, t *mapload.Table) []modMarkLayer
 // modItemByKey is the active mod item a stamped item or layer names: the item
 // its mod declares under its key now. A weapon declares one item per material
 // and shape, so the saved code's material and shape choose among them.
-func modItemByKey(items []mapload.ModItem, modID, key string, saved uint16, own bool) (mapload.ModItem, bool) {
+func modItemByKey(items []mapload.ModItem, modID, key string, saved uint16) (mapload.ModItem, bool) {
 	base := data.ItemCode(saved)
-	var found []mapload.ModItem
+	var row mapload.ModItem
 	for _, m := range items {
-		if m.Mod == modID && m.Key == key && m.Own == 0 && (!own || !m.Treasure) {
-			if d := m.ItemCode(); d.A() == base.A() && d.C() == base.C() {
-				return m, true
-			}
-			found = append(found, m)
+		if m.Mod != modID || m.Key != key || m.Own != 0 || m.ItemCode().B() != base.B() {
+			continue
+		}
+		if d := m.ItemCode(); !base.Family().Equipment() || d.A() == base.A() && d.C() == base.C() {
+			return m, true
+		}
+		if row.Code == 0 {
+			row = m
 		}
 	}
-	if own && len(found) > 0 {
-		// The row makes no item of the base pair: any other names its row.
-		m := found[0]
-		m.Code = data.ComposeItemCode(base.A(), m.ItemCode().B(), base.C(), int(m.Row)).Word()
-		return m, true
+	if row.Row != 0 {
+		// A pair no longer offered still belongs to the saved equipment.
+		row.Code = data.ComposeItemCode(base.A(), base.B(), base.C(), int(row.Row)).Word()
 	}
-	if len(found) == 1 {
-		return found[0], true
-	}
-	return mapload.ModItem{}, false
+	return row, row.Code != 0
 }
 
 // applyModLayers puts the layers of a mark on the restored party. Each layer
@@ -115,7 +113,7 @@ func applyModLayers(party []mapload.PartyMember, layers []modMarkLayer, items []
 	for _, l := range layers {
 		i := slices.IndexFunc(party, func(p mapload.PartyMember) bool { return p.ID == l.Member })
 		if changed {
-			m, _ := modItemByKey(items, l.Mod, l.Key, l.Code, false)
+			m, _ := modItemByKey(items, l.Mod, l.Key, l.Code)
 			l.Code = m.Code
 		}
 		if _, isLayer := mapload.LayerItemIn(items, l.Code); !isLayer {
@@ -153,22 +151,25 @@ type modMarkItem struct {
 // material no active mod adds leaves the item of its base.
 func (m modMarkItem) now(items []mapload.ModItem) (mapload.ModItem, bool) {
 	if m.Own == 0 {
-		return modItemByKey(items, m.Mod, m.Key, m.Code, false)
+		return modItemByKey(items, m.Mod, m.Key, m.Code)
 	}
 	c := data.ItemCode(m.Code)
-	row := mapload.ModItem{Code: m.Code, Row: uint8(c.D()), StandInCode: m.Code, StandInRow: uint8(c.D())}
+	material := ownMaterialNow(items, m.MaterialMod, m.Material)
+	if material.MaterialPlace != 0 {
+		c = c.WithMaterial(material.MaterialPlace)
+	}
+	row := mapload.ModItem{Code: c.Word(), Row: uint8(c.D()), StandInCode: c.Word(), StandInRow: uint8(c.D())}
 	if m.Key != "" {
 		var ok bool
-		row, ok = modItemByKey(items, m.Mod, m.Key, m.Code, true)
+		row, ok = modItemByKey(items, m.Mod, m.Key, c.Word())
 		if !ok {
-			return row, ok
+			return row, false
 		}
 	}
-	own := ownNumberNow(items, m.MaterialMod, m.Material)
-	if own == 0 {
+	if material.Own == 0 {
 		return row, true
 	}
-	return mapload.ModItemOf(items, data.WideCode(row.Code, own))
+	return mapload.ModItemOf(items, data.WideCode(row.Code, material.Own))
 }
 
 // keyed reports that every stamped item and layer names its key.
@@ -185,7 +186,7 @@ func (m modMark) resolves(items []mapload.ModItem) bool {
 		}
 	}
 	for _, l := range m.Layers {
-		item, _ := modItemByKey(items, l.Mod, l.Key, l.Code, false)
+		item, _ := modItemByKey(items, l.Mod, l.Key, l.Code)
 		if _, ok := mapload.LayerItemIn(items, item.Code); !ok {
 			return false
 		}
@@ -440,9 +441,13 @@ var modMismatchKinds = map[mod.DifferenceKind]ui.ModMismatchKind{
 
 // ModMismatch is the refusal as the Load page's window lists it.
 func (e *modMarkError) ModMismatch() ui.ModMismatch {
-	out := ui.ModMismatch{Reason: e.reason}
-	for _, d := range e.diffs {
-		out.Rows = append(out.Rows, ui.ModMismatchRow{Kind: modMismatchKinds[d.Kind], Mod: d.Mod, Setting: d.Setting, Saved: d.Saved, Current: d.Current})
+	return ui.ModMismatch{Reason: e.reason, Rows: modDifferenceRows(e.diffs)}
+}
+
+func modDifferenceRows(diffs []mod.Difference) []ui.ModMismatchRow {
+	var out []ui.ModMismatchRow
+	for _, d := range diffs {
+		out = append(out, ui.ModMismatchRow{Kind: modMismatchKinds[d.Kind], Mod: d.Mod, Setting: d.Setting, Saved: d.Saved, Current: d.Current})
 	}
 	return out
 }
@@ -487,7 +492,9 @@ func applyModMark(saved []byte, ctx mapload.ModContext, skills rules.Rules) (mod
 	if err != nil {
 		return modMarkLoad{}, modMarkRefusal("%v", err)
 	}
+	var differences []mod.Difference
 	marked, changed, err := admitModMark(mark, present, ctx, func(saw, active mod.Set, diffs []mod.Difference) bool {
+		differences = diffs
 		return materialsApart(saw, active, diffs) || !active.Empty() && townAdmits(saved, saw, active, diffs)
 	})
 	if err != nil {
@@ -514,11 +521,7 @@ func applyModMark(saved []byte, ctx mapload.ModContext, skills rules.Rules) (mod
 	if load.locations, err = markedLocations(mark.Locations); err != nil {
 		return modMarkLoad{}, modMarkRefusal("%v", err)
 	}
-	var records *recordCodes
-	if changed {
-		records = movedCodes(mark, ctx.Items)
-	}
-	if len(mark.Domain) == 0 && len(mark.Items) == 0 && records == nil {
+	if len(mark.Domain) == 0 && len(mark.Items) == 0 && !changed {
 		return load, nil
 	}
 	var limit *modSkillDomain
@@ -531,12 +534,20 @@ func applyModMark(saved []byte, ctx mapload.ModContext, skills rules.Rules) (mod
 	if load.gone, err = restoreModItems(&doc, mark.Items, ctx.Items, changed); err != nil {
 		return modMarkLoad{}, modMarkRefusal("%v", err)
 	}
-	if records != nil {
-
-		if err = records.rename(&doc); err != nil {
+	if changed {
+		a, err := readCurrentActions(&doc)
+		if err != nil {
 			return modMarkLoad{}, modMarkRefusal("%v", err)
 		}
-		load.records = records.rows
+		if a != nil && a.needsItemTable() {
+			load.records = modDifferenceRows(differences)
+		}
+		if records := movedCodes(mark, ctx.Items); records != nil {
+			if err := records.rename(&doc, a); err != nil {
+				return modMarkLoad{}, modMarkRefusal("%v", err)
+			}
+			load.records = append(load.records, records.rows...)
+		}
 	}
 	load.saved, err = sav.EncodeDocumentData(doc)
 	return load, err

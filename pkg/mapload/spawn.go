@@ -1716,7 +1716,8 @@ type ModItem struct {
 	Row  uint8
 	// Own is the number of a material the mod adds: the entry is the material
 	// itself, with no code, and ModItemOf the item of it a code names.
-	Own uint16
+	Own           uint16
+	MaterialPlace int
 	// Word is the shown word of that material, in its first form.
 	Word string
 	// Material and MaterialMod are the key of the own material of an item

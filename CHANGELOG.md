@@ -22,6 +22,11 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [BASE] When a mod changes the base of a material, items on maps, in saves and in character files keep that material.
+- [BASE] SAVX now keeps very high item weights and equipment stats through mod updates. When an older save needs the current tables for those values, the load window lists the mod changes.
+- [BASE] Equipment in a save keeps its quality and material even when a mod stops offering that combination.
+- [BASE] If a mod reuses an item key for a different slot or switches between equipment and treasure, loading in town lists the old item as lost.
+
 - [BASE] You can spend and carry more than 2,147,483,647 gold between town and missions. SAVX keeps the full balance when you save.
 - [BASE] Multiplayer heroes keep more than 2,147,483,647 gold when they fall, change maps or reload their character file.
 - [BASE] Gold dropped on the same spot now adds up in one sack even above 2,147,483,647. Saving and picking it up keeps the full amount.

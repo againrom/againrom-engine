@@ -9,7 +9,9 @@ import (
 	"testing"
 
 	"againrom/internal/cityfixture"
+	"againrom/internal/synth"
 	"againrom/pkg/data"
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
@@ -336,6 +338,129 @@ func modTestAddArmor(t *testing.T, doc *sav.DocumentData, code uint16, row uint8
 	}
 	doc.Objects = append(doc.Objects, r)
 	return len(doc.Objects) - 1
+}
+
+func TestChangedMaterialBaseFollowsTheItem(t *testing.T) {
+	tab := fixtureItemTable(10, 5, 5)
+	tab.Materials = wholeScale{tab.Materials.(fixtureScale)}
+	own := addedMaterials([]mod.FactorRow{{RowHead: mod.RowHead{Mod: "mine"}, Added: "ore", Base: "Leather"}}, tab, 0)
+	tab.Materials, _ = layOwn(tab.Materials, own)
+	tab.Mods.Items = ownMaterialItems(own)
+	before := data.WideCode(0x0701, 1)
+	want := data.WideCode(0x1701, 1)
+	payload := scriptPayload([]scriptNode{{label: "Give", opcode: 1, id: 1, tags: []uint32{alm.ScriptParamItem}, values: []uint32{mapload.ScriptItemValue(before)}}}, nil)
+	m, err := alm.Open(synth.ALM(synth.ALMOptions{Width: 40, Height: 40, Type7Payload: payload}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := mapload.LootCode(alm.LootElement{Code: uint32(before)}, tab); got != want {
+		t.Fatalf("loot %#x, want %#x", got, want)
+	}
+	item := mapload.MakeItem(before, tab)
+	if mapload.OwnScriptItems(m, tab)[before] == 0 || mapload.CodeOf(item) != want || !heldOnShelf([]ShopItem{shopItemFromInstance(item, 1)}, item) {
+		t.Fatalf("script or shelf lost the material of %+v", item)
+	}
+	stored := sim.ItemInstance{Code: before.Word(), Own: 1, Kind: 1, Weight: 800000, WeightPresent: true, Price: 120,
+		SourceEquipment: sim.SourceEquipment{Class: sim.SourceArmor, DefinitionRow: 1}}
+	stored.SourceEquipment.SetNumber(sim.ItemDefence, 70000)
+	stack := sim.StackItem(stored, 1)
+	record, err := savedCurrentItemRecord(sim.SavedItemObject{Token: sim.SavedObjectToken{T1C: 120}, Value: stack}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := sav.DocumentData{Objects: []sav.DocumentRecordData{record}}
+	policy := currentItemPolicy(stack, 1)
+	if !policy.exceeds() {
+		t.Fatal("wide mail fits SAV")
+	}
+	old := []mapload.ModItem{{Mod: "mine", Key: "ore", Own: 1, MaterialPlace: data.OwnMaterial(1, 0)}}
+	marks, err := standInModItems(&doc, old)
+	if err != nil || len(marks) != 1 || !(modMark{Items: marks}).resolves(tab.Mods.Items) {
+		t.Fatalf("character mark %+v, %v", marks, err)
+	}
+	if gone, err := restoreModItems(&doc, marks, tab.Mods.Items, true); err != nil || len(gone) != 0 {
+		t.Fatalf("lost %+v, %v", gone, err)
+	}
+	got, err := readCurrentItem(&doc, policy, tab)
+	if err != nil || mapload.CodeOf(got.Value.ItemInstance) != want || got.Value.Price != 120 || got.Value.Weight != 800000 || got.Value.SourceEquipment.Number(sim.ItemDefence) != 70000 {
+		t.Fatalf("restored %+v, %v", got, err)
+	}
+	legacy := currentActionData{Ownership: []currentOwnedObject{{Kind: 1, Object: 1, Wide: true}}}
+	if !legacy.needsItemTable() {
+		t.Fatal("older wide item lost the warning about changed mods")
+	}
+	legacy.Ownership[0] = policy
+	if legacy.needsItemTable() {
+		t.Fatal("stored weight and defence still depend on the mod table")
+	}
+	again, err := standInModItems(&doc, tab.Mods.Items)
+	if err != nil || len(again) != 1 || again[0].Code != want.Word() || again[0].Material != "ore" {
+		t.Fatalf("next mark %+v, %v", again, err)
+	}
+	if word, _ := savedStructureValue(&doc.Objects[0], "F40"); word != uint32(want.Word()) {
+		t.Fatalf("stand-in %#x", word)
+	}
+
+	r := movedCodes(modMark{Coded: modMarkNames(old)}, tab.Mods.Items)
+	if r == nil {
+		t.Fatal("the material kept its number but changed base")
+	}
+	held := sim.ItemInstance{Code: before.Word(), Own: 1, Price: 120}
+	c := &mapload.Carry{Items: []uint16{held.Code}, ItemInstances: []sim.ItemInstance{held}, OrderedStacks: []sim.ItemStack{sim.StackItem(held, 1)}}
+	c.Equipped[6], c.EquippedItems[6] = held.Code, held
+	guest := captureCurrentParty(0, mapload.PartyMember{Name: "Guest", Carry: c, Weapon: &data.Weapon{Code: data.WideCode(0x0102, 1)}})
+	q := currentQuickSpell{Item: itemCastKey(held)}
+	r.member(&guest)
+	r.shortcut(&q)
+	c = guest.Member.Carry
+	if len(r.rows) != 0 || len(c.Items) != 1 || len(c.ItemInstances) != 1 || len(c.OrderedStacks) != 1 || guest.Member.Weapon == nil ||
+		c.Items[0] != want.Word() || c.Equipped[6] != want.Word() || mapload.CodeOf(c.EquippedItems[6]) != want ||
+		mapload.CodeOf(c.ItemInstances[0]) != want || mapload.CodeOf(c.OrderedStacks[0].ItemInstance) != want ||
+		guest.Member.Weapon.Code != data.WideCode(0x1102, 1) || q.Item != itemCastKey(c.ItemInstances[0]) {
+		t.Fatalf("guest %+v, shortcut %s, losses %+v", c, q.Item, r.rows)
+	}
+}
+
+func TestChangedModKeepsRetiredPairAndReportsIncompatibleSlot(t *testing.T) {
+	held := mapload.ModItem{Mod: "smith", Key: "mail", Code: 0x173e, Row: 30, StandInCode: 0x1701, StandInRow: 1}
+	doc := sav.DocumentData{}
+	at := modTestAddArmor(t, &doc, held.Code, held.Row)
+	marks, err := standInModItems(&doc, []mapload.ModItem{held})
+	if err != nil || len(marks) != 1 {
+		t.Fatalf("mark %+v, %v", marks, err)
+	}
+	mail := held
+	mail.Code, mail.Row = 0x071f, 31
+	items := []mapload.ModItem{mail}
+	if gone, err := restoreModItems(&doc, marks, items, true); err != nil || len(gone) != 0 {
+		t.Fatalf("lost %+v, %v", gone, err)
+	}
+	if word, _ := savedStructureValue(&doc.Objects[at], "F40"); word != 0x173f {
+		t.Fatalf("rare leather mail became %#x", word)
+	}
+	again, err := standInModItems(&doc, items)
+	if err != nil || len(again) != 1 || again[0].Code != 0x173f || again[0].Key != held.Key || again[0].Row != 31 {
+		t.Fatalf("next mark %+v, %v", again, err)
+	}
+	for _, other := range []uint16{0x061f, 0x011f, 0x0e1f} {
+		replacement := mail
+		replacement.Code = other
+		changed := []mapload.ModItem{replacement}
+		mark := modMark{Items: again}
+		if gone, err := restoreModItems(&doc, again, changed, true); err != nil || !slices.Equal(gone, again) || mark.resolves(changed) {
+			t.Fatalf("replacement %#x, lost %+v, %v", other, gone, err)
+		}
+		r := movedCodes(mark, changed)
+		if r == nil {
+			t.Fatal("missing change of slot")
+		}
+		item := sim.PlainItem(again[0].Code)
+		r.instance(&item, "Guest", ui.ModMismatchItemWorn)
+		want := ui.ModMismatchRow{Kind: ui.ModMismatchItemWorn, Who: "Guest", Mod: held.Mod, What: held.Key}
+		if !item.Empty() || !slices.Equal(r.rows, []ui.ModMismatchRow{want}) {
+			t.Fatalf("replacement %#x, guest holds %+v, losses %+v", other, item, r.rows)
+		}
+	}
 }
 
 func TestChangedModUpdatesCarriedEquipmentCodes(t *testing.T) {

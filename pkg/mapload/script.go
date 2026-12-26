@@ -850,7 +850,7 @@ func OwnScriptItems(m *alm.Map, t *Table) map[data.ItemCode]uint16 {
 		for _, n := range nodes {
 			for i, typ := range n.Type {
 				code := ScriptItemCode(n.Value[i])
-				if typ != typeItem || code.Own() == 0 || t.heldMaterial(code) != code || out[code] != 0 || len(out) == 1<<12 {
+				if typ != typeItem || code.Own() == 0 || t.heldMaterial(code).Own() == 0 || out[code] != 0 || len(out) == 1<<12 {
 					continue
 				}
 				if out == nil {

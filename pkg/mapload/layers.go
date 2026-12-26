@@ -29,12 +29,11 @@ func LayerItemIn(items []ModItem, code uint16) (ModItem, bool) {
 	if code == 0 {
 		return ModItem{}, false
 	}
-	for _, m := range items {
-		if m.Code == code && m.Layer != 0 {
-			return m, true
-		}
+	m, ok := ModItemOf(items, data.ItemCode(code))
+	if !ok || m.Layer == 0 {
+		return ModItem{}, false
 	}
-	return ModItem{}, false
+	return m, true
 }
 
 // MaterialItem is the entry of the material a mod adds under number own.
@@ -80,17 +79,7 @@ func ModItemOf(items []ModItem, code data.ItemCode) (ModItem, bool) {
 	if code.Word() != 0 {
 		at = slices.IndexFunc(items, func(m ModItem) bool { return m.Code == code.Word() })
 	}
-	if code.Own() == 0 {
-		if at < 0 {
-			return ModItem{}, false
-		}
-		return items[at], true
-	}
-	own := slices.IndexFunc(items, func(m ModItem) bool { return m.Code == 0 && m.Own == code.Own() })
-	if own < 0 {
-		return ModItem{}, false
-	}
-	if at < 0 {
+	if at < 0 && code.Family().Equipment() {
 		// Every tier and material of a row a mod adds has the row's key.
 		at = slices.IndexFunc(items, func(m ModItem) bool {
 			c := data.ItemCode(m.Code)
@@ -100,8 +89,19 @@ func ModItemOf(items []ModItem, code data.ItemCode) (ModItem, bool) {
 	out := ModItem{Row: uint8(code.D()), StandInCode: code.Word(), StandInRow: uint8(code.D())}
 	if at >= 0 {
 		out = items[at]
+		out.Code = code.Word()
 	}
-	out.Code, out.Own, out.Material, out.MaterialMod = code.Word(), code.Own(), items[own].Key, items[own].Mod
+	if code.Own() == 0 {
+		if at < 0 {
+			return ModItem{}, false
+		}
+		return out, true
+	}
+	own := slices.IndexFunc(items, func(m ModItem) bool { return m.Code == 0 && m.Own == code.Own() })
+	if own < 0 {
+		return ModItem{}, false
+	}
+	out.Own, out.Material, out.MaterialMod = code.Own(), items[own].Key, items[own].Mod
 	return out, true
 }
 

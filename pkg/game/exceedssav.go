@@ -188,7 +188,8 @@ func (a *currentActionData) exceeds(doc *sav.DocumentData, fifteens bool) bool {
 
 func (row currentOwnedObject) exceeds() bool {
 	own, _ := row.Word.Capacity()
-	return row.Wide || row.CountLift != nil || outsideWord(int64(own)) ||
+	return row.Wide || row.WideWeight != 0 || row.WideEquipment != ([sim.ItemNumbers]int32{}) ||
+		row.CountLift != nil || outsideWord(int64(own)) ||
 		row.Item != nil && (row.Item.Value.Count > math.MaxUint16 || outsideWord(int64(row.Item.Value.Weight)))
 }
 

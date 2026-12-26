@@ -567,8 +567,8 @@ refused as below.
 
 One change is taken in a mission as in town: a material a mod adds ("A material
 of the mod's own"). A save loads when the mods differ in added materials alone:
-the material was taken out of its mod or its numbers changed, or a mod that
-does nothing but add materials is gone. An item of a material that is gone is
+the material was taken out of its mod, its base or factors changed, or a mod
+that does nothing but add materials is gone. An item of a material that is gone is
 the same item of its base, with the price and numbers it was saved with, and
 the list names the material. A mod that is gone and did anything else is
 refused as below.
@@ -597,7 +597,10 @@ id and its key (`"mod"` and `"key"`), and an item of an added material by the
 material's too (`"material_mod"` and `"material"`). Item codes are handed out in load order,
 so adding or removing an item moves the codes of the items after it; under
 changed mods each held item keeps the item its key names, at whatever code
-that item has now. A save written before marks named their items, under
+that item has now. Equipment keeps its tier and material even if the shop
+can no longer roll that pair. A key reused for another equipment slot or
+changed between equipment and treasure counts as removal of the old item.
+A save written before marks named their items, under
 changed mods, loads only if it holds no mod item or layer; otherwise the
 window says it was written before saves stored the names of mod items.
 
@@ -1145,7 +1148,10 @@ item's weight, `mana` its magic capacity.
   tier of the game has no name to change here.
 - An item a save already holds keeps its price, its weight and a weapon's
   damage, to-hit and defence; a worn armour is counted anew. Items made after
-  the change have the new numbers.
+  the change have the new numbers. SAVX stores a weight or equipment number
+  past its field beside the item. Older records with only a flag for such
+  numbers use the active tables. When the mods differ, the load window
+  lists the differences for those records.
 - A price factor of 0 makes goods nobody can buy: a shop keeps an item of price
   0 on its shelf.
 
@@ -1201,14 +1207,20 @@ Without a picture of its own a pair shows the base pair's: in the bag, on the
 figure of the hero and on the body on the map. A clothing layer takes no added
 material.
 
-A `.sav`, `.a2c` or `.chr` holds the base pair's item, and the mark beside it
-names the mod and the key: with the mod the item comes back under any load
-order, without it the base pair's item stands, and a load that can go on
-without the mod ("Install files" states which) lists the material. A map holds the item's own number
+A save or extended character file (`.a2cx` or `.chrx`) names the material by
+mod and key in its mark. A shipped row stands in as the pair of the base
+material. A row added by a mod uses its own stand-in. On a load the mark
+allows, a material that kept its key takes its current number and base.
+If the material is gone, the item keeps its saved base. The save's list
+names the missing material.
+
+A map holds the material's number
 in the upper half of the item code; the original game reads the lower half, the
 base pair's item. The number is the material's place among those your mod and
 the mods it `requires` add; beside other mods the game translates it at load
-(see "Own numbers on a mod's maps"). The map editor writes both.
+(see "Own numbers on a mod's maps"). The map editor writes both. Loot and
+script items take the current base of the numbered material. The map stores
+no material key, so keep the order of the added materials on existing maps.
 
 Refused with the file and the line: a `key` without `name` or `base`; a `base`
 that is no material of the game; a key two mods add; an item key equal to it; a
@@ -1450,10 +1462,11 @@ that poisons with no cloud or a number above its field makes it `.chrx` or
 `.a2cx`, and the file goes back to the original form when he fits again. The
 extended file names each item of a mod by the mod's id and the item's key. After
 an update or a changed setting of the mod the hero keeps the item, under the code
-the key has now. When no active mod adds the key, on your machine or on the other
-player's, the file is refused, as a save is, and it stays as it was. An item of
-an added material no active mod holds comes as the item of its base. A character file of an older version that holds a mod's item still
-loads and becomes extended at the next write.
+the key has now. If the item is missing or its key now names a different
+equipment slot or kind, the extended character file stays unchanged and
+does not open. An item of an added material no active mod holds comes as
+the item of its base. A character file of an older version that holds a
+mod's item still loads and becomes extended at the next write.
 
 ## Spell names
 
