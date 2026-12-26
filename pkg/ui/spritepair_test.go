@@ -112,6 +112,20 @@ func TestGhostKeepsItsSiblingWithSmoothingOff(t *testing.T) {
 	if !reflect.DeepEqual(rec, graphicsAlphaRecorder{1, 0.5}) {
 		t.Fatalf("draw alpha %v, want 1 then 0.5", rec)
 	}
+	e.Translucent = true
+	v.SetEntities([]MapEntity{e})
+	for _, shared := range []bool{false, true} {
+		v.missionScreen.SharedSightSheet = shared
+		rec = nil
+		v.drawPlane(&rec)
+		want := graphicsAlphaRecorder{0.5}
+		if shared {
+			want = append(want, 0.5)
+		}
+		if !reflect.DeepEqual(rec, want) {
+			t.Fatalf("shared sight sheet %v: draw alpha %v, want %v", shared, rec, want)
+		}
+	}
 }
 
 func TestShotSiblingUsesTheSharedHalfAlphaDraw(t *testing.T) {

@@ -22,6 +22,11 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [ROM2] The pointer stays ordinary over the open pack and spell book, even when the map scrolls at the edge. A held item still shows its picture.
+- [ROM2] Invisible units seen through shared sight now have the same soft edges as visible units.
+- [ROM1] In town shops, dropping an item from your pack or equipment onto gold, an empty cell or the space beside the cells joins a matching stack or puts the item at the end of the pack.
+- [ROM2] Under Russian deathmatch and teamplay rules, Bless strengthens Poison Cloud only if active when the spell is cast.
+- [ROM1] At mission start, all experience now counts towards maximum health and mana. If either maximum rises, the extra points take time to regenerate.
 - [BASE] At the first start music, effects and speech are at full volume again. Saved volumes stay.
 - [ROM1] In a mod whose story runs past its first towns without a stop, the side missions of the beginning are given in the first town you do reach. Before, no town gave them.
 - [ROM1] A side mission that comes to the inn of another town this way is told there by its own visitor and can be taken. Before, it could stand with a wrong one.

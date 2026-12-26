@@ -94,6 +94,13 @@ func (w *World) queueSpellDelivery(d spellDelivery) {
 	}
 	if d.AtCell {
 		d.AimFine = w.aimFine(d.aim, d.X, d.Y)
+		if d.HasCaster {
+			if p := w.blessedCloud(d.Caster, d.Rule, d.Power); p != nil {
+				d.Payload = p
+				area := w.deliveryArea(d)
+				d.Current = &area
+			}
+		}
 	}
 	d.aim = areaAim{}
 	d.Rule.bookInstance, d.Rule.itemCast = false, false

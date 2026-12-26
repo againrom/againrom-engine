@@ -246,23 +246,12 @@ func (t *shopController) packStackOf(i, n int) int {
 	return k
 }
 
-// packDropStack is the place a pack item released over strip cell i takes: the
-// stack shown there, or the last place over the money element, an empty cell or,
-// with i below 0, the strip off its cells (INV-016, SHOP-264, R2-ENGINE-5508).
+// A release off the cells, on gold or on an empty cell names the end.
+// Keep it distinct from the last stack until the insert has tried a join
+// (SHOP-522, TOWN-774, R2-ENGINE-5508).
 func (t *shopController) packDropStack(i int) int {
-	last := len(t.shopPackStacks()) - 1
-	if k := t.packStack(i); i >= 0 && k >= 0 && k < last {
-		return k
-	}
-	return last
-}
-
-// packWornPlace is the place a worn thing released over strip cell i takes:
-// before the stack shown there, or the end of the stacks over the money, an
-// empty cell or no cell, i below 0 (TOWN-774).
-func (t *shopController) packWornPlace(i int) int {
 	end := len(t.shopPackStacks())
-	if k := t.packStack(i); i >= 0 && k >= 0 && k < end {
+	if k := t.packStackOf(i, end); i >= 0 && k >= 0 && k < end {
 		return k
 	}
 	return end

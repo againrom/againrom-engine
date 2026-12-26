@@ -380,9 +380,7 @@ func (w *World) ordinaryEffectPayload(ci, ti int, rule SpellRule, power int32) b
 	if kind == EffectNone && !secondBlankCurse(w.spellRow(), rule) {
 		return false
 	}
-	// Poison Cloud's factor is four times as large under that Bless
-	// (R2-ENGINE-4264).
-	if spellArmOf(rule.arm()).poisonScaled && w.sessionBlessed(ci) {
+	if !rule.Area && arm.poisonScaled && w.sessionBlessed(ci) {
 		mag = poisonMagnitudeUnder(w.spellRow(), w.rules, rule, power, 4)
 	}
 	duration, lasts := w.drawnEffectDuration(ti, rule, power, duration)

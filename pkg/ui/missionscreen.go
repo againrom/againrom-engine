@@ -42,6 +42,8 @@ type MissionScreen struct {
 	GrazingBox bool
 	// Pointer is what Ctrl and Alt do to the pointer over the map.
 	Pointer PointerKeys
+	// SharedSightSheet keeps invisible units' soft edges (R2-ENGINE-7617, HERO-FIGURE-062).
+	SharedSightSheet bool
 	// SelectAllFliers lets the E key take the flying units too (R2-ENGINE-7517);
 	// off, it takes the walkers alone (AI-SELECT-122).
 	SelectAllFliers bool
@@ -59,9 +61,6 @@ type PointerKeys struct {
 	// BookCastSelects: a hostile-only book spell leaves the ordinary pointer
 	// over another unit (R2-ENGINE-5941); off, it shows move (AI-1411).
 	BookCastSelects bool
-	// EdgeOverPanels shows the edge arrow over the open pack and book too; off,
-	// the pointer over them is the ordinary one (AI-CURSOR-230).
-	EdgeOverPanels bool
 }
 
 // AmbientDelay is the wait after a bird or crow: Base ms plus a raw draw of

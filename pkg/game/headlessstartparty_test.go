@@ -4,11 +4,48 @@ import (
 	"testing"
 
 	"againrom/internal/synth"
+	"againrom/pkg/base"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/reg"
 	"againrom/pkg/mapload"
 )
+
+func TestAMissionEntryDerivesAKeptMemberAnew(t *testing.T) {
+	if tableFiles(readUnder(base.GameROM2, &mapload.Table{})).entryDerive {
+		t.Fatal("second game derives the party at entry")
+	}
+	table := &mapload.Table{}
+	p := mapload.PartyMember{ID: "hero", StartingHero: true, PlayerCharacter: true, Mage: true,
+		Hero:    data.Hero{Body: 20, Reaction: 20, Mind: 20, Spirit: 20},
+		Profile: data.Profile{HealthColumn: true, ManaColumn: true}, Carry: &mapload.Carry{}}
+	p.Carry.SkillXP[1] = 100000
+	d, _, _ := mapload.PartySpawnWithTable(p, table)
+	if d.HealthMax <= 5 || d.ManaMax <= 5 {
+		t.Fatalf("derived maxima %d/%d too small", d.HealthMax, d.ManaMax)
+	}
+	for _, fresh := range []bool{false, true} {
+		for _, off := range []int32{-5, 7} {
+			hp, mana := d.HealthMax+off, d.ManaMax-off
+			p.Kept = &mapload.KeptActor{HealthMax: hp, ManaMax: mana}
+			m := &alm.Map{Width: 40, Height: 40}
+			ms, _, err := startCarriedMission(m, "map", 10, table, mapload.DifficultyNormal,
+				[]mapload.PartyMember{p}, missionCarry{place: fresh})
+			if err != nil {
+				t.Fatal(err)
+			}
+			maxHP, maxMana, held := hp, mana, hp
+			if fresh {
+				maxHP, maxMana, held = d.HealthMax, d.ManaMax, 0
+			}
+			e, ok := ms.World.Entity(ms.Start.IDs[0])
+			if !ok || e.MaxHP != maxHP || e.MaxMana != maxMana || e.HP != min(hp, maxHP) || e.Mana != min(mana, maxMana) ||
+				ms.Party[0].Kept.HealthMax != held {
+				t.Fatalf("fresh %v, offset %d: health %d/%d, mana %d/%d, held %d", fresh, off, e.HP, e.MaxHP, e.Mana, e.MaxMana, ms.Party[0].Kept.HealthMax)
+			}
+		}
+	}
+}
 
 func TestStartMissionFromWithdrawsAPartyCompanionTheMapPlaces(t *testing.T) {
 	const paladinType, paladinServerID, companionNPC, placedUnit = 5, 777, 25, 2

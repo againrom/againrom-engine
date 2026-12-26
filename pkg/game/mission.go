@@ -227,6 +227,10 @@ func startCarriedMission(m *alm.Map, addr string, n int, t *mapload.Table, diff 
 		return nil, nil, err
 	}
 	ms.authoredUnits = authored
+	// Only fresh starts place the party. Both forms of a LOAD keep the saved pools.
+	if c.place && tableFiles(t).entryDerive {
+		mapload.DeriveAtEntry(ms.World, ms.Party, ms.Start.IDs, t)
+	}
 	return ms, t, nil
 }
 

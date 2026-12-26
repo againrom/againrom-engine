@@ -108,13 +108,7 @@ func (w *World) SetDerived(id EntityID, d DerivedBlock) bool {
 		e.NativeBasis = e.NativeBasis.WithBody(d.Body)
 	}
 	priorSpeed := w.effectDelta(id, EffectSpeed)
-	e.MaxHP, e.MaxMana = d.MaxHP, d.MaxMana
-	if e.HP > e.MaxHP {
-		e.HP = e.MaxHP
-	}
-	if e.Mana > e.MaxMana {
-		e.Mana = e.MaxMana
-	}
+	e.setDerivedPools(d.MaxHP, d.MaxMana)
 	// Reconcile attached magnitudes when the fresh base cannot sustain them.
 	// The raw modifier changes by that history delta, not by a sheet inverse.
 	// A native Human that a rearm has stored before carries its stored
@@ -294,4 +288,30 @@ func (w *World) SetCombat(id EntityID, c CombatBlock) bool {
 	e.WeaponSpell, e.WeaponSpellLevel = next.WeaponSpell, next.WeaponSpellLevel
 	e.WeaponSpellSource = next.WeaponSpellSource
 	return true
+}
+
+func (e *Entity) setDerivedPools(health, mana int32) {
+	e.MaxHP, e.MaxMana = health, mana
+	e.HP, e.Mana = min(e.HP, health), min(e.Mana, mana)
+}
+
+// DeriveEntryPools takes the native spawn's new maxima or runs the source derive.
+// A missing health column uses 0 and a missing mana column uses -1.
+func (w *World) DeriveEntryPools(id EntityID, healthMax, manaMax int32) {
+	i := indexOfEntity(w.entities, id)
+	if i < 0 {
+		return
+	}
+	e := &w.entities[i]
+	if e.ActorLoad.Source.Class != 0 {
+		w.deriveSource(i)
+		return
+	}
+	if healthMax <= 0 {
+		healthMax = e.MaxHP
+	}
+	if manaMax < 0 {
+		manaMax = e.MaxMana
+	}
+	e.setDerivedPools(healthMax, manaMax)
 }

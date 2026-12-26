@@ -24,7 +24,8 @@ func TestCityShopPackStoreFollowsThePlan(t *testing.T) {
 	if !ok || !plan.Merge || plan.Target != 0 || plan.Count != 1 {
 		t.Fatalf("plan = %+v, %v", plan, ok)
 	}
-	screen.shopMoveWithinPack(2, 1, true)
+	screen.shopDrag(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: 2, Shift: true},
+		ui.ShopControl{Kind: ui.ShopControlPackCell, Index: -1})
 	got := cityMemberStacks(f.Carried[0], f.Table)
 	if len(got) != 2 || got[0].Count != 3 || got[0].Code != a.Code || got[1].Count != 3 || got[1].Code != b.Code {
 		t.Fatalf("merge left %+v", got)

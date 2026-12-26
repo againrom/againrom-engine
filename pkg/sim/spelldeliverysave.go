@@ -15,23 +15,40 @@ type SpellDeliverySaveState struct {
 	TransportStopped, ChildStopped bool                  `json:"-"`
 }
 
+// R2-ENGINE-7619. Only a boosted cloud needs an explicit payload.
+func (w *World) blessedCloud(caster EntityID, rule SpellRule, power int32) *SavedEffect {
+	if !spellArmOf(rule.arm()).poisonScaled || rule.Damaging || !w.sessionBlessed(indexOfEntity(w.entities, caster)) {
+		return nil
+	}
+	src := deliveryPayloadSource(rule, power, -1)
+	src.poisonBoost = true
+	v := w.writeSavedPayload(src)
+	return &v
+}
+
 // deliveryPayloadSource is the saved payload data of a queued delivery: the
 // table damage or the point effect on target at the cast power.
 func deliveryPayloadSource(rule SpellRule, power int32, target int) savedPayloadSource {
 	return savedPayloadSource{spell: uint8(rule.ID), rule: rule, power: power, target: target, timedMask: 7}
 }
 
+func (w *World) deliveryArea(d spellDelivery) AreaSaveState {
+	a := AreaSaveState{Key: cellKey(d.X, d.Y), Spell: d.Rule.ID, Radius: d.Rule.Radius, Mode: areaModeFor(d.Rule), Direction: areaDirection(d.FromX, d.FromY, d.X, d.Y)}
+	if a.Mode == areaModeCloud {
+		a.Remaining = spellDurationOf(w.spellRow(), w.rules, d.Rule, d.Power, durationArea) - 1
+	}
+	if d.Payload != nil {
+		a.Payload = *d.Payload
+	} else {
+		a.Payload = w.writeSavedPayload(deliveryPayloadSource(d.Rule, d.Power, w.deliveryUnit(d)))
+	}
+	return a
+}
+
 func (w *World) NativeSpellDeliverySaveStates() []SpellDeliverySaveState {
 	out := make([]SpellDeliverySaveState, 0, len(w.deliveries))
 	for _, d := range w.deliveries {
-		a := AreaSaveState{Key: cellKey(d.X, d.Y), Spell: d.Rule.ID, Radius: d.Rule.Radius, Mode: areaModeFor(d.Rule), Direction: areaDirection(d.FromX, d.FromY, d.X, d.Y)}
-		if a.Mode == areaModeCloud {
-			a.Remaining = spellDurationOf(w.spellRow(), w.rules, d.Rule, d.Power, durationArea) - 1
-		}
-		a.Payload = w.writeSavedPayload(deliveryPayloadSource(d.Rule, d.Power, w.deliveryUnit(d)))
-		if d.Payload != nil {
-			a.Payload = *d.Payload
-		}
+		a := w.deliveryArea(d)
 		if d.Current != nil {
 			a = *d.Current
 		} else if d.AtCell && areaRow(d.Rule.arm()).sacrifice {

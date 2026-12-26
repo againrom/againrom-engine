@@ -160,6 +160,8 @@ type gameFiles struct {
 	schoolPoolExperience bool
 	// classStatCaps caps each statistic at its class-and-sex base.
 	classStatCaps bool
+	// entryDerive runs the party derive after placement (UNIT-1005, MOVE-142).
+	entryDerive bool
 	// lastWeaponReach takes a creature's reach from its last weapon alone.
 	lastWeaponReach bool
 	// actorKindWords gives every actor a kind word and a main skill.
@@ -322,6 +324,7 @@ var firstGameFiles = gameFiles{
 	heroSpeaker:            0,
 	schoolPoolExperience:   false,
 	classStatCaps:          false,
+	entryDerive:            true,
 	lastWeaponReach:        false,
 	actorKindWords:         false,
 	structureKeepsZeroWord: nil,
@@ -397,7 +400,7 @@ var secondGameFiles = gameFiles{
 	fallenAirPassed:       true,
 	shadowsByMap:          true,
 	missionSelectedStarts: []int{0},
-	missionScreen:         ui.MissionScreen{NoticeOnScreen: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, AnimalGroups: true, ClampedGold: true, UnitInManyGroups: true, GrazingBox: true, Pointer: ui.PointerKeys{CtrlSwarmsFoe: true, AltFirst: true, BookCastTakesSack: true, BookCastSelects: true, EdgeOverPanels: true}, SelectAllFliers: true},
+	missionScreen:         ui.MissionScreen{NoticeOnScreen: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, AnimalGroups: true, ClampedGold: true, UnitInManyGroups: true, GrazingBox: true, Pointer: ui.PointerKeys{CtrlSwarmsFoe: true, AltFirst: true, BookCastTakesSack: true, BookCastSelects: true}, SelectAllFliers: true, SharedSightSheet: true},
 	gameMenu:              secondGameMenu,
 	table:                 databin.ROM2Layout,
 	mapFormat:             alm.SecondFormat,
@@ -456,6 +459,8 @@ var secondGameFiles = gameFiles{
 	schoolPoolExperience: true,
 	// R2-ENGINE-290.
 	classStatCaps: true,
+	// R2-ENGINE-7618.
+	entryDerive: false,
 	// R2-ENGINE-5400.
 	lastWeaponReach: true,
 	// R2-ENGINE-319, R2-ENGINE-320, R2-ENGINE-525.

@@ -201,8 +201,8 @@ func (v *Viewer) putBackShown() bool {
 
 // mapCursorName is the mission map's own cursor for this tick, outside attack
 // mode and a held item: the minimap's cursor first (DIV-260, DIV-320), then
-// `default` over the open pack or book, then the edge arrows (AI-CURSOR-190,
-// AI-CURSOR-207), then the hover cursor, else `default`. It
+// `default` over the open pack or book (AI-CURSOR-230, R2-ENGINE-7616), then
+// the edge arrows (AI-CURSOR-190, AI-CURSOR-207), then the hover cursor, else `default`. It
 // reads this tick's pointer position, the one mapCursorPresent draws at. A
 // popup answers `default`: the map takes no input under it.
 func (v *Viewer) mapCursorName() string {
@@ -212,7 +212,7 @@ func (v *Viewer) mapCursorName() string {
 	if name, ok := v.minimapModeCursor(); ok {
 		return name
 	}
-	if bar, _, ok := v.packBarShown(); v.hasCursor && !v.missionScreen.Pointer.EdgeOverPanels &&
+	if bar, _, ok := v.packBarShown(); v.hasCursor &&
 		(ok && image.Pt(v.cursorX, v.cursorY).In(bar) || v.spellbookCaptures(v.cursorX, v.cursorY)) {
 		return "default"
 	}

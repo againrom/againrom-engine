@@ -33,8 +33,7 @@ var secondEntryGroups = []secondEntryGroup{
 	{1, 18, 67, 68, [3]uint8{0, 12, 12}, 12, 1, 1},
 }
 
-// words is the 80 bytes the row names, the centroid's fraction and the pointer
-// at +0x4c apart.
+// words holds the entry fields except the list pointer and the subcell fractions.
 func (g secondEntryGroup) words() (ai [0x4c]uint8) {
 	ai[0x00], ai[0x01], ai[0x28], ai[0x29], ai[0x25], ai[0x27] = g.x, g.y, g.x, g.y, g.x, g.y
 	ai[0x20], ai[0x2d], ai[0x38] = uint8(g.programme), g.radius, g.radius
@@ -65,8 +64,26 @@ func TestReleaseSecondMissionTenGroupWordsAreTheOriginals(t *testing.T) {
 		if len(g.Members) != want.units {
 			t.Errorf("Group %d of owner %d holds %d units, want %d", i, g.Owner.Owner, len(g.Members), want.units)
 		}
-		for at, b := range want.words() {
-			if at != 0x24 && at != 0x26 && g.AI[at] != b {
+		words := want.words()
+		if want.programme == 18 {
+			// The two low bytes are the fractions of the mean (R2-ENGINE-5851).
+			var x, y int
+			for _, m := range g.Members {
+				e, ok := f.live.world.Entity(m.Entity)
+				if !m.Bound || !ok {
+					t.Fatalf("Group %d has no actor for %+v", i, m)
+				}
+				fx, fy, fine := f.live.world.ActorFinePosition(m.Entity)
+				if !fine {
+					fx, fy = 128, 128
+				}
+				x += int(e.X)*256 + int(fx)
+				y += int(e.Y)*256 + int(fy)
+			}
+			words[0x24], words[0x26] = byte(x/want.units), byte(y/want.units)
+		}
+		for at, b := range words {
+			if g.AI[at] != b {
 				t.Errorf("Group %d of owner %d: +0x%02x = %d, want %d", i, g.Owner.Owner, at, g.AI[at], b)
 			}
 		}

@@ -203,8 +203,8 @@ func init() {
 	// The kill and death counts a saved Player holds.
 	worldMethods = append(worldMethods, "PlayerTally", "SetPlayerTally")
 	worldWriters = append(worldWriters, "SetPlayerTally")
-	worldMethods = append(worldMethods, "StartDiary", "DiaryCounts", "PlayerDiaryEntries", "KnowledgeLevelFor", "OwnGraded")
-	worldWriters = append(worldWriters, "StartDiary")
+	worldMethods = append(worldMethods, "StartDiary", "DiaryCounts", "PlayerDiaryEntries", "KnowledgeLevelFor", "OwnGraded", "DeriveEntryPools")
+	worldWriters = append(worldWriters, "StartDiary", "DeriveEntryPools")
 	worldMethods = append(worldMethods, "ShopStockFor", "StoreGroupActivity", "BuildWornWeaponSpells")
 	worldWriters = append(worldWriters, "StoreGroupActivity", "BuildWornWeaponSpells")
 	worldMethods = append(worldMethods, "LaySessionSacks")

@@ -369,6 +369,7 @@ type savedPayloadSource struct {
 	base, spread int64
 	inert        bool // no point effect without damage
 	bare         bool // the bare Effect naming the spell, built later
+	poisonBoost  bool
 }
 
 // writeSavedPayload is the one producer of a saved effect payload, the
@@ -387,6 +388,9 @@ func (w *World) writeSavedPayload(s savedPayloadSource) SavedEffect {
 		out.DirectDamage[19], out.DirectDamage[20], out.DirectDamage[21] = clampByte(base), clampByte(spread), s.rule.School
 	case !s.inert:
 		kind, magnitude, duration, mode := w.pointEffect(s.target, s.rule, s.power)
+		if s.poisonBoost {
+			magnitude = poisonMagnitudeUnder(w.spellRow(), w.rules, s.rule, s.power, 4)
+		}
 		out.E3C, out.E3D = OriginalEffectKind(kind), uint8(mode)
 		out.E40 = uint32(magnitude)
 		if mode&s.timedMask != 0 {

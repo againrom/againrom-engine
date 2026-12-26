@@ -328,8 +328,7 @@ func (v *Viewer) spritePair(base staticScreenRect, boundary *terrain.StaticFrame
 	if spriteVisible(base.screenRect, v.cam) {
 		out = append(out, base)
 	}
-	// Invisibility gates a unit's second sheet off (HERO-FIGURE-062).
-	if base.Translucent && base.Actor != 0 {
+	if base.Translucent && base.Actor != 0 && !v.missionScreen.SharedSightSheet {
 		return out
 	}
 	// A spell or shot picture reads no Smoothing (SPR256-191, R2-ENGINE-5554).

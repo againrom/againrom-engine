@@ -407,6 +407,10 @@ func (w *World) landAreaAimed(aim areaAim, rule SpellRule, power uint16, caster 
 	if current != nil {
 		e.Direction = current.Direction
 		e.Current = &CurrentAreaPayload{Radius: current.Radius, Payload: current.Payload}
+	} else if len(prepared) == 0 && hasCaster {
+		if p := w.blessedCloud(caster, rule, areaPowerWord(power)); p != nil {
+			e.Current = &CurrentAreaPayload{Radius: rule.Radius, Payload: *p}
+		}
 	}
 	if areaRow(rule.arm()).sacrifice && hasCaster {
 		if ci := indexOfEntity(w.entities, caster); ci >= 0 {

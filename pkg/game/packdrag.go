@@ -10,7 +10,7 @@ import (
 
 func (t *shopController) shopMoveWithinPack(source, target int, whole bool) ui.TownAction {
 	stacks := t.shopPackStacks()
-	if source == target || source < 0 || target < 0 || source >= len(stacks) || target >= len(stacks) {
+	if source == target || source < 0 || target < 0 || source >= len(stacks) || target > len(stacks) {
 		return ui.TownAction{}
 	}
 	return t.goods().act(func(n *shopController) (ui.TownAction, error) {

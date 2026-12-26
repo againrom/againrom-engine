@@ -141,7 +141,7 @@ var SecondGame = &Profile{Game: "rom2", Magic: "Bsg&", programmes: secondProgram
 // raw bytes and 36 preference bytes are a new Player's (R2-ENGINE-675,
 // DIV-4305) until ProfileKeeps.Players holds its own; Unit's sixth raw
 // block is the engine order's fields and the constructor's under the kept
-// ones (DIV-4471); the Diary sites drop; the Token and
+// ones; the Diary sites drop; the Token and
 // Effect words keep their low 16 bits (R2-ENGINE-209). The town writer's
 // SpellBook/Shortcuts array has no element (R2-SESSION-285). A Building the
 // World holds as a Pointer is a Pointer record with its word (R2-ENGINE-603),

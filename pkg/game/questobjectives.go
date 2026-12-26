@@ -105,7 +105,8 @@ func loadMissionText(mw *mapWorld, src entrySource, ms *Mission, t *mapload.Tabl
 
 // outcomeText is the outcome notice's text: the body as given, or for a lost
 // mission the failure entry of the latched loss reason - 2 (R2-ENGINE-629);
-// a reason outside the entries leaves the page its title alone (DIV-4223).
+// a reason outside the entries leaves the page its title alone
+// (R2-ENGINE-6264).
 func outcomeText(mw *mapWorld, body string) string {
 	m := mw.mission
 	if !m.files().objectives.lossEntries || m.outcome != sim.OutcomeLost {
