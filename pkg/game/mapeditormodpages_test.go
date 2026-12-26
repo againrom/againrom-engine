@@ -17,6 +17,35 @@ func TestEditorPageEditKeepsLanguageInsideTextsPath(t *testing.T) {
 	testEditorModPageEdit(t, "declared")
 }
 
+func TestMissionKeyChangeKeepsDraftsUntilFirstSave(t *testing.T) {
+	row := mod.Mission{Key: "pass"}
+	from := draftPlace(row)
+	d := &editorModDocument{Missions: []mod.Mission{row}, Files: map[string][]byte{
+		from.Map:                          []byte("map"),
+		from.Pages("ru") + "/event01.txt": []byte("page"),
+		from.Dialogs() + "/intro.toml":    []byte("dialogue"),
+		from.Labels():                     []byte("labels"),
+		"other.alm":                       []byte("other"),
+	}}
+	s := &mapInspectionEdits{}
+	w := &editorWorkspaceState{Project: d}
+	for range 2 {
+		if err := s.editMissionKey(w, "summit"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if d.Missions[0].Key != "summit" || string(d.Files[draftPlace(d.Missions[0]).Map]) != "map" {
+		t.Fatal("the renamed row lost its map")
+	}
+	to := mod.MissionPlace{Map: "maps/peak.alm"}
+	d.placeDrafts(d.Missions[0], to.Map)
+	if len(d.Files) != 4 || string(d.Files[to.Pages("ru")+"/event01.txt"]) != "page" ||
+		string(d.Files[to.Dialogs()+"/intro.toml"]) != "dialogue" || string(d.Files[to.Labels()]) != "labels" ||
+		string(d.Files["other.alm"]) != "other" {
+		t.Fatalf("misplaced drafts %q", d.Files)
+	}
+}
+
 func TestEditorPageEditReachesMapSiblingPages(t *testing.T) {
 	for _, route := range []string{"sibling", "sibling-and-declared"} {
 		t.Run(route, func(t *testing.T) { testEditorModPageEdit(t, route) })

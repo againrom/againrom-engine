@@ -906,7 +906,16 @@ func (s *mapInspectionEdits) editMissionKey(w *editorWorkspaceState, value strin
 			return wordErr("editor.mod.err.keytaken", value, m.Number)
 		}
 	}
+	before := *row
 	row.Key = value
+	if before.Map == "" && before.Key != value {
+		b, held := d.Files[draftPlace(before).Map]
+		to := draftPlace(*row)
+		d.placeDrafts(before, to.Map)
+		if held {
+			d.Files[to.Map] = b
+		}
+	}
 	return nil
 }
 

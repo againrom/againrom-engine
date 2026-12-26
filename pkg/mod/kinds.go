@@ -296,9 +296,7 @@ var dataKinds = []DataKind{
 		Shared: "yes, for different fields: the rows merge one per spell in load order; one field of one spell, or one global key, set by two mods is refused, `load-after` or not",
 		read:   readSpells, write: writeSpells,
 		order: func(d *Data) (bool, *Precedence) { return d.Spells.Empty(), &d.Spells.Order },
-		Draft: Drafting{Context: DraftAlways, Held: true}, drop: func(d *Data, _ string) {
-			d.Spells, d.spellGlobals, d.spellFields = SpellData{Order: d.Spells.Order}, nil, nil
-		},
+		Draft: Drafting{Context: DraftAlways, Held: true}, drop: dropSpells,
 		pictures: func(d *Data) *map[string][]byte { return &d.Spells.Pictures },
 		summary: func(d Data) string {
 			if d.Spells.Empty() {

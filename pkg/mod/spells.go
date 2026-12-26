@@ -219,10 +219,16 @@ type SpellGlobal struct {
 	Line int
 }
 
+func (g *SpellGlobal) formulaFields() [4]*SpellTable {
+	return [4]*SpellTable{rules.FormulaPower: &g.Power, rules.FormulaDamage: &g.DamageFactor,
+		rules.FormulaRange: &g.RangeBonus, rules.FormulaDuration: &g.DurationFactor}
+}
+
 func (g SpellGlobal) Formulas() [5]SpellTable {
 	var out [5]SpellTable
-	out[rules.FormulaPower], out[rules.FormulaDamage] = g.Power, g.DamageFactor
-	out[rules.FormulaRange], out[rules.FormulaDuration] = g.RangeBonus, g.DurationFactor
+	for i, t := range g.formulaFields() {
+		out[i] = *t
+	}
 	return out
 }
 
@@ -347,24 +353,31 @@ func (r *SpellRow) overlay(src SpellRow) {
 
 func (g SpellGlobal) Globals() []SpellGlobalKey {
 	var out []SpellGlobalKey
+	g.keepGlobals(func(k SpellGlobalKey) bool {
+		out = append(out, k)
+		return true
+	})
+	return out
+}
+
+func (g *SpellGlobal) keepGlobals(keep func(SpellGlobalKey) bool) {
 	for _, k := range []struct {
 		key string
-		r   SpellRatio
-	}{{"damage_mul", g.Damage}, {"heal_mul", g.Heal}, {"mana_mul", g.Mana},
-		{"range_mul", g.Range}, {"radius_mul", g.Radius}, {"duration_mul", g.Duration}} {
-		if k.r.Set {
-			out = append(out, SpellGlobalKey{Key: k.key, Line: k.r.Line})
+		r   *SpellRatio
+	}{{"damage_mul", &g.Damage}, {"heal_mul", &g.Heal}, {"mana_mul", &g.Mana},
+		{"range_mul", &g.Range}, {"radius_mul", &g.Radius}, {"duration_mul", &g.Duration}} {
+		if k.r.Set && !keep(SpellGlobalKey{Key: k.key, Line: k.r.Line}) {
+			*k.r = SpellRatio{}
 		}
 	}
-	for f, t := range g.Formulas() {
-		if t.Set {
-			out = append(out, SpellGlobalKey{Key: rules.SpellFormula(f).String(), Line: t.Line})
+	for f, t := range g.formulaFields() {
+		if t.Set && !keep(SpellGlobalKey{Key: rules.SpellFormula(f).String(), Line: t.Line}) {
+			*t = SpellTable{}
 		}
 	}
-	if g.BookSize.Set {
-		out = append(out, SpellGlobalKey{Key: "book_size", Line: g.BookSize.Line})
+	if g.BookSize.Set && !keep(SpellGlobalKey{Key: "book_size", Line: g.BookSize.Line}) {
+		g.BookSize, g.BookSizeMod, g.BookSizeFile = SpellInt{}, "", ""
 	}
-	return out
 }
 
 type SpellGlobalKey struct {

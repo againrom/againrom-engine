@@ -255,14 +255,15 @@ func (x *MapInspector) campaignDraftRows(result *modrt.Result, w *editorWorkspac
 	if err != nil {
 		return err
 	}
-	result.Missions, err = x.modMissions(x.mod.description(), parsed.Missions)
+	project, err := x.modMissions(x.mod.description(), parsed.Missions)
 	if err != nil {
 		return err
 	}
-	result.Missions.Requires = mod.RequiresOf(result.Ordered)
-	if err := x.missionFiles(result.Missions.Missions, view); err != nil {
+	if err := x.missionFiles(project.Missions, view); err != nil {
 		return err
 	}
+	result.Missions = result.Missions.WithProjectRows(w.Package.ID, project.Missions)
+	result.Missions.Requires = mod.RequiresOf(result.Ordered)
 	if towns, changed, err := d.townsDraft(); changed || err != nil {
 		if err != nil {
 			return err
@@ -295,13 +296,15 @@ func withTownRows(id, dir string, result *modrt.Result, src []byte, drafts map[s
 		return err
 	}
 	for i := range records {
-		if j := slices.IndexFunc(result.Towns.Records, func(o mod.TownRecord) bool { return o.Entry.ID == records[i].Entry.ID }); j >= 0 {
+		if j := slices.IndexFunc(result.Towns.Records, func(o mod.TownRecord) bool { return o.Mod == id && o.Entry.ID == records[i].Entry.ID }); j >= 0 {
 			records[i].Dir, records[i].Description = result.Towns.Records[j].Dir, result.Towns.Records[j].Description
 			if records[i].Description != nil {
 				records[i].Entry.Description = result.Towns.Records[j].Entry.Description
 			}
 		}
 	}
-	result.Towns.Records, result.Towns.Offers = records, offers
+	towns := &result.Towns
+	towns.Records = append(slices.DeleteFunc(slices.Clone(towns.Records), func(r mod.TownRecord) bool { return r.Mod == id }), records...)
+	towns.Offers = append(slices.DeleteFunc(slices.Clone(towns.Offers), func(r mod.OfferRecord) bool { return r.Mod == id }), offers...)
 	return nil
 }

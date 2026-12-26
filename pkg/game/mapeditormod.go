@@ -623,7 +623,8 @@ func (x *MapInspector) missionFiles(rows []mod.Mission, view draftView) error {
 // the view drafts stands in for the mod's own, so a mission its rows hand
 // out is reached.
 func (x *MapInspector) checkMissionSet(missions []mod.Mission, view draftView) error {
-	if x.mod != nil && x.mod.loaded != nil && slices.ContainsFunc(missions, func(m mod.Mission) bool { return m.Kind == mod.MissionCampaign || m.Campaign() && m.GuestParty() }) {
+	if x.mod != nil && x.mod.loaded != nil && (len(x.mod.loaded.Ordered) > 1 && x.contextBase().table != nil ||
+		slices.ContainsFunc(missions, func(m mod.Mission) bool { return m.Kind == mod.MissionCampaign || m.Campaign() && m.GuestParty() })) {
 		rows := make([]mod.Mission, len(missions))
 		for i, m := range missions {
 			rows[i] = mod.CloneMission(m)
@@ -632,7 +633,8 @@ func (x *MapInspector) checkMissionSet(missions []mod.Mission, view draftView) e
 			return err
 		}
 		result := *x.mod.loaded
-		result.Missions = mod.MissionData{Missions: rows, Requires: mod.RequiresOf(result.Ordered)}
+		result.Missions = result.Missions.WithProjectRows(x.mod.id, rows)
+		result.Missions.Requires = mod.RequiresOf(result.Ordered)
 		if src, drafted := view.Towns(); drafted {
 			look, err := mod.DraftText(x.pageLanguage(), view.Draft)
 			if err != nil {

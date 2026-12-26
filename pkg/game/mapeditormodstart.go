@@ -8,7 +8,6 @@ import (
 
 	"againrom/pkg/launch"
 	"againrom/pkg/mod"
-	"againrom/pkg/modrt"
 	"againrom/pkg/namefold"
 	"againrom/pkg/ui"
 )
@@ -184,11 +183,7 @@ func (x *MapInspector) startEntryIssue(e mod.Entry) string {
 		return ""
 	}
 	base := x.archives.BaseID()
-	entries, err := x.projectEntries(e, false)
-	if err != nil {
-		return err.Error()
-	}
-	if _, err := modrt.Load(entries, base, nil, modrt.Options{}); err != nil {
+	if _, err := x.loadProject(e, base, false); err != nil {
 		return err.Error()
 	}
 	return ""

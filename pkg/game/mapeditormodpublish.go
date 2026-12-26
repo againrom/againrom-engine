@@ -12,6 +12,17 @@ import (
 	"againrom/pkg/ui"
 )
 
+func (x *MapInspector) admitPublishDraft(result modrt.Result) error {
+	if len(result.Ordered) == 1 && len(result.Ordered[0].Manifest.Requires) != 0 {
+		var err error
+		result, err = x.loadProject(result.Ordered[0], x.archives.BaseID(), false)
+		if err != nil {
+			return err
+		}
+	}
+	return x.admitMissionPackage(result)
+}
+
 func (s *mapInspectionEdits) publishEditorMod(action, value string) (err error) {
 	x, saved := s.inspector, false
 	defer func() {
@@ -67,11 +78,7 @@ func (s *mapInspectionEdits) publishEditorMod(action, value string) (err error) 
 	if err != nil {
 		return err
 	}
-	entries, err = x.projectEntries(entries[0], false)
-	if err != nil {
-		return err
-	}
-	result, err := modrt.Load(entries, x.archives.BaseID(), nil, modrt.Options{})
+	result, err := x.loadProject(entries[0], x.archives.BaseID(), false)
 	if err != nil {
 		return err
 	}

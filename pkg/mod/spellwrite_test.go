@@ -67,22 +67,30 @@ func TestSpellsWriterAddsTheGlobalTable(t *testing.T) {
 	}
 }
 
-// The run of a mod in the editor reads its spells from the project's draft,
-// and a project without the file holds none.
+// The draft replaces only the project's spells. Required mods keep their
+// spell fields even when the project has no spells file.
 func TestSpellsDraftGoesOverTheFolder(t *testing.T) {
 	folder := Data{}
-	if err := readSpells(DataReader{Mod: "m"}, &folder, SpellsFile, []byte("[[spell]]\ntarget = \"Bless\"\noff = true\n")); err != nil {
+	if err := readSpells(DataReader{Mod: "base"}, &folder, SpellsFile, []byte("[global]\nmana_mul = [3, 4]\n[[spell]]\ntarget = \"Bless\"\nmana = 5\n")); err != nil {
+		t.Fatal(err)
+	}
+	if err := readSpells(DataReader{Mod: "m"}, &folder, SpellsFile, []byte("[global]\nbook_size = 20\n[[spell]]\ntarget = \"Bless\"\noff = true\n")); err != nil {
 		t.Fatal(err)
 	}
 	d := folder
 	if err := OverlayDrafts(DataReader{Mod: "m"}, &d, foldedDrafts{SpellsFile: []byte("[[spell]]\ntarget = \"Haste\"\nbook_position = 1\n")}); err != nil {
 		t.Fatal(err)
 	}
-	if len(d.Spells.Rows) != 1 || d.Spells.Rows[0].Target != "Haste" {
+	if len(d.Spells.Rows) != 2 || d.Spells.Rows[0].Mod != "base" || d.Spells.Rows[1].Target != "Haste" {
 		t.Fatalf("drafted rows %+v", d.Spells.Rows)
 	}
 	d = folder
-	if err := OverlayDrafts(DataReader{Mod: "m"}, &d, foldedDrafts{}); err != nil || !d.Spells.Empty() {
+	if err := OverlayDrafts(DataReader{Mod: "m"}, &d, foldedDrafts{}); err != nil || len(d.Spells.Rows) != 1 ||
+		d.Spells.Rows[0].Mana.Val != 5 || d.Spells.Global.Mana.Num != 3 || d.Spells.Global.BookSize.Set {
 		t.Fatalf("a project without the file: %+v %v", d.Spells, err)
+	}
+	conflict := foldedDrafts{SpellsFile: []byte("[[spell]]\ntarget = \"Bless\"\nmana = 7\n")}
+	if err := OverlayDrafts(DataReader{Mod: "m"}, &d, conflict); err == nil || !strings.Contains(err.Error(), "base") {
+		t.Fatalf("lost the owner of the required field: %v", err)
 	}
 }

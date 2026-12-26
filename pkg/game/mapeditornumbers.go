@@ -10,7 +10,6 @@ import (
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
-	"againrom/pkg/modrt"
 )
 
 const addMapPacksKey = "pack.add"
@@ -67,11 +66,7 @@ func (x *MapInspector) mapSources() *mapNumberSources {
 			break
 		}
 	}
-	entries, err := x.projectEntries(project, true)
-	if err != nil {
-		return n
-	}
-	result, err := modrt.Load(entries, m.base, nil, modrt.Options{})
+	result, err := x.loadProject(project, m.base, true)
 	if err != nil {
 		return n
 	}
@@ -83,7 +78,11 @@ func (x *MapInspector) mapSources() *mapNumberSources {
 }
 
 func mapNumberKeys[K comparable](used map[K]K, local, active map[K]keyStatement, required map[string]bool, visit func(K, keyStatement, bool)) {
-	for key := range used {
+	keys := maps.Keys(used)
+	if used == nil {
+		keys = maps.Keys(local)
+	}
+	for key := range keys {
 		if owner, ok := local[key]; ok {
 			visit(key, owner, false)
 		} else if owner, ok := active[key]; ok && !required[owner.mod] {

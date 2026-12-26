@@ -401,6 +401,44 @@ func TestStructuresPageShowsPictureAndRuinAsOnePair(t *testing.T) {
 	}
 }
 
+func TestRemovingRequirementKeepsTheProjectsBuilding(t *testing.T) {
+	x, _, tower := structuresPage(t)
+	parent := filepath.Dir(tower)
+	project := filepath.Join(parent, "valley")
+	writeModText(t, project, mod.ManifestName, "id = 'valley'\ntitle = 'Valley'\nversion = '1'\napplies-to = ['rom1']\nrequires = ['stone-tower']\n")
+	writeModText(t, project, mod.StructuresFile, "[[structure]]\nkey = 'arch'\nname = 'Arch'\npicture = 'assets/structures/arch.png'\nwidth = 1\nheight = 1\n")
+	writeFileAll(t, filepath.Join(project, "assets", "structures", "arch.png"), assetPNG(t, 32, 32, color.RGBA{R: 80, A: 255}))
+	x.testPlay.ModsFolder = parent
+	x.testPlay.EnabledMods = func() []string { return []string{"stone-tower", "valley"} }
+	base := x.contextBase()
+	ids, err := modClassIDs(firstFreeStructureID(base.structures, base.table.Buildings), 4, "structures", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(project, "maps", "pass.alm")
+	raw := synth.ALM(synth.ALMOptions{Width: 40, Height: 40, Objects: []synth.ALMObject{{X: 16 << 8, Y: 16 << 8, Kind: uint32(ids[3])}}})
+	writeFileAll(t, file, raw)
+	d, err := x.Open(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := d.Edits.(*mapInspectionEdits)
+	arch := keyStatement{"valley", "arch"}
+	if x.mod.report.numbers.structures[ids[3]] != arch {
+		t.Fatal("the arch must follow the three required buildings")
+	}
+	if _, err := s.SetWorkspaceField("package", "requires", ""); err != nil {
+		t.Fatal(err)
+	}
+	m, err := s.model.View()
+	if err != nil || len(m.Objects) != 1 || int(m.Objects[0].Kind) != ids[0] || x.mod.report.numbers.structures[ids[0]] != arch {
+		t.Fatalf("the arch did not move to the first free number: %v", err)
+	}
+	if _, err := s.Undo(); err != nil || !bytes.Equal(s.model.Bytes(), raw) || !slices.Equal(s.workspace.Package.Manifest.Requires, []string{"stone-tower"}) {
+		t.Fatalf("undo did not restore the map and its requirement: %v", err)
+	}
+}
+
 func TestMapPackChoiceKeepsTheBuildingAcrossLoadOrders(t *testing.T) {
 	x, _, tower := structuresPage(t)
 	parent := filepath.Dir(tower)

@@ -1,6 +1,7 @@
 package mod
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -219,6 +220,19 @@ func dropItems(d *Data, id string) {
 	d.Items.Changes = slices.DeleteFunc(d.Items.Changes, func(c ItemChange) bool { return c.Mod == id && fixed(c.File) })
 	if d.Items.Empty() {
 		d.Items.Mods = nil
+	}
+}
+
+func dropSpells(d *Data, id string) {
+	d.Spells.Rows = slices.DeleteFunc(slices.Clone(d.Spells.Rows), func(r SpellRow) bool { return r.Mod == id })
+	d.Spells.Pictures = nil
+	d.Spells.Global.keepGlobals(func(k SpellGlobalKey) bool { return d.spellGlobals[k.Key] != id })
+	own := func(_ string, owner string) bool { return owner == id }
+	d.spellGlobals, d.spellFields = maps.Clone(d.spellGlobals), maps.Clone(d.spellFields)
+	maps.DeleteFunc(d.spellGlobals, own)
+	maps.DeleteFunc(d.spellFields, own)
+	if len(d.spellGlobals) == 0 {
+		d.Spells.Global = SpellGlobal{}
 	}
 }
 

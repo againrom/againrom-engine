@@ -156,11 +156,7 @@ func (x *MapInspector) openModContext(m *editorMod, e mod.Entry, root string, vi
 	if draft != nil && draft.Project != nil {
 		e.Manifest.Requires = draft.Package.Manifest.Requires
 	}
-	entries, err := x.projectEntries(e, false)
-	if err != nil {
-		return err
-	}
-	result, err := modrt.Load(entries, base, nil, modrt.Options{})
+	result, err := x.loadProject(e, base, false)
 	if err != nil {
 		return err
 	}

@@ -277,6 +277,14 @@ func (x *MapInspector) enabledEntries(project mod.Entry) ([]mod.Entry, error) {
 	return entries, nil
 }
 
+func (x *MapInspector) loadProject(project mod.Entry, base string, all bool) (modrt.Result, error) {
+	entries, err := x.projectEntries(project, all)
+	if err != nil {
+		return modrt.Result{}, err
+	}
+	return modrt.Load(entries, base, nil, modrt.Options{})
+}
+
 func (x *MapInspector) projectEntries(project mod.Entry, all bool) ([]mod.Entry, error) {
 	if !all && len(project.Manifest.Requires) == 0 {
 		return []mod.Entry{project}, nil

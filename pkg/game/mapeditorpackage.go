@@ -665,6 +665,7 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 		from = x.mod.dir
 	}
 	if opts.publish {
+		plan.Check = x.admitPublishDraft
 		s.startSave()
 		s.savedWhole, publishing = true, true
 	}

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -44,6 +45,13 @@ func (m Mission) ByFileName() bool { return m.byName }
 // that wait for Listed stay as read; file-form rows are left out.
 func (d MissionData) WithMissions(rows []Mission) MissionData {
 	d.Missions = missionRows(rows)
+	return d
+}
+
+func (d MissionData) WithProjectRows(id string, listed []Mission) MissionData {
+	d.maps = slices.DeleteFunc(slices.Clone(d.maps), func(m missionMap) bool { return m.Mod == id })
+	d.Missions = slices.DeleteFunc(slices.Clone(d.Missions), func(m Mission) bool { return m.Mod == id })
+	d.Missions = append(d.Missions, listed...)
 	return d
 }
 

@@ -389,6 +389,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] Moving a selection stops before it can lose or duplicate trees at the protected border.
 - [ROM2] Height, object and passability brush outlines stop at the protected border.
 - [ROM2] The bridge outline now shows the right size for a click, a drag or an erase.
+- [BASE] Renaming a mission before its first map save keeps its draft map, pages, dialogues and variable labels together.
+- [BASE] Removing a required mod keeps the remaining buildings, creatures, scenery, items and materials on the open map under their new numbers.
+- [BASE] Campaign previews keep missions and towns from required mods when you edit the project.
+- [BASE] Editing a mod keeps spell changes from required mods and warns when two mods set the same spell field.
+- [BASE] Save and publish now checks the draft with its required mods enabled.
 
 ## 0.180.0
 
