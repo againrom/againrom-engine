@@ -44,6 +44,9 @@ type BuildRules struct {
 	StraightCone StraightCone
 	// OutpostSpread: the type-10 pass keeps the members' spread (R2-ENGINE-511).
 	OutpostSpread bool
+	// PoolUnitOnly: the reuse list passes over a Human or Humanoid body
+	// (R2-ENGINE-7142).
+	PoolUnitOnly bool
 	// InnOwnerGroups: the Inn's group-kill offers skip the Inn owner's groups
 	// (R2-ENGINE-537).
 	InnOwnerGroups bool

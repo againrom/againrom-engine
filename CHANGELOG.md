@@ -319,6 +319,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] The page of a new hero shows health and mana as the original does, 139 of 142 for the first fighter: the chosen skill raises the greatest value, and the hero is filled up when you accept.
 - [BASE] A mission tip left open does not come back in the next mission once you have closed a tip in the town.
 - [BASE] The line about a unit the game does not know stays ten seconds. Before, it was gone after five.
+- [ROM2] In the Russian game, Summon and Control Spirit no longer use the body of a fallen person or humanoid for the new creature. Only a plain creature's body is used, as in the original.
 
 ### For map makers and modders
 

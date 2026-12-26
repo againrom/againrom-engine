@@ -183,6 +183,10 @@ type Profile struct {
 	// RenameLimit is how many characters of a name typed on the character page
 	// are kept, 0 for no cut (R2-ENGINE-6140).
 	RenameLimit int
+
+	// PoolUnitOnly: Summon and Control Spirit reuse only a plain Unit's body
+	// and pass over a Human or Humanoid body (R2-ENGINE-7142).
+	PoolUnitOnly bool
 }
 
 // GameOf is the profile's game.
@@ -281,7 +285,9 @@ var Profiles = []Profile{
 		// displaced marked piece.
 		InnEnchantMark: true,
 		// R2-ENGINE-1828: the Russian sack merge refuses a bag at 1024 entries.
-		DeathSackCap:      1024,
+		DeathSackCap: 1024,
+		// R2-ENGINE-7142: the Russian reuse pool passes over Human and Humanoid bodies.
+		PoolUnitOnly:      true,
 		QuietSessionBlows: true,
 		SessionBless:      true,
 		// The Russian dedicated server's rules, as the bless above.

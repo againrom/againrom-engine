@@ -2202,7 +2202,7 @@ type World struct {
 	removedNativeBases    []NativeActorBasisRecord
 	deadBodies            []DeadBody
 	// Summons, raised creatures and departing units in pool order.
-	reuse []EntityID
+	reuse []pooledUnit
 	// runtimeOrphans are the runtime-id bits a LOAD marked that no object carries.
 	runtimeOrphans []uint16
 	currentPlayers *currentPlayerState

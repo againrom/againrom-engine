@@ -149,7 +149,7 @@ func TestSecondAnimateTakesTheFirstCorpseOfTheDeadList(t *testing.T) {
 func TestSecondAnimateReusesTheOlderPooledUnit(t *testing.T) {
 	w := animateWorld(t, goneBody(2, 10, 10), animateCorpse(3, 2))
 	w.remove([]EntityID{2})
-	w.joinReuseList(2)
+	w.joinReuseList(2, false)
 	if ids := terminalIDs(w); !reflect.DeepEqual(ids, []EntityID{2}) {
 		t.Fatalf("pooled rows %v, want [2]", ids)
 	}
@@ -187,7 +187,7 @@ func TestSecondAnimateFailedPlacementLeavesTheTakenUnitGone(t *testing.T) {
 
 	w = animateWorld(t, goneBody(2, 10, 10), animateCorpse(3, 2), blocker)
 	w.remove([]EntityID{2})
-	w.joinReuseList(2)
+	w.joinReuseList(2, false)
 	w.ordinaryEffectPayload(0, 1, w.spells[0], 17)
 	if len(w.entities) != 2 || w.entities[1].ID != 9 {
 		t.Fatalf("failed placement left actors %+v", actorKinds(w))
@@ -236,8 +236,8 @@ func TestSecondSummonReusesTheIdOfAFinishedUnit(t *testing.T) {
 func TestSecondSummonTakesThePoolInListOrder(t *testing.T) {
 	w := summonWorld(t, 0x25, 0, goneBody(2, 3, 3), goneBody(3, 4, 3))
 	w.remove([]EntityID{3, 2})
-	w.joinReuseList(3)
-	w.joinReuseList(2)
+	w.joinReuseList(3, false)
+	w.joinReuseList(2, false)
 	for _, want := range []EntityID{3, 2, 4} {
 		if !w.ordinaryEffectPayload(0, 0, w.spells[0], 50) || indexOfEntity(w.entities, want) < 0 {
 			t.Fatalf("Summon did not build id %d: %+v", want, actorKinds(w))
@@ -264,7 +264,7 @@ func TestSecondSummonFailedPlacementLeavesTheTakenUnitGone(t *testing.T) {
 	}
 	w := summonWorld(t, 0x25, 0, append(ring, goneBody(id, 3, 3))...)
 	w.remove([]EntityID{id})
-	w.joinReuseList(id)
+	w.joinReuseList(id, false)
 	if w.ordinaryEffectPayload(0, 0, w.spells[0], 50) {
 		t.Fatal("Summon landed with no free cell")
 	}
@@ -447,4 +447,79 @@ func TestSecondSummonTakesDepartedUnitsInPlayerOrder(t *testing.T) {
 		}
 	}
 	cloneWorld(t, w)
+}
+
+// TestSecondPoolSkipsPeopleOnlyInRussianBuild runs Summon and Control Spirit
+// on a pool holding a departed Human and a plain Unit, before and after the
+// world byte form and on an older form without the class section
+// (R2-ENGINE-459, R2-ENGINE-7142). Its fixtures are those of
+// TestSecondSummonTakesDepartedUnitsInPlayerOrder.
+func TestSecondPoolSkipsPeopleOnlyInRussianBuild(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		russian bool
+		wantNew EntityID
+	}{
+		{"English", false, 2},
+		{"Russian", true, 3},
+	} {
+		for _, arm := range []string{"Summon", "Control Spirit"} {
+			t.Run(tc.name+"/"+arm, func(t *testing.T) {
+				person, unit := spEnt(2, 4, 4), spEnt(3, 5, 5)
+				person.Humanoid, person.Owner = true, 2
+				unit.Owner = 2
+				var w *World
+				cast := func(w *World) bool {
+					if arm == "Summon" {
+						return w.ordinaryEffectPayload(0, 0, w.spells[0], 50)
+					}
+					return w.ordinaryEffectPayload(0, indexOfEntity(w.entities, 6), w.spells[0], 17)
+				}
+				if arm == "Summon" {
+					w = summonWorld(t, 0x25, 0, person, unit)
+				} else {
+					w = animateWorld(t, person, unit, animateCorpse(6, 2))
+				}
+				w.removePlayerUnits(2)
+				if got := w.ReuseList(); !reflect.DeepEqual(got, []EntityID{2, 3}) {
+					t.Fatalf("departed pool %v, want [2 3]", got)
+				}
+				raw, err := w.MarshalBinary()
+				if err != nil {
+					t.Fatal(err)
+				}
+				env, ok := readWrapper(raw, reuseClassFormVersion)
+				if !ok {
+					t.Fatalf("mixed pool form begins with %d, want the class section", raw[0])
+				}
+				w = cloneWorld(t, w)
+				w.SetBuildRules(BuildRules{PoolUnitOnly: tc.russian})
+				if !cast(w) {
+					t.Fatalf("%s did not land", arm)
+				}
+				got, ok := w.Entity(tc.wantNew)
+				other := EntityID(3)
+				if tc.wantNew == 3 {
+					other = 2
+				}
+				if !ok || !got.Alive() || got.Humanoid {
+					t.Fatalf("%s: actor %d = %+v, %v; want the plain creature", arm, tc.wantNew, got, ok)
+				}
+				if _, still := w.Entity(other); still {
+					t.Fatalf("%s: other departed unit %d still stands", arm, other)
+				}
+				old := &World{spellCreatures: w.spellCreatures, ghost: w.ghost}
+				old.SetBuildRules(BuildRules{PoolUnitOnly: tc.russian})
+				if err := old.UnmarshalBinary(env.base()); err != nil {
+					t.Fatalf("old form: %v", err)
+				}
+				if !cast(old) {
+					t.Fatalf("%s did not land from the old form", arm)
+				}
+				if _, ok := old.Entity(2); !ok {
+					t.Fatalf("%s old form passed over the first pool id", arm)
+				}
+			})
+		}
+	}
 }

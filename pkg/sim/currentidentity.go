@@ -179,7 +179,7 @@ func (w *World) actorIdentityFields(ref func(*EntityID)) {
 		ref(&w.removedNativeBases[i].ID)
 	}
 	for i := range w.reuse {
-		ref(&w.reuse[i])
+		ref(&w.reuse[i].id)
 	}
 	for i := range w.deadBodies {
 		ref(&w.deadBodies[i].ID)

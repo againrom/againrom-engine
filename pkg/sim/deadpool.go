@@ -64,7 +64,14 @@ func (w *World) corpseList() []int {
 	return out
 }
 
-// Departing units keep only their reserved id in the pool (R2-ENGINE-5905).
+// pooledUnit is one unit of the reuse list: its id and whether its body was a
+// Human or Humanoid, which the Russian pool passes over (R2-ENGINE-7142).
+type pooledUnit struct {
+	id       EntityID
+	humanoid bool
+}
+
+// Departing units keep their reserved id and class in the pool (R2-ENGINE-5905).
 func (w *World) pooledDead() (EntityID, bool) {
 	finished := func(id EntityID) bool {
 		if indexOfEntity(w.entities, id) >= 0 {
@@ -82,20 +89,32 @@ func (w *World) pooledDead() (EntityID, bool) {
 		}
 		return uint64(id) < w.entityIDFloor
 	}
-	if i := slices.IndexFunc(w.reuse, finished); i >= 0 {
-		return w.reuse[i], true
+	for _, r := range w.reuse {
+		if !finished(r.id) || w.build.PoolUnitOnly && r.humanoid {
+			continue
+		}
+		return r.id, true
 	}
 	return 0, false
 }
 
-func (w *World) joinReuseList(id EntityID) {
-	if !slices.Contains(w.reuse, id) {
-		w.reuse = append(slices.Clone(w.reuse), id)
+func (w *World) joinReuseList(id EntityID, humanoid bool) {
+	w.reuse = slices.Clone(w.reuse)
+	if i := slices.IndexFunc(w.reuse, func(r pooledUnit) bool { return r.id == id }); i >= 0 {
+		w.reuse[i].humanoid = humanoid
+		return
 	}
+	w.reuse = append(w.reuse, pooledUnit{id, humanoid})
 }
 
 // ReuseList is the current session's pool, head first.
-func (w *World) ReuseList() []EntityID { return slices.Clone(w.reuse) }
+func (w *World) ReuseList() []EntityID {
+	ids := make([]EntityID, len(w.reuse))
+	for i, r := range w.reuse {
+		ids[i] = r.id
+	}
+	return ids
+}
 
 // RestoreReuseList adopts the World byte form's list. It changes nothing on
 // refusal.
@@ -107,7 +126,11 @@ func (w *World) RestoreReuseList(ids []EntityID) error {
 		}
 		seen[id] = true
 	}
-	w.reuse = slices.Clone(ids)
+	entries := make([]pooledUnit, len(ids))
+	for i, id := range ids {
+		entries[i] = pooledUnit{id: id}
+	}
+	w.reuse = entries
 	return nil
 }
 
@@ -116,7 +139,7 @@ func (w *World) RestoreReuseList(ids []EntityID) error {
 // arm unlinks the unit from the corpse list and frees its holdings
 // (R2-ENGINE-781). The build puts a reused unit back on the reuse list.
 func (w *World) takePooledDead(id EntityID) {
-	w.reuse = slices.DeleteFunc(slices.Clone(w.reuse), func(v EntityID) bool { return v == id })
+	w.reuse = slices.DeleteFunc(slices.Clone(w.reuse), func(v pooledUnit) bool { return v.id == id })
 	w.clearPoolBody(id)
 }
 
@@ -262,8 +285,8 @@ func (w *World) appendReuseList(b []byte) []byte {
 		return b
 	}
 	ws := beginWrapper(b)
-	for _, id := range w.reuse {
-		b = binary.LittleEndian.AppendUint32(b, uint32(id))
+	for _, r := range w.reuse {
+		b = binary.LittleEndian.AppendUint32(b, uint32(r.id))
 	}
 	return endWrapper(b, ws, reuseListFormVersion)
 }
@@ -287,6 +310,57 @@ func (w *World) unmarshalReuseList(data []byte, proof formProof) error {
 		ids = append(ids, EntityID(binary.LittleEndian.Uint32(s)))
 	}
 	if next.RestoreReuseList(ids) != nil || !next.marshalsTo(data, proof) {
+		return fail()
+	}
+	*w = next
+	return nil
+}
+
+// reuseClassFormVersion carries which reuse ids hold a Human or Humanoid
+// body; a World with none writes no section.
+const reuseClassFormVersion byte = 176
+
+func (w *World) appendReuseClasses(b []byte) []byte {
+	if !slices.ContainsFunc(w.reuse, func(r pooledUnit) bool { return r.humanoid }) {
+		return b
+	}
+	ws := beginWrapper(b)
+	bits := make([]byte, (len(w.reuse)+7)/8)
+	for i, r := range w.reuse {
+		if r.humanoid {
+			bits[i/8] |= 1 << uint(i%8)
+		}
+	}
+	b = append(b, bits...)
+	return endWrapper(b, ws, reuseClassFormVersion)
+}
+
+func (w *World) unmarshalReuseClasses(data []byte, proof formProof) error {
+	fail := func() error { return fmt.Errorf("malformed reuse class section") }
+	env, ok := readWrapper(data, reuseClassFormVersion)
+	if !ok || len(env.section()) == 0 {
+		return fail()
+	}
+	next := *w
+	if err := next.unmarshalForm(env.base(), proof); err != nil {
+		return err
+	}
+	n := len(next.reuse)
+	s := env.section()
+	if n == 0 || len(s) != (n+7)/8 {
+		return fail()
+	}
+	if extra := uint(n % 8); extra != 0 && s[len(s)-1]>>extra != 0 {
+		return fail()
+	}
+	people := false
+	for i := range next.reuse {
+		if s[i/8]>>(uint(i)%8)&1 != 0 {
+			next.reuse[i].humanoid = true
+			people = true
+		}
+	}
+	if !people || !next.marshalsTo(data, proof) {
 		return fail()
 	}
 	*w = next

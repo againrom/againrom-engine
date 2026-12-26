@@ -107,7 +107,7 @@ func pooledAnimateWorld(t *testing.T, corpses ...Entity) *World {
 	if !w.remove([]EntityID{2}) || len(w.CurrentTerminalActors()) != 1 {
 		t.Fatal("no pooled unit")
 	}
-	w.joinReuseList(2)
+	w.joinReuseList(2, false)
 	return w
 }
 

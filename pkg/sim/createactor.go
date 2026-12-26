@@ -30,7 +30,7 @@ type actorCreationProfile struct {
 	// A successful reuse restores the taken unit at its old list position.
 	reuse     EntityID
 	keepsID   bool
-	poolOrder []EntityID
+	poolOrder []pooledUnit
 	// ungrouped: no new Group; the caller puts the actor in its Group.
 	ungrouped bool
 	// runtimeID is the runtime id the actor takes; 0 takes the allocator's.
@@ -165,9 +165,14 @@ func (w *World) createActor(template Entity, pack []ItemStack, worn [EquipSlots]
 	}
 	n.setInnLevel(id, level)
 	if p.poolOrder != nil {
-		n.reuse = p.poolOrder
+		n.reuse = slices.Clone(p.poolOrder)
+		for i := range n.reuse {
+			if n.reuse[i].id == id {
+				n.reuse[i].humanoid = template.Humanoid
+			}
+		}
 	} else if p.pooled {
-		n.joinReuseList(id)
+		n.joinReuseList(id, template.Humanoid)
 	}
 	*w = n
 	return id, nil

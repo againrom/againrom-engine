@@ -105,11 +105,12 @@ func (w *World) leavePass() {
 // Detached corpses stay on the dead list (R2-ENGINE-5905).
 func (w *World) removePlayerUnits(player uint32) {
 	var gone []EntityID
+	var humanoid []bool
 	indices, _ := w.playerUnits(player)
 	for _, i := range indices {
 		w.takeOffMap(i)
 		e := &w.entities[i]
-		gone = append(gone, e.ID)
+		gone, humanoid = append(gone, e.ID), append(humanoid, e.Humanoid)
 		e.Undying = false
 		e.setCurrentHealth(leftUnitHealth)
 		e.Decay = DecayStage(consumedCorpseStage)
@@ -122,14 +123,14 @@ func (w *World) removePlayerUnits(player uint32) {
 	w.inn.InnGuests = slices.DeleteFunc(slices.Clone(w.inn.InnGuests), func(v BuildingVisit) bool { return containsID(gone, v.Entity) })
 	w.leaveShops(gone...)
 	w.remove(gone)
-	for _, id := range gone {
+	for i, id := range gone {
 		if indexOfEntity(w.entities, id) >= 0 {
 			continue
 		}
 		w.expireBodyAttachments(id)
 		if w.spellRow().armRows {
 			w.clearPoolBody(id)
-			w.joinReuseList(id)
+			w.joinReuseList(id, humanoid[i])
 		} else {
 			w.takePooledDead(id)
 		}
