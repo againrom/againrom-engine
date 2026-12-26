@@ -47,7 +47,7 @@ func lightPlaneSites(contexts ...string) func(string, string) bool {
 func lightPlaneNowhere(string, string) bool { return false }
 
 var lightPlaneFieldShape = lightPlaneShape{
-	"the light plane is read here; read it through Viewer.mergeLight, which cornerScales and spellSpriteFactor ask",
+	"the light plane is read here; read it through Viewer.mergeLight, which cornerScales and spellSpriteRow ask",
 	true, lightPlaneSites("buildLightPlane", "Viewer.mergeLight")}
 
 var formerLightField = lightPlaneShape{
@@ -60,7 +60,7 @@ var formerLightSetter = lightPlaneShape{
 
 var lightPlaneShapes = map[string]lightPlaneShape{
 	"frameLight": {
-		"the light plane is read here; read it through Viewer.mergeLight, which cornerScales and spellSpriteFactor ask",
+		"the light plane is read here; read it through Viewer.mergeLight, which cornerScales and spellSpriteRow ask",
 		true, lightPlaneSites("Viewer.SetLightSources", "Viewer.mergeLight")},
 	"cellLevels":           lightPlaneFieldShape,
 	"cellTerrain":          lightPlaneFieldShape,
@@ -76,8 +76,8 @@ var lightPlaneShapes = map[string]lightPlaneShape{
 		"the light setter is called here; mapWorld.push hands the viewer each frame's one source list",
 		false, func(f, c string) bool { return f == lightPushFile && c == "mapWorld.push" }},
 	"mergeLight": {
-		"the light merge is asked here; cornerScales and spellSpriteFactor are its readers",
-		true, lightPlaneSites("Viewer.cornerScales", "Viewer.spellSpriteFactor")},
+		"the light merge is asked here; cornerScales and spellSpriteRow are its readers",
+		true, lightPlaneSites("Viewer.cornerScales", "Viewer.spellSpriteRow")},
 	"buildLightPlane": {
 		"a light plane is built here; SetLightSources builds the one plane",
 		true, lightPlaneSites("Viewer.SetLightSources")},

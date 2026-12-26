@@ -36,7 +36,7 @@ func TestGraphics1190DynamicLightKeepsDayNight(t *testing.T) {
 		t.Fatal("missing dynamic light")
 	}
 	v.SetGraphicsOptions(GraphicsOptions{DisableLighting: true})
-	if v.cornerScales(3, 3) != ([4]float32{3, 3, 3, 3}) || v.spellSpriteFactor(cell) <= 1 || v.Sun() != sun || !v.TimeFlow() {
+	if v.cornerScales(3, 3) != ([4]float32{3, 3, 3, 3}) || v.spellSpriteRow(cell) != 0 || v.Sun() != sun || !v.TimeFlow() {
 		t.Fatal("dynamic switch changed day/night or dropped a Light cell row")
 	}
 	v.SetGraphicsOptions(GraphicsOptions{})

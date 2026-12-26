@@ -86,7 +86,7 @@ var lightOptions = []lightOption{
 func lightFloat(f float32) string { return strconv.FormatFloat(float64(f), 'g', -1, 32) }
 
 // TestTheMergedLightOfEachFrameIsUnchanged records cornerScales at every
-// corner and spellSpriteFactor at every cell of each fixture frame, on a lit
+// corner and spellSpriteRow at every cell of each fixture frame, on a lit
 // map and on one whose left column is the black margin, in each viewer
 // state. The recorded answers are the two-setter viewer's.
 func TestTheMergedLightOfEachFrameIsUnchanged(t *testing.T) {
@@ -117,9 +117,9 @@ func TestTheMergedLightOfEachFrameIsUnchanged(t *testing.T) {
 				for ty := 0; ty < cliffH; ty++ {
 					for tx := 0; tx < cliffW; tx++ {
 						sc := v.cornerScales(tx, ty)
-						fmt.Fprintf(&b, "%s %s %s %d,%d corners %s %s %s %s sprite %s\n", m.name, o.name, f.name, tx, ty,
+						fmt.Fprintf(&b, "%s %s %s %d,%d corners %s %s %s %s sprite %d\n", m.name, o.name, f.name, tx, ty,
 							lightFloat(sc[0]), lightFloat(sc[1]), lightFloat(sc[2]), lightFloat(sc[3]),
-							lightFloat(v.spellSpriteFactor(image.Pt(tx, ty))))
+							v.spellSpriteRow(image.Pt(tx, ty)))
 					}
 				}
 			}

@@ -51,26 +51,25 @@ func TestALightStampTakesTheBrighterOfStampAndTerrain(t *testing.T) {
 func TestTheUnitMergeOfLightStamps(t *testing.T) {
 	v := lightStampViewer(t)
 	v.sun = terrain.Light{Ambient: 48}
-	normal := terrain.ShadeScale(4*12 + 32)
 	cell := image.Pt(2, 2)
 	var four []LightStamp
 	for _, c := range []image.Point{{0, 0}, {1, 0}, {0, 1}, {1, 1}} {
 		four = append(four, LightStamp{Vertex: cell.Add(c), Level: 40})
 	}
 	v.SetLightSources(LightSources(nil, four))
-	if got, want := v.spellSpriteFactor(cell), terrain.ShadeScale(4*2+32)/normal; got != want {
-		t.Errorf("four corners at 40: factor %v, want %v", got, want)
+	if got, want := v.spellSpriteRow(cell), 2; got != want {
+		t.Errorf("four corners at 40: row %v, want %v", got, want)
 	}
 	v.SetLightSources(LightSources(nil, []LightStamp{{Vertex: cell, Level: 0}}))
-	if got, want := v.spellSpriteFactor(cell), terrain.ShadeScale(4*9+32)/normal; got != want {
-		t.Errorf("one corner at 0: factor %v, want %v", got, want)
+	if got, want := v.spellSpriteRow(cell), 9; got != want {
+		t.Errorf("one corner at 0: row %v, want %v", got, want)
 	}
-	if got := v.spellSpriteFactor(image.Pt(5, 5)); got != 1 {
-		t.Errorf("an unstamped cell: factor %v, want 1", got)
+	if got := v.spellSpriteRow(image.Pt(5, 5)); got != 12 {
+		t.Errorf("an unstamped cell: row %v, want 12", got)
 	}
 	v.SetLightSources(LightSources([]SpellLightCell{{Cell: cell, Terrain: 0.5, Sprite: 0.5}}, four))
-	if got, want := v.spellSpriteFactor(cell), terrain.ShadeScale(4*2+32)/normal; got != want {
-		t.Errorf("Darkness under a bolt: factor %v, want %v", got, want)
+	if got, want := v.spellSpriteRow(cell), 2; got != want {
+		t.Errorf("Darkness under a bolt: row %v, want %v", got, want)
 	}
 }
 
@@ -86,30 +85,30 @@ func TestDynamicLightingOffLightsUnitsAndNotGround(t *testing.T) {
 		point = append(point, LightStamp{Vertex: cell.Add(c), Level: 0, Point: true})
 	}
 	v.SetLightSources(LightSources(nil, path))
-	lit := v.spellSpriteFactor(cell)
-	if lit <= 1 || v.cornerScales(cell.X, cell.Y) == base {
-		t.Fatalf("Dynamic lighting on: factor %v and ground %v; want both lit", lit, v.cornerScales(cell.X, cell.Y))
+	lit := v.spellSpriteRow(cell)
+	if lit != 0 || v.cornerScales(cell.X, cell.Y) == base {
+		t.Fatalf("Dynamic lighting on: row %v and ground %v; want both lit", lit, v.cornerScales(cell.X, cell.Y))
 	}
 
 	v.SetGraphicsOptions(GraphicsOptions{DisableLighting: true})
 	if got := v.cornerScales(cell.X, cell.Y); got != base {
 		t.Errorf("Dynamic lighting off: ground %v, want unlit %v", got, base)
 	}
-	if got := v.spellSpriteFactor(cell); got != lit {
-		t.Errorf("Dynamic lighting off: unit factor %v, want the bolt's %v", got, lit)
+	if got := v.spellSpriteRow(cell); got != lit {
+		t.Errorf("Dynamic lighting off: unit row %v, want the bolt's %v", got, lit)
 	}
 	v.SetLightSources(LightSources(nil, point))
-	if got := v.spellSpriteFactor(cell); got != 1 {
-		t.Errorf("Dynamic lighting off: a point stamp lit the unit, factor %v", got)
+	if got := v.spellSpriteRow(cell); got != 12 {
+		t.Errorf("Dynamic lighting off: a point stamp lit the unit, row %v", got)
 	}
 	v.SetGraphicsOptions(GraphicsOptions{})
-	if got := v.spellSpriteFactor(cell); got != lit {
-		t.Errorf("Dynamic lighting on: point stamp unit factor %v, want %v", got, lit)
+	if got := v.spellSpriteRow(cell); got != lit {
+		t.Errorf("Dynamic lighting on: point stamp unit row %v, want %v", got, lit)
 	}
 }
 
-// DIV-4974: the Darkness and Light cell rows reach the ground and the unit
-// factor whatever the Lighting option says; MAGIC-UNITLIGHT-057 reads none.
+// DIV-4974: the Darkness and Light cell rows reach the ground and the unit's
+// row whatever the Lighting option says; MAGIC-UNITLIGHT-057 reads none.
 func TestDarknessAndLightRowsApplyWithLightingOffAndOn(t *testing.T) {
 	for _, off := range []bool{false, true} {
 		for _, row := range []struct {
@@ -125,17 +124,17 @@ func TestDarknessAndLightRowsApplyWithLightingOffAndOn(t *testing.T) {
 			v.SetGraphicsOptions(GraphicsOptions{DisableLighting: off})
 			cell := row.cell.Cell
 			base := baseScales(v, cliffW, cliffH, cell.X, cell.Y)
-			baseFactor := v.spellSpriteFactor(cell)
+			baseRow := v.spellSpriteRow(cell)
 			v.SetLightSources(LightSources([]SpellLightCell{row.cell}, nil))
 			got := v.cornerScales(cell.X, cell.Y)
-			factor := v.spellSpriteFactor(cell)
+			spriteRow := v.spellSpriteRow(cell)
 			for i := range got {
 				if row.darker && !(got[i] < base[i]) || !row.darker && !(got[i] > base[i]) {
 					t.Errorf("%s, Lighting off=%v: corner %d scale %v, unlit %v", row.name, off, i, got[i], base[i])
 				}
 			}
-			if row.darker && !(factor < baseFactor) || !row.darker && !(factor > baseFactor) {
-				t.Errorf("%s, Lighting off=%v: unit factor %v, unlit %v", row.name, off, factor, baseFactor)
+			if row.darker && !(spriteRow > baseRow) || !row.darker && !(spriteRow < baseRow) {
+				t.Errorf("%s, Lighting off=%v: unit row %v, unlit %v", row.name, off, spriteRow, baseRow)
 			}
 			v.SetLightSources(nil)
 			if v.cornerScales(cell.X, cell.Y) != base {

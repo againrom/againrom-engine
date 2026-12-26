@@ -29,6 +29,12 @@ func clampSpriteRow(row int) int {
 	return row
 }
 
+// SpriteRowOfGain is the row whose gain is nearest to gain, the inverse of
+// 2*(SpriteRowCount-row)/spriteRowDivisor.
+func SpriteRowOfGain(gain float32) int {
+	return clampSpriteRow(SpriteRowCount - int(gain*spriteRowDivisor/2+0.5))
+}
+
 // SpriteChannel shades one 8-bit palette channel at a ramp row, exactly as
 // TERR-LIGHT-060:
 //

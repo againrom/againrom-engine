@@ -702,11 +702,11 @@ type SpellLightCell struct {
 	Terrain, Sprite float32
 }
 
-// spellSpriteFactor is one cell's sprite gain from the frame's light plane
-// (mergeLight).
-func (v *Viewer) spellSpriteFactor(cell image.Point) float32 {
-	_, factor := v.mergeLight(readLightSprite, cell)
-	return factor
+// spellSpriteRow is the palette row a sprite of cell is drawn from by the
+// frame's light plane (mergeLight).
+func (v *Viewer) spellSpriteRow(cell image.Point) int {
+	_, row := v.mergeLight(readLightSprite, cell)
+	return row
 }
 
 // ShotScale is the fixed-point scale MapEntity.Shot's coordinates are

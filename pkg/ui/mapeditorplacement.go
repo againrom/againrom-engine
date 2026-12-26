@@ -154,7 +154,7 @@ func (e *MapEditor) placement() (placementFrame, bool) {
 			for _, p := range v.structurePlacements() {
 				if sprites.floor && p.Class != nil && p.Class.Flat && int(p.StructureID) == index {
 					if rect, ok := spriteScreenRect(p.Rect(), v.cam); ok {
-						f.Sprites = append(f.Sprites, staticScreenRect{screenRect: rect, Frame: p.Frame, Brightness: 1})
+						f.Sprites = append(f.Sprites, staticScreenRect{screenRect: rect, Frame: p.Frame})
 					}
 				}
 			}

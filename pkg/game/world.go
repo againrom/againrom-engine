@@ -5346,9 +5346,8 @@ func spellLightingCells(effects []sim.CellEffect, bounds sim.Bounds, lightOf fun
 			if terrainBrightness > 0 {
 				out[i].Terrain = terrainBrightness
 			}
-			// Max on the gain scale makes an intersecting Light/Darkness cell
-			// independent of effect-record order.
-			if spriteBrightness > out[i].Sprite {
+			// Darkness is set after Light, whatever the record order (MAGIC-1150).
+			if spriteBrightness > 0 && (out[i].Sprite == 0 || spriteBrightness < out[i].Sprite) {
 				out[i].Sprite = spriteBrightness
 			}
 			return

@@ -15,7 +15,7 @@ const lightPlaneSource = "package ui\n" +
 	"func buildLightPlane(rows []LightSource) lightPlane { var p lightPlane; p.cellLevels, p.cellTerrain, p.vertexStamps, p.pathStamps = nil, nil, nil, nil; return p }\n" +
 	"func (v *Viewer) mergeLight(r R, c P) ([4]float32, float32) { _, _, _, _ = v.frameLight.cellLevels, v.frameLight.cellTerrain, v.frameLight.vertexStamps, v.frameLight.pathStamps; return [4]float32{}, 1 }\n" +
 	"func (v *Viewer) cornerScales(x, y int) [4]float32 { sc, _ := v.mergeLight(0, P{}); return sc }\n" +
-	"func (v *Viewer) spellSpriteFactor(c P) float32 { _, f := v.mergeLight(1, c); return f }\n"
+	"func (v *Viewer) spellSpriteRow(c P) float32 { _, f := v.mergeLight(1, c); return f }\n"
 
 const lightPushSource = "package game\nfunc (mw *mapWorld) push() { mw.view.SetLightSources(mw.lightSources(nil)) }\n"
 

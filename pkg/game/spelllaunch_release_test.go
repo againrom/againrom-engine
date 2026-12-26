@@ -216,9 +216,9 @@ func TestReleaseLightningLeavesTheStaffTipAndTheHandInEightDirections(t *testing
 	}
 }
 
-// unitScales is the sorted colour scales of the sprites drawn with the
+// unitRows is the sorted palette rows of the sprites drawn with the
 // unit's frame, and the screen boxes of every sprite.
-func unitScales(t *testing.T, mw *mapWorld, unit sim.EntityID, draws []ui.HeadlessArtDraw) (string, []image.Rectangle) {
+func unitRows(t *testing.T, mw *mapWorld, unit sim.EntityID, draws []ui.HeadlessArtDraw) (string, []image.Rectangle) {
 	t.Helper()
 	var actor ui.MapEntity
 	for _, d := range mw.entityDraws() {
@@ -226,7 +226,7 @@ func unitScales(t *testing.T, mw *mapWorld, unit sim.EntityID, draws []ui.Headle
 			actor = d
 		}
 	}
-	var scales []float64
+	var rows []int
 	var boxes []image.Rectangle
 	for _, d := range draws {
 		if d.Kind != "sprite" {
@@ -236,14 +236,14 @@ func unitScales(t *testing.T, mw *mapWorld, unit sim.EntityID, draws []ui.Headle
 		x1, y1 := d.Geometry.Apply(float64(d.Pixels.Bounds().Dx()), float64(d.Pixels.Bounds().Dy()))
 		boxes = append(boxes, image.Rect(int(min(x0, x1))-1, int(min(y0, y1))-1, int(max(x0, x1))+2, int(max(y0, y1))+2))
 		if d.Frame == actor.Frame && actor.Frame != nil {
-			scales = append(scales, float64(d.ColorScale.R()))
+			rows = append(rows, d.Shading)
 		}
 	}
-	if len(scales) == 0 {
+	if len(rows) == 0 {
 		t.Fatal("the art pass drew no sprite of the unit")
 	}
-	sort.Float64s(scales)
-	return fmt.Sprint(scales), boxes
+	sort.Ints(rows)
+	return fmt.Sprint(rows), boxes
 }
 
 func inAny(p image.Point, boxes []image.Rectangle) bool {
@@ -297,7 +297,7 @@ func TestReleaseALightningBoltLightsTheGroundAndAUnitOnItsPath(t *testing.T) {
 	view := mw.view
 	type shot struct {
 		pix   *image.RGBA
-		scale string
+		row   string
 		boxes []image.Rectangle
 	}
 	frame := func(off, lit, sprites bool) shot {
@@ -313,8 +313,8 @@ func TestReleaseALightningBoltLightsTheGroundAndAUnitOnItsPath(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		scale, boxes := unitScales(t, mw, unit, draws)
-		return shot{pix, scale, boxes}
+		row, boxes := unitRows(t, mw, unit, draws)
+		return shot{pix, row, boxes}
 	}
 	launchWritePNG(t, dir, "bolt-lit-dynamic-on.png", frame(false, true, true).pix)
 	launchWritePNG(t, dir, "bolt-lit-dynamic-off.png", frame(true, true, true).pix)
@@ -324,8 +324,8 @@ func TestReleaseALightningBoltLightsTheGroundAndAUnitOnItsPath(t *testing.T) {
 		t.Errorf("Dynamic lighting on: lit ground sums %d, unlit %d", on, dark)
 	}
 	litOff, plainOff := frame(true, true, false), frame(true, false, false)
-	if litOn.scale != litOff.scale || litOff.scale == plainOff.scale {
-		t.Errorf("unit %d scales: lit on %v, lit off %v, unlit off %v", unit, litOn.scale, litOff.scale, plainOff.scale)
+	if litOn.row != litOff.row || litOff.row == plainOff.row {
+		t.Errorf("unit %d rows: lit on %v, lit off %v, unlit off %v", unit, litOn.row, litOff.row, plainOff.row)
 	}
 	for y := 0; y < litOff.pix.Bounds().Dy(); y++ {
 		for x := 0; x < litOff.pix.Bounds().Dx(); x++ {
@@ -335,8 +335,8 @@ func TestReleaseALightningBoltLightsTheGroundAndAUnitOnItsPath(t *testing.T) {
 		}
 	}
 	view.SetGraphicsOptions(ui.GraphicsOptions{})
-	t.Logf("unit %d scales lit %v unlit %v; ground luma lit %d unlit %d; %d stamps",
-		unit, litOn.scale, plainOff.scale, lumaSum(litOn.pix), lumaSum(darkOn.pix), len(stamps))
+	t.Logf("unit %d rows lit %v unlit %v; ground luma lit %d unlit %d; %d stamps",
+		unit, litOn.row, plainOff.row, lumaSum(litOn.pix), lumaSum(darkOn.pix), len(stamps))
 }
 
 // launchDisplay is a launch point as the figure's native display pixel.

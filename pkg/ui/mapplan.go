@@ -252,7 +252,7 @@ func (v *Viewer) lightArt() {
 				continue
 			}
 			s, n := b.sprite, len(q.quads)
-			s.ShadeZero, s.Brightness = true, 0
+			s.ShadeZero, s.LitRow = true, 0
 			if v.drawPlaneSprite(&q, s); len(q.quads) == n+1 {
 				p.litQuads[b.at] = q.quads[n]
 			}

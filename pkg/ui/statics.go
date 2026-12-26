@@ -37,7 +37,7 @@ type staticScreenRect struct {
 	Mirror             bool
 	Stone, Translucent bool
 	SackOutline        bool
-	Brightness         float32
+	LitRow             int // one plus the palette row its cell's light gives; zero is the frame's own row
 	ShadeZero          bool
 	Unlit              bool
 	BoundaryAlways     bool
@@ -179,11 +179,11 @@ func (v *Viewer) sackLayer() []terrain.StaticPlacement {
 	return out
 }
 
-// spriteBrightness is a sprite's static draw brightness for a cell's sprite
-// gain; 0 means normal draw options, as for an unlit cell (factor 1).
-func (v *Viewer) spriteBrightness(cell image.Point) float32 {
-	if factor := v.spellSpriteFactor(cell); factor != 1 {
-		return factor
+// litSpriteRow is staticScreenRect.LitRow of a sprite in cell; an unlit cell
+// gives zero.
+func (v *Viewer) litSpriteRow(cell image.Point) int {
+	if row := v.spellSpriteRow(cell); row != v.spriteRow() {
+		return row + 1
 	}
 	return 0
 }
@@ -208,7 +208,7 @@ func (v *Viewer) planeSprites() []staticScreenRect {
 		var rect image.Rectangle
 		var mirror bool
 		var stone, translucent, boundaryAlways bool
-		var brightness float32
+		var litRow int
 		var shadeZero bool
 		var actor uint64
 		var front []staticScreenRect
@@ -230,7 +230,7 @@ func (v *Viewer) planeSprites() []staticScreenRect {
 				stone, translucent = marked[ref.Index].Stone, marked[ref.Index].Translucent
 				boundary, boundaryAlways, actor = marked[ref.Index].Boundary, marked[ref.Index].BoundaryAlways, uint64(marked[ref.Index].ID)+1
 				if _, shadeZero = v.hoverSpriteFactor(marked[ref.Index].ID); !shadeZero {
-					brightness = v.spriteBrightness(marked[ref.Index].Cell)
+					litRow = v.litSpriteRow(marked[ref.Index].Cell)
 				}
 			}
 			// The two mark passes (MAGIC-MARK-059): records with `depth > 0`
@@ -262,14 +262,14 @@ func (v *Viewer) planeSprites() []staticScreenRect {
 			if p.Class != nil && p.Class.Flat {
 				continue
 			}
-			brightness = v.spriteBrightness(p.Cell)
+			litRow = v.litSpriteRow(p.Cell)
 			f, rect = p.Frame, p.Rect()
 		default:
 			if !v.showStaticArt || ref.Index >= len(objects) {
 				continue
 			}
 			p := objects[ref.Index]
-			brightness = v.spriteBrightness(p.Cell) // TERR-LIGHT-061
+			litRow = v.litSpriteRow(p.Cell) // TERR-LIGHT-061
 			order = artOrder{phase: artMainCell, cell: p.Cell, rank: 4, index: ref.Index, part: 1}
 			f, rect = p.Frame, p.Rect()
 		}
@@ -286,7 +286,7 @@ func (v *Viewer) planeSprites() []staticScreenRect {
 				boundary = v.sackBoundaries[f]
 			}
 			out = append(out, v.spritePair(staticScreenRect{screenRect: r, Frame: f, Mirror: mirror,
-				Stone: stone, Translucent: translucent, Brightness: brightness, ShadeZero: shadeZero, Inspection: inspection,
+				Stone: stone, Translucent: translucent, LitRow: litRow, ShadeZero: shadeZero, Inspection: inspection,
 				Tint: v.tintOf(inspection), BoundaryAlways: boundaryAlways, Actor: actor}, boundary)...)
 		}
 		if ref.Kind == terrain.PlaneSack && v.sackHighlight && f != nil {
@@ -392,10 +392,10 @@ func (v *Viewer) drawPlaneSprite(target imageTarget, s staticScreenRect) {
 	if s.Translucent {
 		op.ColorScale.ScaleAlpha(0.5)
 	}
-	if s.Brightness > 0 && s.Brightness != 1 {
-		op.ColorScale.Scale(s.Brightness, s.Brightness, s.Brightness, 1)
-	}
 	row := v.spriteRow()
+	if s.LitRow > 0 {
+		row = s.LitRow - 1
+	}
 	if s.ShadeZero {
 		row = 0
 	}

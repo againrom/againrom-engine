@@ -320,6 +320,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mission tip left open does not come back in the next mission once you have closed a tip in the town.
 - [BASE] The line about a unit the game does not know stays ten seconds. Before, it was gone after five.
 - [ROM2] In the Russian game, Summon and Control Spirit no longer use the body of a fallen person or humanoid for the new creature. Only a plain creature's body is used, as in the original.
+- [BASE] A unit, tree or building beside a fire, a flying spell or in a cell of Light or Darkness now has the original's colours for that light. Before, its ordinary colours were only made lighter or darker. Where Light and Darkness lie on one cell, Darkness wins.
 
 ### For map makers and modders
 

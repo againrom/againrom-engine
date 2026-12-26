@@ -34,9 +34,9 @@ const (
 type LightMerge uint8
 
 const (
-	// LightMergeMax keeps the larger value, so an intersecting Light and
-	// Darkness cell does not depend on record order.
-	LightMergeMax LightMerge = iota
+	// LightMergeDarker keeps the smaller scale: Darkness is set after Light, so
+	// a cell with both is dark in any record order (MAGIC-1150).
+	LightMergeDarker LightMerge = iota
 	// LightMergeLater lets the later row overwrite (MAGIC-270).
 	LightMergeLater
 )
@@ -56,12 +56,12 @@ type LightSource struct {
 	Merge           LightMerge
 }
 
-// LightSources is a frame's light source list: the cell-bit rows, each by
-// the maximum, then the stamps in order, each overwriting.
+// LightSources is a frame's light source list: the cell-bit rows, the
+// darker of two, then the stamps in order, each overwriting.
 func LightSources(cells []SpellLightCell, stamps []LightStamp) []LightSource {
 	out := make([]LightSource, 0, len(cells)+len(stamps))
 	for _, c := range cells {
-		out = append(out, LightSource{Kind: LightCell, At: c.Cell, Terrain: c.Terrain, Sprite: c.Sprite, Merge: LightMergeMax})
+		out = append(out, LightSource{Kind: LightCell, At: c.Cell, Terrain: c.Terrain, Sprite: c.Sprite, Merge: LightMergeDarker})
 	}
 	for _, s := range stamps {
 		out = append(out, LightSource{Kind: LightVertex, At: s.Vertex, Level: s.Level, Point: s.Point, Merge: LightMergeLater})
@@ -119,7 +119,7 @@ func mergeLightValue[V float32 | uint8](m map[image.Point]V, at image.Point, val
 	if m == nil {
 		m = make(map[image.Point]V)
 	}
-	if earlier, ok := m[at]; ok && rule == LightMergeMax && earlier >= value {
+	if earlier, ok := m[at]; ok && rule == LightMergeDarker && earlier <= value {
 		return m
 	}
 	m[at] = value
@@ -140,12 +140,13 @@ const (
 // Dynamic lighting on or off (DIV-4974); a stamp then takes min(stamp, level),
 // the larger scale (MAGIC-273), outside the black margin, only with
 // Dynamic lighting on. The bit-set branch
-// is absent. readLightSprite gives the unit sprite factor: a
-// stamped corner's merged level, min(sum>>4, ambient>>2) over
-// max(stamp-32,0), replaces the cell row's level as the stamp sweep
-// overwrites the cell-bit stage. That merge reads no Lighting option, so a
-// bolt lights units with Dynamic lighting off, and point stamps then drop.
-func (v *Viewer) mergeLight(read lightRead, cell image.Point) (corners [4]float32, sprite float32) {
+// is absent. readLightSprite gives the palette row a sprite of the cell
+// is drawn from (MAGIC-1150): the frame's own, a cell row's level as the row of
+// that gain (Light 0, Darkness 12), and over both a stamped corner's
+// min(sum>>4, ambient>>2) over max(stamp-32,0). That merge reads no Lighting
+// option, so a bolt lights units with Dynamic lighting off, and point stamps
+// then drop.
+func (v *Viewer) mergeLight(read lightRead, cell image.Point) (corners [4]float32, row int) {
 	if read == readLightCorners {
 		sc := v.cornerShading(cell.X, cell.Y)
 		stampLit := v.Lit() && !v.borderDimmed(cell.X, cell.Y)
@@ -162,15 +163,19 @@ func (v *Viewer) mergeLight(read lightRead, cell image.Point) (corners [4]float3
 		}
 		return sc, 0
 	}
-	// SpriteRow's decoded gain equals this terrain-ladder expression.
-	normal := terrain.ShadeScale(4*v.spriteRow() + 32)
+	row = v.spriteRow()
+	if v.unshaded {
+		return corners, row
+	}
+	if level, ok := v.frameLight.cellLevels[cell]; ok {
+		row = terrain.SpriteRowOfGain(level)
+	}
 	stamps := v.frameLight.vertexStamps
 	if v.graphics.DisableLighting {
 		stamps = v.frameLight.pathStamps
 	}
-	stamped, row := false, 0
-	if len(stamps) != 0 && !v.unshaded {
-		ambient, sum := int(v.sun.Ambient), 0
+	if len(stamps) != 0 {
+		stamped, ambient, sum := false, int(v.sun.Ambient), 0
 		for _, c := range lightCornerOffsets {
 			s, ok := stamps[cell.Add(c)]
 			if !ok {
@@ -180,16 +185,11 @@ func (v *Viewer) mergeLight(read lightRead, cell image.Point) (corners [4]float3
 			stamped = true
 			sum += max(int(s)-lightStampFloor, 0)
 		}
-		row = min(max(min(sum>>4, ambient>>2), 0), terrain.SpriteRowCount-1)
+		if stamped {
+			row = min(sum>>4, ambient>>2, terrain.SpriteRowCount-1)
+		}
 	}
-	level := v.frameLight.cellLevels[cell]
-	if stamped {
-		level = terrain.ShadeScale(4*row + 32)
-	}
-	if level > 0 {
-		return corners, level / normal
-	}
-	return corners, 1
+	return corners, row
 }
 
 // StructureClass is the decoded class of a structures.reg kind, nil when the

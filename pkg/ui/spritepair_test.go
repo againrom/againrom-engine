@@ -65,7 +65,7 @@ func TestSpritePairsReachEveryBodyPass(t *testing.T) {
 						if pair[0].Frame != base || pair[1].Frame != boundary {
 							t.Fatal("base/sibling order changed")
 						}
-						if pair[0].Y != pair[1].Y || pair[0].Brightness != pair[1].Brightness || pair[0].ShadeZero != pair[1].ShadeZero || pair[0].Stone != pair[1].Stone || pair[0].Tint != pair[1].Tint {
+						if pair[0].Y != pair[1].Y || pair[0].LitRow != pair[1].LitRow || pair[0].ShadeZero != pair[1].ShadeZero || pair[0].Stone != pair[1].Stone || pair[0].Tint != pair[1].Tint {
 							t.Fatal("sibling lost the base look")
 						}
 						g0, g1 := spriteGeoM(pair[0], v.cam.Zoom), spriteGeoM(pair[1], v.cam.Zoom)
@@ -159,7 +159,7 @@ func TestSpritePairKeepsTheBaseLookAndMirrorPivot(t *testing.T) {
 	for _, mirror := range []bool{false, true} {
 		for _, stone := range []bool{false, true} {
 			for _, translucent := range []bool{false, true} {
-				s := staticScreenRect{screenRect: screenRect{X: 64, Y: 64, W: 8, H: 8}, Frame: base, Mirror: mirror, Stone: stone, Translucent: translucent, Brightness: 0.75, ShadeZero: true, Tint: spriteTint{On: true, Color: color.RGBA{R: 75, A: 255}}}
+				s := staticScreenRect{screenRect: screenRect{X: 64, Y: 64, W: 8, H: 8}, Frame: base, Mirror: mirror, Stone: stone, Translucent: translucent, LitRow: 6, ShadeZero: true, Tint: spriteTint{On: true, Color: color.RGBA{R: 75, A: 255}}}
 				pair := v.spritePair(s, boundary)
 				if len(pair) != 2 {
 					t.Fatal("lost pair")
@@ -174,8 +174,8 @@ func TestSpritePairKeepsTheBaseLookAndMirrorPivot(t *testing.T) {
 				if drawnSpan(rec.geo[0], 8, mirror) != drawnSpan(rec.geo[1], 10, mirror) {
 					t.Fatal("mirror pivot differs: the sibling is not centred on its body")
 				}
-				if pair[1].Brightness != s.Brightness || pair[1].ShadeZero != s.ShadeZero {
-					t.Fatal("brightness or hover shade changed")
+				if pair[1].LitRow != s.LitRow || pair[1].ShadeZero != s.ShadeZero {
+					t.Fatal("lit row or hover shade changed")
 				}
 			}
 		}

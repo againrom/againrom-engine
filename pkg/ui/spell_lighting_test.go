@@ -93,13 +93,13 @@ func spellLightPopulationViewer(t *testing.T) (*Viewer, image.Point, map[string]
 func TestSpellLightingReachesTerrainActorsAndObjects(t *testing.T) {
 	v, cell, frames := spellLightPopulationViewer(t)
 	tests := []struct {
-		name        string
-		terrain     float32
-		sprite      float32
-		actorFactor float32
+		name     string
+		terrain  float32
+		sprite   float32
+		actorRow int
 	}{
-		{name: "Light", terrain: 3, sprite: 2, actorFactor: 80.0 / 65.0},
-		{name: "Darkness", terrain: 0.5, sprite: 0.5, actorFactor: 20.0 / 65.0},
+		{name: "Light", terrain: 3, sprite: 2, actorRow: 0},
+		{name: "Darkness", terrain: 0.5, sprite: 0.5, actorRow: 12},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -109,24 +109,24 @@ func TestSpellLightingReachesTerrainActorsAndObjects(t *testing.T) {
 				t.Fatalf("terrain scales = %v, want %v", got, want)
 			}
 
-			brightness := make(map[*terrain.StaticFrame]float32)
+			lit := make(map[*terrain.StaticFrame]int)
 			for _, sprite := range v.planeSprites() {
 				if sprite.Effect == nil {
-					brightness[sprite.Frame] = sprite.Brightness
+					lit[sprite.Frame] = sprite.LitRow
 				}
 			}
-			if got := brightness[frames["actor"]]; got != tc.actorFactor {
-				t.Errorf("actor brightness factor = %v, want %v", got, tc.actorFactor)
+			if got := lit[frames["actor"]]; got != tc.actorRow+1 {
+				t.Errorf("actor lit row = %v, want %v", got, tc.actorRow+1)
 			}
-			for kind, want := range map[string]float32{"object": tc.actorFactor, "sack": 0} {
-				if got, ok := brightness[frames[kind]]; !ok || got != want {
-					t.Errorf("%s brightness factor = %v (%t), want %v", kind, got, ok, want)
+			for kind, want := range map[string]int{"object": tc.actorRow + 1, "sack": 0} {
+				if got, ok := lit[frames[kind]]; !ok || got != want {
+					t.Errorf("%s lit row = %v (%t), want %v", kind, got, ok, want)
 				}
 			}
-			if got, ok := brightness[frames["structure"]]; !ok {
-				t.Error("structure was not submitted; the brightness assertion has no subject")
-			} else if got != tc.actorFactor {
-				t.Errorf("structure brightness factor = %v, want %v", got, tc.actorFactor)
+			if got, ok := lit[frames["structure"]]; !ok {
+				t.Error("structure was not submitted; the light assertion has no subject")
+			} else if got != tc.actorRow+1 {
+				t.Errorf("structure lit row = %v, want %v", got, tc.actorRow+1)
 			}
 
 			var flat staticRecorder
@@ -156,22 +156,22 @@ func TestSpriteOnlySpellLightingReachesItsActorAndNotTerrain(t *testing.T) {
 		t.Fatalf("sprite-only input changed terrain from %v to %v", before, got)
 	}
 
-	brightness := make(map[*terrain.StaticFrame]float32)
+	lit := make(map[*terrain.StaticFrame]int)
 	for _, sprite := range v.planeSprites() {
 		if sprite.Effect == nil {
-			brightness[sprite.Frame] = sprite.Brightness
+			lit[sprite.Frame] = sprite.LitRow
 		}
 	}
-	if got := brightness[frames["actor"]]; got != 80.0/65.0 {
-		t.Errorf("actor on the lit cell has factor %v, want %v", got, 80.0/65.0)
+	if got := lit[frames["actor"]]; got != 1 {
+		t.Errorf("actor on the lit cell has lit row %v, want %v", got, 1)
 	}
-	if got := brightness[outsideFrame]; got != 0 {
-		t.Errorf("actor outside the lit cell has factor %v, want normal draw options (0)", got)
+	if got := lit[outsideFrame]; got != 0 {
+		t.Errorf("actor outside the lit cell has lit row %v, want the frame's own (0)", got)
 	}
 }
 
 // TestSpellLightingReachesStructureArt is TERR-LIGHT-288: a structure's own
-// art takes the painted cell's sprite factor as units do, and stays unlit when
+// art takes the painted cell's palette row as units do, and stays unlit when
 // no stamp covers its cell.
 func TestSpellLightingReachesStructureArt(t *testing.T) {
 	v, cell, frames := spellLightPopulationViewer(t)
@@ -181,33 +181,33 @@ func TestSpellLightingReachesStructureArt(t *testing.T) {
 		stamps = append(stamps, LightStamp{Vertex: cell.Add(c), Level: 0})
 	}
 	v.SetLightSources(LightSources(nil, stamps))
-	want := v.spellSpriteFactor(cell)
-	if want == 1 {
-		t.Fatalf("four stamps at 0 give factor 1; the fixture does not light the structure")
+	want := v.spellSpriteRow(cell)
+	if want == v.spriteRow() {
+		t.Fatalf("four stamps at 0 give the frame's own row; the fixture does not light the structure")
 	}
 
-	brightness := make(map[*terrain.StaticFrame]float32)
+	lit := make(map[*terrain.StaticFrame]int)
 	for _, sprite := range v.planeSprites() {
 		if sprite.Effect == nil {
-			brightness[sprite.Frame] = sprite.Brightness
+			lit[sprite.Frame] = sprite.LitRow
 		}
 	}
-	got, ok := brightness[frames["structure"]]
+	got, ok := lit[frames["structure"]]
 	if !ok {
-		t.Fatal("structure was not submitted; the brightness assertion has no subject")
+		t.Fatal("structure was not submitted; the light assertion has no subject")
 	}
-	if got != want {
-		t.Errorf("structure brightness factor = %v, want %v", got, want)
+	if want++; got != want {
+		t.Errorf("structure lit row = %v, want %v", got, want)
 	}
 
 	v.SetLightSources(nil)
-	brightness = make(map[*terrain.StaticFrame]float32)
+	lit = make(map[*terrain.StaticFrame]int)
 	for _, sprite := range v.planeSprites() {
 		if sprite.Effect == nil {
-			brightness[sprite.Frame] = sprite.Brightness
+			lit[sprite.Frame] = sprite.LitRow
 		}
 	}
-	if got := brightness[frames["structure"]]; got != 0 {
-		t.Errorf("unstamped structure brightness factor = %v, want normal draw options (0)", got)
+	if got := lit[frames["structure"]]; got != 0 {
+		t.Errorf("unstamped structure lit row = %v, want the frame's own (0)", got)
 	}
 }

@@ -9,11 +9,11 @@ import (
 	"againrom/pkg/render/terrain"
 )
 
-// hoverEntityBrightness reads the production sprite submission's residual gain.
-func hoverEntityBrightness(v *Viewer, id uint32) (float32, bool) {
+// hoverEntityLitRow reads the lit row of the production sprite submission.
+func hoverEntityLitRow(v *Viewer, id uint32) (int, bool) {
 	for _, s := range v.planeSprites() {
 		if s.Inspection.Kind == InspectionUnit && s.Inspection.ID == id {
-			return s.Brightness, true
+			return s.LitRow, true
 		}
 	}
 	return 0, false
@@ -38,12 +38,12 @@ func TestHoverBrightensOnlyTheHoveredUnitsSprite(t *testing.T) {
 	inspectionHover(t, a, v, InspectionSubject{InspectionUnit, 7})
 	v.refreshHoverLighting()
 
-	got7, ok7 := hoverEntityBrightness(v, 7)
+	got7, ok7 := hoverEntityLitRow(v, 7)
 	if !ok7 {
 		t.Fatal("hovered unit 7 submitted no Inspection-tagged sprite")
 	}
 	if got7 != 0 {
-		t.Fatalf("hovered unit gain = %v, want no authored gain", got7)
+		t.Fatalf("hovered unit lit row = %v, want none", got7)
 	}
 	foundZero := false
 	for _, s := range v.planeSprites() {
@@ -58,12 +58,12 @@ func TestHoverBrightensOnlyTheHoveredUnitsSprite(t *testing.T) {
 		t.Fatal("hovered unit did not select shading zero")
 	}
 
-	got1, ok1 := hoverEntityBrightness(v, 1)
+	got1, ok1 := hoverEntityLitRow(v, 1)
 	if !ok1 {
 		t.Fatal("unhovered unit 1 submitted no Inspection-tagged sprite")
 	}
 	if got1 != 0 {
-		t.Fatalf("unhovered unit brightness = %v, want the normal-draw sentinel 0", got1)
+		t.Fatalf("unhovered unit lit row = %v, want 0", got1)
 	}
 }
 
@@ -81,12 +81,12 @@ func TestHoverLightingUsesHoverInspectionNotTheSelectedFallback(t *testing.T) {
 	}
 	v.refreshHoverLighting()
 
-	got, ok := hoverEntityBrightness(v, 1)
+	got, ok := hoverEntityLitRow(v, 1)
 	if !ok {
 		t.Fatal("selected unit 1 submitted no Inspection-tagged sprite")
 	}
 	if got != 0 {
-		t.Fatalf("selected-but-not-hovered unit brightness = %v, want the normal-draw sentinel 0 (Inspection()'s own selected fallback must not leak into lighting)", got)
+		t.Fatalf("selected-but-not-hovered unit lit row = %v, want 0 (Inspection()'s own selected fallback must not leak into lighting)", got)
 	}
 }
 
