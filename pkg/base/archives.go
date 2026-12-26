@@ -29,7 +29,9 @@ func ArchivesIn(files *installpath.Resolver) []string {
 	if loose, _ := present(LooseTable); !loose {
 		return all
 	}
-	if game, err := rootGame(present); err != nil || !game.NoTableArchive {
+	// With no world.res no mark can be read, so only a known build of another
+	// game keeps the archive required.
+	if known, _, _ := knownBuild(files, Profiles); known != nil && !known.GameOf().row().NoTableArchive {
 		return all
 	}
 	return slices.DeleteFunc(all, func(name string) bool { return name == tableArchive })

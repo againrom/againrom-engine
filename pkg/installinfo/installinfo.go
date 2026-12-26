@@ -40,9 +40,6 @@ type Info struct {
 	BaseErr error
 	// NoFolder: the root does not exist or is not a folder.
 	NoFolder bool
-	// Lacks are the files of the game whose main archive this is that the
-	// root does not hold, though it is an install: see base.Lacks.
-	Lacks []string
 }
 
 // Valid reports whether the directory is an install of a detected profile.
@@ -152,6 +149,7 @@ func Inspect(root string) Info {
 	info.Base, info.BaseErr = m, err
 	var notInstall *base.NotInstallError
 	var partial *base.PartialError
+	var mixed *base.MixedError
 	switch {
 	case errors.As(err, &notInstall):
 		info.Missing = notInstall.Missing
@@ -166,10 +164,14 @@ func Inspect(root string) Info {
 			info.Language = archiveLanguage(p)
 		}
 		return info
+	case errors.As(err, &mixed):
+		if p, err := installpath.New(root).Path(base.MainArchive); err == nil {
+			info.Language = archiveLanguage(p)
+		}
+		return info
 	case err != nil:
 		return info
 	}
 	info.Language = archiveLanguage(m.Main)
-	info.Lacks = base.Lacks(root, m)
 	return info
 }

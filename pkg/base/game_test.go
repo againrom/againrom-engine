@@ -1,31 +1,56 @@
 package base
 
 import (
+	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"againrom/internal/synth"
 	"againrom/pkg/rowtable"
 )
 
-func TestRootGameComesFromItsFiles(t *testing.T) {
+// worldOf is a world.res holding the named entries.
+func worldOf(entries ...string) []byte {
+	var files []synth.File
+	for _, e := range entries {
+		files = append(files, synth.File{Path: e, Data: []byte{1}})
+	}
+	return synth.Archive(files)
+}
+
+// markedRoot is a fixture whose world.res holds the named entries.
+func markedRoot(t *testing.T, main string, entries []string, extra ...string) string {
+	t.Helper()
+	root := fixture(t, main, extra...)
+	if err := os.WriteFile(filepath.Join(root, "world.res"), worldOf(entries...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+func TestRootGameComesFromItsArchives(t *testing.T) {
+	second := []string{"data/itemname.bin"}
+	loose := []string{"allods2.exe", "scenario.dll"}
 	cases := []struct {
 		name    string
+		entries []string
 		extra   []string
 		lang    string
 		id      string
 		game    Game
 		profile string
 	}{
-		{"russian second game", []string{"allods2.exe", "Scenario.DLL"}, "russian", ROM2RU, GameROM2, ROM2RU},
-		{"english second game", []string{"ALLODS2.EXE", "scenario.dll"}, "english", ROM2EN, GameROM2, ROM2EN},
-		{"second game, unknown language", []string{"allods2.exe", "scenario.dll"}, "", ROM2, GameROM2, ROM2},
-		{"first game", nil, "russian", ROM1RU, GameROM1, ROM1RU},
-		{"one marker is not the second game", []string{"allods2.exe"}, "english", ROM1EN, GameROM1, ROM1EN},
-		{"the other marker alone is not the second game", []string{"scenario.dll"}, "russian", ROM1RU, GameROM1, ROM1RU},
-		{"the five archives alone are the first game", nil, "english", ROM1EN, GameROM1, ROM1EN},
+		{"russian second game", second, nil, "russian", ROM2RU, GameROM2, ROM2RU},
+		{"english second game", []string{"Data/ItemName.BIN"}, nil, "english", ROM2EN, GameROM2, ROM2EN},
+		{"second game, unknown language", second, nil, "", ROM2, GameROM2, ROM2},
+		{"first game", nil, nil, "russian", ROM1RU, GameROM1, ROM1RU},
+		{"loose second-game files do not decide", []string{"data/data.bin"}, loose, "english", ROM1EN, GameROM1, ROM1EN},
+		{"the five archives alone are the first game", nil, nil, "english", ROM1EN, GameROM1, ROM1EN},
 	}
 	for _, c := range cases {
-		root := fixture(t, "unknown-main", c.extra...)
+		root := markedRoot(t, "unknown-main", c.entries, c.extra...)
 		m, err := Detect(root, lang(c.lang))
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
@@ -33,6 +58,42 @@ func TestRootGameComesFromItsFiles(t *testing.T) {
 		if m.ID() != c.id || m.Exact || m.Profile.GameOf() != c.game {
 			t.Errorf("%s: match = %+v, want inexact %s of %s", c.name, m, c.id, c.game)
 		}
+	}
+}
+
+// A known main archive settles the game, and a world.res of the other game
+// beside it is reported as a mix rather than opened.
+func TestKnownMainArchiveSettlesTheGame(t *testing.T) {
+	build := func(s string) []Build { return []Build{{Size: int64(len(s)), SHA256: digestOf(s)}} }
+	profiles := []Profile{
+		{ID: "one", Builds: build("first-main")},
+		{ID: "two", Game: GameROM2, Builds: build("second-main!")},
+	}
+	marked := []string{"data/itemname.bin"}
+	for _, c := range []struct {
+		main    string
+		entries []string
+		id      string // empty: a mix
+	}{
+		{"first-main", nil, "one"},
+		{"second-main!", marked, "two"},
+		{"first-main", marked, ""},
+		{"second-main!", nil, ""},
+	} {
+		m, err := DetectIn(markedRoot(t, c.main, c.entries), profiles, nil)
+		var mixed *MixedError
+		if c.id == "" {
+			if !errors.As(err, &mixed) || mixed.Main == mixed.Rest {
+				t.Errorf("%s with %v: %+v, %v; want a mix", c.main, c.entries, m, err)
+			}
+		} else if err != nil || m.ID() != c.id || !m.Exact {
+			t.Errorf("%s with %v: %+v, %v; want %s", c.main, c.entries, m, err, c.id)
+		}
+	}
+	// A world.res that cannot be read says nothing against the digest.
+	m, err := DetectIn(fixture(t, "second-main!"), profiles, nil)
+	if err != nil || m.ID() != "two" {
+		t.Errorf("unreadable world.res: %+v, %v", m, err)
 	}
 }
 
@@ -118,7 +179,7 @@ func TestAThirdGameIsOneMoreRow(t *testing.T) {
 	t.Cleanup(func() { games = kept })
 	third := GameRow{
 		Game:         "rom3",
-		Marks:        []string{"allods2.exe", "scenario.dll", "allods3.dat"},
+		Marks:        []string{"world/data/itemname.bin", "world/data/third.bin"},
 		Edition:      Edition{SlotWord: "rom3", Game: "rom3", Files: "rom3", Script: "rom2"},
 		Unrecognised: Profile{ID: "rom3", Title: "Third game, unrecognised build", Game: "rom3"},
 		ModFamily:    []string{"rom3"},
@@ -137,18 +198,18 @@ func TestAThirdGameIsOneMoreRow(t *testing.T) {
 	}
 
 	for _, c := range []struct {
-		extra []string
-		game  Game
-		id    string
+		entries []string
+		game    Game
+		id      string
 	}{
-		{[]string{"allods2.exe", "scenario.dll", "allods3.dat"}, "rom3", "rom3"},
-		{[]string{"allods2.exe", "scenario.dll"}, GameROM2, ROM2},
-		{[]string{"allods3.dat"}, GameROM1, ROM1},
+		{[]string{"data/itemname.bin", "data/third.bin"}, "rom3", "rom3"},
+		{[]string{"data/itemname.bin"}, GameROM2, ROM2},
+		{[]string{"data/third.bin"}, GameROM1, ROM1},
 		{nil, GameROM1, ROM1},
 	} {
-		m, err := Detect(fixture(t, "unknown-main", c.extra...), lang(""))
+		m, err := Detect(markedRoot(t, "unknown-main", c.entries), lang(""))
 		if err != nil || m.Profile.GameOf() != c.game || m.ID() != c.id {
-			t.Errorf("root with %v: %+v, %v; want %s of %s", c.extra, m, err, c.id, c.game)
+			t.Errorf("root with %v: %+v, %v; want %s of %s", c.entries, m, err, c.id, c.game)
 		}
 		if c.game == "rom3" && !strings.Contains(m.String(), "unrecognised build and language") {
 			t.Errorf("third game's statement %q", m.String())

@@ -203,6 +203,21 @@ func (r *Resolver) list(dir string, refresh bool) (*listing, error) {
 	return l, nil
 }
 
+// Optional is the name an optional archive is opened by: rel, and when nothing
+// stands there, rel's last element beside the root's required archives, if
+// something stands there. A copy that keeps every archive in one folder is
+// found so. Every other answer is rel, for opening it to report.
+func (r *Resolver) Optional(rel string) string {
+	if _, err := r.Resolve(rel); !errors.Is(err, fs.ErrNotExist) {
+		return rel
+	}
+	beside := path.Base(strings.ReplaceAll(rel, `\`, "/"))
+	if e, err := r.Resolve(beside); err == nil && !e.Dir {
+		return beside
+	}
+	return rel
+}
+
 // Name is the relative name to open for rel: the resolved spelling when an
 // entry matches, and the requested spelling when none does or a directory on
 // the way cannot be listed, so that opening it fails, or succeeds, exactly as

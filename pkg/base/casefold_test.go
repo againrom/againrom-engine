@@ -14,7 +14,7 @@ import (
 // lower, upper or mixed case, on a file system that refuses a name differing
 // only by case, and reports two spellings of one archive.
 func TestDetectOnCaseSensitiveFS(t *testing.T) {
-	names := append(RequiredArchives(), "video4.res", "allods2.exe", "scenario.dll")
+	names := append(RequiredArchives(), "video4.res")
 	for label, spell := range map[string]func(string) string{
 		"lower": strings.ToLower,
 		"upper": strings.ToUpper,
@@ -22,7 +22,7 @@ func TestDetectOnCaseSensitiveFS(t *testing.T) {
 	} {
 		t.Run(label, func(t *testing.T) {
 			fsys := fstest.MapFS{}
-			for _, n := range names[:6] {
+			for _, n := range names {
 				body := "x"
 				if n == MainArchive {
 					body = "demo-main"
@@ -36,10 +36,9 @@ func TestDetectOnCaseSensitiveFS(t *testing.T) {
 			if err != nil || m.ID() != "demo" || !m.Exact {
 				t.Fatalf("match = %+v, %v; want exact demo", m, err)
 			}
-			// The second game's marks resolve the same way.
-			for _, n := range names[6:] {
-				fsys[spell(n)] = &fstest.MapFile{}
-			}
+			// The second game's mark is read the same way, past a demo digest.
+			fsys[spell("world.res")] = &fstest.MapFile{Data: worldOf("data/itemname.bin")}
+			fsys[spell(MainArchive)] = &fstest.MapFile{Data: []byte("unknown")}
 			m, err = detect(installpath.NewFS(fsys), "root", Profiles, nil)
 			if err != nil || m.Profile.GameOf() != GameROM2 {
 				t.Fatalf("match = %+v, %v; want the second game", m, err)

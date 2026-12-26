@@ -6,9 +6,10 @@
 // the engine has on it. Detect reads the directory (read-only) and returns the
 // profile it matches, or an error that says why no profile fits.
 //
-// The package imports only the install name resolver of this repository and
-// reads no game byte beyond the size and SHA-256 digest of the main archive. The
-// digests are constants: a hash is not an install byte.
+// Of this repository the package imports the install name resolver, the archive
+// index reader and the row tables. Beyond names it reads the size and SHA-256
+// digest of the main archive and the index of an archive a game's marks name.
+// The digests are constants: a hash is not an install byte.
 package base
 
 import (
@@ -39,8 +40,8 @@ const (
 	ROM2 = "rom2"
 )
 
-// Game names the game a root belongs to. A root's game is read from the files it
-// ships, and the empty value of Profile.Game means the default game, the first
+// Game names the game a root belongs to. A root's game is read from its
+// archives, and the empty value of Profile.Game means the default game, the first
 // row of the game table.
 type Game string
 
@@ -455,59 +456,74 @@ func detect(files *installpath.Resolver, root string, profiles []Profile, langua
 	if len(missing) > 0 {
 		return Match{}, &NotInstallError{Root: root, Missing: missing}
 	}
-	game, err := rootGame(present)
+	marked, read, err := markedGame(files)
 	if err != nil {
 		return Match{}, err
 	}
-	profiles = inGame(profiles, game.Game)
 	mainPath, err := files.Path(MainArchive)
 	if err != nil {
 		return Match{}, err
 	}
-	st, err := files.Stat(MainArchive)
+	known, digest, err := knownBuild(files, profiles)
 	if err != nil {
 		return Match{}, fmt.Errorf("%s: %w", mainPath, err)
 	}
-	var digest string
-	for _, p := range profiles {
-		for _, b := range p.Builds {
-			if b.Size != st.Size() {
-				continue
-			}
-			if digest == "" {
-				if digest, err = fileDigest(files, MainArchive); err != nil {
-					return Match{}, fmt.Errorf("%s: %w", mainPath, err)
-				}
-			}
-			if digest != b.SHA256 {
-				continue
-			}
-			var absent []string
-			for _, f := range p.Files {
-				ok, err := present(f)
-				if err != nil {
-					return Match{}, err
-				}
-				if !ok {
-					absent = append(absent, f)
-				}
-			}
-			if len(absent) > 0 {
-				return Match{}, &PartialError{Root: root, Profile: p.ID, Missing: absent}
-			}
-			return Match{Profile: p, Exact: true, Digest: digest, Main: mainPath}, nil
+	if known != nil {
+		// A known build settles the game.
+		if own := known.GameOf().row(); read && own.Game != marked.Game {
+			return Match{}, &MixedError{Root: root, Main: own.title(), Rest: marked.title()}
 		}
+		var absent []string
+		for _, f := range known.Files {
+			ok, err := present(f)
+			if err != nil {
+				return Match{}, err
+			}
+			if !ok {
+				absent = append(absent, f)
+			}
+		}
+		if len(absent) > 0 {
+			return Match{}, &PartialError{Root: root, Profile: known.ID, Missing: absent}
+		}
+		return Match{Profile: *known, Exact: true, Digest: digest, Main: mainPath}, nil
 	}
 	var lang string
 	if language != nil {
 		lang = language(mainPath)
 	}
-	for _, p := range profiles {
+	for _, p := range inGame(profiles, marked.Game) {
 		if len(p.Files) == 0 && p.Language != "" && p.Language == lang {
 			return Match{Profile: p, Digest: digest, Main: mainPath}, nil
 		}
 	}
-	return Match{Profile: game.Unrecognised, Digest: digest, Main: mainPath}, nil
+	return Match{Profile: marked.Unrecognised, Digest: digest, Main: mainPath}, nil
+}
+
+// knownBuild is the profile the main archive is a known build of, nil when it
+// is none, and the digest, empty when no build has the archive's size.
+func knownBuild(files *installpath.Resolver, profiles []Profile) (*Profile, string, error) {
+	st, err := files.Stat(MainArchive)
+	if err != nil {
+		return nil, "", err
+	}
+	var digest string
+	for i := range profiles {
+		for _, b := range profiles[i].Builds {
+			if b.Size != st.Size() {
+				continue
+			}
+			if digest == "" {
+				if digest, err = fileDigest(files, MainArchive); err != nil {
+					return nil, "", err
+				}
+			}
+			if digest == b.SHA256 {
+				return &profiles[i], digest, nil
+			}
+		}
+	}
+	return nil, digest, nil
 }
 
 func inGame(profiles []Profile, game Game) []Profile {
@@ -518,47 +534,6 @@ func inGame(profiles []Profile, game Game) []Profile {
 		}
 	}
 	return out
-}
-
-// Lacks names the marks absent from a root whose main archive is a known build
-// of a game the root was not detected as: a partial copy of that game. It is
-// nil for any other root.
-func Lacks(root string, m Match) []string {
-	if m.Exact || !m.Profile.Known() {
-		return nil
-	}
-	files := installpath.New(root)
-	st, err := files.Stat(MainArchive)
-	if err != nil {
-		return nil
-	}
-	digest := m.Digest
-	for _, p := range Profiles {
-		if p.GameOf() == m.Profile.GameOf() {
-			continue
-		}
-		for _, b := range p.Builds {
-			if b.Size != st.Size() {
-				continue
-			}
-			if digest == "" {
-				if digest, err = fileDigest(files, MainArchive); err != nil {
-					return nil
-				}
-			}
-			if digest != b.SHA256 {
-				continue
-			}
-			var absent []string
-			for _, name := range p.GameOf().row().Marks {
-				if e, err := files.Resolve(name); err != nil || e.Dir {
-					absent = append(absent, name)
-				}
-			}
-			return absent
-		}
-	}
-	return nil
 }
 
 // fileDigest is the SHA-256 of the file rel names, in lower-case hex.

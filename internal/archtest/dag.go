@@ -479,9 +479,9 @@ var allow = map[string][]string{
 	// layout, read through the mods' own lookup. pkg/ui and pkg/game read it.
 	"pkg/words": {"pkg/mod", "pkg/locale"},
 	// The base profile leaf names the known game installs and detects one from
-	// a directory listing and the main archive's digest. It imports only the
-	// install name resolver; pkg/game and the commands read it.
-	"pkg/base": {"pkg/installpath", "pkg/rowtable"},
+	// a directory listing, the main archive's digest and an archive's index.
+	// pkg/game and the commands read it.
+	"pkg/base": {"pkg/formats/res", "pkg/installpath", "pkg/rowtable"},
 	// The install name resolver maps a name under an install root onto the
 	// file on disk whatever the case of its name. It imports nothing of this
 	// tree; every reader of an install file builds its path through it.

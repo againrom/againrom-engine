@@ -7,6 +7,7 @@ import (
 	"sort"
 	"testing"
 
+	"againrom/pkg/base"
 	"againrom/pkg/formats/databin"
 	"againrom/pkg/random"
 	"againrom/pkg/sim"
@@ -20,8 +21,8 @@ func installTables(t *testing.T) Tables {
 	if root == "" {
 		t.Skip("no AGAINROM_ASSETS: the shop populations need a lawful install")
 	}
-	if _, err := os.Stat(root + "/allods2.exe"); err != nil {
-		t.Skip("the root holds the first game")
+	if m, err := base.Detect(root, nil); err != nil || m.Profile.GameOf() != base.GameROM2 {
+		t.Skip("the root does not hold the second game")
 	}
 	fs, err := vfs.Open([]string{root + "/world.res"}, nil)
 	if err != nil {

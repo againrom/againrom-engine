@@ -22,6 +22,9 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [ROM2] The game now runs from its archives alone: `allods2.exe` and `scenario.dll` are not needed. Before, such a folder was taken for the first game and stopped with a data error.
+- [ROM1] Music and movies are now found beside `main.res` as well as in the `Allods` folder.
+- [Starter] A folder that mixes `main.res` and `world.res` of the two games is now named as such.
 - [BASE] Switching to a hired unit as you release an item keeps it in the hero's pack, even over open ground.
 - [BASE] Bees and ghosts no longer cast shadows on the ground.
 - [BASE] When a mod changes the base of a material, items on maps, in saves and in character files keep that material.

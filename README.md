@@ -44,12 +44,12 @@ The starter keeps your choices in `starter.ini` beside it.
 
 ## Install on macOS
 
-Neither game was released for macOS. For Rage of Mages, copy the files listed
-under [Game files](#game-files-of-rage-of-mages) from a Windows install or the
-CD into one folder on the Mac, with `Allods` as a folder inside it, or unpack
-them from [the GOG installer](#the-gog-installer-on-macos-or-linux). For
-Rage of Mages II, copy its whole install folder from Windows
-([details](#rage-of-mages-ii)).
+Neither game was released for macOS, and neither needs installing: a folder with
+the game's archives is enough. For Rage of Mages, copy the files listed under
+[Game files](#game-files-of-rage-of-mages) from a Windows install or the CD into
+one folder on the Mac, or unpack them from
+[the GOG installer](#the-gog-installer-on-macos-or-linux). For Rage of Mages II,
+copy its `.res` files ([details](#rage-of-mages-ii)).
 
 1. Download the macOS AMD64 ZIP for an Intel Mac, or the macOS ARM64 ZIP for
    Apple Silicon. Unpack it into a separate folder, not into the game folder.
@@ -78,12 +78,12 @@ profiles.
 
 ## Install on Linux
 
-For Rage of Mages, copy the files listed under
-[Game files](#game-files-of-rage-of-mages) from a Windows install or the CD
-into one folder on Linux, with `Allods` as a folder inside it, or unpack them
-from [the GOG installer](#the-gog-installer-on-macos-or-linux). For Rage of
-Mages II, copy its whole install folder from Windows
-([details](#rage-of-mages-ii)).
+Neither game needs installing: a folder with the game's archives is enough. For
+Rage of Mages, copy the files listed under
+[Game files](#game-files-of-rage-of-mages) from a Windows install or the CD into
+one folder on Linux, or unpack them from
+[the GOG installer](#the-gog-installer-on-macos-or-linux). For Rage of Mages II,
+copy its `.res` files ([details](#rage-of-mages-ii)).
 File names are found in any letter case, so nothing needs renaming.
 
 1. Download the Linux x86_64 AppImage or tar.gz from
@@ -130,13 +130,15 @@ AgainROM reads these files from one game folder:
 | `Allods/VIDEO4.RES`, `Allods/VIDEO8.RES` | the intro and the mission movies |
 
 A missing optional file only turns its part off. `rom.exe` and the other files
-of the folder are not needed.
+of the folder are not needed. The music and movie archives may lie in `Allods` or
+beside the others; where both hold one, `Allods` is read.
 
 ### An install from the CD
 
 The CD installer leaves the music and the movies on the disc, and AgainROM reads
 only the game folder. Copy `MUSIC.RES`, `VIDEO4.RES` and `VIDEO8.RES` from the
-`Allods` folder on the disc into a folder named `Allods` inside the game folder.
+`Allods` folder on the disc into the game folder, or into a folder named `Allods`
+inside it.
 A digital copy, for example from GOG, already holds that folder.
 
 ### The GOG installer on macOS or Linux
@@ -155,14 +157,16 @@ those of the same release installed on Windows.
 
 ## Rage of Mages II
 
-Give the starter the whole install folder of the game. On macOS and Linux, copy
-that folder from a Windows install; the game was released for Windows only.
+Give the starter the folder with the game's `.res` files. The whole install
+folder copied from Windows works, and so do the archives alone, on Windows, macOS
+and Linux.
 
 The folder must hold `main.res`, `graphics.res`, `scenario.res`, `world.res`
-and `movies.res`, and also `allods2.exe` and `scenario.dll`. AgainROM never
-runs those two, but without them it takes the folder for the first game.
-`sfx.res`, `speech.res`, `patch.res`, `music.res` and `video.res` lie in the same
-folder, and a missing one only turns its part off.
+and `movies.res`. No other file of the install is needed, and no `.exe` or
+`.dll`. `sfx.res`, `speech.res`, `patch.res`, `music.res` and `video.res` lie in
+the same folder, and a missing one only turns its part off. Take all the archives
+from one game: AgainROM refuses a `main.res` of one game beside a `world.res` of
+the other when it knows that `main.res`.
 
 ## Starter settings
 

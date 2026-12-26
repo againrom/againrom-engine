@@ -37,6 +37,31 @@ func TestMusicBankOpensLazilyAndReadsOneTrack(t *testing.T) {
 	}
 }
 
+// The first game's optional archives are found in Allods and, when absent
+// there, beside main.res, whatever the case of their names.
+func TestOptionalArchivesAreFoundInAllodsAndBesideMain(t *testing.T) {
+	for _, dir := range []string{"ALLODS", ""} {
+		root := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(root, dir), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		for name, member := range map[string]synth.File{
+			"Music.res":  {Path: "menu.wav", Data: tinyWAV()},
+			"VIDEO4.RES": {Path: "intro/01.smk", Data: []byte("movie")},
+		} {
+			if err := os.WriteFile(filepath.Join(root, dir, name), synth.Archive([]synth.File{member}), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, ok := game.OpenMusic(root).Track("menu.wav"); !ok {
+			t.Errorf("music in %q was not found", dir)
+		}
+		if got := game.OpenCutscenes(root, "video4").Films("intro"); len(got) != 1 {
+			t.Errorf("movies in %q: %v", dir, got)
+		}
+	}
+}
+
 func TestMusicBankManifestAndFailureAreTotal(t *testing.T) {
 	root := t.TempDir()
 	want := []string{"b00.wav", "menu.wav", "town.wav"}

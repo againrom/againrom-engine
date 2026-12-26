@@ -72,12 +72,14 @@ func TestInnConditionsThroughTownSave(t *testing.T) {
 func innEditor(t *testing.T, dir string) *mapInspectionEdits {
 	t.Helper()
 	x := contextInspector(t)
-	for _, name := range append(base.RequiredArchives(), "allods2.exe", "scenario.dll") {
+	for _, name := range base.RequiredArchives() {
 		path := filepath.Join(x.archives.Root, name)
 		if _, err := os.Stat(path); os.IsNotExist(err) {
 			writeFileAll(t, path, synth.Archive(nil))
 		}
 	}
+	writeFileAll(t, filepath.Join(x.archives.Root, "world.res"),
+		synth.Archive([]synth.File{{Path: "data/itemname.bin", Data: []byte{1}}}))
 	x.archives.Base.Profile, _ = base.Find(base.ROM2EN)
 	var db synth.DataBin
 	x.archives.Containers.Overlay("world/data/data.bin", func() ([]byte, error) { return db.Bytes(), nil })

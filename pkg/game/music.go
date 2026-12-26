@@ -7,6 +7,7 @@ import (
 
 	"againrom/pkg/audio"
 	"againrom/pkg/base"
+	"againrom/pkg/installpath"
 	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
 )
@@ -83,7 +84,7 @@ func (b *MusicBank) open() *vfs.FS {
 		return nil
 	}
 	b.once.Do(func() {
-		if path, err := InstallFile(b.root, b.rel); err == nil {
+		if path, err := InstallFile(b.root, installpath.New(b.root).Optional(b.rel)); err == nil {
 			if b.src, _ = vfs.OpenFileBacked([]string{path}, nil); b.src != nil {
 				followUpdateList(b.src, b.root)
 			}

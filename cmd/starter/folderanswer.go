@@ -59,6 +59,7 @@ func answer(lang, root string, info installinfo.Info) []string {
 	say := func(id captionID, args ...any) string { return caption(lang, id, args...) }
 	missing := strings.Join(info.Missing, ", ")
 	var partial *basepkg.PartialError
+	var mixed *basepkg.MixedError
 	switch {
 	case info.NoFolder:
 		return []string{say(cFolderGone, root), say(cFolderGoneDo)}
@@ -66,10 +67,10 @@ func answer(lang, root string, info installinfo.Info) []string {
 		return []string{say(cIncomplete, partial.Profile, missing), say(cIncompleteDo)}
 	case len(info.Missing) > 0:
 		return []string{say(cNotGame, missing), say(cNotGameDo), say(cNotGameCopy)}
+	case errors.As(info.BaseErr, &mixed):
+		return []string{say(cOtherGame), say(cOtherGameDo)}
 	case info.BaseErr != nil:
 		return []string{say(cUnreadable, info.BaseErr.Error()), say(cUnreadableDo)}
-	case len(info.Lacks) > 0:
-		return []string{say(cOtherGame, strings.Join(info.Lacks, ", ")), say(cOtherGameDo)}
 	case !untested(info):
 		return nil
 	case info.Language == "":

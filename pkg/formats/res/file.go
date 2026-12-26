@@ -29,9 +29,19 @@ func OpenFileIndex(path string) (*FileArchive, error) {
 	if err != nil {
 		return nil, err
 	}
-	total := info.Size()
+	a, err := ReadIndex(f, info.Size())
+	if err != nil {
+		return nil, err
+	}
+	a.path = path
+	return a, nil
+}
+
+// ReadIndex reads the fixed header and registry of the total bytes under f.
+// The index has no host file, so it names entries and reads none.
+func ReadIndex(f io.ReaderAt, total int64) (*FileArchive, error) {
 	header := make([]byte, min(total, headerSize))
-	if _, err := io.ReadFull(f, header); err != nil {
+	if _, err := io.ReadFull(io.NewSectionReader(f, 0, total), header); err != nil {
 		return nil, err
 	}
 	regOffset, headerNodeCount, err := checkHeader(header, total)
@@ -54,7 +64,16 @@ func OpenFileIndex(path string) (*FileArchive, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &FileArchive{path: path, entries: entries, index: index, nodes: nodes, roots: roots}, nil
+	return &FileArchive{entries: entries, index: index, nodes: nodes, roots: roots}, nil
+}
+
+// Has reports whether the index names an entry, whatever the case of name.
+func (a *FileArchive) Has(name string) bool {
+	if a == nil {
+		return false
+	}
+	_, ok := a.index[normalize(name)]
+	return ok
 }
 
 func (a *FileArchive) Entries() []Entry {

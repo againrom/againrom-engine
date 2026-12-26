@@ -70,7 +70,8 @@ func (b *CutsceneBank) open() error {
 			b.err = fmt.Errorf("video: missing root or unknown archive")
 			return
 		}
-		path, err := cutsceneInstallPath(b.root, strings.Split(b.path, "/")...)
+		name := installpath.New(b.root).Optional(b.path)
+		path, err := cutsceneInstallPath(b.root, strings.Split(name, "/")...)
 		if err != nil {
 			b.err = err
 			return

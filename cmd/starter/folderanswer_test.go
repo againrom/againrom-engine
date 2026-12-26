@@ -36,6 +36,8 @@ func TestFolderThatIsNotAKnownInstallIsAnswered(t *testing.T) {
 		files[basepkg.MainArchive] = main
 		return files
 	}
+	mixed := all(second)
+	mixed["world.res"] = synth.Archive(nil)
 	for _, c := range []struct {
 		name  string
 		files map[string][]byte // nil: the folder does not exist
@@ -54,8 +56,8 @@ func TestFolderThatIsNotAKnownInstallIsAnswered(t *testing.T) {
 		{"another language", all(mainOf("french 5")), true, []captionID{cUntested}, nil, []string{"en"}},
 		{"repacked", all(mainOf("russian 1")), true, []captionID{cUntested}, nil, []string{"ru"}},
 		{"damaged main archive", all([]byte("cut")), true, []captionID{cDamaged, cDamagedDo}, nil, []string{"en"}},
-		{"second game without its files", all(second), true,
-			[]captionID{cOtherGame, cOtherGameDo}, []string{"allods2.exe", "scenario.dll"}, []string{"en"}},
+		{"archives of two games", mixed, false,
+			[]captionID{cOtherGame, cOtherGameDo}, []string{"main.res", "world.res"}, []string{"en"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root := filepath.Join(t.TempDir(), "game")
