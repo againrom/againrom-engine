@@ -122,6 +122,20 @@ func TestEffectEditKeepsTheRowsOwnFieldsItDoesNotName(t *testing.T) {
 	}
 }
 
+func TestSpellCountsReadTheDecimalPrefixAfterOneSeparator(t *testing.T) {
+	for suffix, ticks := range map[string]uint16{
+		"duration=20s": 320, "duration20": 0, "duration": 0, "duration -1": 65520,
+		"duration 010": 160, "duration +7.5": 112, "duration 0x10": 0,
+	} {
+		table := modSpellTable()
+		table.Spells.(defCollection)[7].strings = []string{"speed=-3:" + suffix}
+		r := ruleByID(t, mapload.SpellRules(table), 7)
+		if r.EffectMode != sim.EffectDuration || r.EffectDuration != ticks || r.EffectMagnitude != -3 {
+			t.Errorf("%s gave mode %d, ticks %d, magnitude %d, want duration %d and -3", suffix, r.EffectMode, r.EffectDuration, r.EffectMagnitude, ticks)
+		}
+	}
+}
+
 func TestPoisonDurationKeepsTheWordShift(t *testing.T) {
 	d := mod.SpellData{Rows: []mod.SpellRow{{Target: "Poison Cloud", Effect: &mod.SpellEffectEdit{Duration: spellInt(4095)}}}}
 	r := ruleByID(t, mapload.SpellRules(withSpells(d)), 8)

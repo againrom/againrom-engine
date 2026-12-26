@@ -81,7 +81,11 @@ func TestAMissionStartLeavesOutWhatTheOriginalLeavesOut(t *testing.T) {
 	}
 
 	want := []uint16{100, 102, 104, 106, 108, 110, 111}
-	if got := mapload.WithdrawBorderPlacements(m, table); got != len(units)-len(want) {
+	got, missing := mapload.WithdrawPlacementsWithReport(m, table)
+	if !slices.Equal(missing, []uint16{105}) {
+		t.Errorf("unknown class warning names %v, want unit 105", missing)
+	}
+	if got != len(units)-len(want) {
 		t.Fatalf("%d placements left out, want %d", got, len(units)-len(want))
 	}
 	const state = 0x2468ace

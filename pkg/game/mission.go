@@ -90,7 +90,8 @@ type Mission struct {
 	savedDocument  *SnapshotSAVDocument
 	// authoredUnits are the map's placements before any withdrawal. Nil
 	// when the mission did not open through startMission.
-	authoredUnits []alm.Unit
+	authoredUnits  []alm.Unit
+	missingClasses []uint16
 	// fileApplication is a mission file's own application state when the
 	// file has no complete document to give it.
 	fileApplication *fileApplication

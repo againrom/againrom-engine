@@ -283,6 +283,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] If a sound effect or spoken line fails to load, the game tries again the next time it plays.
 - [ROM2] The shopkeeper in the first town no longer nods when you click the shelf that is already open.
 - [BASE] After loading a save from the original game, a unit can resume its retreat immediately, even before its group chooses where to run next.
+- [BASE] After loading a game just before a Fire Ball blackens the map corner, the scorch marks also reach the last tile of the top row.
+- [BASE] Fog edges on slopes now match the original shading more closely.
 
 ### For map makers and modders
 
@@ -398,6 +400,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Campaign previews keep missions and towns from required mods when you edit the project.
 - [BASE] Editing a mod keeps spell changes from required mods and warns when two mods set the same spell field.
 - [BASE] Save and publish now checks the draft with its required mods enabled.
+- [BASE] When a mission starts, a warning names each unit skipped because its class is unknown.
+- [BASE] Spell effects now read counts such as duration=20s the same way item effects do.
+- [ROM1] A dialogue page can now select a music track with tune= and keep it playing.
+- [BASE] Dialogue pages read up to five characters after tune= when choosing a track.
 
 ## 0.180.0
 

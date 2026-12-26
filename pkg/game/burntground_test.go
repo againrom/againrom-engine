@@ -55,3 +55,20 @@ func TestABurstLightsItsBlockBeforeItBlackensIt(t *testing.T) {
 		t.Fatalf("the burst made %d calls", calls)
 	}
 }
+
+func TestLoadedFireBallBlackensTheLastTileOfTheFirstRow(t *testing.T) {
+	w, err := sim.NewStockedSpelledWorld(1, sim.Bounds{Width: worldFixtureW, Height: worldFixtureH},
+		sim.ModeCanonical, sim.Terrain{}, nil, nil, sim.Relations{}, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.SetSavedProjectiles(sim.SavedProjectiles{IDs: []uint16{1}, Items: []sim.SavedProjectile{{
+		ID: 1, Picture: fireBallBurstPicture, X: 7 * 256, Y: 3 * 256, ActionPhase: 8,
+	}}})
+	mw := mapWorld{world: w}
+	mw.noteBurntGround()
+	want := []uint16{0, 1, worldFixtureW - 1, 256, 257}
+	if got := mw.blackenedCells(); !slices.Equal(got, want) {
+		t.Fatalf("first burn after load = %v, want %v", got, want)
+	}
+}

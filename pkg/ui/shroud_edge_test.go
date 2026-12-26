@@ -88,6 +88,9 @@ func TestShroudStillHidesUnseenTerrain(t *testing.T) {
 // (16-L)/16 of the packed channels (TERR-FOG-037, TERR-FOG-083,
 // TERR-FOG-084).
 func TestShroudPassDrawsTheSpanRampThroughTheTable(t *testing.T) {
+	if level, ok := terrain.ShroudLevel(0, 0, 33, 33, [4]uint8{0, 8, 16, 0}, 4, 14); !ok || level != 7 {
+		t.Fatalf("33-row frontier at (4,14): level %d, ok %t, want 7", level, ok)
+	}
 	if _, err := ebiten.NewShader([]byte(shroudShader)); err != nil {
 		t.Fatalf("shroud shader: %v", err)
 	}
@@ -108,8 +111,8 @@ func TestShroudPassDrawsTheSpanRampThroughTheTable(t *testing.T) {
 	}
 	for i := 0; i < 32; i++ {
 		for j := 0; j < 32; j++ {
-			top, bottom := 128*i, 8192-256*i
-			level := (top + 256 + j*((bottom-top)/32)) >> 9
+			top, bottom := 32768*i, 16*131072-65536*i
+			level := (top + 65536 + j*((bottom-top)/32)) >> 17
 			if got, want := mask.RGBAAt(32+i, 32+j).A, uint8((level*255+8)/16); got != want {
 				t.Fatalf("pixel (%d,%d) of the frontier cell: alpha %d, want level %d as %d", i, j, got, level, want)
 			}

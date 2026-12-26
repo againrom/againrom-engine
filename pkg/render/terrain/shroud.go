@@ -11,7 +11,7 @@ const ShroudLevels = 17
 
 // ShroudLevel is the shroud level of native pixel (i, y) of a terrain quad
 // whose corners stand at rows yTL, yTR, yBL, yBR and carry the levels lv in
-// the order TL, TR, BL, BR (TERR-FOG-037, TERR-FOG-083): InterpSpan down
+// the order TL, TR, BL, BR (TERR-FOG-037, TERR-FOG-083): spanRamp down
 // column i's terrain span. A row outside the span takes the nearest span row.
 // A column whose span is empty or folded (a cliff quad whose bottom edge lies
 // above its top edge) is still painted by the terrain quad, so it takes the
@@ -21,7 +21,7 @@ func ShroudLevel(yTL, yTR, yBL, yBR int, lv [4]uint8, i, y int) (int, bool) {
 	top, h := cellQuad{yTL: yTL, yTR: yTR, yBL: yBL, yBR: yBR}.span(i)
 	h = max(h, 1)
 	j := min(max(y-top, 0), h-1)
-	return min(max(InterpSpan(lv[0], lv[1], lv[2], lv[3], i, j, CellSize, h), 0), ShroudLevels-1), true
+	return min(max(spanRamp(lv[0], lv[1], lv[2], lv[3], i, j, CellSize, h, 17, false), 0), ShroudLevels-1), true
 }
 
 // StepTexture is the step table as a CellSize by maxStepCount+1 picture for a

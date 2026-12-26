@@ -122,32 +122,28 @@ func TintChannel(ch, tint uint8) uint8 {
 // right, rounding down (TERR-LIGHT-011). Corners are l00 = top-left (the
 // cell's own vertex), l10 = top-right, l01 = bottom-left, l11 = bottom-right.
 func InterpRow(l00, l10, l01, l11 uint8, x, y, cell int) int {
-	return spanRamp(l00, l10, l01, l11, x, y, cell, cell, true)
+	return spanRamp(l00, l10, l01, l11, x, y, cell, cell, 9, true)
 }
 
-// InterpSpan is the one level ramp of a terrain quad, for the light and the
-// shroud (TERR-GEOM-033, TERR-FOG-037): at column x of spanX and row y of the
-// column's drawn span spanY, an accumulator in units of 0x200 a level, seeded
-// with 0x100, steps by the difference of the column's bottom and top levels
-// over spanY, truncated toward zero. The column's top and bottom levels step
-// evenly across the spanX columns. A non-positive span returns the top-left
-// level.
+// InterpSpan interpolates ground light with nine fractional bits.
+// ShroudLevel uses the same ramp with seventeen (ANIM-574).
 func InterpSpan(l00, l10, l01, l11 uint8, x, y, spanX, spanY int) int {
-	return spanRamp(l00, l10, l01, l11, x, y, spanX, spanY, false)
+	return spanRamp(l00, l10, l01, l11, x, y, spanX, spanY, 9, false)
 }
 
 // spanRamp is InterpSpan's arithmetic; floorStep divides the row step rounding
 // down, as the flat blitter's shift does, instead of toward zero.
-func spanRamp(l00, l10, l01, l11 uint8, x, y, spanX, spanY int, floorStep bool) int {
+func spanRamp(l00, l10, l01, l11 uint8, x, y, spanX, spanY int, bits uint, floorStep bool) int {
 	if spanX <= 0 || spanY <= 0 {
 		return int(l00)
 	}
-	top := int(l00)<<9 + (int(l10)-int(l00))*x*512/spanX
-	bot := int(l01)<<9 + (int(l11)-int(l01))*x*512/spanX
+	scale := 1 << bits
+	top := int(l00)*scale + (int(l10)-int(l00))*x*scale/spanX
+	bot := int(l01)*scale + (int(l11)-int(l01))*x*scale/spanX
 	d := bot - top
 	step := d / spanY
 	if floorStep && d < 0 && d%spanY != 0 {
 		step--
 	}
-	return (top + 0x100 + y*step) >> 9
+	return (top + scale/2 + y*step) >> bits
 }

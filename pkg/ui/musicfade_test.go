@@ -245,12 +245,6 @@ func TestAppConsumesDialogueMusicCuesThroughTheSamePlayer(t *testing.T) {
 		a.music.now = func() time.Time { return now }
 		town.QueueMusicTune(3)
 		a.updateMusic()
-		if desc == firstMusic {
-			if a.music.hold || a.music.fade != nil || a.music.Playing() != "B00.wav" {
-				t.Fatal("first game's tune behaviour changed")
-			}
-			continue
-		}
 		finishFade(t, a.music, &now)
 		if a.music.Playing() != "B03.wav" || !a.music.hold {
 			t.Fatal("town cue failed to drive player")

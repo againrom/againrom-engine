@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"againrom/pkg/rules"
 	"againrom/pkg/sim"
@@ -285,9 +286,7 @@ func clampSpellByte(v int32) int32 {
 	return v
 }
 
-// parseSpellEffect reads only the grammar the installed Spells collection
-// uses: name=magnitude:mode duration. Unknown names and singular text such as
-// Invisibility remain zero and are handled by their decoded spell arm.
+// parseSpellEffect reads the first effect. The spell arm handles singular text.
 func parseSpellEffect(s string) SpellEffect {
 	first := strings.TrimSpace(strings.SplitN(s, ",", 2)[0])
 	eq := strings.IndexByte(first, '=')
@@ -304,17 +303,58 @@ func parseSpellEffect(s string) SpellEffect {
 	if err != nil {
 		return SpellEffect{}
 	}
-	tail := strings.Fields(strings.TrimSpace(first[colon+1:]))
-	if len(tail) != 2 {
+	tail := strings.ToLower(strings.TrimSpace(first[colon+1:]))
+	mode, count, ok := EffectModeCount(tail)
+	if fields := strings.Fields(tail); len(fields) == 2 && (fields[0] == "single" || fields[0] == "singleuse") {
+		n, err := strconv.ParseUint(fields[1], 10, 16)
+		mode, count, ok = SpellEffectSingleUse, uint16(n), err == nil
+	}
+	if !ok || mode == 0 {
 		return SpellEffect{}
 	}
-	m, _ := rules.SpellEffectModes.InstallValue(strings.ToLower(tail[0]))
-	mode := SpellEffectMode(m)
-	dur, err := strconv.ParseUint(tail[1], 10, 16)
-	if mode == 0 || err != nil {
-		return SpellEffect{}
+	return SpellEffect{Kind: kind, Mode: mode, Magnitude: int32(mag), Duration: count}
+}
+
+// EffectModeCount reads the mode and unscaled count of an installed item or spell.
+// The numerical modes skip one byte after the keyword and read a decimal prefix.
+func EffectModeCount(suffix string) (SpellEffectMode, uint16, bool) {
+	if suffix == "singleuse" {
+		return SpellEffectSingleUse, 0, true
 	}
-	return SpellEffect{Kind: kind, Mode: mode, Magnitude: int32(mag), Duration: uint16(dur)}
+	for _, name := range []string{"charges", "duration", "continuous"} {
+		at := strings.Index(suffix, name)
+		if at < 0 {
+			continue
+		}
+		mode, _ := rules.SpellEffectModes.InstallValue(name)
+		n, ok, err := SignedDecimalPrefix(suffix[min(at+len(name)+1, len(suffix)):])
+		return SpellEffectMode(mode), uint16(n), ok && err == nil
+	}
+	return 0, 0, true
+}
+
+// SignedDecimalPrefix reads a count or operand, with zero for empty input.
+func SignedDecimalPrefix(s string) (int64, bool, error) {
+	s = strings.TrimLeftFunc(s, unicode.IsSpace)
+	end := 0
+	if end < len(s) && (s[end] == '+' || s[end] == '-') {
+		end++
+	}
+	firstDigit := end
+	for end < len(s) && s[end] >= '0' && s[end] <= '9' {
+		end++
+	}
+	if end == firstDigit {
+		if s == "" {
+			return 0, true, nil
+		}
+		return 0, false, nil
+	}
+	n, err := strconv.ParseInt(s[:end], 10, 64)
+	if err != nil {
+		return 0, false, err
+	}
+	return n, true, nil
 }
 
 func clampSpellCell(v int32) int32 {

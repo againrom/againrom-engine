@@ -37,13 +37,10 @@ func (mw *mapWorld) noteBurntGround() {
 		if row.BurnPhase == 0 || p.ActionPhase > row.BurnPhase {
 			continue
 		}
-		block := burstBlock(p.X/256, p.Y/256, mw.world.Bounds())
-		if !b.noted {
-			// The first call after a LOAD works at cell (0,0) (SAV-1857).
-			block = burstBlock(0, 0, mw.world.Bounds())
-		}
+		blacken := p.ActionPhase == row.BurnPhase
+		block := burstBlock(p.X/256, p.Y/256, mw.world.Bounds(), !b.noted, blacken)
 		switch {
-		case p.ActionPhase == row.BurnPhase:
+		case blacken:
 			for _, key := range block {
 				if !bareWater(m, int(key&255), int(key>>8)) {
 					b.marks = insertCell(b.marks, key)
@@ -68,8 +65,15 @@ func (mw *mapWorld) noteBurntGround() {
 }
 
 // burstBlock is the cells of the map a burst at cell (cx, cy) covers.
-func burstBlock(cx, cy int32, size sim.Bounds) []uint16 {
+func burstBlock(cx, cy int32, size sim.Bounds, first, blacken bool) []uint16 {
 	var out []uint16
+	if first {
+		cx, cy = 0, 0
+		// After LOAD the tile offset of (-1,1) is width-1 (MAGIC-909).
+		if blacken && size.Width > 2 && size.Width <= 256 {
+			out = append(out, uint16(size.Width-1))
+		}
+	}
 	for y := max(cy-burstBurnRadius, 0); y <= min(cy+burstBurnRadius, size.Height-1, 255); y++ {
 		for x := max(cx-burstBurnRadius, 0); x <= min(cx+burstBurnRadius, size.Width-1, 255); x++ {
 			out = append(out, uint16(y<<8|x))

@@ -153,12 +153,22 @@ func SeatCell(m *alm.Map, cell image.Point) image.Point {
 // placement is no entity and takes no id, so the surviving placements take
 // consecutive ids.
 func WithdrawBorderPlacements(m *alm.Map, t *Table) int {
+	n, _ := WithdrawPlacementsWithReport(m, t)
+	return n
+}
+
+// WithdrawPlacementsWithReport also names each unit skipped for an unknown class.
+func WithdrawPlacementsWithReport(m *alm.Map, t *Table) (int, []uint16) {
 	if m == nil {
-		return 0
+		return 0, nil
 	}
+	var missing []uint16
 	fates, i := PlacementFates(m, t), -1
-	n := WithdrawUnits(m, func(alm.Unit) bool {
+	n := WithdrawUnits(m, func(u alm.Unit) bool {
 		i++
+		if fates[i].Refusal == RefusedClass {
+			missing = append(missing, u.UnitID)
+		}
 		return fates[i].Refusal != Kept
 	})
 	for i := range m.Units {
@@ -168,7 +178,7 @@ func WithdrawBorderPlacements(m *alm.Map, t *Table) int {
 			u.X, u.Y = uint32(x)<<8|u.X&0xff, uint32(y)<<8|u.Y&0xff
 		}
 	}
-	return n
+	return n, missing
 }
 
 // WithdrawUnits removes from m each placement drop selects, asked once for

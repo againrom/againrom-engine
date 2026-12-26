@@ -799,6 +799,7 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 	}
 	carry := missionCarry{authored: authored}
 	var met []mapload.PartyMember
+	var missing []uint16
 	var fromStash bool
 	if r.fresh() {
 		var err error
@@ -807,7 +808,7 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 		}
 		// A fresh start drops the placements the original loader refuses.
 		// A resume rebuilds its placement set from the saved actors.
-		mapload.WithdrawBorderPlacements(mv.Map, table)
+		_, missing = mapload.WithdrawPlacementsWithReport(mv.Map, table)
 		town := r.town
 		if town == nil {
 			town = ports.session.Town
@@ -847,6 +848,7 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 	if err != nil {
 		return nil, nil, err
 	}
+	ms.missingClasses = missing
 	ports.install.nameJoinedRoster(ms)
 	if r.fresh() {
 		if id := r.town.missionIdentity(r.n, tableMissions(table)); id.guest {

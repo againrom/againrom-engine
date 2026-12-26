@@ -42,8 +42,7 @@ func TestDialogueTunePageDrivesProfilePlayerAndPlainPageDoesNothing(t *testing.T
 			if !ok || n != 3 {
 				t.Fatal("accepted town page did not queue tune", n, ok)
 			}
-			accepted := m.Tune(n)
-			if accepted != (name == "second") {
+			if !m.Tune(n) {
 				t.Fatal("profile chose the wrong tune policy")
 			}
 			if m.Playing() != "B00.wav" {
@@ -53,17 +52,13 @@ func TestDialogueTunePageDrivesProfilePlayerAndPlainPageDoesNothing(t *testing.T
 			for i := 1; i <= 100; i++ {
 				m.UpdateAt(now.Add(time.Duration(i) * 100 * time.Millisecond))
 			}
-			if name == "second" {
-				if m.Playing() != "B03.wav" || len(device.volumes) < 2 || device.volumes[0] != -367 {
-					t.Fatal("dialogue did not drive the claimed fade to index 3", m.Playing(), device.volumes)
-				}
-				device.ended = true
-				m.UpdateAt(now.Add(11 * time.Second))
-				if m.Playing() != "B03.wav" {
-					t.Fatal("dialogue hold was not set")
-				}
-			} else if m.Playing() != "B00.wav" || len(source.loads) != 1 || len(device.volumes) != 0 {
-				t.Fatal("first game's existing behaviour changed")
+			if m.Playing() != "B03.wav" || len(device.volumes) < 2 || device.volumes[0] != -367 {
+				t.Fatal("dialogue did not drive the claimed fade to index 3", m.Playing(), device.volumes)
+			}
+			device.ended = true
+			m.UpdateAt(now.Add(11 * time.Second))
+			if m.Playing() != "B03.wav" {
+				t.Fatal("dialogue hold was not set")
 			}
 			before := len(source.loads)
 			s.AdvanceTownDialogue()
@@ -94,7 +89,11 @@ func TestDialogueTuneMissionOpenAndAdvanceUseTheSharedReader(t *testing.T) {
 	if n, ok := v.TakeMusicTune(); !ok || n != 4 {
 		t.Fatal("mission advance lost tune", n, ok)
 	}
-	for _, tag := range []string{"tune=-1", "tune=no", "tune=9999999999999", "iamfemale tune=3"} {
+	r := readDialoguePart([]byte("<part=1 tune=000032>\r\nWords"), 1, EventAudience{}, nil)
+	if r.musicTune() != 3 {
+		t.Fatal("tune read beyond five bytes", r.musicTune())
+	}
+	for _, tag := range []string{"tune=-1", "tune=no", "iamfemale tune=3"} {
 		r := readDialoguePart([]byte("<part=1 "+tag+">\r\nWords"), 1, EventAudience{tags: secondEventTags}, nil)
 		if r.musicTune() != -1 {
 			t.Fatal("invalid or rejected tag produced tune", tag)

@@ -39,9 +39,8 @@ type MusicFadeSpec struct {
 	IntervalMS int `json:"interval-ms"`
 	// PaceMS is the time between two steps; 0 is IntervalMS.
 	PaceMS int `json:"pace-ms"`
-	// Hold lets a dialogue tune fade to its entry and hold it (R2-ENGINE-341),
-	// and a start keeps an armed fade (R2-ENGINE-840). Without it the fade
-	// serves the Stop button alone, and a start ends it.
+	// Hold keeps a fade across starts and uses pause or reselection on Stop.
+	// Dialogue selects a fixed entry in both games (VIDEO-MUSIC-009, R2-ENGINE-341).
 	Hold bool     `json:"hold"`
 	Cite []string `json:"cite"`
 }

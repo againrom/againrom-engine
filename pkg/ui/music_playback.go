@@ -34,7 +34,7 @@ func (m *MusicController) SetPreferences(p MusicPreferences) {
 	if !p.Enabled && m.active && (m.fade == nil || !changed) {
 		if m.desc != nil && m.desc.Fade != nil {
 			if m.fade == nil {
-				m.beginFade()
+				m.beginFade(m.desc.Fade.Hold)
 			} else {
 				m.endFade()
 			}

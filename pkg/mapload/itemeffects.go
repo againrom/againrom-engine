@@ -82,7 +82,7 @@ func parseItemEffect(kind uint8, value string, table *Table) (sim.ItemEffect, bo
 	effect := sim.ItemEffect{Kind: kind, Mode: mode}
 	switch {
 	case kind <= 40 || kind == 49:
-		n, ok, err := signedDecimalPrefix(operandText)
+		n, ok, err := data.SignedDecimalPrefix(operandText)
 		if err != nil {
 			return effect, false, fmt.Errorf("effect kind %d operand %q: %w", kind, operandText, err)
 		}
@@ -118,8 +118,8 @@ func parseItemEffect(kind uint8, value string, table *Table) (sim.ItemEffect, bo
 		if dash < 0 {
 			return effect, true, nil
 		}
-		low, lowOK, lowErr := signedDecimalPrefix(operandText[:dash])
-		high, highOK, highErr := signedDecimalPrefix(operandText[dash+1:])
+		low, lowOK, lowErr := data.SignedDecimalPrefix(operandText[:dash])
+		high, highOK, highErr := data.SignedDecimalPrefix(operandText[dash+1:])
 		if lowErr != nil || highErr != nil || !lowOK || !highOK {
 			return effect, false, fmt.Errorf("effect kind %d range %q has an indeterminate original value", kind, operandText)
 		}
@@ -131,51 +131,11 @@ func parseItemEffect(kind uint8, value string, table *Table) (sim.ItemEffect, bo
 }
 
 func effectMode(suffix string) (uint8, uint16, error) {
-	if suffix == "permanent" || suffix == "" {
-		return 0, 0, nil
+	mode, count, ok := data.EffectModeCount(suffix)
+	if !ok {
+		return 0, 0, fmt.Errorf("effect mode %q has an indeterminate count", suffix)
 	}
-	if suffix == "singleuse" {
-		return 8, 0, nil
-	}
-	for _, candidate := range []struct {
-		name string
-		mode uint8
-	}{{"charges", 4}, {"duration", 1}, {"continuous", 2}} {
-		at := strings.Index(suffix, candidate.name)
-		if at < 0 {
-			continue
-		}
-		// One character behind the word is dropped, whatever it is.
-		count, ok, err := signedDecimalPrefix(suffix[min(at+len(candidate.name)+1, len(suffix)):])
-		if err != nil || !ok {
-			return 0, 0, fmt.Errorf("effect mode %q has an indeterminate count", suffix)
-		}
-		return candidate.mode, uint16(count << 4), nil
-	}
-	return 0, 0, nil
-}
-
-func signedDecimalPrefix(s string) (int64, bool, error) {
-	s = strings.TrimLeftFunc(s, unicode.IsSpace)
-	end := 0
-	if end < len(s) && (s[end] == '+' || s[end] == '-') {
-		end++
-	}
-	firstDigit := end
-	for end < len(s) && s[end] >= '0' && s[end] <= '9' {
-		end++
-	}
-	if end == firstDigit {
-		if s == "" {
-			return 0, true, nil
-		}
-		return 0, false, nil
-	}
-	n, err := strconv.ParseInt(s[:end], 10, 64)
-	if err != nil {
-		return 0, false, err
-	}
-	return n, true, nil
+	return uint8(mode), count << 4, nil
 }
 
 func unsignedPowerPrefix(s string) (int64, error) {

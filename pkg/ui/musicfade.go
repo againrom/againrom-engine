@@ -10,19 +10,19 @@ type musicFadeDevice interface {
 }
 
 type musicFade struct {
-	volume, threshold int
-	scale             float64
-	due               time.Time
-	interval          time.Duration
-	terminal          bool
+	volume, threshold  int
+	scale              float64
+	due                time.Time
+	interval           time.Duration
+	terminal, reselect bool
 }
 
 func (m *MusicController) Tune(index int) bool {
-	if m == nil || m.desc == nil || m.desc.Fade == nil || !m.desc.Fade.Hold || index < 0 || index >= len(m.Candidates()) {
+	if m == nil || m.desc == nil || m.desc.Fade == nil || index < 0 || index >= len(m.Candidates()) {
 		return false
 	}
 	m.hold, m.heldIndex = true, index
-	m.beginFade()
+	m.beginFade(true)
 	return true
 }
 
@@ -34,7 +34,7 @@ func (m *MusicController) resetVolume() {
 
 // endFade stops the faded entry: a held one is paused or reselected.
 func (m *MusicController) endFade() {
-	if m.desc.Fade.Hold {
+	if m.fade.reselect {
 		m.pause()
 		return
 	}
@@ -43,7 +43,7 @@ func (m *MusicController) endFade() {
 	m.dropFade()
 }
 
-// dropFade ends a fade that serves the Stop button alone.
+// A fresh start cancels a fade unless the profile keeps it armed.
 func (m *MusicController) dropFade() {
 	if m.fade != nil && !m.desc.Fade.Hold {
 		m.fade = nil
@@ -51,7 +51,7 @@ func (m *MusicController) dropFade() {
 	}
 }
 
-func (m *MusicController) beginFade() {
+func (m *MusicController) beginFade(reselect bool) {
 	spec := m.desc.Fade
 	t := spec.DurationMS
 	v := 0
@@ -65,7 +65,7 @@ func (m *MusicController) beginFade() {
 		}
 	}
 	f := &musicFade{volume: v, threshold: spec.Threshold, interval: time.Duration(spec.IntervalMS) * time.Millisecond,
-		terminal: t <= 0 || v <= -spec.Threshold}
+		reselect: reselect, terminal: t <= 0 || v <= -spec.Threshold}
 	if spec.PaceMS > 0 {
 		f.interval = time.Duration(spec.PaceMS) * time.Millisecond
 	}

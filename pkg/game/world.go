@@ -2570,6 +2570,15 @@ func (mw *mapWorld) takeInventoryRequests() {
 }
 
 func (mw *mapWorld) frameAdvance(advance func()) {
+	// The flow installs the message encoder after the mission opens.
+	if mw.mission != nil && mw.mission.state != nil && len(mw.mission.state.missingClasses) != 0 {
+		ms := mw.mission.state
+		format := mw.view.Words().Engine.Text("mission.unknown.class")
+		for _, id := range ms.missingClasses {
+			mw.view.PostEngineMessage(fmt.Sprintf(format, id), ui.MessageWhite, sessionNoticeLife)
+		}
+		ms.missingClasses = nil
+	}
 	mw.pressEnded = true
 	mw.refreshInventorySelection()
 	mw.observeWeapons()

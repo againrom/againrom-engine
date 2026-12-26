@@ -81,6 +81,7 @@
 "load.failure.gone" = "The file is no longer in the save folder"
 
 # Campaign ending, Hall of Fame and credits.
+"mission.unknown.class" = "Unit %d skipped. Unknown class."
 "mission.abandon" = "Abandon mission"
 "mission.abandon.confirm" = "Abandon, return to town"
 "editor.person.identity" = "Identity and look"

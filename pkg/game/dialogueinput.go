@@ -66,19 +66,8 @@ func (r dialogueRead) tips() (int, bool) {
 	return n, digits
 }
 
-func (r dialogueRead) number(key string) (int, bool) {
-	if !r.accepted {
-		return 0, false
-	}
-	at := indexFold(r.tag, key)
-	if at < 0 {
-		return 0, false
-	}
-	return dialogueInteger(r.tag[at+len(key):])
-}
-
 func (r dialogueRead) musicTune() int {
-	if n, ok := r.number("tune="); ok && n >= 0 && r.ok {
+	if n, digits, _ := tagNumber(r.tag, "tune="); r.accepted && r.ok && digits && n >= 0 {
 		return n
 	}
 	return -1

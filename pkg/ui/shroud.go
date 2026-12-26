@@ -46,10 +46,10 @@ func Fragment(dst vec4, src vec2, colour vec4, custom vec4) vec4 {
 	h = max(h, 1.0)
 	j := clamp(floor(custom.y)-top, 0.0, h-1.0)
 	lv := floor(colour*16.0 + 0.5)
-	lt := lv.x*512.0 + (lv.y-lv.x)*16.0*i
-	lb := lv.z*512.0 + (lv.w-lv.z)*16.0*i
+	lt := lv.x*131072.0 + (lv.y-lv.x)*4096.0*i
+	lb := lv.z*131072.0 + (lv.w-lv.z)*4096.0*i
 	step := sign(lb-lt) * floor((abs(lb-lt)+0.5)/h)
-	level := clamp(floor((lt+256.0+j*step+0.5)/512.0), 0.0, 16.0)
+	level := clamp(floor((lt+65536.0+j*step+0.5)/131072.0), 0.0, 16.0)
 	if level < 0.5 {
 		return c
 	}
