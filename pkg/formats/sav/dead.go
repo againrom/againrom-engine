@@ -27,7 +27,9 @@ type DeadActor struct {
 	// MapUnitID-0 record) carries a nonzero, stable T0E across two saves,
 	// confirming the field is populated for a dead-list object and not only a
 	// live one.
-	TypeID uint16
+	TypeID                                       uint16
+	Facing                                       uint8
+	Body, Reaction, Mind, Spirit, ToHit, Defence int16
 	UnitCommand
 }
 
@@ -69,6 +71,16 @@ func (f *File) DeadActors() ([]DeadActor, error) {
 			References:       [5]uint32{r.value("U5C"), r.value("U64"), r.value("U44"), 0, r.value("U40")},
 			ContainerTail:    [2]uint32{r.value("Inventory1C"), r.value("Inventory20")},
 			UnitCommand:      readUnitCommand(r),
+		}
+		if d.Stage >= 2 && d.Stage < 5 {
+			d.Body, d.Reaction = int16(r.value("Body")), int16(r.value("Reaction"))
+			d.Mind, d.Spirit = int16(r.value("Mind")), int16(r.value("Spirit"))
+			if a, b := r.Raw["UA6"], r.Raw["UBE"]; len(a) >= 2 && len(b) >= 2 {
+				d.ToHit, d.Defence = int16(u16(a, 0)), int16(u16(b, 0))
+			}
+			if mover := r.Raw["U154"]; len(mover) != 0 {
+				d.Facing = mover[0]
+			}
 		}
 		for _, field := range EquipmentFields() {
 			d.Worn += len(r.Refs[field])

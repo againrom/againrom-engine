@@ -11,38 +11,76 @@ import (
 // comes: the reap appends the torn-down actor to the list (TRIG-REAP-017),
 // so the body takes the rank after every rank the World holds.
 func (w *World) joinDeadList(i int) {
-	rank := uint32(0)
+	var rank uint32
 	for _, e := range w.entities {
 		rank = max(rank, e.deadRank)
+	}
+	for _, r := range w.originalDead {
+		if r.heldBody() {
+			rank = max(rank, r.deadRank)
+		}
 	}
 	w.entities[i].deadRank = rank + 1
 }
 
-// corpseList is the indices of the World's torn-down bodies in dead-list
-// order, head first: unranked bodies, then ranked ones by rank, equal ranks
-// in id order. Control Spirit and Animate Dead walk it (MAGIC-539,
-// R2-ENGINE-780).
+func (r originalDeadRecord) heldBody() bool {
+	return r.terminal.Stage >= uint8(DecayBones) && r.terminal.Stage < consumedCorpseStage
+}
+
+// Indices after the entities address held records in archive order.
+func (w *World) corpseAt(i int) Entity {
+	if i < len(w.entities) {
+		return w.entities[i]
+	}
+	r := w.originalDead[i-len(w.entities)]
+	s, a := r.terminal, r.Raise
+	return Entity{ID: r.ID, MapUnitID: r.Source.MapUnitID, TypeID: int32(a.TypeID), Facing: a.Facing,
+		X: int32(s.Cell & 255), Y: int32(s.Cell >> 8), HP: int32(s.HP), MaxHP: r.Source.MaxHP,
+		Decay: DecayStage(s.Stage), CorpseDecayed: true, NativeBasis: NativeActorBasis{}.WithBody(int32(a.Body)),
+		Reaction: int32(a.Reaction), Mind: int32(a.Mind), Spirit: int32(a.Spirit),
+		ToHit: int32(a.ToHit), Defence: int32(a.Defence)}
+}
+
+func (w *World) corpseRank(i int) *uint32 {
+	if i < len(w.entities) {
+		return &w.entities[i].deadRank
+	}
+	return &w.originalDead[i-len(w.entities)].deadRank
+}
+
 func (w *World) corpseList() []int {
 	var out []int
+	for i, r := range w.originalDead {
+		if r.heldBody() {
+			out = append(out, len(w.entities)+i)
+		}
+	}
 	for i := range w.entities {
 		if terminalRegistryActor(&w.entities[i]) || w.entities[i].deadRank != 0 {
 			out = append(out, i)
 		}
 	}
-	slices.SortStableFunc(out, func(a, b int) int { return cmp.Compare(w.entities[a].deadRank, w.entities[b].deadRank) })
+	slices.SortStableFunc(out, func(a, b int) int { return cmp.Compare(*w.corpseRank(a), *w.corpseRank(b)) })
 	return out
 }
 
-// pooledDead is the first unit of the reuse list whose body finished: the
-// list holds the units Summon and Animate Dead built and no other corpse
-// (R2-ENGINE-781, R2-ENGINE-3109).
+// Departing units keep only their reserved id in the pool (R2-ENGINE-5905).
 func (w *World) pooledDead() (EntityID, bool) {
 	finished := func(id EntityID) bool {
-		return indexOfEntity(w.entities, id) < 0 &&
-			(slices.ContainsFunc(w.currentTerminalActors, func(r CurrentTerminalActor) bool { return r.ID == id && !r.LeavesNoBody() }) ||
-				slices.ContainsFunc(w.originalDead, func(r originalDeadRecord) bool {
-					return r.ID == id && r.terminal.Stage == consumedCorpseStage
-				}))
+		if indexOfEntity(w.entities, id) >= 0 {
+			return false
+		}
+		for _, r := range w.originalDead {
+			if r.ID == id {
+				return r.terminal.Stage == consumedCorpseStage
+			}
+		}
+		for _, r := range w.currentTerminalActors {
+			if r.ID == id {
+				return !r.LeavesNoBody()
+			}
+		}
+		return uint64(id) < w.entityIDFloor
 	}
 	if i := slices.IndexFunc(w.reuse, finished); i >= 0 {
 		return w.reuse[i], true
@@ -50,35 +88,27 @@ func (w *World) pooledDead() (EntityID, bool) {
 	return 0, false
 }
 
-// joinReuseList puts a unit built from the pool's profile on the reuse list.
-// Ids are minted in construction order and a reused unit keeps its id and its
-// place, so the list stands in id order.
 func (w *World) joinReuseList(id EntityID) {
-	if i, held := slices.BinarySearch(w.reuse, id); !held {
-		w.reuse = slices.Insert(slices.Clone(w.reuse), i, id)
+	if !slices.Contains(w.reuse, id) {
+		w.reuse = append(slices.Clone(w.reuse), id)
 	}
 }
 
-// ReuseList is the current session's raised and summoned ids, head first.
+// ReuseList is the current session's pool, head first.
 func (w *World) ReuseList() []EntityID { return slices.Clone(w.reuse) }
 
 // RestoreReuseList adopts the World byte form's list. It changes nothing on
 // refusal.
 func (w *World) RestoreReuseList(ids []EntityID) error {
-	if !strictlyAscending(ids) {
-		return fmt.Errorf("sim: reuse list is out of order")
+	seen := make(map[EntityID]bool, len(ids))
+	for _, id := range ids {
+		if seen[id] {
+			return fmt.Errorf("sim: duplicate reuse id %d", id)
+		}
+		seen[id] = true
 	}
 	w.reuse = slices.Clone(ids)
 	return nil
-}
-
-func strictlyAscending(ids []EntityID) bool {
-	for i := 1; i < len(ids); i++ {
-		if ids[i] <= ids[i-1] {
-			return false
-		}
-	}
-	return true
 }
 
 // takePooledDead takes unit id off the dead list and the reuse list: its
@@ -86,9 +116,13 @@ func strictlyAscending(ids []EntityID) bool {
 // arm unlinks the unit from the corpse list and frees its holdings
 // (R2-ENGINE-781). The build puts a reused unit back on the reuse list.
 func (w *World) takePooledDead(id EntityID) {
+	w.reuse = slices.DeleteFunc(slices.Clone(w.reuse), func(v EntityID) bool { return v == id })
+	w.clearPoolBody(id)
+}
+
+func (w *World) clearPoolBody(id EntityID) {
 	w.dropSavedCommand(id)
 	other := func(v EntityID) bool { return v == id }
-	w.reuse = slices.DeleteFunc(slices.Clone(w.reuse), other)
 	w.currentTerminalActors = slices.DeleteFunc(slices.Clone(w.currentTerminalActors), func(r CurrentTerminalActor) bool { return other(r.ID) })
 	w.originalDead = slices.DeleteFunc(slices.Clone(w.originalDead), func(r originalDeadRecord) bool { return other(r.ID) })
 	w.dropDeadBody(id)
@@ -103,8 +137,8 @@ func (w *World) poolCreation(p actorCreationProfile) actorCreationProfile {
 		return p
 	}
 	if id, ok := w.pooledDead(); ok {
+		p.reuse, p.keepsID, p.poolOrder = id, true, w.reuse
 		w.takePooledDead(id)
-		p.reuse = id
 	}
 	return p
 }
@@ -114,7 +148,7 @@ func (w *World) poolCreation(p actorCreationProfile) actorCreationProfile {
 func (w *World) DeadList() []EntityID {
 	var ids []EntityID
 	for _, i := range w.corpseList() {
-		ids = append(ids, w.entities[i].ID)
+		ids = append(ids, w.corpseAt(i).ID)
 	}
 	return ids
 }
@@ -122,25 +156,55 @@ func (w *World) DeadList() []EntityID {
 // LoadDeadList joins the listed bodies to the dead list in the order given,
 // as a SAV's dead-actor roots hold them; an id that is no body is skipped.
 func (w *World) LoadDeadList(ids []EntityID) {
-	for _, id := range ids {
-		if i := indexOfEntity(w.entities, id); i >= 0 && terminalRegistryActor(&w.entities[i]) && w.entities[i].deadRank == 0 {
-			w.joinDeadList(i)
+	list := w.corpseList()
+	byID := make(map[EntityID]int, len(list))
+	for _, i := range list {
+		byID[w.corpseAt(i).ID] = i
+	}
+	var rank uint32
+	add := func(id EntityID) {
+		if i, ok := byID[id]; ok {
+			rank++
+			*w.corpseRank(i) = rank
+			delete(byID, id)
 		}
 	}
+	for _, id := range ids {
+		add(id)
+	}
+	for _, i := range list {
+		add(w.corpseAt(i).ID)
+	}
+}
+
+// A held prefix in archive order needs no ranks of its own.
+func (w *World) rankedCorpses() []int {
+	list := w.corpseList()
+	n := 0
+	for i, r := range w.originalDead {
+		if !r.heldBody() {
+			continue
+		}
+		if list[n] != len(w.entities)+i {
+			return list
+		}
+		n++
+	}
+	return list[n:]
 }
 
 // deadRankFormVersion carries the dead list's order when it is not id order:
 // the order alone decides play, so two Worlds with one order have one form.
-// A form without it walks its bodies in id order.
+// The default is held records in archive order, then entities in id order.
 const deadRankFormVersion byte = 138
 
-// deadRankIndexLen is one body of the list: its uint32 entity index.
+// deadRankIndexLen is one index into the entities followed by the held records.
 const deadRankIndexLen = 4
 
-// appendDeadRanks writes the list's entity indices, head first.
+// appendDeadRanks writes the list's indices, head first.
 func (w *World) appendDeadRanks(b []byte) []byte {
-	list := w.corpseList()
-	if slices.IsSorted(list) {
+	list := w.rankedCorpses()
+	if slices.IsSorted(list) && (len(list) == 0 || list[len(list)-1] < len(w.entities)) {
 		return b
 	}
 	ws := beginWrapper(b)
@@ -164,15 +228,23 @@ func (w *World) unmarshalDeadRanks(data []byte, proof formProof) error {
 	if err := next.unmarshalForm(env.base(), proof); err != nil {
 		return err
 	}
-	entities := append([]Entity(nil), next.entities...)
+	next.entities = slices.Clone(next.entities)
+	next.originalDead = slices.Clone(next.originalDead)
 	for at := 0; at < len(s); at += deadRankIndexLen {
 		index := binary.LittleEndian.Uint32(s[at:])
-		if uint64(index) >= uint64(len(entities)) || entities[index].Alive() || entities[index].Dwell != 0 || entities[index].deadRank != 0 {
+		if uint64(index) >= uint64(len(next.entities)+len(next.originalDead)) {
 			return fail()
 		}
-		entities[index].deadRank = uint32(at/deadRankIndexLen) + 1
+		i := int(index)
+		if i >= len(next.entities) && !next.originalDead[i-len(next.entities)].heldBody() {
+			return fail()
+		}
+		e := next.corpseAt(i)
+		if e.Alive() || e.Dwell != 0 || *next.corpseRank(i) != 0 {
+			return fail()
+		}
+		*next.corpseRank(i) = uint32(at/deadRankIndexLen) + 1
 	}
-	next.entities = entities
 	if !next.marshalsTo(data, proof) {
 		return fail()
 	}

@@ -86,6 +86,18 @@ func (w *World) raiseTemplate(e Entity) (SpellCreature, bool) {
 
 func bonesCorpse(e Entity) bool { return !e.Alive() && e.Decay == DecayBones }
 
+// A pick of a body outside the actor walk holds its cell through wind-up.
+func (w *World) heldCorpseCell(id EntityID, spell int64) (CellPoint, bool) {
+	if w.spellIDTakesBody(spell) {
+		for _, r := range w.originalDead {
+			if r.ID == id && r.heldBody() {
+				return CellPoint{X: int32(r.terminal.Cell & 255), Y: int32(r.terminal.Cell >> 8)}, true
+			}
+		}
+	}
+	return CellPoint{}, false
+}
+
 // controlSpiritCorpseAt applies kind priority, then dead-list order at the
 // cell; the target itself is not read (MAGIC-539, R2-ENGINE-780); -1 when
 // none.
@@ -94,7 +106,7 @@ func (w *World) controlSpiritCorpseAt(x, y int32) int {
 	corpses := w.corpseList()
 	for _, k := range p.kinds {
 		for _, i := range corpses {
-			e := w.entities[i]
+			e := w.corpseAt(i)
 			if _, ok := p.kind(e); ok && e.Decay == k.stage && e.X == x && e.Y == y {
 				return i
 			}
@@ -107,7 +119,8 @@ func (w *World) controlSpiritCorpseAt(x, y int32) int {
 // The caller's indices are stale afterwards. A refused placement leaves the
 // corpse consumed and raises nothing (MAGIC-251, R2-ENGINE-782).
 func (w *World) raiseControlSpirit(ci, ti int) (consumed bool, raised EntityID) {
-	ti = w.controlSpiritCorpseAt(w.entities[ti].X, w.entities[ti].Y)
+	e := w.corpseAt(ti)
+	ti = w.controlSpiritCorpseAt(e.X, e.Y)
 	if ti < 0 {
 		return false, 0
 	}
@@ -129,23 +142,27 @@ func (w *World) raiseCorpse(ci, ti int, minted bool) (consumed bool, raised Enti
 		return false, 0
 	}
 	initialised, _ := w.raisedGhost(ci, ti, next, true)
-	corpse, caster := w.entities[ti], w.entities[ci]
-	w.entities[ti].setCurrentHealth(controlSpiritCorpseHP)
-	w.entities[ti].Decay = DecayStage(consumedCorpseStage)
-	if w.sessionHeroHeld(&corpse, true) && w.mainBody(corpse) {
-		w.entities[ti].Decay, w.entities[ti].CorpseDecayed = decayLast, true
-	} else if !w.remove([]EntityID{corpse.ID}) {
-		w.entities[ti] = corpse
-		return false, 0
+	corpse, caster := w.corpseAt(ti), w.entities[ci]
+	if ti >= len(w.entities) {
+		w.originalDead[ti-len(w.entities)].finishHeldBody()
+	} else {
+		w.entities[ti].setCurrentHealth(controlSpiritCorpseHP)
+		w.entities[ti].Decay = DecayStage(consumedCorpseStage)
+		if w.sessionHeroHeld(&corpse, true) && w.mainBody(corpse) {
+			w.entities[ti].Decay, w.entities[ti].CorpseDecayed = decayLast, true
+		} else if !w.remove([]EntityID{corpse.ID}) {
+			w.entities[ti] = corpse
+			return false, 0
+		}
 	}
 	search := freeCellSearch(corpse.X, corpse.Y, placeExact, p.search)
 	creation := p.creation
 	if !minted {
 		creation = w.poolCreation(creation)
 	}
-	if creation.reuse != 0 && creation.reuse == corpse.ID {
+	if creation.keepsID && creation.reuse == corpse.ID {
 		// The corpse was itself a unit of the reuse list, which the init rewrote
-		// before the copies (R2-ENGINE-781); a reuse of 0 is no pooled unit.
+		// before the copies (R2-ENGINE-781).
 		ghost = initialised
 	}
 	c, _ := w.raiseTemplate(corpse)

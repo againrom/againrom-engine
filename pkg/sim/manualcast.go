@@ -116,6 +116,11 @@ func (w *World) manualCastStepOf(i int, c Command, p manualCastPolicy) (manualCa
 // step or paid cast that runs. The group pass reads it (storeOrder), and
 // takePendingOrder installs it in the unit's own step and begins it in the next.
 func (w *World) orderManualCast(i int, c Command) bool {
+	if c.Kind == KindCast {
+		if at, ok := w.heldCorpseCell(EntityID(uint32(c.X)), int64(c.Y)); ok {
+			c = CastAt(c.Entity, SpellID(c.Y), at)
+		}
+	}
 	step, _ := w.manualCastStepOf(i, c, manualCastPolicy{dropQueuedScroll: true})
 	switch step {
 	case castStepRefused, castStepScrollNotDropped:

@@ -5880,7 +5880,10 @@ func (mw *mapWorld) virtualDeadDraws() []ui.MapEntity {
 	}
 	oct := sheetOctant(0)
 	for _, r := range mw.world.OriginalDeadActors() {
-		if r.Source.MapUnitID != 0 || r.Current.Stage < 2 || r.Current.Stage > 4 {
+		if r.Current.Stage < 2 || r.Current.Stage > 4 {
+			continue
+		}
+		if _, bound := mw.world.Entity(r.ID); bound {
 			continue
 		}
 		c := mw.art[r.ID]

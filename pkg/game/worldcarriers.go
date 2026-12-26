@@ -699,7 +699,7 @@ func restoreSavedDeadArt(c carrierDecode) error {
 		return nil
 	}
 	for _, dead := range ms.World.OriginalDeadActors() {
-		if dead.Source.MapUnitID != 0 {
+		if _, bound := ms.World.Entity(dead.ID); bound || dead.Current.Stage == finishedCorpseStage && dead.Source.MapUnitID != 0 {
 			continue
 		}
 		for i := range ms.savedDocument.Document.Objects {

@@ -86,6 +86,9 @@ func (w *World) resolveTargetOrder(cmds []Command, first int, runs *orderRuns) b
 	if c.Kind == KindAttackStructure {
 		found = indexOfStructure(w.structures, StructureID(uint32(c.X))) >= 0
 	}
+	if c.Kind == KindCast && !found {
+		_, found = w.heldCorpseCell(EntityID(uint32(c.X)), int64(c.Y))
+	}
 	ofOrder := func(n Command) bool { return n.Kind == c.Kind && n.Group == c.Group && n.X == c.X && n.Y == c.Y }
 	members, ok := w.orderMembers(cmds, first, runs, ofOrder)
 	if !ok {

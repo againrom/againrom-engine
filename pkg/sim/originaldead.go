@@ -32,9 +32,16 @@ type OriginalDeadSource struct {
 	MaxHPPresent                   bool
 }
 
+type DeadRaise struct {
+	TypeID                                       uint16
+	Facing                                       uint8
+	Body, Reaction, Mind, Spirit, ToHit, Defence int16
+}
+
 type OriginalDeadActor struct {
 	ID     EntityID
 	Source OriginalDeadSource
+	Raise  DeadRaise
 }
 
 // OriginalDeadRecord joins the retained binding to the current actor.
@@ -48,6 +55,7 @@ type OriginalDeadRecord struct {
 
 type originalDeadRecord struct {
 	OriginalDeadActor
+	deadRank uint32
 	terminal DeadActorState // Stage 0: current state comes only from the entity
 }
 
@@ -174,9 +182,11 @@ func (w *World) ImportOriginalDeadActors(batch []OriginalDeadActor, current ...E
 		}
 	}
 	var gone []EntityID
+	var held bool
 	for _, d := range batch {
 		s := d.Source.State
 		r := originalDeadRecord{OriginalDeadActor: d}
+		r.Raise = DeadRaise{}
 		if currentIDs[d.ID] {
 			e := &w.entities[indexOfEntity(w.entities, d.ID)]
 			e.Decay, e.Dwell, e.CorpseDecayed, e.SuppressCorpseLoot = DecayStage(s.Stage), 0, true, true
@@ -188,9 +198,11 @@ func (w *World) ImportOriginalDeadActors(batch []OriginalDeadActor, current ...E
 			continue
 		}
 		if w.unboundDead(d) {
-			// The dead-list clock owns this tuple without a live entity or
-			// occupancy.
 			r.terminal = s
+			if r.heldBody() {
+				r.Raise = d.Raise
+				held = true
+			}
 			w.originalDead = append(w.originalDead, r)
 			continue
 		}
@@ -228,6 +240,13 @@ func (w *World) ImportOriginalDeadActors(batch []OriginalDeadActor, current ...E
 		for _, id := range gone {
 			w.dropDeadBody(id)
 		}
+	}
+	if held {
+		order := make([]EntityID, len(batch))
+		for i, d := range batch {
+			order[i] = d.ID
+		}
+		w.LoadDeadList(order)
 	}
 	if asBuilt {
 		w.reconstructFreshGroups()

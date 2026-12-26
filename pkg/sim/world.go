@@ -2200,8 +2200,7 @@ type World struct {
 	currentTerminalActors []CurrentTerminalActor
 	removedNativeBases    []NativeActorBasisRecord
 	deadBodies            []DeadBody
-	// reuse is the units Summon and Animate Dead built, the only ones a later
-	// cast of either takes again once their bodies finished (pooledDead).
+	// Summons, raised creatures and departing units in pool order.
 	reuse []EntityID
 	// runtimeOrphans are the runtime-id bits a LOAD marked that no object carries.
 	runtimeOrphans []uint16

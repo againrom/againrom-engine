@@ -134,13 +134,6 @@ func applyOriginalDeadWithOrigins(ms *Mission, source []sav.DeadActor, report *O
 			} else {
 				next++
 			}
-			// TypeID is the class this virtual corpse is drawn as
-			// (world.go's missionAppearanceArt). Recorded here, against the
-			// same id ImportOriginalDeadActors admits below, because this
-			// is the one place the freshly parsed archive field and the
-			// freshly minted id are both in hand; sim.OriginalDeadSource
-			// itself carries no class-resolving field (originaldead.go's
-			// own doc).
 			art[id] = d.TypeID
 		} else {
 			ids := byMap[d.MapUnitID]
@@ -184,7 +177,12 @@ func applyOriginalDeadWithOrigins(ms *Mission, source []sav.DeadActor, report *O
 				bodyWords = append(bodyWords, recordBodyWords(&state.Document.Objects[object-1], id))
 			}
 		}
-		batch = append(batch, sim.OriginalDeadActor{ID: id, Source: sim.OriginalDeadSource{
+		var raise sim.DeadRaise
+		if unbound[d.Identity] && d.Stage < finishedCorpseStage {
+			raise = sim.DeadRaise{TypeID: d.TypeID, Facing: d.Facing, Body: d.Body, Reaction: d.Reaction,
+				Mind: d.Mind, Spirit: d.Spirit, ToHit: d.ToHit, Defence: d.Defence}
+		}
+		batch = append(batch, sim.OriginalDeadActor{ID: id, Raise: raise, Source: sim.OriginalDeadSource{
 			Identity: d.Identity, ArchiveIndex: d.ArchiveIndex, MapUnitID: d.MapUnitID, Class: class,
 			TerrainKey: d.TerrainKey, OwnerKey: d.OwnerKey, References: d.References,
 			ContainerPresent: d.ContainerPresent, ContainerTail: d.ContainerTail,

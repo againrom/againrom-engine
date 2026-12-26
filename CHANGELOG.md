@@ -176,6 +176,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] Taking the last item from a town shop cell leaves its place empty until you leave the shop.
 - [BASE] A mage who holds fire to protect allies tells you why once per wait.
 - [BASE] Random sacks can appear on network maps exactly 20 cells wide or high.
+- [BASE] Control Spirit and Animate Dead can raise bodies from an original save even when the map has no matching unit.
+- [ROM2] After a player leaves, Summon and Animate Dead can reuse that player's units in their original order.
 
 ### For map makers and modders
 

@@ -152,6 +152,10 @@ func ScrollAim(item ItemInstance) (uint16, bool) {
 // pack window offers scrolls alone (ScrollAim).
 func itemCastAdmits(item ItemInstance) bool { return item.Price >= 0 && len(item.Effects) <= 64 }
 
+func (r SpellRule) scrollAtCell() bool {
+	return !r.TargetsUnit || r.runsArm(spiritArm)
+}
+
 func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell bool) bool {
 	if ci < 0 || ci >= len(w.entities) || index < 0 || index >= len(w.carried[ci]) || index > 65535 {
 		return false
@@ -182,9 +186,14 @@ func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell b
 	if !ok || !found || !spellApplicable(rule) {
 		return false
 	}
+	if !atCell {
+		if at, held := w.heldCorpseCell(target, int64(id)); held {
+			target, x, y, atCell = 0, at.X, at.Y, true
+			r.aim = castAim{x: x, y: y, atCell: true}
+		}
+	}
 	if atCell {
-		// TargetsUnit is the installed target parameter, not area shape.
-		if rule.TargetsUnit {
+		if !rule.scrollAtCell() {
 			return false
 		}
 		if _, ok := cellIndexIn(w.bounds, x, y); !ok {
@@ -639,16 +648,7 @@ func (w *World) releaseScroll(ci int, c ScrollCast, rule SpellRule, power int32,
 	a := w.entities[ci]
 	w.castStartHiding(a.ID, c.Target, c.AtCell)
 	arm := spellArmOf(rule.arm())
-	atCell := c.AtCell
-	if atCell && arm.controlSpirit {
-		// The arm reads the cell alone, so its corpse is the target.
-		corpse := w.controlSpiritCorpseAt(c.X, c.Y)
-		if corpse < 0 {
-			return
-		}
-		c.Target, c.AtCell = w.entities[corpse].ID, false
-	}
-	if c.AtCell {
+	if c.AtCell && !arm.controlSpirit {
 		applied := false
 		if arm.teleport {
 			applied = true
@@ -674,26 +674,31 @@ func (w *World) releaseScroll(ci int, c ScrollCast, rule SpellRule, power int32,
 		return
 	}
 	ti := indexOfEntity(w.entities, c.Target)
-	if ti < 0 {
-		return
+	x, y := c.X, c.Y
+	if !c.AtCell {
+		if ti < 0 {
+			return
+		}
+		x, y = w.unitAimCell(&w.entities[ti])
 	}
-	x, y := w.unitAimCell(&w.entities[ti])
-	if atCell {
-		x, y = c.X, c.Y // a wide body has its centre in another cell
-	}
-	vi := ti
+	var victims []CastVictim
+	var applied bool
 	if arm.controlSpirit {
-		// The arm finds its corpse by the target's cell and never reads the
-		// target object (MAGIC-251).
-		vi = w.controlSpiritCorpseAt(x, y)
-	} else if !w.spellActsOn(w.entities[ti], rule) && !strikesTorn(rule) {
-		return
+		corpse := w.controlSpiritCorpseAt(x, y)
+		if corpse < 0 {
+			return
+		}
+		if c.AtCell {
+			c.Target = w.corpseAt(corpse).ID
+		}
+		applied, _ = w.raiseCorpse(ci, corpse, false)
+	} else {
+		if !w.spellActsOn(w.entities[ti], rule) && !strikesTorn(rule) || w.pointEffectRefusal(ci, ti, rule, power) != "" {
+			return
+		}
+		victims, applied = w.landCast(castSource{ci: ci, caster: a.ID, hasCaster: true, fromX: a.X, fromY: a.Y,
+			aim: areaAim{Target: c.Target, Has: true}}, rule, power, ti, x, y, obs)
 	}
-	if vi < 0 || w.pointEffectRefusal(ci, vi, rule, power) != "" {
-		return
-	}
-	victims, applied := w.landCast(castSource{ci: ci, caster: a.ID, hasCaster: true, fromX: a.X, fromY: a.Y,
-		aim: areaAim{Target: c.Target, Has: true}}, rule, power, vi, x, y, obs)
 	applied = applied && (!arm.prismatic || len(victims) != 0)
 	ci, ti = indexOfEntity(w.entities, a.ID), indexOfEntity(w.entities, c.Target)
 	if applied && ci >= 0 {

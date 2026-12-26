@@ -27,10 +27,10 @@ type actorCreationProfile struct {
 	// pooled: the creature first takes a finished unit of the reuse list
 	// (poolCreation) and stands on that list itself.
 	pooled bool
-	// reuse is the taken unit's id, which the creature keeps; 0 mints the
-	// next id.
-	reuse   EntityID
-	keepsID bool
+	// A successful reuse restores the taken unit at its old list position.
+	reuse     EntityID
+	keepsID   bool
+	poolOrder []EntityID
 	// ungrouped: no new Group; the caller puts the actor in its Group.
 	ungrouped bool
 	// runtimeID is the runtime id the actor takes; 0 takes the allocator's.
@@ -164,7 +164,9 @@ func (w *World) createActor(template Entity, pack []ItemStack, worn [EquipSlots]
 		level = p.level
 	}
 	n.setInnLevel(id, level)
-	if p.pooled {
+	if p.poolOrder != nil {
+		n.reuse = p.poolOrder
+	} else if p.pooled {
 		n.joinReuseList(id)
 	}
 	*w = n

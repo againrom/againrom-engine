@@ -91,7 +91,7 @@ var worldCarrierOwners = map[string][]string{
 	"againrom/pkg/game.restoreSavedDeadArt":                             {worldCarrierSet},
 	"againrom/pkg/game.remapDeadArt":                                    {worldCarrierSet},
 	"againrom/pkg/game.importSavedDeadList":                             {worldCarrierSet},
-	"againrom/pkg/sim.World.LoadDeadList":                               {"againrom/pkg/game.importSavedDeadList"},
+	"againrom/pkg/sim.World.LoadDeadList":                               {"againrom/pkg/game.importSavedDeadList", "againrom/pkg/sim.World.ImportOriginalDeadActors"},
 	"againrom/pkg/game.writeDeadArt":                                    {worldCarrierSet},
 	"againrom/pkg/game.publishSessionEntry":                             {worldCarrierSet},
 	"againrom/pkg/game.generatedDocumentBuilder.retainDeadValues":       {"againrom/pkg/game.retainLoadedDead"},

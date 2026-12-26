@@ -79,3 +79,55 @@ func (w *World) unmarshalOriginalDeadHealth(data []byte, proof formProof) error 
 	*w = next
 	return nil
 }
+
+const deadRaiseFormVersion byte = 173
+
+type deadRaiseRow struct {
+	Index uint32
+	Raise DeadRaise
+}
+
+func (w *World) appendDeadRaise(b []byte) []byte {
+	ws := beginWrapper(b)
+	start := len(b)
+	for i, r := range w.originalDead {
+		if r.Raise != (DeadRaise{}) {
+			b, _ = binary.Append(b, binary.LittleEndian, deadRaiseRow{uint32(i), r.Raise})
+		}
+	}
+	if len(b) == start {
+		return b
+	}
+	return endWrapper(b, ws, deadRaiseFormVersion)
+}
+
+func (w *World) unmarshalDeadRaise(data []byte, proof formProof) error {
+	fail := func() error { return fmt.Errorf("malformed original dead raise section") }
+	env, ok := readWrapper(data, deadRaiseFormVersion)
+	if !ok || len(env.section()) == 0 {
+		return fail()
+	}
+	next := *w
+	if err := next.unmarshalForm(env.base(), proof); err != nil {
+		return err
+	}
+	last := -1
+	for s := env.section(); len(s) != 0; {
+		var row deadRaiseRow
+		n, err := binary.Decode(s, binary.LittleEndian, &row)
+		if err != nil || int(row.Index) <= last || uint64(row.Index) >= uint64(len(next.originalDead)) {
+			return fail()
+		}
+		last = int(row.Index)
+		if !next.originalDead[last].heldBody() || row.Raise == (DeadRaise{}) {
+			return fail()
+		}
+		next.originalDead[last].Raise = row.Raise
+		s = s[n:]
+	}
+	if !next.marshalsTo(data, proof) {
+		return fail()
+	}
+	*w = next
+	return nil
+}

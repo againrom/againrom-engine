@@ -102,17 +102,11 @@ func (w *World) leavePass() {
 	}
 }
 
-// removePlayerUnits takes every unit of player's list out of the world, living
-// or fallen, with what it wears and carries, and leaves no body, no sack and no
-// unit a later raise could take. His dead left that list for the dead list and
-// stay to their usual end (R2-ENGINE-5905). Sacks, area effects and script
-// references by id stay.
+// Detached corpses stay on the dead list (R2-ENGINE-5905).
 func (w *World) removePlayerUnits(player uint32) {
 	var gone []EntityID
-	for i := range w.entities {
-		if w.entities[i].Owner != player || terminalRegistryActor(&w.entities[i]) {
-			continue
-		}
+	indices, _ := w.playerUnits(player)
+	for _, i := range indices {
 		w.takeOffMap(i)
 		e := &w.entities[i]
 		gone = append(gone, e.ID)
@@ -129,7 +123,15 @@ func (w *World) removePlayerUnits(player uint32) {
 	w.leaveShops(gone...)
 	w.remove(gone)
 	for _, id := range gone {
+		if indexOfEntity(w.entities, id) >= 0 {
+			continue
+		}
 		w.expireBodyAttachments(id)
-		w.takePooledDead(id)
+		if w.spellRow().armRows {
+			w.clearPoolBody(id)
+			w.joinReuseList(id)
+		} else {
+			w.takePooledDead(id)
+		}
 	}
 }

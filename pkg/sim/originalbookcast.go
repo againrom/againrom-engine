@@ -63,7 +63,7 @@ func (w *World) ImportOriginalBookCasts(casts []OriginalBookCast) int {
 		}
 		if p.Scroll != nil {
 			rule, ok := w.findSpell(uint32(p.Spell))
-			if !ok || !spellApplicable(rule) || c.AtCell && rule.TargetsUnit || !e.Living() || e.OffMap {
+			if !ok || !spellApplicable(rule) || c.AtCell && !rule.scrollAtCell() || !e.Living() || e.OffMap {
 				continue
 			}
 			if held.book != castNone || e.HasPendingAttackTarget || e.PendingOrder.Kind != PendingNone {

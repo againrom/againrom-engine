@@ -494,7 +494,7 @@ func (w *World) controlSpiritCellRefusal(ci int, x, y int32) string {
 	if _, available := w.NextEntityID(); !available {
 		return "no entity id left to raise into"
 	}
-	if _, ok := w.raiseTemplate(w.entities[corpse]); !ok {
+	if _, ok := w.raiseTemplate(w.corpseAt(corpse)); !ok {
 		return "no ghost template loaded"
 	}
 	return ""
@@ -549,7 +549,7 @@ func (w *World) pointEffectRefusal(ci, vi int, rule SpellRule, power int32) stri
 // initialised the stores read the template, as when the corpse is the unit
 // the init loaded the template into.
 func (w *World) raisedGhost(ci, ti int, id EntityID, initialised bool) (Entity, bool) {
-	src, caster := w.entities[ti], w.entities[ci]
+	src, caster := w.corpseAt(ti), w.entities[ci]
 	p := w.corpseRaiseProfile()
 	k, _ := p.kind(src)
 	c, ok := w.raiseTemplate(src)
@@ -1176,7 +1176,7 @@ func (w *World) castBookAt(ci int, x, y int32, spellID uint32, obs *castObs) boo
 			return false
 		}
 		w.burst.raised = 0
-		if consumed, _ := w.raiseControlSpirit(ci, corpse); !consumed {
+		if consumed, _ := w.raiseCorpse(ci, corpse, false); !consumed {
 			return false
 		}
 		w.finishControlSpiritCast(casterID, rule, castFromX, castFromY, obs)
@@ -1272,10 +1272,10 @@ func (w *World) weaponSpellApply(ai, ti int, rule SpellRule, power int32, obs *c
 		if _, rises := w.corpseRaiseProfile().kind(w.entities[ti]); !rises {
 			corpse = w.controlSpiritCorpseAt(w.unitAimCell(&w.entities[ti]))
 		}
-		if corpse < 0 || w.corpseRaiseProfile().prefer && !bonesCorpse(w.entities[corpse]) {
+		if corpse < 0 || w.corpseRaiseProfile().prefer && !bonesCorpse(w.corpseAt(corpse)) {
 			return false
 		}
-		if _, ok := w.raiseTemplate(w.entities[corpse]); !ok {
+		if _, ok := w.raiseTemplate(w.corpseAt(corpse)); !ok {
 			return false
 		}
 		if _, ok := w.NextEntityID(); !ok {
@@ -1953,6 +1953,9 @@ func (w *World) RestoreOneShotPlayerCasts() int {
 // BookSpellRefusal is the read-only admission explanation for one explicit
 // player cast. No roll, queue or field is changed.
 func (w *World) BookSpellRefusal(casterID, victim EntityID, spellID uint32) string {
+	if at, ok := w.heldCorpseCell(victim, int64(spellID)); ok {
+		return w.BookSpellCellRefusal(casterID, at.X, at.Y, spellID)
+	}
 	ci := indexOfEntity(w.entities, casterID)
 	if ci < 0 {
 		return "caster absent"

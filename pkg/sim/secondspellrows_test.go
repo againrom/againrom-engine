@@ -259,7 +259,7 @@ func cloneWorld(t *testing.T, w *World) *World {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cold := &World{spellCreatures: w.spellCreatures}
+	cold := &World{spellCreatures: w.spellCreatures, ghost: w.ghost}
 	if err := cold.UnmarshalBinary(form); err != nil {
 		t.Fatal(err)
 	}

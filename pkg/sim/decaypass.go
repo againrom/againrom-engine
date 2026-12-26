@@ -272,6 +272,12 @@ func (w *World) decayEntity(row *decayPassRow, i int, clk decayClock) decayOutco
 	return out
 }
 
+func (r *originalDeadRecord) finishHeldBody() {
+	r.terminal.Stage, r.terminal.HP, r.terminal.RuntimeID = consumedCorpseStage, controlSpiritCorpseHP, 0
+	r.Source.State = r.terminal
+	r.Raise, r.deadRank = DeadRaise{}, 0
+}
+
 // decayHeldRecords applies the dead-list ladder to records without an authored
 // entity and publishes each mutation as the source state. It never replays
 // teardown, drops, rewards or live-actor actions.
@@ -279,7 +285,7 @@ func decayHeldRecords(w *World, row *decayPassRow, clk decayClock) {
 	for i := range w.originalDead {
 		r := &w.originalDead[i]
 		s := &r.terminal
-		if s.Stage < 2 || s.Stage >= 5 {
+		if !r.heldBody() {
 			continue
 		}
 		beforeHP, beforeStage := s.HP, s.Stage
@@ -290,7 +296,8 @@ func decayHeldRecords(w *World, row *decayPassRow, clk decayClock) {
 			Index: -1, HP: int32(s.HP), Stage: DecayStage(s.Stage),
 			OnGone: row.OnGone, OnLeft: row.OnLeft,
 		}); out.Gone {
-			s.Stage, s.HP, s.RuntimeID = 5, -10001, 0
+			r.finishHeldBody()
+			continue
 		} else {
 			s.Stage = uint8(out.Stage)
 		}

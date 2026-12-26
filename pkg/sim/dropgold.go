@@ -20,37 +20,49 @@ func (w *World) playerFirstActor(slot uint32) int {
 	if slot >= w.players() {
 		return -1
 	}
-	usable := func(i int) bool { return w.entities[i].Owner == slot && !terminalRegistryActor(&w.entities[i]) }
-	if w.savedGroups.PlayersPresent {
-		var player uint32
-		for _, p := range w.savedGroups.Players {
-			if p.Slot != slot {
-				continue
-			}
-			if player != 0 {
-				return -1
-			}
-			player = p.ID
+	indices, unique := w.playerUnits(slot)
+	if !unique || len(indices) == 0 {
+		return -1
+	}
+	return indices[0]
+}
+
+func (w *World) playerUnits(slot uint32) ([]int, bool) {
+	var indices []int
+	seen := map[int]bool{}
+	add := func(i int) {
+		if i >= 0 && !seen[i] && w.entities[i].Owner == slot && !terminalRegistryActor(&w.entities[i]) {
+			indices = append(indices, i)
+			seen[i] = true
 		}
-		if player != 0 {
+	}
+	unique := true
+	if w.savedGroups.PlayersPresent {
+		player := w.uniqueSavedPlayerSlot(slot)
+		if player == 0 {
+			for _, p := range w.savedGroups.Players {
+				if p.Slot == slot {
+					unique = false
+					break
+				}
+			}
+		} else {
 			for _, g := range w.savedGroups.Groups {
 				if g.ContainerID != player {
 					continue
 				}
 				for _, m := range g.Members {
-					if i := indexOfEntity(w.entities, m.Entity); m.Bound && i >= 0 && usable(i) {
-						return i
+					if m.Bound {
+						add(indexOfEntity(w.entities, m.Entity))
 					}
 				}
 			}
 		}
 	}
 	for i := range w.entities {
-		if usable(i) {
-			return i
-		}
+		add(i)
 	}
-	return -1
+	return indices, unique
 }
 
 // applyPlayerDropGold debits the addressed player's purse and puts the gold on

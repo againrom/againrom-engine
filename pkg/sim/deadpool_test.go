@@ -233,13 +233,12 @@ func TestSecondSummonReusesTheIdOfAFinishedUnit(t *testing.T) {
 	}
 }
 
-// The pool walks the global list from its head: the lowest id first.
 func TestSecondSummonTakesThePoolInListOrder(t *testing.T) {
 	w := summonWorld(t, 0x25, 0, goneBody(2, 3, 3), goneBody(3, 4, 3))
 	w.remove([]EntityID{3, 2})
 	w.joinReuseList(3)
 	w.joinReuseList(2)
-	for _, want := range []EntityID{2, 3, 4} {
+	for _, want := range []EntityID{3, 2, 4} {
 		if !w.ordinaryEffectPayload(0, 0, w.spells[0], 50) || indexOfEntity(w.entities, want) < 0 {
 			t.Fatalf("Summon did not build id %d: %+v", want, actorKinds(w))
 		}
@@ -344,6 +343,108 @@ func TestFirstGameCheatSummonTakesNoPooledUnit(t *testing.T) {
 	}
 	if ids := terminalIDs(w); !reflect.DeepEqual(ids, []EntityID{4}) {
 		t.Fatalf("terminal rows %v after the summon, want [4]", ids)
+	}
+	cloneWorld(t, w)
+}
+
+func TestRaiseKeepsTheUnplacedBodyInItsSavedSlot(t *testing.T) {
+	for _, game := range []string{"Control Spirit", "Animate Dead"} {
+		t.Run(game, func(t *testing.T) {
+			var w *World
+			var spell SpellID
+			var cell uint16
+			var want int32
+			if game == "Control Spirit" {
+				w = hlGhostWorld(t, 34, []SpellRule{csRule()}, hlGhostTemplate(), effectMage(1, 1, 1, 1<<25))
+				spell, cell, want = 25, 0x0202, 60
+			} else {
+				w = animateWorld(t, animateCorpse(2, 3), animateCorpse(3, 2))
+				spell, cell, want = 22, 0x1010, 121
+			}
+			earlier, chosen := deadInput(10, 2, -14), deadInput(9, 2, -14)
+			earlier.Source.MapUnitID, earlier.Source.State.Cell = 0, cell
+			earlier.Raise.TypeID = 82
+			chosen.Source.State.Cell = cell
+			chosen.Source.MaxHP, chosen.Source.MaxHPPresent = 121, true
+			chosen.Raise = DeadRaise{TypeID: 35, Body: 65, Reaction: 47, Mind: 39, Spirit: 31, ToHit: 73, Defence: 81}
+			if game == "Control Spirit" {
+				earlier.Source.State.Stage, earlier.Source.State.HP = 3, -28
+				chosen.Source.MapUnitID = 0
+			}
+			if err := w.ImportOriginalDeadActors([]OriginalDeadActor{earlier, chosen}); err != nil {
+				t.Fatal(err)
+			}
+			if err := w.RestoreDeadBodies([]DeadBody{{ID: 9, Carried: []ItemStack{StackItem(PlainItem(0x1234), 2)}}}); err != nil {
+				t.Fatal(err)
+			}
+			w.LoadDeadList([]EntityID{2, 10, 9, 3})
+			before := w.DeadBodies()
+			w = cloneWorld(t, w)
+			if game == "Animate Dead" && !reflect.DeepEqual(w.DeadList(), []EntityID{2, 10, 9, 3}) {
+				t.Fatalf("mixed dead list %v", w.DeadList())
+			}
+			if why := w.BookSpellRefusal(1, 9, uint32(spell)); why != "" {
+				t.Fatal(why)
+			}
+			scroll := cloneWorld(t, w)
+			scroll.releaseScroll(0, ScrollCast{Caster: 1, AtCell: true, X: int32(cell & 255), Y: int32(cell >> 8)}, scroll.spells[0], 17, nil)
+			if scroll.OriginalDeadActors()[1].Current.Stage != 5 {
+				t.Fatal("scroll missed the unplaced body")
+			}
+			stepRead(w, []Command{Cast(1, 9, spell)})
+			e, ok := w.Entity(11)
+			for n := 0; !ok && n < 255; n++ { // the turn, then the wind-up
+				StepObserved(w, nil)
+				e, ok = w.Entity(11)
+			}
+			if !ok || e.MaxHP != want || e.Reaction != 24 || e.Mind != 39 || e.Spirit != 31 || e.ToHit != 73 || e.Defence != 81 {
+				t.Fatalf("wrong raised creature %v", actorKinds(w))
+			}
+			w = cloneWorld(t, w)
+			rows := w.OriginalDeadActors()
+			if len(rows) != 2 || rows[0].ID != 10 || rows[0].Current.Stage == 5 || rows[1].ID != 9 ||
+				rows[1].Source.MapUnitID != chosen.Source.MapUnitID || rows[1].Source.Identity != chosen.Source.Identity ||
+				rows[1].Current.Stage != 5 || rows[1].Current.HP != controlSpiritCorpseHP || rows[1].Current.RuntimeID != 0 ||
+				!reflect.DeepEqual(before, w.DeadBodies()) {
+				t.Fatalf("body or contents changed: %+v", rows)
+			}
+		})
+	}
+}
+
+func TestSecondSummonTakesDepartedUnitsInPlayerOrder(t *testing.T) {
+	a, b, body := spEnt(2, 4, 4), spEnt(3, 5, 5), animateCorpse(4, 2)
+	a.Owner, b.Owner, body.Owner = 2, 2, 2
+	a.Group, b.Group = 8, 8
+	body.X, body.Y = 10, 10
+	w := summonWorld(t, 0x25, 0, a, b, body)
+	groups := []SavedGroup{
+		{ID: 1, Owner: SavedGroupReference{Class: 1, Owner: SelfSlot}, Members: []SavedGroupMember{{Entity: 1, Bound: true}}},
+		{ID: 2, Owner: SavedGroupReference{Class: 1, Owner: 2}, Members: []SavedGroupMember{{Entity: 3, Bound: true}, {Entity: 2, Bound: true}}},
+	}
+	if err := w.ImportSavedGroups(groups, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.ImportSavedGroupPlayers([]SavedGroupPlayer{{ID: 1, Slot: SelfSlot}, {ID: 2, Slot: 2}},
+		[]SavedGroupContainer{{GroupID: 1, PlayerID: 1}, {GroupID: 2, PlayerID: 2}}); err != nil {
+		t.Fatal(err)
+	}
+	if !w.castSummon(0) {
+		t.Fatal("first summon failed")
+	}
+	w.removePlayerUnits(2)
+	order := []EntityID{5, 3, 2}
+	if !reflect.DeepEqual(w.ReuseList(), order) || !reflect.DeepEqual(w.DeadList(), []EntityID{4}) || len(w.CurrentTerminalActors()) != 0 {
+		t.Fatalf("reuse %v, bodies %v, terminal %v", w.ReuseList(), w.DeadList(), terminalIDs(w))
+	}
+	w = cloneWorld(t, w)
+	for _, id := range []EntityID{3, 2} {
+		if !w.castSummon(0) {
+			t.Fatal("summon failed")
+		}
+		if e, ok := w.Entity(id); !ok || !e.Alive() || e.Owner != SelfSlot || !reflect.DeepEqual(w.ReuseList(), order) {
+			t.Fatalf("wanted id %d, actors %v, reuse %v", id, actorKinds(w), w.ReuseList())
+		}
 	}
 	cloneWorld(t, w)
 }
