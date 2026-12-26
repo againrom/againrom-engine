@@ -33,15 +33,21 @@ func cellCodecOf(t *mapload.Table) *cellCodec {
 
 // cell is the cell that holds binding b, or false when none does. A
 // spell is its book slot; an item is the client's record of the pack's item,
-// which the original finds again by its value (R2-ENGINE-3088).
-// A missing item can keep the cell its character file carries.
+// which the original finds again by its value (R2-ENGINE-3088). The setter
+// writes the kind and the word alone, so a spell keeps the item data beside
+// them (R2-ENGINE-2566). A missing item can keep the cell its character file
+// carries.
 func (k *cellCodec) cell(b ui.Shortcut, pack []sim.ItemInstance, held ...sav.SecondBuffer) (sav.SecondBuffer, bool) {
 	if b.Item == "" {
 		slot := bookSlotOf(b.Spell, k.spells)
 		if slot < 0 {
 			return sav.SecondBuffer{}, false
 		}
-		return sav.SecondBuffer{A: cellSpell, B: uint16(slot)}, true
+		out := sav.SecondBuffer{A: cellSpell, B: uint16(slot)}
+		if len(held) != 0 {
+			out.Data = held[0].Data
+		}
+		return out, true
 	}
 	at := slices.IndexFunc(pack, func(item sim.ItemInstance) bool { return itemCastKey(item) == b.Item })
 	if at < 0 {
@@ -103,15 +109,38 @@ func characterCells(stored []byte, cells [9]sav.SecondBuffer) []byte {
 	return sav.AppendSecondCells(nil, cells)
 }
 
-// boundCells updates section C when a key is bound, while the pack
-// still holds the item. The cell survives a later write without the item,
-// including the write at death. Moving a binding frees its previous key.
+// boundCells is the one builder of the nine cells: it puts the keys bound now
+// into them and keeps every field the setters leave, including a cell of a
+// binding another key holds now (R2-ENGINE-2566). The cell survives a later
+// write without the item, including the write at death. Moving a binding
+// clears its previous cell, an item's kind alone.
 func boundCells(cells [9]sav.SecondBuffer, keys ui.ShortcutSlots, pack []sim.ItemInstance, codec *cellCodec) [9]sav.SecondBuffer {
 	for slot, bound := range keys {
 		if bound != (ui.Shortcut{}) {
 			cells[slot], _ = codec.cell(bound, pack, cells[slot])
-		} else if read, held := codec.binding(cells[slot], pack); held && slices.Contains(keys[:], read) {
-			cells[slot] = sav.SecondBuffer{}
+		}
+	}
+	for slot, bound := range keys {
+		if bound != (ui.Shortcut{}) {
+			continue
+		}
+		c := &cells[slot]
+		for at := range keys {
+			if keys[at] == (ui.Shortcut{}) {
+				continue
+			}
+			newer := cells[at]
+			if newer.A == 0 || c.A != newer.A || c.B != newer.B {
+				continue
+			}
+			if c.A == cellSpell {
+				*c = sav.SecondBuffer{}
+				break
+			}
+			if slices.Equal(c.Data, newer.Data) {
+				c.A = 0
+				break
+			}
 		}
 	}
 	return cells
@@ -161,19 +190,13 @@ func (s *CampaignSession) secondState() *secondCampaign {
 	return s.Town.second
 }
 
-// recordCells puts the bindings into the nine cells a SAVE writes. A key with
-// no binding keeps the loaded cell no binding was read from.
+// recordCells puts the bindings into the nine cells a SAVE writes, the cells
+// the campaign read kept as they were (R2-ENGINE-2566).
 func (c *currentSecondCampaign) recordCells(slots ui.ShortcutSlots, pack []sim.ItemInstance, codec *cellCodec) {
 	if c == nil {
 		return
 	}
-	cells := c.Kept.cells()
-	for slot, bound := range slots {
-		if bound != (ui.Shortcut{}) {
-			cells[slot], _ = codec.cell(bound, pack)
-		}
-	}
-	c.Kept = c.Kept.withCells(cells)
+	c.Kept = c.Kept.withCells(boundCells(c.Kept.cells(), slots, pack, codec))
 }
 
 // recordShortcuts and takeShortcuts carry the bindings through the campaign
@@ -218,27 +241,24 @@ func (s *CampaignSession) recallShortcutCells(t *mapload.Table) {
 	}
 }
 
+// readShortcutCells binds the keys of the kept cells and holds the cells the
+// keys make now; a cell keeps the fields its setter leaves (R2-ENGINE-2566).
 func (s *CampaignSession) readShortcutCells(onMap bool, t *mapload.Table) {
 	campaign := s.secondState()
+	// A session's map holds cells of its own, with no campaign tail to start from.
 	session := onMap && s.live != nil && s.live.mission.session()
 	if campaign == nil || campaign.kept == nil && !session {
 		return
 	}
 	cells := campaign.kept.cells()
 	pack, codec := s.shortcutPack(onMap, t), cellCodecOf(t)
-	if session {
-		cells = boundCells(cells, s.quickSpells, pack, codec)
-	}
+	cells = boundCells(cells, s.quickSpells, pack, codec)
 	for slot, bound := range s.quickSpells {
-		if bound == (ui.Shortcut{}) {
-			read, ok := codec.binding(cells[slot], pack)
-			if !ok || slices.Contains(s.quickSpells[:], read) {
-				continue
-			}
-			s.quickSpells[slot] = read
+		if bound != (ui.Shortcut{}) {
+			continue
 		}
-		if !session {
-			cells[slot] = sav.SecondBuffer{}
+		if read, ok := codec.binding(cells[slot], pack); ok && !slices.Contains(s.quickSpells[:], read) {
+			s.quickSpells[slot] = read
 		}
 	}
 	campaign.kept = campaign.kept.withCells(cells).held()

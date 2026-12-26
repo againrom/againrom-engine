@@ -70,6 +70,7 @@ func TestShortcutSAVKeepsNineSlotsInBothGames(t *testing.T) {
 			want := spellSlots(17, 1, 2, 3, 4, 89, 23, 65535)
 			want[8] = ui.Shortcut{Item: itemCastKey(bound)}
 			f.quickSpells = want
+			leftover := -1
 			for cycle := 0; cycle < 2; cycle++ {
 				s, label, err := f.Snapshot(false)
 				if err != nil {
@@ -98,7 +99,7 @@ func TestShortcutSAVKeepsNineSlotsInBothGames(t *testing.T) {
 						t.Fatal("ordinary F5 to F8", leaf, err)
 					}
 				} else {
-					checkSecondShortcutCells(t, f, raw, want, bound)
+					checkSecondShortcutCells(t, f, raw, want, bound, leftover)
 				}
 				cold := &FrontEnd{InstallResources: f.InstallResources}
 				if _, town, err := cold.RestoreOriginal(raw); err != nil || !town || cold.quickSpells != want {
@@ -106,6 +107,8 @@ func TestShortcutSAVKeepsNineSlotsInBothGames(t *testing.T) {
 				}
 				f = cold
 				if cycle == 0 {
+					// The item moves to F5 and the spell on F5 to F9.
+					leftover = 8
 					want[1], want[8] = want[8], want[1]
 					f.quickSpells = want
 				}
@@ -144,8 +147,18 @@ func TestShortcutCellFindsItsItemWhenItReturns(t *testing.T) {
 	if entry := f.live.mission.entryQuickSpells; entry != (ui.ShortcutSlots{2: potion}) {
 		t.Errorf("keys of the mission's entry %+v, want the read one alone", entry)
 	}
-	if cells := second.kept.cells(); cells[0].B != absent.B || cells[1].A != 0 || cells[2].A != 0 {
-		t.Errorf("kept cells %+v, want the absent item's alone", cells)
+	// The spell on F5 keeps the item data beside it, the absent item's cell
+	// stays on F4 and the potion is on F6 (R2-ENGINE-2566).
+	spell, ok := cellCodecOf(f.Table).cell(ui.Shortcut{Spell: 1}, nil)
+	if !ok {
+		t.Fatal("fixture: spell 1 has no book slot")
+	}
+	kept := second.kept.cells()
+	same := func(a, b sav.SecondBuffer) bool {
+		return a.A == b.A && a.B == b.B && bytes.Equal(a.Data, b.Data)
+	}
+	if !same(kept[0], absent) || !same(kept[1], sav.SecondBuffer{A: spell.A, B: spell.B, Data: absent.Data}) || !same(kept[2], cell) {
+		t.Errorf("kept cells %+v, want the absent item's on F4, the spell over its data on F5 and the potion on F6", kept)
 	}
 }
 
@@ -192,8 +205,12 @@ func TestCharacterShortcutSurvivesAnEmptyPack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := sav.AppendSecondCells(nil, [9]sav.SecondBuffer{4: cell}); !bytes.Equal(got.Hotkeys, want) {
-		t.Fatalf("after death got %x, want the sword on F8 alone", got.Hotkeys)
+	// The key the sword left keeps its word and payload with the kind cleared
+	// (R2-ENGINE-2566).
+	left := cell
+	left.A = 0
+	if want := sav.AppendSecondCells(nil, [9]sav.SecondBuffer{2: left, 4: cell}); !bytes.Equal(got.Hotkeys, want) {
+		t.Fatalf("after death got %x, want the sword on F8 and its old kind cleared on F6", got.Hotkeys)
 	}
 }
 
@@ -292,10 +309,12 @@ func TestShortcutItemActionsUseTheInventoryRoute(t *testing.T) {
 
 // checkSecondShortcutCells reads the nine cells of a second-game SAV: a spell
 // is its book slot, the pack's item its word, price and effect pairs, a
-// binding no cell holds an empty cell. The file without the engine's document,
-// as the original writes one, brings the cells' bindings back, and a cell of
-// an item the pack lacks keeps its bytes through LOAD and SAVE.
-func checkSecondShortcutCells(t *testing.T, f *FrontEnd, raw []byte, want ui.ShortcutSlots, bound sim.ItemInstance) {
+// binding no cell holds an empty cell. leftover is the key an item binding
+// left, whose spell keeps the item's bytes beside it (R2-ENGINE-2566), -1 for
+// none. The file without the engine's document, as the original writes one,
+// brings the cells' bindings back, and a cell of an item the pack lacks keeps
+// its bytes through LOAD and SAVE.
+func checkSecondShortcutCells(t *testing.T, f *FrontEnd, raw []byte, want ui.ShortcutSlots, bound sim.ItemInstance, leftover int) {
 	t.Helper()
 	tailOf := func(raw []byte) sav.SecondTail {
 		t.Helper()
@@ -311,6 +330,7 @@ func checkSecondShortcutCells(t *testing.T, f *FrontEnd, raw []byte, want ui.Sho
 	}
 	price := binary.LittleEndian.AppendUint32(nil, uint32(bound.Price))
 	stream := append(append([]byte{1}, price...), 0x0d, 2, 0x33, 0, 0x29, 18, 0x32, 40)
+	left := map[int][]byte{leftover: stream}
 	bookSlots := map[uint32]uint16{1: 0, 2: 1, 3: 2, 4: 3}
 	loaded := want
 	for slot, cell := range tailOf(raw).Buffers {
@@ -326,8 +346,8 @@ func checkSecondShortcutCells(t *testing.T, f *FrontEnd, raw []byte, want ui.Sho
 			}
 		default:
 			at, known := bookSlots[spell]
-			if cell.A != 1 || len(cell.Data) != 0 || known && cell.B != at {
-				t.Errorf("spell %d cell %d = %+v, want book slot %d", spell, slot, cell, at)
+			if cell.A != 1 || known && cell.B != at || !bytes.Equal(cell.Data, left[slot]) {
+				t.Errorf("spell %d cell %d = %+v, want book slot %d and data % x", spell, slot, cell, at, left[slot])
 			}
 		}
 	}
@@ -350,5 +370,131 @@ func checkSecondShortcutCells(t *testing.T, f *FrontEnd, raw []byte, want ui.Sho
 	}
 	if cell := tailOf(again).Buffers[5]; cell.A != absent.A || cell.B != absent.B || !bytes.Equal(cell.Data, absent.Data) {
 		t.Errorf("a cell no binding is read from became %+v", cell)
+	}
+}
+
+// A key that held an item and then holds a spell keeps the item's record
+// beside the spell's slot through LOAD, the binding and SAVE, in our save and
+// in a file without the engine's document, as the original writes one
+// (R2-ENGINE-2566). The town save fixtures are checkSecondShortcutCells's.
+func TestShortcutSpellKeepsTheItemDataBesideIt(t *testing.T) {
+	item := secondBagPotion.Clone()
+	stream := []byte{1, 5, 0, 0, 0, 0x0d, 2}
+	f, _, _, _ := secondBagFront(t, []sim.ItemInstance{item})
+	f.Table.ItemRecords = map[uint16]itempkt.Record{item.Code: {Attributes: string(stream)}}
+	save := func(front *FrontEnd) []byte {
+		t.Helper()
+		s, label, err := front.Snapshot(false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := front.ExportCurrentSave(s, label)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	cellAt := func(raw []byte, slot int) sav.SecondBuffer {
+		t.Helper()
+		file, err := sav.Open(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tail, err := file.SecondTail()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tail.Buffers[slot]
+	}
+	same := func(cell sav.SecondBuffer, kind, word uint16, data []byte) bool {
+		return cell.A == kind && cell.B == word && bytes.Equal(cell.Data, data)
+	}
+	f.quickSpells[8] = ui.Shortcut{Item: itemCastKey(item)}
+	first := save(f)
+	if cell := cellAt(first, 8); !same(cell, cellItem, item.Code, stream) {
+		t.Fatalf("the item's cell is %+v, want kind %d word %#x and % x", cell, cellItem, item.Code, stream)
+	}
+	loaded := &FrontEnd{InstallResources: f.InstallResources}
+	if _, town, err := loaded.RestoreOriginal(first); err != nil || !town || loaded.quickSpells[8] != (ui.Shortcut{Item: itemCastKey(item)}) {
+		t.Fatalf("cold LOAD: town=%t %v %v", town, err, loaded.quickSpells)
+	}
+	spell, ok := cellCodecOf(loaded.Table).cell(ui.Shortcut{Spell: 1}, nil)
+	if !ok {
+		t.Fatal("fixture: spell 1 has no book slot")
+	}
+	loaded.quickSpells[8] = ui.Shortcut{Spell: 1}
+	second := save(loaded)
+	if cell := cellAt(second, 8); !same(cell, spell.A, spell.B, stream) {
+		t.Fatalf("a spell over the item wrote %+v, want kind %d word %d and % x", cell, spell.A, spell.B, stream)
+	}
+	original := &FrontEnd{InstallResources: f.InstallResources}
+	if _, town, err := original.RestoreOriginal(withoutEngineDocument(t, second)); err != nil || !town || original.quickSpells[8] != (ui.Shortcut{Spell: 1}) {
+		t.Fatalf("original file of the save: town=%t %v %v", town, err, original.quickSpells)
+	}
+	if cell := cellAt(save(original), 8); !same(cell, spell.A, spell.B, stream) {
+		t.Fatalf("a SAVE of the loaded original file wrote %+v, want kind %d word %d and % x", cell, spell.A, spell.B, stream)
+	}
+}
+
+// Moving an item binding to another key clears only its old cell's kind: the
+// word and the payload stay in the mission save (R2-ENGINE-2566). The mission
+// fixtures are TestShortcutItemIdentitySurvivesSAV's.
+func TestMovedShortcutItemClearsOnlyItsOldKind(t *testing.T) {
+	item := secondBagPotion.Clone()
+	f, app, screen, _ := secondBagFront(t, []sim.ItemInstance{item})
+	f.Table.ItemRecords = map[uint16]itempkt.Record{item.Code: {Attributes: "\x01\x05\x00\x00\x00\x0d\x02"}}
+	secondBagEnter(t, f, app, screen)
+	pack := f.shortcutPack(true, f.Table)
+	at := slices.IndexFunc(pack, func(it sim.ItemInstance) bool { return it.Code == item.Code })
+	if at < 0 {
+		t.Fatal("fixture: the pack holds no potion")
+	}
+	cell, ok := itemCell(pack[at], f.Table)
+	if !ok {
+		t.Fatal("fixture: the potion has no cell")
+	}
+	f.quickSpells[8] = ui.Shortcut{Item: itemCastKey(pack[at])}
+	s, label, err := f.Snapshot(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := f.ExportCurrentSave(s, label)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cold := &FrontEnd{InstallResources: f.InstallResources}
+	open, town, err := cold.RestoreOriginal(raw)
+	if err != nil || town {
+		t.Fatal(town, err)
+	}
+	if err := cold.App("moved shortcut item").OpenMission(open); err != nil {
+		t.Fatal(err)
+	}
+	if cold.quickSpells[8].Item != itemCastKey(pack[at]) {
+		t.Fatal("the loaded mission lost the item's key", cold.quickSpells)
+	}
+	cold.quickSpells[5], cold.quickSpells[8] = cold.quickSpells[8], ui.Shortcut{}
+	cold.recallShortcutCells(cold.Table)
+	s, label, err = cold.Snapshot(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := cold.ExportCurrentSave(s, label)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := sav.Open(again)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tail, err := file.SecondTail()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := tail.Buffers[5]; got.A != cellItem || got.B != cell.B || !bytes.Equal(got.Data, cell.Data) {
+		t.Errorf("the moved item's cell is %+v, want %+v", got, cell)
+	}
+	if got := tail.Buffers[8]; got.A != 0 || got.B != cell.B || !bytes.Equal(got.Data, cell.Data) {
+		t.Errorf("the key the item left holds %+v, want kind 0 and the item's word and bytes", got)
 	}
 }

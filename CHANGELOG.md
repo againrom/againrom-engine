@@ -453,6 +453,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The map editor asks which game to open when the starter knows both. Before, it took the game selected in the list.
 - [BASE] The starter speaks Russian or English as you choose: press RU or EN in the corner, or use the settings. The games keep their own language.
 - [BASE] A first start asks where the game is, in the language of your computer, and offers a game it finds beside itself.
+- [ROM2] A shortcut key that held an item and now holds a spell keeps the item's data in the save, and the key an item left keeps its word and bytes, as in the original. Before, the save dropped them.
 
 ## 0.180.0
 

@@ -1148,7 +1148,8 @@ func secondTemplateHero(r *sav.DocumentRecordData, table *mapload.Table) (data.H
 // list is the loaded tail's, else the [[1,1]] every original town holds. A
 // location's 16 bytes are its catalogue point's, and no match writes ordinal 0
 // (R2-SESSION-032). The two words after the pair list are the snapshot's Hall
-// words (R2-SESSION-384). The nine client buffers are the loaded tail's.
+// words (R2-SESSION-384). The nine client buffers are the campaign's kept
+// cells (R2-ENGINE-2566).
 func secondCampaignTail(s Snapshot) (*sav.SecondTail, error) {
 	c := s.second
 	t := &sav.SecondTail{Bank: c.Bank, Pairs: slices.Clone(secondNewPairs)}
