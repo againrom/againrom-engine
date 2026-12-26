@@ -502,7 +502,7 @@ func PartySpawnWithTable(p PartyMember, t *Table) (d data.Derived, health, mana 
 	loadout := PartyLoadout(p, t)
 	ApplyItemEffects(&loadout, equipped, p.Profile.Fighter)
 	d, health, mana = partySpawn(p, loadout)
-	d.RotationSpeed = HumanTurnRate(spawnSpeedWord(d, PartyLoad(p, t)))
+	d.RotationSpeed = HumanTurnRate(SpawnSpeedWord(d, PartyLoad(p, t)))
 	if k := p.Kept; k != nil && k.HealthMax > 0 {
 		// A kept actor holds his maxima until his next derive.
 		d.HealthMax, d.ManaMax = k.HealthMax, k.ManaMax
@@ -586,10 +586,10 @@ func MemberCarriedItems(p PartyMember, t *Table) []sim.ItemInstance {
 	return out
 }
 
-// spawnSpeedWord is a native member's derived speed word at spawn: his
+// SpawnSpeedWord is a native member's derived speed word at spawn: his
 // unencumbered speed less the overload penalty, then his modifier
 // (rules.NativeHumanSpeed). The turn rate takes its low byte.
-func spawnSpeedWord(d data.Derived, load int32) int32 {
+func SpawnSpeedWord(d data.Derived, load int32) int32 {
 	word, _ := rules.NativeHumanSpeed(d.Speed, d.SpeedModifier, load, d.Capacity)
 	return word
 }

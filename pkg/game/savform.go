@@ -597,6 +597,8 @@ var secondFormHolders = []savedFormHolder{
 	// ITEM-LOAD-005, R2-ENGINE-6324: the load is the own weight and half the
 	// bag, so it follows the bag's weight above.
 	{class: "Human", field: "U90", site: holderPresentValue, value: secondTownLoad},
+	// HERO-SPEED-008, R2-ENGINE-1830: the speed follows that load.
+	{class: "Human", field: "Speed", site: holderPresentValue, value: secondTownSpeed},
 	// R2-ENGINE-060, R2-ENGINE-774: the mission win sets the local Player's
 	// outcome byte, and the way to the town keeps it.
 	{class: "Player", field: "Outcome", site: holderPresentValue, value: secondTownOutcome},
@@ -992,6 +994,33 @@ func secondTownLoad(h *formHolding, i int) (uint32, bool) {
 		return 0, false
 	}
 	return uint32(intmath.Word(sim.CarriedLoad(int32(int16(own)), int32(bag)))), true
+}
+
+// secondTownSpeed is a town Human's speed word under the load of
+// secondTownLoad. It replaces only the word derived from his own weight
+// without the bag; another stored word stays.
+func secondTownSpeed(h *formHolding, i int) (uint32, bool) {
+	r := &h.doc.Objects[i]
+	v := map[string]int32{"Reaction": 0, "T0E": 0, "Speed": 0, "U8E": 0, "U90": 0, "Capacity": 0}
+	for name := range v {
+		word, err := savedStructureValue(r, name)
+		if err != nil {
+			return 0, false
+		}
+		v[name] = int32(int16(word))
+	}
+	modifier, err := savedActorRaw(r, "UD4", 64)
+	if h.s.Mission != 0 || err != nil {
+		return 0, false
+	}
+	base := int16(data.HumanBaseSpeed(v["Reaction"], data.RiderTypeID(v["T0E"])))
+	m := int16(binary.LittleEndian.Uint16(modifier[4:]))
+	unladen, _, ok := rules.HumanSpeed(base, m, v["U8E"], v["Capacity"])
+	if !ok || int32(unladen) != v["Speed"] {
+		return 0, false
+	}
+	word, _, _ := rules.HumanSpeed(base, m, v["U90"], v["Capacity"])
+	return uint32(uint16(word)), true
 }
 
 // secondTownOutcome is 1 for the local Player of a town the campaign reached

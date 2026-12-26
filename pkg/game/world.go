@@ -1482,7 +1482,7 @@ func partyPanelSubject(p mapload.PartyMember, t *mapload.Table, installed ...ui.
 			Defence: int(d.Combat.Defence), Absorption: int(d.Combat.Absorption),
 			AttackCharge: int(d.Combat.AttackChargeTime), AttackRelax: int(d.Combat.AttackRelaxTime),
 			AlwaysHits: d.Combat.AlwaysHits},
-		Speed: int(d.Speed),
+		Speed: int(mapload.SpawnSpeedWord(d, mapload.PartyLoad(p, t))),
 		// The carried load for a member who is in no mission. There is no
 		// Entity.Load to read outside one, so it is resolved off his own worn set
 		// and carried list through the same single statement of the law a live
