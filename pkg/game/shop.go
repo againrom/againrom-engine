@@ -474,11 +474,11 @@ func (s *Shop) returnToShelf(shelf ShopShelf, item ShopItem) {
 // BuyTotal is what the merchant's places on the table cost: the sum of
 // quantity x unit price (SHOP-TRAY-026's +0x154, and the same arithmetic
 // SHOP-BUY-009's commit debits).
-func (s *Shop) BuyTotal() int32 {
+func (s *Shop) BuyTotal() int64 {
 	if s == nil {
 		return 0
 	}
-	return intmath.Clamp32(s.buyTotal(s.rules()))
+	return s.buyTotal(s.rules())
 }
 
 // SHOP-TRAY-026
@@ -510,12 +510,11 @@ func (s *Shop) SellPayout() int32 {
 // It reports what the player receives and what he pays. On a refusal it reports
 // nothing and changes nothing: the table, the shelves and the purse are all as
 // they were. The player's own places stay on the table either way.
-func (s *Shop) Buy(purse int32) (bought []ShopItem, spend int32, ok bool) {
+func (s *Shop) Buy(purse int64) (bought []ShopItem, spend int64, ok bool) {
 	if s == nil {
 		return nil, 0, false
 	}
-	bought, spent, ok := s.buy(s.rules(), int64(purse))
-	return bought, intmath.Clamp32(spent), ok
+	return s.buy(s.rules(), purse)
 }
 
 // Sell commits the player's places (SHOP-SELL-010, SHOP-TRAY-026).
@@ -540,7 +539,7 @@ func (s *Shop) Sell() (paid int32, ok bool) {
 }
 
 // A negative price credits the purse even on a purchase.
-func saleCredit[N int32 | int64](gold int, paid N) int { return int(saleSum(int64(gold), int64(paid))) }
+func saleCredit[N int32 | int64](gold int, paid N) int { return gold + int(paid) }
 
 // shopShelfFor is which shelf an item sold to the merchant lands on
 // (SHOP-SELL-010): a weapon on the weapon shelf, an armour or a shield on the

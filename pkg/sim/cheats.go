@@ -132,10 +132,10 @@ func (w *World) cheatPickupEach(hero EntityID, take func(Sack) error) error {
 }
 
 func (w *World) CheatAddGold(owner, count uint32) bool {
-	return w.creditMoney(owner, count)
+	return w.creditMoney(owner, int64(count))
 }
 
-func (w *World) creditMoney(owner, count uint32) bool {
+func (w *World) creditMoney(owner uint32, count int64) bool {
 	if owner >= w.players() {
 		return false
 	}

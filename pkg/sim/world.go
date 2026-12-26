@@ -2038,7 +2038,7 @@ type World struct {
 	safeMode  bool
 	carried   [][]ItemStack
 	equipment [][EquipSlots]ItemInstance
-	purses    [scriptprofile.MaxPlayers]uint32
+	purses    [scriptprofile.MaxPlayers]int64
 	tallies   [scriptprofile.MaxPlayers]PlayerTally
 	// unpaidOwners are the players whose units pay no kill or blow award
 	// (markSelfPlayers).

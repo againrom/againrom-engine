@@ -702,7 +702,7 @@ func TestGiveMoneyCreditsTheNamedPlayersPurseWithWrapping(t *testing.T) {
 		Player: SelfSlot, HasPlayer: true,
 	}}, 0)
 	w := scriptWorld(t, s, nil)
-	w.purses[SelfSlot] = ^uint32(0) - 99
+	w.SetPurse(SelfSlot, ^uint32(0)-99)
 
 	scriptTicks(w, 32, nil)
 

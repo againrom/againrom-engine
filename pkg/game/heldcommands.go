@@ -135,7 +135,7 @@ func (mw *mapWorld) dealGuard(hero sim.EntityID, withEquipped bool) (*sim.DealGu
 	if !ok {
 		return nil, false
 	}
-	g := &sim.DealGuard{Carried: carried, Purse: world.Purse(uint32(e.Owner)), CheckEq: withEquipped}
+	g := &sim.DealGuard{Carried: carried, Purse: world.Balance(uint32(e.Owner)), CheckEq: withEquipped}
 	if withEquipped {
 		eq, ok := world.EquippedItems(hero)
 		if !ok {
@@ -301,7 +301,7 @@ func (mw *mapWorld) guardTakes(takes []sim.PackTake) bool {
 // tradeCarried is the Shop deal on hero's pack and purse, taken with what it
 // takes from other units, applied by the world's step before it returns; it
 // reports whether the world took it.
-func (mw *mapWorld) tradeCarried(hero sim.EntityID, sold []int, bought []sim.ItemStack, purse uint32, learned []uint16, drunk []sim.ItemStack, layout *sim.PackLayout, stock *sim.ShopChange, taken ...sim.PackTake) bool {
+func (mw *mapWorld) tradeCarried(hero sim.EntityID, sold []int, bought []sim.ItemStack, purse int64, learned []uint16, drunk []sim.ItemStack, layout *sim.PackLayout, stock *sim.ShopChange, taken ...sim.PackTake) bool {
 	guard, ok := mw.dealGuard(hero, false)
 	if !ok || !mw.guardTakes(taken) {
 		return false

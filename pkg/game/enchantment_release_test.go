@@ -795,11 +795,11 @@ func TestReleaseGeneratedMagicStaffKeepsItsSpellAndExactPriceThroughTheWholePath
 	}
 	table := shop.Table()
 	if len(table) != 1 || table[0].Mine || !shopItemStateEqual(table[0].ShopItem, generated) ||
-		shop.BuyTotal() != wantPrice {
+		shop.BuyTotal() != int64(wantPrice) {
 		t.Fatalf("merchant table = %+v total %d, want exact generated Staff at %d", table, shop.BuyTotal(), wantPrice)
 	}
-	bought, spent, ok := shop.Buy(wantPrice)
-	if !ok || spent != wantPrice || len(bought) != 1 || !shopItemStateEqual(bought[0], generated) {
+	bought, spent, ok := shop.Buy(int64(wantPrice))
+	if !ok || spent != int64(wantPrice) || len(bought) != 1 || !shopItemStateEqual(bought[0], generated) {
 		t.Fatalf("buy = items %+v spent %d ok=%v, want exact generated Staff at %d", bought, spent, ok, wantPrice)
 	}
 
@@ -897,11 +897,11 @@ func TestReleaseGeneratedMagicStaffKeepsItsSpellAndExactPriceThroughTheWholePath
 			t.Fatalf("sold %s shelf %+v, want empty", shelf, items)
 		}
 	}
-	if !shop.TakeFromShelf(ShelfMagic, 0, 1) || shop.BuyTotal() != wantPrice {
+	if !shop.TakeFromShelf(ShelfMagic, 0, 1) || shop.BuyTotal() != int64(wantPrice) {
 		t.Fatal("sold generated Staff could not be repurchased at its exact price")
 	}
-	repurchased, repaid, ok := shop.Buy(wantPrice)
-	if !ok || repaid != wantPrice || len(repurchased) != 1 || repurchased[0].Count != 1 || !shopItemStateEqual(repurchased[0], generated) {
+	repurchased, repaid, ok := shop.Buy(int64(wantPrice))
+	if !ok || repaid != int64(wantPrice) || len(repurchased) != 1 || repurchased[0].Count != 1 || !shopItemStateEqual(repurchased[0], generated) {
 		t.Fatalf("repurchase = items %+v paid %d ok=%v, want exact generated Staff at %d", repurchased, repaid, ok, wantPrice)
 	}
 	for shelf := ShopShelf(0); shelf < numShopShelves; shelf++ {

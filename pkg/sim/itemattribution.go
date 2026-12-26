@@ -1,7 +1,5 @@
 package sim
 
-import "math"
-
 // sourceHasDefinition is the simulation's canonical counterpart of the
 // original source-definition pointer. A nonzero TypeID is a resolved actor
 // definition; zero is the unresolved/plain constructor state.
@@ -136,7 +134,7 @@ func (w *World) awardKill(i int) {
 // killed on a map for several players: as much as its experience value, beside
 // what falls to the ground. A person's death and a kill by a creature pay
 // nothing (R2-ENGINE-6587). A mod may give a creature a value below 1, which
-// pays nothing, or one the purse has no room for.
+// pays nothing.
 func (w *World) payKill(ti int) {
 	dead := &w.entities[ti]
 	award := dead.ExperienceValue()
@@ -148,7 +146,7 @@ func (w *World) payKill(ti int) {
 		return
 	}
 	if killer := &w.entities[ci]; InPersistBand(killer.TypeID) && killer.InLife(LifeNonNegative) {
-		w.creditMoney(killer.Owner, min(uint32(award), math.MaxUint32-w.Purse(killer.Owner)))
+		w.creditMoney(killer.Owner, int64(award))
 	}
 }
 

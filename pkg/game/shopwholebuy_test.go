@@ -37,11 +37,11 @@ func TestShopPurchaseWithNegativePricesKeepsTheWholeDeal(t *testing.T) {
 	if !f.Shop.TakeFromShelf(ShelfWeapons, 0, 2) {
 		t.Fatal("could not stage the credit")
 	}
-	if got := s.ShopScreen().Total; got != math.MaxInt32 {
+	if got := s.ShopScreen().Total; got != math.MaxInt32-1+3000000000 {
 		t.Fatalf("projected purse = %d", got)
 	}
 	click(s, ui.ShopControlButton, 1)
-	if f.Town.Gold() != math.MaxInt32 || len(f.Shop.Table()) != 0 {
+	if f.Town.Gold() != math.MaxInt32-1+3000000000 || len(f.Shop.Table()) != 0 {
 		t.Fatalf("purse = %d, table %+v", f.Town.Gold(), f.Shop.Table())
 	}
 }

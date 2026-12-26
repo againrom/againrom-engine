@@ -201,8 +201,8 @@ func init() {
 	worldMethods = append(worldMethods, "FillReturnedPools", "CopyCarriedInputs", "ConstructSessionHead", "ConstructActorDiaries", "TakesDiary")
 	worldWriters = append(worldWriters, "FillReturnedPools", "CopyCarriedInputs", "ConstructSessionHead", "ConstructActorDiaries")
 	// The kill and death counts a saved Player holds.
-	worldMethods = append(worldMethods, "PlayerTally", "SetPlayerTally")
-	worldWriters = append(worldWriters, "SetPlayerTally")
+	worldMethods = append(worldMethods, "PlayerTally", "SetPlayerTally", "Balance", "SetBalance")
+	worldWriters = append(worldWriters, "SetPlayerTally", "SetBalance")
 	worldMethods = append(worldMethods, "StartDiary", "DiaryCounts", "PlayerDiaryEntries", "KnowledgeLevelFor", "OwnGraded", "DeriveEntryPools")
 	worldWriters = append(worldWriters, "StartDiary", "DeriveEntryPools")
 	worldMethods = append(worldMethods, "ShopStockFor", "StoreGroupActivity", "BuildWornWeaponSpells")
@@ -214,6 +214,7 @@ func init() {
 	worldArgReaders["PlayerDiaryEntries"] = []reflect.Value{reflect.ValueOf(uint32(SelfSlot))}
 	worldArgReaders["KnowledgeLevelFor"] = []reflect.Value{reflect.ValueOf(uint32(SelfSlot)), reflect.ValueOf(Entity{ID: 7})}
 	worldArgReaders["OwnGraded"] = []reflect.Value{reflect.ValueOf(uint32(SelfSlot)), reflect.ValueOf(Entity{ID: 7})}
+	worldArgReaders["Balance"] = []reflect.Value{reflect.ValueOf(uint32(SelfSlot))}
 	worldArgReaders["PlayerTally"] = []reflect.Value{reflect.ValueOf(uint32(SelfSlot))}
 	worldArgReaders["TakesDiary"] = []reflect.Value{reflect.ValueOf(Entity{ID: 7})}
 	worldArgReaders["UnitsRow"] = []reflect.Value{reflect.ValueOf(Entity{ID: 7})}

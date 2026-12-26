@@ -1757,7 +1757,7 @@ func (w *routeWitness) shopTrade(l *ui.ShopLayout, shelf, at int, price int32, s
 		w.drag(fmt.Sprintf("shelf %d cheapest to table 0", at), cell.rect, w.shopPoint(cell), w.shopPoint(table), 2, func() string {
 			return fmt.Sprintf("buy=%d", w.town.ShopScreen().Buy)
 		})
-		if v := w.town.ShopScreen(); v.Buy != price || v.Table[0].Icon == nil {
+		if v := w.town.ShopScreen(); v.Buy != int64(price) || v.Table[0].Icon == nil {
 			w.t.Errorf("shop: the drag to the table staged buy %d, want %d", v.Buy, price)
 		}
 		w.shopPress(l, 1, "buy", gold)

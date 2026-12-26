@@ -175,10 +175,10 @@ func (o *castObs) recordSackPickup(s SackPickupSettled) {
 // (TRIG-MONEY-028, ITEM-PICKTEXT-145).
 type PurseCredit struct {
 	Player        uint32
-	Before, After uint32
+	Before, After int64
 }
 
-func (o *castObs) recordPurseCredit(player, before, after uint32) {
+func (o *castObs) recordPurseCredit(player uint32, before, after int64) {
 	if o != nil {
 		o.purseCredits = append(o.purseCredits, PurseCredit{Player: player, Before: before, After: after})
 	}

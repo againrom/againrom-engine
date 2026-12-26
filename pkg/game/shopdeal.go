@@ -218,7 +218,7 @@ func (d *shopDeal[T, S]) sellTotal(r shopRules[T, S]) int64 {
 	return total
 }
 
-// saleSum is sum, a sale's payout or the purse, with credit added: it stops at
+// saleSum is sum, a sale's payout, with the next place credited. It stops at
 // the 32-bit ends, where the original turns it negative (DIV-7386). There is
 // no other compare, so it goes below 0 (SHOP-263, R2-ENGINE-4298).
 func saleSum(sum, credit int64) int64 { return int64(intmath.Clamp32(sum + credit)) }

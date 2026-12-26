@@ -12,7 +12,7 @@ import (
 func TestShopBuyAndSellTotalsDrawBelowCaptions(t *testing.T) {
 	font := townShellRosterTestFont()
 	labels := [4]string{"Undo", "Buy", "Sell", "Exit"}
-	for _, amount := range []int32{0, 12345, 1026633} {
+	for _, amount := range []int64{0, 12345, 1026633} {
 		for pressed := -1; pressed < 4; pressed++ {
 			t.Run(fmt.Sprintf("amount-%d/pressed-%d", amount, pressed), func(t *testing.T) {
 				v := ShopScreenView{Font: font, Live: [4]bool{true, true, true, true},

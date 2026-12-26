@@ -106,10 +106,10 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 	v.Words = t.in.Words
 
 	shop := t.deal()
-	purse := int32(t.sess.Town.Gold())
+	purse := int64(t.sess.Town.Gold())
 	buy, sell := t.shownShopTotals()
-	v.Purse, v.Buy, v.Sell = purse, intmath.Clamp32(buy), intmath.Clamp32(sell)
-	v.Total = intmath.Clamp32(int64(purse) + sell - buy)
+	v.Purse, v.Buy, v.Sell = purse, buy, sell
+	v.Total = purse + sell - buy
 
 	// Buy and Sell accept a press even on an empty table. The transaction
 	// owns affordability checks and the empty-table no-op.
@@ -135,7 +135,7 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 			v.Shelf[i].Emptied = k >= 0 && k < len(items)
 			continue
 		}
-		v.Shelf[i] = t.labelled(t.shopShelfCell(items[k], purse), items[k].Instance())
+		v.Shelf[i] = t.labelled(t.shopShelfCell(items[k], intmath.Clamp32(purse)), items[k].Instance())
 	}
 
 	t.tableBase = min(max(t.tableBase, 0), t.tableScrollMax())
@@ -157,7 +157,7 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 		k := t.packStackOf(i, len(stacks))
 		switch {
 		case k == -1:
-			v.Pack[i] = ui.ShopCell{Money: true, MoneySigned: t.pageRules().MoneySigned, Count: uint32(purse)}
+			v.Pack[i] = ui.ShopCell{Money: true, MoneySigned: t.pageRules().MoneySigned, Count: sim.PurseWord(purse), Balance: purse}
 		case k >= 0 && k < len(stacks):
 			v.Pack[i] = t.labelled(t.shopPackCell(stacks[k]), stacks[k].Instance())
 		}

@@ -31,20 +31,20 @@ func TestPickupGoldLineStatesTheGainBetweenTheInstallWords(t *testing.T) {
 }
 
 // The gold line states the signed rise of the purse and nothing else: a purse
-// that did not rise, or whose new total reads negative, posts no gold line
+// that did not rise posts no gold line, even when both readings are negative
 // (ITEM-PICKTEXT-145).
 func TestPurseGainIsTheSignedRiseAndNothingElse(t *testing.T) {
 	for _, c := range []struct {
 		name          string
-		before, after uint32
-		want          int32
+		before, after int64
+		want          int64
 	}{
 		{"rise", 100, 600, 500},
 		{"from empty", 0, 1, 1},
 		{"unchanged", 600, 600, 0},
 		{"fall", 600, 100, 0},
-		{"new total reads negative", 0x7fffff00, 0x80000100, 0},
-		{"both totals read negative", 0x80000000, 0x80000064, 100},
+		{"cross signed limit", 0x7fffff00, 0x80000100, 512},
+		{"both totals read negative", -200, -100, 100},
 	} {
 		if got := purseGain(c.before, c.after); got != c.want {
 			t.Errorf("%s: purseGain(%#x, %#x) = %d, want %d", c.name, c.before, c.after, got, c.want)

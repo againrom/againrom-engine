@@ -741,7 +741,7 @@ func instantOracle(in sim.ScriptInstant, before, after instantObservation, run s
 		if !in.HasPlayer {
 			return instantUnchanged(run), "TRIG-MONEY-028: absent player reference is a deliberate no-op"
 		}
-		return after.Purse(in.Player) == before.Purse(in.Player)+uint32(in.Args[0]), "TRIG-MONEY-028: referenced purse receives the authored unsigned amount"
+		return after.Purse(in.Player) == before.Purse(in.Player)+int64(in.Args[0]), "TRIG-MONEY-028: referenced purse receives the authored signed amount"
 	case sim.ScriptInstantCastAtUnit:
 		return castAtUnit(in, before, after, run), "TRIG-CASTACTOR-044: exact node appends one pending unit cast with resolved target"
 	case sim.ScriptInstantCellTail:

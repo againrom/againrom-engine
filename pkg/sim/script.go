@@ -96,7 +96,7 @@ const (
 	ScriptInstantRelation    int32 = 10 // relation[p0][p1] = (relation[p0][p1] &^ 3) + p2; one direction
 	ScriptInstantGiveUnit    int32 = 19 // the named unit's owner = the named player
 	ScriptInstantGiveGroup   int32 = 22 // every member of the named group, likewise
-	ScriptInstantGiveMoney   int32 = 23 // purses[player] += p0, wrapping at 32 bits
+	ScriptInstantGiveMoney   int32 = 23 // add the signed argument to the player purse
 
 	// ScriptInstantMoveItem is action 11: one unit of an item leaves Unit's
 	// bag and joins Unit2's.
@@ -1980,7 +1980,7 @@ var sharedInstantOps = map[int32]instantArm{
 	ScriptInstantGiveMoney: func(w *World, in ScriptInstant, obs *castObs) {
 		if in.HasPlayer && in.Player < w.players() {
 			before := w.purses[in.Player]
-			w.creditMoney(in.Player, uint32(in.Args[0]))
+			w.creditMoney(in.Player, int64(in.Args[0]))
 			obs.recordPurseCredit(in.Player, before, w.purses[in.Player])
 		}
 	},

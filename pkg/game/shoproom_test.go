@@ -35,34 +35,34 @@ func shopRoom(t *testing.T, carried []uint16) (*FrontEnd, *townScreen) {
 
 func TestShopButtonsShowPurseAndProjectedTableBalance(t *testing.T) {
 	f, s := shopRoom(t, nil)
-	check := func(want [4]int32) {
+	check := func(want [4]int64) {
 		t.Helper()
 		v := s.ShopScreen()
-		if got := [4]int32{v.Purse, v.Buy, v.Sell, v.Total}; got != want {
+		if got := [4]int64{v.Purse, v.Buy, v.Sell, v.Total}; got != want {
 			t.Fatalf("Undo/Buy/Sell/Exit numbers = %v, want %v", got, want)
 		}
 	}
-	check([4]int32{500, 0, 0, 500})
+	check([4]int64{500, 0, 0, 500})
 	f.Shop.shelves[ShelfWeapons] = []ShopItem{{Code: 0x0101, Price: 80, Count: 10}}
 	if !f.Shop.TakeFromShelf(ShelfWeapons, 0, 1) {
 		t.Fatal("could not stage a purchase")
 	}
-	check([4]int32{500, 80, 0, 420})
+	check([4]int64{500, 80, 0, 420})
 	if !f.Shop.PutOnTable(ShopItem{Code: 0x0101, Price: 40, Count: 1}) {
 		t.Fatal("could not stage a sale")
 	}
-	check([4]int32{500, 80, 20, 440})
+	check([4]int64{500, 80, 20, 440})
 	if !f.Shop.TakeFromShelf(ShelfWeapons, 0, 6) {
 		t.Fatal("could not stage an unaffordable purchase")
 	}
-	check([4]int32{500, 560, 20, -40})
+	check([4]int64{500, 560, 20, -40})
 	click(s, ui.ShopControlButton, 0)
-	check([4]int32{500, 0, 0, 500})
+	check([4]int64{500, 0, 0, 500})
 	f.Town.gold = math.MaxInt32 - 1
 	if !f.Shop.PutOnTable(ShopItem{Code: 0x0101, Price: 40, Count: 1}) {
 		t.Fatal("could not stage a sale near the purse limit")
 	}
-	check([4]int32{math.MaxInt32 - 1, 0, 20, math.MaxInt32})
+	check([4]int64{math.MaxInt32 - 1, 0, 20, math.MaxInt32 + 19})
 }
 
 // click presses one control, the way pkg/ui does after a hit test.

@@ -14,7 +14,7 @@ package sim
 type DealGuard struct {
 	Carried  []ItemStack
 	Equipped [EquipSlots]ItemInstance
-	Purse    uint32
+	Purse    int64
 	CheckEq  bool
 }
 
@@ -30,7 +30,7 @@ type PackTake struct {
 type TradeDeal struct {
 	Sold   []int
 	Bought []ItemStack
-	Purse  uint32
+	Purse  int64
 	Guard  *DealGuard
 	// Learned lists the spells the hero read from books during the visit.
 	Learned []uint16
@@ -71,7 +71,7 @@ func (w *World) withTaken(hero EntityID, taken []PackTake, stock *ShopChange, de
 	for _, t := range taken {
 		i := indexOfEntity(n.entities, t.Hero)
 		if i < 0 || t.Hero == hero || n.entities[i].Owner != owner || !n.guardOK(t.Hero, t.Guard) ||
-			!n.TradeCarried(t.Hero, t.Sold, nil, n.Purse(owner)) {
+			!n.TradeCarried(t.Hero, t.Sold, nil, n.Balance(owner)) {
 			return false
 		}
 	}
@@ -133,7 +133,7 @@ func (w *World) guardOK(hero EntityID, g *DealGuard) bool {
 		return false
 	}
 	owner := w.entities[i].Owner
-	if w.Purse(owner) != g.Purse {
+	if w.Balance(owner) != g.Purse {
 		return false
 	}
 	carried, ok := w.CarriedStacks(hero)

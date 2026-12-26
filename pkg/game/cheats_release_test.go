@@ -706,7 +706,7 @@ func TestReleaseCheatPickupAllUsesAppAndOrdinarySAV(t *testing.T) {
 	// Each sack is an ordinary pickup: its lines precede the reply and the
 	// frame log line, the gold line among them, and the pickup completes.
 	words := f.live.view.Words()
-	gold, posted := pickupGoldLine(&words, int32(want-before), messageHolder(t, f.live, id)), lines[lineCount:len(lines)-2]
+	gold, posted := pickupGoldLine(&words, int64(want)-int64(before), messageHolder(t, f.live, id)), lines[lineCount:len(lines)-2]
 	hasGold := false
 	for _, line := range posted {
 		hasGold = hasGold || line.Text == gold

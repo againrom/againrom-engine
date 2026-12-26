@@ -2740,7 +2740,7 @@ func (mw *mapWorld) refreshPack() {
 		return
 	}
 	stacks, _ := mw.world.CarriedStacks(sim.EntityID(mw.invSubject.ID))
-	var gold uint32
+	var gold int64
 	if mw.invParty.primary {
 		gold = mw.previewPurse()
 	}
@@ -4173,7 +4173,7 @@ func (mw *mapWorld) announcePickup(taken sim.SackPickup) {
 			reached = append(reached, mw.named(reachedStacks(h.Before, h.After), h.Holder)...)
 		}
 	}
-	var gain int32
+	var gain int64
 	if own(taken.Taker) {
 		gain = purseGain(taken.Purse.Before, taken.Purse.After)
 	}

@@ -51,7 +51,7 @@ func TestSavedGoldPickup1115RealTransferRetiresSackAndCell(t *testing.T) {
 		want := copySackCellSavedWorld(t, w)
 		// Independently stated result: the actual TakeSack path must change
 		// all four owners, not just make the native Sack invisible.
-		want.purses[1] = gold + 2
+		want.purses[1] = int64(int32(gold)) + 2
 		want.sacks = nil
 		want.savedObjects.Sacks[0].Retired = true
 		want.savedObjects.Sacks[0].Gold = 0

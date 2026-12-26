@@ -255,7 +255,7 @@ type HeadlessStateAssertion struct {
 	Mission      *int              `json:"mission,omitempty"`
 	Notice       string            `json:"notice,omitempty"`
 	TownPlace    string            `json:"town_place,omitempty"`
-	Purse        *uint32           `json:"purse,omitempty"`
+	Purse        *int64            `json:"purse,omitempty"`
 	Documents    *uint32           `json:"documents,omitempty"`
 	// Collected is the CAMPAIGN DOCUMENT COLLECTION's own size, which is a
 	// different quantity from Documents above it: Documents counts the ACCESS
@@ -305,7 +305,7 @@ type HeadlessState struct {
 	Mission        int                      `json:"mission,omitempty"`
 	Notice         string                   `json:"notice,omitempty"`
 	TownPlace      string                   `json:"town_place,omitempty"`
-	Purse          uint32                   `json:"purse"`
+	Purse          int64                    `json:"purse"`
 	Documents      uint32                   `json:"documents"`
 	Collected      int                      `json:"collected_documents"`
 	Members        []HeadlessMemberSnapshot `json:"members"`
@@ -811,9 +811,9 @@ func (f *FrontEnd) headlessSnapshot(screen ui.Screen, town *townScreen) Headless
 			party = f.live.mission.party
 			ids = f.live.mission.ids
 		}
-		state.Purse = f.live.world.Purse(f.live.localSlot)
+		state.Purse = f.live.world.Balance(f.live.localSlot)
 	} else if f.Town != nil {
-		state.Purse = uint32(f.Town.Gold())
+		state.Purse = int64(f.Town.Gold())
 		if screen == ui.ScreenTown && town != nil {
 			state.town = headlessTown(town, f.Words.WorldHomeTitle, f.textSelector())
 			switch {

@@ -1,6 +1,8 @@
 package game
 
 import (
+	"math"
+
 	"againrom/pkg/data"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -11,10 +13,9 @@ import (
 // request is applied, so a paused game shows the balance a request has already
 // reserved without spending it twice, and a saved game keeps the unspent purse.
 
-// queuedGold is the total of the live gold requests queued for the primary
-// purse, saturating at the 32-bit maximum.
-func (mw *mapWorld) queuedGold() uint32 {
-	var total uint64
+// queuedGold sums live drop requests against the primary purse.
+func (mw *mapWorld) queuedGold() int64 {
+	var total int64
 	for i, c := range mw.pending {
 		if c.Kind != sim.KindPlayerDropGold || c.Player != mw.localSlot {
 			continue
@@ -22,15 +23,15 @@ func (mw *mapWorld) queuedGold() uint32 {
 		if i < len(mw.pendingIgnored) && mw.pendingIgnored[i] {
 			continue
 		}
-		total += uint64(c.Group)
+		total += int64(c.Group)
 	}
-	return uint32(min(total, uint64(^uint32(0))))
+	return total
 }
 
 // previewPurse is the primary purse the inventory displays.
-func (mw *mapWorld) previewPurse() uint32 {
-	purse, queued := mw.world.Purse(mw.localSlot), mw.queuedGold()
-	if queued >= purse {
+func (mw *mapWorld) previewPurse() int64 {
+	purse, queued := mw.world.Balance(mw.localSlot), mw.queuedGold()
+	if queued != 0 && queued >= purse {
 		return 0
 	}
 	return purse - queued
@@ -55,7 +56,7 @@ func (mw *mapWorld) enqueueGoldDrop(req ui.GoldDrop) {
 	if !mw.invSubjectSet || !mw.invParty.primary {
 		return
 	}
-	amount := min(req.Amount, mw.previewPurse())
+	amount := uint32(max(0, min(int64(req.Amount), mw.previewPurse(), math.MaxInt32)))
 	if amount == 0 {
 		return
 	}

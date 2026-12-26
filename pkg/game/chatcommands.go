@@ -159,10 +159,10 @@ func (mw *mapWorld) runChatCommand(row chatCommandRow, arg string) bool {
 		count, name := cheatCount(arg)
 		ok := false
 		if name == "Gold" || row.foldGold && strings.EqualFold(name, "Gold") {
-			before := mw.world.Purse(hero.Owner)
+			before := mw.world.Balance(hero.Owner)
 			ok = mw.world.CheatAddGold(hero.Owner, count)
 			if ok && hero.Owner == mw.localSlot {
-				mw.announcePurseGrant(before, mw.world.Purse(hero.Owner))
+				mw.announcePurseGrant(before, mw.world.Balance(hero.Owner))
 			}
 		} else if item, found := mapload.CheatItem(EncodeInstallText(name, mw.view.TextSelector()), mw.mission.table); found {
 			before, _ := mw.world.CarriedStacks(hero.ID)

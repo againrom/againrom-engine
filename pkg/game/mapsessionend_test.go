@@ -341,7 +341,7 @@ func TestFallenCharacterReentersWithoutHisThings(t *testing.T) {
 				w := f.live.world
 				id := secondMissionActor(t, w).ID
 				sword := mapload.ItemInstanceFromCode(eqSwordCode, f.Table)
-				if !w.TradeCarried(id, nil, []sim.ItemStack{sim.StackItem(sword, count)}, c.purse-5*count) {
+				if !w.TradeCarried(id, nil, []sim.ItemStack{sim.StackItem(sword, count)}, int64(c.purse)-5*int64(count)) {
 					t.Fatal("sword purchase refused")
 				}
 				equipmentReturnEquip(t, f, id, eqSwordCode, 1)

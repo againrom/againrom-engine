@@ -8,14 +8,14 @@ import "slices"
 // order and takes one unit from it; each bought stack joins the pack as a
 // pickup does; the purse then holds purse. A refused part leaves the world
 // unchanged and reports false.
-func (w *World) TradeCarried(hero EntityID, sold []int, bought []ItemStack, purse uint32) bool {
+func (w *World) TradeCarried(hero EntityID, sold []int, bought []ItemStack, purse int64) bool {
 	return w.tradeCarriedLearning(hero, sold, bought, purse, nil, nil)
 }
 
 // tradeCarriedLearning is TradeCarried plus the spells the hero read from books
 // in the Shop: each is learned as KindReadBook learns it, and a spell the hero
 // cannot learn refuses the whole deal.
-func (w *World) tradeCarriedLearning(hero EntityID, sold []int, bought []ItemStack, purse uint32, learned []uint16, drunk []ItemStack) bool {
+func (w *World) tradeCarriedLearning(hero EntityID, sold []int, bought []ItemStack, purse int64, learned []uint16, drunk []ItemStack) bool {
 	i := indexOfEntity(w.entities, hero)
 	if i < 0 || w.entities[i].Owner >= w.players() || !w.hasActorContainer(i) || !w.sourceMutationReady(i) {
 		return false

@@ -1616,7 +1616,7 @@ func TestReleaseReniestaTavernJoinAndMapKeepBothCharacters(t *testing.T) {
 			t.Fatalf("selected party id %d has no inventory doll", id)
 		}
 	}
-	if got := inventoryGold(f.live.invSubject); got != uint32(initialPlayerPurse+firstTownTransitionReward) {
+	if got := inventoryGold(f.live.invSubject); got != int64(initialPlayerPurse+firstTownTransitionReward) {
 		t.Fatalf("primary inventory gold = %d, want %d", got, initialPlayerPurse+firstTownTransitionReward)
 	}
 	f.live.switchInventorySubject(uint32(reniestaID))

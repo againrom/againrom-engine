@@ -282,7 +282,7 @@ func (t *townScreen) OpenMissionShop() bool {
 	}
 	n := *t.sess
 	town := *t.sess.Town
-	town.cityObjects, town.open, town.gold = nil, false, purseGold(mw.pageWorld().Purse(owner))
+	town.cityObjects, town.open, town.gold = nil, false, int(mw.pageWorld().Balance(owner))
 	n.Town = &town
 	v.members = v.roster()
 	n.Carried = v.party()
@@ -446,7 +446,7 @@ func (mw *mapWorld) refreshShopVisit(p *playerPage) {
 	v.refreshGoods(t)
 	v.readPacks(t)
 	if t.sess != nil && t.sess.Town != nil {
-		t.sess.Town.gold = purseGold(mw.world.Purse(v.owner))
+		t.sess.Town.gold = int(mw.world.Balance(v.owner))
 	}
 	v.readPackIndexes(t)
 }
@@ -595,7 +595,7 @@ func (t *townScreen) commitMissionDeal(v *missionShopVisit) bool {
 		return false
 	}
 	sold, bought := shopDealDiff(stacks, held, taken, v.rule, t.in.Table, t.row.bagUnit)
-	purse, _ := purseWord(t.sess.Town.gold)
+	purse := int64(t.sess.Town.gold)
 	learned := t.missionLearnedSpells(v)
 	var drunk []sim.ItemStack
 	for _, item := range t.drunkLog() {
@@ -606,7 +606,7 @@ func (t *townScreen) commitMissionDeal(v *missionShopVisit) bool {
 		_, _, moved = layout.Arrange(stacks, world.PackIndex(shown))
 	}
 	stock := v.stockChange(t, world)
-	traded := stock != nil && len(stock.Take)+len(stock.Give) != 0 || len(sold) != 0 || len(bought) != 0 || len(learned) != 0 || len(drunk) != 0 || len(takes) != 0 || purse != world.Purse(v.owner)
+	traded := stock != nil && len(stock.Take)+len(stock.Give) != 0 || len(sold) != 0 || len(bought) != 0 || len(learned) != 0 || len(drunk) != 0 || len(takes) != 0 || purse != world.Balance(v.owner)
 	if !traded && !moved && stock == nil {
 		v.readPacks(t)
 		return true

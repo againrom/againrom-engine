@@ -329,7 +329,7 @@ func TestSecondShopPutDropsAnEntryWithNoReadBack(t *testing.T) {
 // buyBag settles the basket through Buy into the bag and the purse: the
 // calls the town room makes, with the bag as the pack.
 func (s *Shop) buyBag(bag *[]sim.ItemInstance, gold *int) bool {
-	bought, spent, ok := s.Buy(int32(*gold))
+	bought, spent, ok := s.Buy(int64(*gold))
 	if !ok {
 		return false
 	}

@@ -372,7 +372,7 @@ func TestReleaseSecondShopPlaqueAnchorsOnTheInstall(t *testing.T) {
 			}
 			names := [4]string{v.Words.ShopUndo, v.Words.ShopBuy, v.Words.ShopSell, v.Words.ShopExit}
 			purse, buy, sell, total := v.Purse, v.Buy, v.Sell, v.Total
-			for _, shown := range [][4]int32{{0, 0, 0, 0}, {1000, -3, 997, 10}, {100, 15, 1000, 997}} {
+			for _, shown := range [][4]int64{{0, 0, 0, 0}, {1000, -3, 997, 10}, {100, 15, 1000, 997}} {
 				v.Purse, v.Sell, v.Total = shown[0], shown[2], shown[3]
 				v.Buy = shown[1]
 				if v.BuyDebit {

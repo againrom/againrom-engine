@@ -119,7 +119,7 @@ var nstPinned = []struct {
 		{"safeMode", "bool"},
 		{"carried", "[][]sim.ItemStack"},
 		{"equipment", "[][12]sim.ItemInstance"},
-		{"purses", "[70]uint32"},
+		{"purses", "[70]int64"},
 		{"tallies", "[70]sim.PlayerTally"},
 		{"unpaidOwners", "[70]bool"},
 		{"smoothRegen", "bool"},

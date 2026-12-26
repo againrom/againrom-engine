@@ -141,7 +141,7 @@ func (w *World) innEnchant(e Entity, q InnQuest, piece ItemInstance) bool {
 	destroy := func(item ItemInstance) {
 		for k := range w.carried[i] {
 			if SameUnit(item, w.carried[i][k].Instance(), UnitDeal) {
-				w.TradeCarried(e.ID, []int{k}, nil, w.Purse(e.Owner))
+				w.TradeCarried(e.ID, []int{k}, nil, w.Balance(e.Owner))
 				return
 			}
 		}

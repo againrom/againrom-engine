@@ -90,8 +90,8 @@ func TestCheatKillGoldItemAndPickupUseOrdinaryState(t *testing.T) {
 	if w.CheatKillPlayer(2) != 1 || w.entities[1].HP != -50 || w.entities[0].HP != 40 {
 		t.Fatal("kill-player did not write its exact owner's health")
 	}
-	if !w.CheatAddGold(SelfSlot, ^uint32(0)) || !w.CheatAddGold(SelfSlot, 2) || w.Purse(SelfSlot) != 1 || w.CheatAddGold(relationSlots, 1) {
-		t.Fatal("gold width or owner guard differs")
+	if !w.CheatAddGold(SelfSlot, ^uint32(0)) || !w.CheatAddGold(SelfSlot, 2) || w.Balance(SelfSlot) != 1<<32+1 || w.CheatAddGold(relationSlots, 1) {
+		t.Fatal("gold credit lost its high bits or accepted an absent owner")
 	}
 	if !w.CheatAddItem(1, StackItem(PlainItem(0xe03), 2)) || w.CheatAddItem(1, ItemStack{}) {
 		t.Fatal("item insertion or empty item guard differs")
@@ -100,8 +100,8 @@ func TestCheatKillGoldItemAndPickupUseOrdinaryState(t *testing.T) {
 		t.Fatal(err)
 	}
 	carried, _ := w.Carried(1)
-	if len(w.sacks) != 0 || w.Purse(SelfSlot) != 17 || !reflect.DeepEqual(carried, []uint16{0xe03, 0xe03, 0xe01, 0xe02}) {
-		t.Fatalf("ordinary pickup transfer differs: purse %d, carry %x", w.Purse(SelfSlot), carried)
+	if len(w.sacks) != 0 || w.Balance(SelfSlot) != 1<<32+17 || !reflect.DeepEqual(carried, []uint16{0xe03, 0xe03, 0xe01, 0xe02}) {
+		t.Fatalf("ordinary pickup transfer differs: purse %d, carry %x", w.Balance(SelfSlot), carried)
 	}
 	cheatCold(t, w)
 }

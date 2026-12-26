@@ -34,8 +34,8 @@ func TestSaleSkipsPriceZeroAndTakesANegativePrice(t *testing.T) {
 		s = NewShop(1000)
 		s.policy = policy
 		s.PutOnTable(cursed)
-		// The credit is added with no compare below 0; the purse and a
-		// pile's payout stop at 2^31-1 (DIV-7386).
+		// The purse can go below zero or above the limit for one
+		// sale payout (DIV-7386).
 		gold := 7
 		if !s.sellBag(&gold) || gold != -1 {
 			t.Errorf("%s: a purse of 7 became %d, want -1", name, gold)
@@ -44,8 +44,8 @@ func TestSaleSkipsPriceZeroAndTakesANegativePrice(t *testing.T) {
 		sWrap := NewShop(1000)
 		sWrap.policy = policy
 		sWrap.PutOnTable(ShopItem{Code: 0x0101, Kind: 2, Price: 2000, Count: 1})
-		if !sWrap.sellBag(&gold) || gold != 2147483647 {
-			t.Errorf("%s: full purse = %d, want 2147483647", name, gold)
+		if !sWrap.sellBag(&gold) || gold != 2147484000 {
+			t.Errorf("%s: full purse = %d, want 2147484000", name, gold)
 		}
 		sMul := NewShop(1000)
 		sMul.policy = policy

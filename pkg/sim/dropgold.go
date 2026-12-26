@@ -1,5 +1,7 @@
 package sim
 
+import "math"
+
 // KindPlayerDropGold is ROM1 player-command opcode 0x23. Player is the
 // addressed roster slot, Group carries the full 32-bit gold amount and X and Y
 // carry the requested cell. Like KindPlayerParameter it addresses a roster slot
@@ -79,7 +81,7 @@ func (w *World) applyPlayerDropGold(player, amount uint32, at CellPoint) {
 		return
 	}
 	i := w.playerFirstActor(player)
-	if i < 0 || int32(amount) > int32(w.purses[player]) {
+	if i < 0 || int64(amount) > w.purses[player] {
 		return
 	}
 	x, y := w.entities[i].X, w.entities[i].Y
@@ -96,9 +98,12 @@ func (w *World) applyPlayerDropGold(player, amount uint32, at CellPoint) {
 	if dx <= 2 && dy <= 2 && sackFault(w.bounds, Sack{X: at.X, Y: at.Y}) == nil {
 		x, y = at.X, at.Y
 	}
+	if j := w.savedGroundIndex(x, y); j >= 0 && int64(int32(w.sacks[j].Gold))+int64(amount) > math.MaxInt32 {
+		return
+	}
 	if w.savedObjects != nil {
 		n := w.sourceMutationCopy(i)
-		n.purses[player] -= amount
+		n.purses[player] -= int64(amount)
 		if !n.putGroundObjectAt(i, x, y, amount, ItemStack{}) || !n.savedMutationValid() {
 			return
 		}
@@ -106,7 +111,7 @@ func (w *World) applyPlayerDropGold(player, amount uint32, at CellPoint) {
 		*w = n
 		return
 	}
-	w.purses[player] -= amount
+	w.purses[player] -= int64(amount)
 	w.pourSack(x, y, amount, nil)
 	w.keepSack(x, y)
 }

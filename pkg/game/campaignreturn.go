@@ -261,9 +261,9 @@ func (s *CampaignSession) carryMissionHome(in townInstall, n int, party []maploa
 	s.Town.settleCityGroups(s.Carried)
 	s.captureMissionReturn(n, party, w, ids, w != nil, packs, worn)
 	// Mission loot and the purse carried in become the town balance before the
-	// mission's payment is applied. Both are the same participant-owned u32.
+	// mission's payment is applied. Both belong to the same participant.
 	if w != nil && s.Town != nil {
-		s.Town.gold = purseGold(w.Purse(localSlot))
+		s.Town.gold = int(w.Balance(localSlot))
 		s.Town.second.takePlayerPreference(w, localSlot)
 		_ = seatTownCarriers(townCarry, carrierTown{t: s.Town, w: w})
 		if s.live != nil && s.live.world == w && s.live.mission != nil && s.live.mission.state != nil {
@@ -293,7 +293,7 @@ func (s *CampaignSession) carryEntryHome(n int, party []mapload.PartyMember, w *
 	s.Town.cityObjects = nil
 	if w != nil {
 		s.Town.mercenaryBoundary(liveMercenaries(party, w, ids))
-		s.Town.gold = purseGold(w.Purse(s.localSlot()))
+		s.Town.gold = int(w.Balance(s.localSlot()))
 	}
 	if address, ok := MissionMap(n); ok {
 		s.Town.lastMap = originalMapName(address)

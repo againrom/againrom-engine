@@ -48,7 +48,7 @@ func (t *shopController) refreshShopLoad(member int) error {
 // shopBuyFits checks the purse and pack against the same purchase.
 func (t *shopController) shopBuyFits() bool {
 	decision := *t.deal()
-	bought, _, ok := decision.Buy(int32(t.sess.Town.Gold()))
+	bought, _, ok := decision.Buy(int64(t.sess.Town.Gold()))
 	if !ok || t.row.packUnits == 0 {
 		return ok
 	}

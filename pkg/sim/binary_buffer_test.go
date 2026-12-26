@@ -505,7 +505,7 @@ func legacyBinaryBufferEncoding(w *World) []byte {
 		o += treasureRecordLen
 	}
 	for i, p := range w.purses {
-		binary.LittleEndian.PutUint32(b[o+4*i:o+4*i+4], p)
+		binary.LittleEndian.PutUint32(b[o+4*i:o+4*i+4], uint32(p))
 	}
 	o += purseLen
 	binary.LittleEndian.PutUint16(b[o:o+2], uint16(len(w.spells)))

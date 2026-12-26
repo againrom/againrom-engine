@@ -78,7 +78,7 @@ func grantItemLine(words *ui.Words, name string, count uint32, holder string) st
 // pickupGoldLine is the line a sack's gold states: global string 88, the gain
 // and string 89, each after one space (ITEM-PICKTEXT-145), then the taker's
 // name in parentheses (DIV-3765).
-func pickupGoldLine(words *ui.Words, gain int32, taker string) string {
+func pickupGoldLine(words *ui.Words, gain int64, taker string) string {
 	line := goldLine(words, pickupWord(words.PickedUpGold, ui.AuthoredWords().PickedUpGold), gain)
 	if taker != "" {
 		line += " (" + taker + ")"
@@ -89,23 +89,23 @@ func pickupGoldLine(words *ui.Words, gain int32, taker string) string {
 // grantGoldLine is the line gold a mission script or the cheat gave states:
 // the received word, the gain and string 89. It names nobody: the gold goes
 // to the shared purse (DIV-3767).
-func grantGoldLine(words *ui.Words, gain int32) string {
+func grantGoldLine(words *ui.Words, gain int64) string {
 	return goldLine(words, pickupWord(words.Received, ui.AuthoredWords().Received), gain)
 }
 
-func goldLine(words *ui.Words, lead string, gain int32) string {
-	return lead + " " + strconv.FormatInt(int64(gain), 10) + " " +
+func goldLine(words *ui.Words, lead string, gain int64) string {
+	return lead + " " + strconv.FormatInt(gain, 10) + " " +
 		pickupWord(words.PickedUpGoldUnit, ui.AuthoredWords().PickedUpGoldUnit)
 }
 
 // purseGain is the gain the gold line states between two readings of the
 // purse: the signed difference when the purse rose, and 0 for a purse that did
 // not (ITEM-PICKTEXT-145).
-func purseGain(before, after uint32) int32 {
-	if int32(before) >= int32(after) {
+func purseGain(before, after int64) int64 {
+	if before >= after {
 		return 0
 	}
-	return int32(after) - int32(before)
+	return after - before
 }
 
 // pickupLinesForItems is one pickup line per carried Item, in the given order,
@@ -129,7 +129,7 @@ func grantLinesForItems(items []namedStack, table *mapload.Table, words *ui.Word
 
 // pickupLinesForTake is the gold line, naming the taker, when the purse
 // gained, then each reached Item.
-func pickupLinesForTake(reached []namedStack, gained int32, taker string, table *mapload.Table, words *ui.Words) []string {
+func pickupLinesForTake(reached []namedStack, gained int64, taker string, table *mapload.Table, words *ui.Words) []string {
 	var lines []string
 	if gained > 0 {
 		lines = append(lines, pickupGoldLine(words, gained, taker))
@@ -149,7 +149,7 @@ func (mw *mapWorld) named(stacks []sim.ItemStack, holder sim.EntityID) []namedSt
 
 // announcePurseGrant posts the received line for gold a mission script or the
 // cheat put in a purse that went from before to after (DIV-3767).
-func (mw *mapWorld) announcePurseGrant(before, after uint32) {
+func (mw *mapWorld) announcePurseGrant(before, after int64) {
 	if gain := purseGain(before, after); gain > 0 {
 		words := mw.view.Words()
 		announce(mw.view, []string{grantGoldLine(&words, gain)})

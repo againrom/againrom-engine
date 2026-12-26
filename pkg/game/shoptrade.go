@@ -301,7 +301,7 @@ func (t *shopController) movePlaces(kept []ShopPlace, move func(ShopPlace) error
 
 func (t *shopController) buyPlaces() (ui.TownAction, error) {
 	decision := cloneShopMutation(t.deal())
-	_, spend, ok := decision.Buy(int32(t.sess.Town.Gold()))
+	_, spend, ok := decision.Buy(int64(t.sess.Town.Gold()))
 	if !ok {
 		return ui.TownAction{}, shopRefusal("the purse does not cover the purchase")
 	}
@@ -316,7 +316,7 @@ func (t *shopController) buyPlaces() (ui.TownAction, error) {
 	if t.row.packUnits != 0 && !t.packHolds(len(t.shopPackItemInstances())) {
 		return ui.TownAction{}, shopRefusal("the pack holds no more")
 	}
-	t.sess.Town.gold = saleCredit(t.sess.Town.gold, -int64(spend))
+	t.sess.Town.gold = saleCredit(t.sess.Town.gold, -spend)
 	return ui.TownInfo(fmt.Sprintf("bought %d item(s) for %d gold; you have %d left", units, spend, t.sess.Town.Gold())), nil
 }
 

@@ -276,7 +276,7 @@ func (f *FrontEnd) citySnapshotFromMission(captured Snapshot) (*FrontEnd, Snapsh
 		return nil, Snapshot{}, nil, err
 	}
 	n.Town.mercenaryBoundary(mercenaries)
-	n.Town.gold = purseGold(world.Purse(f.live.localSlot))
+	n.Town.gold = int(world.Balance(f.live.localSlot))
 	n.Town.playerColor = uint8(missionPlayerColor(mission.state.Map, f.live.localSlot))
 	n.Town.open = true
 	// An active mission is restartable in this detached city even if a tool

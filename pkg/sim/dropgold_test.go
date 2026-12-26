@@ -160,6 +160,15 @@ func TestPlayerDropGoldMergesIntoAnExistingSackAndRechecksAffordability(t *testi
 	if s.Gold != 1423 || w.Purse(SelfSlot) != 100 {
 		t.Fatalf("after three requests: sack gold %d purse %d, want 1423 and 100", s.Gold, w.Purse(SelfSlot))
 	}
+	w.SetBalance(SelfSlot, 1<<32)
+	Step(w, []Command{DropGold(SelfSlot, 1<<31-1, CellPoint{X: 12, Y: 22})})
+	if s, _ := dropGoldSack(t, w, 12, 22); s.Gold != 1423 || w.Balance(SelfSlot) != 1<<32 {
+		t.Fatal("overflowing ground merge", s.Gold, w.Balance(SelfSlot))
+	}
+	Step(w, []Command{drop})
+	if s, _ := dropGoldSack(t, w, 12, 22); s.Gold != 2123 || w.Balance(SelfSlot) != 1<<32-700 {
+		t.Fatal("wide debit", s.Gold, w.Balance(SelfSlot))
+	}
 }
 
 // The first actor of a slot named by two Player containers is ambiguous and

@@ -581,12 +581,14 @@ func (w *World) ReplaceStock(s Stock) bool {
 	return true
 }
 
-// Purse returns roster slot slot's gold: purses[slot], indexed exactly as
-// Relations is. A slot at or past the game's width has no cell and Purse
-// answers zero for it — the relation's own bound, not a special case carved
-// out here. UNLIKE a lookup into Relations, slot 0 is a REAL cell: see the
-// purses field's own doc, on World, for why.
+// Purse returns the original Player record's signed money word.
 func (w *World) Purse(slot uint32) uint32 {
+	return PurseWord(w.Balance(slot))
+}
+
+// Balance includes gold outside the signed range of the Player record.
+// Slot zero has a purse too. A slot outside the roster has none.
+func (w *World) Balance(slot uint32) int64 {
 	if slot >= w.players() {
 		return 0
 	}
@@ -597,6 +599,10 @@ func (w *World) Purse(slot uint32) uint32 {
 // reports false and changes nothing for an out-of-range slot. Mission play
 // itself credits this same field through TakeSack.
 func (w *World) SetPurse(slot, gold uint32) bool {
+	return w.SetBalance(slot, int64(int32(gold)))
+}
+
+func (w *World) SetBalance(slot uint32, gold int64) bool {
 	if slot >= w.players() {
 		return false
 	}
@@ -700,8 +706,7 @@ func (w *World) MoveCarried(from, to EntityID, code uint16, count uint32) error 
 // sackAt's own binary search, restated here rather than reused because this
 // call needs the INDEX to remove, not sackAt's bool — merges every one of
 // the sack's codes into id's container IN THE SACK'S OWN ORDER, adds the
-// sack's gold to purses[owner], WRAPPING AT 32 BITS exactly as
-// normaliseSacks' own merge already does for two sacks landing on one cell,
+// sack's signed gold to the purse of the picking unit's owner,
 // and removes the sack from the world's list entirely. The list stays
 // ascending and duplicate-free by construction: removing one entry from an
 // ordered, duplicate-free list leaves it ordered and duplicate-free, so
@@ -819,7 +824,7 @@ func (w *World) TakeSack(id EntityID, x, y int32) error {
 	if !w.finishLoadMutation(i, before) {
 		return fmt.Errorf("sim: picked up load cannot be derived")
 	}
-	w.purses[owner] += s.Gold // wraps at 32 bits, normaliseSacks' own rule
+	w.creditMoney(owner, int64(int32(s.Gold)))
 	w.sacks = append(w.sacks[:j], w.sacks[j+1:]...)
 	w.publishHumanActorItems(i, false)
 	// SAV-SACKREMOVE-591: the pick-up removes the Sack from its cell record.

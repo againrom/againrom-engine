@@ -374,6 +374,11 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 	for _, p := range sf.Players {
 		if p.Participant == 0 {
 			s.Town.gold = purseGold(p.Money)
+			if currentSession != nil && currentSession.WideGold != nil {
+				if word, _ := purseWord(*currentSession.WideGold); word == p.Money {
+					s.Town.gold = *currentSession.WideGold
+				}
+			}
 			s.Town.playerColor = uint8(p.Fields.Value["F44"])
 			s.Town.loadedMark = s.Town.playerColor > 1
 			break
@@ -487,6 +492,9 @@ func (src *originalSource) planMission(in originalInstall, units *terrain.UnitSe
 		candidate.offered = currentSession.Offered
 		if currentSession.MissionGold != nil {
 			candidate.town.gold = purseGold(uint32(*currentSession.MissionGold))
+			if currentSession.WideGold != nil {
+				candidate.town.gold = *currentSession.WideGold
+			}
 		}
 	}
 	return &originalMissionPlan{candidate: candidate, restored: restored, report: report, savedPurse: savedPurse}, nil

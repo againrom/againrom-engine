@@ -504,7 +504,7 @@ func TestASoldItemLandsOnTheShelfItsClassNames(t *testing.T) {
 func TestNoCoinIsCreatedOrDestroyed(t *testing.T) {
 	s := NewShop(1000)
 	s.Generate(shopTable(), 6)
-	purse := int32(500)
+	purse := int64(500)
 
 	s.TakeFromShelf(ShelfWeapons, 0, 1)
 	s.PutOnTable(ShopItem{Code: data.ComposeItemCode(0, 1, 0, 1), Price: 7, Count: 4})
@@ -521,12 +521,12 @@ func TestNoCoinIsCreatedOrDestroyed(t *testing.T) {
 	if !ok {
 		t.Fatal("the sell was refused")
 	}
-	purse += paid
+	purse += int64(paid)
 
 	if spend != spendWant || paid != paidWant {
 		t.Errorf("moved (%d, %d), want (%d, %d)", spend, paid, spendWant, paidWant)
 	}
-	if want := 500 - spendWant + paidWant; purse != want {
+	if want := 500 - spendWant + int64(paidWant); purse != want {
 		t.Errorf("purse = %d, want %d", purse, want)
 	}
 }

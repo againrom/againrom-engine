@@ -31,7 +31,7 @@ func TestShopPendingTotalsUseShownPricesAndSettleServerPrices(t *testing.T) {
 			if !ok || !shop.PutOnTable(offer) {
 				t.Fatal("sale")
 			}
-			shown := int32(51)
+			shown := int64(51)
 			if enchanted {
 				shown = 50
 			}

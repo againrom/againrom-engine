@@ -28,7 +28,7 @@ type ScriptWorldState struct {
 	Won, Lost    uint32
 	Objectives   [ObjectiveSlots]int32
 	Documents    []DocumentRegister
-	Purses       []uint32
+	Purses       []int64
 	Formations   []uint8
 	Relations    Relations
 }
@@ -42,7 +42,7 @@ func (s ScriptWorldState) Register(r int32) int32 {
 }
 
 // Purse returns slot's gold, or zero for a slot past the World's width.
-func (s ScriptWorldState) Purse(slot uint32) uint32 {
+func (s ScriptWorldState) Purse(slot uint32) int64 {
 	if slot >= uint32(len(s.Purses)) {
 		return 0
 	}
@@ -131,9 +131,9 @@ func ObserveScriptWorld(w *World, groups ...uint32) ScriptWorldState {
 	}
 	s.Documents = w.DocumentRegisters()
 	n := int(w.players())
-	s.Purses, s.Formations = make([]uint32, n), make([]uint8, n)
+	s.Purses, s.Formations = make([]int64, n), make([]uint8, n)
 	for i := range n {
-		s.Purses[i], s.Formations[i] = w.Purse(uint32(i)), w.FormationMode(uint32(i))
+		s.Purses[i], s.Formations[i] = w.Balance(uint32(i)), w.FormationMode(uint32(i))
 	}
 	s.Relations = w.Relations()
 	return s

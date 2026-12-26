@@ -20,7 +20,7 @@ const widePlayersFormVersion byte = 148
 // reads and writes. The byte form's decoder builds one over arrays of its own
 // before a World exists.
 type playerSlots struct {
-	purses     *[scriptprofile.MaxPlayers]uint32
+	purses     *[scriptprofile.MaxPlayers]int64
 	formations *[scriptprofile.MaxPlayers]uint8
 }
 
@@ -49,8 +49,8 @@ const (
 var playerVectors = [...]playerVector{
 	vectorPurse: {
 		width: 4,
-		put:   func(s playerSlots, dst []byte, i int) { binary.LittleEndian.PutUint32(dst, s.purses[i]) },
-		get:   func(s playerSlots, src []byte, i int) { s.purses[i] = binary.LittleEndian.Uint32(src) },
+		put:   func(s playerSlots, dst []byte, i int) { binary.LittleEndian.PutUint32(dst, PurseWord(s.purses[i])) },
+		get:   func(s playerSlots, src []byte, i int) { s.purses[i] = int64(int32(binary.LittleEndian.Uint32(src))) },
 		idle:  func(s playerSlots, i int) bool { return s.purses[i] == 0 },
 	},
 	vectorFormation: {

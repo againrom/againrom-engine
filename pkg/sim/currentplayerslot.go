@@ -109,10 +109,9 @@ func (w *World) RestoreCurrentPlayerSlots(rows []CurrentPlayerSlot, money map[ui
 		}
 	}
 	for slot, value := range money {
-		if slot >= w.players() {
+		if !next.SetPurse(slot, value) {
 			return fmt.Errorf("sim: current Player money exceeds native slots")
 		}
-		next.purses[slot] = value
 	}
 	next.setCurrentPlayers(current)
 	if err := savedGroupsFault(next.savedGroups, next.entities, next.originalDead); err != nil {

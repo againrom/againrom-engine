@@ -23,7 +23,7 @@ func TestReleaseShopBuyAndSellTotalsDrawBelowCaptions(t *testing.T) {
 	comparisons := 0
 	verify := func(name string, v ui.ShopScreenView, frame *image.RGBA) {
 		t.Helper()
-		values := [4]int32{v.Purse, v.Buy, v.Sell, v.Total}
+		values := [4]int64{v.Purse, v.Buy, v.Sell, v.Total}
 		for pressed := -1; pressed < 4; pressed++ {
 			var hover image.Point
 			if pressed >= 0 {
@@ -52,10 +52,10 @@ func TestReleaseShopBuyAndSellTotalsDrawBelowCaptions(t *testing.T) {
 					image.Rect(r.Min.X, r.Min.Y+2, r.Max.X, r.Min.Y+24).Add(oracle.label),
 					image.Rect(r.Min.X, r.Min.Y+23, r.Max.X, r.Max.Y-2).Add(oracle.value),
 				}
-				captions := []string{labels[i], groupedFigure(values[i])}
+				captions := []string{labels[i], groupedFigure(int32(values[i]))}
 				if i == 1 || i == 2 {
 					// SHOP-050: Buy and Sell draw caption and total as one line.
-					bands[0], captions = r, []string{labels[i] + " " + groupedFigure(values[i])}
+					bands[0], captions = r, []string{labels[i] + " " + groupedFigure(int32(values[i]))}
 				}
 				// Lit: a button that cannot act keeps the rest ink.
 				ink := oracle.rest

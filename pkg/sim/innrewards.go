@@ -33,7 +33,7 @@ var innRewards = []innReward{
 	{key: "treasureitem", show: InnRewardItem, entries: rewardPrizes, pay: payRewardPrize},
 	{key: "treasuremoney", show: InnRewardMoney, entries: rewardPayment,
 		pay: func(w *World, e Entity, q InnQuest, _ InnOption) bool {
-			return w.creditMoney(e.Owner, uint32(q.payment()))
+			return w.creditMoney(e.Owner, int64(q.payment()))
 		}},
 	{key: "treasurexp", show: InnRewardXP, entries: rewardPayment,
 		pay: func(w *World, e Entity, q InnQuest, _ InnOption) bool {
@@ -122,7 +122,7 @@ func payRewardPrize(w *World, e Entity, q InnQuest, o InnOption) bool {
 		count = uint32(q.PrizeCounts[o.prize])
 	}
 	before, _ := w.CarriedStacks(e.ID)
-	if !w.TradeCarried(e.ID, nil, []ItemStack{StackItem(q.Prizes[o.prize], count)}, w.Purse(e.Owner)) {
+	if !w.TradeCarried(e.ID, nil, []ItemStack{StackItem(q.Prizes[o.prize], count)}, w.Balance(e.Owner)) {
 		return false
 	}
 	after, _ := w.CarriedStacks(e.ID)

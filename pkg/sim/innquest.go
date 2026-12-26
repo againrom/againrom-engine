@@ -797,7 +797,7 @@ func (v BuildingVisit) ChooseInn(w *World, request uint32) ([]CreatedActor, bool
 			hero, ok := w.innHero(q.Owner)
 			code := uint16(q.Subject) | 0x0e00
 			item := w.innMap.ItemFromCode(code)
-			if !ok || !w.TradeCarried(hero.ID, nil, []ItemStack{StackItem(item, 1)}, w.Purse(q.Owner)) {
+			if !ok || !w.TradeCarried(hero.ID, nil, []ItemStack{StackItem(item, 1)}, w.Balance(q.Owner)) {
 				return nil, false
 			}
 		}

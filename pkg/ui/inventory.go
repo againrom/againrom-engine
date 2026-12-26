@@ -168,6 +168,7 @@ type InventorySubject struct {
 	// the one pack number the grouping routine formats (TOWN-469); item-stack
 	// counts stay ungrouped.
 	PackPurse []bool
+	Balance   int64
 	// PackHand marks the weapons and shields of the pack, parallel to Pack:
 	// no drag lifts one while the weapons are held (UNIT-346).
 	PackHand []bool
@@ -303,12 +304,15 @@ func drawInventoryCell(dst *image.RGBA, box image.Rectangle, pic *image.RGBA, bo
 
 // drawInventoryPackCount uses icon-left+3 and mapped-bottom-14.
 // It clips to the cell width and readout height.
-// The purse's count is its 32-bit word read signed, so a purse a script took
+// The purse keeps a signed balance, so a purse a script took
 // below zero draws with its minus, grouped (TOWN-615, R2-ENGINE-3574).
-func drawInventoryPackCount(dst *image.RGBA, box image.Rectangle, bottom int, count uint32, purse bool, f *text.Font) {
+func drawInventoryPackCount(dst *image.RGBA, box image.Rectangle, bottom int, count uint32, purse bool, balance int64, f *text.Font) {
 	n := int64(count)
 	if purse {
-		n = int64(int32(count))
+		n = balance
+		if n == 0 {
+			n = int64(int32(count))
+		}
 	}
 	if f == nil || n >= 0 && n < 2 {
 		return
@@ -458,7 +462,7 @@ func renderPackBarArt(s InventorySubject, scroll, cols int, bar image.Rectangle,
 		}
 		if pic != nil && idx >= 0 && idx < len(s.PackCount) {
 			layers.Quantity = func() {
-				drawInventoryPackCount(img, box, bar.Dy(), s.PackCount[idx], idx < len(s.PackPurse) && s.PackPurse[idx], f)
+				drawInventoryPackCount(img, box, bar.Dy(), s.PackCount[idx], idx < len(s.PackPurse) && s.PackPurse[idx], s.Balance, f)
 			}
 		}
 		if pic != nil && i < len(phases) && idx >= 0 && idx < len(s.PackStars) && s.PackStars[idx] {

@@ -8,8 +8,8 @@ import (
 )
 
 // Native slot zero and slots above the ordinary reader's 1..16 domain need
-// an explicit transport spelling. Money and all other Player values remain
-// ordinary fields; changing either slot field invalidates this narrow policy.
+// an explicit transport spelling. The slot mapping is independent of Money.
+// Changing either slot field invalidates this narrow policy.
 type currentPlayerSlot struct {
 	Object  uint16
 	Wire    uint32

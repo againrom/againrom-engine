@@ -159,9 +159,6 @@ func (f *FrontEnd) currentCityBase(s Snapshot) (sav.DocumentData, []int, error) 
 // cityBaseDocument is the city document skeleton of a snapshot's party: its
 // units, groups and application state, over the definition table.
 func cityBaseDocument(table *mapload.Table, s Snapshot) (sav.DocumentData, []int, error) {
-	if _, ok := purseWord(s.Gold); !ok {
-		return sav.DocumentData{}, nil, fmt.Errorf("city purse is outside 32 bits")
-	}
 	empty := func(objects []sav.CityObjectData, u *sav.CityUnitData, p mapload.PartyMember, t *mapload.Table, owner uint32, seq *int) ([]sav.CityObjectData, error) {
 		u.ContainerFlag, u.ContainerTails[0] = 1, p.PackAt().Field(sim.NewPackIndex)
 		u.Equipment = make([]uint16, 13)
@@ -284,7 +281,7 @@ func (f *FrontEnd) currentCityDocument(s Snapshot) (sav.DocumentData, error) {
 	b.doc.GlobalDWord = cityHireCost(s, f.Table)
 	for _, index := range b.doc.Players {
 		p := &b.doc.Objects[index-1]
-		mustSetValue(p, "Money", uint32(s.Gold))
+		mustSetValue(p, "Money", sim.PurseWord(int64(s.Gold)))
 		mustSetText(p, "Name", nativeCityHeroOf(s.Party).Name)
 	}
 	if err := projectCurrentCityParty(&b.doc, s.Party, actors, &a, f.Table); err != nil {

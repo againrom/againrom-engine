@@ -598,6 +598,7 @@ func (v *Viewer) previewSubject() InventorySubject {
 	if ok && v.gold.held != 0 {
 		s.PackCount = append([]uint32(nil), s.PackCount...)
 		s.PackCount[idx] = n - min(n, v.gold.held)
+		s.Balance -= min(s.Balance, int64(v.gold.held))
 	}
 	idx = v.dragCandIdx
 	if v.dragActive && v.dragCandKind == dragFromPack && !v.isPurseCell(idx) && idx >= 0 && idx < len(s.PackCount) {

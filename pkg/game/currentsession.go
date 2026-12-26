@@ -22,6 +22,7 @@ type currentSessionData struct {
 	Offered            int
 	Won                []int               `json:",omitempty"`
 	ConsumedHeroGrants []int               `json:",omitempty"`
+	WideGold           *int                `json:",omitempty"`
 	MissionGold        *int                `json:",omitempty"`
 	DocumentMission    *int                `json:",omitempty"`
 	View               *currentViewResidue `json:",omitempty"`
@@ -116,12 +117,14 @@ func projectCurrentSession(doc *sav.DocumentData, s Snapshot) error {
 	}
 	documentMission := s.DocumentMission
 	a.Session.DocumentMission = &documentMission
-	if s.Mission != 0 {
-		// The record keeps the purse word, so a negative balance stays in range.
+	word, fits := purseWord(s.Gold)
+	if !fits {
 		gold := s.Gold
-		if word, ok := purseWord(s.Gold); ok {
-			gold = int(word)
-		}
+		a.Session.WideGold = &gold
+	}
+	if s.Mission != 0 {
+		// MissionGold holds the entry purse, independent of live grants.
+		gold := int(word)
 		a.Session.MissionGold = &gold
 	}
 	if s.ApplicationState != nil && !s.ApplicationState.LocalOnly {
@@ -214,6 +217,11 @@ func validateCurrentSession(s *currentSessionData) error {
 				}
 				indices[r.Index] = true
 			}
+		}
+	}
+	if s.WideGold != nil {
+		if word, fits := purseWord(*s.WideGold); fits || s.MissionGold != nil && *s.MissionGold != int(word) {
+			return fmt.Errorf("invalid extended balance")
 		}
 	}
 	if len(s.Won) > 65536 || s.MissionGold != nil && (*s.MissionGold < 0 || uint64(*s.MissionGold) > math.MaxUint32) {

@@ -384,7 +384,7 @@ func (w *World) pickUpSack(taker EntityID, sack Sack, docs SackDocuments) (SackP
 	if w.visits {
 		docs.Holder, docs.Held = taker, true
 	}
-	taken := SackPickup{Taker: taker, Sack: sack, Purse: PurseCredit{Player: owner, Before: w.Purse(owner)}}
+	taken := SackPickup{Taker: taker, Sack: sack, Purse: PurseCredit{Player: owner, Before: w.Balance(owner)}}
 	holders := []EntityID{taker}
 	if docs.Held && docs.Holder != taker {
 		holders = append(holders, docs.Holder)
@@ -429,6 +429,6 @@ func (w *World) pickUpSack(taker EntityID, sack Sack, docs SackDocuments) (SackP
 	for k := range taken.Holders {
 		taken.Holders[k].After, _ = w.CarriedStacks(taken.Holders[k].Holder)
 	}
-	taken.Purse.After = w.Purse(owner)
+	taken.Purse.After = w.Balance(owner)
 	return taken, SackPickupTaken
 }

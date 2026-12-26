@@ -217,11 +217,12 @@ type ShopCell struct {
 	// Money marks the money element: the cell whose own +0x6 is 0xffff in the
 	// original, whose quantity is re-read from the campaign's gold, and which
 	// draws backinv.bmp with the coin sprite over it (SHOP-SCREEN-036 arm a,
-	// SHOP-MONEY-048). It carries no icon and no price; Count is the purse.
+	// SHOP-MONEY-048). Balance holds the full amount behind Count.
 	// It is read signed: MoneySigned draws a purse below zero with its minus
 	// (R2-ENGINE-3574), else that cell shows the coin alone (SHOP-250).
 	Money       bool
 	MoneySigned bool
+	Balance     int64
 
 	// Mine selects which of the two plaque families the price is drawn on:
 	// costm on the player's side, costs on the merchant's.
@@ -313,7 +314,7 @@ type ShopScreenView struct {
 
 	// Purse, Buy, Sell and Total are the four numbers printed in button order.
 	// Total is Purse + Sell - Buy, including a negative projected balance.
-	Purse, Buy, Sell, Total int32
+	Purse, Buy, Sell, Total int64
 
 	// Live is whether each button's command can run. A button that is not live
 	// is drawn unlit and its click moves nothing.
@@ -959,7 +960,10 @@ func drawShopCell(dst *image.RGBA, art *ShopScreenArt, font, priceFont *text.Fon
 			drawPicture(dst, art.Coin, r.Min, dst.Bounds(), pictureOver)
 		}
 		if priceFont != nil {
-			n := int64(int32(cell.Count))
+			n := cell.Balance
+			if n == 0 {
+				n = int64(int32(cell.Count))
+			}
 			if n > 1 || n < 0 && cell.MoneySigned {
 				drawShopQuantity(dst, priceFont, n, r)
 			}
@@ -1283,7 +1287,7 @@ func shopButtonPanel(v ShopScreenView, hover image.Point, hasHover bool) buttonP
 		}
 	}
 	labels := v.buttonLabels()
-	numbers := [4]int64{int64(v.Purse), int64(v.Buy), int64(v.Sell), int64(v.Total)}
+	numbers := [4]int64{v.Purse, v.Buy, v.Sell, v.Total}
 	if v.BuyDebit {
 		numbers[1] = -numbers[1]
 	}

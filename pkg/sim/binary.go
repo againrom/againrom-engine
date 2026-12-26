@@ -3845,8 +3845,8 @@ func decodeTreasure(data []byte, ents []Entity) (int, error) {
 // count of its own still has to be checked against what the buffer actually
 // holds, on the same ground every other section's upfront span check is made
 // from. A wider game's other slots stay zero until the wide Players form.
-func decodePurses(data []byte) ([scriptprofile.MaxPlayers]uint32, int, error) {
-	var purses [scriptprofile.MaxPlayers]uint32
+func decodePurses(data []byte) ([scriptprofile.MaxPlayers]int64, int, error) {
+	var purses [scriptprofile.MaxPlayers]int64
 	if len(data) < purseLen {
 		return purses, 0, fmt.Errorf("sim: byte form truncated: the purse section needs %d byte(s), %d left",
 			purseLen, len(data))

@@ -271,7 +271,7 @@ func (w *World) takeInnParcels(site InnSite, code uint16) uint32 {
 		stacks, _ := w.CarriedStacks(hero.ID)
 		i := slices.IndexFunc(stacks, func(s ItemStack) bool { return s.Code == code })
 		if i >= 0 {
-			w.TradeCarried(hero.ID, []int{i}, nil, w.Purse(owner))
+			w.TradeCarried(hero.ID, []int{i}, nil, w.Balance(owner))
 			last = owner
 		}
 	}

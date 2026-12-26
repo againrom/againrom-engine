@@ -22,6 +22,8 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [BASE] You can spend and carry more than 2,147,483,647 gold between town and missions. SAVX keeps the full balance when you save.
+- [BASE] If dropping gold would overflow a sack on the ground, the gold stays in your purse.
 - [BASE] If someone else takes a sack first, a hero reaching its empty spot can turn to attack a nearby enemy before trying to pick it up.
 - [ROM1] Light and Darkness now leave a character's scripted defence and armour absorption in place.
 - [ROM2] Dragging the pointer out of the inn's button panel cancels the press, even if you return before letting go.
