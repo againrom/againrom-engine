@@ -364,3 +364,18 @@ func TestAClassVoicedFightVoicesTheFallFromItsDrawnClass(t *testing.T) {
 		})
 	}
 }
+
+func TestVoiceBankKeepsOnlyLoadedSamples(t *testing.T) {
+	b := hurtVoiceBank()
+	const key = "mf_hero/easy.wav"
+	if sample, ok := b.VoiceSample(key); !ok || hurtVoiceSource(sample) != key {
+		t.Fatal("loaded voice was not reused")
+	}
+	delete(b.named, key)
+	if _, ok := b.VoiceSample(key); ok {
+		t.Fatal("missing voice played")
+	}
+	if _, found := b.named[key]; found {
+		t.Fatal("a missing voice must be looked up again")
+	}
+}

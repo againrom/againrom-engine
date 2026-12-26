@@ -96,6 +96,8 @@ func TestPreCreateHeldMoveLightsWithoutWriting(t *testing.T) {
 	setup := chargenNamedSetup()
 	setup.Name = "Unnamed"
 	art := &ChargenPresentation{Layout: testGenerator()}
+	setup.TipsOn = true
+	art.Levels[0][0] = image.NewRGBA(image.Rect(0, 0, 8, 8))
 	for choice := range art.Choices {
 		for state := range art.Choices[choice] {
 			art.Choices[choice][state] = image.NewRGBA(image.Rect(0, 0, 16, 24))
@@ -115,7 +117,7 @@ func TestPreCreateHeldMoveLightsWithoutWriting(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	step := func(id chargenControl, down, pressed, released bool, when time.Time) {
 		t.Helper()
-		p := preControlRect(c, id).Min
+		p := preControlRect(c, id).Min.Add(image.Pt(2, 2))
 		a.step(appInput{
 			CursorX: p.X, CursorY: p.Y, PrimaryPressed: pressed, PrimaryReleased: released,
 			Viewer: Input{CursorX: p.X, CursorY: p.Y, PrimaryDown: down},
@@ -125,6 +127,10 @@ func TestPreCreateHeldMoveLightsWithoutWriting(t *testing.T) {
 	step(chargenChoice1, true, true, false, now)
 	if c.PreChoice() != 1 || c.NameText() != "Fergard" {
 		t.Fatalf("press on picture A = %q, picture %d; want Fergard, 1", c.NameText(), c.PreChoice())
+	}
+	step(chargenLevel0, true, false, false, now.Add(time.Microsecond))
+	if c.Difficulty() != 1 || c.PreChoice() != 1 || c.NameText() != "Fergard" || c.TipStep() != 1 {
+		t.Fatalf("held move onto Easy = level %d, hero %d, name %q, tip %d", c.Difficulty(), c.PreChoice(), c.NameText(), c.TipStep())
 	}
 	// A held-button tick over picture B (2) lights B and nothing else.
 	step(chargenChoice2, true, false, false, now.Add(time.Millisecond))

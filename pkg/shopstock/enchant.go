@@ -212,11 +212,20 @@ func (e Enchant) pick(fighter bool, slot int, src Source) (uint8, bool) {
 			final = p[4+column]
 		}
 	}
-	if final <= 0 {
+	if final < 0 {
 		return 0, false
 	}
-	for attempt := 1; attempt < tries; attempt++ {
+	names, _ := e.Effects.(interface{ EntryName(int) string })
+	for attempt := 1; attempt <= tries; attempt++ {
+		if final == 0 {
+			const rawDrawRange = 1 << 15
+			src.Intn(rawDrawRange)
+			continue
+		}
 		draw, _ := Inclusive(src, 1, int(final))
+		if attempt == tries {
+			return 0, false
+		}
 		previous := int32(0)
 		for kind := 1; kind < e.Effects.Len(); kind++ {
 			endpoint := previous
@@ -224,6 +233,9 @@ func (e Enchant) pick(fighter bool, slot int, src Source) (uint8, bool) {
 				endpoint = p[4+column]
 			}
 			if int32(draw) > previous && int32(draw) <= endpoint {
+				if names != nil && names.EntryName(kind) == "" {
+					break
+				}
 				return uint8(kind), true
 			}
 			previous = endpoint

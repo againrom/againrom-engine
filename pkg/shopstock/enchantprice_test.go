@@ -71,3 +71,30 @@ func TestEnchantedItemsPriceThroughEffectsPrice(t *testing.T) {
 		}
 	}
 }
+
+type namedEffectRows struct{ castPriceRows }
+
+func (namedEffectRows) EntryName(i int) string {
+	if i == 2 {
+		return "effect"
+	}
+	return ""
+}
+
+func TestEnchantRetriesUnnamedRowsAndSpendsTheLastDraw(t *testing.T) {
+	rows := namedEffectRows{castPriceRows{nil, {1, 1, 1, 3, 1}, {1, 1, 1, 3, 2}}}
+	e := Enchant{Effects: rows}
+	for _, hit := range []int{2, 99, 100} {
+		src := &seq{values: make([]int, hit)}
+		src.values[hit-1] = 1
+		kind, ok := e.pick(true, 1, src)
+		if ok != (hit < 100) || ok && kind != 2 || src.at != hit {
+			t.Fatalf("named row on draw %d: kind %d, ok %v after %d draws", hit, kind, ok, src.at)
+		}
+	}
+	rows.castPriceRows[1][4], rows.castPriceRows[2][4] = 0, 0
+	src := &seq{values: []int{0}}
+	if _, ok := e.pick(true, 1, src); ok || src.at != 100 {
+		t.Fatalf("zero weights: ok %v after %d draws", ok, src.at)
+	}
+}

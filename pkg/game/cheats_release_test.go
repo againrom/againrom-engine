@@ -183,7 +183,7 @@ func TestReleaseCheatCreateUsesAppAndOrdinarySAV(t *testing.T) {
 						t.Fatal("a refused create stated the gold line")
 					}
 				}
-				cheatChat(t, a, "#create 37 Gold")
+				cheatChat(t, a, "#create 37 gOLD")
 				cheatNoticeWant(t, f, 7)
 				// The credit states the received gold line, naming nobody, ahead
 				// of the success notice (MENU-104, DIV-3767).

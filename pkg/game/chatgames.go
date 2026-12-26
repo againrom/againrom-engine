@@ -70,7 +70,7 @@ func (mw *mapWorld) chatGame() *chatAdapter {
 // letters.
 var firstChat = chatAdapter{
 	commands: []chatCommandRow{
-		{text: "#create ", effect: chatCreate, gate: chatUnlocked, refuse: 6, reply: 7},
+		{text: "#create ", effect: chatCreate, gate: chatUnlocked, refuse: 6, reply: 7, foldGold: true},
 		{text: "#modify ", effect: chatModify, modifiers: []chatModifierRow{
 			{text: "+god", op: chatModifyGod, reply: 7},
 			{text: "+spell ", op: chatModifySpell, reply: 7, book: true},

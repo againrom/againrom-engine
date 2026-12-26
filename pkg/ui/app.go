@@ -3916,10 +3916,15 @@ func (a *App) stepPreCreate(c *Chargen, in appInput, hit chargenControl, _, _ bo
 	}
 	// A held-button move lights the picture under the pointer and writes
 	// nothing: neither the press tick nor the release tick, only a tick in
-	// between with the left button still down over a hero picture
+	// between with the left button still down over either picture
 	// (TEXT-074).
-	if in.Viewer.PrimaryDown && !in.PrimaryPressed && !in.PrimaryReleased && hit >= chargenChoice0 && hit <= chargenChoice3 {
-		c.LightPreChoice(int(hit - chargenChoice0))
+	if in.Viewer.PrimaryDown && !in.PrimaryPressed && !in.PrimaryReleased {
+		switch {
+		case hit >= chargenChoice0 && hit <= chargenChoice3:
+			c.LightPreChoice(int(hit - chargenChoice0))
+		case hit >= chargenLevel0 && hit <= chargenLevel2:
+			c.SelectDifficulty(int(hit - chargenLevel0))
+		}
 	}
 	if in.PrimaryReleased {
 		_, released := a.chargenPress.Release(int(hit), hit != chargenNone)

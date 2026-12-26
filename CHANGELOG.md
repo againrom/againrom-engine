@@ -285,6 +285,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] After loading a save from the original game, a unit can resume its retreat immediately, even before its group chooses where to run next.
 - [BASE] After loading a game just before a Fire Ball blackens the map corner, the scorch marks also reach the last tile of the top row.
 - [BASE] Fog edges on slopes now match the original shading more closely.
+- [BASE] Before creating a hero, you can hold the left mouse button and drag across the difficulty pictures to change the selection.
+- [ROM1] The `#create` command now accepts the word `Gold` in any letter case.
 
 ### For map makers and modders
 
@@ -404,6 +406,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Spell effects now read counts such as duration=20s the same way item effects do.
 - [ROM1] A dialogue page can now select a music track with tune= and keep it playing.
 - [BASE] Dialogue pages read up to five characters after tune= when choosing a track.
+- [BASE] Shops roll again when an enchantment has no name. If all weights are zero, the shop spends all 100 attempts before skipping the item.
 
 ## 0.180.0
 
