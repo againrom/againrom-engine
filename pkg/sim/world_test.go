@@ -116,8 +116,8 @@ func init() {
 	worldMethods = append(worldMethods, "HasFlightInputs", "SetFlightInputs")
 	worldWriters = append(worldWriters, "SetFlightInputs")
 	// The driver binds the equipment class rule around each step it runs.
-	worldMethods = append(worldMethods, "SetEquipmentClassRule")
-	worldWriters = append(worldWriters, "SetEquipmentClassRule")
+	worldMethods = append(worldMethods, "SetEquipmentClassRule", "SetEquipmentDisplacementRule")
+	worldWriters = append(worldWriters, "SetEquipmentClassRule", "SetEquipmentDisplacementRule")
 	worldMethods = append(worldMethods, "ImportOriginalDyingActors")
 	worldWriters = append(worldWriters, "ImportOriginalDyingActors")
 	worldMethods = append(worldMethods, "CellFootprints", "ConstructSavedCellPlanes", "ConstructSavedStructures", "ImportOriginalActorActions")

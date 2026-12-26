@@ -43,6 +43,17 @@ func looseItemMark(item ItemInstance) uint32 {
 
 type packPlaces map[uint32][]int
 
+func (c Command) matchesWorn(worn [EquipSlots]ItemInstance, slot int) bool {
+	if c.Item == 0 {
+		return true
+	}
+	if slot < 1 || slot > len(worn) {
+		return false
+	}
+	item := worn[slot-1]
+	return itemMark(item) == c.Item || looseItemMark(item) == c.Item
+}
+
 func (c Command) unboundPlaces(pack []ItemStack) []int {
 	var places []int
 	for k, s := range pack {
@@ -141,7 +152,7 @@ func (c *Command) findItemIn(pack []ItemStack, places packPlaces) bool {
 			}
 		}
 	}
-	if found < 0 {
+	if found < 0 || slot == CommandItemSpell && found > 0xffff {
 		return false
 	}
 	if slot == CommandItemSpell {

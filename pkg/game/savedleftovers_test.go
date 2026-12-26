@@ -154,6 +154,12 @@ func TestSaveKeepsWhatPlayLeft(t *testing.T) {
 			if a := screen.shopEquipFromPack(screen.packCell(0)); a.Msg != "worn" {
 				t.Fatalf("after a LOAD: %q", a.Msg)
 			}
+			f.Carried[i].Kept = &mapload.KeptActor{Striking: true}
+			screen.shopUnequipDoll(1)
+			screen.shopUnequipToTable(1)
+			if !screen.shopWears(1) {
+				t.Fatal("a weapon left a striking hand")
+			}
 		}},
 	} {
 		t.Run(row.name, row.check)

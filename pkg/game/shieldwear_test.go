@@ -102,6 +102,52 @@ func shieldWearWeaponData(t *testing.T, table *mapload.Table, code uint16) *data
 	return &w
 }
 
+func TestQueuedEquipmentUsesTheCurrentHandsAndTheChosenItem(t *testing.T) {
+	table := shieldWearTable(t)
+	bow, sword, shield := shieldWearWeapon(swLongbowCode), shieldWearWeapon(eqSwordCode), shieldWearShield()
+	for _, tc := range []struct {
+		name                  string
+		start, first, second  sim.ItemInstance
+		weapon, guard, packed sim.ItemInstance
+	}{
+		{"bow then shield", sim.ItemInstance{}, bow, shield, sim.ItemInstance{}, shield, bow},
+		{"shield then bow", sim.ItemInstance{}, shield, bow, bow, sim.ItemInstance{}, shield},
+		{"replace bow before shield", bow, sword, shield, sword, shield, bow},
+		{"take off replaced bow", bow, sword, sim.ItemInstance{}, sword, sim.ItemInstance{}, bow},
+		{"drop replaced bow", bow, sword, sim.ItemInstance{}, sword, sim.ItemInstance{}, bow},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pack := []sim.ItemInstance{tc.first}
+			if !tc.second.Empty() {
+				pack = append(pack, tc.second)
+			}
+			w := shieldWearWorld(t, [sim.EquipSlots]sim.ItemInstance{tc.start}, pack...)
+			mw := equipMission(t, w, 7, eqHero(), nil, table)
+			mw.enqueueEquip(0)
+			switch tc.name {
+			case "take off replaced bow":
+				mw.enqueueUnequip(0)
+			case "drop replaced bow":
+				mw.enqueueDrop(true, 0, 3, 3)
+			default:
+				mw.enqueueEquip(1)
+			}
+			if len(mw.pending) != 2 {
+				t.Fatalf("want two queued orders, got %v", mw.pending)
+			}
+			mw.tick()
+			got, _ := w.EquippedItems(7)
+			requireShieldWearInstance(t, "weapon", got[0], tc.weapon)
+			requireShieldWearInstance(t, "shield", got[1], tc.guard)
+			left, _ := w.CarriedItems(7)
+			if len(left) != 1 || len(w.Sacks()) != 0 {
+				t.Fatalf("pack %v, sacks %v", left, w.Sacks())
+			}
+			requireShieldWearInstance(t, "pack", left[0], tc.packed)
+		})
+	}
+}
+
 // A shield is worn on its own. One put on beside a weapon that fills both hands
 // takes that weapon off into the pack in the same command; a one-handed weapon
 // stays worn.
@@ -344,6 +390,13 @@ func TestShopShieldNeedsAPackOnlyToTakeAWeaponOff(t *testing.T) {
 			}
 			if !ok && act.Msg != "" {
 				t.Fatalf("shopWear refusal posted %q, want no line", act.Msg)
+			}
+			if tc.code != 0 {
+				worn := s.shopWornItemSlots(0)
+				worn[0], worn[1] = sim.ItemInstance{}, shieldWearShield()
+				if _, ok, _ := s.shopWear(data.ItemCode(tc.code)); ok != (tc.moved == 0) {
+					t.Fatalf("weapon over shield without a pack accepted = %v", ok)
+				}
 			}
 		})
 	}

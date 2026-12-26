@@ -1985,9 +1985,10 @@ type World struct {
 	castObservation *castObs
 	// equipmentClass answers a hero's class after an equipment command in a
 	// step, bound by the driver that steps the World; it is not state.
-	equipmentClass EquipmentClassRule
-	turnSteps      map[EntityID]struct{}
-	turnStepScope  bool
+	equipmentClass        EquipmentClassRule
+	equipmentDisplacement EquipmentDisplacementRule
+	turnSteps             map[EntityID]struct{}
+	turnStepScope         bool
 	// blowMarksRead holds the attackers whose blow has asked for its Bless and
 	// Curse; a SAV loses their marks without an effect. It is not state.
 	blowMarksRead map[EntityID]struct{}

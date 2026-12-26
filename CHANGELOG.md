@@ -246,6 +246,12 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] When you change the game program, the starter stops showing the previous copy's version.
 - [BASE] On Windows, switching back to a window uses the current monitor's scale and taskbar position.
 - [BASE] The starter opens inside the Windows work area even with the taskbar on the side.
+- [BASE] If you put on a weapon and a shield during one pause, the last choice wins when the weapon needs both hands.
+- [BASE] An order to take off or drop a worn item leaves its replacement alone.
+- [BASE] In network games, swapping weapons waits for earlier pack moves and brings back the matching shield even when orders take several turns to arrive.
+- [BASE] If a hero reaches town still striking, the shop keeps the weapon and shield in hand until the next mission or a reload.
+- [BASE] A hero without a pack can put on a one-handed weapon beside a shield in the shop.
+- [BASE] In very large packs, dropping an item or reading a scroll no longer takes another item from the start of the pack. These actions still need the item in the first 65,536 slots.
 
 ### For map makers and modders
 

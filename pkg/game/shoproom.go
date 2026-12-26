@@ -224,7 +224,9 @@ func (t *shopController) shopWear(code data.ItemCode) (slot int, ok bool, action
 	}
 	if !t.shopHasActorContainer() {
 		worn := t.shopWornItemSlots(t.shopMemberIndex())
-		if worn != nil && (!worn[slot-1].Empty() || slot == 1 && !worn[1].Empty() || slot == 2 && t.shopShieldDisplacesWeapon()) {
+		if worn != nil && (!worn[slot-1].Empty() ||
+			slot == 1 && !worn[1].Empty() && mapload.WeaponBlocksShield(code, t.in.Table) ||
+			slot == 2 && t.shopShieldDisplacesWeapon()) {
 			return 0, false, ui.TownAction{}
 		}
 	}

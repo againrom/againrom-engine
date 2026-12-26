@@ -385,3 +385,40 @@ func TestWeaponSwapMemoryIsNotCarriedIntoANewMission(t *testing.T) {
 		t.Errorf("a reopened mission queued %+v", again.pending)
 	}
 }
+
+func TestWeaponSwapWaitsForBothNetworkTurns(t *testing.T) {
+	var worn [2][sim.EquipSlots]sim.ItemInstance
+	worn[0][0], worn[0][1] = shieldWearWeapon(eqSwordCode), shieldWearShield()
+	w := swapWorld(t, worn, [2][]sim.ItemInstance{{shieldWearWeapon(swLongbowCode)}, nil})
+	mw := swapMission(t, w, shieldWearTable(t))
+	swapFrames(mw, 1)
+	swapEquip(t, mw, 0)
+	mw.lockstep = &turnSchedule{localSlot: 1, nextTurn: 3}
+	mw.lockstep.unsent.Commands = []sim.Command{sim.RearrangeCarried(7, 0, 1, true)}
+	mw.swapWeapons([]uint32{7})
+	if len(mw.pending) != 0 {
+		t.Fatal("swap passed an unsent pack order")
+	}
+	mw.lockstep.unsent.Commands = nil
+	mw.advanceWeaponSwaps()
+	if len(mw.pending) != 1 || mw.pending[0].Item == 0 {
+		t.Fatalf("expected a marked sword order, got %v", mw.pending)
+	}
+	mw.lockstep.packets = map[uint64]map[uint32]TurnPacket{4: {1: {Commands: mw.pending}}}
+	mw.pending = nil
+	sim.Step(w, nil)
+	mw.advanceWeaponSwaps()
+	if len(mw.pending) != 0 || len(mw.weaponSwap.plans) != 1 {
+		t.Fatal("swap ended before its sword order arrived")
+	}
+	sim.Step(w, mw.lockstep.packets[4][1].Commands)
+	mw.lockstep.nextTurn = 5
+	mw.advanceWeaponSwaps()
+	if len(mw.pending) != 1 || mw.pending[0].Item == 0 {
+		t.Fatalf("expected a marked shield order, got %v", mw.pending)
+	}
+	sim.Step(w, mw.pending)
+	if weapon, shield := swapHeld(t, w, 7); weapon != eqSwordCode || shield != eqShieldCode {
+		t.Fatalf("got %#x and %#x, want sword and shield", weapon, shield)
+	}
+}

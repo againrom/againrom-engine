@@ -2806,6 +2806,9 @@ func (mw *mapWorld) ordersNotCarried() []sim.Command {
 // order on a stack whose shown units the orders not carried out leave nothing
 // of: one whole drop, or single drops as many as the stack holds.
 func (mw *mapWorld) queuePackOrder(idx int, c sim.Command) {
+	if c.Kind == sim.KindDropCarried && idx != int(c.Spell) {
+		return
+	}
 	stacks, _ := mw.world.CarriedStacks(c.Entity)
 	if !mw.packOrderAvailable(c.Entity, idx, stacks) {
 		return
@@ -3013,7 +3016,14 @@ func (mw *mapWorld) enqueueUnequipAt(idx, place int) {
 		}
 	}
 	mw.invDollGesture = true
-	mw.pending = append(mw.pending, sim.UnequipAt(id, sim.EquipSlot(idx+1), base))
+	mw.queueWornOrder(idx, sim.UnequipAt(id, sim.EquipSlot(idx+1), base))
+}
+
+func (mw *mapWorld) queueWornOrder(idx int, c sim.Command) {
+	worn, ok := mw.world.EquippedItems(c.Entity)
+	if ok && !worn[idx].Empty() {
+		mw.pending = append(mw.pending, c.ForItem(worn[idx]))
+	}
 }
 
 // materializeFallbackWeapon turns the subject's DRAWN starting weapon into a
@@ -3130,7 +3140,7 @@ func (mw *mapWorld) enqueueDrop(worn bool, idx int, x, y int32, whole ...bool) {
 			}
 		}
 		mw.invDollGesture = true
-		mw.pending = append(mw.pending, sim.DropWorn(id, sim.EquipSlot(idx+1), mw.dropAim(id, x, y)))
+		mw.queueWornOrder(idx, sim.DropWorn(id, sim.EquipSlot(idx+1), mw.dropAim(id, x, y)))
 		return
 	}
 	if idx < 0 {
@@ -4628,11 +4638,18 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	// — the same code path with a sink handed down — and what comes back is
 	// a value this tier keeps, never state on the world.
 	mw.world.SetEquipmentClassRule(mw.equipmentClassRule(equipped))
+	if mw.mission != nil && mw.mission.table != nil {
+		table := mw.mission.table
+		mw.world.SetEquipmentDisplacementRule(func(slot int, item sim.ItemInstance, worn [sim.EquipSlots]sim.ItemInstance) int {
+			return mapload.EquipmentDisplacement(slot, mapload.CodeOf(item), worn, table)
+		})
+	}
 	stepped := time.Now()
 	part, endParts := mw.cheats.statistics.partClock()
 	report := sim.StepTimed(mw.world, cmds, &mw.deals, part)
 	endParts()
 	mw.world.SetEquipmentClassRule(nil)
+	mw.world.SetEquipmentDisplacementRule(nil)
 	mw.applyLayerOrders(cmds)
 	mw.observeTurnTime(time.Since(stepped))
 	if mw.world.PlayerLeft(mw.localSlot) {

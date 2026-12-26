@@ -1295,7 +1295,7 @@ func TestEnqueueUnequipAppendsACommandForTheNamedSlot(t *testing.T) {
 	if len(mw.pending) != 1 {
 		t.Fatalf("pending = %v, want exactly one command", mw.pending)
 	}
-	want := sim.UnequipAt(7, 1, 0)
+	want := sim.UnequipAt(7, 1, 0).ForItem(sim.PlainItem(eqSwordCode))
 	if got := mw.pending[0]; got != want {
 		t.Errorf("pending[0] = %+v, want %+v", got, want)
 	}

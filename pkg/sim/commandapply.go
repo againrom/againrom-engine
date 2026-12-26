@@ -285,9 +285,16 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 				claim(e.ID)
 			}
 		case KindEquip:
-			w.equip(i, int(c.X), int(c.Y), int(c.Spell))
+			slot, displace := int(c.Y), int(c.Spell)
+			if rule := w.equipmentDisplacement; rule != nil && c.Item != 0 && (slot == 2 || slot == 1 && displace == 0) {
+				displace = rule(slot, w.carried[i][c.X].ItemInstance, w.equipment[i])
+			}
+			w.equip(i, int(c.X), slot, displace)
 			w.reclassAfterEquipment(i, false)
 		case KindUnequip:
+			if !c.matchesWorn(w.equipment[i], int(c.X)) {
+				continue
+			}
 			// The move itself is equip.go's own unequip, on equip's own
 			// precedent (D-3): the refusal of an out-of-range or
 			// already-empty slot is that function's, not a guard written
@@ -322,6 +329,9 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 		case KindRearrangeCarried:
 			w.rearrangeCarried(i, int(c.X), int(c.Y), c.Group != 0)
 		case KindDropWorn:
+			if !c.matchesWorn(w.equipment[i], int(c.Spell)) {
+				continue
+			}
 			// drop.go's own function again, restated over an equipment
 			// slot instead of a container element.
 			w.dropFromEquipment(i, int(c.Spell), c.X, c.Y)

@@ -4,6 +4,12 @@ import "againrom/pkg/intmath"
 
 const EquipSlots = 12
 
+type EquipmentDisplacementRule func(slot int, item ItemInstance, worn [EquipSlots]ItemInstance) int
+
+func (w *World) SetEquipmentDisplacementRule(rule EquipmentDisplacementRule) {
+	w.equipmentDisplacement = rule
+}
+
 func (w *World) ReceiveStockItem(id EntityID, item ItemInstance, slot, displace int, use bool, retained ...ItemInstance) bool {
 	i := indexOfEntity(w.entities, id)
 	if i < 0 || item.Empty() || w.savedObjects != nil || w.entities[i].ActorLoad.Present {

@@ -55,6 +55,7 @@ func TestEnqueueDropWornAppendsACommandForTheNamedSlot(t *testing.T) {
 		t.Fatalf("pending = %v, want exactly one command", mw.pending)
 	}
 	want := sim.Command{Kind: sim.KindDropWorn, Entity: 7, X: 5, Y: 5, Spell: 1}
+	want = want.ForItem(sim.PlainItem(eqSwordCode))
 	if got := mw.pending[0]; got != want {
 		t.Errorf("pending[0] = %+v, want %+v", got, want)
 	}

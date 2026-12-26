@@ -304,7 +304,11 @@ func (mw *mapWorld) advanceWeaponSwaps() {
 		if !ok {
 			continue
 		}
-		mw.pending = append(mw.pending, cmd)
+		if cmd.Kind == sim.KindEquip {
+			mw.queuePackOrder(int(cmd.X), cmd)
+		} else {
+			mw.queueWornOrder(int(cmd.X)-1, cmd)
+		}
 		p.issued = tick
 		kept = append(kept, p)
 	}
@@ -371,11 +375,7 @@ func (mw *mapWorld) swapWears(member mapload.PartyMember, item sim.ItemInstance,
 	if got, ok := EquipTarget(code, t); !ok || got != slot {
 		return false
 	}
-	if t == nil {
-		return true
-	}
-	allowed, _ := data.AllowsItem(code, member.Mage, t.Weapons, t.Shields, t.Armors)
-	return allowed
+	return wearAdmits(t, member.Mage, code)
 }
 
 // packIndex is the first element of id's pack holding item, or -1.
@@ -395,7 +395,7 @@ func (mw *mapWorld) packIndex(id sim.EntityID, item sim.ItemInstance) int {
 // inventoryOrderPending reports whether a pending order of id's can change
 // its pack or its worn items.
 func (mw *mapWorld) inventoryOrderPending(id sim.EntityID) bool {
-	return slices.ContainsFunc(mw.pending, func(c sim.Command) bool {
+	return slices.ContainsFunc(mw.ordersNotCarried(), func(c sim.Command) bool {
 		return c.Entity == id && sim.CommandClassOf(c.Kind).ChangesInventory
 	})
 }

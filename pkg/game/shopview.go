@@ -178,6 +178,7 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 		}
 		for n := 0; n < len(v.SlotInfo); n++ {
 			if item, ok := t.shopEquippedItem(i, n+1); ok && !item.Empty() {
+				v.SlotHeld[n] = t.shopSlotHeld(n + 1)
 				v.SlotInfo[n] = itemInstanceInfoLines(item, t.in.Table, t.in.Words)
 				v.SlotIcon[n] = t.shopItemIcon(item)
 			}
@@ -677,9 +678,7 @@ func (t *shopController) shopUsable(code data.ItemCode) bool {
 	if len(party) == 0 {
 		return true
 	}
-	allowed, _ := data.AllowsItem(code, party[t.shopMemberIndex()].Mage,
-		table.Weapons, table.Shields, table.Armors)
-	return allowed
+	return wearAdmits(table, party[t.shopMemberIndex()].Mage, code)
 }
 
 // shopCellBack is the background arm one occupied cell takes, given whether the

@@ -489,16 +489,24 @@ func (t *shopController) shopUse(item sim.ItemInstance, stack int, take func() (
 	if !ok {
 		return "", shopRefusal("he cannot wear that")
 	}
-	if m := t.shopPartyMember(t.shopMemberIndex()); slot <= 2 && m != nil && m.Kept != nil && m.Kept.Striking {
+	if t.shopSlotHeld(slot) {
 		return "", shopRefusal("he cannot take a weapon or a shield now") // SHOP-101
 	}
 	return "worn", t.wearOver(t.goods(), slot, stack, take)
 }
 
+func (t *shopController) shopSlotHeld(slot int) bool {
+	if slot != 1 && slot != 2 {
+		return false
+	}
+	m := t.shopPartyMember(t.shopMemberIndex())
+	return m != nil && m.Kept != nil && m.Kept.Striking
+}
+
 // shopUnequipDoll moves the item worn in the one-based slot into the pack,
 // before the stack at names, else at the strip's first shown place.
 func (t *shopController) shopUnequipDoll(slot int, at ...int) ui.TownAction {
-	if !t.shopWears(slot) {
+	if t.shopSlotHeld(slot) || !t.shopWears(slot) {
 		return ui.TownAction{}
 	}
 	return t.goods().act(func(n *shopController) (ui.TownAction, error) {
@@ -510,7 +518,7 @@ func (t *shopController) shopUnequipDoll(slot int, at ...int) ui.TownAction {
 // shopUnequipToTable moves the item worn in slot to a table place (DIV-089).
 // A full table leaves the equipment unchanged.
 func (t *shopController) shopUnequipToTable(slot int, at ...int) ui.TownAction {
-	if !t.shopWears(slot) {
+	if t.shopSlotHeld(slot) || !t.shopWears(slot) {
 		return ui.TownAction{}
 	}
 	t.shopRevealTradeTable()

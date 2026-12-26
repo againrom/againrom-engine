@@ -71,6 +71,7 @@ var nstPinned = []struct {
 		// A step-scoped rule the driver binds, like castObservation; no byte
 		// form or digest carries it.
 		{"equipmentClass", "sim.EquipmentClassRule"},
+		{"equipmentDisplacement", "sim.EquipmentDisplacementRule"},
 		{"turnSteps", "map[sim.EntityID]struct {}"},
 		{"turnStepScope", "bool"},
 		{"blowMarksRead", "map[sim.EntityID]struct {}"},
