@@ -5,6 +5,40 @@ import (
 	"testing"
 )
 
+func TestRedrawnOrderKeepsPaidSprayThroughLoad(t *testing.T) {
+	runBothSpellGames(t, func(t *testing.T, second bool) {
+		id := uint16(14)
+		if second {
+			id = 11
+		}
+		spray := SpellRule{ID: id, School: 3, ManaCost: 10, MaxRange: 8, DamageMin: 5, DamageMax: 5, TargetsUnit: true, Damaging: true, Delivery: 2, EffectSpeed: 200}
+		mage := spMage(1, 4, 4, 30, 50, 50, 1<<id|1<<1)
+		mage.Owner, mage.Facing, mage.DesiredFacing = 2, 64, 64
+		mage.GainsXP, mage.TypeID = true, HumanTypeID
+		foe := spEnt(2, 6, 4)
+		foe.Owner = 3
+		w := spellPowerGameWorld(t, second, 23, []SpellRule{hlArrow(), spray}, engRel(t, [3]uint32{2, 3, relationHostile}), nil, mage, foe)
+		r := castRequest{issuer: castEngage, caster: 0, spell: uint32(id), aim: castAim{target: 2, victim: 2}}
+		if !w.startEngageCast(r) || w.entities[0].Mana != 40 || w.entities[0].SkillXP[3] == 0 || len(w.deliveries) != 1 {
+			t.Fatal("expected one paid ray at admission")
+		}
+		r.spell = 1
+		if !w.castOwned(r) || w.bookCasts[0].Spell != 1 || w.bookCasts[0].flight().Spell != id {
+			t.Fatal("the next order did not change under the spray")
+		}
+		for _, world := range []*World{w, cloneWorld(t, w)} {
+			xp := world.entities[0].SkillXP
+			released := false
+			for range castPeriod {
+				released = world.stepBookCast(1, nil)
+			}
+			if e := world.entities[0]; !released || e.Mana != 40 || e.SkillXP != xp || len(world.deliveries) != 1 {
+				t.Fatalf("release %v, mana %d, experience %v, rays %d", released, e.Mana, e.SkillXP, len(world.deliveries))
+			}
+		}
+	})
+}
+
 // castOf is the first cast event of caster id in one observed tick.
 func castOf(events []CastEvent, id EntityID) (CastEvent, bool) {
 	for _, e := range events {

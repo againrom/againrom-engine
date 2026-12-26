@@ -1060,26 +1060,26 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 	aimX, aimY := w.unitAimCell(target)
 	healthBefore := target.HP
 	arm := spellArmOf(rule.arm())
-	if !w.payBookCast(ci, rule, spellID) {
+	if !w.payBookCast(ci, rule, castAim{target: victim}) {
 		return false
 	}
-	if !arm.prismatic {
+	if rule.Area || !arm.prismatic {
 		w.awardBookCast(ci, rule.ID)
 	}
 	if castUnitHealRefusal(*target, rule) != "" || w.castUnitApplyRefusal(ci, vi, rule, power, aimX, aimY) != "" {
 		return false
 	}
 	w.refreshAppliedBook(ci, spellID)
-	w.castStartHiding(caster.ID, victim, false)
 
-	w.burst.raised = 0
+	w.burst.raised = nil
 	summoned := w.summonIDs(rule, ci, vi)
 	// An area landing's refusal was answered before the cost; its result is
 	// not read here.
+	fanPrepared := laidAtInstall(rule) && w.bookAlreadyPaid(casterID, rule.ID)
 	victims, landed := w.landCast(castSource{ci: ci, caster: caster.ID, hasCaster: true,
 		fromX: caster.X, fromY: caster.Y,
 		aim:         areaAim{Target: victim, Has: true},
-		fanPrepared: arm.prismatic && rule.Delivery == 2 && w.bookAlreadyPaid(caster.ID, spellID)},
+		fanPrepared: fanPrepared},
 		rule, power, vi, aimX, aimY, obs)
 	if !landed && !rule.Area {
 		return false
@@ -1104,7 +1104,7 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 	if rule.Restorative && w.entities[vi].HP > healthBefore {
 		restored = w.entities[vi].HP - healthBefore
 	}
-	if !(arm.prismatic && rule.Delivery == 2 && w.bookAlreadyPaid(casterID, spellID)) && !w.presentedAtAdmission(rule) {
+	if !fanPrepared && !w.presentedAtAdmission(rule) {
 		obs.recordFromResult(w, ci, vi, rule, false, castFromX, castFromY, restored)
 		obs.recordVictims(victims)
 	}
@@ -1113,13 +1113,20 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 
 func (w *World) finishControlSpiritCast(casterID EntityID, rule SpellRule, castFromX, castFromY int32, obs *castObs) {
 	ci := indexOfEntity(w.entities, casterID)
-	vi := indexOfEntity(w.entities, w.burst.raised)
-	w.burst.raised = 0
+	raised := w.burst.raised
+	w.burst.raised = nil
 	if ci < 0 {
 		return
 	}
-	w.markBookCaster(ci, rule)
-	if vi >= 0 {
+	if rule.itemCast {
+		w.markSpellEffect(ci, rule.ID)
+	} else {
+		w.markBookCaster(ci, rule)
+	}
+	if raised == nil {
+		return
+	}
+	if vi := indexOfEntity(w.entities, *raised); vi >= 0 {
 		w.markSpellEffect(vi, rule.ID)
 		obs.recordFrom(w, ci, vi, rule, false, castFromX, castFromY)
 	}
@@ -1149,7 +1156,7 @@ func (w *World) castBookAt(ci int, x, y int32, spellID uint32, obs *castObs) boo
 	if _, inside := cellIndexIn(w.bounds, x, y); !inside {
 		return false
 	}
-	if !w.payBookCast(ci, rule, spellID) {
+	if !w.payBookCast(ci, rule, castAim{atCell: true}) {
 		return false
 	}
 	// The cell form pays the one cast award the unit form does (DIV-238).
@@ -1175,7 +1182,6 @@ func (w *World) castBookAt(ci int, x, y int32, spellID uint32, obs *castObs) boo
 		if corpse < 0 {
 			return false
 		}
-		w.burst.raised = 0
 		if consumed, _ := w.raiseCorpse(ci, corpse, false); !consumed {
 			return false
 		}
@@ -1410,7 +1416,8 @@ func (w *World) weaponRiderApply(ai, ti int, landing blowLanding, obs *castObs) 
 	rule, ok := weaponRiderSpellFor(w.spells, a)
 	rule.struckAlone = w.weaponStrikesAlone(a)
 	chance := w.weaponCastChance(a)
-	if !ok && !rule.struckAlone && (chance == 0 || rule.ID == 0) || !w.wornWeaponHoldsSpell(a) || !weaponSpellAnswers(rule, landing) {
+	if !ok && !rule.struckAlone && (chance == 0 || rule.ID == 0) || !w.wornWeaponHoldsSpell(a) ||
+		!weaponSpellAnswers(rule, landing) || flightWithoutSpeedRefusal(rule) != "" {
 		return
 	}
 	// Only a Weapon with a chance draws, so every other blow keeps its draws.
@@ -1712,14 +1719,15 @@ func (w *World) castUnitApplyRefusal(ci, vi int, rule SpellRule, power, aimX, ai
 // training, so a cast that then does nothing has cost its mana and trained
 // (MAGIC-340, MAGIC-465, MAGIC-682, MAGIC-TRAIN-018, R2-ENGINE-544,
 // R2-ENGINE-026, R2-ENGINE-791, R2-ENGINE-018, R2-ENGINE-1792).
-func (w *World) payBookCast(ci int, rule SpellRule, spellID uint32) bool {
+func (w *World) payBookCast(ci int, rule SpellRule, aim castAim) bool {
 	caster := &w.entities[ci]
-	paid := w.bookAlreadyPaid(caster.ID, spellID)
+	paid := w.bookAlreadyPaid(caster.ID, rule.ID)
 	if w.orderState(caster).recoveryWaiting() || !paid && !bookAffords(*caster, rule) {
 		return false
 	}
 	if !paid {
 		debitBook(caster, rule)
+		w.castStartHiding(caster.ID, aim.target, aim.atCell)
 	}
 	return true
 }
@@ -2787,7 +2795,7 @@ func (w *World) attackSpell(e Entity) (SpellRule, bool) {
 	if !ok {
 		return SpellRule{}, false
 	}
-	return rule, attacksFoes(rule) && skillMage(e) && bookAffords(e, rule)
+	return rule, attacksFoes(rule) && flightWithoutSpeedRefusal(rule) == "" && skillMage(e) && bookAffords(e, rule)
 }
 
 // castReachOf is the cast reach of rule for caster e at e's own power.

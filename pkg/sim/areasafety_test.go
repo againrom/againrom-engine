@@ -195,6 +195,25 @@ func TestAreaSafetyUsesHitPolicyAndDoesNotDraw(t *testing.T) {
 	}
 }
 
+func TestAreaSafetyUsesTheAimedCellAndWallDirection(t *testing.T) {
+	w := safeAreaWorld(t, true)
+	w.entities[0].X = 1
+	w.entities[1].TokenSize = 3
+	friend := spEnt(4, 7, 10)
+	friend.Owner, friend.Domain = SelfSlot, DomainAir
+	w.entities = append(w.entities, friend)
+	if target, ok := w.autoCastTarget(0, w.spells[0]); !ok || target != 3 {
+		t.Fatalf("blast over a friendly flyer selected %d/%v, want the farther enemy", target, ok)
+	}
+
+	w.entities[1].TokenSize, w.entities[1].Y = 2, 6
+	w.entities[3].Domain, w.entities[3].X, w.entities[3].Y = DomainGround, 3, 4
+	wall := SpellRule{ID: 3, Area: true, Distribution: distributionWall, AreaDuration: 8, Radius: 2, Damaging: true}
+	if !w.unsafeUnorderedArea(0, 1, wall) {
+		t.Fatal("wall missed the friend on its diagonal")
+	}
+}
+
 func TestAreaSafetyUsesLandingShapes(t *testing.T) {
 	for _, arm := range []uint16{2, 3, 4, 9, 19, 21} {
 		w := safeAreaWorld(t, true)

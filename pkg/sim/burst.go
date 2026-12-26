@@ -11,9 +11,9 @@ const fireBallBurstSegments = 22
 type burstState struct {
 	phases uint16
 	due    []burstCell
-	// raised is the actor the last Control Spirit raise built, which a book
-	// cast's tail marks: a pooled id is not the next id.
-	raised EntityID
+	// raised names the actor to mark after Control Spirit. A failed placement
+	// leaves it nil so the cast mark skips actor zero.
+	raised *EntityID
 	// kills holds this step's killing blows of weapons whose spell takes the
 	// killed one; the step's end empties it.
 	kills []weaponKill

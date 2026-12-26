@@ -294,9 +294,9 @@ func (w *World) damageTornBody(ci, ti int, d spellDelivery) {
 // PendingSpellDeliveries is gameplay state, including off-screen casts.
 func (w *World) PendingSpellDeliveries() int { return len(w.deliveries) }
 
-func (w *World) bookAlreadyPaid(caster EntityID, spell uint32) bool {
+func (w *World) bookAlreadyPaid(caster EntityID, spell uint16) bool {
 	i, ok := w.bookCastIndex(caster)
-	return ok && w.bookCasts[i].Spell == uint16(spell) && w.bookCasts[i].Paid
+	return ok && w.bookCasts[i].Paid && w.bookCasts[i].flight().Spell == spell
 }
 
 // admitPrismaticFan selects Prismatic Spray's primary and secondary victims and
@@ -324,7 +324,7 @@ func (w *World) admitBookPayment(ci int, rule SpellRule) {
 	f := w.bookCasts[i].flight()
 	w.noteCastAt(w.entities[ci].ID, f.Target, f.AtCell)
 	w.castStartHiding(w.entities[ci].ID, f.Target, f.AtCell)
-	if spellArmOf(rule.arm()).prismatic && rule.Delivery == 2 && !f.AtCell {
+	if laidAtInstall(rule) && !f.AtCell {
 		ti := indexOfEntity(w.entities, f.Target)
 		if ti >= 0 {
 			level := int32(0)

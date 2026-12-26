@@ -132,6 +132,7 @@ func (w *World) raiseControlSpirit(ci, ti int) (consumed bool, raised EntityID) 
 // answering as dead under its own (DIV-7024). A session hero's consumed body
 // stays, unseen and never raised again, for his return (R2-ENGINE-5771).
 func (w *World) raiseCorpse(ci, ti int, minted bool) (consumed bool, raised EntityID) {
+	w.burst.raised = nil
 	p := w.corpseRaiseProfile()
 	next, available := w.NextEntityID()
 	if !available {
@@ -170,7 +171,7 @@ func (w *World) raiseCorpse(ci, ti int, minted bool) (consumed bool, raised Enti
 	if err != nil {
 		return true, 0
 	}
-	w.burst.raised = id
+	w.burst.raised = &id
 	if c.Name != "" {
 		w.castObservation.recordCreatedActor(id, c.Name)
 	}

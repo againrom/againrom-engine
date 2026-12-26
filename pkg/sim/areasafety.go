@@ -4,12 +4,13 @@ func (w *World) unsafeUnorderedArea(ci, ti int, rule SpellRule) bool {
 	if !rule.Area || !isMage(w.entities[ci]) || !w.healArmRules(w.entities[ci]) || w.holdsOrderedVictim(w.entities[ci]) {
 		return false
 	}
-	caster, target := w.entities[ci], w.entities[ti]
-	e := cellEffect{Key: cellKey(target.X, target.Y), Spell: rule.ID, Mode: areaModeFor(rule), Direction: uint8(FacingDir(w.headingBetween(caster, target)))}
+	caster := w.entities[ci]
+	x, y := w.unitAimCell(&w.entities[ti])
+	e := cellEffect{Key: cellKey(x, y), Spell: rule.ID, Mode: areaModeFor(rule), Direction: areaDirection(caster.X, caster.Y, x, y)}
 	var cells []uint16
 	switch e.Mode {
 	case areaModeBlast:
-		cells = w.blastCellsInMap(target.X, target.Y, int32(rule.Radius))
+		cells = w.blastCellsInMap(x, y, int32(rule.Radius))
 	case areaModeRing:
 		if ringStageDraws(rule.arm()) {
 			cells = w.ringCellsAtOffsets(e, meteorStormFootprint())
@@ -19,13 +20,7 @@ func (w *World) unsafeUnorderedArea(ci, ti int, rule SpellRule) bool {
 			}
 		}
 	default:
-		paint := w.diamondCells(target.X, target.Y, int32(rule.Radius))
-		if rule.Distribution == distributionWall {
-			paint = w.wallCells(target.X, target.Y, e.Direction)
-			if areaArmBlocks(rule.arm()) {
-				paint = w.skipOccupiedGround(paint)
-			}
-		}
+		paint := w.cloudPaintCells(rule, x, y, e.Direction, int32(rule.Radius))
 		cells = w.cloudPulseCellsWithPaint(e.Key, rule.arm(), int32(rule.Radius), paint)
 	}
 	for _, k := range cells {
@@ -41,7 +36,7 @@ func (w *World) unsafeUnorderedArea(ci, ti int, rule SpellRule) bool {
 				if unit.ID != caster.ID && unit.Owner != caster.Owner && !w.relations.Locked(caster.Owner, unit.Owner) {
 					continue
 				}
-				if !areaArmBlocks(rule.arm()) && spellTargetable(unit, rule) && w.areaHitAllowed(ci, rule, unit) {
+				if !areaArmBlocks(rule.arm()) && w.spellActsOn(unit, rule) && w.areaHitAllowed(ci, rule, unit) {
 					return true
 				}
 			}

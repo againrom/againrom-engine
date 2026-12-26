@@ -585,20 +585,22 @@ func (w *World) stepScrollCasts(id EntityID, obs *castObs) (released bool) {
 			}
 			atCell := c.AtCell || indexOfEntity(w.entities, c.Target) < 0
 			w.turnToCastAim(ci, c.Target, atCell, c.X, c.Y)
-			w.admitScrollFan(ci, k, rule, power.Signed)
+			w.admitScrollUse(ci, k, rule, power.Signed)
 			obs.holdStart(e.ID)
 			k++
 			continue
 		}
 		if e.Turning() {
-			w.admitScrollFan(ci, k, rule, power.Signed)
+			w.admitScrollUse(ci, k, rule, power.Signed)
 			obs.holdStart(e.ID)
 			k++
 			continue
 		}
 		if c.Remaining == castWindupTicks(*e) {
 			w.startSpellAction(ci)
-			w.admitScrollFan(ci, k, rule, power.Signed)
+			if laidAtInstall(rule) && !c.FanPrepared {
+				w.admitScrollUse(ci, k, rule, power.Signed)
+			}
 		}
 		if c.Remaining > 0 {
 			c.Remaining--
@@ -628,16 +630,19 @@ func (w *World) stepScrollCasts(id EntityID, obs *castObs) (released bool) {
 	return released
 }
 
-// admitScrollFan picks the victims of a scroll's Prismatic Spray at the cast's
+// admitScrollUse picks the victims of a scroll's Prismatic Spray at the cast's
 // admission, before its wind-up is counted, on the tick a book cast pays
 // (paymentWaits; MAGIC-487, R2-ENGINE-2236).
-func (w *World) admitScrollFan(ci, k int, rule SpellRule, power int32) {
+func (w *World) admitScrollUse(ci, k int, rule SpellRule, power int32) {
 	c, id := &w.scrollCasts[k], w.entities[ci].ID
-	if c.FanPrepared || !spellArmOf(rule.arm()).prismatic || rule.Delivery != 2 || c.AtCell || w.motionActive(id) || w.turnHeldNextTick(ci) {
+	if c.FanPrepared || w.motionActive(id) || w.turnHeldNextTick(ci) {
+		return
+	}
+	w.castStartHiding(id, c.Target, c.AtCell)
+	if !laidAtInstall(rule) || c.AtCell {
 		return
 	}
 	if ti := indexOfEntity(w.entities, c.Target); ti >= 0 {
-		w.castStartHiding(id, c.Target, false)
 		w.admitPrismaticFan(ci, ti, rule, power, true)
 		w.scrollCasts[k].FanPrepared = true
 	}
@@ -646,7 +651,6 @@ func (w *World) admitScrollFan(ci, k int, rule SpellRule, power int32) {
 func (w *World) releaseScroll(ci int, c ScrollCast, rule SpellRule, power int32, obs *castObs) {
 	rule.itemCast = true
 	a := w.entities[ci]
-	w.castStartHiding(a.ID, c.Target, c.AtCell)
 	arm := spellArmOf(rule.arm())
 	if c.AtCell && !arm.controlSpirit {
 		applied := false
@@ -681,25 +685,22 @@ func (w *World) releaseScroll(ci int, c ScrollCast, rule SpellRule, power int32,
 		}
 		x, y = w.unitAimCell(&w.entities[ti])
 	}
-	var victims []CastVictim
-	var applied bool
 	if arm.controlSpirit {
 		corpse := w.controlSpiritCorpseAt(x, y)
 		if corpse < 0 {
 			return
 		}
-		if c.AtCell {
-			c.Target = w.corpseAt(corpse).ID
+		if consumed, _ := w.raiseCorpse(ci, corpse, false); consumed {
+			w.finishControlSpiritCast(a.ID, rule, a.X, a.Y, obs)
 		}
-		applied, _ = w.raiseCorpse(ci, corpse, false)
-	} else {
-		if !w.spellActsOn(w.entities[ti], rule) && !strikesTorn(rule) || w.pointEffectRefusal(ci, ti, rule, power) != "" {
-			return
-		}
-		victims, applied = w.landCast(castSource{ci: ci, caster: a.ID, hasCaster: true, fromX: a.X, fromY: a.Y,
-			aim: areaAim{Target: c.Target, Has: true}}, rule, power, ti, x, y, obs)
+		return
 	}
-	applied = applied && (!arm.prismatic || len(victims) != 0)
+	if !w.spellActsOn(w.entities[ti], rule) && !strikesTorn(rule) || w.pointEffectRefusal(ci, ti, rule, power) != "" {
+		return
+	}
+	victims, applied := w.landCast(castSource{ci: ci, caster: a.ID, hasCaster: true, fromX: a.X, fromY: a.Y,
+		aim: areaAim{Target: c.Target, Has: true}}, rule, power, ti, x, y, obs)
+	applied = applied && (rule.Area || !arm.prismatic || len(victims) != 0)
 	ci, ti = indexOfEntity(w.entities, a.ID), indexOfEntity(w.entities, c.Target)
 	if applied && ci >= 0 {
 		w.markSpellEffect(ci, rule.ID)

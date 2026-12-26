@@ -204,6 +204,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The game and editor can leave crash reports in the user profile when their usual report folder is read-only or the configuration folder is missing.
 - [BASE] Mission keys you set with Alt, such as Alt+F5 for the pack, now work on the map.
 - [BASE] On maps with the quests panel, Keys shows Shift+W as the default for swapping weapons.
+- [BASE] When a computer mage chooses another spell during a cast, the first spell costs mana only once. Prismatic Spray no longer repeats its rays or their experience awards.
+- [ROM1] Mages choosing their own targets now check where a blast or wall will land around a large enemy before risking a hit on a friend.
+- [BASE] Reading a scroll aimed at another unit or a cell breaks Invisibility as casting starts. A spell already underway leaves newly granted Invisibility in place.
+- [BASE] Control Spirit and Animate Dead scrolls now show their effect on the creature they raise. A failed raise no longer marks an unrelated unit.
 
 ### For map makers and modders
 
@@ -272,6 +276,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The mod check now names the dialogue and line when a tavern or inn voice is missing, unreadable or supplied by another mod.
 - [BASE] A missing text key now points to both language files on an English install.
 - [BASE] The list of games a mod supports can now span several lines in mod.toml.
+- [BASE] A flying spell with zero speed no longer hits a building from a staff, triggers on a weapon hit or sets a mage's attack range.
+- [BASE] A Prismatic Spray changed to hit an area now lands once over that area from a book or scroll, without firing extra rays.
 
 ## 0.180.0
 

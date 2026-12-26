@@ -106,7 +106,7 @@ func structureStrikeDistance(a Entity, s Structure) int32 {
 func (w *World) releaseStructureSpell(ai int, rule SpellRule, obs *castObs) {
 	a := w.entities[ai]
 	si := indexOfStructure(w.structures, StructureID(a.AttackTarget))
-	if si < 0 {
+	if si < 0 || flightWithoutSpeedRefusal(rule) != "" {
 		return
 	}
 	s := &w.structures[si]
