@@ -225,6 +225,9 @@ type gameProfile struct {
 	// (R2-ENGINE-950, R2-ENGINE-857); zero gives every object the lowest
 	// clear id of the whole space (SAV-1368).
 	mapRuntimeIDs uint32
+	// keepsEmptyShopPlaces: a sold-out map Shop entry stays on its shelf at
+	// count 0 (R2-ENGINE-6886, R2-ENGINE-6941).
+	keepsEmptyShopPlaces bool
 }
 
 var dialectProfiles = [...]scriptprofile.Profile{
@@ -386,6 +389,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				cellEntries:                false,
 				itemSpeedState:             true,
 				mapRuntimeIDs:              0,
+				keepsEmptyShopPlaces:       false,
 			}
 		}},
 		rowtable.Row[func() gameProfile]{Name: "rom2", Value: func() gameProfile {
@@ -474,12 +478,13 @@ func newGameProfile(d ScriptDialect) gameProfile {
 						leftOut:           attackLeftOutShortMage,
 					},
 				},
-				diary:          diaryServerKeyed,
-				diaryCountCap:  secondGameDiaryCountCap,
-				sessionFields:  true,
-				cellEntries:    true,
-				itemSpeedState: false,
-				mapRuntimeIDs:  0x6000,
+				diary:                diaryServerKeyed,
+				diaryCountCap:        secondGameDiaryCountCap,
+				sessionFields:        true,
+				cellEntries:          true,
+				itemSpeedState:       false,
+				mapRuntimeIDs:        0x6000,
+				keepsEmptyShopPlaces: true,
 			}
 		}},
 	)

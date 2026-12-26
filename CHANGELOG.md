@@ -299,6 +299,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] When a town dialogue continues without naming a new speaker, the previous portrait stays on screen.
 - [BASE] Empty credits now close immediately. The roll skips an unfinished last line.
 - [BASE] Long lines in the credits stay centred. Only a quote in the first column starts a picture reference.
+- [ROM2] In a map shop, when the last piece of an item is sold its place on the shelf stays empty instead of closing up, other items do not shift, and clicking the empty place buys nothing. A player who enters the shop afterwards sees no such empty place.
 
 ### For map makers and modders
 

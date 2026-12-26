@@ -133,8 +133,8 @@ func worldUnits(i ShopItem, n int32) sim.ItemStack {
 // worldTable is the Shop's goods on the table, by the shelf they come from.
 func (s *Shop) worldTable() (out []sim.ShopCell) {
 	for _, p := range s.table {
-		if k := int(p.From); !p.Mine && p.ShopItem.Count > 0 && k >= 0 && k < sim.ShopShelves {
-			out = append(out, sim.ShopCell{Shelf: k, Units: worldUnits(p.ShopItem, p.ShopItem.Count)})
+		if k := int(p.From); !p.Mine && !sim.EmptyShopPlace(p.ShopItem.Count) && k >= 0 && k < sim.ShopShelves {
+			out = append(out, sim.ShopCell{Shelf: k, At: p.fromAt - 1, Units: worldUnits(p.ShopItem, p.ShopItem.Count)})
 		}
 	}
 	return out
@@ -143,19 +143,25 @@ func (s *Shop) worldTable() (out []sim.ShopCell) {
 // worldShelves is the Shop's goods as the World holds them, with the places
 // they lie on the table in back on their shelves.
 func (s *Shop) worldShelves() (out [sim.ShopShelves][]sim.ItemStack) {
+	keepEmpty := s.profile().keepsEmptyShopPlaces
 	for k, shelf := range s.shelves {
 		for _, i := range shelf {
-			if i.Count > 0 && k < len(out) {
-				out[k] = append(out[k], worldUnits(i, i.Count))
+			if k < len(out) && (!sim.EmptyShopPlace(i.Count) || keepEmpty && i.Code != 0) {
+				out[k] = append(out[k], worldUnits(i, max(i.Count, 0)))
 			}
 		}
 	}
 	return shelved(out, s.worldTable())
 }
 
-// shelved is out with cells behind the goods of their shelves.
+// shelved is out with cells returned to their places or behind the goods of
+// their shelves.
 func shelved(out [sim.ShopShelves][]sim.ItemStack, cells []sim.ShopCell) [sim.ShopShelves][]sim.ItemStack {
 	for _, c := range cells {
+		if c.At >= 0 && c.At < len(out[c.Shelf]) && sim.SameUnit(out[c.Shelf][c.At], c.Units, sim.UnitPriced) {
+			out[c.Shelf][c.At].Count += c.Units.Count
+			continue
+		}
 		out[c.Shelf] = append(out[c.Shelf], c.Units)
 	}
 	return out
@@ -176,11 +182,20 @@ func (s *Shop) shelveWorld(shelves [sim.ShopShelves][]sim.ItemStack) {
 }
 
 // takeCell takes up to i's units of i off shelf k and answers how many it held.
-// Among equal cells the one that held fewer in was, the cell the units were
-// taken from, gives first.
-func (s *Shop) takeCell(k ShopShelf, i ShopItem, was []ShopItem) (taken int32) {
+// When at names a place, it takes there alone; otherwise among equal cells the
+// one that held fewer in was gives first.
+func (s *Shop) takeCell(k ShopShelf, i ShopItem, was []ShopItem, at ...int) (taken int32) {
 	if k < 0 || int(k) >= len(s.shelves) {
 		return 0
+	}
+	if len(at) != 0 && at[0] >= 0 {
+		if at[0] >= len(s.shelves[k]) || !sameWare(s.shelves[k][at[0]], i) {
+			return 0
+		}
+		cell := &s.shelves[k][at[0]]
+		n := min(i.Count, cell.Count)
+		cell.Count -= n
+		return n
 	}
 	for _, pressed := range []bool{true, false} {
 		for at := range s.shelves[k] {
@@ -208,9 +223,16 @@ func sameWare(a, b ShopItem) bool {
 
 // shopChange is what makes the World's shelves stock hold page's goods, nil
 // when they do.
-func shopChange(id sim.StructureID, stock, page [sim.ShopShelves][]sim.ItemStack) *sim.ShopChange {
+func shopChange(id sim.StructureID, stock, page [sim.ShopShelves][]sim.ItemStack, keepEmpty bool) *sim.ShopChange {
 	c := &sim.ShopChange{Structure: id}
 	for k := range stock {
+		for i := 0; keepEmpty && i < len(stock[k]) && i < len(page[k]); i++ {
+			if sim.SameUnit(stock[k][i], page[k][i], sim.UnitPriced) {
+				n := min(stock[k][i].Count, page[k][i].Count)
+				stock[k][i].Count -= n
+				page[k][i].Count -= n
+			}
+		}
 		for at, cell := range page[k] {
 			for i := range stock[k] {
 				if sim.SameUnit(stock[k][i], cell, sim.UnitPriced) {
@@ -219,12 +241,12 @@ func shopChange(id sim.StructureID, stock, page [sim.ShopShelves][]sim.ItemStack
 					cell.Count -= n
 				}
 			}
-			if cell.Count > 0 {
+			if !sim.EmptyShopPlace(cell.Count) {
 				c.Give = append(c.Give, sim.ShopCell{Shelf: k, At: at, Units: cell})
 			}
 		}
 		for i, cell := range stock[k] {
-			if cell.Count > 0 {
+			if !sim.EmptyShopPlace(cell.Count) {
 				c.Take = append(c.Take, sim.ShopCell{Shelf: k, At: i, Units: cell})
 			}
 		}
@@ -233,6 +255,17 @@ func shopChange(id sim.StructureID, stock, page [sim.ShopShelves][]sim.ItemStack
 		return nil
 	}
 	return c
+}
+
+func sameWorldShelves(a, b [sim.ShopShelves][]sim.ItemStack) bool {
+	for k := range a {
+		if !slices.EqualFunc(a[k], b[k], func(x, y sim.ItemStack) bool {
+			return x.Count == y.Count && sim.SameUnit(x, y, sim.UnitPriced)
+		}) {
+			return false
+		}
+	}
+	return true
 }
 
 // keepCells puts the goods back to the cells they had in was. A cell whose goods
@@ -265,10 +298,11 @@ func (v *missionShopVisit) stockChange(t *townScreen, w *sim.World) *sim.ShopCha
 	if !ok {
 		return nil
 	}
-	c, table := shopChange(s.Structure, s.Shelves, t.deal().worldShelves()), t.deal().worldTable()
+	keep := t.deal().profile().keepsEmptyShopPlaces
+	c, table := shopChange(s.Structure, s.Shelves, t.deal().worldShelves(), keep), t.deal().worldTable()
 	if c == nil {
 		none := [sim.ShopShelves][]sim.ItemStack{}
-		if shopChange(s.Structure, shelved(none, held), shelved(none, table)) == nil {
+		if shopChange(s.Structure, shelved(none, held), shelved(none, table), keep) == nil {
 			return nil
 		}
 		c = &sim.ShopChange{Structure: s.Structure}
@@ -280,22 +314,33 @@ func (v *missionShopVisit) stockChange(t *townScreen, w *sim.World) *sim.ShopCha
 // refreshGoods shows the goods the World holds now. What a deal of another
 // customer took leaves the shelves, and the merchant's places on the table.
 func (v *missionShopVisit) refreshGoods(t *townScreen) {
-	if t.deal() == nil || v.stockChange(t, v.live.world) == nil {
+	if t.deal() == nil || v.building.Class != sim.VisitShop {
 		return
 	}
-	s, _, _ := v.live.world.ShopStockFor(v.building.Structure, v.owner)
+	s, held, ok := v.live.world.ShopStockFor(v.building.Structure, v.owner)
+	if !ok || v.stockChange(t, v.live.world) == nil && (!t.deal().profile().keepsEmptyShopPlaces || sameWorldShelves(s.Shelves, t.deal().worldShelves())) {
+		return
+	}
 	shop := t.deal()
 	places, was := shop.table, shop.shelves
 	shop.table = nil
 	shop.shelveWorld(s.Shelves)
-	shop.keepCells(was)
+	if shop.profile().keepsEmptyShopPlaces {
+		followHeld(places, held)
+	} else {
+		shop.keepCells(was)
+	}
 	for _, p := range places {
 		if !p.Mine {
 			var held []ShopItem
 			if p.From >= 0 && int(p.From) < len(was) {
 				held = was[p.From]
 			}
-			if p.ShopItem.Count = shop.takeCell(p.From, p.ShopItem, held); p.ShopItem.Count == 0 {
+			var at []int
+			if p.fromAt > 0 {
+				at = []int{p.fromAt - 1}
+			}
+			if p.ShopItem.Count = shop.takeCell(p.From, p.ShopItem, held, at...); sim.EmptyShopPlace(p.ShopItem.Count) {
 				continue
 			}
 		}
@@ -303,6 +348,28 @@ func (v *missionShopVisit) refreshGoods(t *townScreen) {
 	}
 	t.shelfBase = clampGridBase(t.shelfBase, len(shop.Shelf(t.shopShelf)))
 	t.composeShopFaces()
+}
+
+// followHeld gives each of the merchant's places the place the World's table
+// holds it from: a new entry on the shelf may have moved it.
+func followHeld(places []ShopPlace, held []sim.ShopCell) {
+	for i := range places {
+		p := &places[i]
+		if p.Mine || p.fromAt == 0 {
+			continue
+		}
+		same := func(c sim.ShopCell) bool {
+			return c.Shelf == int(p.From) && sim.SameUnit(c.Units, worldUnits(p.ShopItem, 1), sim.UnitPriced)
+		}
+		j := slices.IndexFunc(held, func(c sim.ShopCell) bool { return same(c) && c.At == p.fromAt-1 })
+		if j < 0 {
+			j = slices.IndexFunc(held, same)
+		}
+		if j >= 0 {
+			p.fromAt = held[j].At + 1
+			held = slices.Delete(slices.Clone(held), j, j+1)
+		}
+	}
 }
 
 func cloneShopChange(c *sim.ShopChange) *sim.ShopChange {
@@ -325,7 +392,7 @@ func (t *shopController) shopThings(c ui.ShopControl) (list []shopThing, at int,
 	add := func(mine bool, items ...ShopItem) {
 		for _, i := range items {
 			var u sim.ItemStack
-			if i.Count > 0 {
+			if !sim.EmptyShopPlace(i.Count) {
 				u = worldUnits(i, 1)
 			}
 			list = append(list, shopThing{mine, u})

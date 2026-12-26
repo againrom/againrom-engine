@@ -69,3 +69,140 @@ func TestTradeCarriedKeepsSavedObjectsAndReloads(t *testing.T) {
 	}
 	reloadOperations(t, w)
 }
+
+type shopDealSource map[uint32]TradeDeal
+
+func (s shopDealSource) TradeDeal(ticket uint32) (TradeDeal, bool) { d, ok := s[ticket]; return d, ok }
+func (s shopDealSource) WearDeal(uint32) (WearDeal, bool)          { return WearDeal{}, false }
+
+// TestSecondGameShopStockKeepsEmptyPlacesAndRoundTrips verifies that a second-
+// game map Shop keeps sold-out entries at count 0 in place, refuses a second
+// request on that place without touching another entry, and round-trips through
+// the byte form, while the first game still drops empty entries and rejects
+// count-0 shelf records.
+func TestSecondGameShopStockKeepsEmptyPlacesAndRoundTrips(t *testing.T) {
+	sword := StackItem(ItemInstance{Code: 0x0e03, Kind: 3, Price: 10}, 1)
+	axe := StackItem(ItemInstance{Code: 0x0e05, Kind: 3, Price: 20}, 1)
+	book := StackItem(ItemInstance{Code: 0x0e81, Kind: 5, Price: 30}, 1)
+
+	makeShopWorld := func(second bool) *World {
+		t.Helper()
+		w := structureUseWorld(t, 34)
+		if second {
+			var err error
+			w, err = NewControlledScriptWorld(w, secondGameScript(t, nil, nil, nil))
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		w.SetBuildingVisits(true, []EntityID{0})
+		if len(visitUse(t, w)) != 1 {
+			t.Fatal("hero did not enter Shop")
+		}
+		if !w.CheatAddGold(uint32(w.entities[0].Owner), 500) {
+			t.Fatal("gold fixture refused")
+		}
+		w.StockShop(0, [ShopShelves][]ItemStack{{sword, axe}, {book, book}})
+		return w
+	}
+
+	// Second game: old-style positive-count save loads as before.
+	w := makeShopWorld(true)
+	oldRaw, err := w.MarshalBinary()
+	if err != nil {
+		t.Fatalf("marshal positive stock: %v", err)
+	}
+	var oldCold World
+	if err := oldCold.UnmarshalBinary(oldRaw); err != nil || oldCold.Hash() != w.Hash() {
+		t.Fatalf("positive stock reload: %v", err)
+	}
+
+	// Buy place 0 of shelf 0 (sword) and place 0 of shelf 1 (first book).
+	deals := shopDealSource{
+		1: {
+			Bought: []ItemStack{sword},
+			Purse:  490,
+			Stock:  &ShopChange{Structure: 0, Take: []ShopCell{{Shelf: 0, At: 0, Units: sword}}},
+		},
+		2: {
+			Bought: []ItemStack{sword},
+			Purse:  480,
+			Stock:  &ShopChange{Structure: 0, Take: []ShopCell{{Shelf: 0, At: 0, Units: sword}}},
+		},
+		3: {
+			Bought: []ItemStack{book},
+			Purse:  460,
+			Stock:  &ShopChange{Structure: 0, Take: []ShopCell{{Shelf: 1, At: 0, Units: book}}},
+		},
+		4: {
+			Bought: []ItemStack{book},
+			Purse:  430,
+			Stock:  &ShopChange{Structure: 0, Take: []ShopCell{{Shelf: 1, At: 0, Units: book}}},
+		},
+	}
+	rep := StepHeld(w, []Command{TradeCarried(0, 1), TradeCarried(0, 2), TradeCarried(0, 3), TradeCarried(0, 4)}, deals)
+	if len(rep.Settled) != 4 || !rep.Settled[0].OK || rep.Settled[1].OK || !rep.Settled[2].OK || rep.Settled[3].OK {
+		t.Fatalf("settled = %+v, want OK/refused/OK/refused", rep.Settled)
+	}
+	stock, ok := w.ShopStock(0)
+	if !ok || len(stock.Shelves[0]) != 2 || !EmptyShopPlace(stock.Shelves[0][0].Count) || stock.Shelves[0][1].Code != axe.Code || stock.Shelves[0][1].Count != 1 {
+		t.Fatalf("shelf 0 = %+v, want [empty sword, axe(1)]", stock.Shelves[0])
+	}
+	if len(stock.Shelves[1]) != 2 || !EmptyShopPlace(stock.Shelves[1][0].Count) || stock.Shelves[1][1].Count != 1 {
+		t.Fatalf("shelf 1 = %+v, want [empty book, book(1)]", stock.Shelves[1])
+	}
+
+	// Save and load keep the empty places and identical hash.
+	raw, err := w.MarshalBinary()
+	if err != nil {
+		t.Fatalf("marshal empty place: %v", err)
+	}
+	var cold World
+	if err := cold.UnmarshalBinary(raw); err != nil {
+		t.Fatalf("unmarshal empty place: %v", err)
+	}
+	if cold.Hash() != w.Hash() {
+		t.Fatalf("hash mismatch after reload: %x != %x", cold.Hash(), w.Hash())
+	}
+	reloaded, ok := cold.ShopStock(0)
+	if !ok || len(reloaded.Shelves[0]) != 2 || !EmptyShopPlace(reloaded.Shelves[0][0].Count) || reloaded.Shelves[0][1].Count != 1 ||
+		len(reloaded.Shelves[1]) != 2 || !EmptyShopPlace(reloaded.Shelves[1][0].Count) || reloaded.Shelves[1][1].Count != 1 {
+		t.Fatalf("reloaded shelves = %+v, want empty places kept", reloaded.Shelves)
+	}
+
+	// The sold-out pieces leave the stock with the last customer.
+	Step(w, []Command{LeaveBuilding(0)})
+	if left, _ := w.ShopStock(0); len(left.Guests) != 0 || len(left.Shelves[0]) != 1 || left.Shelves[0][0].Code != axe.Code || len(left.Shelves[1]) != 1 {
+		t.Fatalf("after the last customer left: %+v", left)
+	}
+
+	// Table entries with count 0 remain rejected on load.
+	badTable := cold
+	badTable.shops = slices.Clone(cold.shops)
+	badTable.shops[0].Tables = []ShopTable{{Owner: 0, Cells: []ShopCell{{Shelf: 0, At: 0, Units: shopUnits(sword, 0)}}}}
+	if badRaw, err := badTable.MarshalBinary(); err == nil {
+		var dst World
+		if err := dst.UnmarshalBinary(badRaw); err == nil {
+			t.Fatal("accepted count-0 table cell on load")
+		}
+	}
+
+	// First game keeps its existing behaviour: sold-out entries are removed and count-0 shelf entries are rejected.
+	first := makeShopWorld(false)
+	repFirst := StepHeld(first, []Command{TradeCarried(0, 1)}, deals)
+	if len(repFirst.Settled) != 1 || !repFirst.Settled[0].OK {
+		t.Fatalf("first game buy settled = %+v", repFirst.Settled)
+	}
+	if fs, _ := first.ShopStock(0); len(fs.Shelves[0]) != 1 || fs.Shelves[0][0].Code != axe.Code {
+		t.Fatalf("first game shelf 0 = %+v, want [axe(1)] with sold-out entry removed", fs.Shelves[0])
+	}
+	badFirst := *first
+	badFirst.shops = slices.Clone(first.shops)
+	badFirst.shops[0].Shelves[0] = []ItemStack{shopUnits(sword, 0)}
+	if badRaw, err := badFirst.MarshalBinary(); err == nil {
+		var dst World
+		if err := dst.UnmarshalBinary(badRaw); err == nil {
+			t.Fatal("first game accepted count-0 shelf entry on load")
+		}
+	}
+}

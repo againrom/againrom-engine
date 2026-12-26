@@ -1,6 +1,9 @@
 package game
 
-import "againrom/pkg/intmath"
+import (
+	"againrom/pkg/intmath"
+	"againrom/pkg/sim"
+)
 
 // The one deal core both games' shops trade through: four shelves of stock
 // and the table the shop's items and the customer's items are put on. What
@@ -18,6 +21,7 @@ type shopPlace[T any, S ~int] struct {
 	ShopItem T
 	Mine     bool
 	From     S
+	fromAt   int
 }
 
 // shopDeal is a shop's stock and open deal.
@@ -119,7 +123,7 @@ func (d *shopDeal[T, S]) removeFromShelf(r shopRules[T, S], shelf S, i int, n in
 	i = shown[i]
 	item := r.clone(items[i])
 	have := r.count(item)
-	if have < 1 {
+	if sim.EmptyShopPlace(have) {
 		return zero, false
 	}
 	if n >= have {
@@ -300,7 +304,7 @@ func (d *shopDeal[T, S]) dropEmptied(r shopRules[T, S]) {
 	for c := range d.shelves {
 		var kept []T
 		for _, it := range d.shelves[c] {
-			if r.count(it) > 0 {
+			if !sim.EmptyShopPlace(r.count(it)) {
 				kept = append(kept, it)
 			}
 		}

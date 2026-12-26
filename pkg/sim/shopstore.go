@@ -15,6 +15,31 @@ const (
 	maxShopUnits = 65535
 )
 
+// EmptyShopPlace reports whether a shelf entry of count units is a sold-out
+// empty place (R2-ENGINE-6886, R2-ENGINE-6941).
+func EmptyShopPlace[N ~int | ~int32 | ~int64 | ~uint32](count N) bool { return count <= 0 }
+
+// validLists reports lists by ascending owner whose places are ascending places
+// of their shelves.
+func (s *ShopStock) validLists(keepEmpty bool) bool {
+	if !keepEmpty && len(s.Lists) != 0 || len(s.Lists) > maxROM2Groups {
+		return false
+	}
+	for i, l := range s.Lists {
+		if i > 0 && l.Owner <= s.Lists[i-1].Owner {
+			return false
+		}
+		for k, left := range l.Left {
+			for j, at := range left {
+				if at < 0 || at >= len(s.Shelves[k]) || j > 0 && at <= left[j-1] {
+					return false
+				}
+			}
+		}
+	}
+	return true
+}
+
 // ShopStock is one placed Shop of a session map: its goods, which every
 // player's customers share, the units inside in the order they came in, and
 // how many timed refills wait until it is empty (Shop +8; SHOP-LIFE-014,
@@ -26,7 +51,18 @@ type ShopStock struct {
 	Guests    []EntityID `json:",omitempty"`
 	// Tables are the goods the players inside hold on their tables, by Owner.
 	Tables []ShopTable `json:",omitempty"`
-	Refill uint32      `json:",omitempty"`
+	// Lists are the places each player's shelf lists leave out: those empty when
+	// he entered (R2-ENGINE-6381). Only a game that keeps empty places has any.
+	Lists  []ShopList `json:",omitempty"`
+	Refill uint32     `json:",omitempty"`
+	keep   bool       // the World's keepsEmptyShopPlaces, set on a copy
+}
+
+// ShopList is what one player's lists leave out, as ascending places of the
+// shelves. A request's place counts in his list.
+type ShopList struct {
+	Owner uint32
+	Left  [ShopShelves][]int
 }
 
 // ShopTable is the Shop's goods one player's table holds. They are off the
@@ -75,20 +111,95 @@ func (w *World) ShopStock(id StructureID) (ShopStock, bool) {
 		return ShopStock{}, false
 	}
 	out := w.shops[i]
-	out.Guests, out.Tables = slices.Clone(out.Guests), slices.Clone(out.Tables)
+	out.Guests, out.Tables, out.Lists = slices.Clone(out.Guests), slices.Clone(out.Tables), slices.Clone(out.Lists)
+	out.keep = w.game.keepsEmptyShopPlaces
 	for k := range out.Shelves {
 		out.Shelves[k] = cloneStacks(out.Shelves[k])
 	}
 	return out, true
 }
 
-// ShopStockFor is Shop id's stock as owner trades with it: what his table holds
-// is back on the shelves, and held lists it.
+// ShopStockFor is Shop id's stock as owner trades with it: the places of his
+// lists, what his table holds back on them, and held lists that.
 func (w *World) ShopStockFor(id StructureID, owner uint32) (out ShopStock, held []ShopCell, ok bool) {
-	if out, ok = w.ShopStock(id); ok {
-		held = out.takeTable(owner)
+	if out, ok = w.ShopStock(id); !ok {
+		return out, nil, false
 	}
-	return out, held, ok
+	held = slices.Clone(out.takeTable(owner))
+	left := out.left(owner)
+	for i, c := range held {
+		n, _ := slices.BinarySearch(left[c.Shelf], c.At)
+		held[i].At -= n
+	}
+	for k := range out.Shelves {
+		for _, at := range slices.Backward(left[k]) {
+			out.Shelves[k] = slices.Delete(out.Shelves[k], at, at+1)
+		}
+	}
+	out.trim()
+	return out, held, true
+}
+
+// left are the places owner's lists leave out.
+func (s *ShopStock) left(owner uint32) [ShopShelves][]int {
+	i := slices.IndexFunc(s.Lists, func(l ShopList) bool { return l.Owner == owner })
+	if i < 0 {
+		return [ShopShelves][]int{}
+	}
+	return s.Lists[i].Left
+}
+
+// place is t with At, a place of owner's list, counted on the shelf itself.
+func (s *ShopStock) place(owner uint32, t ShopCell) ShopCell {
+	if t.At >= 0 {
+		for _, at := range s.left(owner)[t.Shelf] {
+			if at <= t.At {
+				t.At++
+			}
+		}
+	}
+	return t
+}
+
+// enter makes owner's lists from the shelves as they are now: the sold-out
+// places are left out (R2-ENGINE-6381).
+func (s *ShopStock) enter(owner uint32) {
+	l, some := ShopList{Owner: owner}, false
+	for k, cells := range s.Shelves {
+		for i, c := range cells {
+			if EmptyShopPlace(c.Count) {
+				l.Left[k], some = append(l.Left[k], i), true
+			}
+		}
+	}
+	s.Lists = slices.DeleteFunc(slices.Clone(s.Lists), func(l ShopList) bool { return l.Owner == owner })
+	if some {
+		i, _ := slices.BinarySearchFunc(s.Lists, owner, func(l ShopList, o uint32) int { return cmp.Compare(l.Owner, o) })
+		s.Lists = slices.Insert(s.Lists, i, l)
+	}
+}
+
+// opened moves every kept place at or behind at on shelf k one further, for the
+// place a new entry takes there. It replaces the slices it changes.
+func (s *ShopStock) opened(k, at int) {
+	for i := range s.Lists {
+		left := slices.Clone(s.Lists[i].Left[k])
+		for j := range left {
+			if left[j] >= at {
+				left[j]++
+			}
+		}
+		s.Lists[i].Left[k] = left
+	}
+	for i := range s.Tables {
+		cells := slices.Clone(s.Tables[i].Cells)
+		for j := range cells {
+			if cells[j].Shelf == k && cells[j].At >= at {
+				cells[j].At++
+			}
+		}
+		s.Tables[i].Cells = cells
+	}
 }
 
 // takeTable puts owner's table back on the shelves, the last cell taken first,
@@ -109,40 +220,64 @@ func (s *ShopStock) takeTable(owner uint32) (held []ShopCell) {
 // give puts g's units into the cell of the same item and price, or a new one.
 func (s *ShopStock) give(g ShopCell) bool {
 	cells := s.Shelves[g.Shelf]
-	i := slices.IndexFunc(cells, func(c ItemStack) bool { return SameUnit(c, g.Units, UnitPriced) })
+	i := -1
+	if g.At >= 0 && g.At < len(cells) && SameUnit(cells[g.At], g.Units, UnitPriced) && cells[g.At].Count <= maxShopUnits-g.Units.Count {
+		i = g.At
+	} else {
+		i = slices.IndexFunc(cells, func(c ItemStack) bool { return SameUnit(c, g.Units, UnitPriced) })
+	}
 	switch {
 	case i >= 0 && cells[i].Count <= maxShopUnits-g.Units.Count:
 		cells[i].Count += g.Units.Count
 	case len(cells) >= maxShopCells:
 		return false
 	default:
-		s.Shelves[g.Shelf] = slices.Insert(cells, max(0, min(g.At, len(cells))), shopUnits(g.Units, g.Units.Count))
+		at := max(0, min(g.At, len(cells)))
+		if s.keep {
+			s.opened(g.Shelf, at)
+		}
+		s.Shelves[g.Shelf] = slices.Insert(cells, at, shopUnits(g.Units, g.Units.Count))
 	}
 	return true
 }
 
 // take takes t's units, or as many as are left, off its shelf. The answer
-// counts them and names the place of the first cell that gave.
-func (s *ShopStock) take(t ShopCell) ShopCell {
+// counts them and names the place of the first cell that gave. With keepEmpty,
+// a sold-out place stays at count 0 and a request with At >= 0 takes there
+// alone (R2-ENGINE-6886, R2-ENGINE-6941).
+func (s *ShopStock) take(t ShopCell, keepEmpty bool) ShopCell {
 	cells, left := s.Shelves[t.Shelf], t.Units.Count
-	t.At = -1
-	for i := range cells {
-		if left != 0 && SameUnit(cells[i], t.Units, UnitPriced) {
-			n := min(left, cells[i].Count)
-			cells[i].Count -= n
-			left -= n
-			if t.At < 0 {
-				t.At = i
-			}
+	at := -1
+	takeAt := func(i int) {
+		if left == 0 || EmptyShopPlace(cells[i].Count) || !SameUnit(cells[i], t.Units, UnitPriced) {
+			return
+		}
+		n := min(left, cells[i].Count)
+		cells[i].Count -= n
+		left -= n
+		if at < 0 {
+			at = i
 		}
 	}
-	s.Shelves[t.Shelf] = slices.DeleteFunc(cells, func(c ItemStack) bool { return c.Count == 0 })
+	if keepEmpty && t.At >= 0 {
+		if t.At < len(cells) {
+			takeAt(t.At)
+		}
+	} else {
+		for i := range cells {
+			takeAt(i)
+		}
+	}
+	if !keepEmpty {
+		s.Shelves[t.Shelf] = slices.DeleteFunc(cells, func(c ItemStack) bool { return EmptyShopPlace(c.Count) })
+	}
+	t.At = at
 	t.Units = shopUnits(t.Units, t.Units.Count-left)
 	return t
 }
 
 func (c ShopCell) valid() bool {
-	return c.Shelf >= 0 && c.Shelf < ShopShelves && c.Units.validShopCell()
+	return c.Shelf >= 0 && c.Shelf < ShopShelves && c.Units.validShopEntry(false)
 }
 
 // trim makes an empty list the nil the World's bytes hold.
@@ -154,6 +289,9 @@ func (s *ShopStock) trim() {
 	}
 	if len(s.Tables) == 0 {
 		s.Tables = nil
+	}
+	if len(s.Lists) == 0 {
+		s.Lists = nil
 	}
 }
 
@@ -167,12 +305,13 @@ func (w *World) shopGuest(s ShopStock, owner uint32) bool {
 
 // StockShop puts newly drawn goods on Shop id's shelves; no refill waits then.
 func (w *World) StockShop(id StructureID, shelves [ShopShelves][]ItemStack) {
+	keepEmpty := w.game.keepsEmptyShopPlaces
 	w.editShop(id, func(s *ShopStock) {
-		s.Refill = 0
+		s.Refill, s.Lists = 0, nil
 		for k := range shelves {
 			s.Shelves[k] = nil
 			for _, cell := range shelves[k] {
-				if cell.Count != 0 {
+				if !EmptyShopPlace(cell.Count) || keepEmpty && cell.Code != 0 {
 					s.Shelves[k] = append(s.Shelves[k], shopUnits(cell, cell.Count))
 				}
 			}
@@ -223,6 +362,13 @@ func (w *World) leaveShops(gone ...EntityID) {
 				next.takeTable(t.Owner)
 			}
 		}
+		next.Lists = slices.DeleteFunc(next.Lists, func(l ShopList) bool { return !w.shopGuest(next, l.Owner) })
+		// A sold-out piece leaves the stock with the last customer (R2-ENGINE-6381).
+		if len(next.Guests) == 0 {
+			for k := range next.Shelves {
+				next.Shelves[k] = slices.DeleteFunc(next.Shelves[k], func(c ItemStack) bool { return EmptyShopPlace(c.Count) })
+			}
+		}
 		next.trim()
 		w.editShop(s.Structure, func(s *ShopStock) { *s = next })
 	}
@@ -235,8 +381,8 @@ func shopUnits(s ItemStack, n uint32) ItemStack {
 	return StackItem(item, n)
 }
 
-func (s ItemStack) validShopCell() bool {
-	return s.ObjectID == 0 && s.Code != 0 && s.Count != 0 && s.Count <= maxShopUnits && len(s.Effects) <= 4096 && s.Instance().ValidateWeight() == nil
+func (s ItemStack) validShopEntry(allowEmpty bool) bool {
+	return s.ObjectID == 0 && s.Code != 0 && (allowEmpty || !EmptyShopPlace(s.Count)) && s.Count <= maxShopUnits && len(s.Effects) <= 4096 && s.Instance().ValidateWeight() == nil
 }
 
 // changeShop applies a deal of hero to the goods the Shop holds now. It
@@ -251,15 +397,15 @@ func (w *World) changeShop(hero EntityID, c *ShopChange) bool {
 	if !ok || i < 0 || !w.ShopCustomer(hero) {
 		return false
 	}
-	owner := uint32(w.entities[i].Owner)
+	owner, keepEmpty := uint32(w.entities[i].Owner), w.game.keepsEmptyShopPlaces
 	next.takeTable(owner)
 	for _, t := range c.Take {
-		if !t.valid() || next.take(t).Units.Count != t.Units.Count {
+		if !t.valid() || next.take(next.place(owner, t), keepEmpty).Units.Count != t.Units.Count {
 			return false
 		}
 	}
 	for _, g := range c.Give {
-		if !g.valid() || !next.give(g) {
+		if !g.valid() || !next.give(next.place(owner, g)) {
 			return false
 		}
 	}
@@ -271,7 +417,7 @@ func (w *World) changeShop(hero EntityID, c *ShopChange) bool {
 		if !inside {
 			break
 		}
-		if t = next.take(t); t.Units.Count != 0 {
+		if t = next.take(next.place(owner, t), keepEmpty); t.Units.Count != 0 {
 			table.Cells = append(table.Cells, t)
 		}
 	}
@@ -307,12 +453,17 @@ func (w *World) unmarshalShopStocks(data []byte, proof formProof) error {
 	if err != nil || len(shops) == 0 {
 		return fail()
 	}
+	next := *w
+	if err := next.unmarshalForm(env.base(), proof); err != nil {
+		return err
+	}
+	keepEmpty := next.game.keepsEmptyShopPlaces
 	for i, s := range shops {
 		if i > 0 && s.Structure <= shops[i-1].Structure || len(s.Guests) > maxROM2Groups {
 			return fail()
 		}
 		for _, cells := range s.Shelves {
-			if len(cells) > maxShopCells || slices.ContainsFunc(cells, func(c ItemStack) bool { return !c.validShopCell() }) {
+			if len(cells) > maxShopCells || slices.ContainsFunc(cells, func(c ItemStack) bool { return !c.validShopEntry(keepEmpty) }) {
 				return fail()
 			}
 		}
@@ -322,9 +473,10 @@ func (w *World) unmarshalShopStocks(data []byte, proof formProof) error {
 			}
 		}
 	}
-	next := *w
-	if err := next.unmarshalForm(env.base(), proof); err != nil {
-		return err
+	for _, s := range shops {
+		if !s.validLists(keepEmpty) {
+			return fail()
+		}
 	}
 	next.shops = shops
 	if !next.marshalsTo(data, proof) {

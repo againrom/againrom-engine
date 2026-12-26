@@ -67,16 +67,20 @@ func (t *shopController) shopOffTable(i int, whole bool) ui.TownAction {
 func (t *shopController) shopFromShelf(i int, whole bool, at ...int) ui.TownAction {
 	// A stack of price 0 goes back to its shelf with no line spoken
 	// (R2-ENGINE-5165, SHOP-212).
-	if shelf := t.deal().Shelf(t.shopShelf); i < 0 || i >= len(shelf) || shelf[i].Price == 0 || shelf[i].Count < 1 {
+	if shelf := t.deal().Shelf(t.shopShelf); i < 0 || i >= len(shelf) || shelf[i].Price == 0 || sim.EmptyShopPlace(shelf[i].Count) {
 		return ui.TownAction{}
 	}
 	t.shopRevealTradeTable()
 	return t.goods().act(func(n *shopController) (ui.TownAction, error) {
-		item, err := n.takeShelf(n.shopShelf, i, whole)
+		item, fromAt, err := n.takeShelf(n.shopShelf, i, whole)
 		if err != nil {
 			return ui.TownAction{}, err
 		}
-		if err := n.putTable(ShopPlace{ShopItem: item, From: n.shopShelf}, at...); err != nil {
+		place := ShopPlace{ShopItem: item, From: n.shopShelf}
+		if n.deal().profile().keepsEmptyShopPlaces {
+			place.fromAt = fromAt + 1
+		}
+		if err := n.putTable(place, at...); err != nil {
 			return ui.TownAction{}, err
 		}
 		n.say(item, false)
@@ -128,23 +132,23 @@ func (t *shopController) stageOwn(item ShopItem, pack int, at ...int) error {
 
 // takeShelf takes one unit, or the whole cell, off the cell of shelf shown at
 // index.
-func (t *shopController) takeShelf(shelf ShopShelf, index int, whole bool) (ShopItem, error) {
+func (t *shopController) takeShelf(shelf ShopShelf, index int, whole bool) (ShopItem, int, error) {
 	shop := t.deal()
 	if shelf < 0 || shelf >= numShopShelves {
-		return ShopItem{}, shopRefusal("no such shelf")
+		return ShopItem{}, -1, shopRefusal("no such shelf")
 	}
 	r := shop.rules()
 	shown := shop.shownIndex(r, shelf)
 	if index < 0 || index >= len(shown) {
-		return ShopItem{}, shopRefusal("no such shelf cell")
+		return ShopItem{}, -1, shopRefusal("no such shelf cell")
 	}
 	at := shown[index]
-	if r.count(shop.shelves[shelf][at]) < 1 {
-		return ShopItem{}, shopRefusal("the shelf cell is empty")
+	if sim.EmptyShopPlace(r.count(shop.shelves[shelf][at])) {
+		return ShopItem{}, -1, shopRefusal("the shelf cell is empty")
 	}
 	item, err := t.goods().bind(shop.shelves[shelf][at])
 	if err != nil {
-		return ShopItem{}, err
+		return ShopItem{}, -1, err
 	}
 	shop.shelves[shelf][at] = item
 	if !whole && item.Count > 1 {
@@ -152,13 +156,13 @@ func (t *shopController) takeShelf(shelf ShopShelf, index int, whole bool) (Shop
 		if err == nil {
 			shop.shelves[shelf][at] = rest
 		}
-		return taken, err
+		return taken, at, err
 	}
 	taken, ok := shop.removeFromShelf(r, shelf, index, int64(item.Count))
 	if !ok {
-		return ShopItem{}, shopRefusal("the shelf cell is empty")
+		return ShopItem{}, -1, shopRefusal("the shelf cell is empty")
 	}
-	return taken, nil
+	return taken, at, nil
 }
 
 // takeTable takes one unit, or the whole place, off table place index.
@@ -246,7 +250,7 @@ func (t *shopController) shopLotJoins(place, lot ShopPlace) bool {
 		!sim.SameUnit(held.Instance(), item.Instance(), sim.UnitPriced) {
 		return false
 	}
-	return lot.Mine || place.From == lot.From && t.deal().profile().lotJoin(held, item)
+	return lot.Mine || place.From == lot.From && (!t.deal().profile().keepsEmptyShopPlaces || place.fromAt == 0 || lot.fromAt == 0 || place.fromAt == lot.fromAt) && t.deal().profile().lotJoin(held, item)
 }
 
 // The deal core decides a buy, a sale or a clear on a copy of the deal by the
@@ -408,11 +412,14 @@ func (t *shopController) shopEquipFromShelf(i int) ui.TownAction {
 	}
 	shelf, k := t.rack()[t.shopChosen].shelf, t.shelfBase+i
 	stock := t.deal().Shelf(shelf)
-	if k < 0 || k >= len(stock) || stock[k].Count < 1 || !t.merchantSells(stock[k]) {
+	if k < 0 || k >= len(stock) || sim.EmptyShopPlace(stock[k].Count) || !t.merchantSells(stock[k]) {
 		return ui.TownAction{}
 	}
 	return t.goods().act(func(n *shopController) (ui.TownAction, error) {
-		done, err := n.shopUse(stock[k].Instance(), -1, func() (ShopItem, error) { return n.takeShelf(shelf, k, false) })
+		done, err := n.shopUse(stock[k].Instance(), -1, func() (ShopItem, error) {
+			taken, _, err := n.takeShelf(shelf, k, false)
+			return taken, err
+		})
 		if err != nil {
 			return ui.TownAction{}, err
 		}

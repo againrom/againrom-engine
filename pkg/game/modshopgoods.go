@@ -74,7 +74,7 @@ func (t *townScreen) modGoods() []ShopItem {
 // for none. An emptied place holds none.
 func shelfPlace(items []ShopItem, unit sim.ItemInstance) int {
 	return slices.IndexFunc(items, func(i ShopItem) bool {
-		return i.Count > 0 && i.Code == mapload.CodeOf(unit) && slices.Equal(i.Effects, unit.Effects)
+		return !sim.EmptyShopPlace(i.Count) && i.Code == mapload.CodeOf(unit) && slices.Equal(i.Effects, unit.Effects)
 	})
 }
 

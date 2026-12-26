@@ -117,7 +117,13 @@ func (w *World) enterBuilding(i int, s Structure, class VisitClass) {
 	case VisitInn:
 		w.inn.InnGuests = append(w.inn.InnGuests, v)
 	case VisitShop:
-		w.editShop(s.ID, func(shop *ShopStock) { shop.Town, shop.Guests = v.Town, append(slices.Clone(shop.Guests), v.Entity) })
+		owner := uint32(w.entities[i].Owner)
+		w.editShop(s.ID, func(shop *ShopStock) {
+			if w.game.keepsEmptyShopPlaces && !w.shopGuest(*shop, owner) {
+				shop.enter(owner)
+			}
+			shop.Town, shop.Guests = v.Town, append(slices.Clone(shop.Guests), v.Entity)
+		})
 	}
 	if o := w.castObservation; o != nil {
 		o.visits = append(o.visits, v)

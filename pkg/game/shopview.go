@@ -130,7 +130,7 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 	v.ShelfName, items = t.shelfGrid()
 	for i := range v.Shelf {
 		k := t.shelfBase + i
-		if k < 0 || k >= len(items) || items[k].Count < 1 {
+		if k < 0 || k >= len(items) || sim.EmptyShopPlace(items[k].Count) {
 			// An emptied cell draws its empty back.
 			v.Shelf[i].Emptied = k >= 0 && k < len(items)
 			continue
@@ -357,7 +357,7 @@ func (t *shopController) shopDragStages(from ui.ShopControl, to ui.ShopControlKi
 			return false
 		}
 		shelf := t.deal().Shelf(t.rack()[t.shopChosen].shelf)
-		return (to == ui.ShopControlTableCell || to == ui.ShopControlPackCell) && t.shelfBase+from.Index < len(shelf) && shelf[t.shelfBase+from.Index].Count > 0
+		return (to == ui.ShopControlTableCell || to == ui.ShopControlPackCell) && t.shelfBase+from.Index < len(shelf) && !sim.EmptyShopPlace(shelf[t.shelfBase+from.Index].Count)
 	}
 	return false
 }

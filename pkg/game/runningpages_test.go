@@ -407,9 +407,9 @@ func TestNetworkShopSellsItsOneUnitToOneOfTwoHeroes(t *testing.T) {
 		}
 		stock, _ := f.live.world.ShopStock(f.townUI.visit.building.Structure)
 		for k := range stock.Shelves {
-			shown := slices.ContainsFunc(f.townUI.deal().Shelf(ShopShelf(k)), func(i ShopItem) bool { return i.Count != 0 })
-			if len(stock.Shelves[k]) != 0 || shown {
-				t.Fatalf("engine %d: shelf %d still holds the sold unit", i, k)
+			shown := slices.ContainsFunc(f.townUI.deal().Shelf(ShopShelf(k)), func(i ShopItem) bool { return !sim.EmptyShopPlace(i.Count) })
+			if k == 0 && (len(stock.Shelves[k]) != 1 || !sim.EmptyShopPlace(stock.Shelves[k][0].Count)) || k != 0 && len(stock.Shelves[k]) != 0 || shown {
+				t.Fatalf("engine %d: shelf %d holds %+v, want one empty place on shelf 0 and nothing sold left", i, k, stock.Shelves[k])
 			}
 		}
 	}
@@ -433,5 +433,135 @@ func TestNetworkShopSellsItsOneUnitToOneOfTwoHeroes(t *testing.T) {
 	stock, _ := s.f[0].live.world.ShopStock(s.f[0].townUI.visit.building.Structure)
 	if left := s.f[0].townUI.deal().worldShelves(); len(stock.Tables) != 0 || len(left[0]) != 1 || left[0][0].Count != 1 {
 		t.Fatalf("after his leave the other sees %v, tables %v", left[0], stock.Tables)
+	}
+}
+
+// Two customers in a second-game map Shop look at the same shelf: when one
+// buys the last unit of place 0, place 0 stays empty on both screens without
+// shifting place 1, clicking the empty place buys nothing, and a concurrent
+// request on the same place refuses rather than taking another item.
+func TestSecondGameMapShopKeepsSoldOutPlaceEmptyForTwoCustomers(t *testing.T) {
+	const firstCode, secondCode = 0x0e00 | 70, 0x0e00 | 71
+	s := newRulesSession(t, visitCases()[1], [2]string{"", ""})
+	s.turns(t, 1)
+	var hero [2]sim.EntityID
+	var slot [2]uint32
+	for i, f := range s.f {
+		slot[i] = f.live.localSlot
+		hero[i] = netPlayHero(t, f.live, slot[i]).ID
+	}
+	for _, f := range s.f {
+		if !f.live.world.CheatAddGold(slot[0], 1000) || !f.live.world.CheatAddGold(slot[1], 1000) {
+			t.Fatal("the purse fixture was refused")
+		}
+	}
+	s.enterShops(t, hero)
+
+	firstItem := ShopItem{Code: firstCode, Price: 50, Count: 1}
+	secondItem := ShopItem{Code: secondCode, Price: 90, Count: 1}
+	for i, f := range s.f {
+		stockPage(f.townUI, [shopShelfCount][]ShopItem{{firstItem, secondItem}}, s.f[1-i].live.world)
+		f.townUI.click(ui.ShopControlShelfPick, 0)
+	}
+	s.turns(t, 1)
+
+	// Customer 0 buys place 0 (firstItem); place 0 stays empty on both screens
+	// and secondItem stays at place 1.
+	missionShopBuy(s.f[0].townUI)
+	s.turns(t, 4)
+
+	for i, f := range s.f {
+		stock, ok := f.live.world.ShopStock(f.townUI.visit.building.Structure)
+		if !ok || len(stock.Shelves[0]) != 2 || !sim.EmptyShopPlace(stock.Shelves[0][0].Count) || stock.Shelves[0][1].Code != secondCode || stock.Shelves[0][1].Count != 1 {
+			t.Fatalf("engine %d: world shelf 0 = %+v, want [empty first, second(1)]", i, stock.Shelves[0])
+		}
+		v := f.townUI.ShopScreen()
+		shown := f.townUI.deal().Shelf(0)
+		if !v.Shelf[0].Emptied || v.Shelf[0].Occupied() || !v.Shelf[1].Occupied() || len(shown) != 2 || !sim.EmptyShopPlace(shown[0].Count) || shown[1].Code != secondCode || shown[1].Count != 1 {
+			t.Fatalf("engine %d: screen shelf = [%+v, %+v], shown = %+v, want empty place 0 and secondItem at place 1", i, v.Shelf[0], v.Shelf[1], shown)
+		}
+	}
+
+	// Clicking the empty place 0 on customer 1's screen buys nothing.
+	packBefore, purseBefore := missionShopPack(s.f[1], hero[1])
+	missionShopBuy(s.f[1].townUI)
+	s.turns(t, 4)
+	if packAfter, purseAfter := missionShopPack(s.f[1], hero[1]); !slices.Equal(packAfter, packBefore) || purseAfter != purseBefore || len(s.f[1].townUI.deal().Table()) != 0 {
+		t.Fatalf("click on empty place bought something: pack %x -> %x, purse %d -> %d, table %+v", packBefore, packAfter, purseBefore, purseAfter, s.f[1].townUI.deal().Table())
+	}
+
+	// Save/load of the World keeps the empty place on shelf 0.
+	raw, err := s.f[0].live.world.MarshalBinary()
+	if err != nil {
+		t.Fatalf("marshal world: %v", err)
+	}
+	var cold sim.World
+	if err := cold.UnmarshalBinary(raw); err != nil {
+		t.Fatalf("unmarshal world: %v", err)
+	}
+	if loaded, ok := cold.ShopStock(s.f[0].townUI.visit.building.Structure); !ok || len(loaded.Shelves[0]) != 2 || !sim.EmptyShopPlace(loaded.Shelves[0][0].Count) || loaded.Shelves[0][1].Count != 1 {
+		t.Fatalf("loaded shelf 0 = %+v, want [empty first, second(1)]", loaded.Shelves[0])
+	}
+
+	// Customer 0 leaves and enters again: his list has no empty place, its one
+	// place names secondItem, and customer 1 keeps both of his.
+	s.f[0].townUI.CloseMissionShop()
+	s.f[0].live.settleVisits()
+	s.turns(t, 4)
+	s.f[0].live.useStructure(uint32(hero[0]), uint32(s.f[0].live.world.Structures()[0].ID))
+	for n := 0; !returnHeroEntity(t, s.f[0], hero[0]).OffMap; n++ {
+		if n == 1000 {
+			t.Fatal("customer 0 never entered again")
+		}
+		s.turns(t, 1)
+	}
+	s.step(t, "the Shop page again", s.f[0].townUI.MissionShopOpen)
+	s.turns(t, 1)
+	if page := s.f[0].townUI; !page.shownRoom() {
+		page.shop.shown = nil
+	}
+	s.f[0].townUI.openStockedShopShelf()
+	building := s.f[0].townUI.visit.building.Structure
+	mine, _, _ := s.f[0].live.world.ShopStockFor(building, slot[0])
+	theirs, _, _ := s.f[0].live.world.ShopStockFor(building, slot[1])
+	if shown := s.f[0].townUI.deal().Shelf(0); len(mine.Shelves[0]) != 1 || len(theirs.Shelves[0]) != 2 || len(shown) != 1 || shown[0].Code != secondCode {
+		t.Fatalf("after entry again: lists %+v and %+v, shown %+v", mine.Shelves[0], theirs.Shelves[0], shown)
+	}
+	before := s.f[0].live.world.Purse(slot[0])
+	missionShopBuy(s.f[0].townUI)
+	s.turns(t, 4)
+	for i, f := range s.f {
+		stock, _ := f.live.world.ShopStock(building)
+		if paid := before - f.live.world.Purse(slot[0]); paid != uint32(secondItem.Price) || len(stock.Shelves[0]) != 2 || !sim.EmptyShopPlace(stock.Shelves[0][1].Count) {
+			t.Fatalf("engine %d: the buy by his own place paid %d, shelf 0 = %+v", i, paid, stock.Shelves[0])
+		}
+	}
+
+	// Two customers concurrently requesting place 0 of two identical books:
+	// only one gets place 0; place 1 is untouched.
+	book := ShopItem{Code: 0x0e81, Kind: 5, Price: 40, Count: 1}
+	for i, f := range s.f {
+		stockPage(f.townUI, [shopShelfCount][]ShopItem{{book, book}}, s.f[1-i].live.world)
+		f.townUI.click(ui.ShopControlShelfPick, 0)
+	}
+	s.turns(t, 1)
+	var purse [2]uint32
+	for i, f := range s.f {
+		purse[i] = f.live.world.Purse(slot[i])
+		missionShopBuy(f.townUI)
+	}
+	s.turns(t, 4)
+	bought := 0
+	for i, f := range s.f {
+		if f.live.world.Purse(slot[i]) < purse[i] {
+			bought++
+		}
+		stock, _ := f.live.world.ShopStock(f.townUI.visit.building.Structure)
+		if len(stock.Shelves[0]) != 2 || !sim.EmptyShopPlace(stock.Shelves[0][0].Count) || stock.Shelves[0][1].Count != 1 {
+			t.Fatalf("engine %d: concurrent buy left shelf 0 = %+v, want [empty, book(1)]", i, stock.Shelves[0])
+		}
+	}
+	if bought != 1 {
+		t.Fatalf("%d customers bought place 0, want 1", bought)
 	}
 }

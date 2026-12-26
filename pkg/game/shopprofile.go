@@ -10,20 +10,23 @@ import (
 )
 
 type shopProfile struct {
-	shown                       func(*townScreen) bool
-	visits                      visitRule
-	resetCategoryOnFill         bool
-	binding                     func(*townScreen) shopBinding
-	fallback                    ShopShelf
-	home                        func(*Shop, ShopPlace) ShopShelf
-	shelve                      func(*Shop, ShopItem) ShopShelf
-	put                         func(*Shop, []ShopItem, ShopItem) []ShopItem
-	order                       func(*Shop) func([]ShopItem) []int
-	join                        func(ShopItem, ShopItem) bool
-	lotJoin                     func(ShopItem, ShopItem) bool
-	refuseClientPriceZero       bool // the table refuses an item of client price 0
-	fill                        func(*Shop, *mapload.Table, shopDrawSource) [shopShelfCount][]ShopItem
-	rawStream, derivedRecords   bool
+	shown                     func(*townScreen) bool
+	visits                    visitRule
+	resetCategoryOnFill       bool
+	binding                   func(*townScreen) shopBinding
+	fallback                  ShopShelf
+	home                      func(*Shop, ShopPlace) ShopShelf
+	shelve                    func(*Shop, ShopItem) ShopShelf
+	put                       func(*Shop, []ShopItem, ShopItem) []ShopItem
+	order                     func(*Shop) func([]ShopItem) []int
+	join                      func(ShopItem, ShopItem) bool
+	lotJoin                   func(ShopItem, ShopItem) bool
+	refuseClientPriceZero     bool // the table refuses an item of client price 0
+	fill                      func(*Shop, *mapload.Table, shopDrawSource) [shopShelfCount][]ShopItem
+	rawStream, derivedRecords bool
+	// keepsEmptyShopPlaces is the World's rule of the same name as the page
+	// holds it: a sold-out place stays, and a request names its place.
+	keepsEmptyShopPlaces        bool
 	departures, stages, unlocks []shopRecordPatch
 	unsold                      []data.ItemCode
 }
@@ -35,8 +38,9 @@ var chapterShopProfile = shopProfile{
 	shown:     func(t *townScreen) bool { return t.displayRoom() == "shop" },
 	fallback:  ShelfMagic,
 	rawStream: false, derivedRecords: true,
-	resetCategoryOnFill: false,
-	departures:          nil, stages: nil, unlocks: nil,
+	keepsEmptyShopPlaces: false,
+	resetCategoryOnFill:  false,
+	departures:           nil, stages: nil, unlocks: nil,
 	unsold: []data.ItemCode{data.QuestDocumentCode}, // the owner: the Quest Documents are not sold
 	// The undo and the drag back file by type (SHOP-162, SHOP-164).
 	home:   func(s *Shop, p ShopPlace) ShopShelf { return shopShelfForItem(p.ShopItem, s.tbl) },
@@ -74,8 +78,9 @@ var bankShopProfile = shopProfile{
 	binding:   (*townScreen).bankShopRow,
 	fallback:  ShelfBooks,
 	rawStream: true, derivedRecords: false,
-	resetCategoryOnFill: true,
-	unsold:              nil,
+	keepsEmptyShopPlaces: true,
+	resetCategoryOnFill:  true,
+	unsold:               nil,
 	// The undo and the drag back return an item to its shelf (R2-ENGINE-2340).
 	home:   func(_ *Shop, p ShopPlace) ShopShelf { return p.From },
 	shelve: bankShopPlace,
