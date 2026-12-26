@@ -80,10 +80,12 @@ func TestReleaseSoundOptions1187InstalledControls(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		wantEffects, wantSpeech := 1, 0
+		// A slider has no click (MENU-149): the effects and speech sliders
+		// ask for their test sample at the release, music for nothing.
+		wantEffects, wantSpeech := 0, 0
 		if audio.Channel(channel) == audio.EffectsChannel {
-			wantEffects = 2
-			if len(effectsRec.samples) != wantEffects || !slices.Equal(effectsRec.samples[1].PCM, sword.PCM) {
+			wantEffects = 1
+			if len(effectsRec.samples) != wantEffects || !slices.Equal(effectsRec.samples[0].PCM, sword.PCM) {
 				t.Fatal("effects release did not request the complete installed sword sample", len(effectsRec.samples))
 			}
 		}

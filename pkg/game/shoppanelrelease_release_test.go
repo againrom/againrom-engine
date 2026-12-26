@@ -238,7 +238,12 @@ func releaseShopBuyToPack(t *testing.T, app *ui.App, f *FrontEnd, code uint16) i
 			}
 		}
 	}
-	step(point("shelf", 0), "press")
+	// A bought-out good keeps its shelf cell, so the cell is found by code.
+	shelf, err := f.townUI.headlessShopCell("shelf", code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	step(point("shelf", shelf), "press")
 	step(point("table", 0), "move", "release")
 	step(point("button", 1), "press", "release")
 	wheel := point("pack", 1)

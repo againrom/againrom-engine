@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"againrom/internal/firstgame"
@@ -189,6 +190,19 @@ func counterInstalledCast(t *testing.T, f *FrontEnd, app *ui.App) uint16 {
 	// A tip left open goes on into the next mission and takes the clicks on its
 	// list (MENU-137).
 	f.live.view.ClearMissionTip()
+	// The derive at a mission's start can leave a member points short of his
+	// new maximum (UNIT-1005). The casts he answers with take records and
+	// recompute him, so they end first; the first record is then theirs.
+	var own []uint16
+	short := slices.ContainsFunc(f.live.mission.ids, func(id sim.EntityID) bool {
+		e, _ := f.live.entity(id)
+		return e.HP < e.MaxHP
+	})
+	for n := 0; short && n < 16; n++ {
+		for _, ev := range f.LiveAdvanceCasts(1) {
+			own = append(own, ev.Records...)
+		}
+	}
 	caster := f.live.mission.ids[0]
 	flightLearn(t, f.live, caster, 21)
 	f.live.push()
@@ -211,6 +225,9 @@ func counterInstalledCast(t *testing.T, f *FrontEnd, app *ui.App) uint16 {
 			}
 			if !ev.Produced || len(ev.Records) != 1 || ev.Records[0] != want {
 				t.Fatalf("installed pointer cast records %+v, want first id %d", ev, want)
+			}
+			if len(own) > 0 {
+				return own[0]
 			}
 			return want
 		}

@@ -197,11 +197,10 @@ func TestReleaseMapEditorSavesADanglingScriptAndNamesIt(t *testing.T) {
 			t.Fatalf("undo stock cleanup: %v", err)
 		}
 	}
-	target = filepath.Join(dir, "undone.alm") // Save As makes a new file
-	_ = e.Key("saveas")
-	e.TextInput(target)
-	if err := e.Key("enter"); err != nil {
-		t.Fatalf("Save As after the undo: %v", err)
+	// The map follows the file of its Save As, so the next save asks no name
+	// and writes over it.
+	if err := e.Key("saveas"); err != nil || e.Dirty() {
+		t.Fatalf("Save after the undo: %v dirty %v", err, e.Dirty())
 	}
 	if got, err := os.ReadFile(target); err != nil || !bytes.Equal(got, installed) {
 		t.Fatalf("saved map: %v", err)

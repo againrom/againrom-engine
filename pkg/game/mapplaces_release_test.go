@@ -62,9 +62,16 @@ func TestReleaseMapPlacesSaveTheHeroAndSellToTwo(t *testing.T) {
 			}
 			f.live.useStructure(uint32(ids[0]), uint32(place.ID))
 			if place.Kind == 66 {
+				// The entry has posted the line once; the inn posts it again.
 				line := f.live.view.Words().SaveAcknowledgement
 				placesStep(t, app, "saved line on "+m.Source, func() bool {
-					return line != "" && slices.ContainsFunc(f.live.view.MessageLines(), func(l ui.MessageLine) bool { return l.Text == line })
+					n := 0
+					for _, l := range f.live.view.MessageLines() {
+						if l.Text == line {
+							n++
+						}
+					}
+					return line != "" && n >= 2
 				})
 				got, err := f.readStoredCharacter(CharacterStore{Dir: dir}, firstCharacterFiles, c.file)
 				if err != nil || got.items == nil || got.purse != w.Balance(sessionSeat) {
@@ -102,7 +109,10 @@ func TestReleaseMapPlacesSaveTheHeroAndSellToTwo(t *testing.T) {
 				rack := slices.IndexFunc(s.rack()[:], func(r shopRack) bool { return r.stocked && r.shelf == ShopShelf(shelf) })
 				s.click(ui.ShopControlShelfPick, rack)
 				before := placesPack(t, f, id)
-				s.ShopClick(ui.ShopControl{Kind: ui.ShopControlShelfCell, Index: 0})
+				// A bought-out good keeps its shelf cell, empty.
+				_, goods := s.shelfGrid()
+				cell := slices.IndexFunc(goods, func(item ShopItem) bool { return item.Count > 0 })
+				s.ShopClick(ui.ShopControl{Kind: ui.ShopControlShelfCell, Index: cell - s.shelfBase})
 				if len(s.deal().Table()) != 1 {
 					t.Fatalf("%s: nothing went on the table from shelf %d", m.Source, shelf)
 				}

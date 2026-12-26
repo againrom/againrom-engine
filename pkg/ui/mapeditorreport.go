@@ -137,6 +137,8 @@ type reportState struct {
 	// corner marks the MCP server connection window: the report stands in
 	// the top right corner of the editor window instead of the list popup.
 	corner bool
+	// fromSave marks the report a save opened, through later checks of it.
+	fromSave bool
 }
 
 // ReportOpen reports whether the report panel is showing, and its findings.
@@ -215,9 +217,9 @@ func (e *MapEditor) refreshBarReport() {
 			e.openGoals(host, selected, false)
 		}
 	} else if host, ok := e.checker(); ok && e.checkShown() {
-		rows := host.Report()
+		rows, fromSave := host.Report(), e.report.fromSave
 		e.openReport(rows, e.checkReportTitle(rows), nil)
-		e.report.outcome = e.word("editor.report.checked")
+		e.report.outcome, e.report.fromSave = e.word("editor.report.checked"), fromSave
 	}
 	e.report.sel = max(0, min(selected, len(e.report.rows)-1))
 }
@@ -240,8 +242,8 @@ func (e *MapEditor) afterSave() int {
 	errs, warnings := CountFindings(rows)
 	if errs > 0 {
 		e.openReport(rows, fmt.Sprintf(e.word("editor.report.saved.errors"), errs, warnings), nil)
-		e.report.outcome = e.word("editor.report.saved")
-	} else if e.report.outcome == e.word("editor.report.saved") {
+		e.report.outcome, e.report.fromSave = e.word("editor.report.saved"), true
+	} else if e.report.fromSave {
 		e.closeReport() // the errors of an earlier save are gone
 	}
 	return errs

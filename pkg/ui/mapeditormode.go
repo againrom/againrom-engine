@@ -500,6 +500,7 @@ func (e *MapEditor) openReport(rows []InspectionFinding, note string, goals []In
 	e.report.goals = goals
 	e.report.corner = false
 	e.report.outcome, e.report.hint, e.report.copies = "", "", nil
+	e.report.fromSave = false
 	e.report.flagged = map[RecordRef]bool{}
 	for _, f := range rows {
 		if f.Kind != "" {

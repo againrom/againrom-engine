@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -91,9 +92,20 @@ func TestEditorSavesIntoTheModMissionPath(t *testing.T) {
 	if written, _ := os.ReadFile(want); !bytes.Equal(written, s.model.Bytes()) {
 		t.Fatal("the second save did not replace the mod's map")
 	}
+	// The outside version the save replaced stays beside the map as a copy.
 	entries, _ := os.ReadDir(filepath.Dir(want))
-	if len(entries) != 1 {
-		t.Fatalf("the mod's map folder holds %d files", len(entries))
+	var kept []string
+	for _, entry := range entries {
+		if entry.Name() != filepath.Base(want) {
+			b, err := os.ReadFile(filepath.Join(filepath.Dir(want), entry.Name()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			kept = append(kept, string(b))
+		}
+	}
+	if len(entries) != 2 || !slices.Equal(kept, []string{"older"}) {
+		t.Fatalf("the mod's map folder holds %d files, copies %q", len(entries), kept)
 	}
 }
 

@@ -204,7 +204,7 @@ func TestAutosaveQueueReleasesFinishedCaptures(t *testing.T) {
 			t.Errorf("finished capture %d still held", i)
 		}
 	}
-	if q.pending != nil || len(q.take(true)) != 4 {
+	if q.pending != nil || len(q.take(false)) != 4 {
 		t.Fatal("idle queue should hold only the four results")
 	}
 }

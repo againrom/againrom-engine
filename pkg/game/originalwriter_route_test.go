@@ -11,6 +11,7 @@ import (
 
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
+	"againrom/pkg/ui"
 )
 
 type fakeOriginalCityDocument struct {
@@ -207,13 +208,13 @@ func TestSaveSeamsUsesOneProducerAcrossProvenance(t *testing.T) {
 func TestSaveSeamsRejectsInvalidCurrentStateWithoutPublishing(t *testing.T) {
 	f, document := originalCityRouteFixture(t)
 	document.err = errors.New("obsolete writer must not choose the route")
-	f.Town.gold = 1 << 32
+	f.quickSpells[0] = ui.Shortcut{Spell: 1, Item: "both a spell and an item"}
 	before := mapload.CloneParty(f.Carried)
 	dir := t.TempDir()
 	save, _, _ := f.SaveSeams(SaveStore{Dir: dir}, OriginalStore{}, nil)
 	name, err := save(false)
 	if name != "" || err == nil {
-		t.Fatal("invalid current purse accepted", name, err)
+		t.Fatal("invalid current shortcut accepted", name, err)
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil || len(entries) != 0 {

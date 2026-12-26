@@ -275,6 +275,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] In the map editor, the list of errors from a save now closes at the next save without errors, also after an undo in between.
 - [ROM1] One tavern speaker can give several one-time talks in order without offering a mission. Each talk has its own box on the campaign graph.
 - [ROM1] A speaker with several quests leaves when the only quest left on offer is already on the world map.
 - [ROM1] Saves now record whether the party is home even when the town is at the centre of the map. Missions without coordinates can appear beside it.

@@ -166,7 +166,9 @@ func TestReleaseOriginalCellTriggers1106AppOverlayAndNativeEntry(t *testing.T) {
 			pending, _ := cellAppSaveFresh1106(t, f, app, SaveStore{Dir: t.TempDir()}, "pending-entry")
 			nextProjectile := f.live.world.SavedProjectiles().FreeIndex
 			a, b := sim.StepReported(f.live.world, nil), sim.StepReported(pending.live.world, nil)
-			wantEvent := sim.ScriptCastEvent{Produced: true, Records: []uint16{nextProjectile}, Spell: 13, FromX: wantCast.FromX, FromY: wantCast.FromY, ToX: 21, ToY: 63}
+			wantEvent := sim.ScriptCastEvent{Produced: true, Records: []uint16{nextProjectile}, Spell: 13, FromX: wantCast.FromX, FromY: wantCast.FromY, ToX: 21, ToY: 63,
+				// A bolt at a unit names it, and the picture follows him.
+				Victims: []sim.CastVictim{{ID: id, X: 21, Y: 63}}}
 			if !reflect.DeepEqual(a, b) || f.live.world.Hash() != pending.live.world.Hash() || len(a.ScriptCasts) != 1 || !reflect.DeepEqual(a.ScriptCasts[0], wantEvent) {
 				t.Fatalf("pending native cast continuation: %+v / %+v", a.ScriptCasts, b.ScriptCasts)
 			}

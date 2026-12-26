@@ -54,6 +54,9 @@ func TestReleaseCastCursorFollowsTheSpellKind(t *testing.T) {
 			t.Fatalf("missing party member %d", n)
 		}
 		e.X, e.Y = int32(29+4*n), 50
+		// The derive at a mission's start ends the party's saved maxima
+		// (UNIT-1005), so the pools that outlast the casts are set here.
+		e.HP, e.MaxHP, e.Mana, e.MaxMana = 30000, 30000, 1000, 1000
 		actors = append(actors, e)
 	}
 	foeOwner := uint32(0)

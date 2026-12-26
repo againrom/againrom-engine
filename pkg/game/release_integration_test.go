@@ -1460,6 +1460,12 @@ func TestReleaseReniestaTavernJoinAndMapKeepBothCharacters(t *testing.T) {
 			}
 			after.Carry = nil
 		}
+		if before.Kept != nil {
+			// The derive at a mission's start ends the kept maxima (UNIT-1005).
+			kept := before.Kept.Clone()
+			kept.HealthMax, kept.ManaMax = 0, 0
+			before.Kept = kept
+		}
 		if !reflect.DeepEqual(before, after) {
 			t.Fatalf("opening mission 30 changed party member %d beyond the verified Carry projection", i)
 		}

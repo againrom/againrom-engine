@@ -401,27 +401,27 @@ func TestReleaseSaveDialog1173TownPairOverwriteAndRefusal(t *testing.T) {
 			t.Fatal("SAVE changed current purse")
 		}
 	}
-	gold := f.Town.gold
-	f.Town.gold = 1 << 32
+	bound := f.quickSpells[0]
+	f.quickSpells[0] = ui.Shortcut{Spell: 1, Item: "both a spell and an item"}
 	openMissionGameMenu(t, app)
 	if err := app.HeadlessGameMenuAction("save"); err != nil {
 		t.Fatal(err)
 	}
-	if err := app.HeadlessSaveEdit(dir, "Malformed purse", ui.SaveSAV); err != nil {
+	if err := app.HeadlessSaveEdit(dir, "Malformed shortcut", ui.SaveSAV); err != nil {
 		t.Fatal(err)
 	}
 	if err := app.HeadlessSaveAction("save"); err == nil {
-		t.Fatal("invalid current purse was saved")
+		t.Fatal("invalid current shortcut was saved")
 	}
-	for _, ext := range []string{".ags", ".sav"} {
-		if _, err := os.Stat(filepath.Join(dir, "Malformed purse"+ext)); !os.IsNotExist(err) {
+	for _, ext := range []string{".ags", ".sav", ".savx"} {
+		if _, err := os.Stat(filepath.Join(dir, "Malformed shortcut"+ext)); !os.IsNotExist(err) {
 			t.Fatal("failed preparation published output", err)
 		}
 	}
-	if f.Town.gold != 1<<32 {
-		t.Fatal("failed preparation changed current purse")
+	if f.quickSpells[0].Item == "" {
+		t.Fatal("failed preparation changed the current shortcut")
 	}
-	f.Town.gold = gold
+	f.quickSpells[0] = bound
 	if err := app.HeadlessSaveAction("save"); err != nil {
 		t.Fatal("valid current SAV retry", err)
 	}

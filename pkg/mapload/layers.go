@@ -101,7 +101,7 @@ func ModItemOf(items []ModItem, code data.ItemCode) (ModItem, bool) {
 	if own < 0 {
 		return ModItem{}, false
 	}
-	out.Own, out.Material, out.MaterialMod = code.Own(), items[own].Key, items[own].Mod
+	out.Code, out.Own, out.Material, out.MaterialMod = code.Word(), code.Own(), items[own].Key, items[own].Mod
 	return out, true
 }
 

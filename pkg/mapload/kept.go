@@ -164,10 +164,14 @@ func (k *KeptActor) Clone() *KeptActor {
 }
 
 // DeriveAtEntry ends the held maxima after placement. The spawn already
-// used the full experience for every other native field (UNIT-1005).
+// used the full experience for every other native field (UNIT-1005). A plain
+// Unit derives nothing and keeps his maxima (UNIT-DERIVE-003).
 func DeriveAtEntry(w *sim.World, party []PartyMember, ids []sim.EntityID, t *Table) {
 	for i := range party[:min(len(party), len(ids))] {
 		p := &party[i]
+		if p.UnitMember() {
+			continue
+		}
 		p.dropKeptPools()
 		d, _, _ := PartySpawnWithTable(*p, t)
 		if !p.Profile.HealthColumn {

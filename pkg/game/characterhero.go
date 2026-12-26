@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alch"
@@ -18,7 +19,9 @@ import (
 // empty where that writer, or the reader of the file, does not take him.
 func firstArchive(member mapload.PartyMember, t *mapload.Table) []byte {
 	p, err := absentHero(member, t)
-	if err != nil {
+	// A count past the record's word stands beside the records, and the first
+	// game's file has no place for it.
+	if err != nil || slices.ContainsFunc(p.Template.Items, func(r currentOwnedObject) bool { return r.CountLift != nil }) {
 		return nil
 	}
 	blob, err := sav.EncodeActorArchive(p.Template.Records)
