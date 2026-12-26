@@ -3149,7 +3149,8 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 			if in.PrimaryPressed && on {
 				s.TownSquarePress(p, true)
 			}
-			if in.PrimaryReleased || in.Unfocused {
+			offPanel := len(v.Page.Buttons) > 0 && forgetOffPanel(&a.townSurfacePress.buttonLatch, p, on, func(int) bool { return true }, v.Page.pressPlaces()...)
+			if offPanel || in.PrimaryReleased || in.Unfocused {
 				s.TownSquarePress(p, false)
 			}
 		}

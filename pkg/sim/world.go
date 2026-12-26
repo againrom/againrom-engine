@@ -864,8 +864,7 @@ type Entity struct {
 // existed — which is what makes writing it a change of ownership and not a
 // change of behaviour.
 const (
-	// Native state 2 records only post-transfer completion, not original
-	// state 2's still-unimplemented walk/pending-order/progress machine.
+	// State 2 with PendingPickup holds action 2 before an empty completion.
 	actorStatePickupComplete uint8 = 2
 	actorStateEngage         uint8 = 3
 	actorStateGuard          uint8 = 0xb

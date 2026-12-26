@@ -189,10 +189,9 @@ func (w *World) SetSackDocuments(docs SackDocuments) { w.sackDocuments = docs }
 // stepSackPickup is the pickup order's own arm for unit i. The Step that left
 // the taker at rest on the cell was his arrival; this one takes and the next
 // completes (AI-STATE-011 arm 2, ITEM-PICK-016). A dead or off-map taker's
-// order is cancelled. A sack gone completes without a transfer (AI-645) once
-// the taker's walk has ended. A refused take ends the order. A collect order
-// answers its next search in Order (afterCollect). Stone holds the order
-// (AI-513). It reports a completed pickup.
+// order is cancelled. With no sack, the walk tail can acquire before the
+// group pass admits action 2. That action keeps the order for one step
+// (AI-645, AI-1092, AI-1380). It reports a step spent on the pickup.
 func (w *World) stepSackPickup(i int, obs *castObs) (completed bool) {
 	e := w.entities[i]
 	if e.PendingOrder.Kind != PendingPickup && e.PendingOrder.Kind != PendingCollect {
@@ -212,14 +211,40 @@ func (w *World) stepSackPickup(i int, obs *castObs) (completed bool) {
 		}
 		return completed
 	}
-	sack, ok := w.groundSackAt(e.PendingOrder.X, e.PendingOrder.Y)
 	there := e.X == e.PendingOrder.X && e.Y == e.PendingOrder.Y
-	if !w.sackPickupArrived(i) || !there && (ok || e.HasTarget) {
+	if !w.sackPickupArrived(i) || !there && e.HasTarget {
 		return completed
 	}
-	if !ok {
+	sack, ok := w.groundSackAt(e.PendingOrder.X, e.PendingOrder.Y)
+	if !there && ok {
+		return completed
+	}
+	if !ok && there && e.ActorState != actorStatePickupComplete {
+		actor := &w.entities[i]
+		if !tickClocks[w.game.tickClock].scriptPassStep(w) {
+			w.answerRefusedRoute(i, refusedWalk)
+			if actor.PendingOrder.Kind == PendingPickup {
+				actor.PendingOrder.Stored, actor.PendingOrder.RowAdmitted = true, false
+			}
+			return false
+		}
+		w.clearOrder(i)
+		actor.clearActiveAttack()
+		actor.clearGroupSpeed()
+		actor.PendingOrder.RowAdmitted = true
+		actor.ActorState = actorStatePickupComplete
+		o := w.ensureSavedOrder(i)
+		w.syncSavedOrderState(i)
+		o.Raw[8], o.Raw[9] = 7, 0
+		return true
+	}
+	if !ok || e.ActorState == actorStatePickupComplete {
 		if w.CompleteSackPickup(e.ID) {
 			completed = true
+			if there {
+				w.stepPickupCompletion(i)
+				w.stopTargetOrder(i)
+			}
 		}
 		obs.recordSackPickup(SackPickupSettled{w.afterCollect(i, e.PendingOrder, SackPickup{Taker: e.ID}), SackPickupNone})
 		return completed

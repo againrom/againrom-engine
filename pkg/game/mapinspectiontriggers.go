@@ -42,7 +42,7 @@ type inspectionScript struct {
 // inspectScript adds the script's records and model to d. Records and lines
 // carry the font's bytes through text; the model's names stay UTF-8, the text
 // the name fields edit.
-func inspectScript(d *ui.InspectionDocument, m *alm.Map, script alm.Script, limits scriptprofile.Profile, text func(string) string, player alm.TextField) {
+func inspectScript(d *ui.InspectionDocument, m *alm.Map, script alm.Script, limits scriptprofile.Profile, text func(string) string, player alm.TextField, tables ...*mapload.Table) {
 	s := inspectionScript{doc: d, m: m, profile: limits, text: text, player: player, conditions: make(map[uint32][]alm.ScriptNode), actions: make(map[uint32][]alm.ScriptNode), units: make(map[uint32][]ui.InspectionTarget), groups: make(map[uint32][]ui.InspectionTarget), structures: make(map[uint32][]ui.InspectionTarget)}
 	for _, n := range script.Conditions {
 		s.conditions[n.ID] = append(s.conditions[n.ID], n)
@@ -50,10 +50,17 @@ func inspectScript(d *ui.InspectionDocument, m *alm.Map, script alm.Script, limi
 	for _, n := range script.Actions {
 		s.actions[n.ID] = append(s.actions[n.ID], n)
 	}
+	var fates []mapload.PlacementFate
+	if len(tables) > 0 {
+		fates = mapload.PlacementFates(m, tables[0])
+	}
 	for _, r := range d.Records {
 		t := ui.InspectionTarget{Cell: r.Cell, Size: r.Size}
 		switch r.Kind {
 		case ui.KindUnit:
+			if fates != nil && fates[r.Index].Refusal != mapload.Kept {
+				continue
+			}
 			u := m.Units[r.Index]
 			s.units[uint32(u.UnitID)] = append(s.units[uint32(u.UnitID)], t)
 			s.groups[u.GroupID] = append(s.groups[u.GroupID], t)
@@ -158,7 +165,7 @@ func inspectScript(d *ui.InspectionDocument, m *alm.Map, script alm.Script, limi
 		}
 		d.Records = append(d.Records, r)
 	}
-	areas, _ := mapload.ScriptAreas(m, script, limits.Ops)
+	areas, _ := mapload.ScriptAreas(m, script, limits.Ops, tables...)
 	for _, a := range areas {
 		node := model.Actions
 		if a.Condition {

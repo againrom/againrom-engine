@@ -328,12 +328,13 @@ func TestReleaseEveryInstalledMapListsItsScriptArmsAndWritesItsBytes(t *testing.
 		if len(goals) != len(rows) || goals[len(goals)-1].Index != -1 {
 			t.Fatalf("%s: %d arms listed for %d rows", key, len(goals), len(rows))
 		}
+		units := mapload.ScriptUnits(m, nil, x.table)
 		for _, g := range rows {
 			if g.node < 0 {
 				continue
 			}
 			arms[g.arm]++
-			if text, _, _ := describeTarget(m, ui.HeroLabels{Format: "party role %d"}, g.param, g.value); strings.Contains(text, "not on the map") {
+			if text, _, _ := describeTarget(m, ui.HeroLabels{Format: "party role %d"}, g.param, g.value, units); strings.Contains(text, "not on the map") {
 				t.Logf("%s: %s arm names %s", key, g.arm, text)
 			}
 		}

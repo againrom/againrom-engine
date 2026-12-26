@@ -643,7 +643,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 	script, scriptErr := m.Script()
 	if scriptErr == nil {
 		limits := model.Profile()
-		inspectScript(d, m, script, limits, plainText, model.TextField(alm.PlayerNameText))
+		inspectScript(d, m, script, limits, plainText, model.TextField(alm.PlayerNameText), x.table)
 		x.inspectNodeTexts(d.Script, model)
 		d.Script.Labels, d.Script.Cells = vars.shown()
 		d.Script.Taken = vars.taken()

@@ -165,18 +165,22 @@ func (n *netSeat) pollDoor(mw *mapWorld) {
 	late := time.Now().After(g.by)
 	slot := n.seats[1]
 	returning := mw.world.PlayerDisconnected(slot)
+	sameGuest := g.start != nil && g.start.Name == n.peerName && n.entrant != nil &&
+		g.start.Identity != 0 && g.start.Identity == n.entrant.Identity
 	switch {
 	case g.t.Err() != nil, late && !g.held,
 		g.start != nil && (g.start.Game != n.self.Game || n.self.unlike(*g.start, n.f.Words.Engine) != ""):
 		// His own game tells an unlike player why.
 		_ = g.t.Close()
 		n.guest = nil
+	case g.start != nil && !(returning && sameGuest) && n.sent.reserves(g.start.Name):
+		turnAway(g.t, n.gen, n.local, SessionNameTaken)
+		n.guest = nil
 	case late, g.start != nil && (!s.alone() || returning) && g.start.Name != n.peerName:
 		// The seat is another player's, or the old line of his own still holds.
 		turnAway(g.t, n.gen, n.local, SessionFull)
 		n.guest = nil
-	case g.start != nil && returning && (n.entrant == nil ||
-		g.start.Identity == 0 || g.start.Identity != n.entrant.Identity):
+	case g.start != nil && returning && !sameGuest:
 		turnAway(g.t, n.gen, n.local, SessionRefused)
 		n.guest = nil
 	case g.start != nil && g.held && !slices.Contains(s.players, slot) && (returning || !mw.world.PlayerLeaving(slot)):

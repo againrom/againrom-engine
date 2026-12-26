@@ -65,7 +65,7 @@ func (w *World) stepPickupCompletion(i int) {
 	if e.ActorState != actorStatePickupComplete || !e.Alive() {
 		return
 	}
-	if e.PendingOrder.Kind == PendingPickupComplete {
+	if e.PendingOrder.Kind == PendingPickup || e.PendingOrder.Kind == PendingPickupComplete {
 		return
 	}
 	// Script orders can change an existing command group without going

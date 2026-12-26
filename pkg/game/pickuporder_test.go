@@ -196,7 +196,7 @@ func TestALaterOrderCancelsAStandingPickup(t *testing.T) {
 // tick, lets a second body standing on the sack's cell take it (taken) or
 // leave it there; it walks that body away and
 // ticks until the hero's pickup order has ended and two further ticks have run.
-// It returns the hero then and the tick the pickup completed on (actor state 2).
+// It returns the hero then and the tick of the take (actor state 2).
 func vanishedSackRun(t *testing.T, taken bool) (*sim.World, *mapWorld, sim.Entity, int) {
 	t.Helper()
 	const other = poHeroID + 1
@@ -224,14 +224,17 @@ func vanishedSackRun(t *testing.T, taken bool) (*sim.World, *mapWorld, sim.Entit
 		mw.tick()
 		e, _ := mw.entity(poHeroID)
 		if completed < 0 && e.ActorState == 2 {
+			if taken && (!w.ScriptPassJustRan() || e.PendingOrder.Kind != sim.PendingPickup || !e.PendingOrder.RowAdmitted) {
+				t.Fatalf("tick %d: missing action 2 on the group pass: %+v", i, e.PendingOrder)
+			}
 			completed = i
 		}
 		if after < 0 && e.PendingOrder.Kind != sim.PendingPickup && !standingPickup(mw).set {
 			after = i
 		}
 	}
-	if after < 0 {
-		t.Fatal("the pickup order never ended")
+	if after < 0 || taken && after != completed+1 {
+		t.Fatalf("pickup ended on %d, action on %d, sack gone %v", after, completed, taken)
 	}
 	e, _ := mw.entity(poHeroID)
 	return w, mw, e, completed
@@ -254,8 +257,8 @@ func TestAPickupWhoseSackWentCompletesWithoutATransfer(t *testing.T) {
 	if got.X != poSackX || got.Y != poSackY {
 		t.Fatalf("the hero is at (%d,%d), want the sack's cell (%d,%d)", got.X, got.Y, poSackX, poSackY)
 	}
-	if done < 0 || done != controlDone {
-		t.Errorf("the pickup completed on tick %d, want %d, the tick a taken sack's completes on", done, controlDone)
+	if done < controlDone || done >= controlDone+16 {
+		t.Errorf("empty action on tick %d, want the first group pass from tick %d", done, controlDone)
 	}
 	if got.ActorState != 0xc || got.PostX != poSackX || got.PostY != poSackY || got.PendingOrder.Kind != sim.PendingNone || got.HasTarget {
 		t.Errorf("end state: actor state %#x post (%d,%d) pending %d target %v, want acquire 0xc, post at the cell, no pending order, no walk",

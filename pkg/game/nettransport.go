@@ -452,7 +452,7 @@ func (t *netTransport) takePeerEnd(gen, self uint32) SessionEnd {
 			continue
 		}
 		switch p.End {
-		case SessionLeft, SessionNoMap, SessionFull, SessionOver, SessionRefused, SessionKicked, SessionTooStrong, SessionTooWeak:
+		case SessionLeft, SessionNoMap, SessionFull, SessionOver, SessionRefused, SessionKicked, SessionTooStrong, SessionTooWeak, SessionNameTaken:
 			if p.Player != self && (p.End != SessionKicked || p.Out == self) {
 				end = p.End
 				continue

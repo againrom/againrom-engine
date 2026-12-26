@@ -19,6 +19,15 @@ func (w *World) sourceEquipmentEffects(i int, item ItemInstance, sign int32) boo
 	return true
 }
 
+func (s *SourceActor) addSight(amount int32, derive bool) {
+	if s.Class == 2 {
+		sourceWordAdd(s.Modifier[:], 16, amount<<8)
+	}
+	if s.Class != 2 || !derive {
+		s.Sight += uint16(amount << 8)
+	}
+}
+
 func (w *World) sourceItemEffect(i int, effect ItemEffect, sign int32) bool {
 	before := w.entities[i]
 	s := w.entities[i].SourceNow()
@@ -90,11 +99,7 @@ func (w *World) sourceItemEffect(i int, effect ItemEffect, sign int32) bool {
 	case kind == 18:
 		s.MoverSpeed += uint8(amount)
 	case kind == 19:
-		if s.Class == 2 {
-			sourceWordAdd(s.Modifier[:], 16, amount<<8)
-		} else {
-			s.Sight += uint16(amount << 8)
-		}
+		s.addSight(amount, true)
 	case kind >= 20 && kind <= 25:
 		off := 46 + 2*int(kind-20)
 		word(off)

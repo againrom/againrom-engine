@@ -100,6 +100,7 @@ const (
 	SessionKicked
 	SessionTooStrong
 	SessionTooWeak
+	SessionNameTaken
 )
 
 // SessionStart is what a network peer tells the other before turn zero: its
@@ -905,6 +906,8 @@ func sessionEndLine(words interface{ Text(string) string }, s *turnSchedule) str
 		return words.Text("session.net.kicked")
 	case SessionTooStrong:
 		return words.Text(joinRefusalWords[joinTooStrong])
+	case SessionNameTaken:
+		return words.Text("connect.samename")
 	case SessionTooWeak:
 		return words.Text(joinRefusalWords[joinTooWeak])
 	}

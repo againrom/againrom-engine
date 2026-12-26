@@ -584,7 +584,7 @@ type originalLoad struct {
 func (l originalLoad) scriptRecordSource() scriptRecordSource {
 	ms, src := l.ms, l.src
 	units := l.registry.numbered()
-	base := mapload.ScriptUnits(ms.Map, ms.Party)
+	base := mapload.ScriptUnits(ms.Map, ms.Party, l.in.table)
 	for _, body := range src.dead {
 		_, named := units[body.MapUnitID]
 		if id, ok := base[body.MapUnitID]; ok && !named && body.MapUnitID != 0 {

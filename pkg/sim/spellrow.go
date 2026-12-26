@@ -26,6 +26,8 @@ type spellRow struct {
 	poisonDivisor int32
 	// armRows: the arm table's second-game rows apply.
 	armRows bool
+	// Light and Darkness reach the derive only in the second game (UNIT-786, R2-ENGINE-7100).
+	lightDerives bool
 	// potionKeepsLarger: a second timed potion leaves the larger strength and
 	// the larger time (R2-ENGINE-1169); else its own (MAGIC-CONSUME-143).
 	potionKeepsLarger bool
@@ -44,6 +46,7 @@ var spellRows = [rules.SpellGameSecond + 1]spellRow{
 		drainCredits:  false,
 		poisonDivisor: 30,
 		armRows:       false,
+		lightDerives:  false,
 
 		potionKeepsLarger: false,
 		playerHealsFliers: false,
@@ -56,6 +59,7 @@ var spellRows = [rules.SpellGameSecond + 1]spellRow{
 		drainCredits:  true,
 		poisonDivisor: 45,
 		armRows:       true,
+		lightDerives:  true,
 
 		potionKeepsLarger: true,
 		playerHealsFliers: true,

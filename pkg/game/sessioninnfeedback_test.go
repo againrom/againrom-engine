@@ -75,7 +75,7 @@ func TestSessionInnControlsShowTheirPressAndSound(t *testing.T) {
 		return true
 	}
 	// press holds the named plaque, reports whether the page shows it held
-	// and the sounds it requested, then lets go off the plaque.
+	// and the sounds it requested, then leaves the panel and returns.
 	press := func(name string) (bool, []string) {
 		t.Helper()
 		at := centre(plaque[name])
@@ -86,8 +86,16 @@ func TestSessionInnControlsShowTheirPressAndSound(t *testing.T) {
 		keys := rec.keys(from)
 		rec.endAll()
 		held := s.composed.held > 0 && !same(rest, paint(), plaque[name])
+		pointer("move", image.Pt(481, 10))
+		if s.composed.held == 0 {
+			t.Fatalf("%s forgotten inside the panel", name)
+		}
 		pointer("move", image.Pt(320, 240))
-		pointer("release", image.Pt(320, 240))
+		if s.composed.held != 0 {
+			t.Fatalf("%s still held outside the panel", name)
+		}
+		pointer("move", at)
+		pointer("release", at)
 		if s.composed.held != 0 {
 			t.Fatalf("the release left plaque %d held", s.composed.held)
 		}
@@ -111,7 +119,7 @@ func TestSessionInnControlsShowTheirPressAndSound(t *testing.T) {
 		}
 	}
 	if !s.MissionShopOpen() {
-		t.Fatal("a press let go off the plaque left the Inn")
+		t.Fatal("a cancelled press left the Inn")
 	}
 	// Get acts on the chosen card; the action lists the page's rows again,
 	// the offer added above among them. Exit then acts on its release.

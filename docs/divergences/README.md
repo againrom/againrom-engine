@@ -184,6 +184,7 @@ and adds the new file to the table below.
 | `docs/divergences/owner-accepted/rom2/town.md` |
 | `docs/divergences/unknown/base/client.md` |
 | `docs/divergences/unknown/base/magic.md` |
+| `docs/divergences/unknown/base/simulation.md` |
 | `docs/divergences/unknown/rom1/audio.md` |
 | `docs/divergences/unknown/rom1/client.md` |
 | `docs/divergences/unknown/rom1/saves-original.md` |

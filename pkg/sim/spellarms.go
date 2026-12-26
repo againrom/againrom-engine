@@ -184,7 +184,7 @@ func (w *World) landEffectDelta(ti int, rule SpellRule, kind EffectKind, mag int
 }
 
 func (w *World) landEffectDeltaMode(ti int, rule SpellRule, kind EffectKind, mag int32, mode EffectMode) bool {
-	_, ok := w.applyEffectDeltaMode(ti, kind, w.landingMagnitude(ti, rule, kind, mag), mode)
+	_, ok := w.applyEffectDeltaMode(ti, kind, w.landingMagnitude(ti, rule, kind, mag), mode, rule.ID, true)
 	return ok || w.entities[ti].ActorLoad.Source.Class == 0
 }
 

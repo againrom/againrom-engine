@@ -145,3 +145,53 @@ func TestAPlacedHumanHoldsHisMapValuesUntilHisFirstDerive(t *testing.T) {
 		holds(t, w.entities[0], derived.Absorption)
 	})
 }
+
+func TestLightAndDarknessDeriveOnlyInTheSecondGame(t *testing.T) {
+	for _, second := range []bool{false, true} {
+		for _, dark := range []bool{false, true} {
+			rule := darkSightRow(second, dark)
+			hero := darkSightHero(2)
+			hero.Defence, hero.Absorption = 15, 2
+			w := darkSightWorld(t, second, rule, hero)
+			write := func() {
+				laNode(w, ScriptInstant{Op: ScriptInstantProperty, Unit: 2, HasUnit: true, Args: [scriptParams]int32{propertyDefence, 90}})
+				laNode(w, ScriptInstant{Op: ScriptInstantProperty, Unit: 2, HasUnit: true, Args: [scriptParams]int32{propertyAbsorption, 200}})
+			}
+			check := func(at string) {
+				t.Helper()
+				d, a := int32(90), int32(200)
+				if second {
+					d, a = 15, 2
+				}
+				if e := laEnt(t, w, 2); e.Defence != d || e.Absorption != a {
+					t.Fatalf("second %v dark %v %s: defence %d absorption %d, want %d and %d", second, dark, at, e.Defence, e.Absorption, d, a)
+				}
+			}
+			write()
+			if !w.attachEffect(2, 1, rule, EffectScanRange, -2, 16, EffectDuration) {
+				t.Fatal("effect refused")
+			}
+			check("start")
+			write()
+			if !w.removeAttachedAt(0) {
+				t.Fatal("removal refused")
+			}
+			check("end")
+			w.entities[1].ActorLoad = ActorLoad{Present: true, ContainerPresent: true, Source: SourceActor{Class: 2, Sight: 6 << 8}}
+			w.entities[1].Capacity = 100
+			calls := 0
+			w.BindSourceDerive(func(s SourceActor, _ int32, _ Rules) (SourceActor, error) { calls++; return s, nil })
+			for i := 0; i < 2; i++ {
+				if !w.attachEffect(2, 1, rule, EffectScanRange, -2, 16, EffectDuration) {
+					t.Fatal("source effect refused")
+				}
+				if !second && dark && w.entities[1].ScanRange != 4 {
+					t.Fatalf("darkness left sight %d", w.entities[1].ScanRange)
+				}
+			}
+			if !w.removeAttachedAt(0) || (calls != 0) != second || w.entities[1].ScanRange != 6 {
+				t.Fatalf("second %v dark %v: source derive calls %d, sight %d", second, dark, calls, w.entities[1].ScanRange)
+			}
+		}
+	}
+}

@@ -147,10 +147,11 @@ func (in *InstallResources) looseFiles(source string) (netMapFiles, error) {
 // sentMap is the host's map as it goes out: the map's bytes, size of them, and
 // its dialogues.
 type sentMap struct {
-	source string
-	sum    uint32
-	whole  []byte
-	size   int
+	source    string
+	sum       uint32
+	whole     []byte
+	size      int
+	computers []string
 }
 
 // entry is the map as it goes out, for the host's own start, so all play the same

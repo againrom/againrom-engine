@@ -11,6 +11,7 @@ import (
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
 	"againrom/pkg/scriptprofile"
+	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
 
@@ -167,13 +168,21 @@ func (s *mapInspectionEdits) Goals() []ui.InspectionGoal {
 	}
 	var out []ui.InspectionGoal
 	heroes := s.inspector.heroLabels(s.row().heroRoles, "party role %d", "party role %d: %s", func(s string) string { return s })
+	units := mapload.ScriptUnits(m, nil, s.placementTable())
 	for _, g := range goalRows(s.model, sc) {
-		out = append(out, goalListing(m, sc, s.model.Profile().Ops, heroes, g))
+		out = append(out, goalListing(m, sc, s.model.Profile().Ops, heroes, g, units))
 	}
 	return out
 }
 
-func goalListing(m *alm.Map, sc alm.Script, ops scriptprofile.Ops, heroes ui.HeroLabels, g goalRow) ui.InspectionGoal {
+func (s *mapInspectionEdits) placementTable() *mapload.Table {
+	if s.inspector == nil {
+		return nil
+	}
+	return s.inspector.table
+}
+
+func goalListing(m *alm.Map, sc alm.Script, ops scriptprofile.Ops, heroes ui.HeroLabels, g goalRow, units map[uint16]sim.EntityID) ui.InspectionGoal {
 	pick := ui.KindUnit
 	if g.param == scriptStructParam {
 		pick = ui.KindStructure
@@ -193,7 +202,7 @@ func goalListing(m *alm.Map, sc alm.Script, ops scriptprofile.Ops, heroes ui.Her
 	if g.trigger >= 0 {
 		who = fmt.Sprintf("trigger %q", sc.Triggers[g.trigger].Name)
 	}
-	target, cell, has := describeTarget(m, heroes, g.param, g.value)
+	target, cell, has := describeTarget(m, heroes, g.param, g.value, units)
 	openKind, openIndex := ui.KindCondition, g.node
 	if g.trigger >= 0 {
 		openKind, openIndex = ui.KindTrigger, g.trigger
@@ -228,7 +237,7 @@ func (s *mapInspectionEdits) DropGoals() []ui.InspectionGoal {
 // describeTarget names what a target value points at on the map, and the cell
 // it stands on; heroes names the hero band, above which a value names a unit
 // no map places.
-func describeTarget(m *alm.Map, heroes ui.HeroLabels, param, value uint32) (string, image.Point, bool) {
+func describeTarget(m *alm.Map, heroes ui.HeroLabels, param, value uint32, units map[uint16]sim.EntityID) (string, image.Point, bool) {
 	switch param {
 	case scriptUnitParam:
 		if value > scriptHeroTop {
@@ -237,7 +246,7 @@ func describeTarget(m *alm.Map, heroes ui.HeroLabels, param, value uint32) (stri
 		if value >= scriptHeroBand {
 			return heroes.Label(int64(value), int64(value)-10000), image.Point{}, false
 		}
-		if id, ok := mapload.ScriptUnits(m, nil)[uint16(value)]; ok {
+		if id, ok := units[uint16(value)]; ok {
 			c := unitCell(m.Units[id])
 			return fmt.Sprintf("unit %d at %d,%d", value, c.X, c.Y), c, true
 		}
@@ -447,7 +456,7 @@ func (s *mapInspectionEdits) TriggerPlaces(pairs []ui.WizardPair) []image.Rectan
 			trial.Triggers = append(trial.Triggers, alm.ScriptTrigger{Left: []uint32{left}, Right: []uint32{right}, Cmp: []uint32{p.Cmp}})
 		}
 	}
-	areas, _ := mapload.ScriptAreas(view, trial, s.model.Profile().Ops)
+	areas, _ := mapload.ScriptAreas(view, trial, s.model.Profile().Ops, s.placementTable())
 	var out []image.Rectangle
 	for _, a := range areas {
 		out = append(out, a.Rect)

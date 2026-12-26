@@ -20,7 +20,7 @@ type RoomPanel struct {
 var TownRoomPanel = panelComposition{Body: TownUpperRegion, Seam: townUpperSeamRegion,
 	MissingBox: TownUpperRegion, Bare: true, Ink: plaqueCommandInk}
 var TownRoomShopPanel = func() panelComposition { p := shopPanel; p.Bare = true; return p }()
-var TownRoomEntryPanel = panelComposition{FitLine: true, Ink: roomButtonInk}
+var TownRoomEntryPanel = panelComposition{Body: TownUpperRegion, FitLine: true, Ink: roomButtonInk}
 
 func (p RoomPanel) resolve(pointer RoomPointer) buttonPanel {
 	c := p.Composition

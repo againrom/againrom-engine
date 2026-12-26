@@ -69,6 +69,9 @@ func (t *townScreen) TownSquareView() ui.TownSquareView {
 	v := ui.TownSquareView{Font: t.in.Font.Value(), Tip: t.roomTipView(room)}
 	if loaded {
 		v.Scene = t.roomView(room)
+		if r := d.Room(room); r != nil && t.composed.held > 0 {
+			v.Page = buildRoomPage(t.pageRoom(r), nil, 0, 0)
+		}
 	}
 	t.paneSquareView(&v, d, room)
 	return v

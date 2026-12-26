@@ -572,31 +572,24 @@ func stockFrom(m *alm.Map, t *Table) ([]ownedStock, error) {
 		return nil, nil
 	}
 
-	byUnitID := make(map[uint32]int, len(m.Units))
-	for i, u := range m.Units {
-		// The later unit wins (ITEM-270, R2-ENGINE-2345), a row the loader
-		// builds no unit from excepted (AI-1542, R2-ENGINE-5465).
-		prev, repeated := byUnitID[uint32(u.UnitID)]
-		if repeated && !Resolve(u, t).Found() && Resolve(m.Units[prev], t).Found() {
-			continue
-		}
-		byUnitID[uint32(u.UnitID)] = i
+	if len(loot.Records) == 0 {
+		return nil, nil
 	}
-
+	byUnitID := placementUnits(m, false, t)
 	var out []ownedStock
 	for _, r := range loot.Records {
 		if r.Ground() {
 			continue
 		}
-		idx, ok := byUnitID[r.Owner]
-		if !ok {
+		idx, ok := byUnitID[uint16(r.Owner)]
+		if !ok || uint32(uint16(r.Owner)) != r.Owner {
 			continue
 		}
 		items, err := lootItems(r, m, t)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, ownedStock{id: sim.EntityID(idx), items: items, gold: r.Gold})
+		out = append(out, ownedStock{id: idx, items: items, gold: r.Gold})
 	}
 	return out, nil
 }

@@ -70,8 +70,8 @@ const (
 
 // ScriptAreas are the areas of every trigger of sc on m, and one note per
 // node a trigger names.
-func ScriptAreas(m *alm.Map, sc alm.Script, ops scriptprofile.Ops) ([]ScriptArea, []ScriptPlaceNote) {
-	p := placer{m: m, sc: sc, ops: ops, units: ScriptUnits(m, nil)}
+func ScriptAreas(m *alm.Map, sc alm.Script, ops scriptprofile.Ops, tables ...*Table) ([]ScriptArea, []ScriptPlaceNote) {
+	p := placer{m: m, sc: sc, ops: ops, units: ScriptUnits(m, nil, tables...)}
 	for t, tr := range sc.Triggers {
 		seen := map[[2]uint32]bool{}
 		for k := range tr.Pairs() {

@@ -43,12 +43,20 @@ func TestReleaseAPickupWhoseSackWentCompletesAfterColdLoad(t *testing.T) {
 		if !midStrikeArenaSame(arena.live.world, cold.live.world) {
 			t.Fatalf("tick %d: the cold-loaded session differs from the live one", n)
 		}
-		if e := arena.get(hero); completed < 0 && e.ActorState == 2 {
+		e := arena.get(hero)
+		if completed < 0 && e.ActorState == 2 && e.PendingOrder.Kind == sim.PendingPickup {
+			if !e.PendingOrder.RowAdmitted || !arena.live.world.ScriptPassJustRan() {
+				t.Fatalf("action 2 outside the group pass at tick %d: %+v", n, e.PendingOrder)
+			}
+			completed = n + 1
+		} else if n == completed {
 			if e.X != sack.X || e.Y != sack.Y || e.PostX != sack.X || e.PostY != sack.Y || e.PendingOrder.Kind == sim.PendingPickup {
 				t.Fatalf("the pickup completed at (%d,%d) post (%d,%d) pending %+v, want the sack's cell, post there, the order ended",
 					e.X, e.Y, e.PostX, e.PostY, e.PendingOrder)
 			}
-			completed = n
+			if e.ActorState != 0xc {
+				t.Fatalf("after the empty take: state %#x, want acquisition", e.ActorState)
+			}
 		}
 	}
 	if completed < 0 {

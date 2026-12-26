@@ -105,7 +105,7 @@ func TestAStockRecordReachesItsUnitsContainerInElementOrder(t *testing.T) {
 		llElement(0x0309, 0, 0),
 	)
 	m := &alm.Map{
-		Width: 10, Height: 10, FormatVersion: 990,
+		Width: 40, Height: 40, FormatVersion: 990,
 		Meta:        alm.Meta{Word2C: 2},
 		LootSection: alm.LootSection{Body: body},
 		Units: []alm.Unit{
@@ -168,7 +168,7 @@ func TestAStockRecordMatchingTwoUnitsGoesToTheLater(t *testing.T) {
 	body := llHead(1, 3, llCell(4), llCell(4), 0)
 	body = llJoin(body, llElement(0x0104, 0, 0))
 	m := &alm.Map{
-		Width: 10, Height: 10, FormatVersion: 990,
+		Width: 40, Height: 40, FormatVersion: 990,
 		Meta:        alm.Meta{Word2C: 1},
 		LootSection: alm.LootSection{Body: body},
 		Units: []alm.Unit{

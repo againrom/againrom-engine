@@ -17,7 +17,7 @@ func TestType9Placement1175PreservesWrappedHeadInBothContainers(t *testing.T) {
 	}{{212, 255}, {213, 0}, {65535, 42}} {
 		t.Run(fmt.Sprint(tc.a), func(t *testing.T) {
 			m := &alm.Map{
-				Width: 10, Height: 10, FormatVersion: 990,
+				Width: 40, Height: 40, FormatVersion: 990,
 				Meta: alm.Meta{Word2C: 2},
 				LootSection: alm.LootSection{Body: llJoin(
 					llHead(1, 0, llCell(2), llCell(3), 0), llElement(0x0e1f, 0, 1),

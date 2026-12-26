@@ -541,6 +541,9 @@ func (g *netGame) poll() {
 			g.part(err.Error())
 			return
 		}
+		if g.refuseComputerName(st.Name) {
+			return
+		}
 		g.peer = &st
 		g.peerName = st.Name
 		if !st.Running {
@@ -672,6 +675,19 @@ func (g *netGame) refuse(line string) {
 	g.Close()
 }
 
+func (s sentMap) reserves(name string) bool {
+	return name != "" && slices.Contains(s.computers, name)
+}
+
+func (g *netGame) refuseComputerName(name string) bool {
+	if !g.host || !g.sent.reserves(name) {
+		return false
+	}
+	_ = g.t.Send(TurnPacket{Gen: g.gen, Player: g.slot(), End: SessionNameTaken})
+	g.part(g.endLine(SessionNameTaken))
+	return true
+}
+
 // SelectMap publishes the host's highlighted map in Select map to play.
 func (g *netGame) SelectMap(source string) {
 	if !g.host || g.open != nil || g.refused != "" || source == "" || source == g.self.Map {
@@ -693,7 +709,11 @@ func (g *netGame) StartMap(source string) {
 	if source == "" || !g.host {
 		return
 	}
+	connected := g.t != nil
 	g.SelectMap(source)
+	if connected && g.t == nil || g.peer != nil && g.refuseComputerName(g.peer.Name) {
+		return
+	}
 	if !g.canStart() {
 		g.next = source
 		return

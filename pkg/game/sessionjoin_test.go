@@ -233,6 +233,8 @@ func TestARunningMapRefusesAnotherBuildAndAThirdPlayer(t *testing.T) {
 		}
 		return line, st
 	}
+	computer, _ := knock("Self")
+	s.step(t, "the map player's name refused", func() bool { return computer.takePeerEnd(0, slot) == SessionNameTaken })
 	silent, _ := knock("Silent")
 	refused("no free place", s.f[1].Words.Engine.Text("connect.full"))
 	s.step(t, "the door given back", func() bool { return silent.Err() != nil })

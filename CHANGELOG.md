@@ -22,6 +22,10 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [BASE] If someone else takes a sack first, a hero reaching its empty spot can turn to attack a nearby enemy before trying to pick it up.
+- [ROM1] Light and Darkness now leave a character's scripted defence and armour absorption in place.
+- [ROM2] Dragging the pointer out of the inn's button panel cancels the press, even if you return before letting go.
+- [BASE] Joining a network game with a computer player's name now shows the same warning as using another player's name.
 - [BASE] A save renamed to game9999 or game9998 is safe from autosaves when it has a different label.
 - [BASE] If a quicksave is incomplete, F3 tells you which quicksave it loaded.
 - [BASE] When saves remain in the user profile, the game lists their names and folder once without copying them.
@@ -171,6 +175,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] When two units share a number and the second cannot be placed, scripts, goods and the editor now use the first unit.
 - [BASE] When a mod map has damaged sacks, the editor keeps a copy of the original file before saving the readable sacks, even without the game archives.
 - [BASE] Two missions with no map file yet now keep their map edits, pages, variable labels and dialogues separate.
 - [BASE] If Save and publish cannot write your edits, the editor tries to keep a recovery copy and tells you where it is or why the copy failed.

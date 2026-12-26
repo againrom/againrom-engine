@@ -91,6 +91,7 @@ func TestOwnedStockOfARepeatedUnitNumberGoesToTheLaterUnit(t *testing.T) {
 		m := humanMap()
 		m.Units[0].UnitID = 7
 		m.Units = append(m.Units, m.Units[0])
+		m.Units[1].X += 4 << 8
 		m.FormatVersion, m.Meta.Word2C = 990, 1
 		m.LootSection = alm.LootSection{Body: llJoin(llHead(1, 7, 0, 0, 250), llElement(0x0101, 0, 0))}
 		w, err := mapload.FromALMWith(m, table, mapload.DifficultyNormal)
@@ -102,6 +103,19 @@ func TestOwnedStockOfARepeatedUnitNumberGoesToTheLaterUnit(t *testing.T) {
 		later, _ := w.CarriedItems(e[1].ID)
 		if e[0].Purse != 0 || e[1].Purse != 250 || len(first) != 0 || len(later) != 1 {
 			t.Errorf("%s: purses %d and %d, packs %v and %v; want the goods on the later unit", g, e[0].Purse, e[1].Purse, first, later)
+		}
+		if id, ok := mapload.ScriptUnits(m, nil, table)[7]; !ok || id != 1 {
+			t.Fatalf("%s: script bound %d, present %v, want the later unit", g, id, ok)
+		}
+		m.Units[1].X = m.Units[0].X
+		w, err = mapload.FromALMWith(m, table, mapload.DifficultyNormal)
+		if err != nil {
+			t.Fatal(err)
+		}
+		e = w.Entities()
+		first, _ = w.CarriedItems(e[0].ID)
+		if id, ok := mapload.ScriptUnits(m, nil, table)[7]; !ok || id != 0 || e[0].Purse != 250 || len(first) != 1 {
+			t.Errorf("%s: refused duplicate, binding %d present %v, first purse %d pack %v", g, id, ok, e[0].Purse, first)
 		}
 	}
 }
@@ -130,6 +144,7 @@ func TestAUnitsLootLinkOutranksTheRecordsOwner(t *testing.T) {
 			m.Units[0].UnitID, m.Units[0].LootLink = 7, c.links[0]
 			m.Units = append(m.Units, m.Units[0])
 			m.Units[1].UnitID, m.Units[1].LootLink = 8, c.links[1]
+			m.Units[1].X += 4 << 8
 			m.FormatVersion, m.Meta.Word2C = 990, 1
 			m.LootSection = alm.LootSection{Body: llHead(0, c.owner, 0, 0, 250)}
 			w, err := mapload.FromALMWith(m, table, mapload.DifficultyNormal)

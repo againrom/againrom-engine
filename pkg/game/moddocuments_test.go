@@ -212,8 +212,8 @@ func TestModDocumentRegistersRound(t *testing.T) {
 		"ground": slices.Concat(head(0, 2, 3), element),
 		"bag":    slices.Concat(head(7, 4, 4), element),
 	} {
-		m := &alm.Map{Width: 10, Height: 10, FormatVersion: 990, Meta: alm.Meta{Word2C: 1},
-			LootSection: alm.LootSection{Body: body}, Units: []alm.Unit{{UnitID: 7}}}
+		m := &alm.Map{Width: 40, Height: 40, FormatVersion: 990, Meta: alm.Meta{Word2C: 1},
+			LootSection: alm.LootSection{Body: body}, Units: []alm.Unit{{UnitID: 7, Owner: 1, X: 20 << 8, Y: 20 << 8}}}
 		if got := adjustFolders(receiver, gift, table, startHoldings(m, table, nil, nil)); len(got) != 0 {
 			t.Fatalf("a folder the map places in %s was given again: %v", name, got)
 		}

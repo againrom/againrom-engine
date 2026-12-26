@@ -180,16 +180,6 @@ func (w *World) sourceEffect(i int, kind EffectKind, amount int32) (int32, bool)
 	return w.sourceEffectIn(i, kind, amount, 0, true)
 }
 
-func (w *World) sourceEffectMode(i int, kind EffectKind, amount int32, mode EffectMode) (int32, bool) {
-	return w.sourceEffectIn(i, kind, amount, mode, true)
-}
-
-// sourceEffectOnCandidate is sourceEffect on a private candidate that its
-// owner discards whole on failure, so it copies nothing.
-func (w *World) sourceEffectOnCandidate(i int, kind EffectKind, amount int32) (int32, bool) {
-	return w.sourceEffectIn(i, kind, amount, 0, false)
-}
-
 func (w *World) sourceEffectIn(i int, kind EffectKind, amount int32, mode EffectMode, isolate bool) (int32, bool) {
 	if kind == EffectNone {
 		if w.deriveSource(i) {

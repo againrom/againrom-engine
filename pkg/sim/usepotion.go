@@ -55,7 +55,7 @@ func (w *World) applyPotion(i, index int, item ItemInstance) bool {
 		amount := ItemEffectScalar(effect)
 		if mode == EffectCharges {
 			if statKind, ok := itemStatEffectKind(effect.Kind); ok {
-				if _, ok := w.applyEffectDeltaMode(i, statKind, amount, EffectCharges); !ok && e.ActorLoad.Source.Class != 0 {
+				if _, ok := w.applyEffectDeltaMode(i, statKind, amount, EffectCharges, 0, true); !ok && e.ActorLoad.Source.Class != 0 {
 					return false
 				}
 				continue

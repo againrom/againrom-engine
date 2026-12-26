@@ -278,7 +278,7 @@ func (e *Entity) setStatValue(slot int, v int32) {
 // applyEffectDelta applies amount of kind to entity i and returns what landed
 // and whether kind moves a field at all.
 func (w *World) applyEffectDelta(i int, kind EffectKind, amount int32) (int32, bool) {
-	return w.applyEffectDeltaMode(i, kind, amount, 0)
+	return w.applyEffectDeltaMode(i, kind, amount, 0, 0, true)
 }
 
 // speedModifierPrelude is the signed modifier speed above which an effect
@@ -291,19 +291,26 @@ func (w *World) clearsSpeedModifier(v int16) bool {
 	return !w.build.SpeedModifierKept && v > speedModifierPrelude
 }
 
-func (w *World) applyEffectDeltaMode(i int, kind EffectKind, amount int32, mode EffectMode) (int32, bool) {
+func (w *World) sightOnly(kind EffectKind, spell uint16) bool {
+	return kind == EffectScanRange && !w.spellRow().lightDerives && SpellArmLighting(w.spellArm(spell)) != SpellLightNone
+}
+
+func (w *World) applyEffectDeltaMode(i int, kind EffectKind, amount int32, mode EffectMode, spell uint16, isolate bool) (int32, bool) {
 	if i < 0 || i >= len(w.entities) {
 		return 0, false
 	}
-	if w.entities[i].ActorLoad.Source.Class != 0 {
-		return w.sourceEffectMode(i, kind, amount, mode)
+	sightOnly := w.sightOnly(kind, spell)
+	if w.entities[i].ActorLoad.Source.Class != 0 && !sightOnly {
+		return w.sourceEffectIn(i, kind, amount, mode, isolate)
 	}
 	// The derive comes at the delivery: every cast has computed its length and
 	// power by now, from a placed Human's map values (MAGIC-482, UNIT-389).
-	w.deriveAuthored(i)
+	if !sightOnly {
+		w.deriveAuthored(i)
+	}
 	// ITEM-EFFSYM-148 (High): a signed modifier speed above 24 is zeroed
 	// before every dispatch of any kind, and the dispatch ends in a recompute.
-	if e := &w.entities[i]; e.nativeHumanoid() && w.clearsSpeedModifier(int16(e.SpeedModifier)) {
+	if e := &w.entities[i]; !sightOnly && e.nativeHumanoid() && w.clearsSpeedModifier(int16(e.SpeedModifier)) {
 		e.Speed -= e.SpeedModifier
 		e.SpeedModifier = 0
 		e.clearSpeedModifierBasis()
@@ -318,6 +325,8 @@ func (w *World) applyEffectDeltaMode(i int, kind EffectKind, amount int32, mode 
 		// The modifier word took the whole amount, so the record keeps it and
 		// its end takes only its own share (MAGIC-908).
 		landed = amount
+	} else if s := &next.ActorLoad.Source; sightOnly && s.Class != 0 {
+		s.addSight(landed, false)
 	} else {
 		nativeModifierEffectDelta(&next, kind, landed)
 	}
@@ -472,7 +481,7 @@ func (w *World) removeAttachedAt(i int) bool {
 		waits := w.entities[ti].readyForTeardown()
 		n := w.sourceMutationCopy(ti)
 		if e.Mode&EffectContinuous == 0 && (e.Kind != EffectNone || w.blankEffectRow(e.Spell)) {
-			if _, ok := n.sourceEffectOnCandidate(ti, e.Kind, -e.Magnitude); !ok {
+			if _, ok := n.applyEffectDeltaMode(ti, e.Kind, -e.Magnitude, 0, e.Spell, false); !ok {
 				return false
 			}
 		}
@@ -497,7 +506,7 @@ func (w *World) removeAttachedAt(i int) bool {
 func (w *World) unapplyAttachedAt(i, ti int) {
 	e, waits := w.attached[i], w.entities[ti].readyForTeardown()
 	if e.Mode&EffectContinuous == 0 {
-		landed, moved := w.applyEffectDelta(ti, e.Kind, -e.Magnitude)
+		landed, moved := w.applyEffectDeltaMode(ti, e.Kind, -e.Magnitude, 0, e.Spell, true)
 		// A SECOND clamp, engaged by whatever ELSE is still active on the
 		// target, can deliver less reversal than this record's own landing
 		// promised — R3-A1: three speed effects standing together, removed
@@ -683,7 +692,7 @@ func (w *World) applyAttachedAt(i, ti int, poison bool) {
 	e := w.attached[i]
 	if poison {
 		w.applyPoisonAttachment(i, ti)
-	} else if applied, moved := w.applyEffectDelta(ti, e.Kind, e.Magnitude); moved && e.Mode&EffectContinuous == 0 {
+	} else if applied, moved := w.applyEffectDeltaMode(ti, e.Kind, e.Magnitude, 0, e.Spell, true); moved && e.Mode&EffectContinuous == 0 {
 		w.attached[i].Magnitude = applied
 	}
 	w.settleSpeed(ti, w.attached[i])
@@ -751,7 +760,7 @@ func (w *World) stepAttachedEffects(id EntityID) {
 				waits := w.entities[ti].readyForTeardown()
 				if areaRow(w.spellArm(e.Spell)).poison {
 					w.applyPoisonAttachment(i, ti)
-				} else if _, ok := w.applyEffectDelta(ti, e.Kind, e.Magnitude); !ok && w.entities[ti].ActorLoad.Source.Class != 0 {
+				} else if _, ok := w.applyEffectDeltaMode(ti, e.Kind, e.Magnitude, 0, e.Spell, true); !ok && w.entities[ti].ActorLoad.Source.Class != 0 {
 					i++
 					continue
 				}

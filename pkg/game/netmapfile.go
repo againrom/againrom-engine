@@ -101,11 +101,16 @@ func receivedEntry(name string, files netMapFiles, sum uint32) (MapEntry, error)
 
 // setMap makes source the host's map with the sum of its files.
 func (g *netGame) setMap(source string) {
-	g.self.Map, g.self.MapSum = source, 0
+	g.self.Map, g.self.MapSum, g.sent = source, 0, sentMap{}
 	if files, err := g.f.looseFiles(source); err == nil {
 		whole := files.whole()
 		g.self.MapSum = mapFileSum(whole)
 		g.sent = sentMap{source: source, sum: g.self.MapSum, whole: whole, size: len(files.data)}
+		if m, err := g.f.files().openMap(files.data); err == nil {
+			for _, group := range m.Groups {
+				g.sent.computers = append(g.sent.computers, asciiLabel([]byte(group.Name), g.f.textSelector()))
+			}
+		}
 	}
 }
 

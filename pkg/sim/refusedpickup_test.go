@@ -105,3 +105,39 @@ func TestARefusedMoveAndAnUnansweredPickupTakeNoPick(t *testing.T) {
 		}
 	}
 }
+
+func TestEmptyPickupArrivalAcrossGroupPhases(t *testing.T) {
+	for phase := uint64(0); phase < 16; phase++ {
+		for _, hostile := range []bool{false, true} {
+			w := pickupBeyondWall(t, hostile, 2, false)
+			w.tick = phase
+			w.attachMoveOrder(0, 10, 4, true)
+			w.clearOrder(0)
+			Step(w, nil)
+			e := w.entities[0]
+			if phase != 6 && hostile {
+				if !e.HasAttackTarget || e.AttackTarget != 11 || e.PendingOrder.Kind != PendingNone {
+					t.Fatalf("phase %d: no acquisition: %+v", phase, e)
+				}
+				continue
+			}
+			for n := 0; n < 15 && !w.ScriptPassJustRan(); n++ {
+				if !w.entities[0].PendingOrder.Stored {
+					t.Fatalf("phase %d: the order did not wait for the group", phase)
+				}
+				Step(w, nil)
+			}
+			e = w.entities[0]
+			if e.ActorState != actorStatePickupComplete || e.PendingOrder.Kind != PendingPickup || !e.PendingOrder.RowAdmitted || e.HasAttackTarget || w.savedOrder(1).Raw[8] != 7 {
+				t.Fatalf("phase %d: missing action 2: %+v", phase, e)
+			}
+			back := worldRoundTripForTest(t, w)
+			Step(w, nil)
+			Step(back, nil)
+			e = w.entities[0]
+			if w.Hash() != back.Hash() || e.PendingOrder.Kind != PendingNone || e.ActorState != actorStateAcquire || e.HasAttackTarget || e.PostX != 10 || e.PostY != 4 || w.savedOrder(1).Raw[8] != 0 || w.savedOrder(1).Raw[0x50] != 1 {
+				t.Fatalf("phase %d: empty completion: %+v", phase, e)
+			}
+		}
+	}
+}

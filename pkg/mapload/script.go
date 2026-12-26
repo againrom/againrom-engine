@@ -149,17 +149,20 @@ type ScriptRefs struct {
 // ScriptZeroHealthBodies lists the bound placements authored at health 0.
 func ScriptZeroHealthBodies(m *alm.Map, units map[uint16]sim.EntityID) map[sim.EntityID]bool {
 	bodies := make(map[sim.EntityID]bool)
-	for _, u := range m.Units {
+	for i, u := range m.Units {
 		if id, ok := units[u.UnitID]; ok && u.HasCurrentHP && u.CurrentHP == 0 {
+			// A restored registry can number the body independently of the map.
+			if uint64(id) < uint64(len(m.Units)) && m.Units[id].UnitID == u.UnitID && id != sim.EntityID(i) {
+				continue
+			}
 			bodies[id] = true
 		}
 	}
 	return bodies
 }
 
-// ScriptUnits is the unit-id table over the entity ids FromALM assigns: the type-6
-// record at index i becomes entity i, so this pairs each record's own identifier
-// word with that index.
+// ScriptUnits binds a unit number to its placement index. With a table the
+// loader excludes refused placements. A map-only dump keeps the raw records.
 //
 // A duplicate identifier keeps the LAST record in the original's walk: the
 // binder fills its unit map from each player's actor list in turn and a repeated
@@ -182,27 +185,37 @@ func ScriptZeroHealthBodies(m *alm.Map, units map[uint16]sim.EntityID) map[sim.E
 // almtool script dump — has always been given. A member's entry OVERWRITES a
 // surviving record's: the two collide only where a claimed record was not
 // withdrawn, and the commandable figure is the one a script arm should measure.
-func ScriptUnits(m *alm.Map, party []PartyMember) map[uint16]sim.EntityID {
+func ScriptUnits(m *alm.Map, party []PartyMember, tables ...*Table) map[uint16]sim.EntityID {
 	if m == nil && len(party) == 0 {
 		return nil
 	}
-	var units []alm.Unit
-	if m != nil {
-		units = m.Units
-	}
-	out := make(map[uint16]sim.EntityID, len(units)+len(party))
-	last := make(map[uint16]int, len(units))
-	for i, u := range units {
-		if j, seen := last[u.UnitID]; seen && units[j].Owner > u.Owner {
-			continue
-		}
-		last[u.UnitID] = i
-		out[u.UnitID] = sim.EntityID(i)
-	}
+	out := placementUnits(m, true, tables...)
 	for i := range party {
 		if id := savedMapUnitID(party[i]); id != 0 {
 			out[id] = PartyEntity(m, i)
 		}
+	}
+	return out
+}
+
+// Scripts walk each owner in turn. Goods walk the registry in placement order.
+func placementUnits(m *alm.Map, byOwner bool, tables ...*Table) map[uint16]sim.EntityID {
+	out := make(map[uint16]sim.EntityID)
+	if m == nil || len(m.Units) == 0 {
+		return out
+	}
+	var fates []PlacementFate
+	if len(tables) != 0 {
+		fates = PlacementFates(m, tables[0])
+	}
+	for i, u := range m.Units {
+		if fates != nil && fates[i].Refusal != Kept {
+			continue
+		}
+		if j, seen := out[u.UnitID]; byOwner && seen && m.Units[j].Owner > u.Owner {
+			continue
+		}
+		out[u.UnitID] = sim.EntityID(i)
 	}
 	return out
 }

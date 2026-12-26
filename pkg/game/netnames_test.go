@@ -14,6 +14,12 @@ import (
 func TestTwoCharactersOfOneNameDoNotPlayTogether(t *testing.T) {
 	for _, c := range sessionEndCases() {
 		t.Run(c.name, func(t *testing.T) {
+			base := c.mapB
+			c.mapB = func(t *testing.T) []byte {
+				b := base(t)
+				copy(b[payloadOffsets(t, b)[5]+0x0c:], "Computer\x00")
+				return b
+			}
 			host, _, hostDir := sessionApp(t, c)
 			join, _, joinDir := sessionApp(t, c)
 			at := func(f *FrontEnd, dir string) sessionFile {
@@ -44,6 +50,7 @@ func TestTwoCharactersOfOneNameDoNotPlayTogether(t *testing.T) {
 			}
 			want := join.Words.Engine.Text("connect.samename")
 			meet("Stored", func(l, guest ui.NetLobby) bool { return guest.Refused == want && len(l.Players) < 2 })
+			meet("Computer", func(l, guest ui.NetLobby) bool { return guest.Refused == want && len(l.Players) < 2 })
 			meet("stored", func(l, guest ui.NetLobby) bool { return guest.Refused == "" && len(l.Players) == 2 })
 		})
 	}
