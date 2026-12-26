@@ -146,8 +146,10 @@
 - [Creatures](MODS.md#creatures): свое существо и его числа.
 - [Creatures of the other game](MODS.md#creatures-of-the-other-game): как взять
   существо из другой игры.
-- [Speakers](MODS.md#speakers): имя и портрет того, кто говорит.
-- [Dolls](MODS.md#dolls): фигура персонажа на странице вещей.
+- [Speakers](MODS.md#speakers): имя и портрет того, кто говорит; как взять
+  говорящего из другой игры (папка другой игры, `second-game`).
+- [Dolls](MODS.md#dolls): фигура персонажа на странице вещей; как взять куклу из
+  другой игры.
 - [Body sheets](MODS.md#body-sheets): как герой выглядит на карте.
 - [Weapon bodies](MODS.md#weapon-bodies): как выглядит герой с этим оружием.
 - [Structures](MODS.md#structures): свои постройки.

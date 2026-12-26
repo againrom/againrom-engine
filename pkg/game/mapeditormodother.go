@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"image"
 	"slices"
 	"strconv"
 	"strings"
@@ -12,9 +13,10 @@ import (
 	"againrom/pkg/ui"
 )
 
-// otherKind is one kind of class the open mod takes from the other game. The
-// creatures, the structures and the objects are its three rows; a page's
-// import, a placement on the map and MCP all go through importOther.
+// otherKind is one kind of class the open mod takes from the other game:
+// creatures, structures, objects, dolls and speakers. A page's import, a
+// placement on the map and MCP all go through importOther. Dolls and speakers
+// are placed on no map and leave key, top and id unset.
 type otherKind struct {
 	// key is the new-record value that names a class, and top the palette
 	// value class n lies n below.
@@ -33,6 +35,14 @@ type otherKind struct {
 	brings func(s *mapInspectionEdits, d mod.Data, n int, key string, held bool) (pageImport, error)
 	// id is the value a map's record takes for the row key among d's.
 	id func(s *mapInspectionEdits, d mod.Data, key string) (int64, error)
+	// lasting: a row stays class n's own under another name.
+	lasting bool
+	// free is a new row's key among d's when it is not made of the source.
+	free func(s *mapInspectionEdits, d mod.Data, n int) (string, error)
+	// label is how a page's list calls class n named name, picture what the
+	// list shows of it.
+	label   func(name string, n int) string
+	picture func(s *mapInspectionEdits, n int) *image.RGBA
 }
 
 // otherHeld is a mod row as the import reads it.
@@ -206,8 +216,8 @@ func (k *otherKind) check(s *mapInspectionEdits, v int64) error {
 
 // row is the key class n has among d's rows, and whether the row stands: the
 // first one the editor wrote for the class that keeps the class's name and is
-// on. Without one it is a new key free among them. A row written by hand and
-// a renamed one are the mod's own classes.
+// on. Without one it is a new key free among them. A row written by hand is the
+// mod's own class, and a renamed one too unless the kind's rows are lasting.
 func (k *otherKind) row(s *mapInspectionEdits, d mod.Data, n int) (key, name string, held bool, err error) {
 	name, source, err := k.named(s, n)
 	if err != nil {
@@ -215,10 +225,14 @@ func (k *otherKind) row(s *mapInspectionEdits, d mod.Data, n int) (key, name str
 	}
 	var taken []string
 	for _, r := range k.rows(d) {
-		if r.origin == otherOrigin(n) && r.name == name && !r.off {
+		if r.origin == otherOrigin(n) && (k.lasting || r.name == name) && !r.off {
 			return r.key, name, true, nil
 		}
 		taken = append(taken, r.key)
+	}
+	if k.free != nil {
+		key, err = k.free(s, d, n)
+		return key, name, false, err
 	}
 	return classKeyOf(source, taken), name, false, nil
 }

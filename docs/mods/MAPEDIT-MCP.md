@@ -207,8 +207,10 @@ answers it, `key escape` closes it), or the popup field being typed. A
 `save_as` or `open` call that is refused closes the path prompt it opened, so
 the next call is not refused by it.
 
-An edit that takes a creature, building or object of the other game into the mod says
-in `import` whether it made the mod's row or used the one there.
+An edit that takes a creature, building, object, doll or speaker of the other game into
+the mod says in `import` whether it made the mod's row or used the one there. A doll and a
+speaker are taken by `set_mod_field`: scope `dolls`, key `dollimport`, and scope `speakers`,
+key `speakerimport`, the value a number or label `mod_page` lists for the field.
 
 An edit answers a JSON report: `changed`, `record` (the record the call
 names, as `{"Kind","Index"}`), `script_id` (when that record is a unit or

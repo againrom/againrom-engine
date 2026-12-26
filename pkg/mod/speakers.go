@@ -42,6 +42,8 @@ type Speaker struct {
 	// Figure is the tavern talk-cell sheet the record is drawn in, as the
 	// file writes it (TavernFigure); empty names none.
 	Figure string
+	// Origin is a note where the picture came from; no reader resolves it.
+	Origin string
 }
 
 // SpeakerData is the speaker records the mods declare, in load order.
@@ -63,6 +65,7 @@ var speakerKind = rowKind[int32, Speaker]{
 		named(boundField("id", FirstModSpeaker, LastModSpeaker, func(s *Speaker) *int32 { return &s.ID }, "spk.idrange",
 			"id is %d; a mod's speaker record takes a number from %d to %d, below that the numbers are the game's records")),
 		speakerName(),
+		textField("origin", func(s *Speaker) *string { return &s.Origin }),
 		fileField("picture", SpeakerPicture, func(s *Speaker) (*string, *[]byte) { return &s.Picture, &s.PictureBytes }),
 		speakerPlace("unit", textField("map", func(s *Speaker) *string { return &s.Map })),
 		speakerPlace("map", boundField("unit", 1, 65535, func(s *Speaker) *int32 { return &s.Unit }, "spk.unit",

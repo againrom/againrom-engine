@@ -52,6 +52,8 @@ type Doll struct {
 	Face         int32
 	Picture      string
 	PictureBytes []byte
+	// Origin is a note where the picture came from; no reader resolves it.
+	Origin string
 }
 
 // DollData is the dolls the mods declare, each mod's in its file order.
@@ -81,5 +83,6 @@ var dollKind = rowKind[string, Doll]{
 			_, err := DollPicture.Check(v.file, v.line, v.key, r.Picture)
 			return err
 		})),
+		textField("origin", func(r *Doll) *string { return &r.Origin }),
 	},
 }

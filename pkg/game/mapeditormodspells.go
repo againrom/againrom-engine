@@ -62,6 +62,10 @@ type otherGameArt struct {
 	unitClasses *data.UnitClasses
 	sounds      *SoundBank
 	src         terrain.EntrySource
+	// archives are the install's five archives, faces what its dolls and
+	// speakers offer, listed at the first look.
+	archives *Archives
+	faces    *otherFaces
 }
 
 // spellsLook is the install's look of the book; empty parts without an

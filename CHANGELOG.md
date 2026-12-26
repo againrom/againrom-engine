@@ -324,6 +324,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] In the map editor, the Dolls and Speakers pages can take dolls and talking faces of the other game into your mod, each shown with its picture first. Publishing now also warns about buildings, objects and creatures copied from the other game.
 - [BASE] In the map editor, File > Close map (Ctrl+W) closes the map shown and asks about unsaved changes; with no mod open the start page returns, and with a mod open the Mod mode stays. Before, the last open map could not be closed.
 - [BASE] In the map editor, the MCP connection window no longer opens by itself when the server starts; Window > MCP connection opens and closes it. A failed start from the switch still opens it with the reason, and one from the saved switch writes the line in the status strip and the reason on that menu row.
 - [BASE] In the map editor, the list of errors from a save now closes at the next save without errors, also after an undo in between.

@@ -181,6 +181,10 @@ type gameFiles struct {
 	// portraitByType are the dialogue window origins of creature types that
 	// differ from the authored portrait window.
 	portraitByType map[int32]image.Point
+	// copiedPortraits are the window origins over the head of the creature
+	// types portraitByType gives none, for a face copied into a mod: the
+	// authored window misses a low or a wide body.
+	copiedPortraits map[int32]image.Point
 	// manaSpellcaster gives a creature without a mana pool no SPELLCASTER
 	// caption, as a person without one has none.
 	manaSpellcaster bool
@@ -267,6 +271,7 @@ var firstGameFiles = gameFiles{
 	cursorHotspots:       firstCursorHotspots,
 	cursorFrames:         &firstCursorFrames,
 	portraitByType:       nil,
+	copiedPortraits:      nil,
 	optionHints:          true,
 	cardHints:            false,
 	shadowsByMap:         false,
@@ -395,6 +400,9 @@ var secondGameFiles = gameFiles{
 		101: {X: 32, Y: 18},
 		102: {X: 15, Y: 21},
 	},
+	copiedPortraits: map[int32]image.Point{26: {X: 66, Y: 18}, 70: {X: 30, Y: 45}, 72: {X: 38, Y: 11},
+		73: {X: 28, Y: 12}, 75: {X: 30, Y: 40}, 76: {X: 4, Y: 100}, 103: {X: 2, Y: 78}, 104: {X: 22, Y: 110},
+		105: {X: 14, Y: 60}, 106: {X: 2, Y: 34}, 107: {X: 18, Y: 96}},
 	documents:             itemSet{codes: []data.ItemCode{secondQuestDocumentCode}},
 	packHolds:             secondPackHolds,
 	spreadFullFirstLine:   true,

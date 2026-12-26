@@ -341,7 +341,7 @@ A list can span lines or be a single string. The limit for `mod.toml` and
 | `requires` | ids the mod needs, each with an optional constraint such as `"base>=1.0"` (operators `>=`, `<=`, `>`, `<`, `=` or `==`, dotted numbers). The required mod must be enabled and loads before this one |
 | `conflicts` | ids that must not be enabled together with this mod |
 | `load-after` | ids this mod loads after when they are enabled; it orders and does not require |
-| `second-game` | Optional path to the other game's install. Choose **Second game's folder** on **About the mod** to copy pictures, structures, objects and creatures. An invalid folder disables the imports. Rows already copied still work. |
+| `second-game` | Optional path to the other game's install. Choose **Second game's folder** on **About the mod** to copy pictures, structures, objects, creatures, dolls and speakers. An invalid folder disables the imports. Rows already copied still work. |
 
 Ordinary loading ignores non-string `author`, `description` and `second-game`
 values and non-ID names in `conflicts` and `load-after`. The editor requires
@@ -4594,6 +4594,7 @@ picture = "assets/speakers/karl.png"  # a PNG of 72x96 pixels; may be left out w
 map = "maps/en/ambush.alm"     # by choice, with unit: the map's path in the mod
 unit = 12                      # the unit's script number on that map, 1 to 65535
 figure = "HeroMage"            # by choice: the tavern sheet a tavern row's talk cell draws it in
+origin = "second-game:44"      # optional, written by the editor: the speaker of the other game it is a copy of
 ```
 
 `figure` names the sheet the first game's tavern draws a talker in when a tavern row names the
@@ -4638,6 +4639,20 @@ top, past every number held by this mod's file, by the records the editor has lo
 one number by accident. A mod that names a number by hand keeps the merge rule above: the number is
 one record and `load-after` decides which mod's record stands.
 
+With the other game's install named (`second-game`), the Speakers page's **Import a speaker from the
+other game** (`speakerimport`) lists everyone that game's messages can show with a face of his own: persons, companions,
+traders, innkeepers, soldiers and creatures, each with his face, marked `(other game)`. A choice writes one unbound row:
+a free number, the name, the face of the message window as a 72x96 PNG and `origin = "second-game:<number in that game>"`.
+A second choice of the same speaker uses the row that stands, also after a rename. Many people of the second game have
+only a service name there, such as `M40_Hima`: write the name you want into the row. The copy leaves out:
+
+- the player's own character: his face is the one the player chose;
+- the moving figures of the tavern, the shop and the trader: a row holds one still face, and `figure` names
+  only the first game's own sheets;
+- the voice, and a change of what he wears: the face stays as it was at the import;
+- the name in a second language: a row holds one name, the one of the install it comes from. A name this
+  game's font cannot draw becomes `npc<number>`.
+
 ### Which person speaks a line
 
 To name one person of the map for certain, bind a number to his unit: 10000 to 19999 in the map itself
@@ -4663,12 +4678,21 @@ draw for a hero or unit before its worn layers. A doll is one `[[doll]]` table:
 figure = "mfighter"            # mfighter, mmage, ffighter or fmage
 face = 70                      # 64 to 127; a face the install carries is refused
 picture = "assets/dolls/knight.png"
+origin = "second-game:1003"    # optional, written by the editor: the doll of the other game it is a copy of
 ```
 
 The picture is a 160 by 240 PNG whose pixels are clear or opaque, with at most 256 colours. A character
 takes the doll by naming the face in `data/characters.toml` (`face = 70`) on a kind of the same figure folder;
 worn layers are drawn over it as over an install's doll. The Dolls page of the editor adds a doll from a PNG at the first free face, edits its figure and face, changes its
 picture and removes it. The file can also be written by hand.
+
+With the other game's install named (`second-game`), the page's **Import a doll from the other game** (`dollimport`)
+lists every doll of that install's four figure folders, each with its picture and marked `(other game)`. A choice copies
+the bare figure as a PNG and writes a row at the first free face of the same folder, with `origin = "second-game:<n>"`,
+n being the folder's place times 1000 plus the face, as in the doll slot below. A second choice of the same doll uses the
+row that stands. A worn item is drawn from the playing game's own layers, so a layer can sit differently on a doll of
+the other game. A few of the second game's sheets hold a bust or a statue, not a whole figure; the picture shows it.
+Without such an install the entry is shut and states why.
 
 A map's trigger gives a unit a doll for the rest of its mission through one action (`DIV-6673`):
 

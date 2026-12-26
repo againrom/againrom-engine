@@ -43,7 +43,8 @@ type dollAt = recordAt[mod.Doll]
 // dollsRows is the Dolls page: the Add field, then each doll. Its save gate
 // refuses a doll whose picture the game cannot read.
 var dollsRows = pageRows{files: heldFiles(mod.DollsFile), save: "editor.dolls.err.save", noted: true, records: []pageRecords{
-	pageOwn("editor.dolls.", fieldRow[mod.Data]{key: dollsAddKey, word: "add", show: (*pageAt).png, refusal: "editor.dolls.err.nopath", file: addDoll}),
+	pageOwn("editor.dolls.", fieldRow[mod.Data]{key: dollsAddKey, word: "add", show: (*pageAt).png, refusal: "editor.dolls.err.nopath", file: addDoll},
+		otherImportField(dollImportKey, otherDollKind)),
 	&recordKind[mod.Doll]{pageKind: pageKind{name: "doll"}, words: "editor.dolls.",
 		list: func(at *fieldAt) *[]mod.Doll { return &at.d.Dolls.Dolls },
 		head: func(at *dollAt) string { return dollName(*at.r) },
@@ -122,16 +123,26 @@ func dollFreeFace(d mod.DollData, figure string) (int32, bool) {
 // addDoll is the host file value as the picture of a new doll of the first
 // figure at its first free face.
 func addDoll(at *pageAt) (pageImport, error) {
-	figure := mod.DollFigures[0]
-	face, ok := dollFreeFace(at.d.Dolls, figure)
+	return at.s.dollRowImport(at.d.Dolls, mod.DollFigures[0], "", func(file string) (string, []byte, error) {
+		return at.s.modAssetDraft(dollAssets, at.value, file, noSlot)
+	})
+}
+
+// dollRowImport is the one add of a doll: figure at its first free face in d,
+// with the picture picture gives for the file name of that face.
+func (s *mapInspectionEdits) dollRowImport(d mod.DollData, figure, origin string, picture func(file string) (string, []byte, error)) (pageImport, error) {
+	face, ok := dollFreeFace(d, figure)
 	if !ok {
 		return pageImport{}, wordErr("editor.dolls.err.full", figure)
 	}
-	rel, data, err := at.s.modAssetDraft(dollAssets, at.value, dollFile(figure, face), noSlot)
-	return at.brings([]modDraftFile{{rel, data}}, false, func(at *pageAt, rels []string) error {
-		at.d.Dolls.Dolls = append(at.d.Dolls.Dolls, mod.Doll{RowHead: mod.RowHead{Mod: at.x.mod.id, File: mod.DollsFile}, Figure: figure, Face: face, Picture: rels[0]})
-		return nil
-	}), err
+	rel, data, err := picture(dollFile(figure, face))
+	return pageImport{files: []modDraftFile{{rel, data}}, edit: func(w *editorWorkspaceState, rels []string) error {
+		return kindFiles{s: s, w: w}.editRows(nil, []string{mod.DollsFile}, func(d *mod.Data) error {
+			d.Dolls.Dolls = append(d.Dolls.Dolls, mod.Doll{RowHead: mod.RowHead{Mod: s.inspector.mod.id, File: mod.DollsFile},
+				Figure: figure, Face: face, Picture: rels[0], Origin: origin})
+			return nil
+		})
+	}}, err
 }
 
 // dollPictureFree reports that the picture of a removed doll out of the draft when

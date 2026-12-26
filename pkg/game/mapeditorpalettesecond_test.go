@@ -309,3 +309,49 @@ func TestAnOtherGamesObjectIsOneRowWhicheverWayItComes(t *testing.T) {
 		t.Fatal("the preview changed the mod")
 	}
 }
+
+// A doll and a speaker of the other game are offered on their pages with a
+// picture, each becomes one row with its picture, a second press makes no
+// second row, and undo leaves no file.
+func TestAnOtherGamesDollAndSpeakerAreTakenOnce(t *testing.T) {
+	x, s, _, _ := editorWithOtherGame(t)
+	doll := int(mod.DollValue(mod.DollFigures[0], otherFace))
+	take := func(scope, key string, n int, label string) {
+		t.Helper()
+		f := pageField(t, s, scope, key)
+		label = fmt.Sprintf(x.word("editor.other.object"), label)
+		if len(f.Choices) != 1 || f.Choices[0].Value != int64(n) || f.Choices[0].Label != label || f.Pictures == nil || f.Pictures(f.Choices)[int64(n)] == nil {
+			t.Fatalf("%s offers %+v, want %q", scope, f.Choices, label)
+		}
+		pageStep(t, s, scope, key, strconv.Itoa(n))
+		pageKept(t, s, scope, key, strconv.Itoa(n))
+	}
+	inked := func(b []byte, rule modPictureRule) {
+		t.Helper()
+		if pic, err := modPictureRGBA(b, rule); err != nil || pic.RGBAAt(pic.Rect.Dx()/2, pic.Rect.Dy()/2) != otherFaceInk {
+			t.Fatalf("the picture: %v", err)
+		}
+	}
+	take(ui.ModDollsScope, dollImportKey, doll, fmt.Sprintf("%s %d", mod.DollFigures[0], otherFace))
+	take(ui.ModSpeakersScope, speakerImportKey, otherSpeaker, fmt.Sprintf("npc%d (%d)", otherSpeaker, otherSpeaker))
+	held, err := s.heldRows(s.workspace.Project, nil, mod.DollsFile, mod.SpeakersFile)
+	if err != nil || len(held.Dolls.Dolls) != 1 || len(held.Speakers.Speakers) != 1 {
+		t.Fatalf("the rows: %+v, %+v, %v", held.Dolls, held.Speakers, err)
+	}
+	d, r := held.Dolls.Dolls[0], held.Speakers.Speakers[0]
+	if d.Figure != mod.DollFigures[0] || d.Face != mod.MinDollFace || d.Origin != otherOrigin(doll) || r.Origin != otherOrigin(otherSpeaker) || r.ID < mod.FirstModSpeaker {
+		t.Fatalf("the doll %+v, the speaker %+v", d, r)
+	}
+	inked(d.PictureBytes, dollPictureRule())
+	inked(r.PictureBytes, speakerPictureRule())
+	for range 2 {
+		if _, err := s.Undo(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, rel := range []string{mod.DollsFile, d.Picture, mod.SpeakersFile, r.Picture} {
+		if len(s.workspace.Project.Files[rel]) != 0 {
+			t.Fatalf("undo left %s", rel)
+		}
+	}
+}

@@ -190,6 +190,7 @@ func (s *mapInspectionEdits) otherGameArt() (otherGameArt, bool) {
 				}
 				look.otherArt.sounds = OpenSounds(root)
 				if a, err := OpenArchives(root); err == nil {
+					look.otherArt.archives = a
 					if b, err := a.Containers.ReadFile(tableAddress); err == nil {
 						if f, err := parseDefinitionTable(b, a.Base.Profile.GameOf()); err == nil {
 							look.otherArt.table = &mapload.Table{Buildings: f.Collection(databin.Buildings), Units: f.Collection(databin.Units)}

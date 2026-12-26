@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"fmt"
 	"image/color"
 	"os"
 	"path/filepath"
@@ -135,11 +136,22 @@ func TestSpellsPagePicksTheChosenSpellsPictures(t *testing.T) {
 	}
 }
 
+// The stand-in install's one character: his number and his face, whose sheet
+// is all of otherFaceInk.
+const (
+	otherSpeaker = 11
+	otherFace    = 3
+)
+
+var otherFaceInk = color.RGBA{R: 0x50, G: 0x90, B: 0x20, A: 0xff}
+
 // otherGameInstall writes a stand-in install of the second game: the five
 // archives and the second game's marks, its graphics holding a book atlas of
 // colour atlas, a projectile registry giving spell n its cast picture and
-// burst, their sheets, and a structures registry giving one class with one
-// sheet. No byte of it is a game's.
+// burst, their sheets, a structures registry giving one class with one sheet,
+// and one figure sheet a character of its registry speaks with and the
+// player's own character wears too. No byte of it
+// is a game's.
 func otherGameRoot(t *testing.T, n int, atlas color.RGBA, portrait ...color.RGBA) string {
 	t.Helper()
 	node := func(name string, v int32) synth.RegNode { return synth.RegNode{Name: name, Kind: 0x02, Int: v} }
@@ -151,9 +163,13 @@ func otherGameRoot(t *testing.T, n int, atlas color.RGBA, portrait ...color.RGBA
 		pictures = []synth.File{{Path: data.PortraitPath("windmill"), Data: synthBMP(40, 60, ink)}}
 	}
 	plain := synth.Archive([]synth.File{{Path: "a.bin", Data: []byte("x")}})
+	npcs := synth.Reg(0x11, []synth.RegNode{{Name: fmt.Sprintf("npc%d", otherSpeaker), Kind: 0x01,
+		Children: []synth.RegNode{{Name: "Flags", Kind: 0x00, Str: "Human"}, node("Face", otherFace)}},
+		{Name: "npc21", Kind: 0x01, Children: []synth.RegNode{{Name: "Flags", Kind: 0x00, Str: "Human,Me"}, node("Face", otherFace)}}})
 	files := map[string][]byte{
-		MainArchive: plain, ScenarioArchive: plain, WorldArchive: otherStructureTable(), MoviesArchive: plain,
+		MainArchive: plain, ScenarioArchive: synth.Archive([]synth.File{{Path: "npc.reg", Data: npcs}}), WorldArchive: otherStructureTable(), MoviesArchive: plain,
 		GraphicsArchive: synth.Archive(append(pictures, []synth.File{
+			{Path: data.ItemFigureBasePath(data.FigureDirManFighter, otherFace), Data: pickFigureSheet(otherFaceInk)},
 			{Path: data.SpellIconAtlasPath, Data: synthBMP(data.SpellIconAtlasW, data.SpellIconAtlasH, atlas)},
 			{Path: strings.TrimPrefix(ProjectileRegistry, graphicsPrefix), Data: synth.ProjectilesReg(2,
 				[]synth.RegNode{node("ID", int32(data.CastPicture(n))), file("other\\cast"), node("Phases", 1), node("RotationPhases", 1), node("Width", 20), node("Height", 22), node("Palette", 1), node("A16", 1)},

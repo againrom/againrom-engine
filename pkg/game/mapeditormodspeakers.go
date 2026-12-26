@@ -26,7 +26,8 @@ type speakerAt = recordAt[mod.Speaker]
 // save gate refuses a speaker record the game cannot show, naming the record
 // and what to do.
 var speakersRows = pageRows{files: heldFiles(mod.SpeakersFile), save: "editor.speakers.err.save", noted: true, records: []pageRecords{
-	pageOwn("editor.speakers.", fieldRow[mod.Data]{key: speakersAddKey, word: "add", show: (*pageAt).png, refusal: "editor.speakers.err.nopath", file: addSpeaker}),
+	pageOwn("editor.speakers.", fieldRow[mod.Data]{key: speakersAddKey, word: "add", show: (*pageAt).png, refusal: "editor.speakers.err.nopath", file: addSpeaker},
+		otherImportField(speakerImportKey, otherSpeakerKind)),
 	&recordKind[mod.Speaker]{pageKind: pageKind{name: "speaker"}, words: "editor.speakers.",
 		list:  func(at *fieldAt) *[]mod.Speaker { return &at.d.Speakers.Speakers },
 		isOff: func(r *mod.Speaker) bool { return r.Off },
