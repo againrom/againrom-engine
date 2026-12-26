@@ -1283,15 +1283,15 @@ func shopButtonPanel(v ShopScreenView, hover image.Point, hasHover bool) buttonP
 		}
 	}
 	labels := v.buttonLabels()
-	numbers := [4]int32{v.Purse, v.Buy, v.Sell, v.Total}
+	numbers := [4]int64{int64(v.Purse), int64(v.Buy), int64(v.Sell), int64(v.Total)}
 	if v.BuyDebit {
-		numbers[1] = -v.Buy
+		numbers[1] = -numbers[1]
 	}
 	l := v.layout()
 	buttons := make([]panelButton, len(l.Button))
 	for i, r := range l.Button {
 		b := &buttons[i]
-		b.Captions = []string{labels[i], GroupDigits(int64(numbers[i]))}
+		b.Captions = []string{labels[i], GroupDigits(numbers[i])}
 		if v.ButtonStyle.oneLine(i) {
 			// SHOP-050: the caption and the number joined as one string.
 			b.Captions = []string{labels[i] + " " + b.Captions[1]}

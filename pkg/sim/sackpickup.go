@@ -400,23 +400,30 @@ func (w *World) pickUpSack(taker EntityID, sack Sack, docs SackDocuments) (SackP
 		}
 	}
 	refused := SackPickup{Taker: taker, Sack: sack}
-	if documents > 0 {
-		if !docs.Held {
+	if documents > 0 && !docs.Held {
+		return refused, SackPickupRefused
+	}
+	live := w
+	if documents > 0 && taker != docs.Holder {
+		i := indexOfEntity(w.entities, docs.Holder)
+		if i < 0 || !w.hasActorContainer(i) {
 			return refused, SackPickupRefused
 		}
-		if _, ok := w.Carried(docs.Holder); !ok {
-			return refused, SackPickupRefused
-		}
+		// MoveCarried can still refuse after TakeSack has credited the gold.
+		next := w.sourceMutationCopy(i)
+		w = &next
 	}
 	if err := w.TakeSack(taker, sack.X, sack.Y); err != nil {
 		return refused, SackPickupRefused
 	}
 	items, _ := sackItems(sack)
 	w.applySackActs(taker, w.sackActs(items))
-	if documents > 0 && taker != docs.Holder {
+	if w != live {
 		if err := w.MoveCarried(taker, docs.Holder, docs.Code, documents); err != nil {
 			return refused, SackPickupRefused
 		}
+		*live = *w
+		w = live
 	}
 	w.CompleteSackPickup(taker)
 	for k := range taken.Holders {

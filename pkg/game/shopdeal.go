@@ -246,33 +246,23 @@ func (d *shopDeal[T, S]) sellPayout(r shopRules[T, S]) int64 {
 func shopHalfUp[N int32 | int64](n N) N { return (n + 1) / 2 }
 
 // buy settles the shop's places in table order against purse. It is sent only
-// when its total is non-zero and the purse covers all of it. Each place is
-// debited quantity x price, and the walk stops at the first one the purse
-// left cannot pay, which stays on the table with every place after it. It
-// answers the bought items and the coins spent; a refusal changes nothing.
+// when its total is non-zero and the purse covers each place in turn.
+// A later negative price can hide a shortfall at an earlier place.
 func (d *shopDeal[T, S]) buy(r shopRules[T, S], purse int64) (bought []T, spend int64, ok bool) {
 	total := d.buyTotal(r)
 	if total == 0 || purse < total {
 		return nil, 0, false
 	}
-	merchant := false
-	for _, place := range d.table {
-		merchant = merchant || !place.Mine
-	}
-	if !merchant {
-		return nil, 0, false
-	}
 	left := purse
 	kept := make([]shopPlace[T, S], 0, len(d.table))
-	for k, place := range d.table {
+	for _, place := range d.table {
 		if place.Mine {
 			kept = append(kept, place)
 			continue
 		}
 		n := r.count(place.ShopItem)
 		if !r.sells(place.ShopItem, n, left) {
-			kept = append(kept, d.table[k:]...)
-			break
+			return nil, 0, false
 		}
 		left -= n * r.price(place.ShopItem)
 		bought = append(bought, place.ShopItem)

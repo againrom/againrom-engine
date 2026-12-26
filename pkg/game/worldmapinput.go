@@ -70,10 +70,10 @@ func (s *worldMapState) hover(view func() ui.WorldMapView, p image.Point) {
 // the map it moves that text instead; in a briefing it does nothing else.
 func worldMapMove(c worldMapCampaign, delta int) {
 	s := c.worldMapNow()
-	if s == nil || len(s.missions) == 0 || delta == 0 || s.brief {
+	if s == nil || len(s.missions) == 0 || delta == 0 {
 		return
 	}
-	if s.moveCard(c.WorldMapView, delta) || s.scroll {
+	if s.moveCard(c.WorldMapView, delta) || s.scroll || s.brief {
 		return
 	}
 	if s.pickNearest() {
@@ -101,7 +101,7 @@ func worldMapMove(c worldMapCampaign, delta int) {
 }
 
 func (s *worldMapState) moveCard(view func() ui.WorldMapView, delta int) bool {
-	if s.openCard() == noCard {
+	if !s.brief && s.openCard() == noCard {
 		return false
 	}
 	line, long := ui.WorldMapCardScroll(view(), delta)

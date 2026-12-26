@@ -471,6 +471,32 @@ func TestPausedPressesOnOneCellAreSeparateOrders(t *testing.T) {
 	}
 }
 
+func TestPausedGoldDropDoesNotSplitTheNextFormation(t *testing.T) {
+	mw := groupDriver(t)
+	mw.stopped = true
+	mw.world.SetPurse(0, 1)
+	mw.pending = append(mw.pending, sim.DropGold(0, 1, sim.CellPoint{}))
+	mw.deterministicFrame()
+	enqueueGroup(mw)
+	cmds := mw.commands()
+	if len(cmds) != 1+len(groupIDs) || cmds[0].Kind != sim.KindPlayerDropGold {
+		t.Fatalf("paused commands = %+v", cmds)
+	}
+	for _, c := range cmds[2:] {
+		if !sim.SameOrder(cmds[1], c) {
+			t.Fatalf("one move after dropping a coin split into orders %+v", cmds[1:])
+		}
+	}
+	mw.stopped = false
+	mw.tick()
+	if mw.world.Purse(0) != 0 {
+		t.Fatal("the queued coin was not dropped")
+	}
+	if e, ok := mw.world.Entity(2); !ok || e.TargetX != 6 || e.TargetY != 0 {
+		t.Fatalf("first member lost its formation offset: target (%d,%d)", e.TargetX, e.TargetY)
+	}
+}
+
 // TestOnePressIsOneGroupOrderAndTwoPressesAreTwo pins the click boundary the
 // queue derives, which is the one piece of this seam that is not a single
 // statement.

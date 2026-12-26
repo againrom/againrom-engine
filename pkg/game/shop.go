@@ -515,7 +515,7 @@ func (s *Shop) Buy(purse int32) (bought []ShopItem, spend int32, ok bool) {
 		return nil, 0, false
 	}
 	bought, spent, ok := s.buy(s.rules(), int64(purse))
-	return bought, int32(spent), ok
+	return bought, intmath.Clamp32(spent), ok
 }
 
 // Sell commits the player's places (SHOP-SELL-010, SHOP-TRAY-026).
@@ -539,8 +539,8 @@ func (s *Shop) Sell() (paid int32, ok bool) {
 	return int32(got), ok
 }
 
-// saleCredit is the purse after a sale paid paid (saleSum).
-func saleCredit(gold int, paid int32) int { return int(saleSum(int64(gold), int64(paid))) }
+// A negative price credits the purse even on a purchase.
+func saleCredit[N int32 | int64](gold int, paid N) int { return int(saleSum(int64(gold), int64(paid))) }
 
 // shopShelfFor is which shelf an item sold to the merchant lands on
 // (SHOP-SELL-010): a weapon on the weapon shelf, an armour or a shield on the

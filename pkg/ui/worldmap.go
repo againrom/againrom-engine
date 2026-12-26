@@ -225,10 +225,10 @@ func worldMapCardText(r image.Rectangle, index int) (wrap int, box image.Rectang
 // up, else as much of its text from CardLine on as the map holds.
 func worldMapCardDetail(v WorldMapView, index int) []string {
 	font := worldMapCardFont(v)
-	if !v.ScrollHovered || v.Hovered != index || font == nil {
+	if font == nil || !v.Brief && (!v.ScrollHovered || v.Hovered != index) {
 		return nil
 	}
-	return worldMapCardWindow(worldMapCardLines(v, index, font), worldMapCardFit(font), v.CardLine)
+	return worldMapCardWindow(worldMapCardLines(v, index, font), worldMapCardFit(v, font), v.CardLine)
 }
 
 func worldMapCardFont(v WorldMapView) *rendertext.Font {
@@ -246,7 +246,9 @@ func worldMapCardLines(v WorldMapView, index int, font *rendertext.Font) []strin
 		m := v.Missions[index]
 		detail, payment = m.Briefing, m.Payment
 		width, _ = worldMapCardText(WorldMapCardRect(0), index)
-		if m.Problem != "" {
+		if v.Brief {
+			width, payment = 480, 0
+		} else if m.Problem != "" {
 			detail = m.Problem
 		}
 	} else if detail == "" {
@@ -266,7 +268,11 @@ func worldMapCardLines(v WorldMapView, index int, font *rendertext.Font) []strin
 
 // worldMapCardFit is how many lines of font a card holds before its whole
 // middle pieces pass the map's lower edge.
-func worldMapCardFit(font *rendertext.Font) int {
+func worldMapCardFit(v WorldMapView, font *rendertext.Font) int {
+	if v.Brief && len(v.Missions) > 0 {
+		_, _, head, step := worldMapBriefLayout(v, font)
+		return max(1, (480-head)/step)
+	}
 	return max(1, (480-worldMapCardH)/worldMapPieceH*worldMapPieceH/max(1, font.Height()))
 }
 
@@ -295,7 +301,7 @@ func WorldMapCardScroll(v WorldMapView, delta int) (int, bool) {
 	if font == nil || !v.ScrollHovered || v.HideScrolls {
 		return 0, false
 	}
-	last := len(worldMapCardLines(v, v.Hovered, font)) - worldMapCardFit(font)
+	last := len(worldMapCardLines(v, v.Hovered, font)) - worldMapCardFit(v, font)
 	if last <= 0 {
 		return 0, false
 	}
@@ -418,7 +424,7 @@ func ComposeWorldMap(v WorldMapView) *image.RGBA {
 	dst := image.NewRGBA(image.Rect(0, 0, 640, 480))
 	if v.Brief && len(v.Missions) > 0 {
 		draw.Draw(dst, dst.Bounds(), &image.Uniform{C: color.RGBA{A: 255}}, image.Point{}, draw.Src)
-		drawWorldMapBrief(dst, v, v.Missions[0])
+		drawWorldMapBrief(dst, v)
 		return dst
 	}
 	draw.Draw(dst, dst.Bounds(), &image.Uniform{C: worldMapFallback}, image.Point{}, draw.Src)
@@ -714,38 +720,30 @@ func worldMapImagePresent(pic image.Image) bool {
 	}
 }
 
-// drawWorldMapBrief draws the record's title and its text, wrapped, each line
-// centred on the screen as a block.
-func drawWorldMapBrief(dst *image.RGBA, v WorldMapView, m WorldMapMission) {
-	font := v.DetailFont
-	if font == nil {
-		font = v.Font
-	}
-	if font == nil {
-		return
-	}
-	title := v.Font
+func worldMapBriefLayout(v WorldMapView, font *rendertext.Font) (title *rendertext.Font, name string, head, step int) {
+	title, name = v.Font, strings.TrimSpace(v.Missions[0].Title)
 	if title == nil {
 		title = font
 	}
-	ink := color.RGBA{R: 255, G: 245, B: 210, A: 255}
-	var lines []string
-	for _, line := range strings.Split(strings.ReplaceAll(m.Briefing, "\r", ""), "\n") {
-		if strings.TrimSpace(line) != "" {
-			lines = append(lines, tooltipFlowLines(line, font, 480)...)
-		}
-	}
-	b := dst.Bounds()
-	name := strings.TrimSpace(m.Title)
 	_, th := title.Measure(name)
-	_, lh := font.Measure("Ag")
-	step := lh + 4
-	y := b.Min.Y + (b.Dy()-(th+12+len(lines)*step))/2
+	return title, name, th + 12, font.Height() + 4
+}
+
+func drawWorldMapBrief(dst *image.RGBA, v WorldMapView) {
+	font := worldMapCardFont(v)
+	if font == nil {
+		return
+	}
+	title, name, head, step := worldMapBriefLayout(v, font)
+	lines := worldMapCardDetail(v, 0)
+	ink := color.RGBA{R: 255, G: 245, B: 210, A: 255}
+	b := dst.Bounds()
+	y := b.Min.Y + (b.Dy()-(head+len(lines)*step))/2
 	if name != "" {
 		w, _ := title.Measure(name)
 		title.Draw(dst, name, b.Min.X+(b.Dx()-w)/2, y, ink)
 	}
-	y += th + 12
+	y += head
 	for i, line := range lines {
 		w, _ := font.Measure(line)
 		font.Draw(dst, line, b.Min.X+(b.Dx()-w)/2, y+i*step, ink)

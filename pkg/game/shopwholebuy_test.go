@@ -1,12 +1,50 @@
 package game
 
 import (
+	"math"
 	"reflect"
 	"slices"
 	"testing"
 
 	"againrom/pkg/ui"
 )
+
+func TestShopPurchaseWithNegativePricesKeepsTheWholeDeal(t *testing.T) {
+	f, s := shopRoom(t, nil)
+	f.Town.gold = 25
+	f.Shop.shelves[ShelfWeapons] = []ShopItem{
+		{Code: 0x0101, Price: 10, Count: 1},
+		{Code: 0x0102, Price: 40, Count: 1},
+		{Code: 0x0103, Price: -30, Count: 1},
+	}
+	for i := range 3 {
+		if !f.Shop.TakeFromShelf(ShelfWeapons, i, 1) {
+			t.Fatal("could not stage the purchase")
+		}
+	}
+	before := f.Shop.Table()
+	if f.Shop.BuyTotal() != 20 {
+		t.Fatal("expected a total within the purse")
+	}
+	click(s, ui.ShopControlButton, 1)
+	if !s.refusedDeal || f.Town.Gold() != 25 || len(s.shopPackStacks()) != 0 || !reflect.DeepEqual(f.Shop.Table(), before) {
+		t.Fatalf("bought part of the basket: gold %d, table %+v", f.Town.Gold(), f.Shop.Table())
+	}
+
+	f, s = shopRoom(t, nil)
+	f.Town.gold = math.MaxInt32 - 1
+	f.Shop.shelves[ShelfWeapons] = []ShopItem{{Code: 0x0101, Kind: 2, Price: -1500000000, Count: 2}}
+	if !f.Shop.TakeFromShelf(ShelfWeapons, 0, 2) {
+		t.Fatal("could not stage the credit")
+	}
+	if got := s.ShopScreen().Total; got != math.MaxInt32 {
+		t.Fatalf("projected purse = %d", got)
+	}
+	click(s, ui.ShopControlButton, 1)
+	if f.Town.Gold() != math.MaxInt32 || len(f.Shop.Table()) != 0 {
+		t.Fatalf("purse = %d, table %+v", f.Town.Gold(), f.Shop.Table())
+	}
+}
 
 func TestShopBuyRefusesWholeBasket(t *testing.T) {
 	for _, row := range []struct {

@@ -45,17 +45,18 @@ func (t *shopController) refreshShopLoad(member int) error {
 	return t.sess.partyItems(t.in.Table).writeShopStacks(member, cityMemberStacks(m, t.in.Table), true)
 }
 
-// shopBuyFits reports whether the pack takes what a buy would put in it.
+// shopBuyFits checks the purse and pack against the same purchase.
 func (t *shopController) shopBuyFits() bool {
-	if t.row.packUnits == 0 {
-		return true
+	decision := *t.deal()
+	bought, _, ok := decision.Buy(int32(t.sess.Town.Gold()))
+	if !ok || t.row.packUnits == 0 {
+		return ok
 	}
-	bought, _, ok := cloneShopMutation(t.deal()).Buy(int32(t.sess.Town.Gold()))
 	n := len(t.shopPackItemInstances())
 	for _, item := range bought {
 		n += int(item.Count)
 	}
-	return !ok || t.packHolds(n)
+	return t.packHolds(n)
 }
 
 // packHolds reports whether the customer's pack may hold n units beside

@@ -108,7 +108,8 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 	shop := t.deal()
 	purse := int32(t.sess.Town.Gold())
 	buy, sell := t.shownShopTotals()
-	v.Purse, v.Buy, v.Sell, v.Total = purse, buy, sell, purse+sell-buy
+	v.Purse, v.Buy, v.Sell = purse, buy, sell
+	v.Total = intmath.Clamp32(int64(purse) + int64(sell) - int64(buy))
 
 	// Buy and Sell accept a press even on an empty table. The transaction
 	// owns affordability checks and the empty-table no-op.
@@ -1020,12 +1021,11 @@ func (t *shopController) shopButton(i int) ui.TownAction {
 		if total == 0 {
 			return t.shopBuy()
 		}
-		if int32(t.sess.Town.Gold()) < total || !t.shopBuyFits() {
+		if !t.shopBuyFits() {
 			t.keeper(shopKeeperRefused)
 			t.refusedDeal = true
-			a := t.shopBuy()
 			t.play("buy-short")
-			return a
+			return ui.TownAction{}
 		}
 		t.keeper(shopKeeperBought)
 		a := t.shopBuy()

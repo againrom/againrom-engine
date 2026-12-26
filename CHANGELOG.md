@@ -178,6 +178,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Random sacks can appear on network maps exactly 20 cells wide or high.
 - [BASE] Control Spirit and Animate Dead can raise bodies from an original save even when the map has no matching unit.
 - [ROM2] After a player leaves, Summon and Animate Dead can reuse that player's units in their original order.
+- [BASE] Dropping gold or moving a whole stack while paused no longer splits the next group order.
+- [BASE] If a companion cannot pass quest documents to the hero, the sack and its gold stay on the ground.
+- [BASE] The shop leaves the whole purchase on the table if you cannot afford an item before a later credit.
+- [BASE] A large shop credit no longer turns your balance negative on the buttons or after you buy.
 
 ### For map makers and modders
 
@@ -240,6 +244,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Long map editing sessions use less memory. Saving no longer replays every edit since the map opened.
 - [BASE] After Save As or unpacking a mod, undo keeps the new file as the target of your next save.
 - [BASE] The editor identifies units, buildings and items that need another enabled mod. Add the missing mods under Requires and choose Save mod to keep the same objects in play.
+- [ROM1] Players can scroll a long briefing on the black screen before a mission with the wheel or arrow keys.
 
 ## 0.180.0
 

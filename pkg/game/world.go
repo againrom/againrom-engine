@@ -3862,13 +3862,12 @@ func (mw *mapWorld) queueGroup(build func(tag uint32) sim.Command) {
 // has at least one member of this kind, every one of them carries this pair, and
 // none of them names this entity.
 //
-// A MEMBER OF THIS TAG UNDER ANOTHER KIND REFUSES THE JOIN rather than being
-// skipped: the tag is already spoken for by a different order, so this command
-// opens a new one.
+// Only orders listing units use Group as a tag. A gold drop carries its
+// amount there, and a pack move carries the whole-stack flag.
 func (mw *mapWorld) joinsGroup(kind uint8, tag uint32, id sim.EntityID, x, y int32) bool {
 	found := false
 	for _, c := range mw.pending {
-		if c.Group != tag {
+		if c.Group != tag || !sim.ListsUnits(c.Kind) {
 			continue
 		}
 		if c.Kind != kind || c.X != x || c.Y != y || c.Entity == id {
