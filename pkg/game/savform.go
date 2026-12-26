@@ -895,11 +895,11 @@ func localPlayerRecord(r *sav.DocumentRecordData) bool {
 
 // secondPlayerKills is the local Player's +0xa48: the tally's count, which his
 // record holds (R2-ENGINE-772). An older save has no such count in this game:
-// its Diary and the loaded file's total show the least it can be. Any other
-// Player holds the constructor's 0.
+// its Diary and the loaded file's total show the least it can be.
+// Other Players keep their own saved tallies.
 func secondPlayerKills(h *formHolding, i int) (uint32, bool) {
 	if !localPlayerRecord(&h.doc.Objects[i]) {
-		return 0, true
+		return 0, false
 	}
 	held, err := savedStructureValue(&h.doc.Objects[i], "F48")
 	if err != nil {

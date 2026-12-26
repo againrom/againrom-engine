@@ -226,6 +226,9 @@ func importSecondPlayers(ms *Mission, held *heldDocument) error {
 	if held == nil {
 		return nil
 	}
+	if err := importSavedPlayerPurses(ms, nil, held); err != nil {
+		return err
+	}
 	var rows []sim.SavedPlayerTable
 	seen, local := map[uint32]uint16{}, false
 	for _, object := range held.doc.Players {

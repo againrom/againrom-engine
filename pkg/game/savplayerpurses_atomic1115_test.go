@@ -44,7 +44,7 @@ func TestPlayerPurses1115LateImportFailureIsAtomic(t *testing.T) {
 	mission := Mission{World: front.live.world, savedDocument: before.SavedDocument}
 	worldPointer, documentPointer := mission.World, mission.savedDocument
 	oldHash := mission.World.Hash()
-	if err := importSavedPlayerPurses(&mission, bad.SavedDocument); err == nil || !strings.Contains(err.Error(), "Position") {
+	if err := importSavedPlayerPurses(&mission, bad.SavedDocument, nil); err == nil || !strings.Contains(err.Error(), "Position") {
 		t.Fatal("fixture did not reach final motion validation after staging money", err)
 	}
 	if mission.World != worldPointer || mission.savedDocument != documentPointer || mission.World.Hash() != oldHash {

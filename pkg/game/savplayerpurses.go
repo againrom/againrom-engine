@@ -126,8 +126,14 @@ func savedPlayerPurseWorld(state *SnapshotSAVDocument, world *sim.World, compare
 // No participant/first-root restriction or signed host-gold conversion applies.
 // Distinct equal-slot Players cannot both claim one native purse; keep their
 // exact original scalars explicitly uncovered instead of choosing a winner.
-func importSavedPlayerPurses(ms *Mission, state *SnapshotSAVDocument) error {
-	if state.GroupBindings == nil || !state.GroupBindings.PlayersPresent {
+func importSavedPlayerPurses(ms *Mission, state *SnapshotSAVDocument, held *heldDocument) error {
+	if held != nil {
+		state = &SnapshotSAVDocument{Document: held.doc}
+		if err := importCurrentPlayerRoots(state); err != nil {
+			return err
+		}
+		state.GroupBindings = &SnapshotSAVGroupBindings{PlayersPresent: true, Players: currentPlayerRoots(state)}
+	} else if state.GroupBindings == nil || !state.GroupBindings.PlayersPresent {
 		return restoreSavedDocument(ms, state)
 	}
 	rows, err := savedPlayerPurseRows(state.Document, state.GroupBindings)
@@ -156,16 +162,18 @@ func importSavedPlayerPurses(ms *Mission, state *SnapshotSAVDocument) error {
 			return fmt.Errorf("saved SAV Player tally %d could not be imported", row.PlayerID)
 		}
 	}
-	nextMission := *ms
-	nextMission.World = &nextWorld
 	if err := importSavedAutoHealing(&nextState, &nextWorld); err != nil {
 		return err
 	}
-	if err := restoreSavedDocument(&nextMission, &nextState); err != nil {
-		return err
+	if held == nil {
+		nextMission := *ms
+		nextMission.World = &nextWorld
+		if err := restoreSavedDocument(&nextMission, &nextState); err != nil {
+			return err
+		}
+		ms.savedDocument = nextMission.savedDocument
 	}
 	*ms.World = nextWorld
-	ms.savedDocument = nextMission.savedDocument
 	return nil
 }
 

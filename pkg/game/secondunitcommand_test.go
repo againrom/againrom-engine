@@ -303,6 +303,51 @@ func secondPlayerGrades(t *testing.T, r *sav.DocumentRecordData, ids ...int) (ou
 	return out
 }
 
+func TestSecondMissionRestoresEachPlayersGoldCountsAndManaReserve(t *testing.T) {
+	c := secondCommandMission()
+	type values struct {
+		gold, reserve uint32
+		counts        sim.PlayerTally
+	}
+	want := map[uint32]values{}
+	f, app := secondCommandLoad(t, c, func(doc *sav.DocumentData) {
+		for _, r := range secondPlayerRecords(doc) {
+			slot := quietValue(t, r, "Slot")
+			v := values{700 + slot, 40 + slot, sim.PlayerTally{Monsters: 1500 + slot, Players: 20 + slot, Deaths: 3 + slot}}
+			want[slot] = v
+			quietSet(t, r, "Money", v.gold)
+			quietSet(t, r, "F48", v.counts.Monsters)
+			quietSet(t, r, "F4C", v.counts.Players)
+			quietSet(t, r, "F54", v.counts.Deaths)
+			quietSet(t, r, "F58", v.reserve)
+		}
+	})
+	if len(want) < 2 {
+		t.Fatal("need distinct Player slots")
+	}
+	check := func(w *sim.World) {
+		t.Helper()
+		for slot, v := range want {
+			percent, present := w.AutoHealing(slot)
+			got := values{w.Purse(slot), percent, w.PlayerTally(slot)}
+			if !present || got != v {
+				t.Fatalf("slot %d holds %+v, reserve present %t, want %+v", slot, got, present, v)
+			}
+		}
+	}
+	check(f.live.world)
+	for slot, v := range want {
+		v.counts.Monsters++
+		f.live.world.SetPlayerTally(slot, v.counts)
+		want[slot] = v
+	}
+	raw := secondPageSave(t, f, app)
+	for _, file := range [][]byte{raw, withoutEngineDocument(t, raw)} {
+		again, _ := casterLoad(t, c, file)
+		check(again.live.world)
+	}
+}
+
 func TestSecondPlayersKeepTheirOwnKillGrades(t *testing.T) {
 	const mapped, unmapped = secondGradeServerID, 2559
 	c := secondCommandMission()

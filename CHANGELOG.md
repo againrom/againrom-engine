@@ -210,6 +210,12 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Control Spirit and Animate Dead scrolls now show their effect on the creature they raise. A failed raise no longer marks an unrelated unit.
 - [BASE] A mage ordered to attack alone now obeys even if you just sent another unit against the same enemy.
 - [BASE] Repeated orders now work on maps with Main Heroes triggers or very high group numbers.
+- [ROM1] When a town save lists a character in several numbered groups, only the last group keeps them.
+- [ROM2] Loading a town save now restores numbered groups even when the file lists just one character as a single number.
+- [ROM2] Selected characters and numbered groups survive a town save when the game uses only part of each stored character ID.
+- [ROM2] Loading a mission saved in the original game now restores the gold of computer players.
+- [ROM2] Each player keeps their kill and death counts when you continue a mission from an original save.
+- [ROM2] Loading an original mission save now restores each player's mana reserve for automatic healing.
 
 ### For map makers and modders
 

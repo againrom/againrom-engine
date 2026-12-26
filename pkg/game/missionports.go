@@ -133,7 +133,7 @@ func openCityBase(src gameSnapshotSource, table *mapload.Table, party []mapload.
 		return nil, sav.DocumentData{}, err
 	}
 	snapshot.Party = mapload.CloneParty(party)
-	namespace, _, err := cityBaseDocument(table, snapshot)
+	namespace, _, err := cityBaseDocument(table, snapshot, false)
 	if err != nil {
 		return nil, sav.DocumentData{}, err
 	}

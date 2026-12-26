@@ -254,7 +254,7 @@ func secondLoadedRecords(sf *sav.File, town bool) (*secondKeptRecords, error) {
 		}
 		out.Selected = &secondKeptSelection{}
 		for _, key := range selected {
-			if member, found := members[uint32(key)]; found {
+			if member, found := members[uint32(uint16(key))]; found {
 				out.Selected.Members = append(out.Selected.Members, member)
 			}
 		}

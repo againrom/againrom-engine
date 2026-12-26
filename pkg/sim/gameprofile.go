@@ -279,6 +279,8 @@ func (d ScriptDialect) HoldsScriptState() bool { return newGameProfile(d).holdsS
 // of dialect d; zero where they take the allocator's.
 func (d ScriptDialect) MapRuntimeIDs() uint32 { return newGameProfile(d).mapRuntimeIDs }
 
+func (d ScriptDialect) KeepsEveryGroup() bool { return newGameProfile(d).keepsEveryGroup }
+
 // scriptLimits returns the script profile of g: the dialect table's row.
 func (g gameProfile) scriptLimits() scriptprofile.Profile {
 	return g.dialect.Profile()

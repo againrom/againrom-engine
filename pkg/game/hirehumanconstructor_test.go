@@ -17,7 +17,7 @@ func TestTownDocumentWritesHumanHireConstructorValues(t *testing.T) {
 	table.Edition = &edition
 	hero := mapload.PartyMember{ID: "hero", Name: "Aldor", PlayerCharacter: true, StartingHero: true}
 	hire := mapload.PartyMember{ID: "hire", Name: "NPC03_1", MercenaryType: 3, DefinitionRow: secondTownHireRow}
-	doc, _, err := cityBaseDocument(table, Snapshot{Party: []mapload.PartyMember{hero, hire}})
+	doc, _, err := cityBaseDocument(table, Snapshot{Party: []mapload.PartyMember{hero, hire}}, false)
 	if err != nil {
 		t.Fatal(err)
 	}

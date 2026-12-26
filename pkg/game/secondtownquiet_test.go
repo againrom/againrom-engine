@@ -382,6 +382,48 @@ func TestSecondTownSaveKeepsTheCompanionSelection(t *testing.T) {
 	}
 }
 
+func TestSecondTownReadsGroupAndSelectionWords(t *testing.T) {
+	doc := quietTown(t)
+	key := quietValue(t, quietHero(t, &doc), "RuntimeID")
+	if key == 0 || key > 255 {
+		t.Fatalf("need a hero with a byte ID, got %d", key)
+	}
+	var group []uint32
+	for i := range doc.Objects {
+		if doc.Objects[i].Class == "Human" {
+			group = append(group, quietValue(t, &doc.Objects[i], "RuntimeID"))
+		}
+	}
+	slices.Reverse(group)
+	stored := slices.Clone(group)
+	for i := range stored {
+		stored[i] |= 1 << 16
+	}
+	quietSelection(t, &doc, stored...)
+	sav.SetObjectGroup(&doc.State, 2, stored)
+	sav.SetObjectGroup(&doc.State, 5, []uint32{key})
+	for i := range doc.State.ValueRecords {
+		r := &doc.State.ValueRecords[i]
+		if r.Path == sav.ObjectGroupPath(5) {
+			r.Value = sav.CityStateValueData{Kind: 2, Int32: int32(key | 1<<8)}
+		}
+	}
+	raw := quietBytes(t, doc)
+	for range 2 {
+		f := coldIdentityTown(t, raw)
+		if got := f.Carried[0].Digits; got != 1<<2|1<<5 {
+			t.Fatalf("town LOAD kept groups %#x, want groups 2 and 5", got)
+		}
+		raw = exportTown(t, f)
+		got := quietDoc(t, raw)
+		for _, path := range []string{"/Objects/Selection", sav.ObjectGroupPath(2)} {
+			if ids := appLeafInts(t, &got, path); !slices.Equal(ids, group) {
+				t.Fatalf("town %s holds %v, want %v", path, ids, group)
+			}
+		}
+	}
+}
+
 func TestSecondTailWithNoCurrentMatchWritesOrdinalZero(t *testing.T) {
 	c := &currentSecondCampaign{Current: currentSecondLocation{2, 3}, Available: []currentSecondLocation{{2, 2}, {1, 30}}}
 	tail, err := secondCampaignTail(Snapshot{second: c})

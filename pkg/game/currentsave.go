@@ -36,9 +36,10 @@ func (f *FrontEnd) ExportCurrentSave(s Snapshot, label string) ([]byte, error) {
 		base := sim.Terrain{Cost: mapload.Cost(m), Height: mapload.Height(m)}
 		s.terrainBase = &base
 	}
+	form := editionSavedForms(s.game.Edition())[savedFormKind(s)]
 	var doc sav.DocumentData
 	if s.Mission == 0 {
-		doc, err = f.currentCityDocument(s)
+		doc, err = f.currentCityDocument(s, form.records.WordSelection())
 	} else {
 		doc, err = f.currentMissionDocument(s)
 	}
@@ -99,7 +100,7 @@ func (f *FrontEnd) ExportCurrentSave(s Snapshot, label string) ([]byte, error) {
 	}
 	// The game's saved form of the document's kind; the engine's own
 	// document travels in its leaf where the form writes other records.
-	native, leaf, err := editionSavedForms(s.game.Edition())[savedFormKind(s)].write(f, s, doc)
+	native, leaf, err := form.write(f, s, doc)
 	if err != nil {
 		return nil, err
 	}
@@ -152,13 +153,13 @@ func (f *FrontEnd) currentMissionDocument(s Snapshot) (sav.DocumentData, error) 
 	return currentWorldDocument(s, native, f.Table)
 }
 
-func (f *FrontEnd) currentCityBase(s Snapshot) (sav.DocumentData, []int, error) {
-	return cityBaseDocument(f.Table, s)
+func (f *FrontEnd) currentCityBase(s Snapshot, wordSelection bool) (sav.DocumentData, []int, error) {
+	return cityBaseDocument(f.Table, s, wordSelection)
 }
 
 // cityBaseDocument is the city document skeleton of a snapshot's party: its
 // units, groups and application state, over the definition table.
-func cityBaseDocument(table *mapload.Table, s Snapshot) (sav.DocumentData, []int, error) {
+func cityBaseDocument(table *mapload.Table, s Snapshot, wordSelection bool) (sav.DocumentData, []int, error) {
 	empty := func(objects []sav.CityObjectData, u *sav.CityUnitData, p mapload.PartyMember, t *mapload.Table, owner uint32, seq *int) ([]sav.CityObjectData, error) {
 		u.ContainerFlag, u.ContainerTails[0] = 1, p.PackAt().Field(sim.NewPackIndex)
 		u.Equipment = make([]uint16, 13)
@@ -207,7 +208,7 @@ func cityBaseDocument(table *mapload.Table, s Snapshot) (sav.DocumentData, []int
 	if err := projectCityApplication(&city, s.ApplicationState, gameBookRows(s.game), s.townOptions); err != nil {
 		return sav.DocumentData{}, nil, err
 	}
-	writeTownGroups(&city, s.townOptions, cityNumberedUnits(city, s.Party))
+	writeTownGroups(&city, s.townOptions, cityNumberedUnits(city, s.Party), wordSelection)
 	base, err := sav.CityFromData(city)
 	if err != nil {
 		return sav.DocumentData{}, nil, err
@@ -227,8 +228,8 @@ func cityBaseDocument(table *mapload.Table, s Snapshot) (sav.DocumentData, []int
 	return doc, order, nil
 }
 
-func (f *FrontEnd) currentCityDocument(s Snapshot) (sav.DocumentData, error) {
-	doc, order, err := f.currentCityBase(s)
+func (f *FrontEnd) currentCityDocument(s Snapshot, wordSelection bool) (sav.DocumentData, error) {
+	doc, order, err := f.currentCityBase(s, wordSelection)
 	if err != nil {
 		return sav.DocumentData{}, err
 	}
@@ -354,7 +355,7 @@ func townApplicationOptions(city *SnapshotOriginalCity) ([]sav.CityStateRecordDa
 		}
 	}
 	for n := range sav.ObjectGroups {
-		if value, present, err := state.ReadLeaf(sav.ObjectGroupPath(n)); err == nil && present && value.Kind == 6 {
+		if value, present, err := state.ReadLeaf(sav.ObjectGroupPath(n)); err == nil && present && (value.Kind == 6 || value.Kind == 2) {
 			out = append(out, sav.CityStateRecordData{Path: sav.ObjectGroupPath(n), Value: value})
 		}
 	}

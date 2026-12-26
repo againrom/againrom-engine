@@ -64,11 +64,11 @@ func TestCitySpellNamespaceConstructionLeavesCurrentStateUntouched(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, firstOrder, err := f.currentCityBase(snapshot)
+	first, firstOrder, err := f.currentCityBase(snapshot, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, secondOrder, err := f.currentCityBase(snapshot)
+	second, secondOrder, err := f.currentCityBase(snapshot, false)
 	if err != nil || !reflect.DeepEqual(first, second) || !reflect.DeepEqual(firstOrder, secondOrder) {
 		t.Fatal("current namespace construction is not deterministic", err)
 	}

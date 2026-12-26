@@ -469,7 +469,7 @@ func importSavedDocument(ms *Mission, state *SnapshotSAVDocument, origins []sav.
 	if err := decodeWorldCarriersFrom(documentRecord, carrierDecode{w: ms.World, ms: ms, state: &bound}); err != nil {
 		return err
 	}
-	return importSavedPlayerPurses(ms, &bound)
+	return importSavedPlayerPurses(ms, &bound, nil)
 }
 
 // importSavedDeadList joins the bodies the dead-actor roots name to the dead

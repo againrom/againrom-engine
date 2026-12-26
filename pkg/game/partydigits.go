@@ -47,7 +47,7 @@ func digitGroups(party []mapload.PartyMember, ids []sim.EntityID) (groups [ui.Se
 // chars, the file's party in the members' order, where the file binds nobody
 // (R2-ENGINE-6149). A store that does not read gives none. The town keeps the
 // same ids for its next mission.
-func (s *CampaignSession) loadDigits(chars []sav.Character) {
+func (s *CampaignSession) loadDigits(chars []sav.Character, words bool, dialect sim.ScriptDialect) {
 	city := s.originalCity.snapshot()
 	leaves, _ := townApplicationOptions(city)
 	source, kept := sav.DocumentStateData{RootKind: 17, ValueRecords: leaves}, townRuntimeIDs(s.Carried, city).kept
@@ -61,6 +61,13 @@ func (s *CampaignSession) loadDigits(chars []sav.Character) {
 	if s.Town != nil {
 		s.Town.partyIDs = map[string]uint32{}
 	}
+	var groups [sav.ObjectGroups][]uint32
+	for n := range groups {
+		groups[n], _, _ = originalObjectIDs(source, sav.ObjectGroupPath(n), words)
+	}
+	if !dialect.KeepsEveryGroup() {
+		keepLastGroup(&groups)
+	}
 	for i := range s.Carried {
 		s.Carried[i].Digits = 0
 		id, bound := kept[s.Carried[i].ID]
@@ -69,8 +76,8 @@ func (s *CampaignSession) loadDigits(chars []sav.Character) {
 		if bound && id <= 0xFFFF && s.Town != nil && !s.Carried[i].Hired() {
 			s.Town.partyIDs[s.Carried[i].ID] = id
 		}
-		for n := range sav.ObjectGroups {
-			if ids, held, err := originalObjectIDs(source, sav.ObjectGroupPath(n), false); bound && err == nil && held && slices.Contains(ids, id) {
+		for n, ids := range groups {
+			if bound && slices.Contains(ids, id) {
 				s.Carried[i].Digits |= 1 << n
 			}
 		}
@@ -101,7 +108,7 @@ func cityNumberedUnits(city sav.CityData, party []mapload.PartyMember) (units []
 
 // writeTownGroups writes the numbered groups of units into the town file,
 // first in the order the loaded file has them.
-func writeTownGroups(data *sav.CityData, loaded []sav.CityStateRecordData, units []numberedUnit) {
+func writeTownGroups(data *sav.CityData, loaded []sav.CityStateRecordData, units []numberedUnit, words bool) {
 	source := sav.DocumentStateData{RootKind: 17, ValueRecords: loaded}
 	state := sav.DocumentStateData{RootKind: data.State.RootKind, DirectoryRecords: data.State.DirectoryRecords, ValueRecords: data.State.ValueRecords}
 	for n := range sav.ObjectGroups {
@@ -111,7 +118,7 @@ func writeTownGroups(data *sav.CityData, loaded []sav.CityStateRecordData, units
 				group = append(group, u.id)
 			}
 		}
-		if ids, held, err := originalObjectIDs(source, sav.ObjectGroupPath(n), false); err == nil && held {
+		if ids, held, err := originalObjectIDs(source, sav.ObjectGroupPath(n), words); err == nil && held {
 			ids = slices.DeleteFunc(ids, func(id uint32) bool { return !slices.Contains(group, id) })
 			group = append(ids, slices.DeleteFunc(group, func(id uint32) bool { return slices.Contains(ids, id) })...)
 		}

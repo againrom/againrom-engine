@@ -145,7 +145,7 @@ func TestMissionFileGroupsReachTheDigitsInBothGames(t *testing.T) {
 			units = []numberedUnit{{1, 0}, {5, 0}}
 		}
 		town := sav.CityData{State: sav.NewCityStateData("Hero")}
-		writeTownGroups(&town, options, units)
+		writeTownGroups(&town, options, units, false)
 		state := sav.DocumentData{State: sav.DocumentStateData{RootKind: 17, DirectoryRecords: town.State.DirectoryRecords, ValueRecords: town.State.ValueRecords}}
 		absent(state, 0, 6)
 		if unavailable != "" {
@@ -159,9 +159,15 @@ func TestMissionFileGroupsReachTheDigitsInBothGames(t *testing.T) {
 	// id his own record holds.
 	s := &CampaignSession{originalCity: &originalCitySaveState{unavailable: errors.New("second game"), loadedState: loaded},
 		Carried: []mapload.PartyMember{{ID: "hero", Digits: 1}, {ID: "companion"}, {ID: "third"}}}
-	s.loadDigits([]sav.Character{{RuntimeID: 1}, {RuntimeID: 9}, {RuntimeID: 5}})
+	chars := []sav.Character{{RuntimeID: 1}, {RuntimeID: 9}, {RuntimeID: 5}}
+	s.loadDigits(chars, true, sim.ScriptROM2)
 	if got := []uint16{s.Carried[0].Digits, s.Carried[1].Digits, s.Carried[2].Digits}; !slices.Equal(got, []uint16{1 << 2, 0, 1 << 2}) {
 		t.Fatalf("digits of a second-game town file %v", got)
+	}
+	sav.SetObjectGroup(&s.originalCity.loadedState, 7, []uint32{1})
+	s.loadDigits(chars, false, sim.ScriptROM1)
+	if got := s.Carried[0].Digits; got != 1<<7 {
+		t.Fatalf("first-game town LOAD kept groups %#x, want only group 7", got)
 	}
 
 	nodes := secondMissionStoreNodes(4, 0, -1)
