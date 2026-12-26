@@ -41,6 +41,15 @@ func TestDialogueApplyKeepsOtherLanguageHeroVariants(t *testing.T) {
 			t.Fatalf("language %s: node written as text %v variants %v", lang, g.Text, g.Variants)
 		}
 	}
+	edited := DialogueNodeData{Variants: map[string]map[string]string{"mage": {"ru": "Маг"}}}
+	edited.keepTranslatedVariants(node.Variants, "ru")
+	want := map[string]map[string]string{
+		"woman_mage": {"en": "Hello, lady", "ru": "Маг"}, "woman_fighter": {"en": "Hello, lady"},
+		"man_mage": {"en": "Hello, sir", "ru": "Маг"}, "man_fighter": {"en": "Hello, sir"},
+	}
+	if !reflect.DeepEqual(edited.Variants, want) {
+		t.Fatalf("changed split: %v", edited.Variants)
+	}
 }
 
 func TestDialogueApplyKeepsPartialVariantBase(t *testing.T) {

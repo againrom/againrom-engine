@@ -294,7 +294,7 @@ func screenFrom(id, file string, t tomlTable, text func(string) (string, bool), 
 	resolve := func(key string, line int, what string, maxRunes int) (string, error) {
 		v, ok := text(key)
 		if !ok {
-			return "", bad(line, "scr.nokey", "text key %q is not in %s (nor in %s)", key, StringsFile(lang), StringsFile(locale.Fallback))
+			return "", bad(line, "scr.nokey", "text key %q is not in %s (nor in %s)", key, StringsFile(lang), StringsFile(locale.Other(lang)))
 		}
 		if n := utf8.RuneCountInString(strings.TrimSpace(v)); n == 0 || n > maxRunes {
 			return "", bad(line, "scr.length", "the text of %q has %d characters; %s has 1 to %d", key, n, what, maxRunes)
@@ -383,7 +383,7 @@ func actionFrom(id, file string, t tomlTable, text func(string) (string, bool), 
 	resolve := func(key string, line int, what string) (string, error) {
 		v, ok := text(key)
 		if !ok {
-			return "", bad(line, "scr.nokey", "text key %q is not in %s (nor in %s)", key, StringsFile(lang), StringsFile(locale.Fallback))
+			return "", bad(line, "scr.nokey", "text key %q is not in %s (nor in %s)", key, StringsFile(lang), StringsFile(locale.Other(lang)))
 		}
 		if n := utf8.RuneCountInString(strings.TrimSpace(v)); n == 0 || n > maxActionMenuRunes {
 			return "", bad(line, "scr.length", "the text of %q has %d characters; %s has 1 to %d", key, n, what, maxActionMenuRunes)

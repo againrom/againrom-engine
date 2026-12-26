@@ -99,6 +99,21 @@ func (f *FrontEnd) setModTowns(d mod.TownData) ([]mod.Override, error) {
 	if err := checkModCampaignTowns(f.Archives, d, book); err != nil {
 		return nil, err
 	}
+	checked := map[town.TalkDialogue]bool{}
+	for _, row := range book.catalog.Offers {
+		talk := row.Talk
+		if talk.Name == "" || checked[talk] {
+			continue
+		}
+		checked[talk] = true
+		dialogue, err := mod.NamedDialogue(mod.ModDialogs, book.dialogues[talk.Mod], mod.PageRef{Key: "talk", Name: talk.Name, File: mod.TownsFile})
+		if err != nil {
+			return nil, err
+		}
+		if err := f.Archives.mods.checkPageVoices(talk.Mod, dialogue); err != nil {
+			return nil, err
+		}
+	}
 	c.Towns = book
 	f.Campaign = resolved(c, scenario)
 	f.Town = NewTown(c)

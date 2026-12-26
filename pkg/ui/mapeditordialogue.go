@@ -22,9 +22,9 @@ import (
 // A line says what follows it: the next line, the end of the dialogue or a
 // choice of up to four replies. A reply holds its text, the line it leads
 // to, whether it is once, how it shows when its condition fails, and one
-// condition and one outcome edited as the trigger wizard's rows. A dialogue
-// with no reply choice is written as message pages; one with a reply choice
-// is written as a dialogue file.
+// condition and one outcome edited as the trigger wizard's rows. The window
+// uses dialogToFile to choose how to store the draft, as message pages or as
+// an interactive dialogue file.
 
 // The reply fields of the window, after the cards' own.
 const (
@@ -511,11 +511,14 @@ func (e *MapEditor) dialogueParts(data DialogueData) ([]InspectionMessagePart, m
 		node := n
 		line := &dlgLine{open: -1, name: n.Name, voice: n.Voice, keep: &node, texts: maps.Clone(n.Text)}
 		sex, class := false, false
-		for key := range n.Variants {
-			switch {
-			case strings.Contains(key, "_"):
+		for key, texts := range n.Variants {
+			if texts[lang] == "" {
+				continue
+			}
+			switch dialogueVariantFamily(key) {
+			case 3:
 				sex, class = true, true
-			case key == "woman" || key == "man":
+			case 1:
 				sex = true
 			default:
 				class = true
@@ -560,6 +563,45 @@ func (e *MapEditor) dialogueParts(data DialogueData) ([]InspectionMessagePart, m
 		}
 	}
 	return parts, lines, nil
+}
+
+func (node *DialogueNodeData) keepTranslatedVariants(held map[string]map[string]string, lang string) {
+	for key, texts := range held {
+		for code, text := range texts {
+			if code == lang || text == "" {
+				continue
+			}
+			if node.Variants == nil {
+				node.Variants = map[string]map[string]string{}
+			}
+			if node.Variants[key] == nil {
+				node.Variants[key] = map[string]string{}
+			}
+			node.Variants[key][code] = text
+		}
+	}
+	family := 0
+	for key := range node.Variants {
+		f := dialogueVariantFamily(key)
+		if family == 0 || family == f {
+			family = f
+			continue
+		}
+		byHero := map[string]map[string]string{}
+		for _, h := range HeroCells(true, true) {
+			texts := map[string]string{}
+			for _, variant := range dialogueHeroKeys {
+				if variant.heroes&h != 0 {
+					maps.Copy(texts, node.Variants[variant.key])
+				}
+			}
+			if len(texts) != 0 {
+				byHero[heroKey(h)] = texts
+			}
+		}
+		node.Variants = byHero
+		return
+	}
 }
 
 func (e *MapEditor) setDialogueNode(action *WizardNode, interactive bool, label string) error {
@@ -656,12 +698,11 @@ func (e *MapEditor) dialogData() (DialogueData, error) {
 		}
 		node.Text = map[string]string{}
 		sex, class := HeroSplit(heroes)
-		set := func(m map[string]string, v string) {
-			if strings.TrimSpace(v) != "" {
-				m[lang] = v
+		for code, text := range line.texts {
+			if code != lang && strings.TrimSpace(text) != "" {
+				node.Text[code] = text
 			}
 		}
-		cellKeys := map[string]bool{}
 		if sex || class {
 			node.Variants = map[string]map[string]string{}
 			for _, cell := range c.cells {
@@ -670,57 +711,28 @@ func (e *MapEditor) dialogData() (DialogueData, error) {
 					return data, fmt.Errorf(e.plainWord("editor.dialogue.err.cells"), k+1)
 				}
 				if v, ok := line.echo[key]; ok && v == cell.Body {
-					cellKeys[key] = true
 					continue
 				}
-				cellKeys[key] = true
 				if strings.TrimSpace(cell.Body) != "" {
 					node.Variants[key] = map[string]string{lang: cell.Body}
 				}
 			}
 		}
-		keptBase := ""
-		if line.keep != nil && len(line.keep.Variants) > 0 {
-			keptBase = line.keep.Text[lang]
-		}
-		if keptBase != "" {
-			node.Text[lang] = keptBase
-		} else {
-			for _, cell := range c.cells {
-				if _, ok := node.Text[lang]; !ok {
-					set(node.Text, cell.Body)
-				}
-			}
-		}
 		if line.keep != nil {
-			for l, v := range line.keep.Text {
-				if l != lang && v != "" {
-					node.Text[l] = v
-				}
-			}
-			for key, m := range line.keep.Variants {
-				if !cellKeys[key] {
-					continue
-				}
-				for l, v := range m {
-					if l == lang || v == "" {
-						continue
-					}
-					if node.Variants[key] == nil {
-						node.Variants[key] = map[string]string{}
-					}
-					node.Variants[key][l] = v
-				}
+			node.keepTranslatedVariants(line.keep.Variants, lang)
+		}
+		keepBase := (sex || class) && line.keep != nil && len(line.keep.Variants) > 0
+		if keepBase {
+			if base := line.keep.Text[lang]; base != "" {
+				node.Text[lang] = base
 			}
 		}
-		for l, v := range line.texts {
-			if l == lang {
-				continue
-			}
-			if strings.TrimSpace(v) == "" {
-				delete(node.Text, l)
-			} else {
-				node.Text[l] = v
+		if !keepBase || len(node.Text) == 0 {
+			for _, cell := range c.cells {
+				if strings.TrimSpace(cell.Body) != "" {
+					node.Text[lang] = cell.Body
+					break
+				}
 			}
 		}
 		switch {
@@ -847,11 +859,11 @@ func (e *MapEditor) dialogueHolding(data DialogueData) (replies, foreign bool) {
 	return replies, foreign
 }
 
-// dialogToFile reports that the draft is written as a dialogue file. A new
-// draft is when a line offers a reply choice or a line before the last ends
-// the dialogue. A file opened from the mod window stays one. A file opened
-// from a trigger stays one when it holds a text in another language or has
-// no reply; else it folds into message pages once its last reply is removed.
+// dialogToFile keeps the lines in a dialogue file when a voice, a translation,
+// replies or an early end needs one. A file opened from the mod window stays
+// one. A file opened from a trigger stays one if it already had a translation
+// or lacked replies. Otherwise it can fold back into message pages when the
+// author removes the last reply and keeps only plain lines of text.
 func (e *MapEditor) dialogToFile() bool {
 	if !e.replyAllowed() {
 		return false
@@ -865,8 +877,16 @@ func (e *MapEditor) dialogToFile() bool {
 	live := e.liveNumbers()
 	for k, n := range live {
 		l := e.obj.lines[n]
-		if l != nil && (l.after == afterReply || l.after == afterEnd && k < len(live)-1) {
+		if l == nil {
+			continue
+		}
+		if l.voice != "" || l.after == afterReply || l.after == afterEnd && k < len(live)-1 {
 			return true
+		}
+		for code, text := range l.texts {
+			if code != e.dialogueLanguage() && text != "" {
+				return true
+			}
 		}
 	}
 	return false

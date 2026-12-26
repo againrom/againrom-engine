@@ -299,28 +299,35 @@ func (b *modFiles) checkDialogueVoices(m mod.Mission) error {
 		if err != nil {
 			return itemFileError(m.Mod, m.File, m.Line, "%v", err)
 		}
-		for _, n := range d.Nodes {
-			if n.Voice == "" {
-				continue
-			}
-			bad := func(format string, args ...any) error {
-				return itemFileError(m.Mod, d.File, n.Line, "node %d: voice %s %s", n.ID, n.Voice, fmt.Sprintf(format, args...))
-			}
-			var e modFileEntry
-			held := false
-			if b != nil {
-				e, held = b.owners[mod.FoldAddress(n.Voice)]
-			}
-			if !held || e.mod != m.Mod {
-				return bad("names no sound mod %q carries under %s/ on this install", m.Mod, mod.FilesDir)
-			}
-			raw, err := e.read()
-			if err == nil {
-				err = modSoundError(raw)
-			}
-			if err != nil {
-				return bad("names %s: %v", e.file, err)
-			}
+		if err := b.checkPageVoices(m.Mod, d); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (b *modFiles) checkPageVoices(id string, d mod.Dialogue) error {
+	for _, n := range d.Nodes {
+		if n.Voice == "" {
+			continue
+		}
+		bad := func(format string, args ...any) error {
+			return itemFileError(id, d.File, n.Line, "node %d: voice %s %s", n.ID, n.Voice, fmt.Sprintf(format, args...))
+		}
+		var e modFileEntry
+		held := false
+		if b != nil {
+			e, held = b.owners[mod.FoldAddress(n.Voice)]
+		}
+		if !held || e.mod != id {
+			return bad("names no sound mod %q carries under %s/ on this install", id, mod.FilesDir)
+		}
+		raw, err := e.read()
+		if err == nil {
+			err = modSoundError(raw)
+		}
+		if err != nil {
+			return bad("names %s: %v", e.file, err)
 		}
 	}
 	return nil

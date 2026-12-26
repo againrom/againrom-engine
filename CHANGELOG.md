@@ -193,6 +193,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] If the next network map cannot open because your character or settings cannot be read, you return to the connection window with a message.
 - [BASE] When you join a network game, the map and its dialogues stay as checked even if the files change before play starts.
 - [BASE] Cancelling a network connection while it opens no longer leaves the host waiting for you.
+- [BASE] A dialogue available in only one language now uses the line for your hero even when the game runs in the other language.
 
 ### For map makers and modders
 
@@ -256,6 +257,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] After Save As or unpacking a mod, undo keeps the new file as the target of your next save.
 - [BASE] The editor identifies units, buildings and items that need another enabled mod. Add the missing mods under Requires and choose Save mod to keep the same objects in play.
 - [ROM1] Players can scroll a long briefing on the black screen before a mission with the wheel or arrow keys.
+- [BASE] A trigger dialogue keeps its translation and chosen voice even when it has no replies. Clearing a translation now removes it.
+- [BASE] Merging lines for different heroes keeps the text you enter. Changing how you split a line keeps the other language’s variants.
+- [BASE] The mod check now names the dialogue and line when a tavern or inn voice is missing, unreadable or supplied by another mod.
+- [BASE] A missing text key now points to both language files on an English install.
+- [BASE] The list of games a mod supports can now span several lines in mod.toml.
 
 ## 0.180.0
 

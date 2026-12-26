@@ -206,6 +206,24 @@ func replyFileWindow(t *testing.T) (*ui.MapEditor, *mapInspectionEdits, string) 
 // A file that holds a text in another language stays a file when its last
 // reply is removed, with every text in it.
 func TestDialogueFileWithOtherLanguageSurvivesRemovingEveryReply(t *testing.T) {
+	t.Run("translation added while removing the reply", func(t *testing.T) {
+		e, s, name := replyFileWindow(t)
+		wizPress(t, e, "a0.item", 0)
+		dlgPress(t, e, "removereply")
+		dlgChoose(t, e, "d.after", "End dialogue")
+		dlgType(t, e, "d.text.ru", "Privet")
+		dlgApply(t, e)
+		got, err := s.ReadDialogue(name)
+		if err != nil || len(got.Nodes) != 1 || got.Nodes[0].Text["ru"] != "Privet" || len(got.Nodes[0].Replies) != 0 {
+			t.Fatalf("translation after Apply: %+v (%v)", got, err)
+		}
+		dlgType(t, e, "d.text.ru", "")
+		dlgApply(t, e)
+		got, err = s.ReadDialogue(name)
+		if err != nil || len(got.Nodes) != 1 || got.Nodes[0].Text["ru"] != "" || got.Nodes[0].Text["en"] != "Hello" {
+			t.Fatalf("cleared translation: %+v (%v)", got, err)
+		}
+	})
 	e, s, name := replyFileWindow(t)
 	d, err := s.ReadDialogue(name)
 	if err != nil {
@@ -345,6 +363,13 @@ func TestSpeakerAndHeroVariantsSurviveBothStores(t *testing.T) {
 		lines := trigLines(e)
 		if !strings.Contains(lines, "Hello") || !strings.Contains(lines, "Hey, sir") || !strings.Contains(lines, "Elder") {
 			t.Fatalf("the reopened window lost the speaker or a variant:\n%s", lines)
+		}
+		dlgPress(t, e, "splitsex")
+		dlgType(t, e, ui.DialogueLineText, "Everyone")
+		dlgApply(t, e)
+		d, err = s.ReadDialogue(names[0])
+		if err != nil || len(d.Nodes) != 1 || d.Nodes[0].Text["en"] != "Everyone" || len(d.Nodes[0].Variants) != 0 {
+			t.Fatalf("merged line: %+v (%v)", d, err)
 		}
 	})
 	t.Run("pages", func(t *testing.T) {

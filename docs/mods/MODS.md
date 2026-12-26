@@ -1853,7 +1853,8 @@ be quoted or bare; quote a key with a dot.
 "ford.briefing" = "Cross the river and find the stone."
 ```
 
-A game reads the text of its language, else the English one.
+For each key the game reads the first non-empty text in its own language,
+then in the other language. A key with only empty strings has empty text.
 
 The second game keeps a mission's texts in one file,
 `files/en/main/text/mission<M>.txt` (and `files/ru/...`), where `<M>` is the
@@ -1896,7 +1897,7 @@ add a mission; see Campaign flow below.
 | `number` | required; the mission number the mission runs as, 1..65535; a `guest` row may not use a campaign number or one of the install's `scenario` container; a `replace` row must (see Replacing a campaign mission); a campaign row numbered 1 to 9 adds a side mission of chapter 0, offered in the first town the player reaches |
 | `map` | the map file inside the mod folder (at most 1 MiB); optional for a campaign row of an installed mission |
 | `texts` | optional; a folder inside the mod whose `*.txt` files (at most 4096) serve as the mission's `main/text/battle/m<number>/` files: `eventNN.txt`, `tipsNN.txt`, `briefmap.txt`, the world map's mission text, `units.txt`, the names of the map's placed units, and `structures.txt`, the names of its placed buildings. Write them in UTF-8; the game encodes each into the running install's bytes, so one folder reads right on the English and the Russian base. Typographic quotes, dashes, the ellipsis and the no-break space are written as their plain forms (`"`, `'`, `-`, `...`, a space); any other character the install has no byte for is dropped, and the map check names it when the editor saves into the mod. A file that is not valid UTF-8 is served byte for byte, as mods written before UTF-8 were; `units.txt` and `structures.txt` on a Russian second-game install follow the rule under "A building's window". A short install-encoded Russian file whose high bytes happen to form valid UTF-8 (CP866 `e2 a0 ac`) is read as UTF-8; whole sentences are not |
-| `title`, `briefing` | optional; text keys of the mod's `text/<lang>/strings.toml`: the one store of the mission's title and of the briefing the in-game Task window shows, served as the mission's `title.txt` and `briefing.txt`. The mod window's Name and Briefing fields and the editor's X pages `title.txt` and `briefing.txt` of this mission's map read and write these keys, so an edit in one shows in the other and no page file is written for them. A `title.txt` or `briefing.txt` in the row's `texts` folder is kept for mods written before the keys: it is read, in the game and in X, only while the row has no key or the key has no text in the game's language or in English; a row's key text always wins over it. In the first game the world map card gives the title 149 pixels, about 15 letters; a longer title is cut there and `-check` warns. The second game's map does not cut it |
+| `title`, `briefing` | optional; text keys of the mod's `text/<lang>/strings.toml`: the one store of the mission's title and of the briefing the in-game Task window shows, served as the mission's `title.txt` and `briefing.txt`. The mod window's Name and Briefing fields and the editor's X pages `title.txt` and `briefing.txt` of this mission's map read and write these keys, so an edit in one shows in the other and no page file is written for them. A `title.txt` or `briefing.txt` in the row's `texts` folder is kept for mods written before the keys: it is read, in the game and in X, only while the row has no key or the key has no text in either language; a row's key text always wins over it. In the first game the world map card gives the title 149 pixels, about 15 letters; a longer title is cut there and `-check` warns. The second game's map does not cut it |
 | `after` | guest rows only, required; the mission whose win starts this mission: a campaign mission whose successor is a town (in the second game, any mission of the campaign), or a guest mission of the active mods |
 | `party` | who plays the row: `"main"`, `"hero"`, one character key (`"npc22"`), a list of keys (`["npc22", "sellsword"]`) or an array of `{ character = "...", level = 1..4, weapon = "...", shield = "...", armour = ["...", ...], wear = ["..."], pack = ["..."] }` tables, 1 to 8 members (see Guest parties and Row gear). Without `party` or `guest` the main party plays the row. Every character plays from the registry of met characters (see The registry of met characters) |
 | `guest` | an older form of `party = "npc<N>"` that still loads: a companion of the campaign (a town `AddHero` or a map handover) who plays the row; not with `party` |
@@ -3407,7 +3408,9 @@ give its text for starting heroes under keys `<lang>_<variant>`, such as
 `mage` or `fighter`, or one of `woman_mage`, `woman_fighter`, `man_mage` and
 `man_fighter`, and a node uses one family (`woman`/`man`, `mage`/`fighter` or
 the four of both). A page shows the variant of the hero's sex and class, else
-of the sex, else of the class, else the node's own text. A reply has a text
+of the sex, else of the class, else the node's own text. If none of these
+exists in the game's language, it tries the same choices in the other
+language. A reply has a text
 the same way and, all optional, `next` (a node id; absent ends the dialogue),
 `do` (action node ids of the map, run as a trigger runs them), `when`
 (condition rows, all of which must hold: condition pairs `{ left = N,
@@ -3442,7 +3445,10 @@ dialogue does not play voices yet. The Dialog window's Voice list offers None
 and the open mod's WAV files under `sfx/` by name (`DIV-5798`); its Import
 WAV button imports a WAV file of the computer into the mod's `files/common/sfx/voice/`
 folder and makes it the line's voice. The Dialog window edits the line's text
-in every language (`en` and `ru`), beside the editor's own text.
+in both languages (`en` and `ru`). A voice or a translation keeps a trigger
+dialogue in a dialogue file even without replies. Merging variants changes
+the editor's language only. When the two languages split a line differently,
+the file uses the four combinations of sex and class for the variants it needs.
 
 A node's `id` is a whole number from 1, not a name, and `next` names that
 number; 0 or no `next` ends the dialogue. Pages without replies that lead back
@@ -3638,9 +3644,9 @@ off with `off = true`. The second game's catalog takes no `[[town]]` or
 | `offers` | `"chapter-keys"`; any other value is refused |
 | `map-point` | one source: `{ object = n }` (an object of the world map), `{ record = true }` (the map description's record), or `{ point = [x, y], rect = [x, y, w, h] }`, a point and its click rect stated in world-map pixels |
 | `name` | the town's title on the map and on the home scroll, in UTF-8; the game draws it in the install's font, and a character the font has no glyph for is refused; it is the fallback when `name-key` has no text |
-| `name-key` | a text key of the mod's `text/<lang>/strings.toml`: the town's title in the play language, read from the language's text, else English; a record whose key has no text keeps `name` |
+| `name-key` | a text key of the mod's `text/<lang>/strings.toml`: the town's title in the play language, read from the language's text, else the other language; a record whose key has no text keeps `name` |
 | `brief` | the town's description text on the world map, up to 400 characters; the fallback when `brief-key` has no text |
-| `brief-key` | a text key of the mod's `text/<lang>/strings.toml`: the description in the play language, read from the language's text, else English |
+| `brief-key` | a text key of the mod's `text/<lang>/strings.toml`: the description in the play language, read from the language's text, else the other language |
 | `picture` | a `.png` file inside the mod folder (`assets/towns/port.png`), drawn on the world map at the town |
 | `opens-after` | the mission whose win opens the town; 0 is open from the start |
 | `missions` | the missions the town's buildings offer |
@@ -5690,7 +5696,9 @@ of its own, it writes the same recovery copy first. The source-preserving manife
 comments, order, unedited fields and an existing `entry`. New packages and base
 dumps need no entry script. Project admission checks the data in the editor's
 context; the target base and companion requirements are checked when the mod is
-activated by the normal loader. F5 and Publish retain activation checks. Custom
+activated by the normal loader. F5 and Publish check the project alone. If
+`requires` names another mod, both report it as disabled even when it is
+installed beside the project. The starter checks the enabled set together. Custom
 scripts still run during admission and must load every edited mission under their
 default settings.
 

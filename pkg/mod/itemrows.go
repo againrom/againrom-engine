@@ -368,7 +368,7 @@ func itemText(file string, line int, key string, text func(string) (string, bool
 func itemTextUpTo(file string, line int, key string, text func(string) (string, bool), lang string, most int) (string, error) {
 	name, ok := text(key)
 	if !ok {
-		return "", badAt(file, line, "textabsent", "text key %q is not in %s (nor in %s)", key, StringsFile(lang), StringsFile(locale.Fallback))
+		return "", badAt(file, line, "textabsent", "text key %q is not in %s (nor in %s)", key, StringsFile(lang), StringsFile(locale.Other(lang)))
 	}
 	if n := utf8.RuneCountInString(name); n == 0 || n > most {
 		return "", badAt(file, line, "item.namelength", "the text of %q has %d characters; an item name has 1 to %d", key, n, most)

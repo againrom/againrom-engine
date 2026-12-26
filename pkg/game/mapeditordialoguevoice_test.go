@@ -38,6 +38,8 @@ func TestDialogueWindowWritesALineVoiceByNameAndReadsItBack(t *testing.T) {
 	}
 	wizPress(t, e, "a0.item", 0)
 	dlgChoose(t, e, "d.voice", "sfx/voice/hello.wav")
+	dlgPress(t, e, "removereply")
+	dlgChoose(t, e, "d.after", "End dialogue")
 	dlgApply(t, e)
 	if got := voice(); got != "sfx/voice/hello.wav" || !strings.Contains(string(s.dialogueHeld()[name]), "voice = \"sfx/voice/hello.wav\"") {
 		t.Fatalf("the line's voice reads back %q:\n%s", got, s.dialogueHeld()[name])

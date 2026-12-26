@@ -327,6 +327,16 @@ func TestSecondGameModLoadsWithoutAScenario(t *testing.T) {
 // A second-game row naming a missing NPC record, talk section or mission
 // is refused at its line, as a tavern row is.
 func TestSecondGameModRefusesMissingReferences(t *testing.T) {
+	t.Run("missing voice in a named talk", func(t *testing.T) {
+		f, _, _ := secondModFront(t, 4321)
+		dir := t.TempDir()
+		writeInnMod(t, dir, "m", "[[inn]]\ntopic = 99\nnpc = 4321\ntown = 2\nstages = [30]\ntalk = \"ford\"\n")
+		writeFileAll(t, filepath.Join(dir, "m", mod.ModDialogs, "ford.toml"), []byte("[[node]]\nid = 1\nen = \"Hello\"\nvoice = \"sfx/voice/missing.wav\"\n"))
+		_, err := f.SetModTowns(runTownModsFor(t, "rom2-en", dir, "m").Towns)
+		if err == nil || !strings.Contains(err.Error(), "dialogs/ford.toml:1:") || !strings.Contains(err.Error(), "sfx/voice/missing.wav") {
+			t.Fatalf("missing voice: %v", err)
+		}
+	})
 	for _, c := range []struct{ name, towns, want string }{
 		{"no npc record", "[[inn]]\ntopic = 99\nnpc = 4322\ntown = 2\nstages = [30]\n",
 			`mod "m": data/towns.toml:1: inn row topic 99 npc 4322: npc 4322 is not a record of the install's NPC table`},

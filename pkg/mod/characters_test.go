@@ -84,8 +84,10 @@ func TestParseCharactersRefusalsNameFileAndLine(t *testing.T) {
 
 func TestParseCharactersNamesTheLanguageOfTheText(t *testing.T) {
 	src := "[[character]]\ntarget = \"a\"\nname = \"k\"\n"
-	_, err := ParseCharacters("m", CharactersFile, []byte(src), textOf(nil), "ru")
-	if err == nil || !strings.Contains(err.Error(), "text/ru/strings.toml (nor in text/en/strings.toml)") {
-		t.Fatalf("%v", err)
+	for lang, other := range map[string]string{"en": "ru", "ru": "en"} {
+		_, err := ParseCharacters("m", CharactersFile, []byte(src), textOf(nil), lang)
+		if err == nil || !strings.Contains(err.Error(), StringsFile(lang)+" (nor in "+StringsFile(other)+")") {
+			t.Fatalf("%s: %v", lang, err)
+		}
 	}
 }

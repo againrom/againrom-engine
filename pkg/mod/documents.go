@@ -170,7 +170,7 @@ func parseDocumentsIn(id, dir, file string, data []byte, text func(string) (stri
 		}
 		s, ok := text(key)
 		if !ok {
-			return "", bad(line, "textabsent", "text key %q is not in %s (nor in %s)", key, StringsFile(lang), StringsFile(locale.Fallback))
+			return "", bad(line, "textabsent", "text key %q is not in %s (nor in %s)", key, StringsFile(lang), StringsFile(locale.Other(lang)))
 		}
 		return s, nil
 	}

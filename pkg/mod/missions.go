@@ -703,7 +703,7 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 				}
 				v, ok := look(k)
 				if !ok {
-					return bad(p.line, "textkey", "%s names text key %q, which %s and %s do not hold", p.key, k, StringsFile(lang), StringsFile(locale.Fallback))
+					return bad(p.line, "textkey", "%s names text key %q, which %s and %s do not hold", p.key, k, StringsFile(lang), StringsFile(locale.Other(lang)))
 				}
 				*dst, *key = v, k
 				return nil

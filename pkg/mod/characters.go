@@ -270,7 +270,7 @@ func characterRowFrom(id, file string, t tomlTable, text func(string) (string, b
 	if r.NameKey != "" {
 		name, ok := text(r.NameKey)
 		if !ok {
-			return CharacterRow{}, bad(nameLine, "textabsent", "text key %q is not in %s (nor in %s)", r.NameKey, StringsFile(lang), StringsFile(locale.Fallback))
+			return CharacterRow{}, bad(nameLine, "textabsent", "text key %q is not in %s (nor in %s)", r.NameKey, StringsFile(lang), StringsFile(locale.Other(lang)))
 		}
 		if n := utf8.RuneCountInString(name); n == 0 || n > maxCharacterNameRunes {
 			return CharacterRow{}, bad(nameLine, "chr.thetextofhas", "the text of %q has %d characters; a character name has 1 to %d", r.NameKey, n, maxCharacterNameRunes)

@@ -198,8 +198,12 @@ func (n DialogueNode) TextFor(lang string, female, mage bool) string {
 		class = "mage"
 	}
 	for _, key := range []string{sex + "_" + class, sex, class} {
-		if s, ok := n.Variants[key][lang]; ok {
+		variant := n.Variants[key]
+		if s, ok := variant[lang]; ok {
 			return s
+		}
+		if _, local := n.Text[lang]; !local && len(variant) != 0 {
+			return variant.Words(lang)
 		}
 	}
 	return n.Text.Words(lang)

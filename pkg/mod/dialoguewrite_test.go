@@ -63,8 +63,10 @@ func TestDialogueKeepsASpeakerHeroVariantsAndAContinuation(t *testing.T) {
 			t.Errorf("%s female=%v mage=%v: %q, want %q", c.lang, c.female, c.mage, got, c.want)
 		}
 	}
-	if got := back.Nodes[1].TextFor("en", true, true); got != "c" {
-		t.Errorf("woman mage: %q", got)
+	for _, lang := range []string{"en", "ru"} {
+		if got := back.Nodes[1].TextFor(lang, true, true); got != "c" {
+			t.Errorf("%s woman mage: %q", lang, got)
+		}
 	}
 	plain, err := ParseDialogue("p.toml", []byte("[[node]]\nid = 1\nen = \"a\"\n"))
 	if err != nil || plain.Nodes[0].Speaks || plain.Nodes[0].Variants != nil || plain.Nodes[0].Next != 0 {
