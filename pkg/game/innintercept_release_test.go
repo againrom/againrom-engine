@@ -31,7 +31,7 @@ func TestReleaseSecondGameInnInterceptUnitSetsOutForTheInn(t *testing.T) {
 	routeChargenPress(t, app, ui.ChargenControlForward)
 	routeChargenPress(t, app, ui.ChargenControlPlay)
 	sessionKey(t, app, "enter", "enter", "enter")
-	rows := app.HeadlessRows()
+	rows := filledMapRows(t, app, 2)
 	entered, did11, did12 := false, false, false
 	for m, row := range rows {
 		if !row.Choosable {
@@ -41,6 +41,7 @@ func TestReleaseSecondGameInnInterceptUnitSetsOutForTheInn(t *testing.T) {
 			sessionEnd(t, f, app, "leave")
 			app.OpenCharacters()
 			sessionKey(t, app, "enter", "enter", "enter", "enter")
+			filledMapRows(t, app, len(rows))
 		}
 		for range m {
 			sessionKey(t, app, "down")
