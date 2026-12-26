@@ -62,7 +62,7 @@ func TestReleaseShopItemReleasedOnEachPaneRectangleIsWorn(t *testing.T) {
 			t.Fatal(err)
 		}
 		for range 32 {
-			cell, err := frontOf(s).headlessShopCell("pack", code)
+			cell, err := s.headlessShopCell("pack", code)
 			if err != nil {
 				t.Fatal(err)
 			}

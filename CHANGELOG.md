@@ -150,6 +150,8 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [ROM2] Scenarios run without a window can now report the current town, check the open shop and select items by code.
+- [BASE] In a shop, scenarios run without a window can now list the command buttons and press them by name.
 - [BASE] Mod warnings now name the map and explain why its numbers could not be updated for other active mods. In mod tables, a space and an underscore now match in row names.
 - [BASE] Save As in the map editor over a second name of the same file on the disk (a hard link) writes the name you chose and leaves the open map alone. Before, the open map was changed and the chosen file stayed old.
 - [BASE] A new sheet for one armour of a body no longer takes away the outline that the other armour or another body uses: it goes to a folder of its own.

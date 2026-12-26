@@ -2,10 +2,64 @@ package game
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
+	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
+
+func TestHeadlessSecondTownReadsTheOpenShop(t *testing.T) {
+	f, app, s := secondNewGameOnBoundScreen(t)
+	c := secondShopSample()
+	c.current = secondTown(2)
+	f.Town.second = c
+	d := s.townDescription()
+	s.composed.art[d.Town+"/square"] = &townRoomArt{scene: &town.Art{}}
+	s.composed.art[d.Town+"/shop"] = &townRoomArt{scene: &town.Art{}}
+	square := headlessAppSnapshot(f, app)
+	if square.TownPlace != "square" || square.town == nil || square.town.ID != 2 || len(square.town.Art) == 0 || square.Shop != nil {
+		t.Fatalf("square %q town %+v shop %+v", square.TownPlace, square.town, square.Shop)
+	}
+	c.room = secondTownShop
+	ware, potion := uint16(c.shop.shelves[0][0].Code), (*c.heroBag())[0].Code
+	if !c.shop.take(0) {
+		t.Fatal("could not stage the armour")
+	}
+	got := headlessAppSnapshot(f, app)
+	if got.town == nil || got.town.ID != 2 || got.Shop == nil || len(got.Shop.Table) != 1 || got.Shop.Table[0].Code != ware {
+		t.Fatalf("town %+v shop %+v", got.town, got.Shop)
+	}
+	for _, cell := range []HeadlessShopPointRef{
+		{Surface: "shelf", Code: &ware},
+		{Surface: "table", Code: &ware},
+		{Surface: "pack", Code: &potion},
+	} {
+		point := HeadlessPoint{Shop: &cell}
+		if _, _, err := point.resolve(f, app); err != nil {
+			t.Fatalf("%s by code: %v", cell.Surface, err)
+		}
+	}
+	want := HeadlessShopAssertion{Table: []HeadlessCarryClause{{Code: ware}}, Carries: []HeadlessCarryClause{{Code: potion}}}
+	if err := runHeadlessStep(f, app, HeadlessStep{Command: "assert_shop", Shop: &want}, nil); err != nil {
+		t.Fatal(err)
+	}
+	buttons := 0
+	for _, line := range app.HeadlessTextLines() {
+		if line.Place == "button" {
+			buttons++
+		}
+	}
+	if buttons != 4 {
+		t.Fatalf("got %d shop buttons, want four", buttons)
+	}
+	if err := app.HeadlessActivate("missing"); err == nil || !strings.Contains(err.Error(), f.Words.ShopBuy) {
+		t.Fatalf("missing shop button gave %v", err)
+	}
+	if err := app.HeadlessActivate(f.Words.ShopUndo); err != nil || len(c.shop.Table()) != 0 {
+		t.Fatalf("undo left %+v, error %v", c.shop.Table(), err)
+	}
+}
 
 // A second-game town screen is bound before NEW GAME makes the campaign: the
 // application holds the screen it was given when it was made, and NEW GAME

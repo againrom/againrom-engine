@@ -778,6 +778,10 @@ func (s HeadlessStep) validate(version int, stage string) error {
 // HeadlessSnapshot reads the live party at its ownership boundary. It never
 // seeds, copies into, or otherwise mutates a member.
 func (f *FrontEnd) HeadlessSnapshot(screen ui.Screen) HeadlessState {
+	return f.headlessSnapshot(screen, f.townUI)
+}
+
+func (f *FrontEnd) headlessSnapshot(screen ui.Screen, town *townScreen) HeadlessState {
 	state := HeadlessState{Screen: screen.String()}
 	state.Difficulty = int(f.Difficulty)
 	if state.Difficulty == 0 {
@@ -810,12 +814,12 @@ func (f *FrontEnd) HeadlessSnapshot(screen ui.Screen) HeadlessState {
 		state.Purse = f.live.world.Purse(f.live.localSlot)
 	} else if f.Town != nil {
 		state.Purse = uint32(f.Town.Gold())
-		if screen == ui.ScreenTown && f.townUI != nil {
-			state.town = headlessTown(f.Town, f.townUI, f.Words.WorldHomeTitle, f.textSelector())
+		if screen == ui.ScreenTown && town != nil {
+			state.town = headlessTown(town, f.Words.WorldHomeTitle, f.textSelector())
 			switch {
-			case f.townUI.AtWorldMap():
+			case town.AtWorldMap():
 				state.TownPlace = "world_map"
-			case f.townUI.AtTownSquare():
+			case town.AtTownSquare():
 				state.TownPlace = "square"
 			}
 		}
@@ -928,8 +932,14 @@ func headlessWorn(slots [sim.EquipSlots]uint16, table *mapload.Table,
 	return out
 }
 
+func headlessTownScreen(app *ui.App) *townScreen {
+	t, _ := app.HeadlessTownScreen().(*townScreen)
+	return t
+}
+
 func headlessAppSnapshot(front *FrontEnd, app *ui.App) HeadlessState {
-	state := front.HeadlessSnapshot(app.HeadlessGameplayScreen())
+	town := headlessTownScreen(app)
+	state := front.headlessSnapshot(app.HeadlessGameplayScreen(), town)
 	_, tip, _ := app.HeadlessPicture(ui.HeadlessRequest{Part: ui.HeadlessPartTooltip})
 	state.Tooltip = tip.Tooltip
 	state.QuickSpells = front.quickSpells
@@ -949,7 +959,7 @@ func headlessAppSnapshot(front *FrontEnd, app *ui.App) HeadlessState {
 	// generation screen's own terms above: a failing assertion is read out of
 	// the event stream, and a state carried only by the step that asserts it
 	// cannot be compared against the step before.
-	state.Inventory, state.Shop = front.headlessInventory(), front.headlessShop()
+	state.Inventory, state.Shop = front.headlessInventory(), town.headlessShop()
 	if doc, ok := app.HeadlessDocumentState(); ok {
 		state.Document = &doc
 	}
@@ -1342,7 +1352,7 @@ func runHeadlessStep(front *FrontEnd, app *ui.App, step HeadlessStep, captures m
 	case "assert_inventory":
 		return assertHeadlessInventory(front.headlessInventory(), *step.Inventory)
 	case "assert_shop":
-		return assertHeadlessShop(front.headlessShop(), *step.Shop)
+		return assertHeadlessShop(headlessTownScreen(app).headlessShop(), *step.Shop)
 	case "frame":
 		_, _, err := front.writeHeadlessFrame(app, step.Path, step.Scaled)
 		return err

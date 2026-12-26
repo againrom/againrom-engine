@@ -39,5 +39,5 @@ package archtest
 var CommittedComposition = Ratchet{What: "composition root", Record: "CommittedComposition",
 	Instead: "move the new state or the new reach", Committed: map[string]int{
 		compositionFields:       79,
-		compositionCoordinators: 11,
+		compositionCoordinators: 10,
 	}}

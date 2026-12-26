@@ -336,9 +336,9 @@ func (t *shopController) shopParty() []mapload.PartyMember {
 // Equipped array means "wearing nothing"; minting one here for a member who has
 // never finished a mission would strip what he starts wearing.
 func (t *shopController) shopPackItems() []uint16 {
-	if bag := t.shopBag(); bag != nil {
+	if t.row.packRead != nil || t.shopBag() != nil {
 		var codes []uint16
-		for _, item := range *bag {
+		for _, item := range t.shopPackItemInstances() {
 			codes = append(codes, item.Code)
 		}
 		return codes

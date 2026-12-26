@@ -55,7 +55,7 @@ func TestReleaseShopShiftDragTradesAnInstalledStack(t *testing.T) {
 		t.Fatalf("pack %d, table %d, shelf %d, spent %d; want 11, 0, 0, %d", pack, table, shelf, gold0-gold1, 11*item.Price)
 	}
 
-	cell, err := f.headlessShopCell("pack", uint16(item.Code))
+	cell, err := s.headlessShopCell("pack", uint16(item.Code))
 	if err != nil {
 		t.Fatal(err)
 	}

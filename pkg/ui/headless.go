@@ -258,6 +258,13 @@ func (a *App) HeadlessGameplayScreen() Screen {
 	return a.gameplayScreen()
 }
 
+func (a *App) HeadlessTownScreen() TownScreen {
+	if a.HeadlessGameplayScreen() != ScreenTown {
+		return nil
+	}
+	return a.flow.town
+}
+
 // HeadlessMessage returns the production screen's current refusal/status line.
 func (a *App) HeadlessMessage() string {
 	if a == nil || a.flow == nil {
@@ -723,8 +730,8 @@ func (a *App) headlessActivateTown(target string) error {
 	if world, onMap := townWorldMapScreen(a.flow.town); onMap {
 		return a.headlessActivateWorldMap(world, target)
 	}
-	if surface, onSurface := townSurfaceScreen(a.flow.town); onSurface {
-		return a.headlessActivateTownSurface(surface, target)
+	if controls := headlessTownControls(a.flow.town); controls != nil {
+		return a.headlessActivateTownSurface(controls, target)
 	}
 	if _, ready := townSquareView(a.flow.town); ready {
 		return a.headlessChooseTownSquareRow(target)
@@ -812,8 +819,7 @@ func (a *App) headlessChooseTownSquareRow(target string) error {
 // NPC row opened its conversation directly, while the shared shell deliberately
 // splits selection from Talk; the NPC arm below preserves that semantic
 // activation without changing what one player click does.
-func (a *App) headlessActivateTownSurface(surface TownSurfaceView, target string) error {
-	candidates := headlessTownControls(surface)
+func (a *App) headlessActivateTownSurface(candidates []headlessTownControl, target string) error {
 	match, err := headlessMatch(target, "town surface controls", len(candidates), func(i int) bool {
 		return a.headlessNames(target, candidates[i].label)
 	})
@@ -833,6 +839,12 @@ func (a *App) headlessActivateTownSurface(surface TownSurfaceView, target string
 		return fmt.Errorf("headless activate %q: town surface control is disabled", target)
 	}
 	chosen := candidates[match]
+	if chosen.shop.Kind != ShopControlNone {
+		if !a.clickShop(chosen.shop) {
+			return fmt.Errorf("headless activate %q: shop closed before activation", target)
+		}
+		return nil
+	}
 	if !a.flow.clickTownSurface(chosen.control, false) {
 		return fmt.Errorf("headless activate %q: town surface closed before activation", target)
 	}

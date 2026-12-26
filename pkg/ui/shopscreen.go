@@ -1264,6 +1264,10 @@ func ComposeShopScreen(v ShopScreenView, hover image.Point, hasHover bool, dragI
 var shopPanel = panelComposition{Body: shopButtonRegion, BodyOver: true, Plaques: shopButtonRects[:],
 	FitLine: true, Ink: plaqueCommandInk}
 
+func (v *ShopScreenView) buttonLabels() [4]string {
+	return [4]string{v.Words.ShopUndo, v.Words.ShopBuy, v.Words.ShopSell, v.Words.ShopExit}
+}
+
 // shopButtonPanel places each command's caption above its total.
 func shopButtonPanel(v ShopScreenView, hover image.Point, hasHover bool) buttonPanel {
 	var art panelArt
@@ -1278,7 +1282,7 @@ func shopButtonPanel(v ShopScreenView, hover image.Point, hasHover bool) buttonP
 			}
 		}
 	}
-	labels := [4]string{v.Words.ShopUndo, v.Words.ShopBuy, v.Words.ShopSell, v.Words.ShopExit}
+	labels := v.buttonLabels()
 	numbers := [4]int32{v.Purse, v.Buy, v.Sell, v.Total}
 	if v.BuyDebit {
 		numbers[1] = -v.Buy

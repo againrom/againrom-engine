@@ -65,7 +65,7 @@ func TestReleaseShopPaneReleaseBySourceOverEachRectangle(t *testing.T) {
 		t.Helper()
 		wheel := pointOf("pack", 1)
 		for range 32 {
-			cell, err := f.headlessShopCell("pack", code)
+			cell, err := s.headlessShopCell("pack", code)
 			if err != nil {
 				t.Fatal(err)
 			}

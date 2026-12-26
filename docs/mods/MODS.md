@@ -4811,7 +4811,8 @@ ambiguous.
 |---|---|
 | main menu | the name of a button; the refusal lists them |
 | a town's square | the row text, as above: `TAVERN`, `SHOP`, `SCHOOL`, `GATES` |
-| a town's tavern, shop and school | the label of a visible cell or button; the refusal lists them |
+| a town's tavern and school | the label of a visible cell or button. A refusal lists them |
+| a town's shop | the caption of a command button, without its amount. A refusal lists the captions. Use `pointer` with `at.shop` for items |
 | the world map (after `GATES`) | `mission N` or `town N`, the number the card shows; `walk out to mission N` and `travelling to mission N` mean `mission N`. The party travels and the step ends when it arrives |
 | a town's conversation | `dialogue` or `notice` closes it |
 | a mission's dialogue | `notice` is Enter: it turns the page, or chooses the lit reply; a page with replies also takes the text of a reply, and the refusal of another target lists them |
@@ -4885,12 +4886,17 @@ or `world_map`.
 
 Each step prints one line: `step`, `command`, and `state`, the game's state
 after the step: `screen` (`menu`, `town`, `map`, `chargen`, `gamemenu`,
-`load` and the others above), `town_place` on a town screen (`square`,
+`load` and the others above), `town_place` on the square or world map (`square`,
 `world_map`), `purse`, `members` (each with `id`, `name`, `xp`, skills,
 equipment, load and capacity) and the open dialog or panel, if any.
 
-A `capture` step also prints `name`, and from version 10, on a town screen and
-on the game menu opened over a town, `town`:
+In both games an open shop adds `shop` to the state. It shows the selected
+member, gold, equipment, pack and the items on the counter. Use `assert_shop`
+to check them. A `code` in `at.shop` looks up an item on the selected shelf,
+in the shown pack or on the counter.
+
+A `capture` step also prints `name`. From version 10 it prints `town` while the
+party is in town, including in the shop and on the game menu over the town.
 
 ```
 "town":{"id":2,"name":"East","art":["mod:art/east-square.bmp","graphics/interface/town/town_add.bmp","graphics/interface/town/shop_l.bmp","graphics/interface/town/tavern_l.bmp","graphics/interface/town/trener_l.bmp"]}
@@ -4902,7 +4908,7 @@ the game draws it, in UTF-8 (the install's own town word when the town has no
 included (a label drawn only while its building is hovered, a picture drawn
 only while an actor is active), the square's own picture first: an install
 key, or `mod:` and the path inside the mod folder. A version 9 or earlier file
-prints no `town`, and the second game prints none at any version.
+prints no `town`.
 
 From version 11 a `capture` step prints two lists more. `units`, in a mission,
 is every unit the player sees now, also outside the part of the map on the
@@ -4939,10 +4945,6 @@ the right from it and `offset_y` down. In a talk with replies, `key` `down` and
 then `key` `enter` choose the first reply; each further `down` moves to the
 next. The digit keys that choose a reply in the window are not in the list of
 `key` names.
-
-In a town of the second game `capture` prints no `town`, `town_place` or
-`shop`. `at.shop` takes an `index` there; with a `code` it reports `no shop room
-is open`, and so does `assert_shop`. Check that town and its shop by a frame.
 
 The folders of `path` are made. The step is refused, and nothing is written,
 when `path` is inside the install folder, inside a preserved install beside

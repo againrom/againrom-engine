@@ -82,6 +82,17 @@ func (t *shopController) openStockedShopShelf() {
 	}
 }
 
+func (t *shopController) shelfGrid() (string, []ShopItem) {
+	if t.shopChosen < 0 || t.shopChosen >= len(t.rack()) {
+		return "", nil
+	}
+	room, name := t.rack()[t.shopChosen], t.rackName(t.shopChosen)
+	if !room.stocked || t.shopCovered() {
+		return name, nil
+	}
+	return name, t.deal().Shelf(room.shelf)
+}
+
 // AtTownShop is on townscreen.go; ShopScreen and ShopClick complete the seam.
 
 // ShopScreen composes the whole screen for one frame.
@@ -114,21 +125,16 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 	t.packBase = min(t.packBase, packScrollOf(len(stacks)))
 	v.PackOffset = t.packBase
 	v.PackBack, v.PackForward = t.packBase > 0, t.packBase < packScrollOf(len(stacks))
-	if t.shopChosen >= 0 && t.shopChosen < len(t.rack()) {
-		room := t.rack()[t.shopChosen]
-		v.ShelfName = t.rackName(t.shopChosen)
-		if room.stocked && !t.shopCovered() {
-			items := shop.Shelf(room.shelf)
-			for i := 0; i < len(v.Shelf); i++ {
-				k := t.shelfBase + i
-				if k < 0 || k >= len(items) || items[k].Count < 1 {
-					// An emptied cell draws its empty back.
-					v.Shelf[i].Emptied = k >= 0 && k < len(items)
-					continue
-				}
-				v.Shelf[i] = t.labelled(t.shopShelfCell(items[k], purse), items[k].Instance())
-			}
+	var items []ShopItem
+	v.ShelfName, items = t.shelfGrid()
+	for i := range v.Shelf {
+		k := t.shelfBase + i
+		if k < 0 || k >= len(items) || items[k].Count < 1 {
+			// An emptied cell draws its empty back.
+			v.Shelf[i].Emptied = k >= 0 && k < len(items)
+			continue
 		}
+		v.Shelf[i] = t.labelled(t.shopShelfCell(items[k], purse), items[k].Instance())
 	}
 
 	t.tableBase = min(max(t.tableBase, 0), t.tableScrollMax())

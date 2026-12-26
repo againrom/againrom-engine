@@ -38,11 +38,14 @@ var (
 
 // headlessTown answers the town a town screen shows, nil where none is installed. home is the town word a town
 // with no name of its own shows; selector is the install's text selector.
-func headlessTown(town *Town, screen *townScreen, home string, selector int) *HeadlessTown {
-	if town == nil || screen == nil {
+func headlessTown(screen *townScreen, home string, selector int) *HeadlessTown {
+	if screen == nil {
 		return nil
 	}
-	id := town.townID()
+	id := screen.campaignTown().townID()
+	if id == 0 {
+		return nil
+	}
 	out := &HeadlessTown{ID: id, Art: []string{}}
 	name := home
 	if e, ok := screen.townBook().catalog.Town(id); ok && e.Name != "" {

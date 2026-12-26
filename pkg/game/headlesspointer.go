@@ -242,7 +242,7 @@ func (p *HeadlessPoint) resolveBase(front *FrontEnd, app *ui.App) (int, int, err
 		surface := strings.ToLower(strings.TrimSpace(p.Shop.Surface))
 		index := p.Shop.Index
 		if p.Shop.Code != nil {
-			got, err := front.headlessShopCell(surface, *p.Shop.Code)
+			got, err := headlessTownScreen(app).headlessShopCell(surface, *p.Shop.Code)
 			if err != nil {
 				return 0, 0, err
 			}
@@ -271,18 +271,16 @@ func (f *FrontEnd) headlessPackElement(code uint16) (int, error) {
 // headlessShopCell is which cell of the shop's pack strip or table holds code.
 // The pack strip is numbered as ShopClick numbers it, with the money cell
 // where the room's rules put it and the scroll folded in, so the answer is the index a press produces.
-func (f *FrontEnd) headlessShopCell(surface string, code uint16) (int, error) {
-	if f == nil || f.townUI == nil || !f.townUI.AtTownShop() {
+func (t *townScreen) headlessShopCell(surface string, code uint16) (int, error) {
+	if !t.AtTownShop() {
 		return 0, fmt.Errorf("at.shop.code %d: no shop room is open", code)
 	}
-	t := f.townUI
 	switch surface {
 	case "shelf":
-		if t.shopChosen >= 0 && t.shopChosen < len(shopRoomShelves) {
-			for i, item := range t.sess.Shop.Shelf(shopRoomShelves[t.shopChosen].shelf) {
-				if uint16(item.Code) == code && item.Count > 0 {
-					return i - t.shelfBase, nil
-				}
+		_, items := t.shelfGrid()
+		for i, item := range items {
+			if uint16(item.Code) == code && item.Count > 0 {
+				return i - t.shelfBase, nil
 			}
 		}
 		return 0, fmt.Errorf("at.shop.code %d: the selected shelf holds none of it", code)
@@ -294,9 +292,9 @@ func (f *FrontEnd) headlessShopCell(surface string, code uint16) (int, error) {
 		}
 		return 0, fmt.Errorf("at.shop.code %d: the shown member's pack holds none of it", code)
 	case "table":
-		for i, place := range t.sess.Shop.Table() {
+		for i, place := range t.deal().Table() {
 			if uint16(place.ShopItem.Code) == code {
-				return i, nil
+				return i - t.tableBase, nil
 			}
 		}
 		return 0, fmt.Errorf("at.shop.code %d: the table holds none of it", code)
@@ -428,11 +426,10 @@ func (f *FrontEnd) headlessInventory() *HeadlessInventoryState {
 }
 
 // headlessShop reads the open shop room. A town with no room open answers nil.
-func (f *FrontEnd) headlessShop() *HeadlessShopState {
-	if f == nil || f.townUI == nil || !f.townUI.AtTownShop() {
+func (t *townScreen) headlessShop() *HeadlessShopState {
+	if !t.AtTownShop() {
 		return nil
 	}
-	t := f.townUI
 	i := t.shopMemberIndex()
 	state := &HeadlessShopState{Member: i, Gold: t.sess.Town.Gold(), Carried: append([]uint16(nil), t.shopPackItems()...)}
 	if worn := t.shopWornSlots(i); worn != nil {
@@ -443,7 +440,7 @@ func (f *FrontEnd) headlessShop() *HeadlessShopState {
 			state.Doll[n-1] = uint16(code)
 		}
 	}
-	for _, place := range t.sess.Shop.Table() {
+	for _, place := range t.deal().Table() {
 		state.Table = append(state.Table, HeadlessTablePlace{
 			Code: uint16(place.ShopItem.Code), Price: place.ShopItem.Price, Count: place.ShopItem.Count, Mine: place.Mine})
 	}

@@ -171,8 +171,8 @@ func (a *App) HeadlessTextLines() []HeadlessTextLine {
 		if _, talk := townDialogue(a.flow.town); talk {
 			return out
 		}
-		if surface, ok := townSurfaceScreen(a.flow.town); ok {
-			for _, c := range headlessTownControls(surface) {
+		if controls := headlessTownControls(a.flow.town); controls != nil {
+			for _, c := range controls {
 				add(c.place, c.label, !c.enabled)
 			}
 			return out
@@ -273,10 +273,23 @@ func (a *App) headlessPressNotice(target string, r image.Rectangle) error {
 type headlessTownControl struct {
 	place, label string
 	control      TownSurfaceControl
+	shop         ShopControl
 	enabled      bool
 }
 
-func headlessTownControls(surface TownSurfaceView) []headlessTownControl {
+func headlessTownControls(t TownScreen) []headlessTownControl {
+	if shop, ok := townShopScreen(t); ok {
+		out := make([]headlessTownControl, 0, len(shop.Live))
+		for i, label := range shop.buttonLabels() {
+			out = append(out, headlessTownControl{place: "button", label: label,
+				shop: ShopControl{Kind: ShopControlButton, Index: i}, enabled: !shop.ButtonStyle.disabled(shop.Live[i])})
+		}
+		return out
+	}
+	surface, ok := townSurfaceScreen(t)
+	if !ok {
+		return nil
+	}
 	out := make([]headlessTownControl, 0, len(surface.Cells)+len(surface.Buttons))
 	for i, cell := range surface.Cells {
 		visible, enabled := townSurfaceCellState(surface, i)
@@ -287,11 +300,11 @@ func headlessTownControls(surface TownSurfaceView) []headlessTownControl {
 		if label == "" {
 			label = cell.Label
 		}
-		out = append(out, headlessTownControl{"row", label, TownSurfaceControl{Kind: TownSurfaceControlCell, Index: i}, enabled})
+		out = append(out, headlessTownControl{place: "row", label: label, control: TownSurfaceControl{Kind: TownSurfaceControlCell, Index: i}, enabled: enabled})
 	}
 	for i, button := range surface.Buttons {
-		out = append(out, headlessTownControl{"button", button.Label,
-			TownSurfaceControl{Kind: TownSurfaceControlButton, Index: i}, button.Enabled})
+		out = append(out, headlessTownControl{place: "button", label: button.Label,
+			control: TownSurfaceControl{Kind: TownSurfaceControlButton, Index: i}, enabled: button.Enabled})
 	}
 	return out
 }
