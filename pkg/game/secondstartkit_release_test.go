@@ -63,11 +63,15 @@ func TestReleaseSecondGameStartKitByRoute(t *testing.T) {
 		t.Fatalf("town start: party of %d", len(f.Carried))
 	}
 	town := secondKitLine(f, f.Carried[0])
+	gold, level, bank := f.Town.Gold(), f.Difficulty, f.Town.second.bank
 	t.Logf("town start (default hero): %s", town)
 	class, female := defaultChargenAxes()
 	chosen := ui.ChargenResult{Name: "Hero", Choices: []int{int(boolInt32(female)), int(boolInt32(class)), int(PartySkillSlot() - data.SkillBlade)}}
 	if err := f.startGeneratedTown(chosen); err != nil {
 		t.Fatal(err)
+	}
+	if gold != f.Town.Gold() || level != f.Difficulty || bank != f.Town.second.bank {
+		t.Fatalf("default start gold %d difficulty %d, generated %d and %d, same bank %t", gold, level, f.Town.Gold(), f.Difficulty, bank == f.Town.second.bank)
 	}
 	if got := secondKitLine(f, f.Carried[0]); got != town {
 		t.Fatalf("town start kit %s, generator kit of the default row %s", town, got)

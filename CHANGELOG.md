@@ -182,6 +182,13 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] If a companion cannot pass quest documents to the hero, the sack and its gold stay on the ground.
 - [BASE] The shop leaves the whole purchase on the table if you cannot afford an item before a later credit.
 - [BASE] A large shop credit no longer turns your balance negative on the buttons or after you buy.
+- [ROM2] If character creation cannot open, the default hero now starts with 1,000 gold instead of 100.
+- [ROM2] Potions with different prices keep their own prices when you sell them together or undo the sale.
+- [ROM2] Loading an original mission save no longer applies the town bag limit to the hero’s pack.
+- [ROM2] If a town save holds more items than fit in the bag, the rest stay in the hero’s pack.
+- [ROM2] Taking off equipment in a town shop now leaves room in the bag for everything you can take back from the counter.
+- [BASE] Large trades no longer flip the sign of the projected shop balance.
+- [BASE] The merchant now signals refusal when a purchase costs more than the maximum purse can hold.
 
 ### For map makers and modders
 

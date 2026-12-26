@@ -110,6 +110,9 @@ var bankShopProfile = shopProfile{
 
 // bankShopJoin joins two second-game lots the stacking rule merges.
 func bankShopJoin(a, b ShopItem) bool {
+	if !shopItemEqual(a, b) {
+		return false
+	}
 	x, okA := secondItemOf(a)
 	y, okB := secondItemOf(b)
 	return okA && okB && secondshop.Stacking.Merges(x, y)

@@ -678,11 +678,24 @@ func TestSecondFileSessionReadsTheCampaignTail(t *testing.T) {
 	}
 }
 
+func TestSecondMissionInventoryDoesNotFillTheTownBag(t *testing.T) {
+	hero := secondMissionFixtureHero()
+	hero.bag[0].stack = maxSecondBagUnits + 1
+	f, _, _ := secondMissionLoadFile(t, secondMissionFile(hero, secondMissionStore(4, 0, -1)))
+	if c := f.Town.second; c == nil || c.current != secondMission(10) || len(c.party) != 0 && len(*c.heroBag()) != 0 {
+		t.Fatal("mission inventory entered the town bag")
+	}
+	items := secondMissionStateOf(t, f).carried
+	if len(items) != maxSecondBagUnits+1 || slices.ContainsFunc(items, func(code uint16) bool { return code != hero.bag[0].code }) {
+		t.Fatalf("mission inventory has %d units, want %d copies of %#x", len(items), hero.bag[0].stack, hero.bag[0].code)
+	}
+}
+
 func TestSecondHeroBagExpandsStacksAndRefusesForeignItems(t *testing.T) {
 	shield := sav.Piece{Code: 0x0205, Stack: 3, Price: 40}
 	hero := sav.Character{Hero: true, Items: []sav.Piece{shield}}
 	other := sav.Character{Items: []sav.Piece{shield}}
-	bag, err := secondHeroBag([]sav.Character{other, hero})
+	bag, err := secondHeroBag([]sav.Character{other, hero}, true)
 	if err != nil {
 		t.Fatalf("secondHeroBag: %v", err)
 	}
@@ -690,12 +703,16 @@ func TestSecondHeroBagExpandsStacksAndRefusesForeignItems(t *testing.T) {
 		t.Fatalf("bag %+v, want three units of the hero's shield", bag)
 	}
 	hero.Items = []sav.Piece{{Code: 0x0f01}, shield}
-	if bag, err := secondHeroBag([]sav.Character{hero}); err != nil || len(bag) != 3 || bag[0].Code != 0x0205 {
+	if bag, err := secondHeroBag([]sav.Character{hero}, true); err != nil || len(bag) != 3 || bag[0].Code != 0x0205 {
 		t.Fatalf("an item outside the bag's forms stays out of the bag: %+v %v", bag, err)
 	}
-	hero.Items = []sav.Piece{{Code: 0x0205, Stack: maxSecondBagUnits}, {Code: 0x0205}}
-	if _, err := secondHeroBag([]sav.Character{hero}); err == nil || !strings.Contains(err.Error(), "more than") {
-		t.Fatalf("a bag past the unit bound: %v", err)
+	full := secondFixtureHero()
+	full.bag[0].stack = maxSecondBagUnits + 1
+	cold := coldSecondTown(t, secondFixtureTown("town", full, 44))
+	bag = *cold.Town.second.heroBag()
+	pack := mapload.MemberCarriedItems(cold.Carried[secondHeroIndex(cold.Carried)], cold.Table)
+	if len(bag) != maxSecondBagUnits || len(pack) != 1 || pack[0].Code != full.bag[0].code {
+		t.Fatalf("loaded %d bag units and %d pack units, want a full bag and one spare weapon", len(bag), len(pack))
 	}
 }
 
@@ -858,7 +875,7 @@ func TestLeaveBagToCampaignEmptiesTheHerosPack(t *testing.T) {
 		ID: "hero", Carried: []uint16{0x0205}, CarriedItems: []sim.ItemInstance{{Code: 0x0205}},
 		Carry: &mapload.Carry{Items: []uint16{0x0205}},
 	}}
-	if err := secondPartyItems.takeLoadedPack(party, nil); err != nil {
+	if err := secondPartyItems.takeLoadedPack(party, nil, 1); err != nil {
 		t.Fatal(err)
 	}
 	m := party[0]
@@ -868,7 +885,7 @@ func TestLeaveBagToCampaignEmptiesTheHerosPack(t *testing.T) {
 	magic := sim.ItemInstance{Code: 0x0e4d, Price: -1}
 	party = []mapload.PartyMember{{ID: "hero", StartingHero: true, Carried: []uint16{0x0205, 0x0e4d},
 		CarriedItems: []sim.ItemInstance{{Code: 0x0205}, magic}}}
-	if err := secondPartyItems.takeLoadedPack(party, nil); err != nil {
+	if err := secondPartyItems.takeLoadedPack(party, nil, 1); err != nil {
 		t.Fatal(err)
 	}
 	if m := party[0]; len(m.CarriedItems) != 1 || m.CarriedItems[0].Code != magic.Code || m.CarriedItems[0].Price != -1 || !slices.Equal(m.Carried, []uint16{0x0e4d}) {

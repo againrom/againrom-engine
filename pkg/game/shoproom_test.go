@@ -3,6 +3,7 @@ package game
 import (
 	"image"
 	"image/color"
+	"math"
 	"reflect"
 	"slices"
 	"testing"
@@ -57,6 +58,11 @@ func TestShopButtonsShowPurseAndProjectedTableBalance(t *testing.T) {
 	check([4]int32{500, 560, 20, -40})
 	click(s, ui.ShopControlButton, 0)
 	check([4]int32{500, 0, 0, 500})
+	f.Town.gold = math.MaxInt32 - 1
+	if !f.Shop.PutOnTable(ShopItem{Code: 0x0101, Price: 40, Count: 1}) {
+		t.Fatal("could not stage a sale near the purse limit")
+	}
+	check([4]int32{math.MaxInt32 - 1, 0, 20, math.MaxInt32})
 }
 
 // click presses one control, the way pkg/ui does after a hit test.

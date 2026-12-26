@@ -251,7 +251,7 @@ func partyCrossings(t *testing.T) string {
 	w.line(5, 8, party[0].Carry.ItemInstances)
 	w.line(5, 9, mapload.MemberCarriedItems(party[0], f.Table))
 	chars := []sav.Character{{Items: []sav.Piece{{Code: 0x0205, Stack: 2}}}, {Hero: true, Items: []sav.Piece{{Code: 0x0205, Price: 40, Stack: 3}, {Code: 0x0e4d, Price: -1}}}}
-	bag, err := secondHeroBag(chars)
+	bag, err := secondHeroBag(chars, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -337,7 +337,7 @@ func partyCrossings(t *testing.T) string {
 // are the crossings this record calls by name; each is one line, so a move of
 // its builder changes only the line.
 func partyCrossingTakeLoadedPack(party []mapload.PartyMember, table *mapload.Table) error {
-	return secondPartyItems.takeLoadedPack(party, table)
+	return secondPartyItems.takeLoadedPack(party, table, secondPartyItems.bagUnits)
 }
 
 func partyCrossingShown(f *FrontEnd, member int) []sim.ItemInstance {

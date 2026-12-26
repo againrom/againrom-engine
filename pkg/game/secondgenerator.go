@@ -120,6 +120,9 @@ func (f *FrontEnd) startGeneratedTown(res ui.ChargenResult) error {
 		return fmt.Errorf("initial campaign town: %w", err)
 	}
 	party := f.ChargenParty(res)
+	if len(party) == 0 {
+		return fmt.Errorf("second campaign start: no hero for the chosen row")
+	}
 	f.startSecondCampaignWith(party)
 	f.Difficulty = level
 	f.Town.gold = g.Gold

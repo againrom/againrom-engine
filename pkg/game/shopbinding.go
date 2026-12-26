@@ -48,7 +48,8 @@ type shopBinding struct {
 	shownPrice func(sim.ItemInstance) int32
 	// packUnits bounds the units the customer's pack and his offered places
 	// hold together, what the game's SAVE writes; zero is no bound.
-	packUnits int
+	packUnits   int
+	undoBagSize func(*CampaignSession) int
 	// label names an item as a cell's text, for a page with no item
 	// pictures; it answers no text for a page that has pictures.
 	label func(sim.ItemInstance) []string

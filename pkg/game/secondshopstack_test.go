@@ -51,6 +51,31 @@ func secondStackOf(s *townScreen, code uint16) int {
 	return slices.IndexFunc(s.shopPackStacks(), func(st sim.ItemStack) bool { return st.Code == code })
 }
 
+func TestSecondShopKeepsPotionPricesThroughUndoAndSale(t *testing.T) {
+	cheap := sim.ItemInstance{Code: 0x0e46, Kind: 3, Price: 100}
+	dear := cheap
+	dear.Price = 200
+	s, c := secondDollShop(t, cheap, dear)
+	gold := s.sess.Town.Gold()
+	for _, button := range []int{0, 2} {
+		offer(s, s.packCell(0))
+		offer(s, s.packCell(0))
+		if len(c.shop.Table()) != 2 || c.shop.SellPayout() != 150 {
+			t.Fatalf("potions on the table: %+v", c.shop.Table())
+		}
+		s.click(ui.ShopControlButton, button)
+		if button == 0 {
+			pack := s.shopPackStacks()
+			if len(pack) != 2 || pack[0].Price == pack[1].Price || s.sess.Town.Gold() != gold {
+				t.Fatalf("after Undo: %+v, gold %d", pack, s.sess.Town.Gold())
+			}
+		}
+	}
+	if len(*c.heroBag()) != 0 || len(c.shop.Table()) != 0 || s.sess.Town.Gold() != gold+150 {
+		t.Fatalf("after sale: bag %d, table %d, gold %d", len(*c.heroBag()), len(c.shop.Table()), s.sess.Town.Gold())
+	}
+}
+
 // TestSecondShopStripJoinsEqualMagicUnits: in the second game's shop two
 // equal staves that cast a spell and two equal enchanted axes each show as
 // one stack of two, for the hero and for a companion (DIV-1473). Two units

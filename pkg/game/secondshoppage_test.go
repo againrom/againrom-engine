@@ -56,6 +56,16 @@ func TestSecondShopPurchaseStopsAtTheBagBound(t *testing.T) {
 	if err := captureSecondCampaign(c).validate(); err != nil {
 		t.Fatalf("SAVE refused a full bag: %v", err)
 	}
+	doll, full := secondDollShop(t, slices.Repeat([]sim.ItemInstance{secondDollAxe}, maxSecondBagUnits)...)
+	offer(doll, doll.packCell(0))
+	doll.ShopDrag(ui.ShopControl{Kind: ui.ShopControlDoll, Index: 1}, secondDollPack(doll, 0))
+	if doll.sess.Carried[0].Worn[1] != secondDollTarge || len(*full.heroBag()) != maxSecondBagUnits-1 {
+		t.Fatal("taking off the shield used the place reserved for Undo")
+	}
+	doll.click(ui.ShopControlButton, 0)
+	if len(*full.heroBag()) != maxSecondBagUnits {
+		t.Fatalf("after Undo with the shield still worn, bag holds %d units", len(*full.heroBag()))
+	}
 }
 
 // TestSecondShopOlderLargeStackLoads loads an older document whose one hero

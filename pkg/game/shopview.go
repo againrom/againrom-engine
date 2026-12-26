@@ -108,8 +108,8 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 	shop := t.deal()
 	purse := int32(t.sess.Town.Gold())
 	buy, sell := t.shownShopTotals()
-	v.Purse, v.Buy, v.Sell = purse, buy, sell
-	v.Total = intmath.Clamp32(int64(purse) + int64(sell) - int64(buy))
+	v.Purse, v.Buy, v.Sell = purse, intmath.Clamp32(buy), intmath.Clamp32(sell)
+	v.Total = intmath.Clamp32(int64(purse) + sell - buy)
 
 	// Buy and Sell accept a press even on an empty table. The transaction
 	// owns affordability checks and the empty-table no-op.
@@ -762,14 +762,14 @@ func (t *shopController) cellPrices(code data.ItemCode, shown int32, mine bool) 
 	return shopGridPrice(plaque, mine), plaque
 }
 
-func (t *shopController) shownShopTotals() (buy, sell int32) {
+func (t *shopController) shownShopTotals() (buy, sell int64) {
 	shop := t.deal()
 	if shop == nil {
 		return
 	}
 	rules := shop.rules()
 	rules.price = func(i ShopItem) int64 { return int64(t.shownShopPrice(i.Instance())) }
-	return intmath.Clamp32(shop.buyTotal(rules)), intmath.Clamp32(shop.sellTotal(rules))
+	return shop.buyTotal(rules), shop.sellTotal(rules)
 }
 
 // itemInfo is the caption of a cell holding instance: the item lines of the
@@ -1017,7 +1017,11 @@ func (t *shopController) shopButton(i int) ui.TownAction {
 		// Buy requests buy, or nofit when the purse is short or the pack
 		// would pass its bound, and nothing for an empty purchase
 		// (SHOP-SOUND-136).
-		total := t.deal().BuyTotal()
+		shop := t.deal()
+		if shop == nil {
+			return ui.TownAction{}
+		}
+		total := shop.buyTotal(shop.rules())
 		if total == 0 {
 			return t.shopBuy()
 		}

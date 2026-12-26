@@ -253,27 +253,27 @@ func (h partyItemHome) arriveTown() error {
 	return nil
 }
 
-// takeLoadedPack empties the hero's pack of a loaded file's party: a town
-// LOAD reads the second game's hero bag into the campaign's bag.
-// A hero's unit with no bag form stays in his pack, as at a town's arrival
-// (DIV-4191). A companion keeps his own pack, the file's Human Inventory, as
-// he keeps it at a town's arrival.
-func (p partyItemProfile) takeLoadedPack(party []mapload.PartyMember, table *mapload.Table) error {
+// takeLoadedPack removes the units secondHeroBag took from the hero's pack.
+// Excess units, pieces without a bag form and spare worn items stay in the
+// pack (DIV-4191). A companion keeps his own pack.
+func (p partyItemProfile) takeLoadedPack(party []mapload.PartyMember, table *mapload.Table, moved int) error {
 	hero := secondHeroIndex(party)
-	if p.bagUnits == 0 || hero < 0 {
+	if moved == 0 || p.bagUnits == 0 || hero < 0 {
 		return nil
 	}
 	m := &party[hero]
 	var kept []sim.ItemInstance
 	for _, it := range mapload.MemberCarriedItems(*m, table) {
-		if !p.bagForm(it) {
-			kept = append(kept, it)
+		if moved > 0 && p.bagForm(it) {
+			moved--
+			continue
 		}
+		kept = append(kept, it)
 	}
 	if len(kept) != 0 {
 		next, ok := memberWithPack(*m, kept, table, true)
 		if !ok {
-			return fmt.Errorf("second-game save: the hero's pack cannot keep the %d units the bag has no form for", len(kept))
+			return fmt.Errorf("second-game save: the hero's pack cannot keep %d remaining units", len(kept))
 		}
 		*m = next
 		return nil
@@ -468,8 +468,9 @@ func savedBagView(party []currentPartyMember) mapload.PartyMember {
 // secondHeroBag is the hero's bag of a file's characters, as the second
 // campaign's bag units: one unit per stacked piece, each the bag's item
 // form.
-func secondHeroBag(chars []sav.Character) ([]sim.ItemInstance, error) {
+func secondHeroBag(chars []sav.Character, town bool) ([]sim.ItemInstance, error) {
 	var out []sim.ItemInstance
+	var expanded uint64
 	for _, c := range chars {
 		if !c.Hero {
 			continue
@@ -484,11 +485,17 @@ func secondHeroBag(chars []sav.Character) ([]sim.ItemInstance, error) {
 			if !secondBagUnitForm(unit) {
 				continue
 			}
-			unit = secondshop.Unit(unit)
-			n := max(int(p.Stack), 1)
-			if len(out)+n > maxSecondBagUnits {
-				return nil, fmt.Errorf("second-game save: bag holds more than %d units", maxSecondBagUnits)
+			expanded += max(uint64(p.Stack), 1) * (1 + uint64(len(p.Effects)))
+			if expanded > sav.MaxSaveUnits {
+				return nil, fmt.Errorf("second-game save: hero pack exceeds item budget")
 			}
+			// In a mission the bag is the mission hero's pack, which the file's
+			// world holds (DIV-4191).
+			if !town || len(out) == secondPartyItems.bagUnits {
+				continue
+			}
+			unit = secondshop.Unit(unit)
+			n := min(max(int(p.Stack), 1), secondPartyItems.bagUnits-len(out))
 			for range n {
 				out = append(out, unit.Clone())
 			}

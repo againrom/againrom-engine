@@ -386,13 +386,11 @@ func secondFileSession(sf *sav.File) (*currentSessionData, error) {
 		room := secondTownSquare
 		c.Room = &room
 	}
-	bag, err := secondFileBag(sf)
+	bag, err := secondFileBag(sf, c.Current.Kind == placeTown)
 	if err != nil {
 		return nil, err
 	}
-	// In a mission the bag is the mission hero's pack, which the file's
-	// world holds (DIV-4191).
-	if len(bag) != 0 && c.Current.Kind != placeMission {
+	if len(bag) != 0 {
 		hero := secondHero()
 		hero.CarriedItems = bag
 		c.Party = []currentPartyMember{captureCurrentParty(0, hero)}
@@ -423,12 +421,12 @@ func secondLostSession(sf *sav.File) (*currentSessionData, error) {
 
 // secondFileBag is the Player-1 hero's bag as the second campaign's bag
 // units: one unit per stacked piece, each the bag's item form.
-func secondFileBag(sf *sav.File) ([]sim.ItemInstance, error) {
+func secondFileBag(sf *sav.File, town bool) ([]sim.ItemInstance, error) {
 	chars, err := sf.Party()
 	if err != nil {
 		return nil, err
 	}
-	return secondHeroBag(chars)
+	return secondHeroBag(chars, town)
 }
 
 // envelopeOf is the game the envelope of b names; empty for Asg& and for

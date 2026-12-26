@@ -309,6 +309,7 @@ func (t *townScreen) OpenMissionShop() bool {
 	row.drunk = new([]sim.ItemInstance)
 	row.bag, row.packOwner = func(_ *CampaignSession, member int) *[]sim.ItemInstance { return v.packs[v.member(member)] }, nil
 	row.goods = unitDealGoods
+	row.undoBagSize = nil
 	row.settle = t.settleMissionDeal
 	row.wornFixed = mw.shop.class != sim.VisitShop
 	row.doll = func() int32 { return mw.missionDoll(v.shown()) }

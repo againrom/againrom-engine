@@ -62,6 +62,9 @@ func (g unitGoods) act(action shopAct) ui.TownAction {
 	result := t.withCityBookMutation(func(n *shopController) ui.TownAction {
 		var done ui.TownAction
 		done, err = action(n)
+		if err == nil && n.row.undoBagSize != nil && !n.packHolds(n.row.undoBagSize(n.sess)) {
+			err = shopRefusal("the pack holds no more")
+		}
 		return done
 	})
 	var refused shopRefusal

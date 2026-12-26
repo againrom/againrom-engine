@@ -133,7 +133,13 @@ func (t *townScreen) bankShopRow() shopBinding {
 			return ""
 		},
 		packUnits: maxSecondBagUnits,
-		value:     func(in sim.ItemInstance) int32 { return in.Price },
+		undoBagSize: func(s *CampaignSession) int {
+			if c := secondOf(s); c != nil && len(c.party) != 0 {
+				return len(*c.heroBag())
+			}
+			return 0
+		},
+		value: func(in sim.ItemInstance) int32 { return in.Price },
 		shownPrice: func(in sim.ItemInstance) int32 {
 			it, ok := secondshop.FromInstance(in)
 			if !ok {

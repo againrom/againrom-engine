@@ -265,12 +265,8 @@ func (f *FrontEnd) startSecondCampaign() error {
 	stats := make([]int, chargenStatCount)
 	stats[chargenStatBody], stats[chargenStatReaction] = int(spread.Body), int(spread.Reaction)
 	stats[chargenStatMind], stats[chargenStatSpirit] = int(spread.Mind), int(spread.Spirit)
-	party := f.generatorParty(ui.ChargenResult{Name: defaultHeroName(f.Table, class, female), Choices: choices, Stats: stats})
-	if len(party) == 0 {
-		return fmt.Errorf("second campaign start: no hero for the default row")
-	}
-	f.startSecondCampaignWith(party)
-	return nil
+	_, err := f.NewGameBegin(0)(ui.ChargenResult{Name: defaultHeroName(f.Table, class, female), Choices: choices, Stats: stats})
+	return err
 }
 
 // startSecondCampaignWith drops the session and starts a new campaign at its
@@ -287,9 +283,6 @@ func (f *FrontEnd) startSecondCampaignWith(party []mapload.PartyMember) {
 func (t *townScreen) StartNewGame() error {
 	if t.start == nil {
 		return errors.New("campaign does not start in town")
-	}
-	if err := installText(t.in.Archives.Containers, townTextSource.at(), TextCode{}).err(); err != nil {
-		return fmt.Errorf("initial campaign town: %w", err)
 	}
 	return t.start()
 }

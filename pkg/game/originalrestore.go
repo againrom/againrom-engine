@@ -321,11 +321,11 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 		// party, as a new campaign's is, and the hero's bag is the
 		// session's (secondFileSession).
 		if src.campaign.fileSession != nil {
-			if err := secondPartyItems.takeLoadedPack(restored, in.table); err != nil {
-				return report, modTownLoss{}, err
-			}
 			if c := secondOf(s); c != nil && len(c.party) != 0 {
 				bag := *c.heroBag()
+				if err := secondPartyItems.takeLoadedPack(restored, in.table, len(bag)); err != nil {
+					return report, modTownLoss{}, err
+				}
 				for i := range bag {
 					bag[i] = mapload.SettleCapacity(bag[i], in.table)
 				}
