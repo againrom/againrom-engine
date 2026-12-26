@@ -105,6 +105,8 @@ type CreatureBookRow struct {
 	TypeID, Face int32
 	Spells       []int32
 	Skill        [6]int32
+	// Opens gives the class a book when its cells give none.
+	Opens bool
 }
 
 // CreatureBooks is a game's creature book source: a spawn's class cells, then
@@ -124,17 +126,27 @@ var (
 	// FirstGameCreatureBooks: Dragon by face 1..4 and Daemon (UNIT-SPELL-007;
 	// observed in every original save of these classes).
 	FirstGameCreatureBooks = &CreatureBooks{Rows: []CreatureBookRow{
-		{0x47, 1, []int32{2, 3, 13}, [6]int32{-1, 30, -1, 30, -1, -1}},
-		{0x47, 2, []int32{2, 3, 13, 11, 27}, [6]int32{-1, 50, 60, 50, -1, 20}},
-		{0x47, 3, []int32{2, 8, 11, 14, 27}, [6]int32{-1, 50, 50, 50, -1, 50}},
-		{0x47, 4, []int32{2, 8, 11, 14, 17, 20}, [6]int32{-1, 90, 90, 90, 0, -1}},
-		{0x48, 0, []int32{2, 8, 11, 14, 17, 20}, [6]int32{-1, 99, 99, 99, 20, -1}},
+		{TypeID: 0x47, Face: 1, Spells: []int32{2, 3, 13}, Skill: [6]int32{-1, 30, -1, 30, -1, -1}},
+		{TypeID: 0x47, Face: 2, Spells: []int32{2, 3, 13, 11, 27}, Skill: [6]int32{-1, 50, 60, 50, -1, 20}},
+		{TypeID: 0x47, Face: 3, Spells: []int32{2, 8, 11, 14, 27}, Skill: [6]int32{-1, 50, 50, 50, -1, 50}},
+		{TypeID: 0x47, Face: 4, Spells: []int32{2, 8, 11, 14, 17, 20}, Skill: [6]int32{-1, 90, 90, 90, 0, -1}},
+		{TypeID: 0x48, Face: 0, Spells: []int32{2, 8, 11, 14, 17, 20}, Skill: [6]int32{-1, 99, 99, 99, 20, -1}},
 	}}
 	// ClassCellBooks: the class cells, then Spell Power at cell 54 and the
 	// knownSpells mask at cell 56 with its five school skills (R2-ENGINE-652);
 	// no second-game claim states a fixed book.
 	ClassCellBooks = &CreatureBooks{PowerCell: 54, KnownCell: 56}
 )
+
+// AddCreatureBooks puts rows after those of t's book source.
+func (t *Table) AddCreatureBooks(rows []CreatureBookRow) {
+	if len(rows) == 0 {
+		return
+	}
+	own := *t.creatureBooks()
+	own.Rows = slices.Concat(own.Rows, rows)
+	t.CreatureBooks = &own
+}
 
 // creatureBooks is t's book source; nil is the first game's.
 func (t *Table) creatureBooks() *CreatureBooks {
@@ -201,6 +213,9 @@ func (b *CreatureBooks) add(typeID, face int32, params []int32, t *Table, known 
 	fixed, ok := b.rowFor(typeID, face)
 	if !ok {
 		return
+	}
+	if fixed.Opens {
+		book.State = sim.BookPresent
 	}
 	for _, id := range fixed.Spells {
 		insert(id)

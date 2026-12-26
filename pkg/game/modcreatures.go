@@ -8,6 +8,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/spr256"
+	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	terrain "againrom/pkg/render/terrain"
 	"againrom/pkg/sim"
@@ -197,10 +198,31 @@ func buildModCreature(id int32, c mod.Creature, name string) (*modCreature, erro
 	return &modCreature{reg: reg, drawn: drawn, params: data.WithUnitKeyPair(c.Stats, id, int32(c.Face)), name: name}, nil
 }
 
+// creatureArms are the equipment strings and the book of row c under type id
+// id in table t, or why the game of t lacks its weapon or a spell of it.
+func creatureArms(t *mapload.Table, c mod.Creature, id int32) ([]string, mapload.CreatureBookRow, error) {
+	book := mapload.CreatureBookRow{TypeID: id, Opens: len(c.Spells) > 0, Skill: [6]int32{-1, -1, -1, -1, -1, -1}}
+	copy(book.Skill[1:], c.Skills)
+	for _, name := range c.Spells {
+		n, ok := mapload.ModSpellNumber(t, name)
+		if !ok {
+			return nil, book, c.Errorf("spells", "creature %q: this game has no spell %q", c.Key, name)
+		}
+		book.Spells = append(book.Spells, int32(n))
+	}
+	if c.Weapon == "" {
+		return nil, book, nil
+	}
+	if err := checkGear(t, gearCells(mod.RowGear{Weapon: &c.Weapon}), nil, nil); err != nil {
+		return nil, book, c.Errorf("weapon", "creature %q: weapon: %v", c.Key, err)
+	}
+	return []string{c.Weapon}, book, nil
+}
+
 // joinModCreatures puts the built creatures under their ids: each class into
 // the unit set, its portrait at its address, its sounds into the bank, its
-// flight geometry into the flight inputs, and its row past the Units
-// table's last.
+// flight geometry into the flight inputs, its row with its weapon past the
+// Units table's last, and its spells and skills into the creature books.
 func (f *FrontEnd) joinModCreatures(placed []int, rows []mod.Creature, built []*modCreature) error {
 	set := *f.Units
 	set.Classes = maps.Clone(f.Units.Classes)
@@ -210,6 +232,7 @@ func (f *FrontEnd) joinModCreatures(placed []int, rows []mod.Creature, built []*
 	}
 	added := map[int][]byte{}
 	overlay := map[int]data.OverlayRow{}
+	var books []mapload.CreatureBookRow
 	n := f.Table.Units.Len()
 	var regs []data.UnitClass
 	var bases []string
@@ -234,7 +257,14 @@ func (f *FrontEnd) joinModCreatures(placed []int, rows []mod.Creature, built []*
 			slots[k], added[slot] = int32(slot), raw
 		}
 		sounds[id] = UnitSound{Slots: slots, AttackDelay: b.reg.AttackDelay}
-		overlay[n+i] = data.OverlayRow{Name: b.name, Params: b.params}
+		arms, book, err := creatureArms(f.Table, c, id)
+		if err != nil {
+			return err
+		}
+		overlay[n+i] = data.OverlayRow{Name: b.name, Params: b.params, Strings: arms}
+		if len(book.Spells) > 0 || len(c.Skills) > 0 {
+			books = append(books, book)
+		}
 		regs, bases = append(regs, b.reg), append(bases, modCreatureBase(c))
 	}
 	f.Units, f.SoundClasses = &set, sounds
@@ -242,6 +272,7 @@ func (f *FrontEnd) joinModCreatures(placed []int, rows []mod.Creature, built []*
 		f.SoundBank = f.SoundBank.withSlots(added)
 	}
 	f.Table.Units = data.NewRowOverlay(f.Table.Units, overlay)
+	f.Table.AddCreatureBooks(books)
 	if in := f.Table.FlightInputs; in != nil {
 		classes, err := data.NewUnitClassesAt(regs, bases)
 		if err != nil {

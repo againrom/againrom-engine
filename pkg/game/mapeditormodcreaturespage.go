@@ -46,9 +46,12 @@ func creatureHead(r mod.Creature) string { return fmt.Sprintf("%s (%s)", r.Name,
 
 // creaturesRows is the Creatures page: each creature the mod holds with its
 // name, its pictures and its figures. A creature comes into a mod from the
-// other game's palette or by hand; the page adds none.
+// other game's palette, with the other game's set or by hand.
 var creaturesRows = pageRows{files: heldFiles(mod.CreaturesFile), save: "editor.creatures.err.save", records: []pageRecords{
-	pageOwn("editor.creatures.", fieldRow[mod.Data]{key: "explain", word: "help", show: (*pageAt).says}),
+	pageOwn("editor.creatures.",
+		fieldRow[mod.Data]{key: "explain", word: "help", show: (*pageAt).says},
+		fieldRow[mod.Data]{key: "otherset.count", word: "set.count", show: showCreatureSetCount},
+		fieldRow[mod.Data]{key: creatureSetKey, word: "set", show: showCreatureSet, press: takeCreatureSet}),
 	&recordKind[mod.Creature]{pageKind: pageKind{name: "creature"}, words: "editor.creatures.",
 		list:  func(at *fieldAt) *[]mod.Creature { return &at.d.Creatures.Creatures },
 		isOff: func(r *mod.Creature) bool { return r.Off },
@@ -72,7 +75,7 @@ var creaturesRows = pageRows{files: heldFiles(mod.CreaturesFile), save: "editor.
 				}
 				return at.look(pic)
 			}},
-		}, creatureFigureRows(), []fieldRow[mod.Creature]{{key: "remove", off: true, show: (*creatureRowAt).action, set: removeCreature}})},
+		}, creatureArmsRows(), creatureFigureRows(), []fieldRow[mod.Creature]{{key: "remove", off: true, show: (*creatureRowAt).action, set: removeCreature}})},
 }}
 
 // removeCreature takes the creature out with its files. A removal of a

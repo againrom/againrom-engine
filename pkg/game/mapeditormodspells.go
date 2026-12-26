@@ -48,6 +48,8 @@ type spellsLook struct {
 	// once per stored root and reset with other.
 	otherArt      otherGameArt
 	otherArtTried bool
+	// sheets are the sheets this game's own unit classes draw, read once.
+	sheets map[string]bool
 }
 
 // otherGameArt is what the other game's graphics archive offers a mod.

@@ -193,7 +193,8 @@ func (s *mapInspectionEdits) otherGameArt() (otherGameArt, bool) {
 					look.otherArt.archives = a
 					if b, err := a.Containers.ReadFile(tableAddress); err == nil {
 						if f, err := parseDefinitionTable(b, a.Base.Profile.GameOf()); err == nil {
-							look.otherArt.table = &mapload.Table{Buildings: f.Collection(databin.Buildings), Units: f.Collection(databin.Units)}
+							look.otherArt.table = &mapload.Table{Buildings: f.Collection(databin.Buildings), Units: f.Collection(databin.Units),
+								Shapes: f.Collection(databin.Shapes), Materials: f.Collection(databin.Materials), Weapons: f.Collection(databin.Weapons)}
 						}
 					}
 				}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -16,6 +17,11 @@ const (
 	MaxCreatureFace    = 4
 	MaxCreatureSounds  = 5
 	MaxCreatureColumns = 64
+	MaxCreatureSpells  = 31
+	// CreatureSkills are the magic skills of a creature row: fire, water,
+	// air, earth and astral, each 0 to MaxCreatureSkill.
+	CreatureSkills   = 5
+	MaxCreatureSkill = 100
 )
 
 // creaturePalette names the colour tables the loader reads beside a row's
@@ -63,7 +69,13 @@ type Creature struct {
 	Face         int
 	Class        []CreatureClassKey
 	Stats        []int32
-	Origin       string
+	// Weapon is the item the creature fights with, as an equipment cell
+	// spells it; Spells the names of the spells its book holds; Skills its
+	// five magic skills, none for the game's.
+	Weapon string
+	Spells []string
+	Skills []int32
+	Origin string
 }
 
 // CreatureData is the creature rows the mods declare, in load order.
@@ -88,7 +100,10 @@ var creatureKind = rowKind[string, Creature]{
 		creatureSheetField(),
 		fileField("info_picture", CreaturePicture, func(c *Creature) (*string, *[]byte) { return &c.InfoPicture, &c.InfoPicBytes }),
 		{name: "sounds",
-			read:  readCreatureSounds,
+			read: func(v rowValue, c *Creature) (err error) {
+				c.Sounds, err = creatureTexts(v, MaxCreatureSounds)
+				return err
+			},
 			write: func(c Creature) (string, error) { return writeStringList(c.Sounds) },
 			lay:   func(c *Creature, from Creature) { c.Sounds, c.SoundBytes = from.Sounds, from.SoundBytes },
 			load: func(c *Creature, f rowFiles) (err error) {
@@ -116,6 +131,28 @@ var creatureKind = rowKind[string, Creature]{
 			},
 			write: func(c Creature) (string, error) { return intsValue(c.Stats), nil },
 			lay:   func(c *Creature, from Creature) { c.Stats = from.Stats }},
+		textField("weapon", func(c *Creature) *string { return &c.Weapon }),
+		{name: "spells",
+			read: func(v rowValue, c *Creature) (err error) {
+				c.Spells, err = creatureTexts(v, MaxCreatureSpells)
+				return err
+			},
+			write: func(c Creature) (string, error) { return writeStringList(c.Spells) },
+			lay:   func(c *Creature, from Creature) { c.Spells = from.Spells }},
+		{name: "skills",
+			read: func(v rowValue, c *Creature) error {
+				list, ok, err := v.int32s()
+				if err != nil {
+					return err
+				}
+				if !ok || len(list) != CreatureSkills || slices.Min(list) < 0 || slices.Max(list) > MaxCreatureSkill {
+					return v.bad("skilllist", "%s must be a list of %d integers from 0 to %d", v.key, CreatureSkills, MaxCreatureSkill)
+				}
+				c.Skills = list
+				return nil
+			},
+			write: func(c Creature) (string, error) { return intsValue(c.Skills), nil },
+			lay:   func(c *Creature, from Creature) { c.Skills = from.Skills }},
 		flagField(OffField, func(c *Creature) *bool { return &c.Off }),
 	},
 	record: func(c *Creature) error {
@@ -165,16 +202,17 @@ func creatureSheetField() kindField[Creature] {
 	return f
 }
 
-func readCreatureSounds(v rowValue, c *Creature) error {
-	notList := v.val.kind != tomlArray || len(v.val.list) > MaxCreatureSounds
+// creatureTexts is a list of at most most strings.
+func creatureTexts(v rowValue, most int) (list []string, err error) {
+	notList := v.val.kind != tomlArray || len(v.val.list) > most
 	for _, e := range v.val.list {
 		notList = notList || e.kind != tomlString
-		c.Sounds = append(c.Sounds, e.str)
+		list = append(list, e.str)
 	}
 	if notList {
-		return v.bad("textlist", "%s must be a list of at most %d strings", v.key, MaxCreatureSounds)
+		return nil, v.bad("textlist", "%s must be a list of at most %d strings", v.key, most)
 	}
-	return nil
+	return list, nil
 }
 
 // ParseCreatures reads data/creatures.toml of the mod id.

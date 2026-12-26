@@ -319,18 +319,27 @@ func (s *mapInspectionEdits) otherGameAbsence() error {
 	return nil
 }
 
+// otherShut is a field that takes from the other game while no install of it
+// is named: the reason in place of the field. Nil with an install.
+func (at *fieldAt) otherShut() shown {
+	if _, ok := at.s.otherGameArt(); ok {
+		return nil
+	}
+	why := at.s.otherGameAbsence()
+	if why == nil {
+		why = wordErr("editor.other.none")
+	}
+	return shown{{Key: at.key, Label: at.label(), Meaning: at.help(), ReadOnly: true, Text: true, TextValue: at.x.inLanguage(why).Error()}}
+}
+
 // otherImportField is a page's choice of the things of kind k the other game
 // has, each with its picture in the tip of its row; shut with the reason
 // while no install of the other game is named.
 func otherImportField(key string, k *otherKind) fieldRow[mod.Data] {
 	return fieldRow[mod.Data]{key: key, word: "import",
 		show: func(at *pageAt) shown {
-			if _, ok := at.s.otherGameArt(); !ok {
-				why := at.s.otherGameAbsence()
-				if why == nil {
-					why = wordErr("editor.other.none")
-				}
-				return shown{{Key: at.key, Label: at.label(), Meaning: at.help(), ReadOnly: true, Text: true, TextValue: at.x.inLanguage(why).Error()}}
+			if shut := at.otherShut(); shut != nil {
+				return shut
 			}
 			f := at.choice(0)
 			for _, n := range k.list(at.s) {

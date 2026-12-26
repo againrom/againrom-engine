@@ -30,6 +30,7 @@ The newest three releases stand here. Older ones are kept word for word in
 ### For map makers and modders
 
 - [ROM1] The card of a person placed on a map now offers the open mod's dolls after the game's faces, and a face whose doll is gone is named in the card and in the map check. Before, only the Characters page offered them.
+- [BASE] In the map editor, the Creatures page of a first-game mod takes all creatures of the second game in one step: the fifth tier of those both games have and all tiers of the others, each with its weapon and spells. The page now edits a creature's weapon, spells and magic skills, and skeletons whose bodies another class draws can be taken too.
 
 ## 0.181.0
 

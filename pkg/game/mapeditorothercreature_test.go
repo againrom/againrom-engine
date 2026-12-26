@@ -40,31 +40,39 @@ func otherGameAssets(t *testing.T, root string) string {
 	return other
 }
 
-// otherCreatureMod is a first-game mod made in the editor over the install:
-// mission 20 on a copy of its own map, with the second game's row
-// otherCreatureName placed on it as a player's unit and the mod saved. It
-// answers the mod folder, the placed cell and the inspector it was made in.
-func otherCreatureMod(t *testing.T) (string, image.Point, *mapInspectionEdits) {
+// otherCreatureDraft is a first-game mod open in the editor over the install
+// with the second game's folder set: mission 20 on a copy of its own map. It
+// answers the edits, the mod folder and the second game's.
+func otherCreatureDraft(t *testing.T) (s *mapInspectionEdits, dir, other string) {
 	t.Helper()
 	firstgame.SkipOnSecondGame(t)
 	x := installedInspector(t)
 	root := x.archives.Root
-	other := otherGameAssets(t, root)
+	other = otherGameAssets(t, root)
 	lang := modrt.LanguageFor(BaseID(InspectInstall(root)))
 	raw, err := x.archives.Containers.ReadFile("scenario/20.alm")
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := writeEditorMod(t, t.TempDir(), treeModMissions)
+	dir = writeEditorMod(t, t.TempDir(), treeModMissions)
 	writeTestPlayInput(t, filepath.Join(dir, "maps", lang, "map.alm"), raw)
 	e := x.Editor()
 	e.Layout(1280, 800)
 	if err := e.Open(newMapSource(32, 32)); err != nil {
 		t.Fatal(err)
 	}
-	s := openInW(t, e.Document().Edits.(*mapInspectionEdits), dir)
+	s = openInW(t, e.Document().Edits.(*mapInspectionEdits), dir)
 	pageStep(t, s, "package", secondGameKey, other)
+	return s, dir, other
+}
 
+// otherCreatureMod is that mod with the second game's row otherCreatureName
+// placed on the map as a player's unit and the mod saved. It answers the mod
+// folder, the placed cell and the inspector it was made in.
+func otherCreatureMod(t *testing.T) (string, image.Point, *mapInspectionEdits) {
+	t.Helper()
+	s, dir, other := otherCreatureDraft(t)
+	x := s.inspector
 	step := s.NewRecordStep(ui.InspectionNewRecord{Kind: ui.KindUnit}, "identity")
 	head := plainText(x.word("editor.unit.groups.othergame"))
 	g := slices.IndexFunc(step.Groups, func(g ui.InspectionChoiceGroup) bool { return g.Head == head })

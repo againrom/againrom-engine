@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"againrom/pkg/data"
+	"againrom/pkg/formats/pal"
+	"againrom/pkg/formats/spr256"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
@@ -14,10 +16,11 @@ import (
 )
 
 // otherCreature is one Units row of the other game the Units palette lists:
-// its row, its name, its class (registry and drawn) and its face.
+// its row, its name, its class (sheet, registry and drawn) and its face.
 type otherCreature struct {
 	row        int
 	name       string
+	sheet      string
 	reg        *data.UnitClass
 	drawn      *terrain.UnitClass
 	params     []int32
@@ -45,7 +48,7 @@ func otherCreatureOf(art otherGameArt, row int) (otherCreature, bool) {
 	if !ok || drawn == nil || len(drawn.Frames) == 0 || reg.SpritePath() == "" {
 		return otherCreature{}, false
 	}
-	return otherCreature{row: row, name: name, reg: reg, drawn: drawn, params: params, typeID: typeID, face: int(face),
+	return otherCreature{row: row, name: name, sheet: reg.SpritePath(), reg: reg, drawn: drawn, params: params, typeID: typeID, face: int(face),
 		portraitAt: graphicsPrefix + data.PortraitTierPath(reg.InfoPicture, face)}, true
 }
 
@@ -90,11 +93,12 @@ func (s *mapInspectionEdits) otherCreaturePicture(row int) *image.RGBA {
 	return s.unitPreview(c.drawn, c.face)
 }
 
-// otherCreatureImport is the mod row and the files the other game's row
-// writes as the creature key: its class's sheet and outline sheet, the
-// colour table of its face as the row's one tier, its portrait at that
-// face, its sounds, its class keys and its Units row cut or filled to this
-// game's row width.
+// otherCreatureImport is the mod row and the files the other game's row writes
+// as the creature key: its class's sheet and outline sheet, with the frames of
+// the class that draws its bodies (withCorpse), the colour table of its face as
+// the row's one tier, its portrait at that face, its sounds, its class keys, its
+// Units row cut or filled to this game's row width and its arms
+// (otherCreatureArms). Its note names what of the arms this game lacks.
 func (s *mapInspectionEdits) otherCreatureImport(c otherCreature, key string) (pageImport, error) {
 	art, ok := s.otherGameArt()
 	if !ok || art.src == nil {
@@ -122,11 +126,15 @@ func (s *mapInspectionEdits) otherCreatureImport(c otherCreature, key string) (p
 	if sheet == nil {
 		return pageImport{}, wordErr("editor.other.gone", c.name)
 	}
+	overlay := read(graphicsPrefix + c.reg.OverlayPath())
+	if dead, ok := art.unitClasses.ByID(c.reg.Dying); ok && dead != c.reg {
+		sheet, overlay = withCorpse(c, dead, sheet, overlay, read)
+	}
 	if err := add(mod.CreatureSheetName, sheet); err != nil {
 		return pageImport{}, err
 	}
-	if b := read(graphicsPrefix + c.reg.OverlayPath()); b != nil {
-		if err := add(mod.CreatureOverlay, b); err != nil {
+	if overlay != nil {
+		if err := add(mod.CreatureOverlay, overlay); err != nil {
 			return pageImport{}, err
 		}
 	}
@@ -170,7 +178,8 @@ func (s *mapInspectionEdits) otherCreatureImport(c otherCreature, key string) (p
 			class = append(class, mod.CreatureClassKey{Name: name, Ints: v, Array: true})
 		}
 	}
-	stats := append([]int32(nil), c.params...)
+	arms := s.otherCreatureArms(c)
+	stats := append([]int32(nil), arms.stats...)
 	if width := s.unitRowWidth(); width > 0 {
 		for len(stats) < width {
 			stats = append(stats, -1)
@@ -178,14 +187,15 @@ func (s *mapInspectionEdits) otherCreatureImport(c otherCreature, key string) (p
 		stats = stats[:width]
 	}
 	origin, name := otherOrigin(c.row), c.name
-	return pageImport{files: files, edit: func(w *editorWorkspaceState, rels []string) error {
+	note := s.inspector.armsNote(arms)
+	return pageImport{files: files, note: &note, edit: func(w *editorWorkspaceState, rels []string) error {
 		at := map[string]string{}
 		for i, n := range names {
 			at[n] = rels[i]
 		}
 		return kindFiles{s: s, w: w}.editRows(nil, []string{mod.CreaturesFile}, func(d *mod.Data) error {
 			r := mod.Creature{Key: key, Name: name, Sheet: at[mod.CreatureSheetName], InfoPicture: at[mod.CreaturePortraitName], Face: 1,
-				Class: class, Stats: stats, Origin: origin}
+				Class: class, Stats: stats, Weapon: arms.weapon, Spells: arms.spells, Skills: arms.skills, Origin: origin}
 			for _, snd := range sounds {
 				if snd != "" {
 					snd = at[snd]
@@ -201,10 +211,47 @@ func (s *mapInspectionEdits) otherCreatureImport(c otherCreature, key string) (p
 			if len(r.Sounds) > 0 {
 				r.SetField("sounds")
 			}
+			if r.Weapon != "" {
+				r.SetField("weapon")
+			}
+			if len(r.Spells) > 0 {
+				r.SetField("spells")
+			}
+			if len(r.Skills) > 0 {
+				r.SetField("skills")
+			}
 			d.Creatures.Creatures = append(d.Creatures.Creatures, r)
 			return nil
 		})
 	}}, nil
+}
+
+// withCorpse are the sheet and outline sheet of creature c with the dying and
+// bone frames of dead, the class c's bodies are drawn by, after its own: a mod
+// creature is its own corpse. The frames keep dead's look, each colour of its
+// table at c's face the nearest one of c's. A sheet that has the frames, or
+// that dead's do not fit, stays as it is.
+func withCorpse(c otherCreature, dead *data.UnitClass, sheet, overlay []byte, read func(at string) []byte) ([]byte, []byte) {
+	own, his := c.reg.Anim(), dead.Anim()
+	if own.D != his.D || own.DyingSlot != his.DyingSlot || max(own.BoneSlot, own.IdleSlot) != max(his.BoneSlot, his.IdleSlot) ||
+		image.Rect(int(c.reg.CenterX), int(c.reg.CenterY), int(c.reg.Width), int(c.reg.Height)) != image.Rect(int(dead.CenterX), int(dead.CenterY), int(dead.Width), int(dead.Height)) {
+		return sheet, overlay
+	}
+	to, err := pal.Decode(read(graphicsPrefix + c.reg.PalettePath(c.face)))
+	from, err2 := pal.Decode(read(graphicsPrefix + dead.PalettePath(min(c.face, dead.TierCount()))))
+	if err != nil || err2 != nil {
+		return sheet, overlay
+	}
+	near := spr256.NearestEntries(from, to)
+	whole, err := spr256.AppendFrames(sheet, own.DyingBase, read(graphicsPrefix+dead.SpritePath()), his.DyingBase, near)
+	if err != nil {
+		return sheet, overlay
+	}
+	outline, err := spr256.AppendFrames(overlay, own.DyingBase, read(graphicsPrefix+dead.OverlayPath()), his.DyingBase, near)
+	if err != nil {
+		outline = nil
+	}
+	return whole, outline
 }
 
 // unitRowWidth is the column count of this game's Units rows: its first row

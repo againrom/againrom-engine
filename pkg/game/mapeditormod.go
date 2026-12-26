@@ -548,22 +548,33 @@ func (v draftView) Drafted() []string { return slices.Sorted(maps.Values(v.folde
 // base file that folds equal to it. The folded drafts follow the same order:
 // of names that fold equal, the last added is the one the view reads.
 func projectView(base []string, drafts map[string][]byte) draftView {
-	held := slices.Clone(base)
 	names := slices.Sorted(maps.Keys(drafts))
-	folded := map[string]string{}
-	for _, name := range names {
-		if drafts[name] == nil {
-			held = slices.DeleteFunc(held, func(f string) bool { return namefold.ModTree(f) == namefold.ModTree(name) })
-			folded[namefold.ModTree(name)] = name
+	folded := make(map[string]string, len(names))
+	// again are the folded names more than one draft takes: none of the base's
+	// files of that name stays in its place.
+	again := map[string]bool{}
+	for _, deletes := range []bool{true, false} {
+		for _, name := range names {
+			if (drafts[name] == nil) == deletes {
+				fold := namefold.ModTree(name)
+				_, taken := folded[fold]
+				folded[fold], again[fold] = name, taken || deletes
+			}
+		}
+	}
+	held, stays := make([]string, 0, len(base)+len(names)), map[string]bool{}
+	for _, f := range base {
+		fold := namefold.ModTree(f)
+		if name, drafted := folded[fold]; !drafted {
+			held = append(held, f)
+		} else if name == f && !again[fold] {
+			held = append(held, f)
+			stays[f] = true
 		}
 	}
 	for _, name := range names {
-		if drafts[name] != nil {
-			held = slices.DeleteFunc(held, func(f string) bool { return f != name && namefold.ModTree(f) == namefold.ModTree(name) })
-			if !slices.Contains(held, name) {
-				held = append(held, name)
-			}
-			folded[namefold.ModTree(name)] = name
+		if drafts[name] != nil && !stays[name] && folded[namefold.ModTree(name)] == name {
+			held = append(held, name)
 		}
 	}
 	return draftView{names: held, drafts: drafts, folded: folded}

@@ -4833,6 +4833,9 @@ sounds = ["assets/creatures/wolf_5/sound1.wav", "", "", "", ""]  # optional: up 
 face = 1                                        # 1 to 4: the tier; its colour table must lie beside the sheet
 class = { Width = 128, Height = 128, MovePhases = 8, MoveAnimTime = [2, 2, 2, 2, 2, 2, 2, 2] }  # units.reg keys
 stats = [20, 40, 10]                            # the Units row's columns, 1 to 64 ints
+weapon = "Uncommon Wood Short Bow"              # optional: what it fights with, a weapon cell (see Item names)
+spells = ["Fire_Arrow", "Heal"]                 # optional: the spells of its book, up to 31 (see Spell names)
+skills = [20, 20, 20, 20, 20]                   # optional: fire, water, air, earth, astral, each 0 to 100
 origin = "second-game:202"                      # optional, written by the editor
 off = false                                     # switches a row off and keeps its class id
 ```
@@ -4846,6 +4849,17 @@ animation tables); the engine sets `ID`, `File`, `DescText`, `Sound`, `InfoPictu
 the row. A sheet with fewer frames than the class's animation tables address is
 refused. `stats` is the Units row from its first column; a column left out keeps the
 game's default, and the engine writes the type id and face into the row. A dead creature leaves itself as its corpse.
+
+`weapon` does what the equipment string of a Units row of the game does: the weapon
+adds its damage, gives its reach and its times, and casts the spell its braces name.
+It lies in the creature's weapon slot and drops from the fallen as the game's own
+creatures drop theirs; Sonic Beam, Flame Thrower and Boulder Thrower never drop.
+`spells` fill the creature's book, from which it casts as the game's Dragon does;
+`skills` are the power of its spells by school. A creature with mana pays for them.
+The three spell and chance pairs of `stats` (columns 48 to 53) stay the game's own
+way to give a creature without mana a spell; they hold spell numbers of the game the
+mod runs on. A weapon or a spell the game lacks is refused. The Creatures page edits
+all three.
 
 The creature plays by the first game's unit rules: its stats row, its class's
 animation and its sounds; a placed creature saves and loads as any unit of the mod.
@@ -4865,6 +4879,27 @@ palette's other groups; a row of the same name written by hand lists as any mod 
 creature with the second game's folder gone. A second-game mod does not list
 first-game creatures: its map places a creature by a server id the row does not
 carry.
+
+The Creatures page takes the whole set in one step, and one Undo takes it back.
+Of a creature the first game has too, the set holds the fifth tier only. Of every
+other creature it holds all tiers. People, heroes and placed persons are not in
+it. The page states how many creatures the set brings before the step. A creature
+the mod holds already stays as it is. A creature that cannot be taken is named
+with the reason, and the rest are taken. Each row needs its own class id up to
+255.
+
+A class whose bodies another class draws gets that class's dying and bone frames
+after its own, in the nearest colours of its own table.
+
+The row carries the creature's arms. The weapon goes by its name. A weapon the first
+game lacks gives way to the one of the same row and material whose quality has the
+nearest factors: `Good Wood Staff` becomes `Very Rare Wood Staff`. A weapon has the
+reach of the first game's item table, so a staff reaches one cell less. The book and
+the spell pairs of `stats` go by spell name, since the two games number the spells
+apart; the magic skills stay the second game's. The first game has no Ice Missile,
+Blizzard, Diamond Dust or Summon: the creature is taken without them. The note of the
+import and the creature's lines on the page name the weapon that stands in and the
+spells that are missing.
 
 ## Base dump
 

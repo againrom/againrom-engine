@@ -256,6 +256,9 @@ func (s *mapInspectionEdits) importOther(k *otherKind, d mod.Data, n int) (im pa
 		s.importNote += " "
 	}
 	s.importNote += fmt.Sprintf(s.inspector.word(word), name, key)
+	if im.note != nil && *im.note != "" {
+		s.importNote += " " + *im.note
+	}
 	return im, key, nil
 }
 
@@ -309,27 +312,35 @@ func (s *mapInspectionEdits) stageOther(k *otherKind, w *editorWorkspaceState, n
 	if err != nil {
 		return 0, err
 	}
-	im, key, err := s.importOther(k, d, n)
+	d, key, changed, err := s.takeOther(k, w, d, n)
 	if err != nil {
 		return 0, err
 	}
-	if im.edit != nil {
-		rels := make([]string, len(im.files))
-		for i, f := range im.files {
-			rels[i] = f.rel
-		}
-		putDraftFiles(w, im.files, rels)
-		if err := im.edit(w, rels); err != nil {
-			return 0, err
-		}
+	if changed {
 		if err := s.draftModContext(w); err != nil {
-			return 0, err
-		}
-		if d, err = s.heldRows(w.Project, nil, k.file); err != nil {
 			return 0, err
 		}
 	}
 	return k.id(s, d, key)
+}
+
+// takeOther imports class n into the draft w, whose rows are d: the rows
+// after it, the class's row key and whether the draft changed.
+func (s *mapInspectionEdits) takeOther(k *otherKind, w *editorWorkspaceState, d mod.Data, n int) (_ mod.Data, key string, changed bool, err error) {
+	im, key, err := s.importOther(k, d, n)
+	if err != nil || im.edit == nil {
+		return d, key, false, err
+	}
+	rels := make([]string, len(im.files))
+	for i, f := range im.files {
+		rels[i] = f.rel
+	}
+	putDraftFiles(w, im.files, rels)
+	if err := im.edit(w, rels); err != nil {
+		return d, key, false, err
+	}
+	d, err = s.heldRows(w.Project, nil, k.file)
+	return d, key, err == nil, err
 }
 
 // otherTrial is the mod as it would stand once the class value names is
