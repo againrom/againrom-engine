@@ -13,8 +13,12 @@
     {"command": "place", "unit": "p2", "x": 129, "y": 20},
     {"command": "pick_item", "unit": "p2", "x": 129, "y": 20},
     {"command": "place", "unit": "p2", "x": 102, "y": 78},
+    {"command": "order", "unit": "p2", "order": "move", "x": 102, "y": 78},
+    {"command": "wait_until", "ticks": 96, "until": {"unit": "p2", "within": {"x": 102, "y": 78, "radius": 1}}},
     {"command": "wait_ticks", "ticks": 48},
     {"command": "place", "unit": "p2", "x": 20, "y": 47},
+    {"command": "order", "unit": "p2", "order": "move", "x": 20, "y": 47},
+    {"command": "wait_until", "ticks": 96, "until": {"unit": "p2", "within": {"x": 20, "y": 47, "radius": 1}}},
     {"command": "wait_until", "ticks": 96, "until": {"outcome": "won"}},
     {"command": "assert_world", "world": {"outcome": "won", "reached_unsupported_at_most": 0}}
   ]
