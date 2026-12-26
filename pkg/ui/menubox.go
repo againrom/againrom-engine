@@ -79,14 +79,30 @@ func (a *App) tellSoundLoss(now time.Time) {
 
 // SetCrashNotice adds the location of the previous crash report to the menu.
 func (a *App) SetCrashNotice(path string, seen func()) {
-	f := a.flow
 	a.addMenuNotice("crash.title", "crash.line", filepath.Base(path), filepath.Dir(path))
+	a.menuNoticeSeen(seen)
+}
+
+func (a *App) menuNoticeSeen(seen func()) {
+	if seen == nil {
+		return
+	}
+	f := a.flow
+	join := func(previous func()) func() {
+		if previous == nil {
+			return seen
+		}
+		return func() {
+			previous()
+			seen()
+		}
+	}
 	if f.menuFont == nil {
-		f.noticeSeen = seen
+		f.noticeSeen = join(f.noticeSeen)
 		return
 	}
 	b := f.menuBox
-	b.seen = seen
+	b.seen = join(b.seen)
 	if b.LinePitch == 0 {
 		l := b.layout(f.menuFont, townBoxPanel)
 		b.seenTop = noticeMaxTop(len(b.noticeLines(f.menuFont, l, connectDisplay)), l.List.Rows)
@@ -95,7 +111,12 @@ func (a *App) SetCrashNotice(path string, seen func()) {
 
 // SetSavesNotice says over the main menu which folder holds the saves now. It
 // is said once, so it joins a notice that is open already.
-func (a *App) SetSavesNotice(dir string) {
+func (a *App) SetSavesNotice(dir string, names []string, seen func()) {
+	if len(names) != 0 {
+		a.addMenuNotice("save.other.title", "save.other.line", dir, strings.Join(names, "\n"))
+		a.menuNoticeSeen(seen)
+		return
+	}
 	a.addMenuNotice("save.moved.title", "save.moved.line", dir)
 }
 

@@ -66,19 +66,21 @@ func TestMissionStartAutosaveReplacesOneSlotInBothGames(t *testing.T) {
 	}
 }
 
+func withSlotLabel(t *testing.T, raw []byte, label string) []byte {
+	t.Helper()
+	raw = bytes.Clone(raw)
+	copy(raw[binary.LittleEndian.Uint32(raw[4:]):], label+"\x00")
+	if got := string(sav.LabelAt(raw)); got != label {
+		t.Fatalf("the save is labelled %q", got)
+	}
+	return raw
+}
+
 // A restart save never takes a file the player named or one of the other game,
 // not even under a name of its own, and the names it takes instead are the ones
 // the Save page hides.
 func TestARestartSaveLeavesTheFileThePlayerNamed(t *testing.T) {
 	alpha := mod.Set{Mods: []mod.SetEntry{{ID: "alpha"}}}
-	named := func(raw []byte, label string) []byte {
-		raw = bytes.Clone(raw)
-		copy(raw[binary.LittleEndian.Uint32(raw[4:]):], label+"\x00")
-		if got := string(sav.LabelAt(raw)); got != label {
-			t.Fatalf("the save is labelled %q", got)
-		}
-		return raw
-	}
 	for _, c := range []struct {
 		name  string
 		game  base.Game
@@ -87,11 +89,11 @@ func TestARestartSaveLeavesTheFileThePlayerNamed(t *testing.T) {
 		held  func(own string) []byte
 	}{
 		{"the first game's own label", base.GameROM1, alpha, markedSave(t, base.GameROM1, mod.Set{}),
-			func(own string) []byte { return named(markedSave(t, base.GameROM1, alpha), own) }},
+			func(own string) []byte { return withSlotLabel(t, markedSave(t, base.GameROM1, alpha), own) }},
 		{"the second game's own label", base.GameROM2, alpha, markedSave(t, base.GameROM2, mod.Set{}),
-			func(own string) []byte { return named(markedSave(t, base.GameROM2, alpha), own) }},
+			func(own string) []byte { return withSlotLabel(t, markedSave(t, base.GameROM2, alpha), own) }},
 		{"another label of the player's", base.GameROM2, mod.Set{}, markedSave(t, base.GameROM1, mod.Set{}),
-			func(string) []byte { return named(markedSave(t, base.GameROM2, mod.Set{}), "Bridge") }},
+			func(string) []byte { return withSlotLabel(t, markedSave(t, base.GameROM2, mod.Set{}), "Bridge") }},
 		{"a save of the other game", base.GameROM1, mod.Set{}, markedSave(t, base.GameROM2, mod.Set{}),
 			func(string) []byte { return markedSave(t, base.GameROM2, mod.Set{}) }},
 	} {
@@ -122,6 +124,39 @@ func TestARestartSaveLeavesTheFileThePlayerNamed(t *testing.T) {
 		}
 		if !hides(own) || !hides(own+"-2") || hides("game9999-river") || hides(own+" 2") {
 			t.Fatalf("%s: the save page hides other names than a restart writes", c.name)
+		}
+	}
+}
+
+func TestRestartSlotsKeepRenamedManualSaves(t *testing.T) {
+	for _, row := range []struct {
+		game                        base.Game
+		slot, manual, first, second string
+	}{
+		{base.GameROM1, missionStartSlot, "Bridge", "autosave start mission 9", "autosave start mission 10"},
+		{base.GameROM2, missionStartSlot, "Bridge", "Restart last mission", "Restart last mission"},
+		{base.GameROM2, townLeaveSlot, "Town2", "Town", "Town"},
+	} {
+		store := SaveStore{Dir: t.TempDir()}
+		original := OriginalStore{Dir: t.TempDir()}
+		raw := markedSave(t, row.game, mod.Set{})
+		manual := withSlotLabel(t, raw, row.manual)
+		path := filepath.Join(store.Dir, row.slot+saveExtOf(manual))
+		if err := os.WriteFile(path, manual, 0600); err != nil {
+			t.Fatal(err)
+		}
+		for _, label := range []string{row.first, row.second} {
+			next := withSlotLabel(t, raw, label)
+			if err := writeRestartSlot(row.slot, row.game, mod.Set{}, store, original, next); err != nil {
+				t.Fatal(err)
+			}
+			spare := row.slot + "-" + row.game.Edition().SlotWord + saveExtOf(next)
+			if got, err := store.Read(spare); err != nil || !bytes.Equal(got, next) {
+				t.Fatalf("restart save %s was not updated: %v", spare, err)
+			}
+		}
+		if got, err := os.ReadFile(path); err != nil || !bytes.Equal(got, manual) {
+			t.Fatalf("manual save %s changed: %v", path, err)
 		}
 	}
 }

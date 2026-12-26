@@ -62,6 +62,7 @@ var laterIDs = map[string]bool{"load.mods.material": true, "item.material.adject
 	"dialogue.answers": true, "dialogue.answered": true,
 	"mapchoice.toostrong": true, "mapchoice.tooweak": true,
 	"quick.save_failed": true, "quick.load_done": true, "quick.load_failed": true,
+	"quick.load_fallback": true, "save.recovery": true, "save.other.title": true, "save.other.line": true,
 	"picker.title": true, "picker.help": true, "picker.none": true, "picker.extent": true, "picker.refuse.loader": true,
 	"chargen.refuse.hero": true, "chargen.refuse.spread": true, "chargen.refuse.begin": true, "chargen.refuse.name": true,
 	"chargen.refuse.reserved": true, "chargen.refuse.row": true, "load.failure.damaged": true, "load.failure.other_game": true, "load.failure.newer": true, "load.failure.refused": true, "load.failure.gone": true,

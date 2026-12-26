@@ -321,12 +321,25 @@ func TestRuntimeProfileKeepsTheFolderWithTheNewestSaves(t *testing.T) {
 	}
 	put("another install", 10, away, "game0009.sav")
 	bring(resolve(install), install, 0)
+	where, names, seen := resolve(install).UnmarkedSaves(install)
+	if where != away || !reflect.DeepEqual(names, []string{"game0009.sav"}) || seen == nil {
+		t.Fatalf("unreported saves in %q: %v", where, names)
+	}
+	if err := seen(); err != nil {
+		t.Fatal(err)
+	}
+	if _, names, _ := resolve(install).UnmarkedSaves(install); len(names) != 0 {
+		t.Fatalf("reported twice: %v", names)
+	}
 	if _, ok := saves(back)["another install"]; ok {
 		t.Fatal("a later start took the save of another install")
 	}
 	// An install that never left its folder takes nothing from the shared one.
 	other := profileInstall(t)
 	bring(resolve(other), other, 0)
+	if where, names, _ := resolve(other).UnmarkedSaves(other); where != away || len(names) == 0 {
+		t.Fatalf("the other install missed the shared folder: %q %v", where, names)
+	}
 }
 
 func TestRuntimeProfileExplicitInstallTargetsKeepAllWriteFences(t *testing.T) {

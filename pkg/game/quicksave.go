@@ -20,7 +20,9 @@ func newestQuickSave(slots [3]ownedSlot) (raw []byte, slot int, err error) {
 }
 
 func (f *FrontEnd) configureQuickSave(app *ui.App, current *SaveStore, fences []string, queue *autosaveQueue, observers ...func(string, Snapshot)) {
+	var fallback string
 	app.SetQuickSaveControls(ui.QuickSaveControls{
+		Fallback: func() string { return fallback },
 		Save: func(onMap bool) error {
 			queue.wait()
 			if current.Dir == "" {
@@ -40,11 +42,20 @@ func (f *FrontEnd) configureQuickSave(app *ui.App, current *SaveStore, fences []
 		Load: func() (ui.MapOpener, bool, error) {
 			queue.wait()
 			kind := quickSlots.forGame(f.savedGame())
-			raw, slot, err := newestQuickSave(kind.scan(current.Dir))
+			fallback = ""
+			slots := kind.scan(current.Dir)
+			raw, slot, err := newestQuickSave(slots)
 			if err != nil {
 				return nil, false, err
 			}
-			return f.loadSaveFile(string(kind.slotBase(slot))+savename.Original, func(string) ([]byte, error) { return raw, nil })
+			name := string(kind.slotBase(slot)) + savename.Original
+			for _, other := range slots {
+				if other.left {
+					fallback = name
+					break
+				}
+			}
+			return f.loadSaveFile(name, func(string) ([]byte, error) { return raw, nil })
 		},
 	})
 }

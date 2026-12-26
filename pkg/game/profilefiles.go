@@ -16,7 +16,8 @@ type profileListing[T any] struct {
 	// dir is the folder; empty lists nothing.
 	dir string
 	// exts are the extensions listed, in any letter case.
-	exts []string
+	exts  []string
+	extra func(string) bool
 	// regular lists ordinary files only (hostfile.IsFile); otherwise every non-directory.
 	regular bool
 	// read answers a file's row. False with no error passes over a file the
@@ -30,7 +31,8 @@ type profileListing[T any] struct {
 // matches reports whether name has one of the listing's extensions.
 func (l profileListing[T]) matches(name string) bool {
 	ext := filepath.Ext(name)
-	return slices.ContainsFunc(l.exts, func(e string) bool { return namefold.HostEqual(ext, e) })
+	return slices.ContainsFunc(l.exts, func(e string) bool { return namefold.HostEqual(ext, e) }) ||
+		l.extra != nil && l.extra(name)
 }
 
 // listProfileFiles is the one lister of a folder of profile or install

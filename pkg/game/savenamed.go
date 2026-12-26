@@ -259,6 +259,11 @@ func checkNamedSaveTarget(target namedSaveTarget) error {
 // backups.
 const namedSaveStage = ".save-dialog-*"
 
+func namedSaveStageFile(name string) bool {
+	suffix, ok := strings.CutPrefix(name, strings.TrimSuffix(namedSaveStage, "*"))
+	return ok && suffix != "" && strings.Trim(suffix, "0123456789") == ""
+}
+
 // commitNamedSaveSet publishes targets as one host-file set. Both payloads
 // and replacement backups are durable before either final path changes. A
 // publication error restores every changed path before returning.

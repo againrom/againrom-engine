@@ -21,7 +21,8 @@ type RuntimeProfile struct {
 	// other is the profile folder whose newer files BringPlayerFiles takes:
 	// the private one this one serves in place of, or the one that served in
 	// place of this one. Empty when there is none.
-	other string
+	other         string
+	unmarkedSaves string
 }
 
 func (p RuntimeProfile) PrepareDirectory(originalDir string) (string, error) {
@@ -71,8 +72,12 @@ func ResolveRuntimeProfile(saveOverride, executable, userConfigDir, originalDir 
 	}
 	if privateErr == nil {
 		profile := runtimeProfileStores(access.directory.path, originalDir, access)
-		if fallback != "" && servedInPlaceOf(fallback, access.root.path) {
-			profile.other = fallback
+		if fallback != "" && !sameSaveName(fallback, access.root.path) {
+			if servedInPlaceOf(fallback, access.root.path) {
+				profile.other = fallback
+			} else {
+				profile.unmarkedSaves = filepath.Join(fallback, launch.SavesFolder)
+			}
 		}
 		return profile, nil
 	}

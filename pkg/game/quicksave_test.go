@@ -249,6 +249,73 @@ func TestQuickSavePublicationDeleteAndCapturedBytes(t *testing.T) {
 	}
 }
 
+func TestInterruptedQuickSaveNamesTheLoadedFileAndKeepsTheBackup(t *testing.T) {
+	f := currentPoolFixtureFront(t, 91, 92)
+	store := SaveStore{Dir: t.TempDir()}
+	app := f.App("quick recovery")
+	f.ConfigureSaveSeams(app, store, OriginalStore{}, nil)
+	if err := app.OpenMission(f.MissionOpener(10)); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"0", "f2", "f2"} {
+		if err := app.HeadlessKey(key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const backup = ".save-dialog-12345"
+	second := string(quickSaveBase(1)) + ".sav"
+	old, err := store.Read(second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string][]byte{
+		backup: old, second: withSlotLabel(t, old, "new state"),
+		".save-dialog-12346": []byte("owner"), ".save-dialog-other": old,
+	} {
+		if err := os.WriteFile(filepath.Join(store.Dir, name), data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	live := f.live
+	if err := app.HeadlessKey("f3"); err != nil || f.live == live {
+		t.Fatalf("F3 did not load the intact pair: %v", err)
+	}
+	var messages string
+	for _, line := range f.live.view.MessageLines() {
+		messages += line.Text
+	}
+	if !strings.Contains(messages, "rom1-quick-save-1.sav") {
+		t.Fatalf("F3 did not name the loaded file in %q", messages)
+	}
+	_, list, load := f.SaveSeams(store, OriginalStore{}, nil)
+	token := localOriginalSaveToken(backup)
+	var found int
+	for _, row := range list() {
+		if strings.Contains(row.Name, ".save-dialog-") {
+			found++
+			if row.Name != token || !strings.Contains(row.Label, "[Recovery]") {
+				t.Fatalf("unexpected recovery row %+v", row)
+			}
+		}
+	}
+	if found != 1 {
+		t.Fatalf("found %d recovery rows", found)
+	}
+	if _, err := prepareLoadDelete(store.Dir, token, nil); err == nil {
+		t.Fatal("the recovery file can be deleted")
+	}
+	open, town, err := load(token)
+	if err != nil || town || open == nil {
+		t.Fatalf("recovery file did not open: town=%v err=%v", town, err)
+	}
+	if err := app.OpenMission(open); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := store.Read(backup); err != nil || !bytes.Equal(got, old) {
+		t.Fatal("the recovery file changed", err)
+	}
+}
+
 func TestQuickLoadFailurePreservesDueDeadlineAndSession(t *testing.T) {
 	f := currentPoolFixtureFront(t, 91, 92)
 	store := SaveStore{Dir: t.TempDir()}

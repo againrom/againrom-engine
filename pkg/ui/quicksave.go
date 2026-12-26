@@ -7,8 +7,9 @@ import (
 )
 
 type QuickSaveControls struct {
-	Save func(onMap bool) error
-	Load func() (MapOpener, bool, error)
+	Save     func(onMap bool) error
+	Load     func() (MapOpener, bool, error)
+	Fallback func() string
 }
 
 func (a *App) SetQuickSaveControls(c QuickSaveControls) { a.flow.loadUI.quick = c }
@@ -49,7 +50,7 @@ func (a *App) stepQuickSave(save bool) {
 	if load == nil {
 		load = func() (MapOpener, bool, error) { return nil, false, words.Refuse("quick.load_unavailable") }
 	}
-	f.requestLoad(loadRow{say: func(f *flow, engine string) { f.postLine(f.menuText(engine)) },
+	f.requestLoad(loadRow{say: func(f *flow, engine string) { f.postLine(f.menuText(engine)) }, fallback: f.loadUI.quick.Fallback,
 		lead: f.word("quick.load_failed"), done: f.word("quick.load_done"), modded: f.word("load.mods.quick_done") + ": "}, load)
 	a.syncViewerLayout()
 }

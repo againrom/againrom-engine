@@ -74,7 +74,7 @@ func restartSlotName(dir, slot string, g base.Game, mods mod.Set, label []byte) 
 	}
 	free := ""
 	for name := range (namefold.Suffix{Join: "-", First: 2, Last: restartSpares}).Names(own) {
-		there, ours := restartSaveAt(dir, name, g, ids, func(saved []byte) bool { return sameRestartLabel(saved, label) })
+		there, ours := restartSaveAt(dir, name, g, ids, label)
 		if ours {
 			return validatedSaveName(name)
 		}
@@ -82,7 +82,7 @@ func restartSlotName(dir, slot string, g base.Game, mods mod.Set, label []byte) 
 			free = name
 		}
 	}
-	if there, ours := restartSaveAt(dir, slot, g, ids, func([]byte) bool { return true }); there && !ours {
+	if there, ours := restartSaveAt(dir, slot, g, ids, label); there && !ours {
 		return validatedSaveName(free)
 	}
 	return validatedSaveName(slot)
@@ -91,7 +91,7 @@ func restartSlotName(dir, slot string, g base.Game, mods mod.Set, label []byte) 
 // restartSaveAt reports whether dir holds a save named name, and whether each
 // file of that name is a restart save the next one replaces, one whose label
 // marks it as such.
-func restartSaveAt(dir, name string, g base.Game, ids []string, marks func(label []byte) bool) (there, ours bool) {
+func restartSaveAt(dir, name string, g base.Game, ids []string, label []byte) (there, ours bool) {
 	ours = true
 	for _, ext := range savename.Extensions() {
 		if !saveFileAt(dir, name, ext) {
@@ -99,7 +99,7 @@ func restartSaveAt(dir, name string, g base.Game, ids []string, marks func(label
 		}
 		there = true
 		raw, err := ReadSaveFile(filepath.Join(dir, name+ext))
-		ours = ours && err == nil && marks(sav.LabelAt(raw)) && restorePointOf(raw, name, g, ids) == nil
+		ours = ours && err == nil && sameRestartLabel(sav.LabelAt(raw), label) && restorePointOf(raw, name, g, ids) == nil
 	}
 	return there, there && ours
 }
@@ -107,8 +107,12 @@ func restartSaveAt(dir, name string, g base.Game, ids []string, marks func(label
 // sameRestartLabel reports two labels of one kind of restart save, which may
 // differ in the number of the mission at their end.
 func sameRestartLabel(a, b []byte) bool {
+	if bytes.Equal(a, b) {
+		return true
+	}
 	const digits = "0123456789"
-	return bytes.Equal(bytes.TrimRight(a, digits), bytes.TrimRight(b, digits))
+	stem := bytes.TrimRight(b, digits)
+	return len(stem) > 0 && len(stem) < len(b) && len(stem) < len(a) && bytes.Equal(bytes.TrimRight(a, digits), stem)
 }
 
 // errOtherMods is the refusal of a restore point other mods made, and

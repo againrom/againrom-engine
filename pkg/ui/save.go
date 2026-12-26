@@ -731,6 +731,7 @@ func (f *flow) loadChosen() {
 type loadRow struct {
 	say                      func(f *flow, engine string)
 	lead, name, done, modded string
+	fallback                 func() string
 }
 
 // refused writes err to the log and returns the name the failure line opens
@@ -757,7 +758,15 @@ func (f *flow) requestLoad(row loadRow, load func() (MapOpener, bool, error)) {
 	f.loadUI.refusal = ""
 	open, town, err := load()
 	notice, err := loadNoticeOf(err)
-	if err == nil && f.openLoadNotice(notice, open, town) {
+	var fallback string
+	if err == nil && row.fallback != nil {
+		if name := row.fallback(); name != "" {
+			fallback = fmt.Sprintf(f.word("quick.load_fallback"), name)
+			row.done = fallback
+			row.modded = fallback + ". " + row.modded
+		}
+	}
+	if err == nil && f.openLoadNotice(notice, open, town, fallback) {
 		return
 	}
 	if err == nil {
@@ -856,7 +865,7 @@ func (f *flow) postLine(message string) {
 // over a completed load that has something to tell; the town or the map opens
 // when it closes. False leaves the load to its caller: no notice, or no
 // installed font.
-func (f *flow) openLoadNotice(notice *ModMismatch, open MapOpener, town bool) bool {
+func (f *flow) openLoadNotice(notice *ModMismatch, open MapOpener, town bool, fallback string) bool {
 	if notice == nil || f.menuFont == nil {
 		return false
 	}
@@ -865,6 +874,8 @@ func (f *flow) openLoadNotice(notice *ModMismatch, open MapOpener, town bool) bo
 	f.loadUI.mismatch, f.loadUI.closed = f.modMismatchWindow(*notice), func() {
 		if err := f.loadPrepared(open, town); err != nil {
 			f.sayEngine(err.Error())
+		} else if fallback != "" {
+			f.postLine(f.menuText(fallback))
 		}
 	}
 	return true

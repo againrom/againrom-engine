@@ -1115,7 +1115,13 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 	}
 	if brought > 0 {
 		fmt.Fprintf(stderr, "againrom: %d saves and characters brought into %s\n", brought, profile.Directory)
-		app.SetSavesNotice(profile.Saves.Dir)
+		app.SetSavesNotice(profile.Saves.Dir, nil, nil)
+	} else if dir, names, seen := profile.UnmarkedSaves(root); len(names) != 0 {
+		app.SetSavesNotice(dir, names, func() {
+			if err := seen(); err != nil {
+				fmt.Fprintln(stderr, "againrom: cannot record saves notice:", err)
+			}
+		})
 	}
 	gameWindowIcon()
 	if err := desktop.run(app); err != nil {

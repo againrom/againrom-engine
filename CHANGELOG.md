@@ -22,6 +22,10 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [BASE] A save renamed to game9999 or game9998 is safe from autosaves when it has a different label.
+- [BASE] If a quicksave is incomplete, F3 tells you which quicksave it loaded.
+- [BASE] When saves remain in the user profile, the game lists their names and folder once without copying them.
+- [BASE] Load shows readable copies left by an interrupted save as read-only recovery entries.
 - [ROM2] The pointer stays ordinary over the open pack and spell book, even when the map scrolls at the edge. A held item still shows its picture.
 - [ROM2] Invisible units seen through shared sight now have the same soft edges as visible units.
 - [ROM1] In town shops, dropping an item from your pack or equipment onto gold, an empty cell or the space beside the cells joins a matching stack or puts the item at the end of the pack.

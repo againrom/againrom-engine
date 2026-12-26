@@ -123,12 +123,13 @@ func originalSaveLabelOf(raw []byte, selector int) string {
 // First stops at the first save that passes. A file whose envelope names a
 // game other than Game, the zero Game being the first game's, never passes.
 type saveScan struct {
-	Dir     string
-	Bounded bool
-	Regular bool
-	OfGame  bool
-	Game    base.Game
-	First   bool
+	Dir      string
+	Bounded  bool
+	Regular  bool
+	OfGame   bool
+	Game     base.Game
+	First    bool
+	Recovery bool
 }
 
 // ownsEnvelope reports that f's envelope names no game or Game.
@@ -157,14 +158,24 @@ func (s scannedSave) rowLabel(selector int) string {
 // descending. A missing or unreadable directory yields nothing; a file that
 // will not read or open is skipped.
 func scanSaves(s saveScan) []scannedSave {
-	out, _, _ := listProfileFiles(profileListing[scannedSave]{dir: s.Dir, exts: savename.Extensions(), regular: s.Regular,
-		first: s.First, read: s.read, order: newestSaveFirst})
+	listing := profileListing[scannedSave]{dir: s.Dir, exts: savename.Extensions(), regular: s.Regular,
+		first: s.First, read: s.read, order: newestSaveFirst}
+	if s.Recovery {
+		listing.extra = namedSaveStageFile
+	}
+	out, _, _ := listProfileFiles(listing)
 	return out
 }
 
 // newestSaveFirst orders saves by modification time, newest first, then by
 // file name descending.
 func newestSaveFirst(a, b scannedSave) int {
+	if left, right := namedSaveStageFile(a.Name), namedSaveStageFile(b.Name); left != right {
+		if left {
+			return 1
+		}
+		return -1
+	}
 	if c := b.Mod.Compare(a.Mod); c != 0 {
 		return c
 	}
@@ -196,7 +207,7 @@ func (s saveScan) read(dir string, e os.DirEntry) (scannedSave, bool, error) {
 		return scannedSave{}, false, errSaveTooLarge
 	}
 	f, ok := readSaveFacts(dir, e.Name(), fi, s.Bounded, s.Game, s.OfGame)
-	if !ok || !f.opens && !f.ofGame {
+	if !ok || !f.opens && (!f.ofGame || namedSaveStageFile(e.Name())) {
 		return scannedSave{}, false, errSaveWillNotOpen
 	}
 	if (s.OfGame && !f.ofGame) || !s.ownsEnvelope(&f) {

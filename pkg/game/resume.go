@@ -465,7 +465,15 @@ func (f *FrontEnd) SaveSeams(store SaveStore, orig OriginalStore, now func() tim
 // labels plain ASCII where the row has no hint.
 func (f *FrontEnd) saveRows(store SaveStore, orig OriginalStore, drawable bool) []ui.SaveEntry {
 	g := f.savedGame()
-	out := ownSaveRows(g, ownGameSaves(store.Dir, store.Selector, g), localOriginalSaveToken)
+	own := gameScan(store.Dir, g, true)
+	own.Recovery = true
+	saves := gameSaves(own, store.Selector)
+	for i, save := range saves {
+		if namedSaveStageFile(save.Name) {
+			saves[i].Label = f.Words.Engine.Text("save.recovery") + " " + save.Label
+		}
+	}
+	out := ownSaveRows(g, saves, localOriginalSaveToken)
 	for i := range out {
 		if drawable && out[i].Detail == "" {
 			out[i].Label = drawableLabel(out[i].Label)
@@ -485,6 +493,7 @@ func (f *FrontEnd) saveRows(store SaveStore, orig OriginalStore, drawable bool) 
 func (f *FrontEnd) anyLoadableSaveRow(store SaveStore, orig OriginalStore) bool {
 	g := f.savedGame()
 	own, installed := gameScan(store.Dir, g, true), gameScan(orig.Dir, g, false)
+	own.Recovery = true
 	own.First, installed.First = true, true
 	return len(scanSaves(own)) != 0 || len(scanSaves(installed)) != 0
 }
@@ -502,7 +511,7 @@ func localOriginalSaveName(token string) (string, bool) {
 		return "", false
 	}
 	name := strings.TrimPrefix(token, localOriginalSavePrefix)
-	return name, name != "" && name != "." && name != ".." && IsOriginal(name) && name == filepath.Base(name)
+	return name, name != "" && name != "." && name != ".." && (IsOriginal(name) || namedSaveStageFile(name)) && name == filepath.Base(name)
 }
 
 // drawableLabel substitutes for the runes the load window's font cannot draw.

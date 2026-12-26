@@ -54,6 +54,31 @@ func servedInPlaceOf(root, private string) bool {
 	return slices.Contains(readBrought(root), broughtFolder(private))
 }
 
+// UnmarkedSaves names the saves in a profile folder this install has no mark
+// for. The answered function records the folder, which is then named no more.
+func (p RuntimeProfile) UnmarkedSaves(originalDir string) (string, []string, func() error) {
+	known, mark := readBrought(p.Directory), "noticed\t"+broughtFolder(p.unmarkedSaves)
+	if p.unmarkedSaves == "" || slices.Contains(known, mark) {
+		return "", nil, nil
+	}
+	names, _, _ := listProfileFiles(profileListing[string]{
+		dir: p.unmarkedSaves, regular: true, exts: savename.Extensions(), order: strings.Compare,
+		read: func(dir string, e os.DirEntry) (string, bool, error) {
+			info, err := e.Info()
+			if err != nil {
+				return "", false, err
+			}
+			return e.Name(), !slices.Contains(known, broughtLine(info, filepath.Join(dir, e.Name()))), nil
+		},
+	})
+	if len(names) == 0 {
+		return "", nil, nil
+	}
+	return p.unmarkedSaves, names, func() error {
+		return p.listBrought(originalDir, append(readBrought(p.Directory), mark))
+	}
+}
+
 // profilePart is one folder of player files in a profile. listed files have
 // a list the player chooses from, so both of two different files stay.
 type profilePart struct {
