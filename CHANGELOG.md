@@ -431,6 +431,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] Inn speakers use the current campaign stage when a matching character is available. The speaker number still works as a fallback.
 - [ROM2] When several creatures share a server ID, maps and saved kill counts use the last named row in the Units table.
 - [ROM2] A road sign placed with zero health now shows 0/1000 on its card and still works.
+- [BASE] The starter is version 1.0. It opens on a page like the main menu of the first game, in its gold frame. Click the logo of a game to play it; the pictures come from your own game files.
+- [BASE] The map editor asks which game to open when the starter knows both. Before, it took the game selected in the list.
+- [BASE] The starter speaks Russian or English as you choose: press RU or EN in the corner, or use the settings. The games keep their own language.
+- [BASE] A first start asks where the game is, in the language of your computer, and offers a game it finds beside itself.
 
 ## 0.180.0
 

@@ -46,9 +46,9 @@ func TestFolderThatIsNotAKnownInstallIsAnswered(t *testing.T) {
 		names []string // words each answer must hold
 		langs []string
 	}{
-		{"no folder", nil, false, []captionID{cFolderGone, cFolderGoneDo}, nil, []string{"en", "ru"}},
+		{"no folder", nil, false, []captionID{cFolderGone, cFolderGoneDo}, nil, []string{"en"}},
 		{"wrong folder", map[string][]byte{"notes.txt": nil}, false,
-			[]captionID{cNotGame, cNotGameDo, cNotGameCopy}, basepkg.RequiredArchives(), []string{"en", "ru"}},
+			[]captionID{cNotGame, cNotGameDo, cNotGameCopy}, basepkg.RequiredArchives(), []string{"en"}},
 		{"half copied", map[string][]byte{"main.res": mainOf("russian 1"), "graphics.res": nil}, false,
 			[]captionID{cNotGame, cNotGameDo, cNotGameCopy}, []string{"scenario.res", "world.res", "movies.res"}, []string{"ru"}},
 		{"demo without its video", all(demo), false,

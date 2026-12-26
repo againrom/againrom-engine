@@ -15,7 +15,8 @@ import (
 // sameInBothLanguages are the rows whose Russian text is the English text: a
 // bare format verb, a file name, a product mark.
 var sameInBothLanguages = map[captionID]bool{
-	cText: true, cModState: true, cSettingsToml: true, cBaseOK: true,
+	cLangMark: true,
+	cText:     true, cModState: true, cSettingsToml: true, cBaseOK: true,
 	cMissionsToml: true,
 }
 
@@ -127,7 +128,7 @@ func rigWithLanguage(t *testing.T, language string) *rig {
 var windowCaptions = []captionID{
 	cHeadBase, cHeadMods, cHeadModSettings,
 	cAddPath, cAdd, cBrowse, cRemove, cFolder, cRescan, cTickHint, cSelectMod,
-	cPlay, cCheck, cSaveSettings, cMapEditor, cSettings, cAbout,
+	cPlay, cCheck, cSaveSettings, cMapEditor, cSettings, cAbout, cFrontPage,
 }
 
 // settingsCaptions are the captions the settings view shows.
@@ -135,7 +136,7 @@ var settingsCaptions = []captionID{
 	cHeadParams, cHeadAdvanced, cHeadStarter, cSound, cVolume, cMovies,
 	cCursorInWindow,
 	cMissionMovies, cMarkers, cSavesFolder, cMissionNumber, cMapPicker, cChicken, cSmoothRegen, cSkill,
-	cExtraArgs, cCloseAfterPlay, cGameProgram, cLoadUnmarked,
+	cExtraArgs, cCloseAfterPlay, cGameProgram, cLoadUnmarked, cStarterLang, cGameFolders,
 	cPlay, cCheck, cSaveSettings, cMapEditor, cClose, cAbout,
 }
 

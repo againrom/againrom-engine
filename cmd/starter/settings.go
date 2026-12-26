@@ -10,6 +10,7 @@ import (
 
 	"againrom/pkg/ini"
 	"againrom/pkg/launch"
+	"againrom/pkg/locale"
 	"againrom/pkg/namefold"
 )
 
@@ -25,6 +26,12 @@ const (
 	secModPrefix = "mod."
 )
 
+// languageKey names the language of the starter's own words.
+const languageKey = "language"
+
+// lastOfKeys name each game's base used last in the starter's section.
+var lastOfKeys = [frontGameCount]string{"last-rom1", "last-rom2"}
+
 // modSetting is the text of one mod setting as the starter keeps it: the value
 // the player typed or chose, which the game checks against the mod's declaration.
 type modSetting struct {
@@ -38,7 +45,9 @@ type base = launch.NamedBase
 type settings struct {
 	Againrom       string // path of the game executable; empty means beside this program
 	CloseOnPlay    bool
-	LastBase       string // key of the selected base
+	Language       string                 // locale code of the starter's own words, empty for the base's
+	LastBase       string                 // key of the selected base
+	LastOf         [frontGameCount]string // key of each game's base used last, by frontGames
 	Bases          []base
 	ModsDir        string   // empty means the profile default
 	Enabled        []string // the set of enabled mod ids; mod.Order decides their load order
@@ -82,6 +91,14 @@ func loadSettings(f *ini.File) settings {
 	s.Againrom = get(secStarter, "againrom")
 	s.CloseOnPlay = launch.ParseBool(get(secStarter, "close-on-play"), false)
 	s.Bases, s.LastBase = launch.ReadBases(f)
+	for i, key := range lastOfKeys {
+		s.LastOf[i] = get(secStarter, key)
+	}
+	for _, l := range locale.All() {
+		if get(secStarter, languageKey) == l.Code {
+			s.Language = l.Code
+		}
+	}
 	s.ModsDir = get(secMods, launch.ModsDirKey)
 	s.Enabled = launch.EnabledMods(f)
 	s.AcceptUnmarked = launch.ParseBool(get(secMods, "accept-unmarked"), false)
@@ -107,6 +124,14 @@ func (s settings) store(f *ini.File) {
 	f.Set(secStarter, "againrom", s.Againrom)
 	f.Set(secStarter, "close-on-play", launch.FormatBool(s.CloseOnPlay))
 	f.Set(secStarter, launch.LastBaseKey, s.LastBase)
+	for i, key := range lastOfKeys {
+		if s.LastOf[i] != "" {
+			f.Set(secStarter, key, s.LastOf[i])
+		}
+	}
+	if s.Language != "" {
+		f.Set(secStarter, languageKey, s.Language)
+	}
 	keep := map[string]bool{}
 	for _, b := range s.Bases {
 		keep[strings.ToLower(b.Key)] = true

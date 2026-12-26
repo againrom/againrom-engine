@@ -6,6 +6,7 @@ import "againrom/pkg/pathdialog"
 // it fills, the window's title and start, the failure line and the answer.
 type folderChoice struct {
 	field         fieldID
+	game          captionID // the game the title names, if any
 	title, failed captionID
 	start         func(a *app) string
 	chosen        func(a *app, path string)
@@ -48,7 +49,11 @@ func (a *app) chooseBase() { a.chooseFolder(baseFolderChoice) }
 
 // folderQuestion is the folder window c asks, titled in the current language.
 func (a *app) folderQuestion(c folderChoice) pathdialog.Question {
-	return pathdialog.Question{Kind: pathdialog.ChooseFolder, Title: a.t(c.title)}
+	title := a.t(c.title)
+	if c.game != "" {
+		title = a.t(cNameTheFolder, captionErr(c.game))
+	}
+	return pathdialog.Question{Kind: pathdialog.ChooseFolder, Title: title}
 }
 
 func (a *app) chooseFolder(c folderChoice) {
@@ -89,6 +94,9 @@ func (a *app) pollFolderDialog() bool {
 }
 
 func (a *app) folderDialogFailed(c folderChoice, err error) {
+	if a.view != viewMain {
+		a.setView(viewMain) // the field to type the folder in stands there
+	}
 	a.focus = c.field
 	a.fail(c.failed, err)
 }

@@ -81,6 +81,23 @@ func ProgramModsFolder(flag, programDir string) string {
 	return ModsFolder(flag, programDir)
 }
 
+// ProcessDirs are the folders a program looks for an install in when none is
+// named: the working directory, then the folder of the program itself. The game
+// and the starter's first page share it.
+func ProcessDirs(program string) []string {
+	dirs := make([]string, 0, 2)
+	if wd, err := os.Getwd(); err == nil {
+		dirs = append(dirs, wd)
+	}
+	if program != "" {
+		dirs = append(dirs, filepath.Dir(program))
+	}
+	return dirs
+}
+
+// AssetsEnv names an install for every program.
+const AssetsEnv = "AGAINROM_ASSETS"
+
 // ProfileEnv names a player profile folder; PrivateProfile is the profile
 // folder of a program that stands inside a game install.
 const (

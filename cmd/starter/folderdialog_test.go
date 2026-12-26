@@ -19,6 +19,7 @@ func folderAppState(a *app) string {
 	state.file = nil
 	state.results = nil
 	state.folderDialogResults = nil
+	state.outputWords, state.said = nil, captionError{} // the lines they word are compared
 	return fmt.Sprintf("%#v\n%s", state, a.file.Bytes())
 }
 

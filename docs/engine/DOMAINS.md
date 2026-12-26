@@ -142,7 +142,7 @@ Paths are relative to the repository root. A `*` stands for the rest of a file n
 | Map editor model | `pkg/mapedit` |
 | Map editor window | `pkg/ui/mapeditor*.go`, `pkg/ui/editor*.go`, `pkg/game/mapinspection*.go`, `pkg/game/mapeditor*.go`, `pkg/editorapp` |
 | Map editor over MCP | `pkg/editormcp`, `pkg/ui/mapeditormcp.go` |
-| Launcher | `cmd/starter`, `pkg/launch`, `pkg/ini`, `pkg/pathdialog` |
+| Launcher | `cmd/starter`, `pkg/starterart`, `pkg/systemlang`, `pkg/launch`, `pkg/ini`, `pkg/pathdialog` |
 | Game executable | `cmd/againrom` |
 | Headless runner and scenarios | `pkg/game/headless*.go`, `pkg/game/scenario.go`, `pkg/ui/headless*.go`, `scenarios/`, `cmd/missionrun` |
 | Inspection tools | the other programs under `cmd/` |

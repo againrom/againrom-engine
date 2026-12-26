@@ -1,0 +1,629 @@
+package main
+
+import (
+	"image"
+	"os"
+	"slices"
+	"strings"
+
+	basepkg "againrom/pkg/base"
+	"againrom/pkg/installinfo"
+	"againrom/pkg/launch"
+	"againrom/pkg/locale"
+	"againrom/pkg/starterart"
+	"againrom/pkg/ui/widgetkit"
+)
+
+// The front page is laid out for a page of the size of the game's menu and
+// drawn at the pixels of the window.
+const (
+	frontW = starterart.PageW
+	frontH = starterart.PageH
+)
+
+// frontGameCount is how many games the front page has a logo for.
+const frontGameCount = 2
+
+// frontGames are the games of the front page from the top down, in the order of
+// base.Games. Each has a place its logo fills as far as its shape allows; a
+// name in letters stands around middle, in colours of its own.
+var frontGames = [frontGameCount]struct {
+	name   captionID
+	place  image.Rectangle
+	middle int
+	look   look
+	glow   starterart.Glow
+}{
+	{cNameFirst, image.Rect(175, 69, 465, 202), 128, lookGold, starterart.Violet},
+	{cNameSecond, image.Rect(168, 198, 472, 296), 242, lookTeal, starterart.Turquoise},
+}
+
+// frontWord is a line of the front page: the middle of its baseline, its size
+// in pixels of the page to one of the letters' grid, the width of its strokes
+// and its colours.
+type frontWord struct {
+	x, y      int
+	size, pen float64
+	look      look
+}
+
+// frontLine is a choice under the logos.
+type frontLine struct {
+	id    captionID
+	act   actionKind
+	x, y  int
+	games bool // it needs the folder of a game
+}
+
+// frontRows are the choices under the logos, each at a place of its own that no
+// state of the page moves. The ones a game must be named for are grey before.
+var frontRows = []frontLine{
+	{cFrontMods, aFrontMods, 320, 314, true},
+	{cHeadMissions, aFrontMissions, 178, 342, true},
+	{cFrontEditor, aFrontEditor, 312, 342, true},
+	{cSettings, aFrontSettings, 458, 342, false},
+	{cFrontExit, aExit, 320, 370, false},
+}
+
+// The size and the pen of the letters of the front page.
+var (
+	nameWord    = frontWord{size: 2.35, pen: 2.8}
+	subWord     = frontWord{size: 1.2, pen: 2.6}
+	choiceWord  = frontWord{size: 1.12, pen: 2.7}
+	noteWord    = frontWord{size: 0.78, pen: 2, look: lookPale}
+	hintWord    = frontWord{size: 0.66, pen: 2, look: lookPale}
+	underWord   = frontWord{size: 0.62, pen: 2, look: lookPale}
+	langWord    = frontWord{size: 0.8, pen: 2.2}
+	versionWord = frontWord{size: 0.55, pen: 1.9, look: lookGrey}
+)
+
+// leastSize is how small a line may become to fit its place.
+const leastSize = 0.5
+
+// at is the word at the middle x of the baseline y.
+func (w frontWord) at(x, y int) frontWord {
+	w.x, w.y = x, y
+	return w
+}
+
+// letters is s as the word, in its colours at rest or under the pointer.
+func (w frontWord) letters(s string, hot bool) starterart.Word {
+	colors := lookColors[w.look][0]
+	if hot {
+		colors = lookColors[w.look][1]
+	}
+	return starterart.Word{Text: s, Scale: w.size, Pen: w.pen, Colors: colors}
+}
+
+// Where the front page's own small lines stand: what a choice does, or the last
+// word of the starter, the languages and the version.
+const (
+	hintLine    = 392
+	hintWide    = 400
+	cornerLine  = 462
+	langLeft    = 566
+	langStep    = 34
+	versionLeft = 20
+)
+
+// The message covers the logos, and the lines too when it is long.
+var (
+	plateArea  = image.Rect(110, 84, 530, 290)
+	plateWhole = image.Rect(110, 84, 530, 400)
+)
+
+// frontState is what the front page keeps.
+type frontState struct {
+	back  viewKind // the page a settings or About page goes back to
+	asked bool     // the logos choose the game the editor opens
+	noted bool     // the player has put the last message away
+	// hot is the choice under the pointer, last at the point at, or reached
+	// with Tab.
+	hot action
+	at  image.Point
+	// found is an install of each game at a place the programs look in, once
+	// looked for. want is the game whose folder was asked for, from 1.
+	found  [frontGameCount]string
+	looked bool
+	want   int
+	pics   [frontGameCount]gameArt
+	// reading counts the folders whose pictures are being read.
+	reading int
+	face    frontFace
+}
+
+// gameBase is the folder the game i of frontGames starts from: the selected
+// one, else the one used last, else the first that is an install of it. A
+// folder that is no install now counts as the game's it was last used for.
+func (a *app) gameBase(i int) (base, bool) {
+	of := func(b base) bool {
+		info := a.infos[b.Path]
+		if !info.Valid() {
+			return b.Key != "" && strings.EqualFold(b.Key, a.s.LastOf[i])
+		}
+		return gameOf(info) == i
+	}
+	for _, key := range []string{a.s.LastBase, a.s.LastOf[i], ""} {
+		for _, b := range a.s.Bases {
+			if (key == "" || strings.EqualFold(b.Key, key)) && of(b) {
+				return b, true
+			}
+		}
+	}
+	return base{}, false
+}
+
+// games counts the games that have a folder.
+func (a *app) games() int {
+	n := 0
+	for i := range frontGames {
+		if _, ok := a.gameBase(i); ok {
+			n++
+		}
+	}
+	return n
+}
+
+// selectBase selects the base key and keeps it as the last of its game.
+func (a *app) selectBase(key string) {
+	a.s.LastBase = key
+	for i := range frontGames {
+		if b, ok := a.gameBase(i); ok && strings.EqualFold(b.Key, key) {
+			a.s.LastOf[i] = b.Key
+		}
+	}
+}
+
+// foundInstall is the first folder that holds the game i among those every
+// program looks in: the one the environment names, the working directory and
+// the starter's own folder.
+func (a *app) foundInstall(i int) string {
+	if !a.front.looked && a.deps.inspect != nil {
+		a.front.looked = true
+		for _, dir := range append([]string{strings.TrimSpace(os.Getenv(launch.AssetsEnv))}, launch.ProcessDirs(a.selfPath)...) {
+			if dir == "" {
+				continue
+			}
+			if n := gameOf(a.deps.inspect(dir)); n >= 0 && a.front.found[n] == "" {
+				a.front.found[n] = dir
+			}
+		}
+	}
+	return a.front.found[i]
+}
+
+// gameOf is the place in frontGames of the game an install holds, -1 for a
+// folder that is no install.
+func gameOf(info installinfo.Info) int {
+	if !info.Valid() {
+		return -1
+	}
+	return slices.Index(basepkg.Games(), info.Base.Profile.GameOf())
+}
+
+// message is what the front page tells in full: a refusal, a failed program or
+// a selected folder that is no install, with the lines that go with it.
+func (a *app) message() []string {
+	root, ok := a.selectedRoot()
+	lost := ok && !a.infos[root].Valid() && len(a.output) > 0
+	if a.front.noted || !a.statusBad && a.report == "" && !lost {
+		return nil
+	}
+	var out []string
+	if a.status != "" {
+		out = append(out, a.status)
+	}
+	return append(out, a.output...)
+}
+
+// frontLayout is the front page. It is one page in every state: what a state
+// has not is grey or drawn by the starter, in the same place.
+func (a *app) frontLayout() []item {
+	var it []item
+	add := func(i item) { it = append(it, i) }
+	// put is the line s in at most wide pixels. It fills its rectangle, or what
+	// it is given for a choice.
+	put := func(w frontWord, s string, wide int, act action, zone image.Rectangle) {
+		fit := w.letters(s, false).Fit(float64(wide), min(leastSize, w.size))
+		w.size = fit.Scale
+		if half := int(fit.Width()/2 + 1); zone.Empty() {
+			zone = image.Rect(w.x-half, w.y-int(14*w.size), w.x+half, w.y+int(5*w.size)+1)
+		}
+		add(item{kind: iWord, rect: zone, text: fit.Text, word: w, act: act})
+	}
+	choice := func(id captionID, act action, x, y int, off bool) {
+		w := choiceWord.at(x, y)
+		if off {
+			w.look = lookGrey
+		}
+		half := int(w.letters(a.t(id), false).Width()/2) + 6
+		put(w, a.t(id), frontW, act, image.Rect(x-half, y-20, x+half, y+7))
+	}
+
+	rows := true
+	if note := a.message(); note != nil {
+		rows = a.noteItems(note, add, choice)
+	} else {
+		for i := range frontGames {
+			a.gameItems(i, add, put)
+		}
+	}
+	none := a.games() == 0
+	switch {
+	case !rows:
+	case a.front.asked:
+		put(choiceWord.at(frontW/2, 320), a.t(cWhichEditor), frontW-160, action{}, image.Rectangle{})
+		choice(cFrontBack, action{kind: aFrontBack}, frontW/2, 352, false)
+	default:
+		for _, l := range frontRows {
+			choice(l.id, action{kind: l.act}, l.x, l.y, none && l.games)
+		}
+	}
+	if s, bad := a.hint(); rows && s != "" {
+		w := hintWord.at(frontW/2, hintLine)
+		if bad {
+			w.look = lookBad
+		}
+		put(w, s, hintWide, action{}, image.Rectangle{})
+	}
+	all := locale.All()
+	for n := range all {
+		i := len(all) - 1 - n // RU stands before EN
+		on := all[i].Code == a.lang()
+		s, w := caption(all[i].Code, cLangMark), langWord
+		if !on {
+			w.look = lookGrey
+		}
+		left, wide := langLeft+n*langStep, int(w.letters(s, false).Width())
+		add(item{kind: iWord, rect: image.Rect(left-5, cornerLine-18, left+wide+5, cornerLine+10), text: s, word: w.at(left+wide/2, cornerLine),
+			act: action{aLanguage, i}, focused: on})
+	}
+	title := a.t(cFrontTitle, shortVersion(a.starterVersion))
+	put(versionWord.at(versionLeft+int(versionWord.letters(title, false).Width()/2), cornerLine+2), title, 200, action{}, image.Rectangle{})
+	return it
+}
+
+// nameLang is the language the game i is named in: its install's, and with no
+// folder the starter's.
+func (a *app) nameLang(i int) string {
+	if b, ok := a.gameBase(i); ok {
+		if l, ok := locale.ByEntry(a.infos[b.Path].Language); ok {
+			return l.Code
+		}
+	}
+	return a.lang()
+}
+
+// gameItems is the title of the game i: its logo, its name in letters where the
+// logo cannot be read, and the name in grey with what a click does where no
+// folder is named.
+func (a *app) gameItems(i int, add func(item), put func(w frontWord, s string, wide int, act action, zone image.Rectangle)) {
+	g, act, art := frontGames[i], action{aFrontGame, i}, a.front.pics[i]
+	_, named := a.gameBase(i)
+	full := caption(a.nameLang(i), g.name)
+	if named && (art.logo != nil || art.pending) {
+		one := item{kind: iLogo, rect: g.place, text: full, pic: art.logo, act: act}
+		if art.logo != nil {
+			size, place := art.logo.Rect.Size(), g.place.Size()
+			s, off := widgetkit.FitContent(place.X, place.Y, size.X, size.Y, 1)
+			one.rect = image.Rect(0, 0, int(float64(size.X)*s), int(float64(size.Y)*s)).Add(g.place.Min).Add(off)
+		}
+		add(one)
+		return
+	}
+	name, rest, _ := strings.Cut(full, ": ")
+	const wide = 430
+	line, main, sub := g.middle+12, nameWord, subWord
+	if main.look, sub.look = g.look, g.look; !named {
+		main.look, sub.look = lookGrey, lookGrey
+		line -= 8
+	}
+	if rest != "" {
+		line -= 10
+	}
+	across := main.letters(name, false).Width()
+	if rest != "" {
+		across = max(across, sub.letters(rest, false).Width())
+	}
+	half := int(min(max(across, 200), wide) / 2)
+	zone := image.Rect(frontW/2-half, g.middle-46, frontW/2+half, g.middle+46)
+	put(main.at(frontW/2, line), name, wide, act, zone)
+	if rest != "" {
+		put(sub.at(frontW/2, line+27), rest, wide, act, zone)
+	}
+	if named {
+		return
+	}
+	if dir := a.foundInstall(i); dir != "" {
+		put(underWord.at(frontW/2, g.middle+38), a.t(cFoundGame, dir), hintWide, act, zone)
+		put(underWord.at(frontW/2, g.middle+52), a.t(cClickTake), hintWide, act, zone)
+		return
+	}
+	under := g.middle + 22
+	if rest != "" {
+		under += 17
+	}
+	put(underWord.at(frontW/2, under), a.t(cClickName), hintWide, act, zone)
+}
+
+// hint is the small line under the choices: what the game under the pointer will
+// do, else the last word of the starter, and whether it tells of a trouble.
+func (a *app) hint() (string, bool) {
+	hot := a.front.hot
+	b, named := a.gameBase(hot.i)
+	switch {
+	case hot.kind != aFrontGame || a.message() != nil:
+	case !named && a.foundInstall(hot.i) != "":
+		return a.t(cClickTake), false
+	case !named:
+		return a.t(cNotGameDo), false
+	case a.front.asked:
+		return a.t(cHintEditor, captionErr(frontGames[hot.i].name)), false
+	case len(a.s.Enabled) == 0:
+		return a.t(cHintPlain), false
+	default:
+		if info := a.infos[b.Path]; info.Valid() {
+			for _, m := range a.modRowsOn(info.BaseID(), true) {
+				if m.enabled && m.why != nil {
+					return a.t(cHintRefused, m.id, m.why), true
+				}
+			}
+		}
+		return a.t(cHintMods, len(a.s.Enabled)), false
+	}
+	switch {
+	case a.status != "" && !a.statusBad && !a.front.noted:
+		return a.status, false
+	case a.games() == 0:
+		return a.t(cNotGameDo), false
+	case a.status == "" && len(a.output) > 0 && !a.front.noted:
+		return a.output[0], false
+	}
+	return "", false
+}
+
+// noteItems is the message: its ground, its lines and what can be done with it.
+// It reports whether the choices under the logos keep their place.
+func (a *app) noteItems(note []string, add func(item), choice func(id captionID, act action, x, y int, off bool)) bool {
+	var text []item
+	// The larger letters in the smaller plate, else what the text needs.
+	var area image.Rectangle
+	pitch, most := 0, 0
+	for _, try := range []struct {
+		area image.Rectangle
+		word frontWord
+	}{{plateArea, noteWord}, {plateArea, underWord}, {plateWhole, underWord}} {
+		area, pitch, text = try.area, int(28*try.word.size), nil
+		most = (area.Dy()-60)/pitch + 1
+		for n, s := range note {
+			w := try.word
+			if n == 0 && a.statusBad {
+				w.look = lookBad
+			}
+			for _, line := range wrap(s, w, float64(area.Dx()-28)) {
+				text = append(text, item{kind: iWord, text: line, word: w})
+			}
+		}
+		if len(text) <= most {
+			break
+		}
+	}
+	if len(text) > most {
+		text = text[:most]
+		text[most-1].text += " ..."
+	}
+	add(item{kind: iPlate, rect: area})
+	for n, one := range text {
+		one.word = one.word.at(frontW/2, area.Min.Y+26+n*pitch)
+		half := int(one.word.letters(one.text, false).Width()/2) + 1
+		one.rect = image.Rect(frontW/2-half, one.word.y-int(14*one.word.size), frontW/2+half, one.word.y+int(5*one.word.size))
+		add(one)
+	}
+	first, act := cGameFolders, aMainOpen
+	if a.report != "" {
+		first, act = cOpenFolder, aOpenReport
+	}
+	choice(first, action{kind: act}, 220, area.Max.Y-18, false)
+	choice(cClose, action{kind: aCloseNote}, 420, area.Max.Y-18, false)
+	return area == plateArea
+}
+
+// wrap breaks s into lines of w at most wide: at a blank, and inside a word
+// longer than a line.
+func wrap(s string, w frontWord, wide float64) []string {
+	long := func(s string) bool { return w.letters(s, false).Width() > wide }
+	var out []string
+	for _, line := range strings.Split(s, "\n") {
+		for long(line) {
+			cut, blank := 0, 0
+			for i, r := range line {
+				if i > 0 && long(line[:i]) {
+					break
+				}
+				if cut = i; r == ' ' {
+					blank = i
+				}
+			}
+			if blank > 0 {
+				cut = blank
+			}
+			if cut == 0 {
+				break
+			}
+			out = append(out, line[:cut])
+			line = strings.TrimLeft(line[cut:], " ")
+		}
+		out = append(out, line)
+	}
+	return out
+}
+
+// applyFront does what a choice of the front page says.
+func (a *app) applyFront(act action) {
+	if a.games() == 0 && slices.ContainsFunc(frontRows, func(l frontLine) bool { return l.games && l.act == act.kind }) {
+		a.ok(cNameGame)
+		return
+	}
+	switch act.kind {
+	case aFrontGame:
+		a.frontGame(act.i)
+	case aFrontMods:
+		a.setView(viewMain)
+	case aFrontMissions:
+		a.setView(viewMain)
+		if id, ok := a.panelMod(); !ok || !a.s.modEnabled(id) {
+			a.ok(cMissionsDisabled)
+		}
+	case aFrontEditor:
+		a.front.asked = true
+		if a.games() > 1 {
+			a.front.noted = true
+			return
+		}
+		for i := range frontGames {
+			if _, ok := a.gameBase(i); ok {
+				a.frontGame(i)
+				return
+			}
+		}
+	case aFrontSettings:
+		a.setView(viewSettings)
+	case aFrontBack:
+		a.front.asked = false
+	case aCloseNote:
+		a.front.noted = true
+	case aLanguage:
+		a.speak(act.i)
+	case aExit:
+		a.closing = true
+	}
+}
+
+// frontGame starts the game i of frontGames as Play does, or opens the editor
+// for it when that was the question. A game without a folder takes the one the
+// starter found, or asks for one.
+func (a *app) frontGame(i int) {
+	b, ok := a.gameBase(i)
+	editor := a.front.asked
+	a.front.asked = false
+	if !ok {
+		a.front.want = i + 1
+		if found := a.foundInstall(i); found != "" {
+			a.addText = found
+			a.addBase()
+			return
+		}
+		ask := baseFolderChoice
+		ask.game = frontGames[i].name
+		a.chooseFolder(ask)
+		return
+	}
+	a.reinspect(b.Path)
+	a.selectBase(b.Key)
+	a.printed(nil)
+	if editor {
+		a.openMapEditor()
+		return
+	}
+	a.play()
+}
+
+// point takes in where the pointer stands on the page. A pointer that did not
+// move leaves the choice Tab reached.
+func (a *app) point(p image.Point) {
+	if a.view != viewFront || p == a.front.at {
+		return
+	}
+	a.front.at = p
+	hot := action{}
+	for _, it := range a.layout() {
+		if it.act.kind != aNone && p.In(it.rect) {
+			hot = it.act
+		}
+	}
+	a.heat(hot)
+}
+
+func (a *app) heat(hot action) {
+	if hot != a.front.hot {
+		a.front.hot, a.dirty = hot, true
+	}
+}
+
+// choices are what the front page lets the player do, in its order.
+func (a *app) choices() []action {
+	var acts []action
+	for _, it := range a.layout() {
+		if it.act.kind != aNone {
+			acts = append(acts, it.act) // the lines of one title follow each other
+		}
+	}
+	return slices.Compact(acts)
+}
+
+// stepFront goes to the choice by places after the one reached, around the
+// page.
+func (a *app) stepFront(by int) {
+	if a.view != viewFront || a.folderDialogResults != nil {
+		return
+	}
+	acts := a.choices()
+	at := slices.Index(acts, a.front.hot)
+	if at < 0 && by < 0 {
+		at = 0
+	}
+	if n := len(acts); n > 0 {
+		a.heat(acts[((at+by)%n+n)%n])
+	}
+}
+
+// enterFront does what the choice reached says. A message that hides it is
+// put away.
+func (a *app) enterFront() {
+	switch hot := a.front.hot; {
+	case hot.kind != aNone && slices.Contains(a.choices(), hot):
+		a.apply(hot)
+	case a.message() != nil:
+		a.apply(action{kind: aCloseNote})
+	}
+}
+
+// takeFolder adds the folder named on the front page and keeps it in the
+// settings file at once: the page has no Save settings. A folder that is no
+// install is not added; one of the game that was not asked for is taken as what
+// it is.
+func (a *app) takeFolder(path string) {
+	want := a.front.want
+	a.addText, a.report, a.front.want = "", "", 0
+	if !a.infos[path].Valid() {
+		a.fail(cFolderNotTaken, path)
+		a.explain(path)
+		return
+	}
+	a.selectBase(a.s.addBase(path))
+	a.explain(path)
+	if game := gameOf(a.infos[path]); game >= 0 && want > 0 && game != want-1 {
+		a.ok(cFolderOther, captionErr(frontGames[game].name))
+	} else {
+		a.ok(cFolderTaken, path)
+	}
+	if err := a.writeSettings(); err != nil {
+		a.fail(cSaveFailed, err)
+	}
+}
+
+// pages are the pages -screenshot-page names. A refused start is drawn as the
+// front page shows it: what a start would refuse is asked, nothing starts.
+var pages = map[string]func(a *app){
+	"front":    func(*app) {},
+	"editor":   func(a *app) { a.apply(action{kind: aFrontEditor}) },
+	"second":   func(a *app) { a.heat(action{aFrontGame, 1}) },
+	"modules":  func(a *app) { a.setView(viewMain) },
+	"settings": func(a *app) { a.setView(viewSettings) },
+	"about":    func(a *app) { a.apply(action{kind: aAbout}) },
+	"refused": func(a *app) {
+		if _, _, err := a.launchPlan(false, ""); err != nil {
+			a.fail(cCannotPlay, err)
+		}
+	},
+}

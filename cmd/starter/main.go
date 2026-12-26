@@ -4,14 +4,16 @@
 // look at them and writes only its own ini file. Its map editor button starts
 // the game beside the starter in its editor mode, on the selected base.
 //
-//	starter [-ini <path>] [-screenshot <png>] [-version]
+//	starter [-ini <path>] [-screenshot <png> [-screenshot-page <page>]] [-version]
 //
 // The ini file defaults to starter.ini in the folder of starter.exe. The game
 // program defaults to againrom.exe in that folder, and the mods directory to
 // its mods subfolder; the ini can name others.
 //
 // -screenshot draws the window once into a PNG and exits, without opening a
-// window.
+// window. -screenshot-page names the page: front, second (the second game
+// chosen), editor, modules, settings, about, or refused, the front page with
+// what a start of the selected game would refuse. Nothing is started.
 //
 // # Ini format
 //
@@ -19,6 +21,9 @@
 //	againrom =
 //	close-on-play = false
 //	last-base = en
+//	last-rom1 = en
+//	last-rom2 =
+//	language = ru
 //
 //	[bases]
 //	en = C:\Games\againrom\en
@@ -40,7 +45,10 @@
 //	extra =
 //
 // againrom names the game program (empty: againrom.exe beside the starter),
-// last-base the key of the selected base, dir the mods folder (empty: mods
+// last-base the key of the selected base, last-rom1 and last-rom2 the keys of
+// the first and the second game's base used last, language the starter's
+// own words' (ru or en; the selected base's while absent, and the computer's with no
+// base), dir the mods folder (empty: mods
 // beside the starter) and enabled the mod ids in load order. sound is default,
 // on or off; volume is empty (the game's saved preference) or 0-100; video is
 // normal, 4x or 8x; picker opens the map picker for New Game; skill is empty,
@@ -69,6 +77,7 @@ import (
 	"againrom/pkg/installinfo"
 	"againrom/pkg/launch"
 	"againrom/pkg/pathdialog"
+	"againrom/pkg/systemlang"
 )
 
 func main() {
@@ -87,6 +96,7 @@ func realDeps() deps {
 		paste:   clipboardText,
 		inspect: installinfo.Inspect,
 		async:   func(f func()) { go f() },
+		speaks:  systemlang.Code,
 	}
 }
 
@@ -95,6 +105,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(io.Discard)
 	iniPath := fs.String("ini", "", "settings file (default: starter.ini beside this program)")
 	shot := fs.String("screenshot", "", "draw the window into this PNG file and exit, opening no window")
+	page := fs.String("screenshot-page", "front", "the page -screenshot draws: front, second, editor, modules, settings, about or refused")
 	version := fs.Bool("version", false, "print the program name, version and source revision, and exit")
 	fail := func(err error) int {
 		fmt.Fprintln(stderr, "starter:", err)
@@ -107,9 +118,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if err == nil && fs.NArg() != 0 {
 		err = fmt.Errorf("unexpected argument %q", fs.Arg(0))
 	}
+	open, known := pages[*page]
+	if err == nil && !known {
+		err = fmt.Errorf("no page %q", *page)
+	}
 	if err != nil {
 		fail(err)
-		fmt.Fprintln(stderr, "usage: starter [-ini <path>] [-screenshot <png>] [-version]")
+		fmt.Fprintln(stderr, "usage: starter [-ini <path>] [-screenshot <png> [-screenshot-page <page>]] [-version]")
 		return 2
 	}
 	if *version {
@@ -142,6 +157,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	a := newApp(*iniPath, self, runtime.GOOS, program.Version(), d)
 	if *shot != "" {
+		a.poll()
+		open(a)
 		a.poll()
 		return writeScreenshot(a, *shot, stderr)
 	}

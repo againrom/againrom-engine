@@ -205,6 +205,10 @@ var allow = map[string][]string{
 	// widgetkit is the widgets the game and the launcher share; it knows no screen.
 	"pkg/ui/widgetkit": {},
 	// installinfo is the cheap look at a directory as an install.
+	// The starter's front page: cuts of an install's pictures, and letters and light
+	// of its own. It reads picture formats and no game.
+	"pkg/starterart":  {"pkg/formats/bmp", "pkg/random"},
+	"pkg/systemlang":  {},
 	"pkg/installinfo": {"pkg/base", "pkg/installpath", "pkg/locale", "pkg/vfs"},
 	"pkg/campaignset": {"pkg/formats/reg", "pkg/installpath", "pkg/namefold", "pkg/vfs"},
 	// heldkey reads held keyboard keys for the game and the launcher.
@@ -496,7 +500,7 @@ var allow = map[string][]string{
 	// nothing but a finished rules.Rules value. It is the only package that
 	// may import the interpreter, and no package below pkg/sim may reach it.
 	"pkg/modrt":   {"pkg/mod", "pkg/rules", "pkg/locale"},
-	"cmd/starter": {"pkg/base", "pkg/crashreport", "pkg/campaignset", "pkg/installinfo", "pkg/hostfile", "pkg/ini", "pkg/launch", "pkg/mod", "pkg/locale", "pkg/namefold", "pkg/pathdialog", "pkg/render/textfit", "pkg/ui/widgetkit", "pkg/ui/heldkey", "internal/appicon", "internal/buildinfo", "internal/toolpic"},
+	"cmd/starter": {"pkg/base", "pkg/crashreport", "pkg/campaignset", "pkg/installinfo", "pkg/hostfile", "pkg/ini", "pkg/launch", "pkg/mod", "pkg/locale", "pkg/namefold", "pkg/pathdialog", "pkg/installpath", "pkg/vfs", "pkg/starterart", "pkg/systemlang", "pkg/render/catmullrom", "pkg/render/textfit", "pkg/ui/widgetkit", "pkg/ui/heldkey", "internal/appicon", "internal/buildinfo", "internal/toolpic"},
 	// The one launch of a program by another (the starter's game and editor,
 	// the editor's test play) imports only the pkg/ini leaf, to read the
 	// starter's selected base for the editor.
@@ -599,6 +603,10 @@ func externalAllowed(pkg, imp string) bool {
 	}
 	if pkg == "pkg/pathdialog" {
 		return imp == "golang.org/x/sys/windows"
+	}
+	// The system names its language through its own library, without cgo.
+	if pkg == "pkg/systemlang" {
+		return imp == "github.com/ebitengine/purego" || imp == "github.com/ebitengine/purego/objc" || imp == "golang.org/x/sys/windows"
 	}
 	// External dependencies are confined to their named tier.
 	//

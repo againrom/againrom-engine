@@ -110,6 +110,17 @@ const (
 	aSelectMission // choose the mission in row i of the panel mod's list
 	aStartMission  // start the game on the chosen mission
 	aAbout
+	aFront     // go to the front page
+	aMainOpen  // go to the page of the game folders and the mods
+	aFrontGame // a game's logo, i is its index in frontGames
+	aFrontMods // the front page's lines, in their order there
+	aFrontMissions
+	aFrontEditor
+	aFrontSettings
+	aExit
+	aLanguage  // word the starter in the language i of locale.All
+	aFrontBack // leave the question which game the editor opens
+	aCloseNote // put the front page's message away
 )
 
 // viewKind is which of the starter's views the window shows.
@@ -119,6 +130,7 @@ const (
 	viewMain viewKind = iota
 	viewSettings
 	viewAbout
+	viewFront
 )
 
 type action struct {
@@ -136,6 +148,9 @@ const (
 	iField
 	iBaseRow
 	iModRow
+	iWord  // a line of the front page in the starter's own letters
+	iLogo  // a game of the front page by its picture
+	iPlate // the ground of the front page's message
 )
 
 type tone int
@@ -157,6 +172,9 @@ type item struct {
 	checked bool // toggle, row mark
 	focused bool // field
 	act     action
+	// The rest is the front page's.
+	word frontWord
+	pic  *image.RGBA // the logo, nil while it is read
 }
 
 // modRow is one line of the mod list.
@@ -165,6 +183,7 @@ type modRow struct {
 	label   string
 	problem string // non-empty: cannot be ticked
 	refusal string // non-empty: the game refuses the mod on the selected base
+	why     worded // the problem or the refusal, in the starter's language
 	order   int    // place in the load order from 1; 0 when not ordered
 	enabled bool
 }
@@ -183,6 +202,8 @@ type deps struct {
 	// async runs f off the interface thread.
 	async      func(f func())
 	pathDialog pathdialog.Func
+	// speaks names the language of the computer, as systemlang.Code.
+	speaks func() string
 }
 
 // app is the starter's state. It has no window code: Update and Draw in main.go
@@ -224,6 +245,14 @@ type app struct {
 	// output box names one.
 	report string
 
+	front frontState
+	// said is the status line's caption, and outputWords words output anew in
+	// another language; it is nil for the lines of a program.
+	said captionError
+	// computer is the language of the computer when the starter knows it.
+	computer    string
+	outputWords func() []string
+
 	starterVersion string
 	gameVersion    string // what "againrom -version" printed, or "unknown"
 	versionProgram string
@@ -239,11 +268,12 @@ type app struct {
 }
 
 type result struct {
-	kind   string // "check", "version", "editor" or "failed"
+	kind   string // "check", "version", "editor", "failed" or "art"
 	output string
 	err    error
 	probe  uint64
 	launch []string // "editor": the program and arguments to start once the check passed
+	art    gameArt  // "art": the pictures of an install
 }
 
 // settingsReadFile is the read seam of readSettings.
@@ -273,6 +303,15 @@ func newApp(iniPath, selfPath, goos, starterVersion string, d deps) *app {
 	}
 	// The first problem is reported once the bases are inspected, so it is
 	// worded in the language of the selected base.
+	a.computer = locale.Fallback
+	if d.speaks != nil {
+		speaks := d.speaks()
+		for _, l := range locale.All() {
+			if l.Code == speaks {
+				a.computer = l.Code
+			}
+		}
+	}
 	var early func()
 	_, problems, s, err := readSettings(iniPath)
 	a.problems = problems
@@ -296,6 +335,8 @@ func newApp(iniPath, selfPath, goos, starterVersion string, d deps) *app {
 	a.explainBase()
 	a.rescan()
 	a.probeVersion()
+	a.view = viewFront
+	a.readArt()
 	return a
 }
 
@@ -322,11 +363,53 @@ func probeWritable(dir string) error {
 }
 
 func (a *app) ok(id captionID, args ...any) {
-	a.status, a.statusBad, a.dirty = a.t(id, args...), false, true
+	a.say(id, args, false)
 }
 
 func (a *app) fail(id captionID, args ...any) {
-	a.status, a.statusBad, a.dirty = a.t(id, args...), true, true
+	a.say(id, args, true)
+}
+
+// printed puts the lines of a program into the output box.
+func (a *app) printed(lines []string) {
+	a.output, a.outputWords, a.report = lines, nil, ""
+}
+
+func (a *app) say(id captionID, args []any, bad bool) {
+	a.said = captionError{id, args}
+	a.status, a.statusBad, a.dirty, a.front.noted = a.t(id, args...), bad, true, false
+}
+
+// speak words the starter in the language i of locale.All from now on, and
+// keeps that choice alone in the settings file: what else this window changed
+// waits for Save settings. A file the start could not read is taken in whole
+// instead, as Save settings does: its folders and mods come back.
+func (a *app) speak(i int) {
+	code := locale.All()[i].Code
+	if a.s.Language == code {
+		return
+	}
+	mine, whole := a.s, a.unread
+	if !whole {
+		a.s = loadSettings(a.file)
+	}
+	a.s.Language = code
+	err := a.writeSettings()
+	if !whole {
+		a.s = mine
+	}
+	a.s.Language, a.dirty = code, true
+	noted := a.front.noted
+	if a.status != "" {
+		a.status = a.t(a.said.id, a.said.args...)
+	}
+	if a.outputWords != nil {
+		a.output = a.outputWords()
+	}
+	a.front.noted = noted
+	if err != nil {
+		a.fail(cSaveFailed, err)
+	}
 }
 
 func (a *app) inspectBase(path string) {
@@ -370,7 +453,7 @@ type declaredMissions struct {
 // of the selected base and read once per scan by the mod package's one
 // mission description.
 func (a *app) missionsOf(id string) ([]mod.Mission, error) {
-	lang := a.lang()
+	lang := a.baseLang()
 	root, _ := a.selectedRoot()
 	key := root + "\x00" + id + "\x00" + lang
 	if d, ok := a.missions[key]; ok {
@@ -414,7 +497,7 @@ func (a *app) panelMissions() ([]mod.Mission, bool) {
 }
 
 // missionLabel is a mission as its row of the mission list shows it: the
-// number and the title the mod's strings give it in the starter's language,
+// number and the title the mod's strings give it in the language of the base,
 // or its map file for a file-form mission.
 func (a *app) missionLabel(m mod.Mission) string {
 	if m.ByFileName() {
@@ -503,10 +586,25 @@ func (a *app) panelMod() (string, bool) {
 	return "", false
 }
 
-// lang is the language of the selected base, as a label language: the locale
-// code of its language entry, else the reference language, including when the
-// base is unknown.
+// lang is the language of the starter's own words: the one the player chose,
+// else the selected base's, else the computer's, also for a base whose language
+// cannot be read.
 func (a *app) lang() string {
+	if a.s.Language != "" {
+		return a.s.Language
+	}
+	if root, ok := a.selectedRoot(); ok {
+		if l, ok := locale.ByEntry(a.infos[root].Language); ok {
+			return l.Code
+		}
+	}
+	return a.computer
+}
+
+// baseLang is the language of the selected base, as a label language: the
+// locale code of its language entry, else the reference language, including when the
+// base is unknown.
+func (a *app) baseLang() string {
 	if root, ok := a.selectedRoot(); ok {
 		if l, ok := locale.ByEntry(a.infos[root].Language); ok {
 			return l.Code
@@ -633,7 +731,10 @@ func (a *app) modBase() (string, bool) {
 // the enabled mods that cannot be read, by name; then the others by name, each
 // with the refusals mod.Fit raises for it on the base. Without a selected base
 // nothing is ordered or refused.
-func (a *app) modRows() []modRow {
+func (a *app) modRows() []modRow { return a.modRowsOn(a.modBase()) }
+
+// modRowsOn is modRows for the base baseID.
+func (a *app) modRowsOn(baseID string, haveBase bool) []modRow {
 	if a.scanDir != a.s.modsDir(a.selfDir()) {
 		if a.focus == fModsDir {
 			return nil
@@ -644,7 +745,6 @@ func (a *app) modRows() []modRow {
 	for _, e := range a.scan {
 		byID[e.Folder] = e
 	}
-	baseID, haveBase := a.modBase()
 	var unusable []string
 	for _, id := range slices.Sorted(slices.Values(a.s.Enabled)) {
 		if e, ok := byID[id]; !ok || e.Err != nil {
@@ -653,16 +753,19 @@ func (a *app) modRows() []modRow {
 	}
 	describe := func(e mod.Entry, refused []mod.Refusal) modRow {
 		if e.Err != nil {
-			return modRow{id: e.Folder, label: e.Folder + ": " + e.Err.Error(), problem: e.Err.Error()}
+			return modRow{id: e.Folder, label: e.Folder + ": " + e.Err.Error(), problem: e.Err.Error(), why: e.Err.Error}
 		}
 		m := e.Manifest
 		r := modRow{id: e.Folder, label: fmt.Sprintf("%s %s  %s  (%s)", m.ID, m.Version, m.Title, strings.Join(m.AppliesTo, ","))}
 		if len(refused) > 0 {
-			var why []string
-			for _, f := range refused {
-				why = append(why, a.refusalText(e.Folder, f, unusable))
+			r.why = func() string {
+				var why []string
+				for _, f := range refused {
+					why = append(why, a.refusalText(e.Folder, f, unusable))
+				}
+				return strings.Join(why, "; ")
 			}
-			r.refusal = strings.Join(why, "; ")
+			r.refusal = r.why()
 			r.label = fmt.Sprintf("%s %s: %s  %s  (%s)", m.ID, m.Version, r.refusal, m.Title, strings.Join(m.AppliesTo, ","))
 		}
 		return r
@@ -687,7 +790,7 @@ func (a *app) modRows() []modRow {
 		rows = append(rows, r)
 	}
 	for _, id := range unusable {
-		r := modRow{id: id, label: a.t(cModFolderMissing, id), problem: a.t(cProblemMissing)}
+		r := modRow{id: id, label: a.t(cModFolderMissing, id), problem: a.t(cProblemMissing), why: func() string { return a.t(cProblemMissing) }}
 		if e, ok := byID[id]; ok {
 			r = describe(e, nil)
 		}
@@ -740,6 +843,9 @@ func (a *app) refusalText(id string, r mod.Refusal, unusable []string) string {
 
 // layout is the window's content.
 func (a *app) layout() []item {
+	if a.view == viewFront {
+		return a.frontLayout()
+	}
 	var it []item
 	rect := func(x, y, w, h int) image.Rectangle { return image.Rect(x, y, x+w, y+h) }
 	textW := func(x, y, w int, s string, t tone) {
@@ -757,7 +863,13 @@ func (a *app) layout() []item {
 
 	gameVersion := a.displayVersion()
 	text(10, 6, a.t(cTitle, a.starterVersion, shortRevision()), toneNormal)
-	text(330, 6, a.t(cLaunches, gameVersion), toneDim)
+	textW(330, 6, winW-150-330, a.t(cLaunches, gameVersion), toneDim)
+	switch a.view {
+	case viewMain:
+		button(rect(winW-140, 1, 130, 22), a.t(cFrontPage), action{kind: aFront})
+	case viewSettings:
+		button(rect(winW-140, 1, 130, 22), a.t(cGameFolders), action{kind: aMainOpen})
+	}
 	text(10, 24, a.t(cSettingsFile, a.iniPath), toneDim)
 
 	if a.view == viewAbout {
@@ -794,6 +906,11 @@ func (a *app) layout() []item {
 			case rowAcceptUnmarked:
 				label(y, a.t(cLoadUnmarked))
 				it = append(it, item{kind: iToggle, rect: ctl(y), text: a.onOff(a.s.AcceptUnmarked), checked: a.s.AcceptUnmarked, act: action{kind: aAcceptUnmarked}})
+			case rowLanguage:
+				label(y, a.t(cStarterLang))
+				all := locale.All()
+				now := slices.IndexFunc(all, func(l locale.Locale) bool { return l.Code == a.lang() })
+				button(ctl(y), a.t(cLangName), action{aLanguage, (now + 1) % len(all)})
 			}
 		}
 	} else {
@@ -814,7 +931,7 @@ func (a *app) layout() []item {
 				r.text = a.t(cBaseGone, b.Key, b.Path)
 			case len(info.Missing) == 0 && info.BaseErr != nil:
 				r.tone = toneBad
-				r.text = a.t(cBaseError, b.Key, b.Path, info.BaseErr)
+				r.text = a.t(cBaseError, b.Key, b.Path, folderProblem(info))
 			default:
 				r.tone = toneBad
 				r.text = a.t(cBaseBad, b.Key, b.Path, strings.Join(info.Missing, ", "))
@@ -1116,12 +1233,12 @@ func (a *app) apply(act action) {
 	case aSelectBase:
 		if act.i < len(a.s.Bases) {
 			b := a.s.Bases[act.i]
-			a.s.LastBase = b.Key
 			a.reinspect(b.Path)
+			a.selectBase(b.Key)
 			if info := a.infos[b.Path]; info.Valid() {
-				a.ok(cText, a.baseNote(info))
+				a.ok(cText, worded(func() string { return a.baseNote(info) }))
 			} else {
-				a.fail(cBaseNotInstall, b.Key, a.lacking(info))
+				a.fail(cBaseNotInstall, b.Key, folderProblem(info))
 			}
 			a.explainBase()
 		}
@@ -1136,7 +1253,7 @@ func (a *app) apply(act action) {
 			if r := rows[act.i]; r.enabled || r.problem == "" {
 				a.s.toggleMod(r.id)
 			} else {
-				a.fail(cModCannotEnable, r.id, r.problem)
+				a.fail(cModCannotEnable, r.id, r.why)
 			}
 		}
 	case aSettingCycle:
@@ -1177,7 +1294,7 @@ func (a *app) apply(act action) {
 		if n, ok := a.chosenMission(); ok {
 			a.start(strconv.Itoa(n))
 		} else {
-			a.fail(cCannotPlay, a.t(cSelectMission))
+			a.fail(cCannotPlay, captionErr(cSelectMission))
 		}
 	case aCheck:
 		a.check()
@@ -1190,16 +1307,26 @@ func (a *app) apply(act action) {
 	case aSettingsOpen:
 		a.setView(viewSettings)
 	case aSettingsClose:
-		a.setView(viewMain)
+		a.setView(a.front.back)
 	case aAbout:
 		a.readNotices()
 		a.setView(viewAbout)
+	case aFront:
+		a.setView(viewFront)
+	case aMainOpen:
+		a.setView(viewMain)
+	default:
+		a.applyFront(act)
 	}
 }
 
 // setView shows v and drops the focus, which may sit on a field v does not
 // show.
 func (a *app) setView(v viewKind) {
+	if v != viewMain && v != viewFront && (a.view == viewMain || a.view == viewFront) {
+		a.front.back = a.view
+	}
+	a.front.asked, a.front.noted, a.front.hot = false, true, action{}
 	a.view, a.focus, a.dirty = v, fNone, true
 }
 
@@ -1278,14 +1405,18 @@ func (a *app) addBase() {
 		return
 	}
 	path = starterPath(path)
-	key := a.s.addBase(path)
 	a.reinspect(path)
-	a.s.LastBase = key
+	if a.view == viewFront {
+		a.takeFolder(path)
+		return
+	}
+	key := a.s.addBase(path)
+	a.selectBase(key)
 	a.addText = ""
 	if info := a.infos[path]; info.Valid() {
-		a.ok(cAdded, key, a.baseNote(info))
+		a.ok(cAdded, key, worded(func() string { return a.baseNote(info) }))
 	} else {
-		a.fail(cAddedNotInstall, key, a.lacking(info))
+		a.fail(cAddedNotInstall, key, folderProblem(info))
 	}
 	a.explainBase()
 }
@@ -1322,6 +1453,10 @@ func (a *app) enter() {
 	if a.folderDialogResults != nil {
 		return
 	}
+	if a.view == viewFront {
+		a.enterFront()
+		return
+	}
 	switch a.focus {
 	case fAddBase:
 		a.addBase()
@@ -1334,11 +1469,27 @@ func (a *app) enter() {
 	a.dirty = true
 }
 
-// escape drops the focus and leaves the settings view.
+// escape goes back: from a page to the one it was opened on, on the front page
+// from the editor's question or a message. A field being typed in is left
+// first.
 func (a *app) escape() {
-	if a.folderDialogResults == nil {
-		a.focus, a.dirty = fNone, true
-		a.view = viewMain
+	if a.folderDialogResults != nil {
+		return
+	}
+	a.dirty = true
+	switch {
+	case a.view == viewFront:
+		if a.front.asked {
+			a.apply(action{kind: aFrontBack})
+		} else {
+			a.apply(action{kind: aCloseNote})
+		}
+	case a.view != viewMain:
+		a.setView(a.front.back)
+	case a.focus != fNone:
+		a.focus = fNone
+	default:
+		a.setView(viewFront)
 	}
 }
 
@@ -1348,6 +1499,10 @@ func (a *app) tab() {
 		return
 	}
 	a.dirty = true
+	if a.view == viewFront {
+		a.stepFront(1)
+		return
+	}
 	next := a.focus
 	for n := 0; n < int(fieldCount)-1; n++ {
 		next = next%(fieldCount-1) + 1
@@ -1430,6 +1585,11 @@ func (a *app) writeSettings() error {
 		if last == b.Key {
 			a.s.LastBase = a.s.Bases[i].Key
 		}
+		for g, key := range a.s.LastOf {
+			if key == b.Key {
+				a.s.LastOf[g] = a.s.Bases[i].Key
+			}
+		}
 	}
 	before := a.file
 	if len(f.Sections()) == 0 {
@@ -1474,17 +1634,17 @@ func (a *app) launchPlan(check bool, mission string) (string, []string, error) {
 	a.reinspect(root)
 	if info := a.infos[root]; !info.Valid() {
 		a.explainBase()
-		return "", nil, captionErr(cBaseNotInstall, a.s.LastBase, a.lacking(info))
+		return "", nil, notInstall(a.s.LastBase, info)
 	}
 	rows := a.modRows()
 	for _, m := range rows {
 		if m.enabled && m.problem != "" {
-			return "", nil, captionErr(cModUnusable, m.id, m.problem)
+			return "", nil, captionErr(cModUnusable, m.id, m.why)
 		}
 	}
 	for _, m := range rows {
 		if m.enabled && m.refusal != "" {
-			return "", nil, captionErr(cModUnusable, m.id, m.refusal)
+			return "", nil, captionErr(cModUnusable, m.id, m.why)
 		}
 	}
 	args, err := a.gameArgs(root, check, mission)
@@ -1527,7 +1687,7 @@ func (a *app) start(mission string) {
 	}
 	exe, args, err := a.launchPlan(false, mission)
 	if err != nil {
-		a.fail(cCannotPlay, a.errText(err))
+		a.fail(cCannotPlay, err)
 		return
 	}
 	written := a.writeSettings()
@@ -1564,7 +1724,7 @@ func (a *app) showFailure(output string) {
 	a.fail(cGameFailed, line)
 	a.report = report
 	if report != "" {
-		a.output = []string{a.t(cCrashReport, filepath.Base(report)), filepath.Dir(report)}
+		a.tell(func() []string { return []string{a.t(cCrashReport, filepath.Base(report)), filepath.Dir(report)} })
 	}
 }
 
@@ -1577,11 +1737,11 @@ func (a *app) openReportFolder() {
 func (a *app) check() {
 	exe, args, err := a.launchPlan(true, "")
 	if err != nil {
-		a.fail(cCannotCheck, a.errText(err))
+		a.fail(cCannotCheck, err)
 		return
 	}
 	a.ok(cRunningCheck, filepath.Base(exe))
-	a.output, a.report = nil, ""
+	a.printed(nil)
 	a.deps.async(func() {
 		out, err := a.deps.run(exe, args)
 		a.results <- result{kind: "check", output: out, err: err}
@@ -1599,7 +1759,7 @@ func (a *app) mapEditorPlan() (exe string, start, check []string, err error) {
 	a.reinspect(root)
 	if info := a.infos[root]; !info.Valid() {
 		a.explainBase()
-		return "", nil, nil, captionErr(cBaseNotInstall, a.s.LastBase, a.lacking(info))
+		return "", nil, nil, notInstall(a.s.LastBase, info)
 	}
 	exe = editorExecutable(a.selfPath, a.goos)
 	if !fileExists(exe) {
@@ -1641,11 +1801,11 @@ func editorArgs(root, modsDir string, list bool) ([]string, error) {
 func (a *app) openMapEditor() {
 	exe, args, check, err := a.mapEditorPlan()
 	if err != nil {
-		a.fail(cCannotOpenEditor, a.errText(err))
+		a.fail(cCannotOpenEditor, err)
 		return
 	}
 	a.ok(cCheckingEditor, filepath.Base(exe), a.s.LastBase)
-	a.output, a.report = nil, ""
+	a.printed(nil)
 	a.deps.async(func() {
 		out, err := a.deps.run(exe, check)
 		a.results <- result{kind: "editor", output: out, err: err, launch: append([]string{exe}, args...)}
@@ -1656,7 +1816,7 @@ func (a *app) openMapEditor() {
 func (a *app) startMapEditor(r result) {
 	exe := r.launch[0]
 	if r.err != nil {
-		a.output, a.report = outputOf(r), ""
+		a.printed(outputOf(r))
 		a.fail(cEditorCannotOpen, r.err)
 		return
 	}
@@ -1716,7 +1876,7 @@ func (a *app) poll() {
 				}
 				a.setGameVersion(strings.TrimSpace(r.output))
 			case "check":
-				a.output, a.report = outputOf(r), ""
+				a.printed(outputOf(r))
 				if r.err != nil {
 					a.fail(cCheckFailed, r.err)
 				} else {
@@ -1727,8 +1887,11 @@ func (a *app) poll() {
 				a.startMapEditor(r)
 			case "failed":
 				a.showFailure(r.output)
+			case "art":
+				a.takeArt(r.art)
 			}
 		default:
+			a.readArt()
 			return
 		}
 	}
@@ -1752,13 +1915,10 @@ func (a *app) takeDirty() bool {
 	return d
 }
 
-// baseLabel is what a base row says of an install: its profile id, whether the
-// build is one the profile knows, and whether the profile states limits. An
-// install with no profile says its language.
 func (a *app) baseLabel(info installinfo.Info) string {
 	m := info.Base
 	if !m.Profile.Known() {
-		return info.Language
+		return a.installLang(info)
 	}
 	label := m.Profile.ID
 	if !m.Exact {
@@ -1768,6 +1928,16 @@ func (a *app) baseLabel(info installinfo.Info) string {
 		label += a.t(cHasLimits)
 	}
 	return label
+}
+
+// installLang names the language of an install no profile fits: in the
+// reference language by its entry, else by its code.
+func (a *app) installLang(info installinfo.Info) string {
+	words := a.lang()
+	if l, ok := locale.ByEntry(info.Language); ok && words != "" && words != locale.Fallback {
+		return l.Code
+	}
+	return info.Language
 }
 
 func hasLimits(p basepkg.Profile) bool {
@@ -1780,13 +1950,19 @@ func hasLimits(p basepkg.Profile) bool {
 func (a *app) baseNote(info installinfo.Info) string {
 	m := info.Base
 	if !m.Profile.Known() {
-		return a.t(cInstallOf, info.Language)
+		return a.t(cInstallOf, a.installLang(info))
 	}
+	head := m.Profile.ID + " (" + m.Profile.Title + "; "
 	parts := []string{m.String()}
+	if how, ok := strings.CutPrefix(strings.TrimSuffix(m.String(), ")"), head); ok {
+		parts[0] = m.Profile.ID + " (" + a.baseText(m.Profile.Title) + "; " + a.baseText(how) + ")"
+	}
 	l := m.Profile.Limits
 	if l.NoCharacterGeneration {
 		parts = append(parts, a.t(cNoCharGen, m.Profile.Mission()))
 	}
-	parts = append(parts, l.Notes...)
+	for _, n := range l.Notes {
+		parts = append(parts, a.baseText(n))
+	}
 	return strings.Join(parts, "; ")
 }

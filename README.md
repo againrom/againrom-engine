@@ -34,12 +34,15 @@ changed.
 2. Run `starter.exe`. The programs carry no signature, so Windows may say that
    it protected your PC. For a download you trust, press **More info**, then
    **Run anyway**.
-3. Under **Base game**, press **Browse** and choose the folder of your Rage of
-   Mages or Rage of Mages II install, or paste it into **Add path** and press
-   **Add**. The starter shows which game and which language it found.
-4. Press **Play**.
+3. The first page asks where the game is. Click Rage of Mages or
+   Rage of Mages II and choose the game folder, the one that holds `main.res`,
+   or take the one the starter found.
+4. The page now shows the logo of the game. Click it to play.
 
-You can add installs of both games and both languages and switch between them.
+Both games stand on the first page, each with its own logo. A grey name is a
+game with no folder yet; click it to name one. The **Modules** page lists every
+folder; with several of one game its logo starts the one used last. **RU** and
+**EN** in the corner change the words of the starter only.
 The starter keeps your choices in `starter.ini` beside it.
 
 ## Install on macOS
@@ -63,9 +66,9 @@ copy its `.res` files ([details](#rage-of-mages-ii)).
    xattr -dr com.apple.quarantine .
    ```
 
-3. Double-click `AgainROM.app`; it opens the starter. Under **Base game**,
-   paste (Command+V) or type the absolute path of the game folder, press
-   **Add**, then **Play**. In Finder, Option+Command+C copies a folder's path.
+3. Double-click `AgainROM.app`; it opens the starter. Click your game
+   and choose the game folder, the one that holds `main.res`. Then click the
+   logo of the game.
 
 The starter started from the application keeps `starter.ini`, `mods/`, game
 preferences and `saves/` in `~/Library/Application Support/Againrom`.
@@ -97,9 +100,10 @@ File names are found in any letter case, so nothing needs renaming.
 
    For the tar.gz, unpack it into a separate folder and run `./starter` in
    its `againrom` folder. The archive preserves executable permissions.
-3. Under **Base game**, browse to the game folder, press **Add**, then **Play**.
+3. Click your game and choose the game folder, then click its logo.
    Install `zenity` or `kdialog` for the folder browser; zenity takes priority.
-   Without either, type or paste (Ctrl+V) the absolute path in **Add path**.
+   Without either, the click opens the page where you type or paste (Ctrl+V) the
+   absolute path in **Add path** and press **Add**.
 
 The AppImage keeps `starter.ini`, `mods/`, game preferences and `saves/` in
 `$XDG_CONFIG_HOME/Againrom`, or `~/.config/Againrom` when that variable is
@@ -170,7 +174,7 @@ the other when it knows that `main.res`.
 
 ## Starter settings
 
-**Settings** in the starter opens the list. The ones a player needs most:
+**Settings** on the first page opens the list. The ones a player needs most:
 
 | setting | what it does |
 |---|---|
@@ -180,6 +184,7 @@ the other when it knows that `main.res`.
 | In a window | start in a window; Alt+Enter switches in the game |
 | Load unmarked saves | with mods on, also load saves made without them |
 | Close after Play | close the starter when the game starts |
+| Starter language | the words of the starter; the games keep their own |
 
 ## Saves
 
@@ -251,8 +256,8 @@ list of open games.
 ## Mods
 
 Mods live in the `mods` folder beside the starter; each mod is one folder or one
-`.res` file. Tick a mod in the starter, set its options under **Mod settings**,
-and press **Play**. **Rescan** finds a mod you added while the starter was open.
+`.res` file. Open **Modules**, tick a mod, set its options under **Mod
+settings**, and press **Play**. The logos start with the same mods. **Rescan** finds a mod you added while the starter was open.
 A mod that does not fit the selected game or another mod says so in red.
 
 A save made with mods remembers them, and loads only with the same mods and
@@ -262,8 +267,8 @@ unmarked saves** is ticked.
 
 ## Map editor
 
-Select a game in the starter and press **Map editor** (**Редактор карт** with a
-Russian game). It opens and makes maps of both games, F5 plays the open map, and
+Press **Editor** (**Редактор**) in the starter and, when it knows both games,
+click the logo of the game to edit. It opens and makes maps of both games, F5 plays the open map, and
 F1 lists the keys. Without the starter, run `againrom.exe --editor`, or
 `./againrom --editor` on macOS and Linux.
 [MODS.md](https://github.com/againrom/againrom-engine/blob/main/docs/mods/MODS.md)

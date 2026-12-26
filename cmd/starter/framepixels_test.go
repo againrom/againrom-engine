@@ -32,8 +32,8 @@ func frameRingHash(a *app) string {
 	box, _ := a.outputBox()
 	ring(box)
 	for _, it := range a.layout() {
-		// The pins predate the About button, which stands alone on the action row.
-		if it.act.kind == aAbout {
+		// The pins predate the About button and the ways to other pages.
+		if k := it.act.kind; k == aAbout || k == aFront || k == aMainOpen {
 			continue
 		}
 		switch it.kind {
@@ -218,16 +218,16 @@ var starterFrameHashes = map[string]string{
 	"en/0/1": "38b19889826ed197",
 	"en/0/3": "370478dc30ef78ad",
 	"en/0/4": "370478dc30ef78ad",
-	"en/1/0": "7139192d1cbf2b01",
-	"en/1/1": "7139192d1cbf2b01",
-	"en/1/3": "eca446a3160e0eb0",
-	"en/1/4": "eeb071306d6ee3ae",
+	"en/1/0": "477168d8d81b2b94",
+	"en/1/1": "477168d8d81b2b94",
+	"en/1/3": "7ab77b1abcf6e3d3",
+	"en/1/4": "b5ce786f0feb6a3c",
 	"ru/0/0": "370478dc30ef78ad",
 	"ru/0/1": "38b19889826ed197",
 	"ru/0/3": "370478dc30ef78ad",
 	"ru/0/4": "370478dc30ef78ad",
-	"ru/1/0": "7139192d1cbf2b01",
-	"ru/1/1": "7139192d1cbf2b01",
-	"ru/1/3": "eca446a3160e0eb0",
-	"ru/1/4": "eeb071306d6ee3ae",
+	"ru/1/0": "477168d8d81b2b94",
+	"ru/1/1": "477168d8d81b2b94",
+	"ru/1/3": "7ab77b1abcf6e3d3",
+	"ru/1/4": "b5ce786f0feb6a3c",
 }

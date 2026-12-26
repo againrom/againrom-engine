@@ -44,16 +44,7 @@ import (
 // Nothing here is required: the whole function only ever supplies a fallback, and
 // a fallback that refuses to be computed would turn a missing root into a
 // different error than the one the caller is about to print.
-func ProcessDirs(executable string) []string {
-	dirs := make([]string, 0, 2)
-	if wd, err := os.Getwd(); err == nil {
-		dirs = append(dirs, wd)
-	}
-	if executable != "" {
-		dirs = append(dirs, filepath.Dir(executable))
-	}
-	return dirs
-}
+func ProcessDirs(executable string) []string { return launch.ProcessDirs(executable) }
 
 // LackingInstall is the first process folder of executable that holds the main
 // archive and lacks another required one; nil when none does.

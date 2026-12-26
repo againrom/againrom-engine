@@ -55,6 +55,7 @@ const (
 	rowCloseOnPlay
 	rowGameProgram
 	rowAcceptUnmarked
+	rowLanguage
 )
 
 // settingsRow is one line of the settings view. Its row is its index in
@@ -89,6 +90,7 @@ var settingsRows = []settingsRow{
 	{kind: rowCloseOnPlay},
 	{kind: rowGameProgram},
 	{kind: rowAcceptUnmarked},
+	{kind: rowLanguage},
 }
 
 // stepOption flips the Switch or steps the Override or Choice that the button

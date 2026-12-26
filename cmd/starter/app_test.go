@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"image"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -86,14 +87,17 @@ func newRig(t *testing.T, iniText string) *rig {
 	return r
 }
 
+// app is a starter on the page of the game folders and the mods.
 func (r *rig) app() *app {
 	a := newApp(r.ini, r.self, "windows", "0.1.0", r.fakes.deps())
 	a.poll()
+	a.setView(viewMain)
 	return a
 }
 
 // A settings file that could not be read at the start, and one another window
-// wrote meanwhile, keep every entry this window did not change.
+// wrote meanwhile, keep every entry this window did not change. A press on RU or
+// EN reads the file again as Save settings does.
 func TestSavingKeepsWhatThisWindowDidNotChange(t *testing.T) {
 	r := newRig(t, "[starter]\nlast-base = old\n[bases]\nold = D:\\old\n[mods]\nenabled = alpha\n[mod.alpha]\nmood = grim\n[options]\nsaves = D:\\saves\n")
 	before, _ := os.ReadFile(r.ini)
@@ -108,6 +112,10 @@ func TestSavingKeepsWhatThisWindowDidNotChange(t *testing.T) {
 		t.Fatalf("status %q, an unreadable file became\n%s", a.status, now)
 	}
 	settingsReadFile = read
+	a.speak(1)
+	if len(a.s.Bases) != 2 || !a.s.modEnabled("alpha") || a.lang() != "ru" {
+		t.Fatalf("after the language %q %+v", a.status, a.s)
+	}
 	a.save()
 	if a.statusBad || a.s.Saves != `D:\saves` || len(a.s.Bases) != 2 || !a.s.modEnabled("alpha") {
 		t.Fatalf("status %q, settings %+v", a.status, a.s)
@@ -651,10 +659,20 @@ func TestWheelScrollsOnlyOverLists(t *testing.T) {
 
 func TestScreenshotWritesAPNGWithoutAWindow(t *testing.T) {
 	r := newRig(t, "[starter]\nlast-base = en\n[bases]\nen = {root}\n")
+	for page, size := range map[string]image.Point{"front": {960, 720}, "modules": {winW, winH}} {
+		checkScreenshot(t, r, page, size)
+	}
+	if code := run([]string{"-ini", r.ini, "-screenshot", "x.png", "-screenshot-page", "nowhere"}, nil, io.Discard); code == 0 {
+		t.Error("a page the starter does not have was drawn")
+	}
+}
+
+func checkScreenshot(t *testing.T, r *rig, page string, size image.Point) {
+	t.Helper()
 	out := filepath.Join(t.TempDir(), "starter.png")
 	var stderr strings.Builder
-	if code := run([]string{"-ini", r.ini, "-screenshot", out}, nil, &stderr); code != 0 {
-		t.Fatalf("exit %d: %s", code, stderr.String())
+	if code := run([]string{"-ini", r.ini, "-screenshot", out, "-screenshot-page", page}, nil, &stderr); code != 0 {
+		t.Fatalf("%s: exit %d: %s", page, code, stderr.String())
 	}
 	f, err := os.Open(out)
 	if err != nil {
@@ -662,14 +680,14 @@ func TestScreenshotWritesAPNGWithoutAWindow(t *testing.T) {
 	}
 	defer f.Close()
 	img, err := witness.Decode(f)
-	if err != nil || img.Bounds() != image.Rect(0, 0, winW, winH) {
+	if err != nil || img.Bounds() != (image.Rectangle{Max: size}) {
 		t.Fatalf("%v %v", img, err)
 	}
 	// the window is not blank: more than one colour is present
 	first := img.At(0, 0)
 	varied := false
-	for y := 0; y < winH && !varied; y += 3 {
-		for x := 0; x < winW; x += 3 {
+	for y := 0; y < size.Y && !varied; y += 3 {
+		for x := 0; x < size.X; x += 3 {
 			if img.At(x, y) != first {
 				varied = true
 				break

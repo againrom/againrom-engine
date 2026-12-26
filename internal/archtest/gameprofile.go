@@ -55,6 +55,7 @@ const savPath = "againrom/pkg/formats/sav"
 // file#function. The two campaign service implementations, and the one
 // picker that chooses between them from the edition's campaign model.
 var ProfileAllowed = map[string]string{
+	"cmd/starter/front.go#gameOf":                       "the starter's front page has one logo per game and finds the game of each folder",
 	"pkg/game/campaignfirst.go":                         "the first game's campaign service refuses a second-campaign record and another game's save",
 	"pkg/game/campaignsecond.go":                        "the second game's campaign service guards its own state and refuses another game's save",
 	"pkg/game/campaignservice.go#campaignOf":            "the one picker of the campaign service",

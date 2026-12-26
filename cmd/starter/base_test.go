@@ -138,7 +138,7 @@ func TestSecondGameRootIsSelectableAndLaunches(t *testing.T) {
 		t.Fatalf("rows = %q", rows)
 	}
 	do(t, a, action{aSelectBase, 1})
-	if want := "rom2-ru (Rage of Mages II, Russian; exact build)"; a.status != want || a.statusBad {
+	if want := "rom2-ru (Аллоды II: Повелитель Душ, русская; точная сборка)"; a.status != want || a.statusBad {
 		t.Fatalf("status %q, want %q", a.status, want)
 	}
 	do(t, a, action{kind: aPlay})

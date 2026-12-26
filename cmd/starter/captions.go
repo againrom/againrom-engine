@@ -112,6 +112,48 @@ const (
 	cAbout        captionID = "about"
 	cClose        captionID = "close"
 
+	cFrontPage      captionID = "front-page"
+	cGameFolders    captionID = "game-folders"
+	cNameFirst      captionID = "name-first"
+	cNameSecond     captionID = "name-second"
+	cFrontMods      captionID = "front-mods"
+	cFrontEditor    captionID = "front-editor"
+	cFrontExit      captionID = "front-exit"
+	cFrontBack      captionID = "front-back"
+	cWhichEditor    captionID = "which-editor"
+	cNameGame       captionID = "name-game"
+	cFoundGame      captionID = "found-game"
+	cClickTake      captionID = "click-take"
+	cClickName      captionID = "click-name"
+	cNameTheFolder  captionID = "name-the-folder"
+	cHintPlain      captionID = "hint-plain"
+	cHintMods       captionID = "hint-mods"
+	cHintEditor     captionID = "hint-editor"
+	cHintRefused    captionID = "hint-refused"
+	cFolderOther    captionID = "folder-other"
+	cFrontTitle     captionID = "front-title"
+	cFolderTaken    captionID = "folder-taken"
+	cFolderNotTaken captionID = "folder-not-taken"
+	cNoFiles        captionID = "no-files"
+	cMixedShort     captionID = "mixed-short"
+	cSameNames      captionID = "same-names"
+	cCannotRead     captionID = "cannot-read"
+	cBaseDemo       captionID = "base-demo"
+	cBaseFirstEN    captionID = "base-first-en"
+	cBaseFirstRU    captionID = "base-first-ru"
+	cBaseSecondEN   captionID = "base-second-en"
+	cBaseSecondRU   captionID = "base-second-ru"
+	cBaseFirst      captionID = "base-first"
+	cBaseSecond     captionID = "base-second"
+	cBuildExact     captionID = "build-exact"
+	cBuildLike      captionID = "build-like"
+	cBuildUnknown   captionID = "build-unknown"
+	cDemoMissions   captionID = "demo-missions"
+	cDemoLacks      captionID = "demo-lacks"
+	cStarterLang    captionID = "starter-language"
+	cLangName       captionID = "language-name"
+	cLangMark       captionID = "language-mark"
+
 	cReadSettingsFailed captionID = "read-settings-failed"
 	cSettingsLine       captionID = "settings-line"
 	cFolderNotWritable  captionID = "folder-not-writable"
@@ -312,6 +354,48 @@ var captionRows = []captionRow{
 	row(cClose, "Close", "Закрыть", "main.txt: Close"),
 	row(cAbout, "About", "О программе", ""),
 
+	row(cFrontPage, "Front page", "На главную", ""),
+	row(cGameFolders, "Game folders", "Папки игр", ""),
+	row(cNameFirst, "Rage of Mages", "Аллоды: Печать Тайны", ""),
+	row(cNameSecond, "Rage of Mages II: Necromancer", "Аллоды II: Повелитель Душ", ""),
+	row(cFrontMods, "Modules", "Подключаемые модули", ""),
+	row(cFrontEditor, "Editor", "Редактор", ""),
+	row(cFrontExit, "Exit", "Выход", ""),
+	row(cFrontBack, "Back", "Назад", ""),
+	row(cWhichEditor, "Editor: which game?", "Редактор: какая игра?", ""),
+	row(cNameGame, "Choose a game folder first", "Сначала укажите папку игры", ""),
+	row(cFoundGame, "Found: %s", "Нашлась сама: %s", ""),
+	row(cClickTake, "Click to use it", "Нажмите, чтобы взять ее", ""),
+	row(cClickName, "Click to choose its folder", "Нажмите, чтобы указать папку", ""),
+	row(cNameTheFolder, "The folder of the game %s", "Папка игры %s", ""),
+	row(cHintPlain, "Play without modules", "Играть без модулей", ""),
+	row(cHintMods, "Play. Modules on: %d", "Играть. Модулей включено: %d", ""),
+	row(cHintRefused, "Will not start: mod %s: %s", "Не запустится: мод %s: %s", ""),
+	row(cFolderOther, "This is the folder of the other game, %s; it was taken as such", "Это папка другой игры, %s; она указана для нее", ""),
+	row(cFrontTitle, "Starter %s", "Стартер %s", ""),
+	row(cFolderTaken, "folder taken: %s", "папка указана: %s", ""),
+	row(cFolderNotTaken, "This folder was not taken: %s", "Эта папка не подошла: %s", ""),
+	row(cNoFiles, "missing %s", "нет файлов: %s", ""),
+	row(cMixedShort, "main.res and world.res are of different games", "main.res и world.res от разных игр", ""),
+	row(cSameNames, "%s differ only in letter case", "%s различаются только регистром букв", ""),
+	row(cCannotRead, "%s cannot be read", "%s не читается", ""),
+	row(cBaseDemo, "Rage of Mages demo 1.01", "Аллоды: Печать Тайны, демо 1.01", ""),
+	row(cBaseFirstEN, "Rage of Mages, English", "Аллоды: Печать Тайны, английская", ""),
+	row(cBaseFirstRU, "Rage of Mages, Russian", "Аллоды: Печать Тайны, русская", ""),
+	row(cBaseSecondEN, "Rage of Mages II, English", "Аллоды II: Повелитель Душ, английская", ""),
+	row(cBaseSecondRU, "Rage of Mages II, Russian", "Аллоды II: Повелитель Душ, русская", ""),
+	row(cBaseFirst, "Rage of Mages, unrecognised build", "Аллоды: Печать Тайны, неизвестная сборка", ""),
+	row(cBaseSecond, "Rage of Mages II, unrecognised build", "Аллоды II: Повелитель Душ, неизвестная сборка", ""),
+	row(cBuildExact, "exact build", "точная сборка", ""),
+	row(cBuildLike, "unrecognised build, matched by language", "неизвестная сборка, определена по языку", ""),
+	row(cBuildUnknown, "unrecognised build and language", "неизвестные сборка и язык", ""),
+	row(cDemoMissions, "ships missions 41, 51 and 91 only; the campaign registry declares the full set", "в ней только миссии 41, 51 и 91, а в списке кампании они все", ""),
+	row(cDemoLacks, "ships no character generation, document or training art", "в ней нет создания персонажа, картинок документов и обучения", ""),
+	row(cStarterLang, "Starter language", "Язык стартера", ""),
+	row(cLangName, "English", "Русский", ""),
+	row(cLangMark, "EN", "RU", ""),
+	row(cHintEditor, "Open %s in the editor", "Открыть в редакторе «%s»", ""),
+
 	row(cReadSettingsFailed, "cannot read settings %s: %v", "не удалось прочитать установки %s: %v", ""),
 	row(cSettingsLine, "settings %s: %s (%d such line(s); the lines are kept as they are)", "установки %s: %s (таких строк: %d; строки оставлены как есть)", ""),
 	row(cFolderNotWritable, "settings folder is not writable, Save settings will fail: %v", "папка установок закрыта для записи, \"Сохранить установки\" не сработает: %v", ""),
@@ -320,14 +404,14 @@ var captionRows = []captionRow{
 	row(cModFolderMissing, "%s: folder not found in the mods directory", "%s: папка не найдена среди модов", ""),
 	row(cProblemMissing, "folder not found", "папка не найдена", ""),
 	row(cModCannotEnable, "mod %s cannot be enabled: %s", "мод %s нельзя включить: %s", ""),
-	row(cTypeFolder, "type or paste the folder of a game install first", "сначала введите или вставьте папку установленной игры", ""),
+	row(cTypeFolder, "type or paste the folder of a game first", "сначала введите или вставьте папку игры", ""),
 	row(cNotFolder, "%s is not a folder", "%s - не папка", ""),
 	row(cAdded, "added %s: %s", "добавлено %s: %s", ""),
-	row(cAddedNotInstall, "added %s, but it is not an install: missing %s", "добавлено %s, но это не копия игры: нет файлов: %s", ""),
+	row(cAddedNotInstall, "added %s, but it is not an install: %s", "добавлено %s, но папка не годится: %s", ""),
 	row(cSaveFailed, "cannot save settings: %v", "не удалось сохранить установки: %v", "dialogs.txt: Save Game, Reset settings"),
 	row(cSaved, "settings saved to %s", "установки сохранены в %s", "dialogs.txt: Reset settings"),
 	row(cNoBaseSelected, "no base game selected", "основная игра не выбрана", ""),
-	row(cBaseNotInstall, "base %s is not an install: missing %s", "%s - не копия игры, нет файлов: %s", ""),
+	row(cBaseNotInstall, "base %s is not an install: %s", "%s не годится: %s", ""),
 	row(cModUnusable, "mod %s is enabled but cannot be used: %s", "мод %s включен, но непригоден: %s", ""),
 	row(cGameNotFound, "game program not found: %s", "программа игры не найдена: %s", ""),
 	row(cCannotPlay, "cannot play: %v", "не удалось начать игру: %v", ""),
@@ -347,7 +431,7 @@ var captionRows = []captionRow{
 
 	row(cUnrecognised, " (unrecognised build)", " (неизвестная сборка)", ""),
 	row(cHasLimits, ", has limits", ", есть ограничения", ""),
-	row(cInstallOf, "%s install", "копия игры: %s", ""),
+	row(cInstallOf, "%s install", "копия игры, язык %s", ""),
 	row(cNoCharGen, "no character generation, new game opens mission %d", "нет создания персонажа, новая игра открывает миссию %d", "main.txt: New Character, Mission Completed"),
 	row(cBadVolume, "volume %q is not a number from 0 to 100", "громкость %q - не число от 0 до 100", "dialogs.txt: Music volume"),
 	row(cPickerMission, "picker and mission cannot both be set", "выбор карты и номер миссии нельзя задать вместе", ""),
@@ -356,20 +440,20 @@ var captionRows = []captionRow{
 	row(cExtraMode, "remove %s from extra arguments to run the check", "для проверки уберите %s из дополнительных аргументов", ""),
 
 	row(cBaseGone, "%s  %s  folder not found", "%s  %s  папка не найдена", ""),
-	row(cBaseError, "%s  %s  cannot be read: %s", "%s  %s  не читается: %s", ""),
+	row(cBaseError, "%s  %s  cannot be used: %s", "%s  %s  не годится: %s", ""),
 	row(cFolderGone, "Folder not found: %s", "Папка не найдена: %s", ""),
-	row(cFolderGoneDo, "Check the drive and the path, then click this row again.", "Проверьте диск и путь, затем щелкните эту строку еще раз.", ""),
+	row(cFolderGoneDo, "Check the drive and the path, or choose another folder.", "Проверьте диск и путь или укажите другую папку.", ""),
 	row(cNotGame, "Not a game folder. Missing files: %s", "Это не папка игры. Нет файлов: %s", ""),
-	row(cNotGameDo, "Choose the folder of the installed game, the one where main.res lies.", "Укажите папку установленной игры - ту, где лежит main.res.", ""),
-	row(cNotGameCopy, "A disc or a partly copied folder is not enough: install the game, copy the whole folder.", "Диска или части папки мало: установите игру и копируйте ее папку целиком.", ""),
+	row(cNotGameDo, "Choose the game folder, the one that holds main.res", "Укажите папку игры, ту, где лежит main.res", ""),
+	row(cNotGameCopy, "A disc or a part of the folder is not enough: copy all the .res files of the game.", "Диска или части папки мало: скопируйте все файлы .res игры.", ""),
 	row(cIncomplete, "The copy of %s is incomplete. Missing files: %s", "Копия %s неполная. Нет файлов: %s", ""),
-	row(cIncompleteDo, "Copy these files from the installed game, or install the game again.", "Скопируйте эти файлы из установленной игры или установите игру заново.", ""),
+	row(cIncompleteDo, "Copy these files from the same game.", "Скопируйте эти файлы из той же игры.", ""),
 	row(cUnreadable, "The folder cannot be read: %s", "Папка не читается: %s", ""),
 	row(cUnreadableDo, "Check access rights and that no two file names differ only in letter case.", "Проверьте права доступа и нет ли имен, различающихся только регистром букв.", ""),
 	row(cOtherGame, "main.res and world.res are of different games of the series.", "main.res и world.res от разных игр серии.", ""),
 	row(cOtherGameDo, "Copy all the .res files from one game.", "Скопируйте все файлы .res из одной игры.", ""),
 	row(cDamaged, "main.res cannot be read: it is damaged or copied only in part.", "main.res не читается: файл поврежден или скопирован не до конца.", ""),
-	row(cDamagedDo, "Copy main.res again from the installed game.", "Скопируйте main.res из установленной игры еще раз.", ""),
+	row(cDamagedDo, "Copy main.res again from the game.", "Скопируйте main.res из игры еще раз.", ""),
 	row(cUntested, "This edition or language was not tested. All main files are there, you can play.", "Это издание или язык не проверялись. Основные файлы на месте, играть можно.", ""),
 	row(cStartedUntried, "started %s; this edition or language was not tested", "запущено: %s; это издание или язык не проверялись", ""),
 
@@ -423,15 +507,30 @@ func (e *captionError) Error() string { return caption(locale.Fallback, e.id, e.
 
 func captionErr(id captionID, args ...any) error { return &captionError{id, args} }
 
-// t is a caption in the language of the selected base.
-func (a *app) t(id captionID, args ...any) string { return caption(a.lang(), id, args...) }
+// t is a caption in the starter's language, an error among args as errText.
+func (a *app) t(id captionID, args ...any) string {
+	said := make([]any, len(args))
+	for i, arg := range args {
+		if err, ok := arg.(error); ok {
+			arg = a.errText(err)
+		}
+		said[i] = arg
+	}
+	return caption(a.lang(), id, said...)
+}
 
-// errText is err as the window shows it: a caption error in the language of
-// the selected base, any other error as it reads.
+// worded is a part of a caption that is itself put into words: it is asked at
+// each showing, so it follows a change of the language.
+type worded func() string
+
+func (w worded) String() string { return w() }
+
+// errText is err as the window shows it: a caption error in the starter's
+// language, any other error as it reads.
 func (a *app) errText(err error) string {
 	var ce *captionError
 	if errors.As(err, &ce) {
-		return caption(a.lang(), ce.id, ce.args...)
+		return a.t(ce.id, ce.args...)
 	}
 	return err.Error()
 }

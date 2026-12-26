@@ -2,10 +2,12 @@ package main
 
 import (
 	"errors"
+	"io/fs"
 	"strings"
 
 	basepkg "againrom/pkg/base"
 	"againrom/pkg/installinfo"
+	"againrom/pkg/installpath"
 	"againrom/pkg/locale"
 )
 
@@ -21,60 +23,91 @@ func untested(info installinfo.Info) bool {
 	return info.Valid() && info.Base.Profile.Known() && !info.Base.Exact
 }
 
-// lacking is what a status line says an install that cannot be used lacks.
-func (a *app) lacking(info installinfo.Info) string {
-	if len(info.Missing) > 0 {
-		return strings.Join(info.Missing, ", ")
+// notInstall says why the folder with this key cannot be used.
+func notInstall(key string, info installinfo.Info) error {
+	return captionErr(cBaseNotInstall, key, folderProblem(info))
+}
+
+// folderProblem is what is wrong with a folder that is no install.
+func folderProblem(info installinfo.Info) error {
+	var mixed *basepkg.MixedError
+	var names *installpath.AmbiguousError
+	var file *fs.PathError
+	switch err := info.BaseErr; {
+	case info.NoFolder:
+		return captionErr(cProblemMissing)
+	case len(info.Missing) > 0:
+		return captionErr(cNoFiles, strings.Join(info.Missing, ", "))
+	case err == nil:
+		return captionErr(cProblemMissing)
+	case errors.As(err, &mixed):
+		return captionErr(cMixedShort)
+	case errors.As(err, &names):
+		return captionErr(cSameNames, strings.Join(names.Names, ", "))
+	case errors.As(err, &file):
+		return captionErr(cCannotRead, file.Path)
+	default:
+		return err
 	}
-	if info.NoFolder || info.BaseErr == nil {
-		return a.t(cProblemMissing)
-	}
-	return info.BaseErr.Error()
 }
 
 // explainBase puts into the output box what is wrong with the selected base and
-// what to do, and empties it for a base with nothing to say. A folder whose
-// language cannot be read is answered in every language.
+// what to do, and empties it for a base with nothing to say.
 func (a *app) explainBase() {
-	root, ok := a.selectedRoot()
-	if !ok {
-		return
-	}
-	info := a.infos[root]
-	langs := []string{a.lang()}
-	if _, known := locale.ByEntry(info.Language); !known && !info.Valid() {
-		langs = nil
-		for _, l := range locale.All() {
-			langs = append(langs, l.Code)
-		}
-	}
-	a.output, a.dirty = nil, true
-	for _, lang := range langs {
-		a.output = append(a.output, answer(lang, root, info)...)
+	if root, ok := a.selectedRoot(); ok {
+		a.explain(root)
 	}
 }
 
-// answer is the lines about the install at root in lang.
-func answer(lang, root string, info installinfo.Info) []string {
-	say := func(id captionID, args ...any) string { return caption(lang, id, args...) }
+func (a *app) explain(root string) {
+	info := a.infos[root]
+	a.tell(func() []string { return a.answer(root, info) })
+}
+
+// tell puts lines into the output box, and asks for them anew in another
+// language.
+func (a *app) tell(lines func() []string) {
+	a.output, a.outputWords = lines(), lines
+	a.dirty, a.front.noted = true, false
+}
+
+// answer is the lines about the install at root.
+func (a *app) answer(root string, info installinfo.Info) []string {
 	missing := strings.Join(info.Missing, ", ")
 	var partial *basepkg.PartialError
 	var mixed *basepkg.MixedError
 	switch {
 	case info.NoFolder:
-		return []string{say(cFolderGone, root), say(cFolderGoneDo)}
+		return []string{a.t(cFolderGone, root), a.t(cFolderGoneDo)}
 	case errors.As(info.BaseErr, &partial):
-		return []string{say(cIncomplete, partial.Profile, missing), say(cIncompleteDo)}
+		return []string{a.t(cIncomplete, a.baseText(partial.Profile), missing), a.t(cIncompleteDo)}
 	case len(info.Missing) > 0:
-		return []string{say(cNotGame, missing), say(cNotGameDo), say(cNotGameCopy)}
+		return []string{a.t(cNotGame, missing), a.t(cNotGameDo), a.t(cNotGameCopy)}
 	case errors.As(info.BaseErr, &mixed):
-		return []string{say(cOtherGame), say(cOtherGameDo)}
+		return []string{a.t(cOtherGame), a.t(cOtherGameDo)}
 	case info.BaseErr != nil:
-		return []string{say(cUnreadable, info.BaseErr.Error()), say(cUnreadableDo)}
+		return []string{a.t(cUnreadable, folderProblem(info)), a.t(cUnreadableDo)}
 	case !untested(info):
 		return nil
 	case info.Language == "":
-		return []string{say(cDamaged), say(cDamagedDo)}
+		return []string{a.t(cDamaged), a.t(cDamagedDo)}
 	}
-	return []string{say(cUntested)}
+	return []string{a.t(cUntested)}
+}
+
+// baseTexts are the texts of pkg/base the starter shows, by their English
+// words. Any other text of it is shown as it reads.
+var baseTexts = []captionID{
+	cBaseDemo, cBaseFirstEN, cBaseFirstRU, cBaseSecondEN, cBaseSecondRU, cBaseFirst, cBaseSecond,
+	cBuildExact, cBuildLike, cBuildUnknown, cDemoMissions, cDemoLacks,
+}
+
+// baseText is a text of pkg/base in the starter's language.
+func (a *app) baseText(s string) string {
+	for _, id := range baseTexts {
+		if caption(locale.Fallback, id) == s {
+			return a.t(id)
+		}
+	}
+	return s
 }

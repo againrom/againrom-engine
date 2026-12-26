@@ -49,10 +49,14 @@ func TestSettingsRowsKeepTheRowPositions(t *testing.T) {
 			if i != 20 {
 				t.Errorf("load unmarked at row %d, want 20", i)
 			}
+		case rowLanguage:
+			if i != 21 {
+				t.Errorf("starter language at row %d, want 21", i)
+			}
 		}
 	}
-	if len(seen) != len(want) || len(settingsRows) != 21 {
-		t.Errorf("%d setting rows and %d lines; want %d and 21", len(seen), len(settingsRows), len(want))
+	if len(seen) != len(want) || len(settingsRows) != 22 {
+		t.Errorf("%d setting rows and %d lines; want %d and 22", len(seen), len(settingsRows), len(want))
 	}
 	for language, label := range map[string]string{
 		"english": "Keep the mouse in the game window",

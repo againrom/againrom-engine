@@ -22,6 +22,14 @@ var notCaption = map[string]string{
 	"version":               "background result kind",
 	"editor":                "background result kind",
 	"failed":                "background result kind",
+	"art":                   "background result kind",
+	"front":                 "page name of -screenshot-page",
+	"second":                "page name of -screenshot-page",
+	"modules":               "page name of -screenshot-page",
+	"settings":              "page name of -screenshot-page",
+	"about":                 "page name of -screenshot-page",
+	"refused":               "page name of -screenshot-page",
+	"graphics.res":          "archive name",
 	"unknown":               "game version sentinel compared against, shown through a caption",
 	".starter-ini-*":        "temporary file pattern",
 	".starter-write-test-*": "temporary file pattern",
@@ -121,7 +129,7 @@ var starterFiles = []struct {
 	errorsOnly bool
 }{
 	{"app.go", false}, {"render.go", false}, {"window.go", false}, {"folderdialog.go", false}, {"settings.go", true},
-	{"about.go", false}, {"folderanswer.go", false},
+	{"about.go", false}, {"folderanswer.go", false}, {"front.go", false}, {"frontface.go", false},
 }
 
 // TestNoCaptionLiteralOutsideTable fails when a starter file holds a caption

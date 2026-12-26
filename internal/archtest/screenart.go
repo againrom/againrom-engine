@@ -33,6 +33,7 @@ var screenArtOtherKinds = map[string]string{
 	"pkg/game/cursor.go":            "cursors",
 	"pkg/game/cursorregistry.go":    "cursors",
 	"pkg/game/font.go":              "fonts",
+	"pkg/starterart/starterart.go":  "the pictures the starter cuts, a program that does not link the game",
 	"pkg/game/inventory.go":         "item icons",
 	"pkg/game/modpicture.go":        "a mod's install picture checked against the install's before it is served",
 	"pkg/mod/files.go":              "the kinds of install file a mod may carry",

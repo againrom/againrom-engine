@@ -65,13 +65,30 @@ func fill(dst *image.RGBA, r image.Rectangle, c color.RGBA) {
 	draw.Draw(dst, r, image.NewUniform(c), image.Point{}, draw.Src)
 }
 
-// render draws the whole window.
-func (a *app) render() *image.RGBA {
+// ground is what the items of the shown page are drawn on.
+func (a *app) ground() *image.RGBA {
+	if a.view == viewFront {
+		return a.frontGround()
+	}
 	img := image.NewRGBA(image.Rect(0, 0, winW, winH))
 	fill(img, img.Bounds(), colBackground)
-	fill(img, image.Rect(0, 440+panelH, winW, winH), colPanel)
+	fill(img, image.Rect(0, a.actionsY()+30, winW, winH), colPanel)
 	box, _ := a.outputBox()
 	widgetkit.DrawPanel(img, box, colBackground, colBorder)
+	return img
+}
+
+// pageSize is the size the shown page is laid out for.
+func (a *app) pageSize() (w, h int) {
+	if a.view == viewFront {
+		return frontW, frontH
+	}
+	return winW, winH
+}
+
+// render draws the whole window.
+func (a *app) render() *image.RGBA {
+	img := a.ground()
 	for _, it := range a.layout() {
 		r := it.rect
 		switch it.kind {
@@ -105,6 +122,8 @@ func (a *app) render() *image.RGBA {
 			}
 			mark := widgetkit.CheckSpec{On: it.checked, Style: style}.Mark()
 			drawText(img, fitHead(mark+it.text, r.Dx()-4), r.Min.X+2, r.Min.Y+1, it.tone.color())
+		default:
+			a.drawFront(img, it)
 		}
 	}
 	return img
