@@ -1,8 +1,8 @@
 // Package starterart cuts the pictures of the starter's front page out of the
-// player's own installs: the golden frame of the first game's menu and the
-// logo of each game. Nothing of them is kept: a cut is made of the pixels the
+// player's own installs: the golden frame of the first game's menu, the logo of
+// each game and the parchment both show their documents on. Nothing of them is kept: a cut is made of the pixels the
 // install holds, by their colour, each time the starter runs. The glow behind
-// them and the starter's own letters are drawn here from numbers and hold no
+// them, the starter's own letters and its own parchment are drawn here from numbers and hold no
 // picture of a game.
 package starterart
 
@@ -46,8 +46,9 @@ var (
 )
 
 const (
-	menuPicture = "main/graphics/mainmenu/menu_.bmp"
-	menuPlates  = "main/graphics/mainmenu/menumask.bmp"
+	menuPicture  = "main/graphics/mainmenu/menu_.bmp"
+	menuPlates   = "main/graphics/mainmenu/menumask.bmp"
+	paperPicture = "graphics/interface/docs/sheet.bmp"
 )
 
 // PageW and PageH are the size of the menu picture, and so of the page.
@@ -80,6 +81,40 @@ func ReadLogo(src Source, title Title) (*image.RGBA, error) {
 	}
 	return nil, missed
 }
+
+// ReadSheet is the parchment of the documents, which both games hold, with its
+// red seal, PageW wide and PageH high and clear outside.
+func ReadSheet(src Source) (*image.RGBA, error) {
+	pic, err := read(src, paperPicture)
+	if err != nil {
+		return nil, err
+	}
+	if pic.Rect.Size() != image.Pt(PageW, PageH) {
+		return nil, fmt.Errorf("%s: %v is not the size of the page", paperPicture, pic.Rect.Size())
+	}
+	sheet, err := shown(paperPicture, parchment(pic), leastFrame)
+	if err != nil {
+		return nil, err
+	}
+	// Dark ink must be readable on it.
+	light, n := 0, 0
+	for y := writing.Min.Y; y < writing.Max.Y; y += 4 {
+		for x := writing.Min.X; x < writing.Max.X; x += 4 {
+			c := sheet.RGBAAt(x, y)
+			light, n = light+int(max(c.R, c.G, c.B)), n+1
+		}
+	}
+	if light/n < leastLight {
+		return nil, fmt.Errorf("%s: too dark to write on", paperPicture)
+	}
+	return sheet, nil
+}
+
+// writing is where the pages of the starter put their lines, leastLight how
+// light the paper is there at least.
+var writing = image.Rect(80, 60, 560, 420)
+
+const leastLight = 90
 
 // ReadFrame is the golden frame of the first game's menu, PageW wide and PageH
 // high, clear inside and outside.

@@ -87,17 +87,17 @@ func newRig(t *testing.T, iniText string) *rig {
 	return r
 }
 
-// app is a starter on the page of the game folders and the mods.
+// app is a starter on the page of the mods of the first game.
 func (r *rig) app() *app {
 	a := newApp(r.ini, r.self, "windows", "0.1.0", r.fakes.deps())
 	a.poll()
-	a.setView(viewMain)
+	a.setView(viewMods)
 	return a
 }
 
 // A settings file that could not be read at the start, and one another window
-// wrote meanwhile, keep every entry this window did not change. A press on RU or
-// EN reads the file again as Save settings does.
+// wrote meanwhile, keep every entry this window did not change. Each change is
+// written at once.
 func TestSavingKeepsWhatThisWindowDidNotChange(t *testing.T) {
 	r := newRig(t, "[starter]\nlast-base = old\n[bases]\nold = D:\\old\n[mods]\nenabled = alpha\n[mod.alpha]\nmood = grim\n[options]\nsaves = D:\\saves\n")
 	before, _ := os.ReadFile(r.ini)
@@ -105,32 +105,26 @@ func TestSavingKeepsWhatThisWindowDidNotChange(t *testing.T) {
 	defer func() { settingsReadFile = read }()
 	settingsReadFile = func(string) ([]byte, error) { return nil, os.ErrPermission }
 	a := r.app()
-	a.addText = r.root
-	a.addBase()
-	a.save()
+	nameFolder(t, a, 0, r.root)
 	if now, _ := os.ReadFile(r.ini); !a.statusBad || string(now) != string(before) {
 		t.Fatalf("status %q, an unreadable file became\n%s", a.status, now)
 	}
 	settingsReadFile = read
-	a.speak(1)
-	if len(a.s.Bases) != 2 || !a.s.modEnabled("alpha") || a.lang() != "ru" {
+	a.apply(action{aLanguage, 1})
+	if a.s.Saves != `D:\saves` || len(a.s.Bases) != 2 || !a.s.modEnabled(0, "alpha") || a.lang() != "ru" {
 		t.Fatalf("after the language %q %+v", a.status, a.s)
-	}
-	a.save()
-	if a.statusBad || a.s.Saves != `D:\saves` || len(a.s.Bases) != 2 || !a.s.modEnabled("alpha") {
-		t.Fatalf("status %q, settings %+v", a.status, a.s)
 	}
 
 	other := r.app()
-	other.s.toggleMod("beta")
+	other.s.toggleMod(0, "beta")
 	other.s.Volume = "40"
-	other.save()
-	a.s.toggleMod("alpha")
+	other.keep()
+	a.s.toggleMod(0, "alpha")
 	a.s.Markers = true
-	a.save()
+	a.keep()
 	f, _ := ini.Parse(mustRead(t, r.ini))
 	got := loadSettings(f)
-	if len(got.Bases) != 2 || !slices.Equal(got.Enabled, []string{"beta"}) || got.Volume != "40" || !got.Markers || got.Saves != `D:\saves` {
+	if len(got.Bases) != 2 || !slices.Equal(got.Mods[0].On, []string{"beta"}) || got.Volume != "40" || !got.Markers || got.Saves != `D:\saves` {
 		t.Fatalf("after two windows %+v", got)
 	}
 	if v, _ := got.modValue("alpha", "mood"); v != "grim" {
@@ -173,20 +167,30 @@ func do(t *testing.T, a *app, act action) {
 	t.Fatalf("no item carries %+v", act)
 }
 
-// openSettings clicks the Settings button.
-func openSettings(t *testing.T, a *app) {
+// nameFolder types the folder of the game i on the settings page.
+func nameFolder(t *testing.T, a *app, i int, path string) {
 	t.Helper()
-	do(t, a, action{kind: aSettingsOpen})
-	if a.view != viewSettings {
-		t.Fatal("the Settings button did not open the settings view")
-	}
+	a.setView(viewSettings)
+	typeInto(t, a, fFolder0+fieldID(i), path)
+	a.enter()
 }
 
+// onTab shows the tab i of all settings.
+func onTab(a *app, i int) {
+	a.allTab = i
+	a.setView(viewAllSettings)
+}
+
+// typeInto types s in place of what the field id holds; Enter is left to the
+// test.
 func typeInto(t *testing.T, a *app, id fieldID, s string) {
 	t.Helper()
 	do(t, a, action{aFocus, int(id)})
 	if a.focus != id {
 		t.Fatalf("focus %v, want %v", a.focus, id)
+	}
+	for a.draft != "" {
+		a.backspace()
 	}
 	a.typed(s)
 }
@@ -211,7 +215,7 @@ func TestMalformedIniLineIsReportedNotFatal(t *testing.T) {
 	if got, ok := a.selectedRoot(); !ok || got != r.root {
 		t.Fatalf("base lost: %q %v", got, ok)
 	}
-	a.save()
+	a.apply(action{kind: aMarkers})
 	data, _ := os.ReadFile(r.ini)
 	if !strings.Contains(string(data), "not a pair\n") {
 		t.Fatalf("malformed line dropped by save:\n%s", data)
@@ -241,7 +245,7 @@ func TestIniFolderThatCannotBeWrittenIsReportedAndTheWindowKeepsRunning(t *testi
 	if err := os.WriteFile(blocker, []byte("file"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	do(t, a, action{kind: aSave})
+	a.apply(action{kind: aMarkers})
 	if !a.statusBad || !strings.Contains(a.status, "cannot save") || a.closing {
 		t.Fatalf("status %q", a.status)
 	}
@@ -280,24 +284,22 @@ func TestGameAndEditorReceiveTheFoldersTheStarterChecked(t *testing.T) {
 	if !reflect.DeepEqual(r.fakes.started, want) {
 		t.Fatalf("started %q, want %q (%s)", r.fakes.started, want, a.status)
 	}
-	a.focus = fModsDir
-	a.typed("-missing")
-	do(t, a, action{kind: aPlay})
+	typeInto(t, a, fModsDir, mods+"-missing")
+	a.enter()
+	a.play()
 	if !a.statusBad || !strings.Contains(a.status, "alpha") || !reflect.DeepEqual(r.fakes.started, want) {
 		t.Fatalf("used old mods after editing the folder: %q, %s", r.fakes.started, a.status)
 	}
 }
 
-func TestAddingABaseByTypingOrPasting(t *testing.T) {
+// A folder is named by typing or pasting. One that is no install is refused, a
+// good one stays beside the one named before and either can be used again.
+func TestNamingAFolderByTypingOrPasting(t *testing.T) {
 	r := newRig(t, "")
 	a := r.app()
-	typeInto(t, a, fAddBase, r.root)
-	a.enter()
-	if got, ok := a.selectedRoot(); !ok || got != r.root || a.s.LastBase != "en" {
-		t.Fatalf("not added: %q %v %q", got, ok, a.s.LastBase)
-	}
-	if a.statusBad || !strings.Contains(a.status, "english") || a.addText != "" {
-		t.Fatalf("status %q bad=%v add=%q", a.status, a.statusBad, a.addText)
+	nameFolder(t, a, 0, r.root)
+	if got, ok := a.selectedRoot(); !ok || got != r.root || a.s.LastBase != "en" || a.statusBad || a.focus != fNone {
+		t.Fatalf("not taken: %q %v %q %q", got, ok, a.s.LastBase, a.status)
 	}
 	// paste a quoted path with a trailing line break, as Explorer copies one
 	other := filepath.Join(r.dir, "second")
@@ -305,26 +307,28 @@ func TestAddingABaseByTypingOrPasting(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.fakes.clipboard = "\"" + other + "\"\r\n"
-	do(t, a, action{aFocus, int(fAddBase)})
-	a.pasteText()
-	do(t, a, action{kind: aAddBase})
-	if got, _ := a.s.basePath("second"); got != other {
-		t.Fatalf("pasted base: %+v", a.s.Bases)
+	for _, bad := range []string{other, filepath.Join(r.dir, "nosuch")} {
+		typeInto(t, a, fFolder0, "")
+		if a.pasteText(); bad != other {
+			typeInto(t, a, fFolder0, bad)
+		}
+		if a.enter(); a.focus != fFolder0 || len(a.s.Bases) != 1 {
+			t.Fatalf("%s was taken: %+v", bad, a.s.Bases)
+		}
+		if a.escape(); a.focus != fNone || a.view != viewSettings {
+			t.Fatal("Escape did not leave the field alone")
+		}
 	}
-	if !a.statusBad || !strings.Contains(a.status, "not an install") {
-		t.Fatalf("an invalid root was not flagged: %q", a.status)
-	}
-	// a path that is not a folder is refused and adds nothing
-	typeInto(t, a, fAddBase, filepath.Join(r.dir, "nosuch"))
-	a.enter()
-	if len(a.s.Bases) != 2 || !a.statusBad {
-		t.Fatalf("bases %+v status %q", a.s.Bases, a.status)
+	r.fakes.validRoots[other] = r.fakes.validRoots[r.root]
+	nameFolder(t, a, 0, other)
+	if len(a.s.Bases) != 2 || a.s.LastBase != "second" {
+		t.Fatalf("bases %+v", a.s.Bases)
 	}
 	do(t, a, action{aSelectBase, 0})
 	if a.s.LastBase != "en" {
 		t.Fatal(a.s.LastBase)
 	}
-	do(t, a, action{kind: aRemoveBase})
+	do(t, a, action{aRemoveBase, 0})
 	if len(a.s.Bases) != 1 || a.s.LastBase != "second" {
 		t.Fatalf("%+v %q", a.s.Bases, a.s.LastBase)
 	}
@@ -341,41 +345,29 @@ func TestModListOrderAndBrokenFolders(t *testing.T) {
 	if len(rows) != 3 || rows[2].problem == "" || rows[0].problem != "" {
 		t.Fatalf("rows %+v", rows)
 	}
-	do(t, a, action{aToggleMod, 1}) // beta first
-	do(t, a, action{aToggleMod, 1}) // alpha is now row 1
-	if !reflect.DeepEqual(a.s.Enabled, []string{"beta", "alpha"}) {
-		t.Fatalf("enabled %v", a.s.Enabled)
+	a.apply(action{aToggleMod, 1}) // beta first
+	a.apply(action{aToggleMod, 1}) // alpha is now row 1
+	if !reflect.DeepEqual(a.s.Mods[0].On, []string{"beta", "alpha"}) {
+		t.Fatalf("enabled %v", a.s.Mods[0].On)
 	}
 	// without a base nothing is ordered: the enabled mods stand first, unnumbered
 	if rows := a.modRows(); rows[0].id != "alpha" || rows[1].id != "beta" || !rows[0].enabled || rows[0].order != 0 {
 		t.Fatalf("enabled mods are not listed first: %+v", rows)
 	}
-	// and the hint does not say the mods load in the order shown
-	if texts := windowTexts(a); !slices.Contains(texts, a.t(cTickHintPlain)) || slices.Contains(texts, a.t(cTickHint)) {
-		t.Fatalf("hint without a base: %q", texts)
-	}
+	// on a base the load order is mod.Order's, not the order of the ticks
 	a.s.LastBase = "en"
 	a.s.Bases = []base{{Key: "en", Path: r.root}}
 	a.inspectBase(r.root)
-	labels := []string{}
-	for _, it := range a.layout() {
-		if it.kind == iModRow {
-			labels = append(labels, it.text)
-		}
-	}
-	// on a base the load order is mod.Order's, not the order of the ticks
-	if texts := windowTexts(a); !slices.Contains(texts, a.t(cTickHint)) || slices.Contains(texts, a.t(cTickHintPlain)) {
-		t.Fatalf("hint on a base: %q", texts)
-	}
-	if !strings.HasPrefix(labels[0], "1. alpha") || !strings.HasPrefix(labels[1], "2. beta") {
-		t.Fatalf("order not shown: %q", labels)
+	if texts := texts(a); slices.Index(texts, "T alpha 1.0") < 0 || slices.Index(texts, "T alpha 1.0") > slices.Index(texts, "T beta 1.0") || !slices.Contains(texts, a.t(cModOrder)) {
+		t.Fatalf("order not shown: %q", texts)
 	}
 	do(t, a, action{aToggleMod, 2}) // the broken one
-	if a.s.modEnabled("broken") || !a.statusBad {
-		t.Fatalf("a broken manifest was ticked: %v %q", a.s.Enabled, a.status)
+	if a.s.modEnabled(0, "broken") || !a.statusBad {
+		t.Fatalf("a broken manifest was ticked: %v %q", a.s.Mods[0].On, a.status)
 	}
 	// an enabled mod that vanished stays listed, can be unticked, and blocks Play
-	a.s.Enabled = append(a.s.Enabled, "ghost")
+	a.escape() // the refusal
+	a.s.Mods[0].On = append(a.s.Mods[0].On, "ghost")
 	if rows := a.modRows(); rows[2].id != "ghost" || rows[2].problem == "" || rows[2].order != 0 {
 		t.Fatalf("%+v", rows)
 	}
@@ -383,8 +375,9 @@ func TestModListOrderAndBrokenFolders(t *testing.T) {
 	if len(r.fakes.started) != 0 || !a.statusBad || !strings.Contains(a.status, "ghost") {
 		t.Fatalf("started %v status %q", r.fakes.started, a.status)
 	}
+	a.escape()
 	do(t, a, action{aToggleMod, 2})
-	if a.s.modEnabled("ghost") {
+	if a.s.modEnabled(0, "ghost") {
 		t.Fatal("ghost still enabled")
 	}
 }
@@ -394,7 +387,7 @@ func TestPlayStartsTheGameWithTheExactArgumentList(t *testing.T) {
 	r := newRig(t, "[starter]\nlast-base = en\n[bases]\nen = {root}\n"+mods+"[options]\nsound = off\nvolume = 30\nvideo = 4x\nmarkers = true\nextra = -skill axe\n")
 	writeModFolder(t, filepath.Join(r.dir, "mods"), "alpha", goodMod("alpha"))
 	a := r.app()
-	do(t, a, action{kind: aPlay})
+	a.play()
 	want := []string{filepath.Join(r.dir, "againrom.exe"), "-assets", r.root, "-mods", "alpha", "-mods-dir", filepath.Join(r.dir, "mods"),
 		"-sound=false", "-volume", "30", "-4x", "-markers", "-skill", "axe"}
 	if len(r.fakes.started) != 1 || !reflect.DeepEqual(r.fakes.started[0], want) {
@@ -405,14 +398,14 @@ func TestPlayStartsTheGameWithTheExactArgumentList(t *testing.T) {
 	}
 	// A game that ends with an error says so in the status line.
 	r.fakes.failLine = "againrom: no picture"
-	do(t, a, action{kind: aPlay})
+	a.play()
 	a.poll()
 	if !a.statusBad || a.status != "the program ended with an error: againrom: no picture" {
 		t.Fatalf("status %q bad=%v", a.status, a.statusBad)
 	}
 	r.fakes.failLine = ""
 	a.s.CloseOnPlay = true
-	do(t, a, action{kind: aPlay})
+	a.play()
 	if !a.closing || r.fakes.watched {
 		t.Fatalf("close-on-play: closing %v, watched %v", a.closing, r.fakes.watched)
 	}
@@ -425,8 +418,8 @@ func TestPlayRefusals(t *testing.T) {
 	if !a.statusBad || !strings.Contains(a.status, "no base game") {
 		t.Fatalf("%q", a.status)
 	}
-	typeInto(t, a, fAddBase, r.root)
-	a.enter()
+	a.escape()
+	nameFolder(t, a, 0, r.root)
 	a.s.Volume = "loud"
 	a.play()
 	if len(r.fakes.started) != 0 || !strings.Contains(a.status, "volume") {
@@ -472,10 +465,11 @@ func TestCheckRunsTheGameWithCheckAndShowsItsOutput(t *testing.T) {
 		t.Fatalf("output %q status %q", a.output, a.status)
 	}
 	r.fakes.runErr = errors.New("exit status 1")
-	r.fakes.runOut["-check"] = strings.Repeat("install details\r\n", outputLines+1) + "againrom: boom\n"
+	r.fakes.runOut["-check"] = strings.Repeat("install details\r\n", 30) + "againrom: boom\n"
+	do(t, a, backTo)
 	do(t, a, action{kind: aCheck})
 	a.poll()
-	if !a.statusBad || !strings.Contains(a.status, "exit status 1") || !containsText(a, "againrom: boom") {
+	if !a.statusBad || !strings.Contains(a.status, "exit status 1") || len(a.output) != 31 || a.output[0] != "againrom: boom" {
 		t.Fatalf("output %q status %q", a.output, a.status)
 	}
 }
@@ -496,15 +490,9 @@ func TestVersionProbe(t *testing.T) {
 	if a.gameVersion != "1.2.3 deadbeef0000+dirty" {
 		t.Fatal(a.gameVersion)
 	}
-	texts := []string{}
-	for _, it := range a.layout() {
-		if it.kind == iText {
-			texts = append(texts, it.text)
-		}
-	}
-	joined := strings.Join(texts, "\n")
-	if !strings.Contains(joined, "Starter 0.1.0 (") || !strings.Contains(joined, "launches againrom 1.2.3 deadbeef0000+dirty") {
-		t.Fatalf("header texts:\n%s", joined)
+	a.setView(viewAbout)
+	if joined := strings.Join(texts(a), "\n"); !strings.Contains(joined, "0.1.0 (") || !strings.Contains(joined, "1.2.3 deadbeef0000+dirty") {
+		t.Fatalf("the versions stand nowhere in\n%s", joined)
 	}
 	a.s.Againrom = filepath.Join(r.dir, "other.exe")
 	if a.displayVersion() != a.t(cUnknown) {
@@ -530,18 +518,16 @@ func TestVersionProbe(t *testing.T) {
 	}
 }
 
-func TestSaveWritesTheIniAndKeepsUnknownKeys(t *testing.T) {
+func TestAChangeWritesTheIniAndKeepsUnknownKeys(t *testing.T) {
 	r := newRig(t, "; hello\n[starter]\nfuture = 1\n")
 	a := r.app()
-	typeInto(t, a, fAddBase, r.root)
-	a.enter()
-	openSettings(t, a)
+	nameFolder(t, a, 0, r.root)
 	do(t, a, action{kind: aSound})
 	do(t, a, action{kind: aMovies})
 	typeInto(t, a, fVolume, "55")
 	a.backspace()
 	a.typed("0")
-	do(t, a, action{kind: aSave})
+	a.enter()
 	if a.statusBad {
 		t.Fatalf("%q", a.status)
 	}
@@ -561,7 +547,7 @@ func TestSaveWritesTheIniAndKeepsUnknownKeys(t *testing.T) {
 func TestSettingsCyclesAndToggles(t *testing.T) {
 	r := newRig(t, "")
 	a := r.app()
-	openSettings(t, a)
+	onTab(a, 0)
 	var seen []string
 	for i := 0; i < 3; i++ {
 		do(t, a, action{kind: aSound})
@@ -578,9 +564,11 @@ func TestSettingsCyclesAndToggles(t *testing.T) {
 	if !reflect.DeepEqual(seen, []string{video4x, video8x, videoNormal}) {
 		t.Fatal(seen)
 	}
-	do(t, a, action{kind: aPicker})
-	do(t, a, action{kind: aCloseOnPlay})
 	do(t, a, action{kind: aMarkers})
+	onTab(a, 1)
+	do(t, a, action{kind: aPicker})
+	onTab(a, 2)
+	do(t, a, action{kind: aCloseOnPlay})
 	do(t, a, action{kind: aAcceptUnmarked})
 	if !a.s.Picker || !a.s.CloseOnPlay || !a.s.Markers || !a.s.AcceptUnmarked {
 		t.Fatalf("%+v", a.s)
@@ -590,76 +578,71 @@ func TestSettingsCyclesAndToggles(t *testing.T) {
 func TestFieldEditing(t *testing.T) {
 	r := newRig(t, "")
 	a := r.app()
-	openSettings(t, a)
+	onTab(a, 1)
 	typeInto(t, a, fExtra, "ab\tc\n")
-	if a.s.Extra != "abc" {
-		t.Fatalf("control characters kept: %q", a.s.Extra)
+	if a.draft != "abc" || a.s.Extra != "" {
+		t.Fatalf("typed %q, kept %q", a.draft, a.s.Extra)
 	}
+	a.click(image.Pt(1, 1)) // elsewhere: the text is taken
+	if a.s.Extra != "abc" || a.focus != fNone {
+		t.Fatalf("%q, focus %v", a.s.Extra, a.focus)
+	}
+	typeInto(t, a, fExtra, "")
 	a.backspace()
-	a.backspace()
-	a.backspace()
-	a.backspace()
+	a.enter()
 	if a.s.Extra != "" {
 		t.Fatalf("%q", a.s.Extra)
 	}
-	a.tab()
-	if a.focus != fAgainrom {
-		t.Fatalf("tab went to %v", a.focus)
-	}
-	a.tab()
-	if a.focus != fVolume {
-		t.Fatalf("tab wrapped to %v, want the first field of the settings view", a.focus)
-	}
+	typeInto(t, a, fExtra, "dropped")
 	a.escape()
 	a.typed("ignored")
-	if a.view != viewMain || a.s.Volume != "" || a.addText != "" {
-		t.Fatal("typed into nothing")
+	if a.view != viewAllSettings || a.s.Extra != "" {
+		t.Fatal("Escape took the text")
 	}
-	a.click(image.Pt(winW-1, winH-1))
-	if a.focus != fNone {
-		t.Fatal("click elsewhere kept focus")
+	if a.escape(); a.view != viewSettings {
+		t.Fatalf("Escape led to view %v", a.view)
 	}
 }
 
-func TestWheelScrollsOnlyOverLists(t *testing.T) {
-	r := newRig(t, "")
-	mods := filepath.Join(r.dir, "mods")
-	for _, id := range []string{"a", "b", "c", "d", "e", "f", "g", "h"} {
-		writeModFolder(t, mods, id, goodMod(id))
+// The wheel and the keys scroll the list of a page and stop at its ends.
+func TestWheelAndKeysScrollTheList(t *testing.T) {
+	r := newRig(t, "[bases]\nen = {root}\n")
+	for _, id := range []string{"a", "b", "c", "d", "e", "f"} {
+		writeModFolder(t, filepath.Join(r.dir, "mods"), id, goodMod(id))
 	}
 	a := r.app()
-	count := func() (first string, n int) {
-		for _, it := range a.layout() {
-			if it.kind == iModRow {
-				if n == 0 {
-					first = it.text
-				}
-				n++
+	want := func(first int) {
+		t.Helper()
+		var rows []int
+		for _, act := range a.choices() {
+			if act.kind == aToggleMod {
+				rows = append(rows, act.i)
 			}
 		}
-		return
+		if !slices.Equal(rows, []int{first, first + 1, first + 2, first + 3}) {
+			t.Fatalf("rows %v in view, want them from %d", rows, first)
+		}
 	}
-	if first, n := count(); n != modRows || !strings.HasPrefix(first, "a ") {
-		t.Fatalf("%q %d", first, n)
+	want(0)
+	a.wheel(1)
+	want(1)
+	a.wheel(50)
+	want(2)
+	a.wheel(-50)
+	want(0)
+	a.heat(action{aToggleMod, 3})
+	a.step(1)
+	if want(1); a.front.hot != (action{aToggleMod, 4}) {
+		t.Fatalf("the key went to %+v", a.front.hot)
 	}
-	a.wheel(image.Pt(100, 300), 1)
-	if first, _ := count(); !strings.HasPrefix(first, "b ") {
-		t.Fatalf("%q", first)
-	}
-	a.wheel(image.Pt(100, 300), 50)
-	if first, n := count(); !strings.HasPrefix(first, "c ") || n != modRows {
-		t.Fatalf("scroll not clamped: %q %d", first, n)
-	}
-	a.wheel(image.Pt(600, 200), -5)
-	a.wheel(image.Pt(100, 300), -50)
-	if first, _ := count(); !strings.HasPrefix(first, "a ") {
-		t.Fatalf("%q", first)
+	if a.enterHot(); !a.s.modEnabled(0, "e") {
+		t.Fatal("Enter did not tick the row reached")
 	}
 }
 
 func TestScreenshotWritesAPNGWithoutAWindow(t *testing.T) {
 	r := newRig(t, "[starter]\nlast-base = en\n[bases]\nen = {root}\n")
-	for page, size := range map[string]image.Point{"front": {960, 720}, "modules": {winW, winH}} {
+	for page, size := range map[string]image.Point{"front": {960, 720}, "modules": {960, 720}} {
 		checkScreenshot(t, r, page, size)
 	}
 	if code := run([]string{"-ini", r.ini, "-screenshot", "x.png", "-screenshot-page", "nowhere"}, nil, io.Discard); code == 0 {

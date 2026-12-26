@@ -30,8 +30,8 @@ choices = ["calm", "grim", "wild"]
 default = "calm"
 `
 
-// panelRig is a starter folder with one base, the mod skill-cap enabled and its
-// settings declared.
+// panelRig is a starter folder with one base, the mod skill-cap enabled and the
+// page of its settings shown.
 func panelRig(t *testing.T, extraIni string) (*rig, *app) {
 	t.Helper()
 	r := newRig(t, "[starter]\nlast-base = en\n[bases]\nen = {root}\n[mods]\nenabled = skill-cap\n"+extraIni)
@@ -40,7 +40,14 @@ func panelRig(t *testing.T, extraIni string) (*rig, *app) {
 	if err := os.WriteFile(filepath.Join(mods, "skill-cap", "settings.toml"), []byte(panelSettings), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return r, r.app()
+	return r, panel(r.app())
+}
+
+// panel shows the settings of the first mod of the list.
+func panel(a *app) *app {
+	a.setUp(0)
+	a.layout()
+	return a
 }
 
 func texts(a *app) []string {
@@ -62,7 +69,7 @@ func containsText(a *app, want string) bool {
 
 func TestThePanelShowsTheEnabledModsKnobsWithTheirLabels(t *testing.T) {
 	_, a := panelRig(t, "")
-	for _, want := range []string{"Mod settings", "skill-cap (enabled)", "Skill cap (100..150)", "150", "Cloaks for mages", "off", "Mood", "calm", "Defaults"} {
+	for _, want := range []string{"T skill-cap 1.0", "Skill cap (100..150)", "150", "Cloaks for mages", "off", "Mood", "calm", "all defaults"} {
 		if !containsText(a, want) {
 			t.Errorf("the panel lacks %q; it shows %q", want, texts(a))
 		}
@@ -75,7 +82,7 @@ func TestThePanelReadsTheBasesLanguage(t *testing.T) {
 		t.Fatalf("lang %q", a.lang())
 	}
 	r.fakes.validRoots[r.root] = installinfo.Info{Language: "russian"}
-	a2 := r.app()
+	a2 := panel(r.app())
 	if a2.lang() != "ru" || !containsText(a2, "Предел навыка (100..150)") {
 		t.Fatalf("lang %q; the panel shows %q", a2.lang(), texts(a2))
 	}
@@ -87,20 +94,16 @@ func TestThePanelReadsTheBasesLanguage(t *testing.T) {
 
 func TestEditedSettingsGoToPlayAndCheck(t *testing.T) {
 	r, a := panelRig(t, "")
-	typeInto(t, a, fSetting0, "")
-	for i := 0; i < 3; i++ {
-		a.backspace()
-	}
-	a.typed("120")
+	typeInto(t, a, fSetting0, "120")
 	do(t, a, action{aSettingCycle, 1})
 	do(t, a, action{aSettingCycle, 2})
-	do(t, a, action{kind: aPlay})
+	a.play()
 	want := []string{filepath.Join(r.dir, "againrom.exe"), "-assets", r.root, "-mods", "skill-cap", "-mods-dir", filepath.Join(r.dir, "mods"),
 		"-mod-setting", "skill-cap.skill_cap=120", "-mod-setting", "skill-cap.cloaks=true", "-mod-setting", "skill-cap.mood=grim"}
 	if len(r.fakes.started) != 1 || !reflect.DeepEqual(r.fakes.started[0], want) {
 		t.Fatalf("started %q\nwant    %q (status %q)", r.fakes.started, want, a.status)
 	}
-	do(t, a, action{kind: aCheck})
+	a.check()
 	if len(r.fakes.ran) == 0 || !reflect.DeepEqual(r.fakes.ran[len(r.fakes.ran)-1], append(want, "-check")) {
 		t.Fatalf("check ran %q", r.fakes.ran)
 	}
@@ -120,36 +123,24 @@ func TestAChoiceStepsThroughItsChoicesAndWraps(t *testing.T) {
 }
 
 func TestARefusedValueStopsPlayAndCheckNamingTheModAndSetting(t *testing.T) {
-	r, a := panelRig(t, "")
-	typeInto(t, a, fSetting0, "")
-	for i := 0; i < 3; i++ {
-		a.backspace()
+	r, a := panelRig(t, "[mod.skill-cap]\nskill_cap = 99\n")
+	const why = `mod "skill-cap" setting skill_cap: 99 is outside 100..150`
+	if !strings.Contains(strings.Join(texts(a), " "), "99 is outside 100..150") {
+		t.Fatalf("the page does not show the refusal: %q", texts(a))
 	}
-	a.typed("99")
 	a.play()
-	if !a.statusBad || !strings.Contains(a.status, `mod "skill-cap" setting skill_cap: 99 is outside 100..150`) || len(r.fakes.started) != 0 {
+	if !a.statusBad || !strings.Contains(a.status, why) || len(r.fakes.started) != 0 {
 		t.Fatalf("status %q started %q", a.status, r.fakes.started)
 	}
 	a.check()
 	if !a.statusBad || !strings.Contains(a.status, "outside 100..150") || len(r.fakes.ran) != 1 {
 		t.Fatalf("status %q ran %q", a.status, r.fakes.ran)
 	}
-	if line := texts(a); !containsText(a, `mod "skill-cap" setting skill_cap: 99 is outside 100..150`) {
-		t.Fatalf("the command line does not show the refusal: %q", line)
-	}
-	for i := 0; i < 2; i++ {
-		a.backspace()
-	}
-	a.typed("abc")
-	a.play()
-	if !strings.Contains(a.status, `"abc" is not an integer`) {
-		t.Fatalf("status %q", a.status)
-	}
-	a.backspace()
-	a.backspace()
-	a.backspace()
-	a.play()
+	a.escape()
 	// An empty box means the default applies, so nothing is passed.
+	typeInto(t, a, fSetting0, "")
+	a.enter()
+	a.play()
 	if len(r.fakes.started) != 1 || strings.Contains(strings.Join(r.fakes.started[0], " "), "-mod-setting") {
 		t.Fatalf("an empty value was passed on: %q (status %q)", r.fakes.started, a.status)
 	}
@@ -157,13 +148,8 @@ func TestARefusedValueStopsPlayAndCheckNamingTheModAndSetting(t *testing.T) {
 
 func TestSavedSettingsAreStoredInTheModsSectionAndReadBack(t *testing.T) {
 	r, a := panelRig(t, "[mod.other]\nkept = yes\n")
-	typeInto(t, a, fSetting0, "")
-	for i := 0; i < 3; i++ {
-		a.backspace()
-	}
-	a.typed("125")
+	typeInto(t, a, fSetting0, "125")
 	do(t, a, action{aSettingCycle, 1})
-	a.save()
 	data, err := os.ReadFile(r.ini)
 	if err != nil {
 		t.Fatal(err)
@@ -174,19 +160,22 @@ func TestSavedSettingsAreStoredInTheModsSectionAndReadBack(t *testing.T) {
 			t.Fatalf("the ini lacks %q:\n%s", want, got)
 		}
 	}
-	b := r.app()
+	b := panel(r.app())
 	if v, _ := b.s.modValue("skill-cap", "skill_cap"); v != "125" {
 		t.Fatalf("read back %q", v)
 	}
 	if !containsText(b, "125") {
 		t.Fatalf("the panel does not show the stored value: %q", texts(b))
 	}
-	// Defaults forgets the mod's values and the next save removes them.
+	// The second click on the defaults forgets the mod's values.
+	do(t, b, action{kind: aSettingReset})
+	if _, ok := b.s.modValue("skill-cap", "skill_cap"); !ok || !containsText(b, caption("en", cSure)) {
+		t.Fatalf("one click reset the values; the page shows %q", texts(b))
+	}
 	do(t, b, action{kind: aSettingReset})
 	if _, ok := b.s.modValue("skill-cap", "skill_cap"); ok || !containsText(b, "150") {
 		t.Fatal("Defaults kept a stored value")
 	}
-	b.save()
 	data, _ = os.ReadFile(r.ini)
 	if strings.Contains(string(data), "skill_cap") || !strings.Contains(string(data), "kept = yes") {
 		t.Fatalf("after Defaults:\n%s", data)
@@ -209,12 +198,7 @@ func TestSettingsOfAModThatIsNotEnabledAreShownButNotPassed(t *testing.T) {
 	writeModFolder(t, mods, "skill-cap", goodMod("skill-cap"))
 	os.WriteFile(filepath.Join(mods, "skill-cap", "settings.toml"), []byte(panelSettings), 0o644)
 	a := r.app()
-	if containsText(a, "Skill cap (100..150)") {
-		t.Fatal("the panel names a mod that was not selected or enabled")
-	}
-	do(t, a, action{aToggleMod, 0})
-	do(t, a, action{aToggleMod, 0})
-	if !containsText(a, "skill-cap (not enabled)") || !containsText(a, "110") {
+	if do(t, a, action{aSetUp, 0}); !containsText(a, "110") {
 		t.Fatalf("panel %q", texts(a))
 	}
 	a.play()
@@ -237,18 +221,5 @@ func TestABrokenSettingsFileIsShownAndRefusesTheLaunch(t *testing.T) {
 	a.play()
 	if !a.statusBad || !strings.Contains(a.status, "mod skill-cap:") || len(r.fakes.started) != 0 {
 		t.Fatalf("status %q", a.status)
-	}
-}
-
-func TestTabVisitsOnlyFieldsThatExist(t *testing.T) {
-	_, a := panelRig(t, "")
-	a.focus = fAgainrom
-	a.tab()
-	if a.focus != fSetting0 {
-		t.Fatalf("focus %v, want the integer setting", a.focus)
-	}
-	a.tab()
-	if a.focus != fAddBase {
-		t.Fatalf("focus %v, want the first field again", a.focus)
 	}
 }

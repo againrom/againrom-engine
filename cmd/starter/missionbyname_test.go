@@ -26,6 +26,7 @@ func TestMissionListShowsTheMissionsAModReplacesByFileName(t *testing.T) {
 			}
 			a := r.app()
 			do(t, a, action{aToggleMod, 0})
+			a.setView(viewMissions)
 			var numbers []string
 			for _, row := range missionTexts(a) {
 				n, _, _ := strings.Cut(row, ".")

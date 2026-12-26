@@ -1,7 +1,7 @@
 // Command starter is the launcher for againrom: it chooses a base game, the
 // mods to load and the game's parameters, keeps them in an ini file, and starts
 // againrom.exe with the resulting command line. It reads game folders only to
-// look at them and writes only its own ini file. Its map editor button starts
+// look at them and writes only its own ini file. Its Editor starts
 // the game beside the starter in its editor mode, on the selected base.
 //
 //	starter [-ini <path>] [-screenshot <png> [-screenshot-page <page>]] [-version]
@@ -12,8 +12,11 @@
 //
 // -screenshot draws the window once into a PNG and exits, without opening a
 // window. -screenshot-page names the page: front, second (the second game
-// chosen), editor, modules, settings, about, or refused, the front page with
-// what a start of the selected game would refuse. Nothing is started.
+// chosen), editor, modules, module (the settings of the first mod that has
+// some), missions, settings, more, advanced, starter (the tabs of all settings),
+// about, check, number and wrong (a number being typed, and one that is
+// refused), or refused, the front page with what a start of the selected game
+// would refuse. No game is started; check runs its look at the folder.
 //
 // # Ini format
 //
@@ -31,6 +34,10 @@
 //	[mods]
 //	dir =
 //	enabled = alpha,beta
+//	enabled-rom1 = alpha,beta
+//	plain-rom1 = false
+//	enabled-rom2 = alpha
+//	plain-rom2 = false
 //
 //	[options]
 //	sound = default
@@ -49,7 +56,9 @@
 // the first and the second game's base used last, language the starter's
 // own words' (ru or en; the selected base's while absent, and the computer's with no
 // base), dir the mods folder (empty: mods
-// beside the starter) and enabled the mod ids in load order. sound is default,
+// beside the starter), enabled-rom1 and enabled-rom2 the ticked mods of each
+// game, plain-rom1 and plain-rom2 whether it runs without them, and enabled what
+// runs with the selected game. sound is default,
 // on or off; volume is empty (the game's saved preference) or 0-100; video is
 // normal, 4x or 8x; picker opens the map picker for New Game; skill is empty,
 // blade, axe, bludgen, pike or shooting; extra is a free argument line split on
@@ -105,7 +114,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(io.Discard)
 	iniPath := fs.String("ini", "", "settings file (default: starter.ini beside this program)")
 	shot := fs.String("screenshot", "", "draw the window into this PNG file and exit, opening no window")
-	page := fs.String("screenshot-page", "front", "the page -screenshot draws: front, second, editor, modules, settings, about or refused")
+	page := fs.String("screenshot-page", "front", "the page -screenshot draws, such as front, modules or settings")
 	version := fs.Bool("version", false, "print the program name, version and source revision, and exit")
 	fail := func(err error) int {
 		fmt.Fprintln(stderr, "starter:", err)

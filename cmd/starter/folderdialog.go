@@ -13,11 +13,16 @@ type folderChoice struct {
 }
 
 var (
-	baseFolderChoice = folderChoice{field: fAddBase, title: cChooseBaseFolder, failed: cFolderDialogFailed, start: (*app).baseFolderStart, chosen: (*app).baseFolderChosen}
+	baseFolderChoice = folderChoice{field: fFolder0, title: cChooseBaseFolder, failed: cFolderDialogFailed, start: (*app).baseFolderStart, chosen: (*app).baseFolderChosen}
 	modsFolderChoice = folderChoice{field: fModsDir, title: cChooseModsFolder, failed: cModsDialogFailed, start: (*app).modsFolderStart, chosen: (*app).modsFolderChosen}
 )
 
 func (a *app) baseFolderStart() string {
+	if a.front.want > 0 {
+		if b, ok := a.gameBase(a.front.want - 1); ok {
+			return b.Path
+		}
+	}
 	if start, ok := a.selectedRoot(); ok {
 		return start
 	}
@@ -28,8 +33,7 @@ func (a *app) modsFolderStart() string { return a.s.modsDir(a.selfDir()) }
 
 func (a *app) baseFolderChosen(path string) {
 	a.focus = fNone
-	a.addText = path
-	a.addBase()
+	a.takeFolder(path)
 }
 
 func (a *app) modsFolderChosen(path string) {
@@ -44,8 +48,6 @@ type folderDialogResult struct {
 	result pathdialog.Result
 	err    error
 }
-
-func (a *app) chooseBase() { a.chooseFolder(baseFolderChoice) }
 
 // folderQuestion is the folder window c asks, titled in the current language.
 func (a *app) folderQuestion(c folderChoice) pathdialog.Question {
@@ -87,16 +89,24 @@ func (a *app) pollFolderDialog() bool {
 		case r.result.Cancelled:
 		default:
 			r.choice.chosen(a, r.result.Path)
+			a.keep()
 		}
 	default:
 	}
 	return true
 }
 
+// folderDialogFailed opens the field to type the folder in, on the page where it
+// stands. The line under the page says why.
 func (a *app) folderDialogFailed(c folderChoice, err error) {
-	if a.view != viewMain {
-		a.setView(viewMain) // the field to type the folder in stands there
+	if c.field == fModsDir {
+		if a.view != viewMods {
+			a.setView(viewMods)
+		}
+	} else if a.view != viewSettings {
+		a.setView(viewSettings)
 	}
-	a.focus = c.field
+	a.open(c.field)
 	a.fail(c.failed, err)
+	a.front.noted = true // the field must stay in sight
 }

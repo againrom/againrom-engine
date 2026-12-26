@@ -36,26 +36,26 @@ func TestSmoothRegenOldFileWithoutTheKeyReadsOff(t *testing.T) {
 	}
 }
 
-func TestSmoothRegenCheckboxIsOffAndPlayForwardsOnlyItsFlag(t *testing.T) {
+func TestSmoothRegenLinkIsOffAndPlayForwardsOnlyItsFlag(t *testing.T) {
 	for _, profile := range []string{basepkg.ROM1EN, basepkg.ROM1RU} {
 		t.Run(profile, func(t *testing.T) {
 			r := newRig(t, "[starter]\nlast-base = en\n[bases]\nen = {root}\n")
 			r.fakes.validRoots[r.root] = profileInfo(profile, true)
 			a := r.app()
-			openSettings(t, a)
+			onTab(a, 1)
 			found := false
 			for _, item := range a.layout() {
 				if item.act.kind == aSmoothRegen {
 					found = true
-					if item.checked || item.text != a.t(cOff) || item.kind != iToggle {
-						t.Fatalf("default checkbox: %+v", item)
+					if item.text != a.t(cOff) {
+						t.Fatalf("default link: %+v", item)
 					}
 				}
 			}
 			if !found {
-				t.Fatal("smooth regeneration checkbox is absent")
+				t.Fatal("smooth regeneration link is absent")
 			}
-			do(t, a, action{kind: aPlay})
+			a.play()
 			want := []string{filepath.Join(r.dir, "againrom.exe"), "-assets", r.root, "-base", profile}
 			if len(r.fakes.started) != 1 || !reflect.DeepEqual(r.fakes.started[0], want) {
 				t.Fatalf("default launch: %q, want %q", r.fakes.started, want)
@@ -63,20 +63,20 @@ func TestSmoothRegenCheckboxIsOffAndPlayForwardsOnlyItsFlag(t *testing.T) {
 			before := a.s
 			do(t, a, action{kind: aSmoothRegen})
 			if !a.s.SmoothRegen {
-				t.Fatal("checkbox did not enable smooth regeneration")
+				t.Fatal("link did not enable smooth regeneration")
 			}
 			control := a.s
 			control.SmoothRegen = false
 			if !reflect.DeepEqual(control, before) {
-				t.Fatal("checkbox changed another setting")
+				t.Fatal("link changed another setting")
 			}
-			do(t, a, action{kind: aPlay})
+			a.play()
 			want = append(want, "-smooth-regen")
 			if len(r.fakes.started) != 2 || !reflect.DeepEqual(r.fakes.started[1], want) {
 				t.Fatalf("enabled launch: %q, want %q", r.fakes.started, want)
 			}
 			do(t, a, action{kind: aSmoothRegen})
-			do(t, a, action{kind: aPlay})
+			a.play()
 			if len(r.fakes.started) != 3 || !reflect.DeepEqual(r.fakes.started[2], want[:len(want)-1]) {
 				t.Fatalf("disabled launch: %q", r.fakes.started)
 			}

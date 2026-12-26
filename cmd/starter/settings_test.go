@@ -21,7 +21,7 @@ func TestLoadSettingsReadsEveryKey(t *testing.T) {
 	want := settings{
 		Againrom: `D:\game\againrom.exe`, CloseOnPlay: true, LastBase: "ru",
 		Bases:   []base{{Key: "en", Path: `C:\games\en`}, {Key: "ru", Path: `C:\games\ru`}},
-		ModsDir: `D:\mods`, Enabled: []string{"b", "a"},
+		ModsDir: `D:\mods`, Mods: [frontGameCount]modList{{On: []string{"b", "a"}, shared: true}, {On: []string{"b", "a"}, shared: true}},
 		Sound: soundOff, Volume: "40", Movies: false, Video: video8x, WindowFilter: launch.FilterCatmullRom, Markers: true,
 		Saves: `D:\saves`, Mission: "12", Skill: "axe", ShopStockMultiplier: "1", Extra: `-foo "a b"`,
 	}
@@ -48,7 +48,8 @@ func TestStoreKeepsUnknownKeysCommentsAndMalformedLines(t *testing.T) {
 	s := loadSettings(f)
 	s.Volume = "75"
 	s.removeBase("en")
-	s.toggleMod("c")
+	s.toggleMod(0, "c")
+	s.Mods[1] = modList{On: []string{"d"}, Plain: true}
 	s.store(f)
 	out := string(f.Bytes())
 	for _, keep := range []string{"; my starter\r\n", "future-key = keep\r\n", "this line is malformed\r\n", "ru = C:\\games\\ru\r\n"} {
@@ -60,7 +61,7 @@ func TestStoreKeepsUnknownKeysCommentsAndMalformedLines(t *testing.T) {
 		t.Errorf("removed base survived:\n%s", out)
 	}
 	again := loadSettings(mustParse(t, out))
-	if again.Volume != "75" || !reflect.DeepEqual(again.Enabled, []string{"b", "a", "c"}) || again.Sound != soundOff {
+	if again.Volume != "75" || !reflect.DeepEqual(again.Mods, [frontGameCount]modList{{On: []string{"b", "a", "c"}}, {On: []string{"d"}, Plain: true}}) || again.Sound != soundOff {
 		t.Fatalf("%+v", again)
 	}
 	// storing the loaded settings of a stored file changes nothing
@@ -84,7 +85,7 @@ func TestStoreWritesAFreshFileInDocumentedOrder(t *testing.T) {
 	s.addBase(root)
 	s.LastBase = "en"
 	s.store(f)
-	want := "[starter]\nagainrom =\nclose-on-play = false\nlast-base = en\n[bases]\nen = " + root + "\n[mods]\ndir =\nenabled =\naccept-unmarked = false\n[options]\nsound = default\nvolume =\nmovies = true\nvideo = normal\nwindow-filter = catmull-rom\nmarkers = false\nchicken = false\nsmooth-regen = false\nwindow = false\ncursor-in-window = false\nsaves =\nmission =\npicker = false\nskill =\nshop-stock-multiplier = 1\nextra =\n"
+	want := "[starter]\nagainrom =\nclose-on-play = false\nlast-base = en\n[bases]\nen = " + root + "\n[mods]\ndir =\nenabled =\nenabled-rom1 =\nplain-rom1 = false\nenabled-rom2 =\nplain-rom2 = false\naccept-unmarked = false\n[options]\nsound = default\nvolume =\nmovies = true\nvideo = normal\nwindow-filter = catmull-rom\nmarkers = false\nchicken = false\nsmooth-regen = false\nwindow = false\ncursor-in-window = false\nsaves =\nmission =\npicker = false\nskill =\nshop-stock-multiplier = 1\nextra =\n"
 	if got := string(f.Bytes()); got != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
 	}
@@ -98,7 +99,7 @@ func TestLaunchArgsExactArgv(t *testing.T) {
 		want []string
 	}{
 		{"defaults add nothing but the base", func(*settings) {}, []string{"-assets", root}},
-		{"mods", func(s *settings) { s.Enabled = []string{"b", "a"} }, []string{"-assets", root, "-mods", "b,a", "-mods-dir", mods}},
+		{"mods", func(s *settings) { s.Mods[0].On = []string{"b", "a"} }, []string{"-assets", root, "-mods", "b,a", "-mods-dir", mods}},
 		{"sound off", func(s *settings) { s.Sound = soundOff }, []string{"-assets", root, "-sound=false"}},
 		{"sound on", func(s *settings) { s.Sound = soundOn }, []string{"-assets", root, "-sound=true"}},
 		{"volume", func(s *settings) { s.Volume = " 0 " }, []string{"-assets", root, "-volume", "0"}},
@@ -114,10 +115,10 @@ func TestLaunchArgsExactArgv(t *testing.T) {
 		{"picker", func(s *settings) { s.Picker = true }, []string{"-assets", root, "-picker"}},
 		{"skill", func(s *settings) { s.Skill = "pike" }, []string{"-assets", root, "-skill", "pike"}},
 		{"extra", func(s *settings) { s.Extra = `-headless "C:\a b\s.json"` }, []string{"-assets", root, "-headless", `C:\a b\s.json`}},
-		{"accept unmarked with mods", func(s *settings) { s.Enabled, s.AcceptUnmarked = []string{"a"}, true }, []string{"-assets", root, "-mods", "a", "-mods-dir", mods, "-mods-accept-unmarked"}},
+		{"accept unmarked with mods", func(s *settings) { s.Mods[0].On, s.AcceptUnmarked = []string{"a"}, true }, []string{"-assets", root, "-mods", "a", "-mods-dir", mods, "-mods-accept-unmarked"}},
 		{"accept unmarked without mods", func(s *settings) { s.AcceptUnmarked = true }, []string{"-assets", root}},
 		{"everything in order", func(s *settings) {
-			s.Enabled = []string{"a"}
+			s.Mods[0].On = []string{"a"}
 			s.Sound, s.Volume, s.Movies, s.Video, s.Markers = soundOn, "100", false, video8x, true
 			s.Saves, s.Mission, s.Skill, s.Extra = "sv", "3", "axe", "-x"
 		}, []string{"-assets", root, "-mods", "a", "-mods-dir", mods, "-sound=true", "-volume", "100", "-movies=false", "-8x", "-markers", "-saves", "sv", "-mission", "3", "-skill", "axe", "-x"}},
@@ -125,7 +126,7 @@ func TestLaunchArgsExactArgv(t *testing.T) {
 	for _, c := range cases {
 		s := defaultSettings()
 		c.mod(&s)
-		got, err := s.launchArgs(gameLaunch{Root: root, ModsDir: mods})
+		got, err := s.launchArgs(gameLaunch{Root: root, ModsDir: mods, Mods: s.Mods[0].active()})
 		if err != nil || !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: got %q (%v)\nwant %q", c.name, got, err, c.want)
 		}
@@ -190,13 +191,13 @@ func TestBaseKeysAreUniqueAndSafe(t *testing.T) {
 
 func TestToggleModKeepsLoadOrder(t *testing.T) {
 	var s settings
-	s.toggleMod("a")
-	s.toggleMod("b")
-	s.toggleMod("c")
-	s.toggleMod("b")
-	s.toggleMod("b")
-	if !reflect.DeepEqual(s.Enabled, []string{"a", "c", "b"}) {
-		t.Fatal(s.Enabled)
+	s.toggleMod(0, "a")
+	s.toggleMod(0, "b")
+	s.toggleMod(0, "c")
+	s.toggleMod(0, "b")
+	s.toggleMod(0, "b")
+	if !reflect.DeepEqual(s.Mods[0].On, []string{"a", "c", "b"}) {
+		t.Fatal(s.Mods[0].On)
 	}
 }
 

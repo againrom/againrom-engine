@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"image"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -10,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"againrom/internal/witness"
 	basepkg "againrom/pkg/base"
 	"againrom/pkg/launch"
 	"againrom/pkg/mod"
@@ -49,7 +47,8 @@ func writeMissionMod(t *testing.T, dir, id string, n int) {
 }
 
 // missionRig is a starter on a base of the language with the mod "ambush" of
-// n missions in its mods folder, enabled when enabled is set.
+// n missions in its mods folder, enabled when enabled is set, on the page of the
+// missions.
 func missionRig(t *testing.T, language string, n int, enabled bool) (*rig, *app) {
 	t.Helper()
 	r := rigWithLanguage(t, language)
@@ -58,6 +57,7 @@ func missionRig(t *testing.T, language string, n int, enabled bool) (*rig, *app)
 	if enabled {
 		do(t, a, action{aToggleMod, 0})
 	}
+	a.setView(viewMissions)
 	return r, a
 }
 
@@ -65,7 +65,7 @@ func missionRig(t *testing.T, language string, n int, enabled bool) (*rig, *app)
 func missionTexts(a *app) []string {
 	var out []string
 	for _, it := range a.layout() {
-		if it.act.kind == aSelectMission {
+		if it.act.kind == aSelectMission && len(it.text) > len("○") {
 			out = append(out, it.text)
 		}
 	}
@@ -81,48 +81,39 @@ func hasAction(a *app, kind actionKind) bool {
 	return false
 }
 
-// The mission list shows the missions of the selected enabled mod by number
-// and by the title of the starter's language, for a mod with none, one and
-// / more than the list holds. With AGAINROM_STARTER_MOD_FRAMES set each window
-// is written there as a PNG.
-func TestMissionListShowsTheMissionsOfTheEnabledMod(t *testing.T) {
+// The mission list shows the missions of the ticked mods by number and by the
+// title of the starter's language, for a mod with none, one and more than the
+// page holds. With none it leads to the mods.
+func TestMissionListShowsTheMissionsOfTheEnabledMods(t *testing.T) {
+	const inView = 8
 	for _, tc := range []struct{ language, lang, title string }{{"english", "en", "Ambush"}, {"russian", "ru", "Засада"}} {
-		for _, n := range []int{0, 1, 12} {
+		for _, n := range []int{-1, 0, 1, 12} {
 			t.Run(fmt.Sprintf("%s/%d", tc.lang, n), func(t *testing.T) {
-				_, a := missionRig(t, tc.language, n, true)
-				if !containsText(a, caption(tc.lang, cHeadMissions)) {
-					t.Fatalf("no mission heading in %q", texts(a))
-				}
+				_, a := missionRig(t, tc.language, max(n, 0), n >= 0)
 				var want []string
-				for i := 0; i < min(n, missionRows); i++ {
+				for i := 0; i < min(n, inView); i++ {
 					want = append(want, fmt.Sprintf("%d. %s %d", 25+i, tc.title, i+1))
 				}
 				if got := missionTexts(a); !reflect.DeepEqual(got, want) {
-					t.Fatalf("mission rows %q, want %q; the window shows %q", got, want, texts(a))
+					t.Fatalf("mission rows %q, want %q; the page shows %q", got, want, texts(a))
 				}
-				if got := containsText(a, caption(tc.lang, cNoMissions)); got != (n == 0) {
-					t.Fatalf("the no-missions line shown=%v with %d missions", got, n)
+				if none := containsText(a, caption(tc.lang, cNoMissions)); none != (n < 1) || hasAction(a, aStartMission) == none {
+					t.Fatalf("with %d missions the page shows %q", n, texts(a))
 				}
-				if got := hasAction(a, aStartMission); got != (n > 0) {
-					t.Fatalf("the Start button shown=%v with %d missions", got, n)
+				if n < 1 {
+					if do(t, a, action{kind: aFrontMods}); a.view != viewMods {
+						t.Fatalf("the link leads to view %v", a.view)
+					}
 				}
-				if n > 0 && !containsText(a, caption(tc.lang, cStartMission)) {
-					t.Fatalf("no Start caption in %q", texts(a))
-				}
-				if dir := os.Getenv("AGAINROM_STARTER_MOD_FRAMES"); dir != "" {
-					witness.PNG(t, filepath.Join(dir, fmt.Sprintf("starter-missions-%s-%d.png", tc.lang, n)), a.render())
-				}
-				if n <= missionRows {
+				if n <= inView {
 					return
 				}
-				if !containsText(a, caption(tc.lang, cSettingsInView, 1, missionRows, n)) {
+				if !containsText(a, caption(tc.lang, cSettingsInView, 1, inView, n)) {
 					t.Fatalf("no rows-in-view note in %q", texts(a))
 				}
-				// The wheel over the list moves it to its last rows and no further.
-				at := scrollLists[listMissions].area.Min.Add(image.Pt(20, 5))
-				a.wheel(at, 100)
+				a.wheel(100)
 				rows := missionTexts(a)
-				if last := fmt.Sprintf("%d. %s %d", 24+n, tc.title, n); len(rows) != missionRows || rows[len(rows)-1] != last {
+				if last := fmt.Sprintf("%d. %s %d", 24+n, tc.title, n); len(rows) != inView || rows[len(rows)-1] != last {
 					t.Fatalf("scrolled rows %q, want the last to be %q", rows, last)
 				}
 			})
@@ -130,35 +121,14 @@ func TestMissionListShowsTheMissionsOfTheEnabledMod(t *testing.T) {
 	}
 }
 
-// A mod that is listed and not enabled shows no missions, and says why.
-func TestMissionListAsksToEnableTheMod(t *testing.T) {
-	for _, tc := range []struct{ language, lang string }{{"english", "en"}, {"russian", "ru"}} {
-		_, a := missionRig(t, tc.language, 3, false)
-		if containsText(a, caption(tc.lang, cHeadMissions)) || len(missionTexts(a)) != 0 {
-			t.Fatalf("%s: with no mod selected the window shows %q", tc.lang, texts(a))
-		}
-		do(t, a, action{aToggleMod, 0})
-		do(t, a, action{aToggleMod, 0})
-		if !containsText(a, caption(tc.lang, cMissionsDisabled)) || len(missionTexts(a)) != 0 || hasAction(a, aStartMission) {
-			t.Fatalf("%s: a mod that is not enabled shows %q", tc.lang, texts(a))
-		}
-	}
-}
-
 // A broken missions file is reported in the list's place.
 func TestMissionListReportsAMissionsFileItCannotRead(t *testing.T) {
-	r := rigWithLanguage(t, "english")
-	writeMissionMod(t, filepath.Join(r.dir, "mods"), "ambush", 1)
+	r, a := missionRig(t, "english", 1, true)
 	if err := os.WriteFile(filepath.Join(r.dir, "mods", "ambush", "data", "missions.toml"), []byte("[[mission]]\nbogus = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	a := r.app()
-	do(t, a, action{aToggleMod, 0})
-	found := false
-	for _, s := range texts(a) {
-		found = found || strings.HasPrefix(s, "missions.toml: ")
-	}
-	if !found || len(missionTexts(a)) != 0 || hasAction(a, aStartMission) {
+	a.rescan()
+	if !slices.ContainsFunc(texts(a), func(s string) bool { return strings.HasPrefix(s, "missions.toml: ") }) || len(missionTexts(a)) != 0 {
 		t.Fatalf("a broken missions file shows %q", texts(a))
 	}
 }
@@ -172,19 +142,17 @@ func iniText(t *testing.T, r *rig) string {
 	return string(data)
 }
 
-// Start starts the game with the enabled list and the chosen mission, Play
-// with the enabled list and no mission of the list, and both write the
-// enabled list into starter.ini with no Save settings press.
+// Start starts the game with the enabled list and the chosen mission, the first
+// one when none was chosen; Play with the enabled list and no mission of the
+// list.
 func TestStartNamesTheChosenMissionAndPlayNamesNone(t *testing.T) {
 	r, a := missionRig(t, "english", 3, true)
 	exe, mods := filepath.Join(r.dir, "againrom.exe"), filepath.Join(r.dir, "mods")
-	if strings.Contains(iniText(t, r), "ambush") {
-		t.Fatal("the fixture's settings file already names the mod")
-	}
 	do(t, a, action{kind: aStartMission})
-	if len(r.fakes.started) != 0 || !a.statusBad || !strings.Contains(a.status, caption("en", cSelectMission)) {
-		t.Fatalf("Start with no mission chosen: started %q, status %q", r.fakes.started, a.status)
+	if len(r.fakes.started) != 1 || !slices.Equal(r.fakes.started[0][7:], []string{"-mission", "25"}) {
+		t.Fatalf("Start with no mission chosen started %q, status %q", r.fakes.started, a.status)
 	}
+	r.fakes.started = nil
 	do(t, a, action{aSelectMission, 1})
 	do(t, a, action{kind: aStartMission})
 	want := []string{exe, "-assets", r.root, "-mods", "ambush", "-mods-dir", mods, "-mission", "26"}
@@ -199,7 +167,7 @@ func TestStartNamesTheChosenMissionAndPlayNamesNone(t *testing.T) {
 	r, a = missionRig(t, "english", 3, true)
 	exe, mods = filepath.Join(r.dir, "againrom.exe"), filepath.Join(r.dir, "mods")
 	do(t, a, action{aSelectMission, 2})
-	do(t, a, action{kind: aPlay})
+	a.play()
 	want = []string{exe, "-assets", r.root, "-mods", "ambush", "-mods-dir", mods}
 	if len(r.fakes.started) != 1 || !reflect.DeepEqual(r.fakes.started[0], want) {
 		t.Fatalf("Play started %q\nwant %q", r.fakes.started, want)
@@ -210,7 +178,7 @@ func TestStartNamesTheChosenMissionAndPlayNamesNone(t *testing.T) {
 	// The typed mission number is Play's as before; Start's mission is the
 	// list's.
 	a.s.Mission = "7"
-	do(t, a, action{kind: aPlay})
+	a.play()
 	do(t, a, action{kind: aStartMission})
 	if n := len(r.fakes.started); n != 3 || !slices.Equal(r.fakes.started[1][len(want):], []string{"-mission", "7"}) ||
 		!slices.Equal(r.fakes.started[2][len(want):], []string{"-mission", "27"}) {
@@ -218,34 +186,21 @@ func TestStartNamesTheChosenMissionAndPlayNamesNone(t *testing.T) {
 	}
 }
 
-// A refused start writes nothing: the settings file is the last accepted one.
-func TestARefusedStartWritesNoSettings(t *testing.T) {
-	r, a := missionRig(t, "english", 1, true)
-	if err := os.Remove(filepath.Join(r.dir, "againrom.exe")); err != nil {
-		t.Fatal(err)
-	}
-	do(t, a, action{kind: aPlay})
-	if _, err := os.Stat(r.ini); err != nil {
-		t.Fatal(err)
-	}
-	if !a.statusBad || strings.Contains(iniText(t, r), "ambush") || len(r.fakes.started) != 0 {
-		t.Fatalf("a refused Play: status %q, settings\n%s", a.status, iniText(t, r))
-	}
-}
-
-// A base of the second game lists a mod with no missions as one with none,
-// and Play starts it with the enabled list.
-func TestSecondGameBaseShowsAModWithNoMissions(t *testing.T) {
+// A folder of the second game has its own list: a mod ticked there reaches the
+// game and not the first one's list.
+func TestSecondGameHasItsOwnMods(t *testing.T) {
 	for _, id := range []string{basepkg.ROM2EN, basepkg.ROM2RU} {
 		r := newRig(t, "[starter]\nlast-base = en\n[bases]\nen = {root}\n")
 		r.fakes.validRoots[r.root] = profileInfo(id, true)
 		writeMissionMod(t, filepath.Join(r.dir, "mods"), "plain", 0)
 		a := r.app()
+		do(t, a, action{aTab, 1})
 		do(t, a, action{aToggleMod, 0})
-		if !containsText(a, a.t(cNoMissions)) || len(missionTexts(a)) != 0 || hasAction(a, aStartMission) {
-			t.Fatalf("%s: the window shows %q", id, texts(a))
+		a.setView(viewMissions)
+		if !containsText(a, a.t(cNoMissions)) || len(missionTexts(a)) != 0 || len(a.s.Mods[0].On) != 0 {
+			t.Fatalf("%s: the page shows %q, the first game has %v", id, texts(a), a.s.Mods[0].On)
 		}
-		do(t, a, action{kind: aPlay})
+		a.play()
 		want := []string{filepath.Join(r.dir, "againrom.exe"), "-assets", r.root, "-base", id, "-mods", "plain", "-mods-dir", filepath.Join(r.dir, "mods")}
 		if len(r.fakes.started) != 1 || !reflect.DeepEqual(r.fakes.started[0], want) {
 			t.Fatalf("%s: Play started %q\nwant %q", id, r.fakes.started, want)
@@ -296,16 +251,16 @@ func TestRegainingFocusListsAModPublishedMeanwhile(t *testing.T) {
 	}
 	do(t, a, action{aToggleMod, rowOf("zeta")})
 	do(t, a, action{aToggleMod, rowOf("ambush")})
-	do(t, a, action{aSelectMission, 1})
+	a.apply(action{aSelectMission, 1})
 	type state struct {
 		enabled    []string
 		order      []string
 		selMod     string
 		selMission int
-		scroll     [listCount]int
+		scroll     [viewCount]int
 	}
 	snapshot := func() state {
-		s := state{enabled: slices.Clone(a.s.Enabled), selMod: a.selMod, selMission: a.selMission, scroll: a.scroll}
+		s := state{enabled: slices.Clone(a.s.Mods[0].On), selMod: a.selMod, selMission: a.selMission, scroll: a.scroll}
 		for _, m := range a.modRows() {
 			if m.enabled {
 				s.order = append(s.order, fmt.Sprintf("%d.%s", m.order, m.id))
@@ -335,81 +290,27 @@ func TestRegainingFocusListsAModPublishedMeanwhile(t *testing.T) {
 
 	// The packed mod's mission starts through the starter's one launch route.
 	do(t, a, action{aToggleMod, rowOf("newcomer")})
-	if got, want := missionTexts(a), []string{"25. Ambush 1"}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("the packed mod's missions %q, want %q", got, want)
+	rows, _ := a.missionRows()
+	at := slices.IndexFunc(rows, func(m missionRow) bool { return m.mission && m.id == "newcomer" })
+	if at < 0 || rows[at].text != "25. Ambush 1" {
+		t.Fatalf("the packed mod's missions are not in %+v", rows)
 	}
-	do(t, a, action{aSelectMission, 0})
+	a.setView(viewMissions)
+	do(t, a, action{aSelectMission, at})
 	do(t, a, action{kind: aStartMission})
 	if len(r.fakes.started) != 1 {
 		t.Fatalf("Start: %q, status %q", r.fakes.started, a.status)
 	}
 	got := r.fakes.started[0]
-	at := slices.Index(got, "-mods")
+	at = slices.Index(got, "-mods")
 	if at < 0 || !slices.Contains(strings.Split(got[at+1], ","), "newcomer") || !slices.Equal(got[len(got)-2:], []string{"-mission", "25"}) ||
 		!slices.Equal(got[at+2:at+4], []string{"-mods-dir", filepath.Dir(file)}) {
 		t.Fatalf("Start started %q", got)
 	}
 }
 
-// The window is 760 pixels high, so a screen 768 high shows it. The action
-// buttons and the status line stand where they stood before the mission list:
-// the status line ends at pixel 622. The mission list and the Check output
-// share what is under it, and nothing reaches past the window.
-func TestTheWindowFitsAScreen768High(t *testing.T) {
-	if winH != 760 || starterWindow.H > 760 {
-		t.Fatalf("the window is %d (%d) pixels high, want 760", winH, starterWindow.H)
-	}
-	for _, n := range []int{-1, 0, 12} {
-		r := rigWithLanguage(t, "russian")
-		if n >= 0 {
-			writeMissionMod(t, filepath.Join(r.dir, "mods"), "ambush", n)
-		}
-		a := r.app()
-		if n >= 0 {
-			do(t, a, action{aToggleMod, 0})
-		}
-		a.fail(cCannotPlay, "status line")
-		a.output = []string{"one", "two", "three", "four", "five", "six", "seven"}
-		box, lines := a.outputBox()
-		if want := map[bool]int{false: outputLines, true: 2}[n >= 0]; lines != want || box.Max.Y > winH || box.Min.Y < statusTop+16 {
-			t.Fatalf("%d missions: the Check output holds %d lines in %v, want %d under the status line", n, lines, box, want)
-		}
-		status, play, shown := false, false, 0
-		for _, it := range a.layout() {
-			if it.rect.Max.Y > winH || it.rect.Max.X > winW {
-				t.Errorf("%d missions: %q at %v is outside the window", n, it.text, it.rect)
-			}
-			switch {
-			case it.text == a.status:
-				status = true
-				if it.rect.Min.Y != 606 || it.rect.Max.Y > 622 {
-					t.Errorf("%d missions: the status line is at %v, want rows 606 to 622", n, it.rect)
-				}
-			case it.kind == iButton && it.act.kind == aPlay:
-				play = true
-				if it.rect != image.Rect(10, 550, 110, 578) {
-					t.Errorf("%d missions: Play is at %v", n, it.rect)
-				}
-			case slices.Contains(a.output, it.text):
-				shown++
-				if !it.rect.In(box) {
-					t.Errorf("%d missions: output line %q at %v is outside %v", n, it.text, it.rect, box)
-				}
-			case it.act.kind == aSelectMission:
-				if it.rect.Min.Y < 622 || it.rect.Max.Y > box.Min.Y {
-					t.Errorf("%d missions: mission row %q at %v is not between the status line and the output", n, it.text, it.rect)
-				}
-			}
-		}
-		if !status || !play || shown != lines {
-			t.Fatalf("%d missions: status %v, Play %v, %d output lines of %d", n, status, play, shown, lines)
-		}
-	}
-}
-
-// A chosen mission is a mission of its mod: when that mod leaves the list and
-// the panel falls to another mod with a mission of the same number, no row is
-// marked and Start names no mission.
+// A chosen mission is a mission of its mod: when that mod leaves the list the
+// mark goes to the first mission that is left, not to one of the same number.
 func TestAChosenMissionDoesNotMoveToAnotherMod(t *testing.T) {
 	r := rigWithLanguage(t, "english")
 	r.fakes.validRoots[r.root] = profileInfo(basepkg.ROM1EN, true)
@@ -428,28 +329,20 @@ func TestAChosenMissionDoesNotMoveToAnotherMod(t *testing.T) {
 	}
 	do(t, a, action{aToggleMod, rowOf("border")})
 	do(t, a, action{aToggleMod, rowOf("ambush")})
-	do(t, a, action{aSelectMission, 1})
-	if n, ok := a.chosenMission(); !ok || n != 26 {
-		t.Fatalf("chosen mission %d, %v", n, ok)
+	a.setView(viewMissions)
+	if len(missionTexts(a)) != 4 || !containsText(a, "T ambush 1.0") || !containsText(a, "T border 1.0") {
+		t.Fatalf("two mods with missions show %q", texts(a))
 	}
-	do(t, a, action{aToggleMod, rowOf("ambush")})
+	do(t, a, action{aSelectMission, 2}) // under the name of its mod
+	if id, n, ok := a.chosenMission(); !ok || id != "ambush" || n != 26 {
+		t.Fatalf("chosen mission %d of %q, %v", n, id, ok)
+	}
+	a.apply(action{aToggleMod, rowOf("ambush")})
 	if err := os.RemoveAll(filepath.Join(mods, "ambush")); err != nil {
 		t.Fatal(err)
 	}
 	a.rescan()
-	if id, ok := a.panelMod(); !ok || id != "border" || len(missionTexts(a)) != 2 {
-		t.Fatalf("the panel shows %q with rows %q", id, missionTexts(a))
-	}
-	for _, it := range a.layout() {
-		if it.act.kind == aSelectMission && it.checked {
-			t.Fatalf("the mark moved to %q of another mod", it.text)
-		}
-	}
-	if n, ok := a.chosenMission(); ok {
-		t.Fatalf("Start would name mission %d of another mod", n)
-	}
-	do(t, a, action{kind: aStartMission})
-	if len(r.fakes.started) != 0 {
-		t.Fatalf("Start started %q", r.fakes.started)
+	if id, n, ok := a.chosenMission(); !ok || id != "border" || n != 25 || len(missionTexts(a)) != 2 {
+		t.Fatalf("chosen mission %d of %q, rows %q", n, id, missionTexts(a))
 	}
 }

@@ -17,7 +17,7 @@ The editor has two modes, switched by two buttons under the top bar or by W:
 
 ## An empty mod
 
-1. In the starter select the game and press **Map editor**.
+1. In the starter press **Editor** and, if it asks, click your game.
 2. On the start page press **New mod...** in the **Mod** column.
 3. Type `goblin-road` in **Mod ID**. The ID is the name of the folder: small Latin
    letters, digits and hyphens.
@@ -82,12 +82,12 @@ copy. Check the full mod in the starter before sharing it.
 
 ## Switch it on in the starter
 
-1. Close the editor and look at **Mods** in the starter. Press **Rescan** if the
-   mod is not in the list.
+1. Close the editor and open **Modules** in the starter. Press **rescan** if the
+   mod is not in the list of your game.
 2. Tick `goblin-road`. Red words in its row say why a mod does not fit.
-3. Press **Check**. It says **check passed** or names the mistake.
-4. Press **Play** and start a new game. Or choose the mission under **Missions**
-   and press **Start mission**.
+3. Press **check**. It says **check passed** or names the mistake.
+4. Click the logo of the game and start a new game. Or choose the mission on the
+   **Missions** page and press **start mission**.
 
 A save remembers its mods. Give your friend a save only together with the mod.
 
@@ -99,7 +99,7 @@ A save remembers its mods. Give your friend a save only together with the mod.
    **Notes** shows its full path.
 3. Send this file. Your friend needs AgainROM and the same game.
 4. He puts the file in the mods folder shown in his starter (by default
-   `mods` beside it), presses **Rescan**, ticks the mod and presses **Play**.
+   `mods` beside it), presses **rescan**, ticks the mod and clicks the game.
 
 Keep the published file out of your own mods folder: your folder `goblin-road` is
 there, and one mod must not lie there twice.

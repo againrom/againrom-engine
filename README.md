@@ -40,10 +40,12 @@ changed.
 4. The page now shows the logo of the game. Click it to play.
 
 Both games stand on the first page, each with its own logo. A grey name is a
-game with no folder yet; click it to name one. The **Modules** page lists every
-folder; with several of one game its logo starts the one used last. **RU** and
-**EN** in the corner change the words of the starter only.
-The starter keeps your choices in `starter.ini` beside it.
+game with no folder yet; click it to name one. **Settings** shows the folder of
+each game: change it, remove it, or take the next one when you named several of
+one game. Its logo starts the one used last. **RU** and **EN** in the corner
+change the words of the starter only.
+The starter keeps every choice at once in `starter.ini` beside it; there is
+nothing to save. The red seal and Escape lead one page back.
 
 ## Install on macOS
 
@@ -102,8 +104,8 @@ File names are found in any letter case, so nothing needs renaming.
    its `againrom` folder. The archive preserves executable permissions.
 3. Click your game and choose the game folder, then click its logo.
    Install `zenity` or `kdialog` for the folder browser; zenity takes priority.
-   Without either, the click opens the page where you type or paste (Ctrl+V) the
-   absolute path in **Add path** and press **Add**.
+   Without either, the click opens the **Settings** page with the folder of the
+   game ready to type or paste (Ctrl+V): give the absolute path and press Enter.
 
 The AppImage keeps `starter.ini`, `mods/`, game preferences and `saves/` in
 `$XDG_CONFIG_HOME/Againrom`, or `~/.config/Againrom` when that variable is
@@ -174,7 +176,10 @@ the other when it knows that `main.res`.
 
 ## Starter settings
 
-**Settings** on the first page opens the list. The ones a player needs most:
+**Settings** on the first page holds the folders of the games and what is changed
+most often, **more settings** all the rest. Point at a line and the page says
+what it does. Click a number to type it, or press the signs beside it. The ones
+a player needs most:
 
 | setting | what it does |
 |---|---|
@@ -256,14 +261,16 @@ list of open games.
 ## Mods
 
 Mods live in the `mods` folder beside the starter; each mod is one folder or one
-`.res` file. Open **Modules**, tick a mod, set its options under **Mod
-settings**, and press **Play**. The logos start with the same mods. **Rescan** finds a mod you added while the starter was open.
-A mod that does not fit the selected game or another mod says so in red.
+`.res` file. Open **Modules**, choose the game, tick a mod and press **set up**
+for its own options. Each game keeps its own list. The logos start the games with
+their mods, or without any while **Plain game, no modules** is chosen. **rescan**
+finds a mod you added while the starter was open. A mod that does not fit the
+game or another mod says so in red. **Missions** starts a mission of a mod.
 
 A save made with mods remembers them, and loads only with the same mods and
 settings. A save made in a town also loads after a mod was updated or its
 settings changed. A save made without mods loads with mods on only when **Load
-unmarked saves** is ticked.
+unmarked saves** is on.
 
 ## Map editor
 

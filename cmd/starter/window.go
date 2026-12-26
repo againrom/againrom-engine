@@ -28,15 +28,11 @@ type window struct {
 	// centred when the window is larger than it.
 	off image.Point
 	// size is the window's in device pixels and in points. still counts the
-	// frames it has kept: the front page is drawn again at the window's own
-	// pixels once a drag of its edge rests.
+	// frames it has kept: the page is drawn again at the window's own pixels
+	// once a drag of its edge rests.
 	size  widgetkit.WindowSize
 	still int
 	title string // the window's, as last set
-	// roomy is set once the window was given room for a page of lists, room is
-	// its size there: it is not asked again while it keeps that size.
-	room  image.Point
-	roomy bool
 }
 
 // desktop is the window system the starter ends in: the call that gives the
@@ -47,7 +43,7 @@ var desktop = struct {
 	tell    func(title, text string) error
 }{setIcon: widgetkit.SetWindowIcon, run: ebiten.RunGame}
 
-// starterWindow is the window as it opens: the front page one and a half times
+// starterWindow is the window as it opens: a page one and a half times
 // its size, or what the screen has room for. The window resizes and maximizes.
 // The page scales to fit the available client area.
 var starterWindow = widgetkit.WindowRow{W: frontW * 3 / 2, H: frontH * 3 / 2, MinW: frontW, MinH: frontH, Resizable: true}
@@ -65,6 +61,7 @@ func runWindow(a *app) error {
 	widgetkit.ApplyWindowRow(starterWindow)
 	ebiten.SetTPS(30)
 	ebiten.SetRunnableOnUnfocused(true)
+	ebiten.SetWindowClosingHandled(true)
 	desktop.setIcon(appicon.Images(appicon.Starter))
 	for late := time.Now().Add(artWait); a.front.reading > 0 && time.Now().Before(late); a.poll() {
 		time.Sleep(time.Millisecond)
@@ -81,6 +78,9 @@ var backspaceRepeat = heldkey.Repeat{
 
 func (w *window) Update() error {
 	a := w.a
+	if ebiten.IsWindowBeingClosed() && a.mayClose() {
+		return ebiten.Termination
+	}
 	_, erase := w.repeat.Next(time.Now())
 	a.setFocused(ebiten.IsFocused())
 	if w.blockDialogInput(starterInputHeld()) {
@@ -96,7 +96,7 @@ func (w *window) Update() error {
 		}
 	}
 	if _, dy := ebiten.Wheel(); dy != 0 {
-		a.wheel(w.cursor(), widgetkit.LauncherList.WheelStep(widgetkit.Notches(dy)))
+		a.wheel(widgetkit.LauncherList.WheelStep(widgetkit.Notches(dy)))
 	}
 	ctrl := heldkey.Command(runtime.GOOS, heldkey.Pressed)
 	switch {
@@ -115,15 +115,20 @@ func (w *window) Update() error {
 		a.escape()
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyTab) {
-		if ebiten.IsKeyPressed(ebiten.KeyShift) && a.view == viewFront {
-			a.stepFront(-1)
+		if ebiten.IsKeyPressed(ebiten.KeyShift) {
+			a.step(-1)
 		} else {
-			a.tab()
+			a.step(1)
 		}
 	}
 	for by, keys := range map[int][]ebiten.Key{1: {ebiten.KeyArrowDown, ebiten.KeyArrowRight}, -1: {ebiten.KeyArrowUp, ebiten.KeyArrowLeft}} {
-		if slices.ContainsFunc(keys, inpututil.IsKeyJustPressed) {
-			a.stepFront(by)
+		if a.focus == fNone && slices.ContainsFunc(keys, inpututil.IsKeyJustPressed) {
+			a.step(by)
+		}
+	}
+	for by, key := range map[int]ebiten.Key{1: ebiten.KeyPageDown, -1: ebiten.KeyPageUp} {
+		if inpututil.IsKeyJustPressed(key) {
+			a.page(by)
 		}
 	}
 	w.name()
@@ -131,7 +136,6 @@ func (w *window) Update() error {
 		return ebiten.Termination
 	}
 	w.place()
-	w.makeRoom()
 	return nil
 }
 
@@ -145,11 +149,10 @@ func (w *window) name() {
 
 // place fits the shown page into the window.
 func (w *window) place() {
-	pageW, pageH := w.a.pageSize()
-	w.scale, w.off = widgetkit.FitContent(w.size.Device.X, w.size.Device.Y, pageW, pageH, w.size.Scale)
+	w.scale, w.off = widgetkit.FitContent(w.size.Device.X, w.size.Device.Y, frontW, frontH, w.size.Scale)
 }
 
-// fitPage gives the front page the window's own pixels once its size rests.
+// fitPage gives the page the window's own pixels once its size rests.
 func (w *window) fitPage() {
 	if w.a.front.face.size == w.size.Device || w.size.Device == (image.Point{}) {
 		w.still = 0
@@ -159,25 +162,6 @@ func (w *window) fitPage() {
 		w.a.front.face.setSize(w.size.Device)
 		w.a.dirty = true
 	}
-}
-
-// makeRoom enlarges a window too small for a page of lists and fields, which
-// is drawn in dots of one size, as far as the screen allows. The front page
-// fills whatever the window is.
-func (w *window) makeRoom() {
-	if w.a.view == viewFront {
-		w.roomy = w.roomy && w.size.Points == w.room
-		return
-	}
-	small := w.size.Points.X < winW || w.size.Points.Y < winH
-	if w.room = w.size.Points; w.roomy || !small || ebiten.IsWindowMaximized() || ebiten.IsFullscreen() {
-		w.roomy = true
-		return
-	}
-	w.roomy = true
-	row := starterWindow
-	row.W, row.H = max(w.size.Points.X, winW), max(w.size.Points.Y, winH)
-	widgetkit.ApplyWindowRow(row)
 }
 
 func (w *window) blockDialogInput(held bool) bool {
@@ -208,12 +192,9 @@ func (w *window) Draw(screen *ebiten.Image) {
 		w.img.WritePixels(pic.Pix)
 	}
 	var op ebiten.DrawImageOptions
-	scale, off := w.scale, w.off
-	if w.a.view == viewFront {
-		// The picture is the window's: another size only while an edge is dragged.
-		size := w.img.Bounds().Size()
-		scale, off = widgetkit.FitContent(screen.Bounds().Dx(), screen.Bounds().Dy(), size.X, size.Y, 1)
-	}
+	// The picture is the window's: another size only while an edge is dragged.
+	size := w.img.Bounds().Size()
+	scale, off := widgetkit.FitContent(screen.Bounds().Dx(), screen.Bounds().Dy(), size.X, size.Y, 1)
 	if scale > 0 && scale != 1 {
 		op.GeoM.Scale(scale, scale)
 		op.Filter = ebiten.FilterLinear
@@ -222,7 +203,7 @@ func (w *window) Draw(screen *ebiten.Image) {
 	screen.DrawImage(w.img, &op)
 }
 
-func (w *window) Layout(int, int) (int, int) { return w.a.pageSize() }
+func (w *window) Layout(int, int) (int, int) { return frontW, frontH }
 
 // LayoutF answers the window's device pixels and keeps their scale.
 func (w *window) LayoutF(outsideW, outsideH float64) (float64, float64) {

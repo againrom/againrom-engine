@@ -21,7 +21,7 @@ func TestWindowFilterDefaultsToCatmullRomAndRoundTrips(t *testing.T) {
 	}
 
 	a := rigWithLanguage(t, "english").app()
-	openSettings(t, a)
+	onTab(a, 1)
 	a.s.WindowFilter = launch.FilterCatmullRom
 	do(t, a, action{kind: aWindowFilter})
 	if a.s.WindowFilter != launch.FilterMitchell {

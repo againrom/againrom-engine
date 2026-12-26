@@ -44,18 +44,18 @@ func TestShopStockMultiplierSettings(t *testing.T) {
 func TestShopStockMultiplierSettingsFieldAndVisibleRefusal(t *testing.T) {
 	for _, language := range []string{"english", "russian"} {
 		a := rigWithLanguage(t, language).app()
-		openSettings(t, a)
+		onTab(a, 1)
 		found := false
 		for _, it := range a.layout() {
-			if it.kind == iField && it.act == (action{aFocus, int(fShopStockMultiplier)}) {
-				found = it.text == "1" && it.rect.Max.Y < winH
+			if it.act == (action{aFocus, int(fShopStockMultiplier)}) && it.kind == iWord {
+				found = it.text == "1"
 			}
 		}
 		if !found {
 			t.Fatal("default multiplier field is missing")
 		}
-		typeInto(t, a, fShopStockMultiplier, "1001")
-		do(t, a, action{kind: aPlay})
+		a.s.ShopStockMultiplier = "1001" // as an edited file may hold
+		a.play()
 		if !a.statusBad || !strings.Contains(a.status, "1000") {
 			t.Fatal("starter did not show the invalid multiplier", a.status)
 		}

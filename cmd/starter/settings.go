@@ -32,6 +32,41 @@ const languageKey = "language"
 // lastOfKeys name each game's base used last in the starter's section.
 var lastOfKeys = [frontGameCount]string{"last-rom1", "last-rom2"}
 
+// Each game's own mods in the mods section: its list, and whether the game runs
+// without them. The common list ModsEnabledKey holds what runs with the game
+// selected last; the map editor and a starter of before read it.
+var (
+	enabledKeys = [frontGameCount]string{"enabled-rom1", "enabled-rom2"}
+	plainKeys   = [frontGameCount]string{"plain-rom1", "plain-rom2"}
+)
+
+// modList is what one game runs with.
+type modList struct {
+	On    []string // the ticked mods, a set; mod.Order decides their load order
+	Plain bool     // the game runs without them; the ticks stay
+	// shared is set for a list read from the common one of an older file: it
+	// may hold mods of the other game alone.
+	shared bool
+}
+
+// active is what the game starts with.
+func (l modList) active() []string {
+	if l.Plain {
+		return nil
+	}
+	return l.On
+}
+
+// modsOf is the list of ticked mods of the game i in the settings file f: its
+// own, else the common one, and whether it was that.
+func modsOf(f *ini.File, i int) (on []string, shared bool) {
+	if _, own := f.Get(secMods, enabledKeys[i]); own {
+		return launch.ModList(f, enabledKeys[i]), false
+	}
+	on = launch.EnabledMods(f)
+	return on, len(on) > 0
+}
+
 // modSetting is the text of one mod setting as the starter keeps it: the value
 // the player typed or chose, which the game checks against the mod's declaration.
 type modSetting struct {
@@ -49,9 +84,10 @@ type settings struct {
 	LastBase       string                 // key of the selected base
 	LastOf         [frontGameCount]string // key of each game's base used last, by frontGames
 	Bases          []base
-	ModsDir        string   // empty means the profile default
-	Enabled        []string // the set of enabled mod ids; mod.Order decides their load order
-	AcceptUnmarked bool     // pass -mods-accept-unmarked: load saves written without a mod mark
+	ModsDir        string                  // empty means the profile default
+	Mods           [frontGameCount]modList // by frontGames
+	Game           int                     // the game of the selected base, by frontGames; not kept
+	AcceptUnmarked bool                    // pass -mods-accept-unmarked: load saves written without a mod mark
 	ModSettings    []modSetting
 
 	// The rows of launch.Settings, kept in [options]; optionViews binds each
@@ -100,7 +136,10 @@ func loadSettings(f *ini.File) settings {
 		}
 	}
 	s.ModsDir = get(secMods, launch.ModsDirKey)
-	s.Enabled = launch.EnabledMods(f)
+	for i := range s.Mods {
+		s.Mods[i].On, s.Mods[i].shared = modsOf(f, i)
+		s.Mods[i].Plain = launch.ParseBool(get(secMods, plainKeys[i]), false)
+	}
 	s.AcceptUnmarked = launch.ParseBool(get(secMods, "accept-unmarked"), false)
 	for _, sec := range f.Sections() {
 		id, ok := strings.CutPrefix(sec, secModPrefix)
@@ -143,7 +182,11 @@ func (s settings) store(f *ini.File) {
 		}
 	}
 	f.Set(secMods, launch.ModsDirKey, s.ModsDir)
-	f.Set(secMods, launch.ModsEnabledKey, strings.Join(s.Enabled, ","))
+	f.Set(secMods, launch.ModsEnabledKey, strings.Join(s.Mods[s.Game].active(), ","))
+	for i, l := range s.Mods {
+		f.Set(secMods, enabledKeys[i], strings.Join(l.On, ","))
+		f.Set(secMods, plainKeys[i], launch.FormatBool(l.Plain))
+	}
 	f.Set(secMods, "accept-unmarked", launch.FormatBool(s.AcceptUnmarked))
 	kept := map[string]bool{}
 	for _, m := range s.ModSettings {
@@ -175,13 +218,17 @@ func (s settings) file() *ini.File {
 // since was, the settings as this window last read or wrote them. What another
 // window or an editor wrote meanwhile stays; a plain key f lacks is added.
 func (s settings) storeChanges(f, was *ini.File) {
-	enabled, before := settings{Enabled: launch.EnabledMods(f)}, settings{Enabled: launch.EnabledMods(was)}
-	for _, id := range slices.Concat(before.Enabled, s.Enabled) {
-		if on := s.modEnabled(id); on != before.modEnabled(id) && on != enabled.modEnabled(id) {
-			enabled.toggleMod(id)
+	for i := range s.Mods {
+		before, _ := modsOf(was, i)
+		merged := settings{}
+		merged.Mods[i].On, _ = modsOf(f, i)
+		for _, id := range slices.Concat(before, s.Mods[i].On) {
+			if on := s.modEnabled(i, id); on != slices.Contains(before, id) && on != merged.modEnabled(i, id) {
+				merged.toggleMod(i, id)
+			}
 		}
+		s.Mods[i].On = merged.Mods[i].On
 	}
-	s.Enabled = enabled.Enabled
 	now := s.file()
 	for _, sec := range now.Sections() {
 		list := sec == secBases || strings.HasPrefix(sec, secModPrefix)
@@ -211,7 +258,7 @@ func (s settings) storeChanges(f, was *ini.File) {
 // basePath returns the path of the base with key.
 func (s settings) basePath(key string) (string, bool) {
 	for _, b := range s.Bases {
-		if strings.EqualFold(b.Key, key) {
+		if sameKey(b.Key, key) {
 			return b.Path, true
 		}
 	}
@@ -265,22 +312,25 @@ func baseKey(path string) string {
 func (s *settings) removeBase(key string) {
 	var kept []base
 	for _, b := range s.Bases {
-		if !strings.EqualFold(b.Key, key) {
+		if !sameKey(b.Key, key) {
 			kept = append(kept, b)
 		}
 	}
 	s.Bases = kept
 }
 
-// toggleMod enables id, or disables it.
-func (s *settings) toggleMod(id string) {
-	for i, e := range s.Enabled {
-		if e == id {
-			s.Enabled = append(s.Enabled[:i:i], s.Enabled[i+1:]...)
-			return
-		}
+// sameKey reports whether two keys name the same folder, as the settings file
+// reads them.
+func sameKey(a, b string) bool { return a != "" && strings.EqualFold(a, b) }
+
+// toggleMod ticks the mod id for a game, or takes the tick away.
+func (s *settings) toggleMod(game int, id string) {
+	on := &s.Mods[game].On
+	if i := slices.Index(*on, id); i >= 0 {
+		*on = slices.Concat((*on)[:i], (*on)[i+1:])
+		return
 	}
-	s.Enabled = append(s.Enabled, id)
+	*on = append(slices.Clip(*on), id)
 }
 
 // modValue returns the stored text of a mod setting, and whether there is one.
@@ -305,6 +355,11 @@ func (s *settings) modValuePtr(id, key, def string) *string {
 	return &s.ModSettings[len(s.ModSettings)-1].Value
 }
 
+// dropModValue forgets the stored text of a mod setting.
+func (s *settings) dropModValue(id, key string) {
+	s.ModSettings = slices.DeleteFunc(slices.Clone(s.ModSettings), func(m modSetting) bool { return m.Mod == id && m.Key == key })
+}
+
 // resetMod forgets the stored settings of a mod, so its defaults apply.
 func (s *settings) resetMod(id string) {
 	var kept []modSetting
@@ -316,19 +371,15 @@ func (s *settings) resetMod(id string) {
 	s.ModSettings = kept
 }
 
-func (s settings) modEnabled(id string) bool {
-	for _, e := range s.Enabled {
-		if e == id {
-			return true
-		}
-	}
-	return false
-}
+// modEnabled reports whether the mod id is ticked for a game.
+func (s settings) modEnabled(game int, id string) bool { return slices.Contains(s.Mods[game].On, id) }
 
 // gameLaunch is what one start of the game takes besides the settings: Base
-// is the detected profile id or empty, ModSettings mod.SettingFlag texts.
+// is the detected profile id or empty, Mods the mods to load, ModSettings
+// mod.SettingFlag texts.
 type gameLaunch struct {
 	Root, Base, ModsDir string
+	Mods                []string
 	// Mission, when not blank, is the mission Start names; it stands in for
 	// the mission setting.
 	Mission     string
@@ -350,7 +401,7 @@ func (s settings) launchArgs(g gameLaunch) ([]string, error) {
 		case launch.Base.Key:
 			return []string{g.Base}
 		case launch.Mods.Key:
-			return []string{strings.Join(s.Enabled, ",")}
+			return []string{strings.Join(g.Mods, ",")}
 		case launch.ModsDir.Key:
 			return []string{g.ModsDir}
 		case launch.ModSetting.Key:

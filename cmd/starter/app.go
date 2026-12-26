@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"image"
@@ -23,39 +24,10 @@ import (
 	"againrom/pkg/ui/widgetkit"
 )
 
-// Window size in pixels. panelH is the height of the mod settings panel, which
-// sits between the mod list and the action buttons. The window fits a screen
-// 768 pixels high; the mission list takes its rows from the Check output's.
-const (
-	winW   = 760
-	panelH = 140
-	winH   = 620 + panelH
-)
-
-// Rows in view of the four scrolling lists: the bases, the mods, the selected
-// mod's settings and its missions.
-const (
-	baseRows    = 5
-	modRows     = 6
-	settingRows = 5
-	missionRows = 3
-)
-
-// panelTop is the y of the settings panel's heading, actionsTop that of the
-// action buttons, with the command line and the status line under them, and
-// missionsTop that of the mission list's heading, under the status line.
-const (
-	panelTop    = 398
-	actionsTop  = 410 + panelH
-	statusTop   = actionsTop + 56
-	missionsTop = statusTop + 26
-)
-
 type fieldID int
 
 const (
 	fNone fieldID = iota
-	fAddBase
 	fModsDir
 	fVolume
 	fSaves
@@ -63,22 +35,19 @@ const (
 	fShopStockMultiplier
 	fExtra
 	fAgainrom
-	fSetting0 // fSetting0+k edits the integer setting in the panel's row k in view
-	_
-	_
-	_
-	_
-	fieldCount
+	fFolder0 // fFolder0+i is the folder of the game i of frontGames
 )
+
+// fSetting0+i is the integer setting i of the mod whose settings are shown.
+const fSetting0 = fFolder0 + frontGameCount
 
 type actionKind int
 
 const (
-	aNone actionKind = iota
-	aSelectBase
+	aNone       actionKind = iota
+	aSelectBase            // use the folder i of the list for its game
 	aToggleMod
-	aAddBase
-	aRemoveBase
+	aRemoveBase // forget the folder i of the list
 	aRescan
 	aSound
 	aVideo
@@ -91,46 +60,52 @@ const (
 	aPicker
 	aCloseOnPlay
 	aAcceptUnmarked
-	aPlay
 	aCheck
-	aSave
-	aFocus
-	aSettingCycle // flip or step the panel's bool or choice setting, i is its declaration index
-	aSettingDown  // lower the panel's integer setting by one within its bounds, i as above
-	aSettingUp    // raise it by one within its bounds
+	aFocus        // type in the field i
+	aDown         // lower the number in the field i
+	aUp           // raise it
+	aSettingCycle // flip or step the shown mod's bool or choice setting, i is its declaration index
 	aSettingReset
-	aMapEditor
 	aOpenReport
-	aChooseBase
+	aChooseBase // ask for a folder of the game i
 	aChooseMods
-	aSettingsOpen
-	aSettingsClose
+	aTakeFound // use the folder the starter found for the game i
 	aWindowed
 	aCursorInWindow
-	aSelectMission // choose the mission in row i of the panel mod's list
+	aSelectMission // choose the mission in row i of the list
 	aStartMission  // start the game on the chosen mission
 	aAbout
-	aFront     // go to the front page
-	aMainOpen  // go to the page of the game folders and the mods
-	aFrontGame // a game's logo, i is its index in frontGames
-	aFrontMods // the front page's lines, in their order there
+	aTab         // show the list of the game i
+	aPlain       // run the shown game without mods, or with them when i is 0
+	aSetUp       // show the settings of the mod in row i
+	aSettingsTab // show the tab i of all settings
+	aAllSettings // go to the page of all settings
+	aDefaults    // put all settings back
+	aBack        // go one page back, what the seal does
+	aFrontGame   // a game's logo, i is its index in frontGames
+	aFrontMods   // the front page's lines, in their order there
 	aFrontMissions
 	aFrontEditor
 	aFrontSettings
 	aExit
 	aLanguage  // word the starter in the language i of locale.All
 	aFrontBack // leave the question which game the editor opens
-	aCloseNote // put the front page's message away
+	aCloseNote // put the message away
 )
 
 // viewKind is which of the starter's views the window shows.
 type viewKind int
 
 const (
-	viewMain viewKind = iota
+	viewFront viewKind = iota
+	viewMods
+	viewModSettings
+	viewMissions
+	viewCheck
 	viewSettings
+	viewAllSettings
 	viewAbout
-	viewFront
+	viewCount
 )
 
 type action struct {
@@ -141,46 +116,39 @@ type action struct {
 type itemKind int
 
 const (
-	iText itemKind = iota
-	iHeading
-	iButton
-	iToggle
-	iField
-	iBaseRow
-	iModRow
-	iWord  // a line of the front page in the starter's own letters
-	iLogo  // a game of the front page by its picture
-	iPlate // the ground of the front page's message
-)
-
-type tone int
-
-const (
-	toneNormal tone = iota
-	toneDim
-	toneGood
-	toneBad
+	iWord  itemKind = iota // a line in the starter's own letters
+	iLogo                  // a game of the front page by its picture
+	iPlate                 // the ground of a message
+	iField                 // the frame of a typed value
+	iRule                  // a thin line across the sheet
+	iZone                  // a place that only has something to tell
 )
 
 // item is one thing the window shows. The same list drives drawing and hit
 // testing, so what is drawn is what a click reaches.
 type item struct {
-	kind    itemKind
-	rect    image.Rectangle
-	text    string
-	tone    tone
-	checked bool // toggle, row mark
-	focused bool // field
-	act     action
-	// The rest is the front page's.
-	word frontWord
-	pic  *image.RGBA // the logo, nil while it is read
+	kind  itemKind
+	rect  image.Rectangle
+	text  string
+	open  bool // a field: it is typed in
+	quiet bool // a field: no frame while nothing points at it
+	caret int  // an open field: where the next letter goes
+	on    bool // a choice between several: it is the one
+
+	listed bool // it stands in the page's list, which scrolls
+	act    action
+	tip    string // what the line under the page says about it
+	word   frontWord
+	line   underline
+	pic    *image.RGBA // the logo, nil while it is read
 }
 
 // modRow is one line of the mod list.
 type modRow struct {
 	id      string
-	label   string
+	title   string // its name and version
+	about   string // what the mod says it is
+	full    string // all of that with its id and the games it is for
 	problem string // non-empty: cannot be ticked
 	refusal string // non-empty: the game refuses the mod on the selected base
 	why     worded // the problem or the refusal, in the starter's language
@@ -216,6 +184,7 @@ type app struct {
 	iniPath  string
 
 	file     *ini.File // the settings as this window last read or wrote them
+	kept     []byte    // the settings as last written, or tried to
 	unread   bool      // the settings file could not be read yet
 	problems []ini.Problem
 	s        settings
@@ -233,11 +202,20 @@ type app struct {
 	selMission    int
 	selMissionMod string
 	// focused is whether the window had the focus at the last frame.
-	focused   bool
-	addText   string
+	focused bool
+	// focus is the field typed in, draft its text until it is taken.
 	focus     fieldID
+	draft     string
 	view      viewKind
-	scroll    [listCount]int // offset of each scrolling list
+	tab       int                    // the game whose mods and missions are shown
+	allTab    int                    // the tab of the page of all settings
+	scroll    [viewCount]int         // offset of each page's list
+	list      listState              // the shown page's
+	look      [frontGameCount]string // unusable, looked at
+	wrong     error
+	checkCmd  string
+	about     [2]string
+	sure      action // the action a second click does
 	status    string
 	statusBad bool
 	output    []string
@@ -246,6 +224,8 @@ type app struct {
 	report string
 
 	front frontState
+	// lastOver is the item under the pointer that last had something to say.
+	lastOver int
 	// said is the status line's caption, and outputWords words output anew in
 	// another language; it is nil for the lines of a program.
 	said captionError
@@ -335,8 +315,8 @@ func newApp(iniPath, selfPath, goos, starterVersion string, d deps) *app {
 	a.explainBase()
 	a.rescan()
 	a.probeVersion()
-	a.view = viewFront
 	a.readArt()
+	a.foundInstall(0)
 	return a
 }
 
@@ -347,6 +327,27 @@ func (a *app) take(s settings) {
 		a.inspectBase(b.Path)
 	}
 	a.s.LastBase = launch.SelectedKey(s.Bases, s.LastBase)
+	if _, named := s.basePath(s.LastBase); !named {
+		if b := a.there(-1); b.Key != "" {
+			a.s.LastBase = b.Key
+		}
+	}
+	a.s.Game = a.gameIndex(a.selected())
+	a.kept = a.s.file().Bytes()
+}
+
+// keep writes the settings as soon as one of them has changed: every click, a
+// typed value once it is taken and a chosen folder end here.
+func (a *app) keep() {
+	a.s.Game = a.gameIndex(a.selected())
+	now := a.s.file().Bytes()
+	if bytes.Equal(now, a.kept) {
+		return
+	}
+	a.kept = now
+	if err := a.writeSettings(); err != nil {
+		a.fail(cSaveFailed, err)
+	}
 }
 
 func probeWritable(dir string) error {
@@ -376,27 +377,15 @@ func (a *app) printed(lines []string) {
 }
 
 func (a *app) say(id captionID, args []any, bad bool) {
-	a.said = captionError{id, args}
+	a.said, a.front.toldAt, a.front.told = captionError{id, args}, a.front.at, true
 	a.status, a.statusBad, a.dirty, a.front.noted = a.t(id, args...), bad, true, false
 }
 
-// speak words the starter in the language i of locale.All from now on, and
-// keeps that choice alone in the settings file: what else this window changed
-// waits for Save settings. A file the start could not read is taken in whole
-// instead, as Save settings does: its folders and mods come back.
+// speak words the starter in the language i of locale.All from now on.
 func (a *app) speak(i int) {
 	code := locale.All()[i].Code
 	if a.s.Language == code {
 		return
-	}
-	mine, whole := a.s, a.unread
-	if !whole {
-		a.s = loadSettings(a.file)
-	}
-	a.s.Language = code
-	err := a.writeSettings()
-	if !whole {
-		a.s = mine
 	}
 	a.s.Language, a.dirty = code, true
 	noted := a.front.noted
@@ -407,9 +396,6 @@ func (a *app) speak(i int) {
 		a.output = a.outputWords()
 	}
 	a.front.noted = noted
-	if err != nil {
-		a.fail(cSaveFailed, err)
-	}
 }
 
 func (a *app) inspectBase(path string) {
@@ -421,7 +407,6 @@ func (a *app) inspectBase(path string) {
 func (a *app) selfDir() string { return filepath.Dir(a.selfPath) }
 
 func (a *app) rescan() {
-	a.dropSettingFocus()
 	dir := a.s.modsDir(a.selfDir())
 	if dir != a.scanDir {
 		a.selMission, a.selMissionMod = 0, ""
@@ -431,6 +416,30 @@ func (a *app) rescan() {
 	a.declared = map[string]declaredSetts{}
 	a.missions = map[string]declaredMissions{}
 	a.dirty = true
+	// A list from an older file goes to both games; a mod of one of them alone
+	// is taken out of the other's.
+	for i := range a.s.Mods {
+		if l := &a.s.Mods[i]; l.shared {
+			l.shared = false
+			l.On = slices.DeleteFunc(slices.Clone(l.On), func(id string) bool {
+				return slices.ContainsFunc(a.scan, func(e mod.Entry) bool { return e.Folder == id && a.foreign(e, i) })
+			})
+		}
+	}
+}
+
+// foreign reports whether the mod e is made for another game than the game i.
+func (a *app) foreign(e mod.Entry, i int) bool {
+	if e.Err != nil {
+		return false
+	}
+	fits := func(g basepkg.Game) bool {
+		return slices.ContainsFunc(basepkg.Profiles, func(p basepkg.Profile) bool {
+			return basepkg.SameGame(p.GameOf(), g) && mod.Applies(e.Manifest.AppliesTo, p.ID)
+		})
+	}
+	all := basepkg.Games()
+	return !fits(all[i]) && slices.ContainsFunc(all, fits)
 }
 
 // setFocused takes in whether the window has the focus. Regaining it reads
@@ -449,12 +458,12 @@ type declaredMissions struct {
 	err  error
 }
 
-// missionsOf returns the missions the mod id declares, worded in the language
-// of the selected base and read once per scan by the mod package's one
+// missionsOf returns the missions the mod id declares for the shown game, worded
+// in the language of its folder and read once per scan by the mod package's one
 // mission description.
 func (a *app) missionsOf(id string) ([]mod.Mission, error) {
-	lang := a.baseLang()
-	root, _ := a.selectedRoot()
+	b, _ := a.gameBase(a.tab)
+	root, lang := b.Path, a.baseLang(b)
 	key := root + "\x00" + id + "\x00" + lang
 	if d, ok := a.missions[key]; ok {
 		return d.list, d.err
@@ -474,8 +483,7 @@ func (a *app) missionsOf(id string) ([]mod.Mission, error) {
 	return d.list, d.err
 }
 
-// installAnswer is the game's test of a mission number over the selected
-// install; with none readable it holds every file-named map back.
+// installAnswer is the game's test of a mission number over the install root; with none readable it holds every file-named map back.
 func (a *app) installAnswer(root string) func(n int) error {
 	if root != "" && a.infos[root].Valid() {
 		if h, err := campaignset.Open(root); err == nil {
@@ -485,15 +493,42 @@ func (a *app) installAnswer(root string) func(n int) error {
 	return func(int) error { return errors.ErrUnsupported }
 }
 
-// panelMissions are the missions the mission list shows: those of the panel's
-// mod while it is enabled.
-func (a *app) panelMissions() ([]mod.Mission, bool) {
-	id, ok := a.panelMod()
-	if !ok || !a.s.modEnabled(id) {
-		return nil, false
+// missionRow is one line of the mission list: a mission of the mod id, or a line
+// that names the mod or says why its missions cannot be read.
+type missionRow struct {
+	id      string
+	text    string
+	mission bool
+	number  int
+	err     error
+}
+
+// missionRows are the missions of the mods the shown game runs with. More than
+// one mod with missions is named above its own; the name of a single one is
+// returned beside the rows.
+func (a *app) missionRows() (rows []missionRow, single string) {
+	named := 0
+	for _, m := range a.modRows() {
+		if !m.enabled || a.s.Mods[a.tab].Plain {
+			continue
+		}
+		list, err := a.missionsOf(m.id)
+		if m.problem != "" || err == nil && len(list) == 0 {
+			continue
+		}
+		named++
+		rows = append(rows, missionRow{id: m.id, text: m.title, err: err})
+		if err != nil {
+			rows[len(rows)-1].text = a.t(cMissionsToml, a.errText(err))
+		}
+		for _, one := range list {
+			rows = append(rows, missionRow{id: m.id, text: a.missionLabel(one), mission: true, number: one.Number})
+		}
 	}
-	list, err := a.missionsOf(id)
-	return list, err == nil
+	if named == 1 && rows[0].err == nil {
+		return rows[1:], rows[0].text
+	}
+	return rows, ""
 }
 
 // missionLabel is a mission as its row of the mission list shows it: the
@@ -506,43 +541,19 @@ func (a *app) missionLabel(m mod.Mission) string {
 	return strings.TrimSpace(fmt.Sprintf("%d. %s", m.Number, m.Title))
 }
 
-// chosenMission is the number of the mission Start names, while the mission
-// list still shows it as a mission of the mod it was chosen in.
-func (a *app) chosenMission() (int, bool) {
-	if id, ok := a.panelMod(); !ok || id != a.selMissionMod {
-		return 0, false
-	}
-	list, _ := a.panelMissions()
-	for _, m := range list {
-		if m.Number == a.selMission {
-			return m.Number, true
+// chosenMission is the mission Start names and the mod it is of: the one chosen
+// while the list still shows it, else the first of the list.
+func (a *app) chosenMission() (id string, number int, ok bool) {
+	rows, _ := a.missionRows()
+	for _, m := range rows {
+		if m.mission && m.id == a.selMissionMod && m.number == a.selMission {
+			return m.id, m.number, true
+		}
+		if m.mission && !ok {
+			id, number, ok = m.id, m.number, true
 		}
 	}
-	return 0, false
-}
-
-// missionsShown reports whether the window shows the mission list: on the
-// main view while the panel has a mod.
-func (a *app) missionsShown() bool {
-	_, ok := a.panelMod()
-	return ok && a.view == viewMain
-}
-
-// outputBox is the frame of the Check output and the lines it holds. The
-// mission list, while shown, stands above it and leaves it two lines.
-func (a *app) outputBox() (image.Rectangle, int) {
-	if a.missionsShown() {
-		return image.Rect(10, scrollLists[listMissions].area.Max.Y+4, winW-10, winH-6), 2
-	}
-	r := image.Rect(10, a.actionsY()+78, winW-10, winH-6)
-	return r, min(outputLines, (r.Dy()-4)/18)
-}
-
-func (a *app) actionsY() int {
-	if a.view == viewSettings {
-		return max(actionsTop, 66+24*len(settingsRows)+4)
-	}
-	return actionsTop
+	return id, number, ok
 }
 
 // declaredSetts is what reading a mod's settings.toml gave.
@@ -571,19 +582,9 @@ func (a *app) settingsOf(id string) ([]mod.Setting, error) {
 	return d.list, d.err
 }
 
-// panelMod is the mod whose settings the panel shows: the selected one while it
-// is listed, else the first enabled mod of the list.
+// panelMod is the mod whose settings are shown, while it is listed.
 func (a *app) panelMod() (string, bool) {
-	rows := a.modRows()
-	for _, r := range rows {
-		if r.id == a.selMod {
-			return r.id, true
-		}
-	}
-	if len(rows) > 0 && rows[0].enabled {
-		return rows[0].id, true
-	}
-	return "", false
+	return a.selMod, slices.ContainsFunc(a.modRows(), func(r modRow) bool { return r.id == a.selMod })
 }
 
 // lang is the language of the starter's own words: the one the player chose,
@@ -601,14 +602,11 @@ func (a *app) lang() string {
 	return a.computer
 }
 
-// baseLang is the language of the selected base, as a label language: the
-// locale code of its language entry, else the reference language, including when the
-// base is unknown.
-func (a *app) baseLang() string {
-	if root, ok := a.selectedRoot(); ok {
-		if l, ok := locale.ByEntry(a.infos[root].Language); ok {
-			return l.Code
-		}
+// baseLang is the language of the folder b, as a label language: the locale code
+// of its language entry, else the reference language.
+func (a *app) baseLang(b base) string {
+	if l, ok := locale.ByEntry(a.infos[b.Path].Language); ok {
+		return l.Code
 	}
 	return locale.Fallback
 }
@@ -621,12 +619,12 @@ func (a *app) settingText(id string, st mod.Setting) string {
 	return st.Default.String()
 }
 
-// modSettings are the -mod-setting values for the enabled mods, in load order.
+// modSettings are the -mod-setting values for the mods.
 // A stored value for a key the mod no longer declares is left out. A value the
 // mod's declaration refuses is an error naming the mod and the setting.
-func (a *app) modSettings() ([]string, error) {
+func (a *app) modSettings(mods []string) ([]string, error) {
 	var args []string
-	for _, id := range a.s.Enabled {
+	for _, id := range mods {
 		decl, err := a.settingsOf(id)
 		if err != nil {
 			return nil, captionErr(cModError, id, a.errText(err))
@@ -651,25 +649,14 @@ func (a *app) modSettings() ([]string, error) {
 
 func (a *app) selectedRoot() (string, bool) { return a.s.basePath(a.s.LastBase) }
 
-// field returns the text a field edits.
-func (a *app) field(id fieldID) *string {
-	switch id {
-	case fAddBase:
-		return &a.addText
-	case fModsDir:
-		return &a.s.ModsDir
-	case fAgainrom:
-		return &a.s.Againrom
-	}
-	for _, v := range optionViews {
-		if v.edit == id && id != fNone {
-			return v.value(&a.s).(*string)
+// selected is the selected folder, blank when there is none.
+func (a *app) selected() base {
+	for _, b := range a.s.Bases {
+		if sameKey(b.Key, a.s.LastBase) {
+			return b
 		}
 	}
-	if id >= fSetting0 && id < fSetting0+settingRows {
-		return a.settingField(int(id - fSetting0))
-	}
-	return nil
+	return base{}
 }
 
 // panelSettings is the panel's mod and its declared settings, when the panel
@@ -683,62 +670,18 @@ func (a *app) panelSettings() (string, []mod.Setting, bool) {
 	return id, decl, err == nil && len(decl) > 0
 }
 
-// settingInView is the setting in the panel's row k in view, with its mod.
-func (a *app) settingInView(k int) (string, mod.Setting, bool) {
-	id, decl, ok := a.panelSettings()
-	if !ok {
-		return "", mod.Setting{}, false
-	}
-	top, shown := a.window(listSettings, len(decl))
-	if k < 0 || k >= shown {
-		return "", mod.Setting{}, false
-	}
-	return id, decl[top+k], true
-}
+// modRows are the mods of the shown game.
+func (a *app) modRows() []modRow { return a.modRowsOn(a.tab) }
 
-// settingField returns the text of the integer setting in the panel's row k in
-// view for editing, or nil when that row is not an integer setting.
-func (a *app) settingField(k int) *string {
-	id, st, ok := a.settingInView(k)
-	if !ok || st.Kind != mod.KindInt {
-		return nil
-	}
-	return a.s.modValuePtr(id, st.Key, st.Default.String())
-}
-
-// hasField reports whether field id exists, without storing the default of a
-// setting row as settingField does.
-func (a *app) hasField(id fieldID) bool {
-	if id >= fSetting0 && id < fSetting0+settingRows {
-		_, st, ok := a.settingInView(int(id - fSetting0))
-		return ok && st.Kind == mod.KindInt
-	}
-	return a.field(id) != nil
-}
-
-// modBase is the base the game orders mods for on the selected base, and
-// whether a base is selected.
-func (a *app) modBase() (string, bool) {
-	root, ok := a.selectedRoot()
-	if !ok {
-		return "", false
-	}
-	return a.infos[root].BaseID(), true
-}
-
-// modRows lists the enabled mods in the load order mod.Order gives them on the
-// selected base, each numbered and with the refusals that stand on it; then
-// the enabled mods that cannot be read, by name; then the others by name, each
-// with the refusals mod.Fit raises for it on the base. Without a selected base
-// nothing is ordered or refused.
-func (a *app) modRows() []modRow { return a.modRowsOn(a.modBase()) }
-
-// modRowsOn is modRows for the base baseID.
-func (a *app) modRowsOn(baseID string, haveBase bool) []modRow {
+// modRowsOn lists the ticked mods of a game in the load order mod.Order gives
+// them on its folder, each numbered and with the refusals that stand on it; then
+// the ticked mods that cannot be read, by name; then the others by name, each
+// with the refusals mod.Fit raises for it, and none that is made for the other
+// game. Without a folder nothing is ordered or refused.
+func (a *app) modRowsOn(game int) []modRow {
+	b, haveBase := a.gameBase(game)
+	baseID := a.infos[b.Path].BaseID()
 	if a.scanDir != a.s.modsDir(a.selfDir()) {
-		if a.focus == fModsDir {
-			return nil
-		}
 		a.rescan()
 	}
 	byID := map[string]mod.Entry{}
@@ -746,17 +689,18 @@ func (a *app) modRowsOn(baseID string, haveBase bool) []modRow {
 		byID[e.Folder] = e
 	}
 	var unusable []string
-	for _, id := range slices.Sorted(slices.Values(a.s.Enabled)) {
+	for _, id := range slices.Sorted(slices.Values(a.s.Mods[game].On)) {
 		if e, ok := byID[id]; !ok || e.Err != nil {
 			unusable = append(unusable, id)
 		}
 	}
 	describe := func(e mod.Entry, refused []mod.Refusal) modRow {
 		if e.Err != nil {
-			return modRow{id: e.Folder, label: e.Folder + ": " + e.Err.Error(), problem: e.Err.Error(), why: e.Err.Error}
+			return modRow{id: e.Folder, title: e.Folder, problem: e.Err.Error(), why: e.Err.Error}
 		}
 		m := e.Manifest
-		r := modRow{id: e.Folder, label: fmt.Sprintf("%s %s  %s  (%s)", m.ID, m.Version, m.Title, strings.Join(m.AppliesTo, ","))}
+		r := modRow{id: e.Folder, title: strings.TrimSpace(m.Title + " " + m.Version), about: m.Description,
+			full: strings.TrimSpace(fmt.Sprintf("%s %s (%s) %s", m.ID, m.Version, strings.Join(m.AppliesTo, ", "), m.Description))}
 		if len(refused) > 0 {
 			r.why = func() string {
 				var why []string
@@ -766,12 +710,11 @@ func (a *app) modRowsOn(baseID string, haveBase bool) []modRow {
 				return strings.Join(why, "; ")
 			}
 			r.refusal = r.why()
-			r.label = fmt.Sprintf("%s %s: %s  %s  (%s)", m.ID, m.Version, r.refusal, m.Title, strings.Join(m.AppliesTo, ","))
 		}
 		return r
 	}
 	var usable []mod.Entry
-	for _, id := range slices.Sorted(slices.Values(a.s.Enabled)) {
+	for _, id := range slices.Sorted(slices.Values(a.s.Mods[game].On)) {
 		if e, ok := byID[id]; ok && e.Err == nil {
 			usable = append(usable, e)
 		}
@@ -790,7 +733,7 @@ func (a *app) modRowsOn(baseID string, haveBase bool) []modRow {
 		rows = append(rows, r)
 	}
 	for _, id := range unusable {
-		r := modRow{id: id, label: a.t(cModFolderMissing, id), problem: a.t(cProblemMissing), why: func() string { return a.t(cProblemMissing) }}
+		r := modRow{id: id, title: id, problem: a.t(cProblemMissing), why: func() string { return a.t(cProblemMissing) }}
 		if e, ok := byID[id]; ok {
 			r = describe(e, nil)
 		}
@@ -798,7 +741,7 @@ func (a *app) modRowsOn(baseID string, haveBase bool) []modRow {
 		rows = append(rows, r)
 	}
 	for _, e := range a.scan {
-		if a.s.modEnabled(e.Folder) {
+		if a.s.modEnabled(game, e.Folder) || a.foreign(e, game) {
 			continue
 		}
 		var refused []mod.Refusal
@@ -843,263 +786,14 @@ func (a *app) refusalText(id string, r mod.Refusal, unusable []string) string {
 
 // layout is the window's content.
 func (a *app) layout() []item {
+	p := &paper{a: a}
 	if a.view == viewFront {
-		return a.frontLayout()
-	}
-	var it []item
-	rect := func(x, y, w, h int) image.Rectangle { return image.Rect(x, y, x+w, y+h) }
-	textW := func(x, y, w int, s string, t tone) {
-		it = append(it, item{kind: iText, rect: rect(x, y, w, 16), text: s, tone: t})
-	}
-	text := func(x, y int, s string, t tone) { textW(x, y, winW-x-10, s, t) }
-	const lw = winW - 20 // width of the main view's lists and notes
-	heading := func(x, y int, s string) { it = append(it, item{kind: iHeading, rect: rect(x, y, 0, 16), text: s}) }
-	button := func(r image.Rectangle, s string, act action) {
-		it = append(it, item{kind: iButton, rect: r, text: s, act: act})
-	}
-	field := func(r image.Rectangle, id fieldID) {
-		it = append(it, item{kind: iField, rect: r, text: *a.field(id), focused: a.focus == id, act: action{aFocus, int(id)}})
-	}
-
-	gameVersion := a.displayVersion()
-	text(10, 6, a.t(cTitle, a.starterVersion, shortRevision()), toneNormal)
-	textW(330, 6, winW-150-330, a.t(cLaunches, gameVersion), toneDim)
-	switch a.view {
-	case viewMain:
-		button(rect(winW-140, 1, 130, 22), a.t(cFrontPage), action{kind: aFront})
-	case viewSettings:
-		button(rect(winW-140, 1, 130, 22), a.t(cGameFolders), action{kind: aMainOpen})
-	}
-	text(10, 24, a.t(cSettingsFile, a.iniPath), toneDim)
-
-	if a.view == viewAbout {
-		a.aboutRows(text)
-	} else if a.view == viewSettings {
-		// Parameters.
-		heading(10, 48, a.t(cHeadParams))
-		label := func(y int, s string) { textW(10, y+3, 300, s, toneNormal) }
-		ctl := func(y int) image.Rectangle { return rect(320, y, winW-330, 22) }
-		for i, r := range settingsRows {
-			y := 66 + 24*i
-			switch r.kind {
-			case rowHeading:
-				heading(10, y+r.dy, a.t(r.head))
-			case rowSetting:
-				v := viewOf(r.key)
-				st, _ := launch.ByKey(v.key)
-				label(y, a.labelText(st, v))
-				switch st.Kind {
-				case launch.Switch:
-					on := *v.value(&a.s).(*bool)
-					it = append(it, item{kind: iToggle, rect: ctl(y), text: a.onOff(on), checked: on, act: action{kind: v.act}})
-				case launch.Override, launch.Choice:
-					button(ctl(y), a.valueText(st, v, a.s.option(st)), action{kind: v.act})
-				default:
-					field(ctl(y), v.edit)
-				}
-			case rowCloseOnPlay:
-				label(y, a.t(cCloseAfterPlay))
-				it = append(it, item{kind: iToggle, rect: ctl(y), text: a.onOff(a.s.CloseOnPlay), checked: a.s.CloseOnPlay, act: action{kind: aCloseOnPlay}})
-			case rowGameProgram:
-				label(y, a.t(cGameProgram))
-				field(ctl(y), fAgainrom)
-			case rowAcceptUnmarked:
-				label(y, a.t(cLoadUnmarked))
-				it = append(it, item{kind: iToggle, rect: ctl(y), text: a.onOff(a.s.AcceptUnmarked), checked: a.s.AcceptUnmarked, act: action{kind: aAcceptUnmarked}})
-			case rowLanguage:
-				label(y, a.t(cStarterLang))
-				all := locale.All()
-				now := slices.IndexFunc(all, func(l locale.Locale) bool { return l.Code == a.lang() })
-				button(ctl(y), a.t(cLangName), action{aLanguage, (now + 1) % len(all)})
-			}
-		}
+		a.frontLayout(p)
 	} else {
-		// Base games.
-		heading(10, 48, a.t(cHeadBase))
-		bases := a.s.Bases
-		top, shown := a.window(listBases, len(bases))
-		for k := 0; k < shown; k++ {
-			b := bases[top+k]
-			info := a.infos[b.Path]
-			r := item{kind: iBaseRow, rect: scrollLists[listBases].row(k), checked: strings.EqualFold(b.Key, a.s.LastBase), act: action{aSelectBase, top + k}}
-			switch {
-			case info.Valid():
-				r.tone = toneGood
-				r.text = a.t(cBaseOK, b.Key, b.Path, a.baseLabel(info))
-			case info.NoFolder:
-				r.tone = toneBad
-				r.text = a.t(cBaseGone, b.Key, b.Path)
-			case len(info.Missing) == 0 && info.BaseErr != nil:
-				r.tone = toneBad
-				r.text = a.t(cBaseError, b.Key, b.Path, folderProblem(info))
-			default:
-				r.tone = toneBad
-				r.text = a.t(cBaseBad, b.Key, b.Path, strings.Join(info.Missing, ", "))
-			}
-			it = append(it, r)
-		}
-		if len(bases) == 0 {
-			textW(10, 66, lw, a.t(cNoBase), toneDim)
-		}
-		text(10, 162, a.t(cAddPath), toneDim)
-		field(rect(76, 158, 100, 22), fAddBase)
-		button(rect(182, 158, 64, 22), a.t(cBrowse), action{kind: aChooseBase})
-		button(rect(252, 158, 50, 22), a.t(cAdd), action{kind: aAddBase})
-		button(rect(308, 158, 67, 22), a.t(cRemove), action{kind: aRemoveBase})
-
-		// Mods.
-		heading(10, 190, a.t(cHeadMods))
-		text(10, 214, a.t(cFolder), toneDim)
-		field(rect(76, 210, 150, 22), fModsDir)
-		button(rect(232, 210, 68, 22), a.t(cBrowse), action{kind: aChooseMods})
-		button(rect(306, 210, 69, 22), a.t(cRescan), action{kind: aRescan})
-		if a.s.ModsDir == "" {
-			textW(76, 234, lw-66, a.t(cModsDefault, launch.ModsFolder("", a.selfDir())), toneDim)
-		}
-		rows := a.modRows()
-		top, shown = a.window(listMods, len(rows))
-		for k := 0; k < shown; k++ {
-			m := rows[top+k]
-			label := m.label
-			tn := toneNormal
-			if m.order > 0 {
-				label = fmt.Sprintf("%d. %s", m.order, label)
-			}
-			if m.problem != "" || m.refusal != "" {
-				tn = toneBad
-			}
-			it = append(it, item{kind: iModRow, rect: scrollLists[listMods].row(k), text: label, tone: tn, checked: m.enabled, act: action{aToggleMod, top + k}})
-		}
-		if a.scanErr != nil {
-			textW(10, 382, lw, a.t(cModsReadError, a.scanErr.Error()), toneBad)
-		} else if len(rows) == 0 {
-			textW(10, 250, lw, a.t(cNoMods), toneDim)
-		}
-		hint := cTickHintPlain
-		if _, ok := a.modBase(); ok {
-			hint = cTickHint
-		}
-		textW(10, 362, lw, a.t(hint), toneDim)
-
-		// Mod settings.
-		heading(10, panelTop, a.t(cHeadModSettings))
-		if id, ok := a.panelMod(); !ok {
-			textW(10, panelTop+22, lw, a.t(cSelectMod), toneDim)
-		} else {
-			state, tn := a.t(cModNotEnabled), toneDim
-			if a.s.modEnabled(id) {
-				state, tn = a.t(cModEnabled), toneNormal
-			}
-			textW(120, panelTop, 300, a.t(cModState, id, state), tn)
-			decl, err := a.settingsOf(id)
-			switch {
-			case err != nil:
-				textW(10, panelTop+22, lw, a.t(cSettingsToml, a.errText(err)), toneBad)
-			case len(decl) == 0:
-				textW(10, panelTop+22, lw, a.t(cNoModSettings), toneDim)
-			default:
-				button(rect(winW-85, panelTop-3, 75, 22), a.t(cDefaults), action{kind: aSettingReset})
-				top, shown := a.window(listSettings, len(decl))
-				if shown < len(decl) {
-					textW(430, panelTop, winW-525, a.t(cSettingsInView, top+1, top+shown, len(decl)), toneDim)
-				}
-				for k := 0; k < shown; k++ {
-					i := top + k
-					st, y := decl[i], scrollLists[listSettings].row(k).Min.Y
-					label := st.Label(a.lang())
-					if st.Kind == mod.KindInt {
-						label = fmt.Sprintf("%s (%d..%d)", label, st.Min, st.Max)
-					}
-					textW(10, y+3, 310, label, toneNormal)
-					ctl, val := rect(330, y, 204, 22), a.settingText(id, st)
-					v, perr := st.Parse(val)
-					switch st.Kind {
-					case mod.KindInt:
-						it = append(it, item{kind: iField, rect: rect(330, y, 150, 22), text: val, focused: a.focus == fSetting0+fieldID(k), act: action{aFocus, int(fSetting0) + k}})
-						button(rect(486, y, 22, 22), "-", action{aSettingDown, i})
-						button(rect(512, y, 22, 22), "+", action{aSettingUp, i})
-					case mod.KindBool:
-						it = append(it, item{kind: iToggle, rect: ctl, text: a.onOff(perr == nil && v.Bool), checked: perr == nil && v.Bool, act: action{aSettingCycle, i}})
-					default:
-						button(ctl, val, action{aSettingCycle, i})
-					}
-					// An empty value is the default; any other the loader refuses
-					// shows the loader's own words.
-					if perr != nil && strings.TrimSpace(val) != "" {
-						textW(542, y+3, winW-552, perr.Error(), toneBad)
-					}
-				}
-			}
-		}
+		a.sheetLayout(p)
 	}
-	// Actions.
-	by := a.actionsY()
-	button(rect(10, by, 100, 28), a.t(cPlay), action{kind: aPlay})
-	button(rect(118, by, 100, 28), a.t(cCheck), action{kind: aCheck})
-	button(rect(226, by, 140, 28), a.t(cSaveSettings), action{kind: aSave})
-	button(rect(374, by, 130, 28), a.t(cMapEditor), action{kind: aMapEditor})
-	if a.view == viewSettings {
-		button(rect(512, by, 110, 28), a.t(cClose), action{kind: aSettingsClose})
-	} else {
-		button(rect(512, by, 110, 28), a.t(cSettings), action{kind: aSettingsOpen})
-	}
-	if a.view == viewAbout {
-		button(rect(630, by, 120, 28), a.t(cClose), action{kind: aSettingsClose})
-	} else {
-		button(rect(630, by, 120, 28), a.t(cAbout), action{kind: aAbout})
-	}
-	if cmd, err := a.command(); err != nil {
-		text(10, by+36, a.errText(err), toneBad)
-	} else {
-		text(10, by+36, cmd, toneDim)
-	}
-	st := toneGood
-	if a.statusBad {
-		st = toneBad
-	}
-	if a.status != "" {
-		text(10, by+56, a.status, st)
-	}
-	// Missions of the panel's mod, under the status line.
-	if id, _ := a.panelMod(); a.missionsShown() {
-		lw := winW - 20
-		heading(10, missionsTop, a.t(cHeadMissions))
-		if !a.s.modEnabled(id) {
-			textW(10, missionsTop+22, lw, a.t(cMissionsDisabled), toneDim)
-		} else if list, err := a.missionsOf(id); err != nil {
-			textW(10, missionsTop+22, lw, a.t(cMissionsToml, a.errText(err)), toneBad)
-		} else if len(list) == 0 {
-			textW(10, missionsTop+22, lw, a.t(cNoMissions), toneDim)
-		} else {
-			textW(120, missionsTop, 200, id, toneNormal)
-			button(rect(winW-150, missionsTop-3, 140, 22), a.t(cStartMission), action{kind: aStartMission})
-			top, shown := a.window(listMissions, len(list))
-			if shown < len(list) {
-				textW(330, missionsTop, winW-490, a.t(cSettingsInView, top+1, top+shown, len(list)), toneDim)
-			}
-			for k := 0; k < shown; k++ {
-				m := list[top+k]
-				it = append(it, item{kind: iBaseRow, rect: scrollLists[listMissions].row(k), text: a.missionLabel(m),
-					checked: m.Number == a.selMission && id == a.selMissionMod, act: action{aSelectMission, top + k}})
-			}
-		}
-	}
-	box, lines := a.outputBox()
-	if a.report != "" && len(a.output) != 0 {
-		// One line high: the folder's own line runs below it.
-		button(rect(box.Max.X-150, box.Min.Y+1, 146, 18), a.t(cOpenFolder), action{kind: aOpenReport})
-	}
-	for k, line := range a.output {
-		if k == lines {
-			break
-		}
-		text(14, box.Min.Y+2+18*k, line, toneNormal)
-	}
-	return it
+	return p.items
 }
-
-// outputLines is how many lines of Check output the window keeps in view.
-const outputLines = 6
 
 // versionUnknown is what gameVersion holds until the game program has told its
 // version.
@@ -1122,49 +816,9 @@ func (a *app) valueText(st launch.Setting, v optionView, s string) string {
 	return s
 }
 
-// scrollList is one scrolling list of the main view: rows of rowH pixels down
-// from the top of area, at most rows of them in view, moved one row a wheel
-// notch over area. Its offset is the app's scroll entry of the same index.
-type scrollList struct {
-	area       image.Rectangle
-	rowH, rows int
-}
-
-// The scrolling lists, as indices of scrollLists and app.scroll.
-const (
-	listBases = iota
-	listMods
-	listSettings
-	listMissions
-	listCount
-)
-
-var scrollLists = [listCount]scrollList{
-	listBases:    {area: image.Rect(10, 66, winW-10, 156), rowH: 18, rows: baseRows},
-	listMods:     {area: image.Rect(10, 250, winW-10, 360), rowH: 18, rows: modRows},
-	listSettings: {area: image.Rect(10, panelTop+24, winW-10, panelTop+24+24*settingRows), rowH: 24, rows: settingRows},
-	listMissions: {area: image.Rect(10, missionsTop+22, winW-10, missionsTop+22+18*missionRows), rowH: 18, rows: missionRows},
-}
-
-// row is the rectangle of the list's row k in view.
-func (l scrollList) row(k int) image.Rectangle {
-	y := l.area.Min.Y + l.rowH*k
-	return image.Rect(l.area.Min.X, y, l.area.Max.X, y+l.rowH)
-}
-
-// window clamps list's offset to n rows and returns the first row in view and
-// how many rows are in view.
-func (a *app) window(list, n int) (top, shown int) {
-	rows := scrollLists[list].rows
-	top = widgetkit.ListTop(a.scroll[list], n, rows)
-	a.scroll[list] = top
-	return top, min(rows, n-top)
-}
-
-// command is the line Play would run.
-func (a *app) command() (string, error) {
-	root, _ := a.selectedRoot()
-	args, err := a.gameArgs(root, false, "")
+// command is the line that starts the game in the folder b.
+func (a *app) command(b base) (string, error) {
+	args, err := a.gameArgs(b, false, "")
 	if err != nil {
 		return "", err
 	}
@@ -1187,95 +841,107 @@ func (a *app) click(p image.Point) {
 	if a.folderDialogResults != nil {
 		return
 	}
-	items := a.layout()
-	prev := a.focus
-	act := action{}
-	for i := len(items) - 1; i >= 0; i-- {
-		if it := items[i]; it.act.kind != aNone && p.In(it.rect) {
-			act = it.act
-			break
+	under := func() (act action, text string) {
+		for _, it := range a.layout() {
+			if it.act.kind != aNone && p.In(it.rect) {
+				act, text = it.act, it.text
+			}
+		}
+		return act, text
+	}
+	act, text := under()
+	open := a.focus != fNone
+	if open && act == (action{aFocus, int(a.focus)}) || !a.takeField() {
+		return
+	}
+	if open {
+		if now, s := under(); now != act || s != text {
+			act = action{}
 		}
 	}
-	// A click on the mods folder field opens the path window.
-	if act == (action{aFocus, int(fModsDir)}) {
-		act = action{kind: aChooseMods}
+	if act.kind == aNone {
+		a.dirty, a.sure = a.dirty || a.sure.kind != aNone, action{}
+		return
 	}
-	if act.kind != aChooseBase && act.kind != aChooseMods {
-		a.focus = fNone
-	}
-	if act.kind != aNone {
-		a.apply(act)
-	}
-	if prev != a.focus {
-		a.dirty = true
-	}
+	a.apply(act)
 }
 
+// apply does what a choice says and keeps what that changed.
 func (a *app) apply(act action) {
 	if a.folderDialogResults != nil {
 		return
 	}
-	if act.kind == aChooseBase {
-		a.chooseBase()
+	sure := a.sure
+	a.sure, a.dirty = action{}, true
+	if (act.kind == aDefaults || act.kind == aSettingReset) && sure != act {
+		a.sure = act // it is asked for a second click
 		return
 	}
-	if act.kind == aChooseMods {
-		a.chooseFolder(modsFolderChoice)
-		return
-	}
-	a.dirty = true
+	defer a.keep()
 	if a.stepOption(act.kind) {
 		return
 	}
 	switch act.kind {
+	case aChooseBase:
+		ask := baseFolderChoice
+		ask.field, ask.game, a.front.want = fFolder0+fieldID(act.i), frontGames[act.i].name, act.i+1
+		a.chooseFolder(ask)
+	case aChooseMods:
+		a.chooseFolder(modsFolderChoice)
+	case aTakeFound:
+		a.front.want = act.i + 1
+		a.takeFolder(a.foundInstall(act.i))
 	case aFocus:
-		a.focus = fieldID(act.i)
+		a.open(fieldID(act.i))
+	case aDown:
+		a.stepField(fieldID(act.i), -1)
+	case aUp:
+		a.stepField(fieldID(act.i), 1)
 	case aSelectBase:
 		if act.i < len(a.s.Bases) {
 			b := a.s.Bases[act.i]
+			game := a.gameIndex(b)
 			a.reinspect(b.Path)
-			a.selectBase(b.Key)
 			if info := a.infos[b.Path]; info.Valid() {
+				a.look[game] = ""
+				a.selectBase(b.Key)
 				a.ok(cText, worded(func() string { return a.baseNote(info) }))
 			} else {
-				a.fail(cBaseNotInstall, b.Key, folderProblem(info))
+				a.look[game], a.front.told = b.Path, false
 			}
-			a.explainBase()
+		}
+	case aRemoveBase:
+		if act.i < len(a.s.Bases) {
+			a.removeBase(a.s.Bases[act.i])
 		}
 	case aToggleMod:
 		rows := a.modRows()
 		if act.i < len(rows) {
-			if rows[act.i].id != a.selMod {
-				a.scroll[listSettings], a.scroll[listMissions] = 0, 0
-				a.selMission, a.selMissionMod = 0, ""
-			}
-			a.selMod = rows[act.i].id
 			if r := rows[act.i]; r.enabled || r.problem == "" {
-				a.s.toggleMod(r.id)
+				a.s.toggleMod(a.tab, r.id)
+				if a.front.byKey && a.front.hot == act {
+					a.follow(r.id)
+				}
 			} else {
 				a.fail(cModCannotEnable, r.id, r.why)
 			}
 		}
+	case aPlain:
+		a.s.Mods[a.tab].Plain = act.i == 1
+	case aSetUp:
+		a.setUp(act.i)
+	case aTab:
+		a.tab, a.scroll[a.view] = act.i, 0
+	case aSettingsTab:
+		a.allTab = act.i
 	case aSettingCycle:
 		a.cycleSetting(act.i)
-	case aSettingDown:
-		a.stepSetting(act.i, -1)
-	case aSettingUp:
-		a.stepSetting(act.i, 1)
 	case aSettingReset:
 		if id, ok := a.panelMod(); ok {
 			a.s.resetMod(id)
 		}
-	case aAddBase:
-		a.addBase()
-	case aRemoveBase:
-		if _, ok := a.selectedRoot(); ok {
-			a.s.removeBase(a.s.LastBase)
-			a.s.LastBase = ""
-			if len(a.s.Bases) > 0 {
-				a.s.LastBase = a.s.Bases[0].Key
-			}
-		}
+	case aDefaults:
+		a.defaultOptions()
 	case aRescan:
 		a.rescan()
 		a.ok(cModsFound, len(a.scan), a.s.modsDir(a.selfDir()))
@@ -1283,68 +949,118 @@ func (a *app) apply(act action) {
 		a.s.AcceptUnmarked = !a.s.AcceptUnmarked
 	case aCloseOnPlay:
 		a.s.CloseOnPlay = !a.s.CloseOnPlay
-	case aPlay:
-		a.play()
 	case aSelectMission:
-		if list, _ := a.panelMissions(); act.i < len(list) {
-			a.selMission = list[act.i].Number
-			a.selMissionMod, _ = a.panelMod()
+		if rows, _ := a.missionRows(); act.i < len(rows) {
+			a.selMission, a.selMissionMod = rows[act.i].number, rows[act.i].id
 		}
 	case aStartMission:
-		if n, ok := a.chosenMission(); ok {
+		if _, n, ok := a.chosenMission(); ok {
+			b, _ := a.gameBase(a.tab)
+			a.selectBase(b.Key)
 			a.start(strconv.Itoa(n))
 		} else {
 			a.fail(cCannotPlay, captionErr(cSelectMission))
 		}
 	case aCheck:
+		a.setView(viewCheck)
 		a.check()
-	case aSave:
-		a.save()
-	case aMapEditor:
-		a.openMapEditor()
 	case aOpenReport:
 		a.openReportFolder()
-	case aSettingsOpen:
-		a.setView(viewSettings)
-	case aSettingsClose:
-		a.setView(a.front.back)
+	case aAllSettings:
+		a.setView(viewAllSettings)
 	case aAbout:
 		a.readNotices()
 		a.setView(viewAbout)
-	case aFront:
-		a.setView(viewFront)
-	case aMainOpen:
-		a.setView(viewMain)
+	case aBack:
+		a.back()
 	default:
 		a.applyFront(act)
 	}
 }
 
-// setView shows v and drops the focus, which may sit on a field v does not
-// show.
+// setView goes to the page v, its list at the top.
 func (a *app) setView(v viewKind) {
-	if v != viewMain && v != viewFront && (a.view == viewMain || a.view == viewFront) {
-		a.front.back = a.view
-	}
-	a.front.asked, a.front.noted, a.front.hot = false, true, action{}
-	a.view, a.focus, a.dirty = v, fNone, true
+	a.scroll[v] = 0
+	a.show(v)
 }
 
-// fieldShown reports whether the current view shows the field id.
-func (a *app) fieldShown(id fieldID) bool {
-	switch id {
-	case fAgainrom:
-		return a.view == viewSettings
+// show shows the page v and drops the focus, which may sit on a field v does not
+// show.
+func (a *app) show(v viewKind) {
+	a.front.asked, a.front.noted, a.front.hot, a.front.at = false, true, action{}, image.Pt(-1, -1)
+	a.view, a.focus, a.sure, a.dirty = v, fNone, action{}, true
+	a.look = [frontGameCount]string{}
+	switch v {
+	case viewSettings:
+		for _, b := range a.s.Bases {
+			a.reinspect(b.Path)
+		}
+	case viewAbout:
+		a.about[0], a.about[1] = a.profileFolders()
 	}
-	for _, v := range optionViews {
-		if v.edit == id && id != fNone {
-			return a.view == viewSettings
+}
+
+// back goes to the page the shown one was opened from.
+func (a *app) back() { a.show(pageUp[a.view]) }
+
+// showGames opens a page of the games' lists on the selected game, or on one
+// that has a folder.
+func (a *app) showGames(v viewKind) {
+	a.tab = a.gameIndex(a.selected())
+	for i := range frontGames {
+		if _, ok := a.gameBase(a.tab); !ok {
+			a.tab = i
 		}
 	}
-	return a.view == viewMain
+	a.setView(v)
 }
 
-// cycleSetting flips the panel's bool setting i, an index into its mod's
+// setUp shows the settings of the mod in row i.
+func (a *app) setUp(i int) {
+	if rows := a.modRows(); i < len(rows) {
+		a.selMod = rows[i].id
+		a.setView(viewModSettings)
+	}
+}
+
+// removeBase forgets the folder b. Another folder of its game takes its place.
+func (a *app) removeBase(b base) {
+	game := a.gameIndex(b)
+	a.look[game] = ""
+	a.s.removeBase(b.Key)
+	if sameKey(a.s.LastOf[game], b.Key) {
+		a.s.LastOf[game] = ""
+	}
+	if !sameKey(a.s.LastBase, b.Key) {
+		return
+	}
+	a.s.LastBase = ""
+	next, ok := a.gameBase(game)
+	if !ok || !a.infos[next.Path].Valid() {
+		next = a.there(game)
+	}
+	if next.Key != "" {
+		a.selectBase(next.Key)
+	}
+}
+
+func (a *app) follow(id string) {
+	if i := slices.IndexFunc(a.modRows(), func(r modRow) bool { return r.id == id }); i >= 0 {
+		a.front.hot.i = i
+		a.scroll[a.view] = max(min(a.scroll[a.view], i), i-a.list.shown+1)
+	}
+}
+
+func (a *app) there(game int) (out base) {
+	for _, b := range a.s.Bases {
+		if a.infos[b.Path].Valid() && (out.Key == "" || a.gameIndex(b) == game && a.gameIndex(out) != game) {
+			out = b
+		}
+	}
+	return out
+}
+
+// cycleSetting flips the shown mod's bool setting i, an index into its mod's
 // declarations, or steps the choice setting to its next choice.
 func (a *app) cycleSetting(i int) {
 	id, decl, ok := a.panelSettings()
@@ -1371,150 +1087,95 @@ func (a *app) cycleSetting(i int) {
 	*a.s.modValuePtr(id, st.Key, st.Default.String()) = next
 }
 
-// stepSetting moves the panel's integer setting i by one in the direction of
-// by and keeps it within its bounds; a value that is not an integer steps from
-// the default.
-func (a *app) stepSetting(i, by int) {
-	id, decl, ok := a.panelSettings()
-	if !ok || i < 0 || i >= len(decl) || decl[i].Kind != mod.KindInt {
-		return
-	}
-	st := decl[i]
-	n, err := strconv.ParseInt(strings.TrimSpace(a.settingText(id, st)), 10, 64)
-	if err != nil {
-		n = st.Default.Int
-	}
-	switch {
-	case by < 0 && n > st.Min:
-		n--
-	case by > 0 && n < st.Max:
-		n++
-	}
-	n = max(st.Min, min(st.Max, n))
-	*a.s.modValuePtr(id, st.Key, st.Default.String()) = strconv.FormatInt(n, 10)
-}
-
-func (a *app) addBase() {
-	path := strings.Trim(strings.TrimSpace(a.addText), `"`)
+// folderFit is the folder text names, looked at anew, and what is wrong with it.
+func (a *app) folderFit(text string) (string, error) {
+	path := strings.Trim(strings.TrimSpace(text), `"`)
 	if path == "" {
-		a.fail(cTypeFolder)
-		return
+		return "", captionErr(cTypeFolder)
 	}
 	if st, err := os.Stat(path); err != nil || !st.IsDir() {
-		a.fail(cNotFolder, path)
-		return
+		return "", captionErr(cNotFolder, path)
 	}
 	path = starterPath(path)
-	a.reinspect(path)
-	if a.view == viewFront {
-		a.takeFolder(path)
-		return
+	if a.reinspect(path); !a.infos[path].Valid() {
+		return path, captionErr(cFolderNotTaken, path)
 	}
-	key := a.s.addBase(path)
-	a.selectBase(key)
-	a.addText = ""
-	if info := a.infos[path]; info.Valid() {
-		a.ok(cAdded, key, worded(func() string { return a.baseNote(info) }))
-	} else {
-		a.fail(cAddedNotInstall, key, folderProblem(info))
-	}
-	a.explainBase()
+	return path, nil
 }
 
-// types appends typed text to the focused field.
+// typed appends typed text to the open field.
 func (a *app) typed(s string) {
-	if a.folderDialogResults != nil || s == "" {
+	if a.folderDialogResults != nil || s == "" || a.focus == fNone {
 		return
 	}
-	f := a.field(a.focus)
-	if f == nil {
-		return
-	}
-	before := *f
-	*f = widgetkit.EditText(widgetkit.TextInputState{Text: *f}, widgetkit.TextInputKeys{Typed: s},
+	before := a.draft
+	a.draft = widgetkit.EditText(widgetkit.TextInputState{Text: a.draft}, widgetkit.TextInputKeys{Typed: s},
 		widgetkit.TextInputRules{AppendOnly: true, SplitLineBreaks: true}).Text
-	a.dirty = a.dirty || *f != before
+	if a.draft != before {
+		a.dirty, a.front.told, a.wrong = true, false, nil
+	}
 }
 
-// backspace removes the focused field's last character.
+// backspace removes the open field's last character.
 func (a *app) backspace() {
-	if a.folderDialogResults != nil {
+	if a.folderDialogResults != nil || a.focus == fNone || a.draft == "" {
 		return
 	}
-	if f := a.field(a.focus); f != nil && *f != "" {
-		*f = widgetkit.EditText(widgetkit.TextInputState{Text: *f}, widgetkit.TextInputKeys{Backspace: true},
-			widgetkit.TextInputRules{AppendOnly: true, SplitLineBreaks: true}).Text
-		a.dirty = true
-	}
+	a.draft = widgetkit.EditText(widgetkit.TextInputState{Text: a.draft}, widgetkit.TextInputKeys{Backspace: true},
+		widgetkit.TextInputRules{AppendOnly: true, SplitLineBreaks: true}).Text
+	a.dirty, a.front.told, a.wrong = true, false, nil
 }
 
-// enter confirms the focused field.
+// enter takes the open field, else does what the choice reached says.
 func (a *app) enter() {
 	if a.folderDialogResults != nil {
 		return
 	}
-	if a.view == viewFront {
-		a.enterFront()
+	if a.focus != fNone {
+		a.takeField()
 		return
 	}
-	switch a.focus {
-	case fAddBase:
-		a.addBase()
-	case fModsDir:
-		a.rescan()
-	case fAgainrom:
-		a.probeVersion()
-	}
-	a.focus = fNone
-	a.dirty = true
+	a.enterHot()
 }
 
-// escape goes back: from a page to the one it was opened on, on the front page
-// from the editor's question or a message. A field being typed in is left
-// first.
+// mayClose takes the open field; false keeps the window once.
+func (a *app) mayClose() bool {
+	f, ok := a.fieldOf(a.focus)
+	if a.folderDialogResults != nil || !ok {
+		return true
+	}
+	said := a.status
+	if a.takeField() {
+		return !a.statusBad || a.status == said
+	}
+	err := f.check(strings.TrimSpace(a.draft))
+	a.focus = fNone
+	a.fail(cText, err)
+	return false
+}
+
+// escape goes back by one: an open field gets its old value, then a question, a
+// message and the page are left.
 func (a *app) escape() {
 	if a.folderDialogResults != nil {
 		return
 	}
 	a.dirty = true
 	switch {
-	case a.view == viewFront:
-		if a.front.asked {
-			a.apply(action{kind: aFrontBack})
-		} else {
-			a.apply(action{kind: aCloseNote})
-		}
-	case a.view != viewMain:
-		a.setView(a.front.back)
 	case a.focus != fNone:
 		a.focus = fNone
+	case a.sure.kind != aNone:
+		a.sure = action{}
+	case a.view == viewFront && a.front.asked:
+		a.apply(action{kind: aFrontBack})
+	case a.view == viewFront || a.message() != nil:
+		a.apply(action{kind: aCloseNote})
 	default:
-		a.setView(viewFront)
+		a.back()
 	}
 }
 
-// tab moves focus to the next field.
-func (a *app) tab() {
-	if a.folderDialogResults != nil {
-		return
-	}
-	a.dirty = true
-	if a.view == viewFront {
-		a.stepFront(1)
-		return
-	}
-	next := a.focus
-	for n := 0; n < int(fieldCount)-1; n++ {
-		next = next%(fieldCount-1) + 1
-		if a.fieldShown(next) && a.hasField(next) {
-			a.focus = next
-			return
-		}
-	}
-	a.focus = fNone
-}
-
-// pasteText pastes the first line of the clipboard into the focused field.
+// pasteText pastes the first line of the clipboard into the open field.
 func (a *app) pasteText() {
 	if a.folderDialogResults != nil || a.focus == fNone || a.deps.paste == nil {
 		return
@@ -1526,48 +1187,26 @@ func (a *app) pasteText() {
 	a.typed(strings.Trim(s, `"`))
 }
 
-// wheel scrolls the list under p by lines.
-func (a *app) wheel(p image.Point, lines int) {
-	if a.folderDialogResults != nil {
+// wheel scrolls the list of the shown page by lines.
+func (a *app) wheel(lines int) {
+	if a.folderDialogResults != nil || !a.list.moves(lines) || !a.takeField() {
 		return
 	}
-	if a.view != viewMain {
-		return
-	}
-	for i, l := range scrollLists {
-		if p.In(l.area) {
-			a.scroll[i] += lines
-			a.dirty = true
-			if i == listSettings {
-				a.dropSettingFocus()
-			}
-			return
-		}
-	}
+	a.scroll[a.view] += lines
+	a.dirty = true
 }
 
-func (a *app) dropSettingFocus() {
-	// A scroll or rescan can put a different setting in the focused row.
-	if a.focus >= fSetting0 && a.focus < fSetting0+settingRows {
-		a.focus = fNone
-	}
-}
-
-func (a *app) save() {
-	if err := a.writeSettings(); err != nil {
-		a.fail(cSaveFailed, err)
-		return
-	}
-	a.ok(cSaved, a.iniPath)
-	a.probeVersion()
-}
+// page scrolls the list by as many rows as it shows but one.
+func (a *app) page(by int) { a.wheel(by * max(a.list.shown-1, 1)) }
 
 // writeSettings stores the settings in starter.ini, the one writer of that
-// file: Save settings calls it, and so does a start of the game, so the game
-// and the next starter read the list of mods the player just played with. It
+// file: keep calls it, and so does a start of the game, so the game and the next
+// starter read the list of mods the player just played with. It
 // reads the file again and stores only what this window changed. A file that
 // cannot be read is left as it is, and a new one takes its place whole.
 func (a *app) writeSettings() error {
+	a.s.Game = a.gameIndex(a.selected())
+
 	f, _, now, err := readSettings(a.iniPath)
 	if err != nil {
 		return err
@@ -1614,6 +1253,7 @@ func (a *app) writeSettings() error {
 	}
 	if !a.unread {
 		a.file = a.s.file()
+		a.kept = a.file.Bytes()
 		return nil
 	}
 	// The games, mods and folders the first read could not give come back.
@@ -1623,31 +1263,29 @@ func (a *app) writeSettings() error {
 	return nil
 }
 
-// launchPlan resolves the executable and arguments for a launch or a check and
-// reports why they cannot be had. mission, when not blank, is the mission the
-// launch names in place of the mission setting.
-func (a *app) launchPlan(check bool, mission string) (string, []string, error) {
-	root, ok := a.selectedRoot()
-	if !ok {
+// launchPlan resolves the executable and arguments for a launch or a check of the
+// folder b and reports why they cannot be had. mission, when not blank, is the
+// mission the launch names in place of the mission setting.
+func (a *app) launchPlan(b base, check bool, mission string) (string, []string, error) {
+	if b.Path == "" {
 		return "", nil, captionErr(cNoBaseSelected)
 	}
-	a.reinspect(root)
-	if info := a.infos[root]; !info.Valid() {
-		a.explainBase()
-		return "", nil, notInstall(a.s.LastBase, info)
+	a.reinspect(b.Path)
+	if info := a.infos[b.Path]; !info.Valid() {
+		a.explain(b.Path)
+		return "", nil, notInstall(b.Key, info)
 	}
-	rows := a.modRows()
-	for _, m := range rows {
-		if m.enabled && m.problem != "" {
-			return "", nil, captionErr(cModUnusable, m.id, m.why)
+	if game := a.gameIndex(b); !a.s.Mods[game].Plain {
+		rows := a.modRowsOn(game)
+		for _, bad := range []func(modRow) string{func(m modRow) string { return m.problem }, func(m modRow) string { return m.refusal }} {
+			for _, m := range rows {
+				if m.enabled && bad(m) != "" {
+					return "", nil, captionErr(cModUnusable, m.id, m.why)
+				}
+			}
 		}
 	}
-	for _, m := range rows {
-		if m.enabled && m.refusal != "" {
-			return "", nil, captionErr(cModUnusable, m.id, m.why)
-		}
-	}
-	args, err := a.gameArgs(root, check, mission)
+	args, err := a.gameArgs(b, check, mission)
 	if err != nil {
 		return "", nil, err
 	}
@@ -1658,14 +1296,15 @@ func (a *app) launchPlan(check bool, mission string) (string, []string, error) {
 	return exe, args, nil
 }
 
-// gameArgs is the game's argument list for root; mission as launchPlan takes it.
-func (a *app) gameArgs(root string, check bool, mission string) ([]string, error) {
-	modSettings, err := a.modSettings()
+// gameArgs is the game's argument list for b; mission as launchPlan takes it.
+func (a *app) gameArgs(b base, check bool, mission string) ([]string, error) {
+	mods := a.s.Mods[a.gameIndex(b)].active()
+	modSettings, err := a.modSettings(mods)
 	if err != nil {
 		return nil, err
 	}
-	g := gameLaunch{Root: starterPath(root), ModsDir: starterPath(a.s.modsDir(a.selfDir())), Mission: mission, ModSettings: modSettings, Check: check}
-	if id := a.infos[root].Base.ID(); basepkg.Nameable(id) {
+	g := gameLaunch{Root: starterPath(b.Path), Mods: mods, ModsDir: starterPath(a.s.modsDir(a.selfDir())), Mission: mission, ModSettings: modSettings, Check: check}
+	if id := a.infos[b.Path].Base.ID(); basepkg.Nameable(id) {
 		g.Base = id
 	}
 	return a.s.launchArgs(g)
@@ -1685,7 +1324,7 @@ func (a *app) start(mission string) {
 		// second failure is reported by the write below.
 		_ = a.writeSettings()
 	}
-	exe, args, err := a.launchPlan(false, mission)
+	exe, args, err := a.launchPlan(a.selected(), false, mission)
 	if err != nil {
 		a.fail(cCannotPlay, err)
 		return
@@ -1734,14 +1373,17 @@ func (a *app) openReportFolder() {
 	}
 }
 
+// check asks the game to look at the shown game's folder and mods.
 func (a *app) check() {
-	exe, args, err := a.launchPlan(true, "")
+	b, _ := a.gameBase(a.tab)
+	a.checkCmd, _ = a.command(b)
+	a.printed(nil)
+	exe, args, err := a.launchPlan(b, true, "")
 	if err != nil {
 		a.fail(cCannotCheck, err)
 		return
 	}
 	a.ok(cRunningCheck, filepath.Base(exe))
-	a.printed(nil)
 	a.deps.async(func() {
 		out, err := a.deps.run(exe, args)
 		a.results <- result{kind: "check", output: out, err: err}
@@ -1915,29 +1557,29 @@ func (a *app) takeDirty() bool {
 	return d
 }
 
-func (a *app) baseLabel(info installinfo.Info) string {
-	m := info.Base
-	if !m.Profile.Known() {
-		return a.installLang(info)
-	}
-	label := m.Profile.ID
-	if !m.Exact {
-		label += a.t(cUnrecognised)
-	}
-	if hasLimits(m.Profile) {
-		label += a.t(cHasLimits)
-	}
-	return label
-}
-
-// installLang names the language of an install no profile fits: in the
-// reference language by its entry, else by its code.
+// installLang names the language of an install: in the starter's words where
+// there is one, else as its entry reads.
 func (a *app) installLang(info installinfo.Info) string {
-	words := a.lang()
-	if l, ok := locale.ByEntry(info.Language); ok && words != "" && words != locale.Fallback {
-		return l.Code
+	i := slices.IndexFunc(locale.All(), func(l locale.Locale) bool { return l.Entry == info.Language })
+	if i >= 0 && i < len(installLangs) {
+		return a.t(installLangs[i])
 	}
 	return info.Language
+}
+
+// installLangs are the languages of the installs in the order of locale.All.
+var installLangs = [...]captionID{cInstallEN, cInstallRU}
+
+// folderState is a folder that can be used in a few words.
+func (a *app) folderState(info installinfo.Info) string {
+	s := a.t(cFolderFine, a.installLang(info))
+	if m := info.Base; m.Profile.Known() && !m.Exact {
+		s += a.t(cUnrecognised)
+	}
+	if hasLimits(info.Base.Profile) {
+		s += a.t(cHasLimits)
+	}
+	return s
 }
 
 func hasLimits(p basepkg.Profile) bool {

@@ -638,14 +638,6 @@ func externalAllowed(pkg, imp string) bool {
 	// that launches it. Keeping it out of everything else is what stops the
 	// engine leaking into the formats, sim, and render tiers, which must stay
 	// headless and unit-testable without a window.
-	// The launcher draws its own window into an image with the bundled bitmap
-	// font, so it alone among the commands names the font packages.
-	if pkg == "cmd/starter" {
-		switch imp {
-		case "github.com/hajimehoshi/bitmapfont/v4", "golang.org/x/image/font", "golang.org/x/image/math/fixed":
-			return true
-		}
-	}
 
 	// The sound device is opened beside Ebitengine and not through it: its own
 	// audio package ends the game's loop when the device is lost.

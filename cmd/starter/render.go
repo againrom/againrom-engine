@@ -4,127 +4,17 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
-
-	"againrom/pkg/render/textfit"
-	"againrom/pkg/ui/widgetkit"
-
-	"github.com/hajimehoshi/bitmapfont/v4"
-	"golang.org/x/image/font"
-	"golang.org/x/image/math/fixed"
 )
-
-var (
-	colBackground = color.RGBA{24, 26, 33, 255}
-	colPanel      = color.RGBA{38, 42, 54, 255}
-	colButton     = color.RGBA{58, 68, 96, 255}
-	colBorder     = color.RGBA{86, 94, 118, 255}
-	colFocus      = color.RGBA{120, 170, 255, 255}
-	colText       = color.RGBA{222, 224, 230, 255}
-	colDim        = color.RGBA{138, 144, 158, 255}
-	colGood       = color.RGBA{128, 204, 138, 255}
-	colBad        = color.RGBA{236, 118, 106, 255}
-	colAccent     = color.RGBA{240, 200, 110, 255}
-)
-
-func (t tone) color() color.RGBA {
-	switch t {
-	case toneDim:
-		return colDim
-	case toneGood:
-		return colGood
-	case toneBad:
-		return colBad
-	}
-	return colText
-}
-
-func textWidth(s string) int { return font.MeasureString(bitmapfont.Face, s).Ceil() }
-
-// fitHead cuts s to maxW pixels, ending with "..." when it was cut.
-func fitHead(s string, maxW int) string {
-	return textfit.Spec{Measure: textWidth, Unit: textfit.Rune, Side: textfit.End}.Fit(s, maxW)
-}
-
-// fitTail keeps the end of s within maxW pixels, starting with "..." when it
-// was cut: the end of a path is the part that tells folders apart.
-func fitTail(s string, maxW int) string {
-	return textfit.Spec{Measure: textWidth, Unit: textfit.Rune, Side: textfit.Start}.Fit(s, maxW)
-}
-
-func drawText(dst *image.RGBA, s string, x, y int, c color.RGBA) {
-	d := font.Drawer{
-		Dst:  dst,
-		Src:  image.NewUniform(c),
-		Face: bitmapfont.Face,
-		Dot:  fixed.P(x, y+bitmapfont.Face.Metrics().Ascent.Ceil()),
-	}
-	d.DrawString(s)
-}
 
 func fill(dst *image.RGBA, r image.Rectangle, c color.RGBA) {
 	draw.Draw(dst, r, image.NewUniform(c), image.Point{}, draw.Src)
-}
-
-// ground is what the items of the shown page are drawn on.
-func (a *app) ground() *image.RGBA {
-	if a.view == viewFront {
-		return a.frontGround()
-	}
-	img := image.NewRGBA(image.Rect(0, 0, winW, winH))
-	fill(img, img.Bounds(), colBackground)
-	fill(img, image.Rect(0, a.actionsY()+30, winW, winH), colPanel)
-	box, _ := a.outputBox()
-	widgetkit.DrawPanel(img, box, colBackground, colBorder)
-	return img
-}
-
-// pageSize is the size the shown page is laid out for.
-func (a *app) pageSize() (w, h int) {
-	if a.view == viewFront {
-		return frontW, frontH
-	}
-	return winW, winH
 }
 
 // render draws the whole window.
 func (a *app) render() *image.RGBA {
 	img := a.ground()
 	for _, it := range a.layout() {
-		r := it.rect
-		switch it.kind {
-		case iText:
-			drawText(img, fitHead(it.text, r.Dx()), r.Min.X, r.Min.Y, it.tone.color())
-		case iHeading:
-			drawText(img, it.text, r.Min.X, r.Min.Y, colAccent)
-		case iButton:
-			widgetkit.DrawPanel(img, r, colButton, colBorder)
-			s := fitHead(it.text, r.Dx()-8)
-			drawText(img, s, r.Min.X+(r.Dx()-textWidth(s))/2, r.Min.Y+(r.Dy()-16)/2, colText)
-		case iToggle:
-			widgetkit.DrawPanel(img, r, colButton, colBorder)
-			mark := widgetkit.CheckSpec{On: it.checked, Style: widgetkit.CheckText}.Mark()
-			drawText(img, mark+it.text, r.Min.X+6, r.Min.Y+3, colText)
-		case iField:
-			edge := colBorder
-			if it.focused {
-				edge = colFocus
-			}
-			widgetkit.DrawPanel(img, r, colPanel, edge)
-			s := it.text
-			if it.focused {
-				s += "|"
-			}
-			drawText(img, fitTail(s, r.Dx()-10), r.Min.X+5, r.Min.Y+3, colText)
-		case iBaseRow, iModRow:
-			style := widgetkit.CheckRadioText
-			if it.kind == iModRow {
-				style = widgetkit.CheckText
-			}
-			mark := widgetkit.CheckSpec{On: it.checked, Style: style}.Mark()
-			drawText(img, fitHead(mark+it.text, r.Dx()-4), r.Min.X+2, r.Min.Y+1, it.tone.color())
-		default:
-			a.drawFront(img, it)
-		}
+		a.draw(img, it)
 	}
 	return img
 }

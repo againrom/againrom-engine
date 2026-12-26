@@ -1,4 +1,4 @@
-settings saved to $T/starter.ini
+
 [starter]
 againrom =
 close-on-play = false
@@ -6,6 +6,10 @@ last-base =
 [mods]
 dir =
 enabled =
+enabled-rom1 =
+plain-rom1 = false
+enabled-rom2 =
+plain-rom2 = false
 accept-unmarked = false
 [options]
 sound = default
@@ -13,7 +17,7 @@ volume =
 movies = true
 video = normal
 window-filter = catmull-rom
-markers = false
+markers = true
 chicken = false
 smooth-regen = false
 window = false
@@ -26,7 +30,7 @@ shop-stock-multiplier = 1
 extra =
 
 -rw-------
-settings saved to $T/starter.ini
+
 ; old
 old = 1
 [starter]
@@ -36,6 +40,10 @@ last-base =
 [mods]
 dir =
 enabled =
+enabled-rom1 =
+plain-rom1 = false
+enabled-rom2 =
+plain-rom2 = false
 accept-unmarked = false
 [options]
 sound = default
@@ -43,7 +51,7 @@ volume =
 movies = true
 video = normal
 window-filter = catmull-rom
-markers = false
+markers = true
 chicken = false
 smooth-regen = false
 window = false
@@ -56,7 +64,7 @@ shop-stock-multiplier = 1
 extra =
 
 -rw-------
-settings saved to $T/new/deeper/starter.ini
+
 [starter]
 againrom =
 close-on-play = false
@@ -64,6 +72,10 @@ last-base =
 [mods]
 dir =
 enabled =
+enabled-rom1 =
+plain-rom1 = false
+enabled-rom2 =
+plain-rom2 = false
 accept-unmarked = false
 [options]
 sound = default
@@ -71,7 +83,7 @@ volume =
 movies = true
 video = normal
 window-filter = catmull-rom
-markers = false
+markers = true
 chicken = false
 smooth-regen = false
 window = false

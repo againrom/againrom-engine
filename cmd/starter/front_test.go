@@ -57,8 +57,8 @@ func clickOn(t *testing.T, a *app, act action) {
 
 // frontInk is the place of a line on the page without the tails of its letters.
 func frontInk(it item) image.Rectangle {
-	half, size := int(it.word.letters(it.text, false).Width()/2), it.word.size
-	return image.Rect(it.word.x-half, it.word.y-int(14*size)+1, it.word.x+half, it.word.y)
+	half, x, size := int(it.word.letters(it.text, false).Width()/2), int(it.word.x), it.word.size
+	return image.Rect(x-half, it.word.y-int(14*size)+1, x+half, it.word.y)
 }
 
 // TestFrontPageStates goes over every state of the front page: the folders of
@@ -139,7 +139,7 @@ func TestFrontPageStates(t *testing.T) {
 							ok = asked == caption(lang, cNameTheFolder, caption(lang, frontGames[act.i].name))
 						}
 					case aFrontMods, aFrontMissions:
-						ok = none && a.status == caption(lang, cNameGame) || !none && a.view == viewMain
+						ok = none && a.status == caption(lang, cNameGame) || !none && a.view == map[actionKind]viewKind{aFrontMods: viewMods, aFrontMissions: viewMissions}[act.kind]
 					case aFrontEditor:
 						ok = none && a.status == caption(lang, cNameGame) || len(set) == 1 && len(r.fakes.started) == 1 || len(set) == 2 && a.front.asked
 					case aFrontSettings:
@@ -195,8 +195,8 @@ func TestFrontPageChoices(t *testing.T) {
 	}
 
 	r, a := frontApp(t, first, second)
-	if a.view != viewFront || len(a.s.Enabled) != 0 {
-		t.Fatalf("a new starter opens view %d with mods %v on", a.view, a.s.Enabled)
+	if a.view != viewFront || len(a.s.Mods[0].On) != 0 {
+		t.Fatalf("a new starter opens view %d with mods %v on", a.view, a.s.Mods)
 	}
 	for i, g := range []basepkg.Game{first, second} {
 		clickOn(t, a, action{aFrontGame, i})
@@ -219,14 +219,14 @@ func TestFrontPageChoices(t *testing.T) {
 		t.Fatalf("the editor of the first game started %q", got)
 	}
 	clickOn(t, a, action{kind: aLanguage})
-	if !containsText(a, caption("en", cFrontMods)) || a.baseLang() != "ru" {
-		t.Fatalf("English words show %q over a base of %q", texts(a), a.baseLang())
+	if !containsText(a, caption("en", cFrontMods)) || a.baseLang(a.selected()) != "ru" {
+		t.Fatalf("English words show %q over a base of %q", texts(a), a.baseLang(a.selected()))
 	}
 	if again := newApp(r.ini, r.self, "windows", "0.1.0", r.fakes.deps()); again.lang() != "en" {
 		t.Fatalf("the next starter speaks %q", again.lang())
 	}
 	clickOn(t, a, action{kind: aFrontSettings})
-	if !containsText(a, caption("en", cStarterLang)) || a.view != viewSettings {
+	if !containsText(a, caption("en", cAllSettings)) || a.view != viewSettings {
 		t.Fatalf("the settings show %q", texts(a))
 	}
 	if a.escape(); a.view != viewFront {

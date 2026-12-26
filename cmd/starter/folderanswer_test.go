@@ -99,11 +99,6 @@ func TestFolderThatIsNotAKnownInstallIsAnswered(t *testing.T) {
 					t.Errorf("answer %q does not name %s", a.output, name)
 				}
 			}
-			for _, line := range a.output {
-				if c.name != "no folder" && textWidth(line) > winW-20 {
-					t.Errorf("line %q is %d px wide", line, textWidth(line))
-				}
-			}
 		})
 	}
 }

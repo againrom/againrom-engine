@@ -56,6 +56,7 @@ func TestStarterListsAGuestRowBesideAStrayNumberedFile(t *testing.T) {
 	})
 	a := r.app()
 	do(t, a, action{aToggleMod, 0})
+	a.setView(viewMissions)
 	rows := missionTexts(a)
 	if len(rows) != 1 || !strings.HasPrefix(rows[0], "901.") {
 		t.Fatalf("mission rows %q, want the row 901; the window shows %q", rows, texts(a))
@@ -75,6 +76,7 @@ func TestStarterListsNoNumberedFileTheCampaignLacks(t *testing.T) {
 	})
 	a := r.app()
 	do(t, a, action{aToggleMod, 0})
+	a.setView(viewMissions)
 	rows := missionTexts(a)
 	if len(rows) != 1 || !strings.HasPrefix(rows[0], "20.") {
 		t.Fatalf("mission rows %q, want the mission 20 only; the window shows %q", rows, texts(a))
@@ -92,6 +94,7 @@ func TestStarterWithNoInstallListsRowsAndNoFile(t *testing.T) {
 	})
 	a := r.app()
 	do(t, a, action{aToggleMod, 0})
+	a.setView(viewMissions)
 	rows := missionTexts(a)
 	if len(rows) != 1 || !strings.HasPrefix(rows[0], "901.") {
 		t.Fatalf("mission rows %q, want the row 901 only; the window shows %q", rows, texts(a))

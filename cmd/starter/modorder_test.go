@@ -44,12 +44,13 @@ func manifest(id string, lines ...string) string {
 	return "id = \"" + id + "\"\ntitle = \"T " + id + "\"\nversion = \"1.0\"\n" + strings.Join(lines, "\n") + "\n"
 }
 
-// selectBase clicks the base row of profile id.
+// selectBase selects the folder of profile id and shows the mods of its game.
 func selectBase(t *testing.T, a *app, id string) {
 	t.Helper()
 	for i, b := range a.s.Bases {
 		if b.Key == id {
-			do(t, a, action{aSelectBase, i})
+			a.apply(action{aSelectBase, i})
+			a.showGames(viewMods)
 			return
 		}
 	}
@@ -93,7 +94,8 @@ func orderOf(t *testing.T, dir string, enabled []string, base string) []string {
 
 // The enabled rows stand in mod.Order's load order on each served base, common
 // mods first, whatever order they were ticked in; changing the base changes
-// which rows are refused and the next mod after them.
+// which rows are refused. The list of an older file goes to both games, each
+// without the mods made for the other alone.
 func TestEnabledModsStandInTheGamesLoadOrderOnEveryBase(t *testing.T) {
 	mods := map[string]string{
 		"a-addon":  manifest("a-addon", `requires = ["b-core>=1.0"]`),
@@ -107,20 +109,20 @@ func TestEnabledModsStandInTheGamesLoadOrderOnEveryBase(t *testing.T) {
 	ticked := []string{"f-late", "e-ru", "d-second", "c-first", "b-core", "a-addon"}
 	r := baseRig(t, ticked, mods)
 	a := r.app()
-	want := []string{"b-core", "a-addon", "c-first", "f-late", "d-second", "e-ru"}
+	want := [][]string{{"b-core", "a-addon", "c-first", "f-late", "e-ru"}, {"b-core", "a-addon", "f-late", "d-second", "e-ru"}}
 	refused := map[string][]string{
-		basepkg.ROM1EN: {"d-second", "e-ru", "g-spare"},
-		basepkg.ROM1RU: {"d-second", "g-spare"},
-		basepkg.ROM2EN: {"c-first", "e-ru"},
-		basepkg.ROM2RU: {"c-first", "g-spare"},
+		basepkg.ROM1EN: {"e-ru"},
+		basepkg.ROM1RU: nil,
+		basepkg.ROM2EN: {"e-ru"},
+		basepkg.ROM2RU: {"g-spare"},
 	}
 	for _, id := range servedBases {
 		selectBase(t, a, id)
-		if got := enabledIDs(a); !reflect.DeepEqual(got, want) || !reflect.DeepEqual(got, orderOf(t, filepath.Join(r.dir, "mods"), ticked, id)) {
-			t.Errorf("%s: enabled rows %v, want %v (mod.Order)", id, got, want)
+		if got := enabledIDs(a); !reflect.DeepEqual(got, want[a.tab]) || !reflect.DeepEqual(got, orderOf(t, filepath.Join(r.dir, "mods"), a.s.Mods[a.tab].On, id)) {
+			t.Errorf("%s: enabled rows %v, want %v (mod.Order)", id, got, want[a.tab])
 		}
 		rows := a.modRows()
-		if last := rows[len(rows)-1]; last.id != "g-spare" || last.enabled || last.order != 0 {
+		if last := rows[len(rows)-1]; a.tab == 0 && len(rows) != 5 || a.tab == 1 && (last.id != "g-spare" || last.enabled || last.order != 0) {
 			t.Errorf("%s: the mod that is not enabled does not follow: %+v", id, last)
 		}
 		var bad []string
@@ -130,8 +132,8 @@ func TestEnabledModsStandInTheGamesLoadOrderOnEveryBase(t *testing.T) {
 			}
 			if row.refusal != "" {
 				bad = append(bad, row.id)
-				if want := a.t(cRefusedBase, id); row.refusal != want || !strings.Contains(row.label, want) {
-					t.Errorf("%s: row %s refusal %q label %q, want %q", id, row.id, row.refusal, row.label, want)
+				if want := a.t(cRefusedBase, id); row.refusal != want {
+					t.Errorf("%s: row %s refusal %q, want %q", id, row.id, row.refusal, want)
 				}
 			}
 		}
@@ -181,13 +183,17 @@ func TestEveryRefusalStandsOnTheRowOfItsMod(t *testing.T) {
 	if rows["spare-ru"].enabled || rows["spare-ru"].problem != "" {
 		t.Errorf("the mod that is not enabled: %+v", rows["spare-ru"])
 	}
-	for _, it := range a.layout() {
-		if it.kind == iModRow && strings.Contains(it.text, "T core") && it.tone != toneNormal {
-			t.Errorf("the accepted row %q has tone %v", it.text, it.tone)
+	looks := map[string]look{}
+	for a.wheel(-50); ; a.wheel(3) {
+		for _, it := range a.layout() {
+			looks[it.text] = it.word.look
 		}
-		if it.kind == iModRow && strings.Contains(it.text, want["clash"]) && it.tone != toneBad {
-			t.Errorf("the refused row %q has tone %v", it.text, it.tone)
+		if !a.list.moves(1) {
+			break
 		}
+	}
+	if looks["T core 1.0"] != lookInk || looks[want["clash"]] != lookAlarm {
+		t.Errorf("the accepted row looks %v, the refusal %v", looks["T core 1.0"], looks[want["clash"]])
 	}
 	first := enabledIDs(a)[0]
 	a.play()
@@ -196,7 +202,7 @@ func TestEveryRefusalStandsOnTheRowOfItsMod(t *testing.T) {
 	}
 	// a refused mod that is not enabled is ticked like any other
 	a.apply(action{aToggleMod, len(a.modRows()) - 1})
-	if !a.s.modEnabled("spare-ru") {
+	if !a.s.modEnabled(0, "spare-ru") {
 		t.Fatalf("spare-ru was not ticked: %q", a.status)
 	}
 	selectBase(t, a, basepkg.ROM1RU)
@@ -232,19 +238,12 @@ func TestRequirementOnAnEnabledUnusableModIsNotCalledNotEnabled(t *testing.T) {
 				if rows["good"].refusal != want || strings.Contains(rows["good"].refusal, caption(lang.code, cRefusedMissing, "broken")) {
 					t.Errorf("%s: good refusal %q, want %q", lang.code, rows["good"].refusal, want)
 				}
-				tones := map[string]tone{}
+				shown := map[string]look{}
 				for _, it := range a.layout() {
-					if it.kind != iModRow {
-						continue
-					}
-					for _, id := range []string{"good", "broken"} {
-						if it.act.i < len(a.modRows()) && a.modRows()[it.act.i].id == id {
-							tones[id] = it.tone
-						}
-					}
+					shown[it.text] = it.word.look
 				}
-				if tones["good"] != toneBad || tones["broken"] != toneBad {
-					t.Errorf("%s: tones %v", lang.code, tones)
+				if shown[want] != lookAlarm {
+					t.Errorf("%s: the page shows %q", lang.code, texts(a))
 				}
 				wantErr := caption(lang.code, cModUnusable, "broken", broken.problem)
 				a.play()

@@ -25,10 +25,15 @@ const (
 	ModsEnabledKey = "enabled"
 )
 
-// EnabledMods is the ids of the mods the settings file f enables, in file
-// order; the starter keeps the list and the editor reads it.
+// EnabledMods is the ids of the mods the settings file f enables for the game it
+// selects, in file order; the starter keeps the list and the editor reads it.
 func EnabledMods(f *ini.File) []string {
-	v, _ := f.Get(ModsSection, ModsEnabledKey)
+	return ModList(f, ModsEnabledKey)
+}
+
+// ModList is the ids the settings file f lists under key of its mods section.
+func ModList(f *ini.File, key string) []string {
+	v, _ := f.Get(ModsSection, key)
 	var out []string
 	for _, p := range strings.Split(v, ",") {
 		if p = strings.TrimSpace(p); p != "" {

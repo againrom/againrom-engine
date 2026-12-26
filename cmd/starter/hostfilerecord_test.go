@@ -33,7 +33,7 @@ func TestHostFileRecordStarterIni(t *testing.T) {
 			}
 		}
 		a := newApp(path, "starter.exe", "windows", "0.0.0", deps{})
-		a.save()
+		a.apply(action{kind: aMarkers})
 		if i == 1 {
 			if kept, err := os.ReadFile(old); err != nil || string(kept) != "; old\nold = 1\n" {
 				t.Fatalf("the save wrote into the old file: %q %v", kept, err)
@@ -50,7 +50,7 @@ func TestHostFileRecordStarterIni(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := newApp(filepath.Join(dir, "blocked", "starter.ini"), "starter.exe", "windows", "0.0.0", deps{})
-	a.save()
+	a.apply(action{kind: aMarkers})
 	b.WriteString("bad=" + map[bool]string{true: "yes", false: "no"}[a.statusBad] + "\n")
 	entries, _ := os.ReadDir(dir)
 	for _, e := range entries {

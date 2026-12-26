@@ -33,14 +33,9 @@ func TestStarterSettingsRowsHaveOneBuilder(t *testing.T) {
 			t.Fatal(err)
 		}
 		src := string(b)
-		y += strings.Count(src, "66 + 24*")
-		for _, bad := range []string{"advancedRow", "row(16", "row(17", "row(18"} {
-			if strings.Contains(src, bad) {
-				t.Errorf("%s: %q is a second route to a settings view row", filepath.Base(f), bad)
-			}
-		}
+		y += strings.Count(src, "case rowSetting:")
 	}
 	if y != 1 {
-		t.Errorf("the settings row y has %d homes in cmd/starter, want 1", y)
+		t.Errorf("a line of the settings has %d builders in cmd/starter, want 1", y)
 	}
 }

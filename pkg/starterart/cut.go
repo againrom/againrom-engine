@@ -3,10 +3,25 @@ package starterart
 import (
 	"image"
 	"math"
+	"slices"
 )
 
 // soft is the coverage of the shape m: its edge pixels half shown.
 func soft(m mask) plane { return m.plane().blur(0.8) }
+
+// parchment cuts a sheet of parchment out of a blurred room. The room is smooth,
+// the sheet and its border are not. A cord that hangs over the edge goes, and so
+// does what is left of the room.
+func parchment(pic *image.RGBA) *image.RGBA {
+	p := planesOf(pic)
+	around := p.most.blur(3)
+	rough := p.mask(func(i int) bool { return math.Abs(p.most.v[i]-around.v[i]) > 8 }).closed(3)
+	edge := p.mask(func(i int) bool { return i < p.w || i >= p.w*(p.h-1) || i%p.w == 0 || i%p.w == p.w-1 })
+	room := rough.not().or(edge).parts(4, func(part []int) bool {
+		return slices.ContainsFunc(part, func(i int) bool { return edge.on[i] })
+	})
+	return under(pic, soft(room.not().opened(13).pieces(p.w*p.h/2).shrink(1)))
+}
 
 // goldLogo cuts golden letters with a line of blue ones out of golden rays.
 // The letters are redder than the rays at any brightness, and a dark line

@@ -15,7 +15,7 @@ import (
 )
 
 // artRows say what each game of frontGames gives to the front page: its title,
-// and the first one the frame.
+// and the first one the frame. Either gives the sheet of the other pages.
 var artRows = [frontGameCount]struct {
 	title starterart.Title
 	frame bool
@@ -24,12 +24,14 @@ var artRows = [frontGameCount]struct {
 	{starterart.Second, false},
 }
 
-// gameArt is what the front page shows of one install. A picture that cannot
-// be read is nil: a name in letters stands for a logo, nothing for the frame.
+// gameArt is what the starter shows of one install. A picture that cannot be
+// read is nil: a name in letters stands for a logo, nothing for the frame, the
+// starter's own parchment for the sheet.
 type gameArt struct {
 	game        int
 	root        string
 	logo, frame *image.RGBA
+	sheet       *image.RGBA
 	pending     bool // the pictures are being read
 }
 
@@ -74,6 +76,7 @@ func artOf(i int, root string) gameArt {
 	if row.frame {
 		art.frame, _ = starterart.ReadFrame(src)
 	}
+	art.sheet, _ = starterart.ReadSheet(src)
 	return art
 }
 
@@ -87,14 +90,16 @@ func (a *app) takeArt(art gameArt) {
 	}
 }
 
-// frontFace is the front page's size and what is drawn for it once: the light
-// with the frame by colour, the logos and the words by how they look.
+// frontFace is the size of the pages and what is drawn for it once: the light by
+// colour with the frame or the sheet on it, the logos and the words by how they
+// look.
 type frontFace struct {
-	size   image.Point // the picture's, in pixels
-	scale  float64     // pixels to one of the page
-	off    image.Point // where the page's corner lies
-	ground [2]*image.RGBA
+	size   image.Point       // the picture's, in pixels
+	scale  float64           // pixels to one of the page
+	off    image.Point       // where the page's corner lies
+	ground [2][2]*image.RGBA // by colour, then the front page and the others
 	shown  map[faceKey]drawing
+	own    drawing // the starter's own sheet with its shadow
 }
 
 type faceKey struct {
@@ -109,20 +114,22 @@ type drawing struct {
 	at  image.Point
 }
 
-func (f *frontFace) drop() { f.ground, f.shown = [2]*image.RGBA{}, nil }
+func (f *frontFace) drop() { f.ground, f.shown = [2][2]*image.RGBA{}, nil }
 
-// setSize is the size of the front page's picture.
+// setSize is the size of the picture of a page.
 func (f *frontFace) setSize(size image.Point) {
 	if size != f.size {
 		f.size = size
 		f.scale, f.off = widgetkit.FitContent(size.X, size.Y, frontW, frontH, 1)
 		f.drop()
+		f.own = drawing{}
 	}
 }
 
 // once is the picture of key, made at its first use.
 func (f *frontFace) once(key faceKey, draw func() drawing) drawing {
-	if f.shown == nil {
+	const most = 2000 // typed and pointed at for long enough
+	if f.shown == nil || len(f.shown) > most {
 		f.shown = map[faceKey]drawing{}
 	}
 	pic, ok := f.shown[key]
@@ -149,22 +156,47 @@ func (f *frontFace) ready() {
 	}
 }
 
-// frontGround is the light of the front page with the first game's frame on it,
-// or bare where that cannot be read.
-func (a *app) frontGround() *image.RGBA {
+// ground is what the items of the shown page are drawn on: the light, with the
+// first game's frame on the front page, and darkened under the sheet on the
+// others.
+func (a *app) ground() *image.RGBA {
 	f := &a.front.face
 	f.ready()
-	glow := a.glow()
-	if f.ground[glow] == nil {
+	glow, paged := a.glow(), 0
+	if a.view != viewFront {
+		paged = 1
+	}
+	if f.ground[glow][paged] == nil {
 		pic := starterart.DrawGlow(glow, f.size.X, f.size.Y, f.scale)
-		if frame := a.front.pics[0].frame; frame != nil {
+		if frame := a.front.pics[0].frame; paged == 0 && frame != nil {
 			shaded(scaled(frame, f.scale), f.scale).lay(pic, f.at(float64(frame.Rect.Min.X), float64(frame.Rect.Min.Y)))
 		}
-		f.ground[glow] = pic
+		if paged == 1 {
+			draw.Draw(pic, pic.Rect, image.NewUniform(color.RGBA{A: 136}), image.Point{}, draw.Over)
+			a.sheet().lay(pic, f.at(0, 0))
+		}
+		f.ground[glow][paged] = pic
 	}
-	pic := image.NewRGBA(f.ground[glow].Rect)
-	copy(pic.Pix, f.ground[glow].Pix)
+	pic := image.NewRGBA(f.ground[glow][paged].Rect)
+	copy(pic.Pix, f.ground[glow][paged].Pix)
 	return pic
+}
+
+// sheet is the parchment of the pages: that of either game, else the starter's
+// own, in the same place with its seal in the same place.
+func (a *app) sheet() drawing {
+	f := &a.front.face
+	for _, art := range a.front.pics {
+		if pic := art.sheet; pic != nil {
+			d := shaded(scaled(pic, f.scale), f.scale)
+			d.at = d.at.Sub(image.Pt(int(float64(pic.Rect.Min.X)*f.scale), int(float64(pic.Rect.Min.Y)*f.scale)))
+			return d
+		}
+	}
+	if f.own.pic == nil {
+		f.own = shaded(starterart.OwnSheet(f.scale), f.scale)
+	}
+	return f.own
 }
 
 // glow is the colour of the light: that of the game under the pointer, else the
@@ -189,11 +221,41 @@ func edge(dst *image.RGBA, r image.Rectangle, wide int, c color.RGBA) {
 	fill(dst, image.Rect(inner.Max.X, inner.Min.Y, r.Max.X, inner.Max.Y), c)
 }
 
-// drawFront draws an item only the front page has.
-func (a *app) drawFront(dst *image.RGBA, it item) {
+// The colours of a field on the sheet and of a line across it.
+var (
+	fieldOpen = color.RGBA{243, 228, 180, 255}
+	fieldHot  = color.RGBA{158, 145, 109, 170}
+	fieldRest = color.RGBA{79, 72, 55, 85}
+	ruleColor = color.RGBA{54, 43, 27, 128}
+)
+
+// draw draws an item.
+func (a *app) draw(dst *image.RGBA, it item) {
 	f := &a.front.face
 	hot := it.act.kind != aNone && it.act == a.front.hot
+	line := max(1, int(f.scale))
 	switch it.kind {
+	case iField:
+		r, ink := f.rect(it.rect), lookColors[lookDim][0][0]
+		ground := fieldRest
+		switch {
+		case it.open:
+			ground, ink = fieldOpen, lookColors[lookRed][0][0]
+		case hot:
+			ground, ink = fieldHot, lookColors[lookRed][0][0]
+		case it.quiet:
+			return
+		}
+		draw.Draw(dst, r, image.NewUniform(ground), image.Point{}, draw.Over)
+		edge(dst, r, line, ink)
+		if it.open {
+			top := f.at(float64(it.caret), float64(it.rect.Min.Y+3))
+			fill(dst, image.Rect(top.X, top.Y, top.X+max(1, int(1.2*f.scale)), f.rect(it.rect).Max.Y-3*line), lookColors[lookInk][0][0])
+		}
+	case iRule:
+		r := f.rect(it.rect)
+		r.Max.Y = r.Min.Y + line
+		draw.Draw(dst, r, image.NewUniform(ruleColor), image.Point{}, draw.Over)
 	case iPlate:
 		r := f.rect(it.rect)
 		draw.Draw(dst, r, image.NewUniform(color.RGBA{15, 8, 23, 240}), image.Point{}, draw.Over)
@@ -201,14 +263,16 @@ func (a *app) drawFront(dst *image.RGBA, it item) {
 	case iWord:
 		w := it.word.letters(it.text, hot)
 		half, y := w.Width()/2, float64(it.word.y)
-		if it.focused {
-			fill(dst, image.Rectangle{Min: f.at(float64(it.word.x)-half, y+4), Max: f.at(float64(it.word.x)+half, y+5.6)}, w.Colors[1])
+		if u := it.line; u.thick > 0 {
+			under := image.Rectangle{Min: f.at(it.word.x-half, y+u.down), Max: f.at(it.word.x+half, y+u.down+u.thick)}
+			under.Max.Y = max(under.Max.Y, under.Min.Y+1)
+			fill(dst, under, w.Colors[1])
 		}
 		w.Scale *= f.scale
 		f.once(faceKey{word: w}, func() drawing {
 			pic, at := w.Draw()
 			return drawing{pic, at}
-		}).lay(dst, f.at(float64(it.word.x)-half, y))
+		}).lay(dst, f.at(it.word.x-half, y))
 	case iLogo:
 		if it.pic == nil {
 			return // it is being read
@@ -237,15 +301,32 @@ const (
 	lookGrey
 	lookPale
 	lookBad
+	// The inks of the sheet: letters without an edge.
+	lookInk
+	lookDim
+	lookRed
+	lookAlarm
+	lookSeal
 )
+
+// ink is one colour from the top of the letters to their foot.
+func ink(r, g, b uint8) starterart.Colors {
+	c := color.RGBA{r, g, b, 255}
+	return starterart.Colors{c, c, c}
+}
 
 // lookColors are the colours of a look at rest and under the pointer.
 var lookColors = [...][2]starterart.Colors{
-	lookGold: {{{255, 243, 189, 255}, {244, 187, 63, 255}, {176, 99, 12, 255}}, {{255, 253, 232, 255}, {255, 232, 140, 255}, {255, 181, 46, 255}}},
-	lookTeal: {{{234, 255, 251, 255}, {127, 214, 210, 255}, {35, 117, 124, 255}}, {{255, 255, 255, 255}, {185, 251, 245, 255}, {63, 169, 174, 255}}},
-	lookGrey: {{{207, 204, 214, 255}, {146, 142, 156, 255}, {87, 83, 96, 255}}, {{255, 255, 255, 255}, {226, 222, 236, 255}, {154, 149, 168, 255}}},
-	lookPale: {{{255, 255, 255, 255}, {246, 236, 248, 255}, {233, 217, 238, 255}}, {{255, 253, 232, 255}, {255, 232, 140, 255}, {255, 181, 46, 255}}},
-	lookBad:  {{{255, 208, 192, 255}, {255, 154, 128, 255}, {224, 106, 80, 255}}, {{255, 208, 192, 255}, {255, 154, 128, 255}, {224, 106, 80, 255}}},
+	lookGold:  {{{255, 243, 189, 255}, {244, 187, 63, 255}, {176, 99, 12, 255}}, {{255, 253, 232, 255}, {255, 232, 140, 255}, {255, 181, 46, 255}}},
+	lookTeal:  {{{234, 255, 251, 255}, {127, 214, 210, 255}, {35, 117, 124, 255}}, {{255, 255, 255, 255}, {185, 251, 245, 255}, {63, 169, 174, 255}}},
+	lookGrey:  {{{207, 204, 214, 255}, {146, 142, 156, 255}, {87, 83, 96, 255}}, {{255, 255, 255, 255}, {226, 222, 236, 255}, {154, 149, 168, 255}}},
+	lookPale:  {{{255, 255, 255, 255}, {246, 236, 248, 255}, {233, 217, 238, 255}}, {{255, 253, 232, 255}, {255, 232, 140, 255}, {255, 181, 46, 255}}},
+	lookInk:   {ink(43, 26, 12), ink(179, 51, 26)},
+	lookDim:   {ink(74, 52, 20), ink(179, 51, 26)},
+	lookRed:   {ink(122, 31, 16), ink(179, 51, 26)},
+	lookAlarm: {ink(168, 30, 10), ink(179, 51, 26)},
+	lookSeal:  {ink(255, 214, 120), ink(255, 214, 120)},
+	lookBad:   {{{255, 208, 192, 255}, {255, 154, 128, 255}, {224, 106, 80, 255}}, {{255, 208, 192, 255}, {255, 154, 128, 255}, {224, 106, 80, 255}}},
 }
 
 // scaled is pic s times its size. A smaller picture is drawn larger first and

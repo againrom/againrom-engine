@@ -39,7 +39,7 @@ func TestPlayNamesTheDetectedBase(t *testing.T) {
 		r := newRig(t, "[starter]\nlast-base = en\n[bases]\nen = {root}\n")
 		r.fakes.validRoots[r.root] = c.info
 		a := r.app()
-		do(t, a, action{kind: aPlay})
+		a.play()
 		want := []string{filepath.Join(r.dir, "againrom.exe")}
 		for _, w := range c.want {
 			if w == "ROOT" {
@@ -50,33 +50,32 @@ func TestPlayNamesTheDetectedBase(t *testing.T) {
 		if len(r.fakes.started) != 1 || !reflect.DeepEqual(r.fakes.started[0], want) {
 			t.Errorf("%s: started %q\nwant %q", c.name, r.fakes.started, want)
 		}
-		if line, err := a.command(); err != nil || !strings.Contains(line, strings.Join(want[1:], " ")) {
+		if line, err := a.command(a.selected()); err != nil || !strings.Contains(line, strings.Join(want[1:], " ")) {
 			t.Errorf("%s: command line %q (%v)", c.name, line, err)
 		}
 	}
 }
 
-// The base rows and the status line name the profile and state its limits.
-func TestBaseRowsAndNotesStateTheProfile(t *testing.T) {
+// The folder on the settings page and the status line name the edition and state
+// its limits.
+func TestFolderLinesAndNotesStateTheProfile(t *testing.T) {
 	r := newRig(t, "[starter]\nlast-base = en\n[bases]\nen = {root}\ndemo = {root}2\n")
 	demo := r.root + "2"
 	r.fakes.validRoots[r.root] = profileInfo(basepkg.ROM1EN, true)
 	r.fakes.validRoots[demo] = profileInfo(basepkg.ROM1Demo, true)
 	a := r.app()
-	var rows []string
-	for _, it := range a.layout() {
-		if it.kind == iBaseRow {
-			rows = append(rows, it.text)
-		}
-	}
-	if len(rows) != 2 || !strings.HasSuffix(rows[0], "OK rom1-en") || !strings.HasSuffix(rows[1], "OK rom1-demo, has limits") {
-		t.Fatalf("rows = %q", rows)
+	a.setView(viewSettings)
+	if !containsText(a, "found, English") {
+		t.Fatalf("the page shows %q", texts(a))
 	}
 	do(t, a, action{aSelectBase, 1})
 	for _, want := range []string{"rom1-demo (Rage of Mages demo 1.01; exact build)", "no character generation, new game opens mission 41"} {
 		if !strings.Contains(a.status, want) || a.statusBad {
 			t.Fatalf("status %q lacks %q", a.status, want)
 		}
+	}
+	if !containsText(a, "found, English, has limits") {
+		t.Fatalf("the page shows %q", texts(a))
 	}
 	do(t, a, action{aSelectBase, 0})
 	if strings.Contains(a.status, "no character generation") || !strings.Contains(a.status, "rom1-en") {
@@ -97,18 +96,18 @@ func TestSecondGameNoteHoldsNoRemovedStatement(t *testing.T) {
 				t.Errorf("note %q holds %q", note, r)
 			}
 		}
-		if strings.Contains(a.baseLabel(info), "has limits") {
-			t.Errorf("label %q states limits", a.baseLabel(info))
+		if strings.Contains(a.folderState(info), "has limits") {
+			t.Errorf("line %q states limits", a.folderState(info))
 		}
 	}
 }
 
-func TestBaseLabelOfAnUnrecognisedBuild(t *testing.T) {
-	if got := (&app{}).baseLabel(profileInfo(basepkg.ROM1EN, false)); got != "rom1-en (unrecognised build)" {
-		t.Fatalf("label = %q", got)
+func TestFolderStateOfAnUnrecognisedBuild(t *testing.T) {
+	if got := (&app{}).folderState(profileInfo(basepkg.ROM1EN, false)); got != "found, English (unrecognised build)" {
+		t.Fatalf("line = %q", got)
 	}
-	if got := (&app{}).baseLabel(installinfo.Info{Language: "russian"}); got != "russian" {
-		t.Fatalf("label = %q", got)
+	if got := (&app{}).folderState(installinfo.Info{Language: "russian"}); got != "found, Russian" {
+		t.Fatalf("line = %q", got)
 	}
 }
 
@@ -120,28 +119,23 @@ func unknownSecond() basepkg.Profile {
 	return p
 }
 
-// A second-game root is a valid base the starter selects and launches; its row
-// and status line state the limits.
+// A second-game root is a valid base the starter shows for the second game,
+// selects and launches.
 func TestSecondGameRootIsSelectableAndLaunches(t *testing.T) {
 	r := newRig(t, "[starter]\nlast-base = en\n[bases]\nen = {root}\nsecond = {root}2\n")
 	second := r.root + "2"
 	r.fakes.validRoots[r.root] = profileInfo(basepkg.ROM1EN, true)
 	r.fakes.validRoots[second] = profileInfo(basepkg.ROM2RU, true)
 	a := r.app()
-	var rows []string
-	for _, it := range a.layout() {
-		if it.kind == iBaseRow {
-			rows = append(rows, it.text)
-		}
+	a.setView(viewSettings)
+	if b, ok := a.shownFolder(1); !ok || b.Path != second || !containsText(a, "found, Russian") {
+		t.Fatalf("the page shows %q", texts(a))
 	}
-	if len(rows) != 2 || !strings.HasSuffix(rows[1], "OK rom2-ru") {
-		t.Fatalf("rows = %q", rows)
-	}
-	do(t, a, action{aSelectBase, 1})
+	a.apply(action{aSelectBase, 1})
 	if want := "rom2-ru (Аллоды II: Повелитель Душ, русская; точная сборка)"; a.status != want || a.statusBad {
 		t.Fatalf("status %q, want %q", a.status, want)
 	}
-	do(t, a, action{kind: aPlay})
+	a.play()
 	want := []string{filepath.Join(r.dir, "againrom.exe"), "-assets", second, "-base", "rom2-ru"}
 	if len(r.fakes.started) != 1 || !reflect.DeepEqual(r.fakes.started[0], want) {
 		t.Fatalf("started %q, want %q", r.fakes.started, want)

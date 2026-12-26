@@ -2,21 +2,19 @@ package main
 
 import (
 	"fmt"
-	"image"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
-	"againrom/internal/witness"
-	basepkg "againrom/pkg/base"
 	"againrom/pkg/installinfo"
 	"againrom/pkg/mod"
 )
 
-// manySettings declares twelve settings, four of each type, so the panel holds
-// more than settingRows of them.
+// manySettings declares twelve settings, four of each type, more than the page
+// has rows for.
 const manySettings = `[gold]
 label = { en = "Gold", ru = "Золото" }
 type = "int"
@@ -91,7 +89,7 @@ default = "mid"
 `
 
 // manyRig is a starter folder with one base described by info and the mod
-// "many" enabled, which declares manySettings.
+// "many" enabled, which declares manySettings, on the page of its settings.
 func manyRig(t *testing.T, info installinfo.Info, extraIni string) (*rig, *app) {
 	t.Helper()
 	r := newRig(t, "[starter]\nlast-base = en\n[bases]\nen = {root}\n[mods]\nenabled = many\n"+extraIni)
@@ -101,7 +99,7 @@ func manyRig(t *testing.T, info installinfo.Info, extraIni string) (*rig, *app) 
 	if err := os.WriteFile(filepath.Join(mods, "many", "settings.toml"), []byte(manySettings), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return r, r.app()
+	return r, panel(r.app())
 }
 
 func manyDecl(t *testing.T) []mod.Setting {
@@ -113,104 +111,63 @@ func manyDecl(t *testing.T) []mod.Setting {
 	return decl
 }
 
-// panelPoint is a point over the settings panel's rows.
-var panelPoint = image.Pt(100, panelTop+30)
-
-// panelItems are the layout items inside the settings panel.
-func panelItems(a *app) []item {
-	var out []item
-	for _, it := range a.layout() {
-		if it.rect.Min.Y >= panelTop-3 && it.rect.Min.Y < 410+panelH {
-			out = append(out, it)
-		}
-	}
-	return out
-}
-
-func panelHas(a *app, text string, tn tone) bool {
-	for _, it := range panelItems(a) {
-		if it.text == text && it.tone == tn {
-			return true
-		}
-	}
-	return false
-}
-
 func TestEverySettingOfAModIsReachableByTheWheel(t *testing.T) {
 	decl := manyDecl(t)
-	for _, tc := range []struct {
-		info     installinfo.Info
-		lang     string
-		top, end string
-	}{
-		{installinfo.Info{Language: "english"}, "en", "1-5 of 12, the wheel scrolls", "8-12 of 12, the wheel scrolls"},
-		{installinfo.Info{Language: "russian"}, "ru", "1-5 из 12, листает колесо", "8-12 из 12, листает колесо"},
+	for _, tc := range []struct{ language, lang, top, end string }{
+		{"english", "en", "1-8 of 12, the wheel scrolls", "5-12 of 12, the wheel scrolls"},
+		{"russian", "ru", "1-8 из 12, листает колесо", "5-12 из 12, листает колесо"},
 	} {
-		_, a := manyRig(t, tc.info, "")
-		seen := map[string]bool{}
-		look := func() {
-			for _, it := range panelItems(a) {
-				seen[it.text] = true
-			}
-		}
-		look()
-		if !panelHas(a, tc.top, toneDim) {
+		_, a := manyRig(t, installinfo.Info{Language: tc.language}, "")
+		seen := texts(a)
+		if !containsText(a, tc.top) {
 			t.Fatalf("%s: no window line %q in %q", tc.lang, tc.top, texts(a))
 		}
-		for n := 0; n < 7; n++ {
-			a.wheel(panelPoint, 1)
-			look()
+		for range 4 {
+			a.wheel(1)
+			seen = append(seen, texts(a)...)
 		}
-		if !panelHas(a, tc.end, toneDim) {
+		if a.wheel(50); !containsText(a, tc.end) {
 			t.Fatalf("%s: no window line %q in %q", tc.lang, tc.end, texts(a))
-		}
-		a.wheel(panelPoint, 50)
-		if !panelHas(a, tc.end, toneDim) {
-			t.Fatalf("%s: the panel scrolled past its last setting", tc.lang)
 		}
 		for _, st := range decl {
 			label := st.Label(tc.lang)
 			if st.Kind == mod.KindInt {
 				label = fmt.Sprintf("%s (%d..%d)", label, st.Min, st.Max)
 			}
-			if !seen[label] {
+			if !slices.Contains(seen, label) {
 				t.Errorf("%s: setting %s (%q) never came into view", tc.lang, st.Key, label)
 			}
 		}
-		a.wheel(panelPoint, -50)
-		if !panelHas(a, tc.top, toneDim) {
-			t.Fatalf("%s: the panel did not scroll back", tc.lang)
+		if a.wheel(-50); !containsText(a, tc.top) {
+			t.Fatalf("%s: the page did not scroll back", tc.lang)
 		}
 	}
 }
 
 func TestEverySettingIsEditedStoredAndPassed(t *testing.T) {
 	r, a := manyRig(t, installinfo.Info{Language: "english"}, "[mod.many]\nlives=4\n")
-	typeInto(t, a, fSetting0, "")
-	a.backspace()
-	a.backspace()
-	a.typed("50") // gold 100 -> 1 -> 150
-	do(t, a, action{aSettingCycle, 1})
-	do(t, a, action{aSettingCycle, 2})
-	do(t, a, action{aSettingUp, 3})
-	do(t, a, action{aSettingCycle, 4})
-	a.wheel(panelPoint, 3)
-	do(t, a, action{aSettingCycle, 5})
-	do(t, a, action{aSettingCycle, 7})
-	a.wheel(panelPoint, 4)
-	do(t, a, action{aSettingCycle, 8})
-	// damage is the row 2 in view of rows 7 to 11.
-	if !a.hasField(fSetting0 + 2) {
-		t.Fatal("the scrolled integer setting has no field")
+	// A field opened and left as it was stores nothing.
+	do(t, a, action{aFocus, int(fSetting0)})
+	a.enter()
+	if data, _ := os.ReadFile(r.ini); strings.Contains(string(data), "gold") {
+		t.Fatalf("a setting nobody changed was stored:\n%s", data)
 	}
-	typeInto(t, a, fSetting0+2, "")
-	a.backspace()
-	a.typed("-12")
+	typeInto(t, a, fSetting0, "150")
+	for _, i := range []int{1, 2, 4, 5, 7} { // a click elsewhere takes the 150
+		if i == 1 {
+			a.enter()
+		}
+		do(t, a, action{aSettingCycle, i})
+	}
+	do(t, a, action{aUp, int(fSetting0) + 3})
+	a.wheel(4)
+	do(t, a, action{aSettingCycle, 8})
 	do(t, a, action{aSettingCycle, 10})
+	typeInto(t, a, fSetting0+9, "-12")
+	a.enter()
 	if _, ok := a.s.modValue("many", "tier"); ok {
 		t.Fatal("an untouched setting got a stored value")
 	}
-	a.save()
 	data, err := os.ReadFile(r.ini)
 	if err != nil {
 		t.Fatal(err)
@@ -233,147 +190,42 @@ func TestEverySettingIsEditedStoredAndPassed(t *testing.T) {
 	if len(r.fakes.started) != 1 || !reflect.DeepEqual(r.fakes.started[0], want) {
 		t.Fatalf("started %q\nwant    %q (status %q)", r.fakes.started, want, a.status)
 	}
-	// The stored values read back into the panel.
-	b := r.app()
-	b.wheel(panelPoint, 7)
-	if !panelHas(b, "-12", toneNormal) {
-		t.Fatalf("the panel does not show the stored value: %q", texts(b))
+	// The stored values read back into the page.
+	b := panel(r.app())
+	b.wheel(7)
+	if !containsText(b, "-12") {
+		t.Fatalf("the page does not show the stored value: %q", texts(b))
 	}
 }
 
-func TestFocusOrTabWithoutTypingStoresNothing(t *testing.T) {
-	r, a := manyRig(t, installinfo.Info{Language: "english"}, "")
-	do(t, a, action{aFocus, int(fSetting0)})
-	a.typed("")
-	a.focus = fAgainrom
-	for n := 0; n < int(fieldCount); n++ {
-		a.tab()
-	}
-	a.save()
-	data, _ := os.ReadFile(r.ini)
-	if strings.Contains(string(data), "[mod.many]") || len(a.s.ModSettings) != 0 {
-		t.Fatalf("a setting nobody typed into was stored:\n%s", data)
-	}
-}
-
-func TestTheWheelOverThePanelDropsASettingFocus(t *testing.T) {
-	_, a := manyRig(t, installinfo.Info{Language: "english"}, "")
-	typeInto(t, a, fSetting0, "")
-	a.wheel(panelPoint, 1)
-	if a.focus != fNone {
-		t.Fatalf("focus %v stayed on a row that now shows another setting", a.focus)
-	}
-	typeInto(t, a, fSetting0+2, "") // speed, declaration 3, now the row 2 in view
-	a.typed("0")
-	if v, _ := a.s.modValue("many", "speed"); v != "50" {
-		t.Fatalf("speed %q", v)
-	}
-}
-
+// A value of the file the loader refuses is shown with the loader's words, and a
+// step brings it back between its bounds.
 func TestOutOfBoundsValuesAreRefusedWithTheLoadersWords(t *testing.T) {
-	r, a := manyRig(t, installinfo.Info{Language: "english"}, "[mod.many]\nnight = maybe\ntier = top\n")
-	decl := manyDecl(t)
-	typeInto(t, a, fSetting0, "1") // gold 1001
-	rowWords := "1001 is outside 0..1000"
-	if !panelHas(a, rowWords, toneBad) {
-		t.Fatalf("the gold row does not refuse 1001: %q", texts(a))
+	r, a := manyRig(t, installinfo.Info{Language: "english"}, "[mod.many]\ngold = 1001\nspeed = 1x\n")
+	const words = "1001 is outside 0..1000"
+	if !containsText(a, "Gold: "+words) {
+		t.Fatalf("the page does not refuse 1001: %q", texts(a))
 	}
-	if _, err := mod.ResolveSettings("many", decl, map[string]string{"gold": "1001"}); err == nil || !strings.HasSuffix(err.Error(), ": "+rowWords) {
+	if _, err := mod.ResolveSettings("many", manyDecl(t), map[string]string{"gold": "1001"}); err == nil || !strings.HasSuffix(err.Error(), ": "+words) {
 		t.Fatalf("the loader says %v", err)
 	}
 	a.play()
-	if !a.statusBad || !strings.Contains(a.status, `mod "many" setting gold: `+rowWords) || len(r.fakes.started) != 0 {
+	if !a.statusBad || !strings.Contains(a.status, `mod "many" setting gold: `+words) || len(r.fakes.started) != 0 {
 		t.Fatalf("status %q started %q", a.status, r.fakes.started)
 	}
-	do(t, a, action{aSettingUp, 0})
-	do(t, a, action{aSettingUp, 0})
-	if v, _ := a.s.modValue("many", "gold"); v != "1000" || panelHas(a, rowWords, toneBad) {
-		t.Fatalf("up from 1001 gave %q", v)
+	a.escape()
+	do(t, a, action{aUp, int(fSetting0)})
+	if v, _ := a.s.modValue("many", "gold"); v != "1000" || !containsText(a, `Speed: "1x" is not an integer`) {
+		t.Fatalf("up from 1001 gave %q; the page shows %q", v, texts(a))
 	}
-	for n := 0; n < 6; n++ {
-		do(t, a, action{aSettingDown, 3})
-	}
-	if v, _ := a.s.modValue("many", "speed"); v != "1" {
-		t.Fatalf("down from 5 six times gave %q, want the minimum 1", v)
-	}
-	do(t, a, action{aFocus, int(fSetting0) + 3})
-	a.typed("x")
-	if !panelHas(a, `"1x" is not an integer`, toneBad) {
-		t.Fatalf("no refusal of 1x: %q", texts(a))
-	}
-	do(t, a, action{aSettingUp, 3})
+	do(t, a, action{aUp, int(fSetting0) + 3})
 	if v, _ := a.s.modValue("many", "speed"); v != "6" {
 		t.Fatalf("up from a non-integer gave %q, want the default 5 plus one", v)
 	}
-	a.wheel(panelPoint, 7)
-	for _, words := range []string{`"maybe" is not true or false`, `"top" is not one of low, mid, high`} {
-		if !panelHas(a, words, toneBad) {
-			t.Errorf("no refusal %q: %q", words, texts(a))
-		}
+	for range 7 {
+		do(t, a, action{aDown, int(fSetting0) + 3})
 	}
-}
-
-// TestThePanelIsTheSameOnBothGames compares the panel on a first-game and a
-// second-game base of each language, at the top and scrolled to the end. With
-// AGAINROM_STARTER_MOD_FRAMES set the frames are written there as PNGs.
-func TestThePanelIsTheSameOnBothGames(t *testing.T) {
-	dir := os.Getenv("AGAINROM_STARTER_MOD_FRAMES")
-	for _, pair := range [][2]string{{basepkg.ROM1EN, basepkg.ROM2EN}, {basepkg.ROM1RU, basepkg.ROM2RU}} {
-		var panels [2][2][]item
-		for g, id := range pair {
-			_, a := manyRig(t, profileInfo(id, true), "")
-			for s, at := range []string{"top", "end"} {
-				if at == "end" {
-					a.wheel(panelPoint, 7)
-				}
-				panels[g][s] = panelItems(a)
-				if dir != "" {
-					witness.PNG(t, filepath.Join(dir, fmt.Sprintf("starter-settings-%s-%s.png", id, at)), a.render())
-				}
-			}
-		}
-		for s := range 2 {
-			if !reflect.DeepEqual(panels[0][s], panels[1][s]) {
-				t.Errorf("%s and %s draw different panels:\n%v\n%v", pair[0], pair[1], panels[0][s], panels[1][s])
-			}
-		}
-	}
-}
-
-// TestTheListsKeepTheirRows pins the rows and wheel areas the base and mod
-// lists had before the settings panel became the third scrolling list.
-func TestTheListsKeepTheirRows(t *testing.T) {
-	for k := range baseRows {
-		if got, want := scrollLists[listBases].row(k), image.Rect(10, 66+18*k, winW-10, 84+18*k); got != want {
-			t.Errorf("base row %d %v, want %v", k, got, want)
-		}
-	}
-	for k := range modRows {
-		if got, want := scrollLists[listMods].row(k), image.Rect(10, 250+18*k, winW-10, 268+18*k); got != want {
-			t.Errorf("mod row %d %v, want %v", k, got, want)
-		}
-	}
-	if scrollLists[listBases].area != image.Rect(10, 66, winW-10, 156) || scrollLists[listMods].area != image.Rect(10, 250, winW-10, 360) {
-		t.Errorf("wheel areas %v %v", scrollLists[listBases].area, scrollLists[listMods].area)
-	}
-	_, a := manyRig(t, installinfo.Info{Language: "english"}, "")
-	a.wheel(panelPoint, 3)
-	if a.scroll != [listCount]int{0, 0, 3} {
-		t.Fatalf("scroll %v: the wheel over the panel moved another list", a.scroll)
-	}
-	a.wheel(image.Pt(100, 300), 2)
-	if a.scroll != [listCount]int{0, 2, 3} {
-		t.Fatalf("scroll %v: the wheel over the mod list moved another list", a.scroll)
-	}
-}
-
-func TestPanelCaptionsFit(t *testing.T) {
-	for _, language := range []string{"english", "russian"} {
-		_, a := manyRig(t, installinfo.Info{Language: language}, "")
-		for _, it := range panelItems(a) {
-			if it.kind == iText && textWidth(it.text) > it.rect.Dx() {
-				t.Errorf("%s: %q is %d px wide in %d", language, it.text, textWidth(it.text), it.rect.Dx())
-			}
-		}
+	if v, _ := a.s.modValue("many", "speed"); v != "1" {
+		t.Fatalf("down from 6 seven times gave %q, want the minimum 1", v)
 	}
 }

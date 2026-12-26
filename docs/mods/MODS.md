@@ -369,20 +369,26 @@ run, an `applies-to` that does not name the base, an enabled mod a `conflicts`
 names, a `requires` that is disabled, unusable or outside its version constraint, or a cycle of `requires`
 and `load-after`; they print the first refusal.
 
-The starter's mod list shows, for the selected base, the enabled mods in that
-load order, numbered from 1; then any enabled mod whose folder is missing or
-whose `mod.toml` cannot be read; then the mods that are not enabled, by folder
-name. Every refusal stands in red on the row of the mod it names, worded in
-the language of the selected base, and Play and Check are refused while an
-enabled mod carries one. A mod that is not enabled and does not fit the
-selected base (its `applies-to` or its `api`) says so on its row and can still
-be ticked. Selecting another base or ticking a mod refreshes the rows. Without
-a selected base the enabled mods are listed by name, unnumbered.
+The starter's **Modules** page has a tab for each game, and each game has its own
+ticks. It lists the enabled mods in that load order; then any enabled mod whose
+folder is missing or whose `mod.toml` cannot be read; then the mods that are not
+enabled, by folder name, without those made for the other game alone. Every
+refusal stands in red under the mod it names, worded in the starter's language,
+and a start and a check are refused while an enabled mod carries one. A mod that
+is not enabled and does not fit the folder of the game (its `applies-to` or its
+`api`) says so and can still be ticked. **Plain game, no modules** starts the
+game without any and keeps the ticks.
+
+`starter.ini` keeps the ticks in `[mods]` as `enabled-rom1` and `enabled-rom2`,
+the choice of a plain game as `plain-rom1` and `plain-rom2`. `enabled` is what
+runs with the game selected last; the map editor reads it. A file of an older
+starter has `enabled` alone: it goes to both games, each without the mods made
+for the other one alone.
 
 ### The mods folder, and starting a mod's mission from the starter
 
 The starter, the game and the map editor use one mods folder. It is the folder
-the starter's **Folder** field names (`dir` of `[mods]` in `starter.ini`), else
+the starter's **Modules** page names (`dir` of `[mods]` in `starter.ini`), else
 the folder `mods` beside the programs. The starter passes it to the game and to
 the map editor as `-mods-dir`. A game or an editor started without the starter
 and without `-mods-dir` reads the `starter.ini` beside it and resolves the same
@@ -390,29 +396,27 @@ folder. A `starter.ini` kept elsewhere (`starter -ini <path>`) is known only to
 the starter and to the programs it starts.
 
 The starter reads the mods folder again when its window regains focus, and on
-**Rescan**. A mod published or copied there while the starter was open is
-listed; the ticks, the order, the selected mod and the selected mission stay.
+**rescan**. A mod published or copied there while the starter was open is
+listed; the ticks, the order and the chosen mission stay.
 
-Tick a mod and the **Missions** list under the status line shows the missions the
-mod declares in `data/missions.toml`: each numbered row that is not `off`, by
+Tick a mod and the **Missions** page shows, on the tab of the game, the missions
+the mod declares in `data/missions.toml`: each numbered row that is not `off`, by
 its number and its title in the starter's language. A map file named by its
 mission number that no row names (`10.alm`, `maps/20.alm`, see below) is listed
-as `10. replaced by the map 10.alm`, only when the selected install's campaign
+as `10. replaced by the map 10.alm`, only when the campaign of the game's folder
 holds mission 10 and its map: the starter asks the game's own test, and a file
-the game would warn of is not listed. With no install selected or readable the
+the game would warn of is not listed. With an install that cannot be read the
 starter lists the rows alone, drops every such file and refuses nothing for it.
 The starter opens no mod map. A disabled mod shows no missions. A mod
 without `data/missions.toml` can still list numbered replacement maps.
 An invalid declaration shows the reader's error.
 
-Select a mission and press **Start mission**: the game starts with the enabled
-mods on that mission (`-mods <ids> -mission <n>`). **Play** starts the game with
-the enabled mods and no mission of the list; the typed **mission** setting still
-applies to Play. Play and Start mission write `starter.ini` first, so the
-enabled list needs no **Save settings**. A start the starter refuses writes
-nothing. The list holds three rows in view and scrolls with the wheel; while
-it is shown the Check output keeps two lines. With no mod selected the window
-is as it was, with six lines of Check output.
+Choose a mission and press **start mission**: the game starts with the enabled
+mods on that mission (`-mods <ids> -mission <n>`). A click on the game's logo
+starts it with the enabled mods and no mission of the list; the **Mission number**
+of the settings still applies there. The starter writes `starter.ini` at every
+change, so nothing needs saving. Missions of several mods stand under the names
+of their mods, and the wheel scrolls a long list.
 
 ### Settings and scripts
 
@@ -5239,8 +5243,8 @@ Cell spells appear in the record list as traps, unit spell entries or casting st
 The record list's Add button on filter 5 opens the same cell-spell Add window.
 
 The map editor is the `--editor` mode of the game program, `againrom.exe
---editor` (`./againrom --editor` on macOS). The starter's **Map editor** button (**Редактор карт** on a
-Russian base) opens it on the selected base and passes it the starter's mods
+--editor` (`./againrom --editor` on macOS). The starter's **Editor** (**Редактор**) opens it on the game
+whose logo you click, or on the one game it knows, and passes it the starter's mods
 folder (`-mods-dir`), where the editor keeps the mods it makes. Publish writes
 the packed mod elsewhere, into `<profile>/published` unless the page names
 another folder (see Publish below). The starter first runs the

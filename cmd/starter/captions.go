@@ -14,25 +14,13 @@ type captionID string
 // setting labels are the mod's own and are not here.
 const (
 	cWindowTitle  captionID = "window-title"
-	cTitle        captionID = "title"
-	cLaunches     captionID = "launches"
 	cSettingsFile captionID = "settings-file"
 	cUnknown      captionID = "unknown"
 	cText         captionID = "text"
 
-	cHeadBase        captionID = "head-base"
-	cHeadMods        captionID = "head-mods"
-	cHeadParams      captionID = "head-params"
-	cHeadAdvanced    captionID = "head-advanced"
-	cHeadStarter     captionID = "head-starter"
-	cHeadModSettings captionID = "head-mod-settings"
+	cHeadAdvanced captionID = "head-advanced"
+	cHeadStarter  captionID = "head-starter"
 
-	cBaseOK             captionID = "base-ok"
-	cBaseBad            captionID = "base-bad"
-	cNoBase             captionID = "no-base"
-	cAddPath            captionID = "add-path"
-	cAdd                captionID = "add"
-	cBrowse             captionID = "browse"
 	cChooseBaseFolder   captionID = "choose-base-folder"
 	cFolderDialogFailed captionID = "folder-dialog-failed"
 	cChooseModsFolder   captionID = "choose-mods-folder"
@@ -40,11 +28,8 @@ const (
 	cRemove             captionID = "remove"
 	cFolder             captionID = "folder"
 	cRescan             captionID = "rescan"
-	cModsDefault        captionID = "mods-default"
 	cModsReadError      captionID = "mods-read-error"
 	cNoMods             captionID = "no-mods"
-	cTickHint           captionID = "tick-hint"
-	cTickHintPlain      captionID = "tick-hint-plain"
 	cModsFound          captionID = "mods-found"
 	cRefusedAPI         captionID = "refused-api"
 	cRefusedBase        captionID = "refused-base"
@@ -87,32 +72,23 @@ const (
 	cValuePike              captionID = "value-pike"
 	cValueShooting          captionID = "value-shooting"
 
-	cSelectMod      captionID = "select-mod"
-	cModState       captionID = "mod-state"
-	cModNotEnabled  captionID = "mod-not-enabled"
-	cModEnabled     captionID = "mod-enabled"
 	cSettingsToml   captionID = "settings-toml"
 	cNoModSettings  captionID = "no-mod-settings"
 	cDefaults       captionID = "defaults"
 	cSettingsInView captionID = "settings-in-view"
 
-	cHeadMissions     captionID = "head-missions"
-	cStartMission     captionID = "start-mission"
-	cMissionsDisabled captionID = "missions-disabled"
-	cNoMissions       captionID = "no-missions"
-	cMissionByName    captionID = "mission-by-name"
-	cMissionsToml     captionID = "missions-toml"
-	cSelectMission    captionID = "select-mission"
+	cHeadMissions  captionID = "head-missions"
+	cStartMission  captionID = "start-mission"
+	cNoMissions    captionID = "no-missions"
+	cMissionByName captionID = "mission-by-name"
+	cMissionsToml  captionID = "missions-toml"
+	cSelectMission captionID = "select-mission"
 
-	cPlay         captionID = "play"
-	cCheck        captionID = "check"
-	cSaveSettings captionID = "save-settings"
-	cMapEditor    captionID = "map-editor"
-	cSettings     captionID = "settings"
-	cAbout        captionID = "about"
-	cClose        captionID = "close"
+	cCheck    captionID = "check"
+	cSettings captionID = "settings"
+	cAbout    captionID = "about"
+	cClose    captionID = "close"
 
-	cFrontPage      captionID = "front-page"
 	cGameFolders    captionID = "game-folders"
 	cNameFirst      captionID = "name-first"
 	cNameSecond     captionID = "name-second"
@@ -151,7 +127,6 @@ const (
 	cDemoMissions   captionID = "demo-missions"
 	cDemoLacks      captionID = "demo-lacks"
 	cStarterLang    captionID = "starter-language"
-	cLangName       captionID = "language-name"
 	cLangMark       captionID = "language-mark"
 
 	cReadSettingsFailed captionID = "read-settings-failed"
@@ -159,15 +134,11 @@ const (
 	cFolderNotWritable  captionID = "folder-not-writable"
 	cModNoFolder        captionID = "mod-no-folder"
 	cModError           captionID = "mod-error"
-	cModFolderMissing   captionID = "mod-folder-missing"
 	cProblemMissing     captionID = "problem-folder-missing"
 	cModCannotEnable    captionID = "mod-cannot-enable"
 	cTypeFolder         captionID = "type-folder"
 	cNotFolder          captionID = "not-folder"
-	cAdded              captionID = "added"
-	cAddedNotInstall    captionID = "added-not-install"
 	cSaveFailed         captionID = "save-failed"
-	cSaved              captionID = "saved"
 	cNoBaseSelected     captionID = "no-base-selected"
 	cBaseNotInstall     captionID = "base-not-install"
 	cModUnusable        captionID = "mod-unusable"
@@ -197,8 +168,6 @@ const (
 	cExtraQuote    captionID = "extra-quote"
 	cExtraMode     captionID = "extra-mode"
 
-	cBaseGone       captionID = "base-gone"
-	cBaseError      captionID = "base-error"
 	cFolderGone     captionID = "folder-gone"
 	cFolderGoneDo   captionID = "folder-gone-do"
 	cNotGame        captionID = "not-game"
@@ -227,6 +196,66 @@ const (
 	cAboutComponents captionID = "about-components"
 	cAboutTexts      captionID = "about-texts"
 	cAboutNoNotices  captionID = "about-no-notices"
+
+	// The pages.
+	cSealTip         captionID = "seal-tip"
+	cTabFirst        captionID = "tab-first"
+	cTabSecond       captionID = "tab-second"
+	cTabGame         captionID = "tab-game"
+	cPlainGame       captionID = "plain-game"
+	cWithMods        captionID = "with-mods"
+	cSetUp           captionID = "set-up"
+	cModOrder        captionID = "mod-order"
+	cOtherFolder     captionID = "other-folder"
+	cToMods          captionID = "to-mods"
+	cStepBack        captionID = "step-back"
+	cCheckHead       captionID = "check-head"
+	cCommand         captionID = "command"
+	cNoFolder        captionID = "no-folder"
+	cNameFolder      captionID = "name-folder"
+	cChange          captionID = "change"
+	cOther           captionID = "other"
+	cTakeFound       captionID = "take-found"
+	cFolderFine      captionID = "folder-fine"
+	cInstallEN       captionID = "install-en"
+	cInstallRU       captionID = "install-ru"
+	cAllSettings     captionID = "all-settings"
+	cAllSettingsHead captionID = "all-settings-head"
+	cPointLine       captionID = "point-line"
+	cSure            captionID = "sure"
+	cTypeText        captionID = "type-text"
+	cRange           captionID = "range"
+	cRangeEmpty      captionID = "range-empty"
+	cRangeFrom       captionID = "range-from"
+
+	// What an empty field stands for.
+	cAsInGame      captionID = "as-in-game"
+	cFirstMission  captionID = "first-mission"
+	cBesideProgram captionID = "beside-program"
+	cBesideStarter captionID = "beside-starter"
+	cNothing       captionID = "nothing"
+
+	// What each line of the settings does.
+	cTipSound       captionID = "tip-sound"
+	cTipVolume      captionID = "tip-volume"
+	cTipMovies      captionID = "tip-movies"
+	cTipVideo       captionID = "tip-video"
+	cTipMarkers     captionID = "tip-markers"
+	cTipSaves       captionID = "tip-saves"
+	cTipWindowed    captionID = "tip-window"
+	cTipCursor      captionID = "tip-cursor"
+	cTipMission     captionID = "tip-mission"
+	cTipPicker      captionID = "tip-picker"
+	cTipChicken     captionID = "tip-chicken"
+	cTipSmoothRegen captionID = "tip-smooth-regen"
+	cTipSkill       captionID = "tip-skill"
+	cTipShop        captionID = "tip-shop"
+	cTipExtra       captionID = "tip-extra"
+	cTipFilter      captionID = "tip-filter"
+	cTipLang        captionID = "tip-lang"
+	cTipClose       captionID = "tip-close"
+	cTipProgram     captionID = "tip-program"
+	cTipUnmarked    captionID = "tip-unmarked"
 )
 
 // captionRow is one caption in every language the starter has it in. source
@@ -255,37 +284,22 @@ func row(id captionID, textsThenSource ...string) captionRow {
 // in the same order in every language.
 var captionRows = []captionRow{
 	row(cWindowTitle, "Againrom starter %s", "Стартер Againrom %s", ""),
-	row(cTitle, "Starter %s (%s)", "Стартер %s (%s)", ""),
-	row(cLaunches, "launches againrom %s", "запускает againrom %s", ""),
-	row(cSettingsFile, "settings: %s", "установки: %s", "dialogs.txt: Reset settings"),
+	row(cSettingsFile, "Settings file: %s", "Файл настроек: %s", ""),
 	row(cUnknown, "unknown", "неизвестно", ""),
 	row(cText, "%s", "%s", ""),
 
-	row(cHeadBase, "Base game", "Основная игра", ""),
-	row(cHeadMods, "Mods", "Моды", ""),
-	row(cHeadParams, "Parameters", "Параметры", "dialogs.txt: Modem Settings"),
 	row(cHeadAdvanced, "Advanced", "Дополнительно", ""),
 	row(cHeadStarter, "Starter", "Стартер", ""),
-	row(cHeadModSettings, "Mod settings", "Установки мода", "dialogs.txt: Reset settings"),
 
-	row(cBaseOK, "%s  %s  OK %s", "%s  %s  OK %s", ""),
-	row(cBaseBad, "%s  %s  not an install, missing %s", "%s  %s  не копия игры, нет файлов: %s", ""),
-	row(cNoBase, "No base game yet. Type or paste a folder below.", "Игры пока нет. Введите или вставьте папку ниже.", ""),
-	row(cAddPath, "Add path:", "Путь:", ""),
-	row(cAdd, "Add", "Внести", ""),
-	row(cBrowse, "Browse", "Обзор", ""),
 	row(cChooseBaseFolder, "Choose the base game folder", "Выберите папку основной игры", ""),
-	row(cFolderDialogFailed, "folder dialog unavailable: %v; type or paste the folder in Add path", "выбор папки недоступен: %v; введите или вставьте папку в поле пути", ""),
+	row(cFolderDialogFailed, "folder dialog unavailable: %v; type or paste the folder here and press Enter", "выбор папки недоступен: %v; введите или вставьте папку здесь и нажмите Enter", ""),
 	row(cChooseModsFolder, "Choose the mods folder", "Выберите папку модов", ""),
-	row(cModsDialogFailed, "folder dialog unavailable: %v; type or paste the mods folder in Folder and press Enter", "выбор папки недоступен: %v; введите или вставьте папку модов в поле Папка и нажмите Enter", ""),
-	row(cRemove, "Remove", "Удалить", "dialogs.txt: Delete"),
+	row(cModsDialogFailed, "folder dialog unavailable: %v; type or paste the mods folder here and press Enter", "выбор папки недоступен: %v; введите или вставьте папку модов здесь и нажмите Enter", ""),
+	row(cRemove, "remove", "убрать", ""),
 	row(cFolder, "Folder:", "Папка:", ""),
-	row(cRescan, "Rescan", "Обновить", ""),
-	row(cModsDefault, "(empty: %s)", "(пусто: %s)", ""),
-	row(cModsReadError, "cannot read the mods folder: %s", "не удалось прочитать папку модов: %s", ""),
-	row(cNoMods, "No mods found.", "Модов не найдено.", ""),
-	row(cTickHintPlain, "Tick to enable.", "Отметьте мод, чтобы включить.", ""),
-	row(cTickHint, "Tick to enable. Enabled mods load in the order shown.", "Отметьте мод, чтобы включить. Включенные моды загружаются в показанном порядке.", ""),
+	row(cRescan, "rescan", "обновить список", ""),
+	row(cModsReadError, "cannot read the folder of modules: %s", "не удалось прочитать папку модулей: %s", ""),
+	row(cNoMods, "No modules in this folder.", "Модулей в этой папке нет.", ""),
 
 	row(cModsFound, "%d mod folder(s) found in %s", "Найдено папок с модами: %d, в %s", ""),
 	row(cRefusedAPI, "written for mod api %d, this game runs api %d", "написан для api модов %d, игра поддерживает api %d", ""),
@@ -329,32 +343,23 @@ var captionRows = []captionRow{
 	row(cValuePike, "pikes", "копья", ""),
 	row(cValueShooting, "shooting", "стрельба", ""),
 
-	row(cSelectMod, "Select a mod in the list to edit its settings.", "Выберите мод в списке, чтобы изменить его установки.", ""),
-	row(cModState, "%s (%s)", "%s (%s)", ""),
-	row(cModNotEnabled, "not enabled", "не включен", ""),
-	row(cModEnabled, "enabled", "включен", ""),
 	row(cSettingsToml, "settings.toml: %s", "settings.toml: %s", ""),
-	row(cNoModSettings, "This mod has no settings.", "У этого мода нет установок.", ""),
-	row(cDefaults, "Defaults", "Сбросить", "dialogs.txt: Reset settings"),
+	row(cNoModSettings, "This module has no settings.", "У этого модуля нет настроек.", ""),
+	row(cDefaults, "all defaults", "все по умолчанию", ""),
 	row(cSettingsInView, "%d-%d of %d, the wheel scrolls", "%d-%d из %d, листает колесо", ""),
 
 	row(cHeadMissions, "Missions", "Миссии", ""),
-	row(cStartMission, "Start mission", "Начать миссию", ""),
-	row(cMissionsDisabled, "Tick the mod to list and start its missions.", "Отметьте мод, чтобы увидеть и начать его миссии.", ""),
-	row(cNoMissions, "This mod has no missions.", "У этого мода нет миссий.", ""),
+	row(cStartMission, "start mission", "начать миссию", ""),
+	row(cNoMissions, "No enabled module with missions.", "Включенных модулей с миссиями нет.", ""),
 	row(cMissionByName, "replaced by the map %s", "заменена картой %s", ""),
 	row(cMissionsToml, "missions.toml: %s", "missions.toml: %s", ""),
 	row(cSelectMission, "select a mission in the list first", "сначала выберите миссию в списке", ""),
 
-	row(cPlay, "Play", "Играть", ""),
-	row(cCheck, "Check", "Проверить", ""),
-	row(cSaveSettings, "Save settings", "Сохранить установки", "dialogs.txt: Save Game, Reset settings"),
-	row(cMapEditor, "Map editor", "Редактор карт", ""),
+	row(cCheck, "check", "проверить", ""),
 	row(cSettings, "Settings", "Настройки", ""),
 	row(cClose, "Close", "Закрыть", "main.txt: Close"),
-	row(cAbout, "About", "О программе", ""),
+	row(cAbout, "about", "о программе", ""),
 
-	row(cFrontPage, "Front page", "На главную", ""),
 	row(cGameFolders, "Game folders", "Папки игр", ""),
 	row(cNameFirst, "Rage of Mages", "Аллоды: Печать Тайны", ""),
 	row(cNameSecond, "Rage of Mages II: Necromancer", "Аллоды II: Повелитель Душ", ""),
@@ -392,24 +397,19 @@ var captionRows = []captionRow{
 	row(cDemoMissions, "ships missions 41, 51 and 91 only; the campaign registry declares the full set", "в ней только миссии 41, 51 и 91, а в списке кампании они все", ""),
 	row(cDemoLacks, "ships no character generation, document or training art", "в ней нет создания персонажа, картинок документов и обучения", ""),
 	row(cStarterLang, "Starter language", "Язык стартера", ""),
-	row(cLangName, "English", "Русский", ""),
 	row(cLangMark, "EN", "RU", ""),
 	row(cHintEditor, "Open %s in the editor", "Открыть в редакторе «%s»", ""),
 
 	row(cReadSettingsFailed, "cannot read settings %s: %v", "не удалось прочитать установки %s: %v", ""),
 	row(cSettingsLine, "settings %s: %s (%d such line(s); the lines are kept as they are)", "установки %s: %s (таких строк: %d; строки оставлены как есть)", ""),
-	row(cFolderNotWritable, "settings folder is not writable, Save settings will fail: %v", "папка установок закрыта для записи, \"Сохранить установки\" не сработает: %v", ""),
+	row(cFolderNotWritable, "the settings folder is not writable, changes will not be kept: %v", "папка настроек закрыта для записи, изменения не сохранятся: %v", ""),
 	row(cModNoFolder, "mod %s has no usable folder", "у мода %s нет пригодной папки", ""),
 	row(cModError, "mod %s: %v", "мод %s: %v", ""),
-	row(cModFolderMissing, "%s: folder not found in the mods directory", "%s: папка не найдена среди модов", ""),
 	row(cProblemMissing, "folder not found", "папка не найдена", ""),
 	row(cModCannotEnable, "mod %s cannot be enabled: %s", "мод %s нельзя включить: %s", ""),
 	row(cTypeFolder, "type or paste the folder of a game first", "сначала введите или вставьте папку игры", ""),
 	row(cNotFolder, "%s is not a folder", "%s - не папка", ""),
-	row(cAdded, "added %s: %s", "добавлено %s: %s", ""),
-	row(cAddedNotInstall, "added %s, but it is not an install: %s", "добавлено %s, но папка не годится: %s", ""),
-	row(cSaveFailed, "cannot save settings: %v", "не удалось сохранить установки: %v", "dialogs.txt: Save Game, Reset settings"),
-	row(cSaved, "settings saved to %s", "установки сохранены в %s", "dialogs.txt: Reset settings"),
+	row(cSaveFailed, "cannot save the settings: %v", "не удалось сохранить настройки: %v", ""),
 	row(cNoBaseSelected, "no base game selected", "основная игра не выбрана", ""),
 	row(cBaseNotInstall, "base %s is not an install: %s", "%s не годится: %s", ""),
 	row(cModUnusable, "mod %s is enabled but cannot be used: %s", "мод %s включен, но непригоден: %s", ""),
@@ -434,13 +434,11 @@ var captionRows = []captionRow{
 	row(cInstallOf, "%s install", "копия игры, язык %s", ""),
 	row(cNoCharGen, "no character generation, new game opens mission %d", "нет создания персонажа, новая игра открывает миссию %d", "main.txt: New Character, Mission Completed"),
 	row(cBadVolume, "volume %q is not a number from 0 to 100", "громкость %q - не число от 0 до 100", "dialogs.txt: Music volume"),
-	row(cPickerMission, "picker and mission cannot both be set", "выбор карты и номер миссии нельзя задать вместе", ""),
+	row(cPickerMission, "Map picker and mission number cannot both be set.", "Выбор карты и номер миссии нельзя задать вместе.", ""),
 	row(cBadMission, "mission %q is not a positive number", "миссия %q - не положительное число", ""),
 	row(cExtraQuote, "extra arguments have an unmatched quote", "в дополнительных аргументах не закрыта кавычка", ""),
 	row(cExtraMode, "remove %s from extra arguments to run the check", "для проверки уберите %s из дополнительных аргументов", ""),
 
-	row(cBaseGone, "%s  %s  folder not found", "%s  %s  папка не найдена", ""),
-	row(cBaseError, "%s  %s  cannot be used: %s", "%s  %s  не годится: %s", ""),
 	row(cFolderGone, "Folder not found: %s", "Папка не найдена: %s", ""),
 	row(cFolderGoneDo, "Check the drive and the path, or choose another folder.", "Проверьте диск и путь или укажите другую папку.", ""),
 	row(cNotGame, "Not a game folder. Missing files: %s", "Это не папка игры. Нет файлов: %s", ""),
@@ -469,6 +467,63 @@ var captionRows = []captionRow{
 	row(cAboutComponents, "Components used:", "Использованные компоненты:", ""),
 	row(cAboutTexts, "Notices and licence texts: %s", "Уведомления и тексты лицензий: %s", ""),
 	row(cAboutNoNotices, "Notices: THIRD_PARTY_NOTICES.md and LICENSES in the source code.", "Уведомления: THIRD_PARTY_NOTICES.md и LICENSES в исходном коде.", ""),
+
+	row(cStepBack, "back", "назад", ""),
+	row(cSealTip, "One page back", "На страницу назад", ""),
+	row(cTabFirst, "Rage of Mages", "Аллоды", ""),
+	row(cTabSecond, "Rage of Mages II", "Аллоды 2", ""),
+	row(cTabGame, "Game", "Игра", ""),
+	row(cPlainGame, "Plain game, no modules", "Чистая игра, без модулей", ""),
+	row(cWithMods, "With modules", "С модулями", ""),
+	row(cSetUp, "set up", "настроить", ""),
+	row(cModOrder, "Modules load in the order shown.", "Порядок строк это порядок загрузки.", ""),
+	row(cOtherFolder, "other folder", "другая папка", ""),
+	row(cToMods, "to modules", "к модулям", ""),
+	row(cCheckHead, "Check", "Проверка", ""),
+	row(cCommand, "Start line: %s", "Строка запуска: %s", ""),
+	row(cNoFolder, "The folder of this game is not named.", "Папка этой игры не указана.", ""),
+	row(cNameFolder, "name the folder", "указать папку", ""),
+	row(cChange, "change", "изменить", ""),
+	row(cOther, "next (%d of %d)", "другая (%d из %d)", ""),
+	row(cTakeFound, "use it", "взять ее", ""),
+	row(cFolderFine, "found, %s", "найдена, %s", ""),
+	row(cInstallEN, "English", "английская", ""),
+	row(cInstallRU, "Russian", "русская", ""),
+	row(cAllSettings, "more settings", "еще настройки", ""),
+	row(cAllSettingsHead, "More settings", "Еще настройки", ""),
+	row(cPointLine, "Point at a line to see what it does.", "Наведите на строку, здесь появится пояснение.", ""),
+	row(cSure, "Click once more to put them all back to default.", "Нажмите еще раз, чтобы вернуть все по умолчанию.", ""),
+	row(cTypeText, "Enter keeps the text, Escape leaves the old one.", "Enter примет текст, Escape оставит прежний.", ""),
+	row(cRange, "A whole number from %d to %d.", "Целое число от %d до %d.", ""),
+	row(cRangeEmpty, "A whole number from %d to %d, or empty.", "Целое число от %d до %d или пусто.", ""),
+	row(cRangeFrom, "A whole number, %d or more, or empty.", "Целое число от %d или пусто.", ""),
+
+	row(cAsInGame, "as in the game", "как в игре", ""),
+	row(cFirstMission, "the first", "с первой", ""),
+	row(cBesideProgram, "beside the program", "рядом с программой", ""),
+	row(cBesideStarter, "beside the starter", "рядом со стартером", ""),
+	row(cNothing, "none", "нет", ""),
+
+	row(cTipSound, "Default: as saved in the game itself.", "По умолчанию: как сохранено в самой игре.", ""),
+	row(cTipVolume, "Empty: as saved in the game itself.", "Пусто: как сохранено в самой игре.", ""),
+	row(cTipMovies, "The intro, the new game and the mission movies.", "Заставка, начало новой игры и ролики миссий.", ""),
+	row(cTipVideo, "Which set of mission movies of the game to use.", "Какой набор роликов миссий брать с диска игры.", ""),
+	row(cTipMarkers, "For checks: a mark on every building, unit and object.", "Для проверки: значок на каждом здании, отряде и предмете карты.", ""),
+	row(cTipSaves, "Empty: the folder saves beside the program.", "Пусто: папка saves рядом с программой.", ""),
+	row(cTipWindowed, "Off: the whole screen. Alt+Enter switches in the game.", "Выкл: на весь экран. В игре переключает Alt+Enter.", ""),
+	row(cTipCursor, "The mouse stays inside while the window is in front.", "Мышь не выходит за окно, пока оно впереди.", ""),
+	row(cTipMission, "Empty: the first mission. Not together with the map picker.", "Пусто: с первой миссии. Вместе с выбором карты нельзя.", ""),
+	row(cTipPicker, "New Game opens a list of maps. Not with a mission number.", "Новая игра открывает список карт. Вместе с номером миссии нельзя.", ""),
+	row(cTipChicken, "Turns #Chicken on at every mission start.", "Включать #Chicken в начале каждой миссии.", ""),
+	row(cTipSmoothRegen, "Health and mana return in small steps, at the same speed.", "Здоровье и мана растут мелкими шагами с той же скоростью.", ""),
+	row(cTipSkill, "The skill the hero trains.", "Какой навык тренирует герой.", ""),
+	row(cTipShop, "How many times more goods in the shop. Click and type.", "Во сколько раз больше товаров в лавке. Щелкните и введите.", ""),
+	row(cTipExtra, "A line the starter passes to the game as it is.", "Строка, которую стартер передает игре как есть.", ""),
+	row(cTipFilter, "How the picture is scaled to the window.", "Как растягивать картинку под размер окна.", ""),
+	row(cTipLang, "The language of the starter alone. The game keeps its own.", "Язык слов стартера. На игру не влияет, у нее свой.", ""),
+	row(cTipClose, "The starter closes when the game has started.", "Стартер закрывается, когда игра запустилась.", ""),
+	row(cTipProgram, "Empty: the game beside the starter.", "Пусто: игра, что лежит рядом со стартером.", ""),
+	row(cTipUnmarked, "With modules, load saves that name no modules.", "Загружать с модулями сохранения, где модули не записаны.", ""),
 }
 
 var captionIndex = func() map[captionID]captionRow {

@@ -27,11 +27,13 @@ const (
 )
 
 // Word is a line in the starter's own letters: Scale pixels to one of the
-// letters' grid, in strokes Pen wide there.
+// letters' grid, in strokes Pen wide there. Flat letters lie on paper: they have
+// no dark edge and no shadow.
 type Word struct {
 	Text       string
 	Scale, Pen float64
 	Colors     Colors
+	Flat       bool
 }
 
 // letterOf is the letter r is drawn with, the question mark for one the table
@@ -95,8 +97,10 @@ func (w Word) Draw() (*image.RGBA, image.Point) {
 		for x := range size.X {
 			d := from(x, y)
 			o := pic.Pix[pic.PixOffset(x, y):]
-			over(o, wordShadow, cover(reach-from(x-right, y-down)))
-			over(o, wordEdge, cover((w.Pen+edgeWider)/2*k-d))
+			if !w.Flat {
+				over(o, wordShadow, cover(reach-from(x-right, y-down)))
+				over(o, wordEdge, cover((w.Pen+edgeWider)/2*k-d))
+			}
 			over(o, face, cover(w.Pen/2*k-d))
 		}
 	}
@@ -131,10 +135,7 @@ func mix(a, b color.RGBA, t float64) color.RGBA {
 // distance is how far each pixel of a picture lies from the strokes of the
 // word, whose left end stands at the pixel at; beyond reach it is infinite.
 func (w Word) distance(size, at image.Point, reach float64) []float64 {
-	near := make([]float64, size.X*size.Y)
-	for i := range near {
-		near[i] = math.Inf(1)
-	}
+	var lines []segment
 	left := w.Pen/2 - 0.6
 	for _, r := range w.Text {
 		if r != ' ' {
@@ -142,13 +143,12 @@ func (w Word) distance(size, at image.Point, reach float64) []float64 {
 			for _, s := range strokesOf(letter) {
 				x := func(v float64) float64 { return float64(at.X) + (left+v)*w.Scale }
 				y := func(v float64) float64 { return float64(at.Y) + v*w.Scale }
-				s = segment{x(s.x0), y(s.y0), x(s.x1), y(s.y1)}
-				s.near(size, reach, func(i int, d float64) { near[i] = min(near[i], d) })
+				lines = append(lines, segment{x(s.x0), y(s.y0), x(s.x1), y(s.y1)})
 			}
 		}
 		left += w.advance(r)
 	}
-	return near
+	return distances(lines, size, reach)
 }
 
 // segment is a straight piece of a stroke.

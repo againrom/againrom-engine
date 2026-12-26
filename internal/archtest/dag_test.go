@@ -117,9 +117,8 @@ func TestCheckNamesOffendingEdge(t *testing.T) {
 			wantEdge: "",
 		},
 		{
-			name: "the launcher may draw with the bundled font and Ebitengine",
+			name: "the launcher may open its window with Ebitengine",
 			imports: map[string][]string{"cmd/starter": {
-				"github.com/hajimehoshi/bitmapfont/v4", "golang.org/x/image/font", "golang.org/x/image/math/fixed",
 				"github.com/hajimehoshi/ebiten/v2", "againrom/pkg/installinfo", "againrom/pkg/ini", "againrom/pkg/mod",
 			}},
 			wantEdge: "",

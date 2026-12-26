@@ -74,29 +74,3 @@ func (a *app) profileFolders() (profile, saves string) {
 	}
 	return profile, saves
 }
-
-// aboutRows is the About view.
-func (a *app) aboutRows(text func(x, y int, s string, t tone)) {
-	gameVersion := a.displayVersion()
-	profile, saves := a.profileFolders()
-	text(10, 48, a.t(cAboutHead), toneNormal)
-	text(10, 72, a.t(cAboutVersions, gameVersion, a.starterVersion), toneNormal)
-	text(10, 96, a.t(cAboutEngine), toneNormal)
-	text(10, 114, a.t(cAboutNotMade), toneNormal)
-	text(10, 138, a.t(cAboutLicence), toneNormal)
-	text(10, 162, a.t(cAboutRepository, repositoryURL), toneNormal)
-	text(10, 180, a.t(cAboutProblems, problemsURL), toneNormal)
-	text(10, 204, a.t(cAboutProfile, profile), toneNormal)
-	text(10, 222, a.t(cAboutSaves, saves), toneNormal)
-	if a.notices == "" {
-		text(10, 246, a.t(cAboutNoNotices), toneDim)
-		return
-	}
-	text(10, 246, a.t(cAboutComponents), toneNormal)
-	y := 264
-	for _, row := range a.components {
-		text(24, y, row, toneDim)
-		y += 17
-	}
-	text(10, y+6, a.t(cAboutTexts, filepath.Join(a.notices, "LICENSES")), toneNormal)
-}

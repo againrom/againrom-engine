@@ -8,8 +8,8 @@ section says what differs in the second.
 
 ## Open the editor
 
-1. Run the starter and select the game under **Base game**.
-2. Press **Map editor**. The start page **What will you make?** opens.
+1. Run the starter and press **Editor**.
+2. When it knows both games, click the logo of yours. The start page **What will you make?** opens.
 
 Good to know:
 
