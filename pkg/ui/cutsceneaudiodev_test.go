@@ -153,9 +153,34 @@ func TestCutsceneAudioStopEndsAFillingPlayBeforeClosing(t *testing.T) {
 type bufferedPlayer struct {
 	heldPlayer
 	buffered int
+	refill   func()
 }
 
-func (p *bufferedPlayer) BufferedSize() int { return p.buffered }
+func (p *bufferedPlayer) BufferedSize() int {
+	if p.refill != nil {
+		p.refill()
+		p.refill = nil
+	}
+	return p.buffered
+}
+
+func TestCutsceneClockKeepsPlayedBytesDuringRefill(t *testing.T) {
+	q := newCutsceneAudioQueue(2)
+	q.push(make([]byte, 8))
+	q.Read(make([]byte, 12))
+	p := &bufferedPlayer{buffered: 4}
+	if got := q.consumed(p); got != 8 {
+		t.Fatalf("before refill: %d played bytes, want 8", got)
+	}
+	q.push(make([]byte, 8))
+	p.refill = func() {
+		n, _ := q.Read(make([]byte, 8))
+		p.buffered += n
+	}
+	if got := q.consumed(p); got != 8 {
+		t.Fatalf("during refill: %d played bytes, want 8", got)
+	}
+}
 
 // The device position counts queued bytes the player took, less what the
 // player still buffers, in the movie's own sample format; silence for an empty

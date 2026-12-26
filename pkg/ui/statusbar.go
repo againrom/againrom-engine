@@ -107,7 +107,7 @@ func (v *Viewer) structureBars() []statusBar {
 		box := c.Selection.Canon().Add(cell.Mul(terrain.CellSize)).Add(image.Pt(0, int(height)))
 		rect := image.Rect(box.Min.X, box.Min.Y-terrain.StatusBarHeight/2, box.Max.X, box.Min.Y+terrain.StatusBarHeight/2)
 		if fill, ok := terrain.StatusBarFill(terrain.HealthBar, rect.Dx(), panel.HP, panel.MaxHP); ok {
-			bars = append(bars, statusBar{Cell: cell, Kind: terrain.HealthBar, Rect: rect, Fill: fill, Value: panel.HP, Maximum: panel.MaxHP})
+			bars = append(bars, statusBar{Cell: cell, Kind: terrain.HealthBar, Rect: rect, Fill: fill, Value: panel.HP, Maximum: panel.MaxHP, structure: true})
 		}
 	}
 	return bars

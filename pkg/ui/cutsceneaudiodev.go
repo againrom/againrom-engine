@@ -250,11 +250,18 @@ func (q *cutsceneAudioQueue) closeQueue() {
 func (q *cutsceneAudioQueue) consumed(player cutscenePlayer) int64 {
 	q.mu.Lock()
 	cursor := q.sent
-	q.mu.Unlock()
 	if b, ok := player.(interface{ BufferedSize() int }); ok {
-		cursor -= int64(b.BufferedSize())
+		for {
+			q.mu.Unlock()
+			buffered := b.BufferedSize()
+			q.mu.Lock()
+			if cursor == q.sent {
+				cursor -= int64(buffered)
+				break
+			}
+			cursor = q.sent
+		}
 	}
-	q.mu.Lock()
 	defer q.mu.Unlock()
 	n := q.played
 	for i := len(q.pcm) - 1; i >= 0 && q.pcm[i].end > cursor; i-- {

@@ -101,7 +101,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] The lines of a document stand closer, as in the original, and a full page stays inside its frame.
 - [BASE] Putting another ware on the counter no longer cuts off what the merchant is saying.
 - [ROM1] A shop shelf now opens as soon as you press it.
-- [BASE] A selected building's health bar no longer covers the bar of a unit on the same cell.
+- [BASE] When a building and units share a cell, their health bars appear in order from back to front, with the building first and flying units last.
 - [BASE] The Drop Gold window keeps its caret and button from one mission or load to the next; Alt+S now takes a picture on the credits and in the list of films.
 - [ROM2] On the save and load pages, a button held since a press beside the list now chooses the row you move onto.
 - [BASE] An item of a mod may now weigh up to 1000000 and hold up to 1000000 of magic, and it keeps both, with its bearer's speed, after a save and a load. Before, the limit was 30000.
@@ -165,7 +165,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Equipment made of a material added by a mod keeps its magic capacity after a save in town or on a mission.
 - [ROM2] Saving a bag with thousands of heavy items from a mod no longer turns its weight negative.
 - [BASE] After you reorder mods, equipment made from a mod material keeps its quality and material when you load a save. Companions away from the party keep the right equipment too.
-- [BASE] You can scroll through long messages at startup to read the crash report and save folder locations.
+- [BASE] You can scroll through long startup messages even if the menu font is missing. The game waits until it shows the last line before marking a crash report or list of saves as seen.
 - [BASE] Messages still on screen after a victory carry over to the next mission. Time in town counts towards the oldest message.
 - [BASE] The crash report path shows Cyrillic folder names even when the menu font is missing.
 - [BASE] Repeatedly switching a unit between players no longer fills a save with empty groups.
@@ -265,7 +265,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Looking along the bottom edge of a large map takes fewer calculations per frame.
 - [BASE] On Windows and macOS, you can start without a sound device and connect one while playing.
 - [BASE] Rivers, fire and wildlife can be heard again when a film ends or you skip it and return to the mission.
-- [BASE] Film frames now follow the sound already played, even when some of the recording is still buffered.
+- [BASE] Film frames follow the sound already played, including while the sound buffer refills.
 - [BASE] When you join a game in progress, character and weapon names keep their original letters. Both players need the updated game.
 - [ROM2] If a network map fails to open, you can try again with the same character.
 - [BASE] A new guest no longer inherits the previous guest's Formation Mode and Auto support settings.

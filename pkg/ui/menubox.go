@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"againrom/pkg/render/debugtext"
+	"againrom/pkg/render/menu"
 )
 
 // SetSoundFault opens the notice window over the main menu that says why the
@@ -43,9 +44,9 @@ func (a *App) addMenuNotice(title, line string, args ...any) {
 	if f.menuFont == nil {
 		if f.msg != "" {
 			text = f.msg + "\n" + text
+			f.clearMessage()
 		}
-		f.sayInstall(text)
-		return
+		text = canvasNoticeLines(text)
 	}
 	if f.menuBox == nil {
 		f.menuBox = f.textBox(text)
@@ -53,7 +54,7 @@ func (a *App) addMenuNotice(title, line string, args ...any) {
 		f.menuBox.Runs = append(f.menuBox.Runs, f.textBox("\n"+text).Runs...)
 	}
 	b := f.menuBox
-	if b.LinePitch > 0 {
+	if f.menuFont != nil && b.LinePitch > 0 {
 		l := b.layout(f.menuFont, townBoxPanel)
 		if len(b.noticeLines(f.menuFont, l, connectDisplay)) > len(l.Lines) {
 			b.Dialog = Dialog{Runs: b.Runs, Answers: b.Answers}
@@ -99,13 +100,11 @@ func (a *App) menuNoticeSeen(seen func()) {
 			seen()
 		}
 	}
-	if f.menuFont == nil {
-		f.noticeSeen = join(f.noticeSeen)
-		return
-	}
 	b := f.menuBox
 	b.seen = join(b.seen)
-	if b.LinePitch == 0 {
+	if f.menuFont == nil {
+		b.seenTop = noticeMaxTop(len(b.Runs), canvasNoticeRows)
+	} else if b.LinePitch == 0 {
 		l := b.layout(f.menuFont, townBoxPanel)
 		b.seenTop = noticeMaxTop(len(b.noticeLines(f.menuFont, l, connectDisplay)), l.List.Rows)
 	}
@@ -122,11 +121,25 @@ func (a *App) SetSavesNotice(dir string, names []string, seen func()) {
 	a.addMenuNotice("save.moved.title", "save.moved.line", dir)
 }
 
-// stepMenuBox drives the main menu's open notice and reports whether one was
-// open.
+// stepMenuBox drives the menu notice. Only a box with a font blocks the
+// main menu.
 func (a *App) stepMenuBox(in appInput) bool {
 	b := a.flow.menuBox
 	if b == nil {
+		return false
+	}
+	if a.flow.menuFont == nil {
+		if in.Unfocused {
+			return false
+		}
+		if in.Enter || in.PrimaryPressed || in.Load {
+			a.closeMenuBox()
+			return false
+		}
+		top := textTop(noticeList, in, b.top, canvasNoticeRows, noticeMaxTop(len(b.Runs), canvasNoticeRows))
+		if top != b.top {
+			b.top, a.hasMenu = top, false
+		}
 		return false
 	}
 	a.hasMenu = false
@@ -149,26 +162,34 @@ func (a *App) closeMenuBox() bool {
 
 // composeMenuBox draws the open notice over the composed menu.
 func (a *App) composeMenuBox(dst *image.RGBA) {
-	if b := a.flow.menuBox; b != nil {
-		a.composeTextBox(dst, a.flow.menuFont, b)
+	f := a.flow
+	b := f.menuBox
+	if b == nil && f.menuFont == nil && f.msg != "" {
+		b = f.textBox(canvasNoticeLines(f.msg))
 	}
-	if a.flow.menuFont == nil && a.flow.msg != "" {
-		for i, line := range canvasNoticeLines(a.flow.msg) {
-			debugtext.Draw(dst, line, canvasNoticeLeft, canvasNoticeTop+i*canvasNoticeLine)
-		}
+	if b == nil {
+		return
+	}
+	if f.menuFont != nil {
+		a.composeTextBox(dst, f.menuFont, b)
+		return
+	}
+	for i, row := range b.Runs[b.top:min(b.top+canvasNoticeRows, len(b.Runs))] {
+		debugtext.Draw(dst, row[0].Text, canvasNoticeLeft, canvasNoticeTop+i*canvasNoticeLine)
 	}
 }
 
 const (
 	canvasNoticeLeft = 8
 	canvasNoticeTop  = 8
-	canvasNoticeLine = 16
+	canvasNoticeLine = debugtext.LineHeight
+	canvasNoticeRows = (menu.FrameH - canvasNoticeTop) / canvasNoticeLine
 	canvasNoticeCols = 104
 )
 
 // canvasNoticeLines splits text into drawn lines: each newline starts a line,
 // and a line past canvasNoticeCols runes continues on the next.
-func canvasNoticeLines(text string) []string {
+func canvasNoticeLines(text string) string {
 	var out []string
 	for _, line := range strings.Split(text, "\n") {
 		r := []rune(line)
@@ -178,5 +199,5 @@ func canvasNoticeLines(text string) []string {
 		}
 		out = append(out, string(r))
 	}
-	return out
+	return strings.Join(out, "\n")
 }

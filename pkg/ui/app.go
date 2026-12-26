@@ -4412,14 +4412,12 @@ func (a *App) drawMenu() {
 		var pix *image.RGBA
 		a.menuText = text.RecordStream(func() { pix, _ = a.composeScreen() })
 		a.writeCanvas(pix)
-		if a.flow.menuFont == nil && a.flow.msg != "" && a.flow.noticeSeen != nil {
-			a.flow.noticeSeen()
-			a.flow.noticeSeen = nil
-		}
 		a.composed, a.hasMenu = state, true
 		if b := a.flow.menuBox; b != nil && b.seen != nil && b.top >= b.seenTop {
-			b.seen()
+			// noticeSeen is called once the menu message is drawn on the canvas, then dropped.
+			noticeSeen := b.seen
 			b.seen = nil
+			noticeSeen()
 		}
 	}
 	// The canvas keeps the composed menu across frames; its glyphs are

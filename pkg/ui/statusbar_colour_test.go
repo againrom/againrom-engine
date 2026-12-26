@@ -123,6 +123,22 @@ func TestStatusBarPoolMinimumAndOverfullLength(t *testing.T) {
 	}
 }
 
+func TestHealthBarsOnOneCellDrawStructureThenWalkerThenFlier(t *testing.T) {
+	_, v := inspectionFixture(t, image.Pt(1024, 768))
+	cell := image.Pt(6, 6)
+	v.SetEntities([]MapEntity{
+		{ID: 2, Cell: cell, Life: LifeAlive, HP: 30, MaxHP: 100, DrawCategory: terrain.UnitAir},
+		{ID: 1, Cell: cell, Life: LifeAlive, HP: 20, MaxHP: 100},
+	})
+	v.loadedStructures = []uint32{7}
+	c := v.structureInfo[7]
+	c.SelectionSet, c.Selection = true, image.Rect(0, -14, 32, 18)
+	bars := v.statusBars()
+	if len(bars) != 3 || bars[0].Value != 456 || bars[1].Value != 20 || bars[2].Value != 30 {
+		t.Fatalf("health bars in draw order = %+v, want building, walker, flier", bars)
+	}
+}
+
 func TestStatusBarUsesAOneCellClassSelectionWidth(t *testing.T) {
 	v := commandViewer(t)
 	v.SetEntities([]MapEntity{{ID: 1, Cell: image.Pt(2, 2), Life: LifeAlive, HP: 50, MaxHP: 100,

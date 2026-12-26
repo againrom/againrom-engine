@@ -31,6 +31,22 @@ func TestMenuEscapeFollowsTheMenuTable(t *testing.T) {
 		a := NewApp("t", c.assets, appRows(1), okLoader(t))
 		a.Layout(640, 480)
 		a.SetHallOfFame(hall)
+		names := make([]string, 32)
+		for i := range names {
+			names[i] = "slot.sav"
+		}
+		a.SetSavesNotice("saves", names, func() {})
+		b := a.flow.menuBox
+		if b == nil || b.seen == nil || b.seenTop <= b.top {
+			t.Fatalf("%s: long list without a menu font would be marked seen on the first frame", c.name)
+		}
+		a.step(appInput{End: true}, now)
+		if b.top != b.seenTop || b.top+canvasNoticeRows != len(b.Runs) {
+			t.Fatalf("%s: End left the last save outside the menu", c.name)
+		}
+		if a.step(appInput{Escape: true, AnyKey: true}, now) || a.Screen() != ScreenMenu || a.flow.menuBox != nil {
+			t.Fatalf("%s: Escape did not close the notice alone without a menu font", c.name)
+		}
 		// The notice of a missing sound device takes Escape and Enter first,
 		// and the menu behind it opens nothing.
 		a.flow.menuFont = gameMenuTestFont()
