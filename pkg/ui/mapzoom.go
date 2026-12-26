@@ -248,10 +248,14 @@ func (v *Viewer) canvasFilter() frameFilter {
 // playerZoom is the zoom the player set, also while the map is composed
 // under the zoom-1 camera.
 func (v *Viewer) playerZoom() float64 {
-	if v.composedFrom != 0 {
-		return v.composedFrom
+	return v.playerCamera().Zoom
+}
+
+func (v *Viewer) playerCamera() *camera.Camera {
+	if v.composedFrom.Zoom != 0 {
+		return &v.composedFrom
 	}
-	return v.cam.Zoom
+	return v.cam
 }
 
 // canvasRemapsMap reports a frame whose dialogue backdrop or frame shadows
@@ -306,8 +310,8 @@ func (v *Viewer) underCamera(c camera.Camera, draw func()) {
 	saved := *v.cam
 	ref, ok := v.hoverInspection()
 	v.pinnedHover = pinnedHover{ref: ref, ok: ok, set: true}
-	v.composedFrom = saved.Zoom
-	defer func() { *v.cam = saved; v.pinnedHover = pinnedHover{}; v.composedFrom = 0 }()
+	v.composedFrom = saved
+	defer func() { *v.cam = saved; v.pinnedHover = pinnedHover{}; v.composedFrom = camera.Camera{} }()
 	*v.cam = c
 	draw()
 }

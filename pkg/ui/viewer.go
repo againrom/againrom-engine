@@ -165,9 +165,11 @@ type Viewer struct {
 	// marksComposed says the map marks went into the zoom-1 composition.
 	windowMap     windowMap
 	marksComposed bool
-	// composedFrom is the player's zoom while the camera is swapped for the
-	// zoom-1 composition, and 0 otherwise.
-	composedFrom float64
+	// composedFrom holds the player's camera during the zoom-1 composition.
+	// A zero zoom means no active camera swap.
+	composedFrom  camera.Camera
+	paintCells    image.Rectangle
+	paintingCells bool
 	// textSmoothingEnabled is owner decision method C's own on/off switch
 	// (DIV-1385), mirrored from the App by SetTextSmoothing. textOverlay
 	// smooths the mission character panel, mission card and mission tooltip
@@ -2206,6 +2208,9 @@ const lowerRenderLipRows = 4
 var missionColumnBackdrop = color.RGBA{A: 0xff}
 
 func (v *Viewer) renderCellRect() (image.Rectangle, bool) {
+	if v.paintingCells {
+		return v.paintCells, !v.paintCells.Empty()
+	}
 	cells, ok := v.playableCellRect()
 	if ok {
 		lip := lowerRenderLipRows
@@ -3796,6 +3801,11 @@ func (v *Viewer) drawDisplaced(target triangleTarget) {
 // or drawFlat paints it, every colour channel of its vertices scaled by
 // alpha, so an alpha below 1 paints it translucent.
 func (v *Viewer) drawTiles(target triangleTarget, displaced bool, each func(func(tx, ty int)), alpha float32) {
+	if len(v.grid.Block) != 0 {
+		v.paintCells, _ = v.renderCellRect()
+		v.paintingCells = true
+		defer func() { v.paintingCells = false }()
+	}
 	var op ebiten.DrawTrianglesOptions
 	op.Filter = ebiten.FilterNearest
 

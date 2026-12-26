@@ -211,6 +211,30 @@ func TestDownscaledMinimapPixelAndClickNameTheSameCell(t *testing.T) {
 	}
 }
 
+func TestExpandedMinimapClicksMatchEveryPaintedCell(t *testing.T) {
+	v := originalViewer(t, 64, 56)
+	g, ok := v.minimapGeometry()
+	if !ok || g.Num <= g.Den || g.Num%g.Den == 0 {
+		t.Fatalf("want fractional expansion, got %+v", g)
+	}
+	plan := v.minimapProducePlan(g)
+	plan.view = image.Rectangle{}
+	plan.pixel = func(col, row int, _ image.Point) color.RGBA {
+		return color.RGBA{R: uint8(col), G: uint8(row), A: 255}
+	}
+	pic := composeMinimapPlan(plan, g.extent)
+	for y := range pic.Bounds().Dy() {
+		for x := range pic.Bounds().Dx() {
+			c := pic.RGBAAt(x, y)
+			want := g.Origin.Add(image.Pt(int(c.R), int(c.G)))
+			got, hit := v.minimapCellAt(g.Content.Min.X+x, g.Content.Min.Y+y)
+			if !hit || got != want {
+				t.Fatalf("pixel (%d,%d) shows %v, hit %v (%v)", x, y, want, got, hit)
+			}
+		}
+	}
+}
+
 func TestComposeMinimapFogRule(t *testing.T) {
 	colourA := color.RGBA{R: 200, G: 100, B: 40, A: 255}
 	colourB := color.RGBA{R: 20, G: 220, B: 180, A: 255}

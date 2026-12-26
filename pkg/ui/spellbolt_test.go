@@ -20,6 +20,47 @@ func uiSheet(n, w, h, cx, cy int) *terrain.EffectSheet {
 	return &terrain.EffectSheet{Frames: frames, Phases: n, RotationPhases: 1, CenterX: cx, CenterY: cy}
 }
 
+func TestStandingEffectFollowsSightAndThePlayerView(t *testing.T) {
+	v := commandViewer(t)
+	v.SetLocalOwner(1)
+	v.cam.X, v.cam.Y, v.cam.Zoom = 32, 32, 2
+	cell := image.Pt(4, 4)
+	sheet := uiSheet(11, 12, 12, 6, 6)
+	for _, frame := range sheet.Frames {
+		frame.Boundary = &terrain.StaticFrame{Width: 12, Height: 12}
+	}
+	v.SetSpellBolts([]SpellBolt{{Cell: cell, To: cell, Owner: 1, Standing: 3,
+		Pos: cell.Mul(ShotScale), Sheet: sheet}})
+	fog := make([]byte, 8*8)
+	fog[4*8+4] = FogExplored
+	v.SetFog(fog, 8, 8)
+	if len(v.spellArtPlacements()) != 0 {
+		t.Error("own wall still drawn after losing sight")
+	}
+	fog[5*8+5] = FogVisible
+	v.SetFog(fog, 8, 8)
+	check := func() {
+		p := v.spellArtPlacements()
+		if len(p) != 1 || p[0].Frame != sheet.Frames[3+112*112%5] || p[0].Boundary != nil {
+			t.Error("wall at view cell (3,3) lost its visible frame")
+		}
+	}
+	check()
+	unit, _, ok := v.smoothMapPlacement()
+	if !ok {
+		t.Fatal("expected a zoomed composition")
+	}
+	v.underCamera(unit, check)
+	sheet.Frames = sheet.Frames[:5]
+	if len(v.spellArtPlacements()) != 0 {
+		t.Error("missing frame drew on a short sheet")
+	}
+	v.cam.X += terrain.CellSize
+	if p := v.spellArtPlacements(); len(p) != 1 || p[0].Frame != sheet.Frames[3] {
+		t.Error("scrolling to an available frame did not restore the wall")
+	}
+}
+
 func TestASpellSpriteIsCentredByTheRegistrysOwnHalves(t *testing.T) {
 	t.Parallel()
 

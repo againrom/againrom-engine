@@ -256,6 +256,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] After using #victory and choosing Continue, you can still claim Victory, but you can no longer abandon or restart the won mission.
 - [BASE] Enemies killed in an attempt you abandon or restart no longer inflate your campaign score.
 - [BASE] If your score could not be recorded, the Hall of Fame tries again after the credits and when you reopen it from the main menu.
+- [BASE] Clicking or dragging on an enlarged minimap now centres the view on the cell under the pointer, even at the edge of a coloured dot.
+- [BASE] Your spell walls and clouds disappear when their cells leave sight and reappear when you see them again.
+- [BASE] Zooming without moving the view no longer skips animation frames on spell walls and clouds.
+- [BASE] The ripple of a bat's shot follows the slope beneath it and stays visible under the same conditions as other shots.
+- [BASE] Looking along the bottom edge of a large map takes fewer calculations per frame.
 
 ### For map makers and modders
 
@@ -348,6 +353,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mod's script and the files it loads now share one limit of 20 million steps.
 - [BASE] The script memory check counts every column of a `zip` result before building the list.
 - [BASE] Opening an .almx file with AgainROM starts the map editor just like opening an .alm file. If the editor cannot start, it shows the reason.
+- [BASE] When a spell wall or cloud has fewer frames, scrolling back to an available frame shows it immediately, even while paused.
+- [BASE] Spell walls, clouds, lightning, prismatic spray, meteors and teleportation use only the main picture, even when a mod supplies a separate outline.
 
 ## 0.180.0
 

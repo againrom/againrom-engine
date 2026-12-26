@@ -818,7 +818,13 @@ func (v *Viewer) minimapCellAt(x, y int) (image.Point, bool) {
 	dx, dy := x-g.Content.Min.X, y-g.Content.Min.Y
 
 	// Reverse the same scale that sampled or expanded the content pixel.
-	col, row := dx*g.Den/g.Num, dy*g.Den/g.Num
+	cell := func(pixel int) int {
+		if g.Num >= g.Den {
+			return ceilDiv((pixel+1)*g.Den, g.Num) - 1
+		}
+		return pixel * g.Den / g.Num
+	}
+	col, row := cell(dx), cell(dy)
 	if col >= g.Cols {
 		col = g.Cols - 1
 	}

@@ -186,12 +186,13 @@ func (s cellSpace) areaRow(cell image.Point) int {
 // the view's top row (ANIM-AREAOFFSET-030, R2-ENGINE-6176). Zoom does not enter.
 func (v *Viewer) CellViewPlace(cell image.Point) image.Point {
 	s := v.cellSpace()
-	y, rows := s.areaRow(cell), v.cam.Y
+	cam := v.playerCamera()
+	y, rows := s.areaRow(cell), cam.Y
 	if s.proj != nil {
 		y += s.proj.MinV
 		rows += float64(s.proj.MinV)
 	}
-	col := cell.X - int(math.Floor(v.cam.X/terrain.CellSize))
+	col := cell.X - int(math.Floor(cam.X/terrain.CellSize))
 	top := int(math.Floor(rows/terrain.CellSize)) * terrain.CellSize
 	return image.Pt(col*terrain.CellSize+terrain.CellSize/2, y-top)
 }

@@ -189,4 +189,5 @@ and adds the new file to the table below.
 | `docs/divergences/unknown/rom1/audio.md` |
 | `docs/divergences/unknown/rom1/client.md` |
 | `docs/divergences/unknown/rom1/saves-original.md` |
+| `docs/divergences/unknown/rom2/client.md` |
 | `docs/divergences/unknown/rom2/town-shop.md` |

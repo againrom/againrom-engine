@@ -482,7 +482,7 @@ func (mw *mapWorld) areaEffectDraws(effects []sim.CellEffect, ents []sim.Entity)
 				place = mw.view.CellViewPlace(at)
 			}
 			frame, ok := terrain.OverlayFrame(int(e.Spell), sheet.Phases, counter, place.X, place.Y)
-			if !ok || sheet.Frame(frame) == nil {
+			if !ok || len(sheet.Frames) == 0 {
 				continue
 			}
 			cell.drawable |= bit
@@ -595,26 +595,29 @@ func (mw *mapWorld) savedProjectileScene(trails bool) []ui.SpellBolt {
 	overFog := mw.files().flight.overFog
 	var out []ui.SpellBolt
 	for _, p := range records {
-		if set.Effect(p.Picture).Hidden {
+		effect := set.Effect(p.Picture)
+		if effect.Hidden {
 			continue
 		}
 		if set.DrawsPath(p.Picture) {
 			for _, b := range mw.rowPaths(p, rows[p.ID]) {
 				draws := mw.pathDraws(b)
 				for i := range draws {
-					draws[i].InFlight = overFog
+					draws[i].InFlight, draws[i].BaseOnly = overFog, effect.BaseOnly
 				}
 				out = append(out, draws...)
 			}
 			continue
 		}
 		cell := image.Pt(floorDiv(int(p.X), ui.ShotScale), floorDiv(int(p.Y), ui.ShotScale))
+		shot := ui.SpellBolt{Cell: cell, To: cell, Pos: image.Pt(int(p.X), int(p.Y)), AbsolutePosition: true,
+			Lift: ui.SpellLiftPoint, Owner: rows[p.ID].Owner, Raise: mw.shotHeight(p, rows[p.ID]), InFlight: overFog, BaseOnly: effect.BaseOnly}
 		if rules.PictureCapabilityOf(set.Game, p.Picture).Deformation {
 			if !mw.projectiles.HasPicture(int(p.Picture)) {
 				continue
 			}
-			out = append(out, ui.SpellBolt{Cell: cell, To: cell, Pos: image.Pt(int(p.X), int(p.Y)), AbsolutePosition: true,
-				Effect: ui.SpellBackgroundDeformation, Phase: int(p.Phase), Raise: mw.shotHeight(p, rows[p.ID])})
+			shot.Effect, shot.Phase = ui.SpellBackgroundDeformation, int(p.Phase)
+			out = append(out, shot)
 			continue
 		}
 		sheet := mw.projectiles.Sheet(int(p.Picture))
@@ -623,9 +626,10 @@ func (mw *mapWorld) savedProjectileScene(trails bool) []ui.SpellBolt {
 		if !ok {
 			continue
 		}
-		height := mw.shotHeight(p, rows[p.ID])
-		out = append(out, ui.SpellBolt{Cell: cell, To: cell, Pos: image.Pt(int(p.X), int(p.Y)), AbsolutePosition: true, Lift: ui.SpellLiftPoint,
-			Sheet: sheet, Frame: frame, Mirror: mirror, Owner: rows[p.ID].Owner, Raise: raise + height, InFlight: overFog})
+		height := shot.Raise
+		shot.Sheet, shot.Frame, shot.Mirror = sheet, frame, mirror
+		shot.Raise += raise
+		out = append(out, shot)
 		if trails {
 			for _, b := range mw.savedProjectileTrail(p) {
 				b.InFlight, b.Raise = overFog, height

@@ -16,9 +16,9 @@ import (
 // Pos is in ShotScale units. Cell-relative effects leave AbsolutePosition
 // false; carried projectile records already include the canonical fine offset.
 //
-// Cell AND Owner ARE THE CASTER'S, and Cell gates the fog: an object is as much
-// a statement about the caster as an archer's shot is, so it is hidden wherever
-// the caster is hidden.
+// A standing effect needs sight of Cell even for a friendly caster.
+// Other effects use Owner and Cell for sight unless InFlight leaves
+// visibility to the shroud after the paint.
 //
 // To IS THE OBJECT'S FAR CELL, equal to Cell for anything that stands still.
 // The two cells are what the RELIEF is interpolated between (spellBoltLift):
@@ -62,6 +62,7 @@ type SpellBolt struct {
 	Mapping  *refraction.Map
 	// InFlight marks an object in flight that is drawn whatever the fog of its cell (ANIM-525).
 	InFlight bool
+	BaseOnly bool
 }
 
 type SpellLift uint8
@@ -177,25 +178,30 @@ func finePoint(pos image.Point, absolute bool) image.Point {
 // would carry two pointers of which exactly one is ever set.
 type effectScreenRect struct {
 	screenRect
-	Cell    image.Point
-	Frame   *terrain.EffectFrame
-	Mirror  bool
-	Pass    SpellPass
-	Effect  SpellEffect
-	Center  image.Point
-	Mapping *refraction.Map
+	Cell     image.Point
+	Frame    *terrain.EffectFrame
+	Boundary *terrain.StaticFrame
+	Mirror   bool
+	Pass     SpellPass
+	Effect   SpellEffect
+	Center   image.Point
+	Mapping  *refraction.Map
 }
 
 // spellArtPlacements is every drawable spell object placed in the current
 // view, in the order the tier above produced them.
 //
-// The selection rim's fog gate (fogGateEntity) holds for every object except one
-// in flight, which the shroud covers. The lift is interpolated between the
-// object's two cells (spellBoltLift).
+// Standing effects use cell sight. Other effects use fogGateEntity unless
+// the shroud alone covers their flight. The lift follows the ground at a
+// point or cell of the effect (spellBoltLift).
 func (v *Viewer) spellArtPlacements() []effectScreenRect {
 	var out []effectScreenRect
 	for _, b := range v.spellBolts {
-		if !b.InFlight && !v.fogGateEntity(b.Owner, b.Cell.X, b.Cell.Y) {
+		if b.Standing != 0 {
+			if !v.cellInSight(b.Cell.X, b.Cell.Y) {
+				continue
+			}
+		} else if !b.InFlight && !v.fogGateEntity(b.Owner, b.Cell.X, b.Cell.Y) {
 			continue
 		}
 		if b.Effect == SpellBackgroundDeformation {
@@ -214,17 +220,21 @@ func (v *Viewer) spellArtPlacements() []effectScreenRect {
 			px, py, lift = b.Pos.X-boltStampCentre, b.Pos.Y-boltStampCentre, v.displayLift()
 		}
 		r, _ := spriteScreenRect(image.Rect(px, py, px+f.Width, py+f.Height).Add(image.Pt(0, lift)), v.cam)
-		if len(v.spritePair(staticScreenRect{screenRect: r, Effect: f, Mirror: b.Mirror}, f.Boundary)) == 0 {
+		boundary := f.Boundary
+		if b.Standing != 0 || b.BaseOnly {
+			boundary = nil
+		}
+		if len(v.spritePair(staticScreenRect{screenRect: r, Effect: f, Mirror: b.Mirror}, boundary)) == 0 {
 			continue
 		}
-		out = append(out, effectScreenRect{screenRect: r, Cell: b.Cell, Frame: f, Mirror: b.Mirror, Pass: b.Pass})
+		out = append(out, effectScreenRect{screenRect: r, Cell: b.Cell, Frame: f, Boundary: boundary, Mirror: b.Mirror, Pass: b.Pass})
 	}
 	return out
 }
 
 // boltFrame is the sheet frame b draws now.
 func (v *Viewer) boltFrame(b SpellBolt) int {
-	if b.Standing == 0 {
+	if b.Standing == 0 || b.Sheet == nil {
 		return b.Frame
 	}
 	at := v.CellViewPlace(b.Cell)
@@ -289,7 +299,7 @@ func (v *Viewer) drawSpellArt(target imageTarget, placements []effectScreenRect,
 			v.drawBackgroundDeformation(target, s)
 			continue
 		}
-		for _, sprite := range v.spritePair(staticScreenRect{screenRect: s.screenRect, Effect: s.Frame, Mirror: s.Mirror}, s.Frame.Boundary) {
+		for _, sprite := range v.spritePair(staticScreenRect{screenRect: s.screenRect, Effect: s.Frame, Mirror: s.Mirror}, s.Boundary) {
 			v.drawPlaneSprite(target, sprite)
 		}
 	}

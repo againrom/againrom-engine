@@ -88,7 +88,8 @@ type EffectPresentation struct {
 	// SecondRecord builds a second record at the destination.
 	SecondRecord bool
 	// Hidden draws nothing for the object itself.
-	Hidden bool
+	Hidden   bool
+	BaseOnly bool
 	// Chain is the chain-cast identifier whose loaded record draws no path.
 	Chain bool
 	// Overlay draws the identifier at each retained area cell.
@@ -272,11 +273,11 @@ var firstSpellPresentation = SpellPresentation{
 		{ID: 25, Overlay: true},
 		{ID: 27, BurstLife: burstLifeAcid},
 		{ID: 30, LifeTicks: 1},
-		{ID: 34, LifeTicks: 13, LightKind: LightPath},
-		{ID: 36, LifeTicks: 13, Chain: true, LightKind: LightPath},
+		{ID: 34, LifeTicks: 13, LightKind: LightPath, BaseOnly: true},
+		{ID: 36, LifeTicks: 13, Chain: true, LightKind: LightPath, BaseOnly: true},
 		{ID: 47, Overlay: true},
-		{ID: 51, SoundDelay: 9, FallFrames: 8, FallLift: 28, FallStep: 4}, // ANIM-551, ANIM-CAST-027, ANIM-046
-		{ID: 60, LifeTicks: 21, SecondRecord: true},
+		{ID: 51, SoundDelay: 9, FallFrames: 8, FallLift: 28, FallStep: 4, BaseOnly: true}, // ANIM-551, ANIM-CAST-027, ANIM-046
+		{ID: 60, LifeTicks: 21, SecondRecord: true, BaseOnly: true},
 	},
 }
 
@@ -302,13 +303,13 @@ var secondSpellPresentation = SpellPresentation{
 		{ID: 21, Overlay: true},
 		// The original's counter starts at -1 and voices at 8, with frame 8
 		// (R2-ENGINE-446), so the cue waits 9.
-		{ID: 23, SoundDelay: 9, FallFrames: 8, FallLift: 28, FallStep: 4},
+		{ID: 23, SoundDelay: 9, FallFrames: 8, FallLift: 28, FallStep: 4, BaseOnly: true},
 		{ID: 27, BurstLife: burstLifeAcid},
-		{ID: 28, LifeTicks: 13, LightKind: LightPath},
-		{ID: 30, LifeTicks: 13, Chain: true, LightKind: LightPath},
+		{ID: 28, LifeTicks: 13, LightKind: LightPath, BaseOnly: true},
+		{ID: 30, LifeTicks: 13, Chain: true, LightKind: LightPath, BaseOnly: true},
 		{ID: 40, LifeDivisor: 200, LightKind: LightPoint, Light: LightStep{0, 16}},
 		{ID: 43, Overlay: true},
-		{ID: 54, LifeTicks: 21, SecondRecord: true},
+		{ID: 54, LifeTicks: 21, SecondRecord: true, BaseOnly: true},
 		{ID: 56, LifeTicks: 1, Hidden: true},
 		{ID: 60, LifeTicks: 1},
 	},
