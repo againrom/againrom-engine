@@ -14,7 +14,10 @@
 - [Fixed tree](MODS.md#fixed-tree): как называются папки и файлы мода и где они
   лежат.
 - [mod.toml](MODS.md#modtoml): имя, версия, для какой игры мод, от каких модов
-  зависит, какие настройки видит игрок.
+  зависит.
+- [Settings and scripts](MODS.md#settings-and-scripts) объясняет, как задать
+  настройки игрока и прочитать их в скрипте. [Пример](MODS.md#training-example)
+  меняет предел навыка и расход маны.
 - [Load order and the starter's list](MODS.md#load-order-and-the-starters-list): в
   каком порядке загружаются моды и почему стартер отказывает моду.
 - [The mods folder, and starting a mod's mission from the starter](MODS.md#the-mods-folder-and-starting-a-mods-mission-from-the-starter):
@@ -70,6 +73,10 @@
 - [Missions by starting hero](MODS.md#missions-by-starting-hero): разные миссии для
   воина и мага, мужчины и женщины.
 - [Guest parties](MODS.md#guest-parties): как сыграть миссию другим отрядом.
+- [Character definitions](MODS.md#character-definitions) описывает персонажей
+  мода и снаряжение при размещении на карте.
+- [Joining at a tavern](MODS.md#joining-at-a-tavern) объясняет, как отложить
+  присоединение спутника до разговора в таверне.
 - [Row gear](MODS.md#row-gear): как одеть и вооружить персонажа такого отряда.
 - [The registry of met characters](MODS.md#the-registry-of-met-characters): что игра
   помнит о персонажах между миссиями.
@@ -86,6 +93,8 @@
 ## Предметы
 
 - [Items](MODS.md#items): как изменить предмет игры или добавить свой.
+- [Armour and clothing](MODS.md#armour-and-clothing) показывает, как добавить
+  одежду поверх доспехов или под них.
 - [Finished things](MODS.md#finished-things): одна готовая вещь: материал, прибавки,
   заклинание, имя, картинка.
 - [Weapon rows](MODS.md#weapon-rows): урон, дальность и другие числа оружия.
@@ -108,6 +117,8 @@
   поле **Заклинание** у готовой вещи.
 - [The Spells page of the mod window](MODS.md#the-spells-page-of-the-mod-window): как
   менять заклинания в редакторе.
+- [Spell costs and effects](MODS.md#spell-costs-and-effects) описывает расход маны,
+  дальность, радиус, время действия и общие множители.
 - [Spell damage columns](MODS.md#spell-damage-columns): наименьший и наибольший урон.
 - [Spell formula tables](MODS.md#spell-formula-tables): как урон, время и дальность
   растут с силой и навыком.

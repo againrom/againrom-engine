@@ -363,6 +363,13 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] When a spell wall or cloud has fewer frames, scrolling back to an available frame shows it immediately, even while paused.
 - [BASE] Spell walls, clouds, lightning, prismatic spray, meteors and teleportation use only the main picture, even when a mod supplies a separate outline.
 - [BASE] The sound check catches WAV files that play no complete frame or would expand past 256 MiB during playback conversion.
+- [BASE] The first mod lesson explains which map files to keep together, how to start with a new hero and where a friend installs the mod.
+- [BASE] The mod guide explains when a new mod needs a mission and which save command writes all open maps.
+- [BASE] The guide explains which other mods the editor loads, what Publish includes and what F5 can leave out.
+- [BASE] The guide shows how to remove the local game folder name before sharing imported spell pictures.
+- [BASE] A worked example shows how to change the training limit and set a spell cost that overrides the general discount.
+- [BASE] The guide lists clothing layers, character equipment choices and the limits on building size.
+- [ROM1] A new example shows how to make a companion wait for a tavern conversation.
 
 ## 0.180.0
 

@@ -86,6 +86,48 @@ func TestTheExampleModRaisesTheSkillCapToItsDefaultAndToAGivenValue(t *testing.T
 	}
 }
 
+func TestModsDocTrainingExample(t *testing.T) {
+	doc, err := os.ReadFile(filepath.Join("..", "..", "docs", "mods", "MODS.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, example, ok := strings.Cut(strings.ReplaceAll(string(doc), "\r\n", "\n"), "\n#### Training example\n")
+	if !ok {
+		t.Fatal("missing training example")
+	}
+	example, _, _ = strings.Cut(example, "\n## ")
+	files := map[string]string{}
+	for _, name := range []string{"mod.toml", "settings.toml", "data/spells.toml", "main.star"} {
+		_, rest, found := strings.Cut(example, "`"+name+"`\n\n```")
+		_, body, opened := strings.Cut(rest, "\n")
+		src, _, closed := strings.Cut(body, "\n```")
+		if !found || !opened || !closed {
+			t.Fatalf("missing example file %s", name)
+		}
+		files[name] = src + "\n"
+	}
+	entries := makeMods(t, map[string]map[string]string{"training": files})
+	for _, base := range []string{"rom1-en", "rom2-ru"} {
+		for _, tc := range []struct {
+			flags     []mod.SettingFlag
+			cap, mana int32
+		}{
+			{nil, 150, 6},
+			{[]mod.SettingFlag{flag(t, "training.skill_cap=120"), flag(t, "training.fire_ball_mana=9")}, 120, 9},
+		} {
+			res, err := Load(entries, base, tc.flags, Options{})
+			if err != nil {
+				t.Fatal(base, err)
+			}
+			rows, ratio := res.Spells.Rows, res.Spells.Global.Mana
+			if res.Rules.SkillCap() != tc.cap || len(rows) != 1 || rows[0].Target != "Fire_Ball" ||
+				rows[0].Mana.Val != tc.mana || ratio.Num != 3 || ratio.Den != 4 {
+				t.Fatalf("%s %v: cap %d, spells %+v", base, tc.flags, res.Rules.SkillCap(), res.Spells)
+			}
+		}
+	}
+}
+
 func TestSettingFlagRefusalsNameTheModAndKey(t *testing.T) {
 	for _, c := range []struct {
 		arg  string

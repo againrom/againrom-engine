@@ -1,4 +1,4 @@
-# Every spell costs three quarters of its mana; Fire Ball costs the setting.
+# Fire Ball uses the setting. The multiplier applies to the other spells.
 [global]
 mana_mul = [3, 4]
 

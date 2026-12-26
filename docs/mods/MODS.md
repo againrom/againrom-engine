@@ -1,9 +1,10 @@
 # Mod data files
 
 A mod is one folder with `mod.toml` and optional data, assets and Starlark logic.
-Every held data file loads automatically. An optional `main.star` runs
-`init(game, settings)` for rules and settings (`game.rules`), not to load data.
-Every refusal stops the launch and names the mod, the file and the line.
+The game reads each enabled mod's settings, install files and data before it
+calls `init(game, settings)` in that mod's optional entry script. A refusal
+stops launch. A bad row usually names its file and line. A missing manifest
+field or an invalid setting override can name just the file or mod and key.
 `againrom -dump-base <folder>` writes the install's own records in this
 format (section Base dump). `againrom --headless <scenario.json>` runs the
 game with no window and writes the frame of a town (section Headless runs).
@@ -135,8 +136,9 @@ kind, and a file the game would refuse is refused there, with the same message:
 | towns | `.bmp` | a 24-bit or 8-bit BMP the game decodes |
 
 The import is one undo step and writes nothing: the file is a draft of the project,
-and Ctrl+S writes it with the rest of the mod. Undo takes the draft away; after a
-save, undo and another Ctrl+S remove the file from the folder. When the mod already
+and **Save mod** (Ctrl+Alt+S) writes it with the rest of the mod. Undo takes
+the draft away. After a save, undo and another **Save mod** remove the file
+from the folder. When the mod already
 holds a file of that name, the editor asks before it replaces it. A packed mod
 takes no import until unpacked.
 
@@ -153,6 +155,9 @@ key. A merged kind combines the mods through one layer step: a record adds,
 changes the fields it names, or switches a record off. A kept kind keeps its
 own rules until the story named migrates it. A configuration kind has no base
 catalog. Every held data file is read automatically before the optional entry script.
+Where the table calls for `load-after`, `requires` also establishes the
+order. Either can do so through other enabled mods. Only `requires` makes
+the other mod mandatory.
 
 | kind | file | key | layer | two mods on one record | see |
 |---|---|---|---|---|---|
@@ -318,9 +323,10 @@ Documents stay SAV.
 
 ## mod.toml
 
-`mod.toml` holds top-level `key = value` lines; a `[table]` header ends the
-keys. A key twice, a key not listed here and a wrong type are refused with the
-file and line. A list may span lines.
+`mod.toml` holds top-level `key = value` lines. A `[table]` header ends the
+manifest keys. Duplicate and unknown top-level keys fail at their line.
+A list can span lines or be a single string. The limit for `mod.toml` and
+`settings.toml` is 64 KiB each. Data tables and strings files allow 1 MiB each.
 
 | key | value |
 |---|---|
@@ -332,16 +338,15 @@ file and line. A list may span lines.
 | `api` | integer, default 1; this build runs api 1 and refuses any other |
 | `applies-to` | a string or list; default `["common"]`. Entries are `common` (every install), an install id such as `rom1-en`, or a family word: `rom1` (every first-game install) or `rom2` (every second-game install). The mod is refused on an install none of them names |
 | `entry` | the Starlark file; default `main.star` when the folder holds one |
-| `requires` | ids the mod needs, each with an optional constraint such as `"base>=1.0"` (operators `>=`, `<=`, `>`, `<`, `=`, dotted numbers). The required mod must be enabled and loads before this one |
+| `requires` | ids the mod needs, each with an optional constraint such as `"base>=1.0"` (operators `>=`, `<=`, `>`, `<`, `=` or `==`, dotted numbers). The required mod must be enabled and loads before this one |
 | `conflicts` | ids that must not be enabled together with this mod |
 | `load-after` | ids this mod loads after when they are enabled; it orders and does not require |
-| `second-game` | optional string: the folder of the other game's install. It is a setting of the editor on this machine: the main page's Choose folder button opens the system folder window, and a folder that is not a valid install of the other game is refused in plain words; a Сведения line names the game, its language and the structures and objects it adds, or why the folder is not used. The map editor's Structures and Objects palettes list every class of the other game in one group of their own, with its picture; placing one on the map writes the mod's row and copies its pictures as PNG once, and a second placement reuses the row. The Spells, Structures and Objects pages offer the other game's spell pictures, structures and objects only while the folder resolves to a valid install of the other game; where it does not, the offers are absent and written rows keep working |
+| `second-game` | Optional path to the other game's install. Choose **Second game's folder** on **About the mod** to copy pictures, structures, objects and creatures. An invalid folder disables the imports. Rows already copied still work. |
 
-For compatibility, ordinary loading ignores non-string documentary `author`
-and `description` values and non-ID names in `conflicts` and `load-after`.
-W's authoring reader requires strings and valid dependency syntax when editing
-or saving. Re-selecting a displayed target list outside its six choices keeps
-that list unchanged.
+Ordinary loading ignores non-string `author`, `description` and `second-game`
+values and non-ID names in `conflicts` and `load-after`. The editor requires
+strings and valid dependency syntax. Re-selecting a displayed target list
+outside its seven choices keeps that list unchanged.
 
 ```toml
 id          = "second-town"
@@ -361,7 +366,7 @@ follows the mods it `requires` and the enabled mods it names in `load-after`.
 The order the mods were ticked in and the order of `-mods` do not count. The
 launch and `againrom -check` refuse a set holding an `api` this build does not
 run, an `applies-to` that does not name the base, an enabled mod a `conflicts`
-names, a `requires` that is not enabled, cannot be used or is too old, or a cycle of `requires`
+names, a `requires` that is disabled, unusable or outside its version constraint, or a cycle of `requires`
 and `load-after`; they print the first refusal.
 
 The starter's mod list shows, for the selected base, the enabled mods in that
@@ -396,9 +401,9 @@ as `10. replaced by the map 10.alm`, only when the selected install's campaign
 holds mission 10 and its map: the starter asks the game's own test, and a file
 the game would warn of is not listed. With no install selected or readable the
 starter lists the rows alone, drops every such file and refuses nothing for it.
-The starter opens no mod map. A mod that is not ticked shows no missions
-and says so; a mod with no missions file says it has none, on either game; a
-missions file the game would refuse shows the refusal.
+The starter opens no mod map. A disabled mod shows no missions. A mod
+without `data/missions.toml` can still list numbered replacement maps.
+An invalid declaration shows the reader's error.
 
 Select a mission and press **Start mission**: the game starts with the enabled
 mods on that mission (`-mods <ids> -mission <n>`). **Play** starts the game with
@@ -408,6 +413,81 @@ enabled list needs no **Save settings**. A start the starter refuses writes
 nothing. The list holds three rows in view and scrolls with the wheel; while
 it is shown the Check output keeps two lines. With no mod selected the window
 is as it was, with six lines of Check output.
+
+### Settings and scripts
+
+Put `settings.toml` beside `mod.toml`. Each `[key]` starts one setting.
+Use 1 to 32 lowercase Latin letters, digits or underscores, starting with a
+letter. Each setting needs `type` and `default`. An optional `label` is a
+string or a table such as `{ en = "Cost", ru = "Цена" }`. Without a label
+the starter shows the key.
+
+| `type` | default and bounds |
+|---|---|
+| `"int"` | Integer between the required `min` and `max`, inclusive |
+| `"bool"` | `true` or `false` |
+| `"choice"` | String matching one of the strings in `choices`, for example `["low", "high"]` |
+
+The starter passes overrides as `-mod-setting <id>.<key>=<value>`.
+A disabled mod, a repeated override, an unknown key or an invalid value
+stops launch. On the command line include `-mods`. For example, check
+the following mod with Fire Ball's cost set to 9 using
+`againrom.exe -check -mods training -mod-setting training.fire_ball_mana=9`.
+
+#### Training example
+
+Put these four files under `mods/training/`. The rule sets the training
+limit to 150. Fire Ball costs 6 mana by default. Other spells cost three
+quarters of their usual mana, rounded down.
+
+`mod.toml`
+
+```toml
+id = "training"
+title = "Training"
+version = "1.0"
+```
+
+`settings.toml`
+
+```toml
+[skill_cap]
+type = "int"
+default = 150
+min = 100
+max = 150
+
+[fire_ball_mana]
+type = "int"
+default = 6
+min = 0
+max = 100
+```
+
+`data/spells.toml`
+
+```toml
+[global]
+mana_mul = [3, 4]
+
+[[spell]]
+target = "Fire_Ball"
+mana = "@fire_ball_mana"
+```
+
+`main.star`
+
+```python
+def init(game, settings):
+    game.rules.skill_cap = settings.skill_cap
+```
+
+Each script sees its own settings and the rules left by earlier mods.
+`game.rules.skill_cap` takes an integer from 1 to 150 and starts at 100.
+The other rule is `game.rules.abandon` (Mission abandon). Assigning either
+marks the mod as changing state. `load` reads only `.star` files in the
+same mod. The entry script, its modules and `init` share 20 million steps
+and a 128 MiB memory budget.
 
 The script's `print` output is discarded, in `againrom -check` and in play.
 A script reports a problem with `fail("text")`; the refusal names the mod,
@@ -467,7 +547,7 @@ def init(game, settings):
 ```
 
 A mod's `[[action]]` with `action = "abandon"` replaces the base action with its
-own labels and confirmation; it does not add another abandon row. The switch
+own label on the end page. It acts immediately, with no confirmation. The switch
 controls the base action, so an explicit mod action remains available even with
 the switch off. Base actions take no mod menu slot. The `mission-abandon`
 example remains the first-game fixture for this replacement.
@@ -925,6 +1005,46 @@ The editor's Items page writes these tables (`docs/story/1601_1700/1666/story.md
 On a mod's maps, added items take the numbers of the mod's `requires` set and
 translate at load (see Own numbers on a mod's maps).
 
+### Armour and clothing
+
+An `[[item]]` needs `key`, `name`, `slot` and `stand-in`. Use a unique key of
+1 to 32 lowercase Latin letters, digits or underscores starting with a
+letter. The `name` points to a text of 1 to 40 characters. For example, put
+`"item.cloak" = "Cloak"` in `text/en/strings.toml` and this first-game row
+in `data/items.toml`.
+
+```toml
+[[item]]
+key = "cloak"
+name = "item.cloak"
+slot = "shield"
+stand-in = "Buckler"
+layer = "over"
+anchor = "body"
+figure = "Cloak"
+defence = 2
+weight = 4
+price = 60
+for = "fighter"
+shop = true
+```
+
+- `slot` selects `shield`, `ring`, `amulet`, `head`, `body`, `outer`,
+  `bracers`, `gloves` or `boots`. The `stand-in` must be a shipped item
+  of that slot. It supplies the default pictures. `figure` borrows the
+  worn picture of a shipped armour row.
+- `layer` defaults to `"main"`. With `"under"` or `"over"` the item is worn
+  alongside the item in `anchor`. The anchor defaults to `slot` and also
+  accepts `weapon` and `legs`. Here the cloak uses a shield table row
+  and goes over the body armour. A main item takes no `anchor`.
+- `defence` and `absorption` take 0..1000000000, `weight` 0..1000000
+  and `price` 0..100000000. All four default to zero. `for` defaults
+  to `"any"` and also accepts `"fighter"` or `"mage"`. `shop` defaults
+  to `false`.
+- Across item tables, `sprite` is a PNG with each side 1 to 80 pixels
+  and at least one visible pixel. The game reduces the palette to at
+  most 256 colours. See Materials on a row for the `doll_` pictures.
+
 ### Item names with magic and bonuses
 
 Wherever a person's gear is named (`weapon`, `shield`, `armour`, `pack` and
@@ -1015,7 +1135,7 @@ other reader of the mask read the mask after the mods.
 | `tier` | `Common`, `Uncommon`, `Rare`, `Very Rare` or `Elven` |
 | `material` | a material's name: `Iron` to `Crystal`, or `None`, or the key of a material a mod adds |
 | `allow` | `true` adds the pair to the row, `false` removes it |
-| `sprite` | optional: an 80x80 PNG, the pair's inventory picture |
+| `sprite` | Optional inventory PNG, 1 to 80 pixels per side |
 | `name` | optional: a text key, the pair's shown name |
 | `price`, `weight`, `defence`, `mana` | optional: the pair's own number, in place of the one derived from the row's column |
 | `absorption` | optional, armour and shield rows: the pair's own absorption |
@@ -1281,7 +1401,7 @@ install, `DAT-WEAPCELLS-023`); a fifth added row is refused.
 | `swing`, `rest` | 12, 13 | the swing before a blow and the rest after it, 1 to 255 | `ITEM-WEAPCOL-021` |
 | `two-handed` | 14 | `true` (2: the shield comes off) or `false` (-1) | `ITEM-WEAPCOL-021` |
 | `for` | 15 | `any`, `fighter` or `mage` (3, 1, 2) | `ITEM-220` |
-| `sprite` | | optional: an 80x80 PNG, the inventory picture of every pair | |
+| `sprite` | | Optional inventory PNG for every pair, 1 to 80 pixels per side | |
 
 Price, weight, damage, to-hit and defence scale by tier and material as the
 shipped rows' do. The damage pair must stay in order: `damage-min` may not
@@ -1324,7 +1444,7 @@ and every shop buys it and never sells it: a sold treasure goes on no shelf.
 | `key` | the row's key: 1 to 32 of `a`-`z`, `0`-`9` and `_`, starting with a letter |
 | `name` | a text key, the shown name |
 | `price` | the value of one unit, 1 to 100000000 |
-| `sprite` | an 80x80 PNG, the inventory picture |
+| `sprite` | Inventory PNG, 1 to 80 pixels per side |
 
 Every key is required; any other key is refused naming the file and the line.
 A treasure takes a row of the carried items' table (`MagicItems`), whose
@@ -1432,11 +1552,9 @@ shops draw, as in `[[material]]` for one pair.
 
 Items merge through the layer step of the merged kinds. A field is one
 number of one row or one mask bit (row, tier, material). Two mods that set
-one field, or add one `key`, need `load-after`: the later wins and
-`againrom -check` names the override; without an order the launch is
-refused naming both mods. Two changes of one field once both applied, the
-later's value last, with no message; such a pair of mods now needs
-`load-after` or is refused.
+one field, or add one `key`, need an order through `load-after` or
+`requires`. The later mod wins and `againrom -check` names the override.
+Without an order, launch fails and names both mods.
 
 ### Saves
 
@@ -1514,6 +1632,39 @@ it names and keeps every other value an earlier row set, `self_cast` and
 | `Diamond_Dust` | - | 16 |
 | `Summon` | - | 25 |
 
+## Spell costs and effects
+
+In `data/spells.toml` a `[[spell]]` needs a `target` and at least one
+change. It can change the following fields in both games.
+
+| field | value |
+|---|---|
+| `mana` | Cost in mana points, 0..32767 |
+| `range`, `radius` | Base range and radius in cells, each 0..255 |
+| `duration`, `area_duration` | Base duration 0..4095 and area lifetime base 0..4000. A unit represents 16 ticks before the spell's own power calculation. |
+| `rays` | 1..100 for Prismatic Spray |
+| `area_hits` | `"all"`, `"not_own"` or `"hostile"` on an area spell |
+| `heal_hostile`, `self_cast` | Booleans for healing hostile units on a healing spell and targeting oneself on a damaging spell, respectively |
+| `effect` | Inline table changing one or more of `kind`, `mode`, `magnitude` (-32768..32767) and `duration` (0..4095) |
+
+Effect kinds are `none`, `health`, `speed`, `scanrange`, `absorption`,
+`protectionfire`, `protectionwater`, `protectionair` and `protectionearth`.
+Give a non-empty effect a mode if it has none to inherit. Modes are
+`duration`, `continuous`, `charges` and `singleuse`. Quote these names.
+The `magnitude` inside `effect` is one number. The separate `magnitude`
+key on the spell is a formula table.
+
+In `[global]`, `mana_mul`, `range_mul`, `radius_mul`, `duration_mul`,
+`damage_mul` and `heal_mul` take `[numerator, denominator]`. The numerator
+is 0..1000000 and the denominator 1..1000000. The game multiplies, divides
+with truncation and clamps the result to the field's bounds. A field set
+on the spell skips its multiplier. `duration_mul` covers spell, area and
+effect durations. Restorative spells use `heal_mul` for their damage pair.
+
+These numbers can also be `"@key"` for an integer setting of the same mod.
+For a boolean field an integer setting must give 0 or 1. See the
+[training example](#training-example) for a cost that overrides `mana_mul`.
+
 ## Spell switch and book positions
 
 `data/spells.toml` sets which spells the book shows, and where:
@@ -1527,10 +1678,10 @@ it names and keeps every other value an earlier row set, `self_cast` and
 Both games draw a book of 24 cells, 12 columns in two rows; 28 is the most a
 book can hold, the save's book slots. A book of 25 to 28 cells draws 13 or 14
 columns: the bar's art repeats a column for each. A position is display order
-only: the save stores each spell under its own
-number, so a spell the party knew before the mod is hidden, not erased, and
-the save loaded without the mod shows it again. A map unit casts what the map
-gives it. The shops stock every spell that is on by their usual rules.
+only. A hidden spell keeps its learned state under its spell number. It
+can reappear when enabled again, subject to the save's mod check. A map
+unit casts what the map gives it. Shops use their own stock rules for
+enabled spells.
 
 The mod check refuses, naming the mod, the file and the line:
 
@@ -1573,12 +1724,15 @@ to `assets/spells/<name>` and named in the spell's row, in one undo step; an
 emptied picker takes the field out of the row. The catalog and the book draw
 the mod's icon, also for a spell the game's book has no picture for.
 
-Use the other game copies the chosen spell's pictures from the other game's
-install: its book icon cell as `assets/spells/<spell>.png`, and its cast
-picture and burst sheets with their registry rows as `<spell>-cast` and
-`<spell>-burst`. The row gets `imported = true`. The editor reads only the
-installs the starter lists in `starter.ini`; with none of the other game the
-button is shut and says so. The mod keeps no reference to an install.
+**Use the other game** copies the chosen spell's available pictures,
+including the book icon and the cast and burst sheets with their registry
+rows. The row gets `imported = true`. On **About the mod**, set **Second
+game's folder** with **Choose folder** or, when offered, **Take the
+starter's install**. The latter selects the first valid install of the
+other game in the starter's list. The button requires a valid folder.
+The editor records the folder in `mod.toml` as `second-game`. Packing
+includes that file, so clear the field before sharing to omit the local
+path. The copied pictures still work.
 
 ## Spell pictures
 
@@ -1851,9 +2005,10 @@ and `"rom2-ru"`) in `applies-to`. `-check` prints `againrom: weapon bodies=N bod
 
 The map editor's Bodies page writes `data/bodies.toml` and `data/wpnbodies.toml`.
 
-The map editor's Characters page writes `data/companions.toml`: a row for each companion a town grants, shown under the character it is, with the chapter, the companion and the tavern conversation that makes the companion join. Save mod refuses a row the install's campaign cannot run, naming it.
-
-The map editor's Screens, Settings and Speakers pages write `data/screens.toml`, `data/settings.toml` and `data/speakers.toml` through the same row writer: a row kept keeps its comments, `off` rows and unknown keys, and an untouched file is written back unchanged. Screens lists each screen and action with its kind, place and the text keys it shows (new texts are made in every language; their words are edited on the Texts page). Settings lists each setting with its label per language, type, default, bounds or choices. Speakers renames a speaker, changes its picture through the asset import and removes it; a speaker a message names with `npc=` is not removed, and the refusal names the files that use it. Save mod refuses a row the game cannot use, naming the row and what to do.
+The editor writes screens to `data/screens.toml`, settings to `settings.toml`
+in the mod root and speakers to `data/speakers.toml`. The Speakers page
+imports a portrait and refuses to remove a speaker a message still names
+with `npc=`. The refusal names the files that use it.
 
 ## Writing text files
 
@@ -2624,11 +2779,14 @@ the campaign's first town. A mission that names `class` or `sex` starts this way
 for a hero of that kind; for another hero the start is refused in a line
 that names both.
 
-The mod window's Characters page writes `data/characters.toml`.
+### Character definitions
 
-A `[[character]]` table with `key` adds a character to the catalog. Its keys
-are `key` (1 to 32 of a-z, 0-9 and `_`, starting with a letter; not `npc<n>`), `row` (a definition
-row, or a family of tier rows), `name` (a text key of the mod) and `face`.
+The Characters page writes `data/characters.toml`. A `[[character]]`
+with `key` adds a catalog character. Use 1 to 32 lowercase Latin letters,
+digits or underscores starting with a letter. The game reserves `main`,
+`hero` and `npc` followed by digits. The other fields are `row` (a definition
+row or a family of tier rows), `name` (a text key for 1 to 40 characters)
+and `face` (1..127).
 `off = true`, alone with `key`, switches a mod's character off; `off = false`, alone or with
 other keys, brings back one an earlier mod switched off. Characters
 merge by `key` the way missions merge by `number`. A `[[character]]` table
@@ -2652,8 +2810,10 @@ with it; a creature wears its armour and carries its bag, but its fighting
 values come from its row and weapon alone. `gold` is written into the unit's
 own loot record when the editor places a unit of those rows on a map; a unit
 already on a map keeps its gold. The Characters page shows these rows under a
-game character it changes; 0 or "Choose..." leaves the game's value. Armour is
-not a template key.
+game character it changes. In the editor, 0 or "Choose..." leaves the
+game's value. A person's `target` row also accepts `strip`, a nonempty
+list of distinct groups from `"weapon"`, `"shield"` and `"armour"`.
+For example, `strip = ["armour"]` removes armour and jewellery.
 
 ```toml
 [[character]]
@@ -2661,6 +2821,27 @@ key  = "sellsword"
 row  = "NPC06"
 name = "character.sellsword"
 ```
+
+### Joining at a tavern
+
+In the first game, `data/companions.toml` can delay a town's companion
+grant until a tavern conversation opens. This row on the Characters page
+keeps companion 22 waiting in chapter 30 until the player opens talk 22.
+
+```toml
+[[join]]
+key = "plagat_mage"
+companion = 22
+chapter = 30
+building = "tavern"
+talk = 22
+```
+
+The pair `chapter` and `companion` identifies the condition. Both numbers
+and `talk` take 1..65535. The chapter must grant that companion and list
+that conversation. A new condition needs a unique `key` in the file
+(same spelling rules as a setting), `building = "tavern"` and `talk`.
+To disable a condition use the pair with `off = true` alone.
 
 ### The registry of met characters
 
@@ -3595,25 +3776,22 @@ A game saved before a variable moved holds the values by cell. Loaded with the
 changed map, the moved variable starts with what its new cell held. Players of
 a published mission start it again after such a change.
 
-The mod window (W) opens any mod of the first game, whatever kinds it holds:
-a mod folder, or a packed `mod-<id>.res` read-only, chosen in W's folder field
-or with `againrom --editor -mod <folder or file>`. The editor builds the mod's
-data the way the game applies it, so its terrain groups are on the terrain
-list, its characters and speakers in W's pickers, and its items in the party's
-equipment. A mod with an enabled mission opens that mission's map, as before.
-Any other mod, and every packed mod, opens over the map in the editor and
-shows W's Overview page first: the kinds whose files the mod holds, the lines
-`againrom -check` prints for it, its files (folded to a heading with their count; a click or Enter on it unfolds the list), the overrides and warnings its data
-gave, and what refuses it. The tabs at the top of W (Missions, Overview,
-Campaign graph), or W again, turn the page. The fields page also edits the manifest's version,
-author, description, target base, requirements, conflicts and load order hints.
+### Mod mode
+
+In either game, open a mod from the start page or with
+`againrom --editor -mod <folder or file>`. A packed `mod-<id>.res` opens
+read-only. The editor uses the mod's terrain groups, characters, speakers
+and items on its maps. W or F7 switches between Map mode and Mod mode.
+Choose the page in the list on the left. **About the mod** holds the
+version, author, description, target base, requirements, conflicts and
+load order hints.
 The target is a choice of `common`, `rom1`, `rom1-en`, `rom1-ru`, `rom2`,
 `rom2-en` and `rom2-ru`; a new package targets the open install's game (`rom1`
 or `rom2`). Dependency fields take comma-separated IDs; a requirement may
 include a version constraint. Invalid values show the manifest reader's error.
-ID stays fixed after opening. Edits share the project draft and Undo/Redo;
-Ctrl+S writes them. API is written as 1 and is not a field. A packed mod refuses every change in W and every save
-into it, naming the packed file; opening another mod is allowed. New packages contain no generated entry script. An opened packed file stays read-only.
+ID stays fixed after opening. Edits share the project draft and Undo/Redo.
+**Save mod** (Ctrl+Alt+S) writes them. New packages use API 1 and have no
+entry script.
 
 On W's Terrain, Texts and Items pages a modder types only names, texts and
 plain numbers. A path, file name, text key, game row name, tier, material or
@@ -4519,15 +4697,15 @@ translate at load (see Own numbers on a mod's maps).
 
 ```toml
 [[structure]]
-key = "tower"                 # a-z, 0-9, _; 1 to 32 characters
+key = "tower"                 # 1..32 of a-z, 0-9 and _, starting with a letter
 name = "Stone tower"          # a text key of text/<lang>/strings.toml, else shown as written
 picture = "assets/structures/tower.png"
 destroyed = "assets/structures/tower-ruin.png"    # optional, the same size
 info_picture = "assets/structures/tower-info.png" # optional, at most 160x240
-width = 1                     # footprint in cells; width x height at most 32
+width = 1                     # 1..8 cells per side, at most 32 cells in the footprint
 height = 1
-full_height = 2               # picture rows in cells, at least height; default height
-health = 100                  # 0 or absent: indestructible
+full_height = 2               # picture rows in cells, height to 8, defaults to height
+health = 100                  # 0..30000, indestructible if zero or omitted
 hover = true                  # false: no info window; default true
 origin = "second-game:4"      # optional, written by the editor; leave it out of a hand-written row
 ```
@@ -4570,7 +4748,7 @@ translates them at load (see Own numbers on a mod's maps).
 
 ```toml
 [[object]]
-key = "pine"                         # a-z, 0-9, _; 1 to 32 characters
+key = "pine"                         # 1..32 of a-z, 0-9 and _, starting with a letter
 name = "Pine"                        # a text key of text/<lang>/strings.toml, else shown as written
 picture = "assets/objects/pine.png"  # a PNG, 1 to 256 pixels on each side
 origin = "second-game:12"            # optional, written by the editor: the other game's placement byte
@@ -4617,7 +4795,7 @@ and translate at load (see Own numbers on a mod's maps).
 
 ```toml
 [[creature]]
-key = "wolf_5"                                  # a-z, 0-9, _; 1 to 32 characters
+key = "wolf_5"                                  # 1..32 of a-z, 0-9 and _, starting with a letter
 name = "Wolf.5"                                 # a text key of text/<lang>/strings.toml, else shown as written
 sheet = "assets/creatures/wolf_5/sprites.256"   # the unit sheet: every frame of every direction
 info_picture = "assets/creatures/wolf_5/info.bmp"  # optional: the info window's portrait
@@ -4673,8 +4851,8 @@ Without `-assets` the game uses the install it finds in the working folder
 or beside `againrom.exe`. The game opens no window: it writes the folder,
 prints one line per file, and exits.
 
-The folder is a mod. Its name is the mod's `id`, so it may hold only `a-z`,
-`0-9`, `.`, `_` and `-`. It holds:
+The folder is a mod. Its name must be a valid [mod ID](#modtoml).
+The first game's dump contains these files.
 
 | file | what it holds |
 |---|---|
@@ -4686,7 +4864,7 @@ Values are the game's own. `description` names the installed description
 or text is copied out of the install. `name` is the title the world map
 draws for the town, written in UTF-8, so the Russian game's dump holds it in
 Cyrillic letters. Loaded unchanged, the dump changes nothing a player sees
-or a save holds, besides the mod mark every active mod puts in a save.
+or a save holds, besides the mod mark for the towns file.
 
 To make a mod from the dump:
 
@@ -4695,7 +4873,7 @@ To make a mod from the dump:
 2. In `data/towns.toml`, keep the `[[town]]` tables you change and delete
    the rest. In a table you keep, keep `id` and the keys you change and
    delete the others: each key a table names counts as set by your mod, and
-   two mods that set one key of one town need `load-after`.
+   two mods that set one key of one town need `load-after` or `requires`.
    Keep a `[[tavern]]` table you change with `town`, `chapter` and `npc`.
 3. Change the values, and add tables for new towns as the Towns section
    shows.
@@ -5056,7 +5234,7 @@ An untouched map saves byte for byte. Edits confined to cell spells also keep
 every unrelated byte; other combinations of edits retain the existing save-form
 normalisation (DIV-4485).
 
-Cell spells appear in the record list as traps, unit spell entries or casting structures. F3 opens the shared Add window. Its first choice is New trap, New unit spell, New casting structure, or an existing cell spell to copy; a new record works on every map, including one with no cell spell yet. Then give a unit or structure id, the cell, spell (1..28) and power; a trap also asks its source and target kind, a casting structure its scan range. A new record holds what the original editor writes: every field zero except the cell, the kind, the id, spell, power and scan range. A new trap's source and target both start at its cell, and the third word of each is 0 (the original leaves an unset value there that the game never reads, DIV-4045); edit them in the popup. A copy keeps every other byte of its template. Unit spells and casting structures find their unit or structure by id alone, as the game does; their cell need not be the object's anchor cell, so most shipped casting structures, which sit on another cell of their building, edit and copy like any other. A unit spell or casting structure whose id names no object, for example after its structure's script target id changed, is listed as unbound: the game skips it, its fields are read-only, and Delete or spell 0 removes it. Add takes any cell of the map for a unit spell or casting structure; the original editor writes one only on a cell of its object. The game does not compare a casting structure's cell with its building: the cell is the centre of the search and the place the spell comes from, so it may lie away from the building (DIV-4048). What it does with a unit spell entry's cell is not established. Unit and casting-structure ids and cells are read-only after placement. Add updates a casting structure already recorded at that cell with that id and opens its popup; another cell of the same structure gets a second record, as in the original editor; unit spell entries keep appending. E edits the known fields: the power of a trap, a unit spell and a casting structure and the scan range take 0..255, and so does the `power` of an item's recipe on a weapon, a staff or a scroll. A larger value is refused with a message (DIV-4046): the game keeps only the low byte, so 256 would act as 0. A power of 101..255 works in both games: damage, healing, protection, length, reach and rays grow by the spell's own rule, never past what the spell allows (seven rays, protection 100). In the first game a trap or casting structure above 100 works at its whole power because the editor marks its record; the original game plays the same map at 100. A record above 100 that another editor wrote, as nine in the shipped `Beast.ALM`, has no mark and works at 100. The editor shows it so: the power field reads 100, and the record and its window say which number the map states. Type any power above 100, the stated one too, to have it whole; the same goes for a copy of such a record. The power of a unit spell entry changes nothing in play, as in the original. The scan range is the field the original editor's dialog labels Scan Range. It is counted in cells from the record's cell, along the longer of the two axes, with the last cell included: range 3 is a square of 7 by 7 cells, and range 0 is the one cell. The structure casts only at a unit inside that square; the spell's own range is not read. Delete removes the selected entry and renumbers later item back-references as the original editor does. Deleting a structure or a unit, alone or in a selection, also deletes the casting structures or unit spell entries whose id is its id, as the original editor does; one Undo restores them with the object. Trap kinds choose cell or structure as source and cell or unit as target. Setting a trap, unit entry or casting structure's spell to 0 removes it immediately; undo restores its bytes. Add refuses spell 0 with a reason. Unknown kinds and opaque words remain unchanged.
+Cell spells appear in the record list as traps, unit spell entries or casting structures. F3 lists cell spells. Open Add to choose New trap, New unit spell, New casting structure, or an existing cell spell to copy; a new record works on every map, including one with no cell spell yet. Then give a unit or structure id, the cell, spell (1..28) and power; a trap also asks its source and target kind, a casting structure its scan range. A new record holds what the original editor writes: every field zero except the cell, the kind, the id, spell, power and scan range. A new trap's source and target both start at its cell, and the third word of each is 0 (the original leaves an unset value there that the game never reads, DIV-4045); edit them in the popup. A copy keeps every other byte of its template. Unit spells and casting structures find their unit or structure by id alone, as the game does; their cell need not be the object's anchor cell, so most shipped casting structures, which sit on another cell of their building, edit and copy like any other. A unit spell or casting structure whose id names no object, for example after its structure's script target id changed, is listed as unbound: the game skips it, its fields are read-only, and Delete or spell 0 removes it. Add takes any cell of the map for a unit spell or casting structure; the original editor writes one only on a cell of its object. The game does not compare a casting structure's cell with its building: the cell is the centre of the search and the place the spell comes from, so it may lie away from the building (DIV-4048). What it does with a unit spell entry's cell is not established. Unit and casting-structure ids and cells are read-only after placement. Add updates a casting structure already recorded at that cell with that id and opens its popup; another cell of the same structure gets a second record, as in the original editor; unit spell entries keep appending. E edits the known fields: the power of a trap, a unit spell and a casting structure and the scan range take 0..255, and so does the `power` of an item's recipe on a weapon, a staff or a scroll. A larger value is refused with a message (DIV-4046): the game keeps only the low byte, so 256 would act as 0. A power of 101..255 works in both games: damage, healing, protection, length, reach and rays grow by the spell's own rule, never past what the spell allows (normally up to seven rays, protection 100). In the first game a trap or casting structure above 100 works at its whole power because the editor marks its record; the original game plays the same map at 100. A record above 100 that another editor wrote, as nine in the shipped `Beast.ALM`, has no mark and works at 100. The editor shows it so: the power field reads 100, and the record and its window say which number the map states. Type any power above 100, the stated one too, to have it whole; the same goes for a copy of such a record. The power of a unit spell entry changes nothing in play, as in the original. The scan range is the field the original editor's dialog labels Scan Range. It is counted in cells from the record's cell, along the longer of the two axes, with the last cell included: range 3 is a square of 7 by 7 cells, and range 0 is the one cell. The structure casts only at a unit inside that square; the spell's own range is not read. Delete removes the selected entry and renumbers later item back-references as the original editor does. Deleting a structure or a unit, alone or in a selection, also deletes the casting structures or unit spell entries whose id is its id, as the original editor does; one Undo restores them with the object. Trap kinds choose cell or structure as source and cell or unit as target. Setting a trap, unit entry or casting structure's spell to 0 removes it immediately; undo restores its bytes. Add refuses spell 0 with a reason. Unknown kinds and opaque words remain unchanged.
 
 The record list's Add button on filter 5 opens the same cell-spell Add window.
 
@@ -5066,8 +5244,8 @@ Russian base) opens it on the selected base and passes it the starter's mods
 folder (`-mods-dir`), where the editor keeps the mods it makes. Publish writes
 the packed mod elsewhere, into `<profile>/published` unless the page names
 another folder (see Publish below). The starter first runs the
-editor's map list on that base; when the editor cannot load it, for example a
-second-game install, the starter shows the editor's error and opens nothing.
+editor's map list for either game. If the check fails, the starter shows
+the editor's error and opens nothing.
 A folder that is not an install and a missing game program are refused with the
 starter's message. From a terminal, `againrom --editor -assets <install>` opens the same
 window. It opens on its start page: New and Open for a map and for a mod, the
@@ -5261,12 +5439,11 @@ Up/Down cycles installed names
 and current map references in these field prompts; numeric input also works.
 Deleting a referenced recipe or a unit that still owns a stock is refused.
 
-F2 lists actions, conditions and triggers. A adds one of those kinds; E and
-Tab edit its fields. Choose operations, parameter kinds and references with
-Up/Down or type their numeric values. Changing an operation keeps its current
-parameters, so set each required kind and value. A trigger compares up to
-three pairs of condition IDs with AND, then runs its four action slots in
-order. Its fields also set once/repeat and trigger order. Constant/preset
+F2 opens the Scripts list. F4 starts a new trigger. Choose conditions
+and actions in the trigger wizard. In the original first-game record, a
+trigger compares up to three pairs of condition IDs with AND and runs up to
+four actions in order. An [extended script](#extended-map-scripts-almx)
+allows up to 64 conditions in groups and 64 actions. Constant/preset
 conditions give a first value to the variable of the same position; other
 read-variable conditions and set/increment actions name variables by number,
 and the editor finds each a free cell (see "Variables").
@@ -5422,8 +5599,9 @@ the file dialog. With a mod open, W shows its Maps page (About the mod
 when the mod has no map) and the other mod pages, shows any load refusal, packed state
 or page warning in the status line (warnings jump to their page on click), and
 Close mod returns to the start screen. Typing in the New mod form marks nothing
-unsaved. With a map open, New mod also adds that map to the new mod as its first
-mission. Every translatable text field (mission name and briefing, item and
+unsaved. With a map open, **New mod** copies it into the new mod without
+a mission row. Choose **When this map is played** on the Maps page to
+make it a mission. Every translatable text field (mission name and briefing, item and
 material names, character names, screen texts, setting labels and town talks)
 shows one input, in the editor's own language (the install it runs on), and
 writes that language only; the other language's existing strings stay in their
@@ -5532,7 +5710,7 @@ hand-out the mod changes is marked flow.
 
 Each hand-out edit is one Undo step, shown in the graph at once and checked
 as the game checks `data/towns.toml`: a refused edit leaves the draft as it
-was and shows the check's words with the file and line. Ctrl+S writes
+was and shows the check's words with the file and line. **Save mod** writes
 `data/towns.toml` with the one row writer of `data/missions.toml`: comments,
 order and untouched rows stay as written, a changed value is rewritten in
 its line, and a new row is appended.
@@ -5579,7 +5757,7 @@ and school dialogue follows its offer. If a separate scenario or script names
 the old mission in a reference the editor recognises but cannot update, its filename appears
 in the refusal. Save files from an earlier mission number are not migrated.
 Each accepted change takes one Undo step. A refused change keeps the draft
-as it was. Ctrl+S saves the draft.
+as it was. **Save mod** saves the draft.
 
 New mods are created directly in the resolved mods folder (`<mods folder>/<id>`),
 the folder the starter and game read. Save writes into that folder; a folder
@@ -5613,7 +5791,7 @@ key is the map's stem written as a row key (`m10` for `10.alm`). Add maps
 opens the system folder window and adds every `.alm` and `.almx` at the
 folder's top with its `<stem>.text/` pages and `<stem>.variables`; a stem of
 digits takes the `m` prefix. Where the system has no folder window a typed
-path is asked for. Each action is one Undo step and Ctrl+S writes it. F5 on an
+path is asked for. Each action is one Undo step and **Save mod** writes it. F5 on an
 unused map plays it as a guest mission of the mod, with the mod active, through
 the party window; the row exists in the test copy only.
 
@@ -5650,8 +5828,9 @@ test play read the manifest, the mission rows and the unsaved draft of every
 open map, whichever map is shown. A step of a map's history made before
 another tab was shown restores that map's own cells, pages, labels and
 mission row, and leaves the rest of the mod as it stands. Ctrl+S saves the
-map shown and its texts, and nothing else of the mod. Save mod (File menu,
-Ctrl+Alt+S) saves the whole mod: its pages, its rows and every open map with
+map shown and its texts. With no map open, Ctrl+S saves the mod.
+**Save mod** (File menu, Ctrl+Alt+S) saves the whole mod, including its
+pages, its rows and every open map with
 unsaved changes. The row under the top bar names each part that is not saved;
 a click on a name opens its page. A save that cannot write a part writes the
 rest and shows a window with the part, the reason and the place of the
@@ -5677,16 +5856,14 @@ then moves a map from the mod's root to `maps/m20.alm`, and a map under
 `maps/` keeps its name. A map of such an `.alm` name that became extended is written
 as `.almx` in its place.
 
-Any mod folder opens writable and is edited in place: the first Save writes the
-editor's ownership record (`.editor-files.json`) into it while retaining scripts,
+The editor edits a mod folder in place. **Save mod** writes the editor's
+ownership record (`.editor-files.json`) into it while retaining scripts,
 translations, hidden files, replacement/disabled declarations and unexposed
 fields. Opening a packed `mod-<id>.res` loads it read-only and offers to unpack
 it into `<its folder>/<id>` (asking first if that folder already exists); on
 confirmation the unpacked folder opens writable and the `.res` stays untouched.
 ID stays fixed once opened. Disabled declarations are marked read-only. Changes
-to source files outside the editor are shown after a reopen. Ctrl+S stages all
-drafts, writes the working folder, and lists in the report what the normal
-loader refuses of its missions and parties.
+to source files outside the editor are shown after a reopen.
 
 **Saving in the map editor.** Save writes what the editor holds and asks
 nothing, with errors or without. The open map and its texts always go into their
@@ -5711,13 +5888,14 @@ as unsaved. The right end of the top bar always shows the state: saved with its
 time and files, unsaved changes, or not saved. If the editor stops on an error
 of its own, it writes the same recovery copy first. The source-preserving manifest writer retains
 comments, order, unedited fields and an existing `entry`. New packages and base
-dumps need no entry script. Project admission checks the data in the editor's
-context; the target base and companion requirements are checked when the mod is
-activated by the normal loader. F5 and Publish check the project alone. If
-`requires` names another mod, both report it as disabled even when it is
-installed beside the project. The starter checks the enabled set together. Custom
-scripts still run during admission and must load every edited mission under their
-default settings.
+dumps need no entry script.
+
+Enable required mods in the starter before opening the project. The editor
+and Publish look up direct and indirect `requires` among the enabled mods
+and use default settings. Publish packs only the project. Distribute its
+dependencies separately. F5 checks and starts just the test copy, so a
+required mod can be reported as disabled even when enabled in the starter.
+Use the starter to check and play the full set.
 
 Publish uses the same packer as `-pack-mod`. Mods live in the mods folder, so the
 Publish folder defaults to `<profile>/published`, outside it, shown in the
@@ -5737,30 +5915,21 @@ shows the full `mod-<id>.res` path and declaration count. A failed Publish after
 Save reports that the mod was saved. Publish checks missing maps, chain links,
 parties and script admission before replacing the RES.
 
-To build a playable scenario, create its size with N, set D, add its units
-and structures, write an `event01.txt` page with X, and use F2 to connect a
-message and win action to the intended conditions. Set the route and a new
-folder with W, save with Ctrl+S, and reopen the folder with W to check the
-checkpoint. F5 plays the current map with the party its window chooses. Acknowledging
-its Victory panel returns the game to the campaign town; the editor stays
-open for further changes.
+For a first playable scenario, follow [Your first map](FIRST-MAP.md)
+and [Your first mod](FIRST-MOD.md).
 
-`againrom --editor -mod <mod folder>` saves into that mod through the same staged
-project writer. The edited map keeps the path its mission entry names (the entry whose `number` is
-the opened installed map's mission, or whose `map` is the opened file), and
-refuses a map no entry names.
+`againrom --editor -mod <mod folder>` uses the same save commands.
+A map without a mission keeps its own path.
 An existing mod save replaces only changed files, through temporary files
 beside their targets. An external change conflicts only when the editor would
 write that file. Unwritten files keep their attributes and modification times.
-Saving into a handwritten mod leaves it handwritten; W's explicit new working
-copy receives the editor ownership record. That record names editor-written
-paths. Save As into a mod uses the same admitted writer.
+Save As into a mod uses the same project writer.
 
 F5 plays the map as it stands, unsaved edits included. For an open mod project
-it copies the complete tree and drafts under the original ID inside the private
-test-play directory. Scripts, characters, other missions and the chain reach
-the normal loader. The selected mission is passed to `-mission`; F5 does not
-save the working mod or clear its dirty state.
+it stages a copy with the original ID inside the private test-play
+directory. The copy can omit invalid rows and show warnings for them.
+The editor passes the selected
+mission to `-mission` and leaves the working mod and unsaved edits alone.
 
 Without an open project, the editor writes the map into its own test mod,
 `testplay`, in the editor's player profile (the

@@ -2,6 +2,6 @@ id          = "fire-ball-tune"
 title       = "Fire Ball tune"
 version     = "1.0.0"
 author      = "Againrom"
-description = "Fire Ball costs the mana the setting gives and burns a wider area; every spell's mana is scaled."
+description = "Fire Ball has radius 4 and costs the mana set by the player. Other spells cost three quarters of their usual mana, rounded down."
 api         = 1
 applies-to  = ["rom1"]

@@ -6,7 +6,8 @@ You make a mod with a sword of your own, a soldier who carries it, and the map
 from [Your first map](FIRST-MAP.md). Then you send it to a friend. The lesson is
 for the first game. The last section says what differs in the second.
 
-A map is one file. A mod is a folder that holds maps, missions, items and texts.
+Keep `goblins.alm` and its `goblins.text` folder together. A mod is a folder
+that holds maps, missions, items and texts.
 The game itself is never changed: a mod that is switched off leaves no trace.
 
 The editor has two modes, switched by two buttons under the top bar or by W:
@@ -73,12 +74,11 @@ To give the sword to an enemy instead, leave **2: Enemy** in **Player**.
 ## Try it
 
 1. Look at **Report** in the **Map** window: 0 errors.
-2. Press F5 and then **Start**. The game starts with your mod. Make a hero; the
-   mission begins at once, with the soldier beside him.
+2. Press F5. Choose **Standard** for the party, then press **Start**.
+   Make a hero. The mission begins with the soldier beside him.
 
-A message in red or the word error names the page or the file and the line. Mend
-that place, save and press F5 again. The game does not start with a mod that has
-an error.
+Read any warnings before playing. F5 can leave broken rows out of its test
+copy. Check the full mod in the starter before sharing it.
 
 ## Switch it on in the starter
 
@@ -93,13 +93,13 @@ A save remembers its mods. Give your friend a save only together with the mod.
 
 ## Send it to a friend
 
-1. In the editor press **Mod mode**, then **About the mod** at the left, then
-   **Publish** at the bottom.
+1. Reopen `goblin-road` in the editor. In **Mod mode** choose **About the
+   mod**, then **Publish**.
 2. One file `mod-goblin-road.res` appears in the **Publish folder**; the line under
    **Notes** shows its full path.
 3. Send this file. Your friend needs AgainROM and the same game.
-4. He puts the file into the folder `mods` beside his starter, presses **Rescan**,
-   ticks the mod and presses **Play**.
+4. He puts the file in the mods folder shown in his starter (by default
+   `mods` beside it), presses **Rescan**, ticks the mod and presses **Play**.
 
 Keep the published file out of your own mods folder: your folder `goblin-road` is
 there, and one mod must not lie there twice.
