@@ -116,15 +116,16 @@ func uniqueSackRecords(roots []*Record) []*Record {
 	return records
 }
 
-func (w *walker) groundCountedList(name, class string, refOffsets ...*[]int) ([]*Record, error) {
+func (w *walker) groundCountedList(name, class string, empty bool, refOffsets ...*[]int) ([]*Record, error) {
 	n, err := w.referenceCount(name, class)
 	if err != nil {
 		return nil, err
 	}
-	return w.groundList(name, n, class, refOffsets...)
+	return w.groundList(name, n, class, empty, refOffsets...)
 }
 
-func (w *walker) groundList(name string, n uint32, class string, refOffsets ...*[]int) ([]*Record, error) {
+// groundList leaves an empty place out where empty admits one.
+func (w *walker) groundList(name string, n uint32, class string, empty bool, refOffsets ...*[]int) ([]*Record, error) {
 	if n > maxListElements || uint64(n) > uint64(w.Remaining()/2) {
 		return nil, fmt.Errorf("sav: %s count %d exceeds bounded remaining data", name, n)
 	}
@@ -136,6 +137,9 @@ func (w *walker) groundList(name string, n uint32, class string, refOffsets ...*
 		record, err := w.object(0)
 		if err != nil {
 			return nil, fmt.Errorf("sav: %s %d: %w", name, i, err)
+		}
+		if record == nil && empty {
+			continue
 		}
 		if record == nil || !groundClass(record.Class, class) {
 			return nil, fmt.Errorf("sav: %s %d is null or not a %s", name, i, class)

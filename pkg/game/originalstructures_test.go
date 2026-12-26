@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -305,34 +306,89 @@ func TestOriginalStructuresUniqueJoinAndCountedLimits(t *testing.T) {
 	}
 }
 
-func TestOriginalStructuresRejectedAppLoadKeepsLiveSession(t *testing.T) {
-	for _, targetCollision := range []bool{false, true} {
-		f := structureFixtureFront(t, 51, 52, 53)
-		rows := structureFixtureRows()
-		if targetCollision {
-			f = structureFixtureFront(t, 51, 51, 53)
-		} else {
-			rows = append(rows, rows[1])
+func TestOriginalStructuresAuthoredIDsAndMapCollision(t *testing.T) {
+	f := structureFixtureFront(t, 51, 51, 53)
+	rows := structureFixtureRows()
+	app := f.App("1098 refusal")
+	if err := app.OpenMission(f.MissionOpener(10)); err != nil {
+		t.Fatal(err)
+	}
+	old := f.live
+	before, _, err := f.Snapshot(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opener, _, err := f.RestoreOriginal(structureFixtureSave(rows))
+	if err == nil {
+		err = app.OpenMission(opener)
+	}
+	if err == nil || !strings.Contains(err.Error(), "ambiguous") {
+		t.Fatalf("ambiguous map collision accepted: %v", err)
+	}
+	after, _, err := f.Snapshot(true)
+	if err != nil || f.live != old || !reflect.DeepEqual(before, after) {
+		t.Fatalf("refused load changed live session: %v", err)
+	}
+
+	f = structureFront(t)
+	rows = structureFixtureRows()
+	rows = append(rows, rows[1])
+	fixture := structureFixtureSave(rows)
+	app = f.App("repeated authored ID")
+	if err := app.OpenMission(f.MissionOpener(10)); err != nil {
+		t.Fatal(err)
+	}
+	originals := t.TempDir()
+	if err := os.WriteFile(filepath.Join(originals, "game9999.sav"), fixture, 0600); err != nil {
+		t.Fatal(err)
+	}
+	store := SaveStore{Dir: t.TempDir()}
+	save, list, load := f.SaveSeams(store, OriginalStore{Dir: originals}, nil)
+	app.SetSaveSeams(save, list, load)
+	groundAppLoad(t, app, list, "game9999.sav")
+	sources, _, present := f.live.world.SavedStructures()
+	if !present || len(sources) != 4 {
+		t.Fatalf("restored structures = %+v, present %t", sources, present)
+	}
+	var ids, keys []uint32
+	var last sim.StructureID
+	for _, s := range sources {
+		ids = append(ids, uint32(s.ID))
+		keys = append(keys, s.SourceKey)
+		if s.AuthoredID == 52 && s.HasAuthored {
+			last = s.ID
 		}
-		app := f.App("1098 refusal")
-		if err := app.OpenMission(f.MissionOpener(10)); err != nil {
-			t.Fatal(err)
-		}
-		old := f.live
-		before, _, err := f.Snapshot(true)
-		if err != nil {
-			t.Fatal(err)
-		}
-		opener, _, err := f.RestoreOriginal(structureFixtureSave(rows))
-		if err == nil {
-			err = app.OpenMission(opener)
-		}
-		if err == nil || !strings.Contains(err.Error(), "ambiguous") {
-			t.Fatalf("ambiguous load accepted: %v", err)
-		}
-		after, _, err := f.Snapshot(true)
-		if err != nil || f.live != old || !reflect.DeepEqual(before, after) {
-			t.Fatalf("refused load changed live session: %v", err)
-		}
+	}
+	if len(slices.Compact(slices.Clone(ids))) != 4 || len(slices.Compact(slices.Clone(keys))) != 4 {
+		t.Fatalf("repeated authored structures lost distinct identities: ids=%v keys=%v", ids, keys)
+	}
+	sf, err := sav.Open(fixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := originalLoad{ms: &Mission{Map: f.live.mission.state.Map, World: f.live.world, Party: f.live.mission.state.Party}, src: &originalSource{sf: sf}, registry: &originalActorRegistry{}}
+	if got := src.scriptRecordSource().Structures[52]; got != last || last == 0 {
+		t.Fatalf("script table maps 52 to %d, want last structure %d", got, last)
+	}
+	if err := app.HeadlessKey("escape"); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.HeadlessGameMenuAction("save"); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := store.List()
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("SAVE = %+v %v: %s", entries, err, app.HeadlessMessage())
+	}
+	raw, err := os.ReadFile(filepath.Join(store.Dir, entries[0].Name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := sav.DecodeDocumentData(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.World.Buildings) != 4 {
+		t.Fatalf("saved Building roots = %v, want four", doc.World.Buildings)
 	}
 }

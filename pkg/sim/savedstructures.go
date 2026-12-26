@@ -116,7 +116,6 @@ func validateSavedStructures(structures []Structure, source []SavedStructure, ce
 	keys := make(map[uint32]bool, len(source))
 	archives := make(map[uint16]bool, len(source))
 	authored := make(map[uint32]bool, len(source))
-	authoredIDs := make(map[uint32]SavedStructureClass, len(source))
 	for i, s := range source {
 		if s.ID != structures[i].ID || (i > 0 && s.ID <= source[i-1].ID) {
 			return fmt.Errorf("saved structures: invalid native ordering at %d", i)
@@ -126,15 +125,11 @@ func validateSavedStructures(structures []Structure, source []SavedStructure, ce
 		}
 		keys[s.SourceKey], archives[s.ArchiveIndex] = true, true
 		if (!s.HasAuthored && s.AuthoredIndex != 0) ||
-			(s.HasAuthored && (s.AuthoredID == 0 || authored[s.AuthoredIndex] || uint32(s.ID) != s.AuthoredIndex)) ||
-			(s.AuthoredID != 0 && authoredIDs[s.AuthoredID] != 0 && (!s.Class.Generated() || !authoredIDs[s.AuthoredID].Generated())) {
+			(s.HasAuthored && (s.AuthoredID == 0 || authored[s.AuthoredIndex] || uint32(s.ID) != s.AuthoredIndex)) {
 			return fmt.Errorf("saved structures: ambiguous authored binding at %d", i)
 		}
 		if s.HasAuthored {
 			authored[s.AuthoredIndex] = true
-		}
-		if s.AuthoredID != 0 {
-			authoredIDs[s.AuthoredID] = s.Class
 		}
 		st := structures[i]
 		if st.Col != int32(s.Position[0]) || st.Row != int32(s.Position[1]) {

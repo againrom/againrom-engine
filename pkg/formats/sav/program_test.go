@@ -333,6 +333,9 @@ type walkFixture struct {
 	// walker that read only the first would still pass on one group.
 	groups       int
 	spellEffects func(*stream)
+	buildings    func(*stream)
+	sacks        func(*stream)
+	extra        func(*stream)
 	// morePlayers writes further top-level Player records after the first.
 	morePlayers []func(*stream)
 	// second writes a `Bsg&` file in the second game's record shapes; town
@@ -446,7 +449,11 @@ func (f walkFixture) worldEnd(s *stream) []byte {
 		return f.trailer(s)
 	}
 	s.u8(1)
-	s.u32(0) // Buildings
+	if f.buildings != nil {
+		f.buildings(s)
+	} else {
+		s.u32(0) // Buildings
+	}
 	if f.spellEffects != nil {
 		f.spellEffects(s)
 	} else {
@@ -464,12 +471,24 @@ func (f walkFixture) worldEnd(s *stream) []byte {
 			f.session(session)
 		}
 		s.b = append(s.b, session...)
-		s.u32(0) // Sacks
-		s.u32(0) // the extra Token list
+		if f.sacks != nil {
+			f.sacks(s)
+		} else {
+			s.u32(0) // Sacks
+		}
+		if f.extra != nil {
+			f.extra(s)
+		} else {
+			s.u32(0) // the extra Token list
+		}
 	} else {
 		s.u16(0) // terrain cells
 		s.raw(4+4374, 0)
-		s.u32(0) // Sacks
+		if f.sacks != nil {
+			f.sacks(s)
+		} else {
+			s.u32(0) // Sacks
+		}
 	}
 	return f.trailer(s)
 }

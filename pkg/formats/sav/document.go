@@ -42,7 +42,7 @@ func (f *File) exactDocument() (*document, bool, error) {
 		return nil, false, err
 	}
 	deadRoots := DocumentDeadRootLocation{CountOff: w.Off}
-	dead, err := w.groundCountedList("dead actors", "Unit", &deadRoots.RefOffs)
+	dead, err := w.groundCountedList("dead actors", "Unit", false, &deadRoots.RefOffs)
 	if err != nil {
 		return nil, false, err
 	}
@@ -55,12 +55,12 @@ func (f *File) exactDocument() (*document, bool, error) {
 	if present {
 		var err error
 		buildingsOff := w.Off
-		doc.buildings, err = w.groundCountedList("Buildings", "Building")
+		doc.buildings, err = w.groundCountedList("Buildings", "Building", true)
 		if err != nil {
 			return nil, true, err
 		}
 		buildingsEnd := w.Off
-		doc.effects, err = w.groundCountedList("SpellEffects", savedclass.SpellEffectName)
+		doc.effects, err = w.groundCountedList("SpellEffects", savedclass.SpellEffectName, true)
 		if err != nil {
 			return nil, true, err
 		}
@@ -74,12 +74,12 @@ func (f *File) exactDocument() (*document, bool, error) {
 				doc.priorItems[record] = true
 			}
 		}
-		doc.sacks, err = w.groundCountedList("Sacks", "Sack")
+		doc.sacks, err = w.groundCountedList("Sacks", "Sack", true)
 		if err != nil {
 			return nil, true, err
 		}
 		if w.profile().extraList {
-			doc.extra, err = w.groundCountedList("extra Tokens", "Token")
+			doc.extra, err = w.groundCountedList("extra Tokens", "Token", true)
 			if err != nil {
 				return nil, true, err
 			}

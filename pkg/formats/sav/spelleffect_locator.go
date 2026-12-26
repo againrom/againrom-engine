@@ -34,7 +34,7 @@ func (f *File) SpellEffectArchiveLocation() (SpellEffectArchiveLocation, bool, e
 	if _, err := w.playerRecords(f.Head.PlayerCount); err != nil {
 		return SpellEffectArchiveLocation{}, false, err
 	}
-	if _, err := w.groundCountedList("dead actors", "Unit"); err != nil {
+	if _, err := w.groundCountedList("dead actors", "Unit", false); err != nil {
 		return SpellEffectArchiveLocation{}, false, err
 	}
 	worldFlag, err := w.U8("world selector")
@@ -45,7 +45,7 @@ func (f *File) SpellEffectArchiveLocation() (SpellEffectArchiveLocation, bool, e
 	if !present {
 		return SpellEffectArchiveLocation{}, false, nil
 	}
-	if _, err := w.groundCountedList("Buildings", "Building"); err != nil {
+	if _, err := w.groundCountedList("Buildings", "Building", true); err != nil {
 		return SpellEffectArchiveLocation{}, true, err
 	}
 	loc := SpellEffectArchiveLocation{Off: w.Off, NextIndex: int(w.next), Classes: w.classes}

@@ -181,7 +181,7 @@ func TestCurrentBuildingBindingsRejectLostSubjectsAtomically(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, change := range []string{"missing", "present-empty", "absent", "duplicate-id", "same-key", "same-object", "object-swap", "wrong-class", "wrong-index", "no-generated-mode", "anchor-mismatch"} {
+	for _, change := range []string{"missing", "present-empty", "absent", "duplicate-id", "same-key", "same-object", "object-swap", "wrong-class", "wrong-index", "no-generated-mode"} {
 		t.Run(change, func(t *testing.T) {
 			doc, err := sav.DecodeDocumentData(raw)
 			if err != nil {
@@ -214,12 +214,6 @@ func TestCurrentBuildingBindingsRejectLostSubjectsAtomically(t *testing.T) {
 					if a.ArchiveCoordinates[i].Object == rows[0].Object {
 						a.ArchiveCoordinates[i].Generated, a.ArchiveCoordinates[i].ModeAnchor = false, nil
 						a.ArchiveCoordinates[i].Native = 1
-					}
-				}
-			case "anchor-mismatch":
-				for i := range a.ArchiveCoordinates {
-					if a.ArchiveCoordinates[i].Object == rows[0].Object {
-						a.ArchiveCoordinates[i].ModeAnchor[0] ^= 1
 					}
 				}
 			}

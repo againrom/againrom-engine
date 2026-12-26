@@ -57,17 +57,16 @@ func applyOriginalStructuresCurrent(ms *Mission, source []sav.Building, present 
 	var structures []sim.Structure
 	var sources []sim.SavedStructure
 	var counts originalStructureCounts
-	seen := make(map[uint32]bool)
+	lastAuthored := make(map[uint32]int, len(source))
+	for i, s := range source {
+		if s.AuthoredID != 0 {
+			lastAuthored[s.AuthoredID] = i
+		}
+	}
 	byKey := make(map[uint32]sim.StructureID)
 	matched := make(map[int]bool)
 	slots := map[sim.StructureID]int32{}
 	for i, s := range source {
-		if subjects == nil && s.AuthoredID != 0 && seen[s.AuthoredID] {
-			return fmt.Errorf("original structures: ambiguous authored ID %d", s.AuthoredID)
-		}
-		if s.AuthoredID != 0 {
-			seen[s.AuthoredID] = true
-		}
 		targets := byMapID[savedStructureWord(s.AuthoredID)]
 		if subjects == nil && len(targets) > 1 {
 			if s.AuthoredID <= 0xffff {
@@ -75,6 +74,7 @@ func applyOriginalStructuresCurrent(ms *Mission, source []sav.Building, present 
 			}
 			targets = nil
 		}
+		last := s.AuthoredID == 0 || lastAuthored[s.AuthoredID] == i
 		id := sim.StructureID(len(ms.Map.Objects) + i)
 		ss := sim.SavedStructure{SourceKey: s.Identity, ArchiveIndex: s.ArchiveIndex,
 			AuthoredID: s.AuthoredID, Position: s.Position, RuntimeID: s.RuntimeID,
@@ -88,7 +88,7 @@ func applyOriginalStructuresCurrent(ms *Mission, source []sav.Building, present 
 			if row.HasAuthored {
 				matched[int(row.AuthoredIndex)] = true
 			}
-		} else if len(targets) == 1 && !matched[targets[0]] {
+		} else if last && len(targets) == 1 && !matched[targets[0]] {
 			id = sim.StructureID(targets[0])
 			ss.HasAuthored, ss.AuthoredIndex = true, uint32(targets[0])
 			matched[targets[0]] = true

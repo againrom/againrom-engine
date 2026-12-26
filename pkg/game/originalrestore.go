@@ -607,10 +607,15 @@ func (l originalLoad) scriptRecordSource() scriptRecordSource {
 	}
 	if rows, _, ok := ms.World.SavedStructures(); ok {
 		source.Structures = make(map[uint16]sim.StructureID)
+		authoredWord := make(map[uint16]bool)
 		for _, row := range rows {
 			word := savedStructureWord(row.AuthoredID)
-			if _, held := source.Structures[word]; word != 0 && (!held || row.HasAuthored) {
+			if word == 0 {
+				continue
+			}
+			if _, held := source.Structures[word]; !held || row.HasAuthored || !authoredWord[word] {
 				source.Structures[word] = row.ID
+				authoredWord[word] = row.HasAuthored
 			}
 		}
 	}

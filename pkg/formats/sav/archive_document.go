@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"fmt"
+	"slices"
 
 	"againrom/pkg/scriptprofile"
 )
@@ -262,7 +263,7 @@ func parseArchiveDocumentFor(body []byte, prof *Profile) (*archiveDocument, erro
 	if err != nil {
 		return nil, err
 	}
-	d.dead, err = w.completeCountedRoots("dead actors", "Unit")
+	d.dead, err = w.completeCountedRoots("dead actors", "Unit", false)
 	if err != nil {
 		return nil, err
 	}
@@ -274,11 +275,11 @@ func parseArchiveDocumentFor(body []byte, prof *Profile) (*archiveDocument, erro
 	if present {
 		world := &archiveWorld{}
 		d.world = world
-		world.buildings, err = w.completeCountedRoots("Buildings", "Building")
+		world.buildings, err = w.completeCountedRoots("Buildings", "Building", true)
 		if err != nil {
 			return nil, err
 		}
-		world.effects, err = w.completeCountedRoots("SpellEffects", savedclass.SpellEffectName)
+		world.effects, err = w.completeCountedRoots("SpellEffects", savedclass.SpellEffectName, true)
 		if err != nil {
 			return nil, err
 		}
@@ -302,12 +303,12 @@ func parseArchiveDocumentFor(body []byte, prof *Profile) (*archiveDocument, erro
 		if err != nil {
 			return nil, fmt.Errorf("sav: session: %w", err)
 		}
-		world.sacks, err = w.completeCountedRoots("Sacks", "Sack")
+		world.sacks, err = w.completeCountedRoots("Sacks", "Sack", true)
 		if err != nil {
 			return nil, err
 		}
 		if prof.extraList {
-			if world.extra, err = w.completeCountedRoots("extra Tokens", "Token"); err != nil {
+			if world.extra, err = w.completeCountedRoots("extra Tokens", "Token", true); err != nil {
 				return nil, err
 			}
 		}
@@ -355,12 +356,15 @@ func (w *walker) completeRoots(name string, n uint32, class string, nullable boo
 	return out, nil
 }
 
-func (w *walker) completeCountedRoots(name, class string) ([]*Record, error) {
+// completeCountedRoots leaves an empty place out where empty admits one
+// (SAV-2054, R2-SESSION-996).
+func (w *walker) completeCountedRoots(name, class string, empty bool) ([]*Record, error) {
 	n, err := w.referenceCount(name, class)
 	if err != nil {
 		return nil, err
 	}
-	return w.completeRoots(name, n, class, false)
+	roots, err := w.completeRoots(name, n, class, empty)
+	return slices.DeleteFunc(roots, func(r *Record) bool { return r == nil }), err
 }
 
 func (d *archiveDocument) rootLists() []*[]*Record {
