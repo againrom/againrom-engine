@@ -3,8 +3,6 @@ package game
 import (
 	"cmp"
 	"fmt"
-	"image"
-	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -63,38 +61,10 @@ func (s *mapInspectionEdits) characterFace(key string, r mod.CharacterRow) ui.In
 		return f
 	}
 	dir, face := data.FigureFor(d.TypeID, d.Face, d.Gender)
-	f.Choices = append(f.Choices, x.figureFaceChoices(dir)...)
-	f.Icons = maps.Clone(x.recordPictures[fmt.Sprintf("face:%s", dir)])
-	if f.Icons == nil {
-		f.Icons = map[int64]*image.RGBA{}
-	}
+	faces, pictures := s.figureFaces(dir)
+	f.Choices, f.Icons = append(f.Choices, faces...), pictures
 	f.Icons[0] = f.Icons[int64(face)]
-	s.addModDolls(&f, dir)
 	return f
-}
-
-// addModDolls adds to the face choice f one choice per doll of the open mod
-// drawn in figure folder dir, with its picture from the mod's own bytes, read
-// on every call so a doll added or removed shows at once.
-func (s *mapInspectionEdits) addModDolls(f *ui.InspectionField, dir data.FigureDir) {
-	project, err := s.projectOrOpen()
-	if err != nil {
-		return
-	}
-	held, err := s.heldRows(project, nil, mod.DollsFile)
-	if err != nil {
-		return
-	}
-	for _, d := range held.Dolls.Dolls {
-		face := int64(d.Face)
-		if d.Figure != string(dir) || slices.ContainsFunc(f.Choices, func(c ui.InspectionChoice) bool { return c.Value == face }) {
-			continue
-		}
-		f.Choices = append(f.Choices, s.inspector.textChoice(face, strconv.Itoa(int(d.Face))))
-		if pic, err := modPictureRGBA(d.PictureBytes, dollPictureRule()); err == nil {
-			f.Icons[face] = pic
-		}
-	}
 }
 
 // charactersPlaced puts the companion fields of the page's fields out, from

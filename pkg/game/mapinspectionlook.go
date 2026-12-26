@@ -1,8 +1,6 @@
 package game
 
 import (
-	"fmt"
-
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
 	"againrom/pkg/ui"
@@ -41,7 +39,7 @@ func (u *unitTemplateView) unitFieldValue(row *ui.InspectionField) {
 	if u != nil && row.Key == "face" {
 		dir, _, ok := mapload.PlacedFigure(u.m.Units[u.index], u.s.inspector.table)
 		if ok {
-			row.Icons = u.s.inspector.recordPictures[fmt.Sprintf("face:%s", dir)]
+			_, row.Icons = u.s.figureFaces(dir)
 		}
 	}
 	if u == nil || row.Key != "sex" || u.m.Units[u.index].ClassSubID&0x7f != 0 {

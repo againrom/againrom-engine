@@ -4683,7 +4683,9 @@ origin = "second-game:1003"    # optional, written by the editor: the doll of th
 
 The picture is a 160 by 240 PNG whose pixels are clear or opaque, with at most 256 colours. A character
 takes the doll by naming the face in `data/characters.toml` (`face = 70`) on a kind of the same figure folder;
-worn layers are drawn over it as over an install's doll. The Dolls page of the editor adds a doll from a PNG at the first free face, edits its figure and face, changes its
+worn layers are drawn over it as over an install's doll. The card of a person placed on a map offers the open mod's dolls of his
+figure folder in its Face list, after the game's faces; a face whose doll the mod no longer holds is named there and by the
+map check (`unit-face`). The Dolls page of the editor adds a doll from a PNG at the first free face, edits its figure and face, changes its
 picture and removes it. The file can also be written by hand.
 
 With the other game's install named (`second-game`), the page's **Import a doll from the other game** (`dollimport`)

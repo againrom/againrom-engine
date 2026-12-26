@@ -27,6 +27,26 @@ func PlacedFigure(u alm.Unit, t *Table) (data.FigureDir, int, bool) {
 	return dir, face, true
 }
 
+// AuthoredFace is the figure a placed person's own face byte names, and false
+// for a placement the constructor reads no face byte of.
+func AuthoredFace(u alm.Unit, t *Table) (data.FigureDir, int, bool) {
+	r := Resolve(u, t)
+	if r.Arm == ArmUnits || !r.Found() || r.BuiltAsHero(u, t) {
+		return "", 0, false
+	}
+	c := t.humans()
+	d, err := data.NewHumanDef(c.EntryName(r.Index), c.EntryParams(r.Index))
+	if err != nil || !data.ComposesFigure(d.TypeID) {
+		return "", 0, false
+	}
+	b, stored := t.unitKeys().placedFaceByte(u, r.Arm)
+	if !stored {
+		return "", 0, false
+	}
+	dir, face := data.FigureForFaceByte(d.TypeID, b)
+	return dir, face, true
+}
+
 // placedFigure is PlacedFigure for a placement whose resolution and row the
 // caller already holds.
 func placedFigure(u alm.Unit, r Resolution, d data.HumanDef, t *Table) (data.FigureDir, int) {

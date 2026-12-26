@@ -5,11 +5,13 @@ import (
 	"bytes"
 	"fmt"
 	"maps"
+	"reflect"
 	"strconv"
 	"strings"
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -24,6 +26,8 @@ type inspectionUnitViews struct {
 	// each unit's name without its authored one.
 	names     map[uint16]string
 	kindNames map[int]string
+	// dolls are the open mod's dolls the pictures were composed with.
+	dolls []mod.Doll
 	// source is the model bytes the world was built from.
 	source   []byte
 	world    *mapWorld
@@ -142,6 +146,9 @@ func (s *mapInspectionEdits) UnitSettings(index int, values []ui.InspectionField
 		trial.stage = nil
 	}
 	c := trial.unitViewCache()
+	if dolls := trial.inspector.modDollList(trial.workspace); !reflect.DeepEqual(c.dolls, dolls) {
+		c.pictures, c.dolls = nil, dolls
+	}
 	if c.entities != nil {
 		if index >= 0 && index < len(c.entities) {
 			entity := c.entities[index]
@@ -164,8 +171,10 @@ func (s *mapInspectionEdits) UnitSettings(index int, values []ui.InspectionField
 		}
 		id := sim.EntityID(entity.ID)
 		c.pictures[entity.ID] = nil
-		if fig, ok := mw.figures[id]; ok {
-			r := speakerResolver{src: s.inspector.archives.artSource(), figure: &fig, equipment: mw.equipmentOf(id),
+		_, face, authored := mapload.AuthoredFace(m.Units[index], s.inspector.table)
+		// A face no doll answers has no picture; the card names it.
+		if fig, ok := mw.figures[id]; ok && !(authored && trial.faceLost(fig.Dir, face)) {
+			r := speakerResolver{src: trial.figureArt(), figure: &fig, equipment: mw.equipmentOf(id),
 				npcFaces: speakerFaces(s.inspector.table)}
 			speaker := -1
 			if id, _ := mapload.Identify(m.Units[index], s.inspector.table); id.Kind == mapload.UnitNamed {

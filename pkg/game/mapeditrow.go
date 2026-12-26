@@ -268,7 +268,7 @@ var editRows = map[alm.Format]*editRow{
 		reportRules: map[string]bool{
 			"terrain-planes": true, ruleTextsFolder: true, ruleMapDecode: true, "mission-build": true,
 			"record-outside": true, "script-reference": true, "owner-slot": true, "item-code": true,
-			"structure-kind": true, "global-undeclared": true, "doll-value": true, "unit-terrain": true, "unit-owner": true,
+			"structure-kind": true, "global-undeclared": true, "doll-value": true, "unit-face": true, "unit-terrain": true, "unit-owner": true,
 			"left-out": true, "structure-overlap": true, "structure-border": true, ui.RuleVictory: true, "stock-link": true, "build-action-slot": true,
 			ruleExtendedName: true, "sack-duplicate": true, ui.RuleDropCell: true, "mod-message-text": true,
 			"outside-campaign": true, "registry-enemy": true, ui.RulePlayerSight: true, ui.RuleVariableCell: true,

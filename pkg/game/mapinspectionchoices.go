@@ -231,11 +231,17 @@ func faceChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionChoice 
 	if err != nil || a.index < 0 || a.index >= len(m.Units) {
 		return out
 	}
-	dir, _, ok := mapload.PlacedFigure(m.Units[a.index], s.inspector.table)
+	u := m.Units[a.index]
+	dir, _, ok := mapload.PlacedFigure(u, s.inspector.table)
 	if !ok {
 		return out
 	}
-	return append(out, s.inspector.figureFaceChoices(dir)...)
+	faces, _ := s.figureFaces(dir)
+	out = append(out, faces...)
+	if _, face, stored := mapload.AuthoredFace(u, s.inspector.table); stored && !hasFace(faces, int64(face)) {
+		out = append(out, s.inspector.textChoice(int64(face), fmt.Sprintf(s.inspector.word("editor.unit.look.nodoll"), face)))
+	}
+	return out
 }
 
 func (x *MapInspector) figureFaceChoices(dir data.FigureDir) []ui.InspectionChoice {
@@ -249,10 +255,9 @@ func (x *MapInspector) figureFaceChoices(dir data.FigureDir) []ui.InspectionChoi
 	var choices []ui.InspectionChoice
 	pictures := map[int64]*image.RGBA{}
 	for face := int64(1); face <= 127; face++ {
-		doll, _ := composeFigure(x.archives.artSource(), figureOptions{Equipment: data.Equipment{}, Fig: figureID{Dir: dir, Face: int(face)}})
-		if doll.Figure != nil {
+		if figure := x.gameFigure(dir, int(face)); figure != nil {
 			choices = append(choices, x.textChoice(face, fmt.Sprintf("%d", face)))
-			pictures[face] = doll.Figure
+			pictures[face] = figure
 		}
 	}
 	x.recordOptions[cache] = choices

@@ -27,6 +27,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] In town a hero or companion who carries more than he can bear now shows and saves his lower speed, as in a mission. Before, the town showed his full speed.
 - [ROM2] A hero sent far away whose path is closed on the way now keeps the order and no longer starts attacking the units around him.
 
+### For map makers and modders
+
+- [ROM1] The card of a person placed on a map now offers the open mod's dolls after the game's faces, and a face whose doll is gone is named in the card and in the map check. Before, only the Characters page offered them.
+
 ## 0.181.0
 
 ### For players

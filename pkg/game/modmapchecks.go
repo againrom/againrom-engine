@@ -70,6 +70,7 @@ type modMapContext struct {
 	language string
 	files    []mod.InstallFile
 	towns    mod.TownData
+	dolls    []mod.Doll
 }
 
 // modMapAnswer is what one row answered: opened, its map decoded; checked,
@@ -88,7 +89,7 @@ func (k *modMapChecks) within(c modMapContext) *modMapChecks {
 	}
 	was := k.against
 	if was.base != c.base || was.source != c.source || was.language != c.language ||
-		!equalFiles(was.files, c.files) || !reflect.DeepEqual(was.towns, c.towns) {
+		!equalFiles(was.files, c.files) || !reflect.DeepEqual(was.towns, c.towns) || !reflect.DeepEqual(was.dolls, c.dolls) {
 		*k = modMapChecks{against: c, files: k.files}
 	}
 	return k

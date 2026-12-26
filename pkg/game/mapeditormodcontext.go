@@ -90,7 +90,7 @@ func (x *MapInspector) admittedFork(result modrt.Result, kept *modMapChecks) (*F
 	table.Mods = mapload.ModContext{}
 	archives.Containers, archives.mods = archives.Containers.Fork(), nil
 	archives.mapChecks = kept.within(modMapContext{base: base.table, source: x.archives, language: archives.Base.Profile.Language,
-		files: result.Files.Files, towns: result.Towns})
+		files: result.Files.Files, towns: result.Towns, dolls: result.Data.Dolls.Dolls})
 	served, defs := &archives, &Definitions{Table: &table}
 	var sounds *SoundBank
 	if soundFiles := x.forkedInstallSounds(); soundFiles != nil {

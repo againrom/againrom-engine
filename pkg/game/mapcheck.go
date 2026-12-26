@@ -123,6 +123,10 @@ var mapRules = []mapRule{
 		Authority: "DIV-6673; pkg/mod/dolls.go DollValue, DollOfValue; data/dolls.toml of the open mod",
 		Meaning:   "a change-doll action names a doll the open mod does not have: such a doll draws no figure",
 		run:       (*mapCheck).dollValue},
+	{ID: "unit-face", Error: false,
+		Authority: "ALM-FLAGPATH-109, DLG-FACEBYTE-043; data/dolls.toml of the open mod",
+		Meaning:   "a placed person has a face with no doll, neither the game's nor the mod's: he draws no figure",
+		run:       (*mapCheck).unitFace},
 	{ID: ruleExtendedName, Error: false,
 		Authority: "ALM-REQ-055; the .almx name gate",
 		Meaning:   "the map carries the extended script record under a name other than .almx: it plays here with the record, and the original game does not run its triggers",
@@ -644,6 +648,39 @@ func (c *mapCheck) scriptReference() []mapHit {
 						Text: c.say("editor.check.ref.group.empty", c.nodeKind(family.kind), n.ID, n.Opcode, n.Value[p], c.tail("script-reference", ""))})
 				}
 			}
+		}
+	}
+	return out
+}
+
+// unitFace warns of a placed person whose face byte names a doll neither the
+// game nor the mod has.
+func (c *mapCheck) unitFace() []mapHit {
+	if c.x == nil || c.x.table == nil || c.x.archives == nil || c.x.archives.Containers == nil {
+		return nil
+	}
+	held := map[int32]bool{}
+	for _, r := range c.dolls {
+		held[mod.DollValue(r.Figure, r.Face)] = true
+	}
+	lost := map[int32]bool{}
+	var out []mapHit
+	for i, u := range c.m.Units {
+		dir, face, ok := mapload.AuthoredFace(u, c.x.table)
+		if !ok {
+			continue
+		}
+		v := mod.DollValue(string(dir), int32(face))
+		if held[v] {
+			continue
+		}
+		missing, known := lost[v]
+		if !known {
+			missing = c.x.gameFigure(dir, face) == nil
+			lost[v] = missing
+		}
+		if missing {
+			out = append(out, mapHit{Kind: ui.KindUnit, Index: i, Cell: unitCell(u), HasCell: true, Text: c.say("editor.check.face", face, dir)})
 		}
 	}
 	return out
