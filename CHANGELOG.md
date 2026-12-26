@@ -147,6 +147,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In a network game, a pending drop follows its stack when another item leaves the pack. You can still give orders for the item that took its place.
 - [BASE] Equipment made of a material added by a mod keeps its magic capacity after a save in town or on a mission.
 - [ROM2] Saving a bag with thousands of heavy items from a mod no longer turns its weight negative.
+- [BASE] After you reorder mods, equipment made from a mod material keeps its quality and material when you load a save. Companions away from the party keep the right equipment too.
+- [BASE] You can scroll through long messages at startup to read the crash report and save folder locations.
 
 ### For map makers and modders
 
@@ -191,6 +193,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The trigger wizard's list of groups now says whose each group is, who is in it and where it stands, so two groups of one size can be told apart.
 - [BASE] The message window of the map editor now says under a line with npc 1 to 15 that these are the catapult, the ballista and kinds of hired soldiers, not persons of the map.
 - [BASE] The refusal of `class` or `sex` on a campaign mission no longer says that such a mission plays for every starting hero.
+- [ROM2] Changing one material on an existing item keeps the materials available at the two highest quality levels.
+- [BASE] Armour and shields added by a mod also take materials based on their starting material. In the editor you can change each variant’s name or picture, or turn it off.
+- [BASE] The item grid no longer offers mod materials for clothing layers that cannot use them.
+- [BASE] You can open each map and mod by name even when another name already includes the folder or number the editor adds to tell them apart.
 
 ## 0.180.0
 

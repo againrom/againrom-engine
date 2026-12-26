@@ -119,7 +119,7 @@ func itemRecordOwner(items mod.ItemData, install []installItem, name string) str
 type itemBase struct {
 	id, label, block, key, sprite string
 	it                            installItem
-	grid                          bool
+	grid, layer                   bool
 	filled, total                 int
 	icon                          *image.RGBA
 }
@@ -177,6 +177,9 @@ func itemGridMasks(b itemBase, items mod.ItemData, t *mapload.Table) (shipped, n
 	tiers, _ := itemGridSize(t)
 	for shape := range tiers {
 		for material := range data.Materials(t.Materials) {
+			if b.layer && data.OwnNumber(material) != 0 {
+				continue
+			}
 			p, base := itemPair{shape, material}, data.BaseMaterial(material)
 			has := b.it.masks[shape]&(1<<uint(base)) != 0
 			if allow, ok := said[itemPair{shape, base}]; ok && base != material {
@@ -221,14 +224,13 @@ func (x *MapInspector) installKindName(it installItem) string {
 // game makes no item of, the mod's treasures, and the records of no base.
 func (s *mapInspectionEdits) itemBases(items mod.ItemData, install []installItem, t *mapload.Table) []itemBase {
 	x := s.inspector
-	tiers, materials := itemGridSize(t)
 	var out []itemBase
 	count := func(b *itemBase) {
 		if t == nil {
 			return
 		}
 		_, now := itemGridMasks(*b, items, t)
-		b.filled, b.total = itemFilled(now), tiers*materials
+		b.filled, b.total = itemFilled(now), len(now)
 		b.label = fmt.Sprintf(x.word("editor.items.grid.count"), b.label, b.filled, b.total)
 	}
 	for _, slot := range mod.EquipmentSlots() {
@@ -254,7 +256,7 @@ func (s *mapInspectionEdits) itemBases(items mod.ItemData, install []installItem
 				out = append(out, b)
 			case r.Kind == mod.ItemArmour && r.SlotNo == slot.Number:
 				b := itemBase{id: "item:" + r.Key, key: r.Key, label: fmt.Sprintf(x.word("editor.items.grid.own"), itemPlaceName(r.Name, r.Key)),
-					block: block, it: ownArmourItem(r, install), grid: true, sprite: r.Sprite, icon: s.itemsPicture(r.Sprite, installOf(install, r.StandIn).code)}
+					block: block, it: ownArmourItem(r, install), grid: true, layer: r.Layer != "", sprite: r.Sprite, icon: s.itemsPicture(r.Sprite, installOf(install, r.StandIn).code)}
 				count(&b)
 				out = append(out, b)
 			}
@@ -548,6 +550,9 @@ func (s *mapInspectionEdits) itemGridField(t *mapload.Table, b itemBase, shipped
 	}
 	records := s.cellSprites(t, b)
 	for _, m := range materialOrder(t.Materials) {
+		if _, ok := shipped[itemPair{0, m}]; !ok {
+			continue
+		}
 		used := slices.ContainsFunc(install, func(it installItem) bool {
 			return slices.ContainsFunc(it.masks[:], func(w uint16) bool { return w&(1<<uint(data.BaseMaterial(m))) != 0 })
 		})
@@ -650,10 +655,10 @@ func chosenGridCell(at *fieldAt) *gridCell {
 	}
 	c := &gridCell{b: b}
 	shape, material := itemCellOf(max(at.s.itemCell, 1))
-	if tiers, _ := itemGridSize(t); at.s.itemCell < 1 || shape >= tiers || !hasMaterial(t.Materials, material) {
+	shipped, now := itemGridMasks(b, at.d.Items, t)
+	if _, ok := shipped[itemPair{shape, material}]; at.s.itemCell < 1 || !ok {
 		return c
 	}
-	shipped, now := itemGridMasks(b, at.d.Items, t)
 	c.cell, c.shape, c.material, c.was, c.is = at.s.itemCell, shape, material, shipped[itemPair{shape, material}], now[itemPair{shape, material}]
 	c.code = at.x.itemCellCode(b, shape, material)
 	c.name = at.x.itemCellName(t, b, c.code, shape, material)
@@ -721,15 +726,15 @@ var gridCells = &recordKind[gridCell]{words: "editor.items.", find: chosenGridCe
 		return at.only(at.r.own(), func() shown { return at.oneOf(v, "editor.items.no", "editor.items.yes") })
 	}, set: func(at *gridCellAt) error { gridCellRecord(at).NoShop = at.value == "1"; return nil }},
 }, cellDollRows(), []fieldRow[gridCell]{
-	{key: "cell.own", word: "cell.ownrow", when: func(c *gridCell) bool { return c.games() && c.b.ownArmour() }, show: func(at *gridCellAt) shown {
+	{key: "cell.own", word: "cell.ownrow", when: func(c *gridCell) bool { return c.games() && !c.own() }, show: func(at *gridCellAt) shown {
 		return at.line(ui.NoteNone, at.label())
 	}},
 	{key: "cell.name.", word: "name", help: "cell.name.help", when: (*gridCell).picked, show: func(at *gridCellAt) shown {
-		return at.only(at.r.games() && !at.r.b.ownArmour(), func() shown { return at.langs(func(string) string { return "" }) })
+		return at.only(at.r.games() && at.r.own(), func() shown { return at.langs(func(string) string { return "" }) })
 	}, set: func(at *gridCellAt) error { return at.setMaterialName(gridCellRecord(at)) }},
 	{key: "cell.create", when: (*gridCell).empty, show: func(at *gridCellAt) shown { return at.line(ui.NoteNone, fmt.Sprintf(at.label(), at.r.name)) }},
 	{key: itemsCellSprite, when: (*gridCell).picked, show: func(at *gridCellAt) shown {
-		if at.r.games() && !at.r.b.ownArmour() {
+		if at.r.games() && at.r.own() {
 			at.word, at.hint = "editor.items.cell.own", "editor.items.sprite.help"
 			return at.png()
 		}
@@ -741,7 +746,7 @@ var gridCells = &recordKind[gridCell]{words: "editor.items.", find: chosenGridCe
 		return importItemPicture(at, noSlot, func(at *gridCellAt, rel string) { gridCellRecord(at).Sprite = rel })
 	}},
 	{key: itemsCellOff, word: "cell.switchoff", when: (*gridCell).picked, show: func(at *gridCellAt) shown {
-		return at.only(at.r.games() && !at.r.b.ownArmour(), at.inline)
+		return at.only(at.r.games() && at.r.own(), at.inline)
 	}, set: func(at *gridCellAt) error {
 		at.d.Items.Rows = append(at.d.Items.Rows, newItemMaterial(at.tables(), at.r.b.it, at.r.b.recordItem(), at.r.cell, false))
 		return nil

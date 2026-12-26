@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"againrom/internal/cityfixture"
+	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
@@ -335,6 +336,63 @@ func modTestAddArmor(t *testing.T, doc *sav.DocumentData, code uint16, row uint8
 	}
 	doc.Objects = append(doc.Objects, r)
 	return len(doc.Objects) - 1
+}
+
+func TestModMarkKeepsAnAddedPairWhenItsRowAndMaterialMove(t *testing.T) {
+	doc, err := sav.DecodeDocumentData(modTestSAV(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mail := mapload.ModItem{Mod: "smith", Key: "mail", Code: 0x071e, Row: 30, StandInCode: 0x1701, StandInRow: 1}
+	ore := mapload.ModItem{Mod: "mine", Key: "ore", Own: 1}
+	code := data.WideCode(0x173e, ore.Own)
+	at := modTestAddArmor(t, &doc, code.Word(), mail.Row)
+	if err := savedStructureSetValue(&doc.Objects[at], "F40", uint32(code)); err != nil {
+		t.Fatal(err)
+	}
+	original := doc.Objects[at]
+	before := []mapload.ModItem{mail, ore}
+	marks, err := standInModItems(&doc, before)
+	if err != nil || len(marks) != 1 || marks[0].Key != mail.Key {
+		t.Fatalf("marked items %+v, %v", marks, err)
+	}
+	mail.Code, mail.Row, ore.Own = 0x071f, 31, 2
+	for _, items := range [][]mapload.ModItem{{mail, ore}, {mail}} {
+		want := data.WideCode(0x173f, 0)
+		if len(items) == 2 {
+			want = data.WideCode(want.Word(), ore.Own)
+		}
+		cold := doc
+		cold.Objects = slices.Clone(doc.Objects)
+		if gone, err := restoreModItems(&cold, marks, items, true); err != nil || len(gone) != 0 {
+			t.Fatalf("missing items %+v, %v", gone, err)
+		}
+		got, err := savedStructureValue(&cold.Objects[at], "F40")
+		if err != nil || data.ItemCode(got) != want {
+			t.Fatalf("restored %#x, %v, want %#x", got, err, want)
+		}
+		for _, mark := range []modMark{{Items: marks}, {Coded: modMarkNames(before)}} {
+			records := movedCodes(mark, items)
+			if records == nil {
+				t.Fatal("no change of item numbers")
+			}
+			it := sim.ItemInstance{Code: code.Word(), Own: code.Own(), SourceEquipment: sim.SourceEquipment{Class: sim.SourceArmor, DefinitionRow: 30}}
+			records.instance(&it, "Hero", ui.ModMismatchItemPack)
+			if got := mapload.CodeOf(it); got != want || it.SourceEquipment.DefinitionRow != mail.Row {
+				t.Fatalf("pack holds %#x row %d, want %#x row %d", got, it.SourceEquipment.DefinitionRow, want, mail.Row)
+			}
+			absent := currentPartyTemplate{}
+			absent.Records.Objects = []sav.DocumentRecordData{original}
+			o := &absent.Records.Objects[0]
+			o.Values = slices.Clone(original.Values)
+			records.template(&absent)
+			got, _ := savedStructureValue(o, "F40")
+			row, _ := savedStructureValue(o, "T0C")
+			if data.ItemCode(got) != want || row != uint32(mail.Row) {
+				t.Fatalf("absent member holds %#x row %d, want %#x row %d", got, row, want, mail.Row)
+			}
+		}
+	}
 }
 
 func TestTheModMarkHoldsAModItemsStandInAndRestoresIt(t *testing.T) {

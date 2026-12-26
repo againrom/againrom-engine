@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"againrom/pkg/namefold"
 	"againrom/pkg/pathdialog"
 	"againrom/pkg/render/text"
 	"againrom/pkg/render/textfit"
@@ -1107,7 +1108,8 @@ func (e *MapEditor) catalogRows() ([]PickerRow, []int) {
 			shared[strings.TrimSpace(r.Text)]++
 		}
 	}
-	seen := map[string]int{}
+	seen := map[string]bool{}
+	suffix := namefold.Suffix{Join: " [", End: "]", First: 2}
 	for i := range rows {
 		r := &rows[i]
 		if !r.Choosable {
@@ -1130,9 +1132,10 @@ func (e *MapEditor) catalogRows() ([]PickerRow, []int) {
 			}
 		}
 		key = strings.TrimSpace(r.Text)
-		seen[key]++
-		if seen[key] > 1 {
-			r.Text += fmt.Sprintf(" [%d]", seen[key])
+		label := suffix.Free(key, func(s string) bool { return shared[s] == 1 || seen[s] })
+		seen[label] = true
+		if label != key {
+			r.Text = "  " + label
 		}
 	}
 	return rows, maps

@@ -79,21 +79,25 @@ func modMarkLayers(party []mapload.PartyMember, t *mapload.Table) []modMarkLayer
 // modItemByKey is the active mod item a stamped item or layer names: the item
 // its mod declares under its key now. A weapon declares one item per material
 // and shape, so the saved code's material and shape choose among them.
-func modItemByKey(items []mapload.ModItem, modID, key string, saved uint16) (mapload.ModItem, bool) {
+func modItemByKey(items []mapload.ModItem, modID, key string, saved uint16, own bool) (mapload.ModItem, bool) {
+	base := data.ItemCode(saved)
 	var found []mapload.ModItem
 	for _, m := range items {
-		if m.Mod == modID && m.Key == key {
+		if m.Mod == modID && m.Key == key && m.Own == 0 && (!own || !m.Treasure) {
+			if d := m.ItemCode(); d.A() == base.A() && d.C() == base.C() {
+				return m, true
+			}
 			found = append(found, m)
 		}
 	}
+	if own && len(found) > 0 {
+		// The row makes no item of the base pair: any other names its row.
+		m := found[0]
+		m.Code = data.ComposeItemCode(base.A(), m.ItemCode().B(), base.C(), int(m.Row)).Word()
+		return m, true
+	}
 	if len(found) == 1 {
 		return found[0], true
-	}
-	c := data.ItemCode(saved)
-	for _, m := range found {
-		if d := data.ItemCode(m.Code); d.A() == c.A() && d.C() == c.C() {
-			return m, true
-		}
 	}
 	return mapload.ModItem{}, false
 }
@@ -111,7 +115,7 @@ func applyModLayers(party []mapload.PartyMember, layers []modMarkLayer, items []
 	for _, l := range layers {
 		i := slices.IndexFunc(party, func(p mapload.PartyMember) bool { return p.ID == l.Member })
 		if changed {
-			m, _ := modItemByKey(items, l.Mod, l.Key, l.Code)
+			m, _ := modItemByKey(items, l.Mod, l.Key, l.Code, false)
 			l.Code = m.Code
 		}
 		if _, isLayer := mapload.LayerItemIn(items, l.Code); !isLayer {
@@ -149,24 +153,20 @@ type modMarkItem struct {
 // material no active mod adds leaves the item of its base.
 func (m modMarkItem) now(items []mapload.ModItem) (mapload.ModItem, bool) {
 	if m.Own == 0 {
-		return modItemByKey(items, m.Mod, m.Key, m.Code)
+		return modItemByKey(items, m.Mod, m.Key, m.Code, false)
 	}
 	c := data.ItemCode(m.Code)
-	row, made := mapload.ModItem{Code: m.Code, Row: uint8(c.D()), StandInCode: m.Code, StandInRow: uint8(c.D())}, true
+	row := mapload.ModItem{Code: m.Code, Row: uint8(c.D()), StandInCode: m.Code, StandInRow: uint8(c.D())}
 	if m.Key != "" {
-		if row, made = modItemByKey(items, m.Mod, m.Key, m.Code); !made {
-			// The row makes no item of the base pair: any other names its row.
-			of := slices.IndexFunc(items, func(i mapload.ModItem) bool { return i.Mod == m.Mod && i.Key == m.Key && i.Own == 0 })
-			if of < 0 {
-				return mapload.ModItem{}, false
-			}
-			row = items[of]
-			row.Code = data.ComposeItemCode(c.A(), c.B(), c.C(), int(row.Row)).Word()
+		var ok bool
+		row, ok = modItemByKey(items, m.Mod, m.Key, m.Code, true)
+		if !ok {
+			return row, ok
 		}
 	}
 	own := ownNumberNow(items, m.MaterialMod, m.Material)
 	if own == 0 {
-		return row, made
+		return row, true
 	}
 	return mapload.ModItemOf(items, data.WideCode(row.Code, own))
 }
@@ -185,7 +185,7 @@ func (m modMark) resolves(items []mapload.ModItem) bool {
 		}
 	}
 	for _, l := range m.Layers {
-		item, _ := modItemByKey(items, l.Mod, l.Key, l.Code)
+		item, _ := modItemByKey(items, l.Mod, l.Key, l.Code, false)
 		if _, ok := mapload.LayerItemIn(items, item.Code); !ok {
 			return false
 		}

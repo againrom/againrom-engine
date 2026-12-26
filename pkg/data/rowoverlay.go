@@ -58,7 +58,7 @@ func NewRowOverlay(base Collection, rows map[int]OverlayRow) *RowOverlay {
 		o.past = slices.Clone(under.past)
 	}
 	for i, r := range rows {
-		if i < 0 || i == 0 && (o.n == 0 || base.EntryName(0) == "") {
+		if i < 0 || i == 0 && (dense == 0 || base.EntryName(0) == "") {
 			continue
 		}
 		o.rows[i] = OverlayRow{Name: r.Name, Params: append([]int32(nil), r.Params...), Strings: slices.Clone(r.Strings), Raw: append([]byte(nil), r.Raw...), Doubles: slices.Clone(r.Doubles), Pairs: r.Pairs, Own: r.Own}

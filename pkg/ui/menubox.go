@@ -46,9 +46,16 @@ func (a *App) addMenuNotice(title, line string, args ...any) {
 	}
 	if f.menuBox == nil {
 		f.menuBox = f.textBox(text)
-		return
+	} else {
+		f.menuBox.Runs = append(f.menuBox.Runs, f.textBox("\n"+text).Runs...)
 	}
-	f.menuBox.Runs = append(f.menuBox.Runs, f.textBox("\n"+text).Runs...)
+	b := f.menuBox
+	if b.LinePitch > 0 {
+		l := b.layout(f.menuFont, townBoxPanel)
+		if len(b.noticeLines(f.menuFont, l, connectDisplay)) > len(l.Lines) {
+			b.Dialog = Dialog{Runs: b.Runs, Answers: b.Answers}
+		}
+	}
 }
 
 // tellSoundLoss says once that the sound device did not open, over the main
@@ -78,7 +85,12 @@ func (a *App) SetCrashNotice(path string, seen func()) {
 		f.noticeSeen = seen
 		return
 	}
-	f.menuBox.seen = seen
+	b := f.menuBox
+	b.seen = seen
+	if b.LinePitch == 0 {
+		l := b.layout(f.menuFont, townBoxPanel)
+		b.seenTop = noticeMaxTop(len(b.noticeLines(f.menuFont, l, connectDisplay)), l.List.Rows)
+	}
 }
 
 // SetSavesNotice says over the main menu which folder holds the saves now. It

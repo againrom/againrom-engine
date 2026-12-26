@@ -36,6 +36,7 @@ func modMarkNames(items []mapload.ModItem) *[]modMarkName {
 // found by its mod and key (modItemByKey). rows lists what no mod declares.
 type recordCodes struct {
 	names map[uint16]modMarkName
+	byRow map[[2]int]modMarkName
 	// owns are the mods' own materials by the numbers they had.
 	owns  map[uint16]modMarkName
 	items []mapload.ModItem
@@ -46,14 +47,18 @@ type recordCodes struct {
 // names is still its item's. A save older than mark.Coded names the codes of
 // its item objects and layers alone. A material no active mod adds is listed.
 func movedCodes(mark modMark, items []mapload.ModItem) *recordCodes {
-	r := &recordCodes{names: map[uint16]modMarkName{}, owns: map[uint16]modMarkName{}, items: items}
+	r := &recordCodes{names: map[uint16]modMarkName{}, byRow: map[[2]int]modMarkName{}, owns: map[uint16]modMarkName{}, items: items}
 	moved := false
-	add := func(code uint16, id, key string) {
+	add := func(code, own uint16, id, key string) {
 		if key == "" {
 			return
 		}
-		r.names[code] = modMarkName{Code: code, Mod: id, Key: key}
-		if m, ok := modItemByKey(items, id, key, code); !ok || m.Code != code {
+		n := modMarkName{Code: code, Mod: id, Key: key, Own: own}
+		r.names[code] = n
+		if c := data.ItemCode(code); c.Family().Equipment() {
+			r.byRow[[2]int{c.B(), c.D()}] = n
+		}
+		if m, ok := modItemByKey(items, id, key, code, own != 0); !ok || m.Code != code {
 			moved = true
 		}
 	}
@@ -70,16 +75,16 @@ func movedCodes(mark modMark, items []mapload.ModItem) *recordCodes {
 	if mark.Coded != nil {
 		for _, n := range *mark.Coded {
 			if addOwn(n.Own, n.Mod, n.Key); n.Own == 0 {
-				add(n.Code, n.Mod, n.Key)
+				add(n.Code, 0, n.Mod, n.Key)
 			}
 		}
 	}
 	for _, i := range mark.Items {
-		add(i.Code, i.Mod, i.Key)
+		add(i.Code, i.Own, i.Mod, i.Key)
 		addOwn(i.Own, i.MaterialMod, i.Material)
 	}
 	for _, l := range mark.Layers {
-		add(l.Code, l.Mod, l.Key)
+		add(l.Code, 0, l.Mod, l.Key)
 	}
 	if !moved {
 		return nil
@@ -91,10 +96,16 @@ func movedCodes(mark modMark, items []mapload.ModItem) *recordCodes {
 // item, which is listed as lost by who.
 func (r *recordCodes) code(old uint16, who string, kind ui.ModMismatchKind) (uint16, bool) {
 	n, named := r.names[old]
+	own := n.Own != 0
+	if !named && len(r.owns) > 0 {
+		c := data.ItemCode(old)
+		n, named = r.byRow[[2]int{c.B(), c.D()}]
+		own = named
+	}
 	if !named {
 		return old, true
 	}
-	m, ok := modItemByKey(r.items, n.Mod, n.Key, old)
+	m, ok := modItemByKey(r.items, n.Mod, n.Key, old, own)
 	if !ok {
 		r.lost(n, who, kind)
 		return 0, false
@@ -140,6 +151,9 @@ func (r *recordCodes) codes(list []uint16, who string, kind ui.ModMismatchKind) 
 
 func (r *recordCodes) instance(it *sim.ItemInstance, who string, kind ui.ModMismatchKind) {
 	if next, ok := r.code(it.Code, who, kind); ok {
+		if next != it.Code && it.SourceEquipment.Class != 0 {
+			it.SourceEquipment.DefinitionRow = uint8(data.ItemCode(next).D())
+		}
 		it.Code, it.Own = next, r.own(it.Own)
 	} else {
 		*it = sim.ItemInstance{}
@@ -172,12 +186,9 @@ func (r *recordCodes) weapon(w *data.Weapon, who string) *data.Weapon {
 	if !ok {
 		return nil
 	}
-	own := r.own(w.Code.Own())
-	w.Code = data.WideCode(old, own)
-	if _, named := r.names[old]; named {
-		n := r.names[old]
-		m, _ := modItemByKey(r.items, n.Mod, n.Key, old)
-		w.Code, w.Row = data.WideCode(next, own), int32(m.Row)
+	w.Code = data.WideCode(next, r.own(w.Code.Own()))
+	if next != old {
+		w.Row = int32(w.Code.D())
 	}
 	return w
 }
@@ -228,8 +239,8 @@ func (r *recordCodes) member(p *currentPartyMember) {
 	}
 }
 
-// template renames the own materials of the item records a member on no map
-// holds.
+// template renames the codes and materials of items held by a member off
+// this map.
 func (r *recordCodes) template(t *currentPartyTemplate) {
 	if t == nil {
 		return
@@ -239,11 +250,18 @@ func (r *recordCodes) template(t *currentPartyTemplate) {
 		if !savedItemClass(o.Class) {
 			continue
 		}
-		for k := range o.Values {
-			if v := &o.Values[k]; v.Name == "F40" {
-				c := data.ItemCode(v.Value)
-				v.Value = uint32(data.WideCode(c.Word(), r.own(c.Own())))
-			}
+		value, err := savedStructureValue(o, "F40")
+		if err != nil {
+			continue
+		}
+		c := data.ItemCode(value)
+		next, ok := r.code(c.Word(), "", ui.ModMismatchItemPack)
+		if !ok {
+			continue
+		}
+		savedObjectSetValue(o, "F40", uint32(data.WideCode(next, r.own(c.Own()))))
+		if next != c.Word() && equipmentRecordClass(o.Class) {
+			savedObjectSetValue(o, "T0C", uint32(data.ItemCode(next).D()))
 		}
 	}
 }
@@ -262,7 +280,7 @@ func (r *recordCodes) shortcut(q *currentQuickSpell) {
 		}
 	}
 	for old, n := range r.names {
-		if m, ok := modItemByKey(r.items, n.Mod, n.Key, old); ok {
+		if m, ok := modItemByKey(r.items, n.Mod, n.Key, old, n.Own != 0); ok {
 			from := fmt.Sprintf("Code:%#x,", old)
 			if strings.Contains(q.Item, from) {
 				q.Item = strings.Replace(q.Item, from, fmt.Sprintf("Code:%#x,", m.Code), 1)

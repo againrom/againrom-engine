@@ -36,8 +36,9 @@ type dialogRun struct {
 	// took is set by a step in which a mouse press took an answer that can
 	// act; the caller reads it and clears it.
 	took bool
-	// seen is called once, when the main menu first draws the window.
-	seen func()
+	// seen runs once the menu draws the last line of a crash message.
+	seen    func()
+	seenTop int
 }
 
 // noticeLine is one wrapped line of a row: its runs, as the font draws them,

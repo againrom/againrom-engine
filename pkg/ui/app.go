@@ -4409,7 +4409,7 @@ func (a *App) drawMenu() {
 			}
 		}
 		a.composed, a.hasMenu = state, true
-		if b := a.flow.menuBox; b != nil && b.seen != nil {
+		if b := a.flow.menuBox; b != nil && b.seen != nil && b.top >= b.seenTop {
 			b.seen()
 			b.seen = nil
 		}

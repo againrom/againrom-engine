@@ -957,12 +957,15 @@ func (f *FrontEnd) setModItems(items mod.ItemData, materials ...mod.FactorRow) (
 				return nil, err
 			}
 			row := data.OverlayRow{Name: rec.class.base.EntryName(rec.row), Params: rec.params, Pairs: pairNumberTable(rec.pairs)}
+			raw := rowRaw(rec.class.base, rec.row)
 			if rec.masks != shipped {
 				row.Raw = data.ItemMaskRaw(rec.masks)
-				row.Own = rec.ownPairs(row.Raw, t)
-			} else {
-				row.Own = rec.ownPairs(rowRaw(rec.class.base, rec.row), t)
+				if len(raw) > len(row.Raw) {
+					row.Raw = append(row.Raw, raw[len(row.Raw):]...)
+				}
+				raw = row.Raw
 			}
+			row.Own = rec.ownPairs(raw, t)
 			allowed[rec.class][rec.row] = rec.pairs
 			rec.class.rows[rec.row] = row
 			var bits [data.ShopShapes]uint16

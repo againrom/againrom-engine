@@ -22,6 +22,44 @@ func (wholeScale) EntryParams(int) []int32   { return nil }
 func (wholeScale) EntryStrings(int) []string { return nil }
 func (wholeScale) EntryRaw(int) []byte       { return nil }
 
+func TestAddedMaterialKeepsTheBasePairsAcrossItemEdits(t *testing.T) {
+	tab := fixtureItemTable(10, 5, 5)
+	tab.Materials = wholeScale{tab.Materials.(fixtureScale)}
+	tiers := tab.Shapes.(fixtureScale)
+	for _, name := range []string{"Fine", "Good", "Great", "High", "Highest"} {
+		tiers.names = append(tiers.names, name)
+		tiers.doubles = append(tiers.doubles, tiers.doubles[0])
+	}
+	tab.Shapes = wholeScale{tiers}
+	rows := tab.Armors.(*fixtureCollection)
+	rows.raw[3] = append(mask(0), 1, 0, 3, 0)
+	factors, err := mod.ParseFactors("mine", mod.FactorsFile, []byte("[[factor]]\nkey = \"ore\"\nname = \"metal\"\nbase = \"Iron\"\nprice = 2\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	factors.Rows[0].Words = []string{"Bright"}
+	items := mod.ItemData{Rows: []mod.ItemRow{
+		testRow("mail", "body", "Soft Mail"),
+		testMaterial("m", "Chain Mail", "Common", "Iron", false),
+	}}
+	if _, err := itemFront(tab).SetModData(mod.Data{Factors: factors, Items: items}); err != nil {
+		t.Fatal(err)
+	}
+	raw := maskTable(tab.Armors).EntryRaw(3)
+	if data.MaskOf(raw, 0) != 0 || data.MaskOf(raw, 5) != 1 || data.MaskOf(raw, 6) != 3 {
+		t.Fatalf("edited masks %x", raw)
+	}
+	ore := data.OwnMaterial(1, 0)
+	for _, p := range []struct {
+		row, tier int
+		want      bool
+	}{{3, 0, false}, {3, 5, true}, {3, 6, true}, {10, 0, true}} {
+		if got := data.OwnMaterialsOf(tab.Armors, p.row, p.tier); slices.Contains(got, ore) != p.want {
+			t.Errorf("row %d tier %d takes %v, want ore %v", p.row, p.tier, got, p.want)
+		}
+	}
+}
+
 // Every row that takes a material takes one a mod starts from it, but for the
 // pair a record forbids: the item has its own name, numbers and place in the
 // shop, a gear name and a map's record give it. It shows the base pair's

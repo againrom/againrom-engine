@@ -62,8 +62,10 @@ func (rec itemRecord) ownPairs(raw []byte, t *mapload.Table) (out [data.CodeShap
 		if data.OwnNumber(material) == 0 {
 			continue
 		}
+		base := data.BaseMaterial(material)
 		for shape := range out {
-			takes := data.MaskOf(raw, shape)&(1<<uint(data.BaseMaterial(material))) != 0
+			takes := data.MaskOf(raw, shape)&(1<<uint(base)) != 0 ||
+				rec.adds(mod.ItemArmour) && shape == data.ModItemShape && base == data.ModItemMaterial
 			if said, ok := rec.said[itemPair{shape, material}]; ok {
 				takes = said
 			}

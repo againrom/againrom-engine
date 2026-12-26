@@ -62,7 +62,12 @@ func (f *flow) textBox(body string) *dialogRun {
 func (a *App) stepTextBox(b *dialogRun, in appInput) bool {
 	p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY)
 	a.townCursor, a.hasTownCursor = p, ok
-	_, done := a.stepDialog(b, in, p, ok, b.layout(a.flow.menuFont, townBoxPanel), len(b.Runs))
+	l := b.layout(a.flow.menuFont, townBoxPanel)
+	lines := len(b.Runs)
+	if l.LinePitch == 0 {
+		lines = len(b.noticeLines(a.flow.menuFont, l, connectDisplay))
+	}
+	_, done := a.stepDialog(b, in, p, ok, l, lines)
 	return done
 }
 
