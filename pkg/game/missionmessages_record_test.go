@@ -37,7 +37,7 @@ func messageRecordSAV(t *testing.T, f *FrontEnd, mw *mapWorld) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := projectCurrentSession(&doc, s); err != nil {
+	if err := projectCurrentSession(&doc, s, f.Table); err != nil {
 		t.Fatal(err)
 	}
 	b, err := sav.EncodeDocumentData(doc)

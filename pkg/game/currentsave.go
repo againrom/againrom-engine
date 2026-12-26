@@ -46,7 +46,7 @@ func (f *FrontEnd) ExportCurrentSave(s Snapshot, label string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := projectCurrentSession(&doc, s); err != nil {
+	if err := projectCurrentSession(&doc, s, f.Table); err != nil {
 		return nil, err
 	}
 	if err := sav.ProjectDocumentPayload(&doc, s.DocPayload); err != nil {

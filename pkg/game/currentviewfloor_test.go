@@ -23,7 +23,7 @@ func TestCurrentViewKeepsLiveYBelowOriginalFloor(t *testing.T) {
 		t.Fatalf("ordinary SAV view = (%d, %d), want (12, %d)", raw.ViewX, raw.ViewY, viewOriginFloor)
 	}
 	var doc sav.DocumentData
-	if err := projectCurrentSession(&doc, snapshot); err != nil {
+	if err := projectCurrentSession(&doc, snapshot, nil); err != nil {
 		t.Fatal(err)
 	}
 	actions, err := readCurrentActions(&doc)
@@ -72,7 +72,7 @@ func TestCurrentViewWithoutOffsetKeepsPriorSAVRules(t *testing.T) {
 		t.Fatalf("zero sentinel projected as %+v: %v", projected, err)
 	}
 	var doc sav.DocumentData
-	if err := projectCurrentSession(&doc, Snapshot{ApplicationState: app}); err != nil {
+	if err := projectCurrentSession(&doc, Snapshot{ApplicationState: app}, nil); err != nil {
 		t.Fatal(err)
 	}
 	actions, err := readCurrentActions(&doc)

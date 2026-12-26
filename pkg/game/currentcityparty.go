@@ -62,6 +62,7 @@ func projectCurrentCityParty(doc *sav.DocumentData, party []mapload.PartyMember,
 		a.Party = append(a.Party, p)
 		a.Bindings = append(a.Bindings, currentActionBinding{ID: p.Entity, Object: actors[i]})
 	}
+	markWideItems(doc.Objects, a.Ownership, table)
 	b, err := json.Marshal(a)
 	if err != nil {
 		return err

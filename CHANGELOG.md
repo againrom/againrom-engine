@@ -277,6 +277,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In packs with more than 65,536 slots, you can drop items, read scrolls, pick up loot and take off equipment at the intended place. SAVX keeps the extra slots.
 - [ROM2] In deathmatch and teamplay, a scroll that casts on pickup no longer uses up a stronger or weaker scroll from your pack.
 - [ROM1] A Control Spirit scroll can now target a body by its saved number even when the body has no unit on the map.
+- [BASE] Town saves now use .savx when a mod raises an item's weight, magic capacity or stats beyond the limits of .sav. This includes items in the hero's bag in the second game.
 
 ### For map makers and modders
 

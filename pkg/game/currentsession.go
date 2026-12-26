@@ -9,6 +9,7 @@ import (
 	"againrom/pkg/base"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
+	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
 
@@ -23,6 +24,7 @@ type currentSessionData struct {
 	Won                []int               `json:",omitempty"`
 	ConsumedHeroGrants []int               `json:",omitempty"`
 	WideGold           *int                `json:",omitempty"`
+	WideBag            bool                `json:",omitempty"`
 	MissionGold        *int                `json:",omitempty"`
 	DocumentMission    *int                `json:",omitempty"`
 	View               *currentViewResidue `json:",omitempty"`
@@ -68,7 +70,7 @@ type currentPanelVisibility struct {
 	DollOpen, WornOpen bool
 }
 
-func projectCurrentSession(doc *sav.DocumentData, s Snapshot) error {
+func projectCurrentSession(doc *sav.DocumentData, s Snapshot, table *mapload.Table) error {
 	a, err := readCurrentActions(doc)
 	if err != nil {
 		return err
@@ -77,6 +79,10 @@ func projectCurrentSession(doc *sav.DocumentData, s Snapshot) error {
 		a = &currentActionData{Version: 1}
 	}
 	a.Session = &currentSessionData{Game: s.game, Second: s.second.clone(), Offered: s.Offered, Won: slices.Clone(s.Won), ConsumedHeroGrants: slices.Clone(s.ConsumedHeroGrants)}
+	if c := a.Session.Second; c != nil {
+		wide := wideItemCodes(table)
+		a.Session.WideBag = c.bagContains(func(i sim.ItemInstance) bool { return wide(mapload.CodeOf(i)) })
+	}
 	if !slices.Equal(gameBookRows(s.game), originalBookIDs) {
 		a.Session.BookOrder = 1
 	}

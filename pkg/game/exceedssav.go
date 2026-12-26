@@ -45,7 +45,7 @@ func exceedsSAV(saved []byte) bool {
 }
 
 // bagHoldsOwnItems reports a bag that holds an item of a mod's own code, a
-// marked cast or a weight past its word. The second game keeps the bag beside
+// marked cast or a number past its word. The second game keeps the bag beside
 // the item objects, where neither markHoldsOwnItems nor saveHoldsStruckCast
 // looks.
 func (c *currentSecondCampaign) bagHoldsOwnItems(doc sav.DocumentData) bool {
@@ -58,10 +58,15 @@ func (c *currentSecondCampaign) bagHoldsOwnItems(doc sav.DocumentData) bool {
 			own[name.Code] = true
 		}
 	}
+	return c.bagContains(func(i sim.ItemInstance) bool {
+		capacity, _ := i.LoadedWord.Capacity()
+		return own[i.Code] || i.Own != 0 || i.CastMarked() || outsideWord(int64(i.Weight)) || outsideWord(int64(capacity))
+	})
+}
+
+func (c *currentSecondCampaign) bagContains(test func(sim.ItemInstance) bool) bool {
 	return slices.ContainsFunc(c.Party, func(p currentPartyMember) bool {
-		return p.Member != nil && slices.ContainsFunc(p.Member.CarriedItems, func(i sim.ItemInstance) bool {
-			return own[i.Code] || i.Own != 0 || i.CastMarked() || outsideWord(int64(i.Weight))
-		})
+		return p.Member != nil && slices.ContainsFunc(p.Member.CarriedItems, test)
 	})
 }
 
@@ -140,7 +145,8 @@ func (a *currentActionData) exceeds(doc *sav.DocumentData, fifteens bool) bool {
 		a.Pending != nil && slices.ContainsFunc(a.Pending.Commands, func(p currentPendingCommand) bool { return p.Command.PackHigh != 0 }) {
 		return true
 	}
-	if a.Policy != nil && (len(a.Policy.WideBalances) != 0 || len(a.Policy.WideSackGold) != 0) || a.Session != nil && (a.Session.WideGold != nil || a.Session.Second.offCatalog()) {
+	if a.Policy != nil && (len(a.Policy.WideBalances) != 0 || len(a.Policy.WideSackGold) != 0) ||
+		a.Session != nil && (a.Session.WideGold != nil || a.Session.WideBag || a.Session.Second.offCatalog()) {
 		return true
 	}
 	human := map[sim.EntityID]bool{}
@@ -271,7 +277,7 @@ func nativeNumbers(w *sim.World, e sim.Entity, table *mapload.Table) []sim.Actor
 
 // markWideItems marks the items whose row holds a number their record cannot.
 func markWideItems(objects []sav.DocumentRecordData, rows []currentOwnedObject, table *mapload.Table) {
-	wide := map[data.ItemCode]bool{}
+	wide := wideItemCodes(table)
 	for i := range rows {
 		row := &rows[i]
 		if row.Object == 0 || int(row.Object) > len(objects) || !savedItemClass(objects[row.Object-1].Class) {
@@ -281,13 +287,19 @@ func markWideItems(objects []sav.DocumentRecordData, rows []currentOwnedObject, 
 		if err != nil {
 			continue
 		}
-		c := data.ItemCode(code)
+		row.Wide = wide(data.ItemCode(code))
+	}
+}
+
+func wideItemCodes(table *mapload.Table) func(data.ItemCode) bool {
+	wide := map[data.ItemCode]bool{}
+	return func(c data.ItemCode) bool {
 		yes, known := wide[c]
 		if !known {
 			made := mapload.SourceConstructedItem(sim.ItemInstance{Code: c.Word(), Own: c.Own()}, table)
 			yes = made.SourceEquipment.Exceeds() || outsideWord(int64(made.Weight)) || outsideWord(int64(mapload.NewItemCapacity(c, table)))
 			wide[c] = yes
 		}
-		row.Wide = yes
+		return yes
 	}
 }
