@@ -132,7 +132,7 @@ func exportAndReloadCorpseSAV(t *testing.T, f *FrontEnd, second bool, mutate fun
 	return a, cold, err
 }
 
-func totalSackGold(w *sim.World) (total uint32) {
+func totalSackGold(w *sim.World) (total int64) {
 	for _, s := range w.Sacks() {
 		total += s.Gold
 	}

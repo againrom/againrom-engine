@@ -20,7 +20,7 @@ import (
 type Sack struct {
 	ObjectID SavedObjectID
 	X, Y     int32
-	Gold     uint32
+	Gold     int64
 	// Items is the code projection retained for callers that only draw item
 	// classes. ItemInstances is the canonical payload; constructors accept
 	// either, but reject conflicting double representations.
@@ -46,8 +46,8 @@ type Sack struct {
 // holds one entry per written record. The sum is the field's own dword
 // arithmetic, so an item priced -1 subtracts one and the result wraps; no
 // claim establishes a clamp.
-func SackTokenValue(gold uint32, items []ItemInstance) uint32 {
-	value := gold
+func SackTokenValue(gold int64, items []ItemInstance) uint32 {
+	value := uint32(gold)
 	for _, item := range items {
 		value += uint32(item.Price)
 	}
@@ -57,11 +57,11 @@ func SackTokenValue(gold uint32, items []ItemInstance) uint32 {
 // sackRecordSum is gold plus the unit price of each record a sack's
 // container writes: a stack contributes its unit price once, whatever its
 // count, and units with no stored record are folded as the container folds
-// them. SackTokenValue's dword is its low 32 bits. Gold is a signed dword
+// them. SackTokenValue's dword is its low 32 bits. The original gold field is signed
 // (ITEM-137, R2-ENGINE-7490).
 func (w *World) sackRecordSum(s Sack, indexed map[SavedObjectID]*SavedObjectContainer) int64 {
 	folded := func() int64 {
-		value := int64(int32(s.Gold))
+		value := s.Gold
 		for _, stack := range FoldItems(s.ItemInstances) {
 			value += int64(stack.Price)
 		}
@@ -77,7 +77,7 @@ func (w *World) sackRecordSum(s Sack, indexed map[SavedObjectID]*SavedObjectCont
 	if c == nil {
 		return folded()
 	}
-	value := int64(int32(s.Gold))
+	value := s.Gold
 	next := 0
 	for _, id := range c.Items {
 		if id == 0 {
@@ -148,7 +148,7 @@ func sackItems(s Sack) ([]ItemInstance, error) {
 	return rawPlainItems(s.Items), nil
 }
 
-func makeSack(x, y int32, gold uint32, items []ItemInstance) Sack {
+func makeSack(x, y int32, gold int64, items []ItemInstance) Sack {
 	items = cloneItems(items)
 	return Sack{X: x, Y: y, Gold: gold, Items: itemCodes(items), ItemInstances: items}
 }
@@ -196,10 +196,8 @@ func sackFault(b Bounds, s Sack) error {
 // ONE SACK PER CELL: entries naming the same cell are folded into one, in
 // the order they were given — the original's own sack maker looks the cell
 // up first and pours into what is already there rather than building a
-// second, so this fold reproduces exactly that. The purses ADD, wrapping at
-// the 32-bit width as the original's own addition does (D-8), and the item
-// lists JOIN in argument order — the order the caller named the entries
-// in, not any order this function chooses.
+// second, so this fold reproduces exactly that. Gold adds at the width of the
+// player balance. Item lists join in argument order.
 //
 // THE RESULT IS SORTED ascending by (Y, X), so a world's contents depend on
 // the sacks named and not on the order they were named in — and an entry
@@ -228,7 +226,7 @@ func normaliseSacks(b Bounds, in []Sack) ([]Sack, error) {
 			if out[i].ObjectID != 0 || s.ObjectID != 0 {
 				return nil, fmt.Errorf("sack at (%d,%d) has conflicting object identities", s.X, s.Y)
 			}
-			out[i].Gold += s.Gold // wraps at 32 bits (D-8)
+			out[i].Gold += s.Gold
 			out[i].ItemInstances = append(out[i].ItemInstances, items...)
 			out[i].Items = append(out[i].Items, itemCodes(items)...)
 			continue
@@ -269,15 +267,14 @@ func (w *World) savedGroundIndex(x, y int32) int {
 }
 
 // pourSack merges gold and items onto the ground sack at (x, y), or plants a
-// fresh one there when the cell holds none — every ground-placing caller's
-// shared primitive (the death drop, dropAll, and the player's own ground
-// drop; see the doc below for all three).
+// fresh one there when the cell holds none. It returns the sack index and
+// whether the sack is new. Only a new sack adopts a dropped pack's index.
 //
 // IT IS sackAt's OWN SEARCH, restated here rather than reused because this
 // call needs the INDEX to either merge at or insert at, exactly as
 // TakeSack (carry.go) restates it for the index it needs to remove.
 // MERGING ADDS items ONE BY ONE AT THE FOUND SACK'S INSERT INDEX (ITEM-256)
-// and adds gold with uint32 wrapping, the same one-sack-per-cell rule
+// and adds gold at full width, the same one-sack-per-cell rule
 // normaliseSacks applies at load.
 // PLANTING A FRESH
 // SACK INSERTS AT THE SEARCH'S OWN INDEX, which preserves the (Y, X) order
@@ -288,17 +285,19 @@ func (w *World) savedGroundIndex(x, y int32) int {
 // ITEMS IS DEEP-COPIED at the boundary. Every caller supplies complete item
 // instances now, and their Effects slices are mutable values; the sack must
 // not alias the corpse, container or caller after ownership moves.
-func (w *World) pourSack(x, y int32, gold uint32, items []ItemInstance) {
+func (w *World) pourSack(x, y int32, gold int64, items []ItemInstance) (int, bool) {
 	j := sort.Search(len(w.sacks), func(j int) bool {
 		s := w.sacks[j]
 		return s.Y > y || (s.Y == y && s.X >= x)
 	})
 	if j < len(w.sacks) && w.sacks[j].X == x && w.sacks[j].Y == y {
 		w.sacks[j].Gold += gold
-		w.sacks[j].ItemInstances = w.addToSack(w.sacks[j], items)
-		w.sacks[j].Items = itemCodes(w.sacks[j].ItemInstances)
+		if len(items) != 0 {
+			w.sacks[j].ItemInstances = w.addToSack(w.sacks[j], items)
+			w.sacks[j].Items = itemCodes(w.sacks[j].ItemInstances)
+		}
 		w.noteSavedSackAddition(w.sacks[j], len(items) != 0)
-		return
+		return j, false
 	}
 	w.sacks = append(w.sacks, Sack{})
 	copy(w.sacks[j+1:], w.sacks[j:])
@@ -309,6 +308,7 @@ func (w *World) pourSack(x, y int32, gold uint32, items []ItemInstance) {
 		w.sacks[j].laid = w.lastSackLaid() + 1
 	}
 	w.registerPlacedSackCell(x, y)
+	return j, true
 }
 
 // sessionSackRule is a game's rule of the random ground sacks of a session map.
@@ -516,9 +516,9 @@ func (w *World) randomSack() {
 	}
 	x, y := w.sessionSackCell()
 	// Gold is laid only into a sack without items (R2-ENGINE-5809).
-	var gold uint32
+	var gold int64
 	if len(items) == 0 {
-		gold = uint32(w.uniform(400) + 100)
+		gold = int64(w.uniform(400) + 100)
 	}
 	if w.sessionSackPlace(x, y) {
 		w.pourSack(x, y, gold, items)

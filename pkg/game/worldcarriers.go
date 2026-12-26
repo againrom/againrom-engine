@@ -493,10 +493,10 @@ func seatTownPurse(c carrierSeat) error {
 			ms.World.SetBalance(r.fill.localRosterSlot(), int64(r.town.Gold()))
 			return nil
 		}
-		seats = []seatRecord{{slot: r.fill.localRosterSlot(), purse: *r.initialPurse}}
+		seats = []seatRecord{{slot: r.fill.localRosterSlot(), purse: sim.GoldFromWord(*r.initialPurse)}}
 	}
 	for _, s := range seats {
-		ms.World.SetPurse(s.slot, s.purse)
+		ms.World.SetBalance(s.slot, s.purse)
 	}
 	return nil
 }

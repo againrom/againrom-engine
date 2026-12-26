@@ -37,22 +37,15 @@ func (w *World) syncSavedSackSlots(j int) bool {
 // recomputes rather than leaving at its zero construction value. Existing
 // source Sacks retain their exact row. The enclosing item operation owns
 // this whole candidate.
-func (w *World) putGroundObject(x, y int32, gold uint32, item ItemStack, adopt ...bool) bool {
+func (w *World) putGroundObject(x, y int32, gold int64, item ItemStack, adopt ...bool) bool {
 	return w.putGroundObjectAt(-1, x, y, gold, item, adopt...)
 }
 
-func (w *World) putGroundObjectAt(active int, x, y int32, gold uint32, item ItemStack, adopt ...bool) bool {
+func (w *World) putGroundObjectAt(active int, x, y int32, gold int64, item ItemStack, adopt ...bool) bool {
 	if w.savedObjects == nil || sackFault(w.bounds, Sack{X: x, Y: y}) != nil {
 		return false
 	}
-	j := w.savedGroundIndex(x, y)
-	fresh := j < 0
-	if fresh {
-		w.pourSack(x, y, gold, nil)
-		j = w.savedGroundIndex(x, y)
-	} else {
-		w.sacks[j].Gold += gold
-	}
+	j, fresh := w.pourSack(x, y, gold, nil)
 	s := &w.sacks[j]
 	if s.ObjectID == 0 {
 		id, err := w.savedObjects.mint()
@@ -77,7 +70,6 @@ func (w *World) putGroundObjectAt(active int, x, y int32, gold uint32, item Item
 		return false
 	}
 	c := w.savedObjects.container(SavedObjectOwner{Kind: SavedOwnerSack, Object: s.ObjectID})
-	w.savedObjects.sack(s.ObjectID).Gold = s.Gold
 	if item.Count == 0 {
 		w.savedObjects.sack(s.ObjectID).Token.T1C = w.sackRecordValue(*s)
 		return true
@@ -182,7 +174,7 @@ func (w *World) dropSavedPack(i int) bool {
 
 // A newly created Sack adopts the whole source container's ordered objects.
 // An existing Sack receives the repeated one-unit drain instead.
-func (w *World) dropSavedPackAt(i int, gold uint32, x, y int32) bool {
+func (w *World) dropSavedPackAt(i int, gold int64, x, y int32) bool {
 	if sackFault(w.bounds, Sack{X: x, Y: y}) != nil {
 		return false
 	}
@@ -243,7 +235,7 @@ func (w *World) disposeSavedPack(i int) bool {
 // dropDeathPackAt is dropSavedPackAt for a death bag: where the cell's sack
 // refuses it (deathSackRefuses) its objects are disposed of and only its
 // gold is added.
-func (w *World) dropDeathPackAt(i int, gold uint32, x, y int32) bool {
+func (w *World) dropDeathPackAt(i int, gold int64, x, y int32) bool {
 	if w.deathSackRefuses(x, y) && !w.disposeSavedPack(i) {
 		return false
 	}

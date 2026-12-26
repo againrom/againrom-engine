@@ -35,7 +35,7 @@ func pickupLineWorld(t *testing.T, stock []uint16, gold uint32, items []uint16) 
 	t.Helper()
 	w, err := sim.NewStockedWorld(1, sim.Bounds{Width: worldFixtureW, Height: worldFixtureH}, sim.ModeCanonical, sim.Terrain{},
 		[]sim.Entity{{ID: 7, X: 3, Y: 3, Owner: sim.SelfSlot, HP: 20, MaxHP: 20, Speed: 16, Facing: 64, DesiredFacing: 64}}, nil, sim.Relations{},
-		[]sim.Sack{{X: 4, Y: 3, Gold: gold, Items: items}}, []sim.Stock{{ID: 7, Items: stock}})
+		[]sim.Sack{{X: 4, Y: 3, Gold: int64(int32(gold)), Items: items}}, []sim.Stock{{ID: 7, Items: stock}})
 	if err != nil {
 		t.Fatal(err)
 	}

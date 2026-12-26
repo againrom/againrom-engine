@@ -42,7 +42,7 @@ func originalGroundState(f *sav.File) ([]sim.Sack, []uint32, bool, int, error) {
 	ids := make([]uint32, 0, len(source))
 	var unsupported int
 	for _, saved := range source {
-		sack := sim.Sack{X: int32(saved.Cell & 255), Y: int32(saved.Cell >> 8), Gold: saved.Gold}
+		sack := sim.Sack{X: int32(saved.Cell & 255), Y: int32(saved.Cell >> 8), Gold: sim.GoldFromWord(saved.Gold)}
 		units := sim.PackIndexOf(saved.InsertIndex)
 		for k, piece := range saved.Items {
 			if uint64(k) < uint64(saved.InsertIndex) && units != 0 {

@@ -137,6 +137,12 @@ func (f *FrontEnd) characterDocument(row characterStoreRow, c storedCharacter, a
 		return b, false, nil
 	}
 	if heroErr == nil {
+		// The hero record holds the full live balance only outside signed Money. Both
+		// ordinary character writers project the same signed word. A later edit to that
+		// field supersedes the extension, just as it does for a Player in SAVX.
+		if c.purse != int64(int32(c.purse)) {
+			hero.CharacterGold = &c.purse
+		}
 		if records, heroErr = hero.records(*c.hero, f.Table); heroErr == nil {
 			if whole, wholeErr := f.nearestCharacter(row, filed, at); wholeErr == nil && extendedCharacterHead+len(whole)+len(records) <= maxCharacterFile {
 				whole = joinCharacter(whole, records)
@@ -370,7 +376,7 @@ func (c *storedCharacter) lift(row characterStoreRow, records []byte, t *mapload
 	if err != nil {
 		return err
 	}
-	member, pack, err := recordedHero(state, func(doc *sav.DocumentData) error {
+	member, pack, err := c.recordedHero(state, func(doc *sav.DocumentData) error {
 		_, err := restoreModDomain(doc, mark.Domain, nil)
 		if err == nil {
 			_, err = restoreModItems(doc, mark.Items, mods.Items, changed)
@@ -481,7 +487,7 @@ func boundElements(b []byte, limit int) error {
 
 // recordedHero is the one member the records in state hold, after unmark put
 // the mod mark's values back in them, and his pack's insert index.
-func recordedHero(state sav.DocumentStateData, unmark func(*sav.DocumentData) error, t *mapload.Table) (mapload.PartyMember, sim.PackIndex, error) {
+func (c *storedCharacter) recordedHero(state sav.DocumentStateData, unmark func(*sav.DocumentData) error, t *mapload.Table) (mapload.PartyMember, sim.PackIndex, error) {
 	var at sim.PackIndex
 	payload, present, err := sav.NativeActions(state)
 	if err != nil {
@@ -501,6 +507,9 @@ func recordedHero(state sav.DocumentStateData, unmark func(*sav.DocumentData) er
 		return mapload.PartyMember{}, at, errors.New("they hold no hero")
 	}
 	p := a.Roster[0]
+	if gold := p.CharacterGold; gold != nil && sim.GoldFromWord(sim.PurseWord(*gold)) == c.purse {
+		c.purse = *gold
+	}
 	doc := sav.DocumentData{Objects: p.Template.Records.Objects}
 	if err := unmark(&doc); err != nil {
 		return mapload.PartyMember{}, at, err

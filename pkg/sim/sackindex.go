@@ -39,11 +39,9 @@ func (w *World) sackIndex(s Sack) PackIndex {
 // pourPack is pourSack of a whole pack whose insert index is index: a new
 // sack adopts the pack's container, index and all; a sack already there
 // takes the units one by one at its own (ITEM-256, UNIT-362).
-func (w *World) pourPack(x, y int32, gold uint32, items []ItemInstance, index PackIndex) {
-	fresh := w.savedGroundIndex(x, y) < 0
-	w.pourSack(x, y, gold, items)
-	if fresh {
-		w.sacks[w.savedGroundIndex(x, y)].Index = index
+func (w *World) pourPack(x, y int32, gold int64, items []ItemInstance, index PackIndex) {
+	if j, fresh := w.pourSack(x, y, gold, items); fresh {
+		w.sacks[j].Index = index
 	}
 }
 

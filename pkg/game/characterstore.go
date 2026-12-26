@@ -18,6 +18,7 @@ import (
 	"againrom/pkg/hostfile"
 	"againrom/pkg/mapload"
 	"againrom/pkg/namefold"
+	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
 )
@@ -166,7 +167,7 @@ func firstCharacterRecord(f *FrontEnd, c storedCharacter, _ int) ([]byte, error)
 			}
 		}
 		file.Flags &^= alch.FlagShort
-		if file.Long, err = alch.WriteLong(firstLong(long, file, c.purse, c.tally, c.items, archive, f.Table)); err != nil {
+		if file.Long, err = alch.WriteLong(firstLong(long, file, sim.PurseWord(c.purse), c.tally, c.items, archive, f.Table)); err != nil {
 			return nil, err
 		}
 	}
@@ -246,7 +247,7 @@ func secondCharacterRecord(f *FrontEnd, c storedCharacter, at int) ([]byte, erro
 		if c.number != nil {
 			file.A.Rest[3] = *c.number
 		}
-		file.E.Money = c.purse
+		file.E.Money = sim.PurseWord(c.purse)
 		file.E.Player[0], file.E.Player[1], file.E.Player[3] = c.tally.Monsters, c.tally.Players, c.tally.Deaths
 		if c.points != nil {
 			file.E.Player[2] = uint32(*c.points)
@@ -571,7 +572,7 @@ func (f *FrontEnd) ConfigureCharacters(app *ui.App, store CharacterStore) {
 // purse and the file's tally, the statistics card and figure of the party
 // member the map entry would make of it.
 func (f *FrontEnd) characterSheet(c storedCharacter) ui.CharacterSheet {
-	s := ui.CharacterSheet{Counts: [4]int64{int64(c.purse), int64(c.tally.Monsters), int64(c.tally.Players), int64(c.tally.Deaths)}}
+	s := ui.CharacterSheet{Counts: [4]int64{c.purse, int64(c.tally.Monsters), int64(c.tally.Players), int64(c.tally.Deaths)}}
 	party := f.storedParty(c)
 	if len(party) == 0 {
 		return s

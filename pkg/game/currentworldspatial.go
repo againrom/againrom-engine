@@ -310,7 +310,7 @@ func (b *generatedDocumentBuilder) currentSpatial(w *sim.World, m *alm.Map, t *m
 		// sack's cell record absent (TERR-PASS-051/SAV-BLOCK-011) and its
 		// pick-up unreachable.
 		mustSetValue(&r, "T18", 2)
-		mustSetValue(&r, "S3C", sack.Gold)
+		mustSetValue(&r, "S3C", sim.PurseWord(sack.Gold))
 		var refs []uint16
 		var weight int32
 		var resolved []sim.ItemInstance

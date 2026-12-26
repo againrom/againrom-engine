@@ -292,10 +292,10 @@ func TestASecondTakeOnTheEmptiedCellTransfersNothing(t *testing.T) {
 	}
 }
 
-func TestTakeSackWrapsGoldAt32Bits(t *testing.T) {
+func TestTakeSackAddsSignedGold(t *testing.T) {
 	w, err := NewStockedWorld(1, cyBounds, ModeCanonical, Terrain{},
 		[]Entity{{ID: 1, X: 1, Y: 1, Owner: 2}, {ID: 2, X: 3, Y: 3, Owner: 2}}, nil, Relations{},
-		[]Sack{{X: 1, Y: 1, Gold: ^uint32(0)}, {X: 3, Y: 3, Gold: 10}}, nil)
+		[]Sack{{X: 1, Y: 1, Gold: -1}, {X: 3, Y: 3, Gold: 10}}, nil)
 	if err != nil {
 		t.Fatalf("NewStockedWorld: %v", err)
 	}
@@ -309,7 +309,7 @@ func TestTakeSackWrapsGoldAt32Bits(t *testing.T) {
 		t.Fatalf("TakeSack(2): %v", err)
 	}
 	if got := w.Purse(2); got != 9 {
-		t.Errorf("Purse(2) = %d, want 9 — %d + 10 wraps at 32 bits", got, ^uint32(0))
+		t.Errorf("Purse(2) = %d, want 9 after adding 10 to -1", got)
 	}
 }
 

@@ -67,7 +67,7 @@ func TestReleaseMapPlacesSaveTheHeroAndSellToTwo(t *testing.T) {
 					return line != "" && slices.ContainsFunc(f.live.view.MessageLines(), func(l ui.MessageLine) bool { return l.Text == line })
 				})
 				got, err := f.readStoredCharacter(CharacterStore{Dir: dir}, firstCharacterFiles, c.file)
-				if err != nil || got.items == nil || got.purse != w.Purse(sessionSeat) {
+				if err != nil || got.items == nil || got.purse != w.Balance(sessionSeat) {
 					t.Fatalf("%s: the file holds %+v, %v", m.Source, got, err)
 				}
 				var in, have []uint16

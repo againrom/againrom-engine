@@ -9,6 +9,7 @@ import (
 // Text from the installed locale is byte text, not necessarily UTF-8. JSON's
 // string replacement must not change a current character or weapon name.
 type currentPartyMember struct {
+	CharacterGold                            *int64 `json:",omitempty"`
 	Entity                                   sim.EntityID
 	Member                                   *mapload.PartyMember    `json:",omitempty"`
 	ID, Name, WeaponName, OriginalWeaponName []byte                  `json:",omitempty"`

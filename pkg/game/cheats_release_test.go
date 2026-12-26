@@ -670,7 +670,7 @@ func TestReleaseCheatPickupAllUsesAppAndOrdinarySAV(t *testing.T) {
 		t.Fatalf("setup sacks %d, waited-for sack %v, document sack %v, latch 5 %v", len(sacks), waited, documented, f.live.world.ScriptLatched(5))
 	}
 	lineCount := len(f.live.view.MessageLines())
-	before := f.live.world.Purse(sim.SelfSlot)
+	before := f.live.world.Balance(sim.SelfSlot)
 	want := before
 	wantItems := map[uint16]int{}
 	items, _ := f.live.world.Carried(id)
@@ -696,8 +696,8 @@ func TestReleaseCheatPickupAllUsesAppAndOrdinarySAV(t *testing.T) {
 		t.Fatal("ordinary item drop produced no item Sack payload")
 	}
 	cheatChat(t, a, "#pickup all")
-	if len(f.live.world.Sacks()) != 0 || f.live.world.Purse(sim.SelfSlot) != want {
-		t.Fatalf("pickup sacks=%v purse=%d, want empty/%d", f.live.world.Sacks(), f.live.world.Purse(sim.SelfSlot), want)
+	if len(f.live.world.Sacks()) != 0 || f.live.world.Balance(sim.SelfSlot) != want {
+		t.Fatalf("pickup sacks=%v purse=%d, want empty/%d", f.live.world.Sacks(), f.live.world.Balance(sim.SelfSlot), want)
 	}
 	lines := f.live.view.MessageLines()
 	if len(lines) == 0 || lines[len(lines)-1].Text != "All sacks picked up" {
@@ -706,7 +706,7 @@ func TestReleaseCheatPickupAllUsesAppAndOrdinarySAV(t *testing.T) {
 	// Each sack is an ordinary pickup: its lines precede the reply and the
 	// frame log line, the gold line among them, and the pickup completes.
 	words := f.live.view.Words()
-	gold, posted := pickupGoldLine(&words, int64(want)-int64(before), messageHolder(t, f.live, id)), lines[lineCount:len(lines)-2]
+	gold, posted := pickupGoldLine(&words, want-before, messageHolder(t, f.live, id)), lines[lineCount:len(lines)-2]
 	hasGold := false
 	for _, line := range posted {
 		hasGold = hasGold || line.Text == gold
@@ -727,7 +727,7 @@ func TestReleaseCheatPickupAllUsesAppAndOrdinarySAV(t *testing.T) {
 		t.Fatal("the frame log line did not stay after the pickup completed")
 	}
 	cold, coldID := cheatCold(t, f)
-	if len(cold.live.world.Sacks()) != 0 || cold.live.world.Purse(sim.SelfSlot) != want {
+	if len(cold.live.world.Sacks()) != 0 || cold.live.world.Balance(sim.SelfSlot) != want {
 		t.Fatal("cold LOAD lost Sack removal or purse credits")
 	}
 	for _, row := range []struct {

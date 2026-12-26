@@ -51,15 +51,14 @@ func (w *World) rollsDeathItem(e Entity) bool {
 // gold draw is rand(100) against the chance, then the minimum plus a draw
 // over the span. The second game's profile then draws rand(100) against the
 // item chance; a pass runs the draw and takes entry rand(n-1) of its list
-// as one unit. rng.uniform is U[0,n], the original's inclusive rand(n), and
-// the uint32 keeps the purse and sack arithmetic's wrapping width.
-func (w *World) deathRoll(i int) (gold uint32, item ItemInstance, rolled bool) {
+// as one unit. rng.uniform is U[0,n], the original's inclusive rand(n).
+func (w *World) deathRoll(i int) (gold int64, item ItemInstance, rolled bool) {
 	e := w.entities[i]
 	if !w.rollsAtDeath(e) {
 		return 0, ItemInstance{}, false
 	}
 	if e.GoldChance > w.uniform(100) {
-		gold = uint32(e.TreasureMin + w.uniform(e.TreasureMax))
+		gold = int64(e.TreasureMin) + int64(w.uniform(e.TreasureMax))
 	}
 	if !w.game.deathItemRoll || e.DeathItem.Chance <= w.uniform(100) || w.deathItems == nil {
 		return gold, ItemInstance{}, false

@@ -64,6 +64,7 @@ type CurrentWorldPolicy struct {
 	SpellGraphCarrier, EffectDriverCarrier                                     *bool                `json:",omitempty"`
 	SpellPolicies                                                              []CurrentSpellPolicy `json:",omitempty"`
 	Formations                                                                 [firstWidth]uint8
+	WideSackGold                                                               []byte          `json:",omitempty"`
 	WideBalances                                                               []byte          `json:",omitempty"`
 	WideFormations                                                             *WideFormations `json:",omitempty"`
 	Scorched                                                                   []uint16
@@ -123,6 +124,7 @@ func (w *World) CurrentPolicy() CurrentWorldPolicy {
 		StructureCarrier: w.hasSavedStructures, ObjectCarrier: w.savedObjects != nil,
 		Scorched: slices.Clone(w.scorchedCells), SpellGraphCarrier: &graph, EffectDriverCarrier: &drivers}
 	p.Formations, p.WideFormations = w.formationPolicy()
+	p.WideSackGold = sackGoldRows.write(w, nil)
 	p.WideBalances = balanceRows.write(w, nil)
 	if w.savedCellPlanes != nil {
 		// The planes own Static bit 2; the grid's bit 3 only mirrors it
@@ -182,6 +184,9 @@ func (w *World) RestoreCurrentClock(high uint32, known bool) error {
 func (w *World) restoreCurrentPolicy(p CurrentWorldPolicy) error {
 	if err := w.restoreCurrentROM2Policy(p.ROM2); err != nil {
 		return err
+	}
+	if !sackGoldRows.read(w, p.WideSackGold) {
+		return fmt.Errorf("sim: invalid sack gold")
 	}
 	if !balanceRows.read(w, p.WideBalances) {
 		return fmt.Errorf("sim: invalid player balances")

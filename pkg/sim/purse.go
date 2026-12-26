@@ -26,6 +26,9 @@ var purseRows = entityFact{version: purseFormVersion, what: "purse", size: entit
 // to the word can invalidate the extended row.
 func PurseWord(balance int64) uint32 { return uint32(intmath.Clamp32(balance)) }
 
+// GoldFromWord reads signed gold from a Player, character or ground record.
+func GoldFromWord(word uint32) int64 { return int64(int32(word)) }
+
 // The World form and the SAVX policy share these rows. Each row names
 // a native player slot and its full signed balance. A negative Money
 // word from an older save needs no row.
@@ -63,6 +66,63 @@ var balanceRows = formSection{
 				continue
 			}
 			w.purses[slot] = gold
+		}
+		return true
+	},
+}
+
+const sackGoldFormVersion byte = 175
+const sackGoldRowSize = 16
+
+// Ground order is (Y, X). The same cell identifies a sack before and after
+// a save binds it to an object. An edited ordinary gold field wins.
+var sackGoldRows = formSection{
+	version: sackGoldFormVersion, what: "sack gold", size: sackGoldRowSize,
+	write: func(w *World, b []byte) []byte {
+		for _, s := range w.sacks {
+			if s.Gold != int64(int32(s.Gold)) {
+				b = binary.LittleEndian.AppendUint32(b, uint32(s.X))
+				b = binary.LittleEndian.AppendUint32(b, uint32(s.Y))
+				b = binary.LittleEndian.AppendUint64(b, uint64(s.Gold))
+			}
+		}
+		return b
+	},
+	read: func(w *World, rows []byte) bool {
+		if len(rows) == 0 {
+			return true
+		}
+		if len(rows)%sackGoldRowSize != 0 || len(rows)/sackGoldRowSize > len(w.sacks) {
+			return false
+		}
+		w.sacks = slices.Clone(w.sacks)
+		if w.savedObjects != nil {
+			objects := *w.savedObjects
+			objects.Sacks = slices.Clone(objects.Sacks)
+			w.savedObjects = &objects
+		}
+		next := 0
+		for ; len(rows) != 0; rows = rows[sackGoldRowSize:] {
+			x := int32(binary.LittleEndian.Uint32(rows))
+			y := int32(binary.LittleEndian.Uint32(rows[4:]))
+			gold := int64(binary.LittleEndian.Uint64(rows[8:]))
+			i := w.savedGroundIndex(x, y)
+			if i < next || gold == int64(int32(gold)) {
+				return false
+			}
+			next = i + 1
+			s := &w.sacks[i]
+			if s.Gold != GoldFromWord(PurseWord(gold)) {
+				continue
+			}
+			if s.ObjectID != 0 {
+				row := w.savedObjects.sack(s.ObjectID)
+				if row == nil || row.Retired || row.Gold != s.Gold {
+					return false
+				}
+				row.Gold = gold
+			}
+			s.Gold = gold
 		}
 		return true
 	},

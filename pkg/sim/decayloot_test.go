@@ -11,7 +11,7 @@ import "testing"
 const decayLootTicks = (-decayGoneHP + 40) * decayCycle
 
 // decayLootGold is the total gold the world's sacks hold.
-func decayLootGold(w *World) (total uint32) {
+func decayLootGold(w *World) (total int64) {
 	for _, s := range w.Sacks() {
 		total += s.Gold
 	}

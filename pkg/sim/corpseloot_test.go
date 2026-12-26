@@ -440,10 +440,10 @@ func TestDeathGoldRequiresATypeIDAboveTheStrictThreshold(t *testing.T) {
 	}
 }
 
-func TestDeathGoldMergesIntoTheOneSackOnTheCellWithWrapping(t *testing.T) {
+func TestDeathGoldMergesIntoTheOneSackOnTheCellWithoutWrapping(t *testing.T) {
 	w, err := NewLootWorld(7, ddBounds, ModeCanonical, Terrain{}, []Entity{{
 		ID: 1, X: 4, Y: 5, TypeID: 0x41, GoldChance: 101, TreasureMin: 2,
-	}}, nil, Relations{}, []Sack{{X: 4, Y: 5, Gold: ^uint32(0)}})
+	}}, nil, Relations{}, []Sack{{X: 4, Y: 5, Gold: 1<<31 - 1}})
 	if err != nil {
 		t.Fatalf("NewLootWorld: %v", err)
 	}
@@ -451,8 +451,8 @@ func TestDeathGoldMergesIntoTheOneSackOnTheCellWithWrapping(t *testing.T) {
 	Step(w, []Command{{Kind: KindTerminalKill, Entity: 1}})
 
 	got := w.Sacks()
-	if len(got) != 1 || got[0].Gold != 1 {
-		t.Fatalf("Sacks() = %+v, want one sack whose gold wrapped to 1", got)
+	if len(got) != 1 || got[0].Gold != 1<<31+1 {
+		t.Fatalf("Sacks() = %+v, want one sack with 2147483649 gold", got)
 	}
 }
 

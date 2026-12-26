@@ -9,8 +9,9 @@ import (
 
 const goldObject1115 SavedObjectID = 0x100000002
 
-func goldPickupSavedWorld(t *testing.T, gold uint32) *World {
+func goldPickupSavedWorld(t *testing.T, word uint32) *World {
 	t.Helper()
+	gold := int64(int32(word))
 	w := mustWorld(t, 1115, Bounds{32, 32}, []Entity{{ID: 7, X: 1, Y: 1, Owner: 1, HP: 20, MaxHP: 20}})
 	if err := w.ReplaceGroundSacks([]Sack{{X: 10, Y: 20, Gold: gold}}); err != nil {
 		t.Fatal(err)
@@ -103,7 +104,7 @@ func TestSavedGoldPickup1115NativeItemsStayUnboundButMove(t *testing.T) {
 	w := goldPickupSavedWorld(t, 0xffffffff)
 	w.pourSack(10, 20, 2, []ItemInstance{PlainItem(0x3185)})
 	if w.savedObjects.Sacks[0].Gold != 1 || w.savedObjects.Sacks[0].Coverage.Unknown&SavedUnknownContainerLoad == 0 || w.sacks[0].ItemInstances[0].ObjectID != 0 {
-		t.Fatal("native addition erased identity, invented item authority or lost unsigned gold")
+		t.Fatal("native addition erased identity, invented item authority or lost signed gold")
 	}
 	cold := copySackCellSavedWorld(t, w)
 	if err := cold.TakeSack(7, 10, 20); err != nil {

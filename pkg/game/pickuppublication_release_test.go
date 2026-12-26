@@ -288,7 +288,7 @@ func TestReleasePickupPublicationClearsSavedPickupFlag(t *testing.T) {
 	}
 	now, _ := f.live.world.CarriedStacks(hero)
 	words := f.live.view.Words()
-	wantLines := announced(pickupLinesForTake(f.live.named(reachedStacks(carried, now), hero), int64(int32(sack.Gold)), messageHolder(t, f.live, hero), f.live.invParty.table, &words)...)
+	wantLines := announced(pickupLinesForTake(f.live.named(reachedStacks(carried, now), hero), sack.Gold, messageHolder(t, f.live, hero), f.live.invParty.table, &words)...)
 	if got := f.live.view.MessageLines(); len(wantLines) == 0 || !reflect.DeepEqual(got, wantLines) {
 		t.Fatalf("pickup lines %+v, want %+v", got, wantLines)
 	}

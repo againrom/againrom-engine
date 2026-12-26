@@ -74,7 +74,7 @@ func TestSecondGameSessionSackPassCullsAndSpawns(t *testing.T) {
 	}
 	excess := make([]Sack, 19)
 	for i := range excess {
-		excess[i] = makeSack(int32(i+1), 5, uint32(i+1), nil)
+		excess[i] = makeSack(int32(i+1), 5, int64(i+1), nil)
 	}
 	w := makeWorld(true, true)
 	if err := w.ReplaceGroundSacks(excess); err != nil {

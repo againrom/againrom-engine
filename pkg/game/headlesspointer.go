@@ -339,7 +339,7 @@ type HeadlessInventoryState struct {
 type HeadlessSack struct {
 	X     int32    `json:"x"`
 	Y     int32    `json:"y"`
-	Gold  uint32   `json:"gold,omitempty"`
+	Gold  int64    `json:"gold,omitempty"`
 	Items []uint16 `json:"items,omitempty"`
 }
 

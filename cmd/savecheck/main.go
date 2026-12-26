@@ -412,7 +412,7 @@ func doLoad(front *game.FrontEnd, store game.SaveStore, original game.OriginalSt
 	}
 	fmt.Fprintf(stdout, "savecheck: resumed at tick %d, hash %016x, purse %d, %d entities, %d commanded, "+
 		"%d of %d cells explored (%.1f%%)\n",
-		w.Tick(), w.Hash(), w.Purse(sim.SelfSlot), len(w.Entities()), front.LiveCommanded(), cells, total, pct)
+		w.Tick(), w.Hash(), w.Balance(sim.SelfSlot), len(w.Entities()), front.LiveCommanded(), cells, total, pct)
 	reportUpgradeRepairs(stdout, w)
 	if witness > 0 && !resave {
 		reportWitness(front, w, witness, stdout)

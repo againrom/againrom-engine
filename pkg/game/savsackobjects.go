@@ -108,7 +108,7 @@ func cloneSavedObjectBindings(src *SnapshotSAVObjectBindings, doc *sav.DocumentD
 	return out, nil
 }
 
-func savedSackRecord(record *sav.DocumentRecordData) (sim.SavedObjectToken, uint32, sim.SavedObjectContainer, error) {
+func savedSackRecord(record *sav.DocumentRecordData) (sim.SavedObjectToken, int64, sim.SavedObjectContainer, error) {
 	var token sim.SavedObjectToken
 	container := sim.SavedObjectContainer{Present: true}
 	if record.Class != "Sack" {
@@ -135,7 +135,7 @@ func savedSackRecord(record *sav.DocumentRecordData) (sim.SavedObjectToken, uint
 	token.RuntimeID, token.T0C, token.T0E, token.T08 = values[0], uint8(values[1]), uint16(values[2]), values[3]
 	token.T18, token.T1C, token.Identity, token.Reference = uint16(values[4]), values[5], values[6], values[7]
 	container.InsertIndex, container.Accumulator = values[9], int32(values[10])
-	return token, values[8], container, nil
+	return token, sim.GoldFromWord(values[8]), container, nil
 }
 
 func savedSackEmpty(record *sav.DocumentRecordData) bool {
@@ -383,7 +383,7 @@ func validateSavedObjectBindingWorldDecoded(state *SnapshotSAVDocument, world *s
 			return err
 		}
 		container, present := savedSackContainer(registry, row.ID)
-		if !present || !container.Present || !savedSackEmpty(record) || token != row.Token || gold != row.Gold || expected.InsertIndex != container.InsertIndex || expected.Accumulator != container.Accumulator {
+		if !present || !container.Present || !savedSackEmpty(record) || token != row.Token || uint32(gold) != sim.PurseWord(row.Gold) || expected.InsertIndex != container.InsertIndex || expected.Accumulator != container.Accumulator {
 			return fmt.Errorf("saved SAV Sack Token, Gold or Contents differs from native owner")
 		}
 		if token.Identity == 0 || !savedSackCellAdmits(cellOperands, binary.LittleEndian.Uint16(token.Position[2:]), token.Identity) {
@@ -543,7 +543,7 @@ func projectSavedSackObjects(state *SnapshotSAVDocument, world *sim.World, table
 			name  string
 			value uint32
 		}{
-			{"RuntimeID", row.Token.RuntimeID}, {"T0C", uint32(row.Token.T0C)}, {"T0E", uint32(row.Token.T0E)}, {"T08", row.Token.T08}, {"T18", uint32(row.Token.T18)}, {"T1C", row.Token.T1C}, {"Identity", row.Token.Identity}, {"Reference", row.Token.Reference}, {"S3C", row.Gold}, {"Contents1C", container.InsertIndex}, {"Contents20", uint32(container.Accumulator)},
+			{"RuntimeID", row.Token.RuntimeID}, {"T0C", uint32(row.Token.T0C)}, {"T0E", uint32(row.Token.T0E)}, {"T08", row.Token.T08}, {"T18", uint32(row.Token.T18)}, {"T1C", row.Token.T1C}, {"Identity", row.Token.Identity}, {"Reference", row.Token.Reference}, {"S3C", sim.PurseWord(row.Gold)}, {"Contents1C", container.InsertIndex}, {"Contents20", uint32(container.Accumulator)},
 		} {
 			if err := savedActorSetValue(record, field.name, field.value); err != nil {
 				return err

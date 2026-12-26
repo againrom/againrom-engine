@@ -241,7 +241,7 @@ func savedCurrentSpellRecord(row sim.SavedSpellObject) sav.DocumentRecordData {
 
 func savedCurrentSackRecord(row sim.SavedSackObject, c sim.SavedObjectContainer, indices map[sim.SavedObjectID]uint16) (sav.DocumentRecordData, error) {
 	r := savedObjectRecord("Sack", &row.Token)
-	savedObjectSetValue(&r, "S3C", row.Gold)
+	savedObjectSetValue(&r, "S3C", sim.PurseWord(row.Gold))
 	savedObjectSetValue(&r, "Contents1C", c.InsertIndex)
 	savedObjectSetValue(&r, "Contents20", uint32(c.Accumulator))
 	refs, err := savedObjectRefIDs(c.Items, indices)

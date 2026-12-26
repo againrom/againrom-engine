@@ -50,7 +50,7 @@ var playerVectors = [...]playerVector{
 	vectorPurse: {
 		width: 4,
 		put:   func(s playerSlots, dst []byte, i int) { binary.LittleEndian.PutUint32(dst, PurseWord(s.purses[i])) },
-		get:   func(s playerSlots, src []byte, i int) { s.purses[i] = int64(int32(binary.LittleEndian.Uint32(src))) },
+		get:   func(s playerSlots, src []byte, i int) { s.purses[i] = GoldFromWord(binary.LittleEndian.Uint32(src)) },
 		idle:  func(s playerSlots, i int) bool { return s.purses[i] == 0 },
 	},
 	vectorFormation: {

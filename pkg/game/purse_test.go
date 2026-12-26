@@ -54,7 +54,7 @@ func TestEnqueueGoldDropReservesThePreviewAndClampsToIt(t *testing.T) {
 	if w.Purse(sim.SelfSlot) != 0 || len(mw.pending) != 0 {
 		t.Fatalf("after the tick purse %d pending %d", w.Purse(sim.SelfSlot), len(mw.pending))
 	}
-	gold := uint32(0)
+	gold := int64(0)
 	for _, s := range w.Sacks() {
 		gold += s.Gold
 	}
@@ -190,7 +190,7 @@ func purseCell(t *testing.T, f *FrontEnd) int {
 	return 0
 }
 
-func purseGround(t *testing.T, w *sim.World) (gold uint32, n int) {
+func purseGround(t *testing.T, w *sim.World) (gold int64, n int) {
 	t.Helper()
 	for _, s := range w.Sacks() {
 		gold, n = gold+s.Gold, n+1

@@ -118,13 +118,13 @@ func (w *World) deathPurse(i int) uint32 {
 
 // takeDeathPurse empties dying entity i's purse and returns what its sack
 // gets of it: nothing where the body leaves nothing.
-func (w *World) takeDeathPurse(i int) uint32 {
+func (w *World) takeDeathPurse(i int) int64 {
 	purse := w.deathPurse(i)
 	w.entities[i].Purse -= purse
 	if w.discardsCorpseLoot(w.entities[i]) {
 		return 0
 	}
-	return purse
+	return GoldFromWord(purse)
 }
 
 func (w *World) hasTerminalLoot(i int) bool {

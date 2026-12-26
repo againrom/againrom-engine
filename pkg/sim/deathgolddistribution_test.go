@@ -15,7 +15,7 @@ func TestDeathGoldDrawsTheRowLawFromTheSeededGenerator(t *testing.T) {
 	}
 	paid, zero := 0, 0
 	var sum float64
-	low, high := uint32(1<<31), uint32(0)
+	low, high := int64(1<<31), int64(0)
 	for i := 0; i < draws; i++ {
 		g := deathRollGold(w, 0)
 		if g == 0 {

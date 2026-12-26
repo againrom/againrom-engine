@@ -23,7 +23,7 @@ func TestMapSessionRefusals(t *testing.T) {
 	if _, err := storedFrom("x", nil, [4]uint32{256, 20, 20, 20}); err == nil {
 		t.Fatal("a statistic of 256 was accepted")
 	}
-	if s, err := f.newMapSession(sessionFile{store: store, row: row, name: c.file}, c.mapAt); err != nil || s.purse != c.purse {
+	if s, err := f.newMapSession(sessionFile{store: store, row: row, name: c.file}, c.mapAt); err != nil || s.purse != int64(c.purse) {
 		t.Fatalf("session %+v, %v", s, err)
 	}
 	// A character file already in a running session refuses a second entry
@@ -31,7 +31,7 @@ func TestMapSessionRefusals(t *testing.T) {
 	locks := characterLocks{}
 	file := sessionFile{store: store, row: row, name: c.file, locks: locks}
 	s, err := f.newMapSession(file, c.mapAt)
-	if err != nil || s.purse != c.purse {
+	if err != nil || s.purse != int64(c.purse) {
 		t.Fatalf("locked session %+v, %v", s, err)
 	}
 	if _, err := f.newMapSession(file, c.mapAt); err == nil {

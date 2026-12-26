@@ -92,7 +92,7 @@ type mapEntry struct {
 // stored options. The seats of the World carriers give it to the map.
 type seatRecord struct {
 	slot    uint32
-	purse   uint32
+	purse   int64
 	points  int32
 	tally   sim.PlayerTally
 	grades  []sim.SavedDiaryEntry

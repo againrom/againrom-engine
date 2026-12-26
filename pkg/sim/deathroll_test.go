@@ -6,7 +6,7 @@ import (
 )
 
 // deathRollGold is the gold one death roll of entity i pays.
-func deathRollGold(w *World, i int) uint32 {
+func deathRollGold(w *World, i int) int64 {
 	gold, _, _ := w.deathRoll(i)
 	return gold
 }
@@ -65,7 +65,7 @@ func TestSecondGameDeathRollDrawsInTheOriginalOrder(t *testing.T) {
 		w, d := drWorld(t, mode, []Entity{drDragon(1, 4)}, nil)
 		r := w.rng
 		r.uniform(100)
-		wantGold := uint32(3000 + r.uniform(6000))
+		wantGold := int64(3000 + r.uniform(6000))
 		r.uniform(100)
 		wantSeen := []int{int(r.raw()), int(r.raw()), int(r.raw())}
 		pick := r.uniform(2)
@@ -84,7 +84,7 @@ func TestSecondGameDeathRollDrawsInTheOriginalOrder(t *testing.T) {
 
 // The original stream at state 0x2468ace1 pays these to drDragon's roll.
 var (
-	drPinnedGold = uint32(4619)
+	drPinnedGold = int64(4619)
 	drPinnedSeen = []int{13769, 14391, 23297}
 	drPinnedCode = uint16(0x0e07)
 )

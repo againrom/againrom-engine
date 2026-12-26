@@ -599,7 +599,7 @@ func (w *World) Balance(slot uint32) int64 {
 // reports false and changes nothing for an out-of-range slot. Mission play
 // itself credits this same field through TakeSack.
 func (w *World) SetPurse(slot, gold uint32) bool {
-	return w.SetBalance(slot, int64(int32(gold)))
+	return w.SetBalance(slot, GoldFromWord(gold))
 }
 
 func (w *World) SetBalance(slot uint32, gold int64) bool {
@@ -824,7 +824,7 @@ func (w *World) TakeSack(id EntityID, x, y int32) error {
 	if !w.finishLoadMutation(i, before) {
 		return fmt.Errorf("sim: picked up load cannot be derived")
 	}
-	w.creditMoney(owner, int64(int32(s.Gold)))
+	w.creditMoney(owner, s.Gold)
 	w.sacks = append(w.sacks[:j], w.sacks[j+1:]...)
 	w.publishHumanActorItems(i, false)
 	// SAV-SACKREMOVE-591: the pick-up removes the Sack from its cell record.

@@ -4,7 +4,7 @@ import "testing"
 
 func TestRewardOutputsAreRecorded(t *testing.T) {
 	type output struct {
-		gold uint32
+		gold int64
 		loot bool
 		paid bool
 		xp   int32

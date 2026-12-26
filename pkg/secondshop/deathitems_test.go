@@ -176,7 +176,7 @@ func TestDeathItemsInstalledOgreFailureBound(t *testing.T) {
 		if w.RandomState() != uint64(tc.death) {
 			t.Fatalf("death RNG %d, want %d", w.RandomState(), tc.death)
 		}
-		if sacks := w.Sacks(); len(sacks) != 1 || sacks[0].Gold != uint32(tc.gold) || len(sacks[0].ItemInstances) != 1 {
+		if sacks := w.Sacks(); len(sacks) != 1 || sacks[0].Gold != int64(tc.gold) || len(sacks[0].ItemInstances) != 1 {
 			t.Fatalf("sacks %+v, want gold %d and one item", sacks, tc.gold)
 		}
 	}

@@ -12,7 +12,7 @@ import (
 type SavedSackBinding struct {
 	ID      SavedObjectID
 	X, Y    int32
-	Gold    uint32
+	Gold    int64
 	Keyless bool
 }
 
@@ -359,12 +359,10 @@ func (w *World) noteSavedSackAddition(s Sack, addedItems bool) {
 	if s.ObjectID == 0 || w.savedObjects == nil {
 		return
 	}
-	for i := range w.savedObjects.Sacks {
-		if w.savedObjects.Sacks[i].ID == s.ObjectID {
-			w.savedObjects.Sacks[i].Gold = s.Gold
-			if addedItems {
-				w.savedObjects.Sacks[i].Coverage.Unknown |= SavedUnknownContainerLoad
-			}
+	if row := w.savedObjects.sack(s.ObjectID); row != nil {
+		row.Gold = s.Gold
+		if addedItems {
+			row.Coverage.Unknown |= SavedUnknownContainerLoad
 		}
 	}
 	if addedItems {

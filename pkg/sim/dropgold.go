@@ -98,13 +98,13 @@ func (w *World) applyPlayerDropGold(player, amount uint32, at CellPoint) {
 	if dx <= 2 && dy <= 2 && sackFault(w.bounds, Sack{X: at.X, Y: at.Y}) == nil {
 		x, y = at.X, at.Y
 	}
-	if j := w.savedGroundIndex(x, y); j >= 0 && int64(int32(w.sacks[j].Gold))+int64(amount) > math.MaxInt32 {
+	if j := w.savedGroundIndex(x, y); j >= 0 && w.sacks[j].Gold > math.MaxInt64-int64(amount) {
 		return
 	}
 	if w.savedObjects != nil {
 		n := w.sourceMutationCopy(i)
 		n.purses[player] -= int64(amount)
-		if !n.putGroundObjectAt(i, x, y, amount, ItemStack{}) || !n.savedMutationValid() {
+		if !n.putGroundObjectAt(i, x, y, int64(amount), ItemStack{}) || !n.savedMutationValid() {
 			return
 		}
 		n.keepSack(x, y)
@@ -112,6 +112,6 @@ func (w *World) applyPlayerDropGold(player, amount uint32, at CellPoint) {
 		return
 	}
 	w.purses[player] -= int64(amount)
-	w.pourSack(x, y, amount, nil)
+	w.pourSack(x, y, int64(amount), nil)
 	w.keepSack(x, y)
 }

@@ -543,7 +543,7 @@ func sacksFrom(m *alm.Map, t *Table) ([]sim.Sack, error) {
 		for i, element := range made {
 			items[i] = element.item
 		}
-		out = append(out, sim.Sack{X: x, Y: y, Gold: r.Gold, ItemInstances: items})
+		out = append(out, sim.Sack{X: x, Y: y, Gold: sim.GoldFromWord(r.Gold), ItemInstances: items})
 	}
 	return out, nil
 }

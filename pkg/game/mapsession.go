@@ -23,7 +23,7 @@ import (
 // and the file's bytes as read.
 type storedCharacter struct {
 	result  ui.ChargenResult
-	purse   uint32
+	purse   int64
 	skillXP [data.SkillSlots]int32
 	// hasXP is a record that states experience; a record of zeros keeps the
 	// generator's start skills.
@@ -116,7 +116,7 @@ func firstStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 		if s.items, err = firstItems(l, f.Table); err != nil {
 			return storedCharacter{}, err
 		}
-		s.purse = l.Purse()
+		s.purse = sim.GoldFromWord(l.Purse())
 		counts := l.Counts()
 		s.tally = sim.PlayerTally{Monsters: counts[0], Players: counts[1], Deaths: counts[2]}
 		if archive := l.Archive(); len(archive) > 0 {
@@ -161,7 +161,7 @@ func secondStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 		return storedCharacter{}, err
 	}
 	s.result.Face = int(c.A.Rest[0])
-	s.purse, s.items, s.filed = c.E.Money, items, filed
+	s.purse, s.items, s.filed = sim.GoldFromWord(c.E.Money), items, filed
 	// The engine's first files had no D and zeros at A +0x2d..+0x2f, where the
 	// original stores the face, the skill and 5 or 4 (R2-SESSION-514).
 	s.noWorn = c.Worn == nil && [3]byte(c.A.Rest[:3]) != [3]byte{}
@@ -234,7 +234,7 @@ type mapSession struct {
 	rules     startRules
 	character storedCharacter
 	party     []mapload.PartyMember
-	purse     uint32
+	purse     int64
 	entry     MapEntry
 	file      sessionFile
 	// end writes the gains of the map's party back to the file (DIV-5258);
@@ -598,7 +598,7 @@ func sessionState(ms *Mission, slot uint32) sessionCarry {
 		return sessionCarry{}
 	}
 	c := sessionCarry{party: party}
-	c.purse, c.tally = ms.World.Purse(slot), ms.World.PlayerTally(slot)
+	c.purse, c.tally = ms.World.Balance(slot), ms.World.PlayerTally(slot)
 	c.grades = slices.Clone(ms.World.PlayerDiaryEntries(slot))
 	for _, score := range ms.World.PlayerScores() {
 		if score.Player == slot {
@@ -719,7 +719,7 @@ type writeMark struct {
 	spells uint32
 	stats  [4]int32
 	grades uint32
-	purse  uint32
+	purse  int64
 }
 
 // stepped writes the character without the wait of autosave after a step that
@@ -739,7 +739,7 @@ func (s *mapSession) stepped(mw *mapWorld) {
 		mark.grades = killGradeSum(ms.World.PlayerDiaryEntries(slot))
 	}
 	if s.file.row.purse {
-		mark.purse = ms.World.Purse(slot)
+		mark.purse = ms.World.Balance(slot)
 	}
 	if s.mark = mark; was.taken && was.hero == mark.hero && was != mark {
 		s.writeOnMap(mw)

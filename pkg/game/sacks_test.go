@@ -122,7 +122,7 @@ func TestLoadSackFrames(t *testing.T) {
 // down to 2.9999.
 func TestSackFrameIndexWalksTheDecodedValueLadder(t *testing.T) {
 	for _, c := range []struct {
-		gold  uint32
+		gold  int64
 		want  int
 		label string
 	}{
@@ -140,7 +140,8 @@ func TestSackFrameIndexWalksTheDecodedValueLadder(t *testing.T) {
 		{100000, 5, "band 5 lower edge, the clamp"},
 		{999999, 5, "well past the clamp"},
 		{math.MaxInt32, 5, "a value no sheet frame can exceed"},
-		{4000000000, 0, "negative gold as a signed dword (ITEM-137, ITEM-320)"},
+		{4000000000, 5, "a wide balance"},
+		{4000000000 - 1<<32, 0, "negative gold as a signed dword (ITEM-137, ITEM-320)"},
 	} {
 		if got := sackFrameIndex(sim.Sack{Gold: c.gold}); got != c.want {
 			t.Errorf("sackFrameIndex(gold %d) = %d, want %d (%s)", c.gold, got, c.want, c.label)
@@ -175,7 +176,7 @@ func TestSackFrameIndexWalksTheDecodedValueLadder(t *testing.T) {
 	// index never falls.
 	last := 0
 	for value := int64(1); value <= 2000000; value += value/3 + 1 {
-		got := sackFrameIndex(sim.Sack{Gold: uint32(value)})
+		got := sackFrameIndex(sim.Sack{Gold: value})
 		if got < last {
 			t.Fatalf("value %d gave frame %d after %d: the ladder must ascend (ITEM-138)", value, got, last)
 		}

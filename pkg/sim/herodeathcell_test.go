@@ -31,7 +31,7 @@ func TestSessionHeroSackLandsOnHisCellOrTheNearestFree(t *testing.T) {
 			w.SetBuildRules(BuildRules{SessionMap: true})
 			w.SetMainHeroes([]EntityID{e.ID})
 			w.SetBuildingVisits(true, []EntityID{e.ID})
-			gold, items := uint32(0), []uint16{0xe01}
+			gold, items := int64(0), []uint16{0xe01}
 			if c.sack {
 				gold = 5
 				w.pourSack(3, 3, gold, nil)

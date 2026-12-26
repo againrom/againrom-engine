@@ -474,7 +474,7 @@ func legacyBinaryBufferEncoding(w *World) []byte {
 	for _, s := range w.sacks {
 		binary.LittleEndian.PutUint32(b[o:o+4], uint32(s.X))
 		binary.LittleEndian.PutUint32(b[o+4:o+8], uint32(s.Y))
-		binary.LittleEndian.PutUint32(b[o+8:o+12], s.Gold)
+		binary.LittleEndian.PutUint32(b[o+8:o+12], PurseWord(s.Gold))
 		binary.LittleEndian.PutUint32(b[o+12:o+16], uint32(len(s.Items)))
 		o += sackHeaderLen
 		for _, code := range s.Items {

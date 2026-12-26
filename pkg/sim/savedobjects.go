@@ -130,7 +130,7 @@ type SavedSackObject struct {
 	ID       SavedObjectID
 	Origin   SavedObjectOrigin
 	Token    SavedObjectToken
-	Gold     uint32
+	Gold     int64
 	Retired  bool
 	Coverage SavedObjectCoverage
 }
@@ -1025,7 +1025,7 @@ func (r *SavedObjects) StampPickup(sack SavedObjectID) error {
 
 // SetSackGold changes the named live operand only. It does not repair a
 // retained Token.T1C cache or infer a value-recompute event.
-func (r *SavedObjects) SetSackGold(id SavedObjectID, expectedGold, gold uint32) error {
+func (r *SavedObjects) SetSackGold(id SavedObjectID, expectedGold, gold int64) error {
 	return r.mutate(func(n *SavedObjects) error {
 		row := n.sack(id)
 		if row == nil || row.Retired || row.Gold != expectedGold {
@@ -1038,11 +1038,11 @@ func (r *SavedObjects) SetSackGold(id SavedObjectID, expectedGold, gold uint32) 
 
 // RetireSack finishes an explicit empty-container drain. Cell detachment and
 // any purse credit belong to the enclosing World transaction, not this core.
-func (r *SavedObjects) RetireSack(id SavedObjectID, expectedGold uint32) error {
+func (r *SavedObjects) RetireSack(id SavedObjectID, expectedGold int64) error {
 	return r.mutate(func(n *SavedObjects) error { return n.retireSack(id, expectedGold) })
 }
 
-func (r *SavedObjects) retireSack(id SavedObjectID, expectedGold uint32) error {
+func (r *SavedObjects) retireSack(id SavedObjectID, expectedGold int64) error {
 	row := r.sack(id)
 	owner := SavedObjectOwner{Kind: SavedOwnerSack, Object: id}
 	c := r.container(owner)
@@ -1057,7 +1057,7 @@ func (r *SavedObjects) retireSack(id SavedObjectID, expectedGold uint32) error {
 
 // DiscardSack disposes of what the Sack holds and retires it, for a Sack that
 // leaves the ground with its contents.
-func (r *SavedObjects) DiscardSack(id SavedObjectID, expectedGold uint32) error {
+func (r *SavedObjects) DiscardSack(id SavedObjectID, expectedGold int64) error {
 	return r.mutate(func(n *SavedObjects) error {
 		owner := SavedObjectOwner{Kind: SavedOwnerSack, Object: id}
 		c := n.container(owner)

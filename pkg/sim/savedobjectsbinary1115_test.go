@@ -50,7 +50,7 @@ func binaryObjectsWorld1115(t *testing.T) *World {
 				Coverage: SavedObjectCoverage{Unknown: SavedUnknownSpellInitialization, Unsupported: "unexpanded child"}},
 		},
 		Sacks: []SavedSackObject{
-			{ID: 100, Origin: SavedObjectOrigin{Kind: SavedObjectOriginal}, Token: SavedObjectToken{Position: [12]byte{3, 3, 3, 3}, Identity: 0x89abcdef}, Gold: 0xf1234567},
+			{ID: 100, Origin: SavedObjectOrigin{Kind: SavedObjectOriginal}, Token: SavedObjectToken{Position: [12]byte{3, 3, 3, 3}, Identity: 0x89abcdef}, Gold: 0xf1234567 - 1<<32},
 			{ID: 101, Origin: SavedObjectOrigin{Kind: SavedObjectGenerated}, Retired: true, Coverage: SavedObjectCoverage{Unknown: SavedUnknownToken}},
 		},
 		SackRoots: []SavedObjectID{100, 100},
@@ -66,7 +66,7 @@ func binaryObjectsWorld1115(t *testing.T) *World {
 	w.savedObjects = r
 	w.carried[0] = []ItemStack{a.Value.Clone(), b.Value.Clone()}
 	w.equipment[1][1] = worn.Value.Instance()
-	s := makeSack(3, 3, 0xf1234567, []ItemInstance{sackItem.Value.Instance(), sackItem.Value.Instance()})
+	s := makeSack(3, 3, 0xf1234567-1<<32, []ItemInstance{sackItem.Value.Instance(), sackItem.Value.Instance()})
 	s.ObjectID = 100
 	w.sacks = []Sack{s}
 	if err := w.validateSavedObjects(); err != nil {

@@ -215,7 +215,7 @@ func sackLiveDifferences(source sackByteSource, origins map[uint16]uint16, bindi
 			bad("%s has %d native cell matches", label, matches)
 			continue
 		}
-		if native.Gold != r.values["S3C"] || native.ObjectID != id {
+		if native.Gold != int64(int32(r.values["S3C"])) || native.ObjectID != id {
 			bad("%s ground Gold/ObjectID differs", label)
 		}
 		if id != 0 {
@@ -237,7 +237,7 @@ func sackLiveDifferences(source sackByteSource, origins map[uint16]uint16, bindi
 			for _, s := range registry.Sacks {
 				if s.ID == id {
 					found++
-					if s.Token != token || s.Gold != r.values["S3C"] || s.Retired || s.Origin.Kind != sim.SavedObjectOriginal {
+					if s.Token != token || s.Gold != int64(int32(r.values["S3C"])) || s.Retired || s.Origin.Kind != sim.SavedObjectOriginal {
 						bad("%s retained Token/Gold/lifecycle differs", label)
 					}
 				}

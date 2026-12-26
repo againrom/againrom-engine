@@ -2034,7 +2034,7 @@ func (w *World) encodePlayInto(b []byte) []byte {
 	for _, s := range w.sacks {
 		binary.LittleEndian.PutUint32(b[o:o+4], uint32(s.X))
 		binary.LittleEndian.PutUint32(b[o+4:o+8], uint32(s.Y))
-		binary.LittleEndian.PutUint32(b[o+8:o+12], s.Gold)
+		binary.LittleEndian.PutUint32(b[o+8:o+12], PurseWord(s.Gold))
 		binary.LittleEndian.PutUint32(b[o+12:o+16], uint32(len(s.Items)))
 		o += sackHeaderLen
 		for _, code := range s.Items {
@@ -3710,7 +3710,7 @@ func decodeSacks(b Bounds, data []byte) ([]Sack, int, error) {
 		s := Sack{
 			X:    int32(binary.LittleEndian.Uint32(data[off : off+4])),
 			Y:    int32(binary.LittleEndian.Uint32(data[off+4 : off+8])),
-			Gold: binary.LittleEndian.Uint32(data[off+8 : off+12]),
+			Gold: GoldFromWord(binary.LittleEndian.Uint32(data[off+8 : off+12])),
 		}
 		items := binary.LittleEndian.Uint32(data[off+12 : off+16])
 		off += sackHeaderLen

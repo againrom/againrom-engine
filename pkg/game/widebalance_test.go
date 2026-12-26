@@ -81,3 +81,51 @@ func TestMissionBalanceAndEntryGoldSurviveSeparately(t *testing.T) {
 		t.Fatal("mission return", cold.Town.Gold(), reward)
 	}
 }
+
+func TestWideSackMergeSurvivesSaveAndPickup(t *testing.T) {
+	const amount = 2*math.MaxInt32 + 9
+	for _, bound := range []bool{false, true} {
+		var f *FrontEnd
+		var hero sim.EntityID
+		var initial int64
+		if bound {
+			f, _, _ = sackObjectsOpen(t, nil)
+			hero = newGroupActors(t, f.live.world)[newGroupA].ID
+			initial = 23
+		} else {
+			f, _ = purseFixture(t)
+			hero = f.live.mission.ids[0]
+		}
+		w := f.live.world
+		e, _ := w.Entity(hero)
+		at := sim.CellPoint{X: e.X, Y: e.Y}
+		w.SetBalance(e.Owner, amount)
+		for _, part := range []uint32{math.MaxInt32, math.MaxInt32, 9} {
+			f.live.pending = append(f.live.pending, sim.DropGold(e.Owner, part, at))
+		}
+		f.live.tick()
+		want := initial + amount
+		sacks := w.Sacks()
+		if len(sacks) != 1 || (sacks[0].ObjectID != 0) != bound || sacks[0].Gold != want || w.Balance(e.Owner) != 0 {
+			t.Fatal("merged ground", bound, sacks, w.Balance(e.Owner))
+		}
+		w.PruneGroupsForSave()
+		raw, doc, _ := saveCurrentEffect(t, f)
+		if gold, _ := purseSavedSacks(doc, t); saveExtOf(raw) != ".savx" || len(gold) != 1 || gold[0] != math.MaxInt32 {
+			t.Fatal("ground SAVE", bound, saveExtOf(raw), gold)
+		}
+		var cold *FrontEnd
+		if bound {
+			cold = currentCursorCold(t, doc, f)
+		} else {
+			cold = openCurrentEffectSave(t, f, raw)
+		}
+		w = cold.live.world
+		if s := w.Sacks(); len(s) != 1 || s[0].Gold != want || s[0].ObjectID != sacks[0].ObjectID {
+			t.Fatal("ground LOAD", bound, s)
+		}
+		if err := w.TakeSack(hero, at.X, at.Y); err != nil || w.Balance(e.Owner) != want || w.SackCount() != 0 {
+			t.Fatal("pickup", bound, err, w.Balance(e.Owner))
+		}
+	}
+}

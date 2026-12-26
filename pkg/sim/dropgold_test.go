@@ -162,12 +162,18 @@ func TestPlayerDropGoldMergesIntoAnExistingSackAndRechecksAffordability(t *testi
 	}
 	w.SetBalance(SelfSlot, 1<<32)
 	Step(w, []Command{DropGold(SelfSlot, 1<<31-1, CellPoint{X: 12, Y: 22})})
-	if s, _ := dropGoldSack(t, w, 12, 22); s.Gold != 1423 || w.Balance(SelfSlot) != 1<<32 {
+	if s, _ := dropGoldSack(t, w, 12, 22); s.Gold != 1<<31+1422 || w.Balance(SelfSlot) != 1<<31+1 {
 		t.Fatal("overflowing ground merge", s.Gold, w.Balance(SelfSlot))
 	}
 	Step(w, []Command{drop})
-	if s, _ := dropGoldSack(t, w, 12, 22); s.Gold != 2123 || w.Balance(SelfSlot) != 1<<32-700 {
+	if s, _ := dropGoldSack(t, w, 12, 22); s.Gold != 1<<31+2122 || w.Balance(SelfSlot) != 1<<31-699 {
 		t.Fatal("wide debit", s.Gold, w.Balance(SelfSlot))
+	}
+	sack.Gold = 1<<63 - 1
+	w = dropGoldWorld(t, 700, []Sack{sack}, Entity{ID: 1, X: 10, Y: 20, Owner: SelfSlot})
+	Step(w, []Command{drop})
+	if s, _ := dropGoldSack(t, w, 12, 22); s.Gold != sack.Gold || w.Balance(SelfSlot) != 700 {
+		t.Fatal("full sack", s.Gold, w.Balance(SelfSlot))
 	}
 }
 

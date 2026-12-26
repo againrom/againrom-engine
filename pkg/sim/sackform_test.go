@@ -53,17 +53,14 @@ func TestThreeEntriesOnOneCellJoinInArgumentOrder(t *testing.T) {
 	}
 }
 
-// TestThePurseWrapsAtThirtyTwoBits is D-8: two purses summing past the
-// field's own width wrap, exactly as the original's addition does, rather
-// than saturating or refusing.
-func TestThePurseWrapsAtThirtyTwoBits(t *testing.T) {
+func TestSacksOnOneCellKeepTheWholeSum(t *testing.T) {
 	w := mustLootWorld(t, 1, sfBounds, []Sack{
 		{X: 0, Y: 0, Gold: 0xffffffff},
 		{X: 0, Y: 0, Gold: 2},
 	})
 	got := w.Sacks()
-	if len(got) != 1 || got[0].Gold != 1 {
-		t.Errorf("summed gold is %+v, want a single sack carrying 1 (wrapped)", got)
+	if len(got) != 1 || got[0].Gold != 1<<32+1 {
+		t.Errorf("summed gold is %+v, want a single sack carrying 4294967297", got)
 	}
 }
 

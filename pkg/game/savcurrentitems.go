@@ -639,7 +639,7 @@ func projectCurrentUnboundSackRoots(b *generatedDocumentBuilder, state *Snapshot
 		// mask 2 at Token+0x18.
 		mustSetValue(&record, "T18", 2)
 		mustSetRaw(&record, "Block12", constructedPositionBlock(sack.X, sack.Y, b.doc.World.TerrainIdentity))
-		mustSetValue(&record, "S3C", sack.Gold)
+		mustSetValue(&record, "S3C", sim.PurseWord(sack.Gold))
 		insert := world.SackRecordIndex(sack)
 		refs, resolved, weight, err := b.sackUnitRecords(sack, b.table, key, &insert)
 		if err != nil {
@@ -686,7 +686,7 @@ func currentUnboundSackMatchesSource(doc *sav.DocumentData, index uint16, sack s
 	}
 	record := &doc.Objects[index-1]
 	token, gold, _, err := savedSackRecord(record)
-	if err != nil || gold != sack.Gold || int32(token.Position[2]) != sack.X || int32(token.Position[3]) != sack.Y {
+	if err != nil || uint32(gold) != sim.PurseWord(sack.Gold) || int32(token.Position[2]) != sack.X || int32(token.Position[3]) != sack.Y {
 		return false
 	}
 	refs, ok := savedObjectRefs(record, "Contents")

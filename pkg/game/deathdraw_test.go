@@ -92,7 +92,7 @@ func TestSecondDeathDrawEndsAtTheClaimBoundary(t *testing.T) {
 		table *mapload.Table
 		calls int
 		state uint64
-		gold  uint32
+		gold  int64
 		item  uint16
 	}{
 		{"dragon_books_only", deathDrawRow(71, 100, 3000, 6000, 100, 10, 10, 0x2c0fffff), deathDrawTable(10, 2, false), 29 + 6 + 1001, 1745243601, 6381, 0x0e49},

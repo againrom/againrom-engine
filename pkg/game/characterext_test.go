@@ -33,7 +33,7 @@ func onlyCharacter(t *testing.T, dir, name string) []byte {
 
 // extendedPair starts one network map on two engines whose characters are doc,
 // and answers what each stored as he left it.
-func extendedPair(t *testing.T, c sessionCase, doc []byte) [2][]byte {
+func extendedPair(t *testing.T, c sessionCase, doc []byte, wantGold int64) [2][]byte {
 	t.Helper()
 	c.record = func(*testing.T) []byte { return doc }
 	var fronts [2]*FrontEnd
@@ -82,7 +82,12 @@ func extendedPair(t *testing.T, c sessionCase, doc []byte) [2][]byte {
 		t.Fatalf("the two engines start with %d heroes and the hashes %x and %x", len(a.mission.ids), a.world.Hash(), b.world.Hash())
 	}
 	for _, id := range a.mission.ids {
-		if worn, _ := a.world.EquippedItems(id); !worn[0].CastsOnStruck() {
+		if wantGold != 0 {
+			e, ok := a.world.Entity(id)
+			if !ok || a.world.Balance(e.Owner) != wantGold || b.world.Balance(e.Owner) != wantGold {
+				t.Fatalf("hero %d entered with %d and %d gold", id, a.world.Balance(e.Owner), b.world.Balance(e.Owner))
+			}
+		} else if worn, _ := a.world.EquippedItems(id); !worn[0].CastsOnStruck() {
 			t.Fatalf("hero %d holds %+v on the network map", id, worn[0])
 		}
 	}
@@ -178,7 +183,7 @@ func TestACharacterPastHisFileIsKeptWhole(t *testing.T) {
 			}
 			sessionEnd(t, f, app, "leave")
 			for range 2 {
-				kept := extendedPair(t, c, doc)
+				kept := extendedPair(t, c, doc, 0)
 				doc = kept[1]
 			}
 
@@ -279,6 +284,44 @@ func TestACharacterPastHisFileIsKeptWhole(t *testing.T) {
 			modded.Table.Mods.Items = mods[:1]
 			if _, err := modded.decodeCharacter(row, own); !errors.Is(err, ErrModMark) {
 				t.Fatalf("without the cloak the character reads with %v", err)
+			}
+		})
+	}
+}
+
+func TestWideCharacterGoldSurvivesDeathAndNetworkEntry(t *testing.T) {
+	const gold = 1<<32 + 73
+	for _, c := range sessionEndCases() {
+		t.Run(c.name, func(t *testing.T) {
+			f, app, dir, id, _ := returnSession(t, c)
+			row := f.files().characters
+			f.live.world.SetBalance(sessionSeat, gold)
+			returnFall(t, f, id)
+			c.file += "x"
+			check := func(doc []byte) {
+				t.Helper()
+				plain, records, err := splitCharacter(doc)
+				if err != nil || len(records) == 0 {
+					t.Fatal("missing extended character", err)
+				}
+				if got, err := row.read(f, plain); err != nil || got.purse != 1<<31-1 {
+					t.Fatal("ordinary gold", got.purse, err)
+				}
+				if got, err := f.decodeCharacter(row, doc); err != nil || got.purse != gold {
+					t.Fatal("character gold", got.purse, err)
+				}
+			}
+			check(onlyCharacter(t, dir, c.file))
+			returnSpace(t, f, app)
+			f.live.tick()
+			if got := f.live.world.Balance(sessionSeat); got != gold {
+				t.Fatal("returned hero", got)
+			}
+			sessionEnd(t, f, app, "leave")
+			doc := onlyCharacter(t, dir, c.file)
+			check(doc)
+			for _, next := range extendedPair(t, c, doc, gold) {
+				check(next)
 			}
 		})
 	}

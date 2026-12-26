@@ -135,7 +135,7 @@ func outsideWord(v int64) bool { return v < math.MinInt16 || v > math.MaxInt16 }
 // the game's Unit records keep the damage pair in that code; the residues of
 // such a pair then only serve the engine's own document.
 func (a *currentActionData) exceeds(doc *sav.DocumentData, fifteens bool) bool {
-	if a.Policy != nil && len(a.Policy.WideBalances) != 0 || a.Session != nil && (a.Session.WideGold != nil || a.Session.Second.offCatalog()) {
+	if a.Policy != nil && (len(a.Policy.WideBalances) != 0 || len(a.Policy.WideSackGold) != 0) || a.Session != nil && (a.Session.WideGold != nil || a.Session.Second.offCatalog()) {
 		return true
 	}
 	human := map[sim.EntityID]bool{}

@@ -207,7 +207,7 @@ func (w *World) appendSavedObjects(dst []byte) []byte {
 		dst = binary.LittleEndian.AppendUint64(dst, uint64(v.ID))
 		dst = appendSavedObjectFixed(dst, v.Origin)
 		dst = appendSavedObjectFixed(dst, v.Token)
-		dst = binary.LittleEndian.AppendUint32(dst, v.Gold)
+		dst = binary.LittleEndian.AppendUint32(dst, PurseWord(v.Gold))
 		dst = appendSavedObjectFixed(dst, v.Retired)
 		dst = appendSavedObjectCoverage(dst, v.Coverage)
 	}
@@ -420,7 +420,7 @@ func splitSavedObjects(data []byte) ([]byte, *savedObjectsSection, error) {
 		v := SavedSackObject{ID: r.id()}
 		r.fixed(&v.Origin)
 		r.fixed(&v.Token)
-		v.Gold, v.Retired, v.Coverage = r.u32(), r.boolean(), r.coverage()
+		v.Gold, v.Retired, v.Coverage = GoldFromWord(r.u32()), r.boolean(), r.coverage()
 		g.Sacks = append(g.Sacks, v)
 	}
 	for i := uint32(0); i < counts[4] && r.err == nil; i++ {

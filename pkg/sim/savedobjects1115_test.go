@@ -540,8 +540,8 @@ func TestSavedObjects1115GoldOnlyZeroHighBitAndAliasedRoots(t *testing.T) {
 		t.Fatal(err)
 	}
 	token := r.Sacks[0].Token
-	var previous uint32
-	for _, gold := range []uint32{0x80000000, ^uint32(0), 0, 19} {
+	var previous int64
+	for _, gold := range []int64{0x80000000, 0xffffffff, 1 << 32, 0, 19} {
 		if err := r.SetSackGold(17, previous, gold); err != nil {
 			t.Fatal(err)
 		}
