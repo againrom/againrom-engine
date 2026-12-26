@@ -701,7 +701,7 @@ type dollSource struct {
 // as long as pkg/game keeps pushing it.
 func (v *Viewer) dollSubject() (dollSource, bool) {
 	present := presentSelected(v.sel, v.entities)
-	if len(present) == 0 {
+	if len(present) != 1 { // several show their number alone (UNIT-1010)
 		return dollSource{}, false
 	}
 	e := present[0]

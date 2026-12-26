@@ -22,6 +22,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [BASE] With several units selected the figure panel shows only their number, as in the original, no longer the first one's figure as well.
 - [BASE] Modules, Missions and Settings of the starter now open on a sheet of parchment in the look of the first page. Its red seal leads back.
 - [BASE] In the starter each game now has its own list of modules, and one choice starts it as a plain game. Your list is taken over for both games.
 - [BASE] Every setting of the starter now has a line that explains it, numbers can be typed on the page, and each change is kept at once without a Save button.

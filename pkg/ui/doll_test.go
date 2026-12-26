@@ -127,27 +127,18 @@ func TestDollFigureSlotAtReadsTheMask(t *testing.T) {
 	}
 }
 
-func TestDollFigureSlotAtAnswersUnderAMultiUnitSelectionLedByTheSubject(t *testing.T) {
+// Several units selected show their number and nobody's figure (UNIT-1010).
+func TestSeveralSelectedUnitsShowNoFigure(t *testing.T) {
 	v, box := openDollAt(t)
-	v.sel = selection{5, 6}
-
 	x1, y1 := dollMaskPoint(box, 0, 0)
-	if n, ok := v.dollFigureSlotAt(x1, y1); !ok || n != 0 {
-		t.Fatalf("dollFigureSlotAt over slot 1 under a two-unit selection led by the subject = (%d,%v), want (0,true)", n, ok)
-	}
-
-	lines, ok := v.hoveredItemInfoAt(x1, y1)
-	if !ok || len(lines) != 1 || lines[0] != "slot one" {
-		t.Errorf("hoveredItemInfoAt over slot 1 under the same selection = (%v,%v), want ([slot one],true)", lines, ok)
-	}
-
-	// THE SELECTION LED BY A DIFFERENT UNIT STILL ANSWERS NOTHING: entity 6
-	// carries no composed figure of its own, so dollSubject's arm 1 does not
-	// apply and the fix must not have widened the gate into "any selection
-	// containing the subject" by mistake.
-	v.sel = selection{6, 5}
-	if n, ok := v.dollFigureSlotAt(x1, y1); ok {
-		t.Errorf("dollFigureSlotAt under a selection NOT led by the subject = (%d,true), want none — entity 6 draws no composed figure", n)
+	for _, sel := range []selection{{5}, {5, 6}} {
+		v.sel = sel
+		alone := len(sel) == 1
+		_, slot := v.dollFigureSlotAt(x1, y1)
+		_, info := v.hoveredItemInfoAt(x1, y1)
+		if figure := v.characterPaneView(true).Figure != nil; figure != alone || slot != alone || info != alone {
+			t.Errorf("%d selected: figure %v, slot %v, item text %v", len(sel), figure, slot, info)
+		}
 	}
 }
 
