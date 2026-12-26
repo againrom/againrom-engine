@@ -22,6 +22,8 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [BASE] Switching to a hired unit as you release an item keeps it in the hero's pack, even over open ground.
+- [BASE] Bees and ghosts no longer cast shadows on the ground.
 - [BASE] When a mod changes the base of a material, items on maps, in saves and in character files keep that material.
 - [BASE] SAVX now keeps very high item weights and equipment stats through mod updates. When an older save needs the current tables for those values, the load window lists the mod changes.
 - [BASE] Equipment in a save keeps its quality and material even when a mod stops offering that combination.

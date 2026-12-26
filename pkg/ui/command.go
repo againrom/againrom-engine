@@ -1177,6 +1177,10 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 		}
 
 		if in.PrimaryReleased {
+			if lead, ok := v.SelectedUnit(); v.dragActive && ok && lead != v.invSubject.ID {
+				v.held = false
+				return nil, false
+			}
 			// A release back on the pack cell the press began on is a tremor of
 			// its double click, not a drag. A worn item let go on the figure, on
 			// its own slot or another, stays worn by owner ruling (TOWN-774,

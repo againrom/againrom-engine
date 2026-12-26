@@ -71,6 +71,48 @@ func TestAnItemReleasedOverAUnitKeepsTheSelection(t *testing.T) {
 	}
 }
 
+func TestHireRecallAndReleaseReturnTheItemToTheHero(t *testing.T) {
+	for _, worn := range []bool{false, true} {
+		for _, where := range []string{"figure", "pack", "ground"} {
+			v, box := openDollAt(t)
+			x, y := packCellCenter(t, v, 2)
+			switch where {
+			case "figure":
+				x, y = dollMaskPoint(box, 0, 0)
+			case "ground":
+				x, y = 5, 5
+			}
+			if worn {
+				sx, sy := dollMaskPoint(box, 0, 0)
+				dollPress(v, sx, sy)
+				dollMove(v, sx+3*TapSlop, sy)
+			} else {
+				armPackDrag(t, v, 1)
+			}
+			v.groups[1] = selection{6}
+			v.groupKey(1, false, false, true)
+			v.groupKey(1, false, false, false)
+			if !slices.Equal(v.sel, selection{6}) || !v.dragActive {
+				t.Fatalf("selection %v, held %v", v.sel, v.dragActive)
+			}
+			dollRelease(v, x, y)
+			if slot, ok := v.DraggedDollSlot(); ok != worn || worn && slot != 0 {
+				t.Fatalf("%s: holder must recover worn slot 0, got %d, held %v", where, slot, ok)
+			}
+			v.SetInventorySubject(InventorySubject{ID: 6, NoPack: true})
+			owner, from, to, _, moved := v.TakeInventoryPackMove()
+			if moved == worn || moved && (owner != 5 || from != 1 || to != 0) {
+				t.Fatalf("%s: pack return %v for %d from %d to %d", where, moved, owner, from, to)
+			}
+			_, equip := v.TakeInventoryEquip()
+			_, _, _, _, drop := v.TakeInventoryDrop()
+			if equip || drop || v.dragActive || v.inventoryEligible() {
+				t.Fatalf("%s: worn %v, equip %v, drop %v, held %v", where, worn, equip, drop, v.dragActive)
+			}
+		}
+	}
+}
+
 func TestDragPackCellOntoThePaneEquipsInEitherMode(t *testing.T) {
 	for _, mode := range paneDropModes {
 		t.Run(mode.name, func(t *testing.T) {

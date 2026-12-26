@@ -227,6 +227,46 @@ func seamDraws(w *sim.World, set *terrain.UnitSet) []ui.MapEntity {
 		died:  make(map[sim.EntityID]int)}).entityDraws()
 }
 
+func TestBeeAndGhostDrawAtGroundLevelWithoutShadows(t *testing.T) {
+	w, err := sim.NewScriptedWorld(1, sim.Bounds{Width: 8, Height: 8}, sim.ModeCanonical, nil,
+		[]sim.Entity{
+			{ID: 1, Class: 73, X: 2, Y: 3, HP: 10, MaxHP: 10},
+			{ID: 2, Class: 69, X: 3, Y: 3, HP: 10, MaxHP: 10},
+			{ID: 3, Class: 7, X: 4, Y: 3, HP: 10, MaxHP: 10},
+		}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	art := worldFixtureArt(16, 16, 8, 14, 8, 8, 1)
+	draws := seamDraws(w, &terrain.UnitSet{Classes: map[int32]*terrain.UnitClass{73: art, 69: art, 7: art}})
+	if len(draws) != 3 {
+		t.Fatalf("got %d bodies, want three", len(draws))
+	}
+	for i, d := range draws {
+		if d.Frame == nil || d.Airborne() {
+			t.Fatalf("unit %d missing or airborne", d.ID)
+		}
+		draws[i].Boundary = art.Frames[0]
+	}
+	v, err := ui.NewViewer("shadows", terrain.Grid{Width: 8, Height: 8, Tiles: make([]uint16, 64)}, &terrain.Tileset{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v.Layout(1024, 768)
+	v.SetEntities(draws)
+	for _, smooth := range []bool{false, true} {
+		v.SetGraphicsOptions(ui.GraphicsOptions{Smoothing: smooth})
+		shadows := v.UnitShadows()
+		want := 1
+		if smooth {
+			want = 2
+		}
+		if len(shadows) != want || shadows[0].ID != 3 || smooth && shadows[1].ID != 3 {
+			t.Fatalf("smoothing %v: shadows %+v, want only the walker beside them", smooth, shadows)
+		}
+	}
+}
+
 // entityCells reads a world's entities back as bare cells, through the
 // production derivation itself — the seam under no bundle — so this file
 // holds no second copy of the entity-to-cell convention: the expected values

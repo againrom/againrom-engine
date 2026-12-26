@@ -5643,6 +5643,7 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 		damageBase, damageSpread := mw.cardDamage(&e)
 		draws[i] = ui.MapEntity{ID: uint32(e.ID), UnitNameIndex: nameIndex,
 			DrawCategory:    category,
+			NoShadow:        e.Alive() && (clientClass == ghostClass || clientClass == beeClass),
 			SpellStateKnown: true, KnownSpells: e.KnownSpells,
 			CastCapable: (clientClass == 0x17 || clientClass == 0x18) && e.KnownSpells != 0,
 			AutoSpell:   mw.autocastShown(e.ID, e.AutoSpell),
