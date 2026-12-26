@@ -27,6 +27,7 @@ var orderCarrierAllowance = map[string]int{
 	"pkg/sim/spelldelivery.go:bookCastIndex":       2,
 	"pkg/sim/spelldeliverybinary.go:bookCastIndex": 1,
 	"pkg/sim/usescroll.go:scrollIndex":             2,
+	"pkg/sim/withdraw.go:bookCastIndex":            1,
 	"pkg/sim/world.go:scrollIndex":                 1,
 }
 

@@ -11,6 +11,19 @@ type innRecords struct {
 	InnGuests []BuildingVisit `json:",omitempty"`
 	// InnPasses are the Inns whose counter is above 0, ascending by key.
 	InnPasses []InnPasses `json:",omitempty"`
+	InnKills  []InnKill   `json:",omitempty"`
+}
+
+type InnKill struct {
+	Killer      uint32   `json:",omitempty"`
+	HasUnit     bool     `json:",omitempty"`
+	Unit        EntityID `json:",omitempty"`
+	Key         uint32   `json:",omitempty"`
+	LastOfGroup bool     `json:",omitempty"`
+	Group       uint32   `json:",omitempty"`
+	Party       uint32   `json:",omitempty"`
+	LastOfOwner bool     `json:",omitempty"`
+	Owner       uint32   `json:",omitempty"`
 }
 
 // InnPasses is the counter of the Inn with key Inn: the building passes since
@@ -25,7 +38,7 @@ type InnPasses struct {
 const innPassLimit = 0x78
 
 type innRecordFields struct {
-	InnQuests, InnGuests, InnPasses json.RawMessage
+	InnQuests, InnGuests, InnPasses, InnKills json.RawMessage
 }
 
 func (fields innRecordFields) decode() (innRecords, error) {
@@ -52,18 +65,29 @@ func (fields innRecordFields) decode() (innRecords, error) {
 	}
 	if len(fields.InnPasses) > 0 {
 		records.InnPasses, err = currentROM2Rows[InnPasses](fields.InnPasses, maxROM2Groups)
+		if err != nil {
+			return records, err
+		}
+	}
+	if len(fields.InnKills) > 0 {
+		records.InnKills, err = currentROM2Rows[InnKill](fields.InnKills, maxROM2Groups)
 	}
 	return records, err
 }
 
 func (r innRecords) present() bool {
-	return len(r.InnQuests) != 0 || len(r.InnGuests) != 0 || len(r.InnPasses) != 0
+	return len(r.InnQuests) != 0 || len(r.InnGuests) != 0 || len(r.InnPasses) != 0 || len(r.InnKills) != 0
 }
 
 // saved is a copy of what a SAV keeps: every record but the counters, which a
-// LOAD starts again at 0 (R2-ENGINE-5676).
+// LOAD starts again at 0 (R2-ENGINE-5676). A SAV has no place for the kills
+// that wait, so it holds them counted.
 func (r innRecords) saved() innRecords {
-	return innRecords{InnQuests: cloneInnQuests(r.InnQuests), InnGuests: slices.Clone(r.InnGuests)}
+	out := innRecords{InnQuests: cloneInnQuests(r.InnQuests), InnGuests: slices.Clone(r.InnGuests)}
+	for _, ev := range r.InnKills {
+		out.creditKill(ev)
+	}
+	return out
 }
 
 // RestartInnPasses sets every Inn's counter to 0, as a LOAD does.
@@ -178,6 +202,17 @@ func (r innRecords) validate() error {
 	for i, p := range r.InnPasses {
 		if p.Passes == 0 || p.Passes > innPassLimit+1 || i > 0 && p.Inn <= r.InnPasses[i-1].Inn {
 			return fmt.Errorf("sim: invalid counter of inn %d", p.Inn)
+		}
+	}
+	if len(r.InnKills) > maxROM2Groups {
+		return fmt.Errorf("sim: too many pending inn kills")
+	}
+	for _, k := range r.InnKills {
+		if !k.HasUnit && !k.LastOfGroup && !k.LastOfOwner ||
+			!k.HasUnit && (k.Unit != 0 || k.Key != 0) ||
+			!k.LastOfGroup && (k.Group != 0 || k.Party != 0) ||
+			!k.LastOfOwner && k.Owner != 0 {
+			return fmt.Errorf("sim: invalid pending inn kill")
 		}
 	}
 	rows := r.InnQuests

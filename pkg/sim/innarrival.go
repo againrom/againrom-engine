@@ -60,6 +60,7 @@ func (w *World) passInnTime(ms int32, since uint64) {
 func (w *World) periodicBuildings() {
 	w.rechargeStructures()
 	w.ageInnOffers()
+	w.drainInnKills()
 	w.checkInnArrivalsAt(w.innTime())
 	w.checkInnPosts()
 	w.outpostPass()
@@ -308,9 +309,18 @@ func (w *World) innPlayerOrder() []uint32 {
 // quest; an intercept or raid credited to anyone else is withdrawn. A kill by
 // a creature, a summoned one too, is credited to nobody.
 func (w *World) innKillDeath(e Entity) {
-	if !w.visits || len(w.inn.InnQuests) == 0 {
+	if !w.visits || len(w.inn.InnQuests) == 0 && len(w.innMap.Sites) == 0 {
 		return
 	}
+	if ev, ok := w.innKillEvent(e); ok {
+		w.inn.InnKills = append(slices.Clone(w.inn.InnKills), ev)
+	}
+	if !w.game.innKillsWait {
+		w.drainInnKills()
+	}
+}
+
+func (w *World) innKillEvent(e Entity) (InnKill, bool) {
 	var killer uint32
 	if k := indexOfEntity(w.entities, e.KillCreditSource); e.HasKillCredit && k >= 0 && InPersistBand(w.entities[k].TypeID) {
 		killer = w.entities[k].Owner
@@ -320,25 +330,57 @@ func (w *World) innKillDeath(e Entity) {
 	lastOfGroup := w.groupFlagged(group) && !slices.ContainsFunc(w.entities, func(o Entity) bool { return o.Group == group && listed(o) })
 	lastOfOwner := !slices.ContainsFunc(w.entities, listed)
 	unitEvent := e.RetainedU148() == 0
-	keep := w.inn.InnQuests[:0]
-	for _, q := range w.inn.InnQuests {
+	if !unitEvent && !lastOfGroup && !lastOfOwner {
+		return InnKill{}, false
+	}
+	ev := InnKill{Killer: killer}
+	if unitEvent {
+		ev.HasUnit, ev.Unit, ev.Key = true, e.ID, w.innKey(e)
+	}
+	if lastOfGroup {
+		ev.LastOfGroup, ev.Group, ev.Party = true, group, e.Owner
+	}
+	if lastOfOwner {
+		ev.LastOfOwner, ev.Owner = true, e.Owner
+	}
+	return ev, true
+}
+
+func (w *World) drainInnKills() {
+	if len(w.inn.InnKills) == 0 {
+		return
+	}
+	kills := w.inn.InnKills
+	w.inn.InnKills = nil
+	for _, ev := range kills {
+		w.inn.creditKill(ev)
+	}
+}
+
+// creditKill counts one kill in the quests of r.
+func (r *innRecords) creditKill(ev InnKill) {
+	if len(r.InnQuests) == 0 {
+		return
+	}
+	keep := make([]InnQuest, 0, len(r.InnQuests))
+	for _, q := range r.InnQuests {
 		hit := false
 		row, _ := innKindOf(q.Kind)
 		if q.State == innActive {
 			switch row.hit {
 			case hitUnit:
-				hit = unitEvent && q.Subject == uint32(e.ID)
+				hit = ev.HasUnit && q.Subject == uint32(ev.Unit)
 			case hitKey:
-				hit = unitEvent && q.Subject == w.innKey(e) && q.Owner == killer
+				hit = ev.HasUnit && q.Subject == ev.Key && q.Owner == ev.Killer
 			case hitGroup:
-				hit = lastOfGroup && q.Subject == group && q.Party == e.Owner
+				hit = ev.LastOfGroup && q.Subject == ev.Group && q.Party == ev.Party
 			case hitOwner:
-				hit = lastOfOwner && q.Subject == e.Owner
+				hit = ev.LastOfOwner && q.Subject == ev.Owner
 			}
 		}
 		switch {
 		case !hit:
-		case q.Owner == killer:
+		case q.Owner == ev.Killer:
 			q.Progress = min(q.Progress+1, q.Count)
 			if q.Progress >= q.Count {
 				q.State = innFinished
@@ -348,7 +390,7 @@ func (w *World) innKillDeath(e Entity) {
 		}
 		keep = append(keep, q)
 	}
-	w.inn.InnQuests = keep
+	r.InnQuests = keep
 }
 
 // transferInnEscort hands the escort to owner by the one hand-over, at the

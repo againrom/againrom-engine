@@ -228,6 +228,9 @@ type gameProfile struct {
 	// keepsEmptyShopPlaces: a sold-out map Shop entry stays on its shelf at
 	// count 0 (R2-ENGINE-6886, R2-ENGINE-6941).
 	keepsEmptyShopPlaces bool
+	// innKillsWait: a kill for an inn quest counts at the building pass, in
+	// the order of arrival (R2-ENGINE-6525).
+	innKillsWait bool
 }
 
 var dialectProfiles = [...]scriptprofile.Profile{
@@ -390,6 +393,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				itemSpeedState:             true,
 				mapRuntimeIDs:              0,
 				keepsEmptyShopPlaces:       false,
+				innKillsWait:               false,
 			}
 		}},
 		rowtable.Row[func() gameProfile]{Name: "rom2", Value: func() gameProfile {
@@ -485,6 +489,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				itemSpeedState:       false,
 				mapRuntimeIDs:        0x6000,
 				keepsEmptyShopPlaces: true,
+				innKillsWait:         true,
 			}
 		}},
 	)

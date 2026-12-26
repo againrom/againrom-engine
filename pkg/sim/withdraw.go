@@ -177,7 +177,7 @@ func (w *World) teleportEscape(i int, hostile []int, reach int64, needLiving boo
 		}
 	}
 	for _, c := range w.bookCasts {
-		if c.Caster == e.ID && uint32(c.Spell) == id {
+		if c.Caster == e.ID && uint32(c.Spell) == id && c.Phase != bookApproach && c.Phase != bookRefused {
 			return true
 		}
 	}
@@ -185,12 +185,54 @@ func (w *World) teleportEscape(i int, hostile []int, reach int64, needLiving boo
 	if !ok {
 		return false
 	}
+	kept, oldPending, dropped, hadDropped := w.escapeCastOrder(i, uint16(id), tx, ty)
 	w.clearOrder(i)
 	w.entities[i].clearAttackBetweenCycles()
 	// A cast the cell admission refuses keeps the mana and leaves the caster
 	// in place: the original issues it with no cell test (R2-ENGINE-1498).
-	w.castOrder(i, CastAt(e.ID, SpellID(id), CellPoint{X: tx, Y: ty}))
+	if w.castOrder(i, CastAt(e.ID, SpellID(id), CellPoint{X: tx, Y: ty})) {
+		if kept.IsCastRow() {
+			w.entities[i].PendingOrder = kept
+		}
+	} else {
+		w.entities[i].PendingOrder = oldPending
+		if hadDropped {
+			w.queueBookCast(dropped)
+		}
+	}
 	return true
+}
+
+// escapeCastOrder is the ordered cast of a computer mage as its escape leaves
+// it: Teleport in place of its spell (R2-ENGINE-6290). old and dropped put the
+// order back when the escape does not begin.
+func (w *World) escapeCastOrder(i int, spell uint16, tx, ty int32) (kept, old PendingOrder, dropped bookCast, hadDropped bool) {
+	e := &w.entities[i]
+	old = e.PendingOrder
+	if !w.computerControlledUnit(*e) {
+		return PendingOrder{}, PendingOrder{}, bookCast{}, false
+	}
+	if old.IsCastRow() {
+		kept = PendingOrder{Kind: old.Kind, Target: old.Target, Spell: spell, Stored: true}
+		if kept.Kind == PendingCellCast {
+			kept.Target, kept.X, kept.Y = 0, tx, ty
+		}
+		e.PendingOrder = PendingOrder{}
+		return kept, old, bookCast{}, false
+	}
+	if old.Kind == PendingNone && !e.HasAttackTarget && !e.HasPendingAttackTarget {
+		if k, ok := w.bookCastIndex(e.ID); ok {
+			if c := w.bookCasts[k]; (c.Phase == bookApproach || c.Phase == bookRefused) && c.Retained {
+				dropped, hadDropped = c, true
+				w.bookCasts = append(w.bookCasts[:k], w.bookCasts[k+1:]...)
+				kept = PendingOrder{Kind: PendingActorCast, Target: c.Target, Spell: spell, Stored: true}
+				if c.AtCell {
+					kept = PendingOrder{Kind: PendingCellCast, Spell: spell, X: tx, Y: ty, Stored: true}
+				}
+			}
+		}
+	}
+	return kept, old, dropped, hadDropped
 }
 
 // idlePlanner is the idle planner's attack step: actor i takes an in-place

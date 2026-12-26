@@ -185,3 +185,113 @@ func TestSecondGameComputerHealOrderAndBook(t *testing.T) {
 		}
 	})
 }
+
+func TestSecondGameTeleportEscapeKeepsOrderOnRefusalAndClearsOnLanding(t *testing.T) {
+	newWorld := func(t *testing.T, blocked bool, order PendingOrder) *World {
+		t.Helper()
+		bolt := secondRow(SpellRule{ID: 1, ManaCost: 3, School: 1, MaxRange: 16, DamageMin: 1, DamageMax: 1, Damaging: true, TargetsUnit: true})
+		tele := secondRow(SpellRule{ID: 23, ManaCost: 3, School: 5, MaxRange: 16, Defensive: true})
+		mage := spMage(1, 20, 20, 30, 100, 100, 1<<1|1<<23)
+		mage.Owner, mage.HP, mage.MaxHP, mage.Wimpy, mage.Reach, mage.ScanRange = 2, 30, 100, 30, 1, 5
+		mage.AttackCharge, mage.AttackRelax = 6, 2
+		mage.Book.State = BookPresent
+		mage.Book.Slots[0] = BookSpell{Range: 16, ManaCost: 3}
+		mage.Book.Slots[22] = BookSpell{Range: 16, ManaCost: 3}
+		hostile := withdrawalFighter(2, SelfSlot, 21, 20, 100)
+		hostile.DamageBase, hostile.ScanRange = 0, 0
+		target := withdrawalFighter(3, SelfSlot, 28, 20, 100)
+		target.DamageBase, target.ScanRange = 0, 0
+		grid := make([]byte, engBounds.Width*engBounds.Height)
+		if blocked {
+			grid[20*engBounds.Width+14] = blockGround
+		}
+		w, err := NewStockedSpelledWorld(31, engBounds, ModeCanonical, Terrain{Block: grid},
+			[]Entity{mage, hostile, target}, secondGameScript(t, nil, nil, nil),
+			engRel(t, [3]uint32{2, SelfSlot, 1}), nil, nil, []SpellRule{bolt, tele})
+		if err != nil {
+			t.Fatal(err)
+		}
+		wakeGroups(w)
+		w.tick = scriptPassPhase
+		w.entities[0].PendingOrder = order
+		return w
+	}
+
+	for _, tc := range []struct {
+		name    string
+		blocked bool
+		order   PendingOrder
+		want    PendingOrder
+	}{
+		{"unit order refused", true, PendingOrder{Kind: PendingActorCast, Target: 3, Spell: 1}, PendingOrder{Kind: PendingActorCast, Target: 3, Spell: 23, Stored: true}},
+		{"cell order refused", true, PendingOrder{Kind: PendingCellCast, X: 28, Y: 20, Spell: 1}, PendingOrder{Kind: PendingCellCast, X: 14, Y: 20, Spell: 23, Stored: true}},
+		{"unit order landed", false, PendingOrder{Kind: PendingActorCast, Target: 3, Spell: 1}, PendingOrder{}},
+		{"cell order landed", false, PendingOrder{Kind: PendingCellCast, X: 28, Y: 20, Spell: 1}, PendingOrder{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := newWorld(t, tc.blocked, tc.order)
+			Step(w, nil)
+			if len(w.bookCasts) != 1 || w.bookCasts[0].Spell != 23 || !w.bookCasts[0].AtCell || w.bookCasts[0].X != 14 || w.bookCasts[0].Y != 20 {
+				t.Fatalf("escape cast = %+v, want Teleport at (14,20)", w.bookCasts)
+			}
+			wantMid := PendingOrder{Kind: tc.order.Kind, Target: tc.order.Target, Spell: 23, Stored: true}
+			if tc.order.Kind == PendingCellCast {
+				wantMid.Target, wantMid.X, wantMid.Y = 0, 14, 20
+			}
+			if got := w.entities[0].PendingOrder; got != wantMid {
+				t.Fatalf("during cast pending = %+v, want %+v", got, wantMid)
+			}
+			twin := worldRoundTripForTest(t, w)
+			if twin.Hash() != w.Hash() || twin.entities[0].PendingOrder != wantMid {
+				t.Fatalf("mid-cast reload differed: pending %+v", twin.entities[0].PendingOrder)
+			}
+			for range 20 {
+				Step(w, nil)
+				Step(twin, nil)
+				if w.Hash() != twin.Hash() {
+					t.Fatalf("tick %d: reloaded world diverged during escape", w.tick)
+				}
+				if len(w.bookCasts) == 0 {
+					break
+				}
+			}
+			if len(w.bookCasts) != 0 {
+				t.Fatalf("escape Teleport did not finish: %+v", w.bookCasts)
+			}
+			got := w.entities[0]
+			if !tc.blocked {
+				if got.X != 14 || got.Y != 20 || got.ActorState != actorStateAcquire || got.PendingOrder != (PendingOrder{}) {
+					t.Fatalf("after landing: pos (%d,%d) state %#x pending %+v", got.X, got.Y, got.ActorState, got.PendingOrder)
+				}
+				return
+			}
+			if got.X != 20 || got.Y != 20 || got.PendingOrder != tc.want {
+				t.Fatalf("after refusal: pos (%d,%d) pending %+v, want (20,20) %+v", got.X, got.Y, got.PendingOrder, tc.want)
+			}
+			w.entities[0].HP, twin.entities[0].HP = 100, 100
+			started := false
+			for range 32 {
+				Step(w, nil)
+				Step(twin, nil)
+				if w.Hash() != twin.Hash() {
+					t.Fatalf("tick %d: reloaded world diverged after refusal", w.tick)
+				}
+				if len(w.bookCasts) == 1 {
+					c := w.bookCasts[0]
+					started = true
+					if tc.order.Kind == PendingActorCast {
+						if c.Spell != 23 || c.AtCell || c.Target != 3 {
+							t.Fatalf("next pass cast = %+v, want Teleport at unit 3", c)
+						}
+					} else if c.Spell != 23 || !c.AtCell || c.X != 14 || c.Y != 20 {
+						t.Fatalf("next pass cast = %+v, want Teleport at escape cell (14,20)", c)
+					}
+					break
+				}
+			}
+			if !started {
+				t.Fatalf("kept order never ran on the next pass: pending %+v", w.entities[0].PendingOrder)
+			}
+		})
+	}
+}

@@ -127,6 +127,7 @@ func TestInnKindAddedAsRowIsOfferedDrawnAndPaid(t *testing.T) {
 		t.Fatal("the added kind's offer was refused")
 	}
 	killInnUnit(w, 6, 1)
+	w.drainInnKills()
 	finished := slices.IndexFunc(w.inn.InnQuests, func(q InnQuest) bool { return q.Kind == added && q.State == innFinished })
 	if finished < 0 {
 		t.Fatalf("quests %+v, want the added kind finished by the unit's death", w.inn.InnQuests)

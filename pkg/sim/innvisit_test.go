@@ -1,7 +1,9 @@
 package sim
 
 import (
+	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -688,6 +690,7 @@ func TestSessionInnKillQuestFinishesAndPaysOnce(t *testing.T) {
 	enterQuestInn(t, w, v, 0)
 	w.inn.InnQuests = []InnQuest{{Kind: innKill, State: innActive, Owner: 1, Giver: 7, Subject: 3, Count: 1, Reward: 1249}, {Kind: innHunt, State: innActive, Owner: 1, Giver: 9, Subject: 0, Count: 2, Reward: 500}}
 	killInnUnit(w, 3, 1)
+	w.drainInnKills()
 	if got := w.inn.InnQuests[1]; got.State != innActive || got.Progress != 1 {
 		t.Fatalf("hunt of two after one kill: %+v", got)
 	}
@@ -847,6 +850,7 @@ func TestSessionInnBlocksOfferAndSettleEveryKind(t *testing.T) {
 		t.Fatal("a raider within the Inn's radius left the raid open")
 	}
 	killInnUnit(w, 8, 7)
+	w.drainInnKills()
 	if slices.ContainsFunc(w.inn.InnQuests, func(q InnQuest) bool { return q.Kind == innIntercept }) {
 		t.Fatal("an intercept target killed by another player left the quest")
 	}
@@ -856,14 +860,17 @@ func TestSessionInnBlocksOfferAndSettleEveryKind(t *testing.T) {
 	// Unit 6 lies fallen, not torn down: it is a member still.
 	w.entities[indexOfEntity(w.entities, 6)].setCurrentHealth(-1)
 	killInnUnit(w, 5, 1)
+	w.drainInnKills()
 	if find(innGroupKill).State != innActive {
 		t.Fatal("a group kill finished with a member still listed")
 	}
 	killInnUnit(w, 6, 1)
+	w.drainInnKills()
 	if find(innGroupKill).State != innFinished || find(innRival).State != innActive {
 		t.Fatal("the group's last death did not finish the group kill, or finished the rival early")
 	}
 	killInnUnit(w, 7, 1)
+	w.drainInnKills()
 	if find(innRival).State != innFinished || find(innRaid).State != innFailed {
 		t.Fatal("the owner's last death did not finish the rival quest")
 	}
@@ -1059,12 +1066,14 @@ func TestSessionInnGatesRefuseOffersAndHuntCountsEveryKill(t *testing.T) {
 	w.entities = append(w.entities, unit(9, 0x55, 0), unit(10, 0x55, 0), unit(11, 0x55, 0), pet)
 	killInnUnit(w, 8, 1)
 	killInnUnit(w, 9, 12)
+	w.drainInnKills()
 	if q := w.inn.InnQuests[0]; q.State != innActive || q.Progress != 0 {
 		t.Fatalf("hunt %+v after a kill of another level and one by the player's creature, want open at 0", q)
 	}
 	for _, id := range []EntityID{6, 10, 11} {
 		killInnUnit(w, id, 1)
 	}
+	w.drainInnKills()
 	if q := w.inn.InnQuests[0]; q.State != innFinished || q.Progress != 3 {
 		t.Fatalf("hunt %+v after three kills of its key with one at generation, want finished at 3", q)
 	}
@@ -1120,5 +1129,103 @@ func TestInnLevelOfUnitsMadeAfterTheMapLoaded(t *testing.T) {
 	w.setInnLevel(id, 4)
 	if got := w.innLevel(w.entities[indexOfEntity(w.entities, id)]); got != 4 || len(placed) != 4 || placed[3] != 3 {
 		t.Fatalf("a rebuilt unit level %d, map list %v: want 4 and the map's list unchanged", got, placed)
+	}
+}
+
+func TestSecondGameInnKillQueueWaitsForTheBuildingPassThroughSaveAndDropsOnNewMap(t *testing.T) {
+	entities := []Entity{
+		{ID: 1, Owner: SelfSlot, X: 2, Y: 2, HP: 40, MaxHP: 40, MainSkill: 1, TypeID: HumanTypeID},
+		{ID: 2, Owner: 3, X: 3, Y: 2, HP: 40, MaxHP: 40, MainSkill: 1, TypeID: HumanTypeID},
+		{ID: 3, Owner: 2, X: 14, Y: 14, HP: 40, MaxHP: 40},
+		{ID: 4, Owner: 2, X: 15, Y: 14, HP: 40, MaxHP: 40},
+		{ID: 5, Owner: 2, X: 16, Y: 14, HP: 40, MaxHP: 40},
+	}
+	buildings := []Structure{{ID: 0, Kind: 67, Col: 2, Row: 2, Width: 1, Height: 1, Owner: 1}}
+	w, err := NewStructuredWorld(7, Bounds{Width: 20, Height: 20}, ModeCanonical, Terrain{}, entities, secondGameScript(t, nil, nil, nil), Relations{}, nil, nil, nil, GhostTemplate{}, buildings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	InnMap{Sites: []InnSite{{Structure: 0, Key: 7, Col: 2, Row: 2, Word: 3}}}.Bind(w)
+	w.SetMainHeroes([]EntityID{1})
+	w.SetBuildingVisits(true, nil)
+	w.inn.InnQuests = []InnQuest{
+		{Kind: innKill, State: innActive, Owner: 1, Giver: 7, Subject: 3, Count: 1, Reward: 1249},
+		{Kind: innHunt, State: innActive, Owner: 1, Giver: 9, Subject: 0, Count: 2, Reward: 500},
+		{Kind: innIntercept, State: innActive, Owner: 1, Giver: 7, Target: 7, Subject: 5, Reward: 300},
+	}
+
+	killInnUnit(w, 3, 1)
+	Step(w, nil)
+	killInnUnit(w, 5, 2)
+	Step(w, nil)
+	killInnUnit(w, 4, 1)
+	Step(w, nil)
+
+	if len(w.inn.InnKills) != 3 || w.inn.InnKills[0].Unit != 3 || w.inn.InnKills[1].Unit != 5 || w.inn.InnKills[2].Unit != 4 {
+		t.Fatalf("pending kills %+v, want units 3, 5, 4 in arrival order", w.inn.InnKills)
+	}
+	if w.inn.InnQuests[0].State != innActive || w.inn.InnQuests[1].Progress != 0 || len(w.inn.InnQuests) != 3 {
+		t.Fatalf("kills counted before phase 12: %+v", w.inn.InnQuests)
+	}
+
+	raw, err := w.MarshalBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cold World
+	if err := cold.UnmarshalBinary(raw); err != nil {
+		t.Fatal(err)
+	}
+	InnMap{Sites: []InnSite{{Structure: 0, Key: 7, Col: 2, Row: 2, Word: 3}}}.Bind(&cold)
+	cold.SetMainHeroes([]EntityID{1})
+	cold.SetBuildingVisits(true, nil)
+	if cold.Hash() != w.Hash() || !slices.Equal(cold.inn.InnKills, w.inn.InnKills) {
+		t.Fatalf("save/load lost pending kills: %+v vs %+v", cold.inn.InnKills, w.inn.InnKills)
+	}
+	policyBytes, err := json.Marshal(w.currentROM2Policy())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var policy CurrentROM2Policy
+	if err := json.Unmarshal(policyBytes, &policy); err != nil || len(policy.InnKills) != 0 ||
+		len(policy.InnQuests) != 2 || policy.InnQuests[0].State != innFinished || policy.InnQuests[1].Progress != 2 {
+		t.Fatalf("a SAV holds the waiting kills counted: %v, %+v", err, policy.innRecords)
+	}
+
+	for w.tick < worldPassPhase {
+		Step(w, nil)
+		Step(&cold, nil)
+		if w.Hash() != cold.Hash() {
+			t.Fatalf("tick %d: reloaded world diverged before phase 12", w.tick)
+		}
+		if w.inn.InnQuests[0].State != innActive || w.inn.InnQuests[1].Progress != 0 || len(w.inn.InnKills) != 3 {
+			t.Fatalf("tick %d: kills drained before phase 12: quests %+v kills %+v", w.tick, w.inn.InnQuests, w.inn.InnKills)
+		}
+	}
+
+	Step(w, nil)
+	Step(&cold, nil)
+	if w.Hash() != cold.Hash() {
+		t.Fatal("reloaded world diverged at phase 12")
+	}
+	if len(w.inn.InnKills) != 0 {
+		t.Fatalf("phase 12 left pending kills: %+v", w.inn.InnKills)
+	}
+	if len(w.inn.InnQuests) != 2 || w.inn.InnQuests[0].State != innFinished || w.inn.InnQuests[1].State != innFinished || w.inn.InnQuests[1].Progress != 2 {
+		t.Fatalf("quests after phase 12 = %+v, want kill and hunt finished and intercept withdrawn", w.inn.InnQuests)
+	}
+	afterPolicy, err := json.Marshal(w.currentROM2Policy())
+	if err != nil || strings.Contains(string(afterPolicy), `"InnKills"`) {
+		t.Fatalf("empty pending kills appeared in policy JSON: %v %s", err, afterPolicy)
+	}
+
+	nextMap, _, _ := innVisitWorld(t)
+	nextMap.SetBuildingVisits(true, nil)
+	nextMap.inn.InnKills = []InnKill{{Killer: 1, HasUnit: true, Unit: 3}}
+	for range worldPassPhase + 1 {
+		Step(nextMap, nil)
+	}
+	if len(nextMap.inn.InnKills) != 0 || len(nextMap.inn.InnQuests) != 0 {
+		t.Fatalf("new map kept waiting kills or quests: kills %+v quests %+v", nextMap.inn.InnKills, nextMap.inn.InnQuests)
 	}
 }
