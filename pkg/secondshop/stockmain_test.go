@@ -14,10 +14,10 @@ import (
 // The frozen digest checks stock contents and draws through the old stable
 // server-order projection. CRT permutations are checked on planted lists.
 func TestReleaseSecondShopStockMatchesMain(t *testing.T) {
-	// R2-ENGINE-941 corrects the shared town/death draw's exits; every
-	// scroll row holds 51..100 (DIV-4870). The price rule prices magic equipment
-	// as 1.5^(S/70) with a tag-1 effect setting the price (R2-ENGINE-1824).
-	const mainDigest = "5ffa6af585a80c74abc02adc748979de4fea1b45831ba0c57a1096eeb0eb32ed"
+	// R2-ENGINE-941: draw exits. DIV-4870: scrolls 51..100. R2-ENGINE-1824:
+	// magic price. R2-ENGINE-5199: one copy of a book. R2-ENGINE-711: no
+	// draw with nothing left.
+	const mainDigest = "fb81e10b8c672924023f081dd0912a59f91b896007d8cbff2d4853ea78693730"
 	if got := stockDigest(t, installTables(t)); got != mainDigest {
 		t.Fatalf("stock digest %s, want main %s", got, mainDigest)
 	}

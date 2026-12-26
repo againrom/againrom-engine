@@ -110,16 +110,18 @@ func TestReleaseSecondTownRequestsTheSameSounds(t *testing.T) {
 	}
 }
 
-// TestReleaseSecondTownRoomSoundKeysResolve reads every key the three second
-// towns' shop and inn slots and triggers name from the root's own sound
-// archive: each decodes but Kin1 and Kin2, which it lacks (R2-ASSET-073).
+// TestReleaseSecondTownRoomSoundKeysResolve reads every key of the second
+// towns' shops and inns: each decodes but those the root's archive lacks
+// (R2-ASSET-073) or holds empty (R2-ASSET-584).
 func TestReleaseSecondTownRoomSoundKeysResolve(t *testing.T) {
 	archives := secondGameRoot(t)
 	bank := OpenSounds(archives.Root)
 	if bank == nil {
 		t.Fatal("the root's sound archive does not open")
 	}
-	absent := map[string]bool{"town_kaarg/inn/kin1.wav": true, "town_kaarg/shop/kin2.wav": true}
+	silent := map[string]bool{"town_kaarg/inn/kin1.wav": true, "town_kaarg/shop/kin2.wav": true,
+		"town_druid/inn/din1.wav": true, "town_druid/shop/din2.wav": true,
+		"town_druid/shop/ddruid5.wav": true, "town_druid/shop/ddruid6.wav": true}
 	for _, name := range []string{"rom2-town1", "rom2-town2", "rom2-town3"} {
 		for _, room := range []string{"shop", "inn"} {
 			sounds := townDescriptions[name].Scene(room).Sounds
@@ -133,8 +135,8 @@ func TestReleaseSecondTownRoomSoundKeysResolve(t *testing.T) {
 				}
 			}
 			for _, k := range keys {
-				if _, ok := bank.namedSample(k); ok == absent[k] {
-					t.Errorf("%s %s key %s: decoded %v, want %v", name, room, k, ok, !absent[k])
+				if _, ok := bank.namedSample(k); ok == silent[k] {
+					t.Errorf("%s %s key %s: decoded %v, want %v", name, room, k, ok, !silent[k])
 				}
 			}
 		}

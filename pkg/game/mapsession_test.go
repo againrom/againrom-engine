@@ -115,6 +115,7 @@ func sessionApp(t *testing.T, c sessionCase) (*FrontEnd, *ui.App, string) {
 	// the session's own map folder goes into a copy.
 	own := *f.Archives
 	own.Loose = loose
+	own.Root = "" // or else the map page lists the maps of the installed disk root (MENU-585).
 	f.Archives, f.Maps = &own, BuildMapList(dm, nil)
 	store := CharacterStore{Dir: filepath.Join(t.TempDir(), "characters"), Now: sessionNow}
 	if err := os.MkdirAll(filepath.Join(store.Dir, c.dir), 0o700); err != nil {

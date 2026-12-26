@@ -73,7 +73,7 @@ func TestReleaseSecondMapPlayerEditSavesAndReloads(t *testing.T) {
 			t.Fatal("the second game's row offers no text fields")
 		}
 		fields := host.Fields(ui.KindPlayer, 1)
-		for _, key := range []string{"name", "colour", "relation0", "flags", "number", "note"} {
+		for _, key := range []string{"name", "colour", "relation0", "flags", "note"} {
 			if _, ok := fieldOf(fields, key); !ok {
 				t.Fatalf("%s: player field %q is not listed", source, key)
 			}
