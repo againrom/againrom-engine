@@ -389,12 +389,9 @@ func (s *mapInspectionEdits) saveMapAlone(cause error) (string, error) {
 			return "", err
 		}
 	}
-	copies, drop, err := m.keepDiskFiles(files)
+	copies, drop, err := m.keepDiskFiles(files, false)
 	if err == nil {
 		err = writeProjectCopy(m.dir, files, grants...)
-	}
-	if err == nil {
-		err = checkWritten(filepath.Join(m.dir, filepath.FromSlash(rel)), b)
 	}
 	if err != nil {
 		drop()
@@ -402,6 +399,9 @@ func (s *mapInspectionEdits) saveMapAlone(cause error) (string, error) {
 	}
 	for _, name := range slices.Sorted(maps.Keys(copies)) {
 		s.saveProblems = append(s.saveProblems, s.noteDiskCopy(name, copies[name]))
+	}
+	if err := checkWritten(filepath.Join(m.dir, filepath.FromSlash(rel)), b); err != nil {
+		return "", err
 	}
 	m.noteWrote(files)
 	s.followFile(filepath.Join(m.dir, filepath.FromSlash(rel)))

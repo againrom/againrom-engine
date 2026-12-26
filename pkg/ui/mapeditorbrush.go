@@ -184,7 +184,6 @@ type brushRow struct {
 	key, menu string
 	help      helpScreen
 	plane     BrushPlane
-	marker    BrushPlane
 	list      brushList
 	grid      brushGrid
 	window    brushWindow
@@ -220,23 +219,23 @@ const (
 // the zero row: no list, no grid, no window.
 var brushModes = [brushModeCount]brushRow{
 	brushTerrain: {key: "terrain", menu: "brush.terrain", help: screenTerrain,
-		plane: BrushPlaneTerrain, marker: BrushPlaneTerrain, list: brushListTerrain, grid: brushGridVariants,
+		plane: BrushPlaneTerrain, list: brushListTerrain, grid: brushGridVariants,
 		window: brushWindow{titleWord: "editor.brush.terrain", helpWords: []string{"editor.brush.terrain.help"},
 			rows: []brushRowKind{brushRowSize, brushRowShape, brushRowFill, brushRowMask}, list: true, picture: true}},
 	brushHeight: {key: "height", menu: "brush.height", help: screenHeight,
-		plane: BrushPlaneHeight, marker: BrushPlaneTerrain, list: brushListHeight, grid: brushGridHeight,
+		plane: BrushPlaneHeight, list: brushListHeight, grid: brushGridHeight,
 		window: brushWindow{titleWord: "editor.brush.height", helpWords: []string{"editor.brush.height.help"},
 			rows: []brushRowKind{brushRowSize, brushRowShape, brushRowStrength}, list: true}},
 	brushObjects: {key: "objects", menu: "brush.objects", help: screenObjects,
-		plane: BrushPlaneObjects, marker: BrushPlaneTerrain, list: brushListObjects, grid: brushGridPlace,
+		plane: BrushPlaneObjects, list: brushListObjects, grid: brushGridPlace,
 		window: brushWindow{titleWord: "editor.bar.objects", bar: "objects", emptyWord: "editor.palette.noobjects", helpWords: []string{"editor.bar.objects.help"},
 			rows: []brushRowKind{brushRowSize, brushRowShape}, list: true, picture: true}},
 	brushPassability: {key: "passability", menu: "brush.passability", help: screenPassability,
-		plane: BrushPlanePassability, marker: BrushPlaneTerrain, list: brushListPassability,
+		plane: BrushPlanePassability, list: brushListPassability,
 		window: brushWindow{titleWord: "editor.brush.passability",
 			rows: []brushRowKind{brushRowSize, brushRowShape}, list: true}},
 	brushBridge: {key: "bridge", menu: "brush.bridge", help: screenBridge,
-		plane: BrushPlaneBridge, marker: BrushPlaneBridge, rectangle: true, erases: true,
+		plane: BrushPlaneBridge, list: brushListNone, rectangle: true, erases: true,
 		window: brushWindow{titleWord: "editor.brush.bridge", helpWords: []string{"editor.brush.bridge.help"},
 			rows: []brushRowKind{brushRowSize, brushRowShape}}},
 }
@@ -895,24 +894,28 @@ func (b *brushState) extend(cell image.Point) {
 	}
 }
 
+func (e *MapEditor) brushStroke(cells []image.Point) BrushStroke {
+	op := BrushStroke{Plane: e.shownBrush().plane, Radius: e.brushRadius(), Shape: e.brush.shape, Cells: cells}
+	if op.Plane == BrushPlaneBridge && !e.brush.forest.thin {
+		op.Value = 1
+	}
+	if e.settingHeight() || e.samplingHeight() {
+		op.Set, op.Flat = true, e.samplingHeight()
+	}
+	return op
+}
+
 func (e *MapEditor) brushCommit() {
-	cells, thin, set := e.brush.stroke, e.brush.forest.thin, e.brush.set
+	op := e.brushStroke(e.brush.stroke)
+	thin, set := e.brush.forest.thin, e.brush.set
 	sample, sampled := e.brush.sample, e.brush.sampled
 	e.brush.endStroke()
 	host := e.brushHost()
-	if host == nil || len(cells) == 0 {
+	if host == nil || len(op.Cells) == 0 {
 		return
 	}
-	op := BrushStroke{Radius: e.brushRadius(), Shape: e.brush.shape, Cells: cells}
 	sel := e.brush.sel[e.brush.mode]
-	r := e.shownBrush()
-	op.Plane = r.plane
-	switch r.list {
-	case brushListNone:
-		op.Value = 1
-		if thin {
-			op.Value = 0
-		}
+	switch e.shownBrush().list {
 	case brushListHeight:
 		switch {
 		case sel < heightSetRow:
@@ -921,9 +924,9 @@ func (e *MapEditor) brushCommit() {
 				op.Value = -op.Value
 			}
 		case set != nil:
-			op.Value, op.Set, op.Cells = set.target, true, []image.Point{set.anchor}
+			op.Value, op.Cells = set.target, []image.Point{set.anchor}
 		case sampled:
-			op.Value, op.Set, op.Flat = sample, true, true
+			op.Value = sample
 		default:
 			return
 		}
@@ -946,7 +949,7 @@ func (e *MapEditor) brushCommit() {
 			return
 		}
 		op.Value = rows[sel].Value
-	default:
+	case brushListTerrain:
 		terrains := e.brushTerrains()
 		if sel >= len(terrains) {
 			return
@@ -965,7 +968,8 @@ func (e *MapEditor) terrainDiffers(next *InspectionDocument) bool {
 		return false
 	}
 	a, b := e.doc.Viewer.grid, next.Viewer.grid
-	return !equalSlice(a.Tiles, b.Tiles) || !equalSlice(a.Altitudes, b.Altitudes) || !equalSlice(a.Overlay, b.Overlay)
+	return a.Width != b.Width || a.Height != b.Height ||
+		!equalSlice(a.Tiles, b.Tiles) || !equalSlice(a.Altitudes, b.Altitudes) || !equalSlice(a.Overlay, b.Overlay)
 }
 
 func equalSlice[T comparable](a, b []T) bool {
@@ -1057,12 +1061,7 @@ func (e *MapEditor) brushMarkerLines() []editorLine {
 		}
 		centres = []image.Point{e.brush.hover}
 	}
-	marker := BrushStroke{Radius: e.brushRadius(), Shape: e.brush.shape, Cells: centres}
-	marker.Plane = e.shownBrush().marker
-	if e.settingHeight() || e.samplingHeight() {
-		marker.Plane, marker.Set, marker.Flat = BrushPlaneHeight, true, e.samplingHeight()
-	}
-	cells := e.brushHost().BrushCells(marker)
+	cells := e.brushHost().BrushCells(e.brushStroke(centres))
 	in := make(map[image.Point]bool, len(cells))
 	for _, c := range cells {
 		in[c] = true

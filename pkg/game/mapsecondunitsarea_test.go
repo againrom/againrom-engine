@@ -120,6 +120,21 @@ func TestSecondUnitWindowEditsTheSackAndTheSavedMapHoldsIt(t *testing.T) {
 	}
 }
 
+func TestSecondAreaMoveKeepsTreesAcrossTheEdgeRing(t *testing.T) {
+	_, host, _ := secondBrushHost(t)
+	before := host.model.Bytes()
+	box := image.Rect(8, 12, 10, 14)
+	if _, err := host.MoveArea(nil, box, image.Pt(-1, 0)); err == nil {
+		t.Fatal("moving trees into the edge ring was accepted")
+	}
+	if _, err := host.MoveArea(nil, box.Add(image.Pt(-1, 0)), image.Pt(1, 0)); err == nil {
+		t.Fatal("moving trees out of the edge ring was accepted")
+	}
+	if !slices.Equal(host.model.Bytes(), before) || host.CanUndo() {
+		t.Fatal("a refused move changed the map or its history")
+	}
+}
+
 // The second game offers the area copy, and its paste writes no height or
 // object byte into the edge ring and carries the object bytes it holds.
 func TestSecondAreaCopyPastesBesideTheEdgeRing(t *testing.T) {

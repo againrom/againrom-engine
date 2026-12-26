@@ -486,8 +486,11 @@ func (x *MapInspector) writeEditorProject(folder, id string, old []string, files
 		}
 		plan.InPlace = true
 		if x.mod != nil && sameSaveName(x.mod.dir, folder) {
+			if x.archives != nil {
+				plan.Original = x.mod.snapshot
+			}
 			if plan.Kept != nil {
-				copies, drop, err := x.mod.keepDiskFiles(files)
+				copies, drop, err := x.mod.keepDiskFiles(files, plan.Original != nil)
 				defer func() {
 					if said != nil {
 						drop()
@@ -504,9 +507,6 @@ func (x *MapInspector) writeEditorProject(folder, id string, old []string, files
 			plan.Receipt = x.mod.ownershipRecord
 			if x.mod.owned {
 				plan.Owned = true
-			}
-			if x.archives != nil {
-				plan.Original = x.mod.snapshot
 			}
 		}
 		plan.Changed, err = changedProjectFiles(folder, files, plan.Original)
@@ -573,7 +573,7 @@ func changedProjectFiles(folder string, files map[string][]byte, baseline map[st
 	for _, rel := range slices.Sorted(maps.Keys(files)) {
 		data := files[rel]
 		prior, known := baseline[namefold.ModTree(rel)]
-		if baseline != nil && (known && data != nil && sha256.Sum256(data) == prior || !known && data == nil) {
+		if baseline != nil && sameProjectFile(prior, known, data) {
 			continue
 		}
 		path := filepath.Join(folder, filepath.FromSlash(rel))
@@ -593,6 +593,10 @@ func changedProjectFiles(folder string, files map[string][]byte, baseline map[st
 		changed[rel] = data
 	}
 	return changed, nil
+}
+
+func sameProjectFile(prior [sha256.Size]byte, known bool, data []byte) bool {
+	return known && data != nil && sha256.Sum256(data) == prior || !known && data == nil
 }
 
 // writeProjectCopy writes files into folder through the project writer's set:
@@ -739,6 +743,24 @@ func editedMapSet(parent, target string, data []byte, overwrite bool) (hostfile.
 func moveTextsFolder(from, to string) error {
 	_, err := hostfile.Commit(hostfile.Set{Files: []hostfile.File{{Path: to, Folder: from}}})
 	return err
+}
+
+// writeDiskCopy writes data into dir under base, or under base with a number
+// when that name is taken, and answers the path it took.
+func writeDiskCopy(dir, base string, data []byte) (string, error) {
+	res, err := hostfile.Commit(hostfile.Set{
+		Files: []hostfile.File{{Path: dir, Data: data}}, Temp: ".map-save-", Sync: true,
+		Claim: func(at int) (string, bool) {
+			if at == 0 {
+				return base, true
+			}
+			return fmt.Sprintf("%s-%d", base, at), true
+		},
+	})
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, res.Name), nil
 }
 
 func replaceMapFile(parent, target string, data []byte) error {

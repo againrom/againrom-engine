@@ -338,7 +338,7 @@ func checkWritten(path string, b []byte) error {
 // is each copy by its file; drop takes them back when the save then fails. A
 // map file with sacks that do not read is kept too: the save writes it
 // without them.
-func (m *editorMod) keepDiskFiles(files map[string][]byte) (copies map[string]string, drop func(), err error) {
+func (m *editorMod) keepDiskFiles(files map[string][]byte, changedOnly bool) (copies map[string]string, drop func(), err error) {
 	copies = map[string]string{}
 	was, record := maps.Clone(m.snapshot), m.ownershipRecord
 	drop = func() {
@@ -350,7 +350,7 @@ func (m *editorMod) keepDiskFiles(files map[string][]byte) (copies map[string]st
 	for _, rel := range slices.Sorted(maps.Keys(files)) {
 		data, key := files[rel], namefold.ModTree(rel)
 		prior, known := m.snapshot[key]
-		if known && data != nil && sha256.Sum256(data) == prior || !known && data == nil {
+		if changedOnly && sameProjectFile(prior, known, data) {
 			continue // the save leaves this file alone
 		}
 		name := filepath.Join(m.dir, filepath.FromSlash(rel))
@@ -368,9 +368,11 @@ func (m *editorMod) keepDiskFiles(files map[string][]byte) (copies map[string]st
 		if known && sha256.Sum256(disk) == prior && !damagedSacks(disk) {
 			continue
 		}
-		if !bytes.Equal(disk, data) {
-			copy := name + ".disk-" + time.Now().Format("20060102-150405")
-			if err := replaceMapFile(filepath.Dir(copy), copy, disk); err != nil {
+		if data == nil || !bytes.Equal(disk, data) {
+			dir := filepath.Dir(name)
+			base := filepath.Base(name) + ".disk-" + time.Now().Format("20060102-150405")
+			copy, err := writeDiskCopy(dir, base, disk)
+			if err != nil {
 				return copies, drop, err
 			}
 			copies[rel] = copy

@@ -478,3 +478,50 @@ func TestSaveOfOneMapDoesNotDependOnTheRestOfTheMod(t *testing.T) {
 		t.Fatalf("the saved map: %v", err)
 	}
 }
+
+func TestMapOnlySaveKeepsEachOutsideVersionOfAnUnchangedMap(t *testing.T) {
+	s, _ := modSpeakerProject(t)
+	cause := errors.New("unavailable package")
+	path, err := s.saveMapAlone(cause)
+	if err != nil {
+		t.Fatal(err)
+	}
+	original, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := s.model.Clone()
+	saveOver := func(text string) []byte {
+		t.Helper()
+		if err := other.SetDescription(text); err != nil {
+			t.Fatal(err)
+		}
+		outside := other.Bytes()
+		writeTestPlayInput(t, path, outside)
+		if _, err := s.saveMapAlone(cause); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := os.ReadFile(path); err != nil || !bytes.Equal(got, original) {
+			t.Fatalf("map after save: %v", err)
+		}
+		return outside
+	}
+	first := saveOver("first outside edit")
+	second := saveOver("second outside edit")
+	var keptFirst, keptSecond bool
+	copies, err := filepath.Glob(path + ".disk-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range copies {
+		b, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		keptFirst = keptFirst || bytes.Equal(b, first)
+		keptSecond = keptSecond || bytes.Equal(b, second)
+	}
+	if !keptFirst || !keptSecond {
+		t.Fatalf("outside edits lost after two saves, copies %v", copies)
+	}
+}

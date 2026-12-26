@@ -332,11 +332,8 @@ func (x *MapInspector) keepLooseFile(path string, b []byte) (map[string]string, 
 		return nil, none, nil
 	}
 	name := filepath.Base(abs)
-	m := &editorMod{dir: filepath.Dir(abs), snapshot: map[string][sha256.Size]byte{}}
-	// With b equal to what was last seen keepDiskFiles would leave the file
-	// alone, but this write replaces it.
-	if sha256.Sum256(b) != prior {
-		m.snapshot[namefold.ModTree(name)] = prior
-	}
-	return m.keepDiskFiles(map[string][]byte{name: b})
+	// A loose save replaces its file even when this map still matches the
+	// bytes the editor read on opening it.
+	m := &editorMod{dir: filepath.Dir(abs), snapshot: map[string][sha256.Size]byte{namefold.ModTree(name): prior}}
+	return m.keepDiskFiles(map[string][]byte{name: b}, false)
 }

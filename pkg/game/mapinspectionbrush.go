@@ -234,6 +234,15 @@ var brushPlanes = map[ui.BrushPlane]mapedit.Brush{
 	}},
 }
 
+func brushForStroke(m *mapedit.Editor, op ui.BrushStroke) (mapedit.Brush, bool) {
+	b, ok := brushPlanes[op.Plane]
+	b.Value, b.Radius, b.Shape, b.Set, b.Flat = op.Value, op.Radius, brushShapes[op.Shape], op.Set, op.Flat
+	if rule, _ := m.PlaneRule(b.Plane); rule.Minimum != (image.Point{}) {
+		b.Rectangles.Minimum = rule.Minimum
+	}
+	return b, ok
+}
+
 // paintStroke runs a window stroke on the model as one brush of its plane. A
 // Raise or Lower stroke's mode is data on the height brush: Step adds the
 // change once to each covered cell with no fall-off, Level is the flat set
@@ -241,11 +250,10 @@ var brushPlanes = map[ui.BrushPlane]mapedit.Brush{
 // forest stroke draws from a fresh seeded source and is fenced off the cells
 // the table's structure footprints attach; a nil table fences none.
 func paintStroke(m *mapedit.Editor, op ui.BrushStroke, table *mapload.Table) (bool, error) {
-	b, ok := brushPlanes[op.Plane]
+	b, ok := brushForStroke(m, op)
 	if !ok {
 		return false, fmt.Errorf("no brush plane %d", op.Plane)
 	}
-	b.Value, b.Radius, b.Shape, b.Set, b.Flat = op.Value, op.Radius, brushShapes[op.Shape], op.Set, op.Flat
 	if op.Plane == ui.BrushPlaneHeight && !op.Set {
 		switch op.Mode {
 		case ui.HeightModeStep:
@@ -255,9 +263,6 @@ func paintStroke(m *mapedit.Editor, op ui.BrushStroke, table *mapload.Table) (bo
 		}
 	}
 	if op.Plane == ui.BrushPlaneBridge {
-		if rule, _ := m.PlaneRule(b.Plane); rule.Minimum != (image.Point{}) {
-			b.Rectangles.Minimum = rule.Minimum
-		}
 		doc, err := m.Map()
 		if err != nil {
 			return false, err
@@ -343,11 +348,12 @@ func strokeCells(op ui.BrushStroke) []mapedit.Cell {
 // BrushCells is every cell of the map a stroke touches, each once: the
 // model's own brush walk, so the marker shows what Paint writes.
 func (s *mapInspectionEdits) BrushCells(op ui.BrushStroke) []image.Point {
-	w, h := s.model.GridSize()
-	b := brushPlanes[op.Plane]
-	b.Radius, b.Shape, b.Set, b.Flat, b.Band = op.Radius, brushShapes[op.Shape], op.Set, op.Flat, s.model.Band(b.Plane)
+	b, ok := brushForStroke(s.model, op)
+	if !ok {
+		return nil
+	}
 	var out []image.Point
-	for _, c := range b.Footprint(strokeCells(op), w, h) {
+	for _, c := range s.model.StrokeFootprint(b, strokeCells(op)) {
 		out = append(out, image.Pt(c.X, c.Y))
 	}
 	return out

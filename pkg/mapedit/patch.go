@@ -69,20 +69,13 @@ func (e *Editor) pastePatch(p Patch, at Cell, bands [3]int) (bool, error) {
 	f := e.locate()
 	gw, gh := e.GridSize()
 	tiles, heights := f.required(alm.TypeTiles), f.required(alm.TypeAltitude)
-	objects, err := f.optional("paste objects", alm.TypeOverlay)
-	if err != nil && p.Objects != nil {
-		for _, b := range p.Objects {
-			if b != 0 {
-				return false, err
-			}
-		}
-	}
+	objects, objectErr := f.optional("paste objects", alm.TypeOverlay)
 	oldT := e.tileWords(tiles, gw*gh)
 	nextT := append([]uint16(nil), oldT...)
 	oldH := append([]byte(nil), e.data[heights.payloadOff:heights.payloadOff+gw*gh]...)
 	nextH := append([]byte(nil), oldH...)
 	var oldO, nextO []byte
-	if err == nil && p.Objects != nil {
+	if objectErr == nil && p.Objects != nil {
 		oldO = append([]byte(nil), e.data[objects.payloadOff:objects.payloadOff+gw*gh]...)
 		nextO = append([]byte(nil), oldO...)
 	}
@@ -101,8 +94,12 @@ func (e *Editor) pastePatch(p Patch, at Cell, bands [3]int) (bool, error) {
 			if p.Heights != nil && inside(x, y, heightBand) {
 				nextH[i] = p.Heights[k]
 			}
-			if nextO != nil && inside(x, y, objectBand) {
-				nextO[i] = p.Objects[k]
+			if p.Objects != nil && inside(x, y, objectBand) {
+				if objectErr == nil {
+					nextO[i] = p.Objects[k]
+				} else if p.Objects[k] != 0 {
+					return false, objectErr
+				}
 			}
 		}
 	}

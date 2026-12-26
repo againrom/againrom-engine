@@ -370,6 +370,13 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A worked example shows how to change the training limit and set a spell cost that overrides the general discount.
 - [BASE] The guide lists clothing layers, character equipment choices and the limits on building size.
 - [ROM1] A new example shows how to make a companion wait for a tavern conversation.
+- [BASE] When saving a mod map overwrites an outside edit, the editor keeps a copy even if you made no changes.
+- [BASE] The editor keeps both copies when it backs up outside edits to the same file twice in one second.
+- [BASE] Undo and Redo restore the correct map shape even when a resize keeps the same number of cells.
+- [BASE] Pasting at the edge of a map without an object layer now works when all copied objects fall outside the editable area.
+- [ROM2] Moving a selection stops before it can lose or duplicate trees at the protected border.
+- [ROM2] Height, object and passability brush outlines stop at the protected border.
+- [ROM2] The bridge outline now shows the right size for a click, a drag or an erase.
 
 ## 0.180.0
 

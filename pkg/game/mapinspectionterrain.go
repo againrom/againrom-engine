@@ -208,25 +208,11 @@ func (s *mapInspectionEdits) sceneryCell(index int) (image.Rectangle, error) {
 	return image.Rectangle{Min: c, Max: c.Add(image.Pt(1, 1))}, nil
 }
 
-func (s *mapInspectionEdits) sceneryRing(cells ...image.Point) error {
-	w, h := s.model.GridSize()
-	band := s.model.Band(mapedit.PlaneObject)
-	for _, c := range cells {
-		if c.X < band || c.Y < band || c.X >= w-band || c.Y >= h-band {
-			return wordErr("editor.err.brushband", band)
-		}
-	}
-	return nil
-}
-
 // moveScenery moves the map object of Scenery record index onto cell as one
 // edit: MoveArea of its one cell with no records.
 func (s *mapInspectionEdits) moveScenery(index int, cell image.Point) (*ui.InspectionDocument, error) {
 	box, err := s.sceneryCell(index)
 	if err != nil {
-		return nil, err
-	}
-	if err := s.sceneryRing(box.Min, cell); err != nil {
 		return nil, err
 	}
 	r, err := s.MoveArea(nil, box, cell.Sub(box.Min))
@@ -238,9 +224,6 @@ func (s *mapInspectionEdits) moveScenery(index int, cell image.Point) (*ui.Inspe
 func (s *mapInspectionEdits) deleteScenery(index int) (*ui.InspectionDocument, error) {
 	box, err := s.sceneryCell(index)
 	if err != nil {
-		return nil, err
-	}
-	if err := s.sceneryRing(box.Min); err != nil {
 		return nil, err
 	}
 	p, span, _, err := s.objectPatch(box, image.Point{}, false)
@@ -275,12 +258,19 @@ func (s *mapInspectionEdits) objectPatch(box image.Rectangle, offset image.Point
 			p.Objects[at(image.Pt(x, y))] = 0
 		}
 	}
+	band := s.model.Band(mapedit.PlaneObject)
+	editable := image.Rect(0, 0, w, h).Inset(band)
 	for i, b := range from.Objects {
-		if carry {
-			p.Objects[at(image.Pt(box.Min.X+i%box.Dx(), box.Min.Y+i/box.Dx()).Add(offset))] = b
-		}
+		src := box.Min.Add(image.Pt(i%box.Dx(), i/box.Dx()))
+		dst := src.Add(offset)
 		if b != 0 {
+			if !src.In(editable) || !dst.In(editable) {
+				return p, span, 0, wordErr("editor.err.brushband", band)
+			}
 			n++
+		}
+		if carry {
+			p.Objects[at(dst)] = b
 		}
 	}
 	return p, span, n, nil
