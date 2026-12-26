@@ -216,6 +216,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] Loading a mission saved in the original game now restores the gold of computer players.
 - [ROM2] Each player keeps their kill and death counts when you continue a mission from an original save.
 - [ROM2] Loading an original mission save now restores each player's mana reserve for automatic healing.
+- [BASE] If you continue playing after victory and a script sends the defeat message, the defeat screen now opens and the Victory option disappears.
+- [BASE] A dialogue reply can now open another dialogue. In a network game the player who chose the reply answers it.
+- [BASE] Rewards from dialogue replies now show the gold or items received. Completing or failing an objective through a reply plays its sound.
 
 ### For map makers and modders
 
@@ -288,6 +291,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A Prismatic Spray changed to hit an area now lands once over that area from a book or scroll, without firing extra rays.
 - [BASE] If the target of an Attack, Defend or Follow order is missing, Main Heroes keep their previous orders.
 - [BASE] A new order for Main Heroes or a patrol order for a unit cancels its trip to a building or lever.
+- [BASE] Replies that share a one-time mark now disappear together, even on the next page of the same conversation.
 
 ## 0.180.0
 

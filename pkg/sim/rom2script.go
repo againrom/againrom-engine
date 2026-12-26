@@ -64,6 +64,12 @@ func runObjectiveInstant(w *World, in ScriptInstant, obs *castObs) {
 	}
 }
 
+func runMessageInstant(w *World, in ScriptInstant, obs *castObs) {
+	if w.ownInstant(in) || w.script.Extended() {
+		obs.recordScriptMessage(in.Args[0])
+	}
+}
+
 func secondGameScriptRows() scriptOpRows {
 	return scriptOpRows{
 		check: map[int32]func(*World, ScriptCheck) (int32, bool){
@@ -109,9 +115,7 @@ func secondGameScriptRows() scriptOpRows {
 			},
 		},
 		instant: map[int32]func(*World, ScriptInstant, *castObs){
-			ScriptInstantMessage: func(_ *World, in ScriptInstant, obs *castObs) {
-				obs.recordScriptMessage(in.Args[0])
-			},
+			ScriptInstantMessage: runMessageInstant,
 			ScriptInstantSetScenario: func(w *World, in ScriptInstant, _ *castObs) {
 				w.setROM2Scenario(in.Args[0], in.Args[1])
 			},

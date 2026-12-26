@@ -53,7 +53,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 		}
 		if c.Kind == KindRunInstant {
 			if w.answerCounts(c) {
-				w.runScriptInstant(c.X)
+				w.runScriptInstant(c.X, c.Player, obs)
 			}
 			continue
 		}

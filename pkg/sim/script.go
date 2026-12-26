@@ -1233,13 +1233,20 @@ func (w *World) ConditionHolds(p ScriptPair) bool {
 	return holds
 }
 
-// runScriptInstant runs compiled instant k, the action of a trigger, for a
-// command; an instant the script does not hold runs nothing.
-func (w *World) runScriptInstant(k int32) {
+// runScriptInstant runs action k from a reply or a building if the program
+// holds it. The acting player answers any dialogue it opens.
+func (w *World) runScriptInstant(k int32, by uint32, obs *castObs) {
 	if w.script == nil || k < 0 || int(k) >= len(w.script.instants) {
 		return
 	}
-	w.runInstant(w.script.instants[k])
+	in := w.script.instants[k]
+	if w.raisesDialogue(in) {
+		if !w.presentPlayer(by) {
+			by = 0
+		}
+		w.raiseDialogue(in.Args[0], by)
+	}
+	w.runInstantObserved(in, obs)
 }
 
 // ScriptCompare applies one comparison code to two register values; a mod
@@ -1876,7 +1883,7 @@ var sharedInstantOps = map[int32]instantArm{
 		w.setRegisterAt(r, w.registerAt(r)+1)
 	},
 
-	ScriptInstantMessage: func(w *World, in ScriptInstant, obs *castObs) {},
+	ScriptInstantMessage: runMessageInstant,
 
 	ScriptInstantSetVariable: func(w *World, in ScriptInstant, obs *castObs) {
 		w.setRegisterAt(in.Args[0], in.Args[1])

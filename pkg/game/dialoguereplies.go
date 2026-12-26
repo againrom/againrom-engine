@@ -314,7 +314,12 @@ func (mw *mapWorld) mapWalk(nodes []mod.DialogueNode) *talkWalk {
 		right, rok := m.state.CheckOf[uint32(c.Right)]
 		return lok && rok && mw.world.ConditionHolds(sim.ScriptPair{Left: left, Right: right, Cmp: int32(c.Cmp), Used: true})
 	}
-	w.spent = func(r mod.DialogueReply) bool { return mw.world.ScriptRegister(int32(r.Mark)) != 0 }
+	w.spent = func(r mod.DialogueReply) bool {
+		mark := int32(r.Mark)
+		return mw.world.ScriptRegister(mark) != 0 || slices.ContainsFunc(mw.pending, func(c sim.Command) bool {
+			return c.Kind == sim.KindSetVariable && c.X == mark && c.Y != 0
+		})
+	}
 	w.chosen = func(r mod.DialogueReply) {
 		send := func(c sim.Command) { mw.pending = append(mw.pending, c) }
 		if d := m.turn.open; d.Event != 0 {

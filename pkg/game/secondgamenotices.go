@@ -89,22 +89,19 @@ func (mw *mapWorld) acceptMissionMessages(messages []int32, source missionMessag
 		return
 	}
 	p := m.messagePolicy()
-	if p.source != source && source == messageReport && p.objectives {
-		for _, event := range messages {
-			if event == sim.ObjectiveEventDone || event == sim.ObjectiveEventMode4 {
-				mw.applyMissionMessage(event)
-			}
-		}
-		return
-	}
-	if p.source != source {
-		return
+	// Extended maps also raise messages from replies without a trigger latch.
+	if mw.world != nil && mw.world.Script().Extended() {
+		p.source = messageReport
 	}
 	dropped := !p.retain && m.open
 	for _, event := range messages {
+		objective := source == messageReport && p.objectives && (event == sim.ObjectiveEventDone || event == sim.ObjectiveEventMode4)
+		if source != p.source && !objective {
+			continue
+		}
 		// The lost-mission number is read before the test of an open dialogue
 		// (DLG-MSGNUM-025).
-		if (p.immediate || event == ReservedMessageNumber) && mw.applyMissionMessage(event) {
+		if (p.immediate || objective || event == ReservedMessageNumber) && mw.applyMissionMessage(event) {
 			continue
 		}
 		if !dropped && !mw.openAbovePage(event) {
@@ -152,6 +149,11 @@ func (mw *mapWorld) applyMissionMessage(event int32) bool {
 }
 
 func (mw *mapWorld) recordMissionOutcome(outcome sim.Outcome, cause lossCause) {
+	m := mw.mission
+	if m.outcome != outcome && m.outcomeShown {
+		mw.closeNotice()
+		m.outcomeShown, m.delayedVictory = false, false
+	}
 	mw.latchOutcome(outcome, cause)
 }
 
@@ -207,10 +209,6 @@ func (mw *mapWorld) settleNotices(stage missionMessageStage) {
 				o = mw.world.Outcome()
 			}
 			if o != sim.OutcomeUndecided {
-				if m.outcome != o && m.outcomeShown {
-					mw.closeNotice()
-					m.outcomeShown, m.delayedVictory = false, false
-				}
 				mw.recordMissionOutcome(o, cause)
 			}
 		}

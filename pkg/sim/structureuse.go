@@ -279,25 +279,13 @@ func (w *World) runSlotAction(slot int32, byIndex bool, by uint32) {
 	if w.script == nil {
 		return
 	}
-	run := func(in ScriptInstant) {
-		// Only a game with a message body of its own reports a message from here.
-		if w.ownInstant(in) && w.raisesDialogue(in) {
-			if !w.presentPlayer(by) {
-				by = 0
-			}
-			w.raiseDialogue(in.Args[0], by)
-		}
-		w.runInstantObserved(in, w.castObservation)
-	}
 	if byIndex {
-		if slot >= 0 && int(slot) < len(w.script.instants) {
-			run(w.script.instants[slot])
-		}
+		w.runScriptInstant(slot, by, w.castObservation)
 		return
 	}
-	for _, in := range w.script.instants {
+	for i, in := range w.script.instants {
 		if in.Slot == slot {
-			run(in)
+			w.runScriptInstant(int32(i), by, w.castObservation)
 			return
 		}
 	}
