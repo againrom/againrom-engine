@@ -259,7 +259,7 @@ func secondCharacterRecord(f *FrontEnd, c storedCharacter, at int) ([]byte, erro
 			file.E.Spells = c.spells & storedSpells
 		}
 		if c.keys != nil && c.hero != nil {
-			file.Hotkeys = characterCells(file.Hotkeys, *c.keys, mapload.MemberCarriedItems(*c.hero, f.Table), cellCodecOf(f.Table))
+			file.Hotkeys = c.keys
 		}
 		for i := range file.E.SkillXP {
 			xp := c.skillXP[data.SkillBlade+int32(i)]

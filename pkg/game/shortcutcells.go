@@ -34,7 +34,8 @@ func cellCodecOf(t *mapload.Table) *cellCodec {
 // cell is the cell that holds binding b, or false when none does. A
 // spell is its book slot; an item is the client's record of the pack's item,
 // which the original finds again by its value (R2-ENGINE-3088).
-func (k *cellCodec) cell(b ui.Shortcut, pack []sim.ItemInstance) (sav.SecondBuffer, bool) {
+// A missing item can keep the cell its character file carries.
+func (k *cellCodec) cell(b ui.Shortcut, pack []sim.ItemInstance, held ...sav.SecondBuffer) (sav.SecondBuffer, bool) {
 	if b.Item == "" {
 		slot := bookSlotOf(b.Spell, k.spells)
 		if slot < 0 {
@@ -44,6 +45,9 @@ func (k *cellCodec) cell(b ui.Shortcut, pack []sim.ItemInstance) (sav.SecondBuff
 	}
 	at := slices.IndexFunc(pack, func(item sim.ItemInstance) bool { return itemCastKey(item) == b.Item })
 	if at < 0 {
+		if len(held) != 0 && held[0].A == cellItem {
+			return held[0], true
+		}
 		return sav.SecondBuffer{}, false
 	}
 	return itemCell(pack[at], k.items)
@@ -90,56 +94,54 @@ func itemCell(item sim.ItemInstance, t *mapload.Table) (sav.SecondBuffer, bool) 
 	return sav.SecondBuffer{A: cellItem, B: item.Code, Data: stream}, len(stream) <= math.MaxUint8
 }
 
-// characterKeys are the bindings of a character file's section C over pack.
-func characterKeys(section []byte, pack []sim.ItemInstance, codec *cellCodec) (keys ui.ShortcutSlots) {
-	cells, _ := sav.SecondCells(section)
-	for slot, c := range cells {
-		if read, ok := codec.binding(c, pack); ok && !slices.Contains(keys[:], read) {
-			keys[slot] = read
-		}
+// characterCells is section C of a character's file with the keys bound now,
+// nil where the stored section is neither empty nor the nine cells alone.
+func characterCells(stored []byte, cells [9]sav.SecondBuffer) []byte {
+	if old, ok := sav.SecondCells(stored); len(stored) != 0 && (!ok || len(sav.AppendSecondCells(nil, old)) != len(stored)) {
+		return nil
 	}
-	return keys
+	return sav.AppendSecondCells(nil, cells)
 }
 
-// characterCells is section C with keys. A bound key writes its cell; an
-// unbound one keeps a cell no other key holds, so an item the pack lacks now
-// stays on its key. A section of another form is kept.
-func characterCells(section []byte, keys ui.ShortcutSlots, pack []sim.ItemInstance, codec *cellCodec) []byte {
-	cells, ok := sav.SecondCells(section)
-	if !ok && len(section) != 0 {
-		return section
-	}
+// boundCells updates section C when a key is bound, while the pack
+// still holds the item. The cell survives a later write without the item,
+// including the write at death. Moving a binding frees its previous key.
+func boundCells(cells [9]sav.SecondBuffer, keys ui.ShortcutSlots, pack []sim.ItemInstance, codec *cellCodec) [9]sav.SecondBuffer {
 	for slot, bound := range keys {
 		if bound != (ui.Shortcut{}) {
-			cells[slot], _ = codec.cell(bound, pack)
+			cells[slot], _ = codec.cell(bound, pack, cells[slot])
 		} else if read, held := codec.binding(cells[slot], pack); held && slices.Contains(keys[:], read) {
 			cells[slot] = sav.SecondBuffer{}
 		}
 	}
-	return sav.AppendSecondCells(nil, cells)
+	return cells
 }
 
 // bindCharacterKeys gives a session map the keys of its character's file
 // (R2-SESSION-515); the game without cells keeps the program's.
 func (f *FrontEnd) bindCharacterKeys(s *mapSession) {
-	if !f.campaign().shortcutCells || len(s.party) == 0 {
+	campaign := f.secondState()
+	if !f.campaign().shortcutCells || campaign == nil {
 		return
 	}
-	f.quickSpells = characterKeys(s.character.cells, mapload.MemberCarriedItems(s.party[0], f.Table), cellCodecOf(f.Table))
-	if f.live != nil && f.live.mission != nil {
-		f.live.mission.entryQuickSpells = f.quickSpells
-	}
+	cells, _ := sav.SecondCells(s.character.cells)
+	campaign.kept = campaign.kept.withCells(cells)
+	f.takeShortcutCells(true, f.Table)
 }
 
 // shortcutPack is the second game's hero's pack, which its item bindings
 // name: the live world's on a map, else the campaign's.
 func (s *CampaignSession) shortcutPack(onMap bool, t *mapload.Table) []sim.ItemInstance {
 	if onMap && s.live != nil && s.live.mission != nil {
-		at := secondHeroIndex(s.live.mission.party)
-		if at < 0 || at >= len(s.live.mission.ids) {
+		party, ids := s.live.mission.party, s.live.mission.ids
+		if s.live.mission.session() {
+			party, ids = s.live.localParty()
+		}
+		at := secondHeroIndex(party)
+		if at < 0 || at >= len(ids) {
 			return nil
 		}
-		stacks, _ := s.live.world.CarriedStacks(s.live.mission.ids[at])
+		stacks, _ := s.live.world.CarriedStacks(ids[at])
 		var pack []sim.ItemInstance
 		for _, stack := range stacks {
 			pack = append(pack, stack.Instance())
@@ -218,11 +220,15 @@ func (s *CampaignSession) recallShortcutCells(t *mapload.Table) {
 
 func (s *CampaignSession) readShortcutCells(onMap bool, t *mapload.Table) {
 	campaign := s.secondState()
-	if campaign == nil || campaign.kept == nil {
+	session := onMap && s.live != nil && s.live.mission.session()
+	if campaign == nil || campaign.kept == nil && !session {
 		return
 	}
 	cells := campaign.kept.cells()
 	pack, codec := s.shortcutPack(onMap, t), cellCodecOf(t)
+	if session {
+		cells = boundCells(cells, s.quickSpells, pack, codec)
+	}
 	for slot, bound := range s.quickSpells {
 		if bound == (ui.Shortcut{}) {
 			read, ok := codec.binding(cells[slot], pack)
@@ -231,7 +237,9 @@ func (s *CampaignSession) readShortcutCells(onMap bool, t *mapload.Table) {
 			}
 			s.quickSpells[slot] = read
 		}
-		cells[slot] = sav.SecondBuffer{}
+		if !session {
+			cells[slot] = sav.SecondBuffer{}
+		}
 	}
 	campaign.kept = campaign.kept.withCells(cells).held()
 }

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"againrom/pkg/base"
+	"againrom/pkg/formats/a2c"
 	"againrom/pkg/formats/itempkt"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/sim"
@@ -145,6 +146,54 @@ func TestShortcutCellFindsItsItemWhenItReturns(t *testing.T) {
 	}
 	if cells := second.kept.cells(); cells[0].B != absent.B || cells[1].A != 0 || cells[2].A != 0 {
 		t.Errorf("kept cells %+v, want the absent item's alone", cells)
+	}
+}
+
+func TestCharacterShortcutSurvivesAnEmptyPack(t *testing.T) {
+	c := sessionEndCases()[1]
+	raw := installFile(t, c, make([]a2c.Item, a2c.WornRecords), nil)
+	file, err := a2c.Read(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cell := sav.SecondBuffer{A: cellItem, B: eqSwordCode, Data: []byte{13, 2}}
+	file.Hotkeys = sav.AppendSecondCells(nil, [9]sav.SecondBuffer{2: cell})
+	raw, err = a2c.Write(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.record = func(*testing.T) []byte { return raw }
+	f, app, dir := sessionApp(t, c)
+	f.Table.ItemRecords = map[uint16]itempkt.Record{eqSwordCode: {Attributes: string(cell.Data)}}
+	sessionKey(t, app, "enter", "enter", "enter", "enter", "enter")
+	if f.live == nil || f.quickSpells[2] != (ui.Shortcut{}) {
+		t.Fatal("expected an empty pack on entry")
+	}
+	mw := f.live
+	id := secondMissionActor(t, mw.world).ID
+	if !mw.world.CheatAddItem(id, sim.StackItem(sim.ItemInstance{Code: eqSwordCode}, 1)) {
+		t.Fatal("sword refused")
+	}
+	f.recallShortcutCells(f.Table)
+	if f.quickSpells[2].Item == "" {
+		t.Fatal("F6 did not find the sword after entry")
+	}
+	f.quickSpells[4], f.quickSpells[2] = f.quickSpells[2], ui.Shortcut{}
+	f.recallShortcutCells(f.Table)
+	returnFall(t, f, id)
+	if pack := f.shortcutPack(true, f.Table); len(pack) != 0 {
+		t.Fatal("the fallen hero still holds items")
+	}
+	head, err := characterHead(onlyCharacter(t, dir, c.file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := a2c.Read(head)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := sav.AppendSecondCells(nil, [9]sav.SecondBuffer{4: cell}); !bytes.Equal(got.Hotkeys, want) {
+		t.Fatalf("after death got %x, want the sword on F8 alone", got.Hotkeys)
 	}
 }
 

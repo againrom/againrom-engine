@@ -70,7 +70,7 @@ type storedCharacter struct {
 	// cells is a second-game file's section C, the keys F4..F12; keys, when
 	// set, are what a session's write puts there (R2-SESSION-515).
 	cells []byte
-	keys  *ui.ShortcutSlots
+	keys  []byte
 }
 
 // maxStoredStat bounds a statistic read from a file to the byte the
@@ -417,9 +417,6 @@ func (f *FrontEnd) sessionOpener(s *mapSession) (ui.MapOpener, error) {
 	}
 	return func() (*ui.Viewer, ui.MapTick, ui.MapOrder, ui.MapCadence, ui.MapAffect, ui.MapAdvance, ui.MapAttack, ui.MapGrab, ui.MapStance, ui.MapMarch, error) {
 		v, tick, order, cad, aff, adv, atk, grab, stance, march, err := open()
-		if err == nil {
-			f.bindCharacterKeys(s)
-		}
 		if err == nil && s.net != nil {
 			// A network session plays its turns over the transport.
 			s.net.finishMap = s.finish
@@ -429,6 +426,7 @@ func (f *FrontEnd) sessionOpener(s *mapSession) (ui.MapOpener, error) {
 			s.writeLeaver(f.live)
 		}
 		if err == nil {
+			f.bindCharacterKeys(s)
 			s.postSaved(f.live)
 		}
 		if err != nil {
@@ -630,9 +628,8 @@ func (f *FrontEnd) writeSession(s *mapSession, ms *Mission) string {
 		return raisedKillGrades(c.grades, block, f.Table)
 	}
 	gains.items, gains.hero = partyItems(party[0], f.Table), &party[0]
-	if f.campaign().shortcutCells && f.live != nil {
-		keys := f.quickSpells
-		gains.keys = &keys
+	if bank := f.secondState(); f.campaign().shortcutCells && f.live != nil && bank != nil {
+		gains.keys = characterCells(gains.cells, boundCells(bank.kept.cells(), f.quickSpells, f.shortcutPack(true, f.Table), cellCodecOf(f.Table)))
 	}
 	// Every character write sets the time of the last write first, and a write
 	// that fails leaves it set (R2-ENGINE-2171).

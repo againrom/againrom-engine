@@ -278,6 +278,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] In deathmatch and teamplay, a scroll that casts on pickup no longer uses up a stronger or weaker scroll from your pack.
 - [ROM1] A Control Spirit scroll can now target a body by its saved number even when the body has no unit on the map.
 - [BASE] Town saves now use .savx when a mod raises an item's weight, magic capacity or stats beyond the limits of .sav. This includes items in the hero's bag in the second game.
+- [ROM2] In multiplayer, an item keeps its shortcut when you die. If you enter a map without the item, the key works again once you pick it up.
 
 ### For map makers and modders
 
