@@ -106,15 +106,16 @@ func (p packPlaces) after(c Command, pack []ItemStack) {
 		return
 	}
 	if len(c.unboundPlaces(pack)) < len(group) {
-		if k := slices.Index(group, c.itemPlace()); k >= 0 {
+		if k := slices.Index(group, c.ItemPlace()); k >= 0 {
 			p[c.Item] = slices.Delete(group, k, k+1)
 		}
 	}
 }
 
-func (c Command) itemPlace() int {
+// ItemPlace returns the zero-based slot of an order on a carried item.
+func (c Command) ItemPlace() int {
 	if commandKinds[c.Kind].CarriedItem == CommandItemSpell {
-		return int(c.Spell)
+		return int(int32(c.Spell) | int32(c.PackHigh)<<16)
 	}
 	return int(c.X)
 }
@@ -130,7 +131,7 @@ func (c *Command) findItemIn(pack []ItemStack, places packPlaces) bool {
 	if c.Item == 0 || slot == CommandItemNone {
 		return true
 	}
-	place := c.itemPlace()
+	place := c.ItemPlace()
 	found, away := -1, 0
 	if group := places[c.Item]; group != nil {
 		rank := slices.Index(group, place)
@@ -152,11 +153,11 @@ func (c *Command) findItemIn(pack []ItemStack, places packPlaces) bool {
 			}
 		}
 	}
-	if found < 0 || slot == CommandItemSpell && found > 0xffff {
+	if found < 0 {
 		return false
 	}
 	if slot == CommandItemSpell {
-		c.Spell = uint16(found)
+		*c = c.withPackPlace(ItemSlot(found))
 	} else {
 		c.X = int32(found)
 	}

@@ -18,6 +18,7 @@ const DocumentDataVersion uint32 = 1
 
 const (
 	MaxArchiveIndex         = 1<<16 - 1
+	MaxArchiveList          = maxListElements
 	maxDocumentDataObjects  = MaxArchiveIndex
 	maxDocumentDataElements = 1 << 20
 	maxDocumentDataDepth    = 64

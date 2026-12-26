@@ -150,7 +150,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			// route is dropped here, only when the target changes.
 			w.attachMoveOrder(i, c.X, c.Y, c.Kind == KindPickUp)
 			if c.Kind == KindPickUp && c.Spell == pickupStoresIndex {
-				w.storeInsertIndex(i, uint32(uint16(c.Player)))
+				w.storeInsertIndex(i, c.Player)
 			}
 			if c.Kind == KindPickUp && (c.Spell == pickupCollects || c.Spell == pickupCollectsOn) {
 				e.PendingOrder.Collect = true
@@ -325,7 +325,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			// The move itself is drop.go's own function, on KindEquip's own
 			// precedent (D-3): the element bounds refusal is that
 			// function's, not a guard written out again here.
-			w.dropFromContainer(i, int(c.Spell), c.X, c.Y, c.Group != 0)
+			w.dropFromContainer(i, c.ItemPlace(), c.X, c.Y, c.Group != 0)
 		case KindRearrangeCarried:
 			w.rearrangeCarried(i, int(c.X), int(c.Y), c.Group != 0)
 		case KindDropWorn:
@@ -341,7 +341,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 		case KindUsePotion:
 			w.usePotion(i, int(c.X))
 		case KindUseScroll, KindUseScrollAt:
-			if w.beginScroll(i, int(c.Spell), EntityID(uint32(c.X)), c.X, c.Y, c.Kind == KindUseScrollAt) {
+			if w.beginScroll(i, c.ItemPlace(), EntityID(uint32(c.X)), c.X, c.Y, c.Kind == KindUseScrollAt) {
 				w.dropCastApproach(i)
 				w.leaveSupport(i)
 				w.storeOrder(i, c)

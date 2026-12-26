@@ -274,6 +274,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Overwriting a save switches back to .sav when the game fits again. A separate save with the same name stays safe.
 - [BASE] A change between .sav and .savx no longer leaves two copies of the mission start or town departure save.
 - [BASE] The save list refreshes the name when a synced folder replaces a file with one of the same size and timestamp.
+- [BASE] In packs with more than 65,536 slots, you can drop items, read scrolls, pick up loot and take off equipment at the intended place. SAVX keeps the extra slots.
 
 ### For map makers and modders
 

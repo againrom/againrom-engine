@@ -160,7 +160,7 @@ func TestReleaseMission101FireBallDestroysAndDrawsTheShippedSwitch(t *testing.T)
 	if err := predecessor.UnmarshalBinary(idle); err != nil {
 		t.Fatal(err)
 	}
-	if err := predecessor.ReplaceCurrentObjects(nil, nil, nil); err != nil {
+	if err := predecessor.ReplaceCurrentObjects(nil, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	// The blast's burst record and the counter it advanced are state a

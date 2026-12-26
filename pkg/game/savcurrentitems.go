@@ -3,7 +3,6 @@ package game
 import (
 	"againrom/pkg/intmath"
 	"againrom/pkg/savedclass"
-	"cmp"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -121,9 +120,10 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 		b.table = tables[0]
 	}
 	indices := savedObjectIndices(state.Objects)
+	ordinary := currentItemOrdinaryRoots(state, world, r)
 	needed := make(map[sim.SavedObjectID]bool)
 	for _, row := range r.Items {
-		if row.Retired || !currentItemHasOrdinaryRoot(r, row.ID) {
+		if row.Retired || !ordinary[row.ID] {
 			continue
 		}
 		for _, id := range row.Effects {
@@ -203,7 +203,7 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 		}
 	}
 	for _, row := range r.Items {
-		if row.Retired || !currentItemHasOrdinaryRoot(r, row.ID) {
+		if row.Retired || !ordinary[row.ID] {
 			continue
 		}
 		count := row.Value.Count
@@ -292,11 +292,12 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 		var values []sim.ItemStack
 		var index uint16
 		field, cursor := "Inventory", "Inventory1C"
+		var tail int
 		switch c.Owner.Kind {
 		case sim.SavedOwnerActorPack:
 			for _, a := range state.Actors {
 				if !a.Retired && a.EntityID == c.Owner.Entity {
-					index = a.ObjectIndex
+					index, tail = a.ObjectIndex, a.packTail
 				}
 			}
 			values, _ = world.CarriedStacks(c.Owner.Entity)
@@ -361,7 +362,7 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 		owner, _ := savedStructureValue(&b.doc.Objects[index-1], "Reference")
 		var refs []uint16
 		insert := uint64(c.InsertIndex)
-		for i, value := range values {
+		for i, value := range values[:len(values)-tail] {
 			if c.Owner.Kind != sim.SavedOwnerSack && value.ObjectID != c.Items[i] {
 				return fmt.Errorf("current container slot identity differs")
 			}
@@ -384,21 +385,15 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 			indices[row.ID] = refs[0]
 		}
 	}
-	current := make(map[sim.SavedObjectID]bool)
+	state.Objects.Items = state.Objects.Items[:0]
+	state.Objects.Effects = state.Objects.Effects[:0]
+	state.Objects.Spells = state.Objects.Spells[:0]
 	bind := func(rows *[]SnapshotSAVObjectBinding, id sim.SavedObjectID, retired bool) {
-		current[id] = true
 		index := indices[id]
 		if retired {
 			index = 0
 		}
-		binding := SnapshotSAVObjectBinding{ID: id, ObjectIndex: index}
-		for i := range *rows {
-			if (*rows)[i].ID == id {
-				(*rows)[i] = binding
-				return
-			}
-		}
-		*rows = append(*rows, binding)
+		*rows = append(*rows, SnapshotSAVObjectBinding{ID: id, ObjectIndex: index})
 	}
 	for _, row := range r.Items {
 		bind(&state.Objects.Items, row.ID, row.Retired)
@@ -408,11 +403,6 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 	}
 	for _, row := range r.Spells {
 		bind(&state.Objects.Spells, row.ID, row.Retired)
-	}
-	for _, rows := range []*[]SnapshotSAVObjectBinding{&state.Objects.Items, &state.Objects.Effects, &state.Objects.Spells} {
-		// The registry drops a spent row; its object has no root left.
-		*rows = slices.DeleteFunc(*rows, func(b SnapshotSAVObjectBinding) bool { return !current[b.ID] })
-		slices.SortFunc(*rows, func(a, b SnapshotSAVObjectBinding) int { return cmp.Compare(a.ID, b.ID) })
 	}
 	state.Objects.Containers = nil
 	for _, container := range nativeContainers {
@@ -433,6 +423,69 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 	}
 	state.Document = &doc
 	return remapSavedSackDocument(state, permutation)
+}
+
+// Only the prefix of a pack that fits the archive gets ordinary roots.
+// A shared Item needs one record if any of its roots is ordinary.
+func currentItemOrdinaryRoots(state *SnapshotSAVDocument, world *sim.World, r *sim.SavedObjects) map[sim.SavedObjectID]bool {
+	ordinary := make(map[sim.SavedObjectID]bool)
+	if r == nil {
+		return ordinary
+	}
+	for _, root := range r.ItemRoots {
+		if root.Owner.Kind != sim.SavedOwnerSession {
+			ordinary[root.ID] = true
+		}
+	}
+	for _, c := range r.Containers {
+		if state == nil || c.Owner.Kind == sim.SavedOwnerSack {
+			for _, id := range c.Items {
+				ordinary[id] = true
+			}
+		}
+	}
+	if state == nil {
+		return ordinary
+	}
+	// A projection may coexist with the preceding one until retirement.
+	room := sav.MaxArchiveIndex / 2
+	for _, record := range state.Document.Objects {
+		if !savedItemClass(record.Class) && record.Class != savedclass.EffectName && record.Class != "Spell" {
+			room--
+		}
+	}
+	room = max(0, min(room, sav.MaxArchiveIndex-len(state.Document.Objects)))
+	for k := range state.Actors {
+		a := &state.Actors[k]
+		a.packTail = 0
+		if a.Retired {
+			continue
+		}
+		pack, _ := world.CarriedStacks(a.EntityID)
+		refs := 0
+		for i, st := range pack {
+			parts, cost := 1, 0
+			if !st.Empty() && (st.ObjectID == 0 || !ordinary[st.ObjectID]) {
+				if st.ObjectID == 0 {
+					parts += int((st.Count - 1) / 65535)
+				}
+				cost = parts + len(st.Effects)
+				if st.SourceEquipment.Spell.Present {
+					cost++
+				}
+			}
+			refs += parts
+			if cost > room || refs > sav.MaxArchiveList {
+				a.packTail = len(pack) - i
+				break
+			}
+			room -= cost
+			if st.ObjectID != 0 {
+				ordinary[st.ObjectID] = true
+			}
+		}
+	}
+	return ordinary
 }
 
 // A source-only Sack may not be collected merely because its root is stale.

@@ -116,6 +116,7 @@ type SnapshotSAVActor struct {
 	// target: the link is then the World's to write (keepLoadedActionLinks).
 	// It is not part of any encoded form.
 	tookTarget bool
+	packTail   int
 }
 
 func cloneSavedDocument(src *SnapshotSAVDocument, allowCurrentSackDrift ...bool) (*SnapshotSAVDocument, error) {

@@ -2812,7 +2812,7 @@ func (mw *mapWorld) ordersNotCarried() []sim.Command {
 // order on a stack whose shown units the orders not carried out leave nothing
 // of: one whole drop, or single drops as many as the stack holds.
 func (mw *mapWorld) queuePackOrder(idx int, c sim.Command) {
-	if c.Kind == sim.KindDropCarried && idx != int(c.Spell) {
+	if c.Kind == sim.KindDropCarried && idx != c.ItemPlace() {
 		return
 	}
 	stacks, _ := mw.world.CarriedStacks(c.Entity)
@@ -2828,7 +2828,7 @@ func (mw *mapWorld) queuePackOrder(idx int, c sim.Command) {
 func (mw *mapWorld) packOrderAvailable(id sim.EntityID, idx int, stacks []sim.ItemStack) bool {
 	var units uint32
 	for _, p := range mw.ordersNotCarried() {
-		if p.Kind != sim.KindDropCarried || p.Entity != id || !p.FindItemIn(stacks) || int(p.Spell) != idx {
+		if p.Kind != sim.KindDropCarried || p.Entity != id || !p.FindItemIn(stacks) || p.ItemPlace() != idx {
 			continue
 		}
 		if p.Group != 0 {
@@ -3010,14 +3010,14 @@ func (mw *mapWorld) enqueueUnequipAt(idx, place int) {
 	// A double click and the book panel give the first cell the strip shows
 	// (UNIT-346, R2-ENGINE-405), a drag the pointed cell (TOWN-774,
 	// R2-ENGINE-5671).
-	var base uint16
+	var base uint32
 	if place >= 0 {
-		base = uint16(place)
+		base = uint32(place)
 	} else if mw.view != nil {
 		base = mw.view.PackScrollBase(uint32(id))
 	}
 	if idx == 0 {
-		if _, ok := mw.materializeFallbackWeapon(sim.PackIndexOf(uint32(base))); ok {
+		if _, ok := mw.materializeFallbackWeapon(sim.PackIndexOf(base)); ok {
 			return
 		}
 	}
@@ -4084,7 +4084,7 @@ func (mw *mapWorld) collectTaker(press []sim.EntityID) (taker sim.EntityID, ok b
 // order for the same entity overwrites this one in the World as the
 // original's does (AI-CMD-032, AI-STATE-011).
 func (mw *mapWorld) orderPickup(id sim.EntityID, x, y int32) {
-	var base uint16
+	var base uint32
 	if mw.view != nil {
 		base = mw.view.PackScrollBase(uint32(id))
 	}

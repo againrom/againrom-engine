@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 
 	"againrom/pkg/formats/sav"
@@ -436,4 +437,55 @@ func currentItemFieldDiagnostics(t *testing.T, path string, a, b reflect.Value) 
 		return
 	}
 	t.Logf("%s: %#v -> %#v", path, a.Interface(), b.Interface())
+}
+
+func TestWidePackKeepsSavedRootsAndCommands(t *testing.T) {
+	const place = 1 << 16
+	f := itemObjectsOpen(t, false, func(doc *sav.DocumentData) {
+		for i := range doc.Objects {
+			r := &doc.Objects[i]
+			if key, _ := savedStructureValue(r, "Identity"); key == 0x420001 {
+				savedObjectSetValue(r, "F42", 1)
+				savedObjectSetValue(r, "F4A", 0)
+			}
+		}
+	})
+	doc, a := currentRootSAVDocument(t, f)
+	item := itemObjectByKey(t, f.live.world.SavedObjects(), 0x420001)
+	actor := item.Owner.Entity
+	pack, _ := f.live.world.CarriedStacks(actor)
+	tail := sim.CurrentPackTail{Entity: actor, IDs: make([]sim.SavedObjectID, place+1-len(pack))}
+	for k := range tail.IDs {
+		tail.IDs[k] = item.ID
+	}
+	tail.IDs = append(tail.IDs, 0)
+	tail.Unbound = []sim.ItemStack{sim.PlainStack(0x0e01, 1)}
+	a.Inventory.PackTails = []sim.CurrentPackTail{tail}
+	data, err := json.Marshal(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = sav.SetNativeActions(&doc.State, data); err != nil {
+		t.Fatal(err)
+	}
+	f = loadCurrentRootSAV(t, doc)
+	doc, a = currentRootSAVDocument(t, f)
+	if len(a.Inventory.PackTails) == 0 || !a.exceeds(&doc, false) {
+		t.Fatal("wide inventory lost its SAVX continuation")
+	}
+	f = loadCurrentRootSAV(t, doc)
+	pack, _ = f.live.world.CarriedStacks(actor)
+	if len(pack) != place+2 || pack[place].ObjectID != item.ID || pack[place+1].Code != 0x0e01 {
+		t.Fatalf("reopened pack has %d cells or lost its last root", len(pack))
+	}
+	at := sim.CellPoint{X: 2, Y: 3}
+	orders := []sim.Command{sim.DropCarried(actor, place, at), sim.UseScrollAt(actor, place, at), sim.MapPickUp(actor, at, place), sim.UnequipAt(actor, 2, place)}
+	frame, err := encodeNetFrame(TurnPacket{Commands: orders})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := decodeNetFrame(frame[4:])
+	if err != nil || !slices.Equal(orders, got.Commands) || got.Commands[0].ItemPlace() != place || got.Commands[1].ItemPlace() != place {
+		t.Fatal("turn lost a pack place", err)
+	}
 }

@@ -5,9 +5,17 @@ import (
 	"fmt"
 )
 
+// CurrentPackTail continues the ordinary Inventory. A zero ID consumes
+// one unbound stack. Other entries refer to the current object graph.
+type CurrentPackTail struct {
+	Entity  EntityID
+	IDs     []SavedObjectID
+	Unbound []ItemStack
+}
+
 // ReplaceCurrentObjects rebinds an imported graph by explicit identities.
-// Item values have already been read from their ordinary SAV nodes.
-func (w *World) ReplaceCurrentObjects(registry *SavedObjects, identities map[SavedObjectID]SavedObjectID, values map[SavedObjectID]ItemStack, ground ...Sack) error {
+// Pack tails join the imported slots before the graph is validated.
+func (w *World) ReplaceCurrentObjects(registry *SavedObjects, identities map[SavedObjectID]SavedObjectID, values map[SavedObjectID]ItemStack, tails []CurrentPackTail, ground ...Sack) error {
 	n := *w
 	unbound := make(map[[2]int32]Sack, len(ground))
 	for _, sack := range ground {
@@ -57,6 +65,49 @@ func (w *World) ReplaceCurrentObjects(registry *SavedObjects, identities map[Sav
 				return err
 			}
 			n.equipment[i][j] = v
+		}
+	}
+	seen := make(map[EntityID]bool)
+	left := uint64(MaxOriginalHoldingValues)
+	for _, tail := range tails {
+		i := indexOfEntity(w.entities, tail.Entity)
+		if i < 0 || seen[tail.Entity] || len(tail.IDs) == 0 || len(tail.IDs) > MaxSavedObjects-len(n.carried[i]) {
+			return fmt.Errorf("sim: invalid pack tail")
+		}
+		seen[tail.Entity] = true
+		c := n.savedObjects.container(n.savedPackOwner(i))
+		if c != nil {
+			if !c.Present || len(c.Items) != len(n.carried[i]) {
+				return fmt.Errorf("sim: invalid pack prefix")
+			}
+			if len(tail.Unbound) != 0 {
+				c.Coverage.Unknown |= SavedUnknownContainerLoad | SavedUnknownMergePolicy
+			}
+			c.Items = append(c.Items, tail.IDs...)
+		}
+		loose := tail.Unbound
+		for _, id := range tail.IDs {
+			var st ItemStack
+			if id != 0 {
+				row := n.savedObjects.item(id)
+				if c == nil || row == nil || row.Retired {
+					return fmt.Errorf("sim: unresolved pack Item")
+				}
+				st = row.Value
+			} else {
+				if len(loose) == 0 || loose[0].ObjectID != 0 {
+					return fmt.Errorf("sim: missing unbound pack Item")
+				}
+				st, loose = loose[0], loose[1:]
+			}
+			if (st.Code == 0 || st.Count == 0) && !emptyOrderedStack(st) || st.ValidateWeight() != nil || uint64(st.Count) > left/(1+uint64(len(st.Effects))) {
+				return fmt.Errorf("sim: invalid pack Item")
+			}
+			left -= uint64(st.Count) * (1 + uint64(len(st.Effects)))
+			n.carried[i] = append(n.carried[i], st.Clone())
+		}
+		if len(loose) != 0 {
+			return fmt.Errorf("sim: unmatched pack Items")
 		}
 	}
 	n.sacks = make([]Sack, len(w.sacks))

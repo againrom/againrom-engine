@@ -7,10 +7,16 @@ import (
 
 const scrollRecordLen = 20
 
+// A wide scroll keeps its high word after the fixed record.
+const scrollWidePlace = 1 << 6
+
 func (w *World) scrollSectionLen() int {
 	n := 4
 	for _, c := range w.scrollCasts {
 		n += scrollRecordLen + itemByteLen(c.Item)
+		if c.Index > 0xffff {
+			n += 2
+		}
 	}
 	return n
 }
@@ -23,7 +29,7 @@ func (w *World) encodeScrolls(b []byte, off int) int {
 		binary.LittleEndian.PutUint32(b[off+4:], uint32(c.Target))
 		binary.LittleEndian.PutUint32(b[off+8:], uint32(c.X))
 		binary.LittleEndian.PutUint32(b[off+12:], uint32(c.Y))
-		binary.LittleEndian.PutUint16(b[off+16:], c.Index)
+		binary.LittleEndian.PutUint16(b[off+16:], uint16(c.Index))
 		if c.AtCell {
 			b[off+18] |= 1
 		}
@@ -43,6 +49,11 @@ func (w *World) encodeScrolls(b []byte, off int) int {
 			b[off+18] |= 32
 		}
 		b[off+19] = c.Remaining
+		if c.Index > 0xffff {
+			b[off+18] |= scrollWidePlace
+			binary.LittleEndian.PutUint16(b[off+scrollRecordLen:], uint16(c.Index>>16))
+			off += 2
+		}
 		off = encodeItemAt(b, off+scrollRecordLen, c.Item)
 	}
 	return off
@@ -61,8 +72,8 @@ func decodeScrolls(b []byte, entities []Entity, bounds Bounds, spells []SpellRul
 		if off > len(b)-scrollRecordLen {
 			return nil, 0, fmt.Errorf("sim: truncated scroll record")
 		}
-		c := ScrollCast{Caster: EntityID(binary.LittleEndian.Uint32(b[off:])), Target: EntityID(binary.LittleEndian.Uint32(b[off+4:])), X: int32(binary.LittleEndian.Uint32(b[off+8:])), Y: int32(binary.LittleEndian.Uint32(b[off+12:])), Index: binary.LittleEndian.Uint16(b[off+16:]), AtCell: b[off+18]&1 != 0, Started: b[off+18]&2 != 0, Queued: b[off+18]&4 != 0, FanPrepared: b[off+18]&8 != 0, Held: b[off+18]&16 != 0, Spent: b[off+18]&32 != 0, Remaining: b[off+19]}
-		if b[off+18]&^63 != 0 || c.AtCell && c.Target != 0 || !c.Started && (c.Remaining > 1 || c.FanPrepared) || c.Started && c.Remaining == 0 ||
+		c := ScrollCast{Caster: EntityID(binary.LittleEndian.Uint32(b[off:])), Target: EntityID(binary.LittleEndian.Uint32(b[off+4:])), X: int32(binary.LittleEndian.Uint32(b[off+8:])), Y: int32(binary.LittleEndian.Uint32(b[off+12:])), Index: uint32(binary.LittleEndian.Uint16(b[off+16:])), AtCell: b[off+18]&1 != 0, Started: b[off+18]&2 != 0, Queued: b[off+18]&4 != 0, FanPrepared: b[off+18]&8 != 0, Held: b[off+18]&16 != 0, Spent: b[off+18]&32 != 0, Remaining: b[off+19]}
+		if b[off+18]&^(63|scrollWidePlace) != 0 || c.AtCell && c.Target != 0 || !c.Started && (c.Remaining > 1 || c.FanPrepared) || c.Started && c.Remaining == 0 ||
 			c.Queued && (c.Started || c.Remaining != 0 || c.FanPrepared) || c.Held && (!c.Queued || c.Spent) {
 			return nil, 0, fmt.Errorf("sim: invalid scroll lifecycle")
 		}
@@ -76,6 +87,13 @@ func decodeScrolls(b []byte, entities []Entity, bounds Bounds, spells []SpellRul
 		}
 		if _, inside := cellIndexIn(bounds, c.X, c.Y); !inside {
 			return nil, 0, fmt.Errorf("sim: scroll outside map")
+		}
+		if b[off+18]&scrollWidePlace != 0 {
+			if len(b)-off < scrollRecordLen+2 || binary.LittleEndian.Uint16(b[off+scrollRecordLen:]) == 0 {
+				return nil, 0, fmt.Errorf("sim: invalid wide scroll place")
+			}
+			c.Index |= uint32(binary.LittleEndian.Uint16(b[off+scrollRecordLen:])) << 16
+			off += 2
 		}
 		off += scrollRecordLen
 		item, used, err := decodeItemBytes(b[off:], "reserved scroll")

@@ -196,3 +196,49 @@ func TestScrollCancelAndRefusalRetainExactItem(t *testing.T) {
 		}
 	}
 }
+
+func TestPackOrdersCrossTheWordBoundary(t *testing.T) {
+	const place = 1 << 16
+	w := scrollFixtureWorld(t, 12, 1)
+	scroll := w.carried[0][0]
+	pack := make([]ItemStack, place+1)
+	for k := range pack {
+		pack[k] = PlainStack(0x0e01, 1)
+		pack[k].Price = int32(k + 1)
+	}
+	pack[place] = scroll
+	w.carried[0] = pack
+	w.equipment[0][2] = PlainItem(0x0311)
+	if err := w.DeclareItemWeights([]ItemWeight{{Code: 0x0e01, Weight: 1}, {Code: 0x0311, Weight: 1}, {Code: scroll.Code, Weight: 1}}); err != nil {
+		t.Fatal(err)
+	}
+	Step(w, []Command{UnequipAt(1, 3, place)})
+	if len(w.carried[0]) != place+2 || w.carried[0][place].Code != 0x0311 {
+		t.Fatal("take-off did not precede the selected cell")
+	}
+	at := CellPoint{X: 1, Y: 1}
+	Step(w, []Command{DropCarriedStack(1, place, at).ForItem(PlainItem(0x0311))})
+	if len(w.sacks) != 1 || len(w.carried[0]) != place+1 || w.carried[0][place].Code != scroll.Code {
+		t.Fatal("drop missed the selected cell")
+	}
+	order, ok := w.OrderMapPickup(1, at, place)
+	if !ok {
+		t.Fatal("dropped sack is missing")
+	}
+	Step(w, []Command{order})
+	for k := 0; k < 20 && len(w.sacks) != 0; k++ {
+		Step(w, nil)
+	}
+	if w.PackIndex(1) != place+1 || len(w.carried[0]) != place+2 || w.carried[0][place].Code != 0x0311 {
+		t.Fatal("pickup lost the first visible place")
+	}
+	Step(w, nil)
+	Step(w, []Command{UseScroll(1, place, 2).ForItem(scroll.Instance())})
+	if len(w.scrollCasts) != 1 || w.scrollCasts[0].Index != place+1 || w.carried[0][0].Price != 1 {
+		t.Fatal("the marked scroll did not follow its move")
+	}
+	back := worldRoundTripForTest(t, w)
+	if len(back.scrollCasts) != 1 || back.scrollCasts[0].Index != place+1 || back.PackIndex(1) != place+1 || back.Hash() != w.Hash() {
+		t.Fatal("the World lost a wide place")
+	}
+}

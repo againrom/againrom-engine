@@ -857,15 +857,15 @@ func (v *Viewer) packScrollAt(cols int) int {
 
 // PackScrollBase is the first pack cell unit id's strip shows: the bar's
 // scroll for the shown unit, the parked one for any other (ITEM-246).
-func (v *Viewer) PackScrollBase(id uint32) uint16 {
+func (v *Viewer) PackScrollBase(id uint32) uint32 {
 	if v.invHasSubject && v.invSubject.ID == id {
 		if _, cols, ok := v.packBar(); ok {
-			return uint16(v.packScrollAt(cols))
+			return uint32(v.packScrollAt(cols))
 		}
-		return uint16(max(v.packScroll, 0))
+		return uint32(max(v.packScroll, 0))
 	}
 	if s := v.packScrolls[id]; s > 0 {
-		return uint16(s)
+		return uint32(s)
 	}
 	return 0
 }

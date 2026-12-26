@@ -18,6 +18,7 @@ type currentObjectGraph struct {
 	Present    bool
 	NextID     sim.SavedObjectID
 	Containers []currentObjectContainer
+	PackTails  []sim.CurrentPackTail `json:",omitempty"`
 }
 
 type currentObjectContainer struct {
@@ -251,6 +252,21 @@ func captureCurrentObjects(state *SnapshotSAVDocument, w *sim.World) (*currentOb
 		}
 		h := holdings{object: actor.ObjectIndex}
 		h.pack, _ = w.CarriedStacks(actor.EntityID)
+		if actor.packTail != 0 {
+			if actor.packTail > len(h.pack) {
+				return nil, nil, fmt.Errorf("current pack tail exceeds holdings")
+			}
+			n := len(h.pack) - actor.packTail
+			tail := sim.CurrentPackTail{Entity: actor.EntityID}
+			for _, st := range h.pack[n:] {
+				tail.IDs = append(tail.IDs, st.ObjectID)
+				if st.ObjectID == 0 {
+					tail.Unbound = append(tail.Unbound, st)
+				}
+			}
+			g.PackTails = append(g.PackTails, tail)
+			h.pack = h.pack[:n]
+		}
 		h.worn, _ = w.EquippedItems(actor.EntityID)
 		held = append(held, h)
 	}
@@ -740,7 +756,7 @@ func restoreCurrentObjects(ms *Mission, g *currentObjectGraph, rows []currentOwn
 	if err != nil {
 		return nil, err
 	}
-	if err := ms.World.ReplaceCurrentObjects(r, identities, values, ground...); err != nil {
+	if err := ms.World.ReplaceCurrentObjects(r, identities, values, g.PackTails, ground...); err != nil {
 		return nil, err
 	}
 	ms.savedDocument.Objects = metadata

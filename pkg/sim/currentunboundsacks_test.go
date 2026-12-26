@@ -18,11 +18,11 @@ func TestCurrentUnboundSackValuesKeepRootAndOrderedUnits(t *testing.T) {
 	value := Sack{X: 1, Y: 2, Gold: 19, ItemInstances: []ItemInstance{PlainItem(5), PlainItem(3), PlainItem(5)}}
 	for _, bad := range [][]Sack{{value, value}, {{X: 3, Y: 3}}, {{ObjectID: 1, X: 1, Y: 2}}, {{X: 1, Y: 2, ItemInstances: []ItemInstance{{Code: 3, Weight: 4}}}}} {
 		before := w.Hash()
-		if err := w.ReplaceCurrentObjects(r, nil, nil, bad...); err == nil || w.Hash() != before {
+		if err := w.ReplaceCurrentObjects(r, nil, nil, nil, bad...); err == nil || w.Hash() != before {
 			t.Fatal("invalid ground target partially changed the World")
 		}
 	}
-	if err := w.ReplaceCurrentObjects(r, nil, nil, value); err != nil {
+	if err := w.ReplaceCurrentObjects(r, nil, nil, nil, value); err != nil {
 		t.Fatal(err)
 	}
 	got := w.Sacks()
@@ -47,11 +47,11 @@ func TestCurrentUnboundSackRequiresExplicitIdentityRemoval(t *testing.T) {
 	value := Sack{X: old.X, Y: old.Y, Gold: old.Gold}
 	before := w.Hash()
 	for _, identities := range []map[SavedObjectID]SavedObjectID{nil, {old.ObjectID + 1: 0}, {old.ObjectID: old.ObjectID}} {
-		if err := w.ReplaceCurrentObjects(r, identities, nil, value); err == nil || w.Hash() != before {
+		if err := w.ReplaceCurrentObjects(r, identities, nil, nil, value); err == nil || w.Hash() != before {
 			t.Fatal("unregistered ground replaced an unrelated bound Sack", identities, err)
 		}
 	}
-	if err := w.ReplaceCurrentObjects(r, map[SavedObjectID]SavedObjectID{old.ObjectID: 0}, nil, value); err != nil {
+	if err := w.ReplaceCurrentObjects(r, map[SavedObjectID]SavedObjectID{old.ObjectID: 0}, nil, nil, value); err != nil {
 		t.Fatal(err)
 	}
 	if got := w.Sacks(); len(got) != 1 || got[0].ObjectID != 0 || got[0].X != old.X || got[0].Y != old.Y || got[0].Gold != old.Gold || len(w.SavedObjects().Sacks) != 0 {

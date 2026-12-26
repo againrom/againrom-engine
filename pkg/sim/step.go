@@ -44,10 +44,11 @@ type Command struct {
 	// (ListsUnits), zero for any owner's. It is not an entity ID. Parameter
 	// commands do not require that player to own an actor. MapPickUp carries
 	// its pack index here.
-	Player uint32
-	X, Y   int32
-	Group  uint32
-	Spell  uint16
+	Player   uint32
+	X, Y     int32
+	Group    uint32
+	Spell    uint16
+	PackHigh uint16 `json:",omitempty"`
 	// Item marks the carried item the command was given for (ForItem); zero
 	// names the place in the pack alone.
 	Item uint32 `json:",omitempty"`
@@ -161,8 +162,7 @@ const (
 	// KindCastAt orders a point-target spell at cell (X,Y). Spell carries the row id.
 	KindCastAt uint8 = 12
 	// KindDropCarried drops one unit, or the whole stack when Group is nonzero,
-	// of the container ELEMENT at Spell (the
-	// same element indexing KindEquip's own X reads) to the ground, at the
+	// from the pack place in Spell and PackHigh to the ground, at the
 	// cell (X, Y) when ITEM-DROP-008's own window allows it (drop.go), and at
 	// the entity's own cell otherwise. It is destination code 3 of
 	// ITEM-CMD-007, source code 2 (1005 round 2).
@@ -188,8 +188,8 @@ const (
 	// KindUsePotion applies one carried potion to its owner. X is the
 	// container element index; admission and consumption are atomic.
 	KindUsePotion uint8 = 20
-	// Scroll unit orders carry target in X and carried index in Spell; point
-	// orders carry the cell in X/Y and the same carried index in Spell.
+	// Scroll orders carry the pack place in Spell and PackHigh and
+	// either a target in X or a cell in X/Y.
 	KindUseScroll    uint8 = 21
 	KindUseScrollAt  uint8 = 22
 	KindUseStructure uint8 = 23

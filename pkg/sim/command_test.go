@@ -124,8 +124,7 @@ func TestEveryCommandKindHasAConstructor(t *testing.T) {
 // TestNarrowingConversionsAreTheArmsOwn sweeps the values where a constructor
 // could differ from the literal it replaced: the fields that are narrower than
 // the argument. A spell id rides in a uint16 for one kind and an int32 for two
-// others, and a slot index rides in both, so each is checked against the
-// conversion the tree wrote by hand.
+// others. A carried place keeps both words.
 func TestNarrowingConversionsAreTheArmsOwn(t *testing.T) {
 	values := []int32{-2147483648, -65537, -65536, -1, 0, 1, 2, 12, 32767, 32768, 65535, 65536, 65537, 2147483647}
 	for _, v := range values {
@@ -141,13 +140,13 @@ func TestNarrowingConversionsAreTheArmsOwn(t *testing.T) {
 		if got, want := Equip(1, ItemSlot(v), EquipSlot(v)), (Command{Kind: KindEquip, Entity: 1, X: v, Y: v}); got != want {
 			t.Errorf("Equip slots %d = %+v, want %+v", v, got, want)
 		}
-		if got, want := DropCarried(1, ItemSlot(v), CellPoint{}), (Command{Kind: KindDropCarried, Entity: 1, Spell: uint16(v)}); got != want {
+		if got, want := DropCarried(1, ItemSlot(v), CellPoint{}), (Command{Kind: KindDropCarried, Entity: 1, Spell: uint16(v), PackHigh: uint16(uint32(v) >> 16)}); got != want {
 			t.Errorf("DropCarried item %d = %+v, want %+v", v, got, want)
 		}
 		if got, want := DropWorn(1, EquipSlot(v), CellPoint{}), (Command{Kind: KindDropWorn, Entity: 1, Spell: uint16(v)}); got != want {
 			t.Errorf("DropWorn slot %d = %+v, want %+v", v, got, want)
 		}
-		if got, want := UseScroll(1, ItemSlot(v), 2), (Command{Kind: KindUseScroll, Entity: 1, X: 2, Spell: uint16(v)}); got != want {
+		if got, want := UseScroll(1, ItemSlot(v), 2), (Command{Kind: KindUseScroll, Entity: 1, X: 2, Spell: uint16(v), PackHigh: uint16(uint32(v) >> 16)}); got != want {
 			t.Errorf("UseScroll item %d = %+v, want %+v", v, got, want)
 		}
 		if got, want := SetPlayerParameter(1, PlayerParameter(v), v), (Command{Kind: KindPlayerParameter, Player: 1, X: v, Y: v}); got != want {

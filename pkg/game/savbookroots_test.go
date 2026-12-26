@@ -38,7 +38,7 @@ func TestCurrentBookOnlyRootSurvivesGraphRetirementAndColdLoads(t *testing.T) {
 					t.Fatal("book-only witness has an Item edge")
 				}
 			}
-			if err := w.ReplaceCurrentObjects(registry, identities, nil); err != nil {
+			if err := w.ReplaceCurrentObjects(registry, identities, nil, nil); err != nil {
 				t.Fatal(err)
 			}
 			wantRange, wantMana := uint32(29), uint32(456)

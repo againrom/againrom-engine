@@ -2,13 +2,9 @@ package sim
 
 // The typed way to build a Command.
 //
-// Command stays exactly the value it was: a kind and two numbers whose meaning
-// that kind decides, which is what makes it a wire and a replay form. What
-// changes is that nothing outside this file writes one. A literal lets X hold a
-// cell, an entity id, a container element, an equipment slot, a spell id, a
-// damage amount, a structure handle or a parameter selector with no way to tell
-// which was meant; a constructor names it once, in the one place the reader on
-// the far side is written down.
+// The kind decides which fields hold each operand. Orders on a carried
+// item use X or the low word in Spell with the high word in PackHigh.
+// Older recordings omit PackHigh and read as zero.
 //
 // EVERY CONSTRUCTOR HERE IS PURE FIELD ASSIGNMENT. None validates, clamps,
 // defaults or reorders, and none may start: what a kind refuses is its arm's,
@@ -64,8 +60,8 @@ func CollectPickUp(entity EntityID, at CellPoint) Command {
 
 // MapPickUp is the map click's pickup order: PickUp carrying the pack index
 // the order stores as the taker's pack insert index, in Player.
-func MapPickUp(entity EntityID, at CellPoint, packIndex uint16) Command {
-	return Command{Kind: KindPickUp, Entity: entity, X: at.X, Y: at.Y, Spell: pickupStoresIndex, Player: uint32(packIndex)}
+func MapPickUp(entity EntityID, at CellPoint, packIndex uint32) Command {
+	return Command{Kind: KindPickUp, Entity: entity, X: at.X, Y: at.Y, Spell: pickupStoresIndex, Player: packIndex}
 }
 
 // Kill is the debug kill: it leaves the historic shallow dead value behind.
@@ -146,18 +142,23 @@ func Unequip(actor EntityID, slot EquipSlot) Command {
 
 // UnequipAt is Unequip into the pack place packIndex, the first cell the
 // strip shows, in place of the pack's insert index.
-func UnequipAt(actor EntityID, slot EquipSlot, packIndex uint16) Command {
+func UnequipAt(actor EntityID, slot EquipSlot, packIndex uint32) Command {
 	return Command{Kind: KindUnequip, Entity: actor, X: int32(slot), Y: int32(packIndex), Spell: 1}
+}
+
+func (c Command) withPackPlace(place ItemSlot) Command {
+	c.Spell, c.PackHigh = uint16(place), uint16(uint32(place)>>16)
+	return c
 }
 
 // DropCarried drops one unit of a container element on the ground.
 func DropCarried(actor EntityID, item ItemSlot, at CellPoint) Command {
-	return Command{Kind: KindDropCarried, Entity: actor, X: at.X, Y: at.Y, Spell: uint16(item)}
+	return Command{Kind: KindDropCarried, Entity: actor, X: at.X, Y: at.Y}.withPackPlace(item)
 }
 
 // DropCarriedStack moves the whole selected element to the ground.
 func DropCarriedStack(actor EntityID, item ItemSlot, at CellPoint) Command {
-	return Command{Kind: KindDropCarried, Entity: actor, X: at.X, Y: at.Y, Spell: uint16(item), Group: 1}
+	return Command{Kind: KindDropCarried, Entity: actor, X: at.X, Y: at.Y, Group: 1}.withPackPlace(item)
 }
 
 // RearrangeCarried joins the first equal stack, or inserts a whole stack at target.
@@ -166,8 +167,7 @@ func RearrangeCarried(actor EntityID, source, target ItemSlot, whole bool) Comma
 }
 
 // DropWorn is DropCarried over an equipment slot instead of a container
-// element. Both carry the index in Spell, which is why they take different
-// types for it.
+// element. The equipment slot fits in Spell alone.
 func DropWorn(actor EntityID, slot EquipSlot, at CellPoint) Command {
 	return Command{Kind: KindDropWorn, Entity: actor, X: at.X, Y: at.Y, Spell: uint16(slot)}
 }
@@ -183,14 +183,14 @@ func UsePotion(actor EntityID, potion ItemSlot) Command {
 }
 
 // UseScroll reads a carried scroll at a unit: the target in X, the carried
-// index in Spell.
+// index in Spell and PackHigh.
 func UseScroll(actor EntityID, scroll ItemSlot, target EntityID) Command {
-	return Command{Kind: KindUseScroll, Entity: actor, X: int32(uint32(target)), Spell: uint16(scroll)}
+	return Command{Kind: KindUseScroll, Entity: actor, X: int32(uint32(target))}.withPackPlace(scroll)
 }
 
 // UseScrollAt reads a carried scroll at a cell.
 func UseScrollAt(actor EntityID, scroll ItemSlot, at CellPoint) Command {
-	return Command{Kind: KindUseScrollAt, Entity: actor, X: at.X, Y: at.Y, Spell: uint16(scroll)}
+	return Command{Kind: KindUseScrollAt, Entity: actor, X: at.X, Y: at.Y}.withPackPlace(scroll)
 }
 
 // UseStructure sends the actor to use a building.

@@ -135,6 +135,11 @@ func outsideWord(v int64) bool { return v < math.MinInt16 || v > math.MaxInt16 }
 // the game's Unit records keep the damage pair in that code; the residues of
 // such a pair then only serve the engine's own document.
 func (a *currentActionData) exceeds(doc *sav.DocumentData, fifteens bool) bool {
+	if a.Inventory != nil && len(a.Inventory.PackTails) != 0 ||
+		slices.ContainsFunc(a.Actions.Scrolls, func(c sim.ScrollCast) bool { return c.Index > math.MaxUint16 }) ||
+		a.Pending != nil && slices.ContainsFunc(a.Pending.Commands, func(p currentPendingCommand) bool { return p.Command.PackHigh != 0 }) {
+		return true
+	}
 	if a.Policy != nil && (len(a.Policy.WideBalances) != 0 || len(a.Policy.WideSackGold) != 0) || a.Session != nil && (a.Session.WideGold != nil || a.Session.Second.offCatalog()) {
 		return true
 	}

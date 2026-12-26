@@ -1150,12 +1150,17 @@ func (r *SavedObjects) CompareLive(bindings []SavedObjectBinding) error {
 		seen[at] = true
 	}
 	if r != nil {
-		for _, row := range r.Items {
-			for _, at := range r.Locations(row.ID) {
-				if !seen[at] {
-					return fmt.Errorf("sim: saved Item root lacks live binding")
+		// Each live binding above names a distinct root in the saved registry.
+		roots := len(r.ItemRoots)
+		for _, c := range r.Containers {
+			for _, id := range c.Items {
+				if id != 0 {
+					roots++
 				}
 			}
+		}
+		if len(seen) != roots {
+			return fmt.Errorf("sim: saved Item root lacks live binding")
 		}
 	}
 	return nil

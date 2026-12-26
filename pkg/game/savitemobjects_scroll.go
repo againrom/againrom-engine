@@ -18,26 +18,21 @@ func savedDetachedCoverage(reason string) bool {
 	return reason == savedActiveScrollUnavailable || reason == savedItemCountUnavailable
 }
 
-func currentItemHasOrdinaryRoot(registry *sim.SavedObjects, id sim.SavedObjectID) bool {
-	for _, at := range registry.Locations(id) {
-		if at.Owner.Kind != sim.SavedOwnerSession {
-			return true
-		}
-	}
-	return false
-}
-
 func savedDetachedObjects(world *sim.World, registry *sim.SavedObjects) (map[sim.SavedObjectID]bool, map[sim.SavedObjectID]string, error) {
 	detached := make(map[sim.SavedObjectID]bool)
 	reasons := make(map[sim.SavedObjectID]string)
 	var pairs []sim.SavedExternalItem
+	var ordinary map[sim.SavedObjectID]bool
 	for _, cast := range world.ScrollCasts() {
 		id := cast.Item.ObjectID
 		if id == 0 {
 			continue // An explicitly unbound native item has no archive identity.
 		}
 		pairs = append(pairs, sim.SavedExternalItem{Handle: cast.Reservation, ID: id, Value: sim.StackItem(cast.Item, 1)})
-		if !currentItemHasOrdinaryRoot(registry, id) {
+		if ordinary == nil {
+			ordinary = currentItemOrdinaryRoots(nil, world, registry)
+		}
+		if !ordinary[id] {
 			detached[id] = true
 			reasons[id] = savedActiveScrollUnavailable
 		}

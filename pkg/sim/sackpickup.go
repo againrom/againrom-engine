@@ -81,7 +81,7 @@ func (w *World) OrderSackPickup(taker EntityID, at CellPoint) (order Command, ok
 // order stores it as the taker's pack insert index before the walk and leaves
 // it there, so the take and later adds go before that element (ITEM-248,
 // R2-ENGINE-2977).
-func (w *World) OrderMapPickup(taker EntityID, at CellPoint, packIndex uint16) (order Command, ok bool) {
+func (w *World) OrderMapPickup(taker EntityID, at CellPoint, packIndex uint32) (order Command, ok bool) {
 	if _, ok = w.OrderSackPickup(taker, at); ok {
 		order = MapPickUp(taker, at, packIndex)
 	}

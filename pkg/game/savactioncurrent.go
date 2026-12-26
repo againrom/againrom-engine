@@ -668,6 +668,11 @@ func projectCurrentActions(doc *sav.DocumentData, state *SnapshotSAVDocument, w 
 		a.Bindings = append(a.Bindings, currentActionBinding{ID: id, Structure: structure, Object: index, Missing: index == 0})
 		return id, nil
 	}
+	for _, tail := range a.Inventory.PackTails {
+		if _, err := ref(tail.Entity, false); err != nil {
+			return err
+		}
+	}
 	if err := a.Actions.RemapActors(ref); err != nil {
 		return err
 	}
@@ -991,6 +996,13 @@ func resolveCurrentActions(ms *Mission, a *currentActionData) (map[sim.EntityID]
 		}
 	}
 	if a.Inventory != nil {
+		for i, tail := range a.Inventory.PackTails {
+			id, err := ref(tail.Entity, false)
+			if err != nil {
+				return nil, err
+			}
+			a.Inventory.PackTails[i].Entity = id
+		}
 		for i := range a.Inventory.Containers {
 			if err := owner(&a.Inventory.Containers[i].Owner); err != nil {
 				return nil, err

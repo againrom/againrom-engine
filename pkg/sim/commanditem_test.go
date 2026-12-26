@@ -25,8 +25,8 @@ func TestAnOrderNamesItsStackBesideAnEqualOne(t *testing.T) {
 	} {
 		for _, order := range orders {
 			got := order.ForItem(few.Instance())
-			if found := got.FindItemIn(c.pack); found != c.found || found && got.itemPlace() != c.place {
-				t.Errorf("%s: kind %d found %v at place %d, want %v at %d", c.name, order.Kind, found, got.itemPlace(), c.found, c.place)
+			if found := got.FindItemIn(c.pack); found != c.found || found && got.ItemPlace() != c.place {
+				t.Errorf("%s: kind %d found %v at place %d, want %v at %d", c.name, order.Kind, found, got.ItemPlace(), c.found, c.place)
 			}
 		}
 	}

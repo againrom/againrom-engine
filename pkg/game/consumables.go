@@ -28,7 +28,7 @@ func itemCastKey(item sim.ItemInstance) string {
 }
 
 func (mw *mapWorld) useScroll(owner uint32, index int, key string, target uint32, x, y int, atCell bool) {
-	if index < 0 || index > 65535 {
+	if index < 0 || int(sim.ItemSlot(index)) != index {
 		return
 	}
 	id := sim.EntityID(owner)

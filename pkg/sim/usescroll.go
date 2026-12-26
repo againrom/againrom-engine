@@ -15,7 +15,7 @@ import (
 type ScrollCast struct {
 	Caster, Target  EntityID
 	X, Y            int32
-	Index           uint16
+	Index           uint32
 	AtCell, Started bool
 	// Queued marks a scroll that waits as the caster's next order behind the
 	// cast in progress. It sorts after the caster's other record and owns
@@ -157,7 +157,7 @@ func (r SpellRule) scrollAtCell() bool {
 }
 
 func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell bool) bool {
-	if ci < 0 || ci >= len(w.entities) || index < 0 || index >= len(w.carried[ci]) || index > 65535 {
+	if ci < 0 || ci >= len(w.entities) || index < 0 || index >= len(w.carried[ci]) {
 		return false
 	}
 	e := w.entities[ci]
@@ -239,7 +239,7 @@ func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell b
 	_, waiting := w.queuedScrollIndex(e.ID)
 	queued := w.castOwned(r) || waiting
 	c := newScrollCast(e.ID, target, x, y, atCell, item)
-	c.Index, c.Reservation, c.Queued = uint16(index), reservation, queued
+	c.Index, c.Reservation, c.Queued = uint32(index), reservation, queued
 	c.Held = queued && w.orderStateAt(ci).scrollBegun()
 	if queued {
 		// A third scroll replaces the waiting one. A scroll the pointer held

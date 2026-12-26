@@ -663,7 +663,7 @@ func captureCurrentCityTopology(doc *sav.DocumentData, a *currentActionData, act
 	owned := a.Ownership
 	var next sim.SavedObjectID
 	if a.Inventory != nil {
-		if !a.Inventory.Present || a.Inventory.NextID == 0 || len(a.Inventory.Containers) != 0 {
+		if !a.Inventory.Present || a.Inventory.NextID == 0 || len(a.Inventory.Containers) != 0 || len(a.Inventory.PackTails) != 0 {
 			return nil, fmt.Errorf("city topology has invalid allocator policy")
 		}
 		next = a.Inventory.NextID
