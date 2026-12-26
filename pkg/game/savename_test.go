@@ -137,6 +137,66 @@ func TestSaveThatOutgrewSAVReplacesItsOwnRow(t *testing.T) {
 	}
 }
 
+func TestSaveSlotsFollowTheStateAcrossBothExtensions(t *testing.T) {
+	f, _ := cityRosterFixture(t, 3)
+	store := SaveStore{Dir: t.TempDir()}
+	original := OriginalStore{Dir: t.TempDir()}
+	game := f.savedGame()
+	kinds := []ownedSlotKind{quickSlots.forGame(game), timedSlots.forGame(game)}
+	dialog := f.SaveDialogSeams(store, original)
+	name := "Camp.sav"
+	for i, gold := range []int{50, 1 << 31, 70} {
+		f.Town.gold = gold
+		raw := cityProjectionSave(t, f)
+		ext := savename.For(i == 1)
+		if got := saveExtOf(raw); got != ext {
+			t.Fatalf("gold %d: got %s, want %s", gold, got, ext)
+		}
+		check := func(stem string) {
+			t.Helper()
+			if !saveFileAt(store.Dir, stem, ext) || saveFileAt(store.Dir, stem, savename.For(i != 1)) {
+				t.Fatalf("want only %s%s", stem, ext)
+			}
+		}
+		for _, k := range kinds {
+			if i == 1 {
+				if err := k.write(store, nil, 0, 2, raw, &failTimedPublish{failAt: 2}); err == nil {
+					t.Fatal("owner replacement succeeded despite injected failure")
+				}
+				if got := k.scan(store.Dir)[0]; got.sequence != 1 || got.ext != ".sav" {
+					t.Fatal("failed switch lost the old pair")
+				}
+			}
+			if err := k.write(store, nil, 0, uint64(i+1), raw, nil); err != nil {
+				t.Fatal(err)
+			}
+			check(string(k.slotBase(0)))
+			slots := k.scan(store.Dir)
+			got, slot, err := newestQuickSave(slots)
+			if err != nil || slot != 0 || !bytes.Equal(got, raw) || slots[slot].ext != ext {
+				t.Fatalf("%s slot after switch: %d, %v", k.word, slot, err)
+			}
+		}
+		if err := writeRestartSlot(missionStartSlot, game, f.ModSet(), store, original, raw); err != nil {
+			t.Fatal(err)
+		}
+		check(missionStartSlot)
+		p, err := dialog.Prepare(ui.SaveRequest{Directory: store.Dir, Name: name, Label: "Camp", Format: ui.SaveSAV})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i > 0 && !slices.Equal(p.Existing, []string{filepath.Join(store.Dir, name)}) {
+			t.Fatal("wrong confirmation target", p.Existing)
+		}
+		paths, err := p.Commit(i > 0)
+		name = "Camp" + ext
+		if err != nil || !slices.Equal(paths, []string{filepath.Join(store.Dir, name)}) {
+			t.Fatal(paths, err)
+		}
+		check("Camp")
+	}
+}
+
 func TestWrittenSaveNameKeepsItsExtension(t *testing.T) {
 	name, err := (SaveStore{Dir: t.TempDir()}).WriteOriginal("", labelledSave(3, "x"))
 	if err != nil {

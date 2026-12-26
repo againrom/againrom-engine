@@ -43,8 +43,16 @@ const townLeaveSlot = "game9998"
 // one of game g under mods, under the extension its state needs.
 func writeRestartSlot(slot string, g base.Game, mods mod.Set, store SaveStore, original OriginalStore, raw []byte) error {
 	files, _ := store.files.(namedSaveFileOps)
-	prepared, err := prepareNamedSave(store.Dir, restartSlotName(store.Dir, slot, g, mods, sav.LabelAt(raw)),
-		[]namedSavePayload{{saveExtOf(raw), raw}}, []string{original.Dir}, files, store.profile)
+	label, ext := sav.LabelAt(raw), saveExtOf(raw)
+	name := restartSlotName(store.Dir, slot, g, mods, label)
+	retire := string(name) + savename.For(ext == savename.Original)
+	prepared, err := prepareOwnedNamedSave(store.Dir, name, []namedSavePayload{{ext, raw}}, retire, []string{original.Dir}, files,
+		func([]namedSaveTarget) error {
+			if restartSlotName(store.Dir, slot, g, mods, label) != name {
+				return fmt.Errorf("restart slot changed after selection")
+			}
+			return nil
+		}, store.profile)
 	if err != nil {
 		return err
 	}

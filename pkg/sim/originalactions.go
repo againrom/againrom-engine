@@ -20,10 +20,11 @@ type OriginalActorAction struct {
 	// TargetKind and PendingAttackTargetKind tell a unit from a structure, which
 	// stands in the same words (UNIT-649).
 	TargetKind, PendingAttackTargetKind AttackTargetKind
-	// Struck is the living victim word actor+0x5c names between strikes, and
+	// Struck is the active victim word actor+0x5c names between strikes, and
 	// Stands an order of pending 6, which turns to its victim and does not
 	// walk (UNIT-625).
 	Struck       EntityID
+	StruckKind   AttackTargetKind
 	HasStruck    bool
 	Stands       bool
 	HasCredit    bool
@@ -141,7 +142,7 @@ func (w *World) ImportOriginalActorActions(actions []OriginalActorAction) error 
 			e.PendingOrder = PendingOrder{Kind: PendingPickup, X: a.PickupX, Y: a.PickupY, Stored: true}
 		}
 		if a.HasStruck {
-			staged.noteStruck(a.Entity, StruckVictim{Target: a.Struck})
+			staged.noteStruck(a.Entity, StruckVictim{Target: a.Struck, Kind: a.StruckKind})
 		}
 		e.KillCreditSpell = a.CreditSpell
 	}

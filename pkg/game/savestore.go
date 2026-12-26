@@ -195,22 +195,28 @@ func (s SaveStore) List() ([]SaveEntry, error) {
 // a name carrying a separator or `..` did not come from it and must not
 // become a path.
 func (s SaveStore) Read(name string) ([]byte, error) {
+	data, _, err := s.readWithInfo(name)
+	return data, err
+}
+
+func (s SaveStore) readWithInfo(name string) ([]byte, os.FileInfo, error) {
 	if s.Dir == "" {
-		return nil, errors.New("no save directory configured")
+		return nil, nil, errors.New("no save directory configured")
 	}
 	if name == "" || name != filepath.Base(name) || name == "." || name == ".." {
-		return nil, fmt.Errorf("%q is not a save name", name)
+		return nil, nil, fmt.Errorf("%q is not a save name", name)
 	}
 	f, err := os.Open(filepath.Join(s.Dir, name))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer f.Close()
 	fi, err := f.Stat()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return readBoundedSave(f, fi.Size())
+	data, err := readBoundedSave(f, fi.Size())
+	return data, fi, err
 }
 
 // readBoundedSave checks the same-handle Stat before reading and also limits

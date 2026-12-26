@@ -230,7 +230,7 @@ func slotOwnerRow(from, into, name string, data []byte, mod time.Time) (bringRow
 				continue
 			}
 			record, ok := k.deleteCompanion(filepath.Join(from, name), data)
-			if !ok || !savename.IsOriginal(name) {
+			if !ok || !savename.Is(name) {
 				return bringRow{}, false
 			}
 			sequence, err := k.validatePair(slot, data, record.old)
@@ -238,8 +238,14 @@ func slotOwnerRow(from, into, name string, data []byte, mod time.Time) (bringRow
 				return bringRow{}, false
 			}
 			for at, held := range k.scan(into) {
-				info, err := os.Lstat(filepath.Join(into, string(k.slotBase(at))+savename.Original))
-				if held.sequence != 0 && (err != nil || (sequence > held.sequence) != mod.After(info.ModTime())) {
+				if held.sequence == 0 {
+					continue
+				}
+				if at == slot && held.ext != filepath.Ext(name) {
+					return bringRow{}, false
+				}
+				info, err := os.Lstat(filepath.Join(into, string(k.slotBase(at))+held.ext))
+				if err != nil || (sequence > held.sequence) != mod.After(info.ModTime()) {
 					return bringRow{}, false
 				}
 			}

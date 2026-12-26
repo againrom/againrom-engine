@@ -241,7 +241,9 @@ func saveHidden(restore ...string) []string {
 	}
 	for _, k := range allOwnedSlotKinds() {
 		for slot := range 3 {
-			out = append(out, string(k.slotBase(slot))+savename.Original)
+			for _, ext := range savename.Extensions() {
+				out = append(out, string(k.slotBase(slot))+ext)
+			}
 		}
 	}
 	return out

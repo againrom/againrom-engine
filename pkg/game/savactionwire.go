@@ -18,6 +18,16 @@ func currentActionTargetKey(state *SnapshotSAVDocument, w *sim.World, id sim.Ent
 		return 0, fmt.Errorf("invalid current target class")
 	}
 	rows, _, _ := w.SavedStructures()
+	if len(rows) == 0 {
+		objects, err := currentStructureObjects(state.Document, w)
+		if err != nil {
+			return 0, err
+		}
+		if index := objects[id]; index != 0 && int(index) <= len(state.Document.Objects) {
+			return savedStructureValue(&state.Document.Objects[index-1], "Identity")
+		}
+		return 0, nil
+	}
 	present := false
 	for _, s := range rows {
 		if sim.EntityID(s.ID) == id {

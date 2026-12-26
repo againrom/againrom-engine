@@ -149,6 +149,29 @@ func TestMenuLoadGateReadsOnlyUntilTheFirstOpeningSave(t *testing.T) {
 	}
 }
 
+func TestSaveListRefreshesReplacedFileWithSameSizeAndTime(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "sync.sav")
+	when := time.Unix(1000000000, 0)
+	for i, label := range []string{"First", "Other"} {
+		if i > 0 {
+			if err := os.Rename(path, path+".old"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.WriteFile(path, labelledSave(3, label), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, when, when); err != nil {
+			t.Fatal(err)
+		}
+		rows := ownGameSaves(dir, 0, base.GameROM1)
+		if len(rows) != 1 || rows[0].Label != label {
+			t.Fatalf("want %q, got %v", label, rows)
+		}
+	}
+}
+
 func TestLoadPageRowsMatchTheUncachedListing(t *testing.T) {
 	dir := t.TempDir()
 	writeScanSave(t, dir, "game0001.sav", labelledSave(3, "First"), 3*time.Hour)

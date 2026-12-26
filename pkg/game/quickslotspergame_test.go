@@ -185,11 +185,13 @@ func TestQuickAndTimedSlotsAreEachGamesOwn(t *testing.T) {
 		}
 	}
 	for _, hidden := range secondSaveHidden() {
-		if strings.Contains(hidden, "quick-save-1") && !slices.Contains([]string{"quick-save-1.sav", "rom1-quick-save-1.sav", "rom2-quick-save-1.sav"}, hidden) {
+		stem := strings.TrimSuffix(hidden, filepath.Ext(hidden))
+		if strings.Contains(hidden, "quick-save-1") && (!slices.Contains([]string{"quick-save-1", "rom1-quick-save-1", "rom2-quick-save-1"}, stem) ||
+			!slices.Contains([]string{".sav", ".savx"}, filepath.Ext(hidden))) {
 			t.Errorf("hidden name %s", hidden)
 		}
 	}
-	for _, name := range []string{"quick-save-1.sav", "rom1-quick-save-1.sav", "rom2-timed-autosave-3.sav"} {
+	for _, name := range []string{"quick-save-1.sav", "rom1-quick-save-1.sav", "rom2-timed-autosave-3.sav", "rom1-quick-save-1.savx", "rom2-timed-autosave-3.savx"} {
 		if !slices.Contains(secondSaveHidden(), name) {
 			t.Errorf("the save page does not hide %s", name)
 		}

@@ -268,6 +268,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] If a network map fails to open, you can try again with the same character.
 - [BASE] A new guest no longer inherits the previous guest's Formation Mode and Auto support settings.
 - [BASE] Maps larger than 16 MiB stay whole when both players already have them. The download limit remains 16 MiB.
+- [BASE] Quick saves and timed autosaves now use .savx when your game needs it. F3 can load either file type.
+- [BASE] Overwriting a save switches back to .sav when the game fits again. A separate save with the same name stays safe.
+- [BASE] A change between .sav and .savx no longer leaves two copies of the mission start or town departure save.
+- [BASE] The save list refreshes the name when a synced folder replaces a file with one of the same size and timestamp.
 
 ### For map makers and modders
 

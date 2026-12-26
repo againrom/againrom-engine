@@ -1,7 +1,6 @@
 package game
 
 import (
-	"againrom/pkg/savename"
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
 )
@@ -48,7 +47,7 @@ func (f *FrontEnd) configureQuickSave(app *ui.App, current *SaveStore, fences []
 			if err != nil {
 				return nil, false, err
 			}
-			name := string(kind.slotBase(slot)) + savename.Original
+			name := string(kind.slotBase(slot)) + slots[slot].ext
 			for _, other := range slots {
 				if other.left {
 					fallback = name

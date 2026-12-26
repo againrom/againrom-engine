@@ -37,7 +37,9 @@ var (
 )
 
 type ownedSlot struct {
-	free bool
+	free    bool
+	blocked bool
+	ext     string
 	// left: the slot holds a half of a pair, or two files that are no pair.
 	left     bool
 	sequence uint64
@@ -48,24 +50,41 @@ func (k ownedSlotKind) scan(dir string) [3]ownedSlot {
 	var slots [3]ownedSlot
 	for slot := range slots {
 		base := filepath.Join(dir, string(k.slotBase(slot)))
-		info, err := os.Lstat(base + savename.Original)
-		ownerInfo, ownerErr := os.Lstat(base + k.ownerExt)
-		if os.IsNotExist(err) && os.IsNotExist(ownerErr) {
-			slots[slot].free = true
+		read := func(ext string) ([]byte, error) {
+			info, err := os.Lstat(base + ext)
+			if err != nil {
+				return nil, err
+			}
+			if !hostfile.IsFile(info) {
+				return nil, fmt.Errorf("invalid slot file %s", base+ext)
+			}
+			return ReadSaveFile(base + ext)
+		}
+		owner, err := read(k.ownerExt)
+		if err != nil && !os.IsNotExist(err) {
 			continue
 		}
-		if err == nil && !hostfile.IsFile(info) || ownerErr == nil && !hostfile.IsFile(ownerInfo) {
-			continue
+		value := ownedSlot{free: os.IsNotExist(err), left: err == nil}
+		for _, ext := range savename.Extensions() {
+			raw, err := read(ext)
+			if os.IsNotExist(err) {
+				continue
+			}
+			value.free = false
+			if err != nil {
+				value.blocked = true
+				continue
+			}
+			if value.sequence != 0 {
+				continue
+			}
+			sequence, pairErr := k.validatePair(slot, raw, owner)
+			value.left = pairErr != nil
+			if pairErr == nil {
+				value.sequence, value.raw, value.ext = sequence, raw, ext
+			}
 		}
-		raw, err := ReadSaveFile(base + savename.Original)
-		owner, ownerErr := ReadSaveFile(base + k.ownerExt)
-		if err != nil && !os.IsNotExist(err) || ownerErr != nil && !os.IsNotExist(ownerErr) {
-			continue
-		}
-		slots[slot].left = true
-		if sequence, pairErr := k.validatePair(slot, raw, owner); err == nil && ownerErr == nil && pairErr == nil {
-			slots[slot] = ownedSlot{sequence: sequence, raw: raw}
-		}
+		slots[slot] = value
 	}
 	return slots
 }
@@ -90,7 +109,7 @@ func (k ownedSlotKind) position(slots [3]ownedSlot) (int, uint64, error) {
 		if value.sequence > newest {
 			newest = value.sequence
 		}
-		if (value.free || value.left || value.sequence != 0) && (chosen < 0 || value.before(slots[chosen])) {
+		if !value.blocked && (value.free || value.left || value.sequence != 0) && (chosen < 0 || value.before(slots[chosen])) {
 			chosen = slot
 		}
 	}
@@ -196,20 +215,27 @@ func (k ownedSlotKind) write(store SaveStore, fences []string, slot int, sequenc
 		return err
 	}
 	var rest []namedSavePayload
-	prepared, err := prepareOwnedNamedSave(store.Dir, k.slotBase(slot), []namedSavePayload{{savename.Original, raw}, {k.ownerExt, owner}}, fences, files,
+	ext := saveExtOf(raw)
+	base := k.slotBase(slot)
+	retire := string(base) + savename.For(ext == savename.Original)
+	prepared, err := prepareOwnedNamedSave(store.Dir, base, []namedSavePayload{{ext, raw}, {k.ownerExt, owner}}, retire, fences, files,
 		func(targets []namedSaveTarget) error {
-			if targets[0].before != nil && targets[1].before != nil {
-				if previous, err := k.validatePair(slot, targets[0].old, targets[1].old); err == nil {
+			paired := false
+			for i, target := range targets {
+				if i == 1 || target.before == nil {
+					continue
+				}
+				if previous, err := k.validatePair(slot, target.old, targets[1].old); err == nil {
 					if previous >= sequence {
 						return fmt.Errorf("%s slot changed after rotation selection", k.word)
 					}
-					return nil
-				}
-			}
-			for _, target := range targets {
-				if len(target.old) != 0 {
+					paired = true
+				} else if len(target.old) != 0 {
 					rest = append(rest, namedSavePayload{filepath.Ext(target.path), target.old})
 				}
+			}
+			if !paired && len(targets[1].old) != 0 {
+				rest = append(rest, namedSavePayload{k.ownerExt, targets[1].old})
 			}
 			return nil
 		}, store.profile)

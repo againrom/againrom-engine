@@ -461,6 +461,10 @@ func unitQueuedBehindAStrikeAtABuildingSaves(t *testing.T) {
 			got.AttackCountdown != want.AttackCountdown || got.PendingAttackTarget != 3 || got.PendingAttackRow != want.PendingAttackRow {
 			t.Fatalf("building %d: LOAD gave\n%+v, want\n%+v", id, got, want)
 		}
+		last := sim.ActorVictim{Actor: got.ID, StruckVictim: sim.StruckVictim{Target: got.AttackTarget, Kind: sim.AttackTargetStructure}}
+		if !slices.Contains(cold.StruckVictims(), last) {
+			t.Fatalf("building %d: last victims %v, want %v", id, cold.StruckVictims(), last)
+		}
 	}
 }
 

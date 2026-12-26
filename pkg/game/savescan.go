@@ -21,11 +21,12 @@ import (
 // corrupt. The facts are computed once per file version and kept for the
 // process.
 type saveFacts struct {
-	size   int64
-	mod    time.Time
-	opens  bool
-	label  []byte
-	ofGame bool
+	identity os.FileInfo
+	size     int64
+	mod      time.Time
+	opens    bool
+	label    []byte
+	ofGame   bool
 	// envelope is the game the envelope names; empty for Asg&.
 	envelope string
 }
@@ -79,17 +80,16 @@ func readSaveFacts(dir, name string, fi os.FileInfo, bounded bool, game base.Gam
 		key += "|" + fmt.Sprint(game)
 	}
 	saveFactsCache.Lock()
-	if e := saveFactsCache.byKey[key]; e != nil && e.size == fi.Size() && e.mod.Equal(fi.ModTime()) {
-		out := *e
-		saveFactsCache.Unlock()
-		return out, true
-	}
+	e := saveFactsCache.byKey[key]
 	saveFactsCache.Unlock()
+	if e != nil && e.size == fi.Size() && e.mod.Equal(fi.ModTime()) && (!bounded || os.SameFile(e.identity, fi)) {
+		return *e, true
+	}
 
 	var b []byte
 	var err error
 	if bounded {
-		b, err = (SaveStore{Dir: dir}).Read(name)
+		b, fi, err = (SaveStore{Dir: dir}).readWithInfo(name)
 	} else {
 		b, err = os.ReadFile(filepath.Join(dir, name))
 	}
@@ -97,6 +97,9 @@ func readSaveFacts(dir, name string, fi os.FileInfo, bounded bool, game base.Gam
 		return saveFacts{}, false
 	}
 	fresh := factsOfBytes(b, fi.Size(), fi.ModTime())
+	if bounded {
+		fresh.identity = fi
+	}
 	fresh.ofGame = withGame && listedSave(b, game) == nil
 	saveFactsCache.Lock()
 	saveFactsCache.reads++
@@ -213,7 +216,7 @@ func (s saveScan) read(dir string, e os.DirEntry) (scannedSave, bool, error) {
 	if (s.OfGame && !f.ofGame) || !s.ownsEnvelope(&f) {
 		return scannedSave{}, false, nil
 	}
-	return scannedSave{Name: e.Name(), Label: f.label, Mod: fi.ModTime()}, true, nil
+	return scannedSave{Name: e.Name(), Label: f.label, Mod: f.mod}, true, nil
 }
 
 var (

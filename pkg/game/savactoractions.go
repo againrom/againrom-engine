@@ -407,7 +407,8 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 		// restored from it (AI-1252, SAV-1638).
 		movesOnly := binary.LittleEndian.Uint32(stateRaw) == 1 && order[8] == 1
 		victims := savedVictimsOf(buildings, keys, bodyKeys, byIDForTargeting, b.EntityID, r, order, binary.LittleEndian.Uint32(stateRaw))
-		a.Struck, a.HasStruck, a.Stands = victims.struck, victims.hasStruck, victims.stands
+		a.Struck, a.StruckKind = victims.struck, victims.struckKind
+		a.HasStruck, a.Stands = victims.hasStruck, victims.stands
 		if victims.strikes && (action == 0xd || action == 0xe) {
 			action = 3 // the executor's next pass stores it from progress 1 (AI-354)
 		}
@@ -534,9 +535,10 @@ type savedVictims struct {
 	queued     sim.EntityID
 	queuedKind sim.AttackTargetKind
 	hasQueued  bool
-	// struck is the active word's actor.
-	struck    sim.EntityID
-	hasStruck bool
+	// struck is the active word's value.
+	struck     sim.EntityID
+	struckKind sim.AttackTargetKind
+	hasStruck  bool
 	// strikes reports a running strike, order progress 1.
 	strikes bool
 	// between reports that no strike runs, so the active word starts none.
@@ -552,13 +554,21 @@ func savedVictimsOf(buildings map[uint32]sim.StructureID, keys *savedActorKeys, 
 	if err != nil || stage > uint32(sim.DecayFallen) || !source.Alive() {
 		return v
 	}
+	resolve := func(key uint32) (sim.EntityID, sim.AttackTargetKind, bool) {
+		if s, ok := buildings[key]; ok && !keys.Holds(key) {
+			return sim.EntityID(s), sim.AttackTargetStructure, true
+		}
+		target, ok := keys.Resolve(key)
+		_, held := byID[target]
+		return target, sim.AttackTargetUnit, ok && held
+	}
 	active, _ := savedStructureValue(r, "U5C")
-	if v.struck, v.hasStruck = keys.Resolve(active); !v.hasStruck {
+	if v.struck, v.struckKind, v.hasStruck = resolve(active); !v.hasStruck {
 		// The word also maps to a dead actor of the file (SAV-1262).
 		v.struck, v.hasStruck = bodies[active]
+		_, held := byID[v.struck]
+		v.hasStruck = v.hasStruck && held
 	}
-	_, held := byID[v.struck]
-	v.hasStruck = v.hasStruck && held
 	v.strikes, v.stands = order[9] == 1, order[8] == 6
 	// A retreat's strike runs on past its order's progress (AI-365).
 	v.between = !v.strikes && state != 0x16
@@ -567,13 +577,10 @@ func savedVictimsOf(buildings map[uint32]sim.StructureID, keys *savedActorKeys, 
 		return v
 	}
 	key := binary.LittleEndian.Uint32(order[0x0c:])
-	if s, ok := buildings[key]; ok && !keys.Holds(key) {
-		v.queued, v.queuedKind, v.hasQueued = sim.EntityID(s), sim.AttackTargetStructure, true
-		return v
+	v.queued, v.queuedKind, v.hasQueued = resolve(key)
+	if v.queuedKind == sim.AttackTargetUnit && v.queued == id {
+		v.hasQueued = false
 	}
-	v.queued, v.hasQueued = keys.Resolve(key)
-	_, held = byID[v.queued]
-	v.hasQueued = v.hasQueued && held && v.queued != id
 	return v
 }
 

@@ -25,6 +25,7 @@ type namedSavePayload struct {
 type namedSaveTarget struct {
 	path    string
 	data    []byte
+	remove  bool
 	before  os.FileInfo
 	oldHash [32]byte
 	old     []byte
@@ -122,10 +123,10 @@ func listSaveDirectory(path string, fences []string, selector int, g base.Game, 
 // changed target invalidates confirmation, including a corrupt existing file
 // that does not appear in SaveStore.List. The old automatic writer is separate.
 func prepareNamedSave(directory string, base validatedSaveName, payloads []namedSavePayload, fences []string, files namedSaveFileOps, profiles ...*runtimeProfileAccess) (ui.PreparedSave, error) {
-	return prepareOwnedNamedSave(directory, base, payloads, fences, files, nil, profiles...)
+	return prepareOwnedNamedSave(directory, base, payloads, "", fences, files, nil, profiles...)
 }
 
-func prepareOwnedNamedSave(directory string, base validatedSaveName, payloads []namedSavePayload, fences []string, files namedSaveFileOps, validate func([]namedSaveTarget) error, profiles ...*runtimeProfileAccess) (ui.PreparedSave, error) {
+func prepareOwnedNamedSave(directory string, base validatedSaveName, payloads []namedSavePayload, retire string, fences []string, files namedSaveFileOps, validate func([]namedSaveTarget) error, profiles ...*runtimeProfileAccess) (ui.PreparedSave, error) {
 	var out ui.PreparedSave
 	if base == "" {
 		return out, fmt.Errorf("save name has not been prepared")
@@ -153,17 +154,36 @@ func prepareOwnedNamedSave(directory string, base validatedSaveName, payloads []
 		}
 		ancestor = filepath.Dir(ancestor)
 	}
-	if len(payloads) == 0 || len(payloads) > 2 {
-		return out, fmt.Errorf("select one format or BOTH")
+	if len(payloads) == 0 || len(payloads) > 3 {
+		return out, fmt.Errorf("invalid named save payload count")
 	}
 	targets := make([]namedSaveTarget, 0, len(payloads))
 	seen := make(map[string]bool)
 	for _, payload := range payloads {
-		if payload.ext != ".ags" && !savename.Is(payload.ext) && payload.ext != timedSlots.ownerExt && payload.ext != quickSlots.ownerExt || seen[payload.ext] || len(payload.data) == 0 {
+		valid := payload.ext == ".ags" || savename.Is(payload.ext) || payload.ext == timedSlots.ownerExt || payload.ext == quickSlots.ownerExt
+		if !valid || filepath.Ext(payload.ext) != payload.ext || seen[payload.ext] || len(payload.data) == 0 {
 			return out, fmt.Errorf("invalid named save payload")
 		}
 		seen[payload.ext] = true
-		target := namedSaveTarget{path: filepath.Join(dir, string(base)+payload.ext), data: bytes.Clone(payload.data)}
+		path := filepath.Join(dir, string(base)+payload.ext)
+		targets = append(targets, namedSaveTarget{path: path, data: bytes.Clone(payload.data)})
+		out.Paths = append(out.Paths, path)
+	}
+	// Retire the old file last so a failed removal rolls back the new one.
+	if retire != "" {
+		if filepath.Base(retire) != retire || !savename.Is(retire) {
+			return out, fmt.Errorf("invalid replaced save name")
+		}
+		old := filepath.Join(dir, retire)
+		for _, path := range out.Paths {
+			if sameSaveName(path, old) {
+				return out, fmt.Errorf("duplicate save target: %s", path)
+			}
+		}
+		targets = append(targets, namedSaveTarget{path: old, remove: true})
+	}
+	for i := range targets {
+		target := &targets[i]
 		target.before, err = os.Lstat(target.path)
 		if err == nil {
 			if !hostfile.IsFile(target.before) {
@@ -177,9 +197,9 @@ func prepareOwnedNamedSave(directory string, base validatedSaveName, payloads []
 			out.Existing = append(out.Existing, target.path)
 		} else if !os.IsNotExist(err) {
 			return out, err
+		} else if target.remove {
+			targets = targets[:i]
 		}
-		targets = append(targets, target)
-		out.Paths = append(out.Paths, target.path)
 	}
 	if validate != nil {
 		if err := validate(targets); err != nil {
@@ -228,8 +248,8 @@ func prepareOwnedNamedSave(directory string, base validatedSaveName, payloads []
 			return nil, saveDiskError(err, filepath.Base(targets[0].path))
 		}
 		used = true
-		paths := make([]string, len(targets))
-		for i := range targets {
+		paths := make([]string, len(payloads))
+		for i := range paths {
 			paths[i] = targets[i].path
 		}
 		return paths, nil
@@ -270,7 +290,7 @@ func namedSaveStageFile(name string) bool {
 func commitNamedSaveSet(dir saveDirectoryIdentity, targets []namedSaveTarget, fences []string, files namedSaveFileOps, profiles ...*runtimeProfileAccess) error {
 	rows := make([]hostfile.File, len(targets))
 	for i, target := range targets {
-		rows[i] = hostfile.File{Path: target.path, Data: target.data, Overwrite: hostfile.Backup, Seen: hostfile.SeenAbsent, Prior: target.old}
+		rows[i] = hostfile.File{Path: target.path, Data: target.data, Overwrite: hostfile.Backup, Seen: hostfile.SeenAbsent, Prior: target.old, Remove: target.remove}
 		if target.before != nil {
 			rows[i].Seen = hostfile.SeenPresent
 		}
