@@ -110,13 +110,13 @@ func applyWindow(c WindowCalls, r WindowRow, f WindowForm) {
 		c.SetSize(w, h)
 		if r.MonitorAware {
 			c.Decorate(true)
-			if f.Place {
-				x, y := f.X, f.Y
-				if d.Work.W > 0 && d.Work.H > 0 {
-					x, y = centreClient(w, h, d)
-				}
-				c.Place(x, y)
+		}
+		if r.MonitorAware && f.Place || !r.MonitorAware && !r.Maximized && d.FrameH > 0 {
+			x, y := f.X, f.Y
+			if d.Work.W > 0 && d.Work.H > 0 {
+				x, y = centreClient(w, h, d)
 			}
+			c.Place(x, y)
 		}
 	}
 	if r.MinW != 0 || r.MinH != 0 {

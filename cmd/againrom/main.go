@@ -108,7 +108,6 @@ import (
 	"againrom/pkg/maptool"
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
-	"againrom/pkg/namefold"
 	"againrom/pkg/pathdialog"
 	"againrom/pkg/ui"
 )
@@ -297,7 +296,7 @@ func directStart(o options, getenv func(string) string) bool {
 	if getenv(crashreport.WatchedEnv) != "" {
 		return false
 	}
-	return !o.editor && !o.version && o.packMod == "" && !o.check && !o.mediaCheck &&
+	return !o.version && o.packMod == "" && !o.check && !o.mediaCheck &&
 		o.headless == "" && o.dumpBase == "" && o.fidelityCheck == ""
 }
 
@@ -449,10 +448,6 @@ type options struct {
 	packReplace bool
 }
 
-// editorMapExtension is the extension of a lone argument parse opens in the
-// map editor.
-const editorMapExtension = ".alm"
-
 // parse reads the command line. Split out of run so a test can read the
 // flags and their defaults — the marker default in particular, which is
 // contract and not a convenience — without opening a window.
@@ -512,9 +507,12 @@ func parse(args []string) (options, error) {
 	}
 	// A map opened from the desktop arrives as the only argument; the shell
 	// cannot add the flag.
-	if len(args) == 1 && fs.NArg() == 1 && namefold.HostEqual(filepath.Ext(args[0]), editorMapExtension) {
+	if len(args) == 1 && fs.NArg() == 1 && game.IsMapPath(args[0]) {
 		o.editor, o.editorArgs = true, fs.Args()
 		return o, nil
+	}
+	if fs.NArg() != 0 {
+		return o, fmt.Errorf("unexpected argument %q", fs.Arg(0))
 	}
 	given := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
@@ -749,10 +747,16 @@ func refuseUsage(stderr io.Writer, reason string) int {
 func runWithProfilePaths(args []string, getenv func(string) string, stdout, stderr io.Writer, executable, userConfigDir string) int {
 	o, err := parse(args)
 	if err != nil {
+		if !errors.Is(err, flag.ErrHelp) && !launchset.RequestsFlag(args, launchset.Check.Flag, launchset.Version.Flag,
+			"headless", "media-check", "owner-fidelity-check", "dump-base", "pack-mod", "pack-out", "pack-replace") {
+			tellPlayer(o, getenv, err.Error())
+		}
 		return refuseUsage(stderr, err.Error())
 	}
 	if o.editor {
-		return editorapp.Run(program.Source, o.editorArgs, stdout, stderr)
+		return editorapp.Run(program.Source, o.editorArgs, stdout, stderr, func(reason string) {
+			tellPlayer(o, getenv, reason)
+		})
 	}
 	if o.version {
 		fmt.Fprintln(stdout, versionLine())

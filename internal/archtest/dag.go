@@ -592,6 +592,11 @@ func externalAllowed(pkg, imp string) bool {
 	if pkg == "pkg/ui/widgetkit" && imp == "github.com/ebitengine/purego" {
 		return true
 	}
+	// The work area of a Windows desktop and the frame of a window are read
+	// from user32.
+	if pkg == "pkg/ui/widgetkit" && imp == "golang.org/x/sys/windows" {
+		return true
+	}
 	if pkg == "pkg/pathdialog" {
 		return imp == "golang.org/x/sys/windows"
 	}

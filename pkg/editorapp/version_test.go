@@ -21,7 +21,7 @@ func keepProgram(t *testing.T) {
 func TestVersionFlagPrintsOneLineAndExits(t *testing.T) {
 	keepProgram(t)
 	var out bytes.Buffer
-	if status := Run("1.2.3", []string{"-version"}, &out, io.Discard); status != 0 {
+	if status := Run("1.2.3", []string{"-version"}, &out, io.Discard, nil); status != 0 {
 		t.Fatalf("exit %d", status)
 	}
 	want := "mapedit 1.2.3 " + buildinfo.Revision() + "\n"
@@ -34,10 +34,15 @@ func TestVersionFlagPrintsOneLineAndExits(t *testing.T) {
 func TestRunReportsAFailureAndExitsOne(t *testing.T) {
 	keepProgram(t)
 	var stderr bytes.Buffer
-	if status := Run("1.2.3", []string{"-check"}, io.Discard, &stderr); status != 1 {
+	var notices []string
+	tell := func(text string) { notices = append(notices, text) }
+	if status := Run("1.2.3", []string{"-check"}, io.Discard, &stderr, tell); status != 1 {
 		t.Fatalf("exit %d", status)
 	}
 	if want := "mapedit: -check requires -map\n"; stderr.String() != want {
 		t.Fatalf("stderr %q, want %q", stderr.String(), want)
+	}
+	if status := Run("1.2.3", []string{"-map"}, io.Discard, io.Discard, tell); status != 1 || len(notices) != 1 || !strings.Contains(notices[0], "-map") {
+		t.Fatalf("exit %d, notices %q", status, notices)
 	}
 }

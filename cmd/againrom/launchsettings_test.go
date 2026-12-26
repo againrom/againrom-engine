@@ -10,10 +10,76 @@ import (
 
 	"againrom/pkg/audio"
 	"againrom/pkg/base"
+	"againrom/pkg/crashreport"
 	"againrom/pkg/game"
 	launchset "againrom/pkg/launch"
 	"againrom/pkg/mod"
 )
+
+func TestLaunchErrorsReachOnlyTheDirectPlayer(t *testing.T) {
+	saved := desktop.tell
+	defer func() { desktop.tell = saved }()
+	var notices []string
+	desktop.tell = func(_, text string) error {
+		notices = append(notices, text)
+		return nil
+	}
+	for _, tc := range []struct {
+		args             []string
+		watched, visible bool
+		reason           string
+	}{
+		{[]string{"-typo"}, false, true, "typo"},
+		{[]string{"-check=false", "-skill", "wrong"}, false, true, "wrong"},
+		{[]string{"missing.sav"}, false, true, "missing.sav"},
+		{[]string{"-window", "--editor"}, false, true, "must come first"},
+		{[]string{"-typo"}, true, false, "typo"},
+		{[]string{"-typo", "--check"}, false, false, "typo"},
+		{[]string{"-typo", "--headless=a.json"}, false, false, "typo"},
+		{[]string{"-check", "-typo"}, false, false, "typo"},
+	} {
+		getenv := func(key string) string {
+			if tc.watched && key == crashreport.WatchedEnv {
+				return "1"
+			}
+			return ""
+		}
+		notices = nil
+		var stderr strings.Builder
+		if code := run(tc.args, getenv, io.Discard, &stderr); code != 2 || !strings.Contains(stderr.String(), tc.reason) {
+			t.Errorf("%q: exit %d, stderr %q", tc.args, code, stderr.String())
+		}
+		if tc.visible && (len(notices) != 1 || !strings.Contains(notices[0], tc.reason)) || !tc.visible && len(notices) != 0 {
+			t.Errorf("%q: notices %q, want visible=%v", tc.args, notices, tc.visible)
+		}
+	}
+
+	for _, extra := range []string{"-saves", "-check=false", "--version"} {
+		args, err := launchset.Build(launchset.One(func(st launchset.Setting) string {
+			switch st.Key {
+			case launchset.Check.Key:
+				return "true"
+			case launchset.Extra.Key:
+				return extra
+			}
+			return st.Load("")
+		}))
+		if extra != "-saves" {
+			refusal, ok := err.(*launchset.Refusal)
+			if !ok || !refusal.Clash || refusal.Value != extra {
+				t.Errorf("check with %q: expected a conflict, got %q, %v", extra, args, err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		o, err := parse(args)
+		if err == nil || !o.check || !strings.Contains(err.Error(), extra) {
+			t.Errorf("check with %q: parsed %q, check=%t, err=%v", extra, args, o.check, err)
+		}
+	}
+}
 
 // The shipped defaults the tests name, from the launch table.
 var (

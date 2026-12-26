@@ -74,6 +74,7 @@ func TestEditorModeOpensALoneMapPath(t *testing.T) {
 	}{
 		{name: "bare map", args: []string{"map.alm"}, wantEditor: true, wantArgs: []string{"map.alm"}},
 		{name: "upper case", args: []string{"MAP.ALM"}, wantEditor: true, wantArgs: []string{"MAP.ALM"}},
+		{name: "extended", args: []string{"Мои карты/Лес.AlmX"}, wantEditor: true, wantArgs: []string{"Мои карты/Лес.AlmX"}},
 		{name: "spaces and folders", args: []string{spaced}, wantEditor: true, wantArgs: []string{spaced}},
 		{name: "two positionals", args: []string{"one.alm", "two.alm"}},
 		{name: "another extension", args: []string{"map.txt"}},
@@ -83,8 +84,8 @@ func TestEditorModeOpensALoneMapPath(t *testing.T) {
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			o, err := parse(row.args)
-			if err != nil {
-				t.Fatal(err)
+			if (err == nil) != row.wantEditor {
+				t.Fatalf("parse %q: %v, want editor=%v", row.args, err, row.wantEditor)
 			}
 			if o.editor != row.wantEditor || !reflect.DeepEqual(o.editorArgs, row.wantArgs) || o.window != row.wantWindow {
 				t.Fatalf("editor=%v args=%q window=%v, want editor=%v args=%q window=%v",

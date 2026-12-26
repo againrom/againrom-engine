@@ -26,7 +26,6 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] SAVX now keeps very high item weights and equipment stats through mod updates. When an older save needs the current tables for those values, the load window lists the mod changes.
 - [BASE] Equipment in a save keeps its quality and material even when a mod stops offering that combination.
 - [BASE] If a mod reuses an item key for a different slot or switches between equipment and treasure, loading in town lists the old item as lost.
-
 - [BASE] You can spend and carry more than 2,147,483,647 gold between town and missions. SAVX keeps the full balance when you save.
 - [BASE] Multiplayer heroes keep more than 2,147,483,647 gold when they fall, change maps or reload their character file.
 - [BASE] Gold dropped on the same spot now adds up in one sack even above 2,147,483,647. Saving and picking it up keeps the full amount.
@@ -241,6 +240,12 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] A guard who cannot reach an enemy can walk away, return to his post and try again even before anyone hits him.
 - [ROM2] Outposts resume their countdown when you load a game. Older saves use the delay set by the map.
 - [ROM2] Saves with both a server label and a player label now open under the player's label.
+- [BASE] The starter and game show why a shortcut failed, including an unknown option or an unexpected file name.
+- [BASE] Check stays in the starter even if an extra argument is missing its value. A failed check shows the reason first.
+- [BASE] After you type a different mods folder, Play and Check use the mods in that folder even if you skip Enter.
+- [BASE] When you change the game program, the starter stops showing the previous copy's version.
+- [BASE] On Windows, switching back to a window uses the current monitor's scale and taskbar position.
+- [BASE] The starter opens inside the Windows work area even with the taskbar on the side.
 
 ### For map makers and modders
 
@@ -327,6 +332,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] If the installation lacks the list of buildings, creatures or decorations a mod needs, the error points to the first entry that needs it.
 - [BASE] A mod's script and the files it loads now share one limit of 20 million steps.
 - [BASE] The script memory check counts every column of a `zip` result before building the list.
+- [BASE] Opening an .almx file with AgainROM starts the map editor just like opening an .alm file. If the editor cannot start, it shows the reason.
 
 ## 0.180.0
 

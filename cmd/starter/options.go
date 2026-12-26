@@ -158,6 +158,9 @@ func refusalErr(err error) error {
 	}
 	v := viewOf(r.Setting.Key)
 	if r.Clash {
+		if r.Setting.Kind == launch.Arguments {
+			return captionErr(cExtraMode, r.Value)
+		}
 		return captionErr(v.clash)
 	}
 	if r.Setting.Kind != launch.Number {

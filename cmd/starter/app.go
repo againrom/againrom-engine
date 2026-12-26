@@ -201,6 +201,7 @@ type app struct {
 
 	infos    map[string]installinfo.Info // by base path
 	scan     []mod.Entry
+	scanDir  string
 	scanErr  error
 	selMod   string                   // mod whose settings the panel shows
 	declared map[string]declaredSetts // settings.toml of each scanned mod
@@ -225,6 +226,8 @@ type app struct {
 
 	starterVersion string
 	gameVersion    string // what "againrom -version" printed, or "unknown"
+	versionProgram string
+	versionProbe   uint64
 
 	components []string // rows of the notices file, read by the About view
 	notices    string   // the folder that holds that file, "" when absent
@@ -239,6 +242,7 @@ type result struct {
 	kind   string // "check", "version", "editor" or "failed"
 	output string
 	err    error
+	probe  uint64
 	launch []string // "editor": the program and arguments to start once the check passed
 }
 
@@ -335,7 +339,12 @@ func (a *app) selfDir() string { return filepath.Dir(a.selfPath) }
 
 func (a *app) rescan() {
 	a.dropSettingFocus()
-	a.scan, a.scanErr = mod.Scan(a.s.modsDir(a.selfDir()))
+	dir := a.s.modsDir(a.selfDir())
+	if dir != a.scanDir {
+		a.selMission, a.selMissionMod = 0, ""
+		a.scanDir = dir
+	}
+	a.scan, a.scanErr = mod.Scan(dir)
 	a.declared = map[string]declaredSetts{}
 	a.missions = map[string]declaredMissions{}
 	a.dirty = true
@@ -625,6 +634,12 @@ func (a *app) modBase() (string, bool) {
 // with the refusals mod.Fit raises for it on the base. Without a selected base
 // nothing is ordered or refused.
 func (a *app) modRows() []modRow {
+	if a.scanDir != a.s.modsDir(a.selfDir()) {
+		if a.focus == fModsDir {
+			return nil
+		}
+		a.rescan()
+	}
 	byID := map[string]mod.Entry{}
 	for _, e := range a.scan {
 		byID[e.Folder] = e
@@ -740,10 +755,7 @@ func (a *app) layout() []item {
 		it = append(it, item{kind: iField, rect: r, text: *a.field(id), focused: a.focus == id, act: action{aFocus, int(id)}})
 	}
 
-	gameVersion := a.gameVersion
-	if gameVersion == versionUnknown {
-		gameVersion = a.t(cUnknown)
-	}
+	gameVersion := a.displayVersion()
 	text(10, 6, a.t(cTitle, a.starterVersion, shortRevision()), toneNormal)
 	text(330, 6, a.t(cLaunches, gameVersion), toneDim)
 	text(10, 24, a.t(cSettingsFile, a.iniPath), toneDim)
@@ -1644,7 +1656,7 @@ func (a *app) openMapEditor() {
 func (a *app) startMapEditor(r result) {
 	exe := r.launch[0]
 	if r.err != nil {
-		a.output, a.report = outputOf(r.output), ""
+		a.output, a.report = outputOf(r), ""
 		a.fail(cEditorCannotOpen, r.err)
 		return
 	}
@@ -1658,15 +1670,25 @@ func (a *app) startMapEditor(r result) {
 // probeVersion asks the game program for its version line.
 func (a *app) probeVersion() {
 	exe := a.s.gameExecutable(a.selfPath, a.goos)
+	a.versionProbe++
+	probe := a.versionProbe
+	a.versionProgram = a.s.Againrom
+	a.setGameVersion("")
 	if !fileExists(exe) {
-		a.setGameVersion("")
 		return
 	}
 	a.deps.async(func() {
 		args, _ := launch.Version.Args(launch.FormatBool(true))
 		out, err := a.deps.run(exe, args)
-		a.results <- result{kind: "version", output: out, err: err}
+		a.results <- result{kind: "version", probe: probe, output: out, err: err}
 	})
+}
+
+func (a *app) displayVersion() string {
+	if a.versionProgram != a.s.Againrom || a.gameVersion == versionUnknown {
+		return a.t(cUnknown)
+	}
+	return a.gameVersion
 }
 
 func (a *app) setGameVersion(line string) {
@@ -1686,12 +1708,15 @@ func (a *app) poll() {
 		case r := <-a.results:
 			switch r.kind {
 			case "version":
+				if r.probe != a.versionProbe {
+					continue
+				}
 				if r.err != nil {
 					r.output = ""
 				}
 				a.setGameVersion(strings.TrimSpace(r.output))
 			case "check":
-				a.output, a.report = outputOf(r.output), ""
+				a.output, a.report = outputOf(r), ""
 				if r.err != nil {
 					a.fail(cCheckFailed, r.err)
 				} else {
@@ -1710,8 +1735,14 @@ func (a *app) poll() {
 }
 
 // outputOf is a program's output as the window's lines.
-func outputOf(s string) []string {
-	return strings.Split(strings.TrimRight(strings.ReplaceAll(s, "\r\n", "\n"), "\n"), "\n")
+func outputOf(r result) []string {
+	lines := strings.Split(strings.TrimRight(strings.ReplaceAll(r.output, "\r\n", "\n"), "\n"), "\n")
+	if r.err != nil && len(lines) > 1 {
+		reason := lines[len(lines)-1]
+		copy(lines[1:], lines)
+		lines[0] = reason
+	}
+	return lines
 }
 
 // takeDirty reports whether the image needs redrawing, and clears the flag.

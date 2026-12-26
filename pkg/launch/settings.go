@@ -2,6 +2,7 @@ package launch
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -160,11 +161,36 @@ var (
 	Extra = Setting{Key: "extra", Kind: Arguments}
 )
 
+var gameSettings = []Setting{Sound, Volume, Movies, Video, WindowFilter, Markers, Chicken, SmoothRegen, Window, CursorInWindow, Saves, Mission, Picker, Skill, ShopStockMultiplier}
+
 // Settings are the rows kept in [options], in the order of the file.
-var Settings = []Setting{Sound, Volume, Movies, Video, WindowFilter, Markers, Chicken, SmoothRegen, Window, CursorInWindow, Saves, Mission, Picker, Skill, ShopStockMultiplier, Extra}
+var Settings = append(gameSettings, Extra)
 
 // Table is every row, in the order the game's arguments pass them.
-var Table = append(append([]Setting{Assets, Base, Mods, ModsDir, ModSetting, ModsAcceptUnmarked, Hero}, Settings...), Check, Version)
+var Table = slices.Concat([]Setting{Assets, Base, Mods, ModsDir, ModSetting, ModsAcceptUnmarked, Hero}, gameSettings, []Setting{Check, Version, Extra})
+
+func modeFlag(arg string) (string, bool) {
+	flag, ok := strings.CutPrefix(arg, "-")
+	if !ok {
+		return "", false
+	}
+	name, value, set := strings.Cut(strings.TrimPrefix(flag, "-"), "=")
+	if set && (name == Check.Flag || name == Version.Flag || name == EditorList.Flag || name == "media-check") {
+		if on, err := strconv.ParseBool(value); err == nil {
+			return name, on
+		}
+	}
+	return name, true
+}
+
+func RequestsFlag(args []string, names ...string) bool {
+	for _, arg := range args {
+		if name, on := modeFlag(arg); on && slices.Contains(names, name) {
+			return true
+		}
+	}
+	return false
+}
 
 // Rows is a launch table: the rows one program reads, in the order its
 // arguments pass them.
@@ -387,6 +413,15 @@ func (rows Rows) Build(values func(Setting) []string) ([]string, error) {
 			more, err := s.Args(v)
 			if err != nil {
 				return nil, err
+			}
+			if s.Kind == Arguments && len(more) > 0 && ParseBool(first(Check), false) {
+				for _, arg := range more {
+					name, on := modeFlag(arg)
+					if name == Check.Flag && !on || name == Version.Flag && on {
+						s.Excludes = Check.Key
+						return nil, &Refusal{Setting: s, Value: arg, Clash: true}
+					}
+				}
 			}
 			args = append(args, more...)
 		}

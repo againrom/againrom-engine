@@ -44,11 +44,14 @@ var newInspector = game.NewMapInspector
 
 // Run is the map editor over its own arguments, carrying the game program's
 // version, and returns the process exit status.
-func Run(version string, args []string, stdout, stderr io.Writer) int {
+func Run(version string, args []string, stdout, stderr io.Writer, tell func(string)) int {
 	program.Source = version
 	if err := run(args, stdout); err != nil {
 		userConfigDir, _ := os.UserConfigDir()
 		reportFailure(stderr, userConfigDir, err)
+		if tell != nil && err != flag.ErrHelp && !launch.RequestsFlag(args, launch.EditorList.Flag, "check", "version", "snapshot", "out", "mcp") {
+			tell(err.Error())
+		}
 		return 1
 	}
 	return 0

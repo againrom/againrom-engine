@@ -77,10 +77,7 @@ func (a *app) profileFolders() (profile, saves string) {
 
 // aboutRows is the About view.
 func (a *app) aboutRows(text func(x, y int, s string, t tone)) {
-	gameVersion := a.gameVersion
-	if gameVersion == versionUnknown {
-		gameVersion = a.t(cUnknown)
-	}
+	gameVersion := a.displayVersion()
 	profile, saves := a.profileFolders()
 	text(10, 48, a.t(cAboutHead), toneNormal)
 	text(10, 72, a.t(cAboutVersions, gameVersion, a.starterVersion), toneNormal)

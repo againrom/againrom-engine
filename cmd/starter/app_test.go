@@ -272,6 +272,12 @@ func TestGameAndEditorReceiveTheFoldersTheStarterChecked(t *testing.T) {
 	if !reflect.DeepEqual(r.fakes.started, want) {
 		t.Fatalf("started %q, want %q (%s)", r.fakes.started, want, a.status)
 	}
+	a.focus = fModsDir
+	a.typed("-missing")
+	do(t, a, action{kind: aPlay})
+	if !a.statusBad || !strings.Contains(a.status, "alpha") || !reflect.DeepEqual(r.fakes.started, want) {
+		t.Fatalf("used old mods after editing the folder: %q, %s", r.fakes.started, a.status)
+	}
 }
 
 func TestAddingABaseByTypingOrPasting(t *testing.T) {
@@ -458,10 +464,10 @@ func TestCheckRunsTheGameWithCheckAndShowsItsOutput(t *testing.T) {
 		t.Fatalf("output %q status %q", a.output, a.status)
 	}
 	r.fakes.runErr = errors.New("exit status 1")
-	r.fakes.runOut["-check"] = "againrom: boom\n"
+	r.fakes.runOut["-check"] = strings.Repeat("install details\r\n", outputLines+1) + "againrom: boom\n"
 	do(t, a, action{kind: aCheck})
 	a.poll()
-	if !a.statusBad || !strings.Contains(a.status, "exit status 1") || a.output[0] != "againrom: boom" {
+	if !a.statusBad || !strings.Contains(a.status, "exit status 1") || !containsText(a, "againrom: boom") {
 		t.Fatalf("output %q status %q", a.output, a.status)
 	}
 }
@@ -482,10 +488,6 @@ func TestVersionProbe(t *testing.T) {
 	if a.gameVersion != "1.2.3 deadbeef0000+dirty" {
 		t.Fatal(a.gameVersion)
 	}
-	os.Remove(filepath.Join(r.dir, "againrom.exe"))
-	if b := r.app(); b.gameVersion != "unknown" {
-		t.Fatalf("no program shows %q", b.gameVersion)
-	}
 	texts := []string{}
 	for _, it := range a.layout() {
 		if it.kind == iText {
@@ -495,6 +497,28 @@ func TestVersionProbe(t *testing.T) {
 	joined := strings.Join(texts, "\n")
 	if !strings.Contains(joined, "Starter 0.1.0 (") || !strings.Contains(joined, "launches againrom 1.2.3 deadbeef0000+dirty") {
 		t.Fatalf("header texts:\n%s", joined)
+	}
+	a.s.Againrom = filepath.Join(r.dir, "other.exe")
+	if a.displayVersion() != a.t(cUnknown) {
+		t.Fatal("still showing the old program version")
+	}
+	a.s.Againrom = ""
+	var pending func()
+	a.deps.async = func(fn func()) { pending = fn }
+	a.probeVersion()
+	if pending == nil {
+		t.Fatal("no version request")
+	}
+	os.Remove(filepath.Join(r.dir, "againrom.exe"))
+	if b := r.app(); b.gameVersion != "unknown" {
+		t.Fatalf("no program shows %q", b.gameVersion)
+	}
+	a.s.Againrom = filepath.Join(r.dir, "other.exe")
+	a.probeVersion()
+	pending()
+	a.poll()
+	if a.gameVersion != versionUnknown {
+		t.Fatal("an old reply replaced the missing program's version")
 	}
 }
 
@@ -662,8 +686,20 @@ func TestVersionFlag(t *testing.T) {
 	if code := run([]string{"-version"}, &out, &errOut); code != 0 || !strings.HasPrefix(out.String(), "starter "+program.Version()+" ") || strings.Count(out.String(), "\n") != 1 {
 		t.Fatalf("%d %q %q", code, out.String(), errOut.String())
 	}
-	if code := run([]string{"-bogus"}, &out, &errOut); code != 2 {
-		t.Fatalf("exit %d", code)
+	saved := desktop.tell
+	defer func() { desktop.tell = saved }()
+	var notices []string
+	desktop.tell = func(_, text string) error {
+		notices = append(notices, text)
+		return nil
+	}
+	for _, args := range [][]string{{"-bogus"}, {"-bogus", "-version"}, {"-bogus", "--screenshot=shot.png"}} {
+		if code := run(args, &out, &errOut); code != 2 {
+			t.Fatalf("exit %d", code)
+		}
+	}
+	if len(notices) != 1 || !strings.Contains(notices[0], "bogus") {
+		t.Fatalf("notices %q", notices)
 	}
 }
 

@@ -100,6 +100,20 @@ func TestFitClientStaysInsideWorkArea(t *testing.T) {
 	}
 }
 
+func TestFittedWindowClearsSideTaskbarAtDesktopScale(t *testing.T) {
+	for _, scale := range []float64{1.25, 1.5, 2} {
+		d := desktopOf(100, 0, 1180, 960, 24, 60, scale)
+		s := &fakeScreen{d: d, decorated: true}
+		applyWindow(s.calls(), WindowRow{W: 760, H: 760, MinW: 760, MinH: 760, Resizable: true}, WindowForm{})
+		side := d.FrameW / 2
+		left, top := s.cx-side, s.cy-d.FrameH+side
+		w, h := s.outer()
+		if left < d.Work.X || top < d.Work.Y || left+w > d.Work.X+d.Work.W || top+h > d.Work.Y+d.Work.H {
+			t.Errorf("scale %g: outer (%d,%d) %dx%d outside %+v", scale, left, top, w, h, d.Work)
+		}
+	}
+}
+
 func TestWholeScreenFormIsNotFitted(t *testing.T) {
 	s := &fakeScreen{d: desk(2560, 1392), cw: 1280, ch: 960, decorated: true}
 	applyWindow(s.calls(), WindowRow{Resizable: true, MonitorAware: true}, WindowForm{W: 2560, H: 1440, Place: true})

@@ -24,6 +24,12 @@ var mapExts = []string{".alm", extendedMapExt}
 // is named with.
 const extendedMapExt = ".almx"
 
+// IsMapPath recognizes map extensions accepted by the editor and the
+// loose map listing.
+func IsMapPath(name string) bool {
+	return isMapExt(filepath.Ext(name), namefold.HostEqual)
+}
+
 // isMapExt reports whether ext names a map file under the equality same.
 func isMapExt(ext string, same func(a, b string) bool) bool {
 	for _, e := range mapExts {
@@ -327,7 +333,7 @@ func DirMaps(root string, loose *vfs.FS) (NamedReader, error) {
 		if ent.IsDir() {
 			continue
 		}
-		if !isMapExt(filepath.Ext(ent.Name()), namefold.HostEqual) {
+		if !IsMapPath(ent.Name()) {
 			continue
 		}
 		d.names = append(d.names, ent.Name())

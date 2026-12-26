@@ -33,7 +33,8 @@ type window struct {
 var desktop = struct {
 	setIcon func([]image.Image)
 	run     func(ebiten.Game) error
-}{widgetkit.SetWindowIcon, ebiten.RunGame}
+	tell    func(title, text string) error
+}{setIcon: widgetkit.SetWindowIcon, run: ebiten.RunGame}
 
 // starterWindow is the size the starter's layout is drawn for. The window resizes
 // and maximizes. The picture scales to fit the available client area.

@@ -153,6 +153,7 @@ const (
 	cPickerMission captionID = "picker-mission"
 	cBadMission    captionID = "bad-mission"
 	cExtraQuote    captionID = "extra-quote"
+	cExtraMode     captionID = "extra-mode"
 
 	cBaseGone       captionID = "base-gone"
 	cBaseError      captionID = "base-error"
@@ -352,6 +353,7 @@ var captionRows = []captionRow{
 	row(cPickerMission, "picker and mission cannot both be set", "выбор карты и номер миссии нельзя задать вместе", ""),
 	row(cBadMission, "mission %q is not a positive number", "миссия %q - не положительное число", ""),
 	row(cExtraQuote, "extra arguments have an unmatched quote", "в дополнительных аргументах не закрыта кавычка", ""),
+	row(cExtraMode, "remove %s from extra arguments to run the check", "для проверки уберите %s из дополнительных аргументов", ""),
 
 	row(cBaseGone, "%s  %s  folder not found", "%s  %s  папка не найдена", ""),
 	row(cBaseError, "%s  %s  cannot be read: %s", "%s  %s  не читается: %s", ""),

@@ -68,9 +68,11 @@ import (
 	"againrom/pkg/hostfile"
 	"againrom/pkg/installinfo"
 	"againrom/pkg/launch"
+	"againrom/pkg/pathdialog"
 )
 
 func main() {
+	desktop.tell = pathdialog.Tell
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
@@ -94,8 +96,20 @@ func run(args []string, stdout, stderr io.Writer) int {
 	iniPath := fs.String("ini", "", "settings file (default: starter.ini beside this program)")
 	shot := fs.String("screenshot", "", "draw the window into this PNG file and exit, opening no window")
 	version := fs.Bool("version", false, "print the program name, version and source revision, and exit")
-	if err := fs.Parse(withoutProcessSerial(args)); err != nil {
-		fmt.Fprintf(stderr, "starter: %v\nusage: starter [-ini <path>] [-screenshot <png>] [-version]\n", err)
+	fail := func(err error) int {
+		fmt.Fprintln(stderr, "starter:", err)
+		if desktop.tell != nil && err != flag.ErrHelp && !launch.RequestsFlag(args, "version", "screenshot") {
+			_ = desktop.tell("AgainROM", err.Error())
+		}
+		return 1
+	}
+	err := fs.Parse(withoutProcessSerial(args))
+	if err == nil && fs.NArg() != 0 {
+		err = fmt.Errorf("unexpected argument %q", fs.Arg(0))
+	}
+	if err != nil {
+		fail(err)
+		fmt.Fprintln(stderr, "usage: starter [-ini <path>] [-screenshot <png>] [-version]")
 		return 2
 	}
 	if *version {
@@ -104,15 +118,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	self, err := os.Executable()
 	if err != nil {
-		fmt.Fprintln(stderr, "starter:", err)
-		return 1
+		return fail(err)
 	}
 	settingsFile := defaultINIPath(filepath.Dir(self))
 	configDir, _ := os.UserConfigDir()
 	if profile := bundleProfile(self, runtime.GOOS, configDir); profile != "" {
 		if settingsFile, err = prepareBundleProfile(profile); err != nil {
-			fmt.Fprintln(stderr, "starter:", err)
-			return 1
+			return fail(err)
 		}
 	}
 	if *iniPath == "" {
@@ -136,8 +148,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	err = runWindow(a)
 	report.Close()
 	if err != nil {
-		fmt.Fprintln(stderr, "starter:", err)
-		return 1
+		return fail(err)
 	}
 	return 0
 }
