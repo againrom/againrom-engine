@@ -127,8 +127,9 @@ func TestADefaultClickTakesOneUnitAndShiftTakesTheStack(t *testing.T) {
 	if got := f.Shop.Table()[0].ShopItem.Count; got != 4 {
 		t.Errorf("shift+click left the place at %d units, want all four joined", got)
 	}
-	if got := len(f.Shop.Shelf(ShelfArmour)); got != 0 {
-		t.Errorf("the shelf still shows %d cells, want none", got)
+	// The emptied ware keeps its cell until the visit ends (SHOP-463).
+	if got := f.Shop.Shelf(ShelfArmour); len(got) != 1 || got[0].Code != 0x0201 || got[0].Count != 0 {
+		t.Errorf("the shelf shows %+v, want the one emptied cell", got)
 	}
 }
 

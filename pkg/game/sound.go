@@ -131,7 +131,9 @@ func (b *SoundBank) namedSample(path string) (audio.Sample, bool) {
 			c.ok = err == nil
 		}
 	}
-	b.named[path] = c
+	if c.ok {
+		b.named[path] = c
+	}
 	return c.sample, c.ok
 }
 

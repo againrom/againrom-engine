@@ -75,7 +75,8 @@ func requireTacticalActorBytes(t *testing.T, doc *sav.DocumentData, actions *cur
 		}
 		actor := &doc.Objects[binding.Object-1]
 		order, err := savedMotionRaw(actor, "U158", 148)
-		if err != nil || order[8] != 1 || order[9] != 1 || binary.LittleEndian.Uint16(order[2:]) != uint16(x)|uint16(y)<<8 {
+		// The flee cell is ord+0x0a, not the patrol cursor (AI-1048).
+		if err != nil || order[8] != 1 || order[9] != 1 || binary.LittleEndian.Uint16(order[10:]) != uint16(x)|uint16(y)<<8 {
 			t.Fatalf("pending/progress actor bytes: %x, %v", order, err)
 		}
 		for _, field := range []struct {
