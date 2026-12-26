@@ -299,7 +299,8 @@ func (t Tables) fighter(it Item) bool {
 }
 
 // sortFill supplies the server order that the client permutes among equal
-// keys. Magic lists retain draw order where the server's slots are Unknown.
+// keys. A list with a book or a magic item keeps draw order: its place there
+// changes no chance (R2-ENGINE-5019).
 func (t Tables) sortFill(list []Item) {
 	for _, it := range list {
 		if it.Table == Magic || it.Table == Book {

@@ -421,6 +421,8 @@ func (f *flow) closeTip() bool {
 		return false
 	}
 	s.CloseTip()
+	// The press takes the mission tip kept out of sight as well (MENU-770).
+	f.kept.tip, f.kept.tipOpen = "", false
 	return true
 }
 

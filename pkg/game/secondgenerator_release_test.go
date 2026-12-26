@@ -28,6 +28,26 @@ func secondGeneratorClick(t *testing.T, app *ui.App, p image.Point) {
 	}
 }
 
+// The detail page shows the template's own health and mana as the current ones
+// and the greatest with the chosen skill, seen in the original with the four
+// templates (R2-ENGINE-7643).
+func TestReleaseSecondGamePreviewPools(t *testing.T) {
+	f := secondGameFront(t)
+	want := map[string][4]int{"Start_MF": {139, 142}, "Start_FF": {120, 123}, "Start_MM": {41, 42, 96, 99}, "Start_FM": {28, 29, 154, 157}}
+	for name, pools := range want {
+		row, _, ok := generatorTemplate(f.Table.Humans, name)
+		choices, named := f.generatorChoices(name)
+		if !ok || !named {
+			t.Errorf("no template %s", name)
+			continue
+		}
+		s := f.ChargenPreview(ui.ChargenResult{Name: "x", Choices: choices, Stats: []int{int(row.Body), int(row.Reaction), int(row.Mind), int(row.Spirit)}}).Subject
+		if got := [4]int{s.HP, s.MaxHP, s.Mana, s.MaxMana}; got != pools {
+			t.Errorf("%s shows %v, want %v", name, got, pools)
+		}
+	}
+}
+
 // secondGeneratorStage is the generator page showing, or "" off it.
 func secondGeneratorStage(app *ui.App) string {
 	s, _ := app.HeadlessChargenState()

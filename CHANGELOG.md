@@ -314,6 +314,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A save in which two buildings carry the same script number now opens: both stand on the map, the script uses the last one, and both stay after saving. Before, the load was refused.
 - [Starter] The starter remembers which game a folder holds, so a folder on a disk that is off stays with its own game. The same folder typed with a slash at its end is no longer added twice.
 - [Starter] With a settings file that cannot be written the starter says so once in full, then in one line on the page. Before, the message covered the page at every change.
+- [BASE] The Bee and the Ghost cast a shadow like every other unit that walks. Before, they had none.
+- [BASE] A unit sent to a sack that is already gone first ends that order and only then looks for an enemy, as in the original. Before, it could turn on an enemy at once.
+- [ROM2] The page of a new hero shows health and mana as the original does, 139 of 142 for the first fighter: the chosen skill raises the greatest value, and the hero is filled up when you accept.
+- [BASE] A mission tip left open does not come back in the next mission once you have closed a tip in the town.
+- [BASE] The line about a unit the game does not know stays ten seconds. Before, it was gone after five.
 
 ### For map makers and modders
 

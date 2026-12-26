@@ -434,6 +434,15 @@ func (f *FrontEnd) ChargenPreview(res ui.ChargenResult) ui.ChargenPreview {
 	// production panel owns the corresponding CELL -, - rendering; prediction
 	// of the mission's spawn cell would be a second placement path.
 	preview.Subject.Unplaced = true
+	if row, _, ok := generatorTemplate(missionHumans(f.Table), f.generatorTemplateName(res)); ok && f.generatorRow().campaignOutfit {
+		// The pools are filled with the template row's own skills; the outfit's
+		// raise the greatest ones alone (R2-ENGINE-7643).
+		filled := member
+		filled.Hero.Skill = row.Skill
+		_, health, mana := mapload.PartyDisplayWithTable(filled, f.Table)
+		preview.Subject.HP = min(int(health), preview.Subject.MaxHP)
+		preview.Subject.Mana = min(int(mana), preview.Subject.MaxMana)
+	}
 	// This page states the own pair alone (HERO-172).
 	d, _, _ := mapload.PartyDisplayWithTable(member, f.Table)
 	preview.Subject.Combat.DamageBase, preview.Subject.Combat.DamageSpread = shownDamage(d.Combat.DamageBase, d.Combat.DamageSpread)

@@ -106,6 +106,8 @@ func TestARefusedMoveAndAnUnansweredPickupTakeNoPick(t *testing.T) {
 	}
 }
 
+// The order ends first at every phase of the group's clock, a hostile in sight
+// or not; only then does he take the hostile (AI-645, AI-1092).
 func TestEmptyPickupArrivalAcrossGroupPhases(t *testing.T) {
 	for phase := uint64(0); phase < 16; phase++ {
 		for _, hostile := range []bool{false, true} {
@@ -115,14 +117,8 @@ func TestEmptyPickupArrivalAcrossGroupPhases(t *testing.T) {
 			w.clearOrder(0)
 			Step(w, nil)
 			e := w.entities[0]
-			if phase != 6 && hostile {
-				if !e.HasAttackTarget || e.AttackTarget != 11 || e.PendingOrder.Kind != PendingNone {
-					t.Fatalf("phase %d: no acquisition: %+v", phase, e)
-				}
-				continue
-			}
 			for n := 0; n < 15 && !w.ScriptPassJustRan(); n++ {
-				if !w.entities[0].PendingOrder.Stored {
+				if e := w.entities[0]; e.PendingOrder.Kind != PendingPickup || e.HasAttackTarget {
 					t.Fatalf("phase %d: the order did not wait for the group", phase)
 				}
 				Step(w, nil)
@@ -137,6 +133,12 @@ func TestEmptyPickupArrivalAcrossGroupPhases(t *testing.T) {
 			e = w.entities[0]
 			if w.Hash() != back.Hash() || e.PendingOrder.Kind != PendingNone || e.ActorState != actorStateAcquire || e.HasAttackTarget || e.PostX != 10 || e.PostY != 4 || w.savedOrder(1).Raw[8] != 0 || w.savedOrder(1).Raw[0x50] != 1 {
 				t.Fatalf("phase %d: empty completion: %+v", phase, e)
+			}
+			for range 16 {
+				Step(w, nil)
+			}
+			if e = w.entities[0]; e.HasAttackTarget != hostile {
+				t.Fatalf("phase %d: hostile in sight %v, victim %v after the order", phase, hostile, e.HasAttackTarget)
 			}
 		}
 	}

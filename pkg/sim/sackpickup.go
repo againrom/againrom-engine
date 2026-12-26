@@ -189,9 +189,10 @@ func (w *World) SetSackDocuments(docs SackDocuments) { w.sackDocuments = docs }
 // stepSackPickup is the pickup order's own arm for unit i. The Step that left
 // the taker at rest on the cell was his arrival; this one takes and the next
 // completes (AI-STATE-011 arm 2, ITEM-PICK-016). A dead or off-map taker's
-// order is cancelled. With no sack, the walk tail can acquire before the
-// group pass admits action 2. That action keeps the order for one step
-// (AI-645, AI-1092, AI-1380). It reports a step spent on the pickup.
+// order is cancelled. With no sack he stands until the group pass admits
+// action 2, which keeps the order for one step; only then does he look for a
+// victim (AI-645, AI-1092, R2-ENGINE-7566). It reports a step spent on the
+// pickup.
 func (w *World) stepSackPickup(i int, obs *castObs) (completed bool) {
 	e := w.entities[i]
 	if e.PendingOrder.Kind != PendingPickup && e.PendingOrder.Kind != PendingCollect {
@@ -222,11 +223,7 @@ func (w *World) stepSackPickup(i int, obs *castObs) (completed bool) {
 	if !ok && there && e.ActorState != actorStatePickupComplete {
 		actor := &w.entities[i]
 		if !tickClocks[w.game.tickClock].scriptPassStep(w) {
-			w.answerRefusedRoute(i, refusedWalk)
-			if actor.PendingOrder.Kind == PendingPickup {
-				actor.PendingOrder.Stored, actor.PendingOrder.RowAdmitted = true, false
-			}
-			return false
+			return true
 		}
 		w.clearOrder(i)
 		actor.clearActiveAttack()

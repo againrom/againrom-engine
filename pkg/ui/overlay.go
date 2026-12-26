@@ -385,7 +385,6 @@ type MapEntity struct {
 	Boundary *terrain.StaticFrame
 	// BoundaryAlways draws Boundary with Smoothing off too (SPR256-167).
 	BoundaryAlways bool
-	NoShadow       bool
 	Mirror         bool
 	// Stone and Translucent are presentation facts already decided by the
 	// world-owning tier. Stone selects a grayscale copy of the unit texture;

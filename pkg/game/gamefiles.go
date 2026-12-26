@@ -239,7 +239,6 @@ func (g *gameFiles) spellcasterValue(maxMana int32, spells uint32, person bool) 
 
 // ghostClass is the Ghost's unit class.
 const ghostClass = 69
-const beeClass = 73
 
 // boundaryAlways reports whether a unit class draws its boundary sheet with
 // Smoothing off: the Ghost keeps its boundary sheet in both games

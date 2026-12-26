@@ -159,6 +159,23 @@ func TestMissionTipOutlivesMission(t *testing.T) {
 			t.Fatalf("tip %q showing %v after the town, want %q showing", got.Text, got.Showing(), text)
 		}
 	})
+	t.Run("closed in the town", func(t *testing.T) {
+		f := newFlow(NewPicker(flowFixture()), nil)
+		old, fresh := missionTipViewer(t), missionTipViewer(t)
+		enter(f, old)
+		old.ShowMissionTip(text)
+		f.leaveMap()
+		f.dropCarry(ScreenTown)
+		town := &fakeTipSquareEnumTown{}
+		f.town, f.screen = town, ScreenTown
+		if !f.closeTip() || town.closed != 1 {
+			t.Fatal("the press did not close the town's tip")
+		}
+		enter(f, fresh)
+		if got := fresh.MissionTip(); got.Showing() {
+			t.Fatalf("tip %q came back after Close in the town", got.Text)
+		}
+	})
 	t.Run("through toMenu", func(t *testing.T) {
 		f := newFlow(NewPicker(flowFixture()), nil)
 		old := missionTipViewer(t)

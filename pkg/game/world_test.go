@@ -227,7 +227,9 @@ func seamDraws(w *sim.World, set *terrain.UnitSet) []ui.MapEntity {
 		died:  make(map[sim.EntityID]int)}).entityDraws()
 }
 
-func TestBeeAndGhostDrawAtGroundLevelWithoutShadows(t *testing.T) {
+// Both classes stand on the ground and cast the shadow of any walker
+// (ANIM-800, ANIM-803).
+func TestBeeAndGhostDrawAtGroundLevelWithShadows(t *testing.T) {
 	w, err := sim.NewScriptedWorld(1, sim.Bounds{Width: 8, Height: 8}, sim.ModeCanonical, nil,
 		[]sim.Entity{
 			{ID: 1, Class: 73, X: 2, Y: 3, HP: 10, MaxHP: 10},
@@ -257,12 +259,12 @@ func TestBeeAndGhostDrawAtGroundLevelWithoutShadows(t *testing.T) {
 	for _, smooth := range []bool{false, true} {
 		v.SetGraphicsOptions(ui.GraphicsOptions{Smoothing: smooth})
 		shadows := v.UnitShadows()
-		want := 1
+		want := 3
 		if smooth {
-			want = 2
+			want = 6
 		}
-		if len(shadows) != want || shadows[0].ID != 3 || smooth && shadows[1].ID != 3 {
-			t.Fatalf("smoothing %v: shadows %+v, want only the walker beside them", smooth, shadows)
+		if len(shadows) != want {
+			t.Fatalf("smoothing %v: %d shadows %+v, want %d", smooth, len(shadows), shadows, want)
 		}
 	}
 }

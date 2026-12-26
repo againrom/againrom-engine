@@ -2586,13 +2586,17 @@ func (mw *mapWorld) takeInventoryRequests() {
 	mw.dropGoldFromPurse()
 }
 
+// missingClassLife is how long the line of a skipped unit stands at the head
+// of the queue in both games (UNIT-773, R2-ENGINE-2283).
+const missingClassLife = 10 * time.Second
+
 func (mw *mapWorld) frameAdvance(advance func()) {
 	// The flow installs the message encoder after the mission opens.
 	if mw.mission != nil && mw.mission.state != nil && len(mw.mission.state.missingClasses) != 0 {
 		ms := mw.mission.state
 		format := mw.view.Words().Engine.Text("mission.unknown.class")
 		for _, id := range ms.missingClasses {
-			mw.view.PostEngineMessage(fmt.Sprintf(format, id), ui.MessageWhite, sessionNoticeLife)
+			mw.view.PostEngineMessage(fmt.Sprintf(format, id), ui.MessageWhite, missingClassLife)
 		}
 		ms.missingClasses = nil
 	}
@@ -5670,7 +5674,6 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 		damageBase, damageSpread := mw.cardDamage(&e)
 		draws[i] = ui.MapEntity{ID: uint32(e.ID), UnitNameIndex: nameIndex,
 			DrawCategory:    category,
-			NoShadow:        e.Alive() && (clientClass == ghostClass || clientClass == beeClass),
 			SpellStateKnown: true, KnownSpells: e.KnownSpells,
 			CastCapable: (clientClass == 0x17 || clientClass == 0x18) && e.KnownSpells != 0,
 			AutoSpell:   mw.autocastShown(e.ID, e.AutoSpell),

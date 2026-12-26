@@ -148,7 +148,7 @@ func (v *Viewer) shadowDraws() []shadowDraw {
 	shear16 := terrain.ShadowShear16(theta)
 	for i, p := range sprites {
 		e := marked[i]
-		if e.NoShadow || e.Translucent && !e.SharesSight {
+		if e.Translucent && !e.SharesSight {
 			continue
 		}
 		firstKind := terrain.ShadowObject
