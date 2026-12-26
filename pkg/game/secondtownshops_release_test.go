@@ -343,6 +343,10 @@ func TestReleaseSecondTownShopKeepers(t *testing.T) {
 				if keeper.Running() >= 0 || keeper.Index != 0 {
 					t.Fatalf("Yes did not end at counter 12: running %d index %d", keeper.Running(), keeper.Index)
 				}
+				secondShopActivate(t, f, app, "SHELF 2")
+				if keeper.Running() >= 0 {
+					t.Fatal("the keeper nodded again for the open shelf")
+				}
 				f.Town.gold = 0
 				secondShopActivate(t, f, app, "ITEM 1", "BUY")
 				step(1)

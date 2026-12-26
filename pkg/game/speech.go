@@ -50,8 +50,8 @@ func (b *SpeechBank) Sample(name string) (audio.Sample, bool) {
 	if b.src == nil {
 		return audio.Sample{}, false
 	}
-	if b.last == name {
-		return b.line.sample, b.line.ok
+	if b.last == name && b.line.ok {
+		return b.line.sample, true
 	}
 	b.last, b.line = name, soundCacheEntry{}
 	address := namefold.ArchivePath(name)

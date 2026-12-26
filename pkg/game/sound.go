@@ -118,8 +118,8 @@ func (b *SoundBank) namedSample(path string) (audio.Sample, bool) {
 		return audio.Sample{}, false
 	}
 	path = namefold.Archive(strings.ReplaceAll(path, `\`, "/"))
-	if c, ok := b.named[path]; ok {
-		return c.sample, c.ok
+	if c := b.named[path]; c.ok {
+		return c.sample, true
 	}
 	if b.named == nil {
 		b.named = make(map[string]soundCacheEntry)
@@ -158,9 +158,9 @@ func (b *SoundBank) VoiceSample(name string) (audio.Sample, bool) {
 	return b.namedSample(name)
 }
 
-// soundCacheEntry is one slot's memoised answer: the decoded sample and
-// whether decoding it succeeded. Both are cached, not only the sample — see
-// Sample's own comment for why a failure is worth remembering too.
+// soundCacheEntry stores the result of reading and decoding one recording.
+// The sound bank indexes effects by slot and interface sounds by path.
+// The speech bank keeps just the last line of dialogue.
 type soundCacheEntry struct {
 	sample audio.Sample
 	ok     bool
@@ -174,17 +174,17 @@ type soundCacheEntry struct {
 // corpus resamples on the way in and every Sample this bank returns already
 // plays at the rate the caller's device opened with.
 //
-// THE FAILURE IS CACHED, NOT ONLY THE SUCCESS: a slot with no registry
-// entry, a leaf the archive does not hold, and a stream the decoder refuses
-// all answer false and are all remembered on the first ask, so a class whose
-// swing names a bad leaf costs one failed decode per process and not one per
-// swing.
+// A failed read leaves the current request silent. Try again on the next
+// play (R2-ENGINE-913). The archive index can still name a file when the
+// read of its bytes fails temporarily. Once a sample has decoded, the bank
+// can serve every subsequent play at the device rate without reading the
+// file or resampling it again.
 func (b *SoundBank) Sample(slot int) (audio.Sample, bool) {
 	if b == nil {
 		return audio.Sample{}, false
 	}
-	if c, cached := b.cache[slot]; cached {
-		return c.sample, c.ok
+	if c := b.cache[slot]; c.ok {
+		return c.sample, true
 	}
 	s, ok := b.decode(slot)
 	b.cache[slot] = soundCacheEntry{sample: s, ok: ok}

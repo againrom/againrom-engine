@@ -33,6 +33,47 @@ func speechWAV(sample int16) []byte {
 	return b
 }
 
+func TestSoundBanksRetryFailedReadsAndReuseDecodedSamples(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "speech.res")
+	wav := speechWAV(1000)
+	if err := os.WriteFile(path, synth.Archive([]synth.File{{Path: "line.wav", Data: wav}}), 0600); err != nil {
+		t.Fatal(err)
+	}
+	src, err := vfs.Open([]string{path}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bank := &SoundBank{src: src, entries: map[int]string{1: "hit.wav"}, cache: map[int]soundCacheEntry{}}
+	speech := OpenSpeech(root)
+	speech.once.Do(func() { speech.src = src })
+	for _, tc := range []struct {
+		address string
+		play    func() (audio.Sample, bool)
+	}{
+		{"sfx/hit.wav", func() (audio.Sample, bool) { return bank.Sample(1) }},
+		{"sfx/door.wav", func() (audio.Sample, bool) { return bank.NamedSample("door.wav") }},
+		{"speech/line.wav", func() (audio.Sample, bool) { return speech.Sample("speech/line.wav") }},
+	} {
+		reads := 0
+		src.Overlay(tc.address, func() ([]byte, error) {
+			reads++
+			if reads == 1 {
+				return nil, os.ErrPermission
+			}
+			return wav, nil
+		})
+		for i, want := range []bool{false, true, true} {
+			if sample, ok := tc.play(); ok != want || ok && len(sample.PCM) == 0 {
+				t.Fatalf("%s play %d returned %v, want %v", tc.address, i+1, ok, want)
+			}
+		}
+		if reads != 2 {
+			t.Fatalf("%s read %d times, want 2", tc.address, reads)
+		}
+	}
+}
+
 func TestTownSpeechPathUsesTheDisplayedPartAndOverride(t *testing.T) {
 	payload := []byte(`<part=1 iammale sound="man">M<part=1 iamfemale sound="woman">F<part=2>Next`)
 	for _, tc := range []struct {

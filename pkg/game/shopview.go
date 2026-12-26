@@ -1072,13 +1072,11 @@ func (t *shopController) shopClickShelfCell(i int, whole bool, at ...int) ui.Tow
 // (SHOP-SCREEN-034, R2-ENGINE-6080). A rack that is not stocked cannot be
 // chosen.
 func (t *shopController) chooseRoomShelf(i int) ui.TownAction {
-	if i < 0 || i >= len(t.rack()) || !t.rack()[i].stocked {
+	if i < 0 || i >= len(t.rack()) || !t.rack()[i].stocked || i == t.shopChosen {
 		return ui.TownAction{}
 	}
-	if i != t.shopChosen {
-		t.play("rack-changed")
-		t.shelfBase = 0
-	}
+	t.play("rack-changed")
+	t.shelfBase = 0
 	t.keeper(shopKeeperRack, i)
 	t.shopChosen = i
 	t.shopShelf = t.rack()[i].shelf
