@@ -123,14 +123,14 @@ func stacks(a ItemInstance, scrolls bool) bool {
 // null position of a saved pack.
 func (s ItemStack) Empty() bool { return s.Count == 0 && s.view().Empty() }
 
-// unitCell is v as a cell; an instance is a cell of no count. It shares v's
-// slices and record: SameUnit reads them and writes neither.
+// unitCell is v as a cell. An instance is a cell of one unit. It shares v's
+// slices and record. SameUnit reads them and writes neither.
 func unitCell[T ItemUnit](v T) ItemStack {
 	switch v := any(v).(type) {
 	case ItemStack:
 		return v
 	case ItemInstance:
-		return ItemStack{ItemInstance: v}
+		return ItemStack{ItemInstance: v, Count: 1}
 	}
 	panic("sim: unknown item unit")
 }

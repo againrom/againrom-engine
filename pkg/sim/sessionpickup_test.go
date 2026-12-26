@@ -5,6 +5,32 @@ import (
 	"testing"
 )
 
+func TestSessionPickupConsumesOnlyTheScrollWithThePickedPower(t *testing.T) {
+	haste := secondRow(SpellRule{ID: 21, TargetsUnit: true, SpellDuration: 5, EffectKind: EffectSpeed, EffectMode: EffectDuration})
+	haste.Arm = 24
+	w := spSecondWorld(t, 1, []SpellRule{haste}, spEnt(1, 2, 2))
+	w.SetBuildRules(BuildRules{SessionMap: true, GameType: GameDeathmatch, SessionPickupActs: true})
+	w.innMap.Rewards.Name = func(uint16) string { return "Scroll Haste" }
+	picked := ItemInstance{Code: 0x0e01, Kind: 4, Effects: []ItemEffect{{Kind: 41, Operand: 21 | 50<<16}}}
+	held := picked.Clone()
+	held.Effects[0].Operand = 21 | 100<<16
+	w.carried[0] = []ItemStack{StackItem(held, 1)}
+	w.storeInsertIndex(0, 0)
+	w.pourSack(2, 2, 0, []ItemInstance{picked})
+	if _, outcome := w.PickUpSackUnderfoot(1); outcome != SackPickupTaken {
+		t.Fatalf("pickup outcome %v", outcome)
+	}
+	if bag, _ := w.CarriedItems(1); len(bag) != 1 || !SameUnit(bag[0], held, UnitForm) {
+		t.Fatalf("pickup replaced the stronger scroll: %+v", bag)
+	}
+	if len(w.attached) != 1 || w.attached[0].Magnitude != 4 {
+		t.Fatalf("want Haste at power 50, got %+v", w.attached)
+	}
+	if acts := w.sackActs([]ItemInstance{picked, held, picked}); len(acts) != 2 || acts[0].Count != 2 || acts[1].Count != 1 {
+		t.Fatalf("want one action per power, got %+v", acts)
+	}
+}
+
 // In deathmatch and teamplay a sack's scroll of five names casts on the unit
 // that takes it at the power of its record and is gone, a stack once; a Quest
 // Meta item raises his five skills and is gone; every other item is bagged.

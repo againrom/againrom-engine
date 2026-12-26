@@ -87,7 +87,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			w.groupOrder(cmds, k, runs)
 			continue
 		}
-		if w.resolveTargetOrder(cmds, k, runs) {
+		if w.resolveTargetOrder(cmds, k, runs, places[c.Entity]) {
 			continue
 		}
 		i := indexOfEntity(w.entities, c.Entity)

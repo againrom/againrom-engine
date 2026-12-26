@@ -40,7 +40,7 @@ func (w *World) sackActs(items []ItemInstance) []ItemStack {
 	if !w.build.SessionPickupActs || !w.build.SessionMap || !w.build.GameType.versus() || name == nil {
 		return nil
 	}
-	var acts []ItemStack
+	var picked []ItemInstance
 	for _, item := range items {
 		text := name(item.Code)
 		_, meta := questMetaRise(text)
@@ -48,11 +48,11 @@ func (w *World) sackActs(items []ItemInstance) []ItemStack {
 		if !meta && !rune && !slices.ContainsFunc(pickupScrolls[:], func(s string) bool { return strings.Contains(text, s) }) {
 			continue
 		}
-		if k := slices.IndexFunc(acts, func(a ItemStack) bool { return a.Code == item.Code }); k >= 0 {
-			acts[k].Count++
-		} else {
-			acts = append(acts, StackItem(item, 1))
-		}
+		picked = append(picked, item)
+	}
+	var acts []ItemStack
+	for _, group := range PackElements(picked, w.SpellGame()) {
+		acts = append(acts, StackItem(group[0], uint32(len(group))))
 	}
 	return acts
 }
@@ -69,7 +69,7 @@ func (w *World) applySackActs(taker EntityID, acts []ItemStack) {
 		}
 		for range act.Count {
 			k := len(w.carried[i]) - 1
-			for ; k >= 0 && w.carried[i][k].Code != act.Code; k-- {
+			for ; k >= 0 && !CanMergeItemValues(w.carried[i][k].ItemInstance, act.ItemInstance, w.SpellGame()); k-- {
 			}
 			if k < 0 || !w.consumeCarriedUnit(i, k) {
 				return

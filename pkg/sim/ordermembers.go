@@ -77,7 +77,7 @@ func (w *World) orderMembers(cmds []Command, first int, runs *orderRuns, admits 
 // every player order has: its listed units, then its target. Commands of one
 // kind and tag at one target are one order. It reports an order that ends
 // there, with no unit, or with no target (AI-1018).
-func (w *World) resolveTargetOrder(cmds []Command, first int, runs *orderRuns) bool {
+func (w *World) resolveTargetOrder(cmds []Command, first int, runs *orderRuns, places packPlaces) bool {
 	c := cmds[first]
 	if !ListsUnits(c.Kind) || runs.resolved[first] {
 		return false
@@ -88,6 +88,13 @@ func (w *World) resolveTargetOrder(cmds []Command, first int, runs *orderRuns) b
 	}
 	if c.Kind == KindCast && !found {
 		_, found = w.heldCorpseCell(EntityID(uint32(c.X)), int64(c.Y))
+	}
+	if c.Kind == KindUseScroll && !found {
+		if i := w.listedUnit(c); i >= 0 && c.findItemIn(w.carried[i], places) && int(c.Spell) < len(w.carried[i]) {
+			if spell, _, ok := itemCastSpell(w.carried[i][c.Spell].ItemInstance); ok {
+				_, found = w.heldCorpseCell(EntityID(uint32(c.X)), int64(spell))
+			}
+		}
 	}
 	ofOrder := func(n Command) bool { return n.Kind == c.Kind && n.Group == c.Group && n.X == c.X && n.Y == c.Y }
 	members, ok := w.orderMembers(cmds, first, runs, ofOrder)

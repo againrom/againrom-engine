@@ -18,21 +18,27 @@ func foldContainer(c []ItemStack, game rules.SpellGame) []ItemStack {
 // foldStacks is foldContainer under rule; UnitLoaded folds a restored
 // container: cells of unequal loaded words stay apart, and so do cells that
 // differ in kind, weight or equipment operands.
-func foldStacks(c []ItemStack, rule UnitRule) []ItemStack {
+func foldStacks[T ItemUnit](c []T, rule UnitRule) []ItemStack {
 	var out []ItemStack
+	byCode := make(map[uint16][]int)
 	words := rule == UnitLoaded
-	for _, st := range c {
+	for _, unit := range c {
+		st := unitCell(unit)
 		if st.Count == 0 {
 			continue
 		}
+		// A value fold cannot retire an object or preserve its child
+		// edges. Bound objects merge only through SavedObjects.Insert.
+		if st.ObjectID != 0 {
+			out = append(out, st.Clone())
+			continue
+		}
 		merged := false
-		for k := range out {
-			// A value fold cannot retire an object or preserve its child
-			// edges. Bound objects merge only through SavedObjects.Insert.
-			if st.ObjectID != 0 || out[k].ObjectID != 0 || words && st.LoadedWord != out[k].LoadedWord {
+		for _, k := range byCode[st.Code] {
+			if words && st.LoadedWord != out[k].LoadedWord {
 				continue
 			}
-			if (!words || nativeItemRecordEqual(out[k].NativeRecord, st.NativeRecord)) && SameUnit(out[k].Instance(), st.Instance(), rule) {
+			if (!words || nativeItemRecordEqual(out[k].NativeRecord, st.NativeRecord)) && SameUnit(out[k], st, rule) {
 				out[k].Count += st.Count
 				out[k].TakeStatedPrice(st.Price)
 				merged = true
@@ -40,6 +46,7 @@ func foldStacks(c []ItemStack, rule UnitRule) []ItemStack {
 			}
 		}
 		if !merged {
+			byCode[st.Code] = append(byCode[st.Code], len(out))
 			out = append(out, st.Clone())
 		}
 	}
@@ -77,7 +84,7 @@ func appendItems(c []ItemStack, items []ItemInstance) []ItemStack {
 // (ITEM-MERGE-129). The city graph, a SAV and mission entry all fold a flat
 // party pack with it, so all three show the same cells.
 func FoldItems(items []ItemInstance) []ItemStack {
-	return foldStacks(appendItems(nil, items), UnitLoaded)
+	return foldStacks(items, UnitLoaded)
 }
 
 func appendCodes(c []ItemStack, codes []uint16) []ItemStack {

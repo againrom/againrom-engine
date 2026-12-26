@@ -6,6 +6,32 @@ func csRule() SpellRule {
 	return SpellRule{ID: 25, ManaCost: 2, TargetsUnit: true, MaxRange: 4}
 }
 
+func TestScrollOrderTargetsAnUnplacedSavedBody(t *testing.T) {
+	caster := spEnt(1, 1, 1)
+	caster.Owner, caster.AttackCharge, caster.AttackRelax = 7, 4, 2
+	w := hlGhostWorld(t, 34, []SpellRule{csRule()}, hlGhostTemplate(), caster)
+	body := deadInput(9, 2, -14)
+	body.Source.MapUnitID, body.Source.State.Cell = 0, 0x0202
+	body.Source.MaxHP, body.Source.MaxHPPresent = 120, true
+	if err := w.ImportOriginalDeadActors([]OriginalDeadActor{body}); err != nil {
+		t.Fatal(err)
+	}
+	item := ItemInstance{Code: 0xe10, Kind: 4, Price: 50, Effects: []ItemEffect{{Kind: 41, Operand: 25 | 60<<16}}}
+	w.carried[0] = []ItemStack{StackItem(item, 1)}
+	Step(w, []Command{UseScroll(1, 1, body.ID).ForItem(item)})
+	if casts := w.ScrollCasts(); len(casts) != 1 || !casts[0].AtCell || casts[0].X != 2 || casts[0].Y != 2 {
+		t.Fatalf("scroll lost the saved body cell: %+v", casts)
+	}
+	w = cloneWorld(t, w)
+	for tick := 0; tick < 60 && len(w.ScrollCasts()) != 0; tick++ {
+		Step(w, nil)
+	}
+	rows := w.OriginalDeadActors()
+	if len(w.entities) != 2 || w.entities[1].MaxHP != 60 || len(rows) != 1 || rows[0].Current.Stage != 5 {
+		t.Fatalf("scroll did not raise the saved body: %v", actorKinds(w))
+	}
+}
+
 // csItemWorld: caster (1,1), target 2 and bones corpse 3 both at (2,2).
 func csItemWorld(t *testing.T, targetDomain Domain) *World {
 	t.Helper()

@@ -275,6 +275,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A change between .sav and .savx no longer leaves two copies of the mission start or town departure save.
 - [BASE] The save list refreshes the name when a synced folder replaces a file with one of the same size and timestamp.
 - [BASE] In packs with more than 65,536 slots, you can drop items, read scrolls, pick up loot and take off equipment at the intended place. SAVX keeps the extra slots.
+- [ROM2] In deathmatch and teamplay, a scroll that casts on pickup no longer uses up a stronger or weaker scroll from your pack.
+- [ROM1] A Control Spirit scroll can now target a body by its saved number even when the body has no unit on the map.
 
 ### For map makers and modders
 
