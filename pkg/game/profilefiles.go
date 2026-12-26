@@ -43,10 +43,15 @@ func listProfileFiles[T any](l profileListing[T]) ([]T, int, error) {
 	if l.dir == "" {
 		return nil, 0, nil
 	}
-	entries, err := os.ReadDir(l.dir)
+	dir, err := os.Open(l.dir)
 	if os.IsNotExist(err) {
 		return nil, 0, nil
 	}
+	if err != nil {
+		return nil, 0, err
+	}
+	entries, err := dir.ReadDir(-1)
+	dir.Close()
 	if err != nil {
 		return nil, 0, err
 	}

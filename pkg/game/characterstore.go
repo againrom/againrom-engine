@@ -1,7 +1,6 @@
 package game
 
 import (
-	"cmp"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -92,13 +91,10 @@ type characterFile struct {
 	Time time.Time
 }
 
-// newestFirst orders files by last write time, newest first, then by file
-// name, as the original does (MENU-555, R2-ENGINE-2634).
+// newestFirst orders files by last write time, newest first, then in find
+// order for equal timestamps (MENU-555, R2-ENGINE-5467).
 func newestFirst(a, b characterFile) int {
-	if c := b.Time.Compare(a.Time); c != 0 {
-		return c
-	}
-	return cmp.Compare(a.File, b.File)
+	return b.Time.Compare(a.Time)
 }
 
 // firstCharacterFiles reads the AlCh files (MENU-168, HERO-213).

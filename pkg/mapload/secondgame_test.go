@@ -34,9 +34,9 @@ func TestSecondGameResolvesByServerID(t *testing.T) {
 		arm   mapload.Arm
 		index int
 	}{
-		{"the earlier of two entries on one id", alm.Unit{Owner: 1, ServerID: 2000}, mapload.ArmUnits, 1},
+		{"the later of two entries on one id", alm.Unit{Owner: 1, ServerID: 2000}, mapload.ArmUnits, 4},
 		{"a nameless entry is passed", alm.Unit{Owner: 1, ServerID: 2001}, mapload.ArmUnits, 3},
-		{"the first game's class key is not read", alm.Unit{Owner: 1, ClassID: 0x40, ServerID: 2000}, mapload.ArmUnits, 1},
+		{"the first game's class key is not read", alm.Unit{Owner: 1, ClassID: 0x40, ServerID: 2000}, mapload.ArmUnits, 4},
 		{"an id naming nothing", alm.Unit{Owner: 1, ServerID: 9}, mapload.ArmUnits, 0},
 		{"the person flag takes the humans id", alm.Unit{Owner: 1, Flags: 0x10, ServerID: 901}, mapload.ArmServerID, 3},
 		{"the person flag with an id naming nothing", alm.Unit{Owner: 1, Flags: 0x10, ServerID: 2000}, mapload.ArmServerID, 0},

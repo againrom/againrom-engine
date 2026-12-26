@@ -285,11 +285,11 @@ func TestReleaseSecondTownOneEpisodes(t *testing.T) {
 	d, _ := s.composedTown()
 	sq := s.scene(d, "square")
 	tavern := sq.Actor("tavern").(*town.Episode)
-	secondTownStep(s, now)
+	s.AdvanceTownSquareAnimation()
 	s.TownSquarePointer(secondTownPoint(t, s, 128))
 	*now = now.Add(67 * time.Millisecond)
 	s.AdvanceTownSquareAnimation()
-	if tavern.Enabled && tavern.Frame != 0 {
+	if sq.Hover() != nil || tavern.Enabled || tavern.Frame != 0 {
 		t.Fatal("a paint at exactly 67 ms advanced the tavern")
 	}
 	var frames []int

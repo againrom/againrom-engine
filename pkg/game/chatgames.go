@@ -43,6 +43,7 @@ type chatAdapter struct {
 	// oneBlankRow: the empty rows of the unit statistics show as one blank row
 	// (R2-ENGINE-5260).
 	oneBlankRow bool
+	maxStatUnit uint16
 	// echo prints the debug letters' state lines.
 	echo      bool
 	replyTime time.Duration
@@ -131,7 +132,7 @@ var secondChat = chatAdapter{
 	hostOutsideCampaign: true, unlockGate: secondUnlock, trimsBlanks: true,
 	keys:      map[byte]chatKey{'D': chatKeyTurnTrace, 'T': chatKeyScriptTrace, 'Q': chatKeySafeMode, 'H': chatKeyHelp, 'I': chatKeyLastTurn, 'U': chatKeyUnits},
 	help:      []string{"<Alt-h> This help", "<Alt-q> Safe mode on/off", "<Alt-t> Script tracing on/off", "<Alt-i> Last turn full info", "<Alt-d> Turn timings debug", "<Alt-u> XP statistics"},
-	replyTime: 5 * time.Second, letterTime: 10 * time.Second, timeUnit: time.Microsecond, oneBlankRow: true,
+	replyTime: 5 * time.Second, letterTime: 10 * time.Second, timeUnit: time.Microsecond, oneBlankRow: true, maxStatUnit: 10000,
 	launchLine: secondUnlock, unlockOnLoad: true,
 }
 

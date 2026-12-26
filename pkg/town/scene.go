@@ -529,6 +529,15 @@ func (s *Scene) Advance() {
 				continue
 			}
 			s.setStamp(c, now)
+			if s.spec.Pointer.OnSquareStep && g.Clock == s.desc.Square.Name {
+				switch s.pointerState {
+				case pointerNotSeen, pointerReturned:
+					s.pointerState = pointerReturned
+				default:
+					s.pointerState = pointerMoved
+					s.reactToPointer(s.pointerAt)
+				}
+			}
 		}
 		run := g.Run
 		if g.Pick != nil {
@@ -681,7 +690,7 @@ func (s *Scene) Hover() *HotspotSpec { return s.hover }
 // that waits for a move reacts to a pointer in another place than the last one
 // only: a pointer at rest, from the entry on or later, brings nothing.
 func (s *Scene) Pointer(p image.Point) {
-	if s.spec.Pointer.WaitsForMove {
+	if s.spec.Pointer.WaitsForMove || s.spec.Pointer.OnSquareStep {
 		still := p == s.pointerAt
 		s.pointerAt = p
 		switch s.pointerState {
@@ -695,6 +704,10 @@ func (s *Scene) Pointer(p image.Point) {
 		}
 		s.pointerState = pointerMoved
 	}
+	s.reactToPointer(p)
+}
+
+func (s *Scene) reactToPointer(p image.Point) {
 	prev := s.hover
 	s.hover = s.HotspotAt(p)
 	s.hoverChanged = s.hover != prev
@@ -710,7 +723,8 @@ func (s *Scene) Pointer(p image.Point) {
 // PointerWaits reports whether the entry's pointer has not moved yet on a scene
 // that waits for it.
 func (s *Scene) PointerWaits() bool {
-	return s.spec.Pointer.WaitsForMove && s.pointerState < pointerMoved
+	return s.spec.Pointer.WaitsForMove && s.pointerState < pointerMoved ||
+		s.spec.Pointer.OnSquareStep && s.pointerState == pointerResting
 }
 
 // Click runs a hotspot's click program and answers the menu it names, if any.

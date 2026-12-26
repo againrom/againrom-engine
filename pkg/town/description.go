@@ -149,6 +149,7 @@ type PointerSpec struct {
 	Every        []Op     `json:"every"`
 	Off          []Op     `json:"off"`
 	WaitsForMove bool     `json:"waits-for-move"`
+	OnSquareStep bool     `json:"on-square-step,omitempty"`
 	Cite         []string `json:"cite"`
 }
 

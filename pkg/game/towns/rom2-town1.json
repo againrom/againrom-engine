@@ -93,9 +93,10 @@
     {"name": "school", "tip": 234, "cite": ["R2-ENGINE-241"]}
   ],
   "pointer": {
+    "on-square-step": true,
     "every": [{"drive": "guard", "dir": 1, "cite": ["R2-ENGINE-241", "R2-ENGINE-243"]}],
     "off": [{"clear-latch": ["shop"], "cite": ["R2-ENGINE-241"]}],
-    "cite": ["R2-ENGINE-241"]
+    "cite": ["R2-ENGINE-241", "R2-ENGINE-5752"]
   },
   "sounds": {
     "slots": [

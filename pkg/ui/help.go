@@ -28,7 +28,6 @@ const (
 	// (422,56)-(446,267), the text control's right edge less 2 (MENU-079).
 	helpBarW      = 24
 	helpBarNarrow = 0x1a
-	helpBarLeft   = 422
 
 	// The OK button is 96x24 at (196,300), panel-local (MENU-079).
 	helpButtonX, helpButtonY = 196, 300
@@ -80,20 +79,28 @@ func helpGeometryOf(f *text.Font, s string) helpGeometry {
 		return g
 	}
 	h := f.Height()
-	rows := helpBodyH / (h + helpRowExtra)
-	bodyH := rows*(h+helpRowExtra) + helpHeightExtra
+	bodyH := textControlHeight(helpBodyH, h)
 	pitch := h + noticePitch
 	g.visible = bodyH / pitch
 	g.body = image.Rect(helpBodyX, helpBodyY, helpBodyX+helpBodyW, helpBodyY+bodyH)
 	g.text = g.body
 	n := len(dialogueFlow(f, s, g.body.Dx()))
 	if n*pitch > bodyH {
-		g.text.Max.X = g.body.Max.X - helpBarNarrow
-		g.bar = image.Rect(helpBarLeft, g.body.Min.Y, helpBarLeft+helpBarW, g.body.Max.Y)
+		g.text, g.bar = textBesideScrollBar(g.body)
 		n = len(dialogueFlow(f, s, g.text.Dx()))
 	}
 	g.lines = n
 	return g
+}
+
+func textControlHeight(height, fontHeight int) int {
+	row := fontHeight + helpRowExtra
+	return height/row*row + helpHeightExtra
+}
+
+func textBesideScrollBar(body image.Rectangle) (image.Rectangle, image.Rectangle) {
+	body.Max.X -= helpBarNarrow
+	return body, image.Rect(body.Max.X, body.Min.Y, body.Max.X+helpBarW, body.Max.Y)
 }
 
 func (g helpGeometry) maxScroll() int { return max(g.lines-g.visible, 0) }
@@ -111,7 +118,9 @@ func (v *Viewer) OpenHelp(body string) bool {
 }
 
 // HelpOpen reports whether the help panel is the open notice.
-func (v *Viewer) HelpOpen() bool { return v.help != nil && v.NoticeOpen() }
+func (v *Viewer) HelpOpen() bool {
+	return v.help != nil && v.noticeKind.row().dialogue && v.NoticeOpen()
+}
 
 // HelpPanel is the layout the open help panel is drawn with and its body, for a
 // witness that composes the panel itself because the map screen draws straight
@@ -125,7 +134,7 @@ func (v *Viewer) HelpPanel() (Dialog, string, bool) {
 
 // HelpScroll is the index of the first visible line and the largest index.
 func (v *Viewer) HelpScroll() (first, last int) {
-	if v.help == nil {
+	if !v.HelpOpen() {
 		return 0, 0
 	}
 	return v.help.scroll, v.help.geo.maxScroll()
@@ -133,7 +142,7 @@ func (v *Viewer) HelpScroll() (first, last int) {
 
 // HelpLines is the number of wrapped lines and how many the body shows.
 func (v *Viewer) HelpLines() (lines, visible int) {
-	if v.help == nil {
+	if !v.HelpOpen() {
 		return 0, 0
 	}
 	return v.help.geo.lines, v.help.geo.visible
@@ -158,11 +167,15 @@ func (v *Viewer) helpApply(l Dialog) Dialog {
 	g := v.helpGeo()
 	l.Box = image.Rect(helpBoxX, helpBoxY, helpBoxX+helpBoxW, helpBoxY+helpBoxH)
 	l.Text, l.Scrollbar = g.text, g.bar
-	l.ScrollbarTopHot, l.ScrollbarBottomHot = v.help.topHot, v.help.bottomHot
 	l.Portrait, l.TextBesidePortrait = image.Rectangle{}, image.Rectangle{}
 	l.Button = image.Rect(helpButtonX, helpButtonY, helpButtonX+helpButtonW, helpButtonY+helpButtonH)
 	l.Ink = helpInk
-	l.FirstLine = min(v.help.scroll, g.maxScroll())
+	return v.applyTextScroll(l)
+}
+
+func (v *Viewer) applyTextScroll(l Dialog) Dialog {
+	l.ScrollbarTopHot, l.ScrollbarBottomHot = v.help.topHot, v.help.bottomHot
+	l.FirstLine = min(v.help.scroll, v.help.geo.maxScroll())
 	if len(v.helpScroll) > 0 {
 		art := DialogFrame{}
 		if l.Frame != nil {

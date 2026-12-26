@@ -51,14 +51,27 @@ func TestSecondGameFailurePageGeometry(t *testing.T) {
 	v.SetFont(f)
 	v.SetMissionScreen(MissionScreen{NoticeOnScreen: true, Outcome: SecondGameOutcomeReport()})
 	word := strings.Repeat("a", 250/f.Advance("a")) + " "
-	for _, c := range []struct{ lines, top, height int }{{0, 156, 232}, {1, 156, 232}, {2, 124, 296}, {4, 124, 296}, {5, 92, 360}, {40, 56, 424}} {
+	for _, c := range []struct{ lines, top, height int }{{0, 156, 232}, {1, 156, 232}, {2, 124, 296}, {4, 124, 296}, {5, 92, 360}, {6, 124, 296}, {40, 124, 296}} {
 		v.SetNotice(strings.TrimSpace(strings.Repeat(word, c.lines)), NoticeFailure)
 		if got, want := screenBox(v, NoticeFailure), image.Rect(76, c.top, 564, c.top+c.height); got != want {
 			t.Fatalf("%d lines: failure page %v, want %v", c.lines, got, want)
 		}
 		l := v.noticeLayout()
+		width := 408
+		if c.lines > 5 {
+			width = 382
+			if l.Text.Max.Y != 146 || l.Scrollbar != image.Rect(422, 68, 446, 146) || v.HelpOpen() {
+				t.Fatalf("%d lines: text %v, bar %v, help %v", c.lines, l.Text, l.Scrollbar, v.HelpOpen())
+			}
+			v.helpStep(false, false, false, true)
+			if got := v.noticeLayout().FirstLine; got != min(3, c.lines-4) {
+				t.Fatalf("%d lines: first after Page Down = %d", c.lines, got)
+			}
+		} else if !l.Scrollbar.Empty() || v.help != nil {
+			t.Fatalf("%d lines: unexpected scrollbar", c.lines)
+		}
 		if h := c.height; l.Button != image.Rect(61, h-96, 427, h-72) || l.SecondaryButton != image.Rect(61, h-72, 427, h-48) ||
-			l.Text.Min != image.Pt(40, 68) || l.Text.Dx() != 408 || l.Text.Max.Y > l.Button.Min.Y {
+			l.Text.Min != image.Pt(40, 68) || l.Text.Dx() != width || l.Text.Max.Y > l.Button.Min.Y {
 			t.Fatalf("%d lines: text %v, buttons %v %v", c.lines, l.Text, l.Button, l.SecondaryButton)
 		}
 		lines := layoutDialog(l, f).Lines

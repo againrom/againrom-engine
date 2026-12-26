@@ -2174,6 +2174,7 @@ type panelKey struct {
 // old atlas's pixels on screen.
 func (v *Viewer) SetFont(f *text.Font) {
 	v.font = f
+	v.refreshOutcomeScroll()
 	v.panelSerial++
 	v.panelHUD.pic = nil
 	v.noticeSerial++

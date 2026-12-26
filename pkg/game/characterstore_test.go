@@ -221,6 +221,14 @@ func TestCharacterStoreListsEachGamesFolder(t *testing.T) {
 	}
 }
 
+func TestEqualCharacterTimesKeepDirectoryOrder(t *testing.T) {
+	files := []characterFile{{File: "z.a2c"}, {File: "a.a2c"}, {File: "b.a2c", Time: time.Unix(1, 0)}}
+	slices.SortStableFunc(files, newestFirst)
+	if files[0].File != "b.a2c" || files[1].File != "z.a2c" || files[2].File != "a.a2c" {
+		t.Fatalf("newest first with stable ties: %v", files)
+	}
+}
+
 // An absent character folder lists nothing and is not created.
 func TestCharacterStoreAbsentFolderListsNothing(t *testing.T) {
 	profile := t.TempDir()

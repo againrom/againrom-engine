@@ -256,6 +256,29 @@ func TestInnActorFindsATalkPatronInTheUnits(t *testing.T) {
 	}
 }
 
+func TestInnActorPrefersStageBeforeRawNumber(t *testing.T) {
+	input := innTalkPatronInput()
+	input.campaign.bank[secondHireStage] = 70
+	rows := input.install.Table.Units.(dbCollection)
+	add := func(name string, key int32) {
+		params := append([]int32(nil), rows[1].params...)
+		params[55] = key
+		rows = append(rows, dbEntry{name: name, params: params})
+		input.install.Table.Units = rows
+	}
+	add("raw neighbour", 686)
+	add("orphan variant", 16815)
+	if got := innActor(secondInnProfile(), 681, input); !got.known || got.member.DefinitionRow != 1 {
+		t.Fatalf("raw fallback took a variant: %+v", got.member)
+	}
+	add("base", 16810)
+	add("stage", 16815)
+	add("", 16815)
+	if got := innActor(secondInnProfile(), 681, input); !got.known || got.member.DefinitionRow != 5 {
+		t.Fatalf("wanted last named stage row, got %+v", got.member)
+	}
+}
+
 func innTalkPatronInput() innActorInput {
 	row := make([]int32, 56)
 	for i := range row {

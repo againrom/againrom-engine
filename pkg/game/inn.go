@@ -532,7 +532,15 @@ func innActorBy(way innActorSource, hire *hireProfile, npc int, in innActorInput
 			m, ok := in.install.townInstall().character(mapload.CharacterSpec{NPC: int32(npc)}, in.install.localizedNPCName(npc-1, ""), in.party)
 			return innPerson{member: m, known: ok}, true
 		}
-		m, ok := mapload.CampaignActor(in.install.Table, mapload.CampaignActorSpec{Profile: mapload.CampaignActorProfile{ServerBase: int32(npc), PlayerCharacter: true, UnitPerson: true}}, nil)
+		if npc <= 0 {
+			return innPerson{}, true
+		}
+		spec := mapload.CampaignActorSpec{Profile: bankActor, Identity: npc}
+		spec.Profile.PlayerCharacter, spec.Profile.UnitPerson = true, true
+		if in.campaign != nil {
+			spec.Stage = int(in.campaign.bank[secondHireStage])
+		}
+		m, ok := mapload.CampaignActor(in.install.Table, spec, nil)
 		return innPerson{member: m, known: ok}, true
 	}
 	return innPerson{}, false

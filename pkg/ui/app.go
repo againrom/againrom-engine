@@ -1662,8 +1662,12 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 		}
 	} else if a.flow.noticeOpen() {
 		if hv := a.flow.viewer; hv.help != nil {
-			hv.helpTab(windowWalk(in) != 0)
-			hv.helpKeys(in.Up, in.Down, in.PageUp, in.PageDown)
+			if hv.HelpOpen() {
+				hv.helpTab(windowWalk(in) != 0)
+				hv.helpKeys(in.Up, in.Down, in.PageUp, in.PageDown)
+			} else {
+				hv.helpStep(false, false, in.PageUp, in.PageDown)
+			}
 			if hv.helpPointer(in) {
 				in.PrimaryPressed = false
 			}

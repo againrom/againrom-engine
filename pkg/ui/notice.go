@@ -970,6 +970,23 @@ func (v *Viewer) SetNotice(s string, kind NoticeKind) {
 	if kind.row().terminal {
 		v.noticeTerminal = true
 		v.refreshFailureLoad()
+		v.refreshOutcomeScroll()
+	}
+}
+
+func (v *Viewer) refreshOutcomeScroll() {
+	if !v.noticeOpen || !v.noticeKind.row().terminal {
+		return
+	}
+	l := v.noticeLayouts[v.noticeKind].WithBody(v.font, v.notice)
+	if l.Scrollbar.Empty() || v.font == nil {
+		v.help = nil
+		return
+	}
+	g := helpGeometry{font: v.font, text: l.Text, bar: l.Scrollbar,
+		lines: len(noticeBodyLines(l, v.font, v.notice, 0)), visible: l.Text.Dy() / (v.font.Height() + l.Pitch)}
+	if v.help == nil || v.help.geo != g {
+		v.help = &helpState{body: v.notice, cur: -1, geo: g}
 	}
 }
 
@@ -1082,6 +1099,9 @@ func (v *Viewer) noticeLayout() Dialog {
 			}
 		}
 		l = l.WithBody(v.font, v.notice)
+		if v.help != nil {
+			l = v.applyTextScroll(l)
+		}
 	}
 	return l
 }

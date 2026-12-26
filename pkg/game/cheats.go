@@ -286,9 +286,10 @@ func (mw *mapWorld) cardKnowledge(e sim.Entity) int {
 }
 
 // unitStatRow is one entity's part in the Mission units stats readout: its
-// kind (Class), the name shown for its kind, whether it is a Human, and its
+// kind (row key), the name shown for its kind, whether it is Human, and its
 // experience.
 type unitStatRow struct {
+	broken   bool
 	kind     int32
 	name     string
 	humanoid bool
@@ -311,13 +312,20 @@ func unitStatisticsLines(rows []unitStatRow) []string {
 	monsters, monsterXP := 0, uint64(0)
 	var kinds []kindStat
 	for _, r := range rows {
-		if r.humanoid {
+		if r.broken {
+			lines = append(lines, "Broken unit detected")
+			continue
+		}
+		if r.humanoid || r.kind == 0 {
 			humans++
 			humansXP += r.xp
 			continue
 		}
 		monsters++
 		monsterXP += r.xp
+		if r.kind < 1 || r.kind > 199 {
+			continue
+		}
 		i := -1
 		for j := range kinds {
 			if kinds[j].kind == r.kind {
@@ -353,19 +361,26 @@ func unitStatisticsLines(rows []unitStatRow) []string {
 // no body past its teardown (AI-LIST-003, TRIG-OFFMAP-041, HERO-DEATH-026).
 func (mw *mapWorld) cheatUnitStatistics() {
 	var rows []unitStatRow
-	oneBlank, relations := mw.chatGame().oneBlankRow, mw.world.Relations()
+	chat, relations := mw.chatGame(), mw.world.Relations()
 	for _, e := range mw.world.Entities() {
 		if !relations.Hostile(mw.localSlot, e.Owner) || e.OffMap || e.ReachedTeardown() {
 			continue
 		}
+		if chat.maxStatUnit != 0 && e.MapUnitID > chat.maxStatUnit {
+			rows = append(rows, unitStatRow{broken: true})
+			continue
+		}
 		row := unitStatRow{kind: e.Class, humanoid: e.Humanoid, xp: uint64(max(0, e.ExperienceValue()))}
+		if e.SourceBinding.Class != 0 {
+			row.kind = int32(e.SourceBinding.TokenRow)
+		}
 		if !e.Humanoid {
 			row.name = mw.shownName(e.ID)
 		}
 		rows = append(rows, row)
 	}
 	for i, line := range unitStatisticsLines(rows) {
-		if oneBlank && line == "" {
+		if chat.oneBlankRow && line == "" {
 			if i > 0 {
 				continue
 			}

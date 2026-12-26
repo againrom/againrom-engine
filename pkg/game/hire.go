@@ -197,17 +197,20 @@ const (
 	secondHireStage        = 768
 )
 
+var bankActor = mapload.CampaignActorProfile{ServerBase: 10000, ServerStride: 10, StageDivisor: 10, StageBias: -2}
+
 // bankHires is the second game's hire: hire h resolves through the Humans
 // or Units row keyed 10000+10h and its stage variant. A hire toggles the
 // row's selection word, and mission entry builds each hire whose selection
 // and availability are set.
 var bankHires = hireProfile{
 	rows: func() []hireRow {
+		arm := bankActor
+		arm.Temporary, arm.RowFigure, arm.RowRotation, arm.RowDefinition = true, true, true, true
 		rows := make([]hireRow, secondHireSlots)
 		for i := range rows {
 			rows[i] = hireRow{identity: i + 1, selection: secondHireSelection + i, availability: secondHireAvailability + i, town: secondHireTown + i, stage: secondHireStage,
-				arm: mapload.CampaignActorProfile{ServerBase: 10000, ServerStride: 10, StageDivisor: 10, StageBias: -2,
-					Temporary: true, RowFigure: true, RowRotation: true, RowDefinition: true}}
+				arm: arm}
 		}
 		return rows
 	}(),

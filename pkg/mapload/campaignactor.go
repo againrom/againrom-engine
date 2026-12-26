@@ -56,18 +56,17 @@ func CampaignActor(t *Table, s CampaignActorSpec, party []PartyMember) (PartyMem
 	}
 	if profile.ServerBase != 0 {
 		key := profile.ServerBase + profile.ServerStride*int32(s.Identity)
-		row = campaignKeyRow(t.Humans, key, false)
-		if row == 0 {
-			row, unit = campaignKeyRow(t.Units, key, true), true
-		}
-		collection := t.Humans
-		if unit {
-			collection = t.Units
-		}
-		if profile.StageDivisor != 0 {
+		row, unit = campaignKeyRow(t, key)
+		if row == 0 && profile.ServerStride != 0 && s.Identity > 0 {
+			row, unit = campaignKeyRow(t, int32(s.Identity))
+		} else if row != 0 && profile.StageDivisor != 0 {
+			collection, find := t.Humans, data.FindHumanByServerID
+			if unit {
+				collection, find = t.Units, data.FindUnitByServerID
+			}
 			for suffix := int32(1); suffix <= 9; suffix++ {
-				if campaignKeyRow(collection, key+suffix, unit) != 0 {
-					if variant := campaignKeyRow(collection, key+int32(profile.StageBias+s.Stage/profile.StageDivisor), unit); variant != 0 {
+				if find(collection, key+suffix) != 0 {
+					if variant := find(collection, key+int32(profile.StageBias+s.Stage/profile.StageDivisor)); variant != 0 {
 						row = variant
 					}
 					break
@@ -135,20 +134,9 @@ func CampaignActor(t *Table, s CampaignActorSpec, party []PartyMember) (PartyMem
 	return p, true
 }
 
-func campaignKeyRow(c data.Collection, key int32, unit bool) int {
-	if c != nil {
-		for i := c.Len() - 1; i > 0; i-- {
-			if c.EntryName(i) == "" {
-				continue
-			}
-			id, ok := data.HumanServerID(c.EntryParams(i))
-			if unit {
-				id, ok = data.UnitServerID(c.EntryParams(i))
-			}
-			if ok && id == key {
-				return i
-			}
-		}
+func campaignKeyRow(t *Table, key int32) (int, bool) {
+	if row := data.FindHumanByServerID(t.Humans, key); row != 0 {
+		return row, false
 	}
-	return 0
+	return data.FindUnitByServerID(t.Units, key), true
 }

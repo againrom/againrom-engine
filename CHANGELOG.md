@@ -288,6 +288,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Before creating a hero, you can hold the left mouse button and drag across the difficulty pictures to change the selection.
 - [ROM1] The `#create` command now accepts the word `Gold` in any letter case.
 - [BASE] Loading a save with a single projectile number stored instead of a list now restores the right projectile.
+- [ROM2] In the first town a resting pointer now triggers the building sound and hint on the next square animation step. Moving the pointer still works immediately.
+- [ROM2] Long mission failure messages now scroll so you can read the last lines.
+- [BASE] Characters saved at the same time stay in the order their folder lists them.
 
 ### For map makers and modders
 
@@ -410,6 +413,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Shops roll again when an enchantment has no name. If all weights are zero, the shop spends all 100 attempts before skipping the item.
 - [BASE] For text settings in .reg files, the game reads the first string of a list or the low 32 bits of a floating-point number as a signed integer.
 - [BASE] If an integer list in a .reg file ends partway through a number, the game reads all the complete numbers.
+- [BASE] Alt+U groups hostile creatures by their Units row and lists rows 1 through 199.
+- [ROM2] Alt+U flags unit numbers above 10000 and leaves them out of the totals.
+- [ROM2] Inn speakers use the current campaign stage when a matching character is available. The speaker number still works as a fallback.
+- [ROM2] When several creatures share a server ID, maps and saved kill counts use the last named row in the Units table.
 
 ## 0.180.0
 

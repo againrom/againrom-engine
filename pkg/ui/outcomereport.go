@@ -35,7 +35,13 @@ type pageFit struct{ Tail, Below int }
 // stops at the last frame tile the design space holds (R2-ENGINE-5438).
 func (l Dialog) fitPage(f *text.Font, s string) Dialog {
 	lines := len(noticeBodyLines(l, f, s, 0))
-	l.Text.Max.Y = l.Text.Min.Y + lines*(f.Height()+l.Pitch)
+	height := textControlHeight(l.Text.Dy(), f.Height())
+	if lines*f.Height() > height {
+		l.Text.Max.Y = l.Text.Min.Y + height
+		l.Text, l.Scrollbar = textBesideScrollBar(l.Text)
+	} else {
+		l.Text.Max.Y = l.Text.Min.Y + lines*(f.Height()+l.Pitch)
+	}
 	_, h := snapDialogSize(0, min(l.Text.Max.Y+l.Fit.Tail, frame.H-l.Fit.Below))
 	top := min((frame.H-h)/2, frame.H-h-l.Fit.Below)
 	h += l.Fit.Below

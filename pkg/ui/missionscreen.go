@@ -86,6 +86,7 @@ func (v *Viewer) SetMissionScreen(s MissionScreen) {
 	v.missionScreen = s
 	v.noticeLayouts[NoticeSuccess] = s.Outcome.Success.onto(v.noticeLayouts[NoticeSuccess], AuthoredSuccessLayout())
 	v.noticeLayouts[NoticeFailure] = s.Outcome.Failure.onto(v.noticeLayouts[NoticeFailure], AuthoredFailureLayout())
+	v.refreshOutcomeScroll()
 	v.noticeSerial++
 	v.noticeHUD.pic = nil
 	v.syncMapViewport()

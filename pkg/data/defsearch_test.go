@@ -191,7 +191,7 @@ func TestTheThreeSearchesReadThreeDifferentColumns(t *testing.T) {
 	}
 }
 
-func TestTheUnitServerIDSearchRunsUpward(t *testing.T) {
+func TestTheUnitServerIDSearchRunsDownward(t *testing.T) {
 	wide := func(id int32) []int32 {
 		p := sentinelRow(unitServerIDSlot + 1)
 		p[unitServerIDSlot] = id
@@ -204,8 +204,8 @@ func TestTheUnitServerIDSearchRunsUpward(t *testing.T) {
 		{name: "late", params: wide(7)},
 		{name: "short", params: []int32{7}},
 	}
-	if got := FindUnitByServerID(c, 7); got != 2 {
-		t.Errorf("FindUnitByServerID = %d, want 2", got)
+	if got := FindUnitByServerID(c, 7); got != 3 {
+		t.Errorf("FindUnitByServerID = %d, want 3", got)
 	}
 	if got := FindUnitByServerID(c, 8); got != NotFound {
 		t.Errorf("FindUnitByServerID = %d, want NotFound", got)

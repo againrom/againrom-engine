@@ -55,14 +55,14 @@ func FindUnit(c Collection, typeID, face int32) int {
 	})
 }
 
-// FindHumanByType walks c ascending from index 1 and returns the first entry
-// whose typeID column equals the key.
 func FindUnitByServerID(c Collection, serverID int32) int {
-	return ascending(c, func(p []int32) bool {
+	return descending(c, func(p []int32) bool {
 		return slotEquals(p, unitServerIDSlot, serverID)
 	})
 }
 
+// FindHumanByType walks c ascending from index 1 and returns the first entry
+// whose typeID column equals the key.
 func FindHumanByType(c Collection, typeID int32) int {
 	return ascending(c, func(p []int32) bool {
 		return slotEquals(p, humanTypeIDSlot, typeID)
