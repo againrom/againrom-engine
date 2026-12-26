@@ -334,6 +334,7 @@ func (a *app) inspectBase(path string) {
 func (a *app) selfDir() string { return filepath.Dir(a.selfPath) }
 
 func (a *app) rescan() {
+	a.dropSettingFocus()
 	a.scan, a.scanErr = mod.Scan(a.s.modsDir(a.selfDir()))
 	a.declared = map[string]declaredSetts{}
 	a.missions = map[string]declaredMissions{}
@@ -1334,13 +1335,16 @@ func (a *app) tab() {
 	if a.folderDialogResults != nil {
 		return
 	}
-	for n := 0; n < int(fieldCount); n++ {
-		a.focus = a.focus%(fieldCount-1) + 1
-		if a.hasField(a.focus) && a.fieldShown(a.focus) {
-			break
+	a.dirty = true
+	next := a.focus
+	for n := 0; n < int(fieldCount)-1; n++ {
+		next = next%(fieldCount-1) + 1
+		if a.fieldShown(next) && a.hasField(next) {
+			a.focus = next
+			return
 		}
 	}
-	a.dirty = true
+	a.focus = fNone
 }
 
 // pasteText pastes the first line of the clipboard into the focused field.
@@ -1367,13 +1371,18 @@ func (a *app) wheel(p image.Point, lines int) {
 		if p.In(l.area) {
 			a.scroll[i] += lines
 			a.dirty = true
-			// A setting field is a row in view; scrolled, it would edit
-			// another setting.
-			if i == listSettings && a.focus >= fSetting0 && a.focus < fSetting0+settingRows {
-				a.focus = fNone
+			if i == listSettings {
+				a.dropSettingFocus()
 			}
 			return
 		}
+	}
+}
+
+func (a *app) dropSettingFocus() {
+	// A scroll or rescan can put a different setting in the focused row.
+	if a.focus >= fSetting0 && a.focus < fSetting0+settingRows {
+		a.focus = fNone
 	}
 }
 

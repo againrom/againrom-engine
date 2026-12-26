@@ -18,14 +18,13 @@ func (f *fakeLatchShopTown) ShopScreen() ShopScreenView {
 
 // townLatchSite is a former town latch; count is its activations.
 // near is off the control on its own panel; leaving that panel for outside
-// forgets the press where panel is set. focusKeeps: the shop buttons' press
-// survives a lost focus, as before.
+// forgets the press where panel is set. A lost focus cancels the press
+// even if the pointer stays on the button.
 type townLatchSite struct {
 	app             *App
 	inside, outside image.Point
 	near            image.Point
 	count           func() int
-	focusKeeps      bool
 	panel           bool
 }
 
@@ -98,7 +97,7 @@ var townLatchSites = []struct {
 		town := &fakeLatchShopTown{fakeTipShopCrossingTown{mask: shopTestMask()}}
 		a := latchTownApp(t, town)
 		inside, _ := sampleInside(shopButtonRects[1])
-		return townLatchSite{app: a, inside: inside, outside: image.Pt(320, 2), near: image.Pt(466, 2), panel: true, focusKeeps: true, count: func() int {
+		return townLatchSite{app: a, inside: inside, outside: image.Pt(320, 2), near: image.Pt(466, 2), panel: true, count: func() int {
 			n := 0
 			for _, c := range town.clicked {
 				if c.Kind == ShopControlButton {
@@ -151,7 +150,7 @@ func TestTownLatchesRunTheKitCases(t *testing.T) {
 				t.Fatal(err)
 			}
 			s.pointer(t, "release", s.inside)
-			return s.count(), boolCount(s.focusKeeps)
+			return s.count(), 0
 		}},
 	}
 	for _, site := range townLatchSites {

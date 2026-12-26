@@ -75,6 +75,44 @@ func purseCenter(t *testing.T, v *Viewer) (int, int) {
 	return packCellCenter(t, v, 1)
 }
 
+func TestPackDragDoesNotOutliveMapInput(t *testing.T) {
+	for _, interrupt := range []appInput{{Unfocused: true}, {Escape: true}, {Enter: true}, {Help: true}} {
+		a, v := purseApp(t)
+		a.SetCheatCommands(func(string) {}, nil)
+		v.SetFont(messageFont())
+		a.flow.words.HelpText = "help"
+		v.SetWords(a.flow.words)
+		g := purseGesture{t, a}
+		x, y := packCellCenter(t, v, 0)
+		g.press(x, y, false)
+		g.move(x+3*TapSlop, y, false)
+		if !v.dragActive {
+			t.Fatal("the item did not lift")
+		}
+		interrupt.Viewer.PrimaryDown = true
+		g.key(interrupt)
+		switch {
+		case interrupt.Escape && a.Screen() != ScreenGameMenu:
+			t.Fatal("Escape did not open the menu")
+		case interrupt.Enter && !a.cheatChatOpen():
+			t.Fatal("Enter did not open chat")
+		case interrupt.Help && !v.HelpOpen():
+			t.Fatal("Help did not open")
+		}
+		if !interrupt.Unfocused {
+			g.key(appInput{Escape: true})
+		}
+		if a.Screen() != ScreenMap || v.popupOpen() || a.cheatChatOpen() || v.dragActive || v.invGrab {
+			t.Fatalf("menu %v, chat %v, help %v, screen %v, dragging %v, captured %v", interrupt.Escape, interrupt.Enter, interrupt.Help, a.Screen(), v.dragActive, v.invGrab)
+		}
+		gx, gy := g.ground()
+		g.release(gx, gy)
+		if _, _, _, _, ok := v.TakeInventoryDrop(); ok {
+			t.Fatal("the interrupted gesture dropped an item")
+		}
+	}
+}
+
 // The purse drag reserves one thousand in the preview without touching the
 // stored subject, and a release on the ground spends that share as a request
 // that names the selected unit. No item request is raised.

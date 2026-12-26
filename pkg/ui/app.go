@@ -1219,6 +1219,7 @@ func (a *App) dropWidgetLatches() {
 	f := a.flow
 	a.noticePress.Clear()
 	a.listPress.Clear()
+	a.clearShopDrag()
 	f.menuPress.Clear()
 	f.loadUI.press.Clear()
 	a.media.press.Clear()
@@ -1234,8 +1235,12 @@ func (a *App) dropWidgetLatches() {
 	if f.docPanel != nil {
 		f.docPanel.press.Clear()
 	}
-	if f.viewer != nil {
-		f.viewer.gold.press.Clear()
+	if v := f.viewer; v != nil {
+		v.gold.press.Clear()
+		v.gold.textHeld = false
+		if v.invGrab && !v.goldModalOpen() {
+			v.cancelPointerGesture()
+		}
 	}
 	f.settingsHold = settingsHold{}
 }
@@ -1407,7 +1412,9 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 	a.validateDialoguePointer(in)
 	a.validateWidgetLatches(in)
 	defer func(screen Screen, page gameMenuPage) {
-		if a.flow.screen != screen || a.flow.menuPage != page {
+		v := a.flow.viewer
+		coveredDrag := v != nil && v.invGrab && !v.goldInHand() && (v.popupOpen() || a.cheatChatOpen())
+		if a.flow.screen != screen || a.flow.menuPage != page || coveredDrag {
 			a.dropWidgetLatches()
 		}
 	}(a.flow.screen, a.flow.menuPage)
@@ -2550,6 +2557,9 @@ func (a *App) stepPicker(in appInput) {
 func (a *App) clearShopDrag() {
 	if a.shopDragArmed && a.shopDragMoved >= itemLift {
 		a.shopLift(a.shopDragOrigin, false)
+		if a.shopDragOrigin.Kind == ShopControlDoll {
+			a.flow.suppressShopDoll(0)
+		}
 	}
 	a.shopDragArmed, a.shopDragOrigin, a.shopDragMoved = false, ShopControl{}, 0
 	a.shopArrow, a.shopDragPath = shopArrowHold{}, windowDragPath{}
@@ -2967,10 +2977,13 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 	// Mouse gestures retain the shelf, pack and trade-table routes. Panel
 	// shortcuts are dispatched above; Escape is handled before screen input.
 	if inShop {
+		if in.Unfocused {
+			return
+		}
 		a.followShopThing(shopView)
-		p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY)
+		p, onFrame := a.windowToNativeFrame(in.CursorX, in.CursorY)
 		l := shopView.layout()
-		forgetOffPanel(&a.shopButtonPress.buttonLatch, p, ok, func(id int) bool { return id < len(l.Button) }, append(l.Button[:len(l.Button):len(l.Button)], l.Buttons)...)
+		forgetOffPanel(&a.shopButtonPress.buttonLatch, p, onFrame, func(id int) bool { return id < len(l.Button) }, append(l.Button[:len(l.Button):len(l.Button)], l.Buttons)...)
 		// An armed press keeps its greatest distance and the doll's
 		// suppression current each frame, the release's too.
 		if a.shopDragArmed {
@@ -2981,7 +2994,7 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 				if d := a.shopDragPath.span(a.place); d > a.shopDragMoved {
 					a.shopDragMoved = d
 				}
-			} else if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
+			} else if onFrame {
 				if d := intmath.Abs(p.X-a.shopPressX) + intmath.Abs(p.Y-a.shopPressY); d > a.shopDragMoved {
 					a.shopDragMoved = d
 				}
@@ -2998,18 +3011,15 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 		}
 		a.flow.suppressShopDoll(suppressSlot)
 
-		// THE WHEEL TURNS THE REGION UNDER THE POINTER (owner, DIV-005). A wheel
-		// event whose pointer is not over the frame at all,
-		wheelAt, onFrame := a.windowToNativeFrame(in.CursorX, in.CursorY)
+		// A wheel step turns the region under the pointer (owner, DIV-005). Resolve
+		// the press or release first, while the cells are still in place.
 		shopRows := shopRegion.WheelStep(in)
 		switch {
-		case shopRows != 0 && onFrame:
-			a.flow.scrollShop(wheelAt, shopRows)
 		case in.PrimaryPressed:
 			// A press over the doll, the shelf or the pack strip may start a
 			// drag; one that never crosses itemLift is a tap at its release.
 			a.shopPressDouble, a.shopArrow = false, shopArrowHold{}
-			if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
+			if onFrame {
 				a.shopPressX, a.shopPressY = p.X, p.Y
 				a.shopDragPath.begin(in.CursorX, in.CursorY)
 				a.shopDragMoved = 0
@@ -3040,7 +3050,6 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 			a.flow.suppressShopDoll(0)
 			// No stale icon is held between two gestures.
 			a.shopDragIcon = nil
-			p, onFrame := a.windowToNativeFrame(in.CursorX, in.CursorY)
 			switch {
 			case a.shopButtonPress.Holds():
 				a.stepShopControl(shopView, in, p, onFrame)
@@ -3127,11 +3136,14 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 					a.syncViewerLayout()
 				}
 			}
-		default:
+		case shopRows == 0 || !onFrame:
 			a.holdShopArrow(shopView, in)
 		}
 		// The page turns after the pointer's act, which names its things by the
 		// cells shown.
+		if shopRows != 0 && onFrame {
+			a.flow.scrollShop(p, shopRows)
+		}
 		if pager, ok := a.flow.town.(ShopPager); ok && in.PageUp != in.PageDown {
 			pager.ShopPageKey(in.PageDown)
 		}

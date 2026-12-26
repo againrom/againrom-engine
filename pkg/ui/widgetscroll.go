@@ -282,6 +282,10 @@ func (s *scrollBarInput) drop() { *s = scrollBarInput{latch: s.latch} }
 
 // step runs one tick of the bar's input and returns the request it makes.
 func (s *scrollBarInput) step(b vScrollBar, p image.Point, ok bool, in appInput) (barRequest, int) {
+	if in.Unfocused {
+		s.reset()
+		return barNone, 0
+	}
 	down := in.Viewer.PrimaryDown && !in.PrimaryReleased
 	if in.PrimaryPressed || s.away && down && ok && b.parts().holds(barBodyPart, p) {
 		s.drop()
@@ -364,7 +368,7 @@ func (s scrollBarInput) active() bool { return s.held != barNone || s.drag || s.
 // reports the pointer over r.
 func (s *scrollBarInput) holdText(r image.Rectangle, p image.Point, ok bool, in appInput) (up, down, on bool) {
 	on = ok && controlLayout{{rect: r}}.holds(0, p)
-	if s.active() || !s.repeat.tick(in) || !on {
+	if in.Unfocused || s.active() || !s.repeat.tick(in) || !on {
 		return false, false, on
 	}
 	down = p.Y > (r.Min.Y+r.Max.Y)/2

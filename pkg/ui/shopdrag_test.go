@@ -150,6 +150,30 @@ type pagedShopTown struct {
 
 func (p *pagedShopTown) ShopPageKey(bool) { p.draggedBefore = len(p.dragged) }
 
+func TestShopDragEndsOnWheelOrFocusLoss(t *testing.T) {
+	for _, lost := range []bool{false, true} {
+		a, town := shopDragTestApp(t)
+		from, to := shopDragDollPoint, shopDragShelfPoint
+		a.step(appInput{CursorX: from.X, CursorY: from.Y, PrimaryPressed: true, Viewer: Input{PrimaryDown: true}}, commandFrozen)
+		move := appInput{CursorX: to.X, CursorY: to.Y, Viewer: Input{PrimaryDown: true}}
+		a.step(move, commandFrozen)
+		if !a.shopDragArmed || town.suppressSlot != 4 {
+			t.Fatal("the worn item did not lift")
+		}
+		if lost {
+			move.Unfocused = true
+			a.step(move, commandFrozen)
+			if a.shopDragArmed || town.suppressSlot != 0 {
+				t.Fatal("the shop still holds the item after losing focus")
+			}
+		}
+		a.step(appInput{CursorX: to.X, CursorY: to.Y, PrimaryReleased: true, WheelY: -1}, commandFrozen)
+		if a.shopDragArmed || town.suppressSlot != 0 || len(town.scrolled) != 1 || len(town.dragged) != boolCount(!lost) {
+			t.Fatalf("lost focus %v, armed %v, slot %d, scrolls %v, drags %v", lost, a.shopDragArmed, town.suppressSlot, town.scrolled, town.dragged)
+		}
+	}
+}
+
 // A page key in the update of the release turns the shelf after the thing that
 // was picked up is on the table.
 func TestPageKeyAtTheReleaseMovesTheThingPickedUp(t *testing.T) {

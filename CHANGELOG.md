@@ -219,6 +219,12 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] If you continue playing after victory and a script sends the defeat message, the defeat screen now opens and the Victory option disappears.
 - [BASE] A dialogue reply can now open another dialogue. In a network game the player who chose the reply answers it.
 - [BASE] Rewards from dialogue replies now show the gold or items received. Completing or failing an objective through a reply plays its sound.
+- [BASE] Turning the mouse wheel as you let go of an item in the shop now finishes the drag before scrolling.
+- [BASE] Switching away from the game cancels a held shop button or item drag. Opening the mission menu, chat or Help also cancels a drag from the pack or the character.
+- [BASE] Switching away from the game stops text selection in Drop Gold and Save, and releases scroll bars in the file browser, Help and mod pages.
+- [BASE] Long mod page titles now fit inside the frame.
+- [Starter] Tab on the About page no longer lets you type into a hidden folder field.
+- [Starter] When the starter scans mods again, typing can no longer change a different setting in the same row.
 
 ### For map makers and modders
 

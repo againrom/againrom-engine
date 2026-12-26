@@ -66,9 +66,9 @@ type pageRules struct {
 	enter       func(a *App, v pageView)
 	emptyChoice func(f *flow, v pageView)
 
-	// unfocused and relisted are what a lost window focus and a new listing do
-	// to the pointer's state.
-	unfocused, relisted func(w *loadWindow)
+	// relisted drops the pointer state on pages that reset it when the list
+	// of files changes.
+	relisted func(w *loadWindow)
 
 	// deletable is asked again at a deletion's answer. refused follows a
 	// deletion that failed, and reselect picks a row after one that did not.
@@ -108,7 +108,6 @@ func init() {
 		chosen:    func(_ *App, v pageView) { v.pick() },
 		moved:     pageView.pick,
 		enter:     (*App).enterPage,
-		unfocused: (*loadWindow).resetPointer,
 		relisted:  (*loadWindow).resetPointer,
 		deletable: (*flow).canDeletePage,
 		// The row that moved up is chosen, or the last one (MENU-655,
@@ -153,8 +152,7 @@ func init() {
 			}
 			return rowOK, false
 		},
-		chosen:    (*App).openRow,
-		unfocused: func(w *loadWindow) { w.press.Clear() },
+		chosen: (*App).openRow,
 		refused: func(v pageView) {
 			v.dropQuestion()
 			v.setFocus(saveListControl)

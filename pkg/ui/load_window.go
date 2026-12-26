@@ -75,7 +75,7 @@ func (w *loadWindow) resetPointer() {
 	w.bar.reset()
 	w.choice.chatBar.reset()
 	w.choice.playersBar.reset()
-	w.rowPressed = false
+	w.rowPressed, w.besidePressed = false, false
 	w.doubled = false
 }
 
@@ -416,7 +416,8 @@ func (a *App) stepPage(v pageView, in appInput) {
 		}()
 	}
 	if in.Unfocused || l == nil {
-		rules.unfocused(v.ui)
+		v.ui.resetPointer()
+		e.textHeld = false
 		return
 	}
 	p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY)

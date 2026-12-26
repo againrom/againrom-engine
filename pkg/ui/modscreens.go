@@ -359,7 +359,7 @@ func (a *App) composeModScreen() (*image.RGBA, error) {
 		at := a.modCentredAt(s, r)
 		put(s, at.X, at.Y)
 	}
-	centred(s.Title, modTitleBox)
+	centred(a.fitModText(s.Title, modTitleBox.Dx()), modTitleBox)
 
 	lines := a.modLines(s)
 	pitch, visible := a.modLineHeight(), a.modVisibleLines()
