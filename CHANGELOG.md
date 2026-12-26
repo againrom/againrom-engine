@@ -304,6 +304,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] An enemy mage who was casting and whose escape by Teleport fails now tries the Teleport again instead of standing idle.
 - [ROM2] Kills for the quest of an inn on the map are counted a moment later and in the order they happened, as in the original.
 - [BASE] Winning the last mission of the campaign no longer stops on a Victory panel: the film, the credits and the hall of fame follow at once.
+- [BASE] Enchanted goods are now drawn as in the original: when an item has no room left for another effect, nothing more is drawn for it. Shops therefore offer a partly different set of goods than before.
 
 ### For map makers and modders
 

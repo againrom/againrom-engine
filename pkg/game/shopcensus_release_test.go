@@ -19,8 +19,8 @@ const shopCensusSeeds = 64
 // loaded, plain arms in counts by their shape (SHOP-468). The two roots ship
 // one item table, so the digests agree.
 var shippedShopCensus = map[string]string{
-	"rom1-en": "3f5988541d27aa182355eec0f0a9952c94ff078ee5fb5309d420c6599e7b2251",
-	"rom1-ru": "3f5988541d27aa182355eec0f0a9952c94ff078ee5fb5309d420c6599e7b2251",
+	"rom1-en": "1544f38f3941d2761c2b11a2fc14a20685f97c488abfcb8d2b26c19ab3373502",
+	"rom1-ru": "1544f38f3941d2761c2b11a2fc14a20685f97c488abfcb8d2b26c19ab3373502",
 }
 
 func censusWrite(h hash.Hash, v ...int64) {

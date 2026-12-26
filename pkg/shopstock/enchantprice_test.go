@@ -87,14 +87,35 @@ func TestEnchantRetriesUnnamedRowsAndSpendsTheLastDraw(t *testing.T) {
 	for _, hit := range []int{2, 99, 100} {
 		src := &seq{values: make([]int, hit)}
 		src.values[hit-1] = 1
-		kind, ok := e.pick(true, 1, src)
+		kind, ok := e.pick(true, 1, 1, 1, src)
 		if ok != (hit < 100) || ok && kind != 2 || src.at != hit {
 			t.Fatalf("named row on draw %d: kind %d, ok %v after %d draws", hit, kind, ok, src.at)
 		}
 	}
 	rows.castPriceRows[1][4], rows.castPriceRows[2][4] = 0, 0
 	src := &seq{values: []int{0}}
-	if _, ok := e.pick(true, 1, src); ok || src.at != 100 {
+	if _, ok := e.pick(true, 1, 1, 1, src); ok || src.at != 100 {
 		t.Fatalf("zero weights: ok %v after %d draws", ok, src.at)
+	}
+}
+
+// An item with no budget or no capacity left draws nothing more: neither a
+// first pick, nor the pick a gate opens after the first effect took it all.
+func TestEnchantPickWithNothingLeftDrawsNothing(t *testing.T) {
+	e := Enchant{Effects: castPriceRows{nil, {1, 1, 10, 3, 1}}, Row: FirstItemPrice}
+	for _, c := range []struct {
+		name  string
+		base  Base
+		draws int
+	}{
+		{"no capacity", Base{Price: 100, Ceiling: 100000, Slot: 1, Fighter: true}, 0},
+		{"no budget", Base{Price: 100, Capacity: 5, Ceiling: 50, Slot: 1, Fighter: true}, 0},
+		{"capacity spent by the first effect", Base{Price: 100, Capacity: 1, Ceiling: 100000, Slot: 1, Fighter: true}, 3},
+	} {
+		src := &seq{values: []int{0}}
+		e.Apply(c.base, src)
+		if src.at != c.draws {
+			t.Errorf("%s: %d draws, want %d", c.name, src.at, c.draws)
+		}
 	}
 }

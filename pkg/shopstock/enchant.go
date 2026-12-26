@@ -148,7 +148,7 @@ func (e Enchant) Apply(b Base, src Source) ([]Effect, int32, bool) {
 			}
 			return EffectDraw{}, false
 		}
-		kind, ok := e.pick(b.Fighter, b.Slot, src)
+		kind, ok := e.pick(b.Fighter, b.Slot, budget, remaining, src)
 		if !ok {
 			return EffectDraw{}, false
 		}
@@ -197,9 +197,10 @@ func (e Enchant) usableBy(kind uint8) int32 {
 }
 
 // pick draws an effect kind by the cumulative weights of the slot's column:
-// slot−1, plus 12 for an item no fighter wears.
-func (e Enchant) pick(fighter bool, slot int, src Source) (uint8, bool) {
-	if e.Effects == nil || slot < 1 || slot > 12 {
+// slot−1, plus 12 for an item no fighter wears. A budget or capacity below 1
+// takes no draw (R2-ENGINE-711).
+func (e Enchant) pick(fighter bool, slot int, budget int64, capacity int32, src Source) (uint8, bool) {
+	if budget < 1 || capacity < 1 || e.Effects == nil || slot < 1 || slot > 12 {
 		return 0, false
 	}
 	column := slot - 1
