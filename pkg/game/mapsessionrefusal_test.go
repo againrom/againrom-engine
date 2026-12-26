@@ -4,8 +4,28 @@ import (
 	"path/filepath"
 	"testing"
 
+	"againrom/pkg/random"
 	"againrom/pkg/ui"
 )
+
+func TestFailedNetworkMapPreparationFreesTheCharacter(t *testing.T) {
+	c := sessionCases()[1]
+	f, _, dir := sessionApp(t, c)
+	file := sessionFile{store: CharacterStore{Dir: filepath.Dir(dir)}, row: secondCharacterFiles, name: c.file, locks: characterLocks{}}
+	g, err := f.newNetGame(file, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Archives.Loose.Overlay(c.mapAt, func() ([]byte, error) { return []byte("cut"), nil })
+	if _, err := g.sessionOpener(c.mapAt, random.Session{}, nil); err == nil {
+		t.Fatal("a cut map opened")
+	}
+	next, err := f.newMapSession(file, c.mapAt)
+	if err != nil {
+		t.Fatalf("the character cannot try again: %v", err)
+	}
+	next.releaseLock()
+}
 
 // A source outside the multiplayer map choice, a name outside the store and
 // a statistic past a byte are refused before any map opens.

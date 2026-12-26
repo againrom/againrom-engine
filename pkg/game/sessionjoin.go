@@ -283,6 +283,7 @@ func (n *netSeat) enterGuest(mw *mapWorld, returning bool) (runningMap, error) {
 	}
 	m.Words, m.Hash = w.SessionWords(), w.Hash()
 	m.Party = mapload.CloneParty(m.Party)
+	m.IDs = slices.Clone(m.IDs)
 	m.Clocks = mw.strikeClocks()
 	if at, ok := mw.mission.returnCells[slot]; ok {
 		m.ReturnCell = &at
@@ -323,8 +324,8 @@ type runningMap struct {
 	Pace       uint8
 	Hash       uint64
 	Words      sim.SessionWords
-	Party      []mapload.PartyMember
-	IDs        []sim.EntityID
+	Party      []mapload.PartyMember  `json:"-"`
+	IDs        []sim.EntityID         `json:"-"`
 	Actors     *SnapshotActorManifest `json:",omitempty"`
 	Random     random.Session
 	world      []byte
@@ -332,10 +333,22 @@ type runningMap struct {
 	ReturnCell *mapload.Cell `json:",omitempty"`
 }
 
+type runningMapHeader struct {
+	runningMap
+	Members []currentPartyMember
+}
+
 // pack is m for the wire: the length of its JSON, the JSON and the byte form,
 // packed.
 func (m runningMap) pack() ([]byte, error) {
-	head, err := json.Marshal(m)
+	if len(m.Party) == 0 || len(m.Party) != len(m.IDs) {
+		return nil, fmt.Errorf("a running map with %d members and %d entities", len(m.Party), len(m.IDs))
+	}
+	header := runningMapHeader{runningMap: m}
+	for i, p := range m.Party {
+		header.Members = append(header.Members, captureCurrentParty(m.IDs[i], p))
+	}
+	head, err := json.Marshal(header)
 	if err != nil {
 		return nil, err
 	}
@@ -362,17 +375,26 @@ func unpackRunningMap(b []byte) (*runningMap, error) {
 		return nil, fmt.Errorf("a running map of %d bytes is cut short", len(raw))
 	}
 	at := 4 + int(binary.BigEndian.Uint32(raw))
-	m := &runningMap{world: raw[at:]}
-	if err := json.Unmarshal(raw[4:at], m); err != nil {
+	var header runningMapHeader
+	if err := json.Unmarshal(raw[4:at], &header); err != nil {
 		return nil, err
 	}
-	if len(m.Party) == 0 || len(m.Party) != len(m.IDs) {
-		return nil, fmt.Errorf("a running map with %d members and %d entities", len(m.Party), len(m.IDs))
+	m := header.runningMap
+	m.world = raw[at:]
+	if len(header.Members) == 0 {
+		return nil, fmt.Errorf("a running map without a party")
+	}
+	for _, p := range header.Members {
+		if p.Member == nil {
+			return nil, fmt.Errorf("no party member for entity %d", p.Entity)
+		}
+		m.Party = append(m.Party, p.restore())
+		m.IDs = append(m.IDs, p.Entity)
 	}
 	if err := m.Clocks.check(); err != nil {
 		return nil, err
 	}
-	return m, nil
+	return &m, nil
 }
 
 // restore makes w the World of m, with t's rows bound to its item codes.

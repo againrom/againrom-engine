@@ -274,7 +274,8 @@ const (
 
 // take adds the packet m, which must follow the last one.
 func (f *mapFetch) take(m NetMapFile) fetchState {
-	if m.Offset != len(f.data) || len(m.Data) == 0 || m.Total > netMapLimit+2*netDialoguesLimit || m.Offset+len(m.Data) > m.Total {
+	if m.Offset != len(f.data) || len(m.Data) == 0 || m.Total > netMapLimit+2*netDialoguesLimit || m.Offset+len(m.Data) > m.Total ||
+		m.Map < 0 || m.Map > min(m.Total, netMapLimit) || m.Offset != 0 && (m.Total != f.total || m.Map != f.size) {
 		return fetchFails
 	}
 	f.total, f.size, f.data = m.Total, m.Map, append(f.data, m.Data...)

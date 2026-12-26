@@ -630,12 +630,7 @@ func (f *FrontEnd) characterFiles(store CharacterStore) ui.CharacterFiles {
 			if err != nil {
 				return nil, err
 			}
-			open, err := f.sessionOpener(s)
-			if err != nil {
-				s.releaseLock()
-				return nil, err
-			}
-			return open, nil
+			return f.sessionOpener(s)
 		},
 	}
 	// An options file that cannot be read gives an empty field.

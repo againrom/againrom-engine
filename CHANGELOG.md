@@ -264,6 +264,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] On Windows and macOS, you can start without a sound device and connect one while playing.
 - [BASE] Rivers, fire and wildlife can be heard again when a film ends or you skip it and return to the mission.
 - [BASE] Film frames now follow the sound already played, even when some of the recording is still buffered.
+- [BASE] When you join a game in progress, character and weapon names keep their original letters. Both players need the updated game.
+- [ROM2] If a network map fails to open, you can try again with the same character.
+- [BASE] A new guest no longer inherits the previous guest's Formation Mode and Auto support settings.
+- [BASE] Maps larger than 16 MiB stay whole when both players already have them. The download limit remains 16 MiB.
 
 ### For map makers and modders
 

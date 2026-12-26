@@ -412,6 +412,7 @@ func (s *mapSession) startParty() []mapload.PartyMember {
 func (f *FrontEnd) sessionOpener(s *mapSession) (ui.MapOpener, error) {
 	open, err := f.prepareFreshGame(missionRequest{party: s.startParty(), fill: sessionEntry(s)}, 0)
 	if err != nil || open == nil {
+		s.releaseLock()
 		return open, err
 	}
 	return func() (*ui.Viewer, ui.MapTick, ui.MapOrder, ui.MapCadence, ui.MapAffect, ui.MapAdvance, ui.MapAttack, ui.MapGrab, ui.MapStance, ui.MapMarch, error) {

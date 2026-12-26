@@ -6,9 +6,40 @@ import (
 	"testing"
 	"time"
 
+	"againrom/pkg/data"
+	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
+
+func TestRunningMapKeepsNamesInTheGameAlphabet(t *testing.T) {
+	m := runningMap{
+		Party: []mapload.PartyMember{
+			{Name: "\xc8\xe2\xe0\xed", Weapon: &data.Weapon{Name: "\xcc\xe5\xf7"}},
+			{Name: "Andr\xe9"},
+		},
+		IDs: []sim.EntityID{7, 42},
+	}
+	b, err := m.pack()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := unpackRunningMap(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Party) != len(m.Party) || len(got.IDs) != len(m.IDs) {
+		t.Fatal("the guest received an incomplete party")
+	}
+	for i, p := range got.Party {
+		if got.IDs[i] != m.IDs[i] || p.Name != m.Party[i].Name {
+			t.Errorf("guest sees %d %q, want %d %q", got.IDs[i], p.Name, m.IDs[i], m.Party[i].Name)
+		}
+	}
+	if w := got.Party[0].Weapon; w == nil || w.Name != m.Party[0].Weapon.Name {
+		t.Errorf("weapon on the guest map: %v", w)
+	}
+}
 
 // joinRunning has the second player press Join and plays until he is taken in.
 func (s *rulesSession) joinRunning(t *testing.T, what string) {

@@ -41,7 +41,7 @@ func (f netMapFiles) whole() []byte {
 // splitMapFiles is whole again as a map of size bytes and its dialogues. An
 // error is dialogues that break a rule; the map is then without them.
 func splitMapFiles(whole []byte, size int) (netMapFiles, error) {
-	size = min(max(size, 0), len(whole), netMapLimit)
+	size = min(max(size, 0), len(whole))
 	f := netMapFiles{data: whole[:size:size]}
 	if size == len(whole) {
 		return f, nil

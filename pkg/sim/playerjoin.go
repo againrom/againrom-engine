@@ -61,6 +61,10 @@ func (w *World) ClearSeat(slot uint32) {
 		w.leaves[slot] = 0
 		return
 	}
+	if w.PlayerLeft(slot) {
+		w.SetAutoCast(slot, 0)
+		w.setCommandFormation(slot, formationDefault)
+	}
 	if c := cloneCurrentPlayers(w.currentPlayers); c != nil && !slices.ContainsFunc(c.Players, func(p SavedGroupPlayer) bool { return p.Slot == slot }) {
 		p := SavedGroupPlayer{ID: 1, Slot: slot}
 		if n := len(c.Players); n != 0 {
