@@ -51,8 +51,11 @@ func TestReleaseShopShelvesRunCheapestFirstInsideEachGroup(t *testing.T) {
 	bought, room, at := shopOrderBuy(t, app, s, first)
 	from := shopRoomShelves[room].shelf
 	rest := shopOrderShelf(t, app, s, room, "after the purchase")
-	if !shopOrderSame(rest, slices.Delete(slices.Clone(first[from]), at, at+1)) {
-		t.Fatalf("buying cell %d of shelf %d moved the elements left on it", at, from)
+	// The one unit's place stays on the shelf, empty, until the shop is left.
+	emptied := slices.Clone(first[from])
+	emptied[at].Count = 0
+	if !shopOrderSame(rest, emptied) {
+		t.Fatalf("buying cell %d of shelf %d moved the elements of it", at, from)
 	}
 	shopOrderSell(t, app, s, shopOrderPackStack(t, s, bought))
 	if back := shopOrderShelf(t, app, s, room, "after selling it back"); !shopOrderSame(back, first[from]) {
@@ -192,7 +195,11 @@ func shopOrderShelf(t *testing.T, app *ui.App, s *townScreen, room int, stage st
 			if k >= len(items) {
 				break
 			}
-			if cell.Price != items[k].Price || cell.Count != uint32(items[k].Count) {
+			price, count := items[k].Price, uint32(items[k].Count)
+			if count == 0 {
+				price = 0 // an emptied place keeps its cell and paints nothing (SHOP-264)
+			}
+			if cell.Price != price || cell.Count != count {
 				t.Fatalf("%s: shelf %d cell %d paints %d x%d, model %d x%d", stage, room, k,
 					cell.Price, cell.Count, items[k].Price, items[k].Count)
 			}

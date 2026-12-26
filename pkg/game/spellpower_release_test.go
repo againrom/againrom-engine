@@ -20,6 +20,10 @@ func powerParty(f *FrontEnd) []mapload.PartyMember {
 		hero.Skill[i] = 100
 	}
 	party[0].Hero = hero
+	// Entry derives the maxima from the statistics (UNIT-1005). Without the
+	// column the companion under the effects keeps the authored pool and
+	// outlives the casts.
+	party[1].Profile.HealthColumn = false
 	party[0].KnownSpells = 1<<24 | 1<<15 | 1<<5 | 1<<18
 	return party
 }

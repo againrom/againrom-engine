@@ -81,6 +81,10 @@ func savedFormationLiteral(t *testing.T, f *FrontEnd) []byte {
 		newGroupSetValue1115(t, p, "Slot", uint32(2-i))
 		newGroupSetValue1115(t, p, "SlotAgain", uint32(2-i))
 		newGroupSetValue1115(t, p, "This", uint32(0x1111*(i+1)))
+		// The control word 0 is the player at this machine, here the actors'
+		// one. A group of a computer player with no player unit near it
+		// sleeps (AI-1048).
+		newGroupSetValue1115(t, p, "Participant", uint32(1-i))
 		for j := range p.Raw {
 			if p.Raw[j].Name == "PRaw32" {
 				for k := 0; k < 31; k++ {

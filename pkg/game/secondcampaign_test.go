@@ -132,8 +132,11 @@ func TestSecondTownTalkProbeReadsTheBoundScreen(t *testing.T) {
 	if unbound == screen {
 		t.Fatal("the uncached town builder returned the bound screen")
 	}
-	if _, open := unbound.TownDialogue(); open {
-		t.Fatal("an unbound screen inherited the bound screen's talk")
+	// The talk stands on the town, so a screen built beside the bound one has
+	// it open, as in the first game, before it read a part (R2-ENGINE-5833):
+	// its page holds none of the bound screen's words or face.
+	if v := unbound.view(); v.Page.Text != "" || v.Page.Face != nil {
+		t.Fatalf("an unbound screen read the bound screen's page: %q", v.Page.Text)
 	}
 	for page, words := range []string{"First page.", "Second page."} {
 		pic, open := screen.TownDialogue()

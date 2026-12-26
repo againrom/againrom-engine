@@ -157,6 +157,10 @@ func TestReleaseStoneCurseStaysStillThroughSAVColdLoadAndExpiry(t *testing.T) {
 			party[0].Hero = data.Hero{Body: 60, Reaction: 60, Spirit: 100}
 			party[0].KnownSpells = 1 << 20
 			party[1].Hero = data.Hero{Body: 26, Reaction: 15}
+			// Entry derives the maxima from the statistics (UNIT-1005). Without
+			// the column the cursed companion keeps the authored pool and
+			// outlives the witness.
+			party[1].Profile.HealthColumn = false
 			a := f.App("Stone Curse witness")
 			a.Layout(1024, 768)
 			if err := a.OpenMission(f.MissionOpenerWith(101, party)); err != nil {

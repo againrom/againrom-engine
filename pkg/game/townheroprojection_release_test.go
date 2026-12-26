@@ -142,10 +142,16 @@ func TestReleaseTownCurrentHeroFieldsThroughF2(t *testing.T) {
 		t.Fatal("next entry lost exact hero")
 	}
 	wantStats[4] = uint16(current.Speed)
+	// Entry derives the maxima from the current statistics and ends the held
+	// ones (UNIT-1005); the pools below them stay.
+	entry := mapload.CloneParty([]mapload.PartyMember{*p})[0]
+	entry.Saved = nil
+	derived, _, _ := mapload.PartySpawnWithTable(entry, f.Table)
+	wantStats[9], wantStats[12] = uint16(derived.HealthMax), uint16(derived.ManaMax)
 	assert("next mission SAVE", cold, skillExport(t, cold, true, "current town hero next mission"))
 	cold.LiveAdvance(3)
 	e, ok := cold.live.world.Entity(cold.live.mission.ids[member])
-	if !ok || e.NativeBasis.Body != int32(wantStats[0]) || e.NativeBasis.BodyKnown == false || e.MaxHP != 257 || e.MaxMana != 113 || e.Mana != 19 || e.HP != 17 {
+	if !ok || e.NativeBasis.Body != int32(wantStats[0]) || e.NativeBasis.BodyKnown == false || e.MaxHP != derived.HealthMax || e.MaxMana != derived.ManaMax || e.Mana != 19 || e.HP != 17 {
 		t.Errorf("next three ticks lost current Body/pools: %+v", e)
 	}
 }

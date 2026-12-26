@@ -101,7 +101,9 @@ func teleportJumpFrontOn(t *testing.T, f *FrontEnd, mission int, scroll bool) (*
 	t.Helper()
 	item := teleportJumpItem(t, f, scroll)
 	party := hasteParty()
-	party[0].Hero = data.Hero{Body: 60, Reaction: 60, Mind: 100, Spirit: 100}
+	// Spirit 90 keeps the maximum mana inside its signed word; at 100 it is
+	// 50803 and the save takes SAVX (DIV-7020).
+	party[0].Hero = data.Hero{Body: 60, Reaction: 60, Mind: 100, Spirit: 90}
 	party[0].Hero.Skill[5] = 100
 	party[0].KnownSpells = 0
 	party[0].CarriedItems = []sim.ItemInstance{item}
