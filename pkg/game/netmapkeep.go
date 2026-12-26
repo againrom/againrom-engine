@@ -204,6 +204,24 @@ func trimKeptMaps(dir, fresh string) {
 	}
 }
 
+func readKeptMapEntry(dir, name, mark string) (MapEntry, bool) {
+	sum, ok := keptMapSum(name)
+	if !ok {
+		return MapEntry{}, false
+	}
+	path := filepath.Join(dir, name)
+	files, err := readKeptMap(path, sum)
+	if err != nil {
+		return MapEntry{}, false
+	}
+	e, err := receivedEntry(name, files, sum)
+	if err != nil {
+		return MapEntry{}, false
+	}
+	e.received = &receivedMap{path: path, sum: sum, mark: mark}
+	return e, true
+}
+
 // listKeptMaps lists the received maps after the install's own. A damaged
 // file, or one with an installed map's name, is left out.
 func (f *FrontEnd) listKeptMaps(store CharacterStore) {
@@ -218,17 +236,10 @@ func (f *FrontEnd) listKeptMaps(store CharacterStore) {
 	}
 	mark := encodeEngineWord(f.Words.Engine.Text("mapchoice.received"), f.textSelector())
 	for _, file := range entries {
-		sum, ok := keptMapSum(file.Name())
-		if !ok || slices.ContainsFunc(f.Maps, func(e MapEntry) bool { return !e.FromArchive && namefold.HostEqual(e.Source, file.Name()) }) {
+		if slices.ContainsFunc(f.Maps, func(e MapEntry) bool { return !e.FromArchive && namefold.HostEqual(e.Source, file.Name()) }) {
 			continue
 		}
-		path := filepath.Join(dir, file.Name())
-		files, err := readKeptMap(path, sum)
-		if err != nil {
-			continue
-		}
-		if e, err := receivedEntry(file.Name(), files, sum); err == nil {
-			e.received = &receivedMap{path: path, sum: sum, mark: mark}
+		if e, ok := readKeptMapEntry(dir, file.Name(), mark); ok {
 			f.Maps = append(f.Maps, e)
 		}
 	}

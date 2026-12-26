@@ -595,6 +595,12 @@ func (f *FrontEnd) characterFiles(store CharacterStore) ui.CharacterFiles {
 	carried := sessionCarries{}
 	locks := characterLocks{}
 	identities := map[string]string{}
+	boundsFor := func(character string) levelBounds {
+		if c, err := f.readStoredCharacter(store, row, character); err == nil {
+			return f.levelBounds(c)
+		}
+		return levelBounds{}
+	}
 	out := ui.CharacterFiles{
 		List: func() ([]ui.SaveEntry, string) {
 			files, skipped, err := listCharacters(dir, row)
@@ -614,12 +620,11 @@ func (f *FrontEnd) characterFiles(store CharacterStore) ui.CharacterFiles {
 		// character's level bounds, and the chosen map is entered with that
 		// character (DIV-5196, DIV-2369).
 		Maps: func(character string) []ui.MapChoiceItem {
-			bounds := levelBounds{}
-			if c, err := f.readStoredCharacter(store, row, character); err == nil {
-				bounds = f.levelBounds(c)
-			}
-			items, _ := f.MultiplayerMapChoice(bounds)
+			items, _ := f.MultiplayerMapChoice(boundsFor(character))
 			return items
+		},
+		MapsFeed: func(character string) ui.MapChoiceFeed {
+			return f.multiplayerMapFeed(boundsFor(character), store)
 		},
 		Enter: func(character, source string) (ui.MapOpener, error) {
 			s, err := f.newMapSession(sessionFile{store: store, row: row, name: character, carried: carried, locks: locks}, source)

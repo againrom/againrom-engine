@@ -445,6 +445,19 @@ func (p *Picker) SetRows(rows []PickerRow) {
 	p.Scroll(0)
 }
 
+// AppendRows adds rows to the end of the list without moving the selection or
+// scroll position.
+func (p *Picker) AppendRows(rows ...PickerRow) {
+	if p == nil || len(rows) == 0 {
+		return
+	}
+	p.rows = append(p.rows, rows...)
+	if p.sel >= len(p.rows) {
+		p.sel = max(0, len(p.rows)-1)
+	}
+	p.Scroll(0)
+}
+
 // Scroll moves the window by d rows without moving the selection: the
 // wheel's travel over a list whose selection is an object the author chose.
 func (p *Picker) Scroll(d int) {

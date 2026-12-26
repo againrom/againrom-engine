@@ -79,13 +79,23 @@ type receivedName struct {
 
 func (m receivedName) Names() []string { return []string{m.name} }
 
+// addedMap reports that source may name a map put into the maps folder after
+// f.Maps was built. Only a list fed from the install's folder holds such a row
+// (multiplayerMapFeed); without a folder f.Maps is the whole list.
+func (in *InstallResources) addedMap(source string) bool {
+	a := in.Archives
+	return a != nil && a.Root != "" && a.Loose != nil && namefold.Component(source) && IsMapPath(source)
+}
+
 // looseMap is the file of the loose map source names.
 func (in *InstallResources) looseMap(source string) ([]byte, error) {
-	i := slices.IndexFunc(in.Maps, func(e MapEntry) bool { return !e.FromArchive && e.Mission == 0 && e.Source == source })
-	if i < 0 {
-		return nil, fmt.Errorf("%s %w", source, errNoSessionMap)
+	if i := slices.IndexFunc(in.Maps, func(e MapEntry) bool { return !e.FromArchive && e.Mission == 0 && e.Source == source }); i >= 0 {
+		return in.mapBytes(in.Maps[i])
 	}
-	return in.mapBytes(in.Maps[i])
+	if in.addedMap(source) {
+		return in.Archives.Loose.ReadFile(source)
+	}
+	return nil, fmt.Errorf("%s %w", source, errNoSessionMap)
 }
 
 // receivedEntry is the list row of a received map under name.

@@ -739,9 +739,7 @@ func (g *netGame) SendChat(text string) {
 	}
 }
 
-// Maps returns the multiplayer map choice rows bounded by both joined
-// characters' level bounds.
-func (g *netGame) Maps() []ui.MapChoiceItem {
+func (g *netGame) mapBounds() levelBounds {
 	bounds := levelBounds{}
 	if c, err := g.f.decodeCharacter(g.file.row, g.self.Character); err == nil {
 		bounds = g.f.levelBounds(c)
@@ -751,8 +749,20 @@ func (g *netGame) Maps() []ui.MapChoiceItem {
 			bounds = intersectLevelBounds(bounds, g.f.levelBounds(c))
 		}
 	}
-	items, _ := g.f.MultiplayerMapChoice(bounds)
+	return bounds
+}
+
+// Maps returns the complete multiplayer map choice rows bounded by both joined
+// characters' level bounds.
+func (g *netGame) Maps() []ui.MapChoiceItem {
+	items, _ := g.f.MultiplayerMapChoice(g.mapBounds())
 	return items
+}
+
+// MapsFeed opens a streaming feed of multiplayer map choice rows bounded by
+// both joined characters' level bounds.
+func (g *netGame) MapsFeed() ui.MapChoiceFeed {
+	return g.f.multiplayerMapFeed(g.mapBounds(), g.file.store)
 }
 
 // Start sends the host's begin with the random session both worlds start

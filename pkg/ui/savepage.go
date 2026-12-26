@@ -432,6 +432,7 @@ type CharacterFiles struct {
 	PrepareDelete func(string) (func() error, error)
 	New           func() *ChargenEntry
 	Maps          func(character string) []MapChoiceItem
+	MapsFeed      func(character string) MapChoiceFeed
 	Enter         func(character, mapSource string) (MapOpener, error)
 	// Sheet is the named character as the character page shows it; false
 	// shows the empty panels.
@@ -464,10 +465,19 @@ type NetGame interface {
 	StartMap(source string)
 	// SendChat sends one chat line over the transport.
 	SendChat(text string)
-	// Maps returns the map choice rows bounded by the joined players' characters.
-	Maps() []MapChoiceItem
+	// MapsFeed opens a stream of map choice rows bounded by the joined players' characters.
+	MapsFeed() MapChoiceFeed
 	// Close ends a game that has not started.
 	Close()
+}
+
+func (c CharacterFiles) hasMaps() bool { return c.MapsFeed != nil || c.Maps != nil }
+
+func (c CharacterFiles) mapFeed(character string) MapChoiceFeed {
+	if c.MapsFeed != nil {
+		return c.MapsFeed(character)
+	}
+	return MapChoiceFeed{First: c.Maps(character)}
 }
 
 // NetLobby is a network game before its start: the map's title, empty

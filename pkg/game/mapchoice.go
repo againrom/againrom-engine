@@ -81,6 +81,23 @@ func (f *FrontEnd) multiplayerItems(kept []MapEntry, bounds levelBounds) []ui.Ma
 	return MultiplayerMapItems(kept, f.textSelector(), rule, f.mapChoiceLevelWords(), f.Words.Engine.Text("mapchoice.level"), bounds)
 }
 
+// multiplayerMapFeed opens a fresh discovery-order stream over the install's
+// maps folder and received-maps folder, or over f.Maps when no disk root exists.
+func (f *FrontEnd) multiplayerMapFeed(bounds levelBounds, store CharacterStore) ui.MapChoiceFeed {
+	if f.Archives == nil || f.Archives.Root == "" {
+		items, _ := f.MultiplayerMapChoice(bounds)
+		return ui.MapChoiceFeed{First: items}
+	}
+	dir, err := DirMaps(f.Archives.Root, f.Archives.Loose)
+	if err != nil {
+		return ui.MapChoiceFeed{}
+	}
+	selector := f.textSelector()
+	mark := encodeEngineWord(f.Words.Engine.Text("mapchoice.received"), selector)
+	return StartMultiplayerMapFeed(dir, keptMapDir(store), mark, selector,
+		filesOf(f.savedGame()).multiplayerMaps, f.mapChoiceLevelWords(), f.Words.Engine.Text("mapchoice.level"), bounds)
+}
+
 // OpenMultiplayerMapChoice opens the multiplayer map choice page on a with the
 // installed game's filtered root maps, no character bounding them, and
 // returns how many maps failed to decode.

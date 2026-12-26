@@ -127,8 +127,17 @@ func TestReleaseTwoEnginesPlayAnInstalledMapOverTCP(t *testing.T) {
 		t.Fatal(err)
 	}
 	sessionKey(t, host, "enter", "enter")
-	maps := host.HeadlessRows()
-	at := slices.IndexFunc(maps, func(r ui.PickerRow) bool { return r.Choosable })
+	var maps []ui.PickerRow
+	at := -1
+	for deadline := time.Now().Add(10 * time.Second); at < 0 && time.Now().Before(deadline); time.Sleep(2 * time.Millisecond) {
+		maps = host.HeadlessRows()
+		if at = slices.IndexFunc(maps, func(r ui.PickerRow) bool { return r.Choosable }); at >= 0 {
+			break
+		}
+		if err := host.HeadlessStep(); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if at < 0 {
 		t.Fatalf("no listed map admits the new character: %+v", maps)
 	}
@@ -357,6 +366,11 @@ func TestReleaseTwoEnginesPlayAnInstalledMapOverTCP(t *testing.T) {
 	// The map choice opens on its first row; the players take the same map again.
 	if host.HeadlessListSelection() != 0 {
 		t.Fatalf("the host's map choice opened on row %d, want the first", host.HeadlessListSelection())
+	}
+	for deadline := time.Now().Add(10 * time.Second); len(host.HeadlessRows()) <= at && time.Now().Before(deadline); time.Sleep(2 * time.Millisecond) {
+		if err := host.HeadlessStep(); err != nil {
+			t.Fatal(err)
+		}
 	}
 	for range at {
 		sessionKey(t, host, "down")

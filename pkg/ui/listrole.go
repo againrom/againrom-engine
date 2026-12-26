@@ -95,24 +95,27 @@ func characterListRole() *listRole {
 	}
 }
 
-// mapListRole is the multiplayer map choice over items: Ok and Cancel close
+// mapListRole is the multiplayer map choice over feed: Ok and Cancel close
 // the page and answer onDone; no row is deleted. A row that cannot be chosen
 // is drawn in the unavailable ink and Ok on it does nothing.
-func mapListRole(items []MapChoiceItem, onDone func(MapChoiceResult)) *listRole {
+func mapListRole(feed MapChoiceFeed, onDone func(MapChoiceResult)) *listRole {
 	return &listRole{
 		roleName: "maps",
 		shownOn:  ScreenLoad,
 		page:     func(f *flow) SavePage { return mapChoicePage(f.mapChoiceWords()) },
 		list: func(f *flow, _ pageView) listing {
+			f.loadUI.choice.setFeed(feed)
+			items := f.loadUI.choice.dedupeItems(feed.First)
 			entries, rows := mapChoiceRowsOf(items, 0, f.mapChoiceWords())
 			message := ""
-			if len(items) == 0 {
+			if len(items) == 0 && f.loadUI.choice.feedClosed {
 				message = f.mapChoiceWords().Empty
 			}
 			return listing{saves: entries, rows: rows, message: message}
 		},
 		accept: (*flow).chooseMap,
 		answer: func(f *flow, chosen string, ok bool) {
+			f.loadUI.choice.stopFeed()
 			if !ok {
 				f.loadUI.choice.reset()
 			}
@@ -308,7 +311,7 @@ func (f *flow) newCharacter() {
 // message line. A host's Change Map comes here again.
 func (f *flow) chooseCharacterMap(character string) {
 	c := f.pages.characterFiles
-	if c.Maps == nil || c.Enter == nil {
+	if !c.hasMaps() || c.Enter == nil {
 		return
 	}
 	back := f.loadBack
@@ -317,7 +320,7 @@ func (f *flow) chooseCharacterMap(character string) {
 		label = f.saves[i].Label
 	}
 	f.loadUI.choice.init(character, label, "", nil)
-	f.openListPage(back, mapListRole(c.Maps(character), func(res MapChoiceResult) {
+	f.openListPage(back, mapListRole(c.mapFeed(character), func(res MapChoiceResult) {
 		if !res.OK {
 			f.characterAgain(back, character)("")
 			return
@@ -347,8 +350,7 @@ func (f *flow) openNetMapChoice(character string, g NetGame) {
 	back := f.loadBack
 	l := g.Lobby()
 	f.loadUI.choice.init(character, "", l.CurrentMap, g)
-	items := g.Maps()
-	f.openListPage(back, mapListRole(items, func(res MapChoiceResult) {
+	f.openListPage(back, mapListRole(g.MapsFeed(), func(res MapChoiceResult) {
 		if !res.OK {
 			g.Close()
 			f.characterAgain(back, character)("")

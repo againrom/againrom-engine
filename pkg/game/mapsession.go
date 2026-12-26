@@ -281,6 +281,13 @@ func (f *FrontEnd) newMapSession(file sessionFile, source string) (*mapSession, 
 			at = i
 		}
 	}
+	if at < 0 && f.addedMap(source) {
+		e := readMapEntry(&dirMaps{loose: f.Archives.Loose}, source, false)
+		if ok, _ := admitsMultiplayerMap(e); ok {
+			kept = append(kept, e)
+			at = len(kept) - 1
+		}
+	}
 	if at < 0 {
 		return nil, fmt.Errorf("%s %w", source, errNoSessionMap)
 	}

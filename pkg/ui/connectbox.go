@@ -225,7 +225,7 @@ func (f *flow) connectionDialog(stage connectStage) Dialog {
 // character file named character. A store without a map choice opens
 // nothing.
 func (f *flow) openConnection(character string) {
-	if c := f.pages.characterFiles; c.Maps == nil || c.Enter == nil {
+	if c := f.pages.characterFiles; !c.hasMaps() || c.Enter == nil {
 		return
 	}
 	f.loadUI.connect.character, f.loadUI.connect.under = character, nil

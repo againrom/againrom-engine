@@ -37,6 +37,15 @@ type MapChoiceItem struct {
 	Row    PickerRow
 }
 
+// MapChoiceFeed streams rows into the open map choice page. First holds rows
+// ready at opening; Items delivers further rows in discovery order and closes
+// when discovery ends; Stop halts discovery without blocking (DIV-7316).
+type MapChoiceFeed struct {
+	First []MapChoiceItem
+	Items <-chan MapChoiceItem
+	Stop  func()
+}
+
 // MapChoiceResult is what the multiplayer map choice page returns when Ok or
 // Cancel closes it.
 type MapChoiceResult struct {
@@ -117,25 +126,71 @@ func mapChoiceHostIconImage() *image.RGBA {
 // mapChoiceState holds the Select map to play page's chat, players list and
 // optional live network game (Change Map).
 type mapChoiceState struct {
-	open         bool
-	game         NetGame
-	lobby        NetLobby
-	character    string
-	localName    string
-	currentMap   string
-	chatLines    []string
-	chat         *Picker
-	chatBar      scrollBarInput
-	chatInput    string
-	chatCaret    int
-	chatFocus    bool
-	players      *Picker
-	playersBar   scrollBarInput
-	lastSelected string
-	hadPeer      bool
+	open          bool
+	game          NetGame
+	lobby         NetLobby
+	character     string
+	localName     string
+	currentMap    string
+	chatLines     []string
+	chat          *Picker
+	chatBar       scrollBarInput
+	chatInput     string
+	chatCaret     int
+	chatFocus     bool
+	players       *Picker
+	playersBar    scrollBarInput
+	lastSelected  string
+	hadPeer       bool
+	feed          *MapChoiceFeed
+	feedClosed    bool
+	seen          map[string]struct{}
+	pendingSelect string
+	pendingStart  string
+}
+
+func (m *mapChoiceState) stopFeed() {
+	if m.feed != nil {
+		if m.feed.Stop != nil {
+			m.feed.Stop()
+		}
+		m.feed = nil
+	}
+}
+
+func (m *mapChoiceState) setFeed(feed MapChoiceFeed) {
+	m.stopFeed()
+	m.seen = nil
+	if feed.Items != nil {
+		cp := feed
+		cp.First = nil
+		m.feed = &cp
+		m.feedClosed = false
+		return
+	}
+	m.feedClosed = true
+}
+
+func (m *mapChoiceState) dedupeItems(items []MapChoiceItem) []MapChoiceItem {
+	if len(items) == 0 {
+		return nil
+	}
+	if m.seen == nil {
+		m.seen = make(map[string]struct{}, len(items))
+	}
+	out := make([]MapChoiceItem, 0, len(items))
+	for _, it := range items {
+		if _, dup := m.seen[it.Source]; dup {
+			continue
+		}
+		m.seen[it.Source] = struct{}{}
+		out = append(out, it)
+	}
+	return out
 }
 
 func (m *mapChoiceState) reset() {
+	m.stopFeed()
 	if m.game != nil {
 		m.game.Close()
 	}
@@ -170,6 +225,7 @@ func (m *mapChoiceState) init(character, localName, currentMap string, game NetG
 	l := game.Lobby()
 	m.lobby = l
 	m.currentMap = l.CurrentMap
+	m.hadPeer = len(l.Players) > 1 && l.Ready || !l.Host && l.Selected != ""
 	m.setPlayers(l.Players, l.LocalSlot)
 	m.setChat(l.Chat)
 }
@@ -317,8 +373,14 @@ func mapChoicePage(w MapChoiceWords) SavePage {
 // OpenMapChoice shows the multiplayer map choice page over items, returning
 // the player's choice (or cancellation) to onDone and restoring back.
 func (a *App) OpenMapChoice(items []MapChoiceItem, back Screen, onDone func(MapChoiceResult)) {
+	a.OpenMapChoiceFeed(MapChoiceFeed{First: items}, back, onDone)
+}
+
+// OpenMapChoiceFeed shows the multiplayer map choice page over feed, returning
+// the player's choice (or cancellation) to onDone and restoring back.
+func (a *App) OpenMapChoiceFeed(feed MapChoiceFeed, back Screen, onDone func(MapChoiceResult)) {
 	a.flow.loadUI.choice.init("", "", "", nil)
-	a.flow.openListPage(back, mapListRole(items, onDone))
+	a.flow.openListPage(back, mapListRole(feed, onDone))
 }
 
 // chooseMap answers the caller with the selected map and leaves the page.
@@ -403,15 +465,89 @@ func (f *flow) followHostMap(source string) {
 	}
 }
 
-// refreshMapChoiceRows shows a new list with the choice on selectedSource, or
-// on the map chosen before when the list has no such file.
-func (f *flow) refreshMapChoiceRows(items []MapChoiceItem, selectedSource string) {
+// appendMapChoiceItems appends newly discovered rows, keeping the selection
+// and scroll position (MENU-603, R2-ENGINE-6414).
+func (f *flow) appendMapChoiceItems(items []MapChoiceItem) {
+	m := &f.loadUI.choice
+	items = m.dedupeItems(items)
+	if len(items) == 0 {
+		return
+	}
+	w := f.mapChoiceWords()
+	wasEmpty := len(f.saves) == 0
+	entries, rows := mapChoiceRowsOf(items, -1, w)
+	f.saves = append(f.saves, entries...)
+	if f.loadList == nil {
+		f.loadList = NewPicker(rows).SetWindow(mapChoiceVisibleRows)
+	} else {
+		f.loadList.AppendRows(rows...)
+	}
+	if wasEmpty && f.msg == w.Empty {
+		f.clearMessage()
+	}
+	if m.pendingSelect != "" {
+		cur := ""
+		if idx := f.loadList.Selection(); idx >= 0 && idx < len(f.saves) {
+			cur = f.saves[idx].Name
+		}
+		if cur != m.pendingStart && m.pendingStart != "" {
+			m.pendingSelect, m.pendingStart = "", ""
+		} else if idx := f.mapChoiceRow(m.pendingSelect); idx >= 0 {
+			f.loadList.Select(idx)
+			m.pendingSelect, m.pendingStart = "", ""
+		}
+	}
+	f.syncMapChoiceIcon()
+}
+
+// drainMapChoiceFeed reads every row ready on the active feed without blocking.
+func (f *flow) drainMapChoiceFeed() {
+	m := &f.loadUI.choice
+	if m.feed == nil || m.feed.Items == nil {
+		return
+	}
+	var batch []MapChoiceItem
+	closed := false
+	for !closed {
+		select {
+		case item, ok := <-m.feed.Items:
+			if !ok {
+				closed = true
+			} else {
+				batch = append(batch, item)
+			}
+		default:
+			goto done
+		}
+	}
+done:
+	if closed {
+		m.stopFeed()
+		m.feedClosed = true
+		m.pendingSelect, m.pendingStart = "", ""
+	}
+	if len(batch) > 0 {
+		f.appendMapChoiceItems(batch)
+	}
+	if closed && len(f.saves) == 0 {
+		if msg := f.mapChoiceWords().Empty; msg != f.msg {
+			f.sayEngine(msg)
+		}
+	}
+}
+
+// refreshMapChoiceFeed restarts the list from feed, keeping selectedSource or
+// the prior choice when it is present or arrives on the feed.
+func (f *flow) refreshMapChoiceFeed(feed MapChoiceFeed, selectedSource string) {
 	kept := ""
 	if f.loadList != nil {
 		if idx := f.loadList.Selection(); idx >= 0 && idx < len(f.saves) {
 			kept = f.saves[idx].Name
 		}
 	}
+	m := &f.loadUI.choice
+	m.setFeed(feed)
+	items := m.dedupeItems(feed.First)
 	entries, rows := mapChoiceRowsOf(items, 0, f.mapChoiceWords())
 	f.saves = entries
 	if f.loadList == nil {
@@ -419,11 +555,24 @@ func (f *flow) refreshMapChoiceRows(items []MapChoiceItem, selectedSource string
 	} else {
 		f.loadList.SetRows(rows)
 	}
-	f.loadList.Select(max(0, cmp.Or(f.mapChoiceRow(selectedSource)+1, f.mapChoiceRow(kept)+1)-1))
+	want := cmp.Or(selectedSource, kept)
+	if idx := cmp.Or(f.mapChoiceRow(selectedSource)+1, f.mapChoiceRow(kept)+1) - 1; idx >= 0 {
+		f.loadList.Select(idx)
+		m.pendingSelect, m.pendingStart = "", ""
+	} else {
+		f.loadList.Select(0)
+		m.pendingSelect, m.pendingStart = "", ""
+		if want != "" && !m.feedClosed {
+			m.pendingSelect = want
+			if len(f.saves) > 0 {
+				m.pendingStart = f.saves[0].Name
+			}
+		}
+	}
 	f.syncMapChoiceIcon()
 }
 
-// pollMapChoice updates a network Select map to play page from its NetGame.
+// pollMapChoice drains the map feed and updates a network page from its NetGame.
 func (f *flow) pollMapChoice() bool {
 	if f.screen != ScreenLoad || !f.loadUI.choice.open {
 		return false
@@ -434,6 +583,7 @@ func (f *flow) pollMapChoice() bool {
 			f.syncMapChoiceIcon()
 		}
 	}()
+	f.drainMapChoiceFeed()
 	if m.game == nil {
 		return false
 	}
@@ -473,7 +623,7 @@ func (f *flow) pollMapChoice() bool {
 				sel = f.saves[idx].Name
 			}
 		}
-		f.refreshMapChoiceRows(m.game.Maps(), sel)
+		f.refreshMapChoiceFeed(m.game.MapsFeed(), sel)
 	}
 	if l.Host {
 		if f.loadList != nil {

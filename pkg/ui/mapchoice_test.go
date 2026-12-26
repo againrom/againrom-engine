@@ -295,12 +295,12 @@ type testNetMapGame struct {
 	closed   bool
 }
 
-func (g *testNetMapGame) Lobby() NetLobby       { return g.lobby }
-func (g *testNetMapGame) Start()                {}
-func (g *testNetMapGame) Close()                { g.closed = true }
-func (g *testNetMapGame) SelectMap(src string)  { g.selected = src; g.lobby.Selected = src }
-func (g *testNetMapGame) StartMap(src string)   { g.started = src }
-func (g *testNetMapGame) Maps() []MapChoiceItem { return g.items }
+func (g *testNetMapGame) Lobby() NetLobby         { return g.lobby }
+func (g *testNetMapGame) Start()                  {}
+func (g *testNetMapGame) Close()                  { g.closed = true }
+func (g *testNetMapGame) SelectMap(src string)    { g.selected = src; g.lobby.Selected = src }
+func (g *testNetMapGame) StartMap(src string)     { g.started = src }
+func (g *testNetMapGame) MapsFeed() MapChoiceFeed { return MapChoiceFeed{First: g.items} }
 func (g *testNetMapGame) SendChat(text string) {
 	g.sentChat = append(g.sentChat, text)
 	g.lobby.Chat = append(g.lobby.Chat, "Host: "+text)

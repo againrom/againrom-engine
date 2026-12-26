@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"againrom/pkg/campaignset"
 	"againrom/pkg/formats/alm"
@@ -148,55 +149,103 @@ func (e MapEntry) Text() string {
 	return s
 }
 
-// BuildMapList assembles the one map list from a loose-file source and an
-// archive source.
-//
-// Ordering puts every LOOSE row before every archive row, then orders each group
-// case-insensitively by the source text that row displays, ties inside a group
-// broken by comparing that same text case-sensitively. Nothing is deduplicated:
-// a loose file and an archive entry whose source texts are equal are two rows,
-// the loose one first.
-//
-// The source kind is the primary key on purpose, and it used to be only a
-// tiebreak. On a stock install scenario.res holds 28 campaign maps named
-// 10.alm..91.alm which record no name of their own, while the 10 loose files are
-// named Beast.ALM..Waters.alm and every one of them records a name. Digits sort
-// before letters, so ranking by source text alone put all 28 nameless rows ahead
-// of all 10 named ones and the picker's visible window held nothing but bare
-// numbers. Sorting on "does this row have a name" instead would be worse: the
-// name is decoded at runtime, an unreadable row has none, and one campaign map
-// does have one -- so the groups would depend on bytes rather than on where a
-// row came from.
-//
-// Each map is read only as far as its own metadata. A stock install holds 38
-// maps and this runs on every start, including the headless one, so decoding
-// every grid and content table to learn a name would be paid on every launch.
-// It also keeps two outcomes apart that a full decode would merge: a map whose
-// metadata will not read is listed and unchoosable here, while a map that reads
-// fine and then fails to load is something only choosing it can discover.
-func BuildMapList(loose, archive NamedReader) []MapEntry {
-	var out []MapEntry
-	add := func(src NamedReader, fromArchive bool) {
+// MapFeed streams map entries read off the caller's goroutine in discovery
+// order. Entries closes when every source finishes or Stop is called.
+type MapFeed struct {
+	entries chan MapEntry
+	stop    chan struct{}
+	once    sync.Once
+}
+
+// Entries returns the channel of discovered map entries.
+func (f *MapFeed) Entries() <-chan MapEntry { return f.entries }
+
+// Stop halts discovery immediately without waiting for the current file read
+// (DIV-7316).
+func (f *MapFeed) Stop() {
+	if f == nil {
+		return
+	}
+	f.once.Do(func() { close(f.stop) })
+}
+
+func readMapEntry(src NamedReader, name string, fromArchive bool) MapEntry {
+	e := MapEntry{Source: name, FromArchive: fromArchive}
+	data, err := src.Read(name)
+	if err != nil {
+		e.Err = err
+	} else if info, err := alm.OpenInfo(data, alm.FormatOf(data)); err != nil {
+		e.Err = err
+	} else {
+		e.Name = info.Name
+		e.Width, e.Height, e.Description = info.Width, info.Height, info.ListDescription
+		e.Word70, e.Word74 = info.Word70, info.Word74
+	}
+	return e
+}
+
+func feedStopped(stop <-chan struct{}) bool {
+	select {
+	case <-stop:
+		return true
+	default:
+		return false
+	}
+}
+
+func streamMapEntries(loose, archive NamedReader, stop <-chan struct{}, emit func(MapEntry) bool) bool {
+	walk := func(src NamedReader, fromArchive bool) bool {
 		if src == nil {
-			return
+			return true
 		}
 		for _, name := range src.Names() {
-			e := MapEntry{Source: name, FromArchive: fromArchive}
-			data, err := src.Read(name)
-			if err != nil {
-				e.Err = err
-			} else if info, err := alm.OpenInfo(data, alm.FormatOf(data)); err != nil {
-				e.Err = err
-			} else {
-				e.Name = info.Name
-				e.Width, e.Height, e.Description = info.Width, info.Height, info.ListDescription
-				e.Word70, e.Word74 = info.Word70, info.Word74
+			if feedStopped(stop) {
+				return false
 			}
-			out = append(out, e)
+			e := readMapEntry(src, name, fromArchive)
+			if feedStopped(stop) || !emit(e) {
+				return false
+			}
 		}
+		return true
 	}
-	add(loose, false)
-	add(archive, true)
+	return walk(loose, false) && walk(archive, true)
+}
+
+// StartMapFeed starts a background reader over loose and archive in discovery
+// order, delivering each decoded MapEntry on Entries.
+func StartMapFeed(loose, archive NamedReader) *MapFeed {
+	feed := &MapFeed{
+		entries: make(chan MapEntry, 16),
+		stop:    make(chan struct{}),
+	}
+	if loose == nil && archive == nil {
+		close(feed.entries)
+		return feed
+	}
+	go func() {
+		defer close(feed.entries)
+		streamMapEntries(loose, archive, feed.stop, func(e MapEntry) bool {
+			select {
+			case feed.entries <- e:
+				return true
+			case <-feed.stop:
+				return false
+			}
+		})
+	}()
+	return feed
+}
+
+// BuildMapList assembles the one map list from a loose-file source and an
+// archive source by draining StartMapFeed to its end and sorting the result.
+func BuildMapList(loose, archive NamedReader) []MapEntry {
+	feed := StartMapFeed(loose, archive)
+	defer feed.Stop()
+	var out []MapEntry
+	for e := range feed.Entries() {
+		out = append(out, e)
+	}
 
 	// SliceStable, so even two rows equal on all three keys keep the order they
 	// were appended in and the list is reproducible run to run.
@@ -323,8 +372,17 @@ type dirMaps struct {
 // `Tomb.ALM` is read as `tomb.alm`, and the loose tier matches that against
 // the root's own listing with case folded: the file resolves on a
 // case-sensitive host as on Windows.
+func openDirEntries(root string) ([]os.DirEntry, error) {
+	f, err := os.Open(root)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return f.ReadDir(-1)
+}
+
 func DirMaps(root string, loose *vfs.FS) (NamedReader, error) {
-	ents, err := os.ReadDir(root)
+	ents, err := openDirEntries(root)
 	if err != nil {
 		return nil, fmt.Errorf("scan %s: %w", root, err)
 	}
@@ -441,23 +499,30 @@ func (r MultiplayerMapRule) choiceLevel(level uint32) uint32 {
 	return uint32(min(max(int32(level), r.LevelMin), r.LevelMax))
 }
 
+func admitsMultiplayerMap(e MapEntry) (ok, failed bool) {
+	if e.FromArchive || e.Mission > 0 {
+		return false, false
+	}
+	if e.Err != nil {
+		return false, true
+	}
+	// Either game's choice lists the maps for several players alone
+	// (SESS-100, R2-ENGINE-2635).
+	return alm.SessionMode(e.Word70), false
+}
+
 // MultiplayerMaps filters list to loose maps admitted by rule, omitting
 // entries that failed to decode and returning how many failed.
 func MultiplayerMaps(list []MapEntry, rule MultiplayerMapRule) (kept []MapEntry, failed int) {
 	for _, e := range list {
-		if e.FromArchive || e.Mission > 0 {
-			continue
-		}
-		if e.Err != nil {
+		ok, bad := admitsMultiplayerMap(e)
+		if bad {
 			failed++
 			continue
 		}
-		// Either game's choice lists the maps for several players alone
-		// (SESS-100, R2-ENGINE-2635).
-		if !alm.SessionMode(e.Word70) {
-			continue
+		if ok {
+			kept = append(kept, e)
 		}
-		kept = append(kept, e)
 	}
 	return kept, failed
 }
@@ -478,35 +543,39 @@ func MultiplayerMapsFromDir(root string, rule MultiplayerMapRule) (kept []MapEnt
 	return kept, failed, nil
 }
 
+func mapPickerRow(e MapEntry, selector int, levelFmt string, titleOnly bool) ui.PickerRow {
+	text := e.Text()
+	if titleOnly {
+		text = e.Source
+		if e.Name != "" {
+			text = e.Name
+		}
+		if e.Err != nil {
+			text += "  [unreadable]"
+		}
+	}
+	if levelFmt != "" {
+		text += "  " + fmt.Sprintf(levelFmt, e.Word74)
+	}
+	return ui.PickerRow{
+		Text:        text,
+		Choosable:   e.Choosable(),
+		Width:       e.Width,
+		Height:      e.Height,
+		Description: EncodeInstallText(e.Description, selector),
+		Word70:      e.Word70,
+		Word74:      e.Word74,
+	}
+}
+
 // MapPickerRows builds ui.PickerRow values from entries. When levelFmt is
 // non-empty, each row appends the formatted Word74 level (R2-ENGINE-1842).
 // titleOnly leads each row with the map's recorded title alone, keeping the
 // file name when the title is empty.
 func MapPickerRows(entries []MapEntry, selector int, levelFmt string, titleOnly bool) []ui.PickerRow {
-	rows := make([]ui.PickerRow, 0, len(entries))
-	for _, e := range entries {
-		text := e.Text()
-		if titleOnly {
-			text = e.Source
-			if e.Name != "" {
-				text = e.Name
-			}
-			if e.Err != nil {
-				text += "  [unreadable]"
-			}
-		}
-		if levelFmt != "" {
-			text += "  " + fmt.Sprintf(levelFmt, e.Word74)
-		}
-		rows = append(rows, ui.PickerRow{
-			Text:        text,
-			Choosable:   e.Choosable(),
-			Width:       e.Width,
-			Height:      e.Height,
-			Description: EncodeInstallText(e.Description, selector),
-			Word70:      e.Word70,
-			Word74:      e.Word74,
-		})
+	rows := make([]ui.PickerRow, len(entries))
+	for i, e := range entries {
+		rows[i] = mapPickerRow(e, selector, levelFmt, titleOnly)
 	}
 	return rows
 }
@@ -538,29 +607,100 @@ func mapLevelText(level uint32, levelWords [4]string, levelFmt string) string {
 	return ""
 }
 
-// MultiplayerMapItems pairs each entry with its row from MapPickerRows; a rule
-// with Extras makes the row three tab-separated columns (title, size, level);
-// a row whose level bounds refuse is not choosable.
-func MultiplayerMapItems(entries []MapEntry, selector int, rule MultiplayerMapRule, levelWords [4]string, levelFmt string, bounds levelBounds) []ui.MapChoiceItem {
+func multiplayerMapItem(e MapEntry, selector int, rule MultiplayerMapRule, levelWords [4]string, levelFmt string, bounds levelBounds) ui.MapChoiceItem {
 	fmtStr := ""
 	if rule.ShowLevel && !rule.Extras {
 		fmtStr = levelFmt
 	}
-	rows := MapPickerRows(entries, selector, fmtStr, rule.Extras)
+	row := mapPickerRow(e, selector, fmtStr, rule.Extras)
+	if e.received != nil && e.received.mark != "" {
+		row.Text += " " + e.received.mark
+	}
+	if rule.Extras {
+		level := ""
+		if rule.ShowLevel {
+			level = mapLevelText(e.Word74, levelWords, levelFmt)
+		}
+		row.Text = row.Text + "\t" + mapSizeText(e.Width, e.Height) + "\t" + level
+	}
+	row.Choosable = row.Choosable && bounds.refusal(rule.choiceLevel(e.Word74)) == 0
+	return ui.MapChoiceItem{Source: e.Source, Row: row}
+}
+
+// MultiplayerMapItems pairs each entry with its row from MapPickerRows; a rule
+// with Extras makes the row three tab-separated columns (title, size, level);
+// a row whose level bounds refuse is not choosable.
+func MultiplayerMapItems(entries []MapEntry, selector int, rule MultiplayerMapRule, levelWords [4]string, levelFmt string, bounds levelBounds) []ui.MapChoiceItem {
 	items := make([]ui.MapChoiceItem, len(entries))
 	for i, e := range entries {
-		if e.received != nil && e.received.mark != "" {
-			rows[i].Text += " " + e.received.mark
-		}
-		if rule.Extras {
-			level := ""
-			if rule.ShowLevel {
-				level = mapLevelText(e.Word74, levelWords, levelFmt)
-			}
-			rows[i].Text = rows[i].Text + "\t" + mapSizeText(e.Width, e.Height) + "\t" + level
-		}
-		rows[i].Choosable = rows[i].Choosable && bounds.refusal(rule.choiceLevel(e.Word74)) == 0
-		items[i] = ui.MapChoiceItem{Source: e.Source, Row: rows[i]}
+		items[i] = multiplayerMapItem(e, selector, rule, levelWords, levelFmt, bounds)
 	}
 	return items
+}
+
+// StartMultiplayerMapFeed streams multiplayer map choice rows from loose (and
+// keptDir when non-empty) in discovery order on a background goroutine, opening
+// with the first admitted map found.
+func StartMultiplayerMapFeed(loose NamedReader, keptDir, keptMark string, selector int, rule MultiplayerMapRule, levelWords [4]string, levelFmt string, bounds levelBounds) ui.MapChoiceFeed {
+	if loose == nil && keptDir == "" {
+		return ui.MapChoiceFeed{}
+	}
+	items := make(chan ui.MapChoiceItem, 16)
+	stop := make(chan struct{})
+	var once sync.Once
+	stopFn := func() { once.Do(func() { close(stop) }) }
+	go func() {
+		defer close(items)
+		seen := map[string]struct{}{}
+		send := func(e MapEntry) bool {
+			if ok, _ := admitsMultiplayerMap(e); !ok {
+				return true
+			}
+			item := multiplayerMapItem(e, selector, rule, levelWords, levelFmt, bounds)
+			select {
+			case items <- item:
+				return true
+			case <-stop:
+				return false
+			}
+		}
+		if !streamMapEntries(loose, nil, stop, func(e MapEntry) bool {
+			seen[namefold.Host(e.Source)] = struct{}{}
+			return send(e)
+		}) {
+			return
+		}
+		if keptDir == "" || feedStopped(stop) {
+			return
+		}
+		entries, err := openDirEntries(keptDir)
+		if err != nil {
+			return
+		}
+		for _, file := range entries {
+			if feedStopped(stop) {
+				return
+			}
+			if _, dup := seen[namefold.Host(file.Name())]; dup {
+				continue
+			}
+			e, ok := readKeptMapEntry(keptDir, file.Name(), keptMark)
+			if !ok {
+				continue
+			}
+			if feedStopped(stop) || !send(e) {
+				return
+			}
+		}
+	}()
+	first, ok := <-items
+	if !ok {
+		stopFn()
+		return ui.MapChoiceFeed{}
+	}
+	return ui.MapChoiceFeed{
+		First: []ui.MapChoiceItem{first},
+		Items: items,
+		Stop:  stopFn,
+	}
 }

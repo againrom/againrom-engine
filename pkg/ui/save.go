@@ -671,6 +671,7 @@ func (f *flow) leaveLoad(chosen string, ok bool) {
 // menu closes with a window it opened (MENU-368, R2-SESSION-227).
 func (f *flow) leaveLoadScreen(v pageView) {
 	v.ui.resetPointer()
+	v.ui.choice.stopFeed()
 	v.ui.role = nil
 	back := f.loadBack
 	if back == ScreenGameMenu {
