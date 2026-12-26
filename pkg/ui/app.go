@@ -1764,6 +1764,14 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 	if tick := a.flow.tick; tick != nil {
 		tick()
 	}
+	if a.flow.noticeOpen() && a.flow.viewer.noticeAtOnce {
+		a.flow.viewer.noticeAtOnce = false
+		a.flow.advanceNotice(NoticeVictory)
+		if a.flow.screen != ScreenMap || a.flow.viewer != viewer {
+			a.syncViewerLayout()
+			return false
+		}
+	}
 	if v := a.flow.viewer; v != nil {
 		// The same method the standalone viewer's Update calls. Routing the
 		// map screen through it is what makes the two entry points' camera

@@ -430,6 +430,8 @@ type missionPorts struct {
 	// advance wraps the driver's own advance seam with what a finished
 	// mission does next: the party carry, the successor and the screen change.
 	advance func(n int, ms *Mission, advance ui.MapAdvance) ui.MapAdvance
+	// ends reports that a win of mission n ends the campaign; nil never.
+	ends func(n int, w *sim.World) bool
 	// random is the session's random service; in original mode a fresh
 	// mission's placement and World continue its shared stream.
 	random *random.Service
@@ -609,6 +611,11 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 	ports.dressWorld(mw)
 	mw.openAs(r.fill.localRosterSlot())
 	mw.mission.hero = r.hero
+	if ends := ports.ends; ends != nil {
+		mw.mission.ends = func(w *sim.World) bool { return ends(r.n, w) }
+		// A loaded won world raised its panel while the driver was built.
+		mw.answerEndingWin()
+	}
 	if h := r.hero.traits(); h != nil {
 		// The starting hero waits outside the party: replies and hero speakers
 		// ask for him, the iam* arms for the person who plays the map.

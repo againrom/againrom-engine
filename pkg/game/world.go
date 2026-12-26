@@ -1012,6 +1012,8 @@ type missionNotices struct {
 	announced    bool
 	outcome      sim.Outcome
 	outcomeShown bool
+	// ends reports that a win of this mission ends the campaign; nil never.
+	ends func(*sim.World) bool
 	// lossReason is the failure reason of a latched loss, zero for none
 	// (missionLossReason). It is presentation: the notice reads it, the
 	// World never does.
@@ -2055,6 +2057,9 @@ func (mw *mapWorld) showOutcome() {
 	body := missionOutcomeText(mw.view, m.outcome)
 	body = outcomeText(mw, body)
 	mw.view.SetNotice(body, kind)
+	if mw.answerEndingWin() {
+		return
+	}
 	// VIDEO-SFX-016 places the fixed cue after the outcome child is created.
 	// SetNotice above is this front end's child creation boundary.
 	if m.outcome == sim.OutcomeLost {
@@ -2062,6 +2067,18 @@ func (mw *mapWorld) showOutcome() {
 	} else {
 		mw.view.PlayUISound(ui.UISoundMissionComplete)
 	}
+}
+
+// answerEndingWin has the open success panel of the win that ends the campaign
+// answered before it is drawn, with no cue: the ending's film follows at once
+// (SESS-551, SAV-1336, R2-ENGINE-422).
+func (mw *mapWorld) answerEndingWin() bool {
+	m := mw.mission
+	if !m.open || m.kind != ui.NoticeSuccess || m.ends == nil || !m.ends(mw.world) {
+		return false
+	}
+	mw.view.AnswerNoticeAtOnce()
+	return true
 }
 
 // refuseWin puts the success panel back after a win that was refused. The

@@ -242,13 +242,15 @@ func TestMoverBytesRecordGame(t *testing.T) {
 // gameMoverRecords holds the bytes the writers wrote before they had one
 // producer, and the siege hire's with its facing (SAV-1954).
 // A step saved before its border names the next cell at +0xa6 too (MOVE-641).
+// The east step starts two ticks after its order (SAV-2219), which moves the
+// search age at +0x78 and the clock the hashes hold.
 var gameMoverRecords = map[string]string{
 	"city/human":                "82e07f18091bbc64",
 	"city/movement/false":       "bec4161fa7d6f545",
 	"city/movement/true":        "41e373c45acfb8f3",
 	"dead":                      "51e788f1cd1354f9",
 	"engine-loaded/0/Human":     "96207bd424be6a46",
-	"engine-loaded/1/Unit":      "a8c4db768168c7cd",
+	"engine-loaded/1/Unit":      "cdf79fe580c80f99",
 	"engine-loaded/2/Human":     "beb67d0d7b448afc",
 	"engine-loaded/3/Human":     "96207bd424be6a46",
 	"engine-loaded/count":       "4",
@@ -257,7 +259,7 @@ var gameMoverRecords = map[string]string{
 	"engine-stepped/2/Human":    "beb67d0d7b448afc",
 	"engine-stepped/3/Human":    "96207bd424be6a46",
 	"engine-stepped/count":      "4",
-	"engine/hash":               "a4807686c326e562",
+	"engine/hash":               "a71693e2362cee95",
 	"generated-stepped/0/Human": "beb67d0d7b448afc",
 	"generated-stepped/count":   "1",
 	"generated/0/Human":         "beb67d0d7b448afc",
@@ -274,11 +276,11 @@ var gameMoverRecords = map[string]string{
 	"original-stepped/3/Human":  "96207bd424be6a46",
 	"original-stepped/count":    "4",
 	"original-stride/0/Human":   "96207bd424be6a46",
-	"original-stride/1/Unit":    "a8c4db768168c7cd",
+	"original-stride/1/Unit":    "cdf79fe580c80f99",
 	"original-stride/2/Human":   "beb67d0d7b448afc",
 	"original-stride/3/Human":   "96207bd424be6a46",
 	"original-stride/count":     "4",
-	"original/hash":             "a4807686c326e562",
+	"original/hash":             "a71693e2362cee95",
 	"siege/Ballista":            "3c4352c95e3241d5",
 	"siege/Catapult":            "3c4352c95e3241d5",
 	"town-keep/facing":          "true/cc1e4868ad5576c9",

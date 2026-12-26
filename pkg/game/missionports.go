@@ -105,6 +105,7 @@ func (f *FrontEnd) missionPorts(received *receivedMap) missionPorts {
 		cityBase:    cityBaseFrom(departingGame{f}, f.Table),
 		waiting:     f.waitingRegistry,
 		advance:     advanceFrom(frontTransitions{f}),
+		ends:        f.winEndsCampaign,
 		random:      f.Random,
 		campaign:    f.campaign(),
 		files:       f.files(),

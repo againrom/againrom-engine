@@ -812,6 +812,8 @@ type Viewer struct {
 	// so closing it asks no mission driver: the driver holds no page for it and
 	// would answer that it stays. A page put in its place clears it.
 	ownNotice bool
+	// noticeAtOnce says the open page is answered by the next map step.
+	noticeAtOnce bool
 	// A load disclosure may temporarily replace the failure's picture, but
 	// cannot release its input gate, including when no font can draw the page.
 	noticeTerminal       bool

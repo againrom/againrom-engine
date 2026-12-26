@@ -421,6 +421,7 @@ func (w *World) clearRestoredFelledActions(i int) {
 
 func (w *World) noteActorMotionOrder(id EntityID) {
 	if m := w.motionFor(id); m != nil && m.Current {
+		w.stepSupersededTurn(m)
 		m.Issue = "native order supersedes original route continuation"
 		if !m.Active {
 			m.Current = false

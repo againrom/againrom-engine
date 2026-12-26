@@ -5,6 +5,7 @@ import (
 	"image"
 
 	"againrom/pkg/formats/fame"
+	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
 )
@@ -14,6 +15,16 @@ import (
 // SAV-890), or the edition's end stage reached by the bank (R2-ENGINE-422).
 func (c Campaign) TerminalMission(n int, stage int32) bool {
 	return c.endedAt(stage) || n > 0 && n%10 == 0 && c.Last[n]
+}
+
+// winEndsCampaign reports that a win of mission n over w ends the campaign. It
+// reads the stage the won world leaves, which the bank has not taken yet.
+func (f *FrontEnd) winEndsCampaign(n int, w *sim.World) bool {
+	stage := f.Town.campaignStage()
+	if bank, ok := w.ROM2ScenarioState(); ok && f.Town.holdsDestinations() {
+		stage = bank[768]
+	}
+	return f.Campaign.Value().TerminalMission(n, stage)
 }
 
 func (c Campaign) endedAt(stage int32) bool { return c.EndStage > 0 && stage >= c.EndStage }

@@ -37,8 +37,13 @@ func strideStartEast(t *testing.T, f *FrontEnd) {
 		t.Fatalf("literal east rate = %d/%d adjacent=%t ok=%t, want 63/5", rate, total, adjacent, ok)
 	}
 	f.live.enqueue(uint32(e.ID), 20, 16)
-	f.live.tick()
-	e = strideActor1115(t, f)
+	// The literal record holds a turn from 64 to 0 at rate 100. The order lets
+	// it take one step and then turns back east (SAV-2219), so the crossing
+	// starts on the third tick.
+	for tick := 0; tick < 3 && !e.Stride.Present; tick++ {
+		f.live.tick()
+		e = strideActor1115(t, f)
+	}
 	if x, y := e.StepCell(); x != 16 || y != 16 || e.Transit != 4 || e.TransitTotal != 5 || e.Facing != 64 || e.Stride != strideEast1115() {
 		t.Fatalf("accepted east crossing was not captured: %+v", e)
 	}

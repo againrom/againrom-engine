@@ -959,7 +959,7 @@ func (v *Viewer) SetNotice(s string, kind NoticeKind) {
 	}
 	v.notice, v.noticeKind, v.noticeOpen = s, kind, true
 	v.noticeFocus = 0
-	v.help, v.ownNotice = nil, false
+	v.help, v.ownNotice, v.noticeAtOnce = nil, false, false
 	v.noticeSerial++
 	v.noticeButtonState, v.noticeSecondState = DialogueButtonState{}, DialogueButtonState{}
 	v.noticePortrait, v.noticeFace = false, nil
@@ -1019,6 +1019,10 @@ func (v *Viewer) ClearNotice() {
 	v.noticeReplies, v.noticeReplyOff, v.noticeReplyLit, v.noticeReplyHeld = nil, nil, 0, 0
 	v.noticeHUD.pic = nil
 }
+
+// AnswerNoticeAtOnce has the map screen take the open success panel's Victory
+// itself, before the panel is drawn: the win that ends the campaign has none.
+func (v *Viewer) AnswerNoticeAtOnce() { v.noticeAtOnce = true }
 
 // NoticeOpen reports whether a notice is TAKING INPUT on the map screen.
 //

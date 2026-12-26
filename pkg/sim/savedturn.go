@@ -80,3 +80,24 @@ func (w *World) advanceSavedTurn(i int, m *SavedActorMotion) bool {
 	// turn cannot also take a position step on this body update.
 	return true
 }
+
+// An order given over a loaded turn lets it take one more step, and the new
+// turn starts from there (SAV-2219). The drawn figure stays where it was, so
+// it only turns to the new side.
+func (w *World) stepSupersededTurn(m *SavedActorMotion) {
+	i := indexOfEntity(w.entities, m.Entity)
+	if i < 0 || !savedTurnQueued(m) || !w.turnStepScope || w.turnAlreadyStepped(m.Entity) || w.stoneHeld(i) {
+		return
+	}
+	e := &w.entities[i]
+	if !e.Alive() || e.OffMap {
+		return
+	}
+	drawn := e.DrawnFacing() & 0xf0
+	head := MoverHeadOf(m.Mover[:])
+	e.Facing, _ = turnStep(head.Facing, head.Desired, head.Rate, moverTurnOf(&m.Mover).Active != 0)
+	e.RotationSpeed = int32(head.Rate)
+	e.clearTurn()
+	e.TurnState = TurnState{Present: true, Drawn: drawn, DrawTarget: drawn >> 4}
+	w.markTurnStepped(e.ID)
+}

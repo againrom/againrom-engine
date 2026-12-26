@@ -12,6 +12,7 @@ import (
 	"againrom/pkg/formats/fame"
 	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
+	"againrom/pkg/video"
 )
 
 func TestReleaseCampaign1180EndingCreditsHallSaveAndReset(t *testing.T) {
@@ -25,7 +26,15 @@ func TestReleaseCampaign1180EndingCreditsHallSaveAndReset(t *testing.T) {
 	}
 	campaignWin1176(t, f, a, 150)
 	_, _, pending := campaignSave(t, f, true)
-	campaignReturn(t, f, a)
+	// No press: the campaign's last mission has no Victory panel.
+	movies := &askedMovies{}
+	a.SetCutscenes(movies)
+	if err := a.HeadlessStep(); err != nil || a.Screen() != ui.ScreenCredits {
+		t.Fatal("the last win waited on a panel", err, a.Screen())
+	}
+	if len(movies.names) == 0 || movies.names[0] != "m150/01.smk" {
+		t.Fatal("the last win's film", movies.names)
+	}
 	if f.live != nil || f.liveMission != 0 || !f.completedCampaign() {
 		t.Fatal("completed world retained")
 	}
@@ -149,4 +158,12 @@ func TestReleaseCampaign1180EndingCreditsHallSaveAndReset(t *testing.T) {
 		t.Fatal("read-only hall changed", err)
 	}
 	t.Logf("actual mission150 script Victory; installed credits=%d lines, hall=%d rows; ending, credits and hall expose no SAVE; completed state refused by SAVE and LOAD, adopted new game passes; artifacts=%s", len(f.endingAssets.Credits), len(parsed), artifact)
+}
+
+// askedMovies records the movies asked for and opens none.
+type askedMovies struct{ names []string }
+
+func (m *askedMovies) Open(name string) (*video.Player, error) {
+	m.names = append(m.names, name)
+	return nil, os.ErrNotExist
 }

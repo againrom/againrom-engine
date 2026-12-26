@@ -84,7 +84,11 @@ func campaignWin1176(t *testing.T, f *FrontEnd, app *ui.App, mission int) {
 				t.Fatal(err)
 			}
 		}
-		if err := app.HeadlessStep(); err != nil {
+		// The campaign's last win is answered by the next screen step, so
+		// the world alone runs here and the caller finds the win unanswered.
+		if mission == 150 {
+			f.live.tick()
+		} else if err := app.HeadlessStep(); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -298,18 +302,25 @@ func TestReleaseCampaign1176TerminalAndSideRecovery(t *testing.T) {
 			pendingStore, _, _ := campaignSave(t, f, true)
 			cold, coldApp := campaignCold(t, pendingStore)
 			for i := 0; i < 5; i++ {
-				if _, kind, up := cold.LiveNotice(); up && kind == ui.NoticeSuccess {
+				if _, kind, up := cold.LiveNotice(); mission != 150 && up && kind == ui.NoticeSuccess || coldApp.Screen() == ui.ScreenCredits {
 					break
 				}
 				if err := coldApp.HeadlessStep(); err != nil {
 					t.Fatal(err)
 				}
 			}
-			if _, kind, up := cold.LiveNotice(); !up || kind != ui.NoticeSuccess || cold.Town.Done(mission) {
+			// The last mission's pending win is taken without a panel.
+			if mission == 150 {
+				if coldApp.Screen() != ui.ScreenCredits {
+					t.Fatal("cold pending win of the last mission did not end the campaign", coldApp.Screen())
+				}
+			} else if _, kind, up := cold.LiveNotice(); !up || kind != ui.NoticeSuccess || cold.Town.Done(mission) {
 				t.Fatal("cold pending Victory was lost or paid before acknowledgment", up, kind)
 			}
 			campaignReturn(t, f, app)
-			campaignReturn(t, cold, coldApp)
+			if mission != 150 {
+				campaignReturn(t, cold, coldApp)
+			}
 			if !f.Town.Done(mission) {
 				t.Fatal("acknowledgment lost the completed mission")
 			}
