@@ -90,10 +90,11 @@ func (s *CampaignSession) missionCityProvenance(in townInstall, city, captured S
 		}
 		current := make(map[string]sim.Entity)
 		for i, member := range s.live.mission.party {
-			for _, e := range world.Entities() {
-				if e.ID == s.live.mission.ids[i] && e.Alive() {
-					current[member.ID] = e
-				}
+			if i >= len(s.live.mission.ids) {
+				continue
+			}
+			if e, ok := world.Entity(s.live.mission.ids[i]); ok && e.Alive() {
+				current[member.ID] = e
 			}
 		}
 		apply := func(unit *sav.CityUnitData, member mapload.PartyMember, table *mapload.Table) error {
@@ -151,15 +152,12 @@ func repairGeneratedHeroDefRow(doc *sav.DocumentData, ref uint16, member mapload
 		return
 	}
 	var generated bool
-	for _, e := range world.Entities() {
-		if e.ID == id {
-			// Native current actors have no source binding at all. They are the
-			// same source-free construction authority as an explicit generated
-			// binding for this export repair; imported class-1/2 actors remain
-			// protected from a chargen-row rewrite.
-			generated = e.SourceBinding.Class == 0 || e.SourceBinding.Generated()
-			break
-		}
+	if e, ok := world.Entity(id); ok {
+		// Native current actors have no source binding at all. They are the
+		// same source-free construction authority as an explicit generated
+		// binding for this export repair; imported class-1/2 actors remain
+		// protected from a chargen-row rewrite.
+		generated = e.SourceBinding.Class == 0 || e.SourceBinding.Generated()
 	}
 	if !generated {
 		return

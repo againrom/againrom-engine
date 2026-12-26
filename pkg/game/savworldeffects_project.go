@@ -67,8 +67,9 @@ func projectSavedWorldEffects(state *SnapshotSAVDocument, world *sim.World) erro
 			return fmt.Errorf("current area binding count differs")
 		}
 		var retired []uint16
+		var effects []sim.SavedSpellEffect
 		for i, d := range drivers.Areas {
-			if world.SavedSpellGraph() != nil {
+			if i == 0 && world.SavedSpellGraph() != nil {
 				break
 			}
 			row := &state.WorldEffects.Areas[i]
@@ -87,7 +88,10 @@ func projectSavedWorldEffects(state *SnapshotSAVDocument, world *sim.World) erro
 				row.ObjectIndex, row.ChildIndex = 0, 0
 				continue
 			}
-			e := world.SavedSpellEffects()[d.Root]
+			if effects == nil {
+				effects = world.SavedSpellEffects()
+			}
+			e := effects[d.Root]
 			object := &state.Document.Objects[row.ObjectIndex-1]
 			savedObjectSetValue(object, "AE4C", uint32(e.AE4C))
 			savedObjectSetValue(object, "SE40", uint32(e.SE40))
@@ -237,9 +241,10 @@ func projectSavedProjectiles(doc *sav.DocumentData, current sim.SavedProjectiles
 	doc.State.DirectoryRecords = slices.DeleteFunc(doc.State.DirectoryRecords, func(r sav.CityStateDirectoryData) bool { return retiredPath(r.Path) })
 	doc.State.ValueRecords = slices.DeleteFunc(doc.State.ValueRecords, func(r sav.CityStateRecordData) bool { return retiredPath(r.Path) })
 	state := &doc.State
+	leaves := state.LeafIndex()
 	found := map[string]bool{}
 	for _, path := range slices.Sorted(maps.Keys(values)) {
-		n, _ := patchStateLeaf(state.RootKind, state.DirectoryRecords, state.ValueRecords, path, func(v *sav.CityStateValueData) error {
+		n, _ := leaves.Patch(path, func(v *sav.CityStateValueData) error {
 			v.Int32 = values[path]
 			return nil
 		})
@@ -247,14 +252,14 @@ func projectSavedProjectiles(doc *sav.DocumentData, current sim.SavedProjectiles
 			found[path] = true
 		}
 	}
-	free, _ := patchStateLeaf(state.RootKind, state.DirectoryRecords, state.ValueRecords, "/Projectiles/FreeIndex", func(v *sav.CityStateValueData) error {
+	free, _ := leaves.Patch("/Projectiles/FreeIndex", func(v *sav.CityStateValueData) error {
 		if uint16(v.Int32) != current.FreeIndex {
 			v.Int32 = int32(current.FreeIndex)
 		}
 		return nil
 	})
 	var projectedIDs []uint16
-	idLeaves, err := patchStateLeaf(state.RootKind, state.DirectoryRecords, state.ValueRecords, "/Projectiles/IDs", func(v *sav.CityStateValueData) error {
+	idLeaves, err := leaves.Patch("/Projectiles/IDs", func(v *sav.CityStateValueData) error {
 		if v.Kind == 2 {
 			if slices.Contains(current.IDs, uint16(v.Int32)) {
 				projectedIDs = append(projectedIDs, uint16(v.Int32))
@@ -281,7 +286,7 @@ func projectSavedProjectiles(doc *sav.DocumentData, current sim.SavedProjectiles
 		return err
 	}
 	if !slices.Equal(projectedIDs, current.IDs) {
-		_, _ = patchStateLeaf(state.RootKind, state.DirectoryRecords, state.ValueRecords, "/Projectiles/IDs", func(v *sav.CityStateValueData) error {
+		_, _ = leaves.Patch("/Projectiles/IDs", func(v *sav.CityStateValueData) error {
 			*v = sav.CityStateValueData{Kind: 6, Bytes: make([]byte, 4*len(current.IDs))}
 			for j, id := range current.IDs {
 				binary.LittleEndian.PutUint32(v.Bytes[4*j:], uint32(id))
@@ -313,18 +318,18 @@ func validateSavedProjectileDocument(doc *sav.DocumentData, current sim.SavedPro
 	return nil
 }
 
-func completeSavedProjectileRecord(doc *sav.DocumentData, id uint16) bool {
-	ids, present, err := doc.State.ReadLeaf("/Projectiles/IDs")
+func completeSavedProjectileRecord(leaves *sav.StateLeafIndex, id uint16) bool {
+	ids, present, err := leaves.ReadLeaf("/Projectiles/IDs")
 	if err != nil || !present || ids.Kind != 2 && (ids.Kind != 6 || len(ids.Bytes)%4 != 0) {
 		return false
 	}
-	free, present, err := doc.State.ReadLeaf("/Projectiles/FreeIndex")
+	free, present, err := leaves.ReadLeaf("/Projectiles/FreeIndex")
 	if err != nil || present && free.Kind != 2 {
 		return false
 	}
 	root := "/Prj" + strconv.Itoa(int(id))
 	for _, name := range projectileFieldNames {
-		value, present, err := doc.State.ReadLeaf(root + "/" + name)
+		value, present, err := leaves.ReadLeaf(root + "/" + name)
 		if err != nil || !present || value.Kind != 2 {
 			return false
 		}

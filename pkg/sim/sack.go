@@ -59,14 +59,7 @@ func SackTokenValue(gold uint32, items []ItemInstance) uint32 {
 // count, and units with no stored record are folded as the container folds
 // them. SackTokenValue's dword is its low 32 bits. Gold is a signed dword
 // (ITEM-137, R2-ENGINE-7490).
-func (w *World) sackRecordSum(s Sack) int64 {
-	sum := func(items []ItemInstance) int64 {
-		value := int64(int32(s.Gold))
-		for _, item := range items {
-			value += int64(item.Price)
-		}
-		return value
-	}
+func (w *World) sackRecordSum(s Sack, indexed map[SavedObjectID]*SavedObjectContainer) int64 {
 	folded := func() int64 {
 		value := int64(int32(s.Gold))
 		for _, stack := range FoldItems(s.ItemInstances) {
@@ -74,16 +67,22 @@ func (w *World) sackRecordSum(s Sack) int64 {
 		}
 		return value
 	}
-	c := w.savedObjects.container(SavedObjectOwner{Kind: SavedOwnerSack, Object: s.ObjectID})
-	if s.ObjectID == 0 || c == nil {
+	if s.ObjectID == 0 {
 		return folded()
 	}
-	records := make([]ItemInstance, 0, len(c.Items))
+	c := indexed[s.ObjectID]
+	if indexed == nil {
+		c = w.savedObjects.container(SavedObjectOwner{Kind: SavedOwnerSack, Object: s.ObjectID})
+	}
+	if c == nil {
+		return folded()
+	}
+	value := int64(int32(s.Gold))
 	next := 0
 	for _, id := range c.Items {
 		if id == 0 {
 			if next < len(s.ItemInstances) {
-				records = append(records, s.ItemInstances[next])
+				value += int64(s.ItemInstances[next].Price)
 			}
 			next++
 			continue
@@ -92,23 +91,44 @@ func (w *World) sackRecordSum(s Sack) int64 {
 		if row == nil {
 			return folded()
 		}
-		records = append(records, row.Value.Instance())
+		value += int64(row.Value.Price)
 		next += int(row.Value.Count)
 	}
-	return sum(records)
+	return value
 }
 
-func (w *World) sackRecordValue(s Sack) uint32 { return uint32(w.sackRecordSum(s)) }
+func (w *World) sackRecordValue(s Sack) uint32 { return uint32(w.sackRecordSum(s, nil)) }
 
 // SackValue is the value of the sack at a cell, gold plus its records' unit
 // prices, the input of the sack's frame (ITEM-137).
 func (w *World) SackValue(x, y int32) (int64, bool) {
-	for _, s := range w.sacks {
-		if s.X == x && s.Y == y {
-			return w.sackRecordSum(s), true
-		}
+	if i := w.savedGroundIndex(x, y); i >= 0 {
+		return w.sackRecordSum(w.sacks[i], nil), true
 	}
 	return 0, false
+}
+
+func (w *World) SackCount() int { return len(w.sacks) }
+
+// VisitSacks reports cells in order. Rune flags need no record values.
+func (w *World) VisitSacks(withValue bool, visit func(x, y int32, runes [2]bool, value int64)) {
+	var indexed map[SavedObjectID]*SavedObjectContainer
+	for _, s := range w.sacks {
+		var value int64
+		if withValue {
+			if s.ObjectID != 0 && indexed == nil && w.savedObjects != nil {
+				indexed = make(map[SavedObjectID]*SavedObjectContainer, len(w.sacks))
+				for i := range w.savedObjects.Containers {
+					c := &w.savedObjects.Containers[i]
+					if c.Owner == (SavedObjectOwner{Kind: SavedOwnerSack, Object: c.Owner.Object}) && indexed[c.Owner.Object] == nil {
+						indexed[c.Owner.Object] = c
+					}
+				}
+			}
+			value = w.sackRecordSum(s, indexed)
+		}
+		visit(s.X, s.Y, w.RunesIn(s), value)
+	}
 }
 
 func sackItems(s Sack) ([]ItemInstance, error) {
@@ -185,13 +205,11 @@ func sackFault(b Bounds, s Sack) error {
 // the sacks named and not on the order they were named in — and an entry
 // whose cell falls outside b is REFUSED, on sackFault's own ground.
 //
-// It is a linear scan and not a map, on groupKeys' own ground: the counts
-// this package will ever see are small — the whole shipped corpus authors
-// 137 ground sacks across thirty maps — and a map here would put Go's
-// randomised iteration order on a path that builds canonical state, for no
-// benefit a scan does not already give at this size.
+// The cell index is only queried. Input order decides merges, and the
+// final sort alone decides the order of the saved sacks.
 func normaliseSacks(b Bounds, in []Sack) ([]Sack, error) {
 	var out []Sack
+	byCell := make(map[[2]int32]int)
 	for _, s := range in {
 		if err := sackFault(b, s); err != nil {
 			return nil, err
@@ -205,24 +223,20 @@ func normaliseSacks(b Bounds, in []Sack) ([]Sack, error) {
 				return nil, err
 			}
 		}
-		found := false
-		for i := range out {
-			if out[i].X == s.X && out[i].Y == s.Y {
-				if out[i].ObjectID != 0 || s.ObjectID != 0 {
-					return nil, fmt.Errorf("sack at (%d,%d) has conflicting object identities", s.X, s.Y)
-				}
-				out[i].Gold += s.Gold // wraps at 32 bits (D-8)
-				out[i].ItemInstances = append(out[i].ItemInstances, items...)
-				out[i].Items = itemCodes(out[i].ItemInstances)
-				found = true
-				break
+		key := [2]int32{s.X, s.Y}
+		if i, found := byCell[key]; found {
+			if out[i].ObjectID != 0 || s.ObjectID != 0 {
+				return nil, fmt.Errorf("sack at (%d,%d) has conflicting object identities", s.X, s.Y)
 			}
+			out[i].Gold += s.Gold // wraps at 32 bits (D-8)
+			out[i].ItemInstances = append(out[i].ItemInstances, items...)
+			out[i].Items = append(out[i].Items, itemCodes(items)...)
+			continue
 		}
-		if !found {
-			entry := makeSack(s.X, s.Y, s.Gold, items)
-			entry.ObjectID, entry.Index = s.ObjectID, s.ownIndex()
-			out = append(out, entry)
-		}
+		entry := makeSack(s.X, s.Y, s.Gold, items)
+		entry.ObjectID, entry.Index = s.ObjectID, s.ownIndex()
+		byCell[key] = len(out)
+		out = append(out, entry)
 	}
 	sort.Slice(out, func(i, j int) bool {
 		return out[i].Y < out[j].Y || (out[i].Y == out[j].Y && out[i].X < out[j].X)
@@ -240,11 +254,18 @@ func normaliseSacks(b Bounds, in []Sack) ([]Sack, error) {
 // (D-2) — this build's only reader of a sack's presence, not of anything
 // it carries.
 func (w *World) sackAt(x, y int32) bool {
+	return w.savedGroundIndex(x, y) >= 0
+}
+
+func (w *World) savedGroundIndex(x, y int32) int {
 	i := sort.Search(len(w.sacks), func(i int) bool {
 		s := w.sacks[i]
 		return s.Y > y || (s.Y == y && s.X >= x)
 	})
-	return i < len(w.sacks) && w.sacks[i].X == x && w.sacks[i].Y == y
+	if i < len(w.sacks) && w.sacks[i].X == x && w.sacks[i].Y == y {
+		return i
+	}
+	return -1
 }
 
 // pourSack merges gold and items onto the ground sack at (x, y), or plants a

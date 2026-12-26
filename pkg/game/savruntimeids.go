@@ -85,6 +85,7 @@ func projectCurrentRuntimeIDs(doc *sav.DocumentData, s Snapshot) error {
 	if len(s.World) != 0 {
 		drivers = w.SavedWorldEffectDrivers()
 	}
+	leaves := doc.State.LeafIndex()
 	seenRoots := map[string]bool{}
 	for _, record := range doc.State.ValueRecords {
 		root, _ := splitStatePath(record.Path)
@@ -93,7 +94,8 @@ func projectCurrentRuntimeIDs(doc *sav.DocumentData, s Snapshot) error {
 		}
 		seenRoots[root] = true
 		path := "/Prj" + root[3:] + "/actiontarget"
-		if _, present, err := doc.State.ReadLeaf(path); err != nil {
+		i, present, err := leaves.Single(path)
+		if err != nil {
 			return err
 		} else if !present || drivers == nil {
 			continue
@@ -113,12 +115,11 @@ func projectCurrentRuntimeIDs(doc *sav.DocumentData, s Snapshot) error {
 			if !found {
 				continue
 			}
-			i := stateLeafRecords(doc.State.RootKind, doc.State.DirectoryRecords, doc.State.ValueRecords, path)[0]
 			doc.State.ValueRecords[i].Value.Int32 = int32(target)
 		}
 	}
 	app := s.ApplicationState
-	if _, err := patchStateLeaf(doc.State.RootKind, doc.State.DirectoryRecords, doc.State.ValueRecords, "/Objects/Selection", func(leaf *sav.CityStateValueData) error {
+	if _, err := leaves.Patch("/Objects/Selection", func(leaf *sav.CityStateValueData) error {
 		if len(leaf.Bytes)%4 != 0 {
 			return fmt.Errorf("current selection has a partial runtime ID")
 		}
@@ -242,12 +243,13 @@ func renameStateRuntimeIDs(st *sav.DocumentStateData, keys map[uint32]uint32) er
 		}
 		return id
 	}
+	leaves := st.LeafIndex()
 	lists := []string{"/Objects/Selection"}
 	for n := range sav.ObjectGroups {
 		lists = append(lists, sav.ObjectGroupPath(n))
 	}
 	for _, path := range lists {
-		if _, err := patchStateLeaf(st.RootKind, st.DirectoryRecords, st.ValueRecords, path, func(leaf *sav.CityStateValueData) error {
+		if _, err := leaves.Patch(path, func(leaf *sav.CityStateValueData) error {
 			for n := 0; n+4 <= len(leaf.Bytes); n += 4 {
 				binary.LittleEndian.PutUint32(leaf.Bytes[n:], renamed(binary.LittleEndian.Uint32(leaf.Bytes[n:])))
 			}
@@ -263,7 +265,7 @@ func renameStateRuntimeIDs(st *sav.DocumentStateData, keys map[uint32]uint32) er
 			continue
 		}
 		seen[root] = true
-		if _, err := patchStateLeaf(st.RootKind, st.DirectoryRecords, st.ValueRecords, "/Prj"+root[3:]+"/actiontarget", func(leaf *sav.CityStateValueData) error {
+		if _, err := leaves.Patch("/Prj"+root[3:]+"/actiontarget", func(leaf *sav.CityStateValueData) error {
 			leaf.Int32 = int32(renamed(uint32(leaf.Int32)))
 			return nil
 		}); err != nil {

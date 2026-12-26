@@ -91,6 +91,33 @@ func bindHeldWorldEffects(ms *Mission, table *mapload.Table, src entrySource, st
 	return view, nil
 }
 
+// Keep cell order for each active cloud.
+func bindCloudCells(world *sim.World, areas []sim.SavedAreaDriver) {
+	var layers [len(sim.SavedCellRecord{}.SpellEffects)]map[uint32][]int
+	anyCloud := false
+	for i, d := range areas {
+		if d.Mode != sim.AreaModeCloud || int(d.Layer) >= len(layers) {
+			continue
+		}
+		if layers[d.Layer] == nil {
+			layers[d.Layer] = make(map[uint32][]int)
+		}
+		layer := layers[d.Layer]
+		layer[d.Identity] = append(layer[d.Identity], i)
+		anyCloud = true
+	}
+	if !anyCloud {
+		return
+	}
+	for _, c := range world.SavedCellRecords() {
+		for layer, identity := range c.SpellEffects {
+			for _, i := range layers[layer][identity] {
+				areas[i].Cells = append(areas[i].Cells, c.Cell)
+			}
+		}
+	}
+}
+
 func bindOriginalWorldEffects(ms *Mission, table *mapload.Table, src entrySource, state *SnapshotSAVDocument) error {
 	if state == nil || state.Document == nil {
 		return nil
@@ -127,6 +154,10 @@ func bindOriginalWorldEffects(ms *Mission, table *mapload.Table, src entrySource
 		if err != nil {
 			return err
 		}
+	}
+	var effects []sim.SavedSpellEffect
+	if graph == nil && len(state.Document.World.Effects) != 0 {
+		effects = ms.World.SavedSpellEffects()
 	}
 	for root, index := range state.Document.World.Effects {
 		if graph != nil {
@@ -191,17 +222,15 @@ func bindOriginalWorldEffects(ms *Mission, table *mapload.Table, src entrySource
 				continue
 			}
 			d.Layer = layer
-			for _, cell := range ms.World.SavedCellRecords() {
-				if cell.SpellEffects[layer] == identity {
-					d.Cells = append(d.Cells, cell.Cell)
-				}
-			}
 		}
-		if !sim.AreaArmInert(ms.World.SpellArm(d.Spell)) && !sim.SavedAreaPayloadSupported(ms.World.SavedSpellEffects()[root].AE44) {
+		if !sim.AreaArmInert(ms.World.SpellArm(d.Spell)) && !sim.SavedAreaPayloadSupported(effects[root].AE44) {
 			meta.unavailable("AreaEffect payload application is unbound: EDD48 field bridge or unsupported ordinary effect")
 		}
 		drivers.Areas = append(drivers.Areas, d)
 		meta.Areas = append(meta.Areas, SnapshotSAVArea{ID: d.ID, ObjectIndex: index, ChildIndex: refs[0]})
+	}
+	if graph == nil {
+		bindCloudCells(ms.World, drivers.Areas)
 	}
 	if len(projectiles.Items) > 0 {
 		meta.Projectiles = true
@@ -232,8 +261,9 @@ func bindOriginalWorldEffects(ms *Mission, table *mapload.Table, src entrySource
 			}
 			runtimeIDs[id] = dead.ID
 		}
+		leaves := state.Document.State.LeafIndex()
 		for _, p := range projectiles.Items {
-			if !completeSavedProjectileRecord(state.Document, p.ID) {
+			if !completeSavedProjectileRecord(leaves, p.ID) {
 				meta.unavailable("projectile constructor-default or ambiguous source leaves remain unbound")
 				continue
 			}
@@ -275,7 +305,7 @@ func bindOriginalWorldEffects(ms *Mission, table *mapload.Table, src entrySource
 					id = detachedProjectileTarget
 				}
 				d.Target, d.HasTarget = id, true
-				_, materialized := entityIn(ms.World.Entities(), id)
+				_, materialized := ms.World.Entity(id)
 				d.TargetDetached = !materialized
 			}
 			drivers.Projectiles = append(drivers.Projectiles, d)
@@ -496,8 +526,9 @@ func validateSavedWorldEffectsWorld(state *SnapshotSAVDocument, world *sim.World
 	if state == nil || state.Document == nil || state.WorldEffects == nil || len(state.WorldEffects.Areas) != len(drivers.Areas) || len(state.WorldEffects.ProjectileIDs) != len(drivers.Projectiles) {
 		return fmt.Errorf("native world-effect bindings lost")
 	}
+	var effects []sim.SavedSpellEffect
 	for i, d := range drivers.Areas {
-		if world.SavedSpellGraph() != nil {
+		if i == 0 && world.SavedSpellGraph() != nil {
 			break
 		}
 		row := state.WorldEffects.Areas[i]
@@ -510,7 +541,10 @@ func validateSavedWorldEffectsWorld(state *SnapshotSAVDocument, world *sim.World
 		if int(d.Root) >= len(state.Document.World.Effects) || state.Document.World.Effects[d.Root] != row.ObjectIndex {
 			return fmt.Errorf("native area root order differs")
 		}
-		e := world.SavedSpellEffects()[d.Root]
+		if effects == nil {
+			effects = world.SavedSpellEffects()
+		}
+		e := effects[d.Root]
 		object := &state.Document.Objects[row.ObjectIndex-1]
 		identity, _ := savedStructureValue(object, "Identity")
 		spell, _ := savedStructureValue(object, "T0C")
@@ -566,6 +600,16 @@ func validateSavedWorldEffectsWorld(state *SnapshotSAVDocument, world *sim.World
 			return fmt.Errorf("native area stage differs")
 		}
 	}
+	projectiles := world.SavedProjectiles()
+	byID := make(map[uint16]*sim.SavedProjectile, len(projectiles.Items))
+	for i := range projectiles.Items {
+		p := &projectiles.Items[i]
+		if byID[p.ID] == nil {
+			byID[p.ID] = p
+		}
+	}
+	var structures []sim.Structure
+	var bodies []sim.OriginalDeadRecord
 	for i, d := range drivers.Projectiles {
 		if state.WorldEffects.ProjectileIDs[i] != d.ID {
 			return fmt.Errorf("native projectile identity differs")
@@ -573,14 +617,7 @@ func validateSavedWorldEffectsWorld(state *SnapshotSAVDocument, world *sim.World
 		if d.Retired || !d.HasTarget {
 			continue
 		}
-		var target *sim.SavedProjectile
-		for _, p := range world.SavedProjectiles().Items {
-			if p.ID == d.ID {
-				copy := p
-				target = &copy
-				break
-			}
-		}
+		target := byID[d.ID]
 		if target == nil {
 			return fmt.Errorf("native projectile missing")
 		}
@@ -588,7 +625,10 @@ func validateSavedWorldEffectsWorld(state *SnapshotSAVDocument, world *sim.World
 		if d.TargetStructure {
 			// A structure keeps its World id as the key until the writer
 			// gives the leaf the structure's runtime identity.
-			for _, s := range world.Structures() {
+			if structures == nil {
+				structures = world.Structures()
+			}
+			for _, s := range structures {
 				found = found || sim.EntityID(s.ID) == d.Target && int32(s.ID) == target.ActionTarget
 			}
 			if !found {
@@ -596,7 +636,8 @@ func validateSavedWorldEffectsWorld(state *SnapshotSAVDocument, world *sim.World
 			}
 			continue
 		}
-		if e, live := entityIn(world.Entities(), d.Target); live && (e.SourceBinding.Class == 0 || e.SourceBinding.RuntimeID == 0) {
+		e, live := world.Entity(d.Target)
+		if live && (e.SourceBinding.Class == 0 || e.SourceBinding.RuntimeID == 0) {
 			// A native actor holds no source runtime identity; the writer
 			// assigns its wire identity at SAVE and rewrites the leaf.
 			found = !d.TargetDetached && sim.ProjectileTargetKey(e) == target.ActionTarget
@@ -618,7 +659,10 @@ func validateSavedWorldEffectsWorld(state *SnapshotSAVDocument, world *sim.World
 			}
 		}
 		if !found {
-			for _, dead := range world.OriginalDeadActors() {
+			if bodies == nil {
+				bodies = world.OriginalDeadActors()
+			}
+			for _, dead := range bodies {
 				if dead.ID != d.Target || dead.Source.State.RuntimeID != uint32(target.ActionTarget) {
 					continue
 				}
@@ -634,7 +678,6 @@ func validateSavedWorldEffectsWorld(state *SnapshotSAVDocument, world *sim.World
 			}
 		}
 		if !found && d.TargetDetached {
-			_, live := entityIn(world.Entities(), d.Target)
 			found = !live
 		}
 		if !found {
@@ -642,7 +685,7 @@ func validateSavedWorldEffectsWorld(state *SnapshotSAVDocument, world *sim.World
 		}
 	}
 	if state.WorldEffects.Projectiles {
-		return validateSavedProjectileDocument(state.Document, world.SavedProjectiles(), state.WorldEffects.ProjectileIDs)
+		return validateSavedProjectileDocument(state.Document, projectiles, state.WorldEffects.ProjectileIDs)
 	}
 	return nil
 }
@@ -709,7 +752,7 @@ func onlyNativeProjectiles(world *sim.World, drivers *sim.SavedWorldEffects) boo
 			// loaded record has a Document.
 			continue
 		}
-		e, live := entityIn(world.Entities(), d.Target)
+		e, live := world.Entity(d.Target)
 		if d.TargetDetached || !live || e.SourceBinding.Class != 0 {
 			return false
 		}

@@ -22,13 +22,8 @@ func stateLeafRecords(kind uint32, dirs []sav.CityStateDirectoryData, values []s
 // patchStateLeaf patches every record the lookup selects: a Document keeps no
 // child order, so colliding names all take the value the original reads.
 func patchStateLeaf(rootKind uint32, dirs []sav.CityStateDirectoryData, values []sav.CityStateRecordData, path string, patch func(*sav.CityStateValueData) error) (int, error) {
-	at := stateLeafRecords(rootKind, dirs, values, path)
-	for _, i := range at {
-		if err := patch(&values[i].Value); err != nil {
-			return 0, err
-		}
-	}
-	return len(at), nil
+	state := sav.DocumentStateData{RootKind: rootKind, DirectoryRecords: dirs, ValueRecords: values}
+	return state.LeafIndex().Patch(path, patch)
 }
 
 func hasStateRoot(rootKind uint32, dirs []sav.CityStateDirectoryData, root string) bool {

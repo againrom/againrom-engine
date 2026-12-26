@@ -497,7 +497,8 @@ func projectItems(state *SnapshotSAVDocument, world *sim.World, tables ...*maplo
 		return err
 	}
 	keyIndex := 0
-	planes, hasPlanes := world.SavedCellPlanes()
+	var sacks map[sim.SavedObjectID]sim.Sack
+	baseline := newCellPlanes(world, state.Document.World, true)
 	for _, row := range r.Sacks {
 		if row.Retired {
 			continue
@@ -509,15 +510,11 @@ func projectItems(state *SnapshotSAVDocument, world *sim.World, tables ...*maplo
 		if row.Token.Identity != 0 {
 			continue
 		}
-		var ground *sim.Sack
-		for _, sack := range world.Sacks() {
-			if sack.ObjectID == row.ID {
-				copy := sack
-				ground = &copy
-				break
-			}
+		if sacks == nil {
+			sacks = boundGroundSacks(world)
 		}
-		if ground == nil {
+		ground, found := sacks[row.ID]
+		if !found {
 			return worldSaveUnsupportedf("Sack %d has no current ground root", row.ID)
 		}
 		// The current record belongs to this exact Sack binding. Reuse its
@@ -537,7 +534,7 @@ func projectItems(state *SnapshotSAVDocument, world *sim.World, tables ...*maplo
 		}
 		object := &state.Document.Objects[indices[row.ID]-1]
 		savedObjectSetValue(object, "Identity", key)
-		found := false
+		found = false
 		for i := range state.Document.World.Cells {
 			c := &state.Document.World.Cells[i]
 			if c.Cell == cell {
@@ -553,7 +550,7 @@ func projectItems(state *SnapshotSAVDocument, world *sim.World, tables ...*maplo
 			// slot. Its baselines and current planes remain independent.
 			continue
 		}
-		cost, static, dynamic := newSackCellPlanes(world, state.Document.World, planes, cell)
+		cost, static, dynamic, hasPlanes := baseline(cell)
 		state.Document.World.Cells = append(state.Document.World.Cells, sav.DocumentCellData{Cell: cell, Cost: cost, Static: static, Sack: key})
 		// The new Cell keeps its baseline; recomputation marks the Block.
 		blockStatic := static
@@ -577,20 +574,36 @@ func projectItems(state *SnapshotSAVDocument, world *sim.World, tables ...*maplo
 	return nil
 }
 
-// newSackCellPlanes reads live or carried planes.
-func newSackCellPlanes(world *sim.World, doc *sav.DocumentWorldData, planes *sim.SavedCellPlanes, cell uint16) (cost, static, dynamic byte) {
-	if planes != nil {
-		return planes.Cost[cell], planes.Static[cell], planes.Dynamic[cell]
-	}
-	terrain := world.CurrentPolicy().Terrain
-	at := int(cell>>8)*int(world.Bounds().Width) + int(cell&0xff)
-	for _, block := range doc.Blocks {
-		if block.Cell == cell {
-			static = block.Static
-			break
+// newCellPlanes reads live or carried planes.
+// Sacks read the first matching block, clouds the last.
+func newCellPlanes(world *sim.World, doc *sav.DocumentWorldData, firstBlock bool) func(uint16) (byte, byte, byte, bool) {
+	var planes *sim.SavedCellPlanes
+	var terrain sim.Terrain
+	var statics map[uint16]byte
+	return func(cell uint16) (cost, static, dynamic byte, carried bool) {
+		if planes == nil && statics == nil {
+			planes, _ = world.SavedCellPlanes()
+			if planes == nil {
+				terrain = world.CurrentPolicy().Terrain
+				statics = make(map[uint16]byte, len(doc.Blocks))
+				for _, b := range doc.Blocks {
+					if _, seen := statics[b.Cell]; !firstBlock || !seen {
+						statics[b.Cell] = b.Static
+					}
+				}
+			}
 		}
+		if planes != nil {
+			return planes.Cost[cell], planes.Static[cell], planes.Dynamic[cell], true
+		}
+		at := int(cell>>8)*int(world.Bounds().Width) + int(cell&255)
+		static = statics[cell]
+		if at < len(terrain.Block) {
+			static = terrainBlockRecord(sav.BlockRecord{Static: static}, terrain.Block[at]).Static
+		}
+		if at < len(terrain.Cost) {
+			cost = terrain.Cost[at]
+		}
+		return cost, static, static | 0x20, false
 	}
-	grid := terrain.Block[at]
-	static = static&^7 | grid&3 | (grid&8)>>1
-	return terrain.Cost[at], static, static | 0x20
 }

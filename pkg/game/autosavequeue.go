@@ -81,12 +81,14 @@ func (q *autosaveQueue) work() {
 	for {
 		q.mu.Lock()
 		if len(q.pending) == 0 {
+			q.pending = nil
 			q.running = false
 			q.idle.Broadcast()
 			q.mu.Unlock()
 			return
 		}
 		next := q.pending[0]
+		q.pending[0] = nil
 		q.pending = q.pending[1:]
 		q.mu.Unlock()
 		next()

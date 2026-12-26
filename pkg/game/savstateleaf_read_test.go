@@ -300,7 +300,7 @@ func TestStateLeafReadCompleteProjectile(t *testing.T) {
 				}
 				doc.State.ValueRecords = append(doc.State.ValueRecords, replacement.ValueRecords...)
 				want := variant == "exact" || variant == "case" || variant == "missing" && path == "/Projectiles/FreeIndex"
-				if got := completeSavedProjectileRecord(&doc, 7); got != want {
+				if got := completeSavedProjectileRecord(doc.State.LeafIndex(), 7); got != want {
 					t.Fatalf("complete %v, want %v", got, want)
 				}
 			})

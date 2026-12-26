@@ -197,7 +197,7 @@ func TestWorldEffects1162ProjectionPreservesOpaqueStoreRows(t *testing.T) {
 	for _, name := range projectile1157Names {
 		doc.State.ValueRecords = append(doc.State.ValueRecords, sav.CityStateRecordData{Path: "/PRJ7/" + strings.ToUpper(name), Value: sav.CityStateValueData{Kind: 2}})
 	}
-	if !completeSavedProjectileRecord(&doc, 7) || completeSavedProjectileRecord(&doc, 9) {
+	if !completeSavedProjectileRecord(doc.State.LeafIndex(), 7) || completeSavedProjectileRecord(doc.State.LeafIndex(), 9) {
 		t.Fatal("source leaf admission/case fold")
 	}
 	opaque := append([]sav.CityStateRecordData(nil), doc.State.ValueRecords[2:5]...)

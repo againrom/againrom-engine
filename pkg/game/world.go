@@ -5991,27 +5991,17 @@ func markTileSize(c *terrain.UnitClass) int {
 	return c.TileSize
 }
 
-// sackFrame reads the sack's value from its world, where the item records a
-// stack is written as are known, and falls back to the record-free sum.
-func (mw *mapWorld) sackFrame(s sim.Sack) int {
-	if value, ok := mw.world.SackValue(s.X, s.Y); ok {
-		return sackFrameForValue(value)
-	}
-	return sackFrameIndex(s)
-}
-
 func (mw *mapWorld) sackDraws() []ui.MapSack {
-	sacks := mw.world.Sacks()
-	draws := make([]ui.MapSack, 0, len(sacks))
-	for _, s := range sacks {
-		if mw.drawnAsFlag(s) {
-			continue
+	draws := make([]ui.MapSack, 0, mw.world.SackCount())
+	mw.world.VisitSacks(true, func(x, y int32, runes [2]bool, value int64) {
+		if mw.drawnAsFlag(runes) {
+			return
 		}
 		draws = append(draws, ui.MapSack{
-			Cell:       image.Point{X: int(s.X), Y: int(s.Y)},
-			FrameIndex: mw.sackFrame(s),
+			Cell:       image.Pt(int(x), int(y)),
+			FrameIndex: sackFrameForValue(value),
 		})
-	}
+	})
 	return draws
 }
 

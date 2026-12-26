@@ -38,6 +38,37 @@ func waitRead(bound time.Duration, cond func() bool) bool {
 	return cond()
 }
 
+func TestLoopPositionAcrossLongDeviceChange(t *testing.T) {
+	d := newReadingDevice(audio.DeviceRate)
+	reader := &deliveryReader{
+		sample:    audio.Sample{Rate: audio.DeviceRate, PCM: []int16{1, 2, 3, 4}},
+		placement: audio.Placement{Left: audio.GainUnit, Right: audio.GainUnit},
+		repeat:    true,
+	}
+	stream, err := d.NewPlayer(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := stream.(*readingStream)
+	const at = 30*time.Hour + time.Second
+	if err := s.Seek(at); err != nil || s.Position() != at {
+		t.Fatalf("seek after long play: %v, got %v", err, s.Position())
+	}
+	var frame [soundFrame]byte
+	if n, err := reader.Read(frame[:]); err != nil || n != soundFrame || frame[0] != 3 {
+		t.Fatalf("loop after seek: %v bytes %v, %v", n, frame, err)
+	}
+	s.last, s.playing, s.buffered, s.bufferSize = time.Now(), true, soundFrame, soundFrame
+	s.advanceLocked(s.last.Add(-time.Second))
+	if s.Position() != at || s.buffered != soundFrame {
+		t.Fatal("stale clock moved the stream")
+	}
+	s.advanceLocked(s.last.Add(at))
+	if s.offset != 108001*d.bytesPerSecond+soundFrame || s.buffered != soundFrame {
+		t.Fatalf("after sleep: offset %d, buffered %d", s.offset, s.buffered)
+	}
+}
+
 func TestReadingDeviceReadsAtTheDeviceRate(t *testing.T) {
 	d := newReadingDevice(audio.DeviceRate)
 	second := make([]byte, 4*audio.DeviceRate)

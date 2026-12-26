@@ -5,15 +5,6 @@ import (
 	"slices"
 )
 
-func (w *World) savedGroundIndex(x, y int32) int {
-	for i, s := range w.sacks {
-		if s.X == x && s.Y == y {
-			return i
-		}
-	}
-	return -1
-}
-
 func (w *World) syncSavedSackSlots(j int) bool {
 	s := &w.sacks[j]
 	c := w.savedObjects.container(SavedObjectOwner{Kind: SavedOwnerSack, Object: s.ObjectID})

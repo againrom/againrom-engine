@@ -73,10 +73,7 @@ func bindCurrentSavedGroup(state *SnapshotSAVDocument, world *sim.World, g sim.S
 			if b.PlayerObject != 0 || !member.Bound {
 				continue
 			}
-			for _, e := range world.Entities() {
-				if e.ID != member.Entity {
-					continue
-				}
+			if e, ok := world.Entity(member.Entity); ok {
 				for _, p := range state.GroupBindings.Players {
 					slot, err := savedStructureValue(&state.Document.Objects[p.ObjectIndex-1], "Slot")
 					if err == nil && uint32(uint16(slot)) == e.Owner {

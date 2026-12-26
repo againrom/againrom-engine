@@ -32,6 +32,7 @@ func projectNativeAreas(doc *sav.DocumentData, world *sim.World) error {
 	if actions == nil {
 		return fmt.Errorf("native area lacks current action bindings")
 	}
+	baseline := newCellPlanes(world, doc.World, false)
 	for n, a := range areas {
 		token := currentSpellToken(doc, keys[2*n], a.Spell, a.Key, a.Fine)
 		if a.Mode == sim.AreaModeCloud {
@@ -77,7 +78,7 @@ func projectNativeAreas(doc *sav.DocumentData, world *sim.World) error {
 				if at < 0 {
 					at = len(doc.World.Cells)
 				}
-				doc.World.Cells = slices.Insert(doc.World.Cells, at, currentAreaCellRecord(doc, world, key))
+				doc.World.Cells = slices.Insert(doc.World.Cells, at, currentAreaCellRecord(baseline, key))
 			}
 			cell := &doc.World.Cells[at]
 			cell.Layers[layer] = token.Identity
@@ -110,25 +111,8 @@ func projectNativeAreas(doc *sav.DocumentData, world *sim.World) error {
 // 0x20, which no cell without a record carries (TERR-PASS-051). Without
 // original planes the bytes are the ones this producer writes for the cell's
 // block row (projectCurrentTerrain) and its terrain cost.
-func currentAreaCellRecord(doc *sav.DocumentData, world *sim.World, key uint16) sav.DocumentCellData {
-	if planes, ok := world.SavedCellPlanes(); ok {
-		return sav.DocumentCellData{Cell: key, Cost: planes.Cost[key], Static: planes.Static[key] &^ 0x20}
-	}
-	p := world.CurrentPolicy()
-	at := int(key>>8)*int(world.Bounds().Width) + int(key&255)
-	var static, cost uint8
-	for _, block := range doc.World.Blocks {
-		if block.Cell == key {
-			static = block.Static
-		}
-	}
-	if at < len(p.Terrain.Block) {
-		grid := p.Terrain.Block[at]
-		static = static&^7 | grid&3 | (grid&8)>>1
-	}
-	if at < len(p.Terrain.Cost) {
-		cost = p.Terrain.Cost[at]
-	}
+func currentAreaCellRecord(baseline func(uint16) (byte, byte, byte, bool), key uint16) sav.DocumentCellData {
+	cost, static, _, _ := baseline(key)
 	return sav.DocumentCellData{Cell: key, Cost: cost, Static: static &^ 0x20}
 }
 

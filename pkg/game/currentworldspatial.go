@@ -244,22 +244,21 @@ func (b *generatedDocumentBuilder) currentSpatial(w *sim.World, m *alm.Map, t *m
 		}
 	}
 	for _, a := range b.state.Actors {
-		for _, e := range w.Entities() {
-			if e.ID != a.EntityID || (!e.Alive() && !e.HealthOnly()) || e.OffMap {
-				continue
-			}
-			identity, _ := savedStructureValue(&b.doc.Objects[a.ObjectIndex-1], "Identity")
-			for y := int32(0); y < int32(max(uint8(1), e.TokenSize)); y++ {
-				for x := int32(0); x < int32(max(uint8(1), e.TokenSize)); x++ {
-					key := uint16(e.X+x) | uint16(e.Y+y)<<8
-					v := cellAt(key)
-					if e.Domain == sim.DomainAir {
-						v.AirActor = identity
-					} else {
-						v.GroundActor = identity
-					}
-					cells[key] = v
+		e, found := w.Entity(a.EntityID)
+		if !found || (!e.Alive() && !e.HealthOnly()) || e.OffMap {
+			continue
+		}
+		identity, _ := savedStructureValue(&b.doc.Objects[a.ObjectIndex-1], "Identity")
+		for y := int32(0); y < int32(max(uint8(1), e.TokenSize)); y++ {
+			for x := int32(0); x < int32(max(uint8(1), e.TokenSize)); x++ {
+				key := uint16(e.X+x) | uint16(e.Y+y)<<8
+				v := cellAt(key)
+				if e.Domain == sim.DomainAir {
+					v.AirActor = identity
+				} else {
+					v.GroundActor = identity
 				}
+				cells[key] = v
 			}
 		}
 	}

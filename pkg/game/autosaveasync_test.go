@@ -182,6 +182,33 @@ func TestAutosaveExportWhileTheFrameThreadKeepsRunning(t *testing.T) {
 	}
 }
 
+func TestAutosaveQueueReleasesFinishedCaptures(t *testing.T) {
+	q := newAutosaveQueue()
+	started, release := make(chan struct{}), make(chan struct{})
+	q.submit(false, true, "", func() autosaveResult {
+		close(started)
+		<-release
+		return autosaveResult{}
+	})
+	<-started
+	for range 3 {
+		q.submit(false, true, "", func() autosaveResult { return autosaveResult{} })
+	}
+	q.mu.Lock()
+	jobs := q.pending
+	q.mu.Unlock()
+	close(release)
+	q.wait()
+	for i, job := range jobs {
+		if job != nil {
+			t.Errorf("finished capture %d still held", i)
+		}
+	}
+	if q.pending != nil || len(q.take(true)) != 4 {
+		t.Fatal("idle queue should hold only the four results")
+	}
+}
+
 func TestAutosaveQueueRunsJobsInOrderAndRecoversPanics(t *testing.T) {
 	q := newAutosaveQueue()
 	var mu sync.Mutex

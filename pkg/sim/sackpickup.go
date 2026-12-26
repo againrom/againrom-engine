@@ -363,10 +363,8 @@ func (w *World) sackPickupArrived(i int) bool {
 
 // groundSackAt is the first ground sack at (x, y) as Sacks answers it.
 func (w *World) groundSackAt(x, y int32) (Sack, bool) {
-	for _, s := range w.sacks {
-		if s.X == x && s.Y == y {
-			return publicSack(s), true
-		}
+	if i := w.savedGroundIndex(x, y); i >= 0 {
+		return publicSack(w.sacks[i]), true
 	}
 	return Sack{}, false
 }

@@ -389,7 +389,7 @@ func (b *deliveryBuffer) phaseLocked() int64 {
 	if b.destroyed || len(b.reader.sample.PCM) == 0 {
 		return 0
 	}
-	frames := int64(b.player.Position()) * int64(b.reader.sample.Rate) / int64(time.Second)
+	frames := audioUnits(b.player.Position(), int64(b.reader.sample.Rate))
 	return frames % int64(len(b.reader.sample.PCM))
 }
 
@@ -500,7 +500,7 @@ func (r *deliveryReader) Read(out []byte) (int, error) {
 				}
 				return n, nil
 			}
-			r.position = 0
+			r.position %= int64(len(r.sample.PCM)) * soundFrame
 		}
 		value := int64(r.sample.PCM[r.position/4])
 		gain := func(gain int) uint16 {

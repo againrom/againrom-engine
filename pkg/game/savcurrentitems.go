@@ -58,26 +58,29 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 		return err
 	}
 	nativeContainers := r.Containers
+	packs := make(map[sim.SavedObjectOwner]bool, len(nativeContainers))
+	for _, c := range nativeContainers {
+		packs[c.Owner] = true
+	}
+	var sources map[sim.EntityID]sim.OriginalDeadSource
 	for _, a := range state.Actors {
 		if a.Retired {
 			continue
 		}
 		owner := sim.SavedObjectOwner{Kind: sim.SavedOwnerActorPack, Entity: a.EntityID}
-		found := false
-		for _, c := range r.Containers {
-			if c.Owner == owner {
-				found = true
-				break
-			}
-		}
-		if !found {
+		if !packs[owner] {
+			packs[owner] = true
 			values, _ := world.CarriedStacks(a.EntityID)
 			c := sim.SavedObjectContainer{Owner: owner, Present: true, InsertIndex: world.PackIndex(a.EntityID).Field(sim.NewPackIndex)}
-			for _, body := range world.OriginalDeadActors() {
-				if body.ID == a.EntityID {
-					c.Present = body.Source.ContainerPresent
-					c.InsertIndex, c.Accumulator = body.Source.ContainerTail[0], int32(body.Source.ContainerTail[1])
+			if sources == nil {
+				sources = make(map[sim.EntityID]sim.OriginalDeadSource)
+				for _, body := range world.OriginalDeadActors() {
+					sources[body.ID] = body.Source
 				}
+			}
+			if source, ok := sources[a.EntityID]; ok {
+				c.Present = source.ContainerPresent
+				c.InsertIndex, c.Accumulator = source.ContainerTail[0], int32(source.ContainerTail[1])
 			}
 			for _, v := range values {
 				c.Items = append(c.Items, v.ObjectID)
@@ -284,12 +287,7 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 		actor := &b.doc.Objects[a.ObjectIndex-1]
 		writeSavEquipment(worn, currentItemsWorn.carries(actor), func(field string, refs []uint16) { savedObjectSetRefs(actor, field, refs, false) })
 	}
-	sacks := make(map[sim.SavedObjectID]sim.Sack)
-	for _, sack := range world.Sacks() {
-		if sack.ObjectID != 0 {
-			sacks[sack.ObjectID] = sack
-		}
-	}
+	sacks := boundGroundSacks(world)
 	for _, c := range r.Containers {
 		var values []sim.ItemStack
 		var index uint16
@@ -558,18 +556,6 @@ func projectCurrentUnboundSackRoots(b *generatedDocumentBuilder, state *Snapshot
 			}
 		}
 	}
-	ambiguousCells := make(map[uint16]bool)
-	for _, index := range b.doc.World.Sacks {
-		if bound[index] || index == 0 || int(index) > len(b.doc.Objects) {
-			continue
-		}
-		token, _, _, err := savedSackRecord(&b.doc.Objects[index-1])
-		if err != nil {
-			return nil, err
-		}
-		cell := uint16(token.Position[2]) | uint16(token.Position[3])<<8
-		ambiguousCells[cell] = ambiguousCells[cell] || countUnboundSackCell(b.doc, bound, cell) > 1
-	}
 	// A current interaction may have consumed an unbound source Sack before
 	// the mission's retained document is snapshotted. Retire that stale root
 	// from the wire graph as well; keeping it would resurrect the picked-up
@@ -581,8 +567,17 @@ func projectCurrentUnboundSackRoots(b *generatedDocumentBuilder, state *Snapshot
 			currentCells[uint16(sack.X)|uint16(sack.Y)<<8] = true
 		}
 	}
+	roots := make(map[uint16][]uint16)
+	sourceKeys := make(map[uint16]uint32)
+	var invalidRoot error
 	for _, index := range b.doc.World.Sacks {
-		if bound[index] || index == 0 || int(index) > len(b.doc.Objects) {
+		if index == 0 || int(index) > len(b.doc.Objects) {
+			if invalidRoot == nil {
+				invalidRoot = fmt.Errorf("current unbound Sack root %d is outside the document", index)
+			}
+			continue
+		}
+		if bound[index] {
 			continue
 		}
 		token, _, _, err := savedSackRecord(&b.doc.Objects[index-1])
@@ -592,8 +587,14 @@ func projectCurrentUnboundSackRoots(b *generatedDocumentBuilder, state *Snapshot
 		cell := uint16(token.Position[2]) | uint16(token.Position[3])<<8
 		if !currentCells[cell] {
 			retired[index] = true
+			continue
+		}
+		roots[cell] = append(roots[cell], index)
+		if sourceKeys[cell] == 0 {
+			sourceKeys[cell] = token.Identity
 		}
 	}
+	var wireKey func(uint16) (uint32, error)
 	var generated []uint16
 	sackIDs := world.SackRuntimeIDs()
 	for _, sackIndex := range sackArchiveOrder(sackIDs) {
@@ -602,31 +603,21 @@ func projectCurrentUnboundSackRoots(b *generatedDocumentBuilder, state *Snapshot
 			continue
 		}
 		cell := uint16(sack.X) | uint16(sack.Y)<<8
-		if ambiguousCells[cell] && !reconcileAmbiguousSacks {
+		stale := roots[cell]
+		if len(stale) > 1 && !reconcileAmbiguousSacks {
 			continue
 		}
-		var stale []uint16
-		var sourceKey uint32
-		for _, index := range b.doc.World.Sacks {
-			if index == 0 || int(index) > len(b.doc.Objects) {
-				return nil, fmt.Errorf("current unbound Sack root %d is outside the document", index)
-			}
-			if bound[index] {
-				continue
-			}
-			token, _, _, err := savedSackRecord(&b.doc.Objects[index-1])
-			if err != nil {
-				return nil, err
-			}
-			if uint16(token.Position[2])|uint16(token.Position[3])<<8 == cell {
-				stale = append(stale, index)
-				retired[index] = true
-				if sourceKey == 0 {
-					sourceKey = token.Identity
-				}
-			}
+		if invalidRoot != nil {
+			return nil, invalidRoot
 		}
-		key, err := currentSackWireKey(world, cell)
+		for _, index := range stale {
+			retired[index] = true
+		}
+		sourceKey := sourceKeys[cell]
+		if wireKey == nil {
+			wireKey = currentSackWireKeys(world)
+		}
+		key, err := wireKey(cell)
 		if err != nil {
 			return nil, err
 		}
@@ -720,53 +711,35 @@ func currentUnboundSackMatchesSource(doc *sav.DocumentData, index uint16, sack s
 	return unit == len(current)
 }
 
-func countUnboundSackCell(doc sav.DocumentData, bound map[uint16]bool, cell uint16) int {
-	count := 0
-	for _, index := range doc.World.Sacks {
-		if bound[index] || index == 0 || int(index) > len(doc.Objects) {
-			continue
-		}
-		token, _, _, err := savedSackRecord(&doc.Objects[index-1])
-		if err == nil && uint16(token.Position[2])|uint16(token.Position[3])<<8 == cell {
-			count++
-		}
-	}
-	return count
-}
-
 // The current cell and motion projections carry the same native Sack key when
 // either one was imported. Preserve that key for a generated unbound root so
 // a cold LOAD retains the current world's carrier state byte-for-byte.
-func currentSackWireKey(world *sim.World, cell uint16) (uint32, error) {
-	var key uint32
-	accept := func(candidate uint32) error {
+func currentSackWireKeys(world *sim.World) func(uint16) (uint32, error) {
+	keys := make(map[uint16]uint32)
+	conflicts := make(map[uint16]bool)
+	accept := func(cell uint16, candidate uint32) {
 		if candidate == 0 {
-			return nil
+			return
 		}
-		if key != 0 && key != candidate {
-			return fmt.Errorf("current Sack cell %04x has conflicting native keys", cell)
+		if key := keys[cell]; key != 0 && key != candidate {
+			conflicts[cell] = true
 		}
-		key = candidate
-		return nil
+		keys[cell] = candidate
 	}
 	for _, row := range world.SavedCellRecords() {
-		if row.Cell == cell {
-			if err := accept(row.Sack); err != nil {
-				return 0, err
-			}
-		}
+		accept(row.Cell, row.Sack)
 	}
-	_, cells, _, present := world.SavedActorMotions()
-	if present {
+	if _, cells, _, present := world.SavedActorMotions(); present {
 		for _, row := range cells {
-			if row.Cell == cell {
-				if err := accept(binary.LittleEndian.Uint32(row.Payload[16:])); err != nil {
-					return 0, err
-				}
-			}
+			accept(row.Cell, binary.LittleEndian.Uint32(row.Payload[16:]))
 		}
 	}
-	return key, nil
+	return func(cell uint16) (uint32, error) {
+		if conflicts[cell] {
+			return 0, fmt.Errorf("current Sack cell %04x has conflicting native keys", cell)
+		}
+		return keys[cell], nil
+	}
 }
 
 // Remove only known Item edges whose current native owner has gone away.
@@ -1004,4 +977,14 @@ func currentUnreachableItems(doc sav.DocumentData, retiredSacks map[uint16]bool)
 		}
 	}
 	return retired, nil
+}
+
+func boundGroundSacks(world *sim.World) map[sim.SavedObjectID]sim.Sack {
+	sacks := make(map[sim.SavedObjectID]sim.Sack)
+	for _, sack := range world.Sacks() {
+		if sack.ObjectID != 0 {
+			sacks[sack.ObjectID] = sack
+		}
+	}
+	return sacks
 }

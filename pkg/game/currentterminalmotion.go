@@ -31,7 +31,7 @@ type currentDetachedMotion struct {
 
 func captureCurrentTerminalMotions(w *sim.World, a *currentActionData) error {
 	live := map[sim.EntityID]bool{}
-	for _, e := range w.Entities() {
+	for _, e := range w.EntityView() {
 		live[e.ID] = true
 	}
 	bodies := map[sim.EntityID]sim.DeadActorState{}
@@ -39,6 +39,34 @@ func captureCurrentTerminalMotions(w *sim.World, a *currentActionData) error {
 		bodies[dead.ID] = dead.Current
 	}
 	motions, cells, _, _ := w.SavedActorMotions()
+	type actorSites map[[2]uint16]sim.CurrentTerminalMotionSlot
+	sites := make(map[sim.EntityID]actorSites)
+	for _, m := range motions {
+		if !live[m.Entity] {
+			sites[m.Entity] = actorSites{}
+		}
+	}
+	if len(sites) == 0 {
+		return nil
+	}
+	for _, c := range cells {
+		for layer, v := range [2]sim.SavedActorSlot{c.Ground, c.Air} {
+			if at := sites[v.Entity]; v.Bound && at != nil {
+				key := [2]uint16{c.Cell, uint16(layer)}
+				at[key] = sim.CurrentTerminalMotionSlot{Cell: c.Cell, Key: v.Key, Air: layer == 1, Motion: true}
+			}
+		}
+	}
+	for _, c := range w.SavedCellRecords() {
+		for layer, v := range [2]sim.SavedCellActorSlot{c.Ground, c.Air} {
+			if at := sites[v.Entity]; v.Bound && at != nil {
+				key := [2]uint16{c.Cell, uint16(layer)}
+				slot := at[key]
+				slot.Cell, slot.Key, slot.Air, slot.Record = c.Cell, v.Key, layer == 1, true
+				at[key] = slot
+			}
+		}
+	}
 	for _, m := range motions {
 		if live[m.Entity] {
 			continue
@@ -62,26 +90,7 @@ func captureCurrentTerminalMotions(w *sim.World, a *currentActionData) error {
 		if !found {
 			return fmt.Errorf("removed motion lacks its current identity binding")
 		}
-		sites := map[[2]uint16]sim.CurrentTerminalMotionSlot{}
-		for _, c := range cells {
-			for layer, v := range []sim.SavedActorSlot{c.Ground, c.Air} {
-				if v.Bound && v.Entity == m.Entity {
-					key := [2]uint16{c.Cell, uint16(layer)}
-					sites[key] = sim.CurrentTerminalMotionSlot{Cell: c.Cell, Key: v.Key, Air: layer == 1, Motion: true}
-				}
-			}
-		}
-		for _, c := range w.SavedCellRecords() {
-			for layer, v := range []sim.SavedCellActorSlot{c.Ground, c.Air} {
-				if v.Bound && v.Entity == m.Entity {
-					key := [2]uint16{c.Cell, uint16(layer)}
-					slot := sites[key]
-					slot.Cell, slot.Key, slot.Air, slot.Record = c.Cell, v.Key, layer == 1, true
-					sites[key] = slot
-				}
-			}
-		}
-		for _, slot := range sites {
+		for _, slot := range sites[m.Entity] {
 			row.Slots = append(row.Slots, slot)
 		}
 		slices.SortFunc(row.Slots, func(x, y sim.CurrentTerminalMotionSlot) int {
@@ -107,7 +116,7 @@ func readCurrentTerminalMotions(ms *Mission, a *currentActionData, ids map[sim.E
 	}
 	doc := ms.savedDocument.Document
 	live := map[sim.EntityID]bool{}
-	for _, e := range ms.World.Entities() {
+	for _, e := range ms.World.EntityView() {
 		live[e.ID] = true
 	}
 	cells := map[uint16]sav.DocumentCellData{}

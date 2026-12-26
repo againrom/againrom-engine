@@ -65,20 +65,20 @@ func (mw *mapWorld) sackFlags() []ui.SpellBolt {
 		return nil // no session with runes
 	}
 	var out []ui.SpellBolt
-	for _, s := range mw.world.Sacks() {
-		at := image.Pt(int(s.X), int(s.Y))
-		for team, lies := range mw.world.RunesIn(s) {
+	mw.world.VisitSacks(false, func(x, y int32, runes [2]bool, _ int64) {
+		at := image.Pt(int(x), int(y))
+		for team, lies := range runes {
 			if sheet := mw.projectiles.Flag(team); lies && sheet != nil {
 				out = append(out, ui.SpellBolt{Cell: at, To: at, Sheet: sheet, Pass: ui.SpellOverlayA})
 			}
 		}
-	}
+	})
 	return out
 }
 
 // drawnAsFlag reports a sack that a rune's picture stands for.
-func (mw *mapWorld) drawnAsFlag(s sim.Sack) bool {
-	for team, lies := range mw.world.RunesIn(s) {
+func (mw *mapWorld) drawnAsFlag(runes [2]bool) bool {
+	for team, lies := range runes {
 		if lies && mw.projectiles.Flag(team) != nil {
 			return true
 		}

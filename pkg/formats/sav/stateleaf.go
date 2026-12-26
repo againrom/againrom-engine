@@ -55,7 +55,7 @@ func StateLeafRecords(rootKind uint32, dirs []CityStateDirectoryData, values []C
 	return indexStateLeaves(rootKind, dirs, values).records(path)
 }
 
-type stateLeafIndex struct {
+type StateLeafIndex struct {
 	rootKind uint32
 	kinds    map[string]uint32
 	values   []CityStateRecordData
@@ -78,8 +78,8 @@ func stateRootKey(kind uint32, name string, query bool) string {
 	return name
 }
 
-func indexStateLeaves(rootKind uint32, dirs []CityStateDirectoryData, values []CityStateRecordData) *stateLeafIndex {
-	out := &stateLeafIndex{rootKind: rootKind, kinds: map[string]uint32{}, values: values, roots: map[string][]int{}}
+func indexStateLeaves(rootKind uint32, dirs []CityStateDirectoryData, values []CityStateRecordData) *StateLeafIndex {
+	out := &StateLeafIndex{rootKind: rootKind, kinds: map[string]uint32{}, values: values, roots: map[string][]int{}}
 	for _, d := range dirs {
 		if _, exists := out.kinds[d.Path]; !exists {
 			out.kinds[d.Path] = d.Kind
@@ -93,7 +93,7 @@ func indexStateLeaves(rootKind uint32, dirs []CityStateDirectoryData, values []C
 	return out
 }
 
-func (s *stateLeafIndex) records(path string) []int {
+func (s *StateLeafIndex) records(path string) []int {
 	root, leaf := splitStatePath(path)
 	var out []int
 	for _, i := range s.roots[stateRootKey(s.rootKind, root, true)] {
@@ -105,7 +105,7 @@ func (s *stateLeafIndex) records(path string) []int {
 	return out
 }
 
-func (s *stateLeafIndex) single(path string) (int, bool, error) {
+func (s *StateLeafIndex) Single(path string) (int, bool, error) {
 	at := s.records(path)
 	if len(at) > 1 {
 		return 0, false, fmt.Errorf("sav: ambiguous state leaf %s (%d matches)", path, len(at))
@@ -116,15 +116,15 @@ func (s *stateLeafIndex) single(path string) (int, bool, error) {
 	return at[0], true, nil
 }
 
-func (s *stateLeafIndex) read(path string) (CityStateRecordData, bool, error) {
-	i, present, err := s.single(path)
+func (s *StateLeafIndex) read(path string) (CityStateRecordData, bool, error) {
+	i, present, err := s.Single(path)
 	if !present || err != nil {
 		return CityStateRecordData{}, present, err
 	}
 	return s.values[i], true, nil
 }
 
-func (s *cityState) leafIndex() *stateLeafIndex {
+func (s *cityState) leafIndex() *StateLeafIndex {
 	dirs := make([]CityStateDirectoryData, 0, len(s.directoryKinds))
 	for path, kind := range s.directoryKinds {
 		dirs = append(dirs, CityStateDirectoryData{path, kind})
@@ -159,13 +159,32 @@ func removeStateRecord(state *DocumentStateData, path string) {
 // ReadStateLeaf selects at most one value. Absence is distinct from ambiguity;
 // callers supply their own defaults and decode the selected value.
 func ReadStateLeaf(rootKind uint32, dirs []CityStateDirectoryData, values []CityStateRecordData, path string) (CityStateValueData, bool, error) {
-	r, present, err := indexStateLeaves(rootKind, dirs, values).read(path)
+	return indexStateLeaves(rootKind, dirs, values).ReadLeaf(path)
+}
+
+// LeafIndex permits value changes. Rebuild it when paths, order or kinds change.
+func (s DocumentStateData) LeafIndex() *StateLeafIndex {
+	return indexStateLeaves(s.RootKind, s.DirectoryRecords, s.ValueRecords)
+}
+
+func (s *StateLeafIndex) ReadLeaf(path string) (CityStateValueData, bool, error) {
+	r, present, err := s.read(path)
 	return r.Value, present, err
+}
+
+func (s *StateLeafIndex) Patch(path string, patch func(*CityStateValueData) error) (int, error) {
+	at := s.records(path)
+	for _, i := range at {
+		if err := patch(&s.values[i].Value); err != nil {
+			return 0, err
+		}
+	}
+	return len(at), nil
 }
 
 // StateReader selects raw registry nodes without decoding their values.
 type StateReader struct {
-	lookup *stateLeafIndex
+	lookup *StateLeafIndex
 	nodes  []*reg.Node
 }
 
@@ -194,7 +213,7 @@ func (f *File) StateLeaves() *StateReader {
 }
 
 func (s *StateReader) ReadLeaf(path string) (*reg.Node, bool, error) {
-	i, present, err := s.lookup.single(path)
+	i, present, err := s.lookup.Single(path)
 	if !present || err != nil {
 		return nil, present, err
 	}

@@ -9,10 +9,8 @@ import (
 
 func currentActionTargetKey(state *SnapshotSAVDocument, w *sim.World, id sim.EntityID, kind sim.AttackTargetKind) (uint32, error) {
 	if kind == sim.AttackTargetUnit {
-		for _, e := range w.Entities() {
-			if e.ID == id {
-				return savedCurrentOrderActorKey(state, w, w.Entities(), id)
-			}
+		if _, ok := w.Entity(id); ok {
+			return savedCurrentOrderActorKey(state, w, w.EntityView(), id)
 		}
 		return 0, nil // removed target: exact absent endpoint in the supplement
 	}
@@ -203,14 +201,12 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 		key := uint32(0)
 		if !atCell {
 			var err error
-			key, err = savedCurrentOrderActorKey(state, w, w.Entities(), target)
+			key, err = savedCurrentOrderActorKey(state, w, w.EntityView(), target)
 			if err != nil {
 				// A target removed during the same tick is explicitly absent in
 				// the continuation, not a dangling numeric pointer in the wire.
-				for _, e := range w.Entities() {
-					if e.ID == target {
-						return 0, 0, 0, err
-					}
+				if _, ok := w.Entity(target); ok {
+					return 0, 0, 0, err
 				}
 			}
 		}
@@ -301,14 +297,11 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 		raw := castOrderWords{kind: inner, step: progress, armed: armed, retain: retain, repeats: repeats, atCell: atCell,
 			target: key, spell: spellKey, x: x, y: y, reach: rangeByte}.put(w, e, [144]byte(order))
 		copy(order, raw[:])
-		for _, e := range w.Entities() {
-			if e.ID == caster && e.Retreat.Known {
-				current := sim.ProjectActorRetreatOrder(e, sim.SavedActorOrder{Raw: raw})
-				mustSetRaw(r, "U50", binary.LittleEndian.AppendUint32(nil, current.State))
-				copy(order[2:4], current.Raw[2:4])
-				copy(order[8:10], current.Raw[8:10])
-				break
-			}
+		if e.Retreat.Known {
+			current := sim.ProjectActorRetreatOrder(e, sim.SavedActorOrder{Raw: raw})
+			mustSetRaw(r, "U50", binary.LittleEndian.AppendUint32(nil, current.State))
+			copy(order[2:4], current.Raw[2:4])
+			copy(order[8:10], current.Raw[8:10])
 		}
 		return nil
 	}
@@ -378,7 +371,7 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 				stateCode = 0xe
 			} else {
 				var err error
-				target, err = savedCurrentOrderActorKey(state, w, w.Entities(), c.Target)
+				target, err = savedCurrentOrderActorKey(state, w, w.EntityView(), c.Target)
 				if err != nil {
 					return err
 				}

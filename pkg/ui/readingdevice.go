@@ -117,10 +117,10 @@ func (s *readingStream) fillLocked() {
 }
 
 func (s *readingStream) advanceLocked(now time.Time) {
-	if !s.playing {
+	if !s.playing || now.Before(s.last) {
 		return
 	}
-	s.credit += int64(now.Sub(s.last)) * s.device.bytesPerSecond / int64(time.Second)
+	s.credit += audioUnits(now.Sub(s.last), s.device.bytesPerSecond)
 	s.last = now
 	consume := min(s.credit/4*4, s.buffered)
 	s.credit -= consume
@@ -176,7 +176,7 @@ func (s *readingStream) IsPlaying() bool {
 func (s *readingStream) Position() time.Duration {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return time.Duration(s.offset * int64(time.Second) / s.device.bytesPerSecond)
+	return audioPosition(s.offset, s.device.bytesPerSecond)
 }
 
 func (s *readingStream) Seek(offset time.Duration) error {
@@ -186,7 +186,7 @@ func (s *readingStream) Seek(offset time.Duration) error {
 	if !ok {
 		return errors.New("audio: the source is not seekable")
 	}
-	o := int64(offset) * s.device.bytesPerSecond / int64(time.Second)
+	o := audioUnits(offset, s.device.bytesPerSecond)
 	o -= o % 4
 	if _, err := seeker.Seek(o, io.SeekStart); err != nil {
 		return err
@@ -214,7 +214,7 @@ func (s *readingStream) SetVolume(volume float64) {
 func (s *readingStream) SetBufferSize(size time.Duration) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	n := int64(size) * s.device.bytesPerSecond / int64(time.Second) / 4 * 4
+	n := audioUnits(size, s.device.bytesPerSecond) / soundFrame * soundFrame
 	if size <= 0 || n <= 0 {
 		n = s.defaultBufferSize()
 	}

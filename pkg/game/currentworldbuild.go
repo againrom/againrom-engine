@@ -488,11 +488,9 @@ func currentLocalPlayerRoot(w *sim.World, s Snapshot, containers map[sim.EntityI
 				return at
 			}
 		}
-		for _, e := range w.Entities() {
-			if e.ID == id {
-				if at := first(func(slot, _ uint32) bool { return slot == e.Owner }); at >= 0 {
-					return at
-				}
+		if e, ok := w.Entity(id); ok {
+			if at := first(func(slot, _ uint32) bool { return slot == e.Owner }); at >= 0 {
+				return at
 			}
 		}
 	}

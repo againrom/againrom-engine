@@ -227,6 +227,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [Starter] When the starter scans mods again, typing can no longer change a different setting in the same row.
 - [BASE] Trees and decorations on a mod's maps keep their pictures when another mod loads first.
 - [BASE] When you load a town after changing mods, a waiting companion keeps the right equipment. Removing the last piece no longer puts another item in its place.
+- [BASE] The game releases the memory used by an autosave once the write finishes.
+- [BASE] Maps with many sacks take less work to open and redraw.
+- [BASE] Saving large battles uses less memory when many units, bodies and sacks are on the map.
+- [BASE] Saving and loading a battle with many flying shots or clouds takes less work.
+- [BASE] Looping sounds keep their place when the sound device reconnects. The sound clock also keeps working after a long sleep or more than 29 hours of playback.
 
 ### For map makers and modders
 

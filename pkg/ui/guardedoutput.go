@@ -372,7 +372,17 @@ func (t *deviceTrack) Position() time.Duration {
 		t.since += now.Sub(t.last)
 	}
 	t.last = now
-	return time.Duration(at/soundFrame*soundFrame*int64(time.Second)/t.rate) + t.since
+	return audioPosition(at/soundFrame*soundFrame, t.rate) + t.since
+}
+
+// Split whole seconds before multiplying. At 88200 bytes per second,
+// the nanosecond product overflows after about 29 hours.
+func audioPosition(n, rate int64) time.Duration {
+	return time.Duration(n/rate)*time.Second + time.Duration(n%rate)*time.Second/time.Duration(rate)
+}
+
+func audioUnits(at time.Duration, rate int64) int64 {
+	return int64(at/time.Second)*rate + int64(at%time.Second)*rate/int64(time.Second)
 }
 
 func (t *deviceTrack) Play() {
@@ -397,5 +407,5 @@ func (t *deviceTrack) SetBufferSize(size time.Duration) {
 }
 
 func (t *deviceTrack) bytes(at time.Duration) int64 {
-	return int64(at) * t.rate / int64(time.Second) / soundFrame * soundFrame
+	return audioUnits(at, t.rate) / soundFrame * soundFrame
 }

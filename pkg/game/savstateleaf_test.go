@@ -234,7 +234,7 @@ func TestStateLeafProjectiles(t *testing.T) {
 			variant := sp.name != "exact"
 			doc := projectileStateFixture(variant, sp.dirKind)
 			records := len(doc.State.ValueRecords)
-			if got := completeSavedProjectileRecord(&doc, 7); got != sp.patched {
+			if got := completeSavedProjectileRecord(doc.State.LeafIndex(), 7); got != sp.patched {
 				t.Fatalf("complete record = %v, want %v", got, sp.patched)
 			}
 			current := sim.SavedProjectiles{FreeIndex: 9, IDs: []uint16{7}, Items: []sim.SavedProjectile{{ID: 7, X: 42}}}

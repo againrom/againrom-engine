@@ -463,19 +463,13 @@ func validateSavedItemBindingWorldDecoded(state *SnapshotSAVDocument, world *sim
 			return fmt.Errorf("saved SAV container identity/coverage differs")
 		}
 		if c.Owner.Kind == sim.SavedOwnerActorPack {
-			found := false
-			for _, e := range world.Entities() {
-				if e.ID != c.Owner.Entity {
-					continue
-				}
-				load := e.CurrentActorLoad()
-				if load != nil && (load.Inventory.ContainerPresent != c.Present || load.Inventory.InsertIndex != c.InsertIndex || load.Inventory.Accumulator != c.Accumulator) {
-					return fmt.Errorf("saved SAV actor %d container differs from native load owner: actor present=%t container=%t index=%d accumulator=%d; registry container=%t index=%d accumulator=%d coverage=%x", e.ID, e.ActorLoad.Present, e.ActorLoad.ContainerPresent, e.ActorLoad.InsertIndex, e.ActorLoad.Accumulator, c.Present, c.InsertIndex, c.Accumulator, c.Coverage.Unknown)
-				}
-				found = true
-			}
+			e, found := world.Entity(c.Owner.Entity)
 			if !found {
 				return fmt.Errorf("saved SAV container actor is missing")
+			}
+			load := e.CurrentActorLoad()
+			if load != nil && (load.Inventory.ContainerPresent != c.Present || load.Inventory.InsertIndex != c.InsertIndex || load.Inventory.Accumulator != c.Accumulator) {
+				return fmt.Errorf("saved SAV actor %d container differs from native load owner: actor present=%t container=%t index=%d accumulator=%d; registry container=%t index=%d accumulator=%d coverage=%x", e.ID, e.ActorLoad.Present, e.ActorLoad.ContainerPresent, e.ActorLoad.InsertIndex, e.ActorLoad.Accumulator, c.Present, c.InsertIndex, c.Accumulator, c.Coverage.Unknown)
 			}
 		}
 	}

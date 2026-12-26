@@ -36,6 +36,7 @@ var cadenceMeasurements = map[string]string{
 	"pkg/ui/chargen_sparkle.go:Chargen.advancePresentation": "sums the clamped elapsed span since the last paint",
 	"pkg/ui/tooltip.go:tooltipController.observe":           "a clock that stepped back restamps the hover",
 	"pkg/ui/widgetedit.go:caretBlink.tick":                  "a clock that stepped back restamps the caret",
+	"pkg/ui/readingdevice.go:readingStream.advanceLocked":   "a clock that stepped back plays no samples",
 	"pkg/ui/framelog.go:frameLog.Draw":                      "the frame log's one-second flush window, a diagnostic measurement",
 
 	"pkg/ui/widgetkit/editorclipboard_linux.go:readX11Clipboard": "the wait for the program that owns the copied text to answer",

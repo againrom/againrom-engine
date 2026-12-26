@@ -173,11 +173,6 @@ func bindSavedSpellGraph(state *SnapshotSAVDocument, world *sim.World, meta *Sna
 				if layer, ok := sim.AreaArmLayer(world.SpellArm(d.Spell)); ok {
 					d.Layer = layer
 				}
-				for _, c := range world.SavedCellRecords() {
-					if int(d.Layer) < len(c.SpellEffects) && c.SpellEffects[d.Layer] == d.Identity {
-						d.Cells = append(d.Cells, c.Cell)
-					}
-				}
 			}
 			drivers.Areas = append(drivers.Areas, d)
 			meta.Areas = append(meta.Areas, SnapshotSAVArea{ID: id, ObjectIndex: index, ChildIndex: payload})
@@ -219,6 +214,7 @@ func bindSavedSpellGraph(state *SnapshotSAVDocument, world *sim.World, meta *Sna
 		}
 		g.Roots = append(g.Roots, id)
 	}
+	bindCloudCells(world, drivers.Areas)
 	slices.SortFunc(drivers.Areas, func(a, b sim.SavedAreaDriver) int { return int(a.ID) - int(b.ID) })
 	slices.SortFunc(meta.Areas, func(a, b SnapshotSAVArea) int { return int(a.ID) - int(b.ID) })
 	return g, nil
@@ -294,6 +290,7 @@ func validateSavedSpellGraph(state *SnapshotSAVDocument, world *sim.World) error
 	if err := projectSpellGraphFields(copy, g); err != nil {
 		return err
 	}
+	var bodies []sim.OriginalDeadRecord
 	for i, n := range g.Nodes {
 		row := state.WorldEffects.SpellNodes[i]
 		if row.ObjectIndex == 0 {
@@ -350,15 +347,15 @@ func validateSavedSpellGraph(state *SnapshotSAVDocument, world *sim.World) error
 					break
 				}
 			}
-			for _, dead := range world.OriginalDeadActors() {
+			if bodies == nil {
+				bodies = world.OriginalDeadActors()
+			}
+			for _, dead := range bodies {
 				if dead.Source.Identity == n.Value.PE44 && n.Value.PE44 != 0 {
 					target, found = dead.ID, true
 				}
 			}
-			present := false
-			for _, entity := range world.Entities() {
-				present = present || entity.ID == n.Target
-			}
+			_, present := world.Entity(n.Target)
 			if found && (!n.HasTarget || n.Target != target) || !found && n.HasTarget && present {
 				return fmt.Errorf("spell target binding differs")
 			}
