@@ -12,22 +12,22 @@ func TestAnOrderNamesItsStackBesideAnEqualOne(t *testing.T) {
 		return s
 	}
 	many, few := stack(5, 20), stack(6, 2)
-	order := DropCarriedStack(1, 1, CellPoint{X: 3, Y: 3}).ForItem(few.Instance())
-	w := &World{entities: []Entity{{ID: 1}}}
+	orders := []Command{DropCarriedStack(1, 1, CellPoint{X: 3, Y: 3}), RearrangeCarried(1, 1, 0, true), Equip(1, 1, 1), UsePotion(1, 1)}
 	for _, c := range []struct {
 		name  string
 		pack  []ItemStack
 		found bool
-		place uint16
+		place int
 	}{
 		{"both as shown", []ItemStack{many, few}, true, 1},
 		{"moved to the front", []ItemStack{few, many}, true, 0},
 		{"gone with the first order", []ItemStack{many}, false, 0},
 	} {
-		w.carried = [][]ItemStack{c.pack}
-		got := order
-		if found := w.findCommandItem(0, &got); found != c.found || found && got.Spell != c.place {
-			t.Errorf("%s: found %v at place %d, want %v at %d", c.name, found, got.Spell, c.found, c.place)
+		for _, order := range orders {
+			got := order.ForItem(few.Instance())
+			if found := got.FindItemIn(c.pack); found != c.found || found && got.itemPlace() != c.place {
+				t.Errorf("%s: kind %d found %v at place %d, want %v at %d", c.name, order.Kind, found, got.itemPlace(), c.found, c.place)
+			}
 		}
 	}
 }

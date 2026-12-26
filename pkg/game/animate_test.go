@@ -39,7 +39,7 @@ func TestCurrentSaveKeepsAnimatedCorpseAcrossColdLoad(t *testing.T) {
 	corpse.Decay = 2
 	// Body 100 leaves on the first decay pass. No spell built it, so the raise
 	// does not take it: the creature is new, copies the corpse and is the one
-	// unit of the reuse list, which the save keeps.
+	// unit of the reuse list until the next LOAD.
 	gone := sim.NewActor(sim.ActorDefinition{Class: 35, TypeID: 35, HP: -700, MaxHP: 50, TokenSize: 1}, sim.ActorPlacement{ID: 100, X: 30, Y: 30})
 	gone.Decay = 4
 	actors := append(f.live.world.Entities(), gone, caster, corpse)
@@ -102,8 +102,8 @@ func TestCurrentSaveKeepsAnimatedCorpseAcrossColdLoad(t *testing.T) {
 	if err != nil || town {
 		t.Fatal("cold animated corpse LOAD", town, err)
 	}
-	if list := cold.live.world.ReuseList(); !slices.Equal(list, w.ReuseList()) {
-		t.Fatalf("the cold LOAD holds the reuse list %v, want %v", list, w.ReuseList())
+	if list := cold.live.world.ReuseList(); len(list) != 0 {
+		t.Fatalf("the cold LOAD holds the reuse list %v, want none", list)
 	}
 	got, ok := cold.live.world.Entity(103)
 	if !ok || got.HP != raised.HP || got.MaxHP != raised.MaxHP || got.Reaction != raised.Reaction || got.Mind != raised.Mind || got.Spirit != raised.Spirit || got.ToHit != raised.ToHit || got.Defence != raised.Defence || got.Owner != raised.Owner || got.Group != raised.Group || got.X != raised.X || got.Y != raised.Y || !got.SuppressRewards || got.SuppressCorpseLoot != raised.SuppressCorpseLoot {

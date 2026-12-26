@@ -1,6 +1,10 @@
 package sim
 
-import "sort"
+import (
+	"sort"
+
+	"againrom/pkg/intmath"
+)
 
 // Group engagement runs through the World's registry and its actor orders.
 
@@ -416,19 +420,11 @@ func (w *World) groupCandidates(g aiGroup, consume bool) []int {
 // is largest. With a single range for everybody the three questions had the
 // same answer and the distinction was invisible.
 //
-// The arithmetic is the field's own width. Each member's distance plus its
-// sight is narrowed to a BYTE before the maximum, because that is the width
-// the frozen base is stored at. It is a customisation limit and not
-// reachable on any map this tree can load — a map is at most 136 cells on
-// a side — but it is what a wider map would meet.
+// A mod can give one member sight 255. Even one step from the centre puts
+// the sum beyond a byte. The live and the frozen radii stop at 255,
+// including the margin.
 func noticeBase(ents []Entity, members []int, cx, cy, floor int32) uint8 {
-	centre := cell{x: cx, y: cy}
-	var widest uint8
-	for _, i := range members {
-		if v := uint8(cellOf(&ents[i]).chebyshevTo(centre) + int64(ents[i].ScanRange)); v > widest {
-			widest = v
-		}
-	}
+	_, _, widest := groupSpread(ents, members, cell{x: cx, y: cy})
 	return raiseToGuardFloor(widest, floor)
 }
 
@@ -440,7 +436,7 @@ func noticeBase(ents []Entity, members []int, cx, cy, floor int32) uint8 {
 // the native Group's radius (heldCircle); a registry Group's working radius
 // is the one guardLatch rolls.
 func noticeRadius(base uint8) uint8 {
-	return base + noticeMargin
+	return intmath.Byte(int32(base) + noticeMargin)
 }
 
 // groupAI is one group's FROZEN record: the (owner, group) pair that names
@@ -455,7 +451,7 @@ type groupAI struct {
 	owner uint32
 	group uint32
 	// base is the frozen notice base: the group's LIVING members' widest
-	// Chebyshev-distance-from-centroid-plus-sight, narrowed to a byte before
+	// Chebyshev-distance-from-centroid-plus-sight, capped at a byte before
 	// the maximum is taken, then raised to the guard-range floor. It is a byte
 	// for ScanRange's own reason — the field this value is derived from —
 	// and every value is legal: a decode carries it whole and refuses none.

@@ -426,8 +426,20 @@ func (mw *mapWorld) refreshShopVisit(p *playerPage) {
 		v.refreshInnMarks(t)
 	}
 	if t.sess != nil {
+		party := t.sess.Carried
+		previous := v.members
 		v.members = members
 		t.sess.Carried = v.party()
+		if mw.lockstep != nil {
+			for _, c := range mw.ordersNotCarried() {
+				if c.Kind == sim.KindWearLayer {
+					i, j := slices.Index(previous, c.Entity), slices.Index(members, c.Entity)
+					if i >= 0 && i < len(party) && j >= 0 && j < len(t.sess.Carried) {
+						t.sess.Carried[j].Layers = party[i].Layers
+					}
+				}
+			}
+		}
 		t.shopMember = slices.Index(members, shown)
 	}
 	v.refreshGoods(t)
@@ -516,10 +528,13 @@ func (t *townScreen) settleMissionDeal(act func() ui.TownAction) ui.TownAction {
 	shop, bag, gold := cloneShopMutation(t.deal()), cloneItemInstances(*v.packs[shown]), t.sess.Town.gold
 	party, drunk := mapload.CloneParty(t.sess.Carried), t.drunkLog()
 	t.refusedDeal = false
+	var layer mapload.ModItem
+	t.row.layer = &layer
 	a := act()
 	if t.visit != v {
 		return a
 	}
+	t.row.layer = nil
 	moved := !sameShopGoods(shop, t.deal())
 	p.goods = shop
 	ok := (!moved || v.trades(shown)) && t.commitMissionDeal(v)
@@ -533,6 +548,14 @@ func (t *townScreen) settleMissionDeal(act func() ui.TownAction) ui.TownAction {
 		t.composeShopFaces()
 		v.live.mission.buildings.dealt(v.live)
 		return ui.TownAction{}
+	}
+	if layer.Code != 0 {
+		var before []wornBefore
+		if v.live.lockstep == nil {
+			before = v.live.sessionWorn()
+		}
+		v.live.orderLayer(shown, layer)
+		v.live.settleWorn(before)
 	}
 	if moved {
 		v.customer = shown

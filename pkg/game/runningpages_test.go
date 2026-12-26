@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
@@ -178,6 +179,52 @@ func (s *rulesSession) turns(t *testing.T, n int) {
 	}
 }
 
+func TestNetworkShopLayerFollowsBothHeroesThroughRefresh(t *testing.T) {
+	s := newRulesSession(t, visitCases()[1], [2]string{})
+	s.turns(t, 1)
+	var heroes [2]sim.EntityID
+	for i, f := range s.f {
+		heroes[i] = netPlayHero(t, f.live, f.live.localSlot).ID
+	}
+	for _, f := range s.f {
+		layer := mapload.ModItem{Code: eqMaceCode, Layer: mapload.LayerOver, Anchor: 7}
+		f.Table.Mods.Items = []mapload.ModItem{layer}
+		f.live.mission.table.Mods.Items = f.Table.Mods.Items
+		for _, id := range heroes {
+			if !f.live.world.CheatAddItem(id, sim.StackItem(sim.ItemInstance{Code: layer.Code, Kind: 2, Price: 40}, 1)) {
+				t.Fatal("the hero refused the layer")
+			}
+		}
+	}
+	s.enterShops(t, heroes)
+	for _, want := range []bool{true, false} {
+		for i, f := range s.f {
+			page := f.townUI
+			at := slices.Index(placesPackCodes(page), eqMaceCode)
+			if at < 0 {
+				t.Fatalf("page %d has no layer", i)
+			}
+			page.row.settle(func() ui.TownAction { return page.shopEquipFromPack(page.packCell(at)) })
+			f.live.refreshPlayerPages()
+			if slices.Contains(page.sess.Carried[page.shopMemberIndex()].Layers, eqMaceCode) != want || slices.Contains(f.live.activeLayers(heroes[i]), eqMaceCode) == want {
+				t.Fatalf("page %d lost the gesture or changed the hero before the turn", i)
+			}
+		}
+		s.turns(t, 4)
+		for i, f := range s.f {
+			page := f.townUI
+			if slices.Contains(page.sess.Carried[page.shopMemberIndex()].Layers, eqMaceCode) != want {
+				t.Fatalf("page %d lost the layer change after settlement", i)
+			}
+			for _, id := range heroes {
+				if slices.Contains(f.live.activeLayers(id), eqMaceCode) != want {
+					t.Fatalf("peer %d hero %d: worn want %v", i, id, want)
+				}
+			}
+		}
+	}
+}
+
 // Nothing one player opens stops a map two engines play: under his pause key,
 // the menu, its settings page and a dialogue the turns go on, the other hero
 // walks and strikes, and the worlds stay equal.
@@ -226,6 +273,21 @@ func TestNetworkMapRunsOnWhateverOnePlayerOpens(t *testing.T) {
 	}
 }
 
+func (s *rulesSession) enterShops(t *testing.T, hero [2]sim.EntityID) {
+	t.Helper()
+	for i, f := range s.f {
+		f.live.useStructure(uint32(hero[i]), uint32(f.live.world.Structures()[0].ID))
+	}
+	for n := 0; !returnHeroEntity(t, s.f[0], hero[0]).OffMap || !returnHeroEntity(t, s.f[0], hero[1]).OffMap; n++ {
+		if n == 1000 {
+			t.Fatal("the heroes never entered")
+		}
+		s.turns(t, 1)
+	}
+	s.step(t, "Shop pages", func() bool { return s.f[0].townUI.MissionShopOpen() && s.f[1].townUI.MissionShopOpen() })
+	s.turns(t, 1)
+}
+
 // Two heroes stand in one Shop. What one lays on his table leaves the shelf of
 // both and comes back when he takes it off or leaves. Both buy the one unit in
 // the same turn: one gets it and pays; the other's deal is refused whole, and
@@ -246,17 +308,7 @@ func TestNetworkShopSellsItsOneUnitToOneOfTwoHeroes(t *testing.T) {
 			t.Fatal("the purse fixture was refused")
 		}
 	}
-	for i, f := range s.f {
-		f.live.useStructure(uint32(hero[i]), uint32(f.live.world.Structures()[0].ID))
-	}
-	for n := 0; !returnHeroEntity(t, s.f[0], hero[0]).OffMap || !returnHeroEntity(t, s.f[0], hero[1]).OffMap; n++ {
-		if n == 1000 {
-			t.Fatal("the heroes never entered")
-		}
-		s.turns(t, 1)
-	}
-	s.step(t, "Shop pages", func() bool { return s.f[0].townUI.MissionShopOpen() && s.f[1].townUI.MissionShopOpen() })
-	s.turns(t, 1)
+	s.enterShops(t, hero)
 
 	// A ware in the hand stays that ware when the shelf changes under it, and is
 	// dropped when it is gone.

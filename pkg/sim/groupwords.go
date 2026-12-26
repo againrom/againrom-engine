@@ -1,6 +1,10 @@
 package sim
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+
+	"againrom/pkg/intmath"
+)
 
 // groupWord names the AI words of a Group record an order writes. This file
 // is the one writer of SavedGroup.AI; the byte form and the SAV seam copy the
@@ -223,7 +227,7 @@ func setGroupWords(w *World, g *SavedGroup, members []int, o groupOrder, v group
 // and sets the latch; with the latch set it counts. An empty Group with the
 // latch set rolls without the 4 and clears both; with it clear it counts.
 // The jitter is floor(3*rand()/D) - 1 over the random service, D = 0x8000
-// (AI-RANGE-102), which AI-741 grades Medium in play. The radius wraps as a
+// (AI-RANGE-102), which AI-741 grades Medium in play. The radius fits in a
 // byte and is read by the next clip. Both fields are taken as dwords; the
 // claims do not fix their width.
 func (w *World) latchWords(g *SavedGroup) {
@@ -231,10 +235,10 @@ func (w *World) latchWords(g *SavedGroup) {
 	populated := len(g.Members) != 0
 	switch {
 	case populated && latch == 0:
-		g.AI[0x2d] = g.AI[0x38] + noticeMargin + uint8(w.rng.aiRange(3)-1)
+		g.AI[0x2d] = intmath.Byte(int32(g.AI[0x38]) + noticeMargin + w.rng.aiRange(3) - 1)
 		latch, count = 1, 0
 	case latch != 0 && !populated:
-		g.AI[0x2d] = g.AI[0x38] + uint8(w.rng.aiRange(3)-1)
+		g.AI[0x2d] = intmath.Byte(int32(g.AI[0x38]) + w.rng.aiRange(3) - 1)
 		latch, count = 0, 0
 	default:
 		count++
@@ -248,8 +252,9 @@ func (w *World) latchWords(g *SavedGroup) {
 // stores at +0x2a..+0x2c for the stance setter and live Guard alike.
 func groupSpread(ents []Entity, members []int, centre cell) (spread, sight, widest uint8) {
 	for _, i := range members {
-		d, s := uint8(cellOf(&ents[i]).chebyshevTo(centre)), ents[i].ScanRange
-		spread, sight, widest = max(spread, d), max(sight, s), max(widest, d+s)
+		d := intmath.Byte(intmath.Clamp32(cellOf(&ents[i]).chebyshevTo(centre)))
+		s := ents[i].ScanRange
+		spread, sight, widest = max(spread, d), max(sight, s), max(widest, intmath.Byte(int32(d)+int32(s)))
 	}
 	return spread, sight, widest
 }

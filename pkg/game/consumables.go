@@ -37,7 +37,7 @@ func (mw *mapWorld) useScroll(owner uint32, index int, key string, target uint32
 		return
 	}
 	stacks, ok := mw.world.CarriedStacks(id)
-	if !ok || index >= len(stacks) || itemCastKey(stacks[index].Instance()) != key {
+	if !ok || index >= len(stacks) || itemCastKey(stacks[index].Instance()) != key || !mw.packOrderAvailable(id, index, stacks) {
 		return // A display arm cannot follow an index onto a replaced item.
 	}
 	// The two orders carry the same carried index and differ in what the other

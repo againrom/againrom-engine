@@ -2784,26 +2784,27 @@ func (mw *mapWorld) ordersNotCarried() []sim.Command {
 // of: one whole drop, or single drops as many as the stack holds.
 func (mw *mapWorld) queuePackOrder(idx int, c sim.Command) {
 	stacks, _ := mw.world.CarriedStacks(c.Entity)
-	have := idx >= 0 && idx < len(stacks)
-	var whole bool
-	var units uint32
-	for _, p := range mw.ordersNotCarried() {
-		if p.Kind != sim.KindDropCarried || p.Entity != c.Entity || !p.FindItemIn(stacks) || int(p.Spell) != idx {
-			continue
-		}
-		if p.Group != 0 {
-			whole = true
-			break
-		}
-		units++
-	}
-	if whole || have && units >= stacks[idx].Count {
+	if !mw.packOrderAvailable(c.Entity, idx, stacks) {
 		return
 	}
-	if have {
+	if idx >= 0 && idx < len(stacks) {
 		c = c.ForItem(stacks[idx].Instance())
 	}
 	mw.pending = append(mw.pending, c)
+}
+
+func (mw *mapWorld) packOrderAvailable(id sim.EntityID, idx int, stacks []sim.ItemStack) bool {
+	var units uint32
+	for _, p := range mw.ordersNotCarried() {
+		if p.Kind != sim.KindDropCarried || p.Entity != id || !p.FindItemIn(stacks) || int(p.Spell) != idx {
+			continue
+		}
+		if p.Group != 0 {
+			return false
+		}
+		units++
+	}
+	return idx < 0 || idx >= len(stacks) || units < stacks[idx].Count
 }
 
 // weaponsHeld reports that the inventory subject strikes, shoots or casts, so
@@ -2823,7 +2824,7 @@ func (mw *mapWorld) enqueueEquip(idx int) {
 	}
 	id := sim.EntityID(mw.invSubject.ID)
 	stacks, _ := mw.world.CarriedStacks(id)
-	if idx < 0 || idx >= len(stacks) {
+	if idx < 0 || idx >= len(stacks) || !mw.packOrderAvailable(id, idx, stacks) {
 		return
 	}
 	item := stacks[idx].Instance()
@@ -4571,7 +4572,6 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	equipped := mw.queuedEquipActors()
 	heroes := mw.sessionWorn()
 	lives := mw.heroLives()
-	mw.applyLayerOrders()
 	applied := len(mw.pending)
 	queued := slices.Clone(mw.pending)
 	mw.pending = mw.pending[:0]
@@ -4587,6 +4587,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	report := sim.StepTimed(mw.world, cmds, &mw.deals, part)
 	endParts()
 	mw.world.SetEquipmentClassRule(nil)
+	mw.applyLayerOrders(cmds)
 	mw.observeTurnTime(time.Since(stepped))
 	if mw.world.PlayerLeft(mw.localSlot) {
 		// The local player's map ends with this step; a turn schedule tells

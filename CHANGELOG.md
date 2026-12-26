@@ -165,6 +165,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] If the waiting party's save is damaged, Victory warns you what will be lost. Choose Victory again to continue with the characters still available.
 - [BASE] Choosing Victory again after a failed return no longer counts fallen mercenaries as living hires.
 - [BASE] When you load an older mod save, companions no longer start their journey from a mission you skipped.
+- [BASE] A layer of clothing put on or taken off in a map shop stays that way when the page refreshes, for both host and guest.
+- [BASE] Orders given in one pause now move, equip or use the chosen stack even when an earlier order shifts an identical stack into its place.
+- [ROM2] After loading a game, Summon and Animate Dead keep the creatures already on the map and start a fresh list of bodies to reuse.
 
 ### For map makers and modders
 
@@ -221,6 +224,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In Test path, hover over a long briefing and use the wheel or the Up and Down keys to read it to the end.
 - [BASE] Map scripts can find buildings numbered above 32767 after loading an original save.
 - [ROM1] If heroes reach different towns first, each hero now finds side missions 1 to 9 in their own first town.
+- [BASE] Giving a unit sight 255 no longer shrinks the area its group guards when the unit stands away from the centre.
 
 ## 0.180.0
 

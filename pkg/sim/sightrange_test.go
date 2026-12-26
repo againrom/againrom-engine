@@ -243,34 +243,12 @@ func TestTheRangeIsCanonicalState(t *testing.T) {
 	}
 }
 
-// TestTheNoticeRadiusNarrowsPerMemberAndNotAfterTheMaximum is the field's own
-// WIDTH, and it is the one claim here a mutation survived until it was written.
-//
-// The law's group record holds the maximum distance, the maximum sight and their
-// combined maximum in three CONSECUTIVE BYTES, so every term is narrowed on the
-// way in — per member, before the comparison. Narrowing the maximum instead is
-// indistinguishable on every world this tree can load, because a map is at most
-// 136 cells on a side and no sum can reach 256 there; the two part company only
-// past that, and then they disagree about WHICH MEMBER WINS rather than by a
-// multiple of 256.
-//
-// It is therefore a CUSTOMISATION LIMIT measured rather than an assumption: this
-// world is built by hand at bounds no loader produces, which is the only way the
-// difference is observable at all.
-func TestTheNoticeRadiusNarrowsPerMemberAndNotAfterTheMaximum(t *testing.T) {
+// A member 300 cells from the centre holds the base at the byte's 255, and a
+// nearer one does not take his place (DIV-7346).
+func TestTheNoticeRadiusOfAFarMemberStopsAtTheByte(t *testing.T) {
 	t.Parallel()
-
-	// Two members on a line from the centre, at 300 and at 200, neither seeing
-	// anything. Narrowed per member the pair is 44 and 200, so the NEARER member
-	// decides; narrowed after the maximum it is 300 truncated to 44, so the
-	// further one does and the answer is four times smaller.
 	ents := []Entity{{ID: 1, X: 300, Y: 0}, {ID: 2, X: 200, Y: 0}}
-	got := noticeBase(ents, []int{0, 1}, 0, 0, minimalGuardRange)
-	if want := uint8(200); got != want {
-		t.Errorf("the notice base is %d, want %d — each member's pair is narrowed to a byte "+
-			"before the maximum, so 300 enters as 44 and the member at 200 wins", got, want)
-	}
-	if wrong := uint8(300 % 256); got == wrong {
-		t.Errorf("the base is %d, which is what narrowing AFTER the maximum gives", got)
+	if got := noticeBase(ents, []int{0, 1}, 0, 0, minimalGuardRange); got != 255 {
+		t.Errorf("the notice base is %d, want 255", got)
 	}
 }

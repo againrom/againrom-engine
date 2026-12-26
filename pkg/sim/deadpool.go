@@ -59,10 +59,10 @@ func (w *World) joinReuseList(id EntityID) {
 	}
 }
 
-// ReuseList is the ids of the reuse list, head first, which a SAVE writes.
+// ReuseList is the current session's raised and summoned ids, head first.
 func (w *World) ReuseList() []EntityID { return slices.Clone(w.reuse) }
 
-// RestoreReuseList adopts the reuse list a SAVE wrote. It changes nothing on
+// RestoreReuseList adopts the World byte form's list. It changes nothing on
 // refusal.
 func (w *World) RestoreReuseList(ids []EntityID) error {
 	if !strictlyAscending(ids) {

@@ -1,5 +1,7 @@
 package sim
 
+import "slices"
+
 // A command on a carried item names it twice: by its place in the pack, and by
 // a mark of what it is. The place is the one the player saw; the commands that
 // were given before it can move the item to another place by the time it is
@@ -39,31 +41,104 @@ func looseItemMark(item ItemInstance) uint32 {
 	return itemMark(item)
 }
 
-func (w *World) findCommandItem(i int, c *Command) bool {
-	return c.Item == 0 || c.FindItemIn(w.carried[i])
+type packPlaces map[uint32][]int
+
+func (c Command) unboundPlaces(pack []ItemStack) []int {
+	var places []int
+	for k, s := range pack {
+		if s.ObjectID == 0 && s.Count != 0 && itemMark(s.ItemInstance) == c.Item {
+			places = append(places, k)
+		}
+	}
+	return places
+}
+
+// Equal unbound stacks keep their relative order when other items move.
+// Remember their starting places for this advance. A consumed or merged
+// stack leaves the list only when the command actually takes it.
+func (w *World) repeatedPlaces(cmds []Command) map[EntityID]packPlaces {
+	if len(cmds) < 2 {
+		return nil
+	}
+	var places map[EntityID]packPlaces
+	for _, c := range cmds {
+		if c.Item == 0 || commandKinds[c.Kind].CarriedItem == CommandItemNone {
+			continue
+		}
+		if places == nil {
+			places = make(map[EntityID]packPlaces)
+		}
+		p := places[c.Entity]
+		if _, seen := p[c.Item]; seen {
+			continue
+		}
+		i := indexOfEntity(w.entities, c.Entity)
+		if i < 0 {
+			continue
+		}
+		if p == nil {
+			p = packPlaces{}
+			places[c.Entity] = p
+		}
+		group := c.unboundPlaces(w.carried[i])
+		if len(group) < 2 {
+			group = nil
+		}
+		p[c.Item] = group
+	}
+	return places
+}
+
+func (p packPlaces) after(c Command, pack []ItemStack) {
+	group := p[c.Item]
+	if len(group) == 0 || commandKinds[c.Kind].CarriedItem == CommandItemNone {
+		return
+	}
+	if len(c.unboundPlaces(pack)) < len(group) {
+		if k := slices.Index(group, c.itemPlace()); k >= 0 {
+			p[c.Item] = slices.Delete(group, k, k+1)
+		}
+	}
+}
+
+func (c Command) itemPlace() int {
+	if commandKinds[c.Kind].CarriedItem == CommandItemSpell {
+		return int(c.Spell)
+	}
+	return int(c.X)
 }
 
 // FindItemIn moves the order to the nearest matching stack, or reports that
 // the item has gone. An order without a mark keeps its place.
 func (c *Command) FindItemIn(pack []ItemStack) bool {
+	return c.findItemIn(pack, nil)
+}
+
+func (c *Command) findItemIn(pack []ItemStack, places packPlaces) bool {
 	slot := commandKinds[c.Kind].CarriedItem
 	if c.Item == 0 || slot == CommandItemNone {
 		return true
 	}
-	place := int(c.X)
-	if slot == CommandItemSpell {
-		place = int(c.Spell)
-	}
+	place := c.itemPlace()
 	found, away := -1, 0
-	for _, mark := range []func(ItemInstance) uint32{itemMark, looseItemMark} {
-		for k := range pack {
-			d := max(k-place, place-k)
-			if (found < 0 || d < away) && mark(pack[k].ItemInstance) == c.Item {
-				found, away = k, d
-			}
+	if group := places[c.Item]; group != nil {
+		rank := slices.Index(group, place)
+		current := c.unboundPlaces(pack)
+		if rank < 0 || rank >= len(current) {
+			return false
 		}
-		if found >= 0 {
-			break
+		found = current[rank]
+	} else {
+		for _, mark := range []func(ItemInstance) uint32{itemMark, looseItemMark} {
+			for k := range pack {
+				d := max(k-place, place-k)
+				if (found < 0 || d < away) && mark(pack[k].ItemInstance) == c.Item {
+					found, away = k, d
+				}
+			}
+			if found >= 0 {
+				break
+			}
 		}
 	}
 	if found < 0 {

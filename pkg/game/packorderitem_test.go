@@ -1,6 +1,7 @@
 package game
 
 import (
+	"slices"
 	"testing"
 
 	"againrom/pkg/sim"
@@ -35,5 +36,62 @@ func TestPackOrdersOfOnePauseActOnTheChosenItems(t *testing.T) {
 	}
 	if hp := releaseEntity(t, mw, 7).HP; hp != 21 {
 		t.Errorf("health %d, want 10 and the 11 of A and B", hp)
+	}
+}
+
+func TestQueuedPackOrdersKeepEqualUnboundStacksApart(t *testing.T) {
+	first := sim.PlainItem(eqMaceCode)
+	potion := sim.ItemInstance{Code: 0xe01, Kind: 3, Price: 100, Effects: []sim.ItemEffect{{Kind: 6, Operand: 1}}}
+	for _, tc := range []struct {
+		name string
+		item sim.ItemInstance
+		want []uint32
+	}{
+		{"drink", potion, []uint32{1, 4}},
+		{"drink past the end", potion, []uint32{4}},
+		{"equip", sim.PlainItem(eqSwordCode), []uint32{1, 4}},
+		{"move one", potion, []uint32{2, 4}},
+		{"drop then use", potion, []uint32{4}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			items := []sim.ItemInstance{first, tc.item, tc.item, tc.item, tc.item, tc.item, tc.item}
+			stacks := []sim.ItemStack{sim.StackItem(first, 1), sim.StackItem(tc.item, 2), sim.StackItem(tc.item, 4)}
+			w, err := sim.NewStockedWorld(1, sim.Bounds{Width: worldFixtureW, Height: worldFixtureH}, sim.ModeCanonical, sim.Terrain{},
+				[]sim.Entity{{ID: 7, Owner: sim.SelfSlot, X: 3, Y: 3, HP: 10, MaxHP: 5000}}, nil, sim.Relations{}, nil,
+				[]sim.Stock{{ID: 7, ItemInstances: items, OrderedStacks: stacks}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			mw := equipMission(t, w, 7, eqHero(), nil, eqDefsTable(t))
+			mw.queuePackOrder(0, sim.RearrangeCarried(7, 0, 2, true))
+			switch tc.name {
+			case "move one":
+				mw.queuePackOrder(1, sim.RearrangeCarried(7, 1, 2, false))
+			case "drop then use":
+				mw.enqueueDrop(false, 1, 3, 3, true)
+				mw.enqueueEquip(1)
+				if len(mw.pending) != 2 {
+					t.Fatal("use followed a drop of the whole stack")
+				}
+			case "drink past the end":
+				for range 3 {
+					mw.enqueueEquip(1)
+				}
+			default:
+				mw.enqueueEquip(1)
+			}
+			mw.tick()
+			got, _ := w.CarriedStacks(7)
+			if len(got) == 0 || got[len(got)-1].Code != first.Code {
+				t.Fatalf("the first move left %v", got)
+			}
+			var counts []uint32
+			for _, stack := range got[:len(got)-1] {
+				counts = append(counts, stack.Count)
+			}
+			if !slices.Equal(counts, tc.want) {
+				t.Fatalf("stack counts %v, want %v", counts, tc.want)
+			}
+		})
 	}
 }

@@ -415,7 +415,7 @@ var offsetCases = []struct {
 	{"group 0 commandedY", 520, 4, []byte{0x00, 0x00, 0x00, 0x00}},
 	{"group 1 owner", 524, 4, []byte{0xb4, 0xb3, 0xb2, 0xb1}},
 	{"group 1 group", 528, 4, []byte{0xa4, 0xa3, 0xa2, 0xa1}},
-	{"group 1 base", 532, 1, []byte{0xd7}},
+	{"group 1 base", 532, 1, []byte{0xff}},
 	// group 1's owner, 0xb1b2b3b4, is not SelfSlot either, so it is Guard too
 	// — the fixture names no roster slot 1, so Stand Ground has no witness
 	// here (pinHead below is where it does).

@@ -14,6 +14,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 	}
 	// runs marks the commands a listed-unit order has already taken.
 	var runs *orderRuns
+	places := w.repeatedPlaces(cmds)
 	for k, c := range cmds {
 		if runs == nil {
 			runs = newOrderRuns(len(cmds))
@@ -93,7 +94,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 		if i < 0 {
 			continue
 		}
-		if !w.findCommandItem(i, &c) {
+		if c.Item != 0 && !c.findItemIn(w.carried[i], places[c.Entity]) {
 			continue
 		}
 		e := &w.entities[i]
@@ -340,6 +341,9 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			w.returnHero(i, CellPoint{X: c.X, Y: c.Y})
 		case KindLeaveBuilding:
 			w.leaveBuilding(i)
+		}
+		if c.Item != 0 {
+			places[c.Entity].after(cmds[k], w.carried[i])
 		}
 		// A kind this build does not define reaches no arm and is ignored,
 		// exactly as an absent entity is. A default that errored would make the

@@ -82,8 +82,8 @@ type currentActionData struct {
 	// entry only (constructedDeparted).
 	DepartedBodies     []sim.BodyEntity     `json:",omitempty"`
 	UnnamedBodyObjects []currentBodyUnnamed `json:",omitempty"`
-	// ReuseList is sim.World.ReuseList; an older save has none, and its raised
-	// and summoned units are never taken again.
+	// ReuseList accepts earlier saves. A new session starts with an empty
+	// list of raised units (R2-ENGINE-7494).
 	ReuseList []sim.EntityID `json:",omitempty"`
 	// BuildingCasters is the World's caster list; the engine's own document has
 	// no list after its Sacks. BuildingCastersWritten says the list was carried:
@@ -370,7 +370,7 @@ func sourceActorDocumentClass(class uint8) string {
 // layer relocates these addresses with every reindex/retirement; final key
 // completion is independent. Constructor objects may still have a zero wire key.
 func projectCurrentActions(doc *sav.DocumentData, state *SnapshotSAVDocument, w *sim.World, s Snapshot, table *mapload.Table, captured ...sim.CurrentWorldPolicy) error {
-	a := currentActionData{Version: 1, Actions: w.Actions(), RemovedNativeBases: w.RemovedNativeActorBases(), ReuseList: w.ReuseList()}
+	a := currentActionData{Version: 1, Actions: w.Actions(), RemovedNativeBases: w.RemovedNativeActorBases()}
 	captureDepartedBodies(w, &a)
 	if _, held := w.SavedCellPlanes(); held {
 		a.WriterCarriers = currentWriterCarriers

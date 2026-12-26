@@ -66,11 +66,11 @@ func (mw *mapWorld) orderLayer(id sim.EntityID, layer mapload.ModItem) {
 	mw.toggleLayer(id, layer)
 }
 
-// applyLayerOrders toggles, before the step, the layers the queued orders name
-// whose unit is still in the pack; settleWorn derives the numbers after it.
-func (mw *mapWorld) applyLayerOrders() {
-	for i, c := range mw.pending {
-		if c.Kind != sim.KindWearLayer || i < len(mw.pendingIgnored) && mw.pendingIgnored[i] || mw.mission == nil {
+// applyLayerOrders reads the pack after the turn's trades so a layer bought
+// in this turn can be worn. settleWorn derives the numbers after it.
+func (mw *mapWorld) applyLayerOrders(cmds []sim.Command) {
+	for _, c := range cmds {
+		if c.Kind != sim.KindWearLayer || mw.mission == nil {
 			continue
 		}
 		carried, _ := mw.world.Carried(c.Entity)
@@ -134,6 +134,9 @@ func (t *shopController) shopToggleLayer(i int) (ui.TownAction, bool) {
 		return ui.TownAction{}, true
 	}
 	member.Layers = next
+	if t.row.layer != nil {
+		*t.row.layer = layer
+	}
 	t.composeShopFaces()
 	if removing {
 		return ui.TownInfo("removed"), true

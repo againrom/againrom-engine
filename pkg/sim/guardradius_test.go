@@ -169,18 +169,9 @@ func TestAGroupWithNoLivingMemberTakesTheFloorBare(t *testing.T) {
 	}
 }
 
-// TestAGeometryPastAByteIsNarrowedNotClamped is AC-3's third edge: the
-// distance-plus-range summand is narrowed to a byte by truncation, the way
-// the field's own width takes it, and NOT clamped to 255.
-//
-// Three collinear members average to X 1000 exactly (1250+900+850)/3): the
-// first stands 250 cells out and carries the top sight range, 255, so its
-// summand is 505 — past a byte — and narrows to 505-256=249, not to 255. The
-// other two carry no range at all, so their own summands are just their
-// distances, 100 and 150, and 249 beats both without needing to be believed
-// on its own: a wrong clamp would read 255 here, which is checked against
-// directly.
-func TestAGeometryPastAByteIsNarrowedNotClamped(t *testing.T) {
+// A member 250 cells from the centre that sees 255 cells adds up to 505; the
+// base stops at 255 (DIV-7346).
+func TestAGeometryPastAByteStopsAtTheByte(t *testing.T) {
 	ents := []Entity{
 		{ID: 1, X: 1250, Y: 0, Owner: 6, Group: 0, HP: 5, MaxHP: 5, ScanRange: 255},
 		{ID: 2, X: 900, Y: 0, Owner: 6, Group: 0, HP: 5, MaxHP: 5},
@@ -203,9 +194,8 @@ func TestAGeometryPastAByteIsNarrowedNotClamped(t *testing.T) {
 	if len(w.groups) != 1 {
 		t.Fatalf("groups are %+v, want exactly one", w.groups)
 	}
-	if got := w.groups[0].base; got != 249 {
-		t.Errorf("base is %d, want 249 (505 narrowed to a byte) — 255 would mean the summand was "+
-			"clamped instead of narrowed", got)
+	if got := w.groups[0].base; got != 255 {
+		t.Errorf("base is %d, want 255", got)
 	}
 }
 

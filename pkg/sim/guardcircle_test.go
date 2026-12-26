@@ -81,7 +81,7 @@ func TestLiveGuardCountsADyingMemberInItsCentre(t *testing.T) {
 // leaves working radius B; the first populated pass rolls B + 4 + jitter from
 // one draw of the random service, clears the counter and sets the latch; later
 // passes count and keep the radius. An empty Group with the latch set rolls
-// without the 4 and clears both; the radius wraps as a byte.
+// without the 4 and clears both. The radius stops at 255.
 func TestLiveGuardRollsItsWorkingRadiusOnceTheLatchFlips(t *testing.T) {
 	t.Parallel()
 	w, g := guardCircleWorld(t, engFighter(1, 9, 10, 10))
@@ -124,10 +124,14 @@ func TestLiveGuardRollsItsWorkingRadiusOnceTheLatchFlips(t *testing.T) {
 	g.Members = members
 	binary.LittleEndian.PutUint32(g.AI[0x30:], 0)
 	g.AI[0x38] = 254
-	jitter = uint8(predict.aiRange(3) - 1)
 	w.guardLatch(g)
-	if want := g.AI[0x38] + 4 + jitter; want >= 254 || g.AI[0x2d] != want {
-		t.Fatalf("base 254 rolled radius %d, want the byte-wrapped %d", g.AI[0x2d], want)
+	if g.AI[0x2d] != 255 {
+		t.Fatalf("base 254 rolled radius %d, want 255", g.AI[0x2d])
+	}
+	ents := []Entity{{X: 9, Y: 10, ScanRange: 255}, {X: 11, Y: 10, ScanRange: 4}}
+	base = centroidNotice(ents, []int{0, 1}, minimalGuardRange)
+	if base != 255 || noticeRadius(base) != 255 {
+		t.Fatalf("sight 255 one cell from centre gave base %d, radius %d", base, noticeRadius(base))
 	}
 }
 
