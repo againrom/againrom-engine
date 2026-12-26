@@ -119,11 +119,15 @@ func TestSpellEffectCorpusAudit1132(t *testing.T) {
 					t.Fatalf("SAVE's SpellEffects: present=%v err=%v", present, err)
 				}
 				// The base constructor stores 1 in an area effect's +0x41
-				// (SAV-1940), and SAVE writes it for a native area; an older
-				// Againrom writer stored 0 there.
+				// (SAV-1940), and SAVE writes it and the direction 0..7 at +0x4a
+				// for a native area; an older Againrom writer stored 0 and the
+				// direction in the top three bits.
 				for i := range want {
 					if native[i] && want[i].Class == savedclass.AreaEffectName {
 						want[i].SE41 = 1
+						if want[i].AE48[2] > 7 {
+							want[i].AE48[2] >>= 5
+						}
 					}
 				}
 				if !reflect.DeepEqual(spellEffectsWithoutOffsets(got), spellEffectsWithoutOffsets(want)) {

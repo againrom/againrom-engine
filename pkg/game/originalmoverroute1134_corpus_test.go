@@ -1,6 +1,7 @@
 package game
 
 import (
+	"encoding/binary"
 	"os"
 	"testing"
 
@@ -100,14 +101,10 @@ func TestMoverRouteCorpusAudit1134(t *testing.T) {
 				t.Errorf("file vs live mover/route: %s", msg)
 			}
 
-			// The world's OWN byte form (pkg/sim's MarshalBinary/UnmarshalBinary,
-			// the same shape a native in-game Save/.ags reload uses) is a
-			// different form than the original-SAV-format native export below,
-			// and this story's own review (F-1) found a continuation could be
-			// minted that this form's own decodeRoutes then refused, which
-			// surfaced only at the player's next in-game Save with no file
-			// written at all rather than here at admission. This is the
-			// corpus-wide, repeatable form of that same measurement.
+			// The world's OWN byte form (pkg/sim's MarshalBinary/UnmarshalBinary)
+			// is a different form than the original-SAV-format native export below:
+			// a continuation its decodeRoutes refuses would otherwise surface
+			// only at the player's next Save and with no file written.
 			if form, err := ms.World.MarshalBinary(); err != nil {
 				formRefusals++
 				mismatches++
@@ -177,6 +174,16 @@ func TestMoverRouteCorpusAudit1134(t *testing.T) {
 				savedGraph, err := out.ActorGraph()
 				if err != nil {
 					t.Fatalf("SAVE's ActorGraph: %v", err)
+				}
+				// Up to the border of a step +0xa6 names the next cell, as
+				// +0x80 does (MOVE-641); an older Againrom writer stored the
+				// cell under the unit there.
+				for i := range graph.Actors {
+					a := &graph.Actors[i]
+					claim, rate := binary.LittleEndian.Uint16(a.Mover[0x80:]), binary.LittleEndian.Uint16(a.Mover[0xa8:])
+					if rate != 0 && claim != a.Cell && binary.LittleEndian.Uint16(a.Mover[0xa6:]) == a.Cell {
+						binary.LittleEndian.PutUint16(a.Mover[0xa6:], claim)
+					}
 				}
 				n, msg, ok := sameMoverRouteByIdentityForAudit(graph, savedGraph)
 				savedLiving += n

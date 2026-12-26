@@ -12,12 +12,12 @@ import (
 
 // terminalTerrainAcceptance is the plane a LOAD builds from the file's Blocks:
 // a finished body gives up the ground bit under its slot, and under its own
-// cell when no slot holds that cell. A finished body is one at stage 2 or later
-// with health of -10 or below; the bit under it is stale because teardown has
-// released the footprint (HERO-DEATH-026, HERO-DWELL-065).
+// cell when no slot holds that cell, unless a body not yet torn down holds the
+// cell as the other one of its step (MOVE-641). A finished body is at stage 2 or
+// later with health of -10 or below: its footprint is released (HERO-DEATH-026).
 func terminalTerrainAcceptance(rows []terrainAcceptanceRecord, doc sav.DocumentData) []terrainAcceptanceRecord {
 	terminal := map[uint32]bool{}
-	bodyCell := map[uint16]bool{}
+	bodyCell, stepCell := map[uint16]bool{}, map[uint16]bool{}
 	for _, index := range doc.DeadActors {
 		r := &doc.Objects[index-1]
 		hp, _ := savedStructureValue(r, "Health")
@@ -30,6 +30,15 @@ func terminalTerrainAcceptance(rows []terrainAcceptanceRecord, doc sav.DocumentD
 			}
 		}
 	}
+	for i := range doc.Objects {
+		r := &doc.Objects[i]
+		if stage, _ := savedStructureValue(r, "Stage"); stage != 1 {
+			continue
+		}
+		if mover, err := savedActorRaw(r, "U154", sim.MoverLen); err == nil {
+			stepCell[binary.LittleEndian.Uint16(mover[0xa6:])] = true
+		}
+	}
 	cells := map[uint16]sav.DocumentCellData{}
 	for _, cell := range doc.World.Cells {
 		cells[cell.Cell] = cell
@@ -37,7 +46,7 @@ func terminalTerrainAcceptance(rows []terrainAcceptanceRecord, doc sav.DocumentD
 	out := append([]terrainAcceptanceRecord(nil), rows...)
 	for i := range out {
 		cell := cells[out[i].cell]
-		if terminal[cell.GroundActor] || cell.GroundActor == 0 && bodyCell[out[i].cell] {
+		if terminal[cell.GroundActor] || cell.GroundActor == 0 && bodyCell[out[i].cell] && !stepCell[out[i].cell] {
 			out[i].dynamic &^= 0x40
 		}
 		if terminal[cell.AirActor] {
