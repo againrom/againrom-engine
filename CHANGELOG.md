@@ -25,6 +25,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] An item dragged from the pack or the figure and let go over a hired man now falls at the feet of the one who held it. Before, it could fall on a cell next to him instead.
 - [ROM1] After loading a save made while a unit was turning, an attack order now lets the turn and the step it began finish first. Before, the unit turned to the target at once.
 - [ROM2] In town a hero or companion who carries more than he can bear now shows and saves his lower speed, as in a mission. Before, the town showed his full speed.
+- [ROM2] A hero sent far away whose path is closed on the way now keeps the order and no longer starts attacking the units around him.
 
 ## 0.181.0
 

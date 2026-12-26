@@ -160,3 +160,17 @@ func (w *World) walkGoalHeldByEnemy(i int) bool {
 	}
 	return false
 }
+
+// keepsBlockedWalk reports whether player's unit i holds a plain walk that
+// units close two or more cells short of its goal, in a game that keeps such
+// a walk: the order stays and the unit strikes nobody (R2-ENGINE-7675).
+func (w *World) keepsBlockedWalk(i int) bool {
+	e := &w.entities[i]
+	if !w.game.groupRoute.keepsBlockedWalk || !w.HumanOwner(e.Owner) || !e.HasTarget || e.HasAttackTarget ||
+		e.PendingOrder.Kind != PendingNone ||
+		cellOf(e).chebyshevTo(cell{x: e.TargetX, y: e.TargetY}) < 2 {
+		return false
+	}
+	o, g := w.savedOrder(e.ID), w.savedGroupFor(e.ID)
+	return o != nil && o.State == 1 && g != nil && g.AI[0x20] == orderMove
+}

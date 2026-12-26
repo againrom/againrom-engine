@@ -42,3 +42,38 @@ func TestAMoveMemberBesideItsHeldGoalPlansThere(t *testing.T) {
 		}
 	})
 }
+
+// A player's plain walk to a far cell, closed in by enemies, keeps its order
+// and strikes nobody in the second game (R2-ENGINE-7675). In the first game
+// the refused walk fights the enemies beside it (AI-1221).
+func TestAWalkClosedByEnemiesKeepsItsOrderInTheSecondGame(t *testing.T) {
+	eachGame(t, func(t *testing.T, second bool) {
+		ents := []Entity{asFighter(1, SelfSlot, 10, 10)}
+		id := EntityID(2)
+		for dx := int32(-1); dx <= 1; dx++ {
+			for dy := int32(-1); dy <= 1; dy++ {
+				if dx != 0 || dy != 0 {
+					ents = append(ents, asFoe(id, 10+dx, 10+dy))
+					id++
+				}
+			}
+		}
+		w := asWorld(t, second, ents...)
+		Step(w, []Command{MoveTo(1, CellPoint{X: 30, Y: 10})})
+		asRun(w, 600)
+		var hurt int32
+		for _, e := range w.entities[1:] {
+			hurt += e.MaxHP - e.HP
+		}
+		e := w.entities[0]
+		if !e.HasTarget || e.TargetX != 30 || e.TargetY != 10 || e.X != 10 || e.Y != 10 {
+			t.Fatalf("the walk was not kept: %+v", e)
+		}
+		if second == (hurt > 0) {
+			t.Fatalf("damage dealt %d under the move order", hurt)
+		}
+		if o := w.savedOrder(1); second && (o == nil || o.State != 1) {
+			t.Fatalf("the move order was stood down: %+v", o)
+		}
+	})
+}

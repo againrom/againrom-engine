@@ -109,9 +109,9 @@ func TestAnAreaBlowLeavesAMoveHeldBehindALoadedCycle(t *testing.T) {
 	}
 }
 
-// A hemmed-in fighter's walk ends at the stall limit and the group sends it
-// again on its next pass. A pulse in that gap leaves the order to the pass.
-func TestAnAreaBlowLeavesAWalkRefusedAtTheStallLimitInForce(t *testing.T) {
+// A hemmed-in fighter keeps his walk past the stall limit, and a pulse leaves
+// that order in force.
+func TestAnAreaBlowLeavesAHemmedInWalkInForce(t *testing.T) {
 	t.Parallel()
 	block := make([]byte, 64*64)
 	for _, c := range [][2]int32{{29, 39}, {30, 39}, {31, 39}, {29, 40}, {29, 41}, {30, 41}, {31, 41}} {
@@ -121,21 +121,12 @@ func TestAnAreaBlowLeavesAWalkRefusedAtTheStallLimitInForce(t *testing.T) {
 	wakeGroups(w)
 	dest := CellPoint{X: 20, Y: 30}
 	Step(w, []Command{GroupMoveTo(abpHero, dest, 1)})
-	for k := 0; k < 64 && laEnt(t, w, abpHero).HasTarget; k++ {
+	for range 64 {
 		Step(w, nil)
-	}
-	if laEnt(t, w, abpHero).HasTarget {
-		t.Fatal("fixture: the walk was never refused")
 	}
 	abpPulse(t, w, rule, abpHero)
-	if e := laEnt(t, w, abpHero); e.HasAttackTarget {
-		t.Fatalf("the pulse replaced the refused walk with victim %d", e.AttackTarget)
-	}
-	for k := 0; k < 32 && !laEnt(t, w, abpHero).HasTarget; k++ {
-		Step(w, nil)
-	}
 	if e := laEnt(t, w, abpHero); !e.HasTarget || e.TargetX != dest.X || e.TargetY != dest.Y || e.HasAttackTarget {
-		t.Fatalf("after the group's pass: destination (%d,%d,%t), victim %d/%v", e.TargetX, e.TargetY, e.HasTarget, e.AttackTarget, e.HasAttackTarget)
+		t.Fatalf("after the pulse: destination (%d,%d,%t), victim %d/%v", e.TargetX, e.TargetY, e.HasTarget, e.AttackTarget, e.HasAttackTarget)
 	}
 }
 

@@ -33,6 +33,9 @@ type groupRouteProfile struct {
 	// plansBesideGoal: a Move member next to its held goal plans where it
 	// stands instead of walking (R2-ENGINE-5463, R2-ENGINE-6292; AI-659).
 	plansBesideGoal bool
+	// keepsBlockedWalk: a player's walk closed by units two or more cells
+	// short of its goal is not refused (R2-ENGINE-7675; AI-1221).
+	keepsBlockedWalk bool
 }
 
 // spreadRadius is radiusSpread at programme b and range n: a nonzero n raises
@@ -137,6 +140,7 @@ var secondGameGroupRoute = groupRouteProfile{
 	dwells:                     true,
 	zeroesRoamCount:            true,
 	plansBesideGoal:            true,
+	keepsBlockedWalk:           true,
 }
 
 func (w *World) savedRoute(g *SavedGroup) uint8 {

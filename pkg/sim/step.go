@@ -850,6 +850,10 @@ func (w *World) walkUnit(scratch *routeScratch, i int, retreatHold bool) (cellHe
 			// Any other walk with no victim ends refused at the sixteenth
 			// stalled pass (answerRefusedWalk).
 			e.Stall++
+			if e.Stall >= stallLimit && w.keepsBlockedWalk(i) {
+				e.Stall = 0
+				return false
+			}
 			if e.Stall >= stallLimit {
 				walk := !e.HasAttackTarget
 				refused := w.pursuitRefused(scratch, i)
