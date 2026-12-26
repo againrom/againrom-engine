@@ -61,12 +61,12 @@ type netSeat struct {
 	mapTicks uint64
 	// door takes players into the host's running map, guest is the one at it and
 	// self what the host tells him. entrant is the start of the last who entered.
-	door    *netDoor
-	guest   *netGuest
-	self    SessionStart
-	entrant *SessionStart
-	fallen  map[uint64]sessionCarry // One record per guest on the map.
-	level   uint32
+	door     *netDoor
+	guest    *netGuest
+	self     SessionStart
+	entrant  *SessionStart
+	departed map[uint64]sessionCarry // One record per guest on the map.
+	level    uint32
 	// sent is the host's running map as it goes to another player.
 	sent sentMap
 	// joined is the running map the local player enters, nil at a map's start.
@@ -146,7 +146,7 @@ func (n *netSeat) attach(mw *mapWorld, profile *PersistenceContext) error {
 	mw.lockstep.countdown = n.f != nil && n.f.Base().Profile.SessionRounds
 	n.live = mw
 	if mw.view != nil {
-		mw.view.SetNetChangeMap(func(initiate bool) (ui.NetGame, string) {
+		mw.view.SetNetChangeMap(func(initiate bool) (ui.NetGame, string, error) {
 			return n.changeMap(mw, initiate)
 		})
 		mw.view.SetNetPoll(func() {
@@ -207,9 +207,9 @@ func (n *netSeat) ended() string {
 // connection, writing the local character first so both peers see its
 // updated file and level bounds. After the map's time the host's game
 // starts the rotation's next map by itself.
-func (n *netSeat) changeMap(mw *mapWorld, initiate bool) (ui.NetGame, string) {
+func (n *netSeat) changeMap(mw *mapWorld, initiate bool) (ui.NetGame, string, error) {
 	if n == nil || n.f == nil || n.transport == nil && n.door == nil {
-		return nil, ""
+		return nil, "", nil
 	}
 	if initiate {
 		mw.changeMapLockstep()
@@ -234,7 +234,7 @@ func (n *netSeat) changeMap(mw *mapWorld, initiate bool) (ui.NetGame, string) {
 		if t != nil {
 			_ = t.Close()
 		}
-		return nil, ""
+		return nil, n.file.name, err
 	}
 	g.netDoor = door
 	g.gen = n.gen + 1
@@ -257,7 +257,7 @@ func (n *netSeat) changeMap(mw *mapWorld, initiate bool) (ui.NetGame, string) {
 		}
 		g.connected(t)
 	}
-	return g, n.file.name
+	return g, n.file.name, nil
 }
 
 // leave is the local player's leave of a running session.
@@ -402,10 +402,11 @@ func (f *FrontEnd) joinGame(file sessionFile, address string) (ui.NetGame, error
 	if err != nil {
 		return nil, err
 	}
-	g.dialed = make(chan netDial, 1)
+	dialed := make(chan netDial, 1)
+	g.dialed = dialed
 	go func() {
 		t, err := joinNet(address, netJoinWait)
-		g.dialed <- netDial{t: t, err: err}
+		dialed <- netDial{t: t, err: err}
 	}()
 	return g, nil
 }
@@ -495,6 +496,7 @@ func (g *netGame) poll() {
 	if g.t == nil {
 		select {
 		case d := <-g.dialed:
+			g.dialed = nil
 			if d.err != nil {
 				g.refuse(fmt.Sprintf(g.f.Words.Engine.Text("connect.unreachable"), d.err))
 				return
@@ -892,7 +894,7 @@ func (n *netSeat) seatPlayer(i int, st SessionStart, returning bool) error {
 		if err := n.f.refuseLevel(n.f.levelBounds(c), n.level); err != nil {
 			return err
 		}
-		if kept, ok := n.fallen[st.Identity]; ok {
+		if kept, ok := n.departed[st.Identity]; ok {
 			n.parties[i], n.brought[i] = mapload.CloneParty(kept.party), kept.seatRecord
 			n.brought[i].asked, n.brought[i].options = c.asked, st.Options
 			return nil

@@ -119,7 +119,7 @@ func (v *Viewer) SetGameMenuContext(src GameMenuContextSource) {
 }
 
 // SetNetChangeMap installs the Change Map transition for a network session.
-func (v *Viewer) SetNetChangeMap(fn func(initiate bool) (NetGame, string)) {
+func (v *Viewer) SetNetChangeMap(fn func(initiate bool) (NetGame, string, error)) {
 	if v != nil {
 		v.netChangeMap = fn
 	}

@@ -844,7 +844,7 @@ type Viewer struct {
 	// connection; netPoll polls peer packets on every screen over the map;
 	// netEnd is the session's end, and roundResult the arena round's, the flow
 	// has not acted on.
-	netChangeMap func(initiate bool) (NetGame, string)
+	netChangeMap func(initiate bool) (NetGame, string, error)
 	netPoll      func()
 	pace         runningPace
 	netEnd       NetEnd

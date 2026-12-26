@@ -189,6 +189,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] Taking off equipment in a town shop now leaves room in the bag for everything you can take back from the counter.
 - [BASE] Large trades no longer flip the sign of the projected shop balance.
 - [BASE] The merchant now signals refusal when a purchase costs more than the maximum purse can hold.
+- [BASE] When you rejoin the same running map, your hero keeps the results of orders that took effect after you left. Gold you dropped stays in the sack only.
+- [BASE] If the next network map cannot open because your character or settings cannot be read, you return to the connection window with a message.
+- [BASE] When you join a network game, the map and its dialogues stay as checked even if the files change before play starts.
+- [BASE] Cancelling a network connection while it opens no longer leaves the host waiting for you.
 
 ### For map makers and modders
 

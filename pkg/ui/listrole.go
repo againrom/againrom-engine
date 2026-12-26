@@ -368,7 +368,12 @@ func (f *flow) changeSessionMap(initiate bool) bool {
 	if f.viewer == nil || f.viewer.netChangeMap == nil {
 		return false
 	}
-	g, character := f.viewer.netChangeMap(initiate)
+	g, character, err := f.viewer.netChangeMap(initiate)
+	if err != nil {
+		f.closeMapPages()
+		f.goNoticeDest(NoticeToSession, err.Error(), nil)
+		return true
+	}
 	if g == nil {
 		return false
 	}

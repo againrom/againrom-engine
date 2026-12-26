@@ -192,6 +192,20 @@ func (s *rulesSession) nextMap(t *testing.T, what string) {
 	})
 }
 
+func TestFailedMapChangeReturnsTheGuestToTheSessionWindow(t *testing.T) {
+	s := newRulesSession(t, sessionEndCases()[1], [2]string{})
+	s.turns(t, 3)
+	s.f[1].Options.Path = t.TempDir()
+	sessionChangeMap(t, s.f[0], s.app[0])
+	s.step(t, "the failed map change", func() bool {
+		_, open := s.app[1].HeadlessConnection()
+		return open && s.app[1].CharacterList()
+	})
+	if s.app[1].HeadlessMessage() == "" {
+		t.Fatal("the guest was not told why the map could not open")
+	}
+}
+
 func (s *rulesSession) sameWorld(t *testing.T, when string) {
 	t.Helper()
 	if h, j := s.f[0].live.world.Hash(), s.f[1].live.world.Hash(); h != j {
@@ -392,16 +406,11 @@ func TestNetworkSessionPlaysTheFoundersMapTimes(t *testing.T) {
 			s.f[0].Maps, s.f[1].Maps = nil, nil
 			break
 		}
-		// A map the joined player's game lost comes from the host's
-		// (R2-ENGINE-5995).
-		lost := k == len(sessionPages)-2
-		if lost {
+		// A map the joined player's game lost goes on from the copy he holds.
+		if k == len(sessionPages)-2 {
 			s.f[1].Maps = nil
 		}
 		s.nextMap(t, names)
-		if lost && len(s.f[1].Maps) != 1 {
-			t.Fatalf("%s: the joined player holds the maps %+v, want the one sent", names, s.f[1].Maps)
-		}
 		for i, f := range s.f {
 			if s.app[i].Screen() != ui.ScreenMap || f.townUI.MissionShopOpen() {
 				t.Fatalf("%s: peer %d entered the next map with %v on top", names, i, s.app[i].Screen())

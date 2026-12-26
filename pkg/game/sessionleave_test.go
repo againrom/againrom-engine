@@ -271,6 +271,48 @@ func TestLostLineExpiresAtTheFirstPassAfterThreeHundredFullTicks(t *testing.T) {
 	}
 }
 
+func TestReturningGuestKeepsThePurseAfterTheLastOrder(t *testing.T) {
+	for _, c := range sessionEndCases() {
+		t.Run(c.name, func(t *testing.T) {
+			s := newRulesSession(t, c, [2]string{})
+			s.turns(t, 3)
+			host, guest := s.f[0].live, s.f[1].live
+			slot := guest.localSlot
+			hero := netPlayHero(t, guest, slot)
+			before := guest.world.Purse(slot)
+			ground := func() uint64 {
+				var gold uint64
+				for _, sack := range host.world.Sacks() {
+					if sack.X == hero.X && sack.Y == hero.Y {
+						gold += uint64(sack.Gold)
+					}
+				}
+				return gold
+			}
+			const amount = 37
+			wantGround := ground() + amount
+			guest.enqueueGoldDrop(ui.GoldDrop{Amount: amount, AtSubject: true})
+			lockstepTurnWithin(t, guest, 0)
+			s.loseGuest(t)
+			if before < amount || host.world.Purse(slot) != before-amount || guest.world.Purse(slot) != before {
+				t.Fatalf("drop before disconnect: initial %d, host %d, guest %d", before, host.world.Purse(slot), guest.world.Purse(slot))
+			}
+			host.disconnect(slot)
+			for turn := 0; !host.world.PlayerLeft(slot); turn++ {
+				if turn > 40 {
+					t.Fatal("the lost guest still has his seat")
+				}
+				lockstepTurnWithin(t, host, turn)
+			}
+			s.joinRunning(t, "the owner of the sack")
+			s.turns(t, 3)
+			if got := host.world.Purse(slot); got != before-amount || ground() != wantGround {
+				t.Fatalf("gold after reentry: purse %d, ground %d, want %d and %d", got, ground(), before-amount, wantGround)
+			}
+		})
+	}
+}
+
 // leaveAtTheClaimedTick marks slot at tick phase p and wants his removal 28 - p
 // ticks later, 29 from phase 15 (R2-ENGINE-3083).
 func leaveAtTheClaimedTick(t *testing.T, w *sim.World, slot uint32) {

@@ -134,19 +134,25 @@ func (g *netGame) wantMap(name string, sum, choice uint32) {
 		return
 	}
 	g.file.lent = nil
-	if files, err := g.f.looseFiles(name); err == nil && mapFileSum(files.whole()) == sum {
+	hold := func(files netMapFiles, path string) bool {
+		e, err := receivedEntry(name, files, sum)
+		if err != nil {
+			return false
+		}
+		if path != "" {
+			useKeptMap(path)
+		}
+		g.file.lent = &e
 		g.holdMap(name, sum, choice)
+		return true
+	}
+	if files, err := g.f.looseFiles(name); err == nil && mapFileSum(files.whole()) == sum && hold(files, "") {
 		return
 	}
 	if dir := keptMapDir(g.file.store); dir != "" {
 		path := filepath.Join(dir, keptMapName(name, sum))
-		if files, err := readKeptMap(path, sum); err == nil {
-			if e, err := receivedEntry(name, files, sum); err == nil {
-				useKeptMap(path)
-				g.file.lent = &e
-				g.holdMap(name, sum, choice)
-				return
-			}
+		if files, err := readKeptMap(path, sum); err == nil && hold(files, path) {
+			return
 		}
 	}
 	g.fetch = &mapFetch{name: name, sum: sum, choice: choice}

@@ -154,14 +154,14 @@ func (s *mapSession) writeLeaver(mw *mapWorld) {
 				return
 			}
 			id := n.entrant.Identity
-			if _, known := n.fallen[id]; !known && heroStands(&ms, player) {
-				return
+			if heroStands(&ms, player) {
+				_ = w.NormalizeMissionSurvivors(player)
 			}
 			if c := sessionState(&ms, player); len(c.party) != 0 {
-				if n.fallen == nil {
-					n.fallen = make(map[uint64]sessionCarry)
+				if n.departed == nil {
+					n.departed = make(map[uint64]sessionCarry)
 				}
-				n.fallen[id] = c
+				n.departed[id] = c
 			}
 			return
 		}

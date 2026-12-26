@@ -217,7 +217,7 @@ type sessionFile struct {
 type characterLocks map[string]bool
 
 // sessionCarry holds the party and seat behind a character write.
-// For a fallen guest the host keeps it on this map without writing the file.
+// For a former guest the host keeps it on this map without writing the file.
 type sessionCarry struct {
 	doc    []byte
 	party  []mapload.PartyMember
