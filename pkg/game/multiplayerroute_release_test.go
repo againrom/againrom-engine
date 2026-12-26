@@ -129,6 +129,24 @@ func routeChargenPress(t *testing.T, app *ui.App, kind string) {
 	t.Fatalf("no focus reached the generator's %s control: %+v", kind, st)
 }
 
+// filledMapRows is the list of the open map page once it holds at least want rows
+// and has stopped growing: the page fills while it is open.
+func filledMapRows(t *testing.T, app *ui.App, want int) []ui.PickerRow {
+	t.Helper()
+	count, since := -1, time.Now()
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(2 * time.Millisecond) {
+		if n := len(app.HeadlessRows()); n != count {
+			count, since = n, time.Now()
+		} else if n >= want && time.Since(since) > 300*time.Millisecond {
+			break
+		}
+		if err := app.HeadlessStep(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return app.HeadlessRows()
+}
+
 // routeInstalled walks the owner's multiplayer route headless on the installed
 // root of f: Multiplayer, New with the generator's default choices and a name,
 // the new character's row, the first admitted installed map, a kill, leaving
@@ -197,7 +215,7 @@ func routeInstalled(t *testing.T, f *FrontEnd) {
 	if app.CharacterList() || app.Screen() == ui.ScreenMap {
 		t.Fatalf("step 2: the character row opened %v: %s", app.Screen(), app.HeadlessMessage())
 	}
-	maps := app.HeadlessRows()
+	maps := filledMapRows(t, app, 2)
 	if len(maps) < 2 {
 		t.Fatalf("step 2: %d installed maps listed, want at least 2", len(maps))
 	}
@@ -230,6 +248,7 @@ func routeInstalled(t *testing.T, f *FrontEnd) {
 				sessionEnd(t, f, app, "leave")
 				app.OpenCharacters()
 				sessionKey(t, app, "enter", "enter", "enter", "enter")
+				filledMapRows(t, app, len(maps))
 			}
 			first = false
 			for range m {
@@ -295,6 +314,7 @@ func routeInstalled(t *testing.T, f *FrontEnd) {
 	second := open[(slices.Index(open, entered)+1)%len(open)]
 	app.OpenCharacters()
 	sessionKey(t, app, "enter", "enter", "enter", "enter")
+	filledMapRows(t, app, len(maps))
 	for range second {
 		sessionKey(t, app, "down")
 	}

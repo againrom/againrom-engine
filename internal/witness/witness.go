@@ -27,6 +27,19 @@ type Reporter interface {
 	Errorf(format string, args ...any)
 }
 
+// OutputDir is the folder the environment variable names for a test's witness
+// files, else a temporary folder of the test.
+func OutputDir(t interface {
+	Helper()
+	TempDir() string
+}, variable string) string {
+	t.Helper()
+	if dir := os.Getenv(variable); dir != "" {
+		return dir
+	}
+	return t.TempDir()
+}
+
 // PNG writes img to the file name, in a folder that exists, and reports an
 // error to the test when it cannot. The file holds the pixels png.Encode
 // gives, plus the text chunks "test" (the test's name) and "source" (the file

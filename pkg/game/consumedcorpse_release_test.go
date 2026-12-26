@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"againrom/internal/firstgame"
+	"againrom/internal/witness"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -247,7 +248,7 @@ func consumedCorpseHeldBytes(t *testing.T, w *sim.World, id sim.EntityID, base, 
 func TestReleaseConsumedCorpseSAVLoad(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f := releaseFront(t)
-	out := os.Getenv("AGAINROM_CONSUMED_CORPSE_WITNESS_DIR")
+	out := witness.OutputDir(t, "AGAINROM_CONSUMED_CORPSE_WITNESS_DIR")
 	if !filepath.IsAbs(out) || !filepath.IsAbs(f.Archives.Root) {
 		t.Fatal("AGAINROM_CONSUMED_CORPSE_WITNESS_DIR must name an absolute existing directory outside the install")
 	}

@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 
+	"againrom/internal/witness"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -62,7 +63,7 @@ func effectRimWitnessDir(t *testing.T, f *FrontEnd) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir, err := effectRimOutputPath(root, os.Getenv("AGAINROM_EFFECT_RIM_WITNESS_DIR"))
+	dir, err := effectRimOutputPath(root, witness.OutputDir(t, "AGAINROM_EFFECT_RIM_WITNESS_DIR"))
 	if err != nil {
 		t.Fatal(err)
 	}

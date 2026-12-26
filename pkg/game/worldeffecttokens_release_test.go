@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"os"
 	"reflect"
 	"testing"
 
@@ -121,6 +122,9 @@ func TestReleaseCurrentWorldEffectTokensFollowWorldSAVEAndColdLOAD(t *testing.T)
 func TestReleaseCurrentWorldEffectTokenCorpusResave(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	_ = releaseFront(t)
+	if os.Getenv("AGAINROM_SAVE_CORPUS") == "" {
+		t.Skip("AGAINROM_SAVE_CORPUS is not set")
+	}
 	fields := []string{"RuntimeID", "T0C", "T0E", "T08", "T18", "T1C", "Identity", "Reference", "Block12"}
 	matched, changed := make([]int, len(fields)), make([]int, len(fields))
 	files, tokens := 0, 0

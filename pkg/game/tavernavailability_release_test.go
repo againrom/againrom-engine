@@ -12,19 +12,19 @@ import (
 	"testing"
 
 	"againrom/internal/firstgame"
+	"againrom/internal/witness"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/ui"
 )
 
 func TestReleaseAcceptedTurtleOfferStaysGoneThroughCurrentSAV(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
-	root := os.Getenv("AGAINROM_TAVERN_REVIEW_DIR")
-	if root == "" {
-		t.Skip("AGAINROM_TAVERN_REVIEW_DIR is not set")
-	}
-	rel, err := filepath.Rel(reviewDirRoot("hotfix-tavern-completed"), root)
-	if err != nil || filepath.IsAbs(rel) || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		t.Fatal("tavern outputs are outside the review directory", root, err)
+	root := witness.OutputDir(t, "AGAINROM_TAVERN_REVIEW_DIR")
+	if os.Getenv("AGAINROM_TAVERN_REVIEW_DIR") != "" {
+		rel, err := filepath.Rel(reviewDirRoot("hotfix-tavern-completed"), root)
+		if err != nil || filepath.IsAbs(rel) || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			t.Fatal("tavern outputs are outside the review directory", root, err)
+		}
 	}
 	if err := os.MkdirAll(root, 0700); err != nil {
 		t.Fatal(err)

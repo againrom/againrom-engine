@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"againrom/internal/firstgame"
+	"againrom/internal/witness"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/sim"
@@ -259,10 +260,11 @@ func attackTargetCopiedInput(t *testing.T, source, directory string) []byte {
 
 func TestAttackTargetOwnerSave(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
-	source, output, assets := os.Getenv("AGAINROM_ATTACK_TARGET_OWNER_SAVE"), os.Getenv("AGAINROM_ATTACK_TARGET_OWNER_OUTPUT"), os.Getenv("AGAINROM_ASSETS")
-	if source == "" || output == "" || assets == "" {
-		t.Skip("AGAINROM_ASSETS, AGAINROM_ATTACK_TARGET_OWNER_SAVE and AGAINROM_ATTACK_TARGET_OWNER_OUTPUT are required")
+	source, assets := os.Getenv("AGAINROM_ATTACK_TARGET_OWNER_SAVE"), os.Getenv("AGAINROM_ASSETS")
+	if source == "" || assets == "" {
+		t.Skip("AGAINROM_ASSETS and AGAINROM_ATTACK_TARGET_OWNER_SAVE are required")
 	}
+	output := witness.OutputDir(t, "AGAINROM_ATTACK_TARGET_OWNER_OUTPUT")
 	output = filepath.Join(output, filepath.Base(assets))
 	raw := attackTargetCopiedInput(t, source, filepath.Join(output, "input"))
 	doc, err := sav.DecodeDocumentData(raw)

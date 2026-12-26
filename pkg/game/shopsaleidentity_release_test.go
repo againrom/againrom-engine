@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"againrom/internal/firstgame"
+	"againrom/internal/witness"
 	"againrom/pkg/mapload"
 	"againrom/pkg/rules"
 	"againrom/pkg/sim"
@@ -102,10 +103,11 @@ func staffSaleCounts(v staffSaleStateObservation, sold sim.ItemInstance, exact b
 
 func TestReleaseShopSoldStaffPreservesInstanceAndMagicShelf(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
-	output, source := os.Getenv("AGAINROM_STAFF_SALE_WITNESS_DIR"), os.Getenv("AGAINROM_SAVE_666")
-	if output == "" || source == "" {
-		t.Skip("AGAINROM_STAFF_SALE_WITNESS_DIR and AGAINROM_SAVE_666 are required")
+	source := os.Getenv("AGAINROM_SAVE_666")
+	if source == "" {
+		t.Skip("AGAINROM_SAVE_666 is required")
 	}
+	output := witness.OutputDir(t, "AGAINROM_STAFF_SALE_WITNESS_DIR")
 	if !filepath.IsAbs(output) || !filepath.IsAbs(source) {
 		t.Fatal("witness output and source SAV must use absolute paths")
 	}

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"againrom/internal/firstgame"
+	"againrom/internal/witness"
 	"againrom/pkg/audio"
 	"againrom/pkg/render/camera"
 	"againrom/pkg/render/terrain"
@@ -769,7 +770,7 @@ func TestReleaseSharedAudioDelivery(t *testing.T) {
 	if root == "" {
 		t.Skip("set AGAINROM_ASSETS to a lawful install")
 	}
-	out := os.Getenv("AGAINROM_SFX_DELIVERY_WITNESS_DIR")
+	out := witness.OutputDir(t, "AGAINROM_SFX_DELIVERY_WITNESS_DIR")
 	if !filepath.IsAbs(out) || !filepath.IsAbs(root) {
 		t.Fatal("instrument: AGAINROM_SFX_DELIVERY_WITNESS_DIR must be an absolute existing directory")
 	}

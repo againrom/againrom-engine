@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"againrom/internal/firstgame"
+	"againrom/internal/witness"
 	"againrom/pkg/audio"
 	"againrom/pkg/random"
 	"againrom/pkg/sim"
@@ -215,10 +216,10 @@ func TestReleaseSharedAudioCombat(t *testing.T) {
 	if root == "" {
 		t.Skip("set AGAINROM_ASSETS to a lawful install")
 	}
-	if !filepath.IsAbs(root) || !filepath.IsAbs(os.Getenv("AGAINROM_ROOT")) || !strings.EqualFold(filepath.Clean(root), filepath.Clean(os.Getenv("AGAINROM_ROOT"))) {
+	if named := os.Getenv("AGAINROM_ROOT"); !filepath.IsAbs(root) || named != "" && (!filepath.IsAbs(named) || !strings.EqualFold(filepath.Clean(root), filepath.Clean(named))) {
 		t.Fatal("instrument: AGAINROM_ASSETS and AGAINROM_ROOT must name the same absolute install")
 	}
-	out := os.Getenv("AGAINROM_SFX_DELIVERY_WITNESS_DIR")
+	out := witness.OutputDir(t, "AGAINROM_SFX_DELIVERY_WITNESS_DIR")
 	if !filepath.IsAbs(out) {
 		t.Fatal("instrument: AGAINROM_SFX_DELIVERY_WITNESS_DIR must name an absolute existing directory")
 	}

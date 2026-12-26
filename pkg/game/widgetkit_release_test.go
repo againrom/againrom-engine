@@ -64,7 +64,11 @@ func TestReleaseWidgetKitScreens(t *testing.T) {
 	for i := range rows {
 		rows[i] = ui.SaveEntry{Name: fmt.Sprintf("slot-%02d.sav", i), Label: fmt.Sprintf("slot-%02d", i)}
 	}
-	orig := OriginalStore{Dir: os.Getenv("AGAINROM_ORIGINAL_SAVES"), Selector: f.textSelector()}
+	originals := os.Getenv("AGAINROM_ORIGINAL_SAVES")
+	if originals == "" {
+		t.Skip("AGAINROM_ORIGINAL_SAVES is not set: the widget kit needs an original SAV row")
+	}
+	orig := OriginalStore{Dir: originals, Selector: f.textSelector()}
 	_, originalList, _ := f.SaveSeams(SaveStore{Dir: stateDir}, orig, nil)
 	originalRows := originalList()
 	if len(originalRows) == 0 || !IsOriginal(originalRows[0].Name) {

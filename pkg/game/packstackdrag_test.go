@@ -395,9 +395,6 @@ func TestReleasePackStackDragOwnerDoubleSpear(t *testing.T) {
 	if input == "" {
 		t.Skip("AGAINROM_PACK_STACK_OWNER_SAVE required")
 	}
-	if os.Getenv("AGAINROM_PACK_STACK_WITNESS_DIR") == "" {
-		t.Fatal("AGAINROM_PACK_STACK_WITNESS_DIR must name the owned output directory")
-	}
 	raw, err := os.ReadFile(input)
 	if err != nil {
 		t.Fatal(err)

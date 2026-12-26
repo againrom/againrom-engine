@@ -25,7 +25,7 @@ func releaseLoadScroll(t *testing.T, f *FrontEnd) {
 		t.Fatal(err)
 	}
 	rootHash := sha256.Sum256([]byte(root))
-	dir := os.Getenv("AGAINROM_LOAD_SCROLL_ARTIFACTS")
+	dir := witness.OutputDir(t, "AGAINROM_LOAD_SCROLL_ARTIFACTS")
 	if !filepath.IsAbs(dir) {
 		t.Fatal("absolute AGAINROM_LOAD_SCROLL_ARTIFACTS required")
 	}

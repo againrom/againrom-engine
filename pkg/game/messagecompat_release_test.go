@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"againrom/internal/firstgame"
+	"againrom/internal/witness"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -113,10 +114,7 @@ func TestReleaseMessageReaderCompatibility(t *testing.T) {
 	}
 	receipt := fmt.Sprintf("files=%d accepted_parts=%d reader_sha256=%x\nworld_maps=%d ticks_per_map=33 world_sha256=%x\nmessage_frames=%d frames_sha256=%x\n", files, parts, h.Sum(nil), maps, worlds.Sum(nil), count, frames.Sum(nil))
 	t.Log(receipt)
-	dir := os.Getenv("AGAINROM_MESSAGE_PICKER_FRAMES")
-	if dir == "" {
-		t.Fatal("message witness output is required")
-	}
+	dir := witness.OutputDir(t, "AGAINROM_MESSAGE_PICKER_FRAMES")
 	if err := os.WriteFile(filepath.Join(dir, "message-compatibility.txt"), []byte(receipt), 0600); err != nil {
 		t.Fatal(err)
 	}
