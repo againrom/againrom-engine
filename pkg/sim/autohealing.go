@@ -199,11 +199,11 @@ func (w *World) armsDamage(e Entity) bool {
 }
 
 // attackedTogether reports whether the command at index k is one of several
-// unit attack orders in the same batch that name the same victim, which is what
+// unit attack orders in the same press that name the same victim, which is what
 // one click over a selected group produces.
 func attackedTogether(cmds []Command, k int) bool {
-	for j, c := range cmds {
-		if j != k && c.Kind == KindAttack && c.X == cmds[k].X && c.Entity != cmds[k].Entity {
+	for _, c := range cmds {
+		if c.Entity != cmds[k].Entity && SameOrder(c, cmds[k]) {
 			return true
 		}
 	}

@@ -55,6 +55,30 @@ func TestALoneStafflessMageObeysAnAttackOrder(t *testing.T) {
 	}
 }
 
+func TestMageTakesASeparateAttackAtTheSameTarget(t *testing.T) {
+	eachGame(t, func(t *testing.T, second bool) {
+		warrior, mage, alone := Attack(1, 4), Attack(2, 4), Attack(2, 4)
+		warrior.Group, mage.Group, alone.Group = 1, 1, 2
+		for _, orders := range [][]Command{{warrior, alone}, {warrior, mage, alone}, {alone, warrior, mage}} {
+			w := haWorld(t, 1<<6, 0)
+			i := indexOfEntity(w.entities, 2)
+			if second {
+				asSecondGame(t, w)
+				w.entities[i].NativeClass = NativeClass{Present: true}
+				w.entities[i].Humanoid, w.entities[i].Reach = true, 1
+			}
+			if !w.stafflessHealer(i) {
+				t.Fatal("the mage must be left out of a group attack")
+			}
+			w.applyCommands(orders, nil)
+			e := w.entities[i]
+			if !e.HasAttackTarget || e.AttackTarget != 4 || e.CommandGroup == 0 || e.CommandGroup == w.entities[indexOfEntity(w.entities, 1)].CommandGroup {
+				t.Fatalf("orders %v left the mage with target %d/%t in group %d", orders, e.AttackTarget, e.HasAttackTarget, e.CommandGroup)
+			}
+		}
+	})
+}
+
 // TestAMageWithAStaffOrAWithoutHealingTakesAGroupAttackOrder: only the mage that
 // both lacks a weapon and can heal is left out of a group's order.
 func TestAMageWithAStaffOrAWithoutHealingTakesAGroupAttackOrder(t *testing.T) {

@@ -137,6 +137,54 @@ func partyOrder(order int32, x, y int32) ScriptInstant {
 		Args: [scriptParams]int32{order, x, y}}
 }
 
+func TestRepeatedOrdersOnAMainHeroesMap(t *testing.T) {
+	partyHeroesGames(t, func(t *testing.T, second bool) {
+		w := partyHeroesWorld(t, second)
+		checks := []ScriptCheck{groupCheck(0, partyGroup), groupCheck(1, playerGroupBase+SelfSlot), groupCheck(2, 12), groupCheck(3, 1)}
+		move := partyOrder(4, 30, 30)
+		if second {
+			w.script = secondGameScript(t, checks, []ScriptInstant{move}, nil)
+		} else {
+			w.script = mustScript(t, checks, []ScriptInstant{move}, nil)
+		}
+		w.fitScriptState()
+		w.structures = []Structure{{ID: 0, Kind: 28, Width: 1, Height: 1, Col: 20, Row: 20, MaxHealth: 1}}
+		w.applyCommands([]Command{UseStructure(1, 0), UseStructure(2, 0), UseStructure(6, 0)}, nil)
+		if len(w.StructureUses()) != 3 {
+			t.Fatal("the heroes and mercenary must be heading to the lever")
+		}
+		for _, id := range []EntityID{1, 2, 6} {
+			if g := w.savedGroupFor(id); g == nil || g.Selector <= 12 || g.Selector >= playerGroupBase {
+				t.Fatalf("unit %d did not get a fresh group above the named groups: %+v", id, g)
+			}
+		}
+		before := w.Hash()
+		for _, order := range []int32{subCommandAttack, subCommandDefend, subCommandFollow} {
+			in := partyOrder(order, 0, 0)
+			in.HasUnit, in.Unit = true, 99
+			w.runInstant(in)
+			if w.Hash() != before {
+				t.Fatalf("order %d at a missing unit changed the party", order)
+			}
+		}
+		w.runInstant(move)
+		if g := w.savedGroupFor(1); g == nil || g != w.savedGroupFor(2) || g.AI[0x20] != orderMove {
+			t.Fatalf("heroes did not join the new move group: %+v", g)
+		}
+		if uses := w.StructureUses(); len(uses) != 1 || uses[0].Entity != 6 {
+			t.Fatalf("only the mercenary should still use the lever, got %v", uses)
+		}
+		w.applyCommands([]Command{GroupPatrolTo(6, CellPoint{X: 24, Y: 24}, 1)}, nil)
+		if w.usingStructure(6) {
+			t.Fatal("the patrol kept the lever order")
+		}
+		w.script.checks[0] = groupCheck(0, ^uint32(0))
+		if id := w.freeSavedSelector(); id <= 1 || id == 12 || id == ^uint32(0) || w.game.scriptLimits().ReservedGroup(id) {
+			t.Fatalf("command group selector after the highest named group = %d", id)
+		}
+	})
+}
+
 func TestPartyHeroesGroupIsHeldAsNoRegistryGroup(t *testing.T) {
 	partyHeroesGames(t, func(t *testing.T, second bool) {
 		w := partyHeroesWorld(t, second)

@@ -190,7 +190,7 @@ func (w *World) commandStance(members []int, order int32) {
 }
 
 func (w *World) commandPatrol(members []int, ordered cell) {
-	w.commandSavedGroup(members, 0, ordered)
+	w.commandGroup(members, orderNone, ordered)
 	w.setSavedPatrol(members, ordered)
 }
 
@@ -315,23 +315,26 @@ func (w *World) issueSavedGroupDestination(g *SavedGroup, members []int, ordered
 	}
 }
 
-func (w *World) commandFloor() uint32 {
+func (w *World) commandFloor(taken map[uint32]bool) uint32 {
 	floor := uint32(1)
 	if w.script == nil {
 		return floor
 	}
+	limits := w.game.scriptLimits()
+	reserve := func(group uint32) {
+		if !limits.ReservedGroup(group) {
+			taken[group] = true
+			floor = max(floor, commandFloorAbove(group))
+		}
+	}
 	for _, c := range w.script.checks {
 		if c.HasGroup {
-			if above := commandFloorAbove(c.Group); above > floor {
-				floor = above
-			}
+			reserve(c.Group)
 		}
 	}
 	for _, in := range w.script.instants {
 		if in.HasGroup {
-			if above := commandFloorAbove(in.Group); above > floor {
-				floor = above
-			}
+			reserve(in.Group)
 		}
 	}
 	return floor
@@ -345,11 +348,15 @@ func commandFloorAbove(group uint32) uint32 {
 }
 
 func (w *World) commandGroup(members []int, order uint8, ordered cell) {
+	w.replaceMemberDestinations(members)
+	w.commandSavedGroup(members, order, ordered)
+}
+
+func (w *World) replaceMemberDestinations(members []int) {
 	for _, i := range members {
 		w.cancelStructureUse(w.entities[i].ID)
 		w.noteActorMotionOrder(w.entities[i].ID)
 	}
-	w.commandSavedGroup(members, order, ordered)
 }
 
 // formationOffset is one axis of a member's displacement from its group's

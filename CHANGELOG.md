@@ -208,6 +208,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] Mages choosing their own targets now check where a blast or wall will land around a large enemy before risking a hit on a friend.
 - [BASE] Reading a scroll aimed at another unit or a cell breaks Invisibility as casting starts. A spell already underway leaves newly granted Invisibility in place.
 - [BASE] Control Spirit and Animate Dead scrolls now show their effect on the creature they raise. A failed raise no longer marks an unrelated unit.
+- [BASE] A mage ordered to attack alone now obeys even if you just sent another unit against the same enemy.
+- [BASE] Repeated orders now work on maps with Main Heroes triggers or very high group numbers.
 
 ### For map makers and modders
 
@@ -278,6 +280,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The list of games a mod supports can now span several lines in mod.toml.
 - [BASE] A flying spell with zero speed no longer hits a building from a staff, triggers on a weapon hit or sets a mage's attack range.
 - [BASE] A Prismatic Spray changed to hit an area now lands once over that area from a book or scroll, without firing extra rays.
+- [BASE] If the target of an Attack, Defend or Follow order is missing, Main Heroes keep their previous orders.
+- [BASE] A new order for Main Heroes or a patrol order for a unit cancels its trip to a building or lever.
 
 ## 0.180.0
 

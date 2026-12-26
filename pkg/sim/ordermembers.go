@@ -110,24 +110,20 @@ func (w *World) resolveTargetOrder(cmds []Command, first int, runs *orderRuns) b
 // Group builder, with no order reset; the Groups they leave stay listed
 // (AI-1111, AI-CMD-033). The order step resets and gives state 3 or 0xc to the
 // units it accepts; a unit it refuses keeps its state. Before a unit attack
-// every member gets its parked scroll back. A staffless healer the batch leaves
+// every member gets its parked scroll back. A staffless healer the order leaves
 // out of the order keeps its Group and its state (DIV-1736).
 func (w *World) groupAttackOrder(cmds []Command, first int, members []int) {
 	c := cmds[first]
-	taken := slices.DeleteFunc(slices.Clone(members), func(i int) bool {
-		if c.Kind != KindAttack || !w.stafflessHealer(i) {
-			return false
-		}
-		k := slices.IndexFunc(cmds, func(n Command) bool { return n.Kind == KindAttack && n.X == c.X && n.Entity == w.entities[i].ID })
-		return k >= 0 && attackedTogether(cmds, k)
-	})
-	if c.Kind == KindAttack {
-		w.returnMemberScrolls(taken)
-	}
 	if c.Kind != KindAttack && c.Kind != KindAttackStructure {
 		return
 	}
-	grouped := taken
+	grouped := slices.Clone(members)
+	if c.Kind == KindAttack {
+		if attackedTogether(cmds, first) {
+			grouped = slices.DeleteFunc(grouped, w.stafflessHealer)
+		}
+		w.returnMemberScrolls(grouped)
+	}
 	for _, i := range grouped {
 		w.noteActorMotionOrder(w.entities[i].ID)
 	}

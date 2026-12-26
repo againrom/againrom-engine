@@ -42,9 +42,10 @@ type unitRun struct {
 // unitWalk is the World's transient note of a running walk: the unit whose step
 // runs and the units linked to the list since it began.
 type unitWalk struct {
-	on     bool
-	unit   EntityID
-	linked []EntityID
+	on      bool
+	unit    EntityID
+	linked  []EntityID
+	orderAt map[EntityID]int
 	// waits says a unit felled now falls in its own step, though the walk has
 	// not begun.
 	waits bool
@@ -70,6 +71,12 @@ func (w *World) walkUnits(r *stepRun) {
 	run := slices.Clone(w.actorTraversalIDs())
 	w.walk = unitWalk{on: true}
 	defer func() { w.walk = unitWalk{} }()
+	if g := w.savedGroups; len(g.Orders) > 0 {
+		w.walk.orderAt = make(map[EntityID]int, len(g.Orders))
+		for i := range g.Orders {
+			w.walk.orderAt[g.Orders[i].Entity] = i
+		}
+	}
 	for n := 0; n < len(run); n++ {
 		w.walk.unit = run[n]
 		last := !slices.ContainsFunc(run[n+1:], w.inWalk)

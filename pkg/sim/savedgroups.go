@@ -312,6 +312,9 @@ func (w *World) groupRateEntity(e Entity) Entity {
 
 func (w *World) savedOrder(id EntityID) *SavedActorOrder {
 	if w.savedGroups != nil { // Decode can read an order before the registry is constructed.
+		if i, ok := w.walk.orderAt[id]; ok && i < len(w.savedGroups.Orders) && w.savedGroups.Orders[i].Entity == id {
+			return &w.savedGroups.Orders[i]
+		}
 		for i := range w.savedGroups.Orders {
 			if w.savedGroups.Orders[i].Entity == id {
 				return &w.savedGroups.Orders[i]

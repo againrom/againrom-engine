@@ -2459,24 +2459,40 @@ func (w *World) scriptItemHolder(in ScriptInstant) (int, bool) {
 
 // cmdGroupOrder dispatches orders against the Group registry.
 func (w *World) cmdGroupOrder(in ScriptInstant) {
-	if in.Op == scriptprofile.UnitOrderOp {
+	order := in.Args[0]
+	single := in.Op == scriptprofile.UnitOrderOp
+	var members []int
+	if single {
 		i := indexOfEntity(w.entities, in.Unit)
-		order := in.Args[0]
 		if !in.HasUnit || i < 0 || !w.entities[i].Alive() || w.entities[i].OffMap ||
 			order != 0 && !w.game.groupRoute.runsGroupOrder(order) {
 			return
 		}
-		if order == subCommandAttack || order == subCommandDefend || order == subCommandFollow {
-			if !in.HasUnit2 || indexOfEntity(w.entities, in.Unit2) < 0 {
-				return
-			}
+		members = []int{i}
+		in.Unit, in.HasUnit = in.Unit2, in.HasUnit2
+	} else if in.HasGroup && w.game.scriptLimits().ReservedGroup(in.Group) {
+		if in.Group != scriptprofile.PartyHeroesGroup {
+			return
 		}
-		selector, ok := w.commandScriptMembers([]int{i})
+		for _, id := range w.liveMainHeroes() {
+			members = append(members, indexOfEntity(w.entities, id))
+		}
+		if len(members) == 0 {
+			return
+		}
+	}
+	if order == subCommandAttack || order == subCommandDefend || order == subCommandFollow {
+		if !in.HasUnit || indexOfEntity(w.entities, in.Unit) < 0 {
+			return
+		}
+	}
+	if len(members) != 0 {
+		selector, ok := w.commandScriptMembers(members)
 		if !ok {
 			return
 		}
-		w.cancelStructureUse(in.Unit)
-		if order == int32(orderNone) {
+		if single && order == int32(orderNone) {
+			i := members[0]
 			w.clearActorCast(i)
 			w.entities[i].clearAttack()
 			w.entities[i].Retreat = RetreatContinuation{}
@@ -2486,22 +2502,8 @@ func (w *World) cmdGroupOrder(in ScriptInstant) {
 			return
 		}
 		in.HasGroup, in.Group = true, selector
-		in.Unit, in.HasUnit = in.Unit2, in.HasUnit2
-	} else if in.HasGroup && w.game.scriptLimits().ReservedGroup(in.Group) {
-		if in.Group != scriptprofile.PartyHeroesGroup {
-			return
-		}
-		var members []int
-		for _, id := range w.liveMainHeroes() {
-			members = append(members, indexOfEntity(w.entities, id))
-		}
-		selector, ok := w.commandScriptMembers(members)
-		if !ok {
-			return
-		}
-		in.Group = selector
 	}
-	if in.HasGroup && in.Args[0] == int32(orderRoam) {
+	if in.HasGroup && order == int32(orderRoam) {
 		w.cmdGroupRoam(in.Group)
 		return
 	}

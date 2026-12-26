@@ -242,6 +242,7 @@ func (w *World) commandScriptMembers(members []int) (uint32, bool) {
 	if g == nil {
 		return 0, false
 	}
+	w.replaceMemberDestinations(members)
 	return g.Selector, true
 }
 
@@ -380,12 +381,20 @@ func (w *World) freeSavedSelector() uint32 {
 	for _, g := range w.savedGroups.Groups {
 		taken[g.Selector] = true
 	}
-	for id := w.commandFloor(); id != 0; id++ {
-		if !taken[id] {
+	limits := w.game.scriptLimits()
+	floor := w.commandFloor(taken)
+	for id := floor; ; {
+		if !taken[id] && !limits.ReservedGroup(id) {
 			return id
 		}
+		id++
+		if id == 0 {
+			id = 1
+		}
+		if id == floor {
+			return 0
+		}
 	}
-	return 0
 }
 
 // savedMoveGroup reports whether id stands in a saved group whose order is
@@ -478,9 +487,6 @@ func (w *World) cmdSavedGroupOrder(in ScriptInstant) {
 	}
 	order := in.Args[0]
 	if order == subCommandDefend || order == subCommandFollow || order == subCommandAttack {
-		if !in.HasUnit || indexOfEntity(w.entities, in.Unit) < 0 {
-			return
-		}
 		if order == subCommandDefend {
 			w.cmdGroupEscort(in, actorStateDefend)
 		} else if order == subCommandFollow {
