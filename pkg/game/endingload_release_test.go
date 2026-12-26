@@ -35,7 +35,7 @@ func TestReleaseLastMissionLoadedStillRollsCredits(t *testing.T) {
 			if cold.Town.progress.last != word {
 				t.Fatal("the word did not live through SAVE and LOAD", cold.Town.progress.last, word)
 			}
-			campaignWin1176(t, cold, coldApp, 150)
+			campaignWin(t, cold, coldApp, 150)
 			if err := coldApp.HeadlessStep(); err != nil || coldApp.Screen() != ui.ScreenCredits {
 				t.Fatal("the loaded campaign missed its credits", err, coldApp.Screen())
 			}

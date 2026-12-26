@@ -24,7 +24,7 @@ func TestReleaseCampaign1180EndingCreditsHallSaveAndReset(t *testing.T) {
 	if err := a.OpenMission(f.MissionOpenerWith(150, f.NextParty())); err != nil {
 		t.Fatal(err)
 	}
-	campaignWin1176(t, f, a, 150)
+	campaignWin(t, f, a, 150)
 	_, _, pending := campaignSave(t, f, true)
 	// No press: the campaign's last mission has no Victory panel.
 	movies := &askedMovies{}

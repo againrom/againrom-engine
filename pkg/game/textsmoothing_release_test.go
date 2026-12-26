@@ -166,7 +166,7 @@ func smoothingCompleted(t *testing.T, page string) (*FrontEnd, *ui.App) {
 	if err := a.OpenMission(f.MissionOpenerWith(150, f.NextParty())); err != nil {
 		t.Fatal(err)
 	}
-	campaignWin1176(t, f, a, 150)
+	campaignWin(t, f, a, 150)
 	campaignReturn(t, f, a)
 	if a.Screen() != ui.ScreenCredits {
 		t.Fatalf("the completed campaign opened the %s screen, want its credits", a.Screen())

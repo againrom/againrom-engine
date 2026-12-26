@@ -47,7 +47,7 @@ func TestReleaseFame1181TerminalResultColdHallAndSAV(t *testing.T) {
 	if f.live.world.Tick() != missionStartTick(f.live.world) {
 		t.Fatal("accepted final mission did not start at tick zero")
 	}
-	campaignWin1176(t, f, a, 150)
+	campaignWin(t, f, a, 150)
 	pending, _, err := f.Snapshot(true)
 	if err != nil {
 		t.Fatal(err)

@@ -50,7 +50,7 @@ func takeCampaignOffer(t *testing.T, f *FrontEnd, mission int) {
 	t.Fatalf("mission %d has no actual offer at chapter %d", mission, f.Town.Chapter())
 }
 
-func campaignWin1176(t *testing.T, f *FrontEnd, app *ui.App, mission int) {
+func campaignWin(t *testing.T, f *FrontEnd, app *ui.App, mission int) {
 	t.Helper()
 	w := f.live.world
 	if w.Outcome() != sim.OutcomeUndecided {
@@ -297,7 +297,7 @@ func TestReleaseCampaign1176TerminalAndSideRecovery(t *testing.T) {
 			if err := app.OpenMission(f.MissionOpenerWith(mission, f.NextParty())); err != nil {
 				t.Fatal("offered mission entry", err)
 			}
-			campaignWin1176(t, f, app, mission)
+			campaignWin(t, f, app, mission)
 			purse := int(f.live.world.Purse(sim.SelfSlot))
 			pendingStore, _, _ := campaignSave(t, f, true)
 			cold, coldApp := campaignCold(t, pendingStore)
