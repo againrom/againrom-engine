@@ -36,7 +36,7 @@ var desktop = struct {
 }{widgetkit.SetWindowIcon, ebiten.RunGame}
 
 // starterWindow is the size the starter's layout is drawn for. The window resizes
-// and maximizes; the picture scales to fit and never below this size.
+// and maximizes. The picture scales to fit the available client area.
 var starterWindow = widgetkit.WindowRow{W: winW, H: winH, MinW: winW, MinH: winH, Resizable: true}
 
 func runWindow(a *app) error {

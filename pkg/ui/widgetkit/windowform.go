@@ -92,6 +92,7 @@ func applyWindow(c WindowCalls, r WindowRow, f WindowForm) {
 	if fit {
 		d = c.Desktop()
 		w, h = fitClient(w, h, d)
+		r.MinW, r.MinH = min(r.MinW, w), min(r.MinH, h)
 	}
 	// The engine ignores a size request while the window is maximized.
 	if c.Maximized() {

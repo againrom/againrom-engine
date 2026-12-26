@@ -1,6 +1,7 @@
 package game
 
 import (
+	"os"
 	"path/filepath"
 
 	"againrom/pkg/crashreport"
@@ -17,6 +18,9 @@ func CrashFolder(saveOverride, executable, userConfigDir string) (RuntimeProfile
 		return crashFolderOutside(profile, err, userConfigDir)
 	}
 	folder, _, err := profile.folder(crashreport.Folder, "")
+	if err == nil {
+		err = probeProfileWrite(folder)
+	}
 	if err != nil {
 		return crashFolderOutside(profile, err, userConfigDir)
 	}
@@ -33,6 +37,9 @@ func crashFolderOutside(profile RuntimeProfile, first error, userConfigDir strin
 	}
 	private := filepath.Join(userConfigDir, launch.PrivateProfile)
 	if refuseOriginalWriteTarget(private, "") != nil {
+		return profile, "", first
+	}
+	if err := os.MkdirAll(userConfigDir, 0700); err != nil {
 		return profile, "", first
 	}
 	if _, err := createProfileDirectory(private); err != nil {

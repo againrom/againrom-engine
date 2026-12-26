@@ -24,14 +24,17 @@ func TestStarterWindowRowHoldsItsForm(t *testing.T) {
 		t.Fatalf("starterWindow = %+v, want %+v", starterWindow, want)
 	}
 	w, h := ebiten.WindowSize()
+	minW, minH, maxW, maxH := ebiten.WindowSizeLimits()
 	resizing := ebiten.WindowResizingMode()
 	t.Cleanup(func() {
+		ebiten.SetWindowSizeLimits(minW, minH, maxW, maxH)
 		ebiten.SetWindowSize(w, h)
 		ebiten.SetWindowResizingMode(resizing)
 	})
 	widgetkit.ApplyWindowRow(starterWindow)
-	if gw, gh := ebiten.WindowSize(); gw != 760 || gh != 760 {
-		t.Errorf("window %dx%d, want 760x760", gw, gh)
+	gw, gh := ebiten.WindowSize()
+	if mw, mh, _, _ := ebiten.WindowSizeLimits(); gw != mw || gh != mh || gw > winW || gh > winH {
+		t.Errorf("window %dx%d, minimum %dx%d, want the fitted starter size", gw, gh, mw, mh)
 	}
 	if got := ebiten.WindowResizingMode(); got != ebiten.WindowResizingModeEnabled {
 		t.Errorf("resizing mode %v, want enabled", got)

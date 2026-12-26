@@ -1,8 +1,12 @@
 package ui
 
+func (in *appInput) altWithoutLayout() bool {
+	return in.Viewer.Alt && in.layout == nil
+}
+
 // suppressAltLetters keeps console chords from reaching ordinary map actions.
 func (in *appInput) suppressAltLetters() {
-	if !in.Viewer.Alt {
+	if !in.altWithoutLayout() {
 		return
 	}
 	in.Kill, in.Grab, in.Chip, in.Load, in.Numerals = false, false, false, false, false

@@ -43,8 +43,13 @@ export AGAINROM_PROFILE="$profile"
 umask 077
 mkdir -p "$profile/mods" "$profile/saves"
 if [ ! -e "$profile/starter.ini" ]; then
-    (set -C; printf '[mods]\\ndir = %s\\n\\n[options]\\nsaves = %s\\n' \\
-        "$profile/mods" "$profile/saves" > "$profile/starter.ini")
+    tmp=$(mktemp "$profile/.starter-ini-XXXXXXXX")
+    trap 'rm -f -- "$tmp"' EXIT
+    printf '[mods]\\ndir = %s\\n\\n[options]\\nsaves = %s\\n' \\
+        "$profile/mods" "$profile/saves" > "$tmp"
+    mv -nT -- "$tmp" "$profile/starter.ini"
+    rm -f -- "$tmp"
+    trap - EXIT
 fi
 cd -- "$profile"
 exec "$appdir/starter" -ini "$profile/starter.ini" "$@"

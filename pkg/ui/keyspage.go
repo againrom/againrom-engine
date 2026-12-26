@@ -82,7 +82,7 @@ func (a *App) keyRowText(row, width int) string {
 	if a.player.capture == s.name() {
 		// The prompt stands under the list; the row keeps room for its name.
 		keys = keyWaitMark
-	} else if k := missionKeyCaptions(a.missionKeys, a.player.keys, s); k != "" {
+	} else if k := a.missionKeyCaptions(s); k != "" {
 		keys = k
 	}
 	return rowEnds(f.menuFont, keyActionCaption(f, s), keys, width)
@@ -111,12 +111,12 @@ func keyActionCaption(f *flow, s missionKeySlot) string {
 	return w
 }
 
-// missionKeyCaptions are slot's keys in layout k: its rows without a held
+// missionKeyCaptions are slot's keys on this map: its rows without a held
 // modifier, or every row when each holds one.
-func missionKeyCaptions(p missionKeyAction, k PlayerMissionKeys, s missionKeySlot) string {
+func (a *App) missionKeyCaptions(s missionKeySlot) string {
 	var plain, all []string
-	for _, b := range missionKeyRows(p, k) {
-		if b.fixed && !b.listed || b.slot() != s {
+	for _, b := range missionKeyRows(a.missionKeys, a.player.keys) {
+		if b.fixed && !b.listed || b.slot() != s || !b.appliesToMap(a.missionKeys, a.activeQuestCard()) {
 			continue
 		}
 		c := rowChord(b).caption()

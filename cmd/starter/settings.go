@@ -360,11 +360,20 @@ func (s settings) modsDir(selfDir string) string {
 	return launch.ModsFolder(s.ModsDir, selfDir)
 }
 
+func starterPath(path string) string {
+	if path != "" && !filepath.IsAbs(path) {
+		if abs, err := filepath.Abs(path); err == nil {
+			return abs
+		}
+	}
+	return path
+}
+
 // gameExecutable is the program Play starts: the configured path, else the
 // game beside this program.
 func (s settings) gameExecutable(self, goos string) string {
 	if p := strings.TrimSpace(s.Againrom); p != "" {
-		return p
+		return starterPath(p)
 	}
 	return launch.Beside(self, "againrom", goos)
 }

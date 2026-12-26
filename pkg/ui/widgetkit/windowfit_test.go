@@ -84,7 +84,13 @@ func TestFitClientStaysInsideWorkArea(t *testing.T) {
 		{[2]int{0, 0}, 1280, 960, 1280, 960},
 	} {
 		d := desk(tc.work[0], tc.work[1])
-		w, h := fitClient(tc.w, tc.h, d)
+		s := &fakeScreen{d: d, decorated: true}
+		c := s.calls()
+		c.Limits = func(mw, mh int) {
+			s.cw, s.ch = max(s.cw, mw), max(s.ch, mh)
+		}
+		applyWindow(c, WindowRow{W: tc.w, H: tc.h, MinW: tc.w, MinH: tc.h, Resizable: true}, WindowForm{})
+		w, h := s.cw, s.ch
 		if w != tc.wantW || h != tc.wantH {
 			t.Errorf("work %v, %dx%d: got %dx%d, want %dx%d", tc.work, tc.w, tc.h, w, h, tc.wantW, tc.wantH)
 		}

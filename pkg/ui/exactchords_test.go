@@ -29,6 +29,31 @@ func bindAll(t *testing.T, a *App, name string, c MissionKeyChord) {
 	}
 }
 
+func TestSavedAltChordsReachMapActions(t *testing.T) {
+	for _, profile := range []string{"", "pickup-p"} {
+		a, _ := onMapWithKeys(t, profile)
+		pack, smooth := chord(ebiten.KeyF5, "a"), chord(ebiten.KeyF6, "a")
+		bindAll(t, a, "inventory", pack)
+		bindAll(t, a, "smoothing", smooth)
+		a.SetPlayerMissionKeys(PlayerMissionKeysFrom(profile, a.player.keys.Entries(profile)), nil)
+		v := a.flow.viewer
+		before := v.hudHidden
+		a.step(pressOnMap(a, chord(ebiten.KeyB, "a")), a.headlessAt())
+		if v.hudHidden != before {
+			t.Fatalf("%q: Alt+B reached a map panel", profile)
+		}
+		a.step(pressOnMap(a, pack), a.headlessAt())
+		if v.hudHidden[hudPanelPack] == before[hudPanelPack] {
+			t.Fatalf("%q: Alt+F5 did not toggle the pack", profile)
+		}
+		was := a.FrameSmoothing()
+		a.step(pressOnMap(a, smooth), a.headlessAt())
+		if a.FrameSmoothing() == was {
+			t.Fatalf("%q: Alt+F6 did not toggle smoothing", profile)
+		}
+	}
+}
+
 func TestReboundMissionKeyFiresOnExactlyThePressedChord(t *testing.T) {
 	a, _ := onMapWithKeys(t, "")
 	bindAll(t, a, "autocast", chord(ebiten.KeyW, ""))
@@ -93,6 +118,15 @@ func TestReboundSpellSlotNeverReachesADebugChord(t *testing.T) {
 
 func TestBindTakesOnlyTheChordOfATwoKeyAction(t *testing.T) {
 	a, _ := onMapWithKeys(t, "")
+	swap := missionKeySlot{action: missionKeyWeaponSwap}
+	if got := a.missionKeyCaptions(swap); got != "W" {
+		t.Fatalf("weapon swap without a quest card reads %q", got)
+	}
+	a.flow.viewer.questCardMode = true
+	if got := a.missionKeyCaptions(swap); got != "Shift+W" {
+		t.Fatalf("weapon swap with a quest card reads %q", got)
+	}
+	a.flow.viewer.questCardMode = false
 	bindAll(t, a, "attack", chord(ebiten.KeyF2, ""))
 	if in := pressOnMap(a, chord(ebiten.KeyF2, "")); !in.Attack || in.QuickSave {
 		t.Fatalf("F2: attack %v quick save %v", in.Attack, in.QuickSave)
@@ -100,7 +134,7 @@ func TestBindTakesOnlyTheChordOfATwoKeyAction(t *testing.T) {
 	if pressOnMap(a, chord(ebiten.KeyF4, "")).QuickSave {
 		t.Fatal("F4 still quick saves")
 	}
-	if got := missionKeyCaptions(a.missionKeys, a.player.keys, missionKeySlot{action: missionKeyQuickSave}); got != "" {
+	if got := a.missionKeyCaptions(missionKeySlot{action: missionKeyQuickSave}); got != "" {
 		t.Fatalf("quick save row reads %q, want unassigned", got)
 	}
 
@@ -113,7 +147,7 @@ func TestBindTakesOnlyTheChordOfATwoKeyAction(t *testing.T) {
 		t.Fatalf("B: book %v attack %v", in.Book, in.Attack)
 	}
 	bindAll(t, a, "attack", chord(ebiten.KeyQ, ""))
-	if got := missionKeyCaptions(a.missionKeys, a.player.keys, missionKeySlot{action: missionKeyBook}); got != "" {
+	if got := a.missionKeyCaptions(missionKeySlot{action: missionKeyBook}); got != "" {
 		t.Fatalf("book row reads %q once both keys are gone", got)
 	}
 }

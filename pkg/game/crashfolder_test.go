@@ -12,7 +12,7 @@ import (
 // A saves folder inside an install takes no crash report: the report folder
 // lies under the user configuration directory and the install stays whole.
 func TestCrashFolderWritesOutsideAnInstall(t *testing.T) {
-	install, config := profileInstall(t), t.TempDir()
+	install, config := profileInstall(t), filepath.Join(t.TempDir(), "config")
 	t.Setenv(launch.ProfileEnv, "")
 	private := filepath.Join(config, launch.PrivateProfile)
 	profile, folder, err := CrashFolder(filepath.Join(install, launch.SavesFolder), filepath.Join(install, "againrom.exe"), config)

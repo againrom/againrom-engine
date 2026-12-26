@@ -50,8 +50,11 @@ func prepareBundleProfile(profile string) (string, error) {
 		return "", err
 	}
 	path := launch.StarterINI(profile)
-	_, err := hostfile.Commit(hostfile.Set{Files: []hostfile.File{{
-		Path: path, Perm: 0o600, Staging: hostfile.Direct, Overwrite: hostfile.Refuse,
+	if _, err := os.Lstat(path); err == nil {
+		return path, nil
+	}
+	_, err := hostfile.Commit(hostfile.Set{Temp: ".starter-ini-*", Sync: true, Files: []hostfile.File{{
+		Path: path, Perm: 0o600, Overwrite: hostfile.Refuse,
 		Data: []byte("[" + secMods + "]\n" + launch.ModsDirKey + " = " + mods +
 			"\n\n[" + secOptions + "]\n" + launch.Saves.Key + " = " + saves + "\n"),
 	}}})

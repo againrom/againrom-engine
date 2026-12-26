@@ -18,6 +18,7 @@ import (
 
 type fakes struct {
 	started    [][]string // exe followed by args
+	watched    bool
 	startErr   error
 	failLine   string // the last error line of a game that ends at once
 	ran        [][]string
@@ -34,7 +35,8 @@ func (f *fakes) deps() deps {
 			return f.runOut[args[len(args)-1]], f.runErr
 		},
 		start: func(exe string, args []string, failed func(line string)) error {
-			if f.failLine != "" {
+			f.watched = failed != nil
+			if f.watched && f.failLine != "" {
 				failed(f.failLine)
 			}
 			f.started = append(f.started, append([]string{exe}, args...))
@@ -238,6 +240,38 @@ func TestIniFolderThatCannotBeWrittenIsReportedAndTheWindowKeepsRunning(t *testi
 	if len(a.render().Pix) == 0 {
 		t.Fatal("window did not render")
 	}
+	a.s.CloseOnPlay = true
+	a.play()
+	if len(r.fakes.started) != 1 || !r.fakes.watched || !a.statusBad || !strings.Contains(a.status, "cannot save") || a.closing {
+		t.Fatalf("started %v, status %q, closing %v", r.fakes.started, a.status, a.closing)
+	}
+}
+
+func TestGameAndEditorReceiveTheFoldersTheStarterChecked(t *testing.T) {
+	r := newRig(t, "[starter]\nagainrom = bin/againrom.exe\n[bases]\nen = en\n[mods]\ndir = mods\nenabled = alpha\n")
+	t.Chdir(r.dir)
+	r.self = filepath.Join(r.dir, "bin", "starter.exe")
+	game := filepath.Join(r.dir, "bin", "againrom.exe")
+	if err := os.Mkdir(filepath.Dir(game), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(game, []byte("x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r.fakes.validRoots["en"] = r.fakes.validRoots[r.root]
+	mods := filepath.Join(r.dir, "mods")
+	writeModFolder(t, mods, "alpha", goodMod("alpha"))
+	a := r.app()
+	a.play()
+	a.openMapEditor()
+	a.poll()
+	want := [][]string{
+		{game, "-assets", r.root, "-mods", "alpha", "-mods-dir", mods},
+		{game, "-editor", "-assets", r.root, "-mods-dir", mods},
+	}
+	if !reflect.DeepEqual(r.fakes.started, want) {
+		t.Fatalf("started %q, want %q (%s)", r.fakes.started, want, a.status)
+	}
 }
 
 func TestAddingABaseByTypingOrPasting(t *testing.T) {
@@ -365,8 +399,8 @@ func TestPlayStartsTheGameWithTheExactArgumentList(t *testing.T) {
 	r.fakes.failLine = ""
 	a.s.CloseOnPlay = true
 	do(t, a, action{kind: aPlay})
-	if !a.closing {
-		t.Fatal("close-on-play did not close")
+	if !a.closing || r.fakes.watched {
+		t.Fatalf("close-on-play: closing %v, watched %v", a.closing, r.fakes.watched)
 	}
 }
 

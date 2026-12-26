@@ -1448,7 +1448,7 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 	defer a.paintChargenCaret(now)
 	defer a.updateMusic()
 	defer a.startPendingCutscene()
-	if in.Smoothing && !in.Unfocused && !in.Close && !in.Viewer.Alt {
+	if in.Smoothing && !in.Unfocused && !in.Close && !in.altWithoutLayout() {
 		if !a.flow.cycleGameOption(GameOptionSmoothing) {
 			a.SetFrameSmoothing(!a.FrameSmoothing())
 		}

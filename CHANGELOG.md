@@ -194,6 +194,14 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] When you join a network game, the map and its dialogues stay as checked even if the files change before play starts.
 - [BASE] Cancelling a network connection while it opens no longer leaves the host waiting for you.
 - [BASE] A dialogue available in only one language now uses the line for your hero even when the game runs in the other language.
+- [Starter] The game and map editor open the same game and mod folders the starter checked, even with relative paths.
+- [Starter] If settings cannot be saved, Play still starts the game and leaves the starter open with the error.
+- [BASE] If a game folder, mod or window fails to load, the game shows the error even when started directly or with Close after Play on.
+- [Starter] On small screens the minimum window size now fits the available space.
+- [Starter] If the first start of the Linux AppImage or Mac app is interrupted, the next start no longer reads half-written settings.
+- [BASE] The game and editor can leave crash reports in the user profile when their usual report folder is read-only or the configuration folder is missing.
+- [BASE] Mission keys you set with Alt, such as Alt+F5 for the pack, now work on the map.
+- [BASE] On maps with the quests panel, Keys shows Shift+W as the default for swapping weapons.
 
 ### For map makers and modders
 

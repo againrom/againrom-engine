@@ -1152,9 +1152,23 @@ func TestStartupFailures(t *testing.T) {
 			} {
 				t.Run(mode.name, func(t *testing.T) {
 					var out, errOut bytes.Buffer
+					var notices []string
+					tell := desktop.tell
+					defer func() { desktop.tell = tell }()
+					desktop.tell = func(_, text string) error {
+						notices = append(notices, text)
+						return nil
+					}
 
 					code := run(mode.args, noEnv, &out, &errOut)
 
+					if mode.name == "windowed" {
+						if len(notices) != 1 || !strings.Contains(notices[0], tc.names) {
+							t.Errorf("startup notice %q, want one naming %q", notices, tc.names)
+						}
+					} else if len(notices) != 0 {
+						t.Errorf("check opened a notice %q", notices)
+					}
 					if code == 0 {
 						t.Fatalf("exit = 0 on a broken install")
 					}

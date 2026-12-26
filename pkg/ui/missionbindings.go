@@ -125,6 +125,14 @@ type missionKeyPolicy struct {
 	f10Alt keyMod
 }
 
+func (b missionKeyBinding) appliesToMap(p missionKeyAction, questCard bool) bool {
+	if b.card == 0 {
+		return true
+	}
+	card := questCard || missionKeyPolicies[p].games&secondGameKeys != 0
+	return (b.card == cardKeysHave) == card
+}
+
 var missionKeyPolicies = map[missionKeyAction]missionKeyPolicy{
 	missionKeyPatrol: {games: firstGameKeys, store: "FirstGameKeys", shortcuts: FirstShortcutLayout, f10Alt: modFree},
 	missionKeyPickup: {games: secondGameKeys, orders: modFree, store: "SecondGameKeys", shortcuts: SecondShortcutLayout},
@@ -355,10 +363,9 @@ func (in *appInput) readMissionKeyRows(p missionKeyAction, pressed, held func(eb
 	if in.layout != nil {
 		player = *in.layout
 	}
-	card := in.questCard || missionKeyPolicies[p].games&secondGameKeys != 0
 	for _, b := range missionKeyRows(p, player) {
 		down := pressed
-		if b.card == cardKeysHave && !card || b.card == cardKeysLack && card {
+		if !b.appliesToMap(p, in.questCard) || in.layout != nil && altLetterChord(b.key, in.Viewer.Alt) {
 			continue
 		}
 		if b.hold {

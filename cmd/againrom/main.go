@@ -767,10 +767,14 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 		fmt.Fprintln(stdout, "againrom: packed", o.packMod, "into", path)
 		return 0
 	}
+	fail := func(code int, err error) int {
+		fmt.Fprintln(stderr, "againrom:", err)
+		tellPlayer(o, getenv, err.Error())
+		return code
+	}
 	mods, err := resolveMods(o, executable)
 	if err != nil {
-		fmt.Fprintln(stderr, "againrom:", err)
-		return 2
+		return fail(2, err)
 	}
 
 	// THE SCENARIO IS READ BEFORE THE ASSET ROOT IS REQUIRED. A synthetic
@@ -818,12 +822,12 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 	}
 	if root == "" {
 		// A game folder that lacks an archive is not discovered.
+		reason := "no asset root configured; pass -assets or set AGAINROM_ASSETS, or run this binary from inside the game folder"
 		if lacking := game.LackingInstall(executable); lacking != nil {
-			code := refuseUsage(stderr, game.NotInstallText(lacking.Root, lacking.Missing))
-			tellPlayer(o, getenv, game.NotInstallText(lacking.Root, lacking.Missing))
-			return code
+			reason = game.NotInstallText(lacking.Root, lacking.Missing)
 		}
-		return refuseUsage(stderr, "no asset root configured; pass -assets or set AGAINROM_ASSETS, or run this binary from inside the game folder")
+		tellPlayer(o, getenv, reason)
+		return refuseUsage(stderr, reason)
 	}
 
 	// THE BASE IS DETECTED BEFORE ANYTHING IS BUILT FROM THE INSTALL. -base is a
@@ -835,12 +839,10 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 	switch {
 	case baseErr == nil:
 		if err := base.Require(o.base, match); err != nil {
-			fmt.Fprintln(stderr, "againrom:", err)
-			return 2
+			return fail(2, err)
 		}
 	case o.base != "" || errors.As(baseErr, &partial):
-		fmt.Fprintln(stderr, "againrom:", baseErr)
-		return 2
+		return fail(2, baseErr)
 	}
 
 	// THE MODS RUN BEFORE ANYTHING IS BUILT FROM THE INSTALL: a script error, a
@@ -852,8 +854,7 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 			return 2
 		}
 		if modRun, err = activateMods(o, mods, root); err != nil {
-			fmt.Fprintln(stderr, "againrom:", err)
-			return 2
+			return fail(2, err)
 		}
 	}
 
@@ -894,14 +895,12 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 	}
 	front, err := modFrontEnd(root, o, profile.Options, modRun.Files)
 	if err != nil {
-		fmt.Fprintln(stderr, "againrom:", err)
 		var notInstall *base.NotInstallError
 		if errors.As(baseErr, &notInstall) {
-			sentence := game.NotInstallText(notInstall.Root, notInstall.Missing)
-			fmt.Fprintf(stderr, "againrom: %s\n", sentence)
-			tellPlayer(o, getenv, sentence)
+			fmt.Fprintln(stderr, "againrom:", err)
+			err = errors.New(game.NotInstallText(notInstall.Root, notInstall.Missing))
 		}
-		return 1
+		return fail(1, err)
 	}
 	crashreport.Note("game %s", front.Base().Profile.ID)
 	for _, m := range modRun.Ordered {
@@ -910,8 +909,7 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 	var applied []string
 	if len(mods) > 0 {
 		if err := front.SetMods(modRun.Rules, modRun.Set, o.modsAcceptUnmarked); err != nil {
-			fmt.Fprintln(stderr, "againrom:", err)
-			return 1
+			return fail(1, err)
 		}
 		report, err := front.SetModData(modRun.Data)
 		applied = report.Applied
@@ -919,8 +917,7 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 			fmt.Fprintln(stderr, "againrom: warning:", w)
 		}
 		if err != nil {
-			fmt.Fprintln(stderr, "againrom:", err)
-			return 2
+			return fail(2, err)
 		}
 		for _, o := range report.Overrides {
 			fmt.Fprintln(stderr, "againrom: override:", o)
@@ -1042,8 +1039,7 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 	app.SetWindowed(o.window)
 	app.SetCursorInWindow(o.cursorInWindow)
 	if err := app.SetModScreens(game.ModScreens(modRun.Screens, modRun.Rules, front.Words.Engine)); err != nil {
-		fmt.Fprintln(stderr, "againrom:", err)
-		return 2
+		return fail(2, err)
 	}
 	if profile.Saves.Dir != "" {
 		fmt.Fprintln(stderr, "againrom: saves in", profile.Saves.Dir)
@@ -1097,11 +1093,12 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 		app.SetNewGameDirect(nil)
 	} else {
 		if _, ok := game.MissionMap(o.startMission(front)); !ok {
-			return refuseUsage(stderr, fmt.Sprintf("%d names no mission", o.startMission(front)))
+			reason := fmt.Sprintf("%d names no mission", o.startMission(front))
+			tellPlayer(o, getenv, reason)
+			return refuseUsage(stderr, reason)
 		}
 		if err := armNewGameDoor(app, front, o); err != nil {
-			fmt.Fprintln(stderr, "againrom:", err)
-			return 1
+			return fail(1, err)
 		}
 	}
 
@@ -1125,8 +1122,7 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 	}
 	gameWindowIcon()
 	if err := desktop.run(app); err != nil {
-		fmt.Fprintln(stderr, "againrom:", err)
-		return 1
+		return fail(1, err)
 	}
 	return 0
 }

@@ -1264,6 +1264,7 @@ func (a *app) addBase() {
 		a.fail(cNotFolder, path)
 		return
 	}
+	path = starterPath(path)
 	key := a.s.addBase(path)
 	a.reinspect(path)
 	a.s.LastBase = key
@@ -1482,7 +1483,7 @@ func (a *app) gameArgs(root string, check bool, mission string) ([]string, error
 	if err != nil {
 		return nil, err
 	}
-	g := gameLaunch{Root: root, ModsDir: a.s.modsDir(a.selfDir()), Mission: mission, ModSettings: modSettings, Check: check}
+	g := gameLaunch{Root: starterPath(root), ModsDir: starterPath(a.s.modsDir(a.selfDir())), Mission: mission, ModSettings: modSettings, Check: check}
 	if id := a.infos[root].Base.ID(); basepkg.Nameable(id) {
 		g.Base = id
 	}
@@ -1509,7 +1510,12 @@ func (a *app) start(mission string) {
 		return
 	}
 	written := a.writeSettings()
-	if err := a.deps.start(exe, args, a.gameFailed); err != nil {
+	closeOnPlay := written == nil && a.s.CloseOnPlay
+	failed := a.gameFailed
+	if closeOnPlay {
+		failed = nil
+	}
+	if err := a.deps.start(exe, args, failed); err != nil {
 		a.fail(cCannotStart, exe, err)
 		return
 	}
@@ -1523,9 +1529,7 @@ func (a *app) start(mission string) {
 	if written != nil {
 		a.fail(cSaveFailed, written)
 	}
-	if a.s.CloseOnPlay {
-		a.closing = true
-	}
+	a.closing = closeOnPlay
 }
 
 // gameFailed takes, off the interface thread, the last error line of a program
@@ -1580,7 +1584,7 @@ func (a *app) mapEditorPlan() (exe string, start, check []string, err error) {
 	if !fileExists(exe) {
 		return "", nil, nil, captionErr(cEditorNotFound, exe)
 	}
-	modsDir := a.s.modsDir(a.selfDir())
+	root, modsDir := starterPath(root), starterPath(a.s.modsDir(a.selfDir()))
 	if start, err = editorArgs(root, modsDir, false); err == nil {
 		check, err = editorArgs(root, modsDir, true)
 	}

@@ -221,7 +221,8 @@ func TestPathsBesideTheStarter(t *testing.T) {
 		t.Fatal(got)
 	}
 	s.Againrom = "x/y.exe"
-	if got := s.gameExecutable(self, "windows"); got != "x/y.exe" {
-		t.Fatal(got)
+	want, err := filepath.Abs(s.Againrom)
+	if got := s.gameExecutable(self, "windows"); err != nil || got != want {
+		t.Fatalf("program %q, want %q (%v)", got, want, err)
 	}
 }

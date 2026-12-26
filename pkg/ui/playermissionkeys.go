@@ -194,6 +194,10 @@ func missionKeyFixed(p missionKeyAction, chords ...MissionKeyChord) bool {
 	return false
 }
 
+func altLetterChord(key ebiten.Key, alt bool) bool {
+	return alt && key >= ebiten.KeyA && key <= ebiten.KeyZ
+}
+
 func missionKeyChordFixed(p missionKeyAction, c MissionKeyChord) bool {
 	switch c.Key {
 	case ebiten.KeyEscape, ebiten.KeyF1, ebiten.KeyEnter, ebiten.KeyNumpadEnter,
@@ -203,7 +207,7 @@ func missionKeyChordFixed(p missionKeyAction, c MissionKeyChord) bool {
 	if loneModifier(c.Key) {
 		return true
 	}
-	if c.Alt && c.Key >= ebiten.KeyA && c.Key <= ebiten.KeyZ {
+	if altLetterChord(c.Key, c.Alt) {
 		return true
 	}
 	for _, b := range missionBindings(p) {
