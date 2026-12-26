@@ -152,6 +152,54 @@ func TestGroundSackRepeatedRootKeepsOneValueAndExactTailTarget(t *testing.T) {
 	}
 }
 
+func TestNegativeReferenceCountsReadAsEmpty(t *testing.T) {
+	for _, fx := range []walkFixture{
+		{mapName: "10.alm", mission: 10, chars: []wantChar{hero()}},
+		secondMissionFixture(),
+	} {
+		f := walkOpen(t, fx)
+		doc, present, err := f.exactDocument()
+		if err != nil || !present {
+			t.Fatalf("fixture world: %v", err)
+		}
+		sacks := doc.world.SessionOff + f.profile().sessionLen
+		unitEffects := doc.players[0].Refs["Actors"][0].UnitRoutesOff - 4
+		counts := []int{unitEffects, doc.world.BuildingsOff, doc.world.BuildingsEnd, sacks}
+		if fx.second {
+			counts = append(counts, sacks+4)
+		}
+		for _, off := range counts {
+			if u32(f.Body, off) != 0 {
+				t.Fatalf("fixture list at %d is not empty", off)
+			}
+			put32(f.Body, off, 0xffffffff)
+		}
+		if _, _, err := f.exactDocument(); err != nil {
+			t.Fatalf("%s negative counts in world: %v", f.profile().Game, err)
+		}
+		if _, err := parseArchiveDocumentFor(f.Body, f.profile()); err != nil {
+			t.Fatalf("%s negative counts in archive: %v", f.profile().Game, err)
+		}
+		for _, off := range counts {
+			put32(f.Body, off, maxListElements+1)
+			if _, _, err := f.exactDocument(); err == nil {
+				t.Fatalf("accepted oversized count at %d", off)
+			}
+			if _, err := parseArchiveDocumentFor(f.Body, f.profile()); err == nil {
+				t.Fatalf("archive accepted oversized count at %d", off)
+			}
+			put32(f.Body, off, 0xffffffff)
+		}
+		put32(f.Body, doc.deadRoots.CountOff, 0xffffffff)
+		if _, _, err := f.exactDocument(); err == nil {
+			t.Fatal("world accepted negative dead actor count")
+		}
+		if _, err := parseArchiveDocumentFor(f.Body, f.profile()); err == nil {
+			t.Fatal("accepted negative dead actor count")
+		}
+	}
+}
+
 func TestGroundSacksDistinguishesEmptyWorldAndNoWorld(t *testing.T) {
 	for _, present := range []bool{false, true} {
 		f, _ := groundFixture(present, 0)

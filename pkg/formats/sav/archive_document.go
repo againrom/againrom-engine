@@ -356,7 +356,7 @@ func (w *walker) completeRoots(name string, n uint32, class string, nullable boo
 }
 
 func (w *walker) completeCountedRoots(name, class string) ([]*Record, error) {
-	n, err := w.u32()
+	n, err := w.referenceCount(name, class)
 	if err != nil {
 		return nil, err
 	}

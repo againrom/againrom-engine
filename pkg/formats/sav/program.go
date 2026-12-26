@@ -752,7 +752,7 @@ func (w *walker) step(s step, rec *Record, depth int) error {
 		rec.Counts[s.name] += s.n
 		return nil
 	case stpList:
-		n, err := w.u32()
+		n, err := w.referenceCount(s.name, rec.Class)
 		if err != nil {
 			return err
 		}
@@ -1033,6 +1033,22 @@ func (w *walker) u16() (uint16, error) {
 func (w *walker) u32() (uint32, error) {
 	w.Fail = pastStream
 	return w.U32("a dword")
+}
+
+func (w *walker) referenceCount(name, class string) (uint32, error) {
+	n, err := w.u32()
+	if err != nil || int32(n) >= 0 {
+		return n, err
+	}
+	switch name {
+	case "Buildings", "SpellEffects", "Sacks", "extra Tokens":
+		return 0, nil
+	case "Effects":
+		if groundClass(class, "Unit") {
+			return 0, nil
+		}
+	}
+	return n, nil
 }
 
 func (w *walker) skip(what string, n int) error {

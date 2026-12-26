@@ -117,7 +117,7 @@ func uniqueSackRecords(roots []*Record) []*Record {
 }
 
 func (w *walker) groundCountedList(name, class string, refOffsets ...*[]int) ([]*Record, error) {
-	n, err := w.u32()
+	n, err := w.referenceCount(name, class)
 	if err != nil {
 		return nil, err
 	}

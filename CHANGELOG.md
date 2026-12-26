@@ -279,6 +279,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A Control Spirit scroll can now target a body by its saved number even when the body has no unit on the map.
 - [BASE] Town saves now use .savx when a mod raises an item's weight, magic capacity or stats beyond the limits of .sav. This includes items in the hero's bag in the second game.
 - [ROM2] In multiplayer, an item keeps its shortcut when you die. If you enter a map without the item, the key works again once you pick it up.
+- [BASE] A save that marks an empty list of buildings, sacks or spell effects in an unusual way now loads.
 
 ### For map makers and modders
 
