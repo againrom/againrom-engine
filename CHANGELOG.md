@@ -252,6 +252,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] If a hero reaches town still striking, the shop keeps the weapon and shield in hand until the next mission or a reload.
 - [BASE] A hero without a pack can put on a one-handed weapon beside a shield in the shop.
 - [BASE] In very large packs, dropping an item or reading a scroll no longer takes another item from the start of the pack. These actions still need the item in the first 65,536 slots.
+- [BASE] Victory waits for the last dialogue reply to give its reward before you leave the mission.
+- [BASE] After using #victory and choosing Continue, you can still claim Victory, but you can no longer abandon or restart the won mission.
+- [BASE] Enemies killed in an attempt you abandon or restart no longer inflate your campaign score.
+- [BASE] If your score could not be recorded, the Hall of Fame tries again after the credits and when you reopen it from the main menu.
 
 ### For map makers and modders
 

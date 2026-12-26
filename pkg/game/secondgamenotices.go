@@ -179,6 +179,20 @@ const (
 	messageDrain
 )
 
+func (mw *mapWorld) replyPending() bool {
+	return mw.lockstep == nil && slices.ContainsFunc(mw.pending, func(c sim.Command) bool {
+		return c.Kind == sim.KindRunInstant || c.Kind == sim.KindSetVariable
+	})
+}
+
+func (m *missionNotices) victoryContinued() bool {
+	return m != nil && m.delayedVictory && !m.victoryTaken && m.outcome == sim.OutcomeWon
+}
+
+func (mw *mapWorld) continuedVictoryReady() bool {
+	return mw.mission.victoryContinued() && !mw.replyPending()
+}
+
 // settleNotices samples every step, even while a notice is open. Outcomes
 // latch before delivery and show after it, but for a defeat the policy puts up
 // at once. Acknowledgement drains retained

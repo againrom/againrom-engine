@@ -35,6 +35,43 @@ func TestEndingHallEntryRetriesResultWithoutDrawWrites(t *testing.T) {
 	}
 }
 
+func TestPendingResultRetriesAfterRollAndFromMenu(t *testing.T) {
+	a := endingTestApp(t)
+	attempts, resets, reads := 0, 0, 0
+	a.SetCredits(func() CreditsView { return CreditsView{Lines: []string{"Author"}} })
+	a.SetCampaignEnding(func() (EndingView, bool) {
+		attempts++
+		return EndingView{HasScore: true, Recorded: attempts == 3}, true
+	})
+	a.SetCampaignEndingExit(func() {
+		if a.flow.ending.Recorded {
+			resets++
+		}
+	})
+	a.SetHallOfFame(func() EndingView {
+		reads++
+		return EndingView{HallAvailable: true}
+	})
+	if !a.flow.showCampaignEnding() || a.Screen() != ScreenCredits {
+		t.Fatal("credits did not open")
+	}
+	a.closeCredits()
+	if a.Screen() != ScreenEnding || attempts != 2 || a.flow.ending.Recorded {
+		t.Fatalf("the hall after the roll should still have a pending score after two attempts, got %d", attempts)
+	}
+	a.flow.endingBack()
+	a.flow.showHallOfFame()
+	if attempts != 3 || !a.flow.ending.Recorded || reads != 0 || resets != 0 {
+		t.Fatalf("retry from the menu: attempts %d, reads %d, resets %d", attempts, reads, resets)
+	}
+	a.flow.endingBack()
+	a.flow.showHallOfFame()
+	a.flow.endingBack()
+	if attempts != 3 || reads != 1 || resets != 1 || a.Screen() != ScreenMenu {
+		t.Fatalf("ordinary hall after recording: attempts %d, reads %d, resets %d", attempts, reads, resets)
+	}
+}
+
 func TestEndingHallShowsPendingResultNote(t *testing.T) {
 	a := endingTestApp(t)
 	a.SetCampaignEnding(func() (EndingView, bool) { return EndingView{HasScore: true, Score: 3}, true })

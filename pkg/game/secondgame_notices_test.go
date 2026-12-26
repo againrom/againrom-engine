@@ -133,6 +133,55 @@ func TestReservedLossAfterContinueReplacesVictory(t *testing.T) {
 	}
 }
 
+func TestVictoryWaitsForTheLastDialogueReward(t *testing.T) {
+	const offer = `[[node]]
+id = 1
+en = "Your reward."
+[[reply]]
+en = "Accept."
+once = true
+mark = 140
+do = [12]
+`
+	for _, tc := range []struct {
+		game    base.Game
+		dialect sim.ScriptDialect
+	}{{base.GameROM1, sim.ScriptROM1}, {base.GameROM2, sim.ScriptROM2}} {
+		event := mapload.InteractiveEvent(0)
+		s, err := sim.NewExtendedScript(tc.dialect, 150, nil, []sim.ScriptInstant{
+			{Op: sim.ScriptInstantMessage, Args: [10]int32{event, 1}},
+			{Op: sim.ScriptInstantWin},
+			{Op: sim.ScriptInstantGiveMoney, HasPlayer: true, Player: 1, Args: [10]int32{100}},
+		}, []sim.ScriptTrigger{{Once: true, Instants: [4]int32{-1, -1, -1, -1}, Actions: []int32{0, 1}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		w, err := sim.NewScriptedWorld(1, sim.Bounds{Width: worldFixtureW, Height: worldFixtureH},
+			sim.ModeCanonical, make([]byte, worldFixtureW*worldFixtureH), nil, s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mw, v := missionDriverFor(t, w, []mapload.ScriptRaise{{Latch: 0, Event: event}},
+			missionSource{dialogueFilePath(7, "elder"): []byte(offer)})
+		mw.mission.table = readUnder(tc.game, &mapload.Table{})
+		mw.mission.state.Dialogues = []string{"elder"}
+		mw.mission.state.ActionOf = map[uint32]int32{12: 2}
+		mw.advanceTicks(16, nil)
+		if text, _, open := v.NoticeState(); !open || text != "Your reward." || w.Outcome() != sim.OutcomeWon {
+			t.Fatalf("%v: expected a win behind the dialogue, got %q and %v", tc.game, text, w.Outcome())
+		}
+		gold := w.Balance(1)
+		mw.advanceNotice(ui.NoticeAdvance)
+		if v.NoticeOpen() || len(mw.pending) == 0 {
+			t.Fatalf("%v: the reply needs a running map before victory", tc.game)
+		}
+		mw.tick()
+		if _, kind, open := v.NoticeState(); !open || kind != ui.NoticeSuccess || w.Balance(1) != gold+100 || w.ScriptRegister(140) != 1 {
+			t.Fatalf("%v: notice %v/%v, reward %d, mark %d", tc.game, kind, open, w.Balance(1)-gold, w.ScriptRegister(140))
+		}
+	}
+}
+
 func TestDialogueReplyReportsItsRewardObjectiveAndNextDialogue(t *testing.T) {
 	const offer = `[[node]]
 id = 1

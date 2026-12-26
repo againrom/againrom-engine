@@ -388,6 +388,9 @@ func (a *App) openCredits(back Screen) {
 
 func (a *App) closeCredits() {
 	a.flow.setScreen(a.media.back)
+	if a.media.back == ScreenEnding && a.flow.ending.pendingResult() {
+		a.flow.endingToHall()
+	}
 	if a.media.roll.Hall && a.media.back == ScreenMenu {
 		a.flow.showHallOfFame()
 	}

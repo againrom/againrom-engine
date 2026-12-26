@@ -2042,6 +2042,12 @@ func (mw *mapWorld) showOutcome() {
 	m := mw.mission
 	kind := ui.NoticeFailure
 	if m.outcome == sim.OutcomeWon {
+		if mw.replyPending() {
+			if m.open {
+				mw.closeNotice()
+			}
+			return
+		}
 		kind = ui.NoticeSuccess
 	}
 	m.open, m.kind, m.payload, m.part, m.portrait = true, kind, nil, 0, false
@@ -2151,7 +2157,7 @@ func (mw *mapWorld) advanceNotice(actions ...ui.NoticeAction) (ui.NoticeDest, st
 	// End Quest's later Victory reaches this same one-shot transition after
 	// Continue has closed the panel. No other action is admitted while closed.
 	if !m.open {
-		if action == ui.NoticeVictory && m.delayedVictory && !m.victoryTaken && m.outcome == sim.OutcomeWon {
+		if action == ui.NoticeVictory && mw.continuedVictoryReady() {
 			m.delayedVictory, m.victoryTaken = false, true
 			return ui.NoticeToMapList, TownNotBuiltMessage, nil
 		}

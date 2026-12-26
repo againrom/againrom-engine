@@ -94,12 +94,13 @@ func (f *flow) showHallOfFame() {
 	if f.endingSeams.hallSource == nil {
 		return
 	}
-	f.ending = f.endingSeams.hallSource()
 	f.hallFromMenu = true
-	f.endingPage, f.endingTop, f.endingPress = 2, 0, windowRun{}
+	f.endingToHall()
 	f.clearMessage()
 	f.setScreen(ScreenEnding)
 }
+
+func (v *EndingView) pendingResult() bool { return v.HasScore && !v.Recorded }
 
 func (f *flow) showCampaignEnding() bool {
 	if f.endingSeams.endingSource == nil {
@@ -141,10 +142,13 @@ func (f *flow) endingBack() {
 // endingToHall refreshes the view, which retries an unrecorded result, and
 // shows the hall page.
 func (f *flow) endingToHall() {
-	if f.endingSeams.endingSource != nil {
+	if (!f.hallFromMenu || f.ending.pendingResult()) && f.endingSeams.endingSource != nil {
 		if view, complete := f.endingSeams.endingSource(); complete {
-			f.ending = view
+			f.ending, f.hallFromMenu = view, false
 		}
+	}
+	if f.hallFromMenu {
+		f.ending = f.endingSeams.hallSource()
 	}
 	f.endingPage, f.endingTop, f.endingPress = 2, 0, windowRun{}
 }
@@ -333,7 +337,7 @@ func (a *App) endingPaint() *savePaint {
 		}
 		label(note, x, y, width)
 	}
-	if f.endingPage == 2 && !f.hallFromMenu && f.ending.HasScore && !f.ending.Recorded {
+	if f.endingPage == 2 && !f.hallFromMenu && f.ending.pendingResult() {
 		label(w.PendingHall, 145, 380, 342)
 	}
 	focus := f.endingPress.focused(f.endingWindow())

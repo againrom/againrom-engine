@@ -978,6 +978,10 @@ func settleMission(r missionRequest, mw *mapWorld, v *ui.Viewer, ms *Mission, fo
 	if err := seatWorldCarriers(settleSeat, carrierSeat{r: r, ms: ms, mw: mw}); err != nil {
 		return err
 	}
+	if m := mw.mission; m != nil && m.open && m.kind == ui.NoticeSuccess && mw.replyPending() {
+		mw.closeNotice()
+		m.outcomeShown = false
+	}
 	var application *SnapshotApplicationState
 	if r.snap != nil {
 		application = r.snap.ApplicationState

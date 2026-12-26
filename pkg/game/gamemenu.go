@@ -18,8 +18,7 @@ func gameMenuContext(mw *mapWorld, campaign bool, objective string) ui.GameMenuC
 	// Map, not the campaign Victory page.
 	ctx.CampaignVictory = campaign && mw.lockstep == nil && !mw.mission.session()
 	ctx.Objectives = mw.missionObjectives()
-	ctx.VictoryAvailable = campaign && mw.mission != nil &&
-		mw.mission.delayedVictory && !mw.mission.victoryTaken
+	ctx.VictoryAvailable = campaign && mw.continuedVictoryReady()
 	// The window lists only the session's human Players, the local one
 	// included: the builder compares no Player with the local one and skips
 	// only a computer Player (AI-1612, R2-ENGINE-4440, R2-ENGINE-4485).

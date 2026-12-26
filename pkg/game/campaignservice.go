@@ -193,7 +193,7 @@ func (*campaignService) captureMission(f *FrontEnd, s *Snapshot) {
 	}
 	m := f.live.mission
 	s.noticeOpen = m != nil && m.open
-	s.victoryContinued = m != nil && m.delayedVictory && !m.victoryTaken && m.outcome == sim.OutcomeWon
+	s.victoryContinued = m.victoryContinued()
 }
 
 // place: the destinations campaign's current place when the town holds one;
@@ -345,7 +345,7 @@ func (*campaignService) beforeAdvance(f *FrontEnd, n int, ms *Mission, action ui
 	}
 	m := live.mission
 	completion := m.kind == ui.NoticeSuccess &&
-		(action == ui.NoticeAdvance && m.open || action == ui.NoticeVictory && (m.open || m.delayedVictory && !m.victoryTaken))
+		(action == ui.NoticeAdvance && m.open || action == ui.NoticeVictory && (m.open || live.continuedVictoryReady()))
 	if completion {
 		if err := town.second.finish(n, ms.World, frontTransitions{f}.won(n, ms)); err != nil {
 			return err.Error()

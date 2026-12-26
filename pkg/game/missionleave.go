@@ -11,6 +11,9 @@ import (
 // finished through its own panel, and a map opened from the list has no town to
 // return to.
 func (s *CampaignSession) canLeaveMission(n int, w *sim.World) bool {
+	if s != nil && s.live != nil && s.live.world == w && s.live.mission != nil && s.live.mission.announced {
+		return false
+	}
 	return s != nil && s.Town != nil && (s.Town.Open() || s.partyItems(nil).departedTown()) && n > 0 && w != nil && w.Outcome() == sim.OutcomeUndecided
 }
 

@@ -394,6 +394,9 @@ func (s *CampaignSession) leaveLive(in townInstall, n int, ms *Mission, restart 
 	if err := s.returnToEntry(in.table, n, restart); err != nil {
 		return err.Error()
 	}
+	if s.live != nil && s.live.fame.state != nil {
+		s.fame.Events = s.live.fame.entryEvents
+	}
 	return ""
 }
 

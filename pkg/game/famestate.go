@@ -111,6 +111,7 @@ func (s *CampaignSession) completeFame(campaign Campaign, n int, party []mapload
 
 type fameObserver struct {
 	state             *SnapshotFame
+	entryEvents       uint32
 	previous, scratch []sim.CorpseState
 }
 
@@ -126,6 +127,7 @@ func (s *CampaignSession) bindFameObserver(mw *mapWorld) {
 		return
 	}
 	mw.fame.state = &s.fame
+	mw.fame.entryEvents = s.fame.Events
 	// A cold bind is a baseline, including already dead actors. It reports no
 	// received transition and therefore earns no event merely by loading, so a
 	// load and an unchanged save keep the counter the source carried.
