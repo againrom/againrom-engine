@@ -132,8 +132,8 @@ func (f *FrontEnd) creditsView() ui.CreditsView {
 	if f.Archives == nil || f.Archives.Containers == nil {
 		return v
 	}
-	// The preserved credits nodes use LF internally, unlike the positional
-	// interface tables. Keep empty lines: they reserve space for logos.
+	// Credits use the table reader. An empty table ends the roll, while a
+	// missing file shows the fallback. Blank rows leave space for logos.
 	if credits := installText(f.Archives.Containers, creditsRollSource.at(), f.textCode()); credits.present() {
 		v.Lines = credits.lines()
 	}

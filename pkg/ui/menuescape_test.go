@@ -3,6 +3,7 @@ package ui
 import (
 	"image"
 	"image/color"
+	"strings"
 	"testing"
 	"time"
 
@@ -142,7 +143,10 @@ func TestCreditsPictureLineShowsItsLogo(t *testing.T) {
 		picture bool
 	}{
 		`"nival.bmp"`:     {"nival", true},
-		` "Monolith.BMP"`: {"monolith", true},
+		`"Monolith.BMP"`:  {"monolith", true},
+		` "Monolith.BMP"`: {` "monolith.bmp"`, false},
+		`"logoX`:          {"logo", true},
+		`"`:               {"", true},
 		"Nival":           {"nival", false},
 		"GAME DESIGN":     {"game design", false},
 	} {
@@ -157,7 +161,7 @@ func TestCreditsPictureLineShowsItsLogo(t *testing.T) {
 		logo.Pix[i] = 0xff
 	}
 	a.SetCredits(func() CreditsView {
-		return CreditsView{Lines: []string{`"nival.bmp"`, `"buka.bmp"`}, Logos: map[string]*image.RGBA{"nival": logo}}
+		return CreditsView{Lines: []string{`"nival.bmp"`, `"buka.bmp"`, strings.Repeat("A", 160)}, Logos: map[string]*image.RGBA{"nival": logo}}
 	})
 	a.openCredits(ScreenMenu)
 	a.media.steps = creditsStart
@@ -167,6 +171,11 @@ func TestCreditsPictureLineShowsItsLogo(t *testing.T) {
 	}
 	// The unloaded buka line draws nothing at its row.
 	pitch := a.creditsPitch()
+	for _, x := range []int{0, pix.Rect.Dx() - 1} {
+		if c := pix.RGBAAt(x, 2*pitch+5); c.R|c.G|c.B == 0 {
+			t.Errorf("wide credit line stopped short of x=%d", x)
+		}
+	}
 	for y := pitch; y < 2*pitch; y++ {
 		for x := 0; x < pix.Rect.Dx(); x++ {
 			if c := pix.RGBAAt(x, y); c.R|c.G|c.B != 0 {

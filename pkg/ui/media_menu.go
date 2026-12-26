@@ -284,7 +284,7 @@ func (a *App) stepMedia(in appInput, now time.Time) {
 		}
 		// The roll ends after creditsStart plus line count times line pitch
 		// steps (FAME-030).
-		if n := len(a.media.roll.Lines); n > 0 && a.media.steps >= creditsStart+n*a.creditsPitch() {
+		if lines := a.media.roll.Lines; lines != nil && (len(lines) == 0 || a.media.steps >= creditsStart+len(lines)*a.creditsPitch()) {
 			a.closeCredits()
 		}
 		return
@@ -426,9 +426,9 @@ func (a *App) creditsPitch() int {
 // starts with a quote names a picture file (R2-ENGINE-442), read without its
 // quotes and extension, and never draws as text.
 func CreditsLogoName(line string) (name string, picture bool) {
-	name = namefold.Archive(strings.TrimSpace(line))
+	name = namefold.Archive(line)
 	if picture = strings.HasPrefix(name, `"`); picture {
-		name = strings.Trim(name, `"`)
+		name = name[1:max(1, len(name)-1)]
 		name = strings.TrimSuffix(name, path.Ext(name))
 	}
 	return name, picture
@@ -441,7 +441,7 @@ func (a *App) composeCredits() *image.RGBA {
 	if font == nil {
 		return dst
 	}
-	if len(a.media.roll.Lines) == 0 {
+	if a.media.roll.Lines == nil {
 		drawTownShellText(dst, font, a.flow.menuDisplayText(a.flow.endingWords().MissingCredits), image.Rect(20, 220, 620, 260), townShellText)
 		return dst
 	}
@@ -457,7 +457,7 @@ func (a *App) composeCredits() *image.RGBA {
 			if i == 0 || a.media.roll.Lines[i-1] == "" {
 				ink = color.RGBA{255, 255, 255, 255}
 			}
-			drawTownShellText(dst, font, line, image.Rect(8, y, frame.W-8, y+a.creditsPitch()), ink)
+			drawChargenCentered(dst, font, line, image.Rect(0, y, frame.W, y+a.creditsPitch()), ink)
 		}
 	}
 	return dst

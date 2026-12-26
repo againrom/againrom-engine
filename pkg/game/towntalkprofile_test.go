@@ -109,6 +109,10 @@ func TestTownTalkSpeakerAndFaceAreData(t *testing.T) {
 // The standing face is profile data under either game's tag rules.
 func TestTownTalkStandingFaceIsProfileData(t *testing.T) {
 	for game, g := range talkGames() {
+		talk, host := openFakeTalk(g, g.profile, "<part=1 npc=3>\r\nOne\r\n<part=2>\r\nTwo")
+		if !talk.turnTownTalk() || talk.view().Page.Face != host.faces[3] || talk.view().Page.FaceWindow != host.windows[3] {
+			t.Errorf("%s: the second page lost the previous face or its window", game)
+		}
 		for _, standing := range []bool{false, true} {
 			p := g.profile
 			p.standingFace = standing
@@ -130,6 +134,13 @@ func TestTownTalkStandingFaceIsProfileData(t *testing.T) {
 // Opening before a part is profile data.
 func TestTownTalkOpenBeforePartIsProfileData(t *testing.T) {
 	for game, g := range talkGames() {
+		talk, _ := openFakeTalk(g, g.profile, "<part=2>\r\nTwo")
+		if v := talk.view(); !v.Open || v.Page.Text != "Nothing to say" || talk.dialogue.displayPart != 0 {
+			t.Errorf("%s: missing first part did not open the silent default page", game)
+		}
+		if !talk.turnTownTalk() || talk.view().Page.Text != "Two" {
+			t.Errorf("%s: the default page did not lead to part 2", game)
+		}
 		for _, before := range []bool{false, true} {
 			p := g.profile
 			p.openBeforePart = before

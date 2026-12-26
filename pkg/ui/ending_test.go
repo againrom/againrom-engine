@@ -170,6 +170,14 @@ func TestEndingCreditsRollEndsAfterStartPlusLinesTimesPitch(t *testing.T) {
 	}
 }
 
+func TestEmptyCreditsRollGoesStraightToHall(t *testing.T) {
+	a, _ := rollTestApp(t, 0)
+	a.step(appInput{}, time.Unix(900, 0))
+	if a.Screen() != ScreenEnding || a.flow.endingPage != 2 {
+		t.Fatal("empty credits did not open the hall", a.Screen(), a.flow.endingPage)
+	}
+}
+
 // One pixel per step, a step only when 23 ms have passed since the last one,
 // and the first step waits for nothing (FAME-030).
 func TestCreditsRollStepsOnePixelPer23Milliseconds(t *testing.T) {

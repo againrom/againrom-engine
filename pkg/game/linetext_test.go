@@ -318,9 +318,14 @@ func lineTextRows() []lineTextRow {
 			func(src entrySource, _ []byte, code TextCode) any {
 				var lines []string
 				if raw, err := src.ReadFile("main/text/credits.txt"); err == nil && len(raw) <= 256*1024 {
-					lines = strings.Split(strings.TrimSuffix(strings.ReplaceAll(string(code.Bytes(raw)), "\r\n", "\n"), "\n"), "\n")
-					if len(lines) > 4096 {
-						lines = lines[:4096]
+					lines = []string{}
+					for b := code.Bytes(raw); len(lines) < 4096; {
+						i := bytes.IndexByte(b, '\r')
+						if i < 0 {
+							break
+						}
+						lines = append(lines, string(b[:i]))
+						b = b[min(i+2, len(b)):]
 					}
 				}
 				return lines

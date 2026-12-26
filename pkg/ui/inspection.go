@@ -149,6 +149,9 @@ func (v *Viewer) inspectionPanel(ref InspectionSubject) (PanelSubject, bool) {
 				hp, maximum := int(int16(s.Health)), int(s.MaxHealth)
 				if maximum == 0 {
 					hp, maximum = 1000, 1000
+					if s.SignAtZeroHealth {
+						hp = 0
+					}
 				}
 				return PanelSubject{Kind: InspectionStructure, ID: s.ID, ClassID: c.ID, Name: structureCardName(v.words, c, s.Name),
 					HP: hp, MaxHP: maximum, Cell: s.Cell,

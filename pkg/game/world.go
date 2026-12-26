@@ -5274,10 +5274,11 @@ func (mw *mapWorld) structureDraws() []ui.MapStructure {
 		}
 		// The owner is the roster slot in the low word of the placement's
 		// +0x0e field; a structure bound to no placement has none.
-		placement, _ := mw.structurePlacement(s.ID)
+		placement, placed := mw.structurePlacement(s.ID)
 		owner := placement.Field0E & 0xffff
 		out = append(out, ui.MapStructure{ID: uint32(s.ID), Name: mw.structureName(s.ID), Health: s.Field42,
-			MaxHealth: s.MaxHealth, Cell: image.Pt(int(s.Col), int(s.Row)),
+			SignAtZeroHealth: placed && sim.PointerKind(s.Kind) && placement.Field0C == 0,
+			MaxHealth:        s.MaxHealth, Cell: image.Pt(int(s.Col), int(s.Row)),
 			Kind: s.Kind, Owner: owner, Size: image.Pt(int(s.Width), int(s.Height)),
 			Hostile: owner != 0 && relations.Hostile(mw.localSlot, owner), UseAdmission: admit})
 	}

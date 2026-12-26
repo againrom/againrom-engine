@@ -28,6 +28,10 @@ func TestPointerWithASlotAnswersHoverClickAndCard(t *testing.T) {
 	if !ok || card.HP != 1000 || card.MaxHP != 1000 || card.Kind != InspectionStructure {
 		t.Fatalf("Pointer card %+v ok %v", card, ok)
 	}
+	v.structureStates[0].SignAtZeroHealth = true
+	if zero, ok := v.inspectionPanel(ref); !ok || zero.HP != 0 || zero.MaxHP != 1000 || zero.Name != card.Name {
+		t.Fatalf("zero-health sign card %+v ok %v", zero, ok)
+	}
 	x, y, err := v.InspectionPoint(ref)
 	if err != nil {
 		t.Fatal(err)

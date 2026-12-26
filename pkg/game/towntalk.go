@@ -86,8 +86,8 @@ var firstTownTalkProfile = townTalkProfile{
 var secondTownTalkProfile = townTalkProfile{
 	window:         ui.TownTalkProfile{CountShows: false, NeedsFont: false, ExposesFrame: false, ButtonNeedsArea: false},
 	trim:           true,
-	openBeforePart: false,
-	standingFace:   false,
+	openBeforePart: true,
+	standingFace:   true,
 	mercenaryFaces: false,
 	speech: townSpeechNames{
 		leaf:         false,

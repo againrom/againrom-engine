@@ -291,6 +291,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] In the first town a resting pointer now triggers the building sound and hint on the next square animation step. Moving the pointer still works immediately.
 - [ROM2] Long mission failure messages now scroll so you can read the last lines.
 - [BASE] Characters saved at the same time stay in the order their folder lists them.
+- [ROM2] A town conversation with no first page for your hero now shows “Nothing to say”. Press OK to read the next page.
+- [ROM2] When a town dialogue continues without naming a new speaker, the previous portrait stays on screen.
+- [BASE] Empty credits now close immediately. The roll skips an unfinished last line.
+- [BASE] Long lines in the credits stay centred. Only a quote in the first column starts a picture reference.
 
 ### For map makers and modders
 
@@ -417,6 +421,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] Alt+U flags unit numbers above 10000 and leaves them out of the totals.
 - [ROM2] Inn speakers use the current campaign stage when a matching character is available. The speaker number still works as a fallback.
 - [ROM2] When several creatures share a server ID, maps and saved kill counts use the last named row in the Units table.
+- [ROM2] A road sign placed with zero health now shows 0/1000 on its card and still works.
 
 ## 0.180.0
 

@@ -919,14 +919,13 @@ const (
 	keySections
 )
 
-// textEdge is what the row trims: white space at both ends before the split,
-// or one final LF after CRLF becomes LF.
+// textEdge is what the row trims: white space at both ends before the split.
+// Each table keeps empty rows between CRs.
 type textEdge uint8
 
 const (
 	edgeKept textEdge = iota
 	edgeTrimSpace
-	edgeFinalLF
 )
 
 // zeroNumber says which number of a numbered address may be zero.
@@ -980,7 +979,7 @@ var (
 	editorPageSource      = &textSource{held: true, codec: heldPageUTF8}
 	editorFontSource      = &textSource{held: true, codec: pageUTF8}
 	reportPartSource      = &textSource{held: true, codec: storedUTF8}
-	creditsRollSource     = &textSource{address: mainPrefix + "text/credits.txt", codec: fontBytes, limit: 256 * 1024, maxLines: 4096, form: lfLines, edge: edgeFinalLF}
+	creditsRollSource     = &textSource{address: mainPrefix + "text/credits.txt", codec: fontBytes, limit: 256 * 1024, maxLines: 4096, form: tableLines}
 	hallCreditsSource     = &textSource{address: mainPrefix + "text/credits.txt", codec: fontUTF8, form: lfLines, edge: edgeTrimSpace}
 	npcNameLinesSource    = &textSource{address: mainPrefix + "text/npcnames.txt", codec: fontBytes, form: lfLines}
 	cheatLinesSource      = &textSource{address: MainTextPath, codec: fontBytes, form: lfLines}
@@ -1169,8 +1168,21 @@ func (t lineText) table() *TextTable {
 	return SplitTextTable(t.body)
 }
 
-// lines is the text split on LF after CRLF becomes LF, nil when absent.
+// lines is the row list in its declared form, nil for a missing file.
 func (t lineText) lines() []string {
+	if t.row.form == tableLines {
+		table := t.table()
+		if table == nil {
+			return nil
+		}
+		if n := t.row.maxLines; n > 0 && len(table.lines) > n {
+			return table.lines[:n]
+		}
+		if table.lines == nil {
+			return []string{}
+		}
+		return table.lines
+	}
 	t.must(lfLines)
 	if !t.ok {
 		return nil
@@ -1180,14 +1192,7 @@ func (t lineText) lines() []string {
 		s = strings.TrimSpace(s)
 	}
 	s = strings.ReplaceAll(s, "\r\n", "\n")
-	if t.row.edge == edgeFinalLF {
-		s = strings.TrimSuffix(s, "\n")
-	}
-	out := strings.Split(s, "\n")
-	if t.row.maxLines > 0 && len(out) > t.row.maxLines {
-		out = out[:t.row.maxLines]
-	}
-	return out
+	return strings.Split(s, "\n")
 }
 
 // section is key's section of the text, empty when it has none.
