@@ -221,10 +221,14 @@ type secondSaveSample struct {
 
 // sampledSecondCampaign is the campaign with the Hall words a SAVE writes into
 // its tail: a World played on counts them beside the tail its LOAD read.
-func sampledSecondCampaign(f *FrontEnd) *currentSecondCampaign {
+// sampledSecondCampaign is the campaign as a SAVE writes it: the Hall words
+// and the client cells come from the session, and a LOAD keeps both
+// (R2-SESSION-384, R2-ENGINE-2566).
+func sampledSecondCampaign(f *FrontEnd, onMap bool) *currentSecondCampaign {
 	c := captureSecondCampaign(f.Town.second)
 	if c != nil {
 		c.Kept = c.Kept.withHall(f.fame.Time, f.fame.Events)
+		f.recordShortcuts(&Snapshot{second: c, QuickSpells: f.quickSpells}, onMap)
 	}
 	return c
 }
@@ -235,7 +239,7 @@ func secondSaveSampleNow(t *testing.T, f *FrontEnd, app *ui.App) secondSaveSampl
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := secondSaveSample{World: raw, Hash: f.live.world.Hash(), View: f.live.view.SaveApplication(), Campaign: sampledSecondCampaign(f), Gold: f.Town.gold, Quick: f.quickSpells, Objectives: f.live.missionObjectives(), Explored: bytes.Clone(f.live.fog.explored), Visible: bytes.Clone(f.live.fog.visible), Pending: append([]sim.Command(nil), f.live.pending...), Ignored: append([]bool(nil), f.live.pendingIgnored...), Notices: append([]int32(nil), f.live.mission.pendingMessages...)}
+	s := secondSaveSample{World: raw, Hash: f.live.world.Hash(), View: f.live.view.SaveApplication(), Campaign: sampledSecondCampaign(f, true), Gold: f.Town.gold, Quick: f.quickSpells, Objectives: f.live.missionObjectives(), Explored: bytes.Clone(f.live.fog.explored), Visible: bytes.Clone(f.live.fog.visible), Pending: append([]sim.Command(nil), f.live.pending...), Ignored: append([]bool(nil), f.live.pendingIgnored...), Notices: append([]int32(nil), f.live.mission.pendingMessages...)}
 	for _, drawn := range f.live.entityDraws() {
 		pose := secondPoseSample{ID: drawn.ID, Name: []byte(drawn.Name), Cell: drawn.Cell, Step: drawn.Step, Mirror: drawn.Mirror, FinePosition: drawn.FinePosition, FineX: drawn.FineX, FineY: drawn.FineY, Transit: drawn.Transit, TransitSpan: drawn.TransitSpan, DamageJolt: drawn.DamageJolt}
 		if drawn.Art != nil {
