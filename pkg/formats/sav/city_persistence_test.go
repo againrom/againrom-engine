@@ -92,7 +92,7 @@ func TestCityDataRejectsMalformedWholeModels(t *testing.T) {
 		"state alignment": func(d *sav.CityData) {
 			d.State.Values["/Objects/Selection"] = sav.CityStateValueData{Kind: 6, Bytes: []byte{1}}
 		},
-		"objects bound": func(d *sav.CityData) { d.Objects = make([]sav.CityObjectData, 1<<15) },
+		"objects bound": func(d *sav.CityData) { d.Objects = make([]sav.CityObjectData, sav.MaxArchiveIndex+1) },
 		"bytes bound":   func(d *sav.CityData) { d.MapName = strings.Repeat("x", (4<<20)+1) },
 		"depth": func(d *sav.CityData) {
 			for i := 0; i < 70; i++ {

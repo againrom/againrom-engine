@@ -10,11 +10,12 @@ import (
 // complete: the compact Refs projection cannot recover nullable list order.
 // This is a wire component, not an admission or live-world export policy.
 type archiveWriter struct {
-	b       []byte
-	next    uint16
-	classes map[string]uint16
-	objects map[*Record]uint16
-	err     error
+	b           []byte
+	next        uint16
+	classes     map[string]uint16
+	objects     map[*Record]uint16
+	err         error
+	wideIndices bool
 	// prof is the game whose programmes the writer runs.
 	prof *Profile
 	// carryRows admits a value wideTokenRow names: the writer emits its low
@@ -40,6 +41,7 @@ func serializeArchiveReferences(roots []*Record) ([]byte, error) {
 		return nil, fmt.Errorf("sav: too many archive roots")
 	}
 	w := newArchiveWriter()
+	w.wideIndices = true
 	for _, root := range roots {
 		if err := w.reference(root, 0); err != nil {
 			return nil, err
@@ -59,7 +61,7 @@ func (w *archiveWriter) word(v uint16)  { w.put(binary.LittleEndian.AppendUint16
 func (w *archiveWriter) dword(v uint32) { w.put(binary.LittleEndian.AppendUint32(nil, v)) }
 
 func (w *archiveWriter) takeIndex() (uint16, error) {
-	if w.next == 0 || w.next&instanceTagBit != 0 {
+	if w.next == 0 || !w.wideIndices && w.next >= instanceTagBit {
 		return 0, fmt.Errorf("sav: archive index space exhausted")
 	}
 	index := w.next
@@ -79,6 +81,9 @@ func (w *archiveWriter) reference(r *Record, depth int) error {
 		return w.err
 	}
 	if index, ok := w.objects[r]; ok {
+		if index >= instanceTagBit {
+			w.word(instanceTagBit)
+		}
 		w.word(index)
 		return w.err
 	}
@@ -87,7 +92,12 @@ func (w *archiveWriter) reference(r *Record, depth int) error {
 		return fmt.Errorf("sav: no archive programme for class %q", r.Class)
 	}
 	if index, ok := w.classes[r.Class]; ok {
-		w.word(instanceTagBit | index)
+		if index >= instanceTagBit-1 {
+			w.word(instanceTagBit)
+			w.word(index)
+		} else {
+			w.word(instanceTagBit | index)
+		}
 	} else {
 		index, err := w.takeIndex()
 		if err != nil {

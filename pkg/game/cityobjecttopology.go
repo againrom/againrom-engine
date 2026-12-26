@@ -336,7 +336,7 @@ func cityTopologyRefs(r *sav.DocumentRecordData, name string) ([]uint16, bool, e
 // Record supplements are attached by the restore path that has them, so an edit
 // of an ordinary value cannot alter graph identity.
 func captureCityObjectTopology(doc *sav.DocumentData, actors []cityActorObjectBinding, owned []currentOwnedObject, nextID sim.SavedObjectID) (*cityObjectTopology, map[uint16]sim.SavedObjectID, error) {
-	if doc == nil || doc.Version != sav.DocumentDataVersion || len(doc.Objects) > (1<<15)-1 {
+	if doc == nil || doc.Version != sav.DocumentDataVersion || len(doc.Objects) > sav.MaxArchiveIndex {
 		return nil, nil, fmt.Errorf("city topology needs a bounded ordinary document")
 	}
 	count := 0

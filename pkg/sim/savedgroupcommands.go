@@ -354,12 +354,10 @@ func (w *World) syncSourceGroupSelectors() {
 }
 
 func (w *World) handOverSaved(i int, player uint32) {
-	// PARTY-JOIN-025 constructs directly in the destination Player; it does
-	// not call the ordinary command wrapper's first-rejected cleanup. An owner
-	// given his own unit again and again keeps no Group each time emptied.
-	if w.entities[i].Owner == player {
-		w.dropSpentCommandGroups(player)
-	}
+	// PARTY-JOIN-025 constructs directly in the destination Player. Clean up
+	// only spent command Groups there, including on a return to any earlier
+	// owner. Imported empty Groups keep their relative order and identities.
+	w.dropSpentCommandGroups(player)
 	if !w.newSavedCommandGroup([]int{i}, orderStandGround, cell{}, false, w.uniqueSavedPlayerSlot(player), false) {
 		return
 	}

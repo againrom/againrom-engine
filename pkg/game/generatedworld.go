@@ -172,7 +172,7 @@ func (c *generatedDocumentBuilder) reserveCurrentWorld(w *sim.World) error {
 	return nil
 }
 func (c *generatedDocumentBuilder) append(r sav.DocumentRecordData) (uint16, error) {
-	if len(c.doc.Objects) >= 0x7fff {
+	if len(c.doc.Objects) >= sav.MaxArchiveIndex {
 		return 0, fmt.Errorf("generated world exceeds object reference range")
 	}
 	c.doc.Objects = append(c.doc.Objects, r)

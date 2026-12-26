@@ -1167,25 +1167,30 @@ func StoreEngineDocument(data DocumentData, engine []byte) (DocumentData, error)
 // value record at the leaf's path is the original's. A leaf that does not
 // validate, or does not hold an Asg& document, refuses.
 func EngineDocument(saved []byte) ([]byte, error) {
+	engine, _, err := EngineDocumentWithProfileWidth(saved)
+	return engine, err
+}
+
+func EngineDocumentWithProfileWidth(saved []byte) ([]byte, bool, error) {
 	if p, ok := ProfileOf(saved); !ok || p.form == nil {
-		return saved, nil
+		return saved, false, nil
 	}
 	doc, err := DecodeDocumentData(saved)
 	if err != nil {
 		if f, openErr := Open(saved); openErr == nil && f.carriesLeaf(nativeFormLeaf) {
-			return nil, fmt.Errorf("sav: the engine document leaf does not decode: %w", err)
+			return nil, false, fmt.Errorf("sav: the engine document leaf does not decode: %w", err)
 		}
-		return saved, nil
+		return saved, false, nil
 	}
 	engine, found, err := nativeFormLeaf.lookupPayload(doc.State)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if !found {
-		return saved, nil
+		return saved, false, nil
 	}
 	if p, ok := ProfileOf(engine); !ok || p != FirstGame {
-		return nil, fmt.Errorf("sav: the engine document leaf holds no Asg& document")
+		return nil, false, fmt.Errorf("sav: the engine document leaf holds no Asg& document")
 	}
-	return bytes.Clone(engine), nil
+	return bytes.Clone(engine), doc.WideArchive(), nil
 }

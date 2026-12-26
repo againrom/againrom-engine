@@ -483,6 +483,30 @@ func TestCityObjectProjectionOrdinaryReferenceEditsRetainNodeIdentities(t *testi
 	}
 }
 
+func TestTownWideStackKeepsOnePackSlot(t *testing.T) {
+	raw, newFront := cityProjectionSource(t)
+	f := cityProjectionLoad(t, raw, newFront)
+	member := &f.Carried[0]
+	stacks := slices.Clone(member.Carry.OrderedStacks)
+	stacks[1].Count, stacks[1].ObjectID = 65537, 0
+	if err := mapload.UpdatePartyLoadOrdered(*member, member, f.Table, false, false, stacks); err != nil {
+		t.Fatal(err)
+	}
+	s, _, err := f.Snapshot(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err = f.ExportCurrentSave(s, "wide town pack")
+	if err != nil || saveExtOf(raw) != ".savx" {
+		t.Fatal("wide stack did not produce SAVX", err)
+	}
+	cold := cityProjectionLoad(t, raw, newFront)
+	got := cold.Carried[0].Carry.OrderedStacks
+	if len(got) != len(stacks) || got[1].Count != stacks[1].Count || got[1].ObjectID != 0 || got[1].Code != stacks[1].Code {
+		t.Fatal("wide stack split, changed count or gained an identity")
+	}
+}
+
 func TestCityObjectProjectionCurrentNativeIDsSurviveTwoCycles(t *testing.T) {
 	raw, newFront := cityProjectionSource(t)
 	f := cityProjectionLoad(t, raw, newFront)

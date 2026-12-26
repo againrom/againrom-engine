@@ -72,7 +72,7 @@ func currentItemPolicy(v sim.ItemStack, object uint16) currentOwnedObject {
 		def := v.SourceEquipment.DefinitionRow
 		row.DefinitionRow = &def
 	}
-	if v.ObjectID != 0 && object != 0 && v.Count > 65535 {
+	if object != 0 && v.Count > 65535 {
 		row.CountLift = &currentItemCountLift{Wire: 65535, Lift: v.Count - 65535}
 	}
 	return row
@@ -82,7 +82,7 @@ func readCurrentItem(doc *sav.DocumentData, row currentOwnedObject, table *maplo
 	if err := validateNativeItemRecordPolicy(row); err != nil {
 		return sim.SavedItemObject{}, err
 	}
-	if err := validateCurrentItemCount(row); err != nil {
+	if err := validateCurrentItemCount(row, doc != nil && doc.World == nil); err != nil {
 		return sim.SavedItemObject{}, err
 	}
 	v, err := savedItemRecord(doc, row.Object)
@@ -138,6 +138,9 @@ func captureCurrentObjects(state *SnapshotSAVDocument, w *sim.World) (*currentOb
 	seen := map[uint16]bool{}
 	itemPolicy := func(v sim.ItemStack, object uint16) currentOwnedObject {
 		seen[object] = true
+		if v.ObjectID == 0 {
+			v.Count = min(v.Count, 65535)
+		}
 		return currentItemPolicy(v, object)
 	}
 	if r != nil {
@@ -378,7 +381,7 @@ func restoreCurrentObjects(ms *Mission, g *currentObjectGraph, rows []currentOwn
 		if p := row.Range; p != nil && (row.Kind != 3 || row.Object == 0 || row.ID == 0 || !p.Wire.Present || p.Wire.ID < 1 || p.Wire.ID > sim.BookWireSlots || p.Wire.Range == p.Value) {
 			return nil, fmt.Errorf("invalid current Spell range operand")
 		}
-		if err := validateCurrentItemCount(row); err != nil {
+		if err := validateCurrentItemCount(row, false); err != nil {
 			return nil, err
 		}
 		if err := validateCurrentObjectIdentityAbsence(row, legacy); err != nil {

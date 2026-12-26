@@ -82,13 +82,17 @@ func TestCurrentBoundItemCountKeepsOrdinaryEditsAndAliases(t *testing.T) {
 func TestCurrentBoundItemCountRejectsMalformedWidth(t *testing.T) {
 	for _, lift := range []currentItemCountLift{{}, {Wire: 0, Lift: 65536}, {Wire: 65535}, {Wire: 1, Lift: 1}, {Wire: 65535, Lift: ^uint32(0)}} {
 		row := currentOwnedObject{Kind: 1, ID: 1, Object: 1, CountLift: &lift}
-		if validateCurrentItemCount(row) == nil {
+		if validateCurrentItemCount(row, false) == nil {
 			t.Fatal("invalid native count operand accepted", lift)
 		}
 	}
 	valid := currentOwnedObject{Kind: 1, ID: 1, Object: 1, CountLift: &currentItemCountLift{Wire: 65535, Lift: ^uint32(0) - 65535}}
-	if err := validateCurrentItemCount(valid); err != nil {
+	if err := validateCurrentItemCount(valid, false); err != nil {
 		t.Fatal("full uint32 native count refused", err)
+	}
+	town := currentOwnedObject{Kind: 1, Object: 1, NativeRecordKnown: true, CountLift: valid.CountLift}
+	if validateCurrentItemCount(town, true) != nil || validateCurrentItemCount(town, false) == nil {
+		t.Fatal("only town items may carry a count without a registry ID")
 	}
 	for _, invalid := range []currentOwnedObject{
 		{Kind: 1, Object: 1, CountLift: valid.CountLift},
@@ -96,7 +100,7 @@ func TestCurrentBoundItemCountRejectsMalformedWidth(t *testing.T) {
 		{Kind: 2, ID: 1, Object: 1, CountLift: valid.CountLift},
 		{Kind: 1, ID: 1, Object: 1, Item: &sim.SavedItemObject{}, CountLift: valid.CountLift},
 	} {
-		if validateCurrentItemCount(invalid) == nil {
+		if validateCurrentItemCount(invalid, false) == nil {
 			t.Fatal("count operand accepted without a sole ordinary bound Item")
 		}
 	}

@@ -326,7 +326,9 @@ type cityArchiveWriter struct {
 }
 
 func newCityArchiveWriter() *cityArchiveWriter {
-	return &cityArchiveWriter{archiveWriter: newArchiveWriter(), records: map[*cityObject]*Record{}}
+	w := newArchiveWriter()
+	w.wideIndices = true
+	return &cityArchiveWriter{archiveWriter: w, records: map[*cityObject]*Record{}}
 }
 
 func (w *cityArchiveWriter) reference(obj *cityObject) error {

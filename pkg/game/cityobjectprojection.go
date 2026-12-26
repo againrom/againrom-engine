@@ -18,7 +18,6 @@ type cityObjectProjection struct {
 	effects map[sim.SavedObjectID]sim.ItemEffect
 	spells  map[sim.SavedObjectID]sim.SourceItemSpell
 	indices map[sim.SavedObjectID]uint16
-	chunks  map[sim.SavedObjectID][]uint16
 }
 
 func (p *cityObjectProjection) currentItemValue(node cityItemTopology, native sim.ItemStack, table *mapload.Table) (sim.ItemInstance, error) {
@@ -370,7 +369,7 @@ func newCityObjectProjection(source *cityObjectTopology, party []mapload.PartyMe
 }
 
 func (p *cityObjectProjection) emit(b *generatedDocumentBuilder, a *currentActionData) error {
-	p.indices, p.chunks = map[sim.SavedObjectID]uint16{}, map[sim.SavedObjectID][]uint16{}
+	p.indices = map[sim.SavedObjectID]uint16{}
 	token := func() sim.SavedObjectToken {
 		v := sim.SavedObjectToken{Identity: b.identity(), T0E: 0x21}
 		v.Position[4], v.Position[5] = 128, 128
@@ -438,70 +437,60 @@ func (p *cityObjectProjection) emit(b *generatedDocumentBuilder, a *currentActio
 		if err != nil {
 			return err
 		}
-		for remaining := native.Count; remaining != 0; remaining -= min(remaining, uint32(65535)) {
-			count := min(remaining, uint32(65535))
-			id := node.ID
-			if remaining != native.Count {
-				var err error
-				id, err = mintCityObjectID(&p.graph.NextID)
-				if err != nil {
-					return err
-				}
-			}
-			var sequence sim.SavedObjectID
-			row, _, _, err := cityItemRecord(sim.StackItem(value, count), b.table, func() (sim.SavedObjectID, sim.SavedObjectToken, error) {
-				sequence++
-				if sequence == 1 {
-					if source, present := p.graph.ItemRecords[node.ID]; present {
-						current := source.Token
-						if current.Identity == 0 {
-							current.Identity = b.identity()
-						}
-						return sequence, current, nil
+		count := min(native.Count, uint32(65535))
+		id := node.ID
+		var sequence sim.SavedObjectID
+		row, _, _, err := cityItemRecord(sim.StackItem(value, count), b.table, func() (sim.SavedObjectID, sim.SavedObjectToken, error) {
+			sequence++
+			if sequence == 1 {
+				if source, present := p.graph.ItemRecords[node.ID]; present {
+					current := source.Token
+					if current.Identity == 0 {
+						current.Identity = b.identity()
 					}
-				}
-				return sequence, token(), nil
-			})
-			if err != nil {
-				return err
-			}
-			if source, present := p.graph.ItemRecords[node.ID]; present {
-				// RuntimeID and other token bytes are loaded document state when
-				// the current Item has no owner for them. ConstructSavedItem
-				// necessarily writes the current definition row, so retain the
-				// source row for an untyped Item whose current definition row is
-				// absent. This keeps a zero/opaque source token from becoming a
-				// generated identity on a city SAVE/LOAD cycle.
-				row.Token.RuntimeID = source.Token.RuntimeID
-				if value.SourceEquipment.Class == 0 && value.SourceEquipment.DefinitionRow == 0 {
-					row.Token.T0C = source.Token.T0C
+					return sequence, current, nil
 				}
 			}
-			row.ID, row.Effects, row.Spell = id, slices.Clone(node.Effects), node.Spell
-			if source, present := p.graph.ItemRecords[node.ID]; present {
-				row.F45, row.F46, row.F47, row.F48 = source.F45, source.F46, source.F47, source.F48
-			}
-			record, err := savedCurrentItemRecord(row, p.indices)
-			if err != nil {
-				return err
-			}
-			supplement := currentActionObject{}
-			if source, present := p.graph.ItemRecords[node.ID]; present && id == node.ID {
-				source := source
-				source.Value = source.Value.Clone()
-				source.Effects = slices.Clone(source.Effects)
-				supplement.Item = &source
-			}
-			if err := appendNode(id, record, supplement); err != nil {
-				return err
-			}
-			p.chunks[node.ID] = append(p.chunks[node.ID], p.indices[id])
-			policy := currentItemPolicy(native, p.indices[id])
-			if err := captureCurrentItemAbsence(&b.doc, &policy); err != nil {
-				return err
-			}
-			a.Ownership = append(a.Ownership, policy)
+			return sequence, token(), nil
+		})
+		if err != nil {
+			return err
 		}
+		if source, present := p.graph.ItemRecords[node.ID]; present {
+			// RuntimeID and other token bytes are loaded document state when
+			// the current Item has no owner for them. ConstructSavedItem
+			// necessarily writes the current definition row, so retain the
+			// source row for an untyped Item whose current definition row is
+			// absent. This keeps a zero/opaque source token from becoming a
+			// generated identity on a city SAVE/LOAD cycle.
+			row.Token.RuntimeID = source.Token.RuntimeID
+			if value.SourceEquipment.Class == 0 && value.SourceEquipment.DefinitionRow == 0 {
+				row.Token.T0C = source.Token.T0C
+			}
+		}
+		row.ID, row.Effects, row.Spell = id, slices.Clone(node.Effects), node.Spell
+		if source, present := p.graph.ItemRecords[node.ID]; present {
+			row.F45, row.F46, row.F47, row.F48 = source.F45, source.F46, source.F47, source.F48
+		}
+		record, err := savedCurrentItemRecord(row, p.indices)
+		if err != nil {
+			return err
+		}
+		supplement := currentActionObject{}
+		if source, present := p.graph.ItemRecords[node.ID]; present {
+			source := source
+			source.Value = source.Value.Clone()
+			source.Effects = slices.Clone(source.Effects)
+			supplement.Item = &source
+		}
+		if err := appendNode(id, record, supplement); err != nil {
+			return err
+		}
+		policy := currentItemPolicy(native, p.indices[id])
+		if err := captureCurrentItemAbsence(&b.doc, &policy); err != nil {
+			return err
+		}
+		a.Ownership = append(a.Ownership, policy)
 	}
 	slices.SortFunc(a.Objects, func(x, y currentActionObject) int {
 		if x.ID < y.ID {
@@ -603,7 +592,7 @@ func (p *cityObjectProjection) packRefs(b *generatedDocumentBuilder, root cityPa
 			refs = append(refs, 0)
 			continue
 		}
-		refs = append(refs, p.chunks[id]...)
+		refs = append(refs, p.indices[id])
 		v := p.items[id]
 		weight = intmath.Clamp32(int64(weight) + int64(currentCityItem(v.Instance(), b.table).Weight)*int64(v.Count))
 	}

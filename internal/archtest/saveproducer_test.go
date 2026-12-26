@@ -152,6 +152,7 @@ func (*Fog) Plane(int) []byte { return nil }
 func NativeActions(DocumentStateData) ([]byte, bool, error) { return nil, false, nil }
 func NativeMods(DocumentStateData) ([]byte, bool, error) { return nil, false, nil }
 func EngineDocument([]byte) ([]byte, error) { return nil, nil }
+func EngineDocumentWithProfileWidth([]byte) ([]byte, bool, error) { return nil, false, nil }
 func ReserveDocumentKeys(DocumentData, int) ([]uint32, error) { return nil, nil }
 func CommandOfOrder([]byte) []byte { return nil }
 func CommandWithOrder(_, _ []byte) []byte { return nil }

@@ -9,10 +9,11 @@ type currentItemCountLift struct {
 	Lift uint32
 }
 
-func validateCurrentItemCount(row currentOwnedObject) error {
+func validateCurrentItemCount(row currentOwnedObject, town bool) error {
 	if lift := row.CountLift; lift != nil {
 		count := uint64(lift.Wire) + uint64(lift.Lift)
-		if row.Kind != 1 || row.ID == 0 || row.Object == 0 || row.Item != nil || lift.Wire == 0 || lift.Lift == 0 || count <= 65535 || count > uint64(^uint32(0)) {
+		unbound := row.ID == 0 && (!town || !row.NativeRecordKnown && row.NativeRecordAnchor == nil)
+		if row.Kind != 1 || unbound || row.Object == 0 || row.Item != nil || lift.Wire == 0 || lift.Lift == 0 || count <= 65535 || count > uint64(^uint32(0)) {
 			return fmt.Errorf("invalid current Item count width operand")
 		}
 	}

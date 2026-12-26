@@ -522,9 +522,9 @@ func (r *Record) value(name string) uint32 {
 	return r.Value[name]
 }
 
-// The CArchive object-reference tags. A tag of 0 is the null arm, 0xffff
-// introduces a new class, the high bit names a class already introduced, and
-// anything else is a back-reference to an object already read (SAV-STREAM-013).
+// SAV-STREAM-013: zero is null, 0xffff a new class, a high bit a known class,
+// other tags name prior objects. SAVX uses the unused class-zero tag 0x8000
+// before a full 16-bit index. That index names either a class or an object.
 const (
 	nullTag     = 0x0000
 	newClassTag = 0xffff
@@ -601,6 +601,18 @@ func (w *walker) object(depth int) (*Record, error) {
 			return nil, err
 		}
 		return w.body(name, depth)
+	case tag == instanceTagBit:
+		index, err := w.u16()
+		if err != nil {
+			return nil, err
+		}
+		if name, ok := w.classes[index]; ok && index >= instanceTagBit-1 {
+			return w.body(name, depth)
+		}
+		if rec := w.objects[index]; rec != nil && index >= instanceTagBit {
+			return rec, nil
+		}
+		return nil, fmt.Errorf("sav: invalid extended archive reference %d at %d", index, w.Off-4)
 	case tag&instanceTagBit != 0:
 		name, ok := w.classes[tag&^instanceTagBit]
 		if !ok {
@@ -639,7 +651,7 @@ func (w *walker) classRecord() (string, error) {
 	}
 	text, _ := w.Take(n, "")
 	name := string(text)
-	if w.next == 0 || w.next&instanceTagBit != 0 {
+	if w.next == 0 {
 		return "", fmt.Errorf("sav: archive class index space exhausted at %d", w.Off)
 	}
 	w.classes[w.next] = name
@@ -658,7 +670,7 @@ func (w *walker) body(class string, depth int) (*Record, error) {
 		return nil, fmt.Errorf("sav: class %s has no serialization programme, so the walk "+
 			"cannot step over its record", class)
 	}
-	if w.next == 0 || w.next&instanceTagBit != 0 {
+	if w.next == 0 {
 		return nil, fmt.Errorf("sav: archive object index space exhausted at %d", w.Off)
 	}
 	rec := newRecord(class, w.Off, w.next)

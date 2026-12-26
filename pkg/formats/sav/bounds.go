@@ -4,7 +4,7 @@ package sav
 // Writing knows none: a save is never refused for its size.
 const (
 	// MaxSaveFile is the largest file a save is read from. The archive names
-	// at most 32767 objects, which with their continuation rows stay far
+	// at most 65535 objects, which with their continuation rows stay far
 	// under it.
 	MaxSaveFile = 256 << 20
 	// MaxSaveData is the most bytes one part of that file may unpack to.

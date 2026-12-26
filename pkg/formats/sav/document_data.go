@@ -17,7 +17,8 @@ import (
 const DocumentDataVersion uint32 = 1
 
 const (
-	maxDocumentDataObjects  = int(instanceTagBit) - 1
+	MaxArchiveIndex         = 1<<16 - 1
+	maxDocumentDataObjects  = MaxArchiveIndex
 	maxDocumentDataElements = 1 << 20
 	maxDocumentDataDepth    = 64
 	maxDocumentRecordFields = 128
@@ -139,6 +140,17 @@ type DocumentStateData struct {
 	RootKind         uint32
 	DirectoryRecords []CityStateDirectoryData
 	ValueRecords     []CityStateRecordData
+}
+
+func (d *DocumentData) WideArchive() bool {
+	if len(d.Objects)*2 < instanceTagBit {
+		return false
+	}
+	classes := make(map[string]bool)
+	for i := range d.Objects {
+		classes[d.Objects[i].Class] = true
+	}
+	return len(d.Objects)+len(classes) >= instanceTagBit
 }
 
 // DecodeDocumentData reads a complete supported city or world SAV into an

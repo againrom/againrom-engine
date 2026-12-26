@@ -407,6 +407,7 @@ func writeArchiveDocument(d *archiveDocument, carryRows bool) ([]byte, []tokenRo
 	}
 	w := newArchiveWriter()
 	w.prof, w.carryRows = d.profile(), carryRows
+	w.wideIndices = true
 	b, err := w.archiveDocument(d)
 	if err != nil {
 		return nil, nil, err

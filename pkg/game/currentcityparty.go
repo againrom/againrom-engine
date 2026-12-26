@@ -124,7 +124,7 @@ func restoreCurrentCityParty(doc *sav.DocumentData, a *currentActionData, table 
 	if a == nil || a.Party == nil {
 		return nil, nil, false, nil
 	}
-	if doc == nil || doc.World != nil || len(doc.Objects) > 0x7fff || len(a.Party) > len(doc.Objects) || len(a.Party) == 0 || len(a.Roster) != 0 {
+	if doc == nil || doc.World != nil || len(doc.Objects) > sav.MaxArchiveIndex || len(a.Party) > len(doc.Objects) || len(a.Party) == 0 || len(a.Roster) != 0 {
 		return nil, nil, false, fmt.Errorf("invalid current city member population")
 	}
 	if err := bindCurrentPartyRecords(a, doc); err != nil {
@@ -331,6 +331,7 @@ func currentOrdinaryPartyState(doc *sav.DocumentData, actor uint16, p currentPar
 	if policy.OrderedStacks {
 		state.Stacks = make([]sim.ItemStack, 0, len(refs))
 	}
+	var effects uint64
 	for ordinal, ref := range refs {
 		if equipped[uint32(ordinal)] {
 			continue
@@ -339,7 +340,8 @@ func currentOrdinaryPartyState(doc *sav.DocumentData, actor uint16, p currentPar
 		if err != nil {
 			return nil, err
 		}
-		if uint64(len(state.Items))+uint64(v.Count) > 65536 {
+		effects += uint64(v.Count) * uint64(len(v.Effects))
+		if uint64(len(state.Items))+uint64(v.Count) > sim.MaxOriginalHoldingValues || effects > sav.MaxSaveData/8 {
 			return nil, fmt.Errorf("current city pack exceeds native item bound")
 		}
 		for count := v.Count; count > 0; count-- {

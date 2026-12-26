@@ -132,7 +132,6 @@ func TestSavedGroupAndOrderFields1115LateRefusalsAreAtomic(t *testing.T) {
 		{"lost unbound member", func(_ *sav.DocumentRecordData, _ *sim.SavedGroup, m *[]uint16) { (*m)[2] = 0 }},
 		{"lost native zero member", func(_ *sav.DocumentRecordData, _ *sim.SavedGroup, m *[]uint16) { (*m)[0] = 0 }},
 		{"invented null member", func(_ *sav.DocumentRecordData, _ *sim.SavedGroup, m *[]uint16) { (*m)[1] = 31 }},
-		{"mapped index bound", func(_ *sav.DocumentRecordData, _ *sim.SavedGroup, m *[]uint16) { (*m)[2] = 0x8000 }},
 		{"list bound", func(_ *sav.DocumentRecordData, g *sim.SavedGroup, _ *[]uint16) { g.Path = make([]uint16, 65537) }},
 		{"existing list bound", func(r *sav.DocumentRecordData, _ *sim.SavedGroup, _ *[]uint16) { r.Counts[2].Count = 65537 }},
 	} {
@@ -193,9 +192,9 @@ func TestSavedGroupAndOrderFields1115EmptyAndListBounds(t *testing.T) {
 		members := make([]uint16, length)
 		if length > 0 {
 			g.Members[length-1] = sim.SavedGroupMember{Bound: true}
-			members[length-1] = 0x7fff
+			members[length-1] = 0xffff
 		}
-		if err := projectSavedGroupFields(&r, g, members, 0, 0); err != nil || int(r.Counts[0].Count) != length || len(r.RefSlots[0].Objects) != length || (length > 0 && r.RefSlots[0].Objects[length-1] != 0x7fff) {
+		if err := projectSavedGroupFields(&r, g, members, 0, 0); err != nil || int(r.Counts[0].Count) != length || len(r.RefSlots[0].Objects) != length || (length > 0 && r.RefSlots[0].Objects[length-1] != 0xffff) {
 			t.Fatal("maximum count/nulls/local reference", length, err)
 		}
 	}

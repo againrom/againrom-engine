@@ -193,7 +193,33 @@ func TestArchive1115RefusesInvalidGraphsWithoutOutput(t *testing.T) {
 		})
 	}
 	w := newArchiveWriter()
-	w.next = 0x8000
+	doc := DocumentData{Objects: make([]DocumentRecordData, 0x7ffe)}
+	for i := range doc.Objects {
+		doc.Objects[i].Class = "Item"
+	}
+	if doc.WideArchive() {
+		t.Fatal("last ordinary archive index forced SAVX")
+	}
+	doc.Objects[0].Class = "Sack"
+	if !doc.WideArchive() {
+		t.Fatal("class introductions did not count toward SAVX")
+	}
+	w.next, w.wideIndices = 0x7fff, true
+	other := *original[0]
+	for _, r := range []*Record{original[0], &other, original[0]} {
+		if err := w.reference(r, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reader := &walker{Cursor: bytecursor.Cursor{B: w.b}, next: 0x7fff, classes: map[uint16]string{}, objects: map[uint16]*Record{}}
+	for _, want := range []uint16{0x8000, 0x8001, 0x8000} {
+		got, err := reader.object(0)
+		if err != nil || got == nil || got != reader.objects[want] {
+			t.Fatalf("extended reference %#x: %v", want, err)
+		}
+	}
+	w = newArchiveWriter()
+	w.next, w.wideIndices = 0xffff, true
 	if err := w.reference(original[0], 0); err == nil || !strings.Contains(err.Error(), "index") {
 		t.Fatal("unbounded archive index")
 	}

@@ -18,13 +18,16 @@ import (
 // can hold is a repair and no excess. A second-game creature's damage pair is
 // asked of the code its record keeps it in, not of the two bytes.
 func exceedsSAV(saved []byte) bool {
-	engine, err := sav.EngineDocument(saved)
+	engine, wideProfile, err := sav.EngineDocumentWithProfileWidth(saved)
 	if err != nil {
 		return false
 	}
 	doc, err := sav.DecodeDocumentData(engine)
 	if err != nil {
 		return false
+	}
+	if wideProfile || doc.WideArchive() {
+		return true
 	}
 	if sav.MayCarryNativeMods(engine) && markHoldsOwnItems(doc) || saveHoldsStruckCast(doc) {
 		return true

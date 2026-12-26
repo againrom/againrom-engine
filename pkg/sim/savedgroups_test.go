@@ -70,6 +70,23 @@ func TestSavedGroupsMoveOrderAndEmptyDispatch(t *testing.T) {
 	}
 }
 
+func TestAlternatingHandoversKeepCommandGroupsBounded(t *testing.T) {
+	w := savedGroupWorld(t)
+	importSavedGroupPlayers(t, w, []SavedGroupPlayer{{101, 1}, {201, 2}}, []SavedGroupContainer{{GroupID: 71, PlayerID: 101}, {GroupID: 72, PlayerID: 201}})
+	for n := range 32 {
+		dest := uint32(2 - n%2)
+		w.handOver(0, dest)
+		g := w.savedGroupFor(10)
+		if g == nil || g.ID != uint32(73+n) || g.Owner.Owner != dest || w.entities[0].Owner != dest {
+			t.Fatalf("handover %d lost the fresh group or destination", n)
+		}
+		if len(w.savedGroups.Groups) > 4 || w.savedGroupByID(72) == nil {
+			t.Fatalf("handover %d retained spent groups or removed an imported group", n)
+		}
+	}
+	roundTripSavedGroupPlayers1115(t, w)
+}
+
 func TestSavedGroupsSuccessorIsMutationSensitive(t *testing.T) {
 	w := savedGroupWorld(t)
 	g := &w.savedGroups.Groups[0]

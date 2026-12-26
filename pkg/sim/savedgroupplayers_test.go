@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func importSavedGroupPlayers1115(t *testing.T, w *World, players []SavedGroupPlayer, containers []SavedGroupContainer) {
+func importSavedGroupPlayers(t *testing.T, w *World, players []SavedGroupPlayer, containers []SavedGroupContainer) {
 	t.Helper()
 	if err := w.ImportSavedGroupPlayers(players, containers); err != nil {
 		t.Fatal(err)
@@ -67,7 +67,7 @@ func TestSavedGroupPlayers1115PresenceAndDetachedImport(t *testing.T) {
 	players := []SavedGroupPlayer{{ID: 101, Slot: 1}, {ID: 102, Slot: 1}, {ID: 201, Slot: 2}}
 	containers := []SavedGroupContainer{{GroupID: 71, PlayerID: 102}, {GroupID: 72, PlayerID: 201}}
 	beforeHash := w.Hash()
-	importSavedGroupPlayers1115(t, w, players, containers)
+	importSavedGroupPlayers(t, w, players, containers)
 	if w.Hash() == beforeHash {
 		t.Fatal("present Player/container registry is absent from hashed state")
 	}
@@ -110,7 +110,7 @@ func TestSavedGroupPlayers1115PresentEmptyIsNotAbsent(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := w.Hash()
-	importSavedGroupPlayers1115(t, w, nil, nil)
+	importSavedGroupPlayers(t, w, nil, nil)
 	if players, present := w.SavedGroupPlayers(); !present || len(players) != 0 || w.Hash() == before {
 		t.Fatal("present-empty Player registry collapsed into absence", players, present)
 	}
@@ -167,7 +167,7 @@ func TestSavedGroupPlayers1115MalformedImportIsAtomic(t *testing.T) {
 func TestSavedGroupPlayers1115SlotsAreNotIdentityOrFixedPlayerCount(t *testing.T) {
 	w := savedGroupWorld(t)
 	players := []SavedGroupPlayer{{ID: 1, Slot: 0}, {ID: 4000, Slot: ^uint32(0)}}
-	importSavedGroupPlayers1115(t, w, players, []SavedGroupContainer{{GroupID: 71, PlayerID: 1}, {GroupID: 72, PlayerID: 4000}})
+	importSavedGroupPlayers(t, w, players, []SavedGroupContainer{{GroupID: 71, PlayerID: 1}, {GroupID: 72, PlayerID: 4000}})
 	fresh := roundTripSavedGroupPlayers1115(t, w)
 	if got, present := fresh.SavedGroupPlayers(); !present || !reflect.DeepEqual(got, players) {
 		t.Fatal("semantic slot was range-clamped or treated as file-local identity", got, present)
@@ -177,7 +177,7 @@ func TestSavedGroupPlayers1115SlotsAreNotIdentityOrFixedPlayerCount(t *testing.T
 func TestSavedGroupPlayers1115PlayerSlotAndExactContainerReachHash(t *testing.T) {
 	build := func(slot, container uint32) *World {
 		w := savedGroupWorld(t)
-		importSavedGroupPlayers1115(t, w, []SavedGroupPlayer{{101, slot}, {102, 1}, {201, 2}}, []SavedGroupContainer{{GroupID: 71, PlayerID: container}, {GroupID: 72, PlayerID: 201}})
+		importSavedGroupPlayers(t, w, []SavedGroupPlayer{{101, slot}, {102, 1}, {201, 2}}, []SavedGroupContainer{{GroupID: 71, PlayerID: container}, {GroupID: 72, PlayerID: 201}})
 		return w
 	}
 	base := build(1, 101)
@@ -208,7 +208,7 @@ func TestSavedGroupPlayers1115MalformedGroupReplacementIsAtomic(t *testing.T) {
 	for _, failure := range []string{"unknown-player", "descending-player-blocks", "unknown-before-known", "new-id-below-highwater"} {
 		t.Run(failure, func(t *testing.T) {
 			w := savedGroupWorld(t)
-			importSavedGroupPlayers1115(t, w, []SavedGroupPlayer{{101, 1}, {201, 2}}, []SavedGroupContainer{{GroupID: 71, PlayerID: 101}, {GroupID: 72, PlayerID: 201}})
+			importSavedGroupPlayers(t, w, []SavedGroupPlayer{{101, 1}, {201, 2}}, []SavedGroupContainer{{GroupID: 71, PlayerID: 101}, {GroupID: 72, PlayerID: 201}})
 			groups, orders, _ := w.SavedGroups()
 			switch failure {
 			case "unknown-player":
@@ -250,7 +250,7 @@ func TestSavedGroupPlayers1115OrdinaryCommandContainerResolution(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := savedGroupWorld(t)
-			importSavedGroupPlayers1115(t, w, tc.players, []SavedGroupContainer{{GroupID: 71, PlayerID: 101}, {GroupID: 72, PlayerID: 201}})
+			importSavedGroupPlayers(t, w, tc.players, []SavedGroupContainer{{GroupID: 71, PlayerID: 101}, {GroupID: 72, PlayerID: 201}})
 			groups, orders, _ := w.SavedGroups()
 			groups[0].Members = []SavedGroupMember{{Archive: 1, Entity: 10, Bound: true}}
 			groups[1].Members = []SavedGroupMember{{Archive: 2, Entity: 20, Bound: true}}
@@ -295,7 +295,7 @@ func TestSavedGroupPlayers1115CommandRemovesOnlyFirstPreexistingExactEmpty(t *te
 	if err := w.ImportSavedGroups(groups, orders); err != nil {
 		t.Fatal(err)
 	}
-	importSavedGroupPlayers1115(t, w, []SavedGroupPlayer{{101, 2}, {201, 1}}, []SavedGroupContainer{
+	importSavedGroupPlayers(t, w, []SavedGroupPlayer{{101, 2}, {201, 1}}, []SavedGroupContainer{
 		{GroupID: 600, PlayerID: 201}, {GroupID: 700, PlayerID: 201}, {GroupID: 800, PlayerID: 201}, {GroupID: 900, PlayerID: 101},
 	})
 	w.commandSavedGroup([]int{1, 0, 2}, orderGuard, cell{12, 13})
@@ -313,7 +313,7 @@ func TestSavedGroupPlayers1115CommandRemovesOnlyFirstPreexistingExactEmpty(t *te
 
 func TestSavedGroupPlayers1115UnknownCommandContainerDoesNotClean(t *testing.T) {
 	w := savedGroupWorld(t)
-	importSavedGroupPlayers1115(t, w, []SavedGroupPlayer{{101, 1}, {102, 1}, {201, 2}}, []SavedGroupContainer{{GroupID: 71, PlayerID: 101}, {GroupID: 72, PlayerID: 102}})
+	importSavedGroupPlayers(t, w, []SavedGroupPlayer{{101, 1}, {102, 1}, {201, 2}}, []SavedGroupContainer{{GroupID: 71, PlayerID: 101}, {GroupID: 72, PlayerID: 102}})
 	groups, orders, _ := w.SavedGroups()
 	groups[0].ContainerID, groups[1].ContainerID = 0, 0
 	if err := w.ImportSavedGroups(groups, orders); err != nil {
@@ -338,7 +338,7 @@ func TestSavedGroupPlayers1115NewGroupsEnterEmptyPlayerBlocks(t *testing.T) {
 				// contradictory old exact container deciding admission.
 				w.savedGroups.Groups[0].Members = []SavedGroupMember{{Archive: 3, Entity: 30, Bound: true}}
 			}
-			importSavedGroupPlayers1115(t, w, []SavedGroupPlayer{{101, 1}, {151, 3}, {201, 2}}, []SavedGroupContainer{{GroupID: 71, PlayerID: 201}, {GroupID: 72, PlayerID: 201}})
+			importSavedGroupPlayers(t, w, []SavedGroupPlayer{{101, 1}, {151, 3}, {201, 2}}, []SavedGroupContainer{{GroupID: 71, PlayerID: 201}, {GroupID: 72, PlayerID: 201}})
 			if handover {
 				w.handOver(0, 1)
 			} else {
@@ -376,7 +376,7 @@ func TestSavedGroupPlayers1115HandoverUsesDestinationWithoutCleanup(t *testing.T
 		t.Run(tc.name, func(t *testing.T) {
 			w := savedGroupWorld(t)
 			w.savedGroups.Groups[0].Members = []SavedGroupMember{{Archive: 1, Entity: 10, Bound: true}}
-			importSavedGroupPlayers1115(t, w, tc.players, []SavedGroupContainer{{GroupID: 71, PlayerID: 101}, {GroupID: 72, PlayerID: 201}})
+			importSavedGroupPlayers(t, w, tc.players, []SavedGroupContainer{{GroupID: 71, PlayerID: 101}, {GroupID: 72, PlayerID: 201}})
 			o := w.savedOrder(10)
 			o.State, o.Patrol = 0xa, []uint16{0x1111, 0x1212}
 			o.Raw[8], o.Raw[10], o.Raw[11], o.Raw[0x70] = 7, 25, 26, 13
@@ -413,7 +413,7 @@ func TestSavedGroupPlayers1115IdentityHighwaterSurvivesRemovalAndNativeSave(t *t
 	if err := w.ImportSavedGroups(groups, orders); err != nil {
 		t.Fatal(err)
 	}
-	importSavedGroupPlayers1115(t, w, []SavedGroupPlayer{{101, 1}, {201, 2}}, []SavedGroupContainer{{GroupID: 71, PlayerID: 101}, {GroupID: 900, PlayerID: 101}})
+	importSavedGroupPlayers(t, w, []SavedGroupPlayer{{101, 1}, {201, 2}}, []SavedGroupContainer{{GroupID: 71, PlayerID: 101}, {GroupID: 900, PlayerID: 101}})
 	w.commandSavedGroup([]int{0, 1}, orderGuard, cell{12, 13})
 	if g := w.savedGroupFor(10); g.ID != 901 || w.savedGroupByID(900) != nil {
 		t.Fatal("removing highest preexisting empty Group recycled its identity", g)

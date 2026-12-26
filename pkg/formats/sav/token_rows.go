@@ -166,7 +166,7 @@ func (w *walker) applyFileRows(f *File, complete bool) error {
 	if err != nil || len(rows) == 0 {
 		return err
 	}
-	if !complete {
+	if !complete && w.next != 0 {
 		rows = slices.DeleteFunc(rows, func(r tokenRow) bool { return r.index >= w.next })
 	}
 	return applyTokenRows(rows, func(i uint16) *Record { return w.objects[i] })

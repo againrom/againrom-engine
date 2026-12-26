@@ -422,6 +422,7 @@ func (w *World) walkAllMembers(g *SavedGroup, dispatch func(int)) {
 		return
 	}
 	id := g.ID
+	at := 0
 	m := g.Members[0]
 	for {
 		if !m.Bound {
@@ -436,11 +437,14 @@ func (w *World) walkAllMembers(g *SavedGroup, dispatch func(int)) {
 		if g == nil {
 			return
 		}
-		at := slices.IndexFunc(g.Members, func(v SavedGroupMember) bool { return v.Bound && v.Entity == m.Entity })
+		if at >= len(g.Members) || !g.Members[at].Bound || g.Members[at].Entity != m.Entity {
+			at = slices.IndexFunc(g.Members, func(v SavedGroupMember) bool { return v.Bound && v.Entity == m.Entity })
+		}
 		if at < 0 || at+1 == len(g.Members) {
 			return
 		}
-		m = g.Members[at+1]
+		at++
+		m = g.Members[at]
 	}
 }
 

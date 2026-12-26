@@ -9,10 +9,9 @@ import (
 	"againrom/pkg/sim"
 )
 
-// These are the existing SAV codec's per-list and local-reference limits,
-// not a shipped population. The enclosing document validates aggregate bounds.
+// The SAV codec limits each list separately. The enclosing document
+// checks aggregate bounds and resolves the local references of each Group on import.
 const savedGroupFieldListLimit = 1 << 16
-const savedGroupFieldObjectLimit = 0x7fff
 
 // projectSavedGroupFields updates one existing inline Group. The caller binds
 // members to document-local indices and resolves the two independent keys;
@@ -33,7 +32,7 @@ func projectSavedGroupFields(record *sav.DocumentRecordData, group sim.SavedGrou
 	}
 	for i, member := range members {
 		isNull := !group.Members[i].Bound && group.Members[i].Archive == 0
-		if member > savedGroupFieldObjectLimit || (member == 0) != isNull {
+		if (member == 0) != isNull {
 			return fmt.Errorf("saved SAV Group %d has invalid member binding at %d", group.ID, i)
 		}
 	}
@@ -63,11 +62,6 @@ func projectSavedGroupFields(record *sav.DocumentRecordData, group sim.SavedGrou
 	countIndex, hasCount := sites.counts["Actors"]
 	if !hasSlots || !hasCount || next.Counts[countIndex].Count > savedGroupFieldListLimit || uint64(len(next.RefSlots[rawIndex].Objects)) != uint64(next.Counts[countIndex].Count) {
 		return fmt.Errorf("saved SAV Group has inconsistent Actors slots/count")
-	}
-	for _, member := range next.RefSlots[rawIndex].Objects {
-		if member > savedGroupFieldObjectLimit {
-			return fmt.Errorf("saved SAV Group has an invalid existing local member index")
-		}
 	}
 	next.RefSlots[rawIndex].Objects = slices.Clone(members)
 	next.Counts[countIndex].Count = uint32(len(members))

@@ -155,6 +155,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] You can scroll through long messages at startup to read the crash report and save folder locations.
 - [BASE] Messages still on screen after a victory carry over to the next mission. Time in town counts towards the oldest message.
 - [BASE] The crash report path shows Cyrillic folder names even when the menu font is missing.
+- [BASE] Repeatedly switching a unit between players no longer fills a save with empty groups.
+- [BASE] Large saves now use SAVX for up to 65,535 objects and class entries combined.
+- [BASE] Town packs can now hold more than 65,536 items across a save and reload. Large stacks keep their place and full count in SAVX.
 
 ### For map makers and modders
 
