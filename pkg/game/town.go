@@ -473,6 +473,8 @@ func (t *Town) Arrive() {
 	if t == nil {
 		return
 	}
+	// The hero's route supplies one set of side offers to buildings and their visitors.
+	t.camp = t.campaign()
 	if t.progress == nil {
 		if first, ok := t.camp.TownBegins(); ok && t.main < first {
 			for _, main := range t.camp.Main {

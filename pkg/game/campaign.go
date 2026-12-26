@@ -11,6 +11,7 @@ import (
 	"againrom/pkg/herokind"
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
+	"againrom/pkg/town"
 	"againrom/pkg/vfs"
 )
 
@@ -91,6 +92,7 @@ const (
 type Campaign struct {
 	// movedSides are the sides 1 to 9 a later chapter of the registry listed.
 	movedSides []movedSide
+	sideTown   int
 	// Last retains each installed LastMission flag, including side sections.
 	Last map[int]bool
 	// Declared is [General] TotalMissions as the file states it, or zero
@@ -317,7 +319,7 @@ func (c Campaign) forHero(k herokind.Kind) Campaign {
 		}
 	}
 	c.Auto = auto
-	return c
+	return c.settleChapterZeroSides()
 }
 
 // autoGetMissionValue is the SAV Campaign+0x110 (AutoGetMission) value a
@@ -449,21 +451,6 @@ func (c Campaign) TownBegins() (int, bool) {
 	return c.Offered[i], true
 }
 
-// firstTown is the main mission whose chapter the party's first town shows.
-// Where the links by hero lead to different towns it is the last of them, which
-// the hero of an earlier one still reaches.
-func (c Campaign) firstTown() (town int, ok bool) {
-	if len(c.Links) == 0 {
-		return c.routeTown()
-	}
-	for _, k := range herokind.PictureOrder {
-		if n, reached := c.forHero(k).routeTown(); reached {
-			town, ok = max(town, n), true
-		}
-	}
-	return town, ok
-}
-
 // routeTown is the town the wins from the first mission on lead to, the
 // automatic links of Auto followed (winRoute), else the first main mission
 // from TownBegins on.
@@ -489,14 +476,15 @@ func (c Campaign) routeTown() (int, bool) {
 }
 
 // settleChapterZeroSides moves each side mission 1 to 9 named in a chapter's
-// building lists into the first town's chapter (firstTown), so the ordinary
+// building lists into the first town's chapter (routeTown), so the ordinary
 // offer path hands it out in the first town reached. An inn entry moves with
 // its NPC; no town, no move.
 func (c Campaign) settleChapterZeroSides() Campaign {
-	target, ok := c.firstTown()
-	if !ok {
+	target, ok := c.routeTown()
+	if !ok || c.sideTown == target {
 		return c
 	}
+	c.sideTown = target
 	c.movedSides = slices.DeleteFunc(slices.Clone(c.movedSides), func(s movedSide) bool { return s.from <= target })
 	for i := range c.movedSides {
 		c.movedSides[i].to = target
@@ -565,6 +553,17 @@ func (c Campaign) settleChapterZeroSides() Campaign {
 	}
 	chapters[target] = dest
 	c.Chapters = chapters
+	if rows, layered := c.Towns.tavernRows(); layered {
+		book, catalog := *c.Towns, *c.Towns.catalog
+		catalog.Offers = slices.Clone(rows)
+		for i, r := range rows {
+			if r.Kind == town.OfferMission && isChapterZeroSide(r.Topic) && !book.addedOffers[town.TavernTable.Key(r)] {
+				catalog.Offers[i].Stages = []int{target}
+			}
+		}
+		book.catalog = &catalog
+		c.Towns = &book
+	}
 	return c
 }
 

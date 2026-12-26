@@ -417,12 +417,13 @@ func nativeCampaignProjection(f *FrontEnd, s Snapshot) (sav.CampaignProjection, 
 // record is the mission being played; all arrays use this same producer.
 func nativeCampaignProjectionForChapter(f *FrontEnd, s Snapshot, chapter int) (sav.CampaignProjection, error) {
 	fame := fameFromSnapshot(s)
-	t, err := restoreTown(f.Campaign.Value(), s)
+	campaign := f.Campaign.Value().forHero(s.startingHero())
+	t, err := restoreTown(campaign, s)
 	if err != nil {
 		return sav.CampaignProjection{}, err
 	}
-	ch := f.Campaign.Value().chapter(chapter)
-	main := progressRecordFromCampaign(f.Campaign.Value(), chapter).savRecord(false)
+	ch := campaign.chapter(chapter)
+	main := progressRecordFromCampaign(campaign, chapter).savRecord(false)
 	if record := t.currentRecords().record(chapter); record != nil {
 		main = record.savRecord(false)
 	}
@@ -471,12 +472,12 @@ func nativeCampaignProjectionForChapter(f *FrontEnd, s Snapshot, chapter int) (s
 		FirstMapPoint: true,
 		// REG-SCN-063: the scenario's own declared successor, or -1
 		// where [Mission<chapter>] declares none.
-		AutoGetMission: autoGetMissionValue(f.Campaign.Value().forHero(s.startingHero()), chapter),
+		AutoGetMission: autoGetMissionValue(campaign, chapter),
 		LastMission:    lastMissionValue(f.Campaign.Value(), chapter),
 	}
 	if len(out.PermanentMercenaries) == 0 {
 		var implied []int
-		for _, mission := range impliedMercenaryUnlocks(f.Campaign.Value().forHero(s.startingHero()), chapter) {
+		for _, mission := range impliedMercenaryUnlocks(campaign, chapter) {
 			implied = appendMercenaries(implied, f.Campaign.Value().Chapters[mission].EnableMercenary)
 		}
 		out.PermanentMercenaries = u16sFromInts(implied)

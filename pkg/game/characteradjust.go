@@ -298,15 +298,14 @@ func checkAdjust(table *mapload.Table, m mod.Mission) error {
 // makes, at its win, to each person the win does not carry from the map:
 // every waiting record whose key is not of party, the party that won; and
 // of a guest link's waiting party, each member who did not play it, as a
-// waiting record his party takes when it comes back (rejoinWaiting). It
-// reports whether the row adjusts anyone.
-func (f *FrontEnd) adjustRegistry(n int, party []mapload.PartyMember) (bool, error) {
+// waiting record his party takes when it comes back (rejoinWaiting).
+func (f *FrontEnd) adjustRegistry(n int, party []mapload.PartyMember) error {
 	id := f.missionIdentity(n)
 	list := id.adjust()
 	if len(list) == 0 || f.Town == nil {
-		return false, nil
+		return nil
 	}
-	return true, f.adjustRecords(id, list, party)
+	return f.adjustRecords(id, list, party)
 }
 
 // recordHoldings are the items the party that played, the carried party and
@@ -348,7 +347,7 @@ func (f *FrontEnd) adjustRecords(id missionIdentity, list []mod.Adjustment, part
 	}
 	ref, _, err := f.waitingRegistry(g.stash, nil, nil)
 	if err != nil {
-		return err
+		return waitingFailure{err}
 	}
 	var records []*mapload.PartyMember
 	for _, p := range ref {

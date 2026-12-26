@@ -32,7 +32,10 @@ type winInput struct {
 	won    bool
 	// waiver is what the player goes on without; nil where no panel asks him.
 	waiver *winWaiver
+	before *sim.World
 }
+
+type waitingFailure struct{ error }
 
 // winLoss is the word that tells what a won mission cannot bring home.
 type winLoss string
@@ -87,8 +90,12 @@ type winState struct {
 	link int
 	// source and moved are the mission's saved document and the motions the
 	// placed actors held before the carry reset them.
-	source *SnapshotSAVDocument
-	moved  map[sim.EntityID]*mapload.KeptActor
+	source  *SnapshotSAVDocument
+	moved   map[sim.EntityID]*mapload.KeptActor
+	waiting []mapload.PartyMember
+	home    *Town
+	city    *originalCitySaveState
+	waitErr error
 }
 
 // winWrite is one write of a row; a non-empty answer is the refusal.
@@ -163,6 +170,11 @@ func (f *FrontEnd) winRows(seam bool) winRowSet {
 // next try starts from the same party, purse and pools.
 func (f *FrontEnd) finishWin(in winInput) (int, string) {
 	session := f.CampaignSession
+	if in.w != nil {
+		// Normalization publishes a replacement World after the live hire tally.
+		before := *in.w
+		in.before = &before
+	}
 	var stood Town
 	if f.Town != nil {
 		stood = *f.Town
@@ -183,11 +195,15 @@ func (f *FrontEnd) finishWin(in winInput) (int, string) {
 	// rows carry them on; a win the rows refuse puts them back.
 	records := town.snapshotGuest()
 	next, line := -1, ""
-	adjusted, err := f.adjustRegistry(in.n, in.party)
+	err := f.adjustRegistry(in.n, in.party)
 	if err != nil {
 		line = fmt.Sprintf("mission %d won - adjust: %v", in.n, err)
 	}
-	if err == nil || in.leaves(lossChanges, line) {
+	loss := lossChanges
+	if _, failed := err.(waitingFailure); failed {
+		loss = lossWaiting
+	}
+	if err == nil || in.leaves(loss, line) {
 		if err != nil {
 			town.guest = records.clone()
 		}
@@ -195,13 +211,14 @@ func (f *FrontEnd) finishWin(in winInput) (int, string) {
 	}
 	if next < 0 {
 		f.CampaignSession = session
+		if in.w != nil {
+			*in.w = *in.before
+		}
 	}
 	if next < 0 && town != nil {
 		*town = stood
 		_ = seatTownCarriers(townWinRefused, carrierTown{t: town, s: kept})
-		if adjusted {
-			town.guest = records
-		}
+		town.guest = records
 	}
 	return next, line
 }
@@ -239,6 +256,13 @@ func carryWin(f *FrontEnd, in winInput, s *winState) string {
 	var placed []sim.EntityID
 	if s.id.guest {
 		placed = s.id.record.placedActors(in.roster)
+		links := s.id.record.links()
+		resumed := f.live != nil && f.live.mission != nil && f.live.mission.resumed
+		if !s.id.record.main() && !resumed && len(f.Carried) != 0 && (len(links) == 1 || links[len(links)-2].MainParty) {
+			home := *f.Town
+			s.home, s.waiting, s.city = &home, f.Carried, f.originalCity
+		}
+		f.originalCity = cloneCityBookHistory(f.originalCity)
 	}
 	if len(placed) != 0 {
 		s.source = f.missionObjectSource(in.w)
@@ -249,7 +273,7 @@ func carryWin(f *FrontEnd, in winInput, s *winState) string {
 		if !in.leaves(lossParty, refused) {
 			return refused
 		}
-		f.CampaignSession.carryEntryHome(in.n, in.party, in.w, in.ids)
+		f.CampaignSession.carryEntryHome(in.n, in.party, in.before, in.ids)
 	}
 	f.keepMissionView(in.w)
 	return ""
@@ -403,7 +427,7 @@ func guestFollows(f *FrontEnd, in winInput, s *winState) bool {
 // cannot be opened.
 func guestNext(f *FrontEnd, in winInput, s *winState) (int, string) {
 	next, line := guestOnward(f, in, s)
-	if next < 0 && in.leaves(lossNext, line) {
+	if next < 0 && (s.waitErr != nil || in.leaves(lossNext, line)) {
 		return guestHome(f, in, s)
 	}
 	return next, line
@@ -420,7 +444,8 @@ func guestOnward(f *FrontEnd, in winInput, s *winState) (int, string) {
 		if g.main() {
 			f.Town.guest = g.previous
 		} else if err := guestReturn(f, g, g.withWaiting(g.mission, g.start, s.members...), g.fell(s.members, s.fallen)...); err != nil {
-			return -1, fmt.Sprintf("mission %d won - the waiting party did not come back: %v", in.n, err)
+			s.waitErr = err
+			return -1, ""
 		}
 		start := f.startAfterWin
 		if g.main() {
@@ -441,7 +466,8 @@ func guestOnward(f *FrontEnd, in winInput, s *winState) (int, string) {
 	won := g.withWaiting(g.mission, g.start, s.members...).without(fallen)
 	ref, waiting, err := f.waitingRegistry(g.stash, won, fallen)
 	if err != nil {
-		return -1, fmt.Sprintf("mission %d won - the waiting party could not be read: %v", in.n, err)
+		s.waitErr = err
+		return -1, ""
 	}
 	start, err := f.guestParty(next, town.Mission, ref, append(mapload.CloneParty(f.Carried), waiting...), false)
 	if err != nil {
@@ -475,20 +501,30 @@ func guestHome(f *FrontEnd, in winInput, s *winState) (int, string) {
 	if back == nil && campaign {
 		back = &guestMission{mission: g.mission, start: g.start}
 	}
-	if err := guestReturn(f, g, back, g.fell(s.members, s.fallen)...); err != nil {
-		refused := fmt.Sprintf("mission %d won - the waiting party did not come back: %v", in.n, err)
+	fallen := g.fell(s.members, s.fallen)
+	if s.waitErr == nil {
+		s.waitErr = guestReturn(f, g, back, fallen...)
+	}
+	if s.waitErr != nil {
+		refused := fmt.Sprintf("mission %d won - the waiting party did not come back: %v", in.n, s.waitErr)
 		if !in.leaves(lossWaiting, refused) {
 			return -1, refused
 		}
-		// It comes back as it waited, with nothing of the won chain.
-		s.members = nil
-		if back = g.previous; back == nil && campaign {
-			back = &guestMission{mission: g.mission, start: g.start}
+		// A resumed map holds the guests, not the party in the stash.
+		if s.home != nil {
+			*f.Town = *s.home
+			f.Carried = mapload.CloneParty(s.waiting)
+			f.originalCity = s.city
+		} else if len(f.Carried) == 0 {
+			f.Carried = MissionPartyOf(campaignHero(g, in.party), nil, s.install.bodies, s.install.table)
 		}
-		if err := guestReturn(f, g, back); err != nil {
-			refused = fmt.Sprintf("mission %d won - the waiting party cannot be read: %v", in.n, err)
-			in.leaves(lossAll, refused)
-			return -1, refused
+		f.Town.guest = back.without(fallen)
+		f.CampaignSession.rejoinWaiting(s.install, fallen...)
+		if !campaign {
+			if g.direct {
+				f.Town.Arrive()
+			}
+			f.CampaignSession.enterTown(townArrival{arrive: f.arriveInTown, welcome: f.addChapterCompanions}, f.Town.currentMain())
 		}
 	}
 	if campaign {
@@ -515,8 +551,10 @@ func guestHome(f *FrontEnd, in winInput, s *winState) (int, string) {
 func guestReturn(f *FrontEnd, g, back *guestMission, fallen ...string) error {
 	kept := &Snapshot{}
 	_ = seatTownCarriers(townCapture, carrierTown{t: f.Town, s: kept})
-	if _, _, _, err := f.restoreOriginal(g.stash, back.without(fallen)); err != nil {
+	if _, town, _, err := f.restoreOriginal(g.stash, back.without(fallen)); err != nil {
 		return err
+	} else if !town {
+		return fmt.Errorf("waiting party save contains a mission")
 	}
 	_ = seatTownCarriers(townGuestReturn, carrierTown{t: f.Town, s: kept})
 	f.CampaignSession.rejoinWaiting(f.townInstall(), fallen...)

@@ -162,6 +162,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A damaging spell already flying towards a building in an original save now hits the building after loading.
 - [BASE] On maps where a player is hostile to their own units, an automatic Heal marked in an original save can finish healing them after loading.
 - [BASE] A staff swing saved before Prismatic Spray began firing at the start of the swing now releases its rays at the end.
+- [ROM1] If the waiting party's save is damaged, Victory warns you what will be lost. Choose Victory again to continue with the characters still available.
+- [BASE] Choosing Victory again after a failed return no longer counts fallen mercenaries as living hires.
+- [BASE] When you load an older mod save, companions no longer start their journey from a mission you skipped.
 
 ### For map makers and modders
 
@@ -217,6 +220,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Before you move or resize an area, the editor warns if dialogue replies also use it.
 - [BASE] In Test path, hover over a long briefing and use the wheel or the Up and Down keys to read it to the end.
 - [BASE] Map scripts can find buildings numbered above 32767 after loading an original save.
+- [ROM1] If heroes reach different towns first, each hero now finds side missions 1 to 9 in their own first town.
 
 ## 0.180.0
 

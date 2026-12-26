@@ -123,7 +123,8 @@ func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rule
 	if decoded.town != nil {
 		locations := marked.locations
 		if locations == nil && pointed != nil {
-			locations = deriveLocations(mods.Missions, decoded.town.Done, pointed)
+			// Done includes skipped main missions. Only recorded wins place companions on the map.
+			locations = deriveLocations(mods.Missions, func(n int) bool { return decoded.town.won[n] }, pointed)
 		}
 		_ = seatTownCarriers(townMarked, carrierTown{t: decoded.town, s: &Snapshot{globals: marked.globals, registers: marked.documents, reports: marked.reports, dead: marked.dead, locations: locations}})
 	}
@@ -353,6 +354,7 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 		return report, modTownLoss{}, err
 	}
 	s.Carried = restored
+	s.Town.camp = s.Town.campaign()
 	// Bind before rebuilding hires: the overlay mutates this party slice,
 	// and the hired roster then copies those overlaid values.
 	if cityErr != nil {
