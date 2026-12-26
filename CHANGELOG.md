@@ -312,6 +312,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A save whose list of ground sacks has an empty place now opens. Before, the load was refused.
 - [ROM2] A save with an empty place among its buildings, ground sacks, spell effects or building casters now opens. Before, the load was refused.
 - [ROM1] A save in which two buildings carry the same script number now opens: both stand on the map, the script uses the last one, and both stay after saving. Before, the load was refused.
+- [Starter] The starter remembers which game a folder holds, so a folder on a disk that is off stays with its own game. The same folder typed with a slash at its end is no longer added twice.
+- [Starter] With a settings file that cannot be written the starter says so once in full, then in one line on the page. Before, the message covered the page at every change.
 
 ### For map makers and modders
 

@@ -148,6 +148,9 @@ func (a *app) gameBase(i int) (base, bool) {
 	of := func(b base) bool {
 		info := a.infos[b.Path]
 		if !info.Valid() {
+			if game, ok := a.s.baseGame(b.Key); ok {
+				return game == i
+			}
 			return sameKey(b.Key, a.s.LastOf[i])
 		}
 		return gameOf(info) == i
@@ -363,6 +366,8 @@ func (a *app) hint() (string, bool) {
 		return a.t(cHintMods, len(a.s.Mods[hot.i].active())), false
 	}
 	switch {
+	case a.saveErr != nil && a.message() == nil:
+		return a.t(cSaveFailed, a.saveErr), true
 	case a.status != "" && !a.statusBad && !a.front.noted:
 		return a.status, false
 	case a.games() == 0:
@@ -646,7 +651,9 @@ func (a *app) takeFolder(text string) {
 	}
 	game := gameOf(a.infos[path])
 	a.look[game] = ""
-	a.selectBase(a.s.addBase(path))
+	key := a.s.addBase(path)
+	a.seenBase(base{Key: key, Path: path})
+	a.selectBase(key)
 	a.explain(path)
 	if want > 0 && game != want-1 {
 		a.ok(cFolderOther, captionErr(frontGames[game].name))

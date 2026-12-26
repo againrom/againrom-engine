@@ -219,7 +219,7 @@ func TestABrokenSettingsFileIsShownAndRefusesTheLaunch(t *testing.T) {
 		t.Fatalf("panel %q", texts(a))
 	}
 	a.play()
-	if !a.statusBad || !strings.Contains(a.status, "mod skill-cap:") || len(r.fakes.started) != 0 {
+	if !a.statusBad || !strings.Contains(a.status, "module skill-cap:") || len(r.fakes.started) != 0 {
 		t.Fatalf("status %q", a.status)
 	}
 }

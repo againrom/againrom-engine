@@ -19,7 +19,6 @@ import (
 	"againrom/pkg/launch"
 	"againrom/pkg/locale"
 	"againrom/pkg/mod"
-	"againrom/pkg/namefold"
 	"againrom/pkg/pathdialog"
 	"againrom/pkg/ui/widgetkit"
 )
@@ -218,6 +217,7 @@ type app struct {
 	sure      action // the action a second click does
 	status    string
 	statusBad bool
+	saveErr   error // the last settings write that failed, until one succeeds
 	output    []string
 	// report is the crash report of the program that ended last, when the
 	// output box names one.
@@ -308,9 +308,12 @@ func newApp(iniPath, selfPath, goos, starterVersion string, d deps) *app {
 			early = func() { a.fail(cFolderNotWritable, err) }
 		}
 	}
-	a.take(s)
+	learned := a.take(s)
 	if early != nil {
 		early()
+	}
+	if learned {
+		_ = a.writeSettings()
 	}
 	a.explainBase()
 	a.rescan()
@@ -320,11 +323,14 @@ func newApp(iniPath, selfPath, goos, starterVersion string, d deps) *app {
 	return a
 }
 
-// take makes s, as the settings file holds it, the window's settings.
-func (a *app) take(s settings) {
+// take makes s, as the settings file holds it, the window's settings, and
+// reports whether it learned a game of a base.
+func (a *app) take(s settings) bool {
 	a.s, a.file = s, s.file()
+	learned := false
 	for _, b := range s.Bases {
 		a.inspectBase(b.Path)
+		learned = a.seenBase(b) || learned
 	}
 	a.s.LastBase = launch.SelectedKey(s.Bases, s.LastBase)
 	if _, named := s.basePath(s.LastBase); !named {
@@ -334,6 +340,7 @@ func (a *app) take(s settings) {
 	}
 	a.s.Game = a.gameIndex(a.selected())
 	a.kept = a.s.file().Bytes()
+	return learned
 }
 
 // keep writes the settings as soon as one of them has changed: every click, a
@@ -346,7 +353,18 @@ func (a *app) keep() {
 	}
 	a.kept = now
 	if err := a.writeSettings(); err != nil {
-		a.fail(cSaveFailed, err)
+		a.saveFailed(err)
+	}
+}
+
+// saveFailed says a settings write failed: in full at the first failure, then
+// in the line under the page until a write succeeds.
+func (a *app) saveFailed(err error) {
+	first := a.saveErr == nil
+	a.saveErr = err
+	a.fail(cSaveFailed, err)
+	if !first {
+		a.front.noted = true
 	}
 }
 
@@ -402,6 +420,13 @@ func (a *app) inspectBase(path string) {
 	if _, ok := a.infos[path]; !ok {
 		a.infos[path] = a.deps.inspect(path)
 	}
+}
+
+// seenBase records the game of b when its folder holds one now; true when the
+// file did not know it yet.
+func (a *app) seenBase(b base) bool {
+	i := gameOf(a.infos[b.Path])
+	return b.Key != "" && i >= 0 && i < frontGameCount && a.s.rememberBase(b.Key, i)
 }
 
 func (a *app) selfDir() string { return filepath.Dir(a.selfPath) }
@@ -1217,10 +1242,11 @@ func (a *app) writeSettings() error {
 	was := loadSettings(a.file)
 	now.Bases = slices.DeleteFunc(now.Bases, func(b base) bool { return was.hasPath(b.Path) && !a.s.hasPath(b.Path) })
 	for i, b := range a.s.Bases {
-		if path, old := a.file.Get(secBases, b.Key); old && namefold.HostEqual(path, b.Path) {
+		if path, old := a.file.Get(secBases, b.Key); old && sameFolder(path, b.Path) {
 			continue
 		}
 		a.s.Bases[i].Key = now.addBase(b.Path)
+		a.s.moveBase(b.Key, a.s.Bases[i].Key)
 		if last == b.Key {
 			a.s.LastBase = a.s.Bases[i].Key
 		}
@@ -1250,6 +1276,12 @@ func (a *app) writeSettings() error {
 		Temp:  ".starter-ini-*", Sync: true,
 	}); err != nil {
 		return err
+	}
+	if a.saveErr != nil {
+		a.saveErr = nil
+		if a.statusBad && a.said.id == cSaveFailed {
+			a.status, a.statusBad, a.dirty = "", false, true
+		}
 	}
 	if !a.unread {
 		a.file = a.s.file()
@@ -1347,7 +1379,7 @@ func (a *app) start(mission string) {
 		a.ok(cStarted, filepath.Base(exe))
 	}
 	if written != nil {
-		a.fail(cSaveFailed, written)
+		a.saveFailed(written)
 	}
 	a.closing = closeOnPlay
 }

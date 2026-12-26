@@ -25,7 +25,7 @@ func frontApp(t *testing.T, games ...basepkg.Game) (*rig, *app) {
 	r := newRig(t, "")
 	delete(r.fakes.validRoots, r.root)
 	for _, g := range games {
-		root := filepath.ToSlash(filepath.Join(r.dir, "folder of "+string(g)))
+		root := filepath.Join(r.dir, "folder of "+string(g))
 		if err := os.MkdirAll(root, 0o755); err != nil {
 			t.Fatal(err)
 		}

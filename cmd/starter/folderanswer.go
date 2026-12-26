@@ -16,6 +16,11 @@ import (
 func (a *app) reinspect(path string) {
 	delete(a.infos, path)
 	a.inspectBase(path)
+	for _, b := range a.s.Bases {
+		if sameFolder(b.Path, path) {
+			a.seenBase(b)
+		}
+	}
 }
 
 // untested reports an install that has what it needs but is no known build.

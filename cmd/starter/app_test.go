@@ -246,8 +246,16 @@ func TestIniFolderThatCannotBeWrittenIsReportedAndTheWindowKeepsRunning(t *testi
 		t.Fatal(err)
 	}
 	a.apply(action{kind: aMarkers})
-	if !a.statusBad || !strings.Contains(a.status, "cannot save") || a.closing {
+	if !a.statusBad || !strings.Contains(a.status, "cannot save") || a.closing || a.message() == nil {
 		t.Fatalf("status %q", a.status)
+	}
+	if a.escape(); a.message() != nil || !a.statusBad || !strings.Contains(a.status, "cannot save") {
+		t.Fatalf("the first failure's message did not close: %q", a.status)
+	}
+	a.apply(action{kind: aSound})
+	if !a.statusBad || !strings.Contains(a.status, "cannot save") || a.message() != nil ||
+		!slices.ContainsFunc(a.layout(), func(it item) bool { return strings.Contains(it.text, "cannot save") }) {
+		t.Fatalf("second failure: status %q, message %v, page %q", a.status, a.message(), texts(a))
 	}
 	if len(a.render().Pix) == 0 {
 		t.Fatal("window did not render")
@@ -256,6 +264,17 @@ func TestIniFolderThatCannotBeWrittenIsReportedAndTheWindowKeepsRunning(t *testi
 	a.play()
 	if len(r.fakes.started) != 1 || !r.fakes.watched || !a.statusBad || !strings.Contains(a.status, "cannot save") || a.closing {
 		t.Fatalf("started %v, status %q, closing %v", r.fakes.started, a.status, a.closing)
+	}
+	if err := os.Remove(blocker); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(blocker, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	a.apply(action{kind: aMovies})
+	if a.statusBad || a.saveErr != nil || a.message() != nil ||
+		slices.ContainsFunc(a.layout(), func(it item) bool { return strings.Contains(it.text, "cannot save") }) {
+		t.Fatalf("a good write left %q on the page: %q", a.status, texts(a))
 	}
 }
 

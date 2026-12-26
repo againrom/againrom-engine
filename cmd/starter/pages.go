@@ -11,7 +11,6 @@ import (
 	"againrom/pkg/launch"
 	"againrom/pkg/locale"
 	"againrom/pkg/mod"
-	"againrom/pkg/namefold"
 	"againrom/pkg/render/textfit"
 	"againrom/pkg/starterart"
 	"againrom/pkg/ui/widgetkit"
@@ -347,7 +346,9 @@ type note struct {
 func (p *paper) tip(own string, bad bool) {
 	a := p.a
 	s, l := own, lookDim
-	if bad {
+	if a.saveErr != nil {
+		s, l = a.t(cSaveFailed, a.saveErr), lookAlarm
+	} else if bad {
 		l = lookAlarm
 	}
 	f, open := a.fieldOf(a.focus)
@@ -824,7 +825,7 @@ func (p *paper) languages(x, y int, w frontWord, grow int) {
 // shownFolder is the folder of the game i the settings show.
 func (a *app) shownFolder(i int) (base, bool) {
 	for _, b := range a.gameFolders(i) {
-		if namefold.HostEqual(b.Path, a.look[i]) {
+		if sameFolder(b.Path, a.look[i]) {
 			return b, true
 		}
 	}
@@ -850,9 +851,12 @@ func (a *app) gameFolders(i int) []base {
 }
 
 // gameIndex is the game of the folder b, by frontGames: what it holds, else what
-// it was last used for, else the first.
+// the file remembers of it, else what it was last used for, else the first.
 func (a *app) gameIndex(b base) int {
 	if i := gameOf(a.infos[b.Path]); b.Key != "" && i >= 0 {
+		return i
+	}
+	if i, ok := a.s.baseGame(b.Key); ok {
 		return i
 	}
 	for i, key := range a.s.LastOf {

@@ -34,8 +34,8 @@ func TestFolderLinksAskThePathWindow(t *testing.T) {
 	}{
 		{"english", action{aChooseBase, 0}, "change", "The folder of the game Rage of Mages"},
 		{"russian", action{aChooseBase, 0}, "изменить", "Папка игры Аллоды: Печать Тайны"},
-		{"english", action{kind: aChooseMods}, "other folder", "Choose the mods folder"},
-		{"russian", action{kind: aChooseMods}, "другая папка", "Выберите папку модов"},
+		{"english", action{kind: aChooseMods}, "other folder", "Choose the modules folder"},
+		{"russian", action{kind: aChooseMods}, "другая папка", "Выберите папку модулей"},
 	} {
 		r := rigWithLanguage(t, tc.language)
 		a := r.app()

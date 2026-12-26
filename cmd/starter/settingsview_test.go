@@ -40,7 +40,7 @@ func TestCursorInWindowSettingRoundTrips(t *testing.T) {
 // The same edits give the same settings file through the pages as set directly on
 // the stored settings.
 func TestEditsThroughTheSettingsViewSaveTheSameFile(t *testing.T) {
-	const start = "; hello\n[starter]\nlast-base = en\nfuture = 1\n[bases]\nen = {root}\n"
+	const start = "; hello\n[starter]\nlast-base = en\nfuture = 1\n[bases]\nen = {root}\n[base-games]\nen = rom1\n"
 	r := newRig(t, start)
 	a := r.app()
 	enter := func(id fieldID, text string) {

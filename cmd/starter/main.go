@@ -31,6 +31,9 @@
 //	[bases]
 //	en = C:\Games\againrom\en
 //
+//	[base-games]
+//	en = rom1
+//
 //	[mods]
 //	dir =
 //	enabled = alpha,beta
@@ -53,7 +56,8 @@
 //
 // againrom names the game program (empty: againrom.exe beside the starter),
 // last-base the key of the selected base, last-rom1 and last-rom2 the keys of
-// the first and the second game's base used last, language the starter's
+// the first and the second game's base used last, base-games the game of each
+// base the starter has seen, language the starter's
 // own words' (ru or en; the selected base's while absent, and the computer's with no
 // base), dir the mods folder (empty: mods
 // beside the starter), enabled-rom1 and enabled-rom2 the ticked mods of each

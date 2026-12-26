@@ -16,10 +16,11 @@ import (
 
 // Section and key names of the settings file.
 const (
-	secStarter = launch.StarterSection
-	secBases   = launch.BasesSection
-	secMods    = launch.ModsSection
-	secOptions = "options"
+	secStarter   = launch.StarterSection
+	secBases     = launch.BasesSection
+	secBaseGames = "base-games"
+	secMods      = launch.ModsSection
+	secOptions   = "options"
 
 	// secModPrefix starts the name of a mod's own section: [mod.<id>] holds the
 	// values of the mod's settings.
@@ -31,6 +32,9 @@ const languageKey = "language"
 
 // lastOfKeys name each game's base used last in the starter's section.
 var lastOfKeys = [frontGameCount]string{"last-rom1", "last-rom2"}
+
+// gameKeys name each game in the folder games section.
+var gameKeys = [frontGameCount]string{"rom1", "rom2"}
 
 // Each game's own mods in the mods section: its list, and whether the game runs
 // without them. The common list ModsEnabledKey holds what runs with the game
@@ -84,6 +88,7 @@ type settings struct {
 	LastBase       string                 // key of the selected base
 	LastOf         [frontGameCount]string // key of each game's base used last, by frontGames
 	Bases          []base
+	BaseGames      map[string]int          // game of each base key the starter has seen, by frontGames
 	ModsDir        string                  // empty means the profile default
 	Mods           [frontGameCount]modList // by frontGames
 	Game           int                     // the game of the selected base, by frontGames; not kept
@@ -130,6 +135,15 @@ func loadSettings(f *ini.File) settings {
 	for i, key := range lastOfKeys {
 		s.LastOf[i] = get(secStarter, key)
 	}
+	for _, key := range f.Keys(secBaseGames) {
+		game, _ := f.Get(secBaseGames, key)
+		for i, name := range gameKeys {
+			if game == name {
+				s.rememberBase(key, i)
+				break
+			}
+		}
+	}
 	for _, l := range locale.All() {
 		if get(secStarter, languageKey) == l.Code {
 			s.Language = l.Code
@@ -158,7 +172,7 @@ func loadSettings(f *ini.File) settings {
 }
 
 // store writes s into f, leaving every key it does not own untouched. A base
-// that was removed is deleted from [bases].
+// that was removed is deleted from [bases] and from the folder games.
 func (s settings) store(f *ini.File) {
 	f.Set(secStarter, "againrom", s.Againrom)
 	f.Set(secStarter, "close-on-play", launch.FormatBool(s.CloseOnPlay))
@@ -172,13 +186,23 @@ func (s settings) store(f *ini.File) {
 		f.Set(secStarter, languageKey, s.Language)
 	}
 	keep := map[string]bool{}
+	keepGames := map[string]bool{}
 	for _, b := range s.Bases {
 		keep[strings.ToLower(b.Key)] = true
 		f.Set(secBases, b.Key, b.Path)
+		if i, ok := s.baseGame(b.Key); ok && i >= 0 && i < frontGameCount {
+			keepGames[namefold.Host(b.Key)] = true
+			f.Set(secBaseGames, b.Key, gameKeys[i])
+		}
 	}
 	for _, k := range f.Keys(secBases) {
 		if !keep[strings.ToLower(k)] {
 			f.Delete(secBases, k)
+		}
+	}
+	for _, k := range f.Keys(secBaseGames) {
+		if !keepGames[namefold.Host(k)] {
+			f.Delete(secBaseGames, k)
 		}
 	}
 	f.Set(secMods, launch.ModsDirKey, s.ModsDir)
@@ -265,9 +289,40 @@ func (s settings) basePath(key string) (string, bool) {
 	return "", false
 }
 
+// sameFolder reports whether two spellings name the same folder, whatever
+// slashes and "." parts they carry and the letter case of the host.
+func sameFolder(a, b string) bool {
+	if a == "" || b == "" {
+		return a == b
+	}
+	return namefold.HostEqual(filepath.Clean(a), filepath.Clean(b))
+}
+
+// rememberBase notes the game of the base key; true when it is new or changed.
+func (s *settings) rememberBase(key string, game int) bool {
+	if key == "" || game < 0 || game >= frontGameCount {
+		return false
+	}
+	k := namefold.Host(key)
+	if had, ok := s.BaseGames[k]; ok && had == game {
+		return false
+	}
+	if s.BaseGames == nil {
+		s.BaseGames = map[string]int{}
+	}
+	s.BaseGames[k] = game
+	return true
+}
+
+// baseGame is the game the starter has seen for the base key.
+func (s settings) baseGame(key string) (int, bool) {
+	game, ok := s.BaseGames[namefold.Host(key)]
+	return game, ok
+}
+
 // hasPath reports whether a base names the folder path.
 func (s settings) hasPath(path string) bool {
-	return slices.ContainsFunc(s.Bases, func(b base) bool { return namefold.HostEqual(b.Path, path) })
+	return slices.ContainsFunc(s.Bases, func(b base) bool { return sameFolder(b.Path, path) })
 }
 
 // addBase records path under a key made from its last folder name, adding a
@@ -275,7 +330,7 @@ func (s settings) hasPath(path string) bool {
 // reused. It returns the key.
 func (s *settings) addBase(path string) string {
 	for _, b := range s.Bases {
-		if namefold.HostEqual(b.Path, path) {
+		if sameFolder(b.Path, path) {
 			return b.Key
 		}
 	}
@@ -317,6 +372,18 @@ func (s *settings) removeBase(key string) {
 		}
 	}
 	s.Bases = kept
+	delete(s.BaseGames, namefold.Host(key))
+}
+
+// moveBase moves what is remembered of a base whose key changed.
+func (s *settings) moveBase(from, to string) {
+	if from == "" || to == "" || namefold.Host(from) == namefold.Host(to) {
+		return
+	}
+	if game, ok := s.baseGame(from); ok {
+		delete(s.BaseGames, namefold.Host(from))
+		s.rememberBase(to, game)
+	}
 }
 
 // sameKey reports whether two keys name the same folder, as the settings file
@@ -437,12 +504,15 @@ func (s settings) modsDir(selfDir string) string {
 }
 
 func starterPath(path string) string {
-	if path != "" && !filepath.IsAbs(path) {
+	if path == "" {
+		return ""
+	}
+	if !filepath.IsAbs(path) {
 		if abs, err := filepath.Abs(path); err == nil {
-			return abs
+			path = abs
 		}
 	}
-	return path
+	return filepath.Clean(path)
 }
 
 // gameExecutable is the program Play starts: the configured path, else the

@@ -135,10 +135,10 @@ func lostAmongSeveral(t *testing.T, all []basepkg.Game) {
 	r, a := frontApp(t, all...)
 	first := a.s.Bases[0].Path
 	for _, name := range []string{"gone", "third"} {
-		root := filepath.ToSlash(filepath.Join(r.dir, name))
+		root := filepath.Join(r.dir, name)
 		writeModFiles(t, root, map[string]string{"file": ""})
 		r.fakes.validRoots[root] = r.fakes.validRoots[first]
-		a.takeFolder(root)
+		a.takeFolder(filepath.ToSlash(root) + "/")
 	}
 	lost, third := a.s.Bases[2].Path, a.s.Bases[3].Path
 	a.selectBase(a.s.Bases[0].Key)
@@ -232,6 +232,52 @@ func lostAmongSeveral(t *testing.T, all []basepkg.Game) {
 	a.typed("40")
 	if !a.mayClose() || !strings.Contains(string(mustRead(t, r.ini)), "volume = 40") {
 		t.Error("closing lost a typed value")
+	}
+}
+
+// TestFoldersKeepTheirGameAndTheirOldSpelling: a folder seen as a game keeps
+// that game when its disk is off, a folder typed again with a slash and a "."
+// part is not added twice, and a folder never seen stays with the first game.
+func TestFoldersKeepTheirGameAndTheirOldSpelling(t *testing.T) {
+	all := basepkg.Games()[:frontGameCount]
+	r, a := frontApp(t, all[1])
+	first := a.s.Bases[0]
+	root := filepath.Join(r.dir, "second copy")
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r.fakes.validRoots[root] = r.fakes.validRoots[first.Path]
+	a.takeFolder(root)
+	a.keep()
+	other := a.s.Bases[len(a.s.Bases)-1]
+	if other.Key == first.Key || a.gameIndex(other) != 1 {
+		t.Fatalf("the second folder of the second game is %+v", other)
+	}
+	a.selectBase(first.Key)
+	a.keep()
+	n := len(a.s.Bases)
+	a.takeFolder(filepath.ToSlash(other.Path) + "/./")
+	if len(a.s.Bases) != n || a.s.Bases[n-1].Path != other.Path {
+		t.Fatalf("the same folder was added again: %+v", a.s.Bases)
+	}
+	delete(r.fakes.validRoots, other.Path)
+	if err := os.RemoveAll(other.Path); err != nil {
+		t.Fatal(err)
+	}
+	b := newApp(r.ini, r.self, "windows", "0.1.0", r.fakes.deps())
+	lost := base{Key: other.Key, Path: other.Path}
+	if b.gameIndex(lost) != 1 || len(b.gameFolders(1)) != 2 || len(b.gameFolders(0)) != 0 {
+		t.Fatalf("a folder whose disk is off is listed as game %d: %+v", b.gameIndex(lost), b.gameFolders(1))
+	}
+	unseen := base{Key: "unseen", Path: filepath.Join(r.dir, "unseen")}
+	if b.gameIndex(unseen) != 0 {
+		t.Fatalf("a folder never seen is game %d", b.gameIndex(unseen))
+	}
+	var s settings
+	old := filepath.Join(r.dir, "old") + string(filepath.Separator)
+	s.addBase(old)
+	if key := s.addBase(filepath.Clean(old)); key != "old" || len(s.Bases) != 1 || s.Bases[0].Path != old {
+		t.Fatalf("an old spelling changed: %+v", s.Bases)
 	}
 }
 
