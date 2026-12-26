@@ -172,6 +172,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A layer of clothing put on or taken off in a map shop stays that way when the page refreshes, for both host and guest.
 - [BASE] Orders given in one pause now move, equip or use the chosen stack even when an earlier order shifts an identical stack into its place.
 - [ROM2] After loading a game, Summon and Animate Dead keep the creatures already on the map and start a fresh list of bodies to reuse.
+- [ROM1] In older saves, selling a potion in town takes the stack you selected, even when some potions have no recorded price.
+- [ROM1] Taking the last item from a town shop cell leaves its place empty until you leave the shop.
+- [BASE] A mage who holds fire to protect allies tells you why once per wait.
+- [BASE] Random sacks can appear on network maps exactly 20 cells wide or high.
 
 ### For map makers and modders
 
@@ -230,6 +234,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Map scripts can find buildings numbered above 32767 after loading an original save.
 - [ROM1] If heroes reach different towns first, each hero now finds side missions 1 to 9 in their own first town.
 - [BASE] Giving a unit sight 255 no longer shrinks the area its group guards when the unit stands away from the centre.
+- [BASE] Use `sound=` on a mission event page to play a recording from `speech.res`. Turning the page stops the previous recording.
 
 ## 0.180.0
 

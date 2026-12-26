@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"againrom/internal/firstgame"
+	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
@@ -16,6 +17,9 @@ import (
 
 func TestReleaseShopStagedGoodsF2CurrentSAV(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
+	sold := func(s *townScreen) int {
+		return slices.IndexFunc(s.shopPackStacks(), func(st sim.ItemStack) bool { return st.Code != uint16(data.QuestDocumentCode) })
+	}
 	for _, original := range []bool{false, true} {
 		t.Run(map[bool]string{false: "current city", true: "original city"}[original], func(t *testing.T) {
 			var f *FrontEnd
@@ -30,7 +34,7 @@ func TestReleaseShopStagedGoodsF2CurrentSAV(t *testing.T) {
 				screen := currentTownShop(f, "hero")
 				before := mapload.MemberCarriedItems(f.Carried[screen.shopMemberIndex()], f.Table)
 				gold := f.Town.Gold()
-				screen.ShopDrag(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: screen.packCell(0)}, ui.ShopControl{Kind: ui.ShopControlTableCell})
+				screen.ShopDrag(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: screen.packCell(sold(screen))}, ui.ShopControl{Kind: ui.ShopControlTableCell})
 				if len(f.Shop.table) != 1 {
 					t.Fatal("fresh city did not stage owned goods")
 				}
@@ -66,8 +70,8 @@ func TestReleaseShopStagedGoodsF2CurrentSAV(t *testing.T) {
 			}
 			before, gold := mapload.CloneParty(f.Carried), f.Town.Gold()
 			beforeRoots := f.Town.cityObjects.Clone()
-			item := screen.shopPackStacks()[0]
-			screen.ShopDrag(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: screen.packCell(0)}, ui.ShopControl{Kind: ui.ShopControlTableCell})
+			item := screen.shopPackStacks()[sold(screen)]
+			screen.ShopDrag(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: screen.packCell(sold(screen))}, ui.ShopControl{Kind: ui.ShopControlTableCell})
 			if len(f.Shop.table) != 1 || !f.Shop.table[0].Mine || f.Shop.table[0].ShopItem.Count != 1 {
 				t.Fatal("pack drag did not stage one owned unit")
 			}
@@ -117,7 +121,7 @@ func TestReleaseShopStagedGoodsF2CurrentSAV(t *testing.T) {
 				}
 				coldScreen := cold.TownScreen().(*townScreen)
 				coldScreen.room, coldScreen.shopMember = roomShop, 0
-				if action := coldScreen.shopFromPack(0, true); len(cold.Shop.table) == 0 {
+				if action := coldScreen.shopFromPack(sold(coldScreen), true); len(cold.Shop.table) == 0 {
 					t.Fatal("next cold action", action)
 				}
 				if action := coldScreen.shopClear(); action.Msg != "the table is cleared" {

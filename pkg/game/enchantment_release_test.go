@@ -905,7 +905,7 @@ func TestReleaseGeneratedMagicStaffKeepsItsSpellAndExactPriceThroughTheWholePath
 		t.Fatalf("repurchase = items %+v paid %d ok=%v, want exact generated Staff at %d", repurchased, repaid, ok, wantPrice)
 	}
 	for shelf := ShopShelf(0); shelf < numShopShelves; shelf++ {
-		if len(shop.Shelf(shelf)) != 0 {
+		if shelfUnits(shop, shelf) != 0 {
 			t.Fatalf("repurchase left items on %s", shelf)
 		}
 	}

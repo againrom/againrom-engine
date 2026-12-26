@@ -165,7 +165,7 @@ func TestShopSavePartialStackKeepsOwnerAndUnpaidMerchantGoods(t *testing.T) {
 	if !slices.Contains(cityShopRoots(t, f, 0).Pack, root) {
 		t.Fatal("SAVE discarded the surviving stack's identity")
 	}
-	if ownedID == 0 || merchantID == 0 || len(live.Shop.table) != 2 || len(live.Shop.shelves[ShelfMagic]) != 0 {
+	if ownedID == 0 || merchantID == 0 || len(live.Shop.table) != 2 || len(live.Shop.shelves[ShelfMagic]) != 1 || live.Shop.shelves[ShelfMagic][0].Count != 0 {
 		t.Fatal("SAVE changed live staged merchant stock")
 	}
 	for i := range f.Carried {

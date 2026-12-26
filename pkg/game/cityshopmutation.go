@@ -96,7 +96,10 @@ func (t *shopController) withCityShopMutation(action shopAct) ui.TownAction {
 			return ui.TownAction{Msg: "cannot change city items: " + err.Error()}
 		}
 		for _, root := range roots {
-			if string(root.PartyID) == member.ID && !cityPackRootsCurrent(member, root, n.in.Table) {
+			if string(root.PartyID) != member.ID {
+				continue
+			}
+			if _, ok := cityPackRoots(member, cityMemberStacks(member, n.in.Table), root.Pack, n.in.Table); !ok {
 				return ui.TownAction{Msg: "cannot change city items: stale pack roots"}
 			}
 		}
@@ -134,16 +137,63 @@ func (t *shopController) withCityShopMutation(action shopAct) ui.TownAction {
 	return result
 }
 
-// cityPackRootsCurrent reports whether a member's pack root still names the
-// member's pack. A member without ordered cells shows its units folded
-// (ITEM-MERGE-129). A root holding one record per unit, as a SAV may store
-// such a member, names the same units, and the projection folds it.
-func cityPackRootsCurrent(member mapload.PartyMember, root cityPartyObjectRoots, table *mapload.Table) bool {
-	if len(root.Pack) == len(cityMemberStacks(member, table)) {
-		return true
+// cityPackRoots aligns the records of a flat pack with its displayed cells.
+// A record per unit folds to the first record of each cell (ITEM-MERGE-129).
+// If a potion with no price shared a record with a priced one, the split
+// cell gets a fresh identity. Ordered cells keep their records.
+func cityPackRoots(member mapload.PartyMember, stacks []sim.ItemStack, roots []sim.SavedObjectID, table *mapload.Table) ([]sim.SavedObjectID, bool) {
+	if len(roots) == len(stacks) {
+		return roots, true
 	}
-	flat := member.Carry == nil || member.Carry.OrderedStacks == nil
-	return flat && len(root.Pack) == len(mapload.MemberCarriedItems(member, table))
+	if member.Carry != nil && member.Carry.OrderedStacks != nil {
+		return nil, false
+	}
+	if len(roots) < len(stacks) {
+		heads := make([]sim.ItemInstance, len(stacks))
+		for i, stack := range stacks {
+			heads[i] = stack.ItemInstance
+		}
+		cells := sim.PackElements(heads, mapload.SpellGameOf(table))
+		if len(cells) != len(roots) {
+			return nil, false
+		}
+		pack := make([]sim.SavedObjectID, len(stacks))
+		at := 0
+		for i, cell := range cells {
+			if len(cell) > 1 && (len(cell) != 2 || cell[0].Kind != 3 || cell[0].ObjectID != 0 ||
+				cell[0].LoadedWord != cell[1].LoadedWord || !sim.SameUnit(cell[0], cell[1], sim.UnitStack)) {
+				return nil, false
+			}
+			for ; at < len(heads); at++ {
+				unit := heads[at]
+				unit.TakeStatedPrice(cell[0].Price)
+				if unit.LoadedWord == cell[0].LoadedWord && sim.SameUnit(unit, cell[0], sim.UnitStack) {
+					break
+				}
+			}
+			if at == len(heads) {
+				return nil, false
+			}
+			pack[at] = roots[i]
+			at++
+		}
+		return pack, true
+	}
+	units := mapload.MemberCarriedItems(member, table)
+	if len(roots) != len(units) {
+		return nil, false
+	}
+	pack := make([]sim.SavedObjectID, 0, len(stacks))
+	for i, unit := range units {
+		if len(pack) == len(stacks) {
+			break
+		}
+		head := stacks[len(pack)].ItemInstance
+		if unit.LoadedWord == head.LoadedWord && sim.SameUnit(unit, head, sim.UnitStack) {
+			pack = append(pack, roots[i])
+		}
+	}
+	return pack, len(pack) == len(stacks)
 }
 
 // cityJoinForm is incoming written in held's stored form (sim.JoinForm). The
@@ -496,6 +546,10 @@ func (t *shopController) cityShopReturnToShelf(shelf ShopShelf, incoming ShopIte
 	i := shopstock.Find(t.sess.Shop.shelves[shelf], stack, incoming)
 	if i < 0 {
 		t.sess.Shop.shelves[shelf] = shopstock.Insert(t.sess.Shop.shelves[shelf], stack, incoming)
+		return nil
+	}
+	if t.sess.Shop.shelves[shelf][i].Count == 0 {
+		t.sess.Shop.shelves[shelf][i] = incoming
 		return nil
 	}
 	target, err := t.cityShopBind(t.sess.Shop.shelves[shelf][i])

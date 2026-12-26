@@ -260,7 +260,12 @@ var townHooks = map[string]townHook{
 		}
 	}, offers: ""},
 	"inn-queue-commit": {run: func(t *townScreen, _ string) { t.commitInnQueue() }, offers: "chapter-keys"},
-	"trade-cancel":     {run: func(t *townScreen, _ string) { t.pickTableClear() }, offers: "chapter-keys"},
+	"trade-cancel": {run: func(t *townScreen, _ string) {
+		t.pickTableClear()
+		if s := t.sess.Shop; s != nil {
+			s.dropEmptied(s.rules())
+		}
+	}, offers: "chapter-keys"},
 	"dialogue-reset": {run: func(t *townScreen, _ string) {
 		t.talkWindow.Touch()
 		t.resetTownSpeech()

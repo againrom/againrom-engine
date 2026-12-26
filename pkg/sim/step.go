@@ -438,6 +438,7 @@ type Report struct {
 	TriggerTraces []TriggerTrace
 	Casts         []CastEvent
 	CastStarts    []CastStart
+	AreaWaits     []EntityID
 	ScriptCasts   []ScriptCastEvent
 	AreaPaints    []AreaPaint
 	Damages       []DamageEvent
@@ -484,7 +485,7 @@ func StepReportedDeals(w *World, cmds []Command, deals DealSource) Report {
 func StepTimed(w *World, cmds []Command, deals DealSource, part func(StepPart)) Report {
 	obs := castObs{deals: deals, part: part}
 	stepWorld(w, cmds, nil, &obs, nil)
-	return Report{Tick: w.Tick(), ScriptMessages: obs.scriptMessages, TriggerTraces: obs.triggerTraces, Casts: obs.casts, CastStarts: obs.castStarts, ScriptCasts: obs.scriptCasts,
+	return Report{Tick: w.Tick(), ScriptMessages: obs.scriptMessages, TriggerTraces: obs.triggerTraces, Casts: obs.casts, CastStarts: obs.castStarts, AreaWaits: obs.areaWaits, ScriptCasts: obs.scriptCasts,
 		AreaPaints: obs.paints, Damages: obs.damages, Fallen: obs.fallen, Relocations: obs.relocations, CreatedActors: obs.createdActors,
 		FlightStarts: obs.flightStarts, ProjectilePhases: obs.projectilePhases, ProjectileMarks: obs.projectileMarks, PurseCredits: obs.purseCredits,
 		ItemGrants: obs.itemGrants, Undressed: obs.undressed, Visits: obs.visits, SackPickups: obs.sackPickups, Settled: obs.settled,

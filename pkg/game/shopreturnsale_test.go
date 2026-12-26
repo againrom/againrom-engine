@@ -85,7 +85,7 @@ func TestMerchantItemOfANegativePriceSellsWithAndWithoutTheGraph(t *testing.T) {
 		f, screen := room()
 		gold, held := f.Town.Gold(), len(screen.shopPackStacks())
 		screen.shopFromShelf(0, true)
-		screen.shopFromShelf(0, true)
+		screen.shopFromShelf(1, true)
 		if len(f.Shop.Table()) != 2 || f.Shop.BuyTotal() != 32 {
 			t.Fatalf("graph=%v: table %+v", graph, f.Shop.Table())
 		}
@@ -190,7 +190,7 @@ func TestUndoneMerchantItemsShelf(t *testing.T) {
 			} else {
 				screen.shopOffTable(0, true)
 			}
-			if len(f.Shop.Shelf(from)) != 0 || len(f.Shop.Shelf(ShelfMagic)) != 1 {
+			if len(f.Shop.Shelf(from)) != 1 || shelfUnits(f.Shop, from) != 0 || len(f.Shop.Shelf(ShelfMagic)) != 1 {
 				t.Errorf("graph=%v undo=%v: shelves %v and magic %v, want the magic shelf", graph, undo, f.Shop.Shelf(from), f.Shop.Shelf(ShelfMagic))
 			}
 		}

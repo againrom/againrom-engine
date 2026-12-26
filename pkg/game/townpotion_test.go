@@ -105,7 +105,7 @@ func TestTownPotionIsUsedUpAndChangesNothing(t *testing.T) {
 						paid = int(potion.Price)
 					}
 					if action.Msg == "" || len(s.shopPackStacks()) != 0 || len(f.Shop.Table()) != 0 || f.Town.Gold() != gold-paid ||
-						route == "shelf" && len(f.Shop.Shelf(ShelfMagic)) != 0 {
+						route == "shelf" && shelfUnits(f.Shop, ShelfMagic) != 0 {
 						t.Fatalf("potion not used up: %+v pack %v table %v gold %d->%d", action, s.shopPackStacks(), f.Shop.Table(), gold, f.Town.Gold())
 					}
 					if gain != ([4]int32{}) && f.Carried[0].Hero == before.Hero {

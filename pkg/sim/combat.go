@@ -653,6 +653,8 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 					e.clearPendingAttack()
 				}
 				e.AttackTarget = target
+			} else if obs != nil && closed && e.Transit == 0 && !w.motionActive(e.ID) {
+				obs.recordAreaWait(e.ID)
 			}
 			return
 		}

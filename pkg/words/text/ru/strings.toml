@@ -289,6 +289,7 @@
 # its words for the player who only reads it, and the message once it is answered.
 "dialogue.answers" = "Здесь отвечает %s."
 "dialogue.answered" = "%s: ответ дан."
+"spell.areaWait" = "Жду. Заклинание заденет своих."
 "connect.unreachable" = "По этому адресу нет игры: %v"
 "connect.othergame" = "У другого игрока другая игра или язык."
 "connect.otherbuild" = "Версии программы разные: у вас %s, у другого игрока %s."

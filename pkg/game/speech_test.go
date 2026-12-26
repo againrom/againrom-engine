@@ -149,6 +149,40 @@ func TestTownSpeechUsesArchiveAndStopsAcrossDialogueLifecycle(t *testing.T) {
 	}
 }
 
+func TestMissionEventSpeechStopsOnEachTurn(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "speech.res"), synth.Archive([]synth.File{
+		{Path: "battle/m7/start.wav", Data: speechWAV(1000)},
+		{Path: "battle/m7/end.wav", Data: speechWAV(2000)},
+	}), 0600); err != nil {
+		t.Fatal(err)
+	}
+	mw, v := missionDialogue(t, "<part=1>\r\nFirst", nil)
+	mw.closeNotice()
+	text := "<part=1 sound=\"start\">\r\nOne\r\n<part=2 sound=missing;>\r\nTwo\r\n<part=3 sound=end;>\r\nThree"
+	mw.mission.src = missionSource{missionEvent(t, 7, 4): []byte(text)}
+	f := shellFrontEnd()
+	f.SpeechBank = OpenSpeech(root)
+	recorder := &tavernInteriorRecorder{}
+	v.SetSpeechAudio(recorder)
+	f.runtimeAudio().wireEffects(mw, v)
+	if !mw.openDialogue(4) || len(recorder.samples) != 1 || recorder.samples[0].PCM[0] != 1000 {
+		t.Fatal("opening the event did not speak the first page")
+	}
+	mw.advanceNotice()
+	if recorder.voices[0].stops != 1 || len(recorder.samples) != 1 || mw.mission.part != 2 {
+		t.Fatal("a missing recording did not leave the second page silent")
+	}
+	mw.advanceNotice()
+	if len(recorder.samples) != 2 || recorder.samples[1].PCM[0] != 2000 {
+		t.Fatal("the last page did not speak")
+	}
+	mw.advanceNotice()
+	if recorder.voices[1].stops != 1 || mw.mission.open {
+		t.Fatal("closing the event retained its voice or page")
+	}
+}
+
 func TestTownSpeechHeroVariantFollowsTheNamedSpeaker(t *testing.T) {
 	root := t.TempDir()
 	mainPath := filepath.Join(root, "main.res")

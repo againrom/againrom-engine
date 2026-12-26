@@ -2349,7 +2349,7 @@ func (w *World) decaySpellEffects() {
 	}
 }
 
-func (w *World) stepAutoCast(i int, claimed bool) {
+func (w *World) stepAutoCast(i int, claimed bool, obs *castObs) {
 	if !w.rom2ActivityMask().actorActive(&w.entities[i]) {
 		return
 	}
@@ -2361,7 +2361,7 @@ func (w *World) stepAutoCast(i int, claimed bool) {
 			w.entities[i].AutoSpell = 0
 		}
 	}
-	if claimed || !w.autoCastMoment(i) || w.autoCastOrdered(i) {
+	if claimed || !w.autoCastMoment(i) || w.autoCastOrdered(i, obs) {
 		return
 	}
 	// An idle mage asks for support once a group pass; an attacking one
@@ -2597,8 +2597,14 @@ func (w *World) affordsAutoHeal(ci int, rule SpellRule) bool {
 }
 
 // autoCastRule orders rule at its chosen target and reports whether it did.
-func (w *World) autoCastRule(ci int, rule SpellRule) bool {
-	target, found := w.autoCastTarget(ci, rule)
+func (w *World) autoCastRule(ci int, rule SpellRule, obs *castObs) bool {
+	var unsafe bool
+	target, found := w.autoCastTarget(ci, rule, &unsafe)
+	if !found && unsafe && obs != nil {
+		if armed, ok := w.attackSpell(w.entities[ci]); ok && armed.ID == rule.ID {
+			obs.recordAreaWait(w.entities[ci].ID)
+		}
+	}
 	return found && w.startUnbidden(ci, Cast(w.entities[ci].ID, target, SpellID(rule.ID)), w.castOrder)
 }
 
@@ -2687,7 +2693,7 @@ func (w *World) healAsksOn(ci int, c bookCast) bool {
 // player's mage then tries the Player's automatic-casting level, which is Off
 // in a first-game state that stores none (DIV-3006).
 func (w *World) autoCast(ci int) {
-	if !w.autoCastOrdered(ci) {
+	if !w.autoCastOrdered(ci, nil) {
 		w.autoCastSupport(ci)
 	}
 }
@@ -2699,7 +2705,7 @@ func (w *World) autoCastBars(ci int) bool {
 }
 
 // autoCastOrdered tries the armed row and the first game's idle heal.
-func (w *World) autoCastOrdered(ci int) bool {
+func (w *World) autoCastOrdered(ci int, obs *castObs) bool {
 	if w.autoCastBars(ci) {
 		return false
 	}
@@ -2709,7 +2715,7 @@ func (w *World) autoCastOrdered(ci int) bool {
 		order = nil
 	}
 	for _, rule := range order {
-		if w.autoCastRule(ci, rule) {
+		if w.autoCastRule(ci, rule, obs) {
 			return true
 		}
 	}
@@ -2858,7 +2864,7 @@ func (w *World) autoCastImproves(ti int, rule SpellRule, power int32) bool {
 	return landed > e.Magnitude
 }
 
-func (w *World) autoCastTarget(ci int, rule SpellRule) (EntityID, bool) {
+func (w *World) autoCastTarget(ci int, rule SpellRule, unsafe ...*bool) (EntityID, bool) {
 	caster := w.entities[ci]
 	if caster.Book.State != BookLegacy {
 		var ok bool
@@ -2875,7 +2881,7 @@ func (w *World) autoCastTarget(ci int, rule SpellRule) (EntityID, bool) {
 	if spellArmOf(rule.arm()).summon {
 		return caster.ID, w.summonsNow(ci, spellRangeOf(w.rules, rule, power, rangeCast))
 	}
-	return w.autoCastTargetWithin(ci, rule, spellRangeOf(w.rules, rule, power, rangeCast), power)
+	return w.autoCastTargetWithin(ci, rule, spellRangeOf(w.rules, rule, power, rangeCast), power, unsafe...)
 }
 
 // summonsNow reports when a mage casts his selected Summon, at himself: he
@@ -2962,7 +2968,7 @@ func attacksFoes(rule SpellRule) bool {
 	return goesAtFoes(rule) && autoCastable(rule) && !arm.selfAimed && !arm.summon
 }
 
-func (w *World) autoCastTargetWithin(ci int, rule SpellRule, reach int64, power int32) (EntityID, bool) {
+func (w *World) autoCastTargetWithin(ci int, rule SpellRule, reach int64, power int32, unsafe ...*bool) (EntityID, bool) {
 	caster := w.entities[ci]
 	if rule.Restorative && !rule.Damaging && !w.computerControlledUnit(caster) {
 		return w.listedHealPatient(ci, rule, reach)
@@ -2986,9 +2992,6 @@ func (w *World) autoCastTargetWithin(ci int, rule SpellRule, reach int64, power 
 		}
 		t := w.entities[i]
 		if !spellTargetable(t, rule) {
-			continue
-		}
-		if w.unsafeUnorderedArea(ci, i, rule) {
 			continue
 		}
 		distance := (cell{x: caster.X, y: caster.Y}).chebyshevTo(cell{x: t.X, y: t.Y})
@@ -3046,6 +3049,12 @@ func (w *World) autoCastTargetWithin(ci int, rule SpellRule, reach int64, power 
 			key = int64(t.HP) - int64(t.MaxHP)
 		}
 		if !(keepVictim && w.build.AppendAreaTarget) && !w.autoChoiceSees(ci, i, &sight) {
+			continue
+		}
+		if w.unsafeUnorderedArea(ci, i, rule) {
+			if len(unsafe) != 0 {
+				*unsafe[0] = true
+			}
 			continue
 		}
 		better := !found

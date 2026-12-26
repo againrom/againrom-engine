@@ -318,7 +318,7 @@ func TestTwoShelfElementsOfTheSameCodeDoNotMerge(t *testing.T) {
 	if !s.TakeFromShelf(ShelfWeapons, 0, 1) {
 		t.Fatal("the first take off the weapon shelf was refused")
 	}
-	if !s.TakeFromShelf(ShelfWeapons, 0, 1) {
+	if !s.TakeFromShelf(ShelfWeapons, 1, 1) {
 		t.Fatal("the second take off the weapon shelf was refused")
 	}
 	places := s.Table()
@@ -353,7 +353,7 @@ func TestTwoShelfElementsOfTheSameCodeDoNotMerge(t *testing.T) {
 // place: the shelf-to-doll purchase (1005 round 2) needs a shelf
 // element gone and nothing else touched, and TakeFromShelf's own table-place
 // side effect would be a second, unwanted mutation for that caller to undo.
-func TestRemoveFromShelfTakesOneElementAndShiftsTheRest(t *testing.T) {
+func TestRemoveFromShelfKeepsTheEmptyCell(t *testing.T) {
 	s := &Shop{ceiling: 1000}
 	s.shelves[ShelfWeapons] = []ShopItem{
 		{Code: 0x0101, Price: 40, Count: 1},
@@ -366,7 +366,10 @@ func TestRemoveFromShelfTakesOneElementAndShiftsTheRest(t *testing.T) {
 		t.Fatalf("RemoveFromShelf(1) = %+v, %v, want the middle element", item, ok)
 	}
 	left := s.Shelf(ShelfWeapons)
-	want := []ShopItem{{Code: 0x0101, Price: 40, Count: 1}, {Code: 0x0103, Price: 42, Count: 1}}
+	if _, ok := s.RemoveFromShelf(ShelfWeapons, 1, 1); ok {
+		t.Fatal("an empty cell gave a second item")
+	}
+	want := []ShopItem{{Code: 0x0101, Price: 40, Count: 1}, {Code: 0x0102, Price: 41}, {Code: 0x0103, Price: 42, Count: 1}}
 	if !reflect.DeepEqual(left, want) {
 		t.Errorf("shelf after the remove = %+v, want %+v", left, want)
 	}
@@ -399,7 +402,7 @@ func TestClearingTheTableSendsEveryPlaceHome(t *testing.T) {
 	shelf := len(s.Shelf(ShelfWeapons))
 
 	s.TakeFromShelf(ShelfWeapons, 0, 1)
-	s.TakeFromShelf(ShelfWeapons, 0, 1)
+	s.TakeFromShelf(ShelfWeapons, 1, 1)
 	mine := ShopItem{Code: 0x0155, Price: 9, Count: 2}
 	s.PutOnTable(mine)
 
@@ -421,7 +424,7 @@ func TestBuyRefusesWhatThePurseCannotCoverAndDebitsExactlyWhatItCan(t *testing.T
 	s := NewShop(1000)
 	s.Generate(shopTable(), 5)
 	s.TakeFromShelf(ShelfWeapons, 0, 1)
-	s.TakeFromShelf(ShelfWeapons, 0, 1)
+	s.TakeFromShelf(ShelfWeapons, 1, 1)
 	s.PutOnTable(ShopItem{Code: 0x0155, Price: 9, Count: 1})
 
 	total := s.BuyTotal()

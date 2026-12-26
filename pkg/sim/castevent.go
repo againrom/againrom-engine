@@ -1,6 +1,10 @@
 package sim
 
-import "againrom/pkg/rules"
+import (
+	"slices"
+
+	"againrom/pkg/rules"
+)
 
 // Cast observations are immutable step return values for presentation. They
 // enter neither World nor its byte form or digest; observing a step cannot
@@ -100,6 +104,12 @@ type CastStart struct {
 	Spell  uint16
 }
 
+func (o *castObs) recordAreaWait(id EntityID) {
+	if o != nil && !slices.Contains(o.areaWaits, id) {
+		o.areaWaits = append(o.areaWaits, id)
+	}
+}
+
 func (o *castObs) recordCastStart(s CastStart) {
 	if o != nil {
 		o.castStarts = append(o.castStarts, s)
@@ -125,6 +135,7 @@ type castObs struct {
 	triggerTraces  []TriggerTrace
 	casts          []CastEvent
 	castStarts     []CastStart
+	areaWaits      []EntityID
 	scriptCasts    []ScriptCastEvent
 	paints         []AreaPaint
 	damages        []DamageEvent

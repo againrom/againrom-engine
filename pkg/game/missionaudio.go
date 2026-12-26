@@ -66,6 +66,11 @@ func (a runtimeMissionAudio) wireReplies(mw *mapWorld) {
 func (a runtimeMissionAudio) wireEffects(mw *mapWorld, v *ui.Viewer) {
 	mw.sounds = a.in.SoundClasses
 	mw.semanticSound = v.PlayEffectAtFine
+	if mw.mission != nil {
+		mw.mission.eventVoice = func(name string) audio.Voice {
+			return a.in.playVoice(v.SpeechPlayer(), "mission-dialogue", name)
+		}
+	}
 	v.HearThroughFog(mw.fogSounds()...)
 }
 

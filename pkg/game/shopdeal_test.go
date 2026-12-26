@@ -14,12 +14,12 @@ func TestShopDealOneCoreBothGames(t *testing.T) {
 	for i := range ShopTablePlaces + 1 {
 		first.shelves[ShelfWeapons] = append(first.shelves[ShelfWeapons], ShopItem{Code: 0x0101, Price: int32(10 + i), Count: 1})
 	}
-	for range ShopTablePlaces {
-		if !first.TakeFromShelf(ShelfWeapons, 0, 1) {
+	for i := range ShopTablePlaces {
+		if !first.TakeFromShelf(ShelfWeapons, i, 1) {
 			t.Fatal("first game: a place under the bound refused")
 		}
 	}
-	if first.TakeFromShelf(ShelfWeapons, 0, 1) {
+	if first.TakeFromShelf(ShelfWeapons, ShopTablePlaces, 1) {
 		t.Fatal("first game: a sixth place opened (places 5)")
 	}
 	if _, _, ok := first.Buy(first.BuyTotal() - 1); ok {

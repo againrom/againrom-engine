@@ -460,7 +460,7 @@ func (w *World) sessionSackPass() {
 			}
 		}
 	}
-	if w.uniform(20) >= w.game.sessionSacks.chance || len(w.sacks) >= w.sackLimit() || w.bounds.Width <= 20 || w.bounds.Height <= 20 {
+	if w.uniform(20) >= w.game.sessionSacks.chance || len(w.sacks) >= w.sackLimit() || w.bounds.Width < 20 || w.bounds.Height < 20 {
 		return
 	}
 	if w.sessionSackScroll() {
@@ -473,7 +473,7 @@ func (w *World) sessionSackPass() {
 // LaySessionSacks lays the random sacks a fresh session map starts with.
 func (w *World) LaySessionSacks() {
 	least := w.game.sessionSacks.startLeast
-	if !w.build.SessionMap || least == 0 || w.bounds.Width <= 20 || w.bounds.Height <= 20 {
+	if !w.build.SessionMap || least == 0 || w.bounds.Width < 20 || w.bounds.Height < 20 {
 		return
 	}
 	for range max(least, w.sackLimit()/2) {

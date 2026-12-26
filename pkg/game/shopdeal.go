@@ -30,10 +30,6 @@ type shopDeal[T any, S ~int] struct {
 type shopRules[T any, S ~int] struct {
 	// places bounds the table; zero leaves it unbounded.
 	places int
-	// keepEmptied keeps a shelf entry taken down to no units as a
-	// placeholder until the customer leaves; without it the entry leaves
-	// the shelf.
-	keepEmptied bool
 	// fallback is the shelf an item goes to when its own is out of range.
 	fallback S
 
@@ -88,7 +84,7 @@ func (d *shopDeal[T, S]) shelf(r shopRules[T, S], shelf S) []T {
 }
 
 // shownIndex lists the entries of shelf in shown order as indexes into the
-// stored entries. Under keepEmptied an entry with no units keeps its place as
+// stored entries. An entry with no units keeps its place as
 // an empty cell (SHOP-463, R2-ENGINE-5740).
 func (d *shopDeal[T, S]) shownIndex(r shopRules[T, S], shelf S) []int {
 	items := d.shelves[shelf]
@@ -108,8 +104,8 @@ func (d *shopDeal[T, S]) shownIndex(r shopRules[T, S], shelf S) []int {
 }
 
 // removeFromShelf takes n units of entry i off shelf. The returned item
-// holds what moved: n, or the whole entry, which then leaves the shelf or,
-// under keepEmptied, stays with no units as an empty cell that gives nothing.
+// holds what moved: n, or the whole entry, which then stays with no units as
+// an empty cell that gives nothing.
 func (d *shopDeal[T, S]) removeFromShelf(r shopRules[T, S], shelf S, i int, n int64) (T, bool) {
 	var zero T
 	if n <= 0 || shelf < 0 || int(shelf) >= shopShelfCount || i < 0 || i >= len(d.shelves[shelf]) {
@@ -123,17 +119,13 @@ func (d *shopDeal[T, S]) removeFromShelf(r shopRules[T, S], shelf S, i int, n in
 	i = shown[i]
 	item := r.clone(items[i])
 	have := r.count(item)
-	if r.keepEmptied && have < 1 {
+	if have < 1 {
 		return zero, false
 	}
 	if n >= have {
-		if r.keepEmptied {
-			items = append([]T(nil), items...)
-			items[i] = r.withCount(items[i], 0)
-			d.shelves[shelf] = items
-			return item, true
-		}
-		d.shelves[shelf] = append(items[:i:i], items[i+1:]...)
+		items = append([]T(nil), items...)
+		items[i] = r.withCount(items[i], 0)
+		d.shelves[shelf] = items
 		return item, true
 	}
 	items = append([]T(nil), items...)
@@ -313,7 +305,7 @@ func (d *shopDeal[T, S]) sell(r shopRules[T, S]) (paid int64, ok bool) {
 }
 
 // dropEmptied removes the shelf entries left with no units, the customer's
-// leaving under keepEmptied.
+// leaving.
 func (d *shopDeal[T, S]) dropEmptied(r shopRules[T, S]) {
 	for c := range d.shelves {
 		var kept []T

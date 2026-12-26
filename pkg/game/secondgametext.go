@@ -1,6 +1,8 @@
 package game
 
 import (
+	"strconv"
+
 	"againrom/pkg/base"
 )
 
@@ -8,6 +10,25 @@ import (
 // out.
 func ReadEventTextFor(src entrySource, game base.Game, mission, event int) ([]byte, bool) {
 	return filesOf(game).eventText(src, game.Edition(), mission, event)
+}
+
+func (g *gameFiles) eventText(src entrySource, e base.Edition, mission, event int) ([]byte, bool) {
+	page, _, ok := g.eventPage(src, e, mission, event)
+	return page, ok
+}
+
+// A page at the first game's address is a map's own, which a mod
+// serves there; it goes before the mission text's section.
+func (g *gameFiles) eventPage(src entrySource, e base.Edition, mission, event int) ([]byte, townTalkText, bool) {
+	if page, ok := ReadEventText(src, mission, event); ok {
+		address, _ := EventTextPath(mission, event)
+		return page, townTalkFile(address), true
+	}
+	if g.eventSection == nil {
+		return nil, townTalkText{}, false
+	}
+	page, ok := g.eventSection(src, e, mission, event)
+	return page, townTalkSection(eventPagePrefix + strconv.Itoa(event)), ok
 }
 
 func secondGameFailureText(src entrySource, code TextCode, mission int) []string {

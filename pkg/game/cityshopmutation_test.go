@@ -323,10 +323,13 @@ func TestCityShopBuySellAndClearPreserveDistinctRootQuantities(t *testing.T) {
 	other.Code = 0xe0e
 	f.Shop.shelves[ShelfMagic] = []ShopItem{item, other}
 	screen.shopShelf = ShelfMagic
-	for range 2 {
-		if a := screen.shopFromShelf(0, true); strings.Contains(a.Msg, "cannot") {
+	for i := range 2 {
+		if a := screen.shopFromShelf(i, true); strings.Contains(a.Msg, "cannot") {
 			t.Fatal(a)
 		}
+	}
+	if shelf := f.Shop.Shelf(ShelfMagic); len(shelf) != 2 || shelf[0].Count != 0 || shelf[1].Count != 0 || shelf[0].CityID != 0 || shelf[1].CityID != 0 {
+		t.Fatal("empty shelf cells still own city objects", shelf)
 	}
 	if len(f.Shop.table) != 2 || f.Shop.table[0].ShopItem.CityID == f.Shop.table[1].ShopItem.CityID {
 		t.Fatal("different merchant items folded on table", f.Shop.table)
@@ -868,6 +871,40 @@ func TestCityFlatPackFoldsEqualUnits(t *testing.T) {
 	}
 	if root := cityShopRoots(t, f, 0).Pack; len(root) != 1 || len(cityMemberStacks(f.Carried[0], f.Table)) != 1 {
 		t.Fatalf("pack roots %v after the whole cell left", root)
+	}
+}
+
+func TestCityFlatPotionPackKeepsTheSelectedRecord(t *testing.T) {
+	f, screen := shopRoom(t, nil)
+	f.Carried[0].ID = "hero"
+	potion := sim.ItemInstance{Code: 0x0e06, Kind: 3}
+	priced := potion
+	priced.Price = 50
+	dear := priced
+	dear.Price = 70
+	cityShopSetTestPack(t, f, 0, sim.StackItem(potion, 1), sim.StackItem(potion, 1), sim.StackItem(priced, 1), sim.StackItem(dear, 1))
+	cityShopGraph(t, f)
+	ids := slices.Clone(cityShopRoots(t, f, 0).Pack)
+	f.Carried[0].Carry.OrderedStacks = nil
+	if cells := screen.shopPackStacks(); len(cells) != 3 || cells[0].Count != 2 || cells[1].Price != 50 || cells[2].Price != 70 {
+		t.Fatalf("flat potion cells %+v", cells)
+	}
+	flat := mapload.CloneParty(f.Carried)
+	action := screen.shopFromPack(1, true)
+	if len(f.Shop.table) != 1 || f.Shop.table[0].ShopItem.CityID != ids[2] || f.Shop.table[0].ShopItem.Price != 50 {
+		t.Fatalf("selected the first priced potion, got %+v (%s)", f.Shop.table, action.Msg)
+	}
+	if got := cityShopRoots(t, f, 0).Pack; !slices.Equal(got, []sim.SavedObjectID{ids[0], ids[3]}) {
+		t.Fatalf("the surviving cells changed identity: %v", got)
+	}
+	f.Shop.table = nil
+	cityShopSetTestPack(t, f, 0, sim.StackItem(priced, 3), sim.StackItem(dear, 1))
+	cityShopGraph(t, f)
+	joined := slices.Clone(cityShopRoots(t, f, 0).Pack)
+	f.Carried = flat
+	action = screen.shopFromPack(2, true)
+	if len(f.Shop.table) != 1 || f.Shop.table[0].ShopItem.CityID != joined[1] || f.Shop.table[0].ShopItem.Price != 70 {
+		t.Fatalf("after the unstated price split, got %+v (%s)", f.Shop.table, action.Msg)
 	}
 }
 

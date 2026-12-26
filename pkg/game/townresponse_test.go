@@ -203,7 +203,7 @@ func TestShopSelectionSpeaksOneRecordingAndLetsItEnd(t *testing.T) {
 	if len(r.samples) != 1 {
 		t.Fatal("a second recording followed the selection's one description")
 	}
-	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlShelfCell, Index: 0})
+	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlShelfCell, Index: 1})
 	if len(r.samples) != 2 || r.samples[1].PCM[0] != 4000 {
 		t.Fatal("book selection did not describe its actual spell")
 	}
@@ -211,7 +211,7 @@ func TestShopSelectionSpeaksOneRecordingAndLetsItEnd(t *testing.T) {
 	if !r.voices[1].Playing() || len(r.samples) != 2 {
 		t.Fatal("a press on the merchant restarted or stopped the current item's description")
 	}
-	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlShelfCell, Index: 0})
+	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlShelfCell, Index: 2})
 	// Item speech is skipped while its last recording plays (VIDEO-SFX-099).
 	if !r.voices[1].Playing() || len(r.samples) != 2 || len(f.Shop.Table()) != 3 {
 		t.Fatal("the next item cut the description that plays or prevented trading")

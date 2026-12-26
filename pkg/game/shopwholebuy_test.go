@@ -14,7 +14,7 @@ func TestShopBuyRefusesWholeBasket(t *testing.T) {
 		shop *Shop
 		next int // the second lot's cell: the bank keeps an emptied one (R2-ENGINE-5740)
 	}{
-		{"chapter", NewShop(1000), 0}, {"bank", func() *Shop { s := newSecondShop(); s.filled = 1; return &s }(), 1},
+		{"chapter", NewShop(1000), 1}, {"bank", func() *Shop { s := newSecondShop(); s.filled = 1; return &s }(), 1},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			s := row.shop

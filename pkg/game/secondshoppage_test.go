@@ -226,11 +226,11 @@ func TestSecondShopPageTableHoldsFive(t *testing.T) {
 		f.Shop.shelves[shelf] = append(f.Shop.shelves[shelf], ShopItem{Code: 0x0101, Price: int32(10 + i), Count: 1})
 	}
 	click(first, ui.ShopControlShelfPick, roomWeapons)
-	for range ShopTablePlaces + 1 {
-		click(first, ui.ShopControlShelfCell, 0)
+	for i := range ShopTablePlaces + 1 {
+		click(first, ui.ShopControlShelfCell, i)
 	}
 	first.ShopScroll(ui.ShopWheelTable, +1)
-	if v := first.ShopScreen(); len(f.Shop.Table()) != ShopTablePlaces || len(f.Shop.Shelf(shelf)) != 1 || v.TableOffset != 0 || ui.ShopWheelAt(at) != ui.ShopWheelNone {
+	if v := first.ShopScreen(); len(f.Shop.Table()) != ShopTablePlaces || shelfUnits(f.Shop, shelf) != 1 || !v.Shelf[0].Emptied || v.TableOffset != 0 || ui.ShopWheelAt(at) != ui.ShopWheelNone {
 		t.Fatalf("first game: table %d, shelf %d, strip from %d", len(f.Shop.Table()), len(f.Shop.Shelf(shelf)), v.TableOffset)
 	}
 }

@@ -55,8 +55,8 @@ type gameFiles struct {
 	scriptCompiler mapload.ScriptCompiler
 	menuLayout     menu.Layout
 	// task is where the game keeps a mission's briefing and sub-objectives.
-	task      missionTextPages
-	eventText func(src entrySource, e base.Edition, mission, event int) ([]byte, bool)
+	task         missionTextPages
+	eventSection func(src entrySource, e base.Edition, mission, event int) ([]byte, bool)
 	// missingEventDialogue opens the default dialogue for an event with no
 	// message text (R2-ENGINE-3532); false keeps the first game silent.
 	missingEventDialogue bool
@@ -277,13 +277,11 @@ var firstGameFiles = gameFiles{
 	mapFormat:            alm.FirstFormat,
 	scriptCompiler:       mapload.FirstGameScript,
 	menuLayout:           menu.FirstLayout,
-	eventText: func(src entrySource, _ base.Edition, mission, event int) ([]byte, bool) {
-		return ReadEventText(src, mission, event)
-	},
-	unitKeys:      mapload.ClassUnitKeys,
-	freshPlayers:  mapload.SlotPlayers,
-	creatureBooks: mapload.FirstGameCreatureBooks,
-	itemNameKeys:  ItemNameKeyAddress,
+	eventSection:         nil,
+	unitKeys:             mapload.ClassUnitKeys,
+	freshPlayers:         mapload.SlotPlayers,
+	creatureBooks:        mapload.FirstGameCreatureBooks,
+	itemNameKeys:         ItemNameKeyAddress,
 
 	flight: flightProfile{registryRows: true, classRule: storedFlightClass, overFog: true},
 
@@ -410,12 +408,7 @@ var secondGameFiles = gameFiles{
 	task:                  missionTextPages{sections: true},
 	missingEventDialogue:  true,
 	heroCardSight:         true,
-	eventText: func(src entrySource, e base.Edition, mission, event int) ([]byte, bool) {
-		// A page at the first game's address is a map's own, which a mod
-		// serves there; it goes before the mission text's section.
-		if page, ok := ReadEventText(src, mission, event); ok {
-			return page, true
-		}
+	eventSection: func(src entrySource, e base.Edition, mission, event int) ([]byte, bool) {
 		text := installText(src, missionTextSource.at(mission), InstallTextCode(src, e))
 		if !text.present() {
 			return nil, false

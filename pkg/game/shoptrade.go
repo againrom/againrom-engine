@@ -139,7 +139,7 @@ func (t *shopController) takeShelf(shelf ShopShelf, index int, whole bool) (Shop
 		return ShopItem{}, shopRefusal("no such shelf cell")
 	}
 	at := shown[index]
-	if r.keepEmptied && r.count(shop.shelves[shelf][at]) < 1 {
+	if r.count(shop.shelves[shelf][at]) < 1 {
 		return ShopItem{}, shopRefusal("the shelf cell is empty")
 	}
 	item, err := t.goods().bind(shop.shelves[shelf][at])

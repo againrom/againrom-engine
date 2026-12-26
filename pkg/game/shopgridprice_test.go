@@ -74,8 +74,8 @@ func TestShopViewCellsCarryThePrintedNumberOfAnUnpricedItem(t *testing.T) {
 		}
 	}
 
-	for range stock {
-		if !f.Shop.TakeFromShelf(ShelfArmour, 0, 1) {
+	for i := range stock {
+		if !f.Shop.TakeFromShelf(ShelfArmour, i, 1) {
 			t.Fatal("could not stage a merchant's place")
 		}
 	}
@@ -157,8 +157,8 @@ func TestShopViewCellsCarryTheStoredPriceTheirPlaqueIsChosenFrom(t *testing.T) {
 	view := s.ShopScreen()
 	check("shelf", view.Shelf[:len(stock)], false, stored)
 
-	for range stock {
-		if !f.Shop.TakeFromShelf(ShelfArmour, 0, 1) {
+	for i := range stock {
+		if !f.Shop.TakeFromShelf(ShelfArmour, i, 1) {
 			t.Fatal("could not stage a merchant's place")
 		}
 	}

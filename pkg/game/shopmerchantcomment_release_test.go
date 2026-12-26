@@ -105,7 +105,7 @@ func TestReleaseShopMerchantDescribesOnlyHisSaleStock(t *testing.T) {
 		return name, sample, ok
 	}
 
-	point("doll", 1, "press", "release")
+	point("doll", 1, "press", "release", "press", "release")
 	recorded("doll tap", 0)
 	stacks := s.shopPackStacks()
 	if len(stacks) == 0 {

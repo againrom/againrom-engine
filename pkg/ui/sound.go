@@ -253,6 +253,8 @@ func (v *Viewer) SetSpeechAudio(p audio.Player) {
 	v.speechPlayer = p
 }
 
+func (v *Viewer) SpeechPlayer() audio.Player { return v.speechPlayer }
+
 // ClaimVoice takes the one voice timestamp a drawable keeps for a voice that
 // waits gap since its last voice, and refuses while the gap has not passed.
 // Wounds and replies store the same timestamp (ANIM-094), so a unit that has

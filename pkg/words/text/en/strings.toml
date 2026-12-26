@@ -290,6 +290,7 @@
 # its words for the player who only reads it, and the message once it is answered.
 "dialogue.answers" = "%s answers here."
 "dialogue.answered" = "%s has answered."
+"spell.areaWait" = "Waiting. The spell would hit a friend."
 "connect.unreachable" = "No game answers there: %v"
 "connect.othergame" = "The other player runs another game or language."
 "connect.otherbuild" = "The program versions differ: yours is %s, the other player's is %s."

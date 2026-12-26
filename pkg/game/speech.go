@@ -130,7 +130,13 @@ func (names townSpeechNames) name(source, tag string, audience EventAudience) (t
 	if names.leaf {
 		textPath := namefold.Archive(strings.ReplaceAll(source, `\`, "/"))
 		relative, ok := strings.CutPrefix(textPath, "main/text/")
-		if !ok || path.Clean(textPath) != textPath || !slices.ContainsFunc(names.leafDirs, func(d string) bool { return strings.HasPrefix(relative, d+"/") }) {
+		if !ok || path.Clean(textPath) != textPath {
+			return townSpeechName{}, false
+		}
+		if strings.HasPrefix(relative, "battle/") {
+			return townSpeechName{dir: path.Dir(relative) + "/"}, townSpeechOverride(tag) != ""
+		}
+		if !slices.ContainsFunc(names.leafDirs, func(d string) bool { return strings.HasPrefix(relative, d+"/") }) {
 			return townSpeechName{}, false
 		}
 		return townSpeechName{dir: path.Dir(relative) + "/", stem: strings.TrimSuffix(path.Base(relative), ".txt"), width: 1}, true
@@ -368,14 +374,20 @@ func (in *InstallResources) voiceSample(name string) (audio.Sample, bool) {
 }
 
 func (t *townScreen) startTownVoice(name string) bool {
-	if sample, found := t.in.voiceSample(name); found {
-		source := "town-dialogue"
-		if !t.campaignTown().talking() {
-			source = "town-response"
-		}
-		t.speech.voice = audio.Dispatch(t.roomSoundPlayer(audio.SpeechChannel), sample,
-			audio.FixedRequest(source, name, audio.SpeechChannel, 128, false,
-				audio.Placement{Left: audio.GainUnit, Right: audio.GainUnit}))
+	source := "town-dialogue"
+	if !t.campaignTown().talking() {
+		source = "town-response"
 	}
+	t.speech.voice = t.in.playVoice(t.roomSoundPlayer(audio.SpeechChannel), source, name)
 	return t.speech.voice != nil
+}
+
+func (in *InstallResources) playVoice(player audio.Player, source, name string) audio.Voice {
+	sample, found := in.voiceSample(name)
+	if !found {
+		return nil
+	}
+	return audio.Dispatch(player, sample,
+		audio.FixedRequest(source, name, audio.SpeechChannel, 128, false,
+			audio.Placement{Left: audio.GainUnit, Right: audio.GainUnit}))
 }

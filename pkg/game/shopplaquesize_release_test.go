@@ -380,7 +380,10 @@ func TestReleaseShopPlaqueIsChosenFromTheStoredPrice(t *testing.T) {
 		var cells []plaqueSizeCell
 		var total int
 		for i, it := range batch {
-			point("shelf", 0, "press", "release")
+			for from+i >= s.shelfBase+len(ui.ShopScreenView{}.Shelf) {
+				shopArrowTap(t, app, down)
+			}
+			point("shelf", from+i-s.shelfBase, "press", "release")
 			cells = append(cells, plaqueSizeCell{"table", i, false, it.price})
 			total += int(it.price)
 		}

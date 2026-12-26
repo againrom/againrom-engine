@@ -616,17 +616,22 @@ func shopRestockSeed(seed int64, ordinal uint64) int64 {
 func (s *Shop) rules() shopRules[ShopItem, ShopShelf] {
 	p := s.profile()
 	return shopRules[ShopItem, ShopShelf]{
-		places:      ShopTablePlaces,
-		keepEmptied: p.keepEmptied || s.placed, fallback: p.fallback,
-		count:     func(i ShopItem) int64 { return int64(i.Count) },
-		price:     func(i ShopItem) int64 { return int64(i.Price) },
-		withCount: func(i ShopItem, n int64) ShopItem { i.Count = int32(n); return i },
-		clone:     ShopItem.Clone,
-		split:     splitShopLot,
-		home:      func(place ShopPlace) ShopShelf { return p.home(s, place) },
-		shelve:    func(i ShopItem) ShopShelf { return p.shelve(s, i) },
-		put:       func(items []ShopItem, i ShopItem) []ShopItem { return p.put(s, items, i) },
-		order:     p.order(s), join: p.join,
+		places: ShopTablePlaces, fallback: p.fallback,
+		count: func(i ShopItem) int64 { return int64(i.Count) },
+		price: func(i ShopItem) int64 { return int64(i.Price) },
+		withCount: func(i ShopItem, n int64) ShopItem {
+			i.Count = int32(n)
+			if n == 0 && i.CityID != 0 {
+				i.CityID, i.ObjectID = 0, 0
+			}
+			return i
+		},
+		clone:  ShopItem.Clone,
+		split:  splitShopLot,
+		home:   func(place ShopPlace) ShopShelf { return p.home(s, place) },
+		shelve: func(i ShopItem) ShopShelf { return p.shelve(s, i) },
+		put:    func(items []ShopItem, i ShopItem) []ShopItem { return p.put(s, items, i) },
+		order:  p.order(s), join: p.join,
 		unsold:    func(i ShopItem) bool { return slices.Contains(p.unsold, i.Code) },
 		unshelved: func(i ShopItem) bool { return mapload.Treasure(s.tbl, i.Code.Word()) },
 	}

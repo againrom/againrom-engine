@@ -132,8 +132,8 @@ func TestShopGridPlaqueIsChosenFromTheStoredPrice(t *testing.T) {
 		f.Shop.shelves[ShelfArmour] = append([]ShopItem(nil), stock...)
 		click(s, ui.ShopControlShelfPick, roomArmour)
 		verify("shelf", shelf)
-		for range stock {
-			if !f.Shop.TakeFromShelf(ShelfArmour, 0, 1) {
+		for i := range stock {
+			if !f.Shop.TakeFromShelf(ShelfArmour, i, 1) {
 				t.Fatal("could not stage a merchant's place")
 			}
 		}

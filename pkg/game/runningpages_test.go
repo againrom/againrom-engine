@@ -197,6 +197,11 @@ func TestNetworkShopLayerFollowsBothHeroesThroughRefresh(t *testing.T) {
 		}
 	}
 	s.enterShops(t, heroes)
+	for _, f := range s.f {
+		if d, ok := f.townUI.composedTown(); ok {
+			f.townUI.composed.art[d.Town+"/shop"] = &townRoomArt{scene: &town.Art{}}
+		}
+	}
 	for _, want := range []bool{true, false} {
 		for i, f := range s.f {
 			page := f.townUI

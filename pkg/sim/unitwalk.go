@@ -159,7 +159,7 @@ func (w *World) runUnitPart(p unitPart, i int, u *unitRun, scratch *routeScratch
 	case unitAutoCast:
 		// An explicit attack or cast owns the unit and keeps every automatic
 		// candidate away without cost (autoCastMoment).
-		w.stepAutoCast(i, u.released || r.claimed[u.id])
+		w.stepAutoCast(i, u.released || r.claimed[u.id], r.obs)
 	case unitReadyOrder:
 		if !u.pickedUp {
 			w.stepPickupCompletion(i)

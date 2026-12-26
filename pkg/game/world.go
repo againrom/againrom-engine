@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	"againrom/pkg/audio"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/bmp"
@@ -157,6 +158,7 @@ type mapWorld struct {
 	hurt           map[sim.EntityID]int
 	replay         map[sim.EntityID]int // replayFalls' stamps, as hurt's
 	pendingDamage  []damageTickEvent
+	areaWaits      map[sim.EntityID]uint64
 	soundEntities  []ui.MapEntity
 	clock          *terrain.Ticker
 	last           time.Time
@@ -855,6 +857,15 @@ func (m *missionNotices) speakerFace(speaker int) (*image.RGBA, image.Rectangle)
 // paged window from being assembled by a second rule that could disagree with
 // the opening one about the shape.
 func (m *missionNotices) dialogueOf(r dialogueRead, n int) ui.Dialogue {
+	if m.eventVoice != nil {
+		names := firstTownTalkProfile.speech
+		if m.eventSource.section {
+			names = secondTownTalkProfile.speech
+		}
+		if name, ok := townSpeechTagPath(names, m.eventSource.address, r.tag, n, m.dialogueAudience); ok {
+			m.voice = m.eventVoice(name)
+		}
+	}
 	speaker, named := EventPartSpeaker(m.payload, n, m.dialogueAudience)
 	d := ui.Dialogue{Text: r.text, Portrait: m.portrait, Speaks: named}
 	m.dialogue = nil
@@ -908,6 +919,9 @@ type missionNotices struct {
 	// what the same person was refused a moment earlier.
 	audience         EventAudience
 	dialogueAudience EventAudience
+	eventVoice       func(string) audio.Voice
+	eventSource      townTalkText
+	voice            audio.Voice
 	// dialogue is the walk of the open interactive dialogue, nil for none.
 	dialogue *talkWalk
 
@@ -2078,7 +2092,7 @@ func (mw *mapWorld) openDialogue(event int) bool {
 	if idx, ok := mapload.InteractiveIndex(int32(event)); ok {
 		return mw.openInteractive(idx)
 	}
-	payload, ok := m.files().eventText(m.src, m.edition(), m.number, event)
+	payload, source, ok := m.files().eventPage(m.src, m.edition(), m.number, event)
 	if !ok {
 		if mw.openNotFound(event, strconv.Itoa(event)) {
 			return true
@@ -2093,6 +2107,7 @@ func (mw *mapWorld) openDialogue(event int) bool {
 	ok = r.ok
 	m.open, m.kind, m.payload, m.part = true, ui.NoticeDialogue, payload, 1
 	m.dialogueAudience = audience
+	m.eventSource = source
 	m.tips = 0
 	m.noteTips(1)
 	// THE SHAPE IS SETTLED HERE, ONCE, from the whole file — which is the one
@@ -2192,6 +2207,7 @@ func (mw *mapWorld) advanceNotice(actions ...ui.NoticeAction) (ui.NoticeDest, st
 		}
 		return ui.NoticeStay, "", nil
 	}
+	m.stopEventVoice()
 	m.part++
 	if !mw.showPart() {
 		mw.raiseMissionTip()
@@ -2257,11 +2273,18 @@ func (mw *mapWorld) raiseMissionTip() {
 	mw.view.ShowMissionTip(text)
 }
 
+func (m *missionNotices) stopEventVoice() {
+	audio.DestroyVoice(m.voice)
+	m.voice = nil
+}
+
 // closeNotice drops what the driver was holding and tells the viewer to stop
 // drawing it, in that order and in one place, so the two cannot come to disagree
 // about whether a notice is up.
 func (mw *mapWorld) closeNotice() {
 	m := mw.mission
+	m.stopEventVoice()
+	m.eventSource = townTalkText{}
 	m.open, m.payload, m.part, m.portrait, m.tips = false, nil, 0, false, 0
 	m.pages = nil
 	m.dialogue = nil
@@ -4055,6 +4078,30 @@ func (mw *mapWorld) orderPickup(id sim.EntityID, x, y int32) {
 	}
 }
 
+// areaWaitQuiet is how many ticks a mage must go without waiting before his
+// next wait is told again.
+const areaWaitQuiet = 100
+
+func (mw *mapWorld) observeAreaWaits(ids []sim.EntityID) {
+	now := mw.world.Tick()
+	for _, id := range ids {
+		last, told := mw.areaWaits[id]
+		if mw.areaWaits == nil {
+			mw.areaWaits = map[sim.EntityID]uint64{}
+		}
+		mw.areaWaits[id] = now
+		if mw.view != nil && !(told && now-last < areaWaitQuiet) {
+			if e, ok := mw.world.Entity(id); ok && e.Owner == missionLocalSlot(mw) {
+				line := mw.sessionWord("spell.areaWait")
+				if name := mw.shownName(id); name != "" {
+					line = name + ": " + line
+				}
+				mw.view.PostMessage(line, ui.MessageWhite, announceLife)
+			}
+		}
+	}
+}
+
 // observePickups reads the pickup orders one Step ended: the pickup lines for
 // each sack taken, the host's line for each sack that was gone, and each
 // collect order's next search queued as its taker's order.
@@ -4602,6 +4649,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	mw.noteRelocated(report.Relocations)
 	mw.rememberCreatedActors(report.CreatedActors)
 	mw.observeScriptMessages(report.ScriptMessages)
+	mw.observeAreaWaits(report.AreaWaits)
 	mw.observeTriggerTraces(report.TriggerTraces)
 	mw.observeGrants(report.PurseCredits, report.ItemGrants)
 	mw.observeVisits(report.Visits)

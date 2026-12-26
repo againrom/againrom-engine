@@ -180,13 +180,13 @@ func TestShopShelfReturnJoinsEqualItemsOfAnyObject(t *testing.T) {
 			f.Shop.shelves[ShelfArmour] = []ShopItem{first, next}
 			click(screen, ui.ShopControlShelfPick, roomArmour)
 			click(screen, ui.ShopControlShelfCell, 0)
-			click(screen, ui.ShopControlShelfCell, 0)
+			click(screen, ui.ShopControlShelfCell, 1)
 			if table := f.Shop.Table(); len(table) != 1 || table[0].ShopItem.Count != 2 {
 				t.Fatalf("staged nodes = %+v, want one place of two", table)
 			}
 			click(screen, ui.ShopControlButton, 0)
-			if got := f.Shop.Shelf(ShelfArmour); len(got) != 1 || got[0].Count != 3 || len(f.Shop.Table()) != 0 {
-				t.Fatalf("returned shelf = %+v, want one cell of three and an empty table", got)
+			if got := f.Shop.Shelf(ShelfArmour); len(got) != 2 || got[0].Count != 2 || got[1].Count != 1 || len(f.Shop.Table()) != 0 {
+				t.Fatalf("returned shelf = %+v, want cells of two and one and an empty table", got)
 			}
 		})
 	}

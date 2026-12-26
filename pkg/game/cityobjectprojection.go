@@ -128,11 +128,19 @@ func newCityObjectProjection(source *cityObjectTopology, party []mapload.PartyMe
 	for _, row := range g.Books {
 		books[string(row.PartyID)] = row
 	}
+	packs := make([][]sim.ItemStack, len(party))
 	// Native handles and topology IDs are separate when the handle is absent.
 	// Reserve every existing native handle before constructing missing nodes.
-	for _, member := range party {
+	for memberIndex, member := range party {
 		if err := mapload.ValidatePartyLoad(member); err != nil {
 			return nil, fmt.Errorf("city current party load: %w", err)
+		}
+		packs[memberIndex] = cityMemberStacks(member, table)
+		if root, found := roots[member.ID]; found && len(root.Pack) != 0 {
+			if pack, ok := cityPackRoots(member, packs[memberIndex], root.Pack, table); ok {
+				root.Pack = pack
+				roots[member.ID] = root
+			}
 		}
 		reserve := func(id sim.SavedObjectID) error {
 			if id == ^sim.SavedObjectID(0) {
@@ -141,7 +149,7 @@ func newCityObjectProjection(source *cityObjectTopology, party []mapload.PartyMe
 			g.NextID = max(g.NextID, id+1)
 			return nil
 		}
-		for _, v := range cityMemberStacks(member, table) {
+		for _, v := range packs[memberIndex] {
 			if err := reserve(v.ObjectID); err != nil {
 				return nil, err
 			}
@@ -153,9 +161,9 @@ func newCityObjectProjection(source *cityObjectTopology, party []mapload.PartyMe
 		}
 	}
 	counts := make(map[sim.SavedObjectID]uint32)
-	for _, member := range party {
+	for memberIndex, member := range party {
 		root := roots[member.ID]
-		for at, stack := range cityMemberStacks(member, table) {
+		for at, stack := range packs[memberIndex] {
 			id := stack.ObjectID
 			if at < len(root.Pack) && root.Pack[at] != 0 {
 				id = root.Pack[at]
@@ -299,7 +307,7 @@ func newCityObjectProjection(source *cityObjectTopology, party []mapload.PartyMe
 	}
 	g.Roots, g.Books = nil, nil
 	seen := map[string]bool{}
-	for _, member := range party {
+	for memberIndex, member := range party {
 		if member.ID == "" || seen[member.ID] {
 			return nil, fmt.Errorf("city current party lacks unique identity")
 		}
@@ -324,7 +332,7 @@ func newCityObjectProjection(source *cityObjectTopology, party []mapload.PartyMe
 				return nil, err
 			}
 		}
-		for i, value := range cityMemberStacks(member, table) {
+		for i, value := range packs[memberIndex] {
 			var id sim.SavedObjectID
 			if i < len(old.Pack) {
 				id = old.Pack[i]
