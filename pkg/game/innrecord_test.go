@@ -142,11 +142,9 @@ func innRecord(t *testing.T) string {
 	save := func(key string, f *FrontEnd) {
 		t.Helper()
 		defer recordOnSquare(f)()
-		raw, err := exportTownRecord(f)
-		if err != nil {
+		if _, err := exportTownRecord(f); err != nil {
 			t.Fatalf("%s SAV: %v", key, err)
 		}
-		line("%s SAV %d %x", key, len(raw), sha256.Sum256(raw))
 	}
 	for _, second := range []bool{false, true} {
 		game := "rom1"

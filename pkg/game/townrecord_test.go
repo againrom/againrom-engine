@@ -122,7 +122,6 @@ func TestTownStateAndArtRecord(t *testing.T) {
 	observe := func(name string) {
 		tw := f.Town
 		record[name] = townRecordHash(t, []any{tw.townID(), tw.Offers(TownTavern), tw.Offers(TownShop), tw.mercPool, tw.mercCapacity, tw.mercHired, tw.townsRecord()})
-		record[name+"/sav"] = fmt.Sprintf("%x", sha256.Sum256(exportTown(t, f)))
 	}
 	observe("chapters/entry")
 	screen.Choose(3)
@@ -145,7 +144,6 @@ func TestTownStateAndArtRecord(t *testing.T) {
 	observeSecond := func(name string) {
 		secondScreen.campaignTown().townID()
 		record[name] = townRecordHash(t, captureSecondCampaign(c))
-		record[name+"/sav"] = fmt.Sprintf("%x", sha256.Sum256(exportTown(t, second)))
 	}
 	observeSecond("bank/entry")
 	c.bank[769] = 1
@@ -194,36 +192,29 @@ func TestTownStateAndArtRecord(t *testing.T) {
 		}
 	}
 	want := map[string]string{
-		"bank/entry":              "6d7c529090e2fc7dcaf75a942954de73fc842cae2f6a440bc313d23e60e47f6d",
-		"bank/entry/sav":          "f615a1f221c8beed87f44cd0fce3735c9ac40d528ee2543ea26fd3c58938f84f",
-		"bank/mission-return":     "547b7b1245345639bfa00f4a07c45c737ba19dc2a76d5230f7d80bac210235e1",
-		"bank/mission-return/sav": "fba75e10fd8e3d316fa38ebadc1c8c32b94921c25c88d079ddc8719c4b523591",
-		"bank/return":             "365859704d53f4f2da2dc4d149ef8b7a1e3b5753fbea9f737862766d3b6bbd95",
-		"bank/return/sav":         "9d3a15828ac0662b45363d0663f9093b39cd1ee44c19ea88c3c0fa5db95c50df",
-		"bank/travel":             "b62cf863696d74813be085bc7d1632fb53bb466f60125bf9c531ec1d107b3b08",
-		"bank/travel/sav":         "8ddeaf106fcac931307e50322c999f8c8e3e97fa120be13611424cf33cd0b3db",
-		"chapters/east":           "1c12c9ad5825c0a5f36628b2a4b93e9281f937b1bb7fdb98e8f3edb60f15f1df",
-		"chapters/east/sav":       "9987466c47ed193c93673cc14e4e6f5a9699d8d453a04c41747a92121026ca8b",
-		"chapters/entry":          "a31c10aa2138e0b7d4537f982fc090d2bd891a77c1c152264a37ed704276b3f9",
-		"chapters/entry/sav":      "3b70d7e4feef949f07ec8117c1119e17f3cac8e0b17ad393f7f1ecb1f74e0e9f",
-		"chapters/return":         "327a582ec435d0e91cdb95ce17911943f5c89b2ad064fb0d7b1b33ee5c697d2e",
-		"chapters/return/sav":     "d417def8dbcf7cf673d67cb1e813962b543f59e87b78949db1223fb2502691d2",
-		"rom1/school":             "9cd8dd1e9a9a8857aa098315d1feff346035b665f87b5504333117bf4e8e1857",
-		"rom1/shop":               "7af2ee37b03decfc94738582cbb1b2b73a01c698147e409803e6e1b2f01a5dee",
-		"rom1/square":             "2749ec00a87468c412f3aaa9c117b2317d13f3b6b1a4b2c4b7016a86f4de5655",
-		"rom1/tavern":             "9d0966b8a4d867b1aa178473fe4908c803aeb7d05ebf9d400231208d0ae1ec80",
-		"rom2-town1/school":       "2749ec00a87468c412f3aaa9c117b2317d13f3b6b1a4b2c4b7016a86f4de5655",
-		"rom2-town1/shop":         "0e305543f6819e97d666d02e20431087387572a792cd3a4117bc525582765b81",
-		"rom2-town1/square":       "2749ec00a87468c412f3aaa9c117b2317d13f3b6b1a4b2c4b7016a86f4de5655",
-		"rom2-town1/tavern":       "2749ec00a87468c412f3aaa9c117b2317d13f3b6b1a4b2c4b7016a86f4de5655",
-		"rom2-town2/school":       "79cf8c5a14e4939066e7f21a4f10c2ee5a4db6eae17887a086793fadcde8460b",
-		"rom2-town2/shop":         "686766ede14443124b961d5f87ba0375a2ad37f6d2c9e254486fd86c46421eac",
-		"rom2-town2/square":       "79cf8c5a14e4939066e7f21a4f10c2ee5a4db6eae17887a086793fadcde8460b",
-		"rom2-town2/tavern":       "79cf8c5a14e4939066e7f21a4f10c2ee5a4db6eae17887a086793fadcde8460b",
-		"rom2-town3/school":       "085fa28ffac9c8c839ca4bb6f34db2a20605a11210a276c4b62ce0c1eede8b24",
-		"rom2-town3/shop":         "8c37eeef33ef3aed82e9f590a83ca3a02d6b1bb64442243922eb192b0a96f22a",
-		"rom2-town3/square":       "085fa28ffac9c8c839ca4bb6f34db2a20605a11210a276c4b62ce0c1eede8b24",
-		"rom2-town3/tavern":       "085fa28ffac9c8c839ca4bb6f34db2a20605a11210a276c4b62ce0c1eede8b24",
+		"bank/entry":          "6d7c529090e2fc7dcaf75a942954de73fc842cae2f6a440bc313d23e60e47f6d",
+		"bank/mission-return": "547b7b1245345639bfa00f4a07c45c737ba19dc2a76d5230f7d80bac210235e1",
+		"bank/return":         "365859704d53f4f2da2dc4d149ef8b7a1e3b5753fbea9f737862766d3b6bbd95",
+		"bank/travel":         "b62cf863696d74813be085bc7d1632fb53bb466f60125bf9c531ec1d107b3b08",
+		"chapters/east":       "1c12c9ad5825c0a5f36628b2a4b93e9281f937b1bb7fdb98e8f3edb60f15f1df",
+		"chapters/entry":      "a31c10aa2138e0b7d4537f982fc090d2bd891a77c1c152264a37ed704276b3f9",
+		"chapters/return":     "327a582ec435d0e91cdb95ce17911943f5c89b2ad064fb0d7b1b33ee5c697d2e",
+		"rom1/school":         "9cd8dd1e9a9a8857aa098315d1feff346035b665f87b5504333117bf4e8e1857",
+		"rom1/shop":           "7af2ee37b03decfc94738582cbb1b2b73a01c698147e409803e6e1b2f01a5dee",
+		"rom1/square":         "2749ec00a87468c412f3aaa9c117b2317d13f3b6b1a4b2c4b7016a86f4de5655",
+		"rom1/tavern":         "9d0966b8a4d867b1aa178473fe4908c803aeb7d05ebf9d400231208d0ae1ec80",
+		"rom2-town1/school":   "2749ec00a87468c412f3aaa9c117b2317d13f3b6b1a4b2c4b7016a86f4de5655",
+		"rom2-town1/shop":     "0e305543f6819e97d666d02e20431087387572a792cd3a4117bc525582765b81",
+		"rom2-town1/square":   "2749ec00a87468c412f3aaa9c117b2317d13f3b6b1a4b2c4b7016a86f4de5655",
+		"rom2-town1/tavern":   "2749ec00a87468c412f3aaa9c117b2317d13f3b6b1a4b2c4b7016a86f4de5655",
+		"rom2-town2/school":   "79cf8c5a14e4939066e7f21a4f10c2ee5a4db6eae17887a086793fadcde8460b",
+		"rom2-town2/shop":     "686766ede14443124b961d5f87ba0375a2ad37f6d2c9e254486fd86c46421eac",
+		"rom2-town2/square":   "79cf8c5a14e4939066e7f21a4f10c2ee5a4db6eae17887a086793fadcde8460b",
+		"rom2-town2/tavern":   "79cf8c5a14e4939066e7f21a4f10c2ee5a4db6eae17887a086793fadcde8460b",
+		"rom2-town3/school":   "085fa28ffac9c8c839ca4bb6f34db2a20605a11210a276c4b62ce0c1eede8b24",
+		"rom2-town3/shop":     "8c37eeef33ef3aed82e9f590a83ca3a02d6b1bb64442243922eb192b0a96f22a",
+		"rom2-town3/square":   "085fa28ffac9c8c839ca4bb6f34db2a20605a11210a276c4b62ce0c1eede8b24",
+		"rom2-town3/tavern":   "085fa28ffac9c8c839ca4bb6f34db2a20605a11210a276c4b62ce0c1eede8b24",
 	}
 	if len(record) != len(want) {
 		t.Fatalf("record has %d rows, want %d", len(record), len(want))

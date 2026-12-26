@@ -126,6 +126,7 @@ settings turn off automatic commit and pull-request attribution.
 
 1. Reproduce the smallest failing behaviour and name its production route.
 2. Add a focused regression test or an independently constructed witness.
+   A test never pins the digest of a whole save: it names the fields.
 3. Implement the complete player-facing slice, including persistence and UI
    only where that result reaches them.
 4. While editing: `git diff --check`, `gofmt`, focused tests; `go build ./...`

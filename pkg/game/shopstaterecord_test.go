@@ -40,7 +40,7 @@ func shopStateRecord(t *testing.T) string {
 		for i, p := range s.Table() {
 			line("%s place %d city %d owners %+v", key, i, p.ShopItem.CityID, p.ShopItem.Owners)
 		}
-		line("%s sav %s next %d", key, sleepSAV(f), f.randomService().Stream(random.ShopStock).Raw())
+		line("%s%s next %d", key, sleepSAV(f), f.randomService().Stream(random.ShopStock).Raw())
 	}
 	f := shopSaveFixture(t, 3, 2)
 	s := f.TownScreen().(*townScreen)

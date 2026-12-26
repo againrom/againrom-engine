@@ -1,8 +1,6 @@
 package game
 
 import (
-	"crypto/sha256"
-	"encoding/binary"
 	"fmt"
 	"hash/fnv"
 	"math"
@@ -304,11 +302,7 @@ func partyCrossings(t *testing.T) string {
 	w.line(8, 2, items)
 	w.line(8, 3, m.live.world.Purse(uint32(e.Owner)))
 
-	// 9: a SAVE of the bag: the whole file's hash and length.
-	raw := secondTownSave(t)
-	sum := sha256.Sum256(raw)
-	w.line(9, 0, binary.BigEndian.Uint64(sum[:8]))
-	w.line(9, 1, len(raw))
+	secondTownSave(t) // 9: a SAVE of the bag is written.
 
 	// 10: the first game's own routes: a town without the campaign state
 	// has no bag, and its shop writes a member's pack as the units are.

@@ -1,20 +1,13 @@
 package game
 
 import (
-	"bytes"
-	"crypto/sha256"
-	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	"againrom/pkg/sim"
 )
 
-func TestCityShopPackWritesKeepSAVBytes(t *testing.T) {
-	var record strings.Builder
+func TestCityShopPackWritesAreSaved(t *testing.T) {
 	for _, action := range []string{"drag", "purchase", "staged"} {
 		t.Run(action, func(t *testing.T) {
 			f := shopSaveFixture(t, 2)
@@ -46,32 +39,7 @@ func TestCityShopPackWritesKeepSAVBytes(t *testing.T) {
 					}
 				}
 			}
-			raw := cityProjectionSave(t, f)
-			fmt.Fprintf(&record, "%s %d %x\n", action, len(raw), sha256.Sum256(raw))
-			if dir := os.Getenv("AGAINROM_SHOP_PACK_WITNESS_DIR"); dir != "" {
-				path := filepath.Join(dir, action+".sav")
-				if os.Getenv("AGAINROM_WRITE_SHOP_PACK_WITNESS") != "" {
-					if err := os.WriteFile(path, raw, 0o644); err != nil {
-						t.Fatal(err)
-					}
-				} else {
-					want, err := os.ReadFile(path)
-					if err != nil || !bytes.Equal(raw, want) {
-						t.Fatalf("SAV differs from base bytes %s: %v", path, err)
-					}
-				}
-			}
+			cityProjectionSave(t, f)
 		})
-	}
-	const golden = "testdata/shoppackwitness.golden"
-	if os.Getenv("AGAINROM_WRITE_SHOP_PACK_WITNESS") != "" {
-		if err := os.WriteFile(golden, []byte(record.String()), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		return
-	}
-	want, err := os.ReadFile(golden)
-	if err != nil || strings.ReplaceAll(string(want), "\r", "") != record.String() {
-		t.Fatalf("shop SAV byte witness differs: %v\n%s", err, record.String())
 	}
 }

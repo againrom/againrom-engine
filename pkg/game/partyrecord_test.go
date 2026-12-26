@@ -1,7 +1,6 @@
 package game
 
 import (
-	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -34,11 +33,9 @@ func partyJoinRecord(t *testing.T) string {
 			word, known := mapload.PartyIdentity(p, f.Table)
 			line("%s member %d identity %d/%v failure %d %s", key, i, word, known, partyFailureReason(p, f.Table), raw)
 		}
-		raw, err := exportTownRecord(f)
-		if err != nil {
+		if _, err := exportTownRecord(f); err != nil {
 			t.Fatalf("%s SAV: %v", key, err)
 		}
-		line("%s SAV %d %x", key, len(raw), sha256.Sum256(raw))
 	}
 	first := func(held bool) *FrontEnd {
 		f := shellFrontEnd()

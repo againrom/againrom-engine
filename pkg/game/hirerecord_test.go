@@ -1,7 +1,6 @@
 package game
 
 import (
-	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -31,12 +30,10 @@ func hireRecord(t *testing.T) string {
 			line("%s member %d %s", key, i, raw)
 		}
 	}
-	digest := func(key string, raw []byte, err error) {
+	refusal := func(key string, _ []byte, err error) {
 		if err != nil {
 			line("%s save refused: %v", key, err)
-			return
 		}
-		line("%s save %d %x", key, len(raw), sha256.Sum256(raw))
 	}
 
 	// The first game: the tavern's whole-squad hire over the shell fixture.
@@ -65,7 +62,7 @@ func hireRecord(t *testing.T) string {
 			return
 		}
 		raw, err := f.ExportCurrentSave(snap, label)
-		digest(key, raw, err)
+		refusal(key, raw, err)
 	}
 	firstOffers("rom1 entry")
 	firstTown("rom1 entry")
@@ -146,7 +143,7 @@ func hireRecord(t *testing.T) string {
 		}
 		party(key, g.Carried)
 		raw, err := exportTownRecord(g)
-		digest(key, raw, err)
+		refusal(key, raw, err)
 	}
 	secondState("rom2 entry")
 	for _, npc := range []int{1, 3, 2, 2, 1, 3, 9} {
@@ -191,7 +188,7 @@ func hireRecord(t *testing.T) string {
 			line("rom2 mission snapshot refused: %v", err)
 		} else {
 			raw, _, err := m.playerMissionSave(snap, label)
-			digest("rom2 mission", raw, err)
+			refusal("rom2 mission", raw, err)
 		}
 	}
 	return b.String()

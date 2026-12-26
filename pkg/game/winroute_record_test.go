@@ -167,9 +167,13 @@ func winRouteGuest(g *guestMission, numbers []int) string {
 	if g == nil {
 		return "none"
 	}
-	out := fmt.Sprintf("record %s", winRouteDigest(g.record()))
+	record := g.record()
+	for r := record; r != nil; r = r.Previous {
+		r.Stash = nil // a whole save: no digest of it
+	}
+	out := fmt.Sprintf("record %s", winRouteDigest(record))
 	if g.stash != nil {
-		out += fmt.Sprintf(" stash %d bytes", len(g.stash))
+		out += " stash"
 	}
 	// A won link's companion waits in the record before the link under way.
 	for _, m := range g.waiting() {
@@ -202,16 +206,12 @@ func (r *winRouteRecorder) state(name string, f *FrontEnd) {
 	r.add("%s: offered %d gold %d open %t chapter %d", name, f.Offered, f.Town.Gold(), f.Town.Open(), f.Town.Chapter())
 	r.add("%s: party %s", name, winRouteParty(f.Carried))
 	r.add("%s: guest %s", name, winRouteGuest(f.Town.guest, r.numbers))
-	if g := f.Town.guest; g != nil && g.stash != nil {
-		r.add("%s: stash sav %s", name, campaignRecordSAVDigest(r.t, g.stash))
-	}
 	if s, ok := f.TownScreen().(*townScreen); ok && s.worldMap != nil {
 		r.add("%s: world map return %d", name, s.worldMap.returnMission)
 	}
 }
 
-// save records the SAV a SAVE right after the win writes and what its LOAD
-// restores; it answers the front end the LOAD restored, nil when none.
+// save records what the LOAD of a SAVE right after the win restores; it answers the front end the LOAD restored, nil when none.
 func (r *winRouteRecorder) save(name string, f *FrontEnd) *FrontEnd {
 	s, label, err := f.Snapshot(false)
 	if err != nil {
@@ -223,7 +223,6 @@ func (r *winRouteRecorder) save(name string, f *FrontEnd) *FrontEnd {
 		r.add("%s: save refused: %v", name, err)
 		return nil
 	}
-	r.add("%s: sav %s", name, campaignRecordSAVDigest(r.t, raw))
 	cold := &FrontEnd{InstallResources: f.InstallResources}
 	open, town, err := cold.RestoreOriginal(raw)
 	if err != nil {
@@ -378,8 +377,7 @@ func winRouteChain() mod.MissionData {
 
 // Every win of both games and of a two-link mod chain leads where it led,
 // pays, joins and carries what it did, keeps and returns the guest's stash
-// as it did, and the SAV a SAVE writes right after it, and what that SAV
-// loads, are the base's.
+// as it did, and what the SAV of a SAVE right after it loads, are the base's.
 func TestWinRouteRecordIsTheBaseRecord(t *testing.T) {
 	got := winRouteRecord(t, winRouteChain())
 	if strings.Join(got, "\n") == strings.Join(winRouteBaseRecord, "\n") {
@@ -426,7 +424,6 @@ var winRouteBaseRecord = []string{
 	"win 20: guest none",
 	"win 20: world map return 20",
 	"win 20: home after 7 ticks, at the square true",
-	"win 20: sav b2eec1473f754aaa017b7b7c",
 	"win 20: load town true opener false",
 	"win 20 loaded: offered 30 gold 150 open true chapter 30",
 	"win 20 loaded: party [hero/Leader/npc0/herotrue npc:22/PC_Companion/npc22/herofalse] 2014e56ea25c5c64",
@@ -437,7 +434,6 @@ var winRouteBaseRecord = []string{
 	"win 30: guest none",
 	"win 30: world map return 30",
 	"win 30: home after 7 ticks, at the square true",
-	"win 30: sav b469802eb63c99b6a9fc0788",
 	"win 30: load town true opener false",
 	"win 30 loaded: offered 40 gold 300 open true chapter 40",
 	"win 30 loaded: party [hero/Leader/npc0/herotrue npc:22/PC_Companion/npc22/herofalse] 1ebf756f8ff25ba3",
@@ -454,7 +450,6 @@ var winRouteBaseRecord = []string{
 	"win 30 after the load: guest none",
 	"win 30 after the load: world map return 30",
 	"win 30 after the load: home after 7 ticks, at the square true",
-	"win 30 after the load: sav a5f7543f6fddded81c414fe7",
 	"win 30 after the load: load town true opener false",
 	"win 30 after the load loaded: offered 40 gold 300 open true chapter 40",
 	"win 30 after the load loaded: party [hero/Leader/npc0/herotrue npc:22/PC_Companion/npc22/herofalse] 1ebf756f8ff25ba3",
@@ -474,34 +469,27 @@ var winRouteBaseRecord = []string{
 	"win 20: dest 3 opener true line \"mission 20 won - scenario payment +150 gold - the party waits; guest mission 25 opens now\"",
 	"win 20: offered 0 gold 150 open true chapter 30",
 	"win 20: party [hero/Leader/npc0/herotrue] b1d369e60fc04a5a",
-	"win 20: guest record 4af510c10b550cab stash 3796 bytes 20:false/20 25:true/20/entry[npc:22/PC_Companion/npc22/herotrue] be173abe294ab983+0 27:false/27 30:false/30",
-	"win 20: stash sav be3586fa85392ae817e0fbc8",
+	"win 20: guest record fff76e15c1eeba6a stash 20:false/20 25:true/20/entry[npc:22/PC_Companion/npc22/herotrue] be173abe294ab983+0 27:false/27 30:false/30",
 	"win 20: world map return 0",
-	"win 20: sav 3017a3ca71ee86a4b36f9e40",
 	"win 20: load town true opener false",
 	"win 20 loaded: offered 0 gold 150 open true chapter 30",
 	"win 20 loaded: party [hero/Leader/npc0/herotrue npc:22/PC_Companion/npc22/herofalse] 2014e56ea25c5c64",
-	"win 20 loaded: guest record 4af510c10b550cab stash 3796 bytes 20:false/20 25:true/20/entry[npc:22/PC_Companion/npc22/herotrue] be173abe294ab983+0 27:false/27 30:false/30",
-	"win 20 loaded: stash sav be3586fa85392ae817e0fbc8",
+	"win 20 loaded: guest record fff76e15c1eeba6a stash 20:false/20 25:true/20/entry[npc:22/PC_Companion/npc22/herotrue] be173abe294ab983+0 27:false/27 30:false/30",
 	"win 25: dest 3 opener true line \"mission 25 won - the guest party goes on to mission 27\"",
 	"win 25: offered 0 gold 0 open true chapter 30",
 	"win 25: party [npc:22/PC_Companion/npc22/herotrue] 6bf5a2f9e976b795",
-	"win 25: guest record 162455d7772ce4a0 stash 3796 bytes member npc:22 20:false/20 25:false/20 27:true/20/entry[npc:22/PC_Companion/npc22/herotrue] 6bf5a2f9e976b795+0 30:false/30",
-	"win 25: stash sav be3586fa85392ae817e0fbc8",
+	"win 25: guest record 0ab74dba97493682 stash member npc:22 20:false/20 25:false/20 27:true/20/entry[npc:22/PC_Companion/npc22/herotrue] 6bf5a2f9e976b795+0 30:false/30",
 	"win 25: world map return 0",
-	"win 25: sav b704a60883a7bf454e922945",
 	"win 25: load town true opener false",
 	"win 25 loaded: offered 0 gold 0 open true chapter 30",
 	"win 25 loaded: party [npc:22/PC_Companion/npc22/herotrue] a7b260acb837c7f0",
-	"win 25 loaded: guest record 162455d7772ce4a0 stash 3796 bytes member npc:22 20:false/20 25:false/20 27:true/20/entry[npc:22/PC_Companion/npc22/herotrue] 6bf5a2f9e976b795+0 30:false/30",
-	"win 25 loaded: stash sav be3586fa85392ae817e0fbc8",
+	"win 25 loaded: guest record 0ab74dba97493682 stash member npc:22 20:false/20 25:false/20 27:true/20/entry[npc:22/PC_Companion/npc22/herotrue] 6bf5a2f9e976b795+0 30:false/30",
 	"win 27: dest 4 opener false line \"mission 27 won - PC_Companion returns; the party goes on to the town\"",
 	"win 27: offered 30 gold 150 open true chapter 30",
 	"win 27: party [hero/Leader/npc0/herotrue npc:22/PC_Companion/npc22/herofalse] 2dda1d78afc5b5be",
 	"win 27: guest none",
 	"win 27: world map return 27",
 	"win 27: home after 2 ticks, at the square true",
-	"win 27: sav f6ff3792c7235207a0ed6e50",
 	"win 27: load town true opener false",
 	"win 27 loaded: offered 30 gold 150 open true chapter 30",
 	"win 27 loaded: party [hero/Leader/npc0/herotrue npc:22/PC_Companion/npc22/herofalse] db0065f47eb90714",

@@ -72,22 +72,19 @@ func modTownStateFronts(t *testing.T) (plain, modded *FrontEnd) {
 // as his loaded record has it (SAV-1393); the mark lists no world-map place.
 func TestAnUnchangedModTownSaveAddsOnlyTheItemKeys(t *testing.T) {
 	plain, modded := modTownStateFronts(t)
-	sum := func(b []byte) string {
-		s := sha256.Sum256(b)
-		return hex.EncodeToString(s[:])
+	same := func(name string, before, after []byte) {
+		if diff := saveDiff(saveLines(t, before), saveLines(t, after)); len(diff) != 0 {
+			t.Errorf("%s: LOAD and SAVE: %s", name, saveDiffText(diff))
+		}
 	}
-	if got := sum(modTownSave(t, modTownStateReload(t, plain))); got != modTownSaveNoMod {
-		t.Errorf("no mod: next SAVE %s, want %s", got, modTownSaveNoMod)
-	}
+	same("no mod", modTownSave(t, plain), modTownSave(t, modTownStateReload(t, plain)))
 	raw := modTownSave(t, modTownStateReload(t, modded))
 	mark := modTownMark(t, raw)
 	if len(mark.Items) != 1 || mark.Items[0].Mod != "skill-cap" || mark.Items[0].Key != "x" || len(mark.Layers) != 0 {
 		t.Fatalf("the mark stamps %+v %+v", mark.Items, mark.Layers)
 	}
 	keyless := modTownKeyless(t, raw)
-	if got := sum(keyless); got != modTownSaveUnchanged {
-		t.Errorf("unchanged mod: next SAVE without the keys %s, want %s", got, modTownSaveUnchanged)
-	}
+	same("unchanged mod", modTownKeyless(t, modTownSave(t, modded)), keyless)
 	if extra := len(raw) - len(keyless); extra != len(`,"mod":"skill-cap","key":"x"`+`,"names":[{"code":3585,"mod":"skill-cap","key":"x"}]`) {
 		t.Errorf("the keys add %d bytes", extra)
 	}
@@ -116,6 +113,4 @@ func TestAnUnchangedModTownLoadLeavesTheSameState(t *testing.T) {
 const (
 	modTownStateNoMod     = "a0b20ed972a254402bc658811e890064f3776370d6d669ad10f64d6805092757"
 	modTownStateUnchanged = "a0b20ed972a254402bc658811e890064f3776370d6d669ad10f64d6805092757"
-	modTownSaveNoMod      = "577ca33ffd1fb0f22f9b8481f5ec7e3e47898df9eafbe3218f5cc8c9d4acdde4"
-	modTownSaveUnchanged  = "16fc1b9b38f74db155749258394f9f539a3293c7a8c38b78b664f6ad76b8cd57"
 )

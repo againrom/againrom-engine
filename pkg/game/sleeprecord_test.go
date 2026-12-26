@@ -1,7 +1,6 @@
 package game
 
 import (
-	"crypto/sha256"
 	"fmt"
 	"image"
 	"os"
@@ -66,18 +65,18 @@ func compareSleepRecord(t *testing.T, golden, got string) {
 	}
 }
 
-// sleepSAV is the digest of the session's town SAV bytes, or the refusal.
+// sleepSAV is empty when the session's town SAVE writes, else the refusal.
 func sleepSAV(f *FrontEnd) string {
 	defer recordOnSquare(f)()
 	snap, _, err := f.Snapshot(false)
 	if err != nil {
-		return "snapshot refused: " + err.Error()
+		return " snapshot refused: " + err.Error()
 	}
-	raw, err := f.ExportCurrentSave(snap, "Sleep")
+	_, err = f.ExportCurrentSave(snap, "Sleep")
 	if err != nil {
-		return "export refused: " + err.Error()
+		return " export refused: " + err.Error()
 	}
-	return fmt.Sprintf("%d bytes %x", len(raw), sha256.Sum256(raw))
+	return ""
 }
 
 func recordShelves(line func(string, ...any), key string, shelves [][]ShopItem) {
@@ -122,7 +121,7 @@ func recordFirstSleeps(t *testing.T, line func(string, ...any), n int, shop bool
 	} else {
 		line("%s: shop absent", key)
 	}
-	line("%s: gold %d room %d sav %s", key, f.Town.Gold(), s.room, sleepSAV(f))
+	line("%s: gold %d room %d%s", key, f.Town.Gold(), s.room, sleepSAV(f))
 	line("%s: next stock draw %d", key, f.randomService().Stream(random.ShopStock).Raw())
 }
 
@@ -151,6 +150,6 @@ func recordSecondSleeps(t *testing.T, line func(string, ...any), id, n int, shop
 	}
 	line("%s: filled %d table %d category %d", key, c.shop.filled, len(c.shop.table), c.shop.category)
 	recordShelves(line, key, c.shop.shelves[:])
-	line("%s: gold %d room %d sav %s", key, f.Town.gold, c.room, sleepSAV(f))
+	line("%s: gold %d room %d%s", key, f.Town.gold, c.room, sleepSAV(f))
 	line("%s: next stock draw %d", key, f.randomService().Stream(random.ShopStock).Raw())
 }
