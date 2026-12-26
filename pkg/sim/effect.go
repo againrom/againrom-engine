@@ -427,16 +427,17 @@ func effectLandingMode(r Rules, e Entity, kind EffectKind, amount int32, mode Ef
 		e.Absorption = intmath.Add32(e.Absorption, amount)
 		return e, amount, true
 	case EffectProtectionFire, EffectProtectionWater, EffectProtectionAir, EffectProtectionEarth:
-		if !e.Humanoid {
-			return e, 0, false
-		}
 		k := int(kind - EffectProtectionFire)
 		before := e.Protection[k]
 		if word, ok := e.protectionWord(kind); ok {
-			was := humanProtection(e.Spirit, word)
-			word = max(0, intmath.Add32(word, amount))
-			e.NativeBasis = e.NativeBasis.WithModifierWord(48+2*k, word)
-			amount = humanProtection(e.Spirit, word) - was
+			next := max(0, intmath.Add32(word, amount))
+			e.NativeBasis = e.NativeBasis.WithModifierWord(48+2*k, next)
+			if !e.Humanoid {
+				return e, 0, true
+			}
+			amount = humanProtection(e.Spirit, next) - humanProtection(e.Spirit, word)
+		} else if !e.Humanoid {
+			return e, 0, false
 		}
 		v := max(0, intmath.Add32(before, amount))
 		v = min(v, rules.HumanProtectionCeiling(e.Spirit))
@@ -446,11 +447,11 @@ func effectLandingMode(r Rules, e Entity, kind EffectKind, amount int32, mode Ef
 	return e, 0, false
 }
 
-// protectionWord is the modifier word of a native Human's protection kind,
+// protectionWord is the modifier word of a native actor's protection kind,
 // where its basis knows it. Every timed effect and worn item stands in it with
 // its whole amount (MAGIC-908).
 func (e *Entity) protectionWord(kind EffectKind) (int32, bool) {
-	if kind < EffectProtectionFire || kind > EffectProtectionEarth || !e.nativeHumanoid() {
+	if kind < EffectProtectionFire || kind > EffectProtectionEarth || e.ActorLoad.Source.Class != 0 {
 		return 0, false
 	}
 	at := 48 + 2*int(kind-EffectProtectionFire)

@@ -170,6 +170,7 @@ func TestElementalProtectionLeavesNonHumanoidLiveResistanceUnchangedInBothGames(
 		caster.Owner = 1
 		monster := spEnt(2, 5, 4)
 		monster.Owner, monster.Humanoid, monster.Protection[0] = 1, false, 10
+		monster.NativeBasis = monster.NativeBasis.WithModifier([64]byte{}).WithModifierWord(48, 7)
 		hero := spEnt(3, 6, 4)
 		hero.Owner, hero.Humanoid, hero.Protection[0] = 1, true, 10
 		w := spellPowerGameWorld(t, second, 13, []SpellRule{prot, arrow}, Relations{}, nil, caster, monster, hero)
@@ -178,6 +179,9 @@ func TestElementalProtectionLeavesNonHumanoidLiveResistanceUnchangedInBothGames(
 
 		w.ordinaryEffect(0, 1, protRow, 60)
 		w.ordinaryEffect(0, 2, protRow, 60)
+		if got, ok := w.entities[1].protectionWord(EffectProtectionFire); !ok || got != 37 {
+			t.Fatalf("creature Fire modifier = %d, known %t, want 7 + 30", got, ok)
+		}
 		if got := w.entities[1].Protection[0]; got != 10 {
 			t.Fatalf("non-humanoid live Fire protection = %d, want unchanged 10", got)
 		}
@@ -190,6 +194,12 @@ func TestElementalProtectionLeavesNonHumanoidLiveResistanceUnchangedInBothGames(
 		heroLoss := 100 - w.entities[2].HP
 		if monsterLoss <= heroLoss {
 			t.Fatalf("fire damage monster %d vs hero %d, want monster to take more (unprotected live word)", monsterLoss, heroLoss)
+		}
+		if i, ok := effectIndex(w.attached, monster.ID, protID); !ok || !w.removeAttachedAt(i) {
+			t.Fatal("could not end creature protection")
+		}
+		if got, ok := w.entities[1].protectionWord(EffectProtectionFire); !ok || got != 7 || w.entities[1].Protection[0] != 10 {
+			t.Fatalf("after expiry modifier = %d, known %t, resistance = %d, want 7 and 10", got, ok, w.entities[1].Protection[0])
 		}
 	})
 }
