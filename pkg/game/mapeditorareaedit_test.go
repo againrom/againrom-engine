@@ -297,6 +297,33 @@ func TestAreaSharedNodeAsksBeforeTheChange(t *testing.T) {
 	// An unshared node and an unshared constant ask nothing: the box above.
 }
 
+func TestAreaDragWarnsAboutDialogueReplies(t *testing.T) {
+	for _, action := range []bool{false, true} {
+		e, _ := openGoalMap(t, areaEditMap(t, true))
+		s := e.Document().Edits.(*mapInspectionEdits)
+		d := twoNodeDialogue()
+		d.Nodes[0].Replies = d.Nodes[0].Replies[:1]
+		reply := &d.Nodes[0].Replies[0]
+		reply.Pairs = []ui.WizardPair{{Left: ui.WizardNode{ID: 1, Keep: true}, Right: ui.WizardNode{ID: 2, Keep: true}}}
+		reply.Actions = []ui.WizardNode{{ID: 3, Keep: true}}
+		if _, err := s.WriteDialogue("mill", d); err != nil {
+			t.Fatal(err)
+		}
+		before := s.model.Bytes()
+		areaSelect(t, e, 0)
+		if action {
+			areaPress(e, e.CellPoint(image.Pt(33, 33)), e.CellPoint(image.Pt(30, 31)), true)
+		} else {
+			a := areaOf(t, e, 0, ui.AreaBox, image.Pt(5, 6))
+			areaPress(e, e.AreaCornerPoint(a.Rect.Max), e.CellPoint(image.Pt(12, 11)), true)
+		}
+		notes := strings.Join(e.PromptNotes(), "")
+		if !strings.Contains(notes, "T1") || !strings.Contains(notes, "dialogue") || !bytes.Equal(before, s.model.Bytes()) {
+			t.Fatalf("action=%v: expected a warning before writing, got %q", action, notes)
+		}
+	}
+}
+
 // boxAreaBytes are the bytes of b with a box check over box (inclusive
 // corners) and, when newOne, a constant 1 after it, and trigger pair k of
 // trigger n, or of a new trigger when n is -1, pointing at them: the

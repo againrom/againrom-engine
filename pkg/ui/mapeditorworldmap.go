@@ -21,7 +21,8 @@ type InspectionWorldMap struct {
 	// one step each frame (WorldMapStepKey) until the host ends it, and a
 	// press on the picture sends the field "press X,Y", the game's own press,
 	// and a pointer that moved sends "hover X,Y".
-	Playing bool
+	Playing    bool
+	Scrollable bool
 }
 
 // WorldMapStepKey is the W field whose set advances a running path preview by
@@ -38,6 +39,18 @@ const (
 func (e *MapEditor) worldMapPlaying() bool {
 	f, ok := e.modWorldMapField()
 	return ok && f.WorldMap.Playing
+}
+
+func (e *MapEditor) scrollWorldMapCard(delta int) bool {
+	if delta == 0 || e.prompt.open() || e.dropdownOpen() || e.modConfirm != "" {
+		return false
+	}
+	f, ok := e.modWorldMapField()
+	if !ok || !f.WorldMap.Playing || !f.WorldMap.Scrollable {
+		return false
+	}
+	_ = e.modAction(f.Key, "scroll "+strconv.Itoa(delta))
+	return true
 }
 
 // worldMapPaint is one paint of the game's map; a path preview runs at its

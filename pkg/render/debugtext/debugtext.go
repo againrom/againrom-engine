@@ -34,9 +34,12 @@ type source struct {
 	mask  [256]masks
 }
 
-var cachedSource = sync.OnceValue(buildSource)
+const cyrillic = 0x0400
 
-func buildSource() *source {
+var cachedSource = sync.OnceValue(func() *source { return buildSource(0) })
+var cachedCyrillic = sync.OnceValue(func() *source { return buildSource(cyrillic) })
+
+func buildSource(first rune) *source {
 	s := &source{atlas: image.NewRGBA(image.Rect(0, 0, 32*CellWidth, 8*LineHeight))}
 	for _, ink := range []struct {
 		color  color.RGBA
@@ -46,7 +49,7 @@ func buildSource() *source {
 		for row := 0; row < 8; row++ {
 			var line strings.Builder
 			for col := 0; col < 32; col++ {
-				line.WriteRune(rune(row*32 + col))
+				line.WriteRune(first + rune(row*32+col))
 			}
 			drawer.Dot = fixed.Point26_6{
 				X: fixed.I(ink.offset.X),
@@ -87,8 +90,14 @@ func Walk(s string, x, y int, visit func(Placement)) {
 			px, py = x+1, py+LineHeight
 			continue
 		}
-		if r < rune(len(src.mask)) {
-			m := &src.mask[r]
+		var m *masks
+		switch {
+		case r < rune(len(src.mask)):
+			m = &src.mask[r]
+		case r >= cyrillic && r < cyrillic+rune(len(src.mask)):
+			m = &cachedCyrillic().mask[r-cyrillic]
+		}
+		if m != nil {
 			visit(Placement{Face: &m.face, Shadow: &m.shadow, X: px, Y: py})
 		}
 		px += CellWidth

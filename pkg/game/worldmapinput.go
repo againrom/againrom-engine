@@ -73,13 +73,7 @@ func worldMapMove(c worldMapCampaign, delta int) {
 	if s == nil || len(s.missions) == 0 || delta == 0 || s.brief {
 		return
 	}
-	if s.openCard() != noCard {
-		if line, long := ui.WorldMapCardScroll(c.WorldMapView(), delta); long {
-			s.scrollLine = line
-			return
-		}
-	}
-	if s.scroll {
+	if s.moveCard(c.WorldMapView, delta) || s.scroll {
 		return
 	}
 	if s.pickNearest() {
@@ -104,6 +98,17 @@ func worldMapMove(c worldMapCampaign, delta int) {
 			return
 		}
 	}
+}
+
+func (s *worldMapState) moveCard(view func() ui.WorldMapView, delta int) bool {
+	if s.openCard() == noCard {
+		return false
+	}
+	line, long := ui.WorldMapCardScroll(view(), delta)
+	if long {
+		s.scrollLine = line
+	}
+	return long
 }
 
 // worldMapChoose is Enter. The original's key-down and character slots call

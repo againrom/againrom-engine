@@ -22,6 +22,14 @@ import (
 // the box is not drawn there; the second game has no claim for that gate.
 const boxAreaUnit = 10001
 
+func (s *mapInspectionEdits) AreaReplyRefs(condition bool, id uint32) int {
+	conds, acts := dialogueRefs(s.dialogueHeld())
+	if condition {
+		return conds[id]
+	}
+	return acts[id]
+}
+
 // AddBoxArea adds a box check over box's cells, Max exclusive, to trigger
 // as one more pair, or to a new trigger when trigger is -1, as one edit.
 func (s *mapInspectionEdits) AddBoxArea(box image.Rectangle, trigger int) (_ *ui.InspectionDocument, said error) {

@@ -125,6 +125,38 @@ func TestMessageCapacityIsHalfTheLinesTheViewHolds(t *testing.T) {
 	}
 }
 
+func TestMissionMessagesAgeThroughTown(t *testing.T) {
+	f := newFlow(NewPicker(flowFixture()), nil)
+	old, fresh := messageViewer(t), messageViewer(t)
+	f.town = &fakeTown{}
+	advance := func(...NoticeAction) (NoticeDest, string, MapOpener) { return NoticeToTown, "", nil }
+	f.enter(old, nil, nil, nil, nil, advance, nil, nil, nil, nil)
+	now := time.Unix(100, 0)
+	old.stepMessages(now)
+	for _, s := range []string{"first", "second"} {
+		old.PostMessage(s, MessageGrey, time.Second)
+	}
+	f.takeNoticeAction(NoticeVictory)
+	if f.screen != ScreenTown {
+		t.Fatal("victory did not enter town")
+	}
+	f.dropCarry(ScreenTown)
+	fresh.PostMessage("new", MessageWhite, time.Second)
+	f.enter(fresh, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	if got := messageTexts(fresh); !slices.Equal(got, []string{"first", "second", "new"}) {
+		t.Fatalf("on return: %q", got)
+	}
+	fresh.stepMessages(now.Add(time.Minute))
+	fresh.stepMessages(now.Add(time.Minute + time.Second))
+	if got := messageTexts(fresh); !slices.Equal(got, []string{"second", "new"}) {
+		t.Fatalf("after a minute in town and one second on the map: %q", got)
+	}
+	fresh.stepMessages(now.Add(time.Minute + time.Second + time.Millisecond))
+	if got := messageTexts(fresh); !slices.Equal(got, []string{"new"}) {
+		t.Fatalf("after the second line expired: %q", got)
+	}
+}
+
 // A post appends at the bottom, and past the capacity the oldest lines go.
 func TestMessagePostAppendsAndDropsTheOldestPastCapacity(t *testing.T) {
 	v := messageViewerSized(t, 864, 768, shippedShapeFont())

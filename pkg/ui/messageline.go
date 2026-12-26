@@ -168,10 +168,14 @@ func (m *messageList) post(pieces []string, like MessageLine, capacity int) {
 	if len(m.lines) == 1 || empty && m.anyRestarts {
 		m.stamp, m.elapsed = m.clock, 0
 	}
-	for len(m.lines) > max(capacity, 0) {
-		m.lines = slices.Delete(m.lines, 0, 1)
-	}
+	m.trim(capacity)
 	m.serial++
+}
+
+func (m *messageList) trim(capacity int) {
+	if over := len(m.lines) - max(capacity, 0); over > 0 {
+		m.lines = slices.Delete(m.lines, 0, over)
+	}
 }
 
 // clear empties the line's text, ink and life entries and leaves the clock and

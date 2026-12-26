@@ -2942,6 +2942,9 @@ func (e *MapEditor) chromePointer(in Input, now time.Time) bool {
 
 // chromeWheel scrolls the popup under the pointer.
 func (e *MapEditor) chromeWheel(target editorPopupID, wheel wheelSource) {
+	if target == popObject && e.scrollWorldMapCard(worldMapList.WheelStep(wheel)) {
+		return
+	}
 	switch target {
 	case popLegend, popList, popObject, popMenu, popTree, popPrompt, popServer:
 		e.scrollWheel(target, wheel)

@@ -22,6 +22,7 @@ import (
 // edit.
 type InspectionAreaAuthor interface {
 	AddBoxArea(box image.Rectangle, trigger int) (*InspectionDocument, error)
+	AreaReplyRefs(condition bool, id uint32) int
 }
 
 type areaHandleKind uint8
@@ -402,9 +403,8 @@ func (e *MapEditor) writeArea(kind RecordKind, index int, values []InspectionFie
 	}
 }
 
-// areaShared is the notice a change to node rec needs: a node more than one
-// trigger names, or a constant (its value in slot) more than one pair
-// compares with; false when none is needed.
+// areaShared warns when triggers or dialogue replies share a node or radius.
+// A trigger counts once per node. A radius constant counts each comparison that uses it.
 func (e *MapEditor) areaShared(rec int, constant bool, slot int) (string, bool) {
 	v, ok := e.scriptViewOf(rec)
 	if !ok || v.node == nil {
@@ -430,13 +430,20 @@ func (e *MapEditor) areaShared(rec int, constant bool, slot int) (string, bool) 
 		}
 	}
 	list := strings.Join(triggers, ", ")
+	replies := 0
+	if h, ok := Seam[InspectionAreaAuthor](e.doc.Edits); ok {
+		replies = h.AreaReplyRefs(v.condition, id)
+	}
+	if replies > 0 {
+		list = fmt.Sprintf(e.word("editor.area.replyrefs"), list, replies)
+	}
 	if constant {
-		if uses <= 1 || slot < 0 || slot >= 10 {
+		if uses+replies <= 1 || slot < 0 || slot >= 10 {
 			return "", false
 		}
-		return fmt.Sprintf(e.word("editor.area.sharedconst"), int32(v.node.Values[slot]), list, uses), true
+		return fmt.Sprintf(e.word("editor.area.sharedconst"), int32(v.node.Values[slot]), list, uses+replies), true
 	}
-	if len(triggers) <= 1 {
+	if len(triggers)+replies <= 1 {
 		return "", false
 	}
 	return fmt.Sprintf(e.word("editor.area.sharednode"), list), true

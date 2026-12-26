@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"againrom/pkg/render/debugtext"
 )
 
 // SetSoundFault opens the notice window over the main menu that says why the
@@ -149,6 +151,11 @@ func (a *App) closeMenuBox() bool {
 func (a *App) composeMenuBox(dst *image.RGBA) {
 	if b := a.flow.menuBox; b != nil {
 		a.composeTextBox(dst, a.flow.menuFont, b)
+	}
+	if a.flow.menuFont == nil && a.flow.msg != "" {
+		for i, line := range canvasNoticeLines(a.flow.msg) {
+			debugtext.Draw(dst, line, canvasNoticeLeft, canvasNoticeTop+i*canvasNoticeLine)
+		}
 	}
 }
 

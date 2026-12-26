@@ -4399,14 +4399,9 @@ func (a *App) drawMenu() {
 		var pix *image.RGBA
 		a.menuText = text.RecordStream(func() { pix, _ = a.composeScreen() })
 		a.writeCanvas(pix)
-		if a.flow.menuFont == nil && a.flow.msg != "" {
-			for i, line := range canvasNoticeLines(a.flow.msg) {
-				a.printCanvas(line, canvasNoticeLeft, canvasNoticeTop+i*canvasNoticeLine)
-			}
-			if a.flow.noticeSeen != nil {
-				a.flow.noticeSeen()
-				a.flow.noticeSeen = nil
-			}
+		if a.flow.menuFont == nil && a.flow.msg != "" && a.flow.noticeSeen != nil {
+			a.flow.noticeSeen()
+			a.flow.noticeSeen = nil
 		}
 		a.composed, a.hasMenu = state, true
 		if b := a.flow.menuBox; b != nil && b.seen != nil && b.top >= b.seenTop {

@@ -178,12 +178,14 @@ func (s *mapInspectionEdits) worldMapFields() []ui.InspectionField {
 		points = append(points, name+" "+at)
 	}
 	view := s.worldMapView(b, numbers, chosen, trip)
+	_, scrollable := ui.WorldMapCardScroll(view, 0)
 	if s.worldPlay != nil {
 		// The preview is the game's picture: no label of the page covers it.
 		marks = nil
 	}
 	out = append(out, ui.InspectionField{Key: worldMapKey, Label: x.word("editor.worldmap.map"), Meaning: x.word("editor.worldmap.map.hint"),
-		Text: true, TextValue: strings.Join(points, "; "), WorldMap: &ui.InspectionWorldMap{Picture: ui.ComposeWorldMap(view), Marks: marks, Playing: s.worldPlay != nil}})
+		Text: true, TextValue: strings.Join(points, "; "), WorldMap: &ui.InspectionWorldMap{
+			Picture: ui.ComposeWorldMap(view), Marks: marks, Playing: s.worldPlay != nil, Scrollable: scrollable}})
 	return out
 }
 
@@ -587,6 +589,14 @@ func (s *mapInspectionEdits) worldMapMarks(b worldMapEntryBuilder, numbers []int
 func (s *mapInspectionEdits) setWorldMapField(key, value string) (*ui.InspectionDocument, error) {
 	numbers, _ := s.worldMapMissions()
 	n, field, v := s.chosenWorldMission(numbers), "", strings.TrimSpace(value)
+	if step, ok := strings.CutPrefix(v, "scroll "); ok && key == worldMapKey {
+		if st := s.worldPlay; st != nil && st.briefed > 0 {
+			if delta, err := strconv.Atoi(step); err == nil && (delta == -1 || delta == 1) {
+				st.moveCard(func() ui.WorldMapView { return st.view(s.inspector.worldMapViewInput(st)) }, delta)
+			}
+		}
+		return nil, nil
+	}
 	if at, ok := strings.CutPrefix(v, "press "); ok && key == worldMapKey {
 		var p image.Point
 		if _, err := fmt.Sscanf(at, "%d,%d", &p.X, &p.Y); err != nil {

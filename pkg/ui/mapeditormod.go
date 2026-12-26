@@ -679,6 +679,9 @@ func (e *MapEditor) modKey(key string) (bool, error) {
 	if e.pageRules().graph && e.graphKey(key) {
 		return true, nil
 	}
+	if e.scrollWorldMapCard(worldMapList.KeyStep(key == "up", key == "down")) {
+		return true, nil
+	}
 	if r := e.pageRules(); !r.missions && !r.about && modPageScope(e.modPage) == "" && !e.graphEditing() && (key == "tab" || key == "backtab") {
 		n, step := e.modButtonCount(), 1
 		if key == "backtab" {

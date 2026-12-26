@@ -153,6 +153,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] Saving a bag with thousands of heavy items from a mod no longer turns its weight negative.
 - [BASE] After you reorder mods, equipment made from a mod material keeps its quality and material when you load a save. Companions away from the party keep the right equipment too.
 - [BASE] You can scroll through long messages at startup to read the crash report and save folder locations.
+- [BASE] Messages still on screen after a victory carry over to the next mission. Time in town counts towards the oldest message.
+- [BASE] The crash report path shows Cyrillic folder names even when the menu font is missing.
 
 ### For map makers and modders
 
@@ -201,6 +203,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Armour and shields added by a mod also take materials based on their starting material. In the editor you can change each variant’s name or picture, or turn it off.
 - [BASE] The item grid no longer offers mod materials for clothing layers that cannot use them.
 - [BASE] You can open each map and mod by name even when another name already includes the folder or number the editor adds to tell them apart.
+- [BASE] Before you move or resize an area, the editor warns if dialogue replies also use it.
+- [BASE] In Test path, hover over a long briefing and use the wheel or the Up and Down keys to read it to the end.
 
 ## 0.180.0
 

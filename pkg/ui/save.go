@@ -913,6 +913,7 @@ func (f *flow) loadPrepared(open MapOpener, town bool) error {
 		if f.town == nil {
 			return words.Refuse("load.err.notown")
 		}
+		f.kept.messages = messageList{}
 		f.leaveMap()
 		f.showTown("")
 		f.loadUI.completed++
@@ -922,7 +923,10 @@ func (f *flow) loadPrepared(open MapOpener, town bool) error {
 	if open == nil {
 		return words.Refuse("load.err.nogame")
 	}
+	previous := f.kept.messages
+	f.kept.messages = messageList{}
 	if err := f.enterOpened(open); err != nil {
+		f.kept.messages = previous
 		return err
 	}
 	f.loadUI.completed++
