@@ -96,7 +96,9 @@ func TestSecondDeathDrawEndsAtTheClaimBoundary(t *testing.T) {
 		item  uint16
 	}{
 		{"dragon_books_only", deathDrawRow(71, 100, 3000, 6000, 100, 10, 10, 0x2c0fffff), deathDrawTable(10, 2, false), 29 + 6 + 1001, 1745243601, 6381, 0x0e49},
-		{"ogre_failed_clones", deathDrawRow(66, 90, 150, 750, 40, 300, 1500, 0x21c7ffff), deathDrawTable(100000, 100000, true), 1001, 2662887517, 573, 0},
+		// Its effect table is empty: each failed clone costs one candidate draw
+		// and the picker's 100 tries (R2-ENGINE-711), 1001 clones in all.
+		{"ogre_failed_clones", deathDrawRow(66, 90, 150, 750, 40, 300, 1500, 0x21c7ffff), deathDrawTable(100000, 100000, true), 1001 * (1 + 100), 3327519025, 573, 0},
 		{"dragon_no_candidate", deathDrawRow(71, 100, 3000, 6000, 100, 10, 10, 0x2c0fffff), deathDrawTable(100, 2, false), 29, 1423890337, 6381, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

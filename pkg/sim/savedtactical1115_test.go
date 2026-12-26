@@ -248,7 +248,8 @@ func TestSavedTactical1115RetreatKeepsLoadedAttackAndWithdrawalOwnership(t *test
 	w.savedOrder(1).Raw[8] = 5
 	w.tick = scriptPassPhase
 	Step(w, retreat1089(1))
-	if e := w.entities[0]; e.ActorState != 0x16 || e.AttackPhase != AttackCharging || !e.HasAttackTarget || e.X != 20 || e.HasTarget || w.savedOrder(1).Raw[8] != 5 {
+	// The order clears the member's +0x08 and keeps the blow (AI-1838).
+	if e := w.entities[0]; e.ActorState != 0x16 || e.AttackPhase != AttackCharging || !e.HasAttackTarget || e.X != 20 || e.HasTarget || w.savedOrder(1).Raw[8] != 0 {
 		t.Fatalf("loaded attack lost ownership to tactical/withdrawal dispatch: %+v", e)
 	}
 	savedTacticalContinue1115(t, w, 65)

@@ -288,8 +288,8 @@ func TestSchoolRotateNamedCacheAndSilentMissingBank(t *testing.T) {
 		t.Fatal("nil bank resolved a sound")
 	}
 	b := &SoundBank{}
-	if _, ok := b.namedSample(schoolRotateSound); ok || len(b.named) != 1 {
-		t.Fatal("missing named sound was not cached as absent")
+	if _, ok := b.namedSample(schoolRotateSound); ok || len(b.named) != 0 {
+		t.Fatal("a missing named sound must be looked up again")
 	}
 	_, s, _, rec := columnSchool(t)
 	want := s.in.SoundBank.named["town/school/rotate.wav"].sample

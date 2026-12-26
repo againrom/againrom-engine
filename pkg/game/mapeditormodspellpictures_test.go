@@ -153,7 +153,6 @@ func otherGameRoot(t *testing.T, n int, atlas color.RGBA, portrait ...color.RGBA
 	plain := synth.Archive([]synth.File{{Path: "a.bin", Data: []byte("x")}})
 	files := map[string][]byte{
 		MainArchive: plain, ScenarioArchive: plain, WorldArchive: otherStructureTable(), MoviesArchive: plain,
-		"allods2.exe": []byte("x"), "scenario.dll": []byte("x"),
 		GraphicsArchive: synth.Archive(append(pictures, []synth.File{
 			{Path: data.SpellIconAtlasPath, Data: synthBMP(data.SpellIconAtlasW, data.SpellIconAtlasH, atlas)},
 			{Path: strings.TrimPrefix(ProjectileRegistry, graphicsPrefix), Data: synth.ProjectilesReg(2,

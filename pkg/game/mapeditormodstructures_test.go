@@ -350,7 +350,9 @@ func otherStructureTable() []byte {
 	}
 	rows[otherStructureID-1].Params = []int32{2, 1, 0, otherStructureHealth, 3, 3, 0, 0}
 	d.Rows[synth.DataBinBuildings] = rows
-	return synth.Archive([]synth.File{{Path: "data/data.bin", Data: d.Bytes()}})
+	// The item-name table is what tells the second game's archives apart.
+	return synth.Archive([]synth.File{{Path: "data/data.bin", Data: d.Bytes()},
+		{Path: "data/itemname.bin", Data: []byte{1}}})
 }
 
 // A class taken from the other game keeps the values the modder did not set,
