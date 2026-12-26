@@ -215,6 +215,7 @@ func playerDeleteParts(e *Editor, roster walk, index int, words playerWords) ([]
 		}
 	}
 	if roster.frame.carries(alm.TypeScript) {
+		profile := e.Profile()
 		for _, kind := range []Kind{KindAction, KindCondition} {
 			w, err := e.walkSection(kind, "check player references")
 			if err != nil {
@@ -224,10 +225,18 @@ func playerDeleteParts(e *Editor, roster walk, index int, words playerWords) ([]
 				at, _ := w.at(i)
 				for j := 0; j < alm.ScriptParams; j++ {
 					p := at + alm.ScriptNodeValues + 4*j
-					if e.u32(at+alm.ScriptNodeTypes+4*j) != paramPlayer {
+					value := e.u32(p)
+					switch e.u32(at + alm.ScriptNodeTypes + 4*j) {
+					case paramPlayer:
+					case paramGroup:
+						player, ok := profile.PlayerGroupOf(value)
+						if !ok {
+							continue
+						}
+						value = player
+					default:
 						continue
 					}
-					value := e.u32(p)
 					if value == slot {
 						return nil, fmt.Errorf("mapedit: cannot delete player slot %d: %s %d parameter %d names it", slot, w.sec.name, i, j)
 					}

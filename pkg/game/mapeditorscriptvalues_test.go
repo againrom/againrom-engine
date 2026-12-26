@@ -8,6 +8,7 @@ import (
 
 	"againrom/internal/synth"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/scriptprofile"
 	"againrom/pkg/ui"
 )
 
@@ -40,13 +41,26 @@ func TestTriggerPlacesAreTheAreasOfTheWrittenTrigger(t *testing.T) {
 // counts the units of the owner it resolves to (AI-366, R2-ENGINE-3534).
 func TestAPickedUnitGivesTheNumberAScriptFindsItBy(t *testing.T) {
 	m := &alm.Map{Units: []alm.Unit{{UnitID: 10005, Owner: 1, GroupID: 5}, {UnitID: 7, Owner: 2, GroupID: 5}}}
-	if v, err := goalValue(m, scriptUnitParam, ui.KindUnit, 0); err == nil {
+	if v, err := goalValue(m, scriptprofile.First, scriptUnitParam, ui.KindUnit, 0); err == nil {
 		t.Errorf("a unit with a hero's number gave %d", v)
 	}
-	if v, err := goalValue(m, scriptUnitParam, ui.KindUnit, 1); err != nil || v != 7 {
+	if v, err := goalValue(m, scriptprofile.First, scriptUnitParam, ui.KindUnit, 1); err != nil || v != 7 {
 		t.Errorf("unit 7 gave %d, %v", v, err)
 	}
 	if got, _, ok := groupTarget(m, 5); !ok || !strings.Contains(got, "1 units of player 2") {
 		t.Errorf("group 5 reads %q", got)
+	}
+	if v, err := goalValue(m, scriptprofile.First, scriptGroupParam, ui.KindUnit, 0); err == nil {
+		t.Errorf("picking player 1 targeted player 2 through group %d", v)
+	}
+	if v, err := goalValue(m, scriptprofile.First, scriptGroupParam, ui.KindUnit, 1); err != nil || v != 5 {
+		t.Errorf("player 2 gave group %d, %v", v, err)
+	}
+	m.Units[1].GroupID = scriptprofile.PlayerGroupValue(50)
+	if _, err := goalValue(m, scriptprofile.Second, scriptGroupParam, ui.KindUnit, 1); err == nil {
+		t.Error("picked a group whose number names every unit of player 50")
+	}
+	if _, err := goalValue(m, scriptprofile.First, scriptGroupParam, ui.KindUnit, 1); err != nil {
+		t.Fatal(err)
 	}
 }

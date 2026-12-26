@@ -54,6 +54,9 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 		}
 	}
 	for _, g := range order {
+		if limits.ReservedGroup(g) {
+			continue
+		}
 		name, more := fmt.Sprintf(x.word("editor.param.groupchoice"), g, groups[g]), ""
 		if shared[g] {
 			more = x.word("editor.param.groupshared")
@@ -67,7 +70,7 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 	for i, r := range d.Records {
 		switch r.Kind {
 		case ui.KindUnit:
-			if id, err := goalValue(m, mapload.ScriptUnit, r.Kind, r.Index, counts); err == nil {
+			if id, err := goalValue(m, limits, mapload.ScriptUnit, r.Kind, r.Index, counts); err == nil {
 				choice := r.Name
 				if r.Definition != "" {
 					choice += "; " + r.Definition
@@ -75,7 +78,7 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 				add(mapload.ScriptUnit, id, i, r.Name, choice, 0)
 			}
 		case ui.KindStructure:
-			if id, err := goalValue(m, mapload.ScriptStructure, r.Kind, r.Index, counts); err == nil {
+			if id, err := goalValue(m, limits, mapload.ScriptStructure, r.Kind, r.Index, counts); err == nil {
 				add(mapload.ScriptStructure, id, i, r.Label, fmt.Sprintf(x.word("editor.param.structurechoice"), id, r.Label), 0)
 			}
 		case ui.KindPlayer:

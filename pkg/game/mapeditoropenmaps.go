@@ -148,7 +148,7 @@ type mapDirtyKeep struct {
 // its pages and its labels. A change to the mod, or to another open map, is
 // not one.
 func (s *mapInspectionEdits) MapDirty() bool {
-	if s.model != nil && !bytes.Equal(s.saved, s.model.Bytes()) {
+	if s.mapFileChanged() {
 		return true
 	}
 	d := s.project0()
@@ -217,6 +217,7 @@ func (s *mapInspectionEdits) openModMap(index int, loose string) (*ui.Inspection
 		return s.activateWorkspaceMission(index, true)
 	}
 	next := &mapInspectionEdits{inspector: x, model: s.model, source: s.source, saved: s.saved, clock: s.clock, modDir: s.modDir,
+		textsInside: s.textsInside, savedInside: s.savedInside,
 		workspace: s.workspace, savedWorkspace: s.savedWorkspace, workspaceImage: s.workspaceImage}
 	doc, err := next.activateWorkspaceMission(index, true, loose)
 	if err != nil {
@@ -273,14 +274,14 @@ func (s *mapInspectionEdits) Shown(left ui.InspectionEdits, open []ui.Inspection
 	p := from.workspace.Project.clone()
 	if m, ok := from.ownMission(p); ok && from.model != nil {
 		name := draftPlace(m).Map
-		if bytes.Equal(from.saved, from.model.Bytes()) {
+		if !from.mapFileChanged() && !(from.TextsInside() && from.MapDirty()) {
 			delete(p.Files, name)
 		} else {
-			b, err := from.mapBytes(mapDraft)
-			if err != nil {
-				return err
+			if b, err := from.mapBytes(mapDraft); err == nil {
+				p.Files[name] = b
+			} else {
+				said = err
 			}
-			p.Files[name] = b
 		}
 	}
 	if !slices.Contains(x.openMaps, from) {
@@ -301,7 +302,7 @@ func (s *mapInspectionEdits) Shown(left ui.InspectionEdits, open []ui.Inspection
 		s.savedWorkspace = workspaceBytes(&saved)
 	}
 	s.refreshModSelection(false)
-	return nil
+	return said
 }
 
 // carry makes project p, with the mod's fields of pack, the project these

@@ -376,6 +376,9 @@ func (s *mapInspectionEdits) saveMapAlone(cause error) (string, error) {
 		files = s.recoveryCompanions(rel)
 	}
 	files[rel] = b
+	if err := s.unfoldTexts(files, rel, b); err != nil {
+		s.noteUnwritten(err)
+	}
 	root := ""
 	if x.archives != nil {
 		root = x.archives.Root
@@ -544,7 +547,11 @@ func (s *mapInspectionEdits) saveProject(alone bool) (string, error) {
 	plan.Kept = func(rel, copy string) {
 		problems = append(problems, s.noteDiskCopy(rel, copy))
 	}
-	if err := x.writeEditorProject(m.dir, m.id, old, map[string][]byte{e.Map: b}, plan, true); err != nil {
+	files := map[string][]byte{e.Map: b}
+	if err := s.unfoldTexts(files, e.Map, b); err != nil {
+		s.noteUnwritten(err)
+	}
+	if err := x.writeEditorProject(m.dir, m.id, old, files, plan, true); err != nil {
 		return "", fmt.Errorf("%s: %w", fmt.Sprintf(x.word("editor.mod.err.mod"), m.id), err)
 	}
 	if err := x.SetMod(m.dir); err != nil {

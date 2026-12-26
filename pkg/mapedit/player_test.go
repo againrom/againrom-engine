@@ -8,7 +8,9 @@ import (
 	"testing"
 
 	"againrom/internal/synth"
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
+	"againrom/pkg/scriptprofile"
 )
 
 func playerFixture(t *testing.T, count int) []byte {
@@ -326,6 +328,39 @@ func TestPlayerDeletePreservesOwnerAndRelationIdentitiesInOneEdit(t *testing.T) 
 		if got := binary.LittleEndian.Uint32(out[roster+76*i:]); got != n {
 			t.Fatalf("second-format player %d holds number %d, want %d", i, got, n)
 		}
+	}
+}
+
+func TestPlayerDeleteKeepsScriptPlayerGroups(t *testing.T) {
+	b := playerFixture(t, 4)
+	_, start := recordAt(t, b, alm.TypeScript)
+	action := start + 4
+	condition := action + 2*alm.ScriptNodeSize + 4
+	for _, at := range []int{action, condition} {
+		for i, v := range []uint32{scriptprofile.PlayerGroupValue(3), scriptprofile.PartyHeroesGroup, 2, scriptprofile.PlayerGroupValue(5)} {
+			binary.LittleEndian.PutUint32(b[at+alm.ScriptNodeTypes+4*i:], 2)
+			binary.LittleEndian.PutUint32(b[at+alm.ScriptNodeValues+4*i:], v)
+		}
+	}
+	e := newEditor(t, b)
+	if err := e.Delete(mapedit.KindPlayer, 1); err != nil {
+		t.Fatal(err)
+	}
+	after := e.Bytes()
+	_, shifted := recordAt(t, after, alm.TypeScript)
+	for _, at := range []int{action, condition} {
+		want := bytes.Clone(b[at : at+alm.ScriptNodeSize])
+		binary.LittleEndian.PutUint32(want[alm.ScriptNodeValues:], scriptprofile.PlayerGroupValue(2))
+		pos := shifted + at - start
+		if !bytes.Equal(after[pos:pos+len(want)], want) {
+			t.Fatal("only the surviving player's group should change")
+		}
+	}
+	undoRedoExact(t, e, 1, b, after)
+	binary.LittleEndian.PutUint32(b[condition+alm.ScriptNodeValues:], scriptprofile.PlayerGroupValue(2))
+	e = newEditor(t, b)
+	if err := e.Delete(mapedit.KindPlayer, 1); err == nil || e.CanUndo() || !bytes.Equal(e.Bytes(), b) {
+		t.Fatal("a condition on the departing player's group must prevent deletion")
 	}
 }
 

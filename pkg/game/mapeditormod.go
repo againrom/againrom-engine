@@ -266,6 +266,7 @@ func (s *mapInspectionEdits) retainedPackageFiles(b []byte, left ...func(d *edit
 		}
 	}
 	s.takeBackPages(d, &saved)
+	s.unfoldProjectTexts(d, b)
 	finish := func(m mod.Mission, layout mod.LayoutChange) (map[string][]byte, []mod.Mission, mod.Mission, mod.LayoutChange, error) {
 		data, err := writeHeld(mod.MissionsFile, d.Source, d.data())
 		if err != nil && len(left) != 0 {

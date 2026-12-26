@@ -92,6 +92,45 @@ func TestMapBytesKeepsEachRoutesBytes(t *testing.T) {
 	}
 }
 
+func TestModMapSwitchOffKeepsBothLanguagesAcrossTabsAndSave(t *testing.T) {
+	s, dir := keptMod(t, withInside(t, insideMap(t, true), insidePages()))
+	if err := s.SetTextsInside(false); err != nil || !s.MapDirty() {
+		t.Fatalf("switch alone: %v, map changed %v", err, s.MapDirty())
+	}
+	doc, err := s.inspector.Open(filepath.Join(dir, "maps", "second.almx"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := doc.Edits.(*mapInspectionEdits)
+	open := []ui.InspectionEdits{s, next}
+	if err := next.Shown(s, open); err != nil {
+		t.Fatal(err)
+	}
+	if b := next.project0().Files["maps/first.almx"]; len(b) == 0 {
+		t.Fatal("the switch alone did not reach the other tab")
+	} else if _, held := recordHolds(t, b); held {
+		t.Fatal("the other tab kept the record")
+	}
+	_, recovered := next.recoveryFiles()
+	if err := s.Shown(next, open); err != nil {
+		t.Fatal(err)
+	}
+	b, err := s.mapBytes(mapSave)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, _, current, _, err := s.retainedPackageFiles(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, page := range insidePages() {
+		rel := mapTextFolder(current.Map) + "/" + name
+		if !bytes.Equal(files[rel], page) || !bytes.Equal(recovered[rel], page) {
+			t.Errorf("%s: saved %q, recovered %q, want %q", rel, files[rel], recovered[rel], page)
+		}
+	}
+}
+
 // The open map a mod draft carries keeps the pages the map holds inside; a
 // map without pages is carried as it was.
 func TestMapBytesOpenMapDraftKeepsPages(t *testing.T) {

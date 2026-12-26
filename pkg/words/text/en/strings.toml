@@ -2058,6 +2058,7 @@
 "editor.err.unitdupid" = "Unit id %d is also unit %d's."
 "editor.err.unitheroid" = "Unit id %d is a number of a hero or a named unit: a script finds no placed unit by it."
 "editor.err.unitnogroup" = "Unit %d has no group id."
+"editor.err.groupreserved" = "Group number %d is reserved for a special script target. Choose another number for this group."
 "editor.err.target" = "This target takes a %s."
 "editor.err.target.unit" = "unit"
 "editor.err.target.structure" = "structure"

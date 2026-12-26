@@ -13,6 +13,10 @@ type recordIdentity struct {
 	cell bool
 }
 
+func (e *Editor) SharesRecordKeys(other *Editor) bool {
+	return e.nextKey != nil && e.nextKey == other.nextKey
+}
+
 // RecordKey is the record's session identity in the byte edit history.
 func (e *Editor) RecordKey(k Kind, index int) uint64 {
 	w, err := e.walkIndex(k, "identify", index)

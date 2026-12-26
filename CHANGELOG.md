@@ -222,6 +222,14 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] Turning off Texts inside moves the embedded pages of a mod map to its folder in both languages. Switching tabs keeps the change for Save mod and recovery.
+- [BASE] Test play and recovery keep embedded pages when they make a separate copy of a mod map.
+- [BASE] Deleting a player keeps scripts aimed at the same players. A script that names the departing player's group prevents deletion.
+- [BASE] Picking a unit for a script group now warns when its number would target another player or a special group.
+- [ROM2] Groups of different players with the same number stay separate when pasted into another map.
+- [BASE] Two new maps of the same size get separate groups on paste. Pasting back into the same map after Save As keeps its groups.
+- [BASE] Returning to a map tab restores the selection frame, including terrain with no units or buildings.
+- [BASE] If an unfinished edit blocks a tab change, closing or copying to another tab leaves the current map alone.
 - [BASE] When two units share a number and the second cannot be placed, scripts, goods and the editor now use the first unit.
 - [BASE] When a mod map has damaged sacks, the editor keeps a copy of the original file before saving the readable sacks, even without the game archives.
 - [BASE] Two missions with no map file yet now keep their map edits, pages, variable labels and dialogues separate.

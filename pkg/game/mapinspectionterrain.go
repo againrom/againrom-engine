@@ -150,7 +150,7 @@ func resizeNames(rows []ui.MapResizeRecord) string {
 // terrain.
 func (s *mapInspectionEdits) CopyArea(refs []ui.RecordRef, box image.Rectangle) (_ ui.InspectionClip, _ string, said error) {
 	defer s.worded(&said)
-	clip := &selectionClip{from: s.source, host: s}
+	var clip *selectionClip
 	if len(refs) > 0 {
 		c, _, err := s.CopyRecords(refs)
 		if err != nil {
@@ -158,11 +158,7 @@ func (s *mapInspectionEdits) CopyArea(refs []ui.RecordRef, box image.Rectangle) 
 		}
 		clip = c.(*selectionClip)
 	} else {
-		source, err := s.inspector.openModel(s.model.Bytes())
-		if err != nil {
-			return nil, "", err
-		}
-		clip.source = source
+		clip = s.newClip()
 	}
 	p, err := clip.source.CopyPatch(box.Min.X, box.Min.Y, box.Dx(), box.Dy())
 	if err != nil {

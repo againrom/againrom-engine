@@ -140,7 +140,9 @@ func (e *MapEditor) commandCopyBetweenMaps(c mapsCopy) (editorChange, error) {
 			return refused(err)
 		}
 	}
-	e.ShowOpenMap(c.To)
+	if !e.ShowOpenMap(c.To) {
+		return refused(words.Refuse("editor.refusal.no_open_map", c.To))
+	}
 	group, ok := Seam[InspectionEditGroup](e.doc.Edits)
 	if _, pastes := e.selectionHost(); !ok || !pastes {
 		return refused(errNoEditHost)

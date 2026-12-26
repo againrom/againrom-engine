@@ -721,6 +721,7 @@ func (e *MapEditor) showDoc(next *InspectionDocument, kept *openMap) {
 		} else if kept.selected >= 0 {
 			e.Select(kept.selected, false)
 		}
+		e.selection.box = kept.box
 		return
 	}
 	e.message = next.OpenNote

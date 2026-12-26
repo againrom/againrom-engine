@@ -321,7 +321,7 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 	}
 	w := cloneWorkspace(s.workspace)
 	if flush && s.model != nil {
-		s.syncModDocument(w, w.Pages, w.Variables, !bytes.Equal(s.saved, s.model.Bytes()) || s.TextsInside() != s.savedInside)
+		s.syncModDocument(w, w.Pages, w.Variables, s.mapFileChanged())
 	}
 	entry := mod.Mission{Map: loose}
 	if loose == "" {

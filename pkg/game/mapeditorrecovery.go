@@ -84,7 +84,7 @@ func (s *mapInspectionEdits) saveOwes() bool {
 	if s.savedWhole {
 		return s.anyDirty()
 	}
-	return s.model != nil && (s.MapDirty() || s.TextsInside() != s.savedInside)
+	return s.model != nil && s.MapDirty()
 }
 
 // SavedParts is what the last save wrote.
@@ -257,6 +257,7 @@ func (s *mapInspectionEdits) recoveryFiles() (string, map[string][]byte) {
 			}
 		}
 		if !done {
+			s.unfoldProjectTexts(d, b)
 			lay(d.Files)
 			if own := d.ownMap(); own != "" && len(b) > 0 {
 				lay(map[string][]byte{own: b})

@@ -137,7 +137,11 @@ type mapInspectionEdits struct {
 }
 
 func (s *mapInspectionEdits) Dirty() bool {
-	return s.model != nil && (!bytes.Equal(s.saved, s.model.Bytes()) || s.TextsInside() != s.savedInside) || !s.workspaceSame()
+	return s.mapFileChanged() || !s.workspaceSame()
+}
+
+func (s *mapInspectionEdits) mapFileChanged() bool {
+	return s.model != nil && (s.TextsInside() != s.savedInside || !bytes.Equal(s.saved, s.model.Bytes()))
 }
 
 func (s *mapInspectionEdits) workspaceSame() bool {

@@ -310,7 +310,7 @@ func countTargets(m *alm.Map) *targetCounts {
 // of the hero band or above it names no placed unit, so each is refused. A
 // list of targets passes the map's counts, and only a shared value is looked
 // for among the records.
-func goalValue(m *alm.Map, param uint32, kind ui.RecordKind, index int, counted ...*targetCounts) (uint32, error) {
+func goalValue(m *alm.Map, profile scriptprofile.Profile, param uint32, kind ui.RecordKind, index int, counted ...*targetCounts) (uint32, error) {
 	var held *targetCounts
 	if len(counted) > 0 {
 		held = counted[0]
@@ -347,6 +347,12 @@ func goalValue(m *alm.Map, param uint32, kind ui.RecordKind, index int, counted 
 		return id, nil
 	case param == scriptGroupParam && kind == ui.KindUnit && index < len(m.Units):
 		if id := m.Units[index].GroupID; id != 0 {
+			if profile.ReservedGroup(id) {
+				return 0, wordErr("editor.err.groupreserved", id)
+			}
+			if owner, ok := mapload.NamedMapGroup(m.Units, id); ok && owner != m.Units[index].Owner {
+				return 0, wordErr("editor.add.group.other", id, owner)
+			}
 			return id, nil
 		}
 		return 0, wordErr("editor.err.unitnogroup", index)
@@ -363,7 +369,7 @@ func (s *mapInspectionEdits) PickedTarget(param uint32, kind ui.RecordKind, inde
 	if err != nil {
 		return 0, err
 	}
-	return goalValue(view, param, kind, index)
+	return goalValue(view, s.model.Profile(), param, kind, index)
 }
 
 // SetGoalTarget points goal at the unit or structure record picked on the map,
@@ -384,7 +390,7 @@ func (s *mapInspectionEdits) SetGoalTarget(goal int, kind ui.RecordKind, index i
 			return false, fmt.Errorf("no script arm %d", goal)
 		}
 		g := rows[goal]
-		value, err := goalValue(view, g.param, kind, index)
+		value, err := goalValue(view, m.Profile(), g.param, kind, index)
 		if err != nil {
 			return false, err
 		}

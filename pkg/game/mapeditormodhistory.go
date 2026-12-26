@@ -63,13 +63,7 @@ func (s *mapInspectionEdits) syncModDocument(w *editorWorkspaceState, oldPages m
 		// With the switch off those pages go into the map's folder drafts.
 		b, err := s.mapBytes(mapDraft)
 		if err == nil && !s.TextsInside() {
-			var inside map[string][]byte
-			inside, _, err = s.sourceTexts()
-			for name, page := range inside {
-				if rel := path.Join(place.Pages(""), name); d.Files[rel] == nil {
-					d.Files[rel] = bytes.Clone(page)
-				}
-			}
+			err = s.unfoldTexts(d.Files, place.Map, b)
 		}
 		if err == nil {
 			d.Files[place.Map] = b
@@ -112,6 +106,36 @@ func (s *mapInspectionEdits) syncModDocument(w *editorWorkspaceState, oldPages m
 	}
 }
 
+func (s *mapInspectionEdits) unfoldProjectTexts(d *editorModDocument, b []byte) {
+	_ = s.unfoldTexts(d.Files, d.ownMap(), b)
+	for _, t := range s.openEdits() {
+		if t == s || !t.savedInside {
+			continue
+		}
+		if m, ok := t.ownMission(d); ok {
+			_ = t.unfoldTexts(d.Files, m.Map, d.Files[m.Map])
+		}
+	}
+}
+
+func (s *mapInspectionEdits) unfoldTexts(files map[string][]byte, name string, b []byte) error {
+	if name == "" || !s.savedInside || len(b) == 0 {
+		return nil
+	}
+	if _, held, _ := alm.TextsOf(b); held {
+		return nil
+	}
+	inside, _, err := s.sourceTexts()
+	place := mod.MissionPlace{Map: name}
+	for page, data := range inside {
+		rel := path.Join(place.Pages(""), page)
+		if _, drafted := files[rel]; !drafted {
+			files[rel] = data
+		}
+	}
+	return err
+}
+
 func (s *mapInspectionEdits) refreshModSelection(readFile bool) {
 	if s.inspector.mod == nil || s.workspace.Project == nil {
 		return
@@ -126,7 +150,7 @@ func (s *mapInspectionEdits) refreshModSelection(readFile bool) {
 		return
 	}
 	if b, err := os.ReadFile(filepath.Join(s.inspector.mod.dir, filepath.FromSlash(m.Map))); err == nil {
-		s.saved, _ = alm.WithoutTextsRecord(b)
+		s.saved, s.savedInside = alm.WithoutTextsRecord(b)
 		// The script count is a word the save alone writes (ALM-TRIGMETA-166), so
 		// the file's count is no change of the open map.
 		if at := alm.FileHeaderSize + alm.RecordHeaderSize + alm.MetaWord28; s.model != nil {

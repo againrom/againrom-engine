@@ -226,7 +226,15 @@ func TestSecondPastedGroupsCountOwnersApart(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	fresh := map[int64]int64{5: 77}
+	clip, _, err := host.CopyRecords([]ui.RecordRef{{Kind: ui.KindUnit, Index: 0}, {Kind: ui.KindUnit, Index: 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	allocated, err := host.pasteGroups(clip.(*selectionClip), false)
+	if err != nil || len(allocated) != 2 {
+		t.Fatalf("two owners need separate group numbers on paste: %v, %v", allocated, err)
+	}
+	fresh := map[[2]int64]int64{{1, 5}: 77}
 	if got := pastedGroups(host.model, fresh, rowFor(host.model)); got != 2 {
 		t.Errorf("two owners' groups of number 77 counted %d by owner, want 2", got)
 	}

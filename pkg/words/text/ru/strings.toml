@@ -1960,6 +1960,7 @@
 "editor.err.unitdupid" = "Номер отряда %d есть и у отряда %d."
 "editor.err.unitheroid" = "Номер отряда %d - номер героя или именного отряда: по нему скрипт не находит расставленный отряд."
 "editor.err.unitnogroup" = "У отряда %d нет номера группы."
+"editor.err.groupreserved" = "Номер группы %d занят особой целью сценария. Выберите для группы другой номер."
 "editor.err.target" = "Эта цель принимает: %s."
 "editor.err.target.unit" = "отряд"
 "editor.err.target.structure" = "строение"

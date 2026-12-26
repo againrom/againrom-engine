@@ -50,6 +50,7 @@ type openMap struct {
 	doc       *InspectionDocument
 	selected  int
 	refs      []RecordRef
+	box       image.Rectangle
 	filter    int
 	listShown bool
 	mode      keptMode
@@ -205,6 +206,7 @@ func (e *MapEditor) keepOpenMap() {
 	m := e.openMaps[e.shownMap]
 	m.doc, m.selected, m.filter, m.listShown = e.doc, e.selected, e.filter, e.listShown
 	m.refs = append([]RecordRef(nil), e.selection.refs...)
+	m.box = e.selection.box
 	m.mode = e.keepMode()
 	if k := e.mapKept; k != nil { // the Mod mode took them off the window
 		m.filter, m.listShown, m.mode.brush = k.windows.filter, k.windows.list, k.windows.brush
@@ -247,8 +249,7 @@ func (e *MapEditor) keyMapStep(key string) error {
 			return err
 		}
 	}
-	e.ShowOpenMap((e.shownMap + step) % n)
-	if window.keepOnSwitch {
+	if e.ShowOpenMap((e.shownMap+step)%n) && window.keepOnSwitch {
 		e.backToModWindow()
 		e.obj.doc = nil
 		e.loadObject()
@@ -278,8 +279,9 @@ func (e *MapEditor) closeOpenMapAt(n int) {
 		return
 	}
 	if e.docDirty(e.openDocs()[n]) {
-		e.ShowOpenMap(n)
-		e.askLeave(leaveStep{closeMap: true})
+		if e.ShowOpenMap(n) {
+			e.askLeave(leaveStep{closeMap: true})
+		}
 		return
 	}
 	e.dropOpenMapAt(n)

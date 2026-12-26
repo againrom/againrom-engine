@@ -68,9 +68,16 @@ func (c *selectionClip) Only(l ui.CopyLayers) ui.InspectionClip {
 }
 
 type clipRecord struct {
-	ref  ui.RecordRef
-	kind mapedit.Kind
-	cell image.Point
+	ref   ui.RecordRef
+	kind  mapedit.Kind
+	cell  image.Point
+	group [2]int64
+}
+
+func (s *mapInspectionEdits) newClip() *selectionClip {
+	source := s.model.Clone()
+	source.ForgetHistory()
+	return &selectionClip{source: source, from: s.source, host: s}
 }
 
 // Len is how many things a paste places: the records, and a terrain patch
@@ -144,17 +151,17 @@ func selectionNote(format string, done, total int, extra []string) string {
 // record's cell.
 func (s *mapInspectionEdits) CopyRecords(refs []ui.RecordRef) (_ ui.InspectionClip, _ string, said error) {
 	defer s.worded(&said)
-	source, err := s.inspector.openModel(s.model.Bytes())
+	clip := s.newClip()
+	view, err := clip.source.View()
 	if err != nil {
 		return nil, "", err
 	}
-	clip := &selectionClip{source: source, from: s.source, host: s}
 	for _, ref := range refs {
 		k, err := s.selectionKind(ref.Kind)
 		if err != nil {
 			return nil, "", err
 		}
-		x, y, err := source.Position(k, ref.Index)
+		x, y, err := clip.source.Position(k, ref.Index)
 		if err != nil {
 			return nil, "", err
 		}
@@ -163,7 +170,15 @@ func (s *mapInspectionEdits) CopyRecords(refs []ui.RecordRef) (_ ui.InspectionCl
 			clip.origin = cell
 		}
 		clip.origin = image.Pt(min(clip.origin.X, cell.X), min(clip.origin.Y, cell.Y))
-		clip.records = append(clip.records, clipRecord{ref: ref, kind: k, cell: cell})
+		r := clipRecord{ref: ref, kind: k, cell: cell}
+		if k == mapedit.KindUnit {
+			if ref.Index >= len(view.AuthoredUnits) {
+				return nil, "", wordErr("editor.err.groupunit", ref.Index)
+			}
+			u := view.AuthoredUnits[ref.Index]
+			r.group = s.row().groupKey(int64(u.Owner), int64(u.GroupID))
+		}
+		clip.records = append(clip.records, r)
 	}
 	if len(clip.records) == 0 {
 		return nil, "", wordErr("editor.err.copynone")
@@ -449,7 +464,8 @@ func (s *mapInspectionEdits) PasteRecords(c ui.InspectionClip, cell image.Point)
 	if !ok || clip == nil || clip.Len() == 0 {
 		return ui.SelectionEdit{}, wordErr("editor.err.pastenone")
 	}
-	same := clip.from == s.source
+	same := s.model.SharesRecordKeys(clip.source) ||
+		clip.from == s.source && s.source != "" && ui.ParseMapSource(s.source).Kind != ui.SourceNew
 	groups, err := s.pasteGroups(clip, same)
 	if err != nil {
 		return ui.SelectionEdit{}, err
@@ -489,11 +505,7 @@ func (s *mapInspectionEdits) PasteRecords(c ui.InspectionClip, cell image.Point)
 			if r.kind != mapedit.KindUnit {
 				return i, nil
 			}
-			g, err := clip.source.FieldValue(mapedit.KindUnit, r.ref.Index, "group")
-			if err != nil {
-				return i, err
-			}
-			if fresh, ok := groups[g]; ok {
+			if fresh, ok := groups[r.group]; ok {
 				err = m.SetField(mapedit.KindUnit, i, "group", fresh)
 			}
 			return i, err
@@ -524,7 +536,7 @@ func (s *mapInspectionEdits) PasteRecords(c ui.InspectionClip, cell image.Point)
 // pasteGroups maps each non-zero group id the clip's units hold to a fresh
 // group id of the target map, in the clip's order, for a paste into another
 // map; nil for a paste into the map the clip came from.
-func (s *mapInspectionEdits) pasteGroups(clip *selectionClip, same bool) (map[int64]int64, error) {
+func (s *mapInspectionEdits) pasteGroups(clip *selectionClip, same bool) (map[[2]int64]int64, error) {
 	if same {
 		return nil, nil
 	}
@@ -532,16 +544,10 @@ func (s *mapInspectionEdits) pasteGroups(clip *selectionClip, same bool) (map[in
 	if err != nil {
 		return nil, err
 	}
-	groups := map[int64]int64{}
+	groups := map[[2]int64]int64{}
 	for _, r := range clip.records {
-		if r.kind != mapedit.KindUnit {
-			continue
-		}
-		g, err := clip.source.FieldValue(mapedit.KindUnit, r.ref.Index, "group")
-		if err != nil {
-			return nil, err
-		}
-		if _, ok := groups[g]; ok || g == 0 {
+		g := r.group
+		if _, ok := groups[g]; ok || g[1] == 0 {
 			continue
 		}
 		if next >= uint64(scriptprofile.PlayerGroupBase) {
@@ -555,7 +561,7 @@ func (s *mapInspectionEdits) pasteGroups(clip *selectionClip, same bool) (map[in
 
 // pastedGroups is how many groups of the fresh group ids m holds, each
 // counted by the row's group key.
-func pastedGroups(m *mapedit.Editor, groups map[int64]int64, row *editRow) int {
+func pastedGroups(m *mapedit.Editor, groups map[[2]int64]int64, row *editRow) int {
 	if len(groups) == 0 {
 		return 0
 	}

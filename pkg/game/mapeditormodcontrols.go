@@ -108,7 +108,7 @@ func (s *mapInspectionEdits) setModControl(key, value string) (*ui.InspectionDoc
 		if d := w.Project; key == "remove" && d != nil && d.ownMap() != "" && s.model != nil {
 			// The next mission's map opens in place of this one, whose edits
 			// stay as a draft at its path.
-			s.syncModDocument(w, w.Pages, w.Variables, !bytes.Equal(s.saved, s.model.Bytes()) || s.TextsInside() != s.savedInside)
+			s.syncModDocument(w, w.Pages, w.Variables, s.mapFileChanged())
 		}
 		return s.editModControl(w, key, value)
 	})
