@@ -114,7 +114,10 @@ func TestMapEditorReportButtonTellsTheCheckReportFromOtherLists(t *testing.T) {
 			e.openReport(c.Report(), e.checkReportTitle(c.Report()), nil)
 		}, true},
 		{"keys", func(e *MapEditor) { _ = e.Key("help") }, false},
-		{"mcp", func(e *MapEditor) { e.SetMCPConnection("MCP on", MCPDetail{Label: "Port: ", Value: "4711"}) }, false},
+		{"mcp", func(e *MapEditor) {
+			e.SetMCPConnection("MCP on", MCPDetail{Label: "Port: ", Value: "4711"})
+			_ = e.Key(mcpConnectionKey)
+		}, false},
 	}
 	for _, size := range dockSizes {
 		for _, lang := range []string{"en", "ru"} {

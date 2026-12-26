@@ -11,7 +11,7 @@ import (
 )
 
 // startWithServerEditor is an editor as it starts at 1920 by 1080 with two
-// maps, and the connection it shows when it starts with its MCP server.
+// maps, and the connection rows it keeps when it starts with its MCP server.
 func startWithServerEditor(t *testing.T, server bool) *MapEditor {
 	t.Helper()
 	maps := []EditorMap{{Key: "new/32x32", Label: "New map 32 x 32"}, {Key: "scenario/10.alm", Label: "The First Contact (10.alm)"}}
@@ -28,9 +28,10 @@ func startWithServerEditor(t *testing.T, server bool) *MapEditor {
 }
 
 // The editor started with its MCP server shows the Map window in the middle,
-// where a start without the server shows it, and the server connection window
-// in the top right corner of the editor window, out of the Map window. The
-// close button closes the server window and leaves the Map window as it was.
+// where a start without the server shows it, and does not open the server
+// connection window by itself. The Window menu's MCP connection row opens it
+// in the top right corner of the editor window, out of the Map window; the
+// close button closes it and leaves the Map window as it was.
 func TestMapEditorStartWithTheMCPServerKeepsTheMapWindowCentred(t *testing.T) {
 	plain, server := startWithServerEditor(t, false), startWithServerEditor(t, true)
 	cat, ok := plain.listSpec()
@@ -48,9 +49,13 @@ func TestMapEditorStartWithTheMCPServerKeepsTheMapWindowCentred(t *testing.T) {
 	if got := layoutPopup(s, server.font, server.bodyFont()).Rect; got != want {
 		t.Fatalf("the Map window with the server stands at %v, without it at %v", got, want)
 	}
+	if server.serverShown() {
+		t.Fatal("the start with the server opened the connection window by itself")
+	}
+	openMenuRow(t, server, "window", mcpConnectionKey)
 	win, ok := server.serverSpec()
 	if !ok || !server.serverShown() {
-		t.Fatal("the start with the server shows no server window")
+		t.Fatal("the MCP connection row shows no server window")
 	}
 	l := layoutPopup(win, server.font, server.bodyFont())
 	bounds := server.popupBounds()
@@ -209,6 +214,10 @@ func TestMapEditorMapsWindowListsModsAndFileOpensAMapOrMod(t *testing.T) {
 func TestMapEditorMCPConnectionWindowIsNotListedTwiceAfterOpeningAMap(t *testing.T) {
 	e := startsWithModsEditor(t, &modListHost{})
 	e.SetMCPConnection("MCP http://127.0.0.1:8765/mcp", MCPDetail{Value: "http://127.0.0.1:8765/mcp"})
+	if e.serverShown() {
+		t.Fatal("the connection window opened by itself")
+	}
+	openMenuRow(t, e, "window", mcpConnectionKey)
 	if err := e.openMap("scenario/10.alm"); err != nil {
 		t.Fatal(err)
 	}
@@ -234,6 +243,9 @@ func TestMapEditorMCPConnectionWindowIsNotListedTwiceAfterOpeningAMap(t *testing
 	w.Layout(1920, 1080)
 	w.SetMCPConnection("MCP http://127.0.0.1:8765/mcp", MCPDetail{Value: "http://127.0.0.1:8765/mcp"}, MCPDetail{Label: "Bearer token: ", Value: "0123456789abcdef"},
 		MCPDetail{Label: "Token file: ", Value: "mapedit-mcp.json"}, MCPDetail{Label: "Port: ", Value: "8765"}, MCPDetail{Label: "Tools: ", Value: "80"})
+	if err := w.Key(mcpConnectionKey); err != nil {
+		t.Fatal(err)
+	}
 	for _, how := range []string{"cross", "escape"} {
 		if err := w.Key("package"); err != nil || !w.ModWindowOpen() {
 			t.Fatalf("the mod window did not open: %v", err)

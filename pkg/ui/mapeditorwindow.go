@@ -576,6 +576,11 @@ func (e *MapEditor) menuItems(menu string) []menuItem {
 			out = append(out, menuItem{label: e.word(t.headingWord)})
 		}
 		label := e.toolWord(t.toolButton)
+		if t.note != nil {
+			if note := t.note(e); note != "" {
+				label += ": " + note
+			}
+		}
 		if t.kind != toolAction {
 			label = markWord(t.shown, label)
 		}

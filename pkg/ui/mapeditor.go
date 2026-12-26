@@ -1033,6 +1033,9 @@ func (e *MapEditor) updateFrame() error {
 	if !e.prompt.modal() && native.pressed(ebiten.KeyControl) && native.justPressed(ebiten.KeyF) {
 		_ = e.Key(searchKey)
 	}
+	if !e.prompt.modal() && native.pressed(ebiten.KeyControl) && native.justPressed(ebiten.KeyW) {
+		_ = e.Key(closeMapKey)
+	}
 	// Save is heard while a field holds the caret too.
 	if (!e.prompt.modal() || e.prompt.edits()) && native.pressed(ebiten.KeyControl) && native.justPressed(ebiten.KeyS) {
 		_ = e.Key(editorSaveKey(native))

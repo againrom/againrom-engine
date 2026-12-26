@@ -23,7 +23,7 @@ func menuKeys(e *MapEditor, menu string) []string {
 // Owner items 1, 3, 4, 6: File keeps its file rows before the moved rows.
 func TestMapEditorMapMenuNamesItsRowsAndPutsTheBuiltInMapsBelow(t *testing.T) {
 	e, _ := newModesEditor(t, "full")
-	if got, want := menuKeys(e, "file"), []string{"new", "open", "saveas", "savemod", "saveto", "textsinside", "tomod", "makemod", "catalog", "testplay", "undo", "redo", "search", "records", "startpage", "", "close"}; !slices.Equal(got, want) {
+	if got, want := menuKeys(e, "file"), []string{"new", "open", "saveas", "savemod", "saveto", "textsinside", "tomod", "makemod", "catalog", "testplay", "undo", "redo", "search", "records", "startpage", "closemap", "", "close"}; !slices.Equal(got, want) {
 		t.Fatalf("the Map menu's rows are %v, want %v", got, want)
 	}
 	for _, c := range []struct {

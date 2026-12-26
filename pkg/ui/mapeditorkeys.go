@@ -177,6 +177,7 @@ func init() {
 		{key: "traparea", act: (*MapEditor).keyTrapArea, unlisted: "Tools menu and cell spell palette"},
 		{key: "variables", act: func(e *MapEditor, _ string) error { e.toggleVariables(); return nil }, unlisted: "Window menu"},
 		{key: "mcp", act: (*MapEditor).keyMCP, unlisted: "Window menu"},
+		{key: mcpConnectionKey, act: (*MapEditor).keyMCPConnection, unlisted: "Window menu"},
 		{key: "players", label: "P", act: (*MapEditor).keyPlayers, help: []helpEntry{{screenKeys, linePlayers}, {screenPlayers, lineRoster}}},
 		{key: "player", label: "A", act: (*MapEditor).keyAdd, help: []helpEntry{{screenPlayers, lineRoster}}},
 		{key: "testplay", label: "F5", unitTyping: true, act: (*MapEditor).keyTestPlay, help: keys(linePlayers)},
@@ -208,6 +209,7 @@ func init() {
 		{key: "up", label: "Up", live: promptFields, act: (*MapEditor).keyStep, help: []helpEntry{{screenGoals, lineArms}, {screenPlayers, lineRosterFields}}},
 		{key: "down", label: "Down", live: promptFields, act: (*MapEditor).keyStep, help: []helpEntry{{screenGoals, lineArms}, {screenPlayers, lineRosterFields}}},
 		{key: "close", live: promptHears, act: (*MapEditor).keyClose, unlisted: unlistedWindow},
+		{key: closeMapKey, label: "Ctrl+W", typing: true, act: (*MapEditor).keyCloseMap, unlisted: "File menu"},
 		{key: "open", act: (*MapEditor).keyOpen, unlisted: unlistedRail},
 		{key: "catalog", act: (*MapEditor).keyCatalog, unlisted: unlistedRail},
 		{key: "saveas", label: "Ctrl+S", typing: true, act: (*MapEditor).keySaveAs, unlisted: unlistedSaveLine},
@@ -405,7 +407,7 @@ func (e *MapEditor) Key(key string) error {
 		return nil
 	}
 	switch key {
-	case "open", "saveas", "saveto", "savemod", "new", "unit", "structure", "sack", "player", "recipe", "metadata", "pages", "package", "field", "close", "testplay":
+	case "open", "saveas", "saveto", "savemod", "new", "unit", "structure", "sack", "player", "recipe", "metadata", "pages", "package", "field", "close", "testplay", closeMapKey:
 		if !e.prompt.open() {
 			e.rememberCancel()
 		}

@@ -29,7 +29,7 @@ var menuRowKeys = map[string][]string{
 	"file":   mapRowKeys,
 	"tools":  {"select", "", "brush.terrain", "brush.height", "brush.objects", "brush.passability", "brush.bridge", "drawarea", "newtrigger", "copytrigger", "copylayers", "traparea", "", "randomterrain", "randomheights"},
 	"view":   {"border", "areas", "drops", "footprints", "issues", "heightlabels", "passview", "playertint", "grid", "fit", "report"},
-	"window": {"toolbar", "objectspanel", "reportpanel", "variables", "mcp"},
+	"window": {"toolbar", "objectspanel", "reportpanel", "variables", "mcp", "mcpconnection"},
 }
 
 // menuLabel is the label of the row key of menu, and whether it has one.
@@ -216,6 +216,11 @@ func TestMapEditorMenuRowPressDoesWhatItsButtonDoes(t *testing.T) {
 			t.Run(fmt.Sprintf("%q/%s", lang, b.key), func(t *testing.T) {
 				want, wp, _ := menuEditor(t, lang)
 				got, gp, _ := menuEditor(t, lang)
+				if b.key == mcpConnectionKey {
+					// The connection row is grey without rows to show.
+					want.SetMCPConnection("MCP on", MCPDetail{Value: "on"})
+					got.SetMCPConnection("MCP on", MCPDetail{Value: "on"})
+				}
 				for press := 1; press <= 2; press++ {
 					// A press that answers with a message, as Copy trigger does
 					// with no trigger selected, says the same on both; Esc

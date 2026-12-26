@@ -41,6 +41,8 @@ type toolButton struct {
 	menu        string
 	headingWord string
 	ruleBefore  bool
+	// note, when set, names the reason the row's menu line adds after its word.
+	note func(e *MapEditor) string
 }
 
 // onToolbar reports that the row has a toolbar button.
@@ -89,6 +91,7 @@ func init() {
 		{key: searchKey, word: "editor.bar.search", kind: toolAction, off: noMap, menu: "file"},
 		{key: "records", word: "editor.view.records", kind: toolAction, off: noMap, menu: "file"},
 		{key: startPageKey, word: "editor.menu.startpage", kind: toolAction, menu: "file"},
+		{key: closeMapKey, word: "editor.menu.closemap", keyRow: closeMapKey, kind: toolAction, off: noMap, menu: "file"},
 		{key: "close", word: "editor.menu.exit", ruleBefore: true, kind: toolAction, menu: "file"},
 		{key: "select", icon: &iconSelect, word: "editor.tool.select", kind: toolPick, cell: image.Pt(1, 0), off: noMap, menu: "tools"},
 		{key: brushModes[brushTerrain].menu, icon: &iconTerrain, word: "editor.tool.terrain", keyRow: "terrain", kind: toolPick, cell: image.Pt(1, 1), off: noBrush, menu: "tools", headingWord: "editor.tool.brushes"},
@@ -124,6 +127,8 @@ func init() {
 		{key: sidePanels[panelBottom].key, word: "editor.tool.reportpanel", keyRow: sidePanels[panelBottom].key, group: toolRight, kind: toolSwitch, on: func(e *MapEditor) bool { return e.panelOn(panelBottom) }, menu: "window"},
 		{key: "variables", word: "editor.variables.title", group: toolRight, kind: toolSwitch, on: (*MapEditor).variablesShown, off: noMap, menu: "window"},
 		{key: "mcp", word: "editor.tool.mcp", group: toolRight, kind: toolSwitch, on: (*MapEditor).mcpRunning, menu: "window"},
+		{key: mcpConnectionKey, word: "editor.mcp.connection", kind: toolSwitch, on: (*MapEditor).serverShown,
+			off: func(e *MapEditor) bool { return !e.mcpConnectionShowable() }, note: (*MapEditor).mcpConnectionNote, menu: "window"},
 	}
 }
 

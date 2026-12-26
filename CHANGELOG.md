@@ -308,6 +308,8 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] In the map editor, File > Close map (Ctrl+W) closes the map shown and asks about unsaved changes; with no mod open the start page returns, and with a mod open the Mod mode stays. Before, the last open map could not be closed.
+- [BASE] In the map editor, the MCP connection window no longer opens by itself when the server starts; Window > MCP connection opens and closes it. A failed start from the switch still opens it with the reason, and one from the saved switch writes the line in the status strip and the reason on that menu row.
 - [BASE] In the map editor, the list of errors from a save now closes at the next save without errors, also after an undo in between.
 - [ROM1] One tavern speaker can give several one-time talks in order without offering a mission. Each talk has its own box on the campaign graph.
 - [ROM1] A speaker with several quests leaves when the only quest left on offer is already on the world map.

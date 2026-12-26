@@ -16,9 +16,11 @@ root from a lawful installation. These commands are for the owner to run:
 & 'C:\Games\Againrom\againrom.exe' --editor -assets 'C:\Games\ROM' -mcp http -mcp-address 127.0.0.1:8765 -mcp-pace 300ms
 ```
 
-The status strip shows the URL. A connection report in the window shows that
-URL, the bearer token and the path of the MCP record, with a note row when the
-start made a new token or could not use the wanted port. The selected player
+The status strip shows the URL. The Window menu's MCP connection row opens a
+connection report with that URL, the bearer token and the path of the MCP
+record, with a note row when the start made a new token or could not use the
+wanted port; the window does not open by itself when the server starts. The
+selected player
 profile contains one record, `mapedit-mcp.json`, with `url`, `token` and `port`
 fields. The profile is resolved by the game's existing profile rules, including
 `AGAINROM_PROFILE`. An executable inside an installation uses its selected
@@ -36,8 +38,9 @@ its token, so a client configured once keeps working after the editor restarts.
 The record's `port` is the wanted port, 8765 in a new record, and `url` is the
 address on that port. The default address is `127.0.0.1:0`: the editor tries the
 wanted port and, when it is busy, for example because a second editor is
-running, takes a free port for that run only. The window and the diagnostic line
-then give the run's address and say that the port is taken. The record does not
+running, takes a free port for that run only. The status strip and the
+diagnostic line then give the run's address and say that the port is taken. The
+record does not
 change, so a second editor does not write its address over the first one's and
 the next start tries the wanted port again. A client set to the wanted port does
 not reach such a run.

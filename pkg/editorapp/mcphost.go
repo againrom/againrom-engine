@@ -33,8 +33,8 @@ func (h *mcpHost) start(transport string, newToken bool, in io.ReadCloser, out i
 
 // startConfigured starts the server at editor start. An explicit -mcp
 // transport wins over the stored choice and its failure ends the run; the
-// stored choice starts the HTTP server, and its failure shows in the panel
-// and leaves the editor running with the switch off.
+// stored choice starts the HTTP server, and its failure writes the line in
+// the status strip and leaves the editor running with the switch off.
 func (h *mcpHost) startConfigured(flag string, newToken bool, in io.ReadCloser, out io.Writer) error {
 	switch {
 	case flag != "":

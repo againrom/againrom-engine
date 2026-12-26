@@ -268,30 +268,76 @@ func (e *MapEditor) showOpenEdits(edits InspectionEdits) bool {
 	return false
 }
 
+// closeMapKey is File's row that closes the map shown.
+const closeMapKey = "closemap"
+
 // CloseOpenMap closes the map shown and shows its neighbour. With unsaved
-// changes of its own it asks first. The last open map does not close.
+// changes of its own it asks first. The last open map closes to the start
+// page, or to the mod window while a mod is open.
 func (e *MapEditor) CloseOpenMap() {
 	e.closeOpenMapAt(e.shownMap)
 }
 
+// keyCloseMap is File > Close map and Ctrl+W.
+func (e *MapEditor) keyCloseMap(string) error {
+	e.CloseOpenMap()
+	return nil
+}
+
 func (e *MapEditor) closeOpenMapAt(n int) {
-	if len(e.openMaps) < 2 || n < 0 || n >= len(e.openMaps) {
+	docs := e.openDocs()
+	if e.doc == nil || n < 0 || n >= len(docs) {
 		return
 	}
-	if e.docDirty(e.openDocs()[n]) {
-		if e.ShowOpenMap(n) {
-			e.askLeave(leaveStep{closeMap: true})
+	if e.docDirty(docs[n]) {
+		if n != e.shownMap && !e.ShowOpenMap(n) {
+			return
 		}
+		e.askLeave(leaveStep{closeMap: true})
 		return
 	}
 	e.dropOpenMapAt(n)
 }
 
+// mapHasMod reports that a mod is open for the map shown.
+func (e *MapEditor) mapHasMod() bool {
+	if e.homeMod() != "" {
+		return true
+	}
+	if !e.editable() {
+		return false
+	}
+	if h, ok := Seam[InspectionMapSet](e.doc.Edits); ok && h.InMod() {
+		return true
+	}
+	if h, ok := Seam[ModStatusProvider](e.doc.Edits); ok {
+		return h.ModStatus().Open
+	}
+	return false
+}
+
 func (e *MapEditor) dropOpenMapAt(n int) {
+	docs := e.openDocs()
+	if n < 0 || n >= len(docs) {
+		return
+	}
+	if len(docs) == 1 {
+		left, mod := docs[0], e.mapHasMod()
+		e.closeMaps()
+		if mod {
+			e.openModMode()
+		} else {
+			e.ShowStartPage()
+		}
+		if v := left.Viewer; v != nil {
+			releaseFrameCanvas(&v.canvas)
+		}
+		return
+	}
 	if len(e.openMaps) < 2 {
 		return
 	}
-	left := e.openDocs()[n]
+	left := docs[n]
 	if n == e.shownMap {
 		e.brush.endStroke()
 	}

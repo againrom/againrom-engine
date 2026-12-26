@@ -31,6 +31,11 @@ type editorMCP struct {
 	input            Input
 	drawn, cursor    bool
 	last, connection string
+	// connectionRows and connectionCopies are the rows of the connection
+	// window and the value each copies; they stay while the window is closed.
+	connectionRows   []InspectionFinding
+	connectionCopies []string
+	connectionWhy    string
 	pace             time.Duration
 	next             time.Time
 	gone             bool
@@ -47,6 +52,9 @@ type editorMCP struct {
 }
 
 const mcpGoneLine = "MCP client disconnected (stdio input ended)"
+
+// mcpConnectionKey is Window's row for the MCP connection window.
+const mcpConnectionKey = "mcpconnection"
 
 func (m *editorMCP) mcpHeld() bool {
 	return m.input.PrimaryDown || m.input.SecondaryDown || m.input.MiddleDown
@@ -351,15 +359,42 @@ func (e *MapEditor) keyMCP(string) error {
 	}
 	if err := e.mcpSwitch(true); err != nil {
 		e.ReportMCPFailure(err)
+		if !e.serverShown() {
+			e.showMCPConnection()
+		}
 	}
 	return nil
 }
 
-// ReportMCPFailure shows in the connection panel that the MCP server did not
-// start, and why.
+// keyMCPConnection is Window > MCP connection: the window opens or closes.
+func (e *MapEditor) keyMCPConnection(string) error {
+	if e.serverShown() {
+		e.closeServer()
+		return nil
+	}
+	e.showMCPConnection()
+	return nil
+}
+
+// mcpConnectionShowable reports that the connection window has rows to show.
+func (e *MapEditor) mcpConnectionShowable() bool { return len(e.mcp.connectionRows) > 0 }
+
+// mcpConnectionNote is the reason of a failed start, for the menu row.
+func (e *MapEditor) mcpConnectionNote() string { return e.mcp.connectionWhy }
+
+// showMCPConnection opens the connection window with the rows and values kept.
+func (e *MapEditor) showMCPConnection() {
+	if e.mcpConnectionShowable() {
+		e.openServerReport(e.mcp.connectionRows, "MCP connection", e.mcp.connectionCopies)
+	}
+}
+
+// ReportMCPFailure records in the connection window that the MCP server did
+// not start, and why.
 func (e *MapEditor) ReportMCPFailure(err error) {
 	line := e.word("editor.mcp.failed")
 	e.SetMCPConnection(line, MCPDetail{Label: line + ": ", Value: err.Error()})
+	e.mcp.connectionWhy = line + ": " + err.Error()
 }
 
 // MCPDetail is one row of the MCP connection panel: its label and its value.
@@ -367,14 +402,18 @@ func (e *MapEditor) ReportMCPFailure(err error) {
 type MCPDetail struct{ Label, Value string }
 
 func (e *MapEditor) SetMCPConnection(line string, details ...MCPDetail) {
-	e.mcp.connection = line
-	if len(details) > 0 {
-		rows := make([]InspectionFinding, 0, len(details))
-		copies := make([]string, 0, len(details))
-		for _, detail := range details {
-			rows = append(rows, InspectionFinding{Rule: keyListRule, Text: detail.Label + detail.Value})
-			copies = append(copies, detail.Value)
-		}
+	e.mcp.connection, e.mcp.connectionWhy = line, ""
+	if len(details) == 0 {
+		return
+	}
+	rows := make([]InspectionFinding, 0, len(details))
+	copies := make([]string, 0, len(details))
+	for _, detail := range details {
+		rows = append(rows, InspectionFinding{Rule: keyListRule, Text: detail.Label + detail.Value})
+		copies = append(copies, detail.Value)
+	}
+	e.mcp.connectionRows, e.mcp.connectionCopies = rows, copies
+	if e.serverShown() {
 		e.openServerReport(rows, "MCP connection", copies)
 	}
 }

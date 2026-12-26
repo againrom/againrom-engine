@@ -37,7 +37,7 @@ func (e *MapEditor) inOpenMod() bool {
 // the mod window's own: the rest act on the map, which waits unseen.
 var modModeKeys = map[string]bool{
 	"new": true, "open": true, "saveas": true, "savemod": true, "saveto": true, startPageKey: true, "catalog": true, "testplay": true, "close": true,
-	"mcp": true, "help": true, "package": true, modeKey: true, "nextmap": true, "prevmap": true, "undo": true, "redo": true,
+	closeMapKey: true, "mcp": true, mcpConnectionKey: true, "help": true, "package": true, modeKey: true, "nextmap": true, "prevmap": true, "undo": true, "redo": true,
 	"objectspanel": true, "reportpanel": true, textsInsideKey: true,
 }
 

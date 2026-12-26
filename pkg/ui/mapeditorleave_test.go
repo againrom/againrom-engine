@@ -206,4 +206,77 @@ func TestLeaveQuestionNamesTheMapInBothLanguages(t *testing.T) {
 	}
 }
 
+// Close map closes the map shown at any count: with unsaved changes it asks
+// first, the last map without a mod returns to the start page with nothing of
+// it left behind, and the last map of a mod leaves the Mod mode.
+func TestCloseMapKeyClosesTheShownMapAndTheLastMap(t *testing.T) {
+	none := NewMapEditor(panelFont(), nil, nil)
+	none.Layout(1280, 800)
+	if _, off, ok := none.ToolbarState(closeMapKey); !ok || !off {
+		t.Fatal("Close map is not grey with no map")
+	}
+	if err := none.Key(closeMapKey); err != nil || none.Document() != nil || none.ExitAsked() {
+		t.Fatalf("Close map with no map: %v %v %v", err, none.Document(), none.ExitAsked())
+	}
+
+	e, _ := newModesEditor(t, "full")
+	if _, off, ok := e.ToolbarState(closeMapKey); !ok || off {
+		t.Fatal("Close map is grey with a map open")
+	}
+	_ = e.Key("terrain")
+	e.openReport([]InspectionFinding{{Text: "note"}}, "Check", nil)
+	e.message = "status"
+	if err := e.Key(closeMapKey); err != nil {
+		t.Fatal(err)
+	}
+	if e.Document() != nil || e.OpenMapCount() != 0 || !e.StartPageOpen() {
+		t.Fatalf("last map closed: doc %v count %d start %v", e.Document() != nil, e.OpenMapCount(), e.StartPageOpen())
+	}
+	if e.brush.mode != brushOff || e.Message() != "" {
+		t.Fatalf("last map left brush %v message %q", e.brush.mode, e.Message())
+	}
+	if _, open := e.ReportOpen(); open {
+		t.Fatal("last map left its report open")
+	}
+	if on, off, ok := e.ToolbarState("undo"); !ok || on || !off {
+		t.Fatalf("last map left undo on=%v off=%v ok=%v", on, off, ok)
+	}
+	if h := e.homeNow(); h.open || h.name != e.word("editor.home.nothing") {
+		t.Fatalf("the home row keeps %+v", h)
+	}
+	if err := e.Key("escape"); err != nil || !e.StartPageOpen() || e.Document() != nil {
+		t.Fatalf("Esc after the last map closed: %v start %v doc %v", err, e.StartPageOpen(), e.Document() != nil)
+	}
+	if err := e.Open("map1"); err != nil || e.Document() == nil || e.StartPageOpen() || e.OpenMapCount() != 1 {
+		t.Fatalf("a map opened after the close: %v %v %v %d", err, e.Document() != nil, e.StartPageOpen(), e.OpenMapCount())
+	}
+
+	dirty, _ := newModesEditor(t, "plain")
+	dirty.doc.Edits.(*modesBase).dirty = true
+	if err := dirty.Key(closeMapKey); err != nil || dirty.prompt.kind != promptLeave || !dirty.prompt.then.closeMap || dirty.Document() == nil {
+		t.Fatalf("dirty Close map: %v prompt %d then %+v doc %v", err, dirty.prompt.kind, dirty.prompt.then, dirty.Document() != nil)
+	}
+	leaveButton(t, dirty, leaveStay)
+	if dirty.prompt.open() || dirty.Document() == nil || !dirty.Dirty() {
+		t.Fatalf("Cancel changed the map: prompt %v doc %v dirty %v", dirty.prompt.open(), dirty.Document() != nil, dirty.Dirty())
+	}
+	if err := dirty.Key(closeMapKey); err != nil || dirty.prompt.kind != promptLeave {
+		t.Fatalf("second dirty Close map: %v prompt %d", err, dirty.prompt.kind)
+	}
+	leaveButton(t, dirty, leaveGo)
+	if dirty.Document() != nil || !dirty.StartPageOpen() {
+		t.Fatalf("discard left doc %v start %v", dirty.Document() != nil, dirty.StartPageOpen())
+	}
+
+	mod, _ := newModesEditor(t, "workspace")
+	host := mod.doc.Edits.(*modesWorkspace)
+	mod.SetModHost(func() ModWindowHost { return host })
+	if err := mod.Key(closeMapKey); err != nil {
+		t.Fatal(err)
+	}
+	if mod.Document() != nil || !mod.ModWindowOpen() || !mod.modMode() {
+		t.Fatalf("last map of a mod: doc %v window %v mod mode %v", mod.Document() != nil, mod.ModWindowOpen(), mod.modMode())
+	}
+}
+
 var _ = image.Point{}

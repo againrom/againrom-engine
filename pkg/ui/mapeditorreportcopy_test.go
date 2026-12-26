@@ -37,6 +37,12 @@ func TestMCPConnectionPanelCopiesTheSelectedRowValue(t *testing.T) {
 			MCPDetail{Value: url},
 			MCPDetail{Label: "Bearer token: ", Value: token},
 			MCPDetail{Label: "Token file: ", Value: file})
+		if _, open := e.ReportOpen(); open {
+			t.Fatalf("withMap=%v: the connection window opened by itself", withMap)
+		}
+		if err := e.Key(mcpConnectionKey); err != nil {
+			t.Fatal(err)
+		}
 		rows, open := e.ReportOpen()
 		if !open || len(rows) != 3 || rows[1].Text != "Bearer token: "+token {
 			t.Fatalf("withMap=%v: the connection panel shows %v", withMap, rows)
