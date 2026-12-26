@@ -395,6 +395,11 @@ func (g *campaignGraph) layTowns() {
 		handouts := graphHandouts(ch, inn...)
 		g.offered(chapter)
 		g.page.Nodes[home].Pick = townPick(chapter)
+		picked := make(map[town.OfferKey]bool)
+		table := g.c.Towns.offerTable()
+		prefer := func(next, held town.OfferRow) bool {
+			return picked[table.Key(held)] && !picked[table.Key(next)]
+		}
 		for _, h := range handouts {
 			node := ui.CampaignGraphNode{Kind: ui.GraphHandout, Place: h.place, Number: h.npc, Empty: h.mission == 0}
 			// A row is picked by its key; one the install does not hold is
@@ -405,10 +410,11 @@ func (g *campaignGraph) layTowns() {
 			if key.Table != "" {
 				r, ok = keyed(g.rows, key)
 			} else {
-				r, ok = chapterRowIn(g.rows, chapter, graphBuildings[h.place], h.npc, h.mission)
-				key = g.c.Towns.offerTable().Key(r)
+				r, ok = chapterRowIn(g.rows, chapter, graphBuildings[h.place], h.npc, h.mission, prefer)
+				key = table.Key(r)
 			}
 			if ok {
+				picked[key] = true
 				node.Pick = rowPick(key)
 				prior, held := g.base[key]
 				node.AddedMark, node.FlowMark = !held, held && !prior.Equal(r)

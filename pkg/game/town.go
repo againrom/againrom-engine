@@ -862,9 +862,13 @@ func (t *Town) offersHeard(b TownBuilding, heard []int) []TownOffer {
 	// that waits for a win shows once the campaign holds it.
 	r := t.currentRecords()
 	out := slices.DeleteFunc(t.chapterOffers(b), func(o TownOffer) bool {
-		return t.camp.spentOffer(o.Mission, r.main.mission, r.record(o.Mission) != nil && !t.Done(o.Mission)) || !t.handedHere(b, o.NPC, o.Mission) || !t.shows(b, o.NPC, o.Mission)
+		if t.camp.spentOffer(o.Mission, r.main.mission, r.record(o.Mission) != nil && !t.Done(o.Mission)) || !t.handedHere(b, o.NPC, o.Mission) {
+			return true
+		}
+		row, ok := t.chapterRow(t.ChapterData().Mission, b, o.NPC, o.Mission)
+		return ok && !t.shows(row)
 	})
-	if b != TownTavern || len(out) < 2 {
+	if b != TownTavern || len(out) == 0 {
 		return out
 	}
 	return t.seatOnce(out, heard)
@@ -890,7 +894,7 @@ func (t *Town) seatOnce(offers []TownOffer, heard []int) []TownOffer {
 		return offers
 	}
 	order := func(o TownOffer) int {
-		r, _ := t.camp.chapterRow(n, TownTavern, o.NPC, o.Mission)
+		r, _ := t.chapterRow(n, TownTavern, o.NPC, o.Mission)
 		return r.Order
 	}
 	available := t.Available()

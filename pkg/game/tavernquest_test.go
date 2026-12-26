@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/ui"
 )
 
@@ -111,6 +112,48 @@ func hearTavernTalk(t *testing.T, f *FrontEnd, row string) []byte {
 		t.Fatal(err)
 	}
 	return payload
+}
+
+func TestOrderedTavernTalksWithoutMissionsKeepTheirOwnPages(t *testing.T) {
+	dir := t.TempDir()
+	files := maps.Clone(tavernQuestFiles)
+	files["data/towns.toml"] = `[[tavern]]
+chapter = 40
+npc = 41
+mission = 0
+talk = "smugglers"
+once = true
+
+[[tavern]]
+chapter = 40
+npc = 41
+mission = 0
+order = -1
+talk = "warning"
+once = true
+`
+	files["dialogs/warning.toml"] = "[[node]]\nid = 1\nen = \"Stay away.\"\nru = \"Не подходи.\"\n"
+	for name, s := range files {
+		writeFileAll(t, filepath.Join(dir, "quest", filepath.FromSlash(name)), []byte(s))
+	}
+	f := tavernQuestFront(t, dir)
+	c := f.Campaign.Value()
+	graph := campaignGraphOf(c, c, mod.MissionData{}, nil)
+	for _, pick := range []string{"row tavern 1 40 41 0", "row tavern 1 40 41 0 -1"} {
+		if !slices.ContainsFunc(graph.Nodes, func(n ui.CampaignGraphNode) bool { return n.Pick == pick }) {
+			t.Fatalf("the graph has no separate choice for %q", pick)
+		}
+	}
+	f.Town.Won(30)
+	for _, line := range []string{"Stay away.", "Smugglers took the ford."} {
+		if page := hearTavernTalk(t, f, "NPC 41"); !bytes.Contains(page, []byte(line)) {
+			t.Fatalf("got %q, want %q", page, line)
+		}
+		f = tavernQuestReload(t, f, dir)
+	}
+	if slices.ContainsFunc(f.Town.Offers(TownTavern), func(o TownOffer) bool { return o.NPC == 41 }) {
+		t.Fatal("the tavern still offers a talk after both were heard")
+	}
 }
 
 // A once tavern row with nothing to give waits for its win, plays its talk

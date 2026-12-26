@@ -98,7 +98,7 @@ func (c chapterTownCampaign) talkRow(npc, mission int) (town.OfferRow, bool) {
 	if home == nil {
 		return town.OfferRow{}, false
 	}
-	return home.camp.chapterRow(home.ChapterData().Mission, TownTavern, npc, mission)
+	return home.chapterRow(home.ChapterData().Mission, TownTavern, npc, mission)
 }
 
 // innInput is the chapter's inn input: no options, the hire offers of the

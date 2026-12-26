@@ -35,8 +35,11 @@ func (d *globalMapData) relationPoint(mission int) (image.Point, bool) {
 // compares a mission's map object with: the point of the party's town e
 // (SAV-1331, SAV-CAMPPOS-072). ok is false when the town has no readable point.
 func (a *worldMapAssets) firstMapPoint(e town.Entry) (image.Point, bool) {
-	home := worldMapHome(e, a)
-	return home, home != worldMapNoPoint
+	if e.ID == 0 {
+		e = chapterTownEntry
+	}
+	m := (worldMapEntryBuilder{assets: a}).record(worldMapEntry{place: partyPlace{placeTown, e.ID}, town: e})
+	return m.Anchor, m.Enabled
 }
 
 // missionAtFirstMapPoint reports whether mission's map object stands on the

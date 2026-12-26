@@ -255,6 +255,11 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [ROM1] One tavern speaker can give several one-time talks in order without offering a mission. Each talk has its own box on the campaign graph.
+- [ROM1] A speaker with several quests leaves when the only quest left on offer is already on the world map.
+- [ROM1] Saves now record whether the party is home even when the town is at the centre of the map. Missions without coordinates can appear beside it.
+- [BASE] Missions placed automatically near the right or bottom edge of the world map stay within reach.
+- [ROM2] A mission without coordinates appears beside the preceding mission even when a mod added both.
 - [BASE] Turning off Texts inside moves the embedded pages of a mod map to its folder in both languages. Switching tabs keeps the change for Save mod and recovery.
 - [BASE] Test play and recovery keep embedded pages when they make a separate copy of a mod map.
 - [BASE] Deleting a player keeps scripts aimed at the same players. A script that names the departing player's group prevents deletion.

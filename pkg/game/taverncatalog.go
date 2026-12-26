@@ -48,42 +48,50 @@ var offerPlaces = map[TownBuilding]string{TownTavern: "", TownShop: town.PlaceSh
 // chapterRow is the catalog row behind an element of building b's list in
 // chapter n: the tavern's by its NPC record, a shop's or a school's by its
 // mission. No layer, or no such row, answers false.
-func (c Campaign) chapterRow(n int, b TownBuilding, npc, mission int) (town.OfferRow, bool) {
-	rows, _ := c.Towns.tavernRows()
-	return chapterRowIn(rows, n, b, npc, mission)
+func (t *Town) chapterRow(n int, b TownBuilding, npc, mission int) (town.OfferRow, bool) {
+	rows, _ := t.camp.Towns.tavernRows()
+	return chapterRowIn(rows, n, b, npc, mission, func(next, held town.OfferRow) bool {
+		return t.shows(next) && (next.Order < held.Order || !t.shows(held))
+	})
 }
 
 // chapterRowIn is chapterRow over the rows given. An NPC record with
 // several tavern rows in the chapter answers the row of mission, else its
 // first.
-func chapterRowIn(rows []town.OfferRow, n int, b TownBuilding, npc, mission int) (town.OfferRow, bool) {
+func chapterRowIn(rows []town.OfferRow, n int, b TownBuilding, npc, mission int, prefer func(next, held town.OfferRow) bool) (town.OfferRow, bool) {
 	at := innState{every: true, stage: n}
-	var first town.OfferRow
-	found := false
+	var chosen town.OfferRow
+	found, exact := false, false
 	for _, r := range rows {
 		if r.Place != offerPlaces[b] || !at.admits(r) {
 			continue
 		}
-		switch {
-		case b != TownTavern && r.Topic == mission, b == TownTavern && r.NPC == npc && r.Topic == mission:
-			return r, true
-		case b == TownTavern && r.NPC == npc && !found:
-			first, found = r, true
+		if b != TownTavern {
+			if r.Topic == mission {
+				return r, true
+			}
+			continue
+		}
+		if r.NPC != npc {
+			continue
+		}
+		if r.Topic == mission && (!exact || prefer(r, chosen)) {
+			chosen, found, exact = r, true, true
+		} else if !found {
+			chosen, found = r, true
 		}
 	}
-	return first, found
+	return chosen, found
 }
 
-// shows reports whether building b's element of the live chapter is on
+// shows reports whether the chosen row in the live chapter is still on
 // offer now: the row's test over what the campaign has won and the mod
 // globals it holds; a once row that has played is not.
-func (t *Town) shows(b TownBuilding, npc, mission int) bool {
-	n := t.ChapterData().Mission
-	r, ok := t.camp.chapterRow(n, b, npc, mission)
-	if ok && r.Once && t.reports.wasHeard(r.Talk.Mod, r) {
+func (t *Town) shows(r town.OfferRow) bool {
+	if r.Once && t.reports.wasHeard(r.Talk.Mod, r) {
 		return false
 	}
-	return !ok || t.offerState().admits(r)
+	return t.offerState().admits(r)
 }
 
 // offerState is the live chapter as the conditions of its rows read it.
@@ -113,7 +121,7 @@ func (t *Town) tavernTalker(npc, mission int) int {
 	if t == nil {
 		return npc
 	}
-	if r, ok := t.camp.chapterRow(t.ChapterData().Mission, TownTavern, npc, mission); ok && r.Speaker != 0 {
+	if r, ok := t.chapterRow(t.ChapterData().Mission, TownTavern, npc, mission); ok && r.Speaker != 0 {
 		return r.Speaker
 	}
 	return npc

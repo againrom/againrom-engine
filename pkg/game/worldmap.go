@@ -485,12 +485,8 @@ func townMapPoint(mp town.MapPoint, place partyPlace, a *worldMapAssets) (point 
 // hover gate (`TOWN-120`/`TOWN-122`, High). The first game's one town stands
 // at the first MapObject.
 func worldMapHome(e town.Entry, a *worldMapAssets) image.Point {
-	if e.ID == 0 {
-		e = chapterTownEntry
-	}
-	m := (worldMapEntryBuilder{assets: a}).record(worldMapEntry{place: partyPlace{placeTown, e.ID}, town: e})
-	if m.Enabled {
-		return m.Anchor
+	if home, ok := a.firstMapPoint(e); ok {
+		return home
 	}
 	return worldMapNoPoint
 }
@@ -1298,13 +1294,23 @@ func (b worldMapEntryBuilder) record(e worldMapEntry) ui.WorldMapMission {
 	a := b.assets
 	// unlisted places a mission the install's map does not hold: at its row's
 	// map-point, else beside home, which it reports.
-	unlisted := func(m *ui.WorldMapMission, home image.Point) (beside bool) {
+	unlisted := func(m *ui.WorldMapMission) (beside bool) {
 		if mp := b.rowPoint(m.Number); mp != nil {
 			m.Object = -1
 			m.Anchor, m.Region, m.Enabled = townMapPoint(*mp, partyPlace{placeMission, m.Number}, a)
 			return false
 		}
-		return placeBeside(m, home)
+		var home image.Point
+		var ok bool
+		if e.point != "registry" {
+			home, ok = b.pointBefore(m.Number)
+		} else if a != nil && e.admission == "mission" {
+			home, ok = a.firstMapPoint(b.party)
+		}
+		if ok {
+			placeBeside(m, home)
+		}
+		return ok
 	}
 	objectFound, fallback := false, false
 	m := ui.WorldMapMission{Number: e.place.id, Kind: e.place.kind, Title: e.label, Payment: e.payment, Enabled: true}
@@ -1340,16 +1346,12 @@ func (b worldMapEntryBuilder) record(e worldMapEntry) ui.WorldMapMission {
 				m.Enabled, m.Problem = false, obj.Problem
 			}
 		} else if state == missionAbsent {
-			home := worldMapNoPoint
-			if a != nil && e.admission == "mission" {
-				home = worldMapHome(b.party, a)
-			}
-			fallback = unlisted(&m, home)
+			fallback = unlisted(&m)
 		}
 	} else if a != nil && a.desc != nil {
 		m.Anchor, m.Enabled = a.desc.point(e.place.kind, e.place.id)
 		if !m.Enabled && b.missionRow(m.Number) != nil {
-			unlisted(&m, b.pointBefore(m.Number))
+			unlisted(&m)
 		}
 	} else {
 		m.Enabled = false
@@ -1387,29 +1389,44 @@ func (b worldMapEntryBuilder) rowWords(n int, title, brief string) (string, stri
 }
 
 // placeBeside places mission record m beside home, by owner decision, so that
-// it is not blocked, and reports it; worldMapNoPoint is no home.
-func placeBeside(m *ui.WorldMapMission, home image.Point) bool {
-	if home == worldMapNoPoint {
-		return false
-	}
+// it stays reachable. A valid home may be at the map's midpoint.
+func placeBeside(m *ui.WorldMapMission, home image.Point) {
 	at := home.Add(worldMapFallbackOffset)
+	if at.X+worldMapFallbackSize > 640 {
+		at = home.Sub(worldMapFallbackOffset)
+	}
+	at.Y = min(at.Y, 480-worldMapFallbackSize)
 	m.Object, m.Enabled, m.Anchor = -1, true, at
 	m.Region = image.Rect(at.X, at.Y, at.X+worldMapFallbackSize, at.Y+worldMapFallbackSize)
-	return true
 }
 
-// pointBefore is the catalog point of the mission mod mission n's chain plays
-// after, else the first town's.
-func (b worldMapEntryBuilder) pointBefore(n int) image.Point {
-	for row := b.missionRow(n); row != nil && row.After > 0; row = b.missionRow(row.After) {
-		if p, ok := b.assets.desc.point(placeMission, row.After); ok {
-			return p
+// pointBefore is the world position of the mission that mod mission n follows,
+// else the first town's point.
+func (b worldMapEntryBuilder) pointBefore(n int) (image.Point, bool) {
+	home, ok := b.assets.desc.point(placeTown, 1)
+	steps := 0
+	for row := b.missionRow(n); row != nil && row.After > 0; {
+		if p, found := b.assets.desc.point(placeMission, row.After); found {
+			home, ok = p, true
+			break
 		}
+		row = b.missionRow(row.After)
+		if row == nil {
+			break
+		}
+		if row.MapPoint != nil {
+			home, _, ok = townMapPoint(*row.MapPoint, secondMission(row.Number), b.assets)
+			break
+		}
+		steps++
 	}
-	if p, ok := b.assets.desc.point(placeTown, 1); ok {
-		return p
+	for ok && steps > 0 {
+		var previous ui.WorldMapMission
+		placeBeside(&previous, home)
+		home = previous.Anchor
+		steps--
 	}
-	return worldMapNoPoint
+	return home, ok
 }
 
 // rowPoint is the map-point the active mods' row of mission n states; nil

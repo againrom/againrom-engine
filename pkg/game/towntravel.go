@@ -223,7 +223,7 @@ func (t *Town) handedHere(b TownBuilding, npc, m int) bool {
 	if !t.manyTowns() {
 		return true
 	}
-	if r, ok := t.camp.chapterRow(t.ChapterData().Mission, b, npc, m); ok && t.camp.Towns.addedOffers[town.TavernTable.Key(r)] {
+	if r, ok := t.chapterRow(t.ChapterData().Mission, b, npc, m); ok && t.camp.Towns.addedOffers[town.TavernTable.Key(r)] {
 		return r.Town == t.townID()
 	}
 	return t.offeredHere(m)

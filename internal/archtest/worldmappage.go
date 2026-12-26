@@ -177,8 +177,8 @@ func CheckWorldMapPage(files map[string]string) []Violation {
 						}
 					}
 				case *ast.Ident:
-					if n.Name == "townMapPoint" && function != "townMapPoint" && !(builder && function == "record") {
-						reason = "townMapPoint is used outside worldMapEntryBuilder.record"
+					if n.Name == "townMapPoint" && function != "townMapPoint" && !(builder && (function == "record" || function == "pointBefore")) {
+						reason = "townMapPoint is used outside worldMapEntryBuilder.record and pointBefore"
 					}
 				case *ast.CompositeLit:
 					typ := worldMapTypeName(n.Type)
