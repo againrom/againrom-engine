@@ -221,6 +221,18 @@ func attachSavedObjectAuthority(ms *Mission, state *SnapshotSAVDocument, origin 
 	if err != nil {
 		return err
 	}
+	packed := false
+	for _, actor := range next.Actors {
+		worn, _ := ms.World.EquippedItems(actor.EntityID)
+		pack, _ := ms.World.CarriedStacks(actor.EntityID)
+		packed = packUnseatedRefs(&next.Document.Objects[actor.ObjectIndex-1], worn, pack) || packed
+	}
+	if packed {
+		// The moved references change the order of the objects.
+		if next, err = cloneSavedDocument(next); err != nil {
+			return err
+		}
+	}
 	registry := &sim.SavedObjects{Version: sim.SavedObjectsVersion, NextID: 1}
 	metadata := &SnapshotSAVObjectBindings{Version: 2}
 	unique, cells, identities := make(map[uint16]bool), make(map[uint16]int), make(map[uint32]int)

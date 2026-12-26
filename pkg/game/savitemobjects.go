@@ -430,6 +430,39 @@ func savedItemOwnershipIncoming(doc *sav.DocumentData) map[uint16]uint32 {
 	return incoming
 }
 
+// packUnseatedRefs moves the worn references LOAD could not seat to the end of
+// the record's Inventory, where the World holds their things (DIV-748). The
+// order is that of restoreOriginalActorStock: the held fields, then the list.
+func packUnseatedRefs(r *sav.DocumentRecordData, worn [sim.EquipSlots]sim.ItemInstance, pack []sim.ItemStack) bool {
+	packed, _ := savedObjectRefs(r, "Inventory")
+	saved, weight := len(packed), int32(0)
+	for _, field := range sav.EquipmentFields() {
+		refs, _ := savedObjectRefs(r, field)
+		left := slices.Clone(refs)
+		for ordinal, ref := range refs {
+			slot, ok := sav.EquipmentFieldSlot(field, ordinal)
+			if ref == 0 || !ok || slot >= len(worn) || len(packed) >= len(pack) || !worn[slot].Empty() && (field != sav.WornField || !sav.WornOverlap(ordinal)) {
+				continue
+			}
+			weight += pack[len(packed)].Weight * int32(pack[len(packed)].Count)
+			packed, left[ordinal] = append(packed[:len(packed):len(packed)], ref), 0
+		}
+		if !slices.Equal(refs, left) {
+			savedObjectSetRefs(r, field, left, false)
+		}
+	}
+	if len(packed) == saved {
+		return false
+	}
+	savedObjectSetRefs(r, "Inventory", packed, true)
+	accumulator, _ := savedStructureValue(r, "Inventory20")
+	cursor, _ := savedStructureValue(r, "Inventory1C")
+	savedObjectSetValue(r, "HasInventory", 1)
+	savedObjectSetValue(r, "Inventory1C", cursor)
+	savedObjectSetValue(r, "Inventory20", uint32(int32(accumulator)+weight))
+	return true
+}
+
 func attachSavedItemObjects(state *SnapshotSAVDocument, world *sim.World, registry *sim.SavedObjects, origin sim.SavedObjectOriginKind) ([]sim.SavedObjectBinding, error) {
 	metadata, doc := state.Objects, state.Document
 	incoming := savedDocumentIncoming(doc)

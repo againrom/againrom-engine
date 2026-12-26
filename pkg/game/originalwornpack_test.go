@@ -176,4 +176,46 @@ func TestASaveWithWornThingsThatHaveNoPlaceLoadsThemIntoThePack(t *testing.T) {
 		was := f.live.world
 		again(t, front(), was, secondPageSave(t, f, app))
 	})
+
+	// The hero of a save of our own wears a potion in the shield place.
+	t.Run("second game, a save of ours", func(t *testing.T) {
+		content := secondMissionEventContent()
+		potion := secondBagPotion.Clone()
+		potion.Weight, potion.WeightPresent = 3, true
+		front := func(f *FrontEnd) *FrontEnd {
+			secondMageItems(f)
+			secondBuildingCellTable(f)
+			return f
+		}
+		f, app, screen, _ := secondBagFrontOf(t, []sim.ItemInstance{potion, secondBagArmour}, content)
+		front(f)
+		secondBagEnter(t, f, app, screen)
+		hero := f.live.world.Entities()[slices.IndexFunc(f.live.world.Entities(), func(e sim.Entity) bool {
+			pack, _ := f.live.world.CarriedStacks(e.ID)
+			return slices.ContainsFunc(pack, func(s sim.ItemStack) bool { return s.Code == potion.Code })
+		})]
+		of := func(w *sim.World) (sim.ItemInstance, []sim.ItemStack) {
+			worn, _ := w.EquippedItems(hero.ID)
+			pack, _ := w.CarriedStacks(hero.ID)
+			return worn[1], pack
+		}
+		_, pack := of(f.live.world)
+		at := slices.IndexFunc(pack, func(s sim.ItemStack) bool { return s.Code == potion.Code })
+		sim.Step(f.live.world, []sim.Command{sim.Equip(hero.ID, sim.ItemSlot(at), 2)})
+		shield, left := of(f.live.world)
+		if shield.Code != potion.Code {
+			t.Fatalf("shield place holds %+v", shield)
+		}
+		raw := secondPageSave(t, f, app)
+		f = front(secondMissionFrontOf(t, content))
+		app, _, said := loadOne(t, f, write(t, raw))
+		if text := strings.Join(said, "\n"); !strings.Contains(text, "found no place") {
+			t.Fatalf("notice %q", said)
+		}
+		shield, pack = of(f.live.world)
+		if !shield.Empty() || len(pack) != len(left)+1 || pack[len(left)].Code != potion.Code || pack[len(left)].Count != 1 {
+			t.Fatalf("shield place %+v, pack %+v, had %+v", shield, pack, left)
+		}
+		again(t, front(secondMissionFrontOf(t, content)), f.live.world, secondPageSave(t, f, app))
+	})
 }
