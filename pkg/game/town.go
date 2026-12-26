@@ -135,7 +135,8 @@ type Town struct {
 	leaves []sav.CityStateRecordData
 
 	// playerColor is the local Player's +0x44 the last mission or a town LOAD
-	// left; 0, the constructor's value, before either (SAV-1359).
+	// left. Before either it is 0, the constructor's value, in the first game
+	// (SAV-1359) and the joined number in the second (R2-ENGINE-773).
 	playerColor uint8
 
 	trace traceFlags

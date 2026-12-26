@@ -101,6 +101,9 @@ type gameFiles struct {
 	// owner's word (DIV-2167).
 	missionAutosaveLabel func(w ui.Words, mission int) string
 	boundedSaveView      bool
+	// newTownView is the view a town save holds when no map has set one: its
+	// lower bound (R2-ENGINE-667). The first game's town files hold none.
+	newTownView int32
 	// multiplayerMaps states the multiplayer map choice filter and level
 	// column rule (SESS-100, R2-ASSET-403, R2-ENGINE-1842).
 	multiplayerMaps MultiplayerMapRule
@@ -270,6 +273,7 @@ var firstGameFiles = gameFiles{
 	shadowsByMap:         false,
 	missionScreen:        ui.MissionScreen{NoticeOnScreen: true},
 	boundedSaveView:      true,
+	newTownView:          0,
 	multiplayerMaps:      MultiplayerMapRule{},
 	numberedPlayers:      false,
 	savedLine:            true,
@@ -477,6 +481,7 @@ var secondGameFiles = gameFiles{
 	// The first game's columns, which the second game leaves at their zero.
 	heroLabelSpeakers: nil,
 	boundedSaveView:   false,
+	newTownView:       8,
 	projectileCounter: false,
 	loadedTavernStock: false,
 	optionHints:       false,

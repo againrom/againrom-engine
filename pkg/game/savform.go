@@ -912,9 +912,9 @@ func secondPlayerKills(h *formHolding, i int) (uint32, bool) {
 	return max(held, kills), err == nil
 }
 
-// secondPlayerRaw is the local Player's raw 8 at +0x10, which no current state
-// and no claim produces: the loaded file's, else the zero a new Player holds
-// (R2-ENGINE-675).
+// secondPlayerRaw is the local Player's raw 8 at +0x10: what the campaign
+// keeps from its New Game or its loaded file, else the zero of a Player that
+// has not joined (R2-ENGINE-5850).
 func secondPlayerRaw(h *formHolding, i int) ([]byte, bool) {
 	if !localPlayerRecord(&h.doc.Objects[i]) || h.s.second.Kept == nil {
 		return nil, false

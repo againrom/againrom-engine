@@ -1,6 +1,7 @@
 package game
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"image"
@@ -276,9 +277,19 @@ func (f *FrontEnd) startSecondCampaignWith(party []mapload.PartyMember) {
 	releaseWorldAudio(f.runtimeAudio(), f.endLive())
 	f.CampaignSession.clear(Campaign{})
 	f.fame = begunFame()
+	// The local Player joins here, before any map: he takes the first free
+	// colour number (R2-ENGINE-773) and the New Game's counter as his raw 8
+	// (R2-ENGINE-5850). The session's seed is that counter.
+	f.Town.playerColor = joinedPlayerColor
 	f.Town.second = newSecondCampaign()
+	counter := f.randomService().Fresh(clockSessionSeed()).Seed
+	kept := &secondTailKept{Pairs: slices.Clone(secondNewPairs), PlayerRaw: binary.LittleEndian.AppendUint64(nil, counter)}
+	f.Town.second.kept = kept.held()
 	f.Carried = party
 }
+
+// joinedPlayerColor is the colour number of the one Player of a new game.
+const joinedPlayerColor = 1
 
 func (t *townScreen) StartNewGame() error {
 	if t.start == nil {

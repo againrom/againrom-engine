@@ -32,8 +32,8 @@ type currentSecondCampaign struct {
 // (R2-SESSION-384), which a SAVE takes from the session's counters, and the
 // client cells. Locations is read from older documents and dropped: a place's
 // 16 bytes are the catalogue's (R2-SESSION-032). PlayerRaw is the first
-// Player's nonzero raw 8 at +0x10, which no current state and no claim
-// produces (R2-ENGINE-675).
+// Player's nonzero raw 8 at +0x10, the counter of its New Game
+// (R2-ENGINE-5850).
 type secondTailKept struct {
 	Pairs     [][2]uint32
 	PairTail  [2]uint32

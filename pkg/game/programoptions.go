@@ -119,10 +119,8 @@ func (f *FrontEnd) savedTownOptions(city *SnapshotOriginalCity) ([]sav.CityState
 		return nil, err
 	}
 	out := f.labels.townOptions(leaves)
-	if len(leaves) == 0 {
-		return out, nil
-	}
-	// A loaded file without a key keeps the program's value (SAV-1485).
+	// A loaded file without a key keeps the program's value (SAV-1485), and a
+	// new town has no key yet.
 	state := func(path string, v int32) {
 		if !slices.ContainsFunc(out, func(r sav.CityStateRecordData) bool { return r.Path == path }) {
 			out = append(slices.Clip(out), sav.CityStateRecordData{Path: path, Value: sav.CityStateValueData{Kind: 2, Int32: v}})
@@ -134,6 +132,10 @@ func (f *FrontEnd) savedTownOptions(city *SnapshotOriginalCity) ([]sav.CityState
 		}
 	}
 	state("/SpellBook/Pressed", -1)
+	if at := f.files().newTownView; at != 0 {
+		state("/View/X", at)
+		state("/View/Y", at)
+	}
 	return out, nil
 }
 

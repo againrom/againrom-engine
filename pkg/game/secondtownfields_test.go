@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"encoding/binary"
 	"slices"
 	"testing"
@@ -117,6 +118,37 @@ func TestSecondTownSaveWritesTheLoadedPlayerBlock(t *testing.T) {
 	}{{"its records alone", withoutEngineDocument(t, file)}, {"the whole file", file}} {
 		if got := block(exportTown(t, coldIdentityTown(t, from.raw))); !slices.Equal(got, want) {
 			t.Fatalf("a LOAD of %s and a SAVE write %x, want %x", from.name, got, want)
+		}
+	}
+}
+
+// The town save of a second-game New Game holds what the original's own new
+// town holds: the joined colour, the New Game's counter and the option and view
+// leaves no map has set.
+func TestSecondNewGameTownSaveHoldsTheNewPlayerAndOptions(t *testing.T) {
+	f, _, _ := secondCampaignFixtureFiles(t, false, identityNames())
+	f.Table = identityDollTable()
+	f.SetRandomLaunch(77, true, false)
+	f.startSecondCampaignWith([]mapload.PartyMember{{ID: "hero", Name: "Aldor", PlayerCharacter: true, StartingHero: true}})
+	f.Town.settleCityGroups(f.Carried)
+	raw := exportTown(t, f)
+
+	doc, err := sav.DecodeDocumentData(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	player := &doc.Objects[doc.Players[0]-1]
+	if color, _ := savedStructureValue(player, "F44"); color != 1 {
+		t.Errorf("Player colour %d, want 1", color)
+	}
+	if got := documentRawBytes(t, player, "Raw10"); !bytes.Equal(got, []byte{77, 0, 0, 0, 0, 0, 0, 0}) {
+		t.Errorf("Player raw 8 %v", got)
+	}
+	for path, want := range map[string]int32{"/GameOptions/FlyingHP": 1, "/GameOptions/ShowTimeFlow": 1,
+		"/SpellBook/Pressed": -1, "/View/X": 8, "/View/Y": 8} {
+		v, found, err := doc.State.ReadLeaf(path)
+		if err != nil || !found || v.Int32 != want {
+			t.Errorf("%s %d (found %v, %v), want %d", path, v.Int32, found, err, want)
 		}
 	}
 }
