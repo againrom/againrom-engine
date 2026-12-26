@@ -353,14 +353,12 @@ func (s *mapInspectionEdits) change(apply func(*mapedit.Editor) (bool, error)) (
 		}
 	}()
 	next := s.model.Clone()
-	mark := next.Mark()
 	changed, err := false, stage.begin(next)
 	if err == nil {
 		changed, err = apply(next)
 	}
 	if err == nil && (changed || stage.next != nil || len(s.variableNames) > 0 || stage.variables.edited()) {
 		err = s.settleVariables(stage, next)
-		next.Squash(mark)
 	}
 	if err == nil && changed {
 		err = originalRefusal(s.model, next)
@@ -381,8 +379,12 @@ func (s *mapInspectionEdits) change(apply func(*mapedit.Editor) (bool, error)) (
 	s.workspace = old
 	if err == nil {
 		stands = true
-		s.rememberWorkspace(true)
+		s.rememberWorkspace()
+		next.ForgetHistory()
 		s.model = next
+		if packs := s.mapPacks(); packs != nil && packs.note != "" {
+			s.importNote = joinInspectionWarning(s.importNote, packs.note)
+		}
 		if named {
 			s.workspace, s.workspaceImage = stage.next, workspaceBytes(stage.next)
 		}
@@ -1573,7 +1575,10 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 	if err := checkWritten(target, b); err != nil {
 		return "", err
 	}
-	s.saved, s.source, s.savedInside = s.model.Bytes(), target, s.TextsInside()
+	if !s.inModHome() {
+		s.followFile(target)
+	}
+	s.saved, s.savedInside = s.model.Bytes(), s.TextsInside()
 	s.labelsUnread = s.labelsUnread && overwrite && s.over == "" && labels != nil && len(labels) == 0
 	if s.saveNote == "" {
 		s.checkpointPages()

@@ -126,13 +126,14 @@ func (s *mapInspectionEdits) unpackBeside() error {
 		return err
 	}
 	s.joinMod()
+	s.returnDrafts(nil, mod.LayoutChange{}, old.dir, target)
 	if had {
 		x.mod.selected = entry.RowID()
 		if _, ok := x.mod.entryFor(s.source); !ok && entry.Map != "" {
-			s.source = filepath.Join(target, filepath.FromSlash(entry.Map))
+			s.followFile(filepath.Join(target, filepath.FromSlash(entry.Map)))
 		}
 	} else if rel := old.pathIn(s.source); rel != "" {
-		s.source = filepath.Join(target, filepath.FromSlash(rel))
+		s.followFile(filepath.Join(target, filepath.FromSlash(rel)))
 	}
 	if s.folderNote == "" {
 		s.saveNote = x.word("editor.mod.unpacked") + " " + target

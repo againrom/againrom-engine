@@ -76,7 +76,7 @@ func TestEditorCellSpellsAddWithoutATemplate(t *testing.T) {
 			t.Fatalf("%s: the new record's popup did not open", tc.name)
 		}
 	}
-	for s.model.CanUndo() {
+	for s.CanUndo() {
 		if err := e.Key("undo"); err != nil {
 			t.Fatal(err)
 		}

@@ -40,17 +40,17 @@ func TestEditorObjectMoveAndFieldsAreOneAtomicEdit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.Units[0].X>>8 != 13 || m.Units[0].Y>>8 != 15 || m.Units[0].CurrentHP != 17 || s.model.Mark() != 1 {
+	if m.Units[0].X>>8 != 13 || m.Units[0].Y>>8 != 15 || m.Units[0].CurrentHP != 17 || s.undoMark() != 1 {
 		t.Fatal("Apply did not group cell and fields")
 	}
-	if !s.model.Undo() || !bytes.Equal(raw, s.model.Bytes()) {
+	if _, err := s.Undo(); err != nil || !bytes.Equal(raw, s.model.Bytes()) {
 		t.Fatal("one Undo did not restore exact source")
 	}
 	cell = image.Pt(100, 100)
 	if _, err := s.SetObject("Unit", 0, []ui.InspectionFieldValue{{Key: "hp", Value: 99}}, &cell); err == nil {
 		t.Fatal("invalid cell accepted")
 	}
-	if !bytes.Equal(raw, s.model.Bytes()) || s.model.Mark() != 0 {
+	if !bytes.Equal(raw, s.model.Bytes()) || s.undoMark() != 0 {
 		t.Fatal("refusal wrote a partial edit")
 	}
 }

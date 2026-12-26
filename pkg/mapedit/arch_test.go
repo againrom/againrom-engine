@@ -39,6 +39,7 @@ var almReferences = nameTable{
 	"editor.go/" + fileScope:            {"alm.Format", "alm.Map", "alm.TextCodec"},
 	"editor.go/(*Editor).SetTextCodec":  {"alm.TextCodec"},
 	"editor.go/(*Editor).TextField":     {"alm.TextField"},
+	"editor.go/(*Editor).MoveNumbers":   {"alm.Moves"},
 	"editor.go/(*Editor).Document":      {"alm.Document", "alm.DocumentOf"},
 	"editor.go/(*Editor).View":          {"alm.Map"},
 	"editor.go/(*Editor).ViewCopy":      {"alm.Map"},

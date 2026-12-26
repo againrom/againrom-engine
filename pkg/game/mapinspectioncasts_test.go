@@ -144,7 +144,7 @@ func TestEditorCellSpellsKeyPointerBytesAndClear(t *testing.T) {
 		if s.model.Count(mapedit.KindEnchantment) != count+added-1 {
 			t.Fatal("delete did not remove entry")
 		}
-		for !bytes.Equal(s.model.Bytes(), before) && s.model.CanUndo() {
+		for !bytes.Equal(s.model.Bytes(), before) && s.CanUndo() {
 			if err := e.Key("undo"); err != nil {
 				t.Fatal(err)
 			}

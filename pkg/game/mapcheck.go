@@ -1123,6 +1123,9 @@ func (s *mapInspectionEdits) Report() []ui.InspectionFinding {
 		return s.reported
 	}
 	rows := s.inspector.report(s.model, s.source, s.currentPages(), s.workspace)
+	if packs := s.mapPacks(); packs != nil && packs.note != "" {
+		rows = append(rows, ui.InspectionFinding{Rule: "map-packs", Text: packs.note})
+	}
 	s.reported, s.reportedFor, s.reportedTexts = rows, append([]byte(nil), b...), stamp
 	return rows
 }

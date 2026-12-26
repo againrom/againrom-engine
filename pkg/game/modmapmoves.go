@@ -35,13 +35,21 @@ func modSet(id string, reqs mod.Precedence) map[string]bool {
 }
 
 // The first statement of a key in load order owns it.
-func foreignKey[R any](rows []R, modOf, keyOf func(R) string, inSet map[string]bool) *mod.WordRefusal {
+func keyOwners[R any](rows []R, modOf, keyOf func(R) string) map[string]string {
 	owner := map[string]string{}
 	for _, r := range rows {
-		m, k := modOf(r), keyOf(r)
+		k := keyOf(r)
 		if _, ok := owner[k]; !ok {
-			owner[k] = m
+			owner[k] = modOf(r)
 		}
+	}
+	return owner
+}
+
+func foreignKey[R any](rows []R, modOf, keyOf func(R) string, inSet map[string]bool) *mod.WordRefusal {
+	owner := keyOwners(rows, modOf, keyOf)
+	for _, r := range rows {
+		m, k := modOf(r), keyOf(r)
 		if inSet[m] && !inSet[owner[k]] {
 			return mod.Refuse("editor.mod.warn.foreignkey",
 				fmt.Errorf("%s uses key %q from %s outside the required mods", m, k, owner[k]), m, k, owner[k])

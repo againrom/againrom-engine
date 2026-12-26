@@ -125,6 +125,9 @@ var otherStructureKind = &otherKind{key: "kind", top: -1, file: mod.StructuresFi
 		if base.structures == nil || base.table == nil {
 			return 0, wordErr("editor.other.none")
 		}
+		if m := s.inspector.mod; m != nil && m.loaded != nil {
+			d.Structures = m.loaded.Structures
+		}
 		return rowClassID(mod.StructureIDs(d.Structures), key, firstFreeStructureID(base.structures, base.table.Buildings), "structures", true)
 	},
 }

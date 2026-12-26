@@ -2,6 +2,8 @@ package game
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"againrom/pkg/mapload"
@@ -49,5 +51,48 @@ func TestMapAndWorkspaceEditUndoAndRedoAsOneStep(t *testing.T) {
 	}
 	if !bytes.Equal(s.model.Bytes(), mapAfter) || !bytes.Equal(workspaceBytes(s.workspace), modAfter) {
 		t.Fatal("one Redo did not reapply both the map and the mod")
+	}
+}
+
+func TestMapUndoPastSaveKeepsTheFileAndDropsTransactionLogs(t *testing.T) {
+	_, e := workspaceFixture(t)
+	s := e.Document().Edits.(*mapInspectionEdits)
+	start := s.model.Bytes()
+	edit := func(name string) {
+		t.Helper()
+		if _, err := s.SetWorkspaceField("metadata", "name", name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	edit("Hill")
+	edit("Valley")
+	s.undoWorkspace[0].own = undoMemory + 1
+	edit("Lake")
+	if s.undoDropped != 1 || len(s.undoWorkspace) != 2 || s.model.CanUndo() {
+		t.Fatal("the model kept a second history or the workspace lost a recent step")
+	}
+	for _, h := range s.undoWorkspace {
+		if h.model.CanUndo() || h.model.CanRedo() {
+			t.Fatal("transaction log held by a resting map")
+		}
+	}
+	previous := s.undoWorkspace[1].model.Bytes()
+	target, err := s.SaveAs(filepath.Join(t.TempDir(), "lake.alm"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := s.model.Bytes()
+	if _, err := s.Undo(); err != nil || !s.MapDirty() || s.MapSource() != target ||
+		!bytes.Equal(s.saved, saved) || !bytes.Equal(s.model.Bytes(), previous) {
+		t.Fatalf("undo past Save As at %q: %v", s.MapSource(), err)
+	}
+	if at, err := s.SaveInPlace(); err != nil || at != target || s.MapDirty() {
+		t.Fatalf("second save at %q: %v", at, err)
+	}
+	if got, err := os.ReadFile(target); err != nil || !bytes.Equal(got, mustSaveBytes(t, s)) {
+		t.Fatalf("the second save lost the undone state: %v", err)
+	}
+	if _, err := s.Redo(); err != nil || !s.MapDirty() || !bytes.Equal(s.model.Bytes(), saved) || bytes.Equal(saved, start) {
+		t.Fatalf("redo past the second save: %v", err)
 	}
 }

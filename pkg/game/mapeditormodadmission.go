@@ -10,7 +10,10 @@ import (
 // checkMissionProjection refuses the rows expected that the missions actual,
 // read from the mod's files, do not hold one for one. A file-form mission
 // is no row.
-func checkMissionProjection(word func(string) string, expected []mod.Mission, actual mod.MissionData) error {
+func checkMissionProjection(word func(string) string, expected []mod.Mission, actual mod.MissionData, owner ...string) error {
+	if len(owner) > 0 {
+		actual.Missions = slices.DeleteFunc(slices.Clone(actual.Missions), func(m mod.Mission) bool { return m.Mod != owner[0] })
+	}
 	want, _, err := mod.MergeMissions(mod.MissionData{}.WithMissions(expected))
 	if err != nil {
 		return err

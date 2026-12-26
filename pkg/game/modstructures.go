@@ -134,7 +134,7 @@ func modRowName(d mod.Data, a *Archives, nameKey string) string {
 // setModClasses adds the mods' rows of kind to the install's registry, each
 // under its runtime class id, so the map's records resolve, draw, block and
 // take damage as an install class does.
-func setModClasses[R, C any](f *FrontEnd, d mod.Data, kind modClassKind[R, C]) ([]mod.Override, error) {
+func setModClasses[R, C any](f *FrontEnd, d mod.Data, kind modClassKind[R, C], record ...func(string, int)) ([]mod.Override, error) {
 	records, overrides, ordinals, err := kind.rows(d)
 	if err != nil {
 		return nil, err
@@ -157,6 +157,11 @@ func setModClasses[R, C any](f *FrontEnd, d mod.Data, kind modClassKind[R, C]) (
 	}
 	if err := join(placed, records, classes, ids); err != nil {
 		return nil, err
+	}
+	if len(record) > 0 {
+		for key, ord := range ordinals {
+			record[0](key, ids[ord])
+		}
 	}
 	return overrides, nil
 }

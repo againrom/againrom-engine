@@ -80,6 +80,20 @@ func textsOf(image, from []byte) []byte {
 	return workspaceBytes(&w)
 }
 
+func (s *mapInspectionEdits) followFile(target string) {
+	if target == s.source {
+		return
+	}
+	for _, steps := range [][]editorWorkspaceSnapshot{s.undoWorkspace, s.redoWorkspace} {
+		for i := range steps {
+			if steps[i].source == s.source {
+				steps[i].source = target
+			}
+		}
+	}
+	s.source = target
+}
+
 // followHome makes undo and redo the history of the open map before it took
 // its place in the mod. Each step holds its own cells and texts at that place,
 // in the project as it stands now: it takes back what the map holds, never

@@ -24,6 +24,7 @@ type ModDataReport struct {
 	modMissions                  mod.MissionData
 	// factors are the changed factors, checked once the items are applied.
 	factors []mod.FactorRow
+	numbers mapNumbers
 }
 
 // modDataKind is how one declared kind of the mods' data reaches the front end.
@@ -68,8 +69,18 @@ func layered(set func(f *FrontEnd, d mod.Data) ([]mod.Override, error)) func(*Fr
 	}
 }
 
-func classStep[R, C any](kind modClassKind[R, C]) modDataKind {
-	return modDataKind{empty: kind.empty, set: layered(func(f *FrontEnd, d mod.Data) ([]mod.Override, error) { return setModClasses(f, d, kind) })}
+func classStep[R, C any](kind modClassKind[R, C], source func(mod.Data, *mapNumbers) ([]R, map[int]keyStatement), owner func(R) string) modDataKind {
+	return modDataKind{empty: kind.empty, set: func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
+		var record []func(string, int)
+		if source != nil {
+			rows, numbers := source(d, &r.numbers)
+			first := keyOwners(rows, owner, kind.key)
+			record = append(record, func(key string, id int) { numbers[id] = keyStatement{first[key], key} })
+		}
+		overrides, err := setModClasses(f, d, kind, record...)
+		r.override(overrides)
+		return err
+	}}
 }
 
 func hasTable(f *FrontEnd) bool    { return f.Table != nil }
@@ -191,16 +202,22 @@ var modDataAppliers = map[string]modDataKind{
 			return checkRowSpeakers(d.Towns, catalog)
 		},
 	},
-	"structures": classStep(structureClassKind),
+	"structures": classStep(structureClassKind, func(d mod.Data, n *mapNumbers) ([]mod.Structure, map[int]keyStatement) {
+		n.structures = map[int]keyStatement{}
+		return d.Structures.Structures, n.structures
+	}, func(r mod.Structure) string { return r.Mod }),
 	"dolls": {
 		empty: func(d mod.Data) bool { return d.Dolls.Empty() }, ready: hasArchives,
 		lacks: errors.New("the install has no figure folders for the mods' dolls"),
 		set:   func(f *FrontEnd, d mod.Data, _ *ModDataReport) error { return f.setModDolls(d.Dolls) },
 	},
-	"objects":   classStep(objectClassKind),
-	"creatures": classStep(creatureClassKind),
-	"terrain":   {set: func(f *FrontEnd, d mod.Data, _ *ModDataReport) error { return f.setModTerrain(d.Terrain) }},
-	"settings":  {},
+	"objects": classStep(objectClassKind, nil, nil),
+	"creatures": classStep(creatureClassKind, func(d mod.Data, n *mapNumbers) ([]mod.Creature, map[int]keyStatement) {
+		n.units = map[int]keyStatement{}
+		return d.Creatures.Creatures, n.units
+	}, func(r mod.Creature) string { return r.Mod }),
+	"terrain":  {set: func(f *FrontEnd, d mod.Data, _ *ModDataReport) error { return f.setModTerrain(d.Terrain) }},
+	"settings": {},
 }
 
 func (r *ModDataReport) override(list []mod.Override) {
@@ -223,6 +240,9 @@ func (f *FrontEnd) SetModData(d mod.Data) (r ModDataReport, err error) {
 		if err := kind.apply(f, d, &r); err != nil {
 			return r, err
 		}
+	}
+	if f.Table != nil {
+		r.numbers.itemsOf(f.Table)
 	}
 	// The missions apply before the structures; the map rules read the
 	// mod's structure rows and run once those are applied.

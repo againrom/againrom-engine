@@ -135,6 +135,7 @@ func (h editorWorkspaceSnapshot) apart(w *editorWorkspaceState, m *mapedit.Edito
 	if w == nil {
 		w = &editorWorkspaceState{}
 	}
+	n += 1024 + 64*(len(h.workspace.Pages)+len(h.workspace.Dialogues)+len(h.workspace.Variables))
 	count := func(files, next map[string][]byte) {
 		for name, b := range files {
 			if o := next[name]; len(b) > 0 && (len(o) != len(b) || &o[0] != &b[0]) {
@@ -145,6 +146,8 @@ func (h editorWorkspaceSnapshot) apart(w *editorWorkspaceState, m *mapedit.Edito
 	count(h.workspace.Pages, w.Pages)
 	count(h.workspace.Dialogues, w.Dialogues)
 	if p := h.workspace.Project; p != nil {
+		n += len(p.Source) + len(p.Manifest) + len(p.TownsSource) + 64*len(p.Files)
+		n += 512*(len(p.Original)+len(p.Missions)) + 256*(len(p.TownsOriginal)+len(p.Towns)+len(p.TownRecordsOriginal)+len(p.TownRecords))
 		next := w.Project
 		if next == nil {
 			next = &editorModDocument{}
@@ -349,7 +352,7 @@ func (s *mapInspectionEdits) labelsForSave() []byte {
 	return encodeMapLabels(kept)
 }
 
-func (s *mapInspectionEdits) rememberWorkspace(mapEdit bool) {
+func (s *mapInspectionEdits) rememberWorkspace() {
 	s.pushStep(&s.undoWorkspace)
 	s.redoWorkspace = nil
 	s.workspaceHistory = true
@@ -404,7 +407,7 @@ func (s *mapInspectionEdits) StepOnMap(redo bool) bool {
 func (s *mapInspectionEdits) joinUndo(mark, keep int) {
 	keep = max(keep-s.undoDropped, mark-s.undoDropped, 0)
 	if len(s.undoWorkspace) > keep {
-		s.undoWorkspace = s.undoWorkspace[:keep]
+		s.undoWorkspace = slices.Delete(s.undoWorkspace, keep, len(s.undoWorkspace))
 	}
 }
 
@@ -437,12 +440,13 @@ func (s *mapInspectionEdits) travelWorkspace(undo bool) (*ui.InspectionDocument,
 		return nil, err
 	}
 	s.pushStep(to)
-	*from = (*from)[:len(*from)-1]
+	*from = slices.Delete(*from, len(*from)-1, len(*from))
+	switched := !sameSaveName(s.source, last.source)
 	s.model, s.workspace, s.source, s.built = last.model, last.workspace, last.source, trial.built
 	if d != nil {
 		d.Edits = s
 	}
-	s.refreshModSelection()
+	s.refreshModSelection(switched)
 	s.workspaceImage = workspaceBytes(s.workspace)
 	if d != nil && d.Script != nil {
 		s.inspector.messageTargets(d.Script.Targets, s.workspace, s.row().messages)
@@ -482,21 +486,37 @@ func (s *mapInspectionEdits) changeWorkspace(apply func(*editorWorkspaceState) e
 		return nil, nil
 	}
 	oldMod := s.inspector.mod
+	model := s.model
+	var packs *mapNumberSources
+	if !slices.Equal(s.workspace.Package.Manifest.Requires, next.Package.Manifest.Requires) {
+		packs = s.mapPacks()
+	}
 	if !bytes.Equal(s.workspace.contextDraft(), next.contextDraft()) {
 		if err := s.draftModContext(next); err != nil {
 			return nil, err
 		}
 	}
+	if packs != nil && s.inspector.mod != oldMod {
+		moves := packs.moves(oldMod.report.numbers, s.inspector.mod.report.numbers)
+		if !moves.Empty() {
+			model = model.Clone()
+			if err := model.MoveNumbers(moves); err != nil {
+				s.inspector.setEditorMod(oldMod)
+				return nil, err
+			}
+			model.ForgetHistory()
+		}
+	}
 	old := s.workspace
 	s.workspace = next
-	d, err := s.project(s.model)
+	d, err := s.project(model)
 	s.workspace = old
 	if err != nil {
 		s.inspector.setEditorMod(oldMod)
 		return nil, err
 	}
-	s.rememberWorkspace(false)
-	s.workspace = next
+	s.rememberWorkspace()
+	s.model, s.workspace = model, next
 	s.workspaceImage = image
 	if d != nil && d.Script != nil {
 		s.inspector.messageTargets(d.Script.Targets, s.workspace, s.row().messages)
@@ -828,6 +848,13 @@ func (s *mapInspectionEdits) setPackageField(key, value string) (*ui.InspectionD
 		}
 		return s.openMapEntry(index)
 	}
+	if key == addMapPacksKey {
+		if packs := s.mapPacks(); packs != nil && len(packs.missing) != 0 {
+			ids := slices.Concat(s.workspace.Package.Manifest.Requires, packs.missing)
+			return s.setManifestField("requires", strings.Join(ids, ", "))
+		}
+		return nil, nil
+	}
 	if key == secondGamePickKey {
 		return s.pickSecondGame()
 	}
@@ -1013,6 +1040,9 @@ func (w *editorWorkspaceState) contextDraft() []byte {
 	}
 	holds := func(rel string) bool { _, ok := w.Project.Files[rel]; return ok }
 	var b bytes.Buffer
+	for _, dep := range w.Package.Manifest.Requires {
+		fmt.Fprintf(&b, "requires\x00%s\x00", dep)
+	}
 	for _, name := range slices.Sorted(maps.Keys(w.Project.Files)) {
 		if !mod.RebuildsContext(name, holds) {
 			continue

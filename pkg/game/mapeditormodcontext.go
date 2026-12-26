@@ -153,7 +153,14 @@ func (x *MapInspector) contextError(err error) string {
 func (x *MapInspector) openModContext(m *editorMod, e mod.Entry, root string, view draftView, draft *editorWorkspaceState) error {
 	base := x.archives.BaseID()
 	m.base = base
-	result, err := modrt.Load([]mod.Entry{e}, base, nil, modrt.Options{})
+	if draft != nil && draft.Project != nil {
+		e.Manifest.Requires = draft.Package.Manifest.Requires
+	}
+	entries, err := x.projectEntries(e, false)
+	if err != nil {
+		return err
+	}
+	result, err := modrt.Load(entries, base, nil, modrt.Options{})
 	if err != nil {
 		return err
 	}
@@ -175,7 +182,7 @@ func (x *MapInspector) openModContext(m *editorMod, e mod.Entry, root string, vi
 	if m.checks == nil {
 		m.checks = &modMapChecks{}
 	}
-	issue := checkMissionProjection(x.word, m.described.Missions, result.Missions)
+	issue := checkMissionProjection(x.word, m.described.Missions, result.Missions, m.id)
 	admission := result
 	if draft != nil && draft.Project != nil {
 		candidate := result
@@ -230,7 +237,7 @@ func draftTerrain(result *modrt.Result, m *editorMod, lang string, view draftVie
 	drafted := view.drafts != nil
 	if drafted {
 		var err error
-		if files, err = mod.OverlayInstallFiles(m.id, lang, files, view); err != nil {
+		if files, err = overlayProjectFiles(m.id, lang, files, view); err != nil {
 			return err
 		}
 	}
@@ -311,8 +318,8 @@ func (s *mapInspectionEdits) draftModContext(w *editorWorkspaceState) error {
 	}
 	next := *x.mod
 	next.context, next.report, next.fileOverrides, next.refusal = nil, ModDataReport{}, nil, ""
-	next.contextCause, next.refusalCause = nil, nil
-	next.flow, next.filesCheck = nil, nil
+	next.contextIssue, next.contextCause, next.refusalCause, next.loaded = "", nil, nil, nil
+	next.flow, next.filesCheck, next.numbers = nil, nil, nil
 	next.files = slices.Clone(x.mod.files)
 	tree, err := mod.OpenTree(next.dir)
 	if err != nil {
@@ -330,7 +337,10 @@ func (s *mapInspectionEdits) draftModContext(w *editorWorkspaceState) error {
 		root = x.archives.Root
 	}
 	if issue := x.openModContext(&next, mod.Load(next.dir), root, projectView(next.files, files), w); issue != nil {
-		return fmt.Errorf("%s: %s", fmt.Sprintf(x.word("editor.mod.err.mod"), next.id), x.contextError(issue))
+		if w == nil || s.workspace == nil || slices.Equal(w.Package.Manifest.Requires, s.workspace.Package.Manifest.Requires) {
+			return fmt.Errorf("%s: %s", fmt.Sprintf(x.word("editor.mod.err.mod"), next.id), x.contextError(issue))
+		}
+		next.contextIssue, next.contextCause = issue.Error(), issue
 	}
 	x.setEditorMod(&next)
 	s.speakers = nil

@@ -220,7 +220,7 @@ func (s *mapInspectionEdits) openModMap(index int, loose string) (*ui.Inspection
 		workspace: s.workspace, savedWorkspace: s.savedWorkspace, workspaceImage: s.workspaceImage}
 	doc, err := next.activateWorkspaceMission(index, true, loose)
 	if err != nil {
-		s.refreshModSelection()
+		s.refreshModSelection(false)
 		return nil, err
 	}
 	s.pageShown = ""
@@ -300,7 +300,7 @@ func (s *mapInspectionEdits) Shown(left ui.InspectionEdits, open []ui.Inspection
 		saved.Package.ID, saved.Package.Title, saved.Package.Manifest = base.Package.ID, base.Package.Title, base.Package.Manifest
 		s.savedWorkspace = workspaceBytes(&saved)
 	}
-	s.refreshModSelection()
+	s.refreshModSelection(false)
 	return nil
 }
 

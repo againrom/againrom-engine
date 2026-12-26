@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/color"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,6 +15,7 @@ import (
 
 	"againrom/internal/synth"
 	"againrom/internal/witness"
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/ui"
@@ -396,5 +398,69 @@ func TestStructuresPageShowsPictureAndRuinAsOnePair(t *testing.T) {
 	card = pageField(t, s, ui.ModStructuresScope, "structure.3.card")
 	if card.Slots[1].Picture == nil || card.Slots[1].Action != x.word("editor.structures.replace") || card.Slots[0].Action != x.word("editor.structures.replace") {
 		t.Fatalf("the pair with a ruin: %+v", card.Slots)
+	}
+}
+
+func TestMapPackChoiceKeepsTheBuildingAcrossLoadOrders(t *testing.T) {
+	x, _, tower := structuresPage(t)
+	parent := filepath.Dir(tower)
+	earlier := filepath.Join(parent, "arches")
+	writeModText(t, earlier, mod.ManifestName, "id = 'arches'\ntitle = 'Arches'\nversion = '1'\napplies-to = ['rom1']\n")
+	writeModText(t, earlier, mod.StructuresFile, "[[structure]]\nkey = 'arch'\nname = 'Arch'\npicture = 'assets/structures/arch.png'\nwidth = 1\nheight = 1\n")
+	writeFileAll(t, filepath.Join(earlier, "assets", "structures", "arch.png"), assetPNG(t, 32, 32, color.RGBA{R: 80, A: 255}))
+	project := filepath.Join(parent, "valley")
+	writeModText(t, project, mod.ManifestName, "id = 'valley'\ntitle = 'Valley'\nversion = '1'\napplies-to = ['rom1']\n")
+	x.testPlay.ModsFolder = parent
+	x.testPlay.EnabledMods = func() []string { return []string{"arches", "stone-tower", "valley"} }
+	base := x.contextBase()
+	ids, err := modClassIDs(firstFreeStructureID(base.structures, base.table.Buildings), 4, "structures", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(project, "maps", "pass.alm")
+	raw := synth.ALM(synth.ALMOptions{Width: 40, Height: 40, Objects: []synth.ALMObject{{X: 16 << 8, Y: 16 << 8, Kind: uint32(ids[1])}}})
+	writeFileAll(t, file, raw)
+	d, err := x.Open(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := d.Edits.(*mapInspectionEdits)
+	if !strings.Contains(d.OpenNote, "stone-tower") || strings.Contains(d.OpenNote, "arches") ||
+		!slices.ContainsFunc(s.WorkspaceFields("package"), func(f ui.InspectionField) bool {
+			return f.Action && f.Key == addMapPacksKey && f.Of == "requires"
+		}) {
+		t.Fatalf("no choice of the source of the tower: %q", d.OpenNote)
+	}
+	if _, err := s.SetWorkspaceField("package", addMapPacksKey, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SaveInPlace(); err != nil {
+		t.Fatal(err)
+	}
+	if len(mod.Load(project).Manifest.Requires) != 0 || x.mod.report.numbers.structures[ids[0]] != (keyStatement{"stone-tower", "tower"}) {
+		t.Fatal("saving the map wrote the manifest or lost its draft classes")
+	}
+	if _, err := s.SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	if e := mod.Load(project); e.Err != nil || !slices.Equal(e.Manifest.Requires, []string{"stone-tower"}) {
+		t.Fatalf("saved requirements %v: %v", e.Manifest.Requires, e.Err)
+	}
+	written, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := alm.Open(written)
+	if err != nil || len(m.Objects) != 1 || int(m.Objects[0].Kind) != ids[0] {
+		t.Fatalf("tower did not take its number without arches: %v", err)
+	}
+	if _, err := s.Undo(); err != nil || len(s.workspace.Package.Manifest.Requires) != 0 || !bytes.Equal(s.model.Bytes(), raw) {
+		t.Fatalf("undo did not restore both numbers and requirements: %v", err)
+	}
+	if _, err := s.SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(file); err != nil || !bytes.Equal(got, raw) || len(mod.Load(project).Manifest.Requires) != 0 {
+		t.Fatalf("second save lost the undone state: %v", err)
 	}
 }

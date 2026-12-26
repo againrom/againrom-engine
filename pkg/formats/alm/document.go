@@ -114,12 +114,12 @@ type Moves struct {
 }
 
 // item is the item of word and own after the moves, and whether they move it.
-func (m Moves) item(word, own uint16) (uint16, uint16, bool) {
-	key, row := m.Items[ItemKeyOf(word)]
+func (m Moves) item(word, own uint16, collect bool) (uint16, uint16, bool) {
+	key, row := movedNumber(m.Items, ItemKeyOf(word), collect)
 	if row {
 		word = withItemKey(word, key)
 	}
-	to, material := m.Materials[own]
+	to, material := movedNumber(m.Materials, own, collect)
 	if material {
 		own = to
 	}
@@ -131,12 +131,31 @@ func (m Moves) Empty() bool {
 	return len(m.Units) == 0 && len(m.Structures) == 0 && len(m.Items) == 0 && len(m.Materials) == 0
 }
 
+func movedNumber[T comparable](numbers map[T]T, key T, collect bool) (T, bool) {
+	if collect {
+		numbers[key] = key
+		return key, false
+	}
+	to, ok := numbers[key]
+	return to, ok
+}
+
+func (d *Document) Numbers() (Moves, error) {
+	out := Moves{Units: map[int]int{}, Structures: map[int]int{}, Items: map[ItemKey]ItemKey{}, Materials: map[uint16]uint16{}}
+	err := d.move(out, true)
+	return out, err
+}
+
 // Move applies moves to the document's records in one pass over the records.
 // Each value is read once and replaced at most once; values not in moves stay.
 func (d *Document) Move(moves Moves) error {
 	if moves.Empty() {
 		return nil
 	}
+	return d.move(moves, false)
+}
+
+func (d *Document) move(moves Moves, collect bool) error {
 	m, err := d.Map()
 	if err != nil {
 		return err
@@ -147,7 +166,7 @@ func (d *Document) Move(moves Moves) error {
 		payload := d.data[start : start+size]
 		switch id {
 		case TypeObjects:
-			if len(moves.Structures) == 0 || m.Meta.Count4 == 0 {
+			if !collect && len(moves.Structures) == 0 || m.Meta.Count4 == 0 {
 				continue
 			}
 			cur := 0
@@ -155,7 +174,7 @@ func (d *Document) Move(moves Moves) error {
 				rec := payload[cur : cur+ObjectSize]
 				kind := le.Uint32(rec[ObjectKind:])
 				ext := kind == ObjectExtKind || (d.format == dialectROM2 && kind&rom2ObjectExt != 0)
-				if to, ok := moves.Structures[int(uint8(kind))]; ok {
+				if to, ok := movedNumber(moves.Structures, int(uint8(kind)), collect); ok {
 					le.PutUint32(rec[ObjectKind:], kind&^0xff|uint32(uint8(to)))
 				}
 				cur += ObjectSize
@@ -164,7 +183,7 @@ func (d *Document) Move(moves Moves) error {
 				}
 			}
 		case TypeUnits:
-			if len(moves.Units) == 0 || m.Meta.Count6 == 0 {
+			if !collect && len(moves.Units) == 0 || m.Meta.Count6 == 0 {
 				continue
 			}
 			stride := size / int(m.Meta.Count6)
@@ -173,12 +192,12 @@ func (d *Document) Move(moves Moves) error {
 			}
 			for at := 0; at < size; at += stride {
 				class := payload[at+UnitClass:]
-				if to, ok := moves.Units[int(int16(le.Uint16(class)))]; ok {
+				if to, ok := movedNumber(moves.Units, int(int16(le.Uint16(class))), collect); ok {
 					le.PutUint16(class, uint16(to))
 				}
 			}
 		case TypeScript:
-			if len(moves.Items) == 0 && len(moves.Materials) == 0 {
+			if !collect && len(moves.Items) == 0 && len(moves.Materials) == 0 {
 				continue
 			}
 			frame, err := FrameScript(payload)
@@ -193,14 +212,15 @@ func (d *Document) Move(moves Moves) error {
 							continue
 						}
 						value := rec[ScriptNodeValues+4*k:]
-						if word, own, ok := moves.item(ScriptItem(le.Uint32(value))); ok {
+						code, material := ScriptItem(le.Uint32(value))
+						if word, own, ok := moves.item(code, material, collect); ok {
 							le.PutUint32(value, ScriptItemValue(word, own))
 						}
 					}
 				}
 			}
 		case TypeLoot:
-			if len(moves.Items) == 0 && len(moves.Materials) == 0 || m.Meta.Word2C == 0 {
+			if !collect && len(moves.Items) == 0 && len(moves.Materials) == 0 || m.Meta.Word2C == 0 {
 				continue
 			}
 			heads, end, err := lootHeads(m, payload)
@@ -216,13 +236,13 @@ func (d *Document) Move(moves Moves) error {
 				for k := 0; k < elemN; k++ {
 					elem := payload[h+head+k*LootElementSize:]
 					code := le.Uint32(elem[LootElementCode:])
-					if word, own, ok := moves.item(uint16(code), uint16(code>>16)); ok {
+					if word, own, ok := moves.item(uint16(code), uint16(code>>16), collect); ok {
 						le.PutUint32(elem[LootElementCode:], uint32(own)<<16|uint32(word))
 					}
 				}
 			}
 		case SecondTypeLists:
-			if d.format != dialectROM2 || len(moves.Items) == 0 || listCount(m.Meta.Count11[0]) == 0 {
+			if d.format != dialectROM2 || !collect && len(moves.Items) == 0 || listCount(m.Meta.Count11[0]) == 0 {
 				continue
 			}
 			n11 := m.Meta.Count11
@@ -238,7 +258,7 @@ func (d *Document) Move(moves Moves) error {
 					continue
 				}
 				code := le.Uint16(offers[at+8:])
-				if to, ok := moves.Items[ItemKeyOf(code)]; ok {
+				if to, ok := movedNumber(moves.Items, ItemKeyOf(code), collect); ok {
 					le.PutUint16(offers[at+8:], withItemKey(code, to))
 				}
 			}

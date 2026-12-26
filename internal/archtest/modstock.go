@@ -31,6 +31,7 @@ var modStockReaders = map[string]string{
 	"pkg/mapload/layers.go MaterialItem":          "the lookup of an added material's entry",
 	"pkg/mapload/layers.go KeyedItems":            "the lookup of a mod's items by key",
 	"pkg/game/mapeditormoditemgrid.go itemTables": "the editor's writer of its draft's added materials",
+	"pkg/game/mapeditornumbers.go itemsOf":        "the numbers by which a map names the mods' items",
 }
 
 // modStockEntries are the named entries: a function that reads the session's

@@ -235,6 +235,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] If heroes reach different towns first, each hero now finds side missions 1 to 9 in their own first town.
 - [BASE] Giving a unit sight 255 no longer shrinks the area its group guards when the unit stands away from the centre.
 - [BASE] Use `sound=` on a mission event page to play a recording from `speech.res`. Turning the page stops the previous recording.
+- [BASE] Long map editing sessions use less memory. Saving no longer replays every edit since the map opened.
+- [BASE] After Save As or unpacking a mod, undo keeps the new file as the target of your next save.
+- [BASE] The editor identifies units, buildings and items that need another enabled mod. Add the missing mods under Requires and choose Save mod to keep the same objects in play.
 
 ## 0.180.0
 

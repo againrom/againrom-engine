@@ -257,6 +257,45 @@ func (x *MapInspector) modNotEnabled(m *editorMod) bool {
 	return h != nil && h.EnabledMods != nil && !slices.Contains(h.EnabledMods(), m.id)
 }
 
+func (x *MapInspector) enabledEntries(project mod.Entry) ([]mod.Entry, error) {
+	dir := x.modsFolder()
+	if x.testPlay == nil || x.testPlay.EnabledMods == nil || dir == "" {
+		return nil, nil
+	}
+	var entries []mod.Entry
+	for _, id := range x.testPlay.EnabledMods() {
+		if id == project.Manifest.ID {
+			entries = append(entries, project)
+			continue
+		}
+		e, err := mod.Resolve(dir, []string{id})
+		if err != nil {
+			return nil, err
+		}
+		entries = append(entries, e...)
+	}
+	return entries, nil
+}
+
+func (x *MapInspector) projectEntries(project mod.Entry, all bool) ([]mod.Entry, error) {
+	if !all && len(project.Manifest.Requires) == 0 {
+		return []mod.Entry{project}, nil
+	}
+	entries, err := x.enabledEntries(project)
+	if err != nil {
+		return nil, err
+	}
+	id := project.Manifest.ID
+	if !slices.ContainsFunc(entries, func(e mod.Entry) bool { return e.Manifest.ID == id }) {
+		entries = append(entries, project)
+	}
+	if !all {
+		required := modSet(id, mod.RequiresOf(entries))
+		entries = slices.DeleteFunc(entries, func(e mod.Entry) bool { return !required[e.Manifest.ID] })
+	}
+	return entries, nil
+}
+
 // modFileOverrides serves the install files of the enabled mods, with drafts
 // over m's when m is enabled, as the game's launch serves them, and answers
 // its override lines, or the refusal as the one line.
@@ -266,17 +305,9 @@ func (x *MapInspector) modFileOverrides(m *editorMod, view draftView) []string {
 	if h == nil || h.EnabledMods == nil || modsDir == "" || x.archives == nil || x.archives.Containers == nil {
 		return nil
 	}
-	var entries []mod.Entry
-	for _, id := range h.EnabledMods() {
-		if id == m.id {
-			entries = append(entries, mod.Load(m.dir))
-			continue
-		}
-		e, err := mod.Resolve(modsDir, []string{id})
-		if err != nil {
-			return []string{err.Error()}
-		}
-		entries = append(entries, e...)
+	entries, err := x.enabledEntries(mod.Load(m.dir))
+	if err != nil {
+		return []string{err.Error()}
 	}
 	if len(entries) < 2 {
 		return nil

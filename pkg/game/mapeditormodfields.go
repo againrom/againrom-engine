@@ -31,6 +31,11 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 			f.Lines = []ui.InspectionLine{{Text: f.Label + ": " + x.readOnlyValue(*f)}}
 		}
 	}
+	if packs := s.mapPacks(); packs != nil && packs.note != "" {
+		group := x.word("editor.mod.window")
+		out = append(out, x.pageLine(ui.NoteWarning, "pack.missing", group, packs.note),
+			ui.InspectionField{Key: addMapPacksKey, Label: x.word("editor.mod.pack.add"), Action: true, Of: "requires", Group: group})
+	}
 	out = append(out, s.missionFields(s.workspace, &p)...)
 	for _, action := range []string{"add", "up", "down", "remove"} {
 		out = append(out, ui.InspectionField{Key: action, Label: x.modFieldLabel(action), Action: true})

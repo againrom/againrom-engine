@@ -184,7 +184,11 @@ func (x *MapInspector) startEntryIssue(e mod.Entry) string {
 		return ""
 	}
 	base := x.archives.BaseID()
-	if _, err := modrt.Load([]mod.Entry{e}, base, nil, modrt.Options{}); err != nil {
+	entries, err := x.projectEntries(e, false)
+	if err != nil {
+		return err.Error()
+	}
+	if _, err := modrt.Load(entries, base, nil, modrt.Options{}); err != nil {
 		return err.Error()
 	}
 	return ""

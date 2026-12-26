@@ -213,17 +213,17 @@ func (k DataKind) draft(r DataReader, d *Data, view DraftView, text func() (text
 
 // dropItems and dropCharacters take out the records of the kind's own file;
 // those an older mod reads from another file stay.
-func dropItems(d *Data, _ string) {
+func dropItems(d *Data, id string) {
 	fixed := func(file string) bool { return namefold.ModTree(file) == namefold.ModTree(ItemsFile) }
-	d.Items.Rows = slices.DeleteFunc(d.Items.Rows, func(r ItemRow) bool { return fixed(r.File) })
-	d.Items.Changes = slices.DeleteFunc(d.Items.Changes, func(c ItemChange) bool { return fixed(c.File) })
+	d.Items.Rows = slices.DeleteFunc(d.Items.Rows, func(r ItemRow) bool { return r.Mod == id && fixed(r.File) })
+	d.Items.Changes = slices.DeleteFunc(d.Items.Changes, func(c ItemChange) bool { return c.Mod == id && fixed(c.File) })
 	if d.Items.Empty() {
 		d.Items.Mods = nil
 	}
 }
 
-func dropCharacters(d *Data, _ string) {
+func dropCharacters(d *Data, id string) {
 	d.Characters.Rows = slices.DeleteFunc(d.Characters.Rows, func(c CharacterRow) bool {
-		return namefold.ModTree(c.File) == namefold.ModTree(CharactersFile)
+		return c.Mod == id && namefold.ModTree(c.File) == namefold.ModTree(CharactersFile)
 	})
 }

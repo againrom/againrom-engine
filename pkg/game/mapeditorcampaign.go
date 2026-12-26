@@ -217,20 +217,28 @@ func (s *mapInspectionEdits) missionFork(w *editorWorkspaceState) (*FrontEnd, Mo
 	}
 	// The project's install files stand over the mod's own, so a talk text
 	// the draft holds is served to the check.
+	files, err := overlayProjectFiles(x.mod.id, modrt.LanguageFor(x.mod.base), result.Files.Files, view)
+	if err != nil {
+		return nil, ModDataReport{}, err
+	}
+	result.Files.Files = files
+	return x.admittedFork(result, x.mod.checks)
+}
+
+func overlayProjectFiles(id, lang string, files []mod.InstallFile, view draftView) ([]mod.InstallFile, error) {
 	var own, rest []mod.InstallFile
-	for _, f := range result.Files.Files {
-		if f.Mod == x.mod.id {
+	for _, f := range files {
+		if f.Mod == id {
 			own = append(own, f)
 		} else {
 			rest = append(rest, f)
 		}
 	}
-	own, err := mod.OverlayInstallFiles(x.mod.id, modrt.LanguageFor(x.mod.base), own, view)
+	own, err := mod.OverlayInstallFiles(id, lang, own, view)
 	if err != nil {
-		return nil, ModDataReport{}, err
+		return nil, err
 	}
-	result.Files.Files = append(rest, own...)
-	return x.admittedFork(result, x.mod.checks)
+	return append(rest, own...), nil
 }
 
 func (x *MapInspector) campaignDraftRows(result *modrt.Result, w *editorWorkspaceState, view draftView) error {
@@ -251,6 +259,7 @@ func (x *MapInspector) campaignDraftRows(result *modrt.Result, w *editorWorkspac
 	if err != nil {
 		return err
 	}
+	result.Missions.Requires = mod.RequiresOf(result.Ordered)
 	if err := x.missionFiles(result.Missions.Missions, view); err != nil {
 		return err
 	}

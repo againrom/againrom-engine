@@ -67,6 +67,7 @@ type editorMod struct {
 	// filesCheck is the files page's report of the install files the mod
 	// and the mods the starter enables carry, made when first shown.
 	filesCheck *[]string
+	numbers    *mapNumberSources
 }
 
 // SetMod is the editor's one open route: it opens the mod at dir, a folder or
@@ -400,7 +401,7 @@ func (s *mapInspectionEdits) saveMapAlone(cause error) (string, error) {
 		s.saveProblems = append(s.saveProblems, s.noteDiskCopy(name, copies[name]))
 	}
 	m.noteWrote(files)
-	s.source = filepath.Join(m.dir, filepath.FromSlash(rel))
+	s.followFile(filepath.Join(m.dir, filepath.FromSlash(rel)))
 	s.saved, s.savedInside = s.model.Bytes(), s.TextsInside()
 	saved.Pages, saved.Variables, saved.Dialogues = s.workspace.Pages, s.workspace.Variables, s.workspace.Dialogues
 	if own, p := s.project0(), saved.Project; own != nil && p != nil {
@@ -493,7 +494,14 @@ func (s *mapInspectionEdits) saveProject(alone bool) (string, error) {
 		if rest != nil && err != nil {
 			s.workspace, s.workspaceImage = rest.was, rest.image
 		} else if rest != nil {
+			saved := s.workspace.Package.Manifest.Requires
 			rest.giveBack(s, moved)
+			if !slices.Equal(saved, s.workspace.Package.Manifest.Requires) {
+				s.addSaveNote(x.word("editor.mod.pack.draft"))
+				if issue := s.draftModContext(s.workspace); issue != nil {
+					s.addSaveNote(issue.Error())
+				}
+			}
 		}
 		return target, err
 	}
@@ -543,7 +551,8 @@ func (s *mapInspectionEdits) saveProject(alone bool) (string, error) {
 		return "", err
 	}
 	s.joinMod()
-	s.saved, s.source, s.savedInside = s.model.Bytes(), filepath.Join(m.dir, filepath.FromSlash(e.Map)), s.TextsInside()
+	s.followFile(filepath.Join(m.dir, filepath.FromSlash(e.Map)))
+	s.saved, s.savedInside = s.model.Bytes(), s.TextsInside()
 	if s.MapDirty() {
 		whole := s.savedWhole
 		s.savedWhole = false

@@ -231,6 +231,9 @@ func (s *mapInspectionEdits) modCreatureIdentity(rows []mod.Creature, key string
 	if base.units == nil || base.table == nil || base.table.Units == nil || x.table == nil || x.table.Units == nil {
 		return 0, false
 	}
+	if x.mod != nil && x.mod.loaded != nil {
+		rows = x.mod.loaded.Creatures.Creatures
+	}
 	ordinals := mod.CreatureIDs(mod.CreatureData{Creatures: rows})
 	ord, held := ordinals[key]
 	if !held {

@@ -112,7 +112,7 @@ func (s *mapInspectionEdits) syncModDocument(w *editorWorkspaceState, oldPages m
 	}
 }
 
-func (s *mapInspectionEdits) refreshModSelection() {
+func (s *mapInspectionEdits) refreshModSelection(readFile bool) {
 	if s.inspector.mod == nil || s.workspace.Project == nil {
 		return
 	}
@@ -122,6 +122,9 @@ func (s *mapInspectionEdits) refreshModSelection() {
 	}
 	m := d.Missions[d.Selected]
 	s.inspector.mod.selected = m.RowID()
+	if !readFile {
+		return
+	}
 	if b, err := os.ReadFile(filepath.Join(s.inspector.mod.dir, filepath.FromSlash(m.Map))); err == nil {
 		s.saved, _ = alm.WithoutTextsRecord(b)
 		// The script count is a word the save alone writes (ALM-TRIGMETA-166), so

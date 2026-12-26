@@ -391,7 +391,7 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 	s.saved = next.saved
 	s.eventBase, s.eventNote = next.eventBase, next.eventNote
 	s.workspaceImage = workspaceBytes(w)
-	s.refreshModSelection()
+	s.refreshModSelection(true)
 	candidate.Edits = s
 	return candidate, nil
 }
@@ -685,6 +685,8 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	}
 	whole = nil
 	project.shareWith(s.workspace.Project)
+	current := *s.workspace
+	s.workspace = &current
 	s.workspace.Project = project
 	// The files imported under assets and files stay in the project, so an
 	// undo past this save takes them out of the folder at the next one.
@@ -706,9 +708,9 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	// The tab holds the file the save wrote: its row's map, or the map no
 	// row names at its own path in the folder.
 	if m.Map != "" {
-		s.source = filepath.Join(folder, filepath.FromSlash(m.Map))
+		s.followFile(filepath.Join(folder, filepath.FromSlash(m.Map)))
 	} else if loose != "" {
-		s.source = filepath.Join(folder, filepath.FromSlash(loose))
+		s.followFile(filepath.Join(folder, filepath.FromSlash(loose)))
 	}
 	s.rebaseHistory(layout, from, folder)
 	s.workspaceImage = workspaceBytes(s.workspace)

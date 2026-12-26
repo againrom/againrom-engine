@@ -331,6 +331,11 @@ func (x *MapInspector) inspect(b []byte, source string) (*ui.InspectionDocument,
 	if err == nil && d.OpenNote == "" {
 		d.OpenNote = s.openNote
 	}
+	if err == nil {
+		if packs := s.mapPacks(); packs != nil && packs.note != "" {
+			d.OpenNote = joinInspectionWarning(d.OpenNote, packs.note)
+		}
+	}
 	if err == nil && cut {
 		d.OpenNote = joinInspectionWarning(d.OpenNote, x.word("editor.open.sacks"))
 	}

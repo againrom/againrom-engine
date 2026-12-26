@@ -20,17 +20,18 @@ import (
 //
 // An Editor is a single-goroutine session and is not safe for concurrent use.
 type Editor struct {
-	format  alm.Format
-	data    []byte        // the accepted stream
-	view    *alm.Map      // what data decodes to; nil: not read since the last splice
-	walks   map[Kind]walk // each kind's located section, since the last splice
-	located *frame        // where the records are, since the last splice
-	log     []edit        // the accepted mutations, oldest first
-	cursor  int           // len(log) with nothing undone; the redo boundary otherwise
-	setsAt  []spellSets
-	keysAt  []map[int]recordIdentity
-	nextKey *uint64
-	noSave  string // why the map is not saved; empty: it is
+	format   alm.Format
+	data     []byte // the accepted stream
+	original []byte
+	view     *alm.Map      // what data decodes to; nil: not read since the last splice
+	walks    map[Kind]walk // each kind's located section, since the last splice
+	located  *frame        // where the records are, since the last splice
+	log      []edit        // the accepted mutations, oldest first
+	cursor   int           // len(log) with nothing undone; the redo boundary otherwise
+	setsAt   []spellSets
+	keysAt   []map[int]recordIdentity
+	nextKey  *uint64
+	noSave   string // why the map is not saved; empty: it is
 	// idNext is the second game's next element id, one above the highest id
 	// the session has given; an undo or a delete never lowers it.
 	idNext uint32
@@ -135,12 +136,10 @@ func (e *Editor) SaveBytes() ([]byte, error) {
 }
 
 func (e *Editor) onlySpellEdits() bool {
-	base := e.Clone()
-	for base.Undo() {
-	}
-	if bytes.Equal(base.data, e.data) {
+	if e.original == nil || bytes.Equal(e.original, e.data) {
 		return true
 	}
+	base := Editor{format: e.format, data: e.original, text: e.text}
 	a, err := base.walkSection(KindEnchantment, "compare spell edits")
 	if err != nil {
 		return false
@@ -158,7 +157,43 @@ func (e *Editor) onlySpellEdits() bool {
 func (e *Editor) Clone() *Editor {
 	keys := slices.Clone(e.keysAt)
 	keys[e.cursor] = maps.Clone(keys[e.cursor])
-	return &Editor{format: e.format, data: e.Bytes(), view: e.view, log: slices.Clone(e.log), cursor: e.cursor, setsAt: slices.Clone(e.setsAt), keysAt: keys, nextKey: e.nextKey, noSave: e.noSave, idNext: e.idNext, text: e.text}
+	return &Editor{format: e.format, data: e.Bytes(), original: e.original, view: e.view, log: slices.Clone(e.log), cursor: e.cursor, setsAt: slices.Clone(e.setsAt), keysAt: keys, nextKey: e.nextKey, noSave: e.noSave, idNext: e.idNext, text: e.text}
+}
+
+func (e *Editor) MoveNumbers(moves alm.Moves) error {
+	if moves.Empty() {
+		return nil
+	}
+	doc, err := e.Document()
+	if err != nil {
+		return err
+	}
+	if err := doc.Move(moves); err != nil {
+		return err
+	}
+	out := doc.Write()
+	var changes edit
+	for i := 0; i < len(out); {
+		if out[i] == e.data[i] {
+			i++
+			continue
+		}
+		start := i
+		for i < len(out) && out[i] != e.data[i] {
+			i++
+		}
+		changes = append(changes, replace(start, e.data[start:i], out[start:i]))
+	}
+	if len(changes) != 0 {
+		e.apply(changes)
+	}
+	return nil
+}
+
+func (e *Editor) ForgetHistory() {
+	e.setsAt = []spellSets{e.setsAt[e.cursor]}
+	e.keysAt = []map[int]recordIdentity{e.keysAt[e.cursor]}
+	e.log, e.cursor = nil, 0
 }
 
 // View is the map of the current bytes, decoded once and shared by every
@@ -236,7 +271,11 @@ func (e *Editor) Rest() { e.view, e.walks, e.located = nil, nil, nil }
 // Held is about how many bytes a resting model holds that a clone of it, once
 // edited, does not share: the stream and the lists of the history.
 func (e *Editor) Held() int {
-	return len(e.data) + 24*(len(e.log)+len(e.setsAt)) + 8*len(e.keysAt) + 48*len(e.keysAt[e.cursor])
+	n := len(e.data) + 24*(len(e.log)+len(e.setsAt)) + 8*len(e.keysAt) + 48*len(e.keysAt[e.cursor])
+	for _, set := range e.setsAt[e.cursor] {
+		n += 24 + 16*len(set)
+	}
+	return n
 }
 
 // Mark is the history position a later Squash folds back to.
@@ -302,6 +341,9 @@ func replace(off int, removed, inserted []byte) part {
 // A setter has finished rejecting before it calls this; nothing below can
 // fail, which is why a rejection can have written and recorded nothing.
 func (e *Editor) apply(ed edit) {
+	if e.original == nil {
+		e.original = e.Bytes()
+	}
 	sets := e.shiftSpellSets(ed)
 	keys := e.shiftRecordKeys(ed)
 	e.splice(ed, forward)

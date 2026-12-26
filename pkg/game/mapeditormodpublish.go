@@ -67,11 +67,15 @@ func (s *mapInspectionEdits) publishEditorMod(action, value string) (err error) 
 	if err != nil {
 		return err
 	}
+	entries, err = x.projectEntries(entries[0], false)
+	if err != nil {
+		return err
+	}
 	result, err := modrt.Load(entries, x.archives.BaseID(), nil, modrt.Options{})
 	if err != nil {
 		return err
 	}
-	if err := checkMissionProjection(x.word, s.workspace.Project.Missions, result.Missions); err != nil {
+	if err := checkMissionProjection(x.word, s.workspace.Project.Missions, result.Missions, x.mod.id); err != nil {
 		return err
 	}
 	if err := x.admitMissionPackage(result); err != nil {
@@ -92,7 +96,7 @@ func (s *mapInspectionEdits) publishEditorMod(action, value string) (err error) 
 	if err != nil {
 		return err
 	}
-	s.saveNote = fmt.Sprintf("%s %s (%d)", x.word("editor.mod.published"), file, len(result.Missions.Missions))
+	s.saveNote = fmt.Sprintf("%s %s (%d)", x.word("editor.mod.published"), file, len(s.workspace.Project.Missions))
 	// Pictures copied from a game install warn and do not refuse.
 	if imported := result.Spells.ImportedSpells(); len(imported) > 0 {
 		s.saveNote += " " + fmt.Sprintf(x.word("editor.mod.publishedimported"), strings.Join(imported, ", "))
