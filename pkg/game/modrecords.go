@@ -170,8 +170,11 @@ func (r *recordCodes) instances(list []sim.ItemInstance, who string) []sim.ItemI
 	return out
 }
 
-func (r *recordCodes) equipment(worn *[sim.EquipSlots]sim.ItemInstance, who string) {
+func (r *recordCodes) equipment(worn *[sim.EquipSlots]sim.ItemInstance, codes *[sim.EquipSlots]uint16, who string) {
 	for i := range worn {
+		if codes != nil {
+			codes[i], _ = r.code(codes[i], who, ui.ModMismatchItemWorn)
+		}
 		r.instance(&worn[i], who, ui.ModMismatchItemWorn)
 	}
 }
@@ -212,16 +215,13 @@ func (r *recordCodes) member(p *currentPartyMember) {
 		r.template(p.Template)
 		return
 	}
-	for i := range m.Worn {
-		m.Worn[i], _ = r.code(m.Worn[i], who, ui.ModMismatchItemWorn)
-	}
-	r.equipment(&m.WornItems, who)
+	r.equipment(&m.WornItems, &m.Worn, who)
 	m.Carried = r.codes(m.Carried, who, ui.ModMismatchItemPack)
 	m.CarriedItems = r.instances(m.CarriedItems, who)
 	m.Layers = r.codes(m.Layers, who, ui.ModMismatchLayer)
 	m.Weapon = r.weapon(m.Weapon, who)
 	if h := m.OriginalHuman; h != nil {
-		r.equipment(&h.Equipment, who)
+		r.equipment(&h.Equipment, nil, who)
 		h.Inventory = r.instances(h.Inventory, who)
 		h.Weapon = r.weapon(h.Weapon, who)
 	}
@@ -235,7 +235,7 @@ func (r *recordCodes) member(p *currentPartyMember) {
 			}
 		}
 		c.OrderedStacks = stacks
-		r.equipment(&c.EquippedItems, who)
+		r.equipment(&c.EquippedItems, &c.Equipped, who)
 	}
 }
 

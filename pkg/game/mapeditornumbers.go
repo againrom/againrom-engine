@@ -16,9 +16,9 @@ import (
 const addMapPacksKey = "pack.add"
 
 type mapNumbers struct {
-	units, structures map[int]keyStatement
-	items             map[alm.ItemKey]keyStatement
-	materials         map[uint16]keyStatement
+	units, structures, scenery map[int]keyStatement
+	items                      map[alm.ItemKey]keyStatement
+	materials                  map[uint16]keyStatement
 }
 
 func (n *mapNumbers) itemsOf(t *mapload.Table) {
@@ -110,7 +110,7 @@ func (s *mapInspectionEdits) mapPacks() *mapNumberSources {
 		return n
 	}
 	n.checked, n.used, n.missing, n.note = s.model, alm.Moves{}, nil, ""
-	if len(n.active.items)+len(n.active.materials)+len(n.active.units)+len(n.active.structures) == 0 {
+	if len(n.active.items)+len(n.active.materials)+len(n.active.units)+len(n.active.structures)+len(n.active.scenery) == 0 {
 		return n
 	}
 	doc, err := s.model.Document()
@@ -131,6 +131,7 @@ func (s *mapInspectionEdits) mapPacks() *mapNumberSources {
 	local := x.mod.report.numbers
 	missingPacks(n.used.Units, local.units, n.active.units, n.required, name("editor.mod.pack.unit"))
 	missingPacks(n.used.Structures, local.structures, n.active.structures, n.required, name("editor.mod.pack.structure"))
+	missingPacks(n.used.Scenery, local.scenery, n.active.scenery, n.required, name("editor.mod.pack.object"))
 	missingPacks(n.used.Items, local.items, n.active.items, n.required, name("editor.mod.pack.item"))
 	missingPacks(n.used.Materials, local.materials, n.active.materials, n.required, name("editor.mod.pack.material"))
 	if len(packs) != 0 {
@@ -158,6 +159,7 @@ func (n *mapNumberSources) moves(local, target mapNumbers) alm.Moves {
 	return alm.Moves{
 		Units:      movesTo(n.used.Units, local.units, n.active.units, target.units, n.required),
 		Structures: movesTo(n.used.Structures, local.structures, n.active.structures, target.structures, n.required),
+		Scenery:    movesTo(n.used.Scenery, local.scenery, n.active.scenery, target.scenery, n.required),
 		Items:      movesTo(n.used.Items, local.items, n.active.items, target.items, n.required),
 		Materials:  movesTo(n.used.Materials, local.materials, n.active.materials, target.materials, n.required),
 	}

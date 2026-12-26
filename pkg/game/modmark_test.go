@@ -338,6 +338,31 @@ func modTestAddArmor(t *testing.T, doc *sav.DocumentData, code uint16, row uint8
 	return len(doc.Objects) - 1
 }
 
+func TestChangedModUpdatesCarriedEquipmentCodes(t *testing.T) {
+	mail := mapload.ModItem{Mod: "smith", Key: "mail", Code: 0x071e, Row: 30}
+	mark := modMark{Coded: modMarkNames([]mapload.ModItem{mail})}
+	moved := mail
+	moved.Code, moved.Row = 0x071f, 31
+	for _, remaining := range [][]mapload.ModItem{{moved}, nil} {
+		carry := &mapload.Carry{}
+		carry.Equipped[6] = mail.Code
+		want := moved.Code
+		if len(remaining) == 0 {
+			carry.EquippedItems[6] = sim.PlainItem(mail.Code)
+			want = 0
+		}
+		guest := captureCurrentParty(0, mapload.PartyMember{Name: "Guest", Carry: carry})
+		r := movedCodes(mark, remaining)
+		if r == nil {
+			t.Fatal("no change of item numbers")
+		}
+		r.member(&guest)
+		if got := mapload.MemberItemEquipment(guest.restore(), nil)[6].Code; got != want {
+			t.Fatalf("guest wears %#x, want %#x", got, want)
+		}
+	}
+}
+
 func TestModMarkKeepsAnAddedPairWhenItsRowAndMaterialMove(t *testing.T) {
 	doc, err := sav.DecodeDocumentData(modTestSAV(t))
 	if err != nil {

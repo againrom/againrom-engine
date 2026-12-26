@@ -223,6 +223,7 @@ type modMapPlan struct {
 func (f *FrontEnd) modMapMoves(d mod.Data, items []mapload.ModItemCode) map[string]modMapPlan {
 	firstUnit, _, hasUnits := creatureClassKind.open(f)
 	firstStruct, _, hasStructs := structureClassKind.open(f)
+	firstObject, _, hasObjects := objectClassKind.open(f)
 	firstItem := itemFirstNumbers(items)
 	itemStmts, itemOwner := itemStatements(d.Items)
 	var materials []mod.FactorRow
@@ -237,6 +238,9 @@ func (f *FrontEnd) modMapMoves(d mod.Data, items []mapload.ModItemCode) map[stri
 		issue := foreignKey(d.Creatures.Creatures, func(c mod.Creature) string { return c.Mod }, creatureClassKind.key, inSet)
 		if issue == nil {
 			issue = foreignKey(d.Structures.Structures, func(s mod.Structure) string { return s.Mod }, structureClassKind.key, inSet)
+		}
+		if issue == nil {
+			issue = foreignKey(d.Objects.Objects, func(o mod.Object) string { return o.Mod }, objectClassKind.key, inSet)
 		}
 		for _, rows := range [][]keyStatement{itemStmts, materialStmts} {
 			if issue == nil {
@@ -271,6 +275,15 @@ func (f *FrontEnd) modMapMoves(d mod.Data, items []mapload.ModItemCode) map[stri
 				firstStruct, structureClassKind.noun, structureClassKind.behaviour, inSet)
 			if err != nil {
 				mv.issues = append(mv.issues, mod.Refuse("editor.mod.warn.structurelimit", err))
+			}
+		}
+		if hasObjects {
+			mv.Scenery, err = classMoves(d.Objects.Objects,
+				func(o mod.Object) string { return o.Mod },
+				func(rows []mod.Object) map[string]int { return mod.ObjectIDs(mod.ObjectData{Objects: rows}) },
+				firstObject, objectClassKind.noun, objectClassKind.behaviour, inSet)
+			if err != nil {
+				mv.issues = append(mv.issues, mod.Refuse("editor.mod.warn.objectlimit", err))
 			}
 		}
 		mv.Items = itemMovesFor(items, firstItem, inSet)

@@ -105,7 +105,11 @@ var guarded = func() starlark.StringDict {
 					n = l
 				}
 			}
-			if err := admit(t, n, valueBytes); err != nil {
+			size := valueBytes
+			if name == "zip" {
+				size += len(args) * (valueBytes / 2)
+			}
+			if err := admit(t, n, size); err != nil {
 				return nil, err
 			}
 			return starlark.Call(t, own, args, kwargs)
@@ -154,20 +158,19 @@ func repeat(t *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, _ []st
 
 // execFile runs a file of the mod as starlark.ExecFileOptions does, under the
 // guards.
-func (l *loader) execFile(rel string, src []byte) (*starlark.Thread, starlark.StringDict, error) {
-	t := l.newThread()
+func (l *loader) execFile(t *starlark.Thread, rel string, src []byte) (starlark.StringDict, error) {
 	f, err := fileOptions.Parse(rel, src, 0)
 	if err != nil {
-		return t, nil, err
+		return nil, err
 	}
 	guardRepeats(reflect.ValueOf(f))
 	prog, err := starlark.FileProgram(f, guarded.Has)
 	if err != nil {
-		return t, nil, err
+		return nil, err
 	}
 	globals, err := prog.Init(t, guarded)
 	globals.Freeze()
-	return t, globals, err
+	return globals, err
 }
 
 var exprType = reflect.TypeFor[syntax.Expr]()

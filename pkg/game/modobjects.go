@@ -12,7 +12,7 @@ import (
 // set at placement bytes.
 var objectClassKind = modClassKind[mod.Object, *terrain.StaticClass]{
 	noun: "objects", registry: "object", behaviour: false,
-	empty: func(d mod.Data) bool { return d.Objects.Empty() },
+	declared: func(d mod.Data) []mod.Object { return d.Objects.Objects },
 	rows: func(d mod.Data) ([]mod.Object, []mod.Override, map[string]int, error) {
 		records, overrides, err := mod.MergeObjects(d.Objects)
 		return records, overrides, mod.ObjectIDs(d.Objects), err

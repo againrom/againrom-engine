@@ -225,6 +225,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Long mod page titles now fit inside the frame.
 - [Starter] Tab on the About page no longer lets you type into a hidden folder field.
 - [Starter] When the starter scans mods again, typing can no longer change a different setting in the same row.
+- [BASE] Trees and decorations on a mod's maps keep their pictures when another mod loads first.
+- [BASE] When you load a town after changing mods, a waiting companion keeps the right equipment. Removing the last piece no longer puts another item in its place.
 
 ### For map makers and modders
 
@@ -306,6 +308,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] If the target of an Attack, Defend or Follow order is missing, Main Heroes keep their previous orders.
 - [BASE] A new order for Main Heroes or a patrol order for a unit cancels its trip to a building or lever.
 - [BASE] Replies that share a one-time mark now disappear together, even on the next page of the same conversation.
+- [BASE] The map editor now includes trees and decorations when it offers to add required mods and updates the map's numbers.
+- [BASE] If the game runs out of numbers for buildings, creatures or decorations, it names the mod, file and first entry that does not fit.
+- [BASE] If the installation lacks the list of buildings, creatures or decorations a mod needs, the error points to the first entry that needs it.
+- [BASE] A mod's script and the files it loads now share one limit of 20 million steps.
+- [BASE] The script memory check counts every column of a `zip` result before building the list.
 
 ## 0.180.0
 

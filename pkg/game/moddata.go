@@ -69,15 +69,12 @@ func layered(set func(f *FrontEnd, d mod.Data) ([]mod.Override, error)) func(*Fr
 	}
 }
 
-func classStep[R, C any](kind modClassKind[R, C], source func(mod.Data, *mapNumbers) ([]R, map[int]keyStatement), owner func(R) string) modDataKind {
-	return modDataKind{empty: kind.empty, set: func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
-		var record []func(string, int)
-		if source != nil {
-			rows, numbers := source(d, &r.numbers)
-			first := keyOwners(rows, owner, kind.key)
-			record = append(record, func(key string, id int) { numbers[id] = keyStatement{first[key], key} })
-		}
-		overrides, err := setModClasses(f, d, kind, record...)
+func classStep[R modClassRow, C any](kind modClassKind[R, C], target func(*mapNumbers) *map[int]keyStatement, owner func(R) string) modDataKind {
+	return modDataKind{empty: func(d mod.Data) bool { return len(kind.declared(d)) == 0 }, set: func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
+		numbers := map[int]keyStatement{}
+		*target(&r.numbers) = numbers
+		first := keyOwners(kind.declared(d), owner, kind.key)
+		overrides, err := setModClasses(f, d, kind, func(key string, id int) { numbers[id] = keyStatement{first[key], key} })
 		r.override(overrides)
 		return err
 	}}
@@ -202,22 +199,16 @@ var modDataAppliers = map[string]modDataKind{
 			return checkRowSpeakers(d.Towns, catalog)
 		},
 	},
-	"structures": classStep(structureClassKind, func(d mod.Data, n *mapNumbers) ([]mod.Structure, map[int]keyStatement) {
-		n.structures = map[int]keyStatement{}
-		return d.Structures.Structures, n.structures
-	}, func(r mod.Structure) string { return r.Mod }),
+	"structures": classStep(structureClassKind, func(n *mapNumbers) *map[int]keyStatement { return &n.structures }, func(r mod.Structure) string { return r.Mod }),
 	"dolls": {
 		empty: func(d mod.Data) bool { return d.Dolls.Empty() }, ready: hasArchives,
 		lacks: errors.New("the install has no figure folders for the mods' dolls"),
 		set:   func(f *FrontEnd, d mod.Data, _ *ModDataReport) error { return f.setModDolls(d.Dolls) },
 	},
-	"objects": classStep(objectClassKind, nil, nil),
-	"creatures": classStep(creatureClassKind, func(d mod.Data, n *mapNumbers) ([]mod.Creature, map[int]keyStatement) {
-		n.units = map[int]keyStatement{}
-		return d.Creatures.Creatures, n.units
-	}, func(r mod.Creature) string { return r.Mod }),
-	"terrain":  {set: func(f *FrontEnd, d mod.Data, _ *ModDataReport) error { return f.setModTerrain(d.Terrain) }},
-	"settings": {},
+	"objects":   classStep(objectClassKind, func(n *mapNumbers) *map[int]keyStatement { return &n.scenery }, func(r mod.Object) string { return r.Mod }),
+	"creatures": classStep(creatureClassKind, func(n *mapNumbers) *map[int]keyStatement { return &n.units }, func(r mod.Creature) string { return r.Mod }),
+	"terrain":   {set: func(f *FrontEnd, d mod.Data, _ *ModDataReport) error { return f.setModTerrain(d.Terrain) }},
+	"settings":  {},
 }
 
 func (r *ModDataReport) override(list []mod.Override) {

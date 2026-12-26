@@ -57,7 +57,7 @@ type modCreature struct {
 // row the Units table, under one id that is its class and its type id.
 var creatureClassKind = modClassKind[mod.Creature, *modCreature]{
 	noun: "creatures", registry: "unit", behaviour: false,
-	empty: func(d mod.Data) bool { return d.Creatures.Empty() },
+	declared: func(d mod.Data) []mod.Creature { return d.Creatures.Creatures },
 	rows: func(d mod.Data) ([]mod.Creature, []mod.Override, map[string]int, error) {
 		records, overrides, err := mod.MergeCreatures(d.Creatures)
 		return records, overrides, mod.CreatureIDs(d.Creatures), err

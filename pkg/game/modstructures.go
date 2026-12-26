@@ -25,7 +25,7 @@ type modClassKind[R, C any] struct {
 	noun      string // the rows, as a refusal names them
 	registry  string // the install registry the rows join, as a refusal names it
 	behaviour bool   // the ids skip those the world reads as behaviour
-	empty     func(mod.Data) bool
+	declared  func(mod.Data) []R
 	rows      func(mod.Data) (rows []R, overrides []mod.Override, ordinals map[string]int, err error)
 	key       func(R) string
 	nameKey   func(R) string
@@ -39,7 +39,7 @@ type modClassKind[R, C any] struct {
 // set and the Buildings table.
 var structureClassKind = modClassKind[mod.Structure, *terrain.StructureClass]{
 	noun: "structures", registry: "structure", behaviour: true,
-	empty: func(d mod.Data) bool { return d.Structures.Empty() },
+	declared: func(d mod.Data) []mod.Structure { return d.Structures.Structures },
 	rows: func(d mod.Data) ([]mod.Structure, []mod.Override, map[string]int, error) {
 		records, overrides, err := mod.MergeStructures(d.Structures)
 		return records, overrides, mod.StructureIDs(d.Structures), err
@@ -110,7 +110,7 @@ func modClassIDs(first, count int, noun string, behaviour bool) ([]int, error) {
 		}
 	}
 	if len(ids) < count {
-		return nil, fmt.Errorf("the mods declare %d %s and the install leaves room for %d", count, noun, len(ids))
+		return ids, fmt.Errorf("the mods declare %d %s and the install leaves room for %d", count, noun, len(ids))
 	}
 	return ids, nil
 }
@@ -131,20 +131,33 @@ func modRowName(d mod.Data, a *Archives, nameKey string) string {
 	return nameKey
 }
 
+type modClassRow interface {
+	Errorf(field, format string, args ...any) error
+}
+
 // setModClasses adds the mods' rows of kind to the install's registry, each
 // under its runtime class id, so the map's records resolve, draw, block and
 // take damage as an install class does.
-func setModClasses[R, C any](f *FrontEnd, d mod.Data, kind modClassKind[R, C], record ...func(string, int)) ([]mod.Override, error) {
+func setModClasses[R modClassRow, C any](f *FrontEnd, d mod.Data, kind modClassKind[R, C], record ...func(string, int)) ([]mod.Override, error) {
 	records, overrides, ordinals, err := kind.rows(d)
 	if err != nil {
 		return nil, err
 	}
 	first, join, ok := kind.open(f)
 	if !ok {
-		return nil, fmt.Errorf("the install has no %s registry for the mods to add to", kind.registry)
+		err := fmt.Errorf("the install has no %s registry for the mods to add to", kind.registry)
+		if rows := kind.declared(d); len(rows) != 0 {
+			return nil, rows[0].Errorf("key", "%v", err)
+		}
+		return nil, err
 	}
 	ids, err := modClassIDs(first, len(ordinals), kind.noun, kind.behaviour)
 	if err != nil {
+		for _, row := range kind.declared(d) {
+			if key := kind.key(row); ordinals[key] == len(ids) {
+				return nil, row.Errorf("key", "%s %q: %v", kind.registry, key, err)
+			}
+		}
 		return nil, err
 	}
 	placed := make([]int, len(records))

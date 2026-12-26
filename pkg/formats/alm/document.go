@@ -109,6 +109,7 @@ func ScriptItemValue(word, own uint16) uint32 {
 type Moves struct {
 	Units      map[int]int
 	Structures map[int]int
+	Scenery    map[int]int
 	Items      map[ItemKey]ItemKey
 	Materials  map[uint16]uint16
 }
@@ -128,7 +129,7 @@ func (m Moves) item(word, own uint16, collect bool) (uint16, uint16, bool) {
 
 // Empty reports that m moves nothing.
 func (m Moves) Empty() bool {
-	return len(m.Units) == 0 && len(m.Structures) == 0 && len(m.Items) == 0 && len(m.Materials) == 0
+	return len(m.Units) == 0 && len(m.Structures) == 0 && len(m.Scenery) == 0 && len(m.Items) == 0 && len(m.Materials) == 0
 }
 
 func movedNumber[T comparable](numbers map[T]T, key T, collect bool) (T, bool) {
@@ -141,7 +142,7 @@ func movedNumber[T comparable](numbers map[T]T, key T, collect bool) (T, bool) {
 }
 
 func (d *Document) Numbers() (Moves, error) {
-	out := Moves{Units: map[int]int{}, Structures: map[int]int{}, Items: map[ItemKey]ItemKey{}, Materials: map[uint16]uint16{}}
+	out := Moves{Units: map[int]int{}, Structures: map[int]int{}, Scenery: map[int]int{}, Items: map[ItemKey]ItemKey{}, Materials: map[uint16]uint16{}}
 	err := d.move(out, true)
 	return out, err
 }
@@ -165,6 +166,18 @@ func (d *Document) move(moves Moves, collect bool) error {
 		start, size := d.spans[i].headerOff+RecordHeaderSize, d.spans[i].payloadSize
 		payload := d.data[start : start+size]
 		switch id {
+		case TypeOverlay:
+			if !collect && len(moves.Scenery) == 0 {
+				continue
+			}
+			for j, b := range payload[:min(len(payload), len(m.Overlay))] {
+				if b == 0 {
+					continue
+				}
+				if to, ok := movedNumber(moves.Scenery, int(b), collect); ok {
+					payload[j] = byte(to)
+				}
+			}
 		case TypeObjects:
 			if !collect && len(moves.Structures) == 0 || m.Meta.Count4 == 0 {
 				continue

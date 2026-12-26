@@ -342,7 +342,8 @@ func runMod(m mod.Entry, values []mod.SettingValue, sh *shared, opt Options, dat
 	if err != nil {
 		return false, fmt.Errorf("mod %q: entry %s: %w", id, entry, err)
 	}
-	thread, globals, err := l.execFile(rel, src)
+	thread := l.newThread()
+	globals, err := l.execFile(thread, rel, src)
 	if err != nil {
 		return false, describe(id, err)
 	}
@@ -423,7 +424,7 @@ func (l *loader) load(thread *starlark.Thread, name string) (starlark.StringDict
 	}
 	c := &module{loading: true}
 	l.cache[rel] = c
-	_, c.globals, c.err = l.execFile(rel, src)
+	c.globals, c.err = l.execFile(thread, rel, src)
 	if c.err != nil {
 		c.err = errors.New(where(c.err))
 	}

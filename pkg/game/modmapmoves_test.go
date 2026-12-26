@@ -8,6 +8,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/mapedit"
 	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/words"
@@ -38,6 +39,47 @@ func TestModMapNumbersWarnAndKeepMap(t *testing.T) {
 		for _, part := range []string{"tower", "maps/fort.alm", "winter", "mail", tc.reason} {
 			if !strings.Contains(line, part) {
 				t.Errorf("%s warning %q lacks %q", tc.lang, line, part)
+			}
+		}
+	}
+}
+
+func TestModMapSceneryFollowsItsPackInBothOrders(t *testing.T) {
+	f := &FrontEnd{}
+	f.Statics = &terrain.StaticSet{}
+	f.Statics.Classes[1] = &terrain.StaticClass{}
+	rock := mod.NewObject("rock", "Rock", "rock.png", false)
+	pine := mod.NewObject("pine", "Pine", "pine.png", true)
+	rock.Mod, pine.Mod = "mountain", "forest"
+	for _, format := range []alm.Format{alm.FirstFormat, alm.SecondFormat} {
+		base, err := alm.NewMap(alm.DefaultNewMapOf(format))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ed, err := mapedit.New(base.Write())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for x, code := range []uint16{1, 2} {
+			if err := ed.SetCell(mapedit.GridRaw, mapedit.GridOverlay, x, 0, code); err != nil {
+				t.Fatal(err)
+			}
+		}
+		raw := ed.Bytes()
+		d := mod.Data{Missions: mod.MissionData{Missions: []mod.Mission{{Mod: pine.Mod, Map: "maps/forest.alm", MapBytes: raw}}}}
+		for i, rows := range [][]mod.Object{{pine, rock}, {rock, pine}} {
+			d.Objects.Objects = rows
+			got, warnings := f.mapsOfOwnContent(d)
+			doc, m, err := alm.OpenDocumentMap(got.Missions[0].MapBytes, format)
+			if err != nil || len(warnings) != 0 {
+				t.Fatalf("format %v order %d: %v, %v", format, i, warnings, err)
+			}
+			want := byte(2 + i)
+			if !bytes.Equal(m.Overlay[:3], []byte{1, want, 0}) || !bytes.Equal(raw, ed.Bytes()) {
+				t.Fatalf("format %v order %d: overlay %v or source changed", format, i, m.Overlay[:3])
+			}
+			if used, err := doc.Numbers(); err != nil || len(used.Scenery) != 2 || used.Scenery[int(want)] != int(want) {
+				t.Fatalf("scenery numbers %v, %v", used.Scenery, err)
 			}
 		}
 	}

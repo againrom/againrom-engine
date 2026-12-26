@@ -1997,8 +1997,9 @@ party    = "npc22"
 
 ### Own numbers on a mod's maps
 
-A mod's map names buildings, items (armour, shields, weapons, their material
-pairs and finished things, treasures and document folders in sacks, script item
+A mod's map names buildings, trees, decorations, items (armour, shields,
+weapons, their material pairs and finished things, treasures and document
+folders in sacks, script item
 parameters, and second-game inn offers), the materials a mod adds and creatures
 by the numbers their rows take when only that mod and the mods it `requires` (directly or through another;
 `load-after` does not count) are on, as the editor writes them. With other mods
@@ -2006,8 +2007,9 @@ on, the game translates those numbers at load in one pass to the numbers those
 rows take in the whole set; the file on disk does not change. With one mod or
 none, nothing changes.
 
-If a mod (or a mod it `requires`) edits or overrides a building, item, material
-or creature added by another mod without requiring that mod, its maps are read
+If a mod (or a mod it `requires`) edits or overrides a building, tree,
+decoration, item, material or creature added by another mod without requiring
+that mod, its maps are read
 as written for the whole set and stay untranslated for every kind. The mod
 that added the row still translates as usual, unless another mod outside its
 `requires` set switches one of its added items off (an off item takes no code),
@@ -4550,6 +4552,8 @@ Each row takes the next free byte above the install's highest class, in the orde
 the mods state their distinct keys (off rows included, so switching a row off
 leaves the others their byte). More rows than free bytes up to 255 is refused,
 naming both counts. Unlike structures there are no reserved bytes to skip.
+The map uses the placement bytes of the mod and its requirements. The game
+translates them at load (see Own numbers on a mod's maps).
 
 ```toml
 [[object]]
