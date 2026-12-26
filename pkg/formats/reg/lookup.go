@@ -1,6 +1,7 @@
 package reg
 
 import (
+	"math"
 	"strconv"
 
 	"againrom/pkg/namefold"
@@ -54,10 +55,10 @@ func (r *Reg) lookup(section, key string) (*Node, bool) {
 	return k, true
 }
 
-// GetString looks up a string value at ("section", "key"); an int32 value
-// reads as its decimal digits (R2-ASSET-555). It reports false for a missing
-// section, a missing key, a key of any other type, a directory, and a section
-// that is not itself a directory.
+// GetString reads text or the first string of a list. A number gives its
+// low 32 bits as a signed decimal (REG-108, REG-109, R2-ASSET-555).
+// A missing key or section, a directory and other value types all report
+// false. An empty string list yields empty text.
 func (r *Reg) GetString(section, key string) (string, bool) {
 	n, ok := r.lookup(section, key)
 	switch {
@@ -65,6 +66,13 @@ func (r *Reg) GetString(section, key string) (string, bool) {
 		return "", false
 	case n.Type == TypeInt:
 		return strconv.Itoa(int(n.Int)), true
+	case n.Type == TypeFloat:
+		return strconv.Itoa(int(int32(math.Float64bits(n.Float)))), true
+	case n.Type == TypeStringArray:
+		if len(n.Strs) == 0 {
+			return "", true
+		}
+		return n.Strs[0], true
 	}
 	return n.Str, n.Type == TypeString
 }
@@ -104,14 +112,18 @@ func (n *Node) IntList() ([]int32, bool) {
 	return nil, false
 }
 
-// GetIntArray looks up an int32 array value at ("section", "key"), with the
-// same misses as GetString; a scalar int reads as IntList states. Unlike the other three accessors it returns a
-// fresh copy, since a slice is the one aliasing surface in this API and
-// Node.Ints is the parser's own memory.
+// GetIntArray returns a fresh copy of the elements of IntList. The
+// four-byte getter also accepts a stored string shorter than two bytes as an
+// empty list (REG-106). The byte and word getters reject that type.
+// A missing section, missing key, directory, or unsupported type
+// returns nil and false.
 func (r *Reg) GetIntArray(section, key string) ([]int32, bool) {
 	n, ok := r.lookup(section, key)
 	if !ok {
 		return nil, false
+	}
+	if !n.Dir && n.Type == TypeString && n.rawSz < 2 && len(n.Str) < 2 {
+		return []int32{}, true
 	}
 	ints, ok := n.IntList()
 	if !ok {

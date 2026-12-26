@@ -68,12 +68,12 @@ func (f *File) Projectiles() (ProjectileStore, bool, error) {
 	if err != nil {
 		return ProjectileStore{}, false, err
 	}
-	ids, hasIDs, err := r.ReadLeaf("/Projectiles/IDs")
+	ids, _, err := r.ReadLeaf("/Projectiles/IDs")
 	if err != nil {
 		return ProjectileStore{}, false, err
 	}
 	hasFree = hasFree && !free.Dir && free.Type == reg.TypeInt
-	hasIDs = hasIDs && !ids.Dir && (ids.Type == reg.TypeInt || ids.Type == reg.TypeIntArray)
+	array, hasIDs := ids.IntList()
 	if !hasFree && !hasIDs {
 		return ProjectileStore{}, false, nil
 	}
@@ -82,10 +82,6 @@ func (f *File) Projectiles() (ProjectileStore, bool, error) {
 		store.FreeIndex = uint16(free.Int)
 	}
 	if hasIDs {
-		array := []int32{ids.Int}
-		if ids.Type == reg.TypeIntArray {
-			array = ids.Ints
-		}
 		seen := make(map[uint16]bool, len(array))
 		store.IDs = make([]uint16, 0, len(array))
 		for _, v := range array {

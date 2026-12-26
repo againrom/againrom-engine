@@ -399,7 +399,7 @@ func (t nodeTable) decode(i int, n *Node, raw bool) error {
 	}
 	switch n.Type {
 	case TypeString, TypeIntArray:
-		if n.Type == TypeIntArray && sz%4 != 0 {
+		if raw && n.Type == TypeIntArray && sz%4 != 0 {
 			return fmt.Errorf("reg: node %d: int32 array size %d is not a multiple of 4", i, sz)
 		}
 		if uint64(d)+uint64(sz) > heapSize {

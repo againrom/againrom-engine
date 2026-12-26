@@ -16,14 +16,14 @@ func constructedTown(n int) sav.CityData {
 		actors[i] = uint16(i + 2)
 	}
 	return sav.CityData{Players: []uint16{1}, Objects: []sav.CityObjectData{
-		{Class: "Player", Player: &sav.CityPlayerData{Groups: []sav.CityGroupData{{Raw80: make([]byte, 80), F44: nativeCityPlayerIdentity, Actors: actors}}}},
+		{Class: "Player", Player: &sav.CityPlayerData{Groups: []sav.CityGroupData{expectedTownGroup(actors...)}}},
 	}}
 }
 
-func hireGroupOf(actors ...uint16) sav.CityGroupData {
-	g := cityHireGroup()
-	g.Actors = actors
-	return g
+func expectedTownGroup(actors ...uint16) sav.CityGroupData {
+	raw := make([]byte, 80)
+	raw[0x45] = 1
+	return sav.CityGroupData{Raw80: raw, F44: nativeCityPlayerIdentity, Actors: actors}
 }
 
 func TestLoadedCityGroupsFollowMembersAndGiveEachJoinerAGroup(t *testing.T) {
@@ -60,9 +60,9 @@ func TestLoadedCityGroupsFollowMembersAndGiveEachJoinerAGroup(t *testing.T) {
 		{Raw80: raw(1), F1c: 7, F44: nativeCityPlayerIdentity, Actors: []uint16{3}},
 		{Raw80: raw(2), F44: nativeCityPlayerIdentity, Actors: []uint16{2}},
 		{Raw80: raw(3), F44: nativeCityPlayerIdentity, Actors: []uint16{5}},
-		{Raw80: make([]byte, 80), F44: nativeCityPlayerIdentity, Actors: []uint16{4}},
-		hireGroupOf(6),
-		hireGroupOf(7, 8),
+		expectedTownGroup(4),
+		expectedTownGroup(6),
+		expectedTownGroup(7, 8),
 	}
 	if got := written.Objects[0].Player.Groups; !reflect.DeepEqual(got, want) {
 		t.Fatalf("written groups %+v, want %+v", got, want)
@@ -77,9 +77,9 @@ func TestCityGroupsWithoutALoadedTownPutEachHireInItsOwnGroup(t *testing.T) {
 		t.Fatalf("group order %v", order)
 	}
 	want := []sav.CityGroupData{
-		{Raw80: make([]byte, 80), F44: nativeCityPlayerIdentity, Actors: []uint16{2, 6}},
-		hireGroupOf(3),
-		hireGroupOf(4, 5),
+		expectedTownGroup(2, 6),
+		expectedTownGroup(3),
+		expectedTownGroup(4, 5),
 	}
 	if got := written.Objects[0].Player.Groups; !reflect.DeepEqual(got, want) {
 		t.Fatalf("written groups %+v, want %+v", got, want)

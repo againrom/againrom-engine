@@ -287,6 +287,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Fog edges on slopes now match the original shading more closely.
 - [BASE] Before creating a hero, you can hold the left mouse button and drag across the difficulty pictures to change the selection.
 - [ROM1] The `#create` command now accepts the word `Gold` in any letter case.
+- [BASE] Loading a save with a single projectile number stored instead of a list now restores the right projectile.
 
 ### For map makers and modders
 
@@ -407,6 +408,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A dialogue page can now select a music track with tune= and keep it playing.
 - [BASE] Dialogue pages read up to five characters after tune= when choosing a track.
 - [BASE] Shops roll again when an enchantment has no name. If all weights are zero, the shop spends all 100 attempts before skipping the item.
+- [BASE] For text settings in .reg files, the game reads the first string of a list or the low 32 bits of a floating-point number as a signed integer.
+- [BASE] If an integer list in a .reg file ends partway through a number, the game reads all the complete numbers.
 
 ## 0.180.0
 

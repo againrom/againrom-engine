@@ -89,7 +89,7 @@ func TestNoProjectilesSectionIsNotAnError(t *testing.T) {
 // TestProjectilesAcceptsTheSingletonIDsCompatibilityArm is SAV-PROJLOAD-429's
 // own compatibility case: a kind-2 IDs leaf naming one id.
 func TestProjectilesAcceptsTheSingletonIDsCompatibilityArm(t *testing.T) {
-	dirs := literalWorldDirectories(266)
+	dirs := literalWorldDirectories(10)
 	for i, d := range dirs {
 		if d.name == "Projectiles" {
 			dirs[i].leaves[1] = literalStateLeaf{name: "IDs", kind: 2, word: 266}
@@ -101,7 +101,7 @@ func TestProjectilesAcceptsTheSingletonIDsCompatibilityArm(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("Projectiles() = %v, %v, %v", store, ok, err)
 	}
-	if !reflect.DeepEqual(store.IDs, []uint16{266}) || len(store.Items) != 1 || store.Items[0].ID != 266 {
+	if !reflect.DeepEqual(store.IDs, []uint16{10}) || len(store.Items) != 1 || store.Items[0].ID != 10 || store.Items[0].X != 1000 {
 		t.Fatalf("singleton IDs decoded %+v", store)
 	}
 }

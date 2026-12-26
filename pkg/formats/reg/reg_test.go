@@ -251,8 +251,8 @@ func TestParseTree(t *testing.T) {
 //
 // The double is 0.1, whose binary64 pattern 0x3fb999999999999a has a non-zero
 // mantissa low word, so a swapped pair of words cannot pass. The array's heap
-// offset is 5, deliberately unaligned: the format constrains an array's size to
-// a multiple of 4 and says nothing about its offset.
+// offset is 5, deliberately unaligned. The integer reader takes complete
+// dwords from that offset and ignores any trailing bytes.
 const handLaid = `
 	26 59 41 31   // 0x00 signature = 0x31415926
 	00 00 00 00   // 0x04 rootFirst = 0
@@ -515,6 +515,27 @@ func regDefect(bad synth.RegRawNode, heap []byte) []byte {
 	return synth.RegRaw(0, 4, 17, 4, nodes, heap)
 }
 
+func TestIntegerArrayReadsOnlyCompleteElements(t *testing.T) {
+	r, err := reg.Parse(synth.RegRaw(0, 1, 17, 4, []synth.RegRawNode{
+		{Name: []byte("A"), Kind: 1, Data: 1, Size: 3},
+		{Name: []byte("List"), Kind: 6, Size: 6},
+		{Name: []byte("Short"), Kind: 0, Size: 1},
+		{Name: []byte("Long"), Kind: 0, Size: 2},
+	}, []byte{1, 2, 3, 4, 5, 6}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := r.GetIntArray("A", "List"); !ok || len(got) != 1 || got[0] != 0x04030201 {
+		t.Fatalf("partial array = %v, %v", got, ok)
+	}
+	if got, ok := r.GetIntArray("A", "Short"); !ok || len(got) != 0 {
+		t.Fatalf("short string = %v, %v", got, ok)
+	}
+	if _, ok := r.GetIntArray("A", "Long"); ok {
+		t.Fatal("two-byte string gave an array")
+	}
+}
+
 func TestParseRejectsValues(t *testing.T) {
 	heap := []byte{0x01, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00} // 8 bytes
 
@@ -525,12 +546,6 @@ func TestParseRejectsValues(t *testing.T) {
 		want   []string
 		reject string
 	}{
-		{
-			name: "type 6 with a size that is not a multiple of 4",
-			bad:  synth.RegRawNode{Name: []byte("arr"), Kind: 0x06, Data: 0, Size: 6},
-			heap: heap,
-			want: []string{"node 3"},
-		},
 		{
 			name: "a type-0 heap overrun",
 			bad:  synth.RegRawNode{Name: []byte("str"), Kind: 0x00, Data: 4, Size: 8},

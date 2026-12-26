@@ -228,7 +228,7 @@ func TestWorldStateKnownProjectileLoaderForms(t *testing.T) {
 			case "missing-FreeIndex":
 				dirs[6].leaves = dirs[6].leaves[1:]
 			case "singleton-integer":
-				dirs = literalWorldDirectories(266)
+				dirs = literalWorldDirectories(10)
 				dirs[6].leaves[1] = literalStateLeaf{name: "IDs", kind: 2, word: 266}
 			}
 			raw := literalStateStore(dirs)

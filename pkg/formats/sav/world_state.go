@@ -111,7 +111,10 @@ func narrowWorldProjectiles(state *cityState) (*cityState, error) {
 	if r, ok, err := lookup.read("/Projectiles/IDs"); err != nil {
 		return nil, err
 	} else if ok && r.Value.Kind == 2 {
-		ids = []uint16{uint16(r.Value.Int32)}
+		ids, err = StateWordWords(r.Value)
+		if err != nil {
+			return nil, err
+		}
 	} else if ok && r.Value.Kind == 6 && len(r.Value.Bytes)%4 == 0 {
 		seen := map[uint16]bool{}
 		var kept []byte
@@ -242,7 +245,10 @@ func worldStateShape(state *cityState) ([]stateDirectory, error) {
 			value := r.Value
 			switch value.Kind {
 			case 2:
-				ids = []uint16{uint16(value.Int32)}
+				ids, err = StateWordWords(value)
+				if err != nil {
+					return nil, err
+				}
 			case 6:
 				if len(value.Bytes)/4 > maxWorldStateProjectiles {
 					return nil, fmt.Errorf("sav: world state has more than 65536 projectile IDs")

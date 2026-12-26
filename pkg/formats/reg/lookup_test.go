@@ -74,8 +74,21 @@ func TestAccessors(t *testing.T) {
 		if _, ok := r.GetInt("Global", "Title"); ok {
 			t.Error("GetInt on a string key returned true, want false")
 		}
-		if _, ok := r.GetString("Global", "Scale"); ok {
-			t.Error("GetString on a float key returned true, want false")
+	})
+	t.Run("GetString on numbers and text lists", func(t *testing.T) {
+		tree, err := reg.Parse(synth.RegRaw(0, 1, 17, 4, []synth.RegRawNode{
+			{Name: []byte("A"), Kind: 1, Data: 1, Size: 3},
+			{Name: []byte("Scale"), Kind: 4, Data: 0xfffffffe, Size: 0x3ff00000},
+			{Name: []byte("Names"), Kind: 8, Size: 12},
+			{Name: []byte("Empty"), Kind: 8, Data: 12, Size: 4},
+		}, []byte("\x02\x00\x00\x00one\x00two\x00\x00\x00\x00\x00")))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for key, want := range map[string]string{"Scale": "-2", "Names": "one", "Empty": ""} {
+			if got, ok := tree.GetString("A", key); !ok || got != want {
+				t.Errorf("GetString(A, %s) = %q, %v, want %q, true", key, got, ok, want)
+			}
 		}
 	})
 	t.Run("GetString on an int key gives its digits", func(t *testing.T) {

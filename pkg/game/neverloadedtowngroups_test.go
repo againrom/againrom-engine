@@ -43,7 +43,7 @@ func TestNeverLoadedTownSaveDropsAnEmptiedGroupAndKeepsTheTown(t *testing.T) {
 	}
 	f.Town.cityGroupsLoaded = false
 	f.Town.cityGroups = []cityLiveGroup{
-		{Payload: cityHireGroup(), Members: []string{"left"}},
+		{Payload: cityConstructedGroup(), Members: []string{"left"}},
 		{Payload: cityConstructedGroup(), Members: members},
 	}
 	before := liveGroupIDs(f.Town.cityGroups)

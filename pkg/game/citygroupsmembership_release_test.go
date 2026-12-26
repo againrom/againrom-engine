@@ -126,7 +126,7 @@ func TestReleaseCitySAVDropsAnEmptiedHireGroup(t *testing.T) {
 func TestReconcileCityGroupsLeavesAnUnchangedPartyAlone(t *testing.T) {
 	live := []cityLiveGroup{
 		{Payload: cityConstructedGroup(), Members: []string{"b", "a"}},
-		{Payload: cityHireGroup(), Members: []string{"h"}},
+		{Payload: cityConstructedGroup(), Members: []string{"h"}},
 		{Payload: cityConstructedGroup(), Members: []string{"c"}},
 	}
 	live[2].Payload.Raw80[3] = 9

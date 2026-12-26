@@ -10,22 +10,25 @@ import (
 	"againrom/pkg/sim"
 )
 
-// cityHireGroup is the group a tavern hire adds under the Player (SAV-617).
-// Every hire group in the lawful town corpus holds 80 AI bytes that are zero
-// but for byte 0x45, which is 1, and the pointer at 0x4c, which LOAD replaces
-// (SAV-GRPAI-563) and this writes as 0. The selector +1c has no constructor
-// value (SAV-GRPALLOC-577); it is written 0, as the constructed group writes it.
-func cityHireGroup() sav.CityGroupData {
-	raw := make([]byte, 80)
-	raw[0x45] = 1
-	return sav.CityGroupData{Raw80: raw, F44: nativeCityPlayerIdentity}
+// cityConstructedGroup gives the initial party, a joining companion and a
+// hired squad the same empty Group under the town Player (SAV-1772, R2-ENGINE-3611).
+// The dispatch gate at +0x45 starts at one. Both of its order lists start empty.
+// The selector has no constructor value (SAV-GRPALLOC-577), so a fresh
+// Group uses zero. A Group brought back from a mission or read from a
+// save keeps its saved AI bytes, orders and selector instead.
+//
+// The 80 bytes on disk include a list pointer at +0x4c. LOAD replaces
+// it (SAV-GRPAI-563), so the last four bytes stay zero.
+func cityConstructedGroup() sav.CityGroupData {
+	return cityGroupPayload(sim.RootGroupRecord(0, 0))
 }
 
-// cityConstructedGroup is the group a town holds when nothing else places a
-// party member: the group of a town with no recorded groups, and the new group
-// of each member who joins.
-func cityConstructedGroup() sav.CityGroupData {
-	return sav.CityGroupData{Raw80: make([]byte, 80), F44: nativeCityPlayerIdentity}
+func cityGroupPayload(g sim.SavedGroup) sav.CityGroupData {
+	// Copy the AI bytes so the town keeps its group after a mission.
+	raw := make([]byte, 80)
+	copy(raw, g.AI[:])
+	return sav.CityGroupData{Words20: g.Words, Raw80: raw, Words3c: g.Path,
+		F1c: g.Selector, F44: nativeCityPlayerIdentity}
 }
 
 // cityLiveGroup is one of the Player's groups as current town state: the
@@ -81,7 +84,7 @@ func reconcileCityGroups(groups []cityLiveGroup, party []mapload.PartyMember) ([
 			if !ok {
 				k = len(out)
 				hireGroup[p.TavernType()] = k
-				out, members = append(out, cityLiveGroup{Payload: cityHireGroup()}), append(members, nil)
+				out, members = append(out, cityLiveGroup{Payload: cityConstructedGroup()}), append(members, nil)
 			}
 			g = k
 		case g < 0:
@@ -189,11 +192,7 @@ func (t *Town) takeMissionGroups(w *sim.World, party []mapload.PartyMember, ids 
 		if len(live) == 0 {
 			continue
 		}
-		// The list pointer at +4c, which LOAD replaces, is written as 0.
-		raw := make([]byte, 80)
-		copy(raw, g.AI[:])
-		out = append(out, cityLiveGroup{Members: live, Payload: sav.CityGroupData{Words20: g.Words, Raw80: raw,
-			Words3c: g.Path, F1c: g.Selector, F44: nativeCityPlayerIdentity}})
+		out = append(out, cityLiveGroup{Members: live, Payload: cityGroupPayload(g)})
 	}
 	if len(out) != 0 {
 		t.cityGroups = out

@@ -310,7 +310,7 @@ func nativeCityDataConstruct(roster, hired []mapload.PartyMember, table *mapload
 	objects := make([]sav.CityObjectData, 0, len(combined)+1)
 	objects = append(objects, sav.CityObjectData{Class: "Player", Player: &sav.CityPlayerData{
 		Name: "Player", Fixed: fixed, Raw32: playerSettings,
-		Groups: []sav.CityGroupData{{Raw80: make([]byte, 80), F44: nativeCityPlayerIdentity}},
+		Groups: []sav.CityGroupData{cityConstructedGroup()},
 		Diary:  nativeCityDiary(table),
 	}})
 	actors := make([]uint16, 0, len(combined))
@@ -357,7 +357,7 @@ func nativeCityDataConstruct(roster, hired []mapload.PartyMember, table *mapload
 	if len(hired) > 0 {
 		// SAV-617: the hire creates one new group under the Player holding
 		// the new actors; the Player's own record is unchanged.
-		hire := cityHireGroup()
+		hire := cityConstructedGroup()
 		hire.Actors = actors[len(roster):]
 		objects[0].Player.Groups = append(objects[0].Player.Groups, hire)
 	}

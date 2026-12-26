@@ -227,7 +227,7 @@ func secondLoadedRecords(sf *sav.File, town bool) (*secondKeptRecords, error) {
 		var selected []int32
 		stated := false
 		if store, ok := sf.StateStore(); ok {
-			selected, stated = store.GetIntArray("Objects", "Selection")
+			selected, stated = store.Section("Objects").Child("Selection").IntList()
 		}
 		if len(selected) > maxSecondKeptRows {
 			return nil, fmt.Errorf("second-game save selects %d actors", len(selected))

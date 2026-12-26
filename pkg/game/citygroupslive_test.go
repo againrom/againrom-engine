@@ -52,8 +52,10 @@ func TestReconcileCityGroupsFollowsPartyChanges(t *testing.T) {
 	if groups[0].Payload.Raw80[0] != 1 || groups[1].Payload.Raw80[0] != 2 || groups[2].Payload.Raw80[0] != 3 {
 		t.Fatal("a kept group lost its own field values")
 	}
-	if !slices.Equal(groups[3].Payload.Raw80, cityConstructedGroup().Raw80) || !slices.Equal(groups[4].Payload.Raw80, cityHireGroup().Raw80) {
-		t.Fatal("a hire group does not carry the hire fields")
+	for _, g := range groups[3:] {
+		if !slices.Equal(g.Payload.Raw80, expectedTownGroup().Raw80) {
+			t.Fatalf("new group %v has AI bytes %x", g.Members, g.Payload.Raw80)
+		}
 	}
 	// The hired groups stay, empty, when their members leave, and a second
 	// reconcile of the result changes nothing.
@@ -144,7 +146,7 @@ func TestCityGroupsSurviveUnavailableProvenance(t *testing.T) {
 
 func TestRefundCityGroupsKeepsUnrelatedGroupsAndSurvivors(t *testing.T) {
 	group := func(mark byte, ids ...string) cityLiveGroup {
-		g := cityLiveGroup{Payload: cityHireGroup(), Members: ids}
+		g := cityLiveGroup{Payload: cityConstructedGroup(), Members: ids}
 		g.Payload.Raw80[0] = mark
 		return g
 	}
