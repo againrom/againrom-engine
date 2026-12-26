@@ -101,7 +101,7 @@ func TestEditorPublishUsesThePackerAndRequiresSaveAndReplaceSeparately(t *testin
 }
 
 func TestEditorPublishRefusesBrokenOrAmbiguousInputsWithoutReplacingRES(t *testing.T) {
-	for _, kind := range []string{"broken-chain", "missing-map", "duplicate-id", "install-output", "script-failure"} {
+	for _, kind := range []string{"broken-chain", "missing-map", "duplicate-id", "install-output", "script-failure", "write-failure"} {
 		t.Run(kind, func(t *testing.T) {
 			f, e := workspaceFixture(t)
 			source := writeEditorProjectFixture(t, e)
@@ -117,6 +117,12 @@ func TestEditorPublishRefusesBrokenOrAmbiguousInputsWithoutReplacingRES(t *testi
 			file := publishEditorFixture(t, e, out)
 			before, _ := os.ReadFile(file)
 			switch kind {
+			case "write-failure":
+				if _, err := s.SetWorkspaceField("package", "gold", "73"); err != nil {
+					t.Fatal(err)
+				}
+				holdFile(t, filepath.Join(working, mod.MissionsFile))
+				t.Cleanup(s.inspector.leaveRecovery)
 			case "broken-chain":
 				_, _ = s.SetWorkspaceField("package", "after", "26")
 			case "missing-map":
@@ -147,6 +153,17 @@ func TestEditorPublishRefusesBrokenOrAmbiguousInputsWithoutReplacingRES(t *testi
 			var ask *ui.WorkspaceConfirmation
 			if err == nil || errors.As(err, &ask) {
 				t.Fatal("invalid Publish reached replacement confirmation", err)
+			}
+			var recovered *ui.RecoveredSave
+			if kind == "write-failure" {
+				if !errors.As(err, &recovered) || recovered.Copy == "" || !strings.Contains(err.Error(), recovered.Copy) || !s.Dirty() {
+					t.Fatalf("failed write lost the recovery notice or edits: %v", err)
+				}
+				if rows := tree(t, recovered.Copy)[mod.MissionsFile]; !strings.Contains(rows, "73") {
+					t.Fatalf("recovered mission lacks the gold edit: %q", rows)
+				}
+			} else if errors.As(err, &recovered) {
+				t.Fatalf("validation triggered recovery: %v", err)
 			}
 			if got, _ := os.ReadFile(file); !bytes.Equal(got, before) {
 				t.Fatal("refusal changed published RES")

@@ -220,6 +220,24 @@ func (s *mapInspectionEdits) recoveryFiles() (string, map[string][]byte) {
 			lay(map[string][]byte{rel: text})
 		}
 	case d != nil:
+		for _, t := range s.openEdits() {
+			if t == s || t.model == nil {
+				continue
+			}
+			m, ok := t.ownMission(d)
+			if !ok || m.Map != "" || !t.MapDirty() {
+				continue
+			}
+			at := t.place().Free(s.projectFiles(d)).Map
+			d.placeDrafts(m, at)
+			d.Files[at] = t.recoveryMap()
+			for i := range d.Missions {
+				if d.Missions[i].RowID() == m.RowID() {
+					d.Missions[i].Map = at
+					break
+				}
+			}
+		}
 		place := ""
 		if s.model != nil && s.unplacedMap() {
 			place = s.place().Free(s.projectFiles(d)).Map

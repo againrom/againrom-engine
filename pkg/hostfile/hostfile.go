@@ -122,7 +122,7 @@ type File struct {
 	// Stream, for a Direct file under Refuse, writes the bytes into the
 	// created file in place of Data.
 	Stream func(io.Writer) error
-	// Keep leaves a Direct file under Refuse as written when the Set fails.
+	// Keep retains a swapped folder's backup or a failed Direct Refuse write.
 	Keep bool
 }
 
@@ -485,7 +485,9 @@ func (t *txn) swapFolder(f File) error {
 		}
 		return err
 	}
-	_ = os.RemoveAll(f.Backup)
+	if !f.Keep {
+		_ = os.RemoveAll(f.Backup)
+	}
 	return nil
 }
 

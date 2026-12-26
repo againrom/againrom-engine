@@ -158,6 +158,10 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] When a mod map has damaged sacks, the editor keeps a copy of the original file before saving the readable sacks, even without the game archives.
+- [BASE] Two missions with no map file yet now keep their map edits, pages, variable labels and dialogues separate.
+- [BASE] If Save and publish cannot write your edits, the editor tries to keep a recovery copy and tells you where it is or why the copy failed.
+- [BASE] Saving a packed mod keeps the previous folder of the same name in a separate location shown by the editor. Files found only in that folder stay out of the saved mod.
 - [ROM2] Scenarios run without a window can now report the current town, check the open shop and select items by code.
 - [BASE] In a shop, scenarios run without a window can now list the command buttons and press them by name.
 - [BASE] Mod warnings now name the map and explain why its numbers could not be updated for other active mods. In mod tables, a space and an underscore now match in row names.

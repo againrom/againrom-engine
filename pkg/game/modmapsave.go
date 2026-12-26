@@ -450,8 +450,8 @@ func (s *mapInspectionEdits) placeInMod() string {
 		if d.Selected < 0 {
 			w.Project.Loose = rel
 		} else {
+			w.Project.placeDrafts(d.Missions[d.Selected], rel)
 			w.Project.Missions[d.Selected].Map = rel
-			w.Project.placeDrafts(rel)
 		}
 		s.workspace, s.workspaceImage = w, workspaceBytes(w)
 	}
@@ -533,6 +533,9 @@ func (s *mapInspectionEdits) saveProject(alone bool) (string, error) {
 		}
 	}
 	plan := missionPackagePlan{Source: m.dir, Owned: true, Unchecked: true}
+	plan.Kept = func(rel, copy string) {
+		problems = append(problems, s.noteDiskCopy(rel, copy))
+	}
 	if err := x.writeEditorProject(m.dir, m.id, old, map[string][]byte{e.Map: b}, plan, true); err != nil {
 		return "", fmt.Errorf("%s: %w", fmt.Sprintf(x.word("editor.mod.err.mod"), m.id), err)
 	}

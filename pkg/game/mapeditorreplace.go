@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
 	"os"
 	"path"
@@ -149,47 +148,6 @@ func (x *MapInspector) keepCopy(files map[string][]byte) (string, error) {
 	return at, nil
 }
 
-// keepModFolder is keepCopy of every file of the mod folder dir, hidden ones
-// too, under the folder's own name, so the copy opens as the mod it was. A dir
-// that is a link is read through it; a linked folder inside is not. why is what
-// the copy lacks, and at is empty when no copy was made.
-func (x *MapInspector) keepModFolder(dir string) (at string, why error) {
-	files := map[string][]byte{}
-	// The walk of an fs.FS follows a linked root, filepath.WalkDir does not.
-	_ = fs.WalkDir(os.DirFS(dir), ".", func(rel string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			var b []byte
-			if b, err = readKept(filepath.Join(dir, filepath.FromSlash(rel)), rel); err == nil {
-				files[path.Join(filepath.Base(dir), rel)] = b
-			}
-		}
-		if err != nil {
-			why = err
-		}
-		return nil
-	})
-	if len(files) == 0 {
-		return "", why
-	}
-	at, err := x.keepCopy(files)
-	if err != nil {
-		return "", err
-	}
-	return at, why
-}
-
-// readKept reads the entry rel of a folder being copied, at name.
-func readKept(name, rel string) ([]byte, error) {
-	st, err := os.Stat(name)
-	if err != nil {
-		return nil, err
-	}
-	if st.IsDir() || st.Mode()&(fs.ModeNamedPipe|fs.ModeSocket|fs.ModeDevice) != 0 {
-		return nil, wordErr("editor.mod.nocopy.link", rel)
-	}
-	return os.ReadFile(name)
-}
-
 func (k *replacedMap) path(name string) string {
 	return filepath.Join(filepath.Dir(k.target), filepath.FromSlash(name))
 }
@@ -280,30 +238,6 @@ func (s *mapInspectionEdits) noteReplaced(k *replacedMap) {
 	default:
 		s.addSaveNote(fmt.Sprintf(x.word("editor.save.replacednocopy"), name, x.inLanguage(k.why)))
 	}
-}
-
-// noteFolderBeside is what the next save says of the folder a packed mod is
-// saved into: the link it is, and the copy of the files it held.
-func (s *mapInspectionEdits) noteFolderBeside(dir, at string, why error) {
-	x := s.inspector
-	var notes []string
-	if st, err := os.Lstat(dir); err == nil && st.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0 {
-		if to, err := os.Readlink(dir); err == nil {
-			if !filepath.IsAbs(to) {
-				to = filepath.Join(filepath.Dir(dir), to)
-			}
-			notes = append(notes, fmt.Sprintf(x.word("editor.mod.folderlink"), dir, to))
-		}
-	}
-	switch {
-	case why == nil && at != "":
-		notes = append(notes, fmt.Sprintf(x.word("editor.mod.folderkept"), dir, at))
-	case why != nil && at != "":
-		notes = append(notes, fmt.Sprintf(x.word("editor.mod.folderpartkept"), dir, x.inLanguage(why), at))
-	case why != nil:
-		notes = append(notes, fmt.Sprintf(x.word("editor.mod.foldernocopy"), dir, x.inLanguage(why)))
-	}
-	s.folderKept, s.folderNote = at, strings.Join(notes, ". ")
 }
 
 // ReplacedCopy is the folder that keeps the map file the last save wrote

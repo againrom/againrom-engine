@@ -241,3 +241,37 @@ func TestSaveOfAMapWithDamagedSacksKeepsTheEditAndTheOldFile(t *testing.T) {
 		}
 	}
 }
+
+func TestModMapWithDamagedSacksKeepsOriginalWithoutArchives(t *testing.T) {
+	f, _ := workspaceFixture(t)
+	x := f.x
+	x.archives = nil
+	dir := writeEditorMod(t, t.TempDir(), treeModMissions)
+	file := filepath.Join(dir, "maps", "en", "map.alm")
+	damaged := damagedSacksMap()
+	writeFileAll(t, file, damaged)
+	if err := x.SetMod(dir); err != nil {
+		t.Fatal(err)
+	}
+	doc, err := x.Open(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := doc.Edits.(*mapInspectionEdits)
+	if _, err := s.SetWorkspaceField("metadata", "name", "Kept"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SaveInPlace(); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(file); err != nil || damagedSacks(b) || !bytes.Contains(b, []byte("Kept")) {
+		t.Fatalf("map after save: %v", err)
+	}
+	copies, _ := filepath.Glob(file + ".disk-*")
+	if len(copies) != 1 || !strings.Contains(s.SaveNote(), copies[0]) {
+		t.Fatalf("copies %v, note %q", copies, s.SaveNote())
+	}
+	if b, err := os.ReadFile(copies[0]); err != nil || !bytes.Equal(b, damaged) {
+		t.Fatalf("original map not kept: %v", err)
+	}
+}

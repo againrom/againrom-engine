@@ -80,17 +80,25 @@ func (s *mapInspectionEdits) ownMission(d *editorModDocument) (mod.Mission, bool
 	return mod.Mission{}, false
 }
 
+// Until a row has a map file, its key gives its drafts a private stem.
+func draftPlace(m mod.Mission) mod.MissionPlace {
+	if m.Map == "" {
+		return mod.MissionPlace{Map: ".draft-" + m.RowID() + ".pending"}
+	}
+	return mod.MissionPlace{Map: m.Map}
+}
+
 // mapDraftNames is the drafts of project d that belong to the map of row m:
 // the map, its companions and the pages of its Texts folder.
 func (x *MapInspector) mapDraftNames(d *editorModDocument, m mod.Mission) []string {
-	place := mod.MissionPlace{Map: m.Map}
+	place := draftPlace(m)
 	texts := ""
 	if t := strings.ReplaceAll(m.Texts, "{lang}", x.pageLanguage()); t != "" {
 		texts = namefold.ModTree(path.Clean(t))
 	}
 	var names []string
 	for name := range d.Files {
-		if name == m.Map || place.Companion(name) || texts != "" && namefold.ModTree(path.Dir(name)) == texts {
+		if name == place.Map || place.Companion(name) || texts != "" && namefold.ModTree(path.Dir(name)) == texts {
 			names = append(names, name)
 		}
 	}
@@ -167,10 +175,11 @@ func (s *mapInspectionEdits) MapDirty() bool {
 		if saved.Project != nil {
 			drafts = append(drafts, s.ownDrafts(saved.Project, m)...)
 		}
+		file := draftPlace(m).Map
 		for _, name := range drafts {
 			was, held := base[name]
 			now, holds := d.Files[name]
-			if name != m.Map && (held != holds || !bytes.Equal(was, now)) {
+			if name != file && (held != holds || !bytes.Equal(was, now)) {
 				dirty = true
 			}
 		}
@@ -263,14 +272,15 @@ func (s *mapInspectionEdits) Shown(left ui.InspectionEdits, open []ui.Inspection
 	}
 	p := from.workspace.Project.clone()
 	if m, ok := from.ownMission(p); ok && from.model != nil {
+		name := draftPlace(m).Map
 		if bytes.Equal(from.saved, from.model.Bytes()) {
-			delete(p.Files, m.Map)
+			delete(p.Files, name)
 		} else {
 			b, err := from.mapBytes(mapDraft)
 			if err != nil {
 				return err
 			}
-			p.Files[m.Map] = b
+			p.Files[name] = b
 		}
 	}
 	if !slices.Contains(x.openMaps, from) {

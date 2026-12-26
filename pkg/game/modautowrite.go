@@ -2,6 +2,7 @@ package game
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path"
@@ -9,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"againrom/pkg/hostfile"
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
 	"againrom/pkg/ui"
@@ -95,29 +97,31 @@ func (s *mapInspectionEdits) makeMod(made *madeFolders) (string, error) {
 	return s.source, nil
 }
 
-// unpackBeside makes the folder beside the open packed mod the open mod. A
-// folder of that name that is there already may hold the author's own newer
-// work: its files are copied first, and the next save says where they are, or
-// why there is no copy.
+// unpackBeside opens a fresh copy of the pack and keeps the previous folder
+// intact under its own name beside it.
 func (s *mapInspectionEdits) unpackBeside() error {
 	x := s.inspector
-	old, kept, beside := x.mod, "", false
-	var lacks error
+	old := x.mod
 	target := filepath.Join(filepath.Dir(old.dir), old.id)
-	if _, err := os.Lstat(target); errors.Is(err, os.ErrNotExist) {
-		if err := s.copyPacked(target, false); err != nil {
-			return err
-		}
-	} else if err != nil {
+	st, err := os.Lstat(target)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
-	} else {
-		beside = true
-		kept, lacks = x.keepModFolder(target)
+	}
+	if err == nil && hostfile.IsFile(st) {
+		return wordErr("editor.err.tp.notmodfolder", target)
+	}
+	var kept string
+	if err := s.copyPacked(target, st != nil, &kept); err != nil {
+		return err
+	}
+	s.folderKept, s.folderNote = kept, ""
+	if kept != "" {
+		s.folderNote = fmt.Sprintf(x.word("editor.mod.folderkept"), target, kept)
 	}
 	entry, had := old.entryFor(s.source)
 	if err := x.SetMod(target); err != nil {
-		if kept != "" {
-			_ = os.RemoveAll(kept)
+		if s.folderNote != "" {
+			return fmt.Errorf("%s: %w", s.folderNote, err)
 		}
 		return err
 	}
@@ -130,17 +134,13 @@ func (s *mapInspectionEdits) unpackBeside() error {
 	} else if rel := old.pathIn(s.source); rel != "" {
 		s.source = filepath.Join(target, filepath.FromSlash(rel))
 	}
-	s.folderKept, s.folderNote = "", ""
-	if beside {
-		s.noteFolderBeside(target, kept, lacks)
-	}
 	if s.folderNote == "" {
 		s.saveNote = x.word("editor.mod.unpacked") + " " + target
 	}
 	return nil
 }
 
-func (s *mapInspectionEdits) copyPacked(target string, replace bool) error {
+func (s *mapInspectionEdits) copyPacked(target string, replace bool, kept *string) error {
 	x := s.inspector
 	tree, err := mod.OpenTree(x.mod.dir)
 	if err != nil {
@@ -166,7 +166,22 @@ func (s *mapInspectionEdits) copyPacked(target string, replace bool) error {
 		return err
 	}
 	plan := missionPackagePlan{Check: x.admitMissionPackage, Word: x.word, ReplaceAll: replace}
-	return x.writeEditorProject(folder, x.mod.id, nil, files, plan, replace)
+	if kept != nil && replace {
+		plan.Unchecked = true
+		plan.KeepFolder, err = hostfile.NewStage(filepath.Dir(folder), ".replaced-*")
+		if err != nil {
+			return err
+		}
+	}
+	err = x.writeEditorProject(folder, x.mod.id, nil, files, plan, replace)
+	if plan.KeepFolder != "" {
+		if err != nil {
+			_ = os.Remove(plan.KeepFolder)
+		} else {
+			*kept = plan.KeepFolder
+		}
+	}
+	return err
 }
 
 func (s *mapInspectionEdits) writableMod() error {

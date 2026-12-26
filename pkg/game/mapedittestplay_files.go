@@ -31,6 +31,7 @@ type testPlayFileRecord struct {
 
 type missionPackagePlan struct {
 	ID, Record, Source         string
+	KeepFolder                 string
 	Files                      map[string][]byte
 	Check                      func(modrt.Result) error
 	Kept                       func(rel, copy string)  // told of a file changed on the disk that was kept as copy; nil refuses it
@@ -345,6 +346,9 @@ func installMissionPackage(stage, folder, id string, owned bool, plans ...missio
 	row := hostfile.File{Path: folder, Folder: filepath.Join(stage, id)}
 	if owned {
 		row.Backup = filepath.Join(stage, "previous")
+		if len(plans) != 0 && plans[0].KeepFolder != "" {
+			row.Backup, row.Keep = filepath.Join(plans[0].KeepFolder, id), true
+		}
 	}
 	_, err := hostfile.Commit(hostfile.Set{
 		Files:   []hostfile.File{row},
@@ -482,7 +486,7 @@ func (x *MapInspector) writeEditorProject(folder, id string, old []string, files
 		}
 		plan.InPlace = true
 		if x.mod != nil && sameSaveName(x.mod.dir, folder) {
-			if plan.Kept != nil && x.archives != nil {
+			if plan.Kept != nil {
 				copies, drop, err := x.mod.keepDiskFiles(files)
 				defer func() {
 					if said != nil {

@@ -44,8 +44,7 @@ func (d *editorModDocument) current(p editorPackageSpec, word func(string) strin
 
 // ownMap is the path in the mod of the map the edits hold: the selected row's
 // map, or the loose map when no row is selected. It is empty when neither
-// names one. It is the one place that says whose companion files (dialogues)
-// belong to the open map.
+// names one. A row without a path keeps its edits at draftPlace.
 func (d *editorModDocument) ownMap() string {
 	if d.Selected < 0 {
 		return d.Loose
@@ -323,7 +322,7 @@ func (s *mapInspectionEdits) retainedPackageFiles(b []byte, left ...func(d *edit
 	}
 	if m.Map == "" && s.model != nil {
 		to := s.place().Free(s.projectFiles(d)).Map
-		if d.placeDrafts(to) || !bytes.Equal(b, s.saved) {
+		if d.placeDrafts(m, to) || !bytes.Equal(b, s.saved) {
 			m.Map = to
 		}
 	}
@@ -359,13 +358,12 @@ func (s *mapInspectionEdits) retainedPackageFiles(b []byte, left ...func(d *edit
 	return finish(m, layout)
 }
 
-// placeDrafts moves the texts, labels and dialogues drafted for a mission row
-// that had no map beside its map at rel, and reports whether it held any:
-// without a stem their names begin with a dot, and the mod reader passes such
-// names by.
-func (d *editorModDocument) placeDrafts(rel string) bool {
-	from, to := mod.MissionPlace{}, mod.MissionPlace{Map: rel}
-	moved := false
+// placeDrafts moves one row's companions beside the map at rel.
+// The save supplies fresh bytes for the map itself.
+func (d *editorModDocument) placeDrafts(m mod.Mission, rel string) bool {
+	from, to := draftPlace(m), mod.MissionPlace{Map: rel}
+	_, moved := d.Files[from.Map]
+	delete(d.Files, from.Map)
 	for _, name := range slices.Collect(maps.Keys(d.Files)) {
 		at := ""
 		if rest, ok := strings.CutPrefix(name, from.Pages("")+"/"); ok {

@@ -58,7 +58,7 @@ func (s *mapInspectionEdits) publishEditorMod(action, value string) (err error) 
 		if action != "publish-save" || value != "confirmed" {
 			return &ui.WorkspaceConfirmation{Action: "publish-save", Message: x.word("editor.mod.asksave"), Confirm: x.word("editor.mod.savepublish")}
 		}
-		if _, err := s.saveWorkspacePackage(x.mod.dir); err != nil {
+		if _, err := s.saveWorkspacePackage(x.mod.dir, packageSaveOptions{publish: true}); err != nil {
 			return err
 		}
 		saved = true

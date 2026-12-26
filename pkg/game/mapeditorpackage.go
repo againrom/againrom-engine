@@ -282,7 +282,7 @@ func (s *mapInspectionEdits) unpackMod(action, value string) (*ui.InspectionDocu
 	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
-	if err := s.copyPacked(target, replace); err != nil {
+	if err := s.copyPacked(target, replace, nil); err != nil {
 		return nil, err
 	}
 	d, err := s.openWorkspace(target)
@@ -348,7 +348,8 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 	}
 	var candidate *ui.InspectionDocument
 	var err error
-	if b, ok := w.Project.Files[entry.Map]; ok {
+	place := draftPlace(entry)
+	if b, ok := w.Project.Files[place.Map]; ok {
 		candidate, err = x.inspect(b, source)
 	} else {
 		candidate, err = x.Open(source)
@@ -371,14 +372,14 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 	w.takePages(next.workspace)
 	kept := next.workspace.Variables
 	s.openDialogues(w, source)
-	if b, drafted := w.Project.Files[mod.MapLabelFile(entry.Map)]; drafted {
+	if b, drafted := w.Project.Files[place.Labels()]; drafted {
 		kept = nil
 		if len(b) > 0 {
-			kept, _ = decodeMapLabels(mod.MapLabelFile(entry.Map), b)
+			kept, _ = decodeMapLabels(place.Labels(), b)
 		}
 	}
 	next.noteVariables(openVariables(w, next.model, kept))
-	for _, folder := range []string{strings.ReplaceAll(entry.Texts, "{lang}", x.pageLanguage()), filepath.ToSlash(filepath.Join(mapTextFolder(entry.Map), x.pageLanguage()))} {
+	for _, folder := range []string{strings.ReplaceAll(entry.Texts, "{lang}", x.pageLanguage()), place.Pages(x.pageLanguage())} {
 		for name, b := range w.Project.Files {
 			if folder != "" && filepath.ToSlash(filepath.Dir(name)) == folder {
 				w.Pages[filepath.Base(name)] = bytes.Clone(b)
@@ -397,6 +398,7 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 
 type packageSaveOptions struct {
 	manifestOnly bool
+	publish      bool
 	moved        *mod.LayoutChange // takes the move the save made of the mod's files
 	alone        bool              // the save is of the open map: what the mod's rows lack is not said
 	// save is a Save of the user's: no check of the mod is asked, and what the
@@ -451,6 +453,11 @@ func (x *MapInspector) admitModFolder(t modFolderTarget) (string, []string, erro
 	if err := guard(parent); err != nil {
 		return "", nil, err
 	}
+	if t.Replace {
+		if err := guard(folder); err != nil {
+			return "", nil, err
+		}
+	}
 	protected := t.Protected
 	same := x.mod != nil && sameSaveName(x.mod.dir, folder)
 	if same {
@@ -468,7 +475,7 @@ func (x *MapInspector) admitModFolder(t modFolderTarget) (string, []string, erro
 	return folder, old, nil
 }
 
-func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSaveOptions) (_ string, said error) {
+func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSaveOptions) (target string, said error) {
 	var opts packageSaveOptions
 	if len(extra) > 0 {
 		opts = extra[0]
@@ -551,6 +558,15 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	var layout mod.LayoutChange
 	var held map[string][]byte
 	var whole, rowsLeft *editorWorkspaceState
+	publishing := false
+	defer func() {
+		if whole != nil {
+			s.workspace = whole
+		}
+		if publishing && !errors.As(said, new(packageRefusal)) {
+			target, said = s.settleSave(target, said)
+		}
+	}()
 	switch {
 	case opts.manifestOnly || s.workspace.Project == nil && s.model == nil:
 		files[mod.ManifestName], err = p.manifestBytes(nil)
@@ -559,13 +575,7 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 		}
 	case s.workspace.Project != nil:
 		// The other open maps' drafts stay out of this save and in the project.
-		drafts, was := s.heldDrafts()
-		held, whole = drafts, was
-		defer func() {
-			if whole != nil {
-				s.workspace = whole
-			}
-		}()
+		held, whole = s.heldDrafts()
 		if opts.save {
 			files, missions, m, layout, err = s.retainedPackageFiles(b, func(d *editorModDocument, rel string, err error) {
 				rowsLeft = cloneWorkspace(s.workspace)
@@ -641,8 +651,8 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	}
 	wrote := map[string][]byte{}
 	plan := missionPackagePlan{Check: x.admitMissionPackage, Expected: missions, Word: x.word, Owned: true, Wrote: func(files map[string][]byte) { wrote = files }}
-	if opts.save {
-		plan.Unchecked = true
+	plan.Unchecked = opts.save
+	if opts.save || opts.publish {
 		plan.Kept = func(rel, copy string) {
 			problems = append(problems, s.noteDiskCopy(rel, copy))
 		}
@@ -654,6 +664,10 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	if x.mod != nil {
 		from = x.mod.dir
 	}
+	if opts.publish {
+		s.startSave()
+		s.savedWhole, publishing = true, true
+	}
 	if err := x.writeEditorProject(folder, p.ID, old, files, plan, plan.Source == folder || len(old) > 0); err != nil {
 		return "", err
 	}
@@ -664,13 +678,14 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	if err := x.mod.checkWritten(wrote); err != nil {
 		return "", err
 	}
-	whole = nil
 	x.mod.selected = m.RowID()
-	before := s.workspace.Project
-	if s.workspace.Project, err = x.mod.document(); err != nil {
+	project, err := x.mod.document()
+	if err != nil {
 		return "", err
 	}
-	s.workspace.Project.shareWith(before)
+	whole = nil
+	project.shareWith(s.workspace.Project)
+	s.workspace.Project = project
 	// The files imported under assets and files stay in the project, so an
 	// undo past this save takes them out of the folder at the next one.
 	for name, b := range files {

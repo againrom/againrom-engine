@@ -77,9 +77,7 @@ func (s *mapInspectionEdits) syncDialogueDrafts(d *editorModDocument, folder str
 
 // openDialogues reads the dialogue files of the map of source into w: the
 // folder next to the map file on the host, under the project's drafts filed
-// at the open map's own place (editorModDocument.ownMap), through the one
-// reader of a dialogue folder (mod.DialogueFolder). A draft of another
-// mission's place never enters; a folder that cannot be read leaves a note.
+// at the open map's own place. A folder that cannot be read leaves a note.
 func (s *mapInspectionEdits) openDialogues(w *editorWorkspaceState, source string) {
 	x := s.inspector
 	var dir, folder, under string
@@ -91,6 +89,8 @@ func (s *mapInspectionEdits) openDialogues(w *editorWorkspaceState, source strin
 	if d := w.Project; d != nil {
 		if own := d.ownMap(); own != "" {
 			drafts, under = d.Files, mod.MissionPlace{Map: own}.Dialogs()
+		} else if m := d.chosen(); m != nil {
+			drafts, under = d.Files, draftPlace(*m).Dialogs()
 		}
 	}
 	if folder == "" && under == "" {

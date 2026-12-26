@@ -56,6 +56,7 @@ func (s *mapInspectionEdits) syncModDocument(w *editorWorkspaceState, oldPages m
 	if err != nil || m.Off {
 		return
 	}
+	place := draftPlace(m)
 	if mapChanged {
 		// A map whose record cannot be made keeps its draft as it was: a
 		// draft without the record would lose the pages the map holds inside.
@@ -65,19 +66,19 @@ func (s *mapInspectionEdits) syncModDocument(w *editorWorkspaceState, oldPages m
 			var inside map[string][]byte
 			inside, _, err = s.sourceTexts()
 			for name, page := range inside {
-				if rel := path.Join(mapTextFolder(m.Map), name); d.Files[rel] == nil {
+				if rel := path.Join(place.Pages(""), name); d.Files[rel] == nil {
 					d.Files[rel] = bytes.Clone(page)
 				}
 			}
 		}
 		if err == nil {
-			d.Files[m.Map] = b
+			d.Files[place.Map] = b
 		}
 	}
 	if !maps.Equal(w.Variables, oldVariables) {
-		d.Files[mod.MapLabelFile(m.Map)] = encodeMapLabels(w.Variables)
+		d.Files[place.Labels()] = encodeMapLabels(w.Variables)
 	}
-	s.syncDialogueDrafts(d, mod.MissionPlace{Map: m.Map}.Dialogs(), w.Dialogues)
+	s.syncDialogueDrafts(d, place.Dialogs(), w.Dialogues)
 	for name, b := range w.Pages {
 		if bytes.Equal(b, oldPages[name]) {
 			continue
@@ -87,11 +88,11 @@ func (s *mapInspectionEdits) syncModDocument(w *editorWorkspaceState, oldPages m
 			continue
 		}
 		folder := strings.ReplaceAll(m.Texts, "{lang}", s.inspector.pageLanguage())
-		sibling := path.Join(mapTextFolder(m.Map), s.inspector.pageLanguage())
+		sibling := place.Pages(s.inspector.pageLanguage())
 		if folder == "" {
 			folder = sibling
 		}
-		for _, root := range []string{sibling, mapTextFolder(m.Map)} {
+		for _, root := range []string{sibling, place.Pages("")} {
 			rel := path.Join(root, name)
 			if _, pending := d.Files[rel]; pending {
 				folder = sibling

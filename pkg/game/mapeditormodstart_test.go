@@ -206,7 +206,7 @@ func TestPackedModUnpacksAndAsksBeforeReplacingExistingFolder(t *testing.T) {
 }
 
 // A packed mod whose unpacking was declined is saved into the folder of that mod
-// beside it only with the folder's earlier files kept and named.
+// beside it with the folder's earlier files kept apart and named.
 func TestSavingAPackedModKeepsTheFolderBesideIt(t *testing.T) {
 	x, s := contextEditor(t)
 	from := snowFieldMod(t, nil)
@@ -221,6 +221,7 @@ func TestSavingAPackedModKeepsTheFolderBesideIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeTestPlayInput(t, filepath.Join(target, "main.star"), []byte("# a week of work\ndef init(game, settings):\n    pass\n"))
+	writeTestPlayInput(t, filepath.Join(target, "settings.toml"), []byte("# folder only\n"))
 	before := tree(t, target)
 	d, err := s.SetWorkspaceField("package", "folder-open", packed)
 	if d == nil || !errors.As(err, new(*ui.WorkspaceConfirmation)) {
@@ -233,6 +234,12 @@ func TestSavingAPackedModKeepsTheFolderBesideIt(t *testing.T) {
 	kept := n.ReplacedCopy()
 	if kept == "" || !strings.Contains(n.SaveNote(), kept) || !reflect.DeepEqual(tree(t, filepath.Join(kept, "snow-field")), before) {
 		t.Fatalf("the copy at %q, note %q", kept, n.SaveNote())
+	}
+	if _, err := os.Stat(filepath.Join(target, "settings.toml")); !os.IsNotExist(err) {
+		t.Fatalf("folder settings reached the saved mod: %v", err)
+	}
+	if got := tree(t, target)["main.star"]; got != tree(t, from)["main.star"] {
+		t.Fatalf("saved script differs from the packed script: %q", got)
 	}
 }
 
