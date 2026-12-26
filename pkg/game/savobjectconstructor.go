@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 
+	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
 
@@ -80,7 +81,7 @@ func (c *generatedDocumentBuilder) constructedItem(item sim.ItemInstance, count,
 		return row, nil, nil, err
 	}
 	if item.SourceEquipment.Class != 0 && item.NativeRecord == nil {
-		construction, err := nativeCityItemConstructionFor(item.Code, c.table)
+		construction, err := nativeCityItemConstructionFor(mapload.CodeOf(item), c.table)
 		if err == nil {
 			row.F45, row.F46, row.F48 = construction.Shape, construction.Material, construction.F48
 		}

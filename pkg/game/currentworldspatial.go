@@ -315,15 +315,10 @@ func (b *generatedDocumentBuilder) currentSpatial(w *sim.World, m *alm.Map, t *m
 		var refs []uint16
 		var weight int32
 		var resolved []sim.ItemInstance
+		insert := w.SackRecordIndex(sack)
 		if sack.ObjectID == 0 {
-			items := sack.ItemInstances
-			if len(items) == 0 {
-				for _, code := range sack.Items {
-					items = append(items, sim.PlainItem(code))
-				}
-			}
 			var err error
-			if refs, resolved, weight, err = b.sackUnitRecords(items, t, key); err != nil {
+			if refs, resolved, weight, err = b.sackUnitRecords(sack, t, key, &insert); err != nil {
 				return err
 			}
 		}
@@ -332,7 +327,7 @@ func (b *generatedDocumentBuilder) currentSpatial(w *sim.World, m *alm.Map, t *m
 		}
 		mustSetRefs(&r, "Contents", refs)
 		mustSetCount(&r, "Contents", uint32(len(refs)))
-		mustSetValue(&r, "Contents1C", w.SackRecordIndex(sack))
+		mustSetValue(&r, "Contents1C", insert)
 		mustSetValue(&r, "Contents20", uint32(weight))
 		index, err := b.append(r)
 		if err != nil {

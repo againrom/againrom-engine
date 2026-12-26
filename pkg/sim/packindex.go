@@ -160,9 +160,7 @@ func PackElements(items []ItemInstance, game rules.SpellGame) [][]ItemInstance {
 	for _, item := range items {
 		found := -1
 		for _, k := range byCode[item.Code] {
-			// Each unit of the element must accept it: an unstated price joins
-			// any, and two stated ones must still agree.
-			if !slices.ContainsFunc(out[k], func(held ItemInstance) bool { return !CanMergeItemValues(held, item, game) }) {
+			if packAccepts(out[k], item, game) {
 				found = k
 				break
 			}
@@ -172,9 +170,36 @@ func PackElements(items []ItemInstance, game rules.SpellGame) [][]ItemInstance {
 			out = append(out, []ItemInstance{item})
 			continue
 		}
+		settlePackPrice(out[found], item.Price)
+		item.TakeStatedPrice(out[found][0].Price)
 		out[found] = append(out[found], item)
 	}
 	return out
+}
+
+func packAccepts(element []ItemInstance, item ItemInstance, game rules.SpellGame) bool {
+	first := element[0]
+	if !CanMergeItemValues(first, item, game) {
+		return false
+	}
+	// A bare code can head a cell with an effectless potion. Only a
+	// potion takes the first stated price, so check behind a bare head.
+	if first.Kind != 3 && item.Price != 0 && (item.Kind == 3 || first.Price != item.Price) {
+		return !slices.ContainsFunc(element[1:], func(held ItemInstance) bool {
+			return !CanMergeItemValues(held, item, game)
+		})
+	}
+	return true
+}
+
+func settlePackPrice(element []ItemInstance, price int32) {
+	was := element[0].Price
+	element[0].TakeStatedPrice(price)
+	if element[0].Price != was {
+		for i := 1; i < len(element); i++ {
+			element[i].TakeStatedPrice(price)
+		}
+	}
 }
 
 // AddToPack is a flat pack with units added as the World's add does it: each
@@ -183,11 +208,9 @@ func PackElements(items []ItemInstance, game rules.SpellGame) [][]ItemInstance {
 func AddToPack(items []ItemInstance, at PackIndex, game rules.SpellGame, units ...ItemInstance) []ItemInstance {
 	elements := PackElements(items, game)
 	for _, u := range units {
-		k, joined := at.Enter(len(elements), func(k int) bool { return CanMergeItemValues(elements[k][0], u, game) })
+		k, joined := at.Enter(len(elements), func(k int) bool { return packAccepts(elements[k], u, game) })
 		if joined {
-			for j := range elements[k] {
-				elements[k][j].TakeStatedPrice(u.Price)
-			}
+			settlePackPrice(elements[k], u.Price)
 			form := elements[k][0].Clone()
 			form.ObjectID = u.ObjectID
 			elements[k] = append(elements[k], form)

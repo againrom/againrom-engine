@@ -355,6 +355,44 @@ func currentDroppedSackFront(t *testing.T) (*FrontEnd, sim.SavedObjectID) {
 	return f, sacks[0].ObjectID
 }
 
+func TestLargeStackDroppedIntoASavedSackKeepsItsCount(t *testing.T) {
+	const count = 32768
+	f, _, _ := sackObjectsOpen(t, func(doc *sav.DocumentData) {
+		if err := savedStructureSetValue(&doc.Objects[doc.World.Sacks[0]-1], "Contents1C", sim.NewPackIndex); err != nil {
+			t.Fatal(err)
+		}
+	})
+	w := f.live.world
+	actor := newGroupActors(t, w)[newGroupA]
+	for _, donor := range w.Entities() {
+		if donor.SourceBinding.Class != 0 || !donor.Alive() {
+			continue
+		}
+		if !w.ReplaceStock(sim.Stock{ID: donor.ID, Items: slices.Repeat([]uint16{0x1234}, count)}) {
+			t.Fatal("could not supply the unbound stack")
+		}
+		if err := w.MoveCarried(donor.ID, actor.ID, 0x1234, count); err != nil {
+			t.Fatal(err)
+		}
+		break
+	}
+	pack, ok := w.CarriedStacks(actor.ID)
+	if !ok || len(pack) != 1 || pack[0].Count != count || pack[0].ObjectID != 0 {
+		t.Fatal("expected one unbound stack")
+	}
+	sim.Step(w, []sim.Command{sim.DropCarriedStack(actor.ID, 0, sim.CellPoint{X: 15, Y: 16})})
+	doc := snapshotCurrentObjects(t, f).SavedDocument.Document
+	refs, ok := savedObjectRefs(&doc.Objects[doc.World.Sacks[0]-1], "Contents")
+	if !ok || len(refs) != 1 {
+		t.Fatalf("saved %d records for one stack", len(refs))
+	}
+	item, err := savedItemRecord(doc, refs[0])
+	if err != nil || item.Value.Count != count || item.Value.Code != 0x1234 {
+		t.Fatal("wrong saved stack", item, err)
+	}
+	currentCursorRoundTrip(t, f)
+}
+
 func TestCurrentSackOrdinaryOperandsRemainAuthority(t *testing.T) {
 	for _, editIdentity := range []bool{false, true} {
 		t.Run(map[bool]string{false: "absent_key", true: "edited_key"}[editIdentity], func(t *testing.T) {

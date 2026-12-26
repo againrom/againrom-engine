@@ -39,10 +39,13 @@ func looseItemMark(item ItemInstance) uint32 {
 	return itemMark(item)
 }
 
-// findCommandItem puts into c the place its item has now in the pack of entity
-// i, the nearest one when several are alike. It answers false when the pack
-// holds no such item any more. A command without a mark keeps its place.
 func (w *World) findCommandItem(i int, c *Command) bool {
+	return c.Item == 0 || c.FindItemIn(w.carried[i])
+}
+
+// FindItemIn moves the order to the nearest matching stack, or reports that
+// the item has gone. An order without a mark keeps its place.
+func (c *Command) FindItemIn(pack []ItemStack) bool {
 	slot := commandKinds[c.Kind].CarriedItem
 	if c.Item == 0 || slot == CommandItemNone {
 		return true
@@ -53,9 +56,9 @@ func (w *World) findCommandItem(i int, c *Command) bool {
 	}
 	found, away := -1, 0
 	for _, mark := range []func(ItemInstance) uint32{itemMark, looseItemMark} {
-		for k := range w.carried[i] {
+		for k := range pack {
 			d := max(k-place, place-k)
-			if (found < 0 || d < away) && mark(w.carried[i][k].ItemInstance) == c.Item {
+			if (found < 0 || d < away) && mark(pack[k].ItemInstance) == c.Item {
 				found, away = k, d
 			}
 		}

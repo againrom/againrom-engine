@@ -2759,7 +2759,12 @@ func (mw *mapWorld) equipFromPack() {
 // mw.pending, those the turn schedule holds unsent, and the local player's
 // commands in the packets of turns still to run.
 func (mw *mapWorld) ordersNotCarried() []sim.Command {
-	cmds := slices.Clone(mw.pending)
+	var cmds []sim.Command
+	for i, c := range mw.pending {
+		if i >= len(mw.pendingIgnored) || !mw.pendingIgnored[i] {
+			cmds = append(cmds, c)
+		}
+	}
 	s := mw.lockstep
 	if s == nil {
 		return cmds
@@ -2783,7 +2788,7 @@ func (mw *mapWorld) queuePackOrder(idx int, c sim.Command) {
 	var whole bool
 	var units uint32
 	for _, p := range mw.ordersNotCarried() {
-		if p.Kind != sim.KindDropCarried || p.Entity != c.Entity || int(p.Spell) != idx {
+		if p.Kind != sim.KindDropCarried || p.Entity != c.Entity || !p.FindItemIn(stacks) || int(p.Spell) != idx {
 			continue
 		}
 		if p.Group != 0 {

@@ -284,6 +284,12 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 		actor := &b.doc.Objects[a.ObjectIndex-1]
 		writeSavEquipment(worn, currentItemsWorn.carries(actor), func(field string, refs []uint16) { savedObjectSetRefs(actor, field, refs, false) })
 	}
+	sacks := make(map[sim.SavedObjectID]sim.Sack)
+	for _, sack := range world.Sacks() {
+		if sack.ObjectID != 0 {
+			sacks[sack.ObjectID] = sack
+		}
+	}
 	for _, c := range r.Containers {
 		var values []sim.ItemStack
 		var index uint16
@@ -302,33 +308,44 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 			}
 		case sim.SavedOwnerSack:
 			index, field, cursor = indices[c.Owner.Object], "Contents", "Contents1C"
-			for _, sack := range world.Sacks() {
-				if sack.ObjectID != c.Owner.Object {
-					continue
+			items := currentSackItemInstances(sacks[c.Owner.Object])
+			cut := c.InsertIndex
+			if cut > uint32(len(c.Items)) || sim.PackIndexOf(cut) == 0 {
+				cut = 0
+			}
+			at := 0
+			for slot := 0; slot < len(c.Items); {
+				id := c.Items[slot]
+				if at >= len(items) || items[at].ObjectID != id {
+					return fmt.Errorf("current Sack slot identity differs")
 				}
-				items := currentSackItemInstances(sack)
-				at := 0
-				for _, id := range c.Items {
-					count := uint32(1)
-					if id != 0 {
-						row, ok := r.Item(id)
-						if !ok {
-							return fmt.Errorf("current Sack names missing Item %d", id)
-						}
-						count = row.Value.Count
+				var count uint32
+				if id != 0 {
+					row, ok := r.Item(id)
+					if !ok {
+						return fmt.Errorf("current Sack names missing Item %d", id)
 					}
-					if uint64(at)+uint64(count) > uint64(len(items)) {
-						return fmt.Errorf("current Sack count exceeds holdings")
+					count = row.Value.Count
+					slot++
+				} else {
+					n := sackRun(items, at, slot, cut, &c.InsertIndex)
+					if n > len(c.Items)-slot || slices.ContainsFunc(c.Items[slot:slot+n], func(id sim.SavedObjectID) bool { return id != 0 }) {
+						return fmt.Errorf("current Sack run exceeds unbound slots")
 					}
-					values = append(values, sim.StackItem(items[at], count))
-					at += int(count)
+					count = uint32(n)
+					slot += n
 				}
-				if at != len(items) {
-					return fmt.Errorf("current Sack omits holdings")
+				if uint64(at)+uint64(count) > uint64(len(items)) {
+					return fmt.Errorf("current Sack count exceeds holdings")
 				}
+				values = append(values, sim.StackItem(items[at], count))
+				at += int(count)
+			}
+			if at != len(items) {
+				return fmt.Errorf("current Sack omits holdings")
 			}
 		}
-		if index == 0 || len(values) != len(c.Items) {
+		if index == 0 || c.Owner.Kind != sim.SavedOwnerSack && len(values) != len(c.Items) {
 			return fmt.Errorf("current container lacks its exact owner or slots")
 		}
 		if c.Owner.Kind == sim.SavedOwnerActorPack {
@@ -347,7 +364,7 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 		var refs []uint16
 		insert := uint64(c.InsertIndex)
 		for i, value := range values {
-			if value.ObjectID != c.Items[i] {
+			if c.Owner.Kind != sim.SavedOwnerSack && value.ObjectID != c.Items[i] {
 				return fmt.Errorf("current container slot identity differs")
 			}
 			parts, err := unbound(value, owner, false)
@@ -474,35 +491,54 @@ func rejectRetiringSackAliases(state *SnapshotSAVDocument, world *sim.World) err
 	return nil
 }
 
-// Above this many units a Sack with no saved object writes a run of equal
-// units as one counted Item record: a document has too few objects for one
-// record a unit.
+// Large sacks write equal unbound units as counted records.
 const unboundSackRunBound = 4096
 
+// A run stops at the original insertion place. Each extra unit before
+// that place removes one slot from the index written to the document.
+func sackRun(items []sim.ItemInstance, at, slot int, cut uint32, insert *uint32) int {
+	first := items[at]
+	if len(items) <= unboundSackRunBound || first.ObjectID != 0 || first.NativeRecord != nil {
+		return 1
+	}
+	limit := min(len(items)-at, 65535)
+	before := uint32(slot) < cut
+	if before {
+		limit = int(min(uint32(limit), cut-uint32(slot)))
+	}
+	n := 1
+	for n < limit && first.LoadedWord == items[at+n].LoadedWord && sim.SameUnit(first, items[at+n], sim.UnitStack) {
+		n++
+	}
+	if before {
+		// A fresh container's reserved field must not replace a real place.
+		if n > 1 && sim.PackIndexOf(*insert-uint32(n-1)) == 0 {
+			n--
+		}
+		*insert -= uint32(n - 1)
+	}
+	return n
+}
+
 // sackUnitRecords writes the Item records of a Sack with no saved object
-// under key. It returns their refs, one resolved value a unit, and the
-// units' weight.
-func (b *generatedDocumentBuilder) sackUnitRecords(items []sim.ItemInstance, table *mapload.Table, key uint32) (refs []uint16, resolved []sim.ItemInstance, weight int32, err error) {
-	many := len(items) > unboundSackRunBound
-	for at, end := 0, 0; at < len(items); at = end {
-		end = at + 1
-		for many && end < len(items) && items[at].NativeRecord == nil && items[end].NativeRecord == nil && sim.SameUnit(sim.StackItem(items[at], 1), sim.StackItem(items[end], 1), sim.UnitStack) {
-			end++
-		}
+// under key. Each record contributes its price once and its weight per unit.
+func (b *generatedDocumentBuilder) sackUnitRecords(sack sim.Sack, table *mapload.Table, key uint32, insert *uint32) (refs []uint16, resolved []sim.ItemInstance, weight int32, err error) {
+	items := currentSackItemInstances(sack)
+	var cut uint32
+	if sack.Index != 0 {
+		cut = *insert
+	}
+	for at := 0; at < len(items); {
+		n := sackRun(items, at, at, cut, insert)
 		value := constructedGeneratedItem(items[at], table)
-		for range end - at {
-			weight = intmath.Add32(weight, value.Weight)
-			resolved = append(resolved, value)
+		index, err := b.item(value, uint32(n), key)
+		if err != nil {
+			return nil, nil, 0, err
 		}
-		for left := uint32(end - at); left != 0; {
-			part := min(left, uint32(65535))
-			index, err := b.item(value, part, key)
-			if err != nil {
-				return nil, nil, 0, err
-			}
-			refs = append(refs, index)
-			left -= part
-		}
+		refs = append(refs, index)
+		resolved = append(resolved, value)
+		weight = intmath.Clamp32(int64(weight) + int64(value.Weight)*int64(n))
+		at += n
 	}
 	return refs, resolved, weight, nil
 }
@@ -539,7 +575,8 @@ func projectCurrentUnboundSackRoots(b *generatedDocumentBuilder, state *Snapshot
 	// from the wire graph as well; keeping it would resurrect the picked-up
 	// ground item on cold LOAD.
 	currentCells := make(map[uint16]bool)
-	for _, sack := range world.Sacks() {
+	sacks := world.Sacks()
+	for _, sack := range sacks {
 		if sack.ObjectID == 0 {
 			currentCells[uint16(sack.X)|uint16(sack.Y)<<8] = true
 		}
@@ -559,7 +596,6 @@ func projectCurrentUnboundSackRoots(b *generatedDocumentBuilder, state *Snapshot
 	}
 	var generated []uint16
 	sackIDs := world.SackRuntimeIDs()
-	sacks := world.Sacks()
 	for _, sackIndex := range sackArchiveOrder(sackIDs) {
 		sack := sacks[sackIndex]
 		if sack.ObjectID != 0 {
@@ -613,14 +649,14 @@ func projectCurrentUnboundSackRoots(b *generatedDocumentBuilder, state *Snapshot
 		mustSetValue(&record, "T18", 2)
 		mustSetRaw(&record, "Block12", constructedPositionBlock(sack.X, sack.Y, b.doc.World.TerrainIdentity))
 		mustSetValue(&record, "S3C", sack.Gold)
-		items := currentSackItemInstances(sack)
-		refs, resolved, weight, err := b.sackUnitRecords(items, b.table, key)
+		insert := world.SackRecordIndex(sack)
+		refs, resolved, weight, err := b.sackUnitRecords(sack, b.table, key, &insert)
 		if err != nil {
 			return nil, err
 		}
 		mustSetRefs(&record, "Contents", refs)
 		mustSetCount(&record, "Contents", uint32(len(refs)))
-		mustSetValue(&record, "Contents1C", world.SackRecordIndex(sack))
+		mustSetValue(&record, "Contents1C", insert)
 		mustSetValue(&record, "Contents20", uint32(weight))
 		// ITEM-SACK-010: the same gold-plus-items rule the sim's own ground
 		// writer recomputes (sim.SackTokenValue), off each item's own resolved

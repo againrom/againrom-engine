@@ -582,7 +582,8 @@ func restoreCurrentObjects(ms *Mission, g *currentObjectGraph, rows []currentOwn
 		}
 		v.Owner, v.Coverage = c.Owner, c.Coverage
 		var slots []sim.SavedObjectID
-		for _, id := range v.Items {
+		insert := v.InsertIndex
+		for slot, id := range v.Items {
 			mapped, explicit := identities[id]
 			// The ordinary document can carry a newly authored Item that was
 			// absent from the retained current graph.  Its native slot remains
@@ -601,6 +602,9 @@ func restoreCurrentObjects(ms *Mission, g *currentObjectGraph, rows []currentOwn
 					return nil, fmt.Errorf("current unbound Sack slot lacks its ordinary Item value")
 				}
 				count = value.Count
+				if insert <= uint32(len(v.Items)) && sim.PackIndexOf(insert) != 0 && uint32(slot) < insert {
+					v.InsertIndex += count - 1
+				}
 			}
 			if uint64(len(slots))+uint64(count) > sim.MaxSavedObjects {
 				return nil, fmt.Errorf("current Sack container exceeds native slot capacity")

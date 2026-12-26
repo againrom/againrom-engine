@@ -141,6 +141,12 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A game folder that lacks one of the game's files now says in your language which file is missing and which folder was searched, and when you start the game on its own the message stays in a window until you close it. Before, the program ended with a technical line and the window closed at once.
 - [BASE] A character file that is damaged, too large or has no worn items now says so in your language and names the file, and asks you to choose another character. Before, the game showed a technical error.
 - [BASE] When a save cannot be written, the game now says in your language which file or folder was not written, why, what to do, and that the earlier saves are unharmed; a save file held by another program on Windows now has its own words too. Before, the message named no file and did not say the earlier saves were safe.
+- [BASE] You can save and load after dropping tens of thousands of identical items into a sack that was already on the ground.
+- [BASE] Saving a large stack in a new sack no longer counts its price once per item or shifts where the next item goes.
+- [BASE] When a potion from an older save has no price, its stack takes the first stated price. Potions at another price stay separate.
+- [BASE] In a network game, a pending drop follows its stack when another item leaves the pack. You can still give orders for the item that took its place.
+- [BASE] Equipment made of a material added by a mod keeps its magic capacity after a save in town or on a mission.
+- [ROM2] Saving a bag with thousands of heavy items from a mod no longer turns its weight negative.
 
 ### For map makers and modders
 

@@ -27,11 +27,7 @@ type nativeCityItemConstruction struct {
 // ITEM-ARMFILL-032 establishes the same uncolumned F48 product for all three
 // equipment classes. Match data's scale-table indices and ftol convention;
 // a partial table cannot supply a source constructor's missing operand.
-func nativeCityItemConstructionFor(code uint16, table *mapload.Table) (nativeCityItemConstruction, error) {
-	return cityItemConstructionOf(data.ItemCode(code), table)
-}
-
-func cityItemConstructionOf(c data.ItemCode, table *mapload.Table) (nativeCityItemConstruction, error) {
+func nativeCityItemConstructionFor(c data.ItemCode, table *mapload.Table) (nativeCityItemConstruction, error) {
 	code := c.Word()
 	if table == nil || table.Shapes == nil || table.Materials == nil ||
 		c.C() >= table.Shapes.Len() || c.A() >= table.Materials.Len() ||

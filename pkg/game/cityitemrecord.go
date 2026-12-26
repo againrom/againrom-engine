@@ -34,7 +34,7 @@ func cityItemRecord(value sim.ItemStack, table *mapload.Table, mint func() (sim.
 	if value.SourceEquipment.Class != 0 {
 		row.Token.T0C = equipmentDefinitionRow(value.Code, value.SourceEquipment.DefinitionRow)
 		if value.NativeRecord == nil {
-			if c, err := nativeCityItemConstructionFor(value.Code, table); err == nil {
+			if c, err := nativeCityItemConstructionFor(mapload.CodeOf(value.ItemInstance), table); err == nil {
 				row.F45, row.F46, row.F48 = c.Shape, c.Material, c.F48
 			}
 		}

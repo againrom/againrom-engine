@@ -1018,7 +1018,7 @@ func recordUnitWeight(r *sav.DocumentRecordData, t *mapload.Table) (int32, error
 
 // secondBagWeight is the weight of a Human's bag: its Inventory's Items.
 func secondBagWeight(h *formHolding, i int) (uint32, bool) {
-	var weight uint32
+	var weight int64
 	for _, slot := range h.doc.Objects[i].RefSlots {
 		if slot.Name != "Inventory" {
 			continue
@@ -1030,14 +1030,14 @@ func secondBagWeight(h *formHolding, i int) (uint32, bool) {
 			unit, errW := recordUnitWeight(&h.doc.Objects[ref-1], h.table)
 			count, errC := savedStructureValue(&h.doc.Objects[ref-1], "F42")
 			if errW == nil && errC == nil {
-				weight += uint32(unit) * count
+				weight += int64(unit) * int64(count)
 			}
 		}
 	}
 	if kept := h.keptBag(i); kept != nil {
-		weight += kept.Excess
+		weight += int64(int32(kept.Excess))
 	}
-	return weight, true
+	return uint32(intmath.Clamp32(weight)), true
 }
 
 // writeSecondTownBag writes the campaign's bag as Item records after the
