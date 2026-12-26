@@ -310,8 +310,7 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 		if e.Retreat.Known {
 			current := sim.ProjectActorRetreatOrder(e, sim.SavedActorOrder{Raw: raw})
 			mustSetRaw(r, "U50", binary.LittleEndian.AppendUint32(nil, current.State))
-			copy(order[2:4], current.Raw[2:4])
-			copy(order[8:10], current.Raw[8:10])
+			copy(order[8:12], current.Raw[8:12])
 		}
 		return nil
 	}

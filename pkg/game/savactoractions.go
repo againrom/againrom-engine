@@ -168,8 +168,7 @@ func projectSavedActorActions(state *SnapshotSAVDocument, world *sim.World, load
 			copy(retained.Raw[:], order)
 			current := sim.ProjectActorRetreatOrder(e, retained)
 			mustSetRaw(r, "U50", binary.LittleEndian.AppendUint32(nil, current.State))
-			copy(order[2:4], current.Raw[2:4])
-			copy(order[8:10], current.Raw[8:10])
+			copy(order[8:12], current.Raw[8:12])
 			action := uint32(0)
 			switch e.Retreat.Progress {
 			case 0:

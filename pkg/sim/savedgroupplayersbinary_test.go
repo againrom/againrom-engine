@@ -152,7 +152,7 @@ func TestSavedGroupPlayers80AbsentRegistryHighwaterAndExhaustion(t *testing.T) {
 	}
 	w.savedGroups.HighWater = ^uint32(0)
 	before := w.Hash()
-	if w.newSavedCommandGroup([]int{0}, 0, cell{}, true, 101, true) || w.Hash() != before {
+	if w.newSavedCommandGroup([]int{0}, rowCommandIssue, groupValues{}, true, 101, true) || w.Hash() != before {
 		t.Fatal("exhausted identity counter mutated command state")
 	}
 }

@@ -135,7 +135,7 @@ func (w *World) groupAttackOrder(cmds []Command, first int, members []int) {
 		w.noteActorMotionOrder(w.entities[i].ID)
 	}
 	grouped = slices.DeleteFunc(grouped, func(i int) bool { return w.entities[i].Owner == 0 })
-	w.newSavedCommandGroup(grouped, orderNone, cell{}, false, w.savedCommandContainer(grouped), true)
+	w.newSavedCommandGroup(grouped, rowCommandIssue, groupValues{}, false, w.savedCommandContainer(grouped), true)
 }
 
 // returnMemberScrolls is the part of the group reset that opens a unit attack
@@ -208,5 +208,5 @@ func (w *World) regroupWithoutTarget(members []int) {
 			owned = append(owned, i)
 		}
 	}
-	w.newSavedCommandGroup(owned, orderNone, cell{}, false, w.savedCommandContainer(owned), true)
+	w.newSavedCommandGroup(owned, rowCommandIssue, groupValues{}, false, w.savedCommandContainer(owned), true)
 }

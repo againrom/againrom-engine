@@ -2,7 +2,8 @@ package sim
 
 // commandRetreat gives the listed units the Retreat order (AI-RETREAT-270).
 func (w *World) commandRetreat(members []int) {
-	w.commandGroup(members, orderNone, cell{})
+	w.replaceMemberDestinations(members)
+	w.newSavedCommandGroup(members, rowGate, groupValues{}, false, w.savedCommandContainer(members), true)
 	for _, i := range members {
 		// A reserved walk-to-cast is the superseded destination, not started
 		// cast progress. Refund it through the existing consumable seam.
@@ -12,6 +13,7 @@ func (w *World) commandRetreat(members []int) {
 		}
 		w.dropCastApproach(i)
 		e := &w.entities[i]
+		e.clearPatrol()
 		w.clearEscort(i)
 		e.PendingOrder = PendingOrder{}
 		e.ActorState = actorStateRetreat
@@ -28,6 +30,7 @@ func (w *World) commandRetreat(members []int) {
 			e.clearAttack()
 		}
 		w.syncSavedActorCommand(i)
+		w.syncSavedHold(i, scriptStand)
 	}
 }
 

@@ -141,7 +141,7 @@ func (w *World) createActor(template Entity, pack []ItemStack, worn [EquipSlots]
 	}
 	if !p.ungrouped {
 		container, owner := w.cheatSummonOwner(template.Owner, anchorX, anchorY)
-		if !n.newSavedCommandGroup([]int{i}, orderNone, cell{x: px, y: py}, true, container, false) {
+		if !n.newSavedCommandGroup([]int{i}, rowCommandIssue, groupValues{commanded: cell{x: px, y: py}}, true, container, false) {
 			w.keepCandidateDraws(&n, keepDraws)
 			return 0, fmt.Errorf("sim: created actor saved group identity space exhausted")
 		}

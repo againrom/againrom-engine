@@ -45,12 +45,11 @@ func (w *World) commandStandGround(members []int) {
 	}
 }
 
-// memberHold is one script setter's stand of a member: the state it stores,
-// the stop distance +0x14 it takes and the order words it zeroes.
+// memberHold sets the state and stop distance for a standing order.
+// Retreat shares the reset of the pending order and the range byte.
 type memberHold struct {
 	state uint8
 	stop  func(w *World, i int) uint8
-	words []int
 }
 
 var (
@@ -59,15 +58,13 @@ var (
 	scriptStand = memberHold{
 		state: actorStateAcquire,
 		stop:  func(w *World, i int) uint8 { return uint8(w.entities[i].Reach) },
-		words: []int{0x38, 0x50, 0x60},
 	}
 	// scriptDwell is Guard, a script's and a player's, and the second game's area defence:
-	// order 0xb, the range byte, the words at +0x50 and +0x60 (AI-831,
+	// order 0xb, the range byte, the words at +0x38, +0x50 and +0x60 (AI-831,
 	// R2-ENGINE-2191).
 	scriptDwell = memberHold{
 		state: actorStateGuard,
 		stop:  func(w *World, i int) uint8 { return uint8(w.attackRange(i)) },
-		words: []int{0x50, 0x60},
 	}
 )
 
@@ -116,8 +113,8 @@ func (w *World) syncSavedStandGround(i int) {
 // stop distance, the hold's zeroed words and mover +0x7c zero.
 func (w *World) syncSavedHold(i int, hold memberHold) {
 	o := w.ensureSavedOrder(i)
-	o.Raw[8], o.Raw[0x14] = 0, hold.stop(w, i)
-	for _, at := range hold.words {
+	o.Raw[8], o.Raw[0x14], o.settled = 0, hold.stop(w, i), 0
+	for _, at := range [...]int{0x38, 0x50, 0x60} {
 		clear(o.Raw[at : at+4])
 	}
 	if m := w.motionFor(w.entities[i].ID); m != nil {

@@ -87,9 +87,6 @@ var (
 	// rowCommandIssue is a command's new Group: order byte, gate, commanded
 	// cell and notice base.
 	rowCommandIssue = groupOrder{words: wordOrder | wordActive | wordCommanded | wordNotice, notice: noticeCentroid}
-	// rowCommandGuard is the guard issue, which installs the working radius
-	// beside the base (AI-741).
-	rowCommandGuard = groupOrder{words: rowCommandIssue.words | wordRadius, notice: noticeCentroid, radius: radiusNotice}
 	// rowGate is the dispatch gate +0x45: a constructed Group's, the
 	// activity rebuild's of either game and a current SAV root Group's.
 	rowGate = groupOrder{words: wordActive}
@@ -139,8 +136,13 @@ var (
 
 // commandIssueRow is the row of a command's new Group under order.
 func commandIssueRow(order uint8) groupOrder {
-	if order == orderGuard {
-		return rowCommandGuard
+	// Guard records the post and spread. Stand Ground leaves the notice
+	// and centre at zero (AI-1838).
+	switch order {
+	case orderGuard:
+		return rowScriptGuard
+	case orderStandGround:
+		return rowStanceStand
 	}
 	return rowCommandIssue
 }

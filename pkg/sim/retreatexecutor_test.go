@@ -7,6 +7,69 @@ import (
 	"testing"
 )
 
+func TestRetreatWalkBeforeFirstGroupPass(t *testing.T) {
+	for _, active := range []uint8{0, 1} {
+		w := selectionWorld(t)
+		g := SavedGroup{ID: 1, Selector: 1, Members: []SavedGroupMember{{Entity: 1, Bound: true}}}
+		g.AI[0x45] = active
+		o := SavedActorOrder{Entity: 1, State: uint32(actorStateRetreat)}
+		o.Raw[2], o.Raw[3], o.Raw[8], o.Raw[10], o.Raw[11] = 23, 24, 1, 17, 20
+		if err := w.ImportOriginalGroups([]SavedGroup{g}, []SavedActorOrder{o}); err != nil {
+			t.Fatal(err)
+		}
+		e := &w.entities[0]
+		if !e.Retreat.Pending || e.Retreat.X != 17 || e.Retreat.Y != 20 {
+			t.Fatalf("loaded retreat = %+v", e.Retreat)
+		}
+		wire := o
+		wire.Raw[10], wire.Raw[11] = 0, 0
+		if got := ProjectActorRetreatOrder(*e, wire); got.Raw != o.Raw {
+			t.Fatalf("pending walk changed order bytes: %x", got.Raw[:12])
+		}
+		w.stepRetreatExecutor(0)
+		if e.HasTarget != (active != 0) || e.Retreat.Pending == e.HasTarget {
+			t.Fatalf("activity %d: walking %t, retreat %+v", active, e.HasTarget, e.Retreat)
+		}
+		if got := ProjectActorRetreatOrder(*e, wire); got.Raw != o.Raw {
+			t.Fatalf("first pass changed order bytes: %x", got.Raw[:12])
+		}
+	}
+}
+
+func TestRepeatedGuardStandGroundAndRetreatResetGroupAndMemberOrders(t *testing.T) {
+	w := selectionWorld(t)
+	for _, order := range []int32{OrderGuard, OrderGuard, OrderStandGround, OrderStandGround, 0, 0} {
+		o := w.ensureSavedOrder(0)
+		o.Raw[0], o.Raw[1], o.Raw[10], o.Raw[11] = 14, 15, 25, 26
+		o.Raw[8], o.Raw[0x14], o.Raw[0x38], o.Raw[0x50], o.Raw[0x60] = 1, 9, 8, 6, 7
+		old := w.savedGroups.HighWater
+		x, y := byte(14), byte(15)
+		if order != 0 {
+			w.commandStance([]int{0}, order)
+			x, y = 20, 20
+		} else {
+			w.commandRetreat([]int{0})
+		}
+		o = w.savedOrder(1)
+		g := w.savedGroupFor(1)
+		if g == nil || g.ID <= old || g.AI[0x20] != byte(order) || g.AI[0x45] != 1 {
+			t.Fatalf("order %d: wrong group %v", order, g)
+		}
+		post, radius := byte(0), byte(0)
+		if order == OrderGuard {
+			post, radius = 20, 8
+		}
+		if g.AI[0] != post || g.AI[1] != post || g.AI[0x28] != post || g.AI[0x29] != post ||
+			g.AI[0x2d] != radius || g.AI[0x38] != radius || g.AI[0x30] != 0 || g.AI[0x34] != 0 {
+			t.Fatalf("order %d: group bytes %x", order, g.AI)
+		}
+		if o.Raw[0] != x || o.Raw[1] != y || o.Raw[10] != 25 || o.Raw[11] != 26 ||
+			o.Raw[8] != 0 || o.Raw[0x14] != 4 || o.Raw[0x38] != 0 || o.Raw[0x50] != 0 || o.Raw[0x60] != 0 {
+			t.Fatalf("order %d: member order %x", order, o.Raw)
+		}
+	}
+}
+
 func TestRetreatExecutorSeparatesCompletionClearAndEnteredZero(t *testing.T) {
 	w := selectionWorld(t, retreatIntruder(2, 21, 20))
 	w.orderAttack(0, 2)

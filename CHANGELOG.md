@@ -282,6 +282,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A save that marks an empty list of buildings, sacks or spell effects in an unusual way now loads.
 - [BASE] If a sound effect or spoken line fails to load, the game tries again the next time it plays.
 - [ROM2] The shopkeeper in the first town no longer nods when you click the shelf that is already open.
+- [BASE] After loading a save from the original game, a unit can resume its retreat immediately, even before its group chooses where to run next.
 
 ### For map makers and modders
 

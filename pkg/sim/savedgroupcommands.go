@@ -230,12 +230,12 @@ func (w *World) commandSavedGroup(members []int, order uint8, ordered cell) {
 		w.syncSavedOrderState(i)
 		return true
 	})
-	w.newSavedCommandGroup(members, order, ordered, true, w.savedCommandContainer(members), true)
+	w.newSavedCommandGroup(members, commandIssueRow(order), groupValues{order: order, commanded: ordered}, true, w.savedCommandContainer(members), true)
 }
 
 // A script ordering selected actors gives them their own command Group.
 func (w *World) commandScriptMembers(members []int) (uint32, bool) {
-	if len(members) == 0 || !w.newSavedCommandGroup(members, orderNone, cell{}, true, w.savedCommandContainer(members), true) {
+	if len(members) == 0 || !w.newSavedCommandGroup(members, rowCommandIssue, groupValues{}, true, w.savedCommandContainer(members), true) {
 		return 0, false
 	}
 	g := w.savedGroupFor(w.entities[members[0]].ID)
@@ -268,7 +268,7 @@ func (w *World) allocSavedGroup(g *SavedGroup, container uint32, clearEmpty bool
 	return true
 }
 
-func (w *World) newSavedCommandGroup(members []int, order uint8, ordered cell, resetOrder bool, container uint32, cleanup bool) bool {
+func (w *World) newSavedCommandGroup(members []int, row groupOrder, v groupValues, resetOrder bool, container uint32, cleanup bool) bool {
 	if len(members) == 0 {
 		return false
 	}
@@ -280,7 +280,9 @@ func (w *World) newSavedCommandGroup(members []int, order uint8, ordered cell, r
 	if !w.allocSavedGroup(&g, container, cleanup) {
 		return false
 	}
-	setGroupWords(w, &g, members, commandIssueRow(order), groupValues{order: order, active: 1, commanded: ordered})
+	row.words |= wordActive
+	v.active = 1
+	setGroupWords(w, &g, members, row, v)
 	for _, i := range members {
 		e := &w.entities[i]
 		w.detachSavedMember(e.ID)
@@ -288,7 +290,7 @@ func (w *World) newSavedCommandGroup(members []int, order uint8, ordered cell, r
 		g.Owner = SavedGroupReference{Class: 1, Owner: e.Owner}
 		e.CommandGroup = selector
 		if resetOrder {
-			w.resetCommandOrder(i, order, ordered)
+			w.resetCommandOrder(i, v.order, v.commanded)
 		}
 	}
 	w.appendSavedCommandGroup(g)
@@ -359,7 +361,7 @@ func (w *World) handOverSaved(i int, player uint32) {
 	// only spent command Groups there, including on a return to any earlier
 	// owner. Imported empty Groups keep their relative order and identities.
 	w.dropSpentCommandGroups(player)
-	if !w.newSavedCommandGroup([]int{i}, orderStandGround, cell{}, false, w.uniqueSavedPlayerSlot(player), false) {
+	if !w.newSavedCommandGroup([]int{i}, rowCommandIssue, groupValues{order: orderStandGround}, false, w.uniqueSavedPlayerSlot(player), false) {
 		return
 	}
 	w.entities[i].Owner = player

@@ -6,8 +6,6 @@
 // Esplit is the algorithm of the `esplit` awk function in the seat-owned
 // pipeline/check-div-claims.sh, which this repository cannot edit, so the two
 // never disagree about where a cell ends.
-//
-// DIV-237
 package divledger
 
 import (

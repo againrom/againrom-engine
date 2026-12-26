@@ -50,7 +50,10 @@ func ProjectActorRetreatOrder(e Entity, o SavedActorOrder) SavedActorOrder {
 		o.State, o.Raw[8], o.Raw[9] = uint32(actorStateRetreat), 0, e.Retreat.Progress
 		if e.Retreat.Pending {
 			o.Raw[8] = 1
-			binary.LittleEndian.PutUint16(o.Raw[2:], uint16(e.Retreat.X)|uint16(e.Retreat.Y)<<8)
+			o.setDestination(packedCell(e.Retreat.X, e.Retreat.Y))
+		} else if e.HasTarget && !e.HasAttackTarget {
+			o.Raw[8] = 1
+			o.setDestination(packedCell(e.TargetX, e.TargetY))
 		}
 	}
 	return o

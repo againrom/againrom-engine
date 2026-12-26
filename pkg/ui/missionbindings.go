@@ -193,7 +193,7 @@ func missionBindings(p missionKeyAction) []missionKeyBinding {
 	policy := missionKeyPolicies[p]
 	orders := policy.orders
 	table := []missionKeyBinding{
-		// Orders (AI-KEY-125; DIV-236, DIV-237).
+		// Orders (AI-KEY-125, DIV-236).
 		{name: "f", key: ebiten.KeyF, ctrl: modFree, action: missionKeyGrab},
 		{name: "p", key: ebiten.KeyP, ctrl: orders, action: missionKeyPickup},
 		{name: "g", key: ebiten.KeyG, ctrl: orders, action: missionKeyGuard},

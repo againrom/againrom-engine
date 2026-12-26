@@ -229,8 +229,6 @@ func TestTheArmsAreExclusive(t *testing.T) {
 //
 // IT READS THE SOURCE, which is the only way to ask the question: the
 // bindings are Ebitengine calls and no test may open a window.
-//
-// DIV-237
 func TestTheFourKeysAreBoundOnceEach(t *testing.T) {
 	fset := token.NewFileSet()
 	seen := map[string]int{}

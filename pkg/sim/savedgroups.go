@@ -158,6 +158,7 @@ func (w *World) SavedGroups() ([]SavedGroup, []SavedActorOrder, bool) {
 // ImportOriginalGroups installs the Groups an original LOAD reads. They
 // replace the World's registry whole: nothing of the constructed or stepped
 // registry the mission World held before the LOAD carries over.
+// Retreat can resume before the next group pass.
 func (w *World) ImportOriginalGroups(groups []SavedGroup, orders []SavedActorOrder) error {
 	prior := w.savedGroups
 	w.savedGroups = nil
@@ -170,8 +171,16 @@ func (w *World) ImportOriginalGroups(groups []SavedGroup, orders []SavedActorOrd
 	// already holds stays for the group pass, so the saved order reads as saved.
 	for k := range w.savedGroups.Orders {
 		o := &w.savedGroups.Orders[k]
-		if i := indexOfEntity(w.entities, o.Entity); i >= 0 && o.State == 1 && o.Raw[8] == 1 && o.RepairStage == 0 &&
-			w.entities[i].Alive() && !w.entities[i].OffMap && !w.savedMoveParked(i, int32(o.Raw[10]), int32(o.Raw[11])) {
+		i := indexOfEntity(w.entities, o.Entity)
+		if i < 0 || !w.entities[i].Alive() || w.entities[i].OffMap || o.RepairStage != 0 {
+			continue
+		}
+		if o.State == uint32(actorStateRetreat) && !o.Authored && o.Raw[8] <= 1 {
+			if g := w.savedGroupFor(o.Entity); g != nil && w.savedRoute(g) == orderNone {
+				w.restoreRetreat(i, o)
+			}
+		}
+		if o.State == 1 && o.Raw[8] == 1 && !w.savedMoveParked(i, int32(o.Raw[10]), int32(o.Raw[11])) {
 			w.savedMove(i, o)
 		}
 	}
@@ -626,19 +635,8 @@ func (w *World) savedActorDispatch(i int) {
 	case 0xc:
 		w.savedAcquire(i, o)
 	case 0x16:
-		if !o.Authored {
-			if w.savedRawRetreatIssue(i, *o) != "" {
-				return
-			}
-			e := &w.entities[i]
-			e.ActorState = actorStateRetreat
-			if !e.Retreat.Known {
-				progress := o.Raw[9]
-				if progress == 0 {
-					progress = w.executorProgress(i)
-				}
-				e.Retreat = w.retreatContinuationOf(i, progress, o.Raw[0x15])
-			}
+		if !o.Authored && !w.restoreRetreat(i, o) {
+			return
 		}
 		w.armRetreat(i)
 		if w.entities[i].HasTarget {

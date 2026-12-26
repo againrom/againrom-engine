@@ -37,6 +37,25 @@ func (w *World) orderPasses(i int, progress uint8) uint8 {
 	return 0
 }
 
+func (w *World) restoreRetreat(i int, o *SavedActorOrder) bool {
+	if w.savedRawRetreatIssue(i, *o) != "" {
+		return false
+	}
+	e := &w.entities[i]
+	e.ActorState = actorStateRetreat
+	if !e.Retreat.Known {
+		progress := o.Raw[9]
+		if progress == 0 {
+			progress = w.executorProgress(i)
+		}
+		e.Retreat = w.retreatContinuationOf(i, progress, o.Raw[0x15])
+		if to := o.walkCell(); o.Raw[8] == 1 && to.x < w.bounds.Width && to.y < w.bounds.Height {
+			e.Retreat.Pending, e.Retreat.X, e.Retreat.Y = true, to.x, to.y
+		}
+	}
+	return true
+}
+
 func (w *World) ensureRetreatContinuation(i int) {
 	e := &w.entities[i]
 	if !e.Retreat.Known {
@@ -53,12 +72,12 @@ func (w *World) groupSleeps(i int) bool {
 	return (w.game.activity == activityByMask || w.computerControlledUnit(w.entities[i])) && !w.executorActive(i, true)
 }
 
-// executorActive is the executor's entry gate at zero progress: a human
-// player's actor and the override pass; then the second game's mask, the
-// registry Group's count, or ungrouped answers.
+// executorActive gates entry at zero progress. The first game keeps
+// the saved group count even for a human player. The second exempts
+// human players from its activity mask.
 func (w *World) executorActive(i int, ungrouped bool) bool {
 	e := w.entities[i]
-	if w.HumanOwner(e.Owner) || w.safeMode {
+	if w.safeMode || w.game.activity == activityByMask && w.HumanOwner(e.Owner) {
 		return true
 	}
 	if a := w.rom2ActivityMask(); a != nil {
