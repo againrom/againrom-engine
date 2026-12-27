@@ -624,7 +624,10 @@ func projectCurrentUnboundSackRoots(b *generatedDocumentBuilder, state *Snapshot
 	sourceKeys := make(map[uint16]uint32)
 	var invalidRoot error
 	for _, index := range b.doc.World.Sacks {
-		if index == 0 || int(index) > len(b.doc.Objects) {
+		if index == 0 {
+			continue
+		}
+		if int(index) > len(b.doc.Objects) {
 			if invalidRoot == nil {
 				invalidRoot = fmt.Errorf("current unbound Sack root %d is outside the document", index)
 			}
@@ -918,6 +921,9 @@ func projectCurrentSackRoots(b *generatedDocumentBuilder, bindings *SnapshotSAVO
 		return nil
 	}
 	for _, index := range b.doc.World.Sacks {
+		if retired[index] {
+			continue
+		}
 		if !oldObjects[index] {
 			roots = append(roots, index)
 		} else if at < len(registry.SackRoots) {

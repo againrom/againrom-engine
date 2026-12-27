@@ -147,53 +147,44 @@ func TestOriginalSpellbook1096MalformedLoadIsTransactional(t *testing.T) {
 	}
 }
 
-func TestOriginalSpellbook1096EarlierActorErrorCannotMaskBookFailure(t *testing.T) {
+func TestOriginalSpellbook1096AForeignClassAmongActorsRefusesTheLoad(t *testing.T) {
 	for _, mission := range []uint32{0, 10} {
-		for _, badCount := range []int{1, 64} {
-			good := &poolFixtureActor{human: true, name: "Retained", hp: 10, maxHP: 30, spells: []byte{0, 0, 0, 0, 0, 6}}
-			bad := &poolFixtureActor{human: true, name: "Rejected", hp: 10, maxHP: 30, spells: []byte{29}}
-			actors := []*poolFixtureActor{good}
-			for i := 0; i < badCount; i++ {
-				actors = append(actors, bad)
-			}
-			body := poolFixtureBody([]*poolFixturePlayer{{groups: [][]*poolFixtureActor{actors}}}, nil)
-			binary.LittleEndian.PutUint32(body[59:], mission)
-			tag := bytes.Index(body, []byte{255, 255, 1, 0, 5, 0, 'H', 'u', 'm', 'a', 'n'})
-			if tag < 4 || binary.LittleEndian.Uint32(body[tag-4:tag]) != uint32(len(actors)) {
-				t.Fatal("fixture actor-count anchor changed")
-			}
-			// A valid reference to the wrong class occurs BEFORE both Humans.
-			binary.LittleEndian.PutUint32(body[tag-4:tag], uint32(len(actors)+1))
-			body = append(append(append([]byte(nil), body[:tag]...), 2, 0), body[tag:]...)
-			payload := savedContainer(body)
-			parsed, err := sav.Open(payload)
-			if err != nil {
-				t.Fatal(err)
-			}
-			party, err := parsed.Party()
-			if len(party) != 1 || !errors.Is(err, sav.ErrSpellbook) || !strings.Contains(err.Error(), "actor list holds a Player") {
-				t.Fatalf("mixed errors lost failure identity: party=%d err=%v", len(party), err)
-			}
-			if strings.Count(err.Error(), "sav: invalid spellbook") != 1 {
-				t.Fatal("book failures grew an unbounded error chain")
-			}
-			front := spellbookFront1096(t)
-			openSpellbookSave1096(t, front, spellbookSave1096(true, 6, 26))
-			before, _, err := front.Snapshot(true)
-			if err != nil {
-				t.Fatal(err)
-			}
-			priorLive, priorTown := front.live, front.Town
-			if _, _, err := front.RestoreOriginal(payload); !errors.Is(err, sav.ErrSpellbook) {
-				t.Fatalf("mixed-error LOAD: %v", err)
-			}
-			after, _, err := front.Snapshot(true)
-			if err != nil || priorLive != front.live || priorTown != front.Town || !reflect.DeepEqual(before, after) {
-				t.Fatal("mixed-error LOAD published partial state")
-			}
-			if _, _, err := loadOriginalMission(front, payload); !errors.Is(err, sav.ErrSpellbook) {
-				t.Fatalf("diagnostic mixed-error LOAD: %v", err)
-			}
+		good := &poolFixtureActor{human: true, name: "Retained", hp: 10, maxHP: 30, spells: []byte{0, 0, 0, 0, 0, 6}}
+		bad := &poolFixtureActor{human: true, name: "Rejected", hp: 10, maxHP: 30, spells: []byte{29}}
+		actors := []*poolFixtureActor{good, bad}
+		body := poolFixtureBody([]*poolFixturePlayer{{groups: [][]*poolFixtureActor{actors}}}, nil)
+		binary.LittleEndian.PutUint32(body[59:], mission)
+		tag := bytes.Index(body, []byte{255, 255, 1, 0, 5, 0, 'H', 'u', 'm', 'a', 'n'})
+		if tag < 4 || binary.LittleEndian.Uint32(body[tag-4:tag]) != uint32(len(actors)) {
+			t.Fatal("fixture actor-count anchor changed")
+		}
+		// A valid reference to the wrong class occurs BEFORE both Humans.
+		binary.LittleEndian.PutUint32(body[tag-4:tag], uint32(len(actors)+1))
+		body = append(append(append([]byte(nil), body[:tag]...), 2, 0), body[tag:]...)
+		payload := savedContainer(body)
+		parsed, err := sav.Open(payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := parsed.Party(); err == nil || !strings.Contains(err.Error(), "expected Unit, got Player") {
+			t.Fatalf("party with a foreign class: %v", err)
+		}
+		front := spellbookFront1096(t)
+		openSpellbookSave1096(t, front, spellbookSave1096(true, 6, 26))
+		before, _, err := front.Snapshot(true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		priorLive, priorTown := front.live, front.Town
+		if _, _, err := front.RestoreOriginal(payload); err == nil {
+			t.Fatal("LOAD took a foreign class among the actors")
+		}
+		after, _, err := front.Snapshot(true)
+		if err != nil || priorLive != front.live || priorTown != front.Town || !reflect.DeepEqual(before, after) {
+			t.Fatal("the refused LOAD published partial state")
+		}
+		if _, _, err := loadOriginalMission(front, payload); err == nil {
+			t.Fatal("the mission LOAD took a foreign class among the actors")
 		}
 	}
 }

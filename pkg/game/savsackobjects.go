@@ -61,7 +61,10 @@ func cloneSavedObjectBindings(src *SnapshotSAVObjectBindings, doc *sav.DocumentD
 	}
 	roots := make(map[uint16]bool)
 	for _, index := range doc.World.Sacks {
-		if index == 0 || int(index) > len(doc.Objects) || doc.Objects[index-1].Class != "Sack" {
+		if index == 0 {
+			continue
+		}
+		if int(index) > len(doc.Objects) || doc.Objects[index-1].Class != "Sack" {
 			return nil, fmt.Errorf("saved SAV object binding has an invalid Sack root")
 		}
 		roots[index] = true
@@ -237,7 +240,7 @@ func attachSavedObjectAuthority(ms *Mission, state *SnapshotSAVDocument, origin 
 	metadata := &SnapshotSAVObjectBindings{Version: 2}
 	unique, cells, identities := make(map[uint16]bool), make(map[uint16]int), make(map[uint32]int)
 	for _, index := range next.Document.World.Sacks {
-		if unique[index] {
+		if index == 0 || unique[index] {
 			continue
 		}
 		unique[index] = true

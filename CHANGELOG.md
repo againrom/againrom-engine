@@ -44,6 +44,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] When you select a group, the first unit in the order now determines which commands are available. The same order is used when picking a voice for the group.
 - [BASE] A mage who gets back on his feet through an item while still in the first stage of dying now grunts when he drains life.
 - [BASE] After the system clock wraps, a unit that has yet to speak waits two seconds to answer a selection and three to answer an order.
+- [BASE] After loading a game saved mid-turn, a unit keeps facing the same way on screen until it starts walking or receives a new order.
+- [ROM1] A save marked as being in town now opens in town even if its header still names a mission.
+- [BASE] Loading a damaged save now reports an error if a weapon points to the wrong kind of record for its spell.
 
 ### For map makers and modders
 

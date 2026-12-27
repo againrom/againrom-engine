@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/formats/reg"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/formats/textinput"
 	"againrom/pkg/mapload"
@@ -908,9 +909,30 @@ func decodeOriginalCampaign(sf *sav.File, saved []byte, campaign Campaign, state
 	restoredTown := NewTown(campaign)
 	var restoredProgress *campaignProgress
 	var dropped []int
-	if projection, ok, err := sf.Campaign(); err != nil {
+	projection, ok, err := sf.Campaign()
+	if err != nil {
 		return nil, err
-	} else if ok && currentSession.statesCampaign() {
+	}
+	if currentActions == nil && stated.session == nil {
+		flag, found, err := sf.StateLeaves().ReadLeaf("/CurrentState/InBattle")
+		if err != nil {
+			return nil, err
+		}
+		explicit := found && !flag.Dir && flag.Type == reg.TypeInt
+		switch {
+		case explicit && flag.Int == 0:
+			n = 0
+		case n == 0 && (explicit || sf.World != nil):
+			if ok && projection.SelectedMission != 0 {
+				n = int(projection.SelectedMission)
+			} else if number, valid := missionNumber(MapEntry{FromArchive: true, Source: sf.Head.MapName}); valid && uint64(number) <= 0xffffffff {
+				n = number
+			} else if explicit {
+				return nil, fmt.Errorf("original save: no mission number for battle")
+			}
+		}
+	}
+	if ok && currentSession.statesCampaign() {
 		restoredTown = NewTown(Campaign{})
 		if projection.Main.Mission != uint32(n) || projection.SelectedMission != uint32(n) {
 			return nil, fmt.Errorf("current second campaign document does not match its mission")

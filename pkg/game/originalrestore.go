@@ -104,10 +104,6 @@ func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rule
 	if err != nil {
 		return nil, damagedSave(err)
 	}
-	projectiles, hasProjectiles, err := originalProjectiles(sf)
-	if err != nil {
-		return nil, damagedSave(err)
-	}
 	// A malformed book must never remove a character or publish the old
 	// template fallback. Validate before either town or mission changes state.
 	if _, err := sf.Party(); errors.Is(err, sav.ErrSpellbook) {
@@ -148,12 +144,18 @@ func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rule
 	}
 	src := &originalSource{saved: saved, mods: marked, sf: sf, quickSpells: quickSpells, campaign: decoded,
 		tails: tails, hasTails: hasTails, cellRecords: cellRecords, hasCellRecords: hasCellRecords,
-		spellEffects: spellEffects, hasSpellEffects: hasSpellEffects, projectiles: projectiles,
-		hasProjectiles: hasProjectiles, diaryChars: diaryChars, diaryPlayerRec: diaryPlayerRec,
+		spellEffects: spellEffects, hasSpellEffects: hasSpellEffects, diaryChars: diaryChars, diaryPlayerRec: diaryPlayerRec,
 		session: session, hasSession: hasSession, guest: identity.record, fileView: stated.fileView,
 		characterName: characterName}
 	if n != 0 {
+		src.projectiles, src.hasProjectiles, err = originalProjectiles(sf)
+		if err != nil {
+			return nil, damagedSave(err)
+		}
 		src.missionDocument, src.documentOrigins, src.heldDocument = decodeSavedRecord(saved)
+		if doc := src.missionDocument.Document; doc != nil && doc.Head.Mission == 0 {
+			doc.Head.Mission = uint32(n)
+		}
 		if err := validateOriginalApplicationSource(src.missionDocument.Document); err != nil {
 			return nil, err
 		}

@@ -356,7 +356,7 @@ func (w *walker) completeRoots(name string, n uint32, class string, nullable boo
 	return out, nil
 }
 
-// completeCountedRoots leaves an empty place out where empty admits one
+// completeCountedRoots keeps the empty places in the list of sacks only
 // (SAV-2054, R2-SESSION-996).
 func (w *walker) completeCountedRoots(name, class string, empty bool) ([]*Record, error) {
 	n, err := w.referenceCount(name, class)
@@ -364,6 +364,9 @@ func (w *walker) completeCountedRoots(name, class string, empty bool) ([]*Record
 		return nil, err
 	}
 	roots, err := w.completeRoots(name, n, class, empty)
+	if class == "Sack" {
+		return roots, err
+	}
 	return slices.DeleteFunc(roots, func(r *Record) bool { return r == nil }), err
 }
 
@@ -534,7 +537,7 @@ func (w *archiveWriter) worldDocument(world *archiveWorld) error {
 		return err
 	}
 	w.put(b)
-	if err := w.rootList(world.sacks, "Sack", false); err != nil {
+	if err := w.rootList(world.sacks, "Sack", true); err != nil {
 		return err
 	}
 	if w.prof.extraList {

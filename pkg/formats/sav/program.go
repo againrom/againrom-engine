@@ -133,7 +133,7 @@ type step struct {
 	op stepOp
 	// name is the site's name, under which the walk files what it read.
 	name string
-	// class is stpClass's target.
+	// class names the base class.
 	class string
 	// n is stpRefRun's reference count.
 	n int
@@ -257,7 +257,7 @@ var programmes = map[string][]step{
 
 	"Item": {
 		{op: stpClass, class: "Token"},
-		{op: stpList, name: "Effects"},
+		{op: stpList, name: "Effects", class: savedclass.EffectName},
 		{op: stpRun, members: itemMembers},
 	},
 	"Shield": {
@@ -271,7 +271,7 @@ var programmes = map[string][]step{
 	"Weapon": {
 		{op: stpClass, class: "Item"},
 		{op: stpRun, members: weaponMembers},
-		{op: stpObjRef, name: "WeaponSpell"},
+		{op: stpObjRef, name: "WeaponSpell", class: "Spell"},
 	},
 
 	"Building": {
@@ -285,7 +285,7 @@ var programmes = map[string][]step{
 	"Sack": {
 		{op: stpClass, class: "Token"},
 		{op: stpRun, members: []Member{{Name: "S3C", Kind: KindU32}}},
-		{op: stpContainer, name: "Contents"},
+		{op: stpContainer, name: "Contents", class: "Item"},
 	},
 	// These programmes let a top-level document walk reach the later Sack
 	// collection through every published Token-lineage graph. They decode
@@ -301,18 +301,18 @@ var programmes = map[string][]step{
 	},
 	savedclass.PointEffectName: {
 		{op: stpClass, class: savedclass.SpellEffectName},
-		{op: stpObjRef, name: "PE48"},
+		{op: stpObjRef, name: "PE48", class: savedclass.EffectName},
 		{op: stpRun, members: []Member{{Name: "PE44", Kind: KindReference}}},
 	},
 	savedclass.AreaEffectName: {
 		{op: stpClass, class: savedclass.SpellEffectName},
 		{op: stpRun, members: []Member{{Name: "AE48", Kind: KindRaw, Len: 4}, {Name: "AE4C", Kind: KindU16}}},
-		{op: stpObjRef, name: "AE44"},
+		{op: stpObjRef, name: "AE44", class: savedclass.EffectName},
 	},
 	savedclass.SpellTransportName: {
 		{op: stpClass, class: savedclass.SpellEffectName},
-		{op: stpObjRef, name: "ST44"},
-		{op: stpObjRef, name: "ST48"},
+		{op: stpObjRef, name: "ST44", class: savedclass.SpellEffectName},
+		{op: stpObjRef, name: "ST48", class: savedclass.AreaEffectName},
 		{op: stpRun, members: []Member{{Name: "ST4C", Kind: KindU16}}},
 	},
 	savedclass.DirectDamageName: {
@@ -340,7 +340,7 @@ var programmes = map[string][]step{
 		{op: stpRun, members: []Member{{Name: "D2C", Kind: KindReference}}},
 	},
 	"Spell":     {{op: stpRun, members: spellMembers}},
-	"Spellbook": {{op: stpSpellbook, name: "Spells"}},
+	"Spellbook": {{op: stpSpellbook, name: "Spells", class: "Spell"}},
 
 	// Player::Serialize HAS THREE TAIL CALLS, NOT TWO (SAV-PLDIARY-054). A
 	// programme without it ends the record early — by 722 bytes on all 18
@@ -364,7 +364,7 @@ var programmes = map[string][]step{
 func unitProgramme(rawTail Member) []step {
 	return []step{
 		{op: stpClass, class: "Token"},
-		{op: stpList, name: "Effects"},
+		{op: stpList, name: "Effects", class: savedclass.EffectName},
 		{op: stpU16List, name: "U15C"},
 		{op: stpU16List, name: "U178"},
 		{op: stpRun, name: "UnitBlocks", members: []Member{
@@ -377,11 +377,11 @@ func unitProgramme(rawTail Member) []step {
 		}},
 		{op: stpU16List, name: "U158_90"},
 		{op: stpRun, name: "UnitControl", members: unitStoreA},
-		{op: stpObjRef, name: HeldWeaponField},
-		{op: stpObjRef, name: HeldShieldField},
+		{op: stpObjRef, name: HeldWeaponField, class: "Item"},
+		{op: stpObjRef, name: HeldShieldField, class: "Item"},
 		{op: stpRun, name: "UnitState", members: unitStoreB},
-		{op: stpObjRef, name: "U68"},
-		{op: stpFlagged, name: "HasInventory", sub: []step{{op: stpContainer, name: "Inventory"}}},
+		{op: stpObjRef, name: "U68", class: "Item"},
+		{op: stpFlagged, name: "HasInventory", sub: []step{{op: stpContainer, name: "Inventory", class: "Item"}}},
 		{op: stpFlagged, name: "HasSpellbook", sub: []step{
 			{op: stpClass, class: "Spellbook"},
 		}},
@@ -395,10 +395,10 @@ func humanoidProgramme(diary bool) []step {
 	out := []step{
 		{op: stpClass, class: "Unit"},
 		{op: stpRun, name: "HumanoidXP", members: []Member{{Name: "H1CC", Kind: KindRaw, Len: 24}}},
-		{op: stpRefRun, name: WornField, n: EquipmentSlots},
+		{op: stpRefRun, name: WornField, class: "Item", n: EquipmentSlots},
 	}
 	if diary {
-		out = append(out, step{op: stpObjRef, name: "Diary"})
+		out = append(out, step{op: stpObjRef, name: "Diary", class: "Diary"})
 	}
 	return out
 }
@@ -410,7 +410,7 @@ var groupProgramme = []step{
 	{op: stpU16List, name: "G20"},
 	{op: stpRun, members: []Member{{Name: "G3C", Kind: KindRaw, Len: 80}}},
 	{op: stpU16List, name: "G4C"},
-	{op: stpList, name: "Actors"},
+	{op: stpList, name: "Actors", class: "Unit"},
 	{op: stpRun, members: []Member{
 		{Name: "G1C", Kind: KindU32},
 		{Name: "G40", Kind: KindU32},
@@ -549,6 +549,7 @@ type walker struct {
 	// retainGraph keeps every named array/header and nullable reference site
 	// needed by the inverse programme. Ordinary narrow readers remain unchanged.
 	retainGraph bool
+	indexOnly   bool
 	// prof is the game whose programmes the walk runs; nil is the first game.
 	prof *Profile
 }
@@ -732,21 +733,11 @@ func (w *walker) step(s step, rec *Record, depth int) error {
 		rec.Counts[s.name]++
 		return nil
 	case stpObjRef:
-		return w.ref(s.name, rec, depth)
+		return w.ref(s, rec, depth)
 	case stpRefRun:
 		for i := 0; i < s.n; i++ {
-			obj, err := w.object(depth + 1)
-			if err != nil {
+			if err := w.ref(s, rec, depth); err != nil {
 				return err
-			}
-			if s.name == WornField {
-				rec.WornSlots = append(rec.WornSlots, obj)
-			}
-			if w.retainGraph {
-				rec.RefSlots[s.name] = append(rec.RefSlots[s.name], obj)
-			}
-			if obj != nil {
-				rec.Refs[s.name] = append(rec.Refs[s.name], obj)
 			}
 		}
 		rec.Counts[s.name] += s.n
@@ -761,7 +752,7 @@ func (w *walker) step(s step, rec *Record, depth int) error {
 		}
 		rec.Counts[s.name] += int(n)
 		for i := uint32(0); i < n; i++ {
-			if err := w.ref(s.name, rec, depth); err != nil {
+			if err := w.ref(s, rec, depth); err != nil {
 				return err
 			}
 		}
@@ -840,7 +831,7 @@ func (w *walker) step(s step, rec *Record, depth int) error {
 		}
 		rec.Counts[s.name] += int(n)
 		for i := uint32(0); i < n; i++ {
-			if err := w.ref(s.name, rec, depth); err != nil {
+			if err := w.ref(s, rec, depth); err != nil {
 				return err
 			}
 		}
@@ -876,16 +867,8 @@ func (w *walker) step(s step, rec *Record, depth int) error {
 		// record carries n and n-1 references. A count of zero writes none.
 		rec.Counts[s.name] += int(n)
 		for i := uint32(1); i < n; i++ {
-			obj, err := w.object(depth + 1)
-			if err != nil {
+			if err := w.ref(s, rec, depth); err != nil {
 				return fmt.Errorf("%w: slot %d: %v", ErrSpellbook, i, err)
-			}
-			rec.SpellSlots = append(rec.SpellSlots, obj)
-			if w.retainGraph {
-				rec.RefSlots[s.name] = append(rec.RefSlots[s.name], obj)
-			}
-			if obj != nil {
-				rec.Refs[s.name] = append(rec.Refs[s.name], obj)
 			}
 		}
 		return nil
@@ -917,7 +900,8 @@ func (w *walker) step(s step, rec *Record, depth int) error {
 // ref reads one object reference and files what it found under name. A null
 // reference is counted by the site's own count and files nothing, because a
 // record filed for it would be a record with no class.
-func (w *walker) ref(name string, rec *Record, depth int) error {
+func (w *walker) ref(s step, rec *Record, depth int) error {
+	name := s.name
 	if rec.Class == "Group" && name == "Actors" {
 		rec.GroupActorRefOffs = append(rec.GroupActorRefOffs, w.Off)
 	}
@@ -928,11 +912,20 @@ func (w *walker) ref(name string, rec *Record, depth int) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", name, err)
 	}
+	// Archive copies and indexes preserve all mistyped references.
+	if obj != nil && !w.indexOnly && !w.retainGraph && !groundClass(obj.Class, s.class) {
+		return fmt.Errorf("%s: expected %s, got %s", name, s.class, obj.Class)
+	}
+	switch s.op {
+	case stpRefRun:
+		rec.WornSlots = append(rec.WornSlots, obj)
+	case stpSpellbook:
+		rec.SpellSlots = append(rec.SpellSlots, obj)
+	}
 	if obj != nil {
 		rec.Refs[name] = append(rec.Refs[name], obj)
 	}
-	// Group and Pack registries also need positional null members. Compact
-	// Refs remains unchanged for older actor/count consumers.
+	// Compact Refs remains unchanged for older actor/count consumers.
 	if w.retainGraph || name == "Inventory" || rec.Class == "Group" && name == "Actors" {
 		rec.RefSlots[name] = append(rec.RefSlots[name], obj)
 	}

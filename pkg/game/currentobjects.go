@@ -326,6 +326,9 @@ func captureCurrentObjects(state *SnapshotSAVDocument, w *sim.World) (*currentOb
 		object := indices[sack.ObjectID]
 		if sack.ObjectID == 0 {
 			for _, index := range state.Document.World.Sacks {
+				if index == 0 {
+					continue
+				}
 				token, _, _, err := savedSackRecord(&state.Document.Objects[index-1])
 				if err != nil {
 					return nil, nil, err

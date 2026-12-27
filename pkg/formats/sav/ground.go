@@ -160,6 +160,8 @@ func groundClass(class, base string) bool {
 		return class == "Human" || class == "Humanoid"
 	case "Building":
 		return class == "Outpost" || class == "Tavern" || class == "Inn" || class == "Shop" || class == "Pointer"
+	case savedclass.EffectName:
+		return class == savedclass.DirectDamageName
 	case savedclass.SpellEffectName:
 		return class == savedclass.PointEffectName || class == savedclass.AreaEffectName || class == savedclass.SpellTransportName
 	case "Item":

@@ -251,7 +251,7 @@ func (f *File) index() error {
 	if err := f.readHead(); err != nil {
 		return err
 	}
-	doc, _, err := f.exactDocument()
+	doc, _, err := f.walkDocument(true)
 	if err != nil {
 		return err
 	}

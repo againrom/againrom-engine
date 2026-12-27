@@ -265,7 +265,7 @@ func TestRetireDocument1115RefusesDanglingMalformedAndImplicitGC(t *testing.T) {
 			d.Objects[2].Inline = []DocumentInlineData{{Name: "Diary", Record: DocumentRecordData{Class: "Spell"}}}
 		}},
 		{"surviving bad count", func(d *DocumentData, _ *[]uint16) { *documentCountForField(t, &d.Objects[0], "Contents") = 0 }},
-		{"nil Sack root", func(d *DocumentData, _ *[]uint16) { d.World.Sacks[0] = 0 }},
+		{"orphan Sack", func(d *DocumentData, _ *[]uint16) { d.World.Sacks[0] = 0 }},
 		{"wrong root class", func(d *DocumentData, _ *[]uint16) { d.World.Buildings = []uint16{4} }},
 		{"wrong document version", func(d *DocumentData, _ *[]uint16) { d.Version++ }},
 		{"bad envelope label", func(d *DocumentData, _ *[]uint16) { d.Label = []byte{'x', 0} }},

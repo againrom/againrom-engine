@@ -36,7 +36,7 @@ func writeWorldCaster(s *stream, cell uint16, runtimeID uint32) {
 	s.raw(6, 0)
 }
 
-func TestWorldListsLeaveEmptyPlacesOut(t *testing.T) {
+func TestWorldListsKeepEmptySackSlotsInTheDocument(t *testing.T) {
 	_, campaign := campaignProjectionFixture()
 	first := walkFixture{mapName: "10.alm", mission: 10, chars: []wantChar{hero()},
 		sacks: func(s *stream) {
@@ -58,7 +58,7 @@ func TestWorldListsLeaveEmptyPlacesOut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(doc.World.Sacks) != 1 || doc.World.Sacks[0] == 0 {
+	if len(doc.World.Sacks) != 2 || doc.World.Sacks[0] != 0 || doc.World.Sacks[1] == 0 {
 		t.Fatalf("first game sack roots = %v", doc.World.Sacks)
 	}
 	again, err := EncodeDocumentData(doc)
@@ -116,12 +116,14 @@ func TestWorldListsLeaveEmptyPlacesOut(t *testing.T) {
 	for name, list := range map[string][]uint16{
 		"buildings": doc.World.Buildings,
 		"effects":   doc.World.Effects,
-		"sacks":     doc.World.Sacks,
 		"extra":     doc.World.Extra,
 	} {
 		if len(list) != 1 || list[0] == 0 {
 			t.Fatalf("second game %s roots = %v", name, list)
 		}
+	}
+	if len(doc.World.Sacks) != 2 || doc.World.Sacks[0] != 0 || doc.World.Sacks[1] == 0 {
+		t.Fatalf("second game sack roots = %v", doc.World.Sacks)
 	}
 	again, err = EncodeDocumentData(doc)
 	if err != nil {

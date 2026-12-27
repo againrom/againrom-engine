@@ -32,10 +32,14 @@ type document struct {
 // exactDocument follows the published envelope under one archive state.
 // It returns a document even without a world; empty terrain is still a world.
 func (f *File) exactDocument() (*document, bool, error) {
+	return f.walkDocument(false)
+}
+
+func (f *File) walkDocument(indexOnly bool) (*document, bool, error) {
 	if f == nil {
 		return nil, false, fmt.Errorf("sav: document requires a save")
 	}
-	w := &walker{Cursor: bytecursor.Cursor{B: f.Body, Off: f.Head.End}, next: 1, prof: f.profile(),
+	w := &walker{Cursor: bytecursor.Cursor{B: f.Body, Off: f.Head.End}, next: 1, prof: f.profile(), indexOnly: indexOnly,
 		classes: map[uint16]string{}, objects: map[uint16]*Record{}}
 	players, err := w.playerRecords(f.Head.PlayerCount)
 	if err != nil {

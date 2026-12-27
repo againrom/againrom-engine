@@ -876,3 +876,24 @@ func TestTheWalkRefusesABackReferenceItHasNotRead(t *testing.T) {
 		t.Errorf("a dangling back-reference was accepted: %v", err)
 	}
 }
+
+func TestWeaponSpellChecksNewAndRepeatedObjects(t *testing.T) {
+	for _, alias := range []bool{false, true} {
+		raw, _ := rootSackDocumentLiteral(t, func(s *stream) {
+			s.item(wantPiece{class: "Weapon"})
+			s.b = s.b[:len(s.b)-2]
+			if alias {
+				s.backref(s.next - 1)
+			} else {
+				s.item(wantPiece{class: "Armor"})
+			}
+		})
+		f, err := Open(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := f.CellTriggers(); err == nil || !strings.Contains(err.Error(), "WeaponSpell: expected Spell") {
+			t.Fatalf("alias %t: %v", alias, err)
+		}
+	}
+}

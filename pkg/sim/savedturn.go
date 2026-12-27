@@ -74,8 +74,11 @@ func (w *World) advanceSavedTurn(i int, m *SavedActorMotion) bool {
 	e.DesiredFacing, e.TurnRemaining = desired, m.Mover[0xa4]
 	if freshMessage {
 		e.TurnTotal = e.TurnRemaining
-		e.TurnState = TurnState{Present: true, Drawn: drawn, DrawTarget: uint8((int(desired)+8)>>4) & 15,
-			DrawRemaining: e.TurnTotal}
+		e.holdDrawnFacing(drawn)
+		if !active {
+			e.TurnState.DrawTarget = uint8((int(desired)+8)>>4) & 15
+			e.TurnState.DrawRemaining = e.TurnTotal
+		}
 	}
 	e.TurnState.Active, e.TurnState.Counter = flag != 0, m.Mover[0x9d]
 	e.advanceDrawnTurn()
@@ -96,6 +99,10 @@ func (w *World) advanceSavedTurn(i int, m *SavedActorMotion) bool {
 	return true
 }
 
+func (e *Entity) holdDrawnFacing(drawn uint8) {
+	e.TurnState = TurnState{Present: true, Drawn: drawn, DrawTarget: drawn >> 4}
+}
+
 // An order given over a loaded turn lets it take one more step, and the new
 // turn starts from there (SAV-2219). The drawn figure stays where it was, so
 // it only turns to the new side.
@@ -113,7 +120,7 @@ func (w *World) stepSupersededTurn(m *SavedActorMotion) {
 	e.Facing, _ = turnStep(head.Facing, head.Desired, head.Rate, moverTurnOf(&m.Mover).Active != 0)
 	e.RotationSpeed = int32(head.Rate)
 	e.clearTurn()
-	e.TurnState = TurnState{Present: true, Drawn: drawn, DrawTarget: drawn >> 4}
+	e.holdDrawnFacing(drawn)
 	w.markTurnStepped(e.ID)
 }
 

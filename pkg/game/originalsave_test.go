@@ -504,3 +504,28 @@ func TestOriginalSaveLabelIsTheBareDescription(t *testing.T) {
 		}
 	}
 }
+
+func TestOriginalBattleFlagChoosesTheLoadBeforeProjectiles(t *testing.T) {
+	for _, tc := range []struct {
+		head uint32
+		flag int32
+		want int
+	}{
+		{10, 0, 0},
+		{0, 2, 10},
+	} {
+		raw := savedFileWithSession(t, tc.head, tenActors(), -1, 0, -1, 0, 0)
+		tail := int(binary.LittleEndian.Uint32(raw[4:])) + 256
+		raw = append(raw[:tail], synth.Reg(17, []synth.RegNode{
+			{Name: "CurrentState", Kind: 1, Children: []synth.RegNode{{Name: "InBattle", Kind: 2, Int: tc.flag}}},
+			{Name: "Projectiles", Kind: 1, Children: []synth.RegNode{{Name: "FreeIndex", Kind: 2, Int: 77}}},
+		})...)
+		src, err := originalMissionFixture(nil).originalSourceOf(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if src.campaign.mission != tc.want || src.hasProjectiles != (tc.want != 0) || tc.want != 0 && src.projectiles.FreeIndex != 77 {
+			t.Fatalf("flag %d: mission %d, projectiles %v, index %d", tc.flag, src.campaign.mission, src.hasProjectiles, src.projectiles.FreeIndex)
+		}
+	}
+}
