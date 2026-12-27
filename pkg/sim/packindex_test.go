@@ -6,6 +6,47 @@ import (
 	"testing"
 )
 
+func TestPackElementsKeepsRunsInTheirFirstCompatibleCell(t *testing.T) {
+	a := testPotion(ItemEffect{Kind: 2, Operand: 1})
+	a.Price = 10
+	free, b := a.Clone(), a.Clone()
+	free.Price, b.Price = 0, 20
+	items := []ItemInstance{free, free, a, a, b, b, free, free}
+	items[1].LoadedWord, items[6].LoadedWord = 17, 29
+	for _, second := range []bool{false, true} {
+		game := bookFirstGame
+		if second {
+			game = bookSecondGame
+		}
+		got := PackElements(items, game)
+		if len(got) != 2 || len(got[0]) != 6 || len(got[1]) != 2 {
+			t.Fatal("the unstated price joined different prices or split a run")
+		}
+		flat := slices.Concat(got...)
+		for i, want := range []int{0, 1, 2, 3, 6, 7, 4, 5} {
+			item := items[want]
+			if item.Price == 0 {
+				item.Price = 10
+			}
+			if !SameUnit(flat[i], item, UnitStack) || flat[i].LoadedWord != item.LoadedWord {
+				t.Fatalf("unit %d no longer has the state of input %d", i, want)
+			}
+		}
+		got[0][0].Price = 30
+		if items[0].Price != 0 {
+			t.Fatal("a pack cell aliases its input")
+		}
+		plain := testPotion()
+		plain.Price = 10
+		dear := plain.Clone()
+		dear.Price = 20
+		cells := PackElements([]ItemInstance{PlainItem(plain.Code), plain, plain, dear, dear}, game)
+		if len(cells) != 2 || len(cells[0]) != 3 || len(cells[1]) != 2 || cells[0][0].Price != 0 || cells[0][2].Price != 10 || cells[1][1].Price != 20 {
+			t.Fatalf("game %v: a bare code joined different prices", game)
+		}
+	}
+}
+
 // The acts that enter a pack, one after another: an equip stores its element's
 // place and returns the other hand's item, then the displaced one, there; an
 // add goes there and leaves the index; a take-off goes to the first shown

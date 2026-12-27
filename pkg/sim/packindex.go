@@ -157,7 +157,12 @@ func PackElements(items []ItemInstance, game rules.SpellGame) [][]ItemInstance {
 	var out [][]ItemInstance
 	// Joined units share a code: compare only with the elements of that code.
 	byCode := map[uint16][]int{}
-	for _, item := range items {
+	for at, end := 0, 0; at < len(items); at = end {
+		item := items[at]
+		end = at + 1
+		for end < len(items) && items[end].Code == item.Code && SameUnit(item, items[end], UnitStack) {
+			end++
+		}
 		found := -1
 		for _, k := range byCode[item.Code] {
 			if packAccepts(out[k], item, game) {
@@ -166,13 +171,19 @@ func PackElements(items []ItemInstance, game rules.SpellGame) [][]ItemInstance {
 			}
 		}
 		if found < 0 {
-			byCode[item.Code] = append(byCode[item.Code], len(out))
-			out = append(out, []ItemInstance{item})
-			continue
+			found = len(out)
+			byCode[item.Code] = append(byCode[item.Code], found)
+			out = append(out, nil)
+		} else {
+			settlePackPrice(out[found], item.Price)
 		}
-		settlePackPrice(out[found], item.Price)
-		item.TakeStatedPrice(out[found][0].Price)
-		out[found] = append(out[found], item)
+		offset := len(out[found])
+		out[found] = append(out[found], items[at:end]...)
+		if offset > 0 && item.Price == 0 && out[found][0].Price != 0 {
+			for i := offset; i < len(out[found]); i++ {
+				out[found][i].TakeStatedPrice(out[found][0].Price)
+			}
+		}
 	}
 	return out
 }
