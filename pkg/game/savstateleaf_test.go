@@ -229,6 +229,18 @@ func projectileStateFixture(variant bool, dirKind uint32) sav.DocumentData {
 }
 
 func TestStateLeafProjectiles(t *testing.T) {
+	for _, id := range []uint16{7, 263} {
+		doc := projectileStateFixture(false, 1)
+		doc.State.ValueRecords[1].Value = sav.CityStateValueData{Kind: 2, Int32: 263}
+		if err := projectSavedProjectiles(&doc, sim.SavedProjectiles{IDs: []uint16{id}}, nil); err != nil {
+			t.Fatal(err)
+		}
+		v := storedLeafValue(t, doc.State.ValueRecords, "/Projectiles/IDs")
+		if id == 7 && (v.Kind != 2 || v.Int32 != 263) || id == 263 && (v.Kind != 6 || len(v.Bytes) != 4 || binary.LittleEndian.Uint32(v.Bytes) != 263) {
+			t.Fatalf("projectile %d: %+v", id, v)
+		}
+	}
+
 	for _, sp := range leafSpellings {
 		t.Run(sp.name, func(t *testing.T) {
 			variant := sp.name != "exact"

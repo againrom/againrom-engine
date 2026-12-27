@@ -90,9 +90,11 @@ func (w *World) resolveTargetOrder(cmds []Command, first int, runs *orderRuns, p
 		_, found = w.heldCorpseCell(EntityID(uint32(c.X)), int64(c.Y))
 	}
 	if c.Kind == KindUseScroll && !found {
-		if i := w.listedUnit(c); i >= 0 && c.findItemIn(w.carried[i], places) && int(c.Spell) < len(w.carried[i]) {
-			if spell, _, ok := itemCastSpell(w.carried[i][c.Spell].ItemInstance); ok {
-				_, found = w.heldCorpseCell(EntityID(uint32(c.X)), int64(spell))
+		if i := w.listedUnit(c); i >= 0 && c.findItemIn(w.carried[i], places) {
+			if at := c.ItemPlace(); at >= 0 && at < len(w.carried[i]) {
+				if spell, _, ok := itemCastSpell(w.carried[i][at].ItemInstance); ok {
+					_, found = w.heldCorpseCell(EntityID(uint32(c.X)), int64(spell))
+				}
 			}
 		}
 	}

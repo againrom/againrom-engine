@@ -188,17 +188,23 @@ func (w *World) keepCandidateDraws(n *World, keep bool) {
 // anchor by squared distance, the first in row order on a tie.
 func nearestFreeCell(x, y int32) actorSearch {
 	return func(n *World, i int) (int32, int32, bool) {
-		best := int64(1<<63 - 1)
-		px, py := int32(0), int32(0)
-		for cy := int32(0); cy < n.bounds.Height; cy++ {
-			for cx := int32(0); cx < n.bounds.Width; cx++ {
-				dx, dy := int64(cx-x), int64(cy-y)
-				distance := dx*dx + dy*dy
-				if distance < best && n.placeFree(i, cx, cy) {
-					best, px, py = distance, cx, cy
-				}
+		return n.nearestPlacement(i, x, y, false)
+	}
+}
+
+func (n *World) nearestPlacement(i int, x, y int32, relocating bool) (int32, int32, bool) {
+	s := tickRouteScratch(n)
+	defer releaseRouteScratch(s)
+	best := int64(1<<63 - 1)
+	px, py := int32(0), int32(0)
+	for cy := int32(0); cy < n.bounds.Height; cy++ {
+		for cx := int32(0); cx < n.bounds.Width; cx++ {
+			dx, dy := int64(cx-x), int64(cy-y)
+			distance := dx*dx + dy*dy
+			if distance < best && (!relocating || !n.entities[i].holdsDestination(cx, cy)) && n.placementOpenOn(s, i, cx, cy) {
+				best, px, py = distance, cx, cy
 			}
 		}
-		return px, py, best != int64(1<<63-1)
 	}
+	return px, py, best != int64(1<<63-1)
 }

@@ -7,6 +7,14 @@ package sim
 
 import "testing"
 
+func TestOptimisedRouteLeavesZeroCostDeadEnd(t *testing.T) {
+	b := Bounds{Width: 4, Height: 1}
+	w := optimisedWorld(t, b, openGrid(b), []Entity{{ID: 1, X: 1, Y: 0}})
+	w.cost = []byte{0, 0, 0, 1}
+	got, ok := w.optimisedRoute(newRouteScratch(w), 0, unitRelation, noWindow, exactGoal, 3, 0)
+	checkRoute(t, "zero cost detour", got, ok, []cell{{2, 0}, {3, 0}})
+}
+
 func optimisedWorld(t *testing.T, b Bounds, grid []byte, ents []Entity) *World {
 	t.Helper()
 	return mustWorldGrid(t, 1, b, ModeOptimised, grid, ents)

@@ -157,8 +157,7 @@ func (t *townScreen) bankShopRow() shopBinding {
 		},
 		settle: func(act func() ui.TownAction) ui.TownAction { return act() },
 		label: func(in sim.ItemInstance) []string {
-			it, _ := secondshop.FromInstance(in)
-			return t.shopItemName(it)
+			return t.shopItemName(bagIdentity(shopItemFromInstance(in, 1)))
 		},
 		host: shopHost{
 			shown: t.bankShopShown,

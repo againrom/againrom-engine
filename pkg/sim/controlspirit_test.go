@@ -18,6 +18,13 @@ func TestScrollOrderTargetsAnUnplacedSavedBody(t *testing.T) {
 	}
 	item := ItemInstance{Code: 0xe10, Kind: 4, Price: 50, Effects: []ItemEffect{{Kind: 41, Operand: 25 | 60<<16}}}
 	w.carried[0] = []ItemStack{StackItem(item, 1)}
+	pack := w.carried[0]
+	w.carried[0] = make([]ItemStack, 65537)
+	w.carried[0][65536] = pack[0]
+	if w.resolveTargetOrder([]Command{UseScroll(1, 65536, body.ID)}, 0, newOrderRuns(1), nil) {
+		t.Fatal("wide scroll index lost the saved body")
+	}
+	w.carried[0] = pack
 	Step(w, []Command{UseScroll(1, 1, body.ID).ForItem(item)})
 	if casts := w.ScrollCasts(); len(casts) != 1 || !casts[0].AtCell || casts[0].X != 2 || casts[0].Y != 2 {
 		t.Fatalf("scroll lost the saved body cell: %+v", casts)

@@ -66,6 +66,15 @@ func TestFirstGameTeleportActionMovesAnyUnitAndFindsNearestFreeCell(t *testing.T
 		}
 	})
 
+	t.Run("a large unit clears its own footprint", func(t *testing.T) {
+		u := Entity{ID: 1, Owner: SelfSlot, HP: 50, MaxHP: 50, X: 10, Y: 10, TokenSize: 2}
+		w := teleportActionWorld(t, nil, Terrain{}, u)
+		w.teleportCellOccupants(10, 10, 11, 10, nil)
+		if e, _ := w.Entity(1); e.X != 12 || e.Y != 10 {
+			t.Fatalf("unit at (%d,%d), want (12,10)", e.X, e.Y)
+		}
+	})
+
 	t.Run("taken target gives nearest free cell", func(t *testing.T) {
 		s, err := NewExtendedScript(ScriptROM1, 100, []ScriptCheck{constCheck(0, 1)}, []ScriptInstant{
 			{Op: teleportOp, Args: [scriptParams]int32{10, 10, 30, 40}},

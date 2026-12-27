@@ -11,6 +11,7 @@ func TestSightWordInReportsRange(t *testing.T) {
 		clamped              uint16
 	}{
 		{"fraction carried, cells replaced", 37, 26, 3, 901, true, 901},
+		{"negative stat sum", -2, 1, 3, 1013, true, 1013},
 		{"whole cells only", 0, 0, 5, 1280, true, 1280},
 		{"one cell, no stats", 0, 0, 1, 256, true, 256},
 		{"top of range", 0, 0, 255, 65280, true, 65280},

@@ -49,10 +49,16 @@ func TestMaskHotspotsClickAndRooms(t *testing.T) {
 	if v.HotspotAt(image.Pt(50, 3)) != nil {
 		t.Fatal("outside the mask answered a hotspot")
 	}
+	if menu := v.ClickMenu(v.Hotspot("gate")); menu != "" || h.take() != "" {
+		t.Fatal("closed gate menu probe ran a hook or found a menu")
+	}
 	if menu := v.Click(v.Hotspot("gate")); menu != "" || h.take() != "hook closed@" {
 		t.Fatalf("closed gate: menu %q", menu)
 	}
 	h.conditions["open"] = true
+	if menu := v.ClickMenu(v.Hotspot("gate")); menu != "m" {
+		t.Fatal("missing gate menu")
+	}
 	if menu := v.Click(v.Hotspot("gate")); menu != "m" {
 		t.Fatalf("open gate: menu %q", menu)
 	}

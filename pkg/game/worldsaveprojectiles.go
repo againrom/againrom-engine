@@ -53,7 +53,7 @@ func constructProjectileLeaves(doc *sav.DocumentData, current sim.SavedProjectil
 			return fmt.Errorf("current projectile %d has a partial existing section", p.ID)
 		}
 		addDir(root)
-		fields := [...]int32{p.X, p.Y, p.Z, p.Picture, p.Dir, p.Phase, p.LastAction, p.Action, p.ActionDir, p.ActionTarget, p.ActionX, p.ActionY, p.ActionZ, p.ActionPhase, p.ActionSegments, p.ActionSpell}
+		fields := projectileFields(p)
 		for i, name := range projectileFieldNames {
 			doc.State.ValueRecords = append(doc.State.ValueRecords, sav.CityStateRecordData{Path: root + "/" + name, Value: sav.CityStateValueData{Kind: 2, Int32: fields[i]}})
 		}

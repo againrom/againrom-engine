@@ -147,6 +147,9 @@ func TestSetCombatReplacesTheWholeSecondaryDamageTripleAtomically(t *testing.T) 
 		t.Fatalf("refused SetCombat mutated state: before=%+v after=%+v hashes=%#x/%#x",
 			before, got, hashBefore, w.Hash())
 	}
+	if w.SetDerived(1, DerivedBlock{MaxHP: 999, Speed: 999, Combat: CombatBlock{WeaponSpell: 1, WeaponSpellSource: WeaponSpellItem}}) || w.Hash() != hashBefore {
+		t.Fatal("unworn weapon spell changed the sheet")
+	}
 	if w.SetDerived(1, DerivedBlock{MaxHP: 999, Speed: 999,
 		Combat: CombatBlock{SecondaryDamage: SecondaryDamage{Selector: 5}}}) {
 		t.Fatal("SetDerived accepted secondary-damage selector 5")

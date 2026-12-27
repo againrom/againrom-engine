@@ -186,7 +186,9 @@ func TestSecondGameEffectChecksReadCurrentMembership(t *testing.T) {
 		{Op: 26, Register: 5, Unit: 2, HasUnit: true, Args: [10]int32{12}},
 	}, nil, nil)
 	w := scriptWorld(t, s, []Entity{{ID: 1, HP: 10, MaxHP: 10}, {ID: 2, X: 1, HP: 10, MaxHP: 10}})
-	w.effects = []cellEffect{{Key: cellKey(8, 8), Spell: 3, Remaining: 30, Cells: []uint16{cellKey(1, 2)}}, {Key: cellKey(8, 8), Spell: 6, Remaining: 30, Cells: []uint16{cellKey(1, 2)}}}
+	// Rows 3 and 6 hold layers 0 and 2 of the cells they lie in (R2-ENGINE-053).
+	w.spells = []SpellRule{secondRow(SpellRule{ID: 3}), secondRow(SpellRule{ID: 6})}
+	w.effects = []cellEffect{{Key: cellKey(8, 8), Mode: areaModeCloud, Spell: 3, Remaining: 30, Cells: []uint16{cellKey(1, 2)}}, {Key: cellKey(8, 8), Mode: areaModeCloud, Spell: 6, Remaining: 30, Cells: []uint16{cellKey(1, 2)}}}
 	w.attached = []ActiveEffect{{Target: 1, Spell: 12, Kind: EffectBless, Mode: EffectDuration, Remaining: 30}}
 	w.scriptPass(nil)
 	for i, want := range []int32{1, 1, 0, 0, 1, 0} {
@@ -195,7 +197,7 @@ func TestSecondGameEffectChecksReadCurrentMembership(t *testing.T) {
 		}
 	}
 	for i := range w.effects {
-		w.effects[i].Remaining = 1
+		w.effects[i].Remaining = 0
 	}
 	w.attached[0].Remaining = 1
 	Step(w, nil)

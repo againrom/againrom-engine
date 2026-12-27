@@ -64,10 +64,12 @@ func TestSecondShopCellCaptionNamesTheSpell(t *testing.T) {
 // An enchanted cloak's caption lists the attribute it raises and casts
 // nothing: clothing carries no castSpell (R2-ENGINE-711).
 func TestSecondShopClothingCaptionListsItsAttribute(t *testing.T) {
-	_, v := secondShopCellPage(t, secondShopCellTable(), 0, []secondshop.Item{
+	table := secondShopCellTable()
+	items := []secondshop.Item{
 		{Table: secondshop.Armor, Row: 3, Class: 0, Material: 6, Count: 1, Price: 900,
 			Effects: []sim.ItemEffect{{Kind: 5, Operand: 3}}},
-	})
+	}
+	_, v := secondShopCellPage(t, table, 0, items)
 	got := v.Shelf[0].Info
 	words := itemWords(nil)
 	want := itemEffectInfoLine(sim.ItemEffect{Kind: 5, Operand: 3}, nil)
@@ -78,6 +80,20 @@ func TestSecondShopClothingCaptionListsItsAttribute(t *testing.T) {
 		if strings.Contains(line, words.ItemCasts) {
 			t.Fatalf("cloak caption %q casts", got)
 		}
+	}
+	cloak, ok := secondShopItem(secondShopTestTables, items[0])
+	if !ok {
+		t.Fatal("missing cloak")
+	}
+	table.Mods.Things = new(mapload.Things)
+	thing, err := table.Mods.Things.Add(mapload.Thing{Key: "snow", Name: "Snow", Code: cloak.Code, Effects: cloak.Effects}, 1, func(data.ItemCode) bool { return true })
+	if err != nil {
+		t.Fatal(err)
+	}
+	table.Names[thing.Face] = thing.Name
+	_, v = secondShopCellPage(t, table, 0, items)
+	if text := v.Shelf[0].Text; !slices.Equal(text, []string{thing.Name}) {
+		t.Fatalf("named cloak caption %q", text)
 	}
 }
 

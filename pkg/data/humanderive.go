@@ -106,9 +106,7 @@ func DeriveHuman(in HumanInput) (HumanOutput, error) {
 			return out, err
 		}
 	}
-	if out.Sight, err = humanFTOL(((float64(mind)+float64(reaction))/float64(sightDivisor) + float64(sightBase)) * 256); err != nil {
-		return out, err
-	}
+	out.Sight = rules.SightSubCells(mind, reaction)
 	if in.Sight != 0 {
 		out.Sight = in.Sight << 8
 	}

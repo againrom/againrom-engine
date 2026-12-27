@@ -473,13 +473,14 @@ func (v roomPageView) hireSeat() (hire, hired bool) {
 func (v roomPageView) ControlAt(p image.Point) (ui.TownSquareControl, bool) {
 	r := v.d.Room(v.room)
 	if r == nil {
-		h := v.t.viewScene(v.d, v.room).HotspotAt(p)
+		scene := v.t.viewScene(v.d, v.room)
+		h := scene.HotspotAt(p)
 		switch {
 		case h == nil:
 			return ui.TownSquareControl{}, false
 		case h.Row != nil:
 			return ui.TownSquareControl{Kind: ui.TownSquareControlDoor, Door: *h.Row}, true
-		case town.Menu(h.Click) != "":
+		case scene.ClickMenu(h) != "":
 			return ui.TownSquareControl{Kind: ui.TownSquareControlMenu}, true
 		}
 		return ui.TownSquareControl{}, false

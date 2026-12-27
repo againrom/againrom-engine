@@ -231,14 +231,6 @@ func (h Hero) Speed() int32 {
 	return h.Recompute(Profile{}, Loadout{}).Speed
 }
 
-// The sight law's own two constants: the divisor the sum of the two statistics
-// is taken over, and the term added after it. Each is a named floating-point
-// immediate in the routine that computes it.
-const (
-	sightDivisor = rules.SightDivisor
-	sightBase    = rules.SightBase
-)
-
 // Sight is the whole-cell sight of Hero.Recompute with a zero Profile and an
 // empty Loadout.
 func (h Hero) Sight() int32 {

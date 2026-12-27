@@ -76,6 +76,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The Load list refreshes a replaced save in the game folder even if its size and timestamp stayed the same. Oversized files are skipped before reading.
 - [BASE] A shop now applies an attribute potion or leaves it where it was. A failed drink could cost you the potion.
 - [BASE] A potion drunk in a Shop on a mission map now takes effect. Before, the whole visit's deal could be dropped without a word.
+- [ROM2] Shop labels show the names that mods give to individual items.
+- [BASE] Fighters gain the accuracy and damage of a higher weapon skill as soon as it rises.
+- [BASE] A flying projectile keeps its identity when you save again after loading a game with a single projectile.
+- [BASE] A scroll deep in a large pack can target a fallen unit after loading a save.
+- [ROM2] A wall of earth can share a cell with saved darkness without blocking a save.
 
 ### For map makers and modders
 
@@ -94,6 +99,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] New map saves use the building numbers that scripts expect even above 32767. In the first game, mission dialogue that names a mercenary type now shows a living hire of that type when available.
 - [BASE] When you try a map, Ctrl+Shift+F9 shows why a creature stands or where it goes: its order, the orders that wait, its goal, its group's order and its script number. The boxes and squares of your triggers' conditions are outlined with number and name. Point inside one to read whether the trigger waits or has fired and whether its condition holds.
 - [BASE] Scenario reports use the same dialogue pages as the game, including mission sections and character presence in the second game.
+- [BASE] When equipment drives mind and reaction below zero in total, the saved sight range keeps the same fraction as the character sheet.
+- [ROM1] A teleport trigger moves a large unit to the nearest free spot when the destination overlaps the unit.
+- [BASE] Optimised pathfinding no longer hangs when adjacent cells cost nothing to cross.
+- [BASE] Town descriptions flag unsafe sound and position choices. A repeating draw can no longer freeze the square.
+- [BASE] Towns recognize conditional menu buttons and flag instructions that mix two actions.
 
 ### For developers
 

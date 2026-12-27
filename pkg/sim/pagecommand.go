@@ -200,6 +200,11 @@ func (w *World) applyUnderfoot(c Command, obs *castObs) {
 // order: a copy, and w keeps its own state. It reports false when the world
 // refuses one of them.
 func (w *World) AfterPage(cmds []Command, deals DealSource) (*World, bool) {
+	for _, c := range cmds {
+		if c.Kind != KindTradeCarried && c.Kind != KindWearCarried {
+			return nil, false
+		}
+	}
 	n, obs := w.sourceMutationCopy(0), castObs{deals: deals}
 	n.castObservation = nil
 	for _, c := range cmds {

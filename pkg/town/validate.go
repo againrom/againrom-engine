@@ -2,6 +2,7 @@ package town
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 
@@ -314,9 +315,6 @@ func (n *sceneNames) needPick(where string, p *PickSpec) error {
 	if err := n.needDraw(where, p.Draw); err != nil {
 		return err
 	}
-	if p.Form == "scaled" && p.Raw > 0 && (p.N <= 0 || p.Raw <= 1) {
-		return n.fail("%s scales a draw without n and raw", where)
-	}
 	return nil
 }
 
@@ -608,6 +606,15 @@ func (n *sceneNames) checkEntries(where string, list []string) error {
 
 func (n *sceneNames) checkOps(where string, ops []Op) error {
 	for _, op := range ops {
+		verbs := 0
+		for _, set := range []bool{op.Arm != "", op.Latch != "", op.Drive != "", len(op.ClearLatch) > 0, op.If != "", op.Room != "", op.Hook != "", op.Menu != "", op.Dialogue != ""} {
+			if set {
+				verbs++
+			}
+		}
+		if verbs > 1 {
+			return n.fail("%s has an operation with multiple verbs", where)
+		}
 		switch {
 		case op.Arm != "":
 			program, ok := n.programs[op.Arm]
@@ -1145,6 +1152,9 @@ func (n *sceneNames) checkFamilies(a ActorSpec, where string, fail failure) erro
 			if s.Position == "" || other == nil {
 				return fail("entry %q is drawn unequal to %q, which no earlier entry positions", s.Position, s.Unequal)
 			}
+			if s.Position == s.Unequal {
+				return fail("entry %q must differ from itself", s.Position)
+			}
 			if onlyEqual(*s.Pick, *other) {
 				return fail("entry %q can only draw the value %q holds", s.Position, s.Unequal)
 			}
@@ -1249,8 +1259,8 @@ func (n *sceneNames) checkDraws(a ActorSpec, fail failure) error {
 		if p == nil {
 			continue
 		}
-		if msg := pickForm(*p); msg != "" {
-			return fail("%s", msg)
+		if err := n.checkPick("actor "+a.Name, p); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -1262,10 +1272,17 @@ func pickForm(p PickSpec) string {
 	switch {
 	case p.Form != "" && p.Form != "scaled" && p.Form != "masked" && p.Form != "modulo" && p.Form != "fraction":
 		return fmt.Sprintf("pick form %q%s", p.Form, accepted("scaled", "masked", "modulo", "fraction"))
+	case p.Form == "scaled" && p.Raw > 0 && (p.N <= 0 || p.Raw <= 1):
+		return "scaled pick needs positive n and raw greater than one"
 	case (p.Form == "modulo" || p.Form == "fraction") && (p.Raw <= 0 || p.N <= 0):
 		return fmt.Sprintf("a %s pick needs raw and n", p.Form)
 	case p.Base < 0 || p.N < 0 || p.Raw < 0 || p.Divide < 0 || p.Times < 0:
 		return fmt.Sprintf("negative pick %+v", p)
+	case (p.Form == "scaled" || p.Form == "fraction") && p.Raw > 1 && p.N > math.MaxInt/(p.Raw-1):
+		return "pick scale overflows"
+	}
+	if _, hi := pickRange(p); hi < p.Base {
+		return "pick range overflows"
 	}
 	return ""
 }
@@ -1284,10 +1301,24 @@ func (n *sceneNames) checkPick(where string, p *PickSpec) error {
 
 // pickRange is the closed range of values a pick can answer.
 func pickRange(p PickSpec) (lo, hi int) {
-	if p.N <= 1 {
-		return p.Base, p.Base
+	r := max(0, p.N-1)
+	times := max(p.Times, 1)
+	if p.Raw > 0 {
+		r = p.Raw - 1
+		switch p.Form {
+		case "scaled":
+			r--
+			times = 1
+		case "modulo":
+			r = min(r, p.N-1)
+		default:
+			times = 1
+		}
 	}
-	return p.Base, p.Base + p.N - 1
+	if r > (math.MaxInt-p.Base)/times {
+		return p.Base, -1
+	}
+	return p.Base, p.value(r)
 }
 
 // onlyEqual reports whether a redraw of p until it differs from a value o

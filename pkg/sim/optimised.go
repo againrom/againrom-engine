@@ -196,22 +196,35 @@ func (w *World) optimisedRoute(s *routeScratch, self int, r relation, half int32
 	}
 
 	var route []cell
+	seen := map[cell]bool{start: true}
+	startCost := total
 	for cur := start; cur != target; {
 		var next cell
 		got := false
 		w.eachLegalStep(s, win, r, self, cur, func(n cell, cost uint64) {
-			if cost != total {
+			if cost != total || seen[n] {
 				return
 			}
 			if !got || n.y < next.y || (n.y == next.y && n.x < next.x) {
 				next, got = n, true
 			}
 		})
+		if !got && len(route) > 0 {
+			route = route[:len(route)-1]
+			cur, total = start, startCost
+			if len(route) > 0 {
+				cur = route[len(route)-1]
+				i, _ := w.cellIndex(cur.x, cur.y)
+				total = s.plane[i] - 1
+			}
+			continue
+		}
 		if !got {
 			// Unreachable: the running total is a cost some step realises, by
 			// the way it was obtained.
 			return nil, false
 		}
+		seen[next] = true
 		route = append(route, next)
 		ni, _ := w.cellIndex(next.x, next.y)
 		total = s.plane[ni] - 1

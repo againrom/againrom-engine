@@ -124,7 +124,13 @@ func (s *Scene) chance(c ChanceSpec) bool {
 // Times in the "modulo" form.
 func (s *Scene) amount(p PickSpec) int {
 	if p.Raw > 0 {
-		r := s.rawPick(p.Draw, p.Raw)
+		return p.value(s.rawPick(p.Draw, p.Raw))
+	}
+	return p.value(s.draw(p.Draw, p.Form, p.N))
+}
+
+func (p PickSpec) value(r int) int {
+	if p.Raw > 0 {
 		switch {
 		case p.Form == "scaled":
 			return p.Base + (r*p.N/(p.Raw-1))%p.N
@@ -137,11 +143,7 @@ func (s *Scene) amount(p PickSpec) int {
 		}
 		return p.Base + r
 	}
-	v := s.draw(p.Draw, p.Form, p.N)
-	if p.Times > 0 {
-		v *= p.Times
-	}
-	return p.Base + v
+	return p.Base + r*max(p.Times, 1)
 }
 
 // pickWait is a pick read as milliseconds.

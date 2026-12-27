@@ -19,7 +19,8 @@ func firstGameAwardFighter() Entity {
 
 // The first game's award for a blow and for kills of two creatures of one
 // row leaves the World at its pinned hash: its actors hold no kind word or
-// main skill, so its byte form gains no section.
+// main skill, so its byte form gains no section. The one level the blow gives
+// moves the attack with it, and nothing else of the actor (HERO-SKILLUP-073).
 func TestFirstGameAwardsKeepTheirWorldHash(t *testing.T) {
 	second := awardVictim(3)
 	second.ID, second.X = 3, 2
@@ -31,10 +32,13 @@ func TestFirstGameAwardsKeepTheirWorldHash(t *testing.T) {
 		v.KillCreditSource, v.HasKillCredit = w.entities[0].ID, true
 		w.processKillCredit(ti)
 	}
+	if e := w.entities[0]; e.Skill[1] != 21 || e.ToHit != skillToHitPerLevel || e.DamageBase != 0 {
+		t.Errorf("blade level %d, to-hit %d, damage %d; want 21, %d, 0", e.Skill[1], e.ToHit, e.DamageBase, skillToHitPerLevel)
+	}
 	t.Logf("skill experience %v, hash %#016x", w.entities[0].SkillXP, w.Hash())
 	if got := w.Hash(); got != firstGameAwardHash {
 		t.Errorf("the first game's awards hash to %#016x, want %#016x", got, firstGameAwardHash)
 	}
 }
 
-const firstGameAwardHash = 0x6e7b7e8966d9958b
+const firstGameAwardHash = 0x6ef4ac3bc7873420

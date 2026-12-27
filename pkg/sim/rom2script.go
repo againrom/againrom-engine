@@ -235,21 +235,7 @@ func (w *World) rom2CellEffect(key uint16, layer int32) bool {
 		return false
 	}
 	// A LOAD puts the areas of a save back into the cells.
-	if w.retainedAreaLayerPresent(key, areaLayerSpells[layer]) {
-		return true
-	}
-	for _, e := range w.effects {
-		l := int32(areaRow(SecondGameSpellArm(e.Spell)).layer) // R2-ENGINE-053
-		if l != layer {
-			continue
-		}
-		for _, painted := range e.Cells {
-			if painted == key {
-				return true
-			}
-		}
-	}
-	return false
+	return w.areaLayerPresent(key, areaLayerSpells[layer]) // R2-ENGINE-053
 }
 
 // moveScriptItem is action 11 in both games: the first element of U's bag

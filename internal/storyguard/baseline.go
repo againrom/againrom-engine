@@ -19,7 +19,7 @@ package storyguard
 // This file holds the numbers only. The reason a number moved is in the
 // history of this file.
 var Committed = Baseline{
-	TestIdentCount: 4197,
+	TestIdentCount: 4193,
 	TestFileCount:  261,
 	CommentForms: map[string]int{
 		"specclause":      0,
@@ -41,5 +41,5 @@ var Committed = Baseline{
 		"stringliterals.test":    28,
 		"longcommentgroups":      1474,
 	},
-	CommentBytes: 13081081,
+	CommentBytes: 13082058,
 }

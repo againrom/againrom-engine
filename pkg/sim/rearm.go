@@ -80,7 +80,7 @@ func (w *World) SeedItemSpeed(id EntityID, item int32) bool {
 // reapply active spell deltas.
 func (w *World) SetDerived(id EntityID, d DerivedBlock) bool {
 	i := indexOfEntity(w.entities, id)
-	if i < 0 || d.Combat.XPSlot >= skillSlots || secondaryDamageFault(d.Combat.SecondaryDamage) != nil {
+	if i < 0 {
 		return false
 	}
 	// Source-backed actors use their full live/base/modifier producer. A
@@ -90,7 +90,7 @@ func (w *World) SetDerived(id EntityID, d DerivedBlock) bool {
 	}
 	e := &w.entities[i]
 	if d.InitialPlacement != nil {
-		if w.tick != 0 || w.savedObjects != nil || e.ActorLoad.Present {
+		if w.tick != 0 || w.savedObjects != nil || e.ActorLoad.Present || experienceSlotFault(d.Combat.XPSlot) != nil || secondaryDamageFault(d.Combat.SecondaryDamage) != nil {
 			return false
 		}
 		next := NewActor(*d.InitialPlacement, ActorPlacement{ID: e.ID, X: e.X, Y: e.Y, Facing: e.Facing,
@@ -102,6 +102,10 @@ func (w *World) SetDerived(id EntityID, d DerivedBlock) bool {
 		next.Load = e.Load
 		*e = next
 		return true
+	}
+	combat, ok := w.checkedCombat(i, d.Combat)
+	if !ok {
+		return false
 	}
 	w.deriveAuthored(i)
 	if d.BodyPresent {
@@ -169,16 +173,13 @@ func (w *World) SetDerived(id EntityID, d DerivedBlock) bool {
 		sight = 255
 	}
 	e.ScanRange = uint8(sight)
-	combat := d.Combat
 	// A body that already took its death transition stores half of the current
 	// derived defence. A post-equipment recompute must not restore the full value.
 	// A newly felled actor still receives the ordinary one-time shift below.
 	if !e.Alive() && e.Decay != DecayNone {
 		combat.Defence = halvedDefence(combat.Defence)
 	}
-	if !w.SetCombat(id, combat) {
-		return false
-	}
+	w.applyCombat(i, combat)
 	if !w.entities[i].HealthOnly() {
 		w.clearFelled(i)
 	}
@@ -195,6 +196,15 @@ func (w *World) SetCombat(id EntityID, c CombatBlock) bool {
 	if i < 0 {
 		return false
 	}
+	next, ok := w.checkedCombat(i, c)
+	if !ok {
+		return false
+	}
+	w.applyCombat(i, next)
+	return true
+}
+
+func (w *World) checkedCombat(i int, c CombatBlock) (CombatBlock, bool) {
 	// The entity this call would leave behind, asked before it is committed —
 	// a COPY, so a refusal has written nothing to the world's own storage.
 	next := w.entities[i]
@@ -209,16 +219,16 @@ func (w *World) SetCombat(id EntityID, c CombatBlock) bool {
 	} else if weaponPairPresent(next) && next.WeaponSpellSource == WeaponSpellNone {
 		next.WeaponSpellSource = WeaponSpellLegacy
 	}
-	if experienceFault(next) != nil {
-		return false
+	if experienceFault(next) != nil || secondaryDamageFault(next.SecondaryDamage) != nil || validateWeaponSource(next, weapon) != nil {
+		return CombatBlock{}, false
 	}
-	if secondaryDamageFault(next.SecondaryDamage) != nil {
-		return false
-	}
-	if err := validateWeaponSource(next, weapon); err != nil {
-		return false
-	}
+	c.WeaponSpell, c.WeaponSpellLevel, c.WeaponSpellSource = next.WeaponSpell, next.WeaponSpellLevel, next.WeaponSpellSource
+	return c, true
+}
+
+func (w *World) applyCombat(i int, c CombatBlock) {
 	e := &w.entities[i]
+	id := e.ID
 	e.DamageBase, e.DamageSpread = c.DamageBase, c.DamageSpread
 	e.retireCurrentProfile()
 	e.SecondBase, e.SecondSpread = c.SecondBase, c.SecondSpread
@@ -285,9 +295,8 @@ func (w *World) SetCombat(id EntityID, c CombatBlock) bool {
 	e.AlwaysHits = c.AlwaysHits
 	e.Reach = c.Reach
 	e.XPSlot = c.XPSlot
-	e.WeaponSpell, e.WeaponSpellLevel = next.WeaponSpell, next.WeaponSpellLevel
-	e.WeaponSpellSource = next.WeaponSpellSource
-	return true
+	e.WeaponSpell, e.WeaponSpellLevel = c.WeaponSpell, c.WeaponSpellLevel
+	e.WeaponSpellSource = c.WeaponSpellSource
 }
 
 func (e *Entity) setDerivedPools(health, mana int32) {

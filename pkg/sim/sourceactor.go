@@ -303,8 +303,7 @@ func (e *Entity) liftEffectiveSkills(r Rules) {
 		}
 		e.Skill[j] = effective
 		if int(s.Attack[16]) == j {
-			e.ToHit += skillToHitPerLevel * (effective - stored)
-			e.DamageBase += effective/skillDamageDivisor - stored/skillDamageDivisor
+			e.adjustSkillAttack(stored, effective)
 		}
 	}
 }
@@ -323,8 +322,7 @@ func (e *Entity) liftActiveSkillTerms() {
 	if e.Skill[j] <= stored {
 		return
 	}
-	e.ToHit += skillToHitPerLevel * (e.Skill[j] - stored)
-	e.DamageBase += e.Skill[j]/skillDamageDivisor - stored/skillDamageDivisor
+	e.adjustSkillAttack(stored, e.Skill[j])
 }
 
 func (w *World) finishSourceDerive(i int, s SourceActor) {

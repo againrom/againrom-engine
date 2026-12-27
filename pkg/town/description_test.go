@@ -77,6 +77,15 @@ func TestDecodeRefusesWhatTheComposerCannotRun(t *testing.T) {
 		{name: "paint-order names a loop member", want: `paint-order names loop member "d"`,
 			mutate: families(list{obj{"position": "b", "pick": pick(2)}, obj{"position": "d", "pick": pick(2)}},
 				list{member("b", "episode"), member("d", "loop")}, list{"b", "d"})},
+		{name: "two verbs", want: "multiple verbs", mutate: func(d obj) { d["hotspots"].(list)[0].(obj)["click"] = list{obj{"room": "missing", "hook": "closed"}} }},
+		{name: "cue raw range", want: "cue picks slots 0 to 2 of 1", mutate: func(d obj) {
+			m := member("b", "loop")
+			m["frame-cues"] = list{obj{"slots": list{"a"}, "pick": obj{"draw": "g", "raw": 3, "n": 1}}}
+			families(list{}, list{m}, list{})(d)
+		}},
+		{name: "single scaled draw", want: "scaled pick", mutate: families(list{obj{"position": "b", "pick": obj{"draw": "g", "form": "scaled", "raw": 1, "n": 2}}}, list{member("b", "loop")}, list{})},
+		{name: "self redraw", want: "must differ from itself", mutate: families(list{obj{"position": "b", "pick": pick(2)}, obj{"position": "b", "unequal": "b", "pick": pick(2)}}, list{member("b", "loop")}, list{})},
+		{name: "singleton raw draw", want: "can only draw", mutate: families(list{obj{"position": "b", "pick": pick(1)}, obj{"position": "d", "unequal": "b", "pick": obj{"draw": "g", "raw": 1, "n": 2}}}, list{member("b", "loop"), member("d", "loop")}, list{})},
 		{name: "unequal picks that can only be equal", want: `can only draw the value "b" holds`,
 			mutate: families(list{obj{"position": "b", "pick": pick(1)}, obj{"position": "d", "unequal": "b", "pick": pick(1)}},
 				list{member("b", "episode"), member("d", "loop")}, list{"b"})},

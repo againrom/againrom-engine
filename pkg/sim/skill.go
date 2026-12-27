@@ -53,10 +53,14 @@ func (w *World) RepairNativeSkillLevels(id EntityID, levels [skillSlots]int32) b
 	levels[0] = e.Skill[0]
 	j := int(e.XPSlot)
 	if j > 0 && j < skillSlots {
-		e.ToHit += skillToHitPerLevel * (levels[j] - e.Skill[j])
-		e.DamageBase += levels[j]/skillDamageDivisor - e.Skill[j]/skillDamageDivisor
+		e.adjustSkillAttack(e.Skill[j], levels[j])
 	}
 	return w.SetSkillLevels(id, levels)
+}
+
+func (e *Entity) adjustSkillAttack(old, level int32) {
+	e.ToHit += skillToHitPerLevel * (level - old)
+	e.DamageBase += level/skillDamageDivisor - old/skillDamageDivisor
 }
 
 // wornSkillBonus folds the class-selected skill family of the worn items;
@@ -300,7 +304,11 @@ func (w *World) awardSkill(ai int, named int32, amount int64, srcIdx int) bool {
 		return false
 	}
 	w.deriveAuthored(ai)
+	effective := a.Skill[slot]
 	w.writeTrainedSkill(ai, a, slot, before+1)
+	if !mage && a.ActorLoad.Source.Class == 0 {
+		a.adjustSkillAttack(effective, a.Skill[slot])
+	}
 	RefreshBook(w.rules, a, w.spells)
 	w.refreshSavedBookRoots(ai)
 	return true

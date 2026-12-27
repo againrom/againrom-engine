@@ -13,6 +13,12 @@ func (d oneDeal) TradeDeal(ticket uint32) (TradeDeal, bool) { return d.trade, ti
 func (d oneDeal) WearDeal(uint32) (WearDeal, bool)          { return WearDeal{}, false }
 
 func TestPageCommandsChangeTheWorldOnlyWhenAStepAppliesThem(t *testing.T) {
+	inn, _, v := innVisitWorld(t)
+	enterQuestInn(t, inn, v, 0)
+	inn.inn.InnQuests[0].State = innActive
+	if _, ok := inn.AfterPage([]Command{ChooseInn(v, InnGiveUp)}, nil); ok || inn.inn.InnQuests[0].State != innActive {
+		t.Fatal("deal preview took a quest action")
+	}
 	w := cheatWorld(t)
 	if !w.CheatAddItem(1, StackItem(PlainItem(0xe03), 2)) || !w.CheatAddGold(SelfSlot, 50) {
 		t.Fatal("setup refused")
@@ -20,6 +26,12 @@ func TestPageCommandsChangeTheWorldOnlyWhenAStepAppliesThem(t *testing.T) {
 	deals := oneDeal{TradeDeal{Sold: []int{0}, Bought: []ItemStack{StackItem(PlainItem(0xe05), 1)}, Purse: 30}}
 	queued := []Command{TradeCarried(1, 1), PickUpUnderfoot(1)}
 	hash, tick := w.Hash(), w.Tick()
+	if _, ok := w.AfterPage(queued, deals); ok || w.Hash() != hash {
+		t.Fatal("preview accepted a pickup or changed the pack")
+	}
+	if ahead, ok := w.AfterPage(queued[:1], deals); !ok || ahead.Purse(SelfSlot) != 30 || w.Hash() != hash {
+		t.Fatal("deal preview did not isolate the purse")
+	}
 	if StepHeld(w, queued[:0], deals); w.Hash() != hash {
 		t.Fatal("an empty held step changed the world")
 	}

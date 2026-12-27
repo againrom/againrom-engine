@@ -211,6 +211,10 @@ func (m *SnapshotSAVWorldEffects) bindProjectileDrivers(rows []sim.SavedProjecti
 
 var projectileFieldNames = [...]string{"x", "y", "z", "picture", "dir", "phase", "lastaction", "action", "actiondir", "actiontarget", "actionx", "actiony", "actionz", "actionphase", "actionsegments", "actionspell"}
 
+func projectileFields(p sim.SavedProjectile) [len(projectileFieldNames)]int32 {
+	return [...]int32{p.X, p.Y, p.Z, p.Picture, p.Dir, p.Phase, p.LastAction, p.Action, p.ActionDir, p.ActionTarget, p.ActionX, p.ActionY, p.ActionZ, p.ActionPhase, p.ActionSegments, p.ActionSpell}
+}
+
 // Existing records retain their spelling and inactive raw domains. Complete
 // current registered objects may create a Prj section and allocator/ID leaves;
 // a partial existing section is never repaired by inventing defaults.
@@ -223,7 +227,7 @@ func projectSavedProjectiles(doc *sav.DocumentData, current sim.SavedProjectiles
 		}
 		root := "/Prj" + strconv.Itoa(int(p.ID))
 		items[root] = true
-		fields := [...]int32{p.X, p.Y, p.Z, p.Picture, p.Dir, p.Phase, p.LastAction, p.Action, p.ActionDir, p.ActionTarget, p.ActionX, p.ActionY, p.ActionZ, p.ActionPhase, p.ActionSegments, p.ActionSpell}
+		fields := projectileFields(p)
 		for i, name := range projectileFieldNames {
 			values[root+"/"+name] = fields[i]
 		}
@@ -260,23 +264,23 @@ func projectSavedProjectiles(doc *sav.DocumentData, current sim.SavedProjectiles
 	})
 	var projectedIDs []uint16
 	idLeaves, err := leaves.Patch("/Projectiles/IDs", func(v *sav.CityStateValueData) error {
+		ids, err := sav.StateWordWords(*v)
+		if err != nil {
+			return err
+		}
 		if v.Kind == 2 {
-			if slices.Contains(current.IDs, uint16(v.Int32)) {
-				projectedIDs = append(projectedIDs, uint16(v.Int32))
+			if slices.Contains(current.IDs, ids[0]) {
+				projectedIDs = append(projectedIDs, ids[0])
 				return nil
 			}
 			v.Kind, v.Int32, v.Bytes = 6, 0, nil
 			return nil
 		}
-		if v.Kind != 6 || len(v.Bytes)%4 != 0 {
-			return fmt.Errorf("projectile IDs encoding changed")
-		}
 		var kept []byte
-		for at := 0; at < len(v.Bytes); at += 4 {
-			word := binary.LittleEndian.Uint32(v.Bytes[at:])
-			if slices.Contains(current.IDs, uint16(word)) {
-				kept = append(kept, v.Bytes[at:at+4]...)
-				projectedIDs = append(projectedIDs, uint16(word))
+		for i, id := range ids {
+			if slices.Contains(current.IDs, id) {
+				kept = append(kept, v.Bytes[i*4:i*4+4]...)
+				projectedIDs = append(projectedIDs, id)
 			}
 		}
 		v.Bytes = kept

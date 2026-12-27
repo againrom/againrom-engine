@@ -175,9 +175,10 @@ func (w *World) areaOwnershipFault() error {
 		if e.Mode != areaModeCloud {
 			continue
 		}
+		arm := w.spellArm(e.Spell)
 		for _, key := range e.Cells {
-			pair := [2]uint16{e.Spell, key}
-			if owners[pair] || w.retainedAreaLayerPresent(key, e.Spell) {
+			pair := [2]uint16{arm, key}
+			if owners[pair] || w.retainedAreaLayerPresent(key, arm) {
 				return fmt.Errorf("sim: duplicate current area layer owner at %04x spell %d", key, e.Spell)
 			}
 			owners[pair] = true

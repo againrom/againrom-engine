@@ -209,18 +209,23 @@ func (w *World) teleportCellOccupants(srcX, srcY, dstX, dstY int32, obs *castObs
 				continue
 			}
 			tx, ty := dstX, dstY
-			if !w.placeFree(i, tx, ty) {
-				var ok bool
-				if tx, ty, ok = nearestFreeCell(dstX, dstY)(w, i); !ok {
-					continue
-				}
-			}
 			if tx == e.X && ty == e.Y {
 				continue
+			}
+			if e.holdsDestination(tx, ty) || !w.placeFree(i, tx, ty) {
+				var ok bool
+				if tx, ty, ok = w.nearestPlacement(i, dstX, dstY, true); !ok {
+					continue
+				}
 			}
 			w.finishCellMove(i, tx, ty, obs)
 		}
 	}
+}
+
+func (e *Entity) holdsDestination(x, y int32) bool {
+	held, steps := e.heldCell()
+	return footprintsOverlap(e.X, e.Y, e.TokenSize, x, y, e.TokenSize) || steps && footprintsOverlap(held.x, held.y, e.TokenSize, x, y, e.TokenSize)
 }
 
 // relocateActor puts the actor at index i on another cell at once, ending its
@@ -230,9 +235,7 @@ func (w *World) teleportCellOccupants(srcX, srcY, dstX, dstY int32, obs *castObs
 func (w *World) relocateActor(i int, x, y int32, obs *castObs) bool {
 	e := &w.entities[i]
 	fromX, fromY := e.X, e.Y
-	held, steps := e.heldCell()
-	if footprintsOverlap(fromX, fromY, e.TokenSize, x, y, e.TokenSize) ||
-		steps && footprintsOverlap(held.x, held.y, e.TokenSize, x, y, e.TokenSize) || !w.attachFootprint(i, x, y) {
+	if e.holdsDestination(x, y) || !w.attachFootprint(i, x, y) {
 		return false
 	}
 	w.releaseFelledStep(i)

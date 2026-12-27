@@ -2,6 +2,9 @@ package rules
 
 import "againrom/pkg/intmath"
 
+// The sight law's own two constants: the divisor the sum of the two statistics
+// is taken over, and the term added after it. Each is a named floating-point
+// immediate in the routine that computes it.
 // SightDivisor and SightBase are HERO-SIGHT-007's divisor and added term.
 const (
 	SightDivisor int32 = 25
@@ -11,7 +14,7 @@ const (
 // SightSubCells is HERO-SIGHT-007's sight word, `((mind + reaction)/25 + 4)`
 // in 1/256 cell, whose high byte is the whole-cell radius.
 func SightSubCells(mind, reaction int32) int32 {
-	return intmath.Clamp32((int64(mind)+int64(reaction))*256/int64(SightDivisor) + int64(SightBase)*256)
+	return intmath.Clamp32((int64(mind) + int64(reaction) + int64(SightBase)*int64(SightDivisor)) * 256 / int64(SightDivisor))
 }
 
 // SightWordIn is a Human's sight word: SightSubCells with its whole-cell byte

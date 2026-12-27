@@ -42,6 +42,20 @@ func TestAreaArmsKeepTheCellRecordSlots(t *testing.T) {
 	}
 }
 
+func TestAreaOwnershipUsesTheBoundSpellArm(t *testing.T) {
+	w := World{spells: []SpellRule{{ID: 6}, {ID: 17}}, savedCellRecords: []SavedCellRecord{{Cell: 1}}, effects: []cellEffect{{Spell: 17, Mode: areaModeCloud, Cells: []uint16{1}}}}
+	AssignSecondGameArms(w.spells)
+	w.savedCellRecords[0].SpellEffects[5] = 1
+	if err := w.areaOwnershipFault(); err != nil || !w.rom2CellEffect(1, 3) {
+		t.Fatalf("wall beside darkness: %v", err)
+	}
+	w.effects[0].Spell = 6
+	w.savedCellRecords[0].SpellEffects[2] = 2
+	if w.areaOwnershipFault() == nil {
+		t.Fatal("duplicate poison accepted")
+	}
+}
+
 // TestAreaArmConflictsAreTheLayerRules: the layer rules written out by hand.
 func TestAreaArmConflictsAreTheLayerRules(t *testing.T) {
 	want := map[[2]uint16]bool{

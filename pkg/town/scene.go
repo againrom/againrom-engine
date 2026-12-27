@@ -746,8 +746,17 @@ func Menu(ops []Op) string {
 }
 
 func (s *Scene) run(ops []Op) string {
+	return s.runOps(ops, false)
+}
+func (s *Scene) ClickMenu(h *HotspotSpec) string {
+	return s.runOps(h.Click, true)
+}
+func (s *Scene) runOps(ops []Op, menuOnly bool) string {
 	menu := ""
 	for _, op := range ops {
+		if menuOnly && op.If == "" && op.Menu == "" {
+			continue
+		}
 		if op.Changed && !s.hoverChanged {
 			continue
 		}
@@ -784,7 +793,7 @@ func (s *Scene) run(ops []Op) string {
 			if s.host.Condition(op.If) {
 				branch = op.Then
 			}
-			if m := s.run(branch); m != "" {
+			if m := s.runOps(branch, menuOnly); m != "" {
 				menu = m
 			}
 		case op.Room != "":

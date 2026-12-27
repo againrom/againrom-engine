@@ -818,7 +818,10 @@ func (g *Families) phase(s *Scene, phase, name string, now time.Time) {
 
 func (s *Scene) cueSlot(c FrameCue) string {
 	if c.Pick != nil {
-		return c.Slots[s.amount(*c.Pick)]
+		if i := s.amount(*c.Pick); i >= 0 && i < len(c.Slots) {
+			return c.Slots[i]
+		}
+		return ""
 	}
 	return c.Slot
 }
@@ -939,7 +942,7 @@ func (r *Route) phase(s *Scene, phase, name string, now time.Time) {
 			if r.Active {
 				return
 			}
-			r.Route, r.Active, r.Cursor = min(s.amount(*r.spec.Route), len(lists)-1), true, 0
+			r.Route, r.Active, r.Cursor = max(0, min(s.amount(*r.spec.Route), len(lists)-1)), true, 0
 		} else {
 			if r.Clock.IsZero() || !elapsed(now.Sub(r.Clock), r.Wait, r.spec.Wait.Compare) {
 				return

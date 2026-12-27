@@ -147,6 +147,9 @@ func TestANativeHeroTrainsItsBaseToTheCapWhileAWornBonusLiftsTheLevel(t *testing
 			w.awardSkill(ai, 0, 1_000_000, si)
 		}
 		got := cbAt(t, w, a.ID)
+		if got.ToHit != a.ToHit+15 || got.DamageBase != a.DamageBase+1 {
+			t.Fatalf("bonus %d: attack %d/%d, want %d/%d", bonus, got.ToHit, got.DamageBase, a.ToHit+15, a.DamageBase+1)
+		}
 		if got.Skill[3] != 100+bonus {
 			t.Fatalf("bonus %d: level %d, want %d", bonus, got.Skill[3], 100+bonus)
 		}
