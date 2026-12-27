@@ -11,7 +11,6 @@ import (
 	"againrom/pkg/base"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/game"
-	"againrom/pkg/locale"
 	"againrom/pkg/mapload"
 	"againrom/pkg/namefold"
 	"againrom/pkg/sim"
@@ -100,6 +99,7 @@ type syntheticCoverage struct {
 
 type coverageResult struct {
 	Root       string
+	BaseID     string
 	Maps       int
 	Checks     int
 	Instants   int
@@ -244,7 +244,7 @@ func loadCoverage(root string) (*coverageResult, []*loadedMap, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	result := &coverageResult{Root: rootLabel(root), Maps: len(names)}
+	result := &coverageResult{Root: rootLabel(root), BaseID: archives.Base.ID(), Maps: len(names)}
 	var maps []*loadedMap
 	for _, name := range names {
 		party := game.MissionPartyAs(false, defs.StartWeapon, defs.Bodies, defs.Table)
@@ -457,19 +457,9 @@ func markReachable(result *coverageResult, m *loadedMap, family string, raw int)
 	}
 }
 
-// expectedTotals are the compiled counts for the default primary alone, who
+// expectedByBase holds the compiled counts for the default primary alone, who
 // leaves 30 checks and 30 actions naming 10002..10006 unbuilt on both roots:
 // 100.alm unit 245 takes 10004, so action 39 is built (TRIG-MAPORD-107).
-func expectedTotals(label string) (checks, instants, triggers int) {
-	l, ok := locale.ByCode(label)
-	if !ok {
-		l, _ = locale.ByCode(locale.Fallback)
-	}
-	t := expectedByBase[l.BaseID]
-	return t[0], t[1], t[2]
-}
-
-// expectedByBase is checks, instants, triggers per language record's base id.
 var expectedByBase = map[string][3]int{
 	base.ROM1EN: {650, 729, 398},
 	base.ROM1RU: {648, 729, 397},
@@ -479,7 +469,11 @@ func validateDenominator(result *coverageResult) error {
 	if result.Maps != 28 {
 		return fmt.Errorf("corpus drift: loaded %d campaign maps, want 28", result.Maps)
 	}
-	wc, wi, wt := expectedTotals(result.Root)
+	want, ok := expectedByBase[result.BaseID]
+	if !ok {
+		return fmt.Errorf("no campaign script totals for base %q at %s", result.BaseID, result.Root)
+	}
+	wc, wi, wt := want[0], want[1], want[2]
 	if result.Checks != wc || result.Instants != wi || result.Triggers != wt {
 		return fmt.Errorf("corpus drift: %s compiled checks/instants/triggers=%d/%d/%d, want %d/%d/%d",
 			result.Root, result.Checks, result.Instants, result.Triggers, wc, wi, wt)
