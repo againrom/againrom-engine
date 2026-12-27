@@ -4721,7 +4721,9 @@ takes the doll by naming the face in `data/characters.toml` (`face = 70`) on a k
 worn layers are drawn over it as over an install's doll. The card of a person placed on a map offers the open mod's dolls of his
 figure folder in its Face list, after the game's faces; a face whose doll the mod no longer holds is named there and by the
 map check (`unit-face`). The Dolls page of the editor adds a doll from a PNG at the first free face, edits its figure and face, changes its
-picture and removes it. The file can also be written by hand.
+picture and removes it. Required mods also supply faces to the card and map check.
+Adding or importing a doll skips their face numbers in the same figure folder.
+The file can also be written by hand.
 
 With the other game's install named (`second-game`), the page's **Import a doll from the other game** (`dollimport`)
 lists every doll of that install's four figure folders, each with its picture and marked `(other game)`. A choice copies
@@ -4915,7 +4917,9 @@ creature with the second game's folder gone. A second-game mod does not list
 first-game creatures: its map places a creature by a server id the row does not
 carry.
 
-The Creatures page takes the whole set in one step, and one Undo takes it back.
+The Creatures page takes the whole set in one step, even with no map open.
+One Undo takes it back. The editor picks a free key for each new creature,
+skipping keys in required mods and existing folders under `assets/creatures/`.
 Of a creature the first game has too, the set holds the fifth tier only. Of every
 other creature it holds all tiers. People, heroes and placed persons are not in
 it. The page states how many creatures the set brings before the step. A creature

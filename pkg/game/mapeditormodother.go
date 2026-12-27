@@ -38,7 +38,8 @@ type otherKind struct {
 	// lasting: a row stays class n's own under another name.
 	lasting bool
 	// free is a new row's key among d's when it is not made of the source.
-	free func(s *mapInspectionEdits, d mod.Data, n int) (string, error)
+	free     func(s *mapInspectionEdits, d mod.Data, n int) (string, error)
+	reserved func(*mapInspectionEdits) []string
 	// label is how a page's list calls class n named name, picture what the
 	// list shows of it.
 	label   func(name string, n int) string
@@ -47,8 +48,8 @@ type otherKind struct {
 
 // otherHeld is a mod row as the import reads it.
 type otherHeld struct {
-	key, name, origin string
-	off               bool
+	key, name, origin, owner string
+	off                      bool
 }
 
 // otherOriginPrefix begins the origin the editor writes in a row it makes for
@@ -59,9 +60,10 @@ const otherOriginPrefix = "second-game:"
 func otherOrigin(n int) string { return otherOriginPrefix + strconv.Itoa(n) }
 
 var otherCreatureKind = &otherKind{key: "identity", top: -1 << 40, file: mod.CreaturesFile, page: "creature",
+	reserved: (*mapInspectionEdits).reservedCreatureKeys,
 	rows: func(d mod.Data) (out []otherHeld) {
 		for _, r := range d.Creatures.Creatures {
-			out = append(out, otherHeld{r.Key, r.Name, r.Origin, r.Off})
+			out = append(out, otherHeld{r.Key, r.Name, r.Origin, r.Mod, r.Off})
 		}
 		return out
 	},
@@ -101,7 +103,7 @@ var otherCreatureKind = &otherKind{key: "identity", top: -1 << 40, file: mod.Cre
 var otherStructureKind = &otherKind{key: "kind", top: -1, file: mod.StructuresFile, page: "structure",
 	rows: func(d mod.Data) (out []otherHeld) {
 		for _, r := range d.Structures.Structures {
-			out = append(out, otherHeld{r.Key, r.Name, structureRowOrigin(r), r.Off})
+			out = append(out, otherHeld{r.Key, r.Name, structureRowOrigin(r), r.Mod, r.Off})
 		}
 		return out
 	},
@@ -145,7 +147,7 @@ var otherStructureKind = &otherKind{key: "kind", top: -1, file: mod.StructuresFi
 var otherObjectKind = &otherKind{key: "object", top: -1 << 16, file: mod.ObjectsFile, page: "object",
 	rows: func(d mod.Data) (out []otherHeld) {
 		for _, r := range d.Objects.Objects {
-			out = append(out, otherHeld{r.Key, r.Name, r.Origin, r.Off})
+			out = append(out, otherHeld{r.Key, r.Name, r.Origin, r.Mod, r.Off})
 		}
 		return out
 	},
@@ -216,9 +218,9 @@ func (k *otherKind) check(s *mapInspectionEdits, v int64) error {
 
 // row is the key class n has among d's rows, and whether the row stands: the
 // first one the editor wrote for the class that keeps the class's name and is
-// on. Without one it is a new key free among them. A row written by hand is the
+// on. With allocate a missing row gets a free key. A row written by hand is the
 // mod's own class, and a renamed one too unless the kind's rows are lasting.
-func (k *otherKind) row(s *mapInspectionEdits, d mod.Data, n int) (key, name string, held bool, err error) {
+func (k *otherKind) row(s *mapInspectionEdits, d mod.Data, n int, allocate bool) (key, name string, held bool, err error) {
 	name, source, err := k.named(s, n)
 	if err != nil {
 		return "", "", false, err
@@ -228,11 +230,19 @@ func (k *otherKind) row(s *mapInspectionEdits, d mod.Data, n int) (key, name str
 		if r.origin == otherOrigin(n) && (k.lasting || r.name == name) && !r.off {
 			return r.key, name, true, nil
 		}
-		taken = append(taken, r.key)
+		if allocate {
+			taken = append(taken, r.key)
+		}
+	}
+	if !allocate {
+		return "", name, false, nil
 	}
 	if k.free != nil {
 		key, err = k.free(s, d, n)
 		return key, name, false, err
+	}
+	if k.reserved != nil {
+		taken = append(taken, k.reserved(s)...)
 	}
 	return classKeyOf(source, taken), name, false, nil
 }
@@ -241,7 +251,7 @@ func (k *otherKind) row(s *mapInspectionEdits, d mod.Data, n int) (key, name str
 // the mod holds for it, else a new row with its files. It notes for the window
 // and MCP which of the two it was.
 func (s *mapInspectionEdits) importOther(k *otherKind, d mod.Data, n int) (im pageImport, key string, err error) {
-	key, name, held, err := k.row(s, d, n)
+	key, name, held, err := k.row(s, d, n, true)
 	if err != nil {
 		return pageImport{}, "", err
 	}
@@ -452,7 +462,7 @@ func (s *mapInspectionEdits) otherWritten(k *otherKind) map[int64]int64 {
 		if err != nil || !slices.Contains(listed, n) {
 			continue
 		}
-		if key, _, held, err := k.row(s, d, n); err != nil || !held || key != r.key {
+		if key, _, held, err := k.row(s, d, n, false); err != nil || !held || key != r.key {
 			continue
 		}
 		if v, err := k.id(s, d, r.key); err == nil {

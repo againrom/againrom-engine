@@ -1,7 +1,8 @@
 # Map editor MCP
 
 The map editor can accept MCP tool calls while its window remains visible.
-MCP is off unless `-mcp` is supplied. Each tool runs through the editor's input
+The editor remembers the MCP switch in the player profile. The `-mcp` flag
+overrides that choice for one run. Each tool runs through the editor's input
 doors on its window loop. The result follows the frame that applied it. Edits
 use the same undo history as local input. Besides the window's keys, pointer
 and text, typed edit and read tools place records, paint, write triggers and
@@ -19,8 +20,8 @@ root from a lawful installation. These commands are for the owner to run:
 The status strip shows the URL. The Window menu's MCP connection row opens a
 connection report with that URL, the bearer token and the path of the MCP
 record, with a note row when the start made a new token or could not use the
-wanted port; the window does not open by itself when the server starts. The
-selected player
+wanted port. The window stays closed on startup. Switching off the server
+closes the window and clears the displayed details. The selected player
 profile contains one record, `mapedit-mcp.json`, with `url`, `token` and `port`
 fields. The profile is resolved by the game's existing profile rules, including
 `AGAINROM_PROFILE`. An executable inside an installation uses its selected
@@ -38,9 +39,9 @@ its token, so a client configured once keeps working after the editor restarts.
 The record's `port` is the wanted port, 8765 in a new record, and `url` is the
 address on that port. The default address is `127.0.0.1:0`: the editor tries the
 wanted port and, when it is busy, for example because a second editor is
-running, takes a free port for that run only. The status strip and the
-diagnostic line then give the run's address and say that the port is taken. The
-record does not
+running, takes a free port for that run only. The status strip gives the
+run's address. The connection window and the diagnostic line explain why
+the editor chose another port. The record does not
 change, so a second editor does not write its address over the first one's and
 the next start tries the wanted port again. A client set to the wanted port does
 not reach such a run.

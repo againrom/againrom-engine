@@ -167,4 +167,10 @@ func TestMCPConnectionRowOpensTheWindowAndShowsAFailure(t *testing.T) {
 	if _, off, _ := started.ToolbarState(mcpConnectionKey); off {
 		t.Fatal("MCP connection is grey after a successful start")
 	}
+	if err := started.Key(mcpConnectionKey); err != nil || !started.serverShown() {
+		t.Fatal("the running server has no connection window", err)
+	}
+	if err := started.Key("mcp"); err != nil || started.serverShown() || started.mcpConnectionShowable() {
+		t.Fatal("the stopped server still offers its connection details", err)
+	}
 }

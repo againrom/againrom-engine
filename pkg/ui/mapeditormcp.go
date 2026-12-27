@@ -354,7 +354,7 @@ func (e *MapEditor) keyMCP(string) error {
 		if err := e.mcpSwitch(false); err != nil {
 			return err
 		}
-		e.mcp.connection = e.word("editor.mcp.off")
+		e.SetMCPConnection(e.word("editor.mcp.off"))
 		return nil
 	}
 	if err := e.mcpSwitch(true); err != nil {
@@ -404,6 +404,8 @@ type MCPDetail struct{ Label, Value string }
 func (e *MapEditor) SetMCPConnection(line string, details ...MCPDetail) {
 	e.mcp.connection, e.mcp.connectionWhy = line, ""
 	if len(details) == 0 {
+		e.mcp.connectionRows, e.mcp.connectionCopies = nil, nil
+		e.closeServer()
 		return
 	}
 	rows := make([]InspectionFinding, 0, len(details))

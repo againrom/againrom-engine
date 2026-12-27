@@ -477,25 +477,26 @@ func (r *editRow) unitNoRowID(u alm.Unit) int64 {
 	return id
 }
 
-// rowFor is the row of m's format.
-func rowFor(m *mapedit.Editor) *editRow {
+func editFormat(m *mapedit.Editor, x *MapInspector) alm.Format {
+	format := alm.FirstFormat
 	if m != nil {
-		if r, ok := editRows[m.Format()]; ok {
-			return r
-		}
+		format = m.Format()
+	} else if x != nil {
+		format = alm.FormatNamed(x.installGame().Edition().MapFormat)
 	}
-	return editRows[alm.FirstFormat]
+	if _, ok := editRows[format]; !ok {
+		return alm.FirstFormat
+	}
+	return format
 }
+
+// rowFor is the row of m's format.
+func rowFor(m *mapedit.Editor) *editRow { return editRows[editFormat(m, nil)] }
 
 // row is the row of the open map's format; with no map open, of the install's
 // game.
 func (s *mapInspectionEdits) row() *editRow {
-	if s.model == nil && s.inspector != nil {
-		if r, ok := editRows[alm.FormatNamed(s.inspector.installGame().Edition().MapFormat)]; ok {
-			return r
-		}
-	}
-	return rowFor(s.model)
+	return editRows[editFormat(s.model, s.inspector)]
 }
 
 // narrowScripts: a script node or trigger takes the narrower write, which

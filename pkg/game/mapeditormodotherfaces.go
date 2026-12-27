@@ -29,7 +29,7 @@ const (
 var otherDollKind = &otherKind{file: mod.DollsFile, page: "doll", lasting: true,
 	rows: func(d mod.Data) (out []otherHeld) {
 		for _, r := range d.Dolls.Dolls {
-			out = append(out, otherHeld{dollName(r), dollName(r), r.Origin, r.Off})
+			out = append(out, otherHeld{dollName(r), dollName(r), r.Origin, r.Mod, r.Off})
 		}
 		return out
 	},
@@ -49,9 +49,9 @@ var otherDollKind = &otherKind{file: mod.DollsFile, page: "doll", lasting: true,
 		name := dollName(mod.Doll{Figure: figure, Face: face})
 		return name, name, nil
 	},
-	free: func(_ *mapInspectionEdits, d mod.Data, n int) (string, error) {
+	free: func(s *mapInspectionEdits, d mod.Data, n int) (string, error) {
 		figure, _, _ := mod.DollOfValue(int32(n))
-		face, ok := dollFreeFace(d.Dolls, figure)
+		face, ok := s.inspector.dollFreeFace(d.Dolls, figure)
 		if !ok {
 			return "", wordErr("editor.dolls.err.full", figure)
 		}
@@ -73,7 +73,7 @@ var otherDollKind = &otherKind{file: mod.DollsFile, page: "doll", lasting: true,
 var otherSpeakerKind = &otherKind{file: mod.SpeakersFile, page: "speaker", lasting: true,
 	rows: func(d mod.Data) (out []otherHeld) {
 		for _, r := range d.Speakers.Speakers {
-			out = append(out, otherHeld{strconv.Itoa(int(r.ID)), r.Name, r.Origin, r.Off})
+			out = append(out, otherHeld{strconv.Itoa(int(r.ID)), r.Name, r.Origin, r.Mod, r.Off})
 		}
 		return out
 	},
@@ -369,11 +369,12 @@ func otherImportField(key string, k *otherKind) fieldRow[mod.Data] {
 // importedNames are the things of d whose pictures are copied from a game
 // install: its spells and the rows the editor wrote for things of the other
 // game.
-func importedNames(d mod.Data) []string {
+func importedNames(d mod.Data, id string) []string {
+	d.Spells.Rows = slices.DeleteFunc(slices.Clone(d.Spells.Rows), func(r mod.SpellRow) bool { return r.Mod != id })
 	out := d.Spells.ImportedSpells()
 	for _, k := range []*otherKind{otherCreatureKind, otherStructureKind, otherObjectKind, otherDollKind, otherSpeakerKind} {
 		for _, r := range k.rows(d) {
-			if strings.HasPrefix(r.origin, otherOriginPrefix) && !r.off {
+			if r.owner == id && strings.HasPrefix(r.origin, otherOriginPrefix) {
 				out = append(out, cmp.Or(r.name, r.key))
 			}
 		}

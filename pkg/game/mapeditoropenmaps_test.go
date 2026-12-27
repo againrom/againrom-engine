@@ -50,6 +50,31 @@ func openMapsFile(t *testing.T, files map[string]string, base string) string {
 	return ""
 }
 
+func TestLastMapLeavesTheModDraftOpen(t *testing.T) {
+	f, e := workspaceFixture(t)
+	e.Layout(1920, 1080)
+	openMapsMod(t, e, 1)
+	s := e.Document().Edits.(*mapInspectionEdits)
+	const title = "Winter crossing"
+	if _, err := s.SetWorkspaceField("package", "title", title); err != nil {
+		t.Fatal(err)
+	}
+	if s.MapDirty() || !s.Dirty() {
+		t.Fatal("only the mod should have unsaved changes")
+	}
+	e.CloseOpenMap()
+	host := f.x.modHost().(*mapInspectionEdits)
+	if e.Document() != nil || len(f.x.openMaps) != 0 || !host.Dirty() || host.workspace == nil || host.workspace.Package.Title != title {
+		t.Fatal("closing the map lost the mod title or kept the map open")
+	}
+	if _, err := host.SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	if f.x.mod.title != title || host.Dirty() {
+		t.Fatalf("saved title %q, dirty %v", f.x.mod.title, host.Dirty())
+	}
+}
+
 // openMapsClick presses and releases the left button at p.
 func openMapsClick(e *ui.MapEditor, p image.Point) {
 	e.Pointer(ui.Input{CursorX: p.X, CursorY: p.Y, PrimaryDown: true}, time.Unix(1, 0))

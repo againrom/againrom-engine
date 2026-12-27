@@ -41,6 +41,13 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] Closing the last map keeps unsaved changes to the mod in the mod window.
+- [BASE] Switching off the MCP server closes its connection window and hides the old address and token.
+- [BASE] Adding a doll now skips face numbers used by required mods.
+- [ROM1] A person's card and the map check now recognise dolls from required mods.
+- [BASE] Publishing warns about pictures copied into this mod, including those in disabled entries. Pictures from required mods no longer appear in the warning.
+- [ROM1] The Creatures page can import the second game's creatures with no map open.
+- [ROM1] Importing a creature now leaves creatures from required mods and existing picture and sound folders intact.
 - [ROM1] The card of a person placed on a map now offers the open mod's dolls after the game's faces, and a face whose doll is gone is named in the card and in the map check. Before, only the Characters page offered them.
 - [BASE] In the map editor, the Creatures page of a first-game mod takes all creatures of the second game in one step: the fifth tier of those both games have and all tiers of the others, each with its weapon and spells. The page now edits a creature's weapon, spells and magic skills, and skeletons whose bodies another class draws can be taken too.
 - [BASE] A mod can bring a spell only the other game has: "Use the other game" on the Spells page copies it, mages learn and cast it, and saves keep it. The first game takes Ice Missile, Blizzard and Diamond Dust, also with the creatures that cast them, and its shops sell their books and scrolls; the second takes Fire Sacrifice and Freezing Cloud, without books and scrolls in the shops.

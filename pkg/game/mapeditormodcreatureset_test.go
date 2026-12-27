@@ -43,6 +43,13 @@ func TestReleaseTheCreatureSetOfTheSecondGamePlaysInTheFirst(t *testing.T) {
 	s, dir, _ := otherCreatureDraft(t)
 	x := s.inspector
 	set := s.creatureSet()
+	host := x.modHost().(*mapInspectionEdits)
+	if err := host.Shown(s, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := host.creatureSet(); len(set) == 0 || !slices.Equal(got, set) {
+		t.Fatalf("the mod alone offers %d creatures, with the map %d", len(got), len(set))
+	}
 	count := func(lacks, holds int) {
 		t.Helper()
 		want := fmt.Sprintf(x.word("editor.creatures.set.count"), lacks, holds)

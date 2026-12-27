@@ -105,7 +105,7 @@ func (s *mapInspectionEdits) publishEditorMod(action, value string) (err error) 
 	}
 	s.saveNote = fmt.Sprintf("%s %s (%d)", x.word("editor.mod.published"), file, len(s.workspace.Project.Missions))
 	// Pictures copied from a game install warn and do not refuse.
-	if imported := importedNames(result.Data); len(imported) > 0 {
+	if imported := importedNames(result.Data, x.mod.id); len(imported) > 0 {
 		s.saveNote += " " + fmt.Sprintf(x.word("editor.mod.publishedimported"), strings.Join(imported, ", "))
 	}
 	return nil

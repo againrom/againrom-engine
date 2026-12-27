@@ -22,7 +22,7 @@ func dollName(r mod.Doll) string { return fmt.Sprintf("%s %d", r.Figure, r.Face)
 // dollFile is the name of the picture of the doll of figure and face.
 func dollFile(figure string, face int32) string { return fmt.Sprintf("%s-%d.png", figure, face) }
 
-// modDollList is the dolls the open mod declares in the draft of w.
+// modDollList lists the draft's dolls and those of required mods.
 func (x *MapInspector) modDollList(w *editorWorkspaceState) []mod.Doll {
 	if x.mod == nil {
 		return nil
@@ -35,7 +35,28 @@ func (x *MapInspector) modDollList(w *editorWorkspaceState) []mod.Doll {
 	if err != nil {
 		return nil
 	}
-	return held.Dolls.Dolls
+	return x.withRequiredDolls(held.Dolls)
+}
+
+func (x *MapInspector) withRequiredDolls(d mod.DollData) []mod.Doll {
+	if x.mod == nil || x.mod.loaded == nil {
+		return d.Dolls
+	}
+	rows := x.mod.loaded.Dolls.Dolls
+	out := slices.Clip(d.Dolls)
+	seen := make(map[int32]bool, len(rows))
+	for _, r := range out {
+		seen[mod.DollValue(r.Figure, r.Face)] = true
+	}
+	for i := len(rows) - 1; i >= 0; i-- {
+		r := rows[i]
+		value := mod.DollValue(r.Figure, r.Face)
+		if r.Mod != x.mod.id && !seen[value] {
+			seen[value] = true
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 type dollAt = recordAt[mod.Doll]
@@ -109,11 +130,11 @@ var dollsRows = pageRows{files: heldFiles(mod.DollsFile), save: "editor.dolls.er
 		return nil
 	}}
 
-// dollFreeFace is the first face of figure from MinDollFace on that no doll
-// of d holds.
-func dollFreeFace(d mod.DollData, figure string) (int32, bool) {
+// dollFreeFace finds the first face of figure unused by the mod draft or its required mods.
+func (x *MapInspector) dollFreeFace(d mod.DollData, figure string) (int32, bool) {
+	rows := x.withRequiredDolls(d)
 	for face := int32(mod.MinDollFace); face <= mod.MaxDollFace; face++ {
-		if !slices.ContainsFunc(d.Dolls, func(o mod.Doll) bool { return o.Figure == figure && o.Face == face }) {
+		if !slices.ContainsFunc(rows, func(o mod.Doll) bool { return o.Figure == figure && o.Face == face }) {
 			return face, true
 		}
 	}
@@ -131,7 +152,7 @@ func addDoll(at *pageAt) (pageImport, error) {
 // dollRowImport is the one add of a doll: figure at its first free face in d,
 // with the picture picture gives for the file name of that face.
 func (s *mapInspectionEdits) dollRowImport(d mod.DollData, figure, origin string, picture func(file string) (string, []byte, error)) (pageImport, error) {
-	face, ok := dollFreeFace(d, figure)
+	face, ok := s.inspector.dollFreeFace(d, figure)
 	if !ok {
 		return pageImport{}, wordErr("editor.dolls.err.full", figure)
 	}

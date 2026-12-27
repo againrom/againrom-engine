@@ -355,3 +355,31 @@ func TestAnOtherGamesDollAndSpeakerAreTakenOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestImportedDollKeepsTheRequiredModsFace(t *testing.T) {
+	x, s, dir, _ := editorWithOtherGame(t)
+	parent := filepath.Dir(dir)
+	faces := filepath.Join(parent, "faces")
+	writeModText(t, faces, mod.ManifestName, "id = 'faces'\ntitle = 'Faces'\nversion = '1'\napplies-to = ['rom1']\n")
+	writeModText(t, faces, mod.DollsFile, "[[doll]]\nfigure = 'mfighter'\nface = 64\npicture = 'assets/dolls/man.png'\norigin = 'second-game:1002'\n")
+	writeFileAll(t, filepath.Join(faces, "assets", "dolls", "man.png"), dollFixturePNG(t, dollPictureSize(), 255))
+	x.testPlay.ModsFolder = parent
+	x.testPlay.EnabledMods = func() []string { return []string{"faces", "ambush"} }
+	pageStep(t, s, "package", "requires", "faces")
+	value := strconv.Itoa(int(mod.DollValue("mfighter", otherFace)))
+	pageStep(t, s, ui.ModDollsScope, dollImportKey, value)
+	pageKept(t, s, ui.ModDollsScope, dollImportKey, value)
+	choices, icons := s.figureFaces("mfighter")
+	if !hasFace(choices, 64) || !hasFace(choices, 65) || icons[64] == nil || icons[65] == nil {
+		t.Fatal("the card must offer both the required and the imported doll")
+	}
+	if names := importedNames(x.mod.loaded.Data, x.mod.id); !slices.Equal(names, []string{"mfighter 65"}) {
+		t.Fatalf("publish warns about %v", names)
+	}
+	if _, err := s.Undo(); err != nil {
+		t.Fatal(err)
+	}
+	if rows := x.modDollList(s.workspace); len(rows) != 1 || rows[0].Mod != "faces" || rows[0].Face != 64 {
+		t.Fatal("undo should leave only the required doll")
+	}
+}

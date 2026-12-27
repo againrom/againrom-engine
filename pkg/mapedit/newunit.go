@@ -47,7 +47,12 @@ var secondNewUnit = &newUnitRow{
 }
 
 // NewUnitKeys names the two identity words NewUnit writes in order.
-func (e *Editor) NewUnitKeys() [2]string { return e.rowOf(KindUnit).identityKeys }
+func (e *Editor) NewUnitKeys() [2]string { return NewUnitKeysFor(e.format) }
+
+func NewUnitKeysFor(format alm.Format) [2]string {
+	row, _ := originalSection(KindUnit, frame{format: format})
+	return row.identityKeys
+}
 
 // UnitGiven is what a caller gives a new unit record: the cell words, the
 // owner's roster slot, the values of the format's two keys, the flag word and

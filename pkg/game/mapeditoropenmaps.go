@@ -252,6 +252,7 @@ func (s *mapInspectionEdits) openMapAt(rel string) *mapInspectionEdits {
 func (s *mapInspectionEdits) Shown(left ui.InspectionEdits, open []ui.InspectionEdits) (said error) {
 	defer s.worded(&said)
 	x := s.inspector
+	clear(x.openMaps)
 	x.openMaps = x.openMaps[:0]
 	for _, o := range open {
 		if t, ok := o.(*mapInspectionEdits); ok {
@@ -272,7 +273,7 @@ func (s *mapInspectionEdits) Shown(left ui.InspectionEdits, open []ui.Inspection
 		return nil
 	}
 	p := from.workspace.Project.clone()
-	if m, ok := from.ownMission(p); ok && from.model != nil {
+	if m, ok := from.ownMission(p); ok && from.model != nil && len(open) != 0 {
 		name := draftPlace(m).Map
 		if !from.mapFileChanged() && !(from.TextsInside() && from.MapDirty()) {
 			delete(p.Files, name)

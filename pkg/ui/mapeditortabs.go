@@ -323,6 +323,14 @@ func (e *MapEditor) dropOpenMapAt(n int) {
 	}
 	if len(docs) == 1 {
 		left, mod := docs[0], e.mapHasMod()
+		if mod && e.modHost != nil {
+			if host, ok := Seam[InspectionMapSet](e.modHost()); ok {
+				if err := host.Shown(left.Edits, nil); err != nil {
+					e.message = err.Error()
+					return
+				}
+			}
+		}
 		e.closeMaps()
 		if mod {
 			e.openModMode()

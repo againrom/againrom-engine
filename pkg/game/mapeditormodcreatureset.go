@@ -38,6 +38,9 @@ func (s *mapInspectionEdits) creatureSet() []int {
 	}
 	look := s.inspector.spellsLook()
 	if look.sheets == nil {
+		if a := s.inspector.archives; a == nil || a.Containers == nil {
+			return nil
+		}
 		classes, err := loadUnitClasses(s.inspector.archives.Containers)
 		if err != nil {
 			return nil
@@ -54,7 +57,7 @@ func (s *mapInspectionEdits) creatureSet() []int {
 func (at *fieldAt) creatureSetCount() (lacks, holds int) {
 	n := once(at, creatureSetKey, func() (n [2]int) {
 		for _, row := range at.s.creatureSet() {
-			if _, _, held, err := otherCreatureKind.row(at.s, *at.d, row); err == nil && held {
+			if _, _, held, err := otherCreatureKind.row(at.s, *at.d, row, false); err == nil && held {
 				n[1]++
 			} else {
 				n[0]++

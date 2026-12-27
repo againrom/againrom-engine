@@ -9,6 +9,7 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/formats/pal"
 	"againrom/pkg/formats/spr256"
+	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
@@ -57,10 +58,11 @@ func otherCreatureOf(art otherGameArt, row int) (otherCreature, bool) {
 // none on a map whose units key a creature by its server id: a written row
 // carries no server id of this game.
 func (s *mapInspectionEdits) otherCreatures() []otherCreature {
-	if !s.modPageHolds() || s.model == nil {
+	if !s.modPageHolds() {
 		return nil
 	}
-	if keys := s.model.NewUnitKeys(); keys[0] == "definition" || keys[1] == "definition" {
+	format := editFormat(s.model, s.inspector)
+	if keys := mapedit.NewUnitKeysFor(format); keys[0] == "definition" || keys[1] == "definition" {
 		return nil
 	}
 	if base := s.inspector.contextBase(); base.units == nil || base.table == nil || base.table.Units == nil {
@@ -77,6 +79,26 @@ func (s *mapInspectionEdits) otherCreatures() []otherCreature {
 		}
 	}
 	return out
+}
+
+func (s *mapInspectionEdits) reservedCreatureKeys() (keys []string) {
+	if m := s.inspector.mod; m != nil && m.loaded != nil {
+		for _, r := range m.loaded.Creatures.Creatures {
+			if r.Mod != m.id {
+				keys = append(keys, r.Key)
+			}
+		}
+	}
+	if p := s.project0(); p != nil {
+		prefix := mod.AssetsFolder + "/" + mod.CreatureSheet.Kind + "/"
+		for _, file := range s.projectFiles(p) {
+			if tail, ok := strings.CutPrefix(mod.FoldAddress(file), prefix); ok {
+				key, _, _ := strings.Cut(tail, "/")
+				keys = append(keys, key)
+			}
+		}
+	}
+	return keys
 }
 
 // otherCreaturePicture is the palette picture of the other game's row: the
