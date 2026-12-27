@@ -13,7 +13,7 @@ import (
 // that Spell only while worn. Taking it off drops the Spell child; putting it
 // back mints a new one. Before this fix the shop's transaction check treated
 // that child as an Item the operation forgot to mint and rolled the equip
-// back, so the doll stayed empty. The first 27 steps of the doll-and-shop
+// back, so the doll stayed empty. The first 30 steps of the doll-and-shop
 // scenario take the staff off, put it back and take it off again.
 func TestReleaseShopStaffTakeOffAndPutBack(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
@@ -26,10 +26,10 @@ func TestReleaseShopStaffTakeOffAndPutBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(scenario.Steps) < 27 || scenario.Steps[22].Command != "assert_shop" || scenario.Steps[26].Command != "assert_shop" {
-		t.Fatal("doll-and-shop scenario no longer puts the staff back at step 23")
+	if len(scenario.Steps) < 30 || scenario.Steps[25].Command != "assert_shop" || scenario.Steps[29].Command != "assert_shop" {
+		t.Fatal("doll-and-shop scenario no longer puts the staff back at step 26")
 	}
-	scenario.Steps = scenario.Steps[:27]
+	scenario.Steps = scenario.Steps[:30]
 	scenario.OriginalSaves, scenario.Saves = filepath.Dir(source), t.TempDir()
 	f.SetDeterministicFrames(true)
 	app := f.App("shop staff take off and put back")

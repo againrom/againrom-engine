@@ -120,7 +120,7 @@ func TestReleaseShopSoldStaffPreservesInstanceAndMagicShelf(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(scenario.Steps) < 31 || scenario.Steps[11].Command != "assert_shop" || scenario.Steps[30].Command != "assert_shop" {
+	if len(scenario.Steps) < 34 || scenario.Steps[11].Command != "assert_shop" || scenario.Steps[33].Command != "assert_shop" {
 		t.Fatal("doll-and-shop preparation boundary changed")
 	}
 	scenario.OriginalSaves = filepath.Dir(source)
@@ -154,7 +154,7 @@ func TestReleaseShopSoldStaffPreservesInstanceAndMagicShelf(t *testing.T) {
 	}
 	equipped := staffSaleObserveLot(wornItem, 0, f.Town.cityObjects)
 	rest := scenario
-	rest.Steps = scenario.Steps[12:31]
+	rest.Steps = scenario.Steps[12:34]
 	if err := RunHeadlessScenario(f, app, rest, machine, io.Discard); err != nil {
 		t.Fatal(err)
 	}

@@ -180,6 +180,50 @@
         "worn": [
           {
             "slot": 1,
+            "code": 33037
+          }
+        ],
+        "carries": [
+          {
+            "code": 33037,
+            "count": 0
+          }
+        ],
+        "doll": [
+          {
+            "slot": 1,
+            "code": 33037
+          }
+        ]
+      }
+    },
+    {
+      "command": "pointer",
+      "action": "press",
+      "at": {
+        "shop": {
+          "surface": "doll",
+          "index": 1
+        }
+      }
+    },
+    {
+      "command": "pointer",
+      "action": "release",
+      "at": {
+        "shop": {
+          "surface": "doll",
+          "index": 1
+        }
+      }
+    },
+    {
+      "command": "assert_shop",
+      "shop": {
+        "member": 1,
+        "worn": [
+          {
+            "slot": 1,
             "empty": true
           }
         ],
