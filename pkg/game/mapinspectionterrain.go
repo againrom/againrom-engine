@@ -132,7 +132,7 @@ func resizeRows(items []mapedit.ResizeItem) []ui.MapResizeRecord {
 }
 
 // resizeNames lists rows as kind, index and first cell, the address a
-// delete_record or a select_records names them by.
+// remove or find names them by.
 func resizeNames(rows []ui.MapResizeRecord) string {
 	names := make([]string, len(rows))
 	for i, r := range rows {

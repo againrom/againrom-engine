@@ -23,11 +23,11 @@ func TestCopyBetweenMapsRefusesTriggersOfDifferentForms(t *testing.T) {
 			if _, err := host.ExtendScript(); err != nil {
 				t.Fatal(err)
 			}
-			args := map[string]any{"from": 0, "to": 1, "area": []int{9, 9, 13, 11}, "offset": []int{5, 5}, "triggers": true, "dry": dry}
+			args := map[string]any{"at": "records", "from": 0, "to": 1, "area": []int{9, 9, 13, 11}, "offset": []int{5, 5}, "triggers": true, "dry": dry}
 			if dry {
 				// A dry call answers each trigger's refusal and changes nothing.
 				before := c.both()
-				report := commandReport(t, c.must("copy_between_maps", args))
+				report := commandReport(t, c.must("copy", args))
 				rows, _ := report["triggers"].([]any)
 				if len(rows) == 0 || !bytes.Equal(before, c.both()) {
 					t.Fatalf("source extended %v: the dry call answered %v", extendSource, report)
@@ -39,7 +39,7 @@ func TestCopyBetweenMapsRefusesTriggersOfDifferentForms(t *testing.T) {
 				}
 				continue
 			}
-			text := refusedCall(t, c.tool, c.both, "copy_between_maps", args)
+			text := refusedCall(t, c.tool, c.both, "copy", args)
 			if !strings.Contains(text, "different forms") || c.e.ShownMap() != 1 {
 				t.Fatalf("source extended %v, dry %v: refused with %q, map %d shown", extendSource, dry, text, c.e.ShownMap())
 			}
@@ -71,7 +71,7 @@ func TestCopyBetweenMapsLeavesTriggerWhoseReplyNamesALeftRecord(t *testing.T) {
 	}
 	c.e.ShowOpenMap(1)
 	_, before := c.copiedMap(t)
-	report := commandReport(t, c.must("copy_between_maps", map[string]any{"from": 0, "to": 1, "area": []int{9, 9, 13, 11}, "offset": []int{5, 5}, "triggers": true}))
+	report := commandReport(t, c.must("copy", map[string]any{"at": "records", "from": 0, "to": 1, "area": []int{9, 9, 13, 11}, "offset": []int{5, 5}, "triggers": true}))
 	var copied, left []string
 	for _, k := range []string{"triggers", "left"} {
 		rows, _ := report[k].([]any)

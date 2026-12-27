@@ -45,7 +45,7 @@ func (e *MapEditor) commandNewGlobal(struct{}) (editorChange, error) {
 }
 
 func (e *MapEditor) decodeTextsInside(raw json.RawMessage) (textsInside, error) {
-	a, err := decodeArgs[textsInside](raw, editorCommandArgs("set_texts_inside"))
+	a, err := decodeArgs[textsInside](raw, mapKeys(textsKeys))
 	if err != nil {
 		return a, err
 	}
@@ -55,9 +55,9 @@ func (e *MapEditor) decodeTextsInside(raw json.RawMessage) (textsInside, error) 
 	return a, nil
 }
 
-// decodeScriptForm is fold_script's direction: true folds.
+// decodeScriptForm is the script form's direction: true folds.
 func (e *MapEditor) decodeScriptForm(raw json.RawMessage) (bool, error) {
-	a, err := decodeArgs[struct{ Extend bool }](raw, editorCommandArgs("fold_script"))
+	a, err := decodeArgs[struct{ Extend bool }](raw, mapKeys("?extend"))
 	if err != nil {
 		return false, err
 	}
@@ -85,7 +85,7 @@ func (e *MapEditor) decodePasteIntoMap(raw json.RawMessage) (mapPaste, error) {
 		Records []RecordRef
 		Area    []int
 		X, Y    int
-	}](raw, editorCommandArgs("paste_into_map"))
+	}](raw, mapKeys("map ?records ?area x y"))
 	if err != nil {
 		return mapPaste{}, err
 	}
@@ -95,7 +95,7 @@ func (e *MapEditor) decodePasteIntoMap(raw json.RawMessage) (mapPaste, error) {
 	if _, ok := e.selectionHost(); !ok {
 		return mapPaste{}, errNoEditHost
 	}
-	clip, err := e.clipOf("paste_into_map", a.Records, a.Area)
+	clip, err := e.clipOf("copy", a.Records, a.Area)
 	if err != nil {
 		return mapPaste{}, err
 	}
@@ -126,7 +126,7 @@ func (e *MapEditor) commandPasteIntoMap(p mapPaste) (editorChange, error) {
 	return ch, nil
 }
 
-// wizardTextParam is the field text a write_trigger parameter given as text
+// wizardTextParam is the field text a trigger parameter given as text
 // puts in parameter p's field: a dialogue file's name as typed, a global by
 // its name.
 func (e *MapEditor) wizardTextParam(p wizParam, text string) (string, error) {
@@ -353,7 +353,7 @@ func (e *MapEditor) testPlayed(party map[string]any) editorChange {
 
 // readSearch is the search field's (Ctrl+F) hit list as data.
 func (e *MapEditor) readSearch(raw json.RawMessage) (any, error) {
-	a, err := decodeArgs[struct{ Text string }](raw, editorCommandArgs("search"))
+	a, err := decodeArgs[struct{ Text string }](raw, mapKeys("text"))
 	if err != nil {
 		return nil, err
 	}

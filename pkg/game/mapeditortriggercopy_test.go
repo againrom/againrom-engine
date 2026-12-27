@@ -192,7 +192,7 @@ func TestTriggerCopyStandsAfterTheOriginalWithNodesOfItsOwn(t *testing.T) {
 	}
 	m, _ := openGoalMap(t, copyMap(t))
 	_, must := editorMCP(t, m)
-	if r := commandReport(t, must("copy_trigger", map[string]any{"index": 0})); r["changed"] != true {
+	if r := commandReport(t, must("copy", map[string]any{"at": "Trigger/0"})); r["changed"] != true {
 		t.Fatalf("copy_trigger reports %v", r)
 	}
 	if !bytes.Equal(m.Document().SourceBytes, got) {
@@ -208,7 +208,7 @@ func TestTriggerCopyFiresAsTheOriginalAndEditsAlone(t *testing.T) {
 	e, path := openGoalMap(t, copyMap(t))
 	start := bytes.Clone(e.Document().SourceBytes)
 	_, must := editorMCP(t, e)
-	must("copy_trigger", map[string]any{"index": 0})
+	must("copy", map[string]any{"at": "Trigger/0"})
 	copied := bytes.Clone(e.Document().SourceBytes)
 	if at := copyLatches(t, copied, 3); at[0] < 0 || at[1] != at[0] || at[2] >= 0 {
 		t.Fatalf("latched at steps %v, want the original and the copy on one pass and Never not", at)
@@ -219,8 +219,8 @@ func TestTriggerCopyFiresAsTheOriginalAndEditsAlone(t *testing.T) {
 	if left < 3 || act < 2 {
 		t.Fatalf("the copy's nodes are condition %d and action %d, nodes of the original's", left, act)
 	}
-	must("set_field", map[string]any{"kind": "Condition", "index": left, "key": "value0", "value": 0})
-	must("set_field", map[string]any{"kind": "Action", "index": act, "key": "value1", "value": 9})
+	must("set", map[string]any{"at": fmt.Sprintf("Condition/%v", left), "fields": map[string]any{"value0": 0}})
+	must("set", map[string]any{"at": fmt.Sprintf("Action/%v", act), "fields": map[string]any{"value1": 9}})
 	edited := bytes.Clone(e.Document().SourceBytes)
 	for _, k := range []mapedit.Kind{mapedit.KindCondition, mapedit.KindAction, mapedit.KindTrigger} {
 		now, was := copyRecords(t, edited, k), copyRecords(t, start, k)
@@ -266,7 +266,7 @@ func TestTriggerCopyKeepsAnExtendedTriggersPairs(t *testing.T) {
 	e, _ := openGoalMap(t, extendedScriptMap(t, nil, 1))
 	before := wizScript(t, e.Document().SourceBytes)
 	_, must := editorMCP(t, e)
-	must("copy_trigger", map[string]any{"index": 1})
+	must("copy", map[string]any{"at": "Trigger/1"})
 	after := wizScript(t, e.Document().SourceBytes)
 	if len(after.Triggers) != len(before.Triggers)+1 {
 		t.Fatalf("%d triggers after the copy, %d before", len(after.Triggers), len(before.Triggers))

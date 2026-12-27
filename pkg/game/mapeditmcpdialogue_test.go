@@ -72,7 +72,7 @@ func startedMill(t *testing.T) (*mapInspectionEdits, any, func(string, any) edit
 // readStartedBy is read_dialogue's started_by of name.
 func readStartedBy(t *testing.T, must func(string, any) editormcp.Result, name string) []any {
 	t.Helper()
-	users, _ := commandReport(t, must("read_dialogue", map[string]any{"name": name}))["started_by"].([]any)
+	users, _ := commandReport(t, must("read", map[string]any{"at": "dialogues/" + name}))["started_by"].([]any)
 	return users
 }
 
@@ -91,19 +91,19 @@ var talkNodes = []map[string]any{
 
 func TestDialogueToolsWriteAndReadADialogueTheModLoads(t *testing.T) {
 	e, s, own, _, must := millDialogueMod(t)
-	report := commandReport(t, must("write_dialogue", map[string]any{"name": "talk", "nodes": talkNodes}))
+	report := commandReport(t, must("set", map[string]any{"at": "dialogues/talk", "nodes": talkNodes}))
 	if report["changed"] != true {
 		t.Fatalf("write_dialogue changed nothing: %v", report)
 	}
-	read := commandReport(t, must("read_dialogue", map[string]any{"name": "talk"}))
+	read := commandReport(t, must("read", map[string]any{"at": "dialogues/talk"}))
 	if got, want := asJSON(t, read["nodes"]), asJSON(t, talkNodes); !reflect.DeepEqual(got, want) {
 		t.Fatalf("read_dialogue answers\n%v\nwant\n%v", got, want)
 	}
 	if users := read["started_by"].([]any); len(users) != 0 {
 		t.Fatalf("no trigger starts it, started_by %v", users)
 	}
-	list := commandReport(t, must("dialogues", map[string]any{}))
-	want := asJSON(t, []map[string]any{{"name": "talk", "nodes": 2, "started_by": []any{}}})
+	list := commandReport(t, must("find", map[string]any{"at": "dialogues"}))
+	want := asJSON(t, []map[string]any{{"at": "dialogues/talk", "name": "talk", "nodes": 2, "started_by": []any{}}})
 	if got := asJSON(t, list["dialogues"]); !reflect.DeepEqual(got, want) {
 		t.Fatalf("dialogues lists %v, want %v", got, want)
 	}
@@ -131,11 +131,11 @@ func TestWriteDialogueReplacesAStartedDialogueInPlace(t *testing.T) {
 	before := readStartedBy(t, must, "dialogue")
 	nodes := []map[string]any{{"id": 1, "name": "ask", "text": map[string]string{"en": "The mill is quiet now."},
 		"replies": []map[string]any{{"text": map[string]string{"en": "Good."}}}}}
-	must("write_dialogue", map[string]any{"name": "dialogue", "nodes": nodes})
+	must("set", map[string]any{"at": "dialogues/dialogue", "nodes": nodes})
 	if got := any(s.DialogueUsers("dialogue")); !reflect.DeepEqual(got, users) {
 		t.Fatalf("after the replace the dialogue is started by %+v, before by %+v", got, users)
 	}
-	read := commandReport(t, must("read_dialogue", map[string]any{"name": "dialogue"}))
+	read := commandReport(t, must("read", map[string]any{"at": "dialogues/dialogue"}))
 	if got, want := asJSON(t, read["nodes"]), asJSON(t, nodes); !reflect.DeepEqual(got, want) {
 		t.Fatalf("read_dialogue answers %v, want %v", got, want)
 	}
@@ -155,7 +155,7 @@ func TestDeleteDialogueIsRefusedWhileATriggerStartsIt(t *testing.T) {
 	if first["trigger"] != "Mill" || len(acts) != 1 {
 		t.Fatalf("started_by %v", by)
 	}
-	msg := toolError(t, tool("delete_dialogue", map[string]any{"name": "dialogue"}))
+	msg := toolError(t, tool("remove", map[string]any{"at": "dialogues/dialogue"}))
 	if want := fmt.Sprintf("Mill (#%v)", acts[0]); !strings.Contains(msg, want) {
 		t.Fatalf("the refusal %q does not name %s", msg, want)
 	}

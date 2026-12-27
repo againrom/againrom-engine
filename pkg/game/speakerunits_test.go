@@ -219,8 +219,7 @@ func TestMCPWritesTakeAUnitAsTheSpeaker(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, must := editorMCP(t, e)
-	must("write_message", map[string]any{"page": 1,
-		"parts": []any{map[string]any{"body": "Hello", "speaker_unit": speakerLady}}})
+	must("set", map[string]any{"at": "messages/1", "parts": []any{map[string]any{"body": "Hello", "speaker_unit": speakerLady}}})
 	parts := s.MessageParts(1)
 	if len(parts) != 1 || parts[0].Speaker == 0 {
 		t.Fatalf("page 1 holds %+v", parts)
@@ -229,7 +228,7 @@ func TestMCPWritesTakeAUnitAsTheSpeaker(t *testing.T) {
 	if got, why := s.UnitSpeaker(speakerLady); got != id || why.Cause != ui.SpeakerShown {
 		t.Fatalf("the lady answers %d %+v, the line names %d", got, why, id)
 	}
-	must("write_dialogue", map[string]any{"name": "talk", "nodes": []map[string]any{
+	must("set", map[string]any{"at": "dialogues/talk", "nodes": []map[string]any{
 		{"id": 1, "text": map[string]string{"en": "Hi", "ru": "Привет"}, "speaker_unit": speakerLady}}})
 	d, err := s.ReadDialogue("talk")
 	if err != nil || len(d.Nodes) != 1 || !d.Nodes[0].Speaks || int64(d.Nodes[0].Speaker) != id {

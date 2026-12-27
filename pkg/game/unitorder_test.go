@@ -137,7 +137,7 @@ func TestUnitOrderEditorAndMCPRoundTrip(t *testing.T) {
 				r, ok = e.FindControl(ui.ControlQuery{Role: ui.ControlPromptButton, N: 0})
 				trigClick(t, e, r, ok, "Extend")
 				_, must := editorMCP(t, e)
-				must("write_trigger", map[string]any{"name": "Go", "actions": []any{
+				must("add", map[string]any{"at": "Trigger", "name": "Go", "actions": []any{
 					map[string]any{"item": "a.unitorder", "params": []any{10001, 4, []int{20, 25}}},
 					map[string]any{"item": "a.unitorder", "params": []int{10001, 15, 10004, 3}},
 					map[string]any{"item": "a.unitorder", "params": []int{10001, 0}},

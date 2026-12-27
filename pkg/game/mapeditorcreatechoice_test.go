@@ -18,7 +18,7 @@ func TestCreateChoiceGlobalMarkerIsRefusedByWord(t *testing.T) {
 		t.Fatalf("host edit gave %v, want the refusal %q", err, word)
 	}
 	tool, _ := editorMCP(t, e)
-	r := tool("set_field", map[string]any{"kind": "Action", "index": 0, "key": "value0", "value": ui.NewGlobalChoice})
+	r := tool("set", map[string]any{"at": "Action/0", "fields": map[string]any{"value0": ui.NewGlobalChoice}})
 	if !r.IsError || len(r.Content) == 0 || !strings.Contains(r.Content[0].Text, word) {
 		t.Fatalf("command gave %+v, want the refusal %q", r, word)
 	}

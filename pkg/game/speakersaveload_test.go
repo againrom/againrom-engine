@@ -152,9 +152,8 @@ func TestFailedMessageWriteLeavesNoUnitRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	tool, _ := editorMCP(t, e)
-	r := tool("write_message", map[string]any{"page": 1,
-		"parts": []any{map[string]any{"body": "Hello", "speaker_unit": speakerLady},
-			map[string]any{"body": "Bye", "speaker": 99999}}})
+	r := tool("set", map[string]any{"at": "messages/1", "parts": []any{map[string]any{"body": "Hello", "speaker_unit": speakerLady},
+		map[string]any{"body": "Bye", "speaker": 99999}}})
 	if !r.IsError {
 		t.Fatal("a part with no such speaker was accepted")
 	}

@@ -16,50 +16,22 @@ import (
 
 func editorReaders() []editorReader {
 	return []editorReader{
-		{name: "record", help: "Read one record by kind and index: its map record and every field with its key, value, choices and whether it is read-only; a field of more than 32 choices lists them only with verbose",
-			args: []commandArg{req("kind", textArg("Record kind")), req("index", intArg("Record index")),
-				opt("verbose", boolArg("List every field's choices; default false, a field of more than 32 choices is named under choices_omitted"))}, read: (*MapEditor).readRecord},
-		{name: "records", help: "List the records whose footprint meets the cell range x0,y0..x1,y1, both corners included",
-			args: []commandArg{req("x0", intArg("Left cell")), req("y0", intArg("Top cell")), req("x1", intArg("Right cell")), req("y1", intArg("Bottom cell"))}, read: (*MapEditor).readRecords},
-		{name: "select_records", help: fmt.Sprintf("The records of the open map a rule selects, in the map's record order, as record and records read them; it changes nothing. The answer is count and records (at most %d listed): each record's kind and index and the values of the terms the rule names (player, group, label and name, cell, fields). apply_to_records takes the same rule", selectRecordsShown),
-			args: []commandArg{req("rule", recordRuleArg())}, read: (*MapEditor).readSelectRecords},
-		{name: "heights", help: fmt.Sprintf("The stored height of every cell of the range x0,y0..x1,y1, both corners included, at most %d cells: rows top to bottom, each left to right, the range, the lowest and highest height, and label_zero, the height the Layers menu's numbers show as 0", heightsMost),
-			args: []commandArg{req("x0", intArg("Left cell")), req("y0", intArg("Top cell")), req("x1", intArg("Right cell")), req("y1", intArg("Bottom cell"))}, read: (*MapEditor).readHeights},
-		{name: "add_steps", help: "Without kind, the kinds add_record adds; with kind, its steps in order with the host's choices and defaults, given the values so far",
-			args: []commandArg{opt("kind", textArg("Record kind")), opt("x", intArg("Cell x")), opt("y", intArg("Cell y")),
-				opt("values", map[string]any{"type": "object", "description": "Values so far, as add_record takes them", "additionalProperties": map[string]any{"type": []string{"integer", "string", "array"}}})},
-			read: (*MapEditor).readAddSteps},
-		{name: "brushes", help: "The paint planes, terrain classes with names and variant counts, object codes with names, and the largest radius", read: (*MapEditor).readBrushes},
 		{name: "check", help: "The map report: every error and warning the map's check finds, with its record and cell", read: (*MapEditor).readCheck},
-		{name: "trigger_items", help: "The trigger wizard's ready conditions and actions: item key, label, parameters with their kinds, defaults and, for a unit or group, the choices write_trigger takes (a unit also any hero of the band), and the comparison; without verbose the map's unit and group choices are listed once, under units and groups",
-			args: []commandArg{opt("verbose", boolArg("List the choices at every unit and group parameter, each hero of the band included; default false"))}, read: (*MapEditor).readTriggerItems},
 		{name: "try_trigger", help: "Run one trigger of the open map in memory, started as test play starts it; nothing is written. Gives its conditions' values, whether it fires, and what each action changed or why nothing",
 			args: []commandArg{req("index", intArg("Trigger index")), opt("ticks", intArg(fmt.Sprintf("Ticks to run, 1..%d; default 1", MaxTrialTicks))),
 				opt("hold", boolArg("Run the actions as if every condition held"))}, read: (*MapEditor).readTryTrigger},
-		{name: "map_fields", help: "The map property fields of a group, as the Metadata (M) and Pages (X) prompts and the mod package window (W) show them",
-			args: []commandArg{req("scope", textArg("Field group", "metadata", "pages", "package"))}, read: (*MapEditor).readMapFields},
-		{name: "read", help: "Discover mod pages at mod, a page at mod/items, a row at mod/items/thing.sun or a record at Unit/0. Escape ~ and / as ~0 and ~1. Prefix tabs/N/ to read another map.",
+		{name: "find", help: "Find records by kind or rule, list records in an area, search map text, or list goals, zones and dialogues.", args: []commandArg{req("at", textArg("Kind, records, map, goals, zones, dialogues or mod/talk")), opt("rule", recordRuleArg()), opt("area", areaArg("Record footprints")), opt("text", textArg("Search text"))}, read: (*MapEditor).findAt},
+		{name: "read", help: "Read mod, mod/items, mod/items/thing.sun, Unit/0, map, heights, brushes, Trigger, messages, zones or dialogues. Escape ~ and / as ~0 and ~1. Prefix tabs/N/ to read another map.",
 			args: []commandArg{req("at", textArg("Address")), opt("verbose", boolArg("Include all choices, controls and verb schemas")), opt("controls", boolArg("Show the window fields and buttons")), opt("filter", textArg("Set the Files filter")),
-				opt("values", map[string]any{"type": "object", "description": "Proposed row fields or Add step values"}), opt("new", boolArg("Describe Add for a record kind")), opt("x", intArg("Add cell x")), opt("y", intArg("Add cell y"))}, read: (*MapEditor).readAt},
+				opt("area", areaArg("Height rectangle")), opt("preview", addressFieldsArg()), opt("values", map[string]any{"type": "object", "description": "Proposed row fields or Add step values"}), opt("new", boolArg("Describe Add for a record kind")), opt("x", intArg("Add cell x")), opt("y", intArg("Add cell y"))}, read: (*MapEditor).readAt},
 		{name: "mod_missions", help: "The open mod's missions and campaign graph as data: missions are its rows in the order of the mod's missions file, each with key, map, kind (campaign, guest, replace, draft), number, after, successor (-1 none; absent keeps the install's), title, landing (0 guest companion, 1 party, 2 main party), guest, chapter, gold, party, adjust (each character a fresh start changes: character or hero, the numbers it sets or adds, wear, pack), passage (map, brief, none), briefing-screen (none, scroll) and map_point (object, record, or point with rect); graph is what the Graph page draws: nodes by index (node, kind, number, title, key, place, guest_after, column, row, marks, side, empty, destination, selected, pick, region), edges and routes (from, to, marked, heroes), and whether the mod's campaign was refused, unbuilt or unread; asks is a question W waits on",
 			read: (*MapEditor).readModMissions},
 		{name: "diff_mods", help: "The differences of two mod folders of the computer as data, b against a; it changes nothing and needs a mod open in W, whose pages read both. missions: keys added, removed and changed (kind, map, number, after, successor); links: the graph links \"KEY after N\" and \"KEY successor N\" added and removed; pages: per page of rows (as read names its rows) the row keys added and removed and the changed rows, each with its fields' values in a and b; files: paths added, removed and changed; texts: per language the strings keys added, removed and changed",
 			args: []commandArg{req("a", textArg("A mod folder")), req("b", textArg("Another mod folder"))}, read: (*MapEditor).readDiffMods},
-		{name: "goals", help: "The script's goals as the Goals (G) report lists them: goal index, arm, text, the record kind a target takes (pick), the script record and the target's cell", read: (*MapEditor).readGoals},
-		{name: "messages", help: "Without page, the map's message pages and their text; with page, its parts in order (source, number, body, speaker) and the speakers a part takes",
-			args: []commandArg{opt("page", intArg("Message page"))}, read: (*MapEditor).readMessages},
-		{name: "unit_settings", help: "The unit settings window's preview: every field of a unit as it would read with the given number fields set; nothing is written",
-			args: []commandArg{req("index", intArg("Unit index")), opt("fields", fieldsArg())}, read: (*MapEditor).readUnitSettings},
-		{name: "dialogues", help: "The dialogue files of the open map's mod: each name, its node count and started_by, the triggers that start it, each with its index and its actions that start it; in folder dialogs, started_by the tavern rows naming it",
-			args: []commandArg{dialogueFolderArg()}, read: (*MapEditor).readDialogues},
-		{name: "read_dialogue", help: "One dialogue as write_dialogue takes it: nodes with id, name, text by language and hero variant (ru, ru_woman, ru_mage ...), speaker, next and voice; replies with text, next, once, mark, unavailable, when (condition pairs) and do (action numbers); and started_by",
-			args: []commandArg{req("name", textArg("Dialogue name")), dialogueFolderArg()}, read: (*MapEditor).readDialogue},
-		{name: "search", help: "The search field's (Ctrl+F) hits for text, as its list shows them: each hit's category, its row's label, and the record (kind and index) or the unit group (player, group, unit count) choosing the hit selects; text is matched within the names and texts the Objects tree lists, letter case aside",
-			args: []commandArg{req("text", textArg("Search text"))}, read: (*MapEditor).readSearch},
 	}
 }
 
-// globalChoices are the globals of the open map's mod as write_trigger
+// globalChoices are the globals of the open map's mod as add
 // names them: number and name.
 func (e *MapEditor) globalChoices() []map[string]any {
 	out := []map[string]any{}
@@ -84,7 +56,7 @@ func (e *MapEditor) readGoals(raw json.RawMessage) (any, error) {
 	}
 	out := []map[string]any{}
 	for i, g := range s.Goals() {
-		row := map[string]any{"goal": i, "arm": g.Arm, "text": e.mcpDisplay(e.goalText(g)), "pick": g.Pick}
+		row := map[string]any{"at": fmt.Sprintf("goals/%d", i), "goal": i, "arm": g.Arm, "text": e.mcpDisplay(e.goalText(g)), "pick": g.Pick}
 		if g.Kind != "" {
 			row["record"] = RecordRef{Kind: g.Kind, Index: g.Index}
 		}
@@ -97,7 +69,7 @@ func (e *MapEditor) readGoals(raw json.RawMessage) (any, error) {
 }
 
 func (e *MapEditor) readMessages(raw json.RawMessage) (any, error) {
-	a, err := decodeArgs[struct{ Page *int64 }](raw, editorCommandArgs("messages"))
+	a, err := decodeArgs[struct{ Page *int64 }](raw, mapKeys("?page"))
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +84,7 @@ func (e *MapEditor) readMessages(raw json.RawMessage) (any, error) {
 		out := []map[string]any{}
 		for _, t := range e.doc.Script.Targets[ScriptMessageParameter] {
 			if t.NewChoice == 0 {
-				out = append(out, map[string]any{"page": t.Value, "text": e.mcpDisplay(t.Text)})
+				out = append(out, map[string]any{"at": fmt.Sprintf("messages/%d", t.Value), "page": t.Value, "text": e.mcpDisplay(t.Text)})
 			}
 		}
 		return out, nil
@@ -138,8 +110,8 @@ func (e *MapEditor) readMessages(raw json.RawMessage) (any, error) {
 func (e *MapEditor) readUnitSettings(raw json.RawMessage) (any, error) {
 	a, err := decodeArgs[struct {
 		Index  int
-		Fields []fieldArgs
-	}](raw, editorCommandArgs("unit_settings"))
+		Fields json.RawMessage
+	}](raw, mapKeys("index ?fields"))
 	if err != nil {
 		return nil, err
 	}
@@ -153,7 +125,11 @@ func (e *MapEditor) readUnitSettings(raw json.RawMessage) (any, error) {
 	if _, err := e.recordOf(KindUnit, a.Index); err != nil {
 		return nil, err
 	}
-	o, err := e.objectValues(KindUnit, a.Index, a.Fields)
+	values, err := e.recordValues(RecordRef{Kind: KindUnit, Index: a.Index}, a.Fields)
+	if err != nil {
+		return nil, err
+	}
+	o, err := e.objectValues(KindUnit, a.Index, values)
 	if err != nil {
 		return nil, err
 	}
@@ -199,20 +175,6 @@ func (e *MapEditor) plainChoices(choices []InspectionChoice) []InspectionChoice 
 // without verbose.
 const recordChoicesShown = 32
 
-func (e *MapEditor) readRecord(raw json.RawMessage) (any, error) {
-	a, err := decodeArgs[struct {
-		Kind    RecordKind
-		Index   int
-		Verbose bool
-	}](raw, editorCommandArgs("record"))
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]any{}
-	_, err = e.recordForm(RecordRef{Kind: a.Kind, Index: a.Index}, a.Verbose || !ownResult("record"), out)
-	return out, err
-}
-
 func (e *MapEditor) recordForm(ref RecordRef, verbose bool, out map[string]any) (InspectionRecord, error) {
 	r, err := e.recordOf(ref.Kind, ref.Index)
 	if err != nil {
@@ -236,7 +198,7 @@ const heightsMost = 4096
 // readHeights is the stored height of every cell of a range, as the map's
 // bytes hold it, row by row.
 func (e *MapEditor) readHeights(raw json.RawMessage) (any, error) {
-	a, err := decodeArgs[struct{ X0, Y0, X1, Y1 int }](raw, editorCommandArgs("heights"))
+	a, err := decodeArgs[struct{ X0, Y0, X1, Y1 int }](raw, mapKeys("x0 y0 x1 y1"))
 	if err != nil {
 		return nil, err
 	}
@@ -273,34 +235,13 @@ func (e *MapEditor) readHeights(raw json.RawMessage) (any, error) {
 	return map[string]any{"range": []int{a.X0, a.Y0, a.X1, a.Y1}, "rows": rows, "min": low, "max": high, "label_zero": e.heightZero()}, nil
 }
 
-func (e *MapEditor) readRecords(raw json.RawMessage) (any, error) {
-	a, err := decodeArgs[struct{ X0, Y0, X1, Y1 int }](raw, editorCommandArgs("records"))
-	if err != nil {
-		return nil, err
-	}
-	if e.doc == nil {
-		return nil, words.Refuse("editor.refusal.no_map_open")
-	}
-	box := image.Rect(a.X0, a.Y0, a.X1+1, a.Y1+1)
-	if a.X1 < a.X0 || a.Y1 < a.Y0 {
-		return nil, words.Refuse("editor.refusal.range_needs_x_x")
-	}
-	out := []InspectionRecord{}
-	for _, r := range e.doc.Records {
-		if recordMeets(r, box) {
-			out = append(out, e.plainRecord(r))
-		}
-	}
-	return out, nil
-}
-
-// recordMeets reports a record whose footprint meets box, as records reads
-// a cell range.
+// recordMeets reports a record whose footprint meets box, as a rule's area
+// picks it.
 func recordMeets(r InspectionRecord, box image.Rectangle) bool {
 	return r.Spatial && r.footprint().Overlaps(box)
 }
 
-// recordReadFields are the fields record reads of r: the host's fields on
+// recordReadFields are the fields read gives of r: the host's fields on
 // an editable map and, for a record scripts name, its script id.
 func (e *MapEditor) recordReadFields(r InspectionRecord) []InspectionField {
 	var fields []InspectionField
@@ -331,7 +272,7 @@ func (e *MapEditor) readAddSteps(raw json.RawMessage) (any, error) {
 		Kind   RecordKind
 		X, Y   *int
 		Values map[string]json.RawMessage
-	}](raw, editorCommandArgs("add_steps"))
+	}](raw, mapKeys("?kind ?x ?y ?values"))
 	if err != nil {
 		return nil, err
 	}
@@ -347,7 +288,7 @@ func (e *MapEditor) readAddSteps(raw json.RawMessage) (any, error) {
 		return map[string]any{"kinds": kinds}, nil
 	}
 	if a.Kind == KindMessage {
-		return map[string]any{"kind": a.Kind, "steps": []addStepRead{}, "parts": "a Message has no steps: add_record takes its parts, as write_message does"}, nil
+		return map[string]any{"kind": a.Kind, "steps": []addStepRead{}, "parts": "a Message has no steps: add takes its parts"}, nil
 	}
 	var steps []addStepRead
 	at := map[string]int{}
@@ -399,7 +340,7 @@ func (e *MapEditor) readBrushes(raw json.RawMessage) (any, error) {
 	for _, o := range host.BrushObjects() {
 		objects = append(objects, map[string]any{"code": o.Code, "name": e.mcpDisplay(o.Name)})
 	}
-	return map[string]any{"planes": []string{"terrain", "height", "objects", "passability"}, "terrains": terrains, "objects": objects,
+	return map[string]any{"planes": []string{"terrain", "height", "objects", "passability", "bridge"}, "terrains": terrains, "objects": objects,
 		"max_radius": host.BrushMaxRadius(), "max_height_change": brushMaxStrength}, nil
 }
 
@@ -434,14 +375,14 @@ func (e *MapEditor) findingRow(f InspectionFinding) map[string]any {
 var wizParamNames = map[wizParamKind]string{wpUnit: "unit", wpPlayer: "player", wpGroup: "group", wpNumber: "number", wpCell: "cell", wpBox: "area", wpMessage: "message", wpCommand: "command", wpRelation: "relation", wpVariable: "variable", wpItem: "item", wpStructure: "structure", wpSpell: "spell", wpProperty: "property", wpSource: "source", wpDialogue: "dialogue", wpGlobal: "global", wpDoll: "doll", wpHeroClass: "heroclass", wpRegister: "register", wpEntry: "entry"}
 
 func (e *MapEditor) readTriggerItems(raw json.RawMessage) (any, error) {
-	a, err := decodeArgs[struct{ Verbose bool }](raw, editorCommandArgs("trigger_items"))
+	a, err := decodeArgs[struct{ Verbose bool }](raw, mapKeys("?verbose"))
 	if err != nil {
 		return nil, err
 	}
 	if e.doc == nil {
 		return nil, words.Refuse("editor.refusal.no_map_open")
 	}
-	verbose := a.Verbose || !ownResult("trigger_items")
+	verbose := a.Verbose || !ownResult("read")
 	choices := func(p wizParam) []InspectionChoice {
 		out := []InspectionChoice{}
 		for _, c := range e.plainChoices(e.wizardTargets(p)) {
@@ -506,7 +447,7 @@ func (e *MapEditor) readTriggerItems(raw json.RawMessage) (any, error) {
 }
 
 func (e *MapEditor) readMapFields(raw json.RawMessage) (any, error) {
-	a, err := decodeArgs[struct{ Scope string }](raw, editorCommandArgs("map_fields"))
+	a, err := decodeArgs[struct{ Scope string }](raw, mapKeys("scope"))
 	if err != nil {
 		return nil, err
 	}
@@ -518,5 +459,10 @@ func (e *MapEditor) readMapFields(raw json.RawMessage) (any, error) {
 		return nil, words.Refuse("editor.refusal.map_has_no_property")
 	}
 	states, _ := e.fieldStates(host.WorkspaceFields(a.Scope), true)
+	for i, f := range states {
+		if f.Kind == "action" || a.Scope == "package" && packageWindowOnly[f.Key] {
+			states[i].Writable = false
+		}
+	}
 	return states, nil
 }

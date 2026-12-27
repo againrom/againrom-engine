@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"image"
 	"os"
 	"path/filepath"
@@ -51,20 +52,20 @@ func TestMapEditorMCPExampleSessionSavesAndReopens(t *testing.T) {
 	e, _ := openGoalMap(t, goalMap(t, true))
 	_, must := editorMCP(t, e)
 	start := editorState(e)
-	must("map", map[string]any{"x": 18, "y": 14})
+	must("read", map[string]any{"at": "map", "x": 18, "y": 14})
 	var goals []struct {
 		Goal int
 		Pick string
 	}
-	if err := json.Unmarshal([]byte(must("goals", map[string]any{}).Content[0].Text), &goals); err != nil || len(goals) == 0 || goals[0].Pick != "Unit" {
+	if err := json.Unmarshal([]byte(must("find", map[string]any{"at": "goals"}).Content[0].Text), &goals); err != nil || len(goals) == 0 || goals[0].Pick != "Unit" {
 		t.Fatalf("goals reads %+v: %v", goals, err)
 	}
 	steps := []commandCall{
-		{"move_records", map[string]any{"records": refArgs(ui.RecordRef{Kind: "Unit", Index: 2}, ui.RecordRef{Kind: "Unit", Index: 3}), "dx": 0, "dy": 4}},
-		{"set_units_group", map[string]any{"units": []int{2, 3}, "group": -1}},
-		{"add_stock", map[string]any{"unit": 0}},
-		{"add_record", map[string]any{"kind": "Message", "parts": []any{map[string]any{"body": "Hold the bridge"}, map[string]any{"body": "Then go north"}}}},
-		{"set_goal_target", map[string]any{"goal": 0, "kind": "Unit", "index": 3}},
+		{"move", map[string]any{"at": "selection", "records": refArgs(ui.RecordRef{Kind: "Unit", Index: 2}, ui.RecordRef{Kind: "Unit", Index: 3}), "by": []int{0, 4}}},
+		{"set", map[string]any{"at": "groups", "units": []int{2, 3}, "group": -1}},
+		{"add", map[string]any{"at": "Stock", "unit": 0}},
+		{"add", map[string]any{"at": "Message", "parts": []any{map[string]any{"body": "Hold the bridge"}, map[string]any{"body": "Then go north"}}}},
+		{"set", map[string]any{"at": "goals/0", "target": "Unit/3"}},
 	}
 	var page float64
 	for i, call := range steps {
@@ -75,12 +76,12 @@ func TestMapEditorMCPExampleSessionSavesAndReopens(t *testing.T) {
 		if p, ok := r["page"].(float64); ok {
 			page = p
 		}
-		if call.name == "move_records" && r["selected"] == nil {
+		if call.name == "move" && r["selected"] == nil {
 			t.Fatalf("the move report names no selection: %v", r)
 		}
 		if i == 0 {
 			before := editorState(e)
-			off := commandReport(t, must("move_records", map[string]any{"records": refArgs(ui.RecordRef{Kind: "Unit", Index: 2}), "dx": 0, "dy": 40}))
+			off := commandReport(t, must("move", map[string]any{"at": "selection", "records": refArgs(ui.RecordRef{Kind: "Unit", Index: 2}), "by": []int{0, 40}}))
 			if off["changed"] == true || off["refusals"] == nil || !bytes.Equal(editorState(e), before) {
 				t.Fatalf("a move off the map was taken or not reported: %v", off)
 			}
@@ -93,7 +94,7 @@ func TestMapEditorMCPExampleSessionSavesAndReopens(t *testing.T) {
 		Page  int
 		Parts []struct{ Source, Number int }
 	}
-	if err := json.Unmarshal([]byte(must("messages", map[string]any{"page": int(page)}).Content[0].Text), &read); err != nil {
+	if err := json.Unmarshal([]byte(must("read", map[string]any{"at": fmt.Sprintf("messages/%v", int(page))}).Content[0].Text), &read); err != nil {
 		t.Fatal(err)
 	}
 	if read.Page != int(page) || len(read.Parts) != 2 || read.Parts[0].Source < 0 {
@@ -143,59 +144,59 @@ func TestMapEditorCommandEditsRefuseBadArguments(t *testing.T) {
 		calls []call
 	}{
 		{"selection", func(t *testing.T) *ui.MapEditor { return groupEditor(t, groupMap(t, 2)) }, []call{
-			{"move_records", map[string]any{"records": []any{}, "dx": 1, "dy": 0}},
-			{"move_records", map[string]any{"records": []any{unit(0), unit(0)}, "dx": 1, "dy": 0}},
-			{"move_records", map[string]any{"records": []any{unit(9)}, "dx": 1, "dy": 0}},
-			{"move_records", map[string]any{"records": []any{unit(0)}, "dx": 1}},
-			{"move_records", map[string]any{"records": []any{unit(0)}, "dx": 1, "dy": 0, "typo": 1}},
-			{"delete_records", map[string]any{"records": []any{}}},
-			{"delete_records", map[string]any{"records": []any{map[string]any{"kind": "Player", "index": 0}}}},
-			{"copy_records", map[string]any{"x": 1, "y": 1}},
-			{"copy_records", map[string]any{"records": []any{unit(0)}, "area": []int{1, 1, 2, 2}, "x": 1, "y": 1}},
-			{"copy_records", map[string]any{"area": []int{5, 5, 2, 2}, "x": 1, "y": 1}},
-			{"copy_records", map[string]any{"area": []int{0, 0, 50, 50}, "x": 1, "y": 1}},
-			{"copy_records", map[string]any{"records": []any{unit(0)}, "x": 99, "y": 1}},
-			{"move_area", map[string]any{"area": []int{10, 10, 15, 15}, "dx": 30, "dy": 0}},
-			{"move_area", map[string]any{"area": []int{11, 11, 13, 13}, "dx": 1, "dy": 0, "records": []any{map[string]any{"kind": "Structure", "index": 0}}}},
-			{"move_area", map[string]any{"area": []int{10, 10, 15}, "dx": 1, "dy": 0}},
-			{"set_units_group", map[string]any{"units": []int{}, "group": 3}},
-			{"set_units_group", map[string]any{"units": []int{0, 0}, "group": 3}},
-			{"set_units_group", map[string]any{"units": []int{9}, "group": 3}},
-			{"set_units_group", map[string]any{"units": []int{0}, "group": -2}},
-			{"set_units_group", map[string]any{"units": []int{0, 1}, "group": 3}},
-			{"add_stock", map[string]any{}},
-			{"add_stock", map[string]any{"unit": 0, "structure": 0}},
-			{"add_stock", map[string]any{"structure": 9}},
-			{"add_stock", map[string]any{"unit": 9}},
-			{"add_item_recipe", map[string]any{"kind": "Unit", "index": 0, "item": 1}},
-			{"add_item_recipe", map[string]any{"kind": "Sack", "index": 9, "item": 1}},
-			{"set_goal_target", map[string]any{"goal": 0, "kind": "Unit", "index": 0}},
-			{"unit_settings", map[string]any{"index": 9}},
+			{"move", map[string]any{"at": "selection", "records": []any{}, "by": []int{1, 0}}},
+			{"move", map[string]any{"at": "selection", "records": []any{unit(0), unit(0)}, "by": []int{1, 0}}},
+			{"move", map[string]any{"at": "selection", "records": []any{unit(9)}, "by": []int{1, 0}}},
+			{"move", map[string]any{"at": "selection", "records": []any{unit(0)}, "by": []int{1}}},
+			{"move", map[string]any{"at": "selection", "records": []any{unit(0)}, "typo": 1, "by": []int{1, 0}}},
+			{"remove", map[string]any{"at": "selection", "records": []any{}}},
+			{"remove", map[string]any{"at": "selection", "records": []any{map[string]any{"kind": "Player", "index": 0}}}},
+			{"copy", map[string]any{"at": "records", "x": 1, "y": 1}},
+			{"copy", map[string]any{"at": "records", "records": []any{unit(0)}, "area": []int{1, 1, 2, 2}, "x": 1, "y": 1}},
+			{"copy", map[string]any{"at": "records", "area": []int{5, 5, 2, 2}, "x": 1, "y": 1}},
+			{"copy", map[string]any{"at": "records", "area": []int{0, 0, 50, 50}, "x": 1, "y": 1}},
+			{"copy", map[string]any{"at": "records", "records": []any{unit(0)}, "x": 99, "y": 1}},
+			{"move", map[string]any{"at": "map", "area": []int{10, 10, 15, 15}, "by": []int{30, 0}}},
+			{"move", map[string]any{"at": "map", "area": []int{11, 11, 13, 13}, "records": []any{map[string]any{"kind": "Structure", "index": 0}}, "by": []int{1, 0}}},
+			{"move", map[string]any{"at": "map", "area": []int{10, 10, 15}, "by": []int{1, 0}}},
+			{"set", map[string]any{"at": "groups", "units": []int{}, "group": 3}},
+			{"set", map[string]any{"at": "groups", "units": []int{0, 0}, "group": 3}},
+			{"set", map[string]any{"at": "groups", "units": []int{9}, "group": 3}},
+			{"set", map[string]any{"at": "groups", "units": []int{0}, "group": -2}},
+			{"set", map[string]any{"at": "groups", "units": []int{0, 1}, "group": 3}},
+			{"add", map[string]any{"at": "Stock"}},
+			{"add", map[string]any{"at": "Stock", "unit": 0, "structure": 0}},
+			{"add", map[string]any{"at": "Stock", "structure": 9}},
+			{"add", map[string]any{"at": "Stock", "unit": 9}},
+			{"add", map[string]any{"at": "Unit/0", "item": 1}},
+			{"add", map[string]any{"at": "Sack/9", "item": 1}},
+			{"set", map[string]any{"at": "goals/0", "target": "Unit/0"}},
+			{"read", map[string]any{"at": "Unit/9", "preview": map[string]any{}}},
 		}},
 		{"message", func(t *testing.T) *ui.MapEditor { e, _ := messagePopupFixture(t, 77); return e }, []call{
-			{"write_message", map[string]any{"parts": part}},
-			{"write_message", map[string]any{"page": 5, "parts": part}},
-			{"write_message", map[string]any{"action": 9, "parts": part}},
-			{"write_message", map[string]any{"action": 0, "parts": []any{}}},
-			{"write_message", map[string]any{"action": 0, "parts": []any{map[string]any{"source": 3, "body": "x"}}}},
-			{"write_message", map[string]any{"action": 0, "parts": []any{map[string]any{"body": "x", "speaker": 9999}}}},
-			{"write_message", map[string]any{"action": 0, "parts": []any{map[string]any{"text": "x"}}}},
-			{"add_record", map[string]any{"kind": "Message", "parts": []any{}}},
-			{"add_record", map[string]any{"kind": "Message"}},
-			{"add_record", map[string]any{"kind": "Action", "parts": part}},
-			{"messages", map[string]any{"page": 5}},
+			{"set", map[string]any{"at": "messages", "parts": part}},
+			{"set", map[string]any{"at": "messages/5", "parts": part}},
+			{"set", map[string]any{"at": "Action/9", "parts": part}},
+			{"set", map[string]any{"at": "Action/0", "parts": []any{}}},
+			{"set", map[string]any{"at": "Action/0", "parts": []any{map[string]any{"source": 3, "body": "x"}}}},
+			{"set", map[string]any{"at": "Action/0", "parts": []any{map[string]any{"body": "x", "speaker": 9999}}}},
+			{"set", map[string]any{"at": "Action/0", "parts": []any{map[string]any{"text": "x"}}}},
+			{"add", map[string]any{"at": "Message", "parts": []any{}}},
+			{"add", map[string]any{"at": "Message"}},
+			{"add", map[string]any{"at": "Action", "parts": part}},
+			{"read", map[string]any{"at": "messages/5"}},
 		}},
 		{"area", func(t *testing.T) *ui.MapEditor { e, _ := openGoalMap(t, areaEditMap(t, true)); return e }, []call{
-			{"add_box_area", map[string]any{"area": []int{6, 33, 2, 30}}},
-			{"add_box_area", map[string]any{"area": []int{2, 30, 6, 99}}},
-			{"add_box_area", map[string]any{"area": []int{2, 30, 6, 33}, "trigger": 99}},
-			{"add_box_area", map[string]any{"area": []int{2, 30, 6, 33}, "trigger": -2}},
+			{"add", map[string]any{"at": "box", "area": []int{6, 33, 2, 30}}},
+			{"add", map[string]any{"at": "box", "area": []int{2, 30, 6, 99}}},
+			{"add", map[string]any{"at": "box", "area": []int{2, 30, 6, 33}, "trigger": 99}},
+			{"add", map[string]any{"at": "box", "area": []int{2, 30, 6, 33}, "trigger": -2}},
 		}},
 		{"goal", func(t *testing.T) *ui.MapEditor { e, _ := openGoalMap(t, goalMap(t, true)); return e }, []call{
-			{"set_goal_target", map[string]any{"goal": 99, "kind": "Unit", "index": 0}},
-			{"set_goal_target", map[string]any{"goal": 0, "kind": "Structure", "index": 0}},
-			{"set_goal_target", map[string]any{"goal": 0, "kind": "Unit", "index": 99}},
-			{"set_goal_target", map[string]any{"goal": 0, "kind": "Sack", "index": 0}},
+			{"set", map[string]any{"at": "goals/99", "target": "Unit/0"}},
+			{"set", map[string]any{"at": "goals/0", "target": "Structure/0"}},
+			{"set", map[string]any{"at": "goals/0", "target": "Unit/99"}},
+			{"set", map[string]any{"at": "goals/0", "target": "Sack/0"}},
 		}},
 		{"forest", func(t *testing.T) *ui.MapEditor { e, _ := forestEditor(t, forestMap(t)); return e }, []call{
 			{"paint", map[string]any{"plane": "objects", "cells": [][]int{{20, 12}}, "forest": map[string]any{"kinds": []int{}}}},
@@ -207,11 +208,11 @@ func TestMapEditorCommandEditsRefuseBadArguments(t *testing.T) {
 			{"paint", map[string]any{"plane": "terrain", "value": 1, "cells": [][]int{{20, 12}}, "forest": map[string]any{"kinds": []int{forestCodes[0]}}}},
 		}},
 		{"package", func(t *testing.T) *ui.MapEditor { _, e := workspaceFixture(t); return e }, []call{
-			{"set_map_field", map[string]any{"scope": "package", "key": "folder", "value": "x"}},
-			{"set_map_field", map[string]any{"scope": "package", "key": "source", "value": "1"}},
-			{"set_map_field", map[string]any{"scope": "package", "key": "output", "value": "x"}},
-			{"set_map_field", map[string]any{"scope": "package", "key": "nosuch", "value": "x"}},
-			{"set_map_field", map[string]any{"scope": "mod", "key": "gold", "value": "1"}},
+			{"set", map[string]any{"at": "map/package", "fields": map[string]any{"folder": "x"}}},
+			{"set", map[string]any{"at": "map/package", "fields": map[string]any{"source": "1"}}},
+			{"set", map[string]any{"at": "map/package", "fields": map[string]any{"output": "x"}}},
+			{"set", map[string]any{"at": "map/package", "fields": map[string]any{"nosuch": "x"}}},
+			{"set", map[string]any{"at": "map/mod", "fields": map[string]any{"gold": "1"}}},
 		}},
 	} {
 		t.Run(f.name, func(t *testing.T) {
@@ -304,20 +305,20 @@ func TestMapEditorCommandEditsMatchTheWindowRoutes(t *testing.T) {
 		{"move_records", group(2), func(t *testing.T, e *ui.MapEditor) {
 			selectArea(e, image.Pt(11, 11), image.Pt(21, 21))
 			dragCell(e, image.Pt(12, 12), image.Pt(15, 14))
-		}, fixed(commandCall{"move_records", map[string]any{"records": refArgs(groupRefs...), "dx": 3, "dy": 2}})},
+		}, fixed(commandCall{"move", map[string]any{"at": "selection", "records": refArgs(groupRefs...), "by": []int{3, 2}}})},
 		{"delete_records", group(2), func(t *testing.T, e *ui.MapEditor) {
 			selectArea(e, image.Pt(11, 11), image.Pt(21, 21))
 			if err := e.Key("delete"); err != nil {
 				t.Fatal(err)
 			}
-		}, fixed(commandCall{"delete_records", map[string]any{"records": refArgs(groupRefs...)}})},
+		}, fixed(commandCall{"remove", map[string]any{"at": "selection", "records": refArgs(groupRefs...)}})},
 		{"copy_records", group(2), func(t *testing.T, e *ui.MapEditor) {
 			selectArea(e, image.Pt(11, 11), image.Pt(21, 21))
 			if err := e.Key("copy"); err != nil {
 				t.Fatal(err)
 			}
 			pasteAt(t, e, image.Pt(9, 22))
-		}, fixed(commandCall{"copy_records", map[string]any{"records": refArgs(groupRefs...), "x": 9, "y": 22}})},
+		}, fixed(commandCall{"copy", map[string]any{"at": "records", "records": refArgs(groupRefs...), "x": 9, "y": 22}})},
 		{"copy_records area", box, func(t *testing.T, e *ui.MapEditor) {
 			dragCell(e, image.Pt(10, 10), image.Pt(15, 15))
 			if err := e.Key("copy"); err != nil {
@@ -327,23 +328,23 @@ func TestMapEditorCommandEditsMatchTheWindowRoutes(t *testing.T) {
 				t.Fatal(err)
 			}
 			pasteAt(t, e, image.Pt(20, 20))
-		}, fixed(commandCall{"copy_records", map[string]any{"area": []int{10, 10, 15, 15}, "x": 20, "y": 20}})},
+		}, fixed(commandCall{"copy", map[string]any{"at": "records", "area": []int{10, 10, 15, 15}, "x": 20, "y": 20}})},
 		{"move_area", box, func(t *testing.T, e *ui.MapEditor) {
 			dragCell(e, image.Pt(10, 10), image.Pt(15, 15))
 			dragCell(e, image.Pt(11, 11), image.Pt(21, 14))
-		}, fixed(commandCall{"move_area", map[string]any{"area": []int{10, 10, 15, 15}, "dx": 10, "dy": 3}})},
+		}, fixed(commandCall{"move", map[string]any{"at": "map", "area": []int{10, 10, 15, 15}, "by": []int{10, 3}}})},
 		{"set_units_group", group(1), func(t *testing.T, e *ui.MapEditor) {
 			selectArea(e, image.Pt(11, 11), image.Pt(21, 21))
 			if err := e.Key("togroup7"); err != nil {
 				t.Fatal(err)
 			}
-		}, fixed(commandCall{"set_units_group", map[string]any{"units": []int{0, 1}, "group": 7}})},
+		}, fixed(commandCall{"set", map[string]any{"at": "groups", "units": []int{0, 1}, "group": 7}})},
 		{"add_stock", unit, func(t *testing.T, e *ui.MapEditor) {
 			if err := e.Key("stock"); err != nil {
 				t.Fatal(err)
 			}
 		}, func(m *ui.MapEditor) []commandCall {
-			return []commandCall{{"add_stock", map[string]any{"unit": newestOf(m, "Unit")}}}
+			return []commandCall{{"add", map[string]any{"at": "Stock", "unit": newestOf(m, "Unit")}}}
 		}},
 		{"add_item_recipe", records, func(t *testing.T, e *ui.MapEditor) {
 			e.Select(recordIndex(t, e, "Stock", 0), true)
@@ -352,8 +353,8 @@ func TestMapEditorCommandEditsMatchTheWindowRoutes(t *testing.T) {
 			if err := e.Key("enter"); err != nil {
 				t.Fatal(err)
 			}
-		}, fixed(commandCall{"add_item_recipe", map[string]any{"kind": "Stock", "index": 0, "item": 1}})},
-		{"write_message new page", message, newPage, fixed(commandCall{"write_message", map[string]any{"action": 0, "parts": []any{map[string]any{"body": "First\nSecond"}}}})},
+		}, fixed(commandCall{"add", map[string]any{"at": "Stock/0", "item": 1}})},
+		{"write_message new page", message, newPage, fixed(commandCall{"set", map[string]any{"at": "Action/0", "parts": []any{map[string]any{"body": "First\nSecond"}}}})},
 		{"write_message page", written, func(t *testing.T, e *ui.MapEditor) {
 			opened := false
 			for i, line := range e.PopupLines() {
@@ -371,23 +372,23 @@ func TestMapEditorCommandEditsMatchTheWindowRoutes(t *testing.T) {
 			_ = e.Key("clear")
 			e.TextInput("Rewritten")
 			messageButton(t, e, 0)
-		}, fixed(commandCall{"write_message", map[string]any{"page": 1, "parts": []any{map[string]any{"source": 0, "body": "Rewritten"}}}})},
+		}, fixed(commandCall{"set", map[string]any{"at": "messages/1", "parts": []any{map[string]any{"source": 0, "body": "Rewritten"}}}})},
 		{"add_box_area new trigger", areas, func(t *testing.T, e *ui.MapEditor) {
 			areaDraw(t, e, image.Pt(6, 33), image.Pt(2, 30))
 			_ = e.Key("enter")
-		}, fixed(commandCall{"add_box_area", map[string]any{"area": []int{2, 30, 6, 33}}})},
+		}, fixed(commandCall{"add", map[string]any{"at": "box", "area": []int{2, 30, 6, 33}}})},
 		{"add_box_area trigger", areas, func(t *testing.T, e *ui.MapEditor) {
 			areaDraw(t, e, image.Pt(2, 30), image.Pt(3, 31))
 			_ = e.Key("down")
 			_ = e.Key("down")
 			_ = e.Key("enter")
-		}, fixed(commandCall{"add_box_area", map[string]any{"area": []int{2, 30, 3, 31}, "trigger": 1}})},
+		}, fixed(commandCall{"add", map[string]any{"at": "box", "area": []int{2, 30, 3, 31}, "trigger": 1}})},
 		{"set_goal_target", goals, func(t *testing.T, e *ui.MapEditor) {
 			_ = e.Key("goals")
 			_ = e.Key("enter")
 			e.ShowCell(image.Pt(21, 14))
 			clickCell(e, image.Pt(21, 14))
-		}, fixed(commandCall{"set_goal_target", map[string]any{"goal": 0, "kind": "Unit", "index": 3}})},
+		}, fixed(commandCall{"set", map[string]any{"at": "goals/0", "target": "Unit/3"}})},
 		{"paint forest", forest, func(t *testing.T, e *ui.MapEditor) {
 			d := &forestDriver{t: t, e: e, c: &editorClicker{t: t, now: time.Unix(1, 0)}, now: time.Unix(1, 0)}
 			d.forest(2, 2)
@@ -406,7 +407,7 @@ func TestMapEditorCommandEditsMatchTheWindowRoutes(t *testing.T) {
 			if err := workspaceField(e, "package", 8, "73"); err != nil {
 				t.Fatal(err)
 			}
-		}, fixed(commandCall{"set_map_field", map[string]any{"scope": "package", "key": "gold", "value": "73"}})},
+		}, fixed(commandCall{"set", map[string]any{"at": "map/package", "fields": map[string]any{"gold": "73"}}})},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -463,7 +464,7 @@ func TestMapEditorMoveRecordsPastTheEdgeReportsRefusals(t *testing.T) {
 	e := groupEditor(t, groupMap(t, 2))
 	_, must := editorMCP(t, e)
 	before, undo := editorState(e), e.Document().Edits.CanUndo()
-	r := commandReport(t, must("move_records", map[string]any{"records": refArgs(groupRefs...), "dx": -7, "dy": 0}))
+	r := commandReport(t, must("move", map[string]any{"at": "selection", "records": refArgs(groupRefs...), "by": []int{-7, 0}}))
 	refusals, _ := r["refusals"].([]any)
 	if r["changed"] == true || r["note"] != "Moved 0 of 4" || len(refusals) != 3 {
 		t.Fatalf("the refused set move reports %v", r)
@@ -471,7 +472,7 @@ func TestMapEditorMoveRecordsPastTheEdgeReportsRefusals(t *testing.T) {
 	if !bytes.Equal(editorState(e), before) || e.Document().Edits.CanUndo() != undo {
 		t.Fatal("a refused set move changed the map or the history")
 	}
-	r = commandReport(t, must("move_records", map[string]any{"records": refArgs(groupRefs[0]), "dx": 0, "dy": -40}))
+	r = commandReport(t, must("move", map[string]any{"at": "selection", "records": refArgs(groupRefs[0]), "by": []int{0, -40}}))
 	if r["changed"] == true || len(r["refusals"].([]any)) != 1 {
 		t.Fatalf("the move of one record off the map reports %v", r)
 	}

@@ -14,7 +14,7 @@ import (
 // with it, and lists nothing as left behind.
 func TestCopyBetweenMapsFollowsTheTargetTable(t *testing.T) {
 	c := newCopyMapsOf(t, copyMapsMapWith(t, 0))
-	report := commandReport(t, c.must("copy_between_maps", map[string]any{"from": 0, "to": 1, "area": []int{9, 9, 13, 11}, "offset": []int{5, 5}, "triggers": true}))
+	report := commandReport(t, c.must("copy", map[string]any{"at": "records", "from": 0, "to": 1, "area": []int{9, 9, 13, 11}, "offset": []int{5, 5}, "triggers": true}))
 	_, sc := c.copiedMap(t)
 	if len(sc.Triggers) != 7 || sc.Triggers[6].Name != "Both" {
 		t.Fatalf("the target holds %d triggers, the last %q", len(sc.Triggers), sc.Triggers[len(sc.Triggers)-1].Name)

@@ -12,7 +12,7 @@ import (
 func TestResizeAdmitsASackAsTheAddDoes(t *testing.T) {
 	e := agentEditor(t)
 	_, must := editorMCP(t, e)
-	must("new_map", map[string]any{"width": 64, "height": 64})
+	must("add", map[string]any{"at": "map", "width": 64, "height": 64})
 	first := formHost(e)
 	d, err := secondTestInspector(t).Open(NewMapSource("64x64"))
 	if err != nil {

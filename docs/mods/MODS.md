@@ -2982,8 +2982,8 @@ the campaign started with, marked in the party: a joined companion, a prisoner
 or a hireling is never read. A mission with no starting hero (a map played
 with no campaign hero) writes 0, so the condition is false. The trigger
 wizard offers the check under Hero as "The starting hero is of a class", with the
-guest rows' words Warrior and Mage to choose from; MCP's `write_trigger`
-takes it as the item `c.heroclass`, and `trigger_items` lists the two classes
+guest rows' words Warrior and Mage to choose from; MCP's `add` at
+`Trigger` takes it as the item `c.heroclass`, and `read` there lists the two classes
 under the parameter's `choices`. The check runs only on an extended map
 (`.almx`), and the same check and rules hold on a map of the second game, which
 reads the class from the campaign bank's hero slots.
@@ -5835,9 +5835,9 @@ section 7 and the extended script record (type 100) holds its trigger.
 
 For example, on an extended map, give the main hero a **Move** order to
 cell (20, 25) and use **Stop** in a later trigger. The corresponding
-`write_trigger` action rows are `{"item":"a.unitorder","params":[10001,4,[20,25]]}`
+action rows of `add` at `Trigger` are `{"item":"a.unitorder","params":[10001,4,[20,25]]}`
 and `{"item":"a.unitorder","params":[10001,0]}`. The unit comes first,
-then the command and its arguments. See `trigger_items` for the choices.
+then the command and its arguments. `read` at `Trigger` gives the choices.
 
 The action "Set undying (Againrom)"
 names a unit and a state, 1 to set or 0 to clear. While set, the unit does

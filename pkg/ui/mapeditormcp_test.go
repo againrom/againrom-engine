@@ -142,7 +142,7 @@ func TestEditorMCPPipeDrivesWindowDoors(t *testing.T) {
 	if err := json.Unmarshal(p.request(t, "tools/list", map[string]any{}), &list); err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Tools) != 14+len(editorCommandRows())+len(editorReaders()) {
+	if len(list.Tools) != 13+len(editorCommandRows())+len(editorReaders()) {
 		t.Fatalf("tools %d", len(list.Tools))
 	}
 	before := p.tool(t, "state", map[string]any{}).Content[0].Text
@@ -192,7 +192,7 @@ func TestEditorMCPPipeDrivesWindowDoors(t *testing.T) {
 		t.Fatalf("save_as: %q %v", data, err)
 	}
 	p.tool(t, "open", map[string]any{"path": "first"})
-	p.tool(t, "map", map[string]any{"x": 21, "y": 20})
+	p.tool(t, "read", map[string]any{"at": "map", "x": 21, "y": 20})
 	p.tool(t, "actions", map[string]any{})
 }
 

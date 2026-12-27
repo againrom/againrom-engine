@@ -11,8 +11,8 @@ import (
 // A new record is assembled from its kind's steps, kept as data (addKindForms):
 // each step is one value the host offers choices and a default for and
 // checks. The palettes place records through it, one record and one history
-// entry per click, the one-click adds take every default, and the add_record
-// and add_steps commands walk the same steps headless (newRecordOf).
+// entry per click, the one-click adds take every default, and the add
+// and read commands walk the same steps headless (newRecordOf).
 
 // InspectionNewRecord is a new record as its steps have assembled it so far:
 // its kind, the cell once a step chose one, and every other step's value in
@@ -322,7 +322,7 @@ func parseCell(s string) (image.Point, bool) {
 }
 
 // addOffer is step i of r: the host's offer for the record of the kept steps
-// before it, and whether the step is left out. Placing and add_record both
+// before it, and whether the step is left out. Placing and the add command both
 // walk through it.
 func (e *MapEditor) addOffer(host InspectionNewRecords, r *addRun, i int) (InspectionNewStep, bool) {
 	st := r.steps[i]

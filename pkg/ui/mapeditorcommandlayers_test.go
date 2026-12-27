@@ -50,7 +50,7 @@ func TestEditorCommandLayerGroupAndCatalogueTools(t *testing.T) {
 			On      bool
 		}
 		var got layerReport
-		commandToolJSON(t, p, "set_layer", map[string]any{"layer": "grid", "on": true}, &got)
+		commandToolJSON(t, p, "set", map[string]any{"at": "layers/grid", "on": true}, &got)
 		if got.Changed || got.Layer != "grid" || !got.On {
 			t.Fatalf("set_layer reports %+v", got)
 		}
@@ -59,7 +59,7 @@ func TestEditorCommandLayerGroupAndCatalogueTools(t *testing.T) {
 		}
 		// The same state calls nothing: a second press would switch it back.
 		got = layerReport{}
-		commandToolJSON(t, p, "set_layer", map[string]any{"layer": "grid", "on": true}, &got)
+		commandToolJSON(t, p, "set", map[string]any{"at": "layers/grid", "on": true}, &got)
 		if !got.On {
 			t.Fatalf("the second set_layer reports %+v", got)
 		}
@@ -67,7 +67,7 @@ func TestEditorCommandLayerGroupAndCatalogueTools(t *testing.T) {
 			t.Fatal("a call for the state it had switched the grid off")
 		}
 		got = layerReport{}
-		commandToolJSON(t, p, "set_layer", map[string]any{"layer": "grid", "on": false}, &got)
+		commandToolJSON(t, p, "set", map[string]any{"at": "layers/grid", "on": false}, &got)
 		if got.On {
 			t.Fatalf("set_layer off reports %+v", got)
 		}
@@ -75,11 +75,11 @@ func TestEditorCommandLayerGroupAndCatalogueTools(t *testing.T) {
 			t.Fatal("set_layer did not switch the grid off")
 		}
 		// An unknown row and a disabled row are refused.
-		commandToolRefused(t, p, "set_layer", map[string]any{"layer": "lava", "on": true})
+		commandToolRefused(t, p, "set", map[string]any{"at": "layers/lava", "on": true})
 		if _, closed, ok := e.ToolbarState("textsinside"); !ok || !closed {
 			t.Fatalf("this host shows texts inside enabled: closed %v ok %v", closed, ok)
 		}
-		commandToolRefused(t, p, "set_layer", map[string]any{"layer": "textsinside", "on": true})
+		commandToolRefused(t, p, "set", map[string]any{"at": "layers/textsinside", "on": true})
 		if _, closed, _ := e.ToolbarState("textsinside"); !closed {
 			t.Fatal("a refused set_layer enabled texts inside")
 		}
@@ -90,12 +90,12 @@ func TestEditorCommandLayerGroupAndCatalogueTools(t *testing.T) {
 		p := newMCPPipe(t, e)
 		type selectionReport struct {
 			Changed  bool
-			Selected []RecordRef
+			Selected []string
 			Note     string
 		}
 		var got selectionReport
 		commandToolJSON(t, p, "select_group", map[string]any{"group": 1}, &got)
-		want := []RecordRef{{Kind: "Unit", Index: 0}, {Kind: "Unit", Index: 1}}
+		want := []string{"Unit/0", "Unit/1"}
 		if got.Changed || !slices.Equal(got.Selected, want) {
 			t.Fatalf("select_group 1 reports %+v", got)
 		}
@@ -104,13 +104,13 @@ func TestEditorCommandLayerGroupAndCatalogueTools(t *testing.T) {
 		}
 		var second selectionReport
 		commandToolJSON(t, p, "select_group", map[string]any{"group": 2}, &second)
-		if !slices.Equal(second.Selected, []RecordRef{{Kind: "Unit", Index: 3}}) {
+		if !slices.Equal(second.Selected, []string{"Unit/3"}) {
 			t.Fatalf("select_group 2 reports %+v", second)
 		}
 		// A number no group carries leaves the selection and says so.
 		var missing selectionReport
 		commandToolJSON(t, p, "select_group", map[string]any{"group": 7}, &missing)
-		if !slices.Equal(missing.Selected, []RecordRef{{Kind: "Unit", Index: 3}}) || !strings.Contains(missing.Note, "no group 7") {
+		if !slices.Equal(missing.Selected, []string{"Unit/3"}) || !strings.Contains(missing.Note, "no group 7") {
 			t.Fatalf("select_group 7 reports %+v", missing)
 		}
 		before := slices.Clone(e.selection.refs)

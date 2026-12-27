@@ -35,9 +35,9 @@ func TestMapEditorCopyTriggerIsOneCommandRow(t *testing.T) {
 	}
 	commands := 0
 	for _, c := range editorCommandRows() {
-		if c.name == "copy_trigger" {
+		if c.name == "copy" {
 			commands++
-			if len(c.args) != 1 || c.args[0].name != "index" || !c.args[0].required {
+			if c.args[0].name != "at" || !c.args[0].required {
 				t.Fatalf("the command row takes %+v", c.args)
 			}
 		}

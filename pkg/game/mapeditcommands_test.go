@@ -3,6 +3,7 @@ package game
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"image"
 	"os"
 	"path/filepath"
@@ -80,7 +81,7 @@ func TestMapEditorCommandsMatchTheWindowRoutes(t *testing.T) {
 	var must func(name string, args any) editormcp.Result
 	recordArgs := func(e *ui.MapEditor, row int, extra map[string]any) map[string]any {
 		r := e.Document().Records[row]
-		out := map[string]any{"kind": r.Kind, "index": r.Index}
+		out := map[string]any{"at": fmt.Sprintf("%s/%d", r.Kind, r.Index)}
 		for k, v := range extra {
 			out[k] = v
 		}
@@ -126,21 +127,21 @@ func TestMapEditorCommandsMatchTheWindowRoutes(t *testing.T) {
 	}{
 		{"move_record", moved, func(t *testing.T, e *ui.MapEditor) { dragInspectionRecord(e, image.Pt(11, 12), image.Pt(13, 14)) },
 			func(t *testing.T, e *ui.MapEditor) []commandCall {
-				return []commandCall{{"move_record", recordArgs(e, 0, map[string]any{"x": 13, "y": 14})}}
+				return []commandCall{{"move", recordArgs(e, 0, map[string]any{"x": 13, "y": 14})}}
 			}},
 		{"add unit", authoring, func(t *testing.T, e *ui.MapEditor) {
 			addFixturePlacement(t, e, "unit", map[string]string{"identity": "1", "cell": "9,10"})
 		}, func(t *testing.T, e *ui.MapEditor) []commandCall {
-			return []commandCall{{"add_record", map[string]any{"kind": "Unit", "x": 9, "y": 10, "values": map[string]any{"identity": 1}}}}
+			return []commandCall{{"add", map[string]any{"at": "Unit", "x": 9, "y": 10, "values": map[string]any{"identity": 1}}}}
 		}},
 		{"add structure", built, func(t *testing.T, e *ui.MapEditor) {
 			addFixturePlacement(t, e, "structure", map[string]string{"kind": "5", "cell": "10,12"})
 		}, func(t *testing.T, e *ui.MapEditor) []commandCall {
-			return []commandCall{{"add_record", map[string]any{"kind": "Structure", "x": 10, "y": 12, "values": map[string]any{"kind": 5}}}}
+			return []commandCall{{"add", map[string]any{"at": "Structure", "x": 10, "y": 12, "values": map[string]any{"kind": 5}}}}
 		}},
 		{"add player", players, func(t *testing.T, e *ui.MapEditor) { _ = e.Key("player") },
 			func(t *testing.T, e *ui.MapEditor) []commandCall {
-				return []commandCall{{"add_record", map[string]any{"kind": "Player"}}}
+				return []commandCall{{"add", map[string]any{"at": "Player"}}}
 			}},
 		{"set_field text", players, func(t *testing.T, e *ui.MapEditor) {
 			if err := enterField(e, 0, "Copper"); err != nil {
@@ -148,7 +149,7 @@ func TestMapEditorCommandsMatchTheWindowRoutes(t *testing.T) {
 			}
 		}, func(t *testing.T, e *ui.MapEditor) []commandCall {
 			key := e.Document().Edits.Fields("Player", 0)[0].Key
-			return []commandCall{{"set_field", map[string]any{"kind": "Player", "index": 0, "key": key, "text": "Copper"}}}
+			return []commandCall{{"set", map[string]any{"at": "Player/0", "fields": map[string]any{key: "Copper"}}}}
 		}},
 		{"set_field number", players, func(t *testing.T, e *ui.MapEditor) {
 			// The Players matrix's cell of player 1 toward player 2.
@@ -162,7 +163,7 @@ func TestMapEditorCommandsMatchTheWindowRoutes(t *testing.T) {
 		}, func(t *testing.T, e *ui.MapEditor) []commandCall {
 			for _, f := range e.Document().Edits.Fields("Player", 0) {
 				if f.Toward == 2 {
-					return []commandCall{{"set_field", map[string]any{"kind": "Player", "index": 0, "key": f.Key, "value": (f.Value + 1) % 3}}}
+					return []commandCall{{"set", map[string]any{"at": "Player/0", "fields": map[string]any{f.Key: (f.Value + 1) % 3}}}}
 				}
 			}
 			t.Fatal("player 1 offers no relation toward player 2")
@@ -172,34 +173,34 @@ func TestMapEditorCommandsMatchTheWindowRoutes(t *testing.T) {
 			e.Select(1, true)
 			_ = e.Key("delete")
 		}, func(t *testing.T, e *ui.MapEditor) []commandCall {
-			return []commandCall{{"delete_record", recordArgs(e, 1, nil)}}
+			return []commandCall{{"remove", recordArgs(e, 1, nil)}}
 		}},
 		{"clone_record", authoring, func(t *testing.T, e *ui.MapEditor) {
 			e.Select(0, true)
 			_ = e.Key("clone")
 			clickCell(e, image.Pt(9, 10))
 		}, func(t *testing.T, e *ui.MapEditor) []commandCall {
-			return []commandCall{{"clone_record", recordArgs(e, 0, map[string]any{"x": 9, "y": 10})}}
+			return []commandCall{{"copy", recordArgs(e, 0, map[string]any{"x": 9, "y": 10})}}
 		}},
 		{"add_drop_zone", goal(), func(t *testing.T, e *ui.MapEditor) {
 			_ = e.Key("drop")
 			clickCell(e, image.Pt(12, 12))
 		}, func(t *testing.T, e *ui.MapEditor) []commandCall {
-			return []commandCall{{"add_drop_zone", map[string]any{"x": 12, "y": 12}}}
+			return []commandCall{{"add", map[string]any{"at": "zones", "x": 12, "y": 12}}}
 		}},
 		{"move_drop_zone", goal(image.Pt(12, 12)), func(t *testing.T, e *ui.MapEditor) {
 			_ = e.Key("drop")
 			clickCell(e, image.Pt(12, 12))
 			dragCell(e, image.Pt(12, 12), image.Pt(9, 20))
 		}, func(t *testing.T, e *ui.MapEditor) []commandCall {
-			return []commandCall{{"move_drop_zone", map[string]any{"zone": 0, "x": 9, "y": 20}}}
+			return []commandCall{{"move", map[string]any{"at": "zones/0", "x": 9, "y": 20}}}
 		}},
 		{"delete_drop_zone", goal(image.Pt(12, 12), image.Pt(30, 8)), func(t *testing.T, e *ui.MapEditor) {
 			_ = e.Key("drop")
 			clickCell(e, image.Pt(30, 8))
 			_ = e.Key("delete")
 		}, func(t *testing.T, e *ui.MapEditor) []commandCall {
-			return []commandCall{{"delete_drop_zone", map[string]any{"zone": 1}}}
+			return []commandCall{{"remove", map[string]any{"at": "zones/1"}}}
 		}},
 		{"write_trigger", goal(image.Pt(12, 12)), func(t *testing.T, e *ui.MapEditor) {
 			// The one-click add and the rename in a later wizard session are two
@@ -224,15 +225,13 @@ func TestMapEditorCommandsMatchTheWindowRoutes(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			return []commandCall{{"add_record", map[string]any{"kind": "Trigger", "values": map[string]any{"once": 1}}},
-				{"write_trigger", map[string]any{"index": index, "name": "Treasure",
-					"conditions": []any{map[string]any{"item": "c.heroarea", "params": []any{hero, []int{10, 12, 14, 15}}}},
-					"actions":    []any{map[string]any{"item": "editor.action.op23"}, map[string]any{"item": "a.win"}}}}}
+			return []commandCall{{"add", map[string]any{"at": "Trigger", "values": map[string]any{"once": 1}}},
+				{"set", map[string]any{"at": fmt.Sprintf("Trigger/%v", index), "name": "Treasure", "conditions": []any{map[string]any{"item": "c.heroarea", "params": []any{hero, []int{10, 12, 14, 15}}}}, "actions": []any{map[string]any{"item": "editor.action.op23"}, map[string]any{"item": "a.win"}}}}}
 		}},
 		{"copy_trigger", func(t *testing.T) *ui.MapEditor { e, _ := openGoalMap(t, goalMap(t, true)); return e }, func(t *testing.T, e *ui.MapEditor) {
 			copyPress(t, e, 1)
 		}, func(t *testing.T, e *ui.MapEditor) []commandCall {
-			return []commandCall{{"copy_trigger", map[string]any{"index": 1}}}
+			return []commandCall{{"copy", map[string]any{"at": "Trigger/1"}}}
 		}},
 		{"paint height", plain, func(t *testing.T, e *ui.MapEditor) {
 			brushWindow(t, e, "height", 0)
@@ -248,18 +247,18 @@ func TestMapEditorCommandsMatchTheWindowRoutes(t *testing.T) {
 		}},
 		{"randomize terrain", plain, func(t *testing.T, e *ui.MapEditor) { runRandom(t, e, "randomterrain", 7) },
 			func(t *testing.T, e *ui.MapEditor) []commandCall {
-				return []commandCall{{"randomize", map[string]any{"plane": "terrain"}}}
+				return []commandCall{{"paint", map[string]any{"plane": "terrain", "whole": true}}}
 			}},
 		{"randomize heights", plain, func(t *testing.T, e *ui.MapEditor) { runRandom(t, e, "randomheights", 9) },
 			func(t *testing.T, e *ui.MapEditor) []commandCall {
-				return []commandCall{{"randomize", map[string]any{"plane": "heights"}}}
+				return []commandCall{{"paint", map[string]any{"plane": "heights", "whole": true}}}
 			}},
 		{"set_map_field", func(t *testing.T) *ui.MapEditor { _, e := workspaceFixture(t); return e }, func(t *testing.T, e *ui.MapEditor) {
 			if err := workspaceField(e, "metadata", 0, "Карта"); err != nil {
 				t.Fatal(err)
 			}
 		}, func(t *testing.T, e *ui.MapEditor) []commandCall {
-			return []commandCall{{"set_map_field", map[string]any{"scope": "metadata", "key": "name", "value": "Карта"}}}
+			return []commandCall{{"set", map[string]any{"at": "map/metadata", "fields": map[string]any{"name": "Карта"}}}}
 		}},
 	}
 	for _, c := range cases {
@@ -339,7 +338,7 @@ func heroDefault(t *testing.T, must func(name string, args any) editormcp.Result
 			Params []struct{ Default string }
 		}
 	}
-	if err := json.Unmarshal([]byte(must("trigger_items", map[string]any{}).Content[0].Text), &items); err != nil {
+	if err := json.Unmarshal([]byte(must("read", map[string]any{"at": "Trigger"}).Content[0].Text), &items); err != nil {
 		t.Fatal(err)
 	}
 	for _, it := range items.Conditions {
@@ -358,7 +357,7 @@ func TestMapEditorNewMapCommandMatchesTheWindow(t *testing.T) {
 	f.x.tiles = &terrain.Tileset{}
 	m := f.x.Editor()
 	_, must := editorMCP(t, m)
-	r := commandReport(t, must("new_map", map[string]any{"width": 40, "height": 56}))
+	r := commandReport(t, must("add", map[string]any{"at": "map", "width": 40, "height": 56}))
 	if r["changed"] != true || r["width"] != float64(40) || r["height"] != float64(56) {
 		t.Fatalf("new_map reports %v", r)
 	}
@@ -374,7 +373,7 @@ func TestMapEditorNewMapCommandMatchesTheWindow(t *testing.T) {
 func TestMapEditorMCPBuildsAPlayableMapFromEmpty(t *testing.T) {
 	e := agentEditor(t)
 	tool, must := editorMCP(t, e)
-	must("new_map", map[string]any{"width": 32, "height": 32})
+	must("add", map[string]any{"at": "map", "width": 32, "height": 32})
 	if d := e.Document(); d == nil || d.Width != 32 || d.Height != 32 {
 		t.Fatal("new_map did not open a 32 x 32 map")
 	}
@@ -383,14 +382,14 @@ func TestMapEditorMCPBuildsAPlayableMapFromEmpty(t *testing.T) {
 		t.Fatalf("paint named no cells: %v", r)
 	}
 	must("paint", map[string]any{"plane": "height", "value": 6, "radius": 2, "cells": [][]int{{8, 24}}})
-	must("add_record", map[string]any{"kind": "Player", "values": map[string]any{"name": "Rivals"}})
+	must("add", map[string]any{"at": "Player", "values": map[string]any{"name": "Rivals"}})
 	var steps struct {
 		Steps []struct {
 			Key     string
 			Choices []ui.InspectionChoice
 		}
 	}
-	if err := json.Unmarshal([]byte(must("add_steps", map[string]any{"kind": "Unit", "x": 12, "y": 12, "values": map[string]any{"identity": 1}}).Content[0].Text), &steps); err != nil {
+	if err := json.Unmarshal([]byte(must("read", map[string]any{"at": "Unit", "x": 12, "y": 12, "values": map[string]any{"identity": 1}, "new": true}).Content[0].Text), &steps); err != nil {
 		t.Fatal(err)
 	}
 	var owners []ui.InspectionChoice
@@ -404,26 +403,24 @@ func TestMapEditorMCPBuildsAPlayableMapFromEmpty(t *testing.T) {
 	}
 	a, b := owners[0].Value, owners[len(owners)-1].Value
 	for _, add := range []map[string]any{
-		{"kind": "Unit", "x": 12, "y": 12, "values": map[string]any{"identity": 1, "owner": a}},
-		{"kind": "Unit", "x": 20, "y": 20, "values": map[string]any{"identity": 1, "owner": b}},
-		{"kind": "Structure", "x": 10, "y": 17, "values": map[string]any{"kind": 5, "owner": a}},
-		{"kind": "Structure", "x": 21, "y": 12, "values": map[string]any{"kind": 1, "owner": b}},
+		{"at": "Unit", "x": 12, "y": 12, "values": map[string]any{"identity": 1, "owner": a}},
+		{"at": "Unit", "x": 20, "y": 20, "values": map[string]any{"identity": 1, "owner": b}},
+		{"at": "Structure", "x": 10, "y": 17, "values": map[string]any{"kind": 5, "owner": a}},
+		{"at": "Structure", "x": 21, "y": 12, "values": map[string]any{"kind": 1, "owner": b}},
 	} {
-		if r := commandReport(t, must("add_record", add)); r["record"] == nil {
+		if r := commandReport(t, must("add", add)); r["record"] == nil {
 			t.Fatalf("add_record %v named no record: %v", add, r)
 		}
 	}
-	must("add_drop_zone", map[string]any{"x": 13, "y": 14})
-	if r := tool("set_drop_cell", map[string]any{"x": 13, "y": 15}); !r.IsError {
+	must("add", map[string]any{"at": "zones", "x": 13, "y": 14})
+	if r := tool("set", map[string]any{"at": "drop", "x": 13, "y": 15}); !r.IsError {
 		t.Fatal("set_drop_cell took a cell on a map with drop zones")
 	}
 	hero, err := strconv.Atoi(heroDefault(t, must))
 	if err != nil {
 		t.Fatal(err)
 	}
-	must("write_trigger", map[string]any{"name": "Victory",
-		"conditions": []any{map[string]any{"item": "c.heroarea", "params": []any{hero, []int{18, 18, 22, 22}}}},
-		"actions":    []any{map[string]any{"item": "a.win"}}})
+	must("add", map[string]any{"at": "Trigger", "name": "Victory", "conditions": []any{map[string]any{"item": "c.heroarea", "params": []any{hero, []int{18, 18, 22, 22}}}}, "actions": []any{map[string]any{"item": "a.win"}}})
 	report := must("check", map[string]any{}).Content[0].Text
 	var found []struct{ Error bool }
 	if err := json.Unmarshal([]byte(report), &found); err != nil {
@@ -527,13 +524,13 @@ func TestMapEditorCommandReportNamesWhatTheMapHolds(t *testing.T) {
 	}
 	_, a := openAuthoring(t)
 	_, must = editorMCP(t, a)
-	body := map[string]any{"kind": "Unit", "index": 0, "key": "body", "value": 5}
-	r := commandReport(t, must("set_field", body))
-	unit := []any{map[string]any{"Kind": "Unit", "Index": float64(0)}}
+	body := map[string]any{"at": "Unit/0", "fields": map[string]int{"body": 5}}
+	r := commandReport(t, must("set", body))
+	unit := []any{"Unit/0"}
 	if r["changed"] != true || r["records_total"] != float64(1) || !reflect.DeepEqual(r["records"], unit) || r["cells_total"] != float64(0) {
 		t.Fatalf("set_field reports %v", r)
 	}
-	if r := commandReport(t, must("set_field", body)); r["changed"] != false || r["records"] != nil || r["cells"] != nil {
+	if r := commandReport(t, must("set", body)); r["changed"] != false || r["records"] != nil || r["cells"] != nil {
 		t.Fatalf("a set_field that changes nothing reports %v", r)
 	}
 }
@@ -565,21 +562,21 @@ func TestMapEditorCommandsRefuseZeroInAnInheritingField(t *testing.T) {
 	}
 	zero := []any{map[string]any{"key": "body", "value": 0}}
 	for _, c := range []commandCall{
-		{"set_field", map[string]any{"kind": "Unit", "index": 0, "key": "body", "value": 0}},
-		{"set_fields", map[string]any{"kind": "Unit", "index": 0, "fields": zero}},
-		{"set_object", map[string]any{"kind": "Unit", "index": 0, "fields": zero}},
+		{"set", map[string]any{"at": "Unit/0", "fields": map[string]any{"body": 0}}},
+		{"set", map[string]any{"at": "Unit/0", "fields": zero}},
+		{"set", map[string]any{"at": "Unit/0", "fields": zero, "apply": true}},
 		{"set", map[string]any{"at": "Unit/0", "fields": map[string]int{"body": 0}}},
 	} {
 		_, m := openAuthoring(t)
 		tool, must := editorMCP(t, m)
-		must("set_field", map[string]any{"kind": "Unit", "index": 0, "key": "body", "value": 5})
+		must("set", map[string]any{"at": "Unit/0", "fields": map[string]any{"body": 5}})
 		five := bytes.Clone(m.Document().SourceBytes)
 		r := tool(c.name, c.args)
 		if !r.IsError || len(r.Content) == 0 || r.Content[0].Text != want || !bytes.Equal(five, m.Document().SourceBytes) {
 			t.Fatalf("%s took the 0 or said another reason: %+v", c.name, r)
 		}
 		// No value is the prompt's empty text: the field inherits again.
-		must("set_field", map[string]any{"kind": "Unit", "index": 0, "key": "body"})
+		must("set", map[string]any{"at": "Unit/0", "fields": map[string]any{"body": ""}})
 		if !bytes.Equal(start, m.Document().SourceBytes) {
 			t.Fatal("set_field without a value did not inherit")
 		}

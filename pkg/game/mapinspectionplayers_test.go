@@ -70,7 +70,7 @@ func TestMapEditorPlayersWindowEditsAreSeparateUndoSteps(t *testing.T) {
 		}
 		n, err := strconv.Atoi(value)
 		if err == nil {
-			must("set_field", map[string]any{"kind": "Player", "index": 2, "key": e.Document().Edits.Fields("Player", 2)[field].Key, "value": n})
+			must("set", map[string]any{"at": "Player/2", "fields": map[string]any{e.Document().Edits.Fields("Player", 2)[field].Key: n}})
 		}
 		return err
 	}
@@ -138,13 +138,9 @@ func TestMapEditorPlayersRefuseInvalidFieldsAndSpatialEdits(t *testing.T) {
 		field int
 		value any
 	}{{0, strings.Repeat("x", 33)}, {0, "🙂"}, {1, 16}, {2, 2}, {4, 3}} {
-		args := map[string]any{"kind": "Player", "index": 0, "key": e.Document().Edits.Fields("Player", 0)[tc.field].Key}
-		if text, ok := tc.value.(string); ok {
-			args["text"] = text
-		} else {
-			args["value"] = tc.value
-		}
-		if r := tool("set_field", args); !r.IsError || len(r.Content) == 0 || r.Content[0].Text == "" {
+		key := e.Document().Edits.Fields("Player", 0)[tc.field].Key
+		args := map[string]any{"at": "Player/0", "fields": map[string]any{key: tc.value}}
+		if r := tool("set", args); !r.IsError || len(r.Content) == 0 || r.Content[0].Text == "" {
 			t.Fatalf("field %d accepted %v or gave no reason", tc.field, tc.value)
 		}
 		if !bytes.Equal(before, e.Document().SourceBytes) || e.Document().Edits.CanUndo() {

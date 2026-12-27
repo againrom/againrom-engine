@@ -17,7 +17,7 @@ func shiftRefused(t *testing.T, e *ui.MapEditor, tool func(string, any) editormc
 	t.Helper()
 	current := modelBytes(e)
 	before := bytes.Clone(current())
-	r := tool("apply_to_records", args)
+	r := tool("set", args)
 	if !r.IsError || !strings.Contains(r.Content[0].Text, "shifts the other records' indexes") || !strings.Contains(r.Content[0].Text, key) {
 		t.Fatalf("a multi-record set of %q answers error=%v %s", key, r.IsError, r.Content[0].Text)
 	}
@@ -26,7 +26,7 @@ func shiftRefused(t *testing.T, e *ui.MapEditor, tool func(string, any) editormc
 		dry[k] = v
 	}
 	var out struct{ Refused int }
-	if err := json.Unmarshal([]byte(tool("apply_to_records", dry).Content[0].Text), &out); err != nil || out.Refused != 2 {
+	if err := json.Unmarshal([]byte(tool("set", dry).Content[0].Text), &out); err != nil || out.Refused != 2 {
 		t.Fatalf("the dry run refuses %d records: %v", out.Refused, err)
 	}
 	if !bytes.Equal(current(), before) {
@@ -39,14 +39,14 @@ func shiftRefused(t *testing.T, e *ui.MapEditor, tool func(string, any) editormc
 func TestApplyToRecordsRefusesTriggerOrderOnSeveral(t *testing.T) {
 	e, _ := openGoalMap(t, goalMap(t, true))
 	tool, must := editorMCP(t, e)
-	must("add_record", map[string]any{"kind": "Trigger", "values": map[string]any{"once": 1}})
-	must("add_record", map[string]any{"kind": "Trigger", "values": map[string]any{"once": 0}})
-	args := map[string]any{"records": refArgs(ui.RecordRef{Kind: ui.KindTrigger, Index: 0}, ui.RecordRef{Kind: ui.KindTrigger, Index: 1}),
-		"set": []any{map[string]any{"key": "order", "value": 4}}}
+	must("add", map[string]any{"at": "Trigger", "values": map[string]any{"once": 1}})
+	must("add", map[string]any{"at": "Trigger", "values": map[string]any{"once": 0}})
+	args := map[string]any{"at": "records", "records": refArgs(ui.RecordRef{Kind: ui.KindTrigger, Index: 0}, ui.RecordRef{Kind: ui.KindTrigger, Index: 1}),
+		"fields": []any{map[string]any{"key": "order", "value": 4}}}
 	shiftRefused(t, e, tool, args, "order")
 
 	// One record per call is taken.
-	must("apply_to_records", map[string]any{"records": refArgs(ui.RecordRef{Kind: ui.KindTrigger, Index: 0}), "set": args["set"]})
+	must("set", map[string]any{"at": "records", "records": refArgs(ui.RecordRef{Kind: ui.KindTrigger, Index: 0}), "fields": args["fields"]})
 }
 
 // A set of a cast enchantment's spell to 0 on several enchantments is
@@ -54,14 +54,14 @@ func TestApplyToRecordsRefusesTriggerOrderOnSeveral(t *testing.T) {
 func TestApplyToRecordsRefusesSpellZeroOnSeveral(t *testing.T) {
 	e := cellSpellFixtureWithPower(t, 40)
 	tool, must := editorMCP(t, e)
-	args := map[string]any{"records": refArgs(ui.RecordRef{Kind: ui.KindEnchantment, Index: 0}, ui.RecordRef{Kind: ui.KindEnchantment, Index: 1}),
-		"set": []any{map[string]any{"key": "spell", "value": 0}}}
+	args := map[string]any{"at": "records", "records": refArgs(ui.RecordRef{Kind: ui.KindEnchantment, Index: 0}, ui.RecordRef{Kind: ui.KindEnchantment, Index: 1}),
+		"fields": []any{map[string]any{"key": "spell", "value": 0}}}
 	shiftRefused(t, e, tool, args, "spell")
 
 	// One record per call deletes the record it names.
-	_, n := ruleRefs(t, must("select_records", map[string]any{"rule": map[string]any{"kinds": []string{"Enchantment"}}}))
-	must("apply_to_records", map[string]any{"records": refArgs(ui.RecordRef{Kind: ui.KindEnchantment, Index: 0}), "set": args["set"]})
-	if _, after := ruleRefs(t, must("select_records", map[string]any{"rule": map[string]any{"kinds": []string{"Enchantment"}}})); after != n-1 {
+	_, n := ruleRefs(t, must("find", map[string]any{"at": "records", "rule": map[string]any{"kinds": []string{"Enchantment"}}}))
+	must("set", map[string]any{"at": "records", "records": refArgs(ui.RecordRef{Kind: ui.KindEnchantment, Index: 0}), "fields": args["fields"]})
+	if _, after := ruleRefs(t, must("find", map[string]any{"at": "records", "rule": map[string]any{"kinds": []string{"Enchantment"}}})); after != n-1 {
 		t.Fatalf("a single spell 0 left %d enchantments of %d", after, n)
 	}
 }
@@ -77,7 +77,7 @@ func TestApplyToRecordsMoveTakesNeighboursFrontFirst(t *testing.T) {
 	}
 	from0, from1 := cell(0), cell(1)
 	// Unit 0 stands at x 12 and unit 1 at x 14: a move of 2 puts unit 0 on unit 1's cell.
-	must("apply_to_records", map[string]any{"records": refArgs(ui.RecordRef{Kind: ui.KindUnit, Index: 0}, ui.RecordRef{Kind: ui.KindUnit, Index: 1}), "move": []int{2, 0}})
+	must("move", map[string]any{"at": "records", "records": refArgs(ui.RecordRef{Kind: ui.KindUnit, Index: 0}, ui.RecordRef{Kind: ui.KindUnit, Index: 1}), "by": []int{2, 0}})
 	if got := cell(0); got != [2]int{from0[0] + 2, from0[1]} || got != from1 {
 		t.Fatalf("unit 0 stands at %v, not on the cell unit 1 left (%v)", got, from1)
 	}

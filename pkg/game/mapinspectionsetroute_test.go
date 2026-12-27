@@ -14,11 +14,11 @@ func TestSelectionAndRuleSetEditsAreOneUndoStepWithTheSameBytes(t *testing.T) {
 		rule      map[string]any
 	}{
 		{"move", func() (string, map[string]any) {
-			return "move_records", map[string]any{"records": refArgs(groupRefs...), "dx": 2, "dy": 1}
-		}, map[string]any{"records": refArgs(groupRefs...), "move": []int{2, 1}}},
+			return "move", map[string]any{"at": "selection", "records": refArgs(groupRefs...), "by": []int{2, 1}}
+		}, map[string]any{"at": "records", "records": refArgs(groupRefs...), "by": []int{2, 1}}},
 		{"delete", func() (string, map[string]any) {
-			return "delete_records", map[string]any{"records": refArgs(groupRefs...)}
-		}, map[string]any{"records": refArgs(groupRefs...), "delete": true}},
+			return "remove", map[string]any{"at": "selection", "records": refArgs(groupRefs...)}
+		}, map[string]any{"at": "records", "records": refArgs(groupRefs...)}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			_, viaSelection, _, must := groupRuleMap(t)
@@ -32,7 +32,7 @@ func TestSelectionAndRuleSetEditsAreOneUndoStepWithTheSameBytes(t *testing.T) {
 			undoneOnce(t, must, viaSelection, before, "the selection "+c.name)
 
 			_, viaRule, _, rule := groupRuleMap(t)
-			rule("apply_to_records", c.rule)
+			rule(name, c.rule)
 			if !bytes.Equal(got, viaRule()) {
 				t.Fatalf("the selection %s and apply_to_records write different bytes", c.name)
 			}

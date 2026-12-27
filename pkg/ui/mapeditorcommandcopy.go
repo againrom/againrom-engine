@@ -9,13 +9,13 @@ import (
 	"strings"
 )
 
-// copy_between_maps is Ctrl+C on one open map, a click on another map's tab
+// The copy between maps is Ctrl+C on one open map, a click on another map's tab
 // and a Ctrl+V click there, with the records named by a list, a rule or an
 // area and the paste cell named by an offset. The paste and the triggers it
 // brings are one group of edits of the target map: one undo step, all or
 // nothing.
 
-// mapsCopy is copy_between_maps' values.
+// mapsCopy is the values of a copy between maps.
 type mapsCopy struct {
 	From, To      int
 	Records       []RecordRef
@@ -33,7 +33,7 @@ func (e *MapEditor) decodeCopyBetweenMaps(raw json.RawMessage) (mapsCopy, error)
 		Area          []int
 		Offset        []int
 		Triggers, Dry bool
-	}](raw, editorCommandArgs("copy_between_maps"))
+	}](raw, mapKeys("from to ?records ?rule ?area ?offset ?triggers ?dry"))
 	if err != nil {
 		return mapsCopy{}, err
 	}
@@ -50,6 +50,9 @@ func (e *MapEditor) decodeCopyBetweenMaps(raw json.RawMessage) (mapsCopy, error)
 		return c, words.Refuse("editor.refusal.name_records_records_rule")
 	}
 	if a.Offset != nil {
+		if len(a.Offset) != 2 {
+			return c, words.Refuse("editor.refusal.offset_two_integers")
+		}
 		c.Offset = image.Pt(a.Offset[0], a.Offset[1])
 	}
 	return c, nil
@@ -174,11 +177,12 @@ func (e *MapEditor) commandCopyBetweenMaps(c mapsCopy) (editorChange, error) {
 	return ch, err
 }
 
-// copyReport is copy_between_maps' answer: each record with the cell it
+// copyReport is the answer of a copy between maps: each record with the cell it
 // takes on the target and the record it becomes or the target's refusal,
 // each trigger copied with its index there, each trigger left with the
 // records it names outside the copy; and the refusals, one line each.
 func (e *MapEditor) copyReport(c mapsCopy, refs []RecordRef, cells []image.Point, paste SelectionEdit, plan []ClipTrigger, copied map[int]int, refusals []error) (map[string]any, []string) {
+	from, to := tabPrefix(c.From), tabPrefix(c.To)
 	var problems []string
 	why := map[RecordRef]string{}
 	for k, r := range paste.Refused {
@@ -188,13 +192,13 @@ func (e *MapEditor) copyReport(c mapsCopy, refs []RecordRef, cells []image.Point
 	}
 	records := make([]map[string]any, 0, len(refs))
 	for i, ref := range refs {
-		to := cells[i].Add(c.Offset)
-		row := map[string]any{"kind": ref.Kind, "index": ref.Index, "cell": []int{to.X, to.Y}}
+		cell := cells[i].Add(c.Offset)
+		row := map[string]any{"at": from + recordPath(ref), "kind": ref.Kind, "index": ref.Index, "cell": []int{cell.X, cell.Y}}
 		if text, ok := why[ref]; ok {
 			row["refused"] = e.mcpDisplay(text)
 			problems = append(problems, fmt.Sprintf("%s %d: %s", ref.Kind, ref.Index, text))
 		} else if len(paste.Refused) == 0 && i < len(paste.Selected) {
-			row["placed"] = paste.Selected[i].Index
+			row["placed"] = to + recordPath(paste.Selected[i])
 		}
 		records = append(records, row)
 	}
@@ -204,18 +208,18 @@ func (e *MapEditor) copyReport(c mapsCopy, refs []RecordRef, cells []image.Point
 	triggers, left := []map[string]any{}, []map[string]any{}
 	step := 1
 	for k, t := range plan {
-		row := map[string]any{"index": t.Index, "name": e.mcpDisplay(t.Name)}
+		row := map[string]any{"at": from + recordPath(RecordRef{Kind: KindTrigger, Index: t.Index}), "index": t.Index, "name": e.mcpDisplay(t.Name)}
 		if len(t.Left) > 0 {
 			var named []map[string]any
 			for _, r := range t.Left {
-				named = append(named, map[string]any{"kind": r.Kind, "index": r.Index})
+				named = append(named, map[string]any{"at": from + recordPath(r), "kind": r.Kind, "index": r.Index})
 			}
 			row["names"] = named
 			left = append(left, row)
 			continue
 		}
 		if at, ok := copied[k]; ok {
-			row["copy"] = at
+			row["copy"] = to + recordPath(RecordRef{Kind: KindTrigger, Index: at})
 		}
 		if step < len(refusals) && refusals[step] != nil {
 			row["refused"] = e.mcpDisplay(e.refusalText(refusals[step]))

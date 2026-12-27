@@ -11,7 +11,7 @@ import (
 func addFixtureRecord(t *testing.T, e *ui.MapEditor, kind ui.RecordKind, values map[string]string) {
 	t.Helper()
 	fields := map[string]any{}
-	args := map[string]any{"kind": kind, "values": fields}
+	args := map[string]any{"at": kind, "values": fields}
 	for key, value := range values {
 		if key == "cell" {
 			x, y, _ := strings.Cut(value, ",")
@@ -39,7 +39,7 @@ func addFixtureRecord(t *testing.T, e *ui.MapEditor, kind ui.RecordKind, values 
 		fields[key] = value
 	}
 	_, must := editorMCP(t, e)
-	must("add_record", args)
+	must("add", args)
 	e.CloseMCP()
 	ref := e.Document().AddedRecord
 	if ref.Kind != "" {

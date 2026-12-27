@@ -205,14 +205,14 @@ func TestReadWriteTownsPage(t *testing.T) {
 	ford := []map[string]any{{"id": 1, "text": map[string]string{"en": "Hold the ford.", "ru": "Держи брод."}, "next": 2},
 		{"id": 2, "speaker": 7, "text": map[string]string{"en": "Paid in gold.", "ru": "Плата золотом."}}}
 	steps := len(h.edits().undoWorkspace)
-	h.must("write_dialogue", map[string]any{"name": "ford", "folder": mod.ModDialogs, "nodes": ford})
+	h.must("set", map[string]any{"at": "mod/talk/ford", "nodes": ford})
 	if got := len(h.edits().undoWorkspace); got != steps+1 {
 		t.Fatalf("write_dialogue into %s took %d undo steps of the mod", mod.ModDialogs, got-steps)
 	}
-	if got := asJSON(t, commandReport(t, h.must("read_dialogue", map[string]any{"name": "ford", "folder": mod.ModDialogs}))["nodes"]); !reflect.DeepEqual(got, asJSON(t, ford)) {
+	if got := asJSON(t, commandReport(t, h.must("read", map[string]any{"at": "mod/talk/ford"}))["nodes"]); !reflect.DeepEqual(got, asJSON(t, ford)) {
 		t.Fatalf("read_dialogue of %s/ford answers %v", mod.ModDialogs, got)
 	}
-	if got := asJSON(t, commandReport(t, h.must("dialogues", map[string]any{"folder": mod.ModDialogs}))["dialogues"]); len(got.([]any)) != 2 {
+	if got := asJSON(t, commandReport(t, h.must("find", map[string]any{"at": "mod/talk"}))["dialogues"]); len(got.([]any)) != 2 {
 		t.Fatalf("dialogues of %s lists %v", mod.ModDialogs, got)
 	}
 	pageWrite(t, h, scope, []any{row(added, "missionkey", "first", "talk", "ford", "lasts", "1", "town", "0")})
@@ -269,7 +269,7 @@ func TestReadWriteTownsPage(t *testing.T) {
 		t.Fatalf("the window's Apply wrote %s/ford as %+v (%v)", mod.ModDialogs, d, err)
 	}
 	h.must("key", map[string]string{"name": "escape"})
-	if msg := toolError(t, h.tool("delete_dialogue", map[string]any{"name": "ford", "folder": mod.ModDialogs})); !strings.Contains(msg, added) {
+	if msg := toolError(t, h.tool("remove", map[string]any{"at": "mod/talk/ford"})); !strings.Contains(msg, added) {
 		t.Fatalf("deleting the talk of %s is refused with %q", added, msg)
 	}
 	h.set(t, "package", "save", "")

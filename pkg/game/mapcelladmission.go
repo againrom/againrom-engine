@@ -16,7 +16,7 @@ import (
 type cellRoute uint8
 
 const (
-	admitAdd   cellRoute = iota // a new record: the Add window, add_record and each add call
+	admitAdd   cellRoute = iota // a new record: the Add window, add and each place call
 	admitMove                   // Move and Clone of one record
 	admitField                  // a field edit of one record
 	admitGroup                  // the selection's move, delete-and-place and paste

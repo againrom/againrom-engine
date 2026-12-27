@@ -239,7 +239,6 @@ func editorTools() []editorTool {
 		}},
 		{Tool: editormcp.Tool{Name: "state", Description: "Read window status, panels, popups, prompts, selection, fields, path, dirty flag and help", InputSchema: empty}, read: func(e *MapEditor, _ editorToolArgs) (any, error) { return e.mcpState(), nil }},
 		{Tool: editormcp.Tool{Name: "frame", Description: "PNG of the window's drawn frame, including the agent pointer", InputSchema: empty}},
-		{Tool: editormcp.Tool{Name: "map", Description: "Read map size, the playable area inside the 8-cell border ring (x0,y0..x1,y1) and authored records plus one cell's terrain, height, objects and passability", InputSchema: editorToolSchema(map[string]string{"x": "integer", "y": "integer"}, "x", "y")}, read: (*MapEditor).mcpMap},
 		{Tool: editormcp.Tool{Name: "open_maps", Description: "List the open maps in tab order: caption, path, mission number, the map's own unsaved changes, and which one is shown. Every other tool reads and edits the map shown", InputSchema: empty}, read: func(e *MapEditor, _ editorToolArgs) (any, error) { return e.OpenMapRows(), nil }},
 		{Tool: editormcp.Tool{Name: "show_map", Description: "Show open map map (its place in open_maps, from 0), as a click on its tab does; the map left stays open with its view, selection, changes and history", InputSchema: editorToolSchema(map[string]string{"map": "integer"}, "map")}, brief: windowResult, apply: func(e *MapEditor, a editorToolArgs) error {
 			if !e.ShowOpenMap(a.Map) {
@@ -274,7 +273,7 @@ func editorTools() []editorTool {
 		case "key", "text", "pointer", "open":
 			rows[i].brief = windowResult
 		}
-		if rows[i].brief != nil || rows[i].Name == "map" {
+		if rows[i].brief != nil {
 			rows[i].InputSchema = withVerbose(rows[i].InputSchema)
 		}
 	}
@@ -631,6 +630,7 @@ func (e *MapEditor) CompleteMCPFrame(read func() (image.Image, error)) {
 		var err error
 		if m.read != nil {
 			value, err = m.read(e, m.args)
+			value = addressAnswer(value, "")
 		} else if state := e.mcpState(); m.brief != nil && !m.args.Verbose && ownResult(m.call.Name) {
 			value = briefState(state, m.brief)
 		} else {
@@ -764,7 +764,7 @@ func (e *MapEditor) mcpMap(a editorToolArgs) (any, error) {
 		overlay = g.Overlay[n]
 	}
 	out := map[string]any{"width": d.Width, "height": d.Height, "playable": PlayableText(d.Playable), "cell": map[string]any{"x": a.X, "y": a.Y, "terrain": tile, "height": height, "height_known": ok, "objects": objects, "overlay": overlay, "passability": pass, "border": e.BorderCell(cell)}}
-	if a.Verbose || !ownResult("map") {
+	if a.Verbose || !ownResult("read") {
 		out["records"], out["script"] = records, script
 		return out, nil
 	}

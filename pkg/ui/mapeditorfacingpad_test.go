@@ -184,7 +184,7 @@ func TestEditorFacingPadKeepsSavedBytesAndCommandChoices(t *testing.T) {
 			if n != 0 && (!h.model.Undo() || !bytes.Equal(h.model.Bytes(), before) || h.model.Undo()) {
 				t.Fatal("pad changed the undo boundary")
 			}
-			read, err := e.readRecord(json.RawMessage(`{"kind":"Unit","index":0,"verbose":true}`))
+			read, err := e.readAt(json.RawMessage(`{"at":"Unit/0","verbose":true}`))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -199,8 +199,8 @@ func TestEditorFacingPadKeepsSavedBytesAndCommandChoices(t *testing.T) {
 			}
 			_ = e.Key("escape")
 			for _, c := range editorCommandRows() {
-				if c.name == "set_field" {
-					_, err := c.mcpRun(e, json.RawMessage(fmt.Sprintf(`{"kind":"Unit","index":0,"key":"facing","value":%d}`, n)))
+				if c.name == "set" {
+					_, err := c.mcpRun(e, json.RawMessage(fmt.Sprintf(`{"at":"Unit/0","fields":{"facing":%d}}`, n)))
 					if err != nil {
 						t.Fatal(err)
 					}

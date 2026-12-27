@@ -64,13 +64,13 @@ func TestAddRecordToolAddsTheTrapAreaTheDragAdds(t *testing.T) {
 	}
 	tool, must := editorMCP(t, e)
 	area := []int{box.Min.X, box.Min.Y, box.Max.X - 1, box.Max.Y - 1}
-	text := refusedCall(t, tool, current, "add_record", map[string]any{"kind": "Enchantment", "area": []int{0, 0, 2, 1}, "values": map[string]any{"spell": 13, "power": 40}})
+	text := refusedCall(t, tool, current, "add", map[string]any{"at": "Enchantment", "area": []int{0, 0, 2, 1}, "values": map[string]any{"spell": 13, "power": 40}})
 	if !strings.Contains(text, words.For("").Text("editor.err.traparea")) {
 		t.Fatalf("an area over cell 0,0 is refused with %q", text)
 	}
-	refusedCall(t, tool, current, "add_record", map[string]any{"kind": "Unit", "area": area})
-	refusedCall(t, tool, current, "add_record", map[string]any{"kind": "Enchantment", "area": area, "values": map[string]any{"spell": 13, "link": 1}})
-	must("add_record", map[string]any{"kind": "Enchantment", "area": area, "values": map[string]any{"spell": 13, "power": 40}})
+	refusedCall(t, tool, current, "add", map[string]any{"at": "Unit", "area": area})
+	refusedCall(t, tool, current, "add", map[string]any{"at": "Enchantment", "area": area, "values": map[string]any{"spell": 13, "link": 1}})
+	must("add", map[string]any{"at": "Enchantment", "area": area, "values": map[string]any{"spell": 13, "power": 40}})
 	if !bytes.Equal(want, current()) {
 		t.Fatal("add_record with an area differs from the trap area drag")
 	}
@@ -83,7 +83,7 @@ func TestAddGlobalToolAddsTheGlobalTheWizardAdds(t *testing.T) {
 	_, e, _ := millMod(t, "")
 	s := formHost(e)
 	tool, must := editorMCP(t, e)
-	report := commandReport(t, must("add_global", map[string]any{}))
+	report := commandReport(t, must("add", map[string]any{"at": "globals"}))
 	held := heldGlobals(t, s)
 	if len(held) != 1 || report["global"] != float64(held[0].ID) || report["name"] != held[0].Name || held[0].Name != "global1" {
 		t.Fatalf("add_global answers %v, the mod holds %+v", report, held)
@@ -95,7 +95,7 @@ func TestAddGlobalToolAddsTheGlobalTheWizardAdds(t *testing.T) {
 
 	loose, _ := kindsEditor(t, oneTriggerMap(t), "")
 	tool, _ = editorMCP(t, loose)
-	refusedCall(t, tool, modelBytes(loose), "add_global", map[string]any{})
+	refusedCall(t, tool, modelBytes(loose), "add", map[string]any{"at": "globals"})
 }
 
 // set_texts_inside turns the switch as the File menu's row does; an original
@@ -114,15 +114,15 @@ func TestSetTextsInsideToolTurnsTheSwitchAsTheFileMenuDoes(t *testing.T) {
 	current := modelBytes(e)
 	before := bytes.Clone(current())
 	tool, must := editorMCP(t, e)
-	text := refusedCall(t, tool, current, "set_texts_inside", map[string]any{"on": true})
+	text := refusedCall(t, tool, current, "set", map[string]any{"at": "texts", "on": true})
 	if !strings.Contains(text, words.For("").Text("editor.scriptform.title")) || formHost(e).TextsInside() {
 		t.Fatalf("the switch on an original map: %q", text)
 	}
-	report := commandReport(t, must("set_texts_inside", map[string]any{"on": true, "extend": true}))
+	report := commandReport(t, must("set", map[string]any{"at": "texts", "on": true, "extend": true}))
 	if report["texts_inside"] != true || !formHost(e).TextsInside() || !bytes.Equal(want, current()) {
 		t.Fatalf("extend and switch on: %v", report)
 	}
-	if r := commandReport(t, must("set_texts_inside", map[string]any{"on": false})); r["texts_inside"] != false || formHost(e).TextsInside() || !bytes.Equal(want, current()) {
+	if r := commandReport(t, must("set", map[string]any{"at": "texts", "on": false})); r["texts_inside"] != false || formHost(e).TextsInside() || !bytes.Equal(want, current()) {
 		t.Fatalf("switch off: %v", r)
 	}
 	undoneOnce(t, must, current, before, "the extension")
@@ -145,13 +145,13 @@ func TestFoldScriptToolMovesTheTriggersAsTheQuestionDoes(t *testing.T) {
 	current := modelBytes(e)
 	original := bytes.Clone(current())
 	tool, must := editorMCP(t, e)
-	refusedCall(t, tool, current, "fold_script", map[string]any{})
-	must("fold_script", map[string]any{"extend": true})
+	refusedCall(t, tool, current, "set", map[string]any{"at": "script"})
+	must("set", map[string]any{"at": "script", "extend": true})
 	if !bytes.Equal(extended, current()) {
 		t.Fatal("fold_script extend differs from the question's Extend")
 	}
-	refusedCall(t, tool, current, "fold_script", map[string]any{"extend": true})
-	must("fold_script", map[string]any{})
+	refusedCall(t, tool, current, "set", map[string]any{"at": "script", "extend": true})
+	must("set", map[string]any{"at": "script"})
 	if !bytes.Equal(folded, current()) {
 		t.Fatal("fold_script differs from the question's Fold")
 	}
@@ -186,12 +186,12 @@ func TestPasteIntoMapToolPastesIntoAnotherOpenMap(t *testing.T) {
 	e.ShowOpenMap(1)
 	both := func() []byte { return append(bytes.Clone(source.model.Bytes()), target.model.Bytes()...) }
 	area := []int{11, 11, 13, 13}
-	refusedCall(t, tool, both, "paste_into_map", map[string]any{"map": 1, "area": area, "x": 20, "y": 20})
-	refusedCall(t, tool, both, "paste_into_map", map[string]any{"map": 0, "area": area, "x": 400, "y": 20})
+	refusedCall(t, tool, both, "copy", map[string]any{"at": "records", "area": area, "x": 20, "y": 20, "to": 1})
+	refusedCall(t, tool, both, "copy", map[string]any{"at": "records", "area": area, "x": 400, "y": 20, "to": 0})
 	if e.ShownMap() != 1 {
 		t.Fatal("a refused paste changed the map shown")
 	}
-	report := commandReport(t, must("paste_into_map", map[string]any{"map": 0, "area": area, "x": 20, "y": 20}))
+	report := commandReport(t, must("copy", map[string]any{"at": "records", "area": area, "x": 20, "y": 20, "to": 0}))
 	pasted := bytes.Clone(target.model.Bytes())
 	if e.ShownMap() != 0 || formHost(e) != target || bytes.Equal(before, pasted) || report["map"] != float64(0) || report["cells_total"] == float64(0) {
 		t.Fatalf("paste_into_map: shown %d, report %v", e.ShownMap(), report)
@@ -260,27 +260,27 @@ func TestPaintToolLaysABridgeAsTheBridgeDragDoes(t *testing.T) {
 func TestWriteTriggerToolTakesADialogueNameAndAGlobalName(t *testing.T) {
 	e, s, _, tool, must := millDialogueMod(t)
 	current := modelBytes(e)
-	must("write_dialogue", map[string]any{"name": "talk", "nodes": talkNodes})
-	must("add_global", map[string]any{})
+	must("set", map[string]any{"at": "dialogues/talk", "nodes": talkNodes})
+	must("add", map[string]any{"at": "globals"})
 	before := bytes.Clone(current())
-	text := refusedCall(t, tool, current, "write_trigger", map[string]any{"name": "Talk", "actions": []map[string]any{{"item": "a.dialog", "params": []any{1, "Bad Name"}}}})
+	text := refusedCall(t, tool, current, "add", map[string]any{"at": "Trigger", "name": "Talk", "actions": []map[string]any{{"item": "a.dialog", "params": []any{1, "Bad Name"}}}})
 	if !strings.Contains(text, words.For("").Text("editor.dialogue.err.name")) {
 		t.Fatalf("a bad dialogue name is refused with %q", text)
 	}
-	refusedCall(t, tool, current, "write_trigger", map[string]any{"name": "Pay", "actions": []map[string]any{{"item": "a.setglobal", "params": []any{"nosuch", 5}}}})
-	refusedCall(t, tool, current, "write_trigger", map[string]any{"name": "Pay", "actions": []map[string]any{{"item": "a.setglobal", "params": []any{"global1", "five"}}}})
+	refusedCall(t, tool, current, "add", map[string]any{"at": "Trigger", "name": "Pay", "actions": []map[string]any{{"item": "a.setglobal", "params": []any{"nosuch", 5}}}})
+	refusedCall(t, tool, current, "add", map[string]any{"at": "Trigger", "name": "Pay", "actions": []map[string]any{{"item": "a.setglobal", "params": []any{"global1", "five"}}}})
 
-	must("write_trigger", map[string]any{"name": "Talk", "actions": []map[string]any{{"item": "a.dialog", "params": []any{1, "talk"}}}})
+	must("add", map[string]any{"at": "Trigger", "name": "Talk", "actions": []map[string]any{{"item": "a.dialog", "params": []any{1, "talk"}}}})
 	users := readStartedBy(t, must, "talk")
 	if len(users) != 1 || len(s.DialogueUsers("talk")) != 1 || !strings.Contains(string(asJSONBytes(t, users)), "Talk") {
 		t.Fatalf("the trigger written with a dialogue name starts %v", users)
 	}
 	undoneOnce(t, must, current, before, "the dialogue trigger")
 
-	must("write_trigger", map[string]any{"name": "Pay", "actions": []map[string]any{{"item": "a.setglobal", "params": []any{"global1", 5}}}})
+	must("add", map[string]any{"at": "Trigger", "name": "Pay", "actions": []map[string]any{{"item": "a.setglobal", "params": []any{"global1", 5}}}})
 	named := bytes.Clone(current())
 	undoneOnce(t, must, current, before, "the global trigger")
-	must("write_trigger", map[string]any{"name": "Pay", "actions": []map[string]any{{"item": "a.setglobal", "params": []any{1, 5}}}})
+	must("add", map[string]any{"at": "Trigger", "name": "Pay", "actions": []map[string]any{{"item": "a.setglobal", "params": []any{1, 5}}}})
 	if !bytes.Equal(named, current()) {
 		t.Fatal("the global named writes another trigger than its number")
 	}
@@ -313,24 +313,24 @@ func TestSearchToolReadsTheSearchFieldsHits(t *testing.T) {
 	var got struct {
 		Hits []struct {
 			Label  string
-			Record *ui.RecordRef
+			Record string
 		}
 	}
-	if err := json.Unmarshal([]byte(must("search", map[string]any{"text": "unit"}).Content[0].Text), &got); err != nil {
+	if err := json.Unmarshal([]byte(must("find", map[string]any{"at": "map", "text": "unit"}).Content[0].Text), &got); err != nil {
 		t.Fatal(err)
 	}
 	var labels []string
 	records := 0
 	for _, h := range got.Hits {
 		labels = append(labels, h.Label)
-		if h.Record != nil {
+		if h.Record != "" {
 			records++
 		}
 	}
 	if !reflect.DeepEqual(labels, want) || records == 0 {
 		t.Fatalf("search answers %q (%d records), the field lists %q", labels, records, want)
 	}
-	refusedCall(t, tool, modelBytes(e), "search", map[string]any{})
+	refusedCall(t, tool, modelBytes(e), "find", map[string]any{"at": "map"})
 }
 
 // test_play plays as the party window's Start does, with the choice it opens

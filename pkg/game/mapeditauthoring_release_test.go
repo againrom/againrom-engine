@@ -151,8 +151,7 @@ func authoredRecordsMod(t *testing.T, arm string) (string, uint16) {
 	recordRecipeInput(t, e, 9)
 	before := bytes.Clone(e.Document().SourceBytes)
 	tool, _ := editorMCP(t, e)
-	refusal := tool("add_record", map[string]any{"kind": "Unit", "x": 25, "y": 20,
-		"values": map[string]any{"identity": classIdentity(t, x, int64(class))}})
+	refusal := tool("add", map[string]any{"at": "Unit", "x": 25, "y": 20, "values": map[string]any{"identity": classIdentity(t, x, int64(class))}})
 	e.CloseMCP()
 	// The refusal reads in the install's language: the words table's own
 	// text between the cell and the playable area.

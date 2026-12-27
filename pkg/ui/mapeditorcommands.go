@@ -118,12 +118,6 @@ func cellsArg(help string) map[string]any {
 	return map[string]any{"type": "array", "description": help, "items": pairArg("x,y", 2), "minItems": 1}
 }
 
-func fieldsArg() map[string]any {
-	return map[string]any{"type": "array", "description": "Fields to write: key and value for a number field, key and text for a text field", "minItems": 1,
-		"items": map[string]any{"type": "object", "additionalProperties": false, "required": []string{"key"}, "properties": map[string]any{
-			"key": textArg("Field key, as the record reader names it"), "value": intArg("Number value"), "text": textArg("Text value")}}}
-}
-
 func req(name string, schema map[string]any) commandArg {
 	return commandArg{name: name, schema: schema, required: true}
 }
@@ -203,171 +197,47 @@ func hasNull(v any) bool {
 
 // editorCommandRows is the table, in the order a map is built from nothing.
 func editorCommandRows() []editorCommand {
-	newMap := typedCommand("new_map", "Open a new empty map of width x height cells, as the catalogue's new-map question does; unsaved changes still ask unless discard. The result names the playable area inside the 8-cell border ring",
-		[]commandArg{req("width", intArg("Cells across")), req("height", intArg("Cells down")),
-			opt("altitude", intArg("Starting height, 0..126; default 64")), opt("multiplayer", boolArg("A multiplayer map; default single-player")),
-			opt("discard", boolArg("Drop unsaved changes, as the unsaved-changes question's open button does; default false, the question stays open"))},
-		(*MapEditor).decodeNewMap, func(e *MapEditor, o mapOpening) (editorChange, error) { return e.commandNewMap(o.source, o.discard) })
-	newMap.opens = true
 	openCatalog := typedCommand("open_catalog_map", "Open the catalogue row named name, as Enter on it does; without name list the rows and change nothing",
 		[]commandArg{opt("name", textArg("Row text; omit to list rows")),
 			opt("discard", boolArg("Drop unsaved changes; default false"))},
 		(*MapEditor).decodeOpenCatalogMap, (*MapEditor).commandOpenCatalogMap)
 	openCatalog.opens = true
 	return append(append(recentCommands(), []editorCommand{
-		newMap,
 		openCatalog,
-		typedCommand("paint", "Paint one brush stroke over cells as one edit: terrain class, height change or set height, object code, or passability. "+
-			"The brush covers radius cells around each centre; the line between two centres is not filled, so a line takes every centre on it. "+
-			"Height without set: value is a change of -31..31, not 0; mode step adds it once to every covered cell, however many centres cover it; "+
-			"level sets every covered cell to the first centre's height before the stroke plus value, clamped to 0..127, with no blend at the rim; "+
-			"smooth adds it around each centre in turn, the whole value at the centre and less toward the rim by a cosine that reaches 0 one cell past the radius, so overlapping centres add again. "+
-			"Height with set: value is a height 0..255, written clamped to 0..127; without flat only the first centre takes it and the cells of a circle of radius at least 1 around it move toward it by the cosine of their distance, the other centres unused; "+
-			"with flat every covered cell of every centre takes it. "+
-			"The brush bounds only some row steps, so a step above 31 can remain. Step, level, smooth and set with flat lower a covered cell that stands more than 31 above the cell in the row above it, and in the rows above the first centre's row first raise a covered cell that stands more than 31 below the cell under it. Set without flat can adjust slopes up to four rows beyond the circle within its column span, where column distance from the first centre is less than row distance. The outline shows the brush, and the height report includes every extra cell changed. "+
-			"Bridge: value 1 lays bridge structures over the covered cells, 0 takes them away; each centre covers a rectangle of at least 3x2 cells, 2*radius+1 on a side, and takes no shape",
-			[]commandArg{req("plane", textArg("Grid layer", "terrain", "height", "objects", "passability", "bridge")), req("cells", cellsArg("Stroke centres in order")),
-				opt("value", intArg("Terrain class or object code from brushes; height change, or the height with set; passability 1 closes, 0 opens; bridge 1 lays, 0 takes away")),
-				opt("radius", intArg("Cells around each centre; default 0, the centre alone")), opt("shape", textArg("Brush shape; default circle", "circle", "square")),
-				opt("fill", textArg("Terrain centre fill; default pattern", "pattern", "random", "variant")), opt("variant", intArg("Terrain variant for fill variant, from 0")),
-				opt("pool", map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "Random fill's variants; default all"}),
-				opt("mask", textArg("Ground it replaces; default all", brushMaskNames()...)),
-				opt("set", boolArg("Height: value is the height the first centre takes, a circle of radius at least 1 blending toward it")), opt("flat", boolArg("Height with set: every covered cell of every centre takes value")),
-				opt("mode", textArg("Height change: how it is laid; default step", "step", "level", "smooth")), opt("forest", forestArg()),
-				opt("verbose", verboseArg())},
-			(*MapEditor).decodePaint, (*MapEditor).commandPaint),
-		typedCommand("add_record", "Add one record as a palette places it: values by step key (add_steps lists the steps and choices), x,y for a record on a cell; a Message takes parts and adds an action showing a new message page. "+
-			"An Enchantment with area is the trap area tool's drag (Traps and spells palette): a trap of the first trap template on every cell of the area as one edit and one trap set, values spell and power alone; power is taken where the spell takes one",
-			[]commandArg{req("kind", textArg("Record kind", kindWords(addCommandKinds()...)...)), opt("x", intArg("Cell x")), opt("y", intArg("Cell y")),
-				opt("values", map[string]any{"type": "object", "description": "Step key to value: an integer, a text for a name step, a list of integers for a many step; a step left out takes its default",
-					"additionalProperties": map[string]any{"type": []string{"integer", "string", "array"}}}),
-				opt("parts", messagePartsArg()), opt("area", areaArg("For an Enchantment: the trap area, instead of x,y"))},
-			(*MapEditor).decodeAddRecord, (*MapEditor).commandAdd),
-		typedCommand("set_field", "Set one field of a record, as the field prompt does",
-			[]commandArg{req("kind", textArg("Record kind")), req("index", intArg("Record index")), req("key", textArg("Field key")),
-				opt("value", intArg("Number value")), opt("text", textArg("Text value"))},
-			(*MapEditor).decodeSetField, (*MapEditor).commandSetField),
-		typedCommand("set_fields", "Set several fields of one record as one edit, as a script record's popup Apply does",
-			[]commandArg{req("kind", textArg("Record kind")), req("index", intArg("Record index")), req("fields", fieldsArg())},
-			(*MapEditor).decodeSetFields, (*MapEditor).commandSetFields),
-		typedCommand("set_object", "Set fields of a record and optionally move it, as one edit, as the object popup's Apply does",
-			[]commandArg{req("kind", textArg("Record kind")), req("index", intArg("Record index")), opt("fields", fieldsArg()), opt("cell", pairArg("New cell x,y", 2))},
-			(*MapEditor).decodeSetObject, (*MapEditor).commandSetObject),
-		typedCommand("move_record", "Move a record on the map to cell x,y, as a drag does",
-			[]commandArg{req("kind", textArg("Record kind")), req("index", intArg("Record index")), req("x", intArg("Cell x")), req("y", intArg("Cell y"))},
-			(*MapEditor).decodeMoveRecord, (*MapEditor).commandMove),
-		typedCommand("clone_record", "Copy a unit, structure or sack to cell x,y, as Clone does",
-			[]commandArg{req("kind", textArg("Record kind")), req("index", intArg("Record index")), req("x", intArg("Cell x")), req("y", intArg("Cell y"))},
-			(*MapEditor).decodeCloneRecord, (*MapEditor).commandClone),
-		typedCommand("delete_record", "Delete one record, as Del does",
-			[]commandArg{req("kind", textArg("Record kind")), req("index", intArg("Record index"))},
-			(*MapEditor).decodeDeleteRecord, (*MapEditor).commandDelete),
-		typedCommand("set_drop_cell", "Set the cell the party lands on, as the drop tool does on a map without drop zones",
-			[]commandArg{req("x", intArg("Cell x")), req("y", intArg("Cell y"))},
-			(*MapEditor).decodeDropCell, (*MapEditor).commandSetDropCell),
-		typedCommand("add_drop_zone", "Add a drop zone on cell x,y, as the drop tool's click on an empty cell does; a drop zone is a drop action of the script, and the result's drop_zone names the zone, its cell and the map's zone count",
-			[]commandArg{req("x", intArg("Cell x")), req("y", intArg("Cell y"))},
-			(*MapEditor).decodeAddDropZone, (*MapEditor).commandAddDropZone),
-		typedCommand("move_drop_zone", "Move drop zone zone (from 0, in the map reader's drops order) to cell x,y",
-			[]commandArg{req("zone", intArg("Zone index")), req("x", intArg("Cell x")), req("y", intArg("Cell y"))},
-			(*MapEditor).decodeMoveDropZone, (*MapEditor).commandMoveDropZone),
-		typedCommand("delete_drop_zone", "Delete drop zone zone (from 0)",
-			[]commandArg{req("zone", intArg("Zone index"))},
-			(*MapEditor).decodeDeleteDropZone, (*MapEditor).commandDeleteDropZone),
-		typedCommand("write_trigger", "Write a trigger from the wizard's ready items (trigger_items lists them): conditions and actions, each an item and its parameters",
-			[]commandArg{opt("index", intArg("Trigger index to rewrite; default -1 adds a trigger")), req("name", textArg("Trigger name")),
-				opt("once", boolArg("Run once; default true")), opt("conditions", triggerRowsArg(true)), req("actions", triggerRowsArg(false))},
-			(*MapEditor).decodeWriteTrigger, (*MapEditor).commandWriteTriggerDialogue),
-		typedCommand("copy_trigger", "Copy a trigger as one edit, as the trigger window's Copy does: the copy stands right after it, the later triggers one index on, with new conditions and actions of its own, a new page with the same text for each message it shows, and the name with a copy mark; a trigger with a drop zone is not copied",
-			[]commandArg{req("index", intArg("Trigger index"))},
-			(*MapEditor).decodeCopyTrigger, (*MapEditor).commandCopyTrigger),
-		typedCommand("move_records", "Move several units, structures and sacks by dx,dy cells as one edit, as a drag of a selection does",
-			[]commandArg{req("records", recordRefsArg("The records, as a selection holds them")), req("dx", intArg("Cells right")), req("dy", intArg("Cells down"))},
-			(*MapEditor).decodeMoveRecords, (*MapEditor).commandMoveRecords),
-		typedCommand("delete_records", "Delete several units, structures and sacks as one edit, as Del on a selection does",
-			[]commandArg{req("records", recordRefsArg("The records, as a selection holds them"))},
-			(*MapEditor).decodeDeleteRecords, (*MapEditor).commandDeleteRecords),
-		typedCommand("apply_to_records", "Edit every record a rule selects (select_records lists them) or records names, as one edit and one undo step: set writes the fields on each as set_fields does, move takes each dx,dy cells as move_record does, delete deletes each unit, structure and sack as delete_record does. "+
-			"Each value is checked per record as the field prompt checks it, and each record's command as the window's; when any record refuses, the call is refused naming each refusing record and its reason, and nothing changes. "+
-			"The result's applied lists each record in the order its command ran, with what it changes; dry answers that, with each refusal, and changes nothing",
-			[]commandArg{opt("rule", recordRuleArg()), opt("records", recordRefsArg("The records, instead of a rule")),
-				opt("set", fieldsArg()), opt("move", pairArg("Cells right and down, dx,dy", 2)), opt("delete", boolArg("Delete the records")),
-				opt("dry", boolArg("Answer what the call would change and change nothing; default false"))},
-			(*MapEditor).decodeApplyToRecords, (*MapEditor).commandApplyToRecords),
-		typedCommand("copy_records", "Copy records, or an area with its tiles, heights, objects and records, and paste the copy with its top-left on cell x,y as one edit, as Ctrl+C and a Ctrl+V click do",
-			[]commandArg{opt("records", recordRefsArg("The records to copy")), opt("area", areaArg("The area to copy")), req("x", intArg("Paste cell x")), req("y", intArg("Paste cell y"))},
-			(*MapEditor).decodeCopyRecords, (*MapEditor).commandPaste),
-		typedCommand("paste_into_map", "Copy records, or an area with its tiles, heights, objects and records, of the map shown and paste the copy into open map map with its top-left on cell x,y as one edit of that map, as Ctrl+C, a click on that map's tab and a Ctrl+V click do; that map is then shown, and its own Undo takes the paste back. Into another map a pasted unit's group takes a number no unit and no script of that map uses",
-			[]commandArg{req("map", intArg("The open map to paste into: its place in open_maps, from 0, not the map shown")), opt("records", recordRefsArg("The records to copy")), opt("area", areaArg("The area to copy")),
-				req("x", intArg("Paste cell x on that map")), req("y", intArg("Paste cell y on that map"))},
-			(*MapEditor).decodePasteIntoMap, (*MapEditor).commandPasteIntoMap),
-		typedCommand("copy_between_maps", "Copy units, structures and sacks of open map from into open map to as Ctrl+C there, a click on to's tab and a Ctrl+V click do, the records named by records, by a rule as select_records reads it, or by an area with its tiles, heights and objects; each lands offset cells from where it stands. "+
-			"With triggers, each trigger of from that names only copied records is copied as copy_trigger copies one, with its own new pages and dialogues, its unit, structure and group numbers naming the copies and its cells moved by offset; a trigger that also names a record left behind is listed in left and not copied. "+
-			"Paste and triggers are one edit and one undo step of to, which is then shown. A record or trigger to refuses refuses the call, naming each with the window's reason, and nothing changes; dry answers each record's cell and the triggers that would come and changes nothing",
-			[]commandArg{req("from", intArg("The open map to copy from: its place in open_maps, from 0")), req("to", intArg("The open map to copy into")),
-				opt("records", recordRefsArg("The records to copy")), opt("rule", recordRuleArg()), opt("area", areaArg("The area to copy, on from")),
-				opt("offset", pairArg("Cells right and down from where each record stands, dx,dy; default 0,0", 2)),
-				opt("triggers", boolArg("Also copy the triggers that name only copied records; default false")),
-				opt("dry", boolArg("Answer what the call would copy and change nothing; default false"))},
-			(*MapEditor).decodeCopyBetweenMaps, (*MapEditor).commandCopyBetweenMaps),
-		typedCommand("move_area", "Move the records and the objects of an area by dx,dy cells as one edit, as a drag of a selection box does; the tiles and heights stay",
-			[]commandArg{req("area", areaArg("The area")), req("dx", intArg("Cells right")), req("dy", intArg("Cells down")),
-				opt("records", recordRefsArg("The records to move with it; default every unit, structure and sack in the area"))},
-			(*MapEditor).decodeMoveArea, (*MapEditor).commandMoveArea),
-		typedCommand("set_units_group", "Put units in a group, or take them out with group 0, as one edit, as the group keys and the To group question do",
-			[]commandArg{req("units", map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "minItems": 1, "description": "Unit indices, one player's"}),
-				req("group", intArg("Group number; 0 takes the units out of their groups; -1 is a new group, the lowest free number"))},
-			(*MapEditor).decodeSetUnitsGroup, (*MapEditor).commandSetUnitsGroup),
+		mapCommand("paint", "Paint a stroke of cells or redraw a whole map. Read brushes for plane choices. "+
+			"At height, set writes value at the first centre alone and slopes to the ground around it, or with flat at every covered cell. "+
+			"Without set, mode step adds value once to each covered cell, level brings all to the first centre's height plus value, "+
+			"smooth adds value at each centre, fading to the rim, and overlapping centres add up.", append([]commandArg{
+			req("plane", textArg("Grid layer", "terrain", "height", "objects", "passability", "bridge", "heights")), opt("cells", cellsArg("Stroke centres in order")),
+			opt("whole", boolArg("Redraw terrain or heights using relief options")),
+			opt("value", intArg("Class, code, height or delta, passability or bridge bit")), opt("radius", intArg("Cells around each centre")),
+			opt("shape", textArg("Stroke or hill shape", "circle", "square", "smooth", "step")), opt("fill", textArg("Terrain fill", "pattern", "random", "variant")),
+			opt("variant", intArg("Variant from zero")), opt("pool", map[string]any{"type": "array", "items": map[string]any{"type": "integer"}}),
+			opt("mask", textArg("Ground to replace", brushMaskNames()...)), opt("set", boolArg("Set absolute height")), opt("flat", boolArg("Set every covered cell")),
+			opt("mode", textArg("Height change", "step", "level", "smooth")), opt("forest", forestArg()), opt("verbose", verboseArg())}, reliefArgs()...)),
+		mapCommand("add", "Create map, zones, a record kind, Stock, box, globals or a recipe at Sack/N or Stock/N. Read a kind with new first.", []commandArg{
+			req("at", textArg("Target")), opt("x", intArg("Cell x")), opt("y", intArg("Cell y")), opt("values", map[string]any{"type": "object"}),
+			opt("area", areaArg("Trap or box")), opt("trigger", intArg("Box trigger")), opt("unit", intArg("Stock owner")), opt("structure", intArg("Shop owner")), opt("item", intArg("Recipe item")),
+			opt("width", intArg("Map width")), opt("height", intArg("Map height")), opt("altitude", intArg("Initial height")), opt("multiplayer", boolArg("Multiplayer map")), opt("discard", boolArg("Discard unsaved changes")),
+			opt("parts", messagePartsArg()), opt("name", textArg("Trigger name")), opt("once", boolArg("Run once")), opt("conditions", triggerRowsArg(true)), opt("actions", triggerRowsArg(false))}),
+		mapCommand("set", "Edit a mod field, row, page batch, record or map property. For atomic batches at records or a kind use rule or records. Read the target first.", []commandArg{
+			req("at", textArg("Address")), opt("fields", addressFieldsArg()), opt("rows", addressRowsArg()), opt("confirmed", boolArg("Confirm file replacement")),
+			opt("apply", boolArg("Popup transaction")), opt("cell", pairArg("Move the record too", 2)), opt("records", recordRefsArg("Explicit records")), opt("rule", recordRuleArg()), opt("dry", boolArg("Preview batch or resize")),
+			opt("width", intArg("Resize width")), opt("height", intArg("Resize height")), opt("anchor", textArg("Fixed point", resizeAnchors...)), opt("crop", boolArg("Allow crop")),
+			opt("x", intArg("Drop x")), opt("y", intArg("Drop y")), opt("units", map[string]any{"type": "array", "items": map[string]any{"type": "integer"}}), opt("group", intArg("Unit group, -1 allocates")),
+			opt("target", textArg("Goal target address")), opt("parts", messagePartsArg()), opt("page", intArg("Message page to attach to an action")), opt("nodes", dialogueNodesArg()),
+			opt("name", textArg("Trigger or variable name")), opt("once", boolArg("Run once")), opt("conditions", triggerRowsArg(true)), opt("actions", triggerRowsArg(false)),
+			opt("to", intArg("New variable number")), opt("on", boolArg("Switch value")), opt("extend", boolArg("Use extended script"))}),
+		mapCommand("move", "Move one record or zone to x,y, records or an area by a delta, or relocate variables. At selection a drag can partially succeed.", []commandArg{
+			req("at", textArg("Address")), opt("x", intArg("Cell x")), opt("y", intArg("Cell y")), opt("by", pairArg("Delta", 2)), opt("area", areaArg("Move objects")), opt("rule", recordRuleArg()), opt("records", recordRefsArg("Explicit records")), opt("dry", boolArg("Preview batch"))}),
+		mapCommand("remove", "Delete a record, zone, dialogue or batch. At selection keep individual refusals.", []commandArg{
+			req("at", textArg("Address")), opt("rule", recordRuleArg()), opt("records", recordRefsArg("Explicit records")), opt("dry", boolArg("Preview batch"))}),
+		mapCommand("copy", "Clone at x,y, duplicate a trigger, paste records or an area by corner, or copy between tabs by offset.", []commandArg{
+			req("at", textArg("Address")), opt("x", intArg("Paste x")), opt("y", intArg("Paste y")), opt("area", areaArg("Copy terrain and records")), opt("rule", recordRuleArg()), opt("records", recordRefsArg("Explicit records")),
+			opt("from", intArg("Source tab")), opt("to", intArg("Destination tab")), opt("offset", pairArg("Delta", 2)), opt("triggers", boolArg("Bring local triggers")), opt("dry", boolArg("Preview between tabs"))}),
 		typedCommand("select_group", "Recall group 1 to 9 and frame it, as the number keys do",
 			[]commandArg{req("group", intArg("Group"))},
 			(*MapEditor).decodeSelectGroup, (*MapEditor).commandSelectGroup),
-		typedCommand("add_stock", "Create stock or an inn offer as K does. Give exactly one of unit and structure",
-			[]commandArg{opt("unit", intArg("Unit index in ROM1")), opt("structure", intArg("Shop or inn structure index in ROM2"))},
-			(*MapEditor).decodeAddStock, (*MapEditor).commandAddStock),
-		typedCommand("add_item_recipe", "Add an item recipe to a stock or a sack, as I and its item prompt do",
-			[]commandArg{req("kind", textArg("Record kind", kindWords(KindStock, KindSack)...)), req("index", intArg("Record index")), req("item", intArg("Item number, from 1"))},
-			(*MapEditor).decodeAddItemRecipe, (*MapEditor).commandAddItemRecipe),
-		typedCommand("write_message", "Write a message's parts as the message editor's Apply does: page alone rewrites that page; action alone gives the action a new page; both point the action at the page and rewrite it",
-			[]commandArg{opt("page", intArg("Message page, from messages")), opt("action", intArg("Action record index whose message parameter takes the page")), req("parts", messagePartsArg())},
-			(*MapEditor).decodeWriteMessage, (*MapEditor).commandWriteMessage),
-		typedCommand("add_box_area", "Add a box area over cells to a trigger as one more condition pair, or to a new trigger, as the drawarea (L) tool does",
-			[]commandArg{req("area", areaArg("The box")), opt("trigger", intArg("Trigger index; default -1, a new trigger"))},
-			(*MapEditor).decodeAddBoxArea, (*MapEditor).commandAddBoxArea),
-		typedCommand("set_goal_target", "Point a script goal at a unit or structure, as a pick from the Goals (G) report does; goals lists the goals and the kind each takes",
-			[]commandArg{req("goal", intArg("Goal index, from goals")), req("kind", textArg("Record kind", kindWords(KindUnit, KindStructure)...)), req("index", intArg("Record index"))},
-			(*MapEditor).decodeSetGoalTarget, (*MapEditor).commandSetGoalTarget),
-		typedCommand("set_map_field", "Set a map property, as the Metadata (M) and Pages (X) prompts and the mod package window (W) do; map_fields lists the keys",
-			[]commandArg{req("scope", textArg("Field group", "metadata", "pages", "package")), req("key", textArg("Field key")), req("value", textArg("Value as typed"))},
-			(*MapEditor).decodeMapField, (*MapEditor).commandSetMapField),
-		typedCommand("randomize", "Redraw terrain or heights at random (Ctrl+E, Ctrl+Shift+R). Settings: heights only; sizes are radii",
-			append([]commandArg{req("plane", textArg("What to redraw", "terrain", "heights")), opt("verbose", verboseArg())}, reliefArgs()...),
-			(*MapEditor).decodeRandomize, (*MapEditor).commandRandomize),
-		typedCommand("resize_map", "Give the open map width x height cells as one edit and one undo step. The old tiles, heights and objects keep their place at anchor; a new cell holds the new map's tile and height and no object. "+
-			"Every unit, structure, sack, trap with its source and target cells, script cell and area, and music area moves with the old cells. "+
-			"A record or script node with a cell that would fall outside, or on a cell add_record refuses its kind, refuses the call, naming each, unless crop removes each as delete_record does, a drop zone as delete_drop_zone does, a trap alone; a removal those refuse refuses the call. "+
-			"The result's moved and removed list each with kind, index, from and to; removed is every record the removals took, one without a cell by kind and index; dry answers them, and outside instead of a refusal, and changes nothing",
-			[]commandArg{req("width", intArg("Cells across")), req("height", intArg("Cells down")),
-				opt("anchor", textArg("The edge or corner that keeps the old cells; default top-left", resizeAnchors...)),
-				opt("crop", boolArg("Remove what would fall outside; default false")),
-				opt("dry", boolArg("Answer what the call would move, remove or leave outside and change nothing; default false"))},
-			(*MapEditor).decodeResizeMap, (*MapEditor).commandResizeMap),
-		typedCommand("add_global", "Add a global variable to the open map's mod as the trigger wizard's New global choice does: the Globals page's adder gives it the first free number and the name global<number>, as one edit. The result's global and name name it; write_trigger takes either at a global parameter, and set mod/globals renames it",
-			nil, (*MapEditor).decodeAddGlobal, (*MapEditor).commandNewGlobal),
-		typedCommand("name_variable", "Name, renumber or make a variable of the open map as one edit. Triggers, fields and once replies take a variable's number, never the cell the editor keeps it in",
-			[]commandArg{req("number", intArg("The variable; a number no variable has makes one")), opt("to", intArg("Its new number")),
-				opt("name", textArg("Its name, empty for none; default unchanged"))},
-			(*MapEditor).decodeNameVariable, (*MapEditor).commandNameVariable),
-		typedCommand("move_variables", "Give each variable a variable-cell warning names a free cell, as the report's button does; the numbers stay",
-			nil, (*MapEditor).decodeMoveVariables, func(e *MapEditor, _ struct{}) (editorChange, error) { return e.commandMoveVariables() }),
-		typedCommand("set_texts_inside", "Turn the File menu's Texts inside the map switch on or off, as its row and the save window's do: on, the save writes the map's pages into the map. The switch takes no undo step, as in the window. An original map asks the extended map question first: extend true answers it as its Extend button does, extending the map as one edit, else the call is refused and nothing changes",
-			[]commandArg{req("on", boolArg("The switch's new state")), opt("extend", boolArg("Extend an original map first; default false"))},
-			(*MapEditor).decodeTextsInside, (*MapEditor).commandSetTextsInside),
-		typedCommand("set_layer", "Turn a toolbar switch on or off, as its button does",
-			[]commandArg{req("layer", textArg("Switch", layerSwitchKeys()...)), req("on", boolArg("New state"))},
-			(*MapEditor).decodeSetLayer, (*MapEditor).commandSetLayer),
-		typedCommand("fold_script", "Move the map's triggers between the original trigger records and the Againrom script record as one edit, as the script form question's buttons do: by default fold an extended map's script back into the original records (the question a save under an .alm name asks), with extend move an original map's triggers into the Againrom record (the question an edit the original records cannot hold asks). A script the original records cannot hold is refused in the question's words",
-			[]commandArg{opt("extend", boolArg("Extend instead of fold; default false"))},
-			(*MapEditor).decodeScriptForm, func(e *MapEditor, fold bool) (editorChange, error) { return e.commandScriptForm(fold) }),
 		typedCommand("test_play", "Play the open map in the game as Test play (F5) does: the map as it stands, unsaved edits included; the map, its file and its history stay as they are. A report error refuses it and opens the report, as in the window. Warnings the notice before a test play lists refuse it unless confirmed is true, as the notice's play button does. Where the party window asks who plays, hero, party and standard are its choices: without party it plays the choice the window would open with; the result lists cards and rows",
 			[]commandArg{opt("hero", intArg("Kind of hero: 0 man fighter, 1 woman fighter, 2 man mage, 3 woman mage; default the party window's last")),
 				opt("party", testPartyArg()), opt("standard", boolArg("For a mission that declares its party: play that party, as the window's Standard does; default the window's last choice")),
@@ -375,14 +245,8 @@ func editorCommandRows() []editorCommand {
 			(*MapEditor).decodeTestPlay, (*MapEditor).commandTestPlay),
 		typedCommand("undo", "Undo the last edit of the history the window shares", nil, (*MapEditor).decodeUndo, func(e *MapEditor, _ struct{}) (editorChange, error) { return e.commandHistory(false) }),
 		typedCommand("redo", "Redo the next edit of the history the window shares", nil, (*MapEditor).decodeRedo, func(e *MapEditor, _ struct{}) (editorChange, error) { return e.commandHistory(true) }),
-		typedCommand("write_dialogue", "Write a dialogue file of the open map's mod as one edit, as the dialogue window's Apply does, or replace the dialogue of that name in place: every trigger that starts it keeps starting it. read_dialogue answers the same shape",
-			[]commandArg{req("name", textArg("Dialogue name: 1 to 32 of a-z, 0-9 and _")), req("nodes", dialogueNodesArg()), dialogueFolderArg()},
-			(*MapEditor).decodeWriteDialogue, (*MapEditor).commandWriteDialogue),
-		typedCommand("delete_dialogue", "Delete a dialogue file and the nodes only it names, as the dialogue window's Delete does; a dialogue a trigger starts is refused, naming the triggers and their actions",
-			[]commandArg{req("name", textArg("Dialogue name")), dialogueFolderArg()},
-			(*MapEditor).decodeDeleteDialogue, (*MapEditor).commandDeleteDialogue),
 		typedCommand("replace_text", "Search and replace a text over the open map's message pages (each part), its triggers' text fields, its dialogues (each node in every language and hero variant, and each reply) and the open mod's strings files, which hold the mission titles and briefings and every page's texts. "+
-			"Each hit is listed with scope, where, lang (none for a map text), old and new. A real call writes the changed pages, trigger fields and dialogues as write_message, set_fields and write_dialogue write them, as one edit and one undo step of the map, and the changed strings as one more undo step of the mod; a part the map refuses refuses the call and nothing changes. dry lists the hits and changes nothing",
+			"Each hit is listed with scope, where, lang (none for a map text), old and new. A real call writes the changed pages, trigger fields and dialogues as set writes them, as one edit and one undo step of the map, and the changed strings as one more undo step of the mod; a part the map refuses refuses the call and nothing changes. dry lists the hits and changes nothing",
 			[]commandArg{req("find", textArg("The text to find, or with regex a regular expression")), req("replace", textArg("The text it becomes; with regex $1 names a group")),
 				opt("scope", textArg("What is searched; default all", textScopes...)), opt("lang", textArg("Only texts of this language code (en, ru); a map text, which has none, is then left")),
 				opt("regex", boolArg("find is a regular expression; default false")), opt("dry", boolArg("List the hits and change nothing; default false"))},
@@ -409,10 +273,6 @@ func editorCommandRows() []editorCommand {
 		windowCommand("editor_mode", "Switch the window between the Map mode and the Mod mode, as the switch under the top bar does; state's home.mode is the mode shown. The tools work alike in both",
 			[]commandArg{req("mode", textArg("map or mod"))},
 			(*MapEditor).decodeMode, (*MapEditor).commandMode),
-		windowCommand("set", "Set one window field or button, fields of a row or record, or rows of a mod page as one edit. Use read for addresses, choices, file extensions and confirmations.",
-			[]commandArg{req("at", textArg("Address from read")), opt("fields", addressFieldsArg()), opt("rows", addressRowsArg()),
-				opt("confirmed", boolArg("Repeat the same row edit to replace a held file")), opt("apply", boolArg("Use the record popup transaction")), opt("cell", pairArg("Move the record too", 2))},
-			(*MapEditor).decodeSetAt, (*MapEditor).commandSetAt),
 	}...), append(modMissionCommands(), importModRowsCommand())...)
 }
 
@@ -897,7 +757,7 @@ func (e *MapEditor) commandRandomize(w wholeMap) (editorChange, error) {
 	return e.adoptedTerrain(next)
 }
 
-// resizeAnchors are the anchors resize_map takes, row by row: anchor i keeps
+// resizeAnchors are the anchors a resize takes, row by row: anchor i keeps
 // the old cells at column i%3 and row i/3 of MapResize's anchor.
 var resizeAnchors = []string{"top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right"}
 
@@ -1002,7 +862,7 @@ func (e *MapEditor) decodeNewMap(raw json.RawMessage) (mapOpening, error) {
 		Altitude      *int
 		Multiplayer   bool
 		Discard       bool
-	}](raw, editorCommandArgs("new_map"))
+	}](raw, mapKeys(newMapKeys))
 	if err != nil {
 		return mapOpening{}, err
 	}
@@ -1055,7 +915,7 @@ func (e *MapEditor) decodePaint(raw json.RawMessage) (BrushStroke, error) {
 		Value, Radius, Variant         int
 		Set, Flat                      bool
 		Forest                         *forestArgs
-	}](raw, editorCommandArgs("paint"))
+	}](raw, mapKeys("plane cells ?value ?radius ?shape ?fill ?variant ?pool ?mask ?set ?flat ?mode ?forest"))
 	if err != nil {
 		return BrushStroke{}, err
 	}
@@ -1168,7 +1028,7 @@ func (e *MapEditor) decodePaint(raw json.RawMessage) (BrushStroke, error) {
 	return op, nil
 }
 
-// addCommandKinds are the kinds add_record adds: each kind with steps
+// addCommandKinds are the kinds add takes: each kind with steps
 // (addKindForms), then the script kinds; the command's schema lists them
 // all, and each install's host offers its own.
 func addCommandKinds() []RecordKind {
@@ -1190,7 +1050,7 @@ func (e *MapEditor) decodeAddRecord(raw json.RawMessage) (addValue, error) {
 		Values map[string]json.RawMessage
 		Parts  []messagePartArgs
 		Area   []int
-	}](raw, editorCommandArgs("add_record"))
+	}](raw, mapKeys("kind ?x ?y ?area ?parts ?values"))
 	if err != nil {
 		return addValue{}, err
 	}
@@ -1391,19 +1251,6 @@ type fieldArgs struct {
 	Text  *string
 }
 
-func (e *MapEditor) decodeSetField(raw json.RawMessage) (fieldEdit, error) {
-	a, err := decodeArgs[struct {
-		Kind  RecordKind
-		Index int
-		fieldArgs
-	}](raw, editorCommandArgs("set_field"))
-	if err != nil {
-		return fieldEdit{}, err
-	}
-	v, err := e.fieldValue(a.Kind, a.Index, a.Key, a.Value, a.Text)
-	return fieldEdit{Kind: a.Kind, Index: a.Index, Value: v}, err
-}
-
 func (e *MapEditor) objectValues(kind RecordKind, index int, fields []fieldArgs) (recordFields, error) {
 	o := recordFields{Kind: kind, Index: index}
 	for _, f := range fields {
@@ -1414,34 +1261,6 @@ func (e *MapEditor) objectValues(kind RecordKind, index int, fields []fieldArgs)
 		o.Values = append(o.Values, v)
 	}
 	return o, nil
-}
-
-func (e *MapEditor) decodeSetFields(raw json.RawMessage) (recordFields, error) {
-	a, err := decodeArgs[struct {
-		Kind   RecordKind
-		Index  int
-		Fields []fieldArgs
-	}](raw, editorCommandArgs("set_fields"))
-	if err != nil {
-		return recordFields{}, err
-	}
-	if len(a.Fields) == 0 {
-		return recordFields{}, words.Refuse("editor.refusal.fields_must_name_least")
-	}
-	return e.objectValues(a.Kind, a.Index, a.Fields)
-}
-
-func (e *MapEditor) decodeSetObject(raw json.RawMessage) (recordFields, error) {
-	a, err := decodeArgs[struct {
-		Kind   RecordKind
-		Index  int
-		Fields []fieldArgs
-		Cell   []int
-	}](raw, editorCommandArgs("set_object"))
-	if err != nil {
-		return recordFields{}, err
-	}
-	return e.objectEdit(a.Kind, a.Index, a.Fields, a.Cell)
 }
 
 func (e *MapEditor) objectEdit(kind RecordKind, index int, fields []fieldArgs, cell []int) (recordFields, error) {
@@ -1475,8 +1294,8 @@ type recordArgs struct {
 	X, Y  int
 }
 
-func (e *MapEditor) recordAtOf(name string, raw json.RawMessage) (recordAt, error) {
-	a, err := decodeArgs[recordArgs](raw, editorCommandArgs(name))
+func (e *MapEditor) recordAtOf(clone bool, raw json.RawMessage) (recordAt, error) {
+	a, err := decodeArgs[recordArgs](raw, mapKeys("kind index x y"))
 	if err != nil {
 		return recordAt{}, err
 	}
@@ -1484,7 +1303,7 @@ func (e *MapEditor) recordAtOf(name string, raw json.RawMessage) (recordAt, erro
 	if err != nil {
 		return recordAt{}, err
 	}
-	if !r.Spatial || name == "clone_record" && !a.Kind.Editable() {
+	if !r.Spatial || clone && !a.Kind.Editable() {
 		return recordAt{}, words.Refuse("editor.refusal.record_does_stand_map", a.Kind)
 	}
 	c, err := e.cellOn(a.X, a.Y)
@@ -1492,15 +1311,15 @@ func (e *MapEditor) recordAtOf(name string, raw json.RawMessage) (recordAt, erro
 }
 
 func (e *MapEditor) decodeMoveRecord(raw json.RawMessage) (recordAt, error) {
-	return e.recordAtOf("move_record", raw)
+	return e.recordAtOf(false, raw)
 }
 
 func (e *MapEditor) decodeCloneRecord(raw json.RawMessage) (recordAt, error) {
-	return e.recordAtOf("clone_record", raw)
+	return e.recordAtOf(true, raw)
 }
 
 func (e *MapEditor) decodeDeleteRecord(raw json.RawMessage) (RecordRef, error) {
-	a, err := decodeArgs[recordArgs](raw, editorCommandArgs("delete_record"))
+	a, err := decodeArgs[recordArgs](raw, mapKeys("kind index"))
 	if err != nil {
 		return RecordRef{}, err
 	}
@@ -1511,7 +1330,7 @@ func (e *MapEditor) decodeDeleteRecord(raw json.RawMessage) (RecordRef, error) {
 type zoneArgs struct{ Zone, X, Y int }
 
 func (e *MapEditor) decodeDropCell(raw json.RawMessage) (image.Point, error) {
-	a, err := decodeArgs[zoneArgs](raw, editorCommandArgs("set_drop_cell"))
+	a, err := decodeArgs[zoneArgs](raw, mapKeys("x y"))
 	if err != nil {
 		return image.Point{}, err
 	}
@@ -1522,7 +1341,7 @@ func (e *MapEditor) decodeDropCell(raw json.RawMessage) (image.Point, error) {
 }
 
 func (e *MapEditor) decodeAddDropZone(raw json.RawMessage) (image.Point, error) {
-	a, err := decodeArgs[zoneArgs](raw, editorCommandArgs("add_drop_zone"))
+	a, err := decodeArgs[zoneArgs](raw, mapKeys("x y"))
 	if err != nil {
 		return image.Point{}, err
 	}
@@ -1545,7 +1364,7 @@ func (e *MapEditor) zoneOf(zone int) error {
 }
 
 func (e *MapEditor) decodeMoveDropZone(raw json.RawMessage) (zoneAt, error) {
-	a, err := decodeArgs[zoneArgs](raw, editorCommandArgs("move_drop_zone"))
+	a, err := decodeArgs[zoneArgs](raw, mapKeys("zone x y"))
 	if err != nil {
 		return zoneAt{}, err
 	}
@@ -1557,16 +1376,16 @@ func (e *MapEditor) decodeMoveDropZone(raw json.RawMessage) (zoneAt, error) {
 }
 
 func (e *MapEditor) decodeDeleteDropZone(raw json.RawMessage) (int, error) {
-	a, err := decodeArgs[zoneArgs](raw, editorCommandArgs("delete_drop_zone"))
+	a, err := decodeArgs[zoneArgs](raw, mapKeys("zone"))
 	if err != nil {
 		return 0, err
 	}
 	return a.Zone, e.zoneOf(a.Zone)
 }
 
-// triggerRowsArg is the schema of a write_trigger row list.
+// triggerRowsArg is the schema of a trigger's row list.
 func triggerRowsArg(condition bool) map[string]any {
-	props := map[string]any{"item": textArg("Item key from trigger_items"),
+	props := map[string]any{"item": textArg("Item key from read Trigger"),
 		"params": map[string]any{"type": "array", "description": "One entry per item parameter: an integer, a list of integers for a cell x,y or an area x1,y1,x2,y2, or a text: a dialogue file's name for a dialogue parameter, a global's name for a global parameter (a global also takes its number); missing trailing ones take their defaults",
 			"items": map[string]any{"type": []string{"integer", "array", "string"}}}}
 	help, most := "Actions, up to 4", 4
@@ -1575,7 +1394,7 @@ func triggerRowsArg(condition bool) map[string]any {
 		help, most = "Conditions, up to 3", 3
 	} else if writeTriggerDialogue {
 		parts := messagePartsArg()
-		parts["description"] = "For one action row of a call whose item shows a message page (a.dialog): the parts of a new page the action shows, written with the trigger as one edit, as write_message writes them; the item's message parameter is then left out"
+		parts["description"] = "For one action row of a call whose item shows a message page (a.dialog): the parts of a new page the action shows; the item's message parameter is then left out"
 		props["parts"] = parts
 	}
 	return map[string]any{"type": "array", "description": help, "maxItems": most,
@@ -1592,13 +1411,13 @@ type triggerRowArgs struct {
 	Parts      []messagePartArgs
 }
 
-// writeTriggerDialogue lets a write_trigger action row whose item shows a
+// writeTriggerDialogue lets a trigger's action row whose item shows a
 // message page carry parts: the trigger and the new page are one edit through
-// the message builder write_message uses. False keeps three calls:
-// write_trigger, the action index from its result, then write_message.
+// the message builder set uses. False keeps two calls:
+// add at Trigger, then set at the action its result names.
 const writeTriggerDialogue = true
 
-// triggerWrite is the trigger write_trigger writes and, with dialogue, the
+// triggerWrite is the trigger to write and, with dialogue, the
 // new message page one of its actions shows, written in the same edit.
 type triggerWrite struct {
 	trigger  WizardTrigger
@@ -1686,7 +1505,7 @@ func (e *MapEditor) decodeWriteTrigger(raw json.RawMessage) (triggerWrite, error
 		Once       *bool
 		Conditions []triggerRowArgs
 		Actions    []triggerRowArgs
-	}](raw, editorCommandArgs("write_trigger"))
+	}](raw, mapKeys("?index "+triggerKeys))
 	if err != nil {
 		return triggerWrite{}, err
 	}
@@ -1760,7 +1579,7 @@ func (e *MapEditor) decodeWriteTrigger(raw json.RawMessage) (triggerWrite, error
 }
 
 func (e *MapEditor) decodeMapField(raw json.RawMessage) (mapField, error) {
-	a, err := decodeArgs[mapField](raw, editorCommandArgs("set_map_field"))
+	a, err := decodeArgs[mapField](raw, mapKeys("scope key value"))
 	if err != nil {
 		return a, err
 	}
@@ -1782,7 +1601,7 @@ func (e *MapEditor) decodeMapField(raw json.RawMessage) (mapField, error) {
 	return a, words.Refuse("editor.refusal.scope_has_no_field", a.Scope, a.Key)
 }
 
-// packageWindowOnly are the mod package fields set_map_field leaves to W's
+// packageWindowOnly are the mod package fields set leaves to W's
 // route, which set takes: the working folder, the output folder
 // and the project's mission choice open or switch what the window edits, not
 // a value of the package.
@@ -1793,7 +1612,7 @@ func (e *MapEditor) decodeResizeMap(raw json.RawMessage) (MapResize, error) {
 		Width, Height int
 		Anchor        string
 		Crop, Dry     bool
-	}](raw, editorCommandArgs("resize_map"))
+	}](raw, mapKeys(resizeKeys))
 	if err != nil {
 		return MapResize{}, err
 	}
@@ -1809,8 +1628,8 @@ func (e *MapEditor) decodeResizeMap(raw json.RawMessage) (MapResize, error) {
 	return MapResize{Width: a.Width, Height: a.Height, Anchor: image.Pt(at%3, at/3), Crop: a.Crop, Dry: a.Dry}, nil
 }
 
-// reliefArgs are randomize's settings of the random heights, the window's
-// fields.
+// reliefArgs are the whole-map paint's settings of the random heights, the
+// window's fields.
 // The names say what they hold, so the numbers carry no description and the
 // tool list stays small.
 func reliefArgs() []commandArg {
@@ -1819,7 +1638,6 @@ func reliefArgs() []commandArg {
 		args = append(args, opt(name, map[string]any{"type": "integer"}))
 	}
 	return append(args,
-		opt("shape", map[string]any{"type": "string", "enum": []string{"smooth", "step"}}),
 		opt("start", map[string]any{"type": "string", "enum": []string{"present", "even"}}),
 		opt("relief", map[string]any{"type": "string", "enum": []string{"hills", "noise"}}))
 }
@@ -1839,7 +1657,7 @@ func (e *MapEditor) decodeRandomize(raw json.RawMessage) (wholeMap, error) {
 		Even    *int `json:"even_height"`
 		Lowest  *int
 		Highest *int
-	}](raw, editorCommandArgs("randomize"))
+	}](raw, mapKeys("plane ?shape ?relief ?start ?cells_per_hill ?size_from ?size_to ?height_from ?height_to ?hollows ?even_height ?lowest ?highest"))
 	if err != nil {
 		return wholeMap{}, err
 	}
@@ -1910,12 +1728,19 @@ func (e *MapEditor) decodeRedo(raw json.RawMessage) (struct{}, error) {
 // the status line as the window's own routes show it; the result names what
 // changed.
 func (c editorCommand) mcpRun(e *MapEditor, raw json.RawMessage) (any, error) {
+	var at string
+	if commandTakes(c.args, "at") {
+		var err error
+		if c, raw, at, err = c.addressed(e, raw); err != nil {
+			return nil, err
+		}
+	}
 	busy := e.mcpBusy()
 	if c.window && e.objectTyping() && e.pathDialog.pending == nil && !e.prompt.modal() {
 		// A window command works the popup whose field holds the keyboard.
 		busy = nil
 	}
-	if busy != nil && c.name == "set" && e.modLeavePending() && e.pathDialog.pending == nil {
+	if busy != nil && c.window && c.name == "set" && e.modLeavePending() && e.pathDialog.pending == nil {
 		busy = nil
 	}
 	if busy != nil {
@@ -1941,7 +1766,7 @@ func (c editorCommand) mcpRun(e *MapEditor, raw json.RawMessage) (any, error) {
 		if !errors.As(err, &bad) {
 			e.message = e.refusalText(err)
 		}
-		return nil, errors.New(e.mcpDisplay(e.formQuestionText(err, c.name)))
+		return nil, errors.New(e.mcpDisplay(e.formQuestionText(err, at)))
 	}
 	if c.window {
 		return e.windowReport(ch), nil
@@ -1949,7 +1774,40 @@ func (c editorCommand) mcpRun(e *MapEditor, raw json.RawMessage) (any, error) {
 	if ch.from != nil {
 		before = ch.from
 	}
-	return e.changeReport(before, ch, cells), nil
+	prefix := ""
+	if tabOf(at) != "" {
+		prefix = tabPrefix(e.shownMap)
+	}
+	return addressAnswer(e.changeReport(before, ch, cells), prefix), nil
+}
+
+// addressed is c as the address in raw asks for it: a new map opens a map, a
+// mod page is the window's, and an address on another open map takes only the
+// fields of a record. The shown map's own tab prefix is left out of raw; the
+// address as written is answered too.
+func (c editorCommand) addressed(e *MapEditor, raw json.RawMessage) (editorCommand, json.RawMessage, string, error) {
+	var m mapInput
+	var at string
+	if json.Unmarshal(raw, &m) != nil || json.Unmarshal(m["at"], &at) != nil {
+		return c, raw, "", nil
+	}
+	view, rest, err := e.addressView(at)
+	if err != nil {
+		return c, raw, at, err
+	}
+	c.opens = c.name == "add" && rest == "map"
+	c.window = c.name == "set" && isModAddress(rest)
+	switch {
+	case c.window || rest == at:
+		return c, raw, at, nil
+	case view == nil:
+		return c, m.put("at", rest).raw(), at, nil
+	}
+	if _, err := recordKey(rest); err != nil || c.name != "set" {
+		return c, raw, at, words.Refuse("editor.refusal.other_tab", c.name, strings.TrimSuffix(at, "/"+rest))
+	}
+	c.window = true
+	return c, raw, at, nil
 }
 
 // refusalText is err in the editor's language: a word refusal read in the
@@ -1962,9 +1820,9 @@ func (e *MapEditor) refusalText(err error) string {
 }
 
 // formQuestionText is err's text for an MCP call. The script form question
-// an edit met is named by its title, with the call that answers it as the
-// question's button does.
-func (e *MapEditor) formQuestionText(err error, command string) string {
+// an edit at at met is named by its title, with the call that answers it as
+// the question's button does.
+func (e *MapEditor) formQuestionText(err error, at string) string {
 	var need *ScriptFormNeeded
 	if !errors.As(err, &need) {
 		return e.refusalText(err)
@@ -1973,9 +1831,9 @@ func (e *MapEditor) formQuestionText(err error, command string) string {
 	if why == "" {
 		why = e.plainWord("editor.scriptform.title.help")
 	}
-	answer := "fold_script with extend true extends the map first"
-	if command == "set_texts_inside" {
-		answer = "extend true extends the map first"
+	answer := "set at script with extend true extends the map first"
+	if at == "texts" || at == tabPrefix(e.shownMap)+"texts" {
+		answer = "extend true in the same call extends the map first"
 	}
 	return fmt.Sprintf("%s: %s; %s, as %s does", e.plainWord("editor.scriptform.title"), e.mcpDisplay(why), answer, e.plainWord("editor.scriptform.go"))
 }
@@ -2078,6 +1936,11 @@ func (e *MapEditor) changeReport(before *InspectionDocument, ch editorChange, ce
 	for k, v := range ch.detail {
 		out[k] = v
 	}
+	if r := ch.record; r != nil && !ch.removed {
+		if _, err := e.recordOf(r.Kind, r.Index); err == nil {
+			out["at"] = recordPath(*r)
+		}
+	}
 	if r := ch.record; r != nil && !ch.removed && r.Kind.Addressed() {
 		if rec, err := e.recordOf(r.Kind, r.Index); err == nil {
 			out["script_id"] = rec.ScriptID
@@ -2096,6 +1959,8 @@ func (e *MapEditor) changeReport(before *InspectionDocument, ch editorChange, ce
 		zone := map[string]any{"zone": z.zone, "cell": []int{z.cell.X, z.cell.Y}, "zones": len(e.doc.Drops)}
 		if z.removed {
 			zone["removed"] = true
+		} else {
+			out["at"] = "zones/" + strconv.Itoa(z.zone)
 		}
 		out["drop_zone"] = zone
 	}

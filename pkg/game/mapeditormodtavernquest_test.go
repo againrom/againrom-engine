@@ -50,7 +50,7 @@ func tavernQuestPage(t *testing.T, h modHarness) (added, speaker, voice string) 
 		{"id": 1, "speaker": id, "voice": voice, "text": map[string]string{"en": "Hold the ford.", "ru": "Держи брод."}, "next": 2},
 		{"id": 2, "text": map[string]string{"en": "Paid in gold.", "ru": "Плата золотом."}},
 	}
-	h.must("write_dialogue", map[string]any{"name": "ford", "folder": mod.ModDialogs, "nodes": nodes})
+	h.must("set", map[string]any{"at": "mod/talk/ford", "nodes": nodes})
 	return added, speaker, voice
 }
 

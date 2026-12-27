@@ -427,4 +427,15 @@ func TestEditorMCPListsAndShowsOpenMaps(t *testing.T) {
 		}
 		check()
 	}
+	// An address on the other tab moves nothing there; the shown tab's own
+	// prefix is the shown map.
+	msg := toolError(t, tool("move", map[string]any{"at": "tabs/1/zones/0", "x": 9, "y": 9}))
+	if !strings.Contains(msg, "show_map for tabs/1") {
+		t.Fatal(msg)
+	}
+	check()
+	must("add", map[string]any{"at": "tabs/0/Player"})
+	if e.Document() == doc || e.ShownMap() != 0 {
+		t.Fatal("the shown tab's address added no player")
+	}
 }

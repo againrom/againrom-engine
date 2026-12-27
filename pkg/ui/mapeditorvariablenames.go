@@ -272,7 +272,7 @@ func (e *MapEditor) writeRenames(names map[uint32]string) error {
 	return nil
 }
 
-// variableArgs are the name_variable tool's arguments, nil for one not given.
+// variableArgs are set's arguments at variables/N, nil for one not given.
 type variableArgs struct {
 	Number int64
 	To     *int64
@@ -280,7 +280,7 @@ type variableArgs struct {
 }
 
 func (e *MapEditor) decodeNameVariable(raw json.RawMessage) (variableArgs, error) {
-	a, err := decodeArgs[variableArgs](raw, editorCommandArgs("name_variable"))
+	a, err := decodeArgs[variableArgs](raw, mapKeys("number ?to ?name"))
 	if err != nil {
 		return a, err
 	}

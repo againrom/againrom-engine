@@ -33,7 +33,7 @@ func scriptWindowAdd(t *testing.T, e *ui.MapEditor, kind string) int {
 			bareConditions.Store(e, must)
 			t.Cleanup(func() { bareConditions.Delete(e) })
 		}
-		call.(func(string, any) editormcp.Result)("add_record", map[string]any{"kind": kind})
+		call.(func(string, any) editormcp.Result)("add", map[string]any{"at": kind})
 		index := map[string]int{"Condition": len(e.Document().Script.Conditions), "Action": len(e.Document().Script.Actions), "Trigger": len(e.Document().Script.Triggers)}[kind] - 1
 		if !e.Select(recordOf(e.Document(), kind, index), false) {
 			t.Fatalf("no new %s %d: %s", kind, index, e.Message())

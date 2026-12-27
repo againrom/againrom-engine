@@ -77,9 +77,9 @@ func TestInspectionRememberedRecordEditSequences(t *testing.T) {
 		args    map[string]any
 	}
 	del := func(kind string, index int) step {
-		return step{"delete_record", map[string]any{"kind": kind, "index": index}}
+		return step{"remove", map[string]any{"at": fmt.Sprintf("%s/%v", kind, index)}}
 	}
-	move := step{"move_record", map[string]any{"kind": "Unit", "index": 1, "x": 9, "y": 10}}
+	move := step{"move", map[string]any{"at": "Unit/1", "x": 9, "y": 10}}
 	paint := step{"paint", map[string]any{"plane": "height", "cells": [][2]int{{16, 16}}, "value": 2}}
 	undo, redo := step{"undo", map[string]any{}}, step{"redo", map[string]any{}}
 	cases := []struct {

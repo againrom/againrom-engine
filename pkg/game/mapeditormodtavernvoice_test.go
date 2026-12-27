@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"againrom/pkg/mod"
 	"againrom/pkg/ui"
 )
 
@@ -39,7 +38,7 @@ func TestDeletingATavernQuestRowKeepsVoicesTheModStillUses(t *testing.T) {
 	if back := wavs(); len(back) != 2 {
 		t.Fatalf("undo left %v", back)
 	}
-	h.must("write_dialogue", map[string]any{"name": "other", "folder": mod.ModDialogs, "nodes": []map[string]any{
+	h.must("set", map[string]any{"at": "mod/talk/other", "nodes": []map[string]any{
 		{"id": 1, "speaker": atoiOK(t, speaker), "voice": voice, "text": map[string]string{"en": "x", "ru": "x"}}}})
 	pageWrite(t, h, scope, []any{map[string]any{"key": added, "remove": true}})
 	if left := wavs(); len(left) != 2 {

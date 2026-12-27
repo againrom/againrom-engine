@@ -3,6 +3,7 @@ package game
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"image"
 	"os"
 	"path/filepath"
@@ -39,14 +40,14 @@ func checkRows(t *testing.T, r editormcp.Result) []struct {
 	Error  bool
 	Rule   string
 	Text   string
-	Record *ui.RecordRef
+	Record string
 } {
 	t.Helper()
 	var rows []struct {
 		Error  bool
 		Rule   string
 		Text   string
-		Record *ui.RecordRef
+		Record string
 	}
 	if err := json.Unmarshal([]byte(r.Content[0].Text), &rows); err != nil {
 		t.Fatalf("check gives %s: %v", r.Content[0].Text, err)
@@ -64,17 +65,17 @@ func checkRows(t *testing.T, r editormcp.Result) []struct {
 func TestMapEditorMCPVictoryTriggerNamesTheUnitAddRecordReports(t *testing.T) {
 	e := agentEditor(t)
 	tool, must := editorMCP(t, e)
-	if r := commandReport(t, must("new_map", map[string]any{"width": 32, "height": 32})); r["playable"] != "8,8..23,23" {
+	if r := commandReport(t, must("add", map[string]any{"at": "map", "width": 32, "height": 32})); r["playable"] != "8,8..23,23" {
 		t.Fatalf("new_map reports %v", r)
 	}
-	if text := must("map", map[string]any{"x": 16, "y": 16}).Content[0].Text; !strings.Contains(text, `"playable":"8,8..23,23"`) {
+	if text := must("read", map[string]any{"at": "map", "x": 16, "y": 16}).Content[0].Text; !strings.Contains(text, `"playable":"8,8..23,23"`) {
 		t.Fatalf("map gives %s", text)
 	}
-	if hut := commandReport(t, must("add_record", map[string]any{"kind": "Structure", "x": 16, "y": 9, "values": map[string]any{"kind": 5}})); hut["script_id"] == nil {
+	if hut := commandReport(t, must("add", map[string]any{"at": "Structure", "x": 16, "y": 9, "values": map[string]any{"kind": 5}})); hut["script_id"] == nil {
 		t.Fatalf("add_record of a structure reports %v", hut)
 	}
-	first := commandReport(t, must("add_record", map[string]any{"kind": "Unit", "x": 10, "y": 10, "values": map[string]any{"identity": 1}}))
-	second := commandReport(t, must("add_record", map[string]any{"kind": "Unit", "x": 14, "y": 14, "values": map[string]any{"identity": 1}}))
+	first := commandReport(t, must("add", map[string]any{"at": "Unit", "x": 10, "y": 10, "values": map[string]any{"identity": 1}}))
+	second := commandReport(t, must("add", map[string]any{"at": "Unit", "x": 14, "y": 14, "values": map[string]any{"identity": 1}}))
 	id, ok := second["script_id"].(float64)
 	if !ok || id <= 0 || id == first["script_id"] {
 		t.Fatalf("add_record reports script ids %v and %v", first["script_id"], second["script_id"])
@@ -87,7 +88,7 @@ func TestMapEditorMCPVictoryTriggerNamesTheUnitAddRecordReports(t *testing.T) {
 			Enabled bool
 		}
 	}
-	if err := json.Unmarshal([]byte(must("record", map[string]any{"kind": "Unit", "index": 1}).Content[0].Text), &read); err != nil || read.Record.ScriptID != int(id) {
+	if err := json.Unmarshal([]byte(must("read", map[string]any{"at": "Unit/1"}).Content[0].Text), &read); err != nil || read.Record.ScriptID != int(id) {
 		t.Fatalf("record gives script id %d, add_record %v: %v", read.Record.ScriptID, id, err)
 	}
 	readonly := false
@@ -97,10 +98,10 @@ func TestMapEditorMCPVictoryTriggerNamesTheUnitAddRecordReports(t *testing.T) {
 	if !readonly {
 		t.Fatal("record does not expose the script ID as a read-only field")
 	}
-	if r := tool("set_field", map[string]any{"kind": "Unit", "index": 1, "key": "script_id", "value": 77}); !r.IsError {
+	if r := tool("set", map[string]any{"at": "Unit/1", "fields": map[string]any{"script_id": 77}}); !r.IsError {
 		t.Fatal("set_field wrote the script ID")
 	}
-	must("add_record", map[string]any{"kind": "Unit", "x": 18, "y": 18, "values": map[string]any{"identity": 1, "group": 1}})
+	must("add", map[string]any{"at": "Unit", "x": 18, "y": 18, "values": map[string]any{"identity": 1, "group": 1}})
 	if m := mustMap(t, e.Document().SourceBytes); len(m.Units) != 3 || m.Units[0].GroupID != 1 || m.Units[1].GroupID != 2 || m.Units[2].GroupID != 1 {
 		t.Fatalf("the units' groups %+v", m.Units)
 	}
@@ -114,7 +115,7 @@ func TestMapEditorMCPVictoryTriggerNamesTheUnitAddRecordReports(t *testing.T) {
 			}
 		}
 	}
-	if err := json.Unmarshal([]byte(must("trigger_items", map[string]any{"verbose": true}).Content[0].Text), &items); err != nil {
+	if err := json.Unmarshal([]byte(must("read", map[string]any{"at": "Trigger", "verbose": true}).Content[0].Text), &items); err != nil {
 		t.Fatal(err)
 	}
 	listed, heroTop, group := false, false, false
@@ -131,18 +132,18 @@ func TestMapEditorMCPVictoryTriggerNamesTheUnitAddRecordReports(t *testing.T) {
 		t.Fatalf("trigger_items does not list unit %v for c.unitdead: %+v", id, items.Conditions)
 	}
 	victory := func(unit int64) map[string]any {
-		return map[string]any{"name": "Chief",
+		return map[string]any{"at": "Trigger", "name": "Chief",
 			"conditions": []any{map[string]any{"item": "c.unitdead", "params": []any{unit}}},
 			"actions":    []any{map[string]any{"item": "a.win"}}}
 	}
 	before := bytes.Clone(e.Document().SourceBytes)
-	if r := tool("write_trigger", victory(20001)); !r.IsError || !strings.Contains(r.Content[0].Text, "trigger_items") || !bytes.Equal(before, e.Document().SourceBytes) {
+	if r := tool("add", victory(20001)); !r.IsError || !strings.Contains(r.Content[0].Text, "read Trigger") || !bytes.Equal(before, e.Document().SourceBytes) {
 		t.Fatalf("write_trigger took unit 20001: %+v", r)
 	}
-	if r := tool("write_trigger", map[string]any{"name": "Missing group", "conditions": []any{map[string]any{"item": "c.groupcount", "params": []any{99, 0}, "comparison": 0}}, "actions": []any{map[string]any{"item": "a.win"}}}); !r.IsError || !bytes.Equal(before, e.Document().SourceBytes) {
+	if r := tool("add", map[string]any{"at": "Trigger", "name": "Missing group", "conditions": []any{map[string]any{"item": "c.groupcount", "params": []any{99, 0}, "comparison": 0}}, "actions": []any{map[string]any{"item": "a.win"}}}); !r.IsError || !bytes.Equal(before, e.Document().SourceBytes) {
 		t.Fatalf("write_trigger took group 99: %+v", r)
 	}
-	must("write_trigger", victory(int64(id)))
+	must("add", victory(int64(id)))
 	compiledMap := mustMap(t, e.Document().SourceBytes)
 	compiled, report, err := mapload.FirstGameScript.Compile(compiledMap, mapload.ScriptRefs{Units: mapload.ScriptUnits(compiledMap, nil)})
 	if err != nil || len(report.Unresolved) != 0 {
@@ -208,7 +209,7 @@ func TestMapEditorMCPVictoryTriggerNamesTheUnitAddRecordReports(t *testing.T) {
 		t.Fatal("the check does not name unit 12345")
 	}
 	must("paint", map[string]any{"plane": "height", "value": 2, "cells": [][]int{{12, 12}}})
-	must("new_map", map[string]any{"width": 64, "height": 64, "discard": true})
+	must("add", map[string]any{"at": "map", "width": 64, "height": 64, "discard": true})
 	if e.Dirty() || e.Document().Width != 64 || len(mustMap(t, e.Document().SourceBytes).Units) != 0 {
 		t.Fatal("new_map with discard kept the previous map")
 	}
@@ -221,14 +222,14 @@ func TestMapEditorMCPVictoryTriggerNamesTheUnitAddRecordReports(t *testing.T) {
 func TestMapEditorMCPRefusesTheBorderRingForPlacements(t *testing.T) {
 	e := agentEditor(t)
 	tool, must := editorMCP(t, e)
-	if r := commandReport(t, must("new_map", map[string]any{"width": 64, "height": 64})); r["playable"] != "8,8..55,55" {
+	if r := commandReport(t, must("add", map[string]any{"at": "map", "width": 64, "height": 64})); r["playable"] != "8,8..55,55" {
 		t.Fatalf("new_map reports %v", r)
 	}
 	before := bytes.Clone(e.Document().SourceBytes)
 	for _, c := range []commandCall{
-		{"add_record", map[string]any{"kind": "Unit", "x": 4, "y": 4, "values": map[string]any{"identity": 1}}},
-		{"add_record", map[string]any{"kind": "Structure", "x": 4, "y": 4, "values": map[string]any{"kind": 5}}},
-		{"add_drop_zone", map[string]any{"x": 4, "y": 4}},
+		{"add", map[string]any{"at": "Unit", "x": 4, "y": 4, "values": map[string]any{"identity": 1}}},
+		{"add", map[string]any{"at": "Structure", "x": 4, "y": 4, "values": map[string]any{"kind": 5}}},
+		{"add", map[string]any{"at": "zones", "x": 4, "y": 4}},
 	} {
 		r := tool(c.name, c.args)
 		if !r.IsError || !strings.Contains(r.Content[0].Text, "border ring") || !strings.Contains(r.Content[0].Text, "8,8..55,55") {
@@ -238,8 +239,8 @@ func TestMapEditorMCPRefusesTheBorderRingForPlacements(t *testing.T) {
 			t.Fatalf("%s %v changed the map", c.name, c.args)
 		}
 	}
-	must("add_record", map[string]any{"kind": "Unit", "x": 20, "y": 20, "values": map[string]any{"identity": 1}})
-	if r := tool("move_record", map[string]any{"kind": "Unit", "index": 0, "x": 60, "y": 20}); !r.IsError || !strings.Contains(r.Content[0].Text, "8,8..55,55") {
+	must("add", map[string]any{"at": "Unit", "x": 20, "y": 20, "values": map[string]any{"identity": 1}})
+	if r := tool("move", map[string]any{"at": "Unit/0", "x": 60, "y": 20}); !r.IsError || !strings.Contains(r.Content[0].Text, "8,8..55,55") {
 		t.Fatalf("move_record into the ring: %+v", r)
 	}
 	r := commandReport(t, must("paint", map[string]any{"plane": "height", "value": 6, "radius": 1, "cells": [][]int{{4, 4}}}))
@@ -253,7 +254,7 @@ func TestMapEditorMCPRefusesTheBorderRingForPlacements(t *testing.T) {
 	if bad := tool("paint", map[string]any{"plane": "height", "value": 2, "cells": [][]int{{4, 4}}, "verbose": nil}); !bad.IsError {
 		t.Fatal("paint accepted a null verbose flag")
 	}
-	r = commandReport(t, must("randomize", map[string]any{"plane": "heights"}))
+	r = commandReport(t, must("paint", map[string]any{"plane": "heights", "whole": true}))
 	if r["changed"] != true || r["cells"] != nil || r["cells_box"] == nil {
 		t.Fatalf("randomize without verbose reports %v", r)
 	}
@@ -277,8 +278,8 @@ func TestMapEditorMCPWarnsOfAStructureInTheBorderRing(t *testing.T) {
 	var ring []string
 	for _, f := range checkRows(t, must("check", map[string]any{})) {
 		if f.Rule == "structure-border" {
-			if f.Record == nil || *f.Record != (ui.RecordRef{Kind: "Structure", Index: 0}) {
-				t.Fatalf("the border finding names %+v", f.Record)
+			if f.Record != "Structure/0" {
+				t.Fatalf("the border finding names %q", f.Record)
 			}
 			ring = append(ring, f.Text)
 		}
@@ -290,7 +291,7 @@ func TestMapEditorMCPWarnsOfAStructureInTheBorderRing(t *testing.T) {
 	// edit's warnings also name; the border finding is structure 0's alone.
 	warned := func(index int) bool {
 		t.Helper()
-		r := commandReport(t, must("set_field", map[string]any{"kind": "Structure", "index": index, "key": "kind", "value": 1}))
+		r := commandReport(t, must("set", map[string]any{"at": fmt.Sprintf("Structure/%v", index), "fields": map[string]any{"kind": 1}}))
 		if r["changed"] != true {
 			t.Fatalf("set_field on structure %d reports %v", index, r)
 		}
@@ -298,7 +299,7 @@ func TestMapEditorMCPWarnsOfAStructureInTheBorderRing(t *testing.T) {
 		border := false
 		for _, f := range w {
 			row := f.(map[string]any)
-			if rec := row["record"].(map[string]any); rec["Kind"] != "Structure" || rec["Index"] != float64(index) {
+			if row["record"] != fmt.Sprintf("Structure/%d", index) {
 				t.Fatalf("the edit of structure %d warns of %v", index, row)
 			}
 			border = border || row["rule"] == "structure-border"

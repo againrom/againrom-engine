@@ -31,7 +31,7 @@ func readHeights(t *testing.T, must func(string, any) editormcp.Result, x0, y0, 
 		Min, Max  int
 		LabelZero int `json:"label_zero"`
 	}
-	if err := json.Unmarshal([]byte(must("heights", map[string]int{"x0": x0, "y0": y0, "x1": x1, "y1": y1}).Content[0].Text), &got); err != nil {
+	if err := json.Unmarshal([]byte(must("read", map[string]any{"at": "heights", "area": []int{x0, y0, x1, y1}}).Content[0].Text), &got); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(got.Range, []int{x0, y0, x1, y1}) || got.LabelZero != ui.HeightLabelZero || len(got.Rows) != y1-y0+1 {
@@ -45,7 +45,7 @@ func readHeights(t *testing.T, must func(string, any) editormcp.Result, x0, y0, 
 func TestMapEditorMCPHeightsReadTheStoredPlane(t *testing.T) {
 	e := agentEditor(t)
 	tool, must := editorMCP(t, e)
-	must("new_map", map[string]any{"width": 32, "height": 32})
+	must("add", map[string]any{"at": "map", "width": 32, "height": 32})
 	for _, stroke := range []map[string]any{
 		{"value": 5, "radius": 3, "cells": [][]int{{10, 10}, {12, 11}}},
 		{"mode": "level", "value": 30, "radius": 2, "cells": [][]int{{20, 12}}},
@@ -68,18 +68,18 @@ func TestMapEditorMCPHeightsReadTheStoredPlane(t *testing.T) {
 			t.Fatalf("%v: min/max %d/%d, plane %d/%d", stroke, low, high, slices.Min(plane), slices.Max(plane))
 		}
 	}
-	if r := tool("heights", map[string]int{"x0": 0, "y0": 0, "x1": 31, "y1": 31}); r.IsError {
+	if r := tool("read", map[string]any{"at": "heights", "area": []int{0, 0, 31, 31}}); r.IsError {
 		t.Fatal(r.Content[0].Text)
 	}
 	for _, bad := range []map[string]int{{"x0": 0, "y0": 0, "x1": 32, "y1": 0}, {"x0": 5, "y0": 0, "x1": 4, "y1": 0}} {
-		if r := tool("heights", bad); !r.IsError {
+		if r := tool("read", map[string]any{"at": "heights", "area": []int{bad["x0"], bad["y0"], bad["x1"], bad["y1"]}}); !r.IsError {
 			t.Fatalf("heights took %v", bad)
 		}
 	}
 	e2 := agentEditor(t)
 	tool2, must2 := editorMCP(t, e2)
-	must2("new_map", map[string]any{"width": 80, "height": 80})
-	if r := tool2("heights", map[string]int{"x0": 0, "y0": 0, "x1": 64, "y1": 63}); !r.IsError || !strings.Contains(r.Content[0].Text, "at most 4096") {
+	must2("add", map[string]any{"at": "map", "width": 80, "height": 80})
+	if r := tool2("read", map[string]any{"at": "heights", "area": []int{0, 0, 64, 63}}); !r.IsError || !strings.Contains(r.Content[0].Text, "at most 4096") {
 		t.Fatalf("a 65x64 read: %+v", r)
 	}
 }
@@ -90,7 +90,7 @@ func TestMapEditorMCPHeightsReadTheStoredPlane(t *testing.T) {
 func TestMapEditorMCPPaintReportsHeightsBeforeAndAfter(t *testing.T) {
 	e := agentEditor(t)
 	_, must := editorMCP(t, e)
-	must("new_map", map[string]any{"width": 32, "height": 32})
+	must("add", map[string]any{"at": "map", "width": 32, "height": 32})
 	before, _, _ := readHeights(t, must, 0, 0, 31, 31)
 	rep := commandReport(t, must("paint", map[string]any{"plane": "height", "mode": "smooth", "value": 12, "radius": 4, "cells": [][]int{{16, 16}}, "verbose": true}))
 	after, _, _ := readHeights(t, must, 0, 0, 31, 31)
@@ -129,7 +129,7 @@ func TestMapEditorMCPPaintReportsHeightsBeforeAndAfter(t *testing.T) {
 func TestMapEditorMCPStrokeOfThreeCentres(t *testing.T) {
 	e := agentEditor(t)
 	_, must := editorMCP(t, e)
-	must("new_map", map[string]any{"width": 40, "height": 40})
+	must("add", map[string]any{"at": "map", "width": 40, "height": 40})
 	before, _, _ := readHeights(t, must, 0, 0, 39, 39)
 	centres := [][]int{{8, 16}, {17, 16}, {26, 16}}
 	rep := commandReport(t, must("paint", map[string]any{"plane": "height", "value": 5, "radius": 4, "cells": centres}))
@@ -168,7 +168,7 @@ func TestMapEditorMCPStrokeOfThreeCentres(t *testing.T) {
 func TestMapEditorMCPShortResults(t *testing.T) {
 	e := agentEditor(t)
 	tool, must := editorMCP(t, e)
-	must("new_map", map[string]any{"width": 32, "height": 32})
+	must("add", map[string]any{"at": "map", "width": 32, "height": 32})
 	if r := tool("save", map[string]any{}); !r.IsError || !strings.Contains(r.Content[0].Text, "save_as") {
 		t.Fatalf("save on a new map: %+v", r)
 	}
@@ -194,14 +194,14 @@ func TestMapEditorMCPShortResults(t *testing.T) {
 	if strings.Contains(key, `"mode_help"`) || !strings.Contains(full, `"mode_help"`) || !strings.Contains(state, `"mode_help"`) || len(key)*3 > len(full) {
 		t.Fatalf("key %d chars, verbose %d, state %d", len(key), len(full), len(state))
 	}
-	if m := must("map", map[string]any{"x": 3, "y": 3}).Content[0].Text; strings.Contains(m, `"records"`) || !strings.Contains(m, `"record_counts"`) {
+	if m := must("read", map[string]any{"at": "map", "x": 3, "y": 3}).Content[0].Text; strings.Contains(m, `"records"`) || !strings.Contains(m, `"record_counts"`) {
 		t.Fatalf("map without verbose: %.300s", m)
 	}
-	if m := must("map", map[string]any{"x": 3, "y": 3, "verbose": true}).Content[0].Text; !strings.Contains(m, `"records"`) {
+	if m := must("read", map[string]any{"at": "map", "x": 3, "y": 3, "verbose": true}).Content[0].Text; !strings.Contains(m, `"records"`) {
 		t.Fatalf("map with verbose: %.300s", m)
 	}
-	items := must("trigger_items", map[string]any{}).Content[0].Text
-	every := must("trigger_items", map[string]any{"verbose": true}).Content[0].Text
+	items := must("read", map[string]any{"at": "Trigger"}).Content[0].Text
+	every := must("read", map[string]any{"at": "Trigger", "verbose": true}).Content[0].Text
 	if len(items)*10 > len(every) || !strings.Contains(items, `"hero_band"`) {
 		t.Fatalf("trigger_items %d chars, verbose %d", len(items), len(every))
 	}
@@ -211,9 +211,9 @@ func TestMapEditorMCPShortResults(t *testing.T) {
 // does not hold: an error the save asks about.
 func plantedError(t *testing.T, e *ui.MapEditor, must func(string, any) editormcp.Result) string {
 	t.Helper()
-	must("new_map", map[string]any{"width": 32, "height": 32, "discard": true})
-	rep := commandReport(t, must("add_record", map[string]any{"kind": "Unit", "x": 10, "y": 10, "values": map[string]any{"identity": 1}}))
-	must("write_trigger", map[string]any{"name": "Chief", "conditions": []any{map[string]any{"item": "c.unitdead", "params": []any{rep["script_id"]}}}, "actions": []any{map[string]any{"item": "a.win"}}})
+	must("add", map[string]any{"at": "map", "width": 32, "height": 32, "discard": true})
+	rep := commandReport(t, must("add", map[string]any{"at": "Unit", "x": 10, "y": 10, "values": map[string]any{"identity": 1}}))
+	must("add", map[string]any{"at": "Trigger", "name": "Chief", "conditions": []any{map[string]any{"item": "c.unitdead", "params": []any{rep["script_id"]}}}, "actions": []any{map[string]any{"item": "a.win"}}})
 	m, err := mapedit.New(e.Document().SourceBytes)
 	if err != nil {
 		t.Fatal(err)
@@ -345,12 +345,12 @@ func mcpTogether(t *testing.T, e *ui.MapEditor, calls ...map[string]any) []edito
 // its own route; none is refused because another runs.
 func TestMapEditorMCPCallsSentTogether(t *testing.T) {
 	e := agentEditor(t)
-	if r := mcpTogether(t, e, map[string]any{"name": "new_map", "arguments": map[string]any{"width": 32, "height": 32}}); r[0].IsError {
+	if r := mcpTogether(t, e, map[string]any{"name": "add", "arguments": map[string]any{"at": "map", "width": 32, "height": 32}}); r[0].IsError {
 		t.Fatal(r[0].Content[0].Text)
 	}
 	got := mcpTogether(t, e,
-		map[string]any{"name": "write_trigger", "arguments": map[string]any{"name": "Talk", "actions": []any{map[string]any{"item": "a.dialog", "params": []any{0}}}}},
-		map[string]any{"name": "write_message", "arguments": map[string]any{"action": 1, "parts": []any{map[string]any{"body": "Hello"}}}},
+		map[string]any{"name": "add", "arguments": map[string]any{"at": "Trigger", "name": "Talk", "actions": []any{map[string]any{"item": "a.dialog", "params": []any{0}}}}},
+		map[string]any{"name": "set", "arguments": map[string]any{"at": "Action/1", "parts": []any{map[string]any{"body": "Hello"}}}},
 		map[string]any{"name": "paint", "arguments": map[string]any{"plane": "height", "value": 3, "cells": [][]int{{9, 9}}}},
 	)
 	for i, r := range got {
@@ -368,16 +368,15 @@ func TestMapEditorMCPCallsSentTogether(t *testing.T) {
 func TestMapEditorMCPDialogueInOneCall(t *testing.T) {
 	e := agentEditor(t)
 	tool, must := editorMCP(t, e)
-	must("new_map", map[string]any{"width": 32, "height": 32})
-	rep := commandReport(t, must("write_trigger", map[string]any{"name": "Talk", "actions": []any{
+	must("add", map[string]any{"at": "map", "width": 32, "height": 32})
+	rep := commandReport(t, must("add", map[string]any{"at": "Trigger", "name": "Talk", "actions": []any{
 		map[string]any{"item": "a.dialog", "parts": []any{map[string]any{"body": "Hello"}, map[string]any{"body": "Again"}}}}}))
 	page, _ := rep["page"].(float64)
-	record, _ := rep["record"].(map[string]any)
-	if page <= 0 || record["Kind"] != "Trigger" || record["Index"] != 0.0 {
+	if page <= 0 || rep["record"] != "Trigger/0" {
 		t.Fatalf("dialogue report: %v", rep)
 	}
 	var parts struct{ Parts []struct{ Body string } }
-	if err := json.Unmarshal([]byte(must("messages", map[string]any{"page": page}).Content[0].Text), &parts); err != nil || len(parts.Parts) != 2 || parts.Parts[1].Body != "Again" {
+	if err := json.Unmarshal([]byte(must("read", map[string]any{"at": fmt.Sprintf("messages/%v", page)}).Content[0].Text), &parts); err != nil || len(parts.Parts) != 2 || parts.Parts[1].Body != "Again" {
 		t.Fatalf("page %v parts %+v", page, parts)
 	}
 	must("undo", map[string]any{})
@@ -388,7 +387,8 @@ func TestMapEditorMCPDialogueInOneCall(t *testing.T) {
 		{"name": "T", "actions": []any{map[string]any{"item": "a.win", "parts": []any{map[string]any{"body": "x"}}}}},
 		{"name": "T", "actions": []any{map[string]any{"item": "a.dialog", "params": []any{0, 0}, "parts": []any{map[string]any{"body": "x"}}}}},
 	} {
-		if r := tool("write_trigger", bad); !r.IsError {
+		bad["at"] = "Trigger"
+		if r := tool("add", bad); !r.IsError {
 			t.Fatalf("write_trigger took %v", bad)
 		}
 	}
@@ -398,8 +398,8 @@ func TestMapEditorMCPDialogueInOneCall(t *testing.T) {
 func TestMapEditorMCPMessageListHoldsEveryPage(t *testing.T) {
 	e := agentEditor(t)
 	_, must := editorMCP(t, e)
-	must("new_map", map[string]any{"width": 32, "height": 32})
-	must("write_trigger", map[string]any{"name": "Talk", "actions": []any{map[string]any{"item": "a.dialog", "params": []any{0}}}})
+	must("add", map[string]any{"at": "map", "width": 32, "height": 32})
+	must("add", map[string]any{"at": "Trigger", "name": "Talk", "actions": []any{map[string]any{"item": "a.dialog", "params": []any{0}}}})
 	dir := t.TempDir()
 	path := filepath.Join(dir, "m.alm")
 	must("save_as", map[string]any{"path": path})
@@ -412,9 +412,9 @@ func TestMapEditorMCPMessageListHoldsEveryPage(t *testing.T) {
 		}
 	}
 	must("open", map[string]any{"path": path, "discard": true})
-	var list []struct{ Page int }
-	if err := json.Unmarshal([]byte(must("messages", map[string]any{}).Content[0].Text), &list); err != nil || len(list) != 14 {
-		t.Fatalf("messages lists %d pages: %v", len(list), err)
+	var list struct{ Messages []struct{ Page int } }
+	if err := json.Unmarshal([]byte(must("read", map[string]any{"at": "messages"}).Content[0].Text), &list); err != nil || len(list.Messages) != 14 {
+		t.Fatalf("messages lists %d pages: %v", len(list.Messages), err)
 	}
 	var rec struct {
 		Fields []struct {
@@ -422,7 +422,7 @@ func TestMapEditorMCPMessageListHoldsEveryPage(t *testing.T) {
 			Choices []struct{ Value int }
 		}
 	}
-	if err := json.Unmarshal([]byte(must("record", map[string]any{"kind": "Action", "index": 1, "verbose": true}).Content[0].Text), &rec); err != nil {
+	if err := json.Unmarshal([]byte(must("read", map[string]any{"at": "Action/1", "verbose": true}).Content[0].Text), &rec); err != nil {
 		t.Fatal(err)
 	}
 	pages := 0
@@ -456,7 +456,7 @@ func TestMapEditorMCPUnitChoiceNamesItsDefinition(t *testing.T) {
 	}
 	must("open", map[string]any{"path": path, "discard": true})
 	var items struct{ Units []ui.InspectionChoice }
-	if err := json.Unmarshal([]byte(must("trigger_items", map[string]any{}).Content[0].Text), &items); err != nil {
+	if err := json.Unmarshal([]byte(must("read", map[string]any{"at": "Trigger"}).Content[0].Text), &items); err != nil {
 		t.Fatal(err)
 	}
 	want := map[int64]string{7: "; definition: Humans row 1, row", 8: "; definition 999: no Humans row", 9: ""}
@@ -474,7 +474,7 @@ func TestMapEditorMCPUnitChoiceNamesItsDefinition(t *testing.T) {
 		t.Fatalf("no choice for units %v in %+v", want, items.Units)
 	}
 	var rec struct{ Record ui.InspectionRecord }
-	if err := json.Unmarshal([]byte(must("record", map[string]any{"kind": "Unit", "index": 0}).Content[0].Text), &rec); err != nil || rec.Record.Definition != "definition: Humans row 1, row" {
+	if err := json.Unmarshal([]byte(must("read", map[string]any{"at": "Unit/0"}).Content[0].Text), &rec); err != nil || rec.Record.Definition != "definition: Humans row 1, row" {
 		t.Fatalf("unit record definition %q: %v", rec.Record.Definition, err)
 	}
 }
@@ -491,7 +491,7 @@ func TestMapEditorMCPSaveLeavesAnOpenPrompt(t *testing.T) {
 	}
 	e := agentEditor(t)
 	tool, must := editorMCP(t, e)
-	must("new_map", map[string]any{"width": 32, "height": 32})
+	must("add", map[string]any{"at": "map", "width": 32, "height": 32})
 	if err := e.Key("saveas"); err != nil {
 		t.Fatal(err)
 	}
@@ -509,7 +509,7 @@ func TestMapEditorMCPSaveLeavesAnOpenPrompt(t *testing.T) {
 
 	n := agentEditor(t)
 	ntool, nmust := editorMCP(t, n)
-	nmust("new_map", map[string]any{"width": 32, "height": 32})
+	nmust("add", map[string]any{"at": "map", "width": 32, "height": 32})
 	if r := ntool("save", map[string]any{}); !r.IsError || !strings.Contains(r.Content[0].Text, "save_as") {
 		t.Fatalf("save on a map with no file: %+v", r)
 	}

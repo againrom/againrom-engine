@@ -138,7 +138,7 @@ func TestMapEditorMCPKeepsRealModelHistoryAndSavedBytes(t *testing.T) {
 		t.Fatal("dirty Open discarded work")
 	}
 	must("key", map[string]string{"name": "escape"})
-	must("map", map[string]int{"x": 13, "y": 14})
+	must("read", map[string]any{"at": "map", "x": 13, "y": 14})
 	if result := tool("save_as", map[string]string{"path": source}); result.IsError {
 		t.Fatalf("Save As over the map's own file: %+v", result)
 	}

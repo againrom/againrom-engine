@@ -15,7 +15,7 @@ import (
 // keys are the file's: a language code, or a language code and a hero
 // variant key joined by an underscore. A reply links to the map's actions
 // by number (do) and to condition rows by their node numbers or a starting
-// hero word (when); new conditions and actions are written as write_trigger
+// hero word (when); new conditions and actions are written as add at Trigger
 // rows, as the window's new-action route writes them.
 
 // dialogueArgs is one dialogue as the tools read and write it.
@@ -59,7 +59,7 @@ type dialogueNodeArgs struct {
 	Name    string            `json:"name,omitempty"`
 	Text    map[string]string `json:"text"`
 	Speaker *int              `json:"speaker,omitempty"`
-	// SpeakerUnit is write_dialogue's speaker given as a unit; a read gives
+	// SpeakerUnit is a speaker given as a unit; a read gives
 	// the record number.
 	SpeakerUnit *int                `json:"speaker_unit,omitempty"`
 	Next        int                 `json:"next,omitempty"`
@@ -371,7 +371,7 @@ func dialogueToArgs(name string, d DialogueData) dialogueArgs {
 }
 
 func (e *MapEditor) decodeWriteDialogue(raw json.RawMessage) (dialogueWrite, error) {
-	a, err := decodeArgs[dialogueArgs](raw, editorCommandArgs("write_dialogue"))
+	a, err := decodeArgs[dialogueArgs](raw, mapKeys("name nodes ?folder"))
 	if err != nil {
 		return dialogueWrite{}, err
 	}
@@ -399,7 +399,7 @@ func (e *MapEditor) decodeWriteDialogue(raw json.RawMessage) (dialogueWrite, err
 }
 
 func (e *MapEditor) decodeDeleteDialogue(raw json.RawMessage) (DialogueRef, error) {
-	a, err := decodeArgs[DialogueRef](raw, editorCommandArgs("delete_dialogue"))
+	a, err := decodeArgs[DialogueRef](raw, mapKeys("name ?folder"))
 	if err != nil {
 		return DialogueRef{}, err
 	}
@@ -414,7 +414,7 @@ func (e *MapEditor) decodeDeleteDialogue(raw json.RawMessage) (DialogueRef, erro
 // mod: each name, its node count and its users, the triggers that start it
 // with their starting actions or the tavern rows that name it.
 func (e *MapEditor) readDialogues(raw json.RawMessage) (any, error) {
-	a, err := decodeArgs[struct{ Folder string }](raw, editorCommandArgs("dialogues"))
+	a, err := decodeArgs[struct{ Folder string }](raw, mapKeys("?folder"))
 	if err != nil {
 		return nil, err
 	}
@@ -442,10 +442,10 @@ func dialogueUsersOut(users []DialogueUser) []DialogueUser {
 	return users
 }
 
-// readDialogue is one dialogue as write_dialogue takes it, with the triggers
+// readDialogue is one dialogue as set takes it, with the triggers
 // that start it.
 func (e *MapEditor) readDialogue(raw json.RawMessage) (any, error) {
-	a, err := decodeArgs[DialogueRef](raw, editorCommandArgs("read_dialogue"))
+	a, err := decodeArgs[DialogueRef](raw, mapKeys("name ?folder"))
 	if err != nil {
 		return nil, err
 	}

@@ -48,7 +48,7 @@ func TestEditorCommandToolsComeFromTheTable(t *testing.T) {
 	e := newMapEditorFixture(t)
 	server := e.EnableMCP(0)
 	defer e.CloseMCP()
-	for _, name := range []string{"read_items", "write_files", "mod_fields", "set_mod_field"} {
+	for _, name := range []string{"read_items", "write_files", "mod_fields", "set_mod_field", "map", "new_map", "add_record", "set_field", "set_fields", "set_object", "move_record", "clone_record", "delete_record", "set_drop_cell", "add_drop_zone", "move_drop_zone", "delete_drop_zone", "write_trigger", "copy_trigger", "move_records", "delete_records", "apply_to_records", "copy_records", "paste_into_map", "copy_between_maps", "move_area", "set_units_group", "add_stock", "add_item_recipe", "write_message", "add_box_area", "set_goal_target", "set_map_field", "randomize", "resize_map", "add_global", "name_variable", "move_variables", "set_texts_inside", "set_layer", "fold_script", "write_dialogue", "delete_dialogue", "record", "records", "select_records", "heights", "add_steps", "brushes", "trigger_items", "map_fields", "goals", "messages", "unit_settings", "dialogues", "read_dialogue", "search"} {
 		if _, ok := byName[name]; ok {
 			t.Fatal(name)
 		}
@@ -78,14 +78,14 @@ func TestEditorUnitSettingsToolPreviewsWithoutWriting(t *testing.T) {
 		Unit   int
 		Fields []struct{ Value string }
 	}
-	if err := json.Unmarshal([]byte(p.tool(t, "unit_settings", map[string]any{"index": 0, "fields": []any{map[string]any{"key": "a", "value": 42}}}).Content[0].Text), &out); err != nil {
+	if err := json.Unmarshal([]byte(p.tool(t, "read", map[string]any{"at": "Unit/0", "preview": []any{map[string]any{"key": "a", "value": 42}}}).Content[0].Text), &out); err != nil {
 		t.Fatal(err)
 	}
 	if out.Unit != 0 || len(out.Fields) == 0 || out.Fields[len(out.Fields)-1].Value != "Carrier 42" {
 		t.Fatalf("unit_settings answers %+v", out)
 	}
-	for _, bad := range []map[string]any{{"index": 99}, {"index": 0, "fields": []any{map[string]any{"key": "a", "text": "x"}}}} {
-		b := p.request(t, "tools/call", map[string]any{"name": "unit_settings", "arguments": bad})
+	for _, bad := range []map[string]any{{"at": "Unit/99", "preview": map[string]any{}}, {"at": "Unit/0", "preview": []any{map[string]any{"key": "a", "value": "x"}}}} {
+		b := p.request(t, "tools/call", map[string]any{"name": "read", "arguments": bad})
 		var r editormcp.Result
 		if json.Unmarshal(b, &r) != nil || !r.IsError {
 			t.Fatalf("unit_settings %v accepted: %s", bad, b)
@@ -104,7 +104,7 @@ func TestEditorCommandToolsRefuseBadArgumentsAndKeepTheMap(t *testing.T) {
 	p := newMCPPipe(t, e)
 	doc := e.doc
 	unit := func(extra map[string]any) map[string]any {
-		a := map[string]any{"kind": "Unit", "index": 3, "x": 10, "y": 30}
+		a := map[string]any{"at": "Unit/3", "x": 10, "y": 30}
 		for k, v := range extra {
 			if v == "drop" {
 				delete(a, k)
@@ -118,13 +118,13 @@ func TestEditorCommandToolsRefuseBadArgumentsAndKeepTheMap(t *testing.T) {
 		name string
 		args any
 	}{
-		{"move_record", map[string]any{}}, {"move_record", unit(map[string]any{"y": "drop"})}, {"move_record", unit(map[string]any{"typo": 1})},
-		{"move_record", unit(map[string]any{"x": nil})}, {"move_record", unit(map[string]any{"x": "one"})}, {"move_record", unit(map[string]any{"x": 50})},
-		{"move_record", unit(map[string]any{"index": 99})}, {"paint", map[string]any{"plane": "lava", "cells": [][]int{{1, 1}}}},
-		{"new_map", map[string]any{"width": 0, "height": 32}}, {"undo", map[string]any{"steps": 1}}, {"randomize", map[string]any{"plane": "terrain", "seed": 1}},
-		{"set_map_field", map[string]any{"scope": "package", "key": "folder", "value": "x"}}, {"record", map[string]any{"kind": "Unit", "index": 99}},
-		{"move_records", map[string]any{"records": []any{}, "dx": 1, "dy": 0}}, {"set_units_group", map[string]any{"units": []int{3}, "group": -2}},
-		{"write_message", map[string]any{"parts": []any{map[string]any{"body": "x"}}}}, {"add_box_area", map[string]any{"area": []int{3, 3, 1, 1}}},
+		{"move", map[string]any{}}, {"move", unit(map[string]any{"y": "drop"})}, {"move", unit(map[string]any{"typo": 1})},
+		{"move", unit(map[string]any{"x": nil})}, {"move", unit(map[string]any{"x": "one"})}, {"move", unit(map[string]any{"x": 50})},
+		{"move", unit(map[string]any{"at": "Unit/99"})}, {"paint", map[string]any{"plane": "lava", "cells": [][]int{{1, 1}}}},
+		{"add", map[string]any{"at": "map", "width": 0, "height": 32}}, {"undo", map[string]any{"steps": 1}}, {"paint", map[string]any{"plane": "terrain", "seed": 1, "whole": true}},
+		{"set", map[string]any{"at": "map/package", "fields": map[string]any{"folder": "x"}}}, {"read", map[string]any{"at": "Unit/99"}},
+		{"move", map[string]any{"at": "selection", "records": []any{}, "by": []int{1, 0}}}, {"set", map[string]any{"at": "groups", "units": []int{3}, "group": -2}},
+		{"set", map[string]any{"at": "messages", "parts": []any{map[string]any{"body": "x"}}}}, {"add", map[string]any{"at": "box", "area": []int{3, 3, 1, 1}}},
 	} {
 		var result editormcp.Result
 		b := p.request(t, "tools/call", map[string]any{"name": tc.name, "arguments": tc.args})
@@ -136,14 +136,14 @@ func TestEditorCommandToolsRefuseBadArgumentsAndKeepTheMap(t *testing.T) {
 		}
 	}
 	var report struct {
-		Changed bool       `json:"changed"`
-		Record  *RecordRef `json:"record"`
-		Dirty   bool       `json:"dirty"`
+		Changed bool   `json:"changed"`
+		Record  string `json:"record"`
+		Dirty   bool   `json:"dirty"`
 	}
-	if err := json.Unmarshal([]byte(p.tool(t, "move_record", unit(nil)).Content[0].Text), &report); err != nil {
+	if err := json.Unmarshal([]byte(p.tool(t, "move", unit(nil)).Content[0].Text), &report); err != nil {
 		t.Fatal(err)
 	}
-	if !report.Changed || report.Record == nil || *report.Record != (RecordRef{Kind: "Unit", Index: 3}) || !report.Dirty {
+	if !report.Changed || report.Record != "Unit/3" || !report.Dirty {
 		t.Fatalf("move report %+v", report)
 	}
 	if probe.index != 3 || e.Document().Records[3].Cell != image.Pt(10, 30) {
@@ -151,7 +151,7 @@ func TestEditorCommandToolsRefuseBadArgumentsAndKeepTheMap(t *testing.T) {
 	}
 	e.pathFallback(0, nil)
 	var result editormcp.Result
-	b := p.request(t, "tools/call", map[string]any{"name": "move_record", "arguments": unit(map[string]any{"x": 11})})
+	b := p.request(t, "tools/call", map[string]any{"name": "move", "arguments": unit(map[string]any{"x": 11})})
 	if json.Unmarshal(b, &result) != nil || !result.IsError || !strings.Contains(string(b), "prompt") || e.Document().Records[3].Cell != image.Pt(10, 30) {
 		t.Fatalf("a command ran through the open path prompt: %s", b)
 	}
@@ -192,13 +192,11 @@ func newWalkEditor(t *testing.T) (*MapEditor, *walkHost) {
 func TestEditorAddRecordAndAddStepsUseTheRecordBuilder(t *testing.T) {
 	e, host := newWalkEditor(t)
 	pipe := newMCPPipe(t, e)
-	steps := pipe.tool(t, "add_steps", map[string]any{"kind": "Sack"})
+	steps := pipe.tool(t, "read", map[string]any{"at": "Sack", "new": true})
 	if steps.IsError || !strings.Contains(fmt.Sprint(steps), "item") {
 		t.Fatalf("add_steps: %+v", steps)
 	}
-	res := pipe.tool(t, "add_record", map[string]any{
-		"kind": "Sack", "x": 25, "y": 20, "values": map[string]any{"item": []int{2, 1}},
-	})
+	res := pipe.tool(t, "add", map[string]any{"at": "Sack", "x": 25, "y": 20, "values": map[string]any{"item": []int{2, 1}}})
 	want := InspectionNewRecord{Kind: KindSack, HasCell: true, Cell: image.Pt(25, 20),
 		Values: []InspectionFieldValue{{Key: "item", Value: 2}, {Key: "item", Value: 1}}}
 	if res.IsError || len(host.added) != 1 || !reflect.DeepEqual(host.added[0], want) {

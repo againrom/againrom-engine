@@ -66,7 +66,7 @@ func (e *MapEditor) trapAreaDrawn(box image.Rectangle) {
 	}
 }
 
-// trapAreaOf is add_record's trap area: area as x0,y0,x1,y1 and the values
+// trapAreaOf is a new trap area: area as x0,y0,x1,y1 and the values
 // spell and power. The power step is asked as the Add window asks it of the
 // trap template and the spell: a power it does not ask is refused, and a
 // power left out takes the step's default.

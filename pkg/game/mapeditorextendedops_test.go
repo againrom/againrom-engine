@@ -237,19 +237,16 @@ func TestMessagePageAndWriteTriggerRefuseExtendedOperations(t *testing.T) {
 	t.Run("ROM1-write_trigger-command", func(t *testing.T) {
 		e := agentEditor(t)
 		tool, must := editorMCP(t, e)
-		must("new_map", map[string]any{"width": 32, "height": 32})
+		must("add", map[string]any{"at": "map", "width": 32, "height": 32})
 		s := formHost(e)
 		why := extendedRefusal(s, teleportRow, 1)
 		before := bytes.Clone(e.Document().SourceBytes)
 		undoBefore := len(s.undoWorkspace)
 		pagesBefore := len(s.workspace.Pages)
-		r := tool("write_trigger", map[string]any{
-			"name": "Hop",
-			"actions": []any{
-				map[string]any{"item": "a.dialog", "parts": []any{map[string]any{"body": "Hello"}}},
-				map[string]any{"item": "a.teleport", "params": []any{[]int{5, 5}, []int{10, 10}}},
-			},
-		})
+		r := tool("add", map[string]any{"at": "Trigger", "name": "Hop", "actions": []any{
+			map[string]any{"item": "a.dialog", "parts": []any{map[string]any{"body": "Hello"}}},
+			map[string]any{"item": "a.teleport", "params": []any{[]int{5, 5}, []int{10, 10}}},
+		}})
 		if !r.IsError || len(r.Content) == 0 || !strings.Contains(r.Content[0].Text, why) {
 			t.Fatalf("write_trigger answered %+v, want error containing %q", r, why)
 		}

@@ -138,7 +138,6 @@ remain in the state and require the same confirmation as local input.
 | `cell` | `{"x":10,"y":12}` | Calls `ShowCell`, then `CellPoint`; returns window `x,y`. |
 | `state` | `{}` | Status, message, panel, popup, prompt, Help/report, dropdown, groups, tree (the left panel's rows, empty while it is minimized), selection, object fields, dirty flag, path and window size. |
 | `frame` | `{}` | Reads the editor's drawn window after Draw, including the agent pointer. It does not call the diagnostic snapshot composer. |
-| `map` | `{"x":10,"y":12}`; optional `verbose` | Without `verbose`: `width`, `height`, `playable` (the cells inside the border ring, `x0,y0..x1,y1`), `cell` (the cell's terrain, height, objects, overlay, passability and border flag; a missing plane is null or marked unknown) and `record_counts` (the count of each record group). It lists no players, units, structures or loot. With `"verbose":true` it lists them, with the other records (`records`) and the script nodes and triggers (`script`), instead of `record_counts`; the `records` tool lists the records meeting a cell range. |
 | `open_maps` | `{}` | The open maps in tab order: `caption` (the tab's, with the star of unsaved changes), `path`, `mission` (the mod's mission number, 0 for none), `dirty` (the map's own unsaved changes) and `shown`. With a mod open several maps stay open; the document every other tool reads and edits is the map shown. |
 | `show_map` | `{"map":0}`; optional `verbose` | Shows the open map at that place of `open_maps`, as a click on its tab does. The map left stays open with its view, selection, changes and history. |
 | `open` | `{"path":"C:\\Maps\\map.alm"}`; optional `discard`, `verbose` | Uses the window's typed Open prompt. With a mod open the map opens beside the open maps, and a map already open is shown. A map of no mod saves the open mod whole and closes it: what that save left out, each part with its `why`, and the recovery copy that holds it are in `closed_mod`. Otherwise unsaved changes, those of a mod with no map open too, still ask before replacing the document; with `"discard":true` the question is answered as its Open button does and the changes are dropped. |
@@ -218,16 +217,16 @@ the others. `import` then gives how many were taken, how many the mod had alread
 each one not taken with the reason.
 
 An edit answers a JSON report: `changed`, `record` (the record the call
-names, as `{"Kind","Index"}`), `script_id` (when that record is a unit or
+names, as an address such as `Unit/3`), `script_id` (when that record is a unit or
 structure: the number a script parameter names it by), `dirty`, `can_undo`,
 `can_redo`, `message` (the status line), `prompt_open`, `cells` (up to 1024
 changed cells as `[x,y]`) with `cells_total`, `cells_box` (the changed
 cells' bounding cells `[x0,y0,x1,y1]`, corners included), `planes` (the
 count of changed cells per plane: `terrain`, `passability`, `height`,
-`objects`), `records` (up to 256 changed records) with `records_total`, and
+`objects`), `records` (the addresses of up to 256 changed records) with `records_total`, and
 `warnings`: the map check's findings (see `check`) on the records the edit
 changed or names, each with its `rule`, `error`, `text`, `record` and
-`cell`. `paint` and `randomize` list `cells` only with `"verbose":true`;
+`cell`. `paint` lists `cells` only with `"verbose":true`;
 without it they answer the count, the box and the planes. A height `paint`
 also answers `height_change`: `cells` (the cells the brush covered),
 `changed` (those whose height changed), `box` (the covered cells' bounding
@@ -236,65 +235,30 @@ before); with `"verbose":true`, `heights` lists up to 1024 covered cells as
 `[x,y,before,after]`. A drop zone edit answers `drop_zone`: `zone` (its
 number from 0), `cell`, `zones` (the count after the edit) and `removed`.
 An edit of several records at once
-(`move_records`, `delete_records`, `copy_records`, `move_area`) also
-answers `selected` (the records the selection holds after it), `note` (the
+(`move` and `remove` at `selection`, `copy`, `move` of an area) also
+answers `selected` (the addresses the selection holds after it), `note` (the
 selection's status text) and `refusals` (a reason per record the host
 refused). A message edit answers `page`, the message page it wrote. The
 report compares what the map
 stores before and after the call: each cell's tile word, its passability
 bit, height and object byte, and each record's stored bytes, so a field
 change names its record. A call that changes nothing reports `changed`
-false and no cells or records. `new_map` names `width`, `height` and
+false and no cells or records. `at` is the address of the record or drop zone
+the call made or changed. `add` at `map` names `width`, `height` and
 `playable` instead. A number field that stores 0 as "inherit" refuses a typed 0 with
-the field prompt's words; a field entry without `value` is the prompt's
-empty text and inherits.
+the field prompt's words; an empty string is the prompt's empty text and
+inherits.
 
 | Tool | Arguments | Window route |
 | --- | --- | --- |
-| `new_map` | `width`, `height`; optional `altitude` (0..126, default 64), `multiplayer`, `discard` | The catalogue's New question. Sizes are multiples of 8 from 32 to 256. Unsaved changes still ask; `"discard":true` drops them as the question's Open button does. |
-| `open_catalog_map` | optional `name`, `discard` | The Map window's catalogue list: the choosable row whose text, trimmed, is `name`, opened as Enter on that row does, whether the catalogue is shown or not (it opens first). Without `name` the call only lists the choosable rows' names in `maps` and changes nothing; a name no row matches is refused. Unsaved changes still ask; `"discard":true` drops them as `new_map` does. A row that opens a map answers `changed`, `width`, `height` and `playable`; `map` names the row. |
-| `open_recent` | optional `kind` (`map`, `mod`), `n`, `discard` | A press on line `n`, from 1, of the start page's last maps or last mods, whether the page is shown or not. Without `n` the call lists both, `maps` and `mods`, each line with `n`, `name`, the title `mod` of the mod a map lay in, `gone` for a file that is not there and `reading` while the disk has not answered for it, and changes nothing. No path is told; `message` says when a map opened without the mod it lay in. What does not open is an error, and the start page shows why. Unsaved changes are asked about as from the window; `"discard":true` drops them as `new_map` does. |
+| `open_catalog_map` | optional `name`, `discard` | The Map window's catalogue list: the choosable row whose text, trimmed, is `name`, opened as Enter on that row does, whether the catalogue is shown or not (it opens first). Without `name` the call only lists the choosable rows' names in `maps` and changes nothing; a name no row matches is refused. Unsaved changes still ask; `"discard":true` drops them as `add` at `map` does. A row that opens a map answers `changed`, `width`, `height` and `playable`; `map` names the row. |
+| `open_recent` | optional `kind` (`map`, `mod`), `n`, `discard` | A press on line `n`, from 1, of the start page's last maps or last mods, whether the page is shown or not. Without `n` the call lists both, `maps` and `mods`, each line with `n`, `name`, the title `mod` of the mod a map lay in, `gone` for a file that is not there and `reading` while the disk has not answered for it, and changes nothing. No path is told; `message` says when a map opened without the mod it lay in. What does not open is an error, and the start page shows why. Unsaved changes are asked about as from the window; `"discard":true` drops them as `add` at `map` does. |
 | `forget_recent` | `kind` (`map`, `mod`), `n` | The Take off button: line `n` leaves its list, its file stays. Answers both lists. |
-| `paint` | `plane` (`terrain`, `height`, `objects`, `passability`, `bridge`), `cells` (`[[x,y],...]`, the stroke in order); optional `value`, `radius` (default 0), `shape` (`circle`, `square`), `fill` (`pattern`, `random`, `variant`), `variant`, `pool` and `mask` (`all`, `water`) for terrain; `set`, `flat`, `mode` (`step`, `level`, `smooth`) for height; `forest` (`{"kinds":[...],"share":25,"thin":false}`) for objects; `verbose` | One brush stroke. `pool` lists the variants (from 0, as `variant` counts) a `random` fill draws from; left out or empty, it draws from all. `mask` `water` makes a terrain stroke paint only the cells whose ground is water, the game's or a mod ground of the water kind; any other cell changes only where the corner rule needs it for the painted cells. `value` is a terrain class or object code from `brushes`, a height change (-31..31, not 0), the height with `set`, or 1 to close and 0 to open a cell. With `forest` the stroke is the object brush's Forest stroke and `value` is left out: it plants the object classes `kinds` over `share` per cent (1..100, default 25) of the open cells it covers, or with `thin` removes that share of those classes. A forest stroke draws from the window's stroke seed, so two strokes over one map plant different cells. A height stroke works as Height brush below states. `bridge` is the Bridge brush's drag: `value` 1 lays bridge structures over the cells the stroke covers, as the left button does, and 0 takes them away, as the right button does; each centre covers a rectangle of at least 3x2 cells, `2*radius+1` on a side, and `shape` is refused. As for the other planes, the cells between two centres are not filled, so a span takes every cell on it. |
-| `add_record` | `kind`; optional `x`, `y` for a record on a cell; optional `values` by step key; `parts` for a `Message`; `area` (`[x0,y0,x1,y1]`) for an `Enchantment` trap area | The Add window, step by step with its defaults and checks. `add_steps` lists the steps and choices. A unit's steps are identity (who the unit is: a creature's Units row, a person's Humans row or a named character's NPC record, each choice's value as `add_steps` lists it), owner, group and cell; a unit, structure or drop zone is refused on a cell of the border ring. Kinds: `Enchantment`, `Unit`, `Structure`, `Sack`, `Player`, `Trigger`, `Action`, `Condition`, `Message`. A `Message` takes `parts` alone (see `write_message`) and adds a new message page and an action that shows it, as the Add window's New message and the message editor's Apply do. An `Enchantment` with `area` instead of `x`, `y` is the trap area tool's drag on the Traps and spells palette: a trap of the first trap template on every cell of the area, as one edit and one trap set that Del removes whole. `values` holds `spell` and `power` alone; `power` is refused for a spell that takes none and takes the step's default when left out. An area over cell 0,0 or off the map is refused with the window's words. |
-| `set_field` | `kind`, `index`, `key`; `value` (number) or `text` | The field prompt (F). `record` lists the keys. A structure's own name, like a unit's, is the text field `name`, kept in the map's page `structures.txt` (`units.txt` for a unit); an empty text returns the class's name. A unit's `identity` takes an identity value: the kind in the high 32 bits (0 creature, 1 person, 2 named character) and, in the low 32 bits, the Units row, the Humans row or the npc record; `record` and `add_steps` list each value. A unit's `class`, `tier`, `definition`, `npc` and `npcflag` are read-only, and `set_field` refuses them with "the unit's ... key is read-only"; the identity writes them. |
-| `set_fields` | `kind`, `index`, `fields` (a list of `{"key","value"}` for a number or `{"key","text"}` for a text) | A script record popup's Apply: one edit. |
-| `set_object` | `kind`, `index`; optional `fields`, `cell` (`[x,y]`) | The object popup's Apply: fields and a move as one edit. |
-| `move_record` | `kind`, `index`, `x`, `y` | A drag on the map. A unit or structure is refused on a cell of the border ring. |
-| `clone_record` | `kind`, `index`, `x`, `y` | Clone (C) and a click. Units, structures and sacks; a unit or structure is refused on a cell of the border ring. |
-| `delete_record` | `kind`, `index` | Del. |
-| `set_drop_cell` | `x`, `y` | The drop tool (D) on a map without drop zones. A cell of the border ring is refused. On a map that keeps drop zones it is refused, naming `add_drop_zone`, `move_drop_zone` and `delete_drop_zone`. |
-| `add_drop_zone`, `move_drop_zone`, `delete_drop_zone` | `x`, `y`; `zone` (from 0) | The drop tool's click, drag and Del. A drop zone is a drop action of the map's script, so the report's `records` names an `Action`; its `drop_zone` names the zone. A cell of the border ring is refused. |
-| `write_trigger` | `name`, `actions`; optional `conditions`, `once` (default true), `index` (default -1 adds a trigger) | The trigger wizard's Apply. Each row is `{"item", "params"}`, a condition also `comparison` when its comparison is chosen; `trigger_items` lists the items. A parameter is an integer (a `register` or `entry` parameter takes its number only; the wizard shows the names, and `read` scope `documents` reads them), `[x,y]` for a cell, `[x1,y1,x2,y2]` for an area, or a text: a dialogue file's name for a `dialogue` parameter, checked as the wizard checks the typed name, or a global's name for a `global` parameter (a global also takes its number; `trigger_items` lists the globals under the parameter's `choices`, `add_global` adds one). Two rows share the key `a.dialog`: a dialog from a message page (`source` 0) and from a dialogue file (`source` 1, then the dialogue's name); the row is the first of them that takes the parameters, so `[1, "talk"]` starts the dialogue file `talk`. A unit or group parameter is one of the choices `trigger_items` lists, or a unit of the hero band 10001..11000; any other value is refused. One action row of a call whose item shows a message page (`a.dialog`) may carry `parts`, as `write_message` takes them, and leave the message parameter out: the trigger and the new page its action shows are one edit and one Undo step, as the wizard's message editor writes them. The place that allows this is `writeTriggerDialogue` in `pkg/ui/mapeditorcommands.go`. |
-| `copy_trigger` | `index` | The trigger window's Copy and the Tools menu's Copy trigger. The copy stands right after trigger `index`, the later triggers one index on; it has the original's pairs, comparisons, groups and fire-once flag, new conditions and actions of its own with the original's operations and parameters, and the name with the copy mark. Each message action of the copy shows a new page holding the text of the original's page at the copy, so a text written to either page later leaves the other. One edit and one Undo step, which removes the copy and its pages. A trigger with a drop action is refused with the reason and nothing is written. |
-| `move_records` | `records` (`[{"kind","index"},...]`), `dx`, `dy` | A drag of a selection: units, structures and sacks move together as one edit. A record that would leave the map, enter the border ring (a unit or structure) or enter a closed cell is not moved: the report's `refusals` names it, as the window's drag does, and the other records move in the same step. |
-| `delete_records` | `records` | Del on a selection. |
-| `copy_records` | `records` or `area` (`[x0,y0,x1,y1]`, corners included); `x`, `y` | Ctrl+C and a Ctrl+V click on the same map. The copy's top-left lands on `x,y`. An area copy also carries the area's tiles, heights and objects. |
-| `paste_into_map` | `map` (its place in `open_maps`, not the map shown), `records` or `area`, `x`, `y` | Ctrl+C on the map shown, a click on map `map`'s tab and a Ctrl+V click there: the copy lands with its top-left on `x,y` of that map as one edit of that map, and that map is then shown, so `undo` takes the paste back from its own history. A pasted unit's group takes a number no unit and no script of that map uses. The report compares that map before and after and names it as `map`. A paste the host refuses shows the map shown before again and changes nothing. |
-| `copy_between_maps` | `from`, `to` (places in `open_maps`); one of `records`, `rule` (as `select_records` takes it; its units, structures and sacks) or `area`; optional `offset` (`[dx,dy]`, default `[0,0]`), `triggers`, `dry` | Ctrl+C on map `from`, a click on map `to`'s tab and a Ctrl+V click there, with each record landing `offset` cells from where it stands: the same clip and paste as `paste_into_map`. With `"triggers":true` each trigger of `from` that names only copied records (by unit or structure number, or by a group whose units are all copied) is copied as `copy_trigger` copies one: new nodes, a new page with the same text for each message, a new dialogue for each dialogue it starts, its name kept, its unit, structure and group numbers naming the copies and its cells moved by `offset`. Paste and trigger copies are one edit and one Undo step of `to`, which is then shown. A record or trigger `to` refuses (outside the map, a kind its game lacks, a cell the paste refuses) refuses the call: the text reads `copy_between_maps changed nothing: <Kind> <index>: <reason>; ...` in the window's words, and nothing changes. The report adds `from`, `map`, `count`, `records` (each `kind`, `index`, `cell` on `to`, and `placed` or `refused`), and with `triggers` the `triggers` copied (`index`, `name`, `copy`) and the `left` ones that also name a record not copied (`index`, `name`, `names`). With `"dry":true` it answers that and changes nothing; the map shown stays. |
-| `move_area` | `area`, `dx`, `dy`; optional `records` (default every unit, structure and sack in the area) | A drag inside a selection box: the records and the objects move, the tiles and heights stay. |
-| `apply_to_records` | `rule` (as `select_records` takes it) or `records`; one of `set` (fields as `set_fields` takes them), `move` (`[dx,dy]`), `delete` (`true`); optional `dry` | No window action: the window edits one record, or one selection, at a time. Each selected record takes its own command, `set_fields`, `move_record` to its cell plus `dx,dy`, or `delete_record`, and all of them are one edit and one Undo step. A move runs the record furthest along `dx,dy` first; a delete takes units, structures and sacks, the highest index of each kind first, as Del on a selection does. Each value is checked per record as the field prompt checks it. When any record refuses, the call is refused, nothing changes, and the text reads `apply_to_records changed nothing: N of M records refuse; <Kind> <index>: <reason>; ...`, each reason in the words `set_field`, `move_record` or `delete_record` gives for that record. The report adds `count` and `applied`: each record in the order its command ran, with `fields` (`key`, `from`, `to`), `from` and `to` cells, or `delete`. With `"dry":true` the call answers `applied` with `refused` beside each refusing record, `dry` and the `refused` count, and changes nothing. |
-| `set_units_group` | `units` (unit indices of one player), `group` | The group keys (Ctrl+0..9) and the To group question. `group` 0 takes the units out of their groups; -1 is a new group, the lowest free number. |
+| `paint` | `plane` (`terrain`, `height`, `objects`, `passability`, `bridge`), `cells` (`[[x,y],...]`, the stroke in order), or `whole:true` for a whole map (see [Whole map](#whole-map)); optional `value`, `radius` (default 0), `shape` (`circle`, `square`), `fill` (`pattern`, `random`, `variant`), `variant`, `pool` and `mask` (`all`, `water`) for terrain; `set`, `flat`, `mode` (`step`, `level`, `smooth`) for height; `forest` (`{"kinds":[...],"share":25,"thin":false}`) for objects; `verbose` | One brush stroke. `pool` lists the variants (from 0, as `variant` counts) a `random` fill draws from; left out or empty, it draws from all. `mask` `water` makes a terrain stroke paint only the cells whose ground is water, the game's or a mod ground of the water kind; any other cell changes only where the corner rule needs it for the painted cells. `value` is a terrain class or object code from `read` at `brushes`, a height change (-31..31, not 0), the height with `set`, or 1 to close and 0 to open a cell. With `forest` the stroke is the object brush's Forest stroke and `value` is left out: it plants the object classes `kinds` over `share` per cent (1..100, default 25) of the open cells it covers, or with `thin` removes that share of those classes. A forest stroke draws from the window's stroke seed, so two strokes over one map plant different cells. A height stroke works as Height brush below states. `bridge` is the Bridge brush's drag: `value` 1 lays bridge structures over the cells the stroke covers, as the left button does, and 0 takes them away, as the right button does; each centre covers a rectangle of at least 3x2 cells, `2*radius+1` on a side, and `shape` is refused. As for the other planes, the cells between two centres are not filled, so a span takes every cell on it. |
 | `select_group` | `group` (1..9) | The number keys 1..9: recalls the group and frames it. The report's `selected` names the group's units after the call, with `note` and `refusals` as the selection commands give them; a number no group carries changes nothing and says so in `note`. |
-| `add_stock` | `unit` or `structure` | Give one index, as for K. In ROM1 select a unit. In ROM2 select a shop for stock or an inn for an offer. |
-| `add_item_recipe` | `kind` (`Stock`, `Sack`), `index`, `item` (from 1) | I and its item prompt. The recipe's `spell` and `power` fields then take any spell of the game; on a weapon the spell's choice label says when it is cast, or that it helps the one struck or does nothing. For Control Spirit `power` changes nothing. `power` takes 0..255 on a weapon, a staff and a scroll and is refused above; 101..255 makes the spell stronger by its own rule. On a weapon `spell` also takes Poison Cloud's number plus 256: the poison goes on the wounded unit with no cloud, and the map must be extended first (`.almx`). |
-| `write_message` | `parts`; `page`, `action` or both | The message editor's Apply. `page` alone rewrites that page; `action` alone gives the action a new page; both point the action at the page and rewrite it. A part is `{"body"}` for a new card, with `source` for a card the page holds (`messages` lists them) and optional `speaker` or `speaker_unit`; a card of the page left out is struck. `speaker_unit` is a unit index: the part names the speaker record bound to that unit, which shows the unit itself (`docs/mods/MODS.md`, Speakers); a unit with none gets one first, with no picture, as its own undo step. The unit needs a script number no other unit holds, on a map that lives in a mod. Parts of `add_record` and `write_trigger` take it the same way. |
-| `add_box_area` | `area`; optional `trigger` (default -1, a new trigger) | The box area tool (L) and its trigger choice: one more box condition pair on the trigger. A trigger with three pairs is refused. |
-| `set_goal_target` | `goal`, `kind` (`Unit`, `Structure`), `index` | A pick from the Goals (G) report. `goals` lists the goals and the kind each takes. |
-| `set_map_field` | `scope` (`metadata`, `pages`, `package`), `key`, `value` | The Metadata (M) and Pages (X) prompts and the mod package window (W). `map_fields` lists the keys. The package keys `folder`, `folder-open`, `newmod`, `closemod`, `unpack`, `unpack-replace`, `output`, `source` and `map` open, close or switch what W edits; `set_map_field` refuses them and `set` sets them. |
-| `randomize` | `plane` (`terrain`, `heights`); optional `verbose`; for `heights` also optional `cells_per_hill` (64, 4..65536), `size_from` (3), `size_to` (8, radius 0..16), `height_from` (8), `height_to` (32, 1..127), `hollows` (50, percent), `shape` (`smooth`, `step`), `start` (`present`, `even`), `even_height` (64), `lowest` (0), `highest` (127), `relief` (`hills`, `noise`) | Ctrl+E and the Random heights window of Ctrl+Shift+R. `relief` `noise` is the original editor's command: every height but the 8 cells next to each edge goes 0 to 6 up or down, and no other setting counts. A setting left out takes the default. Every call draws another result and is one undo step; a second call adds to the first. A `from` above its `to`, or `lowest` above `highest`, is refused, and so is a relief setting with `terrain`. There is no `seed` argument: a call that sends one is refused as an unknown argument. |
-| `resize_map` | `width`, `height`; optional `anchor` (`top-left` default, `top`, `top-right`, `left`, `center`, `right`, `bottom-left`, `bottom`, `bottom-right`), `crop`, `dry` | No window action. Gives the map new sides as one edit and one Undo step, in both games. The old tiles, heights and objects keep their place at the anchor, every old cell with its height and object byte, the second game's 8-cell band included; on `center` the odd cell goes right or down. A new cell holds the new map's tile and height (grass 0x11, height 64) and no object. Units, structures, sacks, traps with their source and target cells, script cells and areas, and second-game music areas move with the old cells. A side outside 8..256 is refused with the bounds. A record or script node whose first cell would fall off the map, or on a cell `add_record` refuses its kind (in the first game the border ring for a unit, structure, sack or drop zone; in the second the unit band and a structure 8 or fewer cells from an edge), refuses the call, naming each as kind, index and cell; a map that already holds such a record is refused on any resize until it moves or `crop` removes it. With `"crop":true` each is removed as `delete_record` removes it, a drop zone as `delete_drop_zone` removes it, a trap alone (its trap set keeps the traps that stay), and a removal those refuse (a script node a trigger still names) refuses the call. The report adds `anchor`, `offset` (where the old top-left cell lands), `moved` and `removed` (`kind`, `index`, `from`, `to`); `removed` is every record the removals took, one without a cell (a drop zone's trigger, a unit's `Stock`) by `kind` and `index` only. A structure's footprint is not judged, only its cell. With `"dry":true` the call answers them with `outside` and `dry` and changes nothing. |
-| `add_global` | `{}` | The trigger wizard's New global choice: the Globals page's adder gives the open map's mod a global of the first free number, named `global<number>`, as one edit. The report names it as `global` (its number) and `name`; `write_trigger` takes either at a global parameter and `set` at `mod/globals` renames it. A map outside a mod is refused. |
-| `name_variable` | `number`; optional `to`, `name` | The Name... prompt: names the variable `number`, gives it the number `to`, or makes it when no variable has the number, as one edit. An empty `name` removes the name. Every tool takes and answers a variable's number, never the cell the game keeps it in. |
-| `move_variables` | `{}` | The report's Move variables: each variable a `variable-cell` warning names gets a free cell, as one edit. |
-| `set_texts_inside` | `on`; optional `extend` | The File menu's and the save window's Texts inside the map switch: on, the save writes the map's pages into the map's texts record. The switch takes no undo step, as in the window; the report names it as `texts_inside`. An original map is refused with the Extended map question's title and reason unless `"extend":true` answers it as its Extend and apply button does: the map is extended as one edit, which `undo` takes back, and the switch turns on. |
-| `set_layer` | `layer` (a toolbar switch key, such as `border`, `areas`, `drops`, `footprints`, `issues`, `heightlabels`, `passview`, `grid`), `on` | A press on the toolbar button or menu row of `layer`, only when its state differs from `on`; an unknown or disabled switch is refused. The report adds `layer` and `on`, the layer's state after the call. |
-| `fold_script` | optional `extend` | By default the triggers of an extended map fold back into the original trigger records; with `"extend":true` an original map's triggers move into the Againrom script record (the question an edit the original records cannot hold asks). One edit. A fold the original records cannot hold is refused in the question's words; a fold of an original map and an extension of an extended map are refused. Any typed edit that meets the Extended map question is refused with its title and reason and names `fold_script` as its answer. |
 | `test_play` | optional `hero` (0 man fighter, 1 woman fighter, 2 man mage, 3 woman mage), `party` (`[{"card","rows"}]`), `standard`, `confirmed` | Test play (F5), its notice and its party window. The map plays as it stands, unsaved edits included; the map, its file and its history stay as they are. An error of the map report refuses it and opens the report, as the window does. Warnings the notice lists refuse it with their lines unless `"confirmed":true`, as the notice's Continue does. Where the party window asks who plays, the call is its Start: without `party` the choice the window would open with; with `party` each card that plays by its key (`hero` is the map maker's hero) with the rows it comes with (`skills`, `spells`, `best`, those the card is offered); a card left out does not play. `hero` is the kind of hero the cards stand beside and `standard` the switch of a mission that declares its own party. Both are kept as the window keeps them. The report answers `played` and, with the party window, `party`: `hero`, `rows`, each card's `card`, `name`, `plays`, `rows` and `offered`, and `standard`. |
 | `undo`, `redo` | `{}` | The window's Undo and Redo, the same function: it leaves a drag or pick and keeps an open message page on a page the map still holds. |
-| `write_dialogue` | `name`, `nodes`; optional `folder` | The dialogue window's Apply, through the one dialogue writer. `folder` `dialogs` writes the open mod's own `dialogs/` folder, the talks of the towns file's tavern and inn rows, as one undo step of the mod that Save mod writes. A reply there is `{"text", "next", "unavailable", "take", "offer_when", "set"}`: `take` takes the row's quest, `offer_when` is an offer row's `when` list and `set` the list of global changes, both as the text the file holds (`[{ won = 30 }]`, `[{ global = 1, add = 1 }]`); a map's `once`, `mark`, `when`, `do`, `conditions` and `actions` are refused there, and `take`, `offer_when` and `set` in a map's folder. Without it the call writes the open map's folder. A node is `{"id", "name", "text", "speaker", "next", "voice", "replies"}`, with `speaker_unit` in place of `speaker` as `write_message` takes it (a read gives `speaker`); `text` is by language (`en`, `ru`) and, on a node, by language and hero variant (`ru_woman`, `ru_man`, `ru_mage`, `ru_fighter`, `ru_woman_mage` ...), one variant family per node. A reply is `{"text", "next", "once", "mark", "unavailable", "when", "do", "conditions", "actions"}`: `do` names existing actions by number, `when` existing condition rows, a condition pair `{"left", "right", "cmp"}` or a starting hero condition `{"hero"}` (`warrior`, `mage`, `male` or `female`), and `conditions`/`actions` are new rows as `write_trigger` takes them (the window's new-action route). A once reply with no `mark` takes a free number; a new `mark` that is a variable's number is refused. A name the map's mod holds is replaced in place: every trigger that starts it keeps starting it. A draft that breaks a file check is refused with every check. |
-| `delete_dialogue` | `name`; optional `folder` | The dialogue window's Delete. A dialogue a trigger starts is refused, naming each trigger and its starting actions, `Mill (#5)`; in `folder` `dialogs`, a talk a tavern or inn row names is refused, naming each row. |
-| `replace_text` | `find`, `replace`; optional `scope` (`all`, `messages`, `triggers`, `dialogues`, `strings`; default `all`), `lang` (`en`, `ru`), `regex`, `dry` | No window action. One text reader reads the open map's message pages part by part, its triggers' text fields, its dialogues (each node in every language and hero variant, and each reply) and the open mod's strings files, which hold the mission titles and briefings and every page's texts. Each hit is listed in `hits` (`scope`, `where`, `lang`, `old`, `new`; a map text has no `lang`, and `lang` leaves map texts out). A real call writes the changed pages, trigger fields and dialogues as `write_message`, `set_fields` and `write_dialogue` write them, as one edit and one Undo step of the map, and the changed strings through the strings files' row step as one more Undo step of the mod; `steps` counts them. A part the map refuses refuses the call: `replace_text changed nothing: <reason>`, and nothing changes. With `"dry":true` the call answers `count` and `hits` and changes nothing. |
+| `replace_text` | `find`, `replace`; optional `scope` (`all`, `messages`, `triggers`, `dialogues`, `strings`; default `all`), `lang` (`en`, `ru`), `regex`, `dry` | No window action. One text reader reads the open map's message pages part by part, its triggers' text fields, its dialogues (each node in every language and hero variant, and each reply) and the open mod's strings files, which hold the mission titles and briefings and every page's texts. Each hit is listed in `hits` (`scope`, `where`, `lang`, `old`, `new`; a map text has no `lang`, and `lang` leaves map texts out). A real call writes the changed pages, trigger fields and dialogues as `set` writes them, as one edit and one Undo step of the map, and the changed strings through the strings files' row step as one more Undo step of the mod; `steps` counts them. A part the map refuses refuses the call: `replace_text changed nothing: <reason>`, and nothing changes. With `"dry":true` the call answers `count` and `hits` and changes nothing. |
 | `new_mod` | `id`, `title` | The mod window's (W) start page: its id and title fields, then Create. W opens when it is not shown; an open mod is refused. A map open in the window goes into the mod as a draft no mission row names, and W shows its Maps page, where the answer to When this map is played (`playwhen`), `add_map_to_mod` or `place_mission` make it a mission keyed by the map's name. |
 | `add_map_to_mod` | `path`, `kind` (`guest`, `replace`, `byname`, `draft`); `number` for `replace` | W's Maps page. `path` is a map its list holds (`maps/name.alm`) or a map file of the computer, which Add maps copies in alone with its pages and labels first; then the map becomes a guest mission, the replacement of mission `number`, or the by-file-name row. The result's `map` is the map's path in the mod. |
 | `place_mission` | `mission`, `kind` (`draft`, `guest`, `replace`, `campaign`); `number`, `after`; `class`, `sex` (kind `campaign`: the mission stands on the line of those starting heroes only) | W's Maps page on one map of the open mod. `mission` is a row's key, or a draft's map path. A draft becomes a mission as When this map is played makes it one; a mission changes through the fields `kind`, `after` and `number` with its row chosen; `draft` takes the row away through Remove and keeps the map. `replace` names the campaign mission `number` it replaces; `guest` takes `after`, the mission whose win starts it, and `number`, the number it runs as. `campaign` inserts a mission or a draft into the campaign chain after mission `after` (required) through the Graph page's place field: the rows' `AutoGetMission` lead the win of `after` to it and its win to the mission `after` led to, so 10 → 20 becomes 10 → 11 → 20 and a second call after 11 makes 10 → 11 → 12 → 20. `number` is any free side number: neither the install nor the mod uses it, it is no multiple of ten and, where a link leads into it, it is above the main mission the campaign stands on. None takes the page's choice, between `after` and that successor. A guest after a mission that leads to another mission stays refused. The game's mod reader checks the rows and a refusal changes nothing; the mission keeps its key, so a save that waits for a guest finds it at its new number. The Graph page shows the mission at its new place. `state`'s `missions` list each map of the mod with `key`, `map`, `kind`, `number` and `after`, drafts with `kind` `draft`. |
@@ -302,7 +266,11 @@ empty text and inherits.
 | `set_popup_field` | `key`, `value` | Sets a field of the shown popup as the person does: a choice by its number or label through the field's drop-down and its groups, a text or number typed over the field. W applies the field as its Enter does; any other popup keeps the draft until `apply` is pressed. `state`'s `fields` list `key`, `label`, `kind`, `value`, `choice`, `enabled` and `focus`; a repeated key reads `key#2`. |
 | `editor_mode` | `mode` (`map`, `mod`) | The switch under the top bar, W and F7. The Mod mode fills the work area with the mod's list and pages; the Map mode comes back with its camera, palette, armed choice, selection and undo. The answer gives the `mode` that stands, `state` names it as `home.mode`, empty with nothing open. Refused for `mod` with no mod open, for `map` with no map open, and with the reason when the window keeps its mode. Every other tool acts on the map and on the mod in either mode. |
 | `mod_page` | `name` | W's tab of that page: `about` (About the mod: the whole mod's fields), `missions` (the Maps tab: the chosen map's settings), `graph`, `worldmap` (`world map`), `terrain`, `items`, `characters`, `adjustments`, `spells`, `dialogues`, `towns`, `bodies`, `screens`, `settings`, `speakers`, `globals`, `creatures`, `structures`, `objects`, `documents`, `dolls`, those the mod shows. `companions` shows the Characters page, where companion joins stand. `state` answers `mod_page`, `mod_pages` and `mod` (`open`, `id`, `packed`, `asks`). |
-| `set` | `at` with `fields` or `rows`, optional `confirmed`, `apply` or `cell` by target | Edit one control, a record or a batch of mod rows. See [Addresses and edits](#addresses-and-edits). |
+| `set` | `at` and the arguments of that address | Edit a window control, mod rows, a record, a batch of records or a property of the map. See [Addresses and edits](#addresses-and-edits) and [Map addresses](#map-addresses). |
+| `add` | `at` and the arguments of that address | Make a map, a record, a drop zone, a trigger, stock, a box area, a global or an item recipe. |
+| `copy` | `at`; `x`, `y`, or a selector or `area` with `x`, `y`; `from`, `to`, `offset`, `triggers`, `dry` between tabs | Clone a record, copy a trigger, paste a copy on this map or on another open map. |
+| `move` | `at`; `x`, `y` for one, `by` for several; `dry` | Move a record, a drop zone, a batch, a selection or an area, or free the cells of variables. |
+| `remove` | `at`; a selector and `dry` for several | Delete a record, a drop zone, a dialogue, a batch or a selection. |
 | `write_mission` | `mission`, `fields` (each `key`, `value`) | Several fields of one mission row of the open mod in order, as W's Maps page sets them with the mission shown, as one edit and one undo step. `mission` is a row's key, or the map path of the one row of that map. The keys are the row's own fields: `kind`, `number`, `after`, `key`, `guest`, `gold`, `class`, `sex`, `report`, `landing` (`2` the main party, on any row: a campaign or replacing row, or a guest row played after a win; `0` one companion; `1` is refused unless the row already holds a party array), the party's `party.N.*` fields and buttons, `missiontitle.LANG` and `missionbriefing.LANG`. `passage` (`map`, `brief`, `none`, empty for the game's default), `briefing-screen` (`scroll`: the mission's scroll open at the top of the world map before the passage; `none` or empty for no scroll) and `map-point` (`X,Y`, empty to take it away) are written as W's World map page writes them, on the campaign's first mission too. `AutoGetMission` (the successor) and a campaign or replacing row's route fields go the Graph page's mission route, as the window sends them. A field the page does not offer the row (a mod field such as `title`), or shows as a line (`chapter`, and `carry`, the read-only line naming the town or map where a companion landing's record joins, or that none does), is refused; a change the page or the game's mod reader refuses is refused in its words, and the fields before it in the same call are not kept. The row buttons `up`, `down`, `remove`, `add` and `source` are refused and named to their tools. The chosen row stays chosen. |
 | `move_mission` | `mission`; one of `number`, `step` (`up`, `down`), `place`; with a mission number as `place` also `class`, `sex` (the line of those starting heroes only) | One edit. `number` renumbers the mission through its number field: a guest or added mission moves its chain, its hand-outs and its references with it. `step` moves its row up or down in the mod's missions file. `place` puts an added mission at another place of the campaign graph as the Graph page's place field (`set` at `mod/campaign.N`, key `place`) does: a mission number it then follows, a choice of that field, or a hand-out row's pick. A draft map with a mission number as `place` becomes a campaign mission there, as `place_mission` `kind` `campaign` makes it. |
 | `remove_mission` | `mission`; optional `confirmed` | The Maps page's Not played on the mission; the map stays in the mod as a draft. When successors follow the mission the page asks to reconnect them first: `asks` names `mission`, the key `remove` and the value `confirmed`, and nothing changes. `remove_mission` with `confirmed` true, or `set {"at":"mod/package","fields":{"remove":"confirmed"}}` (the window's confirm button), answers it on that mission, not on the chosen row. `confirmed` with no question pending for that mission is refused. |
@@ -320,8 +288,9 @@ empty text and inherits.
 
 ### Addresses and edits
 
-Refresh the tool list after updating. Clients that used a separate pair of tools for each page
-must switch to `read` and `set`. The old names return `Unknown tool`.
+Refresh the tool list after updating. Clients that used a separate pair of tools for each page,
+or a tool for each kind of record, must switch to `read`, `find`, `set`, `add`, `copy`, `move`,
+`remove` and `paint`. The old names return `Unknown tool`.
 
 Start with `read {"at":"mod"}`. Read any listed page with `verbose` to see its complete form.
 A page address starts with `mod/`. Append a slash and one row key, even for a nested row.
@@ -382,7 +351,7 @@ that number before operating its window controls. `set` takes integers for numer
 fields and strings for text. `apply:true` uses the object popup transaction and
 `cell:[12,10]` includes a move. A host without the requested transaction refuses it.
 For Add steps use `read {"at":"Unit","new":true,"x":10,"y":10,"values":{"identity":1}}`.
-The record, brush, mission, project and check commands remain available.
+The mission, project, window, save and check commands keep their own names.
 
 On `mod/spells`, `read` gives `power`, `damage_factor`, `range_bonus`,
 `duration_factor` and `magnitude` for each table the spell reads, and `set` takes each as its whole
@@ -431,6 +400,155 @@ the keyboard, and answer the window's state: `fields`, `buttons`, `note`, `mod`,
 `mod_page`, `mod_pages`, `missions`, `popup`, `dropdown`, `prompt_open` and
 `changed`.
 
+### Map addresses
+
+`read {"at":"map"}` gives the size, the playable area, the record counts and `targets`, the
+addresses below. Every read gives `verbs`; with `verbose` it adds `schemas`, the arguments each
+verb takes at that address. A read writes nothing. A verb the host refuses keeps the window's words.
+An address on another open map (`tabs/1/Unit/0`) reads and takes `set` of record fields; for
+every other edit show that map first, or use `copy` with `from` and `to`.
+
+```json
+{"name":"read","arguments":{"at":"Unit/0","verbose":true}}
+{"name":"set","arguments":{"at":"Unit/0","fields":{"group":3}}}
+{"name":"move","arguments":{"at":"Unit/0","x":12,"y":12}}
+{"name":"copy","arguments":{"at":"Trigger/0"}}
+{"name":"remove","arguments":{"at":"zones/0"}}
+```
+
+| Address | What it reads | What it takes |
+| --- | --- | --- |
+| `Unit/0` and every other `Kind/index` | `record` and every field with key, kind, value, choices, bounds and `writable`. A unit or structure has the read-only `script_id`; a unit that sets a definition names it in `Definition`. | `set` with `fields`, and with `apply` or `cell` as the object popup's Apply; `move` with `x`, `y`; `copy` with `x`, `y` for a unit, structure or sack; `remove`. |
+| `Kind` with `new:true` | The Add window's steps in order with choices, defaults, whether each is asked, and the refusal of a value given in `values`. `x`, `y` name the cell. | `add` with `x`, `y` and `values` by step key. A step left out takes its default. |
+| `records` | The kinds `add` makes. | Batches of any kinds, see [Selectors](#selectors). |
+| `map` | Size, `playable`, `record_counts`, `targets`. With `x`, `y` also `cell`: terrain, height, objects, overlay, passability and border. With `verbose` also every record and script node. | `add` with `width`, `height`, optional `altitude`, `multiplayer`, `discard`; `set` resizes; `copy`, `move` with `area`. |
+| `map/metadata`, `map/pages`, `map/package` | The fields of the Metadata (M) and Pages (X) prompts and of the mod package window (W). | `set` with one field. The package keys that open, close or switch what W edits belong to `mod/package`. |
+| `drop` | The party's `cells`. | `set` with `x`, `y` on a map without drop zones. |
+| `zones`, `zones/0` | The drop zones and their cells. | `add` at `zones` with `x`, `y`; `move` and `remove` at one. A zone is a drop action of the script, so the report's `records` names an `Action`. |
+| `groups` | Each group with its player and units. | `set` with `units` (one player's) and `group`: 0 takes them out, -1 is the lowest free number. |
+| `Stock` | | `add` with `unit` in ROM1, or with `structure`, a shop or an inn, in ROM2. |
+| `Sack/0`, `Stock/0` | | `add` with `item` (from 1) appends a recipe. |
+| `box` | | `add` with `area`, optional `trigger`: one more box condition pair on that trigger, or a new trigger. |
+| `Trigger` | The wizard's ready conditions and actions, see [Triggers](#triggers). | `add` with `name`, `actions`, optional `conditions`, `once`. |
+| `Trigger/0` | The record; with `verbose` also `wizard`. | `set` with `fields`, or with the arguments of `add` to rewrite it whole; `copy`; `remove`. |
+| `goals`, `goals/0` | The Goals (G) report: arm, text, `pick` (the kind a target takes), the script record and the target's cell. | `set` at one with `target`, an address such as `Unit/3`. |
+| `messages`, `messages/7` | The message pages and their text; one page gives its parts in order and the speakers a part takes. | `set` at a page or at `Action/0` with `parts`, see [Messages](#messages). `add` at `Message` with `parts` makes a page and the action that shows it. |
+| `dialogues`, `dialogues/NAME`, `mod/talk/NAME` | The dialogue files of the open map's mod, or the open mod's own `dialogs` folder; one gives its `nodes` and `started_by`. | `set` with `nodes` writes or replaces it, see [Dialogues](#dialogues); `remove`. |
+| `variables`, `variables/5` | The script's variables by number and name. | `set` at one with `name`, `to` or both; a number no variable has makes one. `move` at `variables` gives each variable a `variable-cell` warning names a free cell. |
+| `globals` | The mod's globals. | `add` makes one of the first free number, named `global<number>`; `set` at `mod/globals` renames it. |
+| `layers`, `layers/grid` | The toolbar's switches, `on` and `enabled`. | `set` at one with `on`. |
+| `texts` | `on`: Texts inside the map. | `set` with `on`; `extend:true` answers the Extended map question as its button does. The switch takes no undo step. |
+| `script` | `extended`. | `set` folds the triggers into the original records; `extend:true` moves them into the Againrom record. An edit that meets the Extended map question names this address. |
+| `brushes` | Planes, terrain classes with variant counts, object codes, the largest radius and height change. | `paint`. |
+| `heights` | With `area` (`[x0,y0,x1,y1]`, at most 4096 cells): `rows`, `min`, `max` and `label_zero`. | `paint`. |
+
+`read` at a unit with `preview` gives the unit settings window's preview of number fields.
+A unit's `identity` takes an identity value from its choices: the kind in the high 32 bits (0 creature,
+1 person, 2 named character) and the row in the low 32 bits. Its `class`, `tier`, `definition`,
+`npc` and `npcflag` are read-only. A unit's or structure's `name` is a text; an empty one returns
+the class's name. A recipe's `spell` and `power` take any spell of the game. `power` takes 0..255 on
+a weapon, a staff and a scroll; 101..255 makes the spell stronger by its own rule. On a weapon
+`spell` also takes Poison Cloud's number plus 256, the poison with no cloud, on an extended map.
+
+`add` at `Enchantment` with `area` in place of `x`, `y` is the trap area tool's drag: a trap on every
+cell of the area as one edit and one trap set. `values` then holds `spell` and `power` alone.
+
+A map's `width` and `height` are multiples of 8 from 32 to 256 for a new map. `set` at `map` gives the
+open map new sides, 8..256, as one edit: the old cells keep their place at `anchor` (`top-left` default,
+`top`, `top-right`, `left`, `center`, `right`, `bottom-left`, `bottom`, `bottom-right`), a new cell
+holds the new map's tile and height and no object, and every record and script cell moves with the old
+cells. A record that would fall outside, or on a cell its kind is refused, refuses the call, naming each,
+unless `crop` removes it. The report adds `anchor`, `offset`, `moved` and `removed`; `dry` answers
+them with `outside` and changes nothing.
+
+### Selectors
+
+`find` at a kind lists its records; at `records` with `rule` or `area` it lists every kind. A rule is
+an object of terms, all of which a record meets: `kinds` (at `records` only), `player` (owner slot),
+`group` (0 for a unit in none), `name` (as the search field finds it), `area` (`[x0,y0,x1,y1]`) and
+`fields` (key to a value or a choice's label). The answer is `count` and at most 1024 `records`, each
+with `at`, `kind`, `index` and the terms the rule names. `find` at `map` with `text` gives the search
+field's (Ctrl+F) hits.
+
+`set`, `move` and `remove` at `records` or at a kind take `rule` or `records`, a list of addresses
+such as `["Unit/0","Unit/3"]`, never both. `set` takes `fields`, `move` takes `by` (`[dx,dy]`).
+
+```json
+{"name":"find","arguments":{"at":"Unit","rule":{"player":1}}}
+{"name":"set","arguments":{"at":"Unit","rule":{"player":1},"fields":{"owner":2},"dry":true}}
+{"name":"set","arguments":{"at":"Unit","rule":{"player":1},"fields":{"owner":2}}}
+```
+
+A batch is one edit and one Undo step. When one record refuses, the call is refused, the text names
+each refusing record with its reason, and nothing changes. The report adds `count` and `applied`, each
+record with its `at` in the order its edit ran. `dry` answers that with each refusal and changes nothing.
+
+`move` and `remove` at `selection` with `records` are a drag and Del of a selection: a record that
+cannot go stays, `refusals` names it, and the others change. `move` at `map` with `area` and `by` moves
+the records and objects of the area; the tiles and heights stay.
+
+`copy` at `records` with a selector or `area` and `x`, `y` is Ctrl+C and Ctrl+V: the copy's top-left
+lands on `x`, `y`. An area also carries its tiles, heights and objects. With `to`, a place in
+`open_maps`, the copy lands on that map, which is then shown and whose own Undo takes it back. With
+`from` and `to` each record lands `offset` cells from where it stands, and `triggers:true` also copies
+each trigger that names only copied records, with its own pages, dialogues and numbers; `left` lists
+those that also name a record left behind. That copy is one Undo step, a record the map refuses
+refuses it whole, and `dry` answers what would come. Each of its `records` gives `at` on the map it comes
+from and `placed`, the address of its copy.
+
+Every record an answer names is an address that `at` and `records` take: `selected` of a `copy` goes to
+`move` as it stands. An answer about an address under `tabs/N/` gives each address with that prefix.
+`records` also takes the prefix of the shown map or, in a copy, of the map `from`.
+
+### Triggers
+
+`read` at `Trigger` gives each ready item's key, label, parameters with kinds and defaults, and
+comparison. A unit or group parameter's `choices` is `units` or `groups`, the list of that name at the
+top of the answer; a unit parameter also takes `hero_band`, `10001..11000`. With `verbose` each parameter
+lists its own choices. A `heroclass` parameter takes 0 warrior or 1 mage and is false in a mission
+with no starting hero.
+
+`add` takes up to 3 `conditions` and 4 `actions`. A row is `{"item","params"}`, a condition also
+`comparison` when its comparison is chosen. A parameter is an integer, `[x,y]` for a cell,
+`[x1,y1,x2,y2]` for an area, or a text: a dialogue file's name or a global's name. Rows that share the key
+`a.dialog` are a page of the map (`source` 0) and a dialogue file (`source` 1, then its name). A unit
+or group outside the choices is refused. One action row that shows a message page may carry `parts` and leave
+the page out: the trigger and the new page are one edit.
+
+A rule beyond these limits is made of records: `add` at `Condition`, `Action` and `Trigger` with
+`new:true` steps, and `set` with `fields` on each.
+
+`copy` at a trigger puts the copy right after it, with its own conditions, actions and pages. A
+trigger with a drop action is refused.
+
+### Messages
+
+A part is `{"body"}` for a new card, with `source` for a card the page holds, and optional `speaker` or
+`speaker_unit`, a unit index. A card of the page left out is struck. `set` at `messages/7` rewrites that
+page; at `Action/0` it gives the action a new page; with `page` there it points the action at that page
+and rewrites it. A unit with no speaker record gets one first, as its own undo step; it needs a script
+number no other unit holds, on a map that lives in a mod.
+
+### Dialogues
+
+A node is `{"id","name","text","speaker","next","voice","replies"}`, with `speaker_unit` in place of
+`speaker` where wanted; `text` is by language (`en`, `ru`) and hero variant (`ru_woman`, `ru_mage`,
+`ru_woman_mage` ...), one variant family per node. A reply is `{"text","next","once","mark",
+"unavailable","when","do","conditions","actions"}`: `do` names existing actions by number, `when`
+existing condition rows, a pair `{"left","right","cmp"}` or `{"hero"}` (`warrior`, `mage`, `male`,
+`female`), and `conditions` and `actions` are new rows as a trigger takes them. At `mod/talk` a reply is
+`{"text","next","unavailable","take","offer_when","set"}` and the talk is one undo step of the mod.
+A dialogue of that name is replaced in place and every trigger that starts it keeps starting it. A
+dialogue a trigger or a tavern row still names is not removed; the refusal names each.
+
+### Whole map
+
+`paint` with `whole:true` redraws `terrain` or `heights` at random, as Ctrl+E and the Random heights
+window of Ctrl+Shift+R do, as one Undo step. `heights` takes `cells_per_hill` (64), `size_from` (3),
+`size_to` (8), `height_from` (8), `height_to` (32), `hollows` (50 per cent), `shape` (`smooth`, `step`),
+`start` (`present`, `even`), `even_height` (64), `lowest` (0), `highest` (127) and `relief` (`hills`,
+`noise`, the original editor's command). Every call draws another result; there is no seed argument.
+
 ### Height brush
 
 A height `paint` is the window's height stroke (`pkg/game` `paintStroke`
@@ -465,64 +583,50 @@ lower cell lowered below it); the first centre's row and the other covered
 cells are not bounded, so covered cells can stand 33 apart (`set` 127 at radius 2 leaves 89 over 56). A cell
 the stroke does not cover never changes, so a covered cell can stand 32 or
 more from an uncovered neighbour: `set` with `flat` 0 over a map at 64 leaves
-steps of 64 below the circle's lower half. Horizontal steps are never bounded. `heights`
-reads the stored result and `height_change` in the report counts it.
+steps of 64 below the circle's lower half. Horizontal steps are never bounded. `read` at `heights`
+gives the stored result and `height_change` in the report counts it.
 
-The Layers menu's height numbers show 64 as 0. `heights` and the report's
-`heights` give stored heights; `heights` names that offset as `label_zero`.
+The Layers menu's height numbers show 64 as 0. `read` at `heights` and the report's
+`heights` give stored heights; the read names that offset as `label_zero`.
 
 Read tools answer JSON and change nothing:
 
 | Tool | Arguments | Answer |
 | --- | --- | --- |
-| `record` | `kind`, `index`; optional `verbose` | The record, with `ScriptID` for a unit or structure, and every field in the shape `read` gives (`key`, `label`, `kind`, `value` as text, `enabled`, `choices`, as `read` lists them). A unit or structure also has the read-only field `script_id`; no tool writes it. A unit that sets a definition names it in `Definition`: the Humans row its npc flag or definition id reaches, or the id no row answers. A field with more than 32 choices lists none; `choices_omitted` names each such field and its count, and `"verbose":true` lists them all. A message action's page list holds every page of the map. |
-| `records` | `x0`, `y0`, `x1`, `y1` | The records whose footprint meets the cell range, corners included. |
-| `select_records` | `rule` | The records a rule selects, in the map's record order: `count` and `records` (at most 1024 listed), each with `kind`, `index` and the value of each term the rule names (`player`, `group`, `label` and `name`, `cell`, `fields` in the shape `record` gives). A rule is an object of terms, all of which a record meets; `{}` selects every record. Terms: `kinds` (a list of record kinds, any of them); `player` (a unit's or structure's owner slot as `record` reads it; other kinds have none); `group` (a unit's group as `record` reads it, 0 for none); `name` (the records the search field finds for that text, as `search` lists them, letter case aside); `area` (`[x0,y0,x1,y1]`, the records `records` reads for that range); `fields` (field key to the value `record` shows for it: an integer, or a text that is the value or the choice's label, for example `{"owner":"1: Self"}`). |
-| `heights` | `x0`, `y0`, `x1`, `y1` | The stored height of every cell of the range, corners included, at most 4096 cells: `rows` top to bottom, each left to right, `range`, `min`, `max` and `label_zero` (64, the height the Layers menu shows as 0). A reversed range or a cell off the map is refused. |
-| `add_steps` | optional `kind`, `x`, `y`, `values` | Without `kind`, the kinds `add_record` adds; with it, the steps in order with choices, defaults, whether each is asked, and a refusal of a given value. |
-| `brushes` | `{}` | Planes, terrain classes with names and variant counts, object codes with names, largest radius and height change. |
 | `check` | `{}` | The map report: every error and warning with its rule, record and cell. |
-| `trigger_items` | optional `verbose` | The wizard's conditions and actions: item key, label, parameters with kind and default, comparison. A unit or group parameter's `choices` is `units` or `groups`: the list of that name at the top of the answer, which holds the placed units by script ID or the groups the map's units carry. A unit parameter also names `hero_band`, `10001..11000`, which any unit parameter also takes. A unit choice whose unit sets a definition names it, as `record`'s `Definition` does. With `"verbose":true` each parameter lists its own `choices`, the hero band's units included, and the two lists at the top are left out. A `heroclass` parameter (the starting hero class check) lists `choices` 0 warrior and 1 mage; the check is false in a mission with no starting hero. |
 | `try_trigger` | `index`; optional `ticks` (1..320, default 1), `hold` (default false) | What one trigger of the open map does, unsaved edits included. The map starts in memory as test play starts it, with the hero alone when the map declares no party, at normal difficulty and with fixed random draws; nothing is written. The map runs to its first script pass and `ticks` ticks from there; a pass comes every 16 ticks, and every trigger of the map runs on it. `conditions` gives each pair's `left` and `right` (condition, text, `value`, and `why` when the game measured nothing), `compare`, `group` and `holds`, on the pass the trigger fired on, else on the last one; `tick` is that pass. `fires` says whether the trigger ran, `why` why not. With `"hold":true` the actions run as if every condition held; `conditions` still gives the true values. Each action's `did` lists what differs in the world right after it (`what`, the unit, number or cell, `from`, `to`; 100 at most, `total` counts all), `message` the page or dialogue shown (a page number without text is one the game keeps for its own notice), and `nothing` with `why` that it did neither. `after` is what differs at the end from the same run without this trigger's actions: a cast spell, a walk and a mission's end show there. `outcome` is `undecided`, `won` or `lost`. No script action has a sound of its own; the sound of a spell or a dialogue voice is not listed. A map that does not start is refused with the game's reason. |
-| `map_fields` | `scope` | The fields of the Metadata or Pages prompt or of the mod package window, in the shape `read` gives. |
-| `read` | `at`, optional `verbose`, `controls`, `filter`, `new`, `values`, `x` and `y` by target | Return the form at an address. `read {"at":"mod"}` lists mod pages. See [Addresses and edits](#addresses-and-edits). |
+| `read` | `at`, optional `verbose`, `controls`, `filter`, `area`, `preview`, `new`, `values`, `x` and `y` by target | Return the form at an address, with the verbs it admits. `read {"at":"mod"}` lists mod pages, `read {"at":"map"}` the addresses of the map. See [Addresses and edits](#addresses-and-edits) and [Map addresses](#map-addresses). |
+| `find` | `at` (a record kind, `records`, `map`, `goals`, `zones`, `dialogues`, `mod/talk`); optional `rule`, `area`, `text` | List what a rule, an area or a text picks. See [Selectors](#selectors). |
 | `mod_missions` | `{}` | The open mod's missions and campaign graph as data. `missions` are its rows in the order of the mod's missions file, drafts last: `key`, `map`, `kind` (`campaign`, `guest`, `replace`, `draft`), `number`, `after`, `successor` (`-1` none; absent keeps the install's), `links` in its place when the successor depends on the starting hero (`mission`, `class`, `sex`), `title`, `landing` (`0` one companion: `guest`, or a party of one installed character; `1` a party array the row already holds; `2` main party), `guest`, `chapter`, `gold`, `party` (`character`, `hero`, `level`), and when the row states them `passage` (`map`, `brief`, `none`), `briefing-screen` (`none`, `scroll`) and `map_point` (`object`, `record`, or `point` with `rect`, as the row's `map-point`). `graph` is the data the Graph page draws, from the reader the page itself uses: `nodes` by index (`node`, `kind` `start`/`mission`/`town`/`handout`/`film`, `number`, `title`, `key`, `place` `inn`/`shop`/`school`, `guest_after`, `column`, `row`, `marks` `map`/`flow`/`added`/`party`, `side`, `empty`, `destination`, `selected`, `pick`, `region`), `edges` and `routes` (`from`, `to`, `marked`, `heroes`), `mod`, and `refused`, `unbuilt` or `unread` when the mod's campaign is not built. `asks` is a question W waits on. A town's or hand-out's `pick` is what `write_handout` takes. |
 | `diff_mods` | `a`, `b` (mod folders of the computer) | Read only; needs a mod open in W, whose pages read both mods. Each mod is read as W opens one, and the answer is `b` against `a`: `missions` (keys `added`, `removed`, `changed` in kind, map, number, after or successor), `links` (`KEY after N`, `KEY successor N`, and `KEY successor N female mage` for a link by hero), `pages` (per page of rows, named as `read` names it: row keys `added` and `removed`, and `changed` rows, each `key` and `fields`, a field's values in `a` and `b`), `files` (paths) and `texts` (per language, strings keys). A folder that holds no mod is refused, naming it. |
-| `goals` | `{}` | The Goals (G) report: goal index, arm, text, `pick` (the kind a target takes, empty when the goal takes none), the script record and the target's cell. |
-| `messages` | optional `page` | Without `page`, the message pages the map's script shows and their text; with it, the page's parts in order (`source`, `number`, `body`, `speaker`) and the speakers a part takes. |
-| `unit_settings` | `index`; optional `fields` (number fields) | The unit settings window's preview: every field of the unit as it reads with the given values set. Nothing is written. Its fields, like `state`'s object fields, are in the shape `read` gives. |
-| `dialogues` | optional `folder` | The dialogue files of the open map's mod: `name`, `nodes` (the count) and `started_by`, each trigger that starts it with `trigger` (its name or `#n`), `index` and `actions` (its actions that start it). With `folder` `dialogs`, the open mod's own `dialogs/` folder, drafts included, each `started_by` the tavern rows that name it as their talk (`trigger` is the row key `offer.TOWN.CHAPTER.NPC`). The map's folder and the mod's folder are read by one folder reader. |
-| `read_dialogue` | `name`; optional `folder` | One dialogue as `write_dialogue` takes it, `nodes` with every reply's `when` and `do` as node numbers, and `started_by`. |
-| `search` | `text` | The search field's (Ctrl+F) hits for `text`, in the order its list shows them: each hit's `category`, its row's `label` and the `record` (`{"Kind","Index"}`) or `group` (`player`, `group`, `units`) choosing the hit selects. The field matches within the names and texts the Objects tree lists, letter case aside. |
 
 ### Script IDs, groups, the playable area and warnings
 
 - **Script IDs.** A script parameter names a unit or structure by its script
-  ID, not by its index. `add_record` answers the new unit's or structure's
-  `script_id`; `record` gives it as `ScriptID` and the read-only field
-  `script_id`; `trigger_items` lists the placed units' IDs, with the hero
+  ID, not by its index. `add` answers the new unit's or structure's
+  `script_id`; `read` at the record gives it as `ScriptID` and the read-only field
+  `script_id`; `read` at `Trigger` lists the placed units' IDs, with the hero
   band 10001..11000, as a unit parameter's choices, and the groups the map's
-  units carry as a group parameter's. `write_trigger` refuses
+  units carry as a group parameter's. A trigger refuses
   a unit or group value outside those choices. The window lists heroes 1 to 8
   and keeps a loaded hero value. `check` names, under `script-reference`, a unit
   value above 11000, which no placement holds.
-- **Item actions.** `write_trigger` takes `a.undress` (unit), `a.handitem`
+- **Item actions.** A trigger takes `a.undress` (unit), `a.handitem`
   (unit, receiver, item), `a.dropall` (unit) and `a.giveall` (unit, receiver)
   beside `a.giveitem` and `a.takeitem`. `a.undress` needs an extended map:
-  `fold_script` with `extend` true, then `save_as` to an `.almx`. The rows run
+  `set` at `script` with `extend` true, then `save_as` to an `.almx`. The rows run
   in order, so `a.undress` and then `a.giveall` hand over the worn things too.
   In `try_trigger` a change named `worn` gives the worn place as `id` and the
   item's name in `from` or `to`.
 - **Groups.** A unit's Add steps include `group`. Without a `group` value a
   new unit takes the lowest group number no unit of the map carries, so each
   unit added that way is a script group of its own; a `group` value always
-  wins. `set_units_group` puts units in one group afterwards.
+  wins. `set` at `groups` puts units in one group afterwards.
 - **Playable area.** The border ring is the 8 cells next to each edge of the
   map (`mapload.Playable`); at load the game moves a unit placed there to the
-  nearest inner cell. `new_map` and `map` answer `playable` as `x0,y0..x1,y1`
+  nearest inner cell. `add` and `read` at `map` answer `playable` as `x0,y0..x1,y1`
   (corners included), or `none` on a map of 16 cells or fewer on a side.
-  `add_record`, `move_record`, `clone_record`, `move_records`, `copy_records`
-  and the drop zone tools refuse a unit, a structure or a drop zone on a ring
+  `add`, `move` and `copy` refuse a unit, a structure or a drop zone on a ring
   cell, naming the playable area in the refusal. A structure is judged by
   its cell, the footprint's top-left. Terrain, height, object (scenery) and
   passability strokes take ring cells, and so does a sack or a cell spell
@@ -537,45 +641,45 @@ Read tools answer JSON and change nothing:
 ### Example: a small map from nothing
 
 ```text
-new_map       {"width":32,"height":32}
-brushes       {}
-paint         {"plane":"terrain","value":<sand class>,"radius":4,"shape":"square","cells":[[16,16]]}
-paint         {"plane":"height","value":6,"radius":2,"cells":[[8,24]]}
-add_record    {"kind":"Player","values":{"name":"Rivals"}}
-add_steps     {"kind":"Unit","x":12,"y":12}
-add_record    {"kind":"Unit","x":12,"y":12,"values":{"identity":<creature>,"owner":<first owner>}}
-add_record    {"kind":"Unit","x":20,"y":20,"values":{"identity":<creature>,"owner":<last owner>}}
-add_record    {"kind":"Structure","x":10,"y":17,"values":{"kind":5,"owner":<first owner>}}
-add_drop_zone {"x":13,"y":14}
-trigger_items {}
-write_trigger {"name":"Victory","conditions":[{"item":"c.heroarea","params":[<hero>,[18,18,22,22]]}],"actions":[{"item":"a.win"}]}
-check         {}
-save_as       {"path":"C:\\Maps\\small.alm"}
+add      {"at":"map","width":32,"height":32}
+read     {"at":"brushes"}
+paint    {"plane":"terrain","value":<sand class>,"radius":4,"shape":"square","cells":[[16,16]]}
+paint    {"plane":"height","value":6,"radius":2,"cells":[[8,24]]}
+add      {"at":"Player","values":{"name":"Rivals"}}
+read     {"at":"Unit","new":true,"x":12,"y":12}
+add      {"at":"Unit","x":12,"y":12,"values":{"identity":<creature>,"owner":<first owner>}}
+add      {"at":"Unit","x":20,"y":20,"values":{"identity":<creature>,"owner":<last owner>}}
+add      {"at":"Structure","x":10,"y":17,"values":{"kind":5,"owner":<first owner>}}
+add      {"at":"zones","x":13,"y":14}
+read     {"at":"Trigger"}
+add      {"at":"Trigger","name":"Victory","conditions":[{"item":"c.heroarea","params":[<hero>,[18,18,22,22]]}],"actions":[{"item":"a.win"}]}
+check    {}
+save_as  {"path":"C:\\Maps\\small.alm"}
 ```
 
 The values in angle brackets come from the reads before them: `brushes`
-names the classes, `add_steps` the identity and owner choices, `trigger_items` the
+names the classes, `Unit` the identity and owner choices, `Trigger` the
 condition's default hero. `TestMapEditorMCPBuildsAPlayableMapFromEmpty`
 runs this session on a synthetic table.
 
 ### Example: a village whose chief's death wins
 
 ```text
-new_map       {"width":32,"height":32}
-add_record    {"kind":"Structure","x":16,"y":9,"values":{"kind":5}}
-add_record    {"kind":"Unit","x":10,"y":10,"values":{"identity":<creature>}}
-add_record    {"kind":"Unit","x":14,"y":14,"values":{"identity":<creature>}}
-record        {"kind":"Unit","index":1}
-add_record    {"kind":"Unit","x":18,"y":18,"values":{"identity":<creature>,"group":1}}
-trigger_items {}
-write_trigger {"name":"Chief","conditions":[{"item":"c.unitdead","params":[<chief>]}],"actions":[{"item":"a.win"}]}
-check         {}
+add    {"at":"map","width":32,"height":32}
+add    {"at":"Structure","x":16,"y":9,"values":{"kind":5}}
+add    {"at":"Unit","x":10,"y":10,"values":{"identity":<creature>}}
+add    {"at":"Unit","x":14,"y":14,"values":{"identity":<creature>}}
+read   {"at":"Unit/1"}
+add    {"at":"Unit","x":18,"y":18,"values":{"identity":<creature>,"group":1}}
+read   {"at":"Trigger"}
+add    {"at":"Trigger","name":"Chief","conditions":[{"item":"c.unitdead","params":[<chief>]}],"actions":[{"item":"a.win"}]}
+check  {}
 ```
 
-`new_map` answers `"playable":"8,8..23,23"`, so every placement stands in
+The new map answers `"playable":"8,8..23,23"`, so every placement stands in
 8..23 on both axes. The second unit is the chief: `<chief>` is the
-`script_id` its `add_record` answers, which `record` gives as `ScriptID` and
-`trigger_items` lists among the `c.unitdead` unit choices. The first two
+`script_id` its `add` answers, which `read` gives as `ScriptID` and lists
+among the `c.unitdead` unit choices. The first two
 units take groups 1 and 2, one each; the third joins group 1 because the
 call names it. A `c.unitdead` row naming a value the map does not hold,
 such as 20001, is refused. `TestMapEditorMCPVictoryTriggerNamesTheUnitAddRecordReports`
@@ -585,18 +689,18 @@ chief's cell.
 ### Example: a selection, a group, a stock, a message and a goal
 
 ```text
-map             {"x":18,"y":14}
-move_records    {"records":[{"kind":"Unit","index":2},{"kind":"Unit","index":3}],"dx":0,"dy":4}
-set_units_group {"units":[2,3],"group":-1}
-add_stock       {"unit":0}
-add_record      {"kind":"Message","parts":[{"body":"Hold the bridge"},{"body":"Then go north"}]}
-messages        {"page":<page>}
-goals           {}
-set_goal_target {"goal":<goal>,"kind":"Unit","index":3}
-save_as         {"path":"C:\\Maps\\session.alm"}
+read     {"at":"map","x":18,"y":14}
+move     {"at":"selection","records":["Unit/2","Unit/3"],"by":[0,4]}
+set      {"at":"groups","units":[2,3],"group":-1}
+add      {"at":"Stock","unit":0}
+add      {"at":"Message","parts":[{"body":"Hold the bridge"},{"body":"Then go north"}]}
+read     {"at":"messages/<page>"}
+find     {"at":"goals"}
+set      {"at":"goals/<goal>","target":"Unit/3"}
+save_as  {"path":"C:\\Maps\\session.alm"}
 ```
 
-`<page>` is the `page` the `add_record` report names; `<goal>` is a goal
+`<page>` is the `page` the `add` report names; `<goal>` is a goal
 whose `pick` is `Unit`. Each edit is one Undo step.
 `TestMapEditorMCPExampleSessionSavesAndReopens` runs this session on a
 synthetic map with four units and a script with goals, then reopens the
@@ -614,15 +718,12 @@ are `set` keys at `mod/package`; the mission tools change a row without choosing
 it.
 
 A message page written from inside the trigger wizard, with the wizard's
-unapplied trigger, as one edit is `write_trigger` with `parts` on the
+unapplied trigger, as one edit is `add` at `Trigger` with `parts` on the
 dialogue action row. `try_trigger` runs a trigger without the game and gives
 what it changed; how it looks and sounds is seen in a mission only.
 
-The unit settings window's Apply is `set_object`; its preview is
-`unit_settings`.
-
-`resize_map` resizes an open map. Save, Save As and Open remain the tools
-above.
+The unit settings window's Apply is `set` at the unit with `apply`; its preview is
+`read` at the unit with `preview`.
 
 ## Flags
 

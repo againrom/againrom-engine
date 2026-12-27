@@ -25,8 +25,8 @@ type oneEncoderField struct {
 func TestRecordAndMapFieldsReadThroughOneFieldEncoder(t *testing.T) {
 	e := agentEditor(t)
 	_, must := editorMCP(t, e)
-	must("new_map", map[string]any{"width": 32, "height": 32})
-	added := commandReport(t, must("add_record", map[string]any{"kind": "Unit", "x": 10, "y": 10, "values": map[string]any{"identity": 1}}))
+	must("add", map[string]any{"at": "map", "width": 32, "height": 32})
+	added := commandReport(t, must("add", map[string]any{"at": "Unit", "x": 10, "y": 10, "values": map[string]any{"identity": 1}}))
 	id := strconv.Itoa(int(added["script_id"].(float64)))
 	check := func(name string, fields []oneEncoderField) map[string]oneEncoderField {
 		t.Helper()
@@ -43,7 +43,7 @@ func TestRecordAndMapFieldsReadThroughOneFieldEncoder(t *testing.T) {
 		return by
 	}
 	var rec struct{ Fields []oneEncoderField }
-	if err := json.Unmarshal([]byte(must("record", map[string]any{"kind": "Unit", "index": 0}).Content[0].Text), &rec); err != nil {
+	if err := json.Unmarshal([]byte(must("read", map[string]any{"at": "Unit/0"}).Content[0].Text), &rec); err != nil {
 		t.Fatal(err)
 	}
 	by := check("record", rec.Fields)
@@ -58,11 +58,11 @@ func TestRecordAndMapFieldsReadThroughOneFieldEncoder(t *testing.T) {
 	if s := by["script_id"]; s.Value != id || *s.Enabled || s.Kind != "line" && s.Kind != "number" {
 		t.Fatalf("record's script_id field is %+v, want value %s and read-only", s, id)
 	}
-	var fields []oneEncoderField
-	if err := json.Unmarshal([]byte(must("map_fields", map[string]any{"scope": "metadata"}).Content[0].Text), &fields); err != nil {
+	var fields struct{ Fields []oneEncoderField }
+	if err := json.Unmarshal([]byte(must("read", map[string]any{"at": "map/metadata"}).Content[0].Text), &fields); err != nil {
 		t.Fatal(err)
 	}
-	check("map_fields", fields)
+	check("metadata", fields.Fields)
 }
 
 // set mod/spells sets a spell's field and a global as the window does: the

@@ -180,7 +180,7 @@ func TestReleaseSecondMapWizardOffersTheDropZone(t *testing.T) {
 		Params []struct{ Kind string }
 	}
 	var items struct{ Actions []triggerRow }
-	if err := json.Unmarshal([]byte(must("trigger_items", map[string]any{"verbose": true}).Content[0].Text), &items); err != nil {
+	if err := json.Unmarshal([]byte(must("read", map[string]any{"at": "Trigger", "verbose": true}).Content[0].Text), &items); err != nil {
 		t.Fatal(err)
 	}
 	drop := slices.IndexFunc(items.Actions, func(it triggerRow) bool { return it.Item == "a.drop" })
@@ -206,7 +206,7 @@ func TestReleaseSecondMapWizardOffersTheDropZone(t *testing.T) {
 		}
 		tx = (tx + 1) % doc.Width
 	}
-	must("write_trigger", map[string]any{"name": "Landing", "actions": []any{
+	must("add", map[string]any{"at": "Trigger", "name": "Landing", "actions": []any{
 		map[string]any{"item": "a.drop", "params": []any{[]int{tx, ty}}},
 	}})
 	target := filepath.Join(t.TempDir(), "landing.alm")

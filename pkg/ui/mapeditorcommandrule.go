@@ -10,11 +10,11 @@ import (
 )
 
 // A record rule picks records of the open map by what the record read
-// shows of them: a conjunction of terms, each over a value record and
-// records already give. select_records lists what a rule picks, and
-// apply_to_records edits it through the per-record commands.
+// shows of them: a conjunction of terms, each over a value read already
+// gives. find lists what a rule picks, and a batch edits them through the
+// per-record commands.
 
-// selectRecordsShown is the most records one select_records answer lists;
+// selectRecordsShown is the most records one find answer lists;
 // count gives them all.
 const selectRecordsShown = 1024
 
@@ -34,11 +34,11 @@ func recordRuleArg() map[string]any {
 		"description": "Terms a record must all meet; a term left out takes every record, and {} takes every record of the map",
 		"properties": map[string]any{
 			"kinds":  map[string]any{"type": "array", "items": textArg("Record kind"), "minItems": 1, "description": "Record kinds, any of them"},
-			"player": intArg("Owner slot, as record reads a unit's or structure's player; only those kinds have one"),
-			"group":  intArg("Unit group, as record reads a unit's group; 0 is a unit in no group"),
+			"player": intArg("Owner slot, as read gives a unit's or structure's player; only those kinds have one"),
+			"group":  intArg("Unit group, as read gives a unit's group; 0 is a unit in no group"),
 			"name":   textArg("Text the search field (Ctrl+F) finds the record by, letter case aside: the records search lists for it"),
-			"area":   areaArg("Cells the record's footprint meets, as records reads a cell range"),
-			"fields": map[string]any{"type": "object", "description": "Field key to the value record shows for it: an integer, or a text that is the field's value or its choice's label",
+			"area":   areaArg("Cells the record's footprint meets, x0,y0,x1,y1"),
+			"fields": map[string]any{"type": "object", "description": "Field key to the value read gives for it: an integer, or a text that is the field's value or its choice's label",
 				"additionalProperties": map[string]any{"type": []string{"integer", "string"}}},
 		}}
 }
@@ -101,7 +101,7 @@ func (e *MapEditor) selectionOf(r recordRule) (recordSelection, error) {
 }
 
 // ruleRecords is the records s picks, in the document's order, each with
-// the row select_records lists for it.
+// the row find lists for it.
 func (e *MapEditor) ruleRecords(s recordSelection) ([]RecordRef, []map[string]any) {
 	var refs []RecordRef
 	var rows []map[string]any
@@ -164,7 +164,7 @@ func (e *MapEditor) ruleRow(s recordSelection, i int, r InspectionRecord) (map[s
 }
 
 func (e *MapEditor) readSelectRecords(raw json.RawMessage) (any, error) {
-	a, err := decodeArgs[struct{ Rule recordRule }](raw, editorCommandArgs("select_records"))
+	a, err := decodeArgs[struct{ Rule recordRule }](raw, mapKeys("rule"))
 	if err != nil {
 		return nil, err
 	}

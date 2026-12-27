@@ -40,11 +40,11 @@ func removedByKind(t *testing.T, r map[string]any) map[ui.RecordKind]int {
 func TestResizeMapRefusesWhatTheAddRefusesOnTheNewRing(t *testing.T) {
 	e := agentEditor(t)
 	tool, must := editorMCP(t, e)
-	must("new_map", map[string]any{"width": 64, "height": 64})
-	must("add_record", map[string]any{"kind": "Unit", "x": 42, "y": 42, "values": map[string]any{"identity": 1}})
-	must("add_record", map[string]any{"kind": "Structure", "x": 40, "y": 20, "values": map[string]any{"kind": 5}})
-	must("add_drop_zone", map[string]any{"x": 44, "y": 30})
-	refused := tool("resize_map", map[string]any{"width": 48, "height": 48})
+	must("add", map[string]any{"at": "map", "width": 64, "height": 64})
+	must("add", map[string]any{"at": "Unit", "x": 42, "y": 42, "values": map[string]any{"identity": 1}})
+	must("add", map[string]any{"at": "Structure", "x": 40, "y": 20, "values": map[string]any{"kind": 5}})
+	must("add", map[string]any{"at": "zones", "x": 44, "y": 30})
+	refused := tool("set", map[string]any{"at": "map", "width": 48, "height": 48})
 	if !refused.IsError {
 		t.Fatalf("a shrink that puts records on the ring answers %s", refused.Content[0].Text)
 	}
@@ -55,7 +55,7 @@ func TestResizeMapRefusesWhatTheAddRefusesOnTheNewRing(t *testing.T) {
 	}
 	host := formHost(e)
 	before := resizeCounts(host.model)
-	r := commandReport(t, must("resize_map", map[string]any{"width": 48, "height": 48, "crop": true}))
+	r := commandReport(t, must("set", map[string]any{"at": "map", "width": 48, "height": 48, "crop": true}))
 	after, gone := resizeCounts(host.model), removedByKind(t, r)
 	for k, n := range before {
 		if n-after[k] != gone[k] {
@@ -103,11 +103,11 @@ func TestResizeMapRefusesASecondGameStructureAtTheNewEdge(t *testing.T) {
 func TestResizeMapCropKeepsTheInsideTrapsOfATrapSet(t *testing.T) {
 	e := agentEditor(t)
 	_, must := editorMCP(t, e)
-	must("new_map", map[string]any{"width": 32, "height": 32})
-	must("add_record", map[string]any{"kind": "Enchantment", "area": []int{18, 10, 21, 10}, "values": map[string]any{"spell": 13, "power": 40}})
+	must("add", map[string]any{"at": "map", "width": 32, "height": 32})
+	must("add", map[string]any{"at": "Enchantment", "area": []int{18, 10, 21, 10}, "values": map[string]any{"spell": 13, "power": 40}})
 	host := formHost(e)
 	before := resizeCounts(host.model)
-	r := commandReport(t, must("resize_map", map[string]any{"width": 20, "height": 32, "crop": true}))
+	r := commandReport(t, must("set", map[string]any{"at": "map", "width": 20, "height": 32, "crop": true}))
 	after, gone := resizeCounts(host.model), removedByKind(t, r)
 	for k, n := range before {
 		if n-after[k] != gone[k] {

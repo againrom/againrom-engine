@@ -3,6 +3,7 @@ package game
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"image"
 	"os"
 	"path/filepath"
@@ -35,7 +36,7 @@ func recordRead(t *testing.T, must func(string, any) editormcp.Result, ref ui.Re
 		Record ui.InspectionRecord
 		Fields []struct{ Key, Value string }
 	}
-	if err := json.Unmarshal([]byte(must("record", map[string]any{"kind": ref.Kind, "index": ref.Index}).Content[0].Text), &out); err != nil {
+	if err := json.Unmarshal([]byte(must("read", map[string]any{"at": fmt.Sprintf("%s/%v", ref.Kind, ref.Index)}).Content[0].Text), &out); err != nil {
 		t.Fatal(err)
 	}
 	values := map[string]string{}
@@ -65,7 +66,7 @@ func TestSelectRecordsPicksWhatTheWindowShows(t *testing.T) {
 	for _, r := range e.Document().Records {
 		all = append(all, ui.RecordRef{Kind: r.Kind, Index: r.Index})
 	}
-	got, n := ruleRefs(t, must("select_records", map[string]any{"rule": map[string]any{}}))
+	got, n := ruleRefs(t, must("find", map[string]any{"at": "records", "rule": map[string]any{}}))
 	if n != len(all) || !slices.Equal(got, all) {
 		t.Fatalf("the empty rule picks %v, the map holds %v", got, all)
 	}
@@ -95,37 +96,34 @@ func TestSelectRecordsPicksWhatTheWindowShows(t *testing.T) {
 				want = append(want, ref)
 			}
 		}
-		if got, n := ruleRefs(t, must("select_records", map[string]any{"rule": term.rule})); len(want) == 0 || n != len(want) || !slices.Equal(got, want) {
+		if got, n := ruleRefs(t, must("find", map[string]any{"at": "records", "rule": term.rule})); len(want) == 0 || n != len(want) || !slices.Equal(got, want) {
 			t.Errorf("rule %v picks %v, the record reads show %v", term.rule, got, want)
 		}
 	}
-	// The area term against the records tool over the same range.
-	var ranged []ui.InspectionRecord
-	if err := json.Unmarshal([]byte(must("records", map[string]any{"x0": 11, "y0": 11, "x1": 14, "y1": 13}).Content[0].Text), &ranged); err != nil {
-		t.Fatal(err)
-	}
-	var want []ui.RecordRef
-	for _, r := range ranged {
-		want = append(want, ui.RecordRef{Kind: r.Kind, Index: r.Index})
-	}
-	if got, _ := ruleRefs(t, must("select_records", map[string]any{"rule": map[string]any{"area": []int{11, 11, 14, 13}}})); len(want) != 2 || !slices.Equal(got, want) {
-		t.Errorf("the area picks %v, records reads %v", got, want)
+	// An area beside the rule is the rule's area term.
+	want, _ := ruleRefs(t, must("find", map[string]any{"at": "records", "area": []int{11, 11, 14, 13}}))
+	if got, _ := ruleRefs(t, must("find", map[string]any{"at": "records", "rule": map[string]any{"area": []int{11, 11, 14, 13}}})); len(want) != 2 || !slices.Equal(got, want) {
+		t.Errorf("the rule's area picks %v, the area %v", got, want)
 	}
 	// The name term against the search field's record hits.
 	var hits struct {
-		Hits []struct{ Record *ui.RecordRef }
+		Hits []struct{ Record string }
 	}
-	if err := json.Unmarshal([]byte(must("search", map[string]any{"text": "LOOT"}).Content[0].Text), &hits); err != nil {
+	if err := json.Unmarshal([]byte(must("find", map[string]any{"at": "map", "text": "LOOT"}).Content[0].Text), &hits); err != nil {
 		t.Fatal(err)
 	}
-	want = nil
+	var found, picked []string
 	for _, h := range hits.Hits {
-		if h.Record != nil {
-			want = append(want, *h.Record)
+		if h.Record != "" {
+			found = append(found, h.Record)
 		}
 	}
-	if got, _ := ruleRefs(t, must("select_records", map[string]any{"rule": map[string]any{"name": "LOOT"}})); len(want) != 1 || !slices.Equal(got, want) {
-		t.Errorf("the name picks %v, search finds %v", got, want)
+	got, _ = ruleRefs(t, must("find", map[string]any{"at": "records", "rule": map[string]any{"name": "LOOT"}}))
+	for _, r := range got {
+		picked = append(picked, fmt.Sprintf("%s/%d", r.Kind, r.Index))
+	}
+	if len(found) != 1 || !slices.Equal(picked, found) {
+		t.Errorf("the name picks %v, search finds %v", picked, found)
 	}
 	if !bytes.Equal(before, current()) || e.Document().Edits.CanUndo() {
 		t.Fatal("select_records changed the map")
@@ -138,13 +136,13 @@ func TestSelectRecordsPicksWhatTheWindowShows(t *testing.T) {
 func TestApplyToRecordsSetsAFieldOnAllAsOneUndoStep(t *testing.T) {
 	_, perRecord, _, one := groupRuleMap(t)
 	for _, i := range []int{0, 1} {
-		one("set_fields", map[string]any{"kind": "Unit", "index": i, "fields": []any{map[string]any{"key": "group", "value": 7}}})
+		one("set", map[string]any{"at": fmt.Sprintf("Unit/%v", i), "fields": []any{map[string]any{"key": "group", "value": 7}}})
 	}
 	want := bytes.Clone(perRecord())
 
 	e, current, _, must := groupRuleMap(t)
 	before := bytes.Clone(current())
-	r := commandReport(t, must("apply_to_records", map[string]any{"rule": map[string]any{"kinds": []string{"Unit"}}, "set": []any{map[string]any{"key": "group", "value": 7}}}))
+	r := commandReport(t, must("set", map[string]any{"at": "records", "rule": map[string]any{"kinds": []string{"Unit"}}, "fields": []any{map[string]any{"key": "group", "value": 7}}}))
 	if r["changed"] != true || r["count"] != float64(2) || r["can_undo"] != true {
 		t.Fatalf("apply_to_records reports %v", r)
 	}
@@ -166,7 +164,7 @@ func TestApplyToRecordsSetsAFieldOnAllAsOneUndoStep(t *testing.T) {
 			t.Fatalf("the saved unit %d reads group %q", i, f["group"])
 		}
 	}
-	if got, n := ruleRefs(t, read("select_records", map[string]any{"rule": map[string]any{"group": 7}})); n != 2 || got[0].Index != 0 || got[1].Index != 1 {
+	if got, n := ruleRefs(t, read("find", map[string]any{"at": "records", "rule": map[string]any{"group": 7}})); n != 2 || got[0].Index != 0 || got[1].Index != 1 {
 		t.Fatalf("the saved map's group 7 holds %v", got)
 	}
 	undoneOnce(t, must, current, before, "the bulk set")
@@ -180,13 +178,13 @@ func TestApplyToRecordsSetsAFieldOnAllAsOneUndoStep(t *testing.T) {
 // of unit 0 into the border ring.
 func TestApplyToRecordsRefusesWholeOnOneRefusal(t *testing.T) {
 	e, current, tool, must := groupRuleMap(t)
-	set := refusedCall(t, tool, current, "apply_to_records", map[string]any{"rule": map[string]any{"kinds": []string{"Unit", "Structure"}}, "set": []any{map[string]any{"key": "group", "value": 7}}})
-	own := toolError(t, tool("set_field", map[string]any{"kind": "Structure", "index": 0, "key": "group", "value": 7}))
+	set := refusedCall(t, tool, current, "set", map[string]any{"at": "records", "rule": map[string]any{"kinds": []string{"Unit", "Structure"}}, "fields": []any{map[string]any{"key": "group", "value": 7}}})
+	own := toolError(t, tool("set", map[string]any{"at": "Structure/0", "fields": map[string]any{"group": 7}}))
 	if !strings.Contains(set, "1 of 3 records refuse") || !strings.Contains(set, "Structure 0: "+own) {
 		t.Fatalf("the set is refused with %q; set_field says %q", set, own)
 	}
-	move := refusedCall(t, tool, current, "apply_to_records", map[string]any{"rule": map[string]any{"kinds": []string{"Unit", "Sack", "Structure"}}, "move": []int{-5, 0}})
-	own = refusedCall(t, tool, current, "move_record", map[string]any{"kind": "Unit", "index": 0, "x": 7, "y": 12})
+	move := refusedCall(t, tool, current, "move", map[string]any{"at": "records", "rule": map[string]any{"kinds": []string{"Unit", "Sack", "Structure"}}, "by": []int{-5, 0}})
+	own = refusedCall(t, tool, current, "move", map[string]any{"at": "Unit/0", "x": 7, "y": 12})
 	if !strings.Contains(move, "1 of 4 records refuse") || !strings.Contains(move, "Unit 0: "+own) {
 		t.Fatalf("the move is refused with %q; move_record says %q", move, own)
 	}
@@ -194,7 +192,7 @@ func TestApplyToRecordsRefusesWholeOnOneRefusal(t *testing.T) {
 		t.Fatal("a refused call left an undo step")
 	}
 	// Control: without unit 0 the same move is taken.
-	must("apply_to_records", map[string]any{"records": refArgs(ui.RecordRef{Kind: "Unit", Index: 1}, ui.RecordRef{Kind: "Sack", Index: 0}), "move": []int{-5, 0}})
+	must("move", map[string]any{"at": "records", "records": refArgs(ui.RecordRef{Kind: "Unit", Index: 1}, ui.RecordRef{Kind: "Sack", Index: 0}), "by": []int{-5, 0}})
 	if !e.Document().Edits.CanUndo() {
 		t.Fatal("the control move was not taken")
 	}
@@ -215,14 +213,14 @@ func TestApplyToRecordsMoveAndDeleteMatchThePerRecordCommand(t *testing.T) {
 		name string
 		args map[string]any
 	}{
-		{"move", map[string]any{"rule": map[string]any{"area": []int{8, 8, 31, 31}, "kinds": []string{"Unit", "Sack", "Structure"}}, "move": []int{2, 1}}},
-		{"delete", map[string]any{"rule": map[string]any{"kinds": []string{"Unit", "Sack", "Structure"}}, "delete": true}},
+		{"move", map[string]any{"at": "records", "rule": map[string]any{"area": []int{8, 8, 31, 31}, "kinds": []string{"Unit", "Sack", "Structure"}}, "by": []int{2, 1}}},
+		{"remove", map[string]any{"at": "records", "rule": map[string]any{"kinds": []string{"Unit", "Sack", "Structure"}}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			_, current, _, must := groupRuleMap(t)
 			before := bytes.Clone(current())
 			var a applied
-			if err := json.Unmarshal([]byte(must("apply_to_records", c.args).Content[0].Text), &a); err != nil || len(a.Applied) != 4 {
+			if err := json.Unmarshal([]byte(must(c.name, c.args).Content[0].Text), &a); err != nil || len(a.Applied) != 4 {
 				t.Fatalf("apply_to_records lists %+v: %v", a, err)
 			}
 			got := bytes.Clone(current())
@@ -231,9 +229,9 @@ func TestApplyToRecordsMoveAndDeleteMatchThePerRecordCommand(t *testing.T) {
 			_, perRecord, _, one := groupRuleMap(t)
 			for _, r := range a.Applied {
 				if c.name == "move" {
-					one("move_record", map[string]any{"kind": r.Kind, "index": r.Index, "x": r.To[0], "y": r.To[1]})
+					one("move", map[string]any{"at": fmt.Sprintf("%s/%v", r.Kind, r.Index), "x": r.To[0], "y": r.To[1]})
 				} else {
-					one("delete_record", map[string]any{"kind": r.Kind, "index": r.Index})
+					one("remove", map[string]any{"at": fmt.Sprintf("%s/%v", r.Kind, r.Index)})
 				}
 			}
 			if bytes.Equal(got, before) || !bytes.Equal(got, perRecord()) {
@@ -259,7 +257,7 @@ func TestApplyToRecordsDryRunChangesNothing(t *testing.T) {
 			Refused string
 		}
 	}
-	text := must("apply_to_records", map[string]any{"rule": map[string]any{"kinds": []string{"Unit"}}, "set": []any{map[string]any{"key": "group", "value": 7}}, "dry": true}).Content[0].Text
+	text := must("set", map[string]any{"at": "records", "rule": map[string]any{"kinds": []string{"Unit"}}, "dry": true, "fields": []any{map[string]any{"key": "group", "value": 7}}}).Content[0].Text
 	if err := json.Unmarshal([]byte(text), &out); err != nil {
 		t.Fatal(err)
 	}
@@ -267,7 +265,7 @@ func TestApplyToRecordsDryRunChangesNothing(t *testing.T) {
 		out.Applied[1].Fields[0] != (struct{ Key, From, To string }{"group", "0", "7"}) {
 		t.Fatalf("the dry set answers %s", text)
 	}
-	text = must("apply_to_records", map[string]any{"rule": map[string]any{"kinds": []string{"Unit"}}, "move": []int{-5, 0}, "dry": true}).Content[0].Text
+	text = must("move", map[string]any{"at": "records", "rule": map[string]any{"kinds": []string{"Unit"}}, "dry": true, "by": []int{-5, 0}}).Content[0].Text
 	out.Applied = nil
 	if err := json.Unmarshal([]byte(text), &out); err != nil {
 		t.Fatal(err)

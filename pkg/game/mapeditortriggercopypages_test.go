@@ -215,7 +215,7 @@ func TestTriggerCopyGivesEachMessageActionAPage(t *testing.T) {
 			}
 			_ = e.Key("undo")
 			_, must := editorMCP(t, e)
-			if r := commandReport(t, must("copy_trigger", map[string]any{"index": 1})); r["changed"] != true {
+			if r := commandReport(t, must("copy", map[string]any{"at": "Trigger/1"})); r["changed"] != true {
 				t.Fatalf("copy_trigger reports %v", r)
 			}
 			if b := check(e, "command"); !bytes.Equal(b, got) {
@@ -263,7 +263,7 @@ func TestTriggerCopyRefusesADropZone(t *testing.T) {
 					t.Fatal("the refused copy changed the document")
 				}
 				tool, _ := editorMCP(t, e)
-				if r := tool("copy_trigger", map[string]any{"index": 2}); !r.IsError {
+				if r := tool("copy", map[string]any{"at": "Trigger/2"}); !r.IsError {
 					t.Fatalf("copy_trigger copies a drop trigger: %+v", r)
 				}
 				if !bytes.Equal(e.Document().SourceBytes, start) || e.Dirty() {

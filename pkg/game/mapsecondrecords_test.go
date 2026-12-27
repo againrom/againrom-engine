@@ -30,8 +30,8 @@ func TestSecondShopStockIsMadeEditedAndReadBackAfterSave(t *testing.T) {
 		t.Fatal(err)
 	}
 	tool, must := editorMCP(t, e)
-	toolError(t, tool("add_stock", map[string]any{"unit": 0}))
-	must("add_stock", map[string]any{"structure": 0})
+	toolError(t, tool("add", map[string]any{"at": "Stock", "unit": 0}))
+	must("add", map[string]any{"at": "Stock", "structure": 0})
 	d = e.Document()
 	for _, r := range d.Records {
 		if r.Kind == ui.KindSection && r.Section == 11 && strings.Contains(r.Warning, "Unknown section") {

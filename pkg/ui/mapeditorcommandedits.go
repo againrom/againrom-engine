@@ -330,7 +330,7 @@ func (e *MapEditor) commandCopyTrigger(index int) (editorChange, error) {
 }
 
 func (e *MapEditor) decodeCopyTrigger(raw json.RawMessage) (int, error) {
-	a, err := decodeArgs[struct{ Index int }](raw, editorCommandArgs("copy_trigger"))
+	a, err := decodeArgs[struct{ Index int }](raw, mapKeys("index"))
 	if err != nil {
 		return 0, err
 	}
@@ -361,7 +361,7 @@ func (e *MapEditor) commandSetGoalTarget(g goalTarget) (editorChange, error) {
 	return e.adopted(next, &g.Target)
 }
 
-// addValue is what add_record adds: a record its kind's steps assemble, or
+// addValue is a new record: one its kind's steps assemble, or
 // a message action with its new page.
 type addValue struct {
 	record  InspectionNewRecord
@@ -379,8 +379,8 @@ func (e *MapEditor) commandAdd(v addValue) (editorChange, error) {
 
 func recordRefsArg(help string) map[string]any {
 	return map[string]any{"type": "array", "description": help, "minItems": 1,
-		"items": map[string]any{"type": "object", "additionalProperties": false, "required": []string{"kind", "index"},
-			"properties": map[string]any{"kind": textArg("Record kind"), "index": intArg("Record index")}}}
+		"items": map[string]any{"oneOf": []any{textArg("Kind/index"), map[string]any{"type": "object", "additionalProperties": false, "required": []string{"kind", "index"},
+			"properties": map[string]any{"kind": textArg("Record kind"), "index": intArg("Record index")}}}}}
 }
 
 func areaArg(help string) map[string]any {
@@ -490,7 +490,7 @@ func (e *MapEditor) decodeMoveRecords(raw json.RawMessage) (recordsMove, error) 
 	a, err := decodeArgs[struct {
 		Records []RecordRef
 		DX, DY  int
-	}](raw, editorCommandArgs("move_records"))
+	}](raw, mapKeys("records dx dy"))
 	if err != nil {
 		return recordsMove{}, err
 	}
@@ -505,7 +505,7 @@ func (e *MapEditor) decodeMoveRecords(raw json.RawMessage) (recordsMove, error) 
 }
 
 func (e *MapEditor) decodeDeleteRecords(raw json.RawMessage) ([]RecordRef, error) {
-	a, err := decodeArgs[struct{ Records []RecordRef }](raw, editorCommandArgs("delete_records"))
+	a, err := decodeArgs[struct{ Records []RecordRef }](raw, mapKeys("records"))
 	if err != nil {
 		return nil, err
 	}
@@ -520,11 +520,11 @@ func (e *MapEditor) decodeCopyRecords(raw json.RawMessage) (recordsPaste, error)
 		Records []RecordRef
 		Area    []int
 		X, Y    int
-	}](raw, editorCommandArgs("copy_records"))
+	}](raw, mapKeys("?records ?area x y"))
 	if err != nil {
 		return recordsPaste{}, err
 	}
-	clip, err := e.clipOf("copy_records", a.Records, a.Area)
+	clip, err := e.clipOf("copy", a.Records, a.Area)
 	if err != nil {
 		return recordsPaste{}, err
 	}
@@ -567,7 +567,7 @@ func (e *MapEditor) decodeMoveArea(raw json.RawMessage) (areaMove, error) {
 		Area    []int
 		DX, DY  int
 		Records []RecordRef
-	}](raw, editorCommandArgs("move_area"))
+	}](raw, mapKeys("area dx dy ?records"))
 	if err != nil {
 		return areaMove{}, err
 	}
@@ -599,7 +599,7 @@ func (e *MapEditor) decodeSetUnitsGroup(raw json.RawMessage) (unitsGroup, error)
 	a, err := decodeArgs[struct {
 		Units []int
 		Group int
-	}](raw, editorCommandArgs("set_units_group"))
+	}](raw, mapKeys(groupKeys))
 	if err != nil {
 		return unitsGroup{}, err
 	}
@@ -635,7 +635,7 @@ func (e *MapEditor) decodeSetUnitsGroup(raw json.RawMessage) (unitsGroup, error)
 }
 
 func (e *MapEditor) decodeAddStock(raw json.RawMessage) (RecordRef, error) {
-	a, err := decodeArgs[struct{ Unit, Structure *int }](raw, editorCommandArgs("add_stock"))
+	a, err := decodeArgs[struct{ Unit, Structure *int }](raw, mapKeys(relationsKeys))
 	if err != nil {
 		return RecordRef{}, err
 	}
@@ -654,7 +654,7 @@ func (e *MapEditor) decodeAddStock(raw json.RawMessage) (RecordRef, error) {
 }
 
 func (e *MapEditor) decodeAddItemRecipe(raw json.RawMessage) (itemRecipe, error) {
-	a, err := decodeArgs[itemRecipe](raw, editorCommandArgs("add_item_recipe"))
+	a, err := decodeArgs[itemRecipe](raw, mapKeys("kind index item"))
 	if err != nil {
 		return a, err
 	}
@@ -738,7 +738,7 @@ func (e *MapEditor) decodeWriteMessage(raw json.RawMessage) (messageWrite, error
 		Page   *int64
 		Action *int
 		Parts  []messagePartArgs
-	}](raw, editorCommandArgs("write_message"))
+	}](raw, mapKeys("?page ?action parts"))
 	if err != nil {
 		return messageWrite{}, err
 	}
@@ -770,7 +770,7 @@ func (e *MapEditor) decodeAddBoxArea(raw json.RawMessage) (boxArea, error) {
 	a, err := decodeArgs[struct {
 		Area    []int
 		Trigger *int
-	}](raw, editorCommandArgs("add_box_area"))
+	}](raw, mapKeys(boxKeys))
 	if err != nil {
 		return boxArea{}, err
 	}
@@ -799,7 +799,7 @@ func (e *MapEditor) decodeSetGoalTarget(raw json.RawMessage) (goalTarget, error)
 		Goal  int
 		Kind  RecordKind
 		Index int
-	}](raw, editorCommandArgs("set_goal_target"))
+	}](raw, mapKeys("goal kind index"))
 	if err != nil {
 		return goalTarget{}, err
 	}
@@ -860,18 +860,19 @@ func forestArg() map[string]any {
 			"share": intArg("Share of the covered cells, 1..100 per cent; default 25"), "thin": boolArg("Remove the classes instead of planting them")}}
 }
 
-// recordsApply is apply_to_records' values: the records a rule or a list
+// recordsApply is a batch's values: the records a rule or a list
 // names, and the one edit each takes: Fields set, a move by Offset, or
 // Delete; Dry answers what each would change and changes nothing.
 type recordsApply struct {
-	Refs   []RecordRef
-	Fields []fieldArgs
-	Offset *image.Point
-	Delete bool
-	Dry    bool
+	Refs     []RecordRef
+	Fields   []fieldArgs
+	Proposed json.RawMessage
+	Offset   *image.Point
+	Delete   bool
+	Dry      bool
 }
 
-// recordStep is one record's part of apply_to_records: what it changes, the
+// recordStep is one record's part of a batch: what it changes, the
 // per-record command that changes it, or why the record refuses.
 type recordStep struct {
 	report  map[string]any
@@ -883,23 +884,29 @@ func (e *MapEditor) decodeApplyToRecords(raw json.RawMessage) (recordsApply, err
 	a, err := decodeArgs[struct {
 		Rule    *recordRule
 		Records []RecordRef
-		Set     []fieldArgs
+		Fields  json.RawMessage
 		Move    []int
 		Delete  bool
 		Dry     bool
-	}](raw, editorCommandArgs("apply_to_records"))
+	}](raw, mapKeys("?records ?rule ?fields ?move ?delete ?dry"))
 	if err != nil {
 		return recordsApply{}, err
 	}
 	if (a.Rule == nil) == (a.Records == nil) {
 		return recordsApply{}, words.Refuse("editor.refusal.name_records_rule_records")
 	}
-	if n := len(slices.DeleteFunc([]bool{a.Set != nil, a.Move != nil, a.Delete}, func(b bool) bool { return !b })); n != 1 {
+	if n := len(slices.DeleteFunc([]bool{a.Fields != nil, a.Move != nil, a.Delete}, func(b bool) bool { return !b })); n != 1 {
 		return recordsApply{}, words.Refuse("editor.refusal.give_one_set_move")
 	}
-	out := recordsApply{Fields: a.Set, Delete: a.Delete, Dry: a.Dry, Refs: a.Records}
-	if a.Set != nil && len(a.Set) == 0 {
-		return out, words.Refuse("editor.refusal.set_must_name_least")
+	out := recordsApply{Proposed: a.Fields, Delete: a.Delete, Dry: a.Dry, Refs: a.Records}
+	if a.Fields != nil {
+		fields, err := addressFields(a.Fields)
+		if err != nil {
+			return out, err
+		}
+		if len(fields) == 0 {
+			return out, words.Refuse("editor.refusal.set_must_name_least")
+		}
 	}
 	if a.Move != nil {
 		if len(a.Move) != 2 || a.Move[0] == 0 && a.Move[1] == 0 {
@@ -951,10 +958,20 @@ func (e *MapEditor) recordSteps(a recordsApply) []recordStep {
 	steps := make([]recordStep, 0, len(refs))
 	for _, ref := range refs {
 		r, _ := e.recordOf(ref.Kind, ref.Index)
-		st := recordStep{report: map[string]any{"kind": ref.Kind, "index": ref.Index}}
+		st := recordStep{report: map[string]any{"at": recordPath(ref), "kind": ref.Kind, "index": ref.Index}}
 		switch {
-		case a.Fields != nil:
-			o, err := e.objectValues(ref.Kind, ref.Index, a.Fields)
+		case a.Fields != nil || a.Proposed != nil:
+			fields := a.Fields
+			if a.Proposed != nil {
+				var err error
+				fields, err = e.recordValues(ref, a.Proposed)
+				if err != nil {
+					st.refusal = err
+					steps = append(steps, st)
+					continue
+				}
+			}
+			o, err := e.objectValues(ref.Kind, ref.Index, fields)
 			if err == nil {
 				err = shiftingSet(a.Refs, ref.Kind, o.Values)
 			}
@@ -967,7 +984,7 @@ func (e *MapEditor) recordSteps(a recordsApply) []recordStep {
 			to := r.Cell.Add(*a.Offset)
 			st.report["from"], st.report["to"] = []int{r.Cell.X, r.Cell.Y}, []int{to.X, to.Y}
 			raw, _ := json.Marshal(map[string]any{"kind": ref.Kind, "index": ref.Index, "x": to.X, "y": to.Y})
-			if m, err := e.recordAtOf("move_record", raw); err != nil {
+			if m, err := e.recordAtOf(false, raw); err != nil {
 				st.refusal = err
 			} else {
 				st.edit = func() error { _, err := e.commandMove(m); return err }
@@ -1027,8 +1044,8 @@ func (e *MapEditor) fieldChanges(r InspectionRecord, values []InspectionFieldVal
 	return out
 }
 
-// commandApplyToRecords runs each record's command, set_fields, move_record
-// or delete_record, in one edit group of the host: one edit and one undo
+// commandApplyToRecords runs each record's command, set, move
+// or remove, in one edit group of the host: one edit and one undo
 // step. A record whose value the field prompt refuses, or whose command the
 // host refuses, refuses the call: nothing changes and the refusal names each
 // such record with its reason. A dry call answers the same per record and
@@ -1090,7 +1107,7 @@ func (e *MapEditor) groupedEdits(edits []func() error) (*InspectionDocument, []e
 	return group.GroupEdits(edits, false)
 }
 
-// clipPaste is copy_between_maps' group on the map shown: the clip pasted on
+// clipPaste is a copy between maps' group on the map shown: the clip pasted on
 // cell, the triggers of plan whose records it all holds, offset the move of
 // their cells, records the clip's record count.
 type clipPaste struct {

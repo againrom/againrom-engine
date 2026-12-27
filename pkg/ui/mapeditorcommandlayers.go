@@ -11,8 +11,8 @@ import (
 
 // The command table's view layers, unit group recall and catalogue open.
 
-// layerSwitchKeys are the keys of the toolbar's switches, the rows set_layer
-// sets, in the toolbar's order.
+// layerSwitchKeys are the keys of the toolbar's switches, the rows set at
+// layers/KEY sets, in the toolbar's order.
 func layerSwitchKeys() []string {
 	var keys []string
 	for _, b := range toolButtons {
@@ -33,7 +33,7 @@ func (e *MapEditor) decodeSetLayer(raw json.RawMessage) (layerSwitch, error) {
 	a, err := decodeArgs[struct {
 		Layer string
 		On    bool
-	}](raw, editorCommandArgs("set_layer"))
+	}](raw, mapKeys("layer on"))
 	if err != nil {
 		return layerSwitch{}, err
 	}
@@ -127,7 +127,7 @@ func (e *MapEditor) decodeOpenCatalogMap(raw json.RawMessage) (catalogOpen, erro
 
 // commandOpenCatalogMap lists the choosable catalogue rows, or enters the
 // catalogue and opens the named row as Enter on it does, honouring unsaved
-// changes as new_map does.
+// changes as add does.
 func (e *MapEditor) commandOpenCatalogMap(o catalogOpen) (editorChange, error) {
 	if !o.named {
 		rows, _ := e.catalogRows()

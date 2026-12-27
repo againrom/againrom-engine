@@ -217,10 +217,10 @@ func TestATownTalkReplyIsEditedInTheDialogueWindow(t *testing.T) {
 	h.set(t, ui.ModGlobalsScope, ui.GlobalNewKey, "")
 	words := func(s string) map[string]string { return map[string]string{"en": s, "ru": s} }
 	write := func(first map[string]any) map[string]any {
-		return map[string]any{"name": "ford", "folder": mod.ModDialogs, "nodes": []map[string]any{
+		return map[string]any{"at": "mod/talk/ford", "nodes": []map[string]any{
 			{"id": 1, "text": words("Hold the ford?"), "replies": []map[string]any{first, {"text": words("Later.")}}}}}
 	}
-	h.must("write_dialogue", write(map[string]any{"text": words("Yes."), "take": true, "set": "[{ global = 1, value = 5 }]"}))
+	h.must("set", write(map[string]any{"text": words("Yes."), "take": true, "set": "[{ global = 1, value = 5 }]"}))
 	pageWrite(t, h, ui.ModTownsScope, []any{row(added, "missionkey", "first", "talk", "ford")})
 	h.must("mod_page", map[string]any{"name": pageName(ui.ModTownsScope)})
 	h.set(t, ui.ModTownsScope, added+".talkopen", "")
@@ -251,7 +251,7 @@ func TestATownTalkReplyIsEditedInTheDialogueWindow(t *testing.T) {
 		t.Fatalf("the global's users are %q", users)
 	}
 	h.must("key", map[string]string{"name": "escape"})
-	if msg := toolError(t, h.tool("write_dialogue", write(map[string]any{"text": words("Yes."), "once": true, "mark": 900}))); !strings.Contains(msg, "has no map") {
+	if msg := toolError(t, h.tool("set", write(map[string]any{"text": words("Yes."), "once": true, "mark": 900}))); !strings.Contains(msg, "has no map") {
 		t.Fatalf("a once reply in a town talk is refused with %q", msg)
 	}
 }

@@ -107,7 +107,7 @@ func TestUnitDeletionKeepsAnotherSelectedStock(t *testing.T) {
 	before := stockRows(e)
 	e.Select(recordIndex(t, e, "Stock", 1), false)
 	_, must := editorMCP(t, e)
-	must("delete_record", map[string]any{"kind": "Unit", "index": 0})
+	must("remove", map[string]any{"at": "Unit/0"})
 	left := stockRows(e)
 	if len(left) != 1 || left[0].Label != before[1].Label {
 		t.Fatalf("stock rows after the delete: %+v", left)
@@ -121,7 +121,7 @@ func TestUnitDeletionClearsASelectedStockOfThatUnit(t *testing.T) {
 	e := stockedAuthoring(t)
 	e.Select(recordIndex(t, e, "Stock", 0), false)
 	_, must := editorMCP(t, e)
-	must("delete_record", map[string]any{"kind": "Unit", "index": 0})
+	must("remove", map[string]any{"at": "Unit/0"})
 	if sel := e.Selected(); sel >= 0 {
 		t.Fatalf("the removed stock is still selected: %+v", e.Document().Records[sel])
 	}

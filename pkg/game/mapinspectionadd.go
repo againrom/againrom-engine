@@ -14,7 +14,7 @@ import (
 	"againrom/pkg/ui"
 )
 
-// The host of palette placement and add_record. Each kind is a row of
+// The host of palette placement and the add command. Each kind is a row of
 // newRecordKinds: the existing host call that adds it, the values that call
 // takes, and the record kind every other value is a field of. AddRecord runs
 // the call and then the fields as SetFields does, on one model and as one

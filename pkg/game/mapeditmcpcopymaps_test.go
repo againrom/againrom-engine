@@ -137,7 +137,7 @@ func (c copyMaps) copiedMap(t *testing.T) (*alm.Map, alm.Script) {
 func TestCopyBetweenMapsCopiesRecordsAndTheirTriggers(t *testing.T) {
 	c := newCopyMaps(t)
 	source, before := bytes.Clone(c.source.model.Bytes()), bytes.Clone(c.target.model.Bytes())
-	report := commandReport(t, c.must("copy_between_maps", map[string]any{"from": 0, "to": 1, "area": []int{9, 9, 13, 11}, "offset": []int{5, 5}, "triggers": true}))
+	report := commandReport(t, c.must("copy", map[string]any{"at": "records", "from": 0, "to": 1, "area": []int{9, 9, 13, 11}, "offset": []int{5, 5}, "triggers": true}))
 	if !bytes.Equal(source, c.source.model.Bytes()) || c.e.ShownMap() != 1 {
 		t.Fatalf("the source changed or map %d is shown", c.e.ShownMap())
 	}
@@ -196,9 +196,9 @@ func TestCopyBetweenMapsPlacesWhatCopyAndPastePlace(t *testing.T) {
 	} {
 		c := newCopyMaps(t)
 		before := bytes.Clone(c.target.model.Bytes())
-		args := map[string]any{"from": 0, "to": 1, "offset": []int{5, 5}}
+		args := map[string]any{"at": "records", "from": 0, "to": 1, "offset": []int{5, 5}}
 		maps.Copy(args, k.arg)
-		c.must("copy_between_maps", args)
+		c.must("copy", args)
 		copied := bytes.Clone(c.target.model.Bytes())
 		undoneOnce(t, c.must, func() []byte { return c.target.model.Bytes() }, before, "the "+k.name+" copy")
 		refs := []ui.RecordRef{{Kind: ui.KindUnit, Index: 0}, {Kind: ui.KindUnit, Index: 1}, {Kind: ui.KindUnit, Index: 2}}
@@ -227,8 +227,7 @@ func TestCopyBetweenMapsPlacesWhatCopyAndPastePlace(t *testing.T) {
 // the window's reason, and neither map nor the map shown changes.
 func TestCopyBetweenMapsRefusesWholeOnOneRefusal(t *testing.T) {
 	c := newCopyMaps(t)
-	text := refusedCall(t, c.tool, c.both, "copy_between_maps", map[string]any{"from": 0, "to": 1, "offset": []int{10, 0}, "triggers": true,
-		"records": []map[string]any{{"kind": "Unit", "index": 0}, {"kind": "Unit", "index": 3}}})
+	text := refusedCall(t, c.tool, c.both, "copy", map[string]any{"at": "records", "from": 0, "to": 1, "offset": []int{10, 0}, "triggers": true, "records": []map[string]any{{"kind": "Unit", "index": 0}, {"kind": "Unit", "index": 3}}})
 	if !strings.Contains(text, "Unit 3") || c.e.ShownMap() != 1 {
 		t.Fatalf("the refusal %q, map %d shown", text, c.e.ShownMap())
 	}
@@ -315,7 +314,7 @@ func TestCopyModMapsReadsTheOtherModAsDiffModsDoes(t *testing.T) {
 func TestCopyBetweenMapsDryRunChangesNothing(t *testing.T) {
 	c := newCopyMaps(t)
 	before := c.both()
-	report := commandReport(t, c.must("copy_between_maps", map[string]any{"from": 0, "to": 1, "area": []int{9, 9, 13, 11}, "offset": []int{5, 5}, "triggers": true, "dry": true}))
+	report := commandReport(t, c.must("copy", map[string]any{"at": "records", "from": 0, "to": 1, "area": []int{9, 9, 13, 11}, "offset": []int{5, 5}, "triggers": true, "dry": true}))
 	records, _ := report["records"].([]any)
 	triggers, _ := report["triggers"].([]any)
 	if !bytes.Equal(before, c.both()) || c.e.ShownMap() != 1 || report["dry"] != true || len(records) != 3 || len(triggers) != 2 {

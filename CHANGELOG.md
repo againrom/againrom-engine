@@ -149,7 +149,6 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] Copying a spell without a custom icon clears the old custom icon at its destination.
 - [ROM1] The import help lists the kinds of items you can copy.
 - [ROM1] Importing two entries under the same new name reports the conflict before either is written.
-- [ROM2] The add_stock command accepts a building index to add shop stock or an inn offer.
 - [BASE] When choice lists overlap, clicking selects from the list drawn on top.
 - [BASE] Unit cards compare the full game values with the map, even when the display shortens a large number.
 - [BASE] New packages and test play report mission file errors. Recovery keeps unfinished missions beside the map.
@@ -196,6 +195,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A script is never offered an area spell that would hurt the mage, your units or your allies.
 - [BASE] In items.toml use position for a gambeson, trousers, cloak, underwear or a position of your own. Replace old layer and anchor fields before loading the mod.
 - [BASE] On Wear positions in the editor, add clothing and choose where the fighter and mage draw it.
+- [ROM2] An editor client can add shop stock or an inn offer by naming the building.
+- [BASE] Editor clients now work on a map with the same few commands as on the pages of a mod: read, find, set, add, copy, move, remove and paint. Refresh the tool list and update scripts, since the 53 old map command names are gone.
+- [BASE] Read an address of a map to see its values, choices and the commands it takes. Change many records by a rule or a list at once and undo them in one step.
 
 ### For developers
 

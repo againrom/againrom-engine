@@ -31,9 +31,9 @@ var unescapePath = strings.NewReplacer("~1", "/", "~0", "~")
 func escapeSegment(key string) string { return escapePath.Replace(key) }
 
 type editorAddress struct {
-	at, page, scope, row string
-	ref                  RecordRef
-	view                 *MapEditor
+	at, page, scope, row, target string
+	ref                          RecordRef
+	view                         *MapEditor
 }
 
 func (e *MapEditor) modAddresses() []string {
@@ -81,8 +81,7 @@ func missingRow(page, key string, rows []modPageRow) error {
 	return nearAddress(page+"/"+escapeSegment(key), options)
 }
 
-func (e *MapEditor) resolveAddress(at string, add bool) (editorAddress, error) {
-	var a editorAddress
+func (e *MapEditor) addressView(at string) (*MapEditor, string, error) {
 	rest := at
 	tab := -1
 	if tail, ok := strings.CutPrefix(rest, "tabs/"); ok {
@@ -93,11 +92,11 @@ func (e *MapEditor) resolveAddress(at string, add bool) (editorAddress, error) {
 			for j := 0; j < e.OpenMapCount(); j++ {
 				opts = append(opts, "tabs/"+strconv.Itoa(j)+"/"+path)
 			}
-			return a, nearAddress(at, opts)
+			return nil, "", nearAddress(at, opts)
 		}
 		tab, rest = i, path
 	}
-	prefix := strings.TrimSuffix(at, rest)
+
 	if tab >= 0 && tab != e.ShownMap() {
 		view := *e
 		m := e.openMaps[tab]
@@ -112,8 +111,24 @@ func (e *MapEditor) resolveAddress(at string, add bool) (editorAddress, error) {
 			doc.Edits = host.AddressView(e.doc.Edits)
 			view.doc = &doc
 		}
-		a.view = &view
-		e = a.view
+		return &view, rest, nil
+	}
+	return nil, rest, nil
+}
+
+func (e *MapEditor) resolveAddress(at string, add bool) (editorAddress, error) {
+	view, rest, err := e.addressView(at)
+	a := editorAddress{view: view, at: at}
+	if err != nil {
+		return a, err
+	}
+	if view != nil {
+		e = view
+	}
+	prefix := strings.TrimSuffix(at, rest)
+	if !add && isMapTarget(rest) {
+		a.target = rest
+		return a, nil
 	}
 	parts := strings.SplitN(rest, "/", 4)
 	a.at = at
@@ -148,6 +163,9 @@ func (e *MapEditor) resolveAddress(at string, add bool) (editorAddress, error) {
 		} else {
 			doc := e.doc
 			opts := []string{prefix + "mod"}
+			for _, t := range mapTargets() {
+				opts = append(opts, prefix+t)
+			}
 			if doc != nil {
 				for _, r := range doc.Records {
 					key := r.Kind.String() + "/" + strconv.Itoa(r.Index)
@@ -234,6 +252,8 @@ type addressRead struct {
 	Filter                 *string
 	Values                 json.RawMessage
 	X, Y                   *int
+	Area                   []int
+	Preview                json.RawMessage
 }
 
 func (e *MapEditor) readAt(raw json.RawMessage) (any, error) {
@@ -249,9 +269,22 @@ func (e *MapEditor) readAt(raw json.RawMessage) (any, error) {
 		e = at.view
 	}
 	out := map[string]any{"at": at.at}
-	verbs := []string{"read"}
-	var writeArgs []string
+	form := verbForms{}
+	active := at.view == nil && e.editable() && !e.catalog
+	reads := []string{"at", "verbose"}
 	switch {
+	case at.target != "":
+		if form, err = e.readMapTarget(at.target, q, out); err != nil {
+			return nil, err
+		}
+		switch at.target {
+		case "map":
+			reads = append(reads, "x", "y")
+		case "heights":
+			reads = append(reads, "area")
+		}
+	case q.Area != nil || q.Preview != nil && (at.ref.Kind != KindUnit || q.New):
+		return nil, words.Refuse("editor.refusal.area_or_preview")
 	case q.New:
 		if q.Filter != nil || q.Controls {
 			return nil, words.Refuse("editor.refusal.add_takes_values")
@@ -275,7 +308,21 @@ func (e *MapEditor) readAt(raw json.RawMessage) (any, error) {
 			return nil, err
 		}
 		maps.Copy(out, v.(map[string]any))
-		verbs = append(verbs, "add_record")
+		reads = append(reads, "new", "values", "x", "y")
+		form["add"] = "?values ?x ?y"
+		switch at.ref.Kind {
+		case KindMessage:
+			form["add"] = "parts"
+		case KindEnchantment:
+			form["add"] += " ?area"
+		case KindTrigger:
+			wizard, err := e.readTriggerItems(mapInput{}.put("verbose", q.Verbose).raw())
+			if err != nil {
+				return nil, err
+			}
+			maps.Copy(out, wizard.(map[string]any))
+			form["add"] += " ?name ?once ?conditions ?actions"
+		}
 	case q.X != nil || q.Y != nil:
 		return nil, words.Refuse("editor.refusal.x_y_require_new")
 	case at.ref.Kind != "":
@@ -286,18 +333,21 @@ func (e *MapEditor) readAt(raw json.RawMessage) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		if slices.ContainsFunc(out["fields"].([]windowFieldState), func(f windowFieldState) bool { return f.Writable }) {
-			writeArgs = []string{"fields"}
-		}
-		if e.editable() && !e.catalog {
-			if _, ok := Seam[InspectionObjectSet](e.doc.Edits); ok {
-				if len(writeArgs) > 0 {
-					writeArgs = append(writeArgs, "apply")
-				}
-				if r.Spatial && r.Kind.Editable() {
-					writeArgs = append(writeArgs, "cell")
-				}
+		if q.Preview != nil {
+			m := mapInput{"fields": q.Preview}
+			m.put("index", r.Index)
+			preview, err := e.readUnitSettings(m.raw())
+			if err != nil {
+				return nil, err
 			}
+			maps.Copy(out, preview.(map[string]any))
+			out["preview"] = true
+		}
+		if at.ref.Kind == KindUnit {
+			reads = append(reads, "preview")
+		}
+		if err := e.recordVerbs(r, q.Verbose, active, form, out); err != nil {
+			return nil, err
 		}
 	case at.scope == "":
 		if q.Filter != nil || q.Values != nil || q.Controls {
@@ -309,42 +359,85 @@ func (e *MapEditor) readAt(raw json.RawMessage) (any, error) {
 		}
 		out["pages"] = addresses
 	default:
-		writeArgs, err = e.readAddressPage(at, q, out)
+		keys, err := e.readAddressPage(at, q, out)
 		if err != nil {
 			return nil, err
 		}
-	}
-	if len(writeArgs) > 0 {
-		verbs = append(verbs, "set")
-	}
-	out["verbs"] = verbs
-	if q.Verbose {
-		schemas := map[string]any{}
-		for _, v := range verbs {
-			args := editorCommandArgs(v)
-			if v == "read" {
-				allowed := []string{"at", "verbose"}
-				switch {
-				case q.New:
-					allowed = append(allowed, "new", "values", "x", "y")
-				case at.row != "":
-					allowed = append(allowed, "values")
-				case at.scope != "":
-					allowed = append(allowed, "controls")
-					if p, ok := ModRowPageOf(at.scope); ok && p.Filter != "" {
-						allowed = append(allowed, "filter")
-					}
-				}
-				args = slices.DeleteFunc(args, func(arg commandArg) bool { return !slices.Contains(allowed, arg.name) })
-			}
-			if v == "set" {
-				args = slices.DeleteFunc(args, func(arg commandArg) bool { return arg.name != "at" && !slices.Contains(writeArgs, arg.name) })
-			}
-			schemas[v] = commandSchema(args)
+		if len(keys) > 0 {
+			form["set"] = setKeys(keys)
 		}
-		out["schemas"] = schemas
+		if at.row != "" {
+			reads = append(reads, "values")
+		} else {
+			reads = append(reads, "controls")
+			if p, ok := ModRowPageOf(at.scope); ok && p.Filter != "" {
+				reads = append(reads, "filter")
+			}
+		}
 	}
-	return out, nil
+	if !active && at.ref.Kind == "" && at.scope == "" {
+		maps.DeleteFunc(form, func(verb, _ string) bool { return verb != "find" })
+	}
+	out["verbs"] = form.verbs()
+	if q.Verbose {
+		out["schemas"] = form.schemas(reads)
+	}
+	return addressAnswer(out, tabOf(at.at)), nil
+}
+
+// recordVerbs adds the verbs record r admits to form and, with verbose, the
+// wizard's items to a trigger's reply.
+func (e *MapEditor) recordVerbs(r InspectionRecord, verbose, active bool, form verbForms, out map[string]any) error {
+	var set []string
+	if slices.ContainsFunc(out["fields"].([]windowFieldState), func(f windowFieldState) bool { return f.Writable }) {
+		set = append(set, "fields")
+	}
+	if e.editable() && !e.catalog {
+		if _, ok := Seam[InspectionObjectSet](e.doc.Edits); ok {
+			if len(set) > 0 {
+				set = append(set, "apply")
+			}
+			if r.Spatial && r.Kind.Editable() {
+				set = append(set, "cell")
+			}
+		}
+	}
+	if active {
+		if r.Spatial {
+			form["move"] = "x y"
+			if r.Kind.Editable() {
+				form["copy"] = "x y"
+			}
+		}
+		if r.Kind.Editable() || r.Kind.Scripted() || r.Kind == KindPlayer || r.Kind == KindScenery {
+			form["remove"] = ""
+		}
+		if r.Kind == KindTrigger && e.doc.Script != nil {
+			if _, ok := Seam[InspectionTriggerCopy](e.doc.Edits); ok {
+				form["copy"] = ""
+			}
+			if _, ok := Seam[InspectionTriggerWizard](e.doc.Edits); ok {
+				set = append(set, "name", "once", "conditions", "actions")
+				if verbose {
+					wizard, err := e.readTriggerItems(mapInput{}.put("verbose", true).raw())
+					if err != nil {
+						return err
+					}
+					out["wizard"] = wizard
+				}
+			}
+		}
+		if _, ok := Seam[InspectionMessages](e.doc.Edits); ok && r.Kind == KindAction {
+			set = append(set, "parts", "page")
+		}
+		if _, ok := Seam[InspectionRecords](e.doc.Edits); ok && recordKinds[r.Kind].recipes {
+			form["add"] = "item"
+		}
+	}
+	if len(set) > 0 {
+		form["set"] = setKeys(set)
+	}
+	return nil
 }
 
 func (e *MapEditor) readAddressPage(at editorAddress, q addressRead, out map[string]any) ([]string, error) {
@@ -571,7 +664,7 @@ func (e *MapEditor) decodeSetAt(raw json.RawMessage) (edit addressEdit, err erro
 		edit.record, err = e.addressRecord(at.ref, q, edit.apply)
 		return edit, err
 	}
-	if at.scope == "" || q.Cell != nil || q.Apply {
+	if at.target != "" || at.scope == "" || q.Cell != nil || q.Apply {
 		return edit, words.Refuse("editor.refusal.choose_page_supply_fields")
 	}
 	if q.Rows == nil && q.Fields == nil {
@@ -629,44 +722,9 @@ func (e *MapEditor) addressRecord(ref RecordRef, q addressSet, apply bool) (reco
 	if err := e.mcpBusy(); err != nil {
 		return zero, err
 	}
-	fields, err := addressFields(q.Fields)
+	values, err := e.recordValues(ref, q.Fields)
 	if err != nil {
 		return zero, err
-	}
-	values := []fieldArgs{}
-	for _, f := range fields {
-		v, text, err := f.scalar()
-		if err != nil {
-			return zero, err
-		}
-		field := fieldArgs{Key: f.Key}
-		if text {
-			field.Text = &v
-			for _, offer := range e.doc.Edits.Fields(ref.Kind, ref.Index) {
-				if offer.Key != f.Key || offer.Text {
-					continue
-				}
-				if v == "" && offer.Inherit {
-					field.Text = nil
-					break
-				}
-				if len(offer.Choices) > 0 {
-					v, err = e.modChoiceValue(offer, v)
-					if err != nil {
-						return zero, err
-					}
-				}
-				if n, err := strconv.ParseInt(v, 10, 64); err == nil {
-					field.Text = nil
-					field.Value = &n
-				}
-				break
-			}
-		} else {
-			n, _ := strconv.ParseInt(v, 10, 64)
-			field.Value = &n
-		}
-		values = append(values, field)
 	}
 	if apply {
 		if _, ok := Seam[InspectionObjectSet](e.doc.Edits); !ok {
@@ -711,4 +769,47 @@ func (e *MapEditor) setAddressRecord(edit addressEdit) (editorChange, error) {
 	default:
 		return e.commandSetFields(edit.record)
 	}
+}
+
+func (e *MapEditor) recordValues(ref RecordRef, raw json.RawMessage) ([]fieldArgs, error) {
+	fields, err := addressFields(raw)
+	if err != nil {
+		return nil, err
+	}
+	values := []fieldArgs{}
+	for _, f := range fields {
+		v, text, err := f.scalar()
+		if err != nil {
+			return nil, err
+		}
+		field := fieldArgs{Key: f.Key}
+		if text {
+			field.Text = &v
+			for _, offer := range e.doc.Edits.Fields(ref.Kind, ref.Index) {
+				if offer.Key != f.Key || offer.Text {
+					continue
+				}
+				if v == "" && offer.Inherit {
+					field.Text = nil
+					break
+				}
+				if len(offer.Choices) > 0 {
+					v, err = e.modChoiceValue(offer, v)
+					if err != nil {
+						return nil, err
+					}
+				}
+				if n, err := strconv.ParseInt(v, 10, 64); err == nil {
+					field.Text = nil
+					field.Value = &n
+				}
+				break
+			}
+		} else {
+			n, _ := strconv.ParseInt(v, 10, 64)
+			field.Value = &n
+		}
+		values = append(values, field)
+	}
+	return values, nil
 }

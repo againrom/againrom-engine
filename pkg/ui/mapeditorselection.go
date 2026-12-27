@@ -89,7 +89,7 @@ type ClipTrigger struct {
 // InspectionClipTriggers is the optional seam of a host that pastes a clip of
 // another open map with that map's triggers. ClipTriggers answers the
 // triggers of the clip's map that name a record of the clip. CopyClipTrigger
-// copies one whose Left is empty into this map as copy_trigger copies one,
+// copies one whose Left is empty into this map as copy at a trigger does,
 // its references to the clip's records pointed at placed, the clip's records
 // as the paste placed them in order, and its cells moved by offset; it
 // answers the copy's index.
