@@ -5,6 +5,24 @@ import (
 	"testing"
 )
 
+func TestLoadedAttackNeedsOneNeighbourAfterTheTurn(t *testing.T) {
+	for _, route := range [][]uint16{nil, {0x100f}, {0x100d}, {0x100e, 0x100d}, {0x100e}} {
+		w := savedTurnWorldForTest(t, 149, 192, 17, 1, 0)
+		w.motionFor(7).DynamicRoute = route
+		before := w.Hash()
+		a := w.Actions()
+		a.Actors[0].MotionIssue = attackAfterTurnAndStep
+		err := w.RestoreActions(a, nil)
+		if len(route) == 1 && route[0] == 0x100e {
+			if err != nil {
+				t.Fatal(err)
+			}
+		} else if err == nil || w.Hash() != before {
+			t.Fatalf("route %x was not rejected atomically: %v", route, err)
+		}
+	}
+}
+
 // SAV-2219: an order given over a loaded turn lets it take one more step, and
 // the turn to the new side starts from there.
 func TestOrderOverALoadedTurnStartsFromOneMoreStep(t *testing.T) {

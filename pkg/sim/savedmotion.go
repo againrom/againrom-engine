@@ -337,6 +337,15 @@ func (w *World) savedMotionFault() error {
 		if at < 0 || w.entities[at].X != int32(m.Position.Cell&255) || w.entities[at].Y != int32(m.Position.Cell>>8) {
 			return fmt.Errorf("saved motion Position disagrees with current actor")
 		}
+		if m.Issue == attackAfterTurnAndStep {
+			if m.Active || len(m.DynamicRoute) != 1 {
+				return fmt.Errorf("saved attack requires one step after the turn")
+			}
+			next := unpackCell(m.DynamicRoute[0])
+			if _, inside := w.cellIndex(next.x, next.y); !inside || cellOf(&w.entities[at]).chebyshevTo(next) != 1 {
+				return fmt.Errorf("saved attack step is not a neighbouring cell")
+			}
+		}
 		if _, inside := w.cellIndex(w.entities[at].X, w.entities[at].Y); !inside && (m.Active || m.Issue == "") {
 			return fmt.Errorf("out-of-map saved motion lacks its inactive issue")
 		}

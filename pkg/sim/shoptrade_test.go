@@ -75,6 +75,41 @@ type shopDealSource map[uint32]TradeDeal
 func (s shopDealSource) TradeDeal(ticket uint32) (TradeDeal, bool) { d, ok := s[ticket]; return d, ok }
 func (s shopDealSource) WearDeal(uint32) (WearDeal, bool)          { return WearDeal{}, false }
 
+func TestShopStockReturnsEqualGoodsWithoutChangingTheCustomersList(t *testing.T) {
+	book := StackItem(ItemInstance{Code: 0x0e81, Kind: 5, Price: 30}, 1)
+	for _, game := range []ScriptDialect{ScriptROM1, ScriptROM2} {
+		w := World{game: newGameProfile(game)}
+		s := ShopStock{Structure: 1}
+		at := 1
+		want := [2]uint32{2, 1}
+		if game == ScriptROM2 {
+			s.Shelves[0] = []ItemStack{shopUnits(book, 0)}
+			s.enter(2)
+			at, want = 2, [2]uint32{1, 2}
+		}
+		s.Shelves[0] = append(s.Shelves[0], book, book)
+		s.Tables = []ShopTable{{Owner: 2, Cells: []ShopCell{{At: at, Units: book}}}}
+		w.shops = []ShopStock{s}
+		view, held, ok := w.ShopStockFor(1, 2)
+		if !ok || len(held) != 1 || held[0].At != 1 || len(view.Shelves[0]) != 2 {
+			t.Fatalf("game %d: view %+v, held %+v", game, view, held)
+		}
+		for i, count := range want {
+			if got := view.Shelves[0][i].Count; got != count {
+				t.Fatalf("game %d: place %d has %d, want %d", game, i, got, count)
+			}
+		}
+		held[0].At = 0
+		if game == ScriptROM2 {
+			view.Lists[0].Left[0][0] = 1
+		}
+		stock, _ := w.ShopStock(1)
+		if stock.Tables[0].Cells[0].At != at || game == ScriptROM2 && stock.Lists[0].Left[0][0] != 0 {
+			t.Fatalf("game %d: editing the view changed the stock %+v", game, stock)
+		}
+	}
+}
+
 // TestSecondGameShopStockKeepsEmptyPlacesAndRoundTrips verifies that a second-
 // game map Shop keeps sold-out entries at count 0 in place, refuses a second
 // request on that place without touching another entry, and round-trips through

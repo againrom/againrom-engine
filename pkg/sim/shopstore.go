@@ -113,6 +113,18 @@ func (w *World) ShopStock(id StructureID) (ShopStock, bool) {
 	out := w.shops[i]
 	out.Guests, out.Tables, out.Lists = slices.Clone(out.Guests), slices.Clone(out.Tables), slices.Clone(out.Lists)
 	out.keep = w.game.keepsEmptyShopPlaces
+	for i := range out.Lists {
+		for k, left := range out.Lists[i].Left {
+			out.Lists[i].Left[k] = slices.Clone(left)
+		}
+	}
+	for i := range out.Tables {
+		cells := slices.Clone(out.Tables[i].Cells)
+		for j := range cells {
+			cells[j].Units = cells[j].Units.Clone()
+		}
+		out.Tables[i].Cells = cells
+	}
 	for k := range out.Shelves {
 		out.Shelves[k] = cloneStacks(out.Shelves[k])
 	}
@@ -125,7 +137,7 @@ func (w *World) ShopStockFor(id StructureID, owner uint32) (out ShopStock, held 
 	if out, ok = w.ShopStock(id); !ok {
 		return out, nil, false
 	}
-	held = slices.Clone(out.takeTable(owner))
+	held = out.takeTable(owner)
 	left := out.left(owner)
 	for i, c := range held {
 		n, _ := slices.BinarySearch(left[c.Shelf], c.At)
@@ -180,25 +192,23 @@ func (s *ShopStock) enter(owner uint32) {
 }
 
 // opened moves every kept place at or behind at on shelf k one further, for the
-// place a new entry takes there. It replaces the slices it changes.
+// place a new entry takes there. The stock owns all changed slices.
 func (s *ShopStock) opened(k, at int) {
 	for i := range s.Lists {
-		left := slices.Clone(s.Lists[i].Left[k])
+		left := s.Lists[i].Left[k]
 		for j := range left {
 			if left[j] >= at {
 				left[j]++
 			}
 		}
-		s.Lists[i].Left[k] = left
 	}
 	for i := range s.Tables {
-		cells := slices.Clone(s.Tables[i].Cells)
+		cells := s.Tables[i].Cells
 		for j := range cells {
 			if cells[j].Shelf == k && cells[j].At >= at {
 				cells[j].At++
 			}
 		}
-		s.Tables[i].Cells = cells
 	}
 }
 
@@ -221,7 +231,7 @@ func (s *ShopStock) takeTable(owner uint32) (held []ShopCell) {
 func (s *ShopStock) give(g ShopCell) bool {
 	cells := s.Shelves[g.Shelf]
 	i := -1
-	if g.At >= 0 && g.At < len(cells) && SameUnit(cells[g.At], g.Units, UnitPriced) && cells[g.At].Count <= maxShopUnits-g.Units.Count {
+	if s.keep && g.At >= 0 && g.At < len(cells) && SameUnit(cells[g.At], g.Units, UnitPriced) && cells[g.At].Count <= maxShopUnits-g.Units.Count {
 		i = g.At
 	} else {
 		i = slices.IndexFunc(cells, func(c ItemStack) bool { return SameUnit(c, g.Units, UnitPriced) })

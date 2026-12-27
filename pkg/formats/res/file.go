@@ -40,7 +40,7 @@ func OpenFileIndex(path string) (*FileArchive, error) {
 // ReadIndex reads the fixed header and registry of the total bytes under f.
 // The index has no host file, so it names entries and reads none.
 func ReadIndex(f io.ReaderAt, total int64) (*FileArchive, error) {
-	header := make([]byte, min(total, headerSize))
+	header := make([]byte, min(max(total, 0), headerSize))
 	if _, err := io.ReadFull(io.NewSectionReader(f, 0, total), header); err != nil {
 		return nil, err
 	}
