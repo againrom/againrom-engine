@@ -328,7 +328,9 @@ func (w *World) ordinaryEffectPayload(ci, ti int, rule SpellRule, power int32) b
 	if !w.spellActsOn(w.entities[ti], rule) || w.runeStopsCast(ci, rule) {
 		return false
 	}
-	if rule.Restorative {
+	arm := spellArmOf(rule.arm())
+	payload := payloadOf(rule)
+	if payload == payloadHeal {
 		// The apply arm refuses a target the caster's player is hostile to,
 		// his own people included (MAGIC-TARGET-017, R2-ENGINE-2235). The cast
 		// is paid and shown; only the health stays unchanged.
@@ -340,12 +342,11 @@ func (w *World) ordinaryEffectPayload(ci, ti int, rule SpellRule, power int32) b
 		w.applySpellHealing(ci, ti, rule, power)
 		return true
 	}
-	arm := spellArmOf(rule.arm())
-	if arm.drain && !rule.Damaging {
+	if payload == payloadDrain {
 		w.applyDrainLife(ci, ti, rule, power)
 		return true
 	}
-	if rule.Damaging {
+	if payload == payloadDamage {
 		w.flipOnResolvedBlow(ci, ti)
 		before := w.entities[ti].HP
 		w.applySpellDamage(ci, ti, rule, power)
@@ -358,8 +359,8 @@ func (w *World) ordinaryEffectPayload(ci, ti int, rule SpellRule, power int32) b
 		}
 		return true
 	}
-	switch {
-	case arm.teleport:
+	switch payload {
+	case payloadTeleport:
 		if ci < 0 {
 			return false
 		}
@@ -367,24 +368,62 @@ func (w *World) ordinaryEffectPayload(ci, ti int, rule SpellRule, power int32) b
 		// undo that cast or suppress its presentation (MAGIC-TELEPORT-174).
 		w.teleportUnit(ci, w.entities[ti].X, w.entities[ti].Y, w.castObservation)
 		return true
-	case arm.controlSpirit:
+	case payloadRaise:
 		if ci < 0 || w.corpseRaiseProfile().prefer && !bonesCorpse(w.entities[ti]) {
 			return false
 		}
 		consumed, _ := w.raiseControlSpirit(ci, ti)
 		return consumed
-	case arm.summon:
+	case payloadSummon:
 		return ci >= 0 && w.castSummon(ci)
 	}
-	kind, mag, duration, mode := w.pointEffect(ti, rule, power)
+	kind, mag, duration, mode := w.builtEffect(ci, ti, rule, arm, power)
 	if kind == EffectNone && !secondBlankCurse(w.spellRow(), rule) {
 		return false
 	}
+	duration, lasts := w.drawnEffectDuration(ti, rule, power, duration)
+	return lasts && w.applyPointEffect(ci, ti, rule, kind, mag, duration, mode)
+}
+
+// spellPayload is what one application of a spell does to a unit.
+type spellPayload uint8
+
+const (
+	payloadEffect spellPayload = iota
+	payloadHeal
+	payloadDrain
+	payloadDamage
+	payloadTeleport
+	payloadRaise
+	payloadSummon
+)
+
+func payloadOf(rule SpellRule) spellPayload {
+	arm := spellArmOf(rule.arm())
+	switch {
+	case rule.Restorative:
+		return payloadHeal
+	case arm.drain && !rule.Damaging:
+		return payloadDrain
+	case rule.Damaging:
+		return payloadDamage
+	case arm.teleport:
+		return payloadTeleport
+	case arm.controlSpirit:
+		return payloadRaise
+	case arm.summon:
+		return payloadSummon
+	}
+	return payloadEffect
+}
+
+// builtEffect is the effect one application builds, before any drawn duration.
+func (w *World) builtEffect(ci, ti int, rule SpellRule, arm spellArm, power int32) (EffectKind, int32, uint16, EffectMode) {
+	kind, mag, duration, mode := w.pointEffect(ti, rule, power)
 	if !rule.Area && arm.poisonScaled && w.sessionBlessed(ci) {
 		mag = poisonMagnitudeUnder(w.spellRow(), w.rules, rule, power, 4)
 	}
-	duration, lasts := w.drawnEffectDuration(ti, rule, power, duration)
-	return lasts && w.applyPointEffect(ci, ti, rule, kind, mag, duration, mode)
+	return kind, mag, duration, mode
 }
 
 // drawnEffectDuration is the time a built effect takes: duration itself, or the
@@ -1248,10 +1287,16 @@ func (w *World) spellDamageAmount(ci, vi int, base, spread int64, school uint8) 
 		w.blessCurseDraws(w.entities[ci])
 	}
 	w.uniform(hitRollSpan)
+	return w.resolvedSpellDamage(vi, base, spread, school, w.uniform)
+}
+
+// resolvedSpellDamage is the resolver after its draws that change nothing: the
+// pair's roll and the target's protection.
+func (w *World) resolvedSpellDamage(vi int, base, spread int64, school uint8, roll drawBound) int64 {
 	if base == 0 && spread == 0 {
 		return 0
 	}
-	v := base + w.spreadDraw(spread)
+	v := base + spreadUnder(roll, spread)
 	if school >= 1 && school <= 5 {
 		v = ResistedSpellDamage(v, int16(w.entities[vi].Protection[school-1]))
 	}
@@ -1614,14 +1659,22 @@ func (w *World) unitAimCell(t *Entity) (int32, int32) {
 	return x >> 8, y >> 8
 }
 
+// wideOffset is how far past the fine position of a unit's near cell an area
+// aims on each axis: its centre less one part when it is wider than one cell.
+func wideOffset(token uint8) int32 {
+	if side := footprintSide(token); side > 1 {
+		return (side-1)*128 - 1
+	}
+	return 0
+}
+
 // unitAimPoint is the point, 256 to a cell, that an area spell takes from the
 // unit it is cast at: his fine position, and for a footprint wider than one
 // cell its centre less one part per axis. The flight, the waiting spell and
 // the area all have it from here (MAGIC-245, MAGIC-449, R2-ENGINE-1138).
 func (w *World) unitAimPoint(t *Entity) (int32, int32) {
 	x, y := w.savedProjectileTargetPoint(*t)
-	if side := footprintSide(t.TokenSize); side > 1 {
-		off := (side-1)*128 - 1
+	if off := wideOffset(t.TokenSize); off != 0 {
 		x, y = x+off, y+off
 	}
 	return x, y

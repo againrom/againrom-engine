@@ -2,15 +2,21 @@ package sim
 
 import "againrom/pkg/rules"
 
+// drainTaken is what Drain Life takes from ti: the roll, held at health+10.
+func (w *World) drainTaken(ci, ti int, rule SpellRule, power int32, roll drawBound) int64 {
+	base, spread := w.payloadPair(ci, rule, power)
+	amount := w.spellRow().drainAmount(roll, w.entities[ti].Protection[4], base, spread)
+	return min(amount, int64(w.entities[ti].HP)+10)
+}
+
 // applyDrainLife is Drain Life's own arm. It caps the roll at victim health+10
 // and sends that amount to the skill sink before either pool changes. It never
 // enters the resisted direct-damage resolver (MAGIC-ITEMTRAIN-116). A roll
 // that takes no health leaves before the blow hook, so it remembers no
 // attacker and flips no relation (AI-826, R2-ENGINE-1892).
 func (w *World) applyDrainLife(ci, ti int, rule SpellRule, power int32) {
-	base, spread := w.payloadPair(ci, rule, power)
 	row := w.spellRow()
-	amount := min(row.drainAmount(w, ti, base, spread), int64(w.entities[ti].HP)+10)
+	amount := w.drainTaken(ci, ti, rule, power, w.uniform)
 	if amount <= 0 {
 		return
 	}

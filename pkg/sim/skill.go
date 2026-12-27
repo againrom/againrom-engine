@@ -19,6 +19,7 @@ type RulesParams = rules.Params
 type (
 	RuleEvent    = rules.Event
 	RuleDecision = rules.Decision
+	RuleAttack   = rules.CastAttack
 )
 
 // RuleTraining is the event of a blow a hero may learn from.

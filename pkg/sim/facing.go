@@ -198,6 +198,14 @@ func (e *Entity) requestFacing(desired uint8, deferStep ...bool) bool {
 	return true
 }
 
+// turnTicks is how long e, a copy, turns to h before a cast winds up.
+func turnTicks(e Entity, h heading) int32 {
+	if !e.requestFacing(uint8(h)) {
+		return 0
+	}
+	return int32(e.TurnRemaining)
+}
+
 // turnTo starts or preserves the turn to h, a byte one of the heading laws
 // produced (heading.go). A turn does not destroy the stored route
 // (MOVE-TURN-044 corrects MOVE-TURN-031). Its result says the act must wait.

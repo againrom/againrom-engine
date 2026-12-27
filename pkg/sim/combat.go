@@ -1143,11 +1143,18 @@ func (w *World) blessCurseDraws(a Entity) (blessed, cursed bool) {
 
 // spreadDraw is a damage part's draw in 0..spread; a spread of 0 makes none
 // (MAGIC-284, R2-ENGINE-1152).
-func (w *World) spreadDraw(spread int64) int64 {
+func (w *World) spreadDraw(spread int64) int64 { return spreadUnder(w.uniform, spread) }
+
+// drawBound answers one bounded draw: the World's stream, or a forecast's middle.
+type drawBound func(n int32) int32
+
+func middleDraw(n int32) int32 { return n / 2 }
+
+func spreadUnder(roll drawBound, spread int64) int64 {
 	if spread == 0 {
 		return 0
 	}
-	return int64(w.uniform(intmath.Clamp32(spread)))
+	return int64(roll(intmath.Clamp32(spread)))
 }
 
 // resistPhysicalDamage is HERO-DAMAGE-022's

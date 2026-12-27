@@ -1,6 +1,7 @@
 package modrt
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -24,7 +25,7 @@ type eventSpec struct {
 
 var events = []eventSpec{
 	{"on_training", rules.Training, 32, 256, trainingFields, percentage},
-	{"on_cast", rules.Casting, 1, 24576, castFields, castPair},
+	{"on_cast", rules.Casting, 1, 49152, castFields, castPair},
 }
 
 func eventByName(name string) (eventSpec, bool) {
@@ -75,18 +76,78 @@ func castFields(e rules.Event) starlark.StringDict {
 	for i, s := range e.Spells {
 		spells[i] = spellFields(s)
 	}
-	return starlark.StringDict{"hero": unitFields(e.Hero), "spells": spells}
+	// attacks stands for castEvent's offers, so that a script may name it.
+	return starlark.StringDict{"hero": unitFields(e.Hero), "spells": spells, "attacks": starlark.Tuple{},
+		"heal_cost": starlark.MakeInt64(int64(e.HealCost))}
+}
+
+func attackFields(a rules.CastAttack) *starlarkstruct.Struct {
+	pick := starlark.Tuple{starlark.MakeInt(int(a.Spell)), starlark.MakeUint64(uint64(a.Target)), flagValue(a.Lead)}
+	return record(starlark.StringDict{
+		"spell": pick[0], "target": pick[1], "lead": pick[2], "pick": pick,
+		"cost": starlark.MakeInt64(int64(a.Cost)), "level": starlark.MakeInt64(int64(a.Level)),
+		"hp": starlark.MakeInt64(int64(a.HP)), "damage": starlark.MakeInt64(a.Damage),
+		"friends": starlark.MakeInt64(int64(a.Friends)), "overlap": flagValue(a.Overlap),
+	})
+}
+
+var errForecastLimit = errors.New(forecastLimit)
+
+const forecastLimit = "cast visit limit"
+
+// castEvent is the on_cast record. Its attack offers are made when the script
+// first reads them, so a script that does not ask spends nothing on them.
+type castEvent struct {
+	fields *starlarkstruct.Struct
+	offers func() ([]rules.CastAttack, bool)
+	made   starlark.Value
+}
+
+func (v *castEvent) String() string        { return v.fields.String() }
+func (v *castEvent) Type() string          { return v.fields.Type() }
+func (v *castEvent) Freeze()               { v.fields.Freeze() }
+func (v *castEvent) Truth() starlark.Bool  { return v.fields.Truth() }
+func (v *castEvent) Hash() (uint32, error) { return 0, errors.New("unhashable: cast event") }
+
+func (v *castEvent) AttrNames() []string { return v.fields.AttrNames() }
+
+func (v *castEvent) Attr(name string) (starlark.Value, error) {
+	if name != "attacks" {
+		return v.fields.Attr(name)
+	}
+	if v.made == nil {
+		var offers []rules.CastAttack
+		if v.offers != nil {
+			list, ok := v.offers()
+			if !ok {
+				return nil, errForecastLimit
+			}
+			offers = list
+		}
+		out := make(starlark.Tuple, len(offers))
+		for i, a := range offers {
+			out[i] = attackFields(a)
+		}
+		out.Freeze()
+		v.made = out
+	}
+	return v.made, nil
 }
 
 func castPair(v starlark.Value) (int64, error) {
-	if pair, ok := v.(starlark.Tuple); ok && len(pair) == 2 {
+	if pick, ok := v.(starlark.Tuple); ok && (len(pick) == 2 || len(pick) == 3) {
 		var spell uint16
 		var target uint32
-		if starlark.AsInt(pair[0], &spell) == nil && spell != 0 && starlark.AsInt(pair[1], &target) == nil {
+		var led uint8
+		if starlark.AsInt(pick[0], &spell) == nil && spell != 0 && starlark.AsInt(pick[1], &target) == nil &&
+			(len(pick) == 2 || starlark.AsInt(pick[2], &led) == nil && led <= 1) {
+			if led == 1 {
+				return rules.LeadAnswer(spell, target), nil
+			}
 			return rules.CastAnswer(spell, target), nil
 		}
 	}
-	return 0, fmt.Errorf("expected (spell_id, target_id)")
+	return 0, fmt.Errorf("expected (spell_id, target_id) or an attack's pick")
 }
 
 func percentage(v starlark.Value) (int64, error) {
@@ -170,8 +231,12 @@ func (p provider) bind(opt Options, digest string) rules.Decision {
 	if opt.Trace != nil {
 		d.Trace = func(e rules.Event, answer int64, gain int32) {
 			if p.kind == rules.Casting {
-				spell, target, _ := e.CastChoice(answer)
-				trace(e, fmt.Sprintf("spell %d target %d", spell, target), 0)
+				spell, target, led := rules.SplitCast(answer)
+				aim := ""
+				if led {
+					aim = " lead"
+				}
+				trace(e, fmt.Sprintf("spell %d target %d%s", spell, target, aim), 0)
 				return
 			}
 			trace(e, fmt.Sprintf("%d%%", answer), gain)
@@ -197,7 +262,11 @@ func (p provider) bind(opt Options, digest string) rules.Decision {
 		}
 		fields := p.fields(e)
 		fields["settings"] = withLive(p.settings, p.live, e.Read, e.Read != nil)
-		input := record(fields)
+		event := record(fields)
+		var input starlark.Value = event
+		if p.kind == rules.Casting {
+			input = &castEvent{fields: event, offers: e.Attacks}
+		}
 		input.Freeze()
 		t := &starlark.Thread{Name: p.Mod}
 		limitThread(t, p.steps)
@@ -207,6 +276,9 @@ func (p provider) bind(opt Options, digest string) rules.Decision {
 			reason := "script error"
 			if strings.Contains(detail, "too many steps") {
 				reason = "step limit"
+			}
+			if strings.Contains(detail, forecastLimit) {
+				reason = forecastLimit
 			}
 			return refuse(e, reason, detail)
 		}

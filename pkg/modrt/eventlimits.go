@@ -38,7 +38,7 @@ func (l *scriptLimits) check(f *syntax.File) error {
 	for _, name := range FieldNames() {
 		fields[name] = true
 	}
-	for _, name := range spellFields(rules.CastSpell{}).AttrNames() {
+	for _, name := range append(spellFields(rules.CastSpell{}).AttrNames(), attackFields(rules.CastAttack{}).AttrNames()...) {
 		fields[name] = true
 	}
 	for _, spec := range events {
@@ -351,7 +351,7 @@ func limitedCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw [
 			if t.Local("view") != nil && a[1] == starlark.String("get") {
 				return obj.Attr("get")
 			}
-		case *starlarkstruct.Struct, *gameValue, *dataValue, *rulesValue:
+		case *starlarkstruct.Struct, *castEvent, *gameValue, *dataValue, *rulesValue:
 			key := string(a[1].(starlark.String))
 			v, err := obj.(starlark.HasAttrs).Attr(key)
 			if err == nil && v == nil {

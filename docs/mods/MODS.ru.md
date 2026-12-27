@@ -178,6 +178,168 @@
 - [Missions in the second game](MODS.md#missions-in-the-second-game): миссия на карте
   мира и в городе.
 
+## Заклинание по правилу скрипта
+
+[Choose a spell with `on_cast(e)`](MODS.md#choose-a-spell-with-on_caste):
+когда игра спрашивает мод, какое заклинание взять свободному магу.
+
+Список `e.attacks` говорит, что даст каждая атака, еще до траты маны. Для
+каждой атаки и цели в нем есть запись: сначала прицел в самого врага, потом,
+если можно, на землю перед идущим врагом.
+
+| Поле | Что в нем |
+|---|---|
+| `x.spell`, `x.target` | Номер заклинания и номер цели на карте |
+| `x.cost`, `x.level`, `x.hp` | Цена в мане, умение мага в этой школе, здоровье цели |
+| `x.damage` | Сколько здоровья первый удар отнимет у видимых врагов, суммой; у каждого не больше, чем есть |
+| `x.friends` | Сколько своих и союзников, включая мага, накроет область. В первой игре 0: такой прицел не предлагается |
+| `x.lead` | 1, если это прицел на землю с упреждением |
+| `x.overlap` | 1, если заклинание пересекает уже лежащую видимую область с уроном |
+| `x.pick` | Верните это, чтобы применить эту запись |
+| `e.heal_cost` | Цена самого дешевого лечения, которое маг применяет сам; 0, если такого нет |
+
+Урон считается так, как посчитала бы сама игра при средних бросках и нынешней
+защите целей. Первый удар это взрыв, первая волна расходящегося заклинания
+или первый миг облака или стены, со всеми укусами этого мига: Poison Cloud
+в первой игре кусает тогда дважды, во второй один раз. Дальнейшие миги не
+считаются. Заклинания, падающие в
+случайные клетки (Meteor Storm), в `e.attacks` не попадают. Чтение списка
+ничего в игре не меняет.
+
+Прицел на землю учитывает поворот и замах мага, полет и задержку перед первым
+ударом облака, стены или расходящегося заклинания. Стену или область шириной
+в клетку от центра идущий обходит, поэтому такого прицела нет, если он дошел
+бы до нее только после шага, в котором она появится. Для Wall of Fire у
+быстрого врага его часто нет.
+
+Решение скрипта ограничено 49 152 шагами. `tutor` тратит около 115 шагов на
+запись, прошедшую отбор, и гораздо меньше на отброшенную: в предел входит
+около 420 записей, даже если проходят все. На книгах заклинаний обеих игр
+против 20 врагов получается от 280 записей (стоят) до 403 (идут), это
+16 000-25 000 шагов и около 1 мс; 400 записей, проходящих все, берут 46 500
+шагов и 2 мс. Еще 1-3 мс уходит на список и прогноз. Если предел превышен,
+мод в этот раз пропускается целиком, в отчете строка об ошибке.
+
+### Пример целиком: тренировка школ
+
+Мод [tutor](examples/tutor/). Из атак, дающих не меньше заданной доли
+лучшего урона, маг берет ту школу, которую знает хуже, и самого слабого
+врага. В первой игре прицел по своим не предлагается вовсе. Во второй их
+бережет только ползунок риска: при 0 (так он стоит сначала) маг не берет
+прицел, накрывающий своих сейчас, при 1 и больше может задеть столько.
+Настройки лежат на двух вкладках за кнопкой в книге мага.
+
+`mods/tutor/mod.toml`
+
+```toml
+id = "tutor"
+title = "School practice"
+version = "1.0"
+api = 2
+```
+
+`mods/tutor/main.star`
+
+```python
+def on_cast(e):
+    a = e.settings
+    mana = e.hero.mana - (e.heal_cost if a.heal else a.reserve)
+    risk = a.risk
+    lead = a.lead
+    zones = a.zones
+    ok = [x for x in e.attacks if x.damage and x.cost <= mana and x.friends <= risk and (lead or not x.lead) and (zones or not x.overlap)]
+    if not ok:
+        return
+    floor = max([x.damage for x in ok]) * (100 - a.loss)
+    # One number orders by the weaker school, then the weaker victim, then damage.
+    school = 1000000000000 if a.train else 0
+    victim = 1000000 if a.weak else 0
+    top = None
+    for x in ok:
+        if x.damage * 100 >= floor:
+            rank = x.damage - x.level * school - x.hp * victim
+            if top == None or rank > top:
+                top = rank
+                best = x
+    return best.pick
+
+title = tr("Mage tactics", "Тактика мага")
+
+def tactics(v):
+    return ui.window(title,
+        ui.tabs("plan",
+            ui.page(title, ui.check("train"), ui.check("weak"), ui.check("lead"),
+                ui.check("zones"), ui.check("heal"), ui.slider("reserve")),
+            ui.page(tr("Risk limits", "Пределы риска"),
+                ui.text(tr("The first game never aims at your own; risk is for the second.", "В первой игре по своим не бьет; риск нужен во второй.")),
+                ui.slider("risk"), ui.slider("loss"))),
+        ui.button("reset", tr("Reset", "Сброс")))
+
+def on_press(p):
+    if p.id == "reset":
+        return ui.reset()
+
+ui.entry("book", title, tactics, hero = "mage", key = True)
+```
+
+`mods/tutor/settings.toml`
+
+```toml
+[train]
+scope = "hero"
+type = "bool"
+label = { en = "Train the weaker school", ru = "Тренировать слабую школу" }
+default = true
+
+[loss]
+scope = "hero"
+type = "int"
+label = { en = "Damage loss (%)", ru = "Допуск потери урона (%)" }
+min = 0
+max = 100
+default = 50
+
+[weak]
+scope = "hero"
+type = "bool"
+label = { en = "Finish the weakest", ru = "Добивать слабейшего" }
+default = true
+
+[risk]
+scope = "hero"
+type = "int"
+label = { en = "Allies exposed at most", ru = "Риск для своих, чел." }
+min = 0
+max = 4
+default = 0
+
+[lead]
+scope = "hero"
+type = "bool"
+label = { en = "Allow leading", ru = "Упреждение" }
+default = true
+
+[zones]
+scope = "hero"
+type = "bool"
+label = { en = "Allow overlapping areas", ru = "Сочетание зон" }
+default = true
+
+[heal]
+scope = "hero"
+type = "bool"
+label = { en = "Reserve one heal", ru = "Запас на одно лечение" }
+default = true
+
+[reserve]
+scope = "hero"
+type = "int"
+label = { en = "Otherwise keep mana", ru = "Иначе оставить маны" }
+min = 0
+max = 500
+default = 12
+```
+
 ## Проверить и отдать
 
 - [Packed mods](MODS.md#packed-mods): один файл `mod-<id>.res`, его место и его

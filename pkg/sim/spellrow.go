@@ -70,18 +70,18 @@ var spellRows = [rules.SpellGameSecond + 1]spellRow{
 
 // fromOne is the row's 1..spread draw of Heal and Drain Life:
 // 1 + R(max(spread, spanFloor) - 1).
-func (s *spellRow) fromOne(w *World, spread int64) int64 {
-	return 1 + int64(w.uniform(int32(max(spread, s.spanFloor))-1))
+func (s *spellRow) fromOne(roll drawBound, spread int64) int64 {
+	return 1 + int64(roll(int32(max(spread, s.spanFloor))-1))
 }
 
 // healAmount rolls a healing cast's amount: base plus the 1..spread draw.
 func (s *spellRow) healAmount(w *World, base, spread int64) int64 {
-	return base + s.fromOne(w, spread)
+	return base + s.fromOne(w.uniform, spread)
 }
 
 // drainAmount rolls Drain Life's amount against the target ti before the cap.
-func (s *spellRow) drainAmount(w *World, ti int, base, spread int64) int64 {
-	return s.drainAfter(base+s.fromOne(w, spread), w.entities[ti].Protection[4])
+func (s *spellRow) drainAmount(roll drawBound, astral int32, base, spread int64) int64 {
+	return s.drainAfter(base+s.fromOne(roll, spread), astral)
 }
 
 // drainAfter is a Drain Life roll v after the row's Astral word astral,

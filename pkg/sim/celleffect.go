@@ -331,6 +331,38 @@ func areaModeFor(rule SpellRule) uint8 {
 	return areaModeBlast
 }
 
+// areaRecord is the record a new area over (x, y) starts as, cast from
+// (fromX, fromY).
+func areaRecord(rule SpellRule, power uint16, caster EntityID, hasCaster bool, mode uint8, fromX, fromY, x, y int32) cellEffect {
+	return cellEffect{Key: cellKey(x, y), Spell: rule.ID, Caster: caster, HasCaster: hasCaster, Power: power, Mode: mode,
+		Direction: areaDirection(fromX, fromY, x, y)}
+}
+
+// blessArea gives a new area its blessed caster's stored pair.
+func (w *World) blessArea(e *cellEffect, rule SpellRule) {
+	if p := w.blessedCloud(e.Caster, rule, areaPowerWord(e.Power)); p != nil {
+		e.Current = &CurrentAreaPayload{Radius: rule.Radius, Payload: *p}
+	}
+}
+
+// cloudCount is the counter a new cloud or wall starts at.
+func (w *World) cloudCount(rule SpellRule, power uint16) uint16 {
+	return spellDurationOf(w.spellRow(), w.rules, rule, areaPowerWord(power), durationArea) - 1
+}
+
+// areaWait is how many ticks pass from an area's landing to its first strike:
+// none for a blast, the delay of a staged program's first stage, and the ticks
+// to the first pulse of a cloud's counter.
+func (w *World) areaWait(rule SpellRule, power uint16) int32 {
+	switch areaModeFor(rule) {
+	case areaModeRing:
+		return int32(ringStageDelay(rule.arm()))
+	case areaModeCloud:
+		return (int32(w.cloudCount(rule, power))-1)%cloudPulseTicks + 1
+	}
+	return 0
+}
+
 func (w *World) landArea(rule SpellRule, power uint16, caster EntityID, hasCaster bool, fromX, fromY, x, y int32, obs *castObs) bool {
 	return w.landAreaAimed(areaAim{}, rule, power, caster, hasCaster, fromX, fromY, x, y, obs)
 }
@@ -402,15 +434,13 @@ func (w *World) landAreaAimed(aim areaAim, rule SpellRule, power uint16, caster 
 	if r := w.areaLandingRefusal(rule, power, anchorX, anchorY); r != "" && current == nil {
 		return false
 	}
-	e := cellEffect{Key: cellKey(anchorX, anchorY), Spell: rule.ID, Caster: caster, HasCaster: hasCaster, Power: power, Mode: mode,
-		Direction: areaDirection(fromX, fromY, x, y), Fine: w.aimFine(aim, anchorX, anchorY)}
+	e := areaRecord(rule, power, caster, hasCaster, mode, fromX, fromY, anchorX, anchorY)
+	e.Fine = w.aimFine(aim, anchorX, anchorY)
 	if current != nil {
 		e.Direction = current.Direction
 		e.Current = &CurrentAreaPayload{Radius: current.Radius, Payload: current.Payload}
 	} else if len(prepared) == 0 && hasCaster {
-		if p := w.blessedCloud(caster, rule, areaPowerWord(power)); p != nil {
-			e.Current = &CurrentAreaPayload{Radius: rule.Radius, Payload: *p}
-		}
+		w.blessArea(&e, rule)
 	}
 	if areaRow(rule.arm()).sacrifice && hasCaster {
 		if ci := indexOfEntity(w.entities, caster); ci >= 0 {
@@ -448,7 +478,7 @@ func (w *World) landAreaAimed(aim areaAim, rule SpellRule, power uint16, caster 
 	// A cloud stores the raw counter V0, while areaLife reports the V0+1
 	// ticks over which the record is observed and removed. areaLandingRefusal
 	// has already rejected a wrapped zero life, so the subtraction is defined.
-	e.Remaining = spellDurationOf(w.spellRow(), w.rules, rule, areaPowerWord(power), durationArea) - 1
+	e.Remaining = w.cloudCount(rule, power)
 	if current != nil {
 		e.Remaining = current.Remaining
 	}
@@ -920,28 +950,75 @@ func sacrificeDamage(caster Entity, power uint16) (int32, int32) {
 // applyAreaCells lands an area on its cells: the fresh rule's own effect, or
 // the effect an area carries from a save or a delivery in place of it.
 func (w *World) applyAreaCells(e cellEffect, rule SpellRule, cells []uint16) {
+	land, ok := w.areaPayloadOf(e, rule)
+	if !ok {
+		return
+	}
+	e, rule = land.e, land.rule
+	attaches := land.kept.kind != EffectNone
+	if !attaches {
+		w.scorchCells(e, rule, cells)
+	}
+	power := land.power
+	ci := -1
+	if e.HasCaster {
+		ci = indexOfEntity(w.entities, e.Caster)
+	}
+	w.walkAreaBodies(e.Mode, ci, rule, attaches, cells, w.cellLayerOccupants, func(i int) {
+		applied := false
+		if attaches {
+			kept := land.kept
+			if applied = w.applyPointEffect(ci, i, rule, kept.kind, kept.mag, kept.dur, kept.mode); applied {
+				w.areaAttribution(ci, i, rule)
+			}
+		} else {
+			adjusted, p := w.areaBodyRule(rule, w.entities[i].TokenSize, power)
+			applied = w.ordinaryAreaEffect(ci, i, adjusted, p)
+		}
+		if !applied {
+			return
+		}
+		w.markSpellEffect(i, rule.ID)
+		// NO CAST AWARD IS PAID HERE (DIV-238): castSpell and castBookAt
+		// pay the cast's own single award.
+		if areaHitCountsAsBlow(rule) && ci >= 0 {
+			w.answerAreaBlow(ci, i)
+		}
+	}, func(x, y int32) {
+		if !attaches && e.Mode != areaModeCloud && !areaRow(rule.arm()).inert && rule.Damaging {
+			w.applyStructureSpellAt(x, y, rule, power)
+		}
+	})
+}
+
+// areaLanding is what an area puts on its bodies: its own rule's effect, or the
+// effect it carries from a save or a delivery in place of it.
+type areaLanding struct {
+	e     cellEffect
+	rule  SpellRule
+	kept  savedPayload
+	power int32
+}
+
+func (w *World) areaPayloadOf(e cellEffect, rule SpellRule) (areaLanding, bool) {
 	var kept savedPayload
 	if e.Current != nil {
 		stored, ok := &e.Current.Payload, false
 		if kept, ok = readSavedPayload(w, stored); !ok || areaRow(w.spellArm(e.Spell)).inert {
-			return
+			return areaLanding{}, false
 		}
 		id := uint32(stored.E0C)
 		if kept.direct {
 			id = uint32(e.Spell)
 		}
 		if rule, ok = w.findSpell(id); !ok {
-			return
+			return areaLanding{}, false
 		}
 		if kept.direct {
 			w.applySavedDirectDamage(&rule, stored)
 			// The stored pair is whole: no power and no other pair joins it.
 			e.Current, e.Power, e.DamageMin, e.DamageMax = nil, 0, 0, 0
 		}
-	}
-	attaches := kept.kind != EffectNone
-	if !attaches {
-		w.scorchCells(e, rule, cells)
 	}
 	power := areaPowerWord(e.Power)
 	if e.DamageMin != 0 || e.DamageMax != 0 {
@@ -950,10 +1027,32 @@ func (w *World) applyAreaCells(e cellEffect, rule SpellRule, cells []uint16) {
 		// already derived from HP/mana/power, not a spell-table column pair.
 		power = 0
 	}
-	ci := -1
-	if e.HasCaster {
-		ci = indexOfEntity(w.entities, e.Caster)
+	return areaLanding{e: e, rule: rule, kept: kept, power: power}, true
+}
+
+// areaBodyRule is the rule and power one covered cell applies to a body of side
+// tokenSize.
+func (w *World) areaBodyRule(rule SpellRule, tokenSize uint8, power int32) (SpellRule, int32) {
+	if !areaRow(rule.arm()).footprint {
+		return rule, power
 	}
+	// MAGIC-FIREDIV-047 divides the copied base and spread bytes
+	// independently by the actor footprint area. Reconstruct the
+	// endpoint only afterwards, so their remainders cannot carry.
+	// Each covered cell still performs one ordinary application.
+	side := max(int64(tokenSize), 1)
+	adjusted := rule
+	base, spread := w.spellRow().damageUnder(w.rules, rule, power)
+	adjusted.pairFixed, adjusted.fixedBlessWhole = true, w.spellRow().blessWhole(w.rules, rule, power)
+	adjusted.DamageMin = int32(base / (side * side))
+	adjusted.DamageMax = adjusted.DamageMin + int32(spread/(side*side))
+	return adjusted, 0
+}
+
+// walkAreaBodies strikes each body the area admits on cells, in the order it
+// does, and closes each cell with after.
+func (w *World) walkAreaBodies(mode uint8, ci int, rule SpellRule, attaches bool, cells []uint16,
+	occupants func(x, y int32) (ground, air []int), strike func(i int), after func(x, y int32)) {
 	// Cell order is observable: every ring program paints one cell and walks
 	// that cell's occupant slots before producing the next.
 	for _, k := range cells {
@@ -963,10 +1062,10 @@ func (w *World) applyAreaCells(e cellEffect, rule SpellRule, cells []uint16) {
 		// `L05437`, `L05438`) and blast (`L05439`, `L05440`,
 		// `L05441`) read all three in `+0x4`, `+0x8`, `+0xc` order. The third
 		// is the registered structure slot; clouds stop after the ground slot.
-		ground, air := w.cellLayerOccupants(x, y)
+		ground, air := occupants(x, y)
 		groups := [...][]int{ground, air}
 		read := len(groups)
-		if e.Mode == areaModeCloud {
+		if mode == areaModeCloud {
 			read = 1
 		}
 		for _, group := range groups[:read] {
@@ -981,44 +1080,10 @@ func (w *World) applyAreaCells(e cellEffect, rule SpellRule, cells []uint16) {
 				// No walker-level object deduplication. Damage objects apply on
 				// each reference; ordinary effects keep attachEffect's own timed
 				// replacement/refresh rules (MAGIC-AREAAPPLY-038, UNIT-AREADIRECT-072).
-
-				applied := false
-				if attaches {
-					if applied = w.applyPointEffect(ci, i, rule, kept.kind, kept.mag, kept.dur, kept.mode); applied {
-						w.areaAttribution(ci, i, rule)
-					}
-				} else if areaRow(rule.arm()).footprint {
-					// MAGIC-FIREDIV-047 divides the copied base and spread bytes
-					// independently by the actor footprint area. Reconstruct the
-					// endpoint only afterwards, so their remainders cannot carry.
-					// Each covered cell still performs one ordinary application.
-					side := int64(a.TokenSize)
-					if side < 1 {
-						side = 1
-					}
-					adjusted := rule
-					base, spread := w.spellRow().damageUnder(w.rules, rule, power)
-					adjusted.pairFixed, adjusted.fixedBlessWhole = true, w.spellRow().blessWhole(w.rules, rule, power)
-					adjusted.DamageMin = int32(base / (side * side))
-					adjusted.DamageMax = adjusted.DamageMin + int32(spread/(side*side))
-					applied = w.ordinaryAreaEffect(ci, i, adjusted, 0)
-				} else {
-					applied = w.ordinaryAreaEffect(ci, i, rule, power)
-				}
-				if !applied {
-					continue
-				}
-				w.markSpellEffect(i, rule.ID)
-				// NO CAST AWARD IS PAID HERE (DIV-238): castSpell and castBookAt
-				// pay the cast's own single award.
-				if areaHitCountsAsBlow(rule) && ci >= 0 {
-					w.answerAreaBlow(ci, i)
-				}
+				strike(i)
 			}
 		}
-		if !attaches && e.Mode != areaModeCloud && !areaRow(rule.arm()).inert && rule.Damaging {
-			w.applyStructureSpellAt(x, y, rule, power)
-		}
+		after(x, y)
 	}
 }
 

@@ -31,11 +31,15 @@ func TestCastRuleFightStaysEqualThroughSaveAndLoad(t *testing.T) {
 	for _, base := range []string{"rom1-en", "rom2-ru"} {
 		var reports []string
 		opt := modrt.Options{Report: func(s string) { reports = append(reports, s) }}
-		tutor := load("tutor", base, opt).Rules.Decision(rules.Casting)
+		taught := load("tutor", base, opt).Rules
+		tutor, fields := taught.Decision(rules.Casting), taught.LiveFields()
 		reserve := load("reserve", base, opt).Rules.Decision(rules.Casting)
 		event := rules.Event{Hero: rules.Unit{Mana: 13}, Spells: []rules.CastSpell{
 			{ID: 1, Cost: 3, Attack: true, Level: 50, Targets: []rules.Unit{{ID: 5}, {ID: 2, HP: 4}}},
 			{ID: 2, Cost: 4, Attack: true, Level: 10, Targets: []rules.Unit{{ID: 3, HP: 9}, {ID: 5, HP: -3}, {ID: 4, HP: 8}}},
+		}, Read: func(i int32) int32 { return fields[i].Default }, Attacks: func() ([]rules.CastAttack, bool) {
+			return []rules.CastAttack{{Spell: 1, Target: 2, Cost: 3, Level: 50, HP: 4, Damage: 4},
+				{Spell: 2, Target: 3, Cost: 4, Level: 10, HP: 9, Damage: 5}, {Spell: 2, Target: 4, Cost: 4, Level: 10, HP: 8, Damage: 5}}, true
 		}}
 		if tutor.Decide(event, false) != rules.CastAnswer(2, 4) || reserve.Decide(event, false) != rules.CastAnswer(1, 2) {
 			t.Fatal(base, "school or reserve", reports)

@@ -64,7 +64,11 @@ func (w *World) prismaticVictims(ci, ti int, rule SpellRule, power int32) []int 
 		return []int{ti}
 	}
 	w.flipOnBlow(ci, ti, blowDirect)
-	cands := w.candidates(w.castGroup(ci))
+	return w.prismaticPick(ci, ti, rule, power, w.candidates(w.castGroup(ci)))
+}
+
+// prismaticPick is the selection itself among the group's candidates.
+func (w *World) prismaticPick(ci, ti int, rule SpellRule, power int32, cands []int) []int {
 	if len(cands) == 0 {
 		return []int{ti}
 	}

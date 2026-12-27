@@ -576,18 +576,58 @@ ordered the mage to attack.
   sight holds more enemies than other units and not the mage. The spell
   goes to the target you name and can still hurt friends beside him.
 
-Return `(s.id, t.id)` with a target from that spell's list. The mage casts
-from the current position and keeps the assigned spell and attack range.
+Return `(s.id, t.id)` with a target from that spell's list, or the `pick`
+of an entry of `e.attacks` below. The mage casts from the current position
+and keeps the assigned spell and attack range.
 Returning `None` or falling through leaves ordinary support available. So
 does a pair outside the list, which the game also reports. None of them
 spends mana.
 
+#### What an attack would do
+
+`e.attacks` tells the rule what each attack would do before the mage pays
+for it. It has an entry for every attack of `e.spells` and each of its
+targets, in the same order: the aim at the unit first, then the aim ahead
+of it, when there is one. The game works an entry out only when the script
+reads the list.
+
+| Read | Meaning |
+|---|---|
+| `x.spell`, `x.target` | Spell number and map number of the target |
+| `x.cost`, `x.level`, `x.hp` | Mana cost, the mage's skill in the school, the target's health |
+| `x.damage` | Health the first impact takes from the enemies in sight, added up; from each no more than he has |
+| `x.friends` | The mage's own and allied units, himself included, that the area would reach. In the first game it is 0, because such an aim is never listed |
+| `x.lead` | 1 for an aim at the ground ahead of a walking enemy |
+| `x.overlap` | 1 when the spell crosses a damaging area that already lies in sight |
+| `x.pick` | Return it to cast this entry |
+| `e.heal_cost` | Mana cost of the cheapest heal the mage casts by himself, with or without a patient; 0 when he has none |
+
+The damage is what the game would do with every random roll at its middle,
+against the protection the targets have now. The first impact is the
+explosion, the first wave of a spreading spell, or the first moment of a
+cloud or wall, with every bite of that moment: Poison Cloud bites twice then
+in the first game and once in the second. Later moments are not counted, so a
+curse or a wall that only blocks shows 0. A spell that falls on random cells, such as Meteor Storm, stays in
+`e.spells` but is not listed here. Reading the list changes nothing in the
+game.
+
+An aim ahead exists only for a spell that can be aimed at the ground, and a
+target that is walking in sight. The game follows his walk for the time the
+mage turns and casts, the flight, and the wait before a cloud, wall or
+spreading spell first strikes. It stops where he is going, or where the
+mage's side no longer sees. A walker goes round a wall, or an area one cell
+about its centre, that already stands: there is no aim ahead when he would
+reach it only after the step he is in as it appears. So a fast walker often
+has none for Wall of Fire.
+
 #### Train the weaker school
 
-Copy [tutor](examples/tutor/) or create these two files. The mage uses
-the attack with the lowest school skill, then aims at its weakest standing
-target. A school with nobody to aim at gives way to the next. Ties keep the
-first entry.
+Copy [tutor](examples/tutor/) or create these three files. Among the attacks
+that do at least a set share of the best damage, the mage takes the school he
+knows less, then the weakest enemy. In the first game no listed aim reaches
+his own side. In the second the risk slider is the only guard: at 0, as it
+starts, he takes no aim that reaches them now; at 1 or more he may hit that
+many. The choices are on two tabs behind the button of the mage's book.
 
 `mods/tutor/mod.toml`
 
@@ -602,19 +642,102 @@ api = 2
 
 ```python
 def on_cast(e):
-    spell = None
-    victim = None
-    for s in e.spells:
-        if s.attack and (not spell or s.level < spell.level):
-            weakest = None
-            for t in s.targets:
-                if t.hp > 0 and (not weakest or t.hp < weakest.hp):
-                    weakest = t
-            if weakest:
-                spell = s
-                victim = weakest
-    if spell:
-        return (spell.id, victim.id)
+    a = e.settings
+    mana = e.hero.mana - (e.heal_cost if a.heal else a.reserve)
+    risk = a.risk
+    lead = a.lead
+    zones = a.zones
+    ok = [x for x in e.attacks if x.damage and x.cost <= mana and x.friends <= risk and (lead or not x.lead) and (zones or not x.overlap)]
+    if not ok:
+        return
+    floor = max([x.damage for x in ok]) * (100 - a.loss)
+    # One number orders by the weaker school, then the weaker victim, then damage.
+    school = 1000000000000 if a.train else 0
+    victim = 1000000 if a.weak else 0
+    top = None
+    for x in ok:
+        if x.damage * 100 >= floor:
+            rank = x.damage - x.level * school - x.hp * victim
+            if top == None or rank > top:
+                top = rank
+                best = x
+    return best.pick
+
+title = tr("Mage tactics", "Тактика мага")
+
+def tactics(v):
+    return ui.window(title,
+        ui.tabs("plan",
+            ui.page(title, ui.check("train"), ui.check("weak"), ui.check("lead"),
+                ui.check("zones"), ui.check("heal"), ui.slider("reserve")),
+            ui.page(tr("Risk limits", "Пределы риска"),
+                ui.text(tr("The first game never aims at your own; risk is for the second.", "В первой игре по своим не бьет; риск нужен во второй.")),
+                ui.slider("risk"), ui.slider("loss"))),
+        ui.button("reset", tr("Reset", "Сброс")))
+
+def on_press(p):
+    if p.id == "reset":
+        return ui.reset()
+
+ui.entry("book", title, tactics, hero = "mage", key = True)
+```
+
+`mods/tutor/settings.toml`
+
+```toml
+[train]
+scope = "hero"
+type = "bool"
+label = { en = "Train the weaker school", ru = "Тренировать слабую школу" }
+default = true
+
+[loss]
+scope = "hero"
+type = "int"
+label = { en = "Damage loss (%)", ru = "Допуск потери урона (%)" }
+min = 0
+max = 100
+default = 50
+
+[weak]
+scope = "hero"
+type = "bool"
+label = { en = "Finish the weakest", ru = "Добивать слабейшего" }
+default = true
+
+[risk]
+scope = "hero"
+type = "int"
+label = { en = "Allies exposed at most", ru = "Риск для своих, чел." }
+min = 0
+max = 4
+default = 0
+
+[lead]
+scope = "hero"
+type = "bool"
+label = { en = "Allow leading", ru = "Упреждение" }
+default = true
+
+[zones]
+scope = "hero"
+type = "bool"
+label = { en = "Allow overlapping areas", ru = "Сочетание зон" }
+default = true
+
+[heal]
+scope = "hero"
+type = "bool"
+label = { en = "Reserve one heal", ru = "Запас на одно лечение" }
+default = true
+
+[reserve]
+scope = "hero"
+type = "int"
+label = { en = "Otherwise keep mana", ru = "Иначе оставить маны" }
+min = 0
+max = 500
+default = 12
 ```
 
 #### Keep mana for healing
@@ -678,7 +801,7 @@ clocks and access to the computer are unavailable.
 | Settings | 32 per mod. Integer bounds fit signed 32 bits. Up to 32 distinct ASCII choices of 1–32 characters |
 | Load | 1,000,000 steps per mod, 128 levels of nested syntax |
 | Training | First 32 qualifying blows per tick in order, 256 steps each |
-| Casting | One call per tick, 24,576 steps and up to 16,384 extra unit or cell visits. An oversized choice is skipped in full and reported once |
+| Casting | One call per tick, 49,152 steps and up to 16,384 extra unit or cell visits, and as many again for `e.attacks`. An oversized choice is skipped in full and reported once |
 | Collections and temporary data | 2,048 entries per collection, 256 KiB temporary payload per call |
 
 Check and launch refuse bad declarations, syntax and missing dependencies.
@@ -686,6 +809,14 @@ A wrong return, error or exhausted budget in play keeps ordinary play.
 The game names the mod, file and line on the first failure of each kind
 at that line.
 Training and casting have separate budgets. Later turns still run.
+
+`tutor` takes about 115 steps for an entry of `e.attacks` that passes its
+filters and far less for one it drops, so about 420 entries fit one call even
+when every one passes. Measured on the spell books of both games with twenty
+enemies in reach: 280 entries standing and up to 403 walking, 16,000 to
+25,000 steps, about 1 ms of script. 400 entries that all pass take 46,500
+steps and 2 ms. The game needs 1 to 3 ms more to make the list and the
+forecast. The forecast used at most 15,300 of its 16,384 visits.
 
 Making the list for `on_cast` reads every unit of the map up to five times
 and the sight of the mage's side up to twice. An area costs only its cells

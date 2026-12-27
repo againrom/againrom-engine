@@ -35,6 +35,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The editor commands for assistants are now 19 general ones that work on an address. The old command names are gone.
 - [BASE] An assistant is now told where an address can start, and reading such a place lists what is under it.
 - [BASE] An empty value from an assistant is now refused, so an empty path can no longer save over the map file.
+- [BASE] A mod that chooses a mage's spell can now read what each attack would do: the damage, your own side in the blast, a damaging area already there, an aim ahead of a walking enemy and the price of a heal.
+- [BASE] The example mod tutor now trains the mage's weaker school within a set loss of damage, by default picks no aim that reaches your own side, and has its choices in a window.
 
 ## 0.182.0
 

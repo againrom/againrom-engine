@@ -90,6 +90,10 @@ func (w *World) choiceAt(n int) int {
 
 const castTargetLimit = 20
 
+// castVisits bounds the units and cells one list reads, and as many again one
+// forecast of it.
+const castVisits = 16384
+
 type castOffer struct {
 	ti       int
 	distance int64
@@ -210,10 +214,14 @@ func (w *World) castByRule(ci int) bool {
 		return false
 	}
 	d := w.rules.Decision(ruleCasting)
-	budget := castBudget{left: 16384}
+	budget := castBudget{left: castVisits}
 	w.walk.castBudget = &budget
 	event := rules.Event{Tick: w.tick, Hero: ruleUnit(e), Spells: w.castOptions(ci)}
 	w.walk.castBudget = nil
+	if len(event.Spells) != 0 {
+		event.Attacks = w.castForecast(ci, &budget, event.Spells)
+		event.HealCost = w.reserveHealCost(ci)
+	}
 	reject := func(reason string) bool {
 		if d.Reject != nil {
 			d.Reject(event, reason)
@@ -230,12 +238,26 @@ func (w *World) castByRule(ci int) bool {
 	if answer == 0 {
 		return false
 	}
-	spell, target, listed := event.CastChoice(answer)
-	if !listed {
-		return reject("expected a listed spell and target")
-	}
-	if !w.startUnbidden(ci, Cast(e.ID, EntityID(target), SpellID(spell)), w.castOrder) {
-		return false
+	spell, target, led := rules.SplitCast(answer)
+	if !led {
+		if _, _, listed := event.CastChoice(answer); !listed {
+			return reject("expected a listed spell and target")
+		}
+		if !w.startUnbidden(ci, Cast(e.ID, EntityID(target), SpellID(spell)), w.castOrder) {
+			return false
+		}
+	} else {
+		offers, ok := event.Attacks()
+		if !ok {
+			return reject("cast visit limit")
+		}
+		at := slices.IndexFunc(offers, func(o rules.CastAttack) bool { return o.Lead && o.Spell == spell && o.Target == target })
+		if at < 0 {
+			return reject("expected an offered lead")
+		}
+		if !w.castOrder(ci, CastAt(e.ID, SpellID(spell), CellPoint{X: offers[at].X, Y: offers[at].Y})) {
+			return false
+		}
 	}
 	if d.Trace != nil {
 		d.Trace(event, answer, 0)

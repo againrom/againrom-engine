@@ -1,0 +1,53 @@
+[train]
+scope = "hero"
+type = "bool"
+label = { en = "Train the weaker school", ru = "Тренировать слабую школу" }
+default = true
+
+[loss]
+scope = "hero"
+type = "int"
+label = { en = "Damage loss (%)", ru = "Допуск потери урона (%)" }
+min = 0
+max = 100
+default = 50
+
+[weak]
+scope = "hero"
+type = "bool"
+label = { en = "Finish the weakest", ru = "Добивать слабейшего" }
+default = true
+
+[risk]
+scope = "hero"
+type = "int"
+label = { en = "Allies exposed at most", ru = "Риск для своих, чел." }
+min = 0
+max = 4
+default = 0
+
+[lead]
+scope = "hero"
+type = "bool"
+label = { en = "Allow leading", ru = "Упреждение" }
+default = true
+
+[zones]
+scope = "hero"
+type = "bool"
+label = { en = "Allow overlapping areas", ru = "Сочетание зон" }
+default = true
+
+[heal]
+scope = "hero"
+type = "bool"
+label = { en = "Reserve one heal", ru = "Запас на одно лечение" }
+default = true
+
+[reserve]
+scope = "hero"
+type = "int"
+label = { en = "Otherwise keep mana", ru = "Иначе оставить маны" }
+min = 0
+max = 500
+default = 12

@@ -10,8 +10,29 @@ func (w *World) unsafeArea(ci, ti int, rule SpellRule) bool {
 	if !rule.Area || !isMage(w.entities[ci]) || !w.healArmRules(w.entities[ci]) {
 		return false
 	}
-	caster := w.entities[ci]
 	x, y := w.unitAimCell(&w.entities[ti])
+	return w.unsafeAreaAt(ci, x, y, rule)
+}
+
+// unsafeAreaAt is unsafeArea for an area laid on the cell (x, y).
+func (w *World) unsafeAreaAt(ci int, x, y int32, rule SpellRule) bool {
+	unsafe := false
+	w.exposedOwn(ci, x, y, rule, func(int) { unsafe = true })
+	return unsafe
+}
+
+// exposedOwn calls each for every body of the caster's own side an area laid on
+// (x, y) would reach over its whole life.
+func (w *World) exposedOwn(ci int, x, y int32, rule SpellRule, each func(i int)) {
+	if !rule.Area || !isMage(w.entities[ci]) || !w.healArmRules(w.entities[ci]) {
+		return
+	}
+	w.ownBodiesIn(ci, x, y, rule, each)
+}
+
+// ownBodiesIn is exposedOwn without the gate of which mages the check binds.
+func (w *World) ownBodiesIn(ci int, x, y int32, rule SpellRule, each func(i int)) {
+	caster := w.entities[ci]
 	e := cellEffect{Key: cellKey(x, y), Spell: rule.ID, Mode: areaModeFor(rule), Direction: areaDirection(caster.X, caster.Y, x, y)}
 	var cells []uint16
 	switch e.Mode {
@@ -39,16 +60,21 @@ func (w *World) unsafeArea(ci, ti int, rule SpellRule) bool {
 		for _, group := range groups {
 			for _, i := range group {
 				unit := w.entities[i]
-				if unit.ID != caster.ID && unit.Owner != caster.Owner && !w.relations.Locked(caster.Owner, unit.Owner) {
+				if !w.sameSide(ci, i) {
 					continue
 				}
 				if !areaArmBlocks(rule.arm()) && w.spellActsOn(unit, rule) && w.areaHitAllowed(ci, rule, unit) {
-					return true
+					each(i)
 				}
 			}
 		}
 	}
-	return false
+}
+
+// sameSide is the caster's own side, himself included.
+func (w *World) sameSide(ci, i int) bool {
+	caster, unit := &w.entities[ci], &w.entities[i]
+	return unit.ID == caster.ID || unit.Owner == caster.Owner || w.relations.Locked(caster.Owner, unit.Owner)
 }
 
 // R2-ENGINE-4365. A positive square permits the cast at the original victim.
@@ -97,24 +123,30 @@ func (w *World) positiveSquare(ci int, candidates []int, row secondArmRow) bool 
 				x, y = keyCell(uint16((y+step[1])<<8 + x + step[0]))
 			}
 		}
-		score := 0
-		for _, k := range w.blastCellsInMap(x, y, row.scoreRadius) {
-			ground, _ := w.cellLayerOccupants(keyCell(k))
-			if len(ground) == 0 {
-				continue
-			}
-			switch {
-			case w.hostileTo(caster, &w.entities[ground[0]]):
-				score++
-			case ground[0] == ci:
-				score -= 100
-			default:
-				score--
-			}
-		}
-		if score > 0 {
+		if w.scoreSquare(ci, x, y, row.scoreRadius, w.cellLayerOccupants) > 0 {
 			return true
 		}
 	}
 	return false
+}
+
+// scoreSquare counts the ground bodies of the square around (x, y): an enemy
+// for it, any other against it and the caster a hundredfold.
+func (w *World) scoreSquare(ci int, x, y, radius int32, occupants func(x, y int32) (ground, air []int)) int {
+	score := 0
+	for _, k := range w.blastCellsInMap(x, y, radius) {
+		ground, _ := occupants(keyCell(k))
+		if len(ground) == 0 {
+			continue
+		}
+		switch {
+		case w.hostileTo(&w.entities[ci], &w.entities[ground[0]]):
+			score++
+		case ground[0] == ci:
+			score -= 100
+		default:
+			score--
+		}
+	}
+	return score
 }

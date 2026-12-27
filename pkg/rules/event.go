@@ -42,8 +42,29 @@ type CastSpell struct {
 	Targets []Unit
 }
 
+// CastAttack is one offer of an attack and what it would do: a listed pair,
+// aimed at the unit or led to the cell (X, Y) ahead of it.
+type CastAttack struct {
+	Spell           uint16
+	Target          uint32
+	Lead, Overlap   bool
+	Cost, Level, HP int32
+	Damage          int64
+	Friends, X, Y   int32
+}
+
 func CastAnswer(spell uint16, target uint32) int64 {
 	return int64(spell)<<32 | int64(target)
+}
+
+const castLed int64 = 1 << 48
+
+// LeadAnswer is CastAnswer of the pair's led offer.
+func LeadAnswer(spell uint16, target uint32) int64 { return CastAnswer(spell, target) | castLed }
+
+// SplitCast reads either answer.
+func SplitCast(answer int64) (spell uint16, target uint32, led bool) {
+	return uint16(answer >> 32), uint32(answer), answer&castLed != 0
 }
 
 func (e Event) CastChoice(answer int64) (uint16, uint32, bool) {
@@ -65,6 +86,9 @@ type Event struct {
 	Miss        bool
 	Amount      int64
 	Spells      []CastSpell
+	// Attacks makes the attack offers when asked, false past the visit limit.
+	Attacks  func() ([]CastAttack, bool)
+	HealCost int32
 }
 
 type Decision struct {

@@ -739,6 +739,9 @@ func (w *World) expireBodyAttachments(id EntityID) {
 	}
 }
 
+// pulsesNow reports a continuous effect that applies again this step.
+func (e ActiveEffect) pulsesNow() bool { return e.Mode&EffectContinuous != 0 && e.Remaining%8 == 0 }
+
 // stepAttachedEffects is unit id's timer pass, fallen or living.
 // A continuous effect pulses while its counter divides by 8, above 9600 too,
 // where the counter then stands still; a counter of 0 wraps to 65535
@@ -756,7 +759,7 @@ func (w *World) stepAttachedEffects(id EntityID) {
 			continue
 		}
 		beforeRemaining := e.Remaining
-		if e.Mode&EffectContinuous != 0 && beforeRemaining%8 == 0 {
+		if e.pulsesNow() {
 			if ti := indexOfEntity(w.entities, e.Target); ti >= 0 {
 				waits := w.entities[ti].readyForTeardown()
 				if areaRow(w.spellArm(e.Spell)).poison {

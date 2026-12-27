@@ -105,13 +105,22 @@ func (w *World) queueSpellDelivery(d spellDelivery) {
 	d.aim = areaAim{}
 	d.Rule.bookInstance, d.Rule.itemCast = false, false
 	d.Rule.Delivery = 1 // the child is already delivered when consumed
-	if d.Payload == nil && !spellDamageExceedsPayload(w.spellRow(), w.rules, d.Rule, d.Power) {
-		payload := w.writeSavedPayload(deliveryPayloadSource(d.Rule, d.Power, w.deliveryUnit(d)))
-		d.Payload = &payload
+	if d.Payload == nil {
+		d.Payload = w.flightPayload(d.Rule, d.Power, w.deliveryUnit(d))
 	}
 	w.prepareEffectAppend()
 	w.deliveries = append(w.deliveries, d)
 	w.noteEffectAppend(WorldEffectRef{Kind: EffectNativeDelivery, Index: uint32(len(w.deliveries) - 1)})
+}
+
+// flightPayload is what a spell in flight carries from its launch against unit,
+// none for damage past the payload's width.
+func (w *World) flightPayload(rule SpellRule, power int32, unit int) *SavedEffect {
+	if spellDamageExceedsPayload(w.spellRow(), w.rules, rule, power) {
+		return nil
+	}
+	p := w.writeSavedPayload(deliveryPayloadSource(rule, power, unit))
+	return &p
 }
 
 // deliveryUnit is the index of the unit d falls on, below zero for none.
