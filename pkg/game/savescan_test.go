@@ -87,8 +87,8 @@ func writeScanSave(t *testing.T, dir, name string, data []byte, age time.Duratio
 func referenceLocalRows(dir string, selector int) []ui.SaveEntry {
 	ents, _ := os.ReadDir(dir)
 	type row struct {
-		name, label string
-		mod         time.Time
+		name, label, stored string
+		mod                 time.Time
 	}
 	var rows []row
 	for _, e := range ents {
@@ -107,7 +107,7 @@ func referenceLocalRows(dir string, selector int) []ui.SaveEntry {
 		if err != nil {
 			continue
 		}
-		rows = append(rows, row{e.Name(), label, fi.ModTime()})
+		rows = append(rows, row{e.Name(), label, string(sav.LabelAt(b)), fi.ModTime()})
 	}
 	sort.Slice(rows, func(i, j int) bool {
 		if rows[i].mod.Equal(rows[j].mod) {
@@ -117,7 +117,7 @@ func referenceLocalRows(dir string, selector int) []ui.SaveEntry {
 	})
 	var out []ui.SaveEntry
 	for _, r := range rows {
-		out = append(out, ui.SaveEntry{Name: localOriginalSaveToken(r.name), Label: drawableLabel(r.label)})
+		out = append(out, ui.SaveEntry{Name: localOriginalSaveToken(r.name), Label: drawableLabel(r.label), LabelBytes: r.stored})
 	}
 	return out
 }

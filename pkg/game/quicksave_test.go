@@ -37,6 +37,24 @@ func quickFixtureRaw(t *testing.T) []byte {
 
 func TestQuickSaveOldestNewestAndStableTies(t *testing.T) {
 	raw := quickFixtureRaw(t)
+	dir := t.TempDir()
+	if err := writeQuickSave(SaveStore{Dir: dir}, nil, 0, 1, raw, nil); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, string(quickSaveBase(0))+".sav")
+	if err := os.Rename(path, path+".held"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0700); err != nil {
+		t.Fatal(err)
+	}
+	blocked := testQuickKind.scan(dir)
+	if slot, seq, err := testQuickKind.position(blocked); err != nil || slot != 1 || seq != 2 {
+		t.Fatal("blocked slot lost its sequence", slot, seq, err)
+	}
+	if _, _, err := newestQuickSave(blocked); err == nil {
+		t.Fatal("owner alone admitted a load")
+	}
 	for _, sequences := range [][3]uint64{{10, 1, 100}, {8, 8, 8}, {1, 2, 3}} {
 		t.Run(fmt.Sprint(sequences), func(t *testing.T) {
 			store := SaveStore{Dir: t.TempDir()}

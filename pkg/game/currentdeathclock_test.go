@@ -2,6 +2,7 @@ package game
 
 import (
 	"encoding/json"
+	"image"
 	"reflect"
 	"testing"
 
@@ -44,6 +45,7 @@ func TestCurrentDeathClockKeepsFallenFrameAcrossColdLoadsAndTicks(t *testing.T) 
 		t.Fatal("fixture did not reach a downed fallen body", body, ok)
 	}
 	art := deathBundle().Classes[1]
+	f.live.deathSlide = map[sim.EntityID]crossingMemo{e.ID: {Step: image.Pt(-1, 1), Owed: 4, Span: 7}}
 	currentDeathClockFrame(t, f, e.ID, art)
 	f.live.scene += 4
 	want := currentDeathClockFrame(t, f, e.ID, art)
@@ -60,6 +62,9 @@ func TestCurrentDeathClockKeepsFallenFrameAcrossColdLoadsAndTicks(t *testing.T) 
 			t.Fatal(err)
 		}
 		cold := openCurrentArchive(t, raw)
+		if got, want := cold.live.deathSlide[e.ID], f.live.deathSlide[e.ID]; got != want {
+			t.Fatalf("cycle %d slide %+v, want %+v", cycle, got, want)
+		}
 		if f.live.world.Hash() != cold.live.world.Hash() {
 			t.Fatal("SAVE/LOAD changed the World", cycle)
 		}
@@ -69,6 +74,9 @@ func TestCurrentDeathClockKeepsFallenFrameAcrossColdLoadsAndTicks(t *testing.T) 
 		for tick := 0; tick < 2; tick++ {
 			f.live.tick()
 			cold.live.tick()
+			if got, want := cold.live.deathSlide[e.ID], f.live.deathSlide[e.ID]; got != want {
+				t.Fatalf("cycle %d tick %d slide %+v, want %+v", cycle, tick, got, want)
+			}
 			if f.live.world.Hash() != cold.live.world.Hash() {
 				t.Fatal("next tick changed the World", cycle, tick)
 			}
@@ -213,7 +221,7 @@ func TestCurrentDeathClockRejectsMalformedRowsBeforeCommit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, change := range []string{"duplicate", "negative", "excessive", "unbound"} {
+	for _, change := range []string{"duplicate", "negative", "excessive", "slide", "unbound"} {
 		t.Run(change, func(t *testing.T) {
 			doc, err := sav.DecodeDocumentData(raw)
 			if err != nil {
@@ -228,6 +236,8 @@ func TestCurrentDeathClockRejectsMalformedRowsBeforeCommit(t *testing.T) {
 				a.DeathAges = append(a.DeathAges, a.DeathAges[0])
 			case "negative":
 				a.DeathAges[0].Age = -1
+			case "slide":
+				a.DeathAges[0].Slide = &crossingMemo{Step: image.Pt(-1, 0), Owed: 5, Span: 4}
 			case "excessive":
 				a.DeathAges[0].Age = maxCurrentDeathAge + 1
 			case "unbound":

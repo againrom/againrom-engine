@@ -395,6 +395,19 @@ func TestTimedAutosaveOwnedRotationAndRollback(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			if kind == "unowned" {
+				for range 2 {
+					if err := writeTimedSave(store, nil, 0, 2, raw, &failTimedPublish{failAt: 2}); err == nil {
+						t.Fatal("orphan replacement did not fail")
+					}
+					if entries, err := os.ReadDir(store.Dir); err != nil || len(entries) != 1 {
+						t.Fatal("failed rotation left copies", entries, err)
+					}
+					if b, err := os.ReadFile(path + ".sav"); err != nil || !bytes.Equal(b, data) {
+						t.Fatal("failed rotation lost the original", err)
+					}
+				}
+			}
 			if err := writeTimedSave(store, nil, 0, 2, raw, nil); err != nil {
 				t.Fatal("a broken pair refused a save", err)
 			}

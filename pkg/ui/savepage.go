@@ -47,7 +47,7 @@ type pageRules struct {
 	field     func(e *pageEdit) *string
 	fill      func(e SaveEntry) (text string, selected bool)
 	needsName bool
-	target    func(v pageView) (SaveEntry, bool)
+	target    func(v pageView) (entry SaveEntry, newSlot, ok bool)
 	keepsLine func(in appInput) bool
 
 	// barReach widens the list's press rectangle over its bar. blankRows: a
@@ -70,10 +70,9 @@ type pageRules struct {
 	// of files changes.
 	relisted func(w *loadWindow)
 
-	// deletable is asked again at a deletion's answer. refused follows a
-	// deletion that failed, and reselect picks a row after one that did not.
+	// deletable is asked again at a deletion's answer. After a successful
+	// deletion, reselect picks the next row in the refreshed list of files.
 	deletable func(f *flow, v pageView) bool
-	refused   func(v pageView)
 	reselect  func(v pageView, row int)
 
 	// noFont is the error of a draw without the installed font; nil draws the
@@ -140,9 +139,9 @@ func init() {
 		},
 		field: func(e *pageEdit) *string { return &e.request.Name },
 		fill:  func(e SaveEntry) (string, bool) { return saveFieldName(e.Name), true },
-		target: func(v pageView) (SaveEntry, bool) {
+		target: func(v pageView) (SaveEntry, bool, bool) {
 			name := *v.nameField()
-			return SaveEntry{Name: name, Label: name}, true
+			return SaveEntry{Name: name, Label: name}, false, true
 		},
 		keepsLine: func(in appInput) bool { return in.SelectText },
 		barReach:  24,
@@ -152,11 +151,7 @@ func init() {
 			}
 			return rowOK, false
 		},
-		chosen: (*App).openRow,
-		refused: func(v pageView) {
-			v.dropQuestion()
-			v.setFocus(saveListControl)
-		},
+		chosen:   (*App).openRow,
 		reselect: func(v pageView, row int) { v.list.Move(row) },
 	}
 }
@@ -260,6 +255,9 @@ type SavePage struct {
 	EmptyInk color.RGBA
 	Hidden   []string
 	Slot     func(directory, label string, listed []string) string
+	// MatchBytes finds the typed label's save by the bytes its file stores,
+	// not by the text shown: two bytes can look alike (DIV-3080).
+	MatchBytes bool
 
 	DirectoryBox image.Rectangle
 	Navigation   [2]PageButton

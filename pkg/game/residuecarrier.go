@@ -94,20 +94,11 @@ var residueCarriers = []residueCarrier{
 		}},
 	},
 	{
-		name:   "delayed spell sounds",
-		fields: []string{"SpellSounds"},
-		capture: func(mw *mapWorld, r *SnapshotResidue) {
-			r.SpellSounds = slices.Clone(mw.spellSoundCues)
-		},
-		validate: func(a *currentActionData) error {
-			for _, cue := range a.SpellSounds {
-				if cue.Ticks <= 0 || cue.Slot <= 0 || cue.Source != "deferred-spell-effect" && cue.Source != "storm-phase" && cue.Source != "spell-effect" {
-					return fmt.Errorf("invalid delayed spell sound")
-				}
-			}
-			return nil
-		},
-		actors: residueActors{rows: residueNoActors},
+		name:     "pending spell sounds",
+		fields:   []string{"SpellSounds"},
+		capture:  func(mw *mapWorld, r *SnapshotResidue) { r.SpellSounds = slices.Clone(mw.spellSoundCues) },
+		validate: validateSpellSounds,
+		actors:   residueActors{rows: residueNoActors},
 		restore: residueRestore{
 			snapshot: func(mw *mapWorld, r SnapshotResidue) { mw.spellSoundCues = slices.Clone(r.SpellSounds) },
 			saved: func(l residueLoad) error {

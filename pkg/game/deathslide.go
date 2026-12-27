@@ -9,8 +9,8 @@ import (
 // crossingMemo is the part of a step a unit still owes: the cell offset it is
 // drawn sliding down, the ticks left to pay and the crossing's length.
 type crossingMemo struct {
-	step       image.Point
-	owed, span int
+	Step       image.Point
+	Owed, Span int
 }
 
 // advanceDeathSlides runs after each tick. The simulation drops a felled
@@ -36,8 +36,8 @@ func (mw *mapWorld) advanceDeathSlides() {
 		if !sliding {
 			continue
 		}
-		slide.owed--
-		if slide.owed <= 0 {
+		slide.Owed--
+		if slide.Owed <= 0 {
 			delete(mw.deathSlide, e.ID)
 			continue
 		}
@@ -63,9 +63,9 @@ func (mw *mapWorld) rememberCrossing(e sim.Entity) {
 	if mw.crossing == nil {
 		mw.crossing = make(map[sim.EntityID]crossingMemo)
 	}
-	memo := crossingMemo{step: step, owed: int(e.Transit), span: mw.crossingSpan(e)}
+	memo := crossingMemo{Step: step, Owed: int(e.Transit), Span: mw.crossingSpan(e)}
 	if image.Pt(int(e.X), int(e.Y)) == from {
-		memo.step, memo.owed = step.Mul(-1), memo.span-int(e.Transit)
+		memo.Step, memo.Owed = step.Mul(-1), memo.Span-int(e.Transit)
 	}
 	mw.crossing[e.ID] = memo
 }

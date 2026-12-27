@@ -84,6 +84,10 @@ func (mw *mapWorld) markTargetPresent(el markElement) bool {
 // advanceEffectMarks decrements old elements, then admits this tick's branch
 // observations at 32. Projectile retirement does not close a target mark.
 func (mw *mapWorld) advanceEffectMarks(marks ...sim.ProjectileMark) {
+	mw.syncEffectMarks(true, marks...)
+}
+
+func (mw *mapWorld) syncEffectMarks(advance bool, marks ...sim.ProjectileMark) {
 	files := mw.files()
 	live := make(map[sim.EntityID]map[heldMark]bool)
 	for _, e := range mw.world.ActiveEffects() {
@@ -96,7 +100,9 @@ func (mw *mapWorld) advanceEffectMarks(marks ...sim.ProjectileMark) {
 
 	fading := mw.fadingMarks[:0]
 	for _, el := range mw.fadingMarks {
-		el.Count--
+		if advance {
+			el.Count--
+		}
 		if el.Count >= 1 && healBurstLife-int(el.Count) < el.Spawned+healParticleLife && mw.markTargetPresent(el) {
 			fading = append(fading, el)
 		}
@@ -108,15 +114,17 @@ func (mw *mapWorld) advanceEffectMarks(marks ...sim.ProjectileMark) {
 	for _, el := range mw.markElements {
 		mark := heldMark{el.Kind, el.Picture}
 		if el.Transient || el.Driver {
-			if !mw.markTargetPresent(el) || el.Count <= 1 {
+			if !mw.markTargetPresent(el) || advance && el.Count <= 1 {
 				continue
 			}
 		} else if !live[el.Entity][mark] {
 			continue
 		}
-		el.Count--
+		if advance {
+			el.Count--
+		}
 		kept = append(kept, el)
-		if el.Driver {
+		if advance && el.Driver {
 			continue
 		}
 		if held[el.Entity] == nil {

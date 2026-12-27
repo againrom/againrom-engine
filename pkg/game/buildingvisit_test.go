@@ -335,6 +335,10 @@ func TestSessionShopFailedDealWriteBlocksTheNextDealForFifteenSeconds(t *testing
 	goods[shopShelfForItem(stock, f.Table)] = []ShopItem{stock}
 	stockPage(f.townUI, goods)
 	// The character file is a folder, so the first deal's write fails.
+	held, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
@@ -349,7 +353,7 @@ func TestSessionShopFailedDealWriteBlocksTheNextDealForFifteenSeconds(t *testing
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, c.record(t), 0o600); err != nil {
+	if err := os.WriteFile(path, held, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	stamp := func() {

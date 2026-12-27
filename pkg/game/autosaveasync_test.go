@@ -270,6 +270,7 @@ func TestAutosaveInFlightOrdersLaterSavesLoadAndExit(t *testing.T) {
 	}{
 		{"quick save", func(app *ui.App) { _ = app.HeadlessKey("f2") }},
 		{"quick load", func(app *ui.App) { _ = app.HeadlessKey("f3") }},
+		{"load list", func(app *ui.App) { _ = app.HeadlessKey("ctrl-f3") }},
 		{"exit", func(app *ui.App) { app.FlushBackground() }},
 	} {
 		t.Run(step.name, func(t *testing.T) {
@@ -286,6 +287,9 @@ func TestAutosaveInFlightOrdersLaterSavesLoadAndExit(t *testing.T) {
 			}
 			close(gate.gate)
 			<-done
+			if step.name == "load list" && (app.Screen() != ui.ScreenLoad || len(app.HeadlessRows()) == 0) {
+				t.Fatal("Load did not list the completed restart save")
+			}
 			rows, err := store.List()
 			if err != nil || len(rows) == 0 || rows[len(rows)-1].Name != "game9999.sav" && rows[0].Name != "game9999.sav" {
 				t.Fatalf("automatic save missing after %s: %v %v", step.name, rows, err)

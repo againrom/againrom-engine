@@ -121,6 +121,11 @@ func TestLoadDeletePreservesOriginalAndChangedSave(t *testing.T) {
 	if _, err := prepareLoadDelete(dir, "game0001.sav", []string{fence}); err == nil {
 		t.Fatal("an install token was allowed to delete a local namesake")
 	}
+	for _, name := range []string{"local-sav:game0001.sav", "installed-sav:local-sav:game0001.sav"} {
+		if _, err := prepareLoadDelete(dir, installedSaveToken(name), []string{fence}); err == nil {
+			t.Fatalf("installed %q targeted a local file", name)
+		}
+	}
 	if _, err := prepareLoadDelete(fence, localOriginalSaveToken("game0001.sav"), []string{fence}); err == nil {
 		t.Fatal("the install directory was writable")
 	}
@@ -135,7 +140,7 @@ func TestLoadDeletePreservesOriginalAndChangedSave(t *testing.T) {
 	if err := remove(); err == nil {
 		t.Fatal("changed save was deleted after confirmation")
 	}
-	remove, err = prepareLoadDelete(dir, localOriginalSaveToken("game0001.sav"), []string{fence})
+	remove, err = prepareLoadDeleteFiles(dir, localOriginalSaveToken("game0001.sav"), []string{fence}, faults(map[string]int{"create": 1}))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -47,11 +47,11 @@ func writeRestartSlot(slot string, g base.Game, mods mod.Set, store SaveStore, o
 	name := restartSlotName(store.Dir, slot, g, mods, label)
 	retire := string(name) + savename.For(ext == savename.Original)
 	prepared, err := prepareOwnedNamedSave(store.Dir, name, []namedSavePayload{{ext, raw}}, retire, []string{original.Dir}, files,
-		func([]namedSaveTarget) error {
+		func([]namedSaveTarget) ([]namedSavePayload, error) {
 			if restartSlotName(store.Dir, slot, g, mods, label) != name {
-				return fmt.Errorf("restart slot changed after selection")
+				return nil, fmt.Errorf("restart slot changed after selection")
 			}
-			return nil
+			return nil, nil
 		}, store.profile)
 	if err != nil {
 		return err

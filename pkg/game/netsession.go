@@ -54,7 +54,8 @@ type netSeat struct {
 	host      bool
 	gen       uint32
 	peerName  string
-	finishMap func(*Mission)
+	finishMap func(*Mission) string
+	retry     bool
 	// rules are the session's as the founder read them, the host's alone;
 	// mapTicks is the map's time on both peers.
 	rules    sessionRules
@@ -153,6 +154,9 @@ func (n *netSeat) attach(mw *mapWorld, profile *PersistenceContext) error {
 			return n.changeMap(mw, initiate)
 		})
 		mw.view.SetNetPoll(func() {
+			if n.retry {
+				return
+			}
 			n.pollDoor(mw)
 			mw.pollSession(func(gen uint32) bool { return n.transport != nil && n.transport.startAfter(gen) })
 		})
@@ -214,11 +218,15 @@ func (n *netSeat) changeMap(mw *mapWorld, initiate bool) (ui.NetGame, string, er
 	if n == nil || n.f == nil || n.transport == nil && n.door == nil {
 		return nil, "", nil
 	}
-	if initiate {
+	if initiate && !n.retry {
 		mw.changeMapLockstep()
 	}
 	if n.finishMap != nil && mw.mission != nil {
-		n.finishMap(mw.mission.state)
+		if line := n.finishMap(mw.mission.state); line != "" {
+			n.retry = true
+			return nil, n.file.name, ui.CharacterWriteFailure(line)
+		}
+		n.retry = false
 	}
 	// A host whose player left goes on alone, and the door stays open.
 	t := n.transport
@@ -776,14 +784,6 @@ func (g *netGame) Start() {
 	}
 	g.self.Rules = g.rules.play(g.self.Map)
 	rs := g.f.randomService().Fresh(clockSessionSeed())
-	if g.t != nil {
-		st := g.self
-		st.Gen, st.Begin, st.Random = g.gen, true, rs
-		if err := g.t.Send(TurnPacket{Player: g.slot(), Start: &st}); err != nil {
-			g.part(g.endLine(SessionLost))
-			return
-		}
-	}
 	g.begin(rs, nil)
 }
 
@@ -852,6 +852,10 @@ func (g *netGame) sessionOpener(source string, rs random.Session, m *runningMap)
 	if err != nil {
 		return nil, err
 	}
+	if err := f.checkCharacterDocument(s.character.doc, g.self.Character); err != nil {
+		s.releaseLock()
+		return nil, err
+	}
 	n := &netSeat{
 		local: g.slot(), seats: sessionSeats(), random: rs, transport: g.t,
 		f: f, file: g.file, source: source, host: g.host, gen: g.gen, rules: g.rules, joined: m, self: g.self,
@@ -876,7 +880,17 @@ func (g *netGame) sessionOpener(source string, rs random.Session, m *runningMap)
 		n.self.Gen, n.self.Running = g.gen, true
 	}
 	s.net = n
-	return f.sessionOpener(s)
+	open, err := f.sessionOpener(s)
+	if err == nil && open != nil && g.host && g.t != nil {
+		st := g.self
+		st.Gen, st.Begin, st.Random = g.gen, true, rs
+		if err := g.t.Send(TurnPacket{Player: g.slot(), Start: &st}); err != nil {
+			s.releaseLock()
+			g.part(g.endLine(SessionLost))
+			return nil, nil
+		}
+	}
+	return open, err
 }
 
 // seatPlayer gives seat i, the host's or the second, to the player of st with

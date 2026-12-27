@@ -443,6 +443,24 @@ func (f *FrontEnd) characterFences() []string {
 	return []string{f.Archives.Root}
 }
 
+func holdCharacter(path string) (func(), error) {
+	held, err := hostfile.Hold(path)
+	if errors.Is(err, errors.ErrUnsupported) {
+		return func() {}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return func() { _ = held.Close() }, nil
+}
+
+func (f *FrontEnd) checkCharacterDocument(current, expected []byte) error {
+	if !slices.Equal(current, expected) {
+		return errors.New(f.Words.Engine.Text("characters.changed"))
+	}
+	return nil
+}
+
 // storeCharacter writes res as a new file of the game's row in store.
 func (f *FrontEnd) storeCharacter(store CharacterStore, res ui.ChargenResult) (string, error) {
 	name, _, err := f.writeCharacter(filesOf(f.Archives.Game()).characters, store, storedCharacter{result: res}, "")
@@ -475,8 +493,25 @@ func (f *FrontEnd) writeCharacter(row characterStoreRow, store CharacterStore, c
 		return "", nil, err
 	}
 	name, at, overwrite := file, 0, hostfile.Replace
+	release := func() {}
+	check := func() error {
+		current, _, err := readCharacterBytes(filepath.Join(identity.path, name), maxCharacterFile, true)
+		if err != nil {
+			return err
+		}
+		return f.checkCharacterDocument(current, c.doc)
+	}
 	if file != "" {
-		if _, err := characterFilePath(dir, file, row, fences, store.profile); err != nil {
+		path, err := characterFilePath(dir, file, row, fences, store.profile)
+		if err != nil {
+			return "", nil, err
+		}
+		release, err = holdCharacter(path)
+		if err != nil {
+			return "", nil, err
+		}
+		defer release()
+		if err := check(); err != nil {
 			return "", nil, err
 		}
 	} else {
@@ -523,6 +558,11 @@ func (f *FrontEnd) writeCharacter(row characterStoreRow, store CharacterStore, c
 				return fmt.Errorf("character folder changed")
 			}
 			_, err = namedSaveDirectory(current.path, fences, store.profile)
+			if err == nil && file != "" {
+				err = check()
+			}
+			// Windows replaces no file that is open, the held one included.
+			release()
 			return err
 		},
 		Words: hostfile.Words{
@@ -711,7 +751,18 @@ func (f *FrontEnd) characterFiles(store CharacterStore) ui.CharacterFiles {
 		if err != nil {
 			return nil, err
 		}
-		return prepareFileDelete(path, false, fences, osNamedSaveFiles{}, store.profile.within(dir))
+		remove, err := prepareFileDelete(path, false, fences, osNamedSaveFiles{}, store.profile.within(dir))
+		if err != nil {
+			return nil, err
+		}
+		return func() error {
+			release, err := holdCharacter(path)
+			if err != nil {
+				return err
+			}
+			defer release()
+			return remove()
+		}, nil
 	}
 	return out
 }

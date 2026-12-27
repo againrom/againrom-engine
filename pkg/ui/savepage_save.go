@@ -47,29 +47,51 @@ func (f *flow) openSaveDialog() {
 // equals it, or the chosen row, or a new slot. Of several equal labels the
 // first listed one is taken (R2-ENGINE-5351), or the chosen row where the
 // page's row says so. The choice does not move.
-func (v pageView) slotTarget() (SaveEntry, bool) {
+func (v pageView) slotTarget() (entry SaveEntry, newSlot, ok bool) {
 	label := *v.nameField()
 	chosen, _, picked := v.selected()
 	if picked && v.page.overwriteQuestion && chosen.Label == label {
-		return chosen, true
+		return chosen, false, true
+	}
+	key := label
+	if v.page.MatchBytes {
+		key = v.labelBytes(label)
 	}
 	for _, e := range v.saves {
-		if e.Label == label {
-			return e, true
+		row := e.Label
+		if v.page.MatchBytes {
+			row = e.LabelBytes
+		}
+		if key != "" && row == key {
+			return e, false, true
 		}
 	}
 	if picked {
-		return chosen, true
+		return chosen, false, true
 	}
 	if v.page.Slot == nil {
-		return SaveEntry{}, false
+		return SaveEntry{}, false, false
 	}
 	listed := make([]string, len(v.saves))
 	for i, e := range v.saves {
 		listed[i] = e.Name
 	}
 	name := v.page.Slot(v.edit.request.Directory, label, listed)
-	return SaveEntry{Name: name, Label: label}, name != ""
+	return SaveEntry{Name: name, Label: label}, true, name != ""
+}
+
+// labelBytes is label in the bytes a save stores, empty where a character has
+// none.
+func (v pageView) labelBytes(label string) string {
+	b := make([]byte, 0, len(label))
+	for _, r := range label {
+		c, ok := v.encode(r)
+		if !ok {
+			return ""
+		}
+		b = append(b, c)
+	}
+	return string(b)
 }
 
 // submitSavePage is Ok on the save page: it prepares the write, asks the
@@ -85,12 +107,14 @@ func (f *flow) submitSavePage() {
 		f.commitSavePage(true)
 		return
 	}
-	target, ok := v.page.rules().target(v)
+	v.encode = f.menuEncoder()
+	target, newSlot, ok := v.page.rules().target(v)
 	if !ok || f.saveDialogSeams.Prepare == nil {
 		f.sayEngine(f.saveWords().Unavailable)
 		return
 	}
 	request := e.request
+	request.NewSlot = newSlot && !v.page.overwriteQuestion
 	request.Name = target.Name
 	prepared, err := f.saveDialogSeams.Prepare(request)
 	if err != nil {

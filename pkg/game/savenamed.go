@@ -126,7 +126,7 @@ func prepareNamedSave(directory string, base validatedSaveName, payloads []named
 	return prepareOwnedNamedSave(directory, base, payloads, "", fences, files, nil, profiles...)
 }
 
-func prepareOwnedNamedSave(directory string, base validatedSaveName, payloads []namedSavePayload, retire string, fences []string, files namedSaveFileOps, validate func([]namedSaveTarget) error, profiles ...*runtimeProfileAccess) (ui.PreparedSave, error) {
+func prepareOwnedNamedSave(directory string, base validatedSaveName, payloads []namedSavePayload, retire string, fences []string, files namedSaveFileOps, validate func([]namedSaveTarget) ([]namedSavePayload, error), profiles ...*runtimeProfileAccess) (ui.PreparedSave, error) {
 	var out ui.PreparedSave
 	if base == "" {
 		return out, fmt.Errorf("save name has not been prepared")
@@ -201,9 +201,22 @@ func prepareOwnedNamedSave(directory string, base validatedSaveName, payloads []
 			targets = targets[:i]
 		}
 	}
+	written := targets[:len(payloads)]
 	if validate != nil {
-		if err := validate(targets); err != nil {
+		keep, err := validate(targets)
+		if err != nil {
 			return out, err
+		}
+		if len(keep) != 0 {
+			free := freeSaveBase(dir, string(base), nil)
+			if free == "" {
+				return out, fmt.Errorf("no free name for a copy of %s", base)
+			}
+			copies := make([]namedSaveTarget, 0, len(keep)+len(targets))
+			for _, p := range keep {
+				copies = append(copies, namedSaveTarget{path: filepath.Join(dir, free+p.ext), data: p.data})
+			}
+			targets = append(copies, targets...)
 		}
 	}
 	if files == nil {
@@ -245,12 +258,12 @@ func prepareOwnedNamedSave(directory string, base validatedSaveName, payloads []
 			return nil, err
 		}
 		if err := commitNamedSaveSet(actual, targets, fences, files, profiles...); err != nil {
-			return nil, saveDiskError(err, filepath.Base(targets[0].path))
+			return nil, saveDiskError(err, filepath.Base(written[0].path))
 		}
 		used = true
 		paths := make([]string, len(payloads))
 		for i := range paths {
-			paths[i] = targets[i].path
+			paths[i] = written[i].path
 		}
 		return paths, nil
 	}

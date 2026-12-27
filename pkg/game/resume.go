@@ -445,14 +445,14 @@ func (f *FrontEnd) SaveSeams(store SaveStore, orig OriginalStore, now func() tim
 	// another program's last run. Each group keeps its own newest-first order.
 	list := func() []ui.SaveEntry { return f.saveRows(store, orig, true) }
 	// SAV IS THE ONLY SAVE FORMAT. A local row carries a source tag, an install
-	// row is a bare .sav name, and every other name is refused. The name is the
+	// row escapes tag prefixes and every other name is refused. The name is the
 	// opaque token pkg/ui passed back unread.
 	load := func(name string) (ui.MapOpener, bool, error) {
 		if localName, ok := localOriginalSaveName(name); ok {
 			return f.loadSaveFile(localName, store.Read)
 		}
 		if IsOriginal(name) {
-			return f.loadSaveFile(name, orig.Read)
+			return f.loadSaveFile(strings.TrimPrefix(name, installedSavePrefix), orig.Read)
 		}
 		return nil, false, fmt.Errorf("%q is not a SAV file", name)
 	}
@@ -479,7 +479,7 @@ func (f *FrontEnd) saveRows(store SaveStore, orig OriginalStore, drawable bool) 
 			out[i].Label = drawableLabel(out[i].Label)
 		}
 	}
-	installed := ownSaveRows(g, gameSaves(gameScan(orig.Dir, g), orig.Selector), filepath.Base)
+	installed := ownSaveRows(g, gameSaves(gameScan(orig.Dir, g), orig.Selector), installedSaveToken)
 	for i := range installed {
 		if installed[i].Detail != "" {
 			installed[i].Detail += "  " + f.Words.Engine.Text("save.installed")
@@ -503,6 +503,14 @@ func (f *FrontEnd) anyLoadableSaveRow(store SaveStore, orig OriginalStore) bool 
 // rows carry a source tag while retaining the .sav suffix that identifies their
 // decoder. SaveGame still reports the real disk name after publication.
 const localOriginalSavePrefix = "local-sav:"
+const installedSavePrefix = "installed-sav:"
+
+func installedSaveToken(name string) string {
+	if strings.HasPrefix(name, localOriginalSavePrefix) || strings.HasPrefix(name, installedSavePrefix) {
+		return installedSavePrefix + name
+	}
+	return name
+}
 
 func localOriginalSaveToken(name string) string { return localOriginalSavePrefix + name }
 

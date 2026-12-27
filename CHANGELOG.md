@@ -98,6 +98,21 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Fighters and mages keep the same twelve equipment places and the same order of items in saves and loot.
 - [BASE] A mod can let fighters learn from misses and wounds they survive. Choose the two shares in the starter.
 - [BASE] Mod pages use the settings window and show which mod they belong to. Long menus now open a scrolling Mods list.
+- [BASE] If saving a character fails between network maps, you can retry before leaving the map.
+- [BASE] Loading during a spell keeps its pending impact sound. It plays once when due.
+- [BASE] After loading, a fighter who fell mid-step finishes sliding into place.
+- [BASE] Loading on pause shows active spell effects, including Shield rings, before time starts again.
+- [BASE] You can delete a single save even when the disk has no room for another copy. A failed deletion closes the question.
+- [BASE] Failed quick saves and automatic saves no longer leave an extra numbered copy on each retry.
+- [BASE] F3 loads the latest quick save even if an older file was temporarily unreadable when you pressed F2.
+- [BASE] If a character file changes in the lobby, choose the character again before starting the map.
+- [BASE] Leaving a multiplayer map keeps another character saved under the same file name by a second copy of the game.
+- [ROM2] The first automatic save counts time from arrival in town, so creating a hero takes none of the interval.
+- [BASE] If an automatic save fails as you quit, the game stays open and shows the error. You can save again or quit.
+- [ROM2] Typing a title on Empty Slot keeps older saves whose titles look the same but use different letters in the file.
+- [ROM2] Empty Slot keeps a save that appears while the game is writing and uses a free name.
+- [BASE] On Linux, an installed save named like a local list entry opens its own file and stays read-only.
+- [BASE] Save and Load wait for automatic saves to finish before listing files.
 
 ### For map makers and modders
 

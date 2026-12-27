@@ -80,6 +80,7 @@ func (f *FrontEnd) ConfigureSaveSeams(app *ui.App, store SaveStore, original Ori
 		// A local row keeps its stored label, undrawable runes included, so
 		// this window and the SAVE dialog's own browser (SaveDialogSeams.List,
 		// same store, never altered) show the same string for the same file.
+		queue.wait()
 		return f.saveRows(current, original, false)
 	}, func(name string) (ui.MapOpener, bool, error) {
 		queue.wait()
@@ -87,6 +88,11 @@ func (f *FrontEnd) ConfigureSaveSeams(app *ui.App, store SaveStore, original Ori
 		return load(name)
 	})
 	seams := f.SaveDialogSeams(store, original, observers...)
+	list := seams.List
+	seams.List = func(dir string) (ui.SaveDirectory, error) {
+		queue.wait()
+		return list(dir)
+	}
 	prepare := seams.Prepare
 	prepareDelete := seams.PrepareDelete
 	seams.PrepareDelete = func(dir, name string) (func() error, error) {
@@ -172,7 +178,11 @@ func (f *FrontEnd) SaveDialogSeams(store SaveStore, original OriginalStore, obse
 			// state. The old one goes once the new one stands, and a file that
 			// has the new name already is another save and stays.
 			var retire string
-			if own == ext {
+			if request.NewSlot {
+				if saveFileAt(request.Directory, string(name), savename.Extensions()...) {
+					name = validatedSaveName(freeSaveBase(request.Directory, string(name), nil))
+				}
+			} else if own == ext {
 				ext = oldExt
 			} else {
 				retire = string(name) + oldExt
@@ -188,7 +198,7 @@ func (f *FrontEnd) SaveDialogSeams(store SaveStore, original OriginalStore, obse
 			prepared.Notice = notice
 			if commit := prepared.Commit; commit != nil {
 				prepared.Commit = func(overwrite bool) ([]string, error) {
-					paths, err := commit(overwrite)
+					paths, err := commit(overwrite && !request.NewSlot)
 					if err == nil {
 						_ = f.captureSave(captureCommitted, request.OnMap, nil)
 					}

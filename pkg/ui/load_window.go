@@ -305,9 +305,8 @@ func (f *flow) commitDelete(v pageView) {
 		return
 	}
 	if err := v.ui.remove(); err != nil {
-		if rules.refused != nil {
-			rules.refused(v)
-		}
+		v.dropQuestion()
+		v.setFocus(saveListControl)
 		f.sayEngine(err.Error())
 		return
 	}

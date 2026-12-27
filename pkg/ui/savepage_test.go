@@ -237,7 +237,7 @@ func TestSavePageSlotRowsAndOverwriteWithoutConfirmation(t *testing.T) {
 	if err := a.HeadlessSaveAction("save"); err != nil {
 		t.Fatal(err)
 	}
-	if got := fake.requests[0]; got.Name != "game0002.sav" || got.Label != "Gamma" || got.Directory != "D" {
+	if got := fake.requests[0]; !got.NewSlot || got.Name != "game0002.sav" || got.Label != "Gamma" || got.Directory != "D" {
 		t.Fatalf("empty slot request %+v", got)
 	}
 	if len(fake.labels) == 0 || fake.labels[0] != "Gamma" {
@@ -273,7 +273,7 @@ func TestSavePageSlotRowsAndOverwriteWithoutConfirmation(t *testing.T) {
 	if err := a.HeadlessSaveAction("save"); err != nil {
 		t.Fatal(err)
 	}
-	if got := fake.requests[2]; got.Name != "game0001.sav" || !fake.overwrite[2] {
+	if got := fake.requests[2]; got.NewSlot || got.Name != "game0001.sav" || !fake.overwrite[2] {
 		t.Fatalf("matched label request %+v overwrite %v", got, fake.overwrite)
 	}
 
@@ -293,6 +293,29 @@ func TestSavePageSlotRowsAndOverwriteWithoutConfirmation(t *testing.T) {
 	}
 	if len(fake.requests) != 4 || len(fake.overwrite) != 4 {
 		t.Fatalf("%d requests and %d commits, want 4 each", len(fake.requests), len(fake.overwrite))
+	}
+}
+
+func TestSavePageMatchesStoredLabelBytes(t *testing.T) {
+	fake := &pageSeamsFake{entries: []SaveEntry{{Name: "old.sav", Label: "А", LabelBytes: "\xc0"}}}
+	page := testSavePage(fake)
+	page.MatchBytes = true
+	a := newTestApp(t, appRows(1), okLoader(t))
+	a.flow.encodeMenuKey = func(rune) (byte, bool) { return 0x80, true }
+	a.SetSaveDialogSeams(fake.seams())
+	a.SetSavePages(SavePages{Save: &page})
+	for i, want := range []string{"game0002.sav", "match.sav"} {
+		openTestSavePage(t, a)
+		if err := a.HeadlessSaveEdit("", "А", SaveSAV); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.HeadlessSaveAction("save"); err != nil {
+			t.Fatal(err)
+		}
+		if len(fake.requests) != i+1 || fake.requests[i].Name != want {
+			t.Fatalf("want %s, got %+v", want, fake.requests)
+		}
+		fake.entries = append(fake.entries, SaveEntry{Name: "match.sav", Label: "А", LabelBytes: "\x80"})
 	}
 }
 

@@ -416,7 +416,7 @@ func (f saveFact) holds(doc *sav.DocumentData, a *currentActionData) bool {
 	case factFog:
 		return a != nil && a.Fog != nil
 	case factMissionRecords:
-		return a != nil && (a.Pending != nil || len(a.PendingMessages) != 0 || len(a.Actions.Actors) != 0 || len(a.Held) != 0 || len(a.Bolts) != 0 || len(a.Heals) != 0 || len(a.Runs) != 0 || len(a.Options) != 0 || len(a.Animation) != 0 || len(a.DeathAges) != 0 || a.Manifest != nil || len(a.TerminalMotions) != 0 || len(a.VisualIdentities) != 0 || a.VisualNext != 0 || a.WorldMapReturn != nil || s != nil && s.MissionGold != nil || len(a.Roster) != 0)
+		return a != nil && (a.Pending != nil || len(a.PendingMessages) != 0 || len(a.Actions.Actors) != 0 || len(a.Held) != 0 || len(a.Bolts) != 0 || len(a.SpellSounds) != 0 || len(a.Heals) != 0 || len(a.Runs) != 0 || len(a.Options) != 0 || len(a.Animation) != 0 || len(a.DeathAges) != 0 || a.Manifest != nil || len(a.TerminalMotions) != 0 || len(a.VisualIdentities) != 0 || a.VisualNext != 0 || a.WorldMapReturn != nil || s != nil && s.MissionGold != nil || len(a.Roster) != 0)
 	case factParty:
 		return a != nil && len(a.Party) != 0
 	case factCityParty:

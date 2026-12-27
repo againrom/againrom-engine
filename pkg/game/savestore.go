@@ -158,9 +158,10 @@ func insideDir(parent, path string) bool { return hostfile.InsideDir(parent, pat
 // SaveEntry is one row of what is on disk: the bare file name the store reads
 // back by, and the label out of that file's own header.
 type SaveEntry struct {
-	Name  string
-	Label string
-	Mod   time.Time
+	labelBytes string
+	Name       string
+	Label      string
+	Mod        time.Time
 }
 
 // List is what is on disk, NEWEST FIRST.

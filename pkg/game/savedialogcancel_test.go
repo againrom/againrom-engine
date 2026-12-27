@@ -32,6 +32,28 @@ func groupListsForDialog(f *FrontEnd) string {
 	return s
 }
 
+func TestNewSlotKeepsFileArrivingDuringCapture(t *testing.T) {
+	f := loadedGroupFrontForDialog(t, 0, 1)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "Bridge.sav")
+	seams := f.SaveDialogSeams(SaveStore{Dir: dir}, OriginalStore{}, func(string, Snapshot) {
+		if err := os.WriteFile(path, []byte("restored"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	})
+	p, err := seams.Prepare(ui.SaveRequest{OnMap: true, NewSlot: true, Directory: dir, Name: "Bridge.sav", Format: ui.SaveSAV})
+	if err != nil {
+		t.Fatal(err)
+	}
+	paths, err := p.Commit(true)
+	if err != nil || len(paths) != 1 || filepath.Base(paths[0]) != "Bridge 2.sav" {
+		t.Fatalf("new save %v, %v", paths, err)
+	}
+	if b, err := os.ReadFile(path); err != nil || string(b) != "restored" {
+		t.Fatalf("restored save %q, %v", b, err)
+	}
+}
+
 // A SAVE prunes where it writes (SAV-1251): a dialog SAVE whose overwrite is
 // cancelled writes nothing and leaves the live World and its hash alone; a
 // confirmed one prunes and writes the file a LOAD reads back as that World.

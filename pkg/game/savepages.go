@@ -212,6 +212,7 @@ func secondSavePages(f *FrontEnd) *ui.SavePages {
 		EmptyInk:    secondEmptyInk,
 		Hidden:      secondSaveHidden(),
 		Slot:        secondSaveSlot,
+		MatchBytes:  true,
 		RefusedText: f.refusedText(),
 	}, secondPageTitle, image.Pt(120, 148))}
 }
@@ -435,7 +436,7 @@ func gameScan(dir string, g base.Game) saveScan {
 func gameSaves(scan saveScan, selector int) []SaveEntry {
 	var out []SaveEntry
 	for _, e := range scanSaves(scan) {
-		out = append(out, SaveEntry{Name: e.Name, Label: e.rowLabel(selector), Mod: e.Mod})
+		out = append(out, SaveEntry{Name: e.Name, Label: e.rowLabel(selector), labelBytes: string(e.Label), Mod: e.Mod})
 	}
 	return out
 }
@@ -453,7 +454,7 @@ func ownSaveRows(g base.Game, saves []SaveEntry, token func(string) string) []ui
 	detail := filesOf(g).saveDetail
 	out := make([]ui.SaveEntry, len(saves))
 	for i, e := range saves {
-		out[i] = ui.SaveEntry{Name: token(e.Name), Label: e.Label}
+		out[i] = ui.SaveEntry{Name: token(e.Name), Label: e.Label, LabelBytes: e.labelBytes}
 		if detail != nil {
 			out[i].Detail = detail(e.Label, e.Mod)
 		}

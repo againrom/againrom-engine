@@ -109,6 +109,13 @@ func TestSecondGameHeldMarksDrawTheirOwnPictures(t *testing.T) {
 	// -(11 - h), h = trunc(28(p/45 - 1)), on frame 4 - |p - 45| div 9 = 1,
 	// each pair's -(11 + h) first.
 	shield := secondHeldMarkWorld(t, 27, sim.EffectAbsorption)
+	tick := shield.world.Tick()
+	shield.syncEffectMarks(false)
+	shield.syncEffectMarks(false)
+	if len(shield.markElements) != 1 || shield.markElements[0].Picture != 62 || shield.markElements[0].Count != markElementStart || shield.world.Tick() != tick {
+		t.Fatal("paused Shield", shield.markElements)
+	}
+	shield.markElements = nil
 	for _, tc := range []struct {
 		h, upper int
 	}{{-18, 7}, {-19, 8}} {

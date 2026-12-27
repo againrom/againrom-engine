@@ -1391,8 +1391,15 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 		}
 	}()
 	defer func() {
-		if !in.QuickLoad {
-			a.pollTimedAutosave(exit, in.Unfocused)
+		if exit {
+			a.FlushBackground()
+			if a.pollTimedAutosave(true, in.Unfocused) {
+				exit = false
+			} else if in.Close {
+				a.flow.leaveSessionMap()
+			}
+		} else if !in.QuickLoad {
+			a.pollTimedAutosave(false, in.Unfocused)
 		}
 	}()
 	if in.WindowToggle {
@@ -1471,7 +1478,6 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 		return false
 	}
 	if in.Close {
-		a.flow.leaveSessionMap()
 		return true
 	}
 	if a.cutsceneDrain {
@@ -3655,11 +3661,10 @@ func (a *App) confirmChargen(c *Chargen) {
 		a.flow.sayEngine(err.Error())
 		return
 	}
-	if open == nil && c.setup.AcceptShowsTown {
-		a.flow.showTown("")
-		return
-	}
 	if open == nil {
+		if c.setup.AcceptShowsTown {
+			a.flow.showTown("")
+		}
 		if a.flow.screen == ScreenTown {
 			a.flow.resetTimedAutosave()
 		}

@@ -822,7 +822,7 @@ func bytesOf(n int, v byte) []byte {
 func TestEveryMapWorldFieldIsRuled(t *testing.T) {
 	rides := map[string]bool{"applicationState": true, "world": true, "commanded": true, "swing": true, "phase": true,
 		"groupTag": true, "fog": true, "pending": true, "pendingIgnored": true, "castRun": true, "healBursts": true,
-		"visualIDs": true, "visualNext": true, "weaponSwap": true, "spellSoundCues": true}
+		"visualIDs": true, "visualNext": true, "weaponSwap": true, "deathSlide": true, "spellSoundCues": true}
 	derivable := map[string]bool{
 		"localSlot":         true,
 		"pressEnded":        true,
@@ -847,7 +847,7 @@ func TestEveryMapWorldFieldIsRuled(t *testing.T) {
 		"presented": true, "presentedOf": true,
 		"netMapDebug": true, "undetected": true,
 	}
-	cosmetic := map[string]bool{"prev": true, "crossing": true, "deathSlide": true, "stamped": true, "walk": true, "relocated": true, "died": true, "hurt": true, "replay": true, "blows": true, "strikes": true, "scene": true,
+	cosmetic := map[string]bool{"prev": true, "crossing": true, "stamped": true, "walk": true, "relocated": true, "died": true, "hurt": true, "replay": true, "blows": true, "strikes": true, "scene": true,
 		"pendingDamage": true, "soundEntities": true, "heard": true, "areaWaits": true,
 		"markElements": true, "fadingMarks": true, "shots": true, "flights": true, "burnt": true, "drawnMoving": true}
 

@@ -784,6 +784,10 @@ func settleLoadedApplication(c carrierSeat) error {
 		mw.seedRestoredRuns()
 		mw.stampAfterLoad()
 	}
+	if !r.fresh() && len(mw.world.ActiveEffects()) != 0 {
+		mw.syncEffectMarks(false)
+		mw.view.SetEntities(mw.entityDraws())
+	}
 	return nil
 }
 

@@ -164,6 +164,30 @@ func TestOneFireBallCommandProducesOneSoundLifecycle(t *testing.T) {
 			t.Errorf("sound %d = %+v, want %+v", i, (*plays)[i], want[i])
 		}
 	}
+	f := currentArchiveFixture(t)
+	recordSpellSounds(f.live)
+	f.live.queueSpellSound(513, 7, want[1].cell, 2, "deferred-spell-effect")
+	f.live.advanceSpellSoundCues()
+	s, label, err := f.Snapshot(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.live.advanceSpellSoundCues()
+	raw, err := f.ExportCurrentSave(s, label)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cold := openCurrentArchive(t, raw)
+	resumed := recordSpellSounds(cold.live)
+	cold.live.push()
+	if len(*resumed) != 0 {
+		t.Fatal("frame consumed the impact")
+	}
+	cold.live.advanceSpellSoundCues()
+	cold.live.advanceSpellSoundCues()
+	if len(*resumed) != 1 || (*resumed)[0] != want[1] {
+		t.Fatalf("loaded impact %+v, want %+v once", *resumed, want[1])
+	}
 }
 
 // TestTeleportAnimationSoundReadsTheLiveCaster: the cast message

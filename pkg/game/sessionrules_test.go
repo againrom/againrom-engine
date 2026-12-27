@@ -1,6 +1,8 @@
 package game
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -258,7 +260,8 @@ func sessionMenuPage(action string) func(*testing.T, *FrontEnd, *ui.App) {
 // heroes, who return with their whole experience. A page over the map on
 // either peer, stopped short of the map's end or not, closes for the next map.
 func TestNetworkSessionPlaysTheFoundersMapTimes(t *testing.T) {
-	s := newRulesSession(t, sessionCases()[1], [2]string{
+	played := sessionEndCases()[1] // its font shows the retry page
+	s := newRulesSession(t, played, [2]string{
 		"[Settings]\r\nGameType=ARENA ; mode\r\nArenaTimeLimit=1\r\n[Maps]\r\nDuel.alm=0.02\r\nduel.alm\r\n",
 		"[Settings]\r\nGameType=DEATHMATCH\r\nArenaTimeLimit=9\r\n[Maps]\r\nduel.alm=5\r\n"})
 	first := [2]*mapWorld{s.f[0].live, s.f[1].live}
@@ -284,7 +287,23 @@ func TestNetworkSessionPlaysTheFoundersMapTimes(t *testing.T) {
 		}
 	}
 
-	s.nextMap(t, "next map")
+	path := filepath.Join(s.dir[0], played.file)
+	if err := os.Rename(path, path+".held"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.app[0].HeadlessStep(); err != nil {
+		t.Fatal(err)
+	}
+	if d, ok := first[0].view.ShownDialogue(); !ok || len(d.Replies) != 2 || d.Text == "" || s.f[0].live != first[0] {
+		t.Fatalf("failed end write advanced without a retry: %+v", d)
+	}
+	if err := os.Rename(path+".held", path); err != nil {
+		t.Fatal(err)
+	}
+	sessionKey(t, s.app[0], "enter")
+	s.step(t, "next map after retry", func() bool {
+		return s.f[0].live != nil && s.f[1].live != nil && s.f[0].live != first[0] && s.f[1].live != first[1]
+	})
 	heroes := [2]sim.Entity{}
 	for i, f := range s.f {
 		if l := f.live.lockstep; l.gen != 1 || l.mapTicks != 0 {

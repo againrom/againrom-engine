@@ -19,7 +19,7 @@ func TestMapEntryReadsItsFillWhicheverFilledIt(t *testing.T) {
 	}{
 		{"campaign", func(*int) mapEntry { return campaignEntry(noGuests{}) }},
 		{"session", func(advanced *int) mapEntry {
-			s := &mapSession{entry: MapEntry{Source: address}, end: func(*Mission) {}}
+			s := &mapSession{entry: MapEntry{Source: address}, end: func(*Mission) string { return "" }}
 			f := sessionEntry(s)
 			f.mapFile = mapInContainer
 			own := f.advance
@@ -58,7 +58,7 @@ func TestMapEntryReadsItsFillWhicheverFilledIt(t *testing.T) {
 // to the campaign.
 func TestSessionEntryCommitsThroughItsOwnEnd(t *testing.T) {
 	ended := 0
-	s := &mapSession{end: func(*Mission) { ended++ }}
+	s := &mapSession{end: func(*Mission) string { ended++; return "" }}
 	driver := func(...ui.NoticeAction) (ui.NoticeDest, string, ui.MapOpener) {
 		return ui.NoticeToMapList, "", nil
 	}

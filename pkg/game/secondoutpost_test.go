@@ -85,7 +85,7 @@ func TestSecondMissionOutpostResumesItsCountdown(t *testing.T) {
 	sc.names, sc.participants = map[int]string{0: "Local", 1: "Self"}, map[int]uint32{0: 1}
 	sf, sapp, _, _ := secondBagFrontOf(t, secondBagSample(), sc)
 	address, _ := MissionMap(10)
-	session := &mapSession{party: sf.Carried, entry: MapEntry{Source: address}, end: func(*Mission) {}}
+	session := &mapSession{party: sf.Carried, entry: MapEntry{Source: address}, end: func(*Mission) string { return "" }}
 	fill := sessionEntry(session)
 	fill.mapFile = mapInContainer
 	req := missionRequest{n: 10, party: session.startParty(), town: sf.Town, fill: fill}

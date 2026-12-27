@@ -113,7 +113,9 @@ func TestRenameEditsTheClanInTheListRow(t *testing.T) {
 // Each end of a network game opens the page of the player's side: Change Map
 // and a won map the map choice for the host and Create or Join Game for the
 // joined player, the exit the main menu, a host gone Create or Join Game. The
-// character is written, and a refused write is told once before the page.
+// character is written, and a refused write is told once before the page. The
+// two whose map ends for a map choice are asked instead: a refused retry asks
+// again, and leaving without saving opens Create or Join Game.
 func TestEachEndOfANetworkGameOpensItsPage(t *testing.T) {
 	c := sessionEndCases()[1]
 	const onMap, menu, choice, window = "map", "main menu", "map choice", "Create or Join Game"
@@ -193,6 +195,13 @@ func TestEachEndOfANetworkGameOpensItsPage(t *testing.T) {
 					}
 				}
 				var told [2]string
+				var asked [2]int
+				pages := tc.pages
+				for i := range pages {
+					if refused && pages[i] == choice {
+						pages[i] = window
+					}
+				}
 				tc.end(t, s.f[tc.peer], s.app[tc.peer])
 				s.step(t, "the pages", func() bool {
 					// The joined player's notice names why the game ended.
@@ -204,11 +213,27 @@ func TestEachEndOfANetworkGameOpensItsPage(t *testing.T) {
 							told[i] += strings.Join(w.Rows, "\n")
 							sessionKey(t, app, "enter")
 						}
+						if app.Screen() != ui.ScreenMap || s.f[i].live == nil {
+							continue
+						}
+						d, open := s.f[i].live.view.ShownDialogue()
+						if !open || len(d.Replies) != 2 {
+							continue
+						}
+						if asked[i]++; asked[i] == 1 {
+							told[i] += d.Text
+							sessionKey(t, app, "enter")
+						} else if err := app.HeadlessActivate(d.Replies[1]); err != nil {
+							t.Fatal(err)
+						}
 					}
-					return page(s.app[0]) == tc.pages[0] && page(s.app[1]) == tc.pages[1]
+					return page(s.app[0]) == pages[0] && page(s.app[1]) == pages[1]
 				})
 				for i, app := range s.app {
-					left := tc.pages[i] != onMap
+					left := pages[i] != onMap
+					if want := map[bool]int{true: 2}[pages[i] != tc.pages[i]]; asked[i] != want {
+						t.Errorf("peer %d was asked to retry %d times, want %d", i, asked[i], want)
+					}
 					if strings.Count(told[i], "was not written") != map[bool]int{true: 1}[left && refused] || !refused && told[i] != "" {
 						t.Errorf("peer %d was told %q", i, told[i])
 					}
@@ -219,7 +244,7 @@ func TestEachEndOfANetworkGameOpensItsPage(t *testing.T) {
 					if file, err := a2c.Read(b); err != nil || left && !refused && file.E.Money != purse[i] || refused && !bytes.Equal(b, before[i]) {
 						t.Errorf("peer %d's file holds money %d (%v), want %d", i, file.E.Money, err, purse[i])
 					}
-					if tc.pages[i] == choice && (app.HeadlessListSelection() != 0 || len(app.HeadlessRows()) != 2) {
+					if pages[i] == choice && (app.HeadlessListSelection() != 0 || len(app.HeadlessRows()) != 2) {
 						t.Errorf("peer %d's map choice stands on row %d of %d, want the first of 2", i, app.HeadlessListSelection(), len(app.HeadlessRows()))
 					}
 				}

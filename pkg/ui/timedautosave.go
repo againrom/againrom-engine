@@ -50,20 +50,22 @@ func (f *flow) resetTimedAutosave() {
 	}
 }
 
-func (a *App) pollTimedAutosave(exit, unfocused bool) {
+func (a *App) pollTimedAutosave(exit, unfocused bool) (failed bool) {
 	f := a.flow
 	if notices := f.gameOptions.Autosave.Notices; notices != nil {
 		for _, message := range notices() {
 			a.postAutosaveMessage(message)
+			failed = true
 		}
 	}
 	if f.gameOptions.Autosave.Poll == nil {
-		return
+		return failed
 	}
 	ready := !exit && !unfocused && a.cutscene == nil && !a.cutsceneDrain && f.savePoint(saveAutosave).open()
-	f.requestSave(saveRowTimed, func() (string, error) {
+	err := f.requestSave(saveRowTimed, func() (string, error) {
 		return "", f.gameOptions.Autosave.Poll(f.viewer, f.screen == ScreenMap, ready)
 	})
+	return failed || err != nil
 }
 
 func (a *App) postAutosaveMessage(message string) {

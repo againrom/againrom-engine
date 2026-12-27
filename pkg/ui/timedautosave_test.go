@@ -3,8 +3,32 @@ package ui
 import (
 	"errors"
 	"image"
+	"strings"
 	"testing"
+	"time"
 )
+
+func TestCloseReportsPendingAutosaveFailureOnce(t *testing.T) {
+	a := quickTownApp(t, "english")
+	pending, finished := true, false
+	a.SetBackgroundFlush(func() { finished = true })
+	a.SetTimedAutosaveControls(TimedAutosaveControls{Poll: func(_ *Viewer, _, ready bool) error {
+		if ready || !finished {
+			t.Fatal("close must wait and poll without starting another save")
+		}
+		if pending {
+			pending = false
+			return errors.New("disk full")
+		}
+		return nil
+	}})
+	if a.step(appInput{Close: true}, time.Time{}) || a.Screen() != ScreenTown || !strings.Contains(a.flow.msg, "disk full") {
+		t.Fatalf("close lost the session or warning, %v %q", a.Screen(), a.flow.msg)
+	}
+	if !a.step(appInput{Close: true}, time.Time{}) {
+		t.Fatal("reported error blocked the next close")
+	}
+}
 
 func TestTimedAutosaveOptionsOKCancelAndFailure(t *testing.T) {
 	var values GameOptionValues

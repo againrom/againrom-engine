@@ -206,7 +206,7 @@ func (t *txn) run() (Result, error) {
 			}
 			t.staged[i] = path
 		}
-		if f.Remove || f.Overwrite == Backup && f.Seen == SeenPresent && f.Folder == "" {
+		if f.Remove && n > 1 || f.Overwrite == Backup && f.Seen == SeenPresent && f.Folder == "" {
 			path, err := t.stage(t.dirOf(f), f.Prior, 0)
 			if err != nil {
 				return t.end(say(w.StageBackup, err), false)
@@ -317,6 +317,9 @@ func (t *txn) publish(i int) error {
 	case f.Remove:
 		if err := t.ops.Remove(f.Path); err != nil {
 			return err
+		}
+		if t.backups[i] == "" {
+			return nil
 		}
 		t.undo = append(t.undo, func() error {
 			err := t.check(StepRestore, i)

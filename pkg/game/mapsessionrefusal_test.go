@@ -1,12 +1,46 @@
 package game
 
 import (
+	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"againrom/pkg/random"
 	"againrom/pkg/ui"
 )
+
+func TestReusedCharacterCannotReceiveAnOlderSession(t *testing.T) {
+	for _, c := range sessionCases() {
+		f, _, dir := sessionApp(t, c)
+		file := sessionFile{store: CharacterStore{Dir: filepath.Dir(dir)}, row: f.files().characters, name: c.file, locks: characterLocks{}}
+		g, err := f.newNetGame(file, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		g.setMap(c.mapAt)
+		old, err := f.enteringCharacter(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		other := old
+		other.result.Name = "Birch"
+		_, replacement, err := f.writeCharacter(file.row, file.store, other, c.file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		g.Start()
+		if g.open != nil || g.refused == "" || g.refused != f.Words.Engine.Text("characters.changed") || len(file.locks) != 0 {
+			t.Fatal("stale offer admitted or character still held")
+		}
+		if _, _, err := f.writeCharacter(file.row, file.store, old, c.file); err == nil {
+			t.Fatal("old session replaced another character")
+		}
+		if got, err := os.ReadFile(filepath.Join(dir, c.file)); err != nil || !slices.Equal(got, replacement) {
+			t.Fatal("replacement changed", err)
+		}
+	}
+}
 
 func TestFailedNetworkMapPreparationFreesTheCharacter(t *testing.T) {
 	c := sessionCases()[1]

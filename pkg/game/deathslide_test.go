@@ -20,8 +20,8 @@ func TestABodyFelledMidStepSlidesFromWhereItWasDrawn(t *testing.T) {
 		transit uint16
 		want    crossingMemo
 	}{
-		{"before the crossing", 5, 16, crossingMemo{step: image.Pt(-1, 0), owed: 3, span: span}},
-		{"past the crossing", 6, 8, crossingMemo{step: image.Pt(1, 0), owed: 8, span: span}},
+		{"before the crossing", 5, 16, crossingMemo{Step: image.Pt(-1, 0), Owed: 3, Span: span}},
+		{"past the crossing", 6, 8, crossingMemo{Step: image.Pt(1, 0), Owed: 8, Span: span}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			mw := &mapWorld{prev: map[sim.EntityID]image.Point{id: image.Pt(5, 5)}}
@@ -37,7 +37,7 @@ func TestABodyFelledMidStepSlidesFromWhereItWasDrawn(t *testing.T) {
 			// owed, the body back from its logical cell by the slide owed.
 			cell := terrain.CellSize * span
 			alive := drawnCell(e).X*cell - (drawnCell(e).X-5)*terrain.CellSize*int(c.transit)
-			body := int(e.X)*cell - got.step.X*terrain.CellSize*got.owed
+			body := int(e.X)*cell - got.Step.X*terrain.CellSize*got.Owed
 			if alive != body {
 				t.Fatalf("the body starts at %d/%d px, the living unit was drawn at %d/%d", body, span, alive, span)
 			}

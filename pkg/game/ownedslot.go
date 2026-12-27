@@ -2,6 +2,7 @@ package game
 
 import (
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -43,6 +44,7 @@ type ownedSlot struct {
 	// left: the slot holds a half of a pair, or two files that are no pair.
 	left     bool
 	sequence uint64
+	floor    uint64
 	raw      []byte
 }
 
@@ -84,6 +86,11 @@ func (k ownedSlotKind) scan(dir string) [3]ownedSlot {
 				value.sequence, value.raw, value.ext = sequence, raw, ext
 			}
 		}
+		if value.blocked {
+			if record, ok := k.ownerRecord(slot, owner); ok && record.Sequence < math.MaxUint64 {
+				value.floor = record.Sequence
+			}
+		}
 		slots[slot] = value
 	}
 	return slots
@@ -106,9 +113,7 @@ func (k ownedSlotKind) position(slots [3]ownedSlot) (int, uint64, error) {
 	chosen := -1
 	var newest uint64
 	for slot, value := range slots {
-		if value.sequence > newest {
-			newest = value.sequence
-		}
+		newest = max(newest, value.sequence, value.floor)
 		if !value.blocked && (value.free || value.left || value.sequence != 0) && (chosen < 0 || value.before(slots[chosen])) {
 			chosen = slot
 		}
@@ -169,10 +174,19 @@ func (k ownedSlotKind) slotBase(slot int) validatedSaveName {
 	return validatedSaveName(fmt.Sprintf("%s-%d", name, slot+1))
 }
 
-func (k ownedSlotKind) validatePair(slot int, raw, owner []byte) (uint64, error) {
+func (k ownedSlotKind) ownerRecord(slot int, owner []byte) (ownedSlotRecord, bool) {
 	var record ownedSlotRecord
 	if len(owner) > 1024 || json.Unmarshal(owner, &record) != nil || record.Kind != k.tag || record.Slot != slot ||
-		record.Sequence == 0 || record.SHA256 != fmt.Sprintf("%x", sha256.Sum256(raw)) {
+		record.Sequence == 0 || len(record.SHA256) != 2*sha256.Size {
+		return ownedSlotRecord{}, false
+	}
+	_, err := hex.DecodeString(record.SHA256)
+	return record, err == nil
+}
+
+func (k ownedSlotKind) validatePair(slot int, raw, owner []byte) (uint64, error) {
+	record, ok := k.ownerRecord(slot, owner)
+	if !ok || record.SHA256 != fmt.Sprintf("%x", sha256.Sum256(raw)) {
 		return 0, fmt.Errorf("%s slot %d has no matching ownership record", k.word, slot+1)
 	}
 	if _, err := sav.DecodeDocumentData(raw); err != nil {
@@ -214,12 +228,12 @@ func (k ownedSlotKind) write(store SaveStore, fences []string, slot int, sequenc
 	if err != nil {
 		return err
 	}
-	var rest []namedSavePayload
 	ext := saveExtOf(raw)
 	base := k.slotBase(slot)
 	retire := string(base) + savename.For(ext == savename.Original)
 	prepared, err := prepareOwnedNamedSave(store.Dir, base, []namedSavePayload{{ext, raw}, {k.ownerExt, owner}}, retire, fences, files,
-		func(targets []namedSaveTarget) error {
+		func(targets []namedSaveTarget) ([]namedSavePayload, error) {
+			var rest []namedSavePayload
 			paired := false
 			for i, target := range targets {
 				if i == 1 || target.before == nil {
@@ -227,7 +241,7 @@ func (k ownedSlotKind) write(store SaveStore, fences []string, slot int, sequenc
 				}
 				if previous, err := k.validatePair(slot, target.old, targets[1].old); err == nil {
 					if previous >= sequence {
-						return fmt.Errorf("%s slot changed after rotation selection", k.word)
+						return nil, fmt.Errorf("%s slot changed after rotation selection", k.word)
 					}
 					paired = true
 				} else if len(target.old) != 0 {
@@ -237,20 +251,10 @@ func (k ownedSlotKind) write(store SaveStore, fences []string, slot int, sequenc
 			if !paired && len(targets[1].old) != 0 {
 				rest = append(rest, namedSavePayload{k.ownerExt, targets[1].old})
 			}
-			return nil
+			return rest, nil
 		}, store.profile)
 	if err != nil {
 		return err
-	}
-	if len(rest) != 0 {
-		kept := validatedSaveName(freeSaveBase(store.Dir, string(k.slotBase(slot)), nil))
-		keep, err := prepareNamedSave(store.Dir, kept, rest, fences, files, store.profile)
-		if err != nil {
-			return err
-		}
-		if _, err := keep.Commit(false); err != nil {
-			return err
-		}
 	}
 	_, err = prepared.Commit(true)
 	return err

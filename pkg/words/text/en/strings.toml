@@ -243,6 +243,9 @@
 "characters.full" = "No free character file name is left. Delete a character first."
 "characters.unstored" = "This game has no character folder to store the character in."
 "characters.unheld" = "This hero no longer fits in his character file. Only his statistics, his money and what he wears were stored."
+"characters.changed" = "The character file changed. Select the character again."
+"characters.retry" = "Try saving again"
+"characters.discard" = "Leave without saving"
 "characters.unwritten" = "The character was not written: %v"
 "characters.unusable" = "The character file %s cannot be used: it is damaged, too large or has no worn items. Choose another character."
 

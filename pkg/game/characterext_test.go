@@ -201,7 +201,7 @@ func TestACharacterPastHisFileIsKeptWhole(t *testing.T) {
 				s.result.Stats[chargenStatBody] = int(p.Hero.Body)
 				return s
 			}
-			strong := heroOf(f, doc, func(p *mapload.PartyMember) { p.Hero.Body = 300 })
+			strong := heroOf(f, onlyCharacter(t, dir, name), func(p *mapload.PartyMember) { p.Hero.Body = 300 })
 			at, big, err := f.writeCharacter(row, store, strong, name)
 			if err != nil || at != name {
 				t.Fatalf("a hero of 300 body is stored as %s, %v", at, err)
@@ -210,13 +210,14 @@ func TestACharacterPastHisFileIsKeptWhole(t *testing.T) {
 				t.Fatalf("a hero of 300 body reads back as %+v", p.Hero)
 			}
 			broken := row
+			strong.doc = big
 			broken.record = func(*FrontEnd, storedCharacter, int) ([]byte, error) { return nil, errors.New("no") }
 			if _, _, err := f.writeCharacter(broken, store, strong, name); err == nil || !slices.Equal(onlyCharacter(t, dir, name), big) {
 				t.Fatalf("a failed write changed the file: %v", err)
 			}
 			fit := heroOf(f, plain, func(*mapload.PartyMember) {})
 			fit.doc = big
-			if at, _, err = f.writeCharacter(row, store, fit, name); err != nil || isExtendedCharacter(onlyCharacter(t, dir, strings.TrimSuffix(name, "x"))) {
+			if at, strong.doc, err = f.writeCharacter(row, store, fit, name); err != nil || isExtendedCharacter(onlyCharacter(t, dir, strings.TrimSuffix(name, "x"))) {
 				t.Fatalf("a hero who fits again is stored as %s, %v", at, err)
 			}
 			// The session of a hero who came from an extended file and fits.

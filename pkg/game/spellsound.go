@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"image"
 
 	"againrom/pkg/data"
@@ -17,6 +18,20 @@ type spellSoundCue struct {
 	Owner  uint32
 	Cell   image.Point
 	Ticks  int
+}
+
+func validateSpellSounds(a *currentActionData) error {
+	if len(a.SpellSounds) > 65536 {
+		return fmt.Errorf("too many pending spell sounds")
+	}
+	for _, c := range a.SpellSounds {
+		if c.Slot <= 0 || c.Slot > 1<<18 || c.Ticks <= 0 || c.Ticks > 1<<20 ||
+			c.Cell.X < -65535 || c.Cell.X > 65535 || c.Cell.Y < -65535 || c.Cell.Y > 65535 ||
+			c.Source != "deferred-spell-effect" && c.Source != "storm-phase" && c.Source != "spell-effect" {
+			return fmt.Errorf("invalid pending spell sound")
+		}
+	}
+	return nil
 }
 
 // castSpellSoundSlot is the slot a cast of spell voices in set's game: the

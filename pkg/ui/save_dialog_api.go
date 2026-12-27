@@ -10,7 +10,8 @@ const SaveSAV SaveFormat = "SAV"
 // SaveRequest names one SAVE. Label, when set, is the label written into the
 // file; otherwise the name is.
 type SaveRequest struct {
-	OnMap bool
+	NewSlot bool `json:",omitempty"`
+	OnMap   bool
 	// Admission asks only whether this point admits a SAVE: Prepare returns
 	// the refusal the player reads, or nil, and builds no file.
 	Admission       bool `json:",omitempty"`

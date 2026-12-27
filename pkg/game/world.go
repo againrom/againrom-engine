@@ -5629,8 +5629,8 @@ func (mw *mapWorld) projectEntities(target unitProjection) []ui.MapEntity {
 		transit, span := int(e.Transit), mw.crossingSpan(e)
 		if slide, sliding := mw.deathSlide[e.ID]; sliding && !e.Alive() && !held {
 			// A body felled mid-step slides to its logical cell's centre.
-			step, jump, finePosition = slide.step, false, false
-			transit, span = slide.owed, slide.span
+			step, jump, finePosition = slide.Step, false, false
+			transit, span = slide.Owed, slide.Span
 		}
 		// The rest of a loaded step or turn is drawn at rest (ANIM-601, ANIM-480).
 		moving := !jump && step != image.Point{}

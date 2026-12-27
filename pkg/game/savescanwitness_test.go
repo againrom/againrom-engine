@@ -95,13 +95,14 @@ func refOwnGameSaves(dir string, selector int, g base.Game) []SaveEntry {
 		if listedSave(b, g) != nil {
 			continue
 		}
-		label := e.Name()
+		label, stored := e.Name(), sav.LabelAt(b)
 		if sf, err := sav.Open(b); err == nil {
-			label = originalSaveLabelOf(sf.Label, selector)
-		} else if raw := sav.LabelAt(b); raw != nil {
-			label = originalSaveLabelOf(raw, selector)
+			stored = sf.Label
+			label = originalSaveLabelOf(stored, selector)
+		} else if stored != nil {
+			label = originalSaveLabelOf(stored, selector)
 		}
-		out = append(out, SaveEntry{Name: e.Name(), Label: label, Mod: fi.ModTime()})
+		out = append(out, SaveEntry{Name: e.Name(), Label: label, labelBytes: string(stored), Mod: fi.ModTime()})
 	}
 	refSort(out)
 	return out
@@ -178,7 +179,7 @@ func refCallers(dir string, selector int) map[string]any {
 		out["ownGameSaves "+string(g)] = own
 		var entries []ui.SaveEntry
 		for _, e := range own {
-			row := ui.SaveEntry{Name: e.Name, Label: e.Label}
+			row := ui.SaveEntry{Name: e.Name, Label: e.Label, LabelBytes: e.labelBytes}
 			if g == base.GameROM2 {
 				row.Detail = saveRowDetail(e.Label, e.Mod)
 			}

@@ -24,9 +24,10 @@ type SaveGame func(onMap bool) (name string, err error)
 // set, is what a page's message line shows for the selected row instead of
 // the label.
 type SaveEntry struct {
-	Name   string
-	Label  string
-	Detail string `json:",omitempty"`
+	LabelBytes string `json:"-"`
+	Name       string
+	Label      string
+	Detail     string `json:",omitempty"`
 }
 
 // SaveList is what is on disk, newest first; a store that cannot be read is an

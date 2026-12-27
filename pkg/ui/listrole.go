@@ -361,6 +361,10 @@ func (f *flow) openNetMapChoice(character string, g NetGame) {
 	f.pollMapChoice()
 }
 
+type CharacterWriteFailure string
+
+func (e CharacterWriteFailure) Error() string { return string(e) }
+
 // changeSessionMap moves a running network session from its map, or any page
 // over it, into Select map to play over the same connection.
 func (f *flow) changeSessionMap(initiate bool) bool {
@@ -370,6 +374,14 @@ func (f *flow) changeSessionMap(initiate bool) bool {
 	g, character, err := f.viewer.netChangeMap(initiate)
 	if err != nil {
 		f.closeMapPages()
+		if _, retry := err.(CharacterWriteFailure); retry {
+			v := f.viewer
+			v.SetDialogue(Dialogue{Text: v.EngineBytes(err.Error()), Replies: []string{
+				v.EngineBytes(f.word("characters.retry")), v.EngineBytes(f.word("characters.discard")),
+			}})
+			v.SetDialogueReplyLit(1)
+			return true
+		}
 		f.goNoticeDest(NoticeToSession, err.Error(), nil)
 		return true
 	}
