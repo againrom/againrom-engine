@@ -319,6 +319,7 @@ type TownRoomView struct {
 	Title         string
 	Cells         []TownSurfaceCell
 	Buttons       []TownSurfaceButton
+	EnabledTalk   TownSurfaceControl
 	// Press is the control currently pressed AND under the cursor; it draws
 	// the button's own on-bitmap instead of its off-bitmap (1017).
 	Press TownSurfaceControl

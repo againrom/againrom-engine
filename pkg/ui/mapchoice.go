@@ -200,7 +200,7 @@ func (m *mapChoiceState) canChoose() bool {
 	if m.game == nil {
 		return true
 	}
-	return m.lobby.Host && m.lobby.Ready
+	return m.lobby.Host && m.lobby.Ready && m.pendingSelect == ""
 }
 
 func (m *mapChoiceState) canMoveList() bool {
@@ -394,7 +394,6 @@ func (f *flow) chooseMap() {
 	}
 	chosen := f.saves[i].Name
 	if m.game != nil {
-		m.pendingSelect = ""
 		m.game.StartMap(chosen)
 		f.pollMapChoice()
 		return
@@ -553,6 +552,7 @@ func (f *flow) refreshMapChoiceFeed(feed MapChoiceFeed, selectedSource string) {
 	want := cmp.Or(m.pendingSelect, kept, selectedSource)
 	m.pendingSelect = ""
 	if !f.loadList.Select(f.mapChoiceRow(want)) {
+		f.loadUI.resetPointer()
 		f.loadList.Select(0)
 		if !m.feedClosed {
 			m.pendingSelect = want

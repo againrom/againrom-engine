@@ -25,12 +25,21 @@ func TestMapRefreshKeepsTheHostsChoiceThroughTheLastBatch(t *testing.T) {
 				return ch
 			}
 			ch := refresh()
+			if err := a.HeadlessKey("enter"); err != nil {
+				t.Fatal(err)
+			}
+			if host.started != "" || !a.flow.controlBlocked(a.flow.loadView(), saveWriteControl) {
+				t.Fatalf("allowed start on a temporary row: %q", host.started)
+			}
 			ch <- items[1]
 			ch <- items[2]
 			close(ch)
 			a.flow.pollMapChoice()
 			if got := a.HeadlessListSelection(); got != 2 || host.selected != items[2].Source {
 				t.Fatalf("after close selected %d, published %q", got, host.selected)
+			}
+			if err := a.HeadlessKey("enter"); err != nil || host.started != items[2].Source {
+				t.Fatalf("after refresh started %q: %v", host.started, err)
 			}
 			ch = refresh()
 			a.flow.loadUI.pressRow(a.flow.loadList, true, true, 0, false)

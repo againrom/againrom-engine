@@ -105,15 +105,10 @@ func (f *flow) soundOptionRows() []gameMenuRow {
 }
 
 func (f *flow) setSoundOption(channel audio.Channel, value int) {
-	if f.soundOptions.Write == nil || channel >= audio.ChannelCount {
-		return
-	}
-	err := f.soundOptions.Write(channel, max(0, min(100, value)))
-	selection := f.menuList.Selection()
-	f.rebuildGameMenu(gameMenuSoundOptionsPage, selection)
-	if err != nil {
-		f.sayInstallThenEngine(f.soundOptions.Words.NotSaved, err.Error())
-	}
+	f.applySoundSlider(channel, value)
+	message := f.msg
+	f.rebuildGameMenu(gameMenuSoundOptionsPage, f.menuList.Selection())
+	f.sayInstall(message)
 }
 
 // soundKeyStep is one keyboard or endcap step of a slider, in slider
@@ -132,6 +127,8 @@ func (f *flow) applySoundSlider(channel audio.Channel, percent int) {
 	}
 	if err := f.soundOptions.Write(channel, percent); err != nil {
 		f.sayInstallThenEngine(f.soundOptions.Words.NotSaved, err.Error())
+	} else {
+		f.clearMessage()
 	}
 }
 
@@ -143,10 +140,7 @@ func (f *flow) stepSoundSlider(channel audio.Channel, step int) {
 	if next == current {
 		next += step / soundKeyStep
 	}
-	f.applySoundSlider(channel, next)
-	message := f.msg
-	f.rebuildGameMenu(gameMenuSoundOptionsPage, f.menuList.Selection())
-	f.sayInstall(message)
+	f.setSoundOption(channel, next)
 }
 
 const speechTestSample = "mf_merc/select2.wav" // VIDEO-SFX-085, DIV-2122

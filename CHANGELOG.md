@@ -62,6 +62,13 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The host sees the name of the map sent to the other players, even after replacing the file.
 - [BASE] Loading a victory that goes straight to the ending now skips the ordinary victory sound, the victory panel and the map music.
 - [BASE] The credits music starts once, after the final movie.
+- [BASE] While the multiplayer map list refreshes, pressing OK or Enter no longer starts the first map in place of the host’s choice.
+- [BASE] Pressing a volume shortcut at 100% no longer reports a save error on a read-only profile.
+- [BASE] The starter keeps the latest check result even when an earlier check finishes last.
+- [BASE] The starter keeps quotes around names with spaces when you paste extra arguments.
+- [BASE] The starter now says when the game data passed its check. Starting the game can still require other settings.
+- [BASE] Dragging from the minimap across the command bar no longer activates a command or swallows the next map click.
+- [BASE] Turning on Animation and Lighting together now keeps both on after you press OK and after a restart.
 
 ### For map makers and modders
 
@@ -79,6 +86,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [Starter] Taking a screenshot of the editor choice with only one game installed no longer opens the editor.
 - [BASE] New map saves use the building numbers that scripts expect even above 32767. In the first game, mission dialogue that names a mercenary type now shows a living hire of that type when available.
 - [BASE] When you try a map, Ctrl+Shift+F9 shows why a creature stands or where it goes: its order, the orders that wait, its goal, its group's order and its script number. The boxes and squares of your triggers' conditions are outlined with number and name. Point inside one to read whether the trigger waits or has fired and whether its condition holds.
+
+### For developers
+
+- [BASE] Campaign reports now read maps and look up units using the rules of the detected game.
+- [BASE] Tavern screenshots and scripted NPC conversations now find the Talk button even when its caption changes.
 
 ## 0.181.0
 

@@ -224,14 +224,15 @@ type GameOptionWords struct {
 // applying a change; Read includes commands waiting for the next ordinary tick.
 type GameOptionControls struct {
 	// Column is the edition's Game Options column (base.Edition.Options).
-	Column   string
-	Autosave TimedAutosaveControls
-	Read     func(onMap bool) GameOptionValues
-	Current  func(option GameOption) int
-	Write    func(onMap bool, option GameOption, value int) error
-	Words    GameOptionWords
-	Checks   [2]image.Image
-	Radios   [2]image.Image
+	Column     string
+	Autosave   TimedAutosaveControls
+	Read       func(onMap bool) GameOptionValues
+	Current    func(option GameOption) int
+	Write      func(onMap bool, option GameOption, value int) error
+	WriteDraft func(onMap bool, order []GameOption, values GameOptionValues) error
+	Words      GameOptionWords
+	Checks     [2]image.Image
+	Radios     [2]image.Image
 	// draft is the open page's local copy; nil while the page is closed.
 	draft *gameOptionsDraft
 }

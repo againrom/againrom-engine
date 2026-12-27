@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"strings"
 
 	"againrom/internal/toolwalk"
 	"againrom/pkg/game"
@@ -114,13 +113,11 @@ func captureSelectedTavern(out map[string]capturedFrame, t ui.TownScreen) {
 	pix, err = ui.ComposeTownScreenFrame(t, "", 1)
 	out["town-tavern-next-frame"] = capturedFrame{pix: pix, err: err, tried: true}
 	v = s.TownSurface()
-	for i, button := range v.Buttons {
-		if strings.EqualFold(strings.TrimSpace(button.Label), "Talk") && button.Enabled {
-			s.TownSurfaceClick(ui.TownSurfaceControl{Kind: ui.TownSurfaceControlButton, Index: i}, false)
-			pix, err = ui.ComposeTownScreen(t, "")
-			out["town-tavern-talk"] = capturedFrame{pix: pix, err: err, tried: true}
-			return
-		}
+	if v.EnabledTalk.Kind != ui.TownSurfaceControlNone {
+		s.TownSurfaceClick(v.EnabledTalk, false)
+		pix, err = ui.ComposeTownScreen(t, "")
+		out["town-tavern-talk"] = capturedFrame{pix: pix, err: err, tried: true}
+		return
 	}
 	out["town-tavern-talk"] = capturedFrame{err: fmt.Errorf("the selected mercenary has no enabled Talk button")}
 }

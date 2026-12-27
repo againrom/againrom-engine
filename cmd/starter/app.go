@@ -238,6 +238,7 @@ type app struct {
 	gameVersion    string // what "againrom -version" printed, or "unknown"
 	versionProgram string
 	versionProbe   uint64
+	checkProbe     uint64
 
 	components []string // rows of the notices file, read by the About view
 	notices    string   // the folder that holds that file, "" when absent
@@ -1236,11 +1237,17 @@ func (a *app) pasteText() {
 	if a.folderDialogResults != nil || a.focus == fNone || a.deps.paste == nil {
 		return
 	}
-	s := strings.TrimSpace(a.deps.paste())
+	s := a.deps.paste()
 	if i := strings.IndexAny(s, "\r\n"); i >= 0 {
 		s = s[:i]
 	}
-	a.typed(strings.Trim(s, `"`))
+	if a.focus == fModsDir || a.focus == fSaves || a.focus == fAgainrom || a.focus >= fFolder0 && a.focus < fSetting0 {
+		s = strings.TrimSpace(s)
+		if len(s) >= 2 && s[0] == '"' && s[len(s)-1] == '"' {
+			s = s[1 : len(s)-1]
+		}
+	}
+	a.typed(s)
 }
 
 // wheel scrolls the list of the shown page by lines.
@@ -1439,10 +1446,12 @@ func (a *app) openReportFolder() {
 
 // check asks the game to look at the shown game's folder and mods.
 func (a *app) check() {
+	a.checkProbe++
+	probe := a.checkProbe
 	b, _ := a.gameBase(a.tab)
-	a.checkCmd, _ = a.command(b)
 	a.printed(nil)
 	exe, args, err := a.launchPlan(b, true, "")
+	a.checkCmd, _ = a.command(b)
 	if err != nil {
 		a.fail(cCannotCheck, err)
 		return
@@ -1450,7 +1459,7 @@ func (a *app) check() {
 	a.ok(cRunningCheck, filepath.Base(exe))
 	a.deps.async(func() {
 		out, err := a.deps.run(exe, args)
-		a.results <- result{kind: "check", output: out, err: err}
+		a.results <- result{kind: "check", probe: probe, output: out, err: err}
 	})
 }
 
@@ -1582,6 +1591,9 @@ func (a *app) poll() {
 				}
 				a.setGameVersion(strings.TrimSpace(r.output))
 			case "check":
+				if r.probe != a.checkProbe {
+					continue
+				}
 				a.printed(outputOf(r))
 				if r.err != nil {
 					a.fail(cCheckFailed, r.err)

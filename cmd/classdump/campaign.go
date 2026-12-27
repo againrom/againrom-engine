@@ -9,11 +9,9 @@ import (
 	"strconv"
 	"strings"
 
+	"againrom/internal/toolwalk"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
-	"againrom/pkg/formats/databin"
-	"againrom/pkg/formats/reg"
-	"againrom/pkg/game"
 	"againrom/pkg/mapload"
 	"againrom/pkg/namefold"
 	"againrom/pkg/vfs"
@@ -30,8 +28,6 @@ const campaignFlag = "-campaign"
 // here (golden rule 3).
 const (
 	scenarioArchive = "scenario.res"
-	worldArchive    = "world.res"
-	npcEntry        = "npc.reg"
 	mapExtension    = ".alm"
 )
 
@@ -53,7 +49,7 @@ type campaign struct {
 // what keeps the tool honest about golden rule 3 while still being able to walk
 // a whole install.
 func openCampaign(root string) (*campaign, error) {
-	archives, err := game.OpenArchives(root)
+	archives, defs, err := toolwalk.OpenInstall(root)
 	if err != nil {
 		return nil, err
 	}
@@ -62,31 +58,6 @@ func openCampaign(root string) (*campaign, error) {
 	if err != nil {
 		return nil, err
 	}
-	worldID, err := vfs.Identity(filepath.Join(root, worldArchive))
-	if err != nil {
-		return nil, err
-	}
-
-	tableAddr := worldID + "/" + dataBinPath
-	b, err := fsys.ReadFile(tableAddr)
-	if err != nil {
-		return nil, err
-	}
-	f, err := databin.Parse(b)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", tableAddr, err)
-	}
-
-	npcAddr := scenarioID + "/" + npcEntry
-	nb, err := fsys.ReadFile(npcAddr)
-	if err != nil {
-		return nil, err
-	}
-	r, err := reg.Parse(nb)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", npcAddr, err)
-	}
-
 	// The three item collections, the two equipment ones and the structure one
 	// ride here beside the two a placement resolves against, because -regen
 	// and 0137's own sheet report both build an actual WORLD out of a map
@@ -103,20 +74,14 @@ func openCampaign(root string) (*campaign, error) {
 	// are a player's; a table that leaves two of a person's four equipment
 	// slots unresolved is not that.
 	return &campaign{
-		table: &mapload.Table{
-			Units:     f.Collection(databin.Units),
-			Humans:    f.Collection(databin.Humans),
-			NPC:       data.LoadNPCCatalog(r).Defs,
-			Buildings: f.Collection(databin.Buildings),
-			Shapes:    f.Collection(databin.Shapes),
-			Materials: f.Collection(databin.Materials),
-			Weapons:   f.Collection(databin.Weapons),
-			Armors:    f.Collection(databin.Armors),
-			Shields:   f.Collection(databin.Shields),
-		},
+		table:          defs.Table,
 		fsys:           fsys,
 		scenarioPrefix: scenarioID + "/",
 	}, nil
+}
+
+func (c *campaign) openMap(b []byte) (*alm.Map, error) {
+	return alm.OpenFormat(b, alm.FormatNamed(mapload.TableEdition(c.table).MapFormat))
 }
 
 // source is one map the census walks: where it came from, and its bytes.
@@ -235,7 +200,7 @@ func runCampaign(root, only string, w io.Writer) error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", s.name, err)
 		}
-		m, err := alm.Open(b)
+		m, err := c.openMap(b)
 		if err != nil {
 			return fmt.Errorf("%s: %w", s.name, err)
 		}

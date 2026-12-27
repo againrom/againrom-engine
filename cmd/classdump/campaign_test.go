@@ -59,8 +59,16 @@ func campaignRoot(t *testing.T) string {
 // Both halves of the corpus are covered, each map's arms are counted, and the
 // totals sum to the placements walked.
 func TestCampaignVerbCoversBothHalvesOfTheCorpus(t *testing.T) {
+	root := campaignRoot(t)
+	c, err := openCampaign(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.table.Edition == nil || c.table.UnitKeys == nil || c.table.NPCCatalog == nil {
+		t.Fatal("census lost the installed placement rules")
+	}
 	var out bytes.Buffer
-	if err := run([]string{"-campaign", campaignRoot(t)}, &out); err != nil {
+	if err := run([]string{"-campaign", root}, &out); err != nil {
 		t.Fatalf("run: %v", err)
 	}
 	got := out.String()

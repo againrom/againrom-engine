@@ -135,14 +135,19 @@ func (f *flow) commitGameOptions() error {
 		f.setMenuTips(d.tips)
 	}
 	v := d.values.Constrained()
-	write := func(o GameOption) {
-		if v[o] < 0 || f.gameOptions.Write == nil || len(o.Offers(f.gameOptions.Column)) == 0 {
-			return
+	order := gameOptionsBy(func(d gameOptionDefinition) int { return d.commit })
+	offered := order[:0]
+	for _, o := range order {
+		if v[o] >= 0 && len(o.Offers(f.gameOptions.Column)) != 0 {
+			offered = append(offered, o)
 		}
-		note(f.gameOptions.Write(f.gameOptionsOnMap(), o, v[o]))
 	}
-	for _, o := range gameOptionsBy(func(d gameOptionDefinition) int { return d.commit }) {
-		write(o)
+	if f.gameOptions.WriteDraft != nil {
+		note(f.gameOptions.WriteDraft(f.gameOptionsOnMap(), offered, v))
+	} else if f.gameOptions.Write != nil {
+		for _, o := range offered {
+			note(f.gameOptions.Write(f.gameOptionsOnMap(), o, v[o]))
+		}
 	}
 	if f.tooltip != nil && d.delay != d.delayStart {
 		note(f.setTooltipDelay(d.delay))

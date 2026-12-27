@@ -130,9 +130,6 @@ func mapListRole(feed MapChoiceFeed, onDone func(MapChoiceResult)) *listRole {
 			paint:       (*App).paintMapChoiceExtras,
 			canMoveList: func(f *flow) bool { return f.loadUI.choice.canMoveList() },
 			canAccept: func(f *flow, v pageView) bool {
-				if !f.mapChoiceWords().Extras {
-					return len(v.saves) > 0
-				}
 				if !f.loadUI.choice.canChoose() || v.list == nil {
 					return false
 				}

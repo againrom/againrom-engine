@@ -35,8 +35,18 @@ func TestGraphics1190PreferencesAndFailureKeepWorld(t *testing.T) {
 	if values["FutureOption"] != "preserved" || values["Lighting"] != "0" || values["Animation"] != "0" {
 		t.Fatal("profile lost unrelated or coupled values", values)
 	}
+	draft := f.gameOptionValues(true)
+	draft[ui.GameOptionLighting], draft[ui.GameOptionAnimation] = 1, 1
+	if err := f.setGameOptions(true, []ui.GameOption{ui.GameOptionLighting, ui.GameOptionAnimation}, draft.Constrained()); err != nil {
+		t.Fatal(err)
+	}
+	cold.LoadOptions()
+	want.StaticObjects, want.DisableLighting = false, false
+	if f.graphics != want || mw.view.GraphicsOptions() != want || cold.graphics != want {
+		t.Fatal("joint lighting and animation edit lost", f.graphics, mw.view.GraphicsOptions(), cold.graphics)
+	}
 	f.Options.Path = t.TempDir()
-	if err := f.setGameOption(true, ui.GameOptionAnimation, 1); err == nil || f.graphics != want || mw.view.GraphicsOptions() != want || mw.world.Hash() != hash {
+	if err := f.setGameOption(true, ui.GameOptionAnimation, 0); err == nil || f.graphics != want || mw.view.GraphicsOptions() != want || mw.world.Hash() != hash {
 		t.Fatal("failed write reached renderer/world", err)
 	}
 }

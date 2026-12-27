@@ -430,7 +430,7 @@ var captionRows = []captionRow{
 	row(cCheckingEditor, "checking %s on %s ...", "проверка %s на %s ...", ""),
 	row(cEditorCannotOpen, "the map editor cannot open this base: %v", "редактор карт не может открыть эту игру: %v", ""),
 	row(cCheckFailed, "check failed: %v", "проверка не пройдена: %v", ""),
-	row(cCheckPassed, "check passed", "проверка пройдена", ""),
+	row(cCheckPassed, "content check passed", "проверка данных игры пройдена", ""),
 
 	row(cUnrecognised, " (unrecognised build)", " (неизвестная сборка)", ""),
 	row(cHasLimits, ", has limits", ", есть ограничения", ""),

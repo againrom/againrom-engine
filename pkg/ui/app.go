@@ -1241,7 +1241,7 @@ func (a *App) dropWidgetLatches() {
 	if v := f.viewer; v != nil {
 		v.gold.press.Clear()
 		v.gold.textHeld = false
-		if v.invGrab && !v.goldModalOpen() {
+		if (v.invGrab || v.minimapGrab) && !v.goldModalOpen() {
 			v.cancelPointerGesture()
 		}
 	}

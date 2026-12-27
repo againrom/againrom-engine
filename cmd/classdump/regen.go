@@ -24,7 +24,6 @@ import (
 	"io"
 
 	"againrom/pkg/data"
-	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
 )
 
@@ -149,7 +148,7 @@ func runRegen(root, only string, w io.Writer) error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", s.name, err)
 		}
-		m, err := alm.Open(b)
+		m, err := c.openMap(b)
 		if err != nil {
 			return fmt.Errorf("%s: %w", s.name, err)
 		}

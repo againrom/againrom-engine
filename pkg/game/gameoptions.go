@@ -376,53 +376,75 @@ func (f *FrontEnd) setGameOption(onMap bool, o ui.GameOption, value int) error {
 	if !o.Offered(f.optionColumn(), value) {
 		return fmt.Errorf("invalid game option %d value %d", o, value)
 	}
-	r := &gameOptionRows[o]
-	var group ui.GameOptionValues
-	group[o] = value
+	var values ui.GameOptionValues
+	f.graphicsValues(&values)
+	values[o] = value
+	return f.setGameOptions(onMap, []ui.GameOption{o}, values.Constrained())
+}
+
+func (f *FrontEnd) setGameOptions(onMap bool, order []ui.GameOption, values ui.GameOptionValues) error {
 	live := f.live
-	if r.graphics != nil {
-		f.graphicsValues(&group)
-		group[o] = value
-		group = group.Constrained()
-	} else if !onMap {
+	if !onMap {
 		live = nil
 	}
-	if live != nil && r.check != nil {
-		if err := r.check(live, value); err != nil {
-			return err
+	column := f.optionColumn()
+	var set []optionValue
+	graphics := false
+	for _, o := range order {
+		value := values[o]
+		if !o.Offered(column, value) {
+			return fmt.Errorf("invalid game option %d value %d", o, value)
+		}
+		r := &gameOptionRows[o]
+		if live != nil && r.check != nil {
+			if err := r.check(live, value); err != nil {
+				return err
+			}
+		}
+		if r.graphics != nil {
+			graphics = true
+		} else {
+			set = append(set, gameOptionInt(o).at(value))
+		}
+	}
+	if graphics {
+		for m, row := range gameOptionRows {
+			if row.graphics != nil && ui.GameOption(m).Offered(column, values[m]) {
+				set = append(set, gameOptionInt(ui.GameOption(m)).at(values[m]))
+			}
 		}
 	}
 	if f.Options.Path != "" {
-		var set []optionValue
-		for m, row := range gameOptionRows {
-			if ui.GameOption(m) == o || r.graphics != nil && row.graphics != nil && ui.GameOption(m).Offered(f.optionColumn(), group[m]) {
-				set = append(set, gameOptionInt(ui.GameOption(m)).at(group[m]))
-			}
-		}
 		if err := f.Options.setInts(set...); err != nil {
 			return err
 		}
 	}
-	if live != nil && r.recorded {
-		f.ensureGameOptionApplication(live)
-	}
-	if r.graphics != nil {
-		f.graphics = graphicsValues(group)
-		if live != nil {
-			live.view.SetGraphicsOptions(f.graphics)
+	for _, o := range order {
+		r, value := &gameOptionRows[o], values[o]
+		if live != nil && r.recorded {
+			f.ensureGameOptionApplication(live)
 		}
-		return nil
-	}
-	if r.remember != nil {
-		r.remember(f, value)
-	}
-	if live != nil && r.apply != nil {
-		r.apply(live, value)
-	} else if live == nil && r.leaf != "" && f.Town != nil {
-		f.Town.leaves = withLeaf(f.Town.leaves, r.leaf, func(int32) int32 { return int32(value) })
-	}
-	if !onMap && f.Town != nil && r.town != nil {
-		r.town(f.Town.second, value)
+		if r.graphics != nil {
+			if graphics {
+				f.graphics = graphicsValues(values)
+				if f.live != nil {
+					f.live.view.SetGraphicsOptions(f.graphics)
+				}
+				graphics = false
+			}
+			continue
+		}
+		if r.remember != nil {
+			r.remember(f, value)
+		}
+		if live != nil && r.apply != nil {
+			r.apply(live, value)
+		} else if live == nil && r.leaf != "" && f.Town != nil {
+			f.Town.leaves = withLeaf(f.Town.leaves, r.leaf, func(int32) int32 { return int32(value) })
+		}
+		if !onMap && f.Town != nil && r.town != nil {
+			r.town(f.Town.second, value)
+		}
 	}
 	return nil
 }
@@ -604,7 +626,7 @@ func (f *FrontEnd) gameOptionWords() ui.GameOptionWords {
 }
 
 func (f *FrontEnd) wireGameOptions(a *ui.App) {
-	c := ui.GameOptionControls{Column: f.optionColumn(), Read: f.gameOptionValues, Write: f.setGameOption, Words: f.gameOptionWords(),
+	c := ui.GameOptionControls{Column: f.optionColumn(), Read: f.gameOptionValues, Write: f.setGameOption, WriteDraft: f.setGameOptions, Words: f.gameOptionWords(),
 		Current: func(o ui.GameOption) int { return gameOptionRows[o].sessionValue(f, f.optionColumn()) }}
 	if f.Archives != nil {
 		set, _ := loadScreen(f.Archives.artSource(), ScreensDescription(f.profile()), "game-options")

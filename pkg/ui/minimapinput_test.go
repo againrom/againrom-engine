@@ -153,6 +153,26 @@ func TestTheMinimapDragMovesTheCameraWithoutCommands(t *testing.T) {
 	if v.minimapGrab || !slices.Equal(v.sel, selection{12}) {
 		t.Fatal("release lost selection or capture")
 	}
+	minimapPress(v, x, y)
+	bar, ok := v.commandPanelBar()
+	if !ok {
+		t.Fatal("missing command panel")
+	}
+	cell := commandCellRects(bar)[commandCellMove].Min.Add(image.Pt(4, 4))
+	mode := v.missionMode()
+	minimapHold(v, cell.X, cell.Y)
+	minimapRelease(v, cell.X, cell.Y)
+	if v.minimapGrab || v.missionMode() != mode {
+		t.Fatal("crossing the command bar stole or retained the minimap gesture")
+	}
+	minimapPress(v, 300, 240)
+	if !v.held {
+		t.Fatal("ground press after minimap drag was swallowed")
+	}
+	minimapRelease(v, 300, 240)
+	if v.held {
+		t.Fatal("ground tap did not finish")
+	}
 }
 
 // TestTheMinimapRightButtonCentresAndCancelsNothing is the right half of

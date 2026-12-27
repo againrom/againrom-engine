@@ -5,7 +5,6 @@ import (
 	"io"
 
 	"againrom/pkg/data"
-	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
 )
 
@@ -94,7 +93,7 @@ func censusWithdrawal(c *campaign, root string) (withdrawalCensus, error) {
 		if err != nil {
 			return out, fmt.Errorf("%s: %w", src.name, err)
 		}
-		m, err := alm.Open(b)
+		m, err := c.openMap(b)
 		if err != nil {
 			return out, fmt.Errorf("%s: %w", src.name, err)
 		}

@@ -9,7 +9,7 @@ type localizedHeadlessTavern struct{ fakeSurfaceDialogueTown }
 
 func (f *localizedHeadlessTavern) TownSurface() TownSurfaceView {
 	view := f.fakeSurfaceDialogueTown.TownSurface()
-	view.Buttons[1].Label = "Localized Talk"
+	view.Buttons[1].Label = "Room override"
 	return view
 }
 

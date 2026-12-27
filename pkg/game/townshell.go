@@ -324,6 +324,9 @@ func (t *townScreen) TownSurface() ui.TownSurfaceView {
 		button := ui.TownSurfaceButton{Label: t.in.roomButtonCaption(b, merc, merc && o.Hired)}
 		if verb, ok := innButtonVerb(b.Name); ok {
 			button.Enabled = enabled[verb]
+			if verb == innTalk && button.Enabled {
+				v.EnabledTalk = ui.TownSurfaceControl{Kind: ui.TownSurfaceControlButton, Index: len(v.Buttons)}
+			}
 		}
 		switch b.Value {
 		case town.ValuePrice:

@@ -91,6 +91,7 @@ func (f *fakeStatsSurfaceTown) TownSurface() TownSurfaceView {
 		Hero: TownCharacterView{HasSubject: true, Statistics: true, MemberCount: 2}}
 	v.Cells = []TownSurfaceCell{{Label: "NPC 22", Enabled: true}}
 	v.Buttons = []TownSurfaceButton{{Label: "Talk", Enabled: true}}
+	v.EnabledTalk = TownSurfaceControl{Kind: TownSurfaceControlButton}
 	return firstTavernPage(v)
 }
 func (f *fakeStatsSurfaceTown) TownSurfaceClick(c TownSurfaceControl, _ bool) TownAction {
@@ -103,6 +104,9 @@ func (f *fakeSurfaceDialogueTown) TownSurface() TownSurfaceView {
 	v := TownSurfaceView{Kind: TownSurfaceTavern, HoverCell: -1}
 	v.Cells = []TownSurfaceCell{{Label: "NPC 22", Enabled: true}}
 	v.Buttons = []TownSurfaceButton{{Label: "Hire", Enabled: true}, {Label: "Talk", Enabled: f.selected}}
+	if f.selected {
+		v.EnabledTalk = TownSurfaceControl{Kind: TownSurfaceControlButton, Index: 1}
+	}
 	return firstTavernPage(v)
 }
 func (f *fakeSurfaceDialogueTown) TownSurfaceClick(c TownSurfaceControl, _ bool) TownAction {

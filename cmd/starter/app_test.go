@@ -480,7 +480,7 @@ func TestCheckRunsTheGameWithCheckAndShowsItsOutput(t *testing.T) {
 	if len(r.fakes.ran) != 1 || !reflect.DeepEqual(r.fakes.ran[0], want) {
 		t.Fatalf("ran %q want %q", r.fakes.ran, want)
 	}
-	if !reflect.DeepEqual(a.output, []string{"line one", "line two"}) || a.statusBad || a.status != "check passed" {
+	if !reflect.DeepEqual(a.output, []string{"line one", "line two"}) || a.statusBad || a.status != "content check passed" {
 		t.Fatalf("output %q status %q", a.output, a.status)
 	}
 	r.fakes.runErr = errors.New("exit status 1")
@@ -490,6 +490,35 @@ func TestCheckRunsTheGameWithCheckAndShowsItsOutput(t *testing.T) {
 	a.poll()
 	if !a.statusBad || !strings.Contains(a.status, "exit status 1") || len(a.output) != 31 || a.output[0] != "againrom: boom" {
 		t.Fatalf("output %q status %q", a.output, a.status)
+	}
+	var pending []func()
+	a.deps.async = func(fn func()) { pending = append(pending, fn) }
+	a.check()
+	a.s.Extra = "-windowed"
+	a.check()
+	if len(pending) != 2 {
+		t.Fatal("expected two checks", a.status)
+	}
+	r.fakes.runErr = nil
+	pending[1]()
+	a.poll()
+	r.fakes.runErr = errors.New("stale")
+	pending[0]()
+	a.poll()
+	if a.statusBad || !strings.Contains(a.checkCmd, "-windowed") {
+		t.Fatal("late check replaced the current result", a.status, a.checkCmd)
+	}
+	a.check()
+	a.s.Extra = `"unfinished`
+	a.check()
+	refusal := a.status
+	if !a.statusBad || len(pending) != 3 {
+		t.Fatal("expected immediate refusal", refusal)
+	}
+	pending[2]()
+	a.poll()
+	if a.status != refusal || len(a.output) != 0 {
+		t.Fatal("late result replaced a refusal", a.status, a.output)
 	}
 }
 
@@ -617,6 +646,12 @@ func TestFieldEditing(t *testing.T) {
 	a.typed("ignored")
 	if a.view != viewAllSettings || a.s.Extra != "" {
 		t.Fatal("Escape took the text")
+	}
+	typeInto(t, a, fExtra, "")
+	r.fakes.clipboard = `-saves "My Saves"` + "\r\nignored"
+	a.pasteText()
+	if !a.takeField() || a.s.Extra != `-saves "My Saves"` {
+		t.Fatal("paste damaged quoted arguments", a.draft, a.s.Extra)
 	}
 	if a.escape(); a.view != viewSettings {
 		t.Fatalf("Escape led to view %v", a.view)

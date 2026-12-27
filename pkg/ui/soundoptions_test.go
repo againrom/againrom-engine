@@ -73,6 +73,10 @@ func TestSoundOptions1187PointerKeyboardPersistenceFailureAndModalExit(t *testin
 	if volumes[audio.SpeechChannel] != stepped || !strings.Contains(a.HeadlessMessage(), "read-only profile") {
 		t.Fatal("failed write changed the value or hid the error")
 	}
+	a.flow.clearMessage()
+	if !a.flow.chooseGameMenuAccelerator('M') || a.HeadlessMessage() != "" {
+		t.Fatal("full music volume attempted another write", a.HeadlessMessage())
+	}
 	fail = false
 	// A release alone must not choose an unrelated slider or button.
 	track := soundSliderRect(audio.MusicChannel)

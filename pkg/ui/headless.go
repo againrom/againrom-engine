@@ -862,15 +862,12 @@ func (a *App) headlessActivateTownSurface(candidates []headlessTownControl, targ
 		if !ok {
 			return fmt.Errorf("headless activate %q: town surface closed after selecting NPC", target)
 		}
-		for i, button := range selected.Buttons {
-			if strings.EqualFold(strings.TrimSpace(button.Label), strings.TrimSpace(a.flow.words.TavernTalk)) && button.Enabled {
-				if !a.flow.clickTownSurface(TownSurfaceControl{Kind: TownSurfaceControlButton, Index: i}, false) {
-					return fmt.Errorf("headless activate %q: town surface closed before Talk", target)
-				}
-				return nil
-			}
+		if selected.EnabledTalk.Kind == TownSurfaceControlNone {
+			return fmt.Errorf("headless activate %q: selected NPC has no enabled Talk control", target)
 		}
-		return fmt.Errorf("headless activate %q: selected NPC has no enabled Talk control", target)
+		if !a.flow.clickTownSurface(selected.EnabledTalk, false) {
+			return fmt.Errorf("headless activate %q: town surface closed before Talk", target)
+		}
 	}
 	return nil
 }

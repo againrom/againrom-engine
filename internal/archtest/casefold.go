@@ -29,7 +29,6 @@ var CaseFoldAllowed = map[string]string{
 	"pkg/editorapp/run.go#runAs":                                  "matches a record kind typed on the command line",
 	"pkg/game/mapinspectionnames.go#MapInspector.tableWord":       "makes the word id of a table's name",
 	"cmd/savtool/document.go#sameLeaves":                          "folds the record paths of a save's state tree, which are not file names",
-	"cmd/screenshot/town.go#captureSelectedTavern":                "matches a button label in a witness",
 	"pkg/systemlang/systemlang.go#part":                           "folds an ASCII language code of the system",
 	"cmd/starter/settings.go#sameKey":                             "compares ini keys of the starter's bases",
 	"cmd/starter/settings.go#settings.store":                      "compares ini keys and sections of the starter's settings file",

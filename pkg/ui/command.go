@@ -1025,6 +1025,12 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 		in.SecondaryPressed = false
 		in.SecondaryReleased = false
 	}
+	if v.minimapGrab {
+		if !in.PrimaryPressed && (in.Viewer.PrimaryDown || in.PrimaryReleased) {
+			return v.continueMinimap(in)
+		}
+		v.minimapGrab, v.held = false, false
+	}
 	// A marquee belongs to the map where its press was accepted. HUD hover
 	// must neither consume its release nor press a command while crossing it.
 	if v.held && v.boxing && v.marqueeBeyond(in.CursorX, in.CursorY) &&
@@ -1410,30 +1416,8 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 		ords := v.minimapAction(in.CursorX, in.CursorY)
 		return ords, len(ords) > 0
 	}
-	if v.minimapGrab || v.minimapCaptures(in.CursorX, in.CursorY) {
-		var ords []order
-		// Only held moves repeat. A new position on left-up is not a drag
-		// and must not replace the last protected actor (AI-MINIMAP-124).
-		if v.minimapGrab && in.Viewer.PrimaryDown && (in.CursorX != v.minimapActX || in.CursorY != v.minimapActY) {
-			v.minimapActX, v.minimapActY = in.CursorX, in.CursorY
-			ords = v.minimapAction(in.CursorX, in.CursorY)
-		}
-		// THE RIGHT BUTTON CENTRES THE CAMERA HERE and does not pan by delta
-		// (`AI-MINIMAP-124`); `step`'s own right-drag branch drops its delta
-		// over this widget for the same reason. It runs BELOW the left arm
-		// above, which is the claim's own both-buttons rule: with
-		// `MK_LBUTTON|MK_RBUTTON` the handler tests the left bit first,
-		// executes the left action and returns, so no right-camera pan occurs.
-		if in.Viewer.SecondaryDown && len(ords) == 0 && !v.minimapGrab {
-			v.CenterOnMinimapPixel(in.CursorX, in.CursorY)
-		}
-		if in.PrimaryReleased {
-			// Left up only clears a special cursor (`AI-MINIMAP-124`); it
-			// issues nothing and it is not a click here.
-			v.minimapGrab = false
-			v.held = false
-		}
-		return ords, len(ords) > 0
+	if v.minimapCaptures(in.CursorX, in.CursorY) {
+		return v.continueMinimap(in)
 	}
 
 	// THE UNIT PANEL SWALLOWS ITS OWN PRESSES TOO (0140). It is the last of the
@@ -1756,3 +1740,29 @@ func (v *Viewer) LocalOwner() uint32 { return v.localOwner }
 // this package sees the one mode the press, the pointer and the marker all
 // read, and cannot come to believe there are two.
 func (v *Viewer) AttackArmed() bool { return v.attackMode() }
+
+func (v *Viewer) continueMinimap(in appInput) ([]order, bool) {
+	var ords []order
+	// Only held moves repeat. A new position on left-up is not a drag
+	// and must not replace the last protected actor (AI-MINIMAP-124).
+	if v.minimapGrab && in.Viewer.PrimaryDown && (in.CursorX != v.minimapActX || in.CursorY != v.minimapActY) {
+		v.minimapActX, v.minimapActY = in.CursorX, in.CursorY
+		ords = v.minimapAction(in.CursorX, in.CursorY)
+	}
+	// THE RIGHT BUTTON CENTRES THE CAMERA HERE and does not pan by delta
+	// (`AI-MINIMAP-124`); `step`'s own right-drag branch drops its delta
+	// over this widget for the same reason. It runs BELOW the left arm
+	// above, which is the claim's own both-buttons rule: with
+	// `MK_LBUTTON|MK_RBUTTON` the handler tests the left bit first,
+	// executes the left action and returns, so no right-camera pan occurs.
+	if in.Viewer.SecondaryDown && len(ords) == 0 && !v.minimapGrab {
+		v.CenterOnMinimapPixel(in.CursorX, in.CursorY)
+	}
+	if in.PrimaryReleased {
+		// Left up only clears a special cursor (`AI-MINIMAP-124`); it
+		// issues nothing and it is not a click here.
+		v.minimapGrab = false
+		v.held = false
+	}
+	return ords, len(ords) > 0
+}
