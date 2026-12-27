@@ -521,10 +521,20 @@ func (a *App) settingsTooltip(p image.Point) tooltipTarget {
 	if !ok || a.tooltip.baseFont == nil {
 		return tooltipTarget{}
 	}
+	title := controlLayout{{rect: page.dialog.Rect(24, 16, page.titleSpan-24, 40), Disabled: page.titleHint == ""}}
+	if _, hit := title.hit(p); hit {
+		return tooltipTarget{tooltipText, "setting/title", tooltipLines(page.titleHint), a.tooltip.baseFont}
+	}
 	var hints []string
 	var rows controlLayout
-	for i, row := range a.flow.menuRows() {
-		c := page.at(a, row)
+	for i, c := range page.layout(a).controls {
+		if c.openOnRelease {
+			if n, hit := c.entryAt(p); hit {
+				return tooltipTarget{tooltipText, fmt.Sprintf("setting/%d/%d", i, n), tooltipLines(c.list.Rows()[n].Text), a.tooltip.baseFont}
+			} else {
+				c.hint = ""
+			}
+		}
 		hints = append(hints, c.hint)
 		if c.hint != "" {
 			rows = append(rows, controlRow{id: i, rect: c.hit()})
@@ -630,25 +640,21 @@ func (a *App) pageTooltip(p image.Point) tooltipTarget {
 		lines, _ := mapListColumnLines(a.flow.words, column)
 		return tooltipTarget{tooltipText, fmt.Sprintf("page/column/%d", column), lines, a.tooltip.baseFont}
 	}
-	row, ok := box.RowAt(p)
+	entry, ok := box.visibleEntryAt(v.list, p)
 	if !ok {
 		return tooltipTarget{}
 	}
-	top, count := v.list.Visible()
-	if row >= count {
-		return tooltipTarget{}
-	}
 	if v.ui.choice.open {
-		r := v.list.Rows()[top+row]
+		r := v.list.Rows()[entry]
 		if r.Description == "" {
 			r.Description, _, _ = strings.Cut(r.Text, "\t")
 		}
 		lines, _ := mapListHoverLines(a.flow.words, r)
-		return tooltipTarget{tooltipText, fmt.Sprintf("page/row/%d", top+row), lines, a.tooltip.baseFont}
+		return tooltipTarget{tooltipText, fmt.Sprintf("page/row/%d", entry), lines, a.tooltip.baseFont}
 	}
-	i := top + row - v.first()
+	i := entry - v.first()
 	if i < 0 || i >= len(v.saves) || v.saves[i].Detail == "" {
 		return tooltipTarget{}
 	}
-	return tooltipTarget{tooltipText, fmt.Sprintf("page/row/%d", top+row), []string{v.saves[i].Detail}, a.tooltip.baseFont}
+	return tooltipTarget{tooltipText, fmt.Sprintf("page/row/%d", entry), []string{v.saves[i].Detail}, a.tooltip.baseFont}
 }

@@ -55,9 +55,7 @@ func setScreenPlace(s *mod.Screen, n int) { s.Main, s.Game = n != 1, n != 0 }
 
 type screenAt = recordAt[mod.Screen]
 
-// screensRows is the Screens page. Its save gate refuses a screen the game
-// cannot show, naming the screen: a text key with no text, a text too long for
-// its place, or more entries than a menu has slots.
+// The save gate names the screen whose text is missing or too long.
 var screensRows = pageRows{save: "editor.screens.err.save", files: heldFiles(mod.ScreensFile), writes: screenFiles(),
 	text: func(s *mapInspectionEdits) rowText { return s.screenStructure },
 	kinds: []pageKind{
@@ -298,16 +296,7 @@ func (at *fieldAt) screenLangs(key string) shown {
 // of its own in each language.
 func addScreen(at *pageAt) error {
 	d := at.d
-	main, game := d.Screens.Count()
-	sc := mod.Screen{Key: at.screenKey("screen"), Kind: mod.ScreenInfo}
-	switch {
-	case main < mod.MaxMainMenuScreens:
-		sc.Main = true
-	case game < mod.MaxGameMenuScreens:
-		sc.Game = true
-	default:
-		return wordErr("editor.screens.err.slots", mod.MaxMainMenuScreens, mod.MaxGameMenuScreens)
-	}
+	sc := mod.Screen{Key: at.screenKey("screen"), Kind: mod.ScreenInfo, Main: true}
 	sc.TitleKey = newModText(d.Strings, "screen."+sc.Key+".title", screenValues("title"))
 	sc.MenuKey = newModText(d.Strings, "screen."+sc.Key+".menu", screenValues("menu"))
 	sc.TextKeys = []string{newModText(d.Strings, "screen."+sc.Key+".text", screenValues("text"))}

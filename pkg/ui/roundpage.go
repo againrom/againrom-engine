@@ -2,7 +2,6 @@ package ui
 
 import (
 	"cmp"
-	"image"
 	"image/color"
 	"slices"
 	"strconv"
@@ -44,13 +43,13 @@ func roundListBox(f *text.Font) listBox {
 // roundPage is the result window: its title, the list and one button.
 func roundPage(f *flow) settingsPage {
 	g := roundDialog
-	return settingsPage{dialog: g, titleSpan: g.W(), title: f.round.Title, control: (*App).roundControl,
-		rect: func(gameMenuAction) image.Rectangle { return g.Rect(g.W()/3, g.Dy()-60, 2*g.W()/3, g.Dy()-36) }}
+	return settingsPage{dialog: g, titleSpan: g.W(), title: f.round.Title, control: (*App).roundControl}
 }
 
 func (f *flow) roundPageRows() []gameMenuRow {
+	g := roundDialog
 	return []gameMenuRow{
-		{Label: cmp.Or(f.words.MenuOK, AuthoredWords().MenuOK), Fallback: 'O', Action: gameMenuPageReturn, Enabled: true},
+		{bounds: g.Rect(g.W()/3, g.Dy()-60, 2*g.W()/3, g.Dy()-36), Label: cmp.Or(f.words.MenuOK, AuthoredWords().MenuOK), Fallback: 'O', Action: gameMenuPageReturn, Enabled: true},
 		{Action: gameMenuRoundList, Enabled: true, Literal: true},
 	}
 }

@@ -244,9 +244,13 @@ func TestDiplomacyButtonsStandInsideTheFrame(t *testing.T) {
 	if !body.In(image.Rect(0, 0, frame.W, frame.H)) {
 		t.Fatalf("the frame %v leaves the screen", body)
 	}
-	for _, action := range []gameMenuAction{gameMenuPageReturn, gameMenuOptionsCancel} {
-		if r := diplomacyButtonRect(action); r.Min.Y < last.Max.Y || r.Max.Y > body.Max.Y-gameMenuBottomMargin {
-			t.Errorf("button %v: %v, want under the bar %v and inside the frame %v", action, r, last, body)
+	rows := (&flow{}).diplomacyRows()
+	if len(rows) != 2 {
+		t.Fatalf("expected OK and Cancel, got %+v", rows)
+	}
+	for _, row := range rows {
+		if r := row.bounds; r.Min.Y < last.Max.Y || r.Max.Y > body.Max.Y-gameMenuBottomMargin {
+			t.Errorf("button %v: %v, want under the bar %v and inside the frame %v", row.Action, r, last, body)
 		}
 	}
 }

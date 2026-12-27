@@ -66,8 +66,7 @@ func (a *App) menuPointer() gameMenuPointer {
 
 // composeGameMenuPanel draws the frame and one push button per row
 // (MENU-115, MENU-ART-014). The selected row is the keyboard focus and the
-// one lit button: hover lights a button only with the focus. Status and
-// literal rows are text, not buttons.
+// one lit button. Hover lights a button only with the focus.
 func composeGameMenuPanel(font *text.Font, s gameMenuSurface, rows []gameMenuRow, list *Picker, art *DialogFrame, pointer gameMenuPointer, at ...menuPlacer) *image.RGBA {
 	dst := image.NewRGBA(image.Rect(0, 0, frame.W, frame.H))
 	panel := gameMenuPanelRectFor(s, rows, at...)

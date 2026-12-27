@@ -110,28 +110,14 @@ func TestParseScreensDuplicateKey(t *testing.T) {
 	}
 }
 
-func TestScreenSlotsAreBounded(t *testing.T) {
-	one := func(i int, place string) string {
-		return fmt.Sprintf("[[screen]]\nkey = \"s%d\"\nkind = \"info\"\ntitle = \"t.about\"\nmenu = \"m.about\"\nplace = %q\ntext = [\"p.one\"]\n", i, place)
+func TestMenusAcceptTenScreens(t *testing.T) {
+	var src strings.Builder
+	for i := range 10 {
+		fmt.Fprintf(&src, "[[screen]]\nkey = \"s%d\"\nkind = \"info\"\ntitle = \"t.about\"\nmenu = \"m.about\"\nplace = \"both\"\ntext = [\"p.one\"]\n", i)
 	}
-	var main, game strings.Builder
-	for i := 0; i <= MaxMainMenuScreens; i++ {
-		main.WriteString(one(i, "main"))
-	}
-	for i := 0; i <= MaxGameMenuScreens; i++ {
-		game.WriteString(one(i, "game"))
-	}
-	if _, err := ParseScreens("m", ScreensFile, []byte(main.String()), textOf(screenText), "en"); err == nil ||
-		!strings.Contains(err.Error(), `screen "s3" does not fit: the main menu has 3 slots`) || !strings.Contains(err.Error(), "data/screens.toml:") {
-		t.Fatalf("main menu: %v", err)
-	}
-	if _, err := ParseScreens("m", ScreensFile, []byte(game.String()), textOf(screenText), "en"); err == nil ||
-		!strings.Contains(err.Error(), `screen "s2" does not fit: the game menu has 2 slots`) {
-		t.Fatalf("game menu: %v", err)
-	}
-	// Exactly the slots is accepted.
-	if _, err := ParseScreens("m", ScreensFile, []byte(strings.TrimSuffix(game.String(), one(2, "game"))), textOf(screenText), "en"); err != nil {
-		t.Fatalf("full game menu refused: %v", err)
+	d, err := ParseScreens("m", ScreensFile, []byte(src.String()), textOf(screenText), "en")
+	if main, game := d.Count(); err != nil || main != 10 || game != 10 {
+		t.Fatalf("main %d game %d: %v", main, game, err)
 	}
 }
 
@@ -148,8 +134,8 @@ menu   = "m.perks"
 `
 
 func TestParseActionsReadsEntriesForTheGameMenu(t *testing.T) {
-	if _, err := ParseScreens("m", ScreensFile, []byte(goodActions+"\n"+goodScreens), textOf(screenText), "en"); err == nil || !strings.Contains(err.Error(), "the game menu has 2 slots") {
-		t.Fatalf("two actions and two game screens need 4 game slots: %v", err)
+	if _, err := ParseScreens("m", ScreensFile, []byte(goodActions+"\n"+goodScreens), textOf(screenText), "en"); err != nil {
+		t.Fatalf("two actions with pages: %v", err)
 	}
 	d, err := ParseScreens("m", ScreensFile, []byte(goodActions), textOf(screenText), "en")
 	if err != nil {
@@ -218,7 +204,7 @@ func TestAnActionIsAddedByOneModOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Screens = append(d.Screens, e.Screens...)
-	if err := d.CheckSlots(); err == nil || !strings.Contains(err.Error(), `action "abandon" is already added by mod "one"`) {
+	if err := d.CheckActions(); err == nil || !strings.Contains(err.Error(), `action "abandon" is already added by mod "one"`) {
 		t.Fatalf("%v", err)
 	}
 }

@@ -40,6 +40,7 @@ var recaptioned = map[string]bool{"keys.action.spell": true, "options.autocast":
 
 // laterIDs are ids authored after the dump, like the editor words.
 var laterIDs = map[string]bool{
+	"menu.mods": true, "menu.mod_close": true,
 	"keys.action.traffic": true, "traffic.in": true, "traffic.current": true, "traffic.average": true, "traffic.maximum": true, "traffic.unit": true,
 	"load.mods.spell": true, "mission.unknown.class": true, "load.mods.material": true, "item.material.adjective_endings": true, "item.material.noun_endings": true, "keys.action.message-colours": true, "options.message_colours": true, "keys.action.unit-names": true, "keys.action.map-debug": true, "options.unit_names": true, "keys.action.bind-item": true, "keys.action.bind-spell": true,
 	"characters.title": true, "characters.ok": true, "characters.new": true, "characters.left": true,

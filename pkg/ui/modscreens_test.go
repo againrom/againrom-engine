@@ -112,7 +112,7 @@ func TestMainMenuEntryOpensTheScreenAndBackReturns(t *testing.T) {
 	if _, _, err := a.HeadlessPicture(HeadlessRequest{Part: HeadlessPartFrame}); err != nil {
 		t.Fatalf("the mod screen has no frame: %v", err)
 	}
-	click(a, midOf(modBackButton))
+	click(a, midOf(a.flow.modDialog().closeButton()))
 	if a.Screen() != ScreenMenu {
 		t.Fatalf("Back returned to %v", a.Screen())
 	}
@@ -350,18 +350,16 @@ func TestSetModScreensRefusals(t *testing.T) {
 		return out
 	}
 	cases := map[string][]ModScreen{
-		"unknown kind":   {{Mod: "m", Key: "k", Kind: 9, Title: "T", MenuLabel: "L", Main: true}},
-		"no menu label":  {{Mod: "m", Key: "k", Kind: ModScreenInfo, Title: "T", Main: true}},
-		"no placement":   {{Mod: "m", Key: "k", Kind: ModScreenInfo, Title: "T", MenuLabel: "L"}},
-		"too many main":  many(MaxModMainEntries+1, func(s *ModScreen) { s.Main = true }),
-		"too many games": many(MaxModGameEntries+1, func(s *ModScreen) { s.Game = true }),
+		"unknown kind":  {{Mod: "m", Key: "k", Kind: 9, Title: "T", MenuLabel: "L", Main: true}},
+		"no menu label": {{Mod: "m", Key: "k", Kind: ModScreenInfo, Title: "T", Main: true}},
+		"no placement":  {{Mod: "m", Key: "k", Kind: ModScreenInfo, Title: "T", MenuLabel: "L"}},
 	}
 	for name, screens := range cases {
 		if err := a.SetModScreens(screens); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
 	}
-	if err := a.SetModScreens(many(MaxModMainEntries, func(s *ModScreen) { s.Main = true })); err != nil {
+	if err := a.SetModScreens(many(30, func(s *ModScreen) { s.Main = true })); err != nil {
 		t.Errorf("a full main menu was refused: %v", err)
 	}
 }
@@ -374,5 +372,172 @@ func TestModScreenOpenedFromTheMissionMenuReportsTheMapBehindIt(t *testing.T) {
 	a.chooseGameMenu()
 	if a.Screen() != ScreenMod || a.HeadlessGameplayScreen() != ScreenMap {
 		t.Fatalf("screen %v, gameplay %v", a.Screen(), a.HeadlessGameplayScreen())
+	}
+}
+
+func TestModListBlankRowsDoNotOpenOrDescribeAPage(t *testing.T) {
+	s := modTestScreens()[0]
+	a := modTestApp(t, []ModScreen{s, s, s, s})
+	a.Layout(640, 480)
+	f := a.flow
+	f.menuFont = gameMenuTestFont()
+	a.SetTooltipFont(f.menuFont)
+	click(a, midOf(modMenuEntryRects(1)[0]))
+	box := f.modListBox()
+	last, blank := midOf(box.Row(3)), midOf(box.Row(4))
+	if f.modUI.list == nil || !blank.In(box.Rect) || a.settingsTooltip(last).id == "" || a.settingsTooltip(blank).id != "" {
+		t.Fatal("only a painted entry should have a tip")
+	}
+	a.step(appInput{CursorX: last.X, CursorY: last.Y, PrimaryPressed: true}, atAt)
+	a.step(appInput{CursorX: blank.X, CursorY: blank.Y, PrimaryReleased: true}, atAt)
+	if f.modUI.open != 4 || f.menuPress.Holds() {
+		t.Fatal("releasing in empty space opened a page or kept the press")
+	}
+	f.modUI.list.Select(0)
+	click(a, blank)
+	if f.modUI.open != 4 || f.modUI.list.Selection() != 0 {
+		t.Fatal("empty space selected or opened the last page")
+	}
+	click(a, last)
+	if f.modUI.open != 3 {
+		t.Fatal("last entry no longer opens")
+	}
+}
+
+func TestModMenuButtonsShowFocusAndPress(t *testing.T) {
+	for _, host := range []Screen{ScreenTown, ScreenMap} {
+		for _, count := range []int{1, 31} {
+			pages := make([]ModScreen, count)
+			for i := range pages {
+				pages[i] = modTestScreens()[0]
+			}
+			a := modTestApp(t, pages)
+			a.Layout(640, 480)
+			f := a.flow
+			f.menuFont = gameMenuTestFont()
+			f.openGameMenu(host)
+			rows := f.menuRows()
+			i := len(rows) - 1
+			panel := gameMenuPanelRectFor(f.menuPanelSurface(), rows, f.menuGeometryProfile())
+			r := gameMenuRowRect(panel, i)
+			f.menuList.Select(i - 1)
+			idle := a.GameMenuPanel()
+			a.step(appInput{Down: true}, atAt)
+			lit := a.GameMenuPanel()
+			if !rows[i].Literal || f.menuList.Selection() != i || sameCell(idle, lit, r) {
+				t.Fatalf("%v, %d pages: Down did not light the literal entry", host, count)
+			}
+			a.step(appInput{Enter: true}, atAt)
+			if f.screen != ScreenMod || (f.modUI.list != nil) != (count > 1) {
+				t.Fatalf("%v, %d pages: Enter opened the wrong page", host, count)
+			}
+			a.step(appInput{Escape: true}, atAt)
+			if f.screen != ScreenGameMenu || f.menuList.Selection() != i || !sameCell(lit, a.GameMenuPanel(), r) {
+				t.Fatalf("%v, %d pages: Escape lost focus", host, count)
+			}
+			p := midOf(r)
+			a.step(appInput{CursorX: p.X, CursorY: p.Y, PrimaryPressed: true}, atAt)
+			if sameStrip(edgeStrip(lit, r), edgeStrip(a.GameMenuPanel(), r)) {
+				t.Fatalf("%v, %d pages: press did not sink the button", host, count)
+			}
+		}
+	}
+}
+
+func TestModMenuOverflowReachesEveryPage(t *testing.T) {
+	var pages []ModScreen
+	for i := range 31 {
+		s := modTestScreens()[0]
+		s.Key = fmt.Sprintf("page%d", i)
+		s.MenuLabel, s.Title = s.Key, s.Key
+		pages = append(pages, s)
+	}
+	pages = append(pages, modActionScreens()...)
+	for _, size := range []image.Point{{640, 480}, {1280, 960}} {
+		a := modTestApp(t, pages)
+		a.Layout(size.X, size.Y)
+		f := a.flow
+		f.menuFont = gameMenuTestFont()
+		a.step(appInput{PaneMode: true}, atAt)
+		a.step(appInput{Enter: true}, atAt)
+		m := &f.modUI
+		if f.screen != ScreenMod || m.list == nil || m.list.Len() != 31 {
+			t.Fatal("missing main menu list")
+		}
+		for i := range 31 {
+			if i > 0 {
+				a.step(appInput{Down: true}, atAt)
+			}
+			top, count := m.list.Visible()
+			if i < top || i >= top+count {
+				t.Fatalf("entry %d outside %d+%d", i, top, count)
+			}
+			a.step(appInput{Enter: true}, atAt)
+			if m.open != i || !strings.Contains(f.modPage().title, "m") {
+				t.Fatalf("keys opened %d for %d", m.open, i)
+			}
+			a.step(appInput{Escape: true}, atAt)
+		}
+		a.step(appInput{Escape: true}, atAt)
+		f.openGameMenu(ScreenTown)
+		rows := f.menuRows()
+		if rows[len(rows)-1].Label != "Mods" || gameMenuModRows(rows) != 1 {
+			t.Fatalf("town menu %+v", rows)
+		}
+		f.menuList.Select(len(rows) - 1)
+		a.chooseGameMenu()
+		if m.list == nil || m.list.Len() != 31 {
+			t.Fatal("missing town list")
+		}
+		point := func(r image.Rectangle) image.Point {
+			x, y, ok := a.nativeFrameToWindow(midOf(r))
+			if !ok {
+				t.Fatalf("no window point for %v", r)
+			}
+			return image.Pt(x, y)
+		}
+		for i := range 31 {
+			box := f.modListBox()
+			top, n := m.list.Visible()
+			if i >= top+n {
+				p := point(box.Row(n - 1))
+				a.step(appInput{CursorX: p.X, CursorY: p.Y, WheelY: -1}, atAt)
+				top, n = m.list.Visible()
+			}
+			if i < top || i >= top+n {
+				t.Fatalf("wheel missed %d at %d+%d", i, top, n)
+			}
+			click(a, point(box.Row(i-top)))
+			if m.open != i {
+				t.Fatalf("mouse opened %d for %d", m.open, i)
+			}
+			click(a, point(f.modDialog().closeButton()))
+			if m.open != len(pages) {
+				t.Fatalf("close did not restore list after %d", i)
+			}
+		}
+		p := point(f.modListBox().Row(0))
+		a.step(appInput{PrimaryPressed: true, CursorX: p.X, CursorY: p.Y}, atAt)
+		a.step(appInput{Escape: true}, atAt)
+		a.step(appInput{PrimaryReleased: true, CursorX: p.X, CursorY: p.Y}, atAt)
+		if f.screen != ScreenGameMenu || f.menuPress.Holds() || f.settingsHold.row != 0 {
+			t.Fatal("page retained a press")
+		}
+		mission := nativeMenuApp(t, size)
+		mission.flow.menuContext.LeaveToTown = true
+		if err := mission.SetModScreens(pages); err != nil {
+			t.Fatal(err)
+		}
+		mr := mission.flow.menuRows()
+		if gameMenuModRows(mr) != 2 || mr[len(mr)-1].Action != gameMenuModAction || mr[len(mr)-2].Action != gameMenuModScreen {
+			t.Fatalf("mission entries %+v", mr)
+		}
+		mission.flow.menuList.Select(len(mr) - 2)
+		mission.chooseGameMenu()
+		mission.step(appInput{End: true}, atAt)
+		mission.step(appInput{Enter: true}, atAt)
+		if mission.Screen() != ScreenMod || mission.flow.modUI.open != 30 || mission.HeadlessGameplayScreen() != ScreenMap {
+			t.Fatal("mission list lost the last page or its host")
+		}
 	}
 }

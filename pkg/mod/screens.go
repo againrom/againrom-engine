@@ -37,14 +37,6 @@ const (
 	PlaceBoth = "both"
 )
 
-// The menus have a fixed number of slots for entries mods register. The main
-// menu draws its entries beside the brooch; the in-game menu appends rows below
-// the shipped ones.
-const (
-	MaxMainMenuScreens = 3
-	MaxGameMenuScreens = 2
-)
-
 // Bounds of a screen's text.
 const (
 	maxScreenTitleRunes = 40
@@ -106,10 +98,7 @@ func (d ScreenData) Count() (main, game int) {
 	return main, game
 }
 
-// CheckSlots refuses a set of screens that has more entries than a menu has
-// slots, naming the screen that does not fit.
-func (d ScreenData) CheckSlots() error {
-	main, game := 0, 0
+func (d ScreenData) CheckActions() error {
 	actions := map[string]string{}
 	for _, s := range d.Screens {
 		if IsAction(s.Kind) {
@@ -117,16 +106,6 @@ func (d ScreenData) CheckSlots() error {
 				return atRow(s.File, s.Line, refuseWords("scr.actiontwice", "action %q is already added by mod %q", s.Kind, first))
 			}
 			actions[s.Kind] = s.Mod
-		}
-		if s.Main {
-			if main++; main > MaxMainMenuScreens {
-				return atRow(s.File, s.Line, refuseWords("scr.mainfull", "screen %q does not fit: the main menu has %d slots for mod screens", s.Key, MaxMainMenuScreens))
-			}
-		}
-		if s.Game {
-			if game++; game > MaxGameMenuScreens {
-				return atRow(s.File, s.Line, refuseWords("scr.gamefull", "screen %q does not fit: the game menu has %d slots for mod screens", s.Key, MaxGameMenuScreens))
-			}
 		}
 	}
 	return nil
@@ -162,7 +141,7 @@ func ParseScreens(id, file string, data []byte, text func(key string) (string, b
 		keys[s.Key] = t.line
 		out.Screens = append(out.Screens, s)
 	}
-	if err := out.CheckSlots(); err != nil {
+	if err := out.CheckActions(); err != nil {
 		return ScreenData{}, err
 	}
 	return out, nil

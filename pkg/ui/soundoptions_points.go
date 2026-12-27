@@ -28,7 +28,7 @@ func SoundTrackPoint(row int) image.Point {
 
 // SoundButtonPoint is the middle of the Play, Stop or OK control.
 func SoundButtonPoint(name string) image.Point {
-	action := map[string]gameMenuAction{"play": gameMenuMusicPlay, "stop": gameMenuMusicStop, "ok": gameMenuPageReturn}[name]
-	r := soundOptionRect(action)
+	play, stop, ok := soundPlaybackButtons()
+	r := map[string]image.Rectangle{"play": play, "stop": stop, "ok": ok}[name]
 	return r.Min.Add(r.Size().Div(2))
 }

@@ -3,6 +3,8 @@ package ui
 import (
 	"image"
 	"testing"
+
+	"againrom/pkg/audio"
 )
 
 // MENU-077: the base snaps an argument rectangle to 96k+8 by 64k+104 and
@@ -108,4 +110,28 @@ func TestGameOptionsPageKeepsEveryOriginalControlOffset(t *testing.T) {
 	if got := gameOptionRect(gameMenuLootDots).Sub(g.Min); got != image.Rect(24, 388, 234, 412) {
 		t.Errorf("loot dots row at %v", got)
 	}
+}
+
+func soundOptionRect(action gameMenuAction) image.Rectangle {
+	b := soundTrackBar(nil)
+	switch action {
+	case gameMenuMusicUp:
+		return b.top()
+	case gameMenuMusicDown:
+		return b.bottom()
+	case gameMenuMusicScroll:
+		return image.Rect(b.Rect.Min.X, b.top().Max.Y, b.Rect.Max.X, b.bottom().Min.Y)
+	}
+	f := flow{}
+	f.soundOptions = SoundOptionControls{
+		Read:                func() audio.ChannelVolumes { return audio.ChannelVolumes{} },
+		ReadPlayback:        func() MusicPreferences { return MusicPreferences{} },
+		ReadAcknowledgments: func() bool { return false },
+	}
+	for _, r := range f.soundOptionRows() {
+		if r.Action == action {
+			return r.bounds
+		}
+	}
+	return image.Rectangle{}
 }

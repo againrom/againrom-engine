@@ -132,6 +132,7 @@ const (
 //
 // The letter after the label's `~` wins over Fallback (MENU-KEY-013).
 type gameMenuRow struct {
+	bounds   image.Rectangle
 	Label    string
 	Fallback byte
 	// FixedKey keys the row on Fallback whatever `~` the label carries.
@@ -143,8 +144,7 @@ type gameMenuRow struct {
 	Literal bool
 	// Status displays a readable value without making it selectable.
 	Status bool
-	// Mod is the 1-based index of the mod screen a gameMenuModScreen row opens,
-	// and zero for every other row.
+	// Mod is a one-based entry index. One past the entries opens their list.
 	Mod int
 	// Width is a mod row's label width in pixels.
 	Width int
@@ -161,14 +161,12 @@ func (r gameMenuRow) text() string {
 	return gameMenuLabelText(r.Label)
 }
 
-// button reports whether the panel draws the row as a framed push button. Status
-// rows and literal informational rows are text; a mod action row is literal
-// (its label carries no accelerator mark) yet is still pressed, so it is a button.
+// Literal mod entries are buttons whose captions have no accelerator.
 func (r gameMenuRow) button() bool {
 	if r.Status {
 		return false
 	}
-	return !r.Literal || r.Action == gameMenuModAction || r.Action == gameMenuModActionConfirm
+	return !r.Literal || r.Mod > 0
 }
 
 func (r gameMenuRow) accelerator(selector int) (byte, bool) {

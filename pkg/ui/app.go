@@ -1230,7 +1230,6 @@ func (a *App) dropWidgetLatches() {
 	a.chargenPress.Clear()
 	f.questPress.Clear()
 	f.endingPress.Clear()
-	f.modUI.backPress.Clear()
 	f.modUI.press.Clear()
 	if f.saveScreen != nil {
 		f.saveScreen.ui.press.Clear()

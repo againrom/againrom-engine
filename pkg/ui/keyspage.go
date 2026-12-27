@@ -22,29 +22,22 @@ func keysListBox(f *text.Font) listBox {
 	return newListBox(keysDialog.Rect(32, 48, keysDialog.W()-56, 48), keysListRows, f)
 }
 
-func keysButtonRect(action gameMenuAction) image.Rectangle {
-	g := keysDialog
-	w, y := g.W(), g.Dy()-60
-	if action == gameMenuKeyDefaults {
-		return g.Rect(w/7, y, 3*w/7, y+24)
-	}
-	return g.Rect(4*w/7, y, 6*w/7, y+24)
-}
-
 // keysPage is the Keys page: the list of the game's mission actions with
 // their keys, Defaults and Return; the page's message wraps under the list.
 func keysPage(f *flow) settingsPage {
 	g := keysDialog
 	top := keysListBox(f.menuFont).Rect.Max.Y + 6
-	return settingsPage{dialog: g, titleSpan: g.W(), title: f.menuWord("keys.title"), rect: keysButtonRect,
+	return settingsPage{dialog: g, titleSpan: g.W(), title: f.menuWord("keys.title"),
 		control: (*App).keysControl, notice: image.Rect(g.Min.X+32, top, g.Max.X-32, top+40)}
 }
 
 func (f *flow) keysPageRows() []gameMenuRow {
+	g := keysDialog
+	w, y := g.W(), g.Dy()-60
 	return []gameMenuRow{
 		{Action: gameMenuKeyList, Enabled: true, Literal: true},
-		{Label: f.menuWord("keys.defaults"), Fallback: 'D', Action: gameMenuKeyDefaults, Enabled: true},
-		{Label: f.menuWord("keys.return"), Fallback: 'R', Action: gameMenuPageReturn, Enabled: true},
+		{bounds: g.Rect(w/7, y, 3*w/7, y+24), Label: f.menuWord("keys.defaults"), Fallback: 'D', Action: gameMenuKeyDefaults, Enabled: true},
+		{bounds: g.Rect(4*w/7, y, 6*w/7, y+24), Label: f.menuWord("keys.return"), Fallback: 'R', Action: gameMenuPageReturn, Enabled: true},
 	}
 }
 

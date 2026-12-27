@@ -71,11 +71,14 @@ func soundActionChannel(action gameMenuAction) (audio.Channel, bool) {
 
 func (f *flow) soundOptionRows() []gameMenuRow {
 	words := f.soundOptions.Words
+	g := soundOptionsDialog
+	down, up := soundMasterButtons()
+	play, stop, ok := soundPlaybackButtons()
 	volumes := f.soundOptions.Read()
 	enabled, master, available := f.readMenuSound()
 	var rows []gameMenuRow
 	for channel := audio.Channel(0); channel < audio.ChannelCount; channel++ {
-		rows = append(rows, gameMenuRow{Label: fmt.Sprintf("%s: %d%%", words.Labels[channel], volumes[channel]),
+		rows = append(rows, gameMenuRow{bounds: soundChannelBounds(channel), Label: fmt.Sprintf("%s: %d%%", words.Labels[channel], volumes[channel]),
 			Action: soundChannelAction(channel), Enabled: available && f.soundOptions.Write != nil,
 			Fallback: [3]byte{'M', 'F', 'V'}[channel]})
 	}
@@ -83,25 +86,25 @@ func (f *flow) soundOptionRows() []gameMenuRow {
 		present := f.soundOptions.list != nil && f.soundOptions.list.Len() > 0
 		editable := f.soundOptions.WritePlayback != nil
 		rows = append(rows,
-			gameMenuRow{Label: words.Tracks, Fallback: 'L', Action: gameMenuMusicTracks, Enabled: present},
-			gameMenuRow{Label: words.RandomOrder, Fallback: 'R', Action: gameMenuMusicRandom, Enabled: editable},
-			gameMenuRow{Label: words.Play, Fallback: 'P', Action: gameMenuMusicPlay, Enabled: present && editable},
-			gameMenuRow{Label: words.Stop, Fallback: 'S', Action: gameMenuMusicStop, Enabled: editable})
+			gameMenuRow{bounds: soundTrackBox(nil).Rect, Label: words.Tracks, Fallback: 'L', Action: gameMenuMusicTracks, Enabled: present},
+			gameMenuRow{bounds: g.Rect(40, 190, 252, 214), Label: words.RandomOrder, Fallback: 'R', Action: gameMenuMusicRandom, Enabled: editable},
+			gameMenuRow{bounds: play, Label: words.Play, Fallback: 'P', Action: gameMenuMusicPlay, Enabled: present && editable},
+			gameMenuRow{bounds: stop, Label: words.Stop, Fallback: 'S', Action: gameMenuMusicStop, Enabled: editable})
 	}
 	state := words.Disabled
 	if f.soundOptions.ReadAcknowledgments != nil {
-		rows = append(rows, gameMenuRow{Label: words.Acknowledgments, Fallback: 'A',
+		rows = append(rows, gameMenuRow{bounds: g.Rect(40, 223, 252, 247), Label: words.Acknowledgments, Fallback: 'A',
 			Action: gameMenuAcknowledgments, Enabled: f.soundOptions.WriteAcknowledgments != nil})
 	}
 	if enabled {
 		state = words.Enabled
 	}
 	return append(rows,
-		gameMenuRow{Label: state, Fallback: 'E', Action: gameMenuToggleSound, Enabled: available && f.setMenuSound != nil},
-		gameMenuRow{Label: words.Master + " -", Fallback: 'D', Action: gameMenuVolumeDown, Enabled: available && f.setMenuSound != nil && master > 0},
-		gameMenuRow{Label: words.Master + " +", Fallback: 'U', Action: gameMenuVolumeUp, Enabled: available && f.setMenuSound != nil && master < 100},
-		gameMenuRow{Label: words.Test, Fallback: 'T', Action: gameMenuTestSound, Enabled: available},
-		gameMenuRow{Label: words.OK, Fallback: 'O', Action: gameMenuPageReturn, Enabled: true})
+		gameMenuRow{bounds: g.Rect(52, 318, 180, 336), Label: state, Fallback: 'E', Action: gameMenuToggleSound, Enabled: available && f.setMenuSound != nil},
+		gameMenuRow{bounds: down, Label: words.Master + " -", Fallback: 'D', Action: gameMenuVolumeDown, Enabled: available && f.setMenuSound != nil && master > 0},
+		gameMenuRow{bounds: up, Label: words.Master + " +", Fallback: 'U', Action: gameMenuVolumeUp, Enabled: available && f.setMenuSound != nil && master < 100},
+		gameMenuRow{bounds: g.Rect(284, 318, g.W()-60, 336), Label: words.Test, Fallback: 'T', Action: gameMenuTestSound, Enabled: available},
+		gameMenuRow{bounds: ok, Label: words.OK, Fallback: 'O', Action: gameMenuPageReturn, Enabled: true})
 }
 
 func (f *flow) setSoundOption(channel audio.Channel, value int) {

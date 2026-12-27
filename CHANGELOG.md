@@ -83,6 +83,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] A wall of earth can share a cell with saved darkness without blocking a save.
 - [BASE] Fighters and mages keep the same twelve equipment places and the same order of items in saves and loot.
 - [BASE] A mod can let fighters learn from misses and wounds they survive. Choose the two shares in the starter.
+- [BASE] Mod pages use the settings window and show which mod they belong to. Long menus now open a scrolling Mods list.
 
 ### For map makers and modders
 
@@ -107,6 +108,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Town descriptions flag unsafe sound and position choices. A repeating draw can no longer freeze the square.
 - [BASE] Towns recognize conditional menu buttons and flag instructions that mix two actions.
 - [BASE] Write a combat rule in a script. Check names the mod that supplies it, and the trace shows each decision and the experience gained.
+- [BASE] You can add more than three pages to the main menu and more than two to the game menu, including in the editor.
 
 ### For developers
 

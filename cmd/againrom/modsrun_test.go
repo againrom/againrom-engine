@@ -161,14 +161,9 @@ func TestCheckReportsTheScreensAModDeclares(t *testing.T) {
 
 func TestAScreenFileErrorStopsTheLaunchNamingModFileAndLine(t *testing.T) {
 	root := defaultInstall(t)
-	var four strings.Builder
-	for _, key := range []string{"ka", "kb", "kc", "kd"} {
-		four.WriteString(strings.Replace(strings.Replace(oneScreen, `key = "a"`, `key = "`+key+`"`, 1), `"both"`, `"main"`, 1))
-	}
 	for name, c := range map[string]struct{ src, want string }{
 		"unknown kind": {strings.Replace(oneScreen, `"info"`, `"carousel"`, 1), `mod "bad-screens": data/screens.toml:3: unknown screen kind "carousel"`},
 		"missing text": {strings.Replace(oneScreen, `["p"]`, `["nope"]`, 1), `mod "bad-screens": data/screens.toml:7: text key "nope" is not in text/en/strings.toml`},
-		"too many":     {four.String(), `mod "bad-screens": data/screens.toml:22: screen "kd" does not fit: the main menu has 3 slots for mod screens`},
 	} {
 		mods := t.TempDir()
 		writeModFiles(t, mods, "bad-screens", screenModFiles(c.src))

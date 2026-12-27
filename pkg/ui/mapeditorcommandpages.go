@@ -201,7 +201,7 @@ var modRowPages = []ModRowPage{
 	{ModCompanionsScope, "join.N: chapter, companion, talk (numbers, or choices when the campaign is built), building and state (lines)",
 		[]ModRowAdd{{Key: "newjoin", Help: "a join of a free chapter and companion; no value"}}, ""},
 	{ModScreensScope, "screen.N (each screen and menu action, in order): key, kind (info, list, table) and place (a choice of menu), title.LANG and menu.LANG (every language), an action's action (a choice) and confirm.LANG, addline and remove (actions); its body rows, among its rows: screen.N.text.M (a paragraph of an info screen) and screen.N.items.M (a line of a list), each with LANG (every language), screen.N.rows.M (a row of a table) with 0.LANG and 1.LANG (label and value); a body row is removed by remove true, the last one of a screen is refused",
-		[]ModRowAdd{{Key: "newscreen", Help: "an information screen in the first menu with a free slot; no value"},
+		[]ModRowAdd{{Key: "newscreen", Help: "an information screen in the main menu; no value"},
 			{Key: "newaction", Help: "a menu action of the first action no screen holds; no value"},
 			{Key: "addline", In: "screen", Help: "a body row at the end of a screen: add is the screen's key and addline, as screen.0.addline; no value"}}, ""},
 	{ModSettingsScope, "setting.N: label.LANG (every language), type (0 number, 1 yes or no, 2 choice), default, min and max (a number setting), choices (a choice setting: names by commas)",

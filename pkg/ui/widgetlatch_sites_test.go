@@ -114,9 +114,9 @@ var latchSites = []struct {
 		if a.Screen() != ScreenMod {
 			t.Fatalf("fixture: the entry opened %v", a.Screen())
 		}
-		s := latchSite{app: a, inside: midOf(modBackButton), elsewhere: image.Pt(600, 460),
+		s := latchSite{app: a, inside: midOf(a.flow.modDialog().closeButton()), elsewhere: image.Pt(600, 460),
 			count: func() int { return boolCount(a.Screen() == ScreenMenu) },
-			other: midOf(modBackButton), otherDone: func() bool { return a.Screen() == ScreenMenu }}
+			other: midOf(a.flow.modDialog().closeButton()), otherDone: func() bool { return a.Screen() == ScreenMenu }}
 		s.leave = func(t *testing.T) { s.key(t, "escape") }
 		s.back = func(t *testing.T) { click(a, midOf(modMenuEntryRects(2)[1])) }
 		return s

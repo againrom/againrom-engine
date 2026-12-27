@@ -69,6 +69,7 @@ func (f *flow) openMenuView() menuPageView {
 // panel of its own window, optional settings page and optional view of its own.
 type menuPageRow struct {
 	root       bool
+	modEntries bool // shows mod entries, so a new set reopens the root
 	openAction gameMenuAction
 	openFocus  func(*flow) int
 	rows       func(*flow) []gameMenuRow
@@ -95,6 +96,7 @@ func init() {
 	gameMenuPages = []menuPageRow{
 		gameMenuRoot: {
 			root:       true,
+			modEntries: true,
 			rows:       (*flow).rootMenuRows,
 			refresh:    (*flow).refreshGameMenuGates,
 			listWindow: menuWindowAll,
@@ -149,8 +151,9 @@ func init() {
 			panel:      menuPanelTown,
 		},
 		gameMenuModActionConfirmation: {
-			rows:  (*flow).modActionConfirmRows,
-			panel: menuPanelTown,
+			rows:       (*flow).modActionConfirmRows,
+			panel:      menuPanelTown,
+			modEntries: true,
 		},
 		gameMenuKeysPage: {
 			openAction: gameMenuKeys,

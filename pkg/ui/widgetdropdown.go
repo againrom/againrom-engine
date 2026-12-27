@@ -183,10 +183,8 @@ func (d dropdown) hit(f *text.Font, p image.Point) (dropdownHit, int) {
 		if p.In(l.Bar()) {
 			return dropdownBar, 0
 		}
-		if row, ok := l.RowAt(p); ok {
-			if top, n := d.List.Visible(); row < n {
-				return dropdownRow, top + row
-			}
+		if entry, ok := l.visibleEntryAt(d.List, p); ok {
+			return dropdownRow, entry
 		}
 	}
 	if p.In(d.Rect) {

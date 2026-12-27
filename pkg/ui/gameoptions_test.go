@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"againrom/pkg/ui/widgetkit"
 )
 
 type optionWrite struct {
@@ -312,5 +314,82 @@ func TestGameOptionTableBuildsThePageKeysAndCommit(t *testing.T) {
 		if len(log) < 2 || log[len(log)-2] != (optionWrite{GameOptionAutoCast, last}) || log[len(log)-1] != (optionWrite{GameOptionNames, 0}) {
 			t.Fatal("OK did not commit the level and the names last", log)
 		}
+	}
+}
+
+func gameOptionRect(action gameMenuAction) image.Rectangle {
+	f := flow{words: AuthoredWords()}
+	f.gameOptions.Column = "rom2"
+	f.gameOptions.draft = &gameOptionsDraft{}
+	f.gameOptions.Autosave.Read = func() TimedAutosaveSettings { return TimedAutosaveSettings{} }
+	for _, r := range f.gameOptionsPageRows() {
+		if r.Action == action && !r.Status {
+			return r.bounds
+		}
+	}
+	return image.Rectangle{}
+}
+
+func gameOptionChoiceRect(action gameMenuAction, choice int) image.Rectangle {
+	return choiceGroup{Rect: optionRadioRows(gameOptionRect(action))}.RowRect(choice)
+}
+
+func TestSettingsRowsCarryTheDraftAndUseThePageControls(t *testing.T) {
+	v := GameOptionValues{GameOptionHealth: 1, GameOptionFormation: 2}
+	var log []optionWrite
+	a := optionsApp(t, &v, &log, nil)
+	f := a.flow
+	p, _ := f.settingsPage()
+	m := p.layout(a)
+	if m.focus != f.menuList || len(m.controls) != len(f.menuRows()) {
+		t.Fatal("focus and row count differ")
+	}
+	seen := 0
+	for i, r := range f.menuRows() {
+		c := m.controls[i]
+		if c.rect != r.bounds {
+			t.Fatalf("row %d: %v vs %v", i, c.rect, r.bounds)
+		}
+		switch r.Action {
+		case gameMenuSpeedDown:
+			if c.kind != settingsSlider || c.slider.Pos != f.gameOptions.draft.speed {
+				t.Fatal("speed")
+			}
+			seen++
+		case gameMenuHealth:
+			if c.kind != settingsCheck || !c.on {
+				t.Fatal("health")
+			}
+			seen++
+		case gameMenuFormation:
+			if c.kind != settingsRadio || c.group.Selected != 2 {
+				t.Fatal("formation")
+			}
+			seen++
+		}
+	}
+	if seen != 3 || len(log) != 0 {
+		t.Fatalf("%d rows, writes %+v", seen, log)
+	}
+
+	var field widgetkit.TextInputState
+	field.Rules.Limit = 8
+	choices := dropdown{List: NewPicker([]PickerRow{{Text: "A", Choosable: true}, {Text: "B", Choosable: true}})}
+	tab, choice := 0, 0
+	g := gameOptionsDialog
+	form := settingsPage{dialog: g, focus: NewPicker(nil), rows: func(*App) []settingsControl {
+		return []settingsControl{
+			{kind: settingsPicture, rect: g.Rect(30, 40, 80, 90), picture: image.NewRGBA(image.Rect(0, 0, 20, 20))},
+			{kind: settingsField, rect: g.Rect(40, 100, 300, 128), field: &field},
+			{kind: settingsTabs, rect: g.Rect(40, 134, 300, 160), tabs: tabStrip{Captions: []string{"One", "Two"}, Active: tab}, set: func(n int) int { tab = n; return n }},
+			{kind: settingsDropdown, rect: g.Rect(40, 168, 300, 192), drop: &choices, set: func(n int) int { choice = n; return n }},
+		}
+	}}
+	for _, in := range []appInput{{Typed: "draft"}, {PaneMode: true}, {Right: true}, {PaneMode: true}, {Enter: true}, {Down: true}, {Enter: true}} {
+		a.stepSettingsPage(form, in)
+		a.settingsPicture(form)
+	}
+	if field.Text != "draft" || tab != 1 || choice != 1 || choices.Open || len(log) != 0 {
+		t.Fatalf("field %q tab %d choice %d open %v", field.Text, tab, choice, choices.Open)
 	}
 }

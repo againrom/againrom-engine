@@ -520,6 +520,15 @@ func (l listBox) RowAt(p image.Point) (int, bool) {
 	return row, ok
 }
 
+func (l listBox) visibleEntryAt(m *Picker, p image.Point) (int, bool) {
+	row, ok := l.RowAt(p)
+	if !ok || m == nil {
+		return 0, false
+	}
+	top, count := m.Visible()
+	return top + row, row < count
+}
+
 // EntryAt is the entry of list m a press at p chooses: the one of the row
 // under p, below the last entry the last one (MENU-144, R2-ENGINE-5961).
 func (l listBox) EntryAt(m *Picker, p image.Point) (int, bool) {

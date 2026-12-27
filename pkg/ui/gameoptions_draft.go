@@ -175,10 +175,13 @@ func (f *flow) gameOptionsPageRows() []gameMenuRow {
 	if speed == "" {
 		speed = "Game Speed"
 	}
+	g := gameOptionsDialog
+	width := g.Body().Dx()
+	track := g.Rect(24, 76, 216, 100)
 	rows := []gameMenuRow{
-		{Label: speed + ": " + strconv.Itoa(d.speed), Literal: true, Status: true},
-		{Label: f.menuWord("speed.slower"), Fallback: 'S', Action: gameMenuSpeedDown, Enabled: d.speed > 0},
-		{Label: f.menuWord("speed.faster"), Fallback: 'F', Action: gameMenuSpeedUp, Enabled: d.speed < gameSpeedLevels},
+		{bounds: gameOptionSpeedLabel(), Label: speed + ": " + strconv.Itoa(d.speed), Literal: true, Status: true},
+		{bounds: track, Label: f.menuWord("speed.slower"), Fallback: 'S', Action: gameMenuSpeedDown, Enabled: d.speed > 0},
+		{bounds: track, Label: f.menuWord("speed.faster"), Fallback: 'F', Action: gameMenuSpeedUp, Enabled: d.speed < gameSpeedLevels},
 	}
 	if d.speed == 0 {
 		rows[0].Label = speed + ": " + f.pauseLabel()
@@ -195,14 +198,15 @@ func (f *flow) gameOptionsPageRows() []gameMenuRow {
 		if gameOptionTable[o].unknown && d.values[o] < 0 {
 			state = "--"
 		}
-		return gameMenuRow{Label: w.Labels[o] + ": " + state, Literal: true, Enabled: enabled, Action: optionAction(o)}
+		return gameMenuRow{bounds: gameOptionTable[o].rect.Add(g.Min), Label: w.Labels[o] + ": " + state, Literal: true, Enabled: enabled, Action: optionAction(o)}
 	}
 	// The engine rows that are not options take their places between the
 	// table's focus values.
 	delay := f.tooltipDelayRow()
+	delay.bounds = g.Rect(24, 228, 234, 248)
 	label, unit := f.menuWord("tooltip.delay_options"), f.menuWord("tooltip.unit")
 	delay.Label = label + strconv.Itoa(d.delay) + unit
-	tips := gameMenuRow{Label: w.Tips + ": " + onOff(d.tips), Literal: true, Action: gameMenuToggleTips,
+	tips := gameMenuRow{bounds: g.Rect(240, 104, 456, 128), Label: w.Tips + ": " + onOff(d.tips), Literal: true, Action: gameMenuToggleTips,
 		Enabled: f.menuTips != nil && f.setMenuTips != nil}
 	extra := []struct {
 		focus int
@@ -214,8 +218,8 @@ func (f *flow) gameOptionsPageRows() []gameMenuRow {
 			focus int
 			rows  []gameMenuRow
 		}{125, []gameMenuRow{
-			{Label: toggle + ": " + onOff(d.autosave.Enabled), Literal: true, Action: gameMenuTimedAutosave, Enabled: f.gameOptions.Autosave.Write != nil},
-			{Label: interval, Literal: true, Action: gameMenuAutosaveMinutes, Enabled: f.gameOptions.Autosave.Write != nil}}})
+			{bounds: g.Rect(24, 340, 234, 364), Label: toggle + ": " + onOff(d.autosave.Enabled), Literal: true, Action: gameMenuTimedAutosave, Enabled: f.gameOptions.Autosave.Write != nil},
+			{bounds: g.Rect(24, 364, 234, 388), Label: interval, Literal: true, Action: gameMenuAutosaveMinutes, Enabled: f.gameOptions.Autosave.Write != nil}}})
 	}
 	for _, o := range gameOptionsBy(func(d gameOptionDefinition) int { return d.focus }) {
 		for len(extra) != 0 && extra[0].focus < gameOptionTable[o].focus {
@@ -236,8 +240,8 @@ func (f *flow) gameOptionsPageRows() []gameMenuRow {
 		cancel = "Cancel"
 	}
 	return append(rows,
-		gameMenuRow{Label: ok, Fallback: 'O', Action: gameMenuPageReturn, Enabled: true},
-		gameMenuRow{Label: cancel, Fallback: 'C', Action: gameMenuOptionsCancel, Enabled: true})
+		gameMenuRow{bounds: g.Rect(width/7, 436, 3*width/7, 460), Label: ok, Fallback: 'O', Action: gameMenuPageReturn, Enabled: true},
+		gameMenuRow{bounds: g.Rect(4*width/7, 436, 6*width/7, 460), Label: cancel, Fallback: 'C', Action: gameMenuOptionsCancel, Enabled: true})
 }
 
 func onOff(on bool) string {

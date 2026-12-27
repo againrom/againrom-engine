@@ -2,23 +2,23 @@ package ui
 
 import (
 	"image"
-	"slices"
 
+	"againrom/pkg/render/debugtext"
 	"againrom/pkg/render/frame"
+	"againrom/pkg/ui/widgetkit"
 )
 
-// settingsPage is one in-game menu settings page as data: its frame, the
-// width its title centres over, the title, where each menu row's control
-// stands, what a row has beside a push button and the controls outside the
-// focus order. One picture and one step serve each page; a page with no frame
-// is not wired.
 type settingsPage struct {
-	dialog    dialogGeometry
-	titleSpan int
-	title     string
-	rect      func(action gameMenuAction) image.Rectangle
-	control   func(a *App, row gameMenuRow, c *settingsControl)
-	extras    func(a *App) []settingsControl
+	rows       func(*App) []settingsControl
+	focus      *Picker
+	backdrop   bool
+	scrollKeys func(*App, appInput) bool
+	dialog     dialogGeometry
+	titleSpan  int
+	title      string
+	titleHint  string
+	control    func(a *App, row gameMenuRow, c *settingsControl)
+	extras     func(a *App) []settingsControl
 	// scroll is the bar over rows the page hides, false when it shows all.
 	scroll func(a *App) (scrollOwner, bool)
 	// notice is where the page's message wraps, two lines at most.
@@ -30,9 +30,63 @@ type settingsPage struct {
 // at is a menu row's control: a push button with the row's words at the row's
 // place, changed by the page where the row is something else.
 func (p settingsPage) at(a *App, row gameMenuRow) settingsControl {
-	c := settingsControl{kind: settingsPush, rect: p.rect(row.Action), label: row.Label, literal: row.Literal, disabled: !row.Enabled}
+	c := settingsControl{kind: settingsPush, rect: row.bounds, label: row.Label, literal: row.Literal, disabled: !row.Enabled}
 	p.control(a, row, &c)
+	c.commit = a.chooseGameMenu
+	c.accept = row.Action == gameMenuPageReturn
 	return c
+}
+
+type settingsForm struct {
+	controls   []settingsControl
+	focus      *Picker
+	accept     int
+	shortcut   func(rune) bool
+	walkArrows bool
+}
+
+func (p settingsPage) layout(a *App) settingsForm {
+	m := settingsForm{focus: p.focus, accept: -1}
+	if p.rows != nil {
+		m.controls = p.rows(a)
+		m.walkArrows = true
+		if m.focus != nil && m.focus.Len() != len(m.controls) {
+			rows := make([]PickerRow, len(m.controls))
+			for i, c := range m.controls {
+				rows[i].Choosable = c.kind >= settingsCheck && !c.disabled
+			}
+			m.focus.SetRows(rows)
+			if _, ok := m.focus.Choose(); !ok {
+				m.focus.Select(a.formWindow(m).walk(-1, 1))
+			}
+		}
+	} else {
+		m.focus = a.flow.menuList
+		m.shortcut = func(r rune) bool { return a.flow.chooseGameMenuAccelerator(r, a.beforeGameMenuAction) }
+		for _, row := range a.flow.menuRows() {
+			m.controls = append(m.controls, p.at(a, row))
+		}
+	}
+	if p.extras != nil {
+		m.controls = append(m.controls, p.extras(a)...)
+	}
+	for i, c := range m.controls {
+		if p.enterOK && c.accept {
+			m.accept = i
+		}
+		if c.drop != nil {
+			d := c.drop
+			d.Rect = c.rect
+			d.Fill, d.Ink = editShade, gameMenuText
+			if d.List != nil {
+				if n := d.List.Selection(); n >= 0 && n < d.List.Len() {
+					d.Text = d.List.Rows()[n].Text
+				}
+				*d = d.fitList(p.dialog.Body(), a.flow.menuFont, c.rect.Dx(), pickerVisible)
+			}
+		}
+	}
+	return m
 }
 
 type settingsKind uint8
@@ -40,6 +94,9 @@ type settingsKind uint8
 const (
 	settingsHidden settingsKind = iota
 	settingsCaption
+	settingsHeading
+	settingsValue
+	settingsPicture
 	settingsText
 	// settingsBar is a framed bar; labelAt moves its label from the left end.
 	settingsBar
@@ -48,6 +105,9 @@ const (
 	settingsSlider
 	settingsPush
 	settingsList
+	settingsField
+	settingsTabs
+	settingsDropdown
 )
 
 // settingsBarInset is a settingsBar label's offset from the bar's left edge.
@@ -56,6 +116,14 @@ const settingsBarInset = 10
 // settingsControl is one control; its kind picks how it draws, what a press
 // does and which keys it takes.
 type settingsControl struct {
+	commit                       func()
+	accept, quiet, openOnRelease bool
+	picture                      *image.RGBA
+	value                        string
+	field                        *widgetkit.TextInputState
+	tabs                         tabStrip
+	drop                         *dropdown
+
 	kind    settingsKind
 	rect    image.Rectangle
 	label   string
@@ -93,6 +161,14 @@ type settingsHold struct {
 	slider sliderInput
 	bar    scrollBarInput
 	place  pointerPlace
+	entry  int
+}
+
+func (c settingsControl) entryAt(p image.Point) (int, bool) {
+	if c.openOnRelease {
+		return c.box.visibleEntryAt(c.list, p)
+	}
+	return c.box.EntryAt(c.list, p)
 }
 
 func (c settingsControl) hit() image.Rectangle {
@@ -104,6 +180,10 @@ func (c settingsControl) hit() image.Rectangle {
 
 // settingsPage is the open settings page, when its controls are wired.
 func (f *flow) settingsPage() (settingsPage, bool) {
+	if f.screen == ScreenMod {
+		p := f.modPage()
+		return p, p.rows != nil
+	}
 	if s := f.menuPageRow().settings; s != nil {
 		p := s(f)
 		return p, !p.dialog.Empty()
@@ -115,18 +195,32 @@ func (a *App) settingsPicture(p settingsPage) *image.RGBA {
 	f := a.flow
 	g := p.dialog
 	dst := image.NewRGBA(image.Rect(0, 0, frame.W, frame.H))
-	drawDialog(dst, f.menuFont, Dialog{Box: dst.Bounds(), Frames: []dialogFrame{f.menuPlacement().frame(g.frame(f.menuArt))}})
-	font := f.menuFont
-	title := gameMenuLabelText(p.title)
-	font.Draw(dst, title, g.Min.X+(p.titleSpan-font.Advance(title))/2, g.Min.Y+20, gameMenuText)
-	pointer, pointerOK := a.pointerFrame()
-	for i, row := range f.menuRows() {
-		a.drawSettingsControl(dst, p.at(a, row), i, i == f.menuList.Selection(), pointer, pointerOK)
-	}
-	if p.extras != nil {
-		for _, c := range p.extras(a) {
-			a.drawSettingsControl(dst, c, -1, false, pointer, pointerOK)
+	fr := f.menuPlacement().frame(g.frame(f.menuArt))
+	if p.backdrop {
+		f.menuPlacement().backdrop.paint(a, dst)
+		fr.Body = false
+		if fr.Spec.rect() != g.Rectangle {
+			fr.Spec = windowFrame(g.Body(), f.menuArt)
 		}
+	}
+	drawDialog(dst, f.menuFont, Dialog{Box: dst.Bounds(), Frames: []dialogFrame{fr}})
+	font := f.menuFont
+	if p.title != "" && font == nil {
+		debugtext.Draw(dst, p.title, g.Min.X+(p.titleSpan-len(p.title)*debugtext.CellWidth)/2, g.Min.Y+20)
+	}
+	if p.title != "" && font != nil {
+		title := gameMenuLabelText(p.title)
+		font.Draw(dst, title, g.Min.X+(p.titleSpan-font.Advance(title))/2, g.Min.Y+20, gameMenuText)
+	}
+	pointer, pointerOK := a.pointerFrame()
+	m := p.layout(a)
+	popup := -1
+	for i, c := range m.controls {
+		if c.drop != nil && c.drop.Open {
+			popup = i
+			continue
+		}
+		a.drawSettingsControl(dst, c, i, m.focus != nil && i == m.focus.Selection() && !c.quiet, pointer, pointerOK)
 	}
 	if p.scroll != nil {
 		if owner, ok := p.scroll(a); ok {
@@ -141,6 +235,9 @@ func (a *App) settingsPicture(p settingsPage) *image.RGBA {
 			font.Draw(dst, string(line), p.notice.Min.X, p.notice.Min.Y+i*(font.Height()+1), gameMenuText)
 		}
 	}
+	if popup >= 0 {
+		a.drawSettingsControl(dst, m.controls[popup], popup, true, pointer, pointerOK)
+	}
 	return dst
 }
 
@@ -150,6 +247,45 @@ func (a *App) drawSettingsControl(dst *image.RGBA, c settingsControl, row int, f
 	r := c.rect
 	since := markCapture()
 	switch c.kind {
+	case settingsPicture:
+		if c.picture != nil && !c.picture.Bounds().Empty() {
+			editorBlit(dst, c.picture, fitRect(c.picture.Bounds().Size(), r), false)
+		}
+	case settingsTabs:
+		tabs := c.tabs.layout(r, menuFit(font))
+		part, n := popupMiss, 0
+		if pointerOK && !c.disabled {
+			part, n = tabs.hit(pointer)
+		}
+		c.tabs.draw(dst, font, tabs, nil, part, n)
+	case settingsDropdown:
+		d := *c.drop
+		d.Focus, d.Disabled = focused, c.disabled
+		drawDropdown(dst, font, a.media.scroll, d, nil, pointer, pointerOK)
+	case settingsField:
+		if font != nil {
+			e, label := a.settingsEdit(c, focused)
+			drawEditField(dst, e, func(at image.Point) {
+				font.Draw(dst.SubImage(r.Inset(2)).(*image.RGBA), label, at.X, at.Y, gameMenuText)
+			})
+		}
+	case settingsHeading, settingsValue:
+		at := r.Min
+		if c.kind == settingsHeading {
+			at = a.modCentredAt(c.label, r)
+		}
+		put := func(s string, x int) {
+			if s == "" {
+				return
+			}
+			if font == nil {
+				debugtext.Draw(dst, s, x, at.Y)
+				return
+			}
+			font.Draw(dst, f.menuDisplayText(s), x, at.Y, gameMenuText)
+		}
+		put(c.label, at.X)
+		put(c.value, c.labelAt.X)
 	case settingsCaption:
 		ink := gameMenuText
 		if c.gold {
@@ -191,10 +327,12 @@ func (a *App) drawSettingsControl(dst *image.RGBA, c settingsControl, row int, f
 		}
 	case settingsPush:
 		inside := pointerOK && pointer.In(r)
-		drawPushButton(dst, font, pushButton{Rect: r, Label: c.label, Literal: c.literal, Hover: inside, Inside: inside, Focus: focused,
+		a.drawSettingsPush(dst, pushButton{Rect: r, Label: c.label, Literal: c.literal, Hover: inside, Inside: inside, Focus: focused,
 			Pressed: row >= 0 && f.menuPress.Pressed(row), Disabled: c.disabled})
 	case settingsList:
-		font.Draw(dst, gameMenuLabelText(c.label), c.labelAt.X, c.labelAt.Y, loadSelectedText)
+		if c.label != "" && font != nil {
+			font.Draw(dst, gameMenuLabelText(c.label), c.labelAt.X, c.labelAt.Y, loadSelectedText)
+		}
 		drawListBox(dst, font, a.media.scroll, c.box, c.list, c.text, pointer, pointerOK)
 		if c.disabled {
 			dimDisabledRow(dst, r, since)
@@ -218,33 +356,71 @@ func (a *App) settingsSlider(c settingsControl, row int) hSlider {
 // otherwise the pointer drives the control under it by its kind.
 func (a *App) stepSettingsPage(p settingsPage, in appInput) bool {
 	f := a.flow
-	if f.menuList == nil {
+	m := p.layout(a)
+	if m.focus == nil {
 		return false
 	}
 	if in.Unfocused {
+		f.menuPress.Clear()
 		f.settingsHold = settingsHold{}
 		return false
 	}
-	if a.settingsKey(p, in) {
-		if in.PrimaryReleased {
+	if p.scrollKeys != nil && p.scrollKeys(a, in) || a.settingsKey(m, in) {
+		if in.PrimaryReleased || p.rows != nil && (f.settingsHold.row != 0 || f.menuPress.Holds()) {
 			// A key in the release's tick takes the tick and drops the latch.
 			f.menuPress.Clear()
-			f.settingsHold.row = 0
+			f.settingsHold = settingsHold{place: f.settingsHold.place}
 		}
 		return f.takeMenuExit()
 	}
-	a.settingsPointer(p, in)
+	a.settingsPointer(p, m, in)
 	return f.takeMenuExit()
 }
 
-func (a *App) settingsKey(p settingsPage, in appInput) bool {
-	f := a.flow
-	rows := f.menuRows()
-	at := f.menuList.Selection()
-	if at < 0 || at >= len(rows) {
+func (a *App) settingsKey(m settingsForm, in appInput) bool {
+	at := m.focus.Selection()
+	if at < 0 || at >= len(m.controls) {
 		return false
 	}
-	c := p.at(a, rows[at])
+	c := m.controls[at]
+	if c.kind == settingsField && !c.disabled && (editsText(in) || in.SelectText) {
+		keys := textInputKeys(in)
+		keys.Shift = in.Viewer.Shift || in.ShiftHeld
+		*c.field = widgetkit.EditText(*c.field, keys, c.field.Rules)
+		return true
+	}
+	if c.drop != nil && c.drop.List != nil && !c.disabled {
+		d := c.drop
+		switch {
+		case in.Enter || in.Panels:
+			d.Open = !d.Open
+			if !d.Open && c.set != nil && d.List.Len() > 0 {
+				c.set(d.List.Selection())
+			}
+			return true
+		case in.Left || in.Right || in.Up || in.Down:
+			by := 1
+			if in.Left || in.Up {
+				by = -1
+			}
+			if dropdownStep(d.List, by) && !d.Open && c.set != nil {
+				c.set(d.List.Selection())
+			}
+			return true
+		case windowWalk(in) != 0:
+			d.Open = false
+		}
+	}
+	if c.kind == settingsTabs && !c.disabled && (in.Left || in.Right) {
+		n := c.tabs.Active + 1
+		if in.Left {
+			n -= 2
+		}
+		if n >= 0 && n < len(c.tabs.Captions) {
+			c.set(n)
+		}
+		return true
+	}
 	if (in.Left || in.Right) && c.adjust != nil {
 		delta := -1
 		if in.Right {
@@ -254,7 +430,7 @@ func (a *App) settingsKey(p settingsPage, in appInput) bool {
 		return true
 	}
 	if by := windowWalk(in); by != 0 {
-		f.menuList.Select(a.settingsWindow(p).walk(at, by))
+		m.focus.Select(a.formWindow(m).walk(at, by))
 		return true
 	}
 	if c.kind == settingsList && c.list != nil && (in.Up || in.Down || in.PageUp || in.PageDown || in.Home || in.End) {
@@ -280,23 +456,30 @@ func (a *App) settingsKey(p settingsPage, in appInput) bool {
 		return true
 	}
 	if key := pickerList.KeyStep(in.Up, in.Down); key != 0 {
-		f.menuList.Move(key)
+		if m.walkArrows {
+			m.focus.Select(a.formWindow(m).walk(at, key))
+		} else {
+			m.focus.Move(key)
+		}
 		return true
 	}
 	if in.Enter || in.Panels && c.kind == settingsCheck {
 		// Focused Space toggles a checkbox (MENU-124).
-		if ok := slices.IndexFunc(rows, func(r gameMenuRow) bool { return r.Action == gameMenuPageReturn }); in.Enter && p.enterOK && c.kind != settingsPush && ok >= 0 {
-			f.menuList.Select(ok)
+		if in.Enter && m.accept >= 0 && c.kind != settingsPush {
+			m.focus.Select(m.accept)
+			c = m.controls[m.accept]
 		}
-		a.chooseGameMenu()
+		if c.commit != nil && !c.disabled {
+			c.commit()
+		}
 		a.syncViewerLayout()
 		return true
 	}
-	if in.Typed == "" {
+	if in.Typed == "" || m.shortcut == nil {
 		return false
 	}
 	for _, r := range in.Typed {
-		if f.chooseGameMenuAccelerator(r, a.beforeGameMenuAction) {
+		if m.shortcut(r) {
 			a.syncViewerLayout()
 			break
 		}
@@ -309,24 +492,49 @@ func (a *App) settingsKey(p settingsPage, in appInput) bool {
 // inside it; a list selects on the press and while the pointer moves over it
 // with the button down (MENU-120). A pointer moved over an enabled control
 // gives it the focus (MENU-124, R2-ENGINE-5966).
-func (a *App) settingsPointer(p settingsPage, in appInput) {
+func (a *App) settingsPointer(p settingsPage, m settingsForm, in appInput) {
 	f := a.flow
 	h := &f.settingsHold
 	pt, inFrame := a.windowToNativeFrame(in.CursorX, in.CursorY)
+	for _, c := range m.controls {
+		if d := c.drop; d != nil && d.Open {
+			owner := listOwner(d.listBox(f.menuFont), d.List)
+			if h.bar.drive(&owner, pt, inFrame, in) != barNone || h.bar.active() {
+				return
+			}
+			if wheeled(in) {
+				d.List.Move(settingsPageList.WheelStep(in))
+			}
+			if in.PrimaryPressed {
+				if !inFrame {
+					d.Open = false
+					return
+				}
+				d.press(f.menuFont, pt, dropdownActs{
+					Choose: func(n int) {
+						d.Open = false
+						d.List.Select(n)
+						if c.set != nil {
+							c.set(n)
+						}
+					},
+					Toggle: func() { d.Open = false }, Off: func() { d.Open = false },
+				})
+			}
+			return
+		}
+	}
 	if p.scroll != nil && !f.menuPress.Holds() {
 		if owner, ok := p.scroll(a); ok && (h.bar.drive(&owner, pt, inFrame, in) != barNone || h.bar.active()) {
 			return
 		}
 	}
-	rows := f.menuRows()
-	controls := make([]settingsControl, len(rows))
-	for i, row := range rows {
-		controls[i] = p.at(a, row)
-	}
+	controls := m.controls
+	window := a.formWindow(m)
 	moved := h.place.moved(in, pt)
 	if moved && inFrame && !in.PrimaryPressed && !in.PrimaryReleased && !in.Viewer.PrimaryDown {
-		if i, ok := settingsControlAt(controls, pt); ok {
-			f.menuList.Select(i)
+		if i, ok := window.at(pt, inFrame); ok {
+			m.focus.Select(i)
 		}
 	}
 	for i, c := range controls {
@@ -338,7 +546,7 @@ func (a *App) settingsPointer(p settingsPage, in appInput) {
 		}
 		owner := listOwner(c.box, c.list)
 		if h.bar.drive(&owner, pt, inFrame, in) != barNone {
-			f.menuList.Select(i)
+			m.focus.Select(i)
 			return
 		}
 		if h.bar.active() {
@@ -348,43 +556,62 @@ func (a *App) settingsPointer(p settingsPage, in appInput) {
 	held := h.row - 1
 	if moved && !in.PrimaryPressed && in.Viewer.PrimaryDown && inFrame && !f.menuPress.Holds() {
 		if held >= 0 && held < len(controls) && controls[held].kind != settingsRadio {
-			if c := controls[held]; c.kind == settingsList {
-				if n, ok := c.box.EntryAt(c.list, pt); ok {
+			if c := controls[held]; c.kind == settingsList && !c.openOnRelease {
+				if n, ok := c.entryAt(pt); ok {
 					c.list.Select(n)
 				}
 			}
-		} else if i, ok := settingsControlAt(controls, pt); ok && controls[i].kind == settingsRadio {
+		} else if i, ok := window.at(pt, inFrame); ok && controls[i].kind == settingsRadio {
 			// A button moved over a group selects its row, wherever the
 			// press was (MENU-123, MENU-534).
-			f.menuList.Select(i)
+			m.focus.Select(i)
 			a.settingsRadioAt(controls[i], pt)
 		}
 	}
 	if in.PrimaryPressed && !f.menuPress.Holds() {
 		*h = settingsHold{bar: h.bar, place: h.place}
-		window := a.settingsWindow(p)
-		if i, ok := settingsControlAt(controls, pt); ok && inFrame {
+		if i, ok := window.at(pt, inFrame); ok {
 			switch c := controls[i]; c.kind {
-			case settingsCheck:
-				f.menuList.Select(i)
+			case settingsTabs:
+				m.focus.Select(i)
+				if part, n := c.tabs.layout(c.rect, menuFit(f.menuFont)).hit(pt); part == popupTab {
+					f.menuPress.press(window, in, i, true)
+					h.entry = n
+				}
+			case settingsDropdown:
+				m.focus.Select(i)
 				window.ask(i)
-				a.chooseGameMenu()
+				c.drop.Open = true
+			case settingsField:
+				m.focus.Select(i)
+				a.placeSettingsCaret(c, pt)
+			case settingsCheck:
+				m.focus.Select(i)
+				window.ask(i)
+				if c.commit != nil {
+					c.commit()
+				}
 				a.syncViewerLayout()
 				return
 			case settingsRadio:
-				f.menuList.Select(i)
+				m.focus.Select(i)
 				h.row = i + 1
 				a.settingsRadioAt(c, pt)
 			case settingsSlider:
 				h.row = i + 1
 			case settingsPush:
-				f.menuList.Select(i)
+				m.focus.Select(i)
 				f.menuPress.press(window, in, i, true)
 			case settingsList:
-				if n, ok := c.box.EntryAt(c.list, pt); ok {
-					h.row = i + 1
+				if n, ok := c.entryAt(pt); ok {
+					if c.openOnRelease {
+						f.menuPress.press(window, in, i, true)
+						h.entry = n
+					} else {
+						h.row = i + 1
+					}
 					c.list.Select(n)
-					f.menuList.Select(i)
+					m.focus.Select(i)
 					if c.picked != nil {
 						c.picked()
 					}
@@ -401,7 +628,7 @@ func (a *App) settingsPointer(p settingsPage, in appInput) {
 		if was && !h.slider.active() {
 			h.row = 0
 			if c.focusing && inFrame {
-				f.menuList.Select(held)
+				m.focus.Select(held)
 				if c.released != nil && dragged {
 					c.released()
 				}
@@ -412,17 +639,37 @@ func (a *App) settingsPointer(p settingsPage, in appInput) {
 		return
 	}
 	h.row = 0
-	i, ok := settingsControlAt(controls, pt)
-	at, activated := f.menuPress.Release(i, inFrame && ok && controls[i].kind == settingsPush)
+	i, ok := window.at(pt, inFrame)
+	live := false
+	if inFrame && ok {
+		c := controls[i]
+		switch {
+		case c.kind == settingsPush:
+			live = true
+		case c.openOnRelease:
+			n, hit := c.entryAt(pt)
+			live = hit && n == h.entry && n == c.list.Selection()
+		case c.kind == settingsTabs:
+			part, n := c.tabs.layout(c.rect, menuFit(f.menuFont)).hit(pt)
+			live = part == popupTab && n == h.entry
+		}
+	}
+	at, activated := f.menuPress.Release(i, live)
 	if !activated {
 		return
 	}
-	f.menuList.Select(at)
+	m.focus.Select(at)
+	if c := controls[at]; c.kind == settingsTabs {
+		c.set(h.entry)
+		return
+	}
 	if c := controls[at]; c.activate != nil {
 		c.activate(pt)
 		return
 	}
-	a.chooseGameMenu()
+	if c := controls[at]; c.commit != nil {
+		c.commit()
+	}
 	a.syncViewerLayout()
 }
 
@@ -430,26 +677,19 @@ func (a *App) settingsPointer(p settingsPage, in appInput) {
 // caption and a hidden row take no focus. A slider has no click (MENU-149,
 // R2-ENGINE-5963). A group clicks when its row changes.
 func (a *App) settingsWindow(p settingsPage) windowSpec {
-	s := windowSpec{Sound: a.controlClick}
-	for i, row := range a.flow.menuRows() {
-		c := p.at(a, row)
-		s.Controls = append(s.Controls, controlSpec{ID: i, Field: c.kind == settingsList, Disabled: c.kind < settingsCheck || c.disabled})
-	}
-	return s
+	return a.formWindow(p.layout(a))
 }
 
-// settingsControlAt is the first enabled control a press at p reaches.
-func settingsControlAt(controls []settingsControl, p image.Point) (int, bool) {
-	rows := make(controlLayout, 0, len(controls))
-	for i, c := range controls {
-		if c.kind >= settingsCheck {
-			rows = append(rows, controlRow{id: i, rect: c.hit(), Disabled: c.disabled})
+func (a *App) formWindow(m settingsForm) windowSpec {
+	s := windowSpec{Sound: a.controlClick}
+	for i, c := range m.controls {
+		row := controlSpec{ID: i, Disabled: c.kind < settingsCheck || c.disabled, Field: c.kind == settingsList && !c.openOnRelease || c.kind == settingsField}
+		if !row.Disabled {
+			row.Rect = c.hit()
 		}
+		s.Controls = append(s.Controls, row)
 	}
-	if r, ok := rows.hit(p); ok {
-		return r.id, true
-	}
-	return -1, false
+	return s
 }
 
 // settingsRadioAt selects the radio row under p, if it changes.
@@ -460,4 +700,34 @@ func (a *App) settingsRadioAt(c settingsControl, p image.Point) {
 	}
 	a.controlClick(n)
 	c.set(n)
+}
+
+func (a *App) settingsEdit(c settingsControl, focused bool) (editField, string) {
+	font := a.flow.menuFont
+	state := c.field
+	label := a.flow.menuDisplayText(state.Text)
+	start, end := state.Selection()
+	width := func(n int) int { return font.Advance(label[:min(max(n, 0), len(label))]) }
+	caret := width(state.Caret)
+	e := editField{Rect: c.rect, TextH: font.Height(), Phase: true, Focus: focused}
+	origin := e.TextOrigin()
+	shift := max(0, caret+2-(c.rect.Dx()-2*editTextX))
+	origin.X -= shift
+	e.Look = &editLook{At: &origin}
+	e.Caret, e.SelFrom, e.SelTo = caret-shift, width(start)-shift, width(end)-shift
+	return e, label
+}
+
+func (a *App) placeSettingsCaret(c settingsControl, pt image.Point) {
+	font := a.flow.menuFont
+	if font == nil {
+		return
+	}
+	e, label := a.settingsEdit(c, true)
+	x := pt.X - e.TextOrigin().X
+	n := 0
+	for n < len(label) && font.Advance(label[:n+1]) <= x {
+		n++
+	}
+	c.field.MoveTo(n, false)
 }

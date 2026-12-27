@@ -601,8 +601,11 @@ of text the game draws; a mod ships no screen code.
 | `rows` | for `table`: an array of `["label key", "value key"]` pairs |
 
 A screen holds at most 60 entries; a paragraph or line holds 1 to 1200
-characters and a label or value 1 to 40. The main menu has room for 3 mod
-screens and the game menu for 2.
+characters and a label or value 1 to 40. Pages use the game's settings window and show the mod ID.
+When the entries no longer fit beside the main menu or below the game menu,
+Mods opens a scrolling list in load order. Select a page with the arrows and
+Enter or click its row. Escape returns to the list. Mission actions keep
+their own entries.
 
 ```toml
 [[screen]]

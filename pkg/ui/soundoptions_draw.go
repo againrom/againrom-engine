@@ -17,51 +17,24 @@ func soundTrackBox(f *text.Font) listBox {
 	return newListBox(soundOptionsDialog.Rect(40, 80, soundOptionsDialog.W()-64, 170), soundTrackRows, f).framed()
 }
 
-// soundOptionRect is a control's rectangle in frame coordinates, placed from
-// the Sound Options dialog's snapped origin (MENU-075, MENU-077). The
-// rectangles are Medium. The sound switch, master volume and test button are
-// authored controls; they share the strip under OK.
-func soundOptionRect(action gameMenuAction) image.Rectangle {
+func soundChannelBounds(channel audio.Channel) image.Rectangle {
 	g := soundOptionsDialog
-	w := g.W()
-	if channel, ok := soundActionChannel(action); ok {
-		span := [...][2]int{{175, 214}, {224, 264}, {275, 314}}[channel]
-		return g.Rect(258, span[0], w-40, span[1])
-	}
-	switch action {
-	case gameMenuMusicTracks:
-		return soundTrackBox(nil).Rect
-	case gameMenuMusicUp:
-		return soundTrackBar(nil).top()
-	case gameMenuMusicScroll:
-		b := soundTrackBar(nil)
-		return image.Rect(b.Rect.Min.X, b.top().Max.Y, b.Rect.Max.X, b.bottom().Min.Y)
-	case gameMenuMusicDown:
-		return soundTrackBar(nil).bottom()
-	case gameMenuMusicRandom:
-		return g.Rect(40, 190, 252, 214)
-	case gameMenuAcknowledgments:
-		return g.Rect(40, 223, 252, 247)
-	case gameMenuMusicPlay:
-		return g.Rect(40, 256, 140, 280)
-	case gameMenuMusicStop:
-		return g.Rect(150, 256, 252, 280)
-	case gameMenuPageReturn:
-		return g.Rect(40, 290, 252, 314)
-	case gameMenuToggleSound:
-		return g.Rect(52, 318, 180, 336)
-	case gameMenuVolumeDown:
-		return g.Rect(184, 318, 208, 336)
-	case gameMenuVolumeUp:
-		return g.Rect(252, 318, 276, 336)
-	case gameMenuTestSound:
-		return g.Rect(284, 318, w-60, 336)
-	}
-	return image.Rectangle{}
+	span := [...][2]int{{175, 214}, {224, 264}, {275, 314}}[channel]
+	return g.Rect(258, span[0], g.W()-40, span[1])
+}
+
+func soundPlaybackButtons() (image.Rectangle, image.Rectangle, image.Rectangle) {
+	g := soundOptionsDialog
+	return g.Rect(40, 256, 140, 280), g.Rect(150, 256, 252, 280), g.Rect(40, 290, 252, 314)
+}
+
+func soundMasterButtons() (image.Rectangle, image.Rectangle) {
+	g := soundOptionsDialog
+	return g.Rect(184, 318, 208, 336), g.Rect(252, 318, 276, 336)
 }
 
 func soundSliderRect(channel audio.Channel) image.Rectangle {
-	r := soundOptionRect(soundChannelAction(channel))
+	r := soundChannelBounds(channel)
 	return image.Rect(r.Min.X, r.Max.Y-widgetSpriteSize, r.Max.X, r.Max.Y)
 }
 
@@ -75,7 +48,7 @@ func soundOptionsPage(f *flow) settingsPage {
 	}
 	g := soundOptionsDialog
 	return settingsPage{dialog: g, titleSpan: g.W(), title: f.soundOptions.Words.Title,
-		rect: soundOptionRect, control: (*App).soundOptionsControl, extras: (*App).soundOptionsExtras, enterOK: true,
+		control: (*App).soundOptionsControl, extras: (*App).soundOptionsExtras, enterOK: true,
 		notice: image.Rect(g.Min.X+40, g.Min.Y+44, g.Max.X-40, g.Min.Y+80)}
 }
 
@@ -121,6 +94,6 @@ func (a *App) soundOptionsControl(row gameMenuRow, c *settingsControl) {
 // soundOptionsExtras is the master volume between its two buttons.
 func (a *App) soundOptionsExtras() []settingsControl {
 	_, master, _ := a.flow.readMenuSound()
-	down, up := soundOptionRect(gameMenuVolumeDown), soundOptionRect(gameMenuVolumeUp)
+	down, up := soundMasterButtons()
 	return []settingsControl{{kind: settingsText, rect: image.Rect(down.Max.X, down.Min.Y, up.Min.X, down.Max.Y), label: fmt.Sprintf("%d%%", master)}}
 }

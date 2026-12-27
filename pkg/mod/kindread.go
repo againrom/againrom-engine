@@ -54,7 +54,7 @@ func readScreens(r DataReader, d *Data, rel string, src []byte) error {
 		return err
 	}
 	d.Screens.Screens = append(d.Screens.Screens, screens.Screens...)
-	return d.Screens.CheckSlots()
+	return d.Screens.CheckActions()
 }
 
 // openHeldSpeakers holds the speakers file src of the mod id at dir, nil

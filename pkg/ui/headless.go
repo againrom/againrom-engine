@@ -1049,9 +1049,9 @@ func isHeadlessSpace(b byte) bool {
 // headlessMenuButton presses one brooch button on the main menu, at a point
 // App.buttonAt finds. A button with no region is an error.
 func (a *App) headlessMenuButton(target string) error {
-	entries := a.flow.modScreenIndexes(false)
+	entries := a.flow.modEntries(false, nil)
 	k, err := headlessMatch(target, "menu entries", len(entries), func(i int) bool {
-		return headlessSame(target, a.flow.modUI.screens[entries[i]].MenuLabel)
+		return headlessSame(target, a.flow.modEntryLabel(entries[i]))
 	})
 	if err != nil {
 		return err

@@ -61,9 +61,7 @@ var widgetButtonDebt = map[string]string{}
 
 // widgetNotAButton is every function the push button rule matches that
 // paints no push button.
-var widgetNotAButton = map[string]string{
-	"pkg/ui/modscreens.go:drawModButton": "draws a mod page button through drawPushButton",
-}
+var widgetNotAButton = map[string]string{}
 
 // widgetLatchDebt is every press latch outside the kit. It may only fall.
 var widgetLatchDebt = map[string]string{}

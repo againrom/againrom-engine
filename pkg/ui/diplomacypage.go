@@ -146,7 +146,7 @@ var diplomacyColumns = []DiplomacyColumn{DiplomacyEnemy, DiplomacyAlliance, Dipl
 func diplomacyPage(f *flow) settingsPage {
 	g := diplomacyFrame(diplomacyBars)
 	return settingsPage{dialog: g, titleSpan: g.Body().Dx(), title: cmp.Or(f.words.DiplomacyTitle, AuthoredWords().DiplomacyTitle),
-		rect: diplomacyButtonRect, control: (*App).diplomacyControl, extras: (*App).diplomacyExtras, scroll: (*App).diplomacyScroll}
+		control: (*App).diplomacyControl, extras: (*App).diplomacyExtras, scroll: (*App).diplomacyScroll}
 }
 
 // diplomacyRows are a checkbox row per shown player and column with the
@@ -164,9 +164,11 @@ func (f *flow) diplomacyRows() []gameMenuRow {
 		}
 	}
 	a := AuthoredWords()
+	g := diplomacyFrame(diplomacyBars)
+	mid, top := g.Body().Dx()/2, g.Body().Dy()-diplomacyButtonUp
 	return append(rows,
-		gameMenuRow{Label: cmp.Or(f.words.MenuOK, a.MenuOK), Fallback: 'O', Action: gameMenuPageReturn, Enabled: true},
-		gameMenuRow{Label: cmp.Or(f.words.MenuCancel, a.MenuCancel), Fallback: 'C', Action: gameMenuOptionsCancel, Enabled: true})
+		gameMenuRow{bounds: g.Rect(mid-150, top, mid-10, top+24), Label: cmp.Or(f.words.MenuOK, a.MenuOK), Fallback: 'O', Action: gameMenuPageReturn, Enabled: true},
+		gameMenuRow{bounds: g.Rect(mid+10, top, mid+150, top+24), Label: cmp.Or(f.words.MenuCancel, a.MenuCancel), Fallback: 'C', Action: gameMenuOptionsCancel, Enabled: true})
 }
 
 // disconnectQuestion asks whether to put player out; window is the Diplomacy
@@ -323,16 +325,6 @@ func (f *flow) diplomacyColumnCentres(n int) []int {
 		centres = append(centres, left+step*c+step/2)
 	}
 	return centres
-}
-
-func diplomacyButtonRect(action gameMenuAction) image.Rectangle {
-	g := diplomacyFrame(diplomacyBars)
-	mid := g.Body().Dx() / 2
-	top := g.Body().Dy() - diplomacyButtonUp
-	if action == gameMenuOptionsCancel {
-		return g.Rect(mid+10, top, mid+150, top+24)
-	}
-	return g.Rect(mid-150, top, mid-10, top+24)
 }
 
 // diplomacyControl makes a mark's row a checkbox in its bar and column, and

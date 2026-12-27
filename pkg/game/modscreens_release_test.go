@@ -204,11 +204,57 @@ func modPointer(t *testing.T, app *ui.App, x, y int) {
 	}
 }
 
-func TestReleaseModScreenSlotsAgreeWithTheMenus(t *testing.T) {
-	if ui.MaxModMainEntries != mod.MaxMainMenuScreens || ui.MaxModGameEntries != mod.MaxGameMenuScreens {
-		t.Fatalf("the menus have %d and %d slots, the mod loader allows %d and %d",
-			ui.MaxModMainEntries, ui.MaxModGameEntries, mod.MaxMainMenuScreens, mod.MaxGameMenuScreens)
+func TestReleaseModPageFromFileUsesSettingsWindow(t *testing.T) {
+	f, a, _ := modScreenApp(t, false)
+	book := f.Words.Engine
+	src := "[[screen]]\nkey = \"help\"\nkind = \"table\"\ntitle = \"keys.title\"\nmenu = \"menu.mods\"\nplace = \"both\"\nrows = [[\"keys.defaults\", \"keys.return\"]]\n" +
+		"[[action]]\nkey = \"again\"\naction = \"restart\"\nmenu = \"again\"\nconfirm = \"ask\"\n"
+	data, err := mod.ParseScreens("example", mod.ScreensFile, []byte(src), func(k string) (string, bool) {
+		if k == "again" {
+			return "Again", true
+		}
+		if k == "ask" {
+			return "Restart", true
+		}
+		return book.Text(k), true
+	}, "en")
+	if err != nil {
+		t.Fatal(err)
 	}
+	pages := ModScreens(data, f.Table.Rules, book)
+	if len(pages) < 2 || pages[0].Kind != ui.ModScreenTable || !pages[0].Main || !pages[0].Game ||
+		pages[1].Kind != ui.ModActionRestart || pages[1].MenuLabel != "Again" || pages[1].Title != "Restart" || pages[1].Main || !pages[1].Game {
+		t.Fatalf("entries %+v", pages)
+	}
+	if err := a.SetModScreens(pages); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.HeadlessActivate(book.Text("menu.mods")); err != nil || a.Screen() != ui.ScreenMod {
+		t.Fatalf("open %s: %v", a.Screen(), err)
+	}
+	pic := modFrame(t, a)
+	for _, key := range []string{"keys.title", "keys.defaults", "keys.return"} {
+		requireTemplate(t, key, pic, modTemplate(t, f, book.Text(key)), pic.Bounds())
+	}
+	requireTemplate(t, "mod id", pic, modTemplate(t, f, "example"), pic.Bounds())
+	writeModShot(t, "mod-page", pic)
+	if err := a.HeadlessKey("escape"); err != nil || a.Screen() != ui.ScreenMenu {
+		t.Fatalf("close %s: %v", a.Screen(), err)
+	}
+	a.SetCutscenes(nil)
+	party := f.ChargenParty(ui.ChargenResult{Name: "Settings", Choices: []int{1, 0, 3}, Stats: []int{31, 27, 24, 29}})
+	if err := a.OpenMission(f.MissionOpenerWith(20, party)); err != nil {
+		t.Fatal(err)
+	}
+	openMissionGameMenu(t, a)
+	if err := a.HeadlessGameMenuAction("game-options"); err != nil {
+		t.Fatal(err)
+	}
+	panel, _, err := a.HeadlessPicture(ui.HeadlessRequest{Part: ui.HeadlessPartGameMenuPanel})
+	if err != nil || panel == nil {
+		t.Fatalf("settings panel on %s: %v", a.Screen(), err)
+	}
+	writeModShot(t, "game-options", panel)
 }
 
 // The unmodded main menu is exactly the brooch the install draws; with the mod
@@ -337,8 +383,9 @@ func TestReleaseModScreenInGameMenuRowOpensTheScreen(t *testing.T) {
 	if pb.Dy() != bb.Dy()+30 {
 		t.Fatalf("the modded panel is %d high and the unmodded one %d, want 30 more", pb.Dy(), bb.Dy())
 	}
-	requireTemplate(t, "the row label", panel, modTemplate(t, f, screen.MenuLabel), lastRowRegion(pb))
-	requireNoTemplate(t, "the row label on the unmodded panel", base, modTemplate(t, f, screen.MenuLabel), image.Rect(100, 100, 440, 400))
+	label := modButtonTemplate(t, f, screen.MenuLabel)
+	requireTemplate(t, "the row label", panel, label, lastRowRegion(pb))
+	requireNoTemplate(t, "the row label on the unmodded panel", base, label, image.Rect(100, 100, 440, 400))
 	shot := image.NewRGBA(panel.Bounds())
 	draw.Draw(shot, shot.Bounds(), &image.Uniform{C: color.RGBA{A: 0xff}}, image.Point{}, draw.Src)
 	draw.Draw(shot, shot.Bounds(), panel, image.Point{}, draw.Over)

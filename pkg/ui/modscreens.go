@@ -11,20 +11,19 @@ import (
 	"againrom/pkg/render/textfit"
 )
 
-// modScreenState is the state of the registered mod screens: the screens, the
-// one open (an index, or -1), the screen it was opened from, the in-game menu row
-// to select again on return, the scroll offset, the pressed back control, and
-// the 1-based main menu entries under and pressed by the pointer (0 for none).
 type modScreenState struct {
 	screens   []ModScreen
 	open      int
 	back      Screen
 	returnRow int
 	top       int
-	backPress windowRun
+	focus     *Picker
+	entries   []int
+	list      *Picker
+	lines     []modLine
 	hover     int
 	press     windowRun
-	bar       scrollBarInput
+
 	// pending is the 1-based index of the action entry whose confirming page is
 	// open, zero for none.
 	pending int
@@ -57,12 +56,6 @@ const (
 // isAction reports that the kind is an entry that runs an action, not a page.
 func (k ModScreenKind) isAction() bool { return k == ModActionAbandon || k == ModActionRestart }
 
-// The menus have a fixed number of slots for the entries mods register.
-const (
-	MaxModMainEntries = 3
-	MaxModGameEntries = 2
-)
-
 // ModScreen is one screen a mod declares. The strings are final text in the
 // game's language; a mod supplies no drawing code.
 type ModScreen struct {
@@ -81,10 +74,7 @@ type ModScreen struct {
 	Rows       [][2]string
 }
 
-// SetModScreens registers menu data. A mod action replaces the same base action;
-// base actions do not consume mod slots.
 func (a *App) SetModScreens(screens []ModScreen) error {
-	main, game := 0, 0
 	for _, s := range screens {
 		switch s.Kind {
 		case ModScreenInfo, ModScreenList, ModScreenTable:
@@ -101,19 +91,6 @@ func (a *App) SetModScreens(screens []ModScreen) error {
 		if !s.Main && !s.Game {
 			return fmt.Errorf("mod %q screen %q: placed in no menu", s.Mod, s.Key)
 		}
-		if s.Mod == "" && s.Kind.isAction() {
-			continue
-		}
-		if s.Main {
-			main++
-		}
-		if s.Game {
-			game++
-		}
-	}
-	if main > MaxModMainEntries || game > MaxModGameEntries {
-		return fmt.Errorf("mod screens: %d main menu and %d game menu entries; the menus have %d and %d slots",
-			main, game, MaxModMainEntries, MaxModGameEntries)
 	}
 	registered := make([]ModScreen, 0, len(screens))
 	for _, row := range screens {
@@ -127,8 +104,16 @@ func (a *App) SetModScreens(screens []ModScreen) error {
 			registered = append(registered, row)
 		}
 	}
-	a.flow.modUI.screens = registered
-	a.flow.modUI.open = -1
+	f := a.flow
+	if f.screen == ScreenMod {
+		f.modUI.list = nil
+		f.closeModScreen()
+	}
+	f.modUI = modScreenState{screens: registered, open: -1}
+	if f.screen == ScreenGameMenu && f.menuPageRow().modEntries {
+		f.menuPress.Clear()
+		f.rebuildGameMenu(gameMenuRoot, 0)
+	}
 	a.hasMenu = false
 	return nil
 }
@@ -144,23 +129,91 @@ func (f *flow) modScreenIndexes(game bool) []int {
 	return out
 }
 
-// openModScreen shows screen i, remembering the screen it was opened from. row is
-// the in-game menu row to select again when the player comes back.
+// The index past the last screen opens the list. Mission actions stay on
+// their native pages and never become choices in the list.
+func (f *flow) modEntries(game bool, base []gameMenuRow) []int {
+	entries := f.modScreenIndexes(game)
+	if len(entries) == 0 {
+		return nil
+	}
+	visible := entries[:0]
+	for _, i := range entries {
+		kind := f.modUI.screens[i].Kind
+		if !kind.isAction() || kind == ModActionRestart && f.menuSurface != gameMenuTown && f.menuContext.LeaveToTown {
+			visible = append(visible, i)
+		}
+	}
+	room := 3 // the free corner beside the brooch
+	if game {
+		margin := gameMenuRowTop + gameMenuBottomMargin
+		if f.menuSurface == gameMenuMission && gameMenuHasRow(base, gameMenuKeys) {
+			margin = 2 * gameMenuRowTop
+		}
+		room = (frame.H-dialogShadowBand-margin)/gameMenuRowPitch - len(base)
+	}
+	if len(visible) <= room {
+		return visible
+	}
+	out := []int{len(f.modUI.screens)}
+	for _, i := range visible {
+		if f.modUI.screens[i].Kind.isAction() {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+func (f *flow) modEntryLabel(i int) string {
+	if i == len(f.modUI.screens) {
+		return f.word("menu.mods")
+	}
+	return f.modUI.screens[i].MenuLabel
+}
+
 func (f *flow) openModScreen(i int, back Screen, row int) {
-	if i < 0 || i >= len(f.modUI.screens) {
+	m := &f.modUI
+	if i < 0 || i > len(m.screens) {
 		return
 	}
-	f.modUI.open, f.modUI.back, f.modUI.returnRow = i, back, row
-	f.modUI.top, f.modUI.backPress, f.modUI.bar = 0, windowRun{}, scrollBarInput{}
+	m.back, m.returnRow = back, row
+	m.list, m.entries = nil, nil
+	if i == len(m.screens) {
+		var rows []PickerRow
+		for _, n := range f.modScreenIndexes(back == ScreenGameMenu) {
+			s := m.screens[n]
+			if s.Kind.isAction() {
+				continue
+			}
+			m.entries = append(m.entries, n)
+			rows = append(rows, PickerRow{Text: f.menuText(s.Mod + "  " + s.MenuLabel), Choosable: true})
+		}
+		m.list = NewPicker(rows)
+	}
+	f.showModPage(i)
+}
+
+func (f *flow) showModPage(i int) {
+	m := &f.modUI
+	m.open, m.top, m.lines = i, 0, nil
+	m.hover, m.press = 0, windowRun{}
+	m.focus = NewPicker(nil)
+	f.menuPress.Clear()
+	f.settingsHold = settingsHold{}
 	f.clearMessage()
 	f.setScreen(ScreenMod)
 }
 
-// closeModScreen returns to the screen the mod screen was opened from.
 func (f *flow) closeModScreen() {
-	back := f.modUI.back
-	f.modUI.open, f.modUI.top, f.modUI.backPress = -1, 0, windowRun{}
-	f.modUI.hover, f.modUI.press = 0, windowRun{}
+	m := &f.modUI
+	if m.list != nil && m.open < len(m.screens) {
+		f.showModPage(len(m.screens))
+		return
+	}
+	back := m.back
+	f.menuPress.Clear()
+	f.settingsHold = settingsHold{}
+	m.open, m.top, m.lines, m.focus, m.list, m.entries = -1, 0, nil, nil, nil, nil
+	m.hover, m.press = 0, windowRun{}
 	f.clearMessage()
 	if back == ScreenGameMenu {
 		f.setScreen(ScreenGameMenu)
@@ -171,16 +224,32 @@ func (f *flow) closeModScreen() {
 	f.setScreen(back)
 }
 
-// The mod screen's page, in the fixed 640x480 frame.
-var (
-	modPanel      = image.Rect(80, 32, 560, 448) // whole frame tiles (MENU-077)
-	modTitleBox   = image.Rect(128, 72, 512, 104)
-	modBodyBox    = image.Rect(124, 116, 504, 348)
-	modBackButton = image.Rect(260, 366, 380, 396)
-)
+func (f *flow) modDialog() dialogGeometry {
+	g := newDialogGeometry(gameOptionsDialog.W(), 424)
+	// A page without a mod ID centres the body alone.
+	if m := &f.modUI; m.open < 0 || m.open < len(m.screens) && m.screens[m.open].Mod == "" {
+		g.Rectangle = g.Add(image.Pt(dialogShadowBand/2, dialogShadowBand/2))
+	}
+	return g
+}
+
+func (g dialogGeometry) readingArea() image.Rectangle {
+	body := g.Body()
+	return g.Rect(44, 84, body.Dx()-56, body.Dy()-100)
+}
+
+func (g dialogGeometry) closeButton() image.Rectangle {
+	mid, y := g.Body().Dx()/2, g.Body().Dy()-82
+	return g.Rect(mid-60, y, mid+60, y+30)
+}
+
+func (f *flow) modListBox() listBox {
+	body := f.modDialog().readingArea()
+	pitch := max(24, listRowPitch(f.menuFont))
+	return listAtPitch(body, max(1, (body.Dy()-listBottomExtra)/pitch), pitch)
+}
 
 const (
-	modScrollBarX     = 512
 	modIndent         = 14
 	modEntryW         = 200
 	modEntryH         = 28
@@ -230,7 +299,7 @@ func (a *App) modTextLines(s string, width int) []string {
 
 // modLines lays the open screen's body out as lines.
 func (a *App) modLines(s ModScreen) []modLine {
-	width := modBodyBox.Dx()
+	width := a.flow.modDialog().readingArea().Dx()
 	var lines []modLine
 	switch s.Kind {
 	case ModScreenInfo:
@@ -275,7 +344,7 @@ func (a *App) modLines(s ModScreen) []modLine {
 
 // modVisibleLines is how many body lines the page shows at once.
 func (a *App) modVisibleLines() int {
-	n := modBodyBox.Dy() / a.modLineHeight()
+	n := a.flow.modDialog().readingArea().Dy() / a.modLineHeight()
 	if n < 1 {
 		return 1
 	}
@@ -287,7 +356,7 @@ func (a *App) modMaxTop() int {
 	if a.flow.modUI.open < 0 || a.flow.modUI.open >= len(a.flow.modUI.screens) {
 		return 0
 	}
-	over := len(a.modLines(a.flow.modUI.screens[a.flow.modUI.open])) - a.modVisibleLines()
+	over := len(a.pageLines()) - a.modVisibleLines()
 	if over < 0 {
 		return 0
 	}
@@ -304,25 +373,6 @@ func (a *App) modBackCaption() string {
 	return w.OK
 }
 
-// drawModText draws s with the page's font at (x, y), top left. The text is
-// converted to the install's code page as every other row is.
-func (a *App) drawModText(pix *image.RGBA, s string, x, y int) {
-	if s == "" {
-		return
-	}
-	if f := a.flow.menuFont; f != nil {
-		f.Draw(pix, a.flow.menuDisplayText(s), x, y, townShellText)
-		return
-	}
-	debugtext.Draw(pix, s, x, y)
-}
-
-// drawModCentered draws s centred in r.
-func (a *App) drawModCentered(pix *image.RGBA, s string, r image.Rectangle) {
-	at := a.modCentredAt(s, r)
-	a.drawModText(pix, s, at.X, at.Y)
-}
-
 // modCentredAt is the top left of s centred in r.
 func (a *App) modCentredAt(s string, r image.Rectangle) image.Point {
 	h := debugtext.LineHeight
@@ -332,134 +382,108 @@ func (a *App) modCentredAt(s string, r image.Rectangle) image.Point {
 	return image.Pt(r.Min.X+(r.Dx()-a.modMeasure(s))/2, r.Min.Y+(r.Dy()-h)/2)
 }
 
-// composeModScreen draws the page in the load window's frame, font and colours.
-// Its host decides whether the backing is transparent.
+func (a *App) pageLines() []modLine {
+	m := &a.flow.modUI
+	if m.lines == nil {
+		m.lines = a.modLines(m.screens[m.open])
+	}
+	return m.lines
+}
+
+func (f *flow) modPage() settingsPage {
+	m := &f.modUI
+	g := f.modDialog()
+	p := settingsPage{dialog: g, focus: m.focus, backdrop: true}
+	body := g.readingArea()
+	close := settingsControl{kind: settingsPush, rect: g.closeButton(), literal: true, label: f.menuWord("menu.mod_close"), commit: f.closeModScreen}
+	if m.open == len(m.screens) && m.list != nil {
+		p.title, p.titleSpan = f.menuWord("menu.mods"), g.Body().Dx()
+		box := f.modListBox()
+		if m.list.visibleRows() != box.Rows {
+			m.list.SetWindow(box.Rows)
+		}
+		entry := settingsControl{kind: settingsList, rect: box.Rect, box: box, list: m.list, openOnRelease: true}
+		entry.text = func(i, width int) string {
+			s := m.screens[m.entries[i]]
+			name := f.menuText(s.MenuLabel)
+			if f.menuFont != nil {
+				name = menuFit(f.menuFont).Fit(name, width*2/3)
+			}
+			return rowEnds(f.menuFont, f.menuText(s.Mod), name, width)
+		}
+		entry.commit = func() {
+			if n, ok := m.list.Choose(); ok {
+				f.showModPage(m.entries[n])
+			}
+		}
+		p.rows = func(*App) []settingsControl { return []settingsControl{entry, close} }
+		return p
+	}
+	if m.open < 0 || m.open >= len(m.screens) {
+		return p
+	}
+	s := m.screens[m.open]
+	if s.Mod != "" {
+		p.title, p.titleSpan = f.menuWord("menu.mods")+"   "+f.menuText(s.Mod), g.Body().Dx()
+		if f.menuFont != nil {
+			full := p.title
+			p.title = menuFit(f.menuFont).Fit(full, p.titleSpan-48)
+			if p.title != full {
+				p.titleHint = full
+			}
+		}
+	}
+	p.rows = func(a *App) []settingsControl {
+		if s.Mod == "" {
+			close.label, close.quiet = a.modBackCaption(), true
+		}
+		title := g.Rect(48, 40, g.Body().Dx()-48, 72)
+		rows := []settingsControl{{kind: settingsHeading, rect: title, label: a.fitModText(s.Title, title.Dx()), hint: f.menuText(s.Title)}}
+		lines := a.pageLines()
+		top := min(m.top, a.modMaxTop())
+		pitch := a.modLineHeight()
+		for i, l := range lines[top:min(top+a.modVisibleLines(), len(lines))] {
+			y := body.Min.Y + i*pitch
+			x := body.Min.X + modIndent
+			if l.indent {
+				x += body.Dx() * modTableLabelFrac / 12
+			}
+			rows = append(rows, settingsControl{kind: settingsValue, rect: image.Rect(body.Min.X, y, body.Max.X, y+pitch),
+				label: l.left, value: l.right, labelAt: image.Pt(x, y)})
+		}
+		return append(rows, close)
+	}
+	p.scroll = func(a *App) (scrollOwner, bool) {
+		limit := a.modMaxTop()
+		r := image.Rect(body.Max.X+8, body.Min.Y, body.Max.X+8+widgetSpriteSize, body.Max.Y)
+		return scrollOwner{Bar: lineBar(r, m.top, limit, 0), Spec: modScreenList, Visible: a.modVisibleLines(), Set: func(n int) { m.top = n }}, limit > 0
+	}
+	p.scrollKeys = func(a *App, in appInput) bool {
+		m.top = textTop(modScreenList, in, m.top, a.modVisibleLines(), a.modMaxTop())
+		return in.Up || in.Down || in.Home || in.End || in.PageUp || in.PageDown
+	}
+	return p
+}
+
 func (a *App) composeModScreen() (*image.RGBA, error) {
-	f := a.flow
-	if f.modUI.open < 0 || f.modUI.open >= len(f.modUI.screens) {
+	p, ok := a.flow.settingsPage()
+	if !ok {
 		return nil, fmt.Errorf("no mod screen is open")
 	}
-	s := f.modUI.screens[f.modUI.open]
-	pix := image.NewRGBA(image.Rect(0, 0, frame.W, frame.H))
-	f.menuPlacement().backdrop.paint(a, pix)
-	spec := Dialog{Box: pix.Bounds(), Frames: []dialogFrame{{Spec: windowFrame(modPanel, f.menuArt)}}}
-	font := f.menuFont
-	// Each text is a line of the dialog in the install's code page; without
-	// the install font the debug text draws it as given over the dialog.
-	put := func(s string, x, y int) {
-		if s == "" {
-			return
-		}
-		if font != nil {
-			s = f.menuDisplayText(s)
-		}
-		spec.Lines = append(spec.Lines, dialogLine{Runs: []inkRun{{Text: s}}, At: image.Pt(x, y), Ink: townShellText})
-	}
-	centred := func(s string, r image.Rectangle) {
-		at := a.modCentredAt(s, r)
-		put(s, at.X, at.Y)
-	}
-	centred(a.fitModText(s.Title, modTitleBox.Dx()), modTitleBox)
-
-	lines := a.modLines(s)
-	pitch, visible := a.modLineHeight(), a.modVisibleLines()
-	top := f.modUI.top
-	if max := len(lines) - visible; top > max {
-		top = max
-	}
-	if top < 0 {
-		top = 0
-	}
-	labelW := modBodyBox.Dx() * modTableLabelFrac / 12
-	for i := 0; i < visible && top+i < len(lines); i++ {
-		l := lines[top+i]
-		y := modBodyBox.Min.Y + i*pitch
-		x := modBodyBox.Min.X
-		switch s.Kind {
-		case ModScreenList:
-			put(l.left, x, y)
-			put(l.right, x+modIndent, y)
-		case ModScreenTable:
-			put(l.left, x, y)
-			put(l.right, x+labelW+modIndent, y)
-		default:
-			put(l.left, x, y)
-		}
-	}
-	pointer, pointerOK := a.pointerFrame()
-	if len(lines) > visible {
-		bar := a.modBar(top).withPointer(pointer, pointerOK)
-		spec.Bar = &bar
-	}
-	inside := pointerOK && pointer.In(modBackButton)
-	back := pushButton{Rect: modBackButton, Label: a.modBackCaption(), Literal: true,
-		Hover: inside, Inside: inside, Pressed: f.modUI.backPress.Pressed(0)}
-	if font == nil {
-		centred(back.Label, back.Rect)
-		back.Label = ""
-	}
-	spec.Pushes = []pushButton{back}
-	paintDialog(pix, font, a.media.scroll, spec, layoutDialog(spec, font), pointer, pointerOK)
-	if font == nil {
-		for _, ln := range spec.Lines {
-			debugtext.Draw(pix, ln.Runs[0].Text, ln.At.X, ln.At.Y)
-		}
-	}
-	return pix, nil
+	return a.settingsPicture(p), nil
 }
 
-// modBar is the mod screen's bar: the shared vertical bar over the body's
-// top-line positions.
-func (a *App) modBar(top int) vScrollBar {
-	return lineBar(image.Rect(modScrollBarX, modBodyBox.Min.Y, modScrollBarX+widgetSpriteSize, modBodyBox.Max.Y), top, a.modMaxTop(), 0)
-}
-
-// drawModButton draws a mod page button through the shared painter. A label
-// in the page's own text is converted to the install's code page; without
-// the install font the fallback text is centred over the bevel.
-func (a *App) drawModButton(pix *image.RGBA, b pushButton, convert bool) {
+func (a *App) drawSettingsPush(pix *image.RGBA, b pushButton) {
 	font := a.flow.menuFont
 	if font == nil {
 		label := b.Label
 		b.Label = ""
 		drawPushButton(pix, nil, b)
-		a.drawModCentered(pix, label, b.Rect)
+		at := a.modCentredAt(label, b.Rect)
+		debugtext.Draw(pix, label, at.X, at.Y)
 		return
-	}
-	if convert {
-		b.Label = a.flow.menuDisplayText(b.Label)
 	}
 	drawPushButton(pix, font, b)
-}
-
-// stepModScreen drives an open mod screen: the text's keys and the wheel
-// scroll, and Enter, Escape or a click on the back control return.
-func (a *App) stepModScreen(in appInput) {
-	f := a.flow
-	if f.modUI.open < 0 || f.modUI.open >= len(f.modUI.screens) {
-		return
-	}
-	f.modUI.top = textTop(modScreenList, in, f.modUI.top, a.modVisibleLines(), a.modMaxTop())
-	window := windowSpec{Controls: []controlSpec{{Rect: modBackButton}}, Sound: a.controlClick}
-	if _, enter := f.modUI.backPress.enter(window, in); enter {
-		f.closeModScreen()
-		a.syncViewerLayout()
-		return
-	}
-	p, inFrame := a.windowToNativeFrame(in.CursorX, in.CursorY)
-	if a.modMaxTop() > 0 {
-		owner := scrollOwner{Bar: a.modBar(f.modUI.top), Spec: modScreenList, Visible: a.modVisibleLines(),
-			Set: func(n int) { f.modUI.top = n }}
-		f.modUI.bar.drive(&owner, p, inFrame, in)
-		if f.modUI.bar.active() {
-			return
-		}
-	}
-	id, onBack := window.at(p, inFrame)
-	if _, activated := f.modUI.backPress.point(window, in, id, onBack); activated {
-		f.closeModScreen()
-		a.syncViewerLayout()
-	}
 }
 
 // modMenuEntryRects are the rectangles of the main menu's mod entries, stacked
@@ -476,12 +500,15 @@ func modMenuEntryRects(n int) []image.Rectangle {
 // drawModMenuEntries paints the main menu's mod entries onto a composed frame.
 func (a *App) drawModMenuEntries(pix *image.RGBA) {
 	f := a.flow
-	idx := f.modScreenIndexes(false)
+	idx := f.modEntries(false, nil)
 	for k, r := range modMenuEntryRects(len(idx)) {
 		over := f.modUI.hover == k+1
-		label := a.fitModText(f.modUI.screens[idx[k]].MenuLabel, r.Dx()-12)
-		a.drawModButton(pix, pushButton{Rect: r, Label: label, Literal: true, Hover: over, Inside: over,
-			Pressed: f.modUI.press.Pressed(k + 1)}, true)
+		label := a.fitModText(f.modEntryLabel(idx[k]), r.Dx()-12)
+		if f.menuFont != nil {
+			label = f.menuText(label)
+		}
+		a.drawSettingsPush(pix, pushButton{Rect: r, Label: label, Literal: true, Hover: over, Inside: over,
+			Focus: f.modUI.press.taken && f.modUI.press.focus == k+1, Pressed: f.modUI.press.Pressed(k + 1)})
 	}
 }
 
@@ -494,13 +521,23 @@ func (a *App) fitModText(s string, width int) string {
 // took the pointer event.
 func (a *App) stepModMenu(in appInput) bool {
 	f := a.flow
-	idx := f.modScreenIndexes(false)
+	idx := f.modEntries(false, nil)
 	if len(idx) == 0 {
 		return false
 	}
 	window := windowSpec{Sound: a.controlClick}
 	for k, r := range modMenuEntryRects(len(idx)) {
 		window.Controls = append(window.Controls, controlSpec{ID: k + 1, Rect: r})
+	}
+	if by := windowWalk(in); by != 0 {
+		f.modUI.press.Clear()
+		f.modUI.press.take(window.walk(f.modUI.press.focus, by))
+		a.hasMenu = false
+		return true
+	}
+	if in.Enter && f.modUI.press.taken {
+		f.openModScreen(idx[f.modUI.press.focus-1], ScreenMenu, 0)
+		return true
 	}
 	hit, _ := window.at(a.windowToNativeFrame(in.CursorX, in.CursorY))
 	if hit != f.modUI.hover {
@@ -527,7 +564,7 @@ func (a *App) stepModMenu(in appInput) bool {
 // modEntryPoint is a window pixel inside main menu mod entry k (from zero), for
 // a caller driving the menu with the pointer.
 func (a *App) modEntryPoint(k int) (int, int, error) {
-	rects := modMenuEntryRects(len(a.flow.modScreenIndexes(false)))
+	rects := modMenuEntryRects(len(a.flow.modEntries(false, nil)))
 	if k < 0 || k >= len(rects) {
 		return 0, 0, fmt.Errorf("main menu has no mod entry %d", k)
 	}
@@ -539,8 +576,7 @@ func (a *App) modEntryPoint(k int) (int, int, error) {
 	return x, y, nil
 }
 
-// HeadlessModEntryPoint is a window pixel inside main menu mod entry k, counting
-// from zero in registration order, or an error naming why there is none.
+// HeadlessModEntryPoint addresses visible buttons. The list has one opener.
 func (a *App) HeadlessModEntryPoint(k int) (int, int, error) {
 	if a == nil || a.flow == nil {
 		return 0, 0, fmt.Errorf("headless mod entry point: nil application")
@@ -557,7 +593,8 @@ func (a *App) HeadlessModBackPoint() (int, int, error) {
 	if a == nil || a.flow == nil || a.flow.screen != ScreenMod {
 		return 0, 0, fmt.Errorf("headless mod back point: no mod screen is open")
 	}
-	x, y, ok := a.nativeFrameToWindow(modBackButton.Min.Add(modBackButton.Max).Div(2))
+	r := a.flow.modDialog().closeButton()
+	x, y, ok := a.nativeFrameToWindow(r.Min.Add(r.Max).Div(2))
 	if !ok {
 		return 0, 0, fmt.Errorf("the back control has no window pixel at this placement")
 	}
@@ -566,16 +603,25 @@ func (a *App) HeadlessModBackPoint() (int, int, error) {
 
 func init() {
 	screenHandlers[ScreenMod] = ScreenHandler{
-		Name:     "mod",
+		Name: "mod",
+		List: func(f *flow) *Picker {
+			if f.modUI.open == len(f.modUI.screens) {
+				return f.modUI.list
+			}
+			return nil
+		},
 		Escape:   (*flow).closeModScreen,
 		Music:    keepsMusic,
 		OverMenu: func(f *flow) bool { return f.modUI.back == ScreenGameMenu },
-		Panel:    func(*flow) (image.Rectangle, bool) { return modPanel, false },
+		Panel:    func(f *flow) (image.Rectangle, bool) { return f.modDialog().Rectangle, true },
+		Tip:      (*App).settingsTooltip,
 		Step: func(a *App, in *appInput, now time.Time) bool {
 			if a.flow.modUI.back == ScreenGameMenu {
 				a.holdMapUnderMenu(*in, now)
 			}
-			a.stepModScreen(*in)
+			if p, ok := a.flow.settingsPage(); ok {
+				a.stepSettingsPage(p, *in)
+			}
 			return false
 		},
 		Compose: func(a *App) (*image.RGBA, error) { return a.composeModScreen() },

@@ -23,8 +23,8 @@ func TestMenuPageAddedAsRowOpensAppliesAndClosesThroughTheOnePath(t *testing.T) 
 				rows = append(rows, gameMenuRow{Label: fmt.Sprintf("Item %d", i+1), Literal: true, Status: true})
 			}
 			return append(rows,
-				gameMenuRow{Label: "OK", Fallback: 'O', Action: gameMenuPageReturn, Enabled: true},
-				gameMenuRow{Label: "Cancel", Fallback: 'C', Action: gameMenuOptionsCancel, Enabled: true},
+				gameMenuRow{bounds: dialog.Rect(40, 140, 140, 164), Label: "OK", Fallback: 'O', Action: gameMenuPageReturn, Enabled: true},
+				gameMenuRow{bounds: dialog.Rect(180, 140, 280, 164), Label: "Cancel", Fallback: 'C', Action: gameMenuOptionsCancel, Enabled: true},
 			)
 		},
 		open: func(*flow) {
@@ -50,12 +50,6 @@ func TestMenuPageAddedAsRowOpensAppliesAndClosesThroughTheOnePath(t *testing.T) 
 				dialog:    dialog,
 				titleSpan: dialog.Body().Dx(),
 				title:     "Mod Settings",
-				rect: func(action gameMenuAction) image.Rectangle {
-					if action == gameMenuOptionsCancel {
-						return dialog.Rect(180, 140, 280, 164)
-					}
-					return dialog.Rect(40, 140, 140, 164)
-				},
 				control: func(_ *App, row gameMenuRow, c *settingsControl) {
 					if row.Status {
 						c.kind = settingsHidden

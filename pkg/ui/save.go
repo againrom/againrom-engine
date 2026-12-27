@@ -89,20 +89,13 @@ func (f *flow) menuRows() []gameMenuRow {
 	return nil
 }
 
-// withModRows appends one row for each mod screen placed in the in-game menu.
-// Without a mod screen the list is returned as it came.
 func (f *flow) withModRows(rows []gameMenuRow) []gameMenuRow {
-	for _, i := range f.modScreenIndexes(true) {
+	for _, i := range f.modEntries(true, rows) {
 		action := gameMenuModScreen
-		if f.modUI.screens[i].Kind.isAction() {
-			// An action entry belongs to a mission that can be left for its
-			// town; the town menu and any other mission have no such row.
-			if f.modUI.screens[i].Kind == ModActionAbandon || f.menuSurface == gameMenuTown || !f.menuContext.LeaveToTown {
-				continue
-			}
+		if i < len(f.modUI.screens) && f.modUI.screens[i].Kind.isAction() {
 			action = gameMenuModAction
 		}
-		label, width := f.fitMenuRowLabel(f.menuDisplayText(f.modUI.screens[i].MenuLabel))
+		label, width := f.fitMenuRowLabel(f.menuDisplayText(f.modEntryLabel(i)))
 		rows = append(rows, gameMenuRow{
 			Label:   label,
 			Action:  action,
@@ -205,6 +198,7 @@ func (f *flow) refreshGameMenuGates() {
 
 func (f *flow) rebuildGameMenu(page gameMenuPage, selection int) {
 	if f.menuPage != page {
+		f.menuPress.Clear()
 		f.settingsHold = settingsHold{}
 		f.dropMenuPage()
 		f.menuPage = page

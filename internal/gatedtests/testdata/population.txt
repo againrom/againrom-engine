@@ -14,6 +14,7 @@ pkg/game.TestInstalledMissionTenOwnNameInUnitCard
 pkg/game.TestInstalledUnitRemarksFrames
 pkg/game.TestMissionFrameInstalledHeights
 pkg/game.TestMockShots touched
+pkg/game.TestReleaseModPageFromFileUsesSettingsWindow
 pkg/game.TestReleaseSecondGameMissionMagePaletteInputs
 pkg/game.TestReleaseSecondGameInnFollowsTheInstalledProfileData
 pkg/game.TestReleaseShopStockMultiplierDefaultMatchesMain

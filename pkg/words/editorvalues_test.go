@@ -45,3 +45,21 @@ func TestEditorKeptMessageSaysNothingWasLost(t *testing.T) {
 		t.Fatalf("en: %q", got)
 	}
 }
+
+func TestEditorScreensHelpExplainsOverflowAndMissionActions(t *testing.T) {
+	for _, tc := range []struct{ lang, scroll, abandon, restart, limit string }{
+		{"en", "scroll", "Abandon", "Restart", "up to "},
+		{"ru", "прокрут", "Покинуть", "Начать", "до "},
+	} {
+		b := For(tc.lang)
+		help := b.Text("editor.screens.help")
+		for _, word := range []string{b.Text("menu.mods"), tc.scroll, tc.abandon, tc.restart} {
+			if !strings.Contains(help, word) {
+				t.Errorf("%s: missing %q in %q", tc.lang, word, help)
+			}
+		}
+		if strings.Contains(help, tc.limit+"3") || strings.Contains(help, tc.limit+"2") {
+			t.Errorf("%s: obsolete menu limits in %q", tc.lang, help)
+		}
+	}
+}

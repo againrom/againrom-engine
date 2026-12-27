@@ -373,7 +373,7 @@ func TestNativeMissionModPageUsesSharedHost(t *testing.T) {
 	if place.Scale() != 1 || r.Min != image.Pt((1024-r.Dx())/2, (768-r.Dy())/2) {
 		t.Fatalf("mod page placement %v scale %v", r, place.Scale())
 	}
-	x, y, ok := a.nativeFrameToWindow(modBackButton.Min.Add(modBackButton.Size().Div(2)))
+	x, y, ok := a.nativeFrameToWindow(a.flow.modDialog().closeButton().Min.Add(a.flow.modDialog().closeButton().Size().Div(2)))
 	if !ok {
 		t.Fatal("mod Back button is not represented")
 	}
@@ -429,7 +429,7 @@ func TestMissionMenuRectIsTheShownWindowsPanel(t *testing.T) {
 		t.Fatalf("load rectangle %v, want %v", got, want)
 	}
 	f.screen = ScreenMod
-	if got, want := a.missionMenuRect(), windowFrame(modPanel, f.menuArt).rect(); got != want {
+	if got, want := a.missionMenuRect(), image.Rect(80, 32, 568, 456); got != want {
 		t.Fatalf("mod rectangle %v, want %v", got, want)
 	}
 }

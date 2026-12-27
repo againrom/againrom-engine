@@ -20,15 +20,11 @@ func (f *flow) initSoundTracks() {
 }
 
 func (f *flow) soundTrackAt(p image.Point) int {
-	if f.soundOptions.list == nil {
+	entry, ok := soundTrackBox(f.menuFont).visibleEntryAt(f.soundOptions.list, p)
+	if !ok {
 		return -1
 	}
-	row, ok := soundTrackBox(f.menuFont).RowAt(p)
-	top, count := f.soundOptions.list.Visible()
-	if !ok || row >= count {
-		return -1
-	}
-	return top + row
+	return entry
 }
 
 func (f *flow) focusMusicTracks() {

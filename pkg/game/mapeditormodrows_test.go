@@ -230,9 +230,8 @@ func TestModScreensPageEditsScreens(t *testing.T) {
 	}
 }
 
-// A file kept as it is stays byte-equal, a menu with no room refuses the
-// screen, and a save names the screen whose text is missing.
-func TestModScreensPageKeepsFileSlotsAndGatesSave(t *testing.T) {
+// A no-op keeps the file intact. A save names the screen missing text.
+func TestModScreensPageKeepsFileAndGatesSave(t *testing.T) {
 	x, s, _ := charactersPage(t, "en")
 	src := "# screens\n[[screen]]\nkey = \"about\"  # note\nkind = \"info\"\ntitle = \"t\"\nmenu = \"m\"\nplace = \"game\"\ntext = [\"p\"]\n"
 	strs := "t = \"Title\"\nm = \"Menu\"\np = \"Text\"\n"
@@ -245,12 +244,13 @@ func TestModScreensPageKeepsFileSlotsAndGatesSave(t *testing.T) {
 	if err := s.modRowsGate(screensRows); err != nil {
 		t.Fatal(err)
 	}
-	pageStep(t, s, ui.ModScreensScope, screensAddKey, "")
-	pageStep(t, s, ui.ModScreensScope, screensAddKey, "")
-	pageStep(t, s, ui.ModScreensScope, screensAddKey, "")
-	pageStep(t, s, ui.ModScreensScope, screensAddKey, "")
-	pageRefused(t, s, ui.ModScreensScope, screensAddKey, "", "place")
-	pageRefused(t, s, ui.ModScreensScope, "screen.1.place", "1", "slots")
+	for range 9 {
+		pageStep(t, s, ui.ModScreensScope, screensAddKey, "")
+	}
+	pageStep(t, s, ui.ModScreensScope, "screen.1.place", "1")
+	if err := s.modRowsGate(screensRows); err != nil {
+		t.Fatal(err)
+	}
 	delete(s.workspace.Project.Files, mod.StringsFile("ru"))
 	s.workspace.Project.Files[mod.StringsFile("en")] = []byte("t = \"Title\"\nm = \"Menu\"\n")
 	if err := s.modRowsGate(screensRows); err == nil || !strings.Contains(err.Error(), "about") || !strings.Contains(err.Error(), "\"p\"") {

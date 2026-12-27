@@ -64,8 +64,7 @@ func TestScreenDataFileRefusalsNameModFileAndLine(t *testing.T) {
 	}
 }
 
-func TestMenuSlotsAreSharedAcrossMods(t *testing.T) {
-	// Two mods each fill part of the main menu; the second does not fit.
+func TestMenusKeepModOrderAcrossMods(t *testing.T) {
 	mk := func(id string, n int) map[string]string {
 		var b strings.Builder
 		for i := 0; i < n; i++ {
@@ -78,9 +77,13 @@ func TestMenuSlotsAreSharedAcrossMods(t *testing.T) {
 			"text/en/strings.toml": screenStrings,
 		}
 	}
-	_, err := Load(makeMods(t, map[string]map[string]string{"a": mk("a", 2), "b": mk("b", 2)}), "rom1-en", nil, Options{})
-	if err == nil || !strings.Contains(err.Error(), `mod "b": data/screens.toml:`) || !strings.Contains(err.Error(), `does not fit: the main menu has 3 slots`) {
-		t.Fatalf("%v", err)
+	res, err := Load(makeMods(t, map[string]map[string]string{"a": mk("a", 5), "b": mk("b", 5)}), "rom1-en", nil, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := res.Screens.Screens
+	if len(rows) != 10 || rows[4].Mod != "a" || rows[5].Mod != "b" || rows[9].Key != "s4" {
+		t.Fatalf("rows %+v", rows)
 	}
 }
 

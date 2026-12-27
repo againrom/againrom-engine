@@ -1,54 +1,12 @@
 package ui
 
-import (
-	"image"
-)
-
-// gameOptionRect places controls inside the snapped Game Options frame.
-// The checkboxes, radio groups and slider keep MENU-073's 24-pixel rows; the
-// engine's own controls fit around them. The page's frame is one tile row
-// taller than the original's for the engine's rows; every original control
-// keeps its offset from the frame's top edge and OK and Cancel keep the
-// frame's bottom margin. An option's rectangle is its table row's.
-func gameOptionRect(action gameMenuAction) image.Rectangle {
-	g := gameOptionsDialog
-	w := g.Body().Dx()
-	if o, ok := actionOption(action); ok {
-		r := gameOptionTable[o].rect
-		return g.Rect(r.Min.X, r.Min.Y, r.Max.X, r.Max.Y)
-	}
-	switch action {
-	case gameMenuSpeedDown, gameMenuSpeedUp:
-		return g.Rect(24, 76, 216, 100)
-	case gameMenuTooltipDelay:
-		return g.Rect(24, 228, 234, 248)
-	case gameMenuToggleTips:
-		return g.Rect(240, 104, 456, 128)
-	case gameMenuTimedAutosave:
-		return g.Rect(24, 340, 234, 364)
-	case gameMenuAutosaveMinutes:
-		return g.Rect(24, 364, 234, 388)
-	case gameMenuPageReturn:
-		return g.Rect(w/7, 436, 3*w/7, 460)
-	case gameMenuOptionsCancel:
-		return g.Rect(4*w/7, 436, 6*w/7, 460)
-	}
-	return image.Rectangle{}
-}
+import "image"
 
 // gameOptionSpeedLabel is the slider's caption rectangle.
 func gameOptionSpeedLabel() image.Rectangle { return gameOptionsDialog.Rect(24, 48, 216, 72) }
 
-// gameOptionRadioRect is a radio group's rows: three 24-pixel rows at the
-// bottom of its rectangle, under the group caption.
-func gameOptionRadioRect(action gameMenuAction) image.Rectangle {
-	r := gameOptionRect(action)
+func optionRadioRows(r image.Rectangle) image.Rectangle {
 	return image.Rect(r.Min.X, r.Max.Y-3*24, r.Max.X, r.Max.Y)
-}
-
-// gameOptionChoiceRect is radio row choice of a group.
-func gameOptionChoiceRect(action gameMenuAction, choice int) image.Rectangle {
-	return choiceGroup{Rect: gameOptionRadioRect(action)}.RowRect(choice)
 }
 
 // isGameOptionButton reports the push buttons among the page's rows.
@@ -87,7 +45,7 @@ func gameOptionsPage(f *flow) settingsPage {
 	}
 	g := gameOptionsDialog
 	return settingsPage{dialog: g, titleSpan: g.Body().Dx(), title: f.gameOptions.Words.Title,
-		rect: gameOptionRect, control: (*App).gameOptionsControl, enterOK: true}
+		control: (*App).gameOptionsControl, enterOK: true}
 }
 
 // gameOptionsControl is a Game Options row's control. The speed slider is
@@ -95,7 +53,7 @@ func gameOptionsPage(f *flow) settingsPage {
 func (a *App) gameOptionsControl(row gameMenuRow, c *settingsControl) {
 	f, r := a.flow, c.rect
 	if row.Status {
-		*c = settingsControl{kind: settingsCaption, rect: gameOptionSpeedLabel(), label: row.Label}
+		*c = settingsControl{kind: settingsCaption, rect: r, label: row.Label}
 		return
 	}
 	d, w := f.gameOptions.draft, f.gameOptions.Words
@@ -116,7 +74,7 @@ func (a *App) gameOptionsControl(row gameMenuRow, c *settingsControl) {
 	case isRadioAction(row.Action):
 		o := GameOption(row.Action - gameMenuDayNight)
 		c.kind, c.label = settingsRadio, w.Labels[o]
-		c.group = choiceGroup{Kind: choiceRadio, Rect: gameOptionRadioRect(row.Action), Labels: w.Choices[o][:3],
+		c.group = choiceGroup{Kind: choiceRadio, Rect: optionRadioRows(r), Labels: w.Choices[o][:3],
 			Selected: f.optionValues()[o], Off: f.gameOptions.Radios[0], On: f.gameOptions.Radios[1]}
 		c.set = func(n int) int { f.setDraftOption(o, n); rebuild(); return n }
 	case isGameOptionButton(row.Action):
