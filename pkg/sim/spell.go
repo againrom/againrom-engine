@@ -2316,7 +2316,7 @@ func (w *World) retainedBookRefusal(ci int, c bookCast) string {
 // admission tests no sight (MAGIC-340, MAGIC-348, MAGIC-REACH-178).
 func (w *World) approachRefusal(ci int, c bookCast) string {
 	r := retainedRequest(ci, c)
-	r.sightUnasked = !w.castApproachPursues(w.entities[ci])
+	r.sightUnasked = !w.castApproachPursues(w.entities[ci]) || w.walkingCast(ci, c)
 	r.aim.anyState = w.handCast(ci, c)
 	return w.castRefusal(r, false)
 }

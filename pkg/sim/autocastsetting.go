@@ -316,9 +316,11 @@ func (w *World) notePreparedCast(c bookCast) {
 	if c.AtCell || ti < 0 {
 		return
 	}
-	w.entities[ti].blessPrepared = 0
+	w.entities[ti].blessPrepared, w.entities[ti].teleportPrepared = 0, 0
 	if c.Spell == w.blessingSpell() {
 		w.entities[ti].blessPrepared = w.tick + 1
+	} else if ci := indexOfEntity(w.entities, c.Caster); ci >= 0 && w.orderedTeleport(w.entities[ci], c.Target, c.Spell) {
+		w.entities[ti].teleportPrepared = w.tick + 1
 	}
 }
 
@@ -335,6 +337,9 @@ type PreparedCast struct {
 func (w *World) PreparedCasts() []PreparedCast {
 	var out []PreparedCast
 	for _, e := range w.entities {
+		if e.teleportPrepared != 0 {
+			out = append(out, PreparedCast{Target: e.ID, Spell: w.spellIDOfArm(teleportArm), Clock: uint32(e.teleportPrepared - 1)})
+		}
 		if e.blessPrepared != 0 {
 			out = append(out, PreparedCast{Target: e.ID, Spell: w.blessingSpell(), Clock: uint32(e.blessPrepared - 1)})
 		}

@@ -49,6 +49,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A save marked as being in town now opens in town even if its header still names a mission.
 - [BASE] Loading a damaged save now reports an error if a weapon points to the wrong kind of record for its spell.
 - [BASE] After the `#show map` cheat the cards of enemy people stay open in the next missions and after a load, until `#hide map`, as in the original. Before, the command had to be given again.
+- [ROM2] When a player leaves a team match, a rune still carried returns home as that player is removed. A rune dropped before then stays on the ground.
+- [ROM2] After a failed escape, a computer mage can walk into Teleport range of the original target.
+- [ROM2] After loading a save, a computer fighter who reached the end of his route can still attack nearby enemies even when the occupied goal is several cells away.
+- [ROM2] A mission save now records the speed of a unit on its current cell. Loading an idle unit no longer gives it an extra order.
+- [BASE] Loading a save made while reading two scrolls now keeps the first spell separate from the scroll in hand when both spells can be identified.
 
 ### For map makers and modders
 

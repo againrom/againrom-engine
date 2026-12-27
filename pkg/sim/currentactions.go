@@ -174,6 +174,12 @@ func (w *World) currentActionKey(id EntityID, kind AttackTargetKind) uint32 {
 
 func (w *World) syncCurrentActorOrder(i int) {
 	e := &w.entities[i]
+	if order := w.savedOrder(e.ID); order != nil && order.FallenSlot != 0 {
+		if !e.Alive() {
+			return
+		}
+		order.FallenSlot, order.FallenTarget = 0, 0
+	}
 	if order := w.savedOrder(e.ID); order != nil && (!order.Authored || e.HasAttackTarget || order.State == 3 || order.Raw[0xc]|order.Raw[0xd]|order.Raw[0xe]|order.Raw[0xf] != 0) {
 		id, kind, _ := e.RequestedAttackTarget()
 		*order = ProjectActorOrderTargets(*e, *order, w.QueuedVictimWord(*e, *order, w.currentActionKey(id, kind)), w.currentActionKey(e.EscortTarget, AttackTargetUnit))

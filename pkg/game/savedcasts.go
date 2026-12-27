@@ -79,7 +79,12 @@ func savedCastsOf(r *sav.DocumentRecordData, id sim.EntityID, command, action, p
 	}
 	add := func(c sim.OriginalBookCast, spell, target uint32, x, y int32) {
 		number, known := sources.spells[spell]
-		if scroll != nil && (!known || number == uint32(scrollID)) {
+		if c.Spent {
+			if !known || number == 0 || number > 255 {
+				return
+			}
+			c.Scroll = &sim.ItemInstance{Code: 0xe00, Kind: 4, Effects: []sim.ItemEffect{{Kind: 41, Operand: number}}}
+		} else if scroll != nil && (!known || number == uint32(scrollID)) {
 			number, known, c.Scroll = uint32(scrollID), true, scroll
 		}
 		if !known || number > 0xffff {
@@ -93,6 +98,15 @@ func savedCastsOf(r *sav.DocumentRecordData, id sim.EntityID, command, action, p
 			c.X, c.Y = 0, 0
 		}
 		casts = append(casts, c)
+	}
+	orderedKey := binary.LittleEndian.Uint32(order[0x30:])
+	if scroll != nil && cast && phase == 5 && kind == 0 && progress == 2 && count > 0 && count <= 255 && (action == 0 || runs && orderedKey != value("U64") && orderedKey != 0) {
+		add(sim.OriginalBookCast{AtCell: order[0x5c] == 0, Countdown: uint8(count), Spent: true}, value("U64"), value("U5C"), int32(value("U60")), int32(value("U61")))
+		if number, ok := sources.spells[orderedKey]; ok {
+			queued := len(casts) != 0
+			add(sim.OriginalBookCast{AtCell: command == 0xe, Ordered: true, Queued: queued, Stored: !queued, Spent: !queued || number != uint32(scrollID), BeforeRestore: action == 0}, orderedKey, binary.LittleEndian.Uint32(order[0x28:]), int32(order[0x3c]), int32(order[0x3d]))
+		}
+		return casts, wait
 	}
 	retained := (kind == 8 || kind == 9) && binary.LittleEndian.Uint32(order[0x60:]) != 0
 	runningRetained := retained && kind == sim.CastOrderKind(action == 0xe)
@@ -117,7 +131,7 @@ func savedCastsOf(r *sav.DocumentRecordData, id sim.EntityID, command, action, p
 	default:
 		return casts, wait
 	}
-	add(c, binary.LittleEndian.Uint32(order[0x30:]), binary.LittleEndian.Uint32(order[0x28:]), int32(order[0x3c]), int32(order[0x3d]))
+	add(c, orderedKey, binary.LittleEndian.Uint32(order[0x28:]), int32(order[0x3c]), int32(order[0x3d]))
 	return casts, wait
 }
 

@@ -50,7 +50,9 @@ type SavedActorOrder struct {
 	Raw    [144]byte
 	Patrol []uint16
 	// Strike is the second game's blow record and pursuit stamp.
-	Strike SavedStrike
+	Strike       SavedStrike
+	FallenSlot   uint8
+	FallenTarget EntityID
 	// stoodDown marks a Move or Swarm 2 member whose state 1 walk a refusal
 	// stood down to State 0xc (AI-649); only the setters clear it. LOAD
 	// derives it from State 0xc in a Group at order 4 or 5.
@@ -111,6 +113,7 @@ type savedGroupState struct {
 
 func (o *SavedActorOrder) authorNative() {
 	o.Authored = true
+	o.FallenSlot, o.FallenTarget = 0, 0
 	o.RepairStage, o.EscortTarget, o.EscortBound = 0, 0, false
 }
 
@@ -260,6 +263,9 @@ func savedGroupsFault(s *savedGroupState, entities []Entity, dead []originalDead
 			return fmt.Errorf("sim: invalid saved actor order %d", o.Entity)
 		}
 		orders[o.Entity] = true
+		if o.FallenSlot != 0 && !o.validFallenSlot() {
+			return fmt.Errorf("sim: invalid fallen command for actor %d", o.Entity)
+		}
 		if o.EscortBound {
 			if o.Authored || o.RepairStage != 0 || o.State != 8 && o.State != 0x11 || !savedEscortBindingValid(o, entities, dead) {
 				return fmt.Errorf("sim: invalid saved escort binding for actor %d", o.Entity)

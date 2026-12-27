@@ -407,6 +407,10 @@ func (w *World) savedMoveGroup(id EntityID) bool {
 	return g != nil && g.AI[0x20] == orderMove
 }
 
+func (e Entity) ComputerMove(w *World) bool {
+	return w.savedMoveGroup(e.ID) && w.computerControlledUnit(e)
+}
+
 // setFormationOffset stores a member's displacement from its group's centre,
 // one signed word per axis, as the formation arm does before it adds the low
 // bytes (MOVE-216, R2-ENGINE-2311).
@@ -479,6 +483,35 @@ func (w *World) setSavedPatrol(members []int, point cell) {
 	}
 }
 
+const (
+	fallenPost    = 1
+	fallenVictim  = 0xc
+	fallenSubject = 0x10
+)
+
+func (o SavedActorOrder) validFallenSlot() bool {
+	return o.FallenSlot == fallenPost || o.FallenSlot == fallenVictim || o.FallenSlot == fallenSubject
+}
+
+func (w *World) fallenScriptOrder(i int, target EntityID, stop bool, span uint8) {
+	e := &w.entities[i]
+	o := w.ensureSavedOrder(i)
+	o.authorNative()
+	o.State, o.Patrol, o.settled = 0, nil, 0
+	w.syncSavedHold(i, scriptDwell)
+	w.noteCommandOrder(e.ID)
+	if stop {
+		w.latchPost(i)
+		binary.LittleEndian.PutUint16(o.Raw[:], packedCell(e.X, e.Y))
+		o.FallenSlot = fallenPost
+		return
+	}
+	o.FallenSlot, o.FallenTarget = fallenVictim, target
+	if span != 0 {
+		o.FallenSlot, o.Raw[0x70] = fallenSubject, span
+	}
+}
+
 func (w *World) cmdSavedGroupOrder(in ScriptInstant) {
 	if !in.HasGroup {
 		return
@@ -489,6 +522,9 @@ func (w *World) cmdSavedGroupOrder(in ScriptInstant) {
 	}
 	order := in.Args[0]
 	if order == subCommandDefend || order == subCommandFollow || order == subCommandAttack {
+		if !in.HasUnit || indexOfEntity(w.entities, in.Unit) < 0 {
+			return
+		}
 		if order == subCommandDefend {
 			w.cmdGroupEscort(in, actorStateDefend)
 		} else if order == subCommandFollow {
@@ -499,6 +535,9 @@ func (w *World) cmdSavedGroupOrder(in ScriptInstant) {
 		for _, g := range groups {
 			for _, i := range w.scriptOrdered(g) {
 				e := w.entities[i]
+				if !e.Alive() {
+					continue
+				}
 				o := w.ensureSavedOrder(i)
 				o.authorNative()
 				o.State = uint32(e.ActorState)
@@ -590,7 +629,11 @@ func (w *World) stopSavedGroupMembers(group uint32) []int {
 	for _, g := range groups {
 		members := w.scriptOrdered(g)
 		setGroupWords(w, g, members, rowOrder, groupValues{order: orderNone})
-		for _, i := range w.standingOf(members) {
+		for _, i := range members {
+			if !w.entities[i].Alive() {
+				stopped = append(stopped, i)
+				continue
+			}
 			w.clearOrder(i)
 			w.retainCycleForState(i)
 			w.entities[i].clearGroupSpeed()

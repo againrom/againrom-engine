@@ -1568,6 +1568,9 @@ func (w *World) remove(gone []EntityID) bool {
 			if o.Strike.Attacker == id {
 				o.Strike.Attacker = 0
 			}
+			if o.FallenSlot != 0 && o.FallenTarget == id {
+				o.FallenSlot, o.FallenTarget = 0, 0
+			}
 			if o.EscortBound && o.EscortTarget == id {
 				// Retain the source key; its materialized binding expired.
 				o.EscortTarget, o.EscortBound = 0, false

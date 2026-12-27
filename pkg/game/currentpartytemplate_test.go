@@ -170,7 +170,7 @@ func TestAbsentPartyTemplateItemAbsenceYieldsToOrdinaryFields(t *testing.T) {
 				key, _ := savedStructureValue(weapon, "Identity")
 				weight, _ := savedStructureValue(weapon, "F4A")
 				effects, _ := savedObjectRefs(weapon, "Effects")
-				*weapon = literalItemRecord1115("Weapon", eqSwordCode, 1, key, effects, 0)
+				*weapon = literalItemRecord("Weapon", eqSwordCode, 1, key, effects, 0)
 				mustSetValue(weapon, "F4A", weight)
 				mustSetValue(weapon, "T0C", uint32(eqSwordCode&0x1f))
 				raw, err := savedObjectRaw(weapon, "W52", 24)

@@ -74,7 +74,7 @@ func itemMutationOpen(t *testing.T, defensive int32, shared bool) (*FrontEnd, *u
 		{Name: "S08", Value: 7}, {Name: "S09", Value: 11}, {Name: "S0A"},
 		{Name: "S0C", Value: 13}, {Name: "This", Value: 0x750001},
 	}})
-	weapon := literalItemRecord1115("Weapon", 0x0101, 1, itemMutationWeapon1115, effects, spell)
+	weapon := literalItemRecord("Weapon", 0x0101, 1, itemMutationWeapon1115, effects, spell)
 	newGroupSetValue1115(t, &weapon, "T0C", 1)
 	newGroupSetValue1115(t, &weapon, "F44", 2)
 	weaponIndex := appendRecord(weapon)
@@ -85,7 +85,7 @@ func itemMutationOpen(t *testing.T, defensive int32, shared bool) (*FrontEnd, *u
 		}
 	}
 	if shared {
-		other := appendRecord(literalItemRecord1115("Weapon", 0x0102, 1, 0x730002, nil, spell))
+		other := appendRecord(literalItemRecord("Weapon", 0x0102, 1, 0x730002, nil, spell))
 		literalSavedObjectRefs(t, &doc.Objects[doc.World.Sacks[0]-1], "Contents", []uint16{other}, true)
 	}
 	var err error

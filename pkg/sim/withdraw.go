@@ -71,9 +71,35 @@ func (w *World) withdrawalArm(i int) (withdrawArm, []int) {
 	return withdrawNone, nil
 }
 
+func (w *World) orderedTeleport(e Entity, target EntityID, spell uint16) bool {
+	if !w.game.fleeTeleports || target == 0 || target == e.ID || !e.Living() || e.OffMap ||
+		!w.computerControlledUnit(e) || spell != w.spellIDOfArm(teleportArm) {
+		return false
+	}
+	ti := indexOfEntity(w.entities, target)
+	return ti >= 0 && w.entities[ti].Living() && !w.entities[ti].OffMap
+}
+
 func (w *World) withdrawalActor(i int, obs *withdrawalObs) {
-	step, hostile := w.withdrawalArm(i)
 	e := w.entities[i]
+	p := e.PendingOrder
+	if p.Kind == PendingNone && !e.HasAttackTarget && !e.HasPendingAttackTarget && w.game.fleeTeleports && len(w.bookCasts) != 0 {
+		if s := w.orderStateAt(i); s.approaching() || s.refused() {
+			if c := w.bookCasts[s.bookAt]; c.Retained && !c.AtCell {
+				p = pendingCast(c.command())
+			}
+		}
+	}
+	prepare := p.Kind == PendingActorCast && !p.Stored && w.orderedTeleport(e, p.Target, p.Spell)
+	if prepare {
+		w.notePreparedCast(bookCast{Caster: e.ID, Target: p.Target, Spell: p.Spell})
+	}
+	step, hostile := w.withdrawalArm(i)
+	if prepare && step != withdrawNone && !p.RowAdmitted {
+		w.dropCastApproach(i)
+		p.Stored = true
+		w.entities[i].PendingOrder = p
+	}
 	switch step {
 	case withdrawFlee:
 		before := w.entities[i]

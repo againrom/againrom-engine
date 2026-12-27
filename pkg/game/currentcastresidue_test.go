@@ -17,7 +17,9 @@ func TestCurrentFirstGameBookCompletionIsNotAnIdleOrderResidue(t *testing.T) {
 		{"current book", true, true, false, false},
 		{"current idle", true, false, false, true},
 		{"original", false, false, false, true},
-		{"second game book", true, true, true, true},
+		{"second game book", true, true, true, false},
+		{"second game idle", true, false, true, false},
+		{"second game original", false, false, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			doc := sav.DocumentData{Objects: []sav.DocumentRecordData{

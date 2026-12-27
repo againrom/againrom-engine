@@ -253,8 +253,8 @@ func (w *World) dropRune(i int) {
 
 // runePass is the runes' step of the world pass, each 16 ticks: the hero of a
 // carrier at his own team's start cell brings the rune home for the setting's
-// points to each player of his team and to the team, and a rune whose carrier
-// has no unit left, or that lay too long, goes home (R2-ENGINE-5863).
+// points to each player of his team and to the team. A loose rune goes home
+// on timeout. Removal returns a carried rune earlier (R2-SESSION-1277).
 func (w *World) runePass() {
 	if !w.hasRunes() {
 		return
@@ -268,11 +268,6 @@ func (w *World) runePass() {
 			w.score.Runes[t].Loose++
 		}
 		if !r.Held {
-			continue
-		}
-		if !slices.ContainsFunc(w.entities, func(e Entity) bool { return e.Owner == r.Carrier && !terminalRegistryActor(&e) }) {
-			w.sendRuneHome(t)
-			w.noteRune(RuneAtStart, t, 0)
 			continue
 		}
 		side := 1 - t

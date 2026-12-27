@@ -68,6 +68,15 @@ func projectNativeOrder(state *SnapshotSAVDocument, w *sim.World, entities []sim
 	if !found {
 		return fmt.Errorf("current order actor is absent")
 	}
+	if !e.Alive() && o.FallenSlot != 0 {
+		key, err := currentActionTargetKey(state, w, o.FallenTarget, sim.AttackTargetUnit)
+		if err != nil {
+			return err
+		}
+		o = sim.ProjectActorOrderTargets(e, o, key, key)
+		o.Authored = false
+		return projectSavedOrderFields(&state.Document.Objects[index-1], o)
+	}
 	var attack, escort uint32
 	var err error
 	id, kind, requested := e.RequestedAttackTarget()
@@ -359,7 +368,8 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 			return err
 		}
 	}
-	for _, c := range actions.Scrolls {
+	var scrollKeys []uint32
+	for i, c := range actions.Scrolls {
 		if c.Queued {
 			// A waiting scroll owns no order; the action continuation carries it.
 			continue
@@ -420,6 +430,50 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 			phase = 1
 		}
 		f := sim.OrderCast(c.Target, c.X, c.Y, id, c.AtCell)
+		if c.Started && i+1 < len(actions.Scrolls) && actions.Scrolls[i+1].Caster == c.Caster && actions.Scrolls[i+1].Held {
+			q := actions.Scrolls[i+1]
+			next, _, ok := sim.ScrollSpell(q.Item)
+			if !ok {
+				return fmt.Errorf("invalid held scroll")
+			}
+			if scrollKeys == nil {
+				var err error
+				scrollKeys, err = sav.ReserveDocumentKeys(*state.Document, len(actions.Scrolls))
+				if err != nil {
+					return err
+				}
+			}
+			index := actors[c.Caster]
+			if index == 0 {
+				return fmt.Errorf("held scroll has no caster")
+			}
+			r := &state.Document.Objects[index-1]
+			hand, _ := savedObjectRefs(r, "U68")
+			if err := write(c.Caster, q.Target, q.AtCell, q.X, q.Y, next, f, c.Remaining, phase, 0, false, false, false, false); err != nil {
+				return err
+			}
+			savedObjectSetRefs(r, "U68", hand, false)
+			savedObjectSetValue(r, "U64", scrollKeys[i])
+			savedObjectSetValue(r, "U44", 0)
+			code := uint32(0xd)
+			if q.AtCell {
+				code = 0xe
+			}
+			mustSetRaw(r, "U50", binary.LittleEndian.AppendUint32(nil, code))
+			if q.BeforeRestore {
+				mustSetRaw(r, "U54", make([]byte, 4))
+			}
+			order, err := savedMotionRaw(r, "U158", 148)
+			if err != nil {
+				return err
+			}
+			order[8], order[0x5c] = 0, 1
+			if c.AtCell {
+				order[0x5c] = 0
+			}
+			binary.LittleEndian.PutUint32(order[0x30:], scrollKeys[i+1])
+			continue
+		}
 		if err := write(c.Caster, c.Target, c.AtCell, c.X, c.Y, id, f, c.Remaining, phase, 0, false, false, false, false); err != nil {
 			return err
 		}

@@ -13,7 +13,7 @@ import (
 
 // These literal records use only the established detached archive grammar.
 // They do not call the production Item/Effect/Spell projection builders.
-func literalItemRecord1115(class string, code uint16, count uint32, key uint32, effects []uint16, spell uint16) sav.DocumentRecordData {
+func literalItemRecord(class string, code uint16, count uint32, key uint32, effects []uint16, spell uint16) sav.DocumentRecordData {
 	r := sav.DocumentRecordData{Class: class, Raw: []sav.DocumentRawData{{Name: "Block12", Bytes: []byte{7, 8, 7, 8, 128, 128, 0x71, 0x83, 0, 0, 0, 0}}}, Values: []sav.DocumentValueData{
 		{Name: "RuntimeID", Value: key + 1}, {Name: "T0C", Value: 0}, {Name: "T0E", Value: 0x1234}, {Name: "T08", Value: 8}, {Name: "T18", Value: 0xabcd}, {Name: "T1C", Value: 31}, {Name: "Identity", Value: key}, {Name: "Reference", Value: key},
 		{Name: "F40", Value: uint32(code)}, {Name: "F42", Value: count}, {Name: "F44", Value: 0}, {Name: "F45", Value: 0xa5}, {Name: "F46", Value: 0xb6}, {Name: "F47", Value: 0xc7}, {Name: "F48", Value: 0xd8e9}, {Name: "F4A", Value: 2},
@@ -28,7 +28,7 @@ func literalItemRecord1115(class string, code uint16, count uint32, key uint32, 
 }
 
 func literalSavedEffectRecord(key uint32) sav.DocumentRecordData {
-	r := literalItemRecord1115("Effect", 1, 1, key, nil, 0)
+	r := literalItemRecord("Effect", 1, 1, key, nil, 0)
 	r.Values = slices.DeleteFunc(r.Values, func(v sav.DocumentValueData) bool { return strings.HasPrefix(v.Name, "F") })
 	r.Values = append(r.Values, sav.DocumentValueData{Name: "E0C"}, sav.DocumentValueData{Name: "E3C", Value: 8}, sav.DocumentValueData{Name: "E3D", Value: 1}, sav.DocumentValueData{Name: "E40", Value: 17})
 	slices.SortFunc(r.Values, func(a, b sav.DocumentValueData) int { return strings.Compare(a.Name, b.Name) })
@@ -86,15 +86,15 @@ func openCurrentItemFixtureApp(t *testing.T, aliases bool, edits ...func(*sav.Do
 	if aliases {
 		effect := appendRecord(literalSavedEffectRecord(0x510001))
 		spell := appendRecord(sav.DocumentRecordData{Class: "Spell", Values: []sav.DocumentValueData{{Name: "S08", Value: 7}, {Name: "S09", Value: 11}, {Name: "S0A", Value: 1}, {Name: "S0C", Value: 13}, {Name: "This", Value: 0x610001}}})
-		ground = append(ground, appendRecord(literalItemRecord1115("Weapon", 0x0101, 1, 0x410001, []uint16{effect, effect}, spell)))
-		ground = append(ground, appendRecord(literalItemRecord1115("Weapon", 0x0102, 1, 0x410002, []uint16{effect}, spell)))
+		ground = append(ground, appendRecord(literalItemRecord("Weapon", 0x0101, 1, 0x410001, []uint16{effect, effect}, spell)))
+		ground = append(ground, appendRecord(literalItemRecord("Weapon", 0x0102, 1, 0x410002, []uint16{effect}, spell)))
 	} else {
-		ground = append(ground, appendRecord(literalItemRecord1115("Item", 0x0e06, 2, 0x410001, nil, 0)))
-		ground = append(ground, appendRecord(literalItemRecord1115("Item", 0x0e06, 3, 0x410002, nil, 0)))
+		ground = append(ground, appendRecord(literalItemRecord("Item", 0x0e06, 2, 0x410001, nil, 0)))
+		ground = append(ground, appendRecord(literalItemRecord("Item", 0x0e06, 3, 0x410002, nil, 0)))
 	}
-	p1 := appendRecord(literalItemRecord1115("Item", 0x0e06, 4, 0x420001, nil, 0))
-	p2 := appendRecord(literalItemRecord1115("Item", 0x0e06, 5, 0x420002, nil, 0))
-	worn := appendRecord(literalItemRecord1115("Weapon", 0x0101, 1, 0x430001, nil, 0))
+	p1 := appendRecord(literalItemRecord("Item", 0x0e06, 4, 0x420001, nil, 0))
+	p2 := appendRecord(literalItemRecord("Item", 0x0e06, 5, 0x420002, nil, 0))
+	worn := appendRecord(literalItemRecord("Weapon", 0x0101, 1, 0x430001, nil, 0))
 	literalSavedObjectRefs(t, &doc.Objects[actorIndex], "Inventory", []uint16{p1, p2}, true)
 	literalSavedObjectRefs(t, &doc.Objects[actorIndex], "HeldWeapon", []uint16{worn}, false)
 	literalSavedObjectRefs(t, &doc.Objects[doc.World.Sacks[0]-1], "Contents", ground, true)

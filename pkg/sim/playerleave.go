@@ -96,6 +96,14 @@ func (w *World) leavePass() {
 			w.leaveWriter(player, &n)
 		}
 		w.removePlayerUnits(player)
+		if w.hasRunes() {
+			for team := range w.score.Runes {
+				if w.CarriesRune(player, team) {
+					w.sendRuneHome(team)
+					w.noteRune(RuneAtStart, team, 0)
+				}
+			}
+		}
 		w.leaves[slot] = playerLeft
 		w.freeDialogues(player)
 		w.layReadyRunes()

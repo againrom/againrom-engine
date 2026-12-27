@@ -38,18 +38,28 @@ func TestSecondMissionSaveHoldsTheBlowAndTheCastThatRun(t *testing.T) {
 	if spell, _ := savedStructureValue(r.r, "U64"); r.command[9] != 2 || state != 0xd || spell == 0 || r.code != 0xc {
 		t.Fatalf("cast: progress %d state %#x spell %#x order %#x, want 2, 0xd, a key and 0xc", r.command[9], state, spell, r.code)
 	}
-	tickUntil(f.live, 200, func() bool { return len(w.Actions().Books) == 0 })
+	tickUntil(f.live, 200, func() bool {
+		e, _ := w.Entity(caster.ID)
+		return len(w.Actions().Books) == 0 && e.CastWait == 0
+	})
 	idle := secondPageSave(t, f, app)
-	if r, _ := command(idle); r.command[9] != 0 {
-		t.Fatalf("standing: progress %d, want 0", r.command[9])
+	checkIdle := func(raw []byte) {
+		t.Helper()
+		r, _ := command(raw)
+		if complete, err := savedStructureValue(r.r, "U136"); err != nil || r.command[9] != 0 || complete != 1 {
+			t.Fatalf("standing: progress %d, completion %d, want 0 and 1 (error %v)", r.command[9], complete, err)
+		}
 	}
+	checkIdle(idle)
 	stale := editSecondRecordsOnly(t, idle, func(doc *sav.DocumentData) {
 		secondActorRecordAt(t, doc, "Human", caster.X, caster.Y).command[9] = 1
 	})
 	cold, coldApp, _ := secondMissionLoadFile(t, stale)
-	if r, _ := command(secondPageSave(t, cold, coldApp)); r.command[9] != 0 {
-		t.Fatalf("a loaded blow that is over: progress %d, want 0", r.command[9])
+	standing := secondMissionActor(t, cold.live.world)
+	if standing.HasAttackTarget || standing.HeldOrder.Complete != 0 || cold.live.world.ActorOrderProgress(standing.ID) != 0 {
+		t.Fatal("a completed blow still holds the actor after load")
 	}
+	checkIdle(secondPageSave(t, cold, coldApp))
 
 	c := secondGuardMission()
 	f, app, screen, _ := secondBagFrontOf(t, secondBagSample(), c)

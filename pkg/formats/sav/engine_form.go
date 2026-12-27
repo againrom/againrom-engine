@@ -447,11 +447,17 @@ func readCommandStrike(b []byte) (CommandStrike, bool) {
 // actor's detection radius.
 type CommandKeep struct {
 	CommandStrike
-	Struck, Order bool
-	Range, Reach  uint8
-	AutoSpell     uint8
-	Post          uint16
-	Detector      *uint8
+	Struck, Order         bool
+	FallenSlot            uint8
+	MoveOrder             bool
+	MoveLatch, MoveVictim uint32
+	MovePrepared          uint8
+	FallenTarget          uint32
+	EscortRange           uint8
+	Range, Reach          uint8
+	AutoSpell             uint8
+	Post                  uint16
+	Detector              *uint8
 	// Pickup is the order of an actor that collects sacks, nil for another.
 	Pickup *CommandPickup
 	// PreparedSpell and PreparedAt are the last cast prepared at the actor,
@@ -492,6 +498,14 @@ const (
 	endPasses     = 3
 )
 
+func (o *formOrder) carriesProgress(r DocumentRecordData, phase []byte) bool {
+	if u32(phase, 0) != 0 {
+		return true
+	}
+	state := o.raw(r, o.state, 4)
+	return valueOf(r, "U136") != 0 && state != nil && u32(state, 0) != 0 && u32(state, 0) != stateHolds
+}
+
 // runs writes the progress and passes of the blow or cast r is in, from the
 // engine's command (R2-ENGINE-5934). One without its victim or Spell key is
 // left out: the original's executor would act on none.
@@ -501,8 +515,12 @@ func (o *formOrder) runs(r DocumentRecordData, engine []byte) {
 		return
 	}
 	operand := map[byte]string{blowProgress: "U5C", castProgress: "U64"}[engine[9]]
-	if operand == "" || valueOf(r, operand) == 0 || u32(phase, 0) == 0 && valueOf(r, "U136") == 0 {
+	if operand == "" || valueOf(r, operand) == 0 || !o.carriesProgress(r, phase) {
 		return
+	}
+	if engine[9] == castProgress && engine[8] == 0 && len(engine) > 0x5c && u32(engine, 0x30) != 0 && u32(engine, 0x30) != valueOf(r, "U64") {
+		copyOrderAction(b, engine)
+		b[0x5c] = engine[0x5c]
 	}
 	b[9], b[commandPasses] = engine[9], engine[commandPasses]
 	if u32(phase, 0) != chargePhase {
@@ -529,7 +547,7 @@ func valueOf(r DocumentRecordData, name string) uint32 {
 type MoverKeep struct {
 	Position, Mover []byte
 	Static, Local   []uint16
-	Moves           bool
+	Moves, Holds    bool
 	Target          uint32
 }
 
@@ -553,6 +571,11 @@ func (o *formOrder) movements(out *DocumentData, keeps map[uint32]MoverKeep) {
 		code, state := o.raw(*r, o.code, 4), o.raw(*r, o.state, 4)
 		if k.Moves && code != nil && state != nil && u32(code, 0) != o.attack && u32(state, 0) == 0 {
 			put32(state, 0, stateMoves)
+		} else if k.Holds && r.Class == "Unit" && code != nil && state != nil && u32(state, 0) == 0 {
+			switch u32(code, 0) {
+			case 0, 0xb, o.idle, 0xff:
+				put32(state, 0, stateHolds)
+			}
 		}
 	}
 }
@@ -627,6 +650,7 @@ const (
 
 	positionCell = 6
 	stateMoves   = 1
+	stateHolds   = 27
 )
 
 // PutCommandRef writes key in reference slot of a command block.
@@ -674,6 +698,10 @@ func (k CommandKeep) write(fresh []byte) []byte {
 			out[8], out[0x60] = 0, 0
 			put32(out, 0x50, 0)
 		}
+		if fresh[9] == castProgress && fresh[8] == 0 && u32(fresh, 0x30) != 0 {
+			copyOrderAction(out, fresh)
+			out[0x5c] = fresh[0x5c]
+		}
 		if fresh[8] != 0 {
 			out[8] = fresh[8]
 		}
@@ -692,6 +720,27 @@ func (k CommandKeep) write(fresh []byte) []byte {
 		out[commandRange] = fresh[commandRange]
 		if out[commandRange] == 0 || out[commandRange] == k.Reach {
 			out[commandRange] = k.Range
+		}
+	}
+	if k.MoveOrder {
+		put32(out, 0x50, k.MoveLatch)
+		if k.MovePrepared == 1 || k.MovePrepared == 0xb || k.MovePrepared == 6 && k.MoveVictim != 0 {
+			out[8] = k.MovePrepared
+			if k.MovePrepared == 6 {
+				put32(out, 0xc, k.MoveVictim)
+			}
+		}
+	}
+	if k.FallenSlot != 0 {
+		switch k.FallenSlot {
+		case 0xc, 0x10:
+			put32(out, int(k.FallenSlot), k.FallenTarget)
+		default:
+			put16(out, 0, k.Post)
+		}
+		out[8], out[commandRange], out[0x70] = 0, k.Range, k.EscortRange
+		for _, at := range []int{0x38, 0x50, 0x60} {
+			put32(out, at, 0)
 		}
 	}
 	if k.Detector != nil {
@@ -740,11 +789,13 @@ func (o *formOrder) writeCommands(out *DocumentData, keeps ProfileKeeps) {
 				b = k.write(b)
 				// A loaded blow or cast that is over leaves no progress.
 				if p := o.raw(*r, o.phase, 4); !k.Body && (b[9] == blowProgress || b[9] == castProgress) &&
-					p != nil && u32(p, 0) == 0 && valueOf(*r, "U136") == 0 {
+					p != nil && !o.carriesProgress(*r, p) {
 					b[9] = 0
 				}
 				if code != nil {
-					o.moves(b, u32(code, 0), keeps.Movers[r.Values[at].Value])
+					if !k.MoveOrder || k.MoveLatch == 0 {
+						o.moves(b, u32(code, 0), keeps.Movers[r.Values[at].Value])
+					}
 				}
 				r.Raw[j].Bytes = b
 			}

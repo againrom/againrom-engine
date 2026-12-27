@@ -36,7 +36,7 @@ func itemScrollOpen1115(t *testing.T, count uint32, shared bool) (*FrontEnd, *ui
 	if shared {
 		refs = append(refs, effectIndex)
 	}
-	item := literalItemRecord1115("Item", 0x0e01, count, 0x820001, refs, 0)
+	item := literalItemRecord("Item", 0x0e01, count, 0x820001, refs, 0)
 	newGroupSetValue1115(t, &item, "F44", 4)
 	doc.Objects = append(doc.Objects, item)
 	itemIndex := uint16(len(doc.Objects))
@@ -47,7 +47,7 @@ func itemScrollOpen1115(t *testing.T, count uint32, shared bool) (*FrontEnd, *ui
 		}
 	}
 	if shared {
-		doc.Objects = append(doc.Objects, literalItemRecord1115("Item", 0x0e02, 1, 0x820002, []uint16{effectIndex}, 0))
+		doc.Objects = append(doc.Objects, literalItemRecord("Item", 0x0e02, 1, 0x820002, []uint16{effectIndex}, 0))
 		literalSavedObjectRefs(t, &doc.Objects[doc.World.Sacks[0]-1], "Contents", []uint16{uint16(len(doc.Objects))}, true)
 	}
 	var err error

@@ -146,7 +146,7 @@ func importRecordedWalks(ms *Mission, held *heldDocument) error {
 		if commandErr != nil || motionErr != nil || codeErr != nil || ringErr != nil {
 			continue // A record without the blocks holds no movement.
 		}
-		row := sim.RecordedWalk{Motion: motion, Order: binary.LittleEndian.Uint32(code), Command: [16]byte(command), Ring: ring}
+		row := sim.RecordedWalk{Motion: motion, Order: binary.LittleEndian.Uint32(code), Command: [16]byte(command), MoveLatch: binary.LittleEndian.Uint32(command[0x50:]), Ring: ring}
 		if key, mapped := savedPursuitKey(record, row.Motion); mapped {
 			row.Victim, _ = keys.Resolve(key)
 		}

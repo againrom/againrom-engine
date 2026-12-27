@@ -192,6 +192,7 @@ type gameProfile struct {
 	// residueOverBookCasts: a SAVE holds the order residue of an actor with
 	// a current book cast too.
 	residueOverBookCasts bool
+	idleCompletion       uint32
 	// cellTail: how instant 25 encodes its six tail bytes (cellTailEncoders).
 	cellTail cellTailRule
 	// A flier takes the centre move without the entry word (R2-ENGINE-3834).
@@ -379,6 +380,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				keepsCastRetain:            false,
 				keepsEveryGroup:            false,
 				residueOverBookCasts:       false,
+				idleCompletion:             0,
 				cellTail:                   cellTailLegacy,
 				cellMoveAir:                false,
 				cellMoveSkipsOrigin:        true,
@@ -460,6 +462,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				keepsCastRetain:            true,
 				keepsEveryGroup:            true,
 				residueOverBookCasts:       true,
+				idleCompletion:             1,
 				cellTail:                   cellTailTargeted,
 				cellMoveAir:                true,
 				cellMoveSkipsOrigin:        false,
@@ -525,6 +528,8 @@ func (w *World) KeepsEveryGroup() bool { return w.game.keepsEveryGroup }
 // ResidueOverBookCasts reports whether a SAVE holds the order residue of an
 // actor with a current book cast too.
 func (w *World) ResidueOverBookCasts() bool { return w.game.residueOverBookCasts }
+
+func (w *World) IdleCompletion() uint32 { return w.game.idleCompletion }
 
 func (w *World) UsesCellEntries() bool { return w.game.cellEntries }
 

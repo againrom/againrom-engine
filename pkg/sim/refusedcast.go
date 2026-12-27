@@ -5,6 +5,9 @@ package sim
 // creature's drawn cast and a defender's heal stand in another state.
 func (w *World) walkingCast(i int, c bookCast) bool {
 	e := w.entities[i]
+	if c.Retained && !c.AtCell && (c.Phase == bookRefused || !e.HasAttackTarget) && w.orderedTeleport(e, c.Target, c.Spell) {
+		return true
+	}
 	// Beside a refused order a victim is the caster's pick, not a pursuit.
 	return c.Retained && !w.computerControlledUnit(e) && !w.escortHeals(e, c) &&
 		(c.Phase == bookRefused || !w.castApproachPursues(e))

@@ -24,7 +24,8 @@ type ScrollCast struct {
 	// Held marks a waiting scroll read while the cast ahead of it had
 	// started: it sits in the reader's scroll pointer, which that cast's
 	// release clears (AI-1273, AI-1274, R2-ENGINE-3587).
-	Held bool `json:",omitempty"`
+	Held          bool `json:",omitempty"`
+	BeforeRestore bool `json:",omitempty"`
 	// Spent marks a cast whose scroll that release destroyed: it owns no
 	// item, returns none, and pays its spell's mana when it starts.
 	Spent bool `json:",omitempty"`
@@ -241,6 +242,10 @@ func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell b
 	c := newScrollCast(e.ID, target, x, y, atCell, item)
 	c.Index, c.Reservation, c.Queued = uint32(index), reservation, queued
 	c.Held = queued && w.orderStateAt(ci).scrollBegun()
+	if c.Held {
+		c.BeforeRestore = true
+		w.spendScroll(w.orderStateAt(ci).scrollAt)
+	}
 	if queued {
 		// A third scroll replaces the waiting one. A scroll the pointer held
 		// is lost, a spent one owns no item; any other returns its item.
@@ -362,7 +367,7 @@ func (w *World) spendScroll(k int) {
 	if !w.retireSessionObject(c.Item, c.Reservation) {
 		return
 	}
-	c.Held, c.Spent, c.Item.ObjectID, c.Reservation = false, true, 0, 0
+	c.BeforeRestore, c.Held, c.Spent, c.Item.ObjectID, c.Reservation = false, false, true, 0, 0
 }
 
 func (w *World) cancelScroll(ci int) bool {
@@ -423,6 +428,20 @@ func (w *World) cancelScrollAt(ci, k int) bool {
 
 func (w *World) refundScroll(ci, k int) bool {
 	c := w.scrollCasts[k]
+	if c.Started {
+		if q, ok := w.queuedScrollIndex(c.Caster); ok && w.scrollCasts[q].Held {
+			next := w.scrollCasts[q]
+			first, _, _ := itemCastSpell(c.Item)
+			second, _, _ := itemCastSpell(next.Item)
+			if next.BeforeRestore && first == second {
+				if !w.refundScroll(ci, q) {
+					return false
+				}
+			} else {
+				w.spendHeldScroll(c.Caster)
+			}
+		}
+	}
 	if c.Spent && c.Queued {
 		w.scrollCasts = append(w.scrollCasts[:k], w.scrollCasts[k+1:]...)
 		return true
@@ -495,6 +514,7 @@ func (w *World) stepScrollCasts(id EntityID, obs *castObs) (released bool) {
 			c.X, c.Y = w.entities[ti].X, w.entities[ti].Y
 		}
 		if c.Queued {
+			c.BeforeRestore = false
 			// The waiting scroll starts once the cast in progress and its
 			// recovery have ended.
 			if !w.castHolds(ci, waitCastAction) && !w.admission(ci).waits(executeCast) {

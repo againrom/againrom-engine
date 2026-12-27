@@ -186,37 +186,65 @@ func TestSecondGameComputerHealOrderAndBook(t *testing.T) {
 	})
 }
 
-func TestSecondGameTeleportEscapeKeepsOrderOnRefusalAndClearsOnLanding(t *testing.T) {
-	newWorld := func(t *testing.T, blocked bool, order PendingOrder) *World {
-		t.Helper()
-		bolt := secondRow(SpellRule{ID: 1, ManaCost: 3, School: 1, MaxRange: 16, DamageMin: 1, DamageMax: 1, Damaging: true, TargetsUnit: true})
-		tele := secondRow(SpellRule{ID: 23, ManaCost: 3, School: 5, MaxRange: 16, Defensive: true})
-		mage := spMage(1, 20, 20, 30, 100, 100, 1<<1|1<<23)
-		mage.Owner, mage.HP, mage.MaxHP, mage.Wimpy, mage.Reach, mage.ScanRange = 2, 30, 100, 30, 1, 5
-		mage.AttackCharge, mage.AttackRelax = 6, 2
-		mage.Book.State = BookPresent
-		mage.Book.Slots[0] = BookSpell{Range: 16, ManaCost: 3}
-		mage.Book.Slots[22] = BookSpell{Range: 16, ManaCost: 3}
-		hostile := withdrawalFighter(2, SelfSlot, 21, 20, 100)
-		hostile.DamageBase, hostile.ScanRange = 0, 0
-		target := withdrawalFighter(3, SelfSlot, 28, 20, 100)
-		target.DamageBase, target.ScanRange = 0, 0
-		grid := make([]byte, engBounds.Width*engBounds.Height)
-		if blocked {
-			grid[20*engBounds.Width+14] = blockGround
-		}
-		w, err := NewStockedSpelledWorld(31, engBounds, ModeCanonical, Terrain{Block: grid},
-			[]Entity{mage, hostile, target}, secondGameScript(t, nil, nil, nil),
-			engRel(t, [3]uint32{2, SelfSlot, 1}), nil, nil, []SpellRule{bolt, tele})
-		if err != nil {
-			t.Fatal(err)
-		}
-		wakeGroups(w)
-		w.tick = scriptPassPhase
-		w.entities[0].PendingOrder = order
-		return w
+func escapeOrderWorld(t *testing.T, blocked bool, order PendingOrder) *World {
+	t.Helper()
+	bolt := secondRow(SpellRule{ID: 1, ManaCost: 3, School: 1, MaxRange: 16, DamageMin: 1, DamageMax: 1, Damaging: true, TargetsUnit: true})
+	tele := secondRow(SpellRule{ID: 23, ManaCost: 3, School: 5, MaxRange: 16, Defensive: true})
+	mage := spMage(1, 20, 20, 30, 100, 100, 1<<1|1<<23)
+	mage.Owner, mage.HP, mage.MaxHP, mage.Wimpy, mage.Reach, mage.ScanRange = 2, 30, 100, 30, 1, 5
+	mage.AttackCharge, mage.AttackRelax = 6, 2
+	mage.Book.State = BookPresent
+	mage.Book.Slots[0] = BookSpell{Range: 16, ManaCost: 3}
+	mage.Book.Slots[22] = BookSpell{Range: 16, ManaCost: 3}
+	hostile := withdrawalFighter(2, SelfSlot, 21, 20, 100)
+	hostile.DamageBase, hostile.ScanRange = 0, 0
+	target := withdrawalFighter(3, SelfSlot, 28, 20, 100)
+	target.DamageBase, target.ScanRange = 0, 0
+	grid := make([]byte, engBounds.Width*engBounds.Height)
+	if blocked {
+		grid[20*engBounds.Width+14] = blockGround
 	}
+	w, err := NewStockedSpelledWorld(31, engBounds, ModeCanonical, Terrain{Block: grid},
+		[]Entity{mage, hostile, target}, secondGameScript(t, nil, nil, nil),
+		engRel(t, [3]uint32{2, SelfSlot, 1}), nil, nil, []SpellRule{bolt, tele})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wakeGroups(w)
+	w.tick = scriptPassPhase
+	w.entities[0].PendingOrder = order
+	return w
+}
 
+func TestSecondGameRefusedTeleportMarksBeforeFlightAndWalksIntoReach(t *testing.T) {
+	for _, flee := range []bool{false, true} {
+		w := escapeOrderWorld(t, true, PendingOrder{Kind: PendingActorCast, Target: 3, Spell: 23, Stored: true})
+		w.entities[0].Book.Slots[22].Range = 6
+		if !flee {
+			w.entities[0].HP = 100
+		}
+		w.readStoredOrders()
+		w.withdrawalActor(0, nil)
+		if got := w.PreparedCasts(); len(got) != 1 || got[0] != (PreparedCast{Target: 3, Spell: 23, Clock: w.fineClock()}) {
+			t.Fatalf("flight %t, prepared %+v", flee, got)
+		}
+		if twin := worldRoundTripForTest(t, w); twin.Hash() != w.Hash() || twin.entities[2].teleportPrepared != w.tick+1 {
+			t.Fatal("lost the target mark")
+		}
+		if flee {
+			if len(w.bookCasts) != 1 || !w.bookCasts[0].AtCell || w.entities[0].PendingOrder.Target != 3 {
+				t.Fatalf("flight lost its order or cast: %+v", w.bookCasts)
+			}
+			continue
+		}
+		w.takePendingOrder(0)
+		if len(w.bookCasts) != 1 || w.bookCasts[0].Phase != bookApproach || !w.entities[0].HasTarget || w.entities[0].TargetX != 28 {
+			t.Fatalf("far victim: %+v", w.bookCasts)
+		}
+	}
+}
+
+func TestSecondGameTeleportEscapeKeepsOrderOnRefusalAndClearsOnLanding(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		blocked bool
@@ -229,7 +257,7 @@ func TestSecondGameTeleportEscapeKeepsOrderOnRefusalAndClearsOnLanding(t *testin
 		{"cell order landed", false, PendingOrder{Kind: PendingCellCast, X: 28, Y: 20, Spell: 1}, PendingOrder{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			w := newWorld(t, tc.blocked, tc.order)
+			w := escapeOrderWorld(t, tc.blocked, tc.order)
 			Step(w, nil)
 			if len(w.bookCasts) != 1 || w.bookCasts[0].Spell != 23 || !w.bookCasts[0].AtCell || w.bookCasts[0].X != 14 || w.bookCasts[0].Y != 20 {
 				t.Fatalf("escape cast = %+v, want Teleport at (14,20)", w.bookCasts)

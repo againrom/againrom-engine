@@ -318,7 +318,8 @@ func secondMovers(w *sim.World, doc *sav.DocumentData) (map[uint32]sav.MoverKeep
 			position := make([]byte, 12)
 			putSavedPosition(position, m.Position)
 			k := sav.MoverKeep{Position: position, Mover: m.Mover[:], Static: m.StaticRoute, Local: m.DynamicRoute,
-				Moves: e.HasTarget || e.Transit != 0}
+				Moves: e.HasTarget || e.Transit != 0,
+				Holds: e.Alive() && !e.HasTarget && e.Transit == 0 && !e.Turning() && !e.HasAttackTarget && !e.Retreat.Known && e.CastWait == 0 && e.PendingOrder.Kind == sim.PendingNone}
 			if id, kind, attacks := e.RequestedAttackTarget(); attacks && kind == sim.AttackTargetUnit && id != e.ID {
 				k.Target = key(id)
 			}
@@ -421,6 +422,20 @@ func (s secondCommandSource) keep(e sim.Entity) sav.CommandKeep {
 	c.PreparedSpell, c.PreparedAt = uint8(s.prepared[e.ID].Spell), s.prepared[e.ID].Clock
 	o, ordered := s.orders[e.ID]
 	c.Order = ordered
+	if ordered && e.Alive() && e.ComputerMove(s.w) {
+		c.MoveOrder = true
+		c.MoveLatch = binary.LittleEndian.Uint32(o.Raw[0x50:])
+		c.MovePrepared = o.Raw[8]
+		if c.MovePrepared == 6 {
+			if target, kind, ok := e.RequestedAttackTarget(); ok && kind == sim.AttackTargetUnit {
+				c.MoveVictim = s.key(target)
+			}
+		}
+	}
+	if !e.Alive() && o.FallenSlot != 0 {
+		c.FallenSlot, c.FallenTarget, c.EscortRange = o.FallenSlot, s.key(o.FallenTarget), o.Raw[0x70]
+		c.Pickup = nil
+	}
 	if k := o.Strike; k != (sim.SavedStrike{}) {
 		c.Struck, c.Stamp, c.Clock, c.Away = true, k.CommandStamp(), k.Clock, k.Away
 		if k.Attacker != 0 {

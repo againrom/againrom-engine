@@ -293,6 +293,7 @@ func (w *World) issueSavedGroupDestination(g *SavedGroup, members []int, ordered
 		if !e.Alive() {
 			// Only the order of a fallen member takes the cell (scriptOrdered).
 			o := w.ensureSavedOrder(i)
+			o.FallenSlot, o.FallenTarget = 0, 0
 			o.setDestination(packedCell(tx, ty))
 			o.Raw[8] = 1
 			continue

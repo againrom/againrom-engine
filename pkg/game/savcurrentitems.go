@@ -259,6 +259,12 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 			knownItems[binding.ObjectIndex] = binding.ID
 		}
 	}
+	hands := map[sim.EntityID]sim.ItemInstance{}
+	for _, c := range world.ScrollCasts() {
+		if c.Held {
+			hands[c.Caster] = c.Item
+		}
+	}
 	bodies := deadContentHolders(world)
 	for _, a := range state.Actors {
 		if a.Retired {
@@ -283,6 +289,15 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 				return err
 			}
 			worn[slot] = refs[0]
+		}
+		if hand, ok := hands[a.EntityID]; ok {
+			refs, err := unbound(sim.StackItem(hand, 1), owner, false)
+			if err != nil {
+				return err
+			}
+			savedObjectSetRefs(&b.doc.Objects[a.ObjectIndex-1], "U68", refs, false)
+		} else if refs, _ := savedObjectRefs(&b.doc.Objects[a.ObjectIndex-1], "U68"); len(refs) == 1 && refs[0] != 0 && int(refs[0]) <= len(b.doc.Objects) && b.doc.Objects[refs[0]-1].Class == "Item" {
+			savedObjectSetRefs(&b.doc.Objects[a.ObjectIndex-1], "U68", []uint16{0}, false)
 		}
 		actor := &b.doc.Objects[a.ObjectIndex-1]
 		writeSavEquipment(worn, currentItemsWorn.carries(actor), func(field string, refs []uint16) { savedObjectSetRefs(actor, field, refs, false) })
@@ -431,6 +446,11 @@ func currentItemOrdinaryRoots(state *SnapshotSAVDocument, world *sim.World, r *s
 	ordinary := make(map[sim.SavedObjectID]bool)
 	if r == nil {
 		return ordinary
+	}
+	for _, c := range world.ScrollCasts() {
+		if c.Held && c.Item.ObjectID != 0 {
+			ordinary[c.Item.ObjectID] = true
+		}
 	}
 	for _, root := range r.ItemRoots {
 		if root.Owner.Kind != sim.SavedOwnerSession {

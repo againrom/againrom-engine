@@ -17,3 +17,16 @@ var blessMarkRows = entityFact{version: blessMarkFormVersion, what: "Bless mark"
 		return tick <= next.tick && next.tick-tick <= blessPauseTicks
 	},
 }.section()
+
+const teleportMarkFormVersion byte = 177
+
+var teleportMarkRows = entityFact{version: teleportMarkFormVersion, what: "Teleport mark", size: entityIndexLen + 8,
+	held: func(w *World, i int) bool { return w.entities[i].teleportPrepared != 0 },
+	put: func(e *Entity, b []byte) []byte {
+		return binary.LittleEndian.AppendUint64(b, e.teleportPrepared)
+	},
+	take: func(next *World, e *Entity, row []byte) bool {
+		e.teleportPrepared = binary.LittleEndian.Uint64(row)
+		return e.teleportPrepared != 0 && e.teleportPrepared-1 <= next.tick && e.blessPrepared == 0
+	},
+}.section()

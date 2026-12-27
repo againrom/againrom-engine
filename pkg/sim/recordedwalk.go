@@ -14,6 +14,7 @@ type RecordedWalk struct {
 	Motion         SavedActorMotion
 	Order          uint32
 	Command        [16]byte
+	MoveLatch      uint32
 	Ring           []uint16
 	Victim, Target EntityID
 	Sack           CellPoint
@@ -65,6 +66,17 @@ func (w *World) recordedOrder(i int) *SavedActorOrder {
 func (w *World) adoptRecordedOrder(i int, r RecordedWalk) {
 	e := &w.entities[i]
 	goal, walks := r.goal(w)
+	if walks && e.ComputerMove(w) {
+		if held := w.constructMissingOrder(i); held != nil {
+			held.setDestination(goal)
+			binary.LittleEndian.PutUint32(held.Raw[0x50:], r.MoveLatch)
+			if r.MoveLatch != 0 {
+				held.State, held.stoodDown = uint32(actorStateAcquire), true
+				e.ActorState = actorStateAcquire
+			}
+		}
+		return
+	}
 	switch {
 	case r.Order == 1 && walks:
 	case r.Order == uint32(actorStatePatrol) && len(r.Ring) != 0:
@@ -152,6 +164,9 @@ func (w *World) importRecordedWalk(i int, r RecordedWalk) {
 			held.Raw[8], held.Raw[0x14] = 5, uint8(e.Reach)
 		}
 	}
+	if r.MoveLatch != 0 && e.ComputerMove(w) {
+		return
+	}
 	if !attacks && r.Command[8] != 1 {
 		return
 	}
@@ -217,6 +232,7 @@ func (w *World) ProjectRecordedWalk(e Entity, m SavedActorMotion, key func(Entit
 		}
 		m = moving
 	}
+	putStepCost(&m.Mover, w.stepCostWord(e, w.moverCell(e)))
 	m.StaticRoute, m.DynamicRoute = nil, nil
 	walk := w.pursuitWalkOf(e)
 	walk.claimed = false

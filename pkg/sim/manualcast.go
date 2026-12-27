@@ -286,11 +286,16 @@ func (w *World) manualCastContinues(c Command) bool {
 // covers the target (approachRefusal).
 func (w *World) manualCastApproach(c Command) bool {
 	i := indexOfEntity(w.entities, c.Entity)
-	if i < 0 || w.computerControlledUnit(w.entities[i]) {
+	if i < 0 {
 		return false
 	}
-	refusal := w.manualCastRefusal(c)
 	r := manualRequestOf(i, c)
+	if w.computerControlledUnit(w.entities[i]) {
+		r.sightUnasked = true
+		return c.Kind == KindCast && w.orderedTeleport(w.entities[i], r.aim.target, uint16(r.spell)) &&
+			isRangeRefusal(w.castRefusal(r, false))
+	}
+	refusal := w.manualCastRefusal(c)
 	waits := w.walksToCast(w.entities[i])
 	parked := isRangeRefusal(refusal) || waits && isManaRefusal(refusal)
 	if c.Kind == KindCast {
@@ -369,7 +374,7 @@ func (w *World) holdForMana(i int, c *bookCast) {
 // pursuing caster's attack on its victim, or a walking caster's walk.
 func (w *World) approachHeld(i int, c bookCast) bool {
 	e := w.entities[i]
-	if !w.castApproachPursues(e) {
+	if !w.castApproachPursues(e) || w.walkingCast(i, c) {
 		return !e.HasAttackTarget && e.HasTarget
 	}
 	_, kind, ok := w.orderVictim(e)

@@ -2,6 +2,35 @@ package sim
 
 import "testing"
 
+func TestComputerMoveKeepsItsRouteEndAtADistantHeldGoal(t *testing.T) {
+	for _, arrived := range []bool{false, true} {
+		goal := cell{13, 10}
+		w := asWorld(t, true, asFighter(1, asSide, 10, 10), asFighter(2, asSide, 13, 10), asFighter(3, SelfSlot, 9, 10))
+		wakeGroups(w)
+		w.commandGroup([]int{0}, orderMove, goal)
+		w.issueGroupDestination([]int{0}, goal)
+		w.setWalkClaim(1, walkClaim{Target: packedCell(13, 10), Claim: packedCell(10, 10), Arrived: arrived})
+		g := w.savedGroupFor(1)
+		for pass := 0; pass < 3; pass++ {
+			o := w.savedOrder(1)
+			if pass == 1 {
+				r := RecordedWalk{Order: o.State}
+				r.Command[10], r.Command[11] = 13, 10
+				if arrived {
+					r.MoveLatch = 1
+				}
+				o.Raw[0x50] = 0
+				w.adoptRecordedOrder(0, r)
+			}
+			w.savedGroupMove(g.ID, 0, o)
+			e := w.entities[0]
+			if latched(o) != arrived || o.walkCell() != goal || e.HasTarget == arrived || e.HasAttackTarget != arrived || arrived && (e.AttackTarget != 3 || o.Raw[8] != 6) || !arrived && o.Raw[8] != 1 {
+				t.Fatalf("arrival %v pass %d: order %+v, walk %v, victim %d", arrived, pass, o, e.HasTarget, e.AttackTarget)
+			}
+		}
+	}
+}
+
 // A computer's Move member next to its held goal plans where it stands in the
 // second game: idle, or at the foe in reach. It is not latched, its order
 // keeps the cell, and the first pass that finds the cell open sends it there

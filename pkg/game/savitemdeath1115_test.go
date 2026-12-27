@@ -93,7 +93,7 @@ func TestItemDeath1115RemovedActorRetiresUndroppableWeaponBeforeSave(t *testing.
 	// on the corpse until the actual actor-removal producer disposes it.
 	f.Table.Weapons.EntryParams(1)[15] = 0
 	doc := sackObjectsLiteral1115(t, f)
-	weapon := literalItemRecord1115("Weapon", 0x0101, 1, itemMutationWeapon1115, nil, 0)
+	weapon := literalItemRecord("Weapon", 0x0101, 1, itemMutationWeapon1115, nil, 0)
 	newGroupSetValue1115(t, &weapon, "T0C", 1)
 	newGroupSetValue1115(t, &weapon, "F44", 2)
 	doc.Objects = append(doc.Objects, weapon)

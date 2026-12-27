@@ -36,6 +36,35 @@ func savedGroupWorld(t *testing.T) *World {
 	return w
 }
 
+func TestFallenScriptCommandKeepsOnlyTheOperand(t *testing.T) {
+	w := savedGroupWorld(t)
+	e := &w.entities[0]
+	e.HP = -3
+	for _, kind := range []int32{subCommandAttack, subCommandDefend, subCommandFollow} {
+		w.cmdSavedGroupOrder(ScriptInstant{HasGroup: true, Group: 19, HasUnit: true, Unit: 30, Args: [10]int32{kind}})
+		_, s, err := splitSavedGroups(w.appendSavedGroups(make([]byte, headerLen)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		o := s.Orders[0]
+		got := ProjectActorOrderTargets(*e, o, 123, 456)
+		if o.FallenTarget != 30 || got.State != 0 || got.Raw[8] != 0 || e.HasAttackTarget || e.HasEscortTarget {
+			t.Fatalf("command %d: %+v", kind, got)
+		}
+		if kind == subCommandAttack {
+			if binary.LittleEndian.Uint32(got.Raw[0xc:]) != 123 {
+				t.Fatal("missing victim")
+			}
+		} else if binary.LittleEndian.Uint32(got.Raw[0x10:]) != 456 || got.Raw[0x70] != 3 {
+			t.Fatal("missing escort")
+		}
+	}
+	w.cmdSavedGroupOrder(ScriptInstant{HasGroup: true, Group: 19, HasUnit: true, Unit: 10, Args: [10]int32{subCommandFollow}})
+	if o := w.savedOrder(10); o.FallenTarget != 0 || binary.LittleEndian.Uint16(o.Raw[:]) != packedCell(e.X, e.Y) {
+		t.Fatal("self order did not replace target with post")
+	}
+}
+
 func TestSavedGroupsMoveOrderAndEmptyDispatch(t *testing.T) {
 	w := savedGroupWorld(t)
 	w.engagementPass()

@@ -8,16 +8,17 @@ import "slices"
 // countdown counts the actor ticks left before the application. Ordered marks
 // one not begun instead: pending kind 8 or 9 at progress 0 or 3.
 type OriginalBookCast struct {
-	Entity    EntityID
-	Target    EntityID // the state 13 target
-	Spell     uint16
-	X, Y      int32
-	AtCell    bool // state 14
-	Retained  bool // the order's repeat flag (SAV-1786)
-	Countdown uint8
-	Ordered   bool
-	Scroll    *ItemInstance
-	Installed bool
+	Entity                       EntityID
+	Target                       EntityID // the state 13 target
+	Spell                        uint16
+	X, Y                         int32
+	AtCell                       bool // state 14
+	Retained                     bool // the order's repeat flag (SAV-1786)
+	Countdown                    uint8
+	Ordered                      bool
+	Scroll                       *ItemInstance
+	Installed                    bool
+	Queued, Spent, BeforeRestore bool
 	// Stored marks an order whose pending kind is still 0: the next group pass
 	// reads it (AI-356, R2-ENGINE-6445).
 	Stored bool
@@ -42,7 +43,7 @@ func (w *World) ImportOriginalBookCasts(casts []OriginalBookCast) int {
 			continue
 		}
 		held := w.orderState(&e)
-		if held.scroll != scrollNone {
+		if held.scroll != scrollNone && !p.Queued {
 			continue
 		}
 		// Both planners mark Heal (AI-1259, R2-ENGINE-1200). The profile
@@ -71,6 +72,16 @@ func (w *World) ImportOriginalBookCasts(casts []OriginalBookCast) int {
 			}
 			sc := newScrollCast(e.ID, c.Target, c.X, c.Y, c.AtCell, *p.Scroll)
 			sc.Started, sc.Remaining = p.Countdown != 0, p.Countdown
+			sc.Spent = p.Spent
+			if p.Queued {
+				if _, ok := w.queuedScrollIndex(e.ID); ok || !held.scrollBegun() {
+					continue
+				}
+				sc.Queued, sc.Held, sc.BeforeRestore = true, !p.Spent, !p.Spent && p.BeforeRestore
+				w.insertScroll(sc)
+				admitted++
+				continue
+			}
 			if sc.Started {
 				sc.FanPrepared = !c.AtCell && laidAtInstall(rule)
 			} else {
@@ -90,7 +101,7 @@ func (w *World) ImportOriginalBookCasts(casts []OriginalBookCast) int {
 			c.Unbidden = w.unbiddenOwnTarget(i, c.Target)
 		}
 		if p.Stored {
-			if w.walksToCast(e) {
+			if w.walksToCast(e) || w.orderedTeleport(e, c.Target, c.Spell) {
 				w.storeLoadedCast(i, c.command())
 				admitted++
 			}
@@ -115,7 +126,7 @@ func (w *World) ImportOriginalBookCasts(casts []OriginalBookCast) int {
 			}
 		} else if p.Ordered {
 			c.Phase, c.Remaining, c.Paid, c.Retained = bookApproach, 0, false, true
-			if !c.AtCell && c.Target != e.ID && w.castApproachPursues(e) {
+			if !c.AtCell && c.Target != e.ID && w.castApproachPursues(e) && !w.walkingCast(i, c) {
 				if !w.armCastApproach(i, &c, c.Target, true) {
 					continue
 				}

@@ -73,6 +73,7 @@ type ActorContinuation struct {
 	AutoSpell                                                   uint16
 	ActionClock                                                 ActionClock
 	FlightRun                                                   *FlightRun `json:",omitempty"`
+	TeleportPrepared                                            uint64     `json:",omitempty"`
 	// BlessPrepared is Entity.blessPrepared while it still pauses the support
 	// level; an older file has none and its units pause nothing.
 	BlessPrepared                                      uint64 `json:",omitempty"`
@@ -114,7 +115,9 @@ type ActionOrderContinuation struct {
 	// Strike is the order's second-game blow record and pursuit stamp.
 	Strike *SavedStrike `json:",omitempty"`
 	// Settled is the cell the walk ends at in place of the order's own.
-	Settled uint16 `json:",omitempty"`
+	Settled      uint16   `json:",omitempty"`
+	FallenSlot   uint8    `json:",omitempty"`
+	FallenTarget EntityID `json:",omitempty"`
 	// Projected lists the order bytes the writer projects from typed
 	// current state (a victim's minted key, a reach) over the World's own
 	// order bytes. LOAD restores the World's bytes while the file still
@@ -224,7 +227,7 @@ func (w *World) Actions() ActionContinuations {
 		}
 		if o := w.savedOrder(e.ID); o != nil {
 			ordinal := ordinals[e.ID]
-			order = &ActionOrderContinuation{State: o.State, Authored: o.Authored, RepairStage: o.RepairStage, Inner: o.Raw[8], Progress: o.Raw[9], Retry: o.Raw[0x15], Ordinal: &ordinal, Settled: o.settled}
+			order = &ActionOrderContinuation{State: o.State, Authored: o.Authored, RepairStage: o.RepairStage, Inner: o.Raw[8], Progress: o.Raw[9], Retry: o.Raw[0x15], Ordinal: &ordinal, Settled: o.settled, FallenSlot: o.FallenSlot, FallenTarget: o.FallenTarget}
 			if s := w.orderState(&e); (s.booked() || s.refused() || s.queued) && binary.LittleEndian.Uint32(o.Raw[0x30:]) == 0 {
 				absent := uint32(0)
 				order.AbsentSpellKey = &absent
@@ -262,6 +265,7 @@ func (w *World) Actions() ActionContinuations {
 			r := e.Walk
 			a.Actors[len(a.Actors)-1].Walk = &r
 		}
+		a.Actors[len(a.Actors)-1].TeleportPrepared = e.teleportPrepared
 		if w.blessPaused(i) {
 			a.Actors[len(a.Actors)-1].BlessPrepared = e.blessPrepared
 		}
@@ -567,6 +571,10 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 		if at := v.BlessPrepared; at != 0 && (at-1 > n.tick || n.tick-(at-1) > blessPauseTicks) {
 			return fmt.Errorf("sim: invalid Bless mark")
 		}
+		if at := v.TeleportPrepared; at != 0 && (at-1 > n.tick || v.BlessPrepared != 0) {
+			return fmt.Errorf("sim: invalid Teleport mark")
+		}
+		e.teleportPrepared = v.TeleportPrepared
 		e.blessPrepared = v.BlessPrepared
 		e.FlightRun = FlightRun{}
 		e.ClientClassFixed = v.ClientClassFixed
@@ -589,6 +597,10 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 				}
 				o.State, o.Authored, o.RepairStage, o.settled = v.Order.State, v.Order.Authored, v.Order.RepairStage, v.Order.Settled
 				o.Raw[8], o.Raw[9], o.Raw[0x15] = v.Order.Inner, v.Order.Progress, v.Order.Retry
+				o.FallenSlot, o.FallenTarget = v.Order.FallenSlot, v.Order.FallenTarget
+				if o.FallenSlot != 0 && !o.validFallenSlot() {
+					return fmt.Errorf("sim: invalid fallen command slot")
+				}
 				if anchor := v.Order.AbsentSpellKey; anchor != nil && *anchor == binary.LittleEndian.Uint32(o.Raw[0x30:]) {
 					binary.LittleEndian.PutUint32(o.Raw[0x30:], 0)
 				}

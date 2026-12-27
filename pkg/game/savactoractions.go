@@ -93,7 +93,7 @@ func projectSavedActorActions(state *SnapshotSAVDocument, world *sim.World, load
 			savedObjectSetValue(r, "U6C", bodyOrder.Countdown)
 			savedObjectSetValue(r, "U136", bodyOrder.Complete)
 		}
-		key, phase, complete := uint32(0), uint32(0), uint32(0)
+		key, phase, complete := uint32(0), uint32(0), worldOrderComplete(world, e)
 		// Between two strikes the order stands at progress 0 and its victim is
 		// the queued one alone (UNIT-625).
 		between := world.BetweenStrikes(e)
@@ -411,7 +411,7 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 		if victims.strikes && (action == 0xd || action == 0xe) {
 			action = 3 // the executor's next pass stores it from progress 1 (AI-354)
 		}
-		if !movesOnly && !victims.between && (action == 0 || action == 1 || action == 2 || action == 3) {
+		if !(phase == 5 && order[9] == 2 && (command == 0xd || command == 0xe)) && !movesOnly && !victims.between && (action == 0 || action == 1 || action == 2 || action == 3) {
 			a.Target, a.HasTarget = keys.Resolve(value("U5C"))
 			if s, ok := buildings[value("U5C")]; ok && !a.HasTarget {
 				a.Target, a.TargetKind, a.HasTarget = sim.EntityID(s), sim.AttackTargetStructure, true
@@ -664,7 +664,7 @@ func holdOrderResidues(state *SnapshotSAVDocument, w *sim.World, held map[sim.En
 			continue
 		}
 		residue := sim.HeldOrder{Kind: sim.HeldOrderResidue}
-		if worldOrderComplete(e) == 0 {
+		if worldOrderComplete(w, e) == 0 || complete > 1 && !e.HasAttackTarget && !e.Retreat.Known {
 			residue.Complete = complete
 		}
 		// A raised dying body's word is its dying countdown (UNIT-699).
@@ -680,7 +680,10 @@ func holdOrderResidues(state *SnapshotSAVDocument, w *sim.World, held map[sim.En
 
 // worldOrderComplete and worldOrderCountdown are the completion and countdown
 // bytes the World's own attack and retreat state give an actor.
-func worldOrderComplete(e sim.Entity) uint32 {
+func worldOrderComplete(w *sim.World, e sim.Entity) uint32 {
+	if !e.HasAttackTarget && !e.Retreat.Known && e.CastWait == 0 {
+		return w.IdleCompletion()
+	}
 	if (e.HasAttackTarget || e.Retreat.Known) && e.AttackPhase == sim.AttackBoundaryOne || e.Retreat.Known && e.Retreat.Complete {
 		return 1
 	}

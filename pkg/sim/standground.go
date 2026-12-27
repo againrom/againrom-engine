@@ -113,6 +113,7 @@ func (w *World) syncSavedStandGround(i int) {
 // stop distance, the hold's zeroed words and mover +0x7c zero.
 func (w *World) syncSavedHold(i int, hold memberHold) {
 	o := w.ensureSavedOrder(i)
+	o.FallenSlot, o.FallenTarget = 0, 0
 	o.Raw[8], o.Raw[0x14], o.settled = 0, hold.stop(w, i), 0
 	for _, at := range [...]int{0x38, 0x50, 0x60} {
 		clear(o.Raw[at : at+4])

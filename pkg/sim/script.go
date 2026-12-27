@@ -2591,7 +2591,12 @@ func (w *World) cmdGroupAttack(in ScriptInstant) {
 	}
 	dead := !w.entities[ti].OrdinaryTargetable()
 	for _, mi := range w.stopGroupMembers(in.Group) {
-		if dead || mi == ti || w.targetVetoed(mi, ti) {
+		stop := dead || mi == ti || w.targetVetoed(mi, ti)
+		if !w.entities[mi].Alive() {
+			w.fallenScriptOrder(mi, in.Unit, stop, 0)
+			continue
+		}
+		if stop {
 			w.acquireInPlace(mi)
 			continue
 		}
@@ -2637,6 +2642,10 @@ func (w *World) cmdGroupEscort(in ScriptInstant, state uint8) {
 		span = escortRangeDefault
 	}
 	for _, mi := range w.stopGroupMembers(in.Group) {
+		if !w.entities[mi].Alive() {
+			w.fallenScriptOrder(mi, in.Unit, mi == ti, span)
+			continue
+		}
 		if mi == ti {
 			w.acquireInPlace(mi)
 			continue

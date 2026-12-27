@@ -52,7 +52,7 @@ func (w *World) appendSavedGroups(b []byte) []byte {
 			// Bit 1 of the construction byte is the stood-down walk, bit 2 a
 			// strike record after the order's other fields, bit 3 the settled cell last.
 			struck := o.Strike != SavedStrike{}
-			b = append(b, layoutBool(o.Authored)|layoutBool(s.stoodDownWalk(&o))<<1|layoutBool(struck)<<2|layoutBool(o.settled != 0)<<3, o.RepairStage)
+			b = append(b, layoutBool(o.Authored)|layoutBool(s.stoodDownWalk(&o))<<1|layoutBool(struck)<<2|layoutBool(o.settled != 0)<<3|layoutBool(o.FallenSlot != 0)<<4, o.RepairStage)
 			b = le.AppendUint32(b, uint32(o.EscortTarget))
 			b = append(b, layoutBool(o.EscortBound))
 			raw := w.maskedOrderRaw(o)
@@ -68,6 +68,9 @@ func (w *World) appendSavedGroups(b []byte) []byte {
 			}
 			if o.settled != 0 {
 				b = le.AppendUint16(b, o.settled)
+			}
+			if o.FallenSlot != 0 {
+				b = le.AppendUint32(append(b, o.FallenSlot), uint32(o.FallenTarget))
 			}
 		}
 		// A constructed registry written because it no longer equals the
@@ -160,7 +163,7 @@ func splitSavedGroups(b []byte) ([]byte, *savedGroupState, error) {
 		get(&o.State)
 		var authored uint8
 		get(&authored)
-		if authored > 15 {
+		if authored > 31 {
 			err = fmt.Errorf("sim: invalid actor order construction mode")
 		}
 		o.Authored, o.stoodDown = authored&1 == 1, authored&2 != 0
@@ -190,6 +193,13 @@ func splitSavedGroups(b []byte) ([]byte, *savedGroupState, error) {
 		if authored&8 != 0 {
 			if get(&o.settled); o.settled == 0 {
 				err = fmt.Errorf("sim: invalid settled cell of an actor order")
+			}
+		}
+		if authored&16 != 0 {
+			get(&o.FallenSlot)
+			get(&o.FallenTarget)
+			if !o.validFallenSlot() {
+				err = fmt.Errorf("sim: invalid fallen command slot")
 			}
 		}
 	}

@@ -7,6 +7,16 @@ import (
 
 // ProjectActorOrderTargets changes typed endpoints, preserving other bytes.
 func ProjectActorOrderTargets(e Entity, o SavedActorOrder, attack, escort uint32) SavedActorOrder {
+	if !e.Alive() && o.FallenSlot != 0 {
+		o.State = 0
+		switch o.FallenSlot {
+		case fallenVictim:
+			binary.LittleEndian.PutUint32(o.Raw[0xc:], attack)
+		case fallenSubject:
+			binary.LittleEndian.PutUint32(o.Raw[0x10:], escort)
+		}
+		return o
+	}
 	// An idled pick keeps its victim at +0c under order 0 (AI-542, AI-328).
 	attackOrder := o.State == 3 || o.Raw[8] == 2 || o.Raw[8] == 5 || o.Raw[8] == 6 || (e.PursuitIdle || e.PendingAttackRow == QueuedIdles) && o.Raw[8] == 0
 	_, _, hasRequested := e.RequestedAttackTarget()

@@ -197,6 +197,7 @@ func (w *World) actorIdentityFields(ref func(*EntityID)) {
 		o := &w.savedGroups.Orders[i]
 		ref(&o.Entity)
 		optional(&o.EscortTarget, o.EscortBound)
+		optional(&o.FallenTarget, o.FallenSlot == fallenVictim || o.FallenSlot == fallenSubject)
 		optional(&o.Strike.Attacker, o.Strike.Attacker != 0)
 	}
 	for i := range w.movers {

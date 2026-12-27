@@ -5,6 +5,24 @@ import (
 	"testing"
 )
 
+func TestRecordedPlacementWritesStepCost(t *testing.T) {
+	w := secondWorld(t, 1, Bounds{Width: 16, Height: 16}, nil, Entity{ID: 1, X: 5, Y: 5, Speed: 16, HP: 10, MaxHP: 10})
+	i, _ := w.cellIndex(5, 5)
+	w.cost[i] = 16
+	for _, domain := range []Domain{DomainGround, DomainGhost, DomainAir} {
+		e := w.entities[0]
+		e.Domain = domain
+		m, ok := w.ProjectRecordedWalk(e, SavedActorMotion{Entity: 1}, func(id EntityID) uint32 { return uint32(id) }, func(uint32) bool { return true })
+		want := uint16(e.SpeedWord())
+		if domain == DomainGround {
+			want /= 2
+		}
+		if got := binary.LittleEndian.Uint16(m.Mover[0x72:]); !ok || got != want || want == 0 {
+			t.Fatalf("domain %d: cost %d, want %d", domain, got, want)
+		}
+	}
+}
+
 // A second-game unit felled in a step holds both cells of it, and its record
 // names them: +0x80 is the next cell before the border and the left one after
 // it, +0x06 the next cell and +0x70 the first. A LOAD closes both again

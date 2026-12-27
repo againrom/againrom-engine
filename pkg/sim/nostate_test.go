@@ -427,6 +427,7 @@ var nstPinned = []struct {
 		// The Bless mark the support level pauses on, carried by its own
 		// byte form section while it pauses.
 		{"blessPrepared", "uint64"},
+		{"teleportPrepared", "uint64"},
 	}},
 	{"RetreatContinuation", reflect.TypeOf(RetreatContinuation{}), []nstField{
 		{"Known", "bool"}, {"Pending", "bool"}, {"Failure", "bool"}, {"Complete", "bool"},
