@@ -75,6 +75,9 @@ func fillItemOperands(r *sav.DocumentRecordData, code uint32, table *mapload.Tab
 // code states, and the capacity of its rows where it holds none; without them
 // it cannot be enchanted (R2-ENGINE-711).
 func stateItemOperands(row *sim.SavedItemObject, table *mapload.Table) {
+	if row.Value.LoadedWord.Codeless() {
+		return // the loaded file states these zeros
+	}
 	class := mapload.SourceConstructedItem(row.Value.Instance(), table).SourceEquipment.Class
 	if class == 0 || row.F45 != 0 || row.F46 != 0 {
 		return

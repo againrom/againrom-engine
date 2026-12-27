@@ -20,6 +20,10 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ## Unreleased
 
+### For players
+
+- [ROM2] Loading a mission save of the original game and saving it again no longer changes the items your heroes carry.
+
 ## 0.182.0
 
 ### For players

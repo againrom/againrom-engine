@@ -8,6 +8,7 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/intmath"
+	"againrom/pkg/itemvalue"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
@@ -129,5 +130,33 @@ func TestOnlyAnOlderEngineSaveStatesItemOperands(t *testing.T) {
 	}
 	if _, table, err := stateOlderItemRows(doc, items); err != nil || table != nil {
 		t.Fatalf("the World's own zeros would be stated: %v", err)
+	}
+}
+
+// A file's zero item operands are saved back and the thing still stacks.
+func TestFileZeroOperandsAreWrittenBack(t *testing.T) {
+	code := data.ComposeItemCode(2, 3, 1, 1)
+	items := &mapload.Table{Shapes: resumeRepairScale{rows: 8, index: -1}, Materials: resumeRepairScale{rows: 16, index: -1}}
+	builder := &generatedDocumentBuilder{table: items}
+	piece := sav.Piece{Class: "Armor", Code: code.Word(), Row: 1, Weight: 1, Loaded: itemvalue.Bytes(0).WithCodeless()}
+	held := originalItemInstance(piece, nil)
+	piece.Loaded = 0
+	fresh := originalItemInstance(piece, nil)
+
+	loaded, capacity := held.LoadedWord.Halves()
+	if word, ok := itemvalue.Join(loaded, capacity); !ok || word != held.LoadedWord {
+		t.Fatalf("the World's byte form loses the mark: %x %x", loaded, capacity)
+	}
+	for _, c := range []struct {
+		item sim.ItemInstance
+		zero bool
+	}{{held, true}, {fresh, false}} {
+		row, _, _, err := builder.constructedItem(c.item, 1, 0)
+		if err != nil || (row.F45 == 0 && row.F46 == 0 && row.F48 == 0) != c.zero {
+			t.Fatalf("codeless %t: record states %d %d %d, %v", c.zero, row.F45, row.F46, row.F48, err)
+		}
+	}
+	if cells := sim.FoldItems([]sim.ItemInstance{held, fresh}); len(cells) != 1 || cells[0].Count != 2 {
+		t.Fatalf("equal things lie in %d cells", len(cells))
 	}
 }

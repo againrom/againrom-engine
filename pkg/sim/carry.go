@@ -35,7 +35,7 @@ func foldStacks[T ItemUnit](c []T, rule UnitRule) []ItemStack {
 		}
 		merged := false
 		for _, k := range byCode[st.Code] {
-			if words && st.LoadedWord != out[k].LoadedWord {
+			if words && st.LoadedWord.Coded() != out[k].LoadedWord.Coded() {
 				continue
 			}
 			if (!words || nativeItemRecordEqual(out[k].NativeRecord, st.NativeRecord)) && SameUnit(out[k], st, rule) {

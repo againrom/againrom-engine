@@ -156,13 +156,13 @@ func cityPackRoots(member mapload.PartyMember, stacks []sim.ItemStack, roots []s
 		at := 0
 		for i, cell := range cells {
 			if len(cell) > 1 && (len(cell) != 2 || cell[0].Kind != 3 || cell[0].ObjectID != 0 ||
-				cell[0].LoadedWord != cell[1].LoadedWord || !sim.SameUnit(cell[0], cell[1], sim.UnitStack)) {
+				cell[0].LoadedWord.Coded() != cell[1].LoadedWord.Coded() || !sim.SameUnit(cell[0], cell[1], sim.UnitStack)) {
 				return nil, false
 			}
 			for ; at < len(heads); at++ {
 				unit := heads[at]
 				unit.TakeStatedPrice(cell[0].Price)
-				if unit.LoadedWord == cell[0].LoadedWord && sim.SameUnit(unit, cell[0], sim.UnitStack) {
+				if unit.LoadedWord.Coded() == cell[0].LoadedWord.Coded() && sim.SameUnit(unit, cell[0], sim.UnitStack) {
 					break
 				}
 			}
@@ -184,7 +184,7 @@ func cityPackRoots(member mapload.PartyMember, stacks []sim.ItemStack, roots []s
 			break
 		}
 		head := stacks[len(pack)].ItemInstance
-		if unit.LoadedWord == head.LoadedWord && sim.SameUnit(unit, head, sim.UnitStack) {
+		if unit.LoadedWord.Coded() == head.LoadedWord.Coded() && sim.SameUnit(unit, head, sim.UnitStack) {
 			pack = append(pack, roots[i])
 		}
 	}

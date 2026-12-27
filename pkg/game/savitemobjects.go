@@ -480,7 +480,7 @@ func attachSavedItemObjects(state *SnapshotSAVDocument, world *sim.World, regist
 		}
 		// All actual serialized instance operands are compared below.
 		row.Value = savedUnit(row.Value, native.Instance())
-		row.Value.LoadedWord = native.LoadedWord
+		row.Value.LoadedWord = native.LoadedWord.Coded()
 		if owner.Kind == sim.SavedOwnerActorWorn {
 			native.Count = row.Value.Count
 		}

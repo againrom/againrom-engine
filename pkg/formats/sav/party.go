@@ -526,7 +526,11 @@ func piece(r *Record) Piece {
 		Price:  int32(r.value("T1C")),
 		Weight: int16(r.value("F4A")),
 	}
-	p.Loaded = recordCapacity(uint8(r.value("F45")), uint8(r.value("F46")), uint16(r.value("F48")))
+	shape, material := uint8(r.value("F45")), uint8(r.value("F46"))
+	p.Loaded = recordCapacity(shape, material, uint16(r.value("F48")))
+	if r.Class != "Item" && shape == 0 && material == 0 {
+		p.Loaded = p.Loaded.WithCodeless()
+	}
 	copy(p.W52[:], r.Raw["W52"])
 	copy(p.W6A[:], r.Raw["W6A"])
 	copy(p.A52[:], r.Raw["A52"])

@@ -2234,6 +2234,7 @@ engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Ownership[0x
 engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Ownership[0x0].NativeRecordAnchorVersion = 1
 engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Ownership[0x0].Object = 4
 engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Ownership[0x0].WeightKnown = true
+engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Ownership[0x0].Word = 72057594037927936
 engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Ownership[0x1].DefinitionRow = 13
 engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Ownership[0x1].EquipmentKnown = true
 engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Ownership[0x1].Kind = 1
@@ -2273,6 +2274,7 @@ engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Ownership[0x
 engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Ownership[0x1].NativeRecordAnchorVersion = 1
 engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Ownership[0x1].Object = 3
 engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Ownership[0x1].WeightKnown = true
+engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Ownership[0x1].Word = 72057594037927936
 engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Party len = 1
 engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Party[0x0].ID = "aGVybw=="
 engine State.ValueRecords /CurrentState/AgainromActions.Value.Bytes.Party[0x0].Policy.BodyDir = "aGVyb2VzX2w="

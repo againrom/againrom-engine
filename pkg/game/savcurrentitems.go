@@ -578,7 +578,7 @@ func sackRun(items []sim.ItemInstance, at, slot int, cut uint32, insert *uint32)
 		limit = int(min(uint32(limit), cut-uint32(slot)))
 	}
 	n := 1
-	for n < limit && first.LoadedWord == items[at+n].LoadedWord && sim.SameUnit(first, items[at+n], sim.UnitStack) {
+	for n < limit && first.LoadedWord.Coded() == items[at+n].LoadedWord.Coded() && sim.SameUnit(first, items[at+n], sim.UnitStack) {
 		n++
 	}
 	if before {
