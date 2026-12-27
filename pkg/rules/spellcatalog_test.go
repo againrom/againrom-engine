@@ -47,6 +47,9 @@ func TestSpellCatalogProfilesReproduceTheReplacedTables(t *testing.T) {
 		want := SpellArmNone
 		if id > 0 && id < len(secondArmsBefore) {
 			want = secondArmsBefore[id]
+		} else if row, ok := GameSpellOf(SpellGameSecond, id); ok && SpellBrought(SpellGameSecond, id) {
+			n, _ := SpellNumber(SpellGameFirst, row.Name)
+			want = SpellArm(SpellGameFirst, n)
 		}
 		if got := SpellArm(SpellGameSecond, id); got != want {
 			t.Errorf("second game arm of %d = %#x, want %#x", id, got, want)

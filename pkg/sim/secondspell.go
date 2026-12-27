@@ -3,14 +3,17 @@ package sim
 import (
 	"cmp"
 	"slices"
+
+	"againrom/pkg/rules"
 )
 
 // AssignSecondGameArms marks every row of a second-game table with its arm
 // It runs where the table is loaded or decoded.
-func AssignSecondGameArms(rules []SpellRule) {
-	for i := range rules {
-		rules[i].Arm = SecondGameSpellArm(rules[i].ID)
+func AssignSecondGameArms(table []SpellRule) {
+	for i := range table {
+		table[i].Arm = SecondGameSpellArm(table[i].ID)
 	}
+	AssignBroughtArms(rules.SpellGameSecond, table)
 }
 
 // secondDrawSpan is the span of the second game's 1..n draw: a spread of 0

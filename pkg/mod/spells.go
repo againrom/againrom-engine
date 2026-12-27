@@ -2,8 +2,10 @@ package mod
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"againrom/pkg/rules"
 )
@@ -18,6 +20,13 @@ const (
 	SpellMaxMagnitude = 32767
 	SpellMaxRatio     = 1000000
 	SpellMaxRays      = 100
+	// SpellColumns is the cell count of a row of the Spells table, the same
+	// columns in both games.
+	SpellColumns = 22
+	// SpellSchoolColumn is the cell of the spell's school, 1 to 5.
+	SpellSchoolColumn = 2
+	// SpellMaxName is the most characters of a spell's name.
+	SpellMaxName = 40
 )
 
 func SpellEffectKinds() []string { return rules.SpellEffectKinds.Names() }
@@ -100,6 +109,29 @@ type SpellRow struct {
 	Icon, Cast, Burst SpellPicture
 	CastRow, BurstRow *SpellSheet
 	Imported          SpellBool
+
+	// Table is the spell's row of the other game's Spells table, all its
+	// cells, and Effects the row's trailing text: with them the row brings a
+	// spell the game lacks. Name is the spell's name in the texts, and the
+	// sounds what its cast and its burst voice.
+	Table                 []int32
+	TableLine             int
+	Effects, Name         SpellChoice
+	CastSound, BurstSound SpellPicture
+}
+
+// Brings reports a row that brings its spell into a game that lacks it.
+func (r SpellRow) Brings() bool { return r.Table != nil }
+
+// Sounds are the row's sound files that are set, each with its field.
+func (r SpellRow) Sounds() []SpellPictureField {
+	var out []SpellPictureField
+	for _, p := range []SpellPictureField{{"cast_sound", r.CastSound, nil}, {"burst_sound", r.BurstSound, nil}} {
+		if p.Picture.Set {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // SpellPicture is a row's picture field: the file of the mod it names, and
@@ -117,6 +149,8 @@ type SpellPicture struct {
 type SpellSheet struct {
 	Line                                                 int
 	Phases, RotationPhases, Width, Height, Palette, Flip SpellInt
+	// Homing: the object flies at its target where that target moves.
+	Homing SpellInt
 }
 
 // ImportedPicturesWarning is the check's line on a row whose pictures are
@@ -128,7 +162,7 @@ const ImportedPicturesWarning = "the row's pictures are copied from a game insta
 func (d SpellData) ImportedSpells() []string {
 	var out []string
 	for _, r := range d.Rows {
-		if r.Imported.Val && len(r.Pictures()) > 0 {
+		if r.Imported.Val {
 			out = append(out, r.Target)
 		}
 	}
@@ -137,12 +171,12 @@ func (d SpellData) ImportedSpells() []string {
 
 // SpellSheetKeys are the keys of a cast picture's registry row.
 func SpellSheetKeys() []string {
-	return []string{"phases", "rotation_phases", "width", "height", "palette", "flip"}
+	return []string{"phases", "rotation_phases", "width", "height", "palette", "flip", "homing"}
 }
 
 // Ints are the row's values in the order of SpellSheetKeys.
 func (s *SpellSheet) Ints() []*SpellInt {
-	return []*SpellInt{&s.Phases, &s.RotationPhases, &s.Width, &s.Height, &s.Palette, &s.Flip}
+	return []*SpellInt{&s.Phases, &s.RotationPhases, &s.Width, &s.Height, &s.Palette, &s.Flip, &s.Homing}
 }
 
 // NewSpellSheet is the registry row of values, in the order of
@@ -158,7 +192,7 @@ func NewSpellSheet(values ...int32) *SpellSheet {
 }
 
 // spellSheetBounds are the bounds of each key of SpellSheetKeys.
-var spellSheetBounds = [][2]int64{{1, 1024}, {1, 64}, {1, 1024}, {1, 1024}, {0, 1}, {0, 1}}
+var spellSheetBounds = [][2]int64{{1, 1024}, {1, 64}, {1, 1024}, {1, 1024}, {0, 1}, {0, 1}, {0, 1}}
 
 // Pictures are the row's pictures that are set, each with the field that
 // names it.
@@ -256,9 +290,15 @@ func MergeSpells(d SpellData, base []string) (SpellData, []Override, error) {
 		}
 	}
 	patches := make([]Patch[string, SpellRow], 0, len(d.Rows))
+	brought := map[string]bool{}
 	for _, r := range d.Rows {
+		copied := r.Brings() && brought[rules.SpellKey(r.Target)]
+		brought[rules.SpellKey(r.Target)] = copied || r.Brings()
 		var fields []PatchField
 		for _, f := range spellFieldsOf(r) {
+			if copied && spellCopied[f.name] {
+				continue
+			}
 			fields = append(fields, PatchField{Name: f.name, Line: f.line})
 		}
 		patches = append(patches, Patch[string, SpellRow]{Source: Source{Mod: r.Mod, File: r.File, Line: r.Line},
@@ -349,6 +389,17 @@ func (r *SpellRow) overlay(src SpellRow) {
 	if src.Imported.Set {
 		r.Imported = src.Imported
 	}
+	if src.Table != nil {
+		r.Table, r.TableLine = src.Table, src.TableLine
+	}
+	if src.Effects.Set {
+		r.Effects = src.Effects
+	}
+	if src.Name.Set {
+		r.Name = src.Name
+	}
+	pictures(&r.CastSound, nil, src.CastSound, nil)
+	pictures(&r.BurstSound, nil, src.BurstSound, nil)
 }
 
 func (g SpellGlobal) Globals() []SpellGlobalKey {
@@ -388,7 +439,8 @@ type SpellGlobalKey struct {
 func SpellFieldNames() []string {
 	return []string{"mana", "range", "damage", "radius", "duration", "area_duration", "effect",
 		"heal_hostile", "self_cast", "area_hits", "rays", "power", "damage_factor", "range_bonus", "duration_factor", "magnitude",
-		"off", "book_position", "icon", "cast", "cast_row", "burst", "burst_row", "imported"}
+		"off", "book_position", "icon", "cast", "cast_row", "burst", "burst_row", "imported",
+		"name", "table", "effects", "cast_sound", "burst_sound"}
 }
 
 func ParseSpells(id, file string, data []byte, setting func(name string) (int64, bool)) (SpellData, error) {
@@ -663,6 +715,20 @@ func (r spellReader) row(id string, t tomlTable) (SpellRow, error) {
 			row.BurstRow, err = r.sheet(p)
 		case "imported":
 			row.Imported, err = r.boolean("imported", p.val, p.line)
+		case "name":
+			row.Name, err = r.text("name", p.val, p.line)
+			if n := utf8.RuneCountInString(row.Name.Val); err == nil && (n == 0 || n > SpellMaxName) {
+				err = r.bad(p.line, "spl.name", "name has %d characters; a spell name has 1 to %d", n, SpellMaxName)
+			}
+		case "effects":
+			row.Effects, err = r.text("effects", p.val, p.line)
+		case "table":
+			row.Table, err = r.cells(p.val, p.line)
+			row.TableLine = p.line
+		case "cast_sound":
+			row.CastSound, err = r.picture(id, SpellSound, p)
+		case "burst_sound":
+			row.BurstSound, err = r.picture(id, SpellSound, p)
 		default:
 			err = r.bad(p.line, "spl.spellkey", "unknown key %q in [[spell]] (keys: target, %s)", p.key, strings.Join(SpellFieldNames(), ", "))
 		}
@@ -686,10 +752,50 @@ func (r spellReader) row(id string, t tomlTable) (SpellRow, error) {
 	if row.BurstRow != nil && !row.Burst.Set {
 		return SpellRow{}, r.bad(row.BurstRow.Line, "spl.burstrow", "burst_row of %s needs burst, the picture it is the row of", row.Target)
 	}
-	if row.Imported.Val && len(row.Pictures()) == 0 {
+	if row.Effects.Set && !row.Brings() {
+		return SpellRow{}, r.bad(row.Effects.Line, "spl.effects", "effects of %s needs table, the row of numbers it ends", row.Target)
+	}
+	if row.Imported.Val && len(row.Pictures()) == 0 && !row.Brings() {
 		return SpellRow{}, r.bad(row.Imported.Line, "spl.imported", "imported marks the pictures of %s, and the row names none", row.Target)
 	}
 	return row, nil
+}
+
+// text reads a string value.
+func (r spellReader) text(name string, v tomlValue, line int) (SpellChoice, error) {
+	if v.kind != tomlString {
+		return SpellChoice{}, r.bad(line, "spl.text", "%s must be a string", name)
+	}
+	return SpellChoice{Set: true, Val: v.str, Line: line}, nil
+}
+
+// cells reads a row of the Spells table: every cell a number.
+func (r spellReader) cells(v tomlValue, line int) ([]int32, error) {
+	if v.kind != tomlArray {
+		return nil, r.bad(line, "spl.intarray", "%s must be an array of integers, not %s", "table", v.kind)
+	}
+	if len(v.list) != SpellColumns {
+		return nil, r.bad(line, "spl.cells", "table has %d cells, a row of the spell table has %d", len(v.list), SpellColumns)
+	}
+	out := make([]int32, len(v.list))
+	for i, item := range v.list {
+		n, err := r.integer(fmt.Sprintf("table entry %d", i), item, line)
+		if err != nil {
+			return nil, err
+		}
+		lo, hi := int64(-1), int64(math.MaxInt32)
+		switch i {
+		case 0:
+			hi = 255
+		case SpellSchoolColumn:
+			lo, hi = 1, 5
+		}
+		if n < lo || n > hi {
+			return nil, r.bad(line, "spl.entryrange", "%s entry %d is %d, outside %d..%d", "table", i, n, lo, hi)
+		}
+		out[i] = int32(n)
+	}
+	return out, nil
 }
 
 // picture reads a row's picture field: a path the reference rule admits.

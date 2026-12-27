@@ -139,8 +139,8 @@ func TestImportModRowsCarriesASpellsSheetRowsAndImportedMark(t *testing.T) {
 		}
 		return out
 	}
-	if r.CastRow == nil || r.BurstRow == nil || !r.Cast.Set || !slices.Equal(sheet(r.CastRow), []int32{1, 1, 20, 22, 1, 0}) ||
-		!slices.Equal(sheet(r.BurstRow), []int32{1, 16, 64, 64, 0, 0}) || !r.Imported.Val {
+	if r.CastRow == nil || r.BurstRow == nil || !r.Cast.Set || !slices.Equal(sheet(r.CastRow), []int32{1, 1, 20, 22, 1, 0, 0}) ||
+		!slices.Equal(sheet(r.BurstRow), []int32{1, 16, 64, 64, 0, 0, 0}) || !r.Imported.Val {
 		t.Fatalf("the spell arrived with cast_row %+v, burst_row %+v, imported %v", r.CastRow, r.BurstRow, r.Imported.Val)
 	}
 }

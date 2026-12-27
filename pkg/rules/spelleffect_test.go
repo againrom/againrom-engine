@@ -22,7 +22,11 @@ func firstDriveOracle(id int32) EffectDrive {
 
 func TestTheFirstGameKeepsItsDriverArms(t *testing.T) {
 	for id := int32(-2); id <= 80; id++ {
-		if got, want := EffectDriveOf(SpellGameFirst, id), firstDriveOracle(id); got != want {
+		want := firstDriveOracle(id)
+		if g, own := PictureOrigin(SpellGameFirst, id); g != SpellGameFirst { // a brought spell's
+			want = EffectDriveOf(g, own)
+		}
+		if got := EffectDriveOf(SpellGameFirst, id); got != want {
 			t.Errorf("first game id %d: %+v, want %+v", id, got, want)
 		}
 	}

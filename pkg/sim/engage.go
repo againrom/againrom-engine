@@ -185,7 +185,7 @@ func (w *World) offensiveChoice(i int, victim EntityID) (uint32, bool) {
 	}
 	var choices []SpellRule
 	for _, rule := range w.spells {
-		if !bookWalkTakes(rule.ID) {
+		if !w.bookWalkTakes(rule.ID) {
 			continue
 		}
 		var resolved bool

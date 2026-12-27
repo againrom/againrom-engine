@@ -105,6 +105,18 @@ func spellSourceRows(d SpellData) ([]sourceRow, error) {
 				w.raw(p.Field+"_row", in.inline())
 			}
 		}
+		for _, p := range r.Sounds() {
+			w.text(p.Field, p.Picture.Path)
+		}
+		if r.Name.Set {
+			w.text("name", r.Name.Val)
+		}
+		if r.Brings() {
+			w.raw("table", fmt.Sprintf("[%s]", strings.Trim(strings.ReplaceAll(fmt.Sprint(r.Table), " ", ", "), "[]")))
+		}
+		if r.Effects.Set {
+			w.text("effects", r.Effects.Val)
+		}
 		w.spellBool("imported", r.Imported)
 		out = append(out, w)
 	}

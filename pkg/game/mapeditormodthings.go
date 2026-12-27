@@ -102,16 +102,16 @@ func (s *mapInspectionEdits) newThingEdit(at *pageAt) error {
 func thingSpells(at *itemRowAt) (int64, []ui.InspectionChoice) {
 	x, held := at.x, int64(0)
 	out := []ui.InspectionChoice{x.wordChoice(0, "editor.param.nospell")}
-	for i, p := range rules.SpellProfile(at.spellGame()) {
-		id := i + 1
-		if p.Name == "" {
+	for id := 1; id < rules.SpellNumberLimit; id++ {
+		p, _ := rules.GameSpellOf(at.spellGame(), id)
+		if p.Name == "" || rules.SpellBrought(at.spellGame(), id) && x.table.BroughtSpellName(id) == "" {
 			continue
 		}
 		name := strings.ReplaceAll(p.Name, "_", " ")
 		if at.r.Spell != "" && rules.SpellKey(at.r.Spell) == rules.SpellKey(p.Name) {
 			held, name = int64(id), at.r.Spell
 		}
-		c := x.textChoice(int64(id), x.spellLabel(p.Name, id))
+		c := x.textChoice(int64(id), x.spellLabel(x.table, p.Name, id))
 		c.Also = name
 		out = append(out, c)
 	}

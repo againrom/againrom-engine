@@ -223,7 +223,7 @@ func bindOriginalWorldEffects(ms *Mission, table *mapload.Table, src entrySource
 			}
 			d.Layer = layer
 		}
-		if !sim.AreaArmInert(ms.World.SpellArm(d.Spell)) && !sim.SavedAreaPayloadSupported(effects[root].AE44) {
+		if !sim.AreaArmInert(ms.World.SpellArm(d.Spell)) && !sim.SavedAreaPayloadSupported(ms.World, effects[root].AE44) {
 			meta.unavailable("AreaEffect payload application is unbound: EDD48 field bridge or unsupported ordinary effect")
 		}
 		drivers.Areas = append(drivers.Areas, d)

@@ -3,6 +3,7 @@ package game
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"againrom/pkg/data"
 	"againrom/pkg/mod"
@@ -223,6 +224,15 @@ func (r *ModDataReport) override(list []mod.Override) {
 // report holds what the kinds applied before it reported.
 func (f *FrontEnd) SetModData(d mod.Data) (r ModDataReport, err error) {
 	defer func() { r.Warnings = r.warnings.Lines() }()
+	if f.Table != nil {
+		// Items and creatures name the spells they cast, so a brought spell
+		// stands in the table before the first kind is read.
+		f.Table.Spells = f.Table.BringSpells(d.Spells).Spells
+		d.Spells.Rows = slices.Clone(d.Spells.Rows)
+		for i, row := range d.Spells.Rows {
+			d.Spells.Rows[i].Name.Val = modRowName(d, f.Archives, row.Name.Val)
+		}
+	}
 	for _, k := range mod.DataKinds() {
 		kind, ok := modDataAppliers[k.Name]
 		if !ok {

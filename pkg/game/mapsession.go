@@ -168,7 +168,7 @@ func secondStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 	s.asked = c.A.Rest[3]
 	s.tally = sim.PlayerTally{Monsters: c.E.Player[0], Players: c.E.Player[1], Deaths: c.E.Player[3]}
 	s.filePoints = int32(c.E.Player[2])
-	s.spells = c.E.Spells & storedSpells
+	s.spells = c.E.Spells & storedSpells(f.Table)
 	s.grades = killGradeEntries(c.Kills, f.Table)
 	s.cells = c.Hotkeys
 	for i, xp := range c.E.SkillXP {

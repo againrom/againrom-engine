@@ -222,7 +222,7 @@ func readSpells(r DataReader, d *Data, rel string, src []byte) error {
 	for _, row := range spells.Rows {
 		for _, f := range spellFieldsOf(row) {
 			key := rules.SpellKey(row.Target) + " " + f.name
-			if first, dup := d.spellFields[key]; dup {
+			if first, dup := d.spellFields[key]; dup && !(spellCopied[f.name] && d.Spells.bringsAlike(row)) {
 				return bad(f.line, "kind.ofisalreadyset", "%s of %q is already set by mod %q", f.name, row.Target, first)
 			}
 			d.spellFields[key] = r.Mod
@@ -258,7 +258,7 @@ func readSpells(r DataReader, d *Data, rel string, src []byte) error {
 	for i := range spells.Rows {
 		row := &spells.Rows[i]
 		row.Dir = r.Dir
-		for _, p := range []*SpellPicture{&row.Icon, &row.Cast, &row.Burst} {
+		for _, p := range []*SpellPicture{&row.Icon, &row.Cast, &row.Burst, &row.CastSound, &row.BurstSound} {
 			if p.Set {
 				p.Dir = r.Dir
 			}
@@ -267,6 +267,21 @@ func readSpells(r DataReader, d *Data, rel string, src []byte) error {
 	d.Spells.Rows = append(d.Spells.Rows, spells.Rows...)
 	d.spellSettings = r.Settings
 	return nil
+}
+
+// spellCopied are the fields the editor's copy of a spell of the other game
+// writes. Two mods may each bring the spell with the same numbers: the later
+// mod's name, pictures and sounds stand. Any other field two mods set is
+// refused, and so are two mods whose numbers differ.
+var spellCopied = map[string]bool{"name": true, "table": true, "effects": true, "icon": true, "cast": true, "burst": true,
+	"cast_sound": true, "burst_sound": true, "imported": true}
+
+// bringsAlike reports that another mod's row of d brings row's spell with the
+// numbers row brings it with.
+func (d SpellData) bringsAlike(row SpellRow) bool {
+	return row.Brings() && slices.ContainsFunc(d.Rows, func(r SpellRow) bool {
+		return r.Mod != row.Mod && rules.SpellKey(r.Target) == rules.SpellKey(row.Target) && slices.Equal(r.Table, row.Table) && r.Effects.Val == row.Effects.Val
+	})
 }
 
 type spellField struct {
@@ -308,6 +323,20 @@ func spellFieldsOf(r SpellRow) []spellField {
 	add("book_position", r.BookPosition)
 	for _, p := range r.Pictures() {
 		out = append(out, spellField{p.Field, p.Picture.Line})
+	}
+	for _, p := range r.Sounds() {
+		out = append(out, spellField{p.Field, p.Picture.Line})
+	}
+	for _, t := range []struct {
+		name string
+		v    SpellChoice
+	}{{"name", r.Name}, {"effects", r.Effects}} {
+		if t.v.Set {
+			out = append(out, spellField{t.name, t.v.Line})
+		}
+	}
+	if r.Brings() {
+		out = append(out, spellField{"table", r.TableLine})
 	}
 	if r.Imported.Set {
 		out = append(out, spellField{"imported", r.Imported.Line})

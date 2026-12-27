@@ -249,7 +249,7 @@ func (w *World) applyFrozenPoint(ci, ti int, rule SpellRule, payload *SavedEffec
 	if ti < 0 || payload == nil || !w.spellActsOn(w.entities[ti], rule) {
 		return
 	}
-	read, ok := readSavedPayload(payload)
+	read, ok := readSavedPayload(w, payload)
 	if !ok {
 		return
 	}

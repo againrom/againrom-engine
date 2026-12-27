@@ -16,7 +16,7 @@ func secondRow(r SpellRule) SpellRule {
 func TestSecondGameArmsFollowThePublishedTable(t *testing.T) {
 	want := map[uint16]uint16{1: 1, 4: 5, 5: ArmNone, 6: 8, 7: 21, 10: 13, 11: 14, 12: 15,
 		15: 12, 16: ArmNone, 18: 20, 22: 25, 23: 26, 24: 6, 25: armSummon, 26: 11, 27: 18, 28: 27, 29: 28,
-		0: ArmNone, 30: ArmNone}
+		0: ArmNone, 30: 4, 31: 7, 32: ArmNone}
 	for id, arm := range want {
 		if got := SecondGameSpellArm(id); got != arm {
 			t.Errorf("SecondGameSpellArm(%d) = %d, want %d", id, got, arm)

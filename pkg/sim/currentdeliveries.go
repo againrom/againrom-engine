@@ -153,7 +153,7 @@ func (w *World) RestoreCurrentSpellDeliveries(rows []CurrentDeliveryRestore) err
 			d.Current.Payload = v
 		}
 		fixedCloud := d.AtCell && !p.DerivedArea && spellArmOf(baseRule.arm()).poisonScaled
-		if p.Special != nil && !SavedAreaPayloadSupported(payload) {
+		if p.Special != nil && !SavedAreaPayloadSupported(w, payload) {
 			d.ConstructSacrifice = d.AtCell && areaRow(w.spellArm(child.Spell)).sacrifice
 			x := p.Special
 			d.Rule.Damaging = x.Damaging
@@ -161,7 +161,7 @@ func (w *World) RestoreCurrentSpellDeliveries(rows []CurrentDeliveryRestore) err
 			d.Rule.EffectMagnitude, d.Rule.EffectDuration, d.Rule.SpellDuration = x.Magnitude, x.Duration, x.SpellDuration
 		} else if v.IsDirectDamage() {
 			d.Rule.Damaging, d.Rule.Restorative, d.Rule.School = true, false, v.DirectDamage[21]
-		} else if kind, mode, ok := savedAreaPayload(&v); ok && !fixedCloud {
+		} else if kind, mode, ok := savedAreaPayload(w, &v); ok && !fixedCloud {
 			d.Rule.Damaging = false
 			// A changed amount replaces the row unless Current already carries it.
 			row := deliveryPayloadSource(baseRule, d.Power, n.deliveryUnit(d))

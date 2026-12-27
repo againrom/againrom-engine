@@ -51,6 +51,7 @@ var (
 	ObjectPicture    = Reference{Kind: "objects", tables: []string{"object"}, fields: []string{"picture"}, exts: []string{".png"}}
 	SpellIcon        = Reference{Kind: "spells", tables: []string{"spell"}, fields: []string{"icon"}, exts: []string{".png"}}
 	SpellEffect      = Reference{Kind: "spells", tables: []string{"spell"}, fields: []string{"cast", "burst"}, exts: []string{".16a", ".256"}}
+	SpellSound       = Reference{Kind: "spells", tables: []string{"spell"}, fields: []string{"cast_sound", "burst_sound"}, exts: []string{".wav"}}
 	CreatureSheet    = Reference{Kind: "creatures", tables: []string{"creature"}, fields: []string{"sheet"}, exts: []string{".256"}}
 	CreaturePicture  = Reference{Kind: "creatures", tables: []string{"creature"}, fields: []string{"info_picture"}, exts: []string{".bmp"}}
 	CreaturePalette  = Reference{Kind: "creatures", exts: []string{".pal"}}

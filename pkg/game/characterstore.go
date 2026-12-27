@@ -252,7 +252,7 @@ func secondCharacterRecord(f *FrontEnd, c storedCharacter, at int) ([]byte, erro
 			file.Kills = c.kills(file.Kills)
 		}
 		if c.hero != nil {
-			file.E.Spells = c.spells & storedSpells
+			file.E.Spells = c.spells & storedSpells(f.Table)
 		}
 		if c.keys != nil && c.hero != nil {
 			file.Hotkeys = c.keys

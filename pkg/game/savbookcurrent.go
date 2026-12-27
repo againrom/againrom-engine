@@ -70,7 +70,13 @@ func projectCurrentBookGraph(b *generatedDocumentBuilder, state *SnapshotSAVDocu
 			// The legacy mask keeps the ids the game's book holds: the
 			// second game's book holds a 29th spell past the record's
 			// first 28 slots.
-			e.KnownSpells &= uint32(1)<<(sim.BookSpellCount(world.SpellGame())+1) - 2
+			e.KnownSpells &= uint32(1)<<(sim.BookSpellCount(world.SpellGame())+1) - 2 | sim.BroughtSpells(world.SpellGame(), world.Spells())
+			// A brought spell past the book's numbers takes a native mode.
+			if e.KnownSpells>>(sim.BookIDs+1) != 0 {
+				if e.Book, e.KnownSpells, err = sim.RestoreBookMode(e.Book, e.KnownSpells, sim.BookLegacy, nil, 0); err != nil {
+					return err
+				}
+			}
 			for _, rule := range world.Spells() {
 				if slot := e.Book.Slot(rule.ID); slot != nil && e.KnownSpells&(1<<rule.ID) != 0 {
 					slot.ManaCost = uint16(rule.ManaCost)

@@ -197,7 +197,7 @@ func reportEffects(w *sim.World, when string, watched *[]sim.EntityID, stdout io
 					}
 				}
 				if p := n.Value.PE48; p != nil {
-					s += fmt.Sprintf(" payload %s damage %d+%d school %d supported %v", p.Class, p.DirectDamage[19], p.DirectDamage[20], p.DirectDamage[21], sim.SavedAreaPayloadSupported(p))
+					s += fmt.Sprintf(" payload %s damage %d+%d school %d supported %v", p.Class, p.DirectDamage[19], p.DirectDamage[20], p.DirectDamage[21], sim.SavedAreaPayloadSupported(w, p))
 				}
 			}
 			return s

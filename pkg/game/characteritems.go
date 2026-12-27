@@ -40,9 +40,11 @@ const newFirstCharacterFlags = 5
 // unit of a stack, before the party expands them.
 const maxStoredItems = 4096
 
-// storedSpells are the spells section E +0x18 names, bits 1 to 29
-// (R2-SESSION-517).
-const storedSpells = uint32(1)<<(sim.BookIDs+1) - 2
+// storedSpells are the spells section E +0x18 names: bits 1 to 29
+// (R2-SESSION-517) and those of the spells a mod brings into t.
+func storedSpells(t *mapload.Table) uint32 {
+	return uint32(1)<<(sim.BookIDs+1) - 2 | sim.BroughtSpells(mapload.SpellGameOf(t), mapload.SpellRules(t))
+}
 
 // partyItems is what member holds: worn instances and folded carried stacks.
 func partyItems(member mapload.PartyMember, t *mapload.Table) *storedItems {

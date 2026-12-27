@@ -2,6 +2,7 @@ package mapload
 
 import (
 	"slices"
+	"strings"
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
@@ -37,7 +38,7 @@ func unitSpellbook(params []int32, t *Table, typeID int32) (uint32, sim.Spellboo
 		return 0, book, slots
 	}
 	book.State = sim.BookPresent
-	rules, count := SpellRules(t), sim.BookSpellCount(SpellGameOf(t))
+	rules, count := SpellRules(t), bookSpellCount(t)
 	var known uint32
 	for cell := firstSpell; cell < firstSpell+6 && cell < len(params); cell += 2 {
 		id := params[cell]
@@ -47,8 +48,7 @@ func unitSpellbook(params []int32, t *Table, typeID int32) (uint32, sim.Spellboo
 		if int(id) > count || int(id) > len(rules) || rules[id-1].ID != uint16(id) {
 			continue
 		}
-		*book.Slot(uint16(id)) = bookSpell(rules[id-1])
-		known |= uint32(1) << uint(id)
+		giveBookSpell(&book, &known, rules[id-1])
 		if cell+1 < len(params) {
 			slots[(cell-firstSpell)/2] = sim.CreatureSpellFor(id, params[cell+1])
 		}
@@ -60,12 +60,36 @@ func unitSpellbook(params []int32, t *Table, typeID int32) (uint32, sim.Spellboo
 // the installed spell row becomes the book's instance and the known mask gains
 // the id. An id the game's book cannot hold is dropped.
 func insertBookSpell(book *sim.Spellbook, known *uint32, id int32, t *Table) {
-	rules, count := SpellRules(t), sim.BookSpellCount(SpellGameOf(t))
+	rules, count := SpellRules(t), bookSpellCount(t)
 	if id < 1 || int(id) > count || int(id) > len(rules) || rules[id-1].ID != uint16(id) {
 		return
 	}
-	*book.Slot(uint16(id)) = bookSpell(rules[id-1])
-	*known |= uint32(1) << uint(id)
+	giveBookSpell(book, known, rules[id-1])
+}
+
+// bookSpellCount is the highest spell number a book of t's game holds, the
+// spells its mods bring counted.
+func bookSpellCount(t *Table) int {
+	count := sim.BookSpellCount(SpellGameOf(t))
+	if t != nil {
+		for _, r := range t.Mods.Spells.Rows {
+			if n, ok := rules.BroughtSpellNumber(SpellGameOf(t), r.Target); ok && r.Brings() {
+				count = max(count, n)
+			}
+		}
+	}
+	return count
+}
+
+// giveBookSpell puts rule's instance into book and its bit into known. A
+// brought spell past the slots has its bit alone, which a native mode keeps.
+func giveBookSpell(book *sim.Spellbook, known *uint32, rule sim.SpellRule) {
+	if slot := book.Slot(rule.ID); slot != nil {
+		*slot = bookSpell(rule)
+	} else {
+		book.State = sim.BookNativePresent
+	}
+	*known |= uint32(1) << rule.ID
 }
 
 // giveMapSpells gives a placed unit the spells the map's unit spell records
@@ -87,7 +111,7 @@ func (b *spawnBlock) giveMapSpells(m *alm.Map, unitID uint16, t *Table) {
 		switch {
 		case b.book.State == sim.BookLegacy && b.knownSpells != 0:
 			// Table-backed membership: the bit is the whole entry.
-			if id >= 1 && id <= sim.BookSpellCount(SpellGameOf(t)) {
+			if id >= 1 && id <= bookSpellCount(t) {
 				b.knownSpells |= uint32(1) << uint(id)
 			}
 			continue
@@ -192,7 +216,7 @@ func (b *CreatureBooks) rowFor(typeID, face int32) (CreatureBookRow, bool) {
 // spell row, as a class cell spell is; a mask may name a spell the book
 // cannot hold, and that bit is dropped.
 func (b *CreatureBooks) add(typeID, face int32, params []int32, t *Table, known *uint32, book *sim.Spellbook, skill *[data.SkillSlots]int32) {
-	count := sim.BookSpellCount(SpellGameOf(t))
+	count := bookSpellCount(t)
 	insert := func(id int32) { insertBookSpell(book, known, id, t) }
 	if b.PowerCell > 0 && b.PowerCell < len(params) {
 		for i := 1; i < len(skill); i++ {
@@ -310,6 +334,70 @@ func SecondGameSpellArms(rules []sim.SpellRule) {
 	}
 }
 
+// giveSpellArms gives the rows of t's table their arms: the second game's
+// each its own, and a row a mod brings from the other game the arm it runs
+// there.
+func (t *Table) giveSpellArms(rows []sim.SpellRule) {
+	if t.SpellArms != nil {
+		t.SpellArms(rows)
+	}
+	game := SpellGameOf(t)
+	sim.AssignBroughtArms(game, rows)
+	for i := len(rules.SpellProfile(game)); i < len(rows); i++ {
+		rows[i].Damaging, rows[i].Restorative = data.ClassifySpell(int(rows[i].Arm), rows[i].DamageMin, rows[i].DamageMax)
+	}
+}
+
+// BringSpells is t with the rows of the Spells table that d brings from the
+// other game laid past its own, each under its number of the catalog; t itself
+// where d brings none. The game's load and the editor's pages read a brought
+// spell by this one table.
+func (t *Table) BringSpells(d mod.SpellData) *Table {
+	if t == nil || t.Spells == nil {
+		return t
+	}
+	game, rows, top := SpellGameOf(t), map[int]data.OverlayRow{}, 0
+	for _, r := range d.Rows {
+		if n, ok := rules.BroughtSpellNumber(game, r.Target); ok && r.Brings() {
+			rows[n] = data.OverlayRow{Name: strings.ReplaceAll(rules.SpellKey(r.Target), "_", " "), Params: r.Table, Strings: []string{r.Effects.Val}}
+			top = max(top, n)
+		}
+	}
+	if len(rows) == 0 {
+		return t
+	}
+	for n := len(rules.SpellProfile(game)) + 1; n < top; n++ {
+		if _, held := rows[n]; !held && (n >= t.Spells.Len() || t.Spells.EntryName(n) == "") {
+			rows[n] = data.OverlayRow{Params: slices.Clone(emptySpellRow[:]), Strings: []string{""}}
+		}
+	}
+	own := *t
+	own.Spells, own.Mods.Spells = data.NewRowOverlay(t.Spells, rows), d
+	return &own
+}
+
+// BroughtSpellName is the name t's mods give the brought spell of number id,
+// its catalog name where they give none, and "" for a number none brings.
+func (t *Table) BroughtSpellName(id int) (name string) {
+	if t == nil {
+		return ""
+	}
+	for _, r := range t.Mods.Spells.Rows {
+		if n, ok := rules.BroughtSpellNumber(SpellGameOf(t), r.Target); !ok || n != id || !r.Brings() {
+			continue
+		}
+		if r.Name.Set {
+			name = r.Name.Val
+		} else if name == "" {
+			name = strings.ReplaceAll(rules.SpellKey(r.Target), "_", " ")
+		}
+	}
+	return name
+}
+
+// emptySpellRow is a row of the Spells table of a spell that does nothing.
+var emptySpellRow = [mod.SpellColumns]int32{8: 1}
+
 // spellsFor is the world's own spell table, resolved off t's Spells
 // collection: the one call FromALMWith makes to decide what
 // sim.NewStockedSpelledWorld's own last argument is.
@@ -338,9 +426,7 @@ func SpellRules(t *Table) []sim.SpellRule {
 	}
 	applyModSpells(t, spells, t.Mods.Spells, maxDamage)
 	rules := spellRules(spells)
-	if t.SpellArms != nil {
-		t.SpellArms(rules)
-	}
+	t.giveSpellArms(rules)
 	applyModSpellTargets(rules, spells, t.Mods.Spells)
 	return rules
 }

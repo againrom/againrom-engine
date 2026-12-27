@@ -87,7 +87,7 @@ func (s *mapInspectionEdits) spellTableText(t mapload.ModSpellTable, prefix stri
 // spellTableView is the page while table t of the chosen spell, number id,
 // is open: the chosen row's entry and the whole table to type, and beside
 // them every row, the game's own entry and numbers next to the mod's.
-func (s *mapInspectionEdits) spellTableView(t mapload.ModSpellTable, id int) []ui.InspectionField {
+func (s *mapInspectionEdits) spellTableView(table *mapload.Table, t mapload.ModSpellTable, id int) []ui.InspectionField {
 	x := s.inspector
 	lo, hi, entries := rules.FormulaBounds(t.Formula)
 	step, stock := s.spellStep, spreadEntries(mod.SpellTable{Set: true, Vals: t.Stock}, entries)
@@ -105,7 +105,7 @@ func (s *mapInspectionEdits) spellTableView(t mapload.ModSpellTable, id int) []u
 	at.Meaning = x.word("editor.spells.table.step.help")
 	out := []ui.InspectionField{
 		{Key: spellTableBack, Label: x.word("editor.spells.table.back"), Action: true},
-		s.headingLine("chosen", x.spellHead(s.spell, id)),
+		s.headingLine("chosen", x.spellHead(table, s.spell, id)),
 		x.pageLine(ui.NoteInfo, spellTableKey+"limits", "", fmt.Sprintf(x.word("editor.spells.table.limits"), entries, lo, hi)),
 		at, entry, s.spellTableText(t, spellFieldPrefix),
 	}

@@ -714,6 +714,10 @@ var recordCatalogRows = []choiceCatalog{
 		}
 		for i := 1; i < x.table.Spells.Len() && i <= math.MaxInt16; i++ {
 			name := x.table.Spells.EntryName(i)
+			if own := x.table.BroughtSpellName(i); own != "" {
+				emit(int64(i), own)
+				continue
+			}
 			if x.archives != nil {
 				var ok bool
 				name, ok = names.At(i - 1)

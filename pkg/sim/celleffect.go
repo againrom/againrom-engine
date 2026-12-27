@@ -915,7 +915,7 @@ func (w *World) applyAreaCells(e cellEffect, rule SpellRule, cells []uint16) {
 	var kept savedPayload
 	if e.Current != nil {
 		stored, ok := &e.Current.Payload, false
-		if kept, ok = readSavedPayload(stored); !ok || areaRow(w.spellArm(e.Spell)).inert {
+		if kept, ok = readSavedPayload(w, stored); !ok || areaRow(w.spellArm(e.Spell)).inert {
 			return
 		}
 		id := uint32(stored.E0C)

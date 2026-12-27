@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"againrom/pkg/formats/reg"
+	"againrom/pkg/rules"
 )
 
 // The projectile registry and the arithmetic a cast performs on a spell id.
@@ -213,10 +214,10 @@ func (p *Projectile) OverlayPath() string {
 //
 // A negative spell id answers a negative picture, which names no record. Nothing
 // is clamped: a picture with no record already draws nothing.
-func CastPicture(spell int) int { return 2*spell + 8 }
+func CastPicture(spell int) int { return rules.CastPicture(spell) }
 
 // BurstPicture is CastPicture's odd sibling.
-func BurstPicture(spell int) int { return 2*spell + 9 }
+func BurstPicture(spell int) int { return CastPicture(spell) + 1 }
 
 // OverlayPicture is the projectile record a retained per-cell overlay draws
 // for first-game spell row spell, and whether it has one at all

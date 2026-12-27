@@ -27,7 +27,7 @@ mission number. Only the manifest is required.
 | characters | `data/characters.toml` | TOML subset | held file | shared |
 | screens | `data/screens.toml` | TOML subset | held file | shared |
 | companions | `data/companions.toml` | TOML subset | held file | shared |
-| spells | `data/spells.toml`, `assets/spells/*.png`, `assets/spells/*.16a`, `assets/spells/*.256` | TOML subset; PNG icons, projectile sheets | held file; row icon, cast and burst | shared |
+| spells | `data/spells.toml`, `assets/spells/*.png`, `assets/spells/*.16a`, `assets/spells/*.256`, `assets/spells/*.wav` | TOML subset; PNG icons, projectile sheets, WAV sounds | held file; row icon, cast, burst and sounds | shared |
 | body sheets | `data/bodies.toml`, `assets/bodies/**/*.png`, `assets/bodies/**/*.256` | TOML subset; PNG or 256-colour unit sheets | held file; row heroes and heroes_l | shared |
 | weapon bodies | `data/wpnbodies.toml`, `data/weapon-bodies.toml` | TOML subset | held file | shared |
 | terrain | `data/terrain.toml` | TOML subset; 8-bit BMP strips | held file; strip group via install path | shared |
@@ -166,7 +166,7 @@ the other mod mandatory.
 | characters | `data/characters.toml` | `key` (a character of the catalog); `target` (an edit of a definition row or a family of tier rows) | catalog, merged | catalog keys: yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a mod's character off; target edits: all operations apply in load order, including overlapping families and rows, without requiring load-after | Guest parties, `docs/story/1201_1300/1278/story.md`, `docs/story/1501_1600/1508/story.md`, `DIV-4002`, `DIV-4003` |
 | screens | `data/screens.toml` | `key`, within the mod | configuration | no: a screen is its mod's own; one action is added by one mod | `DIV-1894`, `DIV-1906`, `docs/story/1201_1300/1277/story.md` |
 | companions | `data/companions.toml` | `chapter` and `companion` | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a condition off | `docs/story/1201_1300/1280/story.md`, `DIV-3909` |
-| spells | `data/spells.toml` | `target`, a spell name (Spell names), and the field; `[global]` keys | catalog, merged | yes, for different fields: the rows merge one per spell in load order; one field of one spell, or one global key, set by two mods is refused, `load-after` or not | Spell names, Spell damage columns, Spell pictures, `docs/story/1301_1400/1341/story.md`, `docs/story/1601_1700/1673/story.md`, `docs/story/1601_1700/1700/story.md`, `DIV-2364` |
+| spells | `data/spells.toml` | `target`, a spell name (Spell names), and the field; `[global]` keys | catalog, merged | yes, for different fields: the rows merge one per spell in load order; one field of one spell, or one global key, set by two mods is refused, `load-after` or not; two mods that bring one spell with the same numbers agree | Spell names, Spell damage columns, Spell pictures, `docs/story/1301_1400/1341/story.md`, `docs/story/1601_1700/1673/story.md`, `docs/story/1601_1700/1700/story.md`, `DIV-2364` |
 | body sheets | `data/bodies.toml` | `name` | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; a later sheet replaces the whole sheet; `off` switches a sheet off | Body sheets, `DIV-2913`, `DIV-2914`, `DIV-3910` |
 | weapon bodies | `data/wpnbodies.toml` (also `data/weapon-bodies.toml`) | the weapon row, by `weapon`, `row` or both | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; a weapon row is never switched off | Weapon bodies, `DIV-2912`, `DIV-3911` |
 | terrain | `data/terrain.toml` | `group` | configuration | no: a group is one mod's | New terrain tiles, `docs/story/1501_1600/1573/story.md`, `docs/story/1801_1900/1890/story.md`, `DIV-4412`, `DIV-4413` |
@@ -639,7 +639,9 @@ release is still refused under another load order.
 A changed setting takes the same load as changed files. What the
 active mods no longer hold is taken away on the load: an item they no longer
 define leaves its holder's pack or worn slot, a tavern hire's included (the
-slot stays empty), a skill above their cap falls to the cap, a clothing layer
+slot stays empty), a spell they no longer bring leaves each mage with its books
+and scrolls, its quick cell and its automatic cast, a skill above their cap
+falls to the cap, a clothing layer
 they no longer define comes off, a waiting guest whose mission they no longer
 declare is dropped (one whose mission moved takes its new number), and a
 campaign mission they no longer declare leaves the town's lists. The Load
@@ -1599,17 +1601,18 @@ spell's row in that game; a dash marks a spell the game lacks. On a custom
 spell table, `target` names a row by the table's own name. The rows of several
 mods for one spell combine into one row: a later row changes only the fields
 it names and keeps every other value an earlier row set, `self_cast` and
-`heal_hostile` included. The catalog is `pkg/rules/spellcatalog.go`.
+`heal_hostile` included. The catalog is `pkg/rules/spellcatalog.go`. A number
+with a star is the one a spell has when a mod brings it into that game.
 
 | name | first game | second game |
 |---|---|---|
 | `Fire_Arrow` | 1 | 1 |
 | `Fire_Ball` | 2 | 2 |
 | `Wall_of_Fire` | 3 | 3 |
-| `Fire_Sacrifice` | 4 | - |
+| `Fire_Sacrifice` | 4 | 30* |
 | `Protection_from_Fire` | 5 | 4 |
 | `Heal` | 6 | 24 |
-| `Freezing_Cloud` | 7 | - |
+| `Freezing_Cloud` | 7 | 31* |
 | `Poison_Cloud` | 8 | 6 |
 | `Acid_Stream` | 9 | 9 |
 | `Protection_from_Water` | 10 | 8 |
@@ -1631,9 +1634,9 @@ it names and keeps every other value an earlier row set, `self_cast` and
 | `Teleport` | 26 | 23 |
 | `Curse` | 27 | 28 |
 | `Slow` | 28 | 29 |
-| `Ice_Missile` | - | 5 |
-| `Blizzard` | - | 7 |
-| `Diamond_Dust` | - | 16 |
+| `Ice_Missile` | 29* | 5 |
+| `Blizzard` | 30* | 7 |
+| `Diamond_Dust` | 31* | 16 |
 | `Summon` | - | 25 |
 
 ## Spell costs and effects
@@ -1709,8 +1712,9 @@ From the top it shows the chosen spell's numbers, each empty while the game's
 value stands, with the game's value as the hint; the All spells button unfolds
 the `[global]` ratios and `book_size`. Below stand the catalog of both games'
 spells, one picture per cell, and the mod's book, drawn as the game draws it.
-A spell of the other game is greyed and takes no press; a spell without a
-picture shows its initials.
+A spell of the other game is greyed until the mod brings it; one the game has
+no number left for takes no press. A spell without a picture shows its
+initials.
 
 | gesture | what it writes |
 |---|---|
@@ -1738,6 +1742,9 @@ The editor records the folder in `mod.toml` as `second-game`. Packing
 includes that file, so clear the field before sharing to omit the local
 path. The copied pictures still work.
 
+For a spell this game lacks the same button brings the spell itself; see
+Spells of the other game. **Take the spell out of the mod** removes it.
+
 ## Spell pictures
 
 A `[[spell]]` row of `data/spells.toml` can give its spell its own pictures:
@@ -1746,17 +1753,18 @@ A `[[spell]]` row of `data/spells.toml` can give its spell its own pictures:
 |---|---|---|
 | `icon` | `assets/spells/<name>.png`, 36x36 | the spell's cell in the book, the shops and the catalog |
 | `cast` | `assets/spells/<name>.16a` or `.256` | the flying picture, projectile row `2*spell+8` |
-| `cast_row` | `{ phases, rotation_phases, width, height, palette, flip }` | that picture's registry keys |
+| `cast_row` | `{ phases, rotation_phases, width, height, palette, flip, homing }` | that picture's registry keys |
 | `burst` | `assets/spells/<name>.16a` or `.256` | the burst, projectile row `2*spell+9` |
 | `burst_row` | as `cast_row` | the burst's registry keys |
-| `imported` | `true` or `false` | marks pictures copied from a game install |
+| `cast_sound`, `burst_sound` | `assets/spells/<name>.wav` | the sounds of the cast and of the burst |
+| `imported` | `true` or `false` | marks what is copied from a game install |
 
 Both games read these fields. A key `cast_row` or `burst_row` leaves out is
 taken from the sheet: phases its frame count, one rotation, width and height
 its first frame, palette 1, flip 0. Bounds: phases, width and height 1..1024,
-rotation_phases 1..64, palette and flip 0..1. A `.256` sheet with palette 0 is
-drawn through the install's shared projectile colour table. The spell's sound
-and homing stay the install's.
+rotation_phases 1..64, palette, flip and homing 0..1. A `.256` sheet with palette 0 is
+drawn through the install's shared projectile colour table. A sound or homing
+the row leaves out stays the install's.
 
 To make a `.256` sheet from drawings, `png2spr256 -o out.256 frame0.png
 [frame1.png ...]` writes one frame per PNG (sizes may differ). PNGs that are
@@ -1777,11 +1785,38 @@ install's pictures, timing and hash, and the save holds no picture field.
 The mod check refuses, naming the mod, the file, the line and the picture: a
 file the mod lacks, an icon of another size or not a PNG, a sheet the
 projectile loader reads no frame from, a `cast_row` without `cast`, a
-`burst_row` without `burst`, and `imported` on a row that names no picture.
+`burst_row` without `burst`, and `imported` on a row that names no picture and
+brings no spell.
 A row marked `imported` warns: `the row's pictures are copied from a game
 install; publish the mod only where the game's rights allow it`. Publishing
 such a mod from the editor writes it and names those spells in the same
 warning.
+
+## Spells of the other game
+
+A `[[spell]]` row with `table` brings into the game a spell only the other one
+has. **Use the other game** on the Spells page writes the row:
+
+| field | value |
+|---|---|
+| `table` | the 22 cells of the spell's row in its own game's Spells table; the third is the school, 1..5 |
+| `effects` | the text that ends that row, for a spell with an effect |
+| `name` | the spell's name, 1 to 40 characters, or a key of the mod's strings; the button takes the other install's word |
+
+The pictures, sounds and other fields are those of any spell row. The game then
+knows the spell under the starred number of Spell names. A book, a staff, a
+creature, a script and the computer's mages take it as any other. The first
+game's shops also sell its book and scroll; the second game's shops sell
+neither. It flies and hits as in its own game, by its own row of numbers.
+A row without `book_position` gets the first free cell of the book.
+
+A first-game mod can bring Ice Missile, Blizzard and Diamond Dust, a
+second-game mod Fire Sacrifice and Freezing Cloud. A game has 31 spell numbers,
+so Summon and Meteor Storm find none left.
+
+Two mods may bring one spell with the same `table` and `effects`; the later
+mod's name, pictures and sounds stand. Two that differ in the numbers are
+refused by name.
 
 ## Spell damage columns
 
@@ -4896,10 +4931,11 @@ game lacks gives way to the one of the same row and material whose quality has t
 nearest factors: `Good Wood Staff` becomes `Very Rare Wood Staff`. A weapon has the
 reach of the first game's item table, so a staff reaches one cell less. The book and
 the spell pairs of `stats` go by spell name, since the two games number the spells
-apart; the magic skills stay the second game's. The first game has no Ice Missile,
-Blizzard, Diamond Dust or Summon: the creature is taken without them. The note of the
-import and the creature's lines on the page name the weapon that stands in and the
-spells that are missing.
+apart; the magic skills stay the second game's. Ice Missile, Blizzard and Diamond Dust come
+into the mod with the first creature that casts them, as the Spells page brings them.
+Summon has no number in the first game: the creature is taken without it. The note of
+the import and the creature's lines on the page name the weapon that stands in, the
+spells that came and the ones that are missing.
 
 ## Base dump
 

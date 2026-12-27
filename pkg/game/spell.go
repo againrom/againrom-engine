@@ -82,6 +82,9 @@ func spellNamesFrom(t *mapload.Table, bookNames [29]string) map[uint16]string {
 		if fixedBookCatalog && int(id) < len(bookNames) && bookNames[id] != "" {
 			name = bookNames[id]
 		}
+		if own := broughtSpellName(t, int(id)); own != "" {
+			name = own
+		}
 		names[id] = name
 	}
 	return names

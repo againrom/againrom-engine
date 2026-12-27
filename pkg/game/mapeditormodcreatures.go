@@ -179,6 +179,34 @@ func (s *mapInspectionEdits) otherCreatureImport(c otherCreature, key string) (p
 		}
 	}
 	arms := s.otherCreatureArms(c)
+	// The spells of the other game it casts come by the import of the Spells
+	// page; one the mod holds already stays as the mod has it.
+	held, err := s.heldRows(nil, nil, mod.SpellsFile)
+	if err != nil {
+		return pageImport{}, err
+	}
+	own := len(files)
+	type spellCopy struct {
+		name string
+		at   int
+		otherSpell
+	}
+	var spells []spellCopy
+	for _, name := range arms.brings {
+		if i := spellRowIndex(held.Spells, name); i >= 0 && held.Spells.Rows[i].Brings() {
+			continue
+		}
+		sp, err := s.otherSpellRow(name)
+		if err != nil {
+			return pageImport{}, err
+		}
+		spells = append(spells, spellCopy{name, len(files), sp})
+		files = append(files, sp.files...)
+	}
+	writes := []string{mod.CreaturesFile}
+	if len(spells) > 0 {
+		writes = append(writes, mod.SpellsFile)
+	}
 	stats := append([]int32(nil), arms.stats...)
 	if width := s.unitRowWidth(); width > 0 {
 		for len(stats) < width {
@@ -190,10 +218,15 @@ func (s *mapInspectionEdits) otherCreatureImport(c otherCreature, key string) (p
 	note := s.inspector.armsNote(arms)
 	return pageImport{files: files, note: &note, edit: func(w *editorWorkspaceState, rels []string) error {
 		at := map[string]string{}
-		for i, n := range names {
+		for i, n := range names[:own] {
 			at[n] = rels[i]
 		}
-		return kindFiles{s: s, w: w}.editRows(nil, []string{mod.CreaturesFile}, func(d *mod.Data) error {
+		return kindFiles{s: s, w: w}.editRows(nil, writes, func(d *mod.Data) error {
+			for _, sp := range spells {
+				if r := spellRow(&d.Spells, sp.name); !r.Brings() {
+					sp.put(r, rels[sp.at:sp.at+len(sp.files)])
+				}
+			}
 			r := mod.Creature{Key: key, Name: name, Sheet: at[mod.CreatureSheetName], InfoPicture: at[mod.CreaturePortraitName], Face: 1,
 				Class: class, Stats: stats, Weapon: arms.weapon, Spells: arms.spells, Skills: arms.skills, Origin: origin}
 			for _, snd := range sounds {

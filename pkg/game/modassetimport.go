@@ -51,6 +51,7 @@ var modAssets = []modAsset{
 	{folder: mod.SpellIcon.Kind, ref: mod.SpellIcon, check: spellIconRule().takes},
 	{folder: mod.SpellEffect.Kind, ref: mod.SpellEffect, check: effectSheetCheck(true)},
 	{folder: mod.SpellEffect.Kind, ref: mod.SpellEffect, check: effectSheetCheck(false)},
+	{folder: mod.SpellSound.Kind, ref: mod.SpellSound, check: modSoundError},
 	{folder: documentAssets, ref: mod.DocumentPicture, check: plainPictureRule.takes},
 	{folder: mod.StructurePicture.Kind, ref: mod.StructurePicture, check: plainPictureRule.takes},
 	{folder: mod.DollPicture.Kind, ref: mod.DollPicture, check: func(b []byte) error { _, err := encodeDollSheet(b); return err }},

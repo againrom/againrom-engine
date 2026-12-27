@@ -572,6 +572,8 @@ var keyWords = map[string]string{
 	"off_false": "editor.key.off_false", "missions": "editor.key.missions", "cite": "editor.key.cite",
 	"rays": "editor.key.rays", "effect": "editor.key.effect", "heal_hostile": "editor.key.heal_hostile",
 	"self_cast": "editor.key.self_cast", "area_hits": "editor.key.area_hits",
+	"table": "editor.key.table", "effects": "editor.key.effects",
+	"cast_sound": "editor.key.cast_sound", "burst_sound": "editor.key.burst_sound",
 	"building.tavern": "editor.key.building.tavern",
 }
 

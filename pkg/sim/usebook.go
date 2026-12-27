@@ -15,11 +15,14 @@ type BookReader struct {
 	// ConsumeKnown is the server use arm: a known spell's book is used up
 	// and teaches nothing, where the client gate refuses it.
 	ConsumeKnown bool
+	// Brought are the spells a mod brings into the game (BroughtSpells): a
+	// book of the game's form teaches them past its slots.
+	Brought uint32
 }
 
 // EntityBookReader projects a World actor of game.
-func EntityBookReader(e Entity, game rules.SpellGame) BookReader {
-	return BookReader{Alive: e.Alive(), Mage: isMage(e), Book: e.Book, Known: e.KnownSpells, Game: game}
+func EntityBookReader(e Entity, game rules.SpellGame, table []SpellRule) BookReader {
+	return BookReader{Alive: e.Alive(), Mage: isMage(e), Book: e.Book, Known: e.KnownSpells, Game: game, Brought: BroughtSpells(game, table)}
 }
 
 func (r BookReader) entity() Entity {
@@ -32,7 +35,8 @@ func (r BookReader) entity() Entity {
 // the spell one its game's book teaches, and either unknown or admitted by the
 // server use arm's ConsumeKnown.
 func (r BookReader) Admits(spell uint16) bool {
-	return r.Alive && r.Mage && (r.ConsumeKnown || !knowsSpell(r.entity(), uint32(spell))) && bookTeaches(r.Game, spell)
+	return r.Alive && r.Mage && (r.ConsumeKnown || !knowsSpell(r.entity(), uint32(spell))) &&
+		(bookTeaches(r.Game, spell) || r.Brought&(1<<spell) != 0)
 }
 
 // ReadBookSpell is the one transaction of reading a book: admit, learn the
@@ -69,7 +73,7 @@ func (w *World) readBook(i, cindex int) {
 	if !ok {
 		return
 	}
-	reader := EntityBookReader(w.entities[i], w.SpellGame())
+	reader := EntityBookReader(w.entities[i], w.SpellGame(), w.spells)
 	if f, ok := bookFormOf(w.SpellGame()); ok {
 		reader.ConsumeKnown = f.consumeKnown
 	}

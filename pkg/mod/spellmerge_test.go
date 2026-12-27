@@ -32,6 +32,9 @@ func TestModsDocSpellNamesAreTheCatalog(t *testing.T) {
 		if n, ok := rules.SpellNumber(g, name); ok {
 			return fmt.Sprint(n)
 		}
+		if n, ok := rules.BroughtSpellNumber(g, name); ok {
+			return fmt.Sprintf("%d*", n)
+		}
 		return "-"
 	}
 	for _, name := range rules.SpellCatalog() {

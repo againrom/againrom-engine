@@ -3,6 +3,7 @@ package sim
 import (
 	"encoding/json"
 	"fmt"
+	"math/bits"
 
 	"againrom/pkg/intmath"
 	"againrom/pkg/rules"
@@ -29,8 +30,10 @@ type BookSpell struct {
 	ManaCost         uint16
 }
 
-// BookIDs is the highest spell id a book holds: the widest game's spell count
-// (rules.SpellFormulaIDs, pinned by a test; untyped so ids compare as uint16).
+// BookIDs is the highest spell id a book holds an instance of: the widest
+// game's spell count (pinned by a test; untyped so ids compare as uint16). A
+// spell a mod brings past it is known by its bit alone, in a native mode, and
+// casts by its table row.
 // Ids 1..len(Slots) have a slot in the entity record; the ids past them live in
 // Beyond and ride in their own section of the World form.
 const BookIDs = BookWireSlots + 1
@@ -64,6 +67,39 @@ func (b *Spellbook) Slot(id uint16) *BookSpell {
 // game's spell count, at most BookIDs.
 func BookSpellCount(g rules.SpellGame) int {
 	return min(len(rules.SpellProfile(g)), BookIDs)
+}
+
+// keepsSpell reports a spell number w knows: a number of a book, or a spell a
+// mod brings into w's table. A nil w knows the numbers of a book.
+func (w *World) keepsSpell(id uint32) bool {
+	return id >= 1 && (id <= BookIDs || w != nil && id < SpellIDLimit && BroughtSpells(w.SpellGame(), w.spells)&(1<<id) != 0)
+}
+
+// Forget is b and known without the spells of gone, in the mode the spells
+// left need.
+func (b Spellbook) Forget(known, gone uint32) (Spellbook, uint32) {
+	known &^= gone
+	for id := uint16(1); id <= BookIDs; id++ {
+		if gone&(1<<id) != 0 && b.State != BookLegacy {
+			*b.Slot(id) = BookSpell{}
+		}
+	}
+	if known&^bookIDMask == 0 {
+		switch b.State {
+		case BookNativePresent:
+			b.State = BookPresent
+		case BookNativeAbsent:
+			b.State = BookAbsent
+		}
+	}
+	return b, known
+}
+
+// bookSpellCount is the highest spell number a book of w holds an instance of:
+// its game's, or that of a spell a mod brings into w's table.
+func (w *World) bookSpellCount() int {
+	n, brought := BookSpellCount(w.SpellGame()), BroughtSpells(w.SpellGame(), w.spells)
+	return max(n, bits.Len32(brought&bookIDMask)-1)
 }
 
 func (b Spellbook) HasInstances() bool {
@@ -170,20 +206,38 @@ func storeBookSpell(e *Entity, id uint16, table []SpellRule) {
 		}
 		return
 	}
-	if !e.Book.HasInstances() || slot == nil {
+	if !e.Book.HasInstances() {
 		return
 	}
 	for _, rule := range table {
-		if rule.ID == id {
-			defensive := uint8(0)
-			if rule.Defensive {
-				defensive = 1
-			}
-			*slot = BookSpell{rule.MaxRange, defensive, uint16(rule.ManaCost)}
+		if rule.ID == id && slot == nil && rule.namesArm() && rule.School != 0 {
+			// A brought spell past the slots: known by its bit alone.
+			e.Book.State = BookNativePresent
+			e.KnownSpells |= uint32(1) << id
+			return
+		}
+		if rule.ID == id && slot != nil {
+			*slot = bookInstanceOf(rule)
 			e.KnownSpells |= uint32(1) << id
 			return
 		}
 	}
+}
+
+// bookInstanceOf is the instance a book takes of rule when its spell is learned.
+func bookInstanceOf(rule SpellRule) BookSpell {
+	s := BookSpell{Range: rule.MaxRange, ManaCost: uint16(rule.ManaCost)}
+	if rule.Defensive {
+		s.Defensive = 1
+	}
+	return s
+}
+
+// bringsPastRecord reports a first-game row a mod brings. A town's save keeps
+// such a spell by its number alone, so its book instance is made again from the
+// row at the next refresh.
+func (r SpellRule) bringsPastRecord() bool {
+	return r.namesArm() && !r.runsSecondGameArm() && rules.SpellBrought(rules.SpellGameFirst, int(r.ID))
 }
 
 // RefreshBook is the derive's existing-book walk. Only cached range is a
@@ -200,6 +254,9 @@ func RefreshBook(r Rules, e *Entity, table []SpellRule) {
 		var level int32
 		if rule.School < skillSlots {
 			level = e.Skill[rule.School]
+		}
+		if rule.bringsPastRecord() && *slot == (BookSpell{}) {
+			*slot = bookInstanceOf(rule)
 		}
 		slot.Range = uint8(spellRangeOf(r, rule, spellPowerUnder(r, rule, level, e.Mind), rangeCast))
 	}
@@ -259,7 +316,7 @@ func (w *World) refreshAppliedBook(ci int, id uint32) {
 	if !w.entities[ci].Book.HasInstances() {
 		return
 	}
-	if rule, ok := w.findSpell(id); ok && id >= 1 && int(id) <= BookSpellCount(w.SpellGame()) {
+	if rule, ok := w.findSpell(id); ok && id >= 1 && int(id) <= w.bookSpellCount() {
 		RefreshBook(w.rules, &w.entities[ci], []SpellRule{rule})
 		w.refreshSavedBookRoots(ci)
 	}

@@ -108,7 +108,7 @@ func takeCreatureSet(at *fieldAt) (*ui.InspectionDocument, error) {
 			files := maps.Clone(k.w.Project.Files)
 			next, key, changed, err := s.takeOther(otherCreatureKind, k.w, d, n)
 			if err == nil && changed {
-				err = s.creatureFits(next.Creatures, key)
+				err = s.creatureFits(k.w.Project, next.Creatures, key)
 			}
 			switch {
 			case err != nil:
@@ -141,11 +141,15 @@ func takeCreatureSet(at *fieldAt) (*ui.InspectionDocument, error) {
 	return doc, err
 }
 
-// creatureFits is why the game cannot take row key of d: its class does not
+// creatureFits is why the game cannot take row key of d in project: its class does not
 // build, or the creatures of the mod and of the mods it stands on leave it no
 // class number.
-func (s *mapInspectionEdits) creatureFits(d mod.CreatureData, key string) error {
+func (s *mapInspectionEdits) creatureFits(project *editorModDocument, d mod.CreatureData, key string) error {
 	base := s.inspector.contextBase()
+	held, err := s.heldRows(project, nil, mod.SpellsFile)
+	if err != nil {
+		return err
+	}
 	keys := mod.CreatureIDs(d)
 	if m := s.inspector.mod; m != nil && m.loaded != nil {
 		for held := range mod.CreatureIDs(m.loaded.Creatures) {
@@ -160,7 +164,7 @@ func (s *mapInspectionEdits) creatureFits(d mod.CreatureData, key string) error 
 			if _, err := buildModCreature(0, r, r.Name); err != nil {
 				return err
 			}
-			_, _, err := creatureArms(base.table, r, 0)
+			_, _, err := creatureArms(base.table.BringSpells(held.Spells), r, 0)
 			return err
 		}
 	}

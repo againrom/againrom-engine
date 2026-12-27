@@ -137,8 +137,14 @@ var pictureCapabilities = [...][]PictureCapability{
 	},
 }
 
-// PictureCapabilityOf is projectile picture's row in game.
+// PictureCapabilityOf is projectile picture's row in game; a brought spell's
+// picture takes the row it has in the spell's own game.
 func PictureCapabilityOf(game SpellGame, picture int32) PictureCapability {
+	if from, own, ok := broughtPicture(game, picture); ok {
+		row := PictureCapabilityOf(from, own)
+		row.Picture = picture
+		return row
+	}
 	if int(game) < len(pictureCapabilities) {
 		for _, row := range pictureCapabilities[game] {
 			if row.Picture == picture {

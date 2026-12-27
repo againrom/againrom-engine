@@ -25,7 +25,8 @@ import (
 // last picture.
 func setSpellPicture(r *mod.SpellRow, field string, p mod.SpellPicture) {
 	if p.Set {
-		p.Line = map[string]int{"icon": r.Icon.Line, "cast": r.Cast.Line, "burst": r.Burst.Line}[field]
+		p.Line = map[string]int{"icon": r.Icon.Line, "cast": r.Cast.Line, "burst": r.Burst.Line,
+			"cast_sound": r.CastSound.Line, "burst_sound": r.BurstSound.Line}[field]
 	}
 	switch field {
 	case "icon":
@@ -34,8 +35,12 @@ func setSpellPicture(r *mod.SpellRow, field string, p mod.SpellPicture) {
 		r.Cast, r.CastRow = p, nil
 	case "burst":
 		r.Burst, r.BurstRow = p, nil
+	case "cast_sound":
+		r.CastSound = p
+	case "burst_sound":
+		r.BurstSound = p
 	}
-	if len(r.Pictures()) == 0 {
+	if len(r.Pictures()) == 0 && !r.Brings() {
 		r.Imported = mod.SpellBool{}
 	}
 }
@@ -59,7 +64,7 @@ func spellSheetOf(field, text string) (*mod.SpellSheet, error) {
 	if text == "" {
 		return nil, nil
 	}
-	vals, given := make([]int32, 6), make([]bool, 6)
+	vals, given := make([]int32, len(mod.SpellSheetKeys())), make([]bool, len(mod.SpellSheetKeys()))
 	for _, part := range strings.Split(text, ",") {
 		k, v, ok := strings.Cut(part, "=")
 		i := slices.Index(mod.SpellSheetKeys(), strings.TrimSpace(k))
@@ -88,13 +93,24 @@ func importSpellPicture(at *spellAt, field string) (pageImport, error) {
 	if err != nil {
 		return pageImport{}, err
 	}
-	if want := mod.SpellIcon.Names(rel); want != (field == "icon") {
+	if !spellFieldFile(field).Names(rel) {
 		return pageImport{}, at.x.notSpellPicture(field, rel)
 	}
 	return at.brings([]modDraftFile{{rel, b}}, false, func(at *spellAt, rels []string) error {
 		setSpellPicture(at.r, field, mod.SpellPicture{Set: true, Path: rels[0]})
 		return nil
 	}), nil
+}
+
+// spellFieldFile is the sort of file the picture or sound field takes.
+func spellFieldFile(field string) mod.Reference {
+	switch field {
+	case "icon":
+		return mod.SpellIcon
+	case "cast_sound", "burst_sound":
+		return mod.SpellSound
+	}
+	return mod.SpellEffect
 }
 
 // notSpellPicture refuses a file of the wrong sort for field: a PNG for the
@@ -109,6 +125,8 @@ func spellPictureRefusal(field, rel string) error {
 	takes := data.ProjectileSheetExt(true) + ", " + data.ProjectileSheetExt(false)
 	if field == "icon" {
 		takes = ".png"
+	} else if strings.HasSuffix(field, "_sound") {
+		takes = ".wav"
 	}
 	return wordErr("editor.spells.err.kind", path.Base(rel), wordRef("editor.spells."+field), takes)
 }
@@ -194,7 +212,7 @@ func (s *mapInspectionEdits) otherGameArt() (otherGameArt, bool) {
 					if b, err := a.Containers.ReadFile(tableAddress); err == nil {
 						if f, err := parseDefinitionTable(b, a.Base.Profile.GameOf()); err == nil {
 							look.otherArt.table = &mapload.Table{Buildings: f.Collection(databin.Buildings), Units: f.Collection(databin.Units),
-								Shapes: f.Collection(databin.Shapes), Materials: f.Collection(databin.Materials), Weapons: f.Collection(databin.Weapons)}
+								Shapes: f.Collection(databin.Shapes), Materials: f.Collection(databin.Materials), Weapons: f.Collection(databin.Weapons), Spells: f.Collection(databin.Spells)}
 						}
 					}
 				}
@@ -208,29 +226,55 @@ func (s *mapInspectionEdits) otherGameArt() (otherGameArt, bool) {
 	return look.otherArt, true
 }
 
-// importOtherGameSpell is the spell's pictures from the install of the other
-// game on their way into the mod, each sheet with its registry row, the
-// spell's row marked imported. The mod keeps no reference to the install. A
-// picture the other game lacks is left out.
+// importOtherGameSpell is the spell as the other game has it on its way into
+// the mod (otherSpellRow), the button of the page.
 func importOtherGameSpell(at *spellAt) (pageImport, error) {
-	s, name := at.s, at.id
+	c, err := at.s.otherSpellRow(at.id)
+	if err != nil {
+		return pageImport{}, err
+	}
+	return at.brings(c.files, false, func(at *spellAt, rels []string) error {
+		c.put(at.r, rels)
+		return nil
+	}), nil
+}
+
+// otherSpell is a spell of the other game on its way into the mod: its files,
+// and put, which writes them, at their paths in the mod, into the spell's row.
+type otherSpell struct {
+	files []modDraftFile
+	put   func(r *mod.SpellRow, rels []string)
+}
+
+// otherSpellRow is catalog spell name read from the install of the other game:
+// its book icon, its cast picture and burst, each with its registry row, and,
+// for a spell this game lacks, its row of the Spells table, its name and its
+// sounds, which bring it. The row is marked imported and keeps no reference to
+// the install. A file the other game lacks is left out.
+func (s *mapInspectionEdits) otherSpellRow(name string) (otherSpell, error) {
 	root, ok := s.otherGameInstall()
 	if !ok {
-		return pageImport{}, wordErr("editor.spells.othergame.absent")
+		return otherSpell{}, wordErr("editor.spells.othergame.absent")
 	}
 	host, err := installpath.New(root).Path(GraphicsArchive)
 	if err != nil {
-		return pageImport{}, err
+		return otherSpell{}, err
 	}
 	src, err := OpenContainers(host)
 	if err != nil {
-		return pageImport{}, err
+		return otherSpell{}, err
 	}
 	other := data.SpellPresentationNamed(InspectInstall(root).Base.Profile.GameOf().Edition().Spells)
 	spaced := strings.ReplaceAll(rules.SpellKey(name), "_", " ")
 	n, ok := rules.SpellNumber(other.Game, name)
 	if !ok {
-		return pageImport{}, wordErr("editor.spells.othergame.lacking", spaced)
+		return otherSpell{}, wordErr("editor.spells.othergame.lacking", spaced)
+	}
+	brought, brings := mod.SpellRow{}, false
+	if _, brings = rules.BroughtSpellNumber(mapload.SpellGameOf(s.inspector.contextBase().table), name); brings {
+		if brought, ok = s.otherSpellNumbers(name, n); !ok {
+			return otherSpell{}, wordErr("editor.spells.othergame.nothing", spaced)
+		}
 	}
 	stem := namefold.ModTree(rules.SpellKey(name))
 	var files []modDraftFile
@@ -247,10 +291,10 @@ func importOtherGameSpell(at *spellAt) (pageImport, error) {
 	if icon := cutBookIcon(loadSpellAtlas(src), other.BookRows, nil, uint16(n)); icon != nil {
 		var buf bytes.Buffer
 		if err := png.Encode(&buf, icon); err != nil {
-			return pageImport{}, err
+			return otherSpell{}, err
 		}
 		if err := add("icon", stem+".png", buf.Bytes(), nil); err != nil {
-			return pageImport{}, err
+			return otherSpell{}, err
 		}
 	}
 	records, _ := loadProjectileRecords(src)
@@ -267,24 +311,91 @@ func importOtherGameSpell(at *spellAt) (pageImport, error) {
 			continue
 		}
 		sheet := mod.NewSpellSheet(rec.Phases, rec.RotationPhases, rec.Width, rec.Height, rec.Palette, rec.Flip)
+		if brings && rec.Homing != 0 {
+			sheet.Homing = mod.SpellInt{Set: true, Val: rec.Homing}
+		}
 		if err := add(c.field, stem+"-"+c.field+path.Ext(rec.SpritePath()), b, sheet); err != nil {
-			return pageImport{}, err
+			return otherSpell{}, err
 		}
 	}
-	if len(files) == 0 {
-		return pageImport{}, wordErr("editor.spells.othergame.nothing", spaced)
+	if len(files) == 0 && !brings {
+		return otherSpell{}, wordErr("editor.spells.othergame.nothing", spaced)
 	}
-	return at.brings(files, false, func(at *spellAt, rels []string) error {
-		for i, field := range fields {
-			setSpellPicture(at.r, field, mod.SpellPicture{Set: true, Path: rels[i]})
-			switch field {
-			case "cast":
-				at.r.CastRow = sheets[i]
-			case "burst":
-				at.r.BurstRow = sheets[i]
+	if art, _ := s.otherGameArt(); brings {
+		for _, c := range []struct {
+			field string
+			slot  int
+		}{{"cast_sound", castSpellSoundSlot(other, uint16(n))}, {"burst_sound", effectSpellSoundSlot(other, uint16(n))}} {
+			if b := art.sounds.slotBytes(c.slot); b != nil {
+				if err := add(c.field, stem+"-"+strings.TrimSuffix(c.field, "_sound")+".wav", b, nil); err != nil {
+					return otherSpell{}, err
+				}
 			}
 		}
-		at.r.Imported = mod.SpellBool{Set: true, Val: true, Line: at.r.Imported.Line}
-		return nil
-	}), nil
+	}
+	return otherSpell{files: files, put: func(r *mod.SpellRow, rels []string) {
+		if brings {
+			r.Table, r.Effects = brought.Table, brought.Effects
+			if !r.Name.Set {
+				r.Name = brought.Name
+			}
+		}
+		for i, field := range fields {
+			p := mod.SpellPicture{Set: true, Path: rels[i]}
+			setSpellPicture(r, field, p)
+			switch field {
+			case "cast":
+				r.CastRow = sheets[i]
+			case "burst":
+				r.BurstRow = sheets[i]
+			}
+		}
+		r.Imported = mod.SpellBool{Set: true, Val: true, Line: r.Imported.Line}
+	}}, nil
+}
+
+// otherSpellNumbers is the row that brings catalog spell name, number n of the
+// other game, without its files: the cells and the text of its row of the
+// Spells table there, and its name in that install's language.
+func (s *mapInspectionEdits) otherSpellNumbers(name string, n int) (mod.SpellRow, bool) {
+	art, _ := s.otherGameArt()
+	if art.table == nil || art.table.Spells == nil || n >= art.table.Spells.Len() {
+		return mod.SpellRow{}, false
+	}
+	row := mod.SpellRow{Target: rules.SpellKey(name), Table: slices.Clone(art.table.Spells.EntryParams(n))}
+	if len(row.Table) != mod.SpellColumns {
+		return mod.SpellRow{}, false
+	}
+	if t := art.table.Spells.EntryStrings(n); len(t) > 0 && t[0] != "" {
+		row.Effects = mod.SpellChoice{Set: true, Val: t[0]}
+	}
+	if a := art.archives; a != nil {
+		if t, ok := LoadTextTable(a.Containers, SpellNamesTextPath, InstallTextCode(a.Containers, a.Game().Edition())).At(n - 1); ok {
+			text := installText(nil, editorFontSource.holding([]byte(t)), TextCode{Selector: LanguageSelector(a.Containers)}).text()
+			row.Name = mod.SpellChoice{Set: true, Val: text}
+		}
+	}
+	return row, true
+}
+
+// otherSpells are the rows that bring every spell the mod can bring, for a
+// reader that asks what a thing of the other game casts; no files.
+func (s *mapInspectionEdits) otherSpells() (out mod.SpellData) {
+	art, ok := s.otherGameArt()
+	base := s.inspector.contextBase().table
+	if !ok || art.archives == nil || base == nil {
+		return out
+	}
+	other := data.SpellPresentationNamed(art.archives.Game().Edition().Spells).Game
+	for _, name := range rules.SpellCatalog() {
+		if _, ok := rules.BroughtSpellNumber(mapload.SpellGameOf(base), name); !ok {
+			continue
+		}
+		if n, ok := rules.SpellNumber(other, name); ok {
+			if r, ok := s.otherSpellNumbers(name, n); ok {
+				out.Rows = append(out.Rows, r)
+			}
+		}
+	}
+	return out
 }

@@ -62,16 +62,18 @@ func TestEachPictureGetsTodaysMarkDriveUnboundAndSoundPhase(t *testing.T) {
 	for _, game := range []SpellGame{SpellGameFirst, SpellGameSecond, SpellGameSecond + 1} {
 		for p := int32(-2); p <= 300; p++ {
 			row := PictureCapabilityOf(game, p)
+			// A brought spell's picture is driven as in the spell's own game.
+			game, own := PictureOrigin(game, p)
 			if row.Picture != p {
 				t.Fatalf("game %d picture %d: row names picture %d", game, p, row.Picture)
 			}
-			if got, want := row.Drive, previousDrive(game, p); got != want || EffectDriveOf(game, p) != want {
+			if got, want := row.Drive, previousDrive(game, own); got != want || EffectDriveOf(game, own) != want {
 				t.Fatalf("game %d picture %d: drive %+v, want %+v", game, p, got, want)
 			}
-			if got, want := row.Mark, expectedMark(game, p); got != want {
+			if got, want := row.Mark, expectedMark(game, own); got != want {
 				t.Fatalf("game %d picture %d: mark %d, want %d", game, p, got, want)
 			}
-			if got, want := row.SoundPhase, previousSoundPhase(game, p); got != want {
+			if got, want := row.SoundPhase, previousSoundPhase(game, own); got != want {
 				t.Fatalf("game %d picture %d: sound phase %d, want %d", game, p, got, want)
 			}
 			if got, want := row.Unbound, game == SpellGameFirst && previousUnbound(p); got != want {

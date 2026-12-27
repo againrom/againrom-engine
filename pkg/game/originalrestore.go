@@ -353,6 +353,9 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 	if err != nil {
 		return report, modTownLoss{}, err
 	}
+	if err := s.forgetGoneSpells(src, in.table, cityObjects, &loss, restored, semanticBaseline); err != nil {
+		return report, modTownLoss{}, err
+	}
 	s.Carried = restored
 	s.Town.camp = s.Town.campaign()
 	// Bind before rebuilding hires: the overlay mutates this party slice,

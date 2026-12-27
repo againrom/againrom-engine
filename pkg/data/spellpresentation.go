@@ -43,6 +43,24 @@ type SpellPresentation struct {
 	// none of a class with sixteen (R2-ENGINE-784).
 	StoneMirrorsAll bool
 	effects         []EffectPresentation
+	// brought is the mask of the spells a mod brings (Bringing).
+	brought uint32
+}
+
+// Bringing is s for a table a mod brings the spells of mask into; s itself
+// where it brings none.
+func (s *SpellPresentation) Bringing(mask uint32) *SpellPresentation {
+	if mask == 0 {
+		return s
+	}
+	n := *s
+	n.brought = mask
+	return &n
+}
+
+// brings reports a spell row a mod brings.
+func (s *SpellPresentation) brings(row int) bool {
+	return row > 0 && row < rules.SpellNumberLimit && s.brought&(1<<row) != 0
 }
 
 // CountsFigures reports a class whose spells the popup's figures count. A mod's
@@ -110,9 +128,15 @@ type EffectPresentation struct {
 	Light      LightStep
 }
 
-// Effect is identifier id's row.
+// Effect is identifier id's row; a spell a mod brings from the other game is
+// drawn by the row its picture has there.
 func (s *SpellPresentation) Effect(id int32) EffectPresentation {
 	if s != nil {
+		if g, own := rules.PictureOrigin(s.Game, id); g != s.Game && s.brings((int(id)-CastPicture(0))/2) {
+			e := SpellPresentationOf(g).Effect(own)
+			e.ID = id
+			return e
+		}
 		for _, e := range s.effects {
 			if e.ID == id {
 				return e
@@ -179,9 +203,14 @@ func (s *SpellPresentation) OverlayPicture(row int) (int, bool) {
 	return id, s.Effect(int32(id)).Overlay
 }
 
+// voices reports a spell row with sound slots: the game's, or one a mod brings.
+func (s *SpellPresentation) voices(row int) bool {
+	return s != nil && row >= 1 && (row <= s.LastSoundRow || s.brings(row))
+}
+
 // CastSound is the sound slot a cast of row voices, or 0 outside the rows.
 func (s *SpellPresentation) CastSound(row int) int {
-	if s == nil || row < 1 || row > s.LastSoundRow {
+	if !s.voices(row) {
 		return 0
 	}
 	return soundBase + CastPicture(row)
@@ -190,7 +219,7 @@ func (s *SpellPresentation) CastSound(row int) int {
 // CellSound is the sound slot a cell object of row voices and the updates it
 // waits, or slot 0 outside the rows.
 func (s *SpellPresentation) CellSound(row int) (slot, delay int) {
-	if s == nil || row < 1 || row > s.LastSoundRow {
+	if !s.voices(row) {
 		return 0, 0
 	}
 	id := BurstPicture(row)

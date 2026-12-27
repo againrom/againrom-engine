@@ -32,14 +32,15 @@ const extendedMachineRow = "the extended machine's row, made from First, sets an
 // with its reason: a value a mod may set, a number both games share by the
 // owner's word, or a third row that differs.
 var equalFieldsKept = map[string]string{
-	"Profile.Pairs":     extendedMachineRow,
-	"Profile.Actions":   extendedMachineRow,
-	"Profile.Latches":   extendedMachineRow,
-	"Profile.Triggers":  extendedMachineRow,
-	"Profile.Variables": extendedMachineRow,
-	"Profile.Groups":    extendedMachineRow,
-	"Profile.Extended":  extendedMachineRow,
-	"Profile.Records":   extendedMachineRow,
+	"Profile.Pairs":             extendedMachineRow,
+	"Profile.Actions":           extendedMachineRow,
+	"Profile.Latches":           extendedMachineRow,
+	"Profile.Triggers":          extendedMachineRow,
+	"Profile.Variables":         extendedMachineRow,
+	"Profile.Groups":            extendedMachineRow,
+	"Profile.Extended":          extendedMachineRow,
+	"Profile.Records":           extendedMachineRow,
+	"SpellPresentation.brought": "a mod sets it: the spells it brings into the running table",
 	// The viewer with no game's screen centres a notice on the map view.
 	"gameFiles.missionScreen.NoticeOnScreen": "the viewer's own zero screen takes the other arm",
 }

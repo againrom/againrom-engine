@@ -73,7 +73,7 @@ func TestReleaseTheCreatureSetOfTheSecondGamePlaysInTheFirst(t *testing.T) {
 	if want := fmt.Sprintf(x.word("editor.creatures.set.taken"), len(set), 0); !strings.HasPrefix(s.saveNote, want+" ") {
 		t.Fatalf("the status line says %q, want %q first", s.saveNote, want)
 	}
-	for _, want := range []string{fmt.Sprintf(x.word("editor.creatures.set.nearest"), "Good Wood Staff - Very Rare Wood Staff", 25), "Ice Missile", "Druid_Leader5"} {
+	for _, want := range []string{fmt.Sprintf(x.word("editor.creatures.set.nearest"), "Good Wood Staff - Very Rare Wood Staff", 25), "Ice Missile", "Druid_Leader5", "Summon"} {
 		if !strings.Contains(s.saveNote, want) {
 			t.Fatalf("the status line %q does not say %q", s.saveNote, want)
 		}
@@ -107,7 +107,7 @@ func TestReleaseTheCreatureSetOfTheSecondGamePlaysInTheFirst(t *testing.T) {
 	if f := pageField(t, s, ui.ModCreaturesScope, at+"arms"); !strings.Contains(f.TextValue, "Good Wood Staff") {
 		t.Fatalf("the page says %q of the weapon", f.TextValue)
 	}
-	for _, c := range [][3]string{{"weapon", "Good Wood Staff", "Iron Pike"}, {"spells", "Ice Missile", "Fire Arrow, Curse"}, {"skillfire", "101", "35"}} {
+	for _, c := range [][3]string{{"weapon", "Good Wood Staff", "Iron Pike"}, {"spells", "Summon", "Fire Arrow, Ice Missile"}, {"skillfire", "101", "35"}} {
 		if _, err := s.SetWorkspaceField(ui.ModCreaturesScope, at+c[0], c[1]); err == nil {
 			t.Fatalf("the page takes %s %q", c[0], c[1])
 		}

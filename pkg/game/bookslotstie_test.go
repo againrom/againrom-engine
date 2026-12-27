@@ -12,7 +12,7 @@ import (
 // are one count each, and Slot reaches every id inside them.
 func TestBookBoundsTie(t *testing.T) {
 	format, ruleMax, wire := sav.BookSlots, rules.SpellBookMax, sim.BookWireSlots
-	ids, first := rules.SpellFormulaIDs, rules.SpellIDs
+	ids, first := max(rules.SpellIDs, len(rules.SpellProfile(rules.SpellGameSecond))), rules.SpellIDs
 	if format != ruleMax || format != wire || sim.BookIDs != ids || first != wire {
 		t.Fatalf("sav %d, rules %d, wire %d, ids %d/%d, first %d", format, ruleMax, wire, sim.BookIDs, ids, first)
 	}

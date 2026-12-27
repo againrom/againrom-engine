@@ -43,7 +43,7 @@ func (w *World) tradeCarriedLearning(hero EntityID, sold []int, bought []ItemSta
 	}
 	n := w.sourceMutationCopy(i)
 	for _, spell := range learned {
-		reader := EntityBookReader(n.entities[i], n.SpellGame())
+		reader := EntityBookReader(n.entities[i], n.SpellGame(), n.spells)
 		if !ReadBookSpell(&reader, spell, n.spells, func(BookReader) bool { return true }) {
 			return false
 		}

@@ -59,10 +59,16 @@ func flightInputsWith(src terrain.EntrySource, spells *data.SpellPresentation, p
 func flightPictures(spells *data.SpellPresentation) map[int32]sim.FlightPicture {
 	out := make(map[int32]sim.FlightPicture)
 	for _, e := range spells.Effects() {
-		out[e.ID] = sim.FlightPicture{LifeTicks: int32(e.LifeTicks), LifeDivisor: int32(e.LifeDivisor),
-			SecondRecord: e.SecondRecord, CellLife: int32(spells.CellLife(e.ID))}
+		out[e.ID] = flightPicture(spells, e.ID)
 	}
 	return out
+}
+
+// flightPicture is picture id's life row, a brought spell's from its own game.
+func flightPicture(spells *data.SpellPresentation, id int32) sim.FlightPicture {
+	e := spells.Effect(id)
+	return sim.FlightPicture{LifeTicks: int32(e.LifeTicks), LifeDivisor: int32(e.LifeDivisor),
+		SecondRecord: e.SecondRecord, CellLife: int32(spells.CellLife(id))}
 }
 
 type flightPictureRow struct {
@@ -81,9 +87,8 @@ type flightClassRow struct {
 func buildFlightInputs(spells *data.SpellPresentation, profile sim.FlightProfile, rule sim.FlightClassRule, pictures []flightPictureRow, classes []flightClassRow) sim.FlightInputs {
 	in := sim.FlightInputs{Pictures: flightPictures(spells), Classes: make(map[int32]sim.FlightClass), ClassRule: rule, Profile: profile}
 	for _, r := range pictures {
-		p := in.Pictures[r.ID]
+		p := flightPicture(spells, r.ID)
 		p.Present, p.Homes, p.Drawn, p.Phases = r.Present, r.Homes, r.Drawn, r.Phases
-		p.CellLife = int32(spells.CellLife(r.ID))
 		in.Pictures[r.ID] = p
 	}
 	for _, c := range classes {

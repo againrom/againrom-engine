@@ -115,7 +115,7 @@ func (w *World) sourceItemEffect(i int, effect ItemEffect, sign int32) bool {
 		}
 	case kind == 42:
 		if s.HasSpellbook {
-			if amount < 1 || amount > BookIDs {
+			if !w.keepsSpell(uint32(amount)) {
 				return false
 			}
 			if _, ok := w.findSpell(uint32(amount)); !ok {

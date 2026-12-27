@@ -162,7 +162,7 @@ func (w *World) layPoint(ci, ti int, rule SpellRule, power int32) bool {
 		}
 		payload := w.writeSavedPayload(deliveryPayloadSource(rule, power, ti))
 		// A row no original payload holds is built, and draws, where it lands.
-		if SavedAreaPayloadSupported(&payload) && effectIsTimed(mode) {
+		if SavedAreaPayloadSupported(w, &payload) && effectIsTimed(mode) {
 			drawn, lasts := w.drawnEffectDuration(ti, rule, power, duration)
 			if !lasts {
 				return false
@@ -258,7 +258,7 @@ func (w *World) applySpellDelivery(d spellDelivery, obs *castObs) {
 		w.damageTornBody(ci, ti, d)
 		return
 	}
-	if d.Payload != nil && SavedAreaPayloadSupported(d.Payload) {
+	if d.Payload != nil && SavedAreaPayloadSupported(w, d.Payload) {
 		w.applyFrozenPoint(ci, ti, d.Rule, d.Payload)
 		return
 	}
@@ -273,8 +273,8 @@ func (w *World) applySpellDelivery(d spellDelivery, obs *castObs) {
 // has passed: with an owner its health falls and the caster is paid (MAGIC-922).
 func (w *World) damageTornBody(ci, ti int, d spellDelivery) {
 	rule, power, body := d.Rule, d.Power, &w.entities[ti]
-	if d.Payload != nil && SavedAreaPayloadSupported(d.Payload) {
-		if read, ok := readSavedPayload(d.Payload); !ok || !read.direct {
+	if d.Payload != nil && SavedAreaPayloadSupported(w, d.Payload) {
+		if read, ok := readSavedPayload(w, d.Payload); !ok || !read.direct {
 			return
 		}
 		w.applySavedDirectDamage(&rule, d.Payload)

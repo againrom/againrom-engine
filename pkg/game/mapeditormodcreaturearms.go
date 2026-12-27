@@ -18,13 +18,15 @@ import (
 // otherArms is what a creature of the other game fights with, as a row of this
 // game's mod states it: the weapon, the book, the magic skills and the Units
 // row with its spell cells in this game's numbers. nearest is the other game's
-// weapon when weapon stands in for it, lacks the arms this game has not.
+// weapon when weapon stands in for it, brings the spells the mod brings with
+// it from the other game, lacks the arms this game has not.
 type otherArms struct {
 	weapon  string
 	spells  []string
 	skills  []int32
 	stats   []int32
 	nearest string
+	brings  []string
 	lacks   []string
 }
 
@@ -43,7 +45,13 @@ func (s *mapInspectionEdits) otherCreature(n int) (otherCreature, bool) {
 func (s *mapInspectionEdits) otherCreatureArms(c otherCreature) otherArms {
 	base, art := s.inspector.contextBase().table, otherGameArt{}
 	art, _ = s.otherGameArt()
+	base = base.BringSpells(s.otherSpells())
 	var a otherArms
+	brings := func(name string) {
+		if name = rules.SpellKey(name); !slices.Contains(a.brings, name) {
+			a.brings = append(a.brings, name)
+		}
+	}
 	lack := func(name string) {
 		if name = strings.ReplaceAll(name, "_", " "); !slices.Contains(a.lacks, name) {
 			a.lacks = append(a.lacks, name)
@@ -54,6 +62,10 @@ func (s *mapInspectionEdits) otherCreatureArms(c otherCreature) otherArms {
 		sp, known := rules.GameSpellOf(rules.SpellGameSecond, id)
 		n, ok := rules.SpellNumber(rules.SpellGameFirst, sp.Name)
 		if known && !ok {
+			if v, held := mapload.ModSpellNumber(base, sp.Name); held {
+				brings(sp.Name)
+				return sp, int(v), true
+			}
 			lack(sp.Name)
 		}
 		return sp, n, known && ok
@@ -68,6 +80,11 @@ func (s *mapInspectionEdits) otherCreatureArms(c otherCreature) otherArms {
 		}
 		for _, name := range lost {
 			lack(name)
+		}
+		for _, name := range rules.SpellCatalog() {
+			if _, ok := rules.BroughtSpellNumber(rules.SpellGameFirst, name); ok && strings.Contains(strings.ReplaceAll(a.weapon, " ", "_"), "castSpell="+rules.SpellKey(name)+":") {
+				brings(name)
+			}
 		}
 	}
 	a.stats = slices.Clone(c.params)
@@ -184,6 +201,9 @@ func (x *MapInspector) armsNote(a otherArms) string {
 	if a.nearest != "" {
 		out = append(out, fmt.Sprintf(x.word("editor.creatures.arms.nearest"), a.nearest, weaponHead(a.weapon)))
 	}
+	if len(a.brings) > 0 {
+		out = append(out, fmt.Sprintf(x.word("editor.creatures.arms.brings"), strings.ReplaceAll(strings.Join(a.brings, ", "), "_", " ")))
+	}
 	if len(a.lacks) > 0 {
 		out = append(out, fmt.Sprintf(x.word("editor.creatures.arms.lacks"), strings.Join(a.lacks, ", ")))
 	}
@@ -192,18 +212,22 @@ func (x *MapInspector) armsNote(a otherArms) string {
 
 // armsTold gathers what the arms of the creatures of a set lost: the weapons
 // another stands in for, with how many creatures hold one, and the creatures
-// each arm or spell is missing of.
+// each spell comes with from the other game and each arm or spell is missing of.
 type armsTold struct {
-	nearest map[string]int
-	lacks   map[string][]string
+	nearest       map[string]int
+	brings, lacks map[string][]string
 }
 
 func (t *armsTold) add(name string, a otherArms) {
 	if t.nearest == nil {
-		t.nearest, t.lacks = map[string]int{}, map[string][]string{}
+		t.nearest, t.brings, t.lacks = map[string]int{}, map[string][]string{}, map[string][]string{}
 	}
 	if a.nearest != "" {
 		t.nearest[a.nearest+" - "+weaponHead(a.weapon)]++
+	}
+	for _, l := range a.brings {
+		l = strings.ReplaceAll(l, "_", " ")
+		t.brings[l] = append(t.brings[l], name)
 	}
 	for _, l := range a.lacks {
 		t.lacks[l] = append(t.lacks[l], name)
@@ -213,6 +237,9 @@ func (t *armsTold) add(name string, a otherArms) {
 func (t armsTold) text(x *MapInspector) (out string) {
 	for _, w := range slices.Sorted(maps.Keys(t.nearest)) {
 		out += " " + fmt.Sprintf(x.word("editor.creatures.set.nearest"), w, t.nearest[w])
+	}
+	for _, l := range slices.Sorted(maps.Keys(t.brings)) {
+		out += " " + fmt.Sprintf(x.word("editor.creatures.set.brings"), l, strings.Join(t.brings[l], ", "))
 	}
 	for _, l := range slices.Sorted(maps.Keys(t.lacks)) {
 		out += " " + fmt.Sprintf(x.word("editor.creatures.set.lacks"), l, strings.Join(t.lacks[l], ", "))
@@ -226,7 +253,11 @@ func (t armsTold) text(x *MapInspector) (out string) {
 func creatureArmsRows() []fieldRow[mod.Creature] {
 	// holds puts r into the row when the game has its weapon and its spells.
 	holds := func(at *creatureRowAt, r mod.Creature, field string) error {
-		if _, _, err := creatureArms(at.x.contextBase().table, r, 0); err != nil {
+		d, err := at.s.heldRows(at.project, nil, mod.SpellsFile)
+		if err != nil {
+			return err
+		}
+		if _, _, err := creatureArms(at.x.contextBase().table.BringSpells(d.Spells), r, 0); err != nil {
 			return wordErr("editor.creatures.err."+field, at.value)
 		}
 		*at.r = r

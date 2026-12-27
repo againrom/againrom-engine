@@ -96,7 +96,7 @@ func (w *World) savedWorldEffectsFault() error {
 		}
 	}
 	for i, a := range s.Areas {
-		if a.ID == 0 || i > 0 && s.Areas[i-1].ID >= a.ID || a.Root < -1 || a.Root >= int32(len(w.savedSpellEffects)) || a.Mode < areaModeBlast || a.Mode > areaModeCloud || a.Spell == 0 || a.Spell > BookIDs || a.Mode == areaModeCloud && (int(a.Layer) >= len(areaLayerSpells) || a.Identity == 0 || identities[a.Identity]) || len(a.Cells) > 65536 {
+		if a.ID == 0 || i > 0 && s.Areas[i-1].ID >= a.ID || a.Root < -1 || a.Root >= int32(len(w.savedSpellEffects)) || a.Mode < areaModeBlast || a.Mode > areaModeCloud || !w.keepsSpell(uint32(a.Spell)) || a.Mode == areaModeCloud && (int(a.Layer) >= len(areaLayerSpells) || a.Identity == 0 || identities[a.Identity]) || len(a.Cells) > 65536 {
 			return fail()
 		}
 		identities[a.Identity] = true
@@ -281,7 +281,7 @@ func (w *World) retireSavedArea(index int) {
 
 // SAV-1033: direct damage carries frozen base/spread/school at bytes19..21.
 // Other combat operands have no constructor writer in the traced population.
-func SavedAreaPayloadSupported(e *SavedEffect) bool {
+func SavedAreaPayloadSupported(w *World, e *SavedEffect) bool {
 	if e.IsDirectDamage() {
 		for _, v := range e.DirectDamage[:19] {
 			if v != 0 {
@@ -290,7 +290,7 @@ func SavedAreaPayloadSupported(e *SavedEffect) bool {
 		}
 		return e.DirectDamage[21] <= 5
 	}
-	_, _, ok := savedAreaPayload(e)
+	_, _, ok := savedAreaPayload(w, e)
 	return ok
 }
 
@@ -313,7 +313,7 @@ func savedAreaContains(d SavedAreaDriver, radius int32, key uint16) bool {
 	return x >= cx-radius && x <= cx+radius && y >= cy-radius && y <= cy+radius
 }
 
-func savedAreaPayload(e *SavedEffect) (EffectKind, EffectMode, bool) {
+func savedAreaPayload(w *World, e *SavedEffect) (EffectKind, EffectMode, bool) {
 	if e == nil || !e.IsPlain() || e.E3D > 8 {
 		return 0, 0, false
 	}
@@ -325,7 +325,7 @@ func savedAreaPayload(e *SavedEffect) (EffectKind, EffectMode, bool) {
 	// The second game's Stone Curse is a timed effect with no kind
 	// (R2-ENGINE-453); attachEffect refuses one under any other row.
 	named := kind != EffectNone || e.E3C == 0 && effectIsTimed(mode)
-	return kind, mode, named && e.E0C > 0 && e.E0C <= BookIDs
+	return kind, mode, named && w.keepsSpell(uint32(e.E0C))
 }
 
 // savedPayload is one saved effect payload decoded from its wire layout: the
@@ -340,11 +340,11 @@ type savedPayload struct {
 }
 
 // readSavedPayload is the one reader of a saved effect payload's layout.
-func readSavedPayload(e *SavedEffect) (savedPayload, bool) {
-	if e.IsDirectDamage() && SavedAreaPayloadSupported(e) {
+func readSavedPayload(w *World, e *SavedEffect) (savedPayload, bool) {
+	if e.IsDirectDamage() && SavedAreaPayloadSupported(w, e) {
 		return savedPayload{direct: true}, true
 	}
-	kind, mode, ok := savedAreaPayload(e)
+	kind, mode, ok := savedAreaPayload(w, e)
 	if !ok {
 		return savedPayload{}, false
 	}

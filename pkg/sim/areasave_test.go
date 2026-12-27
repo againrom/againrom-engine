@@ -87,7 +87,7 @@ func TestSavedAreaDamageUsesFrozenBlock(t *testing.T) {
 		t.Fatal("frozen block damage or rule mutation", w.entities[0].HP)
 	}
 	p.DirectDamage[0] = 1
-	if SavedAreaPayloadSupported(p) {
+	if SavedAreaPayloadSupported(nil, p) {
 		t.Fatal("unbound physical operand admitted")
 	}
 }

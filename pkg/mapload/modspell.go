@@ -3,6 +3,7 @@ package mapload
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"againrom/pkg/data"
 	"againrom/pkg/mod"
@@ -62,6 +63,9 @@ func CheckModSpell(t *Table, r mod.SpellRow) (int, error) {
 		return r.Line, errNoSpellTable
 	}
 	i := modSpellIndex(spells, r.Target)
+	if _, ok := rules.BroughtSpellNumber(SpellGameOf(t), r.Target); r.Brings() && !ok {
+		return r.TableLine, fmt.Errorf("%s is no spell of the other game a mod can bring, so table does not apply to it", r.Target)
+	}
 	if i < 0 {
 		return r.Line, fmt.Errorf("spell %q is not a row of the spell table", r.Target)
 	}
@@ -113,6 +117,9 @@ func modSpellRule(t *Table, id int) sim.SpellRule {
 	rows := []sim.SpellRule{{ID: uint16(id)}}
 	if t.SpellArms != nil {
 		t.SpellArms(rows)
+	}
+	if game := SpellGameOf(t); rules.SpellBrought(game, id) {
+		rows[0].Arm = rules.SpellArm(game, id)
 	}
 	return rows[0]
 }
@@ -315,21 +322,34 @@ func effectModeName(m data.SpellEffectMode) string {
 // book size. A refusal names the row, or the book size, that breaks it.
 func ModSpellProfile(t *Table, d mod.SpellData) (p rules.SpellGameProfile, at mod.SpellRow, msg string) {
 	p = rules.GameProfile(SpellGameOf(t))
+	own := len(p.Spells)
 	var edits []rules.SpellEdit
 	var rows []mod.SpellRow
+	var brought []string
 	for _, r := range d.Rows {
+		if r.Brings() && !slices.Contains(brought, r.Target) {
+			brought = append(brought, r.Target)
+		}
 		if r.Off.Set || r.BookPosition.Set {
 			edits, rows = append(edits, r.SpellEdit()), append(rows, r)
 		}
 	}
-	if len(edits) == 0 && !d.Global.BookSize.Set {
+	size := int(d.Global.BookSize.Val)
+	if len(brought) > 0 {
+		p = p.WithBrought(SpellGameOf(t), brought)
+		// Each brought spell has a cell to stand in, past the game's own ones.
+		if !d.Global.BookSize.Set {
+			size = min(p.BookSize+len(brought), rules.SpellBookPositions())
+		}
+	}
+	if len(edits) == 0 && size == 0 {
 		return p, mod.SpellRow{}, ""
 	}
-	q, err := p.Edited(int(d.Global.BookSize.Val), edits)
+	q, err := p.Edited(size, edits)
 	var e *rules.SpellEditError
 	switch {
 	case err == nil:
-		return q, mod.SpellRow{}, ""
+		return q.PlaceBrought(own), mod.SpellRow{}, ""
 	case !errors.As(err, &e) || e.Edit < 0:
 		g := d.Global
 		return p, mod.SpellRow{Mod: g.BookSizeMod, File: g.BookSizeFile, Line: g.BookSize.Line}, err.Error()
@@ -388,9 +408,7 @@ func modSpellCast(t *Table, d mod.SpellData, target string) (rule sim.SpellRule,
 	}
 	applyModSpells(t, spells, d, maxDamage)
 	rows := spellRules(spells)
-	if t.SpellArms != nil {
-		t.SpellArms(rows)
-	}
+	t.giveSpellArms(rows)
 	set, err := SpellFormulas(t, d)
 	if err != nil {
 		return rule, r, false

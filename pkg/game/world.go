@@ -143,6 +143,9 @@ type mapWorld struct {
 	fame             fameObserver
 	applicationState *SnapshotApplicationState
 	world            *sim.World
+	// presented is the spell presentation set of presentedOf (spells).
+	presented   *data.SpellPresentation
+	presentedOf *sim.World
 	// localSlot is the roster slot of the local player: the participant whose
 	// fog, selection, pages, purse and commands this map screen serves. It is
 	// set once when the map opens and enters no world byte, save or digest.
@@ -2921,7 +2924,7 @@ func (mw *mapWorld) enqueueEquip(idx int) {
 		if !readable || !mw.invParty.mage {
 			return
 		}
-		if reader, ok := mw.world.Entity(id); !ok || !mw.playerMayManage(id, false) || !sim.EntityBookReader(reader, game).Admits(spell) {
+		if reader, ok := mw.world.Entity(id); !ok || !mw.playerMayManage(id, false) || !sim.EntityBookReader(reader, game, mw.world.Spells()).Admits(spell) {
 			return
 		}
 		mw.pending = append(mw.pending, sim.ReadBook(id, sim.ItemSlot(idx)).ForItem(item))

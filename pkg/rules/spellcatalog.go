@@ -106,6 +106,79 @@ var secondGameSpells = [...]GameSpell{
 
 var spellProfiles = [...][]GameSpell{SpellGameFirst: firstGameSpells[:], SpellGameSecond: secondGameSpells[:]}
 
+// broughtSpells are the spells of the other game a mod may bring into a game,
+// each under a number of its own past the game's: the first takes the number
+// after the profile's last. The numbers stand in saves and scripts, so a name
+// keeps its place here. A known-spell mask holds the numbers below
+// SpellNumberLimit; Summon and Meteor Storm find none left.
+var broughtSpells = [...][]string{
+	SpellGameFirst:  {"Ice_Missile", "Blizzard", "Diamond_Dust"},
+	SpellGameSecond: {"Fire_Sacrifice", "Freezing_Cloud"},
+}
+
+// SpellNumberLimit bounds every spell number: a known-spell mask has 32 bits.
+const SpellNumberLimit = 32
+
+// otherSpellGame is the game a spell brought into g comes from.
+func otherSpellGame(g SpellGame) SpellGame {
+	if g == SpellGameFirst {
+		return SpellGameSecond
+	}
+	return SpellGameFirst
+}
+
+// broughtSpell is the row of spell number id a mod brings into g, as its own
+// game's profile states it, without a book position; own is its number there.
+func broughtSpell(g SpellGame, id int) (row GameSpell, own int, ok bool) {
+	i := id - len(SpellProfile(g)) - 1
+	if int(g) >= len(broughtSpells) || i < 0 || i >= len(broughtSpells[g]) {
+		return GameSpell{}, 0, false
+	}
+	from := otherSpellGame(g)
+	own, ok = SpellNumber(from, broughtSpells[g][i])
+	row, _ = GameSpellOf(from, own)
+	row.Slot, row.Book, row.Scroll = 0, true, true
+	return row, own, ok
+}
+
+// BroughtSpellNumber is the number game g gives a spell only the other game
+// has when a mod brings it, false for a name of g or one no number is left for.
+func BroughtSpellNumber(g SpellGame, name string) (int, bool) {
+	if int(g) >= len(broughtSpells) {
+		return 0, false
+	}
+	i := slices.Index(broughtSpells[g], SpellKey(name))
+	return len(SpellProfile(g)) + i + 1, i >= 0
+}
+
+// SpellBrought reports a number of g a mod's brought spell takes.
+func SpellBrought(g SpellGame, id int) bool {
+	_, _, ok := broughtSpell(g, id)
+	return ok
+}
+
+// CastPicture is the projectile picture of spell number id's cast object;
+// the picture after it is its burst (MAGIC-CASTSPAWN-033).
+func CastPicture(id int) int { return 2*id + 8 }
+
+// broughtPicture is the game and the picture a brought spell's picture of g is
+// driven as: the one the spell has in its own game.
+func broughtPicture(g SpellGame, picture int32) (SpellGame, int32, bool) {
+	id := (int(picture) - CastPicture(0)) / 2
+	_, own, ok := broughtSpell(g, id)
+	if !ok {
+		return g, picture, false
+	}
+	return otherSpellGame(g), int32(CastPicture(own)) + picture%2, true
+}
+
+// PictureOrigin is the game and picture whose drawing rules picture of g
+// takes: itself, or for a brought spell's the one of its own game.
+func PictureOrigin(g SpellGame, picture int32) (SpellGame, int32) {
+	g, picture, _ = broughtPicture(g, picture)
+	return g, picture
+}
+
 // SpellProfile is game's profile, row n-1 being spell number n.
 func SpellProfile(g SpellGame) []GameSpell {
 	if int(g) >= len(spellProfiles) {
@@ -114,11 +187,13 @@ func SpellProfile(g SpellGame) []GameSpell {
 	return spellProfiles[g]
 }
 
-// GameSpellOf is the row of spell number id in game's profile.
+// GameSpellOf is the row of spell number id in game's profile, or of a spell
+// a mod brings under it.
 func GameSpellOf(g SpellGame, id int) (GameSpell, bool) {
 	p := SpellProfile(g)
 	if id < 1 || id > len(p) {
-		return GameSpell{}, false
+		row, _, ok := broughtSpell(g, id)
+		return row, ok
 	}
 	return p[id-1], true
 }
@@ -177,6 +252,44 @@ func GameProfile(g SpellGame) SpellGameProfile {
 	p := SpellGameProfile{Spells: SpellProfile(g)}
 	for p.BookSize < SpellBookMax && slices.ContainsFunc(p.Spells, func(s GameSpell) bool { return int(s.Slot) == p.BookSize+1 }) {
 		p.BookSize++
+	}
+	return p
+}
+
+// WithBrought is game g's profile p with the spells names of the other game
+// under their numbers, each sold in the shops and without a book position; a
+// number none of names takes holds a nameless row.
+func (p SpellGameProfile) WithBrought(g SpellGame, names []string) SpellGameProfile {
+	p.Spells = slices.Clone(p.Spells)
+	for _, name := range names {
+		n, ok := BroughtSpellNumber(g, name)
+		if !ok {
+			continue
+		}
+		for len(p.Spells) < n {
+			p.Spells = append(p.Spells, GameSpell{Arm: SpellArmNone})
+		}
+		p.Spells[n-1], _ = GameSpellOf(g, n)
+	}
+	return p
+}
+
+// PlaceBrought gives each brought spell of p that is on and has no position
+// the first empty one, and the book a new one past its last where none is
+// empty, up to SpellBookPositions. own is the number of the game's own spells.
+func (p SpellGameProfile) PlaceBrought(own int) SpellGameProfile {
+	p.Spells = slices.Clone(p.Spells)
+	for i := own; i < len(p.Spells); i++ {
+		s := &p.Spells[i]
+		if s.Slot != 0 || !s.Book {
+			continue
+		}
+		at := slices.Index(p.BookRows(), 0) + 1
+		if at == 0 && p.BookSize < SpellBookPositions() {
+			p.BookSize++
+			at = p.BookSize
+		}
+		s.Slot = uint8(at)
 	}
 	return p
 }

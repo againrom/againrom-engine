@@ -50,9 +50,10 @@ func FormulaBounds(f SpellFormula) (lo, hi int32, entries int) {
 	return -32768, 32767, MaxFormulaEntries
 }
 
-// SpellFormulaIDs is the most spell numbers a game's profile holds. A table
-// is kept under the number its own game gives the spell.
-const SpellFormulaIDs = max(len(firstGameSpells), len(secondGameSpells))
+// SpellFormulaIDs is the last spell number a game's table can hold, its own
+// spells and those a mod brings. A table is kept under the number its own game
+// gives the spell.
+const SpellFormulaIDs = SpellNumberLimit - 1
 
 type SpellFormulaSet struct {
 	Global [spellFormulas][]int32

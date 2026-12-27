@@ -31,7 +31,7 @@ func TestSpellFormulasAreAbsentByDefault(t *testing.T) {
 }
 
 func TestTheFormulaSetHoldsEveryNumberOfEitherGame(t *testing.T) {
-	if SpellFormulaIDs != len(SpellProfile(SpellGameSecond)) || SpellFormulaIDs < len(SpellProfile(SpellGameFirst)) {
+	if SpellFormulaIDs != SpellNumberLimit-1 || SpellFormulaIDs < len(SpellProfile(SpellGameSecond)) || SpellFormulaIDs < len(SpellProfile(SpellGameFirst)) {
 		t.Fatalf("SpellFormulaIDs %d", SpellFormulaIDs)
 	}
 	var s SpellFormulaSet
@@ -70,7 +70,7 @@ func TestASpellTableWinsOverTheGlobalOneAndReadsClamped(t *testing.T) {
 		want  int32
 		ok    bool
 	}{{1, 0, 30, true}, {1, 1, 60, true}, {1, 2, 90, true}, {1, 255, 90, true}, {1, -4, 30, true},
-		{4, 100, 5, true}, {29, 1, 60, true}, {0, 0, 0, false}, {30, 0, 0, false}} {
+		{4, 100, 5, true}, {29, 1, 60, true}, {31, 0, 30, true}, {0, 0, 0, false}, {32, 0, 0, false}} {
 		if got, ok := r.SpellFormulaAt(FormulaDamage, c.id, c.index); got != c.want || ok != c.ok {
 			t.Errorf("damage of %d at %d: %d %v, want %d %v", c.id, c.index, got, ok, c.want, c.ok)
 		}

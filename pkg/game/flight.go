@@ -93,7 +93,11 @@ func (mw *mapWorld) spells() *data.SpellPresentation {
 	if mw.world == nil {
 		return data.FirstSpellPresentation()
 	}
-	return data.SpellPresentationOf(mw.world.SpellGame())
+	if mw.presentedOf != mw.world {
+		game := mw.world.SpellGame()
+		mw.presentedOf, mw.presented = mw.world, data.SpellPresentationOf(game).Bringing(sim.BroughtSpells(game, mw.world.Spells()))
+	}
+	return mw.presented
 }
 
 // recordPaths is a path record's figures this call, one per link, each as the

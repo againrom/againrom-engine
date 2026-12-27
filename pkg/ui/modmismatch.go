@@ -85,6 +85,8 @@ const (
 	// things the save holds for them.
 	ModMismatchBody
 	ModMismatchCampaignLost
+	// ModMismatchSpell: Who lost spell What, which no mod brings now.
+	ModMismatchSpell
 )
 
 // ModMismatchRow is one difference: its kind, the mod's id, the setting's key
@@ -185,6 +187,8 @@ func (f *flow) modMismatchWord(k ModMismatchKind) string {
 		return f.word("load.bodies.row")
 	case ModMismatchCampaignLost:
 		return f.word("load.lost.row")
+	case ModMismatchSpell:
+		return f.word("load.mods.spell")
 	}
 	return ""
 }

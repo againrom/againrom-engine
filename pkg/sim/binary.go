@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 
+	"againrom/pkg/rules"
 	"againrom/pkg/scriptprofile"
 )
 
@@ -3285,6 +3286,8 @@ func (w *World) unmarshalBinary(data []byte) error {
 	}
 	if w.rowArms != nil {
 		w.rowArms(spells)
+	} else {
+		AssignBroughtArms(rules.SpellGameFirst, spells)
 	}
 	itemWeights, iwused, err := decodeItemWeights(tail[used+gused+sused+cused+eused+tused+pused+spused:])
 	if err != nil {

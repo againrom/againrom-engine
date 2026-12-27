@@ -142,7 +142,10 @@ func TestSpellsPageCatalogTicksTheBookAndShutsTheOtherGamesSpells(t *testing.T) 
 	}
 	value := func(name string) int64 { return int64(slices.Index(rules.SpellCatalog(), name) + 1) }
 	label := func(v int64) string { return f.Choices[v-1].Label }
-	if v := value("Ice_Missile"); !slices.Contains(f.Shut, v) || !strings.Contains(label(v), "Ice Missile: ") {
+	if v := value("Summon"); !slices.Contains(f.Shut, v) || !strings.Contains(label(v), "Summon: ") {
+		t.Fatalf("Summon of the second game: shut %v, tip %q", slices.Contains(f.Shut, v), label(v))
+	}
+	if v := value("Ice_Missile"); slices.Contains(f.Shut, v) || !strings.Contains(label(v), "Ice Missile: ") || slices.Contains(f.Ticked, v) {
 		t.Fatalf("Ice Missile of the second game: shut %v, tip %q", slices.Contains(f.Shut, v), label(v))
 	}
 	if v := value("Fire_Arrow"); !slices.Contains(f.Ticked, v) || slices.Contains(f.Shut, v) || label(v) != "Fire Arrow" {

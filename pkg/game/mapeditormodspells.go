@@ -8,11 +8,13 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/bmp"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
+	"againrom/pkg/namefold"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/rules"
 	"againrom/pkg/ui"
@@ -85,9 +87,13 @@ func (x *MapInspector) spellsLook() *spellsLook {
 	return x.spellArt
 }
 
-// spellLabel is catalog spell name as the game names spell number id, in
-// the font's bytes; the catalog name, spaced, for a spell the game lacks.
-func (x *MapInspector) spellLabel(name string, id int) string {
+// spellLabel is catalog spell name as game t names spell number id, in the
+// font's bytes, a brought one as the mod does; the catalog name, spaced, for a
+// spell the game lacks.
+func (x *MapInspector) spellLabel(table *mapload.Table, name string, id int) string {
+	if own := table.BroughtSpellName(id); own != "" {
+		return own
+	}
 	if t, ok := x.spellsLook().names.At(id - 1); ok && id > 0 {
 		return x.fontUTF8(t)
 	}
@@ -166,7 +172,13 @@ var spellsRows = pageRows{noted: true, files: heldFiles(mod.SpellsFile), after: 
 			return shown{page.x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 		}
 		if t, ok := spellTableOf(page.spellTables(page.s.spell), page.s.spellTable); ok && !page.every {
-			return page.s.spellTableView(t, page.spellNumber(page.s.spell))
+			return page.s.spellTableView(page.spellTable(), t, page.spellNumber(page.s.spell))
+		}
+		if name := page.s.spell; !page.every && name != "" && page.spellNumber(name) == 0 {
+			// A spell the game lacks has nothing to edit before it is brought.
+			out = slices.DeleteFunc(out, func(f ui.InspectionField) bool {
+				return strings.HasPrefix(f.Key, spellFieldPrefix) && f.Key != spellOtherGameKey
+			})
 		}
 		return out
 	},
@@ -176,18 +188,22 @@ var spellsRows = pageRows{noted: true, files: heldFiles(mod.SpellsFile), after: 
 				return nil
 			}
 			id := at.spellNumber(at.s.spell)
+			if id == 0 && at.bringable(at.s.spell) {
+				head := at.x.spellHead(at.spellTable(), at.s.spell, 0)
+				return append(shown{{Key: at.key, ReadOnly: true, Text: true, TextValue: head, Lines: []ui.InspectionLine{{Text: head}}}},
+					at.x.pageLine(ui.NoteHint, "chosen.hint", "", at.x.word("editor.spells.bring.hint")))
+			}
 			if id == 0 {
 				return append(at.says(), at.x.pageLine(ui.NoteHint, "chosen.hint", "", at.x.word("editor.spells.none.hint")))
 			}
-			head := at.x.spellHead(at.s.spell, id)
+			head := at.x.spellHead(at.spellTable(), at.s.spell, id)
 			return shown{{Key: at.key, ReadOnly: true, Text: true, TextValue: head, Lines: []ui.InspectionLine{{Text: head}}}}
 		}}),
 		&recordKind[mod.SpellRow]{words: "editor.spells.", none: "editor.spells.none", lacks: "editor.err.spell.nofield",
-			pageKind: pageKind{name: "spell", ids: func(s *mapInspectionEdits, _ mod.Data) []string {
+			pageKind: pageKind{name: "spell", ids: func(s *mapInspectionEdits, d mod.Data) []string {
 				g := mapload.SpellGameOf(s.inspector.contextBase().table)
 				return slices.DeleteFunc(slices.Clone(rules.SpellCatalog()), func(name string) bool {
-					_, ok := rules.SpellNumber(g, name)
-					return !ok
+					return heldSpellNumber(g, d.Spells, name) == 0
 				})
 			}},
 			one: func(at *fieldAt) (string, string) { return at.s.spell, spellFieldPrefix },
@@ -195,14 +211,14 @@ var spellsRows = pageRows{noted: true, files: heldFiles(mod.SpellsFile), after: 
 				if !at.every {
 					return ""
 				}
-				return at.x.spellHead(at.id, at.spellNumber(at.id))
+				return at.x.spellHead(at.spellTable(), at.id, at.spellNumber(at.id))
 			},
 			own: ownSpell,
 			// The row of the spell, made when a step sets one the mod lacks.
 			find: func(at *fieldAt) *mod.SpellRow {
 				i := spellRowIndex(at.d.Spells, at.id)
 				switch {
-				case at.spellNumber(at.id) == 0:
+				case at.spellNumber(at.id) == 0 && !at.bringable(at.id):
 					return nil
 				case at.k.w != nil:
 					return spellRow(&at.d.Spells, at.id)
@@ -259,10 +275,32 @@ type spellAt = recordAt[mod.SpellRow]
 func (at *fieldAt) spellGame() rules.SpellGame { return mapload.SpellGameOf(at.x.contextBase().table) }
 
 func (at *fieldAt) spellNumber(name string) int {
-	if id, ok := rules.SpellNumber(at.spellGame(), name); ok && name != "" {
+	return heldSpellNumber(at.spellGame(), at.d.Spells, name)
+}
+
+// heldSpellNumber is the number of catalog spell name in game g under the
+// mod's rows d: the game's, or the one of a spell d brings; 0 for none.
+func heldSpellNumber(g rules.SpellGame, d mod.SpellData, name string) int {
+	if id, ok := rules.SpellNumber(g, name); ok && name != "" {
 		return id
 	}
+	if i := spellRowIndex(d, name); i >= 0 && d.Rows[i].Brings() {
+		if id, ok := rules.BroughtSpellNumber(g, name); ok {
+			return id
+		}
+	}
 	return 0
+}
+
+// bringable reports a spell only the other game has that the mod can bring.
+func (at *fieldAt) bringable(name string) bool {
+	_, ok := rules.BroughtSpellNumber(at.spellGame(), name)
+	return ok
+}
+
+// spellTable is the game's table with the spells the page's rows bring.
+func (at *fieldAt) spellTable() *mapload.Table {
+	return at.x.contextBase().table.BringSpells(at.d.Spells)
 }
 
 func (at *fieldAt) spellsBook() ([]uint16, error) {
@@ -279,7 +317,7 @@ func (at *fieldAt) spellsBook() ([]uint16, error) {
 
 func (at *fieldAt) spellTables(name string) []mapload.ModSpellTable {
 	return once(at, "tables "+name, func() []mapload.ModSpellTable {
-		return mapload.ModSpellTables(at.x.contextBase().table, at.d.Spells, name)
+		return mapload.ModSpellTables(at.spellTable(), at.d.Spells, name)
 	})
 }
 
@@ -291,7 +329,7 @@ func (at *fieldAt) spellIcons() map[uint16]*image.RGBA {
 
 func (at *fieldAt) gameSpell() data.Spell {
 	spells := once(at, "spells", func() []data.Spell {
-		table := at.x.contextBase().table
+		table := at.spellTable()
 		if table == nil {
 			return nil
 		}
@@ -316,8 +354,10 @@ func showSpellCatalog(at *pageAt) shown {
 	for i, name := range catalog {
 		v := int64(i + 1)
 		id := at.spellNumber(name)
-		label := x.spellLabel(name, id)
-		if id == 0 {
+		label := x.spellLabel(at.spellTable(), name, id)
+		if id == 0 && at.bringable(name) {
+			label = fmt.Sprintf(x.word("editor.spells.bring"), strings.ReplaceAll(name, "_", " "))
+		} else if id == 0 {
 			label = fmt.Sprintf(x.word("editor.spells.lacking"), strings.ReplaceAll(name, "_", " "))
 			grid.Shut = append(grid.Shut, v)
 		}
@@ -343,7 +383,7 @@ func showSpellCatalog(at *pageAt) shown {
 // showSpellBook is the mod's book, whose cells and the catalog's drop on one
 // another.
 func showSpellBook(at *pageAt) shown {
-	x, g := at.x, at.spellGame()
+	x := at.x
 	rows, _ := at.spellsBook()
 	book := &ui.InspectionBook{Art: x.spellsLook().art, Grow: fmt.Sprintf(x.word("editor.spells.full"), rules.SpellBookPositions()),
 		Caption: at.label(),
@@ -352,20 +392,20 @@ func showSpellBook(at *pageAt) shown {
 			{From: ui.DropGrid, To: ui.DropBook, Word: "add"},
 			{From: ui.DropBook, To: ui.DropGrid, Word: "remove"},
 		}}
-	book.Cells, book.Tips = x.bookCells(g, rows, spellBookRows(x.contextBase().table), at.spellIcons())
+	book.Cells, book.Tips = x.bookCells(at.spellTable(), rows, spellBookRows(x.contextBase().table), at.spellIcons())
 	for _, id := range rows {
-		if id != 0 && rules.SpellProfile(g)[id-1].Name == at.s.spell {
+		if id != 0 && int(id) == at.spellNumber(at.s.spell) {
 			book.Chosen = uint32(id)
 		}
 	}
 	return shown{{Key: at.key, Label: at.label(), Book: book}}
 }
 
-// bookCells are the cells of a book of game g whose cells hold rows, and
+// bookCells are the cells of a book of game table t whose cells hold rows, and
 // each cell's tip, as the editor draws a book: the game's name of each
 // spell, the icon ground and own give it, the tip naming a spell without a
 // picture, and an empty cell's tip. Each cell's spell is known.
-func (x *MapInspector) bookCells(g rules.SpellGame, rows, ground []uint16, own map[uint16]*image.RGBA) ([]ui.SpellEntry, []string) {
+func (x *MapInspector) bookCells(t *mapload.Table, rows, ground []uint16, own map[uint16]*image.RGBA) ([]ui.SpellEntry, []string) {
 	look := x.spellsLook()
 	cells, tips := make([]ui.SpellEntry, len(rows)), make([]string, len(rows))
 	for i, id := range rows {
@@ -373,8 +413,9 @@ func (x *MapInspector) bookCells(g rules.SpellGame, rows, ground []uint16, own m
 			tips[i] = x.word("editor.spells.empty")
 			continue
 		}
-		name := rules.SpellProfile(g)[id-1].Name
-		label := x.spellLabel(name, int(id))
+		spell, _ := rules.GameSpellOf(mapload.SpellGameOf(t), int(id))
+		name := spell.Name
+		label := x.spellLabel(t, name, int(id))
 		cells[i] = ui.SpellEntry{ID: uint32(id), Name: label, Icon: cutBookIcon(look.atlas, ground, own, id)}
 		tips[i] = label
 		if !slices.Contains(ground, id) && own[id] == nil {
@@ -391,8 +432,8 @@ func (x *MapInspector) bookCells(g rules.SpellGame, rows, ground []uint16, own m
 func (s *mapInspectionEdits) spellsPageIcons(project *editorModDocument, d mod.SpellData, g rules.SpellGame) map[uint16]*image.RGBA {
 	var out map[uint16]*image.RGBA
 	for _, r := range d.Rows {
-		id, ok := rules.SpellNumber(g, r.Target)
-		if !ok || !r.Icon.Set {
+		id := heldSpellNumber(g, d, r.Target)
+		if id == 0 || !r.Icon.Set {
 			continue
 		}
 		if icon := s.spellsPageIcon(project, r.Icon); icon != nil {
@@ -423,10 +464,10 @@ func (s *mapInspectionEdits) spellsPageIcon(project *editorModDocument, p mod.Sp
 // whole: their fields are "global.all.<field>".
 const spellsGlobalRow = "all"
 
-// spellHead is the heading of catalog spell name, number id of the game.
-func (x *MapInspector) spellHead(name string, id int) string {
+// spellHead is the heading of catalog spell name, number id of game t.
+func (x *MapInspector) spellHead(t *mapload.Table, name string, id int) string {
 	// The install's name is in the font's bytes already.
-	return fmt.Sprintf(x.word("editor.spells.spell"), x.spellLabel(name, id))
+	return fmt.Sprintf(x.word("editor.spells.spell"), x.spellLabel(t, name, id))
 }
 
 // inGroup is fields under the heading group.
@@ -459,7 +500,7 @@ func spellRows() []fieldRow[mod.SpellRow] {
 			if err := set(at); err != nil {
 				return err
 			}
-			completeDamagePair(at.x.contextBase().table, at.id, at.r)
+			completeDamagePair(at.spellTable(), at.id, at.r)
 			return nil
 		}
 		return f
@@ -479,6 +520,20 @@ func spellRows() []fieldRow[mod.SpellRow] {
 		return err
 	}
 	rows := []fieldRow[mod.SpellRow]{
+		{key: "name", show: func(at *spellAt) shown {
+			return at.only(at.r.Brings(), func() shown { return at.typed(at.r.Name.Val) })
+		}, set: func(at *spellAt) error {
+			at.r.Name = mod.SpellChoice{Set: at.value != "", Val: at.value, Line: at.r.Name.Line}
+			if n := utf8.RuneCountInString(at.value); n > mod.SpellMaxName {
+				return wordErr("editor.spells.err.name", n, mod.SpellMaxName)
+			}
+			return nil
+		}},
+		// The cells of a brought spell's row, for a reader of the whole page.
+		{key: "table", show: func(at *spellAt) shown {
+			v := strings.TrimSpace(strings.Trim(fmt.Sprint(at.r.Table), "[]") + " " + at.r.Effects.Val)
+			return at.only(at.every && at.r.Brings(), func() shown { return at.data(v, at.label()+": "+v) })
+		}},
 		num("mana", "", func(r *mod.SpellRow) *mod.SpellInt { return &r.Mana }, of(func(g data.Spell) int32 { return int32(g.ManaCost) })),
 		num("range", "", func(r *mod.SpellRow) *mod.SpellInt { return &r.Range }, of(func(g data.Spell) int32 { return int32(g.MaxRange) })),
 		num("radius", "", func(r *mod.SpellRow) *mod.SpellInt { return &r.Radius }, of(func(g data.Spell) int32 { return int32(g.Radius) })),
@@ -523,13 +578,13 @@ func spellRows() []fieldRow[mod.SpellRow] {
 			t, ok := spellTableOf(at.spellTables(at.id), f.String())
 			return at.only(ok && at.every, func() shown { return shown{at.s.spellTableText(t, at.prefix)} })
 		}, set: func(at *spellAt) error {
-			return setSpellTable(at.x.contextBase().table, &at.d.Spells, at.id, f, -1, at.value)
+			return setSpellTable(at.spellTable(), &at.d.Spells, at.id, f, -1, at.value)
 		}}, fieldRow[mod.SpellRow]{key: f.String() + ".", set: func(at *spellAt) error {
 			n, err := strconv.Atoi(at.rest)
 			if err != nil || n < 0 {
 				return wordErr("editor.err.spell.nofield", f.String()+"."+at.rest)
 			}
-			return setSpellTable(at.x.contextBase().table, &at.d.Spells, at.id, f, n, at.value)
+			return setSpellTable(at.spellTable(), &at.d.Spells, at.id, f, n, at.value)
 		}})
 	}
 	return rows
@@ -552,6 +607,8 @@ func spellPictureRows() []fieldRow[mod.SpellRow] {
 		{key: "icon.look", show: func(at *spellAt) shown { return at.look(at.spellIcons()[uint16(at.spellNumber(at.id))]) }},
 		spellPicture("cast", func(r *mod.SpellRow) string { return r.Cast.Path }, sheets...),
 		spellPicture("burst", func(r *mod.SpellRow) string { return r.Burst.Path }, sheets...),
+		spellSound("cast_sound", func(r *mod.SpellRow) string { return r.CastSound.Path }),
+		spellSound("burst_sound", func(r *mod.SpellRow) string { return r.BurstSound.Path }),
 		pictureSheetRow("cast", func(r *mod.SpellRow) **mod.SpellSheet { return &r.CastRow }),
 		pictureSheetRow("burst", func(r *mod.SpellRow) **mod.SpellSheet { return &r.BurstRow }),
 		{key: "imported", show: func(at *spellAt) shown {
@@ -579,7 +636,40 @@ func spellPictureRows() []fieldRow[mod.SpellRow] {
 			}
 			return at.button()
 		}, file: importOtherGameSpell},
+		// A brought spell leaves the mod whole, its files with the last row
+		// that names them.
+		{key: "remove", off: true, show: func(at *spellAt) shown {
+			return at.only(at.r.Brings(), at.action)
+		}, set: func(at *spellAt) error {
+			files := spellFiles(*at.r)
+			at.d.Spells.Rows = slices.DeleteFunc(at.d.Spells.Rows, func(r mod.SpellRow) bool { return rules.SpellKey(r.Target) == rules.SpellKey(at.id) })
+			for _, rel := range files {
+				if !spellFileFree(at.d.Spells, rel) {
+					continue
+				}
+				if err := at.k.drop(rel); err != nil {
+					return err
+				}
+			}
+			return nil
+		}},
 	}
+}
+
+// spellFiles are the pictures and sounds row r names.
+func spellFiles(r mod.SpellRow) (out []string) {
+	for _, p := range append(r.Pictures(), r.Sounds()...) {
+		out = append(out, p.Picture.Path)
+	}
+	return out
+}
+
+// spellFileFree reports a draft asset of the spell folder no row of d names.
+func spellFileFree(d mod.SpellData, rel string) bool {
+	return mod.HeldDraft(rel) && strings.HasPrefix(namefold.ModTree(rel), mod.AssetsFolder+"/spells/") &&
+		!slices.ContainsFunc(d.Rows, func(r mod.SpellRow) bool {
+			return slices.ContainsFunc(spellFiles(r), func(o string) bool { return namesFile(rel, o) })
+		})
 }
 
 // spellPicture is the picture field of a spell, chosen among files of pick.
@@ -587,6 +677,17 @@ func spellPicture(field string, of func(r *mod.SpellRow) string, pick ...string)
 	return fieldRow[mod.SpellRow]{key: field, show: func(at *spellAt) shown { return at.typed(of(at.r), pick...) },
 		set:  func(at *spellAt) error { setSpellPicture(at.r, field, mod.SpellPicture{}); return nil },
 		file: func(at *spellAt) (pageImport, error) { return importSpellPicture(at, field) }}
+}
+
+// spellSound is the sound field of a brought spell, a spell of the game keeping
+// the install's.
+func spellSound(field string, of func(r *mod.SpellRow) string) fieldRow[mod.SpellRow] {
+	row := spellPicture(field, of, "wav")
+	picker := row.show
+	row.show = func(at *spellAt) shown {
+		return at.only(at.r.Brings(), func() shown { return picker(at) })
+	}
+	return row
 }
 
 // pictureSheetRow is the registry row the picture field draws by, shown while it
@@ -724,7 +825,8 @@ func bookGesture(at *fieldAt) (*ui.InspectionDocument, error) {
 		if err != nil || n < 1 || n > len(rows) || rows[n-1] == 0 {
 			return "", false
 		}
-		return rules.SpellProfile(g)[rows[n-1]-1].Name, true
+		spell, ok := rules.GameSpellOf(g, int(rows[n-1]))
+		return spell.Name, ok
 	}
 	position := func(word string) (int, bool) {
 		n, err := strconv.Atoi(word)
@@ -823,6 +925,7 @@ func spellsHold(k kindFiles, d *mod.Data) error {
 	if _, err := spellsBook(base, d.Spells); err != nil {
 		return err
 	}
+	base = base.BringSpells(d.Spells)
 	if spells, err := data.LoadSpells(base.Spells); err == nil && len(spells) > 0 {
 		for _, r := range d.Spells.Rows {
 			if _, msg := mapload.ModSpellRefusal(base, r); msg != "" {
@@ -857,7 +960,7 @@ var spellDamageSums = []int32{30, 60, 100, 130}
 // them with, and the damage at a few sums of school skill and Mind.
 func showSpellDamage(at *spellAt) shown {
 	x, g := at.x, at.d.Spells.Global
-	pairs, ok := mapload.ModSpellDamage(x.contextBase().table, at.d.Spells, at.r.Target, spellDamageSums)
+	pairs, ok := mapload.ModSpellDamage(at.spellTable(), at.d.Spells, at.r.Target, spellDamageSums)
 	if !ok {
 		return nil
 	}
@@ -889,8 +992,8 @@ func completeDamagePair(base *mapload.Table, name string, r *mod.SpellRow) {
 		return
 	}
 	spells, err := data.LoadSpells(base.Spells)
-	n, ok := rules.SpellNumber(mapload.SpellGameOf(base), name)
-	if err != nil || !ok || n < 1 || n > len(spells) {
+	n, ok := mapload.ModSpellNumber(base, name)
+	if err != nil || !ok || n < 1 || int(n) > len(spells) {
 		return
 	}
 	if !r.DamageMin.Set {

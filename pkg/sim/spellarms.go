@@ -365,6 +365,10 @@ func (r SpellRule) runsSecondGameArm() bool {
 	return r.Arm != 0 && SecondGameSpellArm(r.ID) == r.Arm
 }
 
+// namesArm reports a row that states the arm it runs: a second-game row or one
+// a mod brings.
+func (r SpellRule) namesArm() bool { return r.Arm != 0 }
+
 // runsArm reports a table row running arm.
 func (r SpellRule) runsArm(arm uint16) bool { return r.arm() == arm }
 
@@ -470,9 +474,37 @@ func (w *World) spellIDTakesBody(id int64) bool {
 // a test), each its own arm. Untyped, so it compares with a uint16 id.
 const lastBookSpellID = BookWireSlots
 
-// bookWalkTakes reports a row the engage book walk takes: 1 through 28.
-func bookWalkTakes(id uint16) bool {
-	return id >= 1 && id <= lastBookSpellID
+// bookWalkTakes reports a row the engage book walk takes: 1 through 28 and
+// the spells a mod brings.
+func (w *World) bookWalkTakes(id uint16) bool {
+	return id >= 1 && id <= lastBookSpellID || BroughtSpells(w.SpellGame(), w.spells)&(1<<id) != 0
+}
+
+// AssignBroughtArms gives the rows of table a mod brings into game the arm each
+// runs in its own game. A row of no school fills a number no mod brings and
+// runs none. It runs where the table is loaded or decoded: a World's bytes
+// carry no arm.
+func AssignBroughtArms(game rules.SpellGame, table []SpellRule) {
+	for i := range table {
+		switch r := &table[i]; {
+		case !rules.SpellBrought(game, int(r.ID)):
+		case r.School == 0:
+			r.Arm = ArmNone
+		default:
+			r.Arm = rules.SpellArm(game, int(r.ID))
+		}
+	}
+}
+
+// BroughtSpells is the known-spell mask of the rows of table a mod brings
+// into game from the other one. Each such row names its arm and its school.
+func BroughtSpells(game rules.SpellGame, table []SpellRule) (mask uint32) {
+	for _, r := range table {
+		if r.namesArm() && r.School != 0 && rules.SpellBrought(game, int(r.ID)) {
+			mask |= 1 << r.ID
+		}
+	}
+	return mask
 }
 
 // bookWalkFallback is the row a walk with no choice falls back to, if any.

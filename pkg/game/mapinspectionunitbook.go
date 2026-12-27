@@ -10,7 +10,6 @@ import (
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
-	"againrom/pkg/mapload"
 	"againrom/pkg/ui"
 )
 
@@ -43,7 +42,7 @@ func (s *mapInspectionEdits) unitBookFields(index int) []ui.InspectionField {
 	t := x.table
 	ground := spellBookRows(t)
 	rows := spellBookOrder(t, ground)
-	cells, tips := x.bookCells(mapload.SpellGameOf(t), rows, ground, modSpellIcons(t))
+	cells, tips := x.bookCells(t, rows, ground, modSpellIcons(t))
 	given := view.UnitSpellRecords(view.Units[index].UnitID)
 	kindSpells := s.kindSpells(view, index, sheets)
 	for i, id := range rows {

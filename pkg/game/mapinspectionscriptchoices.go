@@ -13,6 +13,7 @@ import (
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
+	"againrom/pkg/rules"
 	"againrom/pkg/scriptprofile"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -105,17 +106,23 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 		name := strings.TrimPrefix(item.Label, fmt.Sprintf("%d: ", item.Value))
 		add(mapload.ScriptItem, value, -1, name, fmt.Sprintf("%d: %s", value, name), 0)
 	}
+	game := mapload.SpellGameOf(x.table)
+	brought := sim.BroughtSpells(game, mapload.SpellRules(x.table))
 	for _, spell := range x.recordCatalog("spell") {
 		value := uint32(spell.Value)
-		if value < 1 || value > uint32(sim.BookIDs) {
+		// A spell's arm is its own number, unless a mod brings it.
+		arm := uint16(value)
+		switch {
+		case value < sim.SpellIDLimit && brought&(1<<value) != 0:
+			arm = rules.SpellArm(game, int(value))
+		case value < 1 || value > uint32(sim.BookIDs):
 			continue
 		}
 		add(ui.ScriptSpellParameter, value, -1, spell.Label, spell.Label, 0)
 		if value != 26 {
 			add(ui.ScriptEntrySpellParameter, value, -1, spell.Label, spell.Label, 0)
 		}
-		switch value {
-		case 3, 7, 8, 12, 17, 19:
+		if _, area := sim.AreaArmLayer(arm); area {
 			add(ui.ScriptAreaSpellParameter, value, -1, spell.Label, spell.Label, 0)
 		}
 	}

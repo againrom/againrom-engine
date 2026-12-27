@@ -3,6 +3,8 @@ package sim
 import (
 	"fmt"
 	"slices"
+
+	"againrom/pkg/rules"
 )
 
 // OriginalActorSpellbook changes only the persisted book and membership.
@@ -20,8 +22,8 @@ type OriginalActorSpellbook struct {
 }
 
 // spellsPastBook reports that known names a spell past the book's slots and
-// that each such spell is a row of the world's spell table. That is the one
-// native membership an original book holds: the second game's spell 29.
+// that each such spell is a row of the world's spell table: a spell a mod
+// brings under a number no book slot has.
 func (w *World) spellsPastBook(known uint32) bool {
 	if known&1 != 0 {
 		return false
@@ -52,7 +54,7 @@ func (w *World) admitsSpellID(id int) bool {
 // SpellIDLimit bounds every spell id: an actor's known spells are a 32-bit
 // mask. A reader of a saved id checks only this bound and leaves the World to
 // decide a spell past the book's slots by its table.
-const SpellIDLimit = 32
+const SpellIDLimit = rules.SpellNumberLimit
 
 func (w *World) ImportOriginalActorSpellbooks(books []OriginalActorSpellbook) error {
 	at, err := joinActors(w, "original actor spellbooks", books, func(b OriginalActorSpellbook) EntityID { return b.ID })
@@ -72,7 +74,7 @@ func (w *World) ImportOriginalActorSpellbooks(books []OriginalActorSpellbook) er
 		default:
 			return fmt.Errorf("original actor spellbooks: entity %d has no source presence", book.ID)
 		}
-		if book.KnownSpells&bookIDMask>>(BookSpellCount(w.SpellGame())+1) != 0 {
+		if book.KnownSpells&bookIDMask>>(w.bookSpellCount()+1) != 0 {
 			return fmt.Errorf("original actor spellbooks: entity %d knows a spell past its game's book", book.ID)
 		}
 		if err := book.Book.Validate(book.KnownSpells); err != nil {

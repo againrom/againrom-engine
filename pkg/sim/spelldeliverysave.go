@@ -68,7 +68,7 @@ func (w *World) NativeSpellDeliverySaveStates() []SpellDeliverySaveState {
 			timer := d.Remaining
 			p.ReleasedTimer = &timer
 		}
-		if !SavedAreaPayloadSupported(&a.Payload) {
+		if !SavedAreaPayloadSupported(w, &a.Payload) {
 			p.Special = &CurrentDeliveryOperands{Damaging: d.Rule.Damaging, DamageMin: d.Rule.DamageMin, DamageMax: d.Rule.DamageMax, Kind: d.Rule.EffectKind,
 				Mode: d.Rule.EffectMode, Magnitude: d.Rule.EffectMagnitude, Duration: d.Rule.EffectDuration, SpellDuration: d.Rule.SpellDuration}
 		}

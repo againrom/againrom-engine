@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"againrom/pkg/mapload"
+	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 )
 
@@ -144,8 +145,11 @@ func (t *shopController) wearNative(g dealGoods, slot int, item ShopItem) error 
 		var added [sim.EquipSlots]sim.ItemInstance
 		added[0] = value
 		_, _, taught := mapload.EquippedPoolEffects(added)
-		for id := uint16(1); int(id) <= sim.BookSpellCount(mapload.SpellGameOf(t.in.Table)); id++ {
-			if taught&(uint32(1)<<id) != 0 {
+		game := mapload.SpellGameOf(t.in.Table)
+		brought := sim.BroughtSpells(game, mapload.SpellRules(t.in.Table))
+		for id := uint16(1); id < rules.SpellNumberLimit; id++ {
+			bit := uint32(1) << id
+			if taught&bit != 0 && (int(id) <= sim.BookSpellCount(game) || brought&bit != 0) {
 				learnPartySpell(member, id, t.in.Table)
 			}
 		}
