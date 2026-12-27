@@ -127,6 +127,58 @@ func TestConstructedBuildingKeepsTheConstructorRecord(t *testing.T) {
 	}
 }
 
+func TestFreshBuildingSignExtendsMapKeyAndLoadsUnsignedSave(t *testing.T) {
+	f := structureFixtureFront(t, 0x7fff, 0x8000, 0xffff)
+	ms, err := StartMission(f.Archives.Containers, 10, f.Table, mapload.DifficultyNormal, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := generatedDocumentBuilder{doc: sav.DocumentData{World: &sav.DocumentWorldData{}}, state: &SnapshotSAVDocument{}}
+	if err := b.currentSpatial(ms.World, ms.Map, f.Table, f.Archives.Containers); err != nil {
+		t.Fatal(err)
+	}
+	if err := constructCurrentBuildings(ms, f.Archives.Containers, f.Table.ModTerrain()); err != nil {
+		t.Fatal(err)
+	}
+	sources, _, _ := ms.World.SavedStructures()
+	want := []uint32{0x7fff, 0xffff8000, 0xffffffff}
+	if len(sources) != len(want) || len(b.doc.World.Buildings) != len(want) {
+		t.Fatal("fresh buildings", sources, b.doc.World.Buildings)
+	}
+	for i, key := range want {
+		r := b.doc.Objects[b.doc.World.Buildings[i]-1]
+		if got := actorProjectionValue(t, r, "T08"); got != key || sources[i].AuthoredID != key {
+			t.Errorf("building %d has T08 %#x and source %#x, want %#x", i, got, sources[i].AuthoredID, key)
+		}
+	}
+
+	rows := structureFixtureRows()
+	rows[0].AuthoredID, rows[1].AuthoredID, rows[2].AuthoredID = 0x8000, 0x7fff, 0xffffffff
+	sf, err := sav.Open(structureFixtureSave(rows))
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded, _, err := sf.Buildings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := applyOriginalStructures(ms, loaded, true, f.Table, nil, sf); err != nil {
+		t.Fatal(err)
+	}
+	load := originalLoad{ms: ms, src: &originalSource{sf: sf}, registry: &originalActorRegistry{}}
+	targets := load.scriptRecordSource().Structures
+	sources, _, _ = ms.World.SavedStructures()
+	if len(sources) != len(want) {
+		t.Fatal("loaded buildings", sources)
+	}
+	for i, key := range []uint32{0x7fff, 0x8000, 0xffffffff} {
+		id, found := targets[uint16(key)]
+		if !found || id != sim.StructureID(i) || !sources[i].HasAuthored || sources[i].AuthoredID != key {
+			t.Errorf("loaded key %#x bound to %d (%v), sources %+v", key, id, found, sources)
+		}
+	}
+}
+
 func mustEncodeCurrentDocument(t *testing.T, doc sav.DocumentData) []byte {
 	t.Helper()
 	raw, err := sav.EncodeDocumentData(doc)

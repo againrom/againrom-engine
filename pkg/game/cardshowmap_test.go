@@ -34,11 +34,11 @@ func TestShowMapDrawsTheCardFullInBothGames(t *testing.T) {
 			if got := mw.cardKnowledge(monster); got != 0 {
 				t.Fatalf("without the cheat: level %d, want 0", got)
 			}
-			mw.cheats.showMap = true
+			mw.cheats.setCards(true)
 			if got := mw.cardKnowledge(monster); got != sim.KnowledgeFull {
 				t.Fatalf("with show map: level %d, want %d", got, sim.KnowledgeFull)
 			}
-			mw.cheats.showMap = false
+			mw.cheats.setCards(false)
 			sim.Step(w, []sim.Command{sim.SetRelation(3, sim.SelfSlot, 0x10, 0x10)})
 			if got := mw.cardKnowledge(monster); got != tc.want {
 				t.Fatalf("with shared sight: level %d, want %d", got, tc.want)

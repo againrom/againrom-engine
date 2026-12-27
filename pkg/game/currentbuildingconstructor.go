@@ -3,6 +3,8 @@ package game
 import (
 	"fmt"
 
+	"againrom/pkg/formats/alm"
+	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/sim"
 )
@@ -32,18 +34,28 @@ func constructCurrentBuildings(ms *Mission, src entrySource, groups *mod.Terrain
 		if st.Col < 0 || st.Col > 255 || st.Row < 0 || st.Row > 255 {
 			return fmt.Errorf("current Building constructor position exceeds cell bytes")
 		}
-		s := sim.SavedStructure{ID: st.ID, Class: sim.GeneratedBuilding, SourceKey: b.identity(),
-			Kind: uint8(st.Kind), Token0E: st.Kind, Token18: 2, Blocking: st.Blocking}
-		copy(s.Position[:], constructedPositionBlock(st.Col, st.Row, terrain))
-		// Base52 keeps the Building constructor's zero record (SAV-1385).
-		if uint64(st.ID) < uint64(len(ms.Map.Objects)) {
-			if object := ms.Map.Objects[st.ID]; object.Field12 != 0 {
-				s.AuthoredID, s.AuthoredIndex, s.HasAuthored = uint32(object.Field12), uint32(st.ID), true
-			}
-		}
-		sources[i] = s
+		sources[i] = b.currentBuilding(st, ms.Map, terrain)
 	}
 	return w.ConstructSavedStructures(sources, currentBuildingCells(w, planes))
+}
+
+// Both fresh paths sign-extend the map word into T08. Loaded buildings keep
+// the full T08 from the save file.
+// SAV-1093: every verified original Building token carries
+// publication mask 2 at Token+0x18; zero leaves the structure undrawn.
+// The type word is T0E (Token+17); T0C (Token+16) stays 0, as every
+// original Building record carries it.
+func (b *generatedDocumentBuilder) currentBuilding(st sim.Structure, m *alm.Map, terrain uint32) sim.SavedStructure {
+	s := sim.SavedStructure{ID: st.ID, Class: sim.GeneratedBuilding, SourceKey: b.identity(),
+		Kind: uint8(st.Kind), Token0E: st.Kind, Token18: 2, Blocking: st.Blocking}
+	copy(s.Position[:], constructedPositionBlock(st.Col, st.Row, terrain))
+	// Base52 keeps the Building constructor's zero record (SAV-1385).
+	if uint64(st.ID) < uint64(len(m.Objects)) {
+		if key := mapload.StructureKey(m.Objects[st.ID]); key != 0 {
+			s.AuthoredID, s.AuthoredIndex, s.HasAuthored = key, uint32(st.ID), true
+		}
+	}
+	return s
 }
 
 // currentBuildingCells is the cell row of every cell a structure of w's

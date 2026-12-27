@@ -1,18 +1,20 @@
 package game
 
 import (
+	"image"
 	"testing"
 
 	"againrom/internal/synth"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
 
 // Of several people who pass a line's record, the companion of the record
 // speaks first (DIV-3150), then the unit the message's own trigger names
-// (DIV-7587), then the original's first. A mercenary kind's record, which
-// everybody passes, is spoken by the map's first person and not by the hero
+// (DIV-7587), then the original's first. Without a matching hire, a mercenary
+// kind's record shows the map's first person before the hero
 // (DIV-7586).
 func TestSpeakerIsWhomTheMessageIsAbout(t *testing.T) {
 	m, err := alm.Open(synth.ALM(synth.ALMOptions{Width: 40, Height: 40, Type7Payload: areaScript(
@@ -58,5 +60,46 @@ func TestSpeakerIsWhomTheMessageIsAbout(t *testing.T) {
 		if a, ok := cast.resolveNPC(c.npc, c.rec); !ok || a.id != c.want {
 			t.Errorf("%s: unit %d (%v) speaks, want %d", c.name, a.id, ok, c.want)
 		}
+	}
+}
+
+func TestMissionSpeakerPrefersLivingHireOfNamedType(t *testing.T) {
+	party := []mapload.PartyMember{
+		{PlayerCharacter: true, StartingHero: true},
+		{MercenaryType: 5}, {MercenaryType: 4}, {MercenaryType: 4}, {MercenaryType: 2},
+	}
+	actors := missionSpeakers(nil, nil, map[sim.EntityID]mapload.PartyMember{1: {}},
+		party, []sim.EntityID{2, 3, 16, 5, 6}, []placedEntity{{index: -1, id: 1}})
+	dead := map[sim.EntityID]bool{}
+	cast := newSpeakerCast(party, &speakerWorld{actors: actors,
+		alive: func(id sim.EntityID) bool { return !dead[id] },
+		named: func(id sim.EntityID) bool { return id == 1 },
+	})
+	rec := data.NPCFace{Tokens: npcTokenSet(data.NPCTokenPlatoon)}
+	for _, tc := range []struct {
+		npc  int32
+		want sim.EntityID
+	}{
+		{4, 5}, {4, 16}, {4, 1}, {3, 1}, {8, 1},
+	} {
+		a, ok := cast.resolveNPC(tc.npc, rec)
+		if !ok || a.id != tc.want {
+			t.Fatalf("record %d with dead %v got %d (%v), want %d", tc.npc, dead, a.id, ok, tc.want)
+		}
+		if tc.want != 1 {
+			dead[tc.want] = true
+		}
+	}
+	engine := image.NewRGBA(image.Rect(0, 0, 1, 1))
+	cast.picture = func(id sim.EntityID) *image.RGBA {
+		if id != 6 {
+			t.Fatalf("ballista picture from unit %d", id)
+		}
+		return engine
+	}
+	rec.Class, rec.HasClass = 26, true
+	r := speakerResolver{cast: cast, npcFaces: map[int32]data.NPCFace{2: rec}}
+	if pic, _, ok := r.SpeakerFace(2); !ok || pic != engine {
+		t.Fatal("missing live ballista picture")
 	}
 }

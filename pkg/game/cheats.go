@@ -18,6 +18,9 @@ type runtimeSwitches struct {
 	deterministicFrames bool
 	chicken             bool
 	smoothRegen         bool
+	// showMap is the word that opens every card: the program keeps it across
+	// maps and a LOAD until the hide word (SAV-1173, R2-ENGINE-1269).
+	showMap             bool
 	shopStockMultiplier int32
 	// build is the program's version and revision, empty when none is set.
 	build string
@@ -26,7 +29,7 @@ type runtimeSwitches struct {
 type cheatConsole struct {
 	privilege   [50]byte
 	knowledge   bool
-	showMap     bool
+	showMap     *bool // the program's, see runtimeSwitches
 	turnTrace   bool
 	scriptTrace bool
 	turns       int
@@ -72,6 +75,15 @@ func (f *FrontEnd) chatNames() []string {
 func (f *FrontEnd) cheatsUnlocked() bool {
 	return f != nil && f.live != nil && f.live.cheatsUnlocked()
 }
+
+func (c *cheatConsole) setCards(open bool) {
+	if c.showMap == nil {
+		c.showMap = new(bool)
+	}
+	*c.showMap = open
+}
+
+func (c *cheatConsole) cardsOpen() bool { return c.showMap != nil && *c.showMap }
 
 func (mw *mapWorld) cheatsUnlocked() bool {
 	return mw != nil && mw.cheats.privilege[mw.localSlot] > 50
@@ -279,7 +291,7 @@ func (mw *mapWorld) cardKnowledge(e sim.Entity) int {
 	// The show-map word opens every card in both games (UNIT-591,
 	// R2-ENGINE-1269). An owner who shares his sight shows a full card too
 	// (R2-ENGINE-5500), but for the own creatures the first game grades.
-	if mw.cheats.showMap || !mw.world.OwnGraded(mw.localSlot, e) && mw.world.RevealsOwner(mw.localSlot, e.Owner) {
+	if mw.cheats.cardsOpen() || !mw.world.OwnGraded(mw.localSlot, e) && mw.world.RevealsOwner(mw.localSlot, e.Owner) {
 		return sim.KnowledgeFull
 	}
 	return mw.world.KnowledgeLevelFor(mw.localSlot, e)

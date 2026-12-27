@@ -99,6 +99,7 @@ func (f *FrontEnd) missionPorts(received *receivedMap) missionPorts {
 			textSmoothing:      !f.smoothingOff.text,
 			deterministicFrame: f.runtime.deterministicFrames,
 			chicken:            f.runtime.chicken,
+			showMap:            &f.runtime.showMap,
 			launch:             f.runtime.launchOptions(),
 		},
 		art:         viewerArtSource{in: &f.InstallResources, pr: &f.Presentation, pc: &f.PersistenceContext}.resolve,

@@ -787,7 +787,7 @@ func TestReleaseCheatClientCommandsAndChickenColdReset(t *testing.T) {
 		t.Fatalf("show-map ordinary Fog record=%+v present=%t error=%v", savedFog, present, err)
 	}
 	cold := deadPatrolLoad(t, store, name)
-	if cold.live.cheats.privilege[sim.SelfSlot] != 0 || cold.live.cheats.knowledge || cold.live.view.FogRevealed() || cold.live.cheats.showMap {
+	if cold.live.cheats.privilege[sim.SelfSlot] != 0 || cold.live.cheats.knowledge || cold.live.view.FogRevealed() || cold.live.cheats.cardsOpen() {
 		t.Fatal("cold LOAD retained unsaved client cheat state")
 	}
 	if len(cold.live.fog.explored) != len(f.live.fog.explored) || slices.Contains(cold.live.fog.explored, byte(0)) {

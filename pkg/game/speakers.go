@@ -90,7 +90,7 @@ func (r *speakerResolver) speakerFigure(fig figureID, eq data.Equipment) *image.
 // is composed whenever the resolved worn set fills it, on both arms.
 func (r *speakerResolver) liveFigure(npc int32, rec data.NPCFace) (*image.RGBA, bool) {
 	if a, ok := r.cast.resolveNPC(npc, rec); ok {
-		if a.creature {
+		if a.creature || crewRecord(rec) {
 			var pic *image.RGBA
 			if r.cast.picture != nil {
 				pic = r.cast.picture(a.id)
@@ -162,18 +162,6 @@ func (r *speakerResolver) SpeakerFace(speaker int) (*image.RGBA, image.Rectangle
 		pic, win := r.boundFace(rec)
 		return pic, win, pic != nil
 	}
-	// The record's window frames the engine's own picture and no other.
-	if ok && crewRecord(rec) && r.figure == nil {
-		var pic *image.RGBA
-		if r.units != nil {
-			pic = classPortrait(r.src, r.units.Classes[rec.Class], 1, r.portraits)
-		}
-		var win image.Rectangle
-		if rec.HasWindow {
-			win = ui.NoticeFaceWindow(rec.WindowX, rec.WindowY)
-		}
-		return pic, win, pic != nil
-	}
 	// THE LIVE SEARCH PRECEDES THE PICTURE KIND. The registry's Portrait,
 	// Figure and no-picture arms describe what to synthesise only after the
 	// client actor walk found nobody. Running the switch first made a carried
@@ -182,7 +170,10 @@ func (r *speakerResolver) SpeakerFace(speaker int) (*image.RGBA, image.Rectangle
 	if r.figure != nil {
 		pic, live = r.speakerFigure(*r.figure, r.equipment), true
 	}
-	if !live {
+	// The record's window frames the engine's own picture and no other.
+	if !live && ok && crewRecord(rec) {
+		pic = infoPortrait(r.src, r.units, rec.Class, 1, r.portraits)
+	} else if !live {
 		switch rec.Kind {
 		case data.NPCModPicture:
 			pic = rec.Picture
@@ -231,9 +222,12 @@ func (r *speakerResolver) SpeakerFace(speaker int) (*image.RGBA, image.Rectangle
 	if rec.HasWindow {
 		win = ui.NoticeFaceWindow(rec.WindowX, rec.WindowY)
 	}
-	// A creature is cut by its own class's window, not the record's.
-	if a, ok := r.cast.resolveNPC(int32(speaker), rec); ok && a.creature && live && r.figure == nil {
-		win = a.window
+	// A creature is cut by its own class's window, not the record's; an engine
+	// of the crew keeps the record's.
+	if !crewRecord(rec) && live && r.figure == nil {
+		if a, ok := r.cast.resolveNPC(int32(speaker), rec); ok && a.creature {
+			win = a.window
+		}
 	}
 	return pic, win, pic != nil
 }

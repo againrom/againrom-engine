@@ -35,9 +35,10 @@ import (
 // change by re-send and that its figure follows, so the worn set is read
 // from the world when the picture is asked for and never cached here.
 type speakerActor struct {
-	id   sim.EntityID
-	me   bool
-	hero bool
+	id         sim.EntityID
+	me         bool
+	hero       bool
+	tavernType uint8
 
 	// fig is the figure directory and sheet this person draws with, the same
 	// pair entityFigures resolves for the doll — so a speaker's dialogue
@@ -269,7 +270,7 @@ func missionSpeakers(m *alm.Map, t *mapload.Table, roster map[sim.EntityID]maplo
 				}
 			}
 			out = append(out, speakerActor{
-				id: pe.id, hero: hero, npc: npc, word: word,
+				id: pe.id, hero: hero, npc: npc, word: word, tavernType: p.TavernType(),
 				fig: figureID{Dir: dir, Face: face}, face: int32(face), typeID: class,
 			})
 			continue
@@ -301,7 +302,7 @@ func playerCharacter(p mapload.PartyMember) bool {
 func partyActor(id sim.EntityID, p mapload.PartyMember) speakerActor {
 	dir, face := memberFigure(p)
 	return speakerActor{
-		id: id, me: primaryPlayerHero(p), hero: playerCharacter(p), npc: int32(p.CompanionID()),
+		id: id, me: primaryPlayerHero(p), hero: playerCharacter(p), npc: int32(p.CompanionID()), tavernType: p.TavernType(),
 		fig: figureID{Dir: dir, Face: face}, face: int32(face), typeID: p.Class,
 	}
 }
@@ -449,8 +450,8 @@ func (c speakerCast) actor(id sim.EntityID) (speakerActor, bool) {
 // alive is not holding a world, and it resolves nobody rather than admitting a
 // candidate it cannot gate.
 //
-// Every person passes a hire's record (mercenaryRecord), so the first of the list
-// answers it: a placement of the map before the party (DIV-7586).
+// Without a matching hire, mod maps use the first person in placement
+// order before the party for a mercenary record (DIV-7586).
 func (c speakerCast) resolve(rec data.NPCFace) (speakerActor, bool) {
 	if c.alive == nil {
 		return speakerActor{}, false
@@ -578,26 +579,37 @@ func (mw *mapWorld) speakerKey(id sim.EntityID) uint32 {
 	return uint32(id)
 }
 
-// resolveNPC is resolve with the companion who joined as record npc tried
-// first, so a line of npc23 shows Danath or Naira and not another live hero
-// the same predicate admits (DIV-3150). When he is absent or fails the terms,
-// resolve's order decides among the others.
+// resolveNPC tries the first living hire of the requested type in map order
+// for a mission's mercenary record (TAVERN-066). Without one it keeps the
+// map's choice (DIV-7586).
+//
+// A companion who joined as npc takes precedence over other people who
+// pass the same terms, so npc23 shows Danath or Naira (DIV-3150).
 //
 // A record found by its number is the first actor with that NPC word, dead or
 // alive, and nobody else, in the same order (R2-ENGINE-5254).
 func (c speakerCast) resolveNPC(npc int32, rec data.NPCFace) (speakerActor, bool) {
-	if rec.ByNumber {
-		// Life is not tested; a cast with no world resolves nobody.
+	if c.alive == nil || rec.ByNumber && npc == 0 {
+		return speakerActor{}, false
+	}
+	byHire := c.mapOrder && npc > 0 && mercenaryRecord(rec) && rec.Kind != data.NPCModPicture
+	if rec.ByNumber || byHire {
 		var first speakerActor
 		found := false
 		for _, a := range c.actors {
-			if c.alive != nil && npc != 0 && int32(a.word) == npc && (!found || c.before(a.id, first.id)) {
+			match := int32(a.word) == npc
+			if !rec.ByNumber {
+				match = int32(a.tavernType) == npc && c.alive(a.id)
+			}
+			if match && (!found || c.before(a.id, first.id)) {
 				first, found = a, true
 			}
 		}
-		return first, found
+		if found || rec.ByNumber || crewRecord(rec) {
+			return first, found
+		}
 	}
-	if c.alive != nil && npc != 0 {
+	if npc != 0 {
 		for _, a := range c.actors {
 			if a.npc == npc && c.alive(a.id) && c.matches(rec, a) {
 				return a, true

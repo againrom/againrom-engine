@@ -47,6 +47,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] After loading a game saved mid-turn, a unit keeps facing the same way on screen until it starts walking or receives a new order.
 - [ROM1] A save marked as being in town now opens in town even if its header still names a mission.
 - [BASE] Loading a damaged save now reports an error if a weapon points to the wrong kind of record for its spell.
+- [BASE] After the `#show map` cheat the cards of enemy people stay open in the next missions and after a load, until `#hide map`, as in the original. Before, the command had to be given again.
 
 ### For map makers and modders
 
@@ -62,6 +63,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In the map editor, the Creatures page of a first-game mod takes all creatures of the second game in one step: the fifth tier of those both games have and all tiers of the others, each with its weapon and spells. The page now edits a creature's weapon, spells and magic skills, and skeletons whose bodies another class draws can be taken too.
 - [BASE] A mod can bring a spell only the other game has: "Use the other game" on the Spells page copies it, mages learn and cast it, and saves keep it. The first game takes Ice Missile, Blizzard and Diamond Dust, also with the creatures that cast them, and its shops sell their books and scrolls; the second takes Fire Sacrifice and Freezing Cloud, without books and scrolls in the shops.
 - [Starter] Taking a screenshot of the editor choice with only one game installed no longer opens the editor.
+- [BASE] New map saves use the building numbers that scripts expect even above 32767. In the first game, mission dialogue that names a mercenary type now shows a living hire of that type when available.
 
 ## 0.181.0
 

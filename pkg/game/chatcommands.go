@@ -237,14 +237,14 @@ func (mw *mapWorld) runChatCommand(row chatCommandRow, arg string) bool {
 			mw.consoleReply(row.line)
 		}
 	case chatShowMap:
-		mw.cheats.showMap = true
+		mw.cheats.setCards(true)
 		for i := range mw.fog.explored {
 			mw.fog.explored[i] = 1
 		}
 		mw.view.SetCheatMapReveal(true)
 		mw.cheatNotice(row.reply)
 	case chatHideMap:
-		mw.cheats.showMap = false
+		mw.cheats.setCards(false)
 		mw.view.SetCheatMapReveal(false)
 		mw.cheatNotice(row.reply)
 	case chatVictory:

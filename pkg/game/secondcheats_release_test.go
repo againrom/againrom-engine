@@ -343,11 +343,11 @@ func TestReleaseSecondCampaignCheatCommands(t *testing.T) {
 
 	// #show map, #hide map (R2-ENGINE-303).
 	secondCheatWantReply(t, f, secondCheatLines(t, f, a, "#show map"), 7, sim.SelfSlot)
-	if !mw.view.FogRevealed() || !mw.cheats.showMap || slices.Contains(mw.fog.explored, 0) {
+	if !mw.view.FogRevealed() || !f.runtime.showMap || slices.Contains(mw.fog.explored, 0) {
 		t.Fatal("#show map did not reveal the map")
 	}
 	secondCheatWantReply(t, f, secondCheatLines(t, f, a, "#hide map"), 7, sim.SelfSlot)
-	if mw.view.FogRevealed() || mw.cheats.showMap {
+	if mw.view.FogRevealed() || mw.cheats.cardsOpen() {
 		t.Fatal("#hide map kept the reveal")
 	}
 

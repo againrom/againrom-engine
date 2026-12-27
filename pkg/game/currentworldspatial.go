@@ -171,18 +171,7 @@ func (b *generatedDocumentBuilder) currentSpatial(w *sim.World, m *alm.Map, t *m
 			}
 		}
 		if s.SourceKey == 0 {
-			// SAV-1093: every verified original Building token carries
-			// publication mask 2 at Token+0x18; zero leaves the structure undrawn.
-			// The type word is T0E (Token+17); T0C (Token+16) stays 0, as every
-			// original Building record carries it.
-			s = sim.SavedStructure{ID: st.ID, Class: sim.GeneratedBuilding, SourceKey: b.identity(), Kind: uint8(st.Kind), Token0E: uint16(st.Kind), Token18: 2, Blocking: st.Blocking}
-			copy(s.Position[:], constructedPositionBlock(st.Col, st.Row, b.doc.World.TerrainIdentity))
-			// Base52 keeps the Building constructor's zero record (SAV-1385).
-			for i, o := range m.Objects {
-				if uint32(i) == uint32(st.ID) && o.Field12 != 0 {
-					s.AuthoredIndex, s.AuthoredID, s.HasAuthored = uint32(i), uint32(o.Field12), true
-				}
-			}
+			s = b.currentBuilding(st, m, b.doc.World.TerrainIdentity)
 		}
 		r := mustNewRecord(savedStructureClass(s.Class))
 		mustSetValue(&r, "Identity", s.SourceKey)

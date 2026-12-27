@@ -499,6 +499,7 @@ type missionDisplay struct {
 	textSmoothing      bool
 	deterministicFrame bool
 	chicken            bool
+	showMap            *bool
 	launch             launchOptions
 }
 
@@ -623,6 +624,7 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 	}
 	mw.projectileCounter = ports.projectiles
 	mw.cheats.difficulty = diff
+	mw.cheats.showMap = ports.display.showMap
 	mw.cheats.campaign = r.town.holdsDestinations()
 	mw.setTraceFlags(r.town.traceFlags())
 	mw.mission.fall = r.fill.fall
