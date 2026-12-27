@@ -3,7 +3,6 @@ package game
 import (
 	"fmt"
 
-	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
 
@@ -80,11 +79,8 @@ func (c *generatedDocumentBuilder) constructedItem(item sim.ItemInstance, count,
 	if err != nil {
 		return row, nil, nil, err
 	}
-	if item.SourceEquipment.Class != 0 && item.NativeRecord == nil {
-		construction, err := nativeCityItemConstructionFor(mapload.CodeOf(item), c.table)
-		if err == nil {
-			row.F45, row.F46, row.F48 = construction.Shape, construction.Material, construction.F48
-		}
+	if item.NativeRecord == nil {
+		stateItemOperands(&row, c.table)
 	}
 	return row, effects, spell, nil
 }

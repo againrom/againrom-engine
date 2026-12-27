@@ -41,12 +41,10 @@ func TestAbsorbedDeadTupleImportsAsTerminal(t *testing.T) {
 
 func TestAbsorbedDeadTupleKeepsOtherRefusals(t *testing.T) {
 	for name, change := range map[string]func(*OriginalDeadActor){
-		"stage 1":          func(d *OriginalDeadActor) { d.Source.State.Stage = 1 },
-		"other health":     func(d *OriginalDeadActor) { d.Source.State.HP = -10002 },
-		"terminal residue": func(d *OriginalDeadActor) { d.Source.State.HP = -10017 },
-		"signed timer":     func(d *OriginalDeadActor) { d.Source.State.Timer = -128 },
-		"position":         func(d *OriginalDeadActor) { d.Source.State.Cell = 0x0800 },
-		"virtual fine":     func(d *OriginalDeadActor) { d.Source.MapUnitID, d.ID, d.Source.State.FineX = 0, 9, 64 },
+		"stage 1":      func(d *OriginalDeadActor) { d.Source.State.Stage = 1 },
+		"signed timer": func(d *OriginalDeadActor) { d.Source.State.Timer = -128 },
+		"position":     func(d *OriginalDeadActor) { d.Source.State.Cell = 0x0800 },
+		"virtual fine": func(d *OriginalDeadActor) { d.Source.MapUnitID, d.ID, d.Source.State.FineX = 0, 9, 64 },
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := deadWorld(t)

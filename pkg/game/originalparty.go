@@ -7,6 +7,7 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/herokind"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
@@ -514,7 +515,18 @@ func restoredMember(c sav.Character, bodies data.BodyList, t *mapload.Table,
 			return member
 		}
 	}
+	// A hero's class and face are his record's, not his row's (R2-ENGINE-740).
+	heroDir, typedHero := savedHeroFigure(c, t)
+	if typedHero {
+		c.DefRow = savedHeroRow(c, heroDir, t)
+	}
 	profile, figure, face, mage, template, suppressCorpseLoot, typeID, rowRotationSpeed := restoredDefinition(c, t, r)
+	if typedHero {
+		figure, mage = heroDir, heroDir.Mage()
+		if c.Face != 0 {
+			face = int(c.Face)
+		}
+	}
 	if c.Basis != nil && c.Class != "Unit" {
 		profile.Fighter = c.Basis.Human.Fighter
 	}
@@ -664,8 +676,9 @@ func heroKeepsRecordRow(member mapload.PartyMember, t *mapload.Table) bool {
 	if !member.StartingHero || t == nil || t.Humans == nil {
 		return false
 	}
-	member.DefinitionRow = 0
-	return mapload.PartyHumanRow(member, member, t) == 0
+	fig := data.FigureDir(member.FigureDir)
+	_, row, ok := data.ChargenBase(t.Humans, fig.Mage(), fig.Female())
+	return !ok || row <= 0
 }
 
 // restoredCarry copies the six per-skill experience fields from this saved
@@ -771,6 +784,37 @@ func restoredDefinition(c sav.Character, t *mapload.Table, r *RestoredParty) (da
 	// Learned membership is saved character state, not a definition default.
 	return def.Profile(), figure, face, mage, def.Hero(),
 		mapload.SuppressesCorpseLoot(templateName), def.TypeID, def.RotationSpeed
+}
+
+// savedHeroFigure is the figure directory a hero's type word states: 0x21
+// and his sex, or 0x23 and his sex for a mage (R2-ENGINE-739, HERO-APPEAR-041).
+// A record on another generated hero's own row is not believed: an older SAVE
+// of ours wrote the male fighter's word over any hero.
+func savedHeroFigure(c sav.Character, t *mapload.Table) (data.FigureDir, bool) {
+	kind := int32(c.TypeWord) - sim.HumanTypeID
+	if !c.Hero || c.Class != "Human" || kind < 0 || kind > int32(herokind.FemaleMage) {
+		return "", false
+	}
+	k := herokind.Kind(kind)
+	for other := herokind.Kind(0); t != nil && t.Humans != nil && herokind.Every.Holds(other); other++ {
+		if _, row, ok := data.ChargenBase(t.Humans, other.Mage(), other.Female()); ok && row == int(c.DefRow) && other != k {
+			return "", false
+		}
+	}
+	return data.FigureDirFor(k.Mage(), k.Female()), true
+}
+
+// savedHeroRow is the row a loaded hero's definition is read from: for a
+// template-built hero his template's row whatever row an older SAVE wrote.
+func savedHeroRow(c sav.Character, dir data.FigureDir, t *mapload.Table) uint16 {
+	hero := mapload.PartyMember{StartingHero: true, DefinitionRow: c.DefRow, FigureDir: string(dir)}
+	if t == nil || t.Humans == nil {
+		return c.DefRow
+	}
+	if _, identified := mapload.PartyIdentity(hero, t); !identified {
+		return c.DefRow
+	}
+	return uint16(mapload.PartyHumanRow(hero, hero, t))
 }
 
 // restoredLoadout is what the character has on and what he is carrying.

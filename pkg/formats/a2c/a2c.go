@@ -53,10 +53,6 @@ const (
 	SessionKey = 0
 )
 
-// StartRows are the unit rows section A +0x2c bits 6 and 7 pick, in bit
-// order (R2-SESSION-514).
-var StartRows = [4]string{"Start_MF", "Start_MM", "Start_FF", "Start_FM"}
-
 // Identity is what section A gives the character list: the identity pair the
 // file name repeats and the name's bytes in the install's code page.
 type Identity struct {

@@ -112,6 +112,11 @@ type Character struct {
 	DefRow         uint16
 	DisplayBacking uint32
 
+	// TypeWord is the head's +0x0e word and Face the byte at +0x4b: a hero's
+	// class and face are these, not his row's (R2-ENGINE-740).
+	TypeWord uint16
+	Face     uint8
+
 	// Stage is the death stage at +0x13c. It is 0 for every character this
 	// walk reaches (SAV-DEATH-051) and is carried so that a consumer can say
 	// so rather than assume it.
@@ -414,6 +419,8 @@ func actorCharacter(r *Record) (Character, error) {
 		// head+0x13 identified by SAV-ID-015.
 		MapUnitID:      uint16(r.value("T08")),
 		DefRow:         uint16(r.value("T0C")),
+		TypeWord:       uint16(r.value("T0E")),
+		Face:           uint8(r.value("U4B")),
 		DisplayBacking: r.value("U148"),
 		Stage:          uint8(r.value("Stage")),
 		Experience:     r.value("U130"),

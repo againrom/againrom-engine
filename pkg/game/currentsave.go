@@ -70,7 +70,7 @@ func (f *FrontEnd) ExportCurrentSave(s Snapshot, label string) ([]byte, error) {
 		return nil, err
 	}
 	sealCastSources(&doc)
-	repairEquipmentDefinitionRows(&doc)
+	repairEquipmentRecords(&doc, nil)
 	// A mod that changes no game state is not written into the mark.
 	marked := f.ModSet().Marked()
 	if marked.Empty() {

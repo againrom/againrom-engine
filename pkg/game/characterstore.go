@@ -209,7 +209,8 @@ func clanNumber(typed string) (string, *uint8) {
 func secondCharacterRecord(f *FrontEnd, c storedCharacter, at int) ([]byte, error) {
 	var file a2c.Character
 	if c.doc == nil {
-		unit := slices.Index(a2c.StartRows[:], f.generatorTemplateName(c.result))
+		rows := data.StartRows()
+		unit := slices.Index(rows[:], f.generatorTemplateName(c.result))
 		if unit < 0 {
 			return nil, fmt.Errorf("no start unit row for the generated character")
 		}

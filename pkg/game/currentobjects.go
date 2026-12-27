@@ -142,7 +142,7 @@ func readCurrentItem(doc *sav.DocumentData, row currentOwnedObject, table *maplo
 	v.ID, v.Value.ObjectID, v.Value.LoadedWord = row.ID, row.ID, row.Word
 	if row.ID == 0 {
 		weightEdited := record.Class != 0 && !row.WeightKnown && v.Value.WeightPresent
-		if row.NativeRecordKnown || row.NativeRecordAnchor == nil || *row.NativeRecordAnchor != nativeItemAbsenceAnchor(doc, record, row.NativeRecordAnchorVersion) || weightEdited {
+		if row.NativeRecordKnown || !anchoredAbsent(doc, v, record, row) || weightEdited {
 			v.Value.NativeRecord = &record
 		}
 	}

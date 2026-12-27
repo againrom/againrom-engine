@@ -134,6 +134,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] See up to three mod readouts on the map. Hide them together or separately in Game Options.
 - [BASE] Settings of a mod can change during a mission. Shared ones are in the game options under Mods, those of a hero under the button beside his card. They stay after a save and go on to the next mission; in a network game the host changes the shared ones.
 - [BASE] A dialogue reply whose condition has ended no longer pays its reward; the page is shown again with the replies you can still take.
+- [ROM2] Saved games of the second game now record finished bodies, the kill count, the hero and item classes correctly, and older saves are corrected when loaded.
 
 ### For map makers and modders
 

@@ -217,3 +217,33 @@ func TestSecondGameHeroBodyStopsAtMinusSixtyOne(t *testing.T) {
 		}
 	}
 }
+
+// The second game's row ends at stage 5 and health -10001 with no id, and a
+// LOAD reads a body left past the ladder's end at an earlier stage as that.
+func TestBodyPastTheLadderIsAFinishedBody(t *testing.T) {
+	e := Entity{ID: 1, X: 3, Y: 3, HP: 50, MaxHP: 50}
+	w, err := NewStockedSpelledWorld(1, Bounds{Width: 16, Height: 16}, ModeCanonical, Terrain{}, []Entity{e}, secondGameScript(t, nil, nil, nil), Relations{}, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.fullTick = 1
+	Step(w, []Command{Damage(1, 651)})
+	rows := w.CurrentTerminalActors()
+	if len(rows) != 1 || rows[0].Stage != consumedCorpseStage || rows[0].HP != controlSpiritCorpseHP {
+		t.Fatalf("terminal rows = %+v, want stage 5 health -10001", rows)
+	}
+
+	authored := deadInput(1, 4, -601)
+	authored.Source.State.RuntimeID = 0
+	virtual := deadInput(9, 4, -601)
+	virtual.Source.MapUnitID = 0
+	load := deadWorld(t)
+	if err := load.ImportOriginalDeadActors([]OriginalDeadActor{authored, virtual}); err != nil {
+		t.Fatal("body past the ladder's end refused:", err)
+	}
+	for _, d := range load.OriginalDeadActors() {
+		if d.Current.Stage != consumedCorpseStage || d.Current.HP != controlSpiritCorpseHP || d.Current.RuntimeID != 0 {
+			t.Fatalf("record %d holds %+v, want the finished body", d.ID, d.Current)
+		}
+	}
+}

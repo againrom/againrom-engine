@@ -115,7 +115,7 @@ func (k *secondKeptRecords) clone() *secondKeptRecords {
 	}
 	out := &secondKeptRecords{Preference: slices.Clone(k.Preference), Bags: slices.Clone(k.Bags)}
 	if k.Kills != nil {
-		out.Kills = &secondKeptKills{Total: k.Kills.Total, Grades: slices.Clone(k.Kills.Grades)}
+		out.Kills = &secondKeptKills{Total: killCount(k.Kills.Total), Grades: slices.Clone(k.Kills.Grades)}
 	}
 	if k.Selected != nil {
 		out.Selected = &secondKeptSelection{Members: slices.Clone(k.Selected.Members)}
@@ -216,7 +216,7 @@ func secondLoadedRecords(sf *sav.File, town bool) (*secondKeptRecords, error) {
 	if raw := player.Raw[sav.PlayerPreferenceName]; len(raw) == sav.PlayerPreferenceLen && heldPreference(raw) {
 		out.Preference = slices.Clone(raw)
 	}
-	kills := &secondKeptKills{Total: player.Value["F48"]}
+	kills := &secondKeptKills{Total: killCount(player.Value["F48"])}
 	if block := player.Raw[sav.KillGradeBlock]; len(block) == killGradeLen {
 		kills.Grades = heldKillGrades(block)
 	}

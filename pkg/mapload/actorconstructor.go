@@ -83,10 +83,7 @@ func ConstructActorBasis(e sim.Entity, member PartyMember, placement *alm.Unit, 
 		// TypeID is many-to-one over Human rows. The starting hero keeps his
 		// own chargen row and face, independently of the drawable class.
 		if member.StartingHero {
-			fig := data.FigureDir(member.FigureDir)
-			if _, n, ok := data.ChargenBase(t.Humans, fig.Mage(), fig.Female()); ok && n > 0 && n <= maxTokenRow {
-				row = n
-			}
+			row = PartyHumanRow(member, member, t)
 		}
 		if row == 0 && humanRow > 0 {
 			row = humanRow

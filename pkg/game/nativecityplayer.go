@@ -20,6 +20,8 @@ func nativeCityPlayerState(heroIdentity uint32) (fixed, settings []byte) {
 	// Participant +28 is zero for this human-owned Player. Registration writes
 	// +2c = 1 << (slot mod16), rather than retaining the unregistered zero.
 	binary.LittleEndian.PutUint16(fixed[19:21], uint16(1)<<uint(slot%16))
+	// +a48, the monster kills, is stored XOR the key (R2-ENGINE-323).
+	binary.LittleEndian.PutUint32(fixed[27:31], sav.UnkeyedZero)
 	// PAL-SHADE-013: +44 stays at its fresh constructor zero. The ALM-copy
 	// writer later supplies a map colour; registration does not write it.
 	// SAV-665/SAV-666: +50 starts at zero and the mana reserve starts at95.

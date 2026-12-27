@@ -107,8 +107,12 @@ func absorbedDead(stage uint8, hp int32) bool {
 	return stage >= uint8(DecayBones) && stage < consumedCorpseStage && hp == controlSpiritCorpseHP
 }
 
-func heldDeadState(s DeadActorState) DeadActorState {
-	if absorbedDead(s.Stage, int32(s.HP)) {
+// heldDeadState is the tuple a LOAD keeps: an absorbed body, and one past the
+// ladder's end that no entity holds, is a finished body, with or without an id
+// (R2-ENGINE-1825, R2-ENGINE-1765).
+func heldDeadState(s DeadActorState, entity bool) DeadActorState {
+	gone := !entity && s.Stage >= uint8(DecayBones) && s.Stage < consumedCorpseStage && LifeGone.Holds(int64(s.HP), 0, false)
+	if gone || absorbedDead(s.Stage, int32(s.HP)) {
 		s.Stage, s.HP, s.RuntimeID = consumedCorpseStage, controlSpiritCorpseHP, 0
 	}
 	return s
@@ -122,15 +126,15 @@ func (w *World) ImportOriginalDeadActors(batch []OriginalDeadActor, current ...E
 	if w == nil || len(w.originalDead) != 0 {
 		return fmt.Errorf("original dead import requires a fresh world")
 	}
-	batch = slices.Clone(batch)
-	for i := range batch {
-		batch[i].Source.State = heldDeadState(batch[i].Source.State)
-	}
-	asBuilt := w.groupsAsConstructed()
 	currentIDs, err := currentActorIDs(current)
 	if err != nil {
 		return err
 	}
+	batch = slices.Clone(batch)
+	for i := range batch {
+		batch[i].Source.State = heldDeadState(batch[i].Source.State, currentIDs[batch[i].ID])
+	}
+	asBuilt := w.groupsAsConstructed()
 	seenID, seenKey, seenMap, seenIndex := map[EntityID]bool{}, map[uint32]bool{}, map[uint16]bool{}, map[archiveIndex]bool{}
 	for _, d := range batch {
 		if err := deadSourceFault(d.Source, w.bounds, currentIDs[d.ID]); err != nil {

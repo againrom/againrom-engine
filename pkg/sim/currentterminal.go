@@ -42,8 +42,8 @@ func (l decayLadder) finished(r CurrentTerminalActor) CurrentTerminalActor {
 	switch {
 	case r.LeavesNoBody():
 		r.Stage, r.HP = consumedCorpseStage, controlSpiritCorpseHP
-	case l.finishedHP != 0 && r.Stage != 0 && r.Stage < consumedCorpseStage && r.HP > l.finishedHP:
-		r.Stage, r.HP = consumedCorpseStage, l.finishedHP
+	case r.Stage != 0 && r.Stage < consumedCorpseStage && !LifeConsumed.Holds(int64(r.HP), 0, false):
+		r.Stage, r.HP = consumedCorpseStage, controlSpiritCorpseHP
 	}
 	return r
 }

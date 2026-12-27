@@ -8,12 +8,23 @@ import (
 // A Player record states kills of monsters in F48, kills of hero-typed units
 // in F4C and the main character's deaths in F54.
 
+// killCount is a stored monster kill count as LOAD takes it. A zero stored
+// without the key reads as the key, and kills counted on top of it stand above
+// the key (R2-ENGINE-323); no play reaches that number.
+func killCount(stored uint32) uint32 {
+	if stored >= sav.UnkeyedZero {
+		return stored - sav.UnkeyedZero
+	}
+	return stored
+}
+
 func savedPlayerTally(r *sav.DocumentRecordData) (t sim.PlayerTally, err error) {
 	for name, at := range map[string]*uint32{"F48": &t.Monsters, "F4C": &t.Players, "F54": &t.Deaths} {
 		if *at, err = savedStructureValue(r, name); err != nil {
 			return sim.PlayerTally{}, err
 		}
 	}
+	t.Monsters = killCount(t.Monsters)
 	return t, nil
 }
 
@@ -32,7 +43,7 @@ func archivedPlayerTally(player *sav.Record) sim.PlayerTally {
 	if player == nil {
 		return sim.PlayerTally{}
 	}
-	return sim.PlayerTally{Monsters: player.Value["F48"], Players: player.Value["F4C"], Deaths: player.Value["F54"]}
+	return sim.PlayerTally{Monsters: killCount(player.Value["F48"]), Players: player.Value["F4C"], Deaths: player.Value["F54"]}
 }
 
 // projectTownTally writes the town's counts into the local Player of a city
@@ -59,6 +70,7 @@ func projectTownTally(doc *sav.DocumentData, t sim.PlayerTally) error {
 func carryTownTally(c carrierTown) error {
 	if c.t != nil && c.w != nil {
 		c.t.tally = c.w.PlayerTally(sim.SelfSlot)
+		c.t.tally.Monsters = killCount(c.t.tally.Monsters)
 	}
 	return nil
 }

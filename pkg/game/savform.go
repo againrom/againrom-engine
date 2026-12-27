@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"againrom/pkg/base"
 	"againrom/pkg/data"
@@ -573,6 +572,8 @@ var secondFormHolders = []savedFormHolder{
 	// R2-ENGINE-319, R2-ENGINE-320: the experience block opens with the main
 	// skill.
 	{class: "Human", field: "H1CC", site: holderFirstWord, value: secondMainSkillHeld},
+	// R2-ENGINE-319: the hero's +0xc is his template's row.
+	{class: "Human", field: "T0C", site: holderValue, value: secondHeroRow},
 	// R2-ENGINE-320: template load writes a Human's +0x1c, and every party
 	// Human of the originals' town files holds his row's value.
 	{class: "Human", field: "T1C", site: holderValue, value: secondRowExperienceHeld},
@@ -684,6 +685,16 @@ func secondActorTemplateKey(h *formHolding, i int) (uint32, bool) {
 	}
 	kind, _ := mapload.RowActorKind(r.Class == "Human", int(row), h.table)
 	return packed | uint32(kind), true
+}
+
+// secondHeroRow is the Humans row of the hero's record.
+func secondHeroRow(h *formHolding, i int) (uint32, bool) {
+	if h.table == nil || archiveIndex(i+1) != h.hero {
+		return 0, false
+	}
+	hero := nativeCityHeroOf(h.s.Party)
+	row := mapload.PartyHumanRow(hero, hero, h.table)
+	return uint32(row), row > 0
 }
 
 // secondCompanionName empties a companion's name that is his identity's line
@@ -924,9 +935,12 @@ func secondPlayerKills(h *formHolding, i int) (uint32, bool) {
 	}
 	_, kills, err := secondKillRecord(&h.doc.Objects[i], h.table)
 	if kept := h.keptRecords(); kept != nil && kept.Kills != nil && h.table != nil && h.table.Units != nil {
-		kills += kept.Kills.Total - kept.Kills.counted(h.table)
+		// A total that was the key word reads 0, under its grades' sum.
+		if counted := kept.Kills.counted(h.table); kept.Kills.Total > counted {
+			kills += kept.Kills.Total - counted
+		}
 	}
-	return max(held, kills), err == nil
+	return max(killCount(held), kills), err == nil
 }
 
 // secondPlayerRaw is the local Player's raw 8 at +0x10: what the campaign
@@ -1171,7 +1185,7 @@ func secondTemplateHero(r *sav.DocumentRecordData, table *mapload.Table) (data.H
 	if err != nil || table == nil || table.Humans == nil || row == 0 || int(row) >= table.Humans.Len() {
 		return data.Hero{}, false
 	}
-	if name := table.Humans.EntryName(int(row)); !strings.Contains(name, "_Hero") && !strings.Contains(name, "Start_") {
+	if !mapload.HeroTemplateRow(table.Humans.EntryName(int(row))) {
 		return data.Hero{}, false
 	}
 	at := slices.IndexFunc(r.Raw, func(v sav.DocumentRawData) bool { return v.Name == "UA6" })

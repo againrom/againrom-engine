@@ -3,6 +3,7 @@ package mapload
 import (
 	"againrom/pkg/base"
 	"againrom/pkg/data"
+	"againrom/pkg/herokind"
 	"againrom/pkg/sim"
 )
 
@@ -20,12 +21,9 @@ func PartyHumanRow(member, hero PartyMember, t *Table) int {
 		_, row, ok := data.ChargenBase(t.Humans, fig.Mage(), fig.Female())
 		if !ok || row <= 0 || row > maxTokenRow {
 			// A hero carrying a party identity is built from a Start_
-			// template (R2-ENGINE-105), not a chargen row; he keeps the row
-			// his loaded record names (R2-ENGINE-319: template load writes
-			// it to +0xc).
-			_, identified := PartyIdentity(member, t)
-			if row := int(member.DefinitionRow); identified && row > 0 && row < t.Humans.Len() {
-				return row
+			// template (R2-ENGINE-105), not a chargen row.
+			if _, identified := PartyIdentity(member, t); identified {
+				return templateHeroRow(member, t)
 			}
 			return 0
 		}
@@ -58,6 +56,26 @@ func PartyHumanRow(member, hero PartyMember, t *Table) int {
 		return 0
 	}
 	return row
+}
+
+// templateHeroRow is the row of a hero built from a template: the one his
+// record names when it is a hero template, else the Start_ row of his class
+// and sex, whose index template load writes to +0xc (R2-ENGINE-319).
+func templateHeroRow(member PartyMember, t *Table) int {
+	held := int(member.DefinitionRow)
+	if held >= t.Humans.Len() {
+		held = 0
+	}
+	if held > 0 && HeroTemplateRow(t.Humans.EntryName(held)) {
+		return held
+	}
+	// StartRows runs in the picture order of the four kinds.
+	fig := data.FigureDir(member.FigureDir)
+	at := herokind.Of(fig.Mage(), fig.Female()).In(herokind.PictureOrder)
+	if row := data.FindHumanByName(t.Humans, data.StartRows()[at]); row > 0 && row <= maxTokenRow {
+		return row
+	}
+	return held
 }
 
 // BindHeroBand is the hero-band binder. It calls bind(k, i) for each actor

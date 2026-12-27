@@ -14,6 +14,13 @@ func ChargenBaseNames() []string {
 	return []string{"PC_Danath", "PC_Naira", "PC_Fergard", "PC_Reniesta"}
 }
 
+// StartRows are the Humans rows of the hero templates: male fighter, male
+// mage, female fighter, female mage, the order section A +0x2c bits 6 and 7
+// of a character file pick (R2-SESSION-514).
+func StartRows() [4]string {
+	return [4]string{"Start_MF", "Start_MM", "Start_FF", "Start_FM"}
+}
+
 // archetypeSlot is the one expression that turns an archetype choice into an
 // index into ChargenBaseNames: the four published names are already in
 // archetype order, so the slot is 2*class + female, and nothing decomposes a

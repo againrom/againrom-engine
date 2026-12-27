@@ -63,6 +63,15 @@ func ConstructSavedItem(value ItemStack, mint func() (SavedObjectID, SavedObject
 	return out, effects, spell, nil
 }
 
+// StateCodeOperands gives an equipment row holding neither class nor material
+// the two its code states, as the constructor stores them (R2-ENGINE-711).
+func (v *SavedItemObject) StateCodeOperands() {
+	if v.Value.SourceEquipment.Class == 0 || v.F45 != 0 || v.F46 != 0 {
+		return
+	}
+	v.F45, v.F46 = uint8(v.Value.Code>>5)&7, uint8(v.Value.Code>>12)
+}
+
 // CapacityWord is the capacity word a SAVE writes for v: the piece's own,
 // else its record's.
 func (v SavedItemObject) CapacityWord() uint16 {
@@ -126,6 +135,7 @@ func (w *World) constructSavedAcquisition(item ItemStack) (ItemStack, bool) {
 		row.F48 = intmath.Word(fresh(value))
 		row.F48 = row.CapacityWord()
 	}
+	row.StateCodeOperands()
 	n.Items = append(n.Items, row)
 	n.Effects = append(n.Effects, effects...)
 	if spell != nil {

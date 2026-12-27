@@ -8,6 +8,10 @@ import "fmt"
 // there.
 const obfuscator = 0x5c073f4d
 
+// UnkeyedZero is what an obfuscated dword reads as when its zero was stored
+// without the key.
+const UnkeyedZero uint32 = obfuscator
+
 // saturate is the ceiling the original's writer silently clamps two Player
 // fields to on the way out. This package clamps them the same way (spec L-5): a
 // writer that preserved a larger value would write a file saying something the

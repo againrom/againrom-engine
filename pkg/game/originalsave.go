@@ -798,7 +798,7 @@ func (f *FrontEnd) originalSourceOf(saved []byte) (*originalSource, error) {
 	if err != nil {
 		return nil, damagedSave(err)
 	}
-	if saved, err = repairLoadedEquipmentRows(saved, editionDialect(f.Base().Profile.Edition()).MapRuntimeIDs()); err != nil {
+	if saved, err = repairLoadedEquipmentRows(saved, editionDialect(f.Base().Profile.Edition()).MapRuntimeIDs(), f.Table); err != nil {
 		return nil, err
 	}
 	if err := validateOriginalGame(saved, f.Base().Profile.GameOf()); err != nil {

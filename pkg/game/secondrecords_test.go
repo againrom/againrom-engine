@@ -1,0 +1,104 @@
+package game
+
+import (
+	"encoding/binary"
+	"testing"
+
+	"againrom/pkg/base"
+	"againrom/pkg/data"
+	"againrom/pkg/formats/sav"
+	"againrom/pkg/intmath"
+	"againrom/pkg/mapload"
+	"againrom/pkg/sim"
+)
+
+// The values our records state for a second-game save: the kill count, the
+// hero's row, class and face, and an item's class, material and capacity.
+func TestSecondGameRecordsStateTheirOwnValues(t *testing.T) {
+	// A stored key word is a zero; a new town's Player stores zero with the key.
+	player := sav.DocumentRecordData{Class: "Player", Values: []sav.DocumentValueData{
+		{Name: "F48", Value: sav.UnkeyedZero}, {Name: "F4C"}, {Name: "F54"}}}
+	if tally, err := savedPlayerTally(&player); err != nil || tally.Monsters != 0 {
+		t.Fatalf("kills = %d, %v, want 0", tally.Monsters, err)
+	}
+	fixed, _ := nativeCityPlayerState(7)
+	if got := binary.LittleEndian.Uint32(fixed[27:31]); got != sav.UnkeyedZero {
+		t.Fatalf("new town F48 stored as %#x, want the key", got)
+	}
+
+	// A mage hero whose record names another row.
+	humans := dbCollection{{}, companionHumansRow("ManMage_Staff", 1, 1), companionHumansRow("Start_MF", 2, 32), companionHumansRow("Start_MM", 3, 15)}
+	table := readUnder(base.GameROM2, &mapload.Table{Humans: humans})
+	hero := restoredMember(sav.Character{Class: "Human", Hero: true, DefRow: 1, TypeWord: 0x23, Face: 15}, data.BodyList{}, table, &RestoredParty{})
+	if !hero.Mage || hero.FigureFace != 15 || hero.DefinitionRow != 3 {
+		t.Fatalf("hero mage=%t face=%d row=%d, want a mage, face 15, row 3", hero.Mage, hero.FigureFace, hero.DefinitionRow)
+	}
+	if row := mapload.PartyHumanRow(hero, hero, table); row != 3 {
+		t.Fatalf("written hero row %d, want 3", row)
+	}
+
+	code := data.ComposeItemCode(2, 3, 1, 1)
+	doc := sav.DocumentData{Objects: []sav.DocumentRecordData{{Class: "Armor", Values: []sav.DocumentValueData{
+		{Name: "F40", Value: uint32(code)}, {Name: "T0C", Value: 1}, {Name: "F45"}, {Name: "F46"}, {Name: "F48"}}}}}
+	items := &mapload.Table{Shapes: resumeRepairScale{rows: 8, index: -1}, Materials: resumeRepairScale{rows: 16, index: -1}}
+	repairEquipmentRecords(&doc, items)
+	want := map[string]uint32{"F45": uint32(code.C()), "F46": uint32(data.BaseMaterial(code.A())),
+		"F48": uint32(intmath.Word(mapload.NewItemCapacity(code, items)))}
+	for name, value := range want {
+		if got, err := savedStructureValue(&doc.Objects[0], name); err != nil || got != value {
+			t.Errorf("%s = %d, %v, want %d", name, got, err, value)
+		}
+	}
+	if want["F45"] == 0 || want["F46"] == 0 {
+		t.Fatalf("fixture item states no class or material: %v", want)
+	}
+}
+
+// What an older SAVE of ours holds stays the player's: a wrong type word on a
+// generated hero's own row, kills counted on top of the key, and an item's own
+// stated record.
+func TestOlderSaveValuesAreNotOverruled(t *testing.T) {
+	humans := dbCollection{{}, companionHumansRow("PC_Fergard", 1, 3), companionHumansRow("PC_Reniesta", 2, 1)}
+	table := &mapload.Table{Humans: humans}
+	// The male fighter's word on the female mage's row.
+	old := sav.Character{Class: "Human", Hero: true, DefRow: 2, TypeWord: 0x21, Face: 1}
+	if dir, typed := savedHeroFigure(old, table); typed {
+		t.Fatalf("type word of another hero's row believed: %s", dir)
+	}
+	old.TypeWord = 0x24
+	if dir, typed := savedHeroFigure(old, table); !typed || dir != data.FigureDirFor(true, true) {
+		t.Fatalf("own type word = %q %t", dir, typed)
+	}
+
+	if got := killCount(sav.UnkeyedZero + 125); got != 125 {
+		t.Fatalf("kills counted on the key = %d, want 125", got)
+	}
+
+	// An item that states its record keeps it: the World holds the row to it.
+	code := data.ComposeItemCode(2, 3, 1, 1)
+	items := &mapload.Table{Shapes: resumeRepairScale{rows: 8, index: -1}, Materials: resumeRepairScale{rows: 16, index: -1}}
+	value := sim.StackItem(sim.ItemInstance{Code: code.Word()}, 1)
+	value.SourceEquipment.Class, value.WeightPresent = sim.SourceArmor, true
+	value.NativeRecord = &sim.NativeItemRecord{Class: sim.SourceArmor}
+	row, _, _, err := (&generatedDocumentBuilder{table: items}).constructedItem(value.Instance(), 1, 0)
+	if err != nil || row.F45 != 0 || row.F46 != 0 || row.F48 != 0 {
+		t.Fatalf("stated record became %d %d %d, %v", row.F45, row.F46, row.F48, err)
+	}
+
+	// A record the LOAD filled is still the one anchored for an item stating
+	// none; an operand other than the code's is an edit.
+	saved := sim.NativeItemRecord{Class: sim.SourceArmor}
+	doc := &sav.DocumentData{}
+	anchor := nativeItemAbsenceAnchor(doc, saved, 0)
+	held := currentOwnedObject{NativeRecordAnchor: &anchor}
+	item := sim.SavedItemObject{Value: value}
+	filled := saved
+	filled.F45, filled.F46, filled.F48 = uint8(code.C()), uint8(data.BaseMaterial(code.A())), 7
+	if !anchoredAbsent(doc, item, filled, held) {
+		t.Fatal("a filled record gives the item a record of its own")
+	}
+	filled.F46++
+	if anchoredAbsent(doc, item, filled, held) {
+		t.Fatal("an edited record is taken for the anchored one")
+	}
+}

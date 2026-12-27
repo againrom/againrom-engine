@@ -52,7 +52,7 @@ func TestOriginalDead1100AtomicIndependentScalarsAndNoReplay(t *testing.T) {
 	before := w.encode()
 	for name, change := range map[string]func(*OriginalDeadActor){
 		"signed timer":     func(d *OriginalDeadActor) { d.Source.State.Timer = -128 },
-		"early stage":      func(d *OriginalDeadActor) { d.Source.State.Stage = 2 },
+		"early stage":      func(d *OriginalDeadActor) { d.Source.State.Stage, d.Source.State.HP = 2, -500 },
 		"terminal residue": func(d *OriginalDeadActor) { d.Source.State.HP = -9999 },
 		"position":         func(d *OriginalDeadActor) { d.Source.State.Cell = 0x0800 },
 		"duplicate key":    func(d *OriginalDeadActor) { d.Source.Identity = 101 },

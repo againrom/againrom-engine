@@ -62,7 +62,7 @@ func TestRepairEquipmentDefinitionRowsChangesOnlyRowZero(t *testing.T) {
 		record("Weapon", 0x912d, 0), record("Armor", 0xb72f, 0), record("Shield", 0x1202, 0),
 		record("Weapon", 0x110f, 13), record("Item", 0xe02, 0),
 	}}
-	if n := repairEquipmentDefinitionRows(&doc); n != 3 {
+	if n := repairEquipmentRecords(&doc, nil); n != 3 {
 		t.Fatalf("changed %d records, want 3", n)
 	}
 	for i, want := range []uint32{13, 15, 2, 13, 0} {

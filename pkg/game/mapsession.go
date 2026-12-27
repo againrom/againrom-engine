@@ -118,7 +118,7 @@ func firstStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 		}
 		s.purse = sim.GoldFromWord(l.Purse())
 		counts := l.Counts()
-		s.tally = sim.PlayerTally{Monsters: counts[0], Players: counts[1], Deaths: counts[2]}
+		s.tally = sim.PlayerTally{Monsters: killCount(counts[0]), Players: counts[1], Deaths: counts[2]}
 		if archive := l.Archive(); len(archive) > 0 {
 			if err := s.readArchive(archive, f.Table); err != nil {
 				return storedCharacter{}, fmt.Errorf("the archived hero: %w", err)
@@ -139,7 +139,7 @@ func secondStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 	if err != nil {
 		return storedCharacter{}, err
 	}
-	start := a2c.StartRows[c.A.Unit>>6]
+	start := data.StartRows()[c.A.Unit>>6]
 	choices, found := f.generatorChoices(start)
 	if !found {
 		return storedCharacter{}, fmt.Errorf("no generator row names the start unit row %s", start)
@@ -166,7 +166,7 @@ func secondStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 	// original stores the face, the skill and 5 or 4 (R2-SESSION-514).
 	s.noWorn = c.Worn == nil && [3]byte(c.A.Rest[:3]) != [3]byte{}
 	s.asked = c.A.Rest[3]
-	s.tally = sim.PlayerTally{Monsters: c.E.Player[0], Players: c.E.Player[1], Deaths: c.E.Player[3]}
+	s.tally = sim.PlayerTally{Monsters: killCount(c.E.Player[0]), Players: c.E.Player[1], Deaths: c.E.Player[3]}
 	s.filePoints = int32(c.E.Player[2])
 	s.spells = c.E.Spells & storedSpells(f.Table)
 	s.grades = killGradeEntries(c.Kills, f.Table)

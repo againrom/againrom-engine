@@ -22,9 +22,9 @@ func cityItemWeight(item sim.ItemInstance) sim.ItemInstance {
 // cityItemRecord is the Item record step of the town save and the mission
 // city save. mint allocates the Item's token, then each Effect's and the
 // owned Spell's, as the save's own allocator gives them. A plain Item keeps
-// its definition row; an equipment Item takes its row, and without a native
-// record its shape, material and F48 from the installed constructor, zero
-// when that constructor has no complete operands.
+// its definition row; an equipment Item takes its row, and where it states no
+// shape and material, those and F48 from the installed constructor, zero when
+// that constructor has no complete operands.
 func cityItemRecord(value sim.ItemStack, table *mapload.Table, mint func() (sim.SavedObjectID, sim.SavedObjectToken, error)) (sim.SavedItemObject, []sim.SavedEffectObject, *sim.SavedSpellObject, error) {
 	value = sim.StackItem(cityItemWeight(value.Instance()), value.Count)
 	row, effects, spell, err := sim.ConstructSavedItem(value, mint)
@@ -33,12 +33,8 @@ func cityItemRecord(value sim.ItemStack, table *mapload.Table, mint func() (sim.
 	}
 	if value.SourceEquipment.Class != 0 {
 		row.Token.T0C = equipmentDefinitionRow(value.Code, value.SourceEquipment.DefinitionRow)
-		if value.NativeRecord == nil {
-			if c, err := nativeCityItemConstructionFor(mapload.CodeOf(value.ItemInstance), table); err == nil {
-				row.F45, row.F46, row.F48 = c.Shape, c.Material, c.F48
-			}
-		}
 	}
+	stateItemOperands(&row, table)
 	return row, effects, spell, nil
 }
 

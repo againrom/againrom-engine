@@ -3,6 +3,8 @@ package game
 import (
 	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/mapload"
+	"againrom/pkg/sim"
 )
 
 // equipmentDefinitionRow keeps a nonzero row and derives an absent one from
@@ -19,8 +21,9 @@ func equipmentRecordClass(class string) bool {
 	return class == "Weapon" || class == "Armor" || class == "Shield"
 }
 
-// repairEquipmentDefinitionRows derives every row-0 equipment record's row.
-func repairEquipmentDefinitionRows(doc *sav.DocumentData) int {
+// repairEquipmentRecords derives every row-0 equipment record's row, and the
+// class, material and capacity a record of table's item holds as 0.
+func repairEquipmentRecords(doc *sav.DocumentData, table *mapload.Table) int {
 	changed := 0
 	for i := range doc.Objects {
 		r := &doc.Objects[i]
@@ -37,14 +40,58 @@ func repairEquipmentDefinitionRows(doc *sav.DocumentData) int {
 				changed++
 			}
 		}
+		if fillItemOperands(r, uint32(code), table) {
+			changed++
+		}
 	}
 	return changed
+}
+
+// fillItemOperands is stateItemOperands for a loaded record. A record stating
+// either class or material keeps all three.
+func fillItemOperands(r *sav.DocumentRecordData, code uint32, table *mapload.Table) bool {
+	shape, errShape := savedStructureValue(r, "F45")
+	material, errMaterial := savedStructureValue(r, "F46")
+	capacity, errCapacity := savedStructureValue(r, "F48")
+	if table == nil || errShape != nil || errMaterial != nil || errCapacity != nil || shape != 0 || material != 0 {
+		return false
+	}
+	row := sim.SavedItemObject{F48: uint16(capacity)}
+	row.Value.Code, row.Value.Own = uint16(code), uint16(code>>16)
+	row.Value.SourceEquipment.Class = sim.SourceArmor // any equipment class
+	stateItemOperands(&row, table)
+	if row.F45 == 0 && row.F46 == 0 && uint32(row.F48) == capacity {
+		return false
+	}
+	mustSetValue(r, "F45", uint32(row.F45))
+	mustSetValue(r, "F46", uint32(row.F46))
+	mustSetValue(r, "F48", uint32(row.F48))
+	return true
+}
+
+// stateItemOperands gives an equipment row holding neither class nor material
+// what the constructor stores from the code: both, and the capacity of its
+// rows where it holds none. Without them the item cannot be enchanted
+// (R2-ENGINE-711). A caller whose row the World holds against the item's own
+// record does not call it for such an item: the mission seed and the sack SAVE.
+func stateItemOperands(row *sim.SavedItemObject, table *mapload.Table) {
+	if row.Value.SourceEquipment.Class == 0 || row.F45 != 0 || row.F46 != 0 {
+		return
+	}
+	c, err := nativeCityItemConstructionFor(mapload.CodeOf(row.Value.ItemInstance), table)
+	if err != nil {
+		return
+	}
+	row.StateCodeOperands()
+	if row.F48 == 0 {
+		row.F48 = c.F48
+	}
 }
 
 // repairLoadedEquipmentRows re-encodes only a document holding a row-0
 // record or an older engine's ids of map-placed objects (adoptMapRuntimeIDs),
 // so every reader of the loaded bytes binds the derived row and the map's id.
-func repairLoadedEquipmentRows(saved []byte, base uint32) ([]byte, error) {
+func repairLoadedEquipmentRows(saved []byte, base uint32, table *mapload.Table) ([]byte, error) {
 	doc, err := sav.DecodeDocumentData(saved)
 	if err != nil {
 		return saved, nil // the LOAD itself answers for the file
@@ -53,7 +100,7 @@ func repairLoadedEquipmentRows(saved []byte, base uint32) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if repairEquipmentDefinitionRows(&doc) == 0 && !adopted {
+	if repairEquipmentRecords(&doc, table) == 0 && !adopted {
 		return saved, nil
 	}
 	repaired, err := sav.EncodeDocumentData(doc)

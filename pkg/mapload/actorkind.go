@@ -34,7 +34,7 @@ func RowActorKind(human bool, row int, t *Table) (kind uint16, main int32) {
 		kind = PersonNPCWord(id)
 	}
 	name := rows.EntryName(row)
-	if !strings.Contains(name, "_Hero") && !strings.Contains(name, "Start_") {
+	if !HeroTemplateRow(name) {
 		return kind, 0
 	}
 	if d, err := data.NewHumanDef(name, params); err == nil {
@@ -66,4 +66,9 @@ func PartyMainSkill(p PartyMember) int32 {
 		return rules.MainSkill(p.Hero.Skill)
 	}
 	return p.MainSkill
+}
+
+// HeroTemplateRow reports a Humans row name of a hero template.
+func HeroTemplateRow(name string) bool {
+	return strings.Contains(name, "_Hero") || strings.Contains(name, "Start_")
 }

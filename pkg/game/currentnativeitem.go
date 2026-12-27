@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"fmt"
+	"slices"
 
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/sim"
@@ -68,6 +69,30 @@ func nativeItemAbsenceAnchor(doc *sav.DocumentData, v sim.NativeItemRecord, vers
 	}
 	b, _ = binary.Append(b, binary.LittleEndian, v)
 	return sha256.Sum256(b)
+}
+
+// anchoredAbsent reports that record is the one a SAVE anchored for an item
+// stating none, or that record with the code's operands the LOAD filled into
+// its zeros. A record given to such an item would keep it out of the cell of
+// a new one.
+func anchoredAbsent(doc *sav.DocumentData, v sim.SavedItemObject, record sim.NativeItemRecord, row currentOwnedObject) bool {
+	if row.NativeRecordAnchor == nil {
+		return false
+	}
+	forms := []sim.NativeItemRecord{record}
+	code := v
+	code.F45, code.F46, code.Value.SourceEquipment.Class = 0, 0, record.Class
+	code.StateCodeOperands()
+	if code.F45 == record.F45 && code.F46 == record.F46 {
+		bare := record
+		bare.F45, bare.F46 = 0, 0
+		forms = append(forms, bare)
+		bare.F48 = 0
+		forms = append(forms, bare)
+	}
+	return slices.ContainsFunc(forms, func(r sim.NativeItemRecord) bool {
+		return *row.NativeRecordAnchor == nativeItemAbsenceAnchor(doc, r, row.NativeRecordAnchorVersion)
+	})
 }
 
 func captureNativeItemRecordAnchor(doc *sav.DocumentData, row *currentOwnedObject) error {
