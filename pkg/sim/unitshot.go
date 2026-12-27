@@ -134,7 +134,7 @@ func structureTargetPoint(s Structure) (int32, int32) {
 // takes the id the shared counter holds, moves the counter to id + 1 and places
 // the id at the head of its hash bucket, the order the manager's serializer
 // walks (SAV-1131, SAV-1146). A record already holding the id is replaced where
-// it stands, as the manager keeps the node of a reused id (DIV-7460). It
+// it stands, as the manager keeps the node of a reused id. It
 // returns the driver row's index.
 func (w *World) insertProjectile(record SavedProjectile, d SavedProjectileDriver) int {
 	id := w.savedProjectiles.FreeIndex

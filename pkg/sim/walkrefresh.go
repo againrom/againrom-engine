@@ -177,7 +177,7 @@ func (w *World) leavesCell(b *Entity, c cell) bool {
 
 // listedStepOpen reports that unit i may take next, the step it has listed.
 // Such a step asks no plane again, so a wall raised since the search does not
-// hold it (MOVE-WAIT-008, MOVE-219; DIV-7460); a unit on the cell does
+// hold it (MOVE-WAIT-008, MOVE-219); a unit on the cell does
 // (DIV-2028).
 func (w *World) listedStepOpen(s *routeScratch, i int, next cell) bool {
 	e := &w.entities[i]

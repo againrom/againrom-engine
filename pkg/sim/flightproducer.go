@@ -356,8 +356,7 @@ func (w *World) ReleaseClientShots(clock ShotClock) Released {
 
 // releaseShot builds the record of a shot that leaves on this tick. The shot
 // asks for its target alone: one that stepped out of reach since the draw is
-// shot at still, and only the blow asks for reach (SAV-1130, SAV-1132,
-// DIV-7460).
+// shot at still, and only the blow asks for reach (SAV-1130, SAV-1132).
 func (w *World) releaseShot(e Entity, c FlightClass, obs *castObs) {
 	dx, dy, _ := c.shotOffset(e.Facing)
 	w.ReleaseUnitShot(UnitShot{Shooter: e.ID, Picture: c.Projectile, Phases: w.flightInputs.Pictures[c.Projectile].Phases, OffsetX: dx, OffsetY: dy, PreMove: w.flightPreMove(obs, FlightStart{Picture: c.Projectile, Shooter: e.ID, HasShooter: true})})
