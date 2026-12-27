@@ -65,6 +65,8 @@ type talkWalk struct {
 	// none, and its button ends the talk. replied is that a reply was chosen,
 	// answered that one was sent.
 	watch, replied, answered bool
+	// event is the dialogue the walk was opened for.
+	event int32
 }
 
 // newTalkWalk is the walk of nodes in the language of src, before its place
@@ -200,6 +202,10 @@ func (w *talkWalk) follow(k int) int {
 	if row.index >= 0 {
 		n := w.nodes[w.at]
 		reply := n.Replies[row.index]
+		// Asked at the click too: a page turn alone sends no command to ask it.
+		if !w.met(reply) {
+			return w.at + 1
+		}
 		clear(w.seen)
 		w.done[[2]int{n.ID, row.index}] = true
 		w.chosen(reply)
@@ -280,6 +286,7 @@ func (mw *mapWorld) openDialogueFile(file mod.Dialogue, idx int) bool {
 	m := mw.mission
 	m.open, m.kind, m.payload, m.part = true, ui.NoticeDialogue, nil, 0
 	m.dialogue = mw.mapWalk(file.Nodes)
+	m.dialogue.event = mapload.InteractiveEvent(idx)
 	m.dialogue.watch = mw.watches()
 	m.dialogueAudience = mw.eventAudience(idx)
 	if who := m.turn.open.Who; who != 0 && m.state != nil {
@@ -308,9 +315,10 @@ func dialogueNodePortrait(speaks bool) bool { return speaks }
 // offer row's is, and a condition pair is asked of the world's one pair
 // evaluator through the check subscripts the script compiled, a pair naming a
 // condition node the script does not have failing. A reply queues one
-// run-instant for each action and one set-variable for a once reply's mark. In a
-// session followReply shares a directed page turn without taking the answer.
-// If the player leaves, another player can still answer.
+// run-instant for each action and one set-variable for a once reply's mark,
+// behind its conditions (guardReply). In a session followReply shares a directed
+// page turn without taking the answer. If the player leaves, another player can
+// still answer.
 func (mw *mapWorld) mapWalk(nodes []mod.DialogueNode) *talkWalk {
 	m := mw.mission
 	w := newTalkWalk(m.src, nodes)
@@ -319,9 +327,8 @@ func (mw *mapWorld) mapWalk(nodes []mod.DialogueNode) *talkWalk {
 			hero := herokind.Of(m.dialogueAudience.HeroMage, m.dialogueAudience.HeroFemale)
 			return innState{audience: &offerAudience{hero: hero}}.holds(c.OfferCondition())
 		}
-		left, lok := m.state.CheckOf[uint32(c.Left)]
-		right, rok := m.state.CheckOf[uint32(c.Right)]
-		return lok && rok && mw.world.ConditionHolds(sim.ScriptPair{Left: left, Right: right, Cmp: int32(c.Cmp), Used: true})
+		p, ok := mw.dialoguePair(c)
+		return ok && mw.world.ConditionHolds(p)
 	}
 	w.spent = func(r mod.DialogueReply) bool {
 		mark := int32(r.Mark)
@@ -330,6 +337,7 @@ func (mw *mapWorld) mapWalk(nodes []mod.DialogueNode) *talkWalk {
 		})
 	}
 	w.chosen = func(r mod.DialogueReply) {
+		defer mw.guardReply(w, r, len(mw.pending))
 		send := func(c sim.Command) { mw.pending = append(mw.pending, c) }
 		if d := m.turn.open; d.Event != 0 {
 			w.replied = true
@@ -350,6 +358,35 @@ func (mw *mapWorld) mapWalk(nodes []mod.DialogueNode) *talkWalk {
 		}
 	}
 	return w
+}
+
+// dialoguePair is the script pair of condition c, false where the script does
+// not have a node it names.
+func (mw *mapWorld) dialoguePair(c mod.DialogueCondition) (sim.ScriptPair, bool) {
+	left, lok := mw.mission.state.CheckOf[uint32(c.Left)]
+	right, rok := mw.mission.state.CheckOf[uint32(c.Right)]
+	return sim.ScriptPair{Left: left, Right: right, Cmp: int32(c.Cmp), Used: true}, lok && rok
+}
+
+// guardReply puts the script conditions of r before the commands it queued from
+// first on, so the world asks them again as they apply. A reply that queued
+// nothing has nothing to hold back, and a hero condition cannot change.
+func (mw *mapWorld) guardReply(w *talkWalk, r mod.DialogueReply, first int) {
+	queued := len(mw.pending) - first
+	if queued == 0 {
+		return
+	}
+	var pairs []sim.ScriptPair
+	for _, c := range r.When {
+		if p, ok := mw.dialoguePair(c); ok && c.Hero == "" {
+			pairs = append(pairs, p)
+		}
+	}
+	guards := make([]sim.Command, len(pairs))
+	for i, p := range pairs {
+		guards[i] = sim.ReplyCondition(missionLocalSlot(mw), p, w.event, w.at+1, len(pairs)-1-i+queued)
+	}
+	mw.pending = slices.Insert(mw.pending, first, guards...)
 }
 
 // nodePage is the push for page n of the open dialogue: its words and the

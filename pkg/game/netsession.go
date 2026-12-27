@@ -360,7 +360,7 @@ func (f *FrontEnd) netIdentity(file sessionFile, doc []byte, id uint64) uint64 {
 	return id
 }
 
-const netProtocol = "/4"
+const netProtocol = "/5"
 
 // newNetGame reads the character file a network game tells the other peer.
 func (f *FrontEnd) newNetGame(file sessionFile, host bool) (*netGame, error) {

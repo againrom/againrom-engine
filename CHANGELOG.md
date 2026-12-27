@@ -133,6 +133,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Open a mod window from its button or assign it a shortcut in Keys. When several mods share a button, choose one from the list.
 - [BASE] See up to three mod readouts on the map. Hide them together or separately in Game Options.
 - [BASE] Settings of a mod can change during a mission. Shared ones are in the game options under Mods, those of a hero under the button beside his card. They stay after a save and go on to the next mission; in a network game the host changes the shared ones.
+- [BASE] A dialogue reply whose condition has ended no longer pays its reward; the page is shown again with the replies you can still take.
 
 ### For map makers and modders
 

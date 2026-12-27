@@ -462,6 +462,8 @@ type Report struct {
 	Round RoundEnd
 	// Runes names each change of a teamplay rune in this step.
 	Runes []RuneEvent
+	// RefusedReplies are the conditions that dropped a dialogue reply this step.
+	RefusedReplies []Command
 }
 
 // StepReported is Step with all observations reported. StepObserved is this
@@ -485,7 +487,7 @@ func StepTimed(w *World, cmds []Command, deals DealSource, part func(StepPart)) 
 		AreaPaints: obs.paints, Damages: obs.damages, Fallen: obs.fallen, Relocations: obs.relocations, CreatedActors: obs.createdActors,
 		FlightStarts: obs.flightStarts, ProjectilePhases: obs.projectilePhases, ProjectileMarks: obs.projectileMarks, PurseCredits: obs.purseCredits,
 		ItemGrants: obs.itemGrants, Undressed: obs.undressed, Visits: obs.visits, SackPickups: obs.sackPickups, Settled: obs.settled,
-		Round: obs.round, Runes: obs.runes, CharacterSaves: obs.characterSaves}
+		Round: obs.round, Runes: obs.runes, CharacterSaves: obs.characterSaves, RefusedReplies: obs.refused}
 }
 
 // StepWithdrawalTraced is Step with the successful phase-6 withdrawal

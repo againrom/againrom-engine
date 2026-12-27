@@ -4801,6 +4801,9 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	// a run that does not are the same run, tick for tick and digest for
 	// digest.
 	mw.settleAnswers()
+	for _, c := range report.RefusedReplies {
+		mw.reopenRefused(c)
+	}
 	mw.settleNotices(messageStep)
 	mw.observePickups(report.SackPickups)
 	// The odometers advance for the tick that just ran, AFTER the step and

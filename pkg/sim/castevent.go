@@ -157,6 +157,7 @@ type castObs struct {
 	settled          []CommandSettled
 	round            RoundEnd
 	runes            []RuneEvent
+	refused          []Command
 	// fan is the victims of the spray a weapon has just fired, for its record.
 	fan []CastVictim
 	// deals is where the deal commands of this step read their lists.

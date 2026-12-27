@@ -212,4 +212,7 @@ var commandKinds = [256]CommandClass{
 	KindAnswerDialogue: {
 		Known: true, Pending: true, PlayerScoped: true, Player: CommandPlayerAlways,
 	},
+	KindReplyCondition: {
+		Known: true, Pending: true, PlayerScoped: true, Player: CommandPlayerAlways,
+	},
 }

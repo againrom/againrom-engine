@@ -3,6 +3,7 @@ package game
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -14,6 +15,7 @@ import (
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
+	"againrom/pkg/scriptprofile"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -104,8 +106,8 @@ func TestChoosingAReplyRunsItsOutcomeThroughTheCommand(t *testing.T) {
 	if _, _, open := v.NoticeState(); open {
 		t.Fatal("a reply with no next node left the dialogue open")
 	}
-	if len(mw.pending) != 1 || mw.pending[0] != sim.RunInstant(2) {
-		t.Fatalf("pending %v, want the one run-instant", mw.pending)
+	if len(mw.pending) != 2 || mw.pending[0].Kind != sim.KindReplyCondition || mw.pending[1] != sim.RunInstant(2) {
+		t.Fatalf("pending %v, want the reply's condition and its one run-instant", mw.pending)
 	}
 	if mw.world.Purse(1) != gold {
 		t.Fatal("the gold changed before the world stepped")
@@ -479,4 +481,120 @@ when = [{ left = 3, right = 5, cmp = 0 }]
 	if _, _, open := v.NoticeState(); open || len(mw.pending) != 0 {
 		t.Fatalf("the one reply that leads round: open %v pending %v", open, mw.pending)
 	}
+}
+
+func TestExpiredDialogueReplyPaysNothing(t *testing.T) {
+	const dialogue = `[[node]]
+id = 1
+en = "Offer."
+
+[[reply]]
+en = "Take gold."
+when = [{ left = 3, right = 4, cmp = 3 }]
+once = true
+mark = 140
+do = [12, 13]
+
+[[reply]]
+en = "Leave."
+`
+	event := mapload.InteractiveEvent(0)
+	open := func(t *testing.T, payer uint32, network bool) *mapWorld {
+		s, err := sim.NewExtendedScript(sim.ScriptROM1, 150, []sim.ScriptCheck{
+			{Op: sim.ScriptCheckAlive, Register: 0, Unit: sim.EntityID(payer), HasUnit: true},
+			{Op: sim.ScriptCheckConstant, Register: 1, Args: [10]int32{1}},
+			{Op: sim.ScriptCheckVariable, Register: 2, Args: [10]int32{scriptprofile.FirstTickRegister}},
+			{Op: sim.ScriptCheckConstant, Register: 3, Args: [10]int32{3}},
+		}, []sim.ScriptInstant{
+			{Op: sim.ScriptInstantMessage, Args: [10]int32{event, 1}},
+			{Op: sim.ScriptInstantGiveMoney, Args: [10]int32{100}, HasPlayer: true, Player: payer},
+			{Op: sim.ScriptInstantSetVariable, Args: [10]int32{141, 7}},
+		}, []sim.ScriptTrigger{{Instants: [4]int32{-1, -1, -1, -1}, Once: true, Actions: []int32{0},
+			Conditions: []sim.ScriptPair{{Left: 0, Right: 1, Cmp: sim.ScriptCmpEQ, Used: true}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := worldFixtureMap()
+		w, err := sim.NewScriptedWorld(1, sim.Bounds{Width: worldFixtureW, Height: worldFixtureH},
+			sim.ModeCanonical, make([]byte, worldFixtureW*worldFixtureH), []sim.Entity{
+				{ID: 1, X: 10, Y: 10, HP: 50, MaxHP: 50, Owner: sim.SelfSlot},
+				{ID: 2, X: 12, Y: 10, HP: 50, MaxHP: 50, Owner: 2},
+			}, s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if network {
+			w.SeatHuman(sim.SelfSlot)
+			w.SeatHuman(2)
+		}
+		v := worldFixtureViewer(t, m)
+		v.SetFont(missionFont())
+		return openMission(&Mission{Number: 7, Map: m, World: w,
+			Raises: []mapload.ScriptRaise{{Latch: 0, Event: event}}, Dialogues: []string{"elder"},
+			ActionOf: map[uint32]int32{12: 1, 13: 2}, CheckOf: map[uint32]int32{3: 2, 4: 3},
+		}, nil, nil, v, missionSource{dialogueFilePath(7, "elder"): []byte(dialogue)}, nil, nil)
+	}
+	ended := func(mw *mapWorld) bool { return mw.world.ScriptRegister(scriptprofile.FirstTickRegister) >= 5 }
+	refused := func(t *testing.T, mw *mapWorld, payer, gold uint32) {
+		t.Helper()
+		if mw.world.Purse(payer) != gold || mw.world.ScriptRegister(140) != 0 || mw.world.ScriptRegister(141) != 0 {
+			t.Errorf("paid: purse %d, mark %d, variable %d", mw.world.Purse(payer), mw.world.ScriptRegister(140), mw.world.ScriptRegister(141))
+		}
+		if d := mw.mission.dialogue; !mw.mission.open || len(d.rows) != 1 || d.rows[0].text != "Leave." {
+			t.Errorf("open %v, dialogue %+v, want only the reply that holds", mw.mission.open, d)
+		}
+	}
+
+	t.Run("the condition ends before the command runs", func(t *testing.T) {
+		host, guest := open(t, 2, true), open(t, 2, true)
+		bus := NewLoopbackTransport([]uint32{sim.SelfSlot, 2})
+		if err := host.attachLockstep(sim.SelfSlot, bus.Endpoint(sim.SelfSlot)); err != nil {
+			t.Fatal(err)
+		}
+		if err := guest.attachLockstep(2, bus.Endpoint(2)); err != nil {
+			t.Fatal(err)
+		}
+		turns := func(n int) {
+			for range n {
+				host.tryLockstepTurn()
+				guest.tryLockstepTurn()
+			}
+			if m, bad := bus.Mismatch(); bad {
+				t.Fatalf("desync at turn %d: %x vs %x", m.Turn, m.HashA, m.HashB)
+			}
+		}
+		for i := 0; i < 10 && !guest.mission.open; i++ {
+			turns(1)
+		}
+		gold := guest.world.Purse(2)
+		guest.advanceNotice(ui.NoticeReply1)
+		held := slices.Clone(guest.pending)
+		guest.pending = guest.pending[:0]
+		for !ended(guest) {
+			turns(1)
+		}
+		guest.pending = append(guest.pending, held...)
+		turns(2 * LockstepCommandDelay)
+		refused(t, guest, 2, gold)
+		if host.world.Purse(2) != gold || host.world.Hash() != guest.world.Hash() {
+			t.Errorf("host purse %d, hashes %x and %x", host.world.Purse(2), host.world.Hash(), guest.world.Hash())
+		}
+		if !host.mission.open || !host.mission.dialogue.watch || host.mission.turn.open.Taken != 0 {
+			t.Errorf("host: open %v, turn %+v", host.mission.open, host.mission.turn.open)
+		}
+	})
+
+	t.Run("the condition ends before the click", func(t *testing.T) {
+		mw := open(t, sim.SelfSlot, false)
+		missionSteps(mw, 16)
+		gold := mw.world.Purse(sim.SelfSlot)
+		for !ended(mw) {
+			missionSteps(mw, 16)
+		}
+		mw.advanceNotice(ui.NoticeReply1)
+		if len(mw.pending) != 0 {
+			t.Fatalf("pending %v, want none", mw.pending)
+		}
+		refused(t, mw, sim.SelfSlot, gold)
+	})
 }

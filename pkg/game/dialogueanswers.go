@@ -137,6 +137,43 @@ func (mw *mapWorld) settleAnswers() {
 	})
 }
 
+// reopenRefused shows the player whose reply the world dropped that page again,
+// with the replies that hold now.
+func (mw *mapWorld) reopenRefused(c sim.Command) {
+	m := mw.mission
+	if m == nil || c.Player != missionLocalSlot(mw) {
+		return
+	}
+	event, page := c.ReplyAsked()
+	idx, ok := mapload.InteractiveIndex(event)
+	if !ok {
+		return
+	}
+	var d sim.RaisedDialogue
+	if mw.lockstep != nil {
+		for _, r := range mw.world.RaisedDialogues() {
+			if r.Event == event && r.Raised >= d.Raised {
+				d = r
+			}
+		}
+		// Only the newest raise: an older one he answered would pay him again.
+		if d.Event == 0 || d.Taken != 0 && d.Taken != c.Player || d.Who != 0 && d.Who != c.Player {
+			return
+		}
+	}
+	if m.open && (m.dialogue == nil || m.dialogue.event != event) {
+		// Another window stands: the refused talk waits its turn.
+		delete(m.turn.shown, raiseKey{event, d.Raised})
+		mw.queueMessage(event)
+		return
+	}
+	if file, _, ok := mw.readInteractive(idx); ok {
+		m.turn.open = d
+		mw.openDialogueFile(file, idx)
+		mw.view.PageDialogue(mw.nodePage(page))
+	}
+}
+
 // askAgain raises for a player who enters a running map the dialogues no one
 // has answered yet.
 func (mw *mapWorld) askAgain() {

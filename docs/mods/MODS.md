@@ -4116,7 +4116,9 @@ default, or `"disabled"`, greyed and not choosable) and `once = true` with
 editor shows the variable's number, see "Variables"). A reply holds as
 many conditions and actions as an extended trigger, 64 of each: all its
 conditions must hold (there is no OR group), and its actions run in list
-order, then the once mark. A long `when` or `do` list may run over several
+order, then the once mark. The condition pairs are asked again when the reply
+is taken: a reply that no longer holds does nothing, and the player sees the
+page with the replies that hold. A long `when` or `do` list may run over several
 lines inside its brackets. In the Dialog window
 an open reply shows every condition row and every action row, built as the
 trigger window builds them, with Add condition, Add action and each row's

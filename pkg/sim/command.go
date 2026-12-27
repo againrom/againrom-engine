@@ -304,6 +304,16 @@ func ShowDialoguePage(player uint32, d RaisedDialogue, page uint16) Command {
 	return c
 }
 
+// ReplyCondition is condition p of player's reply on page of the dialogue event.
+// It stands before the reply's next following commands.
+func ReplyCondition(player uint32, p ScriptPair, event int32, page, following int) Command {
+	return Command{Kind: KindReplyCondition, Player: player, X: p.Left, Y: p.Right,
+		Group: uint32(event), Spell: uint16((page-1)<<8) | uint16(p.Cmp), Item: uint32(following)}
+}
+
+// ReplyAsked is the dialogue event and page a ReplyCondition names.
+func (c Command) ReplyAsked() (event int32, page int) { return int32(c.Group), int(c.Spell>>8) + 1 }
+
 // PassDialogue says that player cannot show the interactive dialogue d.
 func PassDialogue(player uint32, d RaisedDialogue) Command {
 	c := AnswerDialogue(player, d)

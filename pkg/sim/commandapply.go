@@ -16,7 +16,12 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 	var runs *orderRuns
 	places := w.repeatedPlaces(cmds)
 	defer func() { w.attackIssued = false }()
+	// dropped is where the commands of a refused reply end.
+	dropped := 0
 	for k, c := range cmds {
+		if k < dropped {
+			continue
+		}
 		w.attackIssued = c.Kind == KindAttack && !w.game.orders.attackCutsLoadedTurn
 		if runs == nil {
 			runs = newOrderRuns(len(cmds))
@@ -51,6 +56,15 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 		}
 		if c.Kind == KindAnswerDialogue {
 			w.answerDialogue(c)
+			continue
+		}
+		if c.Kind == KindReplyCondition {
+			if !w.ConditionHolds(ScriptPair{Left: c.X, Right: c.Y, Cmp: int32(c.Spell & 0xff), Used: true}) {
+				dropped = k + 1 + int(c.Item)
+				if obs != nil {
+					obs.refused = append(obs.refused, c)
+				}
+			}
 			continue
 		}
 		if c.Kind == KindSetVariable {

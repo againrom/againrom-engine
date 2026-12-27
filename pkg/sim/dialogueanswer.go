@@ -12,6 +12,10 @@ import (
 // answer. The command applies before entity lookup.
 const KindAnswerDialogue uint8 = 0x54
 
+// KindReplyCondition asks a reply's condition again where its commands apply, so
+// every computer judges the same data. Where it fails, those commands are dropped.
+const KindReplyCondition uint8 = 0x55
+
 // maxRaisedDialogues is how many raised dialogues a session keeps before the
 // oldest one whose talk is over goes. One that waits for its answer and the last
 // a player answered stay past it: each dialogue of the map waits once at most.
