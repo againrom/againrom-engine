@@ -59,7 +59,11 @@ func currentMissionCityParty(world *sim.World, state *SnapshotSAVDocument, party
 		if !bound || !living[id] {
 			continue
 		}
-		actors = append(actors, cityActorEntityBinding{Entity: id, PartyID: member.ID})
+		actor := cityActorEntityBinding{Entity: id, PartyID: member.ID}
+		for _, p := range member.Positions {
+			actor.added = append(actor.added, p.Reference)
+		}
+		actors = append(actors, actor)
 	}
 	graph, err := captureCityObjectTopologyFromSaved(registry, actors)
 	if err != nil {

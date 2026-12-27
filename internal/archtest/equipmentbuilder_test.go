@@ -66,7 +66,7 @@ func TestEquipmentEditorAndStockUseSharedBuilders(t *testing.T) {
 			return true
 		}
 		for i, name := range value.Names {
-			if name.Name != "ItemSlots" && name.Name != "AnchorSlots" {
+			if name.Name != "ItemSlots" && name.Name != "DrawSlots" {
 				continue
 			}
 			count++

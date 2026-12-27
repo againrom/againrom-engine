@@ -146,7 +146,7 @@ type InnQuest struct {
 	// than one unit; empty means one unit each (R2-ENGINE-3970).
 	PrizeCounts []uint16 `json:",omitempty"`
 	Ready       bool     `json:",omitempty"`
-	// Enchant is the worn slot 1..12 the last prize was copied from, the
+	// Enchant is the worn slot the last prize was copied from, the
 	// enchant entry (R2-ENGINE-3890); zero when the list has none.
 	Enchant uint8 `json:",omitempty"`
 	// Ally is the ally entry's word, class word OR level byte shifted 8
@@ -222,7 +222,7 @@ func (r innRecords) validate() error {
 	for _, q := range rows {
 		if !validInnQuest(q) || q.State > innOffered || q.Owner == 0 || q.Progress > q.Count ||
 			len(q.Prizes) > 254 || len(q.PrizeCounts) != 0 && len(q.PrizeCounts) != len(q.Prizes) ||
-			q.Enchant > EquipSlots || q.Enchant != 0 && len(q.Prizes) == 0 || q.Ally != 0 && !q.Ready || q.Ready && q.State != innFinished || !q.Ready && len(q.Prizes) > 0 {
+			q.Enchant != 0 && len(q.Prizes) == 0 || q.Ally != 0 && !q.Ready || q.Ready && q.State != innFinished || !q.Ready && len(q.Prizes) > 0 {
 			return fmt.Errorf("sim: invalid inn quest for player %d at inn %d", q.Owner, q.Giver)
 		}
 		for _, u := range q.Prizes {

@@ -45,6 +45,9 @@ type cityPartyObjectRoots struct {
 	PartyID []byte
 	Pack    []sim.SavedObjectID
 	Worn    [sim.EquipSlots]sim.SavedObjectID
+	// added holds the object of each added place, in the order of the member's
+	// Positions and zero for none. It is nil when no place has an object.
+	added []sim.SavedObjectID
 }
 
 func (r *cityPartyObjectRoots) itemIDs(yield func(sim.SavedObjectID) bool) {
@@ -53,7 +56,16 @@ func (r *cityPartyObjectRoots) itemIDs(yield func(sim.SavedObjectID) bool) {
 			return
 		}
 	}
+	r.wornIDs(yield)
+}
+
+func (r *cityPartyObjectRoots) wornIDs(yield func(sim.SavedObjectID) bool) {
 	for _, id := range sim.Worn(&r.Worn) {
+		if !yield(id) {
+			return
+		}
+	}
+	for _, id := range r.added {
 		if !yield(id) {
 			return
 		}
@@ -80,6 +92,8 @@ type cityActorEntityBinding struct {
 	Entity  sim.EntityID
 	PartyID string
 	Books   [sim.BookWireSlots]sim.SavedObjectID
+	// added are the objects worn in added places.
+	added []sim.SavedObjectID
 }
 
 func cityItemTopologyByID(items []cityItemTopology, id sim.SavedObjectID) *cityItemTopology {
@@ -113,7 +127,7 @@ func (g *cityObjectTopology) Clone() *cityObjectTopology {
 	n.Roots = slices.Clone(g.Roots)
 	for i := range n.Roots {
 		n.Roots[i].PartyID = slices.Clone(g.Roots[i].PartyID)
-		n.Roots[i].Pack = slices.Clone(g.Roots[i].Pack)
+		n.Roots[i].Pack, n.Roots[i].added = slices.Clone(g.Roots[i].Pack), slices.Clone(g.Roots[i].added)
 	}
 	n.Books = slices.Clone(g.Books)
 	for i := range n.Books {
@@ -195,7 +209,7 @@ func (g *cityObjectTopology) Validate() error {
 		}
 	}
 	for _, row := range g.Roots {
-		if err := cityTopologyCount(&count, len(row.Pack)+len(row.Worn)); err != nil {
+		if err := cityTopologyCount(&count, len(row.Pack)+len(row.Worn)+len(row.added)); err != nil {
 			return err
 		}
 		if err := cityTopologyParty(row.PartyID); err != nil {
@@ -665,6 +679,19 @@ func captureCityObjectTopologyFromSaved(objects *sim.SavedObjects, actors []city
 		}
 		g.Roots[index].Worn[root.Owner.Slot-1] = root.ID
 		selected[root.ID] = true
+	}
+
+	for _, actor := range actors {
+		root := &g.Roots[byEntity[actor.Entity]]
+		for i, id := range actor.added {
+			if items[id] == nil || items[id].Retired {
+				continue
+			}
+			if root.added == nil {
+				root.added = make([]sim.SavedObjectID, len(actor.added))
+			}
+			root.added[i], selected[id] = id, true
+		}
 	}
 
 	usedEffects, usedSpells := make(map[sim.SavedObjectID]bool), make(map[sim.SavedObjectID]bool)

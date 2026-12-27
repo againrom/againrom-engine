@@ -12,10 +12,11 @@ package sim
 // applies without the check; a guard whose carried stacks, equipped items or
 // owner purse no longer match refuses the command.
 type DealGuard struct {
-	Carried  []ItemStack
-	Equipped [EquipSlots]ItemInstance
-	Purse    int64
-	CheckEq  bool
+	Positions []Position `json:",omitempty"`
+	Carried   []ItemStack
+	Equipped  [EquipSlots]ItemInstance
+	Purse     int64
+	CheckEq   bool
 }
 
 // PackTake is what one Shop deal takes out of the pack of another unit of the
@@ -137,6 +138,9 @@ func (w *World) guardOK(hero EntityID, g *DealGuard) bool {
 		return false
 	}
 	if g.CheckEq {
+		if !SamePositions(w.positions[hero], g.Positions) {
+			return false
+		}
 		eq, ok := w.EquippedItems(hero)
 		if !ok {
 			return false

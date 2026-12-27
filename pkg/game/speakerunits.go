@@ -55,6 +55,9 @@ type speakerPlacement struct {
 	fig    figureID
 	class  int32
 	tier   int
+	// alive is whether the world holds the person id alive.
+	alive bool
+	id    sim.EntityID
 }
 
 // speakerUnits are the units of one map a bound record can name, by script
@@ -223,6 +226,7 @@ func (c speakerCast) unit(u data.NPCUnit) (speakerPlacement, data.Equipment, boo
 			if c.worn != nil {
 				eq = c.worn(id)
 			}
+			p.alive, p.id = true, id
 		}
 		p.fig = c.drawnAs(id, p.fig)
 	}

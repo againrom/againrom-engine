@@ -315,6 +315,7 @@ func (w *World) restoreCurrentPolicy(p CurrentWorldPolicy) error {
 	if !p.ObjectCarrier {
 		sackIDs := w.SackRuntimeIDs()
 		w.savedObjects = nil
+		w.settlePositions()
 		w.carried = slices.Clone(w.carried)
 		for i := range w.carried {
 			w.carried[i] = cloneStacks(w.carried[i])

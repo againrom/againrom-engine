@@ -5,7 +5,7 @@ import "fmt"
 // WornHolder is the holder of a worn-equipment change: a World actor or a town
 // city object. It stores an item's Spell where it keeps it; when a change
 // touches the Spell is the transaction's rule, one for both games. The slot is
-// the one-based equipment slot the item leaves or enters. The slot and
+// the one-based place the item leaves or enters. The slot and
 // container writes stay with the caller.
 type WornHolder interface {
 	// DropWeaponSpell stores item as holding no Spell.
@@ -21,7 +21,7 @@ type WornHolder interface {
 // the slot is no equipment slot or h refuses the Spell write; item then keeps
 // whatever h already wrote.
 func TakeOffWorn(h WornHolder, slot int, item ItemInstance) (ItemInstance, bool) {
-	if slot < 1 || slot > EquipSlots {
+	if slot < 1 || slot > lastWornSlot {
 		return item, false
 	}
 	if item.SourceEquipment.Class != SourceWeapon || !item.SourceEquipment.Spell.Present {
@@ -36,7 +36,7 @@ func TakeOffWorn(h WornHolder, slot int, item ItemInstance) (ItemInstance, bool)
 // R2-ENGINE-5709); a script hand-over, a join and a SAVE build nothing (ITEM-212). It returns
 // the item to place and whether a Spell was built.
 func WearWorn(h WornHolder, slot int, item ItemInstance) (ItemInstance, bool) {
-	if slot < 1 || slot > EquipSlots || item.Empty() || item.SourceEquipment.Spell.Present {
+	if slot < 1 || slot > lastWornSlot || item.Empty() || item.SourceEquipment.Spell.Present {
 		return item, false
 	}
 	built := h.BuildWeaponSpell(slot, &item)

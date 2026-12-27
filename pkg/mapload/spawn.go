@@ -1375,7 +1375,9 @@ func wearRowCells(names []string, who rowWearer, t *Table) (worn [sim.EquipSlots
 			s, item, resolveErr := resolveShieldCell(names[cellShield], t)
 			at.Err = resolveErr
 			if resolveErr == nil {
-				if slot, ok := data.EquipSlotFor(s.Code); !ok {
+				if _, added := PositionFor(t, item.Code); added {
+					at.Err = errors.New("party wear position omitted from placed dress")
+				} else if slot, ok := data.EquipSlotFor(s.Code); !ok {
 					at.Err = errNoEquipSlot
 				} else if who.wears(item, t) && (worn[cellWeapon].Empty() || WeaponAllowsShield(CodeOf(worn[cellWeapon]), t)) {
 					worn[slot-1], at.Slot = item, slot
@@ -1406,7 +1408,9 @@ func wearRowCells(names []string, who rowWearer, t *Table) (worn [sim.EquipSlots
 			}
 			continue //
 		}
-		if slot, ok := data.EquipSlotFor(a.Code); ok && who.wears(item, t) {
+		if _, added := PositionFor(t, item.Code); added {
+			at.Err = errors.New("party wear position omitted from placed dress")
+		} else if slot, ok := data.EquipSlotFor(a.Code); ok && who.wears(item, t) {
 			// The piece a later one displaces goes into the container
 			// (ITEM-HUMEQ-030).
 			if !worn[slot-1].Empty() {
@@ -1728,13 +1732,9 @@ type ModItem struct {
 	StandInRow  uint8
 	// Price is the shop price of one unit; Stock puts one unit on every shop's
 	// armour shelf.
-	Price int32
-	Stock bool
-	// Layer is LayerUnder or LayerOver for a clothing layer, zero for an
-	// ordinary item; Anchor is the equipment slot, 1 to 12, a layer is placed
-	// against.
-	Layer  int8
-	Anchor uint8
+	Price    int32
+	Stock    bool
+	Position mod.WearPosition
 	// Treasure marks a sell-only carried item: no shop shelves it, and a
 	// save holds its own code, as no original item stands in for it.
 	Treasure bool

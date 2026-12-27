@@ -57,9 +57,6 @@ func thingCode(r mod.ItemRow, t *mapload.Table) (data.ItemCode, *itemClass, erro
 		if it.Treasure {
 			continue
 		}
-		if it.Layer != 0 {
-			return bad(r.BaseLine, "base %q is a clothing layer, which has no tier or material of its own", r.Base)
-		}
 		if own = it.ItemCode() == code || slices.Contains(data.OwnMaterialsOf(class.base, row, shape), material); own {
 			break
 		}

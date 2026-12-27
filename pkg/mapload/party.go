@@ -93,7 +93,7 @@ func clonePartyMember(in PartyMember) PartyMember {
 	}
 	out.Carried = append([]uint16(nil), in.Carried...)
 	out.CarriedItems = cloneItemInstances(in.CarriedItems)
-	out.Layers = append([]uint16(nil), in.Layers...)
+	out.Positions = sim.ClonePositions(in.Positions)
 	out.WornItems = cloneItemEquipment(in.WornItems)
 	if in.Weapon != nil {
 		weapon := *in.Weapon

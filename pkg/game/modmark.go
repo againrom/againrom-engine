@@ -14,6 +14,7 @@ import (
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/rules"
+	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
 
@@ -30,10 +31,8 @@ type modMark struct {
 	mod.SetRecord
 	Domain []modMarkObject `json:"domain,omitempty"`
 	// Items are the document objects that hold a mod item's stand-in.
-	Items []modMarkItem `json:"items,omitempty"`
-	// Layers are the clothing layers party members wear. The document holds
-	// the pack unit of each as an ordinary item; only the leaf says it is worn.
-	Layers []modMarkLayer `json:"layers,omitempty"`
+	Items     []modMarkItem     `json:"items,omitempty"`
+	Positions []modMarkPosition `json:"positions,omitempty"`
 	// Globals are the campaign store of mod globals by mod; in a mission
 	// save, the values the mission entered with.
 	Globals map[string][]modMarkGlobal `json:"globals,omitempty"`
@@ -50,33 +49,54 @@ type modMark struct {
 	// derived from its wins.
 	Locations []modMarkLocation `json:"locations,omitzero"`
 	// Coded are the mod items by the codes the save's records hold; absent
-	// from an older save, which names its item objects and layers alone.
+	// from an older save, which names its item objects alone.
 	Coded *[]modMarkName `json:"names,omitempty"`
 }
 
-// modMarkLayer is one worn clothing layer: the party member's identity, the
-// layer item's own code, and the mod and key that declare the item.
-type modMarkLayer struct {
-	Member string `json:"member"`
-	Code   uint16 `json:"code"`
-	Mod    string `json:"mod,omitempty"`
-	Key    string `json:"key,omitempty"`
+type modMarkPosition struct {
+	Member string
+	Roster sim.EntityID `json:"roster,omitempty"`
+	modMarkItem
+	Position sim.Position
+	// Marked is the Inn enchant builder's mark, which an item's own record
+	// does not hold.
+	Marked bool `json:"marked,omitempty"`
 }
 
-// modMarkLayers lists the layers a party wears, member by member, limited to
-// those each member's pack still backs.
-func modMarkLayers(party []mapload.PartyMember, t *mapload.Table) []modMarkLayer {
-	var out []modMarkLayer
+func (s Snapshot) markedPositions(t *mapload.Table) []modMarkPosition {
+	list := modMarkPositions(s.Party, t)
+	var ids []sim.EntityID
+	for id, p := range s.CurrentRoster {
+		if len(p.Positions) > 0 {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	for _, id := range ids {
+		party := []mapload.PartyMember{s.CurrentRoster[id]}
+		mapload.NameParty(party)
+		for _, mark := range modMarkPositions(party, t) {
+			mark.Roster = id
+			list = append(list, mark)
+		}
+	}
+	return list
+}
+
+func modMarkPositions(party []mapload.PartyMember, t *mapload.Table) []modMarkPosition {
+	var out []modMarkPosition
 	for _, p := range party {
-		for _, code := range mapload.MemberLayers(p, t) {
-			m, _ := mapload.LayerItem(t, code)
-			out = append(out, modMarkLayer{Member: p.ID, Code: code, Mod: m.Mod, Key: m.Key})
+		for _, pos := range p.Positions {
+			item := pos.Item
+			m, _ := mapload.ModItemOf(tableModContext(t).Items, mapload.CodeOf(item))
+			mark := modMarkItem{Code: item.Code, Mod: m.Mod, Key: m.Key, Own: item.Own, MaterialMod: m.MaterialMod, Material: m.Material}
+			out = append(out, modMarkPosition{Member: p.ID, modMarkItem: mark, Position: pos, Marked: item.InnMarked()})
 		}
 	}
 	return out
 }
 
-// modItemByKey is the active mod item a stamped item or layer names: the item
+// modItemByKey is the active mod item a stamped item or position names: the item
 // its mod declares under its key now. A weapon declares one item per material
 // and shape, so the saved code's material and shape choose among them.
 func modItemByKey(items []mapload.ModItem, modID, key string, saved uint16) (mapload.ModItem, bool) {
@@ -100,35 +120,61 @@ func modItemByKey(items []mapload.ModItem, modID, key string, saved uint16) (map
 	return row, row.Code != 0
 }
 
-// applyModLayers puts the layers of a mark on the restored party. Each layer
-// must name a member of the party and an item an active mod adds as a layer.
-// Under changed mods a layer takes the code its mod and key have now, and one
-// no active mod adds is left off and returned.
-func applyModLayers(party []mapload.PartyMember, layers []modMarkLayer, items []mapload.ModItem, changed bool) ([]modMarkLayer, error) {
-	if len(layers) == 0 {
+// applyModPositions gives each member list names the worn items it names, each
+// under the slot its key has now, whatever the numbers were. An item whose
+// position is gone goes to his pack.
+func applyModPositions(party []mapload.PartyMember, list []modMarkPosition, items []mapload.ModItem, changed bool) ([]modMarkPosition, error) {
+	if len(list) == 0 {
 		return nil, nil
 	}
 	mapload.NameParty(party)
-	var off []modMarkLayer
-	for _, l := range layers {
+	var off []modMarkPosition
+	seen := map[[2]string]bool{}
+	worn := map[int][]sim.Position{}
+	for _, l := range list {
 		i := slices.IndexFunc(party, func(p mapload.PartyMember) bool { return p.ID == l.Member })
-		if changed {
-			m, _ := modItemByKey(items, l.Mod, l.Key, l.Code)
-			l.Code = m.Code
+		pos := l.Position
+		k := [2]string{l.Member, pos.Key}
+		if i < 0 || pos.Key == "" || seen[k] || pos.Item.Empty() || pos.Item.Code != l.Code || pos.Item.Own != l.Own || pos.Item.ObjectID != 0 {
+			return nil, modMarkRefusal("invalid wear position %q on %q", pos.Key, l.Member)
 		}
-		if _, isLayer := mapload.LayerItemIn(items, l.Code); !isLayer {
-			if changed && i >= 0 {
-				off = append(off, l)
-				continue
+		seen[k] = true
+		p := &party[i]
+		m, ok := l.now(items)
+		if !ok || m.Position.Key != pos.Key {
+			if !changed {
+				return nil, modMarkRefusal("the mod mark names unavailable wear position %q", pos.Key)
 			}
-			return nil, modMarkRefusal("the mod mark names layer item %#04x, which no active mod adds as a layer", l.Code)
+			off, worn[i] = append(off, l), sim.WithPosition(worn[i], sim.Position{})
+			if ok {
+				x := pos.Item
+				x.Code, x.Own = m.Code, m.Own
+				packLostPosition(p, x)
+			}
+			continue
 		}
-		if i < 0 {
-			return nil, modMarkRefusal("the mod mark puts a layer on party member %q, whom the save does not have", l.Member)
-		}
-		party[i].Layers = append(party[i].Layers, l.Code)
+		pos.Slot = m.Position.Slot
+		pos.Item.Code, pos.Item.Own = m.Code, m.Own
+		pos.Item = pos.Item.WithInnMarked(l.Marked)
+		worn[i] = sim.WithPosition(worn[i], pos)
+	}
+	for i, positions := range worn {
+		party[i].Positions = positions
 	}
 	return off, nil
+}
+
+// packLostPosition puts x, whose worn position no mod has any more, in p's pack.
+func packLostPosition(p *mapload.PartyMember, x sim.ItemInstance) {
+	p.CarriedItems = append(p.CarriedItems, x)
+	p.Carried = append(p.Carried, x.Code)
+	if c := p.Carry; c != nil {
+		c.ItemInstances = append(c.ItemInstances, x)
+		c.Items = append(c.Items, x.Code)
+		if c.OrderedStacks != nil {
+			c.OrderedStacks = append(c.OrderedStacks, sim.StackItem(x, 1))
+		}
+	}
 }
 
 // modMarkItem is one item object of the document that holds the stand-in of a
@@ -172,22 +218,22 @@ func (m modMarkItem) now(items []mapload.ModItem) (mapload.ModItem, bool) {
 	return mapload.ModItemOf(items, data.WideCode(row.Code, material.Own))
 }
 
-// keyed reports that every stamped item and layer names its key.
+// keyed reports that every stamped item and position names its key.
 func (m modMark) keyed() bool {
 	return !slices.ContainsFunc(m.Items, func(i modMarkItem) bool { return i.Key == "" && i.Own == 0 }) &&
-		!slices.ContainsFunc(m.Layers, func(l modMarkLayer) bool { return l.Key == "" })
+		!slices.ContainsFunc(m.Positions, func(l modMarkPosition) bool { return l.Key == "" })
 }
 
-// resolves is whether items hold every item and layer m names.
+// resolves is whether items hold every item and position m names.
 func (m modMark) resolves(items []mapload.ModItem) bool {
 	for _, i := range m.Items {
 		if _, ok := i.now(items); !ok {
 			return false
 		}
 	}
-	for _, l := range m.Layers {
-		item, _ := modItemByKey(items, l.Mod, l.Key, l.Code)
-		if _, ok := mapload.LayerItemIn(items, item.Code); !ok {
+	for _, l := range m.Positions {
+		item, ok := l.now(items)
+		if !ok || item.Position.Key != l.Position.Key {
 			return false
 		}
 	}
@@ -334,7 +380,7 @@ func projectModDomain(doc *sav.DocumentData) ([]modMarkObject, error) {
 // values go into the AgainromMods leaf, beside the campaign store of mod
 // globals and document registers, the reports and the registry dead.
 // Without an active mod set the document is left exactly as it is.
-func markDocumentForMods(doc *sav.DocumentData, set mod.Set, items []mapload.ModItem, layers []modMarkLayer, globals modGlobalStore, documents modRegisterStore, reports modReportStore, locations characterLocations, dead ...string) error {
+func markDocumentForMods(doc *sav.DocumentData, set mod.Set, items []mapload.ModItem, layers []modMarkPosition, globals modGlobalStore, documents modRegisterStore, reports modReportStore, locations characterLocations, dead ...string) error {
 	if set.Empty() {
 		return nil
 	}
@@ -347,7 +393,7 @@ func markDocumentForMods(doc *sav.DocumentData, set mod.Set, items []mapload.Mod
 		return err
 	}
 	itemWordsAlone(doc)
-	mark := modMark{Format: modMarkFormat, SetDigest: set.Digest(), SetRecord: set.Record(), Domain: domain, Items: standIns, Layers: layers,
+	mark := modMark{Format: modMarkFormat, SetDigest: set.Digest(), SetRecord: set.Record(), Domain: domain, Items: standIns, Positions: layers,
 		Globals: globalKind.mark(globals), Documents: registerKind.mark(documents), Reports: reports.mark(), Dead: slices.Clone(dead), Locations: markLocations(locations),
 		Coded: modMarkNames(items)}
 	payload, err := json.Marshal(mark)
@@ -384,7 +430,7 @@ func markHoldsOwnItems(doc sav.DocumentData) bool {
 	if err != nil || !ok {
 		return false
 	}
-	if len(mark.Documents) != 0 || liveRegistersHoldState(doc) {
+	if len(mark.Positions) != 0 || len(mark.Documents) != 0 || liveRegistersHoldState(doc) {
 		return true
 	}
 	if len(mark.Locations) != 0 {
@@ -503,7 +549,7 @@ func applyModMark(saved []byte, ctx mapload.ModContext, skills rules.Rules) (mod
 	if !marked {
 		return modMarkLoad{saved: saved}, nil
 	}
-	load := modMarkLoad{saved: saved, layers: mark.Layers, changed: changed}
+	load := modMarkLoad{saved: saved, layers: mark.Positions, changed: changed}
 	globals, err := globalKind.unmark(mark.Globals)
 	if err != nil {
 		return modMarkLoad{}, modMarkRefusal("%v", err)
@@ -602,11 +648,11 @@ func admitModMark(mark modMark, present bool, ctx mapload.ModContext, admits fun
 }
 
 // modMarkLoad is what a save's mod mark gives its LOAD: the bytes to read and
-// the worn layers. changed is a save admitted under mods that differ from its
+// the worn positions. changed is a save admitted under mods that differ from its
 // own; lowered and gone are what the active mods no longer hold.
 type modMarkLoad struct {
 	saved   []byte
-	layers  []modMarkLayer
+	layers  []modMarkPosition
 	changed bool
 	// globals is the campaign store of mod globals the mark holds, as the
 	// active mods admit it.

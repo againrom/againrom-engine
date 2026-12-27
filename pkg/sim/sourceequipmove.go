@@ -215,6 +215,16 @@ func (w *World) sourcePutCarriedTraced(i int, item ItemInstance, trace *sourceEq
 	return true
 }
 
+// sourceWearSlot is the place unit i wears item in: the added one its rule
+// names, else the slot of the item itself.
+func (w *World) sourceWearSlot(i int, item ItemInstance) (int, bool) {
+	slot, ok := sourceEquipmentSlot(item, w.entities[i].SourceNow())
+	if key, at := w.addedPlace(i, item); key != "" {
+		return at, ok && at > EquipSlots
+	}
+	return slot, ok
+}
+
 func sourceEquipmentSlot(item ItemInstance, actor SourceActor) (int, bool) {
 	s := item.SourceEquipment
 	if item.Empty() || !item.WeightPresent || s.EffectsUnsupported || s.Validate() != nil {
@@ -313,9 +323,14 @@ func (w *World) sourceRemoveEquipment(i, slot int) (ItemInstance, bool) {
 }
 
 func (w *World) sourceRemoveEquipmentTraced(i, slot int, trace *sourceEquipmentTrace, ticket uint32) (ItemInstance, bool) {
-	item := w.equipment[i][slot-1].Clone()
+	item := w.wornItem(i, slot)
+	if slot > EquipSlots {
+		if item = w.sourceConstructItem(item); !w.bindConstructedRow(item) {
+			return ItemInstance{}, false
+		}
+	}
 	actual, valid := sourceEquipmentSlot(item, w.entities[i].SourceNow())
-	if !valid || actual != slot {
+	if !valid || slot <= EquipSlots && actual != slot {
 		return ItemInstance{}, false
 	}
 	if !w.takeWornObject(i, slot, item) {
@@ -327,8 +342,8 @@ func (w *World) sourceRemoveEquipmentTraced(i, slot int, trace *sourceEquipmentT
 			return ItemInstance{}, false
 		}
 		w.sourceEquipmentDefence(i, item, -1)
-		if item.SourceEquipment.Class == SourceArmor {
-			w.equipment[i][slot-1] = ItemInstance{}
+		if item.SourceEquipment.Class == SourceArmor && !w.clearWorn(i, slot) {
+			return ItemInstance{}, false
 		}
 		if !w.sourceEquipmentEffects(i, item, -1) {
 			return ItemInstance{}, false
@@ -351,7 +366,9 @@ func (w *World) sourceRemoveEquipmentTraced(i, slot int, trace *sourceEquipmentT
 			return ItemInstance{}, false
 		}
 	}
-	w.equipment[i][slot-1] = ItemInstance{}
+	if !w.clearWorn(i, slot) {
+		return ItemInstance{}, false
+	}
 	trace.detachWorn(slot - 1)
 	if slot == 1 {
 		syncWeaponItem(&w.entities[i], ItemInstance{})
@@ -361,7 +378,7 @@ func (w *World) sourceRemoveEquipmentTraced(i, slot int, trace *sourceEquipmentT
 
 func (w *World) sourceAttachEquipmentTraced(i int, item ItemInstance, trace *sourceEquipmentTrace, ticket uint32) (ItemInstance, uint32, bool) {
 	item = w.sourceConstructItem(item)
-	slot, valid := sourceEquipmentSlot(item, w.entities[i].SourceNow())
+	slot, valid := w.sourceWearSlot(i, item)
 	if !valid || !w.bindConstructedRow(item) {
 		return ItemInstance{}, 0, false
 	}
@@ -370,7 +387,7 @@ func (w *World) sourceAttachEquipmentTraced(i int, item ItemInstance, trace *sou
 	}
 	var displaced ItemInstance
 	var displacedTicket uint32
-	if !w.equipment[i][slot-1].Empty() {
+	if !w.wornItem(i, slot).Empty() {
 		var ok bool
 		displacedTicket = trace.take(SourceEquipmentWorn, slot-1, false)
 		displaced, ok = w.sourceRemoveEquipmentTraced(i, slot, trace, displacedTicket)
@@ -408,10 +425,9 @@ func (w *World) sourceAttachEquipmentTraced(i int, item ItemInstance, trace *sou
 		item = row.Value.Instance()
 	}
 	trace.currentSpell(ticket, &item)
-	if !w.putWornObject(i, slot, item) {
+	if !w.wearItem(i, slot, item) {
 		return ItemInstance{}, 0, false
 	}
-	w.equipment[i][slot-1] = item
 	trace.put(ticket, SourceEquipmentWorn, slot-1)
 	if slot == 1 {
 		syncWeaponItem(&w.entities[i], item)
@@ -448,7 +464,7 @@ func (w *World) sourceEquipCommandTraced(i, index int, trace *sourceEquipmentTra
 		return false
 	}
 	item := w.sourceConstructItem(w.carried[i][index].Instance())
-	if _, ok := sourceEquipmentSlot(item, w.entities[i].SourceNow()); !ok {
+	if _, ok := w.sourceWearSlot(i, item); !ok {
 		return false
 	}
 	a := &w.entities[i].ActorLoad
@@ -494,7 +510,7 @@ func (w *World) sourceUnequipCommand(i, slot int, toPack bool) (ItemInstance, bo
 }
 
 func (w *World) sourceUnequipCommandTraced(i, slot int, toPack bool, trace *sourceEquipmentTrace) (ItemInstance, bool) {
-	if !w.sourceMutationReady(i) || slot < 1 || slot > EquipSlots || !w.hasActorContainer(i) {
+	if !w.sourceMutationReady(i) || slot < 1 || slot > lastWornSlot || !w.hasActorContainer(i) {
 		return ItemInstance{}, false
 	}
 	ticket := trace.take(SourceEquipmentWorn, slot-1, false)
@@ -536,7 +552,7 @@ func (w *World) sourceTerminalLoot(i int, x, y int32, validCell bool) bool {
 		w.newPack(i)
 		w.syncSavedPack(i)
 	}
-	for at, item := range wornInOrder(&w.equipment[i], slotSecond) {
+	for at, item := range wornInOrder(&w.equipment[i], slotSecond, w.positions[w.entities[i].ID]...) {
 		slot := at + 1
 		if item.Empty() || slot >= 3 && e.ActorLoad.Source.Class != 2 {
 			continue

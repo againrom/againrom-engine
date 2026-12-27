@@ -114,11 +114,6 @@ func (t *shopController) withCityShopMutation(action shopAct) ui.TownAction {
 	n.sess.Town.cityObjects = projection.graph
 	result, err := action(&n)
 	if err == nil {
-		// A worn layer is a unit the pack backs: a pack that gave it up takes
-		// it off, so buying the item back does not wear it again.
-		for i := range n.sess.Carried {
-			n.sess.Carried[i].Layers = mapload.MemberLayers(n.sess.Carried[i], n.in.Table)
-		}
 		n.sess.Town.cityObjects, err = prepareCityPartyBookChanges(n.sess.Town.cityObjects, t.sess.Carried, n.sess.Carried, n.in.Table)
 	}
 	if err == nil {
@@ -417,6 +412,14 @@ func (t *shopController) cityShopSetNode(id sim.SavedObjectID, value sim.ItemIns
 				v := value.Clone()
 				v.ObjectID = worn[at].ObjectID
 				worn[at], changed = v, true
+			}
+		}
+		for j, p := range next.Positions {
+			if p.Reference == id {
+				v := value.Clone()
+				v.ObjectID = 0
+				next.Positions[j].Item = v
+				changed = true
 			}
 		}
 		if changed {
@@ -853,17 +856,24 @@ func (t *shopController) cityShopFollowReceipt(incoming ShopItem, next mapload.P
 type cityBody struct {
 	*shopController
 	member int
-	// counts are the units each worn node held before the change.
+	// counts are the units each worn node held before the change, added the
+	// nodes of the added places by slot.
 	counts map[sim.SavedObjectID]uint32
+	added  map[int]sim.SavedObjectID
 }
 
 func (g cityGoods) body() (wornGoods, error) {
-	b := cityBody{shopController: g.shopController, member: g.shopMemberIndex(), counts: map[sim.SavedObjectID]uint32{}}
+	b := cityBody{shopController: g.shopController, member: g.shopMemberIndex(), counts: map[sim.SavedObjectID]uint32{}, added: map[int]sim.SavedObjectID{}}
 	root, err := cityMutationParty(g.sess.Town.cityObjects, g.sess.Carried[b.member].ID)
 	if err != nil {
 		return nil, err
 	}
-	for _, id := range sim.Worn(&root.Worn) {
+	for _, p := range g.sess.Carried[b.member].Positions {
+		if p.Reference != 0 && slices.Contains(root.added, p.Reference) {
+			b.added[p.Slot] = p.Reference
+		}
+	}
+	for id := range root.wornIDs {
 		if id != 0 {
 			if b.counts[id], err = g.cityShopNodeCount(id); err != nil {
 				return nil, err
@@ -879,8 +889,15 @@ func (b cityBody) offBody(slot int, value sim.ItemInstance) (ShopItem, error) {
 	if err != nil {
 		return ShopItem{}, err
 	}
-	id, count := root.Worn[slot-1], uint32(1)
+	id := b.added[slot]
+	if slot <= sim.EquipSlots {
+		id = root.Worn[slot-1]
+	}
+	count := uint32(1)
 	from := cityItemLocation{PartyID: b.sess.Carried[b.member].ID, Kind: cityItemWorn, Index: slot - 1}
+	if slot > sim.EquipSlots {
+		from = cityItemLocation{}
+	}
 	minted := id == 0
 	if minted {
 		// A node minted from the taken-off value holds no Spell edge.
@@ -905,6 +922,17 @@ func (b cityBody) offBody(slot int, value sim.ItemInstance) (ShopItem, error) {
 }
 
 func (b cityBody) onBody(slot int, item ShopItem) error {
+	if slot > sim.EquipSlots {
+		member := &b.sess.Carried[b.member]
+		for _, p := range member.Positions {
+			if p.Slot == slot {
+				p.Reference, p.Handle = item.CityID, 0
+				member.Positions = sim.WithPosition(member.Positions, p)
+				break
+			}
+		}
+		return nil
+	}
 	member := b.sess.Carried[b.member]
 	g, err := moveCityItemRoot(b.sess.Town.cityObjects, item.CityID, cityItemLocation{}, cityItemLocation{PartyID: member.ID, Kind: cityItemWorn, Index: slot - 1})
 	if err != nil {

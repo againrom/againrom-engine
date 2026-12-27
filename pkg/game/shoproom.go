@@ -130,7 +130,7 @@ func syncShopWornCodes(before mapload.PartyMember, member *mapload.PartyMember, 
 	if member == nil {
 		return
 	}
-	member.Regeared = member.Regeared || mapload.WearDerives(mapload.MemberItemEquipment(before, table), items)
+	member.Regeared = member.Regeared || !sim.SamePositions(before.Positions, member.Positions) || mapload.WearDerives(mapload.MemberItemEquipment(before, table), items)
 	var codes [sim.EquipSlots]uint16
 	for i := range sim.Worn(&items) {
 		codes[i] = items[i].Code
@@ -224,7 +224,7 @@ func (t *shopController) shopWear(code data.ItemCode) (slot int, ok bool, action
 	}
 	if !t.shopHasActorContainer() {
 		worn := t.shopWornItemSlots(t.shopMemberIndex())
-		if worn != nil && (!worn[slot-1].Empty() ||
+		if worn != nil && (t.shopWears(slot) ||
 			slot == 1 && !worn[1].Empty() && mapload.WeaponBlocksShield(code, t.in.Table) ||
 			slot == 2 && t.shopShieldDisplacesWeapon()) {
 			return 0, false, ui.TownAction{}
@@ -234,9 +234,6 @@ func (t *shopController) shopWear(code data.ItemCode) (slot int, ok bool, action
 }
 
 func (t *shopController) shopWearInstance(item sim.ItemInstance) (int, bool, ui.TownAction) {
-	if _, layer := mapload.LayerItem(t.in.Table, item.Code); layer {
-		return 0, false, ui.TownAction{}
-	}
 	m := t.shopPartyMember(t.shopMemberIndex())
 	if m == nil || !mapload.HasSourceActor(*m) {
 		return t.shopWear(mapload.CodeOf(item))
@@ -252,9 +249,12 @@ func (t *shopController) shopWearInstance(item sim.ItemInstance) (int, bool, ui.
 }
 
 // sourceWearSlot is the slot a member who keeps an original save's state
-// wears item in: a saved concrete object's own slot, not its appearance-code
-// class; false for none.
+// wears item in: the place a mod gives it, else a saved concrete object's own
+// slot, not its appearance-code class; false for none.
 func sourceWearSlot(item sim.ItemInstance, table *mapload.Table) (int, bool) {
+	if m, ok := mapload.PositionFor(table, item.Code); ok {
+		return m.Position.Slot, true
+	}
 	item = mapload.SourceConstructedItem(item, table)
 	slot := 0
 	switch item.SourceEquipment.Class {

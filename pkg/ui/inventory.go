@@ -154,6 +154,7 @@ type InventorySubject struct {
 	// on the composed doll can expose its normal tooltip. Interactive dolls
 	// continue to use SlotMask's strict topmost-pixel ownership.
 	HoverSlotMask *SlotMask
+	Extra         []WornCell
 	Slots         [12]*image.RGBA
 	SlotInfo      [12][]string
 	Pack          []*image.RGBA
@@ -395,6 +396,10 @@ func RenderWorn(s InventorySubject) *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, size.X, size.Y))
 	drawFrame(img, panelFrame(image.Rectangle{Max: size}, invFill, invBorder))
 
+	if len(s.Extra) > 0 {
+		drawWornCells(img, wornCells(s.Slots, s.SlotInfo, s.Extra, img.Bounds().Inset(invPad), false))
+		return img
+	}
 	for i, box := range wornSlotRects() {
 		drawInventoryCell(img, box, s.Slots[i], invCellBorder)
 	}
@@ -806,6 +811,11 @@ func (v *Viewer) wornBox() (image.Rectangle, bool) {
 	if !v.hudShown(hudPanelWorn) || !v.inventoryEligible() {
 		return image.Rectangle{}, false
 	}
+	if len(v.invSubject.Extra) > 0 {
+		size := wornBoxSize()
+		x := max(0, v.frameW-sidebarWidth-size.X)
+		return image.Rect(x, invPad, x+size.X, invPad+size.Y), true
+	}
 	return wornBoxRect(image.Pt(v.frameW, v.frameH))
 }
 
@@ -1202,6 +1212,10 @@ func (v *Viewer) wornHover() DollHover {
 		return DollHover{}
 	}
 	d := DollHover{Info: v.invSubject.SlotInfo, Tip: v.itemTip()}
+	if s := v.invSubject; len(s.Extra) > 0 {
+		d.Worn = wornCells(s.Slots, s.SlotInfo, s.Extra, box.Inset(invPad), false)
+		return d
+	}
 	for i, r := range wornSlotRects() {
 		d.Cells[i] = r.Add(box.Min)
 	}
@@ -1270,7 +1284,7 @@ func (v *Viewer) dollHoverOver(mask *SlotMask) DollHover {
 	if !ok {
 		return DollHover{}
 	}
-	return DollHover{At: characterPaneFigureOrigin(box), Clip: characterPaneFigureRect(box), Mask: mask,
+	return DollHover{At: characterPaneFigureOrigin(box), Clip: characterPaneFigureRect(box), Mask: mask, Worn: v.invSubject.Extra,
 		Info: v.invSubject.SlotInfo, Tip: v.itemTip()}
 }
 

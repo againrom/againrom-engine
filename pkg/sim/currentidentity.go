@@ -50,6 +50,13 @@ func (w *World) RestoreActorIdentities(ids map[EntityID]EntityID, floor *uint64)
 		}
 	}
 	n.remapHeldSpells(ids)
+	if len(n.positions) > 0 {
+		moved := make(map[EntityID][]Position, len(n.positions))
+		for id, list := range n.positions {
+			moved[ids[id]] = list
+		}
+		n.positions = moved
+	}
 	n.sortRemovedNativeBases()
 	for i, body := range n.deadBodies {
 		n.deadBodies[i] = formedBody(body)

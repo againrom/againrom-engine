@@ -1,187 +1,122 @@
 package game
 
 import (
-	"slices"
-	"strings"
-	"testing"
-
+	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
+	"againrom/pkg/sim"
+	"testing"
 )
 
-func layerRow(key, slot, standIn, placement, anchor string) mod.ItemRow {
+func positionRow(key, slot, standIn, position string) mod.ItemRow {
 	r := testRow(key, slot, standIn)
-	r.Layer = placement
-	r.Anchor, r.AnchorNo = anchor, mod.AnchorSlots[anchor]
+	r.Position = position
 	return r
 }
 
-func TestSetModItemsCarriesTheLayerPlacement(t *testing.T) {
+func TestSetModItemsCarriesThePosition(t *testing.T) {
 	tab := fixtureItemTable(30, 5, 5)
-	under := layerRow("g", "body", "Soft Mail", mod.LayerUnder, "body")
-	cloak := layerRow("c", "shield", "Buckler", mod.LayerOver, "body")
-	plain := testRow("p", "head", "Cap")
-	if err := itemFront(tab).SetModItems(mod.ItemData{Rows: []mod.ItemRow{under, cloak, plain}}); err != nil {
+	rows := []mod.ItemRow{positionRow("g", "body", "Soft Mail", "gambeson"), positionRow("c", "shield", "Buckler", "cloak"), testRow("p", "head", "Cap")}
+	if err := itemFront(tab).SetModItems(mod.ItemData{Rows: rows}); err != nil {
 		t.Fatal(err)
 	}
-	items := tab.Mods.Items
-	if len(items) != 3 {
-		t.Fatalf("%+v", items)
-	}
-	if items[0].Layer != mapload.LayerUnder || items[0].Anchor != uint8(mod.AnchorSlots["body"]) ||
-		items[1].Layer != mapload.LayerOver || items[1].Anchor != uint8(mod.AnchorSlots["body"]) ||
-		items[2].Layer != 0 || items[2].Anchor != 0 {
-		t.Fatalf("placement %+v", items)
-	}
-	if got, ok := mapload.LayerItem(tab, items[1].Code); !ok || got.Key != "c" {
-		t.Fatalf("LayerItem of the cloak: %+v %v", got, ok)
-	}
-	if _, ok := mapload.LayerItem(tab, items[2].Code); ok {
-		t.Fatal("an ordinary item answers as a layer")
-	}
-	if _, ok := mapload.LayerItem(tab, 0x0a0f); ok {
-		t.Fatal("an original item answers as a layer")
-	}
-	if _, ok := mapload.LayerItem(nil, items[0].Code); ok {
-		t.Fatal("a nil table answers a layer")
-	}
-}
-
-func TestActiveLayersKeepsOnlyWhatThePackBacks(t *testing.T) {
-	for _, c := range []struct {
-		name            string
-		layers, carried []uint16
-		want            []uint16
-	}{
-		{"none worn", nil, []uint16{1, 2}, nil},
-		{"all backed", []uint16{1, 2}, []uint16{2, 1, 9}, []uint16{1, 2}},
-		{"one sold", []uint16{1, 2}, []uint16{2}, []uint16{2}},
-		{"every unit counted once", []uint16{1, 1}, []uint16{1}, []uint16{1}},
-		{"two units two layers", []uint16{1, 1}, []uint16{1, 1}, []uint16{1, 1}},
-		{"empty pack", []uint16{1}, nil, []uint16{}},
-	} {
-		got := mapload.ActiveLayers(c.layers, c.carried)
-		if !slices.Equal(got, c.want) || (c.want == nil) != (got == nil) {
-			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+	for i, r := range rows {
+		got, ok := mapload.PositionFor(tab, tab.Mods.Items[i].Code)
+		if ok != (r.Position != "") || got.Position.Key != r.Position {
+			t.Fatalf("row %d: %+v", i, got)
 		}
 	}
 }
 
-func TestWearLayerReplacesTheLayerAtTheSameAnchorAndDepth(t *testing.T) {
-	tab := fixtureItemTable(30, 5, 5)
-	rows := []mod.ItemRow{
-		layerRow("a", "body", "Soft Mail", mod.LayerUnder, "body"),
-		layerRow("b", "body", "Soft Mail", mod.LayerUnder, "body"),
-		layerRow("c", "shield", "Buckler", mod.LayerOver, "body"),
-		layerRow("d", "shield", "Buckler", mod.LayerOver, "legs"),
-	}
-	if err := itemFront(tab).SetModItems(mod.ItemData{Rows: rows}); err != nil {
-		t.Fatal(err)
-	}
-	it := tab.Mods.Items
-	worn := wearLayer(nil, it[0], tab)
-	worn = wearLayer(worn, it[2], tab)
-	worn = wearLayer(worn, it[3], tab)
-	if !slices.Equal(worn, []uint16{it[0].Code, it[2].Code, it[3].Code}) {
-		t.Fatalf("three different places: %v", worn)
-	}
-	worn = wearLayer(worn, it[1], tab)
-	if !slices.Equal(worn, []uint16{it[2].Code, it[3].Code, it[1].Code}) {
-		t.Fatalf("a second under layer at the body replaces the first: %v", worn)
-	}
-}
-
-func TestTheModMarkCarriesLayersAndRefusesBadOnes(t *testing.T) {
+func TestTheModMarkCarriesPositionsAndRefusesBadOnes(t *testing.T) {
 	doc, err := sav.DecodeDocumentData(modTestSAV(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	set := modTestSet(150)
-	layers := []modMarkLayer{{Member: "hero", Code: 0x071f}, {Member: "hero", Code: 0x0210}}
-	if err := markDocumentForMods(&doc, set, nil, layers, nil, nil, nil, nil); err != nil {
+	tab := fixtureItemTable(30, 5, 5)
+	if err := itemFront(tab).SetModItems(mod.ItemData{Rows: []mod.ItemRow{positionRow("g", "body", "Soft Mail", "gambeson"), positionRow("c", "shield", "Buckler", "cloak")}}); err != nil {
+		t.Fatal(err)
+	}
+	m, n := tab.Mods.Items[0], tab.Mods.Items[1]
+	p := sim.Position{Key: m.Position.Key, Slot: m.Position.Slot, Item: sim.PlainItem(m.Code)}
+	q := sim.Position{Key: n.Position.Key, Slot: n.Position.Slot, Item: sim.PlainItem(n.Code).WithInnMarked(true)}
+	party := []mapload.PartyMember{{ID: "hero", Positions: []sim.Position{p, q}}}
+	list := modMarkPositions(party, tab)
+	if err := markDocumentForMods(&doc, modTestSet(150), tab.Mods.Items, list, nil, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	mark, present, err := readModMark(doc)
-	if err != nil || !present || !slices.Equal(mark.Layers, layers) {
-		t.Fatalf("the mark holds %+v %v %v", mark.Layers, present, err)
+	if err != nil || !present || len(mark.Positions) != 2 || !markHoldsOwnItems(doc) {
+		t.Fatalf("%+v %v", mark, err)
 	}
-	plain, err := sav.DecodeDocumentData(modTestSAV(t))
+	party[0].Positions = nil
+	if _, err := applyModPositions(party, mark.Positions, tab.Mods.Items, false); err != nil || !sim.SamePositions(party[0].Positions, []sim.Position{p, q}) {
+		t.Fatal(err)
+	}
+	if _, err := applyModPositions(nil, list, tab.Mods.Items, true); err == nil {
+		t.Fatal("accepted missing member")
+	}
+	if _, err := applyModPositions(party, list, nil, false); err == nil {
+		t.Fatal("accepted missing item")
+	}
+	if _, err := applyModPositions(party, append(list, list...), tab.Mods.Items, false); err == nil {
+		t.Fatal("accepted duplicate position")
+	}
+	// An edited mod swaps the numbers of the places and later drops the first.
+	m.Position.Slot, n.Position.Slot = n.Position.Slot, m.Position.Slot
+	if _, err := applyModPositions(party, list, []mapload.ModItem{m, n}, true); err != nil || len(party[0].Positions) != 2 ||
+		sim.Positioned(party[0].Positions, m.Position.Slot).Code != m.Code || !sim.Positioned(party[0].Positions, n.Position.Slot).InnMarked() {
+		t.Fatalf("renumbered places: %v %+v", err, party[0].Positions)
+	}
+	m.Position = mod.WearPosition{}
+	off, err := applyModPositions(party, list, []mapload.ModItem{m, n}, true)
+	if err != nil || len(off) != 1 || len(party[0].Positions) != 1 || party[0].Positions[0].Key != q.Key || len(party[0].CarriedItems) != 1 || party[0].CarriedItems[0].Code != m.Code {
+		t.Fatalf("removed position: %v %+v", err, party)
+	}
+}
+
+// Two party members wear one object of the town in added places. The mission's
+// graph holds one object with an occurrence for each, and the way back to the
+// town keeps it one.
+func TestTownAndMissionKeepOneObjectWornTwice(t *testing.T) {
+	tab := fixtureItemTable(30, 5, 5)
+	if err := itemFront(tab).SetModItems(mod.ItemData{Rows: []mod.ItemRow{positionRow("g", "body", "Soft Mail", "gambeson")}}); err != nil {
+		t.Fatal(err)
+	}
+	m := tab.Mods.Items[0]
+	place := sim.Position{Key: m.Position.Key, Slot: m.Position.Slot, Item: mapload.MakeItem(data.ItemCode(m.Code), tab), Reference: 4}
+	party := []mapload.PartyMember{{ID: "hero", Positions: []sim.Position{place}}, {ID: "friend", Positions: []sim.Position{place}}}
+	ids := []sim.EntityID{7, 8}
+	w, err := sim.NewStockedWorld(17, sim.Bounds{Width: 16, Height: 16}, sim.ModeCanonical, sim.Terrain{},
+		[]sim.Entity{{ID: 7, HP: 10, MaxHP: 10}, {ID: 8, X: 3, HP: 10, MaxHP: 10}}, nil, sim.Relations{}, nil,
+		[]sim.Stock{{ID: 7, Positions: party[0].Positions}, {ID: 8, Positions: party[1].Positions}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := markDocumentForMods(&plain, set, nil, nil, nil, nil, nil, nil); err != nil {
+	ms := &Mission{World: w, Party: party}
+	ms.Start.IDs = ids
+	if err := seedCurrentCityObjects(ms, nil, tab, nil); err != nil {
 		t.Fatal(err)
 	}
-	if m, _, _ := readModMark(plain); len(m.Layers) != 0 {
-		t.Fatalf("layers recorded without any: %+v", m.Layers)
+	a, b := w.Positions(7), w.Positions(8)
+	if len(a) != 1 || len(b) != 1 || a[0].Reference == 0 || a[0].Reference != b[0].Reference || a[0].Handle == 0 || a[0].Handle == b[0].Handle {
+		t.Fatalf("the mission holds %+v and %+v", a, b)
 	}
-
-	items := []mapload.ModItem{
-		{Code: 0x071f, Layer: mapload.LayerUnder, Anchor: 7},
-		{Code: 0x0210, Layer: mapload.LayerOver, Anchor: 7},
-		{Code: 0x0720},
+	if _, _, err := savedDetachedObjects(w, w.SavedObjects()); err != nil {
+		t.Fatal("SAVE refuses the worn objects:", err)
 	}
-	party := []mapload.PartyMember{{ID: "hero"}, {ID: "player:ann"}}
-	if _, err := applyModLayers(party, layers, items, false); err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(party[0].Layers, []uint16{0x071f, 0x0210}) || len(party[1].Layers) != 0 {
-		t.Fatalf("applied %+v", party)
-	}
-	for _, c := range []struct {
-		name   string
-		layers []modMarkLayer
-		want   string
-	}{
-		{"an item that is no layer", []modMarkLayer{{Member: "hero", Code: 0x0720}}, "no active mod adds as a layer"},
-		{"an item no mod adds", []modMarkLayer{{Member: "hero", Code: 0x0a0f}}, "no active mod adds as a layer"},
-		{"a member the save lacks", []modMarkLayer{{Member: "ghost", Code: 0x071f}}, `"ghost"`},
-	} {
-		_, err := applyModLayers([]mapload.PartyMember{{ID: "hero"}}, c.layers, items, false)
-		if err == nil || !strings.Contains(err.Error(), c.want) {
-			t.Errorf("%s: %v", c.name, err)
-		}
-	}
-	if _, err := applyModLayers(nil, nil, nil, false); err != nil {
-		t.Fatalf("no layers: %v", err)
-	}
-	// Under changed mods a layer takes the code its mod and key have now, one
-	// no mod declares is left off and returned, and a member the save lacks is
-	// still refused.
-	now := []mapload.ModItem{{Mod: "m", Key: "slip", Code: 0x0720, Layer: mapload.LayerUnder, Anchor: 7}}
-	gone := []modMarkLayer{{Member: "hero", Code: 0x071f, Mod: "m", Key: "slip"}, {Member: "hero", Code: 0x0a0f, Mod: "m", Key: "cape"}}
-	hero := []mapload.PartyMember{{ID: "hero"}}
-	off, err := applyModLayers(hero, gone, now, true)
-	if err != nil || len(off) != 1 || off[0].Key != "cape" || !slices.Equal(hero[0].Layers, []uint16{0x0720}) {
-		t.Fatalf("changed mods: off %+v, worn %v, %v", off, hero[0].Layers, err)
-	}
-	if _, err := applyModLayers(hero, []modMarkLayer{{Member: "ghost", Code: 0x0a0f, Mod: "m", Key: "cape"}}, now, true); err == nil {
-		t.Fatal("a layer of a member the save lacks was dropped instead of refused")
+	back, graph, err := currentMissionCityParty(w, nil, party, ids, nil, tab)
+	if err != nil || len(graph.Items) != 1 || back[0].Positions[0].Reference != graph.Items[0].ID || back[1].Positions[0].Reference != graph.Items[0].ID {
+		t.Fatalf("the town holds %+v, %+v: %v", graph, back, err)
 	}
 }
 
-func TestModMarkLayersListsEveryWornLayer(t *testing.T) {
-	tab := fixtureItemTable(30, 5, 5)
-	got := modMarkLayers([]mapload.PartyMember{
-		{ID: "hero", Layers: []uint16{1, 2}, Carried: []uint16{1, 2}},
-		{ID: "b"},
-		{ID: "c", Layers: []uint16{3, 4}, Carried: []uint16{3}},
-	}, tab)
-	want := []modMarkLayer{{Member: "hero", Code: 1}, {Member: "hero", Code: 2}, {Member: "c", Code: 3}}
-	if !slices.Equal(got, want) {
-		t.Fatalf("%+v", got)
-	}
-	if modMarkLayers(nil, tab) != nil {
-		t.Fatal("layers of no party")
-	}
-}
-
-func TestClonedPartyOwnsItsLayers(t *testing.T) {
-	in := []mapload.PartyMember{{ID: "hero", Layers: []uint16{1, 2}}}
+func TestClonedPartyOwnsItsPositions(t *testing.T) {
+	in := []mapload.PartyMember{{ID: "hero", Positions: []sim.Position{{Key: "cloak", Slot: 16, Item: sim.PlainItem(1)}}}}
 	out := mapload.CloneParty(in)
-	out[0].Layers[0] = 9
-	if in[0].Layers[0] != 1 {
-		t.Fatal("a clone shares the layers of its source")
+	out[0].Positions[0].Item.Code = 9
+	if in[0].Positions[0].Item.Code != 1 {
+		t.Fatal("shared item")
 	}
 }

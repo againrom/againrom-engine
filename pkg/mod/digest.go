@@ -88,6 +88,7 @@ func (t Tree) Rest(id string, d Data) (rest string, adds bool, err error) {
 	d.Factors.Rows = slices.DeleteFunc(slices.Clone(d.Factors.Rows), func(r FactorRow) bool {
 		return r.Mod != id || r.Added != "" || own[r.Material]
 	})
+	d.Items.Positions = slices.DeleteFunc(slices.Clone(d.Items.Positions), func(p WearPosition) bool { return p.Mod != id })
 	d.Items.Rows = slices.DeleteFunc(slices.Clone(d.Items.Rows), func(r ItemRow) bool {
 		return r.Mod != id || r.Kind == ItemMaterial && own[r.Material]
 	})

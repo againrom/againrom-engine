@@ -52,6 +52,11 @@ func (w *World) actorHasSavedItems(i int) bool {
 			return true
 		}
 	}
+	for _, p := range w.positions[w.entities[i].ID] {
+		if w.savedObjects != nil && p.Handle != 0 {
+			return true
+		}
+	}
 	return false
 }
 
@@ -94,7 +99,7 @@ func (w *World) retireRemovedActorObjects(id EntityID) bool {
 }
 
 func (w *World) equipSavedNative(i, index, slot, displace int) bool {
-	if !w.sourceMutationReady(i) || index < 0 || index >= len(w.carried[i]) || slot < 1 || slot > EquipSlots || displace < 0 || displace > EquipSlots || displace == slot {
+	if !w.sourceMutationReady(i) || index < 0 || index >= len(w.carried[i]) || slot < 1 || slot > lastWornSlot || displace < 0 || displace > EquipSlots || displace == slot {
 		return false
 	}
 	before := w.beginLoadMutation(i)
@@ -103,15 +108,13 @@ func (w *World) equipSavedNative(i, index, slot, displace int) bool {
 	if !ok {
 		return false
 	}
-	held := w.equipment[i][slot-1].Clone()
+	held := w.wornItem(i, slot)
 	if !held.Empty() && !w.takeWornObject(i, slot, held) {
 		return false
 	}
-	w.equipment[i][slot-1] = ItemInstance{}
-	if !w.putWornObject(i, slot, item.Instance()) {
+	if !w.clearWorn(i, slot) || !w.wearItem(i, slot, item.Instance()) {
 		return false
 	}
-	w.equipment[i][slot-1] = item.Instance()
 	w.applyEquipmentItemState(&w.entities[i], held, item.Instance(), w.spells, w.damageObservation)
 	if slot == slotWeapon+1 {
 		syncWeaponItem(&w.entities[i], item.Instance())
@@ -142,15 +145,14 @@ func (w *World) equipSavedNative(i, index, slot, displace int) bool {
 }
 
 func (w *World) unequipSavedNative(i, slot int) bool {
-	if slot < 1 || slot > EquipSlots || !w.hasActorContainer(i) || !w.sourceMutationReady(i) || w.equipment[i][slot-1].Empty() {
+	if slot < 1 || slot > lastWornSlot || !w.hasActorContainer(i) || !w.sourceMutationReady(i) || w.wornItem(i, slot).Empty() {
 		return false
 	}
 	before := w.beginLoadMutation(i)
-	item := w.equipment[i][slot-1].Clone()
-	if !w.takeWornObject(i, slot, item) {
+	item := w.wornItem(i, slot)
+	if !w.takeWornObject(i, slot, item) || !w.clearWorn(i, slot) {
 		return false
 	}
-	w.equipment[i][slot-1] = ItemInstance{}
 	w.applyEquipmentItemState(&w.entities[i], item, ItemInstance{}, w.spells, w.damageObservation)
 	if slot == slotWeapon+1 {
 		syncWeaponItem(&w.entities[i], ItemInstance{})
@@ -300,6 +302,15 @@ func (w *World) retireSessionObject(item ItemInstance, handles ...uint64) bool {
 func (w *World) takeWornObject(i, slot int, item ItemInstance) bool {
 	if item.ObjectID == 0 {
 		return true
+	}
+	if slot > EquipSlots {
+		for _, p := range w.positions[w.entities[i].ID] {
+			if p.Slot == slot && p.Reference == item.ObjectID {
+				_, err := w.savedObjects.ImportExternal(p.Handle, w.savedObjects.stackForItem(item))
+				return err == nil
+			}
+		}
+		return false
 	}
 	_, err := w.savedObjects.TakeWhole(item.ObjectID, SavedObjectOwner{Kind: SavedOwnerActorWorn, Entity: w.entities[i].ID, Slot: uint32(slot)}, w.savedObjects.stackForItem(item))
 	return err == nil

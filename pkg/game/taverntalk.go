@@ -100,13 +100,15 @@ func (t *townScreen) tavernSpeakerCast() speakerCast {
 	party, stock := t.shopParty(), t.tavernStockActors()
 	c := tavernTalkCast(party, stock)
 	c.actors = c.actors[len(party):]
-	worn := make(map[sim.EntityID]data.Equipment, len(stock))
+	worn, layers := make(map[sim.EntityID]data.Equipment, len(stock)), map[sim.EntityID][]figureLayer{}
 	for k, unit := range stock {
 		if squad, ok := t.tavernSquad(unit.typ, 1); ok && len(squad) == 1 {
 			worn[c.actors[k].id] = mapload.PartyDoll(squad[0], t.in.Table)
+			layers[c.actors[k].id] = figureLayersFor(squad[0].Positions, t.in.Table)
 		}
 	}
 	c.worn = func(id sim.EntityID) data.Equipment { return worn[id] }
+	c.layers = func(id sim.EntityID) []figureLayer { return layers[id] }
 	return c
 }
 

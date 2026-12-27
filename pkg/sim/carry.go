@@ -172,7 +172,8 @@ func expandItems(c []ItemStack) []ItemInstance {
 // third. One type says what an actor begins with; there is no second thing
 // for a rebuild to forget.
 type Stock struct {
-	ID EntityID
+	Positions []Position `json:",omitempty"`
+	ID        EntityID
 	// A nonnil order supplies exact cells, including empty slots. It is
 	// independent of whether the actor has retained load bookkeeping.
 	OrderedStacks []ItemStack
@@ -423,7 +424,7 @@ func (w *World) holdsSomething(i int) bool {
 	if len(w.carried[i]) > 0 {
 		return true
 	}
-	for _, item := range Worn(&w.equipment[i]) {
+	for _, item := range Worn(&w.equipment[i], w.positions[w.entities[i].ID]...) {
 		if item.Code != 0 {
 			return true
 		}
@@ -521,6 +522,7 @@ func (w *World) Stock() []Stock {
 		items := expandItems(stacks)
 		worn := cloneEquipment(w.equipment[i])
 		stock := Stock{ID: w.entities[i].ID, Items: itemCodes(items), Equipped: equipmentCodes(worn)}
+		stock.Positions = w.Positions(stock.ID)
 		stock.LoadState = w.entities[i].CurrentActorLoad()
 		stock.OrderedStacks = cloneStacks(stacks)
 		if itemsHaveMetadata(items) {
@@ -567,6 +569,9 @@ func (w *World) ReplaceStock(s Stock) bool {
 	if w.savedObjects != nil || w.entities[i].ActorLoad.Source.Class != 0 {
 		n := w.sourceMutationCopy(i)
 		w = &n
+	}
+	if !w.SetPositions(s.ID, s.Positions) {
+		return false
 	}
 	w.carried[i] = held[0]
 	w.equipment[i] = worn[0]

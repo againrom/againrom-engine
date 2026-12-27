@@ -169,10 +169,9 @@ func composeInventorySubject(src entrySource, id uint32, eq data.Equipment,
 }
 
 // composeInventorySubjectLayered is composeInventorySubject with the clothing
-// layers a mod adds. A layer is painted at its anchor slot's turn in
-// data.FigureDrawOrder: an under layer just before the item worn there, an over
-// layer just after it, whether or not the slot is occupied. A layer owns no
-// slot in the mask, so a press on it starts no drag of the anchor's item.
+// layers a mod adds. A layer is painted just before the step of its position
+// in data.FigureDrawOrder, whether or not that slot is occupied, and owns the
+// pixels it leaves on top in the mask.
 func composeInventorySubjectLayered(src entrySource, id uint32, eq data.Equipment, layers []figureLayer,
 	figureDir data.FigureDir, figureFace int) (ui.InventorySubject, []string) {
 	return composeFigure(src, figureOptions{ID: id, Equipment: eq, Layers: layers,
@@ -286,15 +285,19 @@ func composeFigure(src entrySource, opt figureOptions) (ui.InventorySubject, []s
 		}
 	}
 
-	paintLayers := func(n int, depth int8) {
+	paintLayers := func(n int) {
 		for _, l := range layers {
-			if l.Anchor != n || l.Depth != depth {
+			before := l.Fighter
+			if figureDir.Mage() {
+				before = l.Mage
+			}
+			if before != n {
 				continue
 			}
 			for _, path := range l.paths(figureDir) {
 				if layer := figureRGBA(&sheets, path); layer != nil {
 					if subject.Figure != nil {
-						paintFigureLayerMasked(subject.Figure, layer, subject.SlotMask, 0)
+						paintFigureLayerMasked(subject.Figure, layer, subject.SlotMask, l.Slot)
 					}
 				} else {
 					unread = append(unread, graphicsPrefix+path)
@@ -303,13 +306,20 @@ func composeFigure(src entrySource, opt figureOptions) (ui.InventorySubject, []s
 		}
 	}
 
+	for _, l := range layers {
+		c := ui.WornCell{Slot: l.Slot}
+		if icons {
+			c.Icon, _ = loadItemIcon(src, graphicsPrefix+data.ItemIconPath(l.Code))
+		}
+		subject.Extra = append(subject.Extra, c)
+	}
 	list, _ := ReadBodyList(src)
 	steps := data.FigureDrawSteps(figureDir, list, eq)
-	first, last := figureStepSpans(steps)
+	first, _ := figureStepSpans(steps)
 	for i, st := range steps {
 		n := st.Slot
 		if first[n] == i {
-			paintLayers(n, mapload.LayerUnder)
+			paintLayers(n)
 		}
 		if occupied, _ := eq.Occupied(n); occupied {
 			code := eq.Face(n)
@@ -346,9 +356,7 @@ func composeFigure(src entrySource, opt figureOptions) (ui.InventorySubject, []s
 				}
 			}
 		}
-		if last[n] == i {
-			paintLayers(n, mapload.LayerOver)
-		}
+
 	}
 
 	subject.HoverSlotMask = hoverCoverage.hoverMask(subject.SlotMask)

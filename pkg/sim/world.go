@@ -2041,12 +2041,14 @@ type World struct {
 	// input like ghost, carried across a decode and never encoded.
 	deathItems DeathItemDraw
 	// build is install-derived input, carried across a decode (BuildRules).
-	build     BuildRules
-	safeMode  bool
-	carried   [][]ItemStack
-	equipment [][EquipSlots]ItemInstance
-	purses    [scriptprofile.MaxPlayers]int64
-	tallies   [scriptprofile.MaxPlayers]PlayerTally
+	build        BuildRules
+	safeMode     bool
+	carried      [][]ItemStack
+	positions    map[EntityID][]Position
+	positionRule func(EntityID, ItemInstance) (string, int)
+	equipment    [][EquipSlots]ItemInstance
+	purses       [scriptprofile.MaxPlayers]int64
+	tallies      [scriptprofile.MaxPlayers]PlayerTally
 	// unpaidOwners are the players whose units pay no kill or blow award
 	// (markSelfPlayers).
 	unpaidOwners [scriptprofile.MaxPlayers]bool
@@ -2788,6 +2790,11 @@ func newWorld(seed uint64, b Bounds, mode Mode, t Terrain, ents []Entity, s *Scr
 		ghost:   ghost,
 		carried: carried, equipment: equipment, script: s,
 		structures: cs,
+	}
+	for _, s := range stock {
+		if !w.SetPositions(s.ID, s.Positions) {
+			return nil, fmt.Errorf("invalid wear positions")
+		}
 	}
 	w.syncHumanSlots()
 	w.groups = w.freezeGroups(cp)

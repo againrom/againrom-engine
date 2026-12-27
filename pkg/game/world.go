@@ -579,7 +579,7 @@ type playerPage struct {
 	invFigureEquipmentItems [sim.EquipSlots]sim.ItemInstance
 	invDollGesture          bool
 
-	invLayers, invFigureLayers []uint16
+	invLayers, invFigureLayers []sim.Position
 
 	invComposedEquipment data.Equipment
 	invDollSuppressSlot  int
@@ -2937,10 +2937,6 @@ func (mw *mapWorld) enqueueEquip(idx int) {
 		mw.pending = append(mw.pending, sim.ReadBook(id, sim.ItemSlot(idx)).ForItem(item))
 		return
 	}
-	if layer, isLayer := mapload.LayerItem(mw.invParty.table, uint16(code)); isLayer {
-		mw.orderLayer(id, layer)
-		return
-	}
 	slot, ok := EquipTarget(code, mw.invParty.table)
 	if !ok {
 		return
@@ -3050,7 +3046,7 @@ func (mw *mapWorld) enqueueUnequipAt(idx, place int) {
 	if !mw.invSubjectSet {
 		return
 	}
-	if idx < 0 || idx >= sim.EquipSlots {
+	if idx < 0 || idx >= 255 {
 		return
 	}
 	id := sim.EntityID(mw.invSubject.ID)
@@ -3073,9 +3069,8 @@ func (mw *mapWorld) enqueueUnequipAt(idx, place int) {
 }
 
 func (mw *mapWorld) queueWornOrder(idx int, c sim.Command) {
-	worn, ok := mw.world.EquippedItems(c.Entity)
-	if ok && !worn[idx].Empty() {
-		mw.pending = append(mw.pending, c.ForItem(worn[idx]))
+	if item := mw.world.WornAt(c.Entity, idx+1); !item.Empty() {
+		mw.pending = append(mw.pending, c.ForItem(item))
 	}
 }
 
@@ -3115,7 +3110,7 @@ func (mw *mapWorld) materializeFallbackWeapon(at sim.PackIndex) (int, bool) {
 	code := mw.invParty.startWeapon.Code
 	grown := sim.AddToPack(items, at, mw.world.SpellGame(), mapload.MakeItem(code, mw.invParty.table))
 	mapload.DeclareCodeWeights(mw.world, mw.invParty.table, []uint16{code.Word()})
-	if !mw.world.ReplaceStock(sim.Stock{ID: id, ItemInstances: grown, EquippedItems: equipped}) {
+	if !mw.world.ReplaceStock(sim.Stock{ID: id, ItemInstances: grown, EquippedItems: equipped, Positions: mw.world.Positions(id)}) {
 		return 0, false
 	}
 	materializeStartingWeapon(mw.missionPartyMember(id))
@@ -3179,7 +3174,7 @@ func (mw *mapWorld) enqueueDrop(worn bool, idx int, x, y int32, whole ...bool) {
 	}
 	id := sim.EntityID(mw.invSubject.ID)
 	if worn {
-		if idx < 0 || idx >= sim.EquipSlots {
+		if idx < 0 || idx >= 255 {
 			return
 		}
 		// A DRAWN SLOT 1 BECOMES REAL FIRST, enqueueUnequip's own rule for the
@@ -3268,9 +3263,9 @@ func itemStateEqual(a, b sim.ItemInstance) bool {
 
 // playDollChange plays the inventory's sound for what the gesture did to the
 // figure's slots. The sound is presentation only and enters no state.
-func (mw *mapWorld) playDollChange(before, after [sim.EquipSlots]sim.ItemInstance) {
+func (mw *mapWorld) playDollChange(before, after [sim.EquipSlots]sim.ItemInstance, extra ...[]sim.Position) {
 	p := missionDollSounds
-	p.play(decideDollChange(before, after, p.mixed), func(string) {}, mw.view.PlayNamedUISound)
+	p.play(decideDollChange(before, after, p.mixed, extra...), func(string) {}, mw.view.PlayNamedUISound)
 }
 
 // weaponFallbackSpent is a PRESENT-STATE OBSERVATION with exactly one term:
@@ -3462,14 +3457,20 @@ func (mw *mapWorld) refreshEquipment() {
 	if eq == mw.invFigureEquipment && doll == mw.invParty.doll &&
 		itemEquipmentStateEqual(figureItems, mw.invFigureEquipmentItems) &&
 		fallback == mw.invSubject.WeaponFallback &&
-		slices.Equal(layers, mw.invFigureLayers) {
+		sim.SamePositions(layers, mw.invFigureLayers) {
 		mw.invFigureEquipmentItems = figureItems
 		return
 	}
 	composed, _ := composeInventoryPortraitLayered(mw.mission.src, mw.invSubject.ID, eq, figureLayersFor(layers, mw.invParty.table),
 		mw.invFigureID())
+	previousPositions := mw.invFigureLayers
 	mw.invFigureLayers, mw.invParty.doll = layers, doll
 	mw.invSubject.Figure, mw.invSubject.Slots = composed.Figure, composed.Slots
+	mw.invSubject.Extra = composed.Extra
+	for i, c := range mw.invSubject.Extra {
+		item := sim.Positioned(layers, c.Slot)
+		mw.invSubject.Extra[i].Info = itemInstanceInfoLines(item, mw.invParty.table, mw.view.Words())
+	}
 	// THE MASK MOVES WITH THE FIGURE, on the SAME reasoning as the popup text
 	// below it (1005, "the interactive doll"): a mask left standing from the
 	// PREVIOUS equipment would answer a hover or a press over the new figure
@@ -3490,7 +3491,7 @@ func (mw *mapWorld) refreshEquipment() {
 	// backs.
 	mw.invSubject.WeaponFallback = fallback
 	if gesture {
-		mw.playDollChange(mw.invFigureEquipmentItems, figureItems)
+		mw.playDollChange(mw.invFigureEquipmentItems, figureItems, previousPositions, layers)
 	}
 	mw.invFigureEquipment = eq
 	mw.invFigureEquipmentItems = figureItems
@@ -3573,7 +3574,7 @@ func (mw *mapWorld) suppressedDollSubject(want int) ui.InventorySubject {
 	eq := mw.currentFigureEquipment()
 	eq.SetCode(want, 0)
 	composed, _ := composeInventoryPortraitLayered(mw.mission.src, mw.invSubject.ID, eq,
-		figureLayersFor(mw.activeLayers(sim.EntityID(mw.invSubject.ID)), mw.invParty.table),
+		figureLayersFor(sim.WithPosition(mw.activeLayers(sim.EntityID(mw.invSubject.ID)), sim.Position{Slot: want}), mw.invParty.table),
 		mw.invFigureID())
 	return composed
 }
@@ -3635,17 +3636,18 @@ func (mw *mapWorld) rearm(settled ...sim.EntityID) {
 	eq := mw.currentEquipment()
 	items := mw.currentEquipmentItems()
 	layers := mw.activeLayers(id)
-	if eq == mw.invEquipment && itemEquipmentStateEqual(items, mw.invEquipmentItems) && !levelMoved && slices.Equal(layers, mw.invLayers) {
+	if eq == mw.invEquipment && itemEquipmentStateEqual(items, mw.invEquipmentItems) && !levelMoved && sim.SamePositions(layers, mw.invLayers) {
 		return
 	}
-	if eq == mw.invEquipment && itemEquipmentStateEqual(items, mw.invEquipmentItems) && slices.Equal(layers, mw.invLayers) &&
+	if eq == mw.invEquipment && itemEquipmentStateEqual(items, mw.invEquipmentItems) && sim.SamePositions(layers, mw.invLayers) &&
 		(mw.world.NativeTrainingNeedsProducer(id) || held && e.NativeTraining.Present && !trainingMoved) {
 		return
 	}
 	mw.invEquipment = eq
 	previous := mw.invEquipmentItems
 	mw.invEquipmentItems = items
-	derives := levelMoved || trainingMoved || !slices.Equal(layers, mw.invLayers)
+	derives := levelMoved || trainingMoved || !sim.SamePositions(layers, mw.invLayers)
+	on := mw.invLayers
 	mw.invLayers = layers
 
 	// invWeaponEverEquipped ADVANCES HERE, ahead of the call, on invSkill's
@@ -3667,7 +3669,7 @@ func (mw *mapWorld) rearm(settled ...sim.EntityID) {
 	}
 	if slices.Contains(settled, id) {
 		mw.invWeaponEverEquipped = mw.invWeaponEverEquipped || !previous[0].Empty()
-	} else if (derives || !mw.wearArmour(id, mw.invParty, mw.invWeaponEverEquipped, previous)) && !mw.rearmWorn(id, mw.invParty, mw.invWeaponEverEquipped, previous) {
+	} else if (derives || !mw.wearArmour(id, mw.invParty, mw.invWeaponEverEquipped, previous)) && !mw.rearmWorn(id, mw.invParty, mw.invWeaponEverEquipped, previous, on) {
 		return
 	}
 	if now, ok := mw.entity(id); ok {
@@ -4707,6 +4709,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	mw.world.SetEquipmentClassRule(mw.equipmentClassRule(equipped))
 	if mw.mission != nil && mw.mission.table != nil {
 		table := mw.mission.table
+		mw.world.SetPositionRule(mw.positionRule)
 		mw.world.SetEquipmentDisplacementRule(func(slot int, item sim.ItemInstance, worn [sim.EquipSlots]sim.ItemInstance) int {
 			return mapload.EquipmentDisplacement(slot, mapload.CodeOf(item), worn, table)
 		})
@@ -4717,7 +4720,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	endParts()
 	mw.world.SetEquipmentClassRule(nil)
 	mw.world.SetEquipmentDisplacementRule(nil)
-	mw.applyLayerOrders(cmds)
+	mw.world.SetPositionRule(nil)
 	mw.observeTurnTime(time.Since(stepped))
 	if mw.world.PlayerLeft(mw.localSlot) {
 		// The local player's map ends with this step; a turn schedule tells

@@ -34,9 +34,7 @@ type SpellID int32
 // an equip order wears.
 type ItemSlot int32
 
-// EquipSlot is one of an entity's equipment slots, in the original's own 1..12
-// numbering. It is NOT an ItemSlot: the two index different arrays, and telling
-// them apart is most of what this file exists for.
+// EquipSlot is a worn place. The original places use 1..12.
 type EquipSlot int32
 
 // PlayerParameter is the sub-code of a player-parameter command: which setting
@@ -351,11 +349,6 @@ func WearCarried(hero EntityID, ticket uint32) Command {
 // before tick since.
 func PassInnTime(ms int32, since uint64) Command {
 	return Command{Kind: KindPassInnTime, X: ms, Y: int32(uint32(since))}
-}
-
-// WearLayer has actor put on the clothing layer of item code, or take it off.
-func WearLayer(actor EntityID, code uint16) Command {
-	return Command{Kind: KindWearLayer, Entity: actor, Spell: code}
 }
 
 // OpenInn is the Inn's entry for visit at the given privilege.

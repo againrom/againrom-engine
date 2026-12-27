@@ -106,6 +106,7 @@ func characterTemplate(t *Table, s CharacterSpec, party []PartyMember, exactRow 
 	if !ok {
 		return PartyMember{}, false
 	}
+	WearRowPositions(&member, local.Humans.EntryStrings(row), t)
 	if s.NPC != 0 {
 		member.ID = (Membership{Kind: CompanionMember, Identity: int(s.NPC)}).ID(0)
 		member.CompanionNPC = int(s.NPC)
@@ -144,7 +145,8 @@ func CheckAuthoredCells(t *Table, cells map[int]string) error {
 
 // CheckCharacterCells refuses an equipment cell that names no item of its
 // cell's kind: the weapon cell a weapon, the shield cell a shield, every
-// other cell an armour piece. An empty cell is an empty slot.
+// other cell of the row an armour piece, a cell past the row an item of an
+// added place. An empty cell is an empty slot.
 func CheckCharacterCells(t *Table, cells map[int]string) error {
 	for _, pos := range slices.Sorted(maps.Keys(cells)) {
 		name := cells[pos]
@@ -152,11 +154,15 @@ func CheckCharacterCells(t *Table, cells map[int]string) error {
 			continue
 		}
 		var err error
-		switch pos {
-		case data.HumanCellWeapon:
+		switch {
+		case pos == data.HumanCellWeapon:
 			_, _, err = resolveWeaponCell(name, t)
-		case data.HumanCellShield:
+		case pos == data.HumanCellShield:
 			_, _, err = resolveShieldCell(name, t)
+		case pos >= data.HumanCellCount:
+			if _, _, added := addedCell(pos, name, t); !added {
+				err = fmt.Errorf("no item of an added wear position")
+			}
 		default:
 			_, _, err = resolveArmorCell(name, t)
 		}

@@ -103,7 +103,8 @@ func modItemTownOf(t *testing.T, mk func() *FrontEnd) *FrontEnd {
 func modItemReload(t *testing.T, raw []byte, plain bool) (*FrontEnd, error) {
 	t.Helper()
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "town.sav"), raw, 0o644); err != nil {
+	name := "town" + saveExtOf(raw)
+	if err := os.WriteFile(filepath.Join(dir, name), raw, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	g := releaseFront(t)
@@ -111,7 +112,7 @@ func modItemReload(t *testing.T, raw []byte, plain bool) (*FrontEnd, error) {
 		g = modItemFront(t)
 	}
 	_, _, load := g.SaveSeams(SaveStore{Dir: t.TempDir()}, OriginalStore{Dir: dir}, nil)
-	_, town, err := load("town.sav")
+	_, town, err := load(name)
 	if err == nil && !town {
 		t.Fatal("the town SAV did not open a town")
 	}
@@ -271,7 +272,7 @@ func TestReleaseModItemShopEquipSaveAndLoad(t *testing.T) {
 	}
 
 	// A cold LOAD under the same mod restores the item, the purse and the
-	// name; the next action, wearing it, puts it on as a layer.
+	// name; the next action, wearing it, moves it to the gambeson position.
 	g, err := modItemReload(t, raw, false)
 	if err != nil {
 		t.Fatal(err)
@@ -282,16 +283,16 @@ func TestReleaseModItemShopEquipSaveAndLoad(t *testing.T) {
 	gs := currentTownShop(g, "hero")
 	wornBefore, _ := currentTownMember(t, g, "hero")
 	gs.ShopDrag(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: currentTownPackCell(t, gs, modItemCode)}, ui.ShopControl{Kind: ui.ShopControlDoll})
-	if worn, _ := currentTownMember(t, g, "hero"); worn != wornBefore || !slices.Equal(g.Carried[0].Layers, []uint16{modItemCode}) {
-		t.Fatalf("after wearing the gambeson the slots are %v (were %v) and the layers %v", worn, wornBefore, g.Carried[0].Layers)
+	if worn, _ := currentTownMember(t, g, "hero"); worn != wornBefore || !slices.Equal(positionCodes(g.Carried[0].Positions), []uint16{modItemCode}) {
+		t.Fatalf("after wearing the gambeson the slots are %v (were %v) and the positions %v", worn, wornBefore, positionCodes(g.Carried[0].Positions))
 	}
 	raw2 := currentTownSave(t, g)
 	h, err := modItemReload(t, raw2, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if worn, _ := currentTownMember(t, h, "hero"); worn != wornBefore || !slices.Equal(h.Carried[0].Layers, []uint16{modItemCode}) {
-		t.Fatalf("after the second LOAD the slots are %v and the layers %v", worn, h.Carried[0].Layers)
+	if worn, _ := currentTownMember(t, h, "hero"); worn != wornBefore || !slices.Equal(positionCodes(h.Carried[0].Positions), []uint16{modItemCode}) {
+		t.Fatalf("after the second LOAD the slots are %v and the positions %v", worn, positionCodes(h.Carried[0].Positions))
 	}
 
 	// A LOAD without the mod refuses and names it; so does a LOAD under another

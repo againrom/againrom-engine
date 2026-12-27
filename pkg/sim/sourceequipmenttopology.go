@@ -122,7 +122,13 @@ func (t *sourceEquipmentTopologyTrace) take(ticket uint32, kind SourceEquipmentP
 			t.pack = slices.Delete(t.pack, index, index+1)
 		}
 	case SourceEquipmentWorn:
-		node = t.worn[index]
+		if index >= EquipSlots {
+			// An added place is outside the topology a town states.
+			t.next++
+			node, t.counts[t.next] = t.next, 1
+		} else {
+			node = t.worn[index]
+		}
 	case SourceEquipmentExternal:
 		node, t.external = t.external, 0
 	}
@@ -137,14 +143,16 @@ func (t *sourceEquipmentTopologyTrace) put(ticket uint32, kind SourceEquipmentPl
 			t.pack = slices.Insert(t.pack, index, node)
 		}
 	case SourceEquipmentWorn:
-		t.worn[index] = node
+		if index < EquipSlots {
+			t.worn[index] = node
+		}
 	case SourceEquipmentExternal:
 		t.external = node
 	}
 }
 
 func (t *sourceEquipmentTrace) detachWorn(slot int) {
-	if t != nil && t.topology != nil {
+	if t != nil && t.topology != nil && slot < EquipSlots {
 		t.topology.worn[slot] = 0
 	}
 }

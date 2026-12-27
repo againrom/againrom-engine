@@ -242,10 +242,6 @@ const (
 	// on the time limit of every delivery open then. It is applied before
 	// entity lookup.
 	KindPassInnTime uint8 = 0x52
-	// KindWearLayer is an Againrom command with no original opcode: Entity puts
-	// on or takes off the clothing layer whose item code Spell holds. The driver
-	// keeps the layers and applies it before the step; the World passes it by.
-	KindWearLayer uint8 = 0x55
 )
 
 // OrderGuard, OrderStandGround and OrderSupport are the values KindGroupStance's
@@ -1180,6 +1176,7 @@ func (w *World) dropTerminalLoot(i int) bool {
 	if w.discardsCorpseLoot(w.entities[i]) {
 		w.carried[i] = nil
 		w.equipment[i] = [EquipSlots]ItemInstance{}
+		w.SetPositions(w.entities[i].ID, nil)
 		syncWeaponItem(&w.entities[i], ItemInstance{})
 		if validCell {
 			// The bag is discarded; the roll still drops (R2-ENGINE-943).
@@ -1200,7 +1197,7 @@ func (w *World) dropTerminalLoot(i int) bool {
 			// The second hand, the weapon, slots 3..12 ascending and the
 			// rolled item each join the pack through its add (UNIT-362,
 			// ITEM-256).
-			for slot, held := range wornInOrder(&w.equipment[i], slotSecond) {
+			for slot, held := range wornInOrder(&w.equipment[i], slotSecond, w.positions[w.entities[i].ID]...) {
 				item := held.Clone()
 				if item.Empty() || slot == slotWeapon && item.innateWeapon() {
 					continue
@@ -1209,7 +1206,7 @@ func (w *World) dropTerminalLoot(i int) bool {
 					w.takeOffWorn(i, slotWeapon+1, &item)
 				}
 				w.addPlain(i, StackItem(item, 1))
-				w.equipment[i][slot] = ItemInstance{}
+				w.clearWorn(i, slot+1)
 			}
 			if rolled {
 				w.addPlain(i, StackItem(rolledItem, 1))
@@ -1588,6 +1585,7 @@ func (w *World) remove(gone []EntityID) bool {
 			w.retireOriginalDead(w.entities[i].ID)
 			w.retainRemovedNativeBasis(w.entities[i])
 			w.keepDeadBody(i, held[w.entities[i].ID])
+			w.SetPositions(w.entities[i].ID, nil)
 			continue
 		}
 		keep = append(keep, w.entities[i])

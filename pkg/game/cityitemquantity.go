@@ -22,7 +22,7 @@ func (g *cityObjectTopology) trimWornCounts() {
 		for _, id := range root.Pack {
 			pack[id] = true
 		}
-		for _, id := range sim.Worn(&root.Worn) {
+		for id := range root.wornIDs {
 			worn[id] = true
 		}
 	}

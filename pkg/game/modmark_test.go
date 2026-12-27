@@ -410,7 +410,7 @@ func TestChangedMaterialBaseFollowsTheItem(t *testing.T) {
 	c.Equipped[6], c.EquippedItems[6] = held.Code, held
 	guest := captureCurrentParty(0, mapload.PartyMember{Name: "Guest", Carry: c, Weapon: &data.Weapon{Code: data.WideCode(0x0102, 1)}})
 	q := currentQuickSpell{Item: itemCastKey(held)}
-	r.member(&guest)
+	r.member(&guest, false)
 	r.shortcut(&q)
 	c = guest.Member.Carry
 	if len(r.rows) != 0 || len(c.Items) != 1 || len(c.ItemInstances) != 1 || len(c.OrderedStacks) != 1 || guest.Member.Weapon == nil ||
@@ -481,7 +481,7 @@ func TestChangedModUpdatesCarriedEquipmentCodes(t *testing.T) {
 		if r == nil {
 			t.Fatal("no change of item numbers")
 		}
-		r.member(&guest)
+		r.member(&guest, false)
 		if got := mapload.MemberItemEquipment(guest.restore(), nil)[6].Code; got != want {
 			t.Fatalf("guest wears %#x, want %#x", got, want)
 		}

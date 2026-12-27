@@ -186,6 +186,9 @@ func (f *FrontEnd) captured(onMap bool) (Snapshot, string, error) {
 	}
 	if f.live.mission != nil && f.live.mission.state != nil {
 		s.CurrentPartyIDs = append([]sim.EntityID(nil), f.live.mission.ids[:min(len(f.live.mission.ids), len(s.Party))]...)
+		for i, id := range s.CurrentPartyIDs {
+			s.Party[i].Positions = f.live.world.Positions(id)
+		}
 		s.CurrentRoster = make(map[sim.EntityID]mapload.PartyMember)
 		for id, p := range f.live.mission.state.Start.Roster {
 			// An older file can name a party hero here; s.CurrentPartyIDs holds him,
@@ -203,6 +206,12 @@ func (f *FrontEnd) captured(onMap bool) (Snapshot, string, error) {
 			}
 			if i < len(f.live.mission.party) {
 				s.CurrentRoster[id] = mapload.CloneParty(f.live.mission.party[i : i+1])[0]
+			}
+		}
+		for id, p := range s.CurrentRoster {
+			if _, ok := f.live.world.Entity(id); ok {
+				p.Positions = f.live.world.Positions(id)
+				s.CurrentRoster[id] = p
 			}
 		}
 	}

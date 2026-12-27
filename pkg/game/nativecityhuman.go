@@ -104,7 +104,7 @@ func (s cityHumanSource) state(member mapload.PartyMember, table *mapload.Table,
 		equipped := mapload.MemberItemEquipment(member, table)
 		carried := mapload.MemberCarriedItems(member, table)
 		mapload.NormalizeShieldLoadout(&equipped, &carried, table)
-		mapload.ApplyItemEffects(&loadout, equipped, member.Profile.Fighter)
+		mapload.ApplyItemEffects(&loadout, equipped, member.Profile.Fighter, member.Positions...)
 		xp := e.SkillXP
 		if member.Carry != nil {
 			xp = member.Carry.SkillXP

@@ -2654,6 +2654,8 @@ func shopDragOriginIcon(v ShopScreenView, origin ShopControl) *image.RGBA {
 	case ShopControlDoll:
 		if origin.Index >= 0 && origin.Index < len(v.SlotIcon) {
 			return v.SlotIcon[origin.Index]
+		} else {
+			return wornIcon(v.Extra, origin.Index)
 		}
 	case ShopControlShelfCell:
 		if origin.Index >= 0 && origin.Index < len(v.Shelf) {

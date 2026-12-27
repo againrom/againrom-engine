@@ -46,7 +46,7 @@ func TestAddedItemRowsAreOneList(t *testing.T) {
 	if !found {
 		t.Fatal("pkg/mod/items.go declares no ItemData; the scan guards nothing")
 	}
-	if want := []string{"Rows ItemRow", "Changes ItemChange"}; !slices.Equal(lists, want) {
+	if want := []string{"Positions WearPosition", "Rows ItemRow", "Changes ItemChange"}; !slices.Equal(lists, want) {
 		t.Errorf("ItemData's record lists are %q, want %q", lists, want)
 	}
 }

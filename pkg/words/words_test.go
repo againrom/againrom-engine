@@ -34,7 +34,7 @@ const editorPrefix = "editor."
 // the shortcut slots now serve books and inventory, not spells only, and the
 // owner named the support setting anew. A row led by a language holds for that
 // language alone.
-var recaptioned = map[string]bool{"keys.action.spell": true, "options.autocast": true,
+var recaptioned = map[string]bool{"load.mods.layer": true, "keys.action.spell": true, "options.autocast": true,
 	"ru options.autocast_minimum": true, "ru options.autocast_maximum": true,
 	"ru options.loot_dots": true, "ru options.pathfinding": true, "ru tooltip.delay": true, "ru tooltip.delay_options": true}
 

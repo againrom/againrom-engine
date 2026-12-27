@@ -119,7 +119,7 @@ func itemRecordOwner(items mod.ItemData, install []installItem, name string) str
 type itemBase struct {
 	id, label, block, key, sprite string
 	it                            installItem
-	grid, layer                   bool
+	grid                          bool
 	filled, total                 int
 	icon                          *image.RGBA
 }
@@ -177,9 +177,7 @@ func itemGridMasks(b itemBase, items mod.ItemData, t *mapload.Table) (shipped, n
 	tiers, _ := itemGridSize(t)
 	for shape := range tiers {
 		for material := range data.Materials(t.Materials) {
-			if b.layer && data.OwnNumber(material) != 0 {
-				continue
-			}
+
 			p, base := itemPair{shape, material}, data.BaseMaterial(material)
 			has := b.it.masks[shape]&(1<<uint(base)) != 0
 			if allow, ok := said[itemPair{shape, base}]; ok && base != material {
@@ -256,7 +254,7 @@ func (s *mapInspectionEdits) itemBases(items mod.ItemData, install []installItem
 				out = append(out, b)
 			case r.Kind == mod.ItemArmour && r.SlotNo == slot.Number:
 				b := itemBase{id: "item:" + r.Key, key: r.Key, label: fmt.Sprintf(x.word("editor.items.grid.own"), itemPlaceName(r.Name, r.Key)),
-					block: block, it: ownArmourItem(r, install), grid: true, layer: r.Layer != "", sprite: r.Sprite, icon: s.itemsPicture(r.Sprite, installOf(install, r.StandIn).code)}
+					block: block, it: ownArmourItem(r, install), grid: true, sprite: r.Sprite, icon: s.itemsPicture(r.Sprite, installOf(install, r.StandIn).code)}
 				count(&b)
 				out = append(out, b)
 			}

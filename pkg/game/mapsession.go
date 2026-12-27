@@ -37,8 +37,8 @@ type storedCharacter struct {
 	// filed are items as the original's file states them, before its load
 	// lowers one past its capacity.
 	filed *storedItems
-	// layers are the clothing layers of a mod he wears (extended form).
-	layers []uint16
+	// positions are his additional worn items in the extended form.
+	positions []sim.Position
 	// archived is the party member a first-game archive holds, or nil.
 	archived *mapload.PartyMember
 	// hero is the party member a session's write stores.
@@ -377,7 +377,7 @@ func (f *FrontEnd) storedParty(c storedCharacter) []mapload.PartyMember {
 		look := heroAppearance(nil, 0, p, f.Bodies, heroCreated)
 		p.Class, p.Body, p.BodyDir = look.Class, string(look.Body), look.Dir
 	}
-	p.Layers = slices.Clone(c.layers)
+	p.Positions = sim.ClonePositions(c.positions)
 	p = mapload.MaterializePartyCarry(p, f.Table)
 	if c.hasXP {
 		r, dialect := mapload.TableRules(f.Table), tableDialect(f.Table)

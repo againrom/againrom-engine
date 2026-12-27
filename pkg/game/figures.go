@@ -2,6 +2,7 @@ package game
 
 import (
 	"crypto/sha256"
+	"fmt"
 	"image"
 
 	"againrom/pkg/data"
@@ -158,6 +159,16 @@ func rosterFigureID(m mapload.PartyMember, w *sim.World, id sim.EntityID) figure
 type figureCacheKey struct {
 	fig figureID
 	eq  data.Equipment
+	// layers are the items of added places, each its slot and picture code.
+	layers string
+}
+
+func figureKey(fig figureID, eq data.Equipment, layers []figureLayer) figureCacheKey {
+	key := figureCacheKey{fig: fig, eq: eq}
+	for _, l := range layers {
+		key.layers += fmt.Sprintf("%d:%x ", l.Slot, uint32(l.Code))
+	}
+	return key
 }
 
 // LiveDollEvidence is the no-window measurement of the actual unit-figure
@@ -200,8 +211,8 @@ func composeDollEvidence(src entrySource, slots [sim.EquipSlots]uint16, fig figu
 	return out
 }
 
-func composeUnitFigure(src entrySource, eq data.Equipment, fig figureID) (*image.RGBA, *ui.SlotMask) {
-	subject, _ := composeFigure(src, figureOptions{Equipment: eq, Fig: fig, Background: true})
+func composeUnitFigure(src entrySource, eq data.Equipment, fig figureID, layers ...figureLayer) (*image.RGBA, *ui.SlotMask) {
+	subject, _ := composeFigure(src, figureOptions{Equipment: eq, Layers: layers, Fig: fig, Background: true})
 	return subject.Figure, subject.SlotMask
 }
 
@@ -217,11 +228,12 @@ func (mw *mapWorld) unitFigure(id sim.EntityID) *image.RGBA {
 		return nil
 	}
 	fig = mw.drawnFigure(id, fig)
-	key := figureCacheKey{fig: fig, eq: mw.equipmentOf(id)}
+	layers := mw.wornLayers(id)
+	key := figureKey(fig, mw.equipmentOf(id), layers)
 	if pic, tried := mw.figurePics[key]; tried {
 		return pic
 	}
-	pic, mask := composeUnitFigure(mw.archive(), key.eq, fig)
+	pic, mask := composeUnitFigure(mw.archive(), key.eq, fig, layers...)
 	if mw.figurePics == nil {
 		mw.figurePics = make(map[figureCacheKey]*image.RGBA)
 	}

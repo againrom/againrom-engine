@@ -131,6 +131,10 @@ func ComposeTownRoom(v TownRoomView) *image.RGBA {
 	if page.Pane != nil {
 		DrawTownCharacterRegion(dst, *page.Pane)
 	}
+	drawWornCells(dst, v.candidateDollHover().Worn)
+	for i := range v.Dolls {
+		drawWornCells(dst, v.roomDollHover(i).Worn)
+	}
 	drawTownShellText(dst, v.Font, v.Message, townSurfaceMessageRect(), townShellText)
 	if v.BookView != nil {
 		drawTownBook(dst, *v.BookView)

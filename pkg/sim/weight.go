@@ -185,7 +185,7 @@ func (w *World) ContainerWeight(id EntityID) (int32, bool) {
 // A SLOT'S CODE COUNTS ONCE. Equipment slots hold single items, not stacks.
 func (w *World) wornWeight(i int) int32 {
 	var sum int32
-	for _, item := range Worn(&w.equipment[i]) {
+	for _, item := range Worn(&w.equipment[i], w.positions[w.entities[i].ID]...) {
 		if item.Code == 0 {
 			continue
 		}

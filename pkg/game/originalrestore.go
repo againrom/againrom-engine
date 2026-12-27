@@ -356,9 +356,12 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 	}
 	cityObjects.publishSessionEntry()
 	s.Town.cityObjects = cityObjects
-	layersOff, err := applyModLayers(restored, src.mods.layers, tableModContext(in.table).Items, src.mods.changed)
+	layersOff, err := applyModPositions(restored, src.mods.layers, tableModContext(in.table).Items, src.mods.changed)
 	if err != nil {
 		return report, modTownLoss{}, err
+	}
+	if !hasCurrent {
+		cityObjects.renumberPositions(restored)
 	}
 	loss, err := src.mods.townLoss(saved, restored, cityCharacters, cityObjects, layersOff)
 	if err != nil {
@@ -479,7 +482,8 @@ func (src *originalSource) planMission(in originalInstall, units *terrain.UnitSe
 	}
 	restored, report := RestoreParty(sf, fresh, in.bodies, in.table)
 	applyOriginalCharacterName(restored, src.characterName)
-	if _, err := applyModLayers(restored, src.mods.layers, tableModContext(in.table).Items, false); err != nil {
+	entry := slices.DeleteFunc(slices.Clone(src.mods.layers), func(l modMarkPosition) bool { return l.Roster != 0 })
+	if _, err := applyModPositions(restored, entry, tableModContext(in.table).Items, false); err != nil {
 		return nil, err
 	}
 	// Until the mission ends the campaign's party is the file's, the
@@ -575,6 +579,19 @@ func (src *originalSource) prepareMission(in originalInstall, plan *originalMiss
 					return err
 				}
 			}
+			for i, id := range ms.Start.IDs {
+				if i < len(ms.Party) && len(ms.Party[i].Positions) > 0 && !ms.World.SetPositions(id, ms.Party[i].Positions) {
+					return modMarkRefusal("invalid wear positions on %q", ms.Party[i].ID)
+				}
+			}
+			if err := l.restoreRosterPositions(); err != nil {
+				return err
+			}
+			if len(src.mods.layers) > 0 {
+				if err := ms.World.ReleaseIdleSessions(); err != nil {
+					return err
+				}
+			}
 			currentGroups, _, _ := ms.World.SavedGroups()
 			r.GroupsRestored, r.GroupIssues = len(currentGroups), ms.World.SavedGroupIssues()
 			// Counted last: the document import and the absence policy replace
@@ -587,6 +604,30 @@ func (src *originalSource) prepareMission(in originalInstall, plan *originalMiss
 		g.done = report
 		return g, nil
 	}
+}
+
+func (l originalLoad) restoreRosterPositions() error {
+	byID := map[sim.EntityID][]modMarkPosition{}
+	for _, p := range l.src.mods.layers {
+		if p.Roster != 0 {
+			byID[p.Roster] = append(byID[p.Roster], p)
+		}
+	}
+	for id, marks := range byID {
+		p, ok := l.ms.Start.Roster[id]
+		if !ok {
+			return modMarkRefusal("unknown roster member %d", id)
+		}
+		party := []mapload.PartyMember{p}
+		if _, err := applyModPositions(party, marks, tableModContext(l.in.table).Items, false); err != nil {
+			return err
+		}
+		if _, live := l.ms.World.Entity(id); live && !l.ms.World.SetPositions(id, party[0].Positions) {
+			return modMarkRefusal("invalid wear positions on %q", p.ID)
+		}
+		l.ms.Start.Roster[id] = party[0]
+	}
+	return nil
 }
 
 // originalLoad is what an original LOAD step reads and writes: the mission

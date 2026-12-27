@@ -101,7 +101,7 @@ func modTownBuy(t *testing.T, f *FrontEnd, i int, code uint16) {
 }
 
 // modTownKeyless is a SAVE as the engine wrote it before marks named their
-// items: the mark's items and layers without mod and key.
+// items: the mark's items and positions without mod and key.
 func modTownKeyless(t *testing.T, raw []byte) []byte {
 	t.Helper()
 	doc, err := sav.DecodeDocumentData(raw)
@@ -113,8 +113,8 @@ func modTownKeyless(t *testing.T, raw []byte) []byte {
 	for i := range mark.Items {
 		mark.Items[i].Mod, mark.Items[i].Key = "", ""
 	}
-	for i := range mark.Layers {
-		mark.Layers[i].Mod, mark.Layers[i].Key = "", ""
+	for i := range mark.Positions {
+		mark.Positions[i].Mod, mark.Positions[i].Key = "", ""
 	}
 	payload, err := json.Marshal(mark)
 	if err != nil {

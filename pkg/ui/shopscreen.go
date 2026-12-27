@@ -377,6 +377,7 @@ type ShopScreenView struct {
 	// — the icon a released gesture carries on the cursor is the SAME picture
 	// the worn box already draws for that slot, never a second load of its own.
 	SlotIcon [12]*image.RGBA
+	Extra    []WornCell
 	SlotHeld [12]bool
 
 	// Msg is the front-end's own last line, filled by this package before the
@@ -627,6 +628,10 @@ func shopCharacterView(v ShopScreenView) TownCharacterView {
 		character = TownCharacterView{HasSubject: true, Figure: v.Figure,
 			Member: v.Member, MemberCount: v.MemberCount, Font: v.Font, CardFont: v.Character.CardFont}
 	}
+	character.Goods = WornGoods{}
+	if !v.layout().NoWear {
+		character.Goods = WornGoods{v.SlotIcon, v.SlotInfo, v.Extra}
+	}
 	return character
 }
 
@@ -644,7 +649,7 @@ func shopCharacterView(v ShopScreenView) TownCharacterView {
 // below that misses there.
 func shopGridControlAt(v ShopScreenView, p image.Point) (ShopControl, bool) {
 	if !v.Character.Statistics && !v.layout().NoWear {
-		if slot, ok := dollSlotAt(shopDollHover(v, v.SlotMask), p); ok && slot >= 0 && slot < len(v.SlotHeld) && !v.SlotHeld[slot] {
+		if slot, ok := dollSlotAt(shopDollHover(v, v.SlotMask), p); ok && slot >= 0 && (slot >= len(v.SlotHeld) || !v.SlotHeld[slot]) {
 			return ShopControl{Kind: ShopControlDoll, Index: slot}, true
 		}
 	}

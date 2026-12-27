@@ -31,6 +31,20 @@ func (w *World) syncSavedItemViews(id SavedObjectID, before ItemStack, active in
 				changed = true
 			}
 		}
+		eid := w.entities[i].ID
+		for _, pos := range w.positions[eid] {
+			if pos.Reference != id {
+				continue
+			}
+			old := pos.Item
+			pos.Item = row.Value.Instance()
+			pos.Item.ObjectID = 0
+			if !w.SetPositions(eid, WithPosition(w.positions[eid], pos)) {
+				return false
+			}
+			w.applyEquipmentItemState(&w.entities[i], old, pos.Item, w.spells, w.damageObservation)
+			changed = true
+		}
 		for j, old := range Worn(&w.equipment[i]) {
 			if old.ObjectID != id {
 				continue

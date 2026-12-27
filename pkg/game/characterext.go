@@ -228,7 +228,7 @@ func nearestEffects(item sim.ItemInstance) sim.ItemInstance {
 // money, skills, spells, things and layers.
 func (c storedCharacter) readsBack(row characterStoreRow, f *FrontEnd, b []byte) bool {
 	got, err := f.decodeCharacter(row, b)
-	if err != nil || got.purse != c.purse || got.spells != c.spells || !slices.Equal(got.layers, mapload.MemberLayers(*c.hero, f.Table)) ||
+	if err != nil || got.purse != c.purse || got.spells != c.spells || !sim.SamePositions(got.positions, sim.PlainPositions(c.hero.Positions)) ||
 		!slices.Equal(got.skillXP[data.SkillBlade:], c.skillXP[data.SkillBlade:]) {
 		return false
 	}
@@ -266,7 +266,7 @@ func (c storedCharacter) readsBack(row characterStoreRow, f *FrontEnd, b []byte)
 // would read as a different thing.
 func (c storedCharacter) givenBack(row characterStoreRow, f *FrontEnd, b []byte) bool {
 	got, err := row.read(f, b)
-	if err != nil || got.filed == nil || got.purse != c.purse || got.spells != c.spells || len(mapload.MemberLayers(*c.hero, f.Table)) != 0 ||
+	if err != nil || got.filed == nil || got.purse != c.purse || got.spells != c.spells || len(c.hero.Positions) != 0 ||
 		!slices.Equal(got.skillXP[data.SkillBlade:], c.skillXP[data.SkillBlade:]) {
 		return false
 	}
@@ -321,7 +321,8 @@ func (p currentPartyMember) records(member mapload.PartyMember, t *mapload.Table
 	mods := tableModContext(t)
 	doc := sav.DocumentData{State: sav.NewSupplement(), Objects: slices.Clone(p.Template.Records.Objects)}
 	member.ID = string(p.ID)
-	layers := modMarkLayers([]mapload.PartyMember{member}, t)
+	member.Positions = sim.PlainPositions(member.Positions)
+	layers := modMarkPositions([]mapload.PartyMember{member}, t)
 	// The mark names each item of a mod by its key, as a save's does.
 	if err := markDocumentForMods(&doc, mods.Set.Marked(), mods.Items, layers, nil, nil, nil, nil); err != nil {
 		return nil, err
@@ -394,7 +395,7 @@ func (c *storedCharacter) lift(row characterStoreRow, records []byte, t *mapload
 		return fmt.Errorf("the extended character records: %w", err)
 	}
 	party := []mapload.PartyMember{member}
-	if _, err := applyModLayers(party, mark.Layers, mods.Items, changed); err != nil {
+	if _, err := applyModPositions(party, mark.Positions, mods.Items, changed); err != nil {
 		return err
 	}
 	member = party[0]
@@ -403,7 +404,7 @@ func (c *storedCharacter) lift(row characterStoreRow, records []byte, t *mapload
 		c.result.Stats[characterStats[i]] = int(v)
 	}
 	c.items = &storedItems{worn: member.WornItems, carried: sim.FoldItems(member.CarriedItems), at: pack}
-	c.layers, c.spells = member.Layers, member.KnownSpells
+	c.positions, c.spells = member.Positions, member.KnownSpells
 	copy(c.skillXP[data.SkillBlade:], member.Carry.SkillXP[data.SkillBlade:])
 	if row.graph {
 		c.archived, c.skillXP = &member, member.Carry.SkillXP

@@ -117,6 +117,7 @@ func CarryPartyOf(party []PartyMember, w *sim.World, ids []sim.EntityID, present
 		if !ok || !present(e) {
 			continue
 		}
+		out[i].Positions = w.Positions(ids[i])
 		c := Carry{SkillXP: e.SkillXP, Equipped: worn(w, ids[i]), EquippedItems: wornItems(w, ids[i])}
 		c.LiveLoad = e.CarriedActorLoad()
 		out[i].PackIndex, out[i].AutoSpell = carriedPackIndex(e), e.AutoSpell
@@ -131,7 +132,7 @@ func CarryPartyOf(party []PartyMember, w *sim.World, ids []sim.EntityID, present
 			c.ItemInstances = items
 		}
 		// Carry trained inputs; bounded effective levels can hide an award.
-		out[i].Hero.Skill = e.TrainedSkills(EquippedSkillBonus(c.EquippedItems, out[i].Profile.Fighter))
+		out[i].Hero.Skill = e.TrainedSkills(EquippedSkillBonus(c.EquippedItems, out[i].Profile.Fighter, out[i].Positions...))
 		out[i].MainSkill = e.MainSkill
 		out[i].Hero = PotionHero(out[i].Hero, e.PotionStats)
 		out[i].PotionEffect = nil
@@ -309,6 +310,7 @@ func CarryRosterIDs(party []PartyMember, w *sim.World, ids []sim.EntityID,
 // carryActor is p, the record the map's actor id was minted from, holding what
 // that actor of w ends the mission with.
 func carryActor(p PartyMember, w *sim.World, id sim.EntityID) PartyMember {
+	p.Positions = w.Positions(id)
 	c := Carry{Equipped: worn(w, id), EquippedItems: wornItems(w, id)}
 	if items, ok := w.Carried(id); ok {
 		c.Items = items
@@ -338,7 +340,7 @@ func carryActor(p PartyMember, w *sim.World, id sim.EntityID) PartyMember {
 				break
 			}
 		}
-		p.Hero.Skill = e.TrainedSkills(EquippedSkillBonus(c.EquippedItems, p.Profile.Fighter))
+		p.Hero.Skill = e.TrainedSkills(EquippedSkillBonus(c.EquippedItems, p.Profile.Fighter, p.Positions...))
 		p.MainSkill = e.MainSkill
 		p.KnownSpells = e.KnownSpells
 		p.Book = e.Book

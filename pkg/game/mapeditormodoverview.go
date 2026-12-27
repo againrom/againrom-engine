@@ -148,6 +148,7 @@ var modPageTab = map[string]string{
 	ui.ModCharactersScope:  "editor.mod.characters",
 	ui.ModAdjustmentsScope: "editor.mod.adjustments",
 	ui.ModItemsScope:       "editor.mod.items",
+	ui.ModPositionsScope:   "editor.mod.positions",
 	ui.ModSpellsScope:      "editor.mod.spells",
 	ui.ModTownsScope:       "editor.mod.towns",
 	ui.ModBodiesScope:      "editor.mod.bodies",

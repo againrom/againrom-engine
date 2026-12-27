@@ -116,6 +116,9 @@ func readTrialState(w *sim.World) trialState {
 				put("worn", int64(slot+1), data.ItemCode(code))
 			}
 		}
+		for _, p := range w.Positions(e.ID) {
+			put("worn", int64(p.Slot), data.ItemCode(p.Item.Code))
+		}
 	}
 	for _, f := range state.Attached {
 		s.set(trialMark{what: "spell_effect", unit: int64(f.Target), id: int64(f.Spell)}, f.Remaining)

@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -37,15 +38,12 @@ func bestGearCells(table *mapload.Table, mage bool) (cells map[int]string, pack 
 		return nil, nil, fmt.Errorf("the item tables are not read")
 	}
 	cells = map[int]string{}
-	armour := data.HumanCellArmour
 	put := func(names []string) error {
-		if armour+len(names) > data.HumanCellCount {
-			return fmt.Errorf("the best set has %d pieces; a row holds %d", len(names), data.HumanCellCount-data.HumanCellArmour)
+		armour, rest := mapload.PartyItemCells(names, table)
+		if len(rest) != 0 {
+			return fmt.Errorf("the best set has %d pieces; a row holds %d", len(names), len(armour))
 		}
-		for _, n := range names {
-			cells[armour] = n
-			armour++
-		}
+		maps.Copy(cells, armour)
 		return nil
 	}
 	if mage {

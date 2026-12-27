@@ -121,10 +121,12 @@ SAV, and no other record (`sav.EncodeSupplement`):
 - `AgainromMods`: the mod mark, where a mod that changes game state is active. An
   item record of the `Template` holds the stand-in of a mod's item, as in a SAV,
   and the mark's `items` name the record (its place in the `Template`), the item's
-  code, and its mod and key. Its `layers` are the clothing layers the hero wears.
+  code, and its mod and key. Its `positions` are the items worn
+  in wear positions: the member, the position's key, the item with its mod and key, and whether an inn marked it.
+  A state with an occupied wear position is a SAVX; the original's records keep the twelve places.
 
-A file is read under another mod set where the active mods add every item and
-layer the mark names, whatever their version, files or settings; each takes the
+A file is read under another mod set where the active mods add every item
+the mark names, whatever their version, files or settings; each takes the
 code its mod and key have now. A file without a mark names none and is read under
 any set. Else the file is refused in the words of a save's mod mismatch.
 

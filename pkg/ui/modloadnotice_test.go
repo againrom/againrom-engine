@@ -22,7 +22,7 @@ var changedModsNotice = &ModLoadNotice{Changes: ModMismatch{Reason: ModMismatchC
 var changedModsRows = []string{
 	"Hero: cloak of mod armory [is no longer defined and was removed from the pack]",
 	"Ann: helm of mod armory [is no longer defined and was taken off and removed]",
-	"Ann: clothing layer veil of mod armory [is no longer defined and was taken off]",
+	"Ann: veil from armory [taken off because its wear position is gone]",
 	"Material damascus of mod armory [is no longer defined: its items are of the base material now]",
 	"Hero, Blade: lowered from [120] to [100]",
 	"Mod tales: the guest for mission 41 [no longer waits]",

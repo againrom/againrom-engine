@@ -14,7 +14,7 @@ import (
 )
 
 // slotModDir writes a mod whose one item is worn in the body slot: the armour
-// of the heavy-armour example, without the layer key.
+// of the heavy-armour example, without the position key.
 func slotModDir(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -48,7 +48,7 @@ func TestReleaseModSlotItemSurvivesAMissionSaveAndColdLoad(t *testing.T) {
 	dir := slotModDir(t)
 	mk := func() *FrontEnd { return modItemFrontOf(t, dir, "plate-slot") }
 	f := modItemTownOf(t, mk)
-	if len(f.Table.Mods.Items) != 1 || f.Table.Mods.Items[0].Layer != 0 {
+	if len(f.Table.Mods.Items) != 1 || f.Table.Mods.Items[0].Position.Key != "" {
 		t.Fatalf("the mod items are %+v", f.Table.Mods.Items)
 	}
 	item := f.Table.Mods.Items[0]
@@ -120,7 +120,7 @@ func TestReleaseModSlotItemSurvivesAMissionSaveAndColdLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	mark, present, err := readModMark(doc)
-	if err != nil || !present || len(mark.Layers) != 0 {
+	if err != nil || !present || len(mark.Positions) != 0 {
 		t.Fatalf("the mark: %+v %v %v", mark, present, err)
 	}
 	listed := 0

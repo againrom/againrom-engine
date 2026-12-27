@@ -28,6 +28,9 @@ type DollHover struct {
 	Mask *SlotMask
 	// Cells are the twelve slot rectangles in window pixels, in slot order.
 	Cells [12]image.Rectangle
+	Worn  []WornCell
+	// Goods are what a room's figure shows as cells in Clip.
+	Goods WornGoods
 	// Info is each slot's item text, zero-based like Cells.
 	Info [12][]string
 	// Tip says how the text of a hovered slot is placed.
@@ -58,6 +61,11 @@ type TownSquareDoll = DollHover
 // mask answers inside the doll's area, and a pixel the mask leaves blank, or
 // outside the mask, answers no slot.
 func dollSlotAt(d DollHover, p image.Point) (int, bool) {
+	for _, c := range d.Worn {
+		if p.In(c.Box) {
+			return c.Slot - 1, true
+		}
+	}
 	for i, r := range d.Cells {
 		if p.In(r) {
 			return i, true
@@ -89,6 +97,11 @@ func (d DollHover) Covers(p image.Point) bool {
 
 // Lines is the item text of the zero-based slot, and whether the slot has any.
 func (d DollHover) Lines(slot int) ([]string, bool) {
+	for _, c := range d.Worn {
+		if c.Slot == slot+1 {
+			return c.Info, len(c.Info) > 0
+		}
+	}
 	if slot < 0 || slot >= len(d.Info) || len(d.Info[slot]) == 0 {
 		return nil, false
 	}

@@ -85,14 +85,14 @@ func SourceTownEquipment(p PartyMember, table *Table, index, slot int, item sim.
 	if len(operations) == 1 {
 		operation = operations[0]
 	}
-	exact := operation.Topology != nil || operation.Receipt != nil || len(operation.PackAliases) != 0
+	exact := slot > sim.EquipSlots || operation.Topology != nil || operation.Receipt != nil || len(operation.PackAliases) != 0
 	var receipt sim.SourceEquipmentReceipt
 	destination := operation.Receipt
 	if destination != nil {
 		operation.Receipt = &receipt
 	}
 	e := sim.Entity{ID: 1, HP: 1, MaxHP: 1, Book: p.Book, KnownSpells: p.KnownSpells}
-	stock := sim.Stock{ID: 1, LoadState: p.Carry.LiveLoad, OrderedStacks: p.Carry.OrderedStacks,
+	stock := sim.Stock{ID: 1, Positions: p.Positions, LoadState: p.Carry.LiveLoad, OrderedStacks: p.Carry.OrderedStacks,
 		ItemInstances: MemberCarriedItems(p, table), EquippedItems: MemberItemEquipment(p, table)}
 	if exact {
 		stock.ItemInstances = cloneItemInstances(stock.ItemInstances)
@@ -120,11 +120,15 @@ func SourceTownEquipment(p PartyMember, table *Table, index, slot int, item sim.
 	for _, held := range stock.ItemInstances {
 		codes = append(codes, held.Code)
 	}
-	for _, worn := range sim.Worn(&stock.EquippedItems) {
+	for _, worn := range sim.Worn(&stock.EquippedItems, p.Positions...) {
 		codes = append(codes, worn.Code)
 	}
 	codes = append(codes, item.Code)
 	DeclareCodeWeights(w, table, codes)
+	w.SetPositionRule(func(_ sim.EntityID, item sim.ItemInstance) (string, int) {
+		m, _ := PositionFor(table, item.Code)
+		return m.Position.Key, m.Position.Slot
+	})
 	var removed sim.ItemInstance
 	var ok bool
 	switch {
@@ -141,6 +145,7 @@ func SourceTownEquipment(p PartyMember, table *Table, index, slot int, item sim.
 	out := clonePartyMember(p)
 	a := w.Entities()[0]
 	out.Carry.LiveLoad = a.CurrentActorLoad()
+	out.Positions = w.Positions(1)
 	out.Carry.OrderedStacks, _ = w.CarriedStacks(1)
 	out.Carry.ItemInstances, _ = w.CarriedItems(1)
 	out.Carry.Items, _ = w.Carried(1)

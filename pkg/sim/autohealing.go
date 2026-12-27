@@ -123,7 +123,7 @@ func (w *World) wearsNothing(id EntityID) bool {
 	if i < 0 || i >= len(w.equipment) {
 		return true
 	}
-	for _, it := range Worn(&w.equipment[i]) {
+	for _, it := range Worn(&w.equipment[i], w.positions[w.entities[i].ID]...) {
 		if !it.Empty() {
 			return false
 		}

@@ -155,15 +155,11 @@ func (w *World) dropFromContainer(i, cindex int, destX, destY int32, whole bool)
 // moves to the ground (source code 1 of ITEM-CMD-007), unequip's own move
 // (equip.go) with pourSack in place of the container append. Dropping slot 1
 // leaves a worn slot-2 shield where it is.
-//
-// TWO THINGS REFUSE IT, each leaving i's equipment byte-for-byte what it
-// was: slot outside 1 to 12, and a slot already at the zero code — there is
-// nothing to drop, unequip's own two refusals restated for this move.
 func (w *World) dropFromEquipment(i, slot int, destX, destY int32) {
 	if w.savedObjects != nil && w.actorHasSavedItems(i) {
 		n := w.sourceMutationCopy(i)
 		x, y, valid := n.savedDropCell(i, destX, destY)
-		if !valid || slot < 1 || slot > EquipSlots || n.equipment[i][slot-1].Empty() {
+		if !valid || slot < 1 || slot > lastWornSlot || n.wornItem(i, slot).Empty() {
 			return
 		}
 		before := n.beginLoadMutation(i)
@@ -173,10 +169,9 @@ func (w *World) dropFromEquipment(i, slot int, destX, destY int32) {
 		if source {
 			item, ok = n.sourceUnequipCommand(i, slot, false)
 		} else {
-			item = n.equipment[i][slot-1].Clone()
-			ok = n.takeWornObject(i, slot, item)
+			item = n.wornItem(i, slot)
+			ok = n.takeWornObject(i, slot, item) && n.clearWorn(i, slot)
 			if ok {
-				n.equipment[i][slot-1] = ItemInstance{}
 				n.applyEquipmentItemState(&n.entities[i], item, ItemInstance{}, n.spells, n.damageObservation)
 				if slot == slotWeapon+1 {
 					syncWeaponItem(&n.entities[i], ItemInstance{})
@@ -207,15 +202,15 @@ func (w *World) dropFromEquipment(i, slot int, destX, destY int32) {
 	if !w.sourceMutationReady(i) {
 		return
 	}
-	if slot < 1 || slot > EquipSlots {
+	if slot < 1 || slot > lastWornSlot {
 		return
 	}
-	item := w.equipment[i][slot-1].Clone()
+	item := w.wornItem(i, slot)
 	if item.Empty() {
 		return
 	}
 	before := w.beginLoadMutation(i)
-	w.equipment[i][slot-1] = ItemInstance{}
+	w.clearWorn(i, slot)
 	w.applyEquipmentItemState(&w.entities[i], item, ItemInstance{}, w.spells, w.damageObservation)
 	if slot == slotWeapon+1 {
 		syncWeaponItem(&w.entities[i], ItemInstance{})

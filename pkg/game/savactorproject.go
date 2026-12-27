@@ -93,7 +93,7 @@ func projectSavedActorValues(document *sav.DocumentData, bindings []SnapshotSAVA
 				if !ok || err != nil {
 					return fmt.Errorf("saved native actor %d has no equipment or class", e.ID)
 				}
-				bonus := mapload.EquippedSkillBonus(items, flags&4 == 0)
+				bonus := mapload.EquippedSkillBonus(items, flags&4 == 0, world.Positions(e.ID)...)
 				block, err := savedActorRaw(&next, "UD4", 64)
 				if err != nil {
 					return err

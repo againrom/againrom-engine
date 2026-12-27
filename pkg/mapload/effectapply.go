@@ -11,11 +11,11 @@ import (
 // ApplyItemEffects folds every equipped instance in slot order and every
 // effect in stored order into one effect-free loadout. fighter is the class
 // gate used by the two skill families and the mana-only arms.
-func ApplyItemEffects(loadout *data.Loadout, equipped [sim.EquipSlots]sim.ItemInstance, fighter bool) {
+func ApplyItemEffects(loadout *data.Loadout, equipped [sim.EquipSlots]sim.ItemInstance, fighter bool, extra ...sim.Position) {
 	if loadout == nil {
 		return
 	}
-	for _, item := range sim.Worn(&equipped) {
+	for _, item := range sim.Worn(&equipped, extra...) {
 		for _, effect := range item.Effects {
 			scalar := sim.ItemEffectScalar(effect)
 			switch effect.Kind {
@@ -141,9 +141,9 @@ func SecondPair(e sim.Entity) (base, spread uint8) {
 
 // EquippedSkillBonus is the per-slot skill bonus the worn items give a member
 // of the given class.
-func EquippedSkillBonus(equipped [sim.EquipSlots]sim.ItemInstance, fighter bool) [data.SkillSlots]int32 {
+func EquippedSkillBonus(equipped [sim.EquipSlots]sim.ItemInstance, fighter bool, extra ...sim.Position) [data.SkillSlots]int32 {
 	var loadout data.Loadout
-	ApplyItemEffects(&loadout, equipped, fighter)
+	ApplyItemEffects(&loadout, equipped, fighter, extra...)
 	return loadout.Mod.SkillBonus
 }
 
@@ -167,8 +167,8 @@ func simSecondaryDamage(d data.SecondaryDamage) sim.SecondaryDamage {
 
 // EquippedPoolEffects are state-0 effects whose act is not part of the
 // effect-free data recompute.
-func EquippedPoolEffects(equipped [sim.EquipSlots]sim.ItemInstance) (health, mana int32, taught uint32) {
-	for _, item := range sim.Worn(&equipped) {
+func EquippedPoolEffects(equipped [sim.EquipSlots]sim.ItemInstance, extra ...sim.Position) (health, mana int32, taught uint32) {
+	for _, item := range sim.Worn(&equipped, extra...) {
 		for _, effect := range item.Effects {
 			switch effect.Kind {
 			case 6:

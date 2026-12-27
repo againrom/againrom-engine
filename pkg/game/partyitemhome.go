@@ -446,9 +446,6 @@ func memberWithPack(member mapload.PartyMember, items []sim.ItemInstance, table 
 		next.CarriedItems = cloned
 		next.Carried = codes
 	}
-	// A worn layer is a unit the pack backs: a pack that no longer holds it
-	// takes it off, so buying the item back does not wear it again.
-	next.Layers = mapload.MemberLayers(next, table)
 	return next, true
 }
 

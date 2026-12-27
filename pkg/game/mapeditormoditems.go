@@ -411,9 +411,6 @@ func addedItems(k mod.ItemKind, head string, from func(r *mod.ItemRow) string, o
 			}},
 			{key: "kept", when: func(r *mod.ItemRow) bool { return r.Kind == mod.ItemArmour }, show: func(at *itemRowAt) shown {
 				var kept []string
-				if at.r.Layer != "" {
-					kept = append(kept, at.x.word("editor.items.kept.layer"))
-				}
 				if at.r.Figure != "" {
 					kept = append(kept, at.x.word("editor.items.kept.figure"))
 				}
@@ -513,6 +510,7 @@ func itemNumberRow(key, help string, of func(r *mod.ItemRow) *int32) fieldRow[mo
 // armourRows are the fields only an armour the mod adds has.
 func armourRows() []fieldRow[mod.ItemRow] {
 	rows := []fieldRow[mod.ItemRow]{
+		{key: "position", show: showItemPosition, set: setItemPosition},
 		{key: "slot", show: func(at *itemRowAt) shown {
 			slots := mod.ItemSlotNames()
 			f := at.choice(int64(slices.Index(slots, at.r.Slot) + 1))

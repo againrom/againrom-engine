@@ -456,7 +456,7 @@ func (f *FrontEnd) ChargenPreview(res ui.ChargenResult) ui.ChargenPreview {
 		return preview
 	}
 	var mask *ui.SlotMask
-	preview.Doll, mask = composeUnitFigure(f.Archives.Containers, mapload.RecordEquipment(member), memberFigureID(member))
+	preview.Doll, mask = composeUnitFigure(f.Archives.Containers, mapload.RecordEquipment(member), memberFigureID(member), figureLayersFor(member.Positions, f.Table)...)
 	preview.Worn = &ui.ChargenDollHover{Mask: mask,
 		Info: slotItemInfoLinesWithWeaponDamage(mapload.MemberItemEquipment(member, f.Table), f.Table, nil, f.Words)}
 	return preview

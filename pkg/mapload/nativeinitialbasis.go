@@ -29,13 +29,16 @@ func buildRules(t *Table) sim.BuildRules {
 	return t.Build
 }
 
-func nativeInitialModifier(b sim.NativeActorBasis, worn *[sim.EquipSlots]sim.ItemInstance, t *Table, general int32, humanoid, fighter bool) sim.NativeActorBasis {
+func nativeInitialModifier(b sim.NativeActorBasis, worn *[sim.EquipSlots]sim.ItemInstance, t *Table, general int32, humanoid, fighter bool, extra ...sim.Position) sim.NativeActorBasis {
 	b = b.WithModifier([64]byte{})
-	for slot := range sim.Worn(worn) {
-		kind := worn[slot].Kind
-		worn[slot] = SourceConstructedItem(worn[slot], t)
-		worn[slot].Kind = kind
-		b = sim.UpdateNativeEquipmentBasis(b, worn[slot], sim.NativeModifierAttach, general, humanoid, sim.NativeClass{Present: true, Fighter: fighter}, buildRules(t))
+	for slot, item := range sim.Worn(worn, extra...) {
+		kind := item.Kind
+		item = SourceConstructedItem(item, t)
+		item.Kind = kind
+		if slot < sim.EquipSlots {
+			worn[slot] = item
+		}
+		b = sim.UpdateNativeEquipmentBasis(b, item, sim.NativeModifierAttach, general, humanoid, sim.NativeClass{Present: true, Fighter: fighter}, buildRules(t))
 	}
 	if humanoid && b.ModifierByteKnown(58) {
 		b.Defence[16] = b.Modifier[58]

@@ -181,22 +181,33 @@ func (w *World) wornArm(id EntityID, constructor func(ItemInstance) SourceEquipm
 		return NativeActorBasis{}, false
 	}
 	e, worn := &w.entities[i], w.equipment[i]
-	for k := range Worn(&worn) {
-		if worn[k].Empty() || worn[k].SourceEquipment.Class != 0 {
+	extra := w.Positions(id)
+	for k, item := range Worn(&worn, extra...) {
+		if item.Empty() || item.SourceEquipment.Class != 0 {
 			continue
 		}
-		if worn[k].SourceEquipment = w.itemConstructor(worn[k].Code); worn[k].SourceEquipment.Class == 0 {
-			worn[k].SourceEquipment, supplied = constructor(worn[k]), true
+		if item.SourceEquipment = w.itemConstructor(item.Code); item.SourceEquipment.Class == 0 {
+			item.SourceEquipment, supplied = constructor(item), true
+		}
+		if k < EquipSlots {
+			worn[k] = item
+		} else {
+			for j := range extra {
+				if extra[j].Slot == k+1 {
+					extra[j].Item = item
+					break
+				}
+			}
 		}
 	}
-	return formNativeWeaponArm(e.NativeBasis, worn, e.Skill[0], e.Humanoid, e.NativeClass, form), supplied
+	return formNativeWeaponArm(e.NativeBasis, worn, e.Skill[0], e.Humanoid, e.NativeClass, form, extra...), supplied
 }
 
 // formNativeWeaponArm gives basis's unavailable bytes of form the values the
 // worn set contributes as the construction forms them. An item
 // without a constructor leaves its bytes unavailable; available bytes are
 // kept.
-func formNativeWeaponArm(basis NativeActorBasis, worn [EquipSlots]ItemInstance, general int32, humanoid bool, class NativeClass, form []int) NativeActorBasis {
+func formNativeWeaponArm(basis NativeActorBasis, worn [EquipSlots]ItemInstance, general int32, humanoid bool, class NativeClass, form []int, extra ...Position) NativeActorBasis {
 	unknown := false
 	for _, n := range form {
 		unknown = unknown || !basis.ModifierByteKnown(n)
@@ -208,7 +219,7 @@ func formNativeWeaponArm(basis NativeActorBasis, worn [EquipSlots]ItemInstance, 
 	var w World
 	fresh.NativeBasis = NativeActorBasis{}.WithModifier([64]byte{})
 	fresh.Humanoid, fresh.NativeClass, fresh.Skill[0] = humanoid, class, general
-	for _, item := range Worn(&worn) {
+	for _, item := range Worn(&worn, extra...) {
 		w.applyNativeEquipmentBasis(&fresh, item, NativeModifierAttach)
 	}
 	for _, n := range form {

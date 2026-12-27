@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/sim"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
@@ -187,7 +188,7 @@ func TestNetworkShopLayerFollowsBothHeroesThroughRefresh(t *testing.T) {
 		heroes[i] = netPlayHero(t, f.live, f.live.localSlot).ID
 	}
 	for _, f := range s.f {
-		layer := mapload.ModItem{Code: eqMaceCode, Layer: mapload.LayerOver, Anchor: 7}
+		layer := mapload.ModItem{Code: eqMaceCode, Position: mod.WearPosition{Key: "cloak", Slot: 16}}
 		f.Table.Mods.Items = []mapload.ModItem{layer}
 		f.live.mission.table.Mods.Items = f.Table.Mods.Items
 		for _, id := range heroes {
@@ -206,23 +207,28 @@ func TestNetworkShopLayerFollowsBothHeroesThroughRefresh(t *testing.T) {
 		for i, f := range s.f {
 			page := f.townUI
 			at := slices.Index(placesPackCodes(page), eqMaceCode)
-			if at < 0 {
+			if want && at < 0 {
 				t.Fatalf("page %d has no layer", i)
 			}
-			page.row.settle(func() ui.TownAction { return page.shopEquipFromPack(page.packCell(at)) })
+			page.row.settle(func() ui.TownAction {
+				if !want {
+					return page.shopUnequipDoll(16)
+				}
+				return page.shopEquipFromPack(page.packCell(at))
+			})
 			f.live.refreshPlayerPages()
-			if slices.Contains(page.sess.Carried[page.shopMemberIndex()].Layers, eqMaceCode) != want || slices.Contains(f.live.activeLayers(heroes[i]), eqMaceCode) == want {
+			if (sim.Positioned(page.sess.Carried[page.shopMemberIndex()].Positions, 16).Code == eqMaceCode) != want || (f.live.world.WornAt(heroes[i], 16).Code == eqMaceCode) == want {
 				t.Fatalf("page %d lost the gesture or changed the hero before the turn", i)
 			}
 		}
 		s.turns(t, 4)
 		for i, f := range s.f {
 			page := f.townUI
-			if slices.Contains(page.sess.Carried[page.shopMemberIndex()].Layers, eqMaceCode) != want {
+			if (sim.Positioned(page.sess.Carried[page.shopMemberIndex()].Positions, 16).Code == eqMaceCode) != want {
 				t.Fatalf("page %d lost the layer change after settlement", i)
 			}
 			for _, id := range heroes {
-				if slices.Contains(f.live.activeLayers(id), eqMaceCode) != want {
+				if (f.live.world.WornAt(id, 16).Code == eqMaceCode) != want {
 					t.Fatalf("peer %d hero %d: worn want %v", i, id, want)
 				}
 			}

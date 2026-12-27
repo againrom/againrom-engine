@@ -175,7 +175,8 @@ func (w *World) bodyItem(item ItemInstance) (ItemInstance, ItemChildren) {
 
 // bodyHoldings is what entity i wears and carries, as a body keeps it. A
 // stack wider than one record's count is split as the SAV writer splits it;
-// the first part keeps the identity.
+// the first part keeps the identity. A body's record has the twelve worn
+// places alone, so what an added place holds is in its pack.
 func (w *World) bodyHoldings(i int) DeadBody {
 	b := DeadBody{ID: w.entities[i].ID}
 	hold := func(item ItemInstance, place int) ItemInstance {
@@ -191,7 +192,11 @@ func (w *World) bodyHoldings(i int) DeadBody {
 			b.Worn[slot] = hold(item, slot)
 		}
 	}
-	for _, st := range w.carried[i] {
+	carried := w.carried[i]
+	for _, p := range w.positions[b.ID] {
+		carried = append(slices.Clip(carried), StackItem(w.wornItem(i, p.Slot), 1))
+	}
+	for _, st := range carried {
 		if st.Empty() || len(b.Carried) >= maxBodyCarried {
 			continue
 		}

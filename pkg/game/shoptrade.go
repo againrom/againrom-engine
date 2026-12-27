@@ -390,9 +390,6 @@ func (t *shopController) clearPlaces() (ui.TownAction, error) {
 // strip's own index, the money cell counted: a press on that cell resolves to
 // no stack and is refused as an empty one is.
 func (t *shopController) shopEquipFromPack(i int) ui.TownAction {
-	if action, handled := t.shopToggleLayer(i); handled {
-		return action
-	}
 	k := t.packStack(i)
 	if k < 0 || k >= len(t.shopPackStacks()) {
 		return ui.TownAction{}

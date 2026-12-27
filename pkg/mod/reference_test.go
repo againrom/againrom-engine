@@ -33,7 +33,7 @@ func rowFields() []rowField {
 	}
 	return []rowField{
 		{name: "item sprite", ref: ItemSprite, strict: true, ext: ".png", good: "assets/items/a.png", line: 9,
-			parse: items("[[item]]\nkey = \"gambeson\"\nname = \"n\"\nslot = \"body\"\nlayer = \"under\"\ndefence = 6\nweight = 6\nprice = 120\nsprite = %q\nstand-in = \"Soft Mail\"\nfigure = \"Soft Mail\"\n")},
+			parse: items("[[item]]\nkey = \"gambeson\"\nname = \"n\"\nslot = \"body\"\nposition = \"gambeson\"\ndefence = 6\nweight = 6\nprice = 120\nsprite = %q\nstand-in = \"Soft Mail\"\nfigure = \"Soft Mail\"\n")},
 		{name: "material sprite", ref: ItemSprite, strict: true, ext: ".png", good: "assets/items/a.png", line: 6,
 			parse: items("[[material]]\nitem = \"Spear\"\ntier = \"Common\"\nmaterial = \"Meteoric\"\nallow = true\nsprite = %q\nname = \"n\"\n")},
 		{name: "weapon sprite", ref: ItemSprite, strict: true, ext: ".png", good: "assets/items/a.png", line: 5,

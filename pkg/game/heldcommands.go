@@ -36,6 +36,7 @@ func cloneGuard(guard *sim.DealGuard) *sim.DealGuard {
 	}
 	g := *guard
 	g.Carried = slices.Clone(g.Carried)
+	g.Positions = sim.ClonePositions(g.Positions)
 	return &g
 }
 
@@ -141,6 +142,7 @@ func (mw *mapWorld) dealGuard(hero sim.EntityID, withEquipped bool) (*sim.DealGu
 		if !ok {
 			return nil, false
 		}
+		g.Positions = world.Positions(hero)
 		g.Equipped = eq
 	}
 	return g, true
@@ -167,7 +169,9 @@ func (mw *mapWorld) applyHeld() sim.Report {
 	}
 	mw.pending, mw.pendingIgnored = kept, ignored
 	mw.world.SetEquipmentClassRule(mw.equipmentClassRule(equipped))
+	mw.world.SetPositionRule(mw.positionRule)
 	report := sim.StepHeld(mw.world, held, &mw.deals)
+	mw.world.SetPositionRule(nil)
 	mw.world.SetEquipmentClassRule(nil)
 	mw.redressEquipped(equipped)
 	return report
@@ -200,7 +204,13 @@ func (mw *mapWorld) sendPage(c sim.Command) bool {
 	if p.pagePending > 0 && p.ahead == nil || !mw.dealsFit(c) {
 		return false
 	}
-	ahead, ok := mw.pageWorld().AfterPage([]sim.Command{c}, &mw.deals)
+	world := mw.pageWorld()
+	world.SetPositionRule(mw.positionRule)
+	ahead, ok := world.AfterPage([]sim.Command{c}, &mw.deals)
+	world.SetPositionRule(nil)
+	if ok {
+		ahead.SetPositionRule(nil)
+	}
 	if !ok {
 		return false
 	}

@@ -708,6 +708,10 @@ func (f *FrontEnd) setModItems(items mod.ItemData, materials ...mod.FactorRow) (
 	weapons := &itemClass{name: "weapon", base: t.Weapons, shop: data.WeaponShopClass, rows: map[int]data.OverlayRow{}, counter: mapload.ModItemCounterWeapon}
 	classes := []*itemClass{armors, shields, weapons}
 
+	positions, overrides, err := items.PositionTable()
+	if err != nil {
+		return nil, err
+	}
 	patches, err := itemPatches(items, classes, t)
 	if err != nil {
 		return nil, err
@@ -818,7 +822,7 @@ func (f *FrontEnd) setModItems(items mod.ItemData, materials ...mod.FactorRow) (
 			price := data.ItemPrice(class.rows[row].Params[2], t.Shapes, t.Materials, data.ModItemShape, data.ModItemMaterial)
 			added = append(added, mapload.ModItem{
 				Mod: r.Mod, Key: r.Key, Code: uint16(code), Row: uint8(row), StandInCode: uint16(in), StandInRow: uint8(inRow),
-				Price: price, Stock: r.Stock, Layer: layerDepth(r.Layer), Anchor: uint8(r.AnchorNo),
+				Price: price, Stock: r.Stock, Position: positions[r.Position],
 			})
 			codes = append(codes, mapload.ModItemCode{Counter: class.counter, Code: uint16(code), Key: r.Key, Mod: ownersOf[rec.key]})
 			addedRows, addedCodes = append(addedRows, r), append(addedCodes, code)
@@ -827,14 +831,6 @@ func (f *FrontEnd) setModItems(items mod.ItemData, materials ...mod.FactorRow) (
 			// is, and a save holds the row's stand-in for it.
 			raw := data.ItemMaskRaw(rec.masks)
 			takes := rec.ownPairs(raw, t)
-			if r.Layer != "" {
-				for pair, allow := range rec.said {
-					if m := rec.pairs[pair]; allow {
-						return nil, itemFileError(m.Mod, m.File, m.Line, "%q is a clothing layer, which takes no material a mod adds", r.Key)
-					}
-				}
-				takes = [data.CodeShapes][]int{}
-			}
 			allowed[class][row] = rec.pairs
 			class.rows[row] = data.OverlayRow{Name: r.Key, Params: class.rows[row].Params, Raw: raw, Pairs: pairNumberTable(rec.pairs), Own: takes}
 			for shape := 0; shape < data.ShopShapes; shape++ {
@@ -864,7 +860,7 @@ func (f *FrontEnd) setModItems(items mod.ItemData, materials ...mod.FactorRow) (
 					pictures = append(pictures, pp)
 					added = append(added, mapload.ModItem{
 						Mod: r.Mod, Key: r.Key, Code: uint16(c), Row: uint8(row), StandInCode: uint16(in), StandInRow: uint8(inRow),
-						Price: pairNumbersOf(pair).PriceOr(data.ItemPrice(class.rows[row].Params[2], t.Shapes, t.Materials, shape, material)), Layer: layerDepth(r.Layer), Anchor: uint8(r.AnchorNo),
+						Price: pairNumbersOf(pair).PriceOr(data.ItemPrice(class.rows[row].Params[2], t.Shapes, t.Materials, shape, material)), Position: positions[r.Position],
 					})
 				}
 			}
@@ -1134,5 +1130,5 @@ func (f *FrontEnd) setModItems(items mod.ItemData, materials ...mod.FactorRow) (
 			return nil, err
 		}
 	}
-	return l.Overrides, nil
+	return append(l.Overrides, overrides...), nil
 }

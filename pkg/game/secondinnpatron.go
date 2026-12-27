@@ -25,8 +25,9 @@ type secondInnPatron struct {
 	figure  *image.RGBA
 	frames  []image.Image
 	// mask is the figure's slot map and info each worn slot's item text.
-	mask *ui.SlotMask
-	info [12][]string
+	mask  *ui.SlotMask
+	info  [12][]string
+	goods ui.WornGoods
 }
 
 // secondInnPatronKey is a seated person of one page, by the room's name: the page room is rebuilt for each paint.
@@ -219,7 +220,11 @@ func (t *townScreen) buildRoomPatron(m mapload.PartyMember, key int, profile roo
 		if profile.keyFigure {
 			id = uint32(key)
 		}
-		portrait := composeMemberPortrait(src, t.in.Units, id, eq, m)
+		var layers []figureLayer
+		if profile.currentItems || profile.currentFigure {
+			layers = figureLayersFor(m.Positions, t.in.Table)
+		}
+		portrait := composeMemberPortraitLayered(src, t.in.Units, id, eq, layers, m, 0)
 		p.figure, p.mask = portrait.Figure, portrait.SlotMask
 		if profile.hoverMask && portrait.HoverSlotMask != nil {
 			p.mask = portrait.HoverSlotMask
@@ -234,6 +239,9 @@ func (t *townScreen) buildRoomPatron(m mapload.PartyMember, key int, profile roo
 		}
 	} else {
 		p.info = t.in.wornItemLines(m, nil)
+	}
+	if profile.currentItems || profile.currentFigure {
+		p.goods = t.wornGoods(m, p.info, nil)
 	}
 	return p
 }

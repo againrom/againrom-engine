@@ -111,10 +111,11 @@ func (w *World) rebuildHero(i int, at CellPoint) bool {
 	for k := range Worn(&worn) {
 		worn[k].ObjectID = 0
 	}
+	positions := PlainPositions(w.positions[body.ID])
 	if !w.remove([]EntityID{body.ID}) {
 		return false
 	}
 	w.takePooledDead(body.ID)
 	_, err := w.createActor(hero, pack, worn, x, y, nearestFreeCell(x, y), false, actorCreationProfile{reuse: body.ID, keepsID: true})
-	return err == nil
+	return err == nil && w.SetPositions(body.ID, positions)
 }

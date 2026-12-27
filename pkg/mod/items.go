@@ -37,39 +37,18 @@ func ItemSlotNames() []string {
 	return names
 }
 
-// AnchorSlots names the equipment slots a layer can be placed against and the
-// slot number each has in the twelve-slot record. A layer is drawn just before
-// (under) or just after (over) the item worn in its anchor slot, whether or not
-// that slot is occupied.
-var AnchorSlots = equipmentSlotNames(false)
+// DrawSlots names the original steps a position can precede.
+var DrawSlots = equipmentSlotNames(false)
 
 func equipmentSlotNames(items bool) map[string]int {
 	out := map[string]int{}
 	for _, slot := range EquipmentSlots() {
-		if items && slot.ModItem || !items && slot.Anchor {
+		if items && slot.ModItem || !items && slot.Draw {
 			out[slot.Name] = slot.Number
 		}
 	}
 	return out
 }
-
-// AnchorSlotNames lists the anchor names in slot-number order.
-func AnchorSlotNames() []string {
-	names := make([]string, 0, len(AnchorSlots))
-	for n := range AnchorSlots {
-		names = append(names, n)
-	}
-	sort.Slice(names, func(i, j int) bool { return AnchorSlots[names[i]] < AnchorSlots[names[j]] })
-	return names
-}
-
-// Layer placements, as the "layer" key spells them. LayerMain is the ordinary
-// item that occupies its slot; the other two make the item a clothing layer.
-const (
-	LayerMain  = "main"
-	LayerUnder = "under"
-	LayerOver  = "over"
-)
 
 // Item suitability, as the "for" key spells it: who may use the item.
 const (
@@ -129,14 +108,7 @@ type ItemRow struct {
 	// Stock puts one unit on the shelf of every town shop.
 	Stock bool
 
-	// Layer is LayerUnder or LayerOver for a clothing layer and empty for an
-	// ordinary item. A layer is worn beside the item in its anchor slot, never
-	// in a slot of its own. Anchor is the anchor slot's name and AnchorNo its
-	// number; both are set for a layer, defaulting to the item's own slot.
-	Layer     string
-	LayerLine int
-	Anchor    string
-	AnchorNo  int
+	Position string
 	// Figure names the original armour item whose worn picture the item is
 	// drawn with; empty draws the stand-in's. FigureLine is the line that
 	// gives it.
@@ -252,8 +224,9 @@ func (c ItemChange) Empty() bool {
 
 // ItemData is what the mods of a set add and edit, in load order.
 type ItemData struct {
-	Rows    []ItemRow
-	Changes []ItemChange
+	Positions []WearPosition
+	Rows      []ItemRow
+	Changes   []ItemChange
 	// Pictures are sprite PNGs by their clean path in the mod, read in place
 	// of the mod's file: the editor's drafts not written yet.
 	Pictures map[string][]byte
@@ -265,7 +238,7 @@ type ItemData struct {
 
 // Empty reports that no mod adds or edits an item.
 func (d ItemData) Empty() bool {
-	return len(d.Rows) == 0 && len(d.Changes) == 0
+	return len(d.Positions) == 0 && len(d.Rows) == 0 && len(d.Changes) == 0
 }
 
 // ItemFileError is a refusal of a data file, naming the file and the line.
@@ -544,13 +517,26 @@ func ParseItems(id, file string, data []byte, text func(key string) (string, boo
 }
 
 func parseItems(id, dir, file string, data []byte, text func(string) (string, bool), lang string) (ItemData, error) {
-	tables, err := rowTables(file, data, "[[item]]", "[[change]]", "[[material]]", "[[weapon]]", "[[treasure]]", "[[thing]]")
+	tables, err := rowTables(file, data, "[[position]]", "[[item]]", "[[change]]", "[[material]]", "[[weapon]]", "[[treasure]]", "[[thing]]")
 	if err != nil {
 		return ItemData{}, err
 	}
 	var out ItemData
 	keys := map[string]int{}
 	for _, t := range tables {
+		if t.array && t.name == "position" {
+			r, err := readPosition(id, file, t)
+			if err != nil {
+				return ItemData{}, err
+			}
+			for _, old := range out.Positions {
+				if old.Key == r.Key {
+					return ItemData{}, &ItemFileError{File: file, Line: t.line, Msg: "duplicate position " + r.Key}
+				}
+			}
+			out.Positions = append(out.Positions, r)
+			continue
+		}
 		if t.array && t.name == "change" {
 			c, err := itemChangeFrom(id, file, t)
 			if err != nil {
@@ -626,12 +612,6 @@ func itemRowFrom(r ItemRow, t tomlTable, keys map[string]int, text func(string) 
 			return r, err
 		}
 	}
-	if line, ok := have["anchor"]; ok && r.Layer == "" {
-		return r, bad(line, "anchorlayer", "anchor needs layer = \"under\" or \"over\"")
-	}
-	if r.Layer != "" && r.Anchor == "" {
-		r.Anchor, r.AnchorNo = r.Slot, ItemSlots[r.Slot]
-	}
 	if k.keyed || r.NameKey != "" {
 		name, err := itemText(file, r.NameLine, r.NameKey, text, lang)
 		if err != nil {
@@ -699,26 +679,12 @@ func (r *ItemRow) armourField(p tomlPair, str func() (string, error), bad func(i
 				err = bad(p.line, "choice", "%s is %q; use %s", "for", who, "any, fighter, mage")
 			}
 		}
-	case "layer":
-		r.LayerLine = p.line
-		var placement string
-		if placement, err = str(); err == nil {
-			switch placement {
-			case LayerMain:
-				r.Layer = ""
-			case LayerUnder, LayerOver:
-				r.Layer = placement
-			default:
-				err = bad(p.line, "choice", "%s is %q; use %s", "layer", placement, "under, main, over")
-			}
-		}
-	case "anchor":
-		if r.Anchor, err = str(); err == nil {
-			n, ok := AnchorSlots[r.Anchor]
-			if !ok {
-				err = bad(p.line, "unknownanchor", "unknown anchor %q (anchors: %s)", r.Anchor, strings.Join(AnchorSlotNames(), ", "))
-			}
-			r.AnchorNo = n
+	case "layer", "anchor":
+		err = &ItemFileError{File: r.File, Line: p.line, Msg: "replace layer and anchor with position = \"gambeson\" or another position key"}
+	case "position":
+		r.Position, err = str()
+		if err == nil && !ValidRecordKey(r.Position) {
+			err = &ItemFileError{File: r.File, Line: p.line, Msg: "invalid position key"}
 		}
 	case "figure":
 		r.FigureLine = p.line

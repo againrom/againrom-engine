@@ -8,11 +8,11 @@ import (
 
 const EquipSlots = 12
 
-func Worn[T any](places *[EquipSlots]T) iter.Seq2[int, T] {
-	return wornInOrder(places, slotWeapon)
+func Worn[T any](places *[EquipSlots]T, extra ...WearPosition[T]) iter.Seq2[int, T] {
+	return wornInOrder(places, slotWeapon, extra...)
 }
 
-func wornInOrder[T any](places *[EquipSlots]T, firstHand int) iter.Seq2[int, T] {
+func wornInOrder[T any](places *[EquipSlots]T, firstHand int, extra ...WearPosition[T]) iter.Seq2[int, T] {
 	return func(yield func(int, T) bool) {
 		for i := range places {
 			slot := i
@@ -20,6 +20,11 @@ func wornInOrder[T any](places *[EquipSlots]T, firstHand int) iter.Seq2[int, T] 
 				slot = slotSecond - i
 			}
 			if !yield(slot, places[slot]) {
+				return
+			}
+		}
+		for _, p := range extra {
+			if !yield(p.Slot-1, p.Item) {
 				return
 			}
 		}
@@ -74,6 +79,13 @@ func (w *World) AddArmourBlock(id EntityID, defence, absorption int32) {
 }
 
 func (w *World) equip(i, cindex, slot, displace int, retained ...ItemInstance) {
+	if cindex < 0 || cindex >= len(w.carried[i]) {
+		return
+	}
+	if key, target := w.addedPlace(i, w.carried[i][cindex].Instance()); key == "" && slot > EquipSlots ||
+		key != "" && (slot != target || slot <= EquipSlots || displace != 0) {
+		return
+	}
 	if w.entities[i].ActorLoad.Source.Class != 0 {
 		n := w.sourceMutationCopy(i)
 		if n.sourceEquipCommand(i, cindex) && n.savedMutationValid() {
@@ -96,13 +108,10 @@ func (w *World) equip(i, cindex, slot, displace int, retained ...ItemInstance) {
 	if !w.sourceMutationReady(i) {
 		return
 	}
-	if cindex < 0 || cindex >= len(w.carried[i]) {
-		return
-	}
 	if w.carried[i][cindex].Code == 0 || w.carried[i][cindex].Count == 0 {
 		return
 	}
-	if slot < 1 || slot > EquipSlots {
+	if slot < 1 {
 		return
 	}
 	if displace < 0 || displace > EquipSlots || displace == slot {
@@ -111,12 +120,14 @@ func (w *World) equip(i, cindex, slot, displace int, retained ...ItemInstance) {
 	before := w.beginLoadMutation(i)
 	w.storeInsertIndex(i, uint32(cindex))
 	item := w.carried[i][cindex].Instance()
-	held := w.equipment[i][slot-1]
+	held := w.wornItem(i, slot)
 	var other ItemInstance
 	if displace != 0 {
 		other = w.equipment[i][displace-1]
 	}
-	w.equipment[i][slot-1] = item.Clone()
+	if !w.wearItem(i, slot, item) {
+		return
+	}
 	w.applyEquipmentItemState(&w.entities[i], held, item, w.spells, w.damageObservation)
 	if slot == slotWeapon+1 {
 		syncWeaponItem(&w.entities[i], item)
@@ -191,15 +202,15 @@ func (w *World) unequip(i, slot int) {
 	if !w.sourceMutationReady(i) {
 		return
 	}
-	if slot < 1 || slot > EquipSlots || !w.hasActorContainer(i) {
+	if slot < 1 || slot > lastWornSlot || !w.hasActorContainer(i) {
 		return
 	}
-	item := w.equipment[i][slot-1]
+	item := w.wornItem(i, slot)
 	if item.Empty() {
 		return
 	}
 	before := w.beginLoadMutation(i)
-	w.equipment[i][slot-1] = ItemInstance{}
+	w.clearWorn(i, slot)
 	w.applyEquipmentItemState(&w.entities[i], item, ItemInstance{}, w.spells, w.damageObservation)
 	if slot == slotWeapon+1 {
 		syncWeaponItem(&w.entities[i], ItemInstance{})
@@ -211,7 +222,7 @@ func (w *World) unequip(i, slot int) {
 }
 
 // undress is the undress action (DIV-6908): unit i's worn things go to its
-// pack, slot 1 to 12, each by the unequip an order runs. A creature, which
+// pack in worn order, each by the unequip an order runs. A creature, which
 // has no doll, and a unit that is not alive keep theirs; a weapon that is
 // part of the body stays, as death leaves it. A unit an item's loss fells
 // stops there.
@@ -220,11 +231,11 @@ func (w *World) undress(i int) {
 		return
 	}
 	worn := cloneEquipment(w.equipment[i])
-	for at := range Worn(&worn) {
+	for at := range Worn(&worn, w.positions[w.entities[i].ID]...) {
 		if !w.entities[i].Alive() {
 			break
 		}
-		if item := w.equipment[i][at]; !item.Empty() && !item.innateWeapon() {
+		if item := w.WornAt(w.entities[i].ID, at+1); !item.Empty() && !item.innateWeapon() {
 			w.unequip(i, at+1)
 		}
 	}

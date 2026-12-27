@@ -860,8 +860,8 @@ active mods no longer hold is taken away on the load: an item they no longer
 define leaves its holder's pack or worn slot, a tavern hire's included (the
 slot stays empty), a spell they no longer bring leaves each mage with its books
 and scrolls, its quick cell and its automatic cast, a skill above their cap
-falls to the cap, a clothing layer
-they no longer define comes off, a waiting guest whose mission they no longer
+falls to the cap, an item in a
+wear position they no longer have goes to the pack, a waiting guest whose mission they no longer
 declare is dropped (one whose mission moved takes its new number), and a
 campaign mission they no longer declare leaves the town's lists. The Load
 page lists each of these in the mod window, titled "The save was loaded under
@@ -897,7 +897,7 @@ computer units' sight, not of the player's fog. A `SpeedMultiplier` outside 1 to
 is refused by name, the install fails to open), never clamped. A mod without
 the file changes nothing.
 
-The mark names each mod item and clothing layer the save holds by its mod's
+The mark names each mod item the save holds, worn in a wear position or not, by its mod's
 id and its key (`"mod"` and `"key"`), and an item of an added material by the
 material's too (`"material_mod"` and `"material"`). Item codes are handed out in load order,
 so adding or removing an item moves the codes of the items after it; under
@@ -906,7 +906,7 @@ that item has now. Equipment keeps its tier and material even if the shop
 can no longer roll that pair. A key reused for another equipment slot or
 changed between equipment and treasure counts as removal of the old item.
 A save written before marks named their items, under
-changed mods, loads only if it holds no mod item or layer; otherwise the
+changed mods, loads only if it holds no mod item; otherwise the
 window says it was written before saves stored the names of mod items.
 
 A LOAD the mark refuses opens a window on the Load page of either game that
@@ -1244,8 +1244,7 @@ key = "cloak"
 name = "item.cloak"
 slot = "shield"
 stand-in = "Buckler"
-layer = "over"
-anchor = "body"
+position = "cloak"
 figure = "Cloak"
 defence = 2
 weight = 4
@@ -1258,10 +1257,10 @@ shop = true
   `bracers`, `gloves` or `boots`. The `stand-in` must be a shipped item
   of that slot. It supplies the default pictures. `figure` borrows the
   worn picture of a shipped armour row.
-- `layer` defaults to `"main"`. With `"under"` or `"over"` the item is worn
-  alongside the item in `anchor`. The anchor defaults to `slot` and also
-  accepts `weapon` and `legs`. Here the cloak uses a shield table row
-  and goes over the body armour. A main item takes no `anchor`.
+- `position` names a place for clothing beside the twelve of the game (see
+  Wear positions). The item leaves the pack when worn and comes off like a
+  helmet. Its `slot` then only says which table holds its row. Without
+  `position` the item is worn in `slot`.
 - `defence` and `absorption` take 0..1000000000, `weight` 0..1000000
   and `price` 0..100000000. All four default to zero. `for` defaults
   to `"any"` and also accepts `"fighter"` or `"mage"`. `shop` defaults
@@ -1269,6 +1268,48 @@ shop = true
 - Across item tables, `sprite` is a PNG with each side 1 to 80 pixels
   and at least one visible pixel. The game reduces the palette to at
   most 256 colours. See Materials on a row for the `doll_` pictures.
+
+### Wear positions
+
+A person of the party has the twelve places of the game and one place for each
+wear position. A worn item's defence, absorption, weight and magic count in
+each. Four positions are ready for every mod: `underwear`, `trousers`,
+`gambeson` and `cloak`. A `[[position]]` table in `data/items.toml` adds
+another:
+
+```toml
+[[position]]
+key = "scarf"
+name_en = "Scarf"
+name_ru = "Шарф"
+fighter = 6
+mage = 6
+```
+
+- All five fields are required. The `key` follows the rule for item keys, and
+  an item names it as `position = "scarf"`. A table with the key of a ready
+  position, or of another mod's, replaces it: the last mod in the load order
+  wins, and the Mods page lists the override.
+- `fighter` and `mage` say when the doll of that class draws the item: just
+  before the item of the named place, so that item covers it. The places are
+  1 weapon, 2 shield, 4 ring, 5 amulet, 6 head, 7 body, 8 outer, 9 bracers,
+  10 gloves, 11 legs and 12 boots. Place 3 is unused and refused.
+- The fighter's doll is drawn in the order 12, 11, 7, 4, 5, 9, 10, 1, 8, 6, 2.
+  When the weapon is drawn last, 2 comes before 1.
+- The mage's order is 8, 12, 11, 10, 4, 7, 5, 9, 2, 1, 6. The back of a mage's
+  outer item is painted behind the body and its front over everything, so
+  `mage = 8` puts an item lowest on the body, under all the others.
+- `trousers` and `underwear` stand at 12, `gambeson` at 7 and `cloak` at 6 for
+  both classes. Items of two positions at one place are drawn in the order of
+  the positions: the four ready ones, then the added ones.
+- The opaque pixels of the item's doll picture answer the pointer. An item
+  covered on the doll has its own cell in the inventory window, the shop and
+  the inn.
+- Only the hero and his party wear these items. A placed person whose clothes
+  name one goes without it, and Check says so. The figure on the map does not
+  change.
+- `layer` and `anchor` of older mods are refused; write `position` instead.
+- The editor's Items page has a Wear positions page for all of this.
 
 ### Item names with magic and bonuses
 
@@ -1549,8 +1590,7 @@ Everything else goes by the key, as by a game material's name:
   the item: `damascus Long Sword`.
 
 Without a picture of its own a pair shows the base pair's: in the bag, on the
-figure of the hero and on the body on the map. A clothing layer takes no added
-material.
+figure of the hero and on the body on the map.
 
 A save or extended character file (`.a2cx` or `.chrx`) names the material by
 mod and key in its mark. A shipped row stands in as the pair of the base

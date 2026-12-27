@@ -51,7 +51,8 @@ func TestWornChangeAsksTheHolderOnlyUnderTheRule(t *testing.T) {
 		{"no Spell", 1, gap, true, 0},
 		{"no Weapon", 3, plain, true, 0},
 		{"slot 0", 0, held, false, 0},
-		{"slot 13", EquipSlots + 1, held, false, 0},
+		{"an added place", EquipSlots + 1, plain, true, 0},
+		{"no place", lastWornSlot + 1, held, false, 0},
 	} {
 		h := &recordingHolder{}
 		got, ok := TakeOffWorn(h, tc.slot, tc.item.Clone())

@@ -316,7 +316,13 @@ func (t *townScreen) townSpeakers() speakerResolver {
 		}
 		return mapload.PartyDoll(party[id], t.in.Table)
 	}
-	r := speakerResolver{units: t.in.Units, npcFaces: t.in.NPCFaces,
+	cast.layers = func(id sim.EntityID) []figureLayer {
+		if int(id) < 0 || int(id) >= len(party) {
+			return nil
+		}
+		return figureLayersFor(party[id].Positions, t.in.Table)
+	}
+	r := speakerResolver{units: t.in.Units, npcFaces: t.in.NPCFaces, table: t.in.Table,
 		portraits: make(map[string]*image.RGBA), figurePics: make(map[figureCacheKey]*image.RGBA), cast: cast}
 	r.campaignActors = map[int]mapload.PartyMember{}
 	seats, _ := t.innPageSeats()

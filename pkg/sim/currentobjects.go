@@ -193,6 +193,7 @@ func (w *World) ReplaceCurrentObjects(registry *SavedObjects, identities map[Sav
 			}
 		}
 	}
+	n.settlePositions()
 	*w = n
 	return nil
 }

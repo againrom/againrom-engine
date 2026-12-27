@@ -51,7 +51,7 @@ func frozenModLines(res modrt.Result) []string {
 func TestModLinesKeepTheirBytesOnTheFixtures(t *testing.T) {
 	warnings := map[string][]string{
 		"bone-pike":   {`mod "bone-pike": data/items.toml:7: sprite assets/sprites/bone-pike.png uses an old path; use assets/items/<name>.png`},
-		"heavy-armor": {`mod "heavy-armor": data/items.toml:19: sprite assets/sprites/gambeson.png uses an old path; use assets/items/<name>.png`},
+		"heavy-armor": {`mod "heavy-armor": data/items.toml:15: sprite assets/sprites/gambeson.png uses an old path; use assets/items/<name>.png`},
 		"war-hammer-body": {
 			`mod "war-hammer-body": data/bodies.toml:5: heroes bodies/hammer2h-heroes.png uses an old path; use assets/bodies/<name>.png`,
 			`mod "war-hammer-body": data/bodies.toml:6: heroes_l bodies/hammer2h-heroes_l.png uses an old path; use assets/bodies/<name>.png`,

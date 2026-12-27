@@ -33,6 +33,9 @@ func DerivedBlock(d data.Derived, spellID uint16, source sim.WeaponSpellSource) 
 }
 
 func EquipTarget(c data.ItemCode, t *Table) (int, bool) {
+	if m, ok := PositionFor(t, c.Word()); ok {
+		return m.Position.Slot, true
+	}
 	if t == nil || t.Shapes == nil || t.Materials == nil || t.Weapons == nil || t.Armors == nil {
 		return 0, false
 	}
@@ -61,13 +64,14 @@ type InitialEquipment struct {
 	// The armour blocks put on since the placement (UNIT-764).
 	DefenceDelta, AbsorptionDelta int32
 	Previous                      *[sim.EquipSlots]sim.ItemInstance
+	PreviousPositions             []sim.Position
 }
 
-func RearmWithLayers(w *sim.World, id sim.EntityID, h data.Hero, profile data.Profile, fallback *data.Weapon, everEquipped bool, t *Table, rotationBase int32, layers []uint16, options ...InitialEquipment) (*data.Weapon, bool) {
+func RearmWithLayers(w *sim.World, id sim.EntityID, h data.Hero, profile data.Profile, fallback *data.Weapon, everEquipped bool, t *Table, rotationBase int32, layers []sim.Position, options ...InitialEquipment) (*data.Weapon, bool) {
 	return rearmWithLayers(w, id, h, profile, fallback, everEquipped, t, rotationBase, layers, options)
 }
 
-func rearmWithLayers(w *sim.World, id sim.EntityID, h data.Hero, profile data.Profile, fallback *data.Weapon, everEquipped bool, t *Table, rotationBase int32, layers []uint16, placement []InitialEquipment) (*data.Weapon, bool) {
+func rearmWithLayers(w *sim.World, id sim.EntityID, h data.Hero, profile data.Profile, fallback *data.Weapon, everEquipped bool, t *Table, rotationBase int32, layers []sim.Position, placement []InitialEquipment) (*data.Weapon, bool) {
 	items, _ := w.EquippedItems(id)
 	var before sim.Entity
 	for _, entity := range w.Entities() {
@@ -87,7 +91,7 @@ func rearmWithLayers(w *sim.World, id sim.EntityID, h data.Hero, profile data.Pr
 		return nil, false
 	}
 	loadout.RotationSpeed = rotationBase
-	AddLayers(&loadout, layers, t)
+	AddPositions(&loadout, layers, t)
 	if len(placement) > 0 && placement[0].Placed {
 		actor, _ := w.Entity(id)
 		if actor.PotionStats == ([4]int32{}) {
@@ -118,7 +122,7 @@ func rearmWithLayers(w *sim.World, id sim.EntityID, h data.Hero, profile data.Pr
 		}
 	}
 	if len(placement) > 0 && placement[0].Previous != nil {
-		ApplyKeptSecondaryDamage(&loadout, before, *placement[0].Previous, items)
+		ApplyKeptSecondaryDamage(&loadout, before, *placement[0].Previous, items, placement[0].PreviousPositions, layers)
 	}
 	return ApplyRearmLoadout(w, id, h, profile, loadout, items, t)
 }
@@ -126,32 +130,37 @@ func rearmWithLayers(w *sim.World, id sim.EntityID, h data.Hero, profile data.Pr
 // ApplyKeptSecondaryDamage is the one keep-or-rebuild step: when the change
 // from previous to items allows it, the entity's live elemental triple joins
 // the loadout. Call-order assumption: e is read before the rebuild writes it,
-// and previous is the worn set before the change; game recomputeCharacter runs
+// previous is the worn set before the change and on the added positions of
+// that set; game recomputeCharacter runs
 // after mapWorld.rearm has updated invEquipmentItems, so for the subject
 // previous equals items there and the triple is kept.
-func ApplyKeptSecondaryDamage(loadout *data.Loadout, e sim.Entity, previous, items [sim.EquipSlots]sim.ItemInstance) {
-	if kept, ok := KeepSecondaryDamage(e, previous, items); ok {
+func ApplyKeptSecondaryDamage(loadout *data.Loadout, e sim.Entity, previous, items [sim.EquipSlots]sim.ItemInstance, on, now []sim.Position) {
+	if kept, ok := KeepSecondaryDamage(e, previous, items, on, now); ok {
 		loadout.KeptSecondaryDamage = kept
 		loadout.KeepSecondaryDamage = true
 	}
 }
 
-func KeepSecondaryDamage(e sim.Entity, previous, items [sim.EquipSlots]sim.ItemInstance) (data.SecondaryDamage, bool) {
-	if !keepSecondaryDamage(previous, items) {
+func KeepSecondaryDamage(e sim.Entity, previous, items [sim.EquipSlots]sim.ItemInstance, on, now []sim.Position) (data.SecondaryDamage, bool) {
+	if !keepSecondaryDamage(previous, items, on, now) {
 		return data.SecondaryDamage{}, false
 	}
 	return LiveSecondaryDamage(e)
 }
 
-func keepSecondaryDamage(previous, items [sim.EquipSlots]sim.ItemInstance) bool {
+func keepSecondaryDamage(previous, items [sim.EquipSlots]sim.ItemInstance, on, now []sim.Position) bool {
 	if !ItemRecipeEqual(previous[0], items[0]) {
 		return false
 	}
-	for i := range sim.Worn(&items) {
-		if ItemRecipeEqual(previous[i], items[i]) {
+	for i, item := range sim.Worn(&items, now...) {
+		was := sim.Positioned(on, i+1)
+		if i < sim.EquipSlots {
+			was = previous[i]
+		}
+		if ItemRecipeEqual(was, item) {
 			continue
 		}
-		for _, effect := range items[i].Effects {
+		for _, effect := range item.Effects {
 			if effect.Kind >= 44 && effect.Kind <= 48 {
 				return false
 			}
@@ -188,7 +197,7 @@ func ApplyRearmLoadout(w *sim.World, id sim.EntityID, h data.Hero, profile data.
 		block.InitialPlacement = &initial[0]
 		return weapon, w.SetDerived(id, block)
 	}
-	ApplyItemEffects(&loadout, items, profile.Fighter)
+	ApplyItemEffects(&loadout, items, profile.Fighter, w.Positions(id)...)
 	ApplyModifierBlock(&loadout, before.NativeBasis)
 	// The maximum pools grow by the experience the actor holds, partly learned
 	// levels included (HERO-GENERAL-091).

@@ -90,5 +90,5 @@ func (t *townScreen) paneSquareView(v *ui.TownSquareView, d *town.Description, r
 	if f.Rect.Empty() {
 		return
 	}
-	v.Dolls = append(v.Dolls, ui.TownSquareDoll{At: f.Origin(image.Pt(p.mask.W, p.mask.H)), Clip: f.Rect, Mask: p.mask, Info: p.info})
+	v.Dolls = append(v.Dolls, ui.TownSquareDoll{At: f.Origin(image.Pt(p.mask.W, p.mask.H)), Clip: f.Rect, Mask: p.mask, Info: p.info, Goods: p.goods})
 }

@@ -20,6 +20,7 @@ func TestRunningMapKeepsNamesInTheGameAlphabet(t *testing.T) {
 		},
 		IDs: []sim.EntityID{7, 42},
 	}
+	m.Party[0].Positions = []sim.Position{{Key: "cloak", Slot: 16, Item: sim.PlainItem(eqMaceCode)}}
 	b, err := m.pack()
 	if err != nil {
 		t.Fatal(err)
@@ -32,7 +33,7 @@ func TestRunningMapKeepsNamesInTheGameAlphabet(t *testing.T) {
 		t.Fatal("the guest received an incomplete party")
 	}
 	for i, p := range got.Party {
-		if got.IDs[i] != m.IDs[i] || p.Name != m.Party[i].Name {
+		if got.IDs[i] != m.IDs[i] || p.Name != m.Party[i].Name || !sim.SamePositions(p.Positions, m.Party[i].Positions) {
 			t.Errorf("guest sees %d %q, want %d %q", got.IDs[i], p.Name, m.IDs[i], m.Party[i].Name)
 		}
 	}

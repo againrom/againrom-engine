@@ -155,7 +155,7 @@ func partyCrossingState(w *partyCrossingTrace, crossing, step int, f *FrontEnd) 
 	for k := range f.Carried {
 		w.line(crossing, step+1+k, mapload.MemberCarriedItems(f.Carried[k], f.Table))
 		w.line(crossing, step+1+k, f.Carried[k].WornItems)
-		w.line(crossing, step+1+k, f.Carried[k].Layers)
+		w.line(crossing, step+1+k, f.Carried[k].Positions)
 	}
 	if f.Town.cityObjects != nil {
 		w.line(crossing, step+10, *f.Town.cityObjects)

@@ -179,6 +179,7 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 			// that slot once the drag has armed.
 			v.OrdinaryDollMask = t.shopFigureMasks[i]
 		}
+		v.Extra = t.in.positionCells(party[i], t.shopItemIcon)
 		for n := range sim.Worn(&v.SlotInfo) {
 			if item, ok := t.shopEquippedItem(i, n+1); ok && !item.Empty() {
 				v.SlotHeld[n] = t.shopSlotHeld(n + 1)
@@ -273,6 +274,12 @@ func (t *shopController) shopEquippedCode(i, n int) (data.ItemCode, bool) {
 }
 
 func (t *shopController) shopEquippedItem(i, n int) (sim.ItemInstance, bool) {
+	if n > sim.EquipSlots {
+		if p := t.shopPartyMember(i); p != nil {
+			x := sim.Positioned(p.Positions, n)
+			return x, !x.Empty()
+		}
+	}
 	if n < 1 || n > sim.EquipSlots {
 		return sim.ItemInstance{}, false
 	}
@@ -405,12 +412,21 @@ func (t *shopController) shopTableSounds(pick, onFigure bool, act func() ui.Town
 	}
 	before, places := t.shopTableUnits(), t.shopTablePlaces()
 	member, wornBefore := t.shopMemberIndex(), t.shopWornSnapshot()
+	positions := func() []sim.Position {
+		if t.shownRoom() && t.sess != nil {
+			if m := t.shopPartyMember(member); m != nil {
+				return m.Positions
+			}
+		}
+		return nil
+	}
+	previous := positions()
 	a := t.row.settle(act)
 	if !pick && !onFigure && t.shopTableUnits() > before {
 		t.play("table-drop")
 	}
 	if wornAfter := t.shopWornSnapshot(); t.shopMemberIndex() == member {
-		shopDollSounds.play(decideDollChange(wornBefore, wornAfter, shopDollSounds.mixed), t.play, func(string) {})
+		shopDollSounds.play(decideDollChange(wornBefore, wornAfter, shopDollSounds.mixed, previous, positions()), t.play, func(string) {})
 	}
 	if t.shopTablePlaces() > places {
 		// A new place shows: the strip turns to the last one.
@@ -635,6 +651,35 @@ func (t *shopController) shopDollHover(i int) (*ui.SlotMask, [12][]string) {
 		return t.shopFigureMasks[i], info
 	}
 	return t.shopFigureMasks[i], t.in.wornItemLines(*m, func() (data.ItemCode, bool) { return t.shopWeaponFallbackCode(i) })
+}
+
+func (in *InstallResources) positionCells(m mapload.PartyMember, icon func(sim.ItemInstance) *image.RGBA) []ui.WornCell {
+	var out []ui.WornCell
+	for _, p := range m.Positions {
+		out = append(out, ui.WornCell{Slot: p.Slot, Icon: icon(p.Item), Info: itemInstanceInfoLines(p.Item, in.Table, in.Words)})
+	}
+	return out
+}
+
+// wornGoods are the small cells of m's figure, info the text of his twelve
+// slots; fallback is wornItemLines'.
+func (t *shopController) wornGoods(m mapload.PartyMember, info [12][]string, fallback func() (data.ItemCode, bool)) ui.WornGoods {
+	if len(m.Positions) == 0 {
+		return ui.WornGoods{}
+	}
+	g := ui.WornGoods{Info: info, Extra: t.in.positionCells(m, t.shopItemIcon)}
+	items := mapload.MemberItemEquipment(m, t.in.Table)
+	if items[0].Empty() && fallback != nil {
+		if code, ok := fallback(); ok {
+			items[0] = mapload.MakeItem(code, t.in.Table)
+		}
+	}
+	for i, item := range sim.Worn(&items) {
+		if !item.Empty() {
+			g.Icon[i] = t.shopItemIcon(item)
+		}
+	}
+	return g
 }
 
 // wornItemLines is the item information lines of each slot m wears, read

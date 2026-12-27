@@ -410,7 +410,7 @@ type wornBefore struct {
 	worn   [sim.EquipSlots]sim.ItemInstance
 	layers bool
 	// on are the clothing layers it wore.
-	on []uint16
+	on []sim.Position
 }
 
 // queuedEquipActors records, before the step, the worn items of every party
@@ -476,8 +476,11 @@ func (mw *mapWorld) settleWorn(before []wornBefore) []sim.EntityID {
 	var settled []sim.EntityID
 	for _, b := range before {
 		worn, ok := mw.world.EquippedItems(b.id)
-		// A layer also comes off when its unit leaves the pack.
-		layers := b.layers || !slices.Equal(b.on, mw.activeLayers(b.id))
+		now := mw.activeLayers(b.id)
+		layers := b.layers || !sim.SamePositions(b.on, now)
+		if m := mw.missionPartyMember(b.id); m != nil && ok {
+			m.Positions = sim.ClonePositions(now)
+		}
 		if !ok || !layers && itemEquipmentStateEqual(worn, b.worn) {
 			continue
 		}
@@ -489,7 +492,7 @@ func (mw *mapWorld) settleWorn(before []wornBefore) []sim.EntityID {
 			continue
 		}
 		if gear := memberGear(member, mw.invParty.table); layers || !mw.wearArmour(b.id, gear, member.WeaponMaterialized, b.worn) {
-			mw.rearmWorn(b.id, gear, member.WeaponMaterialized, b.worn)
+			mw.rearmWorn(b.id, gear, member.WeaponMaterialized, b.worn, b.on)
 		}
 		settled = append(settled, b.id)
 		if tracked, ok := mw.trackedMember(); !ok || tracked != b.id {

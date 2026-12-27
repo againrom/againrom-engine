@@ -35,13 +35,9 @@ func TestExampleItemModAddsItemsInTheLanguageOfTheBase(t *testing.T) {
 		if r.Name != want || r.Mod != "heavy-armor" || r.Key != "gambeson" || r.SlotNo != 7 || r.Defence != 6 || r.Sprite == "" || r.Dir != entries[0].Dir || !r.Stock {
 			t.Fatalf("%s: %+v", base, r)
 		}
-		for i, layer := range []struct {
-			key, placement, anchor string
-			anchorNo               int
-		}{{"gambeson", "under", "body", 7}, {"cloak", "over", "body", 7}, {"boots", "over", "legs", 11}} {
-			got := res.Items.Rows[i]
-			if got.Key != layer.key || got.Layer != layer.placement || got.Anchor != layer.anchor || got.AnchorNo != layer.anchorNo {
-				t.Fatalf("%s: row %d is %+v, want layer %+v", base, i, got, layer)
+		for i, key := range []string{"gambeson", "cloak", "trousers"} {
+			if r := res.Items.Rows[i]; r.Position != key {
+				t.Fatalf("%s: row %d has position %q", base, i, r.Position)
 			}
 		}
 		if cloak := res.Items.Rows[1]; cloak.Suit != mod.SuitFighter || cloak.Slot != "shield" || cloak.Figure != "Cloak" {

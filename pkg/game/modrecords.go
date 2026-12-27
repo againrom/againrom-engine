@@ -80,8 +80,9 @@ func movedCodes(mark modMark, items []mapload.ModItem) *recordCodes {
 		add(i.Code, i.Mod, i.Key)
 		addOwn(i.Own, i.MaterialMod, i.Material)
 	}
-	for _, l := range mark.Layers {
+	for _, l := range mark.Positions {
 		add(l.Code, l.Mod, l.Key)
+		addOwn(l.Own, l.MaterialMod, l.Material)
 	}
 	if len(r.names) == 0 && len(r.owns) == 0 {
 		return nil
@@ -100,7 +101,7 @@ func (r *recordCodes) next(old data.ItemCode, who string, kind ui.ModMismatchKin
 	}
 	mark := modMarkItem{Code: old.Word(), Mod: n.Mod, Key: n.Key, Own: material.Own, MaterialMod: material.Mod, Material: material.Key}
 	m, ok := mark.now(r.items)
-	if !ok || kind == ui.ModMismatchLayer && m.Layer == 0 {
+	if !ok || kind == ui.ModMismatchLayer && m.Position.Key == "" {
 		r.lost(n, who, kind)
 		return 0, false
 	}
@@ -189,8 +190,9 @@ func (r *recordCodes) weapon(w *data.Weapon, who string) *data.Weapon {
 	return w
 }
 
-// member renames every item code of one party record.
-func (r *recordCodes) member(p *currentPartyMember) {
+// member renames every item code of one party record. The mod mark places the
+// worn positions of a marked one; of any other the record is the only holder.
+func (r *recordCodes) member(p *currentPartyMember, marked bool) {
 	if p == nil {
 		return
 	}
@@ -212,7 +214,20 @@ func (r *recordCodes) member(p *currentPartyMember) {
 	r.equipment(&m.WornItems, &m.Worn, who)
 	m.Carried = r.codes(m.Carried, m.CarriedItems, who, ui.ModMismatchItemPack)
 	m.CarriedItems = r.instances(m.CarriedItems, who)
-	m.Layers = r.codes(m.Layers, nil, who, ui.ModMismatchLayer)
+	var positions []sim.Position
+	var lost []sim.ItemInstance
+	for _, p := range m.Positions {
+		if r.instance(&p.Item, who, ui.ModMismatchItemWorn); p.Item.Code == 0 {
+			continue
+		}
+		if item, ok := mapload.ModItemOf(r.items, mapload.CodeOf(p.Item)); ok && item.Position.Key == p.Key {
+			p.Slot = item.Position.Slot
+			positions = sim.WithPosition(positions, p)
+		} else if !marked {
+			lost = append(lost, p.Item)
+		}
+	}
+	m.Positions = positions
 	m.Weapon = r.weapon(m.Weapon, who)
 	if h := m.OriginalHuman; h != nil {
 		r.equipment(&h.Equipment, nil, who)
@@ -230,6 +245,9 @@ func (r *recordCodes) member(p *currentPartyMember) {
 		}
 		c.OrderedStacks = stacks
 		r.equipment(&c.EquippedItems, &c.Equipped, who)
+	}
+	for _, x := range lost {
+		packLostPosition(m, x)
 	}
 }
 
@@ -320,20 +338,20 @@ func (r *recordCodes) rename(doc *sav.DocumentData, a *currentActionData) error 
 	}
 	for _, rows := range [][]currentPartyMember{a.Party, a.Roster} {
 		for i := range rows {
-			r.member(&rows[i])
+			r.member(&rows[i], true)
 		}
 	}
 	if s := a.Session; s != nil {
 		for g := s.Guest; g != nil; g = g.Previous {
-			r.member(g.Start)
-			r.member(g.Member)
+			r.member(g.Start, false)
+			r.member(g.Member, false)
 			for i := range g.Party {
-				r.member(&g.Party[i])
+				r.member(&g.Party[i], false)
 			}
 		}
 		if s.statesCampaign() {
 			for i := range s.Second.Party {
-				r.member(&s.Second.Party[i])
+				r.member(&s.Second.Party[i], false)
 			}
 		}
 		kept := s.QuickSpells[:0]

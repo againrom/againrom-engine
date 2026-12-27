@@ -44,7 +44,7 @@ var shopDollSounds = dollSoundProfile{
 
 // decideDollChange is the one decision over a gesture's worn slots before
 // and after it.
-func decideDollChange(before, after [sim.EquipSlots]sim.ItemInstance, rule dollMixedRule) dollChange {
+func decideDollChange(before, after [sim.EquipSlots]sim.ItemInstance, rule dollMixedRule, extra ...[]sim.Position) dollChange {
 	var gained, lost bool
 	var had, has int
 	for i := range sim.Worn(&before) {
@@ -61,6 +61,20 @@ func decideDollChange(before, after [sim.EquipSlots]sim.ItemInstance, rule dollM
 			lost = true
 		} else {
 			gained = true
+		}
+	}
+	if len(extra) == 2 {
+		had += len(extra[0])
+		has += len(extra[1])
+		for _, p := range extra[0] {
+			if sim.Positioned(extra[1], p.Slot).Empty() {
+				lost = true
+			}
+		}
+		for _, p := range extra[1] {
+			if !itemStateEqual(sim.Positioned(extra[0], p.Slot), p.Item) {
+				gained = true
+			}
 		}
 	}
 	switch rule {

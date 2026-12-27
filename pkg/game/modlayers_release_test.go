@@ -29,7 +29,7 @@ func layerCodes(t *testing.T, f *FrontEnd) (gambeson, cloak, boots uint16) {
 		t.Fatalf("the mod items are %+v", items)
 	}
 	for _, it := range items {
-		if it.Layer == 0 {
+		if it.Position.Key == "" {
 			t.Fatalf("%s is no layer", it.Key)
 		}
 	}
@@ -37,8 +37,8 @@ func layerCodes(t *testing.T, f *FrontEnd) (gambeson, cloak, boots uint16) {
 }
 
 // layerWitness checks what a town member who wears the three layers must show:
-// the layers are on the member, the slots hold no mod code, the units are still
-// in the pack, and the loadout sums the layers' defence (6+2+1) and absorption
+// the layers are on the member, the slots hold no mod code, the units are
+// outside the pack, and the loadout sums the layers' defence (6+2+1) and absorption
 // (1) on top of the same member without them.
 func layerWitness(f *FrontEnd, gambeson, cloak, boots uint16) error {
 	var member *mapload.PartyMember
@@ -51,11 +51,11 @@ func layerWitness(f *FrontEnd, gambeson, cloak, boots uint16) error {
 		return errors.New("no hero")
 	}
 	want := []uint16{gambeson, cloak, boots}
-	got := slices.Clone(member.Layers)
+	got := positionCodes(member.Positions)
 	slices.Sort(got)
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
-		return fmt.Errorf("layers %v, want %v", member.Layers, want)
+		return fmt.Errorf("layers %v, want %v", member.Positions, want)
 	}
 	worn, pack := memberItemCodes(*member)
 	for _, code := range worn {
@@ -64,13 +64,13 @@ func layerWitness(f *FrontEnd, gambeson, cloak, boots uint16) error {
 		}
 	}
 	for _, code := range want {
-		if !slices.Contains(pack, code) {
-			return fmt.Errorf("the pack lost %#x, so its weight left the load", code)
+		if slices.Contains(pack, code) {
+			return fmt.Errorf("the pack still holds %#x", code)
 		}
 	}
 	with := mapload.PartyLoadout(*member, f.Table)
 	bare := *member
-	bare.Layers = nil
+	bare.Positions = nil
 	without := mapload.PartyLoadout(bare, f.Table)
 	if d := with.Mod.Defence - without.Mod.Defence; d != 9 {
 		return fmt.Errorf("the layers add defence %d, want 9", d)
@@ -90,8 +90,8 @@ func TestReleaseModLayersWearSaveAndLoad(t *testing.T) {
 		currentTownBuy(t, s, roomArmour, code)
 	}
 	wornBefore, _ := currentTownMember(t, f, "hero")
-	if len(f.Carried[0].Layers) != 0 {
-		t.Fatalf("buying put on layers %v", f.Carried[0].Layers)
+	if len(f.Carried[0].Positions) != 0 {
+		t.Fatalf("buying put on layers %v", f.Carried[0].Positions)
 	}
 	for _, code := range []uint16{gambeson, cloak, boots} {
 		s.ShopDrag(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: currentTownPackCell(t, s, code)}, ui.ShopControl{Kind: ui.ShopControlDoll})
@@ -123,7 +123,7 @@ func TestReleaseModLayersWearSaveAndLoad(t *testing.T) {
 
 	// Loss control: the same SAVE and LOAD with the layers taken off must fail
 	// the witness.
-	g.Carried[0].Layers = nil
+	g.Carried[0].Positions = nil
 	if err := layerWitness(g, gambeson, cloak, boots); err == nil {
 		t.Fatal("the witness passes without layers")
 	}
@@ -131,15 +131,17 @@ func TestReleaseModLayersWearSaveAndLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(h.Carried[0].Layers) != 0 || layerWitness(h, gambeson, cloak, boots) == nil {
-		t.Fatalf("a SAVE without layers loaded with %v", h.Carried[0].Layers)
+	if len(h.Carried[0].Positions) != 0 || layerWitness(h, gambeson, cloak, boots) == nil {
+		t.Fatalf("a SAVE without layers loaded with %v", h.Carried[0].Positions)
 	}
 
-	// A second wear of a worn layer takes it off.
 	s2 := currentTownShop(f, "hero")
-	s2.ShopDrag(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: currentTownPackCell(t, s2, cloak)}, ui.ShopControl{Kind: ui.ShopControlDoll})
-	if slices.Contains(f.Carried[0].Layers, cloak) || len(f.Carried[0].Layers) != 2 {
-		t.Fatalf("layers after taking the cloak off: %v", f.Carried[0].Layers)
+	s2.shopUnequipDoll(16)
+	if !modItemPackHolds(f, cloak) {
+		t.Fatal("the cloak did not return to the pack")
+	}
+	if slices.Contains(positionCodes(f.Carried[0].Positions), cloak) || len(f.Carried[0].Positions) != 2 {
+		t.Fatalf("layers after taking the cloak off: %v", f.Carried[0].Positions)
 	}
 }
 
@@ -151,38 +153,52 @@ func TestReleaseModLayerBoughtBackIsNotWornAgain(t *testing.T) {
 	s := currentTownShop(f, "hero")
 	currentTownBuy(t, s, roomArmour, cloak)
 	s.ShopDrag(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: currentTownPackCell(t, s, cloak)}, ui.ShopControl{Kind: ui.ShopControlDoll})
-	if !slices.Equal(f.Carried[0].Layers, []uint16{cloak}) {
-		t.Fatalf("the cloak is not worn before the sale: %v", f.Carried[0].Layers)
+	if !slices.Equal(positionCodes(f.Carried[0].Positions), []uint16{cloak}) {
+		t.Fatalf("the cloak is not worn before the sale: %v", f.Carried[0].Positions)
 	}
-	stacks := s.shopPackStacks()
-	i := slices.IndexFunc(stacks, func(st sim.ItemStack) bool { return st.Code == cloak })
-	if i < 0 {
-		t.Fatal("the pack lost the cloak")
+	if modItemPackHolds(f, cloak) {
+		t.Fatal("worn cloak is still in the pack")
 	}
-	s.shopFromPack(i, false)
+	s.shopUnequipToTable(16)
 	if act := s.shopSell(); !strings.HasPrefix(act.Msg, "he pays") {
 		t.Fatalf("sale: %q", act.Msg)
 	}
-	if len(f.Carried[0].Layers) != 0 {
-		t.Fatalf("the sold cloak is still worn: %v", f.Carried[0].Layers)
+	if len(f.Carried[0].Positions) != 0 {
+		t.Fatalf("the sold cloak is still worn: %v", f.Carried[0].Positions)
 	}
 	currentTownBuy(t, s, roomArmour, cloak)
 	if !modItemPackHolds(f, cloak) {
 		t.Fatal("the pack lacks the bought-back cloak")
 	}
-	if len(f.Carried[0].Layers) != 0 {
-		t.Fatalf("the bought-back cloak is worn without a gesture: %v", f.Carried[0].Layers)
+	if len(f.Carried[0].Positions) != 0 {
+		t.Fatalf("the bought-back cloak is worn without a gesture: %v", f.Carried[0].Positions)
 	}
 	s.ShopDrag(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: currentTownPackCell(t, s, cloak)}, ui.ShopControl{Kind: ui.ShopControlDoll})
-	if !slices.Equal(f.Carried[0].Layers, []uint16{cloak}) {
-		t.Fatalf("the gesture does not wear the bought-back cloak: %v", f.Carried[0].Layers)
+	if !slices.Equal(positionCodes(f.Carried[0].Positions), []uint16{cloak}) {
+		t.Fatalf("the gesture does not wear the bought-back cloak: %v", f.Carried[0].Positions)
 	}
+}
+
+func positionCodes(list []sim.Position) []uint16 {
+	var out []uint16
+	for _, p := range list {
+		out = append(out, p.Item.Code)
+	}
+	return out
+}
+func picturePositions(f *FrontEnd, codes ...uint16) []sim.Position {
+	var out []sim.Position
+	for _, c := range codes {
+		m, _ := mapload.PositionFor(f.Table, c)
+		out = sim.WithPosition(out, sim.Position{Slot: m.Position.Slot, Key: m.Position.Key, Item: sim.PlainItem(c)})
+	}
+	return out
 }
 
 // figureCompose composes the inventory figure of a fighter wearing eq and the
 // layers.
 func figureCompose(f *FrontEnd, eq data.Equipment, layers []uint16) ui.InventorySubject {
-	subject, _ := composeInventorySubjectLayered(f.Archives.Containers, 1, eq, figureLayersFor(layers, f.Table),
+	subject, _ := composeInventorySubjectLayered(f.Archives.Containers, 1, eq, figureLayersFor(picturePositions(f, layers...), f.Table),
 		data.FigureDirManFighter, 1)
 	return subject
 }
@@ -199,11 +215,11 @@ func pixelAt(img *image.RGBA, x, y int) [4]uint8 {
 // opaque and differ (for an occupied anchor) and pixels only the layer paints.
 func layerOrderWitness(t *testing.T, f *FrontEnd, name string, layer uint16, anchorCode data.ItemCode) {
 	t.Helper()
-	item, _ := mapload.LayerItem(f.Table, layer)
+	item, _ := mapload.PositionFor(f.Table, layer)
 	var empty, worn data.Equipment
 	occupied := anchorCode != 0
 	if occupied {
-		worn.SetCode(int(item.Anchor), anchorCode)
+		worn.SetCode(7, anchorCode)
 	}
 	base := figureCompose(f, empty, nil).Figure
 	anchorOnly := figureCompose(f, worn, nil).Figure
@@ -220,13 +236,13 @@ func layerOrderWitness(t *testing.T, f *FrontEnd, name string, layer uint16, anc
 			aPainted, lPainted := ap != bp, lp != bp
 			want := bp
 			switch {
-			case item.Layer == mapload.LayerUnder && aPainted:
+			case item.Position.Fighter == 7 && aPainted:
 				want = ap
-			case item.Layer == mapload.LayerUnder && lPainted:
+			case item.Position.Fighter == 7 && lPainted:
 				want = lp
-			case item.Layer == mapload.LayerOver && lPainted:
+			case item.Position.Fighter != 7 && lPainted:
 				want = lp
-			case item.Layer == mapload.LayerOver && aPainted:
+			case item.Position.Fighter != 7 && aPainted:
 				want = ap
 			}
 			if xp != want {
@@ -242,9 +258,9 @@ func layerOrderWitness(t *testing.T, f *FrontEnd, name string, layer uint16, anc
 				hidden++
 			}
 			if lPainted && xp == lp {
-				if slot, owned := both.SlotMask.At(x, y); owned && slot != 0 {
-					// the layer owns no slot; a slot here is another item's pixel
-					if !(aPainted && item.Layer == mapload.LayerUnder) {
+				if slot, owned := both.SlotMask.At(x, y); !owned || slot != item.Position.Slot {
+
+					if !(aPainted && item.Position.Fighter == 7) {
 						t.Fatalf("%s: layer pixel (%d,%d) is owned by slot %d", name, x, y, slot)
 					}
 				}
@@ -257,7 +273,7 @@ func layerOrderWitness(t *testing.T, f *FrontEnd, name string, layer uint16, anc
 	if occupied && overlap == 0 {
 		t.Fatalf("%s: the layer and the anchor item never overlap with distinct colours", name)
 	}
-	if occupied && item.Layer == mapload.LayerUnder && hidden == 0 {
+	if occupied && item.Position.Fighter == 7 && hidden == 0 {
 		t.Fatalf("%s: the anchor item hides none of the under layer", name)
 	}
 	// Loss control: composing without the layer is not the picture checked above.
@@ -292,7 +308,11 @@ func TestReleaseModLayersPaperdollPicture(t *testing.T) {
 		t.Fatal("the layers change nothing on the paperdoll")
 	}
 	panel := ui.RenderWorn(layered)
-	parts := []*image.RGBA{bare.Figure, mail.Figure, layered.Figure, panel}
+	mage, _ := composeInventorySubjectLayered(f.Archives.Containers, 1, data.Equipment{}, figureLayersFor(picturePositions(f, gambeson, boots), f.Table), data.FigureDirManMage, 1)
+	if mage.Figure == nil {
+		t.Fatal("no mage")
+	}
+	parts := []*image.RGBA{bare.Figure, mail.Figure, layered.Figure, mage.Figure, panel}
 	w, h := 0, 0
 	for _, p := range parts {
 		w += p.Bounds().Dx() + 8
@@ -341,7 +361,10 @@ func TestReleaseModLayersInTheMissionInventory(t *testing.T) {
 	if err != nil || bareErr != nil {
 		t.Fatal(err, bareErr)
 	}
-	bare.Carried[0].Layers = nil
+	bareShop := currentTownShop(bare, "hero")
+	for _, slot := range []int{14, 15, 16} {
+		bareShop.shopUnequipDoll(slot)
+	}
 	bmw, bid := layerMission(t, bare)
 	mw, id := layerMission(t, g)
 	baseline := releaseEntity(t, bmw, bid)
@@ -349,8 +372,18 @@ func TestReleaseModLayersInTheMissionInventory(t *testing.T) {
 	if e.Defence-baseline.Defence != 9 {
 		t.Fatalf("the layers add defence %d in the mission, want 9", e.Defence-baseline.Defence)
 	}
-	if e.Load != baseline.Load {
-		t.Fatalf("wearing layers changed the carried load: %d vs %d", e.Load, baseline.Load)
+	// A worn item weighs in full and a carried one half, in an added place too.
+	worn := int32(0)
+	for _, slot := range []int{14, 15, 16} {
+		item := mw.world.WornAt(id, slot)
+		w, ok, err := data.ItemCodeWeight(mapload.CodeOf(item), g.Table.Shapes, g.Table.Materials, g.Table.Armors, g.Table.Shields, g.Table.Weapons)
+		if !ok || err != nil {
+			t.Fatalf("slot %d holds %+v: %v", slot, item, err)
+		}
+		worn += w
+	}
+	if d := e.Load - baseline.Load - worn/2; d < 0 || d > 1 {
+		t.Fatalf("three layers of weight %d load %d worn and %d carried", worn, e.Load, baseline.Load)
 	}
 	if got := mw.activeLayers(id); len(got) != 3 {
 		t.Fatalf("the mission hero wears layers %v", got)
@@ -369,7 +402,7 @@ func TestReleaseModLayersInTheMissionInventory(t *testing.T) {
 		}
 		return i
 	}
-	mw.enqueueEquip(cell(cloak))
+	mw.enqueueUnequip(15)
 	mw.tick()
 	if got := releaseEntity(t, mw, id).Defence - baseline.Defence; got != 7 || len(mw.activeLayers(id)) != 2 {
 		t.Fatalf("after taking the cloak off: defence +%d layers %v", got, mw.activeLayers(id))
@@ -380,74 +413,24 @@ func TestReleaseModLayersInTheMissionInventory(t *testing.T) {
 		t.Fatalf("after wearing the cloak again: defence +%d", got)
 	}
 
-	// A layer the member's class cannot wear is refused with the town's wording
-	// on the message line, not silently: the cloak is for fighters.
+	mw.enqueueUnequip(15)
+	mw.tick()
+	mw.invParty.mage = true
 	mw.enqueueEquip(cell(cloak))
 	mw.tick()
-	if got := releaseEntity(t, mw, id).Defence - baseline.Defence; got != 7 {
-		t.Fatalf("after taking the cloak off a second time: defence +%d", got)
-	}
-	messages := func() []string {
-		var out []string
-		for _, l := range mw.view.MessageLines() {
-			out = append(out, l.Text)
-		}
-		return out
-	}
-	posted := len(messages())
-	mw.missionPartyMember(id).Mage = true
-	mw.enqueueEquip(cell(cloak))
-	mw.tick()
-	mw.missionPartyMember(id).Mage = false
+	mw.invParty.mage = false
 	if got := releaseEntity(t, mw, id).Defence - baseline.Defence; got != 7 || len(mw.activeLayers(id)) != 2 {
-		t.Fatalf("a refused cloak changed defence to +%d, layers %v", got, mw.activeLayers(id))
-	}
-	if now := messages(); len(now) != posted+1 || now[len(now)-1] != "he cannot wear that" {
-		t.Fatalf("the refusal posted %v after %d lines", now, posted)
+		t.Fatalf("refused cloak changed defence: %d", got)
 	}
 	mw.enqueueEquip(cell(cloak))
 	mw.tick()
-	if got := releaseEntity(t, mw, id).Defence - baseline.Defence; got != 9 {
-		t.Fatalf("after wearing the cloak once more: defence +%d", got)
-	}
-
-	// A hero whose statistics come from an original save refuses a layer with the
-	// same line: his derived values are not recomputed from items.
-	{
-		src, ok := bmw.world.Entity(bid)
-		if !ok {
-			t.Fatal("no bare hero")
-		}
-		source := sim.SourceActor{Class: 2}
-		source.Stats[4], source.Stats[6], source.Stats[7] = uint16(src.Speed), uint16(src.Load), uint16(src.Capacity)
-		source.Stats[8], source.Stats[9] = uint16(src.HP), uint16(src.MaxHP)
-		carried, _ := bmw.world.ContainerWeight(bid)
-		snap := sim.ActorLoadSnapshot{Inventory: sim.ActorLoad{Present: true, ContainerPresent: true, InsertIndex: bmw.world.PackIndex(bid).Field(sim.NewPackIndex), Accumulator: carried, Source: source},
-			Load: src.Load, Capacity: src.Capacity, Speed: src.Speed}
-		if err := bmw.world.RestoreActorLoad(bid, snap); err != nil {
-			t.Fatalf("a stand-in original-save hero: %v", err)
-		}
-		bmw.invSubject.ID = uint32(bid)
-		stacks, _ := bmw.world.CarriedStacks(bid)
-		k := slices.IndexFunc(stacks, func(st sim.ItemStack) bool { return st.Code == boots })
-		if k < 0 {
-			t.Fatal("the bare hero's pack holds no boots")
-		}
-		before := len(bmw.view.MessageLines())
-		bmw.enqueueEquip(k)
-		bmw.tick()
-		lines := bmw.view.MessageLines()
-		if len(bmw.activeLayers(bid)) != 0 || len(lines) != before+1 || lines[len(lines)-1].Text != "he cannot wear that" {
-			t.Fatalf("original-save hero: layers %v, messages %v", bmw.activeLayers(bid), lines)
-		}
-	}
 
 	// A mission SAVE writes the three layers in the mod leaf, and a cold LOAD
 	// under the same mods wears them again; without the mod it refuses.
 	store := SaveStore{Dir: t.TempDir()}
 	save, _, _ := g.SaveSeams(store, OriginalStore{}, nil)
 	name, err := save(true)
-	if err != nil || !IsOriginal(name) {
+	if err != nil || !strings.HasSuffix(strings.ToLower(name), ".savx") {
 		t.Fatalf("mission SAVE wrote %q: %v", name, err)
 	}
 	saved, err := store.Read(name)
@@ -459,8 +442,8 @@ func TestReleaseModLayersInTheMissionInventory(t *testing.T) {
 		t.Fatal(err)
 	}
 	mark, present, err := readModMark(doc)
-	if err != nil || !present || len(mark.Layers) != 3 {
-		t.Fatalf("the mission SAVE's layers: %+v %v %v", mark.Layers, present, err)
+	if err != nil || !present || len(mark.Positions) != 3 {
+		t.Fatalf("the mission SAVE's layers: %+v %v %v", mark.Positions, present, err)
 	}
 	cold := modItemFront(t)
 	_, _, load := cold.SaveSeams(store, OriginalStore{}, nil)

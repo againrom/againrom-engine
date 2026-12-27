@@ -42,6 +42,13 @@ const (
 // lands on when the map authorises no usable drop cell (MISSION-DROP-002).
 func FallbackDropRange() (low, high int32) { return fallbackLow, fallbackLow + fallbackSpan }
 
+// noLayers is a retired list of a member's record: a nil one is written, and
+// what an older record holds in it is passed over.
+type noLayers struct{}
+
+func (noLayers) MarshalJSON() ([]byte, error) { return []byte("null"), nil }
+func (*noLayers) UnmarshalJSON([]byte) error  { return nil }
+
 // PartyMember is one unit a start places for the player.
 //
 // IT CARRIES A HERO, AND ITS COMBAT NUMBERS ARE DERIVED FROM HIM. Until 0078
@@ -272,11 +279,9 @@ type PartyMember struct {
 	Carried      []uint16
 	CarriedItems []sim.ItemInstance
 
-	// Layers are the codes of the mod clothing layers this member wears, each
-	// one unit of an item held in his pack. They reach the derived statistics
-	// and the doll's picture and are written to the save's mod leaf; no hashed
-	// state holds them, and nil is what every member wears without a mod.
-	Layers []uint16
+	// Layers keeps the bytes of a record without added positions what they were.
+	Layers    noLayers
+	Positions []sim.Position `json:",omitempty"`
 
 	// Weapon is what he holds, or nil for BARE HANDS — which is a state of the
 	// original and not a hole in this one: an unarmed hero swings for
@@ -500,7 +505,7 @@ func PartySpawnWithTable(p PartyMember, t *Table) (d data.Derived, health, mana 
 	carried := MemberCarriedItems(p, t)
 	NormalizeShieldLoadout(&equipped, &carried, t)
 	loadout := PartyLoadout(p, t)
-	ApplyItemEffects(&loadout, equipped, p.Profile.Fighter)
+	ApplyItemEffects(&loadout, equipped, p.Profile.Fighter, p.Positions...)
 	d, health, mana = partySpawn(p, loadout)
 	d.RotationSpeed = HumanTurnRate(SpawnSpeedWord(d, PartyLoad(p, t)))
 	if k := p.Kept; k != nil && k.HealthMax > 0 {
@@ -508,7 +513,7 @@ func PartySpawnWithTable(p PartyMember, t *Table) (d data.Derived, health, mana 
 		d.HealthMax, d.ManaMax = k.HealthMax, k.ManaMax
 		return d, k.HealthMax, k.ManaMax
 	}
-	directHealth, directMana, _ := EquippedPoolEffects(equipped)
+	directHealth, directMana, _ := EquippedPoolEffects(equipped, p.Positions...)
 	return d, adjustedSpawnPool(health, directHealth, p.Profile.HealthColumn, d.HealthMax),
 		adjustedSpawnPool(mana, directMana, p.Profile.ManaColumn, d.ManaMax)
 }
@@ -1033,14 +1038,14 @@ func memberActor(p, hero PartyMember, t *Table, regen data.UnitDef) (sim.ActorDe
 	NormalizeShieldLoadout(&equippedItems, &carriedItems, t)
 	nativeBasis := sim.NativeActorBasis{}
 	if p.Carry == nil || p.Carry.NativeHistory == nil {
-		nativeBasis = nativeInitialModifier(nativeInitialBase(&p.Hero.Skill), &equippedItems, t, p.Hero.Skill[0], true, p.Profile.Fighter)
+		nativeBasis = nativeInitialModifier(nativeInitialBase(&p.Hero.Skill), &equippedItems, t, p.Hero.Skill[0], true, p.Profile.Fighter, p.Positions...)
 	}
 	d, hp, mana := PartySpawnWithTable(p, t)
 	// WHAT A RESTORED CHARACTER ARRIVES WITH IS THE FILE'S, NOT THE FOLD'S,
 	// and all six values move together — see restoredPools below for why it
 	// is all six or none.
 	pool := restoredPools(p, hp, mana, regen)
-	_, _, taught := EquippedPoolEffects(equippedItems)
+	_, _, taught := EquippedPoolEffects(equippedItems, p.Positions...)
 	if p.SpellbookRestored || p.Book.State != sim.BookLegacy {
 		taught = 0
 	}
@@ -1150,10 +1155,10 @@ func memberActor(p, hero PartyMember, t *Table, regen data.UnitDef) (sim.ActorDe
 // instances; one canonical half must not erase the other code projection.
 func memberStock(id sim.EntityID, p PartyMember, equippedItems [sim.EquipSlots]sim.ItemInstance,
 	carriedItems []sim.ItemInstance) (sim.Stock, bool) {
-	if len(carriedItems) == 0 && itemEquipmentEmpty(equippedItems) && (p.Carry == nil || p.Carry.LiveLoad == nil) {
+	if len(p.Positions) == 0 && len(carriedItems) == 0 && itemEquipmentEmpty(equippedItems) && (p.Carry == nil || p.Carry.LiveLoad == nil) {
 		return sim.Stock{}, false
 	}
-	stock := sim.Stock{ID: id,
+	stock := sim.Stock{ID: id, Positions: sim.ClonePositions(p.Positions),
 		ItemInstances: cloneItemInstances(carriedItems),
 		EquippedItems: cloneItemEquipment(equippedItems)}
 	if p.Carry != nil {

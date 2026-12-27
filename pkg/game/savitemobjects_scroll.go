@@ -37,6 +37,17 @@ func savedDetachedObjects(world *sim.World, registry *sim.SavedObjects) (map[sim
 			reasons[id] = savedActiveScrollUnavailable
 		}
 	}
+	// What an added place holds has no edge in the save's own form either.
+	for _, held := range world.PositionReservations() {
+		pairs = append(pairs, held)
+		if ordinary == nil {
+			ordinary = currentItemOrdinaryRoots(nil, world, registry)
+		}
+		if !ordinary[held.ID] {
+			detached[held.ID] = true
+			reasons[held.ID] = savedActiveScrollUnavailable
+		}
+	}
 	// This also refuses any other external session value: a matching numeric
 	// handle alone is not a game-owned reservation.
 	if err := registry.ValidateExternal(pairs); err != nil {

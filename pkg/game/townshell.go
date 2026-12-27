@@ -156,6 +156,7 @@ func (t *townScreen) tavernCandidateDetail(typ int) (ui.TownCharacterView, *ui.S
 	}
 	p := t.buildRoomPatron(members[0], typ, roomPersonProfiles["stock"], nil)
 	v := t.roomPersonCard(p.subject, p.figure, true)
+	v.Goods = p.goods
 	t.tavernDetailType, t.tavernDetail, t.tavernDetailMask, t.tavernDetailInfo = typ, v, p.mask, p.info
 	t.tavernDetailText = text.RecordStream(func() {
 		t.tavernDetailPixels = t.renderTavernPerson(v)

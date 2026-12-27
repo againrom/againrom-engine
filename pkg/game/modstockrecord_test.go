@@ -23,7 +23,7 @@ func modStockRecordTable(t *testing.T) *mapload.Table {
 		c.names[i], c.raw[i] = fmt.Sprintf("Filler %d", i), data.ItemMaskRaw([data.ShopShapes]uint16{7, 7})
 	}
 	armour, shield := testRow("a", "body", "Soft Mail"), testRow("s", "shield", "Buckler")
-	plain, layer := testRow("u", "head", "Cap"), layerRow("g", "body", "Soft Mail", mod.LayerUnder, "body")
+	plain, layer := testRow("u", "head", "Cap"), positionRow("g", "body", "Soft Mail", "gambeson")
 	armour.Stock, shield.Stock, layer.Stock = true, true, true
 	shield.Price, plain.Price, layer.Price = 90, 60, 45
 	if err := itemFront(tab).SetModItems(mod.ItemData{Rows: []mod.ItemRow{armour, shield, plain, layer}}); err != nil {
@@ -103,11 +103,11 @@ func modStockRecord(t *testing.T) []string {
 	}
 
 	for _, m := range tab.Mods.Items {
-		got, ok := mapload.LayerItem(tab, m.Code)
-		out = append(out, fmt.Sprintf("layer %#04x: %v key %q layer %d anchor %d", m.Code, ok, got.Key, got.Layer, got.Anchor))
+		got, ok := mapload.PositionFor(tab, m.Code)
+		out = append(out, fmt.Sprintf("layer %#04x: %v key %q position %q", m.Code, ok, got.Key, got.Position.Key))
 	}
 	for _, code := range []uint16{0, 0x0a0f} {
-		_, ok := mapload.LayerItem(tab, code)
+		_, ok := mapload.PositionFor(tab, code)
 		out = append(out, fmt.Sprintf("layer %#04x: %v", code, ok))
 	}
 	return out
@@ -226,10 +226,10 @@ second location 3 r2 shelf 3 #2 of 3: code 0x071e price 45 units 1 kind 1
 second location 3 r5 shelf 3 #0 of 3: code 0x071c price 120 units 1 kind 1
 second location 3 r5 shelf 3 #1 of 3: code 0x0205 price 90 units 1 kind 1
 second location 3 r5 shelf 3 #2 of 3: code 0x071e price 45 units 1 kind 1
-layer 0x071c: false key "" layer 0 anchor 0
-layer 0x0205: false key "" layer 0 anchor 0
-layer 0x061d: false key "" layer 0 anchor 0
-layer 0x071e: true key "g" layer -1 anchor 7
-layer 0x0104: false key "" layer 0 anchor 0
+layer 0x071c: false key "" position ""
+layer 0x0205: false key "" position ""
+layer 0x061d: false key "" position ""
+layer 0x071e: true key "g" position "gambeson"
+layer 0x0104: false key "" position ""
 layer 0x0000: false
 layer 0x0a0f: false`

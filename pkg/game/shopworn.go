@@ -33,7 +33,7 @@ type sourceChange struct {
 // wearOver puts the unit take takes on slot, what it displaces entering the
 // pack; stack is its pack stack, -1 for none.
 func (t *shopController) wearOver(g dealGoods, slot, stack int, take func() (ShopItem, error)) error {
-	if !t.shopSourceActor() {
+	if slot > sim.EquipSlots || !t.shopSourceActor() {
 		item, err := take()
 		if err != nil {
 			return err
@@ -63,7 +63,7 @@ func (t *shopController) wearOver(g dealGoods, slot, stack int, take func() (Sho
 
 // takeOffOver takes the item off slot, into the pack or out of the party.
 func (t *shopController) takeOffOver(g dealGoods, slot int, toPack bool) (ShopItem, error) {
-	if !t.shopSourceActor() {
+	if slot > sim.EquipSlots || !t.shopSourceActor() {
 		return t.takeOffNative(g, slot, toPack)
 	}
 	own := toPack && t.shopBag() == nil
@@ -104,7 +104,7 @@ func (t *shopController) equipSource(g dealGoods, index, slot int, item ShopItem
 func (t *shopController) wearNative(g dealGoods, slot int, item ShopItem) error {
 	i := t.shopMemberIndex()
 	worn := t.shopWornItemSlots(i)
-	if worn == nil || slot < 1 || slot > sim.EquipSlots {
+	if worn == nil || slot < 1 || slot > 255 {
 		return fmt.Errorf("invalid equipment slot")
 	}
 	body, err := g.body()
@@ -136,7 +136,16 @@ func (t *shopController) wearNative(g dealGoods, slot int, item ShopItem) error 
 		other = worn[otherSlot-1]
 		worn[otherSlot-1] = sim.ItemInstance{}
 	}
-	worn[slot-1] = wearTown(t.in.Table, slot, value.Clone())
+	if slot > sim.EquipSlots {
+		row, ok := mapload.PositionFor(t.in.Table, value.Code)
+		if !ok || row.Position.Slot != slot {
+			return fmt.Errorf("invalid wear position")
+		}
+		value.ObjectID = 0
+		member.Positions = sim.WithPosition(member.Positions, sim.Position{Key: row.Position.Key, Slot: slot, Item: value})
+	} else {
+		worn[slot-1] = wearTown(t.in.Table, slot, value.Clone())
+	}
 	syncShopWornCodes(before, member, *worn, t.in.Table)
 	// A restored book is authoritative at the next mint. Commit teaching
 	// from this NEW equip now; replaying every worn item would change the
@@ -198,7 +207,11 @@ func (t *shopController) takeOffNative(g dealGoods, slot int, toPack bool) (Shop
 		materializeStartingWeapon(member)
 	}
 	worn := t.shopWornItemSlots(i)
-	worn[slot-1] = sim.ItemInstance{}
+	if slot > sim.EquipSlots {
+		member.Positions = sim.WithPosition(member.Positions, sim.Position{Slot: slot})
+	} else {
+		worn[slot-1] = sim.ItemInstance{}
+	}
 	syncShopWornCodes(before, member, *worn, t.in.Table)
 	item, err := body.offBody(slot, value)
 	if err != nil {

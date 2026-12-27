@@ -1,9 +1,9 @@
 package mod
 
 type EquipmentSlot struct {
-	Number          int
-	Name            string
-	ModItem, Anchor bool
+	Number        int
+	Name          string
+	ModItem, Draw bool
 }
 
 func EquipmentSlots() []EquipmentSlot {

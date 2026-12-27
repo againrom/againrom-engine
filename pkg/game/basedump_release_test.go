@@ -198,7 +198,7 @@ func withoutModMark(t *testing.T, raw []byte) ([]byte, []string) {
 	}
 	var ids []string
 	if ok {
-		if len(mark.Domain) != 0 || len(mark.Items) != 0 || len(mark.Layers) != 0 {
+		if len(mark.Domain) != 0 || len(mark.Items) != 0 || len(mark.Positions) != 0 {
 			t.Fatalf("the mod mark carries values: %+v", mark)
 		}
 		for _, m := range mark.Mods {

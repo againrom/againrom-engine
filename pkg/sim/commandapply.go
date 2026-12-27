@@ -69,9 +69,6 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			w.passInnTime(c.X, uint64(uint32(c.Y)))
 			continue
 		}
-		if c.Kind == KindWearLayer {
-			continue
-		}
 		if c.Kind == KindDocumentRead {
 			w.applyDocumentRead(c.X, c.Y)
 			continue
@@ -294,7 +291,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			w.equip(i, int(c.X), slot, displace)
 			w.reclassAfterEquipment(i, false)
 		case KindUnequip:
-			if !c.matchesWorn(w.equipment[i], int(c.X)) {
+			if !c.matchesWorn(w.equipment[i], int(c.X), w.positions[w.entities[i].ID]...) {
 				continue
 			}
 			// The move itself is equip.go's own unequip, on equip's own
@@ -331,7 +328,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 		case KindRearrangeCarried:
 			w.rearrangeCarried(i, int(c.X), int(c.Y), c.Group != 0)
 		case KindDropWorn:
-			if !c.matchesWorn(w.equipment[i], int(c.Spell)) {
+			if !c.matchesWorn(w.equipment[i], int(c.Spell), w.positions[w.entities[i].ID]...) {
 				continue
 			}
 			// drop.go's own function again, restated over an equipment

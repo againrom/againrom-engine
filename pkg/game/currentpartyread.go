@@ -378,7 +378,7 @@ func restoreCurrentPartyMembers(ms *Mission, a *currentActionData, t *mapload.Ta
 		}
 		roster[p.Entity] = member
 	}
-	// The saved party records carry no clothing layers; the mod mark's layers
+	// The mod mark carries the positions. Its items
 	// were placed on the members the mission started with.
 	for i := range party {
 		keepLayers(&party[i], ms.Party)
@@ -434,7 +434,7 @@ func restoreCurrentPartyMembers(ms *Mission, a *currentActionData, t *mapload.Ta
 			ms.World.SetNativeTraining(p.Entity, training, repaired)
 			if changed {
 				items, _ := ms.World.EquippedItems(p.Entity)
-				bonus := mapload.EquippedSkillBonus(items, member.Profile.Fighter)
+				bonus := mapload.EquippedSkillBonus(items, member.Profile.Fighter, member.Positions...)
 				levels := e.Skill
 				for i := 1; i < data.SkillSlots; i++ {
 					if repaired[i] {
@@ -470,8 +470,8 @@ func restoreCurrentPartyMembers(ms *Mission, a *currentActionData, t *mapload.Ta
 // from.
 func keepLayers(member *mapload.PartyMember, from []mapload.PartyMember) {
 	for _, old := range from {
-		if old.ID == member.ID && len(old.Layers) != 0 {
-			member.Layers = append([]uint16(nil), old.Layers...)
+		if old.ID == member.ID && len(old.Positions) != 0 {
+			member.Positions = sim.ClonePositions(old.Positions)
 			return
 		}
 	}

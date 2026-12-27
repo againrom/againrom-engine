@@ -138,7 +138,7 @@ func (w *World) hasTerminalLoot(i int) bool {
 	if w.deathPurse(i) != 0 || len(w.carried[i]) != 0 {
 		return true
 	}
-	for slot, item := range Worn(&w.equipment[i]) {
+	for slot, item := range Worn(&w.equipment[i], w.positions[w.entities[i].ID]...) {
 		if item.Empty() || slot == slotWeapon && item.innateWeapon() || slot >= 2 && e.ActorLoad.Source.Class != 0 && e.ActorLoad.Source.Class != 2 {
 			continue
 		}

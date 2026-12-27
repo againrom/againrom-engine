@@ -26,7 +26,7 @@ func partyItemWeight(item sim.ItemInstance, t *Table) int32 {
 
 func partyWeightSums(p PartyMember, t *Table) (worn, carried int32) {
 	wornItems := MemberItemEquipment(p, t)
-	for _, item := range sim.Worn(&wornItems) {
+	for _, item := range sim.Worn(&wornItems, p.Positions...) {
 		worn += partyItemWeight(item, t)
 	}
 	for _, item := range MemberCarriedItems(p, t) {
@@ -85,7 +85,7 @@ func endsKeptPools(before, p PartyMember, t *Table, derive bool) bool {
 		return false
 	}
 	pieces, plain, _ := plainArmourChange(MemberItemEquipment(before, t), MemberItemEquipment(p, t))
-	if derive && (!plain || before.Hero != p.Hero || !slices.Equal(before.Layers, p.Layers)) {
+	if derive && (!plain || before.Hero != p.Hero || !sim.SamePositions(before.Positions, p.Positions)) {
 		return true
 	}
 	var moved int32
@@ -110,7 +110,38 @@ func updatePartyLoad(before PartyMember, p *PartyMember, t *Table, refresh, deri
 	}
 	s := *before.Carry.LiveLoad
 	if s.Inventory.Source.Class != 0 && derive {
-		return fmt.Errorf("source equipment or skill mutation requires its ordered producer")
+		if sim.SamePositions(before.Positions, p.Positions) || !reflect.DeepEqual(MemberItemEquipment(before, t), MemberItemEquipment(*p, t)) {
+			return fmt.Errorf("source equipment or skill mutation requires its ordered producer")
+		}
+		// The shop has already moved the pack units. Apply the one body change
+		// before refreshing the accumulator for those units.
+		slot := 0
+		for _, pos := range sim.PositionSlots(before.Positions, p.Positions) {
+			if old := sim.Positioned(before.Positions, pos.Slot); !sim.SameUnit(old, pos.Item, sim.UnitStack) {
+				if slot != 0 {
+					return fmt.Errorf("source operation changes multiple positions")
+				}
+				slot = pos.Slot
+			}
+		}
+		if slot == 0 {
+			return fmt.Errorf("source wear position missing")
+		}
+		next := before
+		for _, item := range []sim.ItemInstance{{}, sim.Positioned(p.Positions, slot)} {
+			if item.Empty() && sim.Positioned(next.Positions, slot).Empty() {
+				continue
+			}
+			var ok bool
+			if next, _, ok = SourceTownEquipment(next, t, -1, slot, item, false); !ok {
+				return fmt.Errorf("source wear position refused")
+			}
+		}
+		s = *next.Carry.LiveLoad
+		p.Book, p.KnownSpells = next.Book, next.KnownSpells
+		p.Carry.SkillXP = next.Carry.SkillXP
+		before.Positions = p.Positions
+		derive = false
 	}
 	oldWorn, oldCarry := partyWeightSums(before, t)
 	newWorn, newCarry := partyWeightSums(*p, t)

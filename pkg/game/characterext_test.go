@@ -255,18 +255,15 @@ func TestACharacterPastHisFileIsKeptWhole(t *testing.T) {
 			modded := c.front(t)
 			swordRow := mapload.BindSourceItemDefinition(mapload.ItemInstanceFromCode(eqSwordCode, modded.Table), modded.Table).SourceEquipment.DefinitionRow
 			modded.Table.Mods = mapload.ModContext{Set: mod.Set{Base: c.name, Mods: []mod.SetEntry{{ID: "swords", Version: "1", Digest: "synthetic"}}},
-				Items: []mapload.ModItem{{Mod: "swords", Key: "sword", Code: eqSwordCode, Row: swordRow}, {Mod: "swords", Key: "cloak", Code: cloak, Layer: mapload.LayerOver, Anchor: 1}}}
+				Items: []mapload.ModItem{{Mod: "swords", Key: "sword", Code: eqSwordCode, Row: swordRow}, {Mod: "swords", Key: "cloak", Code: cloak, Position: mod.WearPosition{Key: "cloak", Slot: 16}}}}
 			own, extended, err := modded.characterDocument(row, heroOf(modded, plain, func(p *mapload.PartyMember) {
-				p.Carry.Items, p.Carry.ItemInstances = append(p.Carry.Items, cloak), append(p.Carry.ItemInstances, sim.PlainItem(cloak))
-				p.Carry.OrderedStacks = sim.FoldItems(p.Carry.ItemInstances)
-				mapload.SetCarriedFromCarry(p)
-				p.Layers = []uint16{cloak}
+				p.Positions = []sim.Position{{Key: "cloak", Slot: 16, Item: sim.PlainItem(cloak)}}
 			}), 0)
 			if err != nil || !extended {
 				t.Fatalf("a mod's sword is stored in the original's form: %v", err)
 			}
-			if p := heroOf(modded, own, func(*mapload.PartyMember) {}).hero; p.WornItems[0].Code != eqSwordCode || !slices.Equal(mapload.MemberLayers(*p, modded.Table), []uint16{cloak}) {
-				t.Fatalf("under its mod the hero holds %+v and wears %v", p.WornItems[0], p.Layers)
+			if p := heroOf(modded, own, func(*mapload.PartyMember) {}).hero; p.WornItems[0].Code != eqSwordCode || sim.Positioned(p.Positions, 16).Code != cloak {
+				t.Fatalf("under its mod the hero holds %+v and wears %v", p.WornItems[0], p.Positions)
 			}
 			// The next version gives the cloak another code; the hero follows
 			// its key. A set that adds no sword or no cloak refuses him.
@@ -275,9 +272,9 @@ func TestACharacterPastHisFileIsKeptWhole(t *testing.T) {
 			}
 			mods := modded.Table.Mods.Items
 			modded.Table.Mods.Set.Mods = []mod.SetEntry{{ID: "other", Version: "1", Digest: "other"}, {ID: "swords", Version: "2", Digest: "next"}}
-			modded.Table.Mods.Items = []mapload.ModItem{mods[0], {Mod: "swords", Key: "cloak", Code: cloak + 1, Layer: mapload.LayerOver, Anchor: 1}}
-			if p := heroOf(modded, own, func(*mapload.PartyMember) {}).hero; p.WornItems[0].Code != eqSwordCode || !slices.Equal(mapload.MemberLayers(*p, modded.Table), []uint16{cloak + 1}) {
-				t.Fatalf("under the next version the hero holds %+v and wears %v", p.WornItems[0], p.Layers)
+			modded.Table.Mods.Items = []mapload.ModItem{mods[0], {Mod: "swords", Key: "cloak", Code: cloak + 1, Position: mod.WearPosition{Key: "cloak", Slot: 16}}}
+			if p := heroOf(modded, own, func(*mapload.PartyMember) {}).hero; p.WornItems[0].Code != eqSwordCode || sim.Positioned(p.Positions, 16).Code != cloak+1 {
+				t.Fatalf("under the next version the hero holds %+v and wears %v", p.WornItems[0], p.Positions)
 			}
 			if _, err := modded.decodeCharacter(row, doc); err != nil {
 				t.Fatalf("a character with no item of a mod reads with %v", err)

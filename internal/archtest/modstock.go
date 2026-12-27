@@ -8,7 +8,7 @@ import (
 
 // The mod stock scan: one stock reader, modStock in pkg/game/moditems.go,
 // reads the merged mod items for both games' shops, with each game's policy
-// as profile data; the layer lookup is mapload.LayerItem over the same entry
+// as profile data; the position lookup is mapload.PositionFor over the same entry
 // form. Outside the named readers no production function reads the merged
 // item list, tests a mod item's stock flag or price, or classifies a mod code
 // by secondshop.Stocked; only the two shops call the reader.
@@ -23,7 +23,7 @@ var modStockReaders = map[string]string{
 	modStockFile + " " + modStockReader:           "the stock reader",
 	"pkg/game/moditemlayer.go setModItems":        "the writer",
 	"pkg/game/mods.go SetMods":                    "the carry into the session's mod context",
-	"pkg/mapload/layers.go LayerItem":             "the layer lookup",
+	"pkg/mapload/layers.go PositionFor":           "the position lookup",
 	"pkg/mapload/layers.go Treasure":              "the treasure lookup a sale shelves by",
 	"pkg/mapload/layers.go OwnItem":               "the lookup a character file is refused a mod's item by",
 	"pkg/mapload/layers.go RowItems":              "the lookup of one row's items a thing is made of",
@@ -37,9 +37,11 @@ var modStockReaders = map[string]string{
 // modStockEntries are the named entries: a function that reads the session's
 // mod context item list for a save, with its reason. Neither stocks a shop.
 var modStockEntries = map[string]string{
-	// A SAVE writes each mod item's stand-in code and the worn layers' mark.
+	"pkg/game/originalrestore.go restoreRosterPositions context": "",
+	"pkg/game/modmark.go modMarkPositions context":               "",
+	// A SAVE writes each mod item's stand-in code and the worn positions' mark.
 	"pkg/game/currentsave.go ExportCurrentSave context": "",
-	// A LOAD checks the mark's layers against the mod items as layers.
+	// A LOAD checks the mark against the declared positions.
 	"pkg/game/originalrestore.go restoreOriginalTown context": "",
 	"pkg/game/originalrestore.go planMission context":         "",
 }
@@ -99,10 +101,10 @@ func modStockOutside(key string, fn *ast.FuncDecl, inSecondShop bool, at func(as
 		case *ast.SelectorExpr:
 			switch {
 			case isModItemList(n) && !reader:
-				vs = append(vs, Violation{From: at(n), Reason: name + " reads the merged mod items; a shop calls " + modStockReader + ", a layer lookup mapload.LayerItem"})
+				vs = append(vs, Violation{From: at(n), Reason: name + " reads the merged mod items; a shop calls " + modStockReader + ", a position lookup mapload.PositionFor"})
 			case isModContextList(n) && !reader:
 				if _, ok := modStockEntries[key+" context"]; !ok {
-					vs = append(vs, Violation{From: at(n), Reason: name + " reads the mod context's items; a shop calls " + modStockReader + ", a layer lookup mapload.LayerItemIn"})
+					vs = append(vs, Violation{From: at(n), Reason: name + " reads the mod context's items; a shop calls " + modStockReader + ", a position lookup mapload.ModItemOf"})
 				}
 			case (n.Sel.Name == "Stock" || n.Sel.Name == "Price") && isBoundIdent(n.X, bound):
 				vs = append(vs, Violation{From: at(n), Reason: name + " reads a mod item's " + n.Sel.Name + "; the stock reader " + modStockReader + " places the mods' stocked items"})
@@ -140,7 +142,7 @@ func isModContextList(s *ast.SelectorExpr) bool {
 
 // modItemIdents are the names fn binds to a mod item: a parameter or variable
 // of the ModItem type, the value of a range over a ModItem list or over the
-// merged item list, and the first result of a layer lookup.
+// merged item list, and the first result of a position lookup.
 func modItemIdents(fn *ast.FuncDecl) map[string]bool {
 	out := map[string]bool{}
 	lists := map[string]bool{}
@@ -168,7 +170,7 @@ func modItemIdents(fn *ast.FuncDecl) map[string]bool {
 		case *ast.AssignStmt:
 			if len(n.Rhs) == 1 && len(n.Lhs) > 0 {
 				if call, ok := n.Rhs[0].(*ast.CallExpr); ok {
-					if c := calleeName(call); c == "LayerItem" || c == "LayerItemIn" {
+					if c := calleeName(call); c == "PositionFor" || c == "ModItemOf" {
 						if id, ok := n.Lhs[0].(*ast.Ident); ok {
 							out[id.Name] = true
 						}

@@ -1,17 +1,13 @@
 # Armour numbers are those of a common iron item.
 #
-# The three clothing layers are worn beside the item in their anchor slot, never
-# in a slot of their own, so the slot key only names the item table the row
-# lives in. The armour table has one free row on a shipped install and the
-# shield table 22: the gambeson takes the armour row, the cloak and the boots
-# take shield rows.
+# Each item names a wear position. The slot chooses its item table.
 
 # Under the body armour.
 [[item]]
 key      = "gambeson"
 name     = "item.gambeson"
 slot     = "body"
-layer    = "under"
+position = "gambeson"
 defence  = 6
 absorption = 1
 weight   = 6
@@ -26,8 +22,7 @@ shop     = true
 key      = "cloak"
 name     = "item.cloak"
 slot     = "shield"
-layer    = "over"
-anchor   = "body"
+position = "cloak"
 defence  = 2
 weight   = 4
 price    = 60
@@ -36,13 +31,12 @@ figure   = "Cloak"
 for      = "fighter"
 shop     = true
 
-# Over the legs.
+# Below the boots.
 [[item]]
 key      = "boots"
 name     = "item.boots"
 slot     = "shield"
-layer    = "over"
-anchor   = "legs"
+position = "trousers"
 defence  = 1
 weight   = 3
 price    = 40

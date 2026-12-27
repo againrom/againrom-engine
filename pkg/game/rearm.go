@@ -58,7 +58,7 @@ func (mw *mapWorld) installCharacterDerivations(ms *Mission, t *mapload.Table) {
 			mw.derivedSkills[c.id] = derivedSkillState{e.Skill, e.NativeTraining}
 			mw.derivedPotions[c.id] = e.PotionStats
 			if items, ok := mw.world.EquippedItems(c.id); ok && e.ActorLoad.Source.Class == 0 {
-				bonus := mapload.EquippedSkillBonus(items, c.member.Profile.Fighter)
+				bonus := mapload.EquippedSkillBonus(items, c.member.Profile.Fighter, mw.activeLayers(c.id)...)
 				mw.skillBonus[c.id] = bonus
 				// A save holds the levels the original writes, base plus bonus
 				// held to the original cap. The level above it is derived
@@ -137,7 +137,7 @@ func (mw *mapWorld) recomputeCharacter(c *characterDerive, force bool) {
 		return
 	}
 	if !force && !heroChanged && (mw.world.NativeTrainingNeedsProducer(c.id) || e.NativeTraining.Present) && e.PotionStats == mw.derivedPotions[c.id] &&
-		e.NativeTraining == mw.derivedSkills[c.id].training && mapload.EquippedSkillBonus(items, c.member.Profile.Fighter) == mw.skillBonus[c.id] {
+		e.NativeTraining == mw.derivedSkills[c.id].training && mapload.EquippedSkillBonus(items, c.member.Profile.Fighter, mw.activeLayers(c.id)...) == mw.skillBonus[c.id] {
 		mw.derivedSkills[c.id] = derivedSkillState{e.Skill, e.NativeTraining}
 		return
 	}
@@ -146,11 +146,11 @@ func (mw *mapWorld) recomputeCharacter(c *characterDerive, force bool) {
 	// frozen and cannot record a later equip, unequip or sale.
 	// A person outside the party has only this record of a weapon taken off.
 	everEquipped := mw.resolveWeaponMaterialized(mw.missionPartyMember(c.id), eq) || c.member.WeaponMaterialized
-	previous := items
+	previous, on := items, mw.activeLayers(c.id)
 	if id, ok := mw.trackedMember(); ok && c.id == id {
-		previous = mw.invEquipmentItems
+		previous, on = mw.invEquipmentItems, mw.invLayers
 	}
-	sheet, ok := mw.deriveSheet(c, e, member, items, previous, everEquipped)
+	sheet, ok := mw.deriveSheet(c, e, member, items, previous, on, everEquipped)
 	if !ok {
 		return
 	}
@@ -178,16 +178,16 @@ type derivedSheet struct {
 // deriveSheet is the one producer of a native actor's derived sheet from its
 // worn items. A rearm applies it; the install of the derivations reads the
 // item part of the speed modifier from it for an actor that has not rearmed.
-func (mw *mapWorld) deriveSheet(c *characterDerive, e sim.Entity, member mapload.PartyMember, items, previous [sim.EquipSlots]sim.ItemInstance, everEquipped bool) (derivedSheet, bool) {
+func (mw *mapWorld) deriveSheet(c *characterDerive, e sim.Entity, member mapload.PartyMember, items, previous [sim.EquipSlots]sim.ItemInstance, on []sim.Position, everEquipped bool) (derivedSheet, bool) {
 	loadout, ok := mapload.ResolveItemLoadout(items, c.member.Weapon, everEquipped, c.table)
 	if !ok {
 		return derivedSheet{}, false
 	}
 	loadout.RotationSpeed = mapload.RotationSpeedBase(c.member.Hired(), c.member.HiredRotationSpeed, c.member.Class, c.table)
-	mapload.ApplyItemEffects(&loadout, items, c.member.Profile.Fighter)
+	mapload.ApplyItemEffects(&loadout, items, c.member.Profile.Fighter, mw.activeLayers(c.id)...)
 	mapload.ApplyModifierBlock(&loadout, e.NativeBasis)
-	mapload.ApplyKeptSecondaryDamage(&loadout, e, previous, items)
-	mapload.AddLayers(&loadout, mw.activeLayers(c.id), c.table)
+	mapload.ApplyKeptSecondaryDamage(&loadout, e, previous, items, on, mw.activeLayers(c.id))
+	mapload.AddPositions(&loadout, mw.activeLayers(c.id), c.table)
 	hero := mapload.PotionHero(member.Hero, e.PotionStats)
 	hero.Skill = e.TrainedSkills(mw.skillBonus[c.id])
 	d := hero.RecomputeWithSkillXP(c.member.Profile, loadout, e.SkillXP)
@@ -241,19 +241,19 @@ func (mw *mapWorld) wearArmour(id sim.EntityID, p invPartyGear, everEquipped boo
 
 // rearmWorn derives id's numbers from what he wears now and writes them to the
 // World and to his panel character, the weapon's name included. previous is
-// what he wore before, which decides whether the live elemental damage stays.
-func (mw *mapWorld) rearmWorn(id sim.EntityID, p invPartyGear, everEquipped bool, previous [sim.EquipSlots]sim.ItemInstance) bool {
+// what he wore before, on in added positions, which decide whether the live elemental damage stays.
+func (mw *mapWorld) rearmWorn(id sim.EntityID, p invPartyGear, everEquipped bool, previous [sim.EquipSlots]sim.ItemInstance, on []sim.Position) bool {
 	hero := p.hero
 	if e, held := mw.entity(id); held {
 		hero.Skill = e.TrainedSkills(mw.skillBonus[id])
 	}
 	w, wrote := RearmWithLayers(mw.world, id, hero, p.profile, p.startWeapon, everEquipped, p.table,
-		mapload.RotationSpeedBase(p.hired, p.hiredRotationSpeed, p.class, p.table), mw.activeLayers(id), &previous)
+		mapload.RotationSpeedBase(p.hired, p.hiredRotationSpeed, p.class, p.table), mw.activeLayers(id), &previous, on)
 	if !wrote {
 		return false
 	}
 	items, _ := mw.world.EquippedItems(id)
-	mw.settleSkillBonus(id, mapload.EquippedSkillBonus(items, p.profile.Fighter))
+	mw.settleSkillBonus(id, mapload.EquippedSkillBonus(items, p.profile.Fighter, mw.activeLayers(id)...))
 	mw.refreshWornCharacter(id, p, everEquipped)
 	// A nil weapon is a bare hand and clears the name.
 	if char, ok := mw.chars[id]; ok {
@@ -283,9 +283,9 @@ func (mw *mapWorld) refreshWornCharacter(id sim.EntityID, p invPartyGear, everEq
 		return
 	}
 	loadout.RotationSpeed = mapload.RotationSpeedBase(p.hired, p.hiredRotationSpeed, p.class, p.table)
-	mapload.ApplyItemEffects(&loadout, items, p.profile.Fighter)
+	mapload.ApplyItemEffects(&loadout, items, p.profile.Fighter, mw.activeLayers(id)...)
 	mapload.ApplyModifierBlock(&loadout, e.NativeBasis)
-	mapload.AddLayers(&loadout, mw.activeLayers(id), p.table)
+	mapload.AddPositions(&loadout, mw.activeLayers(id), p.table)
 	hero := mapload.PotionHero(p.hero, e.PotionStats)
 	hero.Skill = e.TrainedSkills(mw.skillBonus[id])
 	mw.projectDerivedCharacter(id, hero.RecomputeWithSkillXP(p.profile, loadout, e.SkillXP))
@@ -328,14 +328,14 @@ func EquipTarget(c data.ItemCode, t *mapload.Table) (int, bool) {
 // the starting weapon only before materialization. Source actors retain their
 // own arithmetic; native actors receive the complete derived combat block.
 func Rearm(w *sim.World, id sim.EntityID, h data.Hero, profile data.Profile, fallback *data.Weapon, everEquipped bool, t *mapload.Table, rotationBase int32) (*data.Weapon, bool) {
-	return RearmWithLayers(w, id, h, profile, fallback, everEquipped, t, rotationBase, nil, nil)
+	return RearmWithLayers(w, id, h, profile, fallback, everEquipped, t, rotationBase, w.Positions(id), nil, nil)
 }
 
 // RearmWithLayers is Rearm for a character who also wears clothing layers; their
 // defence and absorption join the loadout's sum.
-func RearmWithLayers(w *sim.World, id sim.EntityID, h data.Hero, profile data.Profile, fallback *data.Weapon, everEquipped bool, t *mapload.Table, rotationBase int32, layers []uint16, previous *[sim.EquipSlots]sim.ItemInstance) (*data.Weapon, bool) {
+func RearmWithLayers(w *sim.World, id sim.EntityID, h data.Hero, profile data.Profile, fallback *data.Weapon, everEquipped bool, t *mapload.Table, rotationBase int32, layers []sim.Position, previous *[sim.EquipSlots]sim.ItemInstance, on []sim.Position) (*data.Weapon, bool) {
 	before, _ := w.Entity(id)
-	weapon, ok := mapload.RearmWithLayers(w, id, h, profile, fallback, everEquipped, t, rotationBase, layers, mapload.InitialEquipment{Previous: previous})
+	weapon, ok := mapload.RearmWithLayers(w, id, h, profile, fallback, everEquipped, t, rotationBase, layers, mapload.InitialEquipment{Previous: previous, PreviousPositions: on})
 	if ok && before.ActorLoad.Source.Class == 0 {
 		reportOriginalProfileRetirement(w, before)
 	}
@@ -363,7 +363,7 @@ func (mw *mapWorld) seedItemSpeed(c characterDerive, e sim.Entity, items [sim.Eq
 	}
 	eq := mapload.EquipmentOf(items)
 	everEquipped := c.member.WeaponMaterialized || mw.weaponFallbackSpent(eq)
-	if sheet, ok := mw.deriveSheet(&c, e, c.member, items, items, everEquipped); ok {
+	if sheet, ok := mw.deriveSheet(&c, e, c.member, items, items, mw.activeLayers(c.id), everEquipped); ok {
 		mw.world.SeedItemSpeed(c.id, sheet.d.SpeedModifier)
 	}
 }

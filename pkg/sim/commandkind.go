@@ -210,7 +210,4 @@ var commandKinds = [256]CommandClass{
 	KindAnswerDialogue: {
 		Known: true, Pending: true, PlayerScoped: true, Player: CommandPlayerAlways,
 	},
-	KindWearLayer: {
-		Known: true, Pending: true,
-	},
 }

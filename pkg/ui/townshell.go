@@ -88,6 +88,7 @@ type TownSurfaceButton struct {
 // tavern, school and shop. Subject and Figure are already resolved on the game
 // side; this package derives neither stats nor equipment art.
 type TownCharacterView struct {
+	Goods           WornGoods
 	Subject         PanelSubject
 	HasSubject      bool
 	Figure          *image.RGBA
@@ -409,7 +410,7 @@ func (v TownRoomView) candidateDollHover() DollHover {
 		return DollHover{}
 	}
 	f, m := v.Page.Person.Figure, v.CandidateSlotMask
-	return DollHover{At: f.Origin(image.Pt(m.W, m.H)).Add(f.SlotShift), Clip: f.Rect, Mask: m, Info: v.CandidateSlotInfo,
+	return DollHover{At: f.Origin(image.Pt(m.W, m.H)).Add(f.SlotShift), Clip: f.Rect, Mask: m, Info: v.CandidateSlotInfo, Worn: v.Candidate.Goods.cells(f.Rect),
 		Tip: DollTip{Kind: tooltipText, Beside: true, Key: fmt.Sprintf("candidate-item/%d", v.Candidate.Subject.ID)}}
 }
 
@@ -438,6 +439,9 @@ func townHeroDollHover(hero TownCharacterView, mask *SlotMask, info [12][]string
 func characterPaneDollHover(pane TownCharacterView, mask *SlotMask, info [12][]string) DollHover {
 	r := pane.paneRect()
 	d := DollHover{At: characterPaneFigureOrigin(r), Clip: characterPaneFigureRect(r), Mask: mask, Info: info}
+	if !pane.Statistics {
+		d.Worn = pane.Goods.cells(d.Clip)
+	}
 	if CharacterPaneCornerLive(characterPaneModeFlag(r, CharacterPaneShop, 0), CharacterPaneShop, CharacterPaneBook) {
 		d.Holes = append(d.Holes, CharacterPaneCornerRect(r, CharacterPaneBook))
 	}
@@ -692,6 +696,7 @@ func drawTownShellOutline(dst *image.RGBA, r image.Rectangle, selected bool) {
 func DrawTownCharacterRegion(dst *image.RGBA, v TownCharacterView) {
 	drawCharacterPaneBody(dst, v)
 	drawCharacterPaneCorners(dst, v)
+	drawWornCells(dst, characterPaneDollHover(v, nil, [12][]string{}).Worn)
 }
 
 func DrawCharacterPaneBody(dst *image.RGBA, v TownCharacterView) {

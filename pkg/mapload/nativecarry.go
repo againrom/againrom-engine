@@ -39,12 +39,19 @@ func updateNativePartyHistory(before PartyMember, p *PartyMember, t *Table, deri
 	old, next := MemberItemEquipment(before, t), MemberItemEquipment(*p, t)
 	d, _, _ := PartyDisplayWithTable(before, t)
 	// A replacement lands before the item it displaces from the opposite hand.
+	extra := sim.PositionSlots(before.Positions, p.Positions)
 	for _, removals := range []bool{false, true} {
-		for slot := range sim.Worn(&old) {
-			if reflect.DeepEqual(old[slot], next[slot]) || next[slot].Empty() != removals {
+		for slot, item := range sim.Worn(&next, extra...) {
+			var was sim.ItemInstance
+			if slot < sim.EquipSlots {
+				was = old[slot]
+			} else {
+				was = sim.Positioned(before.Positions, slot+1)
+			}
+			if reflect.DeepEqual(was, item) || item.Empty() != removals {
 				continue
 			}
-			history.Basis = sim.UpdateNativeEquipmentChangeBasis(history.Basis, SourceConstructedItem(old[slot], t), SourceConstructedItem(next[slot], t), d.Skill[0], true, history.Class, buildRules(t))
+			history.Basis = sim.UpdateNativeEquipmentChangeBasis(history.Basis, SourceConstructedItem(was, t), SourceConstructedItem(item, t), d.Skill[0], true, history.Class, buildRules(t))
 		}
 	}
 	if derive {

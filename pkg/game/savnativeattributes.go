@@ -58,8 +58,8 @@ func projectCurrentPartyActorFields(state *SnapshotSAVDocument, world *sim.World
 		if !ok {
 			continue
 		}
-		mapload.ApplyItemEffects(&loadout, items, member.Profile.Fighter)
-		mapload.AddLayers(&loadout, member.Layers, table)
+		mapload.ApplyItemEffects(&loadout, items, member.Profile.Fighter, member.Positions...)
+		mapload.AddPositions(&loadout, member.Positions, table)
 		hero := mapload.PotionHero(member.Hero, e.PotionStats)
 		derived := hero.RecomputeWithSkillXP(member.Profile, loadout, e.SkillXP)
 		if err := savedActorSetValue(&state.Document.Objects[binding.ObjectIndex-1], "Body", uint32(intmath.Word(derived.Body))); err != nil {

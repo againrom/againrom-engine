@@ -223,8 +223,12 @@ func init() {
 	worldArgReaders["RunesIn"] = []reflect.Value{reflect.ValueOf(Sack{X: 2, Y: 2})}
 	worldArgReaders["VisitSacks"] = []reflect.Value{reflect.ValueOf(true), reflect.ValueOf(func(x, y int32, runes [2]bool, value int64) {})}
 	worldArgReaders["CarriesRune"] = []reflect.Value{reflect.ValueOf(uint32(SelfSlot)), reflect.ValueOf(1)}
+	worldArgReaders["Positions"] = []reflect.Value{reflect.ValueOf(EntityID(7))}
+	worldArgReaders["WornAt"] = []reflect.Value{reflect.ValueOf(EntityID(7)), reflect.ValueOf(1)}
+	worldMethods = append(worldMethods, "PositionReservations", "Positions", "ReleaseIdleSessions", "SetPositionRule", "SetPositions", "WornAt")
 	slices.Sort(worldMethods)
 	worldWriters = append(worldWriters, "ImportOriginalStructures", "ImportSavedGroupPlayers", "ImportOriginalActorMotions", "ImportOriginalCellPlanes", "ImportSavedObjects", "SetRawSessionHead", "SetRawSessionMid", "ImportOriginalCellRecords", "SetSavedCellRecords", "SetSavedSpellEffects", "SetSkillLevels", "ImportOriginalProjectiles", "SetSavedProjectiles", "ImportOriginalDiaries", "SetSavedDiaries")
+	worldWriters = append(worldWriters, "SetPositionRule", "SetPositions")
 }
 
 // worldArgReaders supplies arguments for every reader that needs them. Arity

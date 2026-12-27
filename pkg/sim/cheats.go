@@ -231,7 +231,7 @@ func (w *World) cheatHoldingCapacity(pack []ItemStack, worn *[EquipSlots]ItemIns
 				return false
 			}
 		}
-		for _, item := range Worn(&w.equipment[i]) {
+		for _, item := range Worn(&w.equipment[i], w.positions[e.ID]...) {
 			if !add(1, len(item.Effects)) {
 				return false
 			}

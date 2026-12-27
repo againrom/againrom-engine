@@ -216,6 +216,7 @@ func (k DataKind) draft(r DataReader, d *Data, view DraftView, text func() (text
 // those an older mod reads from another file stay.
 func dropItems(d *Data, id string) {
 	fixed := func(file string) bool { return namefold.ModTree(file) == namefold.ModTree(ItemsFile) }
+	d.Items.Positions = slices.DeleteFunc(slices.Clone(d.Items.Positions), func(p WearPosition) bool { return p.Mod == id && fixed(p.File) })
 	d.Items.Rows = slices.DeleteFunc(d.Items.Rows, func(r ItemRow) bool { return r.Mod == id && fixed(r.File) })
 	d.Items.Changes = slices.DeleteFunc(d.Items.Changes, func(c ItemChange) bool { return c.Mod == id && fixed(c.File) })
 	if d.Items.Empty() {

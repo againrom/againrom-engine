@@ -80,8 +80,8 @@ func TestAnUnchangedModTownSaveAddsOnlyTheItemKeys(t *testing.T) {
 	same("no mod", modTownSave(t, plain), modTownSave(t, modTownStateReload(t, plain)))
 	raw := modTownSave(t, modTownStateReload(t, modded))
 	mark := modTownMark(t, raw)
-	if len(mark.Items) != 1 || mark.Items[0].Mod != "skill-cap" || mark.Items[0].Key != "x" || len(mark.Layers) != 0 {
-		t.Fatalf("the mark stamps %+v %+v", mark.Items, mark.Layers)
+	if len(mark.Items) != 1 || mark.Items[0].Mod != "skill-cap" || mark.Items[0].Key != "x" || len(mark.Positions) != 0 {
+		t.Fatalf("the mark stamps %+v %+v", mark.Items, mark.Positions)
 	}
 	keyless := modTownKeyless(t, raw)
 	same("unchanged mod", modTownKeyless(t, modTownSave(t, modded)), keyless)

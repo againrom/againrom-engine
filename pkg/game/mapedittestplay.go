@@ -770,7 +770,7 @@ func (s *mapInspectionEdits) testPlayOffer(hero herokind.Kind) ([]ui.TestPlayCar
 		if err != nil {
 			continue
 		}
-		face := composeMemberPortrait(x.archives.artSource(), x.units, 0, mapload.PartyDoll(p, x.table), p).Figure
+		face := composeMemberPortrait(x.archives.artSource(), x.units, 0, mapload.PartyDoll(p, x.table), p, figureLayersFor(p.Positions, x.table)...).Figure
 		card := guestCard(x.table, p.Mage, in.guestKits(g, town, ref))
 		card.Name, card.Key, card.Portrait = x.messageUTF8([]byte(p.Name)), g.Character, ui.SpeakerPortrait(face, image.Rectangle{})
 		for n, v := range mod.GuestGears {
@@ -914,6 +914,6 @@ func (x *MapInspector) guestLook(in townInstall, g mod.GuestMember, v string, to
 	if err != nil {
 		return nil
 	}
-	face := composeMemberPortrait(x.archives.artSource(), x.units, 0, mapload.PartyDoll(p, x.table), p).Figure
+	face := composeMemberPortrait(x.archives.artSource(), x.units, 0, mapload.PartyDoll(p, x.table), p, figureLayersFor(p.Positions, x.table)...).Figure
 	return ui.SpeakerPortrait(face, image.Rectangle{})
 }

@@ -86,7 +86,7 @@ func TestAModForAnotherBaseIsRefusedByName(t *testing.T) {
 func TestCheckRefusesAnItemChangeOfARowTheInstallLacks(t *testing.T) {
 	root := defaultInstall(t)
 	code, out, stderr := checkRun(t, []string{"-assets", root, "-check", "-picker", "-mods", "heavy-armor", "-mods-dir", exampleModsDir}, "")
-	if code != 2 || out != "" || !strings.Contains(stderr, `mod "heavy-armor": data/items.toml:53: no row named "Chain Mail"`) {
+	if code != 2 || out != "" || !strings.Contains(stderr, `mod "heavy-armor": data/items.toml:47: no row named "Chain Mail"`) {
 		t.Fatalf("exit %d out %q err %q", code, out, stderr)
 	}
 	code, out, _ = checkRun(t, []string{"-assets", root, "-check", "-picker", "-mods", "skill-cap", "-mods-dir", exampleModsDir}, "")

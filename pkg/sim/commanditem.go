@@ -43,11 +43,15 @@ func looseItemMark(item ItemInstance) uint32 {
 
 type packPlaces map[uint32][]int
 
-func (c Command) matchesWorn(worn [EquipSlots]ItemInstance, slot int) bool {
+func (c Command) matchesWorn(worn [EquipSlots]ItemInstance, slot int, extra ...Position) bool {
 	if c.Item == 0 {
 		return true
 	}
-	if slot < 1 || slot > len(worn) {
+	if slot > len(worn) {
+		item := Positioned(extra, slot)
+		return !item.Empty() && (itemMark(item) == c.Item || looseItemMark(item) == c.Item)
+	}
+	if slot < 1 {
 		return false
 	}
 	item := worn[slot-1]

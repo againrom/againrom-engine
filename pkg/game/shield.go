@@ -26,7 +26,7 @@ func normalizeMissionShieldLoadouts(ms *Mission, t *mapload.Table) {
 		if !ok || !mapload.NormalizeShieldLoadout(&equipped, &carried, t) {
 			continue
 		}
-		if !ms.World.ReplaceStock(sim.Stock{ID: id, ItemInstances: carried, EquippedItems: equipped}) {
+		if !ms.World.ReplaceStock(sim.Stock{ID: id, ItemInstances: carried, EquippedItems: equipped, Positions: ms.World.Positions(id)}) {
 			continue
 		}
 		syncMissionPartyStock(&ms.Party[i], equipped, carried)

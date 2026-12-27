@@ -670,6 +670,7 @@ func workspaceScopeRows() []workspaceScope {
 		modPage(ui.ModCharactersScope, &charactersRows),
 		modPage(ui.ModAdjustmentsScope, &adjustmentsRows),
 		modPage(ui.ModItemsScope, &itemsRows),
+		modPage(ui.ModPositionsScope, &positionRows),
 		modPage(ui.ModSpellsScope, &spellsRows),
 		modPage(ui.ModTownsScope, &townsRows),
 		modPage(ui.ModBodiesScope, &bodiesRows),

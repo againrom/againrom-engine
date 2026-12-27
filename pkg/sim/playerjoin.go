@@ -103,6 +103,12 @@ func (w *World) EnterMember(member Entity, stock Stock, x, y int32, draws *Draws
 	if err != nil {
 		return 0, err
 	}
+	if !w.SetPositions(id, PlainPositions(stock.Positions)) {
+		return 0, fmt.Errorf("invalid member wear positions")
+	}
+	if len(stock.Positions) > 0 {
+		w.recomputeLoad(indexOfEntity(w.entities, id))
+	}
 	ids := []EntityID{id}
 	w.InsertActorRuntimeIDs(ids)
 	w.ConstructActorDiaries(ids)

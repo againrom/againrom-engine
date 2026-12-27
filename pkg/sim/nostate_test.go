@@ -121,6 +121,8 @@ var nstPinned = []struct {
 		{"build", "sim.BuildRules"},
 		{"safeMode", "bool"},
 		{"carried", "[][]sim.ItemStack"},
+		{"positions", "map[sim.EntityID][]sim.WearPosition[againrom/pkg/sim.ItemInstance]"},
+		{"positionRule", "func(sim.EntityID, sim.ItemInstance) (string, int)"},
 		{"equipment", "[][12]sim.ItemInstance"},
 		{"purses", "[70]int64"},
 		{"tallies", "[70]sim.PlayerTally"},

@@ -422,20 +422,8 @@ func (mw *mapWorld) refreshShopVisit(p *playerPage) {
 		v.refreshInnMarks(t)
 	}
 	if t.sess != nil {
-		party := t.sess.Carried
-		previous := v.members
 		v.members = members
 		t.sess.Carried = v.party()
-		if mw.lockstep != nil {
-			for _, c := range mw.ordersNotCarried() {
-				if c.Kind == sim.KindWearLayer {
-					i, j := slices.Index(previous, c.Entity), slices.Index(members, c.Entity)
-					if i >= 0 && i < len(party) && j >= 0 && j < len(t.sess.Carried) {
-						t.sess.Carried[j].Layers = party[i].Layers
-					}
-				}
-			}
-		}
 		t.shopMember = slices.Index(members, shown)
 	}
 	v.refreshGoods(t)
@@ -524,13 +512,10 @@ func (t *townScreen) settleMissionDeal(act func() ui.TownAction) ui.TownAction {
 	shop, bag, gold := cloneShopMutation(t.deal()), cloneItemInstances(*v.packs[shown]), t.sess.Town.gold
 	party, drunk := mapload.CloneParty(t.sess.Carried), t.drunkLog()
 	t.refusedDeal = false
-	var layer mapload.ModItem
-	t.row.layer = &layer
 	a := act()
 	if t.visit != v {
 		return a
 	}
-	t.row.layer = nil
 	moved := !sameShopGoods(shop, t.deal())
 	p.goods = shop
 	ok := (!moved || v.trades(shown)) && t.commitMissionDeal(v)
@@ -544,14 +529,6 @@ func (t *townScreen) settleMissionDeal(act func() ui.TownAction) ui.TownAction {
 		t.composeShopFaces()
 		v.live.mission.buildings.dealt(v.live)
 		return ui.TownAction{}
-	}
-	if layer.Code != 0 {
-		var before []wornBefore
-		if v.live.lockstep == nil {
-			before = v.live.sessionWorn()
-		}
-		v.live.orderLayer(shown, layer)
-		v.live.settleWorn(before)
 	}
 	if moved {
 		v.customer = shown
@@ -662,14 +639,15 @@ func (t *townScreen) commitMissionWorn(v *missionShopVisit, others []worldPack, 
 	for i, p := range others {
 		lost[i] = worldPack{id: p.id}
 	}
-	for at, want := range sim.Worn(page) {
-		slot, now := at+1, have[at]
+	extra := sim.PositionSlots(world.Positions(shown), t.shopPartyMember(t.shopMemberIndex()).Positions)
+	for at, want := range sim.Worn(page, extra...) {
+		slot, now := at+1, world.WornAt(shown, at+1)
 		if want.Empty() && now.Empty() || !want.Empty() && !now.Empty() && sim.SameUnit(want, now, sim.UnitDeal) {
 			continue
 		}
 		if want.Empty() {
 			moved := false
-			for _, other := range sim.Worn(page) {
+			for _, other := range sim.Worn(page, extra...) {
 				if !other.Empty() && sim.SameUnit(other, now, sim.UnitDeal) {
 					moved = true
 					break
@@ -698,7 +676,7 @@ func (t *townScreen) commitMissionWorn(v *missionShopVisit, others []worldPack, 
 		}
 		displace := 0
 		for other, piece := range sim.Worn(page) {
-			if other != at && piece.Empty() && !have[other].Empty() {
+			if at < sim.EquipSlots && other != at && piece.Empty() && !have[other].Empty() {
 				displace = other + 1
 				taken = append(taken, have[other])
 				break

@@ -406,6 +406,11 @@ func (m *runningMap) restore(w *sim.World, t *mapload.Table) error {
 		return fmt.Errorf("the host's world has the digest %#x, this one %#x", m.Hash, h)
 	}
 	mapload.BindMergeOperands(w, t)
+	for i, id := range m.IDs {
+		if i < len(m.Party) {
+			m.Party[i].Positions = w.Positions(id)
+		}
+	}
 	setPartyWords(partyEntered, w, m.Party, m.IDs, true)
 	return nil
 }

@@ -10,15 +10,11 @@ import (
 )
 
 // settleUndressed joins each unit a script undressed in the step (DIV-6908) to
-// equipped, the units settleWorn derives after it. A clothing layer, whose
-// unit lies in the pack already, comes off the unit's record here.
+// equipped, the units settleWorn derives after it. The World already moved the items.
 func (mw *mapWorld) settleUndressed(taken []sim.Undressed, equipped []wornBefore) []wornBefore {
 	for _, u := range taken {
 		member := mw.missionPartyMember(u.Unit)
-		layers := member != nil && len(member.Layers) > 0
-		if layers {
-			member.Layers = nil
-		}
+		layers := member != nil && !sim.SamePositions(member.Positions, mw.world.Positions(u.Unit))
 		if k := slices.IndexFunc(equipped, func(b wornBefore) bool { return b.id == u.Unit }); k >= 0 {
 			equipped[k].layers = equipped[k].layers || layers
 			continue

@@ -129,6 +129,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The waiting room shows Cyrillic map filenames in the Russian menu font.
 - [BASE] You can save and reload large missions with more than 65,535 archive entries, including maps with thousands of separate loot items.
 - [BASE] A mod can help a party mage practise a weaker school or keep mana for healing.
+- [BASE] Mod clothing leaves the pack when worn. Its protection, weight and magic count, and E, the shop and the inn show covered items. A save with extra worn items uses SAVX.
 
 ### For map makers and modders
 
@@ -193,6 +194,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] On extended maps that increment the script counter, the editor keeps new variables and once-only replies out of cell 90 and reports existing conflicts.
 - [BASE] A script can choose a spell and a visible target for a free mage. The mod guide includes two complete examples.
 - [ROM1] A script is never offered an area spell that would hurt the mage, your units or your allies.
+- [BASE] In items.toml use position for a gambeson, trousers, cloak, underwear or a position of your own. Replace old layer and anchor fields before loading the mod.
+- [BASE] On Wear positions in the editor, add clothing and choose where the fighter and mage draw it.
 
 ### For developers
 

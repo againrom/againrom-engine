@@ -23,6 +23,15 @@ func writeItems(_ string, source []byte, d Data) ([]byte, error) {
 func itemSourceRows(d ItemData) ([]sourceRow, error) {
 	const changeRank = int(ItemThing) + 1
 	var out []placedRow
+	for _, p := range d.Positions {
+		w := placedRow{line: p.Line, rank: changeRank + 1, row: sourceRow{table: "position", identity: "position " + p.Key}}
+		w.text("key", p.Key)
+		w.text("name_en", p.English)
+		w.text("name_ru", p.Russian)
+		w.number("fighter", p.Fighter)
+		w.number("mage", p.Mage)
+		out = append(out, w)
+	}
 	for _, r := range d.Rows {
 		w := placedRow{line: r.Line, rank: int(r.Kind), row: sourceRow{table: r.Kind.Table(), identity: r.Kind.Table() + " " + r.Key}}
 		switch r.Kind {
@@ -45,10 +54,7 @@ func itemSourceRows(d ItemData) ([]sourceRow, error) {
 				w.raw("shop", "true")
 			}
 			w.some("sprite", r.Sprite)
-			w.some("layer", r.Layer)
-			if r.Layer != "" && r.Anchor != r.Slot {
-				w.some("anchor", r.Anchor)
-			}
+			w.some("position", r.Position)
 			w.some("figure", r.Figure)
 			w.dolls(r)
 		case ItemWeapon:

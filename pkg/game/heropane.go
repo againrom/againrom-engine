@@ -3,6 +3,7 @@ package game
 import (
 	"image"
 
+	"againrom/pkg/data"
 	"againrom/pkg/sim"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
@@ -56,6 +57,7 @@ func (t *townScreen) heroPane(p *town.PaneSpec) (ui.TownCharacterView, *ui.SlotM
 		figure, mask, info = t.shop.face(i)
 		if len(party) > 0 {
 			v.Figure = figure
+			v.Goods = t.wornGoods(party[i], info, func() (data.ItemCode, bool) { return t.shopWeaponFallbackCode(i) })
 		}
 	}
 	return v, mask, info

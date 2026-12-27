@@ -327,6 +327,7 @@ type speakerWorld struct {
 	actors []speakerActor
 	alive  func(sim.EntityID) bool
 	worn   func(sim.EntityID) data.Equipment
+	layers func(sim.EntityID) []figureLayer
 	hero   missionHero
 	// key is the runtime id the live-actor map holds a unit under; nil takes
 	// the entity id.
@@ -344,6 +345,13 @@ type speakerWorld struct {
 	picture func(sim.EntityID) *image.RGBA
 }
 
+func (c speakerCast) layersOf(id sim.EntityID) []figureLayer {
+	if c.layers == nil {
+		return nil
+	}
+	return c.layers(id)
+}
+
 // newSpeakerCast is the one constructor of a cast. The player's direction is
 // the party's marked hero. Without a world the candidates are the party
 // members in party order, all alive, each id its index; with a world they are
@@ -354,7 +362,7 @@ func newSpeakerCast(party []mapload.PartyMember, w *speakerWorld) speakerCast {
 	if w != nil {
 		c.mapOrder = true
 		c.actors, c.alive, c.key, c.place, c.worn, c.drawn, c.units, c.picture = w.actors, w.alive, w.key, w.place, w.worn, w.drawn, w.units, w.picture
-		c.named = w.named
+		c.named, c.layers = w.named, w.layers
 		if w.hero.Absent {
 			c.playerDir, c.hasPlayer = w.hero.Dir, true
 			// The party leaves the player's character out, so no live actor is
@@ -399,6 +407,8 @@ type speakerCast struct {
 
 	// worn is what the world says a candidate is wearing right now.
 	worn func(sim.EntityID) data.Equipment
+	// layers is what it wears in added places; nil is nothing.
+	layers func(sim.EntityID) []figureLayer
 
 	// drawn is speakerWorld's; nil draws every unit in its own figure. It
 	// answers the picture alone: the search compares a unit's own figure.

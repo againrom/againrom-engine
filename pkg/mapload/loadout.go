@@ -108,7 +108,7 @@ func PartyLoadout(p PartyMember, t *Table) data.Loadout {
 	carried := MemberCarriedItems(p, t)
 	NormalizeShieldLoadout(&items, &carried, t)
 	loadout, _ := ResolveItemLoadout(items, p.Weapon, p.WeaponMaterialized, t)
-	AddLayers(&loadout, MemberLayers(p, t), t)
+	AddPositions(&loadout, p.Positions, t)
 	if p.Carry != nil && loadout.Rules.UsesSchoolPoolExperience() {
 		xp := uint32(loadout.Rules.PoolExperience(p.Carry.SkillXP))
 		loadout.StoredExperience = &xp

@@ -728,3 +728,34 @@ func TestItemsPageSlotThenBase(t *testing.T) {
 		t.Fatal("no slot showed a grid")
 	}
 }
+
+func TestPositionsPageMovesAndAssignsAnItem(t *testing.T) {
+	x, s, dir := itemsPage(t)
+	set := func(key, value string) {
+		t.Helper()
+		if _, err := s.SetWorkspaceField(ui.ModPositionsScope, key, value); err != nil {
+			t.Fatalf("%s = %q: %v", key, value, err)
+		}
+	}
+	set("position.cloak.fighter", "5")
+	set("new.position", "")
+	set("position.position.name.en", "Sash")
+	set("position.position.name.ru", "Пояс")
+	set("position.position.mage", "6")
+	set("position.position.add.item", installValue(t, x, "Soft Mail"))
+	if _, err := s.SetWorkspaceField(ui.ModPositionsScope, "position.position.remove", ""); err == nil {
+		t.Fatal("removed an occupied position")
+	}
+	setItems(t, s, "item.armour.position", "2")
+	setItems(t, s, "item.armour.position", "6")
+	set("position.position.key", "sash")
+	if _, err := s.SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	src := tree(t, dir)[mod.ItemsFile]
+	for _, want := range []string{"[[position]]", "fighter = 5", "mage = 6", "Sash", "Пояс", "position = \"sash\""} {
+		if !strings.Contains(src, want) {
+			t.Fatalf("missing %q in %s", want, src)
+		}
+	}
+}

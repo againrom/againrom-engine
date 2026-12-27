@@ -1209,6 +1209,8 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 			case dragFromDoll:
 				if v.dragCandIdx >= 0 && v.dragCandIdx < len(v.invSubject.Slots) {
 					v.dragIcon = v.invSubject.Slots[v.dragCandIdx]
+				} else {
+					v.dragIcon = wornIcon(v.invSubject.Extra, v.dragCandIdx)
 				}
 			}
 		}

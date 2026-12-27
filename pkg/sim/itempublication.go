@@ -28,6 +28,9 @@ func (w *World) publishActorItems(i int, recipient uint32, equipment bool) (int,
 		for _, item := range Worn(&w.equipment[i]) {
 			reached = append(reached, item.ObjectID)
 		}
+		for _, p := range w.positions[w.entities[i].ID] {
+			reached = append(reached, p.Reference)
+		}
 	}
 	var next *SavedObjects
 	cleared := 0

@@ -40,7 +40,7 @@ var modSkillWords = [2][6]string{
 // restored party, which chars bind to the document's actors in order, and the
 // city object of each gone item in graph. A gone item outside the party's
 // packs and worn slots refuses the load: nothing could take it away.
-func (l modMarkLoad) townLoss(saved []byte, party []mapload.PartyMember, chars []sav.Character, graph *cityObjectTopology, off []modMarkLayer) (modTownLoss, error) {
+func (l modMarkLoad) townLoss(saved []byte, party []mapload.PartyMember, chars []sav.Character, graph *cityObjectTopology, off []modMarkPosition) (modTownLoss, error) {
 	var loss modTownLoss
 	if !l.changed {
 		return loss, nil

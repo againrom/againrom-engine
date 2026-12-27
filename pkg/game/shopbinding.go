@@ -19,7 +19,6 @@ type shopBinding struct {
 	// drunk lists, in a mission's Shop page only, the attribute potions drunk
 	// since the last commit to the world; detached copies of the page share it.
 	drunk *[]sim.ItemInstance
-	layer *mapload.ModItem
 	// fresh drops the page's presentation state with the binding.
 	fresh    bool
 	dragGold bool

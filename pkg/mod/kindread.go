@@ -26,6 +26,7 @@ func readItems(r DataReader, d *Data, rel string, src []byte) error {
 	if !slices.Contains(d.Items.Mods, r.Mod) {
 		d.Items.Mods = append(d.Items.Mods, r.Mod)
 	}
+	d.Items.Positions = append(d.Items.Positions, items.Positions...)
 	d.Items.Rows = append(d.Items.Rows, items.Rows...)
 	d.Items.Changes = append(d.Items.Changes, items.Changes...)
 	return nil

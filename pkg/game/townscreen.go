@@ -9,6 +9,7 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
 	"againrom/pkg/render/text"
+	"againrom/pkg/sim"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
@@ -553,7 +554,9 @@ func (in *InstallResources) composeMemberFace(member *mapload.PartyMember, id ui
 			eq.SetCode(1, code)
 		}
 	}
-	if lifted != 0 {
+	if lifted > sim.EquipSlots {
+		m.Positions = sim.WithPosition(m.Positions, sim.Position{Slot: lifted})
+	} else if lifted != 0 {
 		eq.SetCode(lifted, 0)
 	}
 	// MERC-TYPE-001
@@ -563,7 +566,7 @@ func (in *InstallResources) composeMemberFace(member *mapload.PartyMember, id ui
 		}
 	}
 	return composeMemberPortraitLayered(src, in.Units, id, eq,
-		figureLayersFor(mapload.MemberLayers(m, in.Table), in.Table), m, doll)
+		figureLayersFor(m.Positions, in.Table), m, doll)
 }
 
 func (t *shopController) composeShopFaces() {

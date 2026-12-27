@@ -194,6 +194,11 @@ func (w *World) documentOpened(register int32) int32 {
 func (w *World) itemInWorld(code uint16) bool {
 	var held []ItemInstance
 	w.eachOwnedItem(func(_ uint32, _ itemPlace, item *ItemInstance) { held = append(held, *item) })
+	for _, e := range w.entities {
+		for _, p := range w.positions[e.ID] {
+			held = append(held, p.Item)
+		}
+	}
 	for _, s := range w.sacks {
 		for _, c := range s.Items {
 			held = append(held, ItemInstance{Code: c})

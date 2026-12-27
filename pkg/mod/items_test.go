@@ -70,7 +70,7 @@ func TestParseItemsRefusalsNameFileAndLine(t *testing.T) {
 		{"sprite extension", row("sprite = \"x.bmp\"\n"), 6, "not a .png file"},
 		{"bad for", row("for = \"all\"\n"), 6, "use any, fighter, mage"},
 		{"duplicate key", row("") + row(""), 6, `"a" is already used at line 1`},
-		{"stray top key", "key = \"a\"\n", 1, "is outside a table (this file holds [[item]]"},
+		{"stray top key", "key = \"a\"\n", 1, "is outside a table (this file holds [[position]], [[item]]"},
 		{"unknown table", "[item]\nkey = \"a\"\n", 0, "line 1: arrays of tables"},
 		{"empty change", "[[change]]\nitem = \"Chain Mail\"\n", 1, "changes nothing"},
 		{"change without item", "[[change]]\nprice = 3\n", 1, "has no item"},
@@ -160,38 +160,39 @@ func write(t *testing.T, dir, rel, content string) {
 	}
 }
 
-func TestParseItemsReadsLayers(t *testing.T) {
-	src := "[[item]]\nkey = \"a\"\nname = \"n\"\nslot = \"body\"\nstand-in = \"Soft Mail\"\n"
-	text := textOf(map[string]string{"n": "Name"})
-	cases := []struct {
-		name, extra string
-		layer       string
-		anchor      string
-		anchorNo    int
-		figure      string
-	}{
-		{"no layer", "", "", "", 0, ""},
-		{"main is no layer", "layer = \"main\"\n", "", "", 0, ""},
-		{"under defaults to the slot", "layer = \"under\"\n", LayerUnder, "body", 7, ""},
-		{"over with an anchor", "layer = \"over\"\nanchor = \"legs\"\nfigure = \"Chain Boots\"\n", LayerOver, "legs", 11, "Chain Boots"},
-		{"anchor before layer", "anchor = \"head\"\nlayer = \"under\"\n", LayerUnder, "head", 6, ""},
+func TestParseItemsReadsPositions(t *testing.T) {
+	src := `[[position]]
+key = "cape"
+name_en = "Cape"
+name_ru = "Накидка"
+fighter = 6
+mage = 5
+
+[[item]]
+key = "a"
+name = "n"
+slot = "shield"
+stand-in = "Buckler"
+position = "cape"
+`
+	d, err := ParseItems("m", ItemsFile, []byte(src), textOf(map[string]string{"n": "Name"}), "en")
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, c := range cases {
-		d, err := ParseItems("m", ItemsFile, []byte(src+c.extra), text, "en")
-		if err != nil {
-			t.Errorf("%s: %v", c.name, err)
-			continue
-		}
-		r := d.Rows[0]
-		if r.Layer != c.layer || r.Anchor != c.anchor || r.AnchorNo != c.anchorNo || r.Figure != c.figure {
-			t.Errorf("%s: layer %q anchor %q/%d figure %q", c.name, r.Layer, r.Anchor, r.AnchorNo, r.Figure)
-		}
+	table, _, err := d.PositionTable()
+	if err != nil || len(table) != 5 || table[d.Rows[0].Position].Mage != 5 || table["cape"].Fighter != 6 || d.Rows[0].SlotNo != 2 {
+		t.Fatalf("%+v %v", table, err)
 	}
-	// A layer on the shield table anchors to a slot of its own choosing.
-	shield := strings.Replace(src, `"body"`, `"shield"`, 1) + "layer = \"over\"\nanchor = \"body\"\n"
-	d, err := ParseItems("m", ItemsFile, []byte(shield), text, "en")
-	if err != nil || d.Rows[0].SlotNo != 2 || d.Rows[0].AnchorNo != 7 {
-		t.Fatalf("shield-table layer: %+v %v", d.Rows, err)
+	other := d.Positions[0]
+	other.Mod = "later"
+	other.Mage = 8
+	d.Positions = append(d.Positions, other)
+	if _, _, err := d.PositionTable(); err == nil {
+		t.Fatal("unordered redefinition accepted")
+	}
+	d.Order = Precedence{"later": {"m"}}
+	if table, _, err := d.PositionTable(); err != nil || table["cape"].Mage != 8 {
+		t.Fatalf("%v %v", table, err)
 	}
 }
 
@@ -202,11 +203,9 @@ func TestParseItemsRefusesBadLayers(t *testing.T) {
 		line        int
 		want        string
 	}{
-		{"unknown placement", "layer = \"beside\"\n", 6, `layer is "beside"; use under, main, over`},
-		{"layer type", "layer = 3\n", 6, "layer must be a string"},
-		{"unknown anchor", "layer = \"over\"\nanchor = \"belt\"\n", 7, `unknown anchor "belt"`},
-		{"anchor without layer", "anchor = \"body\"\n", 6, `anchor needs layer = "under" or "over"`},
-		{"anchor with main", "layer = \"main\"\nanchor = \"body\"\n", 7, `anchor needs layer = "under" or "over"`},
+		{"obsolete layer", "layer = \"under\"\n", 6, "position"},
+		{"obsolete anchor", "anchor = \"body\"\n", 6, "position"},
+		{"bad key", "position = \"3\"\n", 6, "invalid position"},
 		{"empty figure", "figure = \" \"\n", 6, "figure is empty"},
 	}
 	for _, c := range cases {

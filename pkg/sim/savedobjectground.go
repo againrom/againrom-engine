@@ -256,19 +256,18 @@ func (w *World) terminalSavedNative(i int, x, y int32, validCell bool) bool {
 	}
 	before := w.beginLoadMutation(i)
 	purse := w.takeDeathPurse(i)
-	for at, held := range wornInOrder(&w.equipment[i], slotSecond) {
+	for at := range wornInOrder(&w.equipment[i], slotSecond, w.positions[w.entities[i].ID]...) {
 		slot := at + 1
-		item := held.Clone()
+		item := w.wornItem(i, slot)
 		if item.Empty() {
 			continue
 		}
 		if slot == 1 && item.innateWeapon() {
 			continue
 		}
-		if !w.takeWornObject(i, slot, item) {
+		if !w.takeWornObject(i, slot, item) || !w.clearWorn(i, slot) {
 			return false
 		}
-		w.equipment[i][slot-1] = ItemInstance{}
 		if !w.takeOffWorn(i, slot, &item) || !w.addCarried(i, StackItem(item, 1)) {
 			return false
 		}

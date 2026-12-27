@@ -74,8 +74,8 @@ func addFigureHorse(src entrySource, rider *image.RGBA) *image.RGBA {
 
 // Candidate and town party inspection share the actor's picture category.
 // Siege engines have no human face fallback or equipment hit mask.
-func composeMemberPortrait(src entrySource, units *terrain.UnitSet, id uint32, eq data.Equipment, m mapload.PartyMember) ui.InventorySubject {
-	return composeMemberPortraitLayered(src, units, id, eq, nil, m, 0)
+func composeMemberPortrait(src entrySource, units *terrain.UnitSet, id uint32, eq data.Equipment, m mapload.PartyMember, layers ...figureLayer) ui.InventorySubject {
+	return composeMemberPortraitLayered(src, units, id, eq, layers, m, 0)
 }
 
 // composeMemberPortraitLayered is composeMemberPortrait with the member's worn

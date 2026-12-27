@@ -11,15 +11,18 @@ import (
 )
 
 type speakerResolver struct {
-	src            entrySource
-	units          *terrain.UnitSet
-	npcFaces       map[int32]data.NPCFace
-	portraits      map[string]*image.RGBA
-	figurePics     map[figureCacheKey]*image.RGBA
-	playerFigure   *image.RGBA
-	playerFigures  map[int]*image.RGBA
-	figure         *figureID
-	equipment      data.Equipment
+	src           entrySource
+	units         *terrain.UnitSet
+	npcFaces      map[int32]data.NPCFace
+	portraits     map[string]*image.RGBA
+	figurePics    map[figureCacheKey]*image.RGBA
+	playerFigure  *image.RGBA
+	playerFigures map[int]*image.RGBA
+	figure        *figureID
+	equipment     data.Equipment
+	layers        []figureLayer
+	// table gives a campaign actor's added places their pictures.
+	table          *mapload.Table
 	campaignActors map[int]mapload.PartyMember
 
 	// cast is the live half of speaker resolution (speakeractors.go): who is
@@ -36,12 +39,12 @@ type speakerResolver struct {
 // world figure compositor on the SPEAKER'S OWN DRAWABLE, so the equipment is
 // the speaker's, not the record's, and `DLG-FIGURE-021` establishes that no
 // layer is dropped because the picture is going to a dialogue.
-func (r *speakerResolver) speakerFigure(fig figureID, eq data.Equipment) *image.RGBA {
-	key := figureCacheKey{fig: fig, eq: eq}
+func (r *speakerResolver) speakerFigure(fig figureID, eq data.Equipment, layers ...figureLayer) *image.RGBA {
+	key := figureKey(fig, eq, layers)
 	if pic, tried := r.figurePics[key]; tried {
 		return pic
 	}
-	pic, _ := composeUnitFigure(r.src, key.eq, fig)
+	pic, _ := composeUnitFigure(r.src, key.eq, fig, layers...)
 	if r.figurePics == nil {
 		r.figurePics = make(map[figureCacheKey]*image.RGBA)
 	}
@@ -101,7 +104,7 @@ func (r *speakerResolver) liveFigure(npc int32, rec data.NPCFace) (*image.RGBA, 
 		if r.cast.worn != nil {
 			eq = r.cast.worn(a.id)
 		}
-		return r.speakerFigure(r.cast.drawnAs(a.id, a.figure()), eq), true
+		return r.speakerFigure(r.cast.drawnAs(a.id, a.figure()), eq, r.cast.layersOf(a.id)...), true
 	}
 	return nil, false
 }
@@ -126,7 +129,11 @@ func (r *speakerResolver) boundFace(rec data.NPCFace) (*image.RGBA, image.Rectan
 		var pic *image.RGBA
 		switch {
 		case p.person:
-			pic = r.speakerFigure(p.fig, eq)
+			var layers []figureLayer
+			if p.alive {
+				layers = r.cast.layersOf(p.id)
+			}
+			pic = r.speakerFigure(p.fig, eq, layers...)
 		case r.units != nil:
 			pic = classPortrait(r.src, r.units.Classes[p.class], p.tier, r.portraits)
 		}
@@ -151,7 +158,7 @@ func crewRecord(rec data.NPCFace) bool {
 // subject to be `Me` all answer false, and the window draws its pane empty.
 func (r *speakerResolver) SpeakerFace(speaker int) (*image.RGBA, image.Rectangle, bool) {
 	if p, known := r.campaignActors[speaker]; known {
-		pic := composeMemberPortrait(r.src, r.units, 0, mapload.EquipmentFromParty(p), p).Figure
+		pic := composeMemberPortrait(r.src, r.units, 0, mapload.EquipmentFromParty(p), p, figureLayersFor(p.Positions, r.table)...).Figure
 		return pic, image.Rectangle{}, pic != nil
 	}
 	rec, ok := r.npcFaces[int32(speaker)]
@@ -168,7 +175,7 @@ func (r *speakerResolver) SpeakerFace(speaker int) (*image.RGBA, image.Rectangle
 	// Brian synthetic and made npc23/Naira reuse the current inventory subject.
 	pic, live := r.liveFigure(int32(speaker), rec)
 	if r.figure != nil {
-		pic, live = r.speakerFigure(*r.figure, r.equipment), true
+		pic, live = r.speakerFigure(*r.figure, r.equipment, r.layers...), true
 	}
 	// The record's window frames the engine's own picture and no other.
 	if !live && ok && crewRecord(rec) {
@@ -253,6 +260,7 @@ func (mw *mapWorld) SpeakerFace(speaker int) (*image.RGBA, image.Rectangle, bool
 			place:  mw.entryPlaces(),
 			named:  mw.messageNames,
 			worn:   mw.equipmentOf,
+			layers: mw.wornLayers,
 			drawn:  mw.drawnFigure,
 			hero:   hero,
 			units:  mw.speakerUnits,

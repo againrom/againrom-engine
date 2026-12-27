@@ -289,10 +289,14 @@ func (w *World) Actions() ActionContinuations {
 	}
 	if r := w.SavedObjects(); r != nil {
 		children := map[SavedObjectID]bool{}
+		worn := map[uint64]bool{}
+		for _, p := range w.PositionReservations() {
+			worn[p.Handle] = true
+		}
 		for _, row := range r.Items {
 			session := false
 			for _, at := range r.Locations(row.ID) {
-				if at.Owner.Kind == SavedOwnerSession {
+				if at.Owner.Kind == SavedOwnerSession && !worn[at.Owner.SessionHandle] {
 					session = true
 					a.Reservations.ItemRoots = append(a.Reservations.ItemRoots, SavedItemRoot{row.ID, at.Owner})
 				}

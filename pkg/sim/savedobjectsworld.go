@@ -204,6 +204,7 @@ func (w *World) ImportSavedObjects(registry *SavedObjects, bindings []SavedSackB
 	if err := n.validateSavedObjects(); err != nil {
 		return err
 	}
+	n.settlePositions()
 	*w = n
 	return nil
 }

@@ -54,6 +54,7 @@ type TownSquareButtonScreen interface {
 func (v TownRoomView) roomDollHover(i int) DollHover {
 	d := v.Dolls[i]
 	d.Tip = DollTip{Kind: tooltipText, Key: fmt.Sprintf("room-item/%d", i)}
+	d.Worn = d.Goods.cells(d.Clip)
 	return d
 }
 

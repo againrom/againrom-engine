@@ -97,18 +97,6 @@ func counterpartDir(dir data.FigureDir) data.FigureDir {
 	return data.FigureDirWomanFighter
 }
 
-// layerDepth is the layer placement as a ModItem carries it: negative under the
-// anchor, positive over it, zero for an ordinary item.
-func layerDepth(layer string) int8 {
-	switch layer {
-	case mod.LayerUnder:
-		return mapload.LayerUnder
-	case mod.LayerOver:
-		return mapload.LayerOver
-	}
-	return 0
-}
-
 // resolveStandIn reads the stand-in of an item: an original item of the same
 // slot, named as the item tables name it with an optional shape and material
 // before it ("Soft Mail", "Hard Leather Soft Mail"). Without a shape and a

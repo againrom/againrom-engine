@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 
 	"againrom/pkg/formats/sav"
@@ -18,6 +19,71 @@ type cityObjectProjection struct {
 	effects map[sim.SavedObjectID]sim.ItemEffect
 	spells  map[sim.SavedObjectID]sim.SourceItemSpell
 	indices map[sim.SavedObjectID]archiveIndex
+	// added are the nodes only added places hold: no record of the save's own
+	// form has such a holder, so emit writes none for them.
+	added map[sim.SavedObjectID]bool
+}
+
+// renumberPositions gives the objects of the party's added places identities
+// apart from g's, whose own are not those of the save. Places that share one
+// object go on sharing it.
+func (g *cityObjectTopology) renumberPositions(party []mapload.PartyMember) {
+	next, ids := sim.SavedObjectID(1), map[sim.SavedObjectID]sim.SavedObjectID{0: 0}
+	if g != nil {
+		next = g.NextID
+	}
+	for _, m := range party {
+		for i := range m.Positions {
+			p := &m.Positions[i]
+			if _, ok := ids[p.Reference]; !ok {
+				ids[p.Reference] = next
+				next++
+			}
+			p.Reference = ids[p.Reference]
+		}
+	}
+}
+
+// addPositions gives the graph the objects of the party's added places. A
+// place whose object now has another value, or is no item, has none.
+func (p *cityObjectProjection) addPositions(party []mapload.PartyMember, item func(sim.SavedObjectID, sim.ItemStack) (sim.SavedObjectID, error), kinds map[sim.SavedObjectID]uint8) error {
+	items, effects, spells := maps.Clone(p.items), maps.Clone(p.effects), maps.Clone(p.spells)
+	for m, member := range party {
+		for i, place := range member.Positions {
+			id := place.Reference
+			held, live := p.items[id]
+			if id == 0 || kinds[id] > 1 || live && !sim.SameUnit(held.Instance(), place.Item, sim.UnitDeal) {
+				continue
+			}
+			if !live {
+				if _, err := item(id, sim.StackItem(place.Item, p.graph.wornQuantity(id))); err != nil {
+					return err
+				}
+			}
+			root := &p.graph.Roots[m]
+			if root.added == nil {
+				root.added = make([]sim.SavedObjectID, len(member.Positions))
+			}
+			root.added[i] = id
+		}
+	}
+	p.added = map[sim.SavedObjectID]bool{}
+	for id := range p.items {
+		if _, ok := items[id]; !ok {
+			p.added[id] = true
+		}
+	}
+	for id := range p.effects {
+		if _, ok := effects[id]; !ok {
+			p.added[id] = true
+		}
+	}
+	for id := range p.spells {
+		if _, ok := spells[id]; !ok {
+			p.added[id] = true
+		}
+	}
+	return nil
 }
 
 func (p *cityObjectProjection) currentItemValue(node cityItemTopology, native sim.ItemStack, table *mapload.Table) (sim.ItemInstance, error) {
@@ -156,6 +222,11 @@ func newCityObjectProjection(source *cityObjectTopology, party []mapload.PartyMe
 		}
 		for _, v := range cityMemberEquipment(member, table) {
 			if err := reserve(v.ObjectID); err != nil {
+				return nil, err
+			}
+		}
+		for _, v := range member.Positions {
+			if err := reserve(v.Reference); err != nil {
 				return nil, err
 			}
 		}
@@ -363,6 +434,14 @@ func newCityObjectProjection(source *cityObjectTopology, party []mapload.PartyMe
 		}
 		g.Roots, g.Books = append(g.Roots, root), append(g.Books, book)
 	}
+	if slices.ContainsFunc(party, func(m mapload.PartyMember) bool {
+		return slices.ContainsFunc(m.Positions, func(v sim.Position) bool { return v.Reference != 0 })
+	}) {
+		err := p.addPositions(party, func(id sim.SavedObjectID, v sim.ItemStack) (sim.SavedObjectID, error) { return item(id, v, true) }, kinds)
+		if err != nil {
+			return nil, err
+		}
+	}
 	for i := range g.Items {
 		if value, live := p.items[g.Items[i].ID]; live {
 			g.Items[i].WornCount = value.Count
@@ -394,7 +473,7 @@ func (p *cityObjectProjection) emit(b *generatedDocumentBuilder, a *currentActio
 		return nil
 	}
 	for _, id := range p.graph.Effects {
-		if value, ok := p.effects[id]; ok {
+		if value, ok := p.effects[id]; ok && !p.added[id] {
 			row := sim.SavedEffectObject{ID: id, Token: token(), Value: value}
 			if source, present := p.graph.EffectRecords[id]; present {
 				row.Token = source.Token
@@ -414,7 +493,7 @@ func (p *cityObjectProjection) emit(b *generatedDocumentBuilder, a *currentActio
 		}
 	}
 	for _, id := range p.graph.Spells {
-		if value, ok := p.spells[id]; ok {
+		if value, ok := p.spells[id]; ok && !p.added[id] {
 			row := sim.SavedSpellObject{ID: id, This: b.identity(), Value: value}
 			if source, present := p.graph.SpellRecords[id]; present && source.This != 0 {
 				row.This = source.This
@@ -438,7 +517,7 @@ func (p *cityObjectProjection) emit(b *generatedDocumentBuilder, a *currentActio
 	}
 	for _, node := range p.graph.Items {
 		native, ok := p.items[node.ID]
-		if !ok {
+		if !ok || p.added[node.ID] {
 			continue
 		}
 		value, err := p.currentItemValue(node, native, b.table)

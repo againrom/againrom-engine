@@ -39,7 +39,30 @@ func seedCurrentCityObjects(ms *Mission, town *Town, table *mapload.Table, base 
 	if err != nil {
 		return err
 	}
-	return ms.World.ImportSavedObjects(r, nil, bindings...)
+	if err := ms.World.ImportSavedObjects(r, nil, bindings...); err != nil {
+		return err
+	}
+	used := map[uint64]bool{}
+	for i, id := range ms.Start.IDs {
+		positions := sim.ClonePositions(ms.Party[i].Positions)
+		for j := range positions {
+			p := &positions[j]
+			p.Handle = 0
+			for _, root := range r.ItemRoots {
+				if h := root.Owner.SessionHandle; h != 0 && !used[h] && root.ID == p.Reference {
+					p.Handle, used[h] = h, true
+					break
+				}
+			}
+			if p.Handle == 0 {
+				p.Reference = 0
+			}
+		}
+		if len(positions) > 0 && !ms.World.SetPositions(id, positions) {
+			return fmt.Errorf("current city party has invalid worn positions")
+		}
+	}
+	return ms.World.ReleaseIdleSessions()
 }
 
 func currentCityMissionObjects(graph *cityObjectTopology, party []mapload.PartyMember, ids []sim.EntityID, world *sim.World, table *mapload.Table, namespaces ...sav.DocumentData) (*sim.SavedObjects, []sim.SavedObjectBinding, error) {
@@ -208,6 +231,18 @@ func currentCityMissionObjects(graph *cityObjectTopology, party []mapload.PartyM
 				return nil, nil, err
 			}
 			bindings = append(bindings, sim.SavedObjectBinding{ID: id, Owner: owner, Value: items[id].Value})
+		}
+		for _, id := range root.added {
+			if id == 0 {
+				continue
+			}
+			handle, err := mintCityObjectID(&r.NextID)
+			if err != nil {
+				return nil, nil, err
+			}
+			if err := r.AddItemRoot(id, sim.SavedObjectOwner{Kind: sim.SavedOwnerSession, SessionHandle: uint64(handle)}); err != nil {
+				return nil, nil, err
+			}
 		}
 	}
 	for _, book := range p.graph.Books {
