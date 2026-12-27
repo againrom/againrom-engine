@@ -709,7 +709,7 @@ func (s *mapInspectionEdits) chooseWorldMission(number string) error {
 }
 
 // setRowPlace sets row at's passage, its briefing screen, or its map point "X,Y" in the towns'
-// form (MovedTo), empty taking it away; write_mission writes through it.
+// form (MovedTo), empty taking it away; a mission's field write goes through it.
 func (s *mapInspectionEdits) setRowPlace(w *editorWorkspaceState, at int, key, value string) error {
 	x := s.inspector
 	if !x.worldMapTakesRows() {

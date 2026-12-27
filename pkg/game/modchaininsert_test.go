@@ -76,21 +76,21 @@ func TestModCampaignRowsInsertMissionsIntoTheChain(t *testing.T) {
 
 // The editor's mission tools insert a map into the campaign chain after
 // mission 10, which leads to 20, and a second map after the first: a guest
-// after 10 stays refused, place_mission kind campaign places a mission map and
-// move_mission place a draft map, and the saved rows route 10, 11, 12, 20.
+// after 10 stays refused, set of a mission's kind kind campaign places a mission map and
+// move of a mission place a draft map, and the saved rows route 10, 11, 12, 20.
 func TestEditorToolsInsertMissionsIntoTheChain(t *testing.T) {
 	f, e, _, dir := graphEditFixture(t, "")
 	tool, must := editorMCP(t, e)
-	if msg := toolError(t, tool("place_mission", map[string]any{"mission": "maps/detour.alm", "kind": "guest", "after": 10, "number": 11})); !strings.Contains(msg, "not by a town") {
+	if msg := toolError(t, tool("set", map[string]any{"at": "mod/missions/maps~1detour.alm", "kind": "guest", "after": 10, "number": 11})); !strings.Contains(msg, "not by a town") {
 		t.Fatalf("a guest after mission 10 is refused with %q", msg)
 	}
-	must("place_mission", map[string]any{"mission": "maps/detour.alm", "kind": "campaign", "after": 10, "number": 11})
+	must("set", map[string]any{"at": "mod/missions/maps~1detour.alm", "kind": "campaign", "after": 10, "number": 11})
 	host := filepath.Join(t.TempDir(), "second.alm")
 	if err := os.WriteFile(host, synth.ALM(synth.ALMOptions{Width: 24, Height: 24, Name: "second"}), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	added, _ := commandReport(t, must("add_map_to_mod", map[string]any{"path": host, "kind": "draft"}))["map"].(string)
-	must("move_mission", map[string]any{"mission": added, "place": "11"})
+	added, _ := commandReport(t, must("add", map[string]any{"at": "mod/missions", "path": host, "kind": "draft"}))["map"].(string)
+	must("move", map[string]any{"at": atMission(added), "place": "11"})
 	lines := readGraphLines(t, modMissionsRead(t, must))
 	for _, edge := range []string{"mission 10 > mission 11 (mod)", "mission 11 > mission 12 (mod)"} {
 		if !slices.Contains(lines, edge) {

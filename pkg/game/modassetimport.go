@@ -454,6 +454,9 @@ func isModAssetKey(key string) bool {
 	return key == modAssetReplaceKey || strings.HasPrefix(key, modAssetImportKey)
 }
 
+// ModAssetKinds lists the import's kinds for the tools.
+func (*mapInspectionEdits) ModAssetKinds() []string { return modAssetKinds() }
+
 // modAssetKinds is the kinds the import takes, in the order of modAssets.
 func modAssetKinds() []string {
 	var out []string

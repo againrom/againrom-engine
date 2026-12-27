@@ -74,18 +74,18 @@ func TestEditorAfterAWinRowOffersAndShowsTheMainParty(t *testing.T) {
 	}
 }
 
-// write_mission sets the main party on a row placed after a win, mod_missions
-// shows it, a move of the row with place_mission keeps it, and the saved mod
+// set sets the main party on a row placed after a win, the read
+// shows it, a move of the row with a kind set keeps it, and the saved mod
 // loads with it.
 func TestWriteMissionSetsTheMainPartyAfterAWin(t *testing.T) {
 	_, e, _, dir := graphEditFixture(t, "")
 	_, must := editorMCP(t, e)
-	must("place_mission", map[string]any{"mission": "maps/detour.alm", "kind": "guest", "after": 20})
-	must("write_mission", map[string]any{"mission": "detour", "fields": []any{map[string]any{"key": "landing", "value": "2"}}})
+	must("set", map[string]any{"at": "mod/missions/maps~1detour.alm", "kind": "guest", "after": 20})
+	must("set", map[string]any{"at": "mod/missions/detour", "fields": []any{map[string]any{"key": "landing", "value": "2"}}})
 	if row := readRow(t, modMissionsRead(t, must), "detour"); row["landing"] != float64(2) || row["kind"] != "guest" || row["after"] != float64(20) {
 		t.Fatalf("the row reads %v", row)
 	}
-	must("place_mission", map[string]any{"mission": "detour", "kind": "guest", "after": 20, "number": 26})
+	must("set", map[string]any{"at": "mod/missions/detour", "kind": "guest", "after": 20, "number": 26})
 	if row := readRow(t, modMissionsRead(t, must), "detour"); row["landing"] != float64(2) || row["number"] != float64(26) {
 		t.Fatalf("the moved row reads %v", row)
 	}

@@ -14,7 +14,7 @@ import (
 func TestRenumberMovesAMissionAndRefusesATakenNumber(t *testing.T) {
 	_, e, s, _ := graphEditFixture(t, "")
 	tool, must := editorMCP(t, e)
-	must("place_mission", map[string]any{"mission": "maps/detour.alm", "kind": "guest", "after": 20})
+	must("set", map[string]any{"at": "mod/missions/maps~1detour.alm", "kind": "guest", "after": 20})
 	start := modMissionsRead(t, must)
 	from, _ := readRow(t, start, "detour")["number"].(float64)
 	first, _ := readRow(t, start, "first")["number"].(float64)

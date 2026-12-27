@@ -79,7 +79,7 @@ func TestAModsCreatureStandsFirstAndOpensOnItsPage(t *testing.T) {
 		pressRect(t, e, r, ok, what)
 		e.Layout(1280, 800)
 	}
-	must("editor_mode", map[string]any{"mode": "map"})
+	must("open", map[string]any{"at": "map"})
 	home("map")
 	zoom := e.Document().Viewer.Camera().Zoom
 	if e.Fit(); e.Document().Viewer.Camera().Zoom != zoom {
@@ -119,7 +119,7 @@ func TestAModsCreatureStandsFirstAndOpensOnItsPage(t *testing.T) {
 		}
 	}
 	open("Second", "second")
-	must("editor_mode", map[string]any{"mode": "map"})
+	must("open", map[string]any{"at": "map"})
 	open(otherCreatureName, first)
 	held := func(names ...string) []mod.Creature {
 		t.Helper()
@@ -150,7 +150,7 @@ func TestAModsCreatureStandsFirstAndOpensOnItsPage(t *testing.T) {
 	if things := edits().ModContents()["creatures"]; len(things) != 2 || !things[0].Changed || things[1].Changed {
 		t.Fatalf("the list shows %+v", things)
 	}
-	must("editor_mode", map[string]any{"mode": "map"})
+	must("open", map[string]any{"at": "map"})
 	home("map")
 	e.Layout(1280, 800)
 	if _, ok := e.FindControl(toMod); !ok {
@@ -194,7 +194,7 @@ func TestAModsCreatureStandsFirstAndOpensOnItsPage(t *testing.T) {
 		t.Fatalf("the click placed %v, the mod's creature is %v", placed[len(placed)-1], was[len(was)-1])
 	}
 	// That step is the map's: the Mod mode leaves it alone.
-	must("editor_mode", map[string]any{"mode": "mod"})
+	must("open", map[string]any{"at": "mod"})
 	if _ = e.Key("undo"); len(units()) != len(placed) {
 		t.Fatal("an undo in the Mod mode changed the unseen map")
 	}

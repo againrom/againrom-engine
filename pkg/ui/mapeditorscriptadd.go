@@ -195,7 +195,7 @@ func (e *MapEditor) commandLabelVariable(register, number uint32, label string) 
 // commandMoveVariables gives the variables the report names a free cell.
 func (e *MapEditor) commandMoveVariables() (editorChange, error) {
 	host, ok := e.variableLabels()
-	if !ok {
+	if !ok || e.doc.Script == nil {
 		return editorChange{}, errNoEditHost
 	}
 	next, err := host.MoveVariables()

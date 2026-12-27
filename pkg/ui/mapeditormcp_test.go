@@ -142,7 +142,7 @@ func TestEditorMCPPipeDrivesWindowDoors(t *testing.T) {
 	if err := json.Unmarshal(p.request(t, "tools/list", map[string]any{}), &list); err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Tools) != 13+len(editorCommandRows())+len(editorReaders()) {
+	if len(list.Tools) != 6+len(editorCommandRows())+len(editorReaders()) {
 		t.Fatalf("tools %d", len(list.Tools))
 	}
 	before := p.tool(t, "state", map[string]any{}).Content[0].Text
@@ -152,7 +152,7 @@ func TestEditorMCPPipeDrivesWindowDoors(t *testing.T) {
 		t.Fatal("key did not open help")
 	}
 	p.tool(t, "key", map[string]any{"name": "escape"})
-	cell := p.tool(t, "cell", map[string]any{"x": 21, "y": 20})
+	cell := p.tool(t, "open", map[string]any{"at": "map", "x": 21, "y": 20})
 	var at struct{ X, Y int }
 	if err := json.Unmarshal([]byte(cell.Content[0].Text), &at); err != nil {
 		t.Fatal(err)
@@ -187,13 +187,13 @@ func TestEditorMCPPipeDrivesWindowDoors(t *testing.T) {
 		t.Fatal("capture callback pixels or dimensions changed")
 	}
 	path := filepath.Join(t.TempDir(), "copy.alm")
-	p.tool(t, "save_as", map[string]any{"path": path})
+	p.tool(t, "save", map[string]any{"path": path})
 	if data, err := os.ReadFile(path); err != nil || string(data) != "synthetic map witness" {
-		t.Fatalf("save_as: %q %v", data, err)
+		t.Fatalf("save as a path: %q %v", data, err)
 	}
 	p.tool(t, "open", map[string]any{"path": "first"})
 	p.tool(t, "read", map[string]any{"at": "map", "x": 21, "y": 20})
-	p.tool(t, "actions", map[string]any{})
+	p.tool(t, "state", map[string]any{"actions": true})
 }
 
 func TestEditorMCPWaitsForFrameAndUsesUpdate(t *testing.T) {
@@ -304,10 +304,10 @@ func TestEditorMCPTextNavigationUsesNativeModifiers(t *testing.T) {
 	e := newMapEditorFixture(t)
 	p := newMCPPipe(t, e)
 	e.pathFallback(0, nil)
-	p.tool(t, "text", map[string]string{"text": "alpha beta"})
+	p.tool(t, "key", map[string]string{"text": "alpha beta"})
 	p.tool(t, "key", map[string]any{"name": "left", "ctrl": true})
 	p.tool(t, "key", map[string]any{"name": "right", "ctrl": true, "shift": true})
-	p.tool(t, "text", map[string]string{"text": "gamma"})
+	p.tool(t, "key", map[string]string{"text": "gamma"})
 	if e.prompt.path != "alpha gamma" {
 		t.Fatalf("native word selection/replacement: %q", e.prompt.path)
 	}
@@ -320,8 +320,9 @@ func TestEditorMCPArgumentsAndPromptGates(t *testing.T) {
 		name string
 		args any
 	}{
-		{"key", map[string]any{}}, {"key", map[string]any{"name": nil}}, {"cell", map[string]any{"x": -1, "y": 0}},
-		{"pointer", map[string]any{"action": "click", "x": 9000, "y": 0}}, {"text", map[string]any{"text": "hi", "typo": 1}},
+		{"key", map[string]any{}}, {"key", map[string]any{"name": nil}}, {"open", map[string]any{"at": "map", "x": -1, "y": 0}},
+		{"key", map[string]any{"name": "help", "text": "a"}}, {"open", map[string]any{"path": "first", "at": "map"}}, {"save", map[string]any{"at": "map"}},
+		{"pointer", map[string]any{"action": "click", "x": 9000, "y": 0}}, {"key", map[string]any{"text": "hi", "typo": 1}},
 	} {
 		var result editormcp.Result
 		b := p.request(t, "tools/call", map[string]any{"name": tc.name, "arguments": tc.args})
@@ -335,7 +336,7 @@ func TestEditorMCPArgumentsAndPromptGates(t *testing.T) {
 			t.Fatal("unit heard through path prompt")
 		}
 	}
-	p.tool(t, "text", map[string]any{"text": "first"})
+	p.tool(t, "key", map[string]any{"text": "first"})
 	p.tool(t, "key", map[string]any{"name": "enter"})
 	if e.Document().Source != "first" {
 		t.Fatal("TextInput did not fill window prompt")

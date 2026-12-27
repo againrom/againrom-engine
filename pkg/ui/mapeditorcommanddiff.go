@@ -9,7 +9,7 @@ import (
 	"strconv"
 )
 
-// diff_mods reads two mod folders as data through the host's read of a mod
+// A diff of mods reads two mod folders as data through the host's read of a mod
 // (ModFolders) and answers their differences: missions and their graph
 // links by key, each page of rows through the one encoder of a page's rows
 // (modPageRows), the files and the strings by language. It changes nothing.
@@ -47,7 +47,7 @@ type ModFolderData struct {
 	Pages    []ModFolderPage
 }
 
-// ModFolders is the optional host seam of diff_mods: a mod folder of the
+// ModFolders is the optional host seam of a diff of mods: a mod folder of the
 // computer read as data, its pages read as the open mod's pages read.
 type ModFolders interface {
 	ModFolder(folder string) (ModFolderData, error)
@@ -116,7 +116,7 @@ func folderLinks(m []ModFolderMission) map[string]bool {
 }
 
 func (e *MapEditor) readDiffMods(raw json.RawMessage) (any, error) {
-	a, err := decodeArgs[struct{ A, B string }](raw, editorCommandArgs("diff_mods"))
+	a, err := decodeArgs[struct{ A, B string }](raw, mapKeys("a b"))
 	if err != nil {
 		return nil, err
 	}

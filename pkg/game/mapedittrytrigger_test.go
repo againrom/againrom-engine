@@ -47,13 +47,13 @@ func TestTryTriggerRunsOneTriggerAndWritesNothing(t *testing.T) {
 	}
 	try := func(args map[string]any) (got ui.TriggerTrial) {
 		t.Helper()
-		if err := json.Unmarshal([]byte(must("try_trigger", args).Content[0].Text), &got); err != nil {
+		if err := json.Unmarshal([]byte(must("check", args).Content[0].Text), &got); err != nil {
 			t.Fatal(err)
 		}
 		return got
 	}
 
-	holds := try(map[string]any{"index": 0})
+	holds := try(map[string]any{"at": "Trigger/0"})
 	if !holds.Fires || len(holds.Conditions) != 1 || !holds.Conditions[0].Holds || len(holds.Actions) != 1 {
 		t.Fatalf("the trigger that holds: %+v", holds)
 	}
@@ -61,12 +61,12 @@ func TestTryTriggerRunsOneTriggerAndWritesNothing(t *testing.T) {
 	if did.Total != 1 || did.List[0].What != "register" || *did.List[0].ID != 50 || did.List[0].To != 7.0 {
 		t.Errorf("its action did %+v", did)
 	}
-	fails := try(map[string]any{"index": 1, "ticks": 20})
+	fails := try(map[string]any{"at": "Trigger/1", "ticks": 20})
 	pair := fails.Conditions[0]
 	if fails.Fires || fails.Why == "" || pair.Left.Why != "" || pair.Right.Why != "" || len(fails.Actions) != 0 || pair.Holds || pair.Left.Value != 1 || pair.Right.Value != 2 || pair.Compare != "==" {
 		t.Errorf("the trigger that does not hold: %+v", fails)
 	}
-	if held := try(map[string]any{"index": 1, "ticks": 20, "hold": true}); !held.Fires || held.Conditions[0].Holds || held.Outcome != "won" {
+	if held := try(map[string]any{"at": "Trigger/1", "ticks": 20, "hold": true}); !held.Fires || held.Conditions[0].Holds || held.Outcome != "won" {
 		t.Errorf("the same trigger held: %+v", held)
 	}
 

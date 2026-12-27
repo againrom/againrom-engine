@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"maps"
 	"math"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -100,21 +102,21 @@ func (e *MapEditor) mcpCanvas(native Input) Input {
 }
 
 type editorToolArgs struct {
-	Name   string  `json:"name"`
-	Text   string  `json:"text"`
-	Path   string  `json:"path"`
-	Action string  `json:"action"`
-	Button string  `json:"button"`
-	X      int     `json:"x"`
-	Y      int     `json:"y"`
-	ToX    int     `json:"to_x"`
-	ToY    int     `json:"to_y"`
-	Wheel  float64 `json:"wheel"`
-	Shift  bool    `json:"shift"`
-	Ctrl   bool    `json:"ctrl"`
-	Alt    bool    `json:"alt"`
-	// Map is the place of an open map among the tabs, from 0.
-	Map int `json:"map"`
+	Name    string  `json:"name"`
+	Text    string  `json:"text"`
+	Path    string  `json:"path"`
+	Action  string  `json:"action"`
+	Button  string  `json:"button"`
+	X       int     `json:"x"`
+	Y       int     `json:"y"`
+	ToX     int     `json:"to_x"`
+	ToY     int     `json:"to_y"`
+	Wheel   float64 `json:"wheel"`
+	Shift   bool    `json:"shift"`
+	Ctrl    bool    `json:"ctrl"`
+	Alt     bool    `json:"alt"`
+	At      string  `json:"at"`
+	Actions bool    `json:"actions"`
 	// Discard drops unsaved changes on open, as the unsaved-changes
 	// question's open button does.
 	Discard bool `json:"discard"`
@@ -132,6 +134,10 @@ type editorTool struct {
 	// brief is the window state the tool answers without verbose; nil
 	// answers the whole state.
 	brief []string
+	// routed reports a call typed answers, not apply.
+	routed func(mapInput) bool
+	// form is the arguments, in mapKeys' form, apply takes for a call.
+	form func(mapInput) string
 }
 
 // The window state a window tool answers without verbose: what a key, text,
@@ -182,12 +188,12 @@ func (e *MapEditor) mcpWindowState(state map[string]any) {
 
 // everyToolOwnResult makes every tool answer its own result; the whole window
 // state comes with verbose true or through state. False keeps the whole state
-// on every tool but save, save_as and key.
+// on every tool but save and key.
 const everyToolOwnResult = true
 
 // ownResult reports that tool answers its own result unless verbose is true.
 func ownResult(tool string) bool {
-	return everyToolOwnResult || tool == "save" || tool == "save_as" || tool == "key"
+	return everyToolOwnResult || tool == "save" || tool == "key"
 }
 
 // briefState is the keys of state the brief names.
@@ -210,72 +216,107 @@ func editorToolSchema(fields map[string]string, required ...string) map[string]a
 }
 
 func editorTools() []editorTool {
+	routed := map[string]editorCommand{}
+	for _, c := range routedCommands() {
+		routed[c.name] = c
+	}
 	empty := editorToolSchema(nil)
 	rows := []editorTool{
-		{Tool: editormcp.Tool{Name: "actions", Description: "List every window key, its label, help and current input gate", InputSchema: empty}, read: func(e *MapEditor, _ editorToolArgs) (any, error) { return e.EditorActions(), nil }},
-		{Tool: editormcp.Tool{Name: "key", Description: "Dispatch a named window key; actions reports the names. ctrl/shift use the native text-navigation policy", InputSchema: editorToolSchema(map[string]string{"name": "string", "ctrl": "boolean", "shift": "boolean"}, "name")}, apply: func(e *MapEditor, a editorToolArgs) error {
-			if editorKeyByName[a.Name] == nil {
-				return fmt.Errorf("unknown key %q", a.Name)
-			}
-			key := a.Name
-			if a.Ctrl || a.Shift {
-				_, policy := e.inputModel()
-				key = policy.modifiedKey(key, a.Ctrl, a.Shift)
-			}
-			e.mcp.last = "MCP: key " + key
-			return e.Key(key)
-		}},
-		{Tool: editormcp.Tool{Name: "text", Description: "Type UTF-8 text into the focused window field", InputSchema: editorToolSchema(map[string]string{"text": "string"}, "text")}, apply: func(e *MapEditor, a editorToolArgs) error { e.TextInput(a.Text); return nil }},
+		{Tool: editormcp.Tool{Name: "key", Description: "Press name, a window key (state with actions lists them; ctrl/shift use the native text-navigation policy), type text into the focused field, or press button, a control of the shown popup by its key as a click does (state's buttons list key, field, value; field and value pick one of several). Give one of name, text, button", InputSchema: commandSchema(keyArgs())},
+			typed: routed["key"].mcpRun, brief: windowResult,
+			routed: func(m mapInput) bool { return m["button"] != nil },
+			form: func(m mapInput) string {
+				if m["text"] != nil {
+					return "text ?verbose"
+				}
+				return "name ?ctrl ?shift ?verbose"
+			},
+			apply: func(e *MapEditor, a editorToolArgs) error {
+				if a.Name == "" {
+					e.TextInput(a.Text)
+					return nil
+				}
+				if editorKeyByName[a.Name] == nil {
+					return fmt.Errorf("unknown key %q", a.Name)
+				}
+				key := a.Name
+				if a.Ctrl || a.Shift {
+					_, policy := e.inputModel()
+					key = policy.modifiedKey(key, a.Ctrl, a.Shift)
+				}
+				e.mcp.last = "MCP: key " + key
+				return e.Key(key)
+			}},
 		{Tool: editormcp.Tool{Name: "pointer", Description: "Window pixels: move, press, release, click, double_click, drag, wheel; button left/right/middle; drag ends at to_x,to_y", InputSchema: editorToolSchema(map[string]string{"action": "string", "button": "string", "x": "integer", "y": "integer", "to_x": "integer", "to_y": "integer", "wheel": "number", "shift": "boolean", "ctrl": "boolean", "alt": "boolean"}, "action", "x", "y")}, apply: (*MapEditor).mcpPointer},
-		{Tool: editormcp.Tool{Name: "cell", Description: "Scroll a map cell into view and return its window x,y", InputSchema: editorToolSchema(map[string]string{"x": "integer", "y": "integer"}, "x", "y")}, apply: func(e *MapEditor, a editorToolArgs) error {
-			if err := e.mcpCellCheck(a); err != nil {
-				return err
+		{Tool: editormcp.Tool{Name: "state", Description: "Read window status, panels, popups, prompts, selection, fields, path, dirty flag and help, the roots an address starts from and the keys heard; actions true lists every window key with its label, help and input gate", InputSchema: editorToolSchema(map[string]string{"actions": "boolean"})}, read: func(e *MapEditor, a editorToolArgs) (any, error) {
+			if a.Actions {
+				return map[string]any{"actions": e.EditorActions()}, nil
 			}
-			e.ShowCell(image.Pt(a.X, a.Y))
-			return nil
-		}, read: func(e *MapEditor, a editorToolArgs) (any, error) {
-			p := e.CellPoint(image.Pt(a.X, a.Y))
-			return map[string]int{"x": p.X, "y": p.Y}, nil
+			state, keys := e.mcpState(), []string{}
+			for _, action := range e.EditorActions() {
+				if action.Heard {
+					keys = append(keys, action.Name)
+				}
+			}
+			state["roots"], state["keys"] = addressRoots(), keys
+			return state, nil
 		}},
-		{Tool: editormcp.Tool{Name: "state", Description: "Read window status, panels, popups, prompts, selection, fields, path, dirty flag and help", InputSchema: empty}, read: func(e *MapEditor, _ editorToolArgs) (any, error) { return e.mcpState(), nil }},
 		{Tool: editormcp.Tool{Name: "frame", Description: "PNG of the window's drawn frame, including the agent pointer", InputSchema: empty}},
-		{Tool: editormcp.Tool{Name: "open_maps", Description: "List the open maps in tab order: caption, path, mission number, the map's own unsaved changes, and which one is shown. Every other tool reads and edits the map shown", InputSchema: empty}, read: func(e *MapEditor, _ editorToolArgs) (any, error) { return e.OpenMapRows(), nil }},
-		{Tool: editormcp.Tool{Name: "show_map", Description: "Show open map map (its place in open_maps, from 0), as a click on its tab does; the map left stays open with its view, selection, changes and history", InputSchema: editorToolSchema(map[string]string{"map": "integer"}, "map")}, brief: windowResult, apply: func(e *MapEditor, a editorToolArgs) error {
-			if !e.ShowOpenMap(a.Map) {
-				return fmt.Errorf("no open map %d; open_maps lists %d", a.Map, e.OpenMapCount())
-			}
-			return nil
-		}},
-		{Tool: editormcp.Tool{Name: "open", Description: "Open a path using the window's path prompt; unsaved changes still ask unless discard is true. In a mod the map opens beside the open maps; a map of no mod saves and closes the mod, and closed_mod names what that save left out and its recovery copy", InputSchema: editorToolSchema(map[string]string{"path": "string", "discard": "boolean"}, "path")}, apply: func(e *MapEditor, a editorToolArgs) error {
-			if err := e.mcpPath(pathdialog.OpenFile, a.Path); err != nil || !a.Discard {
-				return err
-			}
-			return e.discardLeave()
-		}},
-		{Tool: editormcp.Tool{Name: "save", Description: "Save the open map and its texts, as Ctrl+S does: in its mod, or over its own file; the mod's other unsaved work stays (home.unsaved names it, save_mod writes it). It asks nothing; what was not written is in home.left with its recovery copy. A map without its own file is refused, save_as takes its path", InputSchema: empty}, brief: saveResult, apply: func(e *MapEditor, _ editorToolArgs) error {
-			if err := e.mcpBusy(); err != nil {
-				return err
-			}
-			return e.mcpSave(func() error { return e.Key("saveas") })
-		}},
-		{Tool: editormcp.Tool{Name: "save_mod", Description: "Save the whole open mod, as File > Save mod does: its pages, the open map and every other open map with unsaved changes; what was not written is in home.left. Refused with no mod open", InputSchema: empty}, brief: saveResult, apply: func(e *MapEditor, _ editorToolArgs) error {
-			if err := e.mcpBusy(); err != nil {
-				return err
-			}
-			return e.Key("savemod")
-		}},
-		{Tool: editormcp.Tool{Name: "save_as", Description: "Use the window Save As path prompt; refusals and confirmations remain visible. A path in a mod's folder adds a map of no mod to that mod; from a mod to a path outside it a copy is written and the map stays the mod's", InputSchema: editorToolSchema(map[string]string{"path": "string"}, "path")}, brief: saveResult, apply: func(e *MapEditor, a editorToolArgs) error {
-			return e.mcpSave(func() error { return e.mcpPath(pathdialog.SaveFile, a.Path) })
-		}},
-	}
-	for i := range rows {
-		switch rows[i].Name {
-		case "key", "text", "pointer", "open":
-			rows[i].brief = windowResult
-		}
-		if rows[i].brief != nil {
-			rows[i].InputSchema = withVerbose(rows[i].InputSchema)
-		}
+		{Tool: editormcp.Tool{Name: "open", Description: "Open path as the window's path prompt does; unsaved changes ask unless discard is true. In a mod the map opens beside the open maps; a map of no mod saves and closes the mod, and closed_mod names what that save left out and its recovery copy. Or open an address: tabs/N shows that open map, map or mod switches the mode, map with x,y scrolls a cell into view and gives its pixels, mod/PAGE shows a page, groups/N recalls a group, recent/maps/N, recent/mods/N and catalog/NAME open an entry", InputSchema: commandSchema(openArgs())},
+			typed: routed["open"].mcpRun, brief: windowResult,
+			routed: func(m mapInput) bool {
+				var at string
+				_ = json.Unmarshal(m["at"], &at)
+				t, _, _ := targetOf(at)
+				return m["at"] != nil && t.verbs["open"].act == nil && !(at == "map" && cellCall(m))
+			},
+			form: func(m mapInput) string {
+				switch {
+				case m["at"] == nil:
+					return "path ?discard ?verbose"
+				case cellCall(m):
+					return "at x y ?verbose"
+				}
+				return "at ?verbose"
+			},
+			apply: func(e *MapEditor, a editorToolArgs) error {
+				switch {
+				case a.At == "map":
+					return e.openCell(a)
+				case a.At != "":
+					return e.actAt("open", a.At)
+				}
+				if err := e.mcpPath(pathdialog.OpenFile, a.Path); err != nil || !a.Discard {
+					return err
+				}
+				return e.discardLeave()
+			}},
+		{Tool: editormcp.Tool{Name: "save", Description: "Save the open map and its texts, as Ctrl+S does: in its mod, or over its own file; the mod's other unsaved work stays (home.unsaved names it) and what was not written is in home.left with its recovery copy. A map without its own file is refused, path saves it there as Save As does: a path in a mod's folder adds a map of no mod to that mod, one outside writes a copy. at mod saves the whole mod as File > Save mod does; at mod/package publishes it, output setting the publish folder, and a question it asks is answered with confirmed", InputSchema: commandSchema(saveArgs())},
+			typed: routed["save"].mcpRun, brief: saveResult,
+			routed: func(m mapInput) bool {
+				var at string
+				_ = json.Unmarshal(m["at"], &at)
+				t, _, _ := targetOf(at)
+				return m["at"] != nil && t.verbs["save"].act == nil
+			},
+			form: func(m mapInput) string {
+				if m["at"] != nil {
+					return "at ?verbose"
+				}
+				return "?path ?verbose"
+			},
+			apply: func(e *MapEditor, a editorToolArgs) error {
+				if a.At == "" && a.Path != "" {
+					return e.mcpSave(func() error { return e.mcpPath(pathdialog.SaveFile, a.Path) })
+				}
+				if err := e.mcpBusy(); err != nil {
+					return err
+				}
+				if a.At != "" {
+					return e.actAt("save", a.At)
+				}
+				return e.mcpSave(func() error { return e.Key("saveas") })
+			}},
 	}
 	for _, c := range editorCommandRows() {
 		rows = append(rows, editorTool{Tool: editormcp.Tool{Name: c.name, Description: c.help, InputSchema: commandSchema(c.args)}, typed: c.mcpRun})
@@ -284,20 +325,6 @@ func editorTools() []editorTool {
 		rows = append(rows, editorTool{Tool: editormcp.Tool{Name: r.name, Description: r.help, InputSchema: commandSchema(r.args)}, typed: r.read})
 	}
 	return rows
-}
-
-// withVerbose is schema with the verbose argument added.
-func withVerbose(schema map[string]any) map[string]any {
-	props := map[string]any{"verbose": map[string]any{"type": "boolean", "description": "Answer the whole window state, or the reader's whole result; default false"}}
-	for k, v := range schema["properties"].(map[string]any) {
-		props[k] = v
-	}
-	out := map[string]any{}
-	for k, v := range schema {
-		out[k] = v
-	}
-	out["properties"] = props
-	return out
 }
 
 func (e *MapEditor) EnableMCP(pace time.Duration) *editormcp.Server {
@@ -508,6 +535,47 @@ func (e *MapEditor) keyRowHeard(row *keyRow) bool {
 	return true
 }
 
+// actAt runs the act of verb the address table has at at.
+func (e *MapEditor) actAt(verb, at string) error {
+	t, key, _ := targetOf(at)
+	v := t.verbs[verb]
+	err := v.act(e, key)
+	if err != nil && v.need != nil && !v.need(e, key) {
+		err = e.notTaken(at, verb, err)
+	}
+	return err
+}
+
+// emptyArgument refuses a text argument given empty, which a command would
+// take as left out.
+func emptyArgument(tool string, fields map[string]json.RawMessage) error {
+	for _, key := range slices.Sorted(maps.Keys(fields)) {
+		if string(bytes.TrimSpace(fields[key])) == `""` && !lawfulEmpty(tool, key, fields) {
+			return fmt.Errorf("empty argument %q; leave it out instead", key)
+		}
+	}
+	return nil
+}
+
+// lawfulEmpty reports an argument whose empty text is itself asked for: the
+// replacement that deletes, a control's or a variable's empty value and the
+// filter that clears the list.
+func lawfulEmpty(tool, key string, fields map[string]json.RawMessage) bool {
+	var at string
+	_ = json.Unmarshal(fields["at"], &at)
+	switch key {
+	case "replace":
+		return tool == "replace_text"
+	case "value":
+		return tool == "key" && fields["button"] != nil
+	case "filter":
+		return tool == "read"
+	case "name":
+		return tool == "set" && strings.Contains(at, "variables/")
+	}
+	return false
+}
+
 func decodeEditorTool(row editorTool, raw json.RawMessage) (editorToolArgs, error) {
 	var a editorToolArgs
 	var fields map[string]json.RawMessage
@@ -535,6 +603,11 @@ func decodeEditorTool(row editorTool, raw json.RawMessage) (editorToolArgs, erro
 	}
 	if row.Name == "pointer" && a.Action == "drag" && (fields["to_x"] == nil || fields["to_y"] == nil) {
 		return a, fmt.Errorf("drag requires to_x and to_y")
+	}
+	if row.form != nil {
+		if _, err := decodeArgs[mapInput](raw, mapKeys(row.form(fields))); err != nil {
+			return a, err
+		}
 	}
 	return a, nil
 }
@@ -569,7 +642,12 @@ func (e *MapEditor) updateMCP() bool {
 			continue
 		}
 		m.brief = row.brief
-		if row.typed != nil {
+		var fields mapInput
+		_ = json.Unmarshal(c.Arguments, &fields)
+		if m.err = emptyArgument(row.Name, fields); m.err != nil {
+			break
+		}
+		if row.typed != nil && (row.routed == nil || row.routed(fields)) {
 			value, err := row.typed(e, c.Arguments)
 			m.err, m.read = err, func(*MapEditor, editorToolArgs) (any, error) { return value, nil }
 			break
@@ -751,10 +829,6 @@ func (e *MapEditor) mcpMap(a editorToolArgs) (any, error) {
 		tile = g.Tiles[n]
 	}
 	height, ok := e.cellHeightAt(cell)
-	var script any
-	if d.Script != nil {
-		script = map[string]any{"conditions": d.Script.Conditions, "actions": d.Script.Actions, "triggers": d.Script.Triggers, "areas": d.Script.Areas}
-	}
 	var pass any
 	if n < len(d.Passability) {
 		pass = e.passArmAt(cell)
@@ -765,7 +839,17 @@ func (e *MapEditor) mcpMap(a editorToolArgs) (any, error) {
 	}
 	out := map[string]any{"width": d.Width, "height": d.Height, "playable": PlayableText(d.Playable), "cell": map[string]any{"x": a.X, "y": a.Y, "terrain": tile, "height": height, "height_known": ok, "objects": objects, "overlay": overlay, "passability": pass, "border": e.BorderCell(cell)}}
 	if a.Verbose || !ownResult("read") {
-		out["records"], out["script"] = records, script
+		groups := map[string]any{}
+		for group, list := range records {
+			groups[group] = addressedRows(list, func(r InspectionRecord) RecordRef { return RecordRef{Kind: r.Kind, Index: r.Index} })
+		}
+		out["records"] = groups
+		out["cell"].(map[string]any)["objects"] = addressedRows(objects, func(r InspectionRecord) RecordRef { return RecordRef{Kind: r.Kind, Index: r.Index} })
+		if s := d.Script; s != nil {
+			node := func(n InspectionScriptNode) RecordRef { return e.recordAtPlace(n.Record) }
+			out["script"] = map[string]any{"areas": s.Areas, "conditions": addressedRows(s.Conditions, node), "actions": addressedRows(s.Actions, node),
+				"triggers": addressedRows(s.Triggers, func(t InspectionTrigger) RecordRef { return e.recordAtPlace(t.Record) })}
+		}
 		return out, nil
 	}
 	counts := map[string]int{}
@@ -774,6 +858,33 @@ func (e *MapEditor) mcpMap(a editorToolArgs) (any, error) {
 	}
 	out["record_counts"] = counts
 	return out, nil
+}
+
+// recordAtPlace is the record at place i of the document.
+func (e *MapEditor) recordAtPlace(i int) RecordRef {
+	if i < 0 || i >= len(e.doc.Records) {
+		return RecordRef{}
+	}
+	return RecordRef{Kind: e.doc.Records[i].Kind, Index: e.doc.Records[i].Index}
+}
+
+// addressedRows are list as rows of an answer, each with the address of the
+// record ref names for it.
+func addressedRows[T any](list []T, ref func(T) RecordRef) []map[string]any {
+	out := []map[string]any{}
+	for _, item := range list {
+		row := map[string]any{}
+		if b, err := json.Marshal(item); err == nil {
+			d := json.NewDecoder(bytes.NewReader(b))
+			d.UseNumber()
+			_ = d.Decode(&row)
+		}
+		if r := ref(item); r.Kind != "" {
+			row["at"] = recordPath(r)
+		}
+		out = append(out, row)
+	}
+	return out
 }
 
 // mcpBusy refuses a call while the window waits for an answer: it names
@@ -819,7 +930,7 @@ func (e *MapEditor) mcpPath(kind pathdialog.Kind, path string) error {
 
 // mcpSave runs a save route for an MCP call. A save that wrote its file
 // answers no error; a save that opened the Save As prompt, on a map without
-// its own file, closes it and names save_as.
+// its own file, closes it and names the save with a path.
 func (e *MapEditor) mcpSave(run func() error) error {
 	err := run()
 	if e.mcp.saved != "" {
@@ -827,7 +938,7 @@ func (e *MapEditor) mcpSave(run func() error) error {
 	}
 	if err == nil && e.prompt.open() && e.prompt.kind == promptSave {
 		e.cancelPopup()
-		return fmt.Errorf("this map has no file of its own yet: save_as takes its path")
+		return fmt.Errorf("this map has no file of its own yet: save with path takes one")
 	}
 	return err
 }

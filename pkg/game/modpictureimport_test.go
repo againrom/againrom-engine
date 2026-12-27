@@ -105,7 +105,7 @@ func TestRowReplacementNamesBothFilesBeforeConfirmation(t *testing.T) {
 		}
 	}
 	toolError(t, h.tool("set", map[string]any{"at": "mod/package", "fields": map[string]string{ui.ModAssetReplaceKey: "confirmed"}}))
-	toolError(t, h.tool("import_mod_asset", map[string]any{"confirmed": true}))
+	toolError(t, h.tool("add", map[string]any{"at": "mod/assets", "confirmed": true}))
 	toolError(t, h.tool("set", map[string]any{"at": "tabs/0/mod/files", "rows": args["rows"], "confirmed": true}))
 	if !bytes.Equal(before, workspaceBytes(h.edits().workspace)) {
 		t.Fatal("a different command replaced files")

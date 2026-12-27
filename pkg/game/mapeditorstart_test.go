@@ -101,15 +101,15 @@ func TestStartPageOpensAndForgetsTheLastMapsAndMods(t *testing.T) {
 
 	// A call names no path, refuses the dead mod and takes it off too.
 	tool, must := editorMCP(t, e)
-	listed := must("open_recent", map[string]any{}).Content[0].Text
+	listed := must("find", map[string]any{"at": "recent"}).Content[0].Text
 	var lists struct{ Maps, Mods []struct{ Gone bool } }
 	if err := json.Unmarshal([]byte(listed), &lists); err != nil || len(lists.Maps) != 0 || len(lists.Mods) != 1 || !lists.Mods[0].Gone || strings.Contains(listed, filepath.Base(dir)+`\`) {
-		t.Fatalf("open_recent lists %s: %v", listed, err)
+		t.Fatalf("open of a recent line lists %s: %v", listed, err)
 	}
-	if r := tool("open_recent", map[string]any{"kind": "mod", "n": 1}); !r.IsError || strings.Contains(r.Content[0].Text, filepath.Dir(dir)) {
+	if r := tool("open", map[string]any{"at": "recent/mods/1"}); !r.IsError || strings.Contains(r.Content[0].Text, filepath.Dir(dir)) {
 		t.Fatalf("the dead mod opens: %+v", r)
 	}
-	must("forget_recent", map[string]any{"kind": "mod", "n": 1})
+	must("remove", map[string]any{"at": "recent/mods/1"})
 	if n := startPageRow(e, x.word("editor.start.none")); n < 0 || strings.Contains(string(kept), "recent") {
 		t.Fatalf("the lists are not empty: %q, %s", e.StartPageLines(), kept)
 	}
@@ -245,12 +245,12 @@ func startPageCallsTellNoPath(t *testing.T) {
 		args    map[string]any
 		refused bool
 	}{
-		{"open_recent", map[string]any{"kind": "mod", "n": 1}, true},
-		{"open_recent", map[string]any{"kind": "map", "n": 2}, true},
-		{"open_recent", map[string]any{"kind": "map", "n": 2, "discard": true}, true},
-		{"open_recent", map[string]any{}, false},
-		{"open_recent", map[string]any{"kind": "map", "n": 1}, false},
-		{"forget_recent", map[string]any{"kind": "mod", "n": 1}, false},
+		{"open", map[string]any{"at": "recent/mods/1"}, true},
+		{"open", map[string]any{"at": "recent/maps/2"}, true},
+		{"open", map[string]any{"at": "recent/maps/2", "discard": true}, true},
+		{"find", map[string]any{"at": "recent"}, false},
+		{"open", map[string]any{"at": "recent/maps/1"}, false},
+		{"remove", map[string]any{"at": "recent/mods/1"}, false},
 	} {
 		r := tool(c.name, c.args)
 		if text := r.Content[0].Text; r.IsError != c.refused || strings.Contains(text, secret) {

@@ -175,7 +175,7 @@ func ModPageName(scope string) string {
 	return ""
 }
 
-// modPageWords is each page's name, which mod_page and state use, its tab
+// modPageWords is each page's name, which addresses and state use, its tab
 // word and the help its title's (?) mark shows, what the page changes in the
 // game, in the order of the pages.
 var modPageWords = []modPageRule{

@@ -44,7 +44,7 @@ func diffMod(t *testing.T, id string, numbers []int, globals, strs string, extra
 	return dir
 }
 
-// diff_mods answers the known differences of two mods: a mission renumbered
+// A read of mod/diff answers the known differences of two mods: a mission renumbered
 // and one added with its link, a global renamed and one added on the
 // Globals page, strings changed, removed and added, and the files.
 func TestDiffModsAnswersTheDifferencesOfTwoMods(t *testing.T) {
@@ -55,7 +55,7 @@ func TestDiffModsAnswersTheDifferencesOfTwoMods(t *testing.T) {
 	b := diffMod(t, "beta", []int{21, 23, 24}, "[[global]]\nid = 4\nname = \"goblins\"\n\n[[global]]\nid = 5\nname = \"wolves_driven\"\n\n[[global]]\nid = 6\nname = \"bears\"\n",
 		"greet = \"Hi\"\nnew = \"New\"\n", nil)
 	before := workspaceBytes(s.workspace)
-	r := commandReport(t, must("diff_mods", map[string]any{"a": a, "b": b}))
+	r := commandReport(t, must("read", map[string]any{"at": "mod/diff", "values": map[string]any{"a": a, "b": b}}))
 	keys := func(v any) map[string]any { return asJSON(t, v).(map[string]any) }
 	want := map[string]any{
 		"missions": keys(map[string]any{"added": []string{"m3"}, "removed": []string{}, "changed": []string{"m2"}}),
@@ -80,9 +80,9 @@ func TestDiffModsAnswersTheDifferencesOfTwoMods(t *testing.T) {
 		t.Fatalf("the changed global reads %v", row)
 	}
 	if string(workspaceBytes(s.workspace)) != string(before) {
-		t.Fatal("diff_mods changed the open mod")
+		t.Fatal("the read of mod/diff changed the open mod")
 	}
-	if msg := toolError(t, tool("diff_mods", map[string]any{"a": a, "b": filepath.Join(t.TempDir(), "none")})); !strings.Contains(msg, "none") {
+	if msg := toolError(t, tool("read", map[string]any{"at": "mod/diff", "values": map[string]any{"a": a, "b": filepath.Join(t.TempDir(), "none")}})); !strings.Contains(msg, "none") {
 		t.Fatalf("a folder that holds no mod is refused with %q", msg)
 	}
 }

@@ -53,7 +53,7 @@ func newCopyPictures(t *testing.T, same bool) (copyPicturesCase, func(string, an
 	}
 	tool, must := editorMCP(t, e)
 	c := copyPicturesCase{host: s, pic: pic, old: held, new: fresh,
-		args: map[string]any{"from_mod": other, "to_mod": "ambush", "maps": []string{"maps/ford.alm"}}}
+		args: map[string]any{"at": "mod/missions", "from_mod": other, "to_mod": "ambush", "maps": []string{"maps/ford.alm"}}}
 	c.tool = func(name string, args any) string { return toolError(t, tool(name, args)) }
 	return c, func(name string, args any) { must(name, args) }
 }
@@ -63,16 +63,16 @@ func (c copyPicturesCase) file(rel string) []byte { return c.host.workspace.Proj
 func TestCopyModMapsReplacesAHeldSpeakerPictureOnlyWhenAsked(t *testing.T) {
 	c, must := newCopyPictures(t, false)
 	want := strings.SplitN(words.For("").Text("editor.asset.replace"), "%s", 2)[0]
-	if text := c.tool("copy_mod_maps", c.args); !strings.Contains(text, want) || !strings.Contains(text, c.pic) {
-		t.Fatalf("copy_mod_maps without replace says %q, want the import's words %q", text, want)
+	if text := c.tool("copy", c.args); !strings.Contains(text, want) || !strings.Contains(text, c.pic) {
+		t.Fatalf("the copy without replace says %q, want the import's words %q", text, want)
 	}
 	if !bytes.Equal(c.file(c.pic), c.old) || c.file(mod.SpeakersFile) != nil {
 		t.Fatal("a refused copy changed the project")
 	}
 	c.args["replace"] = true
-	must("copy_mod_maps", c.args)
+	must("copy", c.args)
 	if !bytes.Equal(c.file(c.pic), c.new) || c.file(mod.SpeakersFile) == nil {
-		t.Fatal("copy_mod_maps with replace did not replace the picture and add the record")
+		t.Fatal("the copy with replace did not replace the picture and add the record")
 	}
 	must("undo", map[string]any{})
 	if !bytes.Equal(c.file(c.pic), c.old) || c.file(mod.SpeakersFile) != nil {
@@ -82,7 +82,7 @@ func TestCopyModMapsReplacesAHeldSpeakerPictureOnlyWhenAsked(t *testing.T) {
 
 func TestCopyModMapsKeepsAHeldSpeakerPictureOfTheSameBytes(t *testing.T) {
 	c, must := newCopyPictures(t, true)
-	must("copy_mod_maps", c.args)
+	must("copy", c.args)
 	if !bytes.Equal(c.file(c.pic), c.new) || c.file(mod.SpeakersFile) == nil {
 		t.Fatal("the copy did not add the record over the same picture")
 	}

@@ -222,23 +222,23 @@ func TestATownTalkReplyIsEditedInTheDialogueWindow(t *testing.T) {
 	}
 	h.must("set", write(map[string]any{"text": words("Yes."), "take": true, "set": "[{ global = 1, value = 5 }]"}))
 	pageWrite(t, h, ui.ModTownsScope, []any{row(added, "missionkey", "first", "talk", "ford")})
-	h.must("mod_page", map[string]any{"name": pageName(ui.ModTownsScope)})
+	h.must("open", map[string]any{"at": "mod/" + pageName(ui.ModTownsScope)})
 	h.set(t, ui.ModTownsScope, added+".talkopen", "")
 	if !h.e.DialogueOpen() {
 		t.Fatal("the row's talk opened no dialogue window")
 	}
 	field := func(key, value string) {
 		t.Helper()
-		h.must("set_popup_field", map[string]any{"key": "d.talk." + key, "value": value})
+		h.must("set", map[string]any{"at": "popup", "fields": map[string]any{"d.talk." + key: value}})
 	}
 	field("addwhen", "5")
 	field("when.1.hero", "1")
 	field("set.1.value", "7")
 	field("addset", "1")
 	field("set.2.how", "1")
-	h.must("press", map[string]any{"key": "removetalk", "field": "d.talk.set.1.global"})
+	h.must("key", map[string]any{"field": "d.talk.set.1.global", "button": "removetalk"})
 	field("set.1.value", "2")
-	h.must("press", map[string]any{"key": "apply"})
+	h.must("key", map[string]any{"button": "apply"})
 	d, err := (modTalkFolder{h.edits()}).ReadDialogue("ford")
 	if err != nil || len(d.Nodes) != 1 || len(d.Nodes[0].Replies) != 2 {
 		t.Fatalf("the talk reads back as %+v, %v", d, err)

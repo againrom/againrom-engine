@@ -47,7 +47,7 @@ func newestOf(e *ui.MapEditor, kind string) int {
 
 // The documented example session over the in-process MCP client: a selection
 // move, a group, a shop stock, a message and a goal target, each one undo
-// step, then save_as; the saved map and its message page reopen equal.
+// step, then save with path; the saved map and its message page reopen equal.
 func TestMapEditorMCPExampleSessionSavesAndReopens(t *testing.T) {
 	e, _ := openGoalMap(t, goalMap(t, true))
 	_, must := editorMCP(t, e)
@@ -101,7 +101,7 @@ func TestMapEditorMCPExampleSessionSavesAndReopens(t *testing.T) {
 		t.Fatalf("messages reads %+v", read)
 	}
 	path := filepath.Join(t.TempDir(), "session.alm")
-	must("save_as", map[string]any{"path": path})
+	must("save", map[string]any{"path": path})
 	// The save writes the map in the form the game loads it (alm.SaveForm):
 	// this map has no player records, so its units are written as player 1's.
 	saved, err := os.ReadFile(path)
@@ -446,7 +446,7 @@ func TestMapEditorCommandEditsMatchTheWindowRoutes(t *testing.T) {
 			}
 			for range steps {
 				_ = w.Key("redo")
-				must("redo", map[string]any{})
+				must("undo", map[string]any{"redo": true})
 				if !bytes.Equal(editorState(m), editorState(w)) {
 					t.Fatal("redo differs")
 				}

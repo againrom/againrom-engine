@@ -98,10 +98,10 @@ func TestReadWriteFilesPage(t *testing.T) {
 	}
 }
 
-// import_mod_asset makes the import W's package route makes: the same draft
+// add at mod/assets makes the import W's package route makes: the same draft
 // in one undo step; a file the mod holds under that name asks first and
 // changes nothing until confirmed answers it; a file the kind's reader
-// refuses is refused in its words. move_old_files presses W's Move old
+// refuses is refused in its words. move at mod/assets presses W's Move old
 // paths: refused over unsaved changes, and after a save it answers W's note.
 func TestImportModAssetIsTheWindowsImport(t *testing.T) {
 	h := filesMod(t)
@@ -109,10 +109,10 @@ func TestImportModAssetIsTheWindowsImport(t *testing.T) {
 	const rel = "assets/items/sword.png"
 	s := h.edits()
 	before, steps := workspaceBytes(s.workspace), len(s.undoWorkspace)
-	r := commandReport(t, h.must("import_mod_asset", map[string]any{"kind": "items", "path": source}))
+	r := commandReport(t, h.must("add", map[string]any{"at": "mod/assets/items", "path": source}))
 	s = h.edits()
 	if len(s.undoWorkspace) != steps+1 || !bytes.Equal(s.workspace.Project.Files[rel], data) || !strings.Contains(r["imported"].(string), rel) {
-		t.Fatalf("import_mod_asset: %d steps, %v", len(s.undoWorkspace)-steps, r)
+		t.Fatalf("add at mod/assets: %d steps, %v", len(s.undoWorkspace)-steps, r)
 	}
 	typed := workspaceBytes(s.workspace)
 	h.must("undo", map[string]any{})
@@ -123,40 +123,40 @@ func TestImportModAssetIsTheWindowsImport(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(typed, workspaceBytes(h.edits().workspace)) {
-		t.Fatal("import_mod_asset and W's import leave different drafts")
+		t.Fatal("add at mod/assets and W's import leave different drafts")
 	}
 
 	next, other := assetFile(t, "sword.png", assetPNG(t, 9, 9, color.RGBA{G: 200, A: 255}))
 	s = h.edits()
 	before, steps = workspaceBytes(s.workspace), len(s.undoWorkspace)
-	r = commandReport(t, h.must("import_mod_asset", map[string]any{"kind": "items", "path": next}))
+	r = commandReport(t, h.must("add", map[string]any{"at": "mod/assets/items", "path": next}))
 	asks, _ := r["asks"].(map[string]any)
 	if s = h.edits(); asks["key"] != modAssetReplaceKey || !bytes.Equal(before, workspaceBytes(s.workspace)) || len(s.undoWorkspace) != steps {
 		t.Fatalf("an import over a held file: %v", r)
 	}
-	if msg := toolError(t, h.tool("import_mod_asset", map[string]any{"kind": "items", "path": next, "confirmed": true})); !strings.Contains(msg, "answer its question alone") {
+	if msg := toolError(t, h.tool("add", map[string]any{"at": "mod/assets/items", "path": next, "confirmed": true})); !strings.Contains(msg, "answer its question alone") {
 		t.Fatalf("confirmed with a path: %q", msg)
 	}
-	h.must("import_mod_asset", map[string]any{"confirmed": true})
+	h.must("add", map[string]any{"at": "mod/assets", "confirmed": true})
 	if s = h.edits(); len(s.undoWorkspace) != steps+1 || !bytes.Equal(s.workspace.Project.Files[rel], other) {
 		t.Fatal("confirmed did not replace the file in one step")
 	}
-	if msg := toolError(t, h.tool("import_mod_asset", map[string]any{"confirmed": true})); !strings.Contains(msg, h.x.word("editor.mod.noquestion")) {
+	if msg := toolError(t, h.tool("add", map[string]any{"at": "mod/assets", "confirmed": true})); !strings.Contains(msg, h.x.word("editor.mod.noquestion")) {
 		t.Fatalf("confirmed with no question: %q", msg)
 	}
 
 	bad, _ := assetFile(t, "notes.txt", []byte("words"))
 	before, steps = workspaceBytes(s.workspace), len(s.undoWorkspace)
-	msg := toolError(t, h.tool("import_mod_asset", map[string]any{"kind": "items", "path": bad}))
+	msg := toolError(t, h.tool("add", map[string]any{"at": "mod/assets/items", "path": bad}))
 	if s = h.edits(); !strings.Contains(msg, "notes.txt") || !bytes.Equal(before, workspaceBytes(s.workspace)) || len(s.undoWorkspace) != steps {
 		t.Fatalf("a text as an item picture: %q", msg)
 	}
 
-	if msg := toolError(t, h.tool("move_old_files", map[string]any{})); !strings.Contains(msg, h.x.word("editor.mod.err.movedirty")) {
-		t.Fatalf("move_old_files over unsaved changes: %q", msg)
+	if msg := toolError(t, h.tool("move", map[string]any{"at": "mod/assets"})); !strings.Contains(msg, h.x.word("editor.mod.err.movedirty")) {
+		t.Fatalf("move at mod/assets over unsaved changes: %q", msg)
 	}
 	h.set(t, "package", "save", "")
-	if r := commandReport(t, h.must("move_old_files", map[string]any{})); r["moved"] != h.x.word("editor.mod.nomove") {
-		t.Fatalf("move_old_files after a save: %v", r)
+	if r := commandReport(t, h.must("move", map[string]any{"at": "mod/assets"})); r["moved"] != h.x.word("editor.mod.nomove") {
+		t.Fatalf("move at mod/assets after a save: %v", r)
 	}
 }

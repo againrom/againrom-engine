@@ -399,7 +399,7 @@ func (e *MapEditor) saveResultCopyPath() {
 	}
 }
 
-// commandAddOpenMapToMod is add_open_map_to_mod: without mod it lists the
+// commandAddOpenMapToMod copies the open map into mod; without one it lists the
 // mods and the path the copy would take in each.
 func (e *MapEditor) commandAddOpenMapToMod(mod string) (editorChange, error) {
 	h, ok := e.toModHost()

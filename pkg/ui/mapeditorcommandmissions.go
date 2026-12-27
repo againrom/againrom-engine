@@ -17,14 +17,13 @@ import (
 // of a folder through the Maps page's Add maps, and Publish through W's
 // button. The graph they give is the data the Graph page draws (modGraph).
 
-// ModHandoutWriter is the optional host seam of write_handout and
-// write_town_offer: the write of several fields of the town or hand-out of
+// ModHandoutWriter is the optional host seam of the hand-out calls: the write of several fields of the town or hand-out of
 // a Graph page pick as one edit, answering the pick the write leaves.
 type ModHandoutWriter interface {
 	WriteModHandout(pick string, fields []ModField) (string, *InspectionDocument, error)
 }
 
-// graphNodeKinds and graphPlaces are the names mod_missions gives a node's
+// graphNodeKinds and graphPlaces are the names a read of the missions gives a node's
 // kind and a hand-out's building.
 var (
 	graphNodeKinds = [...]string{GraphStart: "start", GraphMission: "mission", GraphTown: "town", GraphHandout: "handout", GraphFilm: "film"}
@@ -56,61 +55,6 @@ func (l linkWords) heroes() (HeroAudience, error) {
 	return HeroesOf(set), err
 }
 
-// modMissionCommands are the mission tools' rows of the command table.
-func modMissionCommands() []editorCommand {
-	mission := req("mission", textArg("Mission key, as mod_missions lists it, or the map path of a mission that has no other row"))
-	return []editorCommand{
-		windowCommand("write_mission", "Set fields of one mission row of the open mod as the Maps page does, in order, as one undo step: kind, number, after, key, guest, gold, class, sex, report, landing, the party's party.N.* fields (character, level) and the adjust's adjust.N.* fields (character, body, reaction, mind, spirit, blade, axe, bludgeon, pike, shooting: 45 sets, +10 or -10 adds, empty off), both tables' gear fields (weapon, shield and armour0 to armour7: an item code or name, 0 empty, -1 his own; armour: 1 sets all eight cells, 0 his own; wear and pack: item names split by commas) and buttons (party.0.add, adjust.0.add, N.up, N.down, N.remove), missiontitle.LANG and missionbriefing.LANG; passage (map, brief, none, empty: default), briefing-screen (scroll, none), road-from (a mission number, empty: default) and map-point (X,Y in map pixels or empty) as the World map page does; AutoGetMission (the successor) and a campaign or replacing row's route fields go the Graph page's mission route. A field the page does not offer, or a change the page or mod reader refuses, is refused in their words and changes nothing. mod_missions reads the rows; read mod/package lists a chosen row's fields",
-			[]commandArg{mission, req("fields", modFieldsArg("Fields in the order they are set: each key and value"))},
-			(*MapEditor).decodeWriteMission, (*MapEditor).commandWriteMission),
-		windowCommand("move_mission", "Move one mission of the open mod as one edit: number renumbers it (a guest or added mission moves its chain and hand-outs with it, as the number field does), step moves its row up or down the Maps page's list, place puts an added mission at another place of the campaign graph as the Graph page's place field does, drafts too. Give exactly one",
-			[]commandArg{mission, opt("number", intArg("The number it runs as or replaces")), opt("step", textArg("Row order on the Maps page", "up", "down")),
-				opt("place", textArg("Graph place: a mission number it then follows, a place choice of read mod/campaign.N's place field, or a hand-out row's pick")),
-				linkClassArg, linkSexArg},
-			(*MapEditor).decodeMoveMission, (*MapEditor).commandMoveMission),
-		windowCommand("renumber", "Give a mission or a global of the open mod a new number as one edit. kind mission writes the Maps page's number field of its row, as move_mission number does: a guest or added mission moves its chain and hand-outs with it and the graph shows it at the new number. kind global moves the Globals page's row (name, start value and notes stay), every script node of every map of the mod that names the global (checks and actions) and every hand-out row whose condition names it, as one undo step; the open map's nodes change in the editor and the other maps of the mod as drafts the next Save writes. A number another global holds or a map names is refused naming it, a number outside the globals' range is refused with the range, a node whose first slot is not a plain number (int, constant, X or Y) refuses the call naming its map, node and slot type, and a map open in another tab that names the global refuses the call. A game saved before the call loads the global at its default value, and the reply's note says so. dry (global only) lists the page row, each map with its node count and the hand-outs, and changes nothing",
-			[]commandArg{req("kind", textArg("What is renumbered", "mission", "global")), req("from", intArg("The number it has, as mod_missions or the Globals page lists it")), req("to", intArg("The number it takes")),
-				opt("dry", boolArg("kind global: list what would move and change nothing"))},
-			(*MapEditor).decodeRenumber, (*MapEditor).commandRenumber),
-		windowCommand("remove_mission", "Remove one mission row of the open mod as the Maps page's Remove does with the row chosen; its map stays in the mod as a draft. A question the page asks first (reconnect its successors) comes back as asks and nothing changes; the same call with confirmed answers it. confirmed with no question pending for this mission is refused",
-			[]commandArg{mission, opt("confirmed", boolArg("Answer the question asks named for this mission"))},
-			(*MapEditor).decodeRemoveMission, (*MapEditor).commandRemoveMission),
-		windowCommand("link_missions", "Set the links of one mission of the open mod as one edit: after, the mission whose win starts a guest mission (the Maps page's after field), then successor, the mission its win leads to (the Graph page's successor field: 0 keeps the install's, -1 none). class and sex set the successor of those starting heroes only and leave the others' as they are; -1 then gives them the one the others keep. mod_missions shows the graph's new edges",
-			[]commandArg{mission, opt("after", intArg("For a guest: the mission whose win starts it")), opt("successor", intArg("The mission its win leads to; 0 keeps the install's, -1 none")), linkClassArg, linkSexArg},
-			(*MapEditor).decodeLinkMissions, (*MapEditor).commandLinkMissions),
-		windowCommand("add_open_map_to_mod", "Add the open map of no mod to a mod, as File > Add to a mod does: the map with its texts is copied into the mod, the copy becomes the open map and the first file stays. Without mod it changes nothing and lists the mods with the file the copy would take",
-			[]commandArg{opt("mod", textArg("A listed mod's name, or a mod folder"))},
-			(*MapEditor).decodeAddOpenMapToMod, (*MapEditor).commandAddOpenMapToMod),
-		windowCommand("make_mod_from_map", "Make a new mod of the open map of no mod, as File > Make a mod from this map does: a mod folder named for the map, holding a copy of it with its texts and one mission that plays it", nil,
-			(*MapEditor).decodeNone, func(e *MapEditor, _ struct{}) (editorChange, error) { return e.commandMakeMod() }),
-		windowCommand("add_maps_from_folder", "Add every map of a folder of the computer to the open mod as the Maps page's Add maps does, each with its pages and labels, as drafts no mission row names; the result's maps are their paths in the mod, which add_map_to_mod or place_mission make missions of",
-			[]commandArg{req("folder", textArg("A folder of .alm or .almx maps"))},
-			(*MapEditor).decodeAddMapsFromFolder, (*MapEditor).commandAddMapsFromFolder),
-		windowCommand("copy_mod_maps", "Add maps of another mod to the open mod as one edit, through the Maps page's Add maps: each map with its pages, labels and dialogues, placed as Add maps places a map, and the speaker records it is bound to or its dialogues show, with their pictures. "+
-			"A map that replaces mission N there, by its row or its file name, replaces N here; a guest mission's map becomes a guest mission here as Make mission makes one; any other map stays a draft that add_map_to_mod or place_mission make a mission of. "+
-			"A number this mod already replaces, a speaker number this mod holds for another record and a map from_mod does not hold refuse the call in W's words, and nothing changes; a speaker picture the mod holds with other bytes is refused the same way, as the import asks, unless replace is true;the result's maps and missions are what it added",
-			[]commandArg{req("from_mod", textArg("The other mod's folder or packed file on the computer")), req("to_mod", textArg("The id of the open mod, which takes the maps")),
-				req("maps", map[string]any{"type": "array", "minItems": 1, "items": textArg("A mission key of from_mod, or a map path in it as mod_missions lists one"), "description": "The maps to copy"}), opt("replace", boolArg("Replace a picture file the mod holds with other bytes; default false, which refuses and changes nothing"))},
-			(*MapEditor).decodeCopyModMaps, (*MapEditor).commandCopyModMaps),
-		windowCommand("write_handout", "Set several fields of one hand-out of the campaign graph, or of a town's offers, as the Graph page's pick fields set them, in order, as one edit: building, npc, town, chapter, mission (for a tavern row also a mission row key), topic, kind, from, stages, won, global, globalcmp, globalvalue, talk, when and lasts (a tavern row's, as write_towns takes them), order, more, off or remove. pick is a node's pick from mod_missions; the result's pick is the hand-out the write leaves",
-			[]commandArg{req("pick", textArg("A town or hand-out node's pick, as mod_missions lists it")), req("fields", modFieldsArg("Fields in the order they are set: each key and value"))},
-			(*MapEditor).decodeWriteHandout, (*MapEditor).commandWriteHandout),
-		windowCommand("write_town_offer", "Add a hand-out of a mission to a town of the campaign graph as the town node's add field of building does, then set its further fields, as one edit; the result's pick is the new hand-out",
-			[]commandArg{req("town", intArg("The chapter of the town, as its node's number")), req("building", textArg("The building's add key without add., as read mod/handout lists it for the town")),
-				req("mission", intArg("The mission it hands out")), opt("npc", intArg("For the tavern: the visitor that hands it out")), opt("fields", modFieldsArg("Further fields of the hand-out, as write_handout takes them"))},
-			(*MapEditor).decodeWriteTownOffer, (*MapEditor).commandWriteTownOffer),
-		windowCommand("publish_mod", "Publish the open mod as W's Publish button does: a packed copy in the publish folder. A question W asks first (save unsaved changes, replace a published file) comes back as asks; confirmed answers it. output sets the publish folder first",
-			[]commandArg{opt("output", textArg("The publish folder; empty keeps the one W holds")), opt("confirmed", boolArg("Answer the question asks named"))},
-			(*MapEditor).decodePublishMod, (*MapEditor).commandPublishMod),
-		windowCommand("import_mod_asset", "Import a file of the computer into the open mod's assets as W's import does: a picture or text at assets/KIND/NAME, NAME the file's own name in lower case, held to the rule the game reads that kind by, as one edit and one undo step that the save writes. A file the kind's reader refuses is refused in its words and changes nothing. A file the mod holds under that name already asks first (import-replace in asks) and nothing changes; confirmed answers it",
-			[]commandArg{opt("kind", textArg("The folder under assets the file goes to, as W's import takes it: items (a png), bodies (a png sheet), speakers (a png), towns (a town description txt or a picture), spells (an icon png or an effect sheet)")),
-				opt("path", textArg("The file of the computer")), opt("confirmed", boolArg("Answer the question asks named; kind and path are not given with it"))},
-			(*MapEditor).decodeImportModAsset, (*MapEditor).commandImportModAsset),
-		windowCommand("move_old_files", "Carry the files the open mod's rows name on old paths to their places under the mod's tree, as W's Move old paths button does: the files are copied, the rows rewritten and the old files removed in the mod's folder at once, and the undo history ends there. Unsaved changes are refused in W's words; a place that holds another file is refused, naming both. The result's moved is W's note: how many files moved, or that none had to",
-			nil, (*MapEditor).decodeMoveOldFiles, (*MapEditor).commandMoveOldFiles),
-	}
-}
-
 // The keys of W's package scope that import a file into the mod's assets:
 // ModAssetImportKey followed by the folder under assets the file goes to,
 // and ModAssetReplaceKey, the answer to the import's question.
@@ -119,20 +63,25 @@ const (
 	ModAssetReplaceKey = "import-replace"
 )
 
-// modAsset is an import_mod_asset call.
+// InspectionModAssets names the folders under assets the import takes.
+type InspectionModAssets interface {
+	ModAssetKinds() []string
+}
+
+// modAsset is a call that imports a file.
 type modAsset struct {
 	Kind, Path string
 	Confirmed  bool
 }
 
 func (e *MapEditor) decodeImportModAsset(raw json.RawMessage) (modAsset, error) {
-	a, err := decodeArgs[modAsset](raw, editorCommandArgs("import_mod_asset"))
+	a, err := decodeArgs[modAsset](raw, mapKeys("?kind ?path ?confirmed"))
 	switch {
 	case err != nil:
 		return a, err
 	case a.Confirmed && (a.Kind != "" || a.Path != ""):
 		return a, words.Refuse("editor.refusal.confirmed_answers_question_import")
-	case a.Confirmed && !e.confirmedFor("import_mod_asset", "", "", ""):
+	case a.Confirmed && !e.confirmedFor("asset", "", "", ""):
 		return a, words.Refuse("editor.mod.noquestion")
 	case !a.Confirmed && (strings.TrimSpace(a.Kind) == "" || strings.TrimSpace(a.Path) == ""):
 		return a, words.Refuse("editor.refusal.give_kind_path_confirmed")
@@ -201,6 +150,12 @@ func (e *MapEditor) graphData(page CampaignGraphPage) map[string]any {
 		if n.Kind == GraphHandout {
 			node["place"] = graphPlaces[n.Place]
 		}
+		switch {
+		case n.Pick != "":
+			node["at"] = "mod/handout/" + escapeSegment(n.Pick)
+		case n.Kind == GraphMission && n.Number > 0:
+			node["at"] = "mod/campaign." + strconv.Itoa(n.Number)
+		}
 		if n.GuestAfter != 0 {
 			node["guest_after"] = n.GuestAfter
 		}
@@ -252,12 +207,12 @@ type missionWrite struct {
 	Fields  []ModField
 }
 
-// rowControls are the Maps page's row buttons, which move_mission and
-// remove_mission press and write_mission does not take.
-var rowControls = map[string]string{"up": "move_mission", "down": "move_mission", "remove": "remove_mission", "add": "add_map_to_mod", "source": "show_map"}
+// rowControls are the Maps page's row buttons, which other calls press and a
+// write of a mission's fields does not take.
+var rowControls = map[string]string{"up": "move", "down": "move", "remove": "remove", "add": "add at mod/missions", "source": "open at tabs/N"}
 
 func (e *MapEditor) decodeWriteMission(raw json.RawMessage) (missionWrite, error) {
-	a, err := decodeArgs[missionWrite](raw, editorCommandArgs("write_mission"))
+	a, err := decodeArgs[missionWrite](raw, mapKeys("mission fields"))
 	if err != nil {
 		return a, err
 	}
@@ -289,7 +244,7 @@ type missionMove struct {
 }
 
 func (e *MapEditor) decodeMoveMission(raw json.RawMessage) (missionMove, error) {
-	a, err := decodeArgs[missionMove](raw, editorCommandArgs("move_mission"))
+	a, err := decodeArgs[missionMove](raw, mapKeys("mission ?number ?step ?place ?class ?sex"))
 	if err != nil {
 		return a, err
 	}
@@ -323,7 +278,7 @@ func (e *MapEditor) commandMoveMission(a missionMove) (editorChange, error) {
 	n, err := e.modMissionNumber(a.Mission)
 	if after, aerr := strconv.Atoi(a.Place); err != nil && aerr == nil && after > 0 && e.modDraftMap(a.Mission) {
 		// A draft map placed after a mission becomes a campaign mission
-		// there, as place_mission kind campaign makes it.
+		// there, as a change to kind campaign makes it.
 		return e.commandPlaceMission(missionPlaceArgs{Mission: a.Mission, Kind: ModMissionCampaign, After: after, linkWords: a.linkWords})
 	}
 	if err != nil {
@@ -398,7 +353,7 @@ type GlobalMoveMap struct {
 }
 
 // commandRenumber writes the number field of the mission row numbered from,
-// as move_mission number does; a number held by two rows names both.
+// as a move to that number does; a number held by two rows names both.
 func (e *MapEditor) commandRenumber(a renumbering) (editorChange, error) {
 	if a.Kind == "global" {
 		return e.renumberGlobal(a)
@@ -467,11 +422,11 @@ type missionRemove struct {
 }
 
 func (e *MapEditor) decodeRemoveMission(raw json.RawMessage) (missionRemove, error) {
-	a, err := decodeArgs[missionRemove](raw, editorCommandArgs("remove_mission"))
+	a, err := decodeArgs[missionRemove](raw, mapKeys("mission ?confirmed"))
 	if err != nil {
 		return a, err
 	}
-	if a.Confirmed && !e.confirmedFor("remove_mission", "", "", a.Mission) {
+	if a.Confirmed && !e.confirmedFor("mission", "", "", a.Mission) {
 		return a, words.Refuse("editor.mod.noquestion")
 	}
 	return a, nil
@@ -493,7 +448,7 @@ type missionLinks struct {
 }
 
 func (e *MapEditor) decodeLinkMissions(raw json.RawMessage) (missionLinks, error) {
-	a, err := decodeArgs[missionLinks](raw, editorCommandArgs("link_missions"))
+	a, err := decodeArgs[missionLinks](raw, mapKeys("mission ?after ?successor ?class ?sex"))
 	if err == nil && a.After == nil && a.Successor == nil {
 		err = words.Refuse("editor.refusal.give_after_successor_both")
 	}
@@ -522,7 +477,9 @@ func (e *MapEditor) commandLinkMissions(a missionLinks) (editorChange, error) {
 }
 
 func (e *MapEditor) decodeAddOpenMapToMod(raw json.RawMessage) (string, error) {
-	a, err := decodeArgs[struct{ Mod string }](raw, editorCommandArgs("add_open_map_to_mod"))
+	a, err := decodeArgs[struct {
+		Mod string `json:"to_mod"`
+	}](raw, mapKeys("?to_mod"))
 	return a.Mod, err
 }
 
@@ -531,7 +488,7 @@ func (e *MapEditor) decodeNone(raw json.RawMessage) (struct{}, error) {
 }
 
 func (e *MapEditor) decodeAddMapsFromFolder(raw json.RawMessage) (string, error) {
-	a, err := decodeArgs[struct{ Folder string }](raw, editorCommandArgs("add_maps_from_folder"))
+	a, err := decodeArgs[struct{ Folder string }](raw, mapKeys("folder"))
 	if err == nil && strings.TrimSpace(a.Folder) == "" {
 		err = words.Refuse("editor.refusal.folder_names_folder_maps")
 	}
@@ -561,7 +518,7 @@ func (e *MapEditor) commandAddMapsFromFolder(folder string) (editorChange, error
 	return editorChange{doc: changedDoc(before, e.doc), detail: map[string]any{"maps": added}}, nil
 }
 
-// modMapsCopy is copy_mod_maps' values.
+// modMapsCopy is the values of a copy of maps.
 type modMapsCopy struct {
 	FromMod, ToMod string
 	Maps           []string
@@ -570,7 +527,7 @@ type modMapsCopy struct {
 
 func (e *MapEditor) decodeCopyModMaps(raw json.RawMessage) (modMapsCopy, error) {
 	var a modMapsCopy
-	top, err := decodeArgs[map[string]json.RawMessage](raw, editorCommandArgs("copy_mod_maps"))
+	top, err := decodeArgs[map[string]json.RawMessage](raw, mapKeys("from_mod to_mod maps ?replace"))
 	if err != nil {
 		return a, err
 	}
@@ -650,7 +607,7 @@ type handoutWrite struct {
 }
 
 func (e *MapEditor) decodeWriteHandout(raw json.RawMessage) (handoutWrite, error) {
-	a, err := decodeArgs[handoutWrite](raw, editorCommandArgs("write_handout"))
+	a, err := decodeArgs[handoutWrite](raw, mapKeys("pick fields"))
 	if err == nil && slices.ContainsFunc(a.Fields, func(f ModField) bool { return f.Key == "select" }) {
 		err = words.Refuse("editor.refusal.select_picks_node")
 	}
@@ -698,7 +655,7 @@ type townOffer struct {
 }
 
 func (e *MapEditor) decodeWriteTownOffer(raw json.RawMessage) (townOffer, error) {
-	a, err := decodeArgs[townOffer](raw, editorCommandArgs("write_town_offer"))
+	a, err := decodeArgs[townOffer](raw, mapKeys("town building mission ?npc ?fields"))
 	if err == nil && (strings.TrimSpace(a.Building) == "" || strings.Contains(a.Building, " ")) {
 		err = words.Refuse("editor.refusal.building_building_add_key")
 	}
@@ -720,11 +677,11 @@ type modPublish struct {
 }
 
 func (e *MapEditor) decodePublishMod(raw json.RawMessage) (modPublish, error) {
-	a, err := decodeArgs[modPublish](raw, editorCommandArgs("publish_mod"))
+	a, err := decodeArgs[modPublish](raw, mapKeys("?output ?confirmed"))
 	if err != nil {
 		return a, err
 	}
-	if a.Confirmed && !e.confirmedFor("publish_mod", "", "", "") {
+	if a.Confirmed && !e.confirmedFor("publish", "", "", "") {
 		return a, words.Refuse("editor.mod.noquestion")
 	}
 	if a.Confirmed && a.Output != "" {

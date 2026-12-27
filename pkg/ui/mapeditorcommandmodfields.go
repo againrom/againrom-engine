@@ -26,6 +26,7 @@ type modButtonState struct {
 	Row     string              `json:"row,omitempty"`
 	Help    string              `json:"help,omitempty"`
 	Choices []windowChoiceState `json:"choices,omitempty"`
+	Address string              `json:"at,omitempty"`
 }
 
 // modScopeView is a scope's fields as the host gives them and its buttons.
@@ -188,7 +189,7 @@ func (e *MapEditor) modAsks(scope string) map[string]any {
 		if e.modConfirmScope != "" {
 			out["at"], out["confirmed"] = e.modConfirmScope, true
 		} else {
-			out["tool"], out["replace"] = "import_mod_rows", true
+			out["tool"], out["replace"] = "copy", true
 		}
 	} else if scope != "" {
 		out["scope"] = scope
@@ -199,7 +200,7 @@ func (e *MapEditor) modAsks(scope string) map[string]any {
 	return out
 }
 
-// modAnswer is the question keys a tool answers (none: the key the call
+// modAnswer is the question keys a call answers (none: the key the call
 // names) and whether it names the mission asked about.
 type modAnswer struct {
 	keys    []string
@@ -207,10 +208,10 @@ type modAnswer struct {
 }
 
 var modAnswers = map[string]modAnswer{
-	"set":              {},
-	"remove_mission":   {keys: []string{"remove"}, mission: true},
-	"publish_mod":      {keys: []string{"publish-save", "publish-replace"}},
-	"import_mod_asset": {keys: []string{ModAssetReplaceKey}},
+	"set":     {},
+	"mission": {keys: []string{"remove"}, mission: true},
+	"publish": {keys: []string{"publish-save", "publish-replace"}},
+	"asset":   {keys: []string{ModAssetReplaceKey}},
 }
 
 // confirmedFor reports that W asks a question tool answers; the leave

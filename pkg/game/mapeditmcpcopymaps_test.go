@@ -233,7 +233,7 @@ func TestCopyBetweenMapsRefusesWholeOnOneRefusal(t *testing.T) {
 	}
 }
 
-// copy_mod_maps adds another mod's map that replaces mission 30 with its
+// the copy of maps adds another mod's map that replaces mission 30 with its
 // pages, as a mission replacing 30, and the saved mod reads it back with the
 // pages; a second copy of it is refused, for 30 is replaced already.
 func TestCopyModMapsAddsAMapWithItsTexts(t *testing.T) {
@@ -249,14 +249,14 @@ func TestCopyModMapsAddsAMapWithItsTexts(t *testing.T) {
 	writeTestPlayInput(t, filepath.Join(other, "maps", "ford.text", "event01.txt"), page)
 	writeTestPlayInput(t, filepath.Join(other, "maps", "ford.text", structureNamesPage), names)
 	tool, must := editorMCP(t, e)
-	args := map[string]any{"from_mod": other, "to_mod": "ambush", "maps": []string{"maps/ford.alm"}}
-	report := commandReport(t, must("copy_mod_maps", args))
+	args := map[string]any{"at": "mod/missions", "from_mod": other, "to_mod": "ambush", "maps": []string{"maps/ford.alm"}}
+	report := commandReport(t, must("copy", args))
 	missions, _ := report["missions"].([]any)
 	if len(missions) != 1 {
-		t.Fatalf("copy_mod_maps added %v", report)
+		t.Fatalf("the copy added %v", report)
 	}
 	added, _ := missions[0].(map[string]any)["map"].(string)
-	if text := toolError(t, tool("copy_mod_maps", args)); !strings.Contains(text, "30") {
+	if text := toolError(t, tool("copy", args)); !strings.Contains(text, "30") {
 		t.Fatalf("a second copy is refused with %q", text)
 	}
 	_ = e.Key("escape")
@@ -293,10 +293,10 @@ func TestCopyModMapsReadsTheOtherModAsDiffModsDoes(t *testing.T) {
 			}
 			writeTestPlayInput(t, filepath.Join(other, filepath.FromSlash(c.file)), raw)
 			_, must := editorMCP(t, e)
-			report := commandReport(t, must("copy_mod_maps", map[string]any{"from_mod": filepath.Join(other, "mod.toml"), "to_mod": "ambush", "maps": []string{c.file}}))
+			report := commandReport(t, must("copy", map[string]any{"at": "mod/missions", "from_mod": filepath.Join(other, "mod.toml"), "to_mod": "ambush", "maps": []string{c.file}}))
 			missions, _ := report["missions"].([]any)
 			if len(missions) != 1 {
-				t.Fatalf("copy_mod_maps added %v", report)
+				t.Fatalf("the copy added %v", report)
 			}
 			added, _ := missions[0].(map[string]any)["map"].(string)
 			_ = e.Key("escape")

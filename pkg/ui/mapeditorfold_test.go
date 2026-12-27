@@ -23,15 +23,15 @@ func TestEditorMCPKeyRowsHaveNoTools(t *testing.T) {
 			t.Fatalf("tool %s is listed", tool.Name)
 		}
 	}
-	if len(raw) > 61000 {
+	if len(raw) > 41000 {
 		t.Fatalf("tools/list is %d bytes", len(raw))
 	}
-	var actions []EditorAction
-	if err := json.Unmarshal([]byte(p.tool(t, "actions", map[string]any{}).Content[0].Text), &actions); err != nil {
+	var state struct{ Actions []EditorAction }
+	if err := json.Unmarshal([]byte(p.tool(t, "state", map[string]any{"actions": true}).Content[0].Text), &state); err != nil {
 		t.Fatal(err)
 	}
 	listed := map[string]bool{}
-	for _, a := range actions {
+	for _, a := range state.Actions {
 		listed[a.Name] = true
 	}
 	for _, row := range editorKeyRows {
@@ -39,7 +39,7 @@ func TestEditorMCPKeyRowsHaveNoTools(t *testing.T) {
 			continue
 		}
 		if editorKeyByName[row.key] == nil || !listed[row.key] {
-			t.Fatalf("key row %s: key accepts %v, actions lists %v", row.key, editorKeyByName[row.key] != nil, listed[row.key])
+			t.Fatalf("key row %s: key accepts %v, state lists %v", row.key, editorKeyByName[row.key] != nil, listed[row.key])
 		}
 	}
 }

@@ -148,7 +148,7 @@ type ModRowPage struct {
 	Filter      string
 }
 
-// Name is the page's name, which mod_page and its tools use.
+// Name is the page's name, which addresses use.
 func (p ModRowPage) Name() string { return cmp.Or(ModPageName(p.Scope), p.Scope) }
 
 // ModRowAdd is an add field of a page of rows and the help of its value;
@@ -214,7 +214,7 @@ var modRowPages = []ModRowPage{
 		nil, FilesFilterKey},
 }
 
-// ModRowCopy is how import_mod_rows makes a row of kind Kind: by add field
+// ModRowCopy is how a copy of rows makes a row of kind Kind: by add field
 // Add ("" for a row every mod shows, written in place) valued by field
 // From, named by field Key ("" when the page makes its key); Pictures take
 // a file, Texts hold a text in every language. Carried lines are copied,
@@ -230,7 +230,7 @@ type ModRowCopy struct {
 // itemShown are the lines and actions of an item row that hold nothing.
 var itemShown = []string{"look", "off", "remove", "for"}
 
-// modRowCopies are the kinds import_mod_rows copies by page scope, in the
+// modRowCopies are the kinds copy takes by page scope, in the
 // order they are written: a kind after the kinds its choices name.
 var modRowCopies = map[string][]ModRowCopy{
 	ModItemsScope: {{Kind: "treasure", Add: "new.treasure", From: "sprite", Pictures: []string{"sprite"}, Texts: []string{"name"}, Shown: itemShown, Off: "state", OffPress: "off"}},

@@ -536,7 +536,7 @@ func TestModWindowPagesReadAndEditOverGenericTools(t *testing.T) {
 			// Companion rows stand on the Characters page.
 			want = "characters"
 		}
-		r := h.must("mod_page", map[string]any{"name": c.page})
+		r := h.must("open", map[string]any{"at": "mod/" + c.page})
 		var rep struct {
 			Fields   []modFieldRead `json:"fields"`
 			ModPage  string         `json:"mod_page"`
@@ -546,7 +546,7 @@ func TestModWindowPagesReadAndEditOverGenericTools(t *testing.T) {
 			t.Fatal(err)
 		}
 		if rep.ModPage != want || !slices.Contains(rep.ModPages, want) {
-			t.Fatalf("mod_page %s shows %q, pages %v", c.page, rep.ModPage, rep.ModPages)
+			t.Fatalf("open of a page %s shows %q, pages %v", c.page, rep.ModPage, rep.ModPages)
 		}
 		if c.page == "companions" && slices.Contains(rep.ModPages, "companions") {
 			t.Fatalf("the held companions page is listed: %v", rep.ModPages)
@@ -561,21 +561,21 @@ func TestModWindowPagesReadAndEditOverGenericTools(t *testing.T) {
 		}
 		for _, f := range read.Fields {
 			if !shown[f.Key] {
-				t.Fatalf("mod_page %s shows no field %s of read", c.page, f.Key)
+				t.Fatalf("open of a page %s shows no field %s of read", c.page, f.Key)
 			}
 		}
 	}
 	// An empty adjustment page reads no field without a refusal.
 	empty := modFieldsMod(t, pagesInstall)
-	empty.must("mod_page", map[string]any{"name": "adjustments"})
+	empty.must("open", map[string]any{"at": "mod/adjustments"})
 	if read := empty.fields(t, ui.ModAdjustmentsScope); len(read.Fields) != 0 {
 		t.Fatalf("the empty adjustments page lists %+v", read.Fields)
 	}
 	// A companion join added through the scope shows on Characters page.
 	comp := modFieldsMod(t, pagesInstall)
-	comp.must("mod_page", map[string]any{"name": "companions"})
+	comp.must("open", map[string]any{"at": "mod/companions"})
 	comp.set(t, ui.ModCompanionsScope, companionsAddKey, "")
-	comp.must("mod_page", map[string]any{"name": "companions"})
+	comp.must("open", map[string]any{"at": "mod/companions"})
 	st := commandReport(t, comp.must("state", map[string]any{}))
 	found := false
 	for _, f := range asJSON(t, st["fields"]).([]any) {
@@ -586,15 +586,15 @@ func TestModWindowPagesReadAndEditOverGenericTools(t *testing.T) {
 	if !found {
 		t.Fatalf("the Characters page shows no companion join field: %v", st["fields"])
 	}
-	// set sets one field as set_popup_field's click and typing do.
+	// set sets one field as set at popup's click and typing do.
 	set := modFieldsMod(t, pagesInstall)
 	click := modFieldsMod(t, pagesInstall)
 	for _, m := range []modHarness{set, click} {
 		m.set(t, ui.ModGlobalsScope, ui.GlobalNewKey, "")
-		m.must("mod_page", map[string]any{"name": "globals"})
+		m.must("open", map[string]any{"at": "mod/globals"})
 	}
 	set.set(t, ui.ModGlobalsScope, "global.0.name", "mill_coins")
-	click.must("set_popup_field", map[string]any{"key": "global.0.name", "value": "mill_coins"})
+	click.must("set", map[string]any{"at": "popup", "fields": map[string]any{"global.0.name": "mill_coins"}})
 	if !bytes.Equal(workspaceBytes(set.edits().workspace), workspaceBytes(click.edits().workspace)) {
 		t.Fatal("set differs from the click and typing of the field")
 	}
@@ -604,11 +604,11 @@ func TestModWindowPagesReadAndEditOverGenericTools(t *testing.T) {
 	// press presses a row's button, chosen or not, as set does.
 	press, other := modFieldsMod(t, pagesInstall), modFieldsMod(t, pagesInstall)
 	for _, m := range []modHarness{press, other} {
-		m.must("mod_page", map[string]any{"name": "globals"})
+		m.must("open", map[string]any{"at": "mod/globals"})
 		m.set(t, ui.ModGlobalsScope, ui.GlobalNewKey, "")
 		m.set(t, ui.ModGlobalsScope, ui.GlobalNewKey, "")
 	}
-	press.must("press", map[string]any{"key": "global.0.remove"})
+	press.must("key", map[string]any{"button": "global.0.remove"})
 	other.set(t, ui.ModGlobalsScope, "global.0.remove", "")
 	if !bytes.Equal(workspaceBytes(press.edits().workspace), workspaceBytes(other.edits().workspace)) {
 		t.Fatal("press of a row's button differs from set")
@@ -645,7 +645,7 @@ func TestModFieldsLeaveQuestionGuardsFolderOpen(t *testing.T) {
 	if _, ok := h.value(t, ui.ModGlobalsScope, "global.0.name"); ok {
 		t.Fatal("the asked calls added an undo step: the global stays after one undo")
 	}
-	h.must("redo", map[string]any{})
+	h.must("undo", map[string]any{"redo": true})
 	h.set(t, "package", "folder-open", "")
 	h.set(t, "package", "folder-open", "confirmed")
 	if _, ok := h.value(t, "package", "newmod"); !ok {

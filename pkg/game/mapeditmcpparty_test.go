@@ -7,13 +7,13 @@ import (
 	"testing"
 )
 
-// place_mission and write_mission name a companion in party and never write
+// A kind set and a set name a companion in party and never write
 // guest, and the saved row reads back as the companion.
 func TestMCPWritesPartyNeverGuest(t *testing.T) {
 	_, e, _, dir := graphEditFixture(t, "")
 	_, must := editorMCP(t, e)
-	must("place_mission", map[string]any{"mission": "maps/detour.alm", "kind": "guest", "after": 20})
-	must("write_mission", map[string]any{"mission": "detour", "fields": []any{
+	must("set", map[string]any{"at": "mod/missions/maps~1detour.alm", "kind": "guest", "after": 20})
+	must("set", map[string]any{"at": "mod/missions/detour", "fields": []any{
 		map[string]any{"key": "landing", "value": "0"}, map[string]any{"key": "gold", "value": "300"}}})
 	_ = e.Key("escape")
 	saveMod(t, e)
@@ -31,8 +31,8 @@ func TestMCPWritesPartyNeverGuest(t *testing.T) {
 func TestMCPWritesPartyMain(t *testing.T) {
 	_, e, _, dir := graphEditFixture(t, "")
 	_, must := editorMCP(t, e)
-	must("place_mission", map[string]any{"mission": "maps/detour.alm", "kind": "replace", "number": 20})
-	must("write_mission", map[string]any{"mission": "detour", "fields": []any{
+	must("set", map[string]any{"at": "mod/missions/maps~1detour.alm", "kind": "replace", "number": 20})
+	must("set", map[string]any{"at": "mod/missions/detour", "fields": []any{
 		map[string]any{"key": "landing", "value": "2"}}})
 	_ = e.Key("escape")
 	saveMod(t, e)

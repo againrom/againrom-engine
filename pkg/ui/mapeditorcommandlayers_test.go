@@ -2,6 +2,7 @@ package ui
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -34,8 +35,8 @@ func commandToolRefused(t *testing.T, p *mcpPipe, name string, args any) string 
 
 // The command table's layer switch, group recall and catalogue open: set_layer
 // flips a toolbar switch only when its state differs and refuses an unknown
-// or disabled row, select_group recalls and frames a group and answers its
-// units, and open_catalog_map lists the choosable rows or opens the one named
+// or disabled row, open of a group recalls and frames a group and answers its
+// units, and open of a catalogue row lists the choosable rows or opens the one named
 // even with no map open.
 func TestEditorCommandLayerGroupAndCatalogueTools(t *testing.T) {
 	t.Run("set_layer", func(t *testing.T) {
@@ -85,7 +86,7 @@ func TestEditorCommandLayerGroupAndCatalogueTools(t *testing.T) {
 		}
 	})
 
-	t.Run("select_group", func(t *testing.T) {
+	t.Run("open a group", func(t *testing.T) {
 		e, _ := groupsEditor(t)
 		p := newMCPPipe(t, e)
 		type selectionReport struct {
@@ -94,30 +95,30 @@ func TestEditorCommandLayerGroupAndCatalogueTools(t *testing.T) {
 			Note     string
 		}
 		var got selectionReport
-		commandToolJSON(t, p, "select_group", map[string]any{"group": 1}, &got)
+		commandToolJSON(t, p, "open", map[string]any{"at": fmt.Sprint("groups/", 1)}, &got)
 		want := []string{"Unit/0", "Unit/1"}
 		if got.Changed || !slices.Equal(got.Selected, want) {
-			t.Fatalf("select_group 1 reports %+v", got)
+			t.Fatalf("open of a group 1 reports %+v", got)
 		}
 		if members := e.GroupMembers(); !slices.Equal(members, []int{0, 1}) {
 			t.Fatalf("group 1 holds %v", members)
 		}
 		var second selectionReport
-		commandToolJSON(t, p, "select_group", map[string]any{"group": 2}, &second)
+		commandToolJSON(t, p, "open", map[string]any{"at": fmt.Sprint("groups/", 2)}, &second)
 		if !slices.Equal(second.Selected, []string{"Unit/3"}) {
-			t.Fatalf("select_group 2 reports %+v", second)
+			t.Fatalf("open of a group 2 reports %+v", second)
 		}
 		// A number no group carries leaves the selection and says so.
 		var missing selectionReport
-		commandToolJSON(t, p, "select_group", map[string]any{"group": 7}, &missing)
+		commandToolJSON(t, p, "open", map[string]any{"at": fmt.Sprint("groups/", 7)}, &missing)
 		if !slices.Equal(missing.Selected, []string{"Unit/3"}) || !strings.Contains(missing.Note, "no group 7") {
-			t.Fatalf("select_group 7 reports %+v", missing)
+			t.Fatalf("open of a group 7 reports %+v", missing)
 		}
 		before := slices.Clone(e.selection.refs)
 		for _, bad := range []int{0, 10, -1} {
-			commandToolRefused(t, p, "select_group", map[string]any{"group": bad})
+			commandToolRefused(t, p, "open", map[string]any{"at": fmt.Sprint("groups/", bad)})
 			if !slices.Equal(e.selection.refs, before) {
-				t.Fatalf("select_group %d changed the selection to %v", bad, e.selection.refs)
+				t.Fatalf("open of a group %d changed the selection to %v", bad, e.selection.refs)
 			}
 		}
 	})
@@ -126,19 +127,15 @@ func TestEditorCommandLayerGroupAndCatalogueTools(t *testing.T) {
 		e, _ := newModesEditor(t, "full")
 		e.doc, e.catalog = nil, true
 		p := newMCPPipe(t, e)
-		type listReport struct {
-			Changed bool
-			Maps    []string
-		}
-		var list listReport
-		commandToolJSON(t, p, "open_catalog_map", map[string]any{}, &list)
-		if list.Changed || len(list.Maps) != 14 || list.Maps[0] != "Map 0" || list.Maps[13] != "Map 13" {
-			t.Fatalf("open_catalog_map lists %+v", list)
+		var list []struct{ At, Name string }
+		commandToolJSON(t, p, "find", map[string]any{"at": "catalog"}, &list)
+		if len(list) != 14 || list[0].Name != "Map 0" || list[13].At != "catalog/Map 13" {
+			t.Fatalf("open of a catalogue row lists %+v", list)
 		}
 		if e.doc != nil || !e.catalog {
 			t.Fatalf("listing left doc %v and catalogue %v", e.doc != nil, e.catalog)
 		}
-		if text := commandToolRefused(t, p, "open_catalog_map", map[string]any{"name": "Nope"}); !strings.Contains(text, "no map") {
+		if text := commandToolRefused(t, p, "open", map[string]any{"at": "catalog/Nope"}); !strings.Contains(text, "no map") {
 			t.Fatalf("the unknown row refusal reads %q", text)
 		}
 		if e.doc != nil || !e.catalog {
@@ -152,9 +149,9 @@ func TestEditorCommandLayerGroupAndCatalogueTools(t *testing.T) {
 			Playable string
 		}
 		var open openReport
-		commandToolJSON(t, p, "open_catalog_map", map[string]any{"name": "  Map 1  "}, &open)
+		commandToolJSON(t, p, "open", map[string]any{"at": "catalog/  Map 1  "}, &open)
 		if !open.Changed || open.Map != "Map 1" || open.Width != 50 || open.Height != 50 {
-			t.Fatalf("open_catalog_map opens %+v", open)
+			t.Fatalf("open of a catalogue row opens %+v", open)
 		}
 		if e.doc == nil || e.doc.Source != "map1" || e.catalog {
 			t.Fatalf("the catalogue open left doc %+v catalogue %v", e.doc, e.catalog)
@@ -166,20 +163,16 @@ func TestEditorCommandLayerGroupAndCatalogueTools(t *testing.T) {
 		host := e.doc.Edits.(*modesFull)
 		host.dirty = true
 		p := newMCPPipe(t, e)
-		type isListReport struct {
-			Changed bool
-			Maps    []string
-		}
-		var list isListReport
-		commandToolJSON(t, p, "open_catalog_map", map[string]any{}, &list)
-		if list.Changed || len(list.Maps) != 14 || e.catalog || e.doc.Source != "map0" {
+		var list []struct{ At, Name string }
+		commandToolJSON(t, p, "find", map[string]any{"at": "catalog"}, &list)
+		if len(list) != 14 || e.catalog || e.doc.Source != "map0" {
 			t.Fatalf("listing changed the window: catalogue %v doc %q", e.catalog, e.doc.Source)
 		}
 		var ask struct {
 			Changed    bool
 			PromptOpen bool `json:"prompt_open"`
 		}
-		commandToolJSON(t, p, "open_catalog_map", map[string]any{"name": "Map 5"}, &ask)
+		commandToolJSON(t, p, "open", map[string]any{"at": "catalog/Map 5"}, &ask)
 		if ask.Changed || !ask.PromptOpen || e.doc.Source != "map0" || e.prompt.kind != promptLeave || !e.prompt.then.open || e.prompt.then.source != "map5" {
 			t.Fatalf("the dirty open asked %+v, prompt %+v, doc %q", ask, e.prompt, e.doc.Source)
 		}
@@ -194,14 +187,14 @@ func TestEditorCommandLayerGroupAndCatalogueTools(t *testing.T) {
 			Height  int
 		}
 		var open openReport
-		commandToolJSON(t, p, "open_catalog_map", map[string]any{"name": "Map 5", "discard": true}, &open)
+		commandToolJSON(t, p, "open", map[string]any{"at": "catalog/Map 5", "discard": true}, &open)
 		if !open.Changed || open.Map != "Map 5" || open.Width != 50 || open.Height != 50 {
 			t.Fatalf("the discarded open reports %+v", open)
 		}
 		if e.doc == nil || e.doc.Source != "map5" || e.prompt.open() {
 			t.Fatalf("discard left doc %+v prompt open %v", e.doc, e.prompt.open())
 		}
-		commandToolRefused(t, p, "open_catalog_map", map[string]any{"name": "Nope"})
+		commandToolRefused(t, p, "open", map[string]any{"at": "catalog/Nope"})
 		if e.doc == nil || e.doc.Source != "map5" {
 			t.Fatal("a refused open moved the map")
 		}

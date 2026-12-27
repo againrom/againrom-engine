@@ -296,7 +296,7 @@ func TestMapEditorCommandsMatchTheWindowRoutes(t *testing.T) {
 			}
 			for range steps {
 				_ = w.Key("redo")
-				must("redo", map[string]any{})
+				must("undo", map[string]any{"redo": true})
 				if !bytes.Equal(m.Document().SourceBytes, w.Document().SourceBytes) {
 					t.Fatal("redo differs")
 				}
@@ -433,7 +433,7 @@ func TestMapEditorMCPBuildsAPlayableMapFromEmpty(t *testing.T) {
 	}
 	t.Logf("check: %s", report)
 	path := filepath.Join(t.TempDir(), "built.alm")
-	must("save_as", map[string]any{"path": path})
+	must("save", map[string]any{"path": path})
 	saved, err := os.ReadFile(path)
 	if err != nil || !bytes.Equal(saved, savedMap(t, e.Document().SourceBytes)) || bytes.Equal(saved, start) {
 		t.Fatalf("the saved file is not the built map: %v", err)

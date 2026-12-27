@@ -31,9 +31,9 @@ var unescapePath = strings.NewReplacer("~1", "/", "~0", "~")
 func escapeSegment(key string) string { return escapePath.Replace(key) }
 
 type editorAddress struct {
-	at, page, scope, row, target string
-	ref                          RecordRef
-	view                         *MapEditor
+	at, path, page, scope, row, target string
+	ref                                RecordRef
+	view                               *MapEditor
 }
 
 func (e *MapEditor) modAddresses() []string {
@@ -117,8 +117,11 @@ func (e *MapEditor) addressView(at string) (*MapEditor, string, error) {
 }
 
 func (e *MapEditor) resolveAddress(at string, add bool) (editorAddress, error) {
+	if isTabAddress(at) && !add {
+		return editorAddress{at: at, path: at, target: at}, nil
+	}
 	view, rest, err := e.addressView(at)
-	a := editorAddress{view: view, at: at}
+	a := editorAddress{view: view, at: at, path: rest}
 	if err != nil {
 		return a, err
 	}
@@ -126,7 +129,7 @@ func (e *MapEditor) resolveAddress(at string, add bool) (editorAddress, error) {
 		e = view
 	}
 	prefix := strings.TrimSuffix(at, rest)
-	if !add && isMapTarget(rest) {
+	if !add && readsAsTarget(rest) {
 		a.target = rest
 		return a, nil
 	}
@@ -162,7 +165,7 @@ func (e *MapEditor) resolveAddress(at string, add bool) (editorAddress, error) {
 			a.ref.Kind = kind
 		} else {
 			doc := e.doc
-			opts := []string{prefix + "mod"}
+			opts := []string{prefix + "mod", "tabs", "recent", "catalog", "popup"}
 			for _, t := range mapTargets() {
 				opts = append(opts, prefix+t)
 			}
@@ -354,15 +357,21 @@ func (e *MapEditor) readAt(raw json.RawMessage) (any, error) {
 			return nil, words.Refuse("editor.refusal.choose_mod_page_first")
 		}
 		addresses := e.modAddresses()
+		addresses = append(addresses, "mod/missions", "mod/assets", "mod/diff")
 		for i := range addresses {
 			addresses[i] = strings.TrimSuffix(at.at, "mod") + addresses[i]
 		}
 		out["pages"] = addresses
+		form = e.formAt(at.path)
 	default:
 		keys, err := e.readAddressPage(at, q, out)
 		if err != nil {
 			return nil, err
 		}
+		if at.view == nil {
+			form = e.formAt(at.path)
+		}
+		delete(form, "set")
 		if len(keys) > 0 {
 			form["set"] = setKeys(keys)
 		}
@@ -376,13 +385,20 @@ func (e *MapEditor) readAt(raw json.RawMessage) (any, error) {
 		}
 	}
 	if !active && at.ref.Kind == "" && at.scope == "" {
-		maps.DeleteFunc(form, func(verb, _ string) bool { return verb != "find" })
+		maps.DeleteFunc(form, func(verb, _ string) bool { return verb != "find" && (at.view != nil || editsAt(at.path, verb)) })
 	}
 	out["verbs"] = form.verbs()
 	if q.Verbose {
-		out["schemas"] = form.schemas(reads)
+		out["schemas"] = form.schemas(at.path, reads)
 	}
 	return addressAnswer(out, tabOf(at.at)), nil
+}
+
+// editsAt reports a verb that needs an editable map at path.
+func editsAt(path, verb string) bool {
+	t, _, ok := targetOf(path)
+	v, listed := t.verbs[verb]
+	return !ok || !listed || v.mode == editVerb
 }
 
 // recordVerbs adds the verbs record r admits to form and, with verbose, the
@@ -403,13 +419,17 @@ func (e *MapEditor) recordVerbs(r InspectionRecord, verbose, active bool, form v
 		}
 	}
 	if active {
+		if r.Kind == KindTrigger && e.doc.Script != nil {
+			form["check"] = "?ticks ?hold"
+		}
 		if r.Spatial {
 			form["move"] = "x y"
 			if r.Kind.Editable() {
 				form["copy"] = "x y"
 			}
 		}
-		if r.Kind.Editable() || r.Kind.Scripted() || r.Kind == KindPlayer || r.Kind == KindScenery {
+		// The first player stays.
+		if r.Kind.Editable() || r.Kind.Scripted() || r.Kind == KindPlayer && r.Index > 0 || r.Kind == KindScenery {
 			form["remove"] = ""
 		}
 		if r.Kind == KindTrigger && e.doc.Script != nil {
@@ -469,12 +489,17 @@ func (e *MapEditor) readAddressPage(at editorAddress, q addressRead, out map[str
 	}
 	args := []string{"fields"}
 	if at.view != nil && at.row == "" {
-		out["controls_require_show_map"] = e.ShownMap()
+		out["controls_require_open"] = "tabs/" + strconv.Itoa(e.ShownMap())
 	}
 	if q.Values != nil && at.row == "" {
 		return nil, words.Refuse("editor.refusal.values_needs_row_address")
 	}
 	if len(v.buttons) > 0 && at.row == "" {
+		for i, b := range v.buttons {
+			if b.Key == "select" && at.path == "mod/handout" {
+				v.buttons[i].Address, out["under"] = at.at+"/"+escapeSegment(b.Value), at.at+"/PICK"
+			}
+		}
 		out["buttons"] = v.buttons
 	}
 	if !batch || q.Controls || q.Verbose && at.row == "" {

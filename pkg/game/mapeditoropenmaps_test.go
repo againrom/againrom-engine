@@ -383,24 +383,24 @@ func TestEditorMCPListsAndShowsOpenMaps(t *testing.T) {
 	rows := func() []ui.OpenMapRow {
 		t.Helper()
 		var got []ui.OpenMapRow
-		if err := json.Unmarshal([]byte(must("open_maps", map[string]any{}).Content[0].Text), &got); err != nil {
+		if err := json.Unmarshal([]byte(must("find", map[string]any{"at": "tabs"}).Content[0].Text), &got); err != nil {
 			t.Fatal(err)
 		}
 		return got
 	}
 	got := rows()
 	if len(got) != 2 || got[0].Mission != 21 || got[0].Dirty || got[0].Shown || got[1].Mission != 22 || !got[1].Dirty || !got[1].Shown || got[1].Caption != "22. Ford *" {
-		t.Fatalf("open_maps: %+v", got)
+		t.Fatalf("find at tabs: %+v", got)
 	}
 	var state map[string]any
-	if err := json.Unmarshal([]byte(must("show_map", map[string]any{"map": 0, "verbose": true}).Content[0].Text), &state); err != nil {
+	if err := json.Unmarshal([]byte(must("open", map[string]any{"at": "tabs/0", "verbose": true}).Content[0].Text), &state); err != nil {
 		t.Fatal(err)
 	}
 	if got = rows(); !got[0].Shown || got[1].Shown || !got[1].Dirty || state["path"] != got[0].Path || state["dirty"] != true {
-		t.Fatalf("show_map: %+v path %v dirty %v", got, state["path"], state["dirty"])
+		t.Fatalf("open of a tab: %+v path %v dirty %v", got, state["path"], state["dirty"])
 	}
-	if r := tool("show_map", map[string]any{"map": 2}); !r.IsError || !strings.Contains(r.Content[0].Text, "open_maps lists 2") {
-		t.Fatalf("show_map outside the open maps: %+v", r)
+	if r := tool("open", map[string]any{"at": "tabs/2"}); !r.IsError || !strings.Contains(r.Content[0].Text, "find tabs lists 2") {
+		t.Fatalf("open outside the open maps: %+v", r)
 	}
 	must("set", map[string]any{"at": "mod/settings", "fields": map[string]string{settingsAddKey: ""}})
 	const page = "tabs/1/mod/settings"
@@ -430,7 +430,7 @@ func TestEditorMCPListsAndShowsOpenMaps(t *testing.T) {
 	// An address on the other tab moves nothing there; the shown tab's own
 	// prefix is the shown map.
 	msg := toolError(t, tool("move", map[string]any{"at": "tabs/1/zones/0", "x": 9, "y": 9}))
-	if !strings.Contains(msg, "show_map for tabs/1") {
+	if !strings.Contains(msg, "open tabs/1") {
 		t.Fatal(msg)
 	}
 	check()

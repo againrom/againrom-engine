@@ -410,7 +410,7 @@ func readAddressField(t *testing.T, form map[string]any, key string) map[string]
 func TestRowWriteKeepsTheFocusedText(t *testing.T) {
 	h := modFieldsMod(t, pagesInstall)
 	adds(ui.ModSettingsScope, settingsAddKey, "", settingsAddKey, "")(t, h)
-	h.must("mod_page", map[string]any{"name": "settings"})
+	h.must("open", map[string]any{"at": "mod/settings"})
 	if !h.e.FocusModField("setting.0.label.en") {
 		t.Fatal("no label")
 	}

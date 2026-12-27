@@ -3,6 +3,7 @@ package ui
 import (
 	"againrom/pkg/words"
 	"encoding/json"
+	"fmt"
 	"image"
 	"maps"
 	"slices"
@@ -239,151 +240,67 @@ func runMap[A any](m mapInput, decode func(json.RawMessage) (A, error), apply fu
 	return apply(a)
 }
 
-// addressTakes are the verbs of the addresses under a name that is no record
-// kind.
-var addressTakes = map[string]string{"zones": "move, remove", "goals": "set", "variables": "set", "layers": "set", "messages": "set",
-	"map": "set", "dialogues": "set, remove", "mod": "set, remove"}
-
+// writeVerbs are the writes a row admits, for a refusal of another.
+// writeAt runs verb at path: by the address table, else by the page fields of
+// the mod window or the records of the map. A record or a kind that fails a
+// verb its read does not name is refused with the verbs it takes.
 func (e *MapEditor) writeAt(verb, path string, m mapInput) (editorChange, error) {
-	var zero editorChange
-	root, key, indexed := strings.Cut(path, "/")
-	takes := addressTakes[root]
-	if isModAddress(path) {
-		takes = "set"
+	ch, err := e.routeAt(verb, path, m)
+	root, _, _ := strings.Cut(path, "/")
+	if _, own := recordKinds[RecordKind(root)]; err != nil && own {
+		err = e.notTaken(path, verb, err)
 	}
-	if indexed && takes != "" && !slices.Contains(strings.Split(takes, ", "), verb) {
-		return zero, argumentError{words.Refuse("editor.refusal.address_takes", path, takes, verb)}
+	return ch, err
+}
+
+func (e *MapEditor) routeAt(verb, path string, m mapInput) (editorChange, error) {
+	var zero editorChange
+	t, part, named := targetOf(path)
+	if named {
+		v, listed := t.verbs[verb]
+		if v.run != nil {
+			ch, err := v.run(e, part, m)
+			if err != nil && v.need != nil && !v.need(e, part) {
+				err = e.notTaken(path, verb, err)
+			}
+			return ch, err
+		}
+		if !listed && !recordRoot(path) {
+			return zero, e.notTaken(path, verb, nil)
+		}
+	}
+	if verb == "open" || verb == "save" {
+		return zero, e.notTaken(path, verb, nil)
+	}
+	root, key, indexed := strings.Cut(path, "/")
+	if m["kind"] != nil {
+		return zero, argumentError{words.Refuse("editor.refusal.unknown_argument", "kind")}
 	}
 	if verb == "set" && (isModAddress(path) || root == "tabs") {
 		m.put("at", path)
 		return runMap(m, e.decodeSetAt, e.commandSetAt)
 	}
-	if verb == "set" || verb == "remove" {
-		if talk, err := dialogueTarget(path, m); err != nil {
-			return zero, argumentError{err}
-		} else if talk {
-			if verb == "remove" {
-				return runMap(m, e.decodeDeleteDialogue, e.commandDeleteDialogue)
-			}
-			ch, err := runMap(m, e.decodeWriteDialogue, e.commandWriteDialogue)
-			if err == nil {
-				if ch.detail == nil {
-					ch.detail = map[string]any{}
-				}
-				ch.detail["at"] = path
-			}
-			return ch, err
-		}
+	if isModAddress(path) && !named {
+		return zero, e.notTaken(path, verb, nil)
 	}
-	if verb == "add" {
-		switch path {
-		case "map":
-			return runMap(m, e.decodeNewMap, func(o mapOpening) (editorChange, error) { return e.commandNewMap(o.source, o.discard) })
-		case "zones":
-			return runMap(m, e.decodeAddDropZone, e.commandAddDropZone)
-		case "Stock":
-			return runMap(m, e.decodeAddStock, e.commandAddStock)
-		case "box":
-			return runMap(m, e.decodeAddBoxArea, e.commandAddBoxArea)
-		case "globals":
-			return runMap(m, e.decodeAddGlobal, e.commandNewGlobal)
-		case "Trigger":
-			if m["actions"] != nil || m["name"] != nil || m["conditions"] != nil {
-				return runMap(m, e.decodeWriteTrigger, e.commandWriteTriggerDialogue)
-			}
-		}
-		if !indexed {
-			m.put("kind", path)
-			return runMap(m, e.decodeAddRecord, e.commandAdd)
-		}
-	}
-	if verb == "set" {
-		switch path {
-		case "map":
-			return runMap(m, e.decodeResizeMap, e.commandResizeMap)
-		case "drop":
-			return runMap(m, e.decodeDropCell, e.commandSetDropCell)
-		case "groups":
-			return runMap(m, e.decodeSetUnitsGroup, e.commandSetUnitsGroup)
-		case "texts":
-			return runMap(m, e.decodeTextsInside, e.commandSetTextsInside)
-		case "script":
-			return runMap(m, e.decodeScriptForm, e.commandScriptForm)
-		case "map/metadata", "map/pages", "map/package":
-			fields, err := modValues(m["fields"])
-			if err != nil || len(fields) != 1 {
-				return zero, argumentError{words.Refuse("editor.refusal.one_map_field")}
-			}
-			delete(m, "fields")
-			m.put("scope", key)
-			m.put("key", fields[0].Key)
-			m.put("value", fields[0].Value)
-			return runMap(m, e.decodeMapField, e.commandSetMapField)
-		}
-		if indexed && root == "layers" {
-			m.put("layer", key)
-			return runMap(m, e.decodeSetLayer, e.commandSetLayer)
-		}
-	}
-	if verb == "move" && path == "variables" {
-		return runMap(m, e.decodeMoveVariables, func(struct{}) (editorChange, error) { return e.commandMoveVariables() })
+	if verb == "add" && !indexed {
+		return addKind(e, path, m)
 	}
 	if indexed {
 		index, err := pathIndex(key)
 		if err != nil {
 			return zero, argumentError{err}
 		}
-		switch root {
-		case "zones":
-			m.put("zone", index)
-			if verb == "move" {
-				return runMap(m, e.decodeMoveDropZone, e.commandMoveDropZone)
-			}
-			if verb == "remove" {
-				return runMap(m, e.decodeDeleteDropZone, e.commandDeleteDropZone)
-			}
-		case "Trigger":
-			if verb == "copy" {
-				m.put("index", index)
-				return runMap(m, e.decodeCopyTrigger, e.commandCopyTrigger)
-			}
-			if verb == "set" && m["fields"] == nil {
-				m.put("index", index)
-				return runMap(m, e.decodeWriteTrigger, e.commandWriteTriggerDialogue)
-			}
-		case "messages", "Action":
-			if verb == "set" && m["parts"] != nil {
-				if root == "messages" {
-					if m["page"] != nil {
-						return zero, argumentError{words.Refuse("editor.refusal.page_in_at")}
-					}
-					m.put("page", index)
-				} else {
-					m.put("action", index)
-				}
-				return runMap(m, e.decodeWriteMessage, e.commandWriteMessage)
-			}
-		case "variables":
-			if verb == "set" {
-				m.put("number", index)
-				return runMap(m, e.decodeNameVariable, e.commandNameVariable)
-			}
-		case "goals":
-			if verb == "set" {
-				var target string
-				if err := json.Unmarshal(m["target"], &target); err != nil {
-					return zero, argumentError{words.Refuse("editor.refusal.goal_needs_target", path)}
-				}
-				ref, err := recordKey(strings.TrimPrefix(target, tabPrefix(e.shownMap)))
-				if err != nil {
-					return zero, argumentError{err}
-				}
-				delete(m, "target")
-				m.put("goal", index)
-				m.put("kind", ref.Kind)
-				m.put("index", ref.Index)
-				return runMap(m, e.decodeSetGoalTarget, e.commandSetGoalTarget)
-			}
+		switch {
+		case root == "Trigger" && verb == "copy":
+			m.put("index", index)
+			return runMap(m, e.decodeCopyTrigger, e.commandCopyTrigger)
+		case root == "Trigger" && verb == "set" && m["fields"] == nil:
+			m.put("index", index)
+			return runMap(m, e.decodeWriteTrigger, e.commandWriteTriggerDialogue)
+		case root == "Action" && verb == "set" && m["parts"] != nil:
+			m.put("action", index)
+			return runMap(m, e.decodeWriteMessage, e.commandWriteMessage)
 		}
 		if verb == "set" {
 			m.put("at", path)
@@ -404,24 +321,6 @@ func (e *MapEditor) writeAt(verb, path string, m mapInput) (editorChange, error)
 		case "remove":
 			return runMap(m, e.decodeDeleteRecord, e.commandDelete)
 		}
-	}
-	if path == "selection" || path == "map" && verb == "move" && m["area"] != nil {
-		if err := m.selector("records", e.shownMap); err != nil {
-			return zero, argumentError{err}
-		}
-		if verb == "remove" {
-			return runMap(m, e.decodeDeleteRecords, e.commandDeleteRecords)
-		}
-		if verb != "move" {
-			return zero, argumentError{words.Refuse("editor.refusal.selection_verbs")}
-		}
-		if err := m.unpack("by", "dx", "dy"); err != nil {
-			return zero, argumentError{err}
-		}
-		if m["area"] != nil {
-			return runMap(m, e.decodeMoveArea, e.commandMoveArea)
-		}
-		return runMap(m, e.decodeMoveRecords, e.commandMoveRecords)
 	}
 	if path == "map" && verb == "copy" {
 		path = "records"
@@ -482,22 +381,30 @@ func (e *MapEditor) findAt(raw json.RawMessage) (any, error) {
 		return nil, err
 	}
 	delete(m, "at")
-	view, path, err := e.addressView(at)
-	if err != nil {
-		return nil, err
+	view, path := (*MapEditor)(nil), at
+	if !isTabAddress(at) {
+		if view, path, err = e.addressView(at); err != nil {
+			return nil, err
+		}
 	}
+	on := e
 	if view != nil {
-		e = view
+		on = view
 	}
-	v, err := e.findIn(path, m)
+	v, err := on.findIn(path, m)
 	if err != nil {
-		return nil, err
+		return nil, e.notTaken(at, "find", err)
 	}
 	return addressAnswer(v, tabOf(at)), nil
 }
 
 func (e *MapEditor) findIn(path string, m mapInput) (any, error) {
 	switch path {
+	case "tabs", "recent", "catalog":
+		if len(m) != 0 {
+			return nil, words.Refuse("editor.refusal.read_options", path)
+		}
+		return e.listAt(path)
 	case "map":
 		if m["text"] != nil || len(m) == 0 {
 			return e.readSearch(m.raw())
@@ -573,20 +480,6 @@ const (
 	moveRecordKeys = selectorKeys + " by ?dry"
 )
 
-// mapTargets are the addresses of a map that are no record; one ending in a
-// slash takes an index or a name.
-func mapTargets() []string {
-	return []string{"map", "map/metadata", "map/pages", "map/package", "records", "drop", "zones", "zones/", "groups", "Stock", "box",
-		"Trigger", "goals", "goals/", "variables", "variables/", "globals", "messages", "messages/", "dialogues", "dialogues/", "mod/talk", "mod/talk/",
-		"layers", "layers/", "texts", "script", "brushes", "heights"}
-}
-
-func isMapTarget(path string) bool {
-	return slices.ContainsFunc(mapTargets(), func(t string) bool {
-		return t == path || strings.HasSuffix(t, "/") && strings.HasPrefix(path, t)
-	})
-}
-
 // indexedRow is the i-th row of a list read, i the last segment of path.
 func indexedRow[T any](path string, rows []T) (T, error) {
 	var zero T
@@ -626,16 +519,46 @@ func (e *MapEditor) groupRows() []map[string]any {
 		for i, n := range g.members {
 			units[i] = e.doc.Records[n].Index
 		}
-		rows = append(rows, map[string]any{"player": g.player, "group": g.group, "units": units})
+		row := map[string]any{"player": g.player, "group": g.group, "units": units}
+		if g.group >= 1 && g.group <= 9 {
+			row["at"] = "groups/" + strconv.Itoa(int(g.group))
+		}
+		rows = append(rows, row)
 	}
 	return rows
 }
 
-// readMapTarget reads an address of mapTargets into out and gives the verbs
-// it admits.
+// globalRows are the globals the map can name, each with the row of the mod's
+// page that renames it.
+func (e *MapEditor) globalRows() []map[string]any {
+	rows := e.globalChoices()
+	page, err := e.modScope(ModGlobalsScope)
+	if err != nil {
+		return rows
+	}
+	for _, f := range page.fields {
+		if key, ok := strings.CutSuffix(f.Key, ".name"); ok {
+			for _, row := range rows {
+				if row["name"] == e.mcpDisplay(f.TextValue) {
+					row["at"] = "mod/globals/" + escapeSegment(key)
+				}
+			}
+		}
+	}
+	return rows
+}
+
+// readMapTarget reads an address that is no record and no page into out and
+// gives the verbs it admits.
 func (e *MapEditor) readMapTarget(path string, q addressRead, out map[string]any) (verbForms, error) {
-	if q.Controls || q.Filter != nil || q.Values != nil || q.Preview != nil || q.Area != nil && path != "heights" || (q.X != nil || q.Y != nil) && path != "map" {
+	if q.Controls || q.Filter != nil || q.Values != nil && path != "mod/diff" || q.Preview != nil || q.Area != nil && path != "heights" || (q.X != nil || q.Y != nil) && path != "map" {
 		return nil, words.Refuse("editor.refusal.read_options", path)
+	}
+	if beside, err := e.readBeside(path, q, out); beside || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		return e.formAt(path), nil
 	}
 	m := mapInput{}
 	root, key, _ := strings.Cut(path, "/")
@@ -644,7 +567,16 @@ func (e *MapEditor) readMapTarget(path string, q addressRead, out map[string]any
 	}
 	var v any
 	var err error
-	form := verbForms{}
+	form := e.formAt(path)
+	if recordRoot(path) {
+		count := 0
+		for _, r := range e.doc.Records {
+			if r.Kind == RecordKind(path) {
+				count++
+			}
+		}
+		out["under"], out["count"] = path+"/INDEX", count
+	}
 	switch path {
 	case "map":
 		a := editorToolArgs{Verbose: q.Verbose}
@@ -663,37 +595,29 @@ func (e *MapEditor) readMapTarget(path string, q addressRead, out map[string]any
 		if q.X == nil || q.Verbose {
 			out["targets"] = mapTargets()
 		}
-		form = verbForms{"find": "text", "add": newMapKeys, "set": resizeKeys, "copy": copyKeys, "move": "area by ?records", "paint": allVerbArgs}
 	case "heights":
 		if err := m.put("area", q.Area).unpack("area", "x0", "y0", "x1", "y1"); err != nil {
 			return nil, err
 		}
 		v, err = e.readHeights(m.raw())
-		form["paint"] = allVerbArgs
 	case "brushes":
 		v, err = e.readBrushes(m.raw())
-		form["paint"] = allVerbArgs
 	case "records":
 		v, err = e.readAddSteps(m.raw())
-		form = verbForms{"find": "?rule ?area", "set": selectorKeys + " fields ?dry", "move": moveRecordKeys, "remove": selectorKeys + " ?dry", "copy": copyKeys}
+	case "selection":
+		paths := []string{}
+		for _, r := range e.SelectedRecords() {
+			paths = append(paths, recordPath(r))
+		}
+		out["records"] = paths
 	case "Trigger":
 		v, err = e.readTriggerItems(m.put("verbose", q.Verbose).raw())
-		if _, ok := Seam[InspectionTriggerWizard](e.doc.Edits); ok {
-			form["add"] = triggerKeys
-		}
 	case "map/metadata", "map/pages", "map/package":
 		out["fields"], err = e.readMapFields(m.put("scope", key).raw())
-		form["set"] = "fields"
 	case "drop":
 		out["cells"] = pointPairs(e.doc.Drops)
-		if _, zones := e.dropZones(); !zones {
-			form["set"] = "x y"
-		}
 	case "zones":
 		out["zones"], err = e.findAt(m.put("at", path).raw())
-		if _, ok := e.dropZones(); ok {
-			form["add"] = "x y"
-		}
 	case "goals":
 		out["goals"], err = e.readGoals(m.raw())
 	case "dialogues", "mod/talk":
@@ -705,28 +629,19 @@ func (e *MapEditor) readMapTarget(path string, q addressRead, out map[string]any
 		out["layers"] = e.layerRows()
 	case "variables":
 		out["variables"] = e.variableRows()
-		form["move"] = ""
 	case "groups":
-		out["groups"] = e.groupRows()
-		form["set"] = groupKeys
+		out["groups"], out["under"] = e.groupRows(), "groups/N, N 1..9"
 	case "globals":
-		out["globals"] = e.globalChoices()
-		form["add"] = ""
-	case "Stock":
-		form["add"] = relationsKeys
-	case "box":
-		form["add"] = boxKeys
+		out["globals"] = e.globalRows()
 	case "texts":
 		out["on"] = e.textsInsideOn()
-		if _, ok := e.textsInsideHost(); ok {
-			form["set"] = textsKeys
-		}
 	case "script":
 		out["extended"] = e.doc.Script != nil && e.doc.Script.Extended
-		if _, ok := Seam[InspectionScriptForm](e.doc.Edits); ok {
-			form["set"] = "?extend"
-		}
+	case "Stock", "box":
 	default:
+		if recordRoot(path) {
+			break
+		}
 		switch root {
 		case "zones":
 			var p image.Point
@@ -734,9 +649,12 @@ func (e *MapEditor) readMapTarget(path string, q addressRead, out map[string]any
 				return nil, err
 			}
 			out["cell"] = []int{p.X, p.Y}
-			if _, ok := e.dropZones(); ok {
-				form = verbForms{"move": "x y", "remove": ""}
+		case "groups":
+			n, err := pathIndex(key)
+			if err != nil || n < 1 || n > 9 {
+				return nil, words.Refuse("editor.refusal.group_number_1_9")
 			}
+			out["groups"] = slices.DeleteFunc(e.groupRows(), func(row map[string]any) bool { return fmt.Sprint(row["group"]) != key })
 		case "goals":
 			rows, err := e.readGoals(m.raw())
 			if err != nil {
@@ -748,15 +666,13 @@ func (e *MapEditor) readMapTarget(path string, q addressRead, out map[string]any
 			}
 			v = maps.Clone(row)
 			delete(v.(map[string]any), "at")
-			if row["pick"] != RecordKind("") {
-				form["set"] = "target"
+			if row["pick"] == RecordKind("") {
+				delete(form, "set")
 			}
 		case "layers", "variables":
 			rows := e.layerRows()
-			form["set"] = "on"
 			if root == "variables" {
 				rows = e.variableRows()
-				form["set"] = "?to ?name"
 			}
 			i := slices.IndexFunc(rows, func(row map[string]any) bool { return row["at"] == path })
 			if i < 0 {
@@ -772,7 +688,6 @@ func (e *MapEditor) readMapTarget(path string, q addressRead, out map[string]any
 			if v, err = e.readMessages(m.put("page", i).raw()); err != nil {
 				return nil, err
 			}
-			form["set"] = "parts"
 		default:
 			ok, err := dialogueTarget(path, m)
 			if !ok || err != nil {
@@ -781,7 +696,6 @@ func (e *MapEditor) readMapTarget(path string, q addressRead, out map[string]any
 			if v, err = e.readDialogue(m.raw()); err != nil {
 				return nil, err
 			}
-			form = verbForms{"set": "nodes", "remove": ""}
 		}
 	}
 	if err != nil {
@@ -809,8 +723,10 @@ func pointPairs(points []image.Point) [][]int {
 	return out
 }
 
-// schemas are the argument schemas of form's verbs, read's own beside them.
-func (form verbForms) schemas(read []string) map[string]any {
+// schemas are the argument schemas of form's verbs at path, each with what
+// the address table says of it, read's own beside them.
+func (form verbForms) schemas(path string, read []string) map[string]any {
+	t, _, _ := targetOf(path)
 	out := map[string]any{}
 	for verb, keys := range form {
 		args := editorCommandArgs(verb)
@@ -821,7 +737,11 @@ func (form verbForms) schemas(read []string) map[string]any {
 				args[i].required = slices.ContainsFunc(takes, func(t commandArg) bool { return t.name == a.name && t.required })
 			}
 		}
-		out[verb] = commandSchema(args)
+		schema := commandSchema(args)
+		if help := t.verbs[verb].help; help != "" {
+			schema["description"] = help
+		}
+		out[verb] = schema
 	}
 	args := slices.DeleteFunc(editorCommandArgs("read"), func(a commandArg) bool { return !slices.Contains(read, a.name) })
 	out["read"] = commandSchema(args)
@@ -831,7 +751,7 @@ func (form verbForms) schemas(read []string) map[string]any {
 // verbs are read and form's verbs in the order the manual lists them.
 func (form verbForms) verbs() []string {
 	out := []string{"read"}
-	for _, verb := range []string{"find", "set", "add", "copy", "move", "remove", "paint"} {
+	for _, verb := range []string{"find", "set", "add", "copy", "move", "remove", "paint", "open", "save", "check"} {
 		if _, ok := form[verb]; ok {
 			out = append(out, verb)
 		}

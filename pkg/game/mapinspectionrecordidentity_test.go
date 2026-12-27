@@ -81,7 +81,7 @@ func TestInspectionRememberedRecordEditSequences(t *testing.T) {
 	}
 	move := step{"move", map[string]any{"at": "Unit/1", "x": 9, "y": 10}}
 	paint := step{"paint", map[string]any{"plane": "height", "cells": [][2]int{{16, 16}}, "value": 2}}
-	undo, redo := step{"undo", map[string]any{}}, step{"redo", map[string]any{}}
+	undo, redo := step{"undo", map[string]any{}}, step{"undo", map[string]any{"redo": true}}
 	cases := []struct {
 		name  string
 		steps []step
@@ -131,7 +131,7 @@ func TestInspectionRememberedRecordEditSequences(t *testing.T) {
 				}
 				if tc.name == "redo after new edit" {
 					current := bytes.Clone(e.Document().SourceBytes)
-					if result := tool("redo", map[string]any{}); !result.IsError || !bytes.Equal(current, e.Document().SourceBytes) {
+					if result := tool("undo", map[string]any{"redo": true}); !result.IsError || !bytes.Equal(current, e.Document().SourceBytes) {
 						t.Fatal("discarded Redo changed the document")
 					}
 				}

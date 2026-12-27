@@ -21,7 +21,7 @@ func heldPress(t *testing.T) (*MapEditor, *mcpPipe, image.Point) {
 	e := newMapEditorFixture(t)
 	e.Layout(800, 600)
 	p := newMCPPipe(t, e)
-	cell := p.tool(t, "cell", map[string]any{"x": 21, "y": 20})
+	cell := p.tool(t, "open", map[string]any{"at": "map", "x": 21, "y": 20})
 	var at struct{ X, Y int }
 	if err := json.Unmarshal([]byte(cell.Content[0].Text), &at); err != nil {
 		t.Fatal(err)

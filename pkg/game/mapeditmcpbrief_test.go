@@ -163,20 +163,20 @@ func TestMapEditorMCPStrokeOfThreeCentres(t *testing.T) {
 	}
 }
 
-// save, save_as and key answer what the call concerns; verbose and state
+// save, save with path and key answer what the call concerns; verbose and state
 // answer the whole window state.
 func TestMapEditorMCPShortResults(t *testing.T) {
 	e := agentEditor(t)
 	tool, must := editorMCP(t, e)
 	must("add", map[string]any{"at": "map", "width": 32, "height": 32})
-	if r := tool("save", map[string]any{}); !r.IsError || !strings.Contains(r.Content[0].Text, "save_as") {
+	if r := tool("save", map[string]any{}); !r.IsError || !strings.Contains(r.Content[0].Text, "save with path") {
 		t.Fatalf("save on a new map: %+v", r)
 	}
 	if e.PromptNotes() != nil {
 		t.Fatal("save left its prompt open")
 	}
 	path := filepath.Join(t.TempDir(), "brief.alm")
-	saved := must("save_as", map[string]any{"path": path})
+	saved := must("save", map[string]any{"path": path})
 	must("paint", map[string]any{"plane": "height", "value": 4, "cells": [][]int{{10, 10}}})
 	again := must("save", map[string]any{})
 	for _, r := range []editormcp.Result{saved, again} {
@@ -239,7 +239,7 @@ func plantedError(t *testing.T, e *ui.MapEditor, must func(string, any) editormc
 	return path
 }
 
-// save_as writes into the source map's folder and answers no error; a map
+// save with path writes into the source map's folder and answers no error; a map
 // the errors question stops answers the question, not an error; a missing
 // folder is named and leaves the window free for the next call.
 func TestMapEditorMCPSaveAsAnswers(t *testing.T) {
@@ -247,21 +247,21 @@ func TestMapEditorMCPSaveAsAnswers(t *testing.T) {
 	tool, must := editorMCP(t, e)
 	must("paint", map[string]any{"plane": "height", "value": 6, "radius": 2, "cells": [][]int{{8, 24}}})
 	target := filepath.Join(filepath.Dir(source), "other.alm")
-	got := commandReport(t, must("save_as", map[string]any{"path": target}))
+	got := commandReport(t, must("save", map[string]any{"path": target}))
 	if _, err := os.Stat(target); err != nil || got["saved"] != target {
-		t.Fatalf("save_as beside the source: %v %v", err, got)
+		t.Fatalf("save with path beside the source: %v %v", err, got)
 	}
 	must("paint", map[string]any{"plane": "height", "value": 7, "radius": 1, "cells": [][]int{{10, 10}}})
 	before, err := os.ReadFile(target)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got = commandReport(t, must("save_as", map[string]any{"path": target}))
+	got = commandReport(t, must("save", map[string]any{"path": target}))
 	if b, err := os.ReadFile(target); err != nil || got["saved"] != target || bytes.Equal(b, before) || !bytes.Equal(b, mustSaveBytes(t, e.Document().Edits.(*mapInspectionEdits))) {
-		t.Fatalf("save_as onto the map's own file: %v %v", err, got)
+		t.Fatalf("save with path onto the map's own file: %v %v", err, got)
 	}
 	missing := filepath.Join(t.TempDir(), "missing", "c.alm")
-	r := tool("save_as", map[string]any{"path": missing})
+	r := tool("save", map[string]any{"path": missing})
 	if !r.IsError || !strings.Contains(r.Content[0].Text, "does not exist") || !strings.Contains(r.Content[0].Text, filepath.Dir(missing)) {
 		t.Fatalf("missing folder: %+v", r)
 	}
@@ -272,9 +272,9 @@ func TestMapEditorMCPSaveAsAnswers(t *testing.T) {
 	plantedError(t, e, must)
 	must("paint", map[string]any{"plane": "height", "value": 4, "radius": 1, "cells": [][]int{{12, 12}}})
 	written := filepath.Join(t.TempDir(), "x.alm")
-	got = commandReport(t, must("save_as", map[string]any{"path": written}))
+	got = commandReport(t, must("save", map[string]any{"path": written}))
 	if _, err := os.Stat(written); err != nil || got["saved"] != written || got["report_open"] != true {
-		t.Fatalf("save_as on a map with errors: %v %v", err, got)
+		t.Fatalf("save with path on a map with errors: %v %v", err, got)
 	}
 }
 
@@ -402,7 +402,7 @@ func TestMapEditorMCPMessageListHoldsEveryPage(t *testing.T) {
 	must("add", map[string]any{"at": "Trigger", "name": "Talk", "actions": []any{map[string]any{"item": "a.dialog", "params": []any{0}}}})
 	dir := t.TempDir()
 	path := filepath.Join(dir, "m.alm")
-	must("save_as", map[string]any{"path": path})
+	must("save", map[string]any{"path": path})
 	if err := os.MkdirAll(filepath.Join(dir, "m.text"), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -510,7 +510,7 @@ func TestMapEditorMCPSaveLeavesAnOpenPrompt(t *testing.T) {
 	n := agentEditor(t)
 	ntool, nmust := editorMCP(t, n)
 	nmust("add", map[string]any{"at": "map", "width": 32, "height": 32})
-	if r := ntool("save", map[string]any{}); !r.IsError || !strings.Contains(r.Content[0].Text, "save_as") {
+	if r := ntool("save", map[string]any{}); !r.IsError || !strings.Contains(r.Content[0].Text, "save with path") {
 		t.Fatalf("save on a map with no file: %+v", r)
 	}
 	if open, _ := promptState(nmust); open {

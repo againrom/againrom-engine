@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -107,7 +108,7 @@ func TestMapEditorMCPKeepsRealModelHistoryAndSavedBytes(t *testing.T) {
 	original := inspectionFixtureBytes(t)
 	_, e, source := openTestMapEditor(t, original)
 	tool, must := editorMCP(t, e)
-	cell := must("cell", map[string]int{"x": 11, "y": 12})
+	cell := must("open", map[string]any{"at": "map", "x": 11, "y": 12})
 	var from struct{ X, Y int }
 	if json.Unmarshal([]byte(cell.Content[0].Text), &from) != nil {
 		t.Fatal(cell)
@@ -139,7 +140,7 @@ func TestMapEditorMCPKeepsRealModelHistoryAndSavedBytes(t *testing.T) {
 	}
 	must("key", map[string]string{"name": "escape"})
 	must("read", map[string]any{"at": "map", "x": 13, "y": 14})
-	if result := tool("save_as", map[string]string{"path": source}); result.IsError {
+	if result := tool("save", map[string]any{"path": source}); result.IsError {
 		t.Fatalf("Save As over the map's own file: %+v", result)
 	}
 	if got, err := os.ReadFile(source); err != nil || !bytes.Equal(got, savedMap(t, changed)) {
@@ -150,7 +151,7 @@ func TestMapEditorMCPKeepsRealModelHistoryAndSavedBytes(t *testing.T) {
 	}
 	must("key", map[string]string{"name": "escape"})
 	target := filepath.Join(t.TempDir(), "copy.alm")
-	must("save_as", map[string]string{"path": target})
+	must("save", map[string]any{"path": target})
 	if got, err := os.ReadFile(target); err != nil || !bytes.Equal(got, savedMap(t, changed)) {
 		t.Fatal("Save As output differs from model", err)
 	}
@@ -158,4 +159,13 @@ func TestMapEditorMCPKeepsRealModelHistoryAndSavedBytes(t *testing.T) {
 		t.Fatal("Save As did not checkpoint history")
 	}
 	must("frame", map[string]any{})
+}
+
+// atMission and atHandout are the addresses of a mission and a hand-out.
+func atMission(key string) string {
+	return "mod/missions/" + strings.NewReplacer("~", "~0", "/", "~1").Replace(key)
+}
+
+func atHandout(pick string) string {
+	return "mod/handout/" + strings.NewReplacer("~", "~0", "/", "~1").Replace(pick)
 }

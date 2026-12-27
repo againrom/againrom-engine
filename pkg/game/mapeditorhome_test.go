@@ -311,15 +311,19 @@ func TestAnIncompleteSaveNamesWhatItLeft(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeTestPlayInput(t, record, []byte("not a record"))
-	for _, tool := range []string{"save", "save_mod"} {
+	for _, tool := range []string{"save", "save mod"} {
 		if _, err := s.SetWorkspaceField("metadata", "name", "Saved by "+tool); err != nil {
 			t.Fatal(err)
 		}
-		text, refused, home := call(tool, map[string]any{})
+		args := map[string]any{}
+		if tool == "save mod" {
+			args["at"] = "mod"
+		}
+		text, refused, home := call("save", args)
 		if b, err := os.ReadFile(s.source); refused || err != nil || !bytes.Equal(b, mustSaveBytes(t, s)) || s.MapDirty() {
 			t.Fatalf("%s with a damaged record: %s, %v", tool, text, err)
 		}
-		if left, _ := home["left"].([]any); len(left) != 0 != (tool == "save_mod") {
+		if left, _ := home["left"].([]any); len(left) != 0 != (tool == "save mod") {
 			t.Fatalf("%s names as left out %v", tool, home)
 		}
 	}
@@ -345,13 +349,16 @@ func TestAnIncompleteSaveNamesWhatItLeft(t *testing.T) {
 	if home["state"] != saved || home["left"] != nil {
 		t.Fatalf("the row of a map just opened: %v", home)
 	}
-	for tool, args := range map[string]any{
-		"save_mod":            map[string]any{},
-		"add_open_map_to_mod": map[string]any{"mod": filepath.Join(filepath.Dir(own), "none")},
-		"save_as":             map[string]any{"path": filepath.Join(filepath.Dir(own), "gone", "x.alm")},
+	for _, c := range []struct {
+		tool string
+		args map[string]any
+	}{
+		{"save", map[string]any{"at": "mod"}},
+		{"copy", map[string]any{"at": "mod", "to_mod": filepath.Join(filepath.Dir(own), "none")}},
+		{"save", map[string]any{"path": filepath.Join(filepath.Dir(own), "gone", "x.alm")}},
 	} {
-		if text, refused, home := call(tool, args); !refused || home["state"] != saved || len(home["unsaved"].([]any)) != 0 {
-			t.Fatalf("%s: %s, the row %v", tool, text, home)
+		if text, refused, home := call(c.tool, c.args); !refused || home["state"] != saved || len(home["unsaved"].([]any)) != 0 {
+			t.Fatalf("%s %v: %s, the row %v", c.tool, c.args, text, home)
 		}
 	}
 
@@ -360,13 +367,13 @@ func TestAnIncompleteSaveNamesWhatItLeft(t *testing.T) {
 	if _, err := s.SetWorkspaceField("metadata", "name", "Later"); err != nil {
 		t.Fatal(err)
 	}
-	if _, refused, home := call("save_as", map[string]any{"path": filepath.Join(filepath.Dir(own), "gone", "x.alm")}); !refused || len(home["left"].([]any)) != 1 {
+	if _, refused, home := call("save", map[string]any{"path": filepath.Join(filepath.Dir(own), "gone", "x.alm")}); !refused || len(home["left"].([]any)) != 1 {
 		t.Fatalf("the row after a refused save: %v", home)
 	}
 	if err := e.Key("undo"); err != nil || e.Dirty() {
 		t.Fatalf("undo: %v, unsaved %v", err, e.Dirty())
 	}
-	if _, _, home := call("open_maps", map[string]any{}); home["state"] != saved || len(home["unsaved"].([]any)) != 0 || home["left"] != nil {
+	if _, _, home := call("find", map[string]any{"at": "tabs"}); home["state"] != saved || len(home["unsaved"].([]any)) != 0 || home["left"] != nil {
 		t.Fatalf("the row after the undo: %v", home)
 	}
 

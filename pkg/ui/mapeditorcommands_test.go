@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"image"
+	"maps"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -42,13 +44,15 @@ func TestEditorCommandToolsComeFromTheTable(t *testing.T) {
 			}
 		}
 	}
-	if byName["read"].typed == nil || byName["set"].typed == nil {
-		t.Fatal("missing address commands")
+	general := []string{"add", "check", "copy", "find", "frame", "key", "move", "open", "paint", "pointer", "read", "remove", "renumber", "replace_text", "save", "set", "state", "test_play", "undo"}
+	if names := slices.Sorted(maps.Keys(byName)); !slices.Equal(names, general) {
+		t.Fatalf("tools %v", names)
 	}
 	e := newMapEditorFixture(t)
 	server := e.EnableMCP(0)
 	defer e.CloseMCP()
-	for _, name := range []string{"read_items", "write_files", "mod_fields", "set_mod_field", "map", "new_map", "add_record", "set_field", "set_fields", "set_object", "move_record", "clone_record", "delete_record", "set_drop_cell", "add_drop_zone", "move_drop_zone", "delete_drop_zone", "write_trigger", "copy_trigger", "move_records", "delete_records", "apply_to_records", "copy_records", "paste_into_map", "copy_between_maps", "move_area", "set_units_group", "add_stock", "add_item_recipe", "write_message", "add_box_area", "set_goal_target", "set_map_field", "randomize", "resize_map", "add_global", "name_variable", "move_variables", "set_texts_inside", "set_layer", "fold_script", "write_dialogue", "delete_dialogue", "record", "records", "select_records", "heights", "add_steps", "brushes", "trigger_items", "map_fields", "goals", "messages", "unit_settings", "dialogues", "read_dialogue", "search"} {
+	for _, name := range []string{"read_items", "write_files", "mod_fields", "set_mod_field", "map", "new_map", "add_record", "set_field", "set_fields", "set_object", "move_record", "clone_record", "delete_record", "set_drop_cell", "add_drop_zone", "move_drop_zone", "delete_drop_zone", "write_trigger", "copy_trigger", "move_records", "delete_records", "apply_to_records", "copy_records", "paste_into_map", "copy_between_maps", "move_area", "set_units_group", "add_stock", "add_item_recipe", "write_message", "add_box_area", "set_goal_target", "set_map_field", "randomize", "resize_map", "add_global", "name_variable", "move_variables", "set_texts_inside", "set_layer", "fold_script", "write_dialogue", "delete_dialogue", "record", "records", "select_records", "heights", "add_steps", "brushes", "trigger_items", "map_fields", "goals", "messages", "unit_settings", "dialogues", "read_dialogue", "search",
+		"actions", "text", "cell", "open_maps", "show_map", "save_mod", "save_as", "open_recent", "forget_recent", "open_catalog_map", "select_group", "redo", "new_mod", "add_map_to_mod", "place_mission", "press", "set_popup_field", "mod_page", "editor_mode", "try_trigger", "mod_missions", "diff_mods", "import_mod_rows", "write_mission", "move_mission", "remove_mission", "link_missions", "add_open_map_to_mod", "make_mod_from_map", "add_maps_from_folder", "copy_mod_maps", "write_handout", "write_town_offer", "publish_mod", "import_mod_asset", "move_old_files"} {
 		if _, ok := byName[name]; ok {
 			t.Fatal(name)
 		}

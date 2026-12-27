@@ -127,7 +127,7 @@ func (e *MapEditor) readTryTrigger(raw json.RawMessage) (any, error) {
 		Index int
 		Ticks *int
 		Hold  bool
-	}](raw, editorCommandArgs("try_trigger"))
+	}](raw, mapKeys("index ?ticks ?hold"))
 	if err != nil {
 		return nil, err
 	}

@@ -70,7 +70,7 @@ func (e *MapEditor) commandSetLayer(l layerSwitch) (editorChange, error) {
 }
 
 func (e *MapEditor) decodeSelectGroup(raw json.RawMessage) (int, error) {
-	a, err := decodeArgs[struct{ Group int }](raw, editorCommandArgs("select_group"))
+	a, err := decodeArgs[struct{ Group int }](raw, mapKeys("group"))
 	if err != nil {
 		return 0, err
 	}
@@ -108,7 +108,7 @@ func (e *MapEditor) decodeOpenCatalogMap(raw json.RawMessage) (catalogOpen, erro
 	a, err := decodeArgs[struct {
 		Name    *string
 		Discard bool
-	}](raw, editorCommandArgs("open_catalog_map"))
+	}](raw, mapKeys("?name ?discard"))
 	if err != nil {
 		return catalogOpen{}, err
 	}

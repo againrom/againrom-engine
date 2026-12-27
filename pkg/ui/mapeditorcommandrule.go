@@ -60,6 +60,11 @@ func (e *MapEditor) selectionOf(r recordRule) (recordSelection, error) {
 	if e.doc == nil {
 		return s, words.Refuse("editor.refusal.no_map_open")
 	}
+	for term, empty := range map[string]bool{"kinds": r.Kinds != nil && len(r.Kinds) == 0, "fields": r.Fields != nil && len(r.Fields) == 0} {
+		if empty {
+			return s, words.Refuse("editor.refusal.rule_term_empty", term)
+		}
+	}
 	for _, k := range r.Kinds {
 		if _, ok := recordKinds[k]; !ok {
 			return s, words.Refuse("editor.refusal.editor_has_no_record", k)

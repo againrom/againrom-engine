@@ -73,15 +73,15 @@ func leavesModAsIs(t *testing.T, h importRows, call func()) {
 func TestImportModRowsRefusesATakenKeyAndRenameMapsIt(t *testing.T) {
 	h := newImportRows(t)
 	h.must("set", map[string]any{"at": "mod/globals", "rows": []any{newRow(ui.GlobalNewKey, "", "name", "goblins")}})
-	args := map[string]any{"page": "globals", "keys": []string{"global.0"}}
+	args := map[string]any{"at": "mod/globals", "keys": []string{"global.0"}}
 	leavesModAsIs(t, h, func() {
-		msg := toolError(t, h.tool("import_mod_rows", h.call(args)))
-		if want := strings.Replace(h.x.word("editor.globals.err.twice"), "%s", "goblins", 1); !strings.Contains(msg, want) || !strings.HasPrefix(msg, "import_mod_rows changed nothing") {
+		msg := toolError(t, h.tool("copy", h.call(args)))
+		if want := strings.Replace(h.x.word("editor.globals.err.twice"), "%s", "goblins", 1); !strings.Contains(msg, want) || !strings.HasPrefix(msg, "the copy of rows changed nothing") {
 			t.Fatalf("a taken name is refused with %q, want the page's %q", msg, want)
 		}
 	})
 	args["rename"] = map[string]string{"global.0": "goblins_two"}
-	h.must("import_mod_rows", h.call(args))
+	h.must("copy", h.call(args))
 	s := h.edits()
 	d, err := s.heldRows(s.workspace.Project, nil, mod.GlobalsFile)
 	if err != nil {
@@ -124,8 +124,7 @@ func TestImportModRowsRefusesTwoSpellsAtOneKey(t *testing.T) {
 		first, second := "spell."+name, "spell."+other
 		for _, dry := range []bool{true, false} {
 			leavesModAsIs(t, importRows{h, from}, func() {
-				msg := toolError(t, h.tool("import_mod_rows", map[string]any{"from_mod": from, "page": "spells",
-					"keys": []string{first, second}, "rename": map[string]string{first: second}, "dry": dry}))
+				msg := toolError(t, h.tool("copy", map[string]any{"at": "mod/spells", "from_mod": from, "keys": []string{first, second}, "rename": map[string]string{first: second}, "dry": dry}))
 				if !strings.Contains(msg, second) || !strings.Contains(msg, "twice") {
 					t.Fatal(msg)
 				}
@@ -145,7 +144,7 @@ func TestImportModRowsCarriesASpellsSheetRowsAndImportedMark(t *testing.T) {
 	})
 	icon := spellPicturePNG(t, 36, 36, color.RGBA{R: 0xd0, A: 0xff})
 	h.must("set", map[string]any{"at": "mod/spells", "rows": []any{row("spell."+name, "icon", hostFile(t, "Pic.png", icon))}})
-	h.must("import_mod_rows", map[string]any{"from_mod": from, "page": "spells", "keys": []string{"spell." + name}})
+	h.must("copy", map[string]any{"at": "mod/spells", "from_mod": from, "keys": []string{"spell." + name}})
 	s := h.edits()
 	d, err := s.heldRows(s.workspace.Project, nil, mod.SpellsFile)
 	if err != nil {
@@ -177,7 +176,7 @@ func TestImportModRowsCarriesASpellsSheetRowsAndImportedMark(t *testing.T) {
 func TestImportModRowsRefusesALineThePageCannotWrite(t *testing.T) {
 	h, from, name := spellsImport(t, func(r *mod.SpellRow) { r.SelfCast = mod.SpellBool{Set: true, Val: true} })
 	for _, dry := range []bool{true, false} {
-		msg := toolError(t, h.tool("import_mod_rows", map[string]any{"from_mod": from, "page": "spells", "keys": []string{"spell." + name}, "dry": dry}))
+		msg := toolError(t, h.tool("copy", map[string]any{"at": "mod/spells", "from_mod": from, "keys": []string{"spell." + name}, "dry": dry}))
 		if !strings.Contains(msg, `"spell.`+name+`"`) || !strings.Contains(msg, "kept (casting on oneself)") {
 			t.Fatalf("dry %v: the row is refused with %q", dry, msg)
 		}
@@ -222,11 +221,11 @@ func TestImportModRowsCarriesABodysFrameTimes(t *testing.T) {
 	}
 	h := modFieldsMod(t, pagesInstall)
 	bodiesInstall(t, h.x)
-	h.must("import_mod_rows", map[string]any{"from_mod": src.dir, "page": "bodies", "keys": []string{"body.0"}})
+	h.must("copy", map[string]any{"at": "mod/bodies", "from_mod": src.dir, "keys": []string{"body.0"}})
 	if b := heldBodies(t, h.edits()).Bodies; len(b) != 1 || !slices.Equal(b[0].Move.Ticks, want) {
 		t.Errorf("the body arrived as %+v, want move ticks %v", b, want)
 	}
-	h.must("import_mod_rows", map[string]any{"from_mod": src.dir, "page": "bodies", "keys": []string{"body.1"}})
+	h.must("copy", map[string]any{"at": "mod/bodies", "from_mod": src.dir, "keys": []string{"body.1"}})
 	if b := heldBodies(t, h.edits()).Bodies; len(b) != 2 || b[1].Name != "axe" || b[1].HeroesLight != b[1].Heroes {
 		t.Errorf("the body of one picture arrived as %+v", b)
 	}

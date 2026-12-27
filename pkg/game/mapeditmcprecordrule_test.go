@@ -151,7 +151,7 @@ func TestApplyToRecordsSetsAFieldOnAllAsOneUndoStep(t *testing.T) {
 	}
 	path := filepath.Join(t.TempDir(), "grouped.alm")
 	// The fixture's map holds a report error; Enter saves it, as in the window.
-	must("save_as", map[string]any{"path": path})
+	must("save", map[string]any{"path": path})
 	must("key", map[string]any{"name": "enter"})
 	saved, err := os.ReadFile(path)
 	if err != nil {

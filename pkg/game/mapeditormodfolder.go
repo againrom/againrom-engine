@@ -8,8 +8,8 @@ import (
 	"againrom/pkg/ui"
 )
 
-// ModFolder is the mod at folder read as data for diff_mods and
-// import_mod_rows: it is read as SetMod reads a mod (describedMod) into the
+// ModFolder is the mod at folder read as data for a diff of mods and a
+// copy of rows: it is read as SetMod reads a mod (describedMod) into the
 // document the open mod's pages read (document), and each page of rows is
 // that page's fields over it, read by these edits with the folder's mod in
 // place of the open one. The open mod and its workspace do not change.

@@ -169,9 +169,9 @@ func TestNewModToolCreatesAModTheReaderLists(t *testing.T) {
 	mods := filepath.Join(t.TempDir(), "mods")
 	x.testPlay.ModsFolder = mods
 	_, must := editorMCP(t, e)
-	report := commandReport(t, must("new_mod", map[string]any{"id": "fresh", "title": "Fresh"}))
+	report := commandReport(t, must("add", map[string]any{"at": "mod", "id": "fresh", "title": "Fresh"}))
 	if m, _ := report["mod"].(map[string]any); m["open"] != true || m["id"] != "fresh" {
-		t.Fatalf("new_mod answers %v", report)
+		t.Fatalf("add at mod answers %v", report)
 	}
 	entries, err := mod.Scan(mods)
 	if err != nil || len(entries) != 1 || entries[0].Err != nil || entries[0].Manifest.ID != "fresh" {
@@ -192,8 +192,8 @@ func TestAddMapToModToolMakesGuestAndReplaceMissions(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, must := editorMCP(t, e)
-	must("add_map_to_mod", map[string]any{"path": "maps/spare.alm", "kind": "guest"})
-	report := commandReport(t, must("add_map_to_mod", map[string]any{"path": host, "kind": "replace", "number": 30}))
+	must("add", map[string]any{"at": "mod/missions", "path": "maps/spare.alm", "kind": "guest"})
+	report := commandReport(t, must("add", map[string]any{"at": "mod/missions", "path": host, "kind": "replace", "number": 30}))
 	added, _ := report["map"].(string)
 	if !strings.HasPrefix(added, "maps/ford") {
 		t.Fatalf("the map file went to %q: %v", added, report)
@@ -225,21 +225,21 @@ func windowField(t *testing.T, report map[string]any, key string) map[string]any
 func TestPressAndSetPopupFieldWorkTheDialogueWindow(t *testing.T) {
 	e, s, _, _, must := millDialogueMod(t)
 	startDialogueRow(t, e)
-	must("set_popup_field", map[string]any{"key": ui.DialogueLineText, "value": "Hello"})
-	report := commandReport(t, must("set_popup_field", map[string]any{"key": "d.after", "value": "Reply choice"}))
+	must("set", map[string]any{"at": "popup", "fields": map[string]any{ui.DialogueLineText: "Hello"}})
+	report := commandReport(t, must("set", map[string]any{"at": "popup", "fields": map[string]any{"d.after": "Reply choice"}}))
 	if f := windowField(t, report, "d.after"); f["kind"] != "choice" || f["choice"] != "Reply choice" || f["enabled"] != true {
 		t.Fatalf("d.after reads %v", f)
 	}
-	report = commandReport(t, must("set_popup_field", map[string]any{"key": "d.rt", "value": "Hi"}))
+	report = commandReport(t, must("set", map[string]any{"at": "popup", "fields": map[string]any{"d.rt": "Hi"}}))
 	if f := windowField(t, report, "d.rt"); f["value"] != "Hi" || f["focus"] != true {
 		t.Fatalf("d.rt reads %v", f)
 	}
 	if len(s.DialogueNames()) != 0 {
 		t.Fatal("a field wrote the dialogue before Apply")
 	}
-	must("press", map[string]any{"key": "addreply"})
-	must("set_popup_field", map[string]any{"key": "d.rt", "value": "Bye"})
-	must("press", map[string]any{"key": "apply"})
+	must("key", map[string]any{"button": "addreply"})
+	must("set", map[string]any{"at": "popup", "fields": map[string]any{"d.rt": "Bye"}})
+	must("key", map[string]any{"button": "apply"})
 	names := s.DialogueNames()
 	if len(names) != 1 {
 		t.Fatalf("apply wrote %v:\n%s", names, trigLines(e))
@@ -252,7 +252,7 @@ func TestPressAndSetPopupFieldWorkTheDialogueWindow(t *testing.T) {
 
 func TestModPageToolTurnsTheModWindowPage(t *testing.T) {
 	e, _, _, tool, must := millDialogueMod(t)
-	report := commandReport(t, must("mod_page", map[string]any{"name": "dialogues"}))
+	report := commandReport(t, must("open", map[string]any{"at": "mod/dialogues"}))
 	if lines := trigLines(e); !strings.Contains(lines, "no dialogues yet") {
 		t.Fatalf("the empty Dialogues page:\n%s", lines)
 	}
@@ -268,7 +268,7 @@ func TestModPageToolTurnsTheModWindowPage(t *testing.T) {
 	dlgType(t, e, ui.DialogueLineText, "Hello")
 	dlgApply(t, e)
 	dlgCancel(t, e)
-	must("mod_page", map[string]any{"name": "dialogues"})
+	must("open", map[string]any{"at": "mod/dialogues"})
 	lines := e.PopupLines()
 	for _, name := range []string{"dialogue: ", "second: "} {
 		if !slices.ContainsFunc(lines, func(l string) bool { return strings.HasPrefix(l, name) && strings.Contains(l, "node") }) {
@@ -276,10 +276,10 @@ func TestModPageToolTurnsTheModWindowPage(t *testing.T) {
 		}
 	}
 	if report["mod_page"] != "dialogues" || !slices.Contains(asJSON(t, report["mod_pages"]).([]any), any("missions")) {
-		t.Fatalf("mod_page answers %v", report)
+		t.Fatalf("open of a page answers %v", report)
 	}
 	windowField(t, report, ui.DialogueNewKey)
-	if msg := toolError(t, tool("mod_page", map[string]any{"name": "nowhere"})); !strings.Contains(msg, "missions") {
+	if msg := toolError(t, tool("open", map[string]any{"at": "mod/nowhere"})); !strings.Contains(msg, "missions") {
 		t.Fatalf("the refusal %q does not list the pages", msg)
 	}
 }
@@ -361,11 +361,11 @@ func TestCancelDiscardsADialogueDraft(t *testing.T) {
 func TestMissionKeyIsAFieldWithTheReadersCheck(t *testing.T) {
 	f, e, own := millMod(t, "", 1920, 1080)
 	tool, must := editorMCP(t, e)
-	must("mod_page", map[string]any{"name": "missions"})
-	if msg := toolError(t, tool("set_popup_field", map[string]any{"key": "key", "value": "9ford"})); !strings.Contains(msg, "a-z") {
+	must("open", map[string]any{"at": "mod/missions"})
+	if msg := toolError(t, tool("set", map[string]any{"at": "popup", "fields": map[string]any{"key": "9ford"}})); !strings.Contains(msg, "a-z") {
 		t.Fatalf("a key that starts with a digit is refused with %q", msg)
 	}
-	report := commandReport(t, must("set_popup_field", map[string]any{"key": "key", "value": "ford"}))
+	report := commandReport(t, must("set", map[string]any{"at": "popup", "fields": map[string]any{"key": "ford"}}))
 	if k := windowField(t, report, "key"); k["value"] != "ford" || k["kind"] != "text" {
 		t.Fatalf("the key field reads %v", k)
 	}

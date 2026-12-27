@@ -132,7 +132,7 @@ func pageWrite(t *testing.T, h modHarness, scope string, rows []any) map[string]
 	if !bytes.Equal(before, workspaceBytes(h.edits().workspace)) {
 		t.Fatalf("one undo did not take set mod/%s back", scope)
 	}
-	h.must("redo", map[string]any{})
+	h.must("undo", map[string]any{"redo": true})
 	if !bytes.Equal(after, workspaceBytes(h.edits().workspace)) {
 		t.Fatalf("redo did not make set mod/%s again", scope)
 	}
@@ -246,7 +246,7 @@ func TestReadWriteTownsPage(t *testing.T) {
 	}
 	// The row's Open dialogue button shows the talk in the dialogue window,
 	// whose Apply writes it back into the mod's folder.
-	h.must("mod_page", map[string]any{"name": pageName(scope)})
+	h.must("open", map[string]any{"at": "mod/" + pageName(scope)})
 	form := commandReport(t, h.must("read", map[string]any{"at": "mod/towns/" + added}))
 	if f := readAddressField(t, form, "talkopen"); f["writable"] != false || f["window_only"] != true {
 		t.Fatal(f)
@@ -263,8 +263,8 @@ func TestReadWriteTownsPage(t *testing.T) {
 	}
 	// Esc clears the last refusal's message, which holds the pointer.
 	h.must("key", map[string]string{"name": "escape"})
-	h.must("set_popup_field", map[string]any{"key": ui.DialogueLineText, "value": "Hold the ford, friend."})
-	h.must("press", map[string]any{"key": "apply"})
+	h.must("set", map[string]any{"at": "popup", "fields": map[string]any{ui.DialogueLineText: "Hold the ford, friend."}})
+	h.must("key", map[string]any{"button": "apply"})
 	if d, err := (modTalkFolder{h.edits()}).ReadDialogue("ford"); err != nil || d.Nodes[0].Text["en"] != "Hold the ford, friend." || d.Nodes[0].Text["ru"] != "Держи брод." {
 		t.Fatalf("the window's Apply wrote %s/ford as %+v (%v)", mod.ModDialogs, d, err)
 	}

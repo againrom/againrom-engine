@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -457,13 +458,13 @@ type recentPick struct {
 	discard bool
 }
 
-func (e *MapEditor) decodeRecent(raw json.RawMessage, command string) (recentPick, error) {
+func (e *MapEditor) decodeRecent(raw json.RawMessage) (recentPick, error) {
 	a, err := decodeArgs[struct {
 		Kind    string
 		N       int
 		Discard bool
-	}](raw, editorCommandArgs(command))
-	if err != nil || a.N == 0 && command == "open_recent" {
+	}](raw, mapKeys("kind n ?discard"))
+	if err != nil {
 		return recentPick{}, err
 	}
 	list := *e.recent.of(a.Kind == "mod")
@@ -485,7 +486,7 @@ func (e *MapEditor) recentReport() editorChange {
 			list = "mods"
 		}
 		counts[list]++
-		row := map[string]any{"n": counts[list], "name": e.mcpDisplay(r.state.Name), "mod": e.mcpDisplay(r.Home), "gone": r.state.Gone != ""}
+		row := map[string]any{"at": "recent/" + list + "/" + strconv.Itoa(counts[list]), "n": counts[list], "name": e.mcpDisplay(r.state.Name), "mod": e.mcpDisplay(r.Home), "gone": r.state.Gone != ""}
 		if !r.known {
 			row["reading"] = true
 		}
@@ -495,9 +496,6 @@ func (e *MapEditor) recentReport() editorChange {
 }
 
 func (e *MapEditor) commandOpenRecent(p recentPick) (editorChange, error) {
-	if p.n == 0 {
-		return e.recentReport(), nil
-	}
 	before := e.doc
 	note, err := e.openRecent(p.entry)
 	if err != nil {
@@ -518,20 +516,4 @@ func (e *MapEditor) commandOpenRecent(p recentPick) (editorChange, error) {
 func (e *MapEditor) commandForgetRecent(p recentPick) (editorChange, error) {
 	e.forgetRecent(p.entry)
 	return e.recentReport(), nil
-}
-
-// recentCommands are the MCP calls of the start page's lists.
-func recentCommands() []editorCommand {
-	kind := func(help string) map[string]any { return textArg(help, "map", "mod") }
-	open := typedCommand("open_recent", "Open entry n of the start page's last maps or last mods; without n list both and change nothing. A name stands for its file; no path is told",
-		[]commandArg{opt("kind", kind("Which list")), opt("n", intArg("Row of the list, from 1; omit to list")),
-			opt("discard", boolArg("Drop unsaved changes; default false"))},
-		func(e *MapEditor, raw json.RawMessage) (recentPick, error) { return e.decodeRecent(raw, "open_recent") }, (*MapEditor).commandOpenRecent)
-	forget := typedCommand("forget_recent", "Take entry n off the start page's last maps or last mods; its file stays. Answers both lists",
-		[]commandArg{req("kind", kind("Which list")), req("n", intArg("Row of the list, from 1"))},
-		func(e *MapEditor, raw json.RawMessage) (recentPick, error) {
-			return e.decodeRecent(raw, "forget_recent")
-		}, (*MapEditor).commandForgetRecent)
-	open.opens, forget.opens = true, true
-	return []editorCommand{open, forget}
 }

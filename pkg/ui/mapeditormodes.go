@@ -275,7 +275,7 @@ func (e *MapEditor) modeName() string {
 }
 
 func (e *MapEditor) decodeMode(raw json.RawMessage) (string, error) {
-	a, err := decodeArgs[struct{ Mode string }](raw, editorCommandArgs("editor_mode"))
+	a, err := decodeArgs[struct{ Mode string }](raw, mapKeys("mode"))
 	return a.Mode, err
 }
 

@@ -2774,8 +2774,8 @@ before it: that chapter's town data, mercenary roster and records stay, and
 an inserted mission pays only its own `Payment`. Without the mod the install's
 link returns (10, 20). Switching 11 off while 10's row still links to it is
 refused as a missing target; switch off or replace the link with it. The
-editor's Graph page place field, `place_mission` `kind` `campaign` and
-`move_mission` `place` write these rows (see `docs/mods/MAPEDIT-MCP.md`).
+editor's Graph page place field, and `set` with `kind` `campaign` and `move`
+with `place` at `mod/missions/KEY`, write these rows (see `docs/mods/MAPEDIT-MCP.md`).
 
 Campaign and replace rows default to the main party; `party = "main"` states
 that explicitly. Either may instead set `party` to a character key or a list
@@ -3467,8 +3467,9 @@ key the mission meets nowhere changes nothing.
 
 In the map editor the Maps page shows each adjustment as rows
 (`adjust.N.character`, the numbers, the gear fields of Row gear,
-`adjust.N.documents`, Up, Down, Remove) and an Add adjustment button; the editor tools' `write_mission`
-writes the same `adjust.N.*` fields and `mod_missions` reads `adjust` back.
+`adjust.N.documents`, Up, Down, Remove) and an Add adjustment button; the editor tools' `set` at
+`mod/missions/KEY` writes the same `adjust.N.*` fields and `read` at
+`mod/missions` reads `adjust` back.
 
 The mod window's Character adjustments page lists every adjustment of the
 mod's missions as one block each (`adjust.KEY.N`), headed by its mission and

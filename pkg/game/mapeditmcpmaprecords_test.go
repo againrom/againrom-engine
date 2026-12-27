@@ -193,7 +193,7 @@ func TestMapRecordCommandsWriteTheWindowsBytesInBothGames(t *testing.T) {
 	}
 	for kind, verbs := range offered {
 		for verb := range verbs {
-			if verb != "read" && verb != "add" && !taken[kind][verb] {
+			if verb != "read" && verb != "add" && verb != "check" && !taken[kind][verb] {
 				t.Errorf("%s offers %s, which no edit took", kind, verb)
 			}
 		}
@@ -224,7 +224,7 @@ func TestMapRecordBatchIsWholeOrNothingInBothGames(t *testing.T) {
 			said := m.Message()
 			refused("set", map[string]any{"at": "zones/0", "fields": map[string]any{"x": 9}}, "move, remove")
 			refused("set", map[string]any{"at": "goals/0"}, "target")
-			refused("remove", map[string]any{"at": "mod/items/x"}, "takes set")
+			refused("remove", map[string]any{"at": "mod/items/x"}, "takes read, set")
 			if m.Message() != said {
 				t.Fatalf("refused arguments left %q on the status line", m.Message())
 			}
@@ -373,7 +373,7 @@ func TestEveryMapAddressReadsAsAFormInBothGames(t *testing.T) {
 		if len(goals) == 0 || goals[0].(map[string]any)["at"] != "tabs/1/goals/0" {
 			t.Fatalf("find of the other map's goals: %v", goals)
 		}
-		if msg := toolError(t, c.tool("set", map[string]any{"at": goals[0].(map[string]any)["at"], "target": "Unit/3"})); !strings.Contains(msg, "show_map for tabs/1") || !bytes.Equal(before, c.both()) {
+		if msg := toolError(t, c.tool("set", map[string]any{"at": goals[0].(map[string]any)["at"], "target": "Unit/3"})); !strings.Contains(msg, "open tabs/1") || !bytes.Equal(before, c.both()) {
 			t.Fatalf("a goal of the other map: %s", msg)
 		}
 		all := ask("find", map[string]any{"at": "tabs/1/records", "area": []int{0, 0, 31, 31}}).(map[string]any)
@@ -385,4 +385,213 @@ func TestEveryMapAddressReadsAsAFormInBothGames(t *testing.T) {
 			t.Fatalf("a copy between maps answers %v", row)
 		}
 	})
+}
+
+// Every root state lists reads in both games and in a mod, what a list names
+// reads too, and an address's own key is no argument of the call.
+func TestEveryStateRootNamesWhatStandsUnderItInBothGames(t *testing.T) {
+	hosts := recordKindMaps(t)
+	hosts["mod"] = func(t *testing.T) *ui.MapEditor {
+		_, e, _, _ := graphEditFixture(t, "")
+		return e
+	}
+	for name, open := range hosts {
+		t.Run(name, func(t *testing.T) {
+			e := open(t)
+			tool, must := editorMCP(t, e)
+			var state struct{ Roots, Keys []string }
+			if err := json.Unmarshal([]byte(must("state", map[string]any{}).Content[0].Text), &state); err != nil || len(state.Keys) == 0 {
+				t.Fatalf("state lists %d keys: %v", len(state.Keys), err)
+			}
+			for _, root := range []string{"map", "selection", "tabs", "recent", "catalog", "popup", "mod", "Unit", "Trigger"} {
+				if !slices.Contains(state.Roots, root) {
+					t.Errorf("state lists no root %s in %v", root, state.Roots)
+				}
+			}
+			read := func(at string) map[string]any {
+				args := map[string]any{"at": at, "verbose": true}
+				if at == "heights" {
+					args["area"] = []int{8, 8, 9, 9}
+				}
+				r := tool("read", args)
+				var out map[string]any
+				if r.IsError || json.Unmarshal([]byte(r.Content[0].Text), &out) != nil {
+					t.Errorf("read %s: %s", at, r.Content[0].Text)
+					return nil
+				}
+				schemas, _ := out["schemas"].(map[string]any)
+				for _, verb := range out["verbs"].([]any) {
+					if schemas[verb.(string)] == nil {
+						t.Errorf("%s names %v without a schema", at, verb)
+					}
+				}
+				return out
+			}
+			// A map with no script has no message pages, in the window's words.
+			for _, root := range state.Roots {
+				if root == "messages" && name == "mod" {
+					if r := tool("read", map[string]any{"at": root}); !r.IsError || !strings.Contains(r.Content[0].Text, "no message pages") {
+						t.Errorf("read %s: %s", root, r.Content[0].Text)
+					}
+					continue
+				}
+				read(root)
+			}
+			tabs := read("tabs")["tabs"].([]any)
+			if len(tabs) == 0 {
+				t.Fatal("no open map is listed")
+			}
+			read(tabs[0].(map[string]any)["at"].(string))
+			read("groups/1")
+			if name == "mod" {
+				pages := read("mod")["pages"].([]any)
+				for _, page := range pages {
+					read(page.(string))
+				}
+				rows := read("mod/missions")["missions"].([]any)
+				read(rows[0].(map[string]any)["at"].(string))
+				for _, at := range []string{"mod/assets", "mod/diff"} {
+					if !slices.Contains(pages, any(at)) {
+						t.Errorf("mod lists no %s: %v", at, pages)
+					}
+					read(at)
+				}
+				if kinds, _ := read("mod/assets")["kinds"].([]any); len(kinds) == 0 || kinds[0].(map[string]any)["at"] != "mod/assets/items" {
+					t.Errorf("mod/assets names the kinds %v", kinds)
+				}
+			}
+			before := e.Document().SourceBytes
+			for _, c := range []struct {
+				name string
+				args map[string]any
+			}{
+				{"add", map[string]any{"at": "Unit", "kind": "guest"}},
+				{"set", map[string]any{"at": "variables/0", "number": 3, "name": "x"}},
+				{"open", map[string]any{"at": "map", "path": "x"}},
+				{"save", map[string]any{"at": "map"}},
+				{"remove", map[string]any{"at": "tabs/0"}},
+			} {
+				if r := tool(c.name, c.args); !r.IsError || !bytes.Equal(before, e.Document().SourceBytes) {
+					t.Errorf("%s %v: %s", c.name, c.args, r.Content[0].Text)
+				}
+			}
+		})
+	}
+}
+
+// An argument given empty is refused, every row of a read carries an address
+// that reads, and a verb a read does not name is refused with the verbs it
+// does, in both games and in a mod.
+func TestEveryReadRowCarriesItsAddressAndARefusalNamesTheVerbs(t *testing.T) {
+	hosts := recordKindMaps(t)
+	hosts["mod"] = func(t *testing.T) *ui.MapEditor {
+		e, _, _ := handoutEditFixture(t, "", "")
+		return e
+	}
+	for name, open := range hosts {
+		t.Run(name, func(t *testing.T) {
+			e := open(t)
+			tool, must := editorMCP(t, e)
+			before := bytes.Clone(e.Document().SourceBytes)
+			for verb, args := range map[string][]map[string]any{
+				"save":         {{"path": ""}, {"at": ""}, {"at": "mod/package", "output": ""}},
+				"key":          {{"name": ""}, {"text": ""}, {"button": ""}},
+				"open":         {{"path": ""}, {"at": ""}},
+				"read":         {{"at": ""}},
+				"find":         {{"at": "map", "text": ""}},
+				"check":        {{"at": ""}},
+				"replace_text": {{"find": "a", "replace": "b", "scope": ""}, {"find": "a", "replace": "b", "lang": ""}},
+				"copy":         {{"at": "mod", "to_mod": ""}},
+				"remove":       {{"at": "records", "rule": map[string]any{"kinds": []any{}}}, {"at": "records", "rule": map[string]any{"fields": map[string]any{}}}},
+			} {
+				for _, a := range args {
+					if r := tool(verb, a); !r.IsError || !strings.Contains(r.Content[0].Text, "empty") {
+						t.Errorf("%s %v: %s", verb, a, r.Content[0].Text)
+					}
+				}
+			}
+			if !bytes.Equal(before, e.Document().SourceBytes) || e.Document().Edits.CanUndo() {
+				t.Fatal("an empty argument changed the map")
+			}
+			answer := func(at string, args map[string]any) map[string]any {
+				t.Helper()
+				args["at"] = at
+				var out map[string]any
+				if err := json.Unmarshal([]byte(must("read", args).Content[0].Text), &out); err != nil {
+					t.Fatal(err)
+				}
+				return out
+			}
+			var addressed func(where string, v any)
+			addressed = func(where string, v any) {
+				rows, ok := v.([]any)
+				if groups, named := v.(map[string]any); named {
+					for key, list := range groups {
+						addressed(where+"."+key, list)
+					}
+					return
+				}
+				if !ok {
+					t.Errorf("%s is no list: %v", where, v)
+				}
+				for _, row := range rows {
+					at, _ := row.(map[string]any)["at"].(string)
+					if at == "" {
+						t.Errorf("%s holds a row with no address: %v", where, row)
+						return
+					}
+					answer(at, map[string]any{})
+				}
+			}
+			for at, list := range map[string]string{"tabs": "tabs", "records": "kinds", "groups": "groups", "zones": "zones", "layers": "layers"} {
+				addressed(at, answer(at, map[string]any{})[list])
+			}
+			whole := answer("map", map[string]any{"verbose": true})
+			addressed("map.records", whole["records"])
+			if s, ok := whole["script"].(map[string]any); ok {
+				for _, key := range []string{"conditions", "actions", "triggers"} {
+					if s[key] != nil {
+						addressed("map.script."+key, s[key])
+					}
+				}
+			}
+			if name == "mod" {
+				addressed("mod/assets", answer("mod/assets", map[string]any{})["kinds"])
+				picks := answer("mod/handout", map[string]any{})
+				addressed("mod/handout", picks["buttons"])
+				if under, _ := picks["under"].(string); under != "mod/handout/PICK" {
+					t.Errorf("mod/handout names %q under it", under)
+				}
+				graph := answer("mod/missions", map[string]any{})["graph"].(map[string]any)
+				for _, node := range graph["nodes"].([]any) {
+					if n := node.(map[string]any); n["pick"] != nil || n["kind"] == "mission" {
+						addressed("mod/missions.graph", []any{node})
+					}
+				}
+			}
+			roots := []string{"map", "drop", "zones", "groups/1", "tabs", "tabs/0", "records", "Unit", "Unit/0", "Player/0", "Trigger/0"}
+			if name == "mod" {
+				roots = []string{"map", "tabs/0", "mod", "mod/missions", "mod/missions/first", "mod/handout", "mod/handout/town 30", "mod/assets", "mod/package", "mod/towns"}
+			}
+			for _, at := range roots {
+				out := tool("read", map[string]any{"at": at})
+				var read struct{ Verbs []string }
+				if out.IsError || json.Unmarshal([]byte(out.Content[0].Text), &read) != nil {
+					continue
+				}
+				for _, verb := range []string{"find", "set", "add", "copy", "move", "remove", "open", "save", "check"} {
+					if slices.Contains(read.Verbs, verb) {
+						continue
+					}
+					want := at + " takes " + strings.Join(read.Verbs, ", ") + ", not " + verb
+					if r := tool(verb, map[string]any{"at": at}); !r.IsError || !strings.Contains(r.Content[0].Text, want) {
+						t.Errorf("%s %s: %s, want %q", verb, at, r.Content[0].Text, want)
+					}
+				}
+			}
+			if !bytes.Equal(before, e.Document().SourceBytes) {
+				t.Fatal("a refused verb changed the map")
+			}
+		})
+	}
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"math"
+	"strings"
 )
 
 // The typed readers an agent needs beside the command table: a record by
@@ -16,19 +17,35 @@ import (
 
 func editorReaders() []editorReader {
 	return []editorReader{
-		{name: "check", help: "The map report: every error and warning the map's check finds, with its record and cell", read: (*MapEditor).readCheck},
-		{name: "try_trigger", help: "Run one trigger of the open map in memory, started as test play starts it; nothing is written. Gives its conditions' values, whether it fires, and what each action changed or why nothing",
-			args: []commandArg{req("index", intArg("Trigger index")), opt("ticks", intArg(fmt.Sprintf("Ticks to run, 1..%d; default 1", MaxTrialTicks))),
-				opt("hold", boolArg("Run the actions as if every condition held"))}, read: (*MapEditor).readTryTrigger},
-		{name: "find", help: "Find records by kind or rule, list records in an area, search map text, or list goals, zones and dialogues.", args: []commandArg{req("at", textArg("Kind, records, map, goals, zones, dialogues or mod/talk")), opt("rule", recordRuleArg()), opt("area", areaArg("Record footprints")), opt("text", textArg("Search text"))}, read: (*MapEditor).findAt},
-		{name: "read", help: "Read mod, mod/items, mod/items/thing.sun, Unit/0, map, heights, brushes, Trigger, messages, zones or dialogues. Escape ~ and / as ~0 and ~1. Prefix tabs/N/ to read another map.",
+		{name: "check", help: "The map report: every error and warning the map's check finds, with its record and cell. At Trigger/N run that trigger in memory, started as test play starts it, nothing written: its conditions' values, whether it fires and what each action changed or why nothing",
+			args: []commandArg{opt("at", textArg("Trigger/N")), opt("ticks", intArg(fmt.Sprintf("Ticks to run, 1..%d; default 1", MaxTrialTicks))),
+				opt("hold", boolArg("Run the actions as if every condition held"))}, read: (*MapEditor).readCheckAt},
+		{name: "find", help: "Find records by kind or rule, list records in an area, search map text, or list goals, zones, dialogues, tabs, recent entries and catalogue maps.", args: []commandArg{req("at", textArg("Kind, records, map, goals, zones, dialogues, mod/talk, tabs, recent or catalog")), opt("rule", recordRuleArg()), opt("area", areaArg("Record footprints")), opt("text", textArg("Search text"))}, read: (*MapEditor).findAt},
+		{name: "read", help: "Read an address: a record, a kind, map and what stands under it, mod and its pages, mod/missions, mod/diff with values a and b, tabs, recent, catalog or popup; state lists the roots. Verbose adds choices and each verb's arguments. Escape ~ and / as ~0 and ~1; prefix tabs/N/ to read another map.",
 			args: []commandArg{req("at", textArg("Address")), opt("verbose", boolArg("Include all choices, controls and verb schemas")), opt("controls", boolArg("Show the window fields and buttons")), opt("filter", textArg("Set the Files filter")),
 				opt("area", areaArg("Height rectangle")), opt("preview", addressFieldsArg()), opt("values", map[string]any{"type": "object", "description": "Proposed row fields or Add step values"}), opt("new", boolArg("Describe Add for a record kind")), opt("x", intArg("Add cell x")), opt("y", intArg("Add cell y"))}, read: (*MapEditor).readAt},
-		{name: "mod_missions", help: "The open mod's missions and campaign graph as data: missions are its rows in the order of the mod's missions file, each with key, map, kind (campaign, guest, replace, draft), number, after, successor (-1 none; absent keeps the install's), title, landing (0 guest companion, 1 party, 2 main party), guest, chapter, gold, party, adjust (each character a fresh start changes: character or hero, the numbers it sets or adds, wear, pack), passage (map, brief, none), briefing-screen (none, scroll) and map_point (object, record, or point with rect); graph is what the Graph page draws: nodes by index (node, kind, number, title, key, place, guest_after, column, row, marks, side, empty, destination, selected, pick, region), edges and routes (from, to, marked, heroes), and whether the mod's campaign was refused, unbuilt or unread; asks is a question W waits on",
-			read: (*MapEditor).readModMissions},
-		{name: "diff_mods", help: "The differences of two mod folders of the computer as data, b against a; it changes nothing and needs a mod open in W, whose pages read both. missions: keys added, removed and changed (kind, map, number, after, successor); links: the graph links \"KEY after N\" and \"KEY successor N\" added and removed; pages: per page of rows (as read names its rows) the row keys added and removed and the changed rows, each with its fields' values in a and b; files: paths added, removed and changed; texts: per language the strings keys added, removed and changed",
-			args: []commandArg{req("a", textArg("A mod folder")), req("b", textArg("Another mod folder"))}, read: (*MapEditor).readDiffMods},
 	}
+}
+
+// readCheckAt is the map report, or with at the trial of that trigger.
+func (e *MapEditor) readCheckAt(raw json.RawMessage) (any, error) {
+	m, err := decodeArgs[mapInput](raw, editorCommandArgs("check"))
+	if err != nil {
+		return nil, err
+	}
+	if m["at"] == nil {
+		return e.readCheck(raw)
+	}
+	var at string
+	if err := json.Unmarshal(m["at"], &at); err != nil {
+		return nil, err
+	}
+	ref, err := recordKey(strings.TrimPrefix(at, tabPrefix(e.shownMap)))
+	if err != nil || ref.Kind != KindTrigger {
+		return nil, e.notTaken(at, "check", nil)
+	}
+	delete(m, "at")
+	return e.readTryTrigger(m.put("index", ref.Index).raw())
 }
 
 // globalChoices are the globals of the open map's mod as add
@@ -277,13 +294,13 @@ func (e *MapEditor) readAddSteps(raw json.RawMessage) (any, error) {
 		return nil, err
 	}
 	if a.Kind == "" {
-		kinds := []map[string]string{}
+		kinds := []map[string]any{}
 		for _, k := range addCommandKinds() {
 			if !e.offersKind(k) {
 				continue
 			}
 			row, _ := addKindOf(k)
-			kinds = append(kinds, map[string]string{"kind": k.String(), "label": e.mcpDisplay(e.word(row.Word))})
+			kinds = append(kinds, map[string]any{"at": k.String(), "kind": k.String(), "label": e.mcpDisplay(e.word(row.Word))})
 		}
 		return map[string]any{"kinds": kinds}, nil
 	}
@@ -381,6 +398,9 @@ func (e *MapEditor) readTriggerItems(raw json.RawMessage) (any, error) {
 	}
 	if e.doc == nil {
 		return nil, words.Refuse("editor.refusal.no_map_open")
+	}
+	if e.doc.Script == nil {
+		return map[string]any{"conditions": []any{}, "actions": []any{}}, nil
 	}
 	verbose := a.Verbose || !ownResult("read")
 	choices := func(p wizParam) []InspectionChoice {

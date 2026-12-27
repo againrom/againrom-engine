@@ -271,7 +271,7 @@ func TestNewModWithAMapOpenAddsTheMapAsADraft(t *testing.T) {
 	mods := filepath.Join(t.TempDir(), "mods")
 	f, e, _ := workbenchFixture(t, "en", mods)
 	_, must := editorMCP(t, e)
-	report := commandReport(t, must("new_mod", map[string]any{"id": "from-map", "title": "From map"}))
+	report := commandReport(t, must("add", map[string]any{"at": "mod", "id": "from-map", "title": "From map"}))
 	if f.x.mod == nil {
 		t.Fatal("New mod opened no mod")
 	}
@@ -284,12 +284,12 @@ func TestNewModWithAMapOpenAddsTheMapAsADraft(t *testing.T) {
 	}
 	missions, _ := report["missions"].([]any)
 	if report["mod_page"] != "missions" || len(missions) != 1 || !reflect.DeepEqual(missions[0], map[string]any{"map": maps[0], "kind": "draft"}) {
-		t.Fatalf("new_mod shows page %v, missions %v; the map is %s", report["mod_page"], report["missions"], maps[0])
+		t.Fatalf("add at mod shows page %v, missions %v; the map is %s", report["mod_page"], report["missions"], maps[0])
 	}
 	if e.Dirty() {
 		t.Fatal("the new mod is unsaved after New mod")
 	}
-	report = commandReport(t, must("set_popup_field", map[string]any{"key": ui.ModMapPlayKey, "value": "1"}))
+	report = commandReport(t, must("set", map[string]any{"at": "popup", "fields": map[string]any{ui.ModMapPlayKey: "1"}}))
 	stem := strings.TrimSuffix(path.Base(maps[0]), path.Ext(maps[0]))
 	want := map[string]any{"map": maps[0], "kind": "guest", "key": mod.RecordKey(stem, func(string) bool { return false })}
 	if missions, _ = report["missions"].([]any); len(missions) != 1 {

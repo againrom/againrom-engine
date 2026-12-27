@@ -72,7 +72,9 @@ type editorCommand struct {
 	args       []commandArg
 	opens      bool
 	window     bool
-	run        func(*MapEditor, json.RawMessage) (editorChange, error)
+	// page marks a set at a mod page, which answers the leave question.
+	page bool
+	run  func(*MapEditor, json.RawMessage) (editorChange, error)
 }
 
 // editorReader is a typed read of the open map through the window's readers.
@@ -197,14 +199,8 @@ func hasNull(v any) bool {
 
 // editorCommandRows is the table, in the order a map is built from nothing.
 func editorCommandRows() []editorCommand {
-	openCatalog := typedCommand("open_catalog_map", "Open the catalogue row named name, as Enter on it does; without name list the rows and change nothing",
-		[]commandArg{opt("name", textArg("Row text; omit to list rows")),
-			opt("discard", boolArg("Drop unsaved changes; default false"))},
-		(*MapEditor).decodeOpenCatalogMap, (*MapEditor).commandOpenCatalogMap)
-	openCatalog.opens = true
-	return append(append(recentCommands(), []editorCommand{
-		openCatalog,
-		mapCommand("paint", "Paint a stroke of cells or redraw a whole map. Read brushes for plane choices. "+
+	return []editorCommand{
+		mapCommand("paint", "Paint a stroke of cells or redraw a whole map. read brushes gives the plane choices. "+
 			"At height, set writes value at the first centre alone and slopes to the ground around it, or with flat at every covered cell. "+
 			"Without set, mode step adds value once to each covered cell, level brings all to the first centre's height plus value, "+
 			"smooth adds value at each centre, fading to the rim, and overlapping centres add up.", append([]commandArg{
@@ -215,65 +211,82 @@ func editorCommandRows() []editorCommand {
 			opt("variant", intArg("Variant from zero")), opt("pool", map[string]any{"type": "array", "items": map[string]any{"type": "integer"}}),
 			opt("mask", textArg("Ground to replace", brushMaskNames()...)), opt("set", boolArg("Set absolute height")), opt("flat", boolArg("Set every covered cell")),
 			opt("mode", textArg("Height change", "step", "level", "smooth")), opt("forest", forestArg()), opt("verbose", verboseArg())}, reliefArgs()...)),
-		mapCommand("add", "Create map, zones, a record kind, Stock, box, globals or a recipe at Sack/N or Stock/N. Read a kind with new first.", []commandArg{
-			req("at", textArg("Target")), opt("x", intArg("Cell x")), opt("y", intArg("Cell y")), opt("values", map[string]any{"type": "object"}),
+		mapCommand("add", "Create at an address: map, zones, a record kind, Stock, box, globals, a recipe at Sack/N or Stock/N, mod, mod/missions, mod/handout or mod/assets/KIND. A verbose read of the address gives the arguments it takes.", []commandArg{
+			req("at", textArg("Address")), opt("x", intArg("Cell x")), opt("y", intArg("Cell y")), opt("values", map[string]any{"type": "object"}),
 			opt("area", areaArg("Trap or box")), opt("trigger", intArg("Box trigger")), opt("unit", intArg("Stock owner")), opt("structure", intArg("Shop owner")), opt("item", intArg("Recipe item")),
 			opt("width", intArg("Map width")), opt("height", intArg("Map height")), opt("altitude", intArg("Initial height")), opt("multiplayer", boolArg("Multiplayer map")), opt("discard", boolArg("Discard unsaved changes")),
-			opt("parts", messagePartsArg()), opt("name", textArg("Trigger name")), opt("once", boolArg("Run once")), opt("conditions", triggerRowsArg(true)), opt("actions", triggerRowsArg(false))}),
-		mapCommand("set", "Edit a mod field, row, page batch, record or map property. For atomic batches at records or a kind use rule or records. Read the target first.", []commandArg{
+			opt("parts", messagePartsArg()), opt("name", textArg("Trigger name")), opt("once", boolArg("Run once")), opt("conditions", triggerRowsArg(true)), opt("actions", triggerRowsArg(false)),
+			opt("id", textArg("Mod id")), opt("title", textArg("Mod title")), opt("open_map", boolArg("Mod of the open map")), opt("path", textArg("Map or file")),
+			opt("kind", textArg("Kind of added map", "guest", "replace", "draft")), opt("number", intArg("Mission replaced")), opt("folder", textArg("Folder of maps")),
+			opt("town", intArg("Town chapter")), opt("building", textArg("Building add key")), opt("mission", intArg("Mission handed out")), opt("npc", intArg("Tavern visitor")),
+			opt("fields", addressFieldsArg()), opt("confirmed", boolArg("Answer the question asked"))}),
+		mapCommand("set", "Edit at an address: a mod field, row or page batch, mod/missions/KEY, mod/handout/PICK, the popup, a record or a map property. For atomic batches at records or a kind use rule or records. Read the address first.", []commandArg{
 			req("at", textArg("Address")), opt("fields", addressFieldsArg()), opt("rows", addressRowsArg()), opt("confirmed", boolArg("Confirm file replacement")),
 			opt("apply", boolArg("Popup transaction")), opt("cell", pairArg("Move the record too", 2)), opt("records", recordRefsArg("Explicit records")), opt("rule", recordRuleArg()), opt("dry", boolArg("Preview batch or resize")),
 			opt("width", intArg("Resize width")), opt("height", intArg("Resize height")), opt("anchor", textArg("Fixed point", resizeAnchors...)), opt("crop", boolArg("Allow crop")),
 			opt("x", intArg("Drop x")), opt("y", intArg("Drop y")), opt("units", map[string]any{"type": "array", "items": map[string]any{"type": "integer"}}), opt("group", intArg("Unit group, -1 allocates")),
 			opt("target", textArg("Goal target address")), opt("parts", messagePartsArg()), opt("page", intArg("Message page to attach to an action")), opt("nodes", dialogueNodesArg()),
 			opt("name", textArg("Trigger or variable name")), opt("once", boolArg("Run once")), opt("conditions", triggerRowsArg(true)), opt("actions", triggerRowsArg(false)),
-			opt("to", intArg("New variable number")), opt("on", boolArg("Switch value")), opt("extend", boolArg("Use extended script"))}),
-		mapCommand("move", "Move one record or zone to x,y, records or an area by a delta, or relocate variables. At selection a drag can partially succeed.", []commandArg{
-			req("at", textArg("Address")), opt("x", intArg("Cell x")), opt("y", intArg("Cell y")), opt("by", pairArg("Delta", 2)), opt("area", areaArg("Move objects")), opt("rule", recordRuleArg()), opt("records", recordRefsArg("Explicit records")), opt("dry", boolArg("Preview batch"))}),
-		mapCommand("remove", "Delete a record, zone, dialogue or batch. At selection keep individual refusals.", []commandArg{
-			req("at", textArg("Address")), opt("rule", recordRuleArg()), opt("records", recordRefsArg("Explicit records")), opt("dry", boolArg("Preview batch"))}),
-		mapCommand("copy", "Clone at x,y, duplicate a trigger, paste records or an area by corner, or copy between tabs by offset.", []commandArg{
+			opt("to", intArg("New variable number")), opt("on", boolArg("Switch value")), opt("extend", boolArg("Use extended script")),
+			opt("kind", textArg("Mission kind", ModMissionDraft, "guest", "replace", ModMissionCampaign)), opt("number", intArg("Mission number")), opt("after", intArg("Mission it follows")),
+			opt("successor", intArg("Next mission")), linkClassArg, linkSexArg}),
+		mapCommand("move", "Move at an address: one record or zone to x,y, records or an area by a delta, variables, a mission, or old mod files at mod/assets. At selection a drag can partially succeed.", []commandArg{
+			req("at", textArg("Address")), opt("x", intArg("Cell x")), opt("y", intArg("Cell y")), opt("by", pairArg("Delta", 2)), opt("area", areaArg("Move objects")), opt("rule", recordRuleArg()), opt("records", recordRefsArg("Explicit records")), opt("dry", boolArg("Preview batch")),
+			opt("number", intArg("Mission number")), opt("step", textArg("Mission row order", "up", "down")), opt("place", textArg("Graph place")), linkClassArg, linkSexArg}),
+		mapCommand("remove", "Delete at an address: a record, zone, dialogue, batch, mission or recent entry. At selection keep individual refusals.", []commandArg{
+			req("at", textArg("Address")), opt("rule", recordRuleArg()), opt("records", recordRefsArg("Explicit records")), opt("dry", boolArg("Preview batch")), opt("confirmed", boolArg("Answer the question asked"))}),
+		mapCommand("copy", "Copy at an address: clone a record at x,y, duplicate a trigger, paste records or an area by corner, copy between tabs by offset, rows of another mod's page, maps of another mod at mod/missions, or the open map into a mod at mod.", []commandArg{
 			req("at", textArg("Address")), opt("x", intArg("Paste x")), opt("y", intArg("Paste y")), opt("area", areaArg("Copy terrain and records")), opt("rule", recordRuleArg()), opt("records", recordRefsArg("Explicit records")),
-			opt("from", intArg("Source tab")), opt("to", intArg("Destination tab")), opt("offset", pairArg("Delta", 2)), opt("triggers", boolArg("Bring local triggers")), opt("dry", boolArg("Preview between tabs"))}),
-		typedCommand("select_group", "Recall group 1 to 9 and frame it, as the number keys do",
-			[]commandArg{req("group", intArg("Group"))},
-			(*MapEditor).decodeSelectGroup, (*MapEditor).commandSelectGroup),
+			opt("from", intArg("Source tab")), opt("to", intArg("Destination tab")), opt("offset", pairArg("Delta", 2)), opt("triggers", boolArg("Bring local triggers")), opt("dry", boolArg("Preview")),
+			opt("from_mod", textArg("Other mod folder")), opt("to_mod", textArg("Mod that takes the copy")), opt("maps", stringsArg("Maps to copy")), opt("keys", stringsArg("Rows to copy")),
+			opt("rename", map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"}}), opt("replace", boolArg("Replace held pictures"))}),
 		typedCommand("test_play", "Play the open map in the game as Test play (F5) does: the map as it stands, unsaved edits included; the map, its file and its history stay as they are. A report error refuses it and opens the report, as in the window. Warnings the notice before a test play lists refuse it unless confirmed is true, as the notice's play button does. Where the party window asks who plays, hero, party and standard are its choices: without party it plays the choice the window would open with; the result lists cards and rows",
 			[]commandArg{opt("hero", intArg("Kind of hero: 0 man fighter, 1 woman fighter, 2 man mage, 3 woman mage; default the party window's last")),
 				opt("party", testPartyArg()), opt("standard", boolArg("For a mission that declares its party: play that party, as the window's Standard does; default the window's last choice")),
 				opt("confirmed", boolArg("Play over the notice's warnings; default false"))},
 			(*MapEditor).decodeTestPlay, (*MapEditor).commandTestPlay),
-		typedCommand("undo", "Undo the last edit of the history the window shares", nil, (*MapEditor).decodeUndo, func(e *MapEditor, _ struct{}) (editorChange, error) { return e.commandHistory(false) }),
-		typedCommand("redo", "Redo the next edit of the history the window shares", nil, (*MapEditor).decodeRedo, func(e *MapEditor, _ struct{}) (editorChange, error) { return e.commandHistory(true) }),
+		typedCommand("undo", "Undo the last edit of the history the window shares; redo true redoes the next one", []commandArg{opt("redo", boolArg("Redo"))},
+			(*MapEditor).decodeUndo, (*MapEditor).commandHistory),
 		typedCommand("replace_text", "Search and replace a text over the open map's message pages (each part), its triggers' text fields, its dialogues (each node in every language and hero variant, and each reply) and the open mod's strings files, which hold the mission titles and briefings and every page's texts. "+
 			"Each hit is listed with scope, where, lang (none for a map text), old and new. A real call writes the changed pages, trigger fields and dialogues as set writes them, as one edit and one undo step of the map, and the changed strings as one more undo step of the mod; a part the map refuses refuses the call and nothing changes. dry lists the hits and changes nothing",
 			[]commandArg{req("find", textArg("The text to find, or with regex a regular expression")), req("replace", textArg("The text it becomes; with regex $1 names a group")),
 				opt("scope", textArg("What is searched; default all", textScopes...)), opt("lang", textArg("Only texts of this language code (en, ru); a map text, which has none, is then left")),
 				opt("regex", boolArg("find is a regular expression; default false")), opt("dry", boolArg("List the hits and change nothing; default false"))},
 			(*MapEditor).decodeReplaceText, (*MapEditor).commandReplaceText),
-		windowCommand("new_mod", "Create a mod as the mod window's (W) start page does: its id and title, then Create; W opens when it is not shown",
-			[]commandArg{req("id", textArg("Mod id, the new folder's name")), req("title", textArg("Mod title"))},
-			(*MapEditor).decodeNewMod, (*MapEditor).commandNewMod),
-		windowCommand("add_map_to_mod", "Add a map to the open mod as W's Maps page does: path is a map the page offers (maps/name.alm) or a map file of the computer, which Add maps copies in first; kind guest makes a guest mission, replace a replacement of mission number, draft adds the map alone. The result's map is the map's path in the mod",
-			[]commandArg{req("path", textArg("Map path in the mod, or a map file")), req("kind", textArg("What the map becomes", "guest", "replace", "draft")), opt("number", intArg("For replace: the mission number it replaces"))},
-			(*MapEditor).decodeAddMapToMod, (*MapEditor).commandAddMapToMod),
-		windowCommand("place_mission", "Change the kind and place of a map of the open mod as W's Maps page does on that mission: draft takes the mission row away and keeps the map, guest makes a guest mission played after the win of mission after, replace a replacement of campaign mission number, campaign a chain mission after mission after (the Graph page's place). The game's mod reader checks the change, the mission keeps its key, and the Graph page shows it at its new place. state's missions lists each map with its key, kind, number and after",
-			[]commandArg{req("mission", textArg("Mission key, or the map's path in the mod for a draft")), req("kind", textArg("What the map becomes", "draft", "guest", "replace", "campaign")),
-				opt("number", intArg("For replace: the campaign mission it replaces; for guest, campaign: the number it runs as")), opt("after", intArg("For guest, campaign: the mission whose win starts it")), linkClassArg, linkSexArg},
-			(*MapEditor).decodePlaceMission, (*MapEditor).commandPlaceMission),
-		windowCommand("press", "Press a control of the shown popup by its key, as a click does: state's buttons list each key with its field, value and caption; field and value pick one of several of a key",
-			[]commandArg{req("key", textArg("Control key")), opt("field", textArg("The field key of the control's row")), opt("value", textArg("The value a mod window row button carries"))},
-			(*MapEditor).decodePress, (*MapEditor).commandPress),
-		windowCommand("set_popup_field", "Set a field of the shown popup as the person does: a choice by its number or label from the field's drop-down, a text or number typed over the field; W applies it as Enter does, other popups keep it until apply is pressed. state's fields list the keys",
-			[]commandArg{req("key", textArg("Field key, as state's fields name it")), req("value", textArg("Choice number or label, or the text"))},
-			(*MapEditor).decodeSetPopupField, (*MapEditor).commandSetPopupField),
-		windowCommand("mod_page", "Show a page of the mod window (W) as its tab does; W opens when it is not shown. state's mod_pages lists the pages shown",
-			[]commandArg{req("name", textArg("Page name"))},
-			(*MapEditor).decodeModPage, (*MapEditor).commandModPage),
-		windowCommand("editor_mode", "Switch the window between the Map mode and the Mod mode, as the switch under the top bar does; state's home.mode is the mode shown. The tools work alike in both",
-			[]commandArg{req("mode", textArg("map or mod"))},
-			(*MapEditor).decodeMode, (*MapEditor).commandMode),
-	}...), append(modMissionCommands(), importModRowsCommand())...)
+		windowCommand("renumber", "Give a mission or a global of the open mod a new number as one edit. kind mission writes the Maps page's number field of its row, as move number at its mod/missions address does: a guest or added mission moves its chain and hand-outs with it and the graph shows it at the new number. kind global moves the Globals page's row (name, start value and notes stay), every script node of every map of the mod that names the global (checks and actions) and every hand-out row whose condition names it, as one undo step; the open map's nodes change in the editor and the other maps of the mod as drafts the next Save writes. A number another global holds or a map names is refused naming it, a number outside the globals' range is refused with the range, a node whose first slot is not a plain number (int, constant, X or Y) refuses the call naming its map, node and slot type, and a map open in another tab that names the global refuses the call. A game saved before the call loads the global at its default value, and the reply's note says so. dry (global only) lists the page row, each map with its node count and the hand-outs, and changes nothing",
+			[]commandArg{req("kind", textArg("What is renumbered", "mission", "global")), req("from", intArg("The number it has, as read mod/missions or the Globals page lists it")), req("to", intArg("The number it takes")),
+				opt("dry", boolArg("kind global: list what would move and change nothing"))},
+			(*MapEditor).decodeRenumber, (*MapEditor).commandRenumber),
+	}
+}
+
+// stringsArg is a non-empty list of strings.
+func stringsArg(help string) map[string]any {
+	return map[string]any{"type": "array", "minItems": 1, "description": help, "items": map[string]any{"type": "string"}}
+}
+
+// openArgs, saveArgs and keyArgs are the arguments of the tools of those
+// names, whose path, text and key forms the window takes itself.
+func openArgs() []commandArg {
+	return []commandArg{opt("path", textArg("Map path")), opt("at", textArg("Address")), opt("x", intArg("Cell x")), opt("y", intArg("Cell y")),
+		opt("discard", boolArg("Drop unsaved changes")), opt("verbose", verboseArg())}
+}
+
+func saveArgs() []commandArg {
+	return []commandArg{opt("at", textArg("mod or mod/package")), opt("path", textArg("Save as this path")), opt("output", textArg("Publish folder")),
+		opt("confirmed", boolArg("Answer the question asked")), opt("verbose", verboseArg())}
+}
+
+func keyArgs() []commandArg {
+	return []commandArg{opt("name", textArg("Window key")), opt("ctrl", boolArg("With Ctrl")), opt("shift", boolArg("With Shift")),
+		opt("text", textArg("Text typed into the focused field")), opt("button", textArg("Popup control key")),
+		opt("field", textArg("The control's row")), opt("value", textArg("The control's value")), opt("verbose", verboseArg())}
+}
+
+// routedCommands run the address forms of open, save and key.
+func routedCommands() []editorCommand {
+	return []editorCommand{mapCommand("open", "", openArgs()), mapCommand("save", "", saveArgs()),
+		windowCommand("key", "", keyArgs(), (*MapEditor).pressed, (*MapEditor).commandPress)}
 }
 
 // windowCommand is a row of the window's own controls: it needs no open map
@@ -885,7 +898,7 @@ func (e *MapEditor) decodeNewMap(raw json.RawMessage) (mapOpening, error) {
 
 // editorCommandArgs is the argument list of the command named name.
 func editorCommandArgs(name string) []commandArg {
-	for _, c := range editorCommandRows() {
+	for _, c := range append(editorCommandRows(), routedCommands()...) {
 		if c.name == name {
 			return c.args
 		}
@@ -1703,24 +1716,17 @@ func (e *MapEditor) decodeRandomize(raw json.RawMessage) (wholeMap, error) {
 	return wholeMap{Heights: true, Relief: r}, nil
 }
 
-func (e *MapEditor) decodeUndo(raw json.RawMessage) (struct{}, error) {
-	if _, err := decodeArgs[struct{}](raw, nil); err != nil {
-		return struct{}{}, err
+func (e *MapEditor) decodeUndo(raw json.RawMessage) (bool, error) {
+	a, err := decodeArgs[struct{ Redo bool }](raw, mapKeys("?redo"))
+	switch {
+	case err != nil:
+		return false, err
+	case !e.canStep(a.Redo) && a.Redo:
+		return false, words.Refuse("editor.refusal.there_nothing_redo")
+	case !e.canStep(a.Redo):
+		return false, words.Refuse("editor.refusal.there_nothing_undo")
 	}
-	if !e.canStep(false) {
-		return struct{}{}, words.Refuse("editor.refusal.there_nothing_undo")
-	}
-	return struct{}{}, nil
-}
-
-func (e *MapEditor) decodeRedo(raw json.RawMessage) (struct{}, error) {
-	if _, err := decodeArgs[struct{}](raw, nil); err != nil {
-		return struct{}{}, err
-	}
-	if !e.canStep(true) {
-		return struct{}{}, words.Refuse("editor.refusal.there_nothing_redo")
-	}
-	return struct{}{}, nil
+	return a.Redo, nil
 }
 
 // mcpRun applies the command for an MCP call. It refuses while a window
@@ -1740,7 +1746,7 @@ func (c editorCommand) mcpRun(e *MapEditor, raw json.RawMessage) (any, error) {
 		// A window command works the popup whose field holds the keyboard.
 		busy = nil
 	}
-	if busy != nil && c.window && c.name == "set" && e.modLeavePending() && e.pathDialog.pending == nil {
+	if busy != nil && c.page && e.modLeavePending() && e.pathDialog.pending == nil {
 		busy = nil
 	}
 	if busy != nil {
@@ -1781,24 +1787,33 @@ func (c editorCommand) mcpRun(e *MapEditor, raw json.RawMessage) (any, error) {
 	return addressAnswer(e.changeReport(before, ch, cells), prefix), nil
 }
 
-// addressed is c as the address in raw asks for it: a new map opens a map, a
-// mod page is the window's, and an address on another open map takes only the
-// fields of a record. The shown map's own tab prefix is left out of raw; the
-// address as written is answered too.
+// addressed is c as the address in raw asks for it: the address table says
+// what the verb needs there, a mod page is the window's, and an address on
+// another open map takes only the fields of a record. The shown map's own tab
+// prefix is left out of raw; the address as written is answered too.
 func (c editorCommand) addressed(e *MapEditor, raw json.RawMessage) (editorCommand, json.RawMessage, string, error) {
 	var m mapInput
 	var at string
 	if json.Unmarshal(raw, &m) != nil || json.Unmarshal(m["at"], &at) != nil {
 		return c, raw, "", nil
 	}
+	if isTabAddress(at) {
+		return c, raw, at, nil
+	}
 	view, rest, err := e.addressView(at)
 	if err != nil {
 		return c, raw, at, err
 	}
-	c.opens = c.name == "add" && rest == "map"
-	c.window = c.name == "set" && isModAddress(rest)
+	t, _, named := targetOf(rest)
+	v := t.verbs[c.name]
+	routed := named && v.run != nil
+	if routed {
+		c.opens, c.window = v.mode == openVerb, v.mode == windowVerb
+	}
+	c.page = !routed && c.name == "set" && isModAddress(rest)
+	c.window = c.window || c.page
 	switch {
-	case c.window || rest == at:
+	case c.page || rest == at:
 		return c, raw, at, nil
 	case view == nil:
 		return c, m.put("at", rest).raw(), at, nil

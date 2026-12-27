@@ -281,10 +281,6 @@ type pressArgs struct {
 	Value string
 }
 
-func (e *MapEditor) decodePress(raw json.RawMessage) (pressArgs, error) {
-	return decodeArgs[pressArgs](raw, editorCommandArgs("press"))
-}
-
 // commandPress clicks the shown control of key, of field and value where
 // given.
 func (e *MapEditor) commandPress(a pressArgs) (editorChange, error) {
@@ -354,7 +350,7 @@ type popupFieldArgs struct {
 }
 
 func (e *MapEditor) decodeSetPopupField(raw json.RawMessage) (popupFieldArgs, error) {
-	return decodeArgs[popupFieldArgs](raw, editorCommandArgs("set_popup_field"))
+	return decodeArgs[popupFieldArgs](raw, mapKeys("key value"))
 }
 
 // commandSetPopupField sets a field of the shown popup as the person does: a
@@ -494,7 +490,7 @@ func (e *MapEditor) NextModPage() error {
 }
 
 func (e *MapEditor) decodeModPage(raw json.RawMessage) (string, error) {
-	a, err := decodeArgs[struct{ Name string }](raw, editorCommandArgs("mod_page"))
+	a, err := decodeArgs[struct{ Name string }](raw, mapKeys("name"))
 	return a.Name, err
 }
 
@@ -540,7 +536,7 @@ type newModArgs struct {
 }
 
 func (e *MapEditor) decodeNewMod(raw json.RawMessage) (newModArgs, error) {
-	return decodeArgs[newModArgs](raw, editorCommandArgs("new_mod"))
+	return decodeArgs[newModArgs](raw, mapKeys("id title"))
 }
 
 // commandNewMod creates a mod as W's start page does: its id and title
@@ -575,7 +571,7 @@ type addMapArgs struct {
 }
 
 func (e *MapEditor) decodeAddMapToMod(raw json.RawMessage) (addMapArgs, error) {
-	a, err := decodeArgs[addMapArgs](raw, editorCommandArgs("add_map_to_mod"))
+	a, err := decodeArgs[addMapArgs](raw, mapKeys("path kind ?number"))
 	if err != nil {
 		return a, err
 	}
@@ -751,7 +747,7 @@ func (e *MapEditor) modMissionState() []map[string]any {
 }
 
 // modMissionRow is mission p as state's missions list it: its map, kind,
-// key, number and after; route adds the row's route as mod_missions gives
+// key, number and after; route adds the row's route as a read of the missions gives
 // it.
 func (e *MapEditor) modMissionRow(p ModMissionPlace, route bool) map[string]any {
 	row := map[string]any{"map": p.Map, "kind": p.Kind}
@@ -859,7 +855,7 @@ type missionPlaceArgs struct {
 }
 
 func (e *MapEditor) decodePlaceMission(raw json.RawMessage) (missionPlaceArgs, error) {
-	a, err := decodeArgs[missionPlaceArgs](raw, editorCommandArgs("place_mission"))
+	a, err := decodeArgs[missionPlaceArgs](raw, mapKeys("mission kind ?number ?after ?class ?sex"))
 	if err != nil {
 		return a, err
 	}

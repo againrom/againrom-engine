@@ -19,18 +19,18 @@ import (
 	"againrom/pkg/ui"
 )
 
-// modMissionsRead is mod_missions' answer.
+// modMissionsRead is the read's answer.
 func modMissionsRead(t *testing.T, must func(string, any) editormcp.Result) map[string]any {
 	t.Helper()
 	var out map[string]any
-	r := must("mod_missions", map[string]any{})
+	r := must("read", map[string]any{"at": "mod/missions"})
 	if len(r.Content) == 0 || json.Unmarshal([]byte(r.Content[0].Text), &out) != nil {
-		t.Fatalf("mod_missions answers %+v", r)
+		t.Fatalf("the read answers %+v", r)
 	}
 	return out
 }
 
-// readRow is the mission row of key in a mod_missions answer.
+// readRow is the mission row of key in a read answer.
 func readRow(t *testing.T, read map[string]any, key string) map[string]any {
 	t.Helper()
 	for _, r := range read["missions"].([]any) {
@@ -38,16 +38,16 @@ func readRow(t *testing.T, read map[string]any, key string) map[string]any {
 			return row
 		}
 	}
-	t.Fatalf("mod_missions lists no mission %s: %v", key, read["missions"])
+	t.Fatalf("the read lists no mission %s: %v", key, read["missions"])
 	return nil
 }
 
-// readGraphLines is the graph of a mod_missions answer in graphLines' words.
+// readGraphLines is the graph of a read answer in graphLines' words.
 func readGraphLines(t *testing.T, read map[string]any) []string {
 	t.Helper()
 	g, ok := read["graph"].(map[string]any)
 	if !ok {
-		t.Fatalf("mod_missions gives no graph: %v", read)
+		t.Fatalf("the read gives no graph: %v", read)
 	}
 	nodes := g["nodes"].([]any)
 	num := func(v any) int { f, _ := v.(float64); return int(f) }
@@ -104,7 +104,7 @@ func readGraphLines(t *testing.T, read map[string]any) []string {
 }
 
 // pageLinesWithoutHeroes is graphLines of page without the heroes an edge
-// holds for, which mod_missions names in words.
+// holds for, which the read names in words.
 func pageLinesWithoutHeroes(page ui.CampaignGraphPage) []string {
 	for i := range page.Edges {
 		page.Edges[i].Heroes = 0
@@ -112,13 +112,13 @@ func pageLinesWithoutHeroes(page ui.CampaignGraphPage) []string {
 	return graphLines(page)
 }
 
-// mod_missions gives the open mod's rows with their route and the graph the
+// The read gives the open mod's rows with their route and the graph the
 // Graph page draws: every node and edge of the page's own reader, the picks
 // of its towns and hand-outs, and a guest at its place.
 func TestModMissionsGivesTheRowsAndTheGraphThePageDraws(t *testing.T) {
 	_, e, s, _ := graphEditFixture(t, "")
 	_, must := editorMCP(t, e)
-	must("place_mission", map[string]any{"mission": "maps/detour.alm", "kind": "guest", "after": 20})
+	must("set", map[string]any{"at": "mod/missions/maps~1detour.alm", "kind": "guest", "after": 20})
 	read := modMissionsRead(t, must)
 	if first := readRow(t, read, "first"); first["kind"] != "campaign" || first["number"] != float64(10) || first["landing"] != float64(2) {
 		t.Fatalf("the campaign row reads %v", first)
@@ -129,7 +129,7 @@ func TestModMissionsGivesTheRowsAndTheGraphThePageDraws(t *testing.T) {
 	}
 	page := s.CampaignGraph()
 	if got, want := readGraphLines(t, read), pageLinesWithoutHeroes(page); !slices.Equal(got, want) {
-		t.Fatalf("mod_missions' graph\n%s\nthe page's\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+		t.Fatalf("the read's graph\n%s\nthe page's\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 	nodes := read["graph"].(map[string]any)["nodes"].([]any)
 	for i, n := range page.Nodes {
@@ -143,19 +143,19 @@ func TestModMissionsGivesTheRowsAndTheGraphThePageDraws(t *testing.T) {
 	}
 }
 
-// write_mission sets fields of one row, its adjust rows among them, as one
+// set sets fields of one row, its adjust rows among them, as one
 // draft step and one undo step; undo takes them back, and the saved
-// missions.toml loads in the game's mod reader as mod_missions showed it.
+// missions.toml loads in the game's mod reader as the read showed it.
 func TestWriteMissionTwoFieldsIsOneUndoStep(t *testing.T) {
 	_, e, s, dir := graphEditFixture(t, "")
 	_, must := editorMCP(t, e)
-	must("place_mission", map[string]any{"mission": "maps/detour.alm", "kind": "guest", "after": 20})
+	must("set", map[string]any{"at": "mod/missions/maps~1detour.alm", "kind": "guest", "after": 20})
 	// A new row plays the main party, whose purse is its own: a guest party
 	// takes gold.
-	must("write_mission", map[string]any{"mission": "detour", "fields": []any{map[string]any{"key": "landing", "value": "0"}}})
+	must("set", map[string]any{"at": "mod/missions/detour", "fields": []any{map[string]any{"key": "landing", "value": "0"}}})
 	before, steps := workspaceBytes(s.workspace), len(s.undoWorkspace)
 	gold := readRow(t, modMissionsRead(t, must), "detour")["gold"]
-	must("write_mission", map[string]any{"mission": "detour", "fields": []any{
+	must("set", map[string]any{"at": "mod/missions/detour", "fields": []any{
 		map[string]any{"key": "key", "value": "byway"}, map[string]any{"key": "gold", "value": "300"},
 		map[string]any{"key": "adjust.0.add", "value": ""}, map[string]any{"key": "adjust.0.body", "value": "+5"},
 		map[string]any{"key": "adjust.0.axe", "value": "40"}, map[string]any{"key": "adjust.0.wear", "value": "Wood Staff, Uncommon Dress"}}})
@@ -170,7 +170,7 @@ func TestWriteMissionTwoFieldsIsOneUndoStep(t *testing.T) {
 	if !bytes.Equal(workspaceBytes(s.workspace), before) || readRow(t, modMissionsRead(t, must), "detour")["gold"] != gold {
 		t.Fatal("one undo did not take both fields back")
 	}
-	must("redo", map[string]any{})
+	must("undo", map[string]any{"redo": true})
 	_ = e.Key("escape")
 	saveMod(t, e)
 	entries, err := mod.Resolve(filepath.Dir(dir), []string{filepath.Base(dir)})
@@ -189,15 +189,15 @@ func TestWriteMissionTwoFieldsIsOneUndoStep(t *testing.T) {
 	}
 }
 
-// move_mission renumbers a guest and link_missions unlinks the campaign
-// row's successor; each is one step and mod_missions' graph shows it.
+// move renumbers a guest and a link set unlinks the campaign
+// row's successor; each is one step and the read's graph shows it.
 func TestMoveAndLinkMissionChangeTheGraphRead(t *testing.T) {
 	_, e, s, _ := graphEditFixture(t, "")
 	_, must := editorMCP(t, e)
-	must("place_mission", map[string]any{"mission": "maps/detour.alm", "kind": "guest", "after": 20})
+	must("set", map[string]any{"at": "mod/missions/maps~1detour.alm", "kind": "guest", "after": 20})
 	start := readGraphLines(t, modMissionsRead(t, must))
 	steps := len(s.undoWorkspace)
-	must("move_mission", map[string]any{"mission": "detour", "number": 25})
+	must("move", map[string]any{"at": "mod/missions/detour", "number": 25})
 	moved := modMissionsRead(t, must)
 	if readRow(t, moved, "detour")["number"] != float64(25) || len(s.undoWorkspace) != steps+1 {
 		t.Fatalf("the move left %v in %d steps", readRow(t, moved, "detour"), len(s.undoWorkspace)-steps)
@@ -205,7 +205,7 @@ func TestMoveAndLinkMissionChangeTheGraphRead(t *testing.T) {
 	if n, ok := graphMissionOf(s, "detour"); !ok || n.Number != 25 || slices.Equal(start, readGraphLines(t, moved)) {
 		t.Fatalf("the graph read kept the old number: %+v", n)
 	}
-	must("link_missions", map[string]any{"mission": "first", "successor": -1})
+	must("set", map[string]any{"at": "mod/missions/first", "successor": -1})
 	linked := modMissionsRead(t, must)
 	if readRow(t, linked, "first")["successor"] != float64(-1) || len(s.undoWorkspace) != steps+2 {
 		t.Fatalf("the unlinked row reads %v", readRow(t, linked, "first"))
@@ -215,10 +215,10 @@ func TestMoveAndLinkMissionChangeTheGraphRead(t *testing.T) {
 		t.Fatalf("the graph read after the unlink:\n%s", strings.Join(lines, "\n"))
 	}
 	if !slices.Equal(lines, pageLinesWithoutHeroes(s.CampaignGraph())) {
-		t.Fatal("mod_missions' graph is not the page's after the unlink")
+		t.Fatal("the read's graph is not the page's after the unlink")
 	}
 	must("undo", map[string]any{})
-	must("move_mission", map[string]any{"mission": "detour", "place": "10"})
+	must("move", map[string]any{"at": "mod/missions/detour", "place": "10"})
 	placedRead := modMissionsRead(t, must)
 	placed := readRow(t, placedRead, "detour")
 	if placed["kind"] != "campaign" || len(s.undoWorkspace) != steps+2 {
@@ -228,7 +228,7 @@ func TestMoveAndLinkMissionChangeTheGraphRead(t *testing.T) {
 		t.Fatalf("the graph read shows no edge from mission 10 to the placed mission:\n%s", strings.Join(lines, "\n"))
 	}
 	// class links the mages alone; the fighters keep the placed mission.
-	must("link_missions", map[string]any{"mission": "first", "successor": 20, "class": "mage"})
+	must("set", map[string]any{"at": "mod/missions/first", "successor": 20, "class": "mage"})
 	want := []any{map[string]any{"mission": placed["number"], "class": "fighter"}, map[string]any{"mission": float64(20), "class": "mage"}}
 	if row := readRow(t, modMissionsRead(t, must), "first"); !reflect.DeepEqual(row["links"], want) || row["successor"] != nil {
 		t.Fatalf("the row linked for the mages reads %v, want %v", row, want)
@@ -241,21 +241,21 @@ func TestMoveAndLinkMissionChangeTheGraphRead(t *testing.T) {
 func TestMissionToolsRefuseAndLeaveTheModUnchanged(t *testing.T) {
 	_, e, s, _ := graphEditFixture(t, "")
 	tool, must := editorMCP(t, e)
-	must("place_mission", map[string]any{"mission": "maps/detour.alm", "kind": "guest", "after": 20})
-	must("write_mission", map[string]any{"mission": "detour", "fields": []any{map[string]any{"key": "landing", "value": "0"}}})
+	must("set", map[string]any{"at": "mod/missions/maps~1detour.alm", "kind": "guest", "after": 20})
+	must("set", map[string]any{"at": "mod/missions/detour", "fields": []any{map[string]any{"key": "landing", "value": "0"}}})
 	before, steps := workspaceBytes(s.workspace), len(s.undoWorkspace)
 	for _, c := range []struct {
 		name  string
 		args  map[string]any
 		words string
 	}{
-		{"write_mission", map[string]any{"mission": "detour", "fields": []any{map[string]any{"key": "gold", "value": "300"}, map[string]any{"key": "after", "value": "10"}}}, "not by a town"},
-		{"write_mission", map[string]any{"mission": "detour", "fields": []any{map[string]any{"key": "gold", "value": "300"}, map[string]any{"key": "chapter", "value": "4"}}}, "takes no value"},
-		{"write_mission", map[string]any{"mission": "detour", "fields": []any{map[string]any{"key": "title", "value": "x"}}}, "unknown package field"},
-		{"write_mission", map[string]any{"mission": "detour", "fields": []any{map[string]any{"key": "up", "value": ""}}}, "move_mission"},
-		{"move_mission", map[string]any{"mission": "first", "number": 99}, ""},
-		{"link_missions", map[string]any{"mission": "nosuch", "successor": -1}, "has no map nosuch"},
-		{"remove_mission", map[string]any{"mission": "detour", "confirmed": true}, "asks no question"},
+		{"set", map[string]any{"at": "mod/missions/detour", "fields": []any{map[string]any{"key": "gold", "value": "300"}, map[string]any{"key": "after", "value": "10"}}}, "not by a town"},
+		{"set", map[string]any{"at": "mod/missions/detour", "fields": []any{map[string]any{"key": "gold", "value": "300"}, map[string]any{"key": "chapter", "value": "4"}}}, "takes no value"},
+		{"set", map[string]any{"at": "mod/missions/detour", "fields": []any{map[string]any{"key": "title", "value": "x"}}}, "unknown package field"},
+		{"set", map[string]any{"at": "mod/missions/detour", "fields": []any{map[string]any{"key": "up", "value": ""}}}, "; move does it"},
+		{"move", map[string]any{"at": "mod/missions/first", "number": 99}, ""},
+		{"set", map[string]any{"at": "mod/missions/nosuch", "successor": -1}, "has no map nosuch"},
+		{"remove", map[string]any{"at": "mod/missions/detour", "confirmed": true}, "asks no question"},
 	} {
 		msg := toolError(t, tool(c.name, c.args))
 		if !strings.Contains(msg, c.words) {
@@ -267,32 +267,32 @@ func TestMissionToolsRefuseAndLeaveTheModUnchanged(t *testing.T) {
 	}
 }
 
-// remove_mission of a guest another guest follows asks the Maps page's
+// remove of a guest another guest follows asks the Maps page's
 // reconnect question and changes nothing; confirmed removes the row,
-// reconnects the follower and keeps the map as a draft. add_maps_from_folder
+// reconnects the follower and keeps the map as a draft. add of a folder
 // adds the follower's map from a folder of the computer.
 func TestRemoveMissionAsksBeforeItActs(t *testing.T) {
 	_, e, s, _ := graphEditFixture(t, "")
 	tool, must := editorMCP(t, e)
 	folder := t.TempDir()
 	writeFileAll(t, filepath.Join(folder, "spur.alm"), synth.ALM(synth.ALMOptions{Width: 24, Height: 24, Name: "spur"}))
-	added := commandReport(t, must("add_maps_from_folder", map[string]any{"folder": folder}))
+	added := commandReport(t, must("add", map[string]any{"at": "mod/missions", "folder": folder}))
 	if maps, _ := added["maps"].([]any); len(maps) != 1 || maps[0] != "maps/spur.alm" {
-		t.Fatalf("add_maps_from_folder added %v", added["maps"])
+		t.Fatalf("add of a folder added %v", added["maps"])
 	}
-	must("place_mission", map[string]any{"mission": "maps/detour.alm", "kind": "guest", "after": 20})
+	must("set", map[string]any{"at": "mod/missions/maps~1detour.alm", "kind": "guest", "after": 20})
 	number := readRow(t, modMissionsRead(t, must), "detour")["number"].(float64)
-	must("place_mission", map[string]any{"mission": "maps/spur.alm", "kind": "guest", "after": int(number)})
+	must("set", map[string]any{"at": "mod/missions/maps~1spur.alm", "kind": "guest", "after": int(number)})
 	before, steps := workspaceBytes(s.workspace), len(s.undoWorkspace)
-	asked := commandReport(t, must("remove_mission", map[string]any{"mission": "detour"}))
+	asked := commandReport(t, must("remove", map[string]any{"at": "mod/missions/detour"}))
 	asks, _ := asked["asks"].(map[string]any)
 	if asks == nil || asks["mission"] != "detour" || asks["key"] != "remove" || !strings.Contains(fmt.Sprint(asks["question"]), "reconnect") {
-		t.Fatalf("remove_mission asks %v", asked)
+		t.Fatalf("remove asks %v", asked)
 	}
 	if !bytes.Equal(before, workspaceBytes(s.workspace)) || len(s.undoWorkspace) != steps {
 		t.Fatal("the question changed the mod")
 	}
-	if msg := toolError(t, tool("remove_mission", map[string]any{"mission": "spur", "confirmed": true})); !strings.Contains(msg, "asks no question") {
+	if msg := toolError(t, tool("remove", map[string]any{"at": "mod/missions/spur", "confirmed": true})); !strings.Contains(msg, "asks no question") {
 		t.Fatalf("confirmed for another mission is refused with %q", msg)
 	}
 	removed := func(how string) {
@@ -313,13 +313,13 @@ func TestRemoveMissionAsksBeforeItActs(t *testing.T) {
 	if !bytes.Equal(before, workspaceBytes(s.workspace)) {
 		t.Fatal("undo did not bring the removed row back")
 	}
-	must("remove_mission", map[string]any{"mission": "detour"})
-	must("remove_mission", map[string]any{"mission": "detour", "confirmed": true})
+	must("remove", map[string]any{"at": "mod/missions/detour"})
+	must("remove", map[string]any{"at": "mod/missions/detour", "confirmed": true})
 	removed("remove_mission")
 }
 
-// write_handout sets two fields of one hand-out as one step and answers the
-// hand-out it leaves; write_town_offer adds a tavern hand-out to a town and
+// set at a hand-out sets two fields of one hand-out as one step and answers the
+// hand-out it leaves; add at mod/handout adds a tavern hand-out to a town and
 // sets its chapter as one step; a refused field leaves the mod unchanged.
 func TestWriteHandoutAndTownOfferAreOneStepEach(t *testing.T) {
 	e, s, _ := handoutEditFixture(t, "", "")
@@ -331,73 +331,72 @@ func TestWriteHandoutAndTownOfferAreOneStepEach(t *testing.T) {
 				return pick
 			}
 		}
-		t.Fatalf("mod_missions gives no pick %q", prefix)
+		t.Fatalf("the read gives no pick %q", prefix)
 		return ""
 	}
 	before, steps := workspaceBytes(s.workspace), len(s.undoWorkspace)
-	msg := toolError(t, tool("write_handout", map[string]any{"pick": pickOf("row shop"), "fields": []any{
+	msg := toolError(t, tool("set", map[string]any{"at": atHandout(pickOf("row shop")), "fields": []any{
 		map[string]any{"key": "won", "value": "20"}, map[string]any{"key": "town", "value": "2"}}}))
 	if !strings.Contains(msg, "town 2 is not a town of the catalog") || !bytes.Equal(before, workspaceBytes(s.workspace)) || len(s.undoWorkspace) != steps {
 		t.Fatalf("the refused town reads %q and changed the mod", msg)
 	}
-	left := commandReport(t, must("write_handout", map[string]any{"pick": pickOf("row school"), "fields": []any{
+	left := commandReport(t, must("set", map[string]any{"at": atHandout(pickOf("row school")), "fields": []any{
 		map[string]any{"key": "from", "value": "1"}, map[string]any{"key": "building", "value": "1"}}}))
 	if pick, _ := left["pick"].(string); !strings.HasPrefix(pick, "row shop") || len(s.undoWorkspace) != steps+1 {
-		t.Fatalf("write_handout left %v in %d steps", left["pick"], len(s.undoWorkspace)-steps)
+		t.Fatalf("set at a hand-out left %v in %d steps", left["pick"], len(s.undoWorkspace)-steps)
 	}
 	rows, _, err := s.handoutRows(s.workspace)
 	if err != nil || !slices.ContainsFunc(rows, func(r town.OfferRow) bool { return r.Place == "shop" && r.From == 30 && r.Topic == 32 }) {
 		t.Fatalf("the hand-outs after the write: %+v %v", rows, err)
 	}
-	made := commandReport(t, must("write_town_offer", map[string]any{"town": 30, "building": "tavern", "npc": 8, "mission": 32,
-		"fields": []any{map[string]any{"key": "chapter", "value": "40"}}}))
+	made := commandReport(t, must("add", map[string]any{"at": "mod/handout", "town": 30, "building": "tavern", "npc": 8, "mission": 32, "fields": []any{map[string]any{"key": "chapter", "value": "40"}}}))
 	if pick, _ := made["pick"].(string); !strings.HasPrefix(pick, "row tavern 1 40 8") || len(s.undoWorkspace) != steps+2 {
-		t.Fatalf("write_town_offer left %v in %d steps", made["pick"], len(s.undoWorkspace)-steps-1)
+		t.Fatalf("add at mod/handout left %v in %d steps", made["pick"], len(s.undoWorkspace)-steps-1)
 	}
 	if pickOf("row tavern 1 40 8") == "" {
 		t.Fatal("the graph shows no new hand-out")
 	}
 }
 
-// publish_mod over unsaved changes asks to save first; confirmed saves and
+// save at mod/package over unsaved changes asks to save first; confirmed saves and
 // writes the packed mod into the output folder. Published again, it asks to
 // replace the file; confirmed with no question pending is refused.
 func TestPublishModAsksAndPublishes(t *testing.T) {
 	_, e, _, dir := graphEditFixture(t, "")
 	tool, must := editorMCP(t, e)
-	must("place_mission", map[string]any{"mission": "maps/detour.alm", "kind": "guest", "after": 20})
-	if msg := toolError(t, tool("publish_mod", map[string]any{"confirmed": true})); !strings.Contains(msg, "asks no question") {
+	must("set", map[string]any{"at": "mod/missions/maps~1detour.alm", "kind": "guest", "after": 20})
+	if msg := toolError(t, tool("save", map[string]any{"at": "mod/package", "confirmed": true})); !strings.Contains(msg, "asks no question") {
 		t.Fatalf("confirmed with no question is refused with %q", msg)
 	}
 	out := t.TempDir()
-	asks, _ := commandReport(t, must("publish_mod", map[string]any{"output": out}))["asks"].(map[string]any)
+	asks, _ := commandReport(t, must("save", map[string]any{"at": "mod/package", "output": out}))["asks"].(map[string]any)
 	if asks["key"] != "publish-save" {
 		t.Fatalf("publish over unsaved changes asks %v", asks)
 	}
-	done := commandReport(t, must("publish_mod", map[string]any{"confirmed": true}))
+	done := commandReport(t, must("save", map[string]any{"at": "mod/package", "confirmed": true}))
 	packed := filepath.Join(out, mod.PackedName(filepath.Base(dir)))
 	if _, err := os.Stat(packed); err != nil || !strings.Contains(fmt.Sprint(done["published"]), packed) {
 		t.Fatalf("publish wrote %v (%v), reports %v", packed, err, done)
 	}
-	if asks, _ := commandReport(t, must("publish_mod", map[string]any{}))["asks"].(map[string]any); asks["key"] != "publish-replace" {
+	if asks, _ := commandReport(t, must("save", map[string]any{"at": "mod/package"}))["asks"].(map[string]any); asks["key"] != "publish-replace" {
 		t.Fatalf("publish over the packed file asks %v", asks)
 	}
-	must("publish_mod", map[string]any{"confirmed": true})
+	must("save", map[string]any{"at": "mod/package", "confirmed": true})
 }
 
 func TestPublishModConfirmedRefusesOtherOutput(t *testing.T) {
 	_, e, _, dir := graphEditFixture(t, "")
 	tool, must := editorMCP(t, e)
 	first, other := t.TempDir(), t.TempDir()
-	must("publish_mod", map[string]any{"output": first})
-	if asks, _ := commandReport(t, must("publish_mod", map[string]any{}))["asks"].(map[string]any); asks["key"] != "publish-replace" {
+	must("save", map[string]any{"at": "mod/package", "output": first})
+	if asks, _ := commandReport(t, must("save", map[string]any{"at": "mod/package"}))["asks"].(map[string]any); asks["key"] != "publish-replace" {
 		t.Fatalf("publish over the packed file asks %v", asks)
 	}
 	kept := filepath.Join(other, mod.PackedName(filepath.Base(dir)))
 	if err := os.WriteFile(kept, []byte("keep"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if msg := toolError(t, tool("publish_mod", map[string]any{"output": other, "confirmed": true})); msg == "" {
+	if msg := toolError(t, tool("save", map[string]any{"at": "mod/package", "output": other, "confirmed": true})); msg == "" {
 		t.Fatal("confirmed with another output is refused")
 	}
 	if b, err := os.ReadFile(kept); err != nil || string(b) != "keep" {

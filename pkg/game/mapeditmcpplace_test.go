@@ -38,18 +38,18 @@ func stateMissions(t *testing.T, r editormcp.Result) []any {
 	return missions
 }
 
-// A replacement moves to another campaign mission through place_mission and
+// A replacement moves to another campaign mission through a kind set and
 // keeps its key; the Graph page shows it there, the game's mod reader
 // refuses a number it refuses, and draft takes the row away again.
 func TestPlaceMissionMovesAReplacementTheGraphShows(t *testing.T) {
 	f, e, s, dir := graphEditFixture(t, "")
 	tool, must := editorMCP(t, e)
 	lang := "maps/detour.alm"
-	must("place_mission", map[string]any{"mission": lang, "kind": "replace", "number": 20})
+	must("set", map[string]any{"at": atMission(lang), "kind": "replace", "number": 20})
 	if n, ok := graphMissionOf(s, "detour"); !ok || n.Number != 20 {
 		t.Fatalf("the graph shows the replacement at %+v", n)
 	}
-	missions := stateMissions(t, must("place_mission", map[string]any{"mission": "detour", "kind": "replace", "number": 31}))
+	missions := stateMissions(t, must("set", map[string]any{"at": "mod/missions/detour", "kind": "replace", "number": 31}))
 	want := map[string]any{"key": "detour", "map": lang, "kind": "replace", "number": float64(31)}
 	if len(missions) < 2 || !reflect.DeepEqual(missions[1], want) {
 		t.Fatalf("state's missions %v, want %v second", missions, want)
@@ -58,7 +58,7 @@ func TestPlaceMissionMovesAReplacementTheGraphShows(t *testing.T) {
 		t.Fatalf("the graph shows the moved replacement at %+v", n)
 	}
 	for number, words := range map[int]string{99: "no mission of this install's campaign", 10: "is used again"} {
-		msg := toolError(t, tool("place_mission", map[string]any{"mission": "detour", "kind": "replace", "number": number}))
+		msg := toolError(t, tool("set", map[string]any{"at": "mod/missions/detour", "kind": "replace", "number": number}))
 		if !strings.Contains(msg, words) {
 			t.Fatalf("replacing %d is refused with %q", number, msg)
 		}
@@ -71,31 +71,31 @@ func TestPlaceMissionMovesAReplacementTheGraphShows(t *testing.T) {
 	if row, ok := rowOf(reopened(t, f, dir), lang); !ok || row.Key != "detour" || row.Kind != mod.MissionReplace || row.Number != 31 {
 		t.Fatalf("the saved row %+v", row)
 	}
-	missions = stateMissions(t, must("place_mission", map[string]any{"mission": "detour", "kind": "draft"}))
+	missions = stateMissions(t, must("set", map[string]any{"at": "mod/missions/detour", "kind": "draft"}))
 	draft := map[string]any{"map": lang, "kind": "draft"}
 	if _, ok := graphMissionOf(s, "detour"); ok || !slices.ContainsFunc(missions, func(m any) bool { return reflect.DeepEqual(m, draft) }) {
 		t.Fatalf("draft leaves the missions %v", missions)
 	}
 }
 
-// A guest mission moved to another number through place_mission keeps its
+// A guest mission moved to another number through a kind set keeps its
 // key, so a town save that waits for it finds it at the new number; the
 // Graph page shows it after the mission it follows, and an after the game's
 // reader refuses is refused.
 func TestPlaceMissionMovesAGuestThatKeepsItsKey(t *testing.T) {
 	f, e, s, dir := graphEditFixture(t, "")
 	tool, must := editorMCP(t, e)
-	must("place_mission", map[string]any{"mission": "maps/detour.alm", "kind": "guest", "after": 20})
+	must("set", map[string]any{"at": "mod/missions/maps~1detour.alm", "kind": "guest", "after": 20})
 	n, ok := graphMissionOf(s, "detour")
 	if !ok || n.GuestAfter != 20 || !n.AddedMark {
 		t.Fatalf("the graph shows the guest as %+v", n)
 	}
 	first := n.Number
-	must("place_mission", map[string]any{"mission": "detour", "kind": "guest", "number": 25})
+	must("set", map[string]any{"at": "mod/missions/detour", "kind": "guest", "number": 25})
 	if n, ok := graphMissionOf(s, "detour"); !ok || n.Number != 25 || n.GuestAfter != 20 {
 		t.Fatalf("the graph shows the moved guest as %+v", n)
 	}
-	if msg := toolError(t, tool("place_mission", map[string]any{"mission": "detour", "kind": "guest", "after": 10})); !strings.Contains(msg, "not by a town") {
+	if msg := toolError(t, tool("set", map[string]any{"at": "mod/missions/detour", "kind": "guest", "after": 10})); !strings.Contains(msg, "not by a town") {
 		t.Fatalf("a guest after mission 10 is refused with %q", msg)
 	}
 	_ = e.Key("escape")
@@ -121,15 +121,15 @@ func TestPlaceMissionKeepsTheMovedMissionsDialogues(t *testing.T) {
 		moves []map[string]any
 	}{
 		{"replacement number", []map[string]any{
-			{"mission": "maps/detour.alm", "kind": "replace", "number": 20},
-			{"mission": "detour", "kind": "replace", "number": 31},
+			{"at": "mod/missions/maps~1detour.alm", "kind": "replace", "number": 20},
+			{"at": "mod/missions/detour", "kind": "replace", "number": 31},
 		}},
 		{"draft to guest", []map[string]any{
-			{"mission": "maps/detour.alm", "kind": "guest", "after": 20},
+			{"at": "mod/missions/maps~1detour.alm", "kind": "guest", "after": 20},
 		}},
 		{"guest number", []map[string]any{
-			{"mission": "maps/detour.alm", "kind": "guest", "after": 20},
-			{"mission": "detour", "kind": "guest", "number": 25},
+			{"at": "mod/missions/maps~1detour.alm", "kind": "guest", "after": 20},
+			{"at": "mod/missions/detour", "kind": "guest", "number": 25},
 		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -151,7 +151,7 @@ func TestPlaceMissionKeepsTheMovedMissionsDialogues(t *testing.T) {
 			showGraph(t, e)
 			_, must := editorMCP(t, e)
 			for _, args := range c.moves {
-				must("place_mission", args)
+				must("set", args)
 			}
 			_ = e.Key("escape")
 			saveMod(t, e)
@@ -176,7 +176,7 @@ func TestPlaceMissionKeepsTheMovedMissionsDialogues(t *testing.T) {
 }
 
 // A language map (maps/{lang}/x.alm, one file per language) becomes a guest or
-// a replacement through place_mission, add_map_to_mod and the Maps page's
+// a replacement through a kind set, add at mod/missions and the Maps page's
 // make button; the saved row keeps the {lang} path and the game's mod reader
 // resolves it to each language's file. A refused number leaves the edit as it
 // was.
@@ -184,16 +184,16 @@ func TestLanguageMapBecomesAMissionTheReaderResolves(t *testing.T) {
 	const pattern = "maps/{lang}/detour.alm"
 	routes := map[string]func(t *testing.T, e *ui.MapEditor, s *mapInspectionEdits, must func(string, any) editormcp.Result){
 		"place guest": func(t *testing.T, e *ui.MapEditor, s *mapInspectionEdits, must func(string, any) editormcp.Result) {
-			must("place_mission", map[string]any{"mission": pattern, "kind": "guest", "after": 20})
+			must("set", map[string]any{"at": atMission(pattern), "kind": "guest", "after": 20})
 		},
 		"place replace": func(t *testing.T, e *ui.MapEditor, s *mapInspectionEdits, must func(string, any) editormcp.Result) {
-			must("place_mission", map[string]any{"mission": pattern, "kind": "replace", "number": 20})
+			must("set", map[string]any{"at": atMission(pattern), "kind": "replace", "number": 20})
 		},
 		"add guest": func(t *testing.T, e *ui.MapEditor, s *mapInspectionEdits, must func(string, any) editormcp.Result) {
-			must("add_map_to_mod", map[string]any{"path": pattern, "kind": "guest"})
+			must("add", map[string]any{"at": "mod/missions", "path": pattern, "kind": "guest"})
 		},
 		"add replace": func(t *testing.T, e *ui.MapEditor, s *mapInspectionEdits, must func(string, any) editormcp.Result) {
-			must("add_map_to_mod", map[string]any{"path": pattern, "kind": "replace", "number": 20})
+			must("add", map[string]any{"at": "mod/missions", "path": pattern, "kind": "replace", "number": 20})
 		},
 		"make button": func(t *testing.T, e *ui.MapEditor, s *mapInspectionEdits, must func(string, any) editormcp.Result) {
 			if _, err := s.SetWorkspaceField("package", "makemission", pattern); err != nil {
@@ -235,7 +235,7 @@ func TestLanguageMapBecomesAMissionTheReaderResolves(t *testing.T) {
 		_, e, s, _ := graphEditFixture(t, "")
 		tool, _ := editorMCP(t, e)
 		before := workspaceBytes(s.workspace)
-		msg := toolError(t, tool("place_mission", map[string]any{"mission": pattern, "kind": "replace", "number": 99}))
+		msg := toolError(t, tool("set", map[string]any{"at": atMission(pattern), "kind": "replace", "number": 99}))
 		if strings.Contains(msg, "has no map") || !strings.Contains(msg, "not a mission of this install's campaign") {
 			t.Fatalf("the refusal reads %q", msg)
 		}
