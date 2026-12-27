@@ -301,7 +301,7 @@ func (w *World) ordinaryEffect(ci, ti int, rule SpellRule, power int32) bool {
 	}
 	ids := w.summonIDs(rule, ci, ti)
 	applied := w.ordinaryEffectPayload(ci, ti, rule, power)
-	if applied {
+	if applied && payloadOf(rule) != payloadRaise {
 		ci, ti = w.summonIndices(ids, ci, ti)
 		w.pointAttribution(ci, ti, rule)
 	}
@@ -1150,10 +1150,18 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 	return true
 }
 
-func (w *World) finishControlSpiritCast(casterID EntityID, rule SpellRule, castFromX, castFromY int32, obs *castObs) {
-	ci := indexOfEntity(w.entities, casterID)
+func (w *World) takeRaisedIndex() int {
 	raised := w.burst.raised
 	w.burst.raised = nil
+	if raised == nil {
+		return -1
+	}
+	return indexOfEntity(w.entities, *raised)
+}
+
+func (w *World) finishControlSpiritCast(casterID EntityID, rule SpellRule, castFromX, castFromY int32, obs *castObs) {
+	ci := indexOfEntity(w.entities, casterID)
+	vi := w.takeRaisedIndex()
 	if ci < 0 {
 		return
 	}
@@ -1162,10 +1170,7 @@ func (w *World) finishControlSpiritCast(casterID EntityID, rule SpellRule, castF
 	} else {
 		w.markBookCaster(ci, rule)
 	}
-	if raised == nil {
-		return
-	}
-	if vi := indexOfEntity(w.entities, *raised); vi >= 0 {
+	if vi >= 0 {
 		w.markSpellEffect(vi, rule.ID)
 		obs.recordFrom(w, ci, vi, rule, false, castFromX, castFromY)
 	}

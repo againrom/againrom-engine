@@ -272,8 +272,15 @@ func (w *World) applySpellDelivery(d spellDelivery, obs *castObs) {
 		return
 	}
 	ids := w.summonIDs(d.Rule, ci, ti)
-	if w.ordinaryEffect(ci, ti, d.Rule, d.Power) {
+	if !w.ordinaryEffect(ci, ti, d.Rule, d.Power) {
+		return
+	}
+	if payloadOf(d.Rule) == payloadRaise {
+		ti = w.takeRaisedIndex()
+	} else {
 		_, ti = w.summonIndices(ids, ci, ti)
+	}
+	if ti >= 0 {
 		w.markSpellEffect(ti, d.Rule.ID)
 	}
 }

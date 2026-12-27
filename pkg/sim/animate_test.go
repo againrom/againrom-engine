@@ -183,6 +183,19 @@ func TestSecondAnimatePicksKindBeforeListOrderAndSkipsUndeadTypes(t *testing.T) 
 	}
 }
 
+func TestSecondAnimateDeliveryMarksOnlyTheRaisedUnit(t *testing.T) {
+	other := spEnt(3, 21, 21)
+	other.Owner = 5
+	w := animateWorld(t, animateCorpse(2, 2), other)
+	w.applySpellDelivery(w.pointDelivery(0, 1, w.spells[0], 17), nil)
+	if got := spAt(t, w, other.ID); got.SpellFX != 0 || got.HasKillCredit || w.relations.Hostile(7, other.Owner) {
+		t.Fatalf("unrelated unit marked or hit by Animate Dead: mark %d, attacker %d", got.SpellFXSpell, got.KillCreditSource)
+	}
+	if raised := spAt(t, w, 4); raised.SpellFXSpell != 22 || raised.HasKillCredit {
+		t.Fatalf("raised unit: mark %d, attacker %d", raised.SpellFXSpell, raised.KillCreditSource)
+	}
+}
+
 func TestSecondAnimateFailedPlacementConsumesCorpseAndPooledUnit(t *testing.T) {
 	blocker := spEnt(4, 16, 16)
 	blocker.TokenSize = 1
