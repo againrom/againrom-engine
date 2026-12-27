@@ -23,6 +23,7 @@ The newest three releases stand here. Older ones are kept word for word in
 ### For players
 
 - [ROM2] Loading a mission save of the original game and saving it again no longer changes the items your heroes carry.
+- [BASE] On the starter's page of advanced settings the hint or error under the list no longer sits against the last setting.
 
 ## 0.182.0
 

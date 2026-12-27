@@ -76,6 +76,9 @@ func TestPagesInEveryState(t *testing.T) {
 						if it.kind != iWord || it.act == backTo && it.text == "○" {
 							continue
 						}
+						if a.view == viewAllSettings && it.word.y < tipY && it.word.y > tipY-26 {
+							t.Errorf("%s: %q at %d stands less than a row above the line under the page at %d", at, it.text, it.word.y, tipY)
+						}
 						if ink := frontInk(it); !ink.In(sheet) {
 							t.Errorf("%s: %q leaves the sheet at %v", at, it.text, ink)
 						}
