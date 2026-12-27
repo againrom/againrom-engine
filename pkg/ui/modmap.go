@@ -20,6 +20,7 @@ type modHUDLine struct {
 type modMapHost interface {
 	modButtons(*Viewer) windowSpec
 	modHUD(*Viewer) (*image.RGBA, image.Point, bool)
+	modTip(*Viewer, image.Point) tooltipTarget
 }
 
 type mapOverlay struct {
@@ -83,55 +84,63 @@ func (a *App) updateModLines(v *Viewer) {
 
 var mapPlaces = []string{"panel", "hero", "inventory", "book"}
 
+func (v *Viewer) modFloor() int {
+	floor := v.frameH
+	if pack, _, ok := v.packBarShown(); ok {
+		floor = min(floor, pack.Min.Y)
+	}
+	if book, _, ok := v.spellbookBar(); ok {
+		floor = min(floor, book.Min.Y)
+	}
+	return floor
+}
+
+// modPlaceRect is where the button of a map place stands: here says the place
+// shows, room that the button fits above the bars.
+func (v *Viewer) modPlaceRect(place string) (rect image.Rectangle, here, room bool) {
+	floor := v.modFloor()
+	x, y := v.frameW-sidebarWidth-4, hudMinimapReserve-modEntryH-2
+	switch place {
+	case "hero":
+		pane, ok := v.dollBox()
+		if !ok {
+			return image.Rectangle{}, false, false
+		}
+		x, y = pane.Min.X-characterPaneSeamW, pane.Min.Y+4
+	case "inventory":
+		if _, _, ok := v.packBarShown(); !ok {
+			return image.Rectangle{}, false, false
+		}
+		x, y = modEntryW+4, floor-modEntryPitch
+	case "book":
+		if _, _, ok := v.spellbookBar(); !ok {
+			return image.Rectangle{}, false, false
+		}
+		y = floor - modEntryPitch
+	}
+	rect = image.Rect(x-modEntryW, y, x, y+modEntryH)
+	return rect, true, clearIn(image.Rect(0, 0, v.frameW, floor), rect, image.Rectangle{})
+}
+
 func (a *App) modButtons(v *Viewer) windowSpec {
 	w := windowSpec{Sound: a.controlClick}
 	if v.popupOpen() || v.goldModalOpen() || v.questsShown() || a.cheatChatOpen() {
 		return w
 	}
 	tip := v.MissionTip()
-	right := v.frameW - sidebarWidth - 4
-	pack, _, packOK := v.packBarShown()
-	book, _, bookOK := v.spellbookBar()
-	floor := v.frameH
-	if packOK {
-		floor = min(floor, pack.Min.Y)
-	}
-	if bookOK {
-		floor = min(floor, book.Min.Y)
-	}
 	var taken image.Rectangle
 	if tip.Showing() {
 		taken = tip.Rect
 	}
-	view := image.Rect(0, 0, v.frameW, floor)
+	view := image.Rect(0, 0, v.frameW, v.modFloor())
 	for i, place := range mapPlaces {
 		if len(a.flow.placeEntries(place)) == 0 {
 			continue
 		}
-		x, y := right, hudMinimapReserve-modEntryH-2
-		switch place {
-		case "hero":
-			pane, ok := v.dollBox()
-			if !ok {
-				continue
-			}
-			x, y = pane.Min.X-characterPaneSeamW, pane.Min.Y+4
-		case "inventory":
-			if !packOK {
-				continue
-			}
-			x, y = modEntryW+4, floor-modEntryPitch
-		case "book":
-			if !bookOK {
-				continue
-			}
-			x, y = right, floor-modEntryPitch
+		rect, here, room := v.modPlaceRect(place)
+		if here && room && clearIn(view, rect, taken) {
+			w.Controls = append(w.Controls, controlSpec{ID: i + 1, Rect: rect})
 		}
-		rect := image.Rect(x-modEntryW, y, x, y+modEntryH)
-		if !clearIn(view, rect, taken) {
-			continue
-		}
-		w.Controls = append(w.Controls, controlSpec{ID: i + 1, Rect: rect})
 	}
 	return w
 }
@@ -244,11 +253,7 @@ func (a *App) modHUD(v *Viewer) (*image.RGBA, image.Point, bool) {
 	key := modHUDKey{lines: lines, bounds: bounds, width: width}
 	for _, c := range w.Controls {
 		rect := c.Rect.Sub(bounds.Min)
-		ids := f.placeEntries(mapPlaces[c.ID-1])
-		label := f.modEntryLabel(f.groupIndex(ids))
-		if a.modMeasure(label) > rect.Dx()-16 {
-			label = f.word("menu.mods")
-		}
+		label, _, _ := a.modButtonCaption(mapPlaces[c.ID-1], c.Rect)
 		over := o.hover == c.ID
 		key.buttons = append(key.buttons, pushButton{Rect: rect, Label: f.menuText(label), Literal: true, Hover: over, Inside: over, Pressed: o.press.Pressed(c.ID)})
 	}
@@ -284,3 +289,7 @@ func (a *App) modHUDPicture(key modHUDKey) *image.RGBA {
 	}
 	return pic
 }
+
+// NoteSettingDropped tells the open mod page that an order of a live setting
+// did not apply.
+func (v *Viewer) NoteSettingDropped() { v.settingDropped = true }

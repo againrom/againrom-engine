@@ -17,6 +17,7 @@ func (mw *mapWorld) modSnapshot(id uint32, one bool) (uint64, modui.Snapshot) {
 		if e, ok := w.Entity(sim.EntityID(id)); ok && k >= 0 && !e.Dead() && e.Owner == mw.localSlot && sim.InPersistBand(e.TypeID) {
 			snap.Hero = rules.Unit{ID: id, HP: e.HP, MaxHP: e.MaxHP, Mana: e.Mana}
 			snap.HasHero, snap.Mage = true, mw.mission.party[k].Mage
+			snap.Gear = mw.heroGear(e, k)
 		}
 	}
 	if n := len(w.Rules().LiveFields()); n > 0 {

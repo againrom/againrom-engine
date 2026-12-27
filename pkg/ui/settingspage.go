@@ -2,6 +2,8 @@ package ui
 
 import (
 	"image"
+	"image/draw"
+	"strings"
 
 	"againrom/pkg/modui"
 	"againrom/pkg/render/debugtext"
@@ -26,6 +28,8 @@ type settingsPage struct {
 	notice image.Rectangle
 	// enterOK: Enter presses OK unless a push button has the focus.
 	enterOK bool
+	// focusHint puts the focused control's hint in the notice.
+	focusHint bool
 }
 
 // at is a menu row's control: a push button with the row's words at the row's
@@ -109,6 +113,8 @@ const (
 	settingsField
 	settingsTabs
 	settingsDropdown
+	// settingsCell is an item, a spell or a portrait, which the player reads.
+	settingsCell
 )
 
 // settingsBarInset is a settingsBar label's offset from the bar's left edge.
@@ -157,6 +163,30 @@ type settingsControl struct {
 	picked func()
 	// activate replaces choosing the row when a push button activates.
 	activate func(p image.Point)
+	// paint draws a cell; tip is its hint, shown as an item's when item.
+	paint func(dst *image.RGBA, r image.Rectangle, focused bool)
+	tip   []string
+	item  bool
+	// row, part and band name a control of a mod page from one layout to the
+	// next, and the row of the page it stands in.
+	row        *modui.Row
+	part, band int
+	draft      *fieldDraft
+	// view is the body a scrolling page cuts this control at, empty on a
+	// still page; frame is the control's row as scrolled.
+	view, frame image.Rectangle
+	// key names a control of a mod page from one filling to the next; keep
+	// ends the edit of a field that lost the focus.
+	key  string
+	keep func()
+}
+
+// area is the part of r the page shows of this control.
+func (c settingsControl) area(r image.Rectangle) image.Rectangle {
+	if c.view.Empty() {
+		return r
+	}
+	return r.Intersect(c.view)
 }
 
 // settingsHold is the control a held button began on, its row plus one,
@@ -221,12 +251,31 @@ func (a *App) settingsPicture(p settingsPage) *image.RGBA {
 	pointer, pointerOK := a.pointerFrame()
 	m := p.layout(a)
 	popup := -1
+	// Controls of a scrolling body are drawn on a copy, and only the body is
+	// taken back from it.
+	var cut *image.RGBA
+	var view image.Rectangle
 	for i, c := range m.controls {
 		if c.drop != nil && c.drop.Open {
 			popup = i
 			continue
 		}
-		a.drawSettingsControl(dst, c, i, m.focus != nil && i == m.focus.Selection() && !c.quiet, pointer, pointerOK)
+		into, over := dst, pointerOK
+		if !c.view.Empty() {
+			if c.frame.Intersect(c.view).Empty() {
+				continue
+			}
+			if cut == nil {
+				cut, view = image.NewRGBA(dst.Bounds()), c.view
+				copy(cut.Pix, dst.Pix)
+			}
+			_, on := (controlLayout{{rect: c.view}}).under(pointer)
+			into, over = cut, pointerOK && on
+		}
+		a.drawSettingsControl(into, c, i, m.focus != nil && i == m.focus.Selection() && !c.quiet, pointer, over)
+	}
+	if cut != nil {
+		draw.Draw(dst, view, cut, view.Min, draw.Src)
 	}
 	if p.scroll != nil {
 		if owner, ok := p.scroll(a); ok {
@@ -234,7 +283,15 @@ func (a *App) settingsPicture(p settingsPage) *image.RGBA {
 		}
 	}
 	if !p.notice.Empty() {
-		for i, line := range noticeFlowLines(font, f.msg, p.notice.Dx()) {
+		note := f.msg
+		if at := m.focus; note == "" && p.focusHint && at != nil && at.Selection() >= 0 && at.Selection() < len(m.controls) {
+			c := m.controls[at.Selection()]
+			if note = c.hint; len(c.tip) > 0 {
+				note = strings.Join(c.tip, "  ")
+			}
+			note = strings.ReplaceAll(note, "#", " ")
+		}
+		for i, line := range noticeFlowLines(font, note, p.notice.Dx()) {
 			if i == 2 {
 				break
 			}
@@ -277,7 +334,12 @@ func (a *App) drawSettingsControl(dst *image.RGBA, c settingsControl, row int, f
 			drawEditField(dst, e, func(at image.Point) {
 				font.Draw(dst.SubImage(r.Inset(2)).(*image.RGBA), label, at.X, at.Y, gameMenuText)
 			})
+			if c.disabled {
+				dimDisabledRow(dst, r, since)
+			}
 		}
+	case settingsCell:
+		c.paint(dst, r, focused)
 	case settingsHeading, settingsValue:
 		at := r.Min
 		if c.kind == settingsHeading {
@@ -445,6 +507,16 @@ func (a *App) settingsKey(m settingsForm, in appInput) bool {
 		m.focus.Select(a.formWindow(m).walk(at, by))
 		return true
 	}
+	if (in.Left || in.Right) && c.band != 0 {
+		by := 1
+		if in.Left {
+			by = -1
+		}
+		if i, ok := bandStep(m.controls, at, by); ok {
+			m.focus.Select(i)
+		}
+		return true
+	}
 	if c.kind == settingsList && c.list != nil && (in.Up || in.Down || in.PageUp || in.PageDown || in.Home || in.End) {
 		switch {
 		case listKey(c.list, in.Up, in.Down, in.PageUp, in.PageDown):
@@ -547,7 +619,11 @@ func (a *App) settingsPointer(p settingsPage, m settingsForm, in appInput) {
 	controls := m.controls
 	window := a.formWindow(m)
 	moved := h.place.moved(in, pt)
-	if moved && inFrame && !in.PrimaryPressed && !in.PrimaryReleased && !in.Viewer.PrimaryDown {
+	// A field keeps the focus until a press or Tab: a nudge of the pointer
+	// neither loses letters nor ends a half typed number.
+	at := m.focus.Selection()
+	typing := at >= 0 && at < len(controls) && controls[at].draft != nil
+	if moved && !typing && inFrame && !in.PrimaryPressed && !in.PrimaryReleased && !in.Viewer.PrimaryDown {
 		if i, ok := window.at(pt, inFrame); ok {
 			m.focus.Select(i)
 		}
@@ -556,11 +632,14 @@ func (a *App) settingsPointer(p settingsPage, m settingsForm, in appInput) {
 		if c.kind != settingsList || c.list == nil {
 			continue
 		}
-		if inFrame && pt.In(c.rect) && wheeled(in) {
+		if inFrame && pt.In(c.area(c.rect)) && wheeled(in) {
 			c.list.Move(settingsPageList.WheelStep(in))
 			if c.picked != nil && m.walkArrows {
 				c.picked()
 			}
+		}
+		if !h.bar.active() && !pt.In(c.area(c.rect)) {
+			continue
 		}
 		owner := listOwner(c.box, c.list)
 		if h.bar.drive(&owner, pt, inFrame, in) != barNone {
@@ -606,6 +685,8 @@ func (a *App) settingsPointer(p settingsPage, m settingsForm, in appInput) {
 			case settingsField:
 				m.focus.Select(i)
 				a.placeSettingsCaret(c, pt)
+			case settingsCell:
+				m.focus.Select(i)
 			case settingsCheck:
 				m.focus.Select(i)
 				window.ask(i)
@@ -716,7 +797,7 @@ func (a *App) formWindow(m settingsForm) windowSpec {
 	for i, c := range m.controls {
 		row := controlSpec{ID: i, Disabled: c.kind < settingsCheck || c.disabled, Field: c.kind == settingsList && !c.openOnRelease || c.kind == settingsField}
 		if !row.Disabled {
-			row.Rect = c.hit()
+			row.Rect = c.area(c.hit())
 		}
 		s.Controls = append(s.Controls, row)
 	}

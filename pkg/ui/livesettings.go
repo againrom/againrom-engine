@@ -42,7 +42,11 @@ func (f *flow) pageOption(r modui.Row) LiveOption {
 			return o
 		}
 	}
-	return LiveOption{Mod: mod, Key: r.ID, Label: r.Label, Boolean: r.Kind == "check", Min: r.Min, Max: r.Max, Value: r.Value}
+	o := LiveOption{Mod: mod, Key: r.ID, Label: r.Label, Boolean: r.Kind == "check", Min: r.Min, Max: r.Max, Value: r.Value}
+	if r.Kind == "select" || r.Kind == "radio" {
+		o.Choices = r.Labels
+	}
+	return o
 }
 
 func (f *flow) changeLive(mod string, r modui.Row) {
@@ -134,28 +138,7 @@ func (a *App) liveRows(page *livePage, g dialogGeometry, close settingsControl) 
 		}
 		c := settingsControl{kind: settingsDropdown, rect: g.Rect(width/2, y, width-32, y+26), disabled: o.Set == nil, hint: f.menuText(label), literal: true}
 		rows = append(rows, settingsControl{kind: settingsValue, rect: g.Rect(32, y, width/2-4, y+26), label: a.fitModText(label, width/2-42), hint: c.hint})
-		d := page.drops[i]
-		if d == nil {
-			items := make([]PickerRow, len(o.Choices))
-			for j, s := range o.Choices {
-				items[j] = PickerRow{Text: f.menuText(a.fitModText(s, c.rect.Dx()-36)), Choosable: true}
-			}
-			d = &dropdown{List: NewPicker(items)}
-			page.drops[i] = d
-		}
-		if c.disabled {
-			d.Open = false
-		}
-		if !d.Open {
-			d.List.Select(o.Value)
-		}
-		c.drop = d
-		c.set = func(n int) int {
-			if o.Set != nil {
-				o.Set(n)
-			}
-			return n
-		}
+		c, page.drops[i] = a.choiceDrop(o, o.Choices, c, page.drops[i])
 		rows = append(rows, c)
 	}
 	if len(opts) > count {

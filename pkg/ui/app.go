@@ -1578,6 +1578,10 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 		return false
 	}
 	if in.Escape {
+		if a.cancelModEdit() {
+			a.holdUnderModPage(in, now)
+			return false
+		}
 		// The open Drop Gold editor owns Escape as its cancel.
 		if v := a.flow.viewer; v != nil && a.flow.screen == ScreenMap && v.goldModalOpen() && !in.Unfocused {
 			v.cancelGold()
@@ -1656,6 +1660,10 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 	// across every destination a notice can choose: did THIS statement change
 	// what viewer is adopted.
 	viewer := a.flow.viewer
+	if viewer != nil && a.flow.modUI.dynamic != nil && a.flow.resumeModPage() {
+		a.holdModMap(in, now)
+		return false
+	}
 	if viewer != nil && a.flow.modUI.dynamic != nil && a.stepModOverlay(viewer, in) {
 		if a.flow.screen == ScreenMap {
 			a.holdModMap(in, now)

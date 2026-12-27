@@ -151,10 +151,11 @@ func (a *App) SetModScreens(screens []ModScreen, views ...modui.Entry) error {
 }
 
 // modScreenIndexes lists the screens placed in a menu, in registration order.
+// The game menu also takes the entries of map buttons with no room.
 func (f *flow) modScreenIndexes(game bool) []int {
 	var out []int
 	for i, s := range f.modUI.screens {
-		if game && s.Game || !game && s.Main {
+		if game && (s.Game || f.modRoomless(s.Entry)) || !game && s.Main {
 			out = append(out, i)
 		}
 	}
@@ -226,6 +227,9 @@ func (f *flow) openModScreen(i int, back Screen, row int) {
 
 func (f *flow) openModGroup(i int, back Screen, row int, place string) {
 	m := &f.modUI
+	if m.dynamic != nil {
+		m.dynamic.suspended = nil
+	}
 	m.back, m.returnRow, m.returnPage = back, row, f.menuPage
 	m.list, m.entries = nil, nil
 	if i == len(m.screens) {
@@ -323,8 +327,12 @@ const (
 // modLine is one drawn line of a screen body: text at the left, and for a table
 // row the value at the start of the right column.
 type modLine struct {
-	control     *modui.Row
-	span        int
+	control *modui.Row
+	span    int
+	// x and w are a column of a row inside the reading area, w zero the whole
+	// width; beside is the next column's line on the same line.
+	x, w, band  int
+	beside      *modLine
 	left, right string
 	hint        string
 	indent      bool
@@ -364,10 +372,15 @@ func (a *App) modTextLines(s string, width int) []string {
 // modLines lays the open screen's body out as lines.
 func (a *App) modLines(s ModScreen) []modLine {
 	width := a.flow.modDialog().readingArea().Dx()
-	var lines []modLine
 	if s.Entry != nil {
-		return a.viewLines(a.flow.modUI.dynamic.page.Children)
+		a.flow.modUI.dynamic.bands = 0
+		return a.viewLines(a.flow.modUI.dynamic.page.Children, width)
 	}
+	return a.modLinesIn(s, width)
+}
+
+func (a *App) modLinesIn(s ModScreen, width int) []modLine {
+	var lines []modLine
 	switch s.Kind {
 	case ModScreenInfo:
 		for i, p := range s.Paragraphs {
@@ -462,7 +475,7 @@ func (f *flow) modPage() settingsPage {
 	g := f.modDialog()
 	p := settingsPage{dialog: g, focus: m.focus, backdrop: true}
 	body := g.readingArea()
-	close := settingsControl{kind: settingsPush, rect: g.closeButton(), literal: true, label: f.menuWord("menu.mod_close"), commit: f.closeModScreen}
+	close := settingsControl{kind: settingsPush, rect: g.closeButton(), literal: true, label: f.menuWord("menu.mod_close"), commit: f.closeModScreen, key: "close"}
 	if m.live != nil {
 		p.title, p.titleSpan = f.menuWord("menu.mods"), g.Body().Dx()
 		p.rows = func(a *App) []settingsControl { return a.liveRows(m.live, g, close) }
@@ -512,28 +525,51 @@ func (f *flow) modPage() settingsPage {
 		if s.Mod == "" {
 			close.label, close.quiet = a.modBackCaption(), true
 		}
+		if s.Entry != nil {
+			close.commit = func() {
+				a.settleModEdits(true)
+				f.closeModScreen()
+			}
+		}
 		title := g.Rect(48, 40, g.Body().Dx()-48, 72)
 		rows := []settingsControl{{kind: settingsHeading, rect: title, label: a.fitModText(s.Title, title.Dx()), hint: f.menuText(s.Title)}}
 		lines := a.pageLines()
 		top := min(m.top, a.modMaxTop())
 		pitch := a.modLineHeight()
-		for i, l := range lines[top:min(top+a.modVisibleLines(), len(lines))] {
-			y := body.Min.Y + i*pitch
-			if l.span < 0 {
-				continue
-			}
-			if l.control != nil {
-				if y+l.span*pitch <= body.Max.Y {
-					rows = append(rows, a.viewControl(*l.control, image.Rect(body.Min.X, y, body.Max.X, y+l.span*pitch), len(rows)))
+		// A script window keeps every row in the layout, so focus and edits
+		// hold while the body scrolls; its controls are cut at the body's edge.
+		first, last := top, min(top+a.modVisibleLines(), len(lines))
+		if s.Entry != nil {
+			first, last = 0, len(lines)
+		}
+		for i := first; i < last; i++ {
+			line, y := lines[i], body.Min.Y+(i-top)*pitch
+			for _, l := range line.columns() {
+				if l.span < 0 {
+					continue
 				}
-				continue
+				left, right := body.Min.X, body.Max.X
+				if l.w > 0 {
+					left, right = body.Min.X+l.x, body.Min.X+l.x+l.w
+				}
+				if l.control != nil {
+					for _, c := range a.viewControls(l, image.Rect(left, y, right, y+l.span*pitch), len(rows)) {
+						c.view = body
+						rows = append(rows, c)
+					}
+					continue
+				}
+				if i < top || i >= top+a.modVisibleLines() {
+					rows = append(rows, settingsControl{kind: settingsHidden})
+					continue
+				}
+				x := left + modIndent
+				if l.indent {
+					x += (right - left) * modTableLabelFrac / 12
+				}
+				rows = append(rows, settingsControl{kind: settingsValue, rect: image.Rect(left, y, right, y+pitch),
+					label: l.left, value: l.right, labelAt: image.Pt(x, y), hint: f.menuText(l.hint), band: l.band})
 			}
-			x := body.Min.X + modIndent
-			if l.indent {
-				x += body.Dx() * modTableLabelFrac / 12
-			}
-			rows = append(rows, settingsControl{kind: settingsValue, rect: image.Rect(body.Min.X, y, body.Max.X, y+pitch),
-				label: l.left, value: l.right, labelAt: image.Pt(x, y), hint: f.menuText(l.hint)})
 		}
 		return append(rows, close)
 	}
@@ -542,11 +578,13 @@ func (f *flow) modPage() settingsPage {
 		r := image.Rect(body.Max.X+8, body.Min.Y, body.Max.X+8+widgetSpriteSize, body.Max.Y)
 		return scrollOwner{Bar: lineBar(r, m.top, limit, 0), Spec: modScreenList, Visible: a.modVisibleLines(), Set: func(n int) { m.top = n }}, limit > 0
 	}
+	p.focusHint = m.dynamic != nil && m.dynamic.keyFocus
 	p.scrollKeys = func(a *App, in appInput) bool {
 		if s.Entry != nil {
 			if by := windowWalk(in); by != 0 && a.walkView(p, by) {
 				return true
 			}
+			a.revealActed(p, in)
 			if a.viewScroll(p, in) {
 				return false
 			}
@@ -720,20 +758,36 @@ func init() {
 					return false
 				}
 				if a.flow.viewer != nil && a.flow.viewer.NoticeOpen() {
-					a.flow.modUI.list = nil
-					a.flow.closeModScreen()
+					if a.flow.modUI.dynamic != nil {
+						a.flow.suspendModPage()
+					} else {
+						a.flow.modUI.list = nil
+						a.flow.closeModScreen()
+					}
 					return false
+				}
+			}
+			if d := a.flow.modUI.dynamic; d != nil {
+				if at := image.Pt(in.CursorX, in.CursorY); at != d.cursor || in.PrimaryPressed {
+					d.cursor, d.keyFocus = at, false
+				}
+				if windowWalk(*in) != 0 || in.Up || in.Down || in.Left || in.Right {
+					d.keyFocus = true
 				}
 			}
 			if a.flow.modUI.dynamic != nil && in.SecondaryPressed {
 				a.suppressSecondaryRelease = true
-				a.flow.closeModScreen()
+				if !a.cancelModEdit() {
+					a.flow.closeModScreen()
+				}
 				return false
 			}
 			if p, ok := a.flow.settingsPage(); ok {
 				a.stepSettingsPage(p, *in)
 				if a.flow.screen == ScreenMod && a.flow.modUI.dynamic != nil {
+					a.settleModEdits(false)
 					a.stepView()
+					a.restoreModFocus()
 				}
 				if a.flow.screen == ScreenMap && (in.Viewer.PrimaryDown || in.PrimaryPressed) {
 					a.suppressPrimaryRelease = true

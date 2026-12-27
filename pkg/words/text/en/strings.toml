@@ -117,6 +117,7 @@
 "mods.map_lines" = "Map lines"
 "mods.all_lines" = "Show map lines"
 "mods.settings" = "Mod settings"
+"mods.number" = "Type a number from %d to %d"
 "mods.failed" = "Mod error"
 "mods.refused" = "This setting cannot be changed now"
 "mods.need.any" = "Select one hero first"

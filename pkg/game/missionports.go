@@ -64,6 +64,7 @@ func (s installMission) loadPartyBodies(ms *Mission, units *terrain.UnitSet) {
 func (s installMission) openMissionDriver(ms *Mission, units *terrain.UnitSet, v *ui.Viewer) *mapWorld {
 	npcFaces := missionSpeakerFaces(s.in.Table, mapSpeakerRows(ms.Map), s.in.textSelector(), s.in.NPCFaces)
 	mw := openMission(ms, s.in.Table, units, v, s.in.Archives.Containers, s.in.Faces, npcFaces)
+	mw.modGear.text = headlessText(s.in.textSelector())
 	if s.in.Archives.Loose != nil {
 		mw.mission.loose = s.in.Archives.Loose
 	}

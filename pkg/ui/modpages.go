@@ -26,6 +26,16 @@ type modPages struct {
 	tick    uint64
 	changed bool
 	lists   map[string]*Picker
+	drops   map[string]*dropdown
+	fields  map[string]*fieldDraft
+	// bands numbers the rows laid out; keyFocus says the keyboard moved the
+	// focus last, which shows its hint; suspended waits for a dialogue.
+	bands     int
+	keyFocus  bool
+	cursor    image.Point
+	suspended *suspendedPage
+	// focused is the key of the control that holds the focus.
+	focused string
 	hud     []modHUDLine
 	hidden  bool
 	overlay mapOverlay
@@ -87,10 +97,13 @@ func (f *flow) startView(i int) {
 		return
 	}
 	d := m.dynamic
-	d.lists = map[string]*Picker{}
+	d.lists, d.drops, d.fields = map[string]*Picker{}, map[string]*dropdown{}, map[string]*fieldDraft{}
 	d.page = modui.Row{}
-	d.view = modui.View{Local: map[string]int{}}
-	d.changed = true
+	d.view = modui.View{Local: map[string]int{}, Texts: map[string]string{}}
+	d.changed, d.keyFocus, d.focused = true, false, ""
+	if f.viewer != nil {
+		f.viewer.settingDropped = false
+	}
 	f.refreshView()
 	if e := m.screens[i].Entry; e.Live && m.open == i {
 		m.live = &livePage{hero: e.Hero != "", actor: d.view.Hero.ID, drops: map[int]*dropdown{}}
@@ -105,21 +118,22 @@ func (a *App) stepView() {
 		return
 	}
 	if !slices.EqualFunc(prior, a.pageLines(), sameControl) {
-		m.dynamic.lists = map[string]*Picker{}
+		m.dynamic.lists, m.dynamic.drops = map[string]*Picker{}, map[string]*dropdown{}
 		f.menuPress.Clear()
 		f.settingsHold = settingsHold{}
 	}
 }
 
 func sameControl(a, b modLine) bool {
-	if a.span != b.span || (a.control == nil) != (b.control == nil) {
+	if a.span != b.span || (a.control == nil) != (b.control == nil) || (a.beside == nil) != (b.beside == nil) ||
+		a.beside != nil && !sameControl(*a.beside, *b.beside) {
 		return false
 	}
 	if a.control == nil {
 		return true
 	}
 	x, y := a.control, b.control
-	return x.Kind == y.Kind && x.ID == y.ID && len(x.Children) == len(y.Children) && len(x.Labels) == len(y.Labels)
+	return x.Kind == y.Kind && x.ID == y.ID && len(x.Children) == len(y.Children) && len(x.Labels) == len(y.Labels) && len(x.Cells) == len(y.Cells)
 }
 
 func (f *flow) viewError(err error) {
@@ -146,6 +160,10 @@ func (f *flow) refreshView() bool {
 	if m.open < 0 || m.open >= len(m.screens) {
 		return false
 	}
+	if f.viewer != nil && f.viewer.settingDropped {
+		f.viewer.settingDropped = false
+		f.sayEngine(f.word("mods.refused"))
+	}
 	s := &m.screens[m.open]
 	e := s.Entry
 	if e == nil {
@@ -162,7 +180,7 @@ func (f *flow) refreshView() bool {
 	d.tick = tick
 	if e.Hero == "" {
 		snap.Hero = modui.Snapshot{}.Hero
-		snap.HasHero, snap.Mage = false, false
+		snap.HasHero, snap.Mage, snap.Gear = false, false, nil
 	}
 	if e.Hero != "" && (!snap.HasHero || e.Hero == "mage" && !snap.Mage || e.Hero == "fighter" && snap.Mage) {
 		opening := d.page.Kind == ""
@@ -248,7 +266,7 @@ func (f *flow) pressView(id string, index int) {
 	}
 }
 
-func (a *App) viewLines(children []modui.Row) []modLine {
+func (a *App) viewLines(children []modui.Row, width int) []modLine {
 	d := a.flow.modUI.dynamic
 	var lines []modLine
 	pitch := a.modLineHeight()
@@ -259,13 +277,36 @@ func (a *App) viewLines(children []modui.Row) []modLine {
 			if i > 0 && children[i-1].Kind == "text" {
 				lines = append(lines, modLine{})
 			}
-			lines = append(lines, hinted(a.modLines(ModScreen{Kind: ModScreenInfo, Paragraphs: []string{r.Label}}), r.Hint)...)
+			lines = append(lines, hinted(a.modLinesIn(ModScreen{Kind: ModScreenInfo, Paragraphs: []string{r.Label}}, width), r.Hint)...)
 			continue
 		case "value":
-			lines = append(lines, hinted(a.modLines(ModScreen{Kind: ModScreenTable, Rows: [][2]string{{r.Label, r.Labels[0]}}}), r.Hint)...)
+			lines = append(lines, hinted(a.modLinesIn(ModScreen{Kind: ModScreenTable, Rows: [][2]string{{r.Label, r.Labels[0]}}}, width), r.Hint)...)
 			continue
-		case "slider":
-			height = 48
+		case "row":
+			if r.Hint != "" {
+				for j := range r.Children {
+					if r.Children[j].Hint == "" {
+						children[i].Children[j].Hint = r.Hint
+					}
+				}
+			}
+			lines = append(lines, a.rowLines(r, width)...)
+			continue
+		case "slider", "field", "number":
+			height = 52
+		case "select":
+			height = 28
+			if width < 300 {
+				height = 52
+			}
+		case "radio":
+			height = 24 + 24*len(r.Labels)
+		case "item":
+			height = itemCellSize + rowGap
+		case "spell":
+			height = spellCellSize + rowGap
+		case "hero":
+			height = min(portraitH, a.flow.modDialog().readingArea().Dy())
 		case "picture":
 			height = 96
 		case "list":
@@ -273,14 +314,14 @@ func (a *App) viewLines(children []modui.Row) []modLine {
 		case "progress":
 			height = pitch + terrain.StatusBarHeight
 		}
-		span := min(a.modVisibleLines(), (height+pitch-1)/pitch)
+		span := (height + pitch - 1) / pitch
 		lines = append(lines, modLine{control: &children[i], span: span})
 		for j := 1; j < span; j++ {
 			lines = append(lines, modLine{span: -1})
 		}
 		if r.Kind == "tabs" {
 			n := min(d.view.Local[r.ID], len(r.Children)-1)
-			lines = append(lines, a.viewLines(r.Children[n].Children)...)
+			lines = append(lines, a.viewLines(r.Children[n].Children, width)...)
 		}
 	}
 	return lines
@@ -376,59 +417,6 @@ func (a *App) viewControl(r modui.Row, rect image.Rectangle, at int) settingsCon
 		}
 	}
 	return c
-}
-
-func (a *App) viewScroll(p settingsPage, in appInput) bool {
-	m := &a.flow.modUI
-	if m.lines == nil || !(in.Up || in.Down || in.PageUp || in.PageDown || in.Home || in.End || wheeled(in)) {
-		return false
-	}
-	form := p.layout(a)
-	i := m.focus.Selection()
-	if wheeled(in) {
-		hit, ok := a.formWindow(form).at(a.windowToNativeFrame(in.CursorX, in.CursorY))
-		if !ok {
-			return false
-		}
-		i = hit
-	}
-	return i >= 0 && i < len(form.controls) && form.controls[i].kind == settingsList
-}
-
-func (a *App) walkView(p settingsPage, by int) bool {
-	m := &a.flow.modUI
-	form := p.layout(a)
-	at := m.focus.Selection()
-	if at < 0 {
-		return false
-	}
-	closeIndex := len(form.controls) - 1
-	lines := a.pageLines()
-	top := min(m.top, a.modMaxTop())
-	body := p.dialog.readingArea()
-	line := len(lines)
-	if at == closeIndex {
-		if by > 0 {
-			line = -1
-		}
-	} else {
-		line = top + (form.controls[at].rect.Min.Y-body.Min.Y)/a.modLineHeight()
-	}
-	for n := line + by; n >= 0 && n < len(lines); n += by {
-		r := lines[n].control
-		if r == nil || !slices.Contains([]string{"list", "tabs", "button", "hud", "check", "slider"}, r.Kind) {
-			continue
-		}
-		m.top = min(n, max(top, n+lines[n].span-a.modVisibleLines()))
-		for i, c := range p.layout(a).controls {
-			if c.rect.Min.Y == body.Min.Y+(n-m.top)*a.modLineHeight() {
-				m.focus.Select(i)
-				return true
-			}
-		}
-	}
-	m.focus.Select(closeIndex)
-	return true
 }
 
 func drawModProgress(dst *image.RGBA, bar image.Rectangle, r modui.Row) {

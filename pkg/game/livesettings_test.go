@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -224,6 +225,27 @@ ui.entry("panel", "Hunt", page, hero="any")
 	keys(4, 0, "tab", "right")
 	keys(10, 0, "tab", "enter")
 	keys(3, 0, "tab", "enter")
+
+	_, snap := mw.modSnapshot(uint32(id), true)
+	gear := snap.Gear
+	if gear == nil || len(gear.Items) < 2 || gear.Items[0].Slot != 1 || gear.Items[0].Name != "Iron Short Sword" || !gear.Items[len(gear.Items)-1].Purse {
+		t.Fatalf("the hero's gear: %+v", gear)
+	}
+	if _, again := mw.modSnapshot(uint32(id), true); !again.Equal(snap) {
+		t.Fatal("unchanged gear refills the page")
+	}
+	refused := f.Words.Engine.Text("mods.refused")
+	said := func() bool {
+		return slices.ContainsFunc(mw.view.MessageLines(), func(l ui.MessageLine) bool { return strings.Contains(l.Text, refused) })
+	}
+	mw.pending = append(mw.pending, sim.SetHeroSetting(mw.localSlot, id, 0, 99))
+	if said() {
+		t.Fatal("said before the step")
+	}
+	mw.tick()
+	if !said() {
+		t.Fatal("a dropped order says nothing", mw.view.MessageLines())
+	}
 }
 
 func TestATownSaveKeepsLiveChoicesByTheirKeys(t *testing.T) {

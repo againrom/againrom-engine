@@ -14,15 +14,36 @@ type Snapshot struct {
 	Kills         uint32
 	// Live is by field index of the rules.
 	Live []int32
+	// Gear is replaced, never changed, when what the hero carries changes.
+	Gear *Gear
+}
+
+// Gear is what the bound hero wears, carries and knows, as the player sees it.
+type Gear struct {
+	Figure      *image.RGBA
+	Items, Book []Cell
+}
+
+// Cell is an item or a spell of a book. Name is UTF-8 for scripts; Info is the
+// hint in the game font's bytes.
+type Cell struct {
+	Name     string
+	Info     []string
+	Icon     *image.RGBA
+	ID, Slot int
+	Count    uint32
+	Purse    bool
+	Balance  int64
 }
 
 func (s Snapshot) Equal(t Snapshot) bool {
-	return s.Hero == t.Hero && s.HasHero == t.HasHero && s.Mage == t.Mage && s.Kills == t.Kills && slices.Equal(s.Live, t.Live)
+	return s.Hero == t.Hero && s.HasHero == t.HasHero && s.Mage == t.Mage && s.Kills == t.Kills && slices.Equal(s.Live, t.Live) && s.Gear == t.Gear
 }
 
 type View struct {
 	Snapshot
 	Local map[string]int
+	Texts map[string]string
 }
 
 type Row struct {
@@ -31,6 +52,8 @@ type Row struct {
 	Children              []Row
 	Value, Min, Max       int
 	Picture               *image.RGBA
+	// Cells are the one or two cells an item or a spell row shows side by side.
+	Cells []Cell
 }
 
 type Entry struct {

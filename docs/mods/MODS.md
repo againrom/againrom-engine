@@ -892,11 +892,14 @@ individual lines for this run. The lines take no clicks.
 | `v.settings.name` | This mod's starter or [live](#settings-that-change-in-play) value. Outside a mission a live one is its `default`. A hero's setting is `None` while `v.hero` is |
 | `v.kills` | Monsters credited to this player in the mission, zero outside a mission |
 | `v.hero` | Bound hero or `None`. Read `id`, `hp`, `max_hp` and `mana` on a hero. |
-| `v.local.get("choice", 0)` | Local list selection or tab by control ID, counting from zero |
+| `v.local.get("choice", 0)` | Local list selection or tab by control ID, counting from zero, or the committed text of a `ui.field` |
+| `v.items` | What the bound hero wears, in slot order, then his pack in its order. Read `name`, `count` (the sum for money) and `worn` (slot number, `0` in the pack). Empty without a hero |
+| `v.book` | The spells he knows, in the book's order. Read `id` and `name`. Empty without a hero |
 
 | Return or include in a window | Result |
 |---|---|
 | `ui.window(title, *rows)` | A window with a fixed title and exit. Give the rows as separate arguments. |
+| `ui.row(*children)` | Children side by side. A child with no room goes under the others. A row inside a row is one child, so it makes a column |
 | `ui.text(label)`, `ui.heading(label)` | Wrapped paragraph or section heading |
 | `ui.value(label, n)` | Label and value in two columns |
 | `ui.progress(label, n, maximum)` | Bar and number. Use signed 32-bit integers and a positive maximum. |
@@ -905,8 +908,15 @@ individual lines for this run. The lines take no clicks.
 | `ui.tabs("tab", ui.page("A", ui.text("One")), ui.page("B", ui.text("Two")))` | Switch between groups of rows |
 | `ui.check("show")` | Check box of a live `bool` setting |
 | `ui.slider("credit")` | Slider of a live `int` setting |
+| `ui.number("credit")` | The same setting by typed digits and `-`, `+`, which count from the field |
+| `ui.select("mode", ["One", "Two"])` | A live `choice` setting by arrows or a drop-down list |
+| `ui.radio("mode", ["One", "Two"])` | The same as a group of radio buttons, at most 10 choices. A group taller than the window scrolls |
+| `ui.field("note", "Note")` | A local line of text, 64 characters. Enter commits it to `v.local`. It changes no rule |
+| `ui.item(v.items[0])` | The cell of an item with its count and its game hint |
+| `ui.spell(v.book[0])` | The book icon of a spell with its hint |
+| `ui.hero(v.hero)` | The portrait of the bound hero, as his card shows it, no higher than the window body |
 | `ui.button("done", "Done")` | Send a press when released inside, or with Enter |
-| `ui.tip(ui.button("done", "Done"), "Return to play")` | Attach a hint to any row |
+| `ui.tip(ui.button("done", "Done"), "Return to play")` | Attach a hint to any child, on hover or keyboard focus |
 
 Define `on_press(p)` once per mod if a window has buttons. Read `p.id`,
 `p.view` and `p.index` (list position starting at zero, otherwise
@@ -920,18 +930,47 @@ Define `on_press(p)` once per mod if a window has buttons. Read `p.id`,
 | `ui.set("mode", "on")` | Change one live setting of this mod |
 | `ui.reset()` | Return this mod's hero settings to their defaults on a page with a hero, else the shared ones |
 
+`ui.window`, `ui.row` and `ui.page` also take a list of rows in the
+place of a row and skip `None`, so a comprehension makes a grid:
+`ui.row([ui.item(i) for i in v.items])`. There is no `*list`.
+`item`, `spell` and `hero` accept only what `v.items`, `v.book` and
+`v.hero` give. The `id` of a check box, slider, number, select or radio
+is its setting, so bind a setting once per window.
+
+The window body scrolls. A portrait, a row of cells or a group that does
+not fit is cut at its edge and never covers the way out.
+
+Tab and Shift+Tab walk the controls, close an open drop-down list and
+scroll to the next control. Arrows move a slider, a radio group or a
+list, choose in a drop-down, and go left or right between the controls of
+a row. Enter presses or commits, Space ticks a check box. Escape or a
+right click closes an open list or gives a typed edit its old value
+first, then closes the window.
+
+An edit keeps the focus until a click or Tab, and keeps it when the rows
+above change. A whole number within bounds is applied on Enter, when the
+focus leaves the field and when the window closes by its button. Any
+other number gives way to the old one, and the window names the bounds.
+A `ui.field` is applied by Enter alone.
+
 A check box or slider takes its caption, bounds and `id` from the
 setting, so use each once per window. A hero's setting needs an entry
 with `hero`. These controls, `ui.set` and `ui.reset` send the same change
 as the page of settings: it waits with `...` for the next step of the
 game, only the host changes a shared value, and a setting with
 `editable = false` is refused. Pages change play in no other way.
-Escape and right click go back.
+An order the game cannot apply when
+its step comes leaves the old value and says so.
 A map button adds no pause. A window opened in a menu keeps its pause.
+A dialogue or an outcome hides a window on the map and gives it back
+afterwards, unless the mission or the hero is gone. A button with no
+room on the screen is listed under Mods in the in-game menu. A button
+that shows Mods for a long caption has the whole caption as its hint.
 
 The game calls the fill function on opening, after local changes and
 once per tick if the visible values change. Use at most 16 entries per
-mod, 64 controls per window including tab pages, 256 labels per list,
+mod, 64 controls per window including tab pages, 256 item and spell
+cells, 256 labels per list,
 256 characters per label and unique control IDs of 1 to 64 bytes.
 Pictures come from the mod's document registers in file order, up to
 1024 pixels per side and 4,194,304 pixels in total. A fill or press
@@ -977,6 +1016,69 @@ def line(v):
 
 ui.entry("panel", title, tally, key=True)
 ui.hud(line)
+```
+
+### Show a hero
+
+Copy [card](examples/card/) to `mods/card/`. It shows the portrait, the
+worn things, the pack and the book of one hero, with two live settings
+of his: whether the pack shows, and the health below which a map line
+warns. Start a mission, select a hero and press the button by the
+command panel.
+
+`mod.toml`
+
+```toml
+id = "card"
+title = "Hero card"
+version = "1.0"
+api = 2
+```
+
+`settings.toml`
+
+```toml
+[pack]
+scope = "hero"
+type = "choice"
+choices = ["show", "hide"]
+label = { en = "Pack", ru = "Сумка" }
+default = "show"
+
+[low]
+scope = "hero"
+type = "int"
+label = { en = "Warn below health (%)", ru = "Предупредить при здоровье ниже (%)" }
+min = 0
+max = 100
+default = 35
+```
+
+`main.star`
+
+```python
+title = tr("Hero card", "Карточка героя")
+
+def card(v):
+    worn = [ui.item(i) for i in v.items if i.worn]
+    pack = [ui.item(i) for i in v.items if not i.worn]
+    book = [ui.spell(s) for s in v.book]
+    shown = pack and v.settings.pack == "show"
+    return ui.window(title,
+        ui.row(ui.hero(v.hero),
+               ui.row(ui.number("low"),
+                      ui.row(worn),
+                      ui.row(book),
+                      ui.radio("pack", [tr("Show", "Показывать"), tr("Hide", "Скрыть")]),
+                      ui.row(pack) if shown else None)))
+
+def warning(v):
+    h = v.hero
+    if h and h.hp * 100 < h.max_hp * v.settings.low:
+        return ui.value(tr("Low health", "Мало здоровья"), h.hp)
+
+ui.entry("panel", title, card, hero="any", key=True)
+ui.hud(warning)
 ```
 
 ## Settings that change in play

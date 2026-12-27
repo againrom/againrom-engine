@@ -528,12 +528,19 @@ func (a *App) settingsTooltip(p image.Point) tooltipTarget {
 	var hints []string
 	var rows controlLayout
 	for i, c := range page.layout(a).controls {
-		if _, in := (controlLayout{{rect: c.rect}}).under(p); in && len(c.tabHints) > 0 {
+		if _, in := (controlLayout{{rect: c.area(c.rect)}}).under(p); in && len(c.tabHints) > 0 {
 			if part, n := c.tabs.layout(c.rect, menuFit(a.flow.menuFont)).hit(p); part == popupTab && c.tabHints[n] != c.tabs.Captions[n] {
 				c.hint = c.tabHints[n]
 			}
 		}
-		if c.openOnRelease || c.kind == settingsList && a.flow.screen == ScreenMod {
+		if _, on := (controlLayout{{rect: c.area(c.rect)}}).under(p); on && len(c.tip) > 0 {
+			kind := tooltipText
+			if c.item {
+				kind = tooltipItem
+			}
+			return tooltipTarget{kind, fmt.Sprintf("setting/%d", i), c.tip, a.tooltip.baseFont}
+		}
+		if _, on := (controlLayout{{rect: c.area(c.rect)}}).under(p); on && (c.openOnRelease || c.kind == settingsList && a.flow.screen == ScreenMod) {
 			if n, hit := c.entryAt(p); hit {
 				return tooltipTarget{tooltipText, fmt.Sprintf("setting/%d/%d", i, n), tooltipLines(c.list.Rows()[n].Text), a.tooltip.baseFont}
 			} else {
@@ -542,7 +549,7 @@ func (a *App) settingsTooltip(p image.Point) tooltipTarget {
 		}
 		hints = append(hints, c.hint)
 		if c.hint != "" {
-			rows = append(rows, controlRow{id: i, rect: c.hit()})
+			rows = append(rows, controlRow{id: i, rect: c.area(c.hit())})
 		}
 	}
 	r, ok := rows.under(p)

@@ -1,0 +1,14 @@
+[pack]
+scope = "hero"
+type = "choice"
+choices = ["show", "hide"]
+label = { en = "Pack", ru = "Сумка" }
+default = "show"
+
+[low]
+scope = "hero"
+type = "int"
+label = { en = "Warn below health (%)", ru = "Предупредить при здоровье ниже (%)" }
+min = 0
+max = 100
+default = 35

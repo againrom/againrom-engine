@@ -22,9 +22,14 @@ import (
 	"againrom/pkg/modui"
 )
 
-var pageCalls = []string{"entry", "hud", "window", "text", "heading", "value", "progress", "picture", "art", "list", "tabs", "page", "button", "tip", "open", "close", "check", "slider", "set", "reset"}
+var pageCalls = []string{"entry", "hud", "window", "text", "heading", "value", "progress", "picture", "art", "list", "tabs", "page", "button", "tip", "open", "close", "check", "slider", "set", "reset", "row", "item", "hero", "spell", "field", "number", "select", "radio"}
 
-var pageArity = map[string]int{"tr": 2, "text": 1, "heading": 1, "value": 2, "progress": 3, "button": 2, "art": 1, "picture": 1, "list": 2, "open": 1, "close": 0, "tip": 2, "check": 1, "slider": 1, "set": 2, "reset": 0}
+var pageArity = map[string]int{"tr": 2, "text": 1, "heading": 1, "value": 2, "progress": 3, "button": 2, "art": 1, "picture": 1, "list": 2, "open": 1, "close": 0, "tip": 2, "check": 1, "slider": 1, "set": 2, "reset": 0, "item": 1, "hero": 1, "spell": 1, "field": 2, "number": 1, "select": 2, "radio": 2}
+
+// maxRadio is the most choices a radio group stands on one page.
+const maxRadio, maxCells = 10, 256
+
+var rowKinds = []string{"text", "heading", "value", "progress", "picture", "button", "check", "slider", "list", "item", "hero", "spell", "field", "number", "select", "radio"}
 
 type registration struct {
 	entry   modui.Entry
@@ -33,9 +38,58 @@ type registration struct {
 }
 
 type pageToken struct {
-	row   modui.Row
-	count int
-	fn    *starlark.Function
+	row          modui.Row
+	count, cells int
+	fn           *starlark.Function
+}
+
+// gearValue is one entry of v.items or v.book.
+type gearValue struct {
+	cell  modui.Cell
+	spell bool
+}
+
+func (v *gearValue) String() string      { return "<" + v.Type() + ">" }
+func (*gearValue) Freeze()               {}
+func (*gearValue) Truth() starlark.Bool  { return true }
+func (*gearValue) Hash() (uint32, error) { return 0, errors.New("unhashable UI value") }
+func (v *gearValue) Type() string {
+	if v.spell {
+		return "spell"
+	}
+	return "item"
+}
+
+func (v *gearValue) AttrNames() []string {
+	if v.spell {
+		return []string{"id", "name"}
+	}
+	return []string{"count", "name", "worn"}
+}
+
+func (v *gearValue) Attr(name string) (starlark.Value, error) {
+	switch {
+	case name == "name":
+		return starlark.String(v.cell.Name), nil
+	case name == "id" && v.spell:
+		return starlark.MakeInt(v.cell.ID), nil
+	case name == "worn" && !v.spell:
+		return starlark.MakeInt(v.cell.Slot), nil
+	case name == "count" && !v.spell:
+		if v.cell.Purse {
+			return starlark.MakeInt64(v.cell.Balance), nil
+		}
+		return starlark.MakeUint64(uint64(max(v.cell.Count, 1))), nil
+	}
+	return nil, nil
+}
+
+func gearValues(cells []modui.Cell, spell bool) starlark.Tuple {
+	out := make(starlark.Tuple, len(cells))
+	for i := range cells {
+		out[i] = &gearValue{cells[i], spell}
+	}
+	return out
 }
 
 func (v *pageToken) String() string      { return "<" + v.Type() + ">" }
@@ -117,6 +171,8 @@ type pageContext struct {
 	pictures map[string]*image.RGBA
 	live     []boundSetting
 	hero     bool
+	unit     uint32
+	gear     *modui.Gear
 }
 
 func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
@@ -136,7 +192,7 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 	r := &tok.row
 	r.Kind = name
 	n, fixed := pageArity[name]
-	if len(kw) > 0 || fixed && len(a) != n || !fixed && (len(a) < 1 || len(a) > 65) {
+	if len(kw) > 0 || fixed && len(a) != n || !fixed && (len(a) < 1 || len(a) > maxCells+1) {
 		return nil, fmt.Errorf("%s: wrong arguments", name)
 	}
 	var err error
@@ -169,7 +225,41 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 			return nil, errors.New("expected a fill function")
 		}
 	case "close", "reset":
-	case "check", "slider", "set":
+	case "item", "spell":
+		g, ok := a[0].(*gearValue)
+		if !ok || g.spell != (name == "spell") {
+			return nil, fmt.Errorf("%s: expected an entry of v.%s", name, map[string]string{"item": "items", "spell": "book"}[name])
+		}
+		r.Cells, tok.count, tok.cells = []modui.Cell{g.cell}, 0, 1
+	case "hero":
+		u, ok := a[0].(*starlarkstruct.Struct)
+		var id uint64
+		if ok {
+			if v, err := u.Attr("id"); err == nil {
+				n, isInt := v.(starlark.Int)
+				if isInt {
+					id, ok = n.Uint64()
+				} else {
+					ok = false
+				}
+			} else {
+				ok = false
+			}
+		}
+		if !ok || !ctx.hero || id != uint64(ctx.unit) {
+			return nil, errors.New("hero: expected v.hero of an entry with hero")
+		}
+		if ctx.gear != nil {
+			r.Picture = ctx.gear.Figure
+		}
+	case "field":
+		id, ok := starlark.AsString(a[0])
+		if !ok || len(id) > 64 || len(id) == 0 {
+			return nil, errors.New("expected a short control ID")
+		}
+		r.ID = id
+		r.Label, err = pageLabel(a[1], ctx.lang)
+	case "check", "slider", "set", "number", "select", "radio":
 		key, _ := starlark.AsString(a[0])
 		i := slices.IndexFunc(ctx.live, func(s boundSetting) bool { return s.Key == key })
 		if i < 0 {
@@ -191,10 +281,31 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 			r.Value = int(n)
 			break
 		}
-		if len(s.Choices) > 0 || s.Boolean != (name == "check") {
+		choice := name == "select" || name == "radio"
+		if len(s.Choices) > 0 != choice || s.Boolean != (name == "check") {
 			return nil, fmt.Errorf("%s: wrong type of %q", name, key)
 		}
 		r.Label, r.Value, r.Min, r.Max = s.Label, int(s.Default), int(s.Min), int(s.Max)
+		if !choice {
+			break
+		}
+		list, ok := a[1].(*starlark.List)
+		if !ok || list.Len() != len(s.Choices) {
+			return nil, fmt.Errorf("%s: expected a list of %d labels", name, len(s.Choices))
+		}
+		if name == "radio" && len(s.Choices) > maxRadio {
+			return nil, fmt.Errorf("radio: at most %d choices, use select", maxRadio)
+		}
+		if err := charge(t, list.Len(), list.Len()*16); err != nil {
+			return nil, err
+		}
+		for i := 0; i < list.Len(); i++ {
+			label, err := pageLabel(list.Index(i), ctx.lang)
+			if err != nil {
+				return nil, err
+			}
+			r.Labels = append(r.Labels, label)
+		}
 	case "button", "list", "tabs":
 		id, ok := starlark.AsString(a[0])
 		if !ok || len(id) > 64 || len(id) == 0 {
@@ -224,6 +335,7 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 				return nil, errors.New("expected a tab page")
 			}
 		}
+	case "row":
 	default:
 		r.Label, err = pageLabel(a[0], ctx.lang)
 		if name == "value" {
@@ -252,22 +364,69 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 		return nil, err
 	}
 	if !fixed {
-		if name == "window" {
+		if name == "window" || name == "row" {
 			tok.count = 0
 		}
-		for _, v := range a[1:] {
+		args := a[1:]
+		if name == "row" {
+			args = a
+		}
+		children, err := pageChildren(t, args)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		if name == "tabs" && len(children) == 0 {
+			return nil, errors.New("expected a tab page")
+		}
+		for _, v := range children {
 			child, ok := v.(*pageToken)
-			if !ok || (name == "tabs") != (child.row.Kind == "page") || !slices.Contains([]string{"text", "heading", "value", "progress", "picture", "button", "check", "slider", "tabs", "list", "page"}, child.row.Kind) {
+			if !ok || !pageChild(name, child.row.Kind) {
 				return nil, fmt.Errorf("%s: invalid child", name)
 			}
 			tok.count += child.count
+			tok.cells += child.cells
 			if tok.count > 64 {
 				return nil, errors.New("at most 64 controls")
+			}
+			if tok.cells > maxCells {
+				return nil, fmt.Errorf("at most %d cells", maxCells)
 			}
 			r.Children = append(r.Children, child.row)
 		}
 	}
 	return tok, nil
+}
+
+// pageChildren takes a list of rows as its rows and None as no row: a script
+// builds a variable number of rows with a comprehension.
+func pageChildren(t *starlark.Thread, args starlark.Tuple) (starlark.Tuple, error) {
+	var out starlark.Tuple
+	for _, v := range args {
+		if list, ok := v.(starlark.Indexable); ok && (v.Type() == "list" || v.Type() == "tuple") {
+			for i := range list.Len() {
+				if list.Index(i) != starlark.None {
+					out = append(out, list.Index(i))
+				}
+			}
+		} else if v != starlark.None {
+			out = append(out, v)
+		}
+		if len(out) > maxCells+64 {
+			return nil, errors.New("too many rows")
+		}
+	}
+	return out, charge(t, len(out), len(out)*32)
+}
+
+// pageChild reports whether a row of kind child stands in the call name.
+func pageChild(name, child string) bool {
+	switch name {
+	case "tabs":
+		return child == "page"
+	case "row":
+		return child == "row" || slices.Contains(rowKinds, child)
+	}
+	return child == "row" || child == "tabs" || slices.Contains(rowKinds, child)
 }
 
 func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *starlark.Function) error {
@@ -312,10 +471,15 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 			if view.HasHero {
 				hero = unitFields(view.Hero)
 			}
-			local := starlark.NewDict(len(view.Local))
+			local := starlark.NewDict(len(view.Local) + len(view.Texts))
 			for _, key := range slices.Sorted(maps.Keys(view.Local)) {
 				n := view.Local[key]
 				if err := local.SetKey(starlark.String(key), starlark.MakeInt(n)); err != nil {
+					return nil, err
+				}
+			}
+			for _, key := range slices.Sorted(maps.Keys(view.Texts)) {
+				if err := local.SetKey(starlark.String(key), starlark.String(view.Texts[key])); err != nil {
 					return nil, err
 				}
 			}
@@ -324,9 +488,13 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 				read = func(i int32) int32 { return view.Live[i] }
 			}
 			live := *ctx
-			live.live, live.hero = sh.liveOf(e.Mod), view.HasHero
+			live.live, live.hero, live.unit, live.gear = sh.liveOf(e.Mod), view.HasHero, view.Hero.ID, view.Gear
+			var gear modui.Gear
+			if view.HasHero && view.Gear != nil {
+				gear = *view.Gear
+			}
 			settings := withLive(settings, live.live, read, live.hero)
-			input := record(starlark.StringDict{"place": starlark.String(e.Place), "hero": hero, "kills": starlark.MakeUint64(uint64(view.Kills)), "settings": settings, "local": local})
+			input := record(starlark.StringDict{"place": starlark.String(e.Place), "hero": hero, "kills": starlark.MakeUint64(uint64(view.Kills)), "settings": settings, "local": local, "items": gearValues(gear.Items, false), "book": gearValues(gear.Book, true)})
 			if id != "" {
 				var pos starlark.Value = starlark.None
 				if index >= 0 {

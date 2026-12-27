@@ -152,6 +152,7 @@ type mapWorld struct {
 	localSlot      uint32
 	sched          [][]sim.Command
 	units          *terrain.UnitSet
+	modGear        modGear
 	records        map[clientRecord]clientRecordState
 	view           *ui.Viewer
 	scene          int
@@ -2704,22 +2705,12 @@ func (mw *mapWorld) switchInventorySubject(selected uint32) {
 		mw.view.SetInventorySubject(mw.invSubject)
 		return
 	}
-	// World IS SET HERE (round-2 adversarial review, twelfth pass, C1's own
-	// second correction): missionDollEquipment now prefers a live
-	// w.Equipped(id) read over the party record, and this throwaway Mission is
-	// buildInventorySubject's only route to one for a member switch. Left nil,
-	// the switched-to member's doll would fall back to member.Worn/Carry
-	// exactly as the pre-fix code did, stale for any member whose live
-	// equipment has changed during THIS mission (a companion re-armed by the
-	// player, then switched away from and back).
-	one := &Mission{Party: []mapload.PartyMember{member}, Start: mapload.Start{IDs: []sim.EntityID{sim.EntityID(selected)}}, World: mw.world}
-	subject, _ := buildInventorySubject(mw.mission.src, one)
-	stacks, _ := mw.world.CarriedStacks(sim.EntityID(selected))
-	if mw.invIconCache == nil {
-		mw.invIconCache = make(map[data.ItemCode]*image.RGBA)
-	}
-	fillInventoryPack(&subject, mw.mission.src, mw.mission.table, stacks, mw.invIconCache, mw.packFixed)
 	mw.setInventoryGear(member, sim.EntityID(selected))
+	// The starting weapon's history is this member's own, read before the
+	// subject is composed: the previous subject's must not carry over.
+	worn, _ := mw.world.EquippedItems(sim.EntityID(selected))
+	mw.invWeaponEverEquipped = mw.resolveWeaponMaterialized(&mw.mission.party[index], mapload.EquipmentOf(worn))
+	subject, stacks := mw.gearSubjectOf(member, sim.EntityID(selected), mw.invWeaponEverEquipped)
 	mw.invSubject, mw.invSubjectSet, mw.invTrackedSet, mw.invCodes = subject, true, false, stacks
 	// eq IS THE RAW ARRAY, read for invEquipment — rearm's own tracker, which
 	// must stay narrow (its own doc on currentFigureEquipment). SlotInfo,
@@ -2729,25 +2720,8 @@ func (mw *mapWorld) switchInventorySubject(selected uint32) {
 	// figure buildInventorySubject just composed with member.Weapon's own
 	// fallback.
 	eq := mw.currentEquipment()
-	// Seed this subject's history before resolving its display fallback.
-	// Reading currentFigureEquipment with the previous subject's sticky flag
-	// would make a selection change inherit the previous member's slot-1
-	// history. resolveWeaponMaterialized also folds in this member's own
-	// PERSISTED history (round-2 adversarial review, fifth pass), the same
-	// reason openMission's own seed reads it.
-	mw.invWeaponEverEquipped = mw.resolveWeaponMaterialized(&mw.mission.party[index], eq)
 	figureEq := mw.currentFigureEquipment()
 	figureItems := mw.currentFigureEquipmentItems()
-	mw.invSubject.SlotInfo = slotItemInfoLinesWithWeaponDamage(figureItems, mw.invParty.table, mw.itemWeaponDamage, mw.view.Words())
-	// WeaponFallback (counterexample 4, round-2 adversarial review, third
-	// pass): mw.invParty was reassigned above in this function, so
-	// currentWeaponFallbackActive's read of mw.invParty.startWeapon reflects
-	// the NEW subject, matching figureEq just resolved one line up.
-	mw.invSubject.WeaponFallback = mw.currentWeaponFallbackActive()
-	mw.invSubject.PackInfo = packInfoLines(stacks, mw.invParty.table, mw.view.Words())
-	if mw.invParty.primary {
-		appendInventoryGold(&mw.invSubject, mw.previewPurse(), loadInventoryGoldIcon(mw.mission.src), purseInfo(mw.files(), mw.view.Words(), mw.previewPurse()))
-	}
 	mw.invEquipment, mw.invFigureEquipment, mw.bodyEquipment = eq, figureEq, figureEq
 	mw.invLayers, mw.invFigureLayers = mw.activeLayers(sim.EntityID(selected)), nil
 	mw.invEquipmentItems = mw.currentEquipmentItems()
@@ -2767,6 +2741,54 @@ func (mw *mapWorld) switchInventorySubject(selected uint32) {
 		mw.invTraining = sim.NativeTraining{}
 	}
 	mw.view.SetInventorySubject(mw.invSubject)
+}
+
+// gearSubjectOf is the inventory's subject of one hero's gear: his figure,
+// his worn things with their hints, his pack and, for the player's own hero,
+// the money. history says his starting weapon has been in his hands already.
+func (mw *mapWorld) gearSubjectOf(member mapload.PartyMember, id sim.EntityID, history bool) (ui.InventorySubject, []sim.ItemStack) {
+	table := mw.invParty.table
+	// The one-member mission carries the live world, so the figure shows what
+	// he wears now and not what the party record last said.
+	one := &Mission{Party: []mapload.PartyMember{member}, Start: mapload.Start{IDs: []sim.EntityID{id}}, World: mw.world}
+	subject, _ := buildInventorySubject(mw.mission.src, one)
+	worn, _ := mw.world.EquippedItems(id)
+	start := mapload.MemberWeapon(member, table)
+	occupied, _ := mapload.EquipmentOf(worn).Occupied(1)
+	subject.WeaponFallback = !occupied && start != nil && !history
+	if subject.WeaponFallback {
+		worn[0] = mapload.MemberItemEquipment(member, table)[0]
+		if worn[0].Empty() {
+			worn[0] = mapload.MakeItem(start.Code, table)
+		}
+	}
+	damage := func(code data.ItemCode) (uint16, int32, bool) {
+		return mw.weaponDamageOf(id, start, subject.WeaponFallback, code)
+	}
+	subject.SlotInfo = slotItemInfoLinesWithWeaponDamage(worn, table, damage, mw.view.Words())
+	if !carriesPack(member) {
+		return subject, nil
+	}
+	stacks, _ := mw.world.CarriedStacks(id)
+	if mw.invIconCache == nil {
+		mw.invIconCache = make(map[data.ItemCode]*image.RGBA)
+	}
+	fillInventoryPack(&subject, mw.mission.src, mw.mission.table, stacks, mw.invIconCache, mw.packFixed)
+	subject.PackInfo = packInfoLines(stacks, table, mw.view.Words())
+	if primaryPlayerHero(member) {
+		gold := mw.previewPurse()
+		appendInventoryGold(&subject, gold, loadInventoryGoldIcon(mw.mission.src), purseInfo(mw.files(), mw.view.Words(), gold))
+	}
+	return subject, stacks
+}
+
+// layerSubject draws the carried layers of a hero's figure over s.
+func (mw *mapWorld) layerSubject(s *ui.InventorySubject, eq data.Equipment, layers []sim.Position, fig figureID) {
+	composed, _ := composeInventoryPortraitLayered(mw.mission.src, s.ID, eq, figureLayersFor(layers, mw.invParty.table), fig)
+	s.Figure, s.Slots, s.Extra, s.SlotMask = composed.Figure, composed.Slots, composed.Extra, composed.SlotMask
+	for i, c := range s.Extra {
+		s.Extra[i].Info = itemInstanceInfoLines(sim.Positioned(layers, c.Slot), mw.invParty.table, mw.view.Words())
+	}
 }
 
 func (mw *mapWorld) setInventoryGear(member mapload.PartyMember, id sim.EntityID) {
@@ -3415,12 +3437,17 @@ func (mw *mapWorld) itemWeaponDamage(code data.ItemCode) (uint16, int32, bool) {
 	if mw == nil || mw.world == nil {
 		return 0, 0, false
 	}
-	id := sim.EntityID(mw.invSubject.ID)
+	return mw.weaponDamageOf(sim.EntityID(mw.invSubject.ID), mw.invParty.startWeapon, mw.currentWeaponFallbackActive(), code)
+}
+
+// weaponDamageOf is itemWeaponDamage for the hero id, who holds start in name
+// only while fallback.
+func (mw *mapWorld) weaponDamageOf(id sim.EntityID, start *data.Weapon, fallback bool, code data.ItemCode) (uint16, int32, bool) {
 	if equipped, ok := mw.world.EquippedItems(id); ok && mapload.CodeOf(equipped[0]) == code {
 		return liveWeaponCast(mw.world, id, code)
 	}
-	if mw.currentWeaponFallbackActive() {
-		return storedWeaponCast(code, mw.invParty.startWeapon, mw.invParty.table)
+	if fallback {
+		return storedWeaponCast(code, start, mw.invParty.table)
 	}
 	return 0, 0, false
 }
@@ -3461,23 +3488,11 @@ func (mw *mapWorld) refreshEquipment() {
 		mw.invFigureEquipmentItems = figureItems
 		return
 	}
-	composed, _ := composeInventoryPortraitLayered(mw.mission.src, mw.invSubject.ID, eq, figureLayersFor(layers, mw.invParty.table),
-		mw.invFigureID())
 	previousPositions := mw.invFigureLayers
 	mw.invFigureLayers, mw.invParty.doll = layers, doll
-	mw.invSubject.Figure, mw.invSubject.Slots = composed.Figure, composed.Slots
-	mw.invSubject.Extra = composed.Extra
-	for i, c := range mw.invSubject.Extra {
-		item := sim.Positioned(layers, c.Slot)
-		mw.invSubject.Extra[i].Info = itemInstanceInfoLines(item, mw.invParty.table, mw.view.Words())
-	}
-	// THE MASK MOVES WITH THE FIGURE, on the SAME reasoning as the popup text
-	// below it (1005, "the interactive doll"): a mask left standing from the
-	// PREVIOUS equipment would answer a hover or a press over the new figure
-	// with the old one's slot boundaries the moment the two disagree — the
-	// mask is a function of eq exactly as the picture is, and this is the one
-	// call that recomposes both.
-	mw.invSubject.SlotMask = composed.SlotMask
+	// The mask moves with the figure: a mask of the previous equipment would
+	// answer a hover or a press with the old slot boundaries.
+	mw.layerSubject(&mw.invSubject, eq, layers, mw.invFigureID())
 	// THE POPUP'S OWN WORN TEXT MOVES WITH THE FIGURE AND THE SLOTS (0151,
 	// defect 5), on the SAME eq this call already resolved — a second read
 	// of the equipment array here would be a second answer to a question
@@ -4731,6 +4746,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 		return applied
 	}
 	mw.observeSettledPages(queued, report)
+	mw.noteDroppedSettings(cmds)
 	mw.keepFlightStarts(report.FlightStarts)
 	mw.noteRelocated(report.Relocations)
 	mw.rememberCreatedActors(report.CreatedActors)

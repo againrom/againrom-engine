@@ -32,7 +32,7 @@ func (l *scriptLimits) check(f *syntax.File) error {
 	for _, name := range pageCalls {
 		fields[name] = true
 	}
-	for _, name := range []string{"kills", "place", "view", "index", "local", "get"} {
+	for _, name := range []string{"kills", "place", "view", "index", "local", "get", "items", "book", "name", "count", "worn"} {
 		fields[name] = true
 	}
 	for _, name := range FieldNames() {
@@ -351,7 +351,7 @@ func limitedCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw [
 			if t.Local("view") != nil && a[1] == starlark.String("get") {
 				return obj.Attr("get")
 			}
-		case *starlarkstruct.Struct, *castEvent, *gameValue, *dataValue, *rulesValue:
+		case *starlarkstruct.Struct, *castEvent, *gameValue, *dataValue, *rulesValue, *gearValue:
 			key := string(a[1].(starlark.String))
 			v, err := obj.(starlark.HasAttrs).Attr(key)
 			if err == nil && v == nil {

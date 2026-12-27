@@ -28,6 +28,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] A unit that stays on his feet after Drain Life no longer grunts; one that falls still gives the fall cry.
 - [BASE] With a mod that adds places for clothing, placed persons, enemies and hired creatures wear it too: it protects them, weighs, works its magic, shows on their portraits and falls with them.
 - [BASE] A saved game and a network game now always tell a mod apart by the very files that ran. Before, a script changed between or during two loads could keep the old mark.
+- [BASE] A mod window on the map now comes back after a dialogue or a mission message instead of closing for good.
+- [BASE] A mod button that has no room on the screen is now listed under Mods in the game menu, and a shortened button shows its full caption on hover.
+- [BASE] When a mod setting cannot be changed after all, the game keeps the old value and says so.
 
 ### For map makers and modders
 
@@ -37,6 +40,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] An empty value from an assistant is now refused, so an empty path can no longer save over the map file.
 - [BASE] A mod that chooses a mage's spell can now read what each attack would do: the damage, your own side in the blast, a damaging area already there, an aim ahead of a walking enemy and the price of a heal.
 - [BASE] The example mod tutor now trains the mage's weaker school within a set loss of damage, by default picks no aim that reaches your own side, and has its choices in a window.
+- [BASE] A mod window can set controls side by side and show a hero's portrait, worn things, pack and spells; the new example card does it in one short script.
+- [BASE] New window controls: a text field, a number with typed digits, a drop-down choice and radio buttons, with a hint on any of them.
 
 ## 0.182.0
 

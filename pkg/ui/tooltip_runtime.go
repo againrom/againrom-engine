@@ -55,6 +55,11 @@ func (v *Viewer) tooltipTarget() tooltipTarget {
 	if v.goldModalOpen() {
 		return v.goldTooltip()
 	}
+	if o := v.modOverlay; o != nil && o.viewer == v {
+		if t := o.host.modTip(v, image.Pt(v.cursorX, v.cursorY)); t.key() != "" {
+			return t
+		}
+	}
 	if lines, ok := v.hoveredItemInfoAt(v.cursorX, v.cursorY); ok {
 		return v.itemTip().Target(lines, v.font, 0)
 	}
