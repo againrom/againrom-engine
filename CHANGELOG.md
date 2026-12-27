@@ -54,6 +54,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] After loading a save, a computer fighter who reached the end of his route can still attack nearby enemies even when the occupied goal is several cells away.
 - [ROM2] A mission save now records the speed of a unit on its current cell. Loading an idle unit no longer gives it an extra order.
 - [BASE] Loading a save made while reading two scrolls now keeps the first spell separate from the scroll in hand when both spells can be identified.
+- [BASE] Ctrl+Shift+F9 in a mission shows the debug mode of the map: the way, order, cell and goal of every creature, and a box about the one under the pointer. It also outlines the areas the map's triggers watch, pale once a trigger has fired. Creatures you cannot see are shown too.
+- [BASE] In a network game the debug mode of the map is off. The host can allow it for all players in his starter (Debug mode of the map in network games); each player then sees his own creatures only.
 
 ### For map makers and modders
 
@@ -70,6 +72,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mod can bring a spell only the other game has: "Use the other game" on the Spells page copies it, mages learn and cast it, and saves keep it. The first game takes Ice Missile, Blizzard and Diamond Dust, also with the creatures that cast them, and its shops sell their books and scrolls; the second takes Fire Sacrifice and Freezing Cloud, without books and scrolls in the shops.
 - [Starter] Taking a screenshot of the editor choice with only one game installed no longer opens the editor.
 - [BASE] New map saves use the building numbers that scripts expect even above 32767. In the first game, mission dialogue that names a mercenary type now shows a living hire of that type when available.
+- [BASE] When you try a map, Ctrl+Shift+F9 shows why a creature stands or where it goes: its order, the orders that wait, its goal, its group's order and its script number. The boxes and squares of your triggers' conditions are outlined with number and name. Point inside one to read whether the trigger waits or has fired and whether its condition holds.
 
 ## 0.181.0
 

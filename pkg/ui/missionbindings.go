@@ -24,6 +24,7 @@ const (
 	missionKeyGrid
 	missionKeyReadout
 	missionKeyFPS
+	missionKeyMapDebug
 	missionKeyReveal
 	missionKeyShortcut
 	missionKeyBindSpell
@@ -227,6 +228,7 @@ func missionBindings(p missionKeyAction) []missionKeyBinding {
 		{name: "k", key: ebiten.KeyK, ctrl: modHeld, shift: modHeld, action: missionKeyKill, fixed: true},
 		{name: "semicolon", key: ebiten.KeySemicolon, ctrl: modHeld, shift: modHeld, alt: modFree, action: missionKeyChip, fixed: true},
 		{name: "f4", key: ebiten.KeyF4, ctrl: modHeld, shift: modHeld, alt: modFree, action: missionKeyReveal, fixed: true},
+		{name: "f9", key: ebiten.KeyF9, ctrl: modHeld, shift: modHeld, alt: modFree, action: missionKeyMapDebug, fixed: true, listed: true},
 		{name: "f10", key: ebiten.KeyF10, ctrl: modHeld, shift: modHeld, alt: modFree, action: missionKeyGrid, fixed: true, listed: true},
 		{name: "f11", key: ebiten.KeyF11, ctrl: modHeld, shift: modHeld, alt: modFree, action: missionKeyReadout, fixed: true, listed: true},
 		{name: "f12", key: ebiten.KeyF12, ctrl: modHeld, shift: modHeld, alt: modFree, action: missionKeyFPS, fixed: true, listed: true},
@@ -418,6 +420,8 @@ func (in *appInput) act(b missionKeyBinding) {
 		in.Traffic = true
 	case missionKeyFPS:
 		in.FPS = true
+	case missionKeyMapDebug:
+		in.MapDebug = true
 	case missionKeyReveal:
 		in.Reveal = true
 	case missionKeyShortcut:

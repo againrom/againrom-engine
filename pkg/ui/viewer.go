@@ -762,7 +762,13 @@ type Viewer struct {
 	trafficHUD   hudPicture[[3]uint64]
 	trafficShown bool
 	trafficRates func() [3]uint64
-	stepCost     StepCostFunc
+	mapDebug     mapDebug
+	// entitySerial counts SetEntities; strokeVertices and strokeIndices are
+	// the lines' reused buffers.
+	entitySerial   uint64
+	strokeVertices []ebiten.Vertex
+	strokeIndices  []uint32
+	stepCost       StepCostFunc
 
 	// The notice. Every field below mirrors one of the readout's above and
 	// carries its reason.
@@ -3405,7 +3411,8 @@ type markCanvas interface {
 	halfFill(r screenRect, c color.RGBA)
 	// ground fills whole pixels and, on the window's canvas, joins its log.
 	ground(r image.Rectangle, c color.RGBA)
-	stroke(x0, y0, x1, y1, width float64, c color.RGBA)
+	// strokes paints path legs, every casing under every line.
+	strokes(legs []pathSegment)
 }
 
 // windowMarks is the window's markCanvas; log is nil off the frame canvas.
@@ -3428,10 +3435,6 @@ func (w windowMarks) ground(r image.Rectangle, c color.RGBA) {
 	}
 }
 
-func (w windowMarks) stroke(x0, y0, x1, y1, width float64, c color.RGBA) {
-	vector.StrokeLine(w.dst, float32(x0), float32(y0), float32(x1), float32(y1), float32(width), c, false)
-}
-
 // paintMapMarks paints what lies on the map under the camera: the pause wash,
 // the grid, the overlay passes with the status bars in overlayPasses' order,
 // and the shot markers. part selects the marks by their coordinate space.
@@ -3440,9 +3443,11 @@ func (v *Viewer) paintMapMarks(dst markCanvas, part marksPart) {
 		if v.playerPaused {
 			dst.ground(image.Rect(0, 0, v.cam.ViewW, v.cam.ViewH), color.RGBA{A: 32})
 		}
+		var legs []pathSegment
 		for _, s := range v.gridScreenSegments() {
-			dst.stroke(s.X0, s.Y0, s.X1, s.Y1, gridLineWidth*v.cam.Zoom, terrain.CellGridColor)
+			legs = append(legs, pathSegment{X0: s.X0, Y0: s.Y0, X1: s.X1, Y1: s.Y1, Width: gridLineWidth * v.cam.Zoom, Ink: terrain.CellGridColor})
 		}
+		dst.strokes(legs)
 	}
 	for _, pass := range v.overlayPasses() {
 		if !part.holds(pass) {
@@ -3582,11 +3587,11 @@ func (v *Viewer) layerMarks(screen *ebiten.Image, f *windowPass) {
 	v.paintMapMarks(windowMarks{v, screen, &v.canvasLog}, marksAll)
 }
 
-// paintPathStrokes paints the route of every selected unit under orders, over
-// every glyph of the map.
+// paintPathStrokes paints the routes the frame shows, over every glyph of the
+// map.
 func (v *Viewer) paintPathStrokes(dst markCanvas) {
-	for _, s := range v.displayedPathSegments() {
-		dst.stroke(s.X0, s.Y0, s.X1, s.Y1, PathWidth, PathColor)
+	if legs := v.displayedPathSegments(); len(legs) != 0 {
+		dst.strokes(legs)
 	}
 }
 

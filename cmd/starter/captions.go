@@ -52,6 +52,7 @@ const (
 	cMapPicker              captionID = "map-picker"
 	cChicken                captionID = "chicken"
 	cSmoothRegen            captionID = "smooth-regen"
+	cNetworkMapDebug        captionID = "net-map-debug"
 	cSkill                  captionID = "skill"
 	cShopStockMultiplier    captionID = "shop-stock-multiplier"
 	cBadShopStockMultiplier captionID = "bad-shop-stock-multiplier"
@@ -236,26 +237,27 @@ const (
 	cNothing       captionID = "nothing"
 
 	// What each line of the settings does.
-	cTipSound       captionID = "tip-sound"
-	cTipVolume      captionID = "tip-volume"
-	cTipMovies      captionID = "tip-movies"
-	cTipVideo       captionID = "tip-video"
-	cTipMarkers     captionID = "tip-markers"
-	cTipSaves       captionID = "tip-saves"
-	cTipWindowed    captionID = "tip-window"
-	cTipCursor      captionID = "tip-cursor"
-	cTipMission     captionID = "tip-mission"
-	cTipPicker      captionID = "tip-picker"
-	cTipChicken     captionID = "tip-chicken"
-	cTipSmoothRegen captionID = "tip-smooth-regen"
-	cTipSkill       captionID = "tip-skill"
-	cTipShop        captionID = "tip-shop"
-	cTipExtra       captionID = "tip-extra"
-	cTipFilter      captionID = "tip-filter"
-	cTipLang        captionID = "tip-lang"
-	cTipClose       captionID = "tip-close"
-	cTipProgram     captionID = "tip-program"
-	cTipUnmarked    captionID = "tip-unmarked"
+	cTipSound           captionID = "tip-sound"
+	cTipVolume          captionID = "tip-volume"
+	cTipMovies          captionID = "tip-movies"
+	cTipVideo           captionID = "tip-video"
+	cTipMarkers         captionID = "tip-markers"
+	cTipSaves           captionID = "tip-saves"
+	cTipWindowed        captionID = "tip-window"
+	cTipCursor          captionID = "tip-cursor"
+	cTipMission         captionID = "tip-mission"
+	cTipPicker          captionID = "tip-picker"
+	cTipChicken         captionID = "tip-chicken"
+	cTipSmoothRegen     captionID = "tip-smooth-regen"
+	cTipNetworkMapDebug captionID = "tip-net-map-debug"
+	cTipSkill           captionID = "tip-skill"
+	cTipShop            captionID = "tip-shop"
+	cTipExtra           captionID = "tip-extra"
+	cTipFilter          captionID = "tip-filter"
+	cTipLang            captionID = "tip-lang"
+	cTipClose           captionID = "tip-close"
+	cTipProgram         captionID = "tip-program"
+	cTipUnmarked        captionID = "tip-unmarked"
 )
 
 // captionRow is one caption in every language the starter has it in. source
@@ -323,6 +325,7 @@ var captionRows = []captionRow{
 	row(cMapPicker, "Map picker", "Выбор карты", "dialogs.txt: Select map to play"),
 	row(cChicken, "#Chicken each mission", "#Chicken за миссию", ""),
 	row(cSmoothRegen, "Smooth regeneration", "Плавная регенерация", ""),
+	row(cNetworkMapDebug, "Debug mode of the map in network games", "Отладочный режим карты в сетевой игре", ""),
 	row(cSkill, "Skill", "Навык", "main.txt: Skills"),
 	row(cShopStockMultiplier, "Shop stock multiplier (%d..%d)", "Множитель товаров (%d..%d)", ""),
 	row(cBadShopStockMultiplier, "shop stock multiplier %q must be a whole number from %d to %d", "множитель товаров %q должен быть целым числом от %d до %d", ""),
@@ -516,6 +519,7 @@ var captionRows = []captionRow{
 	row(cTipPicker, "New Game opens a list of maps. Not with a mission number.", "Новая игра открывает список карт. Вместе с номером миссии нельзя.", ""),
 	row(cTipChicken, "Turns #Chicken on at every mission start.", "Включать #Chicken в начале каждой миссии.", ""),
 	row(cTipSmoothRegen, "Health and mana return in small steps, at the same speed.", "Здоровье и мана растут мелкими шагами с той же скоростью.", ""),
+	row(cTipNetworkMapDebug, "When you host: allowed to all, each sees only his own creatures.", "Когда вы хозяин игры: можно всем, каждый видит только своих.", ""),
 	row(cTipSkill, "The skill the hero trains.", "Какой навык тренирует герой.", ""),
 	row(cTipShop, "How many times more goods in the shop. Click and type.", "Во сколько раз больше товаров в лавке. Щелкните и введите.", ""),
 	row(cTipExtra, "A line the starter passes to the game as it is.", "Строка, которую стартер передает игре как есть.", ""),

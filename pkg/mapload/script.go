@@ -864,24 +864,31 @@ func OwnScriptItems(m *alm.Map, t *Table) map[data.ItemCode]uint16 {
 	return out
 }
 
+// plainParams are the node's parameters that name nothing, in slot order.
+func plainParams(n alm.ScriptNode) (args [10]int32) {
+	next := 0
+	for i, t := range n.Type {
+		if isPlainParam(t) {
+			args[next] = int32(n.Value[i])
+			next++
+		}
+	}
+	return args
+}
+
 func bindScriptParams(n alm.ScriptNode, refs ScriptRefs, rep *ScriptReport, cond bool, p scriptprofile.Profile) ([10]int32, bound) {
-	var args [10]int32
+	args := plainParams(n)
 	var b bound
 	miss := func(kind ScriptRefKind, v uint32) {
 		b.failed = true
 		rep.Unresolved = append(rep.Unresolved, ScriptUnresolved{
 			Condition: cond, Kind: kind, NodeID: n.ID, Opcode: n.Opcode, Value: v})
 	}
-	next := 0
 	for i := 0; i < 10; i++ {
 		t := n.Type[i]
 		v := n.Value[i]
 		switch {
-		case isPlainParam(t):
-			if next < len(args) {
-				args[next] = int32(v)
-				next++
-			}
+		case isPlainParam(t): // plainParams took it
 		case lateReference(p, t, v):
 			// The session table these slots read is zeroed at session start and
 			// has no writer, so the reference stays absent (R2-ENGINE-1697).

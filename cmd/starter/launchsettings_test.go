@@ -184,7 +184,7 @@ func TestDefaultSettingsFileBytes(t *testing.T) {
 	f := mustParse(t, "")
 	defaultSettings().store(f)
 	const want = "[starter]\nagainrom =\nclose-on-play = false\nlast-base =\n[mods]\ndir =\nenabled =\nenabled-rom1 =\nplain-rom1 = false\nenabled-rom2 =\nplain-rom2 = false\naccept-unmarked = false\n" +
-		"[options]\nsound = default\nvolume =\nmovies = true\nvideo = normal\nwindow-filter = catmull-rom\nmarkers = false\nchicken = false\nsmooth-regen = false\nwindow = false\ncursor-in-window = false\n" +
+		"[options]\nsound = default\nvolume =\nmovies = true\nvideo = normal\nwindow-filter = catmull-rom\nmarkers = false\nchicken = false\nsmooth-regen = false\nnet-map-debug = false\nwindow = false\ncursor-in-window = false\n" +
 		"saves =\nmission =\npicker = false\nskill =\nshop-stock-multiplier = 1\nextra =\n"
 	if got := string(f.Bytes()); got != want {
 		t.Fatalf("default settings file\n%q\nwant\n%q", got, want)

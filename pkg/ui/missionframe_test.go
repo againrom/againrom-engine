@@ -18,7 +18,7 @@ func TestMissionLayersNameWhatTheCPUFrameSkips(t *testing.T) {
 	want := []string{
 		// MENU-238, R2-ENGINE-4176: the map, the edge fills, the message
 		// lines, the F12 box.
-		"map", "marks", "path strokes", "numerals", "backings", "readout", "message", "frame rate",
+		"map", "marks", "path strokes", "numerals", "map debug labels", "backings", "readout", "message", "frame rate", "map debug box",
 		// MENU-239, MENU-240, MENU-241, R2-ENGINE-4177..4179: the map view's children.
 		"quest card", "mission tip", "pack bar", "spellbook", "chat entry", "cursor mode",
 		// MENU-237, R2-ENGINE-4175: minimap, command panel, character panel;

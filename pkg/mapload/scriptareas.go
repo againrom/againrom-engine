@@ -2,6 +2,7 @@ package mapload
 
 import (
 	"image"
+	"slices"
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/scriptprofile"
@@ -72,7 +73,83 @@ const (
 // node a trigger names.
 func ScriptAreas(m *alm.Map, sc alm.Script, ops scriptprofile.Ops, tables ...*Table) ([]ScriptArea, []ScriptPlaceNote) {
 	p := placer{m: m, sc: sc, ops: ops, units: ScriptUnits(m, nil, tables...)}
-	for t, tr := range sc.Triggers {
+	p.triggers()
+	return p.areas, p.notes
+}
+
+// ScriptConditionAreas are the boxes and squares of sc's conditions for a map
+// that runs. A square round a unit is given for every unit, also for one the
+// map places nowhere, and holds no cell until Round puts it at one.
+func ScriptConditionAreas(m *alm.Map, sc alm.Script, ops scriptprofile.Ops) []ScriptArea {
+	p := placer{m: m, sc: sc, ops: ops, inPlay: true}
+	p.triggers()
+	return slices.DeleteFunc(p.areas, func(a ScriptArea) bool { return !a.Condition || a.Shape == AreaCell })
+}
+
+// RoundUnit reports a square that stands round a unit.
+func (a ScriptArea) RoundUnit() bool { return a.Shape == AreaSquare && a.Slots == noSlots }
+
+// Round is the square a round cell c of a map with these bounds.
+func (a ScriptArea) Round(c image.Point, bounds image.Rectangle) ScriptArea {
+	a.Centre, a.Rect = c, square(c, a.Radius).Intersect(bounds)
+	return a
+}
+
+// AreaCondition is an area's condition in the program a World runs: its
+// trigger, the comparison it stands in and the unit it names first. Checked is
+// false where the program has not the condition's check, as for a hero who is
+// not in the party; only Trigger is then told.
+type AreaCondition struct {
+	Trigger sim.ScriptTrigger
+	Checked bool
+	Pair    sim.ScriptPair
+	Unit    sim.EntityID
+	HasUnit bool
+}
+
+// ConditionOf finds area a of sc in a running program. The program may come
+// from a save of another map: false where the trigger or the comparison is not
+// the map's.
+func ConditionOf(a ScriptArea, sc alm.Script, triggers []sim.ScriptTrigger, checks []sim.ScriptCheck) (AreaCondition, bool) {
+	at := slices.IndexFunc(triggers, func(t sim.ScriptTrigger) bool { return int(t.Latch) == a.Trigger })
+	if at < 0 {
+		return AreaCondition{}, false
+	}
+	is := func(id uint32, k int32) bool {
+		i := scriptNodeIndex(sc.Conditions, id)
+		if i < 0 || k < 0 || int(k) >= len(checks) || checks[k].Op != int32(sc.Conditions[i].Opcode) {
+			return false
+		}
+		want := plainParams(sc.Conditions[i])
+		if sc.Conditions[i].Opcode == ScriptConstant {
+			want = [10]int32{int32(sc.Conditions[i].Value[0])}
+		}
+		return checks[k].Args == want
+	}
+	id := sc.Conditions[a.Node].ID
+	for k, p := range triggers[at].ConditionPairs() {
+		left, right, cmp := sc.Triggers[a.Trigger].Pair(k)
+		if left != id && right != id {
+			continue
+		}
+		if !p.Used || p.Cmp != int32(cmp) {
+			break
+		}
+		if !is(left, p.Left) || !is(right, p.Right) {
+			return AreaCondition{Trigger: triggers[at]}, true
+		}
+		c := checks[p.Left]
+		if left != id {
+			c = checks[p.Right]
+		}
+		return AreaCondition{Trigger: triggers[at], Checked: true, Pair: p, Unit: c.Unit, HasUnit: c.HasUnit}, true
+	}
+	return AreaCondition{}, false
+}
+
+// triggers places every node the triggers name.
+func (p *placer) triggers() {
+	for t, tr := range p.sc.Triggers {
 		seen := map[[2]uint32]bool{}
 		for k := range tr.Pairs() {
 			left, right, cmp := tr.Pair(k)
@@ -96,7 +173,6 @@ func ScriptAreas(m *alm.Map, sc alm.Script, ops scriptprofile.Ops, tables ...*Ta
 			p.node(t, false, id, comparison{})
 		}
 	}
-	return p.areas, p.notes
 }
 
 type placer struct {
@@ -104,8 +180,10 @@ type placer struct {
 	ops   scriptprofile.Ops
 	sc    alm.Script
 	units map[uint16]sim.EntityID // the unit each number binds, as in play
-	areas []ScriptArea
-	notes []ScriptPlaceNote
+	// inPlay gives a square round a unit without asking where the map puts it.
+	inPlay bool
+	areas  []ScriptArea
+	notes  []ScriptPlaceNote
 }
 
 // comparison is the other side of the pair a condition stands in: its
@@ -217,13 +295,16 @@ func (p *placer) unitSquare(n alm.ScriptNode, c comparison, add func(ScriptAreaS
 			break
 		}
 	}
-	word, placed := placedUnit(id)
-	unit, ok := p.units[word]
-	if !found || !placed || !ok {
-		return UnitNotPlaced
+	var at image.Point
+	if !p.inPlay {
+		word, placed := placedUnit(id)
+		unit, ok := p.units[word]
+		if !found || !placed || !ok {
+			return UnitNotPlaced
+		}
+		u := p.m.Units[unit]
+		at = image.Pt(int(u.X>>8), int(u.Y>>8))
 	}
-	u := p.m.Units[unit]
-	at := image.Pt(int(u.X>>8), int(u.Y>>8))
 	if !p.inside(at) {
 		return OutsideMap
 	}

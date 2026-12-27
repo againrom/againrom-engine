@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"fmt"
 	"image"
 	"image/color"
 )
@@ -55,30 +54,12 @@ func (e *MapEditor) corner(c image.Point) (float32, float32) {
 	return float32(x), float32(y)
 }
 
-// areaOutline is the outline of the cells r covers, along the cell corners so
-// it follows the ground; a long side is walked in steps.
+// areaOutline is the outline of the cells r covers, along the ground.
 func (e *MapEditor) areaOutline(r image.Rectangle, ink color.RGBA) []editorLine {
-	var pts []image.Point
-	step := max(1, (r.Dx()+r.Dy())/128)
-	for x := r.Min.X; x < r.Max.X; x += step {
-		pts = append(pts, image.Pt(x, r.Min.Y))
-	}
-	for y := r.Min.Y; y < r.Max.Y; y += step {
-		pts = append(pts, image.Pt(r.Max.X, y))
-	}
-	for x := r.Max.X; x > r.Min.X; x -= step {
-		pts = append(pts, image.Pt(x, r.Max.Y))
-	}
-	for y := r.Max.Y; y > r.Min.Y; y -= step {
-		pts = append(pts, image.Pt(r.Min.X, y))
-	}
-	out := make([]editorLine, 0, len(pts))
-	for i, p := range pts {
-		q := pts[(i+1)%len(pts)]
-		x0, y0 := e.corner(p)
-		x1, y1 := e.corner(q)
-		out = append(out, editorLine{x0, y0, x1, y1, ink})
-	}
+	var out []editorLine
+	e.doc.Viewer.cellOutline(r, func(x0, y0, x1, y1 float64) {
+		out = append(out, editorLine{float32(x0), float32(y0), float32(x1), float32(y1), ink})
+	})
 	return out
 }
 
@@ -148,7 +129,7 @@ func (e *MapEditor) triggerLabelRows() []mapLabel {
 		out = append(out, mapLabel{
 			source: labelTrigger, index: a.Trigger,
 			anchor: image.Pt(int(float64(x)+ox), int(float64(y)+oy)), above: true,
-			text: fmt.Sprintf("T%d %s", a.Trigger+1, t.Name), maxTextWidth: 160,
+			text: TriggerTitle(a.Trigger, t.Name), maxTextWidth: 160,
 			padding: image.Pt(4, 1), ink: ink, border: ink,
 			popup: labelPopupLeft, edge: labelInside,
 			collides: labelTrigger, moveDown: true, stopAtBottom: true, layer: 2,

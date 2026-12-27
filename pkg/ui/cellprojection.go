@@ -135,6 +135,30 @@ func (v *Viewer) cellScreenCorner(c, r int) (float64, float64) {
 	return v.cam.WorldToScreen(v.cellSpace().corner(c, r))
 }
 
+// cellOutline gives leg the outline of the cells r covers piece by piece,
+// from cell corner to cell corner, so it follows the ground. A long side is
+// walked in steps.
+func (v *Viewer) cellOutline(r image.Rectangle, leg func(x0, y0, x1, y1 float64)) {
+	step := max(1, (r.Dx()+r.Dy())/128)
+	x0, y0 := v.cellScreenCorner(r.Min.X, r.Min.Y)
+	side := func(from, to, along image.Point, n int) {
+		for k := step; k < n+step; k += step {
+			c := to
+			if k < n {
+				c = from.Add(along.Mul(k))
+			}
+			x1, y1 := v.cellScreenCorner(c.X, c.Y)
+			leg(x0, y0, x1, y1)
+			x0, y0 = x1, y1
+		}
+	}
+	right, left := image.Pt(r.Max.X, r.Min.Y), image.Pt(r.Min.X, r.Max.Y)
+	side(r.Min, right, image.Pt(1, 0), r.Dx())
+	side(right, r.Max, image.Pt(0, 1), r.Dy())
+	side(r.Max, left, image.Pt(-1, 0), r.Dx())
+	side(left, r.Min, image.Pt(0, -1), r.Dy())
+}
+
 // cellLift is the vertical world offset every glyph on one cell carries. A
 // glyph spanning two cells interpolates between their two lifts
 // (spellBoltLift).
@@ -196,3 +220,6 @@ func (v *Viewer) CellViewPlace(cell image.Point) image.Point {
 	top := int(math.Floor(rows/terrain.CellSize)) * terrain.CellSize
 	return image.Pt(col*terrain.CellSize+terrain.CellSize/2, y-top)
 }
+
+// cellScreenSide is the width of a cell on the screen.
+func (v *Viewer) cellScreenSide() float64 { return terrain.CellSize * v.cam.Zoom }

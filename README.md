@@ -188,8 +188,14 @@ a player needs most:
 | Saves folder | where saves go; empty means the default (see [Saves](#saves)) |
 | In a window | start in a window; Alt+Enter switches in the game |
 | Load unmarked saves | with mods on, also load saves made without them |
+| Debug mode of the map in network games | when you host: every player may open the mode with Ctrl+Shift+F9 |
 | Close after Play | close the starter when the game starts |
 | Starter language | the words of the starter; the games keep their own |
+
+Ctrl+Shift+F9 in a mission shows what every creature does and where the triggers
+of the map lie; the same key hides it. In a network game it works only if the
+host has switched it on in his starter, and each player sees his own creatures
+alone.
 
 ## Saves
 

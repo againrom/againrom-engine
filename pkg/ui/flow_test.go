@@ -644,6 +644,8 @@ func TestFlow(t *testing.T) {
 			"ambientDue": false,
 			// The frame-rate meter and its switch, which outlive a viewer.
 			"fps": false, "fpsShown": false, "trafficShown": false,
+			// The debug mode of the map, which outlives a viewer too.
+			"mapDebugShown": false,
 			// The hero panel's face, which the next map opens with.
 			"dollHidden": false,
 			// The open multiplayer result window's round and its list.

@@ -115,6 +115,8 @@ no state), or **rides**.
 | `fame` | derivable | The observer binds to campaign-owned Snapshot.Fame and baselines current corpse stages at map adoption. Its scratch slices and pointer are rebuilt; campaign counters and the captured result persist separately in Snapshot.Fame |
 | `projectileCounter` | derivable | The existing mission/session builder recreates this runtime service binding at mission entry. The current counter remains the World's FreeIndex; the binding adds no SAV field |
 | `cheats` | derivable | Privilege and client reveal, knowledge and trace flags reset at mission open or cold LOAD; factory difficulty rebuilds from mission options. Saved gameplay mutations and exploration use the ordinary World and Fog records. DIV-2540 |
+| `netMapDebug` | derivable | whether the host allows the debug mode of the map in a network game; set at mission open from the launch setting, so a resume takes the current setting. Never hashed or saved |
+| `undetected` | derivable | the creatures of a game of one player left out of the drawn units as invisible to him, for the debug mode of the map; rebuilt at every draw of the units. Never hashed or saved |
 
 ## FR-6 — the mini-menu
 

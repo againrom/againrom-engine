@@ -116,6 +116,8 @@ var (
 		Usage: "with -mission, skip the character generation screen: the hero is the one it makes for this kind when nothing on it is changed (one of: %s)"}
 	SmoothRegen = Setting{Key: "smooth-regen", Kind: Switch, Default: "false", Flag: "smooth-regen",
 		Usage: "restore health and mana in many small steps instead of rarer larger ones, at the same overall speed (off by default)"}
+	NetworkMapDebug = Setting{Key: "net-map-debug", Kind: Switch, Default: "false", Flag: "net-map-debug",
+		Usage: "in network games you host, let every player open the debug mode of the map (Ctrl+Shift+F9); each sees his own creatures alone (off by default)"}
 	Check = Setting{Key: "check", Kind: Switch, Default: "false", Flag: "check",
 		Usage: "load the assets and the map list, print a summary, and exit without a window"}
 	Version = Setting{Key: "version", Kind: Switch, Default: "false", Flag: "version",
@@ -161,7 +163,7 @@ var (
 	Extra = Setting{Key: "extra", Kind: Arguments}
 )
 
-var gameSettings = []Setting{Sound, Volume, Movies, Video, WindowFilter, Markers, Chicken, SmoothRegen, Window, CursorInWindow, Saves, Mission, Picker, Skill, ShopStockMultiplier}
+var gameSettings = []Setting{Sound, Volume, Movies, Video, WindowFilter, Markers, Chicken, SmoothRegen, NetworkMapDebug, Window, CursorInWindow, Saves, Mission, Picker, Skill, ShopStockMultiplier}
 
 // Settings are the rows kept in [options], in the order of the file.
 var Settings = append(gameSettings, Extra)

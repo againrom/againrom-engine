@@ -48,7 +48,7 @@ func TestMissionKeyTableListsEveryKeyOnce(t *testing.T) {
 		"f ctrl = formation", "n ctrl = time-flow", "o ctrl = smoothing", "u ctrl = auto-healing",
 		"h ctrl = show-health", "l ctrl = numerals",
 		"k ctrl no-shift = unit-names", "k ctrl shift = kill", "semicolon ctrl shift no-alt = chip", "f4 ctrl shift no-alt = reveal",
-		"f10 ctrl shift no-alt = grid", "f11 ctrl shift no-alt = readout", "f12 ctrl shift no-alt = fps",
+		"f9 ctrl shift no-alt = map-debug", "f10 ctrl shift no-alt = grid", "f11 ctrl shift no-alt = readout", "f12 ctrl shift no-alt = fps",
 		"e = select-all", "i = inventory", "backquote no-alt = inventory", "x = worn", "b = book", "q = book",
 		"j = doll", "space no-shift no-alt = panels", "z no-ctrl no-alt hold = highlight",
 		"f1 no-alt = help", "pause no-alt = pause-text", "f2 no-ctrl no-alt = quick-save", "f2 ctrl no-alt = save-game",
@@ -237,6 +237,7 @@ func baseMissionInput(second bool, pressed, held func(ebiten.Key) bool, ctrl, sh
 		in.Grid = in.Grid || pressed(ebiten.KeyF10)
 		in.Readout = in.Readout || pressed(ebiten.KeyF11)
 		in.FPS = pressed(ebiten.KeyF12)
+		in.MapDebug = pressed(ebiten.KeyF9)
 	}
 	return in
 }

@@ -95,12 +95,14 @@ var missionLayers = []missionLayer{
 	{name: "marks", window: (*Viewer).layerMarks, cpu: (*Viewer).cpuMarks},
 	markLayer("path strokes", (*Viewer).paintPathStrokes),
 	{name: "numerals", window: (*Viewer).layerNumerals, cpu: (*Viewer).cpuNumerals},
+	{name: "map debug labels", window: (*Viewer).layerMapDebug, cpu: (*Viewer).cpuMapDebug},
 	markLayer("backings", (*Viewer).paintBackings),
 	// The debug readout shares the message line's corner and stays under it.
 	{name: "readout", window: (*Viewer).layerReadout, cpuSkips: "the debug readout"},
 	// MENU-241, R2-ENGINE-4178: the message lines lie under every map view child.
 	pictureLayer("message", func(v *Viewer) hudLayer { return v.messageHUD.layer("") }, (*Viewer).messagePresent),
 	{name: "frame rate", window: (*Viewer).layerFrameRate, cpuSkips: "the frame rate readout"},
+	pictureLayer("map debug box", func(v *Viewer) hudLayer { return v.mapDebug.boxHUD.layer("") }, (*Viewer).mapDebugBoxPresent),
 	// The map view's children: the tip popups, the inventory and spellbook
 	// bands, the chat entry (MENU-239, MENU-240, R2-ENGINE-4177, R2-ENGINE-4179).
 	pictureLayer("quest card", func(v *Viewer) hudLayer { return v.questCard.layer("") }, (*Viewer).questCardPresent),

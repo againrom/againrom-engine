@@ -107,7 +107,19 @@ func (v *Viewer) trafficPresent() (*image.RGBA, image.Point, bool) {
 		}
 		return pic
 	}))
-	return pic, image.Pt(max(0, min(300, v.cam.ViewW-pic.Bounds().Dx())), 30), true
+	return pic, v.trafficOrigin(pic), true
+}
+
+func (v *Viewer) trafficOrigin(pic *image.RGBA) image.Point {
+	return image.Pt(max(0, min(300, v.cam.ViewW-pic.Bounds().Dx())), 30)
+}
+
+// trafficRect is the place of the shown traffic box, empty for none.
+func (v *Viewer) trafficRect() image.Rectangle {
+	if !v.trafficShown || v.trafficHUD.pic == nil {
+		return image.Rectangle{}
+	}
+	return v.trafficHUD.pic.Rect.Add(v.trafficOrigin(v.trafficHUD.pic))
 }
 
 // fpsBoxRect is the readout's box in view pixels for a view viewW wide.

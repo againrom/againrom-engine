@@ -153,10 +153,14 @@ func (v *Viewer) hoverAllowsBody() bool {
 	return v.spellModeLive() && v.spellNamesBody(v.selectedSpell)
 }
 
+// nearPixel reports whether r holds pixel x, y or one beside it.
+func (r screenRect) nearPixel(x, y int) bool {
+	return r.W > 0 && r.H > 0 && r.X < float64(x+1) && r.X+r.W > float64(x-1) && r.Y < float64(y+1) && r.Y+r.H > float64(y-1)
+}
+
 func registeredHover(entries []hoverRegistration, x, y int) hoverHit {
 	for i := len(entries) - 1; i >= 0; i-- {
-		r := entries[i].hit.rect
-		if r.W > 0 && r.H > 0 && r.X < float64(x+1) && r.X+r.W > float64(x-1) && r.Y < float64(y+1) && r.Y+r.H > float64(y-1) {
+		if entries[i].hit.rect.nearPixel(x, y) {
 			return entries[i].hit
 		}
 	}

@@ -90,8 +90,10 @@ func (c cpuCanvas) ground(r image.Rectangle, ink color.RGBA) {
 	draw.Draw(c.dst, r, image.NewUniform(ink), image.Point{}, draw.Over)
 }
 
-func (c cpuCanvas) stroke(x0, y0, x1, y1, width float64, ink color.RGBA) {
-	strokeHeadlessLine(c.dst, x0, y0, x1, y1, width, ink)
+func (c cpuCanvas) strokes(legs []pathSegment) {
+	eachStroke(legs, func(s pathSegment, width float64, ink color.RGBA) {
+		strokeHeadlessLine(c.dst, s.X0, s.Y0, s.X1, s.Y1, width, ink)
+	})
 }
 
 // headlessMissionFrame composes the mission frame for a win-sized window on

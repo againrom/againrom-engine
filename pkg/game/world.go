@@ -175,9 +175,13 @@ type mapWorld struct {
 	shownFormation heldSetting
 	deals          heldDeals
 	shopStock      int32 // the stock multiplier of the map's Shops, the host's
-	lockstep       *turnSchedule
-	innTimeUS      int // real time the ticks have not counted, passInnTime's
-	commanded      map[sim.EntityID]bool
+	netMapDebug    bool  // the host allows the debug mode of the map
+	// undetected are the creatures of a game of one player that entityDraws
+	// left out as invisible to him, for the debug mode of the map.
+	undetected []ui.MapEntity
+	lockstep   *turnSchedule
+	innTimeUS  int // real time the ticks have not counted, passInnTime's
+	commanded  map[sim.EntityID]bool
 
 	// Diagnostic damage-message counts; voice dispatch consumes the ordered
 	// pending stream. Neither counter enters simulation or saves.
@@ -2484,6 +2488,7 @@ func newMapWorldWith(w *sim.World, sched [][]sim.Command, units *terrain.UnitSet
 		}
 		return ui.StepCost{Rate: int(rate), Transit: int(transit), Adjacent: adjacent}, true
 	})
+	v.SetMapDebugSource(&mapDebugSource{mw: mw})
 	// A map opens with no QUESTS panel; an Inn's page sets it (innquestpage.go).
 	v.SetQuests("", nil)
 	return mw
@@ -2826,24 +2831,27 @@ func (mw *mapWorld) equipFromPack() {
 	mw.enqueueEquip(idx)
 }
 
-// ordersNotCarried returns the local orders not carried out yet: those in
-// mw.pending, those the turn schedule holds unsent, and the local player's
-// commands in the packets of turns still to run.
+// ordersNotCarried returns the local orders not carried out yet in the order
+// the world takes them: the local player's commands in the packets of turns
+// still to run, those the turn schedule holds unsent, and those in mw.pending.
 func (mw *mapWorld) ordersNotCarried() []sim.Command {
 	var cmds []sim.Command
+	if s := mw.lockstep; s != nil {
+		var turns []uint64
+		for turn := range s.packets {
+			if turn >= s.nextTurn {
+				turns = append(turns, turn)
+			}
+		}
+		slices.Sort(turns)
+		for _, turn := range turns {
+			cmds = append(cmds, s.packets[turn][s.localSlot].Commands...)
+		}
+		cmds = append(cmds, s.unsent.Commands...)
+	}
 	for i, c := range mw.pending {
 		if i >= len(mw.pendingIgnored) || !mw.pendingIgnored[i] {
 			cmds = append(cmds, c)
-		}
-	}
-	s := mw.lockstep
-	if s == nil {
-		return cmds
-	}
-	cmds = append(cmds, s.unsent.Commands...)
-	for turn, row := range s.packets {
-		if turn >= s.nextTurn {
-			cmds = append(cmds, row[s.localSlot].Commands...)
 		}
 	}
 	return cmds
@@ -5867,9 +5875,13 @@ func (mw *mapWorld) projectEntities(target unitProjection) []ui.MapEntity {
 	// after the loop because the loop writes draws[i] by entity index; it is
 	// stable, and virtualDeadDraws' entries trail it.
 	kept := draws[:0]
+	mw.undetected = nil
 	for i := range ents {
 		e := &ents[i]
 		if target != drawForEditor && !mw.drawable(e) {
+			if mw.lockstep == nil && mw.admitUnitRecord(e) && standsOnMap(e) {
+				mw.undetected = append(mw.undetected, draws[i])
+			}
 			continue
 		}
 		draw := draws[i]
@@ -6178,8 +6190,10 @@ type damageTickEvent struct {
 // return and an invisible actor the local participant does not detect
 // (MAGIC-ACTOR-066).
 func (mw *mapWorld) drawable(e *sim.Entity) bool {
-	return mw.admitUnitRecord(e) && !e.OffMap && (e.Alive() || !e.InLife(sim.LifeConsumed)) && !mw.world.InvisibleTo(e.ID, mw.localSlot)
+	return mw.admitUnitRecord(e) && standsOnMap(e) && !mw.world.InvisibleTo(e.ID, mw.localSlot)
 }
+
+func standsOnMap(e *sim.Entity) bool { return !e.OffMap && (e.Alive() || !e.InLife(sim.LifeConsumed)) }
 
 // observeDamage retains application order and the raw tick for delivery.
 // A decrease on a fallen body restarts its short jolt; expiry removes old ids.

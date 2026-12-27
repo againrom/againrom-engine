@@ -99,7 +99,7 @@ func TestShortcutMovedDiagnosticsAndKeysRows(t *testing.T) {
 		a, _ := onKeysPage(t, profile)
 		for _, lang := range []string{"en", "ru"} {
 			a.flow.words.Engine = words.For(lang)
-			for _, name := range []string{"spell-1", "spell-9", "bind-spell-1", "bind-spell-9", "bind-item-1", "bind-item-9", "grid", "readout", "fps"} {
+			for _, name := range []string{"spell-1", "spell-9", "bind-spell-1", "bind-spell-9", "bind-item-1", "bind-item-9", "grid", "readout", "fps", "map-debug"} {
 				row := keysPageRow(t, a, name)
 				if text := a.keyRowText(row, 1000); text == "" || strings.Contains(text, "keys.action.") {
 					t.Fatal(name, text)

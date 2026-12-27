@@ -22,6 +22,7 @@ type runtimeSwitches struct {
 	// maps and a LOAD until the hide word (SAV-1173, R2-ENGINE-1269).
 	showMap             bool
 	shopStockMultiplier int32
+	netMapDebug         bool
 	// build is the program's version and revision, empty when none is set.
 	build string
 }
@@ -50,7 +51,12 @@ func (f *FrontEnd) ChickenAtMissionStart() bool      { return f != nil && f.runt
 func (f *FrontEnd) SetBuild(build string) { f.runtime.build = build }
 
 func (f *FrontEnd) SetSmoothRegen(on bool) { f.runtime.smoothRegen = on }
-func (f *FrontEnd) SmoothRegen() bool      { return f != nil && f.runtime.smoothRegen }
+
+// SetNetworkMapDebug allows the debug mode of the map to every player of the
+// network games this program hosts.
+func (f *FrontEnd) SetNetworkMapDebug(on bool) { f.runtime.netMapDebug = on }
+
+func (f *FrontEnd) SmoothRegen() bool { return f != nil && f.runtime.smoothRegen }
 
 func (f *FrontEnd) chatCommand(line string) {
 	if f != nil && f.live != nil {

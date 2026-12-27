@@ -55,6 +55,7 @@ const (
 	aMarkers
 	aChicken
 	aSmoothRegen
+	aNetworkMapDebug
 	aSkill
 	aPicker
 	aCloseOnPlay

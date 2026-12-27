@@ -105,6 +105,7 @@ type settings struct {
 	Markers             bool
 	Chicken             bool
 	SmoothRegen         bool
+	NetworkMapDebug     bool
 	Saves               string
 	Mission             string // empty means the game's default
 	Picker              bool

@@ -46,6 +46,7 @@ func launchFlags(o *options, skill, mods *string) map[string]launchFlag {
 		"markers":               {target: &o.markers},
 		"chicken":               {target: &o.chicken},
 		"smooth-regen":          {target: &o.smoothRegen},
+		"net-map-debug":         {target: &o.netMapDebug},
 		"window":                {target: &o.window},
 		"cursor-in-window":      {target: &o.cursorInWindow},
 		"saves":                 {target: &o.saves},

@@ -60,6 +60,21 @@ func (l controlLayout) under(p image.Point) (controlRow, bool) {
 	return controlRow{}, false
 }
 
+// clearOf reports whether r touches none of taken.
+func clearOf(r image.Rectangle, taken ...image.Rectangle) bool {
+	for _, t := range taken {
+		if r.Overlaps(t) {
+			return false
+		}
+	}
+	return true
+}
+
+// clearIn is clearOf for a box that must also stand whole in view.
+func clearIn(view, r image.Rectangle, taken ...image.Rectangle) bool {
+	return r.In(view) && clearOf(r, taken...)
+}
+
 // controlSet is a layout whose rows name controls of a screen's own control
 // type: row i has id i and names controls[i]. A screen adds its controls in
 // its hit order.

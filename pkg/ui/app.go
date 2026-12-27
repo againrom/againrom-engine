@@ -312,6 +312,8 @@ type appInput struct {
 	// the map arm below the popup gate; off at load.
 	FPS     bool
 	Traffic bool
+	// MapDebug is the debug mode of the map's press edge.
+	MapDebug bool
 
 	// TimeFlow is the day/night cycle's switch. It takes a LETTER under Ctrl,
 	// which is the counterexample the register comment above is narrowed for:
@@ -1806,6 +1808,13 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 		}
 		if in.FPS {
 			a.flow.fpsShown = v.ToggleFPS()
+		}
+		if in.MapDebug {
+			if v.mapDebugForbidden() {
+				v.PostEngineMessage(v.words.Engine.Text("mapdebug.network"), MessageWhite, 5*time.Second)
+			} else {
+				a.flow.mapDebugShown = v.ToggleMapDebug()
+			}
 		}
 		v.quickSpellLabels = missionShortcutMarks(a.activeMissionKeys(), a.player.keys)
 		if !quickBlocked {

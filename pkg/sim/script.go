@@ -970,6 +970,10 @@ func (t *ScriptTrigger) conditions() []ScriptPair {
 	return t.Pairs[:]
 }
 
+// ConditionPairs are the comparisons the pass walks, an unused slot of the
+// record included.
+func (t ScriptTrigger) ConditionPairs() []ScriptPair { return t.conditions() }
+
 // actions is the trigger's instant subscripts: an extended trigger's list, or
 // the record's four slots, an unused one ScriptNone.
 func (t *ScriptTrigger) actions() []int32 {

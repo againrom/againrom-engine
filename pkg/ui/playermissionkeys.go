@@ -35,7 +35,7 @@ var missionKeyActionNames = map[missionKeyAction]string{
 	missionKeyPatrol: "patrol", missionKeyGrab: "grab", missionKeyPickup: "pickup", missionKeyGuard: "guard",
 	missionKeyDefend: "defend", missionKeyCast: "cast", missionKeyMarch: "march", missionKeyStandGround: "stand-ground",
 	missionKeyRetreat: "retreat", missionKeyMove: "move", missionKeyQuickSave: "quick-save",
-	missionKeyQuickLoad: "quick-load", missionKeyGrid: "grid", missionKeyReadout: "readout", missionKeyFPS: "fps", missionKeyTraffic: "traffic",
+	missionKeyQuickLoad: "quick-load", missionKeyGrid: "grid", missionKeyReadout: "readout", missionKeyFPS: "fps", missionKeyTraffic: "traffic", missionKeyMapDebug: "map-debug",
 	missionKeyBindSpell: "bind-spell", missionKeyBindItem: "bind-item",
 	missionKeyReveal: "reveal", missionKeyShortcut: "spell", missionKeySupport: "support", missionKeyAttack: "attack",
 	missionKeyAutocast: "autocast", missionKeyWeaponSwap: "weapon-swap", missionKeyQuests: "quests", missionKeyRetreatSetting: "retreat-setting",

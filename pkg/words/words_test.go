@@ -41,7 +41,7 @@ var recaptioned = map[string]bool{"keys.action.spell": true, "options.autocast":
 // laterIDs are ids authored after the dump, like the editor words.
 var laterIDs = map[string]bool{
 	"keys.action.traffic": true, "traffic.in": true, "traffic.current": true, "traffic.average": true, "traffic.maximum": true, "traffic.unit": true,
-	"load.mods.spell": true, "mission.unknown.class": true, "load.mods.material": true, "item.material.adjective_endings": true, "item.material.noun_endings": true, "keys.action.message-colours": true, "options.message_colours": true, "keys.action.unit-names": true, "options.unit_names": true, "keys.action.bind-item": true, "keys.action.bind-spell": true,
+	"load.mods.spell": true, "mission.unknown.class": true, "load.mods.material": true, "item.material.adjective_endings": true, "item.material.noun_endings": true, "keys.action.message-colours": true, "options.message_colours": true, "keys.action.unit-names": true, "keys.action.map-debug": true, "options.unit_names": true, "keys.action.bind-item": true, "keys.action.bind-spell": true,
 	"characters.title": true, "characters.ok": true, "characters.new": true, "characters.left": true,
 	"characters.full": true, "characters.unstored": true, "characters.unheld": true, "characters.unwritten": true, "characters.unusable": true, "connect.protocol": true,
 	"gold.title": true, "quick.save_unavailable": true, "quick.load_unavailable": true, "save.nowhere": true, "save.installed": true, "save.installed_kept": true,
@@ -130,7 +130,7 @@ func TestTablesEqualTheReplacedWords(t *testing.T) {
 	// Editor words and the shared smoothing caption are authored here.
 	fresh := 0
 	for _, id := range ids {
-		if strings.HasPrefix(id, editorPrefix) || strings.HasPrefix(id, "inn.") || id == "options.smoothing" || laterIDs[id] {
+		if strings.HasPrefix(id, editorPrefix) || strings.HasPrefix(id, "inn.") || strings.HasPrefix(id, "mapdebug.") || id == "options.smoothing" || laterIDs[id] {
 			fresh++
 			continue
 		}

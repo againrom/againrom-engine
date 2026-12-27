@@ -353,6 +353,7 @@ type flow struct {
 	// (MENU-316, ANIM-435).
 	fps                   fpsMeter
 	fpsShown              bool
+	mapDebugShown         bool // the debug mode of the map, for the program's run
 	trafficShown          bool
 	dollHidden            bool      // the hero panel's face for the next map (R2-ENGINE-6853)
 	ambientDue            time.Time // next bird or animal call of the program's run
@@ -1107,6 +1108,7 @@ func (f *flow) enter(v *Viewer, tick MapTick, order MapOrder, cadence MapCadence
 	f.viewer = v
 	v.fps = &f.fps
 	v.fpsShown = f.fpsShown
+	v.mapDebug.shown = f.mapDebugShown
 	v.trafficShown = f.trafficShown
 	if !v.applicationRestored { // a save that holds the face has set it
 		v.hudHidden[hudPanelDoll] = f.dollHidden

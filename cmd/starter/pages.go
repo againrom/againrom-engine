@@ -742,7 +742,7 @@ func (p *paper) allSettings() {
 	for _, r := range settingsRows {
 		if r.tab == a.allTab {
 			p.setting(r, y)
-			y += 28
+			y += 26
 		}
 	}
 	end := p.link(a.t(cStepBack), sheetLeft, linksY, backTo, left)

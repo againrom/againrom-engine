@@ -19,10 +19,13 @@ type launchOptions struct {
 	SmoothRegen bool
 	// ShopStock is the stock multiplier (DIV-3960).
 	ShopStock int32
+	// MapDebug lets every player of the session open the debug mode of the
+	// map. It is display alone; a host that does not name it allows none.
+	MapDebug bool
 }
 
 func (s *runtimeSwitches) launchOptions() launchOptions {
-	return launchOptions{SmoothRegen: s.smoothRegen, ShopStock: s.shopStockMultiplier}
+	return launchOptions{SmoothRegen: s.smoothRegen, ShopStock: s.shopStockMultiplier, MapDebug: s.netMapDebug}
 }
 
 // firstMapShop is the first game's Shop at structure under its own value cap.

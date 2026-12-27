@@ -6035,6 +6035,16 @@ it stages a copy with the original ID inside the private test-play
 directory. The copy can omit invalid rows and show warnings for them.
 The editor passes the selected
 mission to `-mission` and leaves the working mod and unsaved edits alone.
+In the mission Ctrl+Shift+F9 shows each creature's way, order and goal; the
+box about the one under the pointer also names its script number, its group's
+order and why it stands. The mode also outlines the boxes and squares the
+triggers' conditions ask about, with the trigger's number and name. A square
+round a unit goes with the unit. The outline is pale once a trigger that fires
+one time has fired. With the pointer on open ground inside an area the box says
+whether the trigger waits or has fired, how often it fires, and whether the
+condition holds. A condition the running game does not check, as one about a
+hero who is not in the party, is named so. Single cells and the places of
+actions are not outlined; the Layers menu of the editor shows those.
 
 Without an open project, the editor writes the map into its own test mod,
 `testplay`, in the editor's player profile (the

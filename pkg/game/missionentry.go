@@ -709,6 +709,7 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 func (p missionPorts) dressWorld(mw *mapWorld) {
 	mw.world.SetSmoothRegen(p.display.launch.SmoothRegen)
 	mw.shopStock = p.display.launch.ShopStock
+	mw.netMapDebug = p.display.launch.MapDebug
 	p.audio.wireReplies(mw)
 	mw.view.SetPathfinding(p.display.pathfinding)
 	mw.view.SetGraphicsOptions(p.display.graphics)

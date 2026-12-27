@@ -86,6 +86,39 @@ func segmentMisses(a, b, lo, hi float64) bool {
 // to the next.
 type pathSegment struct {
 	X0, Y0, X1, Y1 float64
+	// Ink and Width are the line's own; zero is PathColor and PathWidth.
+	Ink   color.RGBA
+	Width float64
+	// Cased lays a dark line under it.
+	Cased bool
+}
+
+// pathCaseInk is the dark line under a cased leg, pathCaseWidth its rim.
+var pathCaseInk = color.RGBA{A: 0xa0}
+
+const pathCaseWidth = 1
+
+// eachStroke gives the lines of legs in paint order: the casings, then the
+// legs.
+func eachStroke(legs []pathSegment, draw func(s pathSegment, width float64, ink color.RGBA)) {
+	for _, cased := range [2]bool{true, false} {
+		for _, s := range legs {
+			width, ink := s.Width, s.Ink
+			if width == 0 {
+				width = PathWidth
+			}
+			if ink == (color.RGBA{}) {
+				ink = PathColor
+			}
+			if cased {
+				if s.Cased {
+					draw(s, width+2*pathCaseWidth, pathCaseInk)
+				}
+				continue
+			}
+			draw(s, width, ink)
+		}
+	}
 }
 
 // pathCellCentre is where a cell's centre lands on the screen, through the same
@@ -131,11 +164,9 @@ func (v *Viewer) pathScreenSegments() []pathSegment {
 	if len(drawn) == 0 {
 		return nil
 	}
-	loX, loY := float64(-PathWidth), float64(-PathWidth)
-	hiX := float64(v.cam.ViewW) + PathWidth
-	hiY := float64(v.cam.ViewH) + PathWidth
 	var out []pathSegment
-	for _, e := range drawn {
+	for i := range drawn {
+		e := &drawn[i]
 		// A PATH IS AN INDICATOR TOO (hotfix), and this one says more than a
 		// health bar does: it shows where an enemy is AND where he is going.
 		// Nothing scopes the selection to the local participant's own units, so a
@@ -146,14 +177,30 @@ func (v *Viewer) pathScreenSegments() []pathSegment {
 		if !v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {
 			continue
 		}
-		x0, y0 := v.pathCellCentre(e.Cell)
-		for _, c := range e.Route {
-			x1, y1 := v.pathCellCentre(c)
-			if !segmentMisses(x0, x1, loX, hiX) && !segmentMisses(y0, y1, loY, hiY) {
-				out = append(out, pathSegment{X0: x0, Y0: y0, X1: x1, Y1: y1})
-			}
-			x0, y0 = x1, y1
-		}
+		out = v.appendRoute(out, e, pathSegment{})
 	}
 	return out
+}
+
+// appendRoute appends the legs of e's route the view can show, in the look of
+// style.
+func (v *Viewer) appendRoute(out []pathSegment, e *MapEntity, style pathSegment) []pathSegment {
+	x0, y0 := v.pathCellCentre(e.Cell)
+	for _, c := range e.Route {
+		x1, y1 := v.pathCellCentre(c)
+		out = v.appendLeg(out, x0, y0, x1, y1, style)
+		x0, y0 = x1, y1
+	}
+	return out
+}
+
+// appendLeg appends the leg between two screen points unless its box misses
+// the view.
+func (v *Viewer) appendLeg(out []pathSegment, x0, y0, x1, y1 float64, style pathSegment) []pathSegment {
+	lo, hiX, hiY := float64(-PathWidth), float64(v.cam.ViewW)+PathWidth, float64(v.cam.ViewH)+PathWidth
+	if segmentMisses(x0, x1, lo, hiX) || segmentMisses(y0, y1, lo, hiY) {
+		return out
+	}
+	style.X0, style.Y0, style.X1, style.Y1 = x0, y0, x1, y1
+	return append(out, style)
 }
