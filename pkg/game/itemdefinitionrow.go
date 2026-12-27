@@ -72,17 +72,21 @@ func fillItemOperands(r *sav.DocumentRecordData, code uint32, table *mapload.Tab
 // stateItemOperands gives an equipment row holding neither class nor material
 // what the constructor stores from the code: both, and the capacity of its
 // rows where it holds none. Without them the item cannot be enchanted
-// (R2-ENGINE-711). A caller whose row the World holds against the item's own
-// record does not call it for such an item: the mission seed and the sack SAVE.
+// (R2-ENGINE-711). Equipment is what the writers' constructor classes. The
+// mission seed and sack SAVE skip a row held against its item's own record.
 func stateItemOperands(row *sim.SavedItemObject, table *mapload.Table) {
-	if row.Value.SourceEquipment.Class == 0 || row.F45 != 0 || row.F46 != 0 {
+	class := mapload.SourceConstructedItem(row.Value.Instance(), table).SourceEquipment.Class
+	if class == 0 || row.F45 != 0 || row.F46 != 0 {
 		return
 	}
 	c, err := nativeCityItemConstructionFor(mapload.CodeOf(row.Value.ItemInstance), table)
 	if err != nil {
 		return
 	}
-	row.StateCodeOperands()
+	classed := *row
+	classed.Value.SourceEquipment.Class = class
+	classed.StateCodeOperands()
+	row.F45, row.F46 = classed.F45, classed.F46
 	if row.F48 == 0 {
 		row.F48 = c.F48
 	}

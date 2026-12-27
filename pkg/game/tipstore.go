@@ -31,9 +31,9 @@ type OptionsStore struct {
 	report func(error)
 }
 
-// keep reports a failed write; the value stays in force.
+// keep reports a write; the value stays in force.
 func (s OptionsStore) keep(err error) {
-	if err != nil && s.report != nil {
+	if s.report != nil {
 		s.report(err)
 	}
 }

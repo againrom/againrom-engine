@@ -60,7 +60,7 @@ func TestReleaseApplicationPointerPanWritesNearestSAVCamera(t *testing.T) {
 
 func applicationPointerPanWitness(t *testing.T, legacy, toggleOption bool) {
 	f := releaseFront(t)
-	f.Options = OptionsStore{}
+	f.Options = OptionsStore{Path: filepath.Join(t.TempDir(), "options.txt")}
 	f.SetDeterministicFrames(true)
 	if path := os.Getenv("AGAINROM_APPLICATION_SAV_INPUT"); path != "" {
 		raw, err := os.ReadFile(path)

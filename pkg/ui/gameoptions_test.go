@@ -183,9 +183,19 @@ func TestGameOptionsFailedWriteKeepsThePageOpen(t *testing.T) {
 		t.Fatal("the copy was lost with the failure")
 	}
 	a.flow.screen, a.flow.msg = ScreenMap, ""
-	a.ReportOptionsFailure(errors.New("disk full"))
+	a.ReportOptionsWrite(errors.New("disk full"))
 	if !a.flow.viewer.NoticeOpen() || !strings.Contains(a.HeadlessMessage(), "disk full") {
 		t.Fatal("a key's failed write stayed silent", a.HeadlessMessage())
+	}
+	a.flow.viewer.ClearNotice()
+	a.ReportOptionsWrite(errors.New("disk full"))
+	if a.flow.viewer.NoticeOpen() {
+		t.Fatal("the second key told the same failure again")
+	}
+	a.ReportOptionsWrite(nil)
+	a.ReportOptionsWrite(errors.New("disk full"))
+	if !a.flow.viewer.NoticeOpen() {
+		t.Fatal("a failure after a kept write stayed silent")
 	}
 }
 

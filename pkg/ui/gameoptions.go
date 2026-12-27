@@ -223,6 +223,7 @@ type GameOptionWords struct {
 // Captions are already encoded for the installed font. Write persists before
 // applying a change; Read includes commands waiting for the next ordinary tick.
 type GameOptionControls struct {
+	told bool
 	Live func(bool, uint32) []LiveOption
 	// Column is the edition's Game Options column (base.Edition.Options).
 	Column     string
@@ -294,23 +295,27 @@ func (f *flow) setGameOption(o GameOption, value int) {
 		selection := f.menuList.Selection()
 		f.rebuildGameMenu(gameMenuGameOptionsPage, selection)
 	}
-	if err != nil {
-		f.sayOptionsFailure(err)
-	}
+	f.keyOptionsWrite(err)
 }
 
-// sayOptionsFailure shows a notice over a map, else a screen line.
-func (f *flow) sayOptionsFailure(err error) {
+// keyOptionsWrite tells a key's failed preference write once, until a write
+// succeeds.
+func (f *flow) keyOptionsWrite(err error) {
+	if err == nil || f.gameOptions.told {
+		f.gameOptions.told = err != nil
+		return
+	}
+	f.gameOptions.told = true
 	f.sayEngine(f.gameOptionsFailure(err))
 	if !f.showTextNotice(f.msg) {
 		f.postLine(f.msg)
 	}
 }
 
-// ReportOptionsFailure reports in the settings page's words.
-func (a *App) ReportOptionsFailure(err error) {
-	if a != nil && a.flow != nil && err != nil {
-		a.flow.sayOptionsFailure(err)
+// ReportOptionsWrite takes a key's write.
+func (a *App) ReportOptionsWrite(err error) {
+	if a != nil && a.flow != nil {
+		a.flow.keyOptionsWrite(err)
 	}
 }
 

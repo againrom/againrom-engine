@@ -1050,7 +1050,7 @@ func (f *FrontEnd) App(title string) *ui.App {
 	// GameSpeed is driver state, not save state: the App keeps the rung across
 	// maps. The unpaced selector never reaches OptionsStore.
 	gameSpeed, _ := f.Options.GameSpeed()
-	f.Options.report = a.ReportOptionsFailure
+	f.Options.report = a.ReportOptionsWrite
 	a.SetMapCadencePreference(gameSpeed, func(rung int) {
 		f.Options.keep(f.Options.SetGameSpeed(rung))
 	})

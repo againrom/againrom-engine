@@ -445,10 +445,8 @@ func castSprayFromPartyMage(t *testing.T, f *FrontEnd, target sim.EntityID, x, y
 	t.Fatal("fixture has no party mage")
 }
 
-// sprayRowWalk places the actor near (x, y) and walks it there, returning on
-// the tick it first stands on the cell. The shared walk helpers also wait out
-// the crossing; those ticks let the spray's primary start its return to its
-// distant post before the cast releases, and the fan then loses it.
+// sprayRowWalk returns on the first tick the actor stands on (x, y): waiting
+// out the crossing lets the spray's primary leave and the fan lose it.
 func sprayRowWalk(t *testing.T, mw *mapWorld, id sim.EntityID, x, y int32) {
 	t.Helper()
 	if err := mw.world.HeadlessPlace(id, x, y); err != nil {
@@ -457,7 +455,10 @@ func sprayRowWalk(t *testing.T, mw *mapWorld, id sim.EntityID, x, y int32) {
 	if e, _ := mw.entity(id); e.X == x && e.Y == y {
 		return
 	}
-	mw.enqueue(uint32(id), int(x), int(y))
+	// The fan's opponent is not the local player's to order (AI-1019).
+	mw.groupTag++
+	mw.pending = append(mw.pending, sim.GroupMoveTo(id, sim.CellPoint{X: x, Y: y}, mw.groupTag))
+	mw.commanded[id] = true
 	for n := 0; ; n++ {
 		mw.tick()
 		e, ok := mw.entity(id)

@@ -148,6 +148,7 @@ func (f *flow) commitGameOptions() error {
 	if f.tooltip != nil && d.delay != d.delayStart {
 		note(f.setTooltipDelay(d.delay))
 	}
+	f.gameOptions.told = f.gameOptions.told && first != nil
 	if first == nil && d.speedChanged {
 		if d.speed == 0 && f.menuBack == ScreenMap {
 			f.stopped = true

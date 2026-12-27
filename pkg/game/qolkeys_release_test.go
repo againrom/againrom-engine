@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -34,6 +35,7 @@ func qolWitnessOpen(t *testing.T) *qolWitness {
 	f := releaseFront(t)
 	f.SetDeterministicFrames(true)
 	f.SetTipsOff(true)
+	f.Options = OptionsStore{Path: filepath.Join(t.TempDir(), "options.txt")}
 	party := MissionPartyAs(true, f.StartWeapon.Value(), f.Bodies, f.Table)
 	member := &party[0]
 	worn := mapload.MemberItemEquipment(*member, f.Table)
