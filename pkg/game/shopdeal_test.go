@@ -4,7 +4,43 @@ import (
 	"testing"
 
 	"againrom/pkg/secondshop"
+	"againrom/pkg/ui"
 )
+
+func TestMapShopPressKeepsItsOwnShelfPlace(t *testing.T) {
+	shop := newSecondShop()
+	shop.placed = true
+	page := shopController{row: shopBinding{
+		dealOf: func(*CampaignSession) *Shop { return &shop },
+		racks:  func() [4]shopRack { return [4]shopRack{{stocked: true}} },
+		goods:  unitDealGoods,
+	}}
+	item := magicUnit(70, 1, 40)
+	shop.shelves[0] = []ShopItem{item, item}
+	press := ui.ShopControl{Kind: ui.ShopControlShelfCell}
+	held := page.ShopThing(press)
+	if held == nil || !bankShopJoin(item, item) {
+		t.Fatal("expected two stackable lots on the shelf")
+	}
+	shop.shelves[0][0].Count = 0
+	if now, ok := page.ShopThingAt(press, held); ok {
+		t.Errorf("a press on the sold-out place moved to %v", now)
+	}
+	shop.shelves[0][0].Count = 1
+	for i := range 2 {
+		taken, at, err := page.takeShelf(0, i, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := page.putTable(ShopPlace{ShopItem: taken, fromAt: at + 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	table := shop.worldTable()
+	if len(table) != 2 || table[0].At == table[1].At || table[0].Units.Count != 1 || table[1].Units.Count != 1 {
+		t.Fatalf("the table lost the two shelf places: %+v", table)
+	}
+}
 
 // TestShopDealOneCoreBothGames drives both games' shops through the one
 // deal core: the same calls, with each game's rules as its data, give each

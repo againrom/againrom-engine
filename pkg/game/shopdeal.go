@@ -24,6 +24,10 @@ type shopPlace[T any, S ~int] struct {
 	fromAt   int
 }
 
+func (p shopPlace[T, S]) sameSource(other shopPlace[T, S]) bool {
+	return p.Mine == other.Mine && (p.Mine || p.From == other.From && p.fromAt == other.fromAt)
+}
+
 // shopDeal is a shop's stock and open deal.
 type shopDeal[T any, S ~int] struct {
 	shelves [shopShelfCount][]T
@@ -142,7 +146,7 @@ func (d *shopDeal[T, S]) removeFromShelf(r shopRules[T, S], shelf S, i int, n in
 // joins, the shop's only off one shelf.
 func (d *shopDeal[T, S]) addPlace(r shopRules[T, S], p shopPlace[T, S]) {
 	for i := range d.table {
-		if d.table[i].Mine == p.Mine && (p.Mine || d.table[i].From == p.From) && r.join(d.table[i].ShopItem, p.ShopItem) {
+		if d.table[i].sameSource(p) && r.join(d.table[i].ShopItem, p.ShopItem) {
 			d.growPlace(r, i, r.count(p.ShopItem))
 			return
 		}

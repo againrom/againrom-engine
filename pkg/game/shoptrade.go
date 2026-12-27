@@ -77,7 +77,7 @@ func (t *shopController) shopFromShelf(i int, whole bool, at ...int) ui.TownActi
 			return ui.TownAction{}, err
 		}
 		place := ShopPlace{ShopItem: item, From: n.shopShelf}
-		if n.deal().profile().keepsEmptyShopPlaces {
+		if n.deal().tracksShelfPlaces() {
 			place.fromAt = fromAt + 1
 		}
 		if err := n.putTable(place, at...); err != nil {
@@ -246,11 +246,11 @@ func (t *shopController) tableDrop(to ui.ShopControl) []int {
 // R2-ENGINE-265).
 func (t *shopController) shopLotJoins(place, lot ShopPlace) bool {
 	held, item := place.ShopItem, lot.ShopItem
-	if place.Mine != lot.Mine || item.CityID != 0 && held.CityID == item.CityID ||
+	if !place.sameSource(lot) || item.CityID != 0 && held.CityID == item.CityID ||
 		!sim.SameUnit(held.Instance(), item.Instance(), sim.UnitPriced) {
 		return false
 	}
-	return lot.Mine || place.From == lot.From && (!t.deal().profile().keepsEmptyShopPlaces || place.fromAt == 0 || lot.fromAt == 0 || place.fromAt == lot.fromAt) && t.deal().profile().lotJoin(held, item)
+	return lot.Mine || t.deal().profile().lotJoin(held, item)
 }
 
 // The deal core decides a buy, a sale or a clear on a copy of the deal by the

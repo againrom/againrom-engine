@@ -7,6 +7,7 @@ import (
 	"againrom/pkg/campaignset"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/sim"
@@ -90,8 +91,9 @@ type Mission struct {
 	savedDocument  *SnapshotSAVDocument
 	// authoredUnits are the map's placements before any withdrawal. Nil
 	// when the mission did not open through startMission.
-	authoredUnits  []alm.Unit
-	missingClasses []uint16
+	authoredUnits      []alm.Unit
+	missingClasses     []uint16
+	entryShortcutCells [9]sav.SecondBuffer
 	// fileApplication is a mission file's own application state when the
 	// file has no complete document to give it.
 	fileApplication *fileApplication

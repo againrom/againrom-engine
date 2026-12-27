@@ -129,7 +129,7 @@ func (s *CampaignSession) activateLive(rules *campaignService, mw *mapWorld, id 
 	rules.enterMission(s.Town, n)
 	s.Town.joinCityGroups(s.Carried)
 	if mw != nil && mw.mission != nil {
-		mw.mission.entryQuickSpells = s.quickSpells
+		s.rememberEntryShortcuts(mw.mission)
 	}
 	if outgoing == mw {
 		return nil

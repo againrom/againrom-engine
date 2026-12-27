@@ -613,8 +613,6 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 	mw.mission.hero = r.hero
 	if ends := ports.ends; ends != nil {
 		mw.mission.ends = func(w *sim.World) bool { return ends(r.n, w) }
-		// A loaded won world raised its panel while the driver was built.
-		mw.answerEndingWin()
 	}
 	if h := r.hero.traits(); h != nil {
 		// The starting hero waits outside the party: replies and hero speakers
@@ -678,6 +676,10 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 		releaseWorldAudio(ports.audio, ports.session.activateLive(ports.rules(), mw,
 			ports.session.Town.missionIdentity(r.n, tableMissions(ports.install.missionTable())), ms.Party))
 		mw.mission.resumed = r.snap != nil || r.prepare != nil
+		if mw.mission.resumed {
+			// The panel opened during LOAD. Its end test needs the adopted town.
+			mw.answerEndingWin()
+		}
 		mark := mw.mission.resumed
 		if town := ports.session.Town; town != nil {
 			town.loadedMark = town.loadedMark || mark

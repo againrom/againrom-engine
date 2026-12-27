@@ -390,6 +390,9 @@ func (s *CampaignSession) leaveLive(in townInstall, n int, ms *Mission, restart 
 	}
 	if s.live != nil && s.live.mission != nil {
 		s.quickSpells = s.live.mission.entryQuickSpells
+		if c := s.secondState(); c != nil && s.live.mission.state != nil {
+			c.kept = c.kept.withCells(s.live.mission.state.entryShortcutCells).held()
+		}
 	}
 	if err := s.returnToEntry(in.table, n, restart); err != nil {
 		return err.Error()

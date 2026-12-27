@@ -425,6 +425,10 @@ func (t *shopController) ShopThing(c ui.ShopControl) any {
 	return nil
 }
 
+func (s *Shop) tracksShelfPlaces() bool {
+	return s != nil && s.placed && s.profile().keepsEmptyShopPlaces
+}
+
 func (t *shopController) ShopThingAt(c ui.ShopControl, thing any) (ui.ShopControl, bool) {
 	held, ok := thing.(shopThing)
 	if !ok {
@@ -434,8 +438,13 @@ func (t *shopController) ShopThingAt(c ui.ShopControl, thing any) (ui.ShopContro
 		return o.mine == held.mine && o.unit.Code != 0 && sim.SameUnit(o.unit, held.unit, sim.UnitPriced)
 	}
 	list, at, cell := t.shopThings(c)
-	if at >= 0 && at < len(list) && same(list[at]) {
-		return c, true
+	if at >= 0 && at < len(list) {
+		if same(list[at]) {
+			return c, true
+		}
+		if c.Kind == ui.ShopControlShelfCell && list[at].unit.Code == 0 && t.deal().tracksShelfPlaces() {
+			return c, false
+		}
 	}
 	if at = slices.IndexFunc(list, same); at < 0 {
 		return c, false

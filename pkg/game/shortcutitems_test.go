@@ -14,6 +14,42 @@ import (
 	"againrom/pkg/ui"
 )
 
+func TestAbandonRestoresShortcutCellsThroughTownSave(t *testing.T) {
+	for _, empty := range []bool{false, true} {
+		f, app, screen, _ := abandonBaseTown(t, true)
+		item := secondBagPotion
+		stream := []byte{1, 5, 0, 0, 0, 0x0d, 2}
+		f.Table.ItemRecords = map[uint16]itempkt.Record{item.Code: {Attributes: string(stream)}}
+		var entry [9]sav.SecondBuffer
+		if !empty {
+			entry[0] = sav.SecondBuffer{A: cellItem, B: 0x7777, Data: []byte{9}}
+		}
+		f.Town.second.kept = f.Town.second.kept.withCells(entry)
+		secondBagEnter(t, f, app, screen)
+		pack := f.shortcutPack(true, f.Table)
+		at := slices.IndexFunc(pack, func(it sim.ItemInstance) bool { return it.Code == item.Code })
+		if at < 0 {
+			t.Fatal("no potion in the mission pack")
+		}
+		f.quickSpells[0] = ui.Shortcut{Item: itemCastKey(pack[at])}
+		f.recallShortcutCells(f.Table)
+		f.quickSpells[0] = ui.Shortcut{Spell: 1}
+		f.recallShortcutCells(f.Table)
+		if got := f.Town.second.kept.cells()[0]; got.A != cellSpell || !bytes.Equal(got.Data, stream) {
+			t.Fatalf("spell over potion with empty=%t: %+v", empty, got)
+		}
+		abandonViaEnd(t, app, "Abandon mission")
+		cold := secondMissionFront(t)
+		if _, town, err := cold.RestoreOriginal(currentTownSave(t, f)); err != nil || !town {
+			t.Fatal(town, err)
+		}
+		got := cold.Town.second.kept.cells()
+		if cold.quickSpells != (ui.ShortcutSlots{}) || !bytes.Equal(sav.AppendSecondCells(nil, got), sav.AppendSecondCells(nil, entry)) {
+			t.Fatalf("town LOAD kept the abandoned bindings: %+v, cells %+v", cold.quickSpells, got)
+		}
+	}
+}
+
 func TestShortcutItemIdentitySurvivesSAV(t *testing.T) {
 	for _, second := range []bool{false, true} {
 		var f *FrontEnd

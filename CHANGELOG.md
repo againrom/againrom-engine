@@ -28,6 +28,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] After loading a save made while a unit was turning, an attack order now lets the turn and the step it began finish first. Before, the unit turned to the target at once.
 - [ROM2] In town a hero or companion who carries more than he can bear now shows and saves his lower speed, as in a mission. Before, the town showed his full speed.
 - [ROM2] A hero sent far away whose path is closed on the way now keeps the order and no longer starts attacking the units around him.
+- [ROM2] Abandoning or restarting a mission restores the shortcuts you had on entry, even after saving and loading in town.
+- [ROM2] Loading a victory when the campaign has already reached its final stage now starts the ending without another click.
+- [ROM2] If another customer buys the last item you are dragging in a map shop, the drag ends. Identical goods from separate shelf places stay separate on the counter.
 
 ### For map makers and modders
 

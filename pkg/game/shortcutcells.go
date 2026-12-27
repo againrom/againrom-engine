@@ -219,7 +219,14 @@ func (f *FrontEnd) takeShortcuts(onMap bool) {
 func (s *CampaignSession) takeShortcutCells(onMap bool, t *mapload.Table) {
 	s.readShortcutCells(onMap, t)
 	if s.secondState() != nil && onMap && s.live != nil && s.live.mission != nil {
-		s.live.mission.entryQuickSpells = s.quickSpells
+		s.rememberEntryShortcuts(s.live.mission)
+	}
+}
+
+func (s *CampaignSession) rememberEntryShortcuts(m *missionNotices) {
+	m.entryQuickSpells = s.quickSpells
+	if c := s.secondState(); c != nil && m.state != nil {
+		m.state.entryShortcutCells = c.kept.cells()
 	}
 }
 
@@ -247,7 +254,7 @@ func (s *CampaignSession) readShortcutCells(onMap bool, t *mapload.Table) {
 	campaign := s.secondState()
 	// A session's map holds cells of its own, with no campaign tail to start from.
 	session := onMap && s.live != nil && s.live.mission.session()
-	if campaign == nil || campaign.kept == nil && !session {
+	if campaign == nil || campaign.kept == nil && !session && s.quickSpells == (ui.ShortcutSlots{}) {
 		return
 	}
 	cells := campaign.kept.cells()
