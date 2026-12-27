@@ -174,7 +174,7 @@ func (v *Viewer) RestoreSaveApplication(s SaveApplicationState) error {
 	v.cam.X, v.cam.Y = s.ViewX*camera.CellSize, s.ViewY*camera.CellSize-v.projectionMinY()
 	v.dropArmedOrder()
 	v.selectedSpell = s.PressedSpell
-	if s.PressedSpell != 0 && v.bookOffers(s.PressedSpell) && canArmAttack(v.sel, v.entities, v.localOwner) {
+	if s.PressedSpell != 0 && v.bookOffers(s.PressedSpell) && v.canArmAttack() {
 		v.armBookSpell()
 	}
 	v.applicationRestored = true

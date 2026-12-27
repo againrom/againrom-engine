@@ -621,6 +621,44 @@ func TestWoundsAndRepliesShareOneVoiceTimestamp(t *testing.T) {
 	}
 }
 
+func TestFallenDrainPlaysHardEvenAtFullHealth(t *testing.T) {
+	v := numeralViewer(t)
+	rec := &recordingPlayer{}
+	v.SetAudio(rec, voiceBankFor())
+	v.SetSpeechAudio(rec)
+	u := soundUnit(1, 1, 100)
+	u.Voice, u.CorpseStage = "mf_hero", 1
+	push(v, at0, u)
+	for _, delay := range []time.Duration{0, GruntThrottle - time.Millisecond, GruntThrottle} {
+		v.AppendDamageMessages([]DamageMessage{{Entity: u, Update: true, FallenDrain: true}})
+		push(v, at0.Add(delay), u)
+	}
+	if got := heard(rec); !slices.Equal(got, []string{"mf_hero/hard.wav", "mf_hero/hard.wav"}) {
+		t.Fatalf("heard %v", got)
+	}
+}
+
+func TestVoiceStampStartsAtZeroAndWraps(t *testing.T) {
+	boot := time.Unix(100, 0)
+	wrap := boot.Add(1 << 32 * time.Millisecond)
+	for _, gap := range []time.Duration{2 * time.Second, 3 * time.Second} {
+		for _, start := range []time.Time{boot, wrap} {
+			var last time.Time
+			if cadence(gap).stepUptime(&last, start.Add(gap-time.Millisecond), boot) || !last.IsZero() {
+				t.Fatal("early first reply took the stamp")
+			}
+			if !cadence(gap).stepUptime(&last, start.Add(gap), boot) {
+				t.Fatal("first reply refused at threshold")
+			}
+		}
+		last := wrap.Add(-time.Second)
+		due := last.Add(gap)
+		if cadence(gap).stepUptime(&last, due.Add(-time.Millisecond), boot) || !cadence(gap).stepUptime(&last, due, boot) {
+			t.Fatal("a stamped reply lost its interval across wrap")
+		}
+	}
+}
+
 // requestStream records the whole request of every interface voice.
 type requestStream struct{ got []audio.Request }
 

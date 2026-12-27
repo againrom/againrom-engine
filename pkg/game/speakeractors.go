@@ -506,6 +506,35 @@ func speakerBefore(a, b uint32) bool {
 	return ba < bb || ba == bb && a > b
 }
 
+func (c speakerCast) compare(a, b sim.EntityID) int {
+	switch {
+	case c.before(a, b):
+		return -1
+	case c.before(b, a):
+		return 1
+	}
+	return 0
+}
+
+func (mw *mapWorld) unitWalk() speakerCast {
+	return speakerCast{key: mw.speakerKey, place: mw.entryPlaces()}
+}
+
+// walkSelection gives both voice readers the same bucket and entry order
+// as walkOrders (UNIT-1011, VIDEO-068). A reply can borrow the selection
+// itself, so sorting must leave the caller's slice intact.
+func (mw *mapWorld) walkSelection(ids []uint32) []uint32 {
+	if len(ids) < 2 {
+		return ids
+	}
+	walk := mw.unitWalk()
+	ordered := slices.Clone(ids)
+	slices.SortStableFunc(ordered, func(a, b uint32) int {
+		return walk.compare(sim.EntityID(a), sim.EntityID(b))
+	})
+	return ordered
+}
+
 // walkOrders puts the units of each player order in cmds in the order the
 // original lists them, its walk of the unit map: the first one leads the order
 // and those past the list's end stay (AI-1828, R2-ENGINE-3815).
@@ -519,16 +548,10 @@ func (mw *mapWorld) walkOrders(cmds []sim.Command) {
 			continue
 		}
 		if walk.key == nil {
-			walk = speakerCast{key: mw.speakerKey, place: mw.entryPlaces()}
+			walk = mw.unitWalk()
 		}
 		slices.SortStableFunc(cmds[first:end], func(a, b sim.Command) int {
-			switch {
-			case walk.before(a.Entity, b.Entity):
-				return -1
-			case walk.before(b.Entity, a.Entity):
-				return 1
-			}
-			return 0
+			return walk.compare(a.Entity, b.Entity)
 		})
 	}
 }

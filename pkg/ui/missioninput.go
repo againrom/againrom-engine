@@ -146,18 +146,25 @@ func (v *Viewer) selectionSummary() uint32 {
 		}
 		return 0
 	}
-	// The PRIMARY is `view+0x138`, the first object the rebuild loop accepted
-	// (`AI-CURSOR-202`), which here is the lowest present id: the selection is
-	// ascending by construction and presentSelected preserves that order.
-	primary := present[0]
-	m := selSummaryUnit
-	if v.localOwner != 0 && primary.Owner != v.localOwner {
-		m |= selSummaryForeign
+	return v.unitWalk.summary(present, v.localOwner)
+}
+
+// Ownership follows the first unit in the client walk.
+// The spell bit belongs to the whole selection (UNIT-440, AI-PANEL-061).
+func (walk *selectionWalk) summary(present []MapEntity, localOwner uint32) uint32 {
+	if len(present) == 0 {
+		return 0
 	}
-	for _, e := range present {
+	m := selSummaryUnit
+	primary := walk.primary(present)
+	for i := range present {
+		e := &present[i]
 		if e.CastCapable || !e.SpellStateKnown && e.MaxMana > 0 {
 			m |= selSummarySpell
 		}
+	}
+	if !localOwns(localOwner, primary.Owner) {
+		m |= selSummaryForeign
 	}
 	return m
 }
@@ -488,6 +495,6 @@ func (v *Viewer) recallGroup(n int, add bool) []MapEntity {
 		}
 	}
 	slices.Sort(next)
-	v.sel = keepOwnedSelection(next, v.entities, v.localOwner)
+	v.sel = v.unitWalk.keepOwnedSelection(next, v.entities, v.localOwner)
 	return recalled
 }

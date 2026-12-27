@@ -333,13 +333,12 @@ func (o *castObs) recordScriptCast(ev ScriptCastEvent) {
 	}
 }
 
-// DamageEvent is one causal damage-message health transition in application
-// order. A zero unit strike carries equal levels (ANIM-125). Observation is
-// transient and changes no save byte or digest. BeforeHP describes the server
-// application; clients compare AfterHP against their own retained health.
+// DamageEvent carries a health message in application order. A zero strike
+// carries equal levels (ANIM-125). FallenDrain is a caster update (MAGIC-968).
 type DamageEvent struct {
 	Target            EntityID
 	BeforeHP, AfterHP int32
+	FallenDrain       bool
 }
 
 // AreaPaint is one STAGE of one staged area effect, as the tick reports it

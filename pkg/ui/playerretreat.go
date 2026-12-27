@@ -8,7 +8,7 @@ func (v *Viewer) SetPlayerRetreatSink(fn MapPlayerRetreat) { v.playerRetreatSink
 
 func (v *Viewer) issuePlayerRetreat() {
 	if v.playerRetreatBlocked || v.dragActive || v.dragCandKind != dragNone ||
-		!commandPanelActive(v.sel, v.entities, v.localOwner) {
+		!v.commandPanelActive() {
 		return
 	}
 	v.dropArmedOrder()

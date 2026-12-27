@@ -2227,16 +2227,15 @@ func (v *Viewer) SetPanelLayout(l PanelLayout) {
 }
 
 // panelSubject is what the panel states: the unit it describes — the first
-// of the selection, in the selection's own order, among the entries this
+// of the selection, in the client map walk order, among the entries this
 // snapshot still holds alive or downed — and how many such entries there
 // are.
 //
 // The filter is presentSelected — CALLED, not copied. The marks a frame draws,
 // the orders a left click emits, the blows the two keys land and now the panel
 // are the same units, and a fifth reading of "still there to act on" would be a
-// fifth chance to disagree. It takes the first element rather than searching:
-// that filter already emits in the selection's own ascending order, so "first"
-// is that order's first and not a property of the walk.
+// fifth chance to disagree. Among those present, the client walk names
+// the primary. A count of several replaces its card on the mission pane.
 //
 // The count is THAT SLICE'S LENGTH and not a second walk of the selection. The
 // number on screen and the unit described then answer to one reading of which
@@ -2266,7 +2265,7 @@ func (v *Viewer) cardLevel(e MapEntity) int {
 const cardLevelFull = 7
 
 func (v *Viewer) panelSubjectFromPresent(present []MapEntity) PanelSubject {
-	e := present[0]
+	e := *v.unitWalk.primary(present)
 	// The two groups are CARRIED ACROSS from the entry, not looked up here.
 	// Everything the panel states about a unit arrives on the one seam that
 	// says which units there are, so there is no second source for the picture

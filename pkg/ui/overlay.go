@@ -749,7 +749,7 @@ const (
 func (v *Viewer) SetEntities(entities []MapEntity) {
 	v.hover.valid = false
 	v.entities = entities
-	v.sel = keepOwnedSelection(v.sel, entities, v.localOwner)
+	v.sel = v.unitWalk.keepOwnedSelection(v.sel, entities, v.localOwner)
 	for _, entity := range entities {
 		v.soundMessages = append(v.soundMessages, soundMessage{entity: soundEntityOf(entity)})
 	}

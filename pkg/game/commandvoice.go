@@ -206,7 +206,7 @@ func (a runtimeMissionAudio) unitReplies(mw *mapWorld, draw voiceDraw) (command 
 		if !voiced {
 			return
 		}
-		speaker, voice, ok := mw.speakerOf(ids, draw)
+		speaker, voice, ok := mw.speakerOf(mw.walkSelection(ids), draw)
 		if !ok {
 			return
 		}
@@ -228,6 +228,7 @@ func (a runtimeMissionAudio) unitReplies(mw *mapWorld, draw voiceDraw) (command 
 		}
 		// The primary object must be the player's own (VIDEO-069,
 		// R2-ENGINE-717).
+		ids = mw.walkSelection(ids)
 		if primary, ok := mw.world.Entity(sim.EntityID(ids[0])); !ok || primary.Owner != mw.localSlot {
 			return
 		}

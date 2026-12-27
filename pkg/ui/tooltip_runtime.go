@@ -69,7 +69,7 @@ func (v *Viewer) tooltipTarget() tooltipTarget {
 		}
 	}
 	if cell, ok := v.commandCellAt(v.cursorX, v.cursorY); ok && !v.commandCellEmpty(cell) &&
-		commandPanelActive(v.sel, v.entities, v.localOwner) {
+		v.commandPanelActive() {
 		return tooltipTarget{tooltipCommand, fmt.Sprintf("command/%d/%d", cell, v.selectedSpell),
 			tooltipLines(commandTooltipLabel(v, cell)), v.font}
 	}

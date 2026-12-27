@@ -26,5 +26,26 @@ func (c cadence) step(last *time.Time, now time.Time) bool {
 	return true
 }
 
+// One boot time anchors selection, commands and wound stamps.
+var systemBoot time.Time
+
+// Voice stamps count milliseconds from boot modulo 2^32 (UNIT-475).
+// A replay clock outside this boot keeps its own time base.
+func (c cadence) stepUptime(last *time.Time, now, boot time.Time) bool {
+	if boot.IsZero() || now.Before(boot) {
+		return c.step(last, now)
+	}
+	var stamp uint32
+	if !last.IsZero() {
+		stamp = uint32(last.Sub(boot).Milliseconds())
+	}
+	elapsed := uint32(now.Sub(boot).Milliseconds()) - stamp
+	if time.Duration(elapsed)*time.Millisecond < time.Duration(c) {
+		return false
+	}
+	*last = now
+	return true
+}
+
 // reached reports whether now is at or past the deadline.
 func reached(deadline, now time.Time) bool { return cadence(0).due(deadline, now) }

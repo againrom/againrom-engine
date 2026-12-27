@@ -341,6 +341,11 @@ func TestReleaseWeaponSwapQueuedBeforeASaveAppliesAfterTheLoad(t *testing.T) {
 	q.key(t, "select-all")
 	q.key(t, "w")
 	q.steps(t, 1)
+	// The companion leads the whole group (UNIT-1011); the hero alone is the subject.
+	if err := app.HeadlessSelectEntity(uint32(primary)); err != nil {
+		t.Fatal(err)
+	}
+	q.steps(t, 1)
 	if f.live.invSubject.ID != uint32(primary) || len(f.live.pending) != 1 || f.live.pending[0].Entity != second {
 		t.Fatalf("setup: subject %d, pending %+v; want the primary hero and one order of unit %d", f.live.invSubject.ID, f.live.pending, second)
 	}

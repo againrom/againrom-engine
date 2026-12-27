@@ -41,6 +41,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [Starter] The plus and minus buttons stop at the largest and smallest allowed numbers even for a module that uses the full range of whole numbers.
 - [ROM2] After joining a network game, press Ctrl+T to show or hide your current, average and peak incoming data rates.
 - [ROM2] Drag one gold coin in the shop or hold Shift to lift the whole purse. Returning the coins temporarily raises the displayed balance without changing what you can spend.
+- [BASE] When you select a group, the first unit in the order now determines which commands are available. The same order is used when picking a voice for the group.
+- [BASE] A mage who gets back on his feet through an item while still in the first stage of dying now grunts when he drains life.
+- [BASE] After the system clock wraps, a unit that has yet to speak waits two seconds to answer a selection and three to answer an order.
 
 ### For map makers and modders
 

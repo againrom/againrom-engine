@@ -56,6 +56,13 @@ func TestDamageMessagesKeepDrainVictimAndExcludeCasterRestoration(t *testing.T) 
 	if got := StepReported(w, nil).Damages; !slices.Equal(got, want) || cbAt(t, w, 1).HP != 57 {
 		t.Fatalf("Drain victim/caster=%+v HP=%d", got, cbAt(t, w, 1).HP)
 	}
+	w.entities[0].Decay = DecayFallen
+	w.damageObservation = &damageObservation{}
+	w.applyDrainLife(0, 1, rule, 30)
+	want = []DamageEvent{{Target: 2, BeforeHP: 93, AfterHP: 86}, {Target: 1, BeforeHP: 57, AfterHP: 64, FallenDrain: true}}
+	if got := w.damageObservation.events; !slices.Equal(got, want) {
+		t.Fatalf("drain with retained fall stage: %+v, want %+v", got, want)
+	}
 }
 
 func TestDamageMessagesKeepSacrificeExpenditureBeforeAreaHit(t *testing.T) {

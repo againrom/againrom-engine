@@ -320,7 +320,7 @@ func TestReplyWaitsOnTheSpeakersOneStamp(t *testing.T) {
 	}
 	// The draw names the hero on cooldown: no reply, no reader draw, and the
 	// free hero is not tried.
-	script.set(0)
+	script.set(20000)
 	mark := len(voices.samples)
 	command(ui.VoiceAttack, []uint32{1, 4}, at(8002))
 	if len(voices.samples) != mark || script.used != 1 {
@@ -344,7 +344,7 @@ func TestMoveAndSwarmAreSilentWhileTheSpeakerIsDrawnMoving(t *testing.T) {
 	script := &scriptedDraw{}
 	command, _ := f.runtimeAudio().unitReplies(mw, script.draw)
 	now := time.Unix(100, 0)
-	mw.drawnMoving = map[sim.EntityID]bool{1: true}
+	mw.drawnMoving = map[sim.EntityID]bool{2: true}
 	for _, gesture := range []ui.VoiceGesture{ui.VoiceMove, ui.VoiceSwarm} {
 		script.set(0)
 		command(gesture, []uint32{1, 2}, now)
@@ -367,6 +367,13 @@ func TestSelectionReplyNeedsAnOwnedPrimaryAndTheOption(t *testing.T) {
 	foe := heroMan
 	foe.owner = 2
 	mw := voiceFixture(t, heroMan, foe, bareMan)
+	mw.view.SelectAlone(1)
+	mw.view.SelectShown(2)
+	cmds := []sim.Command{sim.GroupMoveTo(1, sim.CellPoint{}, 1), sim.GroupMoveTo(2, sim.CellPoint{}, 1)}
+	mw.walkOrders(cmds)
+	if id, ok := mw.view.SelectedUnit(); !ok || id != 2 || id != uint32(cmds[0].Entity) {
+		t.Fatalf("primary %d (%v), order head %d", id, ok, cmds[0].Entity)
+	}
 	f, voices := voiceFront(mw, voiceBankFixture())
 	script := &scriptedDraw{}
 	_, selection := f.runtimeAudio().unitReplies(mw, script.draw)
@@ -378,7 +385,7 @@ func TestSelectionReplyNeedsAnOwnedPrimaryAndTheOption(t *testing.T) {
 		want int
 	}{
 		{"a foreign primary", []uint32{2}, 0},
-		{"a foreign primary before an own unit", []uint32{2, 1}, 0},
+		{"a foreign primary before an own unit", []uint32{1, 2}, 0},
 		{"no selection", nil, 0},
 		{"an unknown unit", []uint32{9000}, 0},
 		{"an own primary", []uint32{1}, 1},

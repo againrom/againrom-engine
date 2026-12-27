@@ -93,8 +93,8 @@ type CommandPanelArt struct {
 // retracted capability clause leaves ownership as the whole gate for every
 // cell but Cast, which carries its own further clause below
 // (`commandCastActive`).
-func commandPanelActive(cur selection, ents []MapEntity, localOwner uint32) bool {
-	return canArmAttack(cur, ents, localOwner)
+func (v *Viewer) commandPanelActive() bool {
+	return v.canArmAttack()
 }
 
 // commandCellEmpty reports a cell drawn from the empty-cell art, with no
@@ -204,7 +204,7 @@ func (v *Viewer) pressCommandPanelCell(cell commandPanelCell, cellOK bool) {
 	if v.dragActive {
 		return
 	}
-	enabled := cellOK && !v.commandCellEmpty(cell) && commandPanelActive(v.sel, v.entities, v.localOwner)
+	enabled := cellOK && !v.commandCellEmpty(cell) && v.commandPanelActive()
 	// A press on the lit cell sends nothing (R2-ENGINE-1191).
 	if lit, on := commandPanelSelected(v); enabled && on && lit == cell {
 		return
@@ -214,7 +214,7 @@ func (v *Viewer) pressCommandPanelCell(cell commandPanelCell, cellOK bool) {
 	if !enabled {
 		v.cmdOverlayHidden = true
 		castMode := v.spellCancelable() || v.itemCast != nil && !v.itemCast.fromBook
-		if castMode && v.hudShown(hudPanelBook) && commandPanelActive(v.sel, v.entities, v.localOwner) {
+		if castMode && v.hudShown(hudPanelBook) && v.commandPanelActive() {
 			v.toggleHudPanel(hudPanelBook)
 		}
 		return
@@ -270,7 +270,7 @@ func composeCommandPanel(v *Viewer, bar image.Rectangle) *image.RGBA {
 	full := image.Rect(0, 0, size.X, size.Y)
 	var seam image.Image
 
-	if !commandPanelActive(v.sel, v.entities, v.localOwner) {
+	if !v.commandPanelActive() {
 		if art.Heads != nil {
 			draw.Draw(body, full, art.Heads, art.Heads.Bounds().Min, draw.Src)
 		}
@@ -359,7 +359,7 @@ func (v *Viewer) commandHoverPresent() (*image.RGBA, image.Point, bool) {
 		return nil, image.Point{}, false
 	}
 	cell, ok := v.commandCellAt(v.cursorX, v.cursorY)
-	if !ok || v.commandCellEmpty(cell) || !commandPanelActive(v.sel, v.entities, v.localOwner) {
+	if !ok || v.commandCellEmpty(cell) || !v.commandPanelActive() {
 		return nil, image.Point{}, false
 	}
 	label := commandTooltipLabel(v, cell)

@@ -623,7 +623,7 @@ func (v *Viewer) readoutSubjectOf(frames int) readoutSubject {
 	}
 
 	if present := presentSelected(v.sel, v.entities); len(present) > 0 {
-		e := present[0]
+		e := v.unitWalk.primary(present)
 		s.Speed, s.Group, s.Crossing, s.HasUnit = e.Speed, e.GroupSpeed, e.TransitSpan, true
 
 		// THE QUESTION IS ASKED HERE, at the moment the value is stated, from the

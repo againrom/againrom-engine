@@ -94,14 +94,17 @@ func (v *Viewer) Inspection() (InspectionSubject, bool) {
 	if len(present) == 0 {
 		return InspectionSubject{}, false
 	}
-	return InspectionSubject{Kind: InspectionUnit, ID: present[0].ID}, true
+	return InspectionSubject{Kind: InspectionUnit, ID: v.unitWalk.primary(present).ID}, true
 }
 
 func (v *Viewer) visiblePanelSelection(present []MapEntity) []MapEntity {
 	// Do not copy or reorder the real selection. A hidden primary makes the
 	// panel empty; it must not expose newly changed stats through the fallback.
-	if len(present) > 0 && !v.fogGateEntity(present[0].Owner, present[0].Cell.X, present[0].Cell.Y) {
-		return nil
+	if len(present) > 0 {
+		e := v.unitWalk.primary(present)
+		if !v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {
+			return nil
+		}
 	}
 	return present
 }

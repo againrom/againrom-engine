@@ -1439,6 +1439,7 @@ type Viewer struct {
 	// participant. Nil shares none, so every viewer that pushes nothing sees
 	// only its own units.
 	sightShared func(owner uint32) bool
+	unitWalk    *selectionWalk
 
 	// fogPlane is a participant's fog-of-war plane, one byte per map cell in
 	// row-major order — FogUnseen/FogExplored/FogVisible — and

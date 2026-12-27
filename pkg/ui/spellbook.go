@@ -664,20 +664,13 @@ func (v *Viewer) bookTargetsHostileOnly(id uint32) bool {
 	return false
 }
 
-// SelectedUnit is the entity id the panel already describes: the first of
-// the present selection, presentSelected's own order (panelSubject's own
-// reading in panel.go), exported here for the one caller across the seam
-// that needs it — pkg/game's per-tick push, which has no selection of its
-// own to read and must ask this package for the one it holds.
-//
-// A viewer with no present entity answers false, mirroring
-// inventoryEligible's own empty-selection reading.
+// SelectedUnit names the first present unit in the client walk.
 func (v *Viewer) SelectedUnit() (uint32, bool) {
 	present := presentSelected(v.sel, v.entities)
 	if len(present) == 0 {
 		return 0, false
 	}
-	return present[0].ID, true
+	return v.unitWalk.primary(present).ID, true
 }
 
 // MapAutocast is the seam the autocast toggle leaves this package through:

@@ -22,10 +22,19 @@ func (w *World) applyDrainLife(ci, ti int, rule SpellRule, power int32) {
 		row.creditDrain(w, ci, ti, rule)
 	}
 	if ci >= 0 {
-		hp := int64(w.entities[ci].HP) + amount
+		caster := &w.entities[ci]
+		previous, living := caster.HP, caster.Living()
+		hp := int64(previous) + amount
 		if hp > int64(w.entities[ci].MaxHP) {
 			hp = int64(w.entities[ci].MaxHP)
 		}
-		w.entities[ci].setCurrentHealth(int32(hp))
+		caster.setCurrentHealth(int32(hp))
+		// Equipment can lift health above zero without clearing the fall.
+		// The caster receives the update even when already at maximum health.
+		if ci != ti && living && caster.Decay == DecayFallen && w.damageObservation != nil {
+			w.damageObservation.events = append(w.damageObservation.events, DamageEvent{
+				Target: caster.ID, BeforeHP: previous, AfterHP: caster.HP, FallenDrain: true,
+			})
+		}
 	}
 }

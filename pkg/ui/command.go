@@ -62,6 +62,7 @@ func (v *Viewer) finishMarquee(x, y int) {
 	var added []uint32
 	box := v.gestureBox(x, y)
 	v.sel, added, _, _ = decide(v.sel, v.entities, v.groundCellAt, v.entityPickRect, v.localOwner, gesture{
+		walk:  v.unitWalk,
 		boxed: true, graze: v.missionScreen.GrazingBox, shift: v.shiftLatch, x: box.Max.X, y: box.Max.Y, px: box.Min.X, py: box.Min.Y,
 	})
 	v.endSelection(added, v.shiftLatch, true)
@@ -249,7 +250,8 @@ const (
 // spell is the book's selection as this frame began: state read from the
 // viewer, used only under the cast cursor.
 type gesture struct {
-	hit InspectionSubject
+	walk *selectionWalk
+	hit  InspectionSubject
 	// The structure target admitted from the shared hover hit.
 	structure InspectionSubject
 	tap       bool
@@ -378,7 +380,7 @@ func gestureVictim(ents []MapEntity, hit InspectionSubject, allowCorpse bool) (u
 // TWO CLAUSES, AND NEITHER IS ABOUT A UNIT'S CLASS. There must be a unit to
 // order — the same filter the orders, the marks and the blow keys read, so "a
 // selection that can be ordered to attack" and "a selection an order is emitted
-// for" cannot come apart — and the PRIMARY of those, the lowest present id, must
+// for" cannot come apart — and the first unit in the client walk must
 // be owned by the local participant.
 //
 // The class half is absent on purpose. The clause that once said a capability
@@ -393,12 +395,9 @@ func gestureVictim(ents []MapEntity, hit InspectionSubject, allowCorpse bool) (u
 // slot a participant holds is that path's answer and not the map's. The day one
 // exists it pushes a nonzero value and this comparison becomes live with no
 // other change anywhere.
-func canArmAttack(cur selection, ents []MapEntity, localOwner uint32) bool {
-	present := presentSelected(cur, ents)
-	if len(present) == 0 {
-		return false
-	}
-	return localOwner == 0 || present[0].Owner == localOwner
+func (v *Viewer) canArmAttack() bool {
+	present := presentSelected(v.sel, v.entities)
+	return len(present) != 0 && localOwns(v.localOwner, v.unitWalk.primary(present).Owner)
 }
 
 // meets reports whether this half-open screen rectangle shares a point with
@@ -550,7 +549,7 @@ func decide(cur selection, ents []MapEntity, groundAt func(x, y float64) (col, r
 
 	if g.boxed {
 		x0, y0, x1, y1 := spanned(float64(g.px), float64(g.py), float64(g.x), float64(g.y))
-		next, added := rectangleSelection(cur, present, ents, at, localOwner, x0, y0, x1, y1, g.shift, g.graze)
+		next, added := g.walk.rectangleSelection(cur, present, ents, at, localOwner, x0, y0, x1, y1, g.shift, g.graze)
 		return next, added, nil, false
 	}
 
@@ -560,10 +559,10 @@ func decide(cur selection, ents []MapEntity, groundAt func(x, y float64) (col, r
 
 	pick := func() (selection, []uint32) {
 		if b := g.box; g.wide {
-			return rectangleSelection(cur, present, ents, at, localOwner,
+			return g.walk.rectangleSelection(cur, present, ents, at, localOwner,
 				float64(b.Min.X), float64(b.Min.Y), float64(b.Max.X), float64(b.Max.Y), g.shift, g.graze)
 		}
-		return clickSelection(cur, present, ents, localOwner, g.hit, g.shift)
+		return g.walk.clickSelection(cur, present, ents, localOwner, g.hit, g.shift)
 	}
 	if len(present) == 0 {
 		next, added := pick()
@@ -671,7 +670,7 @@ func decide(cur selection, ents []MapEntity, groundAt func(x, y float64) (col, r
 
 // clickSelection returns the next selection and the unit the click added or
 // selected again. A Shift click that toggles its unit off adds none.
-func clickSelection(cur selection, present []MapEntity, ents []MapEntity, localOwner uint32, subject InspectionSubject, shift bool) (selection, []uint32) {
+func (walk *selectionWalk) clickSelection(cur selection, present []MapEntity, ents []MapEntity, localOwner uint32, subject InspectionSubject, shift bool) (selection, []uint32) {
 	best, hit := subject.ID, false
 	for _, e := range ents {
 		if subject.Kind == InspectionUnit && e.ID == best && selectableEntity(e) {
@@ -691,7 +690,7 @@ func clickSelection(cur selection, present []MapEntity, ents []MapEntity, localO
 	if !ownedCandidate(ents, best, localOwner) {
 		return cur, nil
 	}
-	if oldSummaryForeign(present, localOwner) {
+	if walk.summary(present, localOwner)&selSummaryForeign != 0 {
 		return cur, nil
 	}
 	if slices.Contains(cur, best) {
@@ -702,7 +701,7 @@ func clickSelection(cur selection, present []MapEntity, ents []MapEntity, localO
 
 // rectangleSelection returns the next selection and the qualified units it
 // holds: every one for a plain rectangle, those toggled on for Shift.
-func rectangleSelection(cur selection, present []MapEntity, ents []MapEntity, at func(MapEntity) (screenRect, bool), localOwner uint32, x0, y0, x1, y1 float64, shift, graze bool) (selection, []uint32) {
+func (walk *selectionWalk) rectangleSelection(cur selection, present []MapEntity, ents []MapEntity, at func(MapEntity) (screenRect, bool), localOwner uint32, x0, y0, x1, y1 float64, shift, graze bool) (selection, []uint32) {
 	var qualified []uint32
 	for _, e := range picked(ents, at, x0, y0, x1, y1) {
 		if !ownedCandidate(ents, e.ID, localOwner) {
@@ -720,7 +719,7 @@ func rectangleSelection(cur selection, present []MapEntity, ents []MapEntity, at
 	if !shift {
 		return selection(qualified), qualified
 	}
-	if oldSummaryForeign(present, localOwner) {
+	if walk.summary(present, localOwner)&selSummaryForeign != 0 {
 		return cur, nil
 	}
 	next := cur
@@ -791,7 +790,7 @@ func (v *Viewer) LocalOwns(owner uint32) bool { return localOwns(v.localOwner, o
 // owner while selected leaves it; a selection left with no owned unit keeps
 // its primary, as a plain click on a foreign unit does (DIV-4312). A body past
 // its fall leaves it, so a hero who returns is not selected (R2-ENGINE-5909).
-func keepOwnedSelection(cur selection, ents []MapEntity, localOwner uint32) selection {
+func (walk *selectionWalk) keepOwnedSelection(cur selection, ents []MapEntity, localOwner uint32) selection {
 	if len(cur) != 0 {
 		cur = slices.DeleteFunc(slices.Clone(cur), func(id uint32) bool {
 			i := slices.IndexFunc(ents, func(e MapEntity) bool { return e.ID == id })
@@ -809,19 +808,45 @@ func keepOwnedSelection(cur selection, ents []MapEntity, localOwner uint32) sele
 		}
 	}
 	if len(presentSelected(kept, ents)) == 0 {
-		return selection{present[0].ID}
+		return selection{walk.primary(present).ID}
 	}
 	return kept
 }
 
-// oldSummaryForeign is `view+0x144` bit `0x4` over the selection a gesture
-// BEGAN with (`AI-PANEL-061`, `AI-SELECT-122`): the primary selected object's
-// own player is not the local participant's.
-func oldSummaryForeign(present []MapEntity, localOwner uint32) bool {
-	if len(present) == 0 || localOwner == 0 {
-		return false
+// Keep the index for an unchanged selection. The viewer replaces the
+// entities each tick, so only their ids can be retained.
+type selectionWalk struct {
+	order func([]uint32) []uint32
+	ids   []uint32
+	index int
+}
+
+// SetSelectionWalk binds the mission's client map order. The callback
+// returns a permutation and keeps the supplied ids in their original order.
+// Binding a new mission discards the previous primary.
+func (v *Viewer) SetSelectionWalk(order func([]uint32) []uint32) {
+	v.unitWalk = &selectionWalk{order: order}
+}
+
+func (walk *selectionWalk) primary(present []MapEntity) *MapEntity {
+	if walk == nil || walk.order == nil || len(present) == 1 {
+		return &present[0]
 	}
-	return present[0].Owner != localOwner
+	same := len(walk.ids) == len(present)
+	for i := 0; same && i < len(present); i++ {
+		same = walk.ids[i] == present[i].ID
+	}
+	if !same {
+		walk.ids = walk.ids[:0]
+		for i := range present {
+			walk.ids = append(walk.ids, present[i].ID)
+		}
+		walk.index = 0
+		if ordered := walk.order(walk.ids); len(ordered) != 0 {
+			walk.index = max(0, slices.Index(walk.ids, ordered[0]))
+		}
+	}
+	return &present[walk.index]
 }
 
 // toggled adds an id to the selection or removes it. A new id goes before the
@@ -1504,6 +1529,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 		}
 	}
 	hadUnits := len(presentSelected(v.sel, v.entities)) > 0
+	g.walk = v.unitWalk
 	sel, added, ords, ok := decide(v.sel, v.entities, v.groundCellAt, v.entityPickRect, v.localOwner, g)
 	v.sel = sel
 	v.endSelection(added, g.shift, g.wide)
@@ -1643,7 +1669,7 @@ func (v *Viewer) armAttack() {
 	// A press on the panel's margin hides the lit cell; any press of the order
 	// shows it again.
 	v.cmdOverlayHidden = false
-	if v.armed || !canArmAttack(v.sel, v.entities, v.localOwner) {
+	if v.armed || !v.canArmAttack() {
 		return
 	}
 	v.makeWayForOrder()
@@ -1657,7 +1683,7 @@ func (v *Viewer) armAttack() {
 // No mode rises with no selection, a foreign primary or a structure
 // (AI-PANEL-060, MENU-054, MENU-270, R2-ENGINE-1178), armAttack's own test.
 func (v *Viewer) armCommand(command uint8) {
-	if !commandPanelActive(v.sel, v.entities, v.localOwner) {
+	if !v.commandPanelActive() {
 		return
 	}
 	v.makeWayForOrder()

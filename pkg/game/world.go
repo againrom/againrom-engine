@@ -2456,6 +2456,7 @@ func newMapWorldWith(w *sim.World, sched [][]sim.Command, units *terrain.UnitSet
 	// the session join. Numeral drift, the arming gate and sight compare it with
 	// an entity's owner.
 	v.SetLocalOwner(mw.localSlot)
+	v.SetSelectionWalk(mw.walkSelection)
 	v.SetSharedSight(func(owner uint32) bool {
 		return mw.world != nil && mw.world.RevealsOwner(mw.localSlot, owner)
 	})
@@ -5237,6 +5238,9 @@ func (mw *mapWorld) push() {
 			draw, ok := byID[uint32(event.Target)]
 			switch {
 			case !ok:
+			case event.FallenDrain:
+				draw.HP, draw.Life = int(event.AfterHP), ui.LifeAlive
+				messages = append(messages, ui.DamageMessage{Tick: event.Tick, Entity: draw, Update: true, FallenDrain: true})
 			case event.update:
 				draw.HP, draw.Life = int(event.AfterHP), event.life
 				messages = append(messages, ui.DamageMessage{Tick: event.Tick, Entity: draw, Update: true})
@@ -6179,6 +6183,9 @@ func (mw *mapWorld) observeDamage(events []sim.DamageEvent, ticks ...uint64) {
 		}
 	}
 	for _, event := range events {
+		if event.FallenDrain {
+			continue
+		}
 		if event.BeforeHP == event.AfterHP {
 			if mw.strikes == nil {
 				mw.strikes = make(map[sim.EntityID]uint32)
