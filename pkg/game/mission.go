@@ -349,11 +349,15 @@ func startMissionFromWith(m *alm.Map, addr string, n int, t *mapload.Table, diff
 func (ms *Mission) bindScript(t *mapload.Table, refs mapload.ScriptRefs) (*sim.Script, error) {
 	refs.Records = true
 	s, rep, raiseErr := tableFiles(t).scriptCompiler.Compile(ms.Map, refs)
-	ms.Raises, ms.RaiseErr, ms.Dialogues = rep.Raises, raiseErr, rep.Dialogues
-	ms.ActionOf, ms.CheckOf = rep.ActionOf, rep.CheckOf
+	ms.Raises, ms.RaiseErr = rep.Raises, raiseErr
+	ms.bindDialogueNodes(rep)
 	ms.secondGroups = rep.SecondGroups
 	ms.OmittedActions, ms.OmittedChecks = rep.OmittedActions, rep.OmittedChecks
 	return s, nil
+}
+
+func (ms *Mission) bindDialogueNodes(rep mapload.ScriptReport) {
+	ms.Dialogues, ms.ActionOf, ms.CheckOf = rep.Dialogues, rep.ActionOf, rep.CheckOf
 }
 
 // scriptRecordSource supplies the four record tables of a script reference

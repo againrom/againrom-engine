@@ -416,11 +416,20 @@ func (t *netTransport) answer(pkt TurnPacket) error {
 }
 
 // takeChats returns the waiting chat packets in arrival order.
-func (t *netTransport) takeChats() []TurnPacket {
+func (t *netTransport) takeChats(gen uint32, lobby bool) []TurnPacket {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	out := t.chats
-	t.chats = nil
+	var out []TurnPacket
+	kept := t.chats[:0]
+	for _, p := range t.chats {
+		switch {
+		case p.Gen > gen || p.Gen == gen && lobby && !p.Chat.Lobby:
+			kept = append(kept, p)
+		case p.Gen == gen && p.Chat.Lobby == lobby:
+			out = append(out, p)
+		}
+	}
+	t.chats = kept
 	return out
 }
 
@@ -428,7 +437,7 @@ func (t *netTransport) takeChats() []TurnPacket {
 // turn schedule.
 type chatCarrier interface {
 	Send(pkt TurnPacket) error
-	takeChats() []TurnPacket
+	takeChats(gen uint32, lobby bool) []TurnPacket
 }
 
 // chatLine is one chat line and the slot of the player who sent it. Where the
@@ -441,8 +450,8 @@ type chatLine struct {
 
 // sendChat sends line to the other players over t. sender is the name a packet
 // of the connect window carries besides the slot; a packet of the map has none.
-func sendChat(t chatCarrier, line chatLine, sender string) error {
-	return t.Send(TurnPacket{Player: line.from, Chat: &NetChat{Sender: sender, Text: line.text}})
+func sendChat(t chatCarrier, line chatLine, sender string, gen uint32, lobby bool) error {
+	return t.Send(TurnPacket{Gen: gen, Player: line.from, Chat: &NetChat{Lobby: lobby, Sender: sender, Text: line.text}})
 }
 
 // newChatLine is text of the player in slot from, cut to what a packet carries.
@@ -451,9 +460,9 @@ func newChatLine(from uint32, text string) chatLine {
 }
 
 // drainChats takes the waiting chat lines of the players other than self.
-func drainChats(t chatCarrier, self uint32) []chatLine {
+func drainChats(t chatCarrier, self, gen uint32, lobby bool) []chatLine {
 	var lines []chatLine
-	for _, p := range t.takeChats() {
+	for _, p := range t.takeChats(gen, lobby) {
 		if p.Chat != nil && p.Player != self {
 			lines = append(lines, chatLine{from: p.Player, text: p.Chat.Text})
 		}

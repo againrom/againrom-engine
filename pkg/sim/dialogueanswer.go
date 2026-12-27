@@ -8,8 +8,8 @@ import (
 
 // KindAnswerDialogue is Player's reply in the interactive dialogue X that a
 // trigger raised on tick Group of a network session. Y not zero says that he
-// cannot show it. It is an Againrom command with no original opcode, applied
-// before entity lookup.
+// cannot show it. A nonzero Spell shares a page number without taking the
+// answer. The command applies before entity lookup.
 const KindAnswerDialogue uint8 = 0x54
 
 // maxRaisedDialogues is how many raised dialogues a session keeps before the
@@ -27,6 +27,7 @@ type RaisedDialogue struct {
 	Raised uint32
 	Who    uint32
 	Taken  uint32
+	Page   uint16
 }
 
 // RaisedDialogues are the raised dialogues the session keeps, oldest first; an
@@ -47,10 +48,10 @@ func (w *World) raisedAt(event int32, raised uint32) int {
 
 // raiseDialogues keeps the interactive dialogues among the actions of t, which
 // holds now, with the player who answers them.
-func (w *World) raiseDialogues(t ScriptTrigger) {
+func (w *World) raiseDialogues(t ScriptTrigger, group int32, owners []uint32) {
 	for _, k := range t.actions() {
 		if k != ScriptNone && w.raisesDialogue(w.script.instants[k]) {
-			w.raiseDialogue(w.script.instants[k].Args[0], w.triggerPlayer(t))
+			w.raiseDialogue(w.script.instants[k].Args[0], w.triggerPlayer(t, group, owners))
 		}
 	}
 }
@@ -92,25 +93,15 @@ func finishedDialogue(rows []RaisedDialogue) int {
 
 // triggerPlayer is the player whose unit set t off: the first that a condition
 // of the group that holds names, 0 for none.
-func (w *World) triggerPlayer(t ScriptTrigger) uint32 {
-	pairs := t.conditions()
-	for i := 0; i < len(pairs); {
-		group, holds, who := pairs[i].Group, true, uint32(0)
-		for ; i < len(pairs) && pairs[i].Group == group; i++ {
-			p := pairs[i]
-			if !p.Used {
-				continue
-			}
-			_, _, ok := w.pairHolds(p)
-			holds = holds && ok
-			for _, k := range [2]int32{p.Left, p.Right} {
-				if who == 0 {
-					who = w.checkPlayer(k)
-				}
-			}
+func (w *World) triggerPlayer(t ScriptTrigger, group int32, owners []uint32) uint32 {
+	for _, p := range t.conditions() {
+		if !p.Used || p.Group != group {
+			continue
 		}
-		if holds {
-			return who
+		for _, k := range [2]int32{p.Left, p.Right} {
+			if k >= 0 && int(k) < len(owners) && w.presentPlayer(owners[k]) {
+				return owners[k]
+			}
 		}
 	}
 	return 0
@@ -149,7 +140,13 @@ func (w *World) answerDialogue(c Command) {
 	}
 	w.dialogues = slices.Clone(w.dialogues)
 	if c.Y != 0 {
-		w.dialogues[i].Who = 0
+		w.dialogues[i].Who, w.dialogues[i].Page = 0, 0
+		return
+	}
+	if c.Spell != 0 {
+		if d.Who != 0 {
+			w.dialogues[i].Page = c.Spell
+		}
 		return
 	}
 	d.Taken = c.Player
@@ -170,7 +167,7 @@ func (w *World) freeDialogues(player uint32) {
 	w.dialogues = slices.Clone(w.dialogues)
 	for i := range w.dialogues {
 		if d := &w.dialogues[i]; d.Who == player && d.Taken == 0 {
-			d.Who = 0
+			d.Who, d.Page = 0, 0
 		}
 	}
 }

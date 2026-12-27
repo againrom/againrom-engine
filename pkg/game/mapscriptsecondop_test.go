@@ -161,6 +161,16 @@ func TestSecondMapWizardGivesAVariableOfAnyNumberACell(t *testing.T) {
 // A variable below the second game's 1000 registers is free; the first
 // game's 100 do not hold it.
 func TestVariableFreeReadsTheGivenProfile(t *testing.T) {
+	sc := alm.Script{Extended: true}
+	if !variableFree(sc, scriptprofile.Extended, nil, 90) {
+		t.Fatal("counter reserved without an increment")
+	}
+	sc.Actions = []alm.ScriptNode{{Opcode: 1}}
+	for cell, free := range map[uint32]bool{90: false, 91: true, 92: true, 93: false} {
+		if variableFree(sc, scriptprofile.Extended, nil, cell) != free {
+			t.Errorf("cell %d: want free %v", cell, free)
+		}
+	}
 	if !variableFree(alm.Script{}, scriptprofile.Second, nil, 500) {
 		t.Fatal("the second profile refuses cell 500")
 	}

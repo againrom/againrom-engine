@@ -610,7 +610,7 @@ func (f *flow) pollMapChoice() bool {
 	}
 	if l.Host {
 		if f.loadList != nil && m.pendingSelect == "" {
-			if idx := f.loadList.Selection(); idx >= 0 && idx < len(f.saves) {
+			if idx, ok := f.loadList.Choose(); ok && idx < len(f.saves) {
 				if src := f.saves[idx].Name; src != m.lastSelected {
 					m.lastSelected = src
 					m.game.SelectMap(src)

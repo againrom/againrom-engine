@@ -67,6 +67,7 @@ type TurnPacket struct {
 // NetChat is one chat line carried over the turn transport outside the
 // turn schedule and world digest.
 type NetChat struct {
+	Lobby  bool `json:",omitempty"`
 	Sender string
 	Text   string
 }

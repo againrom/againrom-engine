@@ -210,6 +210,59 @@ func interactiveExtendedMap(t *testing.T) []byte {
 	return out
 }
 
+func TestColdLoadKeepsReplySlotsAcrossDuplicateUnitNumbers(t *testing.T) {
+	units := []synth.ALMUnit{extendedUnits[0], extendedUnits[0]}
+	units[1].X = 21<<8 | 128
+	actions := []scriptNode{
+		extendedActions[0],
+		{label: "Remove", opcode: 16, id: 10, values: []uint32{91}, tags: []uint32{4}},
+		{label: "Lose", opcode: 5, id: 11},
+		{label: "Pay", opcode: 23, id: 12, values: []uint32{100, 1}, tags: []uint32{1, 3}},
+		{label: "elder", opcode: 2, id: 20, values: []uint32{1, 1}, tags: []uint32{1, 1}},
+	}
+	b := synth.ALM(synth.ALMOptions{Width: 40, Height: 40, Units: units, Type7Payload: scriptPayload(actions, extendedConditions)})
+	m, err := alm.AppendScriptRecord(b, alm.ScriptRecord{Variables: 150, Triggers: []alm.ScriptTrigger{
+		{Name: "Ask", Once: 1, Group: []uint32{0}, Left: []uint32{1}, Right: []uint32{2}, Cmp: []uint32{0}, Acts: []uint32{20}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	front := func() *FrontEnd {
+		f := extendedScriptFront(t, m)
+		f.Archives.Containers.Overlay(dialogueFilePath(10, "elder"), func() ([]byte, error) { return []byte(savedDialogue), nil })
+		return f
+	}
+	f, cold := front(), front()
+	openExtendedMission(t, f, 16)
+	s, label, err := f.Snapshot(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := f.ExportCurrentSave(s, label)
+	if err != nil {
+		t.Fatal(err)
+	}
+	open, town, err := cold.RestoreOriginal(raw)
+	if err == nil && !town {
+		err = cold.App("reward").OpenMission(open)
+	}
+	if err != nil || town {
+		t.Fatal("LOAD", town, err)
+	}
+	for _, mw := range []*mapWorld{f.live, cold.live} {
+		ms := mw.mission.state
+		if i := ms.ActionOf[12]; i != 2 || mw.world.Script().Instants()[i].Op != sim.ScriptInstantGiveMoney || !mw.openInteractive(0) {
+			t.Fatalf("Pay index %d, actions %v", i, ms.ActionOf)
+		}
+		before := mw.world.Purse(1)
+		mw.advanceNotice(ui.NoticeReply1)
+		missionSteps(mw, 1)
+		if _, lost := mw.world.ScriptCounters(); lost != 0 || mw.world.Purse(1) != before+100 {
+			t.Fatalf("loss %d, purse %d from %d", lost, mw.world.Purse(1), before)
+		}
+	}
+}
+
 func TestOnceReplyStaysUsedAfterSaveAndColdLoad(t *testing.T) {
 	m := interactiveExtendedMap(t)
 	front := func() *FrontEnd {

@@ -204,6 +204,13 @@ func TestMapChoiceSelectOkAndCancel(t *testing.T) {
 				},
 			}
 			a.flow.openNetMapChoice("host.chr", stub)
+			a.flow.loadList.Select(1)
+			a.flow.pollMapChoice()
+			if stub.selected != "alpha.alm" {
+				t.Fatalf("disabled row changed the offer to %q", stub.selected)
+			}
+			a.flow.loadList.Select(0)
+			a.flow.pollMapChoice()
 			netRows := a.HeadlessRows()
 			if len(netRows) != 2 || netRows[0].Icon == nil || netRows[1].Icon != nil {
 				t.Fatalf("selected-row icon on rows = [%v, %v], want [true, false]", netRows[0].Icon != nil, netRows[1].Icon != nil)

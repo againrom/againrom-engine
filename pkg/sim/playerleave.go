@@ -74,8 +74,7 @@ func (w *World) markLeave(player, wait uint32) {
 	w.layReadyRunes()
 	for i := range w.entities {
 		e := &w.entities[i]
-		if e.Owner == player && e.Alive() && e.OffMap &&
-			(w.inShop(e.ID) || slices.ContainsFunc(w.inn.InnGuests, func(v BuildingVisit) bool { return v.Entity == e.ID })) {
+		if e.Owner == player && e.Alive() && e.OffMap && w.visitingBuilding(e.ID) {
 			w.leaveBuilding(i)
 		}
 	}

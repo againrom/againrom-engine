@@ -496,6 +496,7 @@ type NetLobby struct {
 	Host       bool
 	Ready      bool
 	Waiting    bool
+	Choosing   bool
 	Fetch      string
 	Open       MapOpener
 	Refused    string

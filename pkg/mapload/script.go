@@ -563,6 +563,8 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 		if refd.unbuilt(refs) {
 			if !src.Extended {
 				registerOf[n.ID] = 0
+			} else if !refd.absentHero {
+				registerOf[n.ID] = sim.ScriptNone
 			}
 			if refd.absentHero {
 				absentChecks[n.ID] = true

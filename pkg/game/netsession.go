@@ -360,7 +360,7 @@ func (f *FrontEnd) netIdentity(file sessionFile, doc []byte, id uint64) uint64 {
 	return id
 }
 
-const netProtocol = "/3"
+const netProtocol = "/4"
 
 // newNetGame reads the character file a network game tells the other peer.
 func (f *FrontEnd) newNetGame(file sessionFile, host bool) (*netGame, error) {
@@ -398,7 +398,10 @@ func (f *FrontEnd) hostGame(file sessionFile, source, address string) (ui.NetGam
 	if err != nil {
 		return nil, err
 	}
-	g.setMap(source)
+	if !g.setMap(source) {
+		g.refused = g.said
+		return g, nil
+	}
 	g.currentMap = source
 	g.rules = f.Archives.sessionRules(f.files().sessionConfig)
 	if g.netDoor, err = openDoor(address); err != nil {
@@ -451,13 +454,14 @@ func (g *netGame) Lobby() ui.NetLobby {
 		selected = g.self.Map
 	} else if g.peer != nil && g.peer.Map != "" {
 		selected = g.peer.Map
+		l.Choosing = g.gen != 0 && !g.peer.Running
 	}
 	l.Selected = selected
 	if selected != "" {
 		l.Map = g.f.netMapTitle(selected, g.file.lent)
 	}
 	l.Ready = g.canStart()
-	l.Waiting = g.host && g.peer != nil && !l.Ready
+	l.Waiting = g.host && !l.Ready
 	return l
 }
 
@@ -521,7 +525,7 @@ func (g *netGame) poll() {
 		}
 	}
 	lost := g.t.Err() != nil // read first: all that came before it is queued
-	for _, line := range drainChats(g.t, g.slot()) {
+	for _, line := range drainChats(g.t, g.slot(), g.gen, true) {
 		g.appendChat(line)
 	}
 	if end := g.t.takePeerEnd(g.gen, g.slot()); end != SessionPlaying {
@@ -703,10 +707,15 @@ func (g *netGame) refuseComputerName(name string) bool {
 
 // SelectMap publishes the host's highlighted map in Select map to play.
 func (g *netGame) SelectMap(source string) {
-	if !g.host || g.open != nil || g.refused != "" || source == "" || source == g.self.Map {
+	if !g.host || g.open != nil || g.refused != "" || source == "" {
 		return
 	}
-	g.setMap(source)
+	if g.said != "" && g.said == g.endLine(SessionNameTaken) {
+		g.said = ""
+	}
+	if source == g.self.Map || !g.setMap(source) {
+		return
+	}
 	if g.t != nil {
 		st := g.self
 		st.Gen, st.Begin = g.gen, false
@@ -724,7 +733,7 @@ func (g *netGame) StartMap(source string) {
 	}
 	connected := g.t != nil
 	g.SelectMap(source)
-	if connected && g.t == nil || g.peer != nil && g.refuseComputerName(g.peer.Name) {
+	if g.self.Map != source || connected && g.t == nil || g.peer != nil && g.refuseComputerName(g.peer.Name) {
 		return
 	}
 	if !g.canStart() {
@@ -744,7 +753,7 @@ func (g *netGame) SendChat(text string) {
 	line := newChatLine(g.slot(), text)
 	g.appendChat(line)
 	if g.t != nil {
-		if err := sendChat(g.t, line, g.self.Name); err != nil {
+		if err := sendChat(g.t, line, g.self.Name, g.gen, true); err != nil {
 			g.part(g.endLine(SessionLost))
 		}
 	}

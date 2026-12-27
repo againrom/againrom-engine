@@ -53,7 +53,7 @@ func TestCurrentScriptRolesKeepExactIdentityAndSuccessor(t *testing.T) {
 		refs.Companion, refs.HasCompanion = companion, true
 		want := currentScriptRoleWorld(t, currentScriptRoleProgram(t, refs))
 		roles := currentScriptRoleProgram(t, mapload.ScriptRefs{Hero: 1, HasHero: true, Companion: companion, HasCompanion: true})
-		if err := restoreCurrentScriptRoles(world, roles); err != nil {
+		if err := (&Mission{World: world}).restoreCurrentScriptRoles(roles, mapload.ScriptReport{}); err != nil {
 			t.Fatal(err)
 		}
 		if world.Hash() != want.Hash() {
@@ -86,7 +86,7 @@ func TestCurrentScriptRolesPreserveBoundReferencesAndChangedProgram(t *testing.T
 	roles := currentScriptRoleProgram(t, mapload.ScriptRefs{Hero: 1, HasHero: true, Companion: 0, HasCompanion: true})
 	world := currentScriptRoleWorld(t, bound)
 	before := world.Hash()
-	if err := restoreCurrentScriptRoles(world, roles); err != nil || world.Hash() != before {
+	if err := (&Mission{World: world}).restoreCurrentScriptRoles(roles, mapload.ScriptReport{}); err != nil || world.Hash() != before {
 		t.Fatal("current bound reference was replaced by party policy", err)
 	}
 	for range 32 {
@@ -105,7 +105,7 @@ func TestCurrentScriptRolesPreserveBoundReferencesAndChangedProgram(t *testing.T
 	}
 	world = currentScriptRoleWorld(t, changed)
 	old, _ := world.MarshalBinary()
-	if err := restoreCurrentScriptRoles(world, roles); err != nil {
+	if err := (&Mission{World: world}).restoreCurrentScriptRoles(roles, mapload.ScriptReport{}); err != nil {
 		t.Fatal(err)
 	}
 	next, _ := world.MarshalBinary()

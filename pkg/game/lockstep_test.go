@@ -471,7 +471,7 @@ func TestLockstepReportsFirstDivergedTurn(t *testing.T) {
 		}
 		var gotChat []TurnPacket
 		for deadline := time.Now().Add(5 * time.Second); len(gotChat) == 0 && time.Now().Before(deadline); time.Sleep(time.Millisecond) {
-			gotChat = t1.takeChats()
+			gotChat = t1.takeChats(0, false)
 		}
 		if len(gotChat) != 1 || gotChat[0].Chat == nil || gotChat[0].Chat.Sender != "Guest" || gotChat[0].Chat.Text != "hello" {
 			t.Fatalf("received chat = %+v, want Guest: hello", gotChat)
@@ -485,8 +485,18 @@ func TestLockstepReportsFirstDivergedTurn(t *testing.T) {
 		for i := range netChatHistoryLimit + 5 {
 			t1.queue(TurnPacket{Chat: &NetChat{Sender: "G", Text: strconv.Itoa(i)}}, 0)
 		}
-		if queued := t1.takeChats(); len(queued) != netChatHistoryLimit {
+		if queued := t1.takeChats(0, false); len(queued) != netChatHistoryLimit {
 			t.Fatalf("queued chat count = %d, want %d", len(queued), netChatHistoryLimit)
+		}
+		pending := &netTransport{}
+		pending.queue(TurnPacket{Player: 2, Chat: &NetChat{Text: "late"}}, 0)
+		pending.queue(TurnPacket{Player: 2, Gen: 1, Chat: &NetChat{Lobby: true, Text: "ready"}}, 0)
+		pending.queue(TurnPacket{Player: 2, Gen: 1, Chat: &NetChat{Text: "playing"}}, 0)
+		if got := drainChats(pending, 1, 1, true); len(got) != 1 || got[0].text != "ready" {
+			t.Fatalf("lobby chat = %v", got)
+		}
+		if got := drainChats(pending, 1, 1, false); len(got) != 1 || got[0].text != "playing" {
+			t.Fatalf("map chat = %v", got)
 		}
 		mw1.changeMapLockstep()
 		if end, _ := lockstepEndWithin(t, mw2); end != SessionChangeMap {

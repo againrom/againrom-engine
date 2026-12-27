@@ -25,9 +25,19 @@ type raiseKey struct {
 // dialogue, zero for one no session keeps; shown are the raises not to be shown
 // here again; left are those closed here without the right to answer.
 type dialogueTurn struct {
-	open  sim.RaisedDialogue
-	shown map[raiseKey]bool
-	left  []sim.RaisedDialogue
+	open   sim.RaisedDialogue
+	shown  map[raiseKey]bool
+	queued map[int32]uint32
+	left   []sim.RaisedDialogue
+}
+
+func (mw *mapWorld) waitingRaise(event int32) (sim.RaisedDialogue, bool) {
+	for _, d := range mw.world.RaisedDialogues() {
+		if d.Event == event && d.Taken == 0 && !mw.mission.turn.shown[raiseKey{event, d.Raised}] {
+			return d, true
+		}
+	}
+	return sim.RaisedDialogue{}, false
 }
 
 // takeRaise makes the unanswered raise of event the open one, and reports false
@@ -39,19 +49,20 @@ func (mw *mapWorld) takeRaise(event int32) bool {
 	if mw.lockstep == nil {
 		return true
 	}
-	for _, d := range mw.world.RaisedDialogues() {
-		if key := (raiseKey{event, d.Raised}); d.Event == event && d.Taken == 0 && !turn.shown[key] {
-			// What the session no longer keeps is not asked for again.
-			maps.DeleteFunc(turn.shown, func(k raiseKey, _ bool) bool {
-				_, kept := mw.world.RaisedDialogue(k.event, k.raised)
-				return !kept
-			})
-			if turn.shown == nil {
-				turn.shown = map[raiseKey]bool{}
-			}
-			turn.shown[key], turn.open = true, d
-			return true
+	raised, queued := turn.queued[event]
+	delete(turn.queued, event)
+	if d, ok := mw.waitingRaise(event); ok && (!queued || d.Raised == raised) {
+		key := raiseKey{event, d.Raised}
+		// What the session no longer keeps is not asked for again.
+		maps.DeleteFunc(turn.shown, func(k raiseKey, _ bool) bool {
+			_, kept := mw.world.RaisedDialogue(k.event, k.raised)
+			return !kept
+		})
+		if turn.shown == nil {
+			turn.shown = map[raiseKey]bool{}
 		}
+		turn.shown[key], turn.open = true, d
+		return true
 	}
 	return false
 }
@@ -96,6 +107,7 @@ func (mw *mapWorld) settleAnswers() {
 	}
 	if w := m.dialogue; m.open && w.asks() && m.turn.open.Event != 0 {
 		if now, ok := mw.world.RaisedDialogue(m.turn.open.Event, m.turn.open.Raised); ok {
+			previous := m.turn.open.Page
 			m.turn.open = now
 			switch {
 			case now.Taken != 0 && now.Taken != mw.localSlot:
@@ -103,7 +115,12 @@ func (mw *mapWorld) settleAnswers() {
 				mw.settleNotices(messageAcknowledge)
 			case w.watch && !mw.watches():
 				w.watch = false
-				mw.view.PageDialogue(mw.nodePage(w.at + 1))
+				clear(w.seen)
+				clear(w.shown)
+				m.dialogueAudience = mw.eventAudience(int(now.Event))
+				mw.view.PageDialogue(mw.nodePage(1))
+			case w.watch && now.Page != previous && now.Page > 0 && int(now.Page) <= len(w.nodes):
+				mw.view.PageDialogue(mw.nodePage(int(now.Page)))
 			}
 		}
 	}
@@ -114,7 +131,7 @@ func (mw *mapWorld) settleAnswers() {
 		}
 		if ok && now.Taken == 0 {
 			delete(m.turn.shown, raiseKey{d.Event, d.Raised})
-			m.queueMessage(d.Event)
+			mw.queueMessage(d.Event)
 		}
 		return true
 	})
@@ -129,7 +146,7 @@ func (mw *mapWorld) askAgain() {
 			continue
 		}
 		if file, _, ok := mw.readInteractive(idx); ok && nodesAsk(file.Nodes) {
-			mw.mission.queueMessage(d.Event)
+			mw.queueMessage(d.Event)
 		}
 	}
 }

@@ -204,7 +204,7 @@ func (f *flow) connectionDialog(stage connectStage) Dialog {
 		d := connectGamesBox
 		d.Title, d.Heads = w.CreateOrJoin, []string{w.Games, w.Players}
 		if c.lobby.Map != "" {
-			d.Runs = []noticeRow{{{Text: c.lobby.Map}}}
+			d.Runs = []noticeRow{{{Text: f.menuText(c.lobby.Map)}}}
 		}
 		if c.lobby.Fetch != "" {
 			d.Runs = []noticeRow{{{Text: f.menuText(c.lobby.Fetch)}}}
@@ -357,6 +357,11 @@ func (f *flow) pollGame() {
 		c.game, c.lobby = nil, NetLobby{}
 		f.showConnection(connectClosed)
 		f.enterCharacterOpener(character, l.Open)
+	case l.Choosing:
+		character, g := c.character, c.game
+		c.game, c.lobby = nil, NetLobby{}
+		f.showConnection(connectClosed)
+		f.openNetMapChoice(character, g)
 	default:
 		if l.Said != c.lobby.Said {
 			f.sayEngine(l.Said)

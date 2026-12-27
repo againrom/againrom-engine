@@ -486,6 +486,16 @@ func TestTheSwapRemovesTheFirstAndPlacesTheSecond(t *testing.T) {
 		t.Errorf("the second unit stands at (%d,%d), outside the window around the first's cell (3,3)",
 			back.X, back.Y)
 	}
+
+	visitor := prUnit(prSecond, 6, 6, 9)
+	visitor.OffMap = true
+	w = prWorld(t, fireOnce(t, []ScriptInstant{prSwapNode(prFirst, prSecond)}, 0),
+		prUnit(prFirst, 3, 3, 4), visitor)
+	w.inn.InnGuests = []BuildingVisit{{Entity: prSecond, Class: VisitInn}}
+	runPass(t, w)
+	if prAt(t, w, prFirst).OffMap || !prAt(t, w, prSecond).OffMap {
+		t.Error("a swap with an inn guest must leave both units in place")
+	}
 }
 
 // TestTheSwapRefusesOneUnitNamedTwice is AC-12's second clause. The two

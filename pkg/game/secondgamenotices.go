@@ -4,6 +4,7 @@ import (
 	"slices"
 	"time"
 
+	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -105,13 +106,30 @@ func (mw *mapWorld) acceptMissionMessages(messages []int32, source missionMessag
 			continue
 		}
 		if !dropped && !mw.openAbovePage(event) {
-			m.queueMessage(event)
+			mw.queueMessage(event)
 		}
 	}
 }
 
 // queueMessage puts event behind the messages that wait for the screen.
-func (m *missionNotices) queueMessage(event int32) {
+func (mw *mapWorld) queueMessage(event int32) {
+	m := mw.mission
+	if _, interactive := mapload.InteractiveIndex(event); interactive && mw.lockstep != nil {
+		d, ok := mw.waitingRaise(event)
+		if !ok {
+			return
+		}
+		if tick, queued := m.turn.queued[event]; queued {
+			if tick == d.Raised {
+				return
+			}
+			m.pendingMessages = slices.DeleteFunc(m.pendingMessages, func(n int32) bool { return n == event })
+		}
+		if m.turn.queued == nil {
+			m.turn.queued = map[int32]uint32{}
+		}
+		m.turn.queued[event] = d.Raised
+	}
 	m.pendingMessages = append(m.pendingMessages, event)
 }
 

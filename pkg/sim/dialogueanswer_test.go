@@ -65,6 +65,38 @@ func TestADialogueIsAnsweredByThePlayerWhoseUnitRaisedIt(t *testing.T) {
 	}
 }
 
+func TestDialogueKeepsTheOwnerMeasuredBeforeHandOver(t *testing.T) {
+	for _, split := range []bool{false, true} {
+		question := ScriptTrigger{Instants: acts(), Once: true, Latch: 1, Actions: []int32{0, 1}, Conditions: []ScriptPair{pair(1, 0, ScriptCmpEQ)}}
+		triggers := []ScriptTrigger{question}
+		if split {
+			triggers[0].Latch, triggers[0].Actions = 0, []int32{0}
+			question.Actions = []int32{1}
+			triggers = append(triggers, question)
+		}
+		s, err := NewExtendedScript(ScriptROM1, 150, []ScriptCheck{
+			constCheck(0, 1), {Op: ScriptCheckAlive, Register: 1, Unit: 1, HasUnit: true},
+		}, []ScriptInstant{
+			{Op: ScriptInstantGiveUnit, Unit: 1, HasUnit: true, Player: 2, HasPlayer: true},
+			{Op: ScriptInstantMessage, Args: [scriptParams]int32{5000, 1}},
+		}, triggers)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := scriptWorld(t, s, []Entity{
+			{ID: 1, X: 10, Y: 10, HP: 50, MaxHP: 50, Owner: SelfSlot},
+			{ID: 2, X: 20, Y: 20, HP: 50, MaxHP: 50, Owner: 2},
+		})
+		w.humanSlots[2] = humanSlotSeated
+		w.SetNetworkSession(true)
+		w.scriptPass(nil)
+		rows := w.RaisedDialogues()
+		if w.entities[0].Owner != 2 || len(rows) != 1 || rows[0].Who != SelfSlot {
+			t.Fatalf("split %v: owner %d, raises %+v", split, w.entities[0].Owner, rows)
+		}
+	}
+}
+
 // A talk that goes on and every dialogue that still waits for its answer outlive
 // any number raised after them: the later replies of the talk count, and of two
 // opposite answers one. Dialogues whose talk is over go past the bound.

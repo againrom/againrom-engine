@@ -1104,8 +1104,15 @@ func (w *World) scriptPassObserved(tr *ScriptTrace, obs *castObs) {
 	if s == nil {
 		return
 	}
+	var owners []uint32
+	if w.networkSession && s.Extended() {
+		owners = make([]uint32, len(s.checks))
+	}
 	for i := range s.checks {
 		w.runCheck(s.checks[i], int32(i), tr)
+		if owners != nil {
+			owners[i] = w.checkPlayer(int32(i))
+		}
 	}
 	for i := range s.triggers {
 		t := s.triggers[i]
@@ -1129,13 +1136,14 @@ func (w *World) scriptPassObserved(tr *ScriptTrace, obs *castObs) {
 			continue
 		}
 		w.setLatch(t.Latch, 0)
-		if !w.triggerHolds(t, tr, run) {
+		group, holds := w.triggerHolds(t, tr, run)
+		if !holds {
 			tr.triggerDone(w, run, ScriptTriggerFailed)
 			continue
 		}
 		w.setLatch(t.Latch, 1)
 		w.noteTriggerTrace(obs, int32(i), t)
-		w.raiseDialogues(t)
+		w.raiseDialogues(t, group, owners)
 		decision := ScriptTriggerFired
 		if latchBefore != 0 {
 			decision = ScriptTriggerHeld
@@ -1190,7 +1198,7 @@ func (w *World) noteTriggerTrace(obs *castObs, index int32, t ScriptTrigger) {
 // trigger's logic. An extended trigger's conditions are OR-ed groups
 // (DIV-4600): the first group that holds ends the test, and a failing
 // condition ends its own group's.
-func (w *World) triggerHolds(t ScriptTrigger, tr *ScriptTrace, run int) bool {
+func (w *World) triggerHolds(t ScriptTrigger, tr *ScriptTrace, run int) (int32, bool) {
 	holds, group := true, int32(0)
 	for i, p := range t.conditions() {
 		if !p.Used {
@@ -1198,7 +1206,7 @@ func (w *World) triggerHolds(t ScriptTrigger, tr *ScriptTrace, run int) bool {
 		}
 		if p.Group != group {
 			if holds {
-				return true
+				return group, true
 			}
 			holds, group = true, p.Group
 		}
@@ -1209,7 +1217,7 @@ func (w *World) triggerHolds(t ScriptTrigger, tr *ScriptTrace, run int) bool {
 		left, right, holds = w.pairHolds(p)
 		tr.triggerPair(run, i, p, left, right, holds)
 	}
-	return holds
+	return group, holds
 }
 
 // pairHolds is the one evaluation of a condition pair: the two check results
@@ -1229,6 +1237,9 @@ func (w *World) ConditionHolds(p ScriptPair) bool {
 		return false
 	}
 	for _, r := range [2]int32{p.Left, p.Right} {
+		if r == ScriptNone && w.script.Extended() {
+			continue
+		}
 		if r < 0 || int(r) >= len(w.script.checks) {
 			return false
 		}
@@ -2185,7 +2196,7 @@ var sharedInstantOps = map[int32]instantArm{
 		}
 		gi := indexOfEntity(w.entities, in.Unit)
 		ri := indexOfEntity(w.entities, in.Unit2)
-		if gi < 0 || ri < 0 || gi == ri {
+		if gi < 0 || ri < 0 || gi == ri || w.visitingBuilding(in.Unit2) {
 			return
 		}
 		x, y := w.entities[gi].X, w.entities[gi].Y

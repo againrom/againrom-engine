@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"againrom/pkg/render/text"
 )
@@ -333,7 +334,9 @@ func (f *flow) chooseCharacterMap(character string) {
 		g, err := c.Host(character, res.Chosen, address)
 		if err != nil {
 			f.enterCharacterMap(character, res.Chosen)
-			f.sayEngine(err.Error())
+			if f.viewer != nil && f.screen == ScreenMap {
+				f.viewer.PostEngineMessage(fmt.Sprintf(f.word("connect.local"), err), MessageWhite, 15*time.Second)
+			}
 			return
 		}
 		f.characterAgain(back, character)("")

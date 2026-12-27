@@ -130,6 +130,10 @@ func (w *World) enterBuilding(i int, s Structure, class VisitClass) {
 	}
 }
 
+func (w *World) visitingBuilding(id EntityID) bool {
+	return w.inShop(id) || slices.ContainsFunc(w.inn.InnGuests, func(v BuildingVisit) bool { return v.Entity == id })
+}
+
 func (w *World) leaveBuilding(i int) {
 	e := w.entities[i]
 	w.inn.InnGuests = slices.DeleteFunc(w.inn.InnGuests, func(v BuildingVisit) bool { return v.Entity == e.ID })

@@ -113,6 +113,20 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] Empty Slot keeps a save that appears while the game is writing and uses a free name.
 - [BASE] On Linux, an installed save named like a local list entry opens its own file and stays read-only.
 - [BASE] Save and Load wait for automatic saves to finish before listing files.
+- [BASE] When another player asks for more information in a conversation, you can read the next page too.
+- [BASE] A repeating question in a network game now waits its turn behind other conversations.
+- [BASE] Loading an extended map with two creatures sharing a number keeps dialogue rewards tied to the right script actions.
+- [BASE] A player whose unit triggered a question keeps the answer even if another trigger immediately gives the unit away.
+- [BASE] A guest who starts a conversation sees the words and choices for their own hero. The host reads the same words.
+- [BASE] On extended maps, a missing companion now counts as zero in the same checks for dialogue replies and triggers.
+- [BASE] Scripts that return or swap units on the map now leave visitors inside shops and inns until they leave.
+- [BASE] If hosting fails, a message on the map explains why you are playing alone.
+- [BASE] A host whose character has the exact name of a computer player must choose another map or rename the character.
+- [BASE] Messages from a map stay out of the chat while choosing the next map.
+- [ROM2] Joining while the host chooses a new map opens the same map list and chat for both players.
+- [BASE] Highlighting a grey map keeps the last playable map selected for the guest.
+- [BASE] Create waits for a connecting player to send their character and receive the map.
+- [BASE] The waiting room shows Cyrillic map filenames in the Russian menu font.
 
 ### For map makers and modders
 
@@ -158,6 +172,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Towns recognize conditional menu buttons and flag instructions that mix two actions.
 - [BASE] Write a combat rule in a script. Check names the mod that supplies it, and the trace shows each decision and the experience gained.
 - [BASE] You can add more than three pages to the main menu and more than two to the game menu, including in the editor.
+- [ROM1] On extended maps that increment the script counter, the editor keeps new variables and once-only replies out of cell 90 and reports existing conflicts.
 
 ### For developers
 

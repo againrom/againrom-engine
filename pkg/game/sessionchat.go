@@ -18,7 +18,7 @@ func (mw *mapWorld) sendSessionChat(line string) {
 		return
 	}
 	// A failed send ends the transport, which the session's next turn tells.
-	_ = sendChat(t, newChatLine(mw.localSlot, line), "")
+	_ = sendChat(t, newChatLine(mw.localSlot, line), "", mw.lockstep.gen, false)
 }
 
 // takeSessionChat posts the other players' lines on the message line, each in
@@ -32,7 +32,7 @@ func (mw *mapWorld) takeSessionChat() {
 	if !ok {
 		return
 	}
-	for _, line := range drainChats(t, mw.localSlot) {
+	for _, line := range drainChats(t, mw.localSlot, mw.lockstep.gen, false) {
 		from := line.from
 		if !slices.Contains(mw.lockstep.players, from) ||
 			mw.world.Relations().Byte(mw.localSlot, from)&silentRelation != 0 {

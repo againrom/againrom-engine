@@ -298,6 +298,7 @@
 "dialogue.answers" = "%s answers here."
 "dialogue.answered" = "%s has answered."
 "spell.areaWait" = "Waiting. The spell would hit a friend."
+"connect.local" = "Playing alone. Could not host the game (%v)."
 "connect.unreachable" = "No game answers there: %v"
 "connect.othergame" = "The other player runs another game or language."
 "connect.otherbuild" = "The program versions differ: yours is %s, the other player's is %s."

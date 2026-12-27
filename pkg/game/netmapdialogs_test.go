@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"againrom/internal/synth"
+	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mod"
 	"againrom/pkg/sim"
@@ -45,7 +46,19 @@ func TestAJoinedPlayerAnswersADialogueOfTheHostsMap(t *testing.T) {
 		files[i] = sessionFile{store: CharacterStore{Dir: filepath.Dir(s.dir[i]), Now: sessionNow}, row: s.f[i].files().characters, name: c.file}
 	}
 	at := mod.MissionPlace{Map: c.mapAt}.Dialogs() + "/elder.toml"
-	s.f[0].Archives.Loose.Overlay(at, func() ([]byte, error) { return []byte(savedDialogue), nil })
+	const talk = `[[node]]
+id = 10
+en = "Welcome."
+
+[[reply]]
+en = "Which way?"
+next = 1
+
+[[reply]]
+en = "Leave."
+
+` + savedDialogue
+	s.f[0].Archives.Loose.Overlay(at, func() ([]byte, error) { return []byte(talk), nil })
 	h, err := s.f[0].hostGame(files[0], c.mapAt, "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -77,10 +90,17 @@ func TestAJoinedPlayerAnswersADialogueOfTheHostsMap(t *testing.T) {
 		}
 	}
 	kept := filepath.Join(keptMapDir(files[1].store), keptMapName(c.mapAt, h.(*netGame).self.MapSum))
-	if b, err := os.ReadFile(filepath.Join(mod.MissionPlace{Map: kept}.Dialogs(), "elder.toml")); err != nil || string(b) != savedDialogue {
+	if b, err := os.ReadFile(filepath.Join(mod.MissionPlace{Map: kept}.Dialogs(), "elder.toml")); err != nil || string(b) != talk {
 		t.Errorf("the profile keeps %d bytes of the dialogue beside the map (%v)", len(b), err)
 	}
 	host, guest := s.f[0].live, s.f[1].live
+	for _, peer := range []*mapWorld{host, guest} {
+		for i := range peer.mission.state.Party {
+			p := &peer.mission.state.Party[i]
+			p.Mage = p.Owner == sessionSeats()[1]
+			p.FigureDir = string(data.FigureDirFor(p.Mage, p.Mage))
+		}
+	}
 	for range 20 {
 		if s.turns(t, 1); host.mission.open && guest.mission.open {
 			break
@@ -91,6 +111,22 @@ func TestAJoinedPlayerAnswersADialogueOfTheHostsMap(t *testing.T) {
 	}
 	if w := host.mission.dialogue; !host.mission.open || !w.asks() || !w.watch || len(w.rows) != 0 {
 		t.Fatalf("the other player has open %v, %+v", host.mission.open, w)
+	}
+	for _, peer := range []*mapWorld{host, guest} {
+		peer.observeScriptMessages([]int32{peer.mission.turn.open.Event})
+		if len(peer.mission.pendingMessages) != 0 {
+			t.Fatalf("repeated question queued behind itself: %v", peer.mission.pendingMessages)
+		}
+		if a := peer.mission.dialogueAudience; !a.HeroMage || !a.HeroFemale {
+			t.Fatal("dialogue did not use the guest hero")
+		}
+	}
+	guest.followReply(1)
+	s.turns(t, 2*LockstepCommandDelay)
+	for _, peer := range []*mapWorld{host, guest} {
+		if w := peer.mission.dialogue; w == nil || w.at != 1 || w.watch != (peer == host) || peer.mission.turn.open.Taken != 0 {
+			t.Fatalf("navigation on slot %d: %+v", peer.localSlot, peer.mission.turn.open)
+		}
 	}
 	guest.followReply(1)
 	s.turns(t, 2*LockstepCommandDelay)

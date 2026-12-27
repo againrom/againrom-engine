@@ -296,6 +296,7 @@
 "dialogue.answers" = "Здесь отвечает %s."
 "dialogue.answered" = "%s: ответ дан."
 "spell.areaWait" = "Жду. Заклинание заденет своих."
+"connect.local" = "Вы играете в одиночку. Не удалось открыть сетевую игру (%v)."
 "connect.unreachable" = "По этому адресу нет игры: %v"
 "connect.othergame" = "У другого игрока другая игра или язык."
 "connect.otherbuild" = "Версии программы разные: у вас %s, у другого игрока %s."

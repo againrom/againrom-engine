@@ -14,6 +14,7 @@ import (
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/scriptprofile"
+	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
 
@@ -121,6 +122,12 @@ const (
 	cellPreset           // a constant, once, when the mission starts
 	cellResult           // a check, on every pass (TRIG-STORE-002, MISSION-SLOT-008)
 )
+
+func gameWritesCell(sc alm.Script, limits scriptprofile.Profile, cell uint32) bool {
+	return limits.Own.Holds(cell) || cell == uint32(limits.CounterRegister) && slices.ContainsFunc(sc.Actions, func(n alm.ScriptNode) bool {
+		return n.Opcode == uint32(sim.ScriptInstantCounter)
+	})
+}
 
 func ownerOfCell(sc alm.Script, cell uint32) cellOwner {
 	switch {
@@ -483,7 +490,11 @@ func variablesFull(limits scriptprofile.Profile, need, free int) error {
 // the condition that shares its cell, else where it is; false when the cell
 // is no longer a variable's.
 func (v *variableNumbers) follow(sc alm.Script, limits scriptprofile.Profile, cell uint32) (uint32, bool) {
-	if cell < variableRoom(v.limits) && cell >= variableRoom(limits) || limits.Own.Holds(cell) && !v.limits.Own.Holds(cell) {
+	reserved := limits.Own.Holds(cell) && !v.limits.Own.Holds(cell)
+	if n := v.number(cell); !v.plain[n] || v.marked[n] {
+		reserved = reserved || gameWritesCell(sc, limits, cell) && !gameWritesCell(v.was, v.limits, cell)
+	}
+	if cell < variableRoom(v.limits) && cell >= variableRoom(limits) || reserved {
 		return 0, false
 	}
 	was := ownerOfCell(v.was, cell)
@@ -783,7 +794,7 @@ func (v *variableNumbers) misplaced(w *editorWorkspaceState) []uint32 {
 	}
 	var out []uint32
 	for n := range written {
-		if cell := v.cells[n]; written[n] && (cell >= variableRoom(v.limits) || v.limits.Own.Holds(cell) || ownerOfCell(v.was, cell) == cellResult) {
+		if cell := v.cells[n]; written[n] && (cell >= variableRoom(v.limits) || gameWritesCell(v.was, v.limits, cell) || ownerOfCell(v.was, cell) == cellResult) {
 			out = append(out, n)
 		}
 	}

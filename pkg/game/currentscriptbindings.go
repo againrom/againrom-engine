@@ -19,11 +19,11 @@ func restoreCurrentScriptBindings(ms *Mission, table *mapload.Table) error {
 		return fmt.Errorf("current script party has incomplete entity bindings")
 	}
 	refs := campaignScriptPartyRefs(ms.Map, table, ms.Party, func(i int) sim.EntityID { return ms.Start.IDs[i] }, loadedPlacedHeroes(ms, table))
-	roles, err := currentScriptRolesProgram(ms.World, ms.Map, refs, tableFiles(table).scriptCompiler.Compile)
+	roles, rep, err := currentScriptRolesProgram(ms.World, ms.Map, refs, tableFiles(table).scriptCompiler.Compile)
 	if err != nil {
 		return err
 	}
-	return restoreCurrentScriptRoles(ms.World, roles)
+	return ms.restoreCurrentScriptRoles(roles, rep)
 }
 
 // loadedPlacedHeroes is the named placements the restore arm's scan reaches
@@ -59,21 +59,21 @@ func loadedPlacedHeroes(ms *Mission, table *mapload.Table) []heroScanActor {
 // A program saved before unbuilt role nodes were omitted built every node, so
 // when the roster's shape does not match it the roles are compiled that way.
 func currentScriptRolesProgram(w *sim.World, m *alm.Map, refs mapload.ScriptRefs,
-	compile func(*alm.Map, mapload.ScriptRefs) (*sim.Script, mapload.ScriptReport, error)) (*sim.Script, error) {
-	roles, _, err := compile(m, refs)
+	compile func(*alm.Map, mapload.ScriptRefs) (*sim.Script, mapload.ScriptReport, error)) (*sim.Script, mapload.ScriptReport, error) {
+	roles, rep, err := compile(m, refs)
 	if err != nil || !refs.Roster || roles == nil {
-		return roles, err
+		return roles, rep, err
 	}
 	current := w.Script()
 	if current == nil || len(current.Checks()) == len(roles.Checks()) && len(current.Instants()) == len(roles.Instants()) {
-		return roles, nil
+		return roles, rep, nil
 	}
 	refs.Roster = false
-	roles, _, err = compile(m, refs)
-	return roles, err
+	return compile(m, refs)
 }
 
-func restoreCurrentScriptRoles(w *sim.World, roles *sim.Script) error {
+func (ms *Mission) restoreCurrentScriptRoles(roles *sim.Script, rep mapload.ScriptReport) error {
+	w := ms.World
 	current := w.Script()
 	if current == nil || roles == nil || current.Dialect() != roles.Dialect() || current.Extended() != roles.Extended() ||
 		current.Variables() != roles.Variables() || !sim.EqualTriggers(current.Triggers(), roles.Triggers()) {
@@ -113,6 +113,9 @@ func restoreCurrentScriptRoles(w *sim.World, roles *sim.Script) error {
 		}
 		fill(&in.Unit, &in.HasUnit, role.Unit, role.HasUnit)
 		fill(&in.Unit2, &in.HasUnit2, role.Unit2, role.HasUnit2)
+	}
+	if current.Extended() {
+		ms.bindDialogueNodes(rep)
 	}
 	if !changed {
 		return nil

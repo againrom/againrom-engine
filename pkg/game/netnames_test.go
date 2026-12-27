@@ -25,6 +25,15 @@ func TestTwoCharactersOfOneNameDoNotPlayTogether(t *testing.T) {
 			at := func(f *FrontEnd, dir string) sessionFile {
 				return sessionFile{store: CharacterStore{Dir: filepath.Dir(dir), Now: sessionNow}, row: f.files().characters, name: c.file}
 			}
+			candidate := &netGame{host: true, f: host, self: SessionStart{Name: "Computer", Map: "previous"}}
+			candidate.StartMap(c.mapAt)
+			if candidate.said != host.Words.Engine.Text("connect.samename") || candidate.self.Map != "previous" || candidate.open != nil {
+				t.Fatal("host took the computer name or changed the offer")
+			}
+			candidate.self.Name = "computer"
+			if !candidate.setMap(c.mapAt) {
+				t.Fatal("host refused for a different letter case")
+			}
 			h, err := host.hostGame(at(host, hostDir), c.mapAt, "127.0.0.1:0")
 			if err != nil {
 				t.Fatal(err)

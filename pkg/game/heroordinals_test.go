@@ -131,13 +131,13 @@ func TestLoadReresolvesHeroOrdinalsFromTheLoadedParty(t *testing.T) {
 	refs := campaignScriptPartyRefs(&alm.Map{}, table, party, func(i int) sim.EntityID { return ids[i] }, nil)
 	// The saved program built every node; the roster leaves 10003 unresolved,
 	// so the roles are compiled in the saved program's shape.
-	roles, err := currentScriptRolesProgram(world, nil, refs, func(_ *alm.Map, r mapload.ScriptRefs) (*sim.Script, mapload.ScriptReport, error) {
+	roles, rep, err := currentScriptRolesProgram(world, nil, refs, func(_ *alm.Map, r mapload.ScriptRefs) (*sim.Script, mapload.ScriptReport, error) {
 		return mapload.FirstGameScript.CompileFrom(currentScriptRoleSource(), r)
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := restoreCurrentScriptRoles(world, roles); err != nil {
+	if err := (&Mission{World: world}).restoreCurrentScriptRoles(roles, rep); err != nil {
 		t.Fatal(err)
 	}
 	checks := world.Script().Checks()
@@ -145,7 +145,7 @@ func TestLoadReresolvesHeroOrdinalsFromTheLoadedParty(t *testing.T) {
 		t.Fatal("load did not resolve ordinal 1 against the loaded party", checks[0])
 	}
 	again := currentScriptRoleWorld(t, saved)
-	if err := restoreCurrentScriptRoles(again, roles); err != nil || again.Hash() != world.Hash() {
+	if err := (&Mission{World: again}).restoreCurrentScriptRoles(roles, rep); err != nil || again.Hash() != world.Hash() {
 		t.Fatal("repeating the load changed the bindings", err)
 	}
 	refs = campaignScriptPartyRefs(&alm.Map{}, table, party[:1], func(i int) sim.EntityID { return ids[i] }, nil)

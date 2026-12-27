@@ -60,6 +60,13 @@ func TestAnUnresolvedRoleNodeIsNotBuiltUnderTheRoster(t *testing.T) {
 			if !slices.Equal(rep.OmittedActions, []uint32{3}) || !slices.Equal(rep.OmittedChecks, []uint32{2}) || len(rep.OmittedTriggers) != 0 {
 				t.Errorf("omitted actions %v checks %v triggers %v, want [3] [2] []", rep.OmittedActions, rep.OmittedChecks, rep.OmittedTriggers)
 			}
+			extended := unbuiltSource()
+			extended.Extended, extended.Variables = true, 150
+			extended.Triggers = []alm.ScriptTrigger{{Left: []uint32{2}, Right: []uint32{1}, Cmp: []uint32{0}, Group: []uint32{0}, Acts: []uint32{4}}}
+			_, lookup := compileWith(t, tc.compiler, extended, refs)
+			if index, ok := lookup.CheckOf[2]; !ok || index != sim.ScriptNone {
+				t.Errorf("omitted check in reply lookup = %d, present %v", index, ok)
+			}
 			if len(rep.Unresolved) != 3 {
 				t.Errorf("unresolved %+v, want the two roles and unit 77", rep.Unresolved)
 			}

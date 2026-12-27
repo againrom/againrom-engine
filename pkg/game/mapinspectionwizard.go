@@ -86,7 +86,7 @@ func nodeRefs(sc alm.Script, dialogues map[string][]byte) (conds, acts map[uint3
 // the game does not write it, and on an original map no condition takes its
 // register.
 func variableFree(sc alm.Script, limits scriptprofile.Profile, used map[uint32]bool, r uint32) bool {
-	return !used[r] && r < variableRoom(limits) && !limits.Own.Holds(r) && ownerOfCell(sc, r) == cellNobody
+	return !used[r] && r < variableRoom(limits) && !gameWritesCell(sc, limits, r) && ownerOfCell(sc, r) == cellNobody
 }
 
 // nodeIndex is the index of the one node of nodes with id, -1 when none or

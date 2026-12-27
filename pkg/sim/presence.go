@@ -104,7 +104,9 @@ func (s placeSearch) skips(w *World, y int32) bool {
 // test — it would append an already-listed actor a second time — and that is
 // undefined behaviour rather than behaviour, refused here on registerAt's and
 // the give-all self-transfer's own precedent.
-func (w *World) returnToMap(i int) bool { return w.returnBy(i, w.game.sessionLeave) }
+func (w *World) returnToMap(i int) bool {
+	return !w.visitingBuilding(w.entities[i].ID) && w.returnBy(i, w.game.sessionLeave)
+}
 
 // returnBy runs positioning by row s at each return radius from the retained
 // cell. A failed radius hands the next its clamped origin, where the original's

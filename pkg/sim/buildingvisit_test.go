@@ -104,6 +104,9 @@ func TestVisitTakesTheUserOffTheMapAndLeaveBringsItBack(t *testing.T) {
 				t.Fatal("the visitor is still on the map")
 			}
 			at := [2]int32{e.X, e.Y}
+			if w.returnToMap(0) || !w.entities[0].OffMap || !w.visitingBuilding(e.ID) {
+				t.Fatal("a script returned the visitor before departure")
+			}
 			Step(w, []Command{LeaveBuilding(0)})
 			if e = w.entities[0]; e.OffMap || e.X != at[0] || e.Y != at[1] {
 				t.Fatalf("left at %d,%d off map %v, want its own cell %v", e.X, e.Y, e.OffMap, at)

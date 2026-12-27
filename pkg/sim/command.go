@@ -300,9 +300,17 @@ func AnswerDialogue(player uint32, d RaisedDialogue) Command {
 	return Command{Kind: KindAnswerDialogue, Player: player, X: d.Event, Group: d.Raised}
 }
 
+func ShowDialoguePage(player uint32, d RaisedDialogue, page uint16) Command {
+	c := AnswerDialogue(player, d)
+	c.Spell = page
+	return c
+}
+
 // PassDialogue says that player cannot show the interactive dialogue d.
 func PassDialogue(player uint32, d RaisedDialogue) Command {
-	return Command{Kind: KindAnswerDialogue, Player: player, X: d.Event, Y: 1, Group: d.Raised}
+	c := AnswerDialogue(player, d)
+	c.Y = 1
+	return c
 }
 
 // OfAnswer is c, a RunInstant or a SetVariable, as a command of player's reply

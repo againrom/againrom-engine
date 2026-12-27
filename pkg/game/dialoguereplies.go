@@ -282,8 +282,17 @@ func (mw *mapWorld) openDialogueFile(file mod.Dialogue, idx int) bool {
 	m.dialogue = mw.mapWalk(file.Nodes)
 	m.dialogue.watch = mw.watches()
 	m.dialogueAudience = mw.eventAudience(idx)
+	if who := m.turn.open.Who; who != 0 && m.state != nil {
+		if party, _ := partyOf(m.state, who); len(party) != 0 {
+			m.dialogueAudience = partyAudience(party, mw.npcFaces)
+		}
+	}
 	m.tips, m.portrait = 0, false
-	mw.view.SetDialogue(mw.nodePage(1))
+	page := 1
+	if n := int(m.turn.open.Page); m.dialogue.watch && n > 0 && n <= len(file.Nodes) {
+		page = n
+	}
+	mw.view.SetDialogue(mw.nodePage(page))
 	return true
 }
 
@@ -300,8 +309,8 @@ func dialogueNodePortrait(speaks bool) bool { return speaks }
 // evaluator through the check subscripts the script compiled, a pair naming a
 // condition node the script does not have failing. A reply queues one
 // run-instant for each action and one set-variable for a once reply's mark. In a
-// session a reply that only turns the page is not sent: were its player lost
-// after it, a dialogue taken by it would be over for the others with nothing done.
+// session followReply shares a directed page turn without taking the answer.
+// If the player leaves, another player can still answer.
 func (mw *mapWorld) mapWalk(nodes []mod.DialogueNode) *talkWalk {
 	m := mw.mission
 	w := newTalkWalk(m.src, nodes)
@@ -364,7 +373,11 @@ func (mw *mapWorld) nodePage(n int) ui.Dialogue {
 // followReply takes row k of the open dialogue's page and shows the page it
 // leads to, or closes the dialogue.
 func (mw *mapWorld) followReply(k int) {
-	if n := mw.mission.dialogue.follow(k); n != 0 {
+	w, d := mw.mission.dialogue, mw.mission.turn.open
+	if n := w.follow(k); n != 0 {
+		if d.Who != 0 && d.Who == mw.localSlot && !w.answered && w.asks() {
+			mw.pending = append(mw.pending, sim.ShowDialoguePage(mw.localSlot, d, uint16(n)))
+		}
 		mw.view.PageDialogue(mw.nodePage(n))
 		return
 	}

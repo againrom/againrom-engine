@@ -67,6 +67,11 @@ func TestConditionHoldsReadsTheLastPassLikeATrigger(t *testing.T) {
 	if w.ConditionHolds(ScriptPair{Left: 0, Right: 7, Cmp: ScriptCmpEQ, Used: true}) || w.ConditionHolds(ScriptPair{Left: -1, Right: 1}) {
 		t.Error("a pair naming a check the program lacks held")
 	}
+	extended := scriptWorld(t, extendedProgram(t), nil)
+	scriptTicks(extended, 16, nil)
+	if !extended.ConditionHolds(pair(ScriptNone, 1, ScriptCmpEQ)) || extended.ConditionHolds(pair(ScriptNone, 0, ScriptCmpEQ)) {
+		t.Error("an omitted extended check must compare as zero")
+	}
 	if (&World{}).ConditionHolds(p) {
 		t.Error("a world with no program held a pair")
 	}
