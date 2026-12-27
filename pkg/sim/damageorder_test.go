@@ -63,6 +63,23 @@ func TestDamageMessagesKeepDrainVictimAndExcludeCasterRestoration(t *testing.T) 
 	if got := w.damageObservation.events; !slices.Equal(got, want) {
 		t.Fatalf("drain with retained fall stage: %+v, want %+v", got, want)
 	}
+	// The second game marks the victim's own loss; the first game above leaves
+	// DrainLoss false.
+	secondRule := secondRow(SpellRule{ID: 26, School: 5, DamageMin: 3, DamageMax: 3, TargetsUnit: true})
+	caster2 := spEnt(1, 0, 0)
+	caster2.HP = 50
+	w2 := spSecondWorld(t, 1, []SpellRule{secondRule}, caster2, spEnt(2, 1, 0))
+	w2.damageObservation = &damageObservation{}
+	w2.applyDrainLife(0, 1, secondRule, 30)
+	after := w2.entities[1].HP
+	if after >= 100 || w2.entities[0].HP <= 50 {
+		t.Fatalf("second-game drain left victim/caster HP %d/%d, want the victim lower and the caster higher",
+			after, w2.entities[0].HP)
+	}
+	want = []DamageEvent{{Target: 2, BeforeHP: 100, AfterHP: after, DrainLoss: true}}
+	if got := w2.damageObservation.events; !slices.Equal(got, want) {
+		t.Fatalf("second-game drain: %+v, want %+v", got, want)
+	}
 }
 
 func TestDamageMessagesKeepSacrificeExpenditureBeforeAreaHit(t *testing.T) {

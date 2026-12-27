@@ -248,6 +248,7 @@ func (v *Viewer) planeSprites() []staticScreenRect {
 			}
 			p := sacks[ref.Index]
 			order = artOrder{phase: artMainCell, cell: p.Cell, rank: 2, index: ref.Index, part: 1}
+			litRow = v.litSpriteRow(p.Cell)
 			f, rect = p.Frame, p.Rect()
 		case terrain.PlaneStructure:
 			if !v.showStructureArt || ref.Index >= len(structures) {
@@ -443,7 +444,7 @@ func (v *Viewer) drawStructuresFlat(target imageTarget) {
 		}
 		r, _ := spriteScreenRect(p.Rect(), v.cam)
 		if p.Frame != nil {
-			for _, s := range v.spritePair(staticScreenRect{screenRect: r, Frame: p.Frame, Tint: v.tintOf(InspectionSubject{Kind: InspectionStructure, ID: p.StructureID})}, p.Frame.Boundary) {
+			for _, s := range v.spritePair(staticScreenRect{screenRect: r, Frame: p.Frame, LitRow: v.litSpriteRow(p.Cell), Tint: v.tintOf(InspectionSubject{Kind: InspectionStructure, ID: p.StructureID})}, p.Frame.Boundary) {
 				v.drawPlaneSprite(target, s)
 			}
 		}

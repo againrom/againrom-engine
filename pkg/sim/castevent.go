@@ -335,11 +335,13 @@ func (o *castObs) recordScriptCast(ev ScriptCastEvent) {
 }
 
 // DamageEvent carries a health message in application order. A zero strike
-// carries equal levels (ANIM-125). FallenDrain is a caster update (MAGIC-968).
+// carries equal levels (ANIM-125). FallenDrain is a caster update (MAGIC-968);
+// DrainLoss is a second-game drain victim's loss, a message only.
 type DamageEvent struct {
 	Target            EntityID
 	BeforeHP, AfterHP int32
 	FallenDrain       bool
+	DrainLoss         bool
 }
 
 // AreaPaint is one STAGE of one staged area effect, as the tick reports it

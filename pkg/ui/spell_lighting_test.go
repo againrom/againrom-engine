@@ -88,10 +88,25 @@ func spellLightPopulationViewer(t *testing.T) (*Viewer, image.Point, map[string]
 // TestSpellLightingReachesTerrainActorsAndObjects is MAGIC-LIGHTDRAW-055 and
 // MAGIC-UNITLIGHT-057 at one mixed cell. The former names the terrain plane;
 // the latter the unit-body input, which static objects read too (TERR-LIGHT-061)
-// and the structure's own art (TERR-LIGHT-288). A sack and the flat pass stay
-// unlit.
+// and the structure's own art (TERR-LIGHT-288). A sack and the flat pass take
+// the cell's lit row as well.
 func TestSpellLightingReachesTerrainActorsAndObjects(t *testing.T) {
 	v, cell, frames := spellLightPopulationViewer(t)
+	// With no unit moved, both frame digests follow the light and its removal.
+	digests := func() (uint64, uint64) {
+		cells, frame := v.terrainFrameKey()
+		return frame, v.mapFrameKey(cells)
+	}
+	darkFrame, darkArt := digests()
+	v.SetLightSources(LightSources([]SpellLightCell{{Cell: cell, Terrain: 3, Sprite: 2}}, nil))
+	litFrame, litArt := digests()
+	if litFrame == darkFrame || litArt == darkArt {
+		t.Error("frame digests did not change when the light came")
+	}
+	v.SetLightSources(nil)
+	if frame, art := digests(); frame == litFrame || art == litArt {
+		t.Error("frame digests did not change when the light went")
+	}
 	tests := []struct {
 		name     string
 		terrain  float32
@@ -118,7 +133,7 @@ func TestSpellLightingReachesTerrainActorsAndObjects(t *testing.T) {
 			if got := lit[frames["actor"]]; got != tc.actorRow+1 {
 				t.Errorf("actor lit row = %v, want %v", got, tc.actorRow+1)
 			}
-			for kind, want := range map[string]int{"object": tc.actorRow + 1, "sack": 0} {
+			for kind, want := range map[string]int{"object": tc.actorRow + 1, "sack": tc.actorRow + 1} {
 				if got, ok := lit[frames[kind]]; !ok || got != want {
 					t.Errorf("%s lit row = %v (%t), want %v", kind, got, ok, want)
 				}
@@ -133,6 +148,11 @@ func TestSpellLightingReachesTerrainActorsAndObjects(t *testing.T) {
 			v.drawStructuresFlat(&flat)
 			if len(flat.red) != 1 || flat.red[0] != 1 {
 				t.Errorf("flat structure red scales = %v, want one normal scale 1", flat.red)
+			}
+			// staticRecorder sees the texture submitted; the flat pass must submit
+			// the texture built at this cell's lit row.
+			if len(flat.imgs) != 1 || flat.imgs[0] != v.staticImage(frames["flat"], tc.actorRow) {
+				t.Errorf("flat structure texture is not the lit row %d", tc.actorRow)
 			}
 		})
 	}

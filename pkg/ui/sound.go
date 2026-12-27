@@ -334,6 +334,7 @@ type DamageMessage struct {
 	AfterHP     int
 	Update      bool
 	FallenDrain bool
+	DrainLoss   bool
 }
 
 type soundMessage struct {
@@ -341,6 +342,7 @@ type soundMessage struct {
 	entity      soundEntity
 	damage      bool
 	fallenDrain bool
+	drainLoss   bool
 	afterHP     int
 }
 
@@ -370,7 +372,7 @@ func soundEntityOf(e MapEntity) soundEntity {
 func (v *Viewer) AppendDamageMessages(messages []DamageMessage) {
 	for _, message := range messages {
 		v.soundMessages = append(v.soundMessages, soundMessage{tick: message.Tick, entity: soundEntityOf(message.Entity),
-			damage: !message.Update, afterHP: message.AfterHP, fallenDrain: message.FallenDrain})
+			damage: !message.Update, afterHP: message.AfterHP, fallenDrain: message.FallenDrain, drainLoss: message.DrainLoss})
 	}
 }
 
@@ -388,7 +390,7 @@ func (v *Viewer) stepSound(now time.Time) {
 		if message.damage {
 			hp := message.afterHP
 			v.receiveDamageNumeral(e, message.tick, e.HP-message.afterHP, now)
-			if m.framed {
+			if m.framed && !(message.drainLoss && m.hp > 0) {
 				if m.hp == hp {
 					v.playHurt(e, hurtNone)
 				} else if k, ok := hurtEvent(m.hp, e.MaxHP); ok && m.claim(now, GruntThrottle) {

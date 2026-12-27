@@ -636,6 +636,79 @@ func TestFallenDrainPlaysHardEvenAtFullHealth(t *testing.T) {
 	if got := heard(rec); !slices.Equal(got, []string{"mf_hero/hard.wav", "mf_hero/hard.wav"}) {
 		t.Fatalf("heard %v", got)
 	}
+
+	t.Run("standing victim is silent and keeps its voice", func(t *testing.T) {
+		v := numeralViewer(t)
+		rec := &recordingPlayer{}
+		v.SetAudio(rec, voiceBankFor())
+		v.SetSpeechAudio(rec)
+		u := soundUnit(1, 1, 100)
+		u.Voice = "mf_hero"
+		push(v, at0, u)
+		v.AppendDamageMessages([]DamageMessage{{Entity: u, AfterHP: 80, DrainLoss: true}})
+		u.HP, u.Life = 80, lifeAt(80)
+		push(v, at0, u)
+		if got := heard(rec); len(got) != 0 {
+			t.Fatalf("a standing drain victim voiced %v", got)
+		}
+		if _, live := v.DamageNumerals(); live != 1 || v.numerals[0].damage != 20 {
+			t.Fatalf("standing drain numerals live=%d, want one figure of 20", live)
+		}
+		v.AppendDamageMessages([]DamageMessage{{Entity: u, AfterHP: 70}})
+		u.HP, u.Life = 70, lifeAt(70)
+		push(v, at0.Add(100*time.Millisecond), u)
+		if got := heard(rec); !slices.Equal(got, []string{"mf_hero/easy.wav"}) {
+			t.Fatalf("the wound after a silent drain voiced %v, want the easy leaf — the drain did not claim the voice", got)
+		}
+	})
+
+	t.Run("same loss without the flag cries", func(t *testing.T) {
+		v := numeralViewer(t)
+		rec := &recordingPlayer{}
+		v.SetAudio(rec, voiceBankFor())
+		v.SetSpeechAudio(rec)
+		u := soundUnit(1, 1, 100)
+		u.Voice = "mf_hero"
+		push(v, at0, u)
+		v.AppendDamageMessages([]DamageMessage{{Entity: u, AfterHP: 80}})
+		u.HP, u.Life = 80, lifeAt(80)
+		push(v, at0, u)
+		if got := heard(rec); !slices.Equal(got, []string{"mf_hero/easy.wav"}) {
+			t.Fatalf("a loss without the flag voiced %v, want the easy leaf", got)
+		}
+	})
+
+	t.Run("lying victim with the flag cries hard", func(t *testing.T) {
+		v := numeralViewer(t)
+		rec := &recordingPlayer{}
+		v.SetAudio(rec, voiceBankFor())
+		v.SetSpeechAudio(rec)
+		u := soundUnit(1, 1, -3)
+		u.Voice = "mf_hero"
+		push(v, at0, u)
+		v.AppendDamageMessages([]DamageMessage{{Entity: u, AfterHP: -6, DrainLoss: true}})
+		u.HP, u.Life = -6, lifeAt(-6)
+		push(v, at0, u)
+		if got := heard(rec); !slices.Equal(got, []string{"mf_hero/hard.wav"}) {
+			t.Fatalf("a lying drain victim voiced %v, want the hard cry", got)
+		}
+	})
+
+	t.Run("falling victim gives only the fall cry", func(t *testing.T) {
+		v := numeralViewer(t)
+		rec := &recordingPlayer{}
+		v.SetAudio(rec, voiceBankFor())
+		v.SetSpeechAudio(rec)
+		u := soundUnit(1, 1, 10)
+		u.Voice = "mf_hero"
+		push(v, at0, u)
+		v.AppendDamageMessages([]DamageMessage{{Entity: u, AfterHP: -2, DrainLoss: true}})
+		u.HP, u.Life = -2, lifeAt(-2)
+		push(v, at0, u)
+		if got := heard(rec); !slices.Equal(got, []string{"mf_hero/die.wav"}) {
+			t.Fatalf("a falling drain victim voiced %v, want only the die leaf", got)
+		}
+	})
 }
 
 func TestVoiceStampStartsAtZeroAndWraps(t *testing.T) {

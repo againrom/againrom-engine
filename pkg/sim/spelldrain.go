@@ -1,5 +1,7 @@
 package sim
 
+import "againrom/pkg/rules"
+
 // applyDrainLife is Drain Life's own arm. It caps the roll at victim health+10
 // and sends that amount to the skill sink before either pool changes. It never
 // enters the resisted direct-damage resolver (MAGIC-ITEMTRAIN-116). A roll
@@ -16,7 +18,15 @@ func (w *World) applyDrainLife(ci, ti int, rule SpellRule, power int32) {
 	w.awardSpellDamage(ci, ti, rule, amount)
 	before := w.entities[ti]
 	w.entities[ti].setCurrentHealth(int32(int64(w.entities[ti].HP) - amount))
+	events := 0
+	if w.damageObservation != nil {
+		events = len(w.damageObservation.events)
+	}
 	w.reportHealthLoss(before, ti)
+	if w.game.spellGame == rules.SpellGameSecond && w.damageObservation != nil &&
+		len(w.damageObservation.events) > events {
+		w.damageObservation.events[events].DrainLoss = true
+	}
 	w.clearFelled(ti)
 	if ci >= 0 {
 		row.creditDrain(w, ci, ti, rule)

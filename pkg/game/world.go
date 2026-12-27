@@ -5272,7 +5272,7 @@ func (mw *mapWorld) push() {
 				messages = append(messages, ui.DamageMessage{Tick: event.Tick, Entity: draw, Update: true})
 			default:
 				draw.HP = int(event.BeforeHP)
-				messages = append(messages, ui.DamageMessage{Tick: event.Tick, Entity: draw, AfterHP: int(event.AfterHP)})
+				messages = append(messages, ui.DamageMessage{Tick: event.Tick, Entity: draw, AfterHP: int(event.AfterHP), DrainLoss: event.DrainLoss})
 			}
 		}
 		mw.view.AppendDamageMessages(messages)

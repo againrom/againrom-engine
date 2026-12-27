@@ -24,6 +24,8 @@ The newest three releases stand here. Older ones are kept word for word in
 
 - [ROM2] Loading a mission save of the original game and saving it again no longer changes the items your heroes carry.
 - [BASE] On the starter's page of advanced settings the hint or error under the list no longer sits against the last setting.
+- [BASE] Loot sacks and flat buildings now dim under Darkness and brighten under Light or beside a fire at night.
+- [ROM2] A unit that stays on his feet after Drain Life no longer grunts; one that falls still gives the fall cry.
 
 ## 0.182.0
 
