@@ -3078,6 +3078,9 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 			case a.shopButtonPress.Holds():
 				a.stepShopControl(shopView, in, p, onFrame)
 			case armed && moved >= itemLift:
+				if moved >= shiftClickTravel {
+					a.clicks.cancelPair()
+				}
 				// A drag is judged by where it lands. Over no known surface the
 				// item stays where the drag began (ITEM-DROP-008).
 				//
@@ -3147,12 +3150,13 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 				a.syncViewerLayout()
 			case armed && onFrame:
 				if c, hit := shopScreenControlAt(shopView, p); hit {
-					if c.Kind == ShopControlButton || c.isArrow() {
+					if c != origin {
+						a.clicks.cancelPair()
 						break
 					}
 					// Shift moves the whole stack (owner, DIV-046, DIV-047); the hit
 					// test knows no held key.
-					double := a.shopPressDouble && c == origin
+					double := a.shopPressDouble
 					c.Shift = in.ShiftHeld
 					if shopClickActs(c, double) {
 						a.clickShop(c)

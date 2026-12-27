@@ -91,15 +91,11 @@ type DealSource interface {
 // CommandSettled is the answer of one command that can be refused: the kind,
 // the ticket or request it carried, and whether the world took it.
 type CommandSettled struct {
-	Kind uint8
-	Key  uint32
-	OK   bool
-}
-
-func (o *castObs) recordSettled(kind uint8, key uint32, ok bool) {
-	if o != nil {
-		o.settled = append(o.settled, CommandSettled{Kind: kind, Key: key, OK: ok})
-	}
+	Kind     uint8
+	Key      uint32
+	OK       bool
+	InnOwner uint32
+	Choice   InnOption
 }
 
 // PageKind reports a command kind a page issues while it holds the world,
@@ -157,32 +153,34 @@ func (w *World) guardOK(hero EntityID, g *DealGuard) bool {
 // applyPageCommand is the arm of a Shop or Inn command. Each calls the builder
 // the direct call used; a refusal is reported in the step's settled list.
 func (w *World) applyPageCommand(c Command, obs *castObs) {
+	result := CommandSettled{Kind: c.Kind, Key: c.Group}
 	switch c.Kind {
 	case KindTradeCarried:
-		ok := false
 		if obs != nil && obs.deals != nil {
 			if d, found := obs.deals.TradeDeal(c.Group); found && w.guardOK(c.Entity, d.Guard) {
-				ok = w.withTaken(c.Entity, d.Taken, d.Stock, func(n *World) bool {
+				result.OK = w.withTaken(c.Entity, d.Taken, d.Stock, func(n *World) bool {
 					return n.tradeCarriedLearning(c.Entity, d.Sold, d.Bought, d.Purse, d.Learned, d.Drunk) && n.layPack(c.Entity, d.Layout)
 				})
 			}
 		}
-		obs.recordSettled(c.Kind, c.Group, ok)
 	case KindWearCarried:
-		ok := false
 		if obs != nil && obs.deals != nil {
 			if d, found := obs.deals.WearDeal(c.Group); found && w.guardOK(c.Entity, d.Guard) {
-				ok = w.withTaken(c.Entity, d.Taken, d.Stock, func(n *World) bool {
+				result.OK = w.withTaken(c.Entity, d.Taken, d.Stock, func(n *World) bool {
 					return n.WearCarried(c.Entity, d.Bought, d.Steps) && n.layPack(c.Entity, d.Layout)
 				})
 			}
 		}
-		obs.recordSettled(c.Kind, c.Group, ok)
 	case KindOpenInn:
 		innVisit(c).OpenInn(w, byte(c.Group))
+		return
 	case KindChooseInn:
-		_, ok := innVisit(c).ChooseInn(w, c.Group)
-		obs.recordSettled(c.Kind, c.Group, ok)
+		_, result.OK = innVisit(c).chooseInn(w, c.Group, &result)
+	default:
+		return
+	}
+	if obs != nil {
+		obs.settled = append(obs.settled, result)
 	}
 }
 

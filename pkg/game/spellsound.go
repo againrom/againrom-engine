@@ -12,11 +12,11 @@ import (
 // render frames, including paused ones, can observe a cue without consuming or
 // repeating it.
 type spellSoundCue struct {
-	source string
-	slot   int
-	owner  uint32
-	cell   image.Point
-	ticks  int
+	Source string
+	Slot   int
+	Owner  uint32
+	Cell   image.Point
+	Ticks  int
 }
 
 // castSpellSoundSlot is the slot a cast of spell voices in set's game: the
@@ -84,16 +84,16 @@ func (mw *mapWorld) queueSpellSound(slot int, owner uint32, cell image.Point, ti
 		family = source[0]
 	}
 	mw.spellSoundCues = append(mw.spellSoundCues, spellSoundCue{
-		source: family, slot: slot, owner: owner, cell: cell, ticks: ticks,
+		Source: family, Slot: slot, Owner: owner, Cell: cell, Ticks: ticks,
 	})
 }
 
 func (mw *mapWorld) advanceSpellSoundCues() {
 	live := mw.spellSoundCues[:0]
 	for _, cue := range mw.spellSoundCues {
-		cue.ticks--
-		if cue.ticks <= 0 {
-			mw.playSpellSound(cue.slot, cue.owner, cue.cell, cue.source)
+		cue.Ticks--
+		if cue.Ticks <= 0 {
+			mw.playSpellSound(cue.Slot, cue.Owner, cue.Cell, cue.Source)
 			continue
 		}
 		live = append(live, cue)

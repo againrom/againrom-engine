@@ -112,6 +112,37 @@ func driveOneFireBall(mw *mapWorld, ticks int) (casts int) {
 	return casts
 }
 
+func TestDelayedFireBallSoundSurvivesColdLoadOnce(t *testing.T) {
+	shot := spellSoundFireBallWorld(t, 50)
+	launch := recordSpellSounds(shot)
+	for range 96 {
+		if driveOneFireBall(shot, 1) != 0 {
+			break
+		}
+	}
+	if len(*launch) != 1 || (*launch)[0].slot != 512 || len(shot.spellSoundCues) != 1 {
+		t.Fatalf("release: %v, queued %v", *launch, shot.spellSoundCues)
+	}
+	f := currentArchiveFixture(t)
+	f.live.spellSoundCues = shot.spellSoundCues
+	for _, count := range []int{1, 0} {
+		s, label, err := f.Snapshot(true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := f.ExportCurrentSave(s, label)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f = openCurrentArchive(t, raw)
+		plays := recordSpellSounds(f.live)
+		f.live.advanceSpellSoundCues()
+		if len(*plays) != count || count != 0 && (*plays)[0] != (spellSoundPlay{513, 7, image.Pt(12, 8)}) {
+			t.Fatalf("after LOAD: %v, want %d impacts", *plays, count)
+		}
+	}
+}
+
 func TestOneFireBallCommandProducesOneSoundLifecycle(t *testing.T) {
 	mw := spellSoundFireBallWorld(t, 50)
 	plays := recordSpellSounds(mw)

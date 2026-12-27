@@ -510,6 +510,14 @@ func TestSessionInnRewardGridPaysTheMarkedCellOrKeepsTheList(t *testing.T) {
 	if item < 0 {
 		t.Fatalf("the quest offers %+v, want its prize", options)
 	}
+	s.in.Words.QuestReward = "%d gold, %d XP, %d items"
+	s.in.Words.Hover[mainSlotRewardAlly] = "Ally"
+	if got := rewardLine(&s.in.Words, options[item]); got != "0 gold, 0 XP, 2 items" {
+		t.Fatalf("prize line %q", got)
+	}
+	if got := rewardLine(&s.in.Words, sim.InnOption{Key: "treasureally"}); got != "Ally" {
+		t.Fatalf("ally line %q", got)
+	}
 	if _, ok := v.f.live.chooseInn(s.visit.building, options[item].Request); !ok {
 		t.Fatal("the world refused the prize")
 	}
@@ -527,7 +535,7 @@ func TestSessionInnRewardGridPaysTheMarkedCellOrKeepsTheList(t *testing.T) {
 	if got := w.CurrentPolicy().ROM2.InnQuests; len(got) != 0 || w.Purse(owner) != purse+1000 {
 		t.Fatalf("Exit with the gold cell marked left %+v and purse %d from %d; want 1000 paid and the list gone", got, w.Purse(owner), purse)
 	}
-	line := s.rewardLine(*seats[0].quest)
+	line := rewardLine(&s.in.Words, *seats[0].quest)
 	if line == "" || !slices.ContainsFunc(v.f.live.view.MessageLines(), func(m ui.MessageLine) bool { return m.Text == line }) {
 		t.Fatalf("no reward line %q among %v", line, v.f.live.view.MessageLines())
 	}
@@ -587,22 +595,22 @@ func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
 	}
 	s.in.Words.Hover[mainSlotQuestCard+1], s.in.Words.Hover[mainSlotQuestPanel] = "KILL %d MONSTERS. NAME: %s.", "QUESTS:"
 	s.in.Words.QuestFailed = ui.AuthoredWords().QuestFailed
-	line := s.questCardText(w, *seats[1].quest)
+	line := s.questCardText(v.f.live, *seats[1].quest)
 	// The landmark is the building's display name, not the data table's name.
 	s.in.Words.BuildingNames[67] = "Display Inn"
-	if got := s.questLandmark(w, image.Pt(20, 20)); got != "Display Inn" {
+	if got := s.questLandmark(v.f.live, image.Pt(20, 20)); got != "Display Inn" {
 		t.Fatalf("landmark %q, want the building text name", got)
 	}
 	leveled := *seats[1].quest
 	leveled.Level = 4
-	if got := s.questCardText(w, leveled); !strings.HasPrefix(got, "KILL 3 MONSTERS. NAME: ") || !strings.HasSuffix(got, "[4].") {
+	if got := s.questCardText(v.f.live, leveled); !strings.HasPrefix(got, "KILL 3 MONSTERS. NAME: ") || !strings.HasSuffix(got, "[4].") {
 		t.Fatalf("hunt card of count 3 and level 4 reads %q, want the level in brackets", got)
 	}
-	if got := s.questUnitName(w, leveled, questPlainNameLow); strings.Contains(got, "[") {
+	if got := s.questUnitName(v.f.live, leveled, questPlainNameLow); strings.Contains(got, "[") {
 		t.Fatalf("a plain-named type reads %q, want no level", got)
 	}
 	person := sim.EntityID(v.f.live.mission.ids[0])
-	if got, want := s.questUnitName(w, sim.InnOption{Kind: 1, Subject: uint32(person)}, 0), v.f.live.shownName(person); want == "" || got != want {
+	if got, want := s.questUnitName(v.f.live, sim.InnOption{Kind: 1, Subject: uint32(person)}, 0), v.f.live.shownName(person); want == "" || got != want {
 		t.Fatalf("a person reads %q on the card, want his name %q", got, want)
 	}
 	if _, tier, _, _ := s.questTarget(w, leveled); tier != 4 {
@@ -656,6 +664,18 @@ func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
 	v.f.live.view.RefreshQuests()
 	if !slices.ContainsFunc(v.f.live.view.MessageLines(), func(m ui.MessageLine) bool { return m.Text == s.in.Words.QuestFailed }) {
 		t.Fatalf("no failed notice among %v", v.f.live.view.MessageLines())
+	}
+	s.in.Words.Hover[mainSlotQuestCard] = "KILL %s IN %s BY %s"
+	named := w.CurrentPolicy()
+	named.ROM2.InnQuests = []sim.InnQuest{{Kind: 1, Owner: owner, Giver: 7, Subject: uint32(person), Count: 1}}
+	if err := w.RestoreCurrentContinuation(&named, nil, w.Actions(), nil); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		v.f.live.view.RefreshQuests()
+		if _, rows := v.f.live.view.Quests(); len(rows) != 1 || !strings.Contains(rows[0], v.f.live.shownName(person)) {
+			t.Fatalf("name after exit: %v", rows)
+		}
 	}
 	// The player's pause runs on a delivery's limit (DIV-5664); ordinary
 	// play at another speed moves it by the difference to real time.
@@ -728,6 +748,15 @@ func TestQuestsThatEndAlikeTogetherShareOneNotice(t *testing.T) {
 	s.announceSettled(live, nil, append(settled, quest(8, true)))
 	if got := told(); !slices.Equal(got, append(want, "failed")) {
 		t.Fatalf("two quests that failed before a later pass gave %q", got)
+	}
+	settled = append(settled, quest(8, true))
+	settled[1].Failed = true
+	for range 2 {
+		page.questPass--
+		s.announceSettled(live, nil, settled)
+	}
+	if got := told(); !slices.Equal(got, append(want, "failed", "failed")) {
+		t.Fatalf("later failure of finished quest: %q", got)
 	}
 }
 
@@ -860,7 +889,7 @@ func TestSessionInnRewardCellsHoverAndSelectPutsTheClickedItemInThePack(t *testi
 
 // The QUESTS card lists open quests, then finished ones ticked and lost ones crossed.
 func TestQuestCardRowsTickFinishedQuests(t *testing.T) {
-	text := func(_ *sim.World, o sim.InnOption) string { return fmt.Sprint("q", o.Subject) }
+	text := func(_ *mapWorld, o sim.InnOption) string { return fmt.Sprint("q", o.Subject) }
 	lines, done, failed := questCardRows(nil, []sim.InnOption{{Subject: 1}}, []sim.InnOption{{Subject: 2}, {Subject: 3, Failed: true}}, text)
 	if fmt.Sprint(lines, done, failed) != "[q1 q2 q3] [false true false] [false false true]" {
 		t.Fatalf("card rows %v done %v failed %v, want q1 open, q2 ticked, q3 crossed", lines, done, failed)
@@ -869,7 +898,7 @@ func TestQuestCardRowsTickFinishedQuests(t *testing.T) {
 	// quest keeps its line, ticked, until its reward is taken.
 	mw := &mapWorld{}
 	slain := false
-	place := func(_ *sim.World, o sim.InnOption) string {
+	place := func(_ *mapWorld, o sim.InnOption) string {
 		if slain {
 			return ""
 		}

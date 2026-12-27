@@ -257,6 +257,7 @@ type SnapshotResidue struct {
 	PendingGameOptions []PendingGameOption
 	PendingQueue       *SnapshotPendingQueue
 	SpellBolts         []SnapshotSpellBolt
+	SpellSounds        []spellSoundCue
 	HealBursts         []SnapshotHealBurst
 	TargetMarks        []SnapshotTargetMark
 	CastRuns           []SnapshotCastRun

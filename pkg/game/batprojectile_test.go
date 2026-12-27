@@ -88,7 +88,10 @@ func TestFreshBatProjectileReadsItsMovingTarget(t *testing.T) {
 	if len(mw.world.SavedProjectiles().Items) != 1 {
 		t.Fatal("bat did not release")
 	}
+	seat := mw.localSlot
+	mw.localSlot = 2
 	mw.enqueue(2, 7, 5)
+	mw.localSlot = seat
 	moved, retargeted := false, false
 	for range 6 {
 		mw.tick()

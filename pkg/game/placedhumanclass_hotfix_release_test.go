@@ -54,7 +54,10 @@ func placedClassSwingSlots(t *testing.T, f *FrontEnd, mw *mapWorld, id sim.Entit
 		t.Fatal(err)
 	}
 	heard := observeReleaseAudio(t, f)
+	seat := mw.localSlot
+	mw.localSlot = hv.Owner
 	mw.strike(uint32(id), uint32(victim))
+	mw.localSlot = seat
 	for tick := 0; tick < 24; tick++ {
 		mw.tick()
 	}

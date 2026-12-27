@@ -48,5 +48,5 @@ func (v *Viewer) scrollDropped(release bool) bool {
 	if !c.fromBook {
 		return release || v.scrollOutlasts() && !v.itemCasterSelected(presentSelected(v.sel, v.entities), c.owner)
 	}
-	return !v.itemCastListed() || release && !v.hudShown(hudPanelBook)
+	return !v.itemCastListed() || release && (c.shortcut || !v.hudShown(hudPanelBook))
 }

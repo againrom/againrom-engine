@@ -136,9 +136,25 @@ func TestFirstGameNetworkInnGivesAQuestAndPaysItOnItsPage(t *testing.T) {
 		t.Fatalf("About shows %q, open %v", rows, open)
 	}
 	sessionKey(t, s.app[0], "escape")
+	for _, f := range s.f {
+		words := f.live.view.Words()
+		words.QuestAccepted = "accepted"
+		f.live.view.SetWords(words)
+	}
 	press("get")
 	leave()
 	holds("quest6")
+	for i, f := range s.f {
+		var n int
+		for _, line := range f.live.view.MessageLines() {
+			if line.Text == "accepted" {
+				n++
+			}
+		}
+		if i == 0 && n != 1 || i != 0 && n != 0 {
+			t.Fatalf("engine %d: %d acceptance notices", i, n)
+		}
+	}
 	enter(0, cards)
 	choose("quest6")
 	press("get")

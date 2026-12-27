@@ -238,6 +238,7 @@ func secondMageCastSelf(t *testing.T, live *mapWorld, app *ui.App, id sim.Entity
 	}
 	spellbookClick(t, app, x, y)
 	want := sim.Cast(id, id, sim.SpellID(spell))
+	want.Player = live.localSlot
 	if len(live.pending) == 1 {
 		want.Group = live.pending[0].Group // the press's own tag (queueListed)
 	}

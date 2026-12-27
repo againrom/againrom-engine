@@ -763,6 +763,10 @@ func (BuildingVisit) InnOpenQuests(w *World, owner uint32) []InnOption {
 }
 
 func (v BuildingVisit) ChooseInn(w *World, request uint32) ([]CreatedActor, bool) {
+	return v.chooseInn(w, request, nil)
+}
+
+func (v BuildingVisit) chooseInn(w *World, request uint32, result *CommandSettled) ([]CreatedActor, bool) {
 	if request == InnGiveUp {
 		e, site, ok := v.inn(w)
 		if !ok {
@@ -786,6 +790,9 @@ func (v BuildingVisit) ChooseInn(w *World, request uint32) ([]CreatedActor, bool
 	}
 	o := choices[index]
 	q := w.inn.InnQuests[o.quest]
+	if result != nil {
+		result.InnOwner, result.Choice = q.Owner, o
+	}
 	e, _, _ := v.inn(w)
 	if q.State == innOffered {
 		row, _ := innKindOf(q.Kind)

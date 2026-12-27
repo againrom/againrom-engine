@@ -100,6 +100,31 @@ func TestABookScrollCellArmsTheItemCastAndReachesHisOwnFigure(t *testing.T) {
 		t.Fatalf("multi-unit book scroll shots = %+v", *shots)
 	}
 	*shots = nil
+	v.sel = selection{panelCasterID}
+	single := slices.Clone(entries)
+	single[4].ItemCast = &BookItemCast{Index: 2, Key: "scrollA"}
+	v.SetSpellbookCatalog(panelCasterID, single)
+	tapAt(v, vx, vy)
+	if len(*shots) != 1 || (*shots)[0].owner != panelCasterID {
+		t.Fatalf("single carrier: %v", *shots)
+	}
+	*shots = nil
+	v.sel = selection{panelCasterID, allyID}
+	v.SetSpellbookCatalog(panelCasterID, entries)
+	tapAt(v, vx, vy)
+	if len(*shots) != 2 || (*shots)[1].owner != allyID {
+		t.Fatalf("added carrier: %v", *shots)
+	}
+	*shots = nil
+	entries[4].ItemCast = &BookItemCast{Index: 5, Key: "scrollB", Units: []BookItemCastUnit{{Owner: allyID, Index: 5, Key: "scrollB"}}}
+	v.SetSpellbookCatalog(panelCasterID, entries)
+	v.quickSpells = &ShortcutSlots{{Spell: 24}}
+	v.quickSpell(0, false, -1, -1)
+	tapAt(v, vx, vy)
+	if len(*shots) != 1 || (*shots)[0] != (bookScrollShot{allyID, panelVictimID, 5, "scrollB"}) || v.itemCast != nil {
+		t.Fatalf("shortcut carrier: %v, arm %v", *shots, v.itemCast)
+	}
+	*shots = nil
 	if !v.ArmItemCast(allyID, 5, 24, "scrollB") {
 		t.Fatal("inventory item cast refused in multi-unit selection")
 	}

@@ -182,7 +182,7 @@ func (t *townScreen) showTakenQuests() {
 	live.view.SetQuestFeed(func() {
 		w := live.world
 		open, settled := sim.BuildingVisit{}.InnOpenQuests(w, owner), sim.BuildingVisit{}.InnSettled(w, owner)
-		lines, done, failed := questCardRows(w, open, settled, live.heldQuestText(t.questCardText, open, settled))
+		lines, done, failed := questCardRows(live, open, settled, live.heldQuestText(t.questCardText, open, settled))
 		live.view.SetQuests(mainWord(&t.in.Words, mainSlotQuestPanel, false), lines)
 		live.view.SetQuestsDone(done)
 		live.view.SetQuestsFailed(failed)
@@ -201,14 +201,14 @@ func (t *townScreen) showTakenQuests() {
 // listed: a kill or group kill card names a place its slain target no longer
 // has, so a finished quest keeps the line it had while open until its reward
 // is taken and it leaves both lists.
-func (mw *mapWorld) heldQuestText(text func(*sim.World, sim.InnOption) string, open, settled []sim.InnOption) func(*sim.World, sim.InnOption) string {
+func (mw *mapWorld) heldQuestText(text func(*mapWorld, sim.InnOption) string, open, settled []sim.InnOption) func(*mapWorld, sim.InnOption) string {
 	p := mw.pageFor(mw.localSlot)
 	kept := make(map[[4]uint32]string)
 	for _, o := range append(slices.Clone(open), settled...) {
 		kept[questKey(o)] = p.questLines[questKey(o)]
 	}
 	p.questLines = kept
-	return func(w *sim.World, o sim.InnOption) string {
+	return func(w *mapWorld, o sim.InnOption) string {
 		if s := text(w, o); s != "" {
 			p.questLines[questKey(o)] = s
 		}
@@ -223,7 +223,7 @@ func questKey(o sim.InnOption) [4]uint32 {
 
 // questCardRows are the QUESTS card's lines: the open quests, then each finished
 // quest whose reward is not taken, marked done, or marked failed for a lost one.
-func questCardRows(w *sim.World, open, settled []sim.InnOption, text func(*sim.World, sim.InnOption) string) (lines []string, done, failed []bool) {
+func questCardRows(w *mapWorld, open, settled []sim.InnOption, text func(*mapWorld, sim.InnOption) string) (lines []string, done, failed []bool) {
 	for _, o := range open {
 		if s := text(w, o); s != "" {
 			lines, done, failed = append(lines, s), append(done, false), append(failed, false)
@@ -273,10 +273,12 @@ func (t *townScreen) announceSettled(live *mapWorld, open, settled []sim.InnOpti
 		delete(was, questKey(o))
 	}
 	for _, o := range settled {
-		p.questTold[questKey(o)] = true
-		delete(was, questKey(o))
+		key := questKey(o)
+		failed, known := told[key]
+		p.questTold[key] = o.Failed
+		delete(was, key)
 		switch {
-		case told[questKey(o)]:
+		case known && failed == o.Failed:
 		case o.Failed:
 			p.questDue |= noticeQuestFailed
 		default:
@@ -313,20 +315,22 @@ func (t *townScreen) openQuestInn(mw *mapWorld, hero sim.EntityID, owner uint32)
 }
 
 // rewardLine is the reward line for the one entry o of a reward list.
-func (t *townScreen) rewardLine(o sim.InnOption) string {
+func rewardLine(words *ui.Words, o sim.InnOption) string {
 	var gold, experience, items int32
 	switch sim.InnRewardShowOf(o.Key) {
 	case sim.InnRewardMoney:
 		gold = o.Amount
 	case sim.InnRewardXP:
 		experience = o.Amount
-	default:
-		items = 1
+	case sim.InnRewardAlly:
+		return mainWord(words, mainSlotRewardAlly, false)
+	case sim.InnRewardItem:
+		items = o.Amount
 	}
-	if t.in.Words.QuestReward == "" {
+	if words.QuestReward == "" {
 		return ""
 	}
-	return fmt.Sprintf(t.in.Words.QuestReward, gold, experience, items)
+	return fmt.Sprintf(words.QuestReward, gold, experience, items)
 }
 
 // innPrivilege is the owner's cheat privilege byte the Inn's reward gate
@@ -395,14 +399,19 @@ func (t *townScreen) takeMarkedQuest() {
 		return
 	}
 	t.showTakenQuests()
-	switch view := v.live.view; {
-	case view == nil || request == sim.InnGiveUp:
+	if v.live.lockstep == nil && v.live.view != nil && request != sim.InnGiveUp {
+		postInnChoice(v.live.view, &t.in.Words, chosen)
+	}
+}
+
+func postInnChoice(view *ui.Viewer, words *ui.Words, chosen sim.InnOption) {
+	switch {
 	case chosen.Kind == 0:
-		if line := t.rewardLine(chosen); line != "" {
+		if line := rewardLine(words, chosen); line != "" {
 			view.PostMessage(line, ui.MessageWhite, 30*time.Second)
 		}
 	default:
-		questNotice(view, t.in.Words.QuestAccepted)
+		questNotice(view, words.QuestAccepted)
 	}
 }
 
@@ -503,13 +512,9 @@ func (t *townScreen) questRegion(w *sim.World, at image.Point) string {
 
 // questLandmark is the name the structure card shows for the structure
 // nearest to at.
-func (t *townScreen) questLandmark(w *sim.World, at image.Point) string {
+func (t *townScreen) questLandmark(live *mapWorld, at image.Point) string {
 	best, name := -1, ""
-	var live *mapWorld
-	if t.visit != nil {
-		live = t.visit.live
-	}
-	for _, s := range w.Structures() {
+	for _, s := range live.world.Structures() {
 		n := live.structureShownName(s, t.in.Table, &t.in.Words)
 		if n == "" {
 			continue
@@ -543,10 +548,9 @@ func questPersonType(typeID int32) bool {
 // questUnitName is the name of offer o's unit on its card: a person's own
 // name, a plain type name, or the type name with the level (R2-ENGINE-911,
 // R2-ENGINE-4120, R2-ENGINE-4121).
-func (t *townScreen) questUnitName(w *sim.World, o sim.InnOption, class int32) string {
-	if id, ok := questTargetUnit(w, o); ok && t.visit != nil && t.visit.live != nil {
-		if e, held := w.Entity(id); held && questPersonType(e.TypeID) {
-			live := t.visit.live
+func (t *townScreen) questUnitName(live *mapWorld, o sim.InnOption, class int32) string {
+	if id, ok := questTargetUnit(live.world, o); ok {
+		if e, held := live.entity(id); held && questPersonType(e.TypeID) {
 			word, _ := live.npcWord(id)
 			if name, named := ui.NPCName(int(word), &t.in.Words); named {
 				return name
@@ -565,7 +569,8 @@ func (t *townScreen) questUnitName(w *sim.World, o sim.InnOption, class int32) s
 
 // questCardText is an offer's card line, main text row 284+kind formatted
 // as the owner's pictures show it.
-func (t *townScreen) questCardText(w *sim.World, o sim.InnOption) string {
+func (t *townScreen) questCardText(live *mapWorld, o sim.InnOption) string {
+	w := live.world
 	card, known := sim.InnCardOf(o.Kind)
 	if !known {
 		return ""
@@ -575,7 +580,7 @@ func (t *townScreen) questCardText(w *sim.World, o sim.InnOption) string {
 		return ""
 	}
 	class, _, at, placed := t.questTarget(w, o)
-	name := t.questUnitName(w, o, class)
+	name := t.questUnitName(live, o, class)
 	if card.Placed && !placed {
 		return ""
 	}
@@ -592,7 +597,7 @@ func (t *townScreen) questCardText(w *sim.World, o sim.InnOption) string {
 		case sim.InnCardArgRegionAt:
 			args[i] = t.questRegion(w, at)
 		case sim.InnCardArgLandmarkAt:
-			args[i] = t.questLandmark(w, at)
+			args[i] = t.questLandmark(live, at)
 		case sim.InnCardArgRegionDest:
 			args[i] = t.questRegion(w, image.Pt(int(o.Col), int(o.Row)))
 		case sim.InnCardArgMinutes:
@@ -726,7 +731,7 @@ func (v roomPageView) questCards(r *town.RoomSpec, page *screenart.Set, list []i
 	if font == nil {
 		font = t.in.Font.Value()
 	}
-	return seats, placeNotePerson(r.Seats, v.Size(), font, t.questCardText(w, o), t.questPortrait(w, o))
+	return seats, placeNotePerson(r.Seats, v.Size(), font, t.questCardText(t.visit.live, o), t.questPortrait(w, o))
 }
 
 // questPortrait is the picture of card o's target: the unit it names, else the

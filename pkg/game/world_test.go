@@ -2032,11 +2032,11 @@ func TestTheAssembledStreamIsTheScriptsOwnEntryUntilAnOrderJoinsIt(t *testing.T)
 	// The splice: the script's commands, in the script's order, then the order.
 	mw.enqueue(orderedEntity, 29, 21)
 	got = mw.commands()
-	// The order is a GROUP move-to under the first tag the queue opens, which is
-	// the whole of what the seam now emits; the script's own two entries are
+	// The order is a GROUP move-to of the local player under the first tag the
+	// queue opens, the whole of what the seam emits; the script's two entries are
 	// scripted commands and are untouched by it.
 	want := []sim.Command{entry[0], entry[1],
-		{Kind: sim.KindGroupMoveTo, Entity: orderedEntity, X: 29, Y: 21, Group: 1}}
+		{Kind: sim.KindGroupMoveTo, Entity: orderedEntity, X: 29, Y: 21, Group: 1, Player: mw.localSlot}}
 	if len(got) != len(want) {
 		t.Fatalf("the assembled stream holds %d commands %v, want %d %v", len(got), got, len(want), want)
 	}

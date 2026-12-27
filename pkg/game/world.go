@@ -3445,6 +3445,13 @@ func (mw *mapWorld) refreshEquipment() {
 	// thus composed again with the thing's own pictures on its first refresh.
 	fallback := mw.currentWeaponFallbackActive()
 	figureItems := mw.currentFigureEquipmentItems()
+	mw.view.CheckDollDrag(func(slot int) bool {
+		if slot < 0 || slot >= len(figureItems) {
+			return false
+		}
+		before, after := mw.invFigureEquipmentItems[slot], figureItems[slot]
+		return sim.SameUnit(before, after, sim.UnitObject) && itemStateEqual(before, after)
+	})
 	eq := mapload.WithFaces(mw.currentFigureEquipment(), figureItems, mw.invParty.table)
 	layers := mw.activeLayers(sim.EntityID(mw.invSubject.ID))
 	doll := mw.missionDoll(sim.EntityID(mw.invSubject.ID))
@@ -3456,6 +3463,7 @@ func (mw *mapWorld) refreshEquipment() {
 		itemEquipmentStateEqual(figureItems, mw.invFigureEquipmentItems) &&
 		fallback == mw.invSubject.WeaponFallback &&
 		slices.Equal(layers, mw.invFigureLayers) {
+		mw.invFigureEquipmentItems = figureItems
 		return
 	}
 	composed, _ := composeInventoryPortraitLayered(mw.mission.src, mw.invSubject.ID, eq, figureLayersFor(layers, mw.invParty.table),
@@ -3917,7 +3925,13 @@ func (mw *mapWorld) queueGroup(build func(tag uint32) sim.Command) {
 		mw.groupTag++
 	}
 	mw.pressEnded = false
-	mw.pending, mw.commanded[id] = append(mw.pending, build(mw.groupTag)), true
+	order := build(mw.groupTag)
+	if sim.ListsUnits(order.Kind) && mw.world != nil {
+		if e, ok := mw.entity(id); ok && e.Owner != 0 {
+			order.Player = mw.localSlot
+		}
+	}
+	mw.pending, mw.commanded[id] = append(mw.pending, order), true
 }
 
 // joinsGroup reports whether a command of this kind for id carrying (x,y)
@@ -4175,10 +4189,17 @@ func (mw *mapWorld) observePickups(settled []sim.SackPickupSettled) {
 		if taken.Outcome == sim.SackPickupAbsent {
 			mw.postNoSack(taken.Order)
 		}
-		if taken.Next {
+		if taken.Next || taken.Outcome == sim.SackPickupOrder {
+			if s := mw.lockstep; s != nil {
+				if e, ok := mw.entity(taken.Taker); !ok || e.Owner != s.localSlot {
+					continue
+				}
+			}
 			mw.queueGroup(func(tag uint32) sim.Command {
 				order := taken.Order
-				order.Group = tag
+				if taken.Next {
+					order.Group = tag
+				}
 				return order
 			})
 		}
@@ -4205,14 +4226,7 @@ func (mw *mapWorld) pickUpUnderfoot(id sim.EntityID) {
 	if mw.lockstep != nil {
 		return
 	}
-	for _, settled := range mw.applyHeld().SackPickups {
-		switch taken := settled.SackPickup; settled.Outcome {
-		case sim.SackPickupOrder:
-			mw.queueGroup(func(uint32) sim.Command { return taken.Order })
-		case sim.SackPickupTaken:
-			mw.tookSack(taken)
-		}
-	}
+	mw.observePickups(mw.applyHeld().SackPickups)
 }
 
 // tookSack drops the taker's queued orders older than the take, which would
@@ -5576,6 +5590,7 @@ func (mw *mapWorld) projectEntities(target unitProjection) []ui.MapEntity {
 	relations := mw.world.Relations()
 	spells := mw.world.Spells()
 	words := mw.drawnNameWords()
+	orders := mw.ordersNotCarried()
 	for i, e := range ents {
 		if e.Alive() {
 			delete(mw.died, e.ID)
@@ -5709,7 +5724,7 @@ func (mw *mapWorld) projectEntities(target unitProjection) []ui.MapEntity {
 			DrawCategory:    category,
 			SpellStateKnown: true, KnownSpells: e.KnownSpells,
 			CastCapable: (clientClass == 0x17 || clientClass == 0x18) && e.KnownSpells != 0,
-			AutoSpell:   mw.autocastShown(e.ID, e.AutoSpell),
+			AutoSpell:   projectedAutocast(orders, e.ID, e.AutoSpell),
 			Cell:        cell, Step: step, Route: mw.routeOf(e.ID),
 			Name: name, Life: lifeOf(&e), HP: int(e.HP), MaxHP: int(e.MaxHP),
 			Untargetable: !e.OrdinaryTargetable(),

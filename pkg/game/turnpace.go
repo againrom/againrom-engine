@@ -3,8 +3,6 @@ package game
 import (
 	"slices"
 	"time"
-
-	"againrom/pkg/sim"
 )
 
 // An order waits for the line it has to cross. The host measures the line and
@@ -140,9 +138,8 @@ func (s *turnSchedule) choosePace(now time.Time, period time.Duration) {
 // sendTurns sends the local packets that are due after turn, with cmds in the
 // first. A longer delay sends the turns between too; a shorter one sends none
 // for a while, and what waits goes with the next.
-func (mw *mapWorld) sendTurns(turn uint64, cmds []sim.Command) {
+func (mw *mapWorld) sendTurns(turn uint64) {
 	s := mw.lockstep
-	s.unsent.Commands = cmds
 	if s.hashesNow() {
 		s.unsent.HasHash, s.unsent.HashTurn, s.unsent.WorldHash = true, s.nextTurn, mw.world.Hash()
 	}

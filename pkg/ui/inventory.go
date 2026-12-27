@@ -1395,6 +1395,12 @@ func (v *Viewer) DraggedDollSlot() (int, bool) {
 	return v.dragCandIdx, true
 }
 
+func (v *Viewer) CheckDollDrag(same func(int) bool) {
+	if v.dragCandKind == dragFromDoll && !same(v.dragCandIdx) {
+		v.endDrag()
+	}
+}
+
 // dragItemPresent is the carried item's own picture for this frame and
 // where its top-left corner goes, centred on the cursor, or false for a
 // frame carrying nothing (1005, "the interactive doll" — "carried on the

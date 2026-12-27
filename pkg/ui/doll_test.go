@@ -341,6 +341,19 @@ func TestDragFromDollReleasedOutsideEveryBoxDropsToTheGround(t *testing.T) {
 	if idx, ok := v.TakeInventoryDollUnequip(); ok {
 		t.Errorf("the same release also raised TakeInventoryDollUnequip(%d), want none", idx)
 	}
+	px, py := packCellCenter(t, v, 2)
+	for _, dest := range []image.Point{{}, {X: px, Y: py}} {
+		dollPress(v, sx, sy)
+		dollMove(v, sx+3*TapSlop, sy)
+		v.CheckDollDrag(func(slot int) bool { return slot != 1 })
+		dollRelease(v, dest.X, dest.Y)
+		if _, _, _, _, dropped := v.TakeInventoryDrop(); dropped {
+			t.Fatal("dropped replacement")
+		}
+		if _, moved := v.TakeInventoryDollUnequip(); moved {
+			t.Fatal("unequipped replacement")
+		}
+	}
 }
 
 // TestGroundDropRefusesTheSpellbookStripDuringAnArmedDrag is round-2's own

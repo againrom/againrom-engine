@@ -273,6 +273,7 @@ func TestFogLightsEachCellABodyLandsOn(t *testing.T) {
 
 func fogAtCentre(t *testing.T, second bool, viewer uint32) {
 	mw, _ := darknessFogWorld(t, second, false)
+	mw.enqueue(2, 26, 22)
 	if viewer != sim.SelfSlot {
 		sim.Step(mw.world, []sim.Command{sim.SetRelation(sim.SelfSlot, viewer, 0x10, 0x10)})
 		mw.localSlot, mw.stamped = viewer, nil
@@ -283,7 +284,6 @@ func fogAtCentre(t *testing.T, second bool, viewer uint32) {
 	if mw.fog.explored[probe] != 0 {
 		t.Fatal("fixture: the probe cell is lit before the hero moves")
 	}
-	mw.enqueue(2, 26, 22)
 	for tick := 1; tick < fogPeriod; tick++ {
 		mw.tick()
 		hero, _ := mw.world.Entity(2)

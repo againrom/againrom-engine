@@ -101,7 +101,7 @@ func TestTheSoundSitesTakeTheWorldsSet(t *testing.T) {
 		mw.observeAreaPaints([]sim.AreaPaint{{Spell: 7, Cells: []sim.CellPoint{{X: 3, Y: 3}}}})
 		switch {
 		case second && (len(*plays) != 0 || len(mw.spellSoundCues) != 1 ||
-			mw.spellSoundCues[0].slot != 523 || mw.spellSoundCues[0].ticks != 9):
+			mw.spellSoundCues[0].Slot != 523 || mw.spellSoundCues[0].Ticks != 9):
 			t.Errorf("second game: row 7 cell played %v, queued %+v; want 523 after 9", *plays, mw.spellSoundCues)
 		case !second && (len(*plays) != 1 || (*plays)[0].slot != 523 || len(mw.spellSoundCues) != 0):
 			t.Errorf("first game: row 7 cell played %v, queued %+v; want 523 at once", *plays, mw.spellSoundCues)

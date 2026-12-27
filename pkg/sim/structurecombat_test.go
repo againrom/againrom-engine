@@ -28,7 +28,8 @@ func structureCombatTarget() Structure {
 
 // UNIT-625, UNIT-649: LOAD keeps a structure queued behind a running strike,
 // and the pending attack replaces the walk.
-func TestAnImportedStrikeKeepsItsQueuedStructure(t *testing.T) {
+func strikeWithQueuedStructure(t *testing.T) *World {
+	t.Helper()
 	a, victim := structureCombatActor(), Entity{ID: 1, X: 1, Y: 3, HP: 5000, MaxHP: 5000, TokenSize: 1}
 	w, err := NewStructuredWorld(1, Bounds{Width: 16, Height: 16}, ModeCanonical, Terrain{}, []Entity{a, victim},
 		nil, Relations{}, nil, nil, nil, GhostTemplate{}, []Structure{structureCombatTarget()})
@@ -41,6 +42,28 @@ func TestAnImportedStrikeKeepsItsQueuedStructure(t *testing.T) {
 		PendingAttackTargetKind: AttackTargetStructure, HasPendingAttackTarget: true}}); err != nil {
 		t.Fatal(err)
 	}
+	return w
+}
+
+func TestAreaRuinReleasesQueuedStructureBeforeSave(t *testing.T) {
+	w := strikeWithQueuedStructure(t)
+	e := &w.entities[0]
+	e.PendingOrder.Stored = true
+	w.applyStructureSpellAt(3, 3, SpellRule{DamageMin: 15, DamageMax: 16}, 0)
+	if !e.HasPendingAttackTarget || w.structures[0].Field42 == 0 {
+		t.Fatal("nonlethal hit cancelled the queued target")
+	}
+	w.applyStructureSpellAt(3, 3, SpellRule{DamageMin: 150, DamageMax: 151}, 0)
+	if e.HasPendingAttackTarget || !e.HasAttackTarget || e.AttackTarget != 1 || e.AttackPhase != AttackCharging {
+		t.Fatalf("attack after ruin: %+v", e)
+	}
+	if _, err := w.MarshalBinary(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAnImportedStrikeKeepsItsQueuedStructure(t *testing.T) {
+	w := strikeWithQueuedStructure(t)
 	for range 60 {
 		Step(w, nil)
 	}

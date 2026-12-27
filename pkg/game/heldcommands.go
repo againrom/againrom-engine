@@ -245,6 +245,14 @@ func (mw *mapWorld) recallPage(was playerPage, n int) {
 // back as they stood before its gesture.
 func (mw *mapWorld) observeSettledPages(queued []sim.Command, report sim.Report) {
 	p := mw.pageFor(mw.localSlot)
+	if mw.lockstep != nil && mw.view != nil {
+		for _, result := range report.Settled {
+			if result.Kind == sim.KindChooseInn && result.OK && result.Key != sim.InnGiveUp && result.InnOwner == mw.localSlot {
+				words := mw.view.Words()
+				postInnChoice(mw.view, &words, result.Choice)
+			}
+		}
+	}
 	for _, c := range queued {
 		if c.Kind != sim.KindTradeCarried && c.Kind != sim.KindWearCarried {
 			continue

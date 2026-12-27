@@ -22,6 +22,20 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [BASE] Network inns confirm a quest or reward only after the choice succeeds.
+- [BASE] Inn rewards show the correct item count and label allies separately.
+- [BASE] The quest panel keeps the target name shown at the inn.
+- [BASE] A finished quest that later fails now gives a failure notice.
+- [BASE] Loading during a spell flight keeps the pending impact sound without repeating the cast.
+- [BASE] In network games the automatic spell mark stays visible while the order travels, so a second press switches it off.
+- [BASE] In network games, pressing the pickup key during a swing now collects the sack after the blow.
+- [ROM2] A spell shortcut now reads scrolls from the heroes carrying them.
+- [ROM2] Adding a hero to the selection while aiming a book scroll includes that hero in the cast.
+- [BASE] Changing gear with a shortcut during a drag no longer lets you drop the replacement by mistake.
+- [BASE] A companion who changes sides no longer carries out a group order still waiting from the previous player.
+- [BASE] You can save immediately after a blast destroys a building queued for attack.
+- [BASE] Returning a dragged item in a shop no longer makes the next click use it.
+- [BASE] Scrolling a shop shelf while holding the mouse button no longer puts the replacement item on the counter.
 - [BASE] On custom maps, creatures and buildings of unknown types no longer appear on the minimap or respond to clicks.
 - [ROM1] After loading a town save with identical potions in separate stacks, you can sell the stack you choose.
 - [ROM1] When a map shop has two equal stacks, returned goods once again join the first matching stack.

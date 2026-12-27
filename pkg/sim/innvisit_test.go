@@ -82,7 +82,11 @@ func TestInnQuestDeadEscortOfferLapses(t *testing.T) {
 	w.entities[1].setCurrentHealth(-1)
 	awardKills(w, 2)
 	enterQuestInn(t, w, v, 0)
-	accepted := chooseInn(v, w, 0)
+	rep := StepHeld(w, []Command{ChooseInn(v, InnOfferKey)}, nil)
+	if len(rep.Settled) != 1 || rep.Settled[0].InnOwner != SelfSlot || rep.Settled[0].Choice.Subject != 2 {
+		t.Fatalf("dead escort choice: %+v", rep.Settled)
+	}
+	accepted := rep.Settled[0].OK
 	w.checkInnArrivalsAt(w.innTime())
 	v.OpenInn(w, 0)
 	for i, o := range v.InnOptions(w) {
@@ -543,6 +547,9 @@ func TestInnRewardListTakesNamedAndSpellItems(t *testing.T) {
 		}
 		if !slices.Equal(items, []uint16{0x0e06}) || !slices.Equal(draws.widths, []int32{1}) {
 			t.Fatalf("items %#x draws %v, want the named scroll and one pick", items, draws.widths)
+		}
+		if list[0].Amount != 11 {
+			t.Fatalf("offered %d scrolls, want 11", list[0].Amount)
 		}
 		if counts := w.inn.InnQuests[0].PrizeCounts; !slices.Equal(counts, []uint16{11}) {
 			t.Fatalf("prize counts %v, want 11", counts)

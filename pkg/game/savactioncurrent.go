@@ -113,6 +113,7 @@ type currentActionData struct {
 	Options          []PendingGameOption
 	Pending          *currentPendingQueue `json:",omitempty"`
 	Bolts            []SnapshotSpellBolt
+	SpellSounds      []spellSoundCue `json:",omitempty"`
 	Heals            []SnapshotHealBurst
 	TargetMarks      []SnapshotTargetMark `json:",omitempty"`
 	Runs             []SnapshotCastRun

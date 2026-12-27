@@ -170,7 +170,7 @@ func TestReleaseSecondGameInnRewardCellsShowPrizesAndAllyAndTheAllyIsDrawn(t *te
 		t.Fatal(err)
 	}
 	settled := (sim.BuildingVisit{}).InnSettled(w, owner)
-	if lines, done, _ := questCardRows(w, nil, settled, s.questCardText); len(lines) != 1 || !done[0] {
+	if lines, done, _ := questCardRows(v.f.live, nil, settled, s.questCardText); len(lines) != 1 || !done[0] {
 		t.Fatalf("a finished group kill with every member dead shows rows %q done %v, want one done row", lines, done)
 	}
 	// A finished kill whose target has left the world is named from the quest.
@@ -181,7 +181,7 @@ func TestReleaseSecondGameInnRewardCellsShowPrizesAndAllyAndTheAllyIsDrawn(t *te
 		t.Fatal(err)
 	}
 	settled = (sim.BuildingVisit{}).InnSettled(w, owner)
-	if lines, done, _ := questCardRows(w, nil, settled, s.questCardText); len(lines) != 1 || !done[0] {
+	if lines, done, _ := questCardRows(v.f.live, nil, settled, s.questCardText); len(lines) != 1 || !done[0] {
 		t.Fatalf("a finished kill whose target left the world shows rows %q done %v, want one done row", lines, done)
 	}
 }

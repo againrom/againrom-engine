@@ -308,6 +308,13 @@ func TestShopWheelDuringDragKeepsSourceAliasAndOmitsOnlyItsAbsoluteRecord(t *tes
 			t.Fatal("showTown refused the scrolling shelf fixture")
 		}
 		press := ShopShelfCellRect(0).Min.Add(image.Pt(4, 4))
+		a.step(appInput{CursorX: press.X, CursorY: press.Y, PrimaryPressed: true}, now)
+		a.step(appInput{CursorX: press.X, CursorY: press.Y, WheelY: -1}, now)
+		a.step(appInput{CursorX: press.X, CursorY: press.Y, PrimaryReleased: true}, now)
+		if town.shelfOffset == 0 || len(town.controls) != 0 || len(town.dragged) != 0 {
+			t.Fatalf("offset %d, clicks %v, drops %v", town.shelfOffset, town.controls, town.dragged)
+		}
+		a.step(appInput{CursorX: press.X, CursorY: press.Y, WheelY: 1}, now)
 
 		a.step(appInput{CursorX: press.X, CursorY: press.Y, PrimaryPressed: true}, now)
 		// Scroll before crossing TapSlop: a late icon lookup would now read

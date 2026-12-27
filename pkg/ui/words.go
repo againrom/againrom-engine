@@ -21,9 +21,9 @@ type Words struct {
 	// TEXT-HOVERCHAR-050 / TEXT-HOVERROOM-051 / TEXT-HOVERTEXT-052:
 	// finite main.txt table, indexed by the confirmed hover consumers.
 	// Missing installed entries stay empty and suppress that tooltip.
-	// Slots 285..357 are the map Inn page's quest card lines, map regions
+	// Slots 285..358 are the map Inn page's quest card lines, map regions
 	// and captions; the engine's words fill those the install lacks.
-	Hover [358]string
+	Hover [359]string
 	// CardHints: the attribute and combat rows of the hero sheet give their
 	// hint by the original's columns (R2-ENGINE-6056).
 	CardHints bool

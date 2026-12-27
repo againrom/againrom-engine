@@ -8,6 +8,7 @@ type itemCastSelection struct {
 	spell    uint32
 	key      string
 	fromBook bool
+	shortcut bool
 	units    []BookItemCastUnit
 }
 type MapItemCast func(owner uint32, index int, key string, victim uint32, x, y int, atCell bool)
@@ -44,8 +45,8 @@ func (v *Viewer) ArmItemCast(owner uint32, index int, spell uint32, key string) 
 
 // pressBookScroll is a press on a cell a carried scroll fills: the pack's own
 // arm, and a second press on the armed cell clears it as on a spell cell.
-func (v *Viewer) pressBookScroll(spell uint32, s BookItemCast) {
-	if c := v.itemCast; c != nil && c.spell == spell && c.index == s.Index && c.key == s.Key {
+func (v *Viewer) pressBookScroll(spell uint32, s BookItemCast, shortcut bool) {
+	if c := v.itemCast; !shortcut && c != nil && c.spell == spell && c.index == s.Index && c.key == s.Key {
 		v.clearScrollCast()
 		return
 	}
@@ -60,12 +61,12 @@ func (v *Viewer) pressBookScroll(spell uint32, s BookItemCast) {
 			}
 		}
 		v.dropArmedOrder()
-		v.armScrollCast(&itemCastSelection{owner: v.spellbookOwner, index: s.Index, spell: spell, key: s.Key, fromBook: true, units: append([]BookItemCastUnit(nil), s.Units...)})
+		v.armScrollCast(&itemCastSelection{owner: v.spellbookOwner, index: s.Index, spell: spell, key: s.Key})
+	} else if !v.ArmItemCast(v.spellbookOwner, s.Index, spell, s.Key) {
 		return
 	}
-	if v.ArmItemCast(v.spellbookOwner, s.Index, spell, s.Key) {
-		v.itemCast.fromBook = true
-	}
+	v.itemCast.fromBook, v.itemCast.shortcut = true, shortcut
+	v.itemCast.units = append([]BookItemCastUnit(nil), s.Units...)
 }
 
 // readBookScrolls has each present unit read its own scroll on itself and
@@ -100,6 +101,7 @@ func (v *Viewer) itemCastListed() bool {
 	c := v.itemCast
 	for _, e := range v.spellbook {
 		if e.ID == c.spell && e.ItemCast != nil && e.ItemCast.Index == c.index && e.ItemCast.Key == c.key {
+			c.units = append(c.units[:0], e.ItemCast.Units...)
 			return true
 		}
 	}

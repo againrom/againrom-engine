@@ -327,6 +327,32 @@ func TestMidStrikeCurrentSAVKeepsRequestedCastActiveVictimAndClock(t *testing.T)
 	}
 }
 
+func TestLockstepUnderfootPickupWaitsForStrikeOnce(t *testing.T) {
+	a, b := midStrikeCastFront(t).live, midStrikeCastFront(t).live
+	players := []uint32{1, 2}
+	bus := NewLoopbackTransport(players)
+	for i, mw := range []*mapWorld{a, b} {
+		if err := mw.world.ReplaceGroundSacks([]sim.Sack{{X: 10, Y: 10, Gold: 500}}); err != nil {
+			t.Fatal(err)
+		}
+		s, err := newTurnSchedule(players[i], players, bus.Endpoint(players[i]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		mw.bindLockstep(s)
+	}
+	a.pickUpUnderfoot(1)
+	lockstepAdvancePair(t, a, b, LockstepCommandDelay+1)
+	orders := a.ordersNotCarried()
+	if len(orders) != 1 || orders[0].Kind != sim.KindPickUp || len(b.ordersNotCarried()) != 0 {
+		t.Fatalf("follow-up orders: %v, %v", orders, b.ordersNotCarried())
+	}
+	lockstepAdvancePair(t, a, b, 40)
+	if len(a.world.Sacks()) != 0 || a.world.Purse(1) != 500 || a.world.Hash() != b.world.Hash() {
+		t.Fatalf("sacks %v, purse %d, peer hashes %x %x", a.world.Sacks(), a.world.Purse(1), a.world.Hash(), b.world.Hash())
+	}
+}
+
 func TestMidStrikePickupCurrentSAVColdLoadCompletesProductionTransfer(t *testing.T) {
 	f := midStrikeCastFront(t)
 	w := f.live.world

@@ -8,10 +8,10 @@ type InnRewardShow uint8
 
 const (
 	InnRewardNone  InnRewardShow = iota // not a reward entry
-	InnRewardItem                       // an item cell; the line counts one item
+	InnRewardItem                       // an item cell, the line shows its count
 	InnRewardMoney                      // the money cell; the line's gold
 	InnRewardXP                         // the experience cell; the line's experience
-	InnRewardAlly                       // the ally cell and portrait; the line counts one item
+	InnRewardAlly                       // the ally cell and portrait, the line names this ally
 )
 
 // innReward is one row of the reward table: the entry key, how the page
@@ -89,7 +89,11 @@ func rewardItems(q InnQuest) int {
 func rewardPrizes(q InnQuest) []InnOption {
 	var out []InnOption
 	for j := range rewardItems(q) {
-		out = append(out, InnOption{Item: q.Prizes[j].Code, prize: j})
+		amount := int32(1)
+		if len(q.PrizeCounts) == len(q.Prizes) && q.PrizeCounts[j] != 0 {
+			amount = int32(q.PrizeCounts[j])
+		}
+		out = append(out, InnOption{Item: q.Prizes[j].Code, Amount: amount, prize: j})
 	}
 	return out
 }
@@ -108,7 +112,7 @@ func rewardEnchant(q InnQuest) []InnOption {
 		return nil
 	}
 	items := rewardItems(q)
-	return []InnOption{{Item: q.Prizes[items].Code, prize: items}}
+	return []InnOption{{Item: q.Prizes[items].Code, Amount: 1, prize: items}}
 }
 
 // payRewardPrize puts the chosen prize item into the pack at its count and
@@ -117,10 +121,7 @@ func payRewardPrize(w *World, e Entity, q InnQuest, o InnOption) bool {
 	if o.prize >= len(q.Prizes) {
 		return false
 	}
-	count := uint32(1)
-	if len(q.PrizeCounts) == len(q.Prizes) && q.PrizeCounts[o.prize] != 0 {
-		count = uint32(q.PrizeCounts[o.prize])
-	}
+	count := uint32(o.Amount)
 	before, _ := w.CarriedStacks(e.ID)
 	if !w.TradeCarried(e.ID, nil, []ItemStack{StackItem(q.Prizes[o.prize], count)}, w.Balance(e.Owner)) {
 		return false

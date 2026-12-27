@@ -607,7 +607,7 @@ var spellCaptions = []spellCaption{
 // autoCastSetting is the Player's setting with any queued change applied.
 func (mw *mapWorld) autoCastSetting(player uint32) sim.AutoCastSetting {
 	s := mw.world.AutoCast(player)
-	for _, c := range mw.pending {
+	for _, c := range mw.ordersNotCarried() {
 		if c.Kind == sim.KindPlayerParameter && c.Player == player && sim.PlayerParameter(c.X) == sim.PlayerParameterAutoCast {
 			s = sim.AutoCastSetting(c.Y)
 		}
@@ -675,8 +675,12 @@ func (mw *mapWorld) dropOffAutocast() {
 // without stepping, and the book and the viewer show this value so a change
 // is visible at once.
 func (mw *mapWorld) autocastShown(id sim.EntityID, current uint16) uint32 {
+	return projectedAutocast(mw.ordersNotCarried(), id, current)
+}
+
+func projectedAutocast(orders []sim.Command, id sim.EntityID, current uint16) uint32 {
 	spell := uint32(current)
-	for _, c := range mw.pending {
+	for _, c := range orders {
 		if c.Kind == sim.KindAutocast && c.Entity == id {
 			if c.X <= 0 || c.X > 0xffff {
 				spell = 0

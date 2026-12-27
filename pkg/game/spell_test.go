@@ -560,4 +560,19 @@ func TestAutocastShownAppliesTheQueueInOrderPerEntity(t *testing.T) {
 	if got := mw.autocastShown(1, 6); got != 0 {
 		t.Errorf("on then off shows %d, want 0", got)
 	}
+	a, b, _ := lockstepFixturePair(t)
+	a.setAutocast(1, 6)
+	for turn, want := range []uint32{6, 0, 0, 0} {
+		if turn == 1 {
+			a.setAutocast(1, 0)
+		}
+		lockstepAdvancePair(t, a, b, 1)
+		e, _ := a.entity(1)
+		if got := a.autocastShown(1, e.AutoSpell); got != want || a.world.Hash() != b.world.Hash() {
+			t.Fatalf("turn %d: mark %d, want %d, hashes %x %x", turn, got, want, a.world.Hash(), b.world.Hash())
+		}
+	}
+	if e, _ := a.entity(1); e.AutoSpell != 0 || len(a.ordersNotCarried()) != 0 {
+		t.Fatal("second toggle did not settle")
+	}
 }

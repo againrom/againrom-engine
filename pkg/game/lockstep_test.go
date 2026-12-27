@@ -105,6 +105,9 @@ func TestLockstepTwoLoopbackPlayersStayHashEqual(t *testing.T) {
 	// Both players issue commands during turn 0 (stamped for turn 2).
 	mw1.enqueue(0, 30, 23)
 	mw2.enqueue(2, 30, 27)
+	if mw1.pending[0].Player != sim.SelfSlot || mw2.pending[0].Player != 2 {
+		t.Fatalf("move senders: %v, %v", mw1.pending, mw2.pending)
+	}
 
 	// Huge wall-clock jumps still run at most one 4-tick turn per ready turn,
 	// never wall-clock catch-up ticks, and commands do not apply during turns 0 or 1.

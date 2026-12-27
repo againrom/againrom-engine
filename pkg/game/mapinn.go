@@ -138,7 +138,7 @@ var innRowWords = map[int]string{
 	337: "inn.at.51", 338: "inn.at.52", 339: "inn.at.53", 340: "inn.at.54", 341: "inn.at.55",
 	342: "inn.quests", 343: "inn.none", 344: "inn.given", 345: "inn.goal", 346: "inn.goal.of",
 	351: "inn.get", 352: "inn.about", 353: "inn.upgrade", 354: "inn.magic", 355: "inn.selected",
-	356: "inn.get.award", 357: "inn.about.award",
+	356: "inn.get.award", 357: "inn.about.award", mainSlotRewardAlly: "inn.ally",
 }
 
 // fillInnWords gives the Inn page's rows the engine's words where the

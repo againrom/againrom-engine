@@ -1358,7 +1358,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 					v.readBookScrolls(presentSelected(v.sel, v.entities), entry.Scrolls)
 					v.held = false
 				} else if scroll := entry.ItemCast; scroll != nil {
-					v.pressBookScroll(v.spellbook[idx].ID, *scroll)
+					v.pressBookScroll(v.spellbook[idx].ID, *scroll, false)
 				} else {
 					if v.spellbook[idx].Unavailable {
 						return nil, false

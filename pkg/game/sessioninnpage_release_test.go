@@ -141,7 +141,7 @@ func TestReleaseSecondGameInnTakenQuestShowsItsTextOnTheMap(t *testing.T) {
 			continue
 		}
 		o := sim.InnOption{Kind: kind, Subject: uint32(unit.ID), Count: 3, Class: unit.Class, Col: 5, Row: 5}
-		if s.questCardText(w, o) == "" {
+		if s.questCardText(v.f.live, o) == "" {
 			t.Errorf("kind %d: the taken quest's panel line is empty", kind)
 		}
 	}

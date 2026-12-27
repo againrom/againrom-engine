@@ -18,6 +18,7 @@ func TestShopCellClicksActOnTheDoubleClickOrWithShift(t *testing.T) {
 		after   time.Duration
 		shift   bool
 		tremble image.Point
+		away    bool
 	}
 	cells := []struct {
 		kind ShopControlKind
@@ -38,6 +39,7 @@ func TestShopCellClicksActOnTheDoubleClickOrWithShift(t *testing.T) {
 			{"one click that trembles", []tap{{at: mid, tremble: far}}, nil},
 			{"double click", []tap{{at: mid}, {at: mid, after: soon}}, one},
 			{"double click that trembles", []tap{{at: mid}, {at: mid, after: soon, tremble: far}}, one},
+			{"returned drag then click", []tap{{at: mid, away: true}, {at: mid, after: soon}}, nil},
 			{"third click", []tap{{at: mid}, {at: mid, after: soon}, {at: mid, after: soon}}, one},
 			{"two late clicks", []tap{{at: mid}, {at: mid, after: late}}, nil},
 			{"Shift click", []tap{{at: mid, shift: true}}, whole},
@@ -48,6 +50,9 @@ func TestShopCellClicksActOnTheDoubleClickOrWithShift(t *testing.T) {
 			for _, p := range c.taps {
 				now = now.Add(p.after)
 				a.step(appInput{CursorX: p.at.X, CursorY: p.at.Y, PrimaryPressed: true, ShiftHeld: p.shift}, now)
+				if p.away {
+					a.step(appInput{CursorX: p.at.X + 100, CursorY: p.at.Y}, now)
+				}
 				up := p.at.Add(p.tremble)
 				a.step(appInput{CursorX: up.X, CursorY: up.Y, PrimaryReleased: true, ShiftHeld: p.shift}, now)
 			}

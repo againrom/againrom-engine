@@ -698,7 +698,7 @@ func (mw *mapWorld) tryLockstepTurn() (ticks, applied int) {
 	if !ready {
 		return 0, 0
 	}
-	localCmds := append(s.unsent.Commands, mw.drainLocalPending()...)
+	s.unsent.Commands = append(s.unsent.Commands, mw.drainLocalPending()...)
 	turnTicks := s.pace().ticks
 	mw.mergeDealLists(trades, wears)
 	mw.pending = append(mw.pending[:0], turnCmds...)
@@ -725,16 +725,15 @@ func (mw *mapWorld) tryLockstepTurn() (ticks, applied int) {
 	mw.observeDiplomacy(turnCmds)
 	s.dropLeft(mw.world)
 	mw.dropDealLists(turnCmds)
-	localCmds = append(localCmds, deferred...)
+	s.unsent.Commands = append(s.unsent.Commands, deferred...)
 	if s.follows() {
 		// The player who enters sends nothing yet: he runs the turns already
 		// played and compares his worlds with the host's.
-		s.unsent.Commands = localCmds
 		if s.hashesNow() {
 			s.hashes.record(s.nextTurn, s.localSlot, mw.world.Hash())
 		}
 	} else {
-		mw.sendTurns(turn, localCmds)
+		mw.sendTurns(turn)
 	}
 	mw.passMapTime(turnTicks)
 	s.receive()

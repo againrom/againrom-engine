@@ -80,7 +80,10 @@ func TestMovingBowTargetUsesCurrentFinePainterPoint(t *testing.T) {
 	for tick := 0; len(mw.world.SavedProjectiles().Items) == 0 && tick < 32; tick++ {
 		mw.tick()
 	}
+	seat := mw.localSlot
+	mw.localSlot = target.Owner
 	mw.enqueue(2, 7, 7)
+	mw.localSlot = seat
 	for tick := 0; tick < 64; tick++ {
 		mw.tick()
 		for _, p := range mw.world.SavedProjectiles().Items {

@@ -822,7 +822,7 @@ func bytesOf(n int, v byte) []byte {
 func TestEveryMapWorldFieldIsRuled(t *testing.T) {
 	rides := map[string]bool{"applicationState": true, "world": true, "commanded": true, "swing": true, "phase": true,
 		"groupTag": true, "fog": true, "pending": true, "pendingIgnored": true, "castRun": true, "healBursts": true,
-		"visualIDs": true, "visualNext": true, "weaponSwap": true}
+		"visualIDs": true, "visualNext": true, "weaponSwap": true, "spellSoundCues": true}
 	derivable := map[string]bool{
 		"localSlot":         true,
 		"pressEnded":        true,
@@ -849,8 +849,7 @@ func TestEveryMapWorldFieldIsRuled(t *testing.T) {
 	}
 	cosmetic := map[string]bool{"prev": true, "crossing": true, "deathSlide": true, "stamped": true, "walk": true, "relocated": true, "died": true, "hurt": true, "replay": true, "blows": true, "strikes": true, "scene": true,
 		"pendingDamage": true, "soundEntities": true, "heard": true, "areaWaits": true,
-		"spellSoundCues": true,
-		"markElements":   true, "fadingMarks": true, "shots": true, "flights": true, "burnt": true, "drawnMoving": true}
+		"markElements": true, "fadingMarks": true, "shots": true, "flights": true, "burnt": true, "drawnMoving": true}
 
 	ft := reflect.TypeOf(mapWorld{})
 	for i := 0; i < ft.NumField(); i++ {

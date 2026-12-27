@@ -1023,6 +1023,7 @@ func (w *World) applyStructureSpellAt(x, y int32, rule SpellRule, power int32) b
 		return false
 	}
 	w.applyStructureSpell(&w.structures[i], rule, power)
+	w.endFallenStructureAttacks(i)
 	return true
 }
 
