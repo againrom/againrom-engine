@@ -263,7 +263,7 @@ func (p *paper) big(id captionID, act action, x, y int, off bool) {
 		w.look = lookGrey
 	}
 	half := int(p.wide(w, s)/2) + 6
-	p.put(w, s, frontW, act, image.Rect(x-half, y-20, x+half, y+7))
+	p.put(w, s, frontW, act, image.Rect(x-half, y-20, x+half, y+7)).off = off
 }
 
 // nameLang is the language the game i is named in: its install's, and with no
@@ -533,13 +533,16 @@ func (a *app) point(p image.Point) {
 	if d := p.Sub(a.front.toldAt); d.X*d.X+d.Y*d.Y > 100 {
 		a.dirty, a.front.told = a.dirty || a.front.told, false
 	}
-	hot := action{}
-	for _, it := range a.layout() {
-		if it.act.kind != aNone && p.In(it.rect) {
-			hot = it.act
+	c := a.controlAt(p)
+	if a.held.by == byMouse {
+		// While the button is down nothing but the held item answers.
+		over := a.held.holds(c)
+		a.dirty = a.dirty || over != a.held.over
+		if a.held.over = over; !over {
+			c = control{}
 		}
 	}
-	a.heat(hot)
+	a.heat(c.act)
 }
 
 func (a *app) heat(hot action) {
@@ -569,7 +572,7 @@ type reach struct {
 func (a *app) reaches() []reach {
 	var all []reach
 	for _, it := range a.layout() {
-		if it.act.kind != aNone {
+		if it.act.kind != aNone && !it.off {
 			if !slices.ContainsFunc(all, func(r reach) bool { return r.act == it.act }) {
 				all = append(all, reach{it.act, it.listed})
 			}
@@ -589,6 +592,7 @@ func (a *app) choices() []action {
 // step goes to the choice by places after the one reached, around the page. At
 // the end of a list that goes on it scrolls. An open field is taken first.
 func (a *app) step(by int) {
+	a.endPress()
 	if a.folderDialogResults != nil || !a.takeField() {
 		return
 	}
@@ -612,17 +616,6 @@ func (a *app) step(by int) {
 		a.dirty = a.dirty || a.front.told
 		a.front.byKey, a.front.told = true, false
 		a.heat(all[((at+by)%n+n)%n].act)
-	}
-}
-
-// enterHot does what the choice reached says. A message that hides it is put
-// away.
-func (a *app) enterHot() {
-	switch hot := a.front.hot; {
-	case hot.kind != aNone && slices.Contains(a.choices(), hot):
-		a.apply(hot)
-	case a.message() != nil:
-		a.apply(action{kind: aCloseNote})
 	}
 }
 

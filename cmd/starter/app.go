@@ -132,6 +132,7 @@ type item struct {
 	text  string
 	open  bool // a field: it is typed in
 	quiet bool // a field: no frame while nothing points at it
+	off   bool // it cannot be used now: it neither lights nor goes down
 	caret int  // an open field: where the next letter goes
 	on    bool // a choice between several: it is the one
 
@@ -172,6 +173,9 @@ type deps struct {
 	pathDialog pathdialog.Func
 	// speaks names the language of the computer, as systemlang.Code.
 	speaks func() string
+	// click plays the click of the folder root at volume, or with play unset
+	// only makes it ready. It never waits; nil is silence.
+	click func(root string, volume int, play bool)
 }
 
 // app is the starter's state. It has no window code: Update and Draw in main.go
@@ -225,6 +229,7 @@ type app struct {
 	report string
 
 	front frontState
+	held  held
 	// lastOver is the item under the pointer that last had something to say.
 	lastOver int
 	// said is the status line's caption, and outputWords words output anew in
@@ -490,6 +495,9 @@ func (a *app) splitSharedMods(s *settings) {
 // the mods folder again, so a mod published meanwhile is listed; the ticks,
 // the order and the selections are settings and stay.
 func (a *app) setFocused(now bool) {
+	if !now && a.focused {
+		a.endPress()
+	}
 	if now && !a.focused {
 		a.rescan()
 	}
@@ -874,36 +882,6 @@ func quoteArgs(args []string) string {
 	return strings.Join(out, " ")
 }
 
-// click handles a left click at p.
-func (a *app) click(p image.Point) {
-	if a.folderDialogResults != nil {
-		return
-	}
-	under := func() (act action, text string) {
-		for _, it := range a.layout() {
-			if it.act.kind != aNone && p.In(it.rect) {
-				act, text = it.act, it.text
-			}
-		}
-		return act, text
-	}
-	act, text := under()
-	open := a.focus != fNone
-	if open && act == (action{aFocus, int(a.focus)}) || !a.takeField() {
-		return
-	}
-	if open {
-		if now, s := under(); now != act || s != text {
-			act = action{}
-		}
-	}
-	if act.kind == aNone {
-		a.dirty, a.sure = a.dirty || a.sure.kind != aNone, action{}
-		return
-	}
-	a.apply(act)
-}
-
 // apply does what a choice says and keeps what that changed.
 func (a *app) apply(act action) {
 	if a.folderDialogResults != nil {
@@ -1027,6 +1005,7 @@ func (a *app) setView(v viewKind) {
 func (a *app) show(v viewKind) {
 	a.front.asked, a.front.noted, a.front.hot, a.front.at = false, true, action{}, image.Pt(-1, -1)
 	a.view, a.focus, a.sure, a.dirty = v, fNone, action{}, true
+	a.endPress()
 	a.look = [frontGameCount]string{}
 	switch v {
 	case viewSettings:
@@ -1164,18 +1143,6 @@ func (a *app) backspace() {
 	a.dirty, a.front.told, a.wrong = true, false, nil
 }
 
-// enter takes the open field, else does what the choice reached says.
-func (a *app) enter() {
-	if a.folderDialogResults != nil {
-		return
-	}
-	if a.focus != fNone {
-		a.takeField()
-		return
-	}
-	a.enterHot()
-}
-
 // mayClose takes the open field; false keeps the window once.
 func (a *app) mayClose() bool {
 	f, ok := a.fieldOf(a.focus)
@@ -1199,6 +1166,7 @@ func (a *app) escape() {
 		return
 	}
 	a.dirty = true
+	a.endPress()
 	switch {
 	case a.focus != fNone:
 		a.focus = fNone
@@ -1233,6 +1201,7 @@ func (a *app) pasteText() {
 
 // wheel scrolls the list of the shown page by lines.
 func (a *app) wheel(lines int) {
+	a.endPress()
 	if a.folderDialogResults != nil || !a.list.moves(lines) || !a.takeField() {
 		return
 	}

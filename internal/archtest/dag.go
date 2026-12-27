@@ -189,7 +189,7 @@ var allow = map[string][]string{
 	// a viewer, a camera or an entity is.
 	"pkg/ui": {"pkg/modui", "pkg/render", "pkg/render/", "pkg/audio", "pkg/video", "pkg/random", "pkg/words", "pkg/locale",
 		"pkg/ui/cursorclip",
-		"pkg/ui/systemclick", "pkg/ui/soundoutput", "pkg/ui/heldkey", "pkg/ui/widgetkit", "pkg/pathdialog", "pkg/editormcp", "pkg/intmath", "pkg/namefold", "pkg/herokind",
+		"pkg/ui/systemclick", "pkg/ui/soundoutput", "pkg/ui/sounddevice", "pkg/ui/heldkey", "pkg/ui/widgetkit", "pkg/pathdialog", "pkg/editormcp", "pkg/intmath", "pkg/namefold", "pkg/herokind",
 		"pkg/scriptprofile", "pkg/savename", "pkg/strictjson", "pkg/crashreport"},
 	"pkg/savename":   {"pkg/namefold"},
 	"pkg/pathdialog": {},
@@ -202,6 +202,9 @@ var allow = map[string][]string{
 	"pkg/ui/cursorclip":  {},
 	// soundoutput asks the system for an output device; it knows no screen.
 	"pkg/ui/soundoutput": {},
+	// sounddevice opens the one sound device of a process, for the game's
+	// output and the starter's click.
+	"pkg/ui/sounddevice": {"pkg/audio"},
 	// widgetkit is the widgets the game and the launcher share; it knows no screen.
 	"pkg/ui/widgetkit": {},
 	// installinfo is the cheap look at a directory as an install.
@@ -501,7 +504,7 @@ var allow = map[string][]string{
 	// may import the interpreter, and no package below pkg/sim may reach it.
 	"pkg/modui":   {"pkg/rules"},
 	"pkg/modrt":   {"pkg/modui", "pkg/mod", "pkg/rules", "pkg/locale"},
-	"cmd/starter": {"pkg/base", "pkg/crashreport", "pkg/campaignset", "pkg/installinfo", "pkg/hostfile", "pkg/ini", "pkg/launch", "pkg/mod", "pkg/locale", "pkg/namefold", "pkg/pathdialog", "pkg/installpath", "pkg/vfs", "pkg/starterart", "pkg/systemlang", "pkg/render/catmullrom", "pkg/render/textfit", "pkg/ui/widgetkit", "pkg/ui/heldkey", "internal/appicon", "internal/buildinfo", "internal/toolpic"},
+	"cmd/starter": {"pkg/base", "pkg/crashreport", "pkg/campaignset", "pkg/installinfo", "pkg/hostfile", "pkg/ini", "pkg/launch", "pkg/mod", "pkg/locale", "pkg/namefold", "pkg/pathdialog", "pkg/installpath", "pkg/vfs", "pkg/starterart", "pkg/systemlang", "pkg/render/catmullrom", "pkg/render/textfit", "pkg/ui/widgetkit", "pkg/ui/heldkey", "pkg/audio", "pkg/ui/sounddevice", "internal/appicon", "internal/buildinfo", "internal/toolpic"},
 	// The one launch of a program by another (the starter's game and editor,
 	// the editor's test play) imports only the pkg/ini leaf, to read the
 	// starter's selected base for the editor.
@@ -642,7 +645,7 @@ func externalAllowed(pkg, imp string) bool {
 
 	// The sound device is opened beside Ebitengine and not through it: its own
 	// audio package ends the game's loop when the device is lost.
-	if pkg == "pkg/ui" && imp == "github.com/ebitengine/oto/v3" {
+	if pkg == "pkg/ui/sounddevice" && imp == "github.com/ebitengine/oto/v3" {
 		return true
 	}
 

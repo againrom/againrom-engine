@@ -104,9 +104,39 @@ type frontFace struct {
 
 type faceKey struct {
 	pic  *image.RGBA
-	hot  bool // of a picture
+	pose pose // of a picture
 	word starterart.Word
 }
+
+// pose is how an item stands: at rest, lit under the pointer or held down.
+type pose int
+
+const (
+	poseRest pose = iota
+	poseHot
+	posePressed
+)
+
+// poseOf is how it stands. A held item that the pointer has left is at rest.
+func (a *app) poseOf(it item) pose {
+	switch {
+	case it.act.kind == aNone || it.off:
+	case a.held.holds(control{act: it.act, rect: it.rect}):
+		if a.held.over {
+			return posePressed
+		}
+	case it.act == a.front.hot:
+		return poseHot
+	}
+	return poseRest
+}
+
+// How far a held item goes down, in points of the page, and how much of its
+// light a picture or a word keeps there.
+const (
+	sinkPoints   = 2
+	pressedLight = 0.82
+)
 
 // drawing is a picture and the point of it that is laid at a place.
 type drawing struct {
@@ -223,39 +253,61 @@ func edge(dst *image.RGBA, r image.Rectangle, wide int, c color.RGBA) {
 
 // The colours of a field on the sheet and of a line across it.
 var (
-	fieldOpen = color.RGBA{243, 228, 180, 255}
-	fieldHot  = color.RGBA{158, 145, 109, 170}
-	fieldRest = color.RGBA{79, 72, 55, 85}
-	ruleColor = color.RGBA{54, 43, 27, 128}
+	fieldOpen     = color.RGBA{243, 228, 180, 255}
+	fieldHot      = color.RGBA{158, 145, 109, 170}
+	fieldRest     = color.RGBA{79, 72, 55, 85}
+	fieldDown     = color.RGBA{112, 100, 72, 200}
+	fieldDownOpen = color.RGBA{214, 196, 145, 255}
+	ruleColor     = color.RGBA{54, 43, 27, 128}
 )
 
-// draw draws an item.
+// draw draws an item in its pose. A held one is moved down; nothing is laid out
+// anew for it.
 func (a *app) draw(dst *image.RGBA, it item) {
 	f := &a.front.face
-	hot := it.act.kind != aNone && it.act == a.front.hot
+	stands := a.poseOf(it)
+	hot, sink := stands != poseRest, 0
+	if stands == posePressed {
+		sink = max(1, int(math.Round(sinkPoints*f.scale)))
+	}
+	down := image.Pt(0, sink)
 	line := max(1, int(f.scale))
 	switch it.kind {
 	case iField:
-		r, ink := f.rect(it.rect), lookColors[lookDim][0][0]
+		r, ink := f.rect(it.rect).Add(down), lookColors[lookDim][0][0]
 		ground := fieldRest
 		switch {
 		case it.open:
 			ground, ink = fieldOpen, lookColors[lookRed][0][0]
+			if stands == posePressed {
+				ground = fieldDownOpen
+			}
 		case hot:
 			ground, ink = fieldHot, lookColors[lookRed][0][0]
+			if stands == posePressed {
+				ground = fieldDown
+			}
 		case it.quiet:
 			return
 		}
 		draw.Draw(dst, r, image.NewUniform(ground), image.Point{}, draw.Over)
-		edge(dst, r, line, ink)
+		wide := line
+		if it.open && hot {
+			wide = 2 * line
+		}
+		edge(dst, r, wide, ink)
 		if it.open {
-			top := f.at(float64(it.caret), float64(it.rect.Min.Y+3))
-			fill(dst, image.Rect(top.X, top.Y, top.X+max(1, int(1.2*f.scale)), f.rect(it.rect).Max.Y-3*line), lookColors[lookInk][0][0])
+			top := f.at(float64(it.caret), float64(it.rect.Min.Y+3)).Add(down)
+			fill(dst, image.Rect(top.X, top.Y, top.X+max(1, int(1.2*f.scale)), r.Max.Y-3*line), lookColors[lookInk][0][0])
 		}
 	case iRule:
 		r := f.rect(it.rect)
 		r.Max.Y = r.Min.Y + line
 		draw.Draw(dst, r, image.NewUniform(ruleColor), image.Point{}, draw.Over)
+	case iZone:
+		if stands == posePressed {
+			pushIn(dst, f.rect(it.rect), sink) // the seal
+		}
 	case iPlate:
 		r := f.rect(it.rect)
 		draw.Draw(dst, r, image.NewUniform(color.RGBA{15, 8, 23, 240}), image.Point{}, draw.Over)
@@ -263,33 +315,77 @@ func (a *app) draw(dst *image.RGBA, it item) {
 	case iWord:
 		w := it.word.letters(it.text, hot)
 		half, y := w.Width()/2, float64(it.word.y)
+		w.Lifted = w.Flat && stands == poseHot
+		if stands == posePressed {
+			w.Colors, w.Pressed = dimmed(w.Colors, pressedLight), true
+		}
 		if u := it.line; u.thick > 0 {
+			if w.Lifted {
+				u.thick++ // a link under the pointer
+			}
 			under := image.Rectangle{Min: f.at(it.word.x-half, y+u.down), Max: f.at(it.word.x+half, y+u.down+u.thick)}
 			under.Max.Y = max(under.Max.Y, under.Min.Y+1)
-			fill(dst, under, w.Colors[1])
+			fill(dst, under.Add(down), w.Colors[1])
 		}
 		w.Scale *= f.scale
 		f.once(faceKey{word: w}, func() drawing {
 			pic, at := w.Draw()
 			return drawing{pic, at}
-		}).lay(dst, f.at(it.word.x-half, y))
+		}).lay(dst, f.at(it.word.x-half, y).Add(down))
 	case iLogo:
 		if it.pic == nil {
 			return // it is being read
 		}
 		grow := 1.0
-		if hot {
+		if stands == poseHot {
 			grow = 1.04
 		}
 		middle, wide := float64(it.rect.Min.X+it.rect.Max.X)/2, float64(it.rect.Dx())*grow
-		f.once(faceKey{pic: it.pic, hot: hot}, func() drawing {
+		f.once(faceKey{pic: it.pic, pose: stands}, func() drawing {
 			pic := scaled(it.pic, wide*f.scale/float64(it.pic.Rect.Dx()))
-			if hot {
+			switch stands {
+			case poseHot:
 				lighten(pic, 1.2)
+			case posePressed:
+				lighten(pic, pressedLight)
+				return pressedShade(pic, f.scale)
 			}
 			return shaded(pic, f.scale)
-		}).lay(dst, f.at(middle-wide/2, float64(it.rect.Min.Y)-float64(it.rect.Dy())*(grow-1)/2))
+		}).lay(dst, f.at(middle-wide/2, float64(it.rect.Min.Y)-float64(it.rect.Dy())*(grow-1)/2).Add(down))
 	}
+}
+
+// pushIn moves the round face that fills r down by sink pixels and takes from
+// its light; the rim it leaves above lies in shadow.
+func pushIn(dst *image.RGBA, r image.Rectangle, sink int) {
+	face := image.NewRGBA(r)
+	draw.Draw(face, r, dst, r.Min, draw.Src)
+	middle, radius := r.Min.Add(r.Max).Div(2), r.Dx()/2
+	in := func(x, y int) bool { return (x-middle.X)*(x-middle.X)+(y-middle.Y)*(y-middle.Y) <= radius*radius }
+	for y := r.Min.Y; y < r.Max.Y+sink; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			var c color.RGBA
+			by := pressedLight
+			switch {
+			case in(x, y-sink):
+				c = face.RGBAAt(x, y-sink)
+			case in(x, y):
+				c, by = face.RGBAAt(x, y), by/2
+			default:
+				continue
+			}
+			c.R, c.G, c.B = uint8(float64(c.R)*by), uint8(float64(c.G)*by), uint8(float64(c.B)*by)
+			dst.SetRGBA(x, y, c)
+		}
+	}
+}
+
+// dimmed are the colours at by of their light.
+func dimmed(c starterart.Colors, by float64) starterart.Colors {
+	for i := range c {
+		c[i].R, c[i].G, c[i].B = uint8(float64(c[i].R)*by), uint8(float64(c[i].G)*by), uint8(float64(c[i].B)*by)
+	}
+	return c
 }
 
 // look names the colours of a word.
@@ -321,10 +417,10 @@ var lookColors = [...][2]starterart.Colors{
 	lookTeal:  {{{234, 255, 251, 255}, {127, 214, 210, 255}, {35, 117, 124, 255}}, {{255, 255, 255, 255}, {185, 251, 245, 255}, {63, 169, 174, 255}}},
 	lookGrey:  {{{207, 204, 214, 255}, {146, 142, 156, 255}, {87, 83, 96, 255}}, {{255, 255, 255, 255}, {226, 222, 236, 255}, {154, 149, 168, 255}}},
 	lookPale:  {{{255, 255, 255, 255}, {246, 236, 248, 255}, {233, 217, 238, 255}}, {{255, 253, 232, 255}, {255, 232, 140, 255}, {255, 181, 46, 255}}},
-	lookInk:   {ink(43, 26, 12), ink(179, 51, 26)},
-	lookDim:   {ink(74, 52, 20), ink(179, 51, 26)},
-	lookRed:   {ink(122, 31, 16), ink(179, 51, 26)},
-	lookAlarm: {ink(168, 30, 10), ink(179, 51, 26)},
+	lookInk:   {ink(43, 26, 12), ink(206, 66, 22)},
+	lookDim:   {ink(74, 52, 20), ink(206, 66, 22)},
+	lookRed:   {ink(122, 31, 16), ink(206, 66, 22)},
+	lookAlarm: {ink(168, 30, 10), ink(206, 66, 22)},
 	lookSeal:  {ink(255, 214, 120), ink(255, 214, 120)},
 	lookBad:   {{{255, 208, 192, 255}, {255, 154, 128, 255}, {224, 106, 80, 255}}, {{255, 208, 192, 255}, {255, 154, 128, 255}, {224, 106, 80, 255}}},
 }
@@ -378,16 +474,24 @@ func (d drawing) lay(dst *image.RGBA, p image.Point) {
 
 // shaded is pic over a soft shadow of itself, held by its corner.
 func shaded(pic *image.RGBA, scale float64) drawing {
-	r, down := max(1, int(2.5*scale)), int(3*scale)
-	out := shadowOf(pic, r, down)
+	return shadedBy(pic, max(1, int(2.5*scale)), int(3*scale), 4.0/5)
+}
+
+// pressedShade is pic held down: its shadow closer and darker.
+func pressedShade(pic *image.RGBA, scale float64) drawing {
+	return shadedBy(pic, max(1, int(1.5*scale)), int(scale), 19.0/20)
+}
+
+func shadedBy(pic *image.RGBA, r, down int, dark float64) drawing {
+	out := shadowOf(pic, r, down, dark)
 	at := image.Pt(2*r, 2*r)
 	drawing{pic: pic}.lay(out, at)
 	return drawing{out, at}
 }
 
 // shadowOf is the dark shape of pic blurred over r pixels twice and moved down,
-// with a margin of 2*r around it.
-func shadowOf(pic *image.RGBA, r, down int) *image.RGBA {
+// with a margin of 2*r around it; dark is how much of the shape it keeps.
+func shadowOf(pic *image.RGBA, r, down int, dark float64) *image.RGBA {
 	w, h := pic.Rect.Dx()+4*r, pic.Rect.Dy()+4*r+down
 	in := make([]int, w*h)
 	for y := range pic.Rect.Dy() {
@@ -418,7 +522,7 @@ func shadowOf(pic *image.RGBA, r, down int) *image.RGBA {
 	}
 	out := image.NewRGBA(image.Rect(0, 0, w, h))
 	for i, v := range in {
-		out.Pix[4*i+3] = uint8(v * 4 / 5)
+		out.Pix[4*i+3] = uint8(float64(v) * dark)
 	}
 	return out
 }

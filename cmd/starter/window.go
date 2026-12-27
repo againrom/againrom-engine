@@ -33,6 +33,10 @@ type window struct {
 	size  widgetkit.WindowSize
 	still int
 	title string // the window's, as last set
+	warm  bool   // the click was made ready
+	// pointed is where the pointer was when its shape was last asked for.
+	pointed image.Point
+	shape   pointerShape
 }
 
 // desktop is the window system the starter ends in: the call that gives the
@@ -56,6 +60,9 @@ func runWindow(a *app) error {
 	if a.deps.pathDialog == nil {
 		a.deps.pathDialog = pathdialog.Show
 	}
+	if a.deps.click == nil {
+		a.deps.click = newClicker()
+	}
 	w := &window{a: a, repeat: backspaceRepeat}
 	w.name()
 	widgetkit.ApplyWindowRow(starterWindow)
@@ -68,6 +75,14 @@ func runWindow(a *app) error {
 	}
 	return desktop.run(w)
 }
+
+// pressKey is a key that presses the choice reached.
+type pressKey struct {
+	key ebiten.Key
+	by  pressBy
+}
+
+var pressKeys = []pressKey{{ebiten.KeyEnter, byEnter}, {ebiten.KeyNumpadEnter, byEnter}, {ebiten.KeySpace, bySpace}}
 
 // backspaceRepeat is the launcher's row of the key repeat: Backspace alone,
 // again after half a second and then fifteen times a second.
@@ -87,13 +102,20 @@ func (w *window) Update() error {
 		return nil
 	}
 	a.poll()
+	if !w.warm {
+		w.warm = true
+		a.warmSound()
+	}
 	w.fitPage()
 	a.point(w.cursor())
 	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
-		a.click(w.cursor())
-		if a.folderDialogResults != nil {
-			return nil
-		}
+		a.press(w.cursor())
+	}
+	if !ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) {
+		a.release(w.cursor())
+	}
+	if a.folderDialogResults != nil {
+		return nil
 	}
 	if _, dy := ebiten.Wheel(); dy != 0 {
 		a.wheel(widgetkit.LauncherList.WheelStep(widgetkit.Notches(dy)))
@@ -108,8 +130,15 @@ func (w *window) Update() error {
 	if erase || inpututil.IsKeyJustPressed(ebiten.KeyBackspace) {
 		a.backspace()
 	}
-	if inpututil.IsKeyJustPressed(ebiten.KeyEnter) || inpututil.IsKeyJustPressed(ebiten.KeyNumpadEnter) {
-		a.enter()
+	for _, k := range pressKeys {
+		if inpututil.IsKeyJustPressed(k.key) {
+			a.keyDown(k.by)
+		}
+	}
+	for _, by := range []pressBy{byEnter, bySpace} {
+		if !slices.ContainsFunc(pressKeys, func(k pressKey) bool { return k.by == by && ebiten.IsKeyPressed(k.key) }) {
+			a.keyUp(by)
+		}
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
 		a.escape()
@@ -131,12 +160,30 @@ func (w *window) Update() error {
 			a.page(by)
 		}
 	}
+	w.shapePointer()
 	w.name()
 	if a.closing {
 		return ebiten.Termination
 	}
 	w.place()
 	return nil
+}
+
+var cursorShapes = [...]ebiten.CursorShapeType{
+	shapeArrow: ebiten.CursorShapeDefault, shapeHand: ebiten.CursorShapePointer, shapeCaret: ebiten.CursorShapeText,
+}
+
+// shapePointer gives the pointer the shape of what is under it.
+func (w *window) shapePointer() {
+	p := w.cursor()
+	if p == w.pointed && !w.a.dirty {
+		return
+	}
+	w.pointed = p
+	if s := w.a.shapeAt(p); s != w.shape {
+		w.shape = s
+		ebiten.SetCursorShape(cursorShapes[s])
+	}
 }
 
 // name puts the title of the window into the starter's language.

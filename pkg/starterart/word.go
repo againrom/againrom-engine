@@ -26,14 +26,27 @@ const (
 	shadowDown  = 1.4
 )
 
+// A word held down keeps its shadow close and dark. Flat letters have one only
+// under the pointer and held down, faint and no wider than themselves.
+var (
+	pressedShadow = color.RGBA{0x0d, 0x02, 0x16, 0xe0}
+	flatLifted    = color.RGBA{0x2b, 0x1a, 0x0c, 0x58}
+	flatPressed   = color.RGBA{0x2b, 0x1a, 0x0c, 0x70}
+)
+
+const pressedDown = 0.5
+
 // Word is a line in the starter's own letters: Scale pixels to one of the
 // letters' grid, in strokes Pen wide there. Flat letters lie on paper: they have
-// no dark edge and no shadow.
+// no dark edge and no shadow. A Lifted flat word stands above the paper, a
+// Pressed one is held down on what it lies on.
 type Word struct {
 	Text       string
 	Scale, Pen float64
 	Colors     Colors
 	Flat       bool
+	Lifted     bool
+	Pressed    bool
 }
 
 // letterOf is the letter r is drawn with, the question mark for one the table
@@ -91,15 +104,24 @@ func (w Word) Draw() (*image.RGBA, image.Point) {
 		return near[y*size.X+x]
 	}
 	pic := image.NewRGBA(image.Rectangle{Max: size})
-	right, down := int(math.Round(shadowRight*k)), int(math.Round(shadowDown*k))
+	right, below, shade := shadowRight, shadowDown, wordShadow
+	if w.Pressed {
+		right, below, shade = shadowRight*pressedDown/shadowDown, pressedDown, pressedShadow
+	}
+	dx, dy := int(math.Round(right*k)), int(math.Round(below*k))
 	for y := range size.Y {
 		face := w.Colors.at((float64(y-at.Y) + 14.5*k) / (16.5 * k))
 		for x := range size.X {
 			d := from(x, y)
 			o := pic.Pix[pic.PixOffset(x, y):]
-			if !w.Flat {
-				over(o, wordShadow, cover(reach-from(x-right, y-down)))
+			switch {
+			case !w.Flat:
+				over(o, shade, cover(reach-from(x-dx, y-dy)))
 				over(o, wordEdge, cover((w.Pen+edgeWider)/2*k-d))
+			case w.Pressed:
+				over(o, flatPressed, cover(w.Pen/2*k-from(x-dx, y-dy)))
+			case w.Lifted:
+				over(o, flatLifted, cover(w.Pen/2*k-from(x-dx, y-dy)))
 			}
 			over(o, face, cover(w.Pen/2*k-d))
 		}

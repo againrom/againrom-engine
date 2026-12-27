@@ -689,7 +689,7 @@ func TestWheelAndKeysScrollTheList(t *testing.T) {
 	if want(1); a.front.hot != (action{aToggleMod, 4}) {
 		t.Fatalf("the key went to %+v", a.front.hot)
 	}
-	if a.enterHot(); !a.s.modEnabled(0, "e") {
+	if a.enter(); !a.s.modEnabled(0, "e") {
 		t.Fatal("Enter did not tick the row reached")
 	}
 }

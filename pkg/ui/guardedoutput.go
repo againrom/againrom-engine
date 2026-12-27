@@ -10,9 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/ebitengine/oto/v3"
-
-	"againrom/pkg/audio"
+	"againrom/pkg/ui/sounddevice"
 )
 
 // soundDevice is the sound library's device: the part guardedOutput drives.
@@ -36,7 +34,7 @@ type soundPlayer interface {
 	Seek(int64, int) (int64, error)
 }
 
-type otoDevice struct{ *oto.Context }
+type otoDevice struct{ sounddevice.Device }
 
 func (d otoDevice) NewPlayer(src io.Reader) soundPlayer { return d.Context.NewPlayer(src) }
 
@@ -110,13 +108,11 @@ func (o *guardedOutput) start() {
 }
 
 func openSoundDevice() (soundDevice, error) {
-	ctx, ready, err := oto.NewContext(&oto.NewContextOptions{
-		SampleRate: audio.DeviceRate, ChannelCount: 2, Format: oto.FormatSignedInt16LE})
-	if err != nil {
+	device, err := sounddevice.Open()
+	if device.Context == nil {
 		return nil, err
 	}
-	<-ready
-	return otoDevice{ctx}, ctx.Err()
+	return otoDevice{device}, err
 }
 
 // arrive gives the output its open device.

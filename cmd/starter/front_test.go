@@ -118,6 +118,11 @@ func TestFrontPageStates(t *testing.T) {
 					t.Errorf("%s: %d logos", at, titles)
 				}
 				want := len(frontRows) + frontGameCount + len(locale.All())
+				for _, row := range frontRows {
+					if len(set) == 0 && row.games {
+						want-- // grey: no choice
+					}
+				}
 				if a.render(); len(a.choices()) != want {
 					t.Errorf("%s: choices %v", at, a.choices())
 				}
@@ -139,9 +144,9 @@ func TestFrontPageStates(t *testing.T) {
 							ok = asked == caption(lang, cNameTheFolder, caption(lang, frontGames[act.i].name))
 						}
 					case aFrontMods, aFrontMissions:
-						ok = none && a.status == caption(lang, cNameGame) || !none && a.view == map[actionKind]viewKind{aFrontMods: viewMods, aFrontMissions: viewMissions}[act.kind]
+						ok = !none && a.view == map[actionKind]viewKind{aFrontMods: viewMods, aFrontMissions: viewMissions}[act.kind]
 					case aFrontEditor:
-						ok = none && a.status == caption(lang, cNameGame) || len(set) == 1 && len(r.fakes.started) == 1 || len(set) == 2 && a.front.asked
+						ok = len(set) == 1 && len(r.fakes.started) == 1 || len(set) == 2 && a.front.asked
 					case aFrontSettings:
 						ok = a.view == viewSettings
 					case aLanguage:

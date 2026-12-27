@@ -130,7 +130,7 @@ Paths are relative to the repository root. A `*` stands for the rest of a file n
 | Screen art | `pkg/screenart`, `pkg/render/menu`, `pkg/render/backdrop` |
 | Tips and tooltips | `pkg/ui/tooltip*.go`, `pkg/ui/tip*.go`, `pkg/game/tips.go`, `pkg/game/tipstore.go` |
 | Menus and options | `pkg/ui/gamemenu*.go`, `pkg/ui/gameoptions*.go`, `pkg/ui/soundoptions*.go`, `pkg/game/gameoptions*.go` |
-| Sound and music | `pkg/audio`, `pkg/ui/sound*.go`, `pkg/ui/music*.go`, `pkg/ui/ambient*.go`, `pkg/game/sound*.go`, `pkg/game/music*.go` |
+| Sound and music | `pkg/audio`, `pkg/ui/sounddevice`, `pkg/ui/sound*.go`, `pkg/ui/music*.go`, `pkg/ui/ambient*.go`, `pkg/game/sound*.go`, `pkg/game/music*.go` |
 | Cutscenes | `pkg/game/cutscene*.go`, `pkg/ui/cutscene*.go`, `pkg/video` |
 | Cheat line and chat commands | `pkg/game/cheats.go`, `pkg/game/chatcommands.go`, `pkg/sim/cheats.go`, `pkg/ui/cheatinput.go` |
 

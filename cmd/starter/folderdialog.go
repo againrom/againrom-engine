@@ -68,6 +68,7 @@ func (a *app) chooseFolder(c folderChoice) {
 		a.folderDialogFailed(c, pathdialog.ErrUnavailable)
 		return
 	}
+	a.endPress()
 	results := make(chan folderDialogResult, 1)
 	a.folderDialogResults = results
 	a.deps.async(func() {
