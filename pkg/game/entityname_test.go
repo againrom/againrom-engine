@@ -86,8 +86,8 @@ func TestSnapshotCarriesTheEntitysOwnClassName(t *testing.T) {
 		sim.Entity{ID: 4, X: 4, Y: 1, Class: nameNobody, TypeID: nameNobody, HP: 100, MaxHP: 100},
 	)
 
-	if len(draws) != 4 {
-		t.Fatalf("the snapshot carries %d entries, want 4", len(draws))
+	if _, found := draws[4]; found || len(draws) != 3 {
+		t.Fatalf("the snapshot must carry only the three walkers, got %v", draws)
 	}
 
 	for _, tc := range []struct {
@@ -99,7 +99,6 @@ func TestSnapshotCarriesTheEntitysOwnClassName(t *testing.T) {
 		{1, walkerCaption, "a live unit carries its own installed caption", false},
 		{2, walkerCaption, "a DOWNED unit is drawn as a body and is still a walker", true},
 		{3, walkerCaption, "a DEAD unit is drawn as a body and is still a walker", true},
-		{4, "", "an id naming no class carries the empty name", false},
 	} {
 		got := draws[tc.id]
 		if got.name != tc.want {

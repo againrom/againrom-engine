@@ -413,6 +413,7 @@ func (mw *mapWorld) restoreApplicationState(s *SnapshotApplicationState, origina
 		mw.applicationState = s
 		return nil
 	}
+	mw.projectSavedSelection(&s.View)
 	if err := mw.view.RestoreSaveApplication(s.View); err != nil {
 		return err
 	}

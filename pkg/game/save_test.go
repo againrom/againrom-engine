@@ -828,6 +828,7 @@ func TestEveryMapWorldFieldIsRuled(t *testing.T) {
 		"pressEnded":        true,
 		"playerColours":     true,
 		"authoredNames":     true,
+		"records":           true,
 		"cheats":            true,
 		"visualLocalNext":   true,
 		"fame":              true,

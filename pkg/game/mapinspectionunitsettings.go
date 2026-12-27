@@ -83,7 +83,7 @@ func (s *mapInspectionEdits) unitWorld(c *inspectionUnitViews) (*mapWorld, *alm.
 	}
 	mw := started.view
 	mw.authoredNames[namedUnit] = c.names
-	c.entities = mw.entityDraws()
+	c.entities = mw.projectEntities(drawForEditor)
 	// The same builder without the names page is the name an empty field
 	// leaves the unit.
 	mw.authoredNames, c.kindNames = placedNames{}, make(map[int]string, len(c.entities))

@@ -695,10 +695,10 @@ func TestEntityStandsOnItsOwnUnitsMarkerCellAtTickZero(t *testing.T) {
 // viewer IS the seam's slice, one call apart, so this pins the resolution at
 // its seam. Art is the bundle's OWN ENTRY — pointer identity, the one the
 // texture cache downstream keys by — exactly where that entry holds a
-// frame; a frameless entry (an excluded class — AC-4's class with no art),
-// an id naming no class (AC-4's other square) and a nil bundle all cross as
-// nil art AND nil frame, because at this seam every one of them draws the
-// same square; the cells ride beside unchanged; and resolving reads the
+// frame. A frameless entry (AC-4) and a nil bundle still give nil art
+// and nil frame. For an absent record, the type decides whether AC-4's
+// square remains. A creature leaves no entry. A hero keeps its cell and
+// takes its body from equipment. Resolution reads the
 // world without touching it.
 //
 // Since 0024 T5 the frame beside the art is the LIVE tick-0 selection, and
@@ -746,21 +746,23 @@ func TestEntityDrawsHandArtExactlyWhereTheBundleHoldsAFrame(t *testing.T) {
 		}
 	}
 
-	// The partial bundle: entity 0 keeps its frame; entity 1's class holds a
-	// FRAMELESS entry — the excluded class; entities 2 and 3 name no class in
-	// this bundle at all. The last three all cross as nil.
+	// Entity 0 keeps its frame. Class 7 exists but has no frames. Classes
+	// 21 and 34 are both absent. Only 34 belongs to the range that takes
+	// its body from equipment and needs no class record.
 	partial := &terrain.UnitSet{Classes: map[int32]*terrain.UnitClass{
 		3: full.Classes[3],
 		7: {Width: 31, Height: 31, CenterX: 15, CenterY: 29}, // no Frames
 	}}
 	draws = seamDraws(world, partial)
+	if len(draws) != 3 || draws[0].ID != 0 || draws[1].ID != 1 || draws[2].ID != 3 {
+		t.Fatalf("partial registry must keep ids 0, 1 and 3, got %v", draws)
+	}
 	if want := partial.Classes[3]; draws[0].Art != want {
 		t.Errorf("entity 0's art = %p under the partial bundle, want %p", draws[0].Art, want)
 	}
-	for i, label := range map[int]string{1: "a frameless entry", 2: "an id naming no class", 3: "an id naming no class"} {
-		if draws[i].Art != nil || draws[i].Frame != nil {
-			t.Errorf("entity %d (%s) crossed with art %p frame %p, want both nil — the square is its draw (FR-4)",
-				i, label, draws[i].Art, draws[i].Frame)
+	for _, draw := range draws[1:] {
+		if draw.Art != nil || draw.Frame != nil {
+			t.Errorf("entity %d crossed with art %p frame %p, want both nil", draw.ID, draw.Art, draw.Frame)
 		}
 	}
 

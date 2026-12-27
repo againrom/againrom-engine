@@ -282,6 +282,8 @@ func TestStructureNameReachesTheGameAndSurvivesSAV(t *testing.T) {
 		f := variableExtentFront(t, []synth.ALMObject{{X: 5 << 8, Y: 5 << 8, Kind: 1, Field12: 7}, {X: 8 << 8, Y: 8 << 8, Kind: 1, Field12: 9}, {X: 10 << 8, Y: 8 << 8, Kind: 1}})
 		g := currentPoolFixtureFront(t, 91)
 		g.Table.Buildings, f.Table, f.Humans, f.Campaign = f.Table.Buildings, g.Table, g.Humans, g.Campaign
+		f.Structures = &terrain.StructureSet{}
+		f.Structures.Classes[1] = &terrain.StructureClass{ID: 1}
 		f.Archives.Containers.Overlay(structureNamesSource.at(10).path, func() ([]byte, error) { return []byte("0=Nobody\r\n7=Old Tower\r\n"), nil })
 		return f
 	}

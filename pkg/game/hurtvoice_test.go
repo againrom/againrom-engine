@@ -108,7 +108,7 @@ func hurtVoiceFight(t *testing.T, hero sim.Entity, fig figureID, damage, charge 
 	if err != nil {
 		t.Fatal(err)
 	}
-	mw := newMapWorld(w, nil, &terrain.UnitSet{Classes: map[int32]*terrain.UnitClass{1: art, hero.Class: art}}, v)
+	mw := newMapWorld(w, nil, &terrain.UnitSet{Classes: map[int32]*terrain.UnitClass{1: art, hero.Class: art, hero.TypeID: art}}, v)
 	mw.sounds = hurtVoiceClasses
 	if fig != (figureID{}) {
 		mw.figures = map[sim.EntityID]figureID{hero.ID: fig}
@@ -240,7 +240,7 @@ func TestEachHumanTakesTheBankOfItsOwnSexAndClass(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mw := newMapWorld(w, nil, &terrain.UnitSet{}, v)
+	mw := newMapWorld(w, nil, nil, v)
 	mw.sounds, mw.figures = hurtVoiceClasses, figures
 	for _, d := range mw.entityDraws() {
 		p := people[d.ID]

@@ -152,6 +152,7 @@ type mapWorld struct {
 	localSlot      uint32
 	sched          [][]sim.Command
 	units          *terrain.UnitSet
+	records        map[clientRecord]clientRecordState
 	view           *ui.Viewer
 	scene          int
 	prev           map[sim.EntityID]image.Point
@@ -5303,6 +5304,9 @@ func (mw *mapWorld) structureDraws() []ui.MapStructure {
 	structures, relations := mw.world.Structures(), mw.world.Relations()
 	out := mw.structureStateScratch[:0]
 	for _, s := range structures {
+		if !mw.admitRecord(ui.InspectionStructure, int32(byte(s.Kind))) {
+			continue
+		}
 		admit := interface{ Usable() bool }(s)
 		if mw.world.VisitsBuildings() || sim.PointerKind(s.Kind) {
 			admit = worldAdmission{mw.world, s}
@@ -5542,7 +5546,18 @@ func shotPoint(from, to image.Point, num, den int) image.Point {
 	}
 }
 
+type unitProjection uint8
+
+const (
+	drawForPlay unitProjection = iota
+	drawForEditor
+)
+
 func (mw *mapWorld) entityDraws() []ui.MapEntity {
+	return mw.projectEntities(drawForPlay)
+}
+
+func (mw *mapWorld) projectEntities(target unitProjection) []ui.MapEntity {
 	var classes map[int32]*terrain.UnitClass
 	if mw.units != nil {
 		classes = mw.units.Classes
@@ -5854,7 +5869,7 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 	kept := draws[:0]
 	for i := range ents {
 		e := &ents[i]
-		if !mw.drawable(e) {
+		if target != drawForEditor && !mw.drawable(e) {
 			continue
 		}
 		draw := draws[i]
@@ -6163,7 +6178,7 @@ type damageTickEvent struct {
 // return and an invisible actor the local participant does not detect
 // (MAGIC-ACTOR-066).
 func (mw *mapWorld) drawable(e *sim.Entity) bool {
-	return !e.OffMap && (e.Alive() || !e.InLife(sim.LifeConsumed)) && !mw.world.InvisibleTo(e.ID, mw.localSlot)
+	return mw.admitUnitRecord(e) && !e.OffMap && (e.Alive() || !e.InLife(sim.LifeConsumed)) && !mw.world.InvisibleTo(e.ID, mw.localSlot)
 }
 
 // observeDamage retains application order and the raw tick for delivery.

@@ -138,14 +138,14 @@ func (mw *mapWorld) cheatPlayerName(owner uint32) string {
 func (mw *mapWorld) observeTriggerTraces(traces []sim.TriggerTrace) {
 	for _, t := range traces {
 		if mw.cheats.scriptTrace && !t.Unannounced {
-			mw.traceLine("Script: Trigger %d ( %d ifs, %d instants ).", t.Index, t.Conditions, t.Actions)
+			mw.traceLine(ui.MessageWhite, consoleLineLife, "Script: Trigger %d ( %d ifs, %d instants ).", t.Index, t.Conditions, t.Actions)
 		}
 		for _, in := range t.Instants {
 			if mw.cheats.scriptTrace {
-				mw.traceLine("Script: Instant %d ( type: %d ).", in.Index, in.Op)
+				mw.traceLine(ui.MessageWhite, consoleLineLife, "Script: Instant %d ( type: %d ).", in.Index, in.Op)
 			}
 			if in.Bad && mw.cheats.turnTrace {
-				mw.traceLine("Script: Bad instant %d.", in.Op)
+				mw.traceLine(ui.MessageWhite, consoleLineLife, "Script: Bad instant %d.", in.Op)
 			}
 		}
 	}
@@ -158,12 +158,12 @@ func (mw *mapWorld) observeTurnTime(spent time.Duration) {
 	c.turns++
 	c.turnSum += spent
 	if c.turnTrace {
-		mw.traceLine("Stats: last turn - %d, average: %d.", spent.Milliseconds(), (c.turnSum / time.Duration(c.turns)).Milliseconds())
+		mw.traceLine(ui.MessageWhite, consoleLineLife, "Stats: last turn - %d, average: %d.", spent.Milliseconds(), (c.turnSum / time.Duration(c.turns)).Milliseconds())
 	}
 }
 
-func (mw *mapWorld) traceLine(format string, args ...any) {
-	mw.view.PostMessage(fmt.Sprintf(format, args...), ui.MessageWhite, consoleLineLife)
+func (mw *mapWorld) traceLine(ink ui.MessageInk, life time.Duration, format string, args ...any) {
+	mw.view.PostMessage(fmt.Sprintf(format, args...), ink, life)
 }
 
 // cheatMessage posts one line of a debug letter.

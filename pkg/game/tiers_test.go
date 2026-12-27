@@ -106,8 +106,8 @@ func TestTheTierColumnReachesTheDrawnFrame(t *testing.T) {
 	mw := mustOpenMapWorld(t, m, tierTable(), set, worldFixtureViewer(t, m))
 
 	draws := mw.entityDraws()
-	if len(draws) != len(m.Units) {
-		t.Fatalf("%d draws for %d placements", len(draws), len(m.Units))
+	if len(draws) != 4 || draws[0].ID != 3 {
+		t.Fatalf("want the hero type and the three tier placements, got %v", draws)
 	}
 	first, third, npc := draws[len(draws)-3], draws[len(draws)-2], draws[len(draws)-1]
 
@@ -159,8 +159,8 @@ func TestTheTierSurvivesTheCorpseSubstitution(t *testing.T) {
 		t.Fatal("the fixture entity would not die")
 	}
 
-	d := mw.entityDraws()[dead]
-	if d.Frame == nil {
+	d, ok := mw.view.EntityOf(uint32(dead))
+	if !ok || d.Frame == nil {
 		t.Fatal("the corpse crossed with no frame")
 	}
 	// The DEATH arm must be the one that drew it: a descriptor the death

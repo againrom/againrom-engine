@@ -22,6 +22,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [BASE] On custom maps, creatures and buildings of unknown types no longer appear on the minimap or respond to clicks.
 - [ROM1] After loading a town save with identical potions in separate stacks, you can sell the stack you choose.
 - [ROM1] When a map shop has two equal stacks, returned goods once again join the first matching stack.
 - [ROM1] Loading a damaged save with a missing or invalid step before an attack now reports the error before play resumes.

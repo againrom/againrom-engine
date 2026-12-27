@@ -84,7 +84,7 @@ func TestARepliesBankIsTheBankItsWoundsUse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mw := newMapWorld(w, nil, &terrain.UnitSet{}, v)
+	mw := newMapWorld(w, nil, nil, v)
 	mw.figures = figures
 	mw.mission = &missionNotices{guarded: guarded}
 	draws := map[uint32]ui.MapEntity{}

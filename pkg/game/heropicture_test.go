@@ -258,14 +258,14 @@ func TestAStartedMissionDrawsItsMemberFromTheResolvedBody(t *testing.T) {
 	if d.Frame == nil || d.Frame.Width != 7 || d.Frame.Height != 2 {
 		t.Errorf("the member draws %+v, want a frame of the body's sheet (7x2)", d.Frame)
 	}
-	// Every unit the MAP placed still draws its own class record's art, which
-	// for this fixture's placements is no art at all — they resolve to no class.
+	// The two map placements have no class record in this fixture. Neither
+	// can take the party member's body or appear in the view without a body.
 	for _, e := range ms.World.Entities() {
 		if e.ID == ms.Start.IDs[0] {
 			continue
 		}
-		if got := pictureDraw(t, mw, e.ID); got.Art == &body {
-			t.Errorf("map-placed entity %d drew the party member's body", e.ID)
+		if _, ok := mw.view.EntityOf(uint32(e.ID)); ok {
+			t.Errorf("map-placed entity %d appeared without a record", e.ID)
 		}
 	}
 }

@@ -21,7 +21,9 @@ func TestUnitPaletteAndStoneShareTheIndexedBlit(t *testing.T) {
 		{"pkg/ui/statics.go", "stoneImage", "spritePixels"},
 		{"pkg/ui/spritetint.go", "tintedPixels", "spritePixels"},
 		{"pkg/ui/headless_art.go", "headlessSpritePixels", "RGBALit"},
-		{"pkg/game/world.go", "entityDraws", "ownerFrame"},
+		{"pkg/game/world.go", "entityDraws", "projectEntities"},
+		{"pkg/game/mapinspectionunitsettings.go", "unitWorld", "projectEntities"},
+		{"pkg/game/world.go", "projectEntities", "ownerFrame"},
 		{"pkg/game/world.go", "ownerFrame", "repalette"},
 	} {
 		raw, err := readSource(filepath.Join(root, row.file))
