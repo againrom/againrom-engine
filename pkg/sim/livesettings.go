@@ -87,17 +87,20 @@ func (w *World) setLive(actor EntityID, field, v int32) {
 	}
 }
 
-func (w *World) askRule(kind rules.EventKind, d rules.Decision, e rules.Event) int64 {
+func (w *World) askRule(kind rules.EventKind, d rules.Decision, e rules.Event) (int64, rules.Change) {
 	var change rules.Change
 	if len(w.rules.LiveFields()) > 0 {
 		e.Read = func(field int32) int32 { return w.LiveValue(EntityID(e.Hero.ID), field) }
 		e.Change = &change
 	}
 	n := w.ruleCalls.Ask(kind, d, e)
+	return n, change
+}
+
+func (w *World) applyRuleChange(hero EntityID, change rules.Change) {
 	if change.Set {
-		w.setLive(EntityID(e.Hero.ID), change.Field, change.Value)
+		w.setLive(hero, change.Field, change.Value)
 	}
-	return n
 }
 
 func (w *World) SeatLiveSettings(rows []LiveSetting) error {
