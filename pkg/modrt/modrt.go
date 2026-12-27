@@ -83,6 +83,12 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 		}
 		return Result{Rules: rules.Default(), Set: mod.Set{Base: base}}, nil
 	}
+	dirs := make([]string, 0, len(mods))
+	for _, m := range mods {
+		dirs = append(dirs, m.Dir)
+	}
+	release := mod.Hold(dirs)
+	defer release()
 	ordering := mods
 	if opt.Authoring {
 		if len(mods) != 1 {

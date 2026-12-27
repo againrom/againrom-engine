@@ -59,13 +59,19 @@ func looksPacked(name string) bool {
 type Tree struct {
 	path   string
 	packed *packedTree
-	draft  bool // the editor's reading, see Draft
+	draft  bool      // the editor's reading, see Draft
+	view   *treeView // the held view of a folder's files, see Hold
+	held   string    // the stamp of the hold this tree belongs to; "" when not held
 }
 
 // OpenTree opens the mod at path: a folder, or a packed mod's RES file. A
 // path that is not a regular file is read as a folder, so a missing folder
-// fails where it is read, as before.
+// fails where it is read, as before. While a hold covers path, it answers the
+// held tree.
 func OpenTree(path string) (Tree, error) {
+	if t, ok := heldView(path); ok {
+		return t, nil
+	}
 	st, err := os.Stat(path)
 	if err != nil || !hostfile.IsFile(st) {
 		return Tree{path: path}, nil
@@ -113,7 +119,12 @@ func (t Tree) Packed() bool { return t.packed != nil }
 // name first, then a name equal under namefold.ModTree. A name the listing
 // does not hold under that rule is not found, whatever the host's own folding
 // would open, so a folder and its pack answer one way.
-func (t Tree) host(name string) (string, error) { return t.hostIn(name, listDir) }
+func (t Tree) host(name string) (string, error) {
+	if t.view != nil {
+		return t.hostIn(name, t.view.readDir)
+	}
+	return t.hostIn(name, listDir)
+}
 
 // hostIn is host over the listings list answers.
 func (t Tree) hostIn(name string, list func(string) ([]fs.DirEntry, error)) (string, error) {
@@ -162,7 +173,7 @@ func (t Tree) ReadFile(name string) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		return os.ReadFile(h)
+		return t.view.readFile(h)
 	}
 	return t.packed.readFile(name)
 }
@@ -177,7 +188,7 @@ func (t Tree) Stat(name string) (fs.FileInfo, error) {
 		if err != nil {
 			return nil, err
 		}
-		return os.Stat(h)
+		return t.view.stat(h)
 	}
 	return t.packed.stat(name)
 }
@@ -192,7 +203,7 @@ func (t Tree) Lstat(name string) (fs.FileInfo, error) {
 		if err != nil {
 			return nil, err
 		}
-		return os.Lstat(h)
+		return t.view.lstat(h)
 	}
 	return t.packed.stat(name)
 }
@@ -207,17 +218,20 @@ func (t Tree) ReadDir(name string) ([]fs.DirEntry, error) {
 		if err != nil {
 			return nil, err
 		}
-		return os.ReadDir(h)
+		return t.view.readDir(h)
 	}
 	return t.packed.readDir(name)
 }
 
 // FS is the tree as a file system rooted at the mod's top.
 func (t Tree) FS() fs.FS {
-	if t.packed == nil {
-		return os.DirFS(t.path)
+	if t.packed != nil {
+		return t.packed
 	}
-	return t.packed
+	if t.view != nil {
+		return &viewFS{root: t.path, view: t.view}
+	}
+	return os.DirFS(t.path)
 }
 
 // WalkDir walks the whole tree in name order, giving fn each relative slash
@@ -225,6 +239,9 @@ func (t Tree) FS() fs.FS {
 func (t Tree) WalkDir(fn fs.WalkDirFunc) error {
 	if t.packed != nil {
 		return fs.WalkDir(t.packed, ".", fn)
+	}
+	if t.view != nil {
+		return walkView(t.path, t.view, fn)
 	}
 	return filepath.WalkDir(t.path, func(p string, d fs.DirEntry, err error) error {
 		rel, rerr := filepath.Rel(t.path, p)
@@ -300,25 +317,25 @@ func (t Tree) ReadInside(name string) ([]byte, string, error) {
 	if err != nil {
 		return nil, "", missing()
 	}
-	root, err := resolvedPath(t.path)
+	root, err := t.view.resolve(t.path)
 	if err != nil {
 		return nil, "", err
 	}
-	real, err := resolvedPath(full)
+	real, err := t.view.resolve(full)
 	if err != nil {
 		return nil, "", missing()
 	}
 	if real != root && !strings.HasPrefix(real, root+string(filepath.Separator)) {
 		return nil, "", Refuse("editor.mod.why.tree.outside", fmt.Errorf("%q leads outside the mod folder", name), name)
 	}
-	st, err := os.Stat(real)
+	st, err := t.view.stat(real)
 	if err != nil || !hostfile.IsFile(st) {
 		return nil, "", Refuse("editor.mod.why.tree.notfile", fmt.Errorf("%s is not a file", rel), rel)
 	}
 	if st.Size() > MaxFileBytes {
 		return nil, "", Refuse("editor.mod.why.tree.big", fmt.Errorf("%s is larger than %d bytes", rel, MaxFileBytes), rel, MaxFileBytes)
 	}
-	data, err := os.ReadFile(real)
+	data, err := t.view.readFile(real)
 	return data, rel, err
 }
 
@@ -339,11 +356,11 @@ func (t Tree) ReadListed(folder string) func(e fs.DirEntry) ([]byte, string, err
 	if err != nil {
 		return slow
 	}
-	root, err := resolvedPath(t.path)
+	root, err := t.view.resolve(t.path)
 	if err != nil {
 		return slow
 	}
-	real, err := resolvedPath(dir)
+	real, err := t.view.resolve(dir)
 	if err != nil || real != root && !strings.HasPrefix(real, root+string(filepath.Separator)) {
 		return slow
 	}
@@ -354,7 +371,7 @@ func (t Tree) ReadListed(folder string) func(e fs.DirEntry) ([]byte, string, err
 		if info, err := e.Info(); err != nil || info.Size() > MaxFileBytes {
 			return slow(e)
 		}
-		data, err := os.ReadFile(filepath.Join(real, e.Name()))
+		data, err := t.view.readFile(filepath.Join(real, e.Name()))
 		return data, path.Join(rel, e.Name()), err
 	}
 }

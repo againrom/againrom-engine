@@ -27,6 +27,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Loot sacks and flat buildings now dim under Darkness and brighten under Light or beside a fire at night.
 - [ROM2] A unit that stays on his feet after Drain Life no longer grunts; one that falls still gives the fall cry.
 - [BASE] With a mod that adds places for clothing, placed persons, enemies and hired creatures wear it too: it protects them, weighs, works its magic, shows on their portraits and falls with them.
+- [BASE] A saved game and a network game now always tell a mod apart by the very files that ran. Before, a script changed between or during two loads could keep the old mark.
 
 ### For map makers and modders
 

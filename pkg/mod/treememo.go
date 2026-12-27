@@ -29,10 +29,13 @@ type memoDescription struct {
 
 type memoDigest struct{ stamp, value string }
 
-// stamp names the state of the folder tree's visible files by path, size and
-// modification time; "" for a packed tree or a tree it cannot walk, which is
-// never remembered.
+// stamp is the unique stamp of a held tree, and otherwise names the state of
+// the folder tree's visible files by path, size and modification time; "" for
+// a packed tree or a tree it cannot walk, which is never remembered.
 func (t Tree) stamp() string {
+	if t.held != "" {
+		return t.held
+	}
 	if t.packed != nil {
 		return ""
 	}
