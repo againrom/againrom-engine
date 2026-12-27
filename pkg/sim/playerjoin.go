@@ -40,6 +40,9 @@ func (w *World) RestoreSession(form []byte, words SessionWords) error {
 	if err := n.UnmarshalBinary(form); err != nil {
 		return err
 	}
+	if !n.validLive(n.liveSettings, true) {
+		return fmt.Errorf("sim: invalid running settings")
+	}
 	n.leaves, n.humanSlots, n.smoothRegen = words.Leaves, words.Seats, words.SmoothRegen
 	n.networkSession, n.leaveWriter = w.networkSession, w.leaveWriter
 	n.dialogues = slices.Clone(words.Dialogues)

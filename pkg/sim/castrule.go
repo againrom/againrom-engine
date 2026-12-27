@@ -226,7 +226,7 @@ func (w *World) castByRule(ci int) bool {
 	if len(event.Spells) == 0 || w.restHealWaits(ci, event.Spells) {
 		return false
 	}
-	answer := w.ruleCalls.Ask(ruleCasting, d, event)
+	answer := w.askRule(ruleCasting, d, event)
 	if answer == 0 {
 		return false
 	}

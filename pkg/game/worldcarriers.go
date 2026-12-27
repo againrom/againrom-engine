@@ -226,6 +226,7 @@ type carrierTown struct {
 	// won is the mod mission whose map the won mission of townWin played.
 	won *mod.Mission
 	// roster is the person roster of the won mission of townWin.
+	ids    []sim.EntityID
 	roster map[sim.EntityID]mapload.PartyMember
 	// n is the won mission number of townWin, and party the party that
 	// played it.
@@ -326,6 +327,11 @@ func worldCarrierSet() []worldCarrier {
 			seat: map[carrierSeatPoint]func(carrierSeat) error{
 				entrySeat: func(c carrierSeat) error { return c.rules.seatWorld(c.r, c.ms) },
 				lineSeat:  func(c carrierSeat) error { return c.rules.seatWorld(c.r, c.ms) }}},
+		{home: "Live mod settings and the values at campaign entry",
+			seat: map[carrierSeatPoint]func(carrierSeat) error{entrySeat: seatLiveEntry},
+			town: map[carrierTownPoint]func(carrierTown) error{
+				townCapture: func(c carrierTown) error { c.s.liveEntry = c.t.liveEntry; return nil },
+				townRestore: liveKind.restore, townMarked: liveKind.restore, townGuestReturn: liveKind.restore, townWinRefused: liveKind.restore, townWin: carryLiveEntry}},
 		{home: "World mod globals, from the campaign store on the town or the initials of the mod that plays the mission (DIV-5108)",
 			seat: map[carrierSeatPoint]func(carrierSeat) error{entrySeat: seatModGlobals},
 			town: map[carrierTownPoint]func(carrierTown) error{

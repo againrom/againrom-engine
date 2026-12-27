@@ -392,4 +392,89 @@ func TestSettingsRowsCarryTheDraftAndUseThePageControls(t *testing.T) {
 	if field.Text != "draft" || tab != 1 || choice != 1 || choices.Open || len(log) != 0 {
 		t.Fatalf("field %q tab %d choice %d open %v", field.Text, tab, choice, choices.Open)
 	}
+
+	draft := f.gameOptions.draft
+	live := []LiveOption{{Mod: "practice", Label: "Enable", Boolean: true, Max: 1}, {Mod: "practice", Label: "Credit", Max: 100}, {Mod: "practice", Label: "Mode", Choices: []string{"off", "on"}, Value: 1}}
+	for i := range 2 {
+		live[i].Set = func(n int) { live[i].Value = n }
+	}
+	f.gameOptions.Live = func(bool, uint32) []LiveOption { return live }
+	f.rebuildGameMenu(gameMenuGameOptionsPage, 0)
+	for i, r := range f.menuRows() {
+		if r.Action == gameMenuLiveMods {
+			f.menuList.Select(i)
+			f.chooseGameMenu()
+			break
+		}
+	}
+	if f.screen != ScreenMod {
+		t.Fatal("missing Mods page")
+	}
+	page, _ := f.settingsPage()
+	rows := page.layout(a).controls
+	if len(rows) != 6 || rows[0].kind != settingsCheck || rows[1].kind != settingsSlider || rows[3].kind != settingsDropdown || !rows[3].disabled {
+		t.Fatal("live controls")
+	}
+	page.focus.Select(0)
+	a.stepSettingsPage(page, appInput{Enter: true})
+	page.focus.Select(1)
+	a.stepSettingsPage(page, appInput{Right: true})
+	if live[0].Value != 1 || live[1].Value != 1 {
+		t.Fatal("settings not committed")
+	}
+	orders := 0
+	live[1].Set = func(n int) { live[1].Value, orders = n, orders+1 }
+	slide := func(x int, in appInput) {
+		at := page.layout(a).controls[1].slider.Rect
+		in.CursorX, in.CursorY = x, (at.Min.Y+at.Max.Y)/2
+		in.Viewer.PrimaryDown = !in.PrimaryReleased
+		a.stepSettingsPage(page, in)
+	}
+	slide(page.layout(a).controls[1].slider.Knob().Min.X+2, appInput{PrimaryPressed: true})
+	slide(420, appInput{})
+	shown := f.settingsHold.value
+	slide(5000, appInput{})
+	if orders != 0 || shown < 2 {
+		t.Fatalf("a drag sent %d orders and shows %d", orders, shown)
+	}
+	slide(5000, appInput{PrimaryReleased: true})
+	if orders != 1 || live[1].Value != shown {
+		t.Fatalf("a release outside the frame sent %d orders of %d, want one of %d", orders, live[1].Value, shown)
+	}
+	page.focus.Select(4)
+	a.stepSettingsPage(page, appInput{Enter: true})
+	page.focus.Select(5)
+	a.stepSettingsPage(page, appInput{Enter: true})
+	if live[0].Value != 0 || live[1].Value != 0 || live[2].Value != 1 || f.gameOptions.draft != draft || f.screen != ScreenGameMenu || len(log) != 0 {
+		t.Fatal("defaults changed a rule-only value or the draft")
+	}
+
+	pane := panelViewer(t)
+	pane.SetEntities([]MapEntity{panelEntity(1, "Warrior", 63, 100, 12, 34)})
+	pane.SetFont(panelFont())
+	pane.sel, pane.host = selection{1}, a
+	f.viewer, f.screen = pane, ScreenMap
+	f.setMenuUp(false)
+	box, ok := pane.panelRect()
+	b := pane.heroModsButton()
+	if !ok || b.Rect.Empty() || b.Rect.Max.X > box.Min.X {
+		t.Fatalf("hero button %v beside the pane %v", b.Rect, box)
+	}
+	pic, at, _ := pane.panelPresent()
+	corner := b.Rect.Min.Sub(at)
+	if at.X != b.Rect.Min.X || pic.RGBAAt(corner.X, corner.Y).A == 0 || pic.RGBAAt(corner.X, pic.Rect.Max.Y-1).A != 0 {
+		t.Fatalf("the button is not drawn at %v of a picture at %v", b.Rect, at)
+	}
+	x, y := (b.Rect.Min.X+b.Rect.Max.X)/2, (b.Rect.Min.Y+b.Rect.Max.Y)/2
+	if !pane.panelCaptures(x, y) {
+		t.Fatal("the button lets a right click through to the map")
+	}
+	if !a.stepHeroMods(pane, appInput{CursorX: x, CursorY: y, PrimaryPressed: true}) || f.screen != ScreenMap ||
+		!a.stepHeroMods(pane, appInput{CursorX: x, CursorY: y, PrimaryReleased: true}) || f.screen != ScreenMod || !f.modUI.live.hero {
+		t.Fatal("the hero's button did not open his page")
+	}
+	f.closeModScreen()
+	if f.screen != ScreenMap {
+		t.Fatalf("the hero's page closed to screen %v", f.screen)
+	}
 }

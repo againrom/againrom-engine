@@ -1035,7 +1035,7 @@ func (w *World) trainBlow(d rules.Decision, hi, ei int, miss bool, amount int64)
 		return
 	}
 	event := rules.Event{Tick: w.tick, Hero: ruleUnit(h), Enemy: ruleUnit(enemy), Miss: miss, Amount: amount}
-	p := w.ruleCalls.Ask(rules.Training, d, event)
+	p := w.askRule(rules.Training, d, event)
 	if p <= 0 || p > 100 {
 		return
 	}

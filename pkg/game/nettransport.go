@@ -204,6 +204,7 @@ func (t *netTransport) read() {
 		}
 		t.hearBeat(pkt)
 		if !t.closing && (pkt.Player != 0 || pkt.Start != nil || pkt.Chat != nil || pkt.File != nil) {
+			pkt.remote = true
 			t.queue(pkt, size)
 		}
 		t.mu.Unlock()

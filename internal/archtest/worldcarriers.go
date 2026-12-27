@@ -34,6 +34,8 @@ var worldCarrierOwners = map[string][]string{
 	"againrom/pkg/game.seatTownPurse":                                   {worldCarrierSet},
 	"againrom/pkg/game.seatPlayerNumbers":                               {worldCarrierSet},
 	"againrom/pkg/game.seatPlayerOptions":                               {worldCarrierSet},
+	"againrom/pkg/game.seatLiveEntry":                                   {worldCarrierSet},
+	"againrom/pkg/game.carryLiveEntry":                                  {worldCarrierSet},
 	"againrom/pkg/game.seatModGlobals":                                  {worldCarrierSet},
 	"againrom/pkg/game.seatModDocuments":                                {worldCarrierSet},
 	"againrom/pkg/game.modKind.carry":                                   {worldCarrierSet},

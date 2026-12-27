@@ -628,7 +628,8 @@ func (a *app) settingsOf(id string) ([]mod.Setting, error) {
 	found := false
 	for _, e := range a.scan {
 		if e.Folder == id && e.Err == nil {
-			d.list, d.err = mod.LoadSettings(e.Dir)
+			d.list, d.err = mod.LoadSettings(e.Dir, e.Manifest.API)
+			d.list = slices.DeleteFunc(d.list, func(s mod.Setting) bool { return s.Scope != "" })
 			found = true
 		}
 	}

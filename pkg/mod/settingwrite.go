@@ -19,7 +19,7 @@ type SettingData struct {
 // one d lacks leaves with its table.
 func writeSettings(rel string, source []byte, d Data) ([]byte, error) {
 	return writeRowFile(source, d.Settings.Settings, rowFile[[]Setting]{
-		parse: ParseSettings,
+		parse: func(b []byte) ([]Setting, error) { return ParseSettings(b) },
 		rows:  settingSourceRows,
 		wrap: func(err error) error {
 			return refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %w", rel, err), err, rel)
@@ -33,6 +33,12 @@ func settingSourceRows(list []Setting) ([]sourceRow, error) {
 	return sourceRowsOf(list, nil, func(s Setting, p *rowPairs) sourceRow {
 		if label, err := settingLabelValue(s.Labels); label != "" || err != nil {
 			p.value("label", label, err)
+		}
+		if s.Scope != "" {
+			p.text("scope", s.Scope)
+			if s.RuleOnly {
+				p.raw("editable", "false")
+			}
 		}
 		p.text("type", s.Kind.String())
 		switch s.Kind {

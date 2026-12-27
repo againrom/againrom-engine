@@ -61,7 +61,8 @@ type Snapshot struct {
 	tally sim.PlayerTally
 	// globals is the town's store of mod globals at capture; the mod mark
 	// writes it.
-	globals modGlobalStore
+	globals   modGlobalStore
+	liveEntry modStore[partySetting]
 	// registers is the town's store of mod document registers at capture;
 	// the mod mark writes it.
 	registers modRegisterStore

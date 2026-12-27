@@ -76,7 +76,7 @@ func (f *FrontEnd) ExportCurrentSave(s Snapshot, label string) ([]byte, error) {
 	if marked.Empty() {
 		projectOriginalAttack(&doc)
 	}
-	if err := markDocumentForMods(&doc, marked, f.modContext().Items, s.markedPositions(f.Table), s.globals, s.registers, s.reports, s.locations, s.dead...); err != nil {
+	if err := markDocumentForMods(&doc, marked, f.modContext().Items, s.markedPositions(f.Table), s.globals, s.registers, s.reports, s.locations, &s); err != nil {
 		return nil, err
 	}
 	// The zero session writes no leaf, so a game that never chose a seed

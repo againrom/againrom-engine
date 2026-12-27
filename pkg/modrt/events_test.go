@@ -166,6 +166,20 @@ func TestTrainingAdmissionLimitsAndPrecedence(t *testing.T) {
 	if got := snapshots.Rules.Decision(rules.Training).Decide(input, false); got != 30 {
 		t.Fatalf("unit snapshot: %d", got)
 	}
+	for _, answer := range []string{"None", "101", "change('last', 1, None)"} {
+		data := files("def on_training(e): return change('last', min(e.settings.last + e.amount, 12), " + answer + ")\n")
+		data[mod.SettingsName] = "[last]\nscope='mod'\neditable=false\ntype='int'\ndefault=0\nmin=0\nmax=12\n"
+		r, err := Load(makeMods(t, map[string]map[string]string{"practice": data}), "rom2-ru", nil, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var change rules.Change
+		event := rules.Event{Amount: 7, Change: &change, Read: func(int32) int32 { return 0 }}
+		r.Rules.Decision(rules.Training).Decide(event, false)
+		if change.Set != (answer == "None") || change.Set && change.Value != 7 {
+			t.Fatalf("answer %s staged %+v", answer, change)
+		}
+	}
 	for _, after := range []string{"", "load-after=['practice']\n"} {
 		other := files("def on_training(e): pass\n")
 		other[mod.ManifestName] = strings.Replace(practiceManifest, "practice", "other", 1) + after

@@ -68,9 +68,13 @@ func globalsYardMap(t *testing.T) []byte {
 // install's campaign, mill the map at 10.
 func globalsMillBase(t *testing.T, mill []byte) *FrontEnd {
 	t.Helper()
-	f := currentPoolFixtureFront(t)
+	return twoPracticeMaps(t, currentPoolFixtureFront(t), mill, globalsYardMap(t))
+}
+
+func twoPracticeMaps(t *testing.T, f *FrontEnd, mill, yard []byte) *FrontEnd {
+	t.Helper()
 	path := filepath.Join(t.TempDir(), ScenarioArchive)
-	b := synth.Archive([]synth.File{{Path: "10.alm", Data: mill}, {Path: "20.alm", Data: globalsYardMap(t)},
+	b := synth.Archive([]synth.File{{Path: "10.alm", Data: mill}, {Path: "20.alm", Data: yard},
 		{Path: "npc.reg", Data: synth.NPCReg(nil)}})
 	if err := os.WriteFile(path, b, 0o600); err != nil {
 		t.Fatal(err)

@@ -12,6 +12,17 @@ import (
 	"againrom/pkg/ui"
 )
 
+func practiceFront(t *testing.T) *FrontEnd {
+	t.Helper()
+	f := duelFront(t, 1000, 1, 1)
+	f.SetRandomLaunch(42, true, false)
+	row := f.Table.Units.(dbCollection)[1].params
+	row[15], row[37] = 30000, 2000
+	f.Table.Shapes, f.Table.Materials = emptyScale{}, emptyScale{}
+	f.Table.Weapons = dbCollection{{}, {name: "Iron Short Sword", params: chargenWeaponParams(data.SkillBlade)}}
+	return f
+}
+
 func TestPracticeFightStaysEqualThroughSaveAndLoad(t *testing.T) {
 	entries, err := mod.Resolve(filepath.Join("..", "..", "docs", "mods", "examples"), []string{"practice"})
 	if err != nil {
@@ -22,13 +33,8 @@ func TestPracticeFightStaysEqualThroughSaveAndLoad(t *testing.T) {
 		misses int
 	}
 	newPlayer := func(percent string) *player {
-		p := &player{f: duelFront(t, 1000, 1, 1)}
+		p := &player{f: practiceFront(t)}
 		f := p.f
-		f.SetRandomLaunch(42, true, false)
-		row := f.Table.Units.(dbCollection)[1].params
-		row[15], row[37] = 30000, 2000
-		f.Table.Shapes, f.Table.Materials = emptyScale{}, emptyScale{}
-		f.Table.Weapons = dbCollection{{}, {name: "Iron Short Sword", params: chargenWeaponParams(data.SkillBlade)}}
 		opt := modrt.Options{Report: func(s string) { t.Error(s) }, Trace: func(s string) {
 			if strings.Contains(s, "miss 1") && strings.Contains(s, percent+"%, XP ") && !strings.HasSuffix(s, "XP 0") {
 				p.misses++

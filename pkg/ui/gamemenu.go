@@ -106,6 +106,7 @@ const (
 	gameMenuDisconnect
 	gameMenuDisconnectConfirm
 	gameMenuDisconnectBack
+	gameMenuLiveMods
 )
 
 // gameMenuPage is the state within ScreenGameMenu. Keeping every destination

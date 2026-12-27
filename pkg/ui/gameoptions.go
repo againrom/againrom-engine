@@ -223,6 +223,7 @@ type GameOptionWords struct {
 // Captions are already encoded for the installed font. Write persists before
 // applying a change; Read includes commands waiting for the next ordinary tick.
 type GameOptionControls struct {
+	Live func(bool, uint32) []LiveOption
 	// Column is the edition's Game Options column (base.Edition.Options).
 	Column     string
 	Autosave   TimedAutosaveControls

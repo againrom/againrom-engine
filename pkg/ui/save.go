@@ -307,6 +307,8 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 			d.autosave.Enabled = !d.autosave.Enabled
 		}
 		f.rebuildGameMenu(gameMenuGameOptionsPage, selection)
+	case gameMenuLiveMods:
+		f.openLiveOptions(false, 0, selection)
 	case gameMenuAutosaveMinutes:
 		if d := f.gameOptions.draft; d != nil {
 			d.autosave.Minutes = min(d.autosave.Minutes+1, MaxAutosaveMinutes)

@@ -378,12 +378,17 @@ func (m *editorMod) dataReader(lang string, draft func(string) ([]byte, bool)) (
 	r := mod.DataReader{Mod: m.id, Lang: lang, Draft: draft}
 	var decl []mod.Setting
 	var err error
+	// Live settings in a mod of API 1 are refused as the game refuses them.
+	var api []int
+	if man, bad := mod.ParseManifest(m.manifest); bad == nil && man.API == 1 {
+		api = []int{1}
+	}
 	if src, drafted := draft(mod.SettingsName); drafted {
 		if src != nil {
-			decl, err = mod.ParseSettings(src)
+			decl, err = mod.ParseSettings(src, api...)
 		}
 	} else if m.dir != "" {
-		decl, err = mod.LoadSettings(m.dir)
+		decl, err = mod.LoadSettings(m.dir, api...)
 	}
 	if err != nil {
 		return r, err

@@ -17,35 +17,10 @@ import (
 
 type scriptLimits struct {
 	depth, bytes int
-	values       []mod.SettingValue
+	decl         []mod.Setting
 	files        []mod.ScriptFile
 	declarations map[string]int
 	writes       map[*syntax.DotExpr]bool
-}
-
-func checkStarter(decl []mod.Setting) error {
-	if len(decl) > 32 {
-		return errors.New("at most 32 settings")
-	}
-	for _, s := range decl {
-		if s.Min < -1<<31 || s.Max > 1<<31-1 {
-			return fmt.Errorf("%s needs signed 32-bit bounds", s.Key)
-		}
-		if len(s.Choices) > 32 {
-			return fmt.Errorf("%s has more than 32 choices", s.Key)
-		}
-		for i, k := range s.Choices {
-			if len(k) == 0 || len(k) > 32 || slices.Contains(s.Choices[:i], k) {
-				return fmt.Errorf("%s needs distinct short choices", s.Key)
-			}
-			for _, c := range k {
-				if c > 127 {
-					return fmt.Errorf("%s needs ASCII choices", s.Key)
-				}
-			}
-		}
-	}
-	return nil
 }
 
 const collectionLimit = 2048
@@ -175,7 +150,7 @@ func (l *scriptLimits) check(f *syntax.File) error {
 			if id, ok := x.X.(*syntax.Ident); ok && handler != nil && id.Name == param && name != "settings" && !input.Has(name) {
 				bad("unknown event field " + name)
 			}
-			setting := slices.ContainsFunc(l.values, func(v mod.SettingValue) bool { return v.Key == name })
+			setting := slices.ContainsFunc(l.decl, func(v mod.Setting) bool { return v.Key == name })
 			parent, _ := x.X.(*syntax.DotExpr)
 			if !setting && (parent != nil && parent.Name.Name == "settings" || !fields[name]) {
 				bad("unknown field " + name)
@@ -309,7 +284,7 @@ var eventEnv = func() starlark.StringDict {
 	for _, name := range []string{"True", "False", "None", "len"} {
 		env[name] = starlark.Universe[name]
 	}
-	for _, name := range []string{"@field", "@key", "@index", "@item", "range", "sorted", "min", "max", "fail"} {
+	for _, name := range []string{"change", "@field", "@key", "@index", "@item", "range", "sorted", "min", "max", "fail"} {
 		env[name] = starlark.NewBuiltin(name, limitedCall)
 	}
 	for _, op := range []syntax.Token{syntax.PLUS, syntax.MINUS, syntax.STAR, syntax.SLASHSLASH, syntax.PERCENT, syntax.TILDE, syntax.LT, syntax.GT, syntax.LE, syntax.GE, syntax.EQL, syntax.NEQ} {
@@ -352,6 +327,11 @@ func limitedCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw [
 		return nil, fmt.Errorf("%s needs positional arguments", name)
 	}
 	switch name {
+	case "change":
+		if len(a) != 3 {
+			return nil, errors.New("change needs a key, a value and an answer")
+		}
+		return &changedAnswer{answer: a[2], key: a[0], value: a[1]}, charge(t, 0, 64)
 	case "@field":
 		switch obj := a[0].(type) {
 		case *starlarkstruct.Struct, *gameValue, *dataValue, *rulesValue:

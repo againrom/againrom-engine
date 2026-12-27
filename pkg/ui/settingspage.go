@@ -147,6 +147,9 @@ type settingsControl struct {
 	// focusing: a drag released inside the window focuses the slider's row.
 	focusing bool
 	released func()
+	// submit takes the value a press or drag of the slider ends on, wherever
+	// the pointer is then.
+	submit func(int)
 	// picked runs after a press selects a list row.
 	picked func()
 	// activate replaces choosing the row when a push button activates.
@@ -624,9 +627,15 @@ func (a *App) settingsPointer(p settingsPage, m settingsForm, in appInput) {
 		was, dragged := h.slider.active(), h.slider.drag
 		if pos, set := h.slider.step(a.settingsSlider(c, held), pt, inFrame, in); set {
 			h.value = c.set(pos)
+			if c.submit != nil && !h.slider.active() {
+				c.submit(h.value)
+			}
 		}
 		if was && !h.slider.active() {
 			h.row = 0
+			if c.submit != nil {
+				c.submit(h.value)
+			}
 			if c.focusing && inFrame {
 				m.focus.Select(held)
 				if c.released != nil && dragged {

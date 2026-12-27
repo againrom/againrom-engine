@@ -12,6 +12,7 @@ import (
 )
 
 type modScreenState struct {
+	live      *livePage
 	screens   []ModScreen
 	open      int
 	back      Screen
@@ -209,14 +210,24 @@ func (f *flow) closeModScreen() {
 		f.showModPage(len(m.screens))
 		return
 	}
+	live := m.live
+	m.live = nil
 	back := m.back
 	f.menuPress.Clear()
 	f.settingsHold = settingsHold{}
 	m.open, m.top, m.lines, m.focus, m.list, m.entries = -1, 0, nil, nil, nil, nil
 	m.hover, m.press = 0, windowRun{}
 	f.clearMessage()
+	if live != nil && live.hero {
+		f.closeGameMenu()
+		return
+	}
 	if back == ScreenGameMenu {
 		f.setScreen(ScreenGameMenu)
+		if live != nil {
+			f.rebuildGameMenu(gameMenuGameOptionsPage, m.returnRow)
+			return
+		}
 		f.rebuildGameMenu(gameMenuRoot, f.modUI.returnRow)
 		f.setMenuUp(true)
 		return
@@ -396,6 +407,11 @@ func (f *flow) modPage() settingsPage {
 	p := settingsPage{dialog: g, focus: m.focus, backdrop: true}
 	body := g.readingArea()
 	close := settingsControl{kind: settingsPush, rect: g.closeButton(), literal: true, label: f.menuWord("menu.mod_close"), commit: f.closeModScreen}
+	if m.live != nil {
+		p.title, p.titleSpan = f.menuWord("menu.mods"), g.Body().Dx()
+		p.rows = func(a *App) []settingsControl { return a.liveRows(m.live, g, close) }
+		return p
+	}
 	if m.open == len(m.screens) && m.list != nil {
 		p.title, p.titleSpan = f.menuWord("menu.mods"), g.Body().Dx()
 		box := f.modListBox()

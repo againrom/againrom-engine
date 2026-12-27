@@ -698,6 +698,7 @@ func TestSnapshotIsIndependentOfTheWorld(t *testing.T) {
 func TestReadersDoNotMutateTheWorld(t *testing.T) {
 	b, ents := sample()
 	w := mustWorld(t, 0xDEADBEEF, b, ents)
+	w.rules = w.rules.WithLiveFields(slices.Grow(w.rules.LiveFields(), 1)[:1], "")
 	if err := w.RestoreActorTraversal([]EntityID{7, 2, 5}); err != nil {
 		t.Fatal(err)
 	}

@@ -159,6 +159,10 @@ var nstPinned = []struct {
 		{"scriptCells", "[]sim.ScriptCell"},
 		// A mod's global variables; the outermost form wrapper carries them.
 		{"globals", "[]sim.ScriptGlobal"},
+		// The live settings of the mods; the LIV1 form wrapper carries them.
+		{"liveSettings", "[]sim.LiveSetting"},
+		// The slot of a session's host, which each peer binds anew.
+		{"liveHost", "uint32"},
 		// A mod's document registers; the DOC1 form wrapper carries them.
 		{"documents", "[]sim.DocumentRegister"},
 		// The mission dolls triggers gave; the DOL1 form wrapper carries them.

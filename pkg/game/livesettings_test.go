@@ -1,0 +1,283 @@
+package game
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"againrom/pkg/formats/sav"
+	"againrom/pkg/mod"
+	"againrom/pkg/modrt"
+	"againrom/pkg/sim"
+	"againrom/pkg/ui"
+)
+
+// liveMod is the mod practice with these settings and script on disk.
+func liveMod(t *testing.T, settings, script string) []mod.Entry {
+	t.Helper()
+	root := t.TempDir()
+	dir := filepath.Join(root, "practice")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{
+		mod.ManifestName: "id='practice'\ntitle='Practice'\nversion='1'\napi=2\n",
+		mod.SettingsName: settings,
+		modrt.EntryName:  script,
+	}
+	for file, body := range files {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mods, err := mod.Resolve(root, []string{"practice"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return mods
+}
+
+func livePracticeFront(t *testing.T, r modrt.Result) *FrontEnd {
+	t.Helper()
+	m := duelMapBytes()
+	f := twoPracticeMaps(t, practiceFront(t), m, m)
+	c := Campaign{Main: []int{10, 20}, Offered: []int{10}, Auto: map[int]int{10: 20}, Chapters: map[int]Chapter{10: {Mission: 10}}}
+	f.Campaign, f.Town = resolved(c, nil), NewTown(c)
+	if err := f.SetMods(r.Rules, r.Set, false); err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+func livePractice(t *testing.T) modrt.Result {
+	t.Helper()
+	mods := liveMod(t, `[shared]
+scope="mod"
+type="bool"
+default=false
+[credit]
+scope="hero"
+label={en="Credit",ru="Опыт"}
+type="int"
+min=0
+max=100
+default=0
+[mode]
+scope="hero"
+type="choice"
+choices=["off","on"]
+default="on"
+editable=false
+`, `def on_training(e):
+    if e.settings.shared and e.settings.mode == "on":
+        return change("credit", 25, e.settings.credit)
+    return change("credit", 50, 101)
+`)
+	if _, err := modrt.Load(mods, "rom1-en", []mod.SettingFlag{{Mod: "practice", Key: "credit", Value: "10"}}, modrt.Options{}); err == nil {
+		t.Fatal("starter changed a hero setting")
+	}
+	r, err := modrt.Load(mods, "rom1-en", nil, modrt.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func TestLivePracticeSaveRetryAndVictory(t *testing.T) {
+	r := livePractice(t)
+	front := func() *FrontEnd { return livePracticeFront(t, r) }
+	f := front()
+	party := f.ChargenParty(ui.ChargenResult{Name: "Practice", Choices: []int{0, 0, 0}, Stats: []int{31, 27, 24, 29}})
+	if err := f.App("Practice").OpenMission(f.MissionOpenerWith(10, party)); err != nil {
+		t.Fatal(err)
+	}
+	check := func(f *FrontEnd, credit, shared int32) {
+		w, id := f.live.world, f.live.mission.ids[0]
+		if w.LiveValue(id, 0) != credit || w.LiveValue(0, 2) != shared || w.LiveValue(id, 1) != 1 {
+			t.Fatalf("mission %d, hero %d: %+v", f.liveMission, id, w.LiveSettings())
+		}
+	}
+	w, id := f.live.world, f.live.mission.ids[0]
+	hero, all := f.liveOptions(true, uint32(id)), f.liveOptions(false, 0)
+	if len(hero) != 2 || hero[0].Set == nil || hero[1].Set != nil || len(all) != 1 || all[0].Set == nil {
+		t.Fatal("wrong controls")
+	}
+	all[0].Set(1)
+	if !f.liveOptions(false, 0)[0].Pending || w.LiveValue(0, 2) != 0 {
+		t.Fatal("order did not wait")
+	}
+	cmds := append(f.live.drainLocalPending(), sim.Attack(id, poolEntity(t, w, 91).ID))
+	for i := 0; i < 600 && w.LiveValue(id, 0) == 0; i++ {
+		sim.Step(w, cmds)
+		cmds = nil
+	}
+	check(f, 25, 1)
+	load := func(f *FrontEnd) *FrontEnd {
+		raw, _, _ := saveCurrentEffect(t, f)
+		if !exceedsSAV(raw) {
+			t.Fatal("live state fits SAV")
+		}
+		cold := front()
+		open, town, err := cold.RestoreOriginal(raw)
+		if err != nil || town {
+			t.Fatal("LOAD", err)
+		}
+		if err = cold.App("Load").OpenMission(open); err != nil {
+			t.Fatal(err)
+		}
+		return cold
+	}
+	cold := load(f)
+	check(cold, 25, 1)
+	winIntoYard(t, cold)
+	check(cold, 25, 1)
+	cold.liveOptions(true, uint32(cold.live.mission.ids[0]))[0].Set(0)
+	cold.liveOptions(false, 0)[0].Set(0)
+	cold = load(cold)
+	check(cold, 25, 1)
+	mw := cold.live
+	if len(mw.pending) != 2 {
+		t.Fatalf("pending after load: %v", mw.pending)
+	}
+	sim.Step(mw.world, mw.drainLocalPending())
+	if len(mw.world.LiveSettings()) != 0 {
+		t.Fatal("defaults stored")
+	}
+	cold = load(cold)
+	check(cold, 0, 0)
+	dest, line, reopen := cold.continuity(20, cold.live.mission.state, cold.live.advanceNotice)(ui.NoticeRestart)
+	if dest != ui.NoticeToMission || reopen == nil {
+		t.Fatal(line)
+	}
+	if err := cold.App("Retry").OpenMission(reopen); err != nil {
+		t.Fatal(err)
+	}
+	check(cold, 25, 1)
+}
+
+func TestATownSaveKeepsLiveChoicesByTheirKeys(t *testing.T) {
+	setting := func(key, scope, rest string) string {
+		return "[" + key + "]\nscope='" + scope + "'\n" + rest + "\n"
+	}
+	load := func(gone, kind, order string) modrt.Result {
+		t.Helper()
+		r, err := modrt.Load(liveMod(t, setting("gone", "hero", "type='choice'\n"+gone)+setting("kind", "mod", kind)+
+			setting("order", "hero", "type='choice'\n"+order)+setting("same", "mod", "type='int'\nmin=0\nmax=9\ndefault=0"),
+			"def on_training(e): pass\n"), "rom1-en", nil, modrt.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	f := livePracticeFront(t, load("choices=['a','b','c']\ndefault='a'", "type='int'\nmin=0\nmax=5\ndefault=0", "choices=['off','half','full']\ndefault='off'"))
+	party := f.ChargenParty(ui.ChargenResult{Name: "Practice", Choices: []int{0, 0, 0}, Stats: []int{31, 27, 24, 29}})
+	if err := f.App("Practice").OpenMission(f.MissionOpenerWith(10, party)); err != nil {
+		t.Fatal(err)
+	}
+	ms := f.live.mission.state
+	hero := ms.Start.IDs[0]
+	if err := ms.World.SeatLiveSettings([]sim.LiveSetting{{Field: 1, Value: 1}, {Field: 3, Value: 4}, {Actor: hero, Field: 0, Value: 1}, {Actor: hero, Field: 2, Value: 2}}); err != nil {
+		t.Fatal(err)
+	}
+	if next, line := f.FinishMissionWithRoster(10, ms.Party, ms.World, ms.Start.IDs, ms.Start.Roster); next != 20 {
+		t.Fatalf("the win answered %d: %s", next, line)
+	}
+	f.endLive()
+	f.Town.open = true
+	raw := globalsSave(t, f, false)
+	cold := livePracticeFront(t, load("choices=['a','c','d']\ndefault='a'", "type='bool'\ndefault=false", "choices=['off','quarter','half','full']\ndefault='off'"))
+	if _, town, err := cold.RestoreOriginal(raw); err != nil || !town {
+		t.Fatal("town LOAD", town, err)
+	}
+	if err := cold.App("Town").OpenMission(cold.MissionOpener(20)); err != nil {
+		t.Fatal(err)
+	}
+	w, hero := cold.live.world, cold.live.mission.ids[0]
+	for field, want := range []int32{0, 0, 3, 4} {
+		if got := w.LiveValue(hero, int32(field)); got != want {
+			t.Errorf("%s is %d after the edit of the mod, want %d", w.Rules().LiveFields()[field].Key, got, want)
+		}
+	}
+}
+
+func TestLiveOrdersAgreeAcrossPeersAndJoin(t *testing.T) {
+	r := livePractice(t)
+	a, b, _ := lockstepFixturePair(t)
+	for _, mw := range []*mapWorld{a, b} {
+		mw.world.SetRules(r.Rules)
+		mw.world.SetMainHeroes([]sim.EntityID{0, 2})
+	}
+	a.pending = []sim.Command{sim.SetModSetting(a.localSlot, 2, 1), sim.SetHeroSetting(a.localSlot, 0, 0, 30), sim.SetHeroSetting(a.localSlot, 0, 0, 45)}
+	b.pending = []sim.Command{sim.SetModSetting(b.localSlot, 2, 0), sim.SetHeroSetting(b.localSlot, 0, 0, 70), sim.SetHeroSetting(b.localSlot, 2, 0, 99), sim.SetHeroSetting(b.localSlot, 2, 1, 0)}
+	lockstepAdvancePair(t, a, b, LockstepCommandDelay+2)
+	w := a.world
+	if w.Hash() != b.world.Hash() || w.LiveValue(0, 2) != 1 || w.LiveValue(0, 0) != 45 || w.LiveValue(2, 0) != 99 || w.LiveValue(2, 1) != 1 {
+		t.Fatalf("peers: %+v %+v", w.LiveSettings(), b.world.LiveSettings())
+	}
+	form, err := w.MarshalBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	joined := lockstepFixtureWorld(t, lockstepFixtureMap(), []uint32{sim.SelfSlot, 2}).world
+	joined.SetRules(r.Rules)
+	if err = joined.RestoreSession(form, w.SessionWords()); err != nil || joined.Hash() != w.Hash() {
+		t.Fatal("join", err)
+	}
+	if w.MaySetLive(sim.SetHeroSetting(a.localSlot, 0, 0, 101)) {
+		t.Fatal("out of range")
+	}
+}
+
+func TestAbsentLiveSettingsKeepSaveBytes(t *testing.T) {
+	for _, active := range []bool{false, true} {
+		f := practiceFront(t)
+		if active {
+			mods, err := mod.Resolve(filepath.Join("..", "..", "docs", "mods", "examples"), []string{"practice"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			m, err := modrt.Load(mods, "rom1-en", nil, modrt.Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = f.SetMods(m.Rules, m.Set, false); err != nil {
+				t.Fatal(err)
+			}
+		}
+		party := f.ChargenParty(ui.ChargenResult{Name: "Practice", Choices: []int{0, 0, 0}, Stats: []int{31, 27, 24, 29}})
+		if err := f.App("Practice").OpenMission(f.MissionOpenerWith(10, party)); err != nil {
+			t.Fatal(err)
+		}
+		before, doc, a := saveCurrentEffect(t, f)
+		actions, ok, err := sav.NativeActions(doc.State)
+		if err != nil || !ok || bytes.Contains(actions, []byte(`"LiveSettings"`)) {
+			t.Fatal("new action key", err)
+		}
+		payload, _, err := sav.NativeMods(doc.State)
+		if err != nil || bytes.Contains(payload, []byte(`"live":`)) {
+			t.Fatal("new mod key", err)
+		}
+		if len(a.LiveSettings) != 0 || len(f.liveOptions(false, 0)) != 0 || len(f.liveOptions(true, uint32(f.live.mission.ids[0]))) != 0 {
+			t.Fatal("unexpected settings")
+		}
+		mark, ok, err := readModMark(doc)
+		if err != nil || ok != active || len(mark.Live) != 0 {
+			t.Fatal("unexpected mod mark", err)
+		}
+		if err = f.live.world.SeatLiveSettings(nil); err != nil {
+			t.Fatal(err)
+		}
+		after, _, _ := saveCurrentEffect(t, f)
+		if !bytes.Equal(before, after) {
+			t.Fatalf("empty settings changed save, active=%t", active)
+		}
+	}
+	for _, bad := range []string{"scope='map'", "scope='hero'\neditable=1", "editable=false"} {
+		_, err := mod.ParseSettings([]byte("[mode]\ntype='bool'\ndefault=false\n" + bad + "\n"))
+		if err == nil || !strings.Contains(err.Error(), "line") {
+			t.Fatal("bad declaration", bad, err)
+		}
+	}
+}

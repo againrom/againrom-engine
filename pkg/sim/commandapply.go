@@ -24,6 +24,12 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 		if runs.consumed[k] || !commandKinds[c.Kind].Known {
 			continue
 		}
+		if c.Kind == KindModSetting || c.Kind == KindHeroSetting {
+			if w.MaySetLive(c) {
+				w.setLive(c.Entity, c.X, c.Y)
+			}
+			continue
+		}
 		// Opcode 0x46 addresses a PLAYER, not an entity. Its dispatch therefore
 		// stands before both the group arm and the entity lookup, beside those
 		// two alternative command scopes rather than behind either one.

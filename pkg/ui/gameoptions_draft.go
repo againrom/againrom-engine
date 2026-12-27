@@ -232,6 +232,9 @@ func (f *flow) gameOptionsPageRows() []gameMenuRow {
 	for _, e := range extra {
 		rows = append(rows, e.rows...)
 	}
+	if f.menuBack == ScreenMap && f.gameOptions.Live != nil && len(f.gameOptions.Live(false, 0)) != 0 {
+		rows = append(rows, gameMenuRow{bounds: g.Rect(width/2-70, 412, width/2+70, 436), Label: f.menuWord("menu.mods"), Literal: true, Action: gameMenuLiveMods, Enabled: true})
+	}
 	ok, cancel := w.OK, w.Cancel
 	if ok == "" {
 		ok = "OK"

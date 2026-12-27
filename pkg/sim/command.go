@@ -360,3 +360,11 @@ func OpenInn(v BuildingVisit, privilege byte) Command {
 func ChooseInn(v BuildingVisit, request uint32) Command {
 	return Command{Kind: KindChooseInn, Entity: v.Entity, X: int32(uint32(v.Structure)), Y: int32(v.Town), Spell: uint16(v.Class), Group: request}
 }
+
+func SetModSetting(player uint32, field, value int32) Command {
+	return Command{Kind: KindModSetting, Player: player, X: field, Y: value}
+}
+
+func SetHeroSetting(player uint32, hero EntityID, field, value int32) Command {
+	return Command{Kind: KindHeroSetting, Player: player, Entity: hero, X: field, Y: value}
+}

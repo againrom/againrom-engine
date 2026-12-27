@@ -30,6 +30,11 @@ type SettingRecord struct {
 	Value string `json:"value"`
 }
 
+// Record returns the stored form of the value.
+func (v SettingValue) Record() SettingRecord {
+	return SettingRecord{Key: v.Key, Kind: v.Value.Kind.String(), Value: v.Value.String()}
+}
+
 // Record returns the stored form of the set.
 func (s Set) Record() SetRecord {
 	r := SetRecord{Base: s.Base, Mods: []EntryRecord{}}
@@ -39,7 +44,7 @@ func (s Set) Record() SetRecord {
 			e.Rest = m.Rest
 		}
 		for _, v := range m.Settings {
-			e.Settings = append(e.Settings, SettingRecord{Key: v.Key, Kind: v.Value.Kind.String(), Value: v.Value.String()})
+			e.Settings = append(e.Settings, v.Record())
 		}
 		r.Mods = append(r.Mods, e)
 	}
@@ -52,7 +57,7 @@ func (r SetRecord) Set() (Set, error) {
 	for _, m := range r.Mods {
 		e := SetEntry{ID: m.ID, Version: m.Version, Digest: m.Digest, Rest: m.Rest, Materials: m.Rest != ""}
 		for _, v := range m.Settings {
-			val, err := parseRecordedValue(v)
+			val, err := v.Parse()
 			if err != nil {
 				return Set{}, refuseIn("editor.mod.wrap.modsetting", fmt.Errorf("mod %q setting %s: %v", m.ID, v.Key, err), err, m.ID, v.Key)
 			}
@@ -63,7 +68,8 @@ func (r SetRecord) Set() (Set, error) {
 	return s, nil
 }
 
-func parseRecordedValue(v SettingRecord) (Value, error) {
+// Parse reads the stored value back. It refuses a kind or value it cannot read.
+func (v SettingRecord) Parse() (Value, error) {
 	switch v.Kind {
 	case "int":
 		n, err := strconv.ParseInt(v.Value, 10, 64)

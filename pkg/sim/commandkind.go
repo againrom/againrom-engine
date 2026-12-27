@@ -165,6 +165,8 @@ var commandKinds = [256]CommandClass{
 	KindPlayerDropGold: {
 		Known: true, Pending: true, PlayerScoped: true, Player: CommandPlayerAlways,
 	},
+	KindModSetting:  {Known: true, Pending: true, PlayerScoped: true, Player: CommandPlayerAlways},
+	KindHeroSetting: {Known: true, Pending: true, Player: CommandPlayerAlways},
 	KindPlayerParameter: {
 		Known: true, Pending: true, PlayerScoped: true, Player: CommandPlayerAlways,
 	},

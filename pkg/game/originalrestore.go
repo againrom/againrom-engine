@@ -122,7 +122,7 @@ func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rule
 			// Done includes skipped main missions. Only recorded wins place companions on the map.
 			locations = deriveLocations(mods.Missions, func(n int) bool { return decoded.town.won[n] }, pointed)
 		}
-		_ = seatTownCarriers(townMarked, carrierTown{t: decoded.town, s: &Snapshot{globals: marked.globals, registers: marked.documents, reports: marked.reports, dead: marked.dead, locations: locations}})
+		_ = seatTownCarriers(townMarked, carrierTown{t: decoded.town, s: &Snapshot{liveEntry: marked.liveEntry, globals: marked.globals, registers: marked.documents, reports: marked.reports, dead: marked.dead, locations: locations}})
 	}
 	if marked.changed && decoded.mission == 0 {
 		gone := append(decoded.dropped, decoded.town.bankCampaign().pruneUndeclaredPlaces(mods.Missions)...)

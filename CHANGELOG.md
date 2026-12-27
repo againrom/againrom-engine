@@ -96,6 +96,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A scroll deep in a large pack can target a fallen unit after loading a save.
 - [ROM2] A wall of earth can share a cell with saved darkness without blocking a save.
 - [BASE] Fighters and mages keep the same twelve equipment places and the same order of items in saves and loot.
+- [BASE] Settings of a mod can change during a mission. Shared ones are in the game options under Mods, those of a hero under the Mods button beside his card. They stay after a save and go on to the next mission; in a network game the host changes the shared ones.
 - [BASE] A mod can let fighters learn from misses and wounds they survive. Choose the two shares in the starter.
 - [BASE] Mod pages use the settings window and show which mod they belong to. Long menus now open a scrolling Mods list.
 - [BASE] If saving a character fails between network maps, you can retry before leaving the map.
@@ -188,6 +189,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Optimised pathfinding no longer hangs when adjacent cells cost nothing to cross.
 - [BASE] Town descriptions flag unsafe sound and position choices. A repeating draw can no longer freeze the square.
 - [BASE] Towns recognize conditional menu buttons and flag instructions that mix two actions.
+- [BASE] A setting with `scope = "mod"` or `scope = "hero"` changes in play, and the game builds its page. A rule reads it as any other setting and can write one with `change`.
 - [BASE] Write a combat rule in a script. Check names the mod that supplies it, and the trace shows each decision and the experience gained.
 - [BASE] You can add more than three pages to the main menu and more than two to the game menu, including in the editor.
 - [ROM1] On extended maps that increment the script counter, the editor keeps new variables and once-only replies out of cell 90 and reports existing conflicts.

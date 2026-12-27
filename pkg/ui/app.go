@@ -1794,6 +1794,11 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 		// It is also why it stands FIRST among the viewer's statements now,
 		// where the lattice used to: the popup gate below has to be one
 		// statement, and the step must run under it rather than beside it.
+		if quickBlocked || a.flow.popupOpen() {
+			a.flow.modUI.press.Clear()
+		} else if a.stepHeroMods(v, in) {
+			return false
+		}
 		v.step(in.Viewer, now)
 
 		if a.flow.popupOpen() {

@@ -13,6 +13,26 @@ type Unit struct {
 	HP, MaxHP, Mana int32
 }
 
+type LiveField struct {
+	Mod, Key, Label         string
+	Hero, RuleOnly, Boolean bool
+	Choices, ChoiceLabels   []string
+	Min, Max, Default       int32
+}
+
+func (r Rules) WithLiveFields(fields []LiveField, digest string) Rules {
+	r.live, r.liveDigest = fields, digest
+	return r
+}
+
+func (r Rules) LiveFields() []LiveField { return r.live }
+
+type Change struct {
+	Field int32
+	Value int32
+	Set   bool
+}
+
 type CastSpell struct {
 	ID      uint16
 	Cost    int32
@@ -38,6 +58,8 @@ func (e Event) CastChoice(answer int64) (uint16, uint32, bool) {
 }
 
 type Event struct {
+	Read        func(field int32) int32
+	Change      *Change
 	Tick        uint64
 	Hero, Enemy Unit
 	Miss        bool

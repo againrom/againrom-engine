@@ -86,7 +86,8 @@ type Town struct {
 	creditsHall bool
 	// globals is the campaign's store of mod globals (modGlobalStore); nil
 	// at a new campaign, whose globals are at their initials.
-	globals modGlobalStore
+	globals   modGlobalStore
+	liveEntry modStore[partySetting]
 	// registers is the campaign's state of the mods' document registers
 	// (modRegisterStore); nil at a new campaign.
 	registers modRegisterStore

@@ -36,6 +36,7 @@ type modMark struct {
 	// Globals are the campaign store of mod globals by mod; in a mission
 	// save, the values the mission entered with.
 	Globals map[string][]modMarkGlobal `json:"globals,omitempty"`
+	Live    map[string][]partySetting  `json:"live,omitempty"`
 	// Documents are the campaign store of mod document registers by mod; in
 	// a mission save, the registers the mission entered with.
 	Documents map[string][]modMarkRegister `json:"documents,omitempty"`
@@ -380,7 +381,7 @@ func projectModDomain(doc *sav.DocumentData) ([]modMarkObject, error) {
 // values go into the AgainromMods leaf, beside the campaign store of mod
 // globals and document registers, the reports and the registry dead.
 // Without an active mod set the document is left exactly as it is.
-func markDocumentForMods(doc *sav.DocumentData, set mod.Set, items []mapload.ModItem, layers []modMarkPosition, globals modGlobalStore, documents modRegisterStore, reports modReportStore, locations characterLocations, dead ...string) error {
+func markDocumentForMods(doc *sav.DocumentData, set mod.Set, items []mapload.ModItem, layers []modMarkPosition, globals modGlobalStore, documents modRegisterStore, reports modReportStore, locations characterLocations, campaign ...*Snapshot) error {
 	if set.Empty() {
 		return nil
 	}
@@ -394,8 +395,12 @@ func markDocumentForMods(doc *sav.DocumentData, set mod.Set, items []mapload.Mod
 	}
 	itemWordsAlone(doc)
 	mark := modMark{Format: modMarkFormat, SetDigest: set.Digest(), SetRecord: set.Record(), Domain: domain, Items: standIns, Positions: layers,
-		Globals: globalKind.mark(globals), Documents: registerKind.mark(documents), Reports: reports.mark(), Dead: slices.Clone(dead), Locations: markLocations(locations),
+		Globals: globalKind.mark(globals), Documents: registerKind.mark(documents), Reports: reports.mark(), Locations: markLocations(locations),
 		Coded: modMarkNames(items)}
+	if len(campaign) != 0 {
+		mark.Dead = slices.Clone(campaign[0].dead)
+		mark.Live = liveKind.mark(campaign[0].liveEntry)
+	}
 	payload, err := json.Marshal(mark)
 	if err != nil {
 		return err
@@ -430,7 +435,7 @@ func markHoldsOwnItems(doc sav.DocumentData) bool {
 	if err != nil || !ok {
 		return false
 	}
-	if len(mark.Positions) != 0 || len(mark.Documents) != 0 || liveRegistersHoldState(doc) {
+	if len(mark.Live) != 0 || len(mark.Positions) != 0 || len(mark.Documents) != 0 || liveRegistersHoldState(doc) {
 		return true
 	}
 	if len(mark.Locations) != 0 {
@@ -555,6 +560,12 @@ func applyModMark(saved []byte, ctx mapload.ModContext, skills rules.Rules) (mod
 		return modMarkLoad{}, modMarkRefusal("%v", err)
 	}
 	load.globals = admittedGlobals(globals, ctx)
+	if load.liveEntry, err = liveKind.unmark(mark.Live); err != nil {
+		return modMarkLoad{}, modMarkRefusal("%v", err)
+	}
+	if err = checkEntry(load.liveEntry, skills, changed); err != nil {
+		return modMarkLoad{}, modMarkRefusal("%v", err)
+	}
 	if load.documents, err = registerKind.unmark(mark.Documents); err != nil {
 		return modMarkLoad{}, modMarkRefusal("%v", err)
 	}
@@ -656,7 +667,8 @@ type modMarkLoad struct {
 	changed bool
 	// globals is the campaign store of mod globals the mark holds, as the
 	// active mods admit it.
-	globals modGlobalStore
+	globals   modGlobalStore
+	liveEntry modStore[partySetting]
 	// documents is the campaign store of mod document registers the mark
 	// holds.
 	documents modRegisterStore

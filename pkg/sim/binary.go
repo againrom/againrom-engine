@@ -2416,6 +2416,7 @@ func (w *World) CopyCarriedInputs(src *World) {
 	w.burst.phases = src.burst.phases
 	w.flightInputs = src.flightInputs
 	w.rules = src.rules
+	w.liveHost = src.liveHost
 	w.diary = src.diary
 	w.loadedRecord = src.loadedRecord
 	w.struck = src.struck

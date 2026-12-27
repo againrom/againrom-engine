@@ -21,6 +21,7 @@ package modrt
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -123,18 +124,30 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 	}
 	sh := &shared{params: rules.Defaults(), lang: LanguageFor(base)}
 	set := mod.Set{Base: base}
+	var live []rules.LiveField
 	var warnings []string
 	for _, m := range ordered {
 		id := m.Manifest.ID
-		decl, err := mod.LoadSettings(m.Dir)
+		decl, err := mod.LoadSettings(m.Dir, m.Manifest.API)
 		if err != nil {
 			return Result{}, fmt.Errorf("mod %q: %w", id, err)
 		}
-		if m.Manifest.API >= 2 {
-			if err := checkStarter(decl); err != nil {
-				return Result{}, fmt.Errorf("mod %q: settings.toml:1: %w", id, err)
+		start := len(live)
+		var lookup func(string) (string, bool)
+		for _, s := range decl {
+			if s.Scope == "" {
+				continue
 			}
+
+			if len(s.Choices) > 0 && lookup == nil {
+				lookup, err = mod.TextLookup(m.Dir, sh.lang)
+				if err != nil {
+					return Result{}, fmt.Errorf("mod %q: %w", id, err)
+				}
+			}
+			live = append(live, liveField(id, sh.lang, s, lookup))
 		}
+
 		values, err := mod.ResolveSettings(id, decl, byMod[id])
 		if err != nil {
 			return Result{}, err
@@ -154,13 +167,13 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 		}
 		var script *scriptLimits
 		if m.Manifest.API >= 2 {
-			script = &scriptLimits{values: values}
+			script = &scriptLimits{decl: decl}
 		}
 		state, err := runMod(m, values, sh, opt, data, script)
 		if err != nil {
 			return Result{}, err
 		}
-		state = state || data.state || mod.FilesChangeState(files)
+		state = state || start != len(live) || data.state || mod.FilesChangeState(files)
 		tree, err := mod.OpenTree(m.Dir)
 		if err != nil {
 			return Result{}, err
@@ -201,10 +214,24 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 	}
 	var providers []string
 	var digest string
-	if len(events.Records) > 0 {
+	if len(events.Records) > 0 || len(live) > 0 {
 		digest = set.Marked().Digest()
 	}
+	if len(live) > 0 {
+		slices.SortFunc(live, func(a, b rules.LiveField) int {
+			if a.Mod != b.Mod {
+				return strings.Compare(a.Mod, b.Mod)
+			}
+			return strings.Compare(a.Key, b.Key)
+		})
+		r = r.WithLiveFields(live, digest)
+	}
 	for _, p := range events.Records {
+		for i, s := range live {
+			if s.Mod == p.Mod {
+				p.live = append(p.live, boundSetting{int32(i), s})
+			}
+		}
 		r = r.WithDecision(p.kind, p.bind(opt, digest))
 		providers = append(providers, fmt.Sprintf("%s: %s/%s", p.name, p.Mod, p.Position()))
 	}

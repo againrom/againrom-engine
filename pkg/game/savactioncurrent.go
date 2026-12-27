@@ -72,6 +72,7 @@ const (
 const currentWriterCarriers = currentCarrierTerrainBlockPlane | currentCarrierSessionBlock
 
 type currentActionData struct {
+	LiveSettings         []sim.LiveSetting `json:",omitempty"`
 	structureGenerated   map[uint32]bool
 	StructureBindings    *[]currentStructureBinding   `json:",omitempty"`
 	NativeBasisWires     []currentNativeBasisWire     `json:",omitempty"`
@@ -371,7 +372,7 @@ func sourceActorDocumentClass(class uint8) string {
 // layer relocates these addresses with every reindex/retirement; final key
 // completion is independent. Constructor objects may still have a zero wire key.
 func projectCurrentActions(doc *sav.DocumentData, state *SnapshotSAVDocument, w *sim.World, s Snapshot, table *mapload.Table, captured ...sim.CurrentWorldPolicy) error {
-	a := currentActionData{Version: 1, Actions: w.Actions(), RemovedNativeBases: w.RemovedNativeActorBases()}
+	a := currentActionData{LiveSettings: w.LiveSettings(), Version: 1, Actions: w.Actions(), RemovedNativeBases: w.RemovedNativeActorBases()}
 	captureDepartedBodies(w, &a)
 	if _, held := w.SavedCellPlanes(); held {
 		a.WriterCarriers = currentWriterCarriers
@@ -1152,6 +1153,27 @@ func restoreOriginalActions(ms *Mission, table *mapload.Table) error {
 	actorIDs, err := resolveCurrentActions(ms, a)
 	if err != nil {
 		return err
+	}
+	if len(a.LiveSettings) != 0 {
+		fields := ms.World.Rules().LiveFields()
+		var rows []sim.LiveSetting
+		for _, r := range a.LiveSettings {
+			if r.Field < 0 || int(r.Field) >= len(fields) {
+				return fmt.Errorf("unknown live setting")
+			}
+			if fields[r.Field].Hero {
+				// The values of a hero whose body is gone go with him.
+				actor, ok := actorIDs[r.Actor]
+				if _, stands := ms.World.Entity(actor); !ok || !stands {
+					continue
+				}
+				r.Actor = actor
+			}
+			rows = append(rows, r)
+		}
+		if err := ms.World.SeatLiveSettings(rows); err != nil {
+			return err
+		}
 	}
 	terminalMotions, err := readCurrentTerminalMotions(ms, a, actorIDs)
 	if err != nil {

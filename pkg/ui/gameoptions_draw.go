@@ -14,7 +14,7 @@ func isGameOptionButton(a gameMenuAction) bool {
 	if o, ok := actionOption(a); ok {
 		return o.stepping()
 	}
-	return a == gameMenuTooltipDelay || a == gameMenuAutosaveMinutes || a == gameMenuPageReturn || a == gameMenuOptionsCancel
+	return a == gameMenuLiveMods || a == gameMenuTooltipDelay || a == gameMenuAutosaveMinutes || a == gameMenuPageReturn || a == gameMenuOptionsCancel
 }
 
 // isGameOptionCheck reports whether a Game Options row is a checkbox.

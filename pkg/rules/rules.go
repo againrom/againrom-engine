@@ -77,6 +77,8 @@ func Defaults() Params { return Params{SkillCap: ROM1SkillCap, Abandon: 1} }
 
 // Rules is the immutable value built from Params.
 type Rules struct {
+	live       []LiveField
+	liveDigest string
 	events     [eventCount]Decision
 	skillCap   int32
 	abandonOff bool
@@ -339,6 +341,9 @@ func (r Rules) IsDefault() bool {
 }
 
 func (r Rules) sameEvents(o Rules) bool {
+	if r.liveDigest != o.liveDigest {
+		return false
+	}
 	for i, d := range r.events {
 		other := o.events[i]
 		if (d.Decide == nil) != (other.Decide == nil) || d.Digest != other.Digest || d.Calls != other.Calls {

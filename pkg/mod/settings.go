@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -50,7 +51,9 @@ func (v Value) String() string {
 
 // Setting is one declared knob of a mod.
 type Setting struct {
-	Key string
+	Scope    string
+	RuleOnly bool
+	Key      string
 	// Labels holds the label per locale code; the reference language's
 	// label is also what a plain string sets.
 	Labels   map[string]string
@@ -106,7 +109,7 @@ func (s Setting) Parse(text string) (Value, error) {
 
 // LoadSettings reads settings.toml of the mod at dir, its folder or its RES
 // file. A mod without the file declares no settings.
-func LoadSettings(dir string) ([]Setting, error) {
+func LoadSettings(dir string, api ...int) ([]Setting, error) {
 	t, err := OpenTree(dir)
 	if err != nil {
 		return nil, err
@@ -118,7 +121,7 @@ func LoadSettings(dir string) ([]Setting, error) {
 		}
 		return nil, err
 	}
-	out, err := ParseSettings(data)
+	out, err := ParseSettings(data, api...)
 	if err != nil {
 		return nil, refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %w", filepath.Join(dir, SettingsName), err), err, filepath.Join(dir, SettingsName))
 	}
@@ -126,7 +129,45 @@ func LoadSettings(dir string) ([]Setting, error) {
 }
 
 // ParseSettings reads a settings.toml. The error names the line and the key.
-func ParseSettings(data []byte) ([]Setting, error) {
+func ParseSettings(data []byte, api ...int) ([]Setting, error) {
+	version := 0
+	if len(api) > 0 {
+		version = api[0]
+	}
+	return parseSettings(data, version)
+}
+
+func checkSetting(s Setting, index int, api int) error {
+	if s.Scope != "" && api == 1 {
+		return errors.New("live settings need api = 2")
+	}
+	if api < 2 && s.Scope == "" {
+		return nil
+	}
+	if index >= 32 {
+		return errors.New("at most 32 settings")
+	}
+
+	if s.Min < -1<<31 || s.Max > 1<<31-1 {
+		return fmt.Errorf("%s needs signed 32-bit bounds", s.Key)
+	}
+	if len(s.Choices) > 32 {
+		return fmt.Errorf("%s has more than 32 choices", s.Key)
+	}
+	for i, k := range s.Choices {
+		if len(k) == 0 || len(k) > 32 || slices.Contains(s.Choices[:i], k) {
+			return fmt.Errorf("%s needs distinct short choices", s.Key)
+		}
+		for _, c := range k {
+			if c > 127 {
+				return fmt.Errorf("%s needs ASCII choices", s.Key)
+			}
+		}
+	}
+	return nil
+}
+
+func parseSettings(data []byte, api int) ([]Setting, error) {
 	tables, err := parseTOML(data)
 	if err != nil {
 		return nil, err
@@ -137,6 +178,9 @@ func ParseSettings(data []byte) ([]Setting, error) {
 	var out []Setting
 	for _, t := range tables[1:] {
 		s, err := settingFrom(t)
+		if err == nil {
+			err = checkSetting(s, len(out), api)
+		}
 		if err != nil {
 			return nil, refuseIn("editor.mod.wrap.settingline", fmt.Errorf("setting %s (line %d): %w", t.name, t.line, err), err, t.name, t.line)
 		}
@@ -151,11 +195,23 @@ func settingFrom(t tomlTable) (Setting, error) {
 	}
 	s := Setting{Key: t.name}
 	var typ string
+	var editable, hasChoices bool
 	var def, lo, hi *tomlPair
 	var choices []string
 	for i := range t.pairs {
 		p := &t.pairs[i]
 		switch p.key {
+		case "scope":
+			if p.val.kind != tomlString || (p.val.str != "mod" && p.val.str != "hero") {
+				return Setting{}, fmt.Errorf("line %d: scope must be mod or hero", p.line)
+			}
+			s.Scope = p.val.str
+		case "editable":
+			if p.val.kind != tomlBool {
+				return Setting{}, fmt.Errorf("line %d: editable must be a boolean", p.line)
+			}
+			editable = true
+			s.RuleOnly = !p.val.flag
 		case "label":
 			switch p.val.kind {
 			case tomlString:
@@ -188,6 +244,7 @@ func settingFrom(t tomlTable) (Setting, error) {
 		case "max":
 			hi = p
 		case "choices":
+			hasChoices = true
 			if p.val.kind != tomlArray {
 				return Setting{}, Refuse("editor.mod.why.set.choicesarr", fmt.Errorf("line %d: choices must be an array of strings", p.line), p.line)
 			}
@@ -200,6 +257,12 @@ func settingFrom(t tomlTable) (Setting, error) {
 		default:
 			return Setting{}, Refuse("editor.mod.why.set.unknownkey", fmt.Errorf("line %d: unknown key %q", p.line, p.key), p.line, p.key)
 		}
+	}
+	if editable && s.Scope == "" {
+		return Setting{}, errors.New("editable needs a live scope")
+	}
+	if s.Scope != "" && hasChoices && typ != "choice" {
+		return Setting{}, errors.New("only a choice setting takes choices")
 	}
 	if def == nil {
 		return Setting{}, Refuse("editor.mod.why.set.nodefault", errors.New("default is missing"))
@@ -270,6 +333,9 @@ func ResolveSettings(modID string, decl []Setting, given map[string]string) ([]S
 	known := map[string]bool{}
 	out := make([]SettingValue, 0, len(decl))
 	for _, s := range decl {
+		if s.Scope != "" {
+			continue
+		}
 		known[s.Key] = true
 		v := s.Default
 		if text, ok := given[s.Key]; ok {

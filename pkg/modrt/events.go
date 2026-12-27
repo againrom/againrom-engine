@@ -2,6 +2,7 @@ package modrt
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 
@@ -103,6 +104,7 @@ type provider struct {
 	mod.Source
 	fn       *starlark.Function
 	settings *starlarkstruct.Struct
+	live     []boundSetting
 }
 
 func (l *loader) register(rel string, g starlark.StringDict, settings *starlarkstruct.Struct, sh *shared) (bool, error) {
@@ -131,7 +133,7 @@ func (l *loader) register(rel string, g starlark.StringDict, settings *starlarks
 		if !known {
 			return false, at.Errorf("unknown event %s", name)
 		}
-		p := provider{spec, at, fn, settings}
+		p := provider{eventSpec: spec, Source: at, fn: fn, settings: settings}
 		sh.events = append(sh.events, mod.Patch[string, provider]{Source: at, Key: name, Fields: []mod.PatchField{{Name: "handler", Line: at.Line}}, Apply: func(dst *provider) { *dst = p }})
 		found = true
 	}
@@ -183,6 +185,25 @@ func (p provider) bind(opt Options, digest string) rules.Decision {
 		}
 		fields := p.fields(e)
 		fields["settings"] = p.settings
+		if len(p.live) != 0 {
+			dict := starlark.StringDict{}
+			p.settings.ToStringDict(dict)
+			for _, s := range p.live {
+				if s.Hero && e.Read == nil {
+					continue
+				}
+				v := s.Default
+				if e.Read != nil {
+					v = e.Read(s.index)
+				}
+				if len(s.Choices) > 0 {
+					dict[s.Key] = starlark.String(s.Choices[v])
+				} else {
+					dict[s.Key] = starlark.MakeInt64(int64(v))
+				}
+			}
+			fields["settings"] = record(dict)
+		}
 		input := record(fields)
 		input.Freeze()
 		t := &starlark.Thread{Name: p.Mod}
@@ -196,18 +217,98 @@ func (p provider) bind(opt Options, digest string) rules.Decision {
 			}
 			return refuse(e, reason, detail)
 		}
+		var write rules.Change
+		if wrapper, ok := v.(*changedAnswer); ok {
+			write = p.change(wrapper)
+			if !write.Set || e.Change == nil || e.Read == nil {
+				return refuse(e, "bad change", "expected one declared live setting and an allowed value")
+			}
+			v = wrapper.answer
+		}
+		var n int64
+		if v != starlark.None {
+			n, err = p.answer(v)
+			if err != nil {
+				return refuse(e, "bad answer", err.Error())
+			}
+		}
+		if write.Set {
+			*e.Change = write
+		}
 		if v == starlark.None {
 			trace(e, "pass", 0)
-			return 0
-		}
-		n, err := p.answer(v)
-		if err != nil {
-			return refuse(e, "bad answer", err.Error())
-		}
-		if n == 0 {
+		} else if n == 0 {
 			trace(e, "0%", 0)
 		}
 		return n
 	}
 	return d
+}
+
+type boundSetting struct {
+	index int32
+	rules.LiveField
+}
+
+func liveField(id, lang string, s mod.Setting, lookup func(string) (string, bool)) rules.LiveField {
+	f := rules.LiveField{Mod: id, Key: s.Key, Label: s.Label(lang),
+		Hero: s.Scope == "hero", RuleOnly: s.RuleOnly, Choices: s.Choices, Min: int32(s.Min), Max: int32(s.Max), Default: int32(s.Default.Int)}
+	switch s.Kind {
+	case mod.KindBool:
+		f.Boolean, f.Max = true, 1
+		if s.Default.Bool {
+			f.Default = 1
+		}
+	case mod.KindChoice:
+		f.ChoiceLabels = slices.Clone(s.Choices)
+		for i, key := range s.Choices {
+			if label, ok := lookup(key); ok {
+				f.ChoiceLabels[i] = label
+			}
+		}
+		f.Max = int32(len(s.Choices) - 1)
+		f.Default = int32(slices.Index(s.Choices, s.Default.Str))
+	}
+	return f
+}
+
+type changedAnswer struct {
+	key, value, answer starlark.Value
+}
+
+func (*changedAnswer) String() string        { return "change" }
+func (*changedAnswer) Type() string          { return "change" }
+func (*changedAnswer) Freeze()               {}
+func (*changedAnswer) Truth() starlark.Bool  { return true }
+func (*changedAnswer) Hash() (uint32, error) { return 0, fmt.Errorf("unhashable change") }
+
+func (p provider) change(a *changedAnswer) rules.Change {
+	for _, s := range p.live {
+		if a.key != starlark.String(s.Key) {
+			continue
+		}
+		var v int32
+		if len(s.Choices) > 0 {
+			name, ok := starlark.AsString(a.value)
+			if !ok {
+				break
+			}
+			v = int32(slices.Index(s.Choices, name))
+		} else if b, ok := a.value.(starlark.Bool); ok && s.Boolean {
+			if b {
+				v = 1
+			}
+		} else {
+			n, err := starlark.AsInt32(a.value)
+			if err != nil {
+				break
+			}
+			v = int32(n)
+		}
+		if v >= s.Min && v <= s.Max {
+			return rules.Change{Field: s.index, Value: v, Set: true}
+		}
+		break
+	}
+	return rules.Change{}
 }

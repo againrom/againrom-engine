@@ -2103,7 +2103,9 @@ type World struct {
 
 	// globals are the mod's global variables the mission was seated with,
 	// sorted by id (scriptglobal.go); nil outside a mod that declares one.
-	globals []ScriptGlobal
+	globals      []ScriptGlobal
+	liveSettings []LiveSetting
+	liveHost     uint32
 
 	// documents are the mod's document registers, sorted by id
 	// (documents.go); nil outside a mod that declares one.

@@ -30,6 +30,7 @@ const (
 // TurnPacket is the one packet type exchanged between lockstep peers: one
 // human player's commands stamped for Turn, plus an optional boundary digest.
 type TurnPacket struct {
+	remote    bool
 	Turn      uint64                   `json:",omitempty"`
 	Player    uint32                   `json:",omitempty"`
 	Commands  []sim.Command            `json:",omitempty"`
@@ -485,6 +486,10 @@ func (s *turnSchedule) take(pkts []TurnPacket) {
 		if !slices.Contains(s.players, pkt.Player) || s.gone[pkt.Player] != SessionPlaying || pkt.Start != nil || pkt.Chat != nil || pkt.Gen != s.gen {
 			continue
 		}
+		if pkt.remote && pkt.Player == s.localSlot {
+			s.finish(SessionDesync)
+			return
+		}
 		if pkt.End == SessionKicked {
 			if pkt.Player == s.host {
 				s.putOut(pkt.Out)
@@ -663,6 +668,7 @@ func (mw *mapWorld) bindLockstep(sched *turnSchedule) {
 		}
 	}
 	mw.lockstep = sched
+	mw.world.SetLiveHost(sched.host)
 	sched.diplomacy = mw.diplomacyRow()
 	mw.world.SetNetworkSession(true)
 	if mw.view != nil {
@@ -708,7 +714,7 @@ func (mw *mapWorld) tryLockstepTurn() (ticks, applied int) {
 		if c.Kind == sim.KindLeaveSession && c.Group == sim.LostLine && mw.view != nil && !mw.world.PlayerLeaving(c.Player) {
 			mw.view.PostEngineMessage(mw.view.Words().Engine.Text("session.net.lost"), ui.MessageWhite, sessionNoticeLife)
 		}
-		if c.Entity != 0 {
+		if c.Entity != 0 && c.Kind != sim.KindHeroSetting {
 			mw.commanded[c.Entity] = true
 		}
 	}

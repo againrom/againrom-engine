@@ -517,7 +517,7 @@ earns half the raw experience for a miss. Falling through or returning
 | `e.amount` | On a miss, the primary damage roll before armour. On a wound, health lost to the blow before its spell |
 | `e.hero`, `e.enemy` | The fighter and the hostile computer opponent after the blow and its spell |
 | `.id`, `.hp`, `.max_hp`, `.mana` | On either unit, its map number, current and maximum health, and current mana in points |
-| `e.settings.name` | This mod's starter value. Integers keep their value, booleans give 1 or 0, choices give their key |
+| `e.settings.name` | This mod's setting. Integers keep their value, booleans give 1 or 0, choices give their key |
 
 Both games call the rule for a human player's permanent party fighters,
 including companions. Both units must survive. One blow gives at most one
@@ -675,7 +675,7 @@ clocks and access to the computer are unavailable.
 | Limit | Maximum |
 |---|---|
 | Source | 64 KiB per file, 256 KiB together, 32 files deep |
-| Starter settings | 32 per mod. Integer bounds fit signed 32 bits. Up to 32 distinct ASCII choices of 1–32 characters |
+| Settings | 32 per mod. Integer bounds fit signed 32 bits. Up to 32 distinct ASCII choices of 1–32 characters |
 | Load | 1,000,000 steps per mod, 128 levels of nested syntax |
 | Training | First 32 qualifying blows per tick in order, 256 steps each |
 | Casting | One call per tick, 24,576 steps and up to 16,384 extra unit or cell visits. An oversized choice is skipped in full and reported once |
@@ -713,6 +713,63 @@ a computer enemy, including the percentage and the experience gained.
 againrom.exe -assets "GAME" -mods practice -mod-setting practice.miss=25 -mod-setting practice.taken=10 -check
 againrom.exe -assets "GAME" -mods practice -mod-setting practice.miss=25 -mod-setting practice.taken=10 -trace-rules
 ```
+
+## Settings that change in play
+
+```python
+def on_training(e):
+    if e.miss:
+        return change("credit", min(e.settings.credit + 1, 100), e.settings.credit)
+```
+
+Each miss pays the hero's own percentage and raises it by one. The setting
+stands in `settings.toml`, and the manifest needs `api = 2`.
+
+```toml
+[credit]
+scope = "hero"
+type = "int"
+label = { en = "Credit for a miss (%)", ru = "Опыт за промах (%)" }
+min = 0
+max = 100
+default = 25
+```
+
+| Write | Meaning |
+|---|---|
+| `scope = "mod"` | One value for the whole game |
+| `scope = "hero"` | One value for each permanent hero of a party |
+| no `scope` | A starter value, fixed at launch |
+| `editable = false` | Only rules change it. The page shows it, Defaults leaves it. Needs a `scope` |
+| `e.settings.name` | Read it. In a rule a hero's setting is that of the hero in the event |
+| `change("name", value, answer)` | As the whole return value, write one setting and give `answer`. Use `None` as the answer for ordinary play |
+
+A live value starts at its `default`. Types, bounds and labels work as in
+[Settings and scripts](#settings-and-scripts), with up to 32 settings of
+both kinds together. Check and launch refuse a wrong declaration and name
+the file and the line. The starter does not list live settings, and
+`-mod-setting` and `@name` in data files take starter values only.
+
+During a mission the player finds shared settings in the game options
+under Mods, and a hero's settings under the Mods button beside the card of
+the selected hero. Whole numbers are sliders, `bool` is a check box and
+`choice` a list. Give a choice key its own caption with a text of the same
+key in `text/<lang>/strings.toml`. Defaults returns every setting the
+player may change to its `default`. A change waits for the next step of the
+game, marked with `...`, and rules read it from their next event on.
+
+`change` writes a setting of its own mod only, to the hero of the event
+where the setting has one. The write takes effect at that event, so the next
+event already reads it. A wrong name, a value out of bounds or a bad answer
+drops both the write and the answer.
+
+| Where | What happens to the values |
+|---|---|
+| Save and load | Kept, with changes that still wait. Such a save is a `.savx` |
+| Victory in the campaign | Carried to the next mission |
+| A new version of the mod | A save made in town keeps them. A choice is found by its key. A setting whose choice is gone, whose type changed or whose value is out of bounds starts at its `default` |
+| Restarting a mission | Back to the values at its start |
+| Network game | The same for all, for one map. A player changes his own heroes, the host the shared settings. Whoever joins gets the current values |
 
 ## Screens
 
