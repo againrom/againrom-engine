@@ -58,6 +58,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In a network game the debug mode of the map is off. The host can allow it for all players in his starter (Debug mode of the map in network games); each player then sees his own creatures only.
 - [BASE] A staff can still fire a charged shot or cast an area spell where its target died.
 - [BASE] Fighters keep attacking while their target falls. Once the target dies, they look for another enemy on their next group turn and finish any swing already under way.
+- [ROM2] Replacing a multiplayer map under the same name now changes which characters can enter it as soon as you reopen the list.
+- [BASE] The host sees the name of the map sent to the other players, even after replacing the file.
+- [BASE] Loading a victory that goes straight to the ending now skips the ordinary victory sound, the victory panel and the map music.
+- [BASE] The credits music starts once, after the final movie.
 
 ### For map makers and modders
 

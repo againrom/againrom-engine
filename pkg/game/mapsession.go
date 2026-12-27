@@ -270,25 +270,23 @@ var errNoSessionMap = errors.New("is not a multiplayer map")
 // An unchanged file keeps the previous session's party and purse.
 func (f *FrontEnd) newMapSession(file sessionFile, source string) (*mapSession, error) {
 	files := f.files()
-	kept, _ := MultiplayerMaps(f.Maps, files.multiplayerMaps)
-	if file.lent != nil {
-		lent, _ := MultiplayerMaps([]MapEntry{*file.lent}, files.multiplayerMaps)
-		kept = append(kept, lent...)
-	}
-	at := -1
-	for i, e := range kept {
-		if e.Source == source {
-			at = i
+	var entry MapEntry
+	switch {
+	case file.lent != nil && file.lent.Source == source:
+		entry = *file.lent
+	case f.addedMap(source):
+		b, received, err := f.looseMap(source)
+		if err != nil {
+			return nil, fmt.Errorf("%s %w: %w", source, errNoSessionMap, err)
 		}
-	}
-	if at < 0 && f.addedMap(source) {
-		e := readMapEntry(&dirMaps{loose: f.Archives.Loose}, source, false)
-		if ok, _ := admitsMultiplayerMap(e); ok {
-			kept = append(kept, e)
-			at = len(kept) - 1
+		if received == nil {
+			received = &receivedMap{files: netMapFiles{data: b}, local: f.Archives.Loose}
 		}
+		entry = received.entry(source, b)
+	default:
+		entry = f.listedLooseMap(source)
 	}
-	if at < 0 {
+	if ok, _ := admitsMultiplayerMap(entry); !ok {
 		return nil, fmt.Errorf("%s %w", source, errNoSessionMap)
 	}
 	lockKey := ""
@@ -307,7 +305,7 @@ func (f *FrontEnd) newMapSession(file sessionFile, source string) (*mapSession, 
 		return nil, err
 	}
 	if !file.skipLevel {
-		if err := f.refuseLevel(f.levelBounds(c), files.multiplayerMaps.mapLevel(kept[at].Word74)); err != nil {
+		if err := f.refuseLevel(f.levelBounds(c), files.multiplayerMaps.mapLevel(entry.Word74)); err != nil {
 			return nil, err
 		}
 	}
@@ -318,10 +316,10 @@ func (f *FrontEnd) newMapSession(file sessionFile, source string) (*mapSession, 
 	if len(party) == 0 {
 		return nil, fmt.Errorf("no party for the stored character")
 	}
-	if m := kept[at].received; m != nil && m.path != "" {
+	if m := entry.received; m != nil && m.path != "" {
 		useKeptMap(m.path)
 	}
-	s := &mapSession{character: c, party: party, purse: purse, entry: kept[at], file: file, lockKey: lockKey}
+	s := &mapSession{character: c, party: party, purse: purse, entry: entry, file: file, lockKey: lockKey}
 	if lockKey != "" {
 		file.locks[lockKey] = true
 	}

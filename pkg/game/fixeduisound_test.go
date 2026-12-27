@@ -28,6 +28,32 @@ func (b fixedUISoundBank) Sample(slot int) (audio.Sample, bool) {
 }
 
 func TestOutcomeChildCreationPlaysCompleteAndFailedSelectorsOnce(t *testing.T) {
+	for _, last := range []bool{false, true} {
+		f := currentPoolFixtureFront(t)
+		c := f.Campaign.Value()
+		c.Last = map[int]bool{10: last}
+		f.Campaign = resolved(c, nil)
+		p := &fixedUISoundPlayer{}
+		slot := int(ui.UISoundMissionComplete)
+		f.SoundPlayer = p
+		f.SoundBank = &SoundBank{cache: map[int]soundCacheEntry{
+			slot: {sample: audio.Sample{Rate: audio.DeviceRate, PCM: []int16{int16(slot)}}, ok: true},
+		}}
+		open, town, err := f.RestoreOriginal(savedOutcome(t, 1, 0, 0))
+		if err != nil || town || open == nil || len(p.slots) != 0 {
+			t.Fatalf("prepare won mission: last=%v town=%v sounds=%v err=%v", last, town, p.slots, err)
+		}
+		if _, _, _, _, _, _, _, _, _, _, err := open(); err != nil {
+			t.Fatal(err)
+		}
+		var want []int
+		if !last {
+			want = []int{slot}
+		}
+		if !reflect.DeepEqual(p.slots, want) {
+			t.Fatalf("loaded win: last=%v sounds=%v, want %v", last, p.slots, want)
+		}
+	}
 	for _, tc := range []struct {
 		name    string
 		outcome sim.Outcome

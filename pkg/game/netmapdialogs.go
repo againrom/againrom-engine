@@ -133,13 +133,13 @@ func tellDialogueLoss(source, missing, reason string) {
 
 // looseFiles is looseMap with the dialogues beside it.
 func (in *InstallResources) looseFiles(source string) (netMapFiles, error) {
-	b, err := in.looseMap(source)
+	b, received, err := in.looseMap(source)
 	if err != nil {
 		return netMapFiles{}, err
 	}
 	src := entrySource(in.Archives.Loose)
-	if i := slices.IndexFunc(in.Maps, func(e MapEntry) bool { return e.received != nil && e.Source == source }); i >= 0 {
-		src = in.Maps[i].received
+	if received != nil {
+		src = received
 	}
 	return withDialogues(b, source, src), nil
 }
@@ -171,6 +171,9 @@ func (s sentMap) entry(source string, sum uint32) *MapEntry {
 // ReadFile is the dialogue file named, whatever folder name gives: a received
 // map's dialogues are its own.
 func (m *receivedMap) ReadFile(name string) ([]byte, error) {
+	if m.local != nil {
+		return m.local.ReadFile(name)
+	}
 	files := m.files
 	if m.path != "" {
 		var err error

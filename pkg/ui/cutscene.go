@@ -94,7 +94,11 @@ func (a *App) PlayCutsceneSequence(names []string) bool {
 	if a == nil {
 		return false
 	}
-	a.StopCutscene()
+	if a.flow != nil && a.flow.screen == ScreenCredits && a.cutsceneSource != nil {
+		a.closeCutscene()
+	} else {
+		a.StopCutscene()
+	}
 	a.cutsceneError = nil
 	a.cutsceneDrain = false
 	if len(names) > 256 {

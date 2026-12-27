@@ -1195,6 +1195,14 @@ func (f *flow) enter(v *Viewer, tick MapTick, order MapOrder, cadence MapCadence
 	// exact surface among its ten wait/default routines.
 	f.setScreen(ScreenMap)
 	f.clearMessage()
+	f.answerImmediateNotice()
+}
+
+func (f *flow) answerImmediateNotice() {
+	if f.noticeOpen() && f.viewer.noticeAtOnce {
+		f.viewer.noticeAtOnce = false
+		f.advanceNotice(NoticeVictory)
+	}
 }
 
 // noticeOpen reports whether the open map screen is showing a notice that takes

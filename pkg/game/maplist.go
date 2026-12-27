@@ -170,11 +170,16 @@ func (f *MapFeed) Stop() {
 }
 
 func readMapEntry(src NamedReader, name string, fromArchive bool) MapEntry {
-	e := MapEntry{Source: name, FromArchive: fromArchive}
 	data, err := src.Read(name)
 	if err != nil {
-		e.Err = err
-	} else if info, err := alm.OpenInfo(data, alm.FormatOf(data)); err != nil {
+		return MapEntry{Source: name, FromArchive: fromArchive, Err: err}
+	}
+	return decodeMapEntry(name, fromArchive, data)
+}
+
+func decodeMapEntry(name string, fromArchive bool, data []byte) MapEntry {
+	e := MapEntry{Source: name, FromArchive: fromArchive}
+	if info, err := alm.OpenInfo(data, alm.FormatOf(data)); err != nil {
 		e.Err = err
 	} else {
 		e.Name = info.Name

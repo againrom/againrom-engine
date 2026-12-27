@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
+	"againrom/pkg/vfs"
 	"againrom/pkg/words"
 )
 
@@ -140,6 +142,65 @@ func TestSecondGameEntryRefusesTooWeakAndTooStrong(t *testing.T) {
 					lang, tc.level, tc.skill, err, tc.kind, want[tc.kind])
 			}
 		}
+	}
+}
+
+func TestMapEntryUsesTheFileShownForTheCharacter(t *testing.T) {
+	c := sessionCases()[1]
+	c.mapAt, c.record = "10.alm", boundsRecord(97)
+	f, _, stored := sessionApp(t, c)
+	file := sessionFile{store: CharacterStore{Dir: filepath.Dir(stored)}, row: secondCharacterFiles, name: c.file}
+	root := t.TempDir()
+	path := filepath.Join(root, c.mapAt)
+	write := func(b []byte) {
+		t.Helper()
+		if err := os.WriteFile(path, b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(c.mapB(t))
+	loose, err := vfs.Open(nil, []string{root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Archives.Root, f.Archives.Loose = root, loose
+	f.Maps = WithMissions(append(f.Maps, MapEntry{Source: c.mapAt, FromArchive: true, Word70: 2, Word74: 2}))
+	current := secondMissionMapOf(40, 40, secondMissionContent{gate: 2, level: 4})
+	write(current)
+	feed := f.characterFiles(file.store).MapsFeed(c.file)
+	if feed.Stop != nil {
+		defer feed.Stop()
+	}
+	if len(feed.First) != 1 || !feed.First[0].Row.Choosable || feed.First[0].Row.Word74 != 4 {
+		t.Fatalf("map choice %+v", feed.First)
+	}
+	s, err := f.newMapSession(file, c.mapAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := &netGame{f: f, host: true}
+	host.setMap(c.mapAt)
+	if host.file.lent == nil || host.file.lent.Word74 != 4 {
+		t.Fatal("the host did not offer the selected level")
+	}
+	write(c.mapB(t))
+	if b, err := f.mapBytes(s.entry); err != nil || !bytes.Equal(b, current) {
+		t.Fatalf("entry lost the admitted map: %v", err)
+	}
+	var refusal joinRefusal
+	if _, err := f.newMapSession(file, c.mapAt); !errors.As(err, &refusal) || refusal.kind != joinTooStrong {
+		t.Fatalf("replacement level 1 refused with %v", err)
+	}
+	file.lent = host.file.lent
+	if _, err := f.newMapSession(file, c.mapAt); err != nil {
+		t.Fatalf("host level 4 refused: %v", err)
+	}
+	write(secondMissionMapOf(40, 40, secondMissionContent{gate: 1, level: 4}))
+	host.setMap(c.mapAt)
+	file.lent = host.file.lent
+	write(current)
+	if _, err := f.newMapSession(file, c.mapAt); !errors.Is(err, errNoSessionMap) {
+		t.Fatalf("invalid host map fell back to the local file: %v", err)
 	}
 }
 

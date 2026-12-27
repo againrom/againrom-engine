@@ -792,9 +792,7 @@ func (g *netGame) Start() {
 // running map m, if the host plays already.
 func (g *netGame) begin(rs random.Session, m *runningMap) {
 	source := g.self.Map
-	if g.host {
-		g.file.lent = g.sent.entry(source, g.self.MapSum)
-	} else {
+	if !g.host {
 		source = g.peer.Map
 	}
 	open, err := g.sessionOpener(source, rs, m)

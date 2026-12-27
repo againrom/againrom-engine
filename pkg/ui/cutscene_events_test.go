@@ -186,6 +186,33 @@ func TestCutsceneOfANewGamePrecedesItsWorldMap(t *testing.T) {
 }
 
 func TestCutsceneCompletionSurvivesTownAndEndingViewerTeardown(t *testing.T) {
+	t.Run("load final victory", func(t *testing.T) {
+		a, music, _ := loadMusicApp(t, func(string) (MapOpener, bool, error) {
+			return func() (*Viewer, MapTick, MapOrder, MapCadence, MapAffect, MapAdvance, MapAttack, MapGrab, MapStance, MapMarch, error) {
+				v, tick, order, cadence, affect, _, attack, grab, stance, march, err := okOpener(t)()
+				v.SetFont(chargenTestFont())
+				v.SetMissionCutscene(20)
+				v.SetNotice("Victory", NoticeSuccess)
+				v.AnswerNoticeAtOnce()
+				advance := func(...NoticeAction) (NoticeDest, string, MapOpener) { return NoticeToEnding, "", nil }
+				return v, tick, order, cadence, affect, advance, attack, grab, stance, march, err
+			}, false, nil
+		})
+		a.SetCredits(func() CreditsView { return CreditsView{Lines: []string{"Credits"}} })
+		a.SetCampaignEnding(func() (EndingView, bool) { return EndingView{}, true })
+		movies := &eventMovies{present: map[string]bool{"m20/01.smk": true}}
+		a.SetCutscenes(movies)
+		a.flow.openLoad(ScreenMenu)
+		before := len(music.loads)
+		if err := a.HeadlessKey("enter"); err != nil || a.Screen() != ScreenCutscene || len(music.loads) != before {
+			t.Fatal("loaded ending before the film", err, a.Screen(), music.loads[before:])
+		}
+		completeEventMovies(t, a)
+		if a.Screen() != ScreenCredits || !reflect.DeepEqual(movies.played, []string{"m20/01.smk"}) ||
+			!reflect.DeepEqual(music.loads[before:], []string{"inn_ssi.wav"}) {
+			t.Fatal("loaded ending after the film", a.Screen(), movies.played, music.loads[before:])
+		}
+	})
 	for _, dest := range []NoticeDest{NoticeToTown, NoticeToEnding, NoticeToMapList} {
 		t.Run(fmt.Sprint(dest), func(t *testing.T) {
 			a := newTestApp(t, appRows(1), okLoader(t))

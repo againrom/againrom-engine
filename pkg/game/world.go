@@ -1343,7 +1343,6 @@ func openMission(ms *Mission, t *mapload.Table, units *terrain.UnitSet, v *ui.Vi
 	// the saved message latches, so no old dialogue or reward is replayed.
 	if outcome := mw.world.Outcome(); outcome != sim.OutcomeUndecided {
 		mw.recordMissionOutcome(outcome, lossCause{})
-		mw.showOutcome()
 	}
 	mw.seedSkillBaseline()
 	mw.noteExperience()

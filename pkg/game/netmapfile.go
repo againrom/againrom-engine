@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/binary"
+	"errors"
 	"fmt"
+	"io/fs"
 	"path/filepath"
 	"slices"
 
@@ -54,11 +56,12 @@ func mapFileSum(b []byte) uint32 {
 	return sum
 }
 
-// receivedMap is a map another player's game sent: held in files for a
-// session, or read from the profile's kept file at path (DIV-7208). The
-// install is never written.
+// receivedMap keeps the chosen map in memory or in a profile file
+// (DIV-7208). A local file reads dialogues through the loose filesystem.
+// The install is never written.
 type receivedMap struct {
 	files      netMapFiles
+	local      entrySource
 	path, mark string
 	sum        uint32
 }
@@ -71,13 +74,12 @@ func (m *receivedMap) Read(string) ([]byte, error) {
 	return bytes.Clone(m.files.data), nil
 }
 
-// receivedName lists a received map under its name.
-type receivedName struct {
-	*receivedMap
-	name string
+// entry lists the selected map under its file name.
+func (m *receivedMap) entry(name string, data []byte) MapEntry {
+	e := decodeMapEntry(name, false, data)
+	e.received = m
+	return e
 }
-
-func (m receivedName) Names() []string { return []string{m.name} }
 
 // addedMap reports that source may name a map put into the maps folder after
 // f.Maps was built. Only a list fed from the install's folder holds such a row
@@ -87,15 +89,28 @@ func (in *InstallResources) addedMap(source string) bool {
 	return a != nil && a.Root != "" && a.Loose != nil && namefold.Component(source) && IsMapPath(source)
 }
 
+func (in *InstallResources) listedLooseMap(source string) MapEntry {
+	i := slices.IndexFunc(in.Maps, func(e MapEntry) bool { return !e.FromArchive && e.Mission == 0 && e.Source == source })
+	if i < 0 {
+		return MapEntry{}
+	}
+	return in.Maps[i]
+}
+
 // looseMap is the file of the loose map source names.
-func (in *InstallResources) looseMap(source string) ([]byte, error) {
-	if i := slices.IndexFunc(in.Maps, func(e MapEntry) bool { return !e.FromArchive && e.Mission == 0 && e.Source == source }); i >= 0 {
-		return in.mapBytes(in.Maps[i])
-	}
+func (in *InstallResources) looseMap(source string) ([]byte, *receivedMap, error) {
+	e := in.listedLooseMap(source)
 	if in.addedMap(source) {
-		return in.Archives.Loose.ReadFile(source)
+		b, err := in.Archives.Loose.ReadFile(source)
+		if !errors.Is(err, fs.ErrNotExist) || e.received == nil {
+			return b, nil, err
+		}
 	}
-	return nil, fmt.Errorf("%s %w", source, errNoSessionMap)
+	if e.Source == "" {
+		return nil, nil, fmt.Errorf("%s %w", source, errNoSessionMap)
+	}
+	b, err := in.mapBytes(e)
+	return b, e.received, err
 }
 
 // receivedEntry is the list row of a received map under name.
@@ -104,8 +119,7 @@ func receivedEntry(name string, files netMapFiles, sum uint32) (MapEntry, error)
 		return MapEntry{}, fmt.Errorf("%q names no map file", name)
 	}
 	m := &receivedMap{files: files, sum: sum}
-	e := BuildMapList(receivedName{m, name}, nil)[0]
-	e.received = m
+	e := m.entry(name, files.data)
 	return e, e.Err
 }
 
@@ -122,6 +136,7 @@ func (g *netGame) setMap(source string) {
 			}
 		}
 	}
+	g.file.lent = g.sent.entry(source, g.self.MapSum)
 }
 
 // peerHolds reports that the joined player has the host's map.

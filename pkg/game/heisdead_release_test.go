@@ -24,7 +24,8 @@ func heisdeadPath(t *testing.T) string {
 	return path
 }
 
-// The owner's mission-150 SAV has the demon dead and Victory pending.
+// The owner's mission-150 SAV has the demon dead and Victory pending. LOAD
+// takes that last win itself and shows the credits, with no panel first.
 func TestReleaseHeisdeadCampaignEnd(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	raw, err := os.ReadFile(heisdeadPath(t))
@@ -49,11 +50,13 @@ func TestReleaseHeisdeadCampaignEnd(t *testing.T) {
 	if err := app.HeadlessActivate(rows[0].Text); err != nil || app.Screen() == ui.ScreenLoad {
 		t.Fatal("cold LOAD refused the owner save", err, app.HeadlessMessage())
 	}
-	if app.Screen() != ui.ScreenMap || f.liveMission != 150 || f.live == nil || f.completedCampaign() {
-		t.Fatal("cold LOAD did not restore the live mission 150", app.Screen(), f.liveMission)
+	// The World as it stood before the App took the win.
+	won := campaignCheckpoint(t, store, raw, true)
+	if won.liveMission != 150 || won.live == nil || won.completedCampaign() {
+		t.Fatal("cold LOAD did not restore the live mission 150", won.liveMission)
 	}
-	w := f.live.world
-	refs := mapload.ScriptUnits(f.live.mission.state.Map, f.live.mission.party)
+	w := won.live.world
+	refs := mapload.ScriptUnits(won.live.mission.state.Map, won.live.mission.party)
 	id, ok := refs[188]
 	if !ok {
 		t.Fatal("installed final mission lacks script unit 188")
@@ -65,20 +68,14 @@ func TestReleaseHeisdeadCampaignEnd(t *testing.T) {
 	if w.Outcome() != sim.OutcomeWon {
 		t.Fatal("saved mission outcome is not Victory", w.Outcome())
 	}
-	if _, kind, up := f.LiveNotice(); !up || kind != ui.NoticeSuccess {
-		t.Fatal("saved Victory notice is not pending", up, kind)
-	}
-	if f.Town.Done(150) {
-		t.Fatal("mission 150 was paid before the Victory acknowledgment")
-	}
-	if err := app.HeadlessActivate("notice"); err != nil {
-		t.Fatal("Victory acknowledgment", err)
+	if won.Town.Done(150) {
+		t.Fatal("mission 150 was paid before the win was taken")
 	}
 	if app.Screen() != ui.ScreenCredits {
-		t.Fatal("terminal Victory did not show the ending credits", app.Screen())
+		t.Fatal("LOAD of the last win did not show the ending credits", app.Screen(), app.HeadlessMessage())
 	}
 	if !f.Town.Done(150) || !f.completedCampaign() {
-		t.Fatal("Victory acknowledgment did not complete the campaign")
+		t.Fatal("LOAD of the last win did not complete the campaign")
 	}
 	saves := SaveStore{Dir: filepath.Join(t.TempDir(), "ending-saves")}
 	f.ConfigureSaveSeams(app, saves, OriginalStore{}, nil)

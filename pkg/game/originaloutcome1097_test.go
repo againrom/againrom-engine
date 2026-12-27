@@ -39,7 +39,7 @@ func TestOriginalOutcome1097SelectsUniqueHumanNotPlayerPosition(t *testing.T) {
 	}
 }
 
-func savedOutcome1097(t *testing.T, outcome byte, won, lost uint32) []byte {
+func savedOutcome(t *testing.T, outcome byte, won, lost uint32) []byte {
 	t.Helper()
 	// This fixture isolates session state from actor materialization.
 	f, err := sav.Open(savedFileWithSession(t, 10, nil, 7, 1, 3, 4, 1))
@@ -58,7 +58,7 @@ func TestOriginalOutcome1097MalformedOutcomeLeavesLiveGame(t *testing.T) {
 	f := missionFrontEnd(t)
 	f.Carried = nil
 	beforeTown, beforeDifficulty := f.Town, f.Difficulty
-	opener, town, err := f.RestoreOriginal(savedOutcome1097(t, 3, 1, 0))
+	opener, town, err := f.RestoreOriginal(savedOutcome(t, 3, 1, 0))
 	if err == nil || opener != nil || town {
 		t.Fatalf("malformed outcome accepted: %v", err)
 	}
@@ -88,7 +88,7 @@ func TestOriginalOutcome1097NativeBeforeAcknowledgementAndTerminalDefeat(t *test
 		f.SetDeterministicFrames(true)
 		a := f.App("1097-synthetic-original")
 		a.Layout(1024, 768)
-		payload := savedOutcome1097(t, outcome, 0, 0)
+		payload := savedOutcome(t, outcome, 0, 0)
 		opener, town, err := f.RestoreOriginal(payload)
 		if err != nil || town {
 			t.Fatalf("synthetic original restore: %v", err)
@@ -156,7 +156,7 @@ func TestOriginalOutcome1097ContinueCanFailButLossCannotRecover(t *testing.T) {
 	f.SetDeterministicFrames(true)
 	a := f.App("1097-synthetic-win-to-loss")
 	a.Layout(1024, 768)
-	open, _, err := f.RestoreOriginal(savedOutcome1097(t, 1, 1, 1))
+	open, _, err := f.RestoreOriginal(savedOutcome(t, 1, 1, 1))
 	if err != nil {
 		t.Fatal(err)
 	}

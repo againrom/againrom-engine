@@ -71,7 +71,7 @@ func TestAJoinedPlayerIsSentTheHostsMap(t *testing.T) {
 			if !waited || !fetched {
 				t.Errorf("the host waited %v, the joined player read a progress line %v; want both", waited, fetched)
 			}
-			want, _ := host.looseMap(c.mapAt)
+			want, _, _ := host.looseMap(c.mapAt)
 			var got []byte
 			if lent := j.(*netGame).file.lent; lent != nil {
 				got, err = join.mapBytes(*lent)
@@ -159,7 +159,7 @@ func TestAReceivedMapIsKeptForTheNextRun(t *testing.T) {
 		return join
 	}
 	run(true)
-	kept, _ = host.looseMap(c.mapAt)
+	kept, _, _ = host.looseMap(c.mapAt)
 	name := keptMapName(c.mapAt, mapFileSum(kept))
 	path = filepath.Join(keptMapDir(CharacterStore{Dir: filepath.Dir(profile)}), name)
 	if b, err := os.ReadFile(path); err != nil || !bytes.Equal(b, kept) {

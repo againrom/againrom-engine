@@ -678,9 +678,9 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 		releaseWorldAudio(ports.audio, ports.session.activateLive(ports.rules(), mw,
 			ports.session.Town.missionIdentity(r.n, tableMissions(ports.install.missionTable())), ms.Party))
 		mw.mission.resumed = r.snap != nil || r.prepare != nil
-		if mw.mission.resumed {
-			// The panel opened during LOAD. Its end test needs the adopted town.
-			mw.answerEndingWin()
+		if m := mw.mission; m.resumed && m.announced && !m.outcomeShown {
+			// A loaded win needs the adopted town to select its panel and sound.
+			mw.showOutcome()
 		}
 		mark := mw.mission.resumed
 		if town := ports.session.Town; town != nil {
@@ -991,10 +991,6 @@ func settleMission(r missionRequest, mw *mapWorld, v *ui.Viewer, ms *Mission, fo
 	}
 	if err := seatWorldCarriers(settleSeat, carrierSeat{r: r, ms: ms, mw: mw}); err != nil {
 		return err
-	}
-	if m := mw.mission; m != nil && m.open && m.kind == ui.NoticeSuccess && mw.replyPending() {
-		mw.closeNotice()
-		m.outcomeShown = false
 	}
 	var application *SnapshotApplicationState
 	if r.snap != nil {

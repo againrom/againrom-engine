@@ -108,6 +108,7 @@ func TestLoadedCompletedWorldResetsDelayedVictoryPermission(t *testing.T) {
 	v := worldFixtureViewer(t, loadedMission.Map)
 	v.SetFont(missionFont())
 	resumed := openMission(&loadedMission, nil, nil, v, missionSource{}, nil, nil)
+	resumed.showOutcome()
 	ctx := gameMenuContext(resumed, true, "")
 	if !ctx.Campaign || !ctx.CampaignVictory || ctx.VictoryAvailable {
 		t.Fatalf("first End Quest context after load = %+v", ctx)

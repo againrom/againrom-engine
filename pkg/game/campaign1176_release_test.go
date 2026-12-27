@@ -97,7 +97,7 @@ func campaignWin(t *testing.T, f *FrontEnd, app *ui.App, mission int) {
 
 // SaveDialogSeams is also used while the Victory modal holds input: that
 // checkpoint measures pending-outcome persistence, not permission to open the
-// player dialog over a modal. Cold LOAD below always uses the actual App.
+// player dialog over a modal. Read the final win before the App takes it.
 func campaignSave(t *testing.T, f *FrontEnd, onMap bool) (SaveStore, Snapshot, []byte) {
 	t.Helper()
 	store := SaveStore{Dir: t.TempDir()}
@@ -119,7 +119,8 @@ func campaignSave(t *testing.T, f *FrontEnd, onMap bool) (SaveStore, Snapshot, [
 	if err != nil {
 		t.Fatal(err)
 	}
-	cold, _ := campaignCold(t, store)
+	finalWin := onMap && f.live != nil && f.live.world.Outcome() == sim.OutcomeWon && f.winEndsCampaign(f.liveMission, f.live.world)
+	cold := campaignCheckpoint(t, store, raw, finalWin)
 	written, _, err := cold.Snapshot(onMap)
 	if len(before.World) != 0 && len(written.World) != 0 {
 		before.World = formWithLoadedAllocator(t, before.World, written.World)
@@ -129,7 +130,7 @@ func campaignSave(t *testing.T, f *FrontEnd, onMap bool) (SaveStore, Snapshot, [
 	}
 	worldEqual := sameWorld(written.World)
 	if !worldEqual && err == nil && len(before.World) != 0 {
-		if reverted, ok := loadedHeroTypesRestored(t, before, raw, filepath.Base(paths[0]), onMap); ok {
+		if reverted, ok := loadedHeroTypesRestored(t, before, raw, filepath.Base(paths[0]), onMap, finalWin); ok {
 			worldEqual = sameWorld(reverted)
 		}
 	}
@@ -156,7 +157,7 @@ func campaignSave(t *testing.T, f *FrontEnd, onMap bool) (SaveStore, Snapshot, [
 // differed keeps it until a LOAD of that SAVE; with that one field undone the
 // LOAD gives the World before SAVE. ok is false when no hero's type moved or
 // a written type is not the hero's own.
-func loadedHeroTypesRestored(t *testing.T, before Snapshot, raw []byte, name string, onMap bool) ([]byte, bool) {
+func loadedHeroTypesRestored(t *testing.T, before Snapshot, raw []byte, name string, onMap, finalWin bool) ([]byte, bool) {
 	t.Helper()
 	var live sim.World
 	if live.UnmarshalBinary(before.World) != nil {
@@ -200,12 +201,30 @@ func loadedHeroTypesRestored(t *testing.T, before Snapshot, raw []byte, name str
 	if err := os.WriteFile(filepath.Join(store.Dir, name), back, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cold, _ := campaignCold(t, store)
+	cold := campaignCheckpoint(t, store, back, finalWin)
 	reverted, _, err := cold.Snapshot(onMap)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return reverted.World, true
+}
+
+func campaignCheckpoint(t *testing.T, store SaveStore, raw []byte, finalWin bool) *FrontEnd {
+	t.Helper()
+	if !finalWin {
+		cold, _ := campaignCold(t, store)
+		return cold
+	}
+	cold := releaseFront(t)
+	cold.SetDeterministicFrames(true)
+	open, town, err := cold.RestoreOriginal(raw)
+	if err != nil || town || open == nil {
+		t.Fatal("restore final mission before automatic Victory", town, err)
+	}
+	if _, _, _, _, _, _, _, _, _, _, err := open(); err != nil {
+		t.Fatal(err)
+	}
+	return cold
 }
 
 func campaignCold(t *testing.T, store SaveStore) (*FrontEnd, *ui.App) {
@@ -301,14 +320,6 @@ func TestReleaseCampaign1176TerminalAndSideRecovery(t *testing.T) {
 			purse := int(f.live.world.Purse(sim.SelfSlot))
 			pendingStore, _, _ := campaignSave(t, f, true)
 			cold, coldApp := campaignCold(t, pendingStore)
-			for i := 0; i < 5; i++ {
-				if _, kind, up := cold.LiveNotice(); mission != 150 && up && kind == ui.NoticeSuccess || coldApp.Screen() == ui.ScreenCredits {
-					break
-				}
-				if err := coldApp.HeadlessStep(); err != nil {
-					t.Fatal(err)
-				}
-			}
 			// The last mission's pending win is taken without a panel.
 			if mission == 150 {
 				if coldApp.Screen() != ui.ScreenCredits {
