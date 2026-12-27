@@ -138,7 +138,7 @@ func applyOriginalStructuresCurrent(ms *Mission, source []sav.Building, present 
 		}
 		structures = append(structures, sim.Structure{ID: id, Field42: s.Health, MaxHealth: s.MaxHealth,
 			Col: int32(s.Col), Row: int32(s.Row), Width: s.Width, Height: s.Height, Attach: s.Attach, Blocking: s.Blocking, Owner: owner})
-		mapload.StructureUseMetadata(&structures[len(structures)-1], uint16(s.Kind), table)
+		mapload.StructureUseMetadata(&structures[len(structures)-1], ss.UseKind(), table)
 		if slot, held := (currentStructureBinding{Class: ss.Class, Pointer6C: ss.Pointer6C, Slot: subjects[s.Identity].Slot}).pointerSlot(); held {
 			slots[id] = slot
 		}

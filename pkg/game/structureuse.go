@@ -16,7 +16,7 @@ func (mw *mapWorld) restoreStructureUseMetadata(table *mapload.Table) {
 		for i := range fresh {
 			for _, source := range sources {
 				if source.ID == fresh[i].ID {
-					mapload.StructureUseMetadata(&fresh[i], uint16(source.Kind), table)
+					mapload.StructureUseMetadata(&fresh[i], source.UseKind(), table)
 					break
 				}
 			}

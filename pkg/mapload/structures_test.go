@@ -5,6 +5,7 @@ import (
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
+	"againrom/pkg/sim"
 )
 
 // The four positions the contract reads, spelt here from the contract and NOT
@@ -668,6 +669,28 @@ func TestStructurePassProperties(t *testing.T) {
 					}
 				}
 			}
+		}
+	}
+}
+
+func TestShopClassUsesTheWholeKindWord(t *testing.T) {
+	for _, kind := range []uint32{34, 35} {
+		table := bldTable(map[int][]int32{int(kind): bldRow(2, 2, 15, 15)})
+		m := structMap(place(kind, 6, 6, nil), place(kind+256, 12, 12, nil))
+		buildings := mapload.Structures(m, table)
+		shop, plain := buildings[0], buildings[1]
+		source := sim.SavedStructure{Class: sim.GeneratedBuilding, Kind: byte(plain.Kind), Token0E: plain.Kind}
+		restored := sim.Structure{Width: plain.Width, Height: plain.Height}
+		mapload.StructureUseMetadata(&restored, source.UseKind(), table)
+		if restored.Kind != plain.Kind || restored.Usable() {
+			t.Fatalf("restored plain building as kind %d", restored.Kind)
+		}
+		source.Token0E = 0
+		if source.UseKind() != uint16(kind) {
+			t.Fatal("lost the kind of an older building")
+		}
+		if !shop.Usable() || plain.Usable() || plain.Kind != uint16(kind+256) || plain.Width != 2 || plain.Height != 2 {
+			t.Fatalf("kind %d: shop %+v, plain building %+v", kind, shop, plain)
 		}
 	}
 }

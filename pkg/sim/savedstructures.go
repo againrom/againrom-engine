@@ -73,6 +73,15 @@ type SavedStructure struct {
 	Pointer6C uint32
 }
 
+// UseKind retains the type word of a plain building when it names the
+// saved table row. Older records with no matching word keep the byte.
+func (s SavedStructure) UseKind() uint16 {
+	if s.Class.BaseClass() == SavedBuilding && byte(s.Token0E) == s.Kind {
+		return s.Token0E
+	}
+	return uint16(s.Kind)
+}
+
 // SavedStructureCell is the final cell overlay, in ascending packed-key order.
 // A present cell with HasStructure=false preserves an explicit null overwrite.
 // Baselines are retained for future recomputation, not mistaken for a current

@@ -47,6 +47,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] Custom buildings such as types 290 and 291 still look like shops, but no longer sell goods.
 - [BASE] Closing the last map keeps unsaved changes to the mod in the mod window.
 - [BASE] Switching off the MCP server closes its connection window and hides the old address and token.
 - [BASE] Adding a doll now skips face numbers used by required mods.

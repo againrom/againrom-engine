@@ -67,6 +67,10 @@ func actionSlot(actions []alm.ScriptNode, position uint32) (int32, bool) {
 // StructureUseMetadata resolves the two named original potion identities from
 // the installed table. Only their ordinary one-shot pool effects are admitted.
 func StructureUseMetadata(s *sim.Structure, kind uint16, table *Table) {
+	// The shop discriminator reads the word, the table the byte (ALM-CLS-037).
+	if !DefaultKeepsOnZeroWord(uint32(byte(kind))) {
+		kind = uint16(byte(kind))
+	}
 	if s.Kind != kind && sim.PointerKind(kind) {
 		s.UseAmount = sim.PointerUnnamed
 	}
