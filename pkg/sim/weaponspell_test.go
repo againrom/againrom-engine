@@ -284,6 +284,27 @@ func TestAnEmptyManaPoolAndAnUnknownSpellStillCast(t *testing.T) {
 
 // HERO-196, HERO-197, R2-ENGINE-1262.
 func TestWeaponSpellDivertReleasesAtWindupZero(t *testing.T) {
+	t.Run("a staff shot leaves after the victim is torn down", func(t *testing.T) {
+		caster, victim := wpnCaster(1, 0, 0, 1, 30, 2, 1), spEnt(2, 1, 0)
+		caster.Owner, victim.Owner, caster.Facing, caster.Reach = SelfSlot, 2, 64, 2
+		rule := wpnRule(5, 5, 5)
+		rule.Delivery, rule.EffectSpeed = 2, 64
+		w := spWorld(t, 1, []SpellRule{rule}, caster, victim)
+		stepRead(w, []Command{cbOrder(1, 2)})
+		w.entities[1].HP, w.entities[1].Decay = -11, DecayBones
+		Step(w, nil)
+		Step(w, nil)
+		if w.PendingSpellDeliveries() != 1 || w.entities[0].AttackPhase != AttackRelaxing {
+			t.Fatal("the staff dropped its shot or skipped recovery")
+		}
+		for k := 0; k <= fixedDeliveryTicks && w.PendingSpellDeliveries() > 0; k++ {
+			Step(w, nil)
+		}
+		if w.PendingSpellDeliveries() != 0 || w.entities[1].HP > -11-rule.DamageMin {
+			t.Fatal("the shot did not hit the body")
+		}
+	})
+
 	for _, game := range []struct {
 		name    string
 		dialect ScriptDialect

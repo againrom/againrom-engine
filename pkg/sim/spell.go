@@ -1048,7 +1048,7 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 		rule.unbidden = w.bookCasts[s.bookAt].Unbidden
 	}
 	vi := indexOfEntity(w.entities, victim)
-	if vi < 0 || !rule.Restorative && !w.spellActsOn(w.entities[vi], rule) && !strikesTorn(rule) {
+	if vi < 0 || !rule.Restorative && !w.spellReleasesAt(w.entities[vi], rule) {
 		return false
 	}
 	if victim == caster.ID && rule.Damaging && !rule.SelfCast {
@@ -1316,7 +1316,7 @@ func (w *World) weaponSpellApply(ai, ti int, rule SpellRule, power int32, obs *c
 func (w *World) releaseWeaponSpell(ai, ti int, rule SpellRule, obs *castObs) {
 	a, t := &w.entities[ai], &w.entities[ti]
 	// 1. the victim must still accept this weapon's spell row.
-	if !w.spellActsOn(*t, rule) {
+	if !w.spellReleasesAt(*t, rule) {
 		return
 	}
 	// 2. and must not be the caster itself.

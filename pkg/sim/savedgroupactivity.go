@@ -12,6 +12,10 @@ const (
 	activityByMask
 )
 
+func (w *World) groupAwake(g *SavedGroup) bool {
+	return g.AI[0x45] != 0 || w.safeMode
+}
+
 // groupActivities are the rules' bodies: recount counts the activity at the
 // head of the group turn, before the script, and renew writes the Groups'
 // bytes before the engagement pass. The first game writes them once, at the
@@ -27,7 +31,7 @@ var groupActivities = [...]struct{ recount, renew func(w *World) }{
 // no health: a body counts until its teardown (AI-653, AI-719).
 func (w *World) refreshSavedGroupActivity() {
 	covered := w.activityCovers(func(e *Entity) bool {
-		return w.playerControlledUnit(*e) && e.OrdinaryTargetable() && !e.OffMap
+		return w.playerControlledUnit(*e) && !terminalRegistryActor(e) && !e.OffMap
 	}, 5)
 	for gi := range w.savedGroups.Groups {
 		g := &w.savedGroups.Groups[gi]
@@ -48,7 +52,7 @@ func (w *World) refreshSavedGroupActivity() {
 				continue
 			}
 			e := w.entities[i]
-			if w.playerControlledUnit(e) || !e.OrdinaryTargetable() || e.OffMap {
+			if w.playerControlledUnit(e) || terminalRegistryActor(&e) || e.OffMap {
 				continue
 			}
 			represented = true

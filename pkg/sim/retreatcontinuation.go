@@ -84,7 +84,7 @@ func (w *World) executorActive(i int, ungrouped bool) bool {
 		return a.actorActive(&e)
 	}
 	if g := w.savedGroupFor(e.ID); g != nil {
-		return g.AI[0x45] != 0
+		return w.groupAwake(g)
 	}
 	return ungrouped
 }

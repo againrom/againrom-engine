@@ -381,7 +381,7 @@ func TestSpeedMovesNothingAboutTheCycle(t *testing.T) {
 
 func TestAnOrderedAttackKillsItsVictim(t *testing.T) {
 	victim := cbEnt(2, 1, 0)
-	victim.HP, victim.MaxHP = 20, 20
+	victim.HP, victim.MaxHP, victim.DyingTime = 20, 20, 8
 	w := cbWorld(t, 33, cbFighter(1, 0, 0, 3, 1), victim)
 	Step(w, []Command{cbOrder(1, 2)})
 

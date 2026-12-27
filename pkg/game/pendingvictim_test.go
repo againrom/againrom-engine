@@ -322,7 +322,12 @@ func TestPendingAttackOriginalImportBoundsAdmission(t *testing.T) {
 			if err := importSavedActorActions(&Mission{World: w}, state); err != nil {
 				t.Fatal(err)
 			}
-			if actor := pendingVictimEntity(t, w, 1); actor.HasPendingAttackTarget {
+			actor := pendingVictimEntity(t, w, 1)
+			if control == "fallen victim" {
+				if !actor.HasPendingAttackTarget || actor.PendingAttackTarget != 3 || actor.AttackTarget != 2 {
+					t.Fatalf("LOAD lost a resolved victim before the group pass: %+v", actor)
+				}
+			} else if actor.HasPendingAttackTarget {
 				t.Fatalf("%s admitted an unproved pending victim: %+v", control, actor)
 			}
 		})

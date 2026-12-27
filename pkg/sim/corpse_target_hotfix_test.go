@@ -6,9 +6,9 @@ import (
 	"testing"
 )
 
-// An attack order ends at -10; a cast order takes a body until its teardown
-// (MAGIC-541).
-func TestOrdinaryTargetBoundaryIsStrictlyAboveMinusTen(t *testing.T) {
+// Attack and cast orders still take a body during its fall (AI-719,
+// MAGIC-541).
+func TestAttackAndCastOrdersTakeAFallingBody(t *testing.T) {
 	for _, tc := range []struct {
 		hp   int32
 		want bool
@@ -19,8 +19,8 @@ func TestOrdinaryTargetBoundaryIsStrictlyAboveMinusTen(t *testing.T) {
 			target.HP = tc.hp
 			w := cbWorld(t, 244, attacker, target)
 			Step(w, []Command{cbOrder(1, 2)})
-			if got := cbAt(t, w, 1).HasAttackTarget; got != tc.want {
-				t.Fatalf("attack target at HP %d: held=%v, want %v", tc.hp, got, tc.want)
+			if !cbAt(t, w, 1).HasAttackTarget {
+				t.Fatalf("attack refused during fall at HP %d", tc.hp)
 			}
 
 			rule := SpellRule{ID: 1, School: 1, MaxRange: 12, TargetsUnit: true,
@@ -184,7 +184,7 @@ func TestFirstAttackerCrossingMinusTenLeavesTheOtherSwingItsBlow(t *testing.T) {
 		a1 := cbFighter(1, 0, 0, 1, 20)
 		a2 := cbFighter(2, 2, 0, 1, 20)
 		victim := cbEnt(3, 1, 0)
-		victim.HP = 0
+		victim.HP, victim.DyingTime = 0, 1
 		w := cbWorld(t, 245, a1, a2, victim)
 		for _, id := range []EntityID{1, 2} {
 			if id == 2 && !armSecond {
@@ -252,6 +252,7 @@ func TestDecayFromMinusNineClearsRoutesAndScriptCastsButKeepsHandCasts(t *testin
 	if e := cbAt(t, w, 1); !e.HasAttackTarget {
 		t.Fatal("decay ended the attack before the attacker's AI slot")
 	}
+	w.stepFallenBody(1)
 	w.standDownFromBodies()
 	if e := cbAt(t, w, 1); e.HasAttackTarget || e.HasTarget || len(w.routes[0]) != 0 {
 		t.Fatalf("the AI slot left attack=%v target=%v route=%v", e.HasAttackTarget, e.HasTarget, w.routes[0])
@@ -264,30 +265,37 @@ func TestDecayFromMinusNineClearsRoutesAndScriptCastsButKeepsHandCasts(t *testin
 	}
 }
 
-func TestAIAndScriptAttackDoNotAcquirePastMinusTen(t *testing.T) {
+func TestAIAndScriptAttackReadTeardownAtTheGroupTurn(t *testing.T) {
 	for _, tc := range []struct {
 		hp   int32
-		want bool
-	}{{-9, true}, {-10, false}} {
+		torn bool
+	}{{-9, false}, {-10, false}, {-11, true}} {
 		t.Run(stringHP(tc.hp), func(t *testing.T) {
 			actor := engFighter(1, 1, 5, 5)
 			target := engFighter(2, 2, 6, 5)
-			target.HP = tc.hp
+			target.HP, target.DyingTime = tc.hp, 8
+			if tc.torn {
+				target.Decay = DecayBones
+			}
 			w := engWorld(t, engRel(t, [3]uint32{1, 2, relationHostile}), actor, target)
 			got := w.candidates(aiGroup{owner: 1, members: []int{0}})
-			if (len(got) == 1 && got[0] == 1) != tc.want {
+			if len(got) != 0 && tc.torn || !tc.torn && (len(got) != 1 || got[0] != 1) {
 				t.Fatalf("AI candidates at HP %d: %v", tc.hp, got)
 			}
 
 			named := laFighter(1, 2, 7, 5, 5)
-			named.HP = tc.hp
+			named.HP, named.DyingTime, named.Decay = tc.hp, target.DyingTime, target.Decay
 			member := laFighter(2, 2, 7, 6, 5)
 			member.TargetX, member.TargetY, member.HasTarget = 10, 10, true
 			sw := engWorld(t, engRel(t), named, member)
 			sw.cmdGroupOrder(ScriptInstant{Op: ScriptInstantGroupOrder, Group: 7, HasGroup: true,
 				Unit: 1, HasUnit: true, Args: [scriptParams]int32{subCommandAttack}})
+			if e := laEnt(t, sw, 2); !e.HasAttackTarget || e.AttackTarget != 1 {
+				t.Fatalf("script setter skipped its victim at HP %d", tc.hp)
+			}
+			sw.savedActorDispatch(1)
 			gotMember := laEnt(t, sw, 2)
-			if tc.want {
+			if !tc.torn {
 				if !gotMember.HasAttackTarget || gotMember.AttackTarget != 1 {
 					t.Fatalf("script did not attack finishable HP %d: %+v", tc.hp, gotMember)
 				}

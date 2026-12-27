@@ -45,8 +45,10 @@ func TestSavedGroupActivityRebuildsAndKeepsCoarseCornersAsleep(t *testing.T) {
 	for _, tc := range []struct {
 		hero, second int32
 		want         [5]byte
-	}{{-9, 100, [5]byte{1, 1, 1, 23, 1}}, {0, -9, [5]byte{1, 1, 1, 23, 1}}, {-10, 100, [5]byte{0, 0, 1, 23, 1}}} {
+	}{{-9, 100, [5]byte{1, 1, 1, 23, 1}}, {0, -9, [5]byte{1, 1, 1, 23, 1}}, {-10, 100, [5]byte{1, 1, 1, 23, 1}}} {
 		w.entities[0].HP, w.entities[2].HP = tc.hero, tc.second
 		check(tc.want)
 	}
+	w.entities[0].Decay = DecayBones
+	check([5]byte{0, 0, 1, 23, 1})
 }

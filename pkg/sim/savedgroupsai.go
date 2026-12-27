@@ -99,7 +99,7 @@ func (w *World) constructedState(e Entity) uint32 {
 // This is an operation admission check, not a whole-file LOAD refusal. In
 // particular absent order payloads on dead members do not invent live state.
 func (w *World) savedPrimaryIssue(g *SavedGroup) string {
-	if g.AI[0x45] == 0 && !w.safeMode {
+	if !w.groupAwake(g) {
 		return ""
 	}
 	members, complete := w.savedLiving(g)
@@ -183,7 +183,7 @@ func (w *World) savedAcquire(i int, o *SavedActorOrder) {
 	switch {
 	case w.engageRefused(i, true) && w.orderRow(e) == QueuedIdles:
 		o.Raw[8] = 0
-	case e.HasAttackTarget:
+	case e.HasAttackTarget && e.PendingOrder.Kind != PendingRelease:
 		o.Raw[8] = 5
 		*o = w.ProjectActorAcquireOrder(e, *o)
 	// A player's unit with nothing to attack holds no prepared order

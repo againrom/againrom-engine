@@ -267,6 +267,8 @@ func TestSecondGameAreaHitStateSixteenRequiresTerminalHealth(t *testing.T) {
 	}
 }
 
+// A body counts as a downed hostile at any health until its teardown (AI-719,
+// R2-ENGINE-3014).
 func TestCoverEngageRanksDownedHostileWithoutHealthSplitInBothGames(t *testing.T) {
 	t.Parallel()
 	for _, second := range []bool{false, true} {
@@ -276,14 +278,19 @@ func TestCoverEngageRanksDownedHostileWithoutHealthSplitInBothGames(t *testing.T
 		}
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			tornDown := engFighter(3, SelfSlot, 20, 20)
-			tornDown.HP = -10
+			falling := engFighter(3, SelfSlot, 20, 20)
+			falling.HP, falling.DyingTime = -11, 8
+			tornDown := falling
+			tornDown.Decay = DecayBones
 			downed := engFighter(4, SelfSlot, 21, 20)
 			downed.HP = 0
 			living := engFighter(5, SelfSlot, 24, 20)
 			living.HP = 100
 			if got := coverTarget(t, second, 1, 0, tornDown, downed, living); got != 4 {
 				t.Fatalf("cover engaged %d, want closer downed hostile 4 (ignoring torn-down 3)", got)
+			}
+			if got := coverTarget(t, second, 1, 0, falling, downed, living); got != 3 {
+				t.Fatalf("cover engaged %d, want the closest downed hostile 3, which still falls", got)
 			}
 		})
 	}

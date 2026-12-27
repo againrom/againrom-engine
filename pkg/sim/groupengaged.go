@@ -150,7 +150,7 @@ func inCircle(foes, circle []int) []int {
 func (w *World) joinSavedEngagedGroups() {
 	for gi := range w.savedGroups.Groups {
 		g := &w.savedGroups.Groups[gi]
-		if g.AI[0x45] == 0 && !w.safeMode {
+		if !w.groupAwake(g) {
 			continue
 		}
 		members, complete := w.savedLiving(g)

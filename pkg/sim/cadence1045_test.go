@@ -456,15 +456,21 @@ func TestCadence1045PhysicalApplicationCancelsWhenTheTargetIsRemoved(t *testing.
 	}
 }
 
+// Two strikes land in one step and the second takes the body to -16. Health
+// ends neither order, the teardown of the next step does (AI-374, AI-719).
 func TestCadence1045TheStrikeCrossingMinusTenRunsItsCycleOut(t *testing.T) {
 	victim := cbEnt(3, 1, 0)
-	victim.HP, victim.MaxHP = 4, 4
+	victim.HP, victim.MaxHP, victim.DyingTime = 4, 4, 1
 	w := cbWorld(t, 1045, cbFighter(1, 0, 0, 1, 20), cbFighter(2, 2, 0, 1, 20), victim)
 	stepRead(w, []Command{cbOrder(1, 3), cbOrder(2, 3)})
 	Step(w, nil)
 	if got := cbAt(t, w, 3).HP; got != -16 {
 		t.Errorf("two ten-point strikes left target at %d, want -16", got)
 	}
+	if w.standDownFromBodies(); cbAt(t, w, 2).PendingOrder.Kind != PendingNone {
+		t.Fatal("the AI slot ended the attack on a body still falling")
+	}
+	Step(w, nil)
 	if w.standDownFromBodies(); cbAt(t, w, 2).PendingOrder.Kind != PendingRelease {
 		t.Fatal("the AI slot left the strike on the body its order")
 	}

@@ -146,9 +146,9 @@ func (w *World) idleKey(i, ci int, fliersFarther bool) (int32, bool) {
 }
 
 // standingFoe is the admission every foe population asks: on the map, in the
-// ordinary targeting law, and hostile to owner.
+// actor list until teardown, and hostile to owner.
 func (w *World) standingFoe(owner uint32, c *Entity) bool {
-	return !c.OffMap && c.OrdinaryTargetable() && w.relations.Hostile(owner, c.Owner)
+	return !c.OffMap && !terminalRegistryActor(c) && w.relations.Hostile(owner, c.Owner)
 }
 
 // foeSweep is the data of one foe candidate list: whose foes, the walk order,

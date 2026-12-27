@@ -151,7 +151,7 @@ func (w *World) QueuedVictimWord(e Entity, o SavedActorOrder, requested uint32) 
 		return requested
 	}
 	for i := range w.entities {
-		if t := &w.entities[i]; t.SourceBinding.Identity == held && t.OrdinaryTargetable() {
+		if t := &w.entities[i]; t.SourceBinding.Identity == held && !terminalRegistryActor(t) {
 			return requested
 		}
 	}
@@ -182,7 +182,7 @@ func (w *World) pendingAttackValid(i int) bool {
 		return at >= 0 && w.structures[at].physicalTarget()
 	}
 	at := indexOfEntity(w.entities, e.PendingAttackTarget)
-	return at >= 0 && at != i && w.entities[at].OrdinaryTargetable() && !w.entities[at].OffMap && !w.invisibleToActor(i, at) && !w.targetVetoed(i, at)
+	return at >= 0 && at != i && !w.entities[at].OffMap && !w.invisibleToActor(i, at) && !w.targetVetoed(i, at)
 }
 
 func (w *World) takePendingAttack(i int) {
@@ -219,7 +219,7 @@ func (w *World) pendingAttackFault() error {
 		}
 		if e.PendingAttackTargetKind == AttackTargetUnit {
 			at := indexOfEntity(w.entities, e.PendingAttackTarget)
-			if at < 0 || at == i || !w.entities[at].OrdinaryTargetable() {
+			if at < 0 || at == i {
 				return fmt.Errorf("sim: pending attack names an invalid actor")
 			}
 		} else {

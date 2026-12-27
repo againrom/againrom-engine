@@ -56,6 +56,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Loading a save made while reading two scrolls now keeps the first spell separate from the scroll in hand when both spells can be identified.
 - [BASE] Ctrl+Shift+F9 in a mission shows the debug mode of the map: the way, order, cell and goal of every creature, and a box about the one under the pointer. It also outlines the areas the map's triggers watch, pale once a trigger has fired. Creatures you cannot see are shown too.
 - [BASE] In a network game the debug mode of the map is off. The host can allow it for all players in his starter (Debug mode of the map in network games); each player then sees his own creatures only.
+- [BASE] A staff can still fire a charged shot or cast an area spell where its target died.
+- [BASE] Fighters keep attacking while their target falls. Once the target dies, they look for another enemy on their next group turn and finish any swing already under way.
 
 ### For map makers and modders
 

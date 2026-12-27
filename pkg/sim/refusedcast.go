@@ -122,3 +122,7 @@ func (w *World) retryRefusedCast(i int) bool {
 	w.syncSavedDestination(i)
 	return true
 }
+
+func (w *World) spellReleasesAt(target Entity, rule SpellRule) bool {
+	return w.spellActsOn(target, rule) || strikesTorn(rule)
+}

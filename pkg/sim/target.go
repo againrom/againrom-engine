@@ -59,25 +59,29 @@ func (w *World) spellIDTargetable(target Entity, spell uint32) bool {
 	return w.spellActsOn(target, rule)
 }
 
-// standDownFromBodies closes the AI slot for every attacker still holding a
-// victim past -10: until this slot he pursues and strikes the body (AI-374,
-// AI-636, AI-1114, R2-ENGINE-1925, R2-ENGINE-2911).
+// standDownFromBodies checks the order's victim at the group turn after
+// teardown. Health alone cannot end the pursuit (AI-374, AI-719,
+// R2-ENGINE-4982, R2-ENGINE-3014). An actor whose executor sleeps begins no
+// strike and keeps his order.
 func (w *World) standDownFromBodies() {
 	for i := range w.entities {
 		e := &w.entities[i]
-		if !e.HasAttackTarget || e.AttackTargetKind != AttackTargetUnit || e.HasPendingAttackTarget || e.PendingOrder.Kind != PendingNone {
+		id, kind, held := e.RequestedAttackTarget()
+		if !held || kind != AttackTargetUnit || e.PendingOrder.Kind != PendingNone || !e.Alive() || e.OffMap {
 			continue
 		}
-		if ti := indexOfEntity(w.entities, e.AttackTarget); ti >= 0 && !w.entities[ti].OrdinaryTargetable() {
-			w.releaseFromBody(i)
+		if ti := indexOfEntity(w.entities, id); ti >= 0 && terminalRegistryActor(&w.entities[ti]) {
+			if !w.groupSleeps(i) {
+				w.releaseFromBody(i)
+			}
 		}
 	}
 }
 
 // clearInvalidTargetReferences removes every action that can no longer name
-// target. Attack and pursuit survive through -9. From -10 on a queued victim is
-// dropped, an active one stays until the attacker's AI slot
-// (standDownFromBodies), a cast order stays while spellOrderable takes the body,
+// target. A fall changes neither victim of an attacker. The group pass
+// reads the queued one and the running strike keeps its own (AI-636,
+// R2-ENGINE-5580). A cast stays while spellOrderable takes the body,
 // and an unpaid wind-up and a script cast while spellActsOn does. A player's
 // own cast (handCast) and a paid wind-up run to their release (MAGIC-949,
 // MAGIC-540, DIV-3161). Control Spirit retains its separate corpse route.
@@ -87,11 +91,6 @@ func (w *World) clearInvalidTargetReferences(target EntityID) {
 		return
 	}
 	targetState := w.entities[ti]
-	for i := range w.entities {
-		if !targetState.OrdinaryTargetable() && w.entities[i].HasPendingAttackTarget && w.entities[i].PendingAttackTargetKind == AttackTargetUnit && w.entities[i].PendingAttackTarget == target {
-			w.entities[i].clearPendingAttack()
-		}
-	}
 
 	books, walkers := w.bookCasts[:0], []bookCast(nil)
 	for _, cast := range w.bookCasts {
@@ -127,8 +126,8 @@ func (w *World) clearInvalidTargetReferences(target EntityID) {
 		books = append(books, cast)
 	}
 	w.bookCasts = books
-	// A caster walking to its lost target's cell stands; a pursuer's attack
-	// order ended above.
+	// A caster walking to its lost target's cell stands. An attack
+	// order can still own the walk.
 	for _, c := range walkers {
 		if ci := indexOfEntity(w.entities, c.Caster); ci >= 0 && !w.castApproachPursues(w.entities[ci]) {
 			w.standCaster(ci, c)

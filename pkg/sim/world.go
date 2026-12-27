@@ -1461,10 +1461,10 @@ func (e *Entity) Alive() bool { return e.InLife(LifeAlive) }
 // Living is positive health; an undying unit is living at any health.
 func (e *Entity) Living() bool { return e.InLife(LifeLiving) }
 
-// OrdinaryTargetable reports whether an ordinary weapon, attack order or spell
-// may still name e. Bodies remain finishable through -9; -10 is the first decay
-// threshold at which they stop being combat subjects. Control Spirit owns its
-// separate bones-only exception at the spell call sites. An undying unit is a
+// OrdinaryTargetable gates a fresh click, healing and automatic spell choice.
+// An attack order uses teardown instead. At -10 the body reaches the first decay
+// threshold. Control Spirit keeps its own gate. An attack already in progress
+// may still land on the body (AI-636, R2-ENGINE-2911). An undying unit is a
 // living combat subject at any health.
 func (e *Entity) OrdinaryTargetable() bool { return !e.InLife(LifeBones) || e.Undying }
 
@@ -2728,9 +2728,6 @@ func newWorld(seed uint64, b Bounds, mode Mode, t Terrain, ents []Entity, s *Scr
 			vi := indexOfEntity(cp, cp[i].AttackTarget)
 			if vi < 0 {
 				cp[i].clearAttack()
-			} else if !cp[vi].OrdinaryTargetable() {
-				cp[i].clearAttack()
-				cp[i].clearTarget()
 			}
 		}
 		// A constructor caller may hand over residue beside an absent credit or

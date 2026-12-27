@@ -91,11 +91,12 @@ func firstDeathRollRecord(t *testing.T) string {
 // second game's death item roll: the first game's gold, sacks, World and
 // SAV bytes after the deaths, a new pack at insert index 10000 and each
 // actor at detector 1. Script register 92 starts at 1 in each World and SAV
-// (SAV-650).
+// (SAV-650). In round 0 the last activity count of the creatures' Group takes
+// all four falling bodies, which it lists until their teardown (AI-653, AI-719).
 const firstDeathRollWant = `round 0 sack (12,16) gold 76 items []
 round 0 sack (15,16) gold 113 items []
 round 0 sack (21,16) gold 348 items []
-round 0 hash ccad398681911630 sav 5d729fa2f4649cc1cd20dc8d5bd7e2bdd86d7e1814b8cb05edbba5885d0b7a36
+round 0 hash 306f1c30754ba123 sav 422129875706a21b659cc13d87917bd1be386eb5aa3bb7bdb2b52b9dfb5ef1d0
 round 1 sack (15,16) gold 173 items []
 round 1 sack (21,16) gold 232 items []
 round 1 hash a3db5aad431789bb sav abcbb0f15d061c92cbc86f38c8355a093a006f21e056496b5e0aa8b1f91827c6

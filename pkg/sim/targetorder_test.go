@@ -68,9 +68,12 @@ func TestTargetOrderDeathBoundaryPreservesFinishing(t *testing.T) {
 				}
 				return
 			}
+			w.entities[1].Decay = DecayFallen
+			w.standDownFromBodies()
 			if !e.HasAttackTarget {
-				t.Fatal("the attack ended before the AI slot")
+				t.Fatal("the attack ended before teardown")
 			}
+			w.entities[1].CorpseDecayed = true
 			w.standDownFromBodies()
 			requireTargetStand(t, w)
 			if o.Raw[9] != before.Raw[9] {
@@ -260,6 +263,7 @@ func TestTargetDeathPreservesAnIndependentPendingVictim(t *testing.T) {
 	e.PendingAttackTarget, e.HasPendingAttackTarget = 3, true
 	binary.LittleEndian.PutUint32(o.Raw[0xc:], 3)
 	w.entities[1].setCurrentHealth(-10)
+	w.entities[1].Decay = DecayBones
 	w.clearInvalidTargetReferences(2)
 	w.standDownFromBodies()
 	w.normaliseSavedTargetOrders()

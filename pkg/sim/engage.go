@@ -822,7 +822,7 @@ func (w *World) attachAttack(i int, victim EntityID, kind AttackTargetKind, queu
 		}
 	} else {
 		vi := indexOfEntity(w.entities, victim)
-		if vi < 0 || !w.entities[vi].OrdinaryTargetable() || w.invisibleToActor(i, vi) {
+		if vi < 0 || w.entities[vi].OffMap || w.invisibleToActor(i, vi) {
 			return false
 		}
 		// Every writer reaches the victim store here, so the flier veto sits here.

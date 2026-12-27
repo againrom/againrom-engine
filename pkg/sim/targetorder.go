@@ -57,6 +57,7 @@ func (w *World) releaseFromBody(i int) {
 		}
 		return
 	}
+	w.entities[i].clearPendingAttack()
 	w.stopTargetOrder(i)
 }
 

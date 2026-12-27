@@ -715,7 +715,7 @@ func (w *World) releaseScroll(ci int, c ScrollCast, rule SpellRule, power int32,
 		}
 		return
 	}
-	if !w.spellActsOn(w.entities[ti], rule) && !strikesTorn(rule) || w.pointEffectRefusal(ci, ti, rule, power) != "" {
+	if !w.spellReleasesAt(w.entities[ti], rule) || w.pointEffectRefusal(ci, ti, rule, power) != "" {
 		return
 	}
 	victims, applied := w.landCast(castSource{ci: ci, caster: a.ID, hasCaster: true, fromX: a.X, fromY: a.Y,

@@ -123,7 +123,7 @@ func (w *World) deliveryUnit(d spellDelivery) int {
 }
 
 func (w *World) queuePointDelivery(ci, ti int, rule SpellRule, power int32) bool {
-	if ti < 0 || ti >= len(w.entities) || !w.spellActsOn(w.entities[ti], rule) {
+	if ti < 0 || ti >= len(w.entities) || !w.reachesUnit(&w.entities[ti]) || !w.spellReleasesAt(w.entities[ti], rule) {
 		return false
 	}
 	w.queueSpellDelivery(w.pointDelivery(ci, ti, rule, power))

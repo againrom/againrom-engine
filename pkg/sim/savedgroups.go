@@ -718,7 +718,7 @@ func (w *World) savedGroupPassTraced(obs *castObs, withdrawals *withdrawalObs) {
 		}
 		last = listed{}
 		g := w.savedGroupNear(gi, at.id)
-		if g == nil || slices.Contains(ended, at.player) || g.AI[0x45] == 0 && !w.safeMode {
+		if g == nil || slices.Contains(ended, at.player) || !w.groupAwake(g) {
 			continue
 		}
 		last = at

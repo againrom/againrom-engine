@@ -207,7 +207,8 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 				kind = AttackTargetStructure
 			}
 			selfTarget := kind == AttackTargetUnit && victim == c.Entity
-			if !e.Alive() || kind == AttackTargetUnit && indexOfEntity(w.entities, victim) < 0 {
+			ti := indexOfEntity(w.entities, victim)
+			if !e.Alive() || kind == AttackTargetUnit && (ti < 0 || terminalRegistryActor(&w.entities[ti])) {
 				continue
 			}
 			if kind == AttackTargetStructure && indexOfStructure(w.structures, StructureID(victim)) < 0 {
@@ -247,7 +248,6 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			// keeps its heading, as does a caster whose facing its cast has
 			// admitted.
 			if kind == AttackTargetUnit {
-				ti := indexOfEntity(w.entities, victim)
 				if selfTarget || w.targetVetoed(i, ti) {
 					w.cancelStructureUse(e.ID)
 					w.resetAttackMember(i)

@@ -52,20 +52,25 @@ func (w *World) savedEngagementTarget(o SavedActorOrder) (EntityID, bool) {
 // existing pursuit/attack cycle and preserves a reissued target's progress.
 func (w *World) savedEngage(i int, o *SavedActorOrder) {
 	id, ok := w.savedEngagementTarget(*o)
-	if e := &w.entities[i]; ok && e.HasPendingAttackTarget && e.AttackPhase != AttackReady {
-		o.Raw[8], o.Raw[0x14] = 5, uint8(e.Reach)
-		return
-	}
 	if !ok && targetlessRules[w.game.groupRoute.targetless].ends(w, i) {
 		w.stopTargetOrder(i)
 		return
 	}
 	if ok {
-		if ti := indexOfEntity(w.entities, id); ti >= 0 && !w.entities[ti].OrdinaryTargetable() {
+		if ti := indexOfEntity(w.entities, id); ti >= 0 && terminalRegistryActor(&w.entities[ti]) {
+			queued := w.entities[i].HasPendingAttackTarget
 			w.releaseFromBody(i)
+			if queued && w.entities[i].PendingOrder.Kind == PendingRelease {
+				// The original victim can win the new scan.
+				w.entities[i].PendingOrder = PendingOrder{}
+			}
 			w.savedAcquire(i, o)
 			return
 		}
+	}
+	if e := &w.entities[i]; ok && e.HasPendingAttackTarget && e.AttackPhase != AttackReady {
+		o.Raw[8], o.Raw[0x14] = 5, uint8(e.Reach)
+		return
 	}
 	if !ok || !w.orderAttack(i, id) {
 		return

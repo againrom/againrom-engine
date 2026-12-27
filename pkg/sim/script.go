@@ -2583,8 +2583,8 @@ func (w *World) targetVetoed(mi, ci int) bool {
 // authored map would reach.
 //
 // A node naming no group, no unit or a unit this world does not hold changes
-// nothing. A dead unit still held stops the group, and every member acquires
-// in place (TRIG-GRPARM-047, R2-ENGINE-7518).
+// nothing. A held dead unit ends the order when the group next acts,
+// before the member acquires in place (R2-ENGINE-7518).
 func (w *World) cmdGroupAttack(in ScriptInstant) {
 	if !in.HasUnit {
 		return
@@ -2593,9 +2593,8 @@ func (w *World) cmdGroupAttack(in ScriptInstant) {
 	if ti < 0 {
 		return
 	}
-	dead := !w.entities[ti].OrdinaryTargetable()
 	for _, mi := range w.stopGroupMembers(in.Group) {
-		stop := dead || mi == ti || w.targetVetoed(mi, ti)
+		stop := mi == ti || w.targetVetoed(mi, ti)
 		if !w.entities[mi].Alive() {
 			w.fallenScriptOrder(mi, in.Unit, stop, 0)
 			continue

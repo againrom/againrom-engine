@@ -428,11 +428,15 @@ func TestPendingAttackVictimRemovalAndLethalOldStrike(t *testing.T) {
 		if entityRef(laEnt(t, w, 3)).OrdinaryTargetable() {
 			t.Fatal("requested victim did not reach the terminal floor")
 		}
-		if e := laEnt(t, w, 1); e.HasPendingAttackTarget || e.AttackTarget != 2 {
-			t.Fatalf("dead requested victim replaced the active one: %+v", e)
+		w = worldRoundTripForTest(t, w)
+		if e := laEnt(t, w, 1); !e.HasPendingAttackTarget || e.PendingAttackTarget != 3 || e.AttackTarget != 2 {
+			t.Fatalf("death before the group pass changed the pair: %+v", e)
 		}
-		if _, err := w.MarshalBinary(); err != nil {
-			t.Fatal(err)
+		for range scriptCycle {
+			Step(w, nil)
+		}
+		if e := laEnt(t, w, 1); e.HasPendingAttackTarget || e.AttackTarget != 2 || e.ActorState != actorStateAcquire || e.PendingOrder.Kind == PendingRelease {
+			t.Fatalf("the group pass did not retire the queued victim behind the strike: %+v", e)
 		}
 	})
 	t.Run("old strike reaches terminal floor", func(t *testing.T) {

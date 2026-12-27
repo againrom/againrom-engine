@@ -84,6 +84,7 @@ func TestTerminalEngageTargetStandsDownAndAcquiresInBothGames(t *testing.T) {
 			w := asWorld(t, second, attacker, victim, foe)
 			w.entities[0].ActorState = actorStateEngage
 			w.entities[1].setCurrentHealth(-10)
+			w.entities[1].Decay = DecayBones
 			o := w.ensureSavedOrder(0)
 			o.State = uint32(actorStateEngage)
 			o.Authored = false
@@ -158,5 +159,37 @@ func TestTerminalEscortStandDownReplayHashAndRoundTrip(t *testing.T) {
 				t.Fatalf("post-reload replay hash mismatch: %x vs %x", cold.Hash(), w1.Hash())
 			}
 		})
+	}
+}
+
+func TestAttackWaitsForTheGroupTurnAfterTeardown(t *testing.T) {
+	for _, second := range []bool{false, true} {
+		a := asFighter(1, SelfSlot, 10, 10)
+		a.Facing, a.AttackCharge, a.AttackRelax = 64, 20, 3
+		w := asWorld(t, second, a, asFoe(2, 11, 10), asFoe(3, 10, 11))
+		stepRead(w, []Command{Attack(1, 2)})
+		lcRequireLoaded(t, w, 1, 2)
+		w.tick = scriptPassPhase
+		w.entities[1].setCurrentHealth(-10)
+		w.entities[1].Decay = DecayFallen
+		for range scriptCycle {
+			Step(w, nil)
+			e := w.entities[0]
+			if !w.entities[1].CorpseRemoved() || e.ActorState != actorStateEngage || e.AttackTarget != 2 || e.HasPendingAttackTarget || e.PendingOrder.Kind != PendingNone {
+				t.Fatalf("second=%v tick %d: attack changed before the next group turn: %+v", second, w.tick, e)
+			}
+		}
+		Step(w, nil)
+		e := w.entities[0]
+		if e.ActorState != actorStateAcquire || e.AttackTarget != 2 || !e.HasPendingAttackTarget || e.PendingAttackTarget != 3 {
+			t.Fatalf("second=%v: next group turn did not acquire behind the strike: %+v", second, e)
+		}
+		hp := w.entities[1].HP
+		for range 3 {
+			Step(w, nil)
+		}
+		if w.entities[1].HP >= hp || w.entities[0].AttackPhase != AttackRelaxing {
+			t.Fatalf("second=%v: first blow did not land and enter recovery", second)
+		}
 	}
 }
