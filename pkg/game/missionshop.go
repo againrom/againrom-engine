@@ -177,7 +177,6 @@ type visitRule struct {
 	seat    func(n *CampaignSession, stock *Shop, town int, pack []sim.ItemInstance) (*[]sim.ItemInstance, func())
 	view    func(table *mapload.Table, unit sim.ItemInstance) (sim.ItemInstance, bool)
 	world   func(table *mapload.Table, unit sim.ItemInstance) sim.ItemInstance
-	table   func(s *Shop, p ShopPlace) []sim.ItemInstance
 }
 
 func (r *visitRule) viewOf(table *mapload.Table, u sim.ItemInstance) (sim.ItemInstance, bool) {
@@ -188,18 +187,15 @@ func (r *visitRule) worldOf(table *mapload.Table, u sim.ItemInstance) sim.ItemIn
 	return r.world(table, u)
 }
 
-func (r *visitRule) placeUnits(s *Shop, p ShopPlace) []sim.ItemInstance {
-	return r.table(s, p)
-}
-
 func sameItemView(_ *mapload.Table, u sim.ItemInstance) (sim.ItemInstance, bool) { return u, true }
 
 func sameItemWorld(_ *mapload.Table, u sim.ItemInstance) sim.ItemInstance { return u }
 
-func stackUnits(_ *Shop, p ShopPlace) []sim.ItemInstance {
+// stackUnits expands staged units directly.
+func stackUnits(item ShopItem) []sim.ItemInstance {
 	var out []sim.ItemInstance
-	for n := int32(0); n < p.ShopItem.Count; n++ {
-		out = append(out, p.ShopItem.Instance())
+	for n := int32(0); n < item.Count; n++ {
+		out = append(out, item.Instance())
 	}
 	return out
 }
@@ -218,7 +214,6 @@ var chapterVisits = visitRule{
 	innPage: mapInnTown,
 	view:    sameItemView,
 	world:   sameItemWorld,
-	table:   stackUnits,
 	seat: func(n *CampaignSession, stock *Shop, _ int, pack []sim.ItemInstance) (*[]sim.ItemInstance, func()) {
 		n.Shop = stock
 		return &pack, func() {}
@@ -599,7 +594,7 @@ func (t *townScreen) commitMissionDeal(v *missionShopVisit) bool {
 	learned := t.missionLearnedSpells(v)
 	var drunk []sim.ItemStack
 	for _, item := range t.drunkLog() {
-		drunk = append(drunk, sim.StackItem(v.rule.worldOf(t.in.Table, item), 1))
+		drunk = append(drunk, newWorldUnit(v.rule.worldOf(t.in.Table, item)))
 	}
 	moved := false
 	if layout != nil {

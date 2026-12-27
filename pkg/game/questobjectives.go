@@ -95,9 +95,7 @@ func loadMissionText(mw *mapWorld, src entrySource, ms *Mission, t *mapload.Tabl
 	// Both games read sub-objectives, the second from its page files
 	// (DIV-6220).
 	mw.mission.objectiveLabels = mw.mission.files().task.objectiveLabels(src, code, ms.Number)
-	if row.npcKeys {
-		mw.mission.npcKeys = secondGameNPCKeys(ms, t)
-	}
+	mw.mission.npcKeys = secondGameNPCKeys(ms, t)
 	if row.lossEntries {
 		mw.mission.failureText = secondGameFailureText(src, code, ms.Number)
 	}

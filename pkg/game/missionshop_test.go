@@ -238,10 +238,13 @@ func TestMissionShopBookReadStaysLearnedAfterLeaving(t *testing.T) {
 		t.Fatalf("the page's pack %x shows no book", s.shopPackItems())
 	}
 	s.row.settle(func() ui.TownAction { return s.shopEquipFromPack(s.packCell(cell)) })
-	// The page records a drunk potion once its own town potion world accepts it,
-	// which this fixture's table cannot; the deal commit is what is proved here.
-	*s.row.drunk = append(*s.row.drunk, potion)
-	s.row.settle(func() ui.TownAction { return ui.TownAction{} })
+	// Drink through the page. Its temporary town cannot use this potion with
+	// the fixture table, but the live mission can settle the whole deal in one step.
+	cell = slices.Index(s.shopPackItems(), potion.Code)
+	if cell < 0 {
+		t.Fatal("missing potion")
+	}
+	s.row.settle(func() ui.TownAction { return s.shopEquipFromPack(s.packCell(cell)) })
 	if err := m.app.HeadlessKey("escape"); err != nil {
 		t.Fatal(err)
 	}
@@ -249,8 +252,8 @@ func TestMissionShopBookReadStaysLearnedAfterLeaving(t *testing.T) {
 	if e.KnownSpells != uint32(1)<<26 {
 		t.Fatalf("after leaving the Shop the hero knows %#x, want Teleport", e.KnownSpells)
 	}
-	if items, _ := f.live.world.CarriedItems(m.hero); slices.ContainsFunc(items, func(i sim.ItemInstance) bool { return i.Code == gameSpellBook(26).Code }) {
-		t.Fatal("the read book is still in the pack")
+	if items, _ := f.live.world.CarriedItems(m.hero); slices.ContainsFunc(items, func(i sim.ItemInstance) bool { return i.Code == gameSpellBook(26).Code || i.Code == potion.Code }) {
+		t.Fatal("the book or potion is still in the pack")
 	}
 	if after := e.SourceNow().Stats; after == before.SourceNow().Stats && e.PotionStats == before.PotionStats {
 		t.Fatalf("the potion drunk in the Shop left the hero's stats at %v", after)

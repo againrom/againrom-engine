@@ -54,7 +54,7 @@ func TestScrollItemInfoUsesItsFixedSpellPowerAndRelevantFields(t *testing.T) {
 		if tc.spell == 5 && !strings.Contains(strings.Join(got, "\n"), "Duration:") {
 			t.Fatalf("protection scroll lacks duration: %q", got)
 		}
-		stacked := packInfoLinesWithWeaponDamage([]sim.ItemStack{sim.StackItem(item, 3)}, table, nil, words)
+		stacked := packInfoLines([]sim.ItemStack{sim.StackItem(item, 3)}, table, words)
 		if len(stacked) != 1 || !slices.Equal(stacked[0], got) {
 			t.Fatalf("quantity changed scroll characteristics: %q/%q", got, stacked)
 		}
@@ -199,7 +199,7 @@ func spellWeaponProducers(t *testing.T, table *mapload.Table, weapon *data.Weapo
 		"worn with its Spell":    slotItemInfoLinesWithWeaponDamage(worn, table, live, words)[0],
 		"worn without its Spell": slotItemInfoLinesWithWeaponDamage(wornGap, table, live, words)[0],
 		"shop shelf":             itemInstanceInfoLines(item, table, words),
-		"pack":                   packInfoLinesWithWeaponDamage([]sim.ItemStack{sim.StackItem(item, 1)}, table, nil, words)[0],
+		"pack":                   packInfoLines([]sim.ItemStack{sim.StackItem(item, 1)}, table, words)[0],
 		"worn code, live":        itemInfoLinesWithWeaponDamage(weapon.Code, table, live, words),
 		"pack code, stored":      itemInfoLinesWithWeaponDamage(weapon.Code, table, stored, words),
 	}

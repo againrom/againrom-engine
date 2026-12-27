@@ -36,6 +36,26 @@ func secondShopSample() *secondCampaign {
 	return c
 }
 
+func TestSecondShopReturnsTheStagedWeaponWithoutLookingUpItsRow(t *testing.T) {
+	s, c := secondDollShop(t, secondStackStaff, secondStackAxe)
+	offer(s, s.packCell(0))
+	c.heroMember().StorePackAt(1)
+	c.shop.tables.Weapons = surfaceRows{{}}
+	if len(c.shop.Table()) != 1 || len(*c.heroBag()) != 1 {
+		t.Fatal("the staff was not offered")
+	}
+	cold := captureSecondCampaign(c).restore()
+	if len(c.shop.Table()) != 1 || len(*c.heroBag()) != 1 {
+		t.Fatal("capture changed the live deal")
+	}
+	c.shop.undo(c.heroBag(), c.heroMember().PackAt())
+	for _, bag := range [][]sim.ItemInstance{*c.heroBag(), *cold.heroBag()} {
+		if len(bag) != 2 || !sim.SameUnit(bag[0], secondStackStaff, sim.UnitPricedObject) || bag[1].Code != secondStackAxe.Code {
+			t.Fatalf("returned bag = %+v", bag)
+		}
+	}
+}
+
 // TestSecondShopDealSettlesGoldAndItems runs a purchase and a sale through
 // the campaign's shop: gold moves by q*P and floor(q*P/2+0.5), items move
 // between the shelf and the hero's bag, and an unaffordable purchase stays

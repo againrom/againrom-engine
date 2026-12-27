@@ -2,7 +2,6 @@ package game
 
 import (
 	"fmt"
-	"slices"
 
 	"againrom/pkg/mapload"
 	"againrom/pkg/secondshop"
@@ -82,7 +81,7 @@ func (c *secondCampaign) adoptLegacyHero(tables secondshop.Tables) {
 
 // captureSecondParty writes the hero through the party member producer,
 // with the deal settled by the one open-deal policy on a copy of it: the
-// offered stacks back in his bag in the order they were offered; nil while
+// offered stacks back in his bag at the saved insert position; nil while
 // the bag is empty and holds a new bag's insert index.
 func captureSecondParty(c *secondCampaign) []currentPartyMember {
 	if len(c.party) == 0 {
@@ -92,18 +91,9 @@ func captureSecondParty(c *secondCampaign) []currentPartyMember {
 	// The bag's units are the record; the shop's pack writer keeps their
 	// codes beside them, which the bag does not save.
 	hero.Carried = nil
-	deal := c.shop.shopDeal
-	deal.table = slices.Clone(deal.table)
-	for i := range deal.shelves {
-		deal.shelves[i] = slices.Clone(deal.shelves[i])
+	if len(c.shop.table) != 0 {
+		cloneShopMutation(&c.shop).undo(&hero.CarriedItems, hero.PackAt())
 	}
-	var back []sim.ItemInstance
-	_ = deal.settle(c.shop.rules(), func(_ int, it ShopItem) error {
-		units, _ := c.shop.units(it)
-		back = append(units, back...)
-		return nil
-	})
-	hero.CarriedItems = append(hero.CarriedItems, back...)
 	if len(hero.CarriedItems) == 0 && hero.PackIndex == 0 {
 		return nil
 	}

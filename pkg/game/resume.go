@@ -465,7 +465,7 @@ func (f *FrontEnd) SaveSeams(store SaveStore, orig OriginalStore, now func() tim
 // labels plain ASCII where the row has no hint.
 func (f *FrontEnd) saveRows(store SaveStore, orig OriginalStore, drawable bool) []ui.SaveEntry {
 	g := f.savedGame()
-	own := gameScan(store.Dir, g, true)
+	own := gameScan(store.Dir, g)
 	own.Recovery = true
 	saves := gameSaves(own, store.Selector)
 	for i, save := range saves {
@@ -479,7 +479,7 @@ func (f *FrontEnd) saveRows(store SaveStore, orig OriginalStore, drawable bool) 
 			out[i].Label = drawableLabel(out[i].Label)
 		}
 	}
-	installed := ownSaveRows(g, gameSaves(gameScan(orig.Dir, g, false), orig.Selector), filepath.Base)
+	installed := ownSaveRows(g, gameSaves(gameScan(orig.Dir, g), orig.Selector), filepath.Base)
 	for i := range installed {
 		if installed[i].Detail != "" {
 			installed[i].Detail += "  " + f.Words.Engine.Text("save.installed")
@@ -492,7 +492,7 @@ func (f *FrontEnd) saveRows(store SaveStore, orig OriginalStore, drawable bool) 
 // reading more than the first save that opens.
 func (f *FrontEnd) anyLoadableSaveRow(store SaveStore, orig OriginalStore) bool {
 	g := f.savedGame()
-	own, installed := gameScan(store.Dir, g, true), gameScan(orig.Dir, g, false)
+	own, installed := gameScan(store.Dir, g), gameScan(orig.Dir, g)
 	own.Recovery = true
 	own.First, installed.First = true, true
 	return len(scanSaves(own)) != 0 || len(scanSaves(installed)) != 0

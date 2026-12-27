@@ -3560,6 +3560,33 @@ func TestEntityDrawCarriesTheOriginalConditionalPanelOperands(t *testing.T) {
 	}
 }
 
+func TestFirstPackKeepsItsOwnWeaponAfterEmptySelection(t *testing.T) {
+	table, weapon := spellWeaponTable(t, "Staff", 5, 2, 1, "Fire Arrow", 30, 7, 5, 10, 0)
+	spare := sim.ItemInstance{Code: weapon.Code.Word(), Kind: 2}
+	w, err := sim.NewStockedWorld(1, sim.Bounds{Width: worldFixtureW, Height: worldFixtureH},
+		sim.ModeCanonical, sim.Terrain{}, []sim.Entity{{ID: 0, X: 3, Y: 3, HP: 40, MaxHP: 40, Owner: sim.SelfSlot}}, nil,
+		sim.Relations{}, nil, []sim.Stock{{ID: 0, ItemInstances: []sim.ItemInstance{spare}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := worldFixtureMap()
+	ms := &Mission{Number: 1, Map: m, World: w, Party: []mapload.PartyMember{{Weapon: weapon}},
+		Start: mapload.Start{IDs: []sim.EntityID{0}}}
+	bindFixtureDocuments(ms)
+	v := worldFixtureViewer(t, m)
+	mw := openMission(ms, table, nil, v, missionSource{}, nil, nil)
+	want := itemInstanceInfoLines(spare, table, v.Words())
+	for pass := 0; pass < 2; pass++ {
+		if got := mw.invSubject.PackInfo; !mw.invSubjectSet || len(got) != 1 || !reflect.DeepEqual(got[0], want) {
+			t.Fatalf("pack on pass %d = %v, want %v", pass, got, want)
+		}
+		if pass == 0 {
+			mw.switchInventorySubject(9)
+			mw.refreshInventorySelection()
+		}
+	}
+}
+
 func TestTemporaryPartyMembersKeepTheirOwnInventorySubjects(t *testing.T) {
 	const (
 		allyItem = uint16(0x1111)

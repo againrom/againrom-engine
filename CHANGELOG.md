@@ -69,6 +69,13 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The starter now says when the game data passed its check. Starting the game can still require other settings.
 - [BASE] Dragging from the minimap across the command bar no longer activates a command or swallows the next map click.
 - [BASE] Turning on Animation and Lighting together now keeps both on after you press OK and after a restart.
+- [ROM2] A shop returns the exact item you put on the table even when its definition is missing.
+- [BASE] Loading a damaged mission save with the wrong kind of item data now reports an error instead of crashing.
+- [BASE] The description of a spare weapon shows only its own spells.
+- [BASE] On a map without placed units, clearing a selection without a pack brings back the first hero's pack.
+- [BASE] The Load list refreshes a replaced save in the game folder even if its size and timestamp stayed the same. Oversized files are skipped before reading.
+- [BASE] A shop now applies an attribute potion or leaves it where it was. A failed drink could cost you the potion.
+- [BASE] A potion drunk in a Shop on a mission map now takes effect. Before, the whole visit's deal could be dropped without a word.
 
 ### For map makers and modders
 
@@ -86,6 +93,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [Starter] Taking a screenshot of the editor choice with only one game installed no longer opens the editor.
 - [BASE] New map saves use the building numbers that scripts expect even above 32767. In the first game, mission dialogue that names a mercenary type now shows a living hire of that type when available.
 - [BASE] When you try a map, Ctrl+Shift+F9 shows why a creature stands or where it goes: its order, the orders that wait, its goal, its group's order and its script number. The boxes and squares of your triggers' conditions are outlined with number and name. Point inside one to read whether the trigger waits or has fired and whether its condition holds.
+- [BASE] Scenario reports use the same dialogue pages as the game, including mission sections and character presence in the second game.
 
 ### For developers
 

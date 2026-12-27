@@ -37,7 +37,7 @@ func announceDrive(t *testing.T, event int32, payload string,
 		src[missionEvent(t, 7, int(event))] = []byte(payload)
 	}
 	p := &PlayWorld{World: w, Party: []sim.EntityID{0}}
-	p.watchAnnouncements(&Mission{Number: 7, World: w, Raises: raises, Party: party}, src, faces)
+	p.watchAnnouncements(&Mission{Number: 7, World: w, Raises: raises, Party: party}, src, faces, nil)
 	for i := 0; i < 32; i++ {
 		p.step(nil)
 	}
@@ -45,7 +45,7 @@ func announceDrive(t *testing.T, event int32, payload string,
 }
 
 func TestTheDriveRecordsTheAnnouncementsItRaised(t *testing.T) {
-	p := announceDrive(t, 4, "<part=1>hello<part=2>again", nil, nil)
+	p := announceDrive(t, 4, "<part=1>\r\nhello\r\n<part=2>\r\nagain", nil, nil)
 	if len(p.announced) != 1 {
 		t.Fatalf("%d announcement(s) recorded, want 1: %+v", len(p.announced), p.announced)
 	}
@@ -62,7 +62,7 @@ func TestTheDriveRecordsTheAnnouncementsItRaised(t *testing.T) {
 }
 
 func TestTheRecordedPartIsTheOneThisDrivesHeroReceives(t *testing.T) {
-	const payload = "<part=1,iamfemale>she<part=1,iammale>he"
+	const payload = "<part=1,iamfemale>\r\nshe\r\n<part=1,iammale>\r\nhe"
 	for _, tc := range []struct {
 		name  string
 		party []mapload.PartyMember
@@ -115,7 +115,7 @@ func TestTheReservedNumberIsRecordedWithoutReadingAText(t *testing.T) {
 
 func TestTheReportedTextIsDecodedFromTheInstallsCodePage(t *testing.T) {
 	word := []byte{0x8f, 0xe0, 0xa8, 0xa2, 0xa5, 0xe2} // a CP866 word
-	p := announceDrive(t, 4, "<part=1>"+string(word), nil, nil)
+	p := announceDrive(t, 4, "<part=1>\r\n"+string(word), nil, nil)
 	if len(p.announced) != 1 || len(p.announced[0].Parts) != 1 {
 		t.Fatalf("recorded %+v, want one part", p.announced)
 	}
@@ -142,7 +142,7 @@ func TestTheAnnouncementPassWritesNothingToTheWorld(t *testing.T) {
 
 	watched := &PlayWorld{World: watchedW, Party: []sim.EntityID{0}}
 	watched.watchAnnouncements(&Mission{Number: 7, World: watchedW, Raises: raises},
-		missionSource{missionEvent(t, 7, 4): []byte("<part=1>hello")}, nil)
+		missionSource{missionEvent(t, 7, 4): []byte("<part=1>\r\nhello")}, nil, nil)
 	plain := &PlayWorld{World: plainW, Party: []sim.EntityID{0}}
 
 	for i := 0; i < 32; i++ {
@@ -175,7 +175,7 @@ func TestASyntheticWorldRaisesNothing(t *testing.T) {
 
 func TestAWorldAssertionReadsTheAnnouncementsRaised(t *testing.T) {
 	build := func(t *testing.T) *PlayWorld {
-		return announceDrive(t, 4, "<part=1>hello", nil, nil)
+		return announceDrive(t, 4, "<part=1>\r\nhello", nil, nil)
 	}
 	for _, tc := range []struct {
 		name string
@@ -219,7 +219,7 @@ func TestAWorldStatingOnlyAnnouncementsIsAWorldStatingSomething(t *testing.T) {
 }
 
 func TestTheReportCarriesTheAnnouncementsOnItsReportSteps(t *testing.T) {
-	p := announceDrive(t, 4, "<part=1>hello", nil, nil)
+	p := announceDrive(t, 4, "<part=1>\r\nhello", nil, nil)
 	full := p.worldState(nil, true)
 	if len(full.Announcements) != 1 || full.Announcements[0].Message != 4 {
 		t.Fatalf("a report step carries %+v, want the one announcement", full.Announcements)
@@ -246,12 +246,12 @@ func TestTwoNodesRaisingOneNumberProduceTwoAnnouncements(t *testing.T) {
 			{Op: sim.ScriptInstantMessage, Args: [10]int32{4}},
 		},
 		[]sim.ScriptTrigger{missionTrigger(3, 1, true, 0, 1)})
-	src := missionSource{missionEvent(t, 7, 4): []byte("<part=1>hello")}
+	src := missionSource{missionEvent(t, 7, 4): []byte("<part=1>\r\nhello")}
 	p := &PlayWorld{World: w, Party: []sim.EntityID{0}}
 	p.watchAnnouncements(&Mission{
 		World: w, Number: 7,
 		Raises: []mapload.ScriptRaise{{Latch: 3, Event: 4}, {Latch: 3, Event: 4}},
-	}, src, nil)
+	}, src, nil, nil)
 	for i := 0; i < 32; i++ {
 		p.step(nil)
 	}

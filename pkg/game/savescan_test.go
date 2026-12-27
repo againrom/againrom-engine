@@ -165,6 +165,10 @@ func TestSaveListRefreshesReplacedFileWithSameSizeAndTime(t *testing.T) {
 		if err := os.Chtimes(path, when, when); err != nil {
 			t.Fatal(err)
 		}
+		installed := OriginalStore{Dir: dir}
+		if rows := installed.List(); len(rows) != 1 || rows[0].Label != label {
+			t.Fatalf("installed label: want %q, got %v", label, rows)
+		}
 		rows := ownGameSaves(dir, 0, base.GameROM1)
 		if len(rows) != 1 || rows[0].Label != label {
 			t.Fatalf("want %q, got %v", label, rows)

@@ -460,17 +460,13 @@ func slotItemInfoLinesWithWeaponDamage(eq [sim.EquipSlots]sim.ItemInstance, tabl
 // in the same order buildInventoryPack already reads that slice in — the
 // pack grid's own popup text, one entry per element and PARALLEL TO Pack
 // the same way PackCount already is (pkg/ui's own InventorySubject doc).
-func packInfoLines(stacks []sim.ItemStack, table *mapload.Table) [][]string {
-	return packInfoLinesWithWeaponDamage(stacks, table, nil)
-}
-
-func packInfoLinesWithWeaponDamage(stacks []sim.ItemStack, table *mapload.Table, resolve weaponCastResolver, installed ...ui.Words) [][]string {
+func packInfoLines(stacks []sim.ItemStack, table *mapload.Table, installed ...ui.Words) [][]string {
 	if len(stacks) == 0 {
 		return nil
 	}
 	out := make([][]string, len(stacks))
 	for i, s := range stacks {
-		out[i] = itemInstanceInfoLinesWithWeaponDamage(s.Instance(), table, resolve, installed...)
+		out[i] = itemInstanceInfoLines(s.Instance(), table, installed...)
 	}
 	return out
 }

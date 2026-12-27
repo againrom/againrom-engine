@@ -179,10 +179,10 @@ func TestScenarioAnnouncementTakesTheSpeakerSexWhateverTheActor(t *testing.T) {
 	faces := companionReportRegistry(companionReportFlags)
 	primary := mapload.PartyMember{ID: "primary", StartingHero: true, PlayerCharacter: true, FigureDir: string(data.FigureDirManFighter)}
 	companion := mapload.PartyMember{ID: "npc:23", PlayerCharacter: true, CompanionNPC: 23, Class: 14, FigureDir: string(data.FigureDirWomanFighter)}
-	payload := []byte("<part=1>one<part=2>two" +
-		"<npc=23,part=3,male>he-three<npc=23,part=3,female>she-three" +
-		"<part=4>four<part=5>five<part=6>six<part=7>seven<part=8>eight" +
-		"<npc=23,part=9,male>he-nine<npc=23,part=9,female>she-nine")
+	payload := []byte("<part=1>\r\none\r\n<part=2>\r\ntwo\r\n" +
+		"<npc=23,part=3,male>\r\nhe-three\r\n<npc=23,part=3,female>\r\nshe-three\r\n" +
+		"<part=4>\r\nfour\r\n<part=5>\r\nfive\r\n<part=6>\r\nsix\r\n<part=7>\r\nseven\r\n<part=8>\r\neight\r\n" +
+		"<npc=23,part=9,male>\r\nhe-nine\r\n<npc=23,part=9,female>\r\nshe-nine")
 	src := missionSource{missionEvent(t, 70, 2): payload}
 	for _, tc := range []struct {
 		name    string
@@ -206,7 +206,7 @@ func TestScenarioAnnouncementTakesTheSpeakerSexWhateverTheActor(t *testing.T) {
 				savedDocument: &SnapshotSAVDocument{}}
 			p := NewPlayWorld(ms)
 			before := w.Hash()
-			p.watchAnnouncements(ms, src, faces)
+			p.watchAnnouncements(ms, src, faces, nil)
 			if female, mage, resolved := p.audience.Speaker(23); !female || mage || !resolved {
 				t.Fatalf("speaker = %v/%v/%v, want true/false/true", female, mage, resolved)
 			}

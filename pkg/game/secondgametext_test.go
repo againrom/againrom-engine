@@ -38,6 +38,17 @@ func TestSecondGameBriefingUsesMissionSection(t *testing.T) {
 	}
 }
 
+func TestScenarioReadsSecondGameSectionForAbsentSpeaker(t *testing.T) {
+	w, raises := announceWorld(t, 1)
+	ms := &Mission{Number: 10, World: w, Raises: raises}
+	src := missionSource{"main/text/mission10.txt": []byte("#event1\r\n<part=1 npcalive=7>\r\npresent\r\n<part=1 npcdead=7>\r\nabsent\x00tail")}
+	p := &PlayWorld{World: w}
+	p.watchAnnouncements(ms, src, nil, readUnder(base.GameROM2, &mapload.Table{}))
+	if got := p.announcementOf(1); !got.Shown || !got.Shipped || len(got.Parts) != 1 || got.Parts[0] != "absent" {
+		t.Fatalf("section announcement = %+v", got)
+	}
+}
+
 func TestSecondGameAudienceUsesControlledPresence(t *testing.T) {
 	payload := []byte("<part=1 npcalive=7 npc=42>\r\nalive\r\n<part=1 npcdead=7 npc=42>\r\nabsent\r\n")
 	for _, present := range []bool{false, true} {

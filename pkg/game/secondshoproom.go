@@ -38,7 +38,7 @@ func secondShopOpen(t *townScreen, _ string) {
 	c.adoptLegacyHero(tables)
 	c.shop.stockMultiplier, c.shop.tbl = t.switches.townInstall(t.in).stockMultiplier, t.in.Table
 	c.shop.goods = t.modGoods()
-	c.shop.enter(tables, c.current.id, stream.Raw, c.heroBag())
+	c.shop.enter(tables, c.current.id, stream.Raw, c.heroBag(), c.heroMember().PackAt())
 	c.shop.shelveGoods()
 	c.shop.category, t.shopChosen, t.shopShelf = shopNoShelf, shopNoShelf, ShelfArmour
 	t.shelfBase, t.tableBase, t.shopMember = 0, 0, 0

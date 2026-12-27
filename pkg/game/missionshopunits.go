@@ -191,7 +191,7 @@ func (v *missionShopVisit) otherPacks(t *townScreen, shown sim.EntityID) (others
 			continue
 		}
 	units:
-		for _, u := range v.rule.placeUnits(deal, place) {
+		for _, u := range stackUnits(place.ShopItem) {
 			for i := range others {
 				if k := others[i].lost(u); k >= 0 {
 					others[i].gone[k] = true
@@ -211,7 +211,7 @@ func (v *missionShopVisit) readPacks(t *townScreen) {
 	packs := v.worldPacks(t)
 	if shop := t.deal(); shop != nil {
 		for i := len(shop.table) - 1; i >= 0; i-- {
-			if place := shop.table[i]; place.Mine && !claimPlace(packs, v.rule.placeUnits(shop, place)) {
+			if place := shop.table[i]; place.Mine && !claimPlace(packs, stackUnits(place.ShopItem)) {
 				shop.table = slices.Delete(shop.table, i, i+1)
 			}
 		}

@@ -60,8 +60,4 @@ var bankVisits = visitRule{
 	world: func(table *mapload.Table, u sim.ItemInstance) sim.ItemInstance {
 		return secondPartyItems.missionForm(u, table)
 	},
-	table: func(s *Shop, p ShopPlace) []sim.ItemInstance {
-		units, _ := s.units(p.ShopItem)
-		return units
-	},
 }

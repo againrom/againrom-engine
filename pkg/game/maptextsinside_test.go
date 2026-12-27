@@ -336,7 +336,7 @@ func playInside(t *testing.T, dir, lang string) insidePlay {
 	play.Served, _ = f.Archives.Containers.ReadFile(missionEvent(t, 25, 1))
 	w, raises := announceWorld(t, 1)
 	p := &PlayWorld{World: w, Party: []sim.EntityID{0}}
-	p.watchAnnouncements(&Mission{Number: 25, World: w, Raises: raises}, f.Archives.Containers, nil)
+	p.watchAnnouncements(&Mission{Number: 25, World: w, Raises: raises}, f.Archives.Containers, nil, f.Table)
 	for range 32 {
 		p.step(nil)
 	}

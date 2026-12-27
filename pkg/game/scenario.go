@@ -55,13 +55,14 @@ type PlayWorld struct {
 	// text a player would have read; announced is every one so far, in the
 	// order raised.
 	//
-	// ALL FOUR ARE ABSENT ON A SYNTHETIC WORLD, which has no map script and so
+	// ALL FIVE ARE ABSENT ON A SYNTHETIC WORLD, which has no map script and so
 	// raises nothing. A nil announcer samples to nothing, which is the right
 	// answer rather than a guard.
 	ann       *Announcer
 	mission   int
 	src       entrySource
 	audience  EventAudience
+	table     *mapload.Table
 	announced []HeadlessAnnouncement
 }
 
@@ -245,13 +246,14 @@ func (p *PlayWorld) announcementOf(e int32) HeadlessAnnouncement {
 		out.Reserved = true
 		return out
 	}
-	payload, ok := ReadEventText(p.src, p.mission, int(e))
+	edition := tableEdition(p.table)
+	payload, ok := editionFiles(edition).eventText(p.src, edition, p.mission, int(e))
 	if !ok {
 		return out
 	}
 	out.Shipped = true
 	for n := 1; ; n++ {
-		body, ok := EventPart(payload, n, p.audience)
+		body, ok := dialoguePart(payload, n, p.audience)
 		if !ok {
 			break
 		}
@@ -267,13 +269,14 @@ func (p *PlayWorld) announcementOf(e int32) HeadlessAnnouncement {
 // It is separate from NewPlayWorld because the inputs are the CALLER's: the
 // archive the mission was opened from, and the speaker table, are things
 // StartScenarioMission holds and a started mission does not carry.
-func (p *PlayWorld) watchAnnouncements(ms *Mission, src entrySource, faces map[int32]data.NPCFace) {
+func (p *PlayWorld) watchAnnouncements(ms *Mission, src entrySource, faces map[int32]data.NPCFace, table *mapload.Table) {
 	if p == nil || ms == nil {
 		return
 	}
 	p.ann = NewAnnouncer(ms.World, ms.Raises)
 	p.mission, p.src = ms.Number, src
-	p.audience = partyAudience(ms.Party, faces)
+	p.table = table
+	p.audience = missionEventAudience(partyAudience(ms.Party, faces), tableCampaign(table).eventTags, secondGameNPCKeys(ms, table), p.World)
 }
 
 // decodeInstallText is the install's own code page turned into UTF-8, for a
@@ -291,10 +294,10 @@ func decodeInstallText(s string) string {
 
 // HeadlessAnnouncement is one announcement a drive raised.
 //
-// Parts is what the drive's own hero would be shown, in page order, after the
-// eight conditional markup arms have been applied — so a file whose every tag
-// for part 1 refuses this hero reports Shipped with no parts, which is the
-// original's silence and not a failure to read.
+// Parts lists the accepted text pages for this event at the tick of the raise.
+// Shipped includes a numbered mission section. Shown means a text
+// page passed the dialogue reader. The drive samples raises without a window
+// and does not simulate dismissals or interactive replies.
 //
 // THE TEXT IS DECODED HERE AND NOWHERE ELSE. This report is JSON, so the
 // install's CP866 bytes are converted to UTF-8 for it. The panel keeps receiving
@@ -1457,6 +1460,6 @@ func StartScenarioMission(a *Archives, s HeadlessScenario) (*PlayWorld, *Mission
 		return nil, nil, err
 	}
 	p := NewPlayWorld(ms)
-	p.watchAnnouncements(ms, a.Containers, CatalogFaces(defs.Table))
+	p.watchAnnouncements(ms, a.Containers, speakerFaces(defs.Table), defs.Table)
 	return p, ms, nil
 }

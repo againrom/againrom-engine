@@ -185,8 +185,6 @@ func captureCurrentObjects(state *SnapshotSAVDocument, w *sim.World) (*currentOb
 				v.Value.Effects = nil
 				v.Value.SourceEquipment.Spell = sim.SourceItemSpell{}
 				row.Object, row.Item = 0, &v
-			} else if row.Object == 0 {
-				return nil, nil, fmt.Errorf("current Item %d has no wire binding", v.ID)
 			}
 			rows = append(rows, row)
 		}
@@ -430,20 +428,12 @@ func restoreCurrentObjects(ms *Mission, g *currentObjectGraph, rows []currentOwn
 		if err := validateCurrentItemAbsence(row); err != nil {
 			return nil, err
 		}
-		private := 0
-		if row.Item != nil {
-			private++
+		for i, present := range [...]bool{row.Item != nil, row.Effect != nil, row.Spell != nil, row.Sack != nil} {
+			if present != (row.Object == 0 && row.Kind == uint8(i+1)) {
+				return nil, fmt.Errorf("current object %d payload does not match kind %d", row.ID, row.Kind)
+			}
 		}
-		if row.Effect != nil {
-			private++
-		}
-		if row.Spell != nil {
-			private++
-		}
-		if row.Sack != nil {
-			private++
-		}
-		if row.Kind < 1 || row.Kind > 4 || int(row.Object) > len(doc.Objects) || (row.Object == 0) != (private == 1) || row.Object != 0 && private != 0 || row.ID != 0 && ids[row.ID] {
+		if row.Kind < 1 || row.Kind > 4 || int(row.Object) > len(doc.Objects) || row.ID != 0 && ids[row.ID] {
 			return nil, fmt.Errorf("invalid current object identity or payload")
 		}
 		if row.ID != 0 {

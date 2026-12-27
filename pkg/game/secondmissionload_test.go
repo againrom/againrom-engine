@@ -405,7 +405,7 @@ func secondMissionLoadOf(t *testing.T, c secondMissionContent, dir, name string)
 // for skip.
 func savesOfGame(dir string, g base.Game, selector int, skip ...string) []SaveEntry {
 	var out []SaveEntry
-	for _, e := range scanSaves(saveScan{Dir: dir, Bounded: true, Game: g}) {
+	for _, e := range scanSaves(saveScan{Dir: dir, Game: g}) {
 		if !slices.Contains(skip, e.Name) {
 			out = append(out, SaveEntry{Name: e.Name, Label: e.rowLabel(selector), Mod: e.Mod})
 		}

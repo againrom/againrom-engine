@@ -71,10 +71,9 @@ func listedSave(b []byte, game base.Game) error {
 }
 
 // readSaveFacts answers the facts of dir/name from the cache while the file's
-// size and modification time are unchanged. bounded applies the save reader's
-// size limit; the install reader is unbounded. withGame adds the game check;
-// its entry is kept apart per game.
-func readSaveFacts(dir, name string, fi os.FileInfo, bounded bool, game base.Game, withGame bool) (saveFacts, bool) {
+// identity, size and modification time are unchanged. With withGame the
+// result also includes the game check and is cached separately per game.
+func readSaveFacts(dir, name string, fi os.FileInfo, game base.Game, withGame bool) (saveFacts, bool) {
 	key := filepath.Join(dir, name)
 	if withGame {
 		key += "|" + fmt.Sprint(game)
@@ -82,24 +81,16 @@ func readSaveFacts(dir, name string, fi os.FileInfo, bounded bool, game base.Gam
 	saveFactsCache.Lock()
 	e := saveFactsCache.byKey[key]
 	saveFactsCache.Unlock()
-	if e != nil && e.size == fi.Size() && e.mod.Equal(fi.ModTime()) && (!bounded || os.SameFile(e.identity, fi)) {
+	if e != nil && e.size == fi.Size() && e.mod.Equal(fi.ModTime()) && os.SameFile(e.identity, fi) {
 		return *e, true
 	}
 
-	var b []byte
-	var err error
-	if bounded {
-		b, fi, err = (SaveStore{Dir: dir}).readWithInfo(name)
-	} else {
-		b, err = os.ReadFile(filepath.Join(dir, name))
-	}
+	b, fi, err := readSaveWithInfo(filepath.Join(dir, name))
 	if err != nil {
 		return saveFacts{}, false
 	}
 	fresh := factsOfBytes(b, fi.Size(), fi.ModTime())
-	if bounded {
-		fresh.identity = fi
-	}
+	fresh.identity = fi
 	fresh.ofGame = withGame && listedSave(b, game) == nil
 	saveFactsCache.Lock()
 	saveFactsCache.reads++
@@ -120,15 +111,12 @@ func originalSaveLabelOf(raw []byte, selector int) string {
 }
 
 // saveScan is a save directory's row of listProfileFiles. Filters: the save
-// extension and non-directories always; Bounded applies the save reader's size
-// limit and bounded read (the install reader has neither); Regular admits
-// regular files only; OfGame keeps the saves of Game, damaged ones too;
+// extension and the save reader's size limit apply to every regular file.
+// OfGame keeps the saves of Game, damaged ones too.
 // First stops at the first save that passes. A file whose envelope names a
 // game other than Game, the zero Game being the first game's, never passes.
 type saveScan struct {
 	Dir      string
-	Bounded  bool
-	Regular  bool
 	OfGame   bool
 	Game     base.Game
 	First    bool
@@ -161,7 +149,7 @@ func (s scannedSave) rowLabel(selector int) string {
 // descending. A missing or unreadable directory yields nothing; a file that
 // will not read or open is skipped.
 func scanSaves(s saveScan) []scannedSave {
-	listing := profileListing[scannedSave]{dir: s.Dir, exts: savename.Extensions(), regular: s.Regular,
+	listing := profileListing[scannedSave]{dir: s.Dir, exts: savename.Extensions(), regular: true,
 		first: s.First, read: s.read, order: newestSaveFirst}
 	if s.Recovery {
 		listing.extra = namedSaveStageFile
@@ -191,25 +179,12 @@ func newestSaveFirst(a, b scannedSave) int {
 func (s saveScan) read(dir string, e os.DirEntry) (scannedSave, bool, error) {
 	fi, err := e.Info()
 	if err != nil {
-		// The install reader lists a file whose stat fails, read uncached
-		// and without a modification time.
-		if s.Bounded {
-			return scannedSave{}, false, err
-		}
-		b, err := os.ReadFile(filepath.Join(dir, e.Name()))
-		if err != nil {
-			return scannedSave{}, false, err
-		}
-		f := factsOfBytes(b, 0, time.Time{})
-		if !f.opens {
-			return scannedSave{}, false, errSaveWillNotOpen
-		}
-		return scannedSave{Name: e.Name(), Label: f.label}, s.ownsEnvelope(f), nil
+		return scannedSave{}, false, err
 	}
-	if s.Bounded && (fi.Size() < 0 || fi.Size() > sav.MaxSaveFile) {
+	if fi.Size() < 0 || fi.Size() > sav.MaxSaveFile {
 		return scannedSave{}, false, errSaveTooLarge
 	}
-	f, ok := readSaveFacts(dir, e.Name(), fi, s.Bounded, s.Game, s.OfGame)
+	f, ok := readSaveFacts(dir, e.Name(), fi, s.Game, s.OfGame)
 	if !ok || !f.opens && (!f.ofGame || namedSaveStageFile(e.Name())) {
 		return scannedSave{}, false, errSaveWillNotOpen
 	}

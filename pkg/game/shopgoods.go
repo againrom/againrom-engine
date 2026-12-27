@@ -164,10 +164,9 @@ func (g unitGoods) putPack(item ShopItem, refresh bool) error {
 	if !g.shopHasActorContainer() {
 		return shopRefusal("no pack")
 	}
-	units := make([]sim.ItemInstance, item.Count)
-	for i := range units {
-		units[i] = item.Instance()
-		if g.shopBag() != nil && g.row.bagUnit != nil {
+	units := stackUnits(item)
+	if g.shopBag() != nil && g.row.bagUnit != nil {
+		for i := range units {
 			units[i] = g.row.bagUnit(units[i])
 		}
 	}

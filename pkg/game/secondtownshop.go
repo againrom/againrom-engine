@@ -174,8 +174,8 @@ func (f *FrontEnd) ShopTables() (secondshop.Tables, bool) { return secondShopTab
 // enter opens the page at location: the stock is drawn from the location's
 // record when its first category is empty (entryFills), so a record write
 // reaches the shelves at the next arrival (R2-ENGINE-471, R2-ENGINE-473).
-func (s *Shop) enter(tables secondshop.Tables, location int, rnd secondshop.Rand, bag *[]sim.ItemInstance) {
-	s.undo(bag)
+func (s *Shop) enter(tables secondshop.Tables, location int, rnd secondshop.Rand, bag *[]sim.ItemInstance, at ...sim.PackIndex) {
+	s.undo(bag, at...)
 	s.category, s.tables, s.location = 0, tables, location
 	if location < 0 || s.records[location] == nil {
 		return
@@ -199,16 +199,6 @@ func (s *Shop) choose(c int) bool {
 	return true
 }
 
-// units is the bag units of shop item it.
-func (s *Shop) units(it ShopItem) ([]sim.ItemInstance, bool) {
-	units, ok := s.tables.Units(secondItem(it))
-	for i := range units {
-		units[i].LoadedWord = it.LoadedWord
-		units[i] = units[i].WithInnMarked(it.InnMarked)
-	}
-	return units, ok
-}
-
 // toBag puts items into the bag as units, a new stack at the bag's insert
 // index at; without one it goes last.
 func (s *Shop) toBag(bag *[]sim.ItemInstance, items []ShopItem, at ...sim.PackIndex) {
@@ -217,8 +207,7 @@ func (s *Shop) toBag(bag *[]sim.ItemInstance, items []ShopItem, at ...sim.PackIn
 		index = at[0]
 	}
 	for _, it := range items {
-		units, _ := s.units(it)
-		*bag = sim.AddToPack(*bag, index, rules.SpellGameSecond, units...)
+		*bag = sim.AddToPack(*bag, index, rules.SpellGameSecond, stackUnits(it)...)
 	}
 }
 

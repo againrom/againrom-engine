@@ -214,12 +214,12 @@ func TestSharedScannerKeepsEveryCallersRows(t *testing.T) {
 					}
 				}
 				for _, g := range []base.Game{base.GameROM1, base.GameROM2} {
-					first := len(scanSaves(saveScan{Dir: dir, Bounded: true, Regular: true, OfGame: true, Game: g, First: true})) != 0
+					first := len(scanSaves(saveScan{Dir: dir, OfGame: true, Game: g, First: true})) != 0
 					if first != (len(refOwnGameSaves(dir, selector, g)) != 0) {
 						t.Errorf("%s game %s: existence check %v disagrees with the list", dir, g, first)
 					}
 				}
-				if first := len(scanSaves(saveScan{Dir: dir, Bounded: true, First: true})) != 0; first != (len(refSaveStoreList(SaveStore{Dir: dir})) != 0) {
+				if first := len(scanSaves(saveScan{Dir: dir, First: true})) != 0; first != (len(refSaveStoreList(SaveStore{Dir: dir})) != 0) {
 					t.Errorf("%s: first-game existence check %v disagrees with the list", dir, first)
 				}
 				if first := len(scanSaves(saveScan{Dir: dir, First: true})) != 0; first != (len(refOriginalList(OriginalStore{Dir: dir})) != 0) {
@@ -236,11 +236,11 @@ func TestSharedScannerLossControls(t *testing.T) {
 	var noGameFilter, reversed bool
 	for _, dir := range scanWitnessDirs(t) {
 		want := refOwnGameSaves(dir, 0, base.GameROM2)
-		if all := scanSaves(saveScan{Dir: dir, Bounded: true, Regular: true}); len(all) != len(want) {
+		if all := scanSaves(saveScan{Dir: dir}); len(all) != len(want) {
 			noGameFilter = true
 		}
 		ordered := refSaveStoreList(SaveStore{Dir: dir})
-		scanned := scanSaves(saveScan{Dir: dir, Bounded: true})
+		scanned := scanSaves(saveScan{Dir: dir})
 		for i := range scanned {
 			if i < len(ordered) && scanned[len(scanned)-1-i].Name != ordered[i].Name {
 				reversed = true

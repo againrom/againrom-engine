@@ -9,7 +9,7 @@ import (
 )
 
 func secondGameNPCKeys(ms *Mission, table *mapload.Table) map[sim.EntityID]uint16 {
-	if ms == nil || ms.Map == nil || ms.World == nil || table == nil {
+	if ms == nil || ms.Map == nil || ms.World == nil || table == nil || !tableFiles(table).objectives.npcKeys {
 		return nil
 	}
 	keys := make(map[sim.EntityID]uint16)

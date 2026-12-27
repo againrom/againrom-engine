@@ -183,7 +183,7 @@ func (s SaveStore) List() ([]SaveEntry, error) {
 		return nil, err
 	}
 	var out []SaveEntry
-	for _, e := range scanSaves(saveScan{Dir: s.Dir, Bounded: true}) {
+	for _, e := range scanSaves(saveScan{Dir: s.Dir}) {
 		out = append(out, SaveEntry{Name: e.Name, Label: e.rowLabel(s.Selector), Mod: e.Mod})
 	}
 	return out, nil
@@ -195,28 +195,13 @@ func (s SaveStore) List() ([]SaveEntry, error) {
 // a name carrying a separator or `..` did not come from it and must not
 // become a path.
 func (s SaveStore) Read(name string) ([]byte, error) {
-	data, _, err := s.readWithInfo(name)
-	return data, err
-}
-
-func (s SaveStore) readWithInfo(name string) ([]byte, os.FileInfo, error) {
 	if s.Dir == "" {
-		return nil, nil, errors.New("no save directory configured")
+		return nil, errors.New("no save directory configured")
 	}
 	if name == "" || name != filepath.Base(name) || name == "." || name == ".." {
-		return nil, nil, fmt.Errorf("%q is not a save name", name)
+		return nil, fmt.Errorf("%q is not a save name", name)
 	}
-	f, err := os.Open(filepath.Join(s.Dir, name))
-	if err != nil {
-		return nil, nil, err
-	}
-	defer f.Close()
-	fi, err := f.Stat()
-	if err != nil {
-		return nil, nil, err
-	}
-	data, err := readBoundedSave(f, fi.Size())
-	return data, fi, err
+	return ReadSaveFile(filepath.Join(s.Dir, name))
 }
 
 // readBoundedSave checks the same-handle Stat before reading and also limits
@@ -478,7 +463,7 @@ func (s OriginalStore) Read(name string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return os.ReadFile(path)
+	return ReadSaveFile(path)
 }
 
 // IsOriginal reports whether a name from the load window belongs to the original

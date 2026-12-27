@@ -143,7 +143,7 @@ func TestReleaseMapEditorLooseMapPages(t *testing.T) {
 			t.Fatal("announcement changed hashed state")
 		}
 	}
-	if len(p.announced) != 1 || !p.announced[0].Shown || !reflect.DeepEqual(p.announced[0].Parts, []string{"\r\n" + body}) {
+	if len(p.announced) != 1 || !p.announced[0].Shown || !reflect.DeepEqual(p.announced[0].Parts, []string{body}) {
 		t.Fatalf("map message announcement: %+v", p.announced)
 	}
 	absent := *x.archives

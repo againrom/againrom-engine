@@ -9,21 +9,28 @@ import (
 // shopDrinkPotion applies the attribute effect of a potion the caller has just
 // consumed: the member gains as the mission would give him (DIV-1691). Other
 // potions change nothing.
-func (t *shopController) shopDrinkPotion(item sim.ItemInstance) {
+func (t *shopController) shopDrinkPotion(item sim.ItemInstance) error {
 	attribute, dose := false, t.row.described(item)
 	for _, e := range dose.Effects {
 		attribute = attribute || e.Kind >= 2 && e.Kind <= 5
 	}
+	if !attribute {
+		return nil
+	}
+	if t.row.drunk != nil {
+		*t.row.drunk = append(*t.row.drunk, item)
+		return nil
+	}
 	p := t.shopPartyMember(t.shopMemberIndex())
-	if !attribute || p == nil {
-		return
+	if p == nil {
+		return shopRefusal("he cannot drink that")
 	}
-	if next, err := mapload.TownPotionMember(*p, dose, t.in.Table); err == nil {
-		*p = next
-		if t.row.drunk != nil {
-			*t.row.drunk = append(*t.row.drunk, item)
-		}
+	next, err := mapload.TownPotionMember(*p, dose, t.in.Table)
+	if err != nil {
+		return err
 	}
+	*p = next
+	return nil
 }
 
 // shopPotionUser refuses a scroll. A usable potion is consumed by the caller;

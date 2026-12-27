@@ -423,13 +423,12 @@ func anyGameSave(dir string) bool {
 // current-session leaf. Quick and timed saves are listed beside game*.sav
 // (DIV-3079).
 func ownGameSaves(dir string, selector int, g base.Game) []SaveEntry {
-	return gameSaves(gameScan(dir, g, true), selector)
+	return gameSaves(gameScan(dir, g), selector)
 }
 
-// gameScan is the scan every list of saves makes of a folder of game g;
-// bounded is false for the installed game's folder (saveScan.Bounded).
-func gameScan(dir string, g base.Game, bounded bool) saveScan {
-	return saveScan{Dir: dir, Bounded: bounded, Regular: true, OfGame: true, Game: g}
+// gameScan selects the saves of game g in either the profile or the install.
+func gameScan(dir string, g base.Game) saveScan {
+	return saveScan{Dir: dir, OfGame: true, Game: g}
 }
 
 // gameSaves are the entries of scan by their row label.

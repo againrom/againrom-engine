@@ -123,7 +123,7 @@ func TestScrollDescriptionsCoverEveryDescriptorAndItemPower(t *testing.T) {
 				t.Fatalf("spell%d stored%d byte%d = %q, want %q", id, stored, power, got, want)
 			}
 			for _, quantity := range []uint32{1, 3} {
-				pack := packInfoLinesWithWeaponDamage([]sim.ItemStack{sim.StackItem(item, quantity)}, table, nil, words)
+				pack := packInfoLines([]sim.ItemStack{sim.StackItem(item, quantity)}, table, words)
 				if len(pack) != 1 || !slices.Equal(pack[0], want) {
 					t.Fatalf("spell%d stored%d quantity%d = %q, want %q", id, stored, quantity, pack, want)
 				}

@@ -55,10 +55,13 @@ func (mw *mapWorld) swapMember(id sim.EntityID) (mapload.PartyMember, bool) {
 	}
 	if i := mw.managedMember(id); i >= 0 {
 		m := mw.mission.party[i]
-		return m, !m.Hired() && data.ComposesFigure(m.Class)
+		return m, carriesPack(m)
 	}
 	return mapload.PartyMember{}, false
 }
+
+// carriesPack reports whether a party member has a pack and a doll of his own.
+func carriesPack(m mapload.PartyMember) bool { return !m.Hired() && data.ComposesFigure(m.Class) }
 
 // observeWeapons records, for every party member the swap may act on, the pair
 // it held before its weapon changed. An empty weapon is never remembered as a

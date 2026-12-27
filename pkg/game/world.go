@@ -559,7 +559,8 @@ type playerPage struct {
 	invSubject    ui.InventorySubject
 	invSubjectSet bool
 	// invTracked is the last subject with a pack while the subject is empty.
-	invTracked sim.EntityID
+	invTracked    sim.EntityID
+	invTrackedSet bool
 
 	invCodes []sim.ItemStack
 
@@ -1203,9 +1204,10 @@ func openMission(ms *Mission, t *mapload.Table, units *terrain.UnitSet, v *ui.Vi
 	// which case it is: a party-less mission and a mission whose subject
 	// really is entity 0 both leave subject.ID at 0 (spec: guard the
 	// empty-party case).
-	mw.invSubjectSet = len(ms.Party) > 0 && len(ms.Start.IDs) > 0
+	mw.invSubjectSet = len(ms.Party) > 0 && len(ms.Start.IDs) > 0 && carriesPack(ms.Party[0])
+	mw.invParty.table, mw.invParty.list = t, list
 	if !mw.invSubjectSet {
-		subject = ui.InventorySubject{NoPack: true}
+		subject = ui.InventorySubject{ID: subject.ID, NoPack: true}
 	}
 	if mw.invSubjectSet {
 		mw.invIconCache = map[data.ItemCode]*image.RGBA{}
@@ -1227,14 +1229,7 @@ func openMission(ms *Mission, t *mapload.Table, units *terrain.UnitSet, v *ui.Vi
 		// plan D-6): list off src, the SAME archive source buildInventorySubject
 		// was just handed, and mage straight off the member — see
 		// invPartyGear's own doc for why each is read the way it is.
-		member := ms.Party[0]
-		figureDir, figureFace := memberFigure(member)
-		mw.invParty = invPartyGear{
-			hero: member.Hero, profile: member.Profile, startWeapon: mapload.MemberWeapon(member, t),
-			figureDir: figureDir, figureFace: figureFace, figureHero: memberFigureID(member).Hero, table: t,
-			list: list, mage: member.Mage, primary: primaryPlayerHero(member),
-			doll: mw.missionDoll(ms.Start.IDs[0]),
-		}
+		mw.setInventoryGear(ms.Party[0], ms.Start.IDs[0])
 	}
 	mw.invSubject = subject
 	if mw.invSubjectSet {
@@ -1267,7 +1262,7 @@ func openMission(ms *Mission, t *mapload.Table, units *terrain.UnitSet, v *ui.Vi
 		// single source of truth this file already keeps for the fallback-aware
 		// equipment itself.
 		mw.invSubject.WeaponFallback = mw.currentWeaponFallbackActive()
-		mw.invSubject.PackInfo = packInfoLinesWithWeaponDamage(mw.invCodes, t, mw.itemWeaponDamage, mw.view.Words())
+		mw.invSubject.PackInfo = packInfoLines(mw.invCodes, t, mw.view.Words())
 		if mw.invParty.primary {
 			appendInventoryGold(&mw.invSubject, mw.previewPurse(), loadInventoryGoldIcon(src), purseInfo(mw.files(), mw.view.Words(), mw.previewPurse()))
 		}
@@ -2657,7 +2652,7 @@ func (mw *mapWorld) refreshInventorySelection() {
 	}
 	selected, ok := mw.view.SelectedUnit()
 	if !ok {
-		if mw.invTracked != 0 && !mw.invSubjectSet {
+		if mw.invTrackedSet && !mw.invSubjectSet {
 			mw.switchInventorySubject(uint32(mw.invTracked))
 		}
 		return
@@ -2672,7 +2667,7 @@ func (mw *mapWorld) refreshInventorySelection() {
 // follow: the inventory subject, or the last one with a pack while the subject
 // is empty, so selecting a hire changes nothing in the World.
 func (mw *mapWorld) trackedMember() (sim.EntityID, bool) {
-	if !mw.invSubjectSet && mw.invTracked != 0 {
+	if !mw.invSubjectSet && mw.invTrackedSet {
 		return mw.invTracked, true
 	}
 	return sim.EntityID(mw.invSubject.ID), mw.invSubjectSet
@@ -2703,7 +2698,7 @@ func (mw *mapWorld) switchInventorySubject(selected uint32) {
 	member, pack := mw.swapMember(sim.EntityID(selected))
 	if !pack {
 		if mw.invSubjectSet {
-			mw.invTracked = sim.EntityID(mw.invSubject.ID)
+			mw.invTracked, mw.invTrackedSet = sim.EntityID(mw.invSubject.ID), true
 		}
 		mw.invSubject, mw.invSubjectSet, mw.invCodes = ui.InventorySubject{ID: selected, NoPack: true}, false, nil
 		mw.view.SetInventorySubject(mw.invSubject)
@@ -2724,16 +2719,8 @@ func (mw *mapWorld) switchInventorySubject(selected uint32) {
 		mw.invIconCache = make(map[data.ItemCode]*image.RGBA)
 	}
 	fillInventoryPack(&subject, mw.mission.src, mw.mission.table, stacks, mw.invIconCache, mw.packFixed)
-	figureDir, figureFace := memberFigure(member)
-	mw.invParty.hero, mw.invParty.profile, mw.invParty.startWeapon = member.Hero, member.Profile, mapload.MemberWeapon(member, mw.invParty.table)
-	mw.invParty.class, mw.invParty.hired = member.Class, member.Hired()
-	mw.invParty.hiredRotationSpeed = member.HiredRotationSpeed
-	mw.invParty.figureDir, mw.invParty.figureFace = figureDir, figureFace
-	mw.invParty.figureHero = memberFigureID(member).Hero
-	mw.invParty.doll = mw.missionDoll(sim.EntityID(selected))
-	mw.invParty.mage = member.Mage
-	mw.invParty.primary = primaryPlayerHero(member)
-	mw.invSubject, mw.invSubjectSet, mw.invTracked, mw.invCodes = subject, true, 0, stacks
+	mw.setInventoryGear(member, sim.EntityID(selected))
+	mw.invSubject, mw.invSubjectSet, mw.invTrackedSet, mw.invCodes = subject, true, false, stacks
 	// eq IS THE RAW ARRAY, read for invEquipment — rearm's own tracker, which
 	// must stay narrow (its own doc on currentFigureEquipment). SlotInfo,
 	// invFigureEquipment AND bodyEquipment go through currentFigureEquipment
@@ -2757,7 +2744,7 @@ func (mw *mapWorld) switchInventorySubject(selected uint32) {
 	// currentWeaponFallbackActive's read of mw.invParty.startWeapon reflects
 	// the NEW subject, matching figureEq just resolved one line up.
 	mw.invSubject.WeaponFallback = mw.currentWeaponFallbackActive()
-	mw.invSubject.PackInfo = packInfoLinesWithWeaponDamage(stacks, mw.invParty.table, mw.itemWeaponDamage, mw.view.Words())
+	mw.invSubject.PackInfo = packInfoLines(stacks, mw.invParty.table, mw.view.Words())
 	if mw.invParty.primary {
 		appendInventoryGold(&mw.invSubject, mw.previewPurse(), loadInventoryGoldIcon(mw.mission.src), purseInfo(mw.files(), mw.view.Words(), mw.previewPurse()))
 	}
@@ -2782,6 +2769,17 @@ func (mw *mapWorld) switchInventorySubject(selected uint32) {
 	mw.view.SetInventorySubject(mw.invSubject)
 }
 
+func (mw *mapWorld) setInventoryGear(member mapload.PartyMember, id sim.EntityID) {
+	figureDir, figureFace := memberFigure(member)
+	mw.invParty = invPartyGear{
+		hero: member.Hero, profile: member.Profile, startWeapon: mapload.MemberWeapon(member, mw.invParty.table),
+		class: member.Class, hired: member.Hired(), hiredRotationSpeed: member.HiredRotationSpeed,
+		figureDir: figureDir, figureFace: figureFace, figureHero: memberFigureID(member).Hero, table: mw.invParty.table,
+		list: mw.invParty.list, mage: member.Mage, primary: primaryPlayerHero(member),
+		doll: mw.missionDoll(id),
+	}
+}
+
 // packFixed reports a carried item no drag lifts off the strip.
 func (mw *mapWorld) packFixed(code data.ItemCode) bool {
 	return mw.files().packHolds.names(mw.mission.table, code, mw.lockstep != nil)
@@ -2804,7 +2802,7 @@ func (mw *mapWorld) refreshPack() {
 	// SAME stacks read this compares against invCodes — a second container
 	// read here would be a second answer to what refreshPack has already
 	// asked once.
-	mw.invSubject.PackInfo = packInfoLinesWithWeaponDamage(stacks, mw.invParty.table, mw.itemWeaponDamage, mw.view.Words())
+	mw.invSubject.PackInfo = packInfoLines(stacks, mw.invParty.table, mw.view.Words())
 	appendInventoryGold(&mw.invSubject, gold, loadInventoryGoldIcon(mw.mission.src), purseInfo(mw.files(), mw.view.Words(), gold))
 	mw.invCodes = stacks
 	mw.view.SetInventorySubject(mw.invSubject)

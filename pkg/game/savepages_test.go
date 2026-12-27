@@ -247,7 +247,7 @@ func TestNamedSecondGameSaveIsListedAndOpensTheLoadLock(t *testing.T) {
 	if anyGameSave(dir) {
 		t.Fatal("the name pattern alone opens the lock")
 	}
-	if n := len(scanSaves(saveScan{Dir: dir, Bounded: true, Regular: true, OfGame: true, Game: base.GameROM2, First: true})); n != 1 {
+	if n := len(scanSaves(saveScan{Dir: dir, OfGame: true, Game: base.GameROM2, First: true})); n != 1 {
 		t.Fatalf("lock scan found %d saves", n)
 	}
 }

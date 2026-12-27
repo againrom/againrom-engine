@@ -473,7 +473,9 @@ func (t *shopController) shopUse(item sim.ItemInstance, stack int, take func() (
 		if _, err := take(); err != nil {
 			return "", err
 		}
-		t.shopDrinkPotion(item)
+		if err := t.shopDrinkPotion(item); err != nil {
+			return "", err
+		}
 		return "used", nil
 	}
 	if reader, spell, _, readable := t.shopBookReader(item); readable {

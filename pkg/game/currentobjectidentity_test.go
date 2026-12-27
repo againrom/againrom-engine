@@ -158,6 +158,9 @@ func TestCurrentObjectIdentityAbsenceRejectsMalformedPolicyAtomically(t *testing
 	absent, present := false, true
 	anchor, zero := uint32(123), uint32(0)
 	for _, mutate := range []func(*currentOwnedObject){
+		func(r *currentOwnedObject) {
+			*r = currentOwnedObject{ID: r.ID, Kind: 2, Spell: &sim.SavedSpellObject{}}
+		},
 		func(r *currentOwnedObject) { r.IdentityPresent, r.IdentityAnchor = &absent, nil },
 		func(r *currentOwnedObject) { r.IdentityPresent, r.IdentityAnchor = &absent, &zero },
 		func(r *currentOwnedObject) { r.IdentityPresent, r.IdentityAnchor = &present, &anchor },
