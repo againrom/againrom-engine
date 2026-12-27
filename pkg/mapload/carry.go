@@ -251,7 +251,7 @@ func MapCarriedItems(out []PartyMember, retain func(sim.ItemInstance) sim.ItemIn
 		for j := range c.OrderedStacks {
 			c.OrderedStacks[j] = sim.StackItem(retain(c.OrderedStacks[j].Instance()), c.OrderedStacks[j].Count)
 		}
-		for j := range c.EquippedItems {
+		for j := range sim.Worn(&c.EquippedItems) {
 			c.EquippedItems[j] = retain(c.EquippedItems[j])
 		}
 		setCarryHoldings(&out[i])
@@ -369,7 +369,7 @@ func setCarryHoldings(p *PartyMember) {
 		return
 	}
 	p.Worn, p.WornItems = c.Equipped, c.EquippedItems
-	for i := range p.WornItems {
+	for i := range sim.Worn(&p.WornItems) {
 		p.WornItems[i] = p.WornItems[i].Clone()
 	}
 	SetCarriedFromCarry(p)

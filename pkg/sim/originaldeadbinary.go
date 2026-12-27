@@ -135,7 +135,7 @@ func decodeOriginalDead(data []byte, b Bounds, ents []Entity, carried [][]ItemSt
 				current.Stage < s.State.Stage || current.RuntimeID != s.State.RuntimeID {
 				return nil, fmt.Errorf("sim: late corpse %d disagrees with current dead record", r.ID)
 			}
-			for _, item := range equipment[ei] {
+			for _, item := range Worn(&equipment[ei]) {
 				if item.Code != 0 || len(item.Effects) != 0 {
 					return nil, fmt.Errorf("sim: late corpse %d retains equipment", r.ID)
 				}

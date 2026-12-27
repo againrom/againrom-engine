@@ -192,7 +192,7 @@ func ItemFace(t *Table, item sim.ItemInstance) data.ItemCode {
 
 // WithFaces is eq whose slots show the faces of the worn items.
 func WithFaces(eq data.Equipment, worn [sim.EquipSlots]sim.ItemInstance, t *Table) data.Equipment {
-	for i, item := range worn {
+	for i, item := range sim.Worn(&worn) {
 		if code, _ := eq.Code(i + 1); code == CodeOf(item) {
 			eq.SetFace(i+1, ItemFace(t, item))
 		}

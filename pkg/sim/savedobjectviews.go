@@ -31,7 +31,7 @@ func (w *World) syncSavedItemViews(id SavedObjectID, before ItemStack, active in
 				changed = true
 			}
 		}
-		for j, old := range w.equipment[i] {
+		for j, old := range Worn(&w.equipment[i]) {
 			if old.ObjectID != id {
 				continue
 			}

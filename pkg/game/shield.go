@@ -41,7 +41,7 @@ func syncMissionPartyStock(member *mapload.PartyMember, equipped [sim.EquipSlots
 		return
 	}
 	var equippedCodes [sim.EquipSlots]uint16
-	for i := range equipped {
+	for i := range sim.Worn(&equipped) {
 		equipped[i] = equipped[i].Clone()
 		equippedCodes[i] = equipped[i].Code
 	}

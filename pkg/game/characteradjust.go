@@ -63,7 +63,9 @@ func membersItems(table *mapload.Table, members ...[]mapload.PartyMember) []sim.
 		for _, m := range list {
 			out = append(out, mapload.MemberCarriedItems(m, table)...)
 			worn := mapload.MemberItemEquipment(m, table)
-			out = append(out, worn[:]...)
+			for _, item := range sim.Worn(&worn) {
+				out = append(out, item)
+			}
 		}
 	}
 	return out

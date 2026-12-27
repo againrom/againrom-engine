@@ -179,7 +179,7 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 			// that slot once the drag has armed.
 			v.OrdinaryDollMask = t.shopFigureMasks[i]
 		}
-		for n := 0; n < len(v.SlotInfo); n++ {
+		for n := range sim.Worn(&v.SlotInfo) {
 			if item, ok := t.shopEquippedItem(i, n+1); ok && !item.Empty() {
 				v.SlotHeld[n] = t.shopSlotHeld(n + 1)
 				v.SlotInfo[n] = itemInstanceInfoLines(item, t.in.Table, t.in.Words)
@@ -425,9 +425,9 @@ func (t *shopController) shopWornSnapshot() (out [sim.EquipSlots]sim.ItemInstanc
 		return out
 	}
 	i := t.shopMemberIndex()
-	for n := 1; n <= sim.EquipSlots; n++ {
-		if item, ok := t.shopEquippedItem(i, n); ok && !item.Empty() {
-			out[n-1] = item
+	for at := range sim.Worn(&out) {
+		if item, ok := t.shopEquippedItem(i, at+1); ok && !item.Empty() {
+			out[at] = item
 		}
 	}
 	return out
@@ -646,14 +646,14 @@ func (in *InstallResources) wornItemLines(m mapload.PartyMember, fallback func()
 	if m.Carry != nil {
 		items = m.Carry.EquippedItems
 		if itemEquipmentEmptyGame(items) {
-			for k, code := range m.Carry.Equipped {
+			for k, code := range sim.Worn(&m.Carry.Equipped) {
 				items[k] = sim.PlainItem(code)
 			}
 		}
 	} else {
 		items = m.WornItems
 		if itemEquipmentEmptyGame(items) {
-			for k, code := range m.Worn {
+			for k, code := range sim.Worn(&m.Worn) {
 				items[k] = mapload.ItemInstanceFromCode(code, in.Table)
 			}
 		}
@@ -663,7 +663,7 @@ func (in *InstallResources) wornItemLines(m mapload.PartyMember, fallback func()
 			items[0] = mapload.MakeItem(code, in.Table)
 		}
 	}
-	for n, item := range items {
+	for n, item := range sim.Worn(&items) {
 		if !item.Empty() {
 			info[n] = itemInstanceInfoLines(item, in.Table, in.Words)
 		}

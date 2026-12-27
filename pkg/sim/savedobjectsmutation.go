@@ -47,7 +47,7 @@ func (w *World) actorHasSavedItems(i int) bool {
 			return true
 		}
 	}
-	for _, item := range w.equipment[i] {
+	for _, item := range Worn(&w.equipment[i]) {
 		if item.ObjectID != 0 {
 			return true
 		}

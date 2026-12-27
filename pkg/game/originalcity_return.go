@@ -121,7 +121,7 @@ func cityWorldHandles(p mapload.PartyMember) error {
 			return fmt.Errorf("city return has a world item handle")
 		}
 	}
-	for _, item := range p.Carry.EquippedItems {
+	for _, item := range sim.Worn(&p.Carry.EquippedItems) {
 		if item.ObjectID != 0 {
 			return fmt.Errorf("city return has a world equipment handle")
 		}

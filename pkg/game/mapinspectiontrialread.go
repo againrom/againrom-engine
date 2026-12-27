@@ -111,7 +111,7 @@ func readTrialState(w *sim.World) trialState {
 			put("item", int64(code), state.Carried[e.ID][code])
 		}
 		worn, _ := w.Equipped(e.ID)
-		for slot, code := range worn {
+		for slot, code := range sim.Worn(&worn) {
 			if code != 0 {
 				put("worn", int64(slot+1), data.ItemCode(code))
 			}

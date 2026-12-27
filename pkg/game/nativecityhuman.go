@@ -232,13 +232,14 @@ func nativeCityHumanFromDerived(member mapload.PartyMember, table *mapload.Table
 	if member.Carry != nil && member.Carry.LiveLoad != nil {
 		h.ManaReservePercent = member.Carry.LiveLoad.Inventory.Source.ManaReservePercent
 	}
-	for _, item := range mapload.MemberItemEquipment(member, table) {
+	wornItems := mapload.MemberItemEquipment(member, table)
+	for _, item := range sim.Worn(&wornItems) {
 		if item.Code != 0 {
 			h.Weight += mapload.SourceConstructedItem(item, table).Weight
 		}
 	}
 	loadout := mapload.PartyLoadout(member, table)
-	mapload.ApplyItemEffects(&loadout, mapload.MemberItemEquipment(member, table), h.Fighter)
+	mapload.ApplyItemEffects(&loadout, wornItems, h.Fighter)
 
 	for i := range h.Attack.Skill {
 		h.Attack.Skill[i] = uint16(d.Skill[i])

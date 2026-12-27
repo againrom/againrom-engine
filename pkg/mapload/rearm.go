@@ -147,7 +147,7 @@ func keepSecondaryDamage(previous, items [sim.EquipSlots]sim.ItemInstance) bool 
 	if !ItemRecipeEqual(previous[0], items[0]) {
 		return false
 	}
-	for i := range items {
+	for i := range sim.Worn(&items) {
 		if ItemRecipeEqual(previous[i], items[i]) {
 			continue
 		}

@@ -209,7 +209,7 @@ func ConstructActorBasis(e sim.Entity, member PartyMember, placement *alm.Unit, 
 func ConstructActorLoad(e sim.Entity, worn [sim.EquipSlots]sim.ItemInstance, pack []sim.ItemStack) sim.Entity {
 	var own int32
 	var carried int64
-	for _, item := range worn {
+	for _, item := range sim.Worn(&worn) {
 		if item.Code != 0 {
 			own += item.Weight
 		}

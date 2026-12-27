@@ -174,7 +174,7 @@ func (f *FrontEnd) nearestCharacter(row characterStoreRow, c storedCharacter, at
 	c.result.Stats = nearestStats(c.result.Stats)
 	items, left := *c.items, uint32(maxStoredItems-sim.EquipSlots)
 	items.carried = nil
-	for i, item := range items.worn {
+	for i, item := range sim.Worn(&items.worn) {
 		items.worn[i] = nearestEffects(item)
 	}
 	for _, s := range c.items.carried {
@@ -251,10 +251,14 @@ func (c storedCharacter) readsBack(row characterStoreRow, f *FrontEnd, b []byte)
 		}
 		return out
 	}
-	return slices.EqualFunc(got.items.worn[:], c.items.worn[:], same) &&
-		slices.EqualFunc(runs(got.items.carried), runs(c.items.carried), func(x, y sim.ItemStack) bool {
-			return x.Count == y.Count && same(x.ItemInstance, y.ItemInstance)
-		})
+	for i, item := range sim.Worn(&c.items.worn) {
+		if !same(got.items.worn[i], item) {
+			return false
+		}
+	}
+	return slices.EqualFunc(runs(got.items.carried), runs(c.items.carried), func(x, y sim.ItemStack) bool {
+		return x.Count == y.Count && same(x.ItemInstance, y.ItemInstance)
+	})
 }
 
 // givenBack is whether the original's file b holds what c is: his statistics,
@@ -276,7 +280,7 @@ func (c storedCharacter) givenBack(row characterStoreRow, f *FrontEnd, b []byte)
 		return filed.Code == item.Code && (len(item.Effects) == 0 || slices.Equal(filed.Effects, item.Effects)) &&
 			!mapload.OwnItem(f.Table, mapload.CodeOf(item))
 	}
-	for i, item := range c.items.worn {
+	for i, item := range sim.Worn(&c.items.worn) {
 		if !same(got.filed.worn[i], item) {
 			return false
 		}

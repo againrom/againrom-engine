@@ -365,7 +365,7 @@ func (f *FrontEnd) storedParty(c storedCharacter) []mapload.PartyMember {
 	}
 	if c.items != nil {
 		p.WornItems, p.Carried, p.CarriedItems, p.PackIndex = c.items.worn, nil, nil, c.items.at
-		for i, item := range c.items.worn {
+		for i, item := range sim.Worn(&c.items.worn) {
 			p.Worn[i] = item.Code
 		}
 		for _, s := range c.items.carried {

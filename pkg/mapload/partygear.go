@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"againrom/pkg/data"
+	"againrom/pkg/sim"
 )
 
 // WearPartyCells puts on member p the items the cells name, as a person's
@@ -34,7 +35,7 @@ func WearPartyCells(p *PartyMember, cells map[int]string, pack []string, t *Tabl
 	}
 	equipped := MintedEquipment(*p, t)
 	carried := MemberCarriedItems(*p, t)
-	for slot := range worn {
+	for slot := range sim.Worn(&worn) {
 		if worn[slot].Empty() {
 			continue
 		}

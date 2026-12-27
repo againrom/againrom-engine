@@ -2,7 +2,6 @@ package game
 
 import (
 	"fmt"
-	"slices"
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/databin"
@@ -266,8 +265,8 @@ func constructorDefaultProfile() data.Profile {
 // call it.
 func equipmentFromSlots(slots [sim.EquipSlots]uint16) data.Equipment {
 	var eq data.Equipment
-	for slot := 1; slot <= len(slots); slot++ {
-		eq.SetCode(slot, data.ItemCode(slots[slot-1]))
+	for i, code := range sim.Worn(&slots) {
+		eq.SetCode(i+1, data.ItemCode(code))
 	}
 	return eq
 }
@@ -362,8 +361,10 @@ func assembleParty(in partyInputs) []mapload.PartyMember {
 	wornItems, carriedStates := mapload.GeneratedWornItems(in.Cells, weaponName, in.Mage, in.Table)
 	var worn [sim.EquipSlots]uint16
 	var carried []uint16
-	for i := range wornItems {
-		worn[i] = wornItems[i].Code
+	hasOwn := false
+	for i, item := range sim.Worn(&wornItems) {
+		worn[i] = item.Code
+		hasOwn = hasOwn || item.Own != 0
 	}
 	carriedItems := make([]sim.ItemInstance, len(carriedStates))
 	for i, item := range carriedStates {
@@ -402,17 +403,17 @@ func assembleParty(in partyInputs) []mapload.PartyMember {
 		// A weapon cell with effects keeps them on the worn item; the other
 		// slots are the plain items their codes name. A weapon handed by name
 		// stays code-only: the spawn adds its spell from the weapon.
-		for i := range wornItems {
+		for i := range sim.Worn(&wornItems) {
 			if wornItems[i].Code != 0 && i != 0 {
 				wornItems[i] = mapload.MakeItem(mapload.CodeOf(wornItems[i]), in.Table)
 			}
 		}
 		out[0].WornItems = wornItems
-	} else if slices.ContainsFunc(wornItems[:], func(i sim.ItemInstance) bool { return i.Own != 0 }) {
+	} else if hasOwn {
 		// A bare code cannot hold a mod's own material, so the worn items do;
 		// the weapon keeps the spell the code-only one casts.
 		items := mapload.MemberItemEquipment(out[0], in.Table)
-		for i, item := range wornItems {
+		for i, item := range sim.Worn(&wornItems) {
 			if item.Own != 0 {
 				item.Effects = items[i].Effects
 				item.Price = mapload.RepriceItemInstance(item, in.Table)

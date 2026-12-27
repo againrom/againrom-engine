@@ -280,7 +280,7 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 		}
 		owner, _ := savedStructureValue(&b.doc.Objects[a.ObjectIndex-1], "Reference")
 		var worn [sim.EquipSlots]uint16
-		for slot, value := range items {
+		for slot, value := range sim.Worn(&items) {
 			if value.Empty() {
 				continue
 			}

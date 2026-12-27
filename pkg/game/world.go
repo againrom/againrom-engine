@@ -3246,7 +3246,7 @@ func (mw *mapWorld) currentEquipmentItems() [sim.EquipSlots]sim.ItemInstance {
 }
 
 func itemEquipmentStateEqual(a, b [sim.EquipSlots]sim.ItemInstance) bool {
-	for i := range a {
+	for i := range sim.Worn(&a) {
 		if !itemStateEqual(a[i], b[i]) {
 			return false
 		}

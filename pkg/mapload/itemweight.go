@@ -62,7 +62,7 @@ func declareItemWeights(w *sim.World, t *Table) {
 	}
 	for _, e := range w.Entities() {
 		if worn, ok := w.Equipped(e.ID); ok {
-			for _, c := range worn {
+			for _, c := range sim.Worn(&worn) {
 				add(c)
 			}
 		}

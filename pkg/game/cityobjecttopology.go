@@ -47,6 +47,19 @@ type cityPartyObjectRoots struct {
 	Worn    [sim.EquipSlots]sim.SavedObjectID
 }
 
+func (r *cityPartyObjectRoots) itemIDs(yield func(sim.SavedObjectID) bool) {
+	for _, id := range r.Pack {
+		if !yield(id) {
+			return
+		}
+	}
+	for _, id := range sim.Worn(&r.Worn) {
+		if !yield(id) {
+			return
+		}
+	}
+}
+
 type cityBookTopology struct {
 	PartyID []byte
 	Slots   [sim.BookWireSlots]sim.SavedObjectID
@@ -242,11 +255,9 @@ func (g *cityObjectTopology) Validate() error {
 			return fmt.Errorf("city object roots repeat party identity")
 		}
 		parties[string(row.PartyID)] = true
-		for _, ids := range [][]sim.SavedObjectID{row.Pack, row.Worn[:]} {
-			for _, id := range ids {
-				if err := edge(id, 1); err != nil {
-					return err
-				}
+		for id := range row.itemIDs {
+			if err := edge(id, 1); err != nil {
+				return err
 			}
 		}
 	}
@@ -464,11 +475,14 @@ func captureCityObjectTopology(doc *sav.DocumentData, actors []cityActorObjectBi
 		if err := cityTopologyCount(&count, len(root.pack)+len(root.worn)+len(root.book)); err != nil {
 			return nil, nil, err
 		}
-		for _, refs := range [][]uint16{root.pack, root.worn[:]} {
-			for _, ref := range refs {
-				if err := visit(ref, 1); err != nil {
-					return nil, nil, err
-				}
+		for _, ref := range root.pack {
+			if err := visit(ref, 1); err != nil {
+				return nil, nil, err
+			}
+		}
+		for _, ref := range sim.Worn(&root.worn) {
+			if err := visit(ref, 1); err != nil {
+				return nil, nil, err
 			}
 		}
 		for _, ref := range root.book {
@@ -524,7 +538,7 @@ func captureCityObjectTopology(doc *sav.DocumentData, actors []cityActorObjectBi
 		for _, ref := range source.pack {
 			root.Pack = append(root.Pack, indices[ref])
 		}
-		for i, ref := range source.worn {
+		for i, ref := range sim.Worn(&source.worn) {
 			root.Worn[i] = indices[ref]
 		}
 		for i, ref := range source.book {
@@ -723,7 +737,7 @@ func (g *cityObjectTopology) publishSessionEntry() {
 		return
 	}
 	for _, roots := range g.Roots {
-		for _, id := range append(slices.Clone(roots.Pack), roots.Worn[:]...) {
+		for id := range roots.itemIDs {
 			if row, ok := g.ItemRecords[id]; ok && row.Token.T08 != 0 {
 				row.Token.T08 = 0
 				row.Coverage.Unknown &^= sim.SavedUnknownFlags

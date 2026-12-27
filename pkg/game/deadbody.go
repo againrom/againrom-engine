@@ -47,7 +47,7 @@ func captureDepartedBodies(w *sim.World, a *currentActionData) {
 
 // eachBodyItem visits the items of a kept body by place (sim.ItemChildren).
 func eachBodyItem(body sim.DeadBody, visit func(place uint32, item sim.ItemInstance)) {
-	for slot, item := range body.Worn {
+	for slot, item := range sim.Worn(&body.Worn) {
 		if !item.Empty() {
 			visit(uint32(slot), item)
 		}
@@ -122,7 +122,7 @@ func (d deadRecordReader) body(id sim.EntityID, object uint16, effects func(sim.
 		return v.Value, true
 	}
 	equipment, _ := readSavEquipment(r, deadBodyEquipment, savedObjectRefsGetter(r))
-	for slot, ref := range equipment.Refs {
+	for slot, ref := range sim.Worn(&equipment.Refs) {
 		if v, ok := read(ref, slot); ok {
 			out.Worn[slot] = v.Instance()
 		}

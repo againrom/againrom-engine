@@ -313,7 +313,7 @@ func normaliseHoldings(ents []Entity, in []Stock) ([][]ItemStack, [][EquipSlots]
 			out[i] = appendItems(out[i], items)
 		}
 		wornItems := cloneEquipment(st.EquippedItems)
-		for _, item := range wornItems {
+		for _, item := range Worn(&wornItems) {
 			if err := itemWeightFault(item.Code, item.WeightPresent, item.Weight); err != nil {
 				return nil, nil, err
 			}
@@ -325,7 +325,7 @@ func normaliseHoldings(ents []Entity, in []Stock) ([][]ItemStack, [][EquipSlots]
 		} else if equipmentItemsEmpty(wornItems) {
 			wornItems = plainEquipment(st.Equipped)
 		}
-		for k, item := range wornItems {
+		for k, item := range Worn(&wornItems) {
 			if item.Code != 0 {
 				worn[i][k] = item.Clone()
 			}
@@ -423,7 +423,7 @@ func (w *World) holdsSomething(i int) bool {
 	if len(w.carried[i]) > 0 {
 		return true
 	}
-	for _, item := range w.equipment[i] {
+	for _, item := range Worn(&w.equipment[i]) {
 		if item.Code != 0 {
 			return true
 		}

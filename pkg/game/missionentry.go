@@ -747,16 +747,7 @@ func (p missionPorts) bindSeams(mw *mapWorld, v *ui.Viewer) ui.MapTick {
 // mission, wearing the Spell the template equip builds.
 func entryMember(member mapload.PartyMember, table *mapload.Table) mapload.PartyMember {
 	out := mapload.MaterializePartyCarry(member, table)
-	worn := out.Carry.EquippedItems[:]
-	if member.Carry == nil {
-		joinedWornSpells(worn, table)
-	} else {
-		for slot := range worn {
-			if worn[slot].SourceEquipment.Class == 0 {
-				joinedWornSpells(worn[slot:slot+1], table)
-			}
-		}
-	}
+	joinedWornSpells(&out.Carry.EquippedItems, table, member.Carry != nil)
 	return out
 }
 

@@ -1,8 +1,30 @@
 package sim
 
-import "againrom/pkg/intmath"
+import (
+	"iter"
+
+	"againrom/pkg/intmath"
+)
 
 const EquipSlots = 12
+
+func Worn[T any](places *[EquipSlots]T) iter.Seq2[int, T] {
+	return wornInOrder(places, slotWeapon)
+}
+
+func wornInOrder[T any](places *[EquipSlots]T, firstHand int) iter.Seq2[int, T] {
+	return func(yield func(int, T) bool) {
+		for i := range places {
+			slot := i
+			if firstHand == slotSecond && i <= slotSecond {
+				slot = slotSecond - i
+			}
+			if !yield(slot, places[slot]) {
+				return
+			}
+		}
+	}
+}
 
 type EquipmentDisplacementRule func(slot int, item ItemInstance, worn [EquipSlots]ItemInstance) int
 
@@ -198,9 +220,12 @@ func (w *World) undress(i int) {
 		return
 	}
 	worn := cloneEquipment(w.equipment[i])
-	for slot := 1; slot <= EquipSlots && w.entities[i].Alive(); slot++ {
-		if item := w.equipment[i][slot-1]; !item.Empty() && !item.innateWeapon() {
-			w.unequip(i, slot)
+	for at := range Worn(&worn) {
+		if !w.entities[i].Alive() {
+			break
+		}
+		if item := w.equipment[i][at]; !item.Empty() && !item.innateWeapon() {
+			w.unequip(i, at+1)
 		}
 	}
 	w.castObservation.recordUndressed(w.entities[i].ID, worn)

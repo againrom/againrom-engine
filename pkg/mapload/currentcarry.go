@@ -11,7 +11,7 @@ func MaterializePartyCarry(member PartyMember, table *Table) PartyMember {
 	}
 	items := MemberCarriedItems(p, table)
 	worn := MemberItemEquipment(p, table)
-	for i := range worn {
+	for i := range sim.Worn(&worn) {
 		worn[i] = SourceConstructedItem(worn[i], table)
 	}
 	c := &Carry{SkillXP: p.Hero.Reward().SkillXP, OrderedStacks: sim.FoldItems(items), EquippedItems: worn}
@@ -22,7 +22,7 @@ func MaterializePartyCarry(member PartyMember, table *Table) PartyMember {
 			c.Items = append(c.Items, stack.Code)
 		}
 	}
-	for slot, item := range worn {
+	for slot, item := range sim.Worn(&worn) {
 		c.Equipped[slot] = item.Code
 	}
 	p.Carry = c

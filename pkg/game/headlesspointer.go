@@ -435,9 +435,9 @@ func (t *townScreen) headlessShop() *HeadlessShopState {
 	if worn := t.shopWornSlots(i); worn != nil {
 		state.Worn = *worn
 	}
-	for n := 1; n <= sim.EquipSlots; n++ {
-		if code, ok := t.shopEquippedCode(i, n); ok {
-			state.Doll[n-1] = uint16(code)
+	for at := range sim.Worn(&state.Doll) {
+		if code, ok := t.shopEquippedCode(i, at+1); ok {
+			state.Doll[at] = uint16(code)
 		}
 	}
 	for _, place := range t.deal().Table() {
@@ -628,9 +628,9 @@ func assertHeadlessShop(got *HeadlessShopState, want HeadlessShopAssertion) erro
 // event, which carries numbers rather than a package type.
 func equipmentSlots(eq data.Equipment) [sim.EquipSlots]uint16 {
 	var out [sim.EquipSlots]uint16
-	for slot := 1; slot <= sim.EquipSlots; slot++ {
-		code, _ := eq.Code(slot)
-		out[slot-1] = uint16(code)
+	for i := range sim.Worn(&out) {
+		code, _ := eq.Code(i + 1)
+		out[i] = uint16(code)
 	}
 	return out
 }

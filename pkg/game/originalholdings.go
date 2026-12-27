@@ -185,7 +185,7 @@ func restoreOriginalActorStock(ms *Mission, source []sav.ActorHoldings, table *m
 				}
 			}
 		}
-		for ordinal, piece := range actor.Worn {
+		for ordinal, piece := range sim.Worn(&actor.Worn) {
 			if piece != nil {
 				slot, _ := sav.EquipmentFieldSlot(sav.WornField, ordinal)
 				// The weapon and shield places take no record of the armour list.

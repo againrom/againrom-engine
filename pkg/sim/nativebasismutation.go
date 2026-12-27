@@ -181,7 +181,7 @@ func (w *World) wornArm(id EntityID, constructor func(ItemInstance) SourceEquipm
 		return NativeActorBasis{}, false
 	}
 	e, worn := &w.entities[i], w.equipment[i]
-	for k := range worn {
+	for k := range Worn(&worn) {
 		if worn[k].Empty() || worn[k].SourceEquipment.Class != 0 {
 			continue
 		}
@@ -208,7 +208,7 @@ func formNativeWeaponArm(basis NativeActorBasis, worn [EquipSlots]ItemInstance, 
 	var w World
 	fresh.NativeBasis = NativeActorBasis{}.WithModifier([64]byte{})
 	fresh.Humanoid, fresh.NativeClass, fresh.Skill[0] = humanoid, class, general
-	for _, item := range worn {
+	for _, item := range Worn(&worn) {
 		w.applyNativeEquipmentBasis(&fresh, item, NativeModifierAttach)
 	}
 	for _, n := range form {

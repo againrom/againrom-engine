@@ -373,7 +373,7 @@ func (w *World) retireOriginalDead(id EntityID) {
 	if e.SourceBinding.Class == 0 {
 		if e.InLife(LifeGone) {
 			var worn uint16
-			for slot, item := range w.equipment[ei] {
+			for slot, item := range Worn(&w.equipment[ei]) {
 				if !item.Empty() {
 					worn |= 1 << slot
 				}

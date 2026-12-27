@@ -89,7 +89,7 @@ func cityMemberEquipment(member mapload.PartyMember, table *mapload.Table) [sim.
 	if !nativeCitySiegeMember(member) {
 		return items
 	}
-	for _, item := range items {
+	for _, item := range sim.Worn(&items) {
 		if !item.Empty() {
 			return items
 		}

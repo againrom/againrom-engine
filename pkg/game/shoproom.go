@@ -101,14 +101,14 @@ func (t *shopController) shopWornItemSlots(i int) *[sim.EquipSlots]sim.ItemInsta
 	m := &party[i]
 	if m.Carry != nil {
 		if itemEquipmentEmptyGame(m.Carry.EquippedItems) && m.Carry.Equipped != ([sim.EquipSlots]uint16{}) {
-			for k, code := range m.Carry.Equipped {
+			for k, code := range sim.Worn(&m.Carry.Equipped) {
 				m.Carry.EquippedItems[k] = sim.PlainItem(code)
 			}
 		}
 		return &m.Carry.EquippedItems
 	}
 	if itemEquipmentEmptyGame(m.WornItems) && m.Worn != ([sim.EquipSlots]uint16{}) {
-		for k, code := range m.Worn {
+		for k, code := range sim.Worn(&m.Worn) {
 			m.WornItems[k] = mapload.ItemInstanceFromCode(code, t.in.Table)
 		}
 	}
@@ -116,7 +116,7 @@ func (t *shopController) shopWornItemSlots(i int) *[sim.EquipSlots]sim.ItemInsta
 }
 
 func itemEquipmentEmptyGame(items [sim.EquipSlots]sim.ItemInstance) bool {
-	for _, item := range items {
+	for _, item := range sim.Worn(&items) {
 		if !item.Empty() {
 			return false
 		}
@@ -132,7 +132,7 @@ func syncShopWornCodes(before mapload.PartyMember, member *mapload.PartyMember, 
 	}
 	member.Regeared = member.Regeared || mapload.WearDerives(mapload.MemberItemEquipment(before, table), items)
 	var codes [sim.EquipSlots]uint16
-	for i := range items {
+	for i := range sim.Worn(&items) {
 		codes[i] = items[i].Code
 	}
 	if member.Carry != nil {

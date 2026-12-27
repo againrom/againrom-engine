@@ -256,8 +256,9 @@ func (w *World) terminalSavedNative(i int, x, y int32, validCell bool) bool {
 	}
 	before := w.beginLoadMutation(i)
 	purse := w.takeDeathPurse(i)
-	for _, slot := range []int{2, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12} {
-		item := w.equipment[i][slot-1].Clone()
+	for at, held := range wornInOrder(&w.equipment[i], slotSecond) {
+		slot := at + 1
+		item := held.Clone()
 		if item.Empty() {
 			continue
 		}

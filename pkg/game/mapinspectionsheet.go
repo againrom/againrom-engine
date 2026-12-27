@@ -3,6 +3,8 @@ package game
 import (
 	"cmp"
 	"fmt"
+	"iter"
+	"slices"
 	"strings"
 
 	"againrom/pkg/data"
@@ -158,8 +160,15 @@ func unitSheets(m *alm.Map, t *mapload.Table) ([]unitSheet, error) {
 
 // itemList names items in order for the font or for UTF-8 host text.
 func (x *MapInspector) itemList(items []sim.ItemInstance, hostText bool) string {
+	return x.itemNames(slices.All(items), 0, hostText)
+}
+
+func (x *MapInspector) itemNames(items iter.Seq2[int, sim.ItemInstance], first int, hostText bool) string {
 	var names []string
-	for _, it := range items {
+	for i, it := range items {
+		if i < first {
+			continue
+		}
 		if !it.Empty() {
 			names = append(names, itemName(mapload.ItemFace(x.table, it), x.table))
 		}
@@ -238,7 +247,7 @@ func (x *MapInspector) sheetLines(u alm.Unit, r mapload.Resolution, s unitSheet,
 	}
 	line(fmt.Sprintf(enc(x.word("editor.unit.spells")), spells))
 	if r.Arm != mapload.ArmUnits {
-		line(fmt.Sprintf(enc(x.word("editor.unit.worn")), x.itemList(s.Worn[:], false)))
+		line(fmt.Sprintf(enc(x.word("editor.unit.worn")), x.itemNames(sim.Worn(&s.Worn), 0, false)))
 	}
 	return append(out, x.corpseDropLines(s)...)
 }
@@ -255,7 +264,7 @@ func (x *MapInspector) corpseDropLines(s unitSheet) []ui.InspectionLine {
 	} else {
 		weapon := s.Worn[0]
 		line(fmt.Sprintf(enc(x.word("editor.unit.loot.carried")), x.itemList(s.Carried, false)))
-		line(fmt.Sprintf(enc(x.word("editor.unit.loot.worn")), x.itemList(s.Worn[1:], false)))
+		line(fmt.Sprintf(enc(x.word("editor.unit.loot.worn")), x.itemNames(sim.Worn(&s.Worn), 1, false)))
 		switch {
 		case weapon.Empty():
 			line(fmt.Sprintf(enc(x.word("editor.unit.loot.weapon")), enc(x.word("editor.unit.none"))))

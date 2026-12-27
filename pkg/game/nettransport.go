@@ -647,7 +647,7 @@ func walkDealItems(pkt *TurnPacket, visit func(marked bool) bool) {
 		for i := range g.Carried {
 			stack(&g.Carried[i])
 		}
-		for i := range g.Equipped {
+		for i := range sim.Worn(&g.Equipped) {
 			item(&g.Equipped[i])
 		}
 	}

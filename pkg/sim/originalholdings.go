@@ -54,7 +54,7 @@ func (w *World) ImportOriginalActorStock(batch []OriginalActorStock) error {
 				return fmt.Errorf("sim: original holdings exceed %d item/effect values", MaxOriginalHoldingValues)
 			}
 		}
-		for _, item := range stock.Equipped {
+		for _, item := range Worn(&stock.Equipped) {
 			if item.Code == 0 && !item.Empty() {
 				return fmt.Errorf("sim: original holdings actor %d has empty equipment residue", stock.ID)
 			}

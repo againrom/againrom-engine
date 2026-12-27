@@ -154,7 +154,7 @@ func (d deadBodyWriter) items(index uint16, body sim.DeadBody, w *sim.World) err
 		return d.item(currentItemRecordValue(st.Instance(), place < sim.EquipSlots, weights, b.table), min(st.Count, 65535), owner, owned)
 	}
 	var worn [sim.EquipSlots]uint16
-	for slot, item := range body.Worn {
+	for slot, item := range sim.Worn(&body.Worn) {
 		if item.Empty() {
 			continue
 		}

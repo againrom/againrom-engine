@@ -892,7 +892,7 @@ func unitRowDefinition(t *Table, index int, diff Difficulty) (data.UnitDef, [sim
 	if gerr != nil {
 		return data.UnitDef{}, worn, gerr
 	}
-	for slot := range worn {
+	for slot := range sim.Worn(&worn) {
 		if worn[slot].Empty() {
 			worn[slot] = gearWorn[slot]
 		}
@@ -1171,7 +1171,7 @@ func HumanRowMage(index int, t *Table) bool {
 // a character who was never placed.
 func GeneratedWornSet(cells []string, weapon string, mage bool, t *Table) (worn [sim.EquipSlots]uint16, carried []uint16) {
 	items, carriedItems := GeneratedWornItems(cells, weapon, mage, t)
-	for i := range items {
+	for i := range sim.Worn(&items) {
 		worn[i] = items[i].Code
 	}
 	for _, item := range carriedItems {
@@ -1315,7 +1315,7 @@ const (
 // function does not touch one.
 func WearRow(names []string, mage bool, t *Table) (worn [sim.EquipSlots]uint16, carried []uint16, weapon *data.Weapon, cells [cellCount]WornCell) {
 	wornItems, carriedItems, weapon, cells, _ := wearRowCells(names, personWearer(mage), t)
-	for i := range wornItems {
+	for i := range sim.Worn(&wornItems) {
 		worn[i] = wornItems[i].Code
 	}
 	for _, item := range carriedItems {

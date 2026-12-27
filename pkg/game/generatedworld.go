@@ -127,7 +127,7 @@ func (c *generatedDocumentBuilder) reserveCurrentWorld(w *sim.World) error {
 		for _, item := range stock.OrderedStacks {
 			c.reserveCurrentNativeItem(item.NativeRecord)
 		}
-		for _, item := range stock.EquippedItems {
+		for _, item := range sim.Worn(&stock.EquippedItems) {
 			c.reserveCurrentNativeItem(item.NativeRecord)
 		}
 	}

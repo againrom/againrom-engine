@@ -515,7 +515,7 @@ func validateSavedItemBindingWorldDecoded(state *SnapshotSAVDocument, world *sim
 			return nil
 		}
 		carriesWorn := itemBindingCheckWorn.carries(record)
-		for slot, value := range items {
+		for slot, value := range sim.Worn(&items) {
 			place := sav.EquipmentSlotPlace(slot)
 			if place.Field == sav.WornField && !carriesWorn {
 				continue

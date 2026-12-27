@@ -311,7 +311,7 @@ func (w *World) validateSavedObjects() error {
 		}
 	}
 	for i, worn := range w.equipment {
-		for k, item := range worn {
+		for k, item := range Worn(&worn) {
 			if item.ObjectID != 0 {
 				bindings = append(bindings, SavedObjectBinding{ID: item.ObjectID, Owner: SavedObjectOwner{Kind: SavedOwnerActorWorn, Entity: w.entities[i].ID, Slot: uint32(k + 1)}, Value: w.savedObjects.stackForItem(item)})
 			}

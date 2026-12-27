@@ -527,20 +527,19 @@ func (p *cityObjectProjection) holdings(b *generatedDocumentBuilder, index uint1
 		}
 	}
 	var worn [sim.EquipSlots]uint16
-	for slot, id := range root.Worn {
-		worn[slot] = p.indices[id]
-	}
 	var refs []uint16
+	held := make([]uint16, 0, len(worn)+len(root.Pack))
 	hasWorn := cityProjectionWorn.carries(&b.doc.Objects[index-1])
-	if !hasWorn {
-		for slot := 2; slot < len(worn); slot++ {
-			if worn[slot] != 0 {
-				if len(locations) == 0 || locations[0] == nil {
-					return fmt.Errorf("current Unit equipment lacks location policy")
-				}
-				*locations[0] = append(*locations[0], currentPartyHoldingLocation{Slot: uint8(slot), Inventory: uint32(len(refs))})
-				refs = append(refs, worn[slot])
+	for slot, id := range sim.Worn(&root.Worn) {
+		ref := p.indices[id]
+		worn[slot] = ref
+		held = append(held, ref)
+		if !hasWorn && slot >= 2 && ref != 0 {
+			if len(locations) == 0 || locations[0] == nil {
+				return fmt.Errorf("current Unit equipment lacks location policy")
 			}
+			*locations[0] = append(*locations[0], currentPartyHoldingLocation{Slot: uint8(slot), Inventory: uint32(len(refs))})
+			refs = append(refs, ref)
 		}
 	}
 	packedEquipment := len(refs)
@@ -555,7 +554,7 @@ func (p *cityObjectProjection) holdings(b *generatedDocumentBuilder, index uint1
 			spells[slot] = p.indices[id]
 		}
 	}
-	rebindCityItemOwners(&b.doc, index, append(slices.Clone(worn[:]), refs...))
+	rebindCityItemOwners(&b.doc, index, append(held, refs...))
 	r := &b.doc.Objects[index-1]
 	writeSavEquipment(worn, hasWorn, func(field string, refs []uint16) { mustSetRefs(r, field, refs) })
 	mustSetRefs(r, "Inventory", refs)

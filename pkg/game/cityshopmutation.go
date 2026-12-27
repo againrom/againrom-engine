@@ -412,7 +412,7 @@ func (t *shopController) cityShopSetNode(id sim.SavedObjectID, value sim.ItemIns
 				stacks[at], changed = sim.StackItem(v, count), true
 			}
 		}
-		for at, held := range root.Worn {
+		for at, held := range sim.Worn(&root.Worn) {
 			if held == id {
 				v := value.Clone()
 				v.ObjectID = worn[at].ObjectID
@@ -423,7 +423,7 @@ func (t *shopController) cityShopSetNode(id sim.SavedObjectID, value sim.ItemIns
 			next = mapload.MaterializePartyCarry(next, t.in.Table)
 			next.RetireOriginalHuman()
 			next.Carry.EquippedItems = worn
-			for slot, item := range worn {
+			for slot, item := range sim.Worn(&worn) {
 				next.Carry.Equipped[slot] = item.Code
 			}
 			if err := mapload.UpdatePartyLoadOrdered(member, &next, t.in.Table, refresh, false, stacks); err != nil {
@@ -585,7 +585,7 @@ func (g cityGoods) sourceChange(index int, incoming ShopItem) (sourceChange, err
 	for i, id := range root.Pack {
 		topology.Pack[i] = uint64(id)
 	}
-	for i, id := range root.Worn {
+	for i, id := range sim.Worn(&root.Worn) {
 		topology.Worn[i] = uint64(id)
 		if id != 0 {
 			topology.WornCounts[i], err = t.cityShopNodeCount(id)
@@ -631,7 +631,8 @@ func (t *shopController) cityShopFollowReceipt(incoming ShopItem, next mapload.P
 		}
 	}
 	var worn [sim.EquipSlots]cityShopOccurrence
-	for i, value := range mapload.MemberItemEquipment(before, t.in.Table) {
+	wornItems := mapload.MemberItemEquipment(before, t.in.Table)
+	for i, value := range sim.Worn(&wornItems) {
 		if !value.Empty() {
 			worn[i] = cityShopOccurrence{ID: root.Worn[i], NativeID: value.ObjectID, Count: topology.WornCounts[i]}
 			if _, exists := values[root.Worn[i]]; !exists {
@@ -683,7 +684,7 @@ func (t *shopController) cityShopFollowReceipt(incoming ShopItem, next mapload.P
 					source := values[taken.ID]
 					source.Count--
 					values[taken.ID], changes[taken.ID] = source, source
-					for i := range worn {
+					for i := range sim.Worn(&worn) {
 						if worn[i].ID == taken.ID {
 							worn[i].Count = source.Count
 						}
@@ -767,7 +768,7 @@ func (t *shopController) cityShopFollowReceipt(incoming ShopItem, next mapload.P
 				value := values[target.ID]
 				value.Count = target.Count
 				values[target.ID], changes[target.ID] = value, value
-				for i := range worn {
+				for i := range sim.Worn(&worn) {
 					if worn[i].ID == target.ID {
 						worn[i].Count = target.Count
 					}
@@ -806,7 +807,7 @@ func (t *shopController) cityShopFollowReceipt(incoming ShopItem, next mapload.P
 			changes[occurrence.ID] = value
 		}
 	}
-	for i, occurrence := range worn {
+	for i, occurrence := range sim.Worn(&worn) {
 		value := next.Carry.EquippedItems[i].Clone()
 		if value.Empty() != (occurrence.ID == 0) {
 			return ShopItem{}, fmt.Errorf("equipment receipt does not cover a worn root")
@@ -862,7 +863,7 @@ func (g cityGoods) body() (wornGoods, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, id := range root.Worn {
+	for _, id := range sim.Worn(&root.Worn) {
 		if id != 0 {
 			if b.counts[id], err = g.cityShopNodeCount(id); err != nil {
 				return nil, err
@@ -913,7 +914,8 @@ func (b cityBody) onBody(slot int, item ShopItem) error {
 	if err != nil {
 		return err
 	}
-	for i, value := range mapload.MemberItemEquipment(member, b.in.Table) {
+	wornItems := mapload.MemberItemEquipment(member, b.in.Table)
+	for i, value := range sim.Worn(&wornItems) {
 		if !value.Empty() && root.Worn[i] == 0 {
 			id, err := mintCityShopItem(g, currentCityItem(value, b.in.Table))
 			if err != nil {

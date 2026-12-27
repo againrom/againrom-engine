@@ -8,6 +8,7 @@ import (
 	"againrom/pkg/mapload"
 	"againrom/pkg/rules"
 	"againrom/pkg/screenart"
+	"againrom/pkg/sim"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
@@ -225,7 +226,8 @@ func (t *townScreen) buildRoomPatron(m mapload.PartyMember, key int, profile roo
 		}
 	}
 	if profile.currentItems {
-		for i, item := range mapload.MemberItemEquipment(m, t.in.Table) {
+		wornItems := mapload.MemberItemEquipment(m, t.in.Table)
+		for i, item := range sim.Worn(&wornItems) {
 			if item.Code != 0 {
 				p.info[i] = itemInstanceInfoLines(item, t.in.Table, t.in.Words)
 			}

@@ -2073,7 +2073,7 @@ func (w *World) encodePlayInto(b []byte) []byte {
 	// every one of the twelve slots is written whether it is empty (the zero
 	// code) or not, so there is nothing here for a count to disagree with.
 	for _, eq := range w.equipment {
-		for _, item := range eq {
+		for _, item := range Worn(&eq) {
 			binary.LittleEndian.PutUint16(b[o:o+2], item.Code)
 			o += 2
 		}
@@ -3814,7 +3814,7 @@ func decodeEquipment(data []byte, ents []Entity) ([][EquipSlots]ItemInstance, in
 	equipment := make([][EquipSlots]ItemInstance, len(ents))
 	off := 0
 	for i := range equipment {
-		for k := 0; k < EquipSlots; k++ {
+		for k := range Worn(&equipment[i]) {
 			equipment[i][k] = PlainItem(binary.LittleEndian.Uint16(data[off : off+2]))
 			off += 2
 		}

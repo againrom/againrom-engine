@@ -307,7 +307,7 @@ func (p currentPartyMember) restoreFromState(state *currentPartyState, t *maploa
 		return mapload.PartyMember{}, fmt.Errorf("current party actor %d has invalid book mode", p.Entity)
 	}
 	out.WornItems = equipment
-	for i, item := range equipment {
+	for i, item := range sim.Worn(&equipment) {
 		out.Worn[i] = item.Code
 	}
 	out.CarriedItems, out.Carried = items, nil

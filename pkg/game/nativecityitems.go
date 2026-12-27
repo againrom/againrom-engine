@@ -232,7 +232,8 @@ func nativeCityAttachItemsConstruct(objects []sav.CityObjectData, unit *sav.City
 		return ref, nil
 	}
 	unit.Equipment = make([]uint16, 13)
-	for i, item := range mapload.MemberItemEquipment(member, table) {
+	wornItems := mapload.MemberItemEquipment(member, table)
+	for i, item := range sim.Worn(&wornItems) {
 		if item.Code == 0 {
 			continue
 		}

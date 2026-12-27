@@ -75,7 +75,7 @@ func (w *World) equipmentTopologyTrace(id EntityID, topology SourceEquipmentTopo
 		}
 		t.pack = append(t.pack, node)
 	}
-	for slot, token := range topology.Worn {
+	for slot, token := range Worn(&topology.Worn) {
 		if !declareCount(token, topology.WornCounts[slot]) {
 			return nil, false
 		}
@@ -83,7 +83,7 @@ func (w *World) equipmentTopologyTrace(id EntityID, topology SourceEquipmentTopo
 	if !declareCount(topology.External, topology.ExternalCount) {
 		return nil, false
 	}
-	for slot, value := range w.equipment[i] {
+	for slot, value := range Worn(&w.equipment[i]) {
 		count := counts[topology.Worn[slot]]
 		if count == 0 && !value.Empty() {
 			count = 1
@@ -172,7 +172,7 @@ func (w *World) sourceTraceSpell(t *sourceEquipmentTrace, ticket uint32, value S
 			changed = true
 		}
 	}
-	for slot, id := range g.worn {
+	for slot, id := range Worn(&g.worn) {
 		if id == node {
 			old := w.equipment[g.actor][slot]
 			item := old.Clone()

@@ -662,13 +662,20 @@ func (t *townScreen) commitMissionWorn(v *missionShopVisit, others []worldPack, 
 	for i, p := range others {
 		lost[i] = worldPack{id: p.id}
 	}
-	for slot := 1; slot <= sim.EquipSlots; slot++ {
-		want, now := page[slot-1], have[slot-1]
+	for at, want := range sim.Worn(page) {
+		slot, now := at+1, have[at]
 		if want.Empty() && now.Empty() || !want.Empty() && !now.Empty() && sim.SameUnit(want, now, sim.UnitDeal) {
 			continue
 		}
 		if want.Empty() {
-			if !slices.ContainsFunc(page[:], func(o sim.ItemInstance) bool { return !o.Empty() && sim.SameUnit(o, now, sim.UnitDeal) }) {
+			moved := false
+			for _, other := range sim.Worn(page) {
+				if !other.Empty() && sim.SameUnit(other, now, sim.UnitDeal) {
+					moved = true
+					break
+				}
+			}
+			if !moved {
 				steps = append(steps, sim.WearStep{Slot: slot, Off: true})
 				taken = append(taken, now)
 			}
@@ -690,10 +697,11 @@ func (t *townScreen) commitMissionWorn(v *missionShopVisit, others []worldPack, 
 			avail[k]--
 		}
 		displace := 0
-		for other := 1; other <= sim.EquipSlots && displace == 0; other++ {
-			if other != slot && page[other-1].Empty() && !have[other-1].Empty() {
-				displace = other
-				taken = append(taken, have[other-1])
+		for other, piece := range sim.Worn(page) {
+			if other != at && piece.Empty() && !have[other].Empty() {
+				displace = other + 1
+				taken = append(taken, have[other])
+				break
 			}
 		}
 		steps = append(steps, sim.WearStep{Item: want, Slot: slot, Displace: displace})

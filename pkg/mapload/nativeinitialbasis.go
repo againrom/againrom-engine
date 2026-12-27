@@ -31,7 +31,7 @@ func buildRules(t *Table) sim.BuildRules {
 
 func nativeInitialModifier(b sim.NativeActorBasis, worn *[sim.EquipSlots]sim.ItemInstance, t *Table, general int32, humanoid, fighter bool) sim.NativeActorBasis {
 	b = b.WithModifier([64]byte{})
-	for slot := range worn {
+	for slot := range sim.Worn(worn) {
 		kind := worn[slot].Kind
 		worn[slot] = SourceConstructedItem(worn[slot], t)
 		worn[slot].Kind = kind

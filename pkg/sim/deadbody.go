@@ -93,7 +93,7 @@ func (b DeadBody) empty() bool {
 }
 
 func (b DeadBody) wears() bool {
-	return slices.ContainsFunc(b.Worn[:], func(item ItemInstance) bool { return !item.Empty() })
+	return !equipmentItemsEmpty(b.Worn)
 }
 
 // HoldsItems reports whether the body wears or carries anything.
@@ -186,7 +186,7 @@ func (w *World) bodyHoldings(i int) DeadBody {
 		}
 		return item
 	}
-	for slot, item := range w.equipment[i] {
+	for slot, item := range Worn(&w.equipment[i]) {
 		if !item.Empty() {
 			b.Worn[slot] = hold(item, slot)
 		}
@@ -299,7 +299,7 @@ func (w *World) dropDeadBody(id EntityID) {
 // holds nothing the World's form does not.
 func formedBody(b DeadBody) DeadBody {
 	b.InnMarked = nil
-	for slot, item := range b.Worn {
+	for slot, item := range Worn(&b.Worn) {
 		if item.innMarked {
 			b.InnMarked = append(b.InnMarked, uint32(slot))
 		}
@@ -354,7 +354,7 @@ func (w *World) RestoreDeadBodies(rows []DeadBody) error {
 	next := *w
 	for _, r := range rows {
 		r = r.Clone()
-		for slot := range r.Worn {
+		for slot := range Worn(&r.Worn) {
 			r.Worn[slot].ObjectID, r.Worn[slot].LoadedWord = 0, 0
 		}
 		for i := range r.Carried {
@@ -379,7 +379,7 @@ func (w *World) RestoreDeadBodies(rows []DeadBody) error {
 				row.MaxHP, row.MaxHPPresent = w.deadBodies[at].Body.MaxHP, true
 			}
 			row.Worn = 0
-			for slot, item := range w.deadBodies[at].Worn {
+			for slot, item := range Worn(&w.deadBodies[at].Worn) {
 				if !item.Empty() {
 					row.Worn |= 1 << slot
 				}
@@ -427,7 +427,7 @@ func (w *World) deadBodiesFault() error {
 		if b.Body != nil && b.Body.ID != b.ID {
 			return fmt.Errorf("sim: dead body %d holds another actor", b.ID)
 		}
-		for _, item := range b.Worn {
+		for _, item := range Worn(&b.Worn) {
 			if !item.Empty() && bodyItemFault(item) {
 				return fmt.Errorf("sim: invalid worn item on dead body %d", b.ID)
 			}

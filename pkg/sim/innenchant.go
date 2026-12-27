@@ -44,8 +44,7 @@ func (w *World) innEnchantCopy(hero int, reward int64, privilege byte) (ItemInst
 	}
 	var copies []ItemInstance
 	var slots []uint8
-	for slot := 1; slot <= EquipSlots; slot++ {
-		worn := w.equipment[hero][slot-1]
+	for at, worn := range Worn(&w.equipment[hero]) {
 		if worn.Empty() || len(worn.Effects) == 0 || worn.Kind == 3 || worn.Kind == 4 {
 			continue
 		}
@@ -65,7 +64,7 @@ func (w *World) innEnchantCopy(hero int, reward int64, privilege byte) (ItemInst
 		}
 		if !w.build.InnEnchantOvershoot {
 			worn.LoadedWord = worn.LoadedWord.WithCapacity(intmath.Clamp32(level)).Settled(fresh)
-			w.equipment[hero][slot-1].LoadedWord = worn.LoadedWord
+			w.equipment[hero][at].LoadedWord = worn.LoadedWord
 		}
 		row, ok := data.row(worn.Effects[0].Kind)
 		weight := int64(row.Cost)
@@ -93,10 +92,10 @@ func (w *World) innEnchantCopy(hero int, reward int64, privilege byte) (ItemInst
 			piece.LoadedWord = piece.LoadedWord.WithCapacity(intmath.Clamp32(level - a*weight)).Settled(fresh)
 		}
 		if w.innEnchantMarks() {
-			w.equipment[hero][slot-1].innMarked = true
+			w.equipment[hero][at].innMarked = true
 		}
 		copies = append(copies, piece)
-		slots = append(slots, uint8(slot))
+		slots = append(slots, uint8(at+1))
 	}
 	if len(copies) == 0 {
 		return ItemInstance{}, 0, false

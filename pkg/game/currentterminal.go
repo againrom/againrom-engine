@@ -255,7 +255,7 @@ func currentTerminalActorBindingsFromActions(state *SnapshotSAVDocument, a *curr
 func savedRecordWornMask(r *sav.DocumentRecordData) uint16 {
 	var mask uint16
 	equipment, _ := readSavEquipment(r, wornMaskEquipment, savedObjectRefsGetter(r))
-	for slot, ref := range equipment.Refs {
+	for slot, ref := range sim.Worn(&equipment.Refs) {
 		if ref != 0 {
 			mask |= 1 << slot
 		}

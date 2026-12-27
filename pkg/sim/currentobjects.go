@@ -59,7 +59,7 @@ func (w *World) ReplaceCurrentObjects(registry *SavedObjects, identities map[Sav
 			}
 			n.carried[i][j] = StackItem(v, count)
 		}
-		for j, old := range w.equipment[i] {
+		for j, old := range Worn(&w.equipment[i]) {
 			v, err := rebind(old)
 			if err != nil {
 				return err

@@ -233,7 +233,7 @@ func hireMembers(p *hireProfile, s hireState, id, count int) ([]mapload.PartyMem
 		return nil, false
 	}
 	if p.wornSpells {
-		joinedWornSpells(base.WornItems[:], s.table)
+		joinedWornSpells(&base.WornItems, s.table, false)
 	}
 	out := make([]mapload.PartyMember, count)
 	for i := range out {

@@ -305,7 +305,7 @@ func captureCurrentObjects(state *SnapshotSAVDocument, w *sim.World) (*currentOb
 		if at != len(refs) {
 			return nil, nil, fmt.Errorf("current inventory has unmatched positions")
 		}
-		for slot, v := range worn {
+		for slot, v := range sim.Worn(&worn) {
 			if v.Empty() {
 				continue
 			}

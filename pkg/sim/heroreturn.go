@@ -108,7 +108,7 @@ func (w *World) rebuildHero(i int, at CellPoint) bool {
 	for k := range pack {
 		pack[k].ObjectID = 0
 	}
-	for k := range worn {
+	for k := range Worn(&worn) {
 		worn[k].ObjectID = 0
 	}
 	if !w.remove([]EntityID{body.ID}) {

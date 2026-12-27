@@ -577,7 +577,7 @@ func setPartySkill(m *mapload.PartyMember, slot int, level, xp int32, table *map
 			carried = nil
 		}
 		var wornCodes [sim.EquipSlots]uint16
-		for i := range worn {
+		for i := range sim.Worn(&worn) {
 			wornCodes[i] = worn[i].Code
 		}
 		m.Carry = &mapload.Carry{SkillXP: m.Hero.Reward().SkillXP,

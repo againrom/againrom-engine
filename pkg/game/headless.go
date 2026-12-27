@@ -903,7 +903,7 @@ func (f *FrontEnd) headlessSnapshot(screen ui.Screen, town *townScreen) Headless
 func headlessWorn(slots [sim.EquipSlots]uint16, table *mapload.Table,
 	resolveDamage weaponCastResolver) []HeadlessWornSnapshot {
 	out := make([]HeadlessWornSnapshot, 0, sim.EquipSlots)
-	for i, raw := range slots {
+	for i, raw := range sim.Worn(&slots) {
 		if raw == 0 {
 			continue
 		}
@@ -1017,7 +1017,7 @@ func headlessMemberFromParty(p mapload.PartyMember, table *mapload.Table) Headle
 func partyEquipmentCodes(p mapload.PartyMember) [sim.EquipSlots]uint16 {
 	items := mapload.MemberItemEquipment(p, nil)
 	var codes [sim.EquipSlots]uint16
-	for i, item := range items {
+	for i, item := range sim.Worn(&items) {
 		codes[i] = item.Code
 	}
 	return codes

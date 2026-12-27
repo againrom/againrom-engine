@@ -50,7 +50,7 @@ func (w *World) eachOwnedItem(visit func(ordinal uint32, at itemPlace, item *Ite
 		}
 	}
 	for ei := range w.equipment {
-		for si := range w.equipment[ei] {
+		for si := range Worn(&w.equipment[ei]) {
 			item(itemWorn, ei, si, &w.equipment[ei][si])
 		}
 	}
@@ -75,7 +75,7 @@ func (w *World) itemStateSectionLen() int {
 		}
 	}
 	for _, worn := range w.equipment {
-		for _, item := range worn {
+		for _, item := range Worn(&worn) {
 			n += itemByteLen(item)
 		}
 	}
@@ -110,7 +110,7 @@ func (w *World) encodeItemState(dst []byte, off int) int {
 		}
 	}
 	for _, worn := range w.equipment {
-		for _, item := range worn {
+		for _, item := range Worn(&worn) {
 			off = encodeItemAt(dst, off, item)
 		}
 	}
@@ -224,7 +224,7 @@ func decodeItemState(data []byte, sacks []Sack, carried [][]ItemStack,
 		}
 	}
 	for i := range equipment {
-		for k := 0; k < EquipSlots; k++ {
+		for k := range Worn(&equipment[i]) {
 			item, used, err := decodeItemBytes(data[off:], fmt.Sprintf("entity %d equipment slot %d", i, k+1))
 			if err != nil {
 				return 0, err

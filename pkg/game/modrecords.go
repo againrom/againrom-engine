@@ -159,7 +159,7 @@ func (r *recordCodes) instances(list []sim.ItemInstance, who string) []sim.ItemI
 }
 
 func (r *recordCodes) equipment(worn *[sim.EquipSlots]sim.ItemInstance, codes *[sim.EquipSlots]uint16, who string) {
-	for i := range worn {
+	for i := range sim.Worn(worn) {
 		old := worn[i].Code
 		r.instance(&worn[i], who, ui.ModMismatchItemWorn)
 		if codes != nil {

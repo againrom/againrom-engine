@@ -15,7 +15,7 @@ func ApplyItemEffects(loadout *data.Loadout, equipped [sim.EquipSlots]sim.ItemIn
 	if loadout == nil {
 		return
 	}
-	for _, item := range equipped {
+	for _, item := range sim.Worn(&equipped) {
 		for _, effect := range item.Effects {
 			scalar := sim.ItemEffectScalar(effect)
 			switch effect.Kind {
@@ -168,7 +168,7 @@ func simSecondaryDamage(d data.SecondaryDamage) sim.SecondaryDamage {
 // EquippedPoolEffects are state-0 effects whose act is not part of the
 // effect-free data recompute.
 func EquippedPoolEffects(equipped [sim.EquipSlots]sim.ItemInstance) (health, mana int32, taught uint32) {
-	for _, item := range equipped {
+	for _, item := range sim.Worn(&equipped) {
 		for _, effect := range item.Effects {
 			switch effect.Kind {
 			case 6:

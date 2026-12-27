@@ -514,7 +514,7 @@ func (c *figureSlotCoverage) hoverMask(top *ui.SlotMask) *ui.SlotMask {
 		}
 		return false
 	}
-	for slot, bits := range c.slots {
+	for slot, bits := range sim.Worn(&c.slots) {
 		if bits != nil {
 			assign(slot, make([]bool, len(owner)))
 		}

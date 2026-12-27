@@ -354,7 +354,7 @@ func RepriceItemInstance(item sim.ItemInstance, table *Table) int32 {
 }
 
 func itemEquipmentCodes(items [sim.EquipSlots]sim.ItemInstance) (codes [sim.EquipSlots]uint16) {
-	for i := range items {
+	for i := range sim.Worn(&items) {
 		codes[i] = items[i].Code
 	}
 	return codes
@@ -372,7 +372,7 @@ func itemInstanceCodes(items []sim.ItemInstance) []uint16 {
 }
 
 func itemEquipmentEmpty(items [sim.EquipSlots]sim.ItemInstance) bool {
-	for _, item := range items {
+	for _, item := range sim.Worn(&items) {
 		if !item.Empty() {
 			return false
 		}
@@ -392,7 +392,7 @@ func cloneItemInstances(items []sim.ItemInstance) []sim.ItemInstance {
 }
 
 func cloneItemEquipment(items [sim.EquipSlots]sim.ItemInstance) (out [sim.EquipSlots]sim.ItemInstance) {
-	for i := range items {
+	for i := range sim.Worn(&items) {
 		out[i] = items[i].Clone()
 	}
 	return out

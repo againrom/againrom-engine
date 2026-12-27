@@ -543,7 +543,7 @@ func MemberItemEquipment(p PartyMember, t *Table) [sim.EquipSlots]sim.ItemInstan
 			return items
 		}
 		var out [sim.EquipSlots]sim.ItemInstance
-		for i, code := range p.Carry.Equipped {
+		for i, code := range sim.Worn(&p.Carry.Equipped) {
 			out[i] = sim.PlainItem(code)
 		}
 		return out
@@ -552,7 +552,7 @@ func MemberItemEquipment(p PartyMember, t *Table) [sim.EquipSlots]sim.ItemInstan
 		return items
 	}
 	var out [sim.EquipSlots]sim.ItemInstance
-	for i, code := range p.Worn {
+	for i, code := range sim.Worn(&p.Worn) {
 		out[i] = ItemInstanceFromCode(code, t)
 	}
 	if p.Weapon != nil && out[0].Code != 0 && p.Weapon.SpellName != "" {
@@ -978,7 +978,7 @@ func entryOrder(party []PartyMember) []int {
 func MintedEquipment(p PartyMember, t *Table) [sim.EquipSlots]sim.ItemInstance {
 	build := p.Carry == nil || t != nil && t.CarriedWornSpellBuild
 	equippedItems := MemberItemEquipment(p, t)
-	for slot := range equippedItems {
+	for slot := range sim.Worn(&equippedItems) {
 		if _, _, carriesSpell := equippedItems[slot].CastSpell(); carriesSpell && build {
 			equippedItems[slot] = SourceEquippedItem(equippedItems[slot], t)
 		}

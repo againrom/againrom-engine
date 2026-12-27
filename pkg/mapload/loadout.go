@@ -24,7 +24,7 @@ func EquipmentFromParty(p PartyMember) data.Equipment {
 // EquipmentOf is the equipment of the worn items by their whole codes.
 func EquipmentOf(items [sim.EquipSlots]sim.ItemInstance) data.Equipment {
 	var eq data.Equipment
-	for i, item := range items {
+	for i, item := range sim.Worn(&items) {
 		eq.SetCode(i+1, CodeOf(item))
 	}
 	return eq
@@ -34,7 +34,7 @@ func EquipmentOf(items [sim.EquipSlots]sim.ItemInstance) data.Equipment {
 // materials of the mods' own its worn items name.
 func RecordEquipment(p PartyMember) data.Equipment {
 	eq := equipmentFromSlots(p.Worn)
-	for i, item := range p.WornItems {
+	for i, item := range sim.Worn(&p.WornItems) {
 		if item.Own != 0 && item.Code == p.Worn[i] {
 			eq.SetCode(i+1, CodeOf(item))
 		}
@@ -48,7 +48,7 @@ func RecordEquipment(p PartyMember) data.Equipment {
 // callers cannot come to disagree about which slot number a code belongs to.
 func equipmentFromSlots(slots [sim.EquipSlots]uint16) data.Equipment {
 	var eq data.Equipment
-	for slot, code := range slots {
+	for slot, code := range sim.Worn(&slots) {
 		eq.SetCode(slot+1, data.ItemCode(code))
 	}
 	return eq

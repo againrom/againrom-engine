@@ -536,8 +536,8 @@ func (w *World) sourceTerminalLoot(i int, x, y int32, validCell bool) bool {
 		w.newPack(i)
 		w.syncSavedPack(i)
 	}
-	for _, slot := range []int{2, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12} {
-		item := w.equipment[i][slot-1]
+	for at, item := range wornInOrder(&w.equipment[i], slotSecond) {
+		slot := at + 1
 		if item.Empty() || slot >= 3 && e.ActorLoad.Source.Class != 2 {
 			continue
 		}

@@ -303,7 +303,7 @@ func currentOrdinaryPartyState(doc *sav.DocumentData, actor uint16, p currentPar
 		return sim.ItemStack{}, fmt.Errorf("current city holding lacks bound item %d", ref)
 	}
 	equipment, _ := readSavEquipment(r, cityPartyEquipment, savedObjectRefsGetter(r))
-	for slot := range state.Equipment {
+	for slot := range sim.Worn(&state.Equipment) {
 		if !equipment.Located[slot] {
 			continue
 		}

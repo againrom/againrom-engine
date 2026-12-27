@@ -87,7 +87,7 @@ func InspectLegacyLinkedItems(w *World) []LegacyLinkedItemRepair {
 		}
 	}
 	for entityIndex, equipment := range w.equipment {
-		for slot, item := range equipment {
+		for slot, item := range Worn(&equipment) {
 			out = inspectLegacyLinkedItem(out, item, LegacyLinkedItemEquipped,
 				w.entities[entityIndex].ID, 0, 0, slot, 1)
 		}
@@ -149,7 +149,7 @@ func RepairLegacyLinkedItems(w *World, reprice func(ItemInstance) int32) []Legac
 		}
 	}
 	for entityIndex := range w.equipment {
-		for slot := range w.equipment[entityIndex] {
+		for slot := range Worn(&w.equipment[entityIndex]) {
 			item := w.equipment[entityIndex][slot].Clone()
 			if RepairLegacyLinkedItemInstance(&item, reprice) {
 				w.equipment[entityIndex][slot] = item

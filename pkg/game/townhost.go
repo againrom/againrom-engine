@@ -403,7 +403,8 @@ func (t *townScreen) Footer() []string {
 	items, worn := 0, 0
 	for _, m := range party {
 		items += len(mapload.MemberCarriedItems(m, t.in.Table))
-		for _, item := range mapload.MemberItemEquipment(m, t.in.Table) {
+		wornItems := mapload.MemberItemEquipment(m, t.in.Table)
+		for _, item := range sim.Worn(&wornItems) {
 			if !item.Empty() {
 				worn++
 			}

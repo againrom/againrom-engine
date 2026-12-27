@@ -236,7 +236,8 @@ func (s *mapInspectionEdits) setEquipment(m *mapedit.Editor, index, slot int, pa
 				return false, err
 			}
 		}
-		for i := len(worn) - 1; i >= 0; i-- {
+		for at := range sim.Worn(&worn) {
+			i := len(worn) - 1 - at
 			if i+1 != slot && !worn[i].Empty() {
 				if err := s.writeStockItem(m, stock, worn[i], 1, true); err != nil {
 					return false, err

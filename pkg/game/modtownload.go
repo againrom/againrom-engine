@@ -247,8 +247,10 @@ func goneModItem(doc *sav.DocumentData, object int, party []mapload.PartyMember,
 		if err != nil {
 			continue
 		}
-		if s := slices.Index(equipment.Refs[:], ref); s >= 0 {
-			return modLostItem{member: party[i].ID, id: root.Worn[s], slot: s + 1}, true
+		for s, held := range sim.Worn(&equipment.Refs) {
+			if held == ref {
+				return modLostItem{member: party[i].ID, id: root.Worn[s], slot: s + 1}, true
+			}
 		}
 	}
 	return modLostItem{}, false

@@ -124,7 +124,7 @@ func secondRecords(items *storedItems) (worn, bag []byte, err error) {
 		return a2c.Item{Word: item.Code, Kind: item.Kind, Count: uint16(count), Price: uint32(item.Price), Effects: recordEffects(item.Effects)}, nil
 	}
 	var d, fs []a2c.Item
-	for _, item := range items.worn {
+	for _, item := range sim.Worn(&items.worn) {
 		r, _ := rec(item, 1)
 		d = append(d, r)
 	}
@@ -144,7 +144,7 @@ func secondRecords(items *storedItems) (worn, bag []byte, err error) {
 // lowered are s as the session server's load leaves them.
 func (s *storedItems) lowered(t *mapload.Table) *storedItems {
 	out := &storedItems{at: s.at}
-	for i, item := range s.worn {
+	for i, item := range sim.Worn(&s.worn) {
 		out.worn[i] = mapload.LowerOverCapacity(item, t)
 	}
 	for _, c := range s.carried {
@@ -199,7 +199,7 @@ func firstLong(l alch.Long, c alch.Character, money uint32, tally sim.PlayerTall
 		at += 4
 	}
 	copy(l.Rows[at:], c.Store90[:])
-	for i, item := range items.worn {
+	for i, item := range sim.Worn(&items.worn) {
 		l.Slots[i], l.Items[i] = 0, alch.Item{}
 		if item.Code != 0 {
 			l.Slots[i], l.Items[i] = 1, alch.NewItem(item.Code, uint32(item.Price), storedBasePairs(itemTemplateCode(t, data.ItemCode(item.Code)), t), recordEffects(item.Effects))

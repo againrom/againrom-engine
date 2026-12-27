@@ -81,6 +81,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A flying projectile keeps its identity when you save again after loading a game with a single projectile.
 - [BASE] A scroll deep in a large pack can target a fallen unit after loading a save.
 - [ROM2] A wall of earth can share a cell with saved darkness without blocking a save.
+- [BASE] Fighters and mages keep the same twelve equipment places and the same order of items in saves and loot.
 
 ### For map makers and modders
 

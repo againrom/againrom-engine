@@ -145,7 +145,7 @@ func (w *World) guardOK(hero EntityID, g *DealGuard) bool {
 		if !ok {
 			return false
 		}
-		for k := range eq {
+		for k := range Worn(&eq) {
 			if !SameUnit(eq[k], g.Equipped[k], UnitStack) {
 				return false
 			}

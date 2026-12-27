@@ -266,7 +266,7 @@ func (s *CampaignSession) companionRecord(in townInstall, row base.PartyIdentity
 	}
 	member, ok = in.character(mapload.CharacterSpec{NPC: int32(row.Identity), Mission: row.Chapter}, name, s.Carried)
 	if ok {
-		joinedWornSpells(member.WornItems[:], in.table)
+		joinedWornSpells(&member.WornItems, in.table, false)
 	}
 	return member, ok
 }

@@ -9,13 +9,16 @@ import (
 // row, a tavern hire or a town companion who was not a guest, each worn
 // Weapon's Spell as the Human constructor's template equip builds it
 // (ITEM-203, ITEM-212, R2-ENGINE-5709). A member who already exists keeps his Weapons as held.
-func joinedWornSpells(worn []sim.ItemInstance, table *mapload.Table) {
+func joinedWornSpells(worn *[sim.EquipSlots]sim.ItemInstance, table *mapload.Table, carried bool) {
 	if table == nil {
 		return
 	}
-	for slot := range worn {
-		if _, _, ok := worn[slot].CastSpell(); ok {
-			worn[slot] = mapload.SourceEquippedItem(worn[slot], table)
+	for slot, item := range sim.Worn(worn) {
+		if carried && item.SourceEquipment.Class != 0 {
+			continue
+		}
+		if _, _, ok := item.CastSpell(); ok {
+			worn[slot] = mapload.SourceEquippedItem(item, table)
 		}
 	}
 }

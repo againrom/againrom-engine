@@ -646,7 +646,7 @@ func attachSavedItemObjects(state *SnapshotSAVDocument, world *sim.World, regist
 			}
 			return nil, fmt.Errorf("saved SAV armor overlaps held/native slot")
 		}
-		for slot, ref := range equipment.Refs {
+		for slot, ref := range sim.Worn(&equipment.Refs) {
 			if ref != 0 {
 				if _, err := add(ref, sim.SavedObjectOwner{Kind: sim.SavedOwnerActorWorn, Entity: actor.EntityID, Slot: uint32(slot + 1)}, 0, sim.StackItem(worn[slot], 1)); err != nil {
 					return nil, err

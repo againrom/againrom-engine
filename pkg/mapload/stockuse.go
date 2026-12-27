@@ -1,8 +1,6 @@
 package mapload
 
 import (
-	"slices"
-
 	"againrom/pkg/data"
 	"againrom/pkg/sim"
 )
@@ -84,7 +82,7 @@ func WearArmour(w *sim.World, id sim.EntityID, previous, items [sim.EquipSlots]s
 		e.CurrentProfileBasis != sim.ProfileNative {
 		return false
 	}
-	changed, plain := plainArmourChange(previous, items)
+	changed, plain, _ := plainArmourChange(previous, items)
 	if !plain || w.LoadStepsWith(id, changed...) {
 		return false
 	}
@@ -96,28 +94,25 @@ func WearArmour(w *sim.World, id sim.EntityID, previous, items [sim.EquipSlots]s
 // plainArmourChange is the pieces a change of worn armour or shield takes off
 // and puts on. It is false when the weapon or a piece with an effect changes,
 // which derives (HERO-251), and when nothing does.
-func plainArmourChange(previous, items [sim.EquipSlots]sim.ItemInstance) ([]sim.ItemInstance, bool) {
-	if !ItemRecipeEqual(previous[cellWeapon], items[cellWeapon]) {
-		return nil, false
-	}
-	var changed []sim.ItemInstance
-	for slot := range items {
-		if ItemRecipeEqual(previous[slot], items[slot]) {
+func plainArmourChange(previous, items [sim.EquipSlots]sim.ItemInstance) (changed []sim.ItemInstance, plain, derives bool) {
+	for slot, item := range sim.Worn(&items) {
+		old := previous[slot]
+		if ItemRecipeEqual(old, item) {
 			continue
 		}
-		if len(previous[slot].Effects)+len(items[slot].Effects) != 0 {
-			return nil, false
+		if slot == cellWeapon || len(old.Effects)+len(item.Effects) != 0 {
+			return nil, false, true
 		}
-		changed = append(changed, previous[slot], items[slot])
+		changed = append(changed, old, item)
 	}
-	return changed, len(changed) != 0
+	return changed, len(changed) != 0, false
 }
 
 // WearDerives reports a change of worn items that derives their wearer: the
 // weapon or a piece with an effect (HERO-251, R2-ENGINE-2719).
 func WearDerives(before, after [sim.EquipSlots]sim.ItemInstance) bool {
-	_, plain := plainArmourChange(before, after)
-	return !plain && !slices.EqualFunc(before[:], after[:], ItemRecipeEqual)
+	_, _, derives := plainArmourChange(before, after)
+	return derives
 }
 
 // wornArmour is the defence and absorption worn pieces add to the unit that

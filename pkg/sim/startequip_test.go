@@ -252,3 +252,66 @@ func TestTheFirstEquipDisplacesTheStartingWeaponIntoThePack(t *testing.T) {
 			"the starting weapon back at the source index, not superseded", got)
 	}
 }
+
+func TestWornOrderAndBonusesForFighterAndMage(t *testing.T) {
+	for _, fighter := range []bool{true, false} {
+		w := World{
+			entities:  []Entity{{ID: 1, Humanoid: true, NativeClass: NativeClass{Present: true, Fighter: fighter}}},
+			equipment: make([][EquipSlots]ItemInstance, 1),
+		}
+		for i := range 12 {
+			n := i + 1
+			w.equipment[0][i] = ItemInstance{
+				Code: uint16(n), WeightPresent: true, Weight: int32(n),
+				Effects: []ItemEffect{{Kind: 27, Operand: uint32(n)}, {Kind: 33, Operand: uint32(2 * n)}},
+			}
+		}
+		places, ok := w.EquippedItems(1)
+		if !ok {
+			t.Fatal("missing wearer")
+		}
+		count := 0
+		for i, item := range Worn(&places) {
+			if i != count || item.Code != uint16(count+1) || len(item.Effects) != 2 || item.Effects[0].Operand != uint32(count+1) {
+				t.Fatalf("fighter=%v at %d got index %d, code %d, effects %v", fighter, count, i, item.Code, item.Effects)
+			}
+			count++
+		}
+		if count != 12 || w.wornWeight(0) != 78 {
+			t.Fatalf("fighter=%v places=%d weight=%d", fighter, count, w.wornWeight(0))
+		}
+		want := int32(78)
+		if !fighter {
+			want *= 2
+		}
+		if got := w.wornSkillBonus(0, 1); got != want {
+			t.Fatalf("fighter=%v skill bonus %d, want %d", fighter, got, want)
+		}
+	}
+}
+
+func TestWornItemBytesKeepEmptyPlaces(t *testing.T) {
+	var places [12]ItemInstance
+	places[1] = PlainItem(0x0201)
+	places[11] = ItemInstance{Code: 0x0c01, Price: 17, Effects: []ItemEffect{{Kind: 15, Operand: 3}}}
+	w := World{entities: []Entity{{ID: 1}}, carried: [][]ItemStack{nil}, equipment: [][EquipSlots]ItemInstance{places}}
+	want := []byte{0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0}
+	for _, item := range places {
+		want = appendItemBytes(want, item)
+	}
+	want = append(want, make([]byte, 1+itemDerivedStateLen)...)
+	got := make([]byte, w.itemStateSectionLen())
+	if n := w.encodeItemState(got, 0); n != len(want) || !bytes.Equal(got, want) {
+		t.Fatalf("item section %x, want %x", got, want)
+	}
+	count := uint32(0)
+	w.eachOwnedItem(func(ordinal uint32, at itemPlace, item *ItemInstance) {
+		if ordinal != count || at != (itemPlace{kind: itemWorn, b: count}) || item != &w.equipment[0][count] {
+			t.Fatalf("visit %d got ordinal %d place %+v", count, ordinal, at)
+		}
+		count++
+	})
+	if count != 12 {
+		t.Fatalf("visited %d worn places, want 12", count)
+	}
+}

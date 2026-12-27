@@ -61,7 +61,7 @@ func currentCityMissionObjects(graph *cityObjectTopology, party []mapload.PartyM
 	for i := range currentParty {
 		worn, _ := world.EquippedItems(ids[i])
 		equipment := cityMemberEquipment(currentParty[i], table)
-		for slot := range equipment {
+		for slot := range sim.Worn(&equipment) {
 			if equipment[slot].Code != 0 && equipment[slot].Code == worn[slot].Code {
 				equipment[slot].Weight, equipment[slot].WeightPresent = worn[slot].Weight, worn[slot].WeightPresent
 				equipment[slot].SourceEquipment = worn[slot].SourceEquipment
@@ -199,7 +199,7 @@ func currentCityMissionObjects(graph *cityObjectTopology, party []mapload.PartyM
 			bindings = append(bindings, sim.SavedObjectBinding{ID: id, Owner: owner, Index: uint32(index), Value: items[id].Value})
 		}
 		r.Containers = append(r.Containers, container)
-		for slot, id := range root.Worn {
+		for slot, id := range sim.Worn(&root.Worn) {
 			if id == 0 {
 				continue
 			}

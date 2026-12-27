@@ -16,8 +16,8 @@ func TestGuestJoinKeepsHerWornWeaponAsHeld(t *testing.T) {
 	staff := sim.ItemInstance{Code: 0x0101, Kind: 2, WeightPresent: true, Weight: 3,
 		SourceEquipment: sim.SourceEquipment{Class: sim.SourceWeapon, DefinitionRow: 1},
 		Effects:         []sim.ItemEffect{{Kind: 41, Operand: 1 | 10<<16}}}
-	constructed := []sim.ItemInstance{staff.Clone()}
-	joinedWornSpells(constructed, table)
+	constructed := [sim.EquipSlots]sim.ItemInstance{staff.Clone()}
+	joinedWornSpells(&constructed, table, false)
 	if !constructed[0].SourceEquipment.Spell.Present {
 		t.Fatal("control: the table builds no Spell for the staff")
 	}

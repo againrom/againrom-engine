@@ -73,7 +73,7 @@ func checkCityEquipmentGraph(g *sav.CityEquipmentGraph, p mapload.PartyMember) e
 		}
 	}
 	want := mapload.MemberItemEquipment(p, nil)
-	for slot, ref := range g.Slots {
+	for slot, ref := range sim.Worn(&g.Slots) {
 		if ref == 0 {
 			if want[slot].Code != 0 {
 				return fmt.Errorf("city current worn slot %d omits current item", slot)
@@ -247,7 +247,7 @@ func cityReturnGraphFromWorld(r *sim.SavedObjects, entity sim.EntityID, worn boo
 	}
 	if worn {
 		g := &sav.CityEquipmentGraph{Objects: objects}
-		for i, id := range slots {
+		for i, id := range sim.Worn(&slots) {
 			if id != 0 {
 				g.Slots[i] = indices[id]
 			}

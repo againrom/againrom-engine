@@ -104,7 +104,7 @@ func SourceTownEquipment(p PartyMember, table *Table, index, slot int, item sim.
 		for i := range stock.ItemInstances {
 			stock.ItemInstances[i].ObjectID = 0
 		}
-		for i := range stock.EquippedItems {
+		for i := range sim.Worn(&stock.EquippedItems) {
 			stock.EquippedItems[i] = stock.EquippedItems[i].Clone()
 			stock.EquippedItems[i].ObjectID = 0
 		}
@@ -120,7 +120,7 @@ func SourceTownEquipment(p PartyMember, table *Table, index, slot int, item sim.
 	for _, held := range stock.ItemInstances {
 		codes = append(codes, held.Code)
 	}
-	for _, worn := range stock.EquippedItems {
+	for _, worn := range sim.Worn(&stock.EquippedItems) {
 		codes = append(codes, worn.Code)
 	}
 	codes = append(codes, item.Code)

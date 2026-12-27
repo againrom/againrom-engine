@@ -1,10 +1,14 @@
 package data
 
-import "againrom/pkg/intmath"
+import (
+	"againrom/pkg/intmath"
+	"againrom/pkg/sim"
+)
 
 func FoldWear(e Equipment, shapes, materials ScaleTable, shields, armors Collection) EquipMod {
 	var mod EquipMod
-	for n := 1; n <= EquipSlots; n++ {
+	for i := range sim.Worn(&e.code) {
+		n := i + 1
 		code, _ := e.Code(n) // n is always 1..12; the discarded bool is a
 		// fact about the slot number n, not about this fold (HeroBodyFor's
 		// own precedent, equip.go).

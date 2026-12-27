@@ -25,7 +25,8 @@ func partyItemWeight(item sim.ItemInstance, t *Table) int32 {
 }
 
 func partyWeightSums(p PartyMember, t *Table) (worn, carried int32) {
-	for _, item := range MemberItemEquipment(p, t) {
+	wornItems := MemberItemEquipment(p, t)
+	for _, item := range sim.Worn(&wornItems) {
 		worn += partyItemWeight(item, t)
 	}
 	for _, item := range MemberCarriedItems(p, t) {
@@ -83,7 +84,7 @@ func endsKeptPools(before, p PartyMember, t *Table, derive bool) bool {
 	if p.Kept == nil || p.Kept.HealthMax == 0 {
 		return false
 	}
-	pieces, plain := plainArmourChange(MemberItemEquipment(before, t), MemberItemEquipment(p, t))
+	pieces, plain, _ := plainArmourChange(MemberItemEquipment(before, t), MemberItemEquipment(p, t))
 	if derive && (!plain || before.Hero != p.Hero || !slices.Equal(before.Layers, p.Layers)) {
 		return true
 	}

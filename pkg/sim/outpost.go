@@ -86,7 +86,7 @@ func (w *World) memberStacks(carried []ItemStack) []ItemStack {
 func (w *World) memberTemplate(i int) OutpostMember {
 	body := departedEntity(w.entities[i])
 	m := OutpostMember{ID: body.ID, Body: &body}
-	for slot, item := range w.equipment[i] {
+	for slot, item := range Worn(&w.equipment[i]) {
 		if !item.Empty() {
 			m.Worn[slot] = w.memberItem(item)
 		}

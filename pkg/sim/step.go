@@ -1199,8 +1199,8 @@ func (w *World) dropTerminalLoot(i int) bool {
 			// The second hand, the weapon, slots 3..12 ascending and the
 			// rolled item each join the pack through its add (UNIT-362,
 			// ITEM-256).
-			for _, slot := range []int{slotSecond, slotWeapon, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11} {
-				item := w.equipment[i][slot].Clone()
+			for slot, held := range wornInOrder(&w.equipment[i], slotSecond) {
+				item := held.Clone()
 				if item.Empty() || slot == slotWeapon && item.innateWeapon() {
 					continue
 				}

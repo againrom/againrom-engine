@@ -433,13 +433,14 @@ func slotInfoLines(eq data.Equipment, table *mapload.Table) [12][]string {
 
 func slotInfoLinesWithWeaponDamage(eq data.Equipment, table *mapload.Table, resolve weaponCastResolver) [12][]string {
 	var out [12][]string
-	for n := 1; n <= data.EquipSlots; n++ {
+	for i := range sim.Worn(&out) {
+		n := i + 1
 		occupied, _ := eq.Occupied(n)
 		if !occupied {
 			continue
 		}
 		code, _ := eq.Code(n)
-		out[n-1] = itemInfoLinesWithWeaponDamage(code, table, resolve)
+		out[i] = itemInfoLinesWithWeaponDamage(code, table, resolve)
 	}
 	return out
 }
@@ -447,7 +448,7 @@ func slotInfoLinesWithWeaponDamage(eq data.Equipment, table *mapload.Table, reso
 func slotItemInfoLinesWithWeaponDamage(eq [sim.EquipSlots]sim.ItemInstance, table *mapload.Table,
 	resolve weaponCastResolver, installed ...ui.Words) [sim.EquipSlots][]string {
 	var out [sim.EquipSlots][]string
-	for i, item := range eq {
+	for i, item := range sim.Worn(&eq) {
 		if item.Empty() {
 			continue
 		}

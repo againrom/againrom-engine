@@ -40,7 +40,7 @@ func updateNativePartyHistory(before PartyMember, p *PartyMember, t *Table, deri
 	d, _, _ := PartyDisplayWithTable(before, t)
 	// A replacement lands before the item it displaces from the opposite hand.
 	for _, removals := range []bool{false, true} {
-		for slot := range old {
+		for slot := range sim.Worn(&old) {
 			if reflect.DeepEqual(old[slot], next[slot]) || next[slot].Empty() != removals {
 				continue
 			}

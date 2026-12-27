@@ -25,7 +25,7 @@ func (w *World) publishActorItems(i int, recipient uint32, equipment bool) (int,
 	}
 	carriedEnd := len(reached)
 	if equipment && i < len(w.equipment) {
-		for _, item := range w.equipment[i] {
+		for _, item := range Worn(&w.equipment[i]) {
 			reached = append(reached, item.ObjectID)
 		}
 	}

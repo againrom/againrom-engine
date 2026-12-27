@@ -74,7 +74,7 @@ func (w *World) wornSkillBonus(i int, slot int32) int32 {
 		first = 32
 	}
 	total := int32(0)
-	for _, item := range w.equipment[i] {
+	for _, item := range Worn(&w.equipment[i]) {
 		for _, effect := range item.Effects {
 			if effect.Kind != first+uint8(slot) || slot < 0 || slot > 5 {
 				continue

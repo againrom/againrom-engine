@@ -47,7 +47,7 @@ var shopDollSounds = dollSoundProfile{
 func decideDollChange(before, after [sim.EquipSlots]sim.ItemInstance, rule dollMixedRule) dollChange {
 	var gained, lost bool
 	var had, has int
-	for i := range before {
+	for i := range sim.Worn(&before) {
 		if !before[i].Empty() {
 			had++
 		}

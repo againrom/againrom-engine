@@ -848,7 +848,7 @@ func restoredHireWornEffects(worn [sim.EquipSlots]sim.ItemInstance, defRow uint1
 	if err != nil {
 		return worn
 	}
-	for slot := range worn {
+	for slot := range sim.Worn(&worn) {
 		if worn[slot].Code == 0 || worn[slot].Code != template[slot].Code {
 			continue
 		}
@@ -897,7 +897,7 @@ func originalItemInstance(p sav.Piece, r *RestoredParty, tables ...*mapload.Tabl
 
 func itemLoadoutCodes(worn [sim.EquipSlots]sim.ItemInstance, carried []sim.ItemInstance) ([sim.EquipSlots]uint16, []uint16) {
 	var codes [sim.EquipSlots]uint16
-	for i := range worn {
+	for i := range sim.Worn(&worn) {
 		codes[i] = worn[i].Code
 	}
 	items := make([]uint16, len(carried))
@@ -917,7 +917,7 @@ func cloneOriginalItems(in []sim.ItemInstance) []sim.ItemInstance {
 
 func cloneOriginalEquipment(in [sim.EquipSlots]sim.ItemInstance) [sim.EquipSlots]sim.ItemInstance {
 	var out [sim.EquipSlots]sim.ItemInstance
-	for i := range in {
+	for i := range sim.Worn(&in) {
 		out[i] = in[i].Clone()
 	}
 	return out

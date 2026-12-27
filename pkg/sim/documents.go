@@ -200,7 +200,9 @@ func (w *World) itemInWorld(code uint16) bool {
 		}
 	}
 	for _, b := range w.deadBodies {
-		held = append(held, b.Worn[:]...)
+		for _, item := range Worn(&b.Worn) {
+			held = append(held, item)
+		}
 		for _, s := range b.Carried {
 			held = append(held, s.ItemInstance)
 		}

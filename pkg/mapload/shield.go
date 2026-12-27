@@ -75,7 +75,7 @@ func writePartyStock(member *PartyMember, equipped [sim.EquipSlots]sim.ItemInsta
 		return
 	}
 	var wornCodes [sim.EquipSlots]uint16
-	for i := range equipped {
+	for i := range sim.Worn(&equipped) {
 		wornCodes[i] = equipped[i].Code
 	}
 	carriedItems := cloneItemInstances(carried)

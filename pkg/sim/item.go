@@ -514,7 +514,7 @@ func cloneStacks(in []ItemStack) []ItemStack {
 
 func cloneEquipment(in [EquipSlots]ItemInstance) [EquipSlots]ItemInstance {
 	var out [EquipSlots]ItemInstance
-	for k := range in {
+	for k := range Worn(&in) {
 		out[k] = in[k].Clone()
 	}
 	return out
@@ -554,7 +554,7 @@ func itemCodes(items []ItemInstance) []uint16 {
 
 func plainEquipment(codes [EquipSlots]uint16) [EquipSlots]ItemInstance {
 	var out [EquipSlots]ItemInstance
-	for k, code := range codes {
+	for k, code := range Worn(&codes) {
 		if code != 0 {
 			out[k] = PlainItem(code)
 		}
@@ -564,14 +564,14 @@ func plainEquipment(codes [EquipSlots]uint16) [EquipSlots]ItemInstance {
 
 func equipmentCodes(items [EquipSlots]ItemInstance) [EquipSlots]uint16 {
 	var out [EquipSlots]uint16
-	for k := range items {
+	for k := range Worn(&items) {
 		out[k] = items[k].Code
 	}
 	return out
 }
 
 func equipmentItemsEmpty(items [EquipSlots]ItemInstance) bool {
-	for _, item := range items {
+	for _, item := range Worn(&items) {
 		if !item.Empty() {
 			return false
 		}
@@ -593,7 +593,7 @@ func itemsHaveMetadata(items []ItemInstance) bool {
 }
 
 func equipmentHasMetadata(items [EquipSlots]ItemInstance) bool {
-	for _, item := range items {
+	for _, item := range Worn(&items) {
 		if itemHasMetadata(item) {
 			return true
 		}
