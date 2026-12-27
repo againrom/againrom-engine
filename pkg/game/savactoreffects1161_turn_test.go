@@ -20,14 +20,14 @@ func actor1161TurnSource(t *testing.T) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var refs []uint16
+	var refs []archiveIndex
 	for i, spec := range []struct{ id, operand uint32 }{{24, 7 | 3<<16}, {28, 65529 | 800<<16}} {
 		effect := literalSavedEffectRecord(0xabc000 + uint32(i))
 		for name, value := range map[string]uint32{"E0C": spec.id, "E3C": 17, "E3D": 1, "E40": spec.operand} {
 			savedObjectSetValue(&effect, name, value)
 		}
 		doc.Objects = append(doc.Objects, effect)
-		refs = append(refs, uint16(len(doc.Objects)))
+		refs = append(refs, archiveIndex(len(doc.Objects)))
 	}
 	found := 0
 	for i := range doc.Objects {

@@ -19,7 +19,7 @@ func fieldTestRecord() *sav.DocumentRecordData {
 			{Name: "S", Bytes: []byte{7, 8, 9, 10}},
 		},
 		RefSlots: []sav.DocumentRefsData{
-			{Name: "Q", Objects: []uint16{1}}, {Name: "Q", Objects: []uint16{2}},
+			{Name: "Q", Objects: []archiveIndex{1}}, {Name: "Q", Objects: []archiveIndex{2}},
 		},
 	}
 }

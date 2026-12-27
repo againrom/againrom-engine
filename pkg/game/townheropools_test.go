@@ -44,7 +44,7 @@ func TestAbsentPartyTemplateCurrentSourcePoolsWin(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		characters, err := sav.ReadDocumentCharacters(sav.DocumentData{Objects: p.Template.Records.Objects}, []uint16{p.Template.Records.Actor})
+		characters, err := sav.ReadDocumentCharacters(sav.DocumentData{Objects: p.Template.Records.Objects}, []archiveIndex{p.Template.Records.Actor})
 		if err != nil {
 			t.Fatal(err)
 		}

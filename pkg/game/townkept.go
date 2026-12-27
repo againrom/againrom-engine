@@ -373,7 +373,7 @@ func keepOrderMembers(k *mapload.KeptActor, party []mapload.PartyMember, key fun
 // writeKeptOrderKeys points each kept Order at the records the document holds
 // of the members and of the book's Spell it names; every other key stays the
 // number it was (SAV-1991).
-func writeKeptOrderKeys(doc *sav.DocumentData, party []mapload.PartyMember, actors []uint16) error {
+func writeKeptOrderKeys(doc *sav.DocumentData, party []mapload.PartyMember, actors []archiveIndex) error {
 	for i, p := range party {
 		if p.Kept == nil || !p.Kept.OrderPresent {
 			continue
@@ -489,7 +489,7 @@ func keepUnnamed(k *mapload.KeptActor, read func(field string, value bool) []byt
 // writeKeptUnnamed writes each member's carried unnamed bytes over the spans
 // of his constructed record. A member with none keeps what the record holds,
 // and his own Human tails stay as the constructor wrote them.
-func writeKeptUnnamed(doc *sav.DocumentData, party []mapload.PartyMember, actors map[uint32]uint16) {
+func writeKeptUnnamed(doc *sav.DocumentData, party []mapload.PartyMember, actors map[uint32]archiveIndex) {
 	spans := unknownRecordSpans()
 	for i, p := range party {
 		index := actors[nativeCityIdentity(i)]
@@ -514,7 +514,7 @@ func writeKeptUnnamed(doc *sav.DocumentData, party []mapload.PartyMember, actors
 }
 
 // writeTownDiaries gives each member's record the Diary he keeps.
-func writeTownDiaries(b *generatedDocumentBuilder, party []mapload.PartyMember, actors []uint16) error {
+func writeTownDiaries(b *generatedDocumentBuilder, party []mapload.PartyMember, actors []archiveIndex) error {
 	for i, p := range party {
 		if p.Kept == nil || p.Kept.Diary == nil || b.doc.Objects[actors[i]-1].Class == "Unit" {
 			continue
@@ -527,7 +527,7 @@ func writeTownDiaries(b *generatedDocumentBuilder, party []mapload.PartyMember, 
 		if err != nil {
 			return err
 		}
-		mustSetRefs(&b.doc.Objects[actors[i]-1], "Diary", []uint16{index})
+		mustSetRefs(&b.doc.Objects[actors[i]-1], "Diary", []archiveIndex{index})
 	}
 	return nil
 }

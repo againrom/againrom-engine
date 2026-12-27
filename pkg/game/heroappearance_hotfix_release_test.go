@@ -92,8 +92,8 @@ func TestReleaseRoodHeroTypeFreshAndContaminated(t *testing.T) {
 			flags, _ := savedStructureValue(&r, "U4C")
 			health, _ := savedStructureValue(&r, "Health")
 			stage, _ := savedStructureValue(&r, "Stage")
-			if typeID != 0x23 || flags&4 == 0 || health != 0 || stage != 1 || slices.Contains(written.DeadActors, uint16(i+1)) {
-				t.Fatalf("fresh Rood SAV type=%#x flags=%#x HP=%d stage=%d dead-root=%v", typeID, flags, health, stage, slices.Contains(written.DeadActors, uint16(i+1)))
+			if typeID != 0x23 || flags&4 == 0 || health != 0 || stage != 1 || slices.Contains(written.DeadActors, archiveIndex(i+1)) {
+				t.Fatalf("fresh Rood SAV type=%#x flags=%#x HP=%d stage=%d dead-root=%v", typeID, flags, health, stage, slices.Contains(written.DeadActors, archiveIndex(i+1)))
 			}
 		}
 		if !found {
@@ -165,7 +165,7 @@ func TestReleaseRoodHeroTypeFreshAndContaminated(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var object uint16
+		var object archiveIndex
 		for i := range doc.Objects {
 			r := &doc.Objects[i]
 			if r.Class != "Human" {
@@ -178,7 +178,7 @@ func TestReleaseRoodHeroTypeFreshAndContaminated(t *testing.T) {
 			if unit != 443 || runtime == 0 {
 				continue
 			}
-			object = uint16(i + 1)
+			object = archiveIndex(i + 1)
 			for name, want := range map[string]uint32{"T0E": 0x23, "U4C": 6, "Health": 0, "Stage": 1} {
 				got, err := savedStructureValue(r, name)
 				if err != nil || got != want {

@@ -132,7 +132,7 @@ func TestCurrentDeathKeepsChangedOrdinaryMotionOrderAndSackKey(t *testing.T) {
 			doc, a := currentRootSAVDocument(t, f)
 			motions, _, _, _ := f.live.world.SavedActorMotions()
 			var actor sim.EntityID
-			var object uint16
+			var object archiveIndex
 			for _, m := range motions {
 				if m.Current || m.Issue == "" {
 					continue

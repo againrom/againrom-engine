@@ -25,7 +25,7 @@ func TestActorGraphSavedOrderListsAndNullMembership(t *testing.T) {
 	if !o.HasOrder || o.ActorState != 0xa || binary.LittleEndian.Uint32(o.Order[4:]) != 0x12345678 || !reflect.DeepEqual(o.Patrol, []uint16{0x0808, 0x0909, 0x0808, 0x0a0a}) {
 		t.Fatal("actor operands lost", o)
 	}
-	if !reflect.DeepEqual(graph.Groups[0].Members, []uint16{4, 0}) || !reflect.DeepEqual(graph.Groups[0].AIWords, []uint16{0x0b0b, 0x0c0c}) {
+	if !reflect.DeepEqual(graph.Groups[0].Members, []Index{4, 0}) || !reflect.DeepEqual(graph.Groups[0].AIWords, []uint16{0x0b0b, 0x0c0c}) {
 		t.Fatal("null member or separate path lost", graph.Groups)
 	}
 }
@@ -48,7 +48,7 @@ func TestActorGraphKeepsInlineGroupsAndSourceNamespaces(t *testing.T) {
 	// Player class/object take1/2; Human class takes3, then the three bare
 	// objects take4/5/6. Inline Groups and Diary must consume no index.
 	for i, want := range []struct {
-		index          uint16
+		index          Index
 		runtime, group uint32
 	}{{4, 1, 1}, {5, 3, 1}, {6, 2, 2}} {
 		a := graph.Actors[i]
@@ -63,7 +63,7 @@ func TestActorGraphKeepsInlineGroupsAndSourceNamespaces(t *testing.T) {
 			t.Fatalf("raw selector projection: %+v", a)
 		}
 	}
-	if !reflect.DeepEqual(graph.Groups[0].Members, []uint16{4, 5}) || !reflect.DeepEqual(graph.Groups[1].Members, []uint16{6}) {
+	if !reflect.DeepEqual(graph.Groups[0].Members, []Index{4, 5}) || !reflect.DeepEqual(graph.Groups[1].Members, []Index{6}) {
 		t.Fatalf("members=%v/%v", graph.Groups[0].Members, graph.Groups[1].Members)
 	}
 	for _, group := range graph.Groups {
@@ -78,7 +78,7 @@ func TestActorGraphKeepsInlineGroupsAndSourceNamespaces(t *testing.T) {
 	}
 }
 
-func graphActor1111(index uint16, off int, key, tokenOwner uint32) *Record {
+func graphActor1111(index Index, off int, key, tokenOwner uint32) *Record {
 	r := newRecord("Unit", off, index)
 	r.End = off + 20
 	r.Value["Identity"], r.Value["Reference"], r.Value["RuntimeID"] = key, tokenOwner, uint32(index)
@@ -88,7 +88,7 @@ func graphActor1111(index uint16, off int, key, tokenOwner uint32) *Record {
 	return r
 }
 
-func graphPlayer1111(index uint16, off, end int, key, slot uint32) *Record {
+func graphPlayer1111(index Index, off, end int, key, slot uint32) *Record {
 	r := newRecord("Player", off, index)
 	r.End, r.Value["This"], r.Value["Slot"] = end, key, slot
 	return r
@@ -130,7 +130,7 @@ func TestActorGraphReplaysDetachAndPlayerSuffixWithoutChangingGroupOwner(t *test
 		graph.Actors[1].Owner.ArchiveIndex != 2 || graph.Actors[1].Owner.PlayerF58 != 17 {
 		t.Fatalf("effective owner inputs: %+v", graph.Actors)
 	}
-	if !reflect.DeepEqual(graph.Groups[0].Members, []uint16{5}) || !reflect.DeepEqual(graph.Groups[1].Members, []uint16{4}) ||
+	if !reflect.DeepEqual(graph.Groups[0].Members, []Index{5}) || !reflect.DeepEqual(graph.Groups[1].Members, []Index{4}) ||
 		graph.Groups[0].Owner.Resolved || graph.Groups[1].Owner.PlayerSlot != 9 || graph.Groups[1].Reference.ArchiveIndex != 4 {
 		t.Fatalf("group remap or append order: %+v", graph.Groups)
 	}

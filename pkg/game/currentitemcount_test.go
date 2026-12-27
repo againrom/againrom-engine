@@ -14,7 +14,7 @@ func TestCurrentBoundItemCountKeepsOrdinaryEditsAndAliases(t *testing.T) {
 			f, _ := currentWideCursorSource(t, 1)
 			original := itemObjectByKey(t, f.live.world.SavedObjects(), 0x420001)
 			doc, actions := currentRootSAVDocument(t, f)
-			var object uint16
+			var object archiveIndex
 			for _, row := range actions.Ownership {
 				if row.ID == original.ID {
 					if row.Object == 0 || row.Item != nil || row.CountLift == nil || *row.CountLift != (currentItemCountLift{Wire: 65535, Lift: 1}) {

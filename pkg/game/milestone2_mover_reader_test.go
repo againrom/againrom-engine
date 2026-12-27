@@ -14,7 +14,7 @@ import (
 // from their own raw count, including escaped counts, without Record.Raw,
 // Document values, ActorGraph or an importer-selected population.
 type mover1160Record struct {
-	archive  uint16
+	archive  archiveIndex
 	class    string
 	off      int
 	position [12]byte
@@ -27,7 +27,7 @@ type mover1160Record struct {
 
 type mover1160Source struct {
 	records []mover1160Record
-	origins map[uint16]uint16
+	origins map[archiveIndex]archiveIndex
 }
 
 var mover1160Lists = [...]string{"U15C", "U178", "U158_90"}
@@ -49,7 +49,7 @@ func mover1160Expected(f *sav.File, source []byte) (mover1160Source, error) {
 }
 
 func mover1160Read(body []byte, locs []sav.DocumentActorLocation, objects []sav.DocumentObjectLocation, origins []sav.DocumentObjectOrigin) (mover1160Source, error) {
-	out := mover1160Source{origins: map[uint16]uint16{}}
+	out := mover1160Source{origins: map[archiveIndex]archiveIndex{}}
 	// Reuse 1158's raw tagged-actor/framing and bijective origin proof. Its
 	// diagnostic stage/HP are also read from Body, never from imported actors.
 	// Its decoded combat blocks do not supply any movement expectation.
@@ -58,7 +58,7 @@ func mover1160Read(body []byte, locs []sav.DocumentActorLocation, objects []sav.
 		return out, err
 	}
 	out.origins = population.origins
-	byArchive := map[uint16]unitCombatRecord{}
+	byArchive := map[archiveIndex]unitCombatRecord{}
 	for _, r := range population.records {
 		byArchive[r.archive] = r
 	}

@@ -84,10 +84,10 @@ func TestCurrentActionBindingsKeepConstructorZeroKeys(t *testing.T) {
 	if !reflect.DeepEqual(before, after) || hash != world.Hash() {
 		t.Fatal("action projection changed source or World")
 	}
-	var retired []uint16
+	var retired []archiveIndex
 	for i, record := range out.Objects {
 		if record.Class == "Item" {
-			retired = append(retired, uint16(i+1))
+			retired = append(retired, archiveIndex(i+1))
 		}
 	}
 	if len(retired) != 1 {
@@ -130,7 +130,7 @@ func TestCurrentActionBindingsKeepConstructorZeroKeys(t *testing.T) {
 			}
 			switch kind {
 			case "absent object":
-				invalid.Bindings[0].Object = uint16(len(cold.Objects) + 1)
+				invalid.Bindings[0].Object = archiveIndex(len(cold.Objects) + 1)
 			case "duplicate object":
 				b := invalid.Bindings[0]
 				b.ID++
@@ -170,7 +170,7 @@ func TestCurrentActionBindingsKeepConstructorZeroKeys(t *testing.T) {
 			case "missing actor":
 				metadata.Actors = nil
 			case "out of range":
-				metadata.Actors[0].ObjectIndex = uint16(len(out.Objects) + 1)
+				metadata.Actors[0].ObjectIndex = archiveIndex(len(out.Objects) + 1)
 			}
 			before, _ := json.Marshal(broken)
 			if err := projectCurrentActions(&broken, &metadata, world, snapshot, nil); err == nil {
@@ -192,7 +192,7 @@ func TestCurrentTypedIdentityIndexScopesAliasesBySAVClass(t *testing.T) {
 	}}
 	for _, tc := range []struct {
 		class string
-		want  uint16
+		want  archiveIndex
 	}{{"Armor", 1}, {"Effect", 2}} {
 		got, err := currentTypedIdentityIndex(doc, tc.class, key)
 		if err != nil || got != tc.want {

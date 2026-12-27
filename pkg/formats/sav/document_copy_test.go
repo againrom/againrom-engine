@@ -6,10 +6,10 @@ import (
 	"testing"
 )
 
-func documentCopyOracle(data DocumentData, reindex bool) (DocumentData, []uint16, error) {
-	var permutation []uint16
+func documentCopyOracle(data DocumentData, reindex bool) (DocumentData, []Index, error) {
+	var permutation []Index
 	if reindex {
-		permutation = make([]uint16, len(data.Objects)+1)
+		permutation = make([]Index, len(data.Objects)+1)
 	}
 	d, err := saveDocumentFromDataIndexed(data, permutation)
 	if err != nil {
@@ -99,7 +99,7 @@ func TestDocumentCopyMatchesRecordGraphOracle(t *testing.T) {
 				data.Objects = append(data.Objects, actor)
 				player := documentRecordByClass(t, &data, "Player")
 				old := (*documentRefsForField(t, &player.Groups[0], "Actors"))[0]
-				*documentRefsForField(t, &player.Groups[0], "Actors") = []uint16{uint16(len(data.Objects)), 0, old, uint16(len(data.Objects))}
+				*documentRefsForField(t, &player.Groups[0], "Actors") = []Index{Index(len(data.Objects)), 0, old, Index(len(data.Objects))}
 				*documentCountForField(t, &player.Groups[0], "Actors") = 4
 				*documentCountForField(t, player, "Actors") = 4
 			case "native-actions":
@@ -122,7 +122,7 @@ func TestDocumentCopyMatchesRecordGraphOracle(t *testing.T) {
 						t.Fatalf("oracle fixture acceptance differs: %v", wantErr)
 					}
 					var got DocumentData
-					var permutation []uint16
+					var permutation []Index
 					var err error
 					if reindex {
 						got, permutation, err = ReindexDocumentData(data)

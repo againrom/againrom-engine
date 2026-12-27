@@ -70,7 +70,7 @@ func cityReturnObjectFixture(t *testing.T) (*sim.World, *SnapshotSAVDocument, []
 		sim.SavedObjectBinding{ID: other.ID, Owner: otherOwner, Value: other.Value}); err != nil {
 		t.Fatal(err)
 	}
-	refs := make([]uint16, spell.ID)
+	refs := make([]archiveIndex, spell.ID)
 	refs[spell.ID-1] = 2
 	doc := sav.DocumentData{Objects: []sav.DocumentRecordData{
 		{Class: "Human", RefSlots: []sav.DocumentRefsData{{Name: "Spells", Objects: refs}}},

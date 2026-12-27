@@ -50,10 +50,10 @@ func bodyWordsOf(t *testing.T, r *sav.DocumentRecordData, names []string) map[st
 func TestLoadedBodyWordsComeFromADeadRootInNoGroup(t *testing.T) {
 	terminalWords := map[string]uint32{"U58": 5, "U136": 1, "U138": 3443, "U134": 8, "UA2": 60, "U48": 1}
 	for _, grouped := range []bool{false, true} {
-		loaded := &sav.DocumentData{Objects: []sav.DocumentRecordData{bodyWordsRecord(t, 0x2c24500, terminalWords)}, DeadActors: []uint16{1}}
+		loaded := &sav.DocumentData{Objects: []sav.DocumentRecordData{bodyWordsRecord(t, 0x2c24500, terminalWords)}, DeadActors: []archiveIndex{1}}
 		if grouped {
 			member := mustNewRecord("Unit")
-			member.RefSlots = append(member.RefSlots, sav.DocumentRefsData{Name: "Members", Objects: []uint16{1}})
+			member.RefSlots = append(member.RefSlots, sav.DocumentRefsData{Name: "Members", Objects: []archiveIndex{1}})
 			loaded.Objects = append(loaded.Objects, member)
 		}
 		built := map[string]uint32{"U58": 0, "U136": 0, "U138": 0, "U134": 7, "UA2": 0, "U48": 0}
@@ -81,11 +81,11 @@ func TestLoadedBodyReferenceNamesABodyNoEntityHolds(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		actors []SnapshotSAVActor
-		roots  []uint16
+		roots  []archiveIndex
 		want   uint32
 	}{
-		{"body outside play", []SnapshotSAVActor{{EntityID: 1, ObjectIndex: 1}, {EntityID: 2, ObjectIndex: 2, Retired: true}}, []uint16{2}, body},
-		{"body an entity holds", []SnapshotSAVActor{{EntityID: 1, ObjectIndex: 1}, {EntityID: 2, ObjectIndex: 2}}, []uint16{2}, 0},
+		{"body outside play", []SnapshotSAVActor{{EntityID: 1, ObjectIndex: 1}, {EntityID: 2, ObjectIndex: 2, Retired: true}}, []archiveIndex{2}, body},
+		{"body an entity holds", []SnapshotSAVActor{{EntityID: 1, ObjectIndex: 1}, {EntityID: 2, ObjectIndex: 2}}, []archiveIndex{2}, 0},
 		{"body gone", []SnapshotSAVActor{{EntityID: 1, ObjectIndex: 1}}, nil, 0},
 	} {
 		state := &SnapshotSAVDocument{Actors: tc.actors, Document: &sav.DocumentData{Objects: []sav.DocumentRecordData{

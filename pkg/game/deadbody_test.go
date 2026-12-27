@@ -23,7 +23,7 @@ type deadGraph struct {
 	Owned  map[string][]deadGraph
 }
 
-func deadGraphOf(doc *sav.DocumentData, object uint16) deadGraph {
+func deadGraphOf(doc *sav.DocumentData, object archiveIndex) deadGraph {
 	g := deadGraph{Record: doc.Objects[object-1], Owned: map[string][]deadGraph{}}
 	for _, refs := range g.Record.RefSlots {
 		if !slices.Contains([]string{"Effects", "Inventory", "HeldWeapon", "HeldShield", "Worn", "Spells", "WeaponSpell"}, refs.Name) {
@@ -219,7 +219,7 @@ var decayingFields = map[string]string{
 // moves names the fields that may differ; with it, got may hold more dead.
 func compareDeadRecords(t *testing.T, step string, got, want *sav.DocumentData, moves map[string]string) {
 	t.Helper()
-	written := map[uint32]uint16{}
+	written := map[uint32]archiveIndex{}
 	for _, object := range got.DeadActors {
 		key, _ := savedStructureValue(&got.Objects[object-1], "Identity")
 		written[key] = object

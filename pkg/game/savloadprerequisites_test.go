@@ -30,7 +30,7 @@ func TestSavedParticipantRepairUsesPrimaryIdentityAndKeepsScenarioNames(t *testi
 		return sav.DocumentRecordData{Class: "Human", Texts: []sav.DocumentTextData{{Name: "Name", Value: name}},
 			Values: []sav.DocumentValueData{{Name: "Identity", Value: key}}}
 	}
-	doc := sav.DocumentData{World: &sav.DocumentWorldData{}, Players: []uint16{1, 2, 3}, Objects: []sav.DocumentRecordData{
+	doc := sav.DocumentData{World: &sav.DocumentWorldData{}, Players: []archiveIndex{1, 2, 3}, Objects: []sav.DocumentRecordData{
 		player("sELf", 0), player("Computer", 1), player("Existing", 0), hero(41, "Companion"), hero(83, "ActualHero"),
 	}}
 	repairSavedParticipants(&doc)

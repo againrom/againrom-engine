@@ -59,11 +59,11 @@ func itemMutationOpen(t *testing.T, defensive int32, shared bool) (*FrontEnd, *u
 	t.Helper()
 	f := itemMutationFront1115(t, defensive)
 	doc := sackObjectsLiteral1115(t, f)
-	appendRecord := func(r sav.DocumentRecordData) uint16 {
+	appendRecord := func(r sav.DocumentRecordData) archiveIndex {
 		doc.Objects = append(doc.Objects, r)
-		return uint16(len(doc.Objects))
+		return archiveIndex(len(doc.Objects))
 	}
-	var effects []uint16
+	var effects []archiveIndex
 	for i, operand := range []uint32{0x7abc0002, 3} {
 		r := literalSavedEffectRecord(0x740001 + uint32(i))
 		newGroupSetValue1115(t, &r, "E3C", 41)
@@ -81,12 +81,12 @@ func itemMutationOpen(t *testing.T, defensive int32, shared bool) (*FrontEnd, *u
 	for i := range doc.Objects {
 		r := &doc.Objects[i]
 		if r.Class == "Unit" && actorProjectionValue(t, *r, "Identity") == newGroupA {
-			literalSavedObjectRefs(t, r, "HeldWeapon", []uint16{weaponIndex}, false)
+			literalSavedObjectRefs(t, r, "HeldWeapon", []archiveIndex{weaponIndex}, false)
 		}
 	}
 	if shared {
 		other := appendRecord(literalItemRecord("Weapon", 0x0102, 1, 0x730002, nil, spell))
-		literalSavedObjectRefs(t, &doc.Objects[doc.World.Sacks[0]-1], "Contents", []uint16{other}, true)
+		literalSavedObjectRefs(t, &doc.Objects[doc.World.Sacks[0]-1], "Contents", []archiveIndex{other}, true)
 	}
 	var err error
 	doc, _, err = sav.ReindexDocumentData(doc)
@@ -225,7 +225,7 @@ func itemMutationEdge1115(t *testing.T, s Snapshot, item sim.SavedItemObject, ol
 	}
 	want := itemObjectRecord1115(t, initial, item.ID)
 	want.RefSlots = slices.Clone(want.RefSlots)
-	spellIndex := uint16(0)
+	spellIndex := archiveIndex(0)
 	if item.Spell != 0 {
 		sb := itemMutationBinding1115(t, state.Objects.Spells, item.Spell)
 		spellIndex = sb.ObjectIndex
@@ -241,10 +241,10 @@ func itemMutationEdge1115(t *testing.T, s Snapshot, item sim.SavedItemObject, ol
 			t.Fatal("new archive Spell reused the old filled values or invented This")
 		}
 	}
-	literalSavedObjectRefs(t, &want, "WeaponSpell", []uint16{spellIndex}, false)
+	literalSavedObjectRefs(t, &want, "WeaponSpell", []archiveIndex{spellIndex}, false)
 	// Child archive indices may change at retirement/reindex; native Effect IDs
 	// and complete source Effect records are checked independently below.
-	var effectIndices []uint16
+	var effectIndices []archiveIndex
 	for _, id := range item.Effects {
 		current := itemMutationBinding1115(t, state.Objects.Effects, id)
 		source := itemMutationBinding1115(t, initial.SavedDocument.Objects.Effects, id)
@@ -268,10 +268,10 @@ func itemMutationEdge1115(t *testing.T, s Snapshot, item sim.SavedItemObject, ol
 		held, _ := savedObjectRefs(&r, "HeldWeapon")
 		pack, _ := savedObjectRefs(&r, "Inventory")
 		if item.Owner.Kind == sim.SavedOwnerActorWorn {
-			if !slices.Equal(held, []uint16{ib.ObjectIndex}) || len(pack) != 0 {
+			if !slices.Equal(held, []archiveIndex{ib.ObjectIndex}) || len(pack) != 0 {
 				t.Fatal("current worn Weapon archive owner differs", held, pack)
 			}
-		} else if !slices.Equal(held, []uint16{0}) || !slices.Equal(pack, []uint16{ib.ObjectIndex}) {
+		} else if !slices.Equal(held, []archiveIndex{0}) || !slices.Equal(pack, []archiveIndex{ib.ObjectIndex}) {
 			t.Fatal("current carried Weapon archive owner differs", held, pack)
 		}
 		return

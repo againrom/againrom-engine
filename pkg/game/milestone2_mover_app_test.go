@@ -27,11 +27,11 @@ func mover1160Initial(t *testing.T, want mover1160Source, ms *Mission) {
 
 // These are observed current/native Document values, never an original-byte
 // oracle. Read every Unit-family record, including ones without a live carrier.
-func mover1160Retained(state *SnapshotSAVDocument) (map[uint16]mover1160Record, error) {
+func mover1160Retained(state *SnapshotSAVDocument) (map[archiveIndex]mover1160Record, error) {
 	if state == nil || state.Document == nil || state.Unavailable != "" {
 		return nil, fmt.Errorf("retained mover Document unavailable")
 	}
-	out := map[uint16]mover1160Record{}
+	out := map[archiveIndex]mover1160Record{}
 	for i, o := range state.Document.Objects {
 		if !unit1156Class(o.Class) {
 			continue
@@ -70,7 +70,7 @@ func mover1160Retained(state *SnapshotSAVDocument) (map[uint16]mover1160Record, 
 				r.routes[j][k] = binary.LittleEndian.Uint16(b[2*k:])
 			}
 		}
-		out[uint16(i+1)] = r
+		out[archiveIndex(i+1)] = r
 	}
 	return out, nil
 }
@@ -91,7 +91,7 @@ func mover1160ContinuationDifferences(a, b *SnapshotSAVDocument, w *sim.World) (
 	if len(left) != len(right) || !reflect.DeepEqual(a.Actors, b.Actors) {
 		differences = append(differences, "retained actor population/bindings differ")
 	}
-	superseded := map[uint16]bool{}
+	superseded := map[archiveIndex]bool{}
 	motions, _, _, _ := w.SavedActorMotions()
 	for _, m := range motions {
 		if m.Current {
@@ -147,7 +147,7 @@ func mover1160CurrentMotionDifferences(state *SnapshotSAVDocument, w *sim.World)
 	if err != nil {
 		return []string{err.Error()}
 	}
-	byEntity := map[sim.EntityID]uint16{}
+	byEntity := map[sim.EntityID]archiveIndex{}
 	for _, b := range state.Actors {
 		byEntity[b.EntityID] = b.ObjectIndex
 	}

@@ -92,7 +92,7 @@ func recordDiffs(x, y sav.DocumentData) []string {
 	}
 	add("head", "", fmt.Sprintf("%+v", x.Head), fmt.Sprintf("%+v", y.Head))
 	add("trailer", "marker/global", [2]uint32{x.Marker, x.GlobalDWord}, [2]uint32{y.Marker, y.GlobalDWord})
-	add("document", "players/dead", [2][]uint16{x.Players, x.DeadActors}, [2][]uint16{y.Players, y.DeadActors})
+	add("document", "players/dead", [2][]sav.Index{x.Players, x.DeadActors}, [2][]sav.Index{y.Players, y.DeadActors})
 	add("document", "records", len(x.Objects), len(y.Objects))
 	for i := range min(len(x.Objects), len(y.Objects)) {
 		a, b := x.Objects[i], y.Objects[i]

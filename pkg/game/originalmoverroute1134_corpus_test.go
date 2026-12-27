@@ -66,7 +66,7 @@ func TestMoverRouteCorpusAudit1134(t *testing.T) {
 				// oracle for the live motions: LOAD drops them (DIV-2885).
 				// Its player's SAVE is checked below instead.
 				uncarriedFiles++
-				want = map[uint16]sav.ActorRecord{}
+				want = map[archiveIndex]sav.ActorRecord{}
 			}
 			fileDying := 0
 			for _, a := range want {

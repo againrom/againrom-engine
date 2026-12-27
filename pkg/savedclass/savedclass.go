@@ -5,6 +5,8 @@
 // leaf and imports nothing, so pkg/sim, pkg/game and pkg/formats/sav share it.
 package savedclass
 
+type Index = uint32
+
 // Class names, as the archive writes them.
 const (
 	EffectName         = "Effect"

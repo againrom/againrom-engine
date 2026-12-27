@@ -458,7 +458,7 @@ func applicationActorIDs(doc *sav.DocumentData, bindings []SnapshotSAVActor, wor
 	if err != nil {
 		return nil, err
 	}
-	coordinates := map[uint16]struct {
+	coordinates := map[archiveIndex]struct {
 		Entity sim.EntityID
 		Value  sim.ActorRuntimeCoordinate
 	}{}
@@ -478,7 +478,7 @@ func applicationActorIDs(doc *sav.DocumentData, bindings []SnapshotSAVActor, wor
 		}
 	}
 	byEntity := make(map[uint32]uint32, len(bindings))
-	seenObjects := make(map[uint16]bool, len(bindings))
+	seenObjects := make(map[archiveIndex]bool, len(bindings))
 	for _, binding := range bindings {
 		if binding.Retired {
 			continue
@@ -544,7 +544,7 @@ func cityGroupsFromLoaded(party []mapload.PartyMember, loaded *SnapshotOriginalC
 	for _, p := range party {
 		member[p.ID] = true
 	}
-	byActor := map[uint16]string{}
+	byActor := map[archiveIndex]string{}
 	for i := range source.Objects {
 		if source.Objects[i].Unit == nil {
 			continue
@@ -554,7 +554,7 @@ func cityGroupsFromLoaded(party []mapload.PartyMember, loaded *SnapshotOriginalC
 			continue
 		}
 		if id := boundTo[identity]; member[id] {
-			byActor[uint16(i+1)] = id
+			byActor[archiveIndex(i+1)] = id
 		}
 	}
 	return cityGroupsOver(loadedPlayerGroups(source), byActor)
@@ -573,7 +573,7 @@ func cityGroupsFromGraph(graph sav.SavedActorGraph, party []mapload.PartyMember,
 		byIdentity[c.Key] = i
 	}
 	var key uint32
-	byArchive := map[uint16]string{}
+	byArchive := map[archiveIndex]string{}
 	for _, a := range graph.Actors {
 		i, ok := byIdentity[a.Identity]
 		if !ok {
@@ -606,7 +606,7 @@ func cityGroupsFromCurrent(city sav.CityData, a *currentActionData) []cityLiveGr
 	for _, p := range a.Party {
 		entityID[p.Entity] = string(p.ID)
 	}
-	objectID := map[uint16]string{}
+	objectID := map[archiveIndex]string{}
 	for _, b := range a.Bindings {
 		if id, ok := entityID[b.ID]; ok && !b.Structure && !b.Missing {
 			objectID[b.Object] = id

@@ -31,13 +31,13 @@ func (s *CampaignSession) missionCityProvenance(in townInstall, city, captured S
 			}
 			seen[kept.ID] = true
 		}
-		var refs []uint16
+		var refs []archiveIndex
 		bound := make(map[string]bool, len(city.Party))
 		for i, member := range s.live.mission.party {
 			if !seen[member.ID] {
 				continue
 			}
-			var ref uint16
+			var ref archiveIndex
 			for _, binding := range state.Actors {
 				if binding.EntityID == s.live.mission.ids[i] && !binding.Retired {
 					if ref != 0 {
@@ -147,7 +147,7 @@ func generatedCurrentMissionDocument(state *SnapshotSAVDocument) bool {
 // a different row, or an actor that is not both StartingHero and Generated,
 // is untouched: this is a targeted repair of one known gap, not a general
 // rewrite of the document's own reported identity.
-func repairGeneratedHeroDefRow(doc *sav.DocumentData, ref uint16, member mapload.PartyMember, world *sim.World, id sim.EntityID, t *mapload.Table) {
+func repairGeneratedHeroDefRow(doc *sav.DocumentData, ref archiveIndex, member mapload.PartyMember, world *sim.World, id sim.EntityID, t *mapload.Table) {
 	if !member.StartingHero || doc == nil || ref == 0 || int(ref) > len(doc.Objects) || t == nil || t.Humans == nil {
 		return
 	}

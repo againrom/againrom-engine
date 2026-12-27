@@ -85,7 +85,7 @@ func TestNativeConstructorBaseSurvivesOrdinarySaveColdLoadAndAction(t *testing.T
 		t.Fatal("fixture lacks resolved native nonzero skills and independent Base", e)
 	}
 	raw, doc, actions := saveCurrentEffect(t, f)
-	actor := uint16(0)
+	actor := archiveIndex(0)
 	for _, row := range actions.Bindings {
 		if row.ID == e.ID && !row.Structure && !row.Missing {
 			actor = row.Object

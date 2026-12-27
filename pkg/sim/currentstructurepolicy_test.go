@@ -9,7 +9,7 @@ import (
 func currentStructureSources(structures []Structure) []SavedStructure {
 	sources := make([]SavedStructure, len(structures))
 	for i, structure := range structures {
-		sources[i] = SavedStructure{ID: structure.ID, Class: SavedBuilding, SourceKey: uint32(900 + i), ArchiveIndex: uint16(3 + i),
+		sources[i] = SavedStructure{ID: structure.ID, Class: SavedBuilding, SourceKey: uint32(900 + i), ArchiveIndex: archiveIndex(3 + i),
 			Position: [12]byte{byte(structure.Col), byte(structure.Row)}, Kind: 1, Blocking: structure.Blocking}
 		sources[i].Base52[14], sources[i].Base52[15] = structure.Width, structure.Height
 		binary.LittleEndian.PutUint32(sources[i].Base52[18:], structure.Blocking)

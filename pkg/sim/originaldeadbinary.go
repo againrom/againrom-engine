@@ -13,7 +13,16 @@ import (
 // the earlier 74-byte checkpoint.
 const originalDeadRecordLen = 173
 
-func (w *World) originalDeadSectionLen() int { return len(w.originalDead)*originalDeadRecordLen + 4 }
+func deadRecordWidth(wide bool) int {
+	if wide {
+		return originalDeadRecordLen + 4
+	}
+	return originalDeadRecordLen
+}
+
+func (w *World) originalDeadSectionLen(wide bool) int {
+	return len(w.originalDead)*deadRecordWidth(wide) + 4
+}
 
 func putDeadState(b []byte, s DeadActorState) {
 	binary.LittleEndian.PutUint32(b, s.RuntimeID)
@@ -28,7 +37,7 @@ func readDeadState(b []byte) DeadActorState {
 		FineX: b[6], FineY: b[7], Stage: b[8], HP: int16(binary.LittleEndian.Uint16(b[9:])), Timer: int8(b[11])}
 }
 
-func (w *World) encodeOriginalDead(b []byte, off int) int {
+func (w *World) encodeOriginalDead(b []byte, off int, wide bool) int {
 	start := off
 	for _, r := range w.OriginalDeadActors() {
 		s := r.Source
@@ -39,7 +48,7 @@ func (w *World) encodeOriginalDead(b []byte, off int) int {
 		for i, v := range s.References {
 			binary.LittleEndian.PutUint32(b[off+16+i*4:], v)
 		}
-		binary.LittleEndian.PutUint16(b[off+36:], s.ArchiveIndex)
+		binary.LittleEndian.PutUint16(b[off+36:], uint16(s.ArchiveIndex))
 		binary.LittleEndian.PutUint16(b[off+38:], s.MapUnitID)
 		b[off+40] = s.Class
 		if s.ContainerPresent {
@@ -54,21 +63,26 @@ func (w *World) encodeOriginalDead(b []byte, off int) int {
 			b[off+74] = 1
 			putDeadWeapon(b[off+75:], s.HeldWeapon)
 		}
-		off += originalDeadRecordLen
+		if wide {
+			binary.LittleEndian.PutUint16(b[off+originalDeadRecordLen:], uint16(s.ArchiveIndex>>16))
+			binary.LittleEndian.PutUint16(b[off+originalDeadRecordLen+2:], uint16(s.HeldWeapon.ArchiveIndex>>16))
+		}
+		off += deadRecordWidth(wide)
 	}
 	binary.LittleEndian.PutUint32(b[off:], uint32(off-start))
 	return off + 4
 }
 
-func decodeOriginalDead(data []byte, b Bounds, ents []Entity, carried [][]ItemStack, equipment [][EquipSlots]ItemInstance, ladder decayLadder) ([]originalDeadRecord, error) {
-	if len(data)%originalDeadRecordLen != 0 {
+func decodeOriginalDead(data []byte, b Bounds, ents []Entity, carried [][]ItemStack, equipment [][EquipSlots]ItemInstance, ladder decayLadder, wide bool) ([]originalDeadRecord, error) {
+	width := deadRecordWidth(wide)
+	if len(data)%width != 0 {
 		return nil, fmt.Errorf("sim: invalid original dead record span")
 	}
-	out := make([]originalDeadRecord, 0, len(data)/originalDeadRecordLen)
-	ids, keys, maps, indices := map[EntityID]bool{}, map[uint32]bool{}, map[uint16]bool{}, map[uint16]bool{}
-	for off := 0; off < len(data); off += originalDeadRecordLen {
+	out := make([]originalDeadRecord, 0, len(data)/width)
+	ids, keys, maps, indices := map[EntityID]bool{}, map[uint32]bool{}, map[uint16]bool{}, map[archiveIndex]bool{}
+	for off := 0; off < len(data); off += width {
 		s := OriginalDeadSource{Identity: binary.LittleEndian.Uint32(data[off+4:]), TerrainKey: binary.LittleEndian.Uint32(data[off+8:]), OwnerKey: binary.LittleEndian.Uint32(data[off+12:]),
-			ArchiveIndex: binary.LittleEndian.Uint16(data[off+36:]), MapUnitID: binary.LittleEndian.Uint16(data[off+38:]), Class: data[off+40], ContainerPresent: data[off+41] == 1,
+			ArchiveIndex: archiveIndex(binary.LittleEndian.Uint16(data[off+36:])), MapUnitID: binary.LittleEndian.Uint16(data[off+38:]), Class: data[off+40], ContainerPresent: data[off+41] == 1,
 			State: readDeadState(data[off+50:])}
 		for i := range s.References {
 			s.References[i] = binary.LittleEndian.Uint32(data[off+16+i*4:])
@@ -80,6 +94,10 @@ func decodeOriginalDead(data []byte, b Bounds, ents []Entity, carried [][]ItemSt
 		current := readDeadState(data[off+62:])
 		s.HeldWeapon = readDeadWeapon(data[off+75:])
 		s.HeldWeapon.Present = data[off+74] == 1
+		if wide {
+			s.ArchiveIndex |= archiveIndex(binary.LittleEndian.Uint16(data[off+originalDeadRecordLen:])) << 16
+			s.HeldWeapon.ArchiveIndex |= archiveIndex(binary.LittleEndian.Uint16(data[off+originalDeadRecordLen+2:])) << 16
+		}
 		r.Source = s
 		if data[off+74] > 1 {
 			return nil, fmt.Errorf("sim: invalid original dead weapon presence")

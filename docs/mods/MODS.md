@@ -1669,6 +1669,14 @@ under `.savx` (owner ruling); a state without either is written exactly as
 before. The Save window, a named save and the mission-start save name it
 `.savx`; the quick and timed slots keep their `.sav` names.
 
+Large missions also use SAVX. The archive numbers classes and objects together
+from 1 in the order they first appear. Ordinary SAV tags stay unchanged. SAVX
+uses the 16-bit tag `0x8000` followed by a 16-bit index. For indices above
+65,535 the second word is zero and a 32-bit little-endian index follows.
+A reference to a class starts another instance. A reference to an object
+reuses that object. The reader accepts only earlier entries and limits the
+table to 1,048,576 entries.
+
 A character of a network game follows the same rule. His file is the original's,
 `.chr` or `.a2c`, while he fits it. An item of a mod, worn or carried, a weapon
 that poisons with no cloud or a number above its field makes it `.chrx` or

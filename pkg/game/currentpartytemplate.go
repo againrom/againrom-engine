@@ -72,7 +72,7 @@ func (p currentPartyMember) restoreTemplateSavedLifts(saved *mapload.Saved) erro
 func currentMemberActorRecord(member, hero mapload.PartyMember, table *mapload.Table, identity uint32) (sav.DocumentRecordData, error) {
 	unit := nativeCityUnitData(identity, 0, member, hero, table, [sav.UnitStatWords]uint16{}, [sav.CharacterSkillSlots]uint16{})
 	unit.ContainerFlag = 1
-	unit.Equipment = make([]uint16, 13)
+	unit.Equipment = make([]archiveIndex, 13)
 	if member.Book.WirePresent(member.KnownSpells) {
 		unit.SpellbookFlag, unit.SpellbookCount = 1, 1
 	}
@@ -140,7 +140,7 @@ func captureCurrentPartyTemplate(id sim.EntityID, member, hero mapload.PartyMemb
 		}
 	}
 	markWideItems(fragment.Objects, a.Ownership, table)
-	characters, err := sav.ReadDocumentCharacters(sav.DocumentData{Objects: fragment.Objects}, []uint16{fragment.Actor})
+	characters, err := sav.ReadDocumentCharacters(sav.DocumentData{Objects: fragment.Objects}, []archiveIndex{fragment.Actor})
 	if err != nil {
 		return currentPartyMember{}, err
 	}
@@ -180,7 +180,7 @@ func (p *currentPartyMember) bindTemplate() error {
 	if err != nil {
 		return err
 	}
-	characters, err := sav.ReadDocumentCharacters(sav.DocumentData{Objects: fragment.Objects}, []uint16{fragment.Actor})
+	characters, err := sav.ReadDocumentCharacters(sav.DocumentData{Objects: fragment.Objects}, []archiveIndex{fragment.Actor})
 	if err != nil {
 		return err
 	}
@@ -205,7 +205,7 @@ func (p currentPartyMember) templateState(table *mapload.Table) (*currentPartySt
 		return nil, err
 	}
 	doc := sav.DocumentData{Objects: p.Template.Records.Objects}
-	items := map[uint16]sim.ItemStack{}
+	items := map[archiveIndex]sim.ItemStack{}
 	ids := map[sim.SavedObjectID]bool{}
 	for _, row := range p.Template.Items {
 		if err := validateCurrentItemAbsence(row); err != nil {
@@ -226,7 +226,7 @@ func (p currentPartyMember) templateState(table *mapload.Table) (*currentPartySt
 	}
 	for i, r := range doc.Objects {
 		if savedItemClass(r.Class) {
-			if _, exists := items[uint16(i+1)]; !exists {
+			if _, exists := items[archiveIndex(i+1)]; !exists {
 				return nil, fmt.Errorf("absent member item lacks policy")
 			}
 		}

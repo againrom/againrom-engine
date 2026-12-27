@@ -93,7 +93,7 @@ func TestCellRecordsAfterLoadFollowsTheAbsenceAndTerminalPolicies(t *testing.T) 
 			binary.LittleEndian.PutUint32(value, 7)
 		}
 		doc.Objects = append(doc.Objects, r)
-		doc.DeadActors = append(doc.DeadActors, uint16(i+1))
+		doc.DeadActors = append(doc.DeadActors, archiveIndex(i+1))
 	}
 	doc.World.Cells = []sav.DocumentCellData{
 		{Cell: 0x0807, GroundActor: 0x100},

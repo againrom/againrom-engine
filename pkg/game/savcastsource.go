@@ -36,7 +36,7 @@ func sealCastSources(doc *sav.DocumentData) {
 		if errOrder == nil && (order[8] == 5 || order[8] == 6) && binary.LittleEndian.Uint32(order[0xc:]) == 0 {
 			order[8] = 0
 		}
-		if scrolls[uint16(i+1)] {
+		if scrolls[archiveIndex(i+1)] {
 			continue
 		}
 		state, errState := savedMotionRaw(r, "U54", 4)
@@ -45,7 +45,7 @@ func sealCastSources(doc *sav.DocumentData) {
 		if errState != nil || errPhase != nil || errOrder != nil || errSpell != nil {
 			continue
 		}
-		borrow := uint16(0)
+		borrow := archiveIndex(0)
 		if refs, _ := savedObjectRefs(r, "U68"); len(refs) == 1 && int(refs[0]) <= len(doc.Objects) {
 			borrow = refs[0]
 		}
@@ -58,12 +58,12 @@ func sealCastSources(doc *sav.DocumentData) {
 				savedObjectSetValue(r, "U64", key)
 				spell = key
 			} else {
-				savedObjectSetRefs(r, "U68", []uint16{0}, false)
+				savedObjectSetRefs(r, "U68", []archiveIndex{0}, false)
 				borrow = 0
 			}
 		}
 		code, sub := binary.LittleEndian.Uint32(state), binary.LittleEndian.Uint32(phase)
-		if key := books[uint16(i+1)]; spell == 0 && borrow == 0 && key != 0 && (code == 0xd || code == 0xe || order[9] == 2) {
+		if key := books[archiveIndex(i+1)]; spell == 0 && borrow == 0 && key != 0 && (code == 0xd || code == 0xe || order[9] == 2) {
 			savedObjectSetValue(r, "U64", key)
 			savedObjectSetValue(r, "U44", key)
 			spell = key
@@ -83,8 +83,8 @@ func sealCastSources(doc *sav.DocumentData) {
 // currentCastObjects maps each actor object with a current book cast to its
 // Spell's key and names each actor object with a current scroll cast, read
 // from the action continuation the same SAVE wrote.
-func currentCastObjects(doc *sav.DocumentData) (map[uint16]uint32, map[uint16]bool) {
-	keys, scrolls := map[uint16]uint32{}, map[uint16]bool{}
+func currentCastObjects(doc *sav.DocumentData) (map[archiveIndex]uint32, map[archiveIndex]bool) {
+	keys, scrolls := map[archiveIndex]uint32{}, map[archiveIndex]bool{}
 	a, err := readCurrentActions(doc)
 	if err != nil || a == nil {
 		return keys, scrolls

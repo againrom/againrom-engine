@@ -168,7 +168,7 @@ func ogreCheckWire(t *testing.T, raw []byte, want ogreSAVCut) {
 		t.Fatal(err)
 	}
 	for _, expected := range []ogreActorCut{want.Ogre, want.Hero} {
-		object, count := uint16(0), 0
+		object, count := archiveIndex(0), 0
 		for _, b := range a.Bindings {
 			if !b.Structure && !b.Missing && b.ID == expected.ID {
 				object, count = b.Object, count+1
@@ -177,7 +177,7 @@ func ogreCheckWire(t *testing.T, raw []byte, want ogreSAVCut) {
 		if count != 1 || object == 0 || int(object) > len(doc.Objects) {
 			t.Fatalf("actor %d has no unique current SAV object binding", expected.ID)
 		}
-		archive := uint16(0)
+		archive := archiveIndex(0)
 		for _, origin := range origins {
 			if origin.ObjectIndex == object {
 				archive = origin.ArchiveIndex

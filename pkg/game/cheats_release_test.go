@@ -306,7 +306,7 @@ func TestReleaseCheatModifyUsesAppAndOrdinarySAV(t *testing.T) {
 			if strings.HasSuffix(command, "+god") {
 				cheatGodWords(t, live)
 				raw, doc, actions := saveCurrentEffect(t, f)
-				object := uint16(0)
+				object := archiveIndex(0)
 				for _, row := range actions.Bindings {
 					if row.ID == id && !row.Structure && !row.Missing {
 						object = row.Object

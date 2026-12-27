@@ -26,7 +26,7 @@ func applyOriginalGroups(ms *Mission, dead []sav.DeadActor, report *OriginalSave
 		return fmt.Errorf("original Groups: missing actor registry")
 	}
 	r := ms.actorRegistry
-	bindings := map[uint16]sim.EntityID{}
+	bindings := map[archiveIndex]sim.EntityID{}
 	entities := map[sim.EntityID]bool{}
 	for _, e := range ms.World.Entities() {
 		entities[e.ID] = true

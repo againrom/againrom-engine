@@ -8,7 +8,7 @@ import "encoding/binary"
 // arm's contract. Named W52/W6A members remain uninterpreted and byte-exact.
 type OriginalDeadWeapon struct {
 	Present                  bool
-	ArchiveIndex             uint16
+	ArchiveIndex             archiveIndex
 	Cell, PackedCell         uint16
 	FineX, FineY             uint8
 	PositionU06              uint16
@@ -30,7 +30,7 @@ type OriginalDeadWeapon struct {
 // Token, 12-byte Item scalar body and 47-byte Weapon member body. Empty Effects
 // and null WeaponSpell are implicit in this bounded variant, not live defaults.
 func putDeadWeapon(b []byte, w OriginalDeadWeapon) {
-	binary.LittleEndian.PutUint16(b, w.ArchiveIndex)
+	binary.LittleEndian.PutUint16(b, uint16(w.ArchiveIndex))
 	binary.LittleEndian.PutUint16(b[2:], w.Cell)
 	binary.LittleEndian.PutUint16(b[4:], w.PackedCell)
 	b[6], b[7] = w.FineX, w.FineY
@@ -57,7 +57,7 @@ func putDeadWeapon(b []byte, w OriginalDeadWeapon) {
 
 func readDeadWeapon(b []byte) OriginalDeadWeapon {
 	w := OriginalDeadWeapon{
-		ArchiveIndex: binary.LittleEndian.Uint16(b),
+		ArchiveIndex: archiveIndex(binary.LittleEndian.Uint16(b)),
 		Cell:         binary.LittleEndian.Uint16(b[2:]), PackedCell: binary.LittleEndian.Uint16(b[4:]),
 		FineX: b[6], FineY: b[7], PositionU06: binary.LittleEndian.Uint16(b[8:]),
 		TerrainKey: binary.LittleEndian.Uint32(b[10:]), RuntimeID: binary.LittleEndian.Uint32(b[14:]),

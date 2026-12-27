@@ -8,7 +8,7 @@ import (
 	"againrom/pkg/sim"
 )
 
-func bodyReferencesUnit(identity uint32, words map[string]uint32, u68 ...uint16) sav.DocumentRecordData {
+func bodyReferencesUnit(identity uint32, words map[string]uint32, u68 ...archiveIndex) sav.DocumentRecordData {
 	r := sav.DocumentRecordData{Class: "Unit", Values: []sav.DocumentValueData{{Name: "Identity", Value: identity}}, Raw: []sav.DocumentRawData{
 		{Name: "U54", Bytes: make([]byte, 4)}, {Name: "U58", Bytes: make([]byte, 4)}, {Name: "U50", Bytes: make([]byte, 4)}, {Name: "U158", Bytes: make([]byte, 148)},
 	}, RefSlots: []sav.DocumentRefsData{{Name: "U68", Objects: u68}}}

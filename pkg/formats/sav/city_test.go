@@ -31,7 +31,7 @@ func cityTestToken(identity, owner uint32, defRow byte) []byte {
 	return b
 }
 
-func cityTestHuman(index uint16, identity uint32, name string, defRow byte, body uint16) *cityObject {
+func cityTestHuman(index Index, identity uint32, name string, defRow byte, body uint16) *cityObject {
 	scalar2 := make([]byte, 55)
 	binary.LittleEndian.PutUint16(scalar2[0:2], body)
 	binary.LittleEndian.PutUint16(scalar2[2:4], body+1)
@@ -92,7 +92,7 @@ func cityTestSource(t *testing.T) []byte {
 	}}
 	document := &cityDocument{
 		mapName: "31.alm", playerList: 1, players: []*cityObject{player}, marker: 0xbadface1,
-		trailerState: make([]byte, 400), objects: map[uint16]*cityObject{2: player, 4: reniesta, 5: danath},
+		trailerState: make([]byte, 400), objects: map[Index]*cityObject{2: player, 4: reniesta, 5: danath},
 	}
 	document.head[12] = 2 // difficulty
 	bodyBytes, err := serializeCityDocument(document)

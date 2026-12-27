@@ -22,16 +22,16 @@ func currentActorOwnerReserve(w *sim.World, slot uint32) uint32 {
 	return value
 }
 
-func currentActorOwnerKeys(doc *sav.DocumentData) map[uint16]uint32 {
-	keys := map[uint16]uint32{}
+func currentActorOwnerKeys(doc *sav.DocumentData) map[archiveIndex]uint32 {
+	keys := map[archiveIndex]uint32{}
 	for object, site := range currentActorGroupSites(doc) {
 		key, _ := savedStructureValue(&doc.Objects[site.Player-1], "This")
 		keys[object] = key
 	}
 	for i, r := range doc.Objects {
-		if _, ok := keys[uint16(i+1)]; !ok {
+		if _, ok := keys[archiveIndex(i+1)]; !ok {
 			if key, err := savedStructureValue(&r, "Reference"); err == nil {
-				keys[uint16(i+1)] = key
+				keys[archiveIndex(i+1)] = key
 			}
 		}
 	}
@@ -47,7 +47,7 @@ func captureCurrentManaReserves(doc *sav.DocumentData, state *SnapshotSAVDocumen
 			percents[key] = percent
 		}
 	}
-	objects := map[sim.EntityID]uint16{}
+	objects := map[sim.EntityID]archiveIndex{}
 	for _, b := range state.Actors {
 		if !b.Retired {
 			objects[b.EntityID] = b.ObjectIndex

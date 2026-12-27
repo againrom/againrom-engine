@@ -45,12 +45,12 @@ type sourceBindingLayout struct {
 }
 
 func layoutOfBinding(s SourceBinding) sourceBindingLayout {
-	return sourceBindingLayout{s.Class, s.ArchiveIndex, s.Identity, s.RuntimeID, uint8(s.TokenRow), s.TypeID, s.Face, s.ClassFlags,
+	return sourceBindingLayout{s.Class, uint16(s.ArchiveIndex), s.Identity, s.RuntimeID, uint8(s.TokenRow), s.TypeID, s.Face, s.ClassFlags,
 		s.DisplayBacking, s.GroupIndex, s.GroupSelector, s.GroupOwnerKey, s.GroupOwnerSlot, s.GroupOwnerResolved}
 }
 
 func bindingOfLayout(l sourceBindingLayout) SourceBinding {
-	return SourceBinding{l.Class, l.ArchiveIndex, l.Identity, l.RuntimeID, uint16(l.TokenRow), l.TypeID, l.Face, l.ClassFlags,
+	return SourceBinding{l.Class, archiveIndex(l.ArchiveIndex), l.Identity, l.RuntimeID, uint16(l.TokenRow), l.TypeID, l.Face, l.ClassFlags,
 		l.DisplayBacking, l.GroupIndex, l.GroupSelector, l.GroupOwnerKey, l.GroupOwnerSlot, l.GroupOwnerResolved}
 }
 

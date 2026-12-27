@@ -43,11 +43,11 @@ func projectSavedActorValues(document *sav.DocumentData, bindings []SnapshotSAVA
 		originalDead[d.ID] = true
 	}
 	type update struct {
-		index  uint16
+		index  archiveIndex
 		record sav.DocumentRecordData
 	}
 	var updates []update
-	seenObjects := make(map[uint16]bool, len(bindings))
+	seenObjects := make(map[archiveIndex]bool, len(bindings))
 	seenEntities := make(map[sim.EntityID]bool, len(bindings))
 	for _, binding := range bindings {
 		if binding.Retired {

@@ -79,7 +79,7 @@ func TestCurrentRuntimeCoordinatesKeepTwoCyclesAndOrdinaryEdits(t *testing.T) {
 			}
 			// SAVE writes each id the World carries; it renumbers none and
 			// writes no coordinate (SAV-1371).
-			objects := map[sim.EntityID]uint16{}
+			objects := map[sim.EntityID]archiveIndex{}
 			for _, binding := range actions.Bindings {
 				if binding.Structure || binding.Missing {
 					continue

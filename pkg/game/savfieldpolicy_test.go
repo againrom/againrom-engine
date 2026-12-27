@@ -12,7 +12,7 @@ func TestSavedRecordFieldPolicies(t *testing.T) {
 		return &sav.DocumentRecordData{
 			Raw:      []sav.DocumentRawData{{Name: "B", Bytes: []byte{1}}, {Name: "B", Bytes: []byte{2, 3}}},
 			Values:   []sav.DocumentValueData{{Name: "V", Value: 1}, {Name: "V", Value: 2}},
-			RefSlots: []sav.DocumentRefsData{{Name: "R", Objects: []uint16{4}}, {Name: "R", Objects: []uint16{5}}},
+			RefSlots: []sav.DocumentRefsData{{Name: "R", Objects: []archiveIndex{4}}, {Name: "R", Objects: []archiveIndex{5}}},
 		}
 	}
 	r := rec()
@@ -41,7 +41,7 @@ func TestSavedRecordFieldPolicies(t *testing.T) {
 	if r.Values[0].Name != "A" || r.Values[0].Value != 7 {
 		t.Fatalf("appended value not sorted in: %v", r.Values)
 	}
-	if refs, ok := savedObjectRefs(r, "R"); !ok || !slices.Equal(refs, []uint16{4}) {
+	if refs, ok := savedObjectRefs(r, "R"); !ok || !slices.Equal(refs, []archiveIndex{4}) {
 		t.Fatalf("first refs = %v %v", refs, ok)
 	}
 	if _, _, err := cityTopologyRefs(r, "R"); err == nil {

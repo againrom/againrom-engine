@@ -27,10 +27,10 @@ func TestNativeResumeCorpusCycle1139(t *testing.T) {
 
 	type checker struct {
 		name   string
-		export func(*sav.File, *sim.World, map[sim.EntityID]uint16) error
+		export func(*sav.File, *sim.World, map[sim.EntityID]archiveIndex) error
 	}
-	world := func(export func(*sav.File, *sim.World) error) func(*sav.File, *sim.World, map[sim.EntityID]uint16) error {
-		return func(f *sav.File, w *sim.World, _ map[sim.EntityID]uint16) error { return export(f, w) }
+	world := func(export func(*sav.File, *sim.World) error) func(*sav.File, *sim.World, map[sim.EntityID]archiveIndex) error {
+		return func(f *sav.File, w *sim.World, _ map[sim.EntityID]archiveIndex) error { return export(f, w) }
 	}
 	checkers := []checker{
 		{"MissionSession", world(exportOriginalMissionSession)},

@@ -44,7 +44,7 @@ func (a Actor) Row() int     { return int(a.Cell >> 8) }
 func (a Actor) Col() int     { return int(a.Cell & 0xff) }
 func (a Actor) AtRest() bool { return a.FineX == restFine && a.FineY == restFine }
 
-func currentActorRecords(players []*Record, current []uint16, dead ...[]*Record) []*Record {
+func currentActorRecords(players []*Record, current []Index, dead ...[]*Record) []*Record {
 	var out []*Record
 	seen := map[*Record]bool{}
 	add := func(r *Record) {
@@ -74,7 +74,7 @@ func ownerActors(players []*Record, dead ...[]*Record) ([]Actor, error) {
 	return currentOwnerActors(players, nil, dead...)
 }
 
-func currentOwnerActors(players []*Record, current []uint16, dead ...[]*Record) ([]Actor, error) {
+func currentOwnerActors(players []*Record, current []Index, dead ...[]*Record) ([]Actor, error) {
 	var out []Actor
 	owners := make(map[uint32]*Record)
 	for _, player := range players {

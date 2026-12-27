@@ -68,7 +68,7 @@ func TestReleaseOriginalDead1100ExactFiveActorsBothDoorsAndNativeContinuation(t 
 		t.Fatal("load doors disagree on bags")
 	}
 	for i, r := range w.OriginalDeadActors() {
-		if r.Source.ArchiveIndex != uint16(90+i) || !r.Source.ContainerPresent || r.Source.ContainerTail != [2]uint32{10000, 0} {
+		if r.Source.ArchiveIndex != archiveIndex(90+i) || !r.Source.ContainerPresent || r.Source.ContainerTail != [2]uint32{10000, 0} {
 			t.Fatalf("source provenance differs from independent oracle: %+v", r)
 		}
 	}

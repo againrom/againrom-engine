@@ -68,7 +68,7 @@ func graftNativeCityMember(data sav.CityData, member, hero mapload.PartyMember, 
 	objects = append(objects, sav.CityObjectData{Class: "Human", Unit: &unit})
 	data.Objects = objects
 	group := &data.Objects[playerIndex].Player.Groups[0]
-	group.Actors = append(append([]uint16(nil), group.Actors...), uint16(len(data.Objects)))
+	group.Actors = append(append([]archiveIndex(nil), group.Actors...), archiveIndex(len(data.Objects)))
 	return data, nil
 }
 

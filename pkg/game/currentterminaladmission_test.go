@@ -34,7 +34,7 @@ func TestCurrentTerminalActorAdmissionRequiresExactDeadRootAndPureValue(t *testi
 		t.Run(tc.name, func(t *testing.T) {
 			stateData := sav.NewCityStateData("terminal admission")
 			doc := sav.DocumentData{Version: sav.DocumentDataVersion, Head: sav.DocumentHeadData{Mission: 10},
-				World: &sav.DocumentWorldData{}, Objects: []sav.DocumentRecordData{{Class: "Unit"}}, DeadActors: []uint16{1},
+				World: &sav.DocumentWorldData{}, Objects: []sav.DocumentRecordData{{Class: "Unit"}}, DeadActors: []archiveIndex{1},
 				State: sav.DocumentStateData{RootKind: stateData.RootKind, DirectoryRecords: stateData.DirectoryRecords, ValueRecords: stateData.ValueRecords}}
 			origins := []sav.DocumentObjectOrigin{{ArchiveIndex: 1, ObjectIndex: 1}}
 			object := doc.DeadActors[0]

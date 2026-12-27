@@ -79,8 +79,8 @@ func currentMissionCityParty(world *sim.World, state *SnapshotSAVDocument, party
 // value. An independently changed book gets a new node when a weapon still owns
 // the old Spell; equal independent archive nodes are never merged.
 func captureMissionCityBooks(graph *cityObjectTopology, registry *sim.SavedObjects, state *SnapshotSAVDocument, actors []cityActorEntityBinding, party []mapload.PartyMember, table *mapload.Table) error {
-	byEntity := make(map[sim.EntityID]uint16)
-	byObject := make(map[uint16]sim.SavedObjectID)
+	byEntity := make(map[sim.EntityID]archiveIndex)
+	byObject := make(map[archiveIndex]sim.SavedObjectID)
 	if state != nil && state.Document != nil {
 		for _, actor := range state.Actors {
 			if !actor.Retired {
@@ -110,7 +110,7 @@ func captureMissionCityBooks(graph *cityObjectTopology, registry *sim.SavedObjec
 		values[member.ID] = cityMemberBook(member, table)
 	}
 	type bookKey struct {
-		object uint16
+		object archiveIndex
 		value  sim.SourceItemSpell
 	}
 	allocated := make(map[bookKey]sim.SavedObjectID)
@@ -119,7 +119,7 @@ func captureMissionCityBooks(graph *cityObjectTopology, registry *sim.SavedObjec
 		nativeBooks[root.Entity] = root.Slots
 	}
 	for _, actor := range actors {
-		var refs []uint16
+		var refs []archiveIndex
 		if object := byEntity[actor.Entity]; object != 0 {
 			if int(object) > len(state.Document.Objects) {
 				return fmt.Errorf("city return archive actor is outside its document")
@@ -131,7 +131,7 @@ func captureMissionCityBooks(graph *cityObjectTopology, registry *sim.SavedObjec
 			if !value.Present {
 				continue
 			}
-			var ref uint16
+			var ref archiveIndex
 			if slot < len(refs) {
 				ref = refs[slot]
 				if ref != 0 && (int(ref) > len(state.Document.Objects) || state.Document.Objects[ref-1].Class != "Spell") {

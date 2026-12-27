@@ -71,9 +71,9 @@ func flightEffectLines(t *testing.T, raw []byte) []string {
 		t.Fatal("effect Document", err)
 	}
 	var lines []string
-	seen := map[uint16]bool{}
-	var visit func(index uint16)
-	visit = func(index uint16) {
+	seen := map[archiveIndex]bool{}
+	var visit func(index archiveIndex)
+	visit = func(index archiveIndex) {
 		if index == 0 || seen[index] {
 			return
 		}

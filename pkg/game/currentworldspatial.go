@@ -80,7 +80,7 @@ func (b *generatedDocumentBuilder) currentActorCells(w *sim.World, m *alm.Map, s
 		cell.GroundActor, cell.AirActor = 0, 0
 		cells[cell.Cell] = cell
 	}
-	indices := map[sim.EntityID]uint16{}
+	indices := map[sim.EntityID]archiveIndex{}
 	for _, a := range b.state.Actors {
 		if !a.Retired {
 			indices[a.EntityID] = a.ObjectIndex
@@ -300,7 +300,7 @@ func (b *generatedDocumentBuilder) currentSpatial(w *sim.World, m *alm.Map, t *m
 		// pick-up unreachable.
 		mustSetValue(&r, "T18", 2)
 		mustSetValue(&r, "S3C", sim.PurseWord(sack.Gold))
-		var refs []uint16
+		var refs []archiveIndex
 		var weight int32
 		var resolved []sim.ItemInstance
 		insert := w.SackRecordIndex(sack)
@@ -406,7 +406,7 @@ func (b *generatedDocumentBuilder) currentSpatial(w *sim.World, m *alm.Map, t *m
 	_, loadedPlanes := w.SavedCellPlanes()
 	var footprints map[uint16][2]uint32
 	if useFootprints {
-		objects := map[sim.EntityID]uint16{}
+		objects := map[sim.EntityID]archiveIndex{}
 		for _, a := range b.state.Actors {
 			if _, seen := objects[a.EntityID]; !a.Retired && !seen {
 				objects[a.EntityID] = a.ObjectIndex

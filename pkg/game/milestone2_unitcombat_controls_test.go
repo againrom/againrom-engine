@@ -113,7 +113,7 @@ func TestUnit1158DocumentControls(t *testing.T) {
 				t.Run(control, func(t *testing.T) {
 					bad := cloneSavedDocumentFixture(t, state)
 					changed := want
-					changed.origins = map[uint16]uint16{}
+					changed.origins = map[archiveIndex]archiveIndex{}
 					for archive, index := range want.origins {
 						changed.origins[archive] = index
 					}
@@ -131,7 +131,7 @@ func TestUnit1158DocumentControls(t *testing.T) {
 						at := want.origins[want.records[1].archive] - 1
 						bad.Document.Objects = append(bad.Document.Objects[:at], bad.Document.Objects[at+1:]...)
 					case "collapse-equal-DTO":
-						changed.origins[want.records[1].archive] = uint16(index + 1)
+						changed.origins[want.records[1].archive] = archiveIndex(index + 1)
 					case "zero-DTO":
 						changed.origins[want.records[1].archive] = 0
 					case "out-of-range-DTO":

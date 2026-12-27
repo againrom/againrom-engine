@@ -216,7 +216,7 @@ func currentDeadSourceRoot(state *SnapshotSAVDocument, d sim.OriginalDeadRecord)
 	return nil, nil
 }
 
-func currentDeadSourceIndex(state *SnapshotSAVDocument, d sim.OriginalDeadRecord) (index uint16) {
+func currentDeadSourceIndex(state *SnapshotSAVDocument, d sim.OriginalDeadRecord) (index archiveIndex) {
 	for _, root := range state.Document.DeadActors {
 		if root == 0 || int(root) > len(state.Document.Objects) {
 			continue
@@ -408,16 +408,16 @@ func rootDeadActors(state *SnapshotSAVDocument, world *sim.World) error {
 			awaitingTeardown[e.ID] = true
 		}
 	}
-	stale := map[uint16]bool{}
+	stale := map[archiveIndex]bool{}
 	for _, a := range state.Actors {
 		if !a.Retired && awaitingTeardown[a.EntityID] {
 			stale[a.ObjectIndex] = true
 		}
 	}
-	state.Document.DeadActors = slices.DeleteFunc(state.Document.DeadActors, func(index uint16) bool {
+	state.Document.DeadActors = slices.DeleteFunc(state.Document.DeadActors, func(index archiveIndex) bool {
 		return stale[index]
 	})
-	add := func(index uint16) {
+	add := func(index archiveIndex) {
 		if !slices.Contains(state.Document.DeadActors, index) {
 			state.Document.DeadActors = append(state.Document.DeadActors, index)
 		}
@@ -461,7 +461,7 @@ func projectItems(state *SnapshotSAVDocument, world *sim.World, tables ...*maplo
 		r = &sim.SavedObjects{Version: sim.SavedObjectsVersion, NextID: 1}
 	}
 	priorKeys := make(map[sim.SavedObjectID]uint32)
-	var bindings map[sim.SavedObjectID]uint16
+	var bindings map[sim.SavedObjectID]archiveIndex
 	if state.Objects != nil {
 		bindings = savedObjectIndices(state.Objects)
 	}

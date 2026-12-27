@@ -60,7 +60,7 @@ func TestCurrentNativeOnlyBookKeepsAbsentOrdinaryBook(t *testing.T) {
 		if err != nil || len(a.Bindings) == 0 {
 			t.Fatal(err)
 		}
-		characters, err := sav.ReadDocumentCharacters(doc, []uint16{a.Bindings[0].Object})
+		characters, err := sav.ReadDocumentCharacters(doc, []archiveIndex{a.Bindings[0].Object})
 		if err != nil || len(characters) != 1 || characters[0].Character.HasSpellbook || characters[0].Character.KnownSpells() != 0 {
 			t.Fatal("native-only membership invented an ordinary book", err, characters)
 		}
@@ -157,7 +157,7 @@ func TestCurrentTemplateLegacyBookOrdinaryLiteralsWin(t *testing.T) {
 					t.Fatal("template lacks ordinary spell 1")
 				}
 				spell := refs[0]
-				mustSetRefs(r, "Spells", []uint16{0, 0, spell})
+				mustSetRefs(r, "Spells", []archiveIndex{0, 0, spell})
 				mustSetCount(r, "Spells", 4)
 				for _, v := range []sav.DocumentValueData{{Name: "S08", Value: 3}, {Name: "S09", Value: 73}, {Name: "S0A", Value: 0x83}, {Name: "S0C", Value: 54321}} {
 					mustSetValue(&p.Template.Records.Objects[spell-1], v.Name, v.Value)
@@ -215,7 +215,7 @@ func TestCurrentMissionLegacyBookOrdinaryLiteralsWin(t *testing.T) {
 		if err != nil || a.Values[0].LegacyBookWire == nil {
 			t.Fatal("mission legacy book has no emitted value anchor", err)
 		}
-		var object uint16
+		var object archiveIndex
 		for _, binding := range a.Bindings {
 			if binding.ID == 0 && !binding.Structure && !binding.Missing {
 				object = binding.Object

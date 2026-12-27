@@ -117,7 +117,7 @@ func TestReleaseSavedCreatureCardsUseInstalledClassCaptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	objects := map[uint16]uint16{}
+	objects := map[archiveIndex]archiveIndex{}
 	for _, origin := range origins {
 		objects[origin.ArchiveIndex] = origin.ObjectIndex
 	}

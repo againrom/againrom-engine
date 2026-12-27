@@ -39,12 +39,12 @@ func nativeRemapState(t *testing.T, payload string) DocumentStateData {
 	return state
 }
 
-func nativeRemapDifferential(t *testing.T, state DocumentStateData, permutation []uint16, city, wantErr bool) DocumentStateData {
+func nativeRemapDifferential(t *testing.T, state DocumentStateData, permutation []Index, city, wantErr bool) DocumentStateData {
 	t.Helper()
 	input := nativeRemapCopyState(state)
 	before := nativeRemapCopyState(input)
 	got := input
-	beforePermutation := append([]uint16(nil), permutation...)
+	beforePermutation := append([]Index(nil), permutation...)
 	err := remapNativeActionObjectsMode(&got, permutation, city)
 	if !reflect.DeepEqual(input, before) || !reflect.DeepEqual(permutation, beforePermutation) {
 		t.Fatal("candidate mutated input state or permutation")
@@ -129,7 +129,7 @@ func TestNativeActionIdentityDifferential(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := nativeRemapDifferential(t, nativeRemapState(t, tc.payload), []uint16{0, 1, 2, 3}, false, tc.wantErr)
+			got := nativeRemapDifferential(t, nativeRemapState(t, tc.payload), []Index{0, 1, 2, 3}, false, tc.wantErr)
 			if tc.canonical != "" {
 				payload, _, err := NativeActions(got)
 				if err != nil || string(payload) != tc.canonical {
@@ -158,13 +158,13 @@ func TestNativeActionIdentityTableDifferential(t *testing.T) {
 			for _, object := range []string{"1", "3", "4", "65536", "-1", "1.5", "1e0", `"1"`} {
 				t.Run("object_"+object, func(t *testing.T) {
 					payload := fmt.Sprintf(`{"Version":1,%q:[{"Object":%s%s}]}`, name, object, tail)
-					nativeRemapDifferential(t, nativeRemapState(t, payload), []uint16{0, 1, 2, 3}, false, object != "1" && object != "3")
+					nativeRemapDifferential(t, nativeRemapState(t, payload), []Index{0, 1, 2, 3}, false, object != "1" && object != "3")
 				})
 			}
 			for _, rows := range []string{"null", "[]", "{}", "42", `"x"`, "[null]", "[false]", "[{}]"} {
 				t.Run("rows_"+rows, func(t *testing.T) {
 					payload := fmt.Sprintf(`{"Version":1,%q:%s}`, name, rows)
-					nativeRemapDifferential(t, nativeRemapState(t, payload), []uint16{0, 1, 2, 3}, false, rows != "null" && rows != "[]")
+					nativeRemapDifferential(t, nativeRemapState(t, payload), []Index{0, 1, 2, 3}, false, rows != "null" && rows != "[]")
 				})
 			}
 		})
@@ -203,10 +203,10 @@ func TestNativeActionIdentityFramingDifferential(t *testing.T) {
 				binary.LittleEndian.PutUint32(r.Value.Bytes, 1)
 				binary.LittleEndian.PutUint32(r.Value.Bytes[4:], 64)
 			}
-			nativeRemapDifferential(t, state, []uint16{0, 1}, false, true)
+			nativeRemapDifferential(t, state, []Index{0, 1}, false, true)
 		})
 	}
-	for _, permutation := range [][]uint16{nil, {1}, {0}} {
+	for _, permutation := range [][]Index{nil, {1}, {0}} {
 		t.Run(fmt.Sprint(permutation), func(t *testing.T) {
 			nativeRemapDifferential(t, nativeRemapState(t, ""), permutation, false, false)
 			nativeRemapDifferential(t, nativeRemapState(t, `{"Version":1}`), permutation, false, len(permutation) == 0 || permutation[0] != 0)
@@ -215,27 +215,27 @@ func TestNativeActionIdentityFramingDifferential(t *testing.T) {
 }
 
 func TestNativeActionIdentitySizeDepthDifferential(t *testing.T) {
-	t.Run("uint16_maximum", func(t *testing.T) {
-		permutation := make([]uint16, 65536)
+	t.Run("across_word_boundary", func(t *testing.T) {
+		permutation := make([]Index, 65537)
 		for i := range permutation {
-			permutation[i] = uint16(i)
+			permutation[i] = Index(i)
 		}
-		payload := `{"Version":1,"EffectWidths":[{"Object":65535,"Actor":65534}],"ActorGroups":[{"Object":65534,"Player":65535}],"SpellCasters":[{"Object":65535,"Caster":65534}]}`
+		payload := `{"Version":1,"EffectWidths":[{"Object":65536,"Actor":65535}],"ActorGroups":[{"Object":65535,"Player":65536}],"SpellCasters":[{"Object":65536,"Caster":65535}]}`
 		nativeRemapDifferential(t, nativeRemapState(t, payload), permutation, false, false)
 	})
 	t.Run("large_input", func(t *testing.T) {
 		prefix, suffix := `{"Version":1,"Opaque":"`, `"}`
 		payload := prefix + strings.Repeat("x", largeNativeActions-len(prefix)-len(suffix)) + suffix
-		nativeRemapDifferential(t, nativeRemapState(t, payload), []uint16{0, 1}, false, false)
+		nativeRemapDifferential(t, nativeRemapState(t, payload), []Index{0, 1}, false, false)
 	})
 	t.Run("output_expansion", func(t *testing.T) {
 		payload := `{"Version":1,"Ownership":[{"Object":0,"Opaque":"` + strings.Repeat("<", largeNativeActions/6+1) + `"}]}`
-		nativeRemapDifferential(t, nativeRemapState(t, payload), []uint16{0, 1}, false, false)
+		nativeRemapDifferential(t, nativeRemapState(t, payload), []Index{0, 1}, false, false)
 	})
 	for _, depth := range []int{32, 9997, 10001} {
 		t.Run(fmt.Sprint(depth), func(t *testing.T) {
 			payload := `{"Version":1,"Ownership":[{"Object":0,"Opaque":` + strings.Repeat("[", depth) + "0" + strings.Repeat("]", depth) + `}]}`
-			nativeRemapDifferential(t, nativeRemapState(t, payload), []uint16{0, 1}, false, depth > 9997)
+			nativeRemapDifferential(t, nativeRemapState(t, payload), []Index{0, 1}, false, depth > 9997)
 		})
 	}
 }
@@ -250,7 +250,7 @@ func TestNativeActionIdentitySecondaryDifferential(t *testing.T) {
 				}
 				payload := fmt.Sprintf(`{"Version":1,%q:[{"Object":1%s}]}`, pair[0], field)
 				valid := value == "1" || value == "3" || (pair[1] != "Actor" && (value == "null" || value == "0"))
-				nativeRemapDifferential(t, nativeRemapState(t, payload), []uint16{0, 1, 2, 3}, false, !valid)
+				nativeRemapDifferential(t, nativeRemapState(t, payload), []Index{0, 1, 2, 3}, false, !valid)
 			})
 		}
 	}
@@ -259,28 +259,28 @@ func TestNativeActionIdentitySecondaryDifferential(t *testing.T) {
 func TestNativeActionNonIdentityDifferential(t *testing.T) {
 	cases := []struct {
 		name, payload string
-		permutation   []uint16
+		permutation   []Index
 		city, wantErr bool
 	}{
-		{"swap", `{"Version":1,"Bindings":[{"Object":1,"Missing":false}],"ActorGroups":[{"Object":2,"Player":1}],"EffectWidths":[{"Object":1,"Actor":2}],"SpellCasters":[{"Object":2,"Caster":1}]}`, []uint16{0, 2, 1}, false, false},
-		{"binding_retired", `{"Version":1,"Bindings":[{"Object":1,"Missing":false}]}`, []uint16{0, 0, 1}, false, false},
-		{"ownership_strict", `{"Version":1,"Ownership":[{"Object":1}]}`, []uint16{0, 0, 1}, false, true},
-		{"ownership_city", `{"Version":1,"Ownership":[{"Object":1},{"Object":2,"Opaque":{"a":1e3}}]}`, []uint16{0, 0, 1}, true, false},
-		{"identity_city", `{"Version":1,"Ownership":[{"Object":null,"Opaque":42}]}`, []uint16{0, 1, 2}, true, false},
-		{"group_retired", `{"Version":1,"Groups":[{"Object":1}]}`, []uint16{0, 0, 1}, false, true},
-		{"actor_group_skip_before_player", `{"Version":1,"ActorGroups":[{"Object":1,"Player":999}]}`, []uint16{0, 0, 1}, false, false},
-		{"effect_validate_before_skip", `{"Version":1,"EffectWidths":[{"Object":1,"Actor":999}]}`, []uint16{0, 0, 1}, false, true},
-		{"caster_skip_before_caster", `{"Version":1,"SpellCasters":[{"Object":1,"Caster":999}]}`, []uint16{0, 0, 1}, false, false},
-		{"caster_retired", `{"Version":1,"SpellCasters":[{"Object":2,"Caster":1}]}`, []uint16{0, 0, 1}, false, false},
-		{"unbounded_target", `{"Version":1,"Objects":[{"Object":1}]}`, []uint16{0, 65535}, false, false},
+		{"swap", `{"Version":1,"Bindings":[{"Object":1,"Missing":false}],"ActorGroups":[{"Object":2,"Player":1}],"EffectWidths":[{"Object":1,"Actor":2}],"SpellCasters":[{"Object":2,"Caster":1}]}`, []Index{0, 2, 1}, false, false},
+		{"binding_retired", `{"Version":1,"Bindings":[{"Object":1,"Missing":false}]}`, []Index{0, 0, 1}, false, false},
+		{"ownership_strict", `{"Version":1,"Ownership":[{"Object":1}]}`, []Index{0, 0, 1}, false, true},
+		{"ownership_city", `{"Version":1,"Ownership":[{"Object":1},{"Object":2,"Opaque":{"a":1e3}}]}`, []Index{0, 0, 1}, true, false},
+		{"identity_city", `{"Version":1,"Ownership":[{"Object":null,"Opaque":42}]}`, []Index{0, 1, 2}, true, false},
+		{"group_retired", `{"Version":1,"Groups":[{"Object":1}]}`, []Index{0, 0, 1}, false, true},
+		{"actor_group_skip_before_player", `{"Version":1,"ActorGroups":[{"Object":1,"Player":999}]}`, []Index{0, 0, 1}, false, false},
+		{"effect_validate_before_skip", `{"Version":1,"EffectWidths":[{"Object":1,"Actor":999}]}`, []Index{0, 0, 1}, false, true},
+		{"caster_skip_before_caster", `{"Version":1,"SpellCasters":[{"Object":1,"Caster":999}]}`, []Index{0, 0, 1}, false, false},
+		{"caster_retired", `{"Version":1,"SpellCasters":[{"Object":2,"Caster":1}]}`, []Index{0, 0, 1}, false, false},
+		{"unbounded_target", `{"Version":1,"Objects":[{"Object":1}]}`, []Index{0, 65535}, false, false},
 	}
 	for _, name := range []string{"Objects", "NativeAreas", "NativeDeliveries", "AbsentDiaries", "ArchiveCoordinates", "EffectWidths"} {
 		payload := fmt.Sprintf(`{"Version":1,%q:[{"Object":1,"Actor":2}]}`, name)
 		cases = append(cases, struct {
 			name, payload string
-			permutation   []uint16
+			permutation   []Index
 			city, wantErr bool
-		}{name + "_retired", payload, []uint16{0, 0, 1}, false, false})
+		}{name + "_retired", payload, []Index{0, 0, 1}, false, false})
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -289,7 +289,7 @@ func TestNativeActionNonIdentityDifferential(t *testing.T) {
 	}
 }
 
-func nativeRemapLegacyMode(state *DocumentStateData, permutation []uint16, dropRetiredOwnership bool) error {
+func nativeRemapLegacyMode(state *DocumentStateData, permutation []Index, dropRetiredOwnership bool) error {
 	data, present, err := NativeActions(*state)
 	if err != nil || !present {
 		return err
@@ -316,7 +316,7 @@ func nativeRemapLegacyMode(state *DocumentStateData, permutation []uint16, dropR
 		}
 		next := make([]map[string]json.RawMessage, 0, len(rows))
 		for _, row := range rows {
-			var object uint16
+			var object Index
 			if err := json.Unmarshal(row["Object"], &object); err != nil || int(object) >= len(permutation) {
 				return fmt.Errorf("sav: current action object exceeds remap")
 			}
@@ -333,7 +333,7 @@ func nativeRemapLegacyMode(state *DocumentStateData, permutation []uint16, dropR
 				if current == 0 {
 					continue
 				}
-				var player uint16
+				var player Index
 				if err := json.Unmarshal(row["Player"], &player); err != nil || int(player) >= len(permutation) {
 					return fmt.Errorf("sav: current actor Group exceeds remap")
 				}
@@ -349,7 +349,7 @@ func nativeRemapLegacyMode(state *DocumentStateData, permutation []uint16, dropR
 				continue
 			}
 			if name == "EffectWidths" {
-				var actor uint16
+				var actor Index
 				if err := json.Unmarshal(row["Actor"], &actor); err != nil || actor == 0 || int(actor) >= len(permutation) {
 					return fmt.Errorf("sav: current effect width actor exceeds remap")
 				}
@@ -362,7 +362,7 @@ func nativeRemapLegacyMode(state *DocumentStateData, permutation []uint16, dropR
 				if current == 0 {
 					continue
 				}
-				var caster uint16
+				var caster Index
 				if err := json.Unmarshal(row["Caster"], &caster); err != nil || int(caster) >= len(permutation) {
 					return fmt.Errorf("sav: current spell caster exceeds remap")
 				}

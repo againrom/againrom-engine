@@ -13,7 +13,7 @@ import (
 
 // These literal records use only the established detached archive grammar.
 // They do not call the production Item/Effect/Spell projection builders.
-func literalItemRecord(class string, code uint16, count uint32, key uint32, effects []uint16, spell uint16) sav.DocumentRecordData {
+func literalItemRecord(class string, code uint16, count uint32, key uint32, effects []archiveIndex, spell archiveIndex) sav.DocumentRecordData {
 	r := sav.DocumentRecordData{Class: class, Raw: []sav.DocumentRawData{{Name: "Block12", Bytes: []byte{7, 8, 7, 8, 128, 128, 0x71, 0x83, 0, 0, 0, 0}}}, Values: []sav.DocumentValueData{
 		{Name: "RuntimeID", Value: key + 1}, {Name: "T0C", Value: 0}, {Name: "T0E", Value: 0x1234}, {Name: "T08", Value: 8}, {Name: "T18", Value: 0xabcd}, {Name: "T1C", Value: 31}, {Name: "Identity", Value: key}, {Name: "Reference", Value: key},
 		{Name: "F40", Value: uint32(code)}, {Name: "F42", Value: count}, {Name: "F44", Value: 0}, {Name: "F45", Value: 0xa5}, {Name: "F46", Value: 0xb6}, {Name: "F47", Value: 0xc7}, {Name: "F48", Value: 0xd8e9}, {Name: "F4A", Value: 2},
@@ -21,7 +21,7 @@ func literalItemRecord(class string, code uint16, count uint32, key uint32, effe
 	if class == "Weapon" {
 		r.Raw = append(r.Raw, sav.DocumentRawData{Name: "W52", Bytes: make([]byte, 24)}, sav.DocumentRawData{Name: "W6A", Bytes: make([]byte, 22)})
 		r.Values = append(r.Values, sav.DocumentValueData{Name: "W50", Value: 1})
-		r.RefSlots = append(r.RefSlots, sav.DocumentRefsData{Name: "WeaponSpell", Objects: []uint16{spell}})
+		r.RefSlots = append(r.RefSlots, sav.DocumentRefsData{Name: "WeaponSpell", Objects: []archiveIndex{spell}})
 	}
 	slices.SortFunc(r.Values, func(a, b sav.DocumentValueData) int { return strings.Compare(a.Name, b.Name) })
 	return r
@@ -36,7 +36,7 @@ func literalSavedEffectRecord(key uint32) sav.DocumentRecordData {
 	return r
 }
 
-func literalSavedObjectRefs(t *testing.T, r *sav.DocumentRecordData, name string, refs []uint16, counted bool) {
+func literalSavedObjectRefs(t *testing.T, r *sav.DocumentRecordData, name string, refs []archiveIndex, counted bool) {
 	t.Helper()
 	found := false
 	for i := range r.RefSlots {
@@ -78,16 +78,16 @@ func openCurrentItemFixtureApp(t *testing.T, aliases bool, edits ...func(*sav.Do
 			actorIndex = i
 		}
 	}
-	appendRecord := func(r sav.DocumentRecordData) uint16 {
+	appendRecord := func(r sav.DocumentRecordData) archiveIndex {
 		doc.Objects = append(doc.Objects, r)
-		return uint16(len(doc.Objects))
+		return archiveIndex(len(doc.Objects))
 	}
-	var ground []uint16
+	var ground []archiveIndex
 	if aliases {
 		effect := appendRecord(literalSavedEffectRecord(0x510001))
 		spell := appendRecord(sav.DocumentRecordData{Class: "Spell", Values: []sav.DocumentValueData{{Name: "S08", Value: 7}, {Name: "S09", Value: 11}, {Name: "S0A", Value: 1}, {Name: "S0C", Value: 13}, {Name: "This", Value: 0x610001}}})
-		ground = append(ground, appendRecord(literalItemRecord("Weapon", 0x0101, 1, 0x410001, []uint16{effect, effect}, spell)))
-		ground = append(ground, appendRecord(literalItemRecord("Weapon", 0x0102, 1, 0x410002, []uint16{effect}, spell)))
+		ground = append(ground, appendRecord(literalItemRecord("Weapon", 0x0101, 1, 0x410001, []archiveIndex{effect, effect}, spell)))
+		ground = append(ground, appendRecord(literalItemRecord("Weapon", 0x0102, 1, 0x410002, []archiveIndex{effect}, spell)))
 	} else {
 		ground = append(ground, appendRecord(literalItemRecord("Item", 0x0e06, 2, 0x410001, nil, 0)))
 		ground = append(ground, appendRecord(literalItemRecord("Item", 0x0e06, 3, 0x410002, nil, 0)))
@@ -95,8 +95,8 @@ func openCurrentItemFixtureApp(t *testing.T, aliases bool, edits ...func(*sav.Do
 	p1 := appendRecord(literalItemRecord("Item", 0x0e06, 4, 0x420001, nil, 0))
 	p2 := appendRecord(literalItemRecord("Item", 0x0e06, 5, 0x420002, nil, 0))
 	worn := appendRecord(literalItemRecord("Weapon", 0x0101, 1, 0x430001, nil, 0))
-	literalSavedObjectRefs(t, &doc.Objects[actorIndex], "Inventory", []uint16{p1, p2}, true)
-	literalSavedObjectRefs(t, &doc.Objects[actorIndex], "HeldWeapon", []uint16{worn}, false)
+	literalSavedObjectRefs(t, &doc.Objects[actorIndex], "Inventory", []archiveIndex{p1, p2}, true)
+	literalSavedObjectRefs(t, &doc.Objects[actorIndex], "HeldWeapon", []archiveIndex{worn}, false)
 	literalSavedObjectRefs(t, &doc.Objects[doc.World.Sacks[0]-1], "Contents", ground, true)
 	for _, edit := range edits {
 		edit(&doc)
@@ -290,9 +290,9 @@ func TestItemObjects1115HostilePairsAndRemapAreAtomic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	permutation := make([]uint16, len(before.SavedDocument.Document.Objects)+1)
+	permutation := make([]archiveIndex, len(before.SavedDocument.Document.Objects)+1)
 	for i := range permutation {
-		permutation[i] = uint16(i)
+		permutation[i] = archiveIndex(i)
 	}
 	// Late item bounds failure follows valid Sack remaps; no prefix publishes.
 	copy.Items[len(copy.Items)-1].ObjectIndex = 65535
@@ -311,14 +311,14 @@ func TestItemObjects1115HumanoidArmorSlotsExcludeHeldRefs(t *testing.T) {
 		{ID: 11, Owner: sim.SavedObjectOwner{Kind: sim.SavedOwnerActorWorn, Entity: 7, Slot: 2}},
 		{ID: 12, Owner: sim.SavedObjectOwner{Kind: sim.SavedOwnerActorWorn, Entity: 7, Slot: 3}},
 	}}
-	if err := savedCurrentActorItems(state, registry, map[sim.SavedObjectID]uint16{10: 4, 11: 5, 12: 6}); err != nil {
+	if err := savedCurrentActorItems(state, registry, map[sim.SavedObjectID]archiveIndex{10: 4, 11: 5, 12: 6}); err != nil {
 		t.Fatal(err)
 	}
 	r := &state.Document.Objects[0]
 	weapon, _ := savedObjectRefs(r, "HeldWeapon")
 	shield, _ := savedObjectRefs(r, "HeldShield")
 	armor, _ := savedObjectRefs(r, "Worn")
-	if !slices.Equal(weapon, []uint16{4}) || !slices.Equal(shield, []uint16{5}) || !slices.Equal(armor, []uint16{0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0}) {
+	if !slices.Equal(weapon, []archiveIndex{4}) || !slices.Equal(shield, []archiveIndex{5}) || !slices.Equal(armor, []archiveIndex{0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0}) {
 		t.Fatal("held refs leaked into independent armor slots", weapon, shield, armor)
 	}
 }
@@ -334,7 +334,7 @@ func TestItemObjects1115HeldWeaponU68AliasIsNotAmbiguousOwnership(t *testing.T) 
 			if !ok || len(held) != 1 || held[0] == 0 {
 				continue
 			}
-			literalSavedObjectRefs(t, r, "U68", []uint16{held[0]}, false)
+			literalSavedObjectRefs(t, r, "U68", []archiveIndex{held[0]}, false)
 		}
 	})
 	w := f.live.world

@@ -7,7 +7,7 @@ package sav
 // not a whole object/body blob or guessed combat values.
 type DeadWeapon struct {
 	Present                  bool
-	ArchiveIndex             uint16
+	ArchiveIndex             Index
 	Cell, PackedCell         uint16
 	FineX, FineY             uint8
 	PositionU06              uint16

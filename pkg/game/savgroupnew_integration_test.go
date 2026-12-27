@@ -105,11 +105,11 @@ func newGroupLiteral(t *testing.T, f *FrontEnd, duplicateSlot bool, words ...uin
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(doc.Players, []uint16{1, 0, 1, 4, 0, 4}) || len(doc.Objects) != 5 {
+	if !slices.Equal(doc.Players, []archiveIndex{1, 0, 1, 4, 0, 4}) || len(doc.Objects) != 5 {
 		t.Fatal("independent fixture object/alias layout changed", doc.Players, len(doc.Objects))
 	}
 	selector := uint32(10)
-	for i, index := range []uint16{1, 4} {
+	for i, index := range []archiveIndex{1, 4} {
 		p := &doc.Objects[index-1]
 		slot, key := uint32(i+1), []uint32{newGroupLeft1115, newGroupRight1115}[i]
 		if duplicateSlot {
@@ -132,7 +132,7 @@ func newGroupLiteral(t *testing.T, f *FrontEnd, duplicateSlot bool, words ...uin
 		}
 	}
 	for _, row := range []struct {
-		index uint16
+		index archiveIndex
 		key   uint32
 	}{{2, newGroupLeft1115}, {3, newGroupLeft1115}, {5, newGroupRight1115}} {
 		newGroupSetValue1115(t, &doc.Objects[row.index-1], "Reference", row.key)
@@ -280,9 +280,9 @@ func newGroupDocument1115(t *testing.T, f *FrontEnd, want []newGroupWant1115, du
 	if bindings.Unavailable != "" {
 		t.Fatal("bounded native Group producer refused", bindings.Unavailable)
 	}
-	objects, players := map[uint32]uint16{}, map[uint32]uint16{}
+	objects, players := map[uint32]archiveIndex{}, map[uint32]archiveIndex{}
 	sites := make(map[uint32]SnapshotSAVGroupBinding)
-	next := uint16(1)
+	next := archiveIndex(1)
 	for _, player := range []uint32{1, 2} {
 		players[player], next = next, next+1
 		var inline uint32
@@ -299,7 +299,7 @@ func newGroupDocument1115(t *testing.T, f *FrontEnd, want []newGroupWant1115, du
 			}
 		}
 	}
-	if next != 6 || len(doc.Objects) != 5 || !slices.Equal(doc.Players, []uint16{players[1], 0, players[1], players[2], 0, players[2]}) {
+	if next != 6 || len(doc.Objects) != 5 || !slices.Equal(doc.Players, []archiveIndex{players[1], 0, players[1], players[2], 0, players[2]}) {
 		t.Fatal("whole graph encounter reindex/aliases changed", doc.Players, players, objects, len(doc.Objects))
 	}
 	if !bindings.PlayersPresent || !reflect.DeepEqual(bindings.Players, []SnapshotSAVGroupPlayerBinding{{ID: 1, ObjectIndex: players[1]}, {ID: 2, ObjectIndex: players[2]}}) || len(bindings.Groups) != len(want) || len(bindings.Members) != 3 || len(s.SavedDocument.Actors) != 3 {
@@ -353,7 +353,7 @@ func newGroupDocument1115(t *testing.T, f *FrontEnd, want []newGroupWant1115, du
 			if newGroupCount1115(t, g, "Actors") != uint32(len(expected.members)) || actorProjectionValue(t, g, "G1C") != groups[i].Selector || actorProjectionValue(t, g, "G44") != ownerKey || !bytes.Equal(actorProjection1115Raw(t, g, "G3C")[:76], groups[i].AI[:]) {
 				t.Fatal("inline Group count/selector/current AI differs", expected.id)
 			}
-			var refs []uint16
+			var refs []archiveIndex
 			for _, key := range expected.members {
 				refs = append(refs, objects[key])
 			}
@@ -434,7 +434,7 @@ func newGroupSAV1115(t *testing.T, f *FrontEnd, snapshot Snapshot, want []newGro
 	if err != nil || len(graph.Groups) != len(want) || len(graph.Actors) != 3 {
 		t.Fatal("produced SAV graph population", err, graph)
 	}
-	keys := make(map[uint16]uint32)
+	keys := make(map[archiveIndex]uint32)
 	for _, actor := range graph.Actors {
 		keys[actor.ArchiveIndex] = actor.Identity
 		order, exists := orders[actor.Identity]

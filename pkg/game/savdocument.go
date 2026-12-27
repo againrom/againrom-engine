@@ -110,7 +110,7 @@ type SnapshotSAVDocument struct {
 // retires all of its edges; it must never resurrect the imported actor.
 type SnapshotSAVActor struct {
 	EntityID    sim.EntityID
-	ObjectIndex uint16
+	ObjectIndex archiveIndex
 	Retired     bool
 	// tookTarget is that LOAD gave the actor its record's U5C as the attack
 	// target: the link is then the World's to write (keepLoadedActionLinks).
@@ -147,7 +147,7 @@ func cloneSavedDocument(src *SnapshotSAVDocument, allowCurrentSackDrift ...bool)
 		return nil, fmt.Errorf("saved mission SAV document has no world")
 	}
 	actors := slices.Clone(src.Actors)
-	seenObjects := make(map[uint16]bool, len(actors))
+	seenObjects := make(map[archiveIndex]bool, len(actors))
 	for i, actor := range actors {
 		if i > 0 && actors[i-1].EntityID >= actor.EntityID || actor.ObjectIndex == 0 || int(actor.ObjectIndex) > len(doc.Objects) || seenObjects[actor.ObjectIndex] {
 			return nil, fmt.Errorf("saved SAV document has ambiguous actor bindings")
@@ -425,8 +425,8 @@ func sortSavedActors(actors []SnapshotSAVActor) {
 // savedActorBindings binds each imported actor of world to its document
 // object by the exact import origin, and returns the origins by archive
 // index.
-func savedActorBindings(world *sim.World, origins []sav.DocumentObjectOrigin) ([]SnapshotSAVActor, map[uint16]uint16, error) {
-	byArchive := make(map[uint16]uint16, len(origins))
+func savedActorBindings(world *sim.World, origins []sav.DocumentObjectOrigin) ([]SnapshotSAVActor, map[archiveIndex]archiveIndex, error) {
+	byArchive := make(map[archiveIndex]archiveIndex, len(origins))
 	for _, origin := range origins {
 		if origin.ArchiveIndex == 0 || origin.ObjectIndex == 0 || byArchive[origin.ArchiveIndex] != 0 {
 			return nil, nil, fmt.Errorf("SAV document has an ambiguous import origin")

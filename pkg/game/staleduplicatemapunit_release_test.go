@@ -58,7 +58,7 @@ func TestReleaseResumeStaleDuplicateMapUnitID(t *testing.T) {
 				}
 			}
 		}
-		got, owned := map[uint16]bool{}, 0
+		got, owned := map[archiveIndex]bool{}, 0
 		for _, e := range ms.World.Entities() {
 			if e.SourceBinding.ArchiveIndex == 0 || got[e.SourceBinding.ArchiveIndex] {
 				continue

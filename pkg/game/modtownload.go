@@ -228,7 +228,7 @@ func goneModItem(doc *sav.DocumentData, object int, party []mapload.PartyMember,
 	if graph == nil || len(chars) != len(party) {
 		return modLostItem{}, false
 	}
-	ref := uint16(object + 1)
+	ref := archiveIndex(object + 1)
 	for i, c := range chars {
 		at := int(c.ArchiveIndex) - 1
 		if at < 0 || at >= len(doc.Objects) {
@@ -243,7 +243,7 @@ func goneModItem(doc *sav.DocumentData, object int, party []mapload.PartyMember,
 		if k := slices.Index(pack, ref); err == nil && k >= 0 && k < len(root.Pack) {
 			return modLostItem{member: party[i].ID, id: root.Pack[k]}, true
 		}
-		equipment, err := readSavEquipment(r, cityTopologyEquipment, func(field string) ([]uint16, bool, error) { return cityTopologyRefs(r, field) })
+		equipment, err := readSavEquipment(r, cityTopologyEquipment, func(field string) ([]archiveIndex, bool, error) { return cityTopologyRefs(r, field) })
 		if err != nil {
 			continue
 		}

@@ -12,10 +12,10 @@ func reverseDocumentIndices(t *testing.T, source DocumentData) DocumentData {
 	t.Helper()
 	_, out := documentDataGobCopy(t, source)
 	count := len(out.Objects)
-	refs := func(ids []uint16) {
+	refs := func(ids []Index) {
 		for i, id := range ids {
 			if id != 0 {
-				ids[i] = uint16(count + 1 - int(id))
+				ids[i] = Index(count + 1 - int(id))
 			}
 		}
 	}
@@ -76,7 +76,7 @@ func TestDocumentReindex1115ExplicitOwnedPermutation(t *testing.T) {
 				t.Fatal("bad permutation extent or null mapping", permutation)
 			}
 			for old := 1; old < len(permutation); old++ {
-				if permutation[old] != uint16(len(want.Objects)+1-old) {
+				if permutation[old] != Index(len(want.Objects)+1-old) {
 					t.Fatal("not the independently expected inverse permutation", permutation)
 				}
 			}
@@ -127,10 +127,10 @@ func TestDocumentReindex1115ChangedInlineMembership(t *testing.T) {
 	actor := *documentRecordByClass(t, &duplicate, "Human")
 	actor.Texts[0].Value = "second actor"
 	d.Objects = append(d.Objects, actor)
-	newActor := uint16(len(d.Objects))
+	newActor := Index(len(d.Objects))
 	p := documentRecordByClass(t, &d, "Player")
 	oldActor := (*documentRefsForField(t, &p.Groups[0], "Actors"))[0]
-	*documentRefsForField(t, &p.Groups[0], "Actors") = []uint16{newActor, 0, oldActor, newActor}
+	*documentRefsForField(t, &p.Groups[0], "Actors") = []Index{newActor, 0, oldActor, newActor}
 	*documentCountForField(t, &p.Groups[0], "Actors") = 4
 	*documentCountForField(t, p, "Actors") = 4
 	requireCurrentActionReindex(t, d, oldActor, newActor)
@@ -145,15 +145,15 @@ func TestDocumentReindex1115ChangedInlineMembership(t *testing.T) {
 		t.Fatal("membership did not control first encounter", permutation)
 	}
 	for old := int(oldActor) + 1; old < int(newActor); old++ {
-		if permutation[old] != uint16(old+1) {
+		if permutation[old] != Index(old+1) {
 			t.Fatal("later object binding did not move", old, permutation)
 		}
 	}
 	p = documentRecordByClass(t, &got, "Player")
-	if refs := *documentRefsForField(t, &p.Groups[0], "Actors"); !reflect.DeepEqual(refs, []uint16{2, 0, 3, 2}) {
+	if refs := *documentRefsForField(t, &p.Groups[0], "Actors"); !reflect.DeepEqual(refs, []Index{2, 0, 3, 2}) {
 		t.Fatal("membership order/null/alias changed", refs)
 	}
-	if !reflect.DeepEqual(got.DeadActors, []uint16{3, 3}) || got.Objects[1].Texts[0].Value != "second actor" || got.Objects[2].Texts[0].Value == "second actor" {
+	if !reflect.DeepEqual(got.DeadActors, []Index{3, 3}) || got.Objects[1].Texts[0].Value != "second actor" || got.Objects[2].Texts[0].Value == "second actor" {
 		t.Fatal("cross-root aliases or distinct actors conflated")
 	}
 	if _, err := EncodeDocumentData(got); err != nil {

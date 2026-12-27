@@ -50,7 +50,7 @@ func TestSavedCastsOfReadsEachStageOfACast(t *testing.T) {
 		r := &sav.DocumentRecordData{Class: "Human", Values: []sav.DocumentValueData{
 			{Name: "U60", Value: 31}, {Name: "U61", Value: 32}, {Name: "U64", Value: tc.spell}, {Name: "U6C", Value: tc.count}, {Name: "U136"}}}
 		if tc.item {
-			r.RefSlots = []sav.DocumentRefsData{{Name: "U68", Objects: []uint16{12}}}
+			r.RefSlots = []sav.DocumentRefsData{{Name: "U68", Objects: []archiveIndex{12}}}
 		}
 		casts, wait := savedCastsOf(r, 7, tc.command, tc.action, tc.phase, order, nil, &savedCastSources{spells: map[uint32]uint32{key: 3}})
 		if !slices.Equal(casts, tc.want) || wait != tc.wait {

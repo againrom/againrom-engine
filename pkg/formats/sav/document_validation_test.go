@@ -37,7 +37,7 @@ func aliasDocumentCopyRaw(data *DocumentData) {
 	}
 }
 
-func documentCopyOperation(data DocumentData, reindex bool) (DocumentData, []uint16, error) {
+func documentCopyOperation(data DocumentData, reindex bool) (DocumentData, []Index, error) {
 	if reindex {
 		return ReindexDocumentData(data)
 	}
@@ -120,10 +120,10 @@ func TestDocumentCopyRawValidationFailureKeepsInput(t *testing.T) {
 
 // This is the owning validation route before transient raw borrowing. Its
 // output uses the same detached copier; the separate Record oracle owns values.
-func documentCopyOwnedValidation(data DocumentData, reindex bool) (DocumentData, []uint16, error) {
-	var permutation []uint16
+func documentCopyOwnedValidation(data DocumentData, reindex bool) (DocumentData, []Index, error) {
+	var permutation []Index
 	if reindex {
-		permutation = make([]uint16, len(data.Objects)+1)
+		permutation = make([]Index, len(data.Objects)+1)
 	}
 	d, err := saveDocumentFromDataIndexed(data, permutation)
 	if err != nil {
@@ -142,7 +142,7 @@ func documentCopyOwnedValidation(data DocumentData, reindex bool) (DocumentData,
 }
 
 var documentValidationSink DocumentData
-var documentValidationPermutationSink []uint16
+var documentValidationPermutationSink []Index
 
 func TestDocumentCopyAvoidsRepeatedRawAllocation(t *testing.T) {
 	data := documentDataFixture(t)
@@ -168,7 +168,7 @@ func TestDocumentCopyAvoidsRepeatedRawAllocation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, operation := range []func(DocumentData, bool) (DocumentData, []uint16, error){documentCopyOwnedValidation, documentCopyOperation} {
+			for _, operation := range []func(DocumentData, bool) (DocumentData, []Index, error){documentCopyOwnedValidation, documentCopyOperation} {
 				got, permutation, err := operation(data, reindex)
 				if err != nil || !reflect.DeepEqual(got, want) || !reflect.DeepEqual(permutation, wantPermutation) {
 					t.Fatal("allocation routes differ from the whole Record oracle", err)
@@ -179,7 +179,7 @@ func TestDocumentCopyAvoidsRepeatedRawAllocation(t *testing.T) {
 					t.Fatal("allocation routes differ in full SAV bytes", gotErr, wantErr)
 				}
 			}
-			measure := func(operation func(DocumentData, bool) (DocumentData, []uint16, error)) float64 {
+			measure := func(operation func(DocumentData, bool) (DocumentData, []Index, error)) float64 {
 				return testing.AllocsPerRun(20, func() {
 					var err error
 					documentValidationSink, documentValidationPermutationSink, err = operation(data, reindex)

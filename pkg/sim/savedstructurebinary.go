@@ -13,13 +13,14 @@ const savedStructureCellLen = 9
 
 func (w *World) appendSavedStructureSection(b []byte) []byte {
 	start := len(b)
+	wide := wideArchiveForm(b)
 	if w.hasSavedStructures {
 		b = binary.LittleEndian.AppendUint32(b, uint32(len(w.savedStructures)))
 		for _, s := range w.savedStructures {
 			b = binary.LittleEndian.AppendUint32(b, uint32(s.ID))
 			b = append(b, byte(s.Class))
 			b = binary.LittleEndian.AppendUint32(b, s.SourceKey)
-			b = binary.LittleEndian.AppendUint16(b, s.ArchiveIndex)
+			b = appendArchiveIndex(b, s.ArchiveIndex, wide)
 			b = binary.LittleEndian.AppendUint32(b, s.AuthoredID)
 			b = binary.LittleEndian.AppendUint32(b, s.AuthoredIndex)
 			flag := byte(0)
@@ -91,7 +92,12 @@ func splitSavedStructureSection(data []byte) (body []byte, present bool, source 
 		s := &source[i]
 		s.ID = StructureID(r.u32())
 		s.Class = SavedStructureClass(r.u8())
-		s.SourceKey, s.ArchiveIndex = r.u32(), r.u16()
+		s.SourceKey = r.u32()
+		if wideArchiveForm(data) {
+			s.ArchiveIndex = r.u32()
+		} else {
+			s.ArchiveIndex = archiveIndex(r.u16())
+		}
 		s.AuthoredID, s.AuthoredIndex, s.HasAuthored = r.u32(), r.u32(), r.flag()
 		copy(s.Position[:], r.take(12))
 		s.RuntimeID, s.Token0C, s.Token0E, s.Token18 = r.u32(), uint16(r.u8()), r.u16(), r.u16()

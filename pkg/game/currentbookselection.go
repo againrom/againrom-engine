@@ -13,7 +13,7 @@ func currentBookSelectionRecord(doc *sav.DocumentData, actions *currentActionDat
 	if row.Current == nil || row.Current.AdmittedBookSpell == 0 {
 		return nil, nil
 	}
-	var object uint16
+	var object archiveIndex
 	for _, binding := range actions.Bindings {
 		if binding.ID == row.Entity && !binding.Structure && !binding.Missing {
 			object = binding.Object

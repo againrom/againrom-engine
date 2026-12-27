@@ -54,7 +54,7 @@ func TestSavedSpellbook1096SparseAliasesAndDetachedValues(t *testing.T) {
 	if chars[0].KnownSpells() != 1<<4|1<<28 || chars[1].KnownSpells() != 1<<4 {
 		t.Fatalf("character-owned membership = %#x, %#x", chars[0].KnownSpells(), chars[1].KnownSpells())
 	}
-	first := SavedSpell{Slot: 4, ID: 4, Range: 19, Defensive: 1, ManaCost: 347, ArchiveIndex: alias, Key: 0x11223304}
+	first := SavedSpell{Slot: 4, ID: 4, Range: 19, Defensive: 1, ManaCost: 347, ArchiveIndex: Index(alias), Key: 0x11223304}
 	if !reflect.DeepEqual(chars[0].Spells[0], first) || !reflect.DeepEqual(chars[1].Spells[0], first) {
 		t.Fatalf("alias lost typed fields: %+v %+v", chars[0].Spells, chars[1].Spells)
 	}

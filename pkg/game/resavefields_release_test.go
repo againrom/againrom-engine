@@ -39,7 +39,7 @@ func tokenReferenceCensus(d *sav.DocumentData) (kept, missed map[string]int) {
 // record.
 func humanLoadWords(t *testing.T, d *sav.DocumentData) (map[uint32]uint32, map[uint32]bool) {
 	t.Helper()
-	dead := map[uint16]bool{}
+	dead := map[archiveIndex]bool{}
 	for _, root := range d.DeadActors {
 		dead[root] = true
 	}
@@ -54,7 +54,7 @@ func humanLoadWords(t *testing.T, d *sav.DocumentData) (map[uint32]uint32, map[u
 		if err1 != nil || err2 != nil {
 			t.Fatalf("Human #%d without Identity or U90", i+1)
 		}
-		words[key], deadKeys[key] = load, dead[uint16(i+1)]
+		words[key], deadKeys[key] = load, dead[archiveIndex(i+1)]
 	}
 	return words, deadKeys
 }

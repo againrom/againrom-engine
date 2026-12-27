@@ -24,7 +24,7 @@ type SnapshotSAVActorEffects struct {
 type SnapshotSAVActorEffect struct {
 	Entity      sim.EntityID
 	Spell       uint16
-	ObjectIndex uint16
+	ObjectIndex archiveIndex
 }
 
 // actorEffectKey names effect Nth, from 0, among those of one spell on one
@@ -148,7 +148,7 @@ func attachOriginalActorEffects(ms *Mission, state *SnapshotSAVDocument) error {
 // retainedDeadEffectOwner reports whether object, holding Effects refs, is a
 // dead record whose Effects stay unexecuted (retainedDeadEffects): attached is
 // false and the loaded supplement records no live attachment on it.
-func retainedDeadEffectOwner(doc *sav.DocumentData, object uint16, refs []uint16, attached bool, live *liveEffectReader) bool {
+func retainedDeadEffectOwner(doc *sav.DocumentData, object archiveIndex, refs []archiveIndex, attached bool, live *liveEffectReader) bool {
 	if len(refs) == 0 || attached {
 		return false
 	}
@@ -163,10 +163,10 @@ func retainedDeadEffectOwner(doc *sav.DocumentData, object uint16, refs []uint16
 type liveEffectReader struct {
 	doc  *sav.DocumentData
 	read bool
-	live map[uint16]bool
+	live map[archiveIndex]bool
 }
 
-func (r *liveEffectReader) holds(object uint16) bool {
+func (r *liveEffectReader) holds(object archiveIndex) bool {
 	if !r.read {
 		r.live, _ = liveEffectObjects(r.doc)
 		r.read = true
@@ -178,7 +178,7 @@ func (r *liveEffectReader) holds(object uint16) bool {
 // attachments on: each EffectCasters target joined to its record through the
 // supplement's actor bindings, the saved ID namespace the World restores. An
 // original SAV records none.
-func liveEffectObjects(doc *sav.DocumentData) (map[uint16]bool, error) {
+func liveEffectObjects(doc *sav.DocumentData) (map[archiveIndex]bool, error) {
 	a, err := readCurrentActions(doc)
 	if err != nil || a == nil {
 		return nil, err
@@ -187,7 +187,7 @@ func liveEffectObjects(doc *sav.DocumentData) (map[uint16]bool, error) {
 	for _, c := range a.Actions.EffectCasters {
 		targets[c.Target] = true
 	}
-	out := map[uint16]bool{}
+	out := map[archiveIndex]bool{}
 	for _, b := range a.Bindings {
 		if !b.Structure && !b.Missing && b.Object != 0 && targets[b.ID] {
 			out[b.Object] = true
@@ -203,11 +203,11 @@ func cloneSavedActorEffects(src *SnapshotSAVActorEffects, doc *sav.DocumentData,
 	if src.Version != 1 || doc == nil || len(src.Rows) > len(actors)*29+len(doc.Objects) || len(src.Unavailable) > 600 || strings.ContainsRune(src.Unavailable, 0) {
 		return nil, fmt.Errorf("invalid saved actor-effect metadata")
 	}
-	byActor := map[sim.EntityID]uint16{}
+	byActor := map[sim.EntityID]archiveIndex{}
 	for _, a := range actors {
 		byActor[a.EntityID] = a.ObjectIndex
 	}
-	objects := map[uint16]bool{}
+	objects := map[archiveIndex]bool{}
 	incoming := savedDocumentIncoming(doc)
 	for _, row := range src.Rows {
 		index, found := byActor[row.Entity]
@@ -257,7 +257,7 @@ func cloneSavedActorEffects(src *SnapshotSAVActorEffects, doc *sav.DocumentData,
 	return savedMetaClone(src)
 }
 
-func remapSavedActorEffects(state *SnapshotSAVDocument, permutation []uint16) error {
+func remapSavedActorEffects(state *SnapshotSAVDocument, permutation []archiveIndex) error {
 	if state.ActorEffects == nil {
 		return nil
 	}
@@ -331,7 +331,7 @@ func projectSavedActorEffects(state *SnapshotSAVDocument, world *sim.World) erro
 	if err != nil {
 		return err
 	}
-	actors := map[sim.EntityID]uint16{}
+	actors := map[sim.EntityID]archiveIndex{}
 	for _, a := range next.Actors {
 		actors[a.EntityID] = a.ObjectIndex
 	}
@@ -352,11 +352,11 @@ func projectSavedActorEffects(state *SnapshotSAVDocument, world *sim.World) erro
 			next.ActorEffects.Unavailable = err.Error()
 			continue
 		}
-		if len(next.Document.Objects) >= 65534 {
+		if len(next.Document.Objects) >= sav.MaxArchiveIndex {
 			return fmt.Errorf("new actor Effect exceeds archive object limit")
 		}
 		next.Document.Objects = append(next.Document.Objects, record)
-		child := uint16(len(next.Document.Objects))
+		child := archiveIndex(len(next.Document.Objects))
 		owner := &next.Document.Objects[index-1]
 		refs, _ := savedObjectRefs(owner, "Effects")
 		savedObjectSetRefs(owner, "Effects", append(slices.Clone(refs), child), true)
@@ -367,7 +367,7 @@ func projectSavedActorEffects(state *SnapshotSAVDocument, world *sim.World) erro
 		}
 		created = true
 	}
-	var retired []uint16
+	var retired []archiveIndex
 	keys := next.ActorEffects.keys()
 	for i := range next.ActorEffects.Rows {
 		row := &next.ActorEffects.Rows[i]
@@ -386,7 +386,7 @@ func projectSavedActorEffects(state *SnapshotSAVDocument, world *sim.World) erro
 		}
 		if !found {
 			refs, _ := savedObjectRefs(actor, "Effects")
-			refs = slices.DeleteFunc(slices.Clone(refs), func(index uint16) bool { return index == row.ObjectIndex })
+			refs = slices.DeleteFunc(slices.Clone(refs), func(index archiveIndex) bool { return index == row.ObjectIndex })
 			savedObjectSetRefs(actor, "Effects", refs, true)
 			retired = append(retired, row.ObjectIndex)
 			row.ObjectIndex = 0

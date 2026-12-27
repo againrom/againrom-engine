@@ -34,7 +34,7 @@ func leashWorld(t *testing.T, hero cell, cells []cell, ai func(*SavedGroup)) *Wo
 		m := engFighter(id, leashSlot, c.x, c.y)
 		m.Group, m.ScanRange, m.HP, m.MaxHP, m.Speed = 1, leashSight, 400, 400, leashSpeed
 		ents = append(ents, m)
-		guard.Members = append(guard.Members, SavedGroupMember{Archive: uint16(2 + k), Entity: id, Bound: true})
+		guard.Members = append(guard.Members, SavedGroupMember{Archive: archiveIndex(2 + k), Entity: id, Bound: true})
 	}
 	rel := engRel(t, [3]uint32{leashSlot, SelfSlot, 1}, [3]uint32{SelfSlot, leashSlot, 2})
 	w, err := NewRelatedWorld(1, engBounds, ModeCanonical, Terrain{}, ents, secondGameScript(t, nil, nil, nil), rel)

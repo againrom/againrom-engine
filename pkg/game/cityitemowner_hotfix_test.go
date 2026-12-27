@@ -21,7 +21,7 @@ func TestCityHeldItemStaleOwnerTakesTheHolderPlayer(t *testing.T) {
 		record("Weapon", value("Identity", 0x1000005), value("Reference", 0x1000002)),
 		record("Armor", value("Identity", 0x1000006), value("Reference", 0x2c1ed70)),
 	}}
-	rebindCityItemOwners(&doc, 2, []uint16{3, 0, 4, 5})
+	rebindCityItemOwners(&doc, 2, []archiveIndex{3, 0, 4, 5})
 	for index, want := range map[int]uint32{3: 0x1000001, 4: 0, 5: 0x1000002, 6: 0x2c1ed70} {
 		if got, _ := savedStructureValue(&doc.Objects[index-1], "Reference"); got != want {
 			t.Errorf("object %d Reference %#x, want %#x", index, got, want)

@@ -229,12 +229,12 @@ func cityGraftFixture(t *testing.T, retained bool) sav.DocumentData {
 	return doc
 }
 
-func cityGraftNamed(t *testing.T, doc *sav.DocumentData, name string) uint16 {
+func cityGraftNamed(t *testing.T, doc *sav.DocumentData, name string) archiveIndex {
 	t.Helper()
 	for i, r := range doc.Objects {
 		for _, field := range r.Texts {
 			if field.Name == "Name" && field.Value == name {
-				return uint16(i + 1)
+				return archiveIndex(i + 1)
 			}
 		}
 	}
@@ -253,7 +253,7 @@ func cityGraftRaw(t *testing.T, r *sav.DocumentRecordData, name string) []byte {
 	return nil
 }
 
-func cityGraftRefs(t *testing.T, r *sav.DocumentRecordData, name string) []uint16 {
+func cityGraftRefs(t *testing.T, r *sav.DocumentRecordData, name string) []archiveIndex {
 	t.Helper()
 	for _, field := range r.RefSlots {
 		if field.Name == name {

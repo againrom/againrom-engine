@@ -170,7 +170,7 @@ func TestSaveKeepsWhatPlayLeft(t *testing.T) {
 // Players' lists, whichever holder took the map unit's own entity.
 func TestSavedNumberNamesItsLastHolder(t *testing.T) {
 	m := &alm.Map{Units: []alm.Unit{{UnitID: 22, ClassID: 80, Owner: 3}}}
-	holder := func(index uint16, off int, number uint16, dead bool) sav.ActorRecord {
+	holder := func(index archiveIndex, off int, number uint16, dead bool) sav.ActorRecord {
 		a := registrySource(index, off, number)
 		a.DeadList = dead
 		return a

@@ -71,7 +71,7 @@ func setNativeActionsOwnedOracle(state *DocumentStateData, value []byte) error {
 	return nil
 }
 
-func remapNativeActionsOwnedOracle(state *DocumentStateData, permutation []uint16, dropRetiredOwnership bool) error {
+func remapNativeActionsOwnedOracle(state *DocumentStateData, permutation []Index, dropRetiredOwnership bool) error {
 	data, present, err := nativeActionsOwnedOracle(*state)
 	if err != nil || !present {
 		return err
@@ -114,7 +114,7 @@ func remapNativeActionsOwnedOracle(state *DocumentStateData, permutation []uint1
 		}
 		next := make([]map[string]json.RawMessage, 0, len(rows))
 		for _, row := range rows {
-			var object uint16
+			var object Index
 			if err := json.Unmarshal(row["Object"], &object); err != nil || int(object) >= len(permutation) {
 				return fmt.Errorf("sav: current action object exceeds remap")
 			}
@@ -131,7 +131,7 @@ func remapNativeActionsOwnedOracle(state *DocumentStateData, permutation []uint1
 				if current == 0 {
 					continue
 				}
-				var player uint16
+				var player Index
 				if err := json.Unmarshal(row["Player"], &player); err != nil || int(player) >= len(permutation) {
 					return fmt.Errorf("sav: current actor Group exceeds remap")
 				}
@@ -147,7 +147,7 @@ func remapNativeActionsOwnedOracle(state *DocumentStateData, permutation []uint1
 				continue
 			}
 			if name == "EffectWidths" {
-				var actor uint16
+				var actor Index
 				if err := json.Unmarshal(row["Actor"], &actor); err != nil || actor == 0 || int(actor) >= len(permutation) {
 					return fmt.Errorf("sav: current effect width actor exceeds remap")
 				}
@@ -160,7 +160,7 @@ func remapNativeActionsOwnedOracle(state *DocumentStateData, permutation []uint1
 				if current == 0 {
 					continue
 				}
-				var caster uint16
+				var caster Index
 				if err := json.Unmarshal(row["Caster"], &caster); err != nil || int(caster) >= len(permutation) {
 					return fmt.Errorf("sav: current spell caster exceeds remap")
 				}
@@ -214,7 +214,7 @@ func remapNativeActionsOwnedOracle(state *DocumentStateData, permutation []uint1
 	return nil
 }
 
-func remapPendingActionsOwnedOracle(raw json.RawMessage, permutation []uint16) (json.RawMessage, error) {
+func remapPendingActionsOwnedOracle(raw json.RawMessage, permutation []Index) (json.RawMessage, error) {
 	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
 		return raw, nil
 	}
@@ -227,7 +227,7 @@ func remapPendingActionsOwnedOracle(raw json.RawMessage, permutation []uint16) (
 		if err := json.Unmarshal(raw, &binding); err != nil {
 			return nil, fmt.Errorf("sav: invalid pending endpoint")
 		}
-		var object uint16
+		var object Index
 		var missing bool
 		if err := json.Unmarshal(binding["Object"], &object); err != nil || int(object) >= len(permutation) {
 			return nil, fmt.Errorf("sav: pending endpoint exceeds remap")
@@ -441,7 +441,7 @@ func clearNativeViewRemaps() {
 	nativeRemaps.mu.Unlock()
 }
 
-func nativeActionsViewRemapDifferential(t *testing.T, state DocumentStateData, permutation []uint16, city bool) {
+func nativeActionsViewRemapDifferential(t *testing.T, state DocumentStateData, permutation []Index, city bool) {
 	t.Helper()
 	clearNativeViewRemaps()
 	before := nativeRemapCopyState(state)
@@ -498,7 +498,7 @@ func TestNativeActionPrivateViewRemapMatchesOwnedRemap(t *testing.T) {
 	for _, payload := range payloads {
 		fixtures = append(fixtures, nativeActionsViewFixture{payload.name, nativeActionsOwnedState(t, []byte(payload.payload))})
 	}
-	permutations := [][]uint16{nil, {1}, {0}, {0, 1, 2, 3}, {0, 2, 1, 3}, {0, 0, 1, 2}}
+	permutations := [][]Index{nil, {1}, {0}, {0, 1, 2, 3}, {0, 2, 1, 3}, {0, 0, 1, 2}}
 	for _, fixture := range fixtures {
 		for _, city := range []bool{false, true} {
 			for i, permutation := range permutations {

@@ -11,18 +11,18 @@ import (
 )
 
 type currentCityActorGraft struct {
-	Source, Current    uint16
+	Source, Current    archiveIndex
 	RetainedHumanTails bool
 }
 
 type currentCityPlayerGraft struct {
-	Source, Current uint16
+	Source, Current archiveIndex
 }
 
 // documentIdentities is the object index of each nonzero key only one record
 // of doc holds in the field name.
-func documentIdentities(doc sav.DocumentData, name string) map[uint32]uint16 {
-	indices, duplicates := map[uint32]uint16{}, map[uint32]bool{}
+func documentIdentities(doc sav.DocumentData, name string) map[uint32]archiveIndex {
+	indices, duplicates := map[uint32]archiveIndex{}, map[uint32]bool{}
 	for i, record := range doc.Objects {
 		key, err := savedStructureValue(&record, name)
 		if err != nil || key == 0 {
@@ -31,7 +31,7 @@ func documentIdentities(doc sav.DocumentData, name string) map[uint32]uint16 {
 		if indices[key] != 0 {
 			duplicates[key] = true
 		}
-		indices[key] = uint16(i + 1)
+		indices[key] = archiveIndex(i + 1)
 	}
 	for key := range duplicates {
 		delete(indices, key)
@@ -84,7 +84,7 @@ func graftSnapshotCityResidue(current sav.DocumentData, snapshot Snapshot) (sav.
 		currentCounts[p.ID]++
 	}
 	var actors []currentCityActorGraft
-	playerSources, ambiguous := map[uint16]uint16{}, map[uint16]bool{}
+	playerSources, ambiguous := map[archiveIndex]archiveIndex{}, map[archiveIndex]bool{}
 	for i, p := range snapshot.Party {
 		b, ok := byParty[p.ID]
 		if !ok || p.ID == "" || counts[p.ID] != 1 || currentCounts[p.ID] != 1 {
@@ -238,8 +238,8 @@ func graftCurrentCityResidue(current, retained sav.DocumentData, actors []curren
 	if doc.World != nil {
 		return sav.DocumentData{}, fmt.Errorf("city residue requires a city current graph")
 	}
-	memo, used := map[uint16]bool{}, map[uint16]bool{}
-	bind := func(from, to uint16, player bool) error {
+	memo, used := map[archiveIndex]bool{}, map[archiveIndex]bool{}
+	bind := func(from, to archiveIndex, player bool) error {
 		if from == 0 || int(from) > len(retained.Objects) || to == 0 || int(to) > len(doc.Objects) {
 			return fmt.Errorf("city residue binding is outside its document")
 		}

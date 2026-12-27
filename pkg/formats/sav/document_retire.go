@@ -16,7 +16,7 @@ import (
 // Numeric Token keys and cell payload keys are not archive references and are
 // never rewritten. Native LOAD, Clone and Encode remain strict and unchanged.
 // On any failure the input is untouched and both returned values are empty.
-func RetireDocumentData(data DocumentData, retired []uint16) (DocumentData, []uint16, error) {
+func RetireDocumentData(data DocumentData, retired []Index) (DocumentData, []Index, error) {
 	if len(data.Objects) > maxDocumentDataObjects || len(retired) > len(data.Objects) {
 		return DocumentData{}, nil, fmt.Errorf("sav: document retirement count exceeds bound")
 	}
@@ -44,7 +44,7 @@ func RetireDocumentData(data DocumentData, retired []uint16) (DocumentData, []ui
 	// Preserve actual root encounter order before visiting disconnected records.
 	// A noncanonical Objects order is not an archive traversal: starting there
 	// could falsely reject a valid depth boundary whose aliases were seen first.
-	rootLists := [][]uint16{data.Players, data.DeadActors}
+	rootLists := [][]Index{data.Players, data.DeadActors}
 	if w := data.World; w != nil {
 		rootLists = append(rootLists, w.Buildings, w.Effects, w.Sacks)
 	}
@@ -69,19 +69,19 @@ func RetireDocumentData(data DocumentData, retired []uint16) (DocumentData, []ui
 	if err := validateDocumentArchive(&archiveDocument{players: forest}); err != nil {
 		return DocumentData{}, nil, err
 	}
-	compact := make([]uint16, len(data.Objects)+1)
-	var count uint16
+	compact := make([]Index, len(data.Objects)+1)
+	var count Index
 	for i := range data.Objects {
 		if !removed[i+1] {
 			count++
 			compact[i+1] = count
 		}
 	}
-	refs := func(ids []uint16) ([]uint16, error) {
-		if len(ids) > maxListElements {
+	refs := func(ids []Index) ([]Index, error) {
+		if len(ids) > MaxArchiveIndex {
 			return nil, fmt.Errorf("sav: document retirement reference count exceeds bound")
 		}
-		out := make([]uint16, len(ids))
+		out := make([]Index, len(ids))
 		for i, id := range ids {
 			if int(id) >= len(compact) || id != 0 && compact[id] == 0 {
 				return nil, fmt.Errorf("sav: surviving document reference %d is unknown or retired", id)
@@ -131,7 +131,7 @@ func RetireDocumentData(data DocumentData, retired []uint16) (DocumentData, []ui
 		}
 		next.Objects = append(next.Objects, out)
 	}
-	lists := []*[]uint16{&next.Players, &next.DeadActors}
+	lists := []*[]Index{&next.Players, &next.DeadActors}
 	if data.World != nil {
 		world := *data.World
 		next.World = &world

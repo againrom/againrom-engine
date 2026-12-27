@@ -16,7 +16,7 @@ func savedDiaryRecords(state *SnapshotSAVDocument, world *sim.World) (map[sim.Sa
 	out := map[sim.SavedDiaryOwner]*sav.DocumentRecordData{}
 	// Every Player's own Diary: the local Player's, and another Player's by
 	// its current identity. A root no current Player names has no owner.
-	identities := map[uint16]uint32{}
+	identities := map[archiveIndex]uint32{}
 	for _, root := range currentPlayerRoots(state) {
 		identities[root.ObjectIndex] = root.ID
 	}
@@ -31,7 +31,7 @@ func savedDiaryRecords(state *SnapshotSAVDocument, world *sim.World) (map[sim.Sa
 		}
 		owner := sim.SavedDiaryOwner{Player: true}
 		if participant != 0 {
-			if owner = (sim.SavedDiaryOwner{PlayerID: identities[uint16(i+1)]}); owner.PlayerID == 0 {
+			if owner = (sim.SavedDiaryOwner{PlayerID: identities[archiveIndex(i+1)]}); owner.PlayerID == 0 {
 				continue
 			}
 		}
@@ -49,7 +49,7 @@ func savedDiaryRecords(state *SnapshotSAVDocument, world *sim.World) (map[sim.Sa
 		if slices.ContainsFunc(actors, func(b SnapshotSAVActor) bool { return b.EntityID == d.ID }) {
 			continue
 		}
-		var index uint16
+		var index archiveIndex
 		for i := range state.Document.Objects {
 			r := &state.Document.Objects[i]
 			if r.Class != savedActorClass(d.Source.Class) {
@@ -60,7 +60,7 @@ func savedDiaryRecords(state *SnapshotSAVDocument, world *sim.World) (map[sim.Sa
 				if index != 0 {
 					return nil, fmt.Errorf("dead Diary owner has ambiguous identity")
 				}
-				index = uint16(i + 1)
+				index = archiveIndex(i + 1)
 			}
 		}
 		if index == 0 {

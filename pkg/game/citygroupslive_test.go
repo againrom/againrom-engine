@@ -87,11 +87,11 @@ func TestCityGroupsFromCurrentBindActorsThroughTheDocument(t *testing.T) {
 	fixed := make([]byte, 51)
 	fixed[47] = 0x70
 	raw := func(b byte) []byte { r := make([]byte, 80); r[0] = b; return r }
-	city := sav.CityData{Players: []uint16{1}, Objects: []sav.CityObjectData{
+	city := sav.CityData{Players: []archiveIndex{1}, Objects: []sav.CityObjectData{
 		{Class: "Player", Player: &sav.CityPlayerData{Fixed: fixed, Groups: []sav.CityGroupData{
-			{Raw80: raw(1), F1c: 3, F44: 0x70, Actors: []uint16{3, 2}},
-			{Raw80: raw(2), F44: 0x70, Actors: []uint16{4, 5}},
-			{Raw80: raw(9), F44: 0x70, Actors: []uint16{6}},
+			{Raw80: raw(1), F1c: 3, F44: 0x70, Actors: []archiveIndex{3, 2}},
+			{Raw80: raw(2), F44: 0x70, Actors: []archiveIndex{4, 5}},
+			{Raw80: raw(9), F44: 0x70, Actors: []archiveIndex{6}},
 		}}},
 	}}
 	a := &currentActionData{

@@ -27,7 +27,7 @@ func deadInput(id EntityID, stage uint8, hp int16) OriginalDeadActor {
 	if stage == 5 {
 		runtime = 0
 	}
-	return OriginalDeadActor{ID: id, Source: OriginalDeadSource{Identity: 100 + uint32(id), ArchiveIndex: uint16(id) + 1, MapUnitID: uint16(id) + 20, Class: 1,
+	return OriginalDeadActor{ID: id, Source: OriginalDeadSource{Identity: 100 + uint32(id), ArchiveIndex: archiveIndex(id) + 1, MapUnitID: uint16(id) + 20, Class: 1,
 		TerrainKey: 0x12345678, OwnerKey: 0x87654321, References: [5]uint32{91, 92, 93, 94, 95}, ContainerPresent: true, ContainerTail: [2]uint32{10000, 0},
 		State: DeadActorState{RuntimeID: runtime, Cell: 0x0304, FineX: 128, FineY: 128, Stage: stage, HP: hp}}}
 }

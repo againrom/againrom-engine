@@ -70,12 +70,12 @@ func (b *generatedDocumentBuilder) retainKey(key uint32) {
 // one object keep naming one.
 type deadBodyWriter struct {
 	b       *generatedDocumentBuilder
-	objects map[uint32]uint16
+	objects map[uint32]archiveIndex
 }
 
 // object writes the record build gives for key. It passes 0 for a key another
 // object of the document holds, which leaves the record a minted one.
-func (d deadBodyWriter) object(key uint32, build func(key uint32) (sav.DocumentRecordData, error)) (uint16, error) {
+func (d deadBodyWriter) object(key uint32, build func(key uint32) (sav.DocumentRecordData, error)) (archiveIndex, error) {
 	if index := d.objects[key]; index != 0 {
 		record, err := build(key)
 		if err != nil || reflect.DeepEqual(record, d.b.doc.Objects[index-1]) {
@@ -100,8 +100,8 @@ func (d deadBodyWriter) object(key uint32, build func(key uint32) (sav.DocumentR
 
 // deadBodyContents writes the items and effects of a kept body on the record
 // of index. A held Weapon the record already names stays that record's.
-func (b *generatedDocumentBuilder) deadBodyContents(index uint16, body sim.DeadBody, w *sim.World) error {
-	d := deadBodyWriter{b, map[uint32]uint16{}}
+func (b *generatedDocumentBuilder) deadBodyContents(index archiveIndex, body sim.DeadBody, w *sim.World) error {
+	d := deadBodyWriter{b, map[uint32]archiveIndex{}}
 	if body.HoldsItems() {
 		if err := d.items(index, body, w); err != nil {
 			return err
@@ -139,7 +139,7 @@ func (b *generatedDocumentBuilder) deadBodyContents(index uint16, body sim.DeadB
 	return nil
 }
 
-func (d deadBodyWriter) items(index uint16, body sim.DeadBody, w *sim.World) error {
+func (d deadBodyWriter) items(index archiveIndex, body sim.DeadBody, w *sim.World) error {
 	b := d.b
 	weights := map[uint16]sim.ItemWeight{}
 	for _, weight := range w.ItemWeights() {
@@ -149,11 +149,11 @@ func (d deadBodyWriter) items(index uint16, body sim.DeadBody, w *sim.World) err
 	if err != nil {
 		return err
 	}
-	write := func(st sim.ItemStack, place int) (uint16, error) {
+	write := func(st sim.ItemStack, place int) (archiveIndex, error) {
 		owned, _ := body.ChildrenAt(uint32(place))
 		return d.item(currentItemRecordValue(st.Instance(), place < sim.EquipSlots, weights, b.table), min(st.Count, 65535), owner, owned)
 	}
-	var worn [sim.EquipSlots]uint16
+	var worn [sim.EquipSlots]archiveIndex
 	for slot, item := range sim.Worn(&body.Worn) {
 		if item.Empty() {
 			continue
@@ -162,7 +162,7 @@ func (d deadBodyWriter) items(index uint16, body sim.DeadBody, w *sim.World) err
 			return err
 		}
 	}
-	var carried []uint16
+	var carried []archiveIndex
 	for i, st := range body.Carried {
 		ref, err := write(st, sim.EquipSlots+i)
 		if err != nil {
@@ -174,7 +174,7 @@ func (d deadBodyWriter) items(index uint16, body sim.DeadBody, w *sim.World) err
 	if weapon, _ := savedObjectRefs(r, sav.HeldWeaponField); worn[0] == 0 && len(weapon) == 1 {
 		worn[0] = weapon[0]
 	}
-	writeSavEquipment(worn, deadBodyWorn.carries(r), func(field string, refs []uint16) { mustSetRefs(r, field, refs) })
+	writeSavEquipment(worn, deadBodyWorn.carries(r), func(field string, refs []archiveIndex) { mustSetRefs(r, field, refs) })
 	if len(carried) != 0 {
 		savedObjectSetValue(r, "HasInventory", 1)
 		savedObjectSetRefs(r, "Inventory", carried, true)
@@ -183,12 +183,12 @@ func (d deadBodyWriter) items(index uint16, body sim.DeadBody, w *sim.World) err
 }
 
 // item writes one item with its identity and those of the objects it owns.
-func (d deadBodyWriter) item(item sim.ItemInstance, count, owner uint32, owned sim.ItemChildren) (uint16, error) {
+func (d deadBodyWriter) item(item sim.ItemInstance, count, owner uint32, owned sim.ItemChildren) (archiveIndex, error) {
 	row, effects, spell, err := d.b.constructedItem(item, count, owner)
 	if err != nil {
 		return 0, err
 	}
-	indices := map[sim.SavedObjectID]uint16{}
+	indices := map[sim.SavedObjectID]archiveIndex{}
 	for i, effect := range effects {
 		var token sim.SavedObjectToken
 		if i < len(owned.Effects) {
@@ -236,8 +236,8 @@ func (d deadBodyWriter) item(item sim.ItemInstance, count, owner uint32, owned s
 }
 
 // deadBodyObjects are the record objects of the kept bodies by ID.
-func deadBodyObjects(state *SnapshotSAVDocument, w *sim.World) map[sim.EntityID]uint16 {
-	out := map[sim.EntityID]uint16{}
+func deadBodyObjects(state *SnapshotSAVDocument, w *sim.World) map[sim.EntityID]archiveIndex {
+	out := map[sim.EntityID]archiveIndex{}
 	for _, d := range w.OriginalDeadActors() {
 		if object := deadRootOf(state.Document, d.Source); object != 0 {
 			out[d.ID] = object

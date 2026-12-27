@@ -10,14 +10,14 @@ import (
 )
 
 type group1155Raw struct {
-	player           uint16
+	player           archiveIndex
 	inline           int
 	off, end         int
 	selector         uint32
 	ai               []byte
 	words, path      []uint16
-	members          []uint16 // Raw slots, including repeats and nulls, before LOAD.
-	current          []uint16 // Independently normalized LOAD membership.
+	members          []archiveIndex // Raw slots, including repeats and nulls, before LOAD.
+	current          []archiveIndex // Independently normalized LOAD membership.
 	reference, owner sim.SavedGroupReference
 }
 
@@ -27,13 +27,13 @@ type group1155ActorRaw struct {
 	order    []byte
 	patrol   []uint16
 	state    uint32
-	player   uint16 // Final membership's enclosing Player, not Group+44.
+	player   archiveIndex // Final membership's enclosing Player, not Group+44.
 }
 
 type groups1155Source struct {
 	players players1154Source
 	groups  []group1155Raw
-	actors  map[uint16]group1155ActorRaw
+	actors  map[archiveIndex]group1155ActorRaw
 }
 
 func group1155Words(b []byte) []uint16 {
@@ -59,7 +59,7 @@ func group1155Bytes(words []uint16) []byte {
 // Player raw-tail START locates the suffix; no decoded Group end or member
 // list supplies a count, value or expected traversal order.
 func expectedNativeGroups(f *sav.File) (groups1155Source, error) {
-	s := groups1155Source{actors: map[uint16]group1155ActorRaw{}}
+	s := groups1155Source{actors: map[archiveIndex]group1155ActorRaw{}}
 	var err error
 	s.players, err = nativeExpectedPlayers(f)
 	if err != nil {
@@ -78,8 +78,8 @@ func expectedNativeGroups(f *sav.File) (groups1155Source, error) {
 		return s, err
 	}
 	r := player1154Reader{body: f.Body}
-	byOff, byIndex := map[int]sav.DocumentObjectLocation{}, map[uint16]sav.DocumentObjectLocation{}
-	keys := map[uint16]uint32{}
+	byOff, byIndex := map[int]sav.DocumentObjectLocation{}, map[archiveIndex]sav.DocumentObjectLocation{}
+	keys := map[archiveIndex]uint32{}
 	for _, loc := range objects {
 		byOff[loc.Off], byIndex[loc.ArchiveIndex] = loc, loc
 		p := loc.Off
@@ -117,7 +117,7 @@ func expectedNativeGroups(f *sav.File) (groups1155Source, error) {
 		}
 		return ref, nil // SAV-GRPLOAD-560: a missing key is null, without fallback.
 	}
-	seen := map[uint16]bool{}
+	seen := map[archiveIndex]bool{}
 	for _, root := range s.players.roots {
 		if root == 0 || seen[root] {
 			continue
@@ -190,7 +190,7 @@ func expectedNativeGroups(f *sav.File) (groups1155Source, error) {
 	// Null slots remain distinct. SAV-GRPOWNER-561's Player suffix changes the
 	// actor owner separately from the Group's restored independent owner.
 	type occurrence struct{ group, slot int }
-	last := map[uint16]occurrence{}
+	last := map[archiveIndex]occurrence{}
 	for i, g := range s.groups {
 		for j, index := range g.members {
 			if index != 0 {

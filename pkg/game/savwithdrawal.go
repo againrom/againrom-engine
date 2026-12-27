@@ -40,7 +40,7 @@ func projectCurrentWithdrawalThresholds(doc *sav.DocumentData, state *SnapshotSA
 // there, and an original resave keeps or rewrites them in place.
 func matchCurrentWithdrawalThresholds(ms *Mission, a *currentActionData) {
 	doc := ms.savedDocument.Document
-	objects := map[sim.EntityID]uint16{}
+	objects := map[sim.EntityID]archiveIndex{}
 	for _, b := range ms.savedDocument.Actors {
 		if !b.Retired {
 			objects[b.EntityID] = b.ObjectIndex

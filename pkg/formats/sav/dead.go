@@ -7,7 +7,7 @@ import "fmt"
 // and timer are independent wire scalars (SAV-DEADLOAD-124..130).
 type DeadActor struct {
 	Off                                       int
-	ArchiveIndex                              uint16
+	ArchiveIndex                              Index
 	Class                                     string
 	Identity, RuntimeID, TerrainKey, OwnerKey uint32
 	References                                [5]uint32 // +5c, +64, +44, +68, +40; source keys only

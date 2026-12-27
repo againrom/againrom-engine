@@ -28,7 +28,7 @@ func bodyRecordReferences(doc *sav.DocumentData, record *sav.DocumentRecordData)
 func writeBodyReferences(doc *sav.DocumentData, record *sav.DocumentRecordData, references [3]uint32) {
 	savedObjectSetValue(record, "U5C", references[0])
 	savedObjectSetValue(record, "U64", references[1])
-	var object uint16
+	var object archiveIndex
 	if references[2] != 0 {
 		for i := range doc.Objects {
 			if key, err := savedStructureValue(&doc.Objects[i], "Identity"); err == nil && key == references[2] {
@@ -36,12 +36,12 @@ func writeBodyReferences(doc *sav.DocumentData, record *sav.DocumentRecordData, 
 					object = 0
 					break
 				}
-				object = uint16(i + 1)
+				object = archiveIndex(i + 1)
 			}
 		}
 	}
 	if refs, _ := savedObjectRefs(record, "U68"); object != 0 || len(refs) != 0 && refs[0] != 0 {
-		savedObjectSetRefs(record, "U68", []uint16{object}, false)
+		savedObjectSetRefs(record, "U68", []archiveIndex{object}, false)
 	}
 }
 
@@ -94,7 +94,7 @@ func applyOriginalDeadWithOrigins(ms *Mission, source []sav.DeadActor, report *O
 	batch := make([]sim.OriginalDeadActor, 0, len(source))
 	type keptBody struct {
 		id     sim.EntityID
-		object uint16
+		object archiveIndex
 	}
 	var bodies []keptBody
 	// unread counts the things and effects of a body no exact record holds.
@@ -265,11 +265,11 @@ func deadContentsSource(state *SnapshotSAVDocument, origins []sav.DocumentObject
 // index maps to exactly one object, that object is a DeadActors root with the
 // record's identity, class and stage, and no other root holds the identity.
 // Zero is no such object.
-func deadRecordObject(state *SnapshotSAVDocument, origins []sav.DocumentObjectOrigin, dead sav.DeadActor) uint16 {
+func deadRecordObject(state *SnapshotSAVDocument, origins []sav.DocumentObjectOrigin, dead sav.DeadActor) archiveIndex {
 	if dead.Identity == 0 || dead.ArchiveIndex == 0 || state == nil || state.Document == nil {
 		return 0
 	}
-	var object uint16
+	var object archiveIndex
 	for _, origin := range origins {
 		if origin.ArchiveIndex == dead.ArchiveIndex {
 			if object != 0 || origin.ObjectIndex == 0 || int(origin.ObjectIndex) > len(state.Document.Objects) {
@@ -334,7 +334,7 @@ func retainedDeadEffectsCount(state *SnapshotSAVDocument, origins []sav.Document
 
 // retainedDeadEffects reads the Effects of the DeadActors root object when
 // that root is in no Group and owns each Effect alone, one per spell id.
-func retainedDeadEffects(doc *sav.DocumentData, object uint16) ([]sim.SavedEffectObject, bool) {
+func retainedDeadEffects(doc *sav.DocumentData, object archiveIndex) ([]sim.SavedEffectObject, bool) {
 	if doc == nil || object == 0 || int(object) > len(doc.Objects) || !slices.Contains(doc.DeadActors, object) {
 		return nil, false
 	}

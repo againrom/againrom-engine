@@ -70,7 +70,7 @@ func mover1160Literal(t *testing.T, identity uint32) ([]byte, mover1160Source, *
 		at := actors[i].off + i*16
 		// The literal writer numbered Player class1/object2, Unit class3,
 		// objects4/5, Human class6/object7, Humanoid class8/object9.
-		if r.archive != [...]uint16{4, 5, 7, 9}[i] || r.class != [...]string{"Unit", "Unit", "Human", "Humanoid"}[i] || r.off != at || locs[i].RoutesOff != at+41 || locs[i].RawBlocksOff != at+53 || locs[i].ControlOff != at+525 || r.position[11] != 0x3c || r.mover[179] != 0xf4 || r.order[147] != 0x14 {
+		if r.archive != [...]archiveIndex{4, 5, 7, 9}[i] || r.class != [...]string{"Unit", "Unit", "Human", "Humanoid"}[i] || r.off != at || locs[i].RoutesOff != at+41 || locs[i].RawBlocksOff != at+53 || locs[i].ControlOff != at+525 || r.position[11] != 0x3c || r.mover[179] != 0xf4 || r.order[147] != 0x14 {
 			t.Fatal("fixture-owned start/byte anchor changed", i, locs[i], r)
 		}
 		for j := range lists {
@@ -150,7 +150,7 @@ func TestMover1160DocumentLossControls(t *testing.T) {
 				t.Run(control, func(t *testing.T) {
 					bad := cloneSavedDocumentFixture(t, state)
 					changed := want
-					changed.origins = map[uint16]uint16{}
+					changed.origins = map[archiveIndex]archiveIndex{}
 					for k, v := range want.origins {
 						changed.origins[k] = v
 					}
@@ -164,7 +164,7 @@ func TestMover1160DocumentLossControls(t *testing.T) {
 					case "class":
 						bad.Document.Objects[index].Class = "Humanoid"
 					case "alias-DTO":
-						changed.origins[want.records[1].archive] = uint16(index + 1)
+						changed.origins[want.records[1].archive] = archiveIndex(index + 1)
 					case "zero-DTO":
 						changed.origins[want.records[1].archive] = 0
 					}

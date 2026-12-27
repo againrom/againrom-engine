@@ -11,16 +11,16 @@ import (
 )
 
 func constructedTown(n int) sav.CityData {
-	actors := make([]uint16, n)
+	actors := make([]archiveIndex, n)
 	for i := range actors {
-		actors[i] = uint16(i + 2)
+		actors[i] = archiveIndex(i + 2)
 	}
-	return sav.CityData{Players: []uint16{1}, Objects: []sav.CityObjectData{
+	return sav.CityData{Players: []archiveIndex{1}, Objects: []sav.CityObjectData{
 		{Class: "Player", Player: &sav.CityPlayerData{Groups: []sav.CityGroupData{expectedTownGroup(actors...)}}},
 	}}
 }
 
-func expectedTownGroup(actors ...uint16) sav.CityGroupData {
+func expectedTownGroup(actors ...archiveIndex) sav.CityGroupData {
 	raw := make([]byte, 80)
 	raw[0x45] = 1
 	return sav.CityGroupData{Raw80: raw, F44: nativeCityPlayerIdentity, Actors: actors}
@@ -36,12 +36,12 @@ func TestLoadedCityGroupsFollowMembersAndGiveEachJoinerAGroup(t *testing.T) {
 	binary.LittleEndian.PutUint32(fixed[47:], 0x2c1ed70)
 	raw := func(b byte) []byte { r := make([]byte, 80); r[0] = b; return r }
 	loaded := &SnapshotOriginalCity{
-		Document: sav.CityData{Players: []uint16{1}, Objects: []sav.CityObjectData{
+		Document: sav.CityData{Players: []archiveIndex{1}, Objects: []sav.CityObjectData{
 			{Class: "Player", Player: &sav.CityPlayerData{Fixed: fixed, Groups: []sav.CityGroupData{
-				{Raw80: raw(1), F1c: 7, F44: 0x2c1ed70, Actors: []uint16{3}},
-				{Raw80: raw(2), F40: 0x5555, F44: 0x2c1ed70, Actors: []uint16{2}},
-				{Raw80: raw(3), F44: 0x2c1ed70, Actors: []uint16{4, 5}},
-				{Raw80: raw(4), F44: 0x2c1ed70, Actors: []uint16{4}},
+				{Raw80: raw(1), F1c: 7, F44: 0x2c1ed70, Actors: []archiveIndex{3}},
+				{Raw80: raw(2), F40: 0x5555, F44: 0x2c1ed70, Actors: []archiveIndex{2}},
+				{Raw80: raw(3), F44: 0x2c1ed70, Actors: []archiveIndex{4, 5}},
+				{Raw80: raw(4), F44: 0x2c1ed70, Actors: []archiveIndex{4}},
 			}}},
 			unit(0xa0), unit(0xb0), unit(0xc0), unit(0xd0),
 		}},
@@ -57,9 +57,9 @@ func TestLoadedCityGroupsFollowMembersAndGiveEachJoinerAGroup(t *testing.T) {
 		t.Fatalf("group order %v", order)
 	}
 	want := []sav.CityGroupData{
-		{Raw80: raw(1), F1c: 7, F44: nativeCityPlayerIdentity, Actors: []uint16{3}},
-		{Raw80: raw(2), F44: nativeCityPlayerIdentity, Actors: []uint16{2}},
-		{Raw80: raw(3), F44: nativeCityPlayerIdentity, Actors: []uint16{5}},
+		{Raw80: raw(1), F1c: 7, F44: nativeCityPlayerIdentity, Actors: []archiveIndex{3}},
+		{Raw80: raw(2), F44: nativeCityPlayerIdentity, Actors: []archiveIndex{2}},
+		{Raw80: raw(3), F44: nativeCityPlayerIdentity, Actors: []archiveIndex{5}},
 		expectedTownGroup(4),
 		expectedTownGroup(6),
 		expectedTownGroup(7, 8),
@@ -103,7 +103,7 @@ func TestCitySaveDropsAnEmptiedGroupOfTheHumanPlayer(t *testing.T) {
 		{Payload: sav.CityGroupData{Raw80: raw(2), F44: nativeCityPlayerIdentity}, Members: []string{"hero"}},
 	}
 	party := []mapload.PartyMember{{ID: "hero"}}
-	both := []sav.CityGroupData{{Raw80: raw(1), F44: nativeCityPlayerIdentity}, {Raw80: raw(2), F44: nativeCityPlayerIdentity, Actors: []uint16{2}}}
+	both := []sav.CityGroupData{{Raw80: raw(1), F44: nativeCityPlayerIdentity}, {Raw80: raw(2), F44: nativeCityPlayerIdentity, Actors: []archiveIndex{2}}}
 	for _, tc := range []struct {
 		word uint32
 		want []sav.CityGroupData

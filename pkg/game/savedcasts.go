@@ -11,7 +11,7 @@ import (
 type savedCastSources struct {
 	doc      *sav.DocumentData
 	spells   map[uint32]uint32
-	incoming map[uint16]uint32
+	incoming map[archiveIndex]uint32
 }
 
 func savedCastSourcesOf(doc *sav.DocumentData) *savedCastSources {
@@ -30,7 +30,7 @@ func savedCastSourcesOf(doc *sav.DocumentData) *savedCastSources {
 	return out
 }
 
-func (s *savedCastSources) scroll(ref uint16) (*sim.ItemInstance, uint16) {
+func (s *savedCastSources) scroll(ref archiveIndex) (*sim.ItemInstance, uint16) {
 	if s.doc == nil || ref == 0 || int(ref) > len(s.doc.Objects) || s.doc.Objects[ref-1].Class != "Item" {
 		return nil, 0
 	}
@@ -65,7 +65,7 @@ func savedCastsOf(r *sav.DocumentRecordData, id sim.EntityID, command, action, p
 	count := value("U6C")
 	runs, cast := action == 0xd || action == 0xe, command == 0xd || command == 0xe
 	borrow, _ := savedObjectRefs(r, "U68")
-	item := slices.ContainsFunc(borrow, func(ref uint16) bool { return ref != 0 })
+	item := slices.ContainsFunc(borrow, func(ref archiveIndex) bool { return ref != 0 })
 	kind, progress := order[8], order[9]
 	var scroll *sim.ItemInstance
 	var scrollID uint16

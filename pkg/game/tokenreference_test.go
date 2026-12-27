@@ -81,7 +81,7 @@ func TestDeadLoadWrittenFromTheLoadedRecord(t *testing.T) {
 	mustSetValue(&loadedHuman, "Identity", 0x0f6a3530)
 	mustSetValue(&loadedHuman, "U90", 22)
 	mustSetValue(&loadedHuman, "Stage", 5) // a finished body, dead when loaded
-	loaded := sav.DocumentData{Objects: []sav.DocumentRecordData{loadedHuman}, DeadActors: []uint16{1}}
+	loaded := sav.DocumentData{Objects: []sav.DocumentRecordData{loadedHuman}, DeadActors: []archiveIndex{1}}
 	b := &generatedDocumentBuilder{loaded: &loaded, nextKey: 0x51000000}
 	source := sim.OriginalDeadSource{Identity: 0x0f6a3530, Class: 2}
 

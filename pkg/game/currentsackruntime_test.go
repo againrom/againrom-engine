@@ -85,7 +85,7 @@ func TestCurrentSackRuntimePreservesOrdinaryValueAcrossCycles(t *testing.T) {
 	want := initial.Token.RuntimeID
 	for cycle := 0; cycle < 3; cycle++ {
 		doc, a := currentRootSAVDocument(t, f)
-		var object uint16
+		var object archiveIndex
 		for _, row := range a.Ownership {
 			if row.Kind == 4 && row.ID == initial.ID {
 				object = row.Object

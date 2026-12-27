@@ -27,7 +27,7 @@ type archiveDocument struct {
 	prof *Profile
 	// Import-only pointer join, captured by the same graph clone which erases
 	// source indices. Neither the archive writer nor persistence DTO emits it.
-	origins map[*Record]uint16
+	origins map[*Record]Index
 }
 
 func (d *archiveDocument) profile() *Profile {
@@ -256,7 +256,7 @@ func parseArchiveDocumentFor(body []byte, prof *Profile) (*archiveDocument, erro
 	if err := f.readHead(); err != nil {
 		return nil, err
 	}
-	w := &walker{Cursor: bytecursor.Cursor{B: body, Off: f.Head.End}, next: 1, classes: map[uint16]string{}, objects: map[uint16]*Record{}, retainGraph: true, prof: prof}
+	w := &walker{Cursor: bytecursor.Cursor{B: body, Off: f.Head.End}, next: 1, classes: map[Index]string{}, objects: map[Index]*Record{}, retainGraph: true, prof: prof}
 	d := &archiveDocument{head: f.Head, prof: prof}
 	var err error
 	d.players, err = w.completeRoots("Players", f.Head.PlayerCount, "Player", true)

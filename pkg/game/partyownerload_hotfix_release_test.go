@@ -173,7 +173,7 @@ func TestReleaseTransferredDeadAllySAVReloadsTheParty(t *testing.T) {
 			want := partyOwnerMembers(t, f)
 			saved, doc := deadPatrolSave(t, f, store)
 			partyOwnerReferences(t, f, store, saved, doc)
-			bodyObject := uint16(0)
+			bodyObject := archiveIndex(0)
 			for i := range doc.Objects {
 				r := &doc.Objects[i]
 				if r.Class != "Unit" && r.Class != "Human" && r.Class != "Humanoid" {
@@ -183,7 +183,7 @@ func TestReleaseTransferredDeadAllySAVReloadsTheParty(t *testing.T) {
 					if bodyObject != 0 {
 						t.Fatal("repeated torn-down actor records")
 					}
-					bodyObject = uint16(i + 1)
+					bodyObject = archiveIndex(i + 1)
 				}
 			}
 			if bodyObject == 0 || !slices.Contains(doc.DeadActors, bodyObject) {

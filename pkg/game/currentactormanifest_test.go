@@ -65,7 +65,7 @@ func TestCurrentActorManifestKeepsOrdinaryNamesAndNativeOrder(t *testing.T) {
 				if bytes.Contains(private, []byte("Name")) {
 					t.Fatal("ordinary actor name acquired a private copy")
 				}
-				objects := map[sim.EntityID]uint16{}
+				objects := map[sim.EntityID]archiveIndex{}
 				for _, b := range a.Bindings {
 					if !b.Structure && !b.Missing {
 						objects[b.ID] = b.Object

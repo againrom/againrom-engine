@@ -15,7 +15,7 @@ func TestCurrentSpellRangeProjectionKeepsLiveValueAndOrdinaryEdits(t *testing.T)
 			f := currentArchiveFixture(t)
 			ms := f.live.mission.state
 			var child sim.SavedSpellObject
-			var object uint16
+			var object archiveIndex
 			for _, binding := range ms.savedDocument.Objects.Spells {
 				for _, v := range ms.World.SavedObjects().Spells {
 					if v.ID == binding.ID && v.Value.Range > 0 {

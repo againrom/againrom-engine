@@ -84,7 +84,7 @@ func savedDetachedObjects(world *sim.World, registry *sim.SavedObjects) (map[sim
 	return detached, reasons, nil
 }
 
-func savedCurrentContainerCoverage(c sim.SavedObjectContainer, indices map[sim.SavedObjectID]uint16) string {
+func savedCurrentContainerCoverage(c sim.SavedObjectContainer, indices map[sim.SavedObjectID]archiveIndex) string {
 	for _, id := range c.Items {
 		if id != 0 && indices[id] == 0 {
 			return savedContainerDetachedUnavailable

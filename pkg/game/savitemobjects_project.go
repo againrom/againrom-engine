@@ -34,7 +34,7 @@ func savedObjectSetValue(r *sav.DocumentRecordData, name string, value uint32) {
 	savedValueField(r, name, value, savedObjectValueRule)
 }
 
-func savedObjectSetRefs(r *sav.DocumentRecordData, name string, refs []uint16, counted bool) {
+func savedObjectSetRefs(r *sav.DocumentRecordData, name string, refs []archiveIndex, counted bool) {
 	found := false
 	for i := range r.RefSlots {
 		if r.RefSlots[i].Name == name {
@@ -58,8 +58,8 @@ func savedObjectSetRefs(r *sav.DocumentRecordData, name string, refs []uint16, c
 	}
 }
 
-func savedObjectIndices(m *SnapshotSAVObjectBindings) map[sim.SavedObjectID]uint16 {
-	out := make(map[sim.SavedObjectID]uint16)
+func savedObjectIndices(m *SnapshotSAVObjectBindings) map[sim.SavedObjectID]archiveIndex {
+	out := make(map[sim.SavedObjectID]archiveIndex)
 	for _, rows := range [][]SnapshotSAVObjectBinding{m.Sacks, m.Items, m.Effects, m.Spells} {
 		for _, row := range rows {
 			out[row.ID] = row.ObjectIndex
@@ -68,8 +68,8 @@ func savedObjectIndices(m *SnapshotSAVObjectBindings) map[sim.SavedObjectID]uint
 	return out
 }
 
-func savedObjectRefIDs(ids []sim.SavedObjectID, indices map[sim.SavedObjectID]uint16) ([]uint16, error) {
-	var refs []uint16
+func savedObjectRefIDs(ids []sim.SavedObjectID, indices map[sim.SavedObjectID]archiveIndex) ([]archiveIndex, error) {
+	var refs []archiveIndex
 	for _, id := range ids {
 		// Zero explicitly represents an unbound native slot. The paired
 		// container coverage prevents this partial graph from claiming export.
@@ -91,7 +91,7 @@ func savedObjectRefIDs(ids []sim.SavedObjectID, indices map[sim.SavedObjectID]ui
 	return refs, nil
 }
 
-func savedCurrentItemRecord(row sim.SavedItemObject, indices map[sim.SavedObjectID]uint16) (sav.DocumentRecordData, error) {
+func savedCurrentItemRecord(row sim.SavedItemObject, indices map[sim.SavedObjectID]archiveIndex) (sav.DocumentRecordData, error) {
 	class := savedItemClassName(row.Value.SourceEquipment.Class)
 	if class != "Item" {
 		// A token minted while the Item was unclassed carries no row.
@@ -114,14 +114,14 @@ func savedCurrentItemRecord(row sim.SavedItemObject, indices map[sim.SavedObject
 	case "Weapon":
 		r.Raw = append(r.Raw, sav.DocumentRawData{Name: "W52", Bytes: bytes.Clone(s.Attack[:])}, sav.DocumentRawData{Name: "W6A", Bytes: bytes.Clone(s.Defence[:])})
 		savedObjectSetValue(&r, "W50", uint32(s.OwnKind))
-		ref := uint16(0)
+		ref := archiveIndex(0)
 		if row.Spell != 0 {
 			ref = indices[row.Spell]
 			if ref == 0 {
 				return r, fmt.Errorf("saved SAV current Weapon Spell missing")
 			}
 		}
-		savedObjectSetRefs(&r, "WeaponSpell", []uint16{ref}, false)
+		savedObjectSetRefs(&r, "WeaponSpell", []archiveIndex{ref}, false)
 	case "Armor":
 		r.Raw = append(r.Raw, sav.DocumentRawData{Name: "A52", Bytes: bytes.Clone(s.Defence[:])})
 		savedObjectSetValue(&r, "A50", uint32(s.OwnKind))
@@ -239,7 +239,7 @@ func savedCurrentSpellRecord(row sim.SavedSpellObject) sav.DocumentRecordData {
 	return r
 }
 
-func savedCurrentSackRecord(row sim.SavedSackObject, c sim.SavedObjectContainer, indices map[sim.SavedObjectID]uint16) (sav.DocumentRecordData, error) {
+func savedCurrentSackRecord(row sim.SavedSackObject, c sim.SavedObjectContainer, indices map[sim.SavedObjectID]archiveIndex) (sav.DocumentRecordData, error) {
 	r := savedObjectRecord("Sack", &row.Token)
 	savedObjectSetValue(&r, "S3C", sim.PurseWord(row.Gold))
 	savedObjectSetValue(&r, "Contents1C", c.InsertIndex)
@@ -262,7 +262,7 @@ func savedCurrentSackCoverage(row sim.SavedSackObject, c sim.SavedObjectContaine
 	return ""
 }
 
-func savedCurrentContainerRecord(r sav.DocumentRecordData, c sim.SavedObjectContainer, indices map[sim.SavedObjectID]uint16) (sav.DocumentRecordData, error) {
+func savedCurrentContainerRecord(r sav.DocumentRecordData, c sim.SavedObjectContainer, indices map[sim.SavedObjectID]archiveIndex) (sav.DocumentRecordData, error) {
 	r.Values = slices.Clone(r.Values)
 	r.RefSlots = slices.Clone(r.RefSlots)
 	r.Counts = slices.Clone(r.Counts)
@@ -284,7 +284,7 @@ func savedCurrentContainerRecord(r sav.DocumentRecordData, c sim.SavedObjectCont
 	return r, nil
 }
 
-func savedCurrentActorItems(state *SnapshotSAVDocument, registry *sim.SavedObjects, indices map[sim.SavedObjectID]uint16) error {
+func savedCurrentActorItems(state *SnapshotSAVDocument, registry *sim.SavedObjects, indices map[sim.SavedObjectID]archiveIndex) error {
 	for _, actor := range state.Actors {
 		r := state.Document.Objects[actor.ObjectIndex-1]
 		if actor.Retired {
@@ -304,14 +304,14 @@ func savedCurrentActorItems(state *SnapshotSAVDocument, registry *sim.SavedObjec
 				}
 			}
 		}
-		var worn [sim.EquipSlots]uint16
+		var worn [sim.EquipSlots]archiveIndex
 		for _, item := range registry.ItemRoots {
 			if item.Owner.Kind == sim.SavedOwnerActorWorn && item.Owner.Entity == actor.EntityID {
 				worn[item.Owner.Slot-1] = indices[item.ID]
 			}
 		}
 		r.RefSlots = slices.Clone(r.RefSlots)
-		writeSavEquipment(worn, savedItemsWorn.carries(&r), func(field string, refs []uint16) { savedObjectSetRefs(&r, field, refs, false) })
+		writeSavEquipment(worn, savedItemsWorn.carries(&r), func(field string, refs []archiveIndex) { savedObjectSetRefs(&r, field, refs, false) })
 		state.Document.Objects[actor.ObjectIndex-1] = r
 	}
 	return nil
@@ -390,7 +390,7 @@ func validateSavedItemBindingWorldDecoded(state *SnapshotSAVDocument, world *sim
 		}
 		return nil
 	}
-	byObject := make(map[uint16]sim.SavedObjectID)
+	byObject := make(map[archiveIndex]sim.SavedObjectID)
 	cellOperands := savedSackCellOperands(world)
 	for i, row := range r.Sacks {
 		var record sav.DocumentRecordData
@@ -489,7 +489,7 @@ func validateSavedItemBindingWorldDecoded(state *SnapshotSAVDocument, world *sim
 		record := &state.Document.Objects[actor.ObjectIndex-1]
 		checkRef := func(field string, slot int, value sim.ItemInstance) error {
 			refs, present := savedObjectRefs(record, field)
-			var ref uint16
+			var ref archiveIndex
 			if present && slot < len(refs) {
 				ref = refs[slot]
 			}
@@ -567,7 +567,7 @@ func validateSavedItemBindingWorldDecoded(state *SnapshotSAVDocument, world *sim
 			}
 		}
 	}
-	actors := make(map[sim.EntityID]uint16, len(state.Actors))
+	actors := make(map[sim.EntityID]archiveIndex, len(state.Actors))
 	for _, actor := range state.Actors {
 		if !actor.Retired {
 			actors[actor.EntityID] = actor.ObjectIndex
@@ -583,7 +583,7 @@ func validateSavedItemBindingWorldDecoded(state *SnapshotSAVDocument, world *sim
 			return fmt.Errorf("saved SAV Book slot presence differs")
 		}
 		for slot, id := range root.Slots {
-			var actual uint16
+			var actual archiveIndex
 			if slot < len(refs) {
 				actual = refs[slot]
 			}

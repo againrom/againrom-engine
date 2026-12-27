@@ -4,13 +4,14 @@ import (
 	"againrom/pkg/formats/bytecursor"
 	"bytes"
 	"encoding/binary"
+	"slices"
 	"strings"
 	"testing"
 )
 
 func readArchive1115(t *testing.T, b []byte, n int, retain bool) []*Record {
 	t.Helper()
-	w := &walker{Cursor: bytecursor.Cursor{B: b}, next: 1, classes: map[uint16]string{}, objects: map[uint16]*Record{}, retainGraph: retain}
+	w := &walker{Cursor: bytecursor.Cursor{B: b}, next: 1, classes: map[Index]string{}, objects: map[Index]*Record{}, retainGraph: retain}
 	var roots []*Record
 	for i := 0; i < n; i++ {
 		r, err := w.object(0)
@@ -103,7 +104,7 @@ func TestArchive1115PlayerGroupsBooksAndInlineDiary(t *testing.T) {
 	if err := f.readHead(); err != nil {
 		t.Fatal(err)
 	}
-	w := &walker{Cursor: bytecursor.Cursor{B: f.Body, Off: f.Head.End}, next: 1, classes: map[uint16]string{}, objects: map[uint16]*Record{}, retainGraph: true}
+	w := &walker{Cursor: bytecursor.Cursor{B: f.Body, Off: f.Head.End}, next: 1, classes: map[Index]string{}, objects: map[Index]*Record{}, retainGraph: true}
 	p, err := w.object(0)
 	if err != nil {
 		t.Fatal(err)
@@ -179,7 +180,7 @@ func TestArchive1115RefusesInvalidGraphsWithoutOutput(t *testing.T) {
 		"missing scalar": func(r *Record) { delete(r.Value, "S3C") },
 		"byte width":     func(r *Record) { r.Value["T0C"] = 256 },
 		"word width":     func(r *Record) { r.Value["T0E"] = 0x10000 },
-		"count":          func(r *Record) { r.Counts["Contents"] = maxListElements + 1 },
+		"count":          func(r *Record) { r.Counts["Contents"] = MaxArchiveIndex + 1 },
 		"lost slot":      func(r *Record) { r.Counts["Contents"] = 1 },
 		"class":          func(r *Record) { r.Class = "Missing" },
 	} {
@@ -211,19 +212,107 @@ func TestArchive1115RefusesInvalidGraphsWithoutOutput(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	reader := &walker{Cursor: bytecursor.Cursor{B: w.b}, next: 0x7fff, classes: map[uint16]string{}, objects: map[uint16]*Record{}}
-	for _, want := range []uint16{0x8000, 0x8001, 0x8000} {
+	reader := &walker{Cursor: bytecursor.Cursor{B: w.b}, next: 0x7fff, classes: map[Index]string{}, objects: map[Index]*Record{}}
+	for _, want := range []Index{0x8000, 0x8001, 0x8000} {
 		got, err := reader.object(0)
 		if err != nil || got == nil || got != reader.objects[want] {
 			t.Fatalf("extended reference %#x: %v", want, err)
 		}
 	}
 	w = newArchiveWriter()
-	w.next, w.wideIndices = 0xffff, true
+	w.next, w.wideIndices = MaxArchiveIndex, true
 	if err := w.reference(original[0], 0); err == nil || !strings.Contains(err.Error(), "index") {
 		t.Fatal("unbounded archive index")
 	}
 	if binary.LittleEndian.Uint16(s.b) != classIntro {
 		t.Fatal("source mutated")
+	}
+}
+
+func TestWideArchiveDocumentAliases(t *testing.T) {
+	literal := func(class string) DocumentData {
+		raw, _ := rootSackDocumentLiteral(t, func(s *stream) { archiveClassLiteral(s, class) })
+		d, err := DecodeDocumentData(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+	d := literal("Item")
+	item := literal("Shield").Objects[1]
+	refs := make([]Index, 70000)
+	for len(d.Objects) < len(refs)-2 {
+		d.Objects = append(d.Objects, d.Objects[1])
+	}
+	d.Objects = append(d.Objects, item, item)
+	for i := range refs[:len(refs)-1] {
+		refs[i] = Index(i + 2)
+	}
+	refs[len(refs)-1] = Index(len(d.Objects))
+	*documentRefsForField(t, &d.Objects[0], "Contents") = refs
+	*documentCountForField(t, &d.Objects[0], "Contents") = uint32(len(refs))
+	if !d.WideArchive() {
+		t.Fatal("large document requires SAVX")
+	}
+	wire, err := EncodeDocumentData(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := parseSaveDocument(wire)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var origins []DocumentObjectOrigin
+	got, err := documentDataFromDocument(parsed, &origins)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Objects) != len(d.Objects) || len(origins) != len(d.Objects) || origins[len(origins)-1] != (DocumentObjectOrigin{70003, 70000}) {
+		t.Fatalf("lost wide objects or origins: %d, %d", len(got.Objects), len(origins))
+	}
+	slots := *documentRefsForField(t, &got.Objects[0], "Contents")
+	if end, fresh := refSpan(10, &Record{Index: origins[len(origins)-1].ArchiveIndex}); fresh || end != 18 {
+		t.Fatal("patch cursor skipped the wrong reference width")
+	}
+	if !slices.Equal(slots, refs) || got.Objects[69999].Class != "Shield" {
+		t.Fatal("wide class or object alias lost")
+	}
+	bad := walker{Cursor: bytecursor.Cursor{B: []byte{255, 255, 255, 255}}}
+	if err := bad.step(step{op: stpContainer, name: "Contents"}, newRecord("Sack", 0, 1), 0); err == nil {
+		t.Fatal("accepted oversized container count")
+	}
+	for _, b := range [][]byte{{0, 128, 0, 0}, {0, 128, 0, 0, 4, 0, 0, 0}, {0, 128, 0, 0, 255, 255, 255, 255}} {
+		reader := walker{Cursor: bytecursor.Cursor{B: b}}
+		if _, err := reader.object(0); err == nil {
+			t.Fatalf("accepted invalid reference %x", b)
+		}
+	}
+}
+
+func TestOrdinaryArchiveKeepsLiteralBytes(t *testing.T) {
+	raw, body := rootSackDocumentLiteral(t, func(s *stream) { archiveClassLiteral(s, "Item") })
+	d, err := DecodeDocumentData(raw)
+	if err != nil || d.WideArchive() {
+		t.Fatalf("ordinary archive: %v", err)
+	}
+	wire, err := EncodeDocumentData(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := Open(wire)
+	if err != nil || !bytes.Equal(file.Body, body) {
+		t.Fatalf("ordinary SAV body changed: %v", err)
+	}
+	end := int(binary.LittleEndian.Uint32(raw[4:])) + 256
+	if len(wire) < end || !bytes.Equal(wire[:end], raw[:end]) {
+		t.Fatal("ordinary SAV header, compressed archive or label changed")
+	}
+	reloaded, err := DecodeDocumentData(wire)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := EncodeDocumentData(reloaded)
+	if err != nil || !bytes.Equal(again, wire) {
+		t.Fatalf("ordinary SAV bytes changed on reload: %v", err)
 	}
 }

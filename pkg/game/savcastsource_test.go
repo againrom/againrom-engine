@@ -7,7 +7,7 @@ import (
 	"againrom/pkg/formats/sav"
 )
 
-func castSourceActor(state, phase uint32, progress byte, spell uint32, borrow uint16) sav.DocumentRecordData {
+func castSourceActor(state, phase uint32, progress byte, spell uint32, borrow archiveIndex) sav.DocumentRecordData {
 	order := make([]byte, 148)
 	order[8], order[9] = 0xb, progress
 	return sav.DocumentRecordData{
@@ -18,7 +18,7 @@ func castSourceActor(state, phase uint32, progress byte, spell uint32, borrow ui
 			{Name: "U58", Bytes: binary.LittleEndian.AppendUint32(nil, phase)},
 			{Name: "U158", Bytes: order},
 		},
-		RefSlots: []sav.DocumentRefsData{{Name: "U68", Objects: []uint16{borrow}}},
+		RefSlots: []sav.DocumentRefsData{{Name: "U68", Objects: []archiveIndex{borrow}}},
 	}
 }
 
@@ -30,7 +30,7 @@ func castSourceDocument() sav.DocumentData {
 		castSourceActor(0xd, 7, 0, 0, 0),    // 4: weapon cast recovery
 		castSourceActor(0xd, 5, 2, 0x55, 0), // 5: book cast with its Spell
 		castSourceActor(0xd, 5, 2, 0, 9),    // 6: scroll reservation
-		{Class: "Weapon", RefSlots: []sav.DocumentRefsData{{Name: "WeaponSpell", Objects: []uint16{8}}}},
+		{Class: "Weapon", RefSlots: []sav.DocumentRefsData{{Name: "WeaponSpell", Objects: []archiveIndex{8}}}},
 		{Class: "Spell", Values: []sav.DocumentValueData{{Name: "This", Value: 0x77}}},
 		{Class: "Scroll"},
 		castSourceActor(3, 5, 1, 0, 11), // 10: Weapon without a WeaponSpell
@@ -51,7 +51,7 @@ func TestSealCastSourcesWritesNoCastWithoutItsSpell(t *testing.T) {
 	if bad := castsWithoutSource(doc); len(bad) != 0 {
 		t.Fatal(bad)
 	}
-	words := func(object int) (uint32, uint32, byte, uint32, uint32, uint16) {
+	words := func(object int) (uint32, uint32, byte, uint32, uint32, archiveIndex) {
 		r := &doc.Objects[object-1]
 		state, _ := savedMotionRaw(r, "U54", 4)
 		phase, _ := savedMotionRaw(r, "U58", 4)
@@ -65,7 +65,7 @@ func TestSealCastSourcesWritesNoCastWithoutItsSpell(t *testing.T) {
 		state, phase uint32
 		progress     byte
 		spell, cd    uint32
-		borrow       uint16
+		borrow       archiveIndex
 	}
 	for object, want := range map[int]w{
 		1:  {0, 0, 0, 0, 9, 0},
@@ -87,7 +87,7 @@ func TestSealCastSourcesWritesNoCastWithoutItsSpell(t *testing.T) {
 func TestSavedWeaponCastBorrowReadsAReleaseCharge(t *testing.T) {
 	doc := sav.DocumentData{Objects: []sav.DocumentRecordData{
 		castSourceActor(3, 5, 1, 0x77, 2),
-		{Class: "Weapon", RefSlots: []sav.DocumentRefsData{{Name: "WeaponSpell", Objects: []uint16{3}}}},
+		{Class: "Weapon", RefSlots: []sav.DocumentRefsData{{Name: "WeaponSpell", Objects: []archiveIndex{3}}}},
 		{Class: "Spell", Values: []sav.DocumentValueData{{Name: "This", Value: 0x77}}},
 		castSourceActor(3, 5, 1, 0, 2),
 		castSourceActor(3, 5, 1, 0x77, 6),
@@ -119,7 +119,7 @@ func TestSealCastSourcesWritesNoPursuitWithoutItsTarget(t *testing.T) {
 		actor("Unit", 5, 0x51000f60),
 		actor("Unit", 0xb, 0),
 		actor("Unit", 2, 0),
-	}, DeadActors: []uint16{1}}
+	}, DeadActors: []archiveIndex{1}}
 	sealCastSources(&doc)
 	for object, want := range []byte{0, 0, 5, 0xb, 2} {
 		order, _ := savedMotionRaw(&doc.Objects[object], "U158", 148)

@@ -27,13 +27,13 @@ func projectCurrentBookGraph(b *generatedDocumentBuilder, state *SnapshotSAVDocu
 	type request struct {
 		actor int
 		slot  int
-		old   uint16
+		old   archiveIndex
 		value sim.SourceItemSpell
 	}
 	var requests []request
-	uses := map[uint16][]sim.SourceItemSpell{}
+	uses := map[archiveIndex][]sim.SourceItemSpell{}
 	roots := map[sim.EntityID][sim.BookWireSlots]sim.SavedObjectID{}
-	indices := map[sim.SavedObjectID]uint16{}
+	indices := map[sim.SavedObjectID]archiveIndex{}
 	if registry := world.SavedObjects(); registry != nil {
 		for _, root := range registry.BookRoots {
 			roots[root.Entity] = root.Slots
@@ -95,7 +95,7 @@ func projectCurrentBookGraph(b *generatedDocumentBuilder, state *SnapshotSAVDocu
 			return err
 		}
 		r := &b.doc.Objects[a.ObjectIndex-1]
-		var old []uint16
+		var old []archiveIndex
 		for _, refs := range r.RefSlots {
 			if refs.Name == "Spells" {
 				old = refs.Objects
@@ -124,7 +124,7 @@ func projectCurrentBookGraph(b *generatedDocumentBuilder, state *SnapshotSAVDocu
 			}
 			savedObjectSetValue(r, "SpellsHeader", header)
 		}
-		var slots []uint16
+		var slots []archiveIndex
 		for slot := range sim.BookIDs {
 			value := *e.Book.Slot(uint16(slot + 1))
 			if e.KnownSpells&(1<<uint(slot+1)) == 0 {
@@ -133,7 +133,7 @@ func projectCurrentBookGraph(b *generatedDocumentBuilder, state *SnapshotSAVDocu
 			for len(slots) <= slot {
 				slots = append(slots, 0)
 			}
-			previous := uint16(0)
+			previous := archiveIndex(0)
 			if slot < len(old) {
 				previous = old[slot]
 			}

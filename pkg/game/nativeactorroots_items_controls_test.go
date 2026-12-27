@@ -357,7 +357,7 @@ func TestActorRootsItemExactTypedBindingControls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	target := uint16(0)
+	target := archiveIndex(0)
 	for _, a := range roots {
 		for _, ref := range a.refs["Inventory"] {
 			if ref != 0 {

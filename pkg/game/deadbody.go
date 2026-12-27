@@ -74,12 +74,12 @@ func validateDepartedBodies(a *currentActionData) error {
 type deadRecordReader struct {
 	doc     *sav.DocumentData
 	table   *mapload.Table
-	items   map[uint16]currentOwnedObject
+	items   map[archiveIndex]currentOwnedObject
 	unnamed map[sim.EntityID]currentBodyUnnamed
 }
 
 func newDeadRecordReader(doc *sav.DocumentData, a *currentActionData, table *mapload.Table) deadRecordReader {
-	r := deadRecordReader{doc: doc, table: table, items: map[uint16]currentOwnedObject{}, unnamed: map[sim.EntityID]currentBodyUnnamed{}}
+	r := deadRecordReader{doc: doc, table: table, items: map[archiveIndex]currentOwnedObject{}, unnamed: map[sim.EntityID]currentBodyUnnamed{}}
 	for _, row := range a.Ownership {
 		if row.Kind == 1 && row.Object != 0 && row.ID == 0 {
 			r.items[row.Object] = row
@@ -94,14 +94,14 @@ func newDeadRecordReader(doc *sav.DocumentData, a *currentActionData, table *map
 // body reads the items and effects of the dead actor record object, in slot,
 // container and list order. An object it cannot read stays out of the result.
 // effects chooses the effects that are the body's and not live attachments.
-func (d deadRecordReader) body(id sim.EntityID, object uint16, effects func(sim.SavedEffectObject) bool) sim.DeadBody {
+func (d deadRecordReader) body(id sim.EntityID, object archiveIndex, effects func(sim.SavedEffectObject) bool) sim.DeadBody {
 	out := sim.DeadBody{ID: id}
 	if d.doc == nil || object == 0 || int(object) > len(d.doc.Objects) {
 		return out
 	}
 	r := &d.doc.Objects[object-1]
 	unnamed := d.unnamed[id]
-	read := func(ref uint16, place int) (sim.ItemStack, bool) {
+	read := func(ref archiveIndex, place int) (sim.ItemStack, bool) {
 		if ref == 0 {
 			return sim.ItemStack{}, false
 		}
@@ -151,7 +151,7 @@ func (d deadRecordReader) body(id sim.EntityID, object uint16, effects func(sim.
 }
 
 // children is the identity of the objects the item record ref owns.
-func (d deadRecordReader) children(ref uint16) sim.ItemChildren {
+func (d deadRecordReader) children(ref archiveIndex) sim.ItemChildren {
 	var out sim.ItemChildren
 	r := &d.doc.Objects[ref-1]
 	refs, _ := savedObjectRefs(r, "Effects")
@@ -174,7 +174,7 @@ func endedEffect(v sim.SavedEffectObject) bool { return v.Value.Mode&sim.EffectE
 
 // endedDeadEffect reports whether index is an ended Effect of the dead root
 // object.
-func endedDeadEffect(doc *sav.DocumentData, object, index uint16) bool {
+func endedDeadEffect(doc *sav.DocumentData, object, index archiveIndex) bool {
 	if index == 0 || int(index) > len(doc.Objects) || !slices.Contains(doc.DeadActors, object) {
 		return false
 	}
@@ -184,7 +184,7 @@ func endedDeadEffect(doc *sav.DocumentData, object, index uint16) bool {
 
 // deadBodyEffects chooses the effects of the dead record object that the
 // kept body holds. A record with no actor on the field gives them all.
-func deadBodyEffects(doc *sav.DocumentData, object uint16, field bool, live *liveEffectReader) func(sim.SavedEffectObject) bool {
+func deadBodyEffects(doc *sav.DocumentData, object archiveIndex, field bool, live *liveEffectReader) func(sim.SavedEffectObject) bool {
 	if !field {
 		return everyBodyEffect
 	}
@@ -206,7 +206,7 @@ func restoreDeadBodies(ms *Mission, a *currentActionData, table *mapload.Table) 
 	}
 	var rows []sim.DeadBody
 	seen := map[sim.EntityID]bool{}
-	add := func(id sim.EntityID, object uint16, itemsOnField bool) *sim.DeadBody {
+	add := func(id sim.EntityID, object archiveIndex, itemsOnField bool) *sim.DeadBody {
 		_, field := ms.World.Entity(id)
 		body := reader.body(id, object, deadBodyEffects(doc, object, field, live))
 		if itemsOnField {
@@ -258,8 +258,8 @@ func restoreDeadBodies(ms *Mission, a *currentActionData, table *mapload.Table) 
 
 // deadRootOf is the dead root of the source's Identity and class, or 0 when
 // none or more than one holds it.
-func deadRootOf(doc *sav.DocumentData, s sim.OriginalDeadSource) uint16 {
-	var object uint16
+func deadRootOf(doc *sav.DocumentData, s sim.OriginalDeadSource) archiveIndex {
+	var object archiveIndex
 	for _, root := range doc.DeadActors {
 		if root == 0 || int(root) > len(doc.Objects) || root == object {
 			continue

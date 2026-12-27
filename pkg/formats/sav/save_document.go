@@ -54,11 +54,11 @@ func parseSaveDocument(b []byte) (*saveDocument, error) {
 		return nil, err
 	}
 	if len(rows) != 0 {
-		byIndex := make(map[uint16]*Record, len(d.archive.origins))
+		byIndex := make(map[Index]*Record, len(d.archive.origins))
 		for rec, index := range d.archive.origins {
 			byIndex[index] = rec
 		}
-		if err := applyTokenRows(rows, func(i uint16) *Record { return byIndex[i] }); err != nil {
+		if err := applyTokenRows(rows, func(i Index) *Record { return byIndex[i] }); err != nil {
 			return nil, err
 		}
 	}

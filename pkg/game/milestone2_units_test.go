@@ -16,7 +16,7 @@ import (
 // No ActorHoldings, ActorGraph, decoded statistics or ownership is an oracle.
 // SAV-TOKEN-034, SAV-UNITPROG-156, amended SAV-UNITFLD-049 and SAV-REGENWIRE-532.
 type unit1156Record struct {
-	archive uint16
+	archive archiveIndex
 	class   string
 	off     int
 	values  map[string]uint32
@@ -27,7 +27,7 @@ type unit1156Record struct {
 
 type unitScalarSet struct {
 	records []unit1156Record
-	origins map[uint16]uint16
+	origins map[archiveIndex]archiveIndex
 }
 
 var unit1156Stats = [...]string{"Body", "Reaction", "Mind", "Spirit", "Speed", "U8E", "U90", "Capacity", "Health", "HealthMax", "HealthRegen", "Mana", "ManaMax", "ManaRegen"}
@@ -66,9 +66,9 @@ func unitScalarExpected(f *sav.File, source []byte) (unitScalarSet, error) {
 }
 
 func unit1156Read(body []byte, locations []sav.DocumentActorLocation, objects []sav.DocumentObjectLocation, origins []sav.DocumentObjectOrigin) (unitScalarSet, error) {
-	out := unitScalarSet{origins: map[uint16]uint16{}}
-	byArchive := map[uint16]sav.DocumentObjectLocation{}
-	wanted := map[uint16]sav.DocumentObjectLocation{}
+	out := unitScalarSet{origins: map[archiveIndex]archiveIndex{}}
+	byArchive := map[archiveIndex]sav.DocumentObjectLocation{}
+	wanted := map[archiveIndex]sav.DocumentObjectLocation{}
 	for _, object := range objects {
 		if object.ArchiveIndex == 0 || byArchive[object.ArchiveIndex].ArchiveIndex != 0 {
 			return out, fmt.Errorf("duplicate/zero raw object archive %d", object.ArchiveIndex)
@@ -81,7 +81,7 @@ func unit1156Read(body []byte, locations []sav.DocumentActorLocation, objects []
 	if len(origins) != len(objects) {
 		return out, fmt.Errorf("origin population %d, raw tagged objects %d", len(origins), len(objects))
 	}
-	reverse := map[uint16]uint16{}
+	reverse := map[archiveIndex]archiveIndex{}
 	for _, origin := range origins {
 		if byArchive[origin.ArchiveIndex].ArchiveIndex == 0 || origin.ObjectIndex == 0 || int(origin.ObjectIndex) > len(objects) || out.origins[origin.ArchiveIndex] != 0 || reverse[origin.ObjectIndex] != 0 {
 			return out, fmt.Errorf("non-bijective origin archive %d -> DTO %d", origin.ArchiveIndex, origin.ObjectIndex)
@@ -164,7 +164,7 @@ func (want unitScalarSet) documentDifferences(state *SnapshotSAVDocument) []stri
 	if population != len(want.records) {
 		differences = append(differences, fmt.Sprintf("retained actor population %d, raw %d", population, len(want.records)))
 	}
-	seen := map[uint16]bool{}
+	seen := map[archiveIndex]bool{}
 	for _, r := range want.records {
 		index := want.origins[r.archive]
 		prefix := fmt.Sprintf("archive %d %s", r.archive, r.class)

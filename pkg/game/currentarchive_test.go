@@ -97,7 +97,7 @@ func TestCurrentArchiveCoordinatesFollowOrdinaryGroupEdits(t *testing.T) {
 					t.Fatal("fixture lacks another Group under same exact Player")
 				}
 				refs, _ := savedObjectRefs(&player.Groups[target], "Actors")
-				refs = append(append([]uint16(nil), refs...), actor)
+				refs = append(append([]archiveIndex(nil), refs...), actor)
 				if change == "repeat and null" {
 					refs = append(refs, 0, actor)
 				}

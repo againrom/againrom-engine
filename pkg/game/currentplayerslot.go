@@ -11,7 +11,7 @@ import (
 // an explicit transport spelling. The slot mapping is independent of Money.
 // Changing either slot field invalidates this narrow policy.
 type currentPlayerSlot struct {
-	Object  uint16
+	Object  archiveIndex
 	Wire    uint32
 	Native  uint32
 	Trigger *uint32 `json:",omitempty"`
@@ -19,7 +19,7 @@ type currentPlayerSlot struct {
 }
 
 func projectCurrentPlayerSlots(doc *sav.DocumentData, a *currentActionData, world *sim.World) error {
-	used, seen := map[uint32]bool{}, map[uint16]bool{}
+	used, seen := map[uint32]bool{}, map[archiveIndex]bool{}
 	counts, money, split := map[uint32]int{}, map[uint32]uint32{}, map[uint32]bool{}
 	for _, object := range doc.Players {
 		if object == 0 || seen[object] {
@@ -97,17 +97,17 @@ func restoreCurrentPlayerSlots(ms *Mission, rows []currentPlayerSlot) error {
 		return fmt.Errorf("current Player slot policy lacks exact roots")
 	}
 	doc := state.Document
-	players := map[uint16]uint32{}
+	players := map[archiveIndex]uint32{}
 	for _, p := range state.GroupBindings.Players {
 		players[p.ObjectIndex] = p.ID
 	}
-	seen, shared := map[uint16]bool{}, map[uint32]int{}
+	seen, shared := map[archiveIndex]bool{}, map[uint32]int{}
 	for _, p := range rows {
 		if p.Shared {
 			shared[p.Native]++
 		}
 	}
-	active := map[uint16]currentPlayerSlot{}
+	active := map[archiveIndex]currentPlayerSlot{}
 	var changes []sim.CurrentPlayerSlot
 	for _, p := range rows {
 		var domain sim.World

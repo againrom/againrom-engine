@@ -96,9 +96,9 @@ func assertLootRaw1172(t *testing.T, raw []byte, want []lootOracle1172) {
 		t.Fatal(err)
 	}
 	var humans []returnOracle1169
-	used := map[uint16]sim.SavedObjectID{}
+	used := map[archiveIndex]sim.SavedObjectID{}
 	keys := map[uint32]uint32{0: 0}
-	refsToCheck := map[uint16]uint32{}
+	refsToCheck := map[archiveIndex]uint32{}
 	for _, o := range want {
 		humans = append(humans, o.Human)
 		var actor *sav.DocumentRecordData

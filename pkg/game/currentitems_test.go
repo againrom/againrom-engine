@@ -49,7 +49,7 @@ func TestCurrentBoundHeldItemKeepsAbsentEquipmentThroughOrdinarySAV(t *testing.T
 		}
 		before := f.live.world.Hash()
 		doc, a = currentRootSAVDocument(t, f)
-		var wire uint16
+		var wire archiveIndex
 		for _, row := range a.Ownership {
 			if row.Kind == 1 && row.ID == id {
 				wire = row.Object
@@ -398,7 +398,7 @@ func TestCurrentSackOrdinaryOperandsRemainAuthority(t *testing.T) {
 		t.Run(map[bool]string{false: "absent_key", true: "edited_key"}[editIdentity], func(t *testing.T) {
 			f, id := currentDroppedSackFront(t)
 			doc, a := currentRootSAVDocument(t, f)
-			var index uint16
+			var index archiveIndex
 			for _, row := range a.Ownership {
 				if row.Kind == 4 && row.ID == id {
 					index = row.Object

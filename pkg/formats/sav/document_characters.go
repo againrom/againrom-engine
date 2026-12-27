@@ -14,7 +14,7 @@ type DocumentCharacter struct {
 
 // ReadDocumentCharacters retains the requested order, aliases and dead actors.
 // Keys may still be zero while a current document is being constructed.
-func ReadDocumentCharacters(data DocumentData, indices []uint16) ([]DocumentCharacter, error) {
+func ReadDocumentCharacters(data DocumentData, indices []Index) ([]DocumentCharacter, error) {
 	if len(data.Objects) > maxDocumentDataObjects || len(indices) > maxDocumentDataElements {
 		return nil, fmt.Errorf("sav: current character population exceeds bound")
 	}
@@ -24,7 +24,7 @@ func ReadDocumentCharacters(data DocumentData, indices []uint16) ([]DocumentChar
 	objects := make([]*Record, len(data.Objects))
 	for i, r := range data.Objects {
 		objects[i] = newRecord(r.Class, 0, 0)
-		objects[i].Index = uint16(i + 1)
+		objects[i].Index = Index(i + 1)
 		if data.Game == SecondGame.Game {
 			objects[i].prof = SecondGame
 		}

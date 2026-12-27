@@ -78,7 +78,7 @@ func groundAt(sacks []sim.Sack, x, y int32) *sim.Sack {
 
 // Join an original archive object to its new native ID through the exact DTO
 // binding, never by equal item values. The value oracles below remain literal.
-func releaseSourceItemObject1076(t *testing.T, state *SnapshotSAVDocument, w *sim.World, source sav.DocumentData, index uint16, owner sim.SavedObjectOwner) sim.SavedItemObject {
+func releaseSourceItemObject1076(t *testing.T, state *SnapshotSAVDocument, w *sim.World, source sav.DocumentData, index archiveIndex, owner sim.SavedObjectOwner) sim.SavedItemObject {
 	t.Helper()
 	if state == nil || state.Objects == nil || state.Objects.Version != 2 || index == 0 || int(index) > len(source.Objects) {
 		t.Fatal("source Item lacks exact current ownership metadata")

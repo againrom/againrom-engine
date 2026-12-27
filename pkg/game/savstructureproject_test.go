@@ -28,7 +28,7 @@ func structureProjectionFixture(t *testing.T) (sav.DocumentData, *sim.World, []s
 	body = binary.LittleEndian.AppendUint32(body, 6)
 	classes := [...]string{"Building", "Outpost", "Tavern", "Shop", "Building"}
 	native := [...]sim.StructureID{0, 17, 28, 91, 123}
-	archives := [...]uint16{6, 8, 10, 12, 13}
+	archives := [...]archiveIndex{6, 8, 10, 12, 13}
 	var sources []sim.SavedStructure
 	var live []sim.Structure
 	for i, class := range classes {

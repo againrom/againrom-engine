@@ -10,7 +10,7 @@ import (
 // A missing key stays unresolved; the enclosing Player is not a fallback.
 type ActorReference struct {
 	Key          uint32
-	ArchiveIndex uint16
+	ArchiveIndex Index
 	Class        string
 	PlayerSlot   uint16
 	PlayerF58    uint32
@@ -27,7 +27,7 @@ type ActorGroup struct {
 	Reference, Owner ActorReference
 	AI               [80]byte
 	Words, AIWords   []uint16
-	Members          []uint16
+	Members          []Index
 }
 
 // ActorOffMapFlag is U4C bit 3: opcode 16 sets it when it unlinks an actor
@@ -46,7 +46,7 @@ type ActorRecord struct {
 	CurrentOffMap  bool // explicit current presence policy, absent from ordinary Position
 	TerminalActor  bool // a current terminal DeadActors root: never an Entity, whatever its Stage
 	DeadList       bool // held by the dead list and by no Player's list
-	ArchiveIndex   uint16
+	ArchiveIndex   Index
 	Identity       uint32
 	Group          uint32
 	TokenOwnerSlot uint16
@@ -132,7 +132,7 @@ func RouteCell(packed uint16) (x, y int) { return int(packed & 0xff), int(packed
 // is refused rather than silently truncated or padded. It does not itself
 // judge whether a route cell is in bounds; that is a live-state admission
 // question, not a file-patching one.
-func (f *File) SetActorMoverRoute(archiveIndex uint16, mover [180]byte, staticRoute, dynamicRoute []uint16) error {
+func (f *File) SetActorMoverRoute(archiveIndex Index, mover [180]byte, staticRoute, dynamicRoute []uint16) error {
 	doc, _, err := f.exactDocument()
 	if err != nil {
 		return err
@@ -206,7 +206,7 @@ func (f *File) ActorGraph() (SavedActorGraph, error) {
 	return f.CurrentActorGraph(nil)
 }
 
-func (f *File) CurrentActorGraph(current []uint16) (SavedActorGraph, error) {
+func (f *File) CurrentActorGraph(current []Index) (SavedActorGraph, error) {
 	doc, _, err := f.exactDocument()
 	if err != nil {
 		return SavedActorGraph{}, err
@@ -218,7 +218,7 @@ func savedActorGraph(players []*Record, dead ...[]*Record) (SavedActorGraph, err
 	return currentActorGraph(players, nil, dead...)
 }
 
-func currentActorGraph(players []*Record, current []uint16, dead ...[]*Record) (SavedActorGraph, error) {
+func currentActorGraph(players []*Record, current []Index, dead ...[]*Record) (SavedActorGraph, error) {
 	out := SavedActorGraph{CurrentPopulation: current != nil}
 	actors, err := currentOwnerActors(players, current, dead...)
 	if err != nil {
@@ -277,7 +277,7 @@ func currentActorGraph(players []*Record, current []uint16, dead ...[]*Record) (
 	for _, record := range currentActorRecords(players, nil) {
 		listed[record] = true
 	}
-	byIndex, byKey := map[uint16]int{}, map[uint32]uint16{}
+	byIndex, byKey := map[Index]int{}, map[uint32]Index{}
 	for _, record := range currentActorRecords(players, current, dead...) {
 		if record == nil {
 			continue
@@ -411,7 +411,7 @@ func currentActorGraph(players []*Record, current []uint16, dead ...[]*Record) (
 				actor := &out.Actors[index]
 				if actor.Group != 0 {
 					prior := &out.Groups[actor.Group-1]
-					prior.Members = slices.DeleteFunc(prior.Members, func(id uint16) bool { return id == member.Index })
+					prior.Members = slices.DeleteFunc(prior.Members, func(id Index) bool { return id == member.Index })
 				}
 				actor.Group = group.Ordinal
 				current := &out.Groups[group.Ordinal-1]

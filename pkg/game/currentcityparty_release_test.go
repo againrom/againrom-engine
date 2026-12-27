@@ -80,7 +80,7 @@ func TestReleaseCurrentCityPartyOrdinaryWireWins(t *testing.T) {
 	if err := bindCurrentPartyRecords(a, &doc); err != nil {
 		t.Fatal(err)
 	}
-	var index uint16
+	var index archiveIndex
 	for _, binding := range a.Bindings {
 		if binding.ID == a.Party[0].Entity && !binding.Structure && !binding.Missing {
 			index = binding.Object

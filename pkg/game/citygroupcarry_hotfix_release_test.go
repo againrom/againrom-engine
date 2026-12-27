@@ -154,7 +154,7 @@ func wantHireGroups(t *testing.T, f *FrontEnd, data sav.CityData, kept int, type
 		t.Fatalf("written town has groups %v, want %d kept groups and %d hire groups", names, kept, len(types))
 	}
 	hire := expectedTownGroup()
-	seen := map[uint16]bool{}
+	seen := map[archiveIndex]bool{}
 	identities := map[uint32]bool{}
 	for gi, group := range groups {
 		for _, actor := range group.Actors {

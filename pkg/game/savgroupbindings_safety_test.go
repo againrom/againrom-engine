@@ -25,12 +25,12 @@ func groupBindingsSafetyClone1115(t *testing.T, source Snapshot) Snapshot {
 
 // Add only detached synthetic graph records. These helpers distinguish a
 // malformed binding from an invalid record shape or an unrelated orphan.
-func groupBindingsSafetySecondActor1115(t *testing.T, s *Snapshot) uint16 {
+func groupBindingsSafetySecondActor1115(t *testing.T, s *Snapshot) archiveIndex {
 	t.Helper()
 	doc := s.SavedDocument.Document
 	actor := doc.Objects[s.SavedDocument.Actors[0].ObjectIndex-1]
 	doc.Objects = append(doc.Objects, actor)
-	index := uint16(len(doc.Objects))
+	index := archiveIndex(len(doc.Objects))
 	doc.DeadActors = append(doc.DeadActors, index)
 	if _, err := sav.CloneDocumentData(*doc); err != nil {
 		t.Fatal("second synthetic actor graph", err)

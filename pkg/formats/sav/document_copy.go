@@ -5,11 +5,11 @@ import "reflect"
 // The validated archive retains the wire checks. Copy its already canonical
 // DTO fields directly, remapping only local object references and normalizing
 // empty slices, without constructing the record shapes a second time.
-func copyValidatedDocumentData(data DocumentData, validated *saveDocument, permutation []uint16) (DocumentData, error) {
+func copyValidatedDocumentData(data DocumentData, validated *saveDocument, permutation []Index) (DocumentData, error) {
 	if _, err := worldStateSerializedSize(validated.state); err != nil {
 		return DocumentData{}, err
 	}
-	refs := func(ids []uint16) []uint16 {
+	refs := func(ids []Index) []Index {
 		out := cityDataCopy(ids)
 		if permutation != nil {
 			for i, id := range out {

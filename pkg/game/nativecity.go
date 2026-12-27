@@ -313,7 +313,7 @@ func nativeCityDataConstruct(roster, hired []mapload.PartyMember, table *mapload
 		Groups: []sav.CityGroupData{cityConstructedGroup()},
 		Diary:  nativeCityDiary(table),
 	}})
-	actors := make([]uint16, 0, len(combined))
+	actors := make([]archiveIndex, 0, len(combined))
 	itemSeq := 0
 	for i, member := range combined {
 		identity := nativeCityIdentity(i)
@@ -328,7 +328,7 @@ func nativeCityDataConstruct(roster, hired []mapload.PartyMember, table *mapload
 			}
 			setCityTokenRuntimeID(unit.Token, runtimeID)
 			objects = append(objects, sav.CityObjectData{Class: "Unit", Unit: &unit})
-			actors = append(actors, uint16(len(objects)))
+			actors = append(actors, archiveIndex(len(objects)))
 			continue
 		}
 		unit := nativeCityUnitData(identity, nativeCityPlayerIdentity, member, combined[heroIndex], table,
@@ -351,7 +351,7 @@ func nativeCityDataConstruct(roster, hired []mapload.PartyMember, table *mapload
 			nativeCityHireConstructor(&unit)
 		}
 		objects = append(objects, sav.CityObjectData{Class: "Human", Unit: &unit})
-		actors = append(actors, uint16(len(objects)))
+		actors = append(actors, archiveIndex(len(objects)))
 	}
 	objects[0].Player.Groups[0].Actors = actors[:len(roster)]
 	if len(hired) > 0 {
@@ -372,7 +372,7 @@ func nativeCityDataConstruct(roster, hired []mapload.PartyMember, table *mapload
 
 	// The player-list dword is one past the list count in every original SAV,
 	// the same rule the mission writer applies.
-	players := []uint16{1}
+	players := []archiveIndex{1}
 	return sav.CityData{
 		Version: sav.CityDataVersion, FileVersion: sav.MinVersion,
 		MapName: "", Head: head, PlayerList: uint32(len(players) + 1),

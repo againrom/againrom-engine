@@ -23,7 +23,7 @@ func currentSpellToken(doc *sav.DocumentData, identity uint32, spell uint16, key
 
 // savedSpellPoint is the position of a spell object of a save: its cell and the
 // place in it.
-func savedSpellPoint(state *SnapshotSAVDocument, index uint16) (sim.CellPoint, sim.AimFine, error) {
+func savedSpellPoint(state *SnapshotSAVDocument, index archiveIndex) (sim.CellPoint, sim.AimFine, error) {
 	if index == 0 || int(index) > len(state.Document.Objects) {
 		return sim.CellPoint{}, 0, fmt.Errorf("current spell position is unbound")
 	}
@@ -48,7 +48,7 @@ func projectNativeSpellDeliveries(doc *sav.DocumentData, state *SnapshotSAVDocum
 	if len(deliveries) == 0 {
 		return nil
 	}
-	if len(doc.Objects)+3*len(deliveries) > 65534 {
+	if len(doc.Objects)+3*len(deliveries) > sav.MaxArchiveIndex {
 		return fmt.Errorf("current deliveries exceed archive object limit")
 	}
 	keys, err := sav.ReserveDocumentKeys(*doc, 3*len(deliveries))
@@ -98,11 +98,11 @@ func projectNativeSpellDeliveries(doc *sav.DocumentData, state *SnapshotSAVDocum
 			flag = 1
 		}
 		savedObjectSetValue(&child, "SE41", flag)
-		index := uint16(len(doc.Objects) + 1)
+		index := archiveIndex(len(doc.Objects) + 1)
 		if d.AtCell {
 			savedObjectSetValue(&child, "AE4C", uint32(a.Remaining))
 			child.Raw = append(child.Raw, sav.DocumentRawData{Name: "AE48", Bytes: []byte{0, a.Radius, a.Direction, a.Stage}})
-			savedObjectSetRefs(&child, "AE44", []uint16{index + 2}, false)
+			savedObjectSetRefs(&child, "AE44", []archiveIndex{index + 2}, false)
 		} else {
 			key := targets[d.Target]
 			if d.Policy.Structure != nil {
@@ -112,18 +112,18 @@ func projectNativeSpellDeliveries(doc *sav.DocumentData, state *SnapshotSAVDocum
 				}
 			}
 			savedObjectSetValue(&child, "PE44", key)
-			savedObjectSetRefs(&child, "PE48", []uint16{index + 2}, false)
+			savedObjectSetRefs(&child, "PE48", []archiveIndex{index + 2}, false)
 		}
 		slices.SortFunc(child.Raw, func(a, b sav.DocumentRawData) int { return strings.Compare(a.Name, b.Name) })
 		payload := currentSpellPayload(a.Payload, sim.SavedObjectToken{Identity: keys[3*i+2]})
-		savedObjectSetRefs(&root, "ST44", []uint16{index + 1}, false)
-		savedObjectSetRefs(&root, "ST48", []uint16{0}, false)
+		savedObjectSetRefs(&root, "ST44", []archiveIndex{index + 1}, false)
+		savedObjectSetRefs(&root, "ST48", []archiveIndex{0}, false)
 		if d.Released {
 			field := "PE48"
 			if d.AtCell {
 				field = "AE44"
 			}
-			savedObjectSetRefs(&child, field, []uint16{index + 1}, false)
+			savedObjectSetRefs(&child, field, []archiveIndex{index + 1}, false)
 			doc.Objects = append(doc.Objects, child, payload)
 		} else {
 			doc.Objects = append(doc.Objects, root, child, payload)
@@ -208,7 +208,7 @@ func projectWorldEffectOrder(doc *sav.DocumentData, world *sim.World) error {
 	if savedCount < 0 {
 		return fmt.Errorf("current effect population differs")
 	}
-	indices := map[sim.WorldEffectRef]uint16{}
+	indices := map[sim.WorldEffectRef]archiveIndex{}
 	if g := world.SavedSpellGraph(); g != nil {
 		for i, id := range g.Roots {
 			indices[sim.WorldEffectRef{Kind: sim.EffectSavedGraph, Index: id}] = doc.World.Effects[i]

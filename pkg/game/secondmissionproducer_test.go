@@ -133,7 +133,7 @@ func TestSecondMissionProducerKeepsEachRecordField(t *testing.T) {
 		}
 		want = corpseCommand(secondCommandBlock(&corpse), 0)
 		doc.Objects = append(doc.Objects, corpse)
-		doc.DeadActors = append(doc.DeadActors, uint16(len(doc.Objects)))
+		doc.DeadActors = append(doc.DeadActors, archiveIndex(len(doc.Objects)))
 		if *doc, _, err = sav.ReindexDocumentData(*doc); err != nil {
 			t.Fatal(err)
 		}

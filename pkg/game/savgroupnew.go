@@ -43,7 +43,7 @@ func validateAuthoredSavedGroupAuthority(state *SnapshotSAVDocument, binding Sna
 	return nil
 }
 
-func bindAuthoredSavedGroup(state *SnapshotSAVDocument, group sim.SavedGroup, players map[uint32]uint16) (SnapshotSAVGroupBinding, error) {
+func bindAuthoredSavedGroup(state *SnapshotSAVDocument, group sim.SavedGroup, players map[uint32]archiveIndex) (SnapshotSAVGroupBinding, error) {
 	b := SnapshotSAVGroupBinding{ID: group.ID, Authored: true, ContainerID: group.ContainerID, PlayerObject: players[group.ContainerID]}
 	if b.ContainerID == 0 && group.Owner.Class == 1 {
 		// A Group no current Player holds (two Players share
@@ -67,7 +67,7 @@ func bindAuthoredSavedGroup(state *SnapshotSAVDocument, group sim.SavedGroup, pl
 
 // firstSlotPlayer is the document object of the first bound Player of this
 // Slot, or zero when none is.
-func firstSlotPlayer(state *SnapshotSAVDocument, slot uint32) (uint16, error) {
+func firstSlotPlayer(state *SnapshotSAVDocument, slot uint32) (archiveIndex, error) {
 	for _, player := range state.GroupBindings.Players {
 		value, err := savedStructureValue(&state.Document.Objects[player.ObjectIndex-1], "Slot")
 		if err != nil {
@@ -147,7 +147,7 @@ func projectSavedGroupRoster(state *SnapshotSAVDocument, world *sim.World, group
 			old[b.ID] = b
 		}
 	}
-	players := make(map[uint32]uint16, len(bindings.Players))
+	players := make(map[uint32]archiveIndex, len(bindings.Players))
 	for _, p := range bindings.Players {
 		players[p.ID] = p.ObjectIndex
 	}
@@ -165,7 +165,7 @@ func projectSavedGroupRoster(state *SnapshotSAVDocument, world *sim.World, group
 			return "native Player slot differs from its exact document object", nil
 		}
 	}
-	bound, unresolved := make(map[sim.EntityID]uint16), make(map[uint16]uint16)
+	bound, unresolved := make(map[sim.EntityID]archiveIndex), make(map[archiveIndex]archiveIndex)
 	for _, m := range bindings.Members {
 		if m.Bound {
 			bound[m.EntityID] = m.ObjectIndex
@@ -173,7 +173,7 @@ func projectSavedGroupRoster(state *SnapshotSAVDocument, world *sim.World, group
 			unresolved[m.UnresolvedHandle] = m.ObjectIndex
 		}
 	}
-	actors := make(map[sim.EntityID]uint16, len(state.Actors))
+	actors := make(map[sim.EntityID]archiveIndex, len(state.Actors))
 	entities := make(map[sim.EntityID]sim.Entity)
 	for _, e := range world.Entities() {
 		entities[e.ID] = e
@@ -183,7 +183,7 @@ func projectSavedGroupRoster(state *SnapshotSAVDocument, world *sim.World, group
 			actors[a.EntityID] = a.ObjectIndex
 		}
 	}
-	byPlayer := make(map[uint16][]sav.DocumentRecordData)
+	byPlayer := make(map[archiveIndex][]sav.DocumentRecordData)
 	var next []SnapshotSAVGroupBinding
 	for _, g := range groups {
 		b, existed := old[g.ID]
@@ -236,7 +236,7 @@ func projectSavedGroupRoster(state *SnapshotSAVDocument, world *sim.World, group
 		current := g
 		current.Authored = false // only after constructor/reference authority above
 		current.Members = nil
-		var members []uint16
+		var members []archiveIndex
 		for _, m := range g.Members {
 			object := unresolved[m.Archive]
 			if m.Bound {
@@ -267,7 +267,7 @@ func projectSavedGroupRoster(state *SnapshotSAVDocument, world *sim.World, group
 		byPlayer[b.PlayerObject] = append(byPlayer[b.PlayerObject], record)
 		next = append(next, b)
 	}
-	seen := make(map[uint16]bool)
+	seen := make(map[archiveIndex]bool)
 	for _, index := range state.Document.Players {
 		if index != 0 && !seen[index] {
 			state.Document.Objects[index-1].Groups = byPlayer[index]

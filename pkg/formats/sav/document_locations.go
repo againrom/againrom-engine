@@ -6,7 +6,7 @@ import "sort"
 // byte reader. It deliberately exposes no values, counts, references or end
 // offsets. ArchiveIndex is local to this original stream, not a native ID.
 type DocumentObjectLocation struct {
-	ArchiveIndex uint16
+	ArchiveIndex Index
 	Class        string
 	Off          int
 }

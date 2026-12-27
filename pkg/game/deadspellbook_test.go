@@ -68,11 +68,11 @@ func TestDeadBookWrittenFromTheLoadedRecord(t *testing.T) {
 	booked := mustNewRecord("Human", "HasSpellbook")
 	mustSetValue(&booked, "Identity", 0x0f6a3530)
 	savedObjectSetValue(&booked, "SpellsHeader", 20)
-	savedObjectSetRefs(&booked, "Spells", []uint16{0, 3, 4}, true)
+	savedObjectSetRefs(&booked, "Spells", []archiveIndex{0, 3, 4}, true)
 	mustSetCount(&booked, "Spells", 4)
 	bare := mustNewRecord("Unit")
 	mustSetValue(&bare, "Identity", 0x0f6a3540)
-	loaded := sav.DocumentData{Objects: []sav.DocumentRecordData{booked, bare, spell(2, 12, 0, 30, 0x0e000010), spell(3, 8, 1, 30, 0x0e000020)}, DeadActors: []uint16{1, 2}}
+	loaded := sav.DocumentData{Objects: []sav.DocumentRecordData{booked, bare, spell(2, 12, 0, 30, 0x0e000010), spell(3, 8, 1, 30, 0x0e000020)}, DeadActors: []archiveIndex{1, 2}}
 	b := &generatedDocumentBuilder{loaded: &loaded, nextKey: 0x51000000}
 	if err := b.reserveDeadRecordKeys(&sim.World{}); err != nil {
 		t.Fatal(err)
@@ -88,7 +88,7 @@ func TestDeadBookWrittenFromTheLoadedRecord(t *testing.T) {
 	if has != 1 || err != nil || header != 20 || mustCountValue(&record, "Spells") != 4 || len(refs) != 3 || refs[0] != 0 {
 		t.Fatalf("written book flag %d header %d (%v) count %d refs %v, want the loaded book", has, header, err, mustCountValue(&record, "Spells"), refs)
 	}
-	for i, want := range []uint16{3, 4} {
+	for i, want := range []archiveIndex{3, 4} {
 		got, err := savedSpellRecord(&b.doc.Objects[refs[i+1]-1])
 		source, _ := savedSpellRecord(&loaded.Objects[want-1])
 		if err != nil || got.Value != source.Value {

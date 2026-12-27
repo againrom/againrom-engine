@@ -14,14 +14,14 @@ import (
 func currentSharedItemFront(t *testing.T) *FrontEnd {
 	t.Helper()
 	f, _ := openCurrentItemFixtureApp(t, true, func(doc *sav.DocumentData) {
-		var shared, stack uint16
+		var shared, stack archiveIndex
 		for i, r := range doc.Objects {
 			if savedItemClass(r.Class) {
 				switch actorProjectionValue(t, r, "Identity") {
 				case 0x410001:
-					shared = uint16(i + 1)
+					shared = archiveIndex(i + 1)
 				case 0x420001:
-					stack = uint16(i + 1)
+					stack = archiveIndex(i + 1)
 				}
 			}
 		}
@@ -53,7 +53,7 @@ func currentSharedItemFront(t *testing.T) *FrontEnd {
 			savedObjectSetValue(r, "Inventory20", 17)
 			savedObjectSetRefs(r, "Inventory", pack, true)
 			if key == newGroupA {
-				savedObjectSetRefs(r, "HeldWeapon", []uint16{shared}, false)
+				savedObjectSetRefs(r, "HeldWeapon", []archiveIndex{shared}, false)
 			}
 		}
 	})
@@ -90,7 +90,7 @@ func TestCurrentItemRootsTwoOrdinarySAVCycles(t *testing.T) {
 		if err != nil || a == nil || a.Inventory == nil {
 			t.Fatal("missing current roots", err)
 		}
-		indices := map[sim.SavedObjectID]uint16{}
+		indices := map[sim.SavedObjectID]archiveIndex{}
 		for _, binding := range a.Ownership {
 			if binding.ID == 0 || binding.Object == 0 {
 				continue
@@ -194,7 +194,7 @@ func TestCurrentItemRootsKeepOrdinaryNullPackPositions(t *testing.T) {
 			expected = append(expected, stack.ObjectID)
 		}
 		expected = append(expected, 0)
-		pack = append([]uint16{0}, pack...)
+		pack = append([]archiveIndex{0}, pack...)
 		pack = append(pack, 0)
 		savedObjectSetRefs(&doc.Objects[binding.Object-1], "Inventory", pack, true)
 		break
@@ -353,7 +353,7 @@ func TestCurrentItemRootsDetachedAndRetiredChildUsesOrdinaryValue(t *testing.T) 
 				child = row.Item.Effects[0]
 			}
 		}
-		var wire uint16
+		var wire archiveIndex
 		for _, row := range a.Ownership {
 			if row.Kind == 2 && row.ID == child {
 				wire = row.Object

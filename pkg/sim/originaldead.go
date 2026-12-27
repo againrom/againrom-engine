@@ -22,7 +22,8 @@ type DeadActorState struct {
 type OriginalDeadSource struct {
 	Identity, TerrainKey, OwnerKey uint32
 	References                     [5]uint32
-	ArchiveIndex, MapUnitID        uint16
+	ArchiveIndex                   archiveIndex
+	MapUnitID                      uint16
 	Class                          uint8 // SourceBinding class, including generated provenance
 	ContainerPresent               bool
 	ContainerTail                  [2]uint32
@@ -130,7 +131,7 @@ func (w *World) ImportOriginalDeadActors(batch []OriginalDeadActor, current ...E
 	if err != nil {
 		return err
 	}
-	seenID, seenKey, seenMap, seenIndex := map[EntityID]bool{}, map[uint32]bool{}, map[uint16]bool{}, map[uint16]bool{}
+	seenID, seenKey, seenMap, seenIndex := map[EntityID]bool{}, map[uint32]bool{}, map[uint16]bool{}, map[archiveIndex]bool{}
 	for _, d := range batch {
 		if err := deadSourceFault(d.Source, w.bounds, currentIDs[d.ID]); err != nil {
 			return err

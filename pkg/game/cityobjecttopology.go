@@ -71,7 +71,7 @@ type cityHumanTails struct {
 }
 
 type cityActorObjectBinding struct {
-	Object  uint16
+	Object  archiveIndex
 	PartyID string
 }
 
@@ -337,7 +337,7 @@ var cityTopologyRefsRule = savedRefsRule{
 	refused: func(name string) error { return fmt.Errorf("city object record has repeated/oversized %s", name) },
 }
 
-func cityTopologyRefs(r *sav.DocumentRecordData, name string) ([]uint16, bool, error) {
+func cityTopologyRefs(r *sav.DocumentRecordData, name string) ([]archiveIndex, bool, error) {
 	return savedRefsField(r, name, cityTopologyRefsRule)
 }
 
@@ -346,7 +346,7 @@ func cityTopologyRefs(r *sav.DocumentRecordData, name string) ([]uint16, bool, e
 // The returned map contains exactly the selected Item, Effect and Spell nodes.
 // Record supplements are attached by the restore path that has them, so an edit
 // of an ordinary value cannot alter graph identity.
-func captureCityObjectTopology(doc *sav.DocumentData, actors []cityActorObjectBinding, owned []currentOwnedObject, nextID sim.SavedObjectID) (*cityObjectTopology, map[uint16]sim.SavedObjectID, error) {
+func captureCityObjectTopology(doc *sav.DocumentData, actors []cityActorObjectBinding, owned []currentOwnedObject, nextID sim.SavedObjectID) (*cityObjectTopology, map[archiveIndex]sim.SavedObjectID, error) {
 	if doc == nil || doc.Version != sav.DocumentDataVersion || len(doc.Objects) > sav.MaxArchiveIndex {
 		return nil, nil, fmt.Errorf("city topology needs a bounded ordinary document")
 	}
@@ -357,8 +357,8 @@ func captureCityObjectTopology(doc *sav.DocumentData, actors []cityActorObjectBi
 		}
 	}
 	g := &cityObjectTopology{Version: cityObjectTopologyVersion, NextID: max(nextID, 1)}
-	byObject, byID := make(map[uint16]sim.SavedObjectID), make(map[sim.SavedObjectID]bool)
-	boundObjects := make(map[uint16]bool)
+	byObject, byID := make(map[archiveIndex]sim.SavedObjectID), make(map[sim.SavedObjectID]bool)
+	boundObjects := make(map[archiveIndex]bool)
 	for _, row := range owned {
 		if row.Kind < 1 || row.Kind > 4 || row.ID == ^sim.SavedObjectID(0) || row.ID != 0 && byID[row.ID] {
 			return nil, nil, fmt.Errorf("invalid/repeated city object binding")
@@ -375,9 +375,9 @@ func captureCityObjectTopology(doc *sav.DocumentData, actors []cityActorObjectBi
 		}
 		boundObjects[row.Object], byObject[row.Object] = true, row.ID
 	}
-	selected := make(map[uint16]uint8)
-	var visit func(uint16, uint8) error
-	visit = func(ref uint16, kind uint8) error {
+	selected := make(map[archiveIndex]uint8)
+	var visit func(archiveIndex, uint8) error
+	visit = func(ref archiveIndex, kind uint8) error {
 		if ref == 0 {
 			return nil
 		}
@@ -415,12 +415,12 @@ func captureCityObjectTopology(doc *sav.DocumentData, actors []cityActorObjectBi
 	}
 	type wireRoots struct {
 		party string
-		pack  []uint16
-		worn  [sim.EquipSlots]uint16
-		book  [sim.BookWireSlots]uint16
+		pack  []archiveIndex
+		worn  [sim.EquipSlots]archiveIndex
+		book  [sim.BookWireSlots]archiveIndex
 	}
 	var roots []wireRoots
-	parties, objects := make(map[string]bool), make(map[uint16]bool)
+	parties, objects := make(map[string]bool), make(map[archiveIndex]bool)
 	for _, actor := range actors {
 		if err := cityTopologyParty([]byte(actor.PartyID)); err != nil {
 			return nil, nil, err
@@ -455,7 +455,7 @@ func captureCityObjectTopology(doc *sav.DocumentData, actors []cityActorObjectBi
 		if err != nil {
 			return nil, nil, err
 		}
-		equipment, err := readSavEquipment(r, cityTopologyEquipment, func(field string) ([]uint16, bool, error) { return cityTopologyRefs(r, field) })
+		equipment, err := readSavEquipment(r, cityTopologyEquipment, func(field string) ([]archiveIndex, bool, error) { return cityTopologyRefs(r, field) })
 		if err != nil {
 			switch fault := err.(*savEquipmentError); fault.Fault {
 			case savWornShapeFault:
@@ -492,9 +492,9 @@ func captureCityObjectTopology(doc *sav.DocumentData, actors []cityActorObjectBi
 		}
 		roots = append(roots, root)
 	}
-	indices := make(map[uint16]sim.SavedObjectID)
+	indices := make(map[archiveIndex]sim.SavedObjectID)
 	for i := range doc.Objects {
-		ref := uint16(i + 1)
+		ref := archiveIndex(i + 1)
 		if selected[ref] == 0 {
 			continue
 		}

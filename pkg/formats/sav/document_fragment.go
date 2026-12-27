@@ -13,7 +13,7 @@ import (
 // DocumentFragment is one detached actor and its ordinary child records. Its
 // indices are local, and do not declare a Player, World or dead-manager root.
 type DocumentFragment struct {
-	Actor   uint16
+	Actor   Index
 	Objects []DocumentRecordData
 }
 
@@ -69,7 +69,7 @@ func (f DocumentFragment) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 	v := struct {
-		Actor   uint16
+		Actor   Index
 		Objects []fragmentRecord
 	}{Actor: f.Actor}
 	for _, r := range f.Objects {
@@ -80,7 +80,7 @@ func (f DocumentFragment) MarshalJSON() ([]byte, error) {
 
 func (f *DocumentFragment) UnmarshalJSON(raw []byte) error {
 	var v struct {
-		Actor   uint16
+		Actor   Index
 		Objects []fragmentRecord
 	}
 	decoder := json.NewDecoder(bytes.NewReader(raw))
@@ -115,10 +115,10 @@ func fragmentObjects(data DocumentFragment) ([]*Record, error) {
 	objects := make([]*Record, len(data.Objects))
 	for i, r := range data.Objects {
 		actor := r.Class == "Unit" || r.Class == "Human" || r.Class == "Humanoid"
-		if actor != (uint16(i+1) == data.Actor) || !actor && r.Class != "Item" && r.Class != "Weapon" && r.Class != "Armor" && r.Class != "Shield" && r.Class != savedclass.EffectName && r.Class != "Spell" && r.Class != "Diary" {
+		if actor != (Index(i+1) == data.Actor) || !actor && r.Class != "Item" && r.Class != "Weapon" && r.Class != "Armor" && r.Class != "Shield" && r.Class != savedclass.EffectName && r.Class != "Spell" && r.Class != "Diary" {
 			return nil, fmt.Errorf("sav: fragment object %d has invalid class %s", i+1, r.Class)
 		}
-		objects[i] = newRecord(r.Class, 0, uint16(i+1))
+		objects[i] = newRecord(r.Class, 0, Index(i+1))
 	}
 	for i, r := range data.Objects {
 		if err := documentRecordFromData(r, objects[i], objects, false, 0); err != nil {
@@ -150,12 +150,12 @@ func fragmentObjects(data DocumentFragment) ([]*Record, error) {
 	return objects, nil
 }
 
-func documentFragment(data DocumentFragment, strict bool) (DocumentFragment, []uint16, error) {
+func documentFragment(data DocumentFragment, strict bool) (DocumentFragment, []Index, error) {
 	objects, err := fragmentObjects(data)
 	if err != nil {
 		return DocumentFragment{}, nil, err
 	}
-	b := documentDataBuilder{ids: map[*Record]uint16{}, inline: map[*Record]bool{}}
+	b := documentDataBuilder{ids: map[*Record]Index{}, inline: map[*Record]bool{}}
 	actor, err := b.ref(objects[data.Actor-1], 0)
 	if err != nil {
 		return DocumentFragment{}, nil, err
@@ -163,10 +163,10 @@ func documentFragment(data DocumentFragment, strict bool) (DocumentFragment, []u
 	if len(b.objects) != len(objects) {
 		return DocumentFragment{}, nil, fmt.Errorf("sav: fragment has unreachable objects")
 	}
-	permutation := make([]uint16, len(objects)+1)
+	permutation := make([]Index, len(objects)+1)
 	for i, r := range objects {
 		permutation[i+1] = b.ids[r]
-		if strict && permutation[i+1] != uint16(i+1) {
+		if strict && permutation[i+1] != Index(i+1) {
 			return DocumentFragment{}, nil, fmt.Errorf("sav: fragment indices are not in first-encounter order")
 		}
 	}
@@ -178,7 +178,7 @@ func CloneDocumentFragment(data DocumentFragment) (DocumentFragment, error) {
 	return out, err
 }
 
-func ReindexDocumentFragment(data DocumentFragment) (DocumentFragment, []uint16, error) {
+func ReindexDocumentFragment(data DocumentFragment) (DocumentFragment, []Index, error) {
 	return documentFragment(data, false)
 }
 
@@ -192,7 +192,7 @@ func DocumentActorFromCityUnit(class string, data CityUnitData) (DocumentRecordD
 		return DocumentRecordData{}, err
 	}
 	bound := false
-	u := cityFromDataUnit(data, func(id uint16) *cityObject {
+	u := cityFromDataUnit(data, func(id Index) *cityObject {
 		bound = bound || id != 0
 		return nil
 	})
@@ -203,7 +203,7 @@ func DocumentActorFromCityUnit(class string, data CityUnitData) (DocumentRecordD
 	if err := w.reference(&cityObject{class: class, unit: &u}); err != nil {
 		return DocumentRecordData{}, err
 	}
-	reader := walker{Cursor: bytecursor.Cursor{B: w.b}, next: 1, classes: map[uint16]string{}, objects: map[uint16]*Record{}, retainGraph: true}
+	reader := walker{Cursor: bytecursor.Cursor{B: w.b}, next: 1, classes: map[Index]string{}, objects: map[Index]*Record{}, retainGraph: true}
 	r, err := reader.object(0)
 	if err != nil {
 		return DocumentRecordData{}, err
@@ -211,7 +211,7 @@ func DocumentActorFromCityUnit(class string, data CityUnitData) (DocumentRecordD
 	if reader.Off != len(w.b) {
 		return DocumentRecordData{}, fmt.Errorf("sav: standalone actor has unread bytes")
 	}
-	b := documentDataBuilder{ids: map[*Record]uint16{}, inline: map[*Record]bool{}}
+	b := documentDataBuilder{ids: map[*Record]Index{}, inline: map[*Record]bool{}}
 	if _, err := b.ref(r, 0); err != nil {
 		return DocumentRecordData{}, err
 	}

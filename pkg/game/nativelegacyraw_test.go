@@ -8,7 +8,7 @@ import (
 	"againrom/pkg/sim"
 )
 
-func legacyRawFixture(t *testing.T) (*FrontEnd, sav.DocumentData, uint16) {
+func legacyRawFixture(t *testing.T) (*FrontEnd, sav.DocumentData, archiveIndex) {
 	t.Helper()
 	f, raw := nativeSubjectFixture(t)
 	doc, err := sav.DecodeDocumentData(raw)
@@ -19,7 +19,7 @@ func legacyRawFixture(t *testing.T) (*FrontEnd, sav.DocumentData, uint16) {
 	if err != nil || a == nil {
 		t.Fatal(err)
 	}
-	var object uint16
+	var object archiveIndex
 	for _, row := range a.Bindings {
 		if !row.Structure && row.ID == 0 {
 			object = row.Object

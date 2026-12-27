@@ -97,7 +97,7 @@ func TestStateLeafShortcuts(t *testing.T) {
 
 func cityFormationFixture(t *testing.T, path string, dirKind uint32) sav.CityData {
 	t.Helper()
-	data := sav.CityData{Players: []uint16{1}, Objects: []sav.CityObjectData{{Class: "Player", Player: &sav.CityPlayerData{Raw32: make([]byte, 32)}}},
+	data := sav.CityData{Players: []archiveIndex{1}, Objects: []sav.CityObjectData{{Class: "Player", Player: &sav.CityPlayerData{Raw32: make([]byte, 32)}}},
 		State: sav.NewCityStateData("Hero")}
 	respellLeaf(t, data.State.DirectoryRecords, data.State.ValueRecords, "/GameOptions/Formation", path, dirKind)
 	return data

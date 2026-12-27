@@ -9,7 +9,7 @@ import (
 	"againrom/pkg/sim"
 )
 
-func bindCurrentSavedGroup(state *SnapshotSAVDocument, world *sim.World, g sim.SavedGroup, players map[uint32]uint16) (SnapshotSAVGroupBinding, error) {
+func bindCurrentSavedGroup(state *SnapshotSAVDocument, world *sim.World, g sim.SavedGroup, players map[uint32]archiveIndex) (SnapshotSAVGroupBinding, error) {
 	b := SnapshotSAVGroupBinding{ID: g.ID, ContainerID: g.ContainerID, PlayerObject: players[g.ContainerID]}
 	// bind answers the zero binding for a reference whose object is gone.
 	bind := func(ref sim.SavedGroupReference) (SnapshotSAVGroupReferenceBinding, error) {
@@ -31,7 +31,7 @@ func bindCurrentSavedGroup(state *SnapshotSAVDocument, world *sim.World, g sim.S
 				if v.ObjectIndex != 0 {
 					return v, fmt.Errorf("current Group reference has repeated identity")
 				}
-				v.ObjectIndex = uint16(i + 1)
+				v.ObjectIndex = archiveIndex(i + 1)
 			}
 		}
 		if v.ObjectIndex == 0 && ref.Class == 1 {
@@ -104,7 +104,7 @@ func appendCurrentActorRoots(state *SnapshotSAVDocument, world *sim.World) error
 		slot, key uint32
 	}
 	var players []player
-	rooted, usedIDs := map[uint16]bool{}, map[uint32]bool{}
+	rooted, usedIDs := map[archiveIndex]bool{}, map[uint32]bool{}
 	for _, id := range state.Document.DeadActors {
 		rooted[id] = true
 	}
@@ -119,7 +119,7 @@ func appendCurrentActorRoots(state *SnapshotSAVDocument, world *sim.World) error
 			rooted[id] = true
 		}
 	}
-	seen := map[uint16]bool{}
+	seen := map[archiveIndex]bool{}
 	for _, p := range state.GroupBindings.Players {
 		if p.ObjectIndex == 0 || int(p.ObjectIndex) > len(state.Document.Objects) || seen[p.ObjectIndex] {
 			return fmt.Errorf("current actor roots have invalid Player bindings")
@@ -136,20 +136,20 @@ func appendCurrentActorRoots(state *SnapshotSAVDocument, world *sim.World) error
 		}
 		players = append(players, player{p, slot, key})
 	}
-	actors := map[sim.EntityID]uint16{}
+	actors := map[sim.EntityID]archiveIndex{}
 	for _, a := range state.Actors {
 		if !a.Retired {
 			actors[a.EntityID] = a.ObjectIndex
 		}
 	}
 	type site struct {
-		player   uint16
+		player   archiveIndex
 		selector uint32
 	}
 	type group struct {
 		player  player
 		current sim.SavedGroup
-		refs    []uint16
+		refs    []archiveIndex
 	}
 	var groups []group
 	sites := map[site]int{}
@@ -263,7 +263,7 @@ func actorRootGroupNeutral(doc *sav.DocumentData, b SnapshotSAVGroupBinding) (bo
 	if !ok || len(refs) == 0 {
 		return false, nil
 	}
-	seen := map[uint16]bool{}
+	seen := map[archiveIndex]bool{}
 	for _, index := range refs {
 		if index == 0 || int(index) > len(doc.Objects) || seen[index] {
 			return false, nil

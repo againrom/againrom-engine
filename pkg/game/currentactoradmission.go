@@ -21,10 +21,10 @@ func currentActorGraph(file *sav.File, state *SnapshotSAVDocument, origins []sav
 	if a == nil || a.Values == nil {
 		return file.ActorGraph()
 	}
-	current := make([]uint16, 0, len(a.Values))
-	offMap := make(map[uint16]bool)
+	current := make([]archiveIndex, 0, len(a.Values))
+	offMap := make(map[archiveIndex]bool)
 	presence := make(map[sim.EntityID]bool)
-	terminal := make(map[uint16]bool)
+	terminal := make(map[archiveIndex]bool)
 	for _, rows := range [][]sim.ActorContinuation{a.Actions.Actors, a.Held} {
 		for _, row := range rows {
 			if _, exists := presence[row.Entity]; exists {
@@ -34,7 +34,7 @@ func currentActorGraph(file *sav.File, state *SnapshotSAVDocument, origins []sav
 		}
 	}
 	for id, value := range a.Values {
-		var found uint16
+		var found archiveIndex
 		missing := false
 		for _, b := range a.Bindings {
 			if b.ID != id || b.Structure {
@@ -86,7 +86,7 @@ func currentActorGraph(file *sav.File, state *SnapshotSAVDocument, origins []sav
 			// and rejects any additional actor operands.
 			continue
 		}
-		var archive uint16
+		var archive archiveIndex
 		for _, origin := range origins {
 			if origin.ObjectIndex == found {
 				archive = origin.ArchiveIndex
@@ -110,8 +110,8 @@ func currentActorGraph(file *sav.File, state *SnapshotSAVDocument, origins []sav
 	return graph, nil
 }
 
-func currentActorArchives(graph sav.SavedActorGraph) []uint16 {
-	var current []uint16
+func currentActorArchives(graph sav.SavedActorGraph) []archiveIndex {
+	var current []archiveIndex
 	for _, actor := range graph.Actors {
 		if actor.CurrentEntity {
 			current = append(current, actor.ArchiveIndex)
@@ -127,7 +127,7 @@ func matchCurrentStationaryPositions(ms *Mission, a *currentActionData) error {
 	for _, e := range ms.World.Entities() {
 		entities[e.ID] = e
 	}
-	objects := make(map[sim.EntityID]uint16)
+	objects := make(map[sim.EntityID]archiveIndex)
 	for _, b := range ms.savedDocument.Actors {
 		if !b.Retired {
 			objects[b.EntityID] = b.ObjectIndex

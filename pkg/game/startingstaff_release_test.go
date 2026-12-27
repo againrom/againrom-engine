@@ -162,7 +162,7 @@ func startingStaffScalar(r sav.DocumentRecordData, key string) uint32 {
 	}
 	return 0
 }
-func startingStaffRefs(r sav.DocumentRecordData, key string) []uint16 {
+func startingStaffRefs(r sav.DocumentRecordData, key string) []archiveIndex {
 	for _, v := range r.RefSlots {
 		if v.Name == key {
 			return v.Objects

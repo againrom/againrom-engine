@@ -28,7 +28,7 @@ func groups1155CurrentDifferences(_ groups1155Source, state *SnapshotSAVDocument
 	groups, orders, present := world.SavedGroups()
 	players, playersPresent := world.SavedGroupPlayers()
 	type site struct {
-		player uint16
+		player archiveIndex
 		inline uint32
 	}
 	actualIDs, actualMembers := map[uint32]bool{}, map[sim.EntityID]bool{}
@@ -40,7 +40,7 @@ func groups1155CurrentDifferences(_ groups1155Source, state *SnapshotSAVDocument
 			}
 		}
 	}
-	actorsByObject := map[uint16]sim.EntityID{}
+	actorsByObject := map[archiveIndex]sim.EntityID{}
 	for _, a := range state.Actors {
 		if !a.Retired {
 			actorsByObject[a.ObjectIndex] = a.EntityID
@@ -78,8 +78,8 @@ func groups1155CurrentDifferences(_ groups1155Source, state *SnapshotSAVDocument
 	if !present || !playersPresent || !b.PlayersPresent || len(groups)+len(roots) != len(b.Groups) || len(players) != len(nativeSavedPlayerBindings(b)) {
 		c.fail("current Group/Player population differs")
 	}
-	playerObjects := map[uint32]uint16{}
-	used := map[uint16]bool{}
+	playerObjects := map[uint32]archiveIndex{}
+	used := map[archiveIndex]bool{}
 	for _, row := range b.Players {
 		if row.ID == 0 || playerObjects[row.ID] != 0 || row.ObjectIndex == 0 || used[row.ObjectIndex] {
 			c.fail("current Player identities are not injective")
@@ -99,14 +99,14 @@ func groups1155CurrentDifferences(_ groups1155Source, state *SnapshotSAVDocument
 		}
 		byGroup[row.ID] = row
 	}
-	actorObjects := map[sim.EntityID]uint16{}
+	actorObjects := map[sim.EntityID]archiveIndex{}
 	for _, a := range state.Actors {
 		if !a.Retired {
 			actorObjects[a.EntityID] = a.ObjectIndex
 		}
 	}
-	bound, unbound := map[sim.EntityID]uint16{}, map[uint16]uint16{}
-	used = map[uint16]bool{}
+	bound, unbound := map[sim.EntityID]archiveIndex{}, map[archiveIndex]archiveIndex{}
+	used = map[archiveIndex]bool{}
 	for _, m := range b.Members {
 		if m.ObjectIndex == 0 || used[m.ObjectIndex] {
 			c.fail("current Group member DTO identities are not injective")
@@ -167,7 +167,7 @@ func groups1155CurrentDifferences(_ groups1155Source, state *SnapshotSAVDocument
 		// alike (SAV-1113), so the World-built document is not held to them.
 		pointerWord(state.Document.Objects[row.PlayerObject-1].Groups[row.InlineIndex], "G3C", want.ai, 76)
 		want.reference.Key, want.owner.Key = key(g.Reference, row.Reference), key(g.Owner, row.Owner)
-		members := make([]uint16, len(g.Members))
+		members := make([]archiveIndex, len(g.Members))
 		for i, m := range g.Members {
 			members[i] = unbound[m.Archive]
 			if m.Bound {
@@ -183,11 +183,11 @@ func groups1155CurrentDifferences(_ groups1155Source, state *SnapshotSAVDocument
 	for i, object := range state.Document.Objects {
 		total += len(object.Groups)
 		for j := range object.Groups {
-			if roots[site{uint16(i + 1), uint32(j)}] {
+			if roots[site{archiveIndex(i + 1), uint32(j)}] {
 				continue
 			}
 			count++
-			if !sites[site{uint16(i + 1), uint32(j)}] {
+			if !sites[site{archiveIndex(i + 1), uint32(j)}] {
 				c.fail("current Document contains extra Group at %d/%d", i+1, j)
 			}
 		}
@@ -273,7 +273,7 @@ func TestCurrentGroupRootObserverRejectsChangedTopology(t *testing.T) {
 				b.Groups[0].RootOnly = true
 			case "grouped member":
 				groups, _, _ := f.live.world.SavedGroups()
-				var object uint16
+				var object archiveIndex
 				for _, g := range groups {
 					for _, m := range g.Members {
 						for _, actor := range changed.Actors {
@@ -286,7 +286,7 @@ func TestCurrentGroupRootObserverRejectsChangedTopology(t *testing.T) {
 				if object == 0 {
 					t.Fatal("fixture has no actual Group member")
 				}
-				mustSetRefs(record, "Actors", []uint16{object})
+				mustSetRefs(record, "Actors", []archiveIndex{object})
 			case "missing root binding":
 				b.Groups = slices.Delete(b.Groups, root, root+1)
 			case "duplicate root binding":

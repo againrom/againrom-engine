@@ -282,7 +282,7 @@ func TestAbsentPartyTemplateRejectsMalformedContinuationAtomically(t *testing.T)
 		"repeated item":        func(p *currentPartyMember) { p.Template.Items = append(p.Template.Items, p.Template.Items[0]) },
 		"repeated identity":    func(p *currentPartyMember) { p.Template.Items[1].ID = p.Template.Items[0].ID },
 		"missing item":         func(p *currentPartyMember) { p.Template.Items = p.Template.Items[1:] },
-		"cross namespace":      func(p *currentPartyMember) { p.Template.Records.Objects[0].RefSlots[0].Objects = []uint16{65000} },
+		"cross namespace":      func(p *currentPartyMember) { p.Template.Records.Objects[0].RefSlots[0].Objects = []archiveIndex{65000} },
 		"bad book":             func(p *currentPartyMember) { p.Template.Policy.BookMode = 9 },
 		"Human XP duplicate":   func(p *currentPartyMember) { p.Template.UnitSkillXP = &[6]int32{1} },
 		"missing runtime mode": func(p *currentPartyMember) { p.Template.Policy.Load.EquipmentRuntimePresent = false },

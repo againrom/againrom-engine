@@ -9,8 +9,8 @@ import (
 	"againrom/pkg/sim"
 )
 
-func sack1151Origins(origins []sav.DocumentObjectOrigin) map[uint16]uint16 {
-	out := make(map[uint16]uint16, len(origins))
+func sack1151Origins(origins []sav.DocumentObjectOrigin) map[archiveIndex]archiveIndex {
+	out := make(map[archiveIndex]archiveIndex, len(origins))
 	for _, origin := range origins {
 		out[origin.ArchiveIndex] = origin.ObjectIndex
 	}
@@ -20,8 +20,8 @@ func sack1151Origins(origins []sav.DocumentObjectOrigin) map[uint16]uint16 {
 // References may repeat an archive index. Distinct reachable archive objects
 // must still have distinct DTO identities, including equal-valued children.
 // Check the join itself before using it to translate expected edges or fields.
-func sacks1151CheckOrigins(source sackByteSource, origins map[uint16]uint16, bad func(string, ...any)) {
-	byLocal := make(map[uint16]uint16, len(source.rows))
+func sacks1151CheckOrigins(source sackByteSource, origins map[archiveIndex]archiveIndex, bad func(string, ...any)) {
+	byLocal := make(map[archiveIndex]archiveIndex, len(source.rows))
 	for _, index := range source.indices() {
 		local := origins[index]
 		if local == 0 {
@@ -36,7 +36,7 @@ func sacks1151CheckOrigins(source sackByteSource, origins map[uint16]uint16, bad
 	}
 }
 
-func sackDocumentDifferences(source sackByteSource, origins map[uint16]uint16, doc *sav.DocumentData) []string {
+func sackDocumentDifferences(source sackByteSource, origins map[archiveIndex]archiveIndex, doc *sav.DocumentData) []string {
 	var differences []string
 	bad := func(format string, args ...any) {
 		differences = append(differences, fmt.Sprintf("Document: "+format, args...))
@@ -45,8 +45,8 @@ func sackDocumentDifferences(source sackByteSource, origins map[uint16]uint16, d
 		return []string{"Document: complete world document absent"}
 	}
 	sacks1151CheckOrigins(source, origins, bad)
-	translate := func(refs []uint16) []uint16 {
-		out := make([]uint16, len(refs))
+	translate := func(refs []archiveIndex) []archiveIndex {
+		out := make([]archiveIndex, len(refs))
 		for i, ref := range refs {
 			out[i] = origins[ref]
 			if ref != 0 && out[i] == 0 {
@@ -141,7 +141,7 @@ func sack1151SameItem(got, want sim.ItemStack) bool {
 	return sim.StackStateEqual(got, want)
 }
 
-func sackLiveDifferences(source sackByteSource, origins map[uint16]uint16, bindings *SnapshotSAVObjectBindings, registry *sim.SavedObjects, sacks []sim.Sack) (differences, gaps []string) {
+func sackLiveDifferences(source sackByteSource, origins map[archiveIndex]archiveIndex, bindings *SnapshotSAVObjectBindings, registry *sim.SavedObjects, sacks []sim.Sack) (differences, gaps []string) {
 	bad := func(format string, args ...any) {
 		differences = append(differences, fmt.Sprintf("World: "+format, args...))
 	}
@@ -149,8 +149,8 @@ func sackLiveDifferences(source sackByteSource, origins map[uint16]uint16, bindi
 		return []string{"World: Sack/item object registry or bindings absent"}, nil
 	}
 	sacks1151CheckOrigins(source, origins, bad)
-	byObject := map[uint16]sim.SavedObjectID{}
-	byID := map[sim.SavedObjectID]uint16{}
+	byObject := map[archiveIndex]sim.SavedObjectID{}
+	byID := map[sim.SavedObjectID]archiveIndex{}
 	for _, group := range [][]SnapshotSAVObjectBinding{bindings.Sacks, bindings.Items, bindings.Effects, bindings.Spells} {
 		for _, b := range group {
 			if b.ObjectIndex == 0 {
@@ -173,7 +173,7 @@ func sackLiveDifferences(source sackByteSource, origins map[uint16]uint16, bindi
 			}
 		}
 	}
-	ids := func(refs []uint16) []sim.SavedObjectID {
+	ids := func(refs []archiveIndex) []sim.SavedObjectID {
 		out := make([]sim.SavedObjectID, len(refs))
 		for i, ref := range refs {
 			out[i] = byObject[origins[ref]]
@@ -183,11 +183,11 @@ func sackLiveDifferences(source sackByteSource, origins map[uint16]uint16, bindi
 		}
 		return out
 	}
-	unavailable := map[uint16]string{}
+	unavailable := map[archiveIndex]string{}
 	for _, b := range bindings.Unavailable {
 		unavailable[b.ObjectIndex] = b.Reason
 	}
-	physical := map[uint16]bool{}
+	physical := map[archiveIndex]bool{}
 	for _, archive := range source.roots {
 		physical[archive] = true
 	}
@@ -196,8 +196,8 @@ func sackLiveDifferences(source sackByteSource, origins map[uint16]uint16, bindi
 	}
 	var roots []sim.SavedObjectID
 	adopted, ownedItems := 0, 0
-	checkedChildren := map[uint16]bool{}
-	checkedSacks := map[uint16]bool{}
+	checkedChildren := map[archiveIndex]bool{}
+	checkedSacks := map[archiveIndex]bool{}
 	for slot, index := range source.roots {
 		r := source.rows[index]
 		token := sack1151Token(r)
@@ -291,7 +291,7 @@ func sackLiveDifferences(source sackByteSource, origins map[uint16]uint16, bindi
 						bad("Item archive %d Spell identity differs", ref)
 					}
 				}
-				for _, children := range [][]uint16{item.refs["Effects"], item.refs["WeaponSpell"]} {
+				for _, children := range [][]archiveIndex{item.refs["Effects"], item.refs["WeaponSpell"]} {
 					for _, child := range children {
 						if child == 0 || checkedChildren[child] {
 							continue
@@ -402,8 +402,8 @@ func sackLiveDifferences(source sackByteSource, origins map[uint16]uint16, bindi
 }
 
 // SAV-SPELL-044: Spell.This is the saved-address key.
-func sackCurrentOrigins(source sackByteSource, doc *sav.DocumentData) (map[uint16]uint16, error) {
-	if doc == nil || doc.World == nil || len(doc.Objects) > 32767 {
+func sackCurrentOrigins(source sackByteSource, doc *sav.DocumentData) (map[archiveIndex]archiveIndex, error) {
+	if doc == nil || doc.World == nil || len(doc.Objects) > sav.MaxArchiveIndex {
 		return nil, fmt.Errorf("Sack current identity join lacks a bounded complete Document")
 	}
 	type identity struct {
@@ -419,7 +419,7 @@ func sackCurrentOrigins(source sackByteSource, doc *sav.DocumentData) (map[uint1
 		}
 		return ""
 	}
-	sourceKeys, classes := map[identity]uint16{}, map[string]bool{}
+	sourceKeys, classes := map[identity]archiveIndex{}, map[string]bool{}
 	for _, archive := range source.indices() {
 		row := source.rows[archive]
 		if row == nil {
@@ -436,7 +436,7 @@ func sackCurrentOrigins(source sackByteSource, doc *sav.DocumentData) (map[uint1
 		}
 		sourceKeys[id], classes[row.class] = archive, true
 	}
-	current := map[identity]uint16{}
+	current := map[identity]archiveIndex{}
 	for i, row := range doc.Objects {
 		if !classes[row.Class] {
 			continue
@@ -455,9 +455,9 @@ func sackCurrentOrigins(source sackByteSource, doc *sav.DocumentData) (map[uint1
 		if previous := current[id]; previous != 0 {
 			return nil, fmt.Errorf("current %s identity %#x is ambiguous on objects %d/%d", row.Class, key, previous, i+1)
 		}
-		current[id] = uint16(i + 1)
+		current[id] = archiveIndex(i + 1)
 	}
-	join, used := map[uint16]uint16{}, map[uint16]uint16{}
+	join, used := map[archiveIndex]archiveIndex{}, map[archiveIndex]archiveIndex{}
 	for _, archive := range source.indices() {
 		row := source.rows[archive]
 		local := current[identity{row.class, row.values[member(row.class)]}]

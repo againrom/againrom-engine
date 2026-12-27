@@ -172,7 +172,7 @@ func TestReleaseGeneratedStaffPriceReachesPurchaseAndCurrentSAV(t *testing.T) {
 		t.Fatal(err)
 	}
 	doc, actions, _ := cityProjectionWire(t, saved)
-	var actor uint16
+	var actor archiveIndex
 	for _, p := range actions.Party {
 		if string(p.ID) == owner {
 			for _, binding := range actions.Bindings {

@@ -51,7 +51,7 @@ func actorLoadState(r *Record) ActorLoadState {
 // actor references name one owner, including across groups/Players. Distinct
 // held/armor/inventory roles preserve every occurrence. Native graph bindings
 // retain shared Item identity without selecting a primary ownership field.
-func (f *File) ActorHoldings(current ...uint16) ([]ActorHoldings, error) {
+func (f *File) ActorHoldings(current ...Index) ([]ActorHoldings, error) {
 	doc, _, err := f.exactDocument()
 	if err != nil {
 		return nil, err
@@ -59,7 +59,7 @@ func (f *File) ActorHoldings(current ...uint16) ([]ActorHoldings, error) {
 	return actorHoldings(doc, current, f.profile().itemWord)
 }
 
-func actorHoldings(doc *document, current []uint16, words bool) ([]ActorHoldings, error) {
+func actorHoldings(doc *document, current []Index, words bool) ([]ActorHoldings, error) {
 	graph, err := currentActorGraph(doc.players, current, doc.dead)
 	if err != nil {
 		return nil, err

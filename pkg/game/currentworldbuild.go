@@ -126,8 +126,8 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 		}
 	}
 	local := currentLocalPlayerRoot(w, s, containers, len(roots), func(i int) (uint32, uint32) { return roots[i].slot, roots[i].id }, f.live.localSlot)
-	keys, objects := map[uint32]uint32{}, map[uint32]uint16{}
-	idKeys, idObjects := map[uint32]uint32{}, map[uint32]uint16{}
+	keys, objects := map[uint32]uint32{}, map[uint32]archiveIndex{}
+	idKeys, idObjects := map[uint32]uint32{}, map[uint32]archiveIndex{}
 	formations, formationsPresent := w.SavedPlayerFormations()
 	state.GroupBindings.FormationsPresent = formationsPresent
 	for rootIndex, root := range roots {
@@ -210,7 +210,7 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 	for _, a := range state.Actors {
 		bound[a.EntityID] = true
 	}
-	ownerKey := func(e sim.Entity) (uint32, uint16) {
+	ownerKey := func(e sim.Entity) (uint32, archiveIndex) {
 		if id := containers[e.ID]; idObjects[id] != 0 {
 			return idKeys[id], idObjects[id]
 		}
@@ -224,7 +224,7 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 	}
 	// writeActor writes one actor record from a World body: a live entity or
 	// the body a terminal row holds.
-	writeActor := func(e sim.Entity, member mapload.PartyMember, retained *sim.OriginalDeadRecord) (uint16, uint32, error) {
+	writeActor := func(e sim.Entity, member mapload.PartyMember, retained *sim.OriginalDeadRecord) (archiveIndex, uint32, error) {
 		placement := mapUnitOf(ms.Map, e)
 		key := b.joined[e.ID]
 		if key == 0 {
@@ -286,7 +286,7 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 			if err != nil {
 				return 0, 0, err
 			}
-			mustSetRefs(&r, "Diary", []uint16{index})
+			mustSetRefs(&r, "Diary", []archiveIndex{index})
 		}
 		if retained != nil {
 			if err := b.currentDeadRecord(&r, *retained); err != nil {
@@ -328,7 +328,7 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 			}
 		}
 		if identity != 0 {
-			var existing uint16
+			var existing archiveIndex
 			for i, record := range b.doc.Objects {
 				key, err := savedStructureValue(&record, "Identity")
 				if err != nil || key != identity || record.Class != savedActorClass(class) {
@@ -337,7 +337,7 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 				if existing != 0 {
 					return nil, fmt.Errorf("current actor %d has ambiguous retained identity", e.ID)
 				}
-				existing = uint16(i + 1)
+				existing = archiveIndex(i + 1)
 			}
 			if existing != 0 {
 				for _, actor := range state.Actors {

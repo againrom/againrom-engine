@@ -10,7 +10,7 @@ import "sort"
 // HumanoidXPOff is zero for Unit and starts the raw XP run for Human/Humanoid.
 // RoutesOff starts the first embedded u16 list's count, after the effects list.
 type DocumentActorLocation struct {
-	ArchiveIndex                                           uint16
+	ArchiveIndex                                           Index
 	Class                                                  string
 	Off, RawBlocksOff, ControlOff, StateOff, HumanoidXPOff int
 	RoutesOff                                              int

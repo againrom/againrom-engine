@@ -17,7 +17,7 @@ import (
 // here from raw Group counts/tags, never from decoded Actors/Refs lists.
 // Neither Field nor a decoded DTO supplies any expected value or count.
 type player1154Raw struct {
-	index       uint16
+	index       archiveIndex
 	off, end    int
 	name        string
 	values      map[string]uint32
@@ -35,11 +35,11 @@ type diary1154Raw struct {
 
 type players1154Source struct {
 	end              int // independently consumed Player root stream
-	roots            []uint16
-	players          map[uint16]*player1154Raw
+	roots            []archiveIndex
+	players          map[archiveIndex]*player1154Raw
 	diaries          []diary1154Raw
 	members          []sav.DocumentObjectLocation
-	memberContainers map[uint16][]int
+	memberContainers map[archiveIndex][]int
 }
 
 type player1154Reader struct {
@@ -105,7 +105,7 @@ func (r *player1154Reader) diary(loc sav.DocumentDiaryLocation) diary1154Raw {
 }
 
 func nativeExpectedPlayers(f *sav.File) (players1154Source, error) {
-	s := players1154Source{players: map[uint16]*player1154Raw{}, memberContainers: map[uint16][]int{}}
+	s := players1154Source{players: map[archiveIndex]*player1154Raw{}, memberContainers: map[archiveIndex][]int{}}
 	locations, err := f.DocumentDiaryLocations()
 	if err != nil {
 		return s, err
@@ -116,14 +116,14 @@ func nativeExpectedPlayers(f *sav.File) (players1154Source, error) {
 	}
 	r := player1154Reader{body: f.Body}
 	objectsByOff := map[int]sav.DocumentObjectLocation{}
-	objectsByIndex := map[uint16]sav.DocumentObjectLocation{}
+	objectsByIndex := map[archiveIndex]sav.DocumentObjectLocation{}
 	for _, loc := range objects {
 		objectsByOff[loc.Off], objectsByIndex[loc.ArchiveIndex] = loc, loc
 		if loc.Class == "Unit" || loc.Class == "Human" || loc.Class == "Humanoid" {
 			s.members = append(s.members, loc)
 		}
 	}
-	byOff := map[int]uint16{}
+	byOff := map[int]archiveIndex{}
 	for _, loc := range locations {
 		if loc.OwnerClass != "Player" {
 			index := r.referenceAt(loc.RefOff, objectsByOff, objectsByIndex)
@@ -187,7 +187,7 @@ func nativeExpectedPlayers(f *sav.File) (players1154Source, error) {
 		return s, fmt.Errorf("Player root count %d exceeds bounds", n)
 	}
 	for range n {
-		tag := uint16(r.number(&p, 2))
+		tag := archiveIndex(r.number(&p, 2))
 		index := tag
 		if tag >= 0x8000 {
 			if tag == 0xffff {
@@ -213,9 +213,9 @@ func nativeExpectedPlayers(f *sav.File) (players1154Source, error) {
 	return s, r.err
 }
 
-func (r *player1154Reader) referenceAt(off int, byOff map[int]sav.DocumentObjectLocation, byIndex map[uint16]sav.DocumentObjectLocation) uint16 {
+func (r *player1154Reader) referenceAt(off int, byOff map[int]sav.DocumentObjectLocation, byIndex map[archiveIndex]sav.DocumentObjectLocation) archiveIndex {
 	p := off
-	tag := uint16(r.number(&p, 2))
+	tag := archiveIndex(r.number(&p, 2))
 	if r.err != nil || tag == 0 {
 		return 0
 	}
@@ -245,7 +245,7 @@ func (r *player1154Reader) referenceAt(off int, byOff map[int]sav.DocumentObject
 // SAV-GRPSAVENEXT-572 supplies Group's two word lists,80-byte AI block and
 // u32 member count. The locator supplies only starts so a missing decoded
 // actor/reference cannot silently shrink the expected Diary/F58 live subset.
-func (s *players1154Source) readGroups(r *player1154Reader, groups []sav.DocumentPlayerGroupLocation, playersByOff map[int]uint16, byOff map[int]sav.DocumentObjectLocation, byIndex map[uint16]sav.DocumentObjectLocation) error {
+func (s *players1154Source) readGroups(r *player1154Reader, groups []sav.DocumentPlayerGroupLocation, playersByOff map[int]archiveIndex, byOff map[int]sav.DocumentObjectLocation, byIndex map[archiveIndex]sav.DocumentObjectLocation) error {
 	counts := map[int]uint32{}
 	for _, group := range groups {
 		player := s.players[playersByOff[group.PlayerOff]]
@@ -302,12 +302,12 @@ func (d diary1154Raw) entries() []sim.SavedDiaryEntry {
 
 // Only the decoder's transient index correspondence is used. Its values are
 // discarded. The comparison below separately rejects many-to-one mappings.
-func players1154Origins(raw []byte) (map[uint16]uint16, error) {
+func players1154Origins(raw []byte) (map[archiveIndex]archiveIndex, error) {
 	_, origins, err := sav.DecodeDocumentDataWithOrigins(raw)
 	if err != nil {
 		return nil, err
 	}
-	join := map[uint16]uint16{}
+	join := map[archiveIndex]archiveIndex{}
 	for _, row := range origins {
 		if _, exists := join[row.ArchiveIndex]; exists {
 			return nil, fmt.Errorf("duplicate source origin %d", row.ArchiveIndex)

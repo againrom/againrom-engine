@@ -63,7 +63,7 @@ func TestCurrentBookOnlyRootSurvivesGraphRetirementAndColdLoads(t *testing.T) {
 				if err != nil || a == nil {
 					t.Fatal("current policy", err)
 				}
-				var object, owner uint16
+				var object, owner archiveIndex
 				for _, row := range a.Ownership {
 					if row.ID == id {
 						object = row.Object
@@ -133,10 +133,10 @@ func TestCurrentBookOnlyRootSurvivesGraphRetirementAndColdLoads(t *testing.T) {
 
 func TestOriginalBookRootsAccountForSharedSpellReferences(t *testing.T) {
 	f := itemObjectsOpen(t, true, func(doc *sav.DocumentData) {
-		var spell uint16
+		var spell archiveIndex
 		for i, row := range doc.Objects {
 			if row.Class == "Spell" {
-				spell = uint16(i + 1)
+				spell = archiveIndex(i + 1)
 			}
 		}
 		if spell == 0 {
@@ -150,7 +150,7 @@ func TestOriginalBookRootsAccountForSharedSpellReferences(t *testing.T) {
 			savedObjectSetValue(r, "HasSpellbook", 1)
 			savedObjectSetValue(r, "SpellsHeader", 0)
 			savedObjectSetValue(r, "U144", 1<<7)
-			savedObjectSetRefs(r, "Spells", []uint16{0, 0, 0, 0, 0, 0, spell}, true)
+			savedObjectSetRefs(r, "Spells", []archiveIndex{0, 0, 0, 0, 0, 0, spell}, true)
 			mustSetCount(r, "Spells", 8)
 		}
 	})

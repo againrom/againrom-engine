@@ -13,7 +13,7 @@ import (
 // fields whose meanings are not yet known remain attached to their named class
 // member, so a city can be reminted without inventing a value for them.
 type cityObject struct {
-	sourceIndex uint16
+	sourceIndex Index
 	class       string
 	player      *cityPlayer
 	unit        *cityUnit
@@ -103,7 +103,7 @@ type cityDocument struct {
 	marker       uint32
 	globalDWord  uint32
 	trailerState []byte
-	objects      map[uint16]*cityObject
+	objects      map[Index]*cityObject
 }
 
 // The city's typed objects and the class programmes meet in one place: the
@@ -166,7 +166,7 @@ func cityDiaryRecord(d cityDiary) *Record {
 
 // cityObjectsFromRecords builds the typed object of every record the index
 // names, with the references between them rejoined.
-func cityObjectsFromRecords(index map[*Record]uint16) (map[*Record]*cityObject, error) {
+func cityObjectsFromRecords(index map[*Record]Index) (map[*Record]*cityObject, error) {
 	objs := make(map[*Record]*cityObject, len(index))
 	for rec, i := range index {
 		objs[rec] = &cityObject{sourceIndex: i, class: rec.Class}
@@ -340,8 +340,8 @@ func (w *cityArchiveWriter) reference(obj *cityObject) error {
 }
 
 // indices answers the archive index each written object took.
-func (w *cityArchiveWriter) indices() map[*cityObject]uint16 {
-	out := make(map[*cityObject]uint16, len(w.records))
+func (w *cityArchiveWriter) indices() map[*cityObject]Index {
+	out := make(map[*cityObject]Index, len(w.records))
 	for obj, rec := range w.records {
 		if i, ok := w.archiveWriter.objects[rec]; ok {
 			out[obj] = i
@@ -512,8 +512,8 @@ func (w *cityArchiveWriter) record(obj *cityObject) (*Record, error) {
 
 // cityReadReferences reads n archive references from b, as one reference
 // stream, and answers their typed objects with every object by archive index.
-func cityReadReferences(b []byte, n int, what string) ([]*cityObject, map[uint16]*cityObject, error) {
-	w := &walker{Cursor: bytecursor.Cursor{B: b}, next: 1, classes: map[uint16]string{}, objects: map[uint16]*Record{}, retainGraph: true, prof: FirstGame}
+func cityReadReferences(b []byte, n int, what string) ([]*cityObject, map[Index]*cityObject, error) {
+	w := &walker{Cursor: bytecursor.Cursor{B: b}, next: 1, classes: map[Index]string{}, objects: map[Index]*Record{}, retainGraph: true, prof: FirstGame}
 	roots, err := w.completeRoots(what, uint32(n), "Token", false)
 	if err != nil {
 		return nil, nil, err
@@ -521,7 +521,7 @@ func cityReadReferences(b []byte, n int, what string) ([]*cityObject, map[uint16
 	if w.Off != len(b) {
 		return nil, nil, fmt.Errorf("sav: trailing %s fields", what)
 	}
-	index := make(map[*Record]uint16, len(w.objects))
+	index := make(map[*Record]Index, len(w.objects))
 	for i, r := range w.objects {
 		index[r] = i
 	}
@@ -533,7 +533,7 @@ func cityReadReferences(b []byte, n int, what string) ([]*cityObject, map[uint16
 	for i, r := range roots {
 		out[i] = graph[r]
 	}
-	objects := make(map[uint16]*cityObject, len(graph))
+	objects := make(map[Index]*cityObject, len(graph))
 	for r, o := range graph {
 		objects[index[r]] = o
 	}
@@ -567,7 +567,7 @@ func parseCityDocument(body []byte) (*cityDocument, error) {
 	d := &cityDocument{
 		counter04: ad.head.CounterA, counter00: ad.head.CounterB, mapName: ad.head.MapName,
 		playerList: ad.head.PlayerListField, marker: ad.marker, globalDWord: ad.global,
-		trailerState: cityTrailerBytes(ad.trailer), objects: make(map[uint16]*cityObject, len(graph)),
+		trailerState: cityTrailerBytes(ad.trailer), objects: make(map[Index]*cityObject, len(graph)),
 	}
 	copy(d.head[:], ad.head.Reserved[:])
 	d.head[11], d.head[12] = ad.head.Mission, ad.head.Difficulty
@@ -712,7 +712,7 @@ func cloneCityDocument(source *cityDocument) *cityDocument {
 	}
 	out := &cityDocument{counter04: source.counter04, counter00: source.counter00, mapName: source.mapName, head: source.head, playerList: source.playerList,
 		players: cloneRefs(source.players), deadActors: cloneRefs(source.deadActors), worldHalf: source.worldHalf, marker: source.marker, globalDWord: source.globalDWord,
-		trailerState: append([]byte(nil), source.trailerState...), objects: map[uint16]*cityObject{}}
+		trailerState: append([]byte(nil), source.trailerState...), objects: map[Index]*cityObject{}}
 	for index, obj := range source.objects {
 		out.objects[index] = cloneObject(obj)
 	}
@@ -755,7 +755,7 @@ func remintCityIdentities(d *cityDocument, tolerateStaleOwners bool) error {
 	sort.Ints(indices)
 	minted := make(map[uint32]uint32)
 	for _, index := range indices {
-		obj := d.objects[uint16(index)]
+		obj := d.objects[Index(index)]
 		old := cityObjectIdentity(obj)
 		identityBearing := obj.player != nil || obj.unit != nil || obj.item != nil || obj.effect != nil || obj.spell != nil
 		if !identityBearing {
@@ -784,7 +784,7 @@ func remintCityIdentities(d *cityDocument, tolerateStaleOwners bool) error {
 	containerOf := make(map[uint32]uint32, len(d.objects))
 	if tolerateStaleOwners {
 		for _, index := range indices {
-			obj := d.objects[uint16(index)]
+			obj := d.objects[Index(index)]
 			if obj.unit == nil {
 				continue
 			}
@@ -815,7 +815,7 @@ func remintCityIdentities(d *cityDocument, tolerateStaleOwners bool) error {
 		return v, nil
 	}
 	for _, index := range indices {
-		obj := d.objects[uint16(index)]
+		obj := d.objects[Index(index)]
 		switch {
 		case obj.player != nil:
 			p := obj.player

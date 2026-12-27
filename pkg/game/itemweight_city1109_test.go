@@ -76,11 +76,11 @@ func TestInstanceWeightLegacyCitySalesKeepImportPolicy(t *testing.T) {
 		if current.Town.Gold() != gold || cold.Town.Gold() != gold {
 			t.Fatal("current purse changed across SAV", current.Town.Gold(), cold.Town.Gold(), gold)
 		}
-		var heroObject uint16
+		var heroObject archiveIndex
 		for _, p := range a.Party {
 			member := trainingPartyMember(t, current, string(p.ID))
 			back := trainingPartyMember(t, cold, string(p.ID))
-			var object uint16
+			var object archiveIndex
 			for _, binding := range a.Bindings {
 				if binding.ID == p.Entity && !binding.Structure && !binding.Missing {
 					object = binding.Object
@@ -89,7 +89,7 @@ func TestInstanceWeightLegacyCitySalesKeepImportPolicy(t *testing.T) {
 			if string(p.ID) == "hero" {
 				heroObject = object
 			}
-			chars, err := sav.ReadDocumentCharacters(doc, []uint16{object})
+			chars, err := sav.ReadDocumentCharacters(doc, []archiveIndex{object})
 			if err != nil || len(chars) != 1 {
 				t.Fatal("ordinary current Human binding", object, err)
 			}

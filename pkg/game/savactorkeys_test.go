@@ -53,7 +53,7 @@ func castFlightFixture(spellHolder bool) (*SnapshotSAVDocument, *currentActionDa
 	caster.Values = append(caster.Values, sav.DocumentValueData{Name: "U5C", Value: 0x700002}, sav.DocumentValueData{Name: "U60", Value: 3},
 		sav.DocumentValueData{Name: "U61", Value: 4}, sav.DocumentValueData{Name: "U64", Value: 0x900})
 	caster.Raw = []sav.DocumentRawData{{Name: "U54", Bytes: u54}}
-	caster.RefSlots = []sav.DocumentRefsData{{Name: "Spells", Objects: []uint16{4}}}
+	caster.RefSlots = []sav.DocumentRefsData{{Name: "Spells", Objects: []archiveIndex{4}}}
 	objects := []sav.DocumentRecordData{caster, keyedRecord("Unit", 0x700002), keyedRecord("Unit", 0x700003),
 		{Class: "Spell", Values: []sav.DocumentValueData{{Name: "This", Value: 0x900}}}}
 	if spellHolder {

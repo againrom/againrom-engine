@@ -1,12 +1,37 @@
 package sim
 
-import "fmt"
+import (
+	"againrom/pkg/savedclass"
+	"encoding/binary"
+	"fmt"
+)
+
+type archiveIndex = savedclass.Index
+
+const wideArchiveBit = 0x20
+
+func (w *World) wideArchive() bool {
+	wide := false
+	w.currentArchiveFields(func(index *archiveIndex) { wide = wide || *index > 0xffff })
+	return wide
+}
+
+func wideArchiveForm(b []byte) bool {
+	return len(b) >= headerLen && b[29]&wideArchiveBit != 0
+}
+
+func appendArchiveIndex(b []byte, index archiveIndex, wide bool) []byte {
+	if wide {
+		return binary.LittleEndian.AppendUint32(b, index)
+	}
+	return binary.LittleEndian.AppendUint16(b, uint16(index))
+}
 
 // CurrentArchiveCoordinate relocates only file-local construction coordinates.
 // A zero destination denotes native absence; object keys and gameplay values
 // remain the ordinary record's current values.
 type CurrentArchiveCoordinate struct {
-	From, To uint16
+	From, To archiveIndex
 }
 
 // CurrentSourceGroup is read from a bound ordinary Group during LOAD. It is
@@ -19,9 +44,9 @@ type CurrentSourceGroup struct {
 }
 
 func (w *World) RestoreCurrentArchiveCoordinates(rows []CurrentArchiveCoordinate, groups map[EntityID]CurrentSourceGroup) error {
-	remap, used := map[uint16]uint16{}, map[uint16]bool{}
-	current := map[uint16]bool{}
-	w.currentArchiveFields(func(index *uint16) {
+	remap, used := map[archiveIndex]archiveIndex{}, map[archiveIndex]bool{}
+	current := map[archiveIndex]bool{}
+	w.currentArchiveFields(func(index *archiveIndex) {
 		if *index != 0 {
 			current[*index] = true
 		}
@@ -44,7 +69,7 @@ func (w *World) RestoreCurrentArchiveCoordinates(rows []CurrentArchiveCoordinate
 	if err != nil {
 		return err
 	}
-	move := func(index *uint16) {
+	move := func(index *archiveIndex) {
 		if current, ok := remap[*index]; ok {
 			*index = current
 		}
@@ -97,7 +122,7 @@ func (w *World) RestoreCurrentArchiveCoordinates(rows []CurrentArchiveCoordinate
 	return w.commitForm(n)
 }
 
-func (w *World) currentArchiveFields(ref func(*uint16)) {
+func (w *World) currentArchiveFields(ref func(*archiveIndex)) {
 	for i := range w.entities {
 		if w.entities[i].SourceBinding.Class != 0 {
 			ref(&w.entities[i].SourceBinding.ArchiveIndex)
@@ -112,6 +137,9 @@ func (w *World) currentArchiveFields(ref func(*uint16)) {
 	}
 	for i := range w.savedStructures {
 		ref(&w.savedStructures[i].ArchiveIndex)
+	}
+	if w.savedGroups == nil { // Decode reads the wide indices before constructing an omitted registry.
+		return
 	}
 	for i := range w.savedGroups.Groups {
 		g := &w.savedGroups.Groups[i]

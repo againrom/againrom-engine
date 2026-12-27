@@ -126,11 +126,11 @@ type savedRefsRule struct {
 	refused    func(name string) error
 }
 
-func savedRefsField(r *sav.DocumentRecordData, name string, rule savedRefsRule) ([]uint16, bool, error) {
+func savedRefsField(r *sav.DocumentRecordData, name string, rule savedRefsRule) ([]archiveIndex, bool, error) {
 	if rule.unique && len(r.RefSlots) > rule.maxSites {
 		return nil, false, rule.tooMany()
 	}
-	var found []uint16
+	var found []archiveIndex
 	ok := false
 	for _, row := range r.RefSlots {
 		if row.Name != name {
@@ -154,7 +154,7 @@ var (
 	}}
 )
 
-func savedObjectRefs(r *sav.DocumentRecordData, name string) ([]uint16, bool) {
+func savedObjectRefs(r *sav.DocumentRecordData, name string) ([]archiveIndex, bool) {
 	refs, ok, _ := savedRefsField(r, name, savedObjectRefsRule)
 	return refs, ok
 }
@@ -226,7 +226,7 @@ func savedEffectRecord(r *sav.DocumentRecordData) (sim.SavedEffectObject, error)
 	return out, nil
 }
 
-func savedItemRecord(doc *sav.DocumentData, index uint16) (sim.SavedItemObject, error) {
+func savedItemRecord(doc *sav.DocumentData, index archiveIndex) (sim.SavedItemObject, error) {
 	var out sim.SavedItemObject
 	if index == 0 || int(index) > len(doc.Objects) || !savedItemClass(doc.Objects[index-1].Class) {
 		return out, fmt.Errorf("saved SAV owner reference is not an Item")
@@ -348,8 +348,8 @@ func savedSackAdoptable(doc *sav.DocumentData, record *sav.DocumentRecordData) b
 	return true
 }
 
-func savedDocumentIncoming(doc *sav.DocumentData) map[uint16]uint32 {
-	incoming := make(map[uint16]uint32)
+func savedDocumentIncoming(doc *sav.DocumentData) map[archiveIndex]uint32 {
+	incoming := make(map[archiveIndex]uint32)
 	var walk func(*sav.DocumentRecordData)
 	walk = func(r *sav.DocumentRecordData) {
 		for _, refs := range r.RefSlots {
@@ -369,7 +369,7 @@ func savedDocumentIncoming(doc *sav.DocumentData) map[uint16]uint32 {
 	for i := range doc.Objects {
 		walk(&doc.Objects[i])
 	}
-	rootsList := [][]uint16{doc.Players, doc.DeadActors}
+	rootsList := [][]archiveIndex{doc.Players, doc.DeadActors}
 	if doc.World != nil {
 		rootsList = append(rootsList, doc.World.Buildings, doc.World.Effects, doc.World.Sacks)
 	}
@@ -403,8 +403,8 @@ var savedItemOwnershipRefSlots = map[string]bool{
 // document-wide reference count (savedDocumentIncoming) also counts non-owning
 // slots such as Unit's U68 (see savedItemOwnershipRefSlots), which can alias
 // an Item an actor already legitimately owns without creating a second owner.
-func savedItemOwnershipIncoming(doc *sav.DocumentData) map[uint16]uint32 {
-	incoming := make(map[uint16]uint32)
+func savedItemOwnershipIncoming(doc *sav.DocumentData) map[archiveIndex]uint32 {
+	incoming := make(map[archiveIndex]uint32)
 	var walk func(*sav.DocumentRecordData)
 	walk = func(r *sav.DocumentRecordData) {
 		for _, refs := range r.RefSlots {
@@ -467,10 +467,10 @@ func attachSavedItemObjects(state *SnapshotSAVDocument, world *sim.World, regist
 	metadata, doc := state.Objects, state.Document
 	incoming := savedDocumentIncoming(doc)
 	ownership := savedItemOwnershipIncoming(doc)
-	byObject := make(map[uint16]sim.SavedObjectID)
+	byObject := make(map[archiveIndex]sim.SavedObjectID)
 	var bindings []sim.SavedObjectBinding
 	mint := func() sim.SavedObjectID { id := registry.NextID; registry.NextID++; return id }
-	add := func(index uint16, owner sim.SavedObjectOwner, ordinal uint32, native sim.ItemStack) (sim.SavedObjectID, error) {
+	add := func(index archiveIndex, owner sim.SavedObjectOwner, ordinal uint32, native sim.ItemStack) (sim.SavedObjectID, error) {
 		if ownership[index] == 0 {
 			return 0, fmt.Errorf("saved SAV Item %d has ambiguous live ownership", index)
 		}
@@ -709,7 +709,7 @@ func checkSavedItemBindings(src *SnapshotSAVObjectBindings, doc *sav.DocumentDat
 		}
 		return nil
 	}
-	seenID, seenObject := make(map[sim.SavedObjectID]bool), make(map[uint16]bool)
+	seenID, seenObject := make(map[sim.SavedObjectID]bool), make(map[archiveIndex]bool)
 	for _, row := range src.Sacks {
 		seenID[row.ID] = true
 		if row.ObjectIndex != 0 {

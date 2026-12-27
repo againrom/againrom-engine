@@ -69,12 +69,12 @@ func TestOriginalTerminalFinePositionKeepsValidationBounds(t *testing.T) {
 	if err := w.ImportOriginalDeadActors([]OriginalDeadActor{valid}); err != nil {
 		t.Fatal(err)
 	}
-	section := make([]byte, w.originalDeadSectionLen())
-	w.encodeOriginalDead(section, 0)
+	section := make([]byte, w.originalDeadSectionLen(false))
+	w.encodeOriginalDead(section, 0, false)
 	changed := valid.Source.State
 	changed.FineX++
 	putDeadState(section[62:], changed)
-	if _, err := decodeOriginalDead(section[:originalDeadRecordLen], w.bounds, w.entities, w.carried, w.equipment, w.game.decay); err == nil {
+	if _, err := decodeOriginalDead(section[:originalDeadRecordLen], w.bounds, w.entities, w.carried, w.equipment, w.game.decay, false); err == nil {
 		t.Fatal("binary LOAD accepted changed terminal fine history")
 	}
 }

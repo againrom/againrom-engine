@@ -6,7 +6,7 @@ import (
 )
 
 func bindCurrentBookPolicies(doc *sav.DocumentData, state *SnapshotSAVDocument, a *currentActionData) error {
-	var indices []uint16
+	var indices []archiveIndex
 	var actors []sim.EntityID
 	for _, actor := range state.Actors {
 		policy, present := a.Values[actor.EntityID]

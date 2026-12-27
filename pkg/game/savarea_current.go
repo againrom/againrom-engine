@@ -18,7 +18,7 @@ func projectNativeAreas(doc *sav.DocumentData, world *sim.World) error {
 	if err != nil || len(areas) == 0 {
 		return err
 	}
-	if len(doc.Objects)+2*len(areas) > 65534 {
+	if len(doc.Objects)+2*len(areas) > sav.MaxArchiveIndex {
 		return fmt.Errorf("current areas exceed archive object limit")
 	}
 	keys, err := sav.ReserveDocumentKeys(*doc, 2*len(areas))
@@ -57,9 +57,9 @@ func projectNativeAreas(doc *sav.DocumentData, world *sim.World) error {
 		if child.Class == savedclass.DirectDamageName {
 			child.Raw = append(child.Raw, sav.DocumentRawData{Name: "EDD48", Bytes: slices.Clone(payload.DirectDamage[:])})
 		}
-		index := uint16(len(doc.Objects) + 1)
+		index := archiveIndex(len(doc.Objects) + 1)
 		actions.NativeAreas = append(actions.NativeAreas, currentNativeArea{Object: index, Policy: a.Policy})
-		savedObjectSetRefs(&root, "AE44", []uint16{index + 1}, false)
+		savedObjectSetRefs(&root, "AE44", []archiveIndex{index + 1}, false)
 		doc.Objects = append(doc.Objects, root, child)
 		doc.World.Effects = append(doc.World.Effects, index)
 		if a.Mode != sim.AreaModeCloud {
@@ -198,14 +198,14 @@ func retireCurrentAreaDocument(ms *Mission, rows []currentNativeArea, deliveries
 		return nil
 	}
 	state := ms.savedDocument
-	var removed []uint16
+	var removed []archiveIndex
 	for _, row := range rows {
 		removed = append(removed, row.Object)
 	}
 	for _, row := range deliveries {
 		removed = append(removed, row.Object)
 	}
-	state.Document.World.Effects = slices.DeleteFunc(state.Document.World.Effects, func(id uint16) bool { return slices.Contains(removed, id) })
+	state.Document.World.Effects = slices.DeleteFunc(state.Document.World.Effects, func(id archiveIndex) bool { return slices.Contains(removed, id) })
 	retired, err := retiredActorClosure(state.Document, removed, nil)
 	if err != nil {
 		return err

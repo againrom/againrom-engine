@@ -7,7 +7,7 @@ import (
 
 func TestPendingCommandRemapKeepsOperandDomains(t *testing.T) {
 	raw := json.RawMessage(`{"Commands":[{"Command":{"Kind":4,"Entity":0,"X":77,"Y":12,"Group":9,"Spell":5},"Issuer":{"ID":0,"Object":1,"Missing":false},"Target":{"ID":77,"Structure":true,"Object":2,"Missing":false}}],"Commanded":[{"ID":0,"Object":1,"Missing":false}]}`)
-	for _, permutation := range [][]uint16{{0, 2, 1}, {0, 0, 1}, {0, 1, 2}} {
+	for _, permutation := range [][]Index{{0, 2, 1}, {0, 0, 1}, {0, 1, 2}} {
 		result, err := remapPendingCommandObjects(raw, permutation)
 		if err != nil {
 			t.Fatal(err)
@@ -33,7 +33,7 @@ func TestPendingCommandRemapKeepsOperandDomains(t *testing.T) {
 			t.Fatalf("endpoint relocation changed operand domains: %+v", q)
 		}
 	}
-	if _, err := remapPendingCommandObjects(raw, []uint16{0, 1}); err == nil {
+	if _, err := remapPendingCommandObjects(raw, []Index{0, 1}); err == nil {
 		t.Fatal("out-of-range endpoint was accepted")
 	}
 }

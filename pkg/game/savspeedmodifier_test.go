@@ -31,14 +31,14 @@ func TestSavedSpeedModifierFollowsLiveSpeedEffects(t *testing.T) {
 				t.Fatal(err)
 			}
 			binary.LittleEndian.PutUint16(block[4:], uint16(tc.word))
-			var refs []uint16
+			var refs []archiveIndex
 			for i, magnitude := range tc.children {
 				child := literalSavedEffectRecord(0xdd0000 + uint32(i))
 				for name, value := range map[string]uint32{"E0C": 24 + uint32(i), "E3C": 17, "E3D": 1, "E40": uint32(uint16(magnitude)) | 100<<16} {
 					savedObjectSetValue(&child, name, value)
 				}
 				doc.Objects = append(doc.Objects, child)
-				refs = append(refs, uint16(len(doc.Objects)))
+				refs = append(refs, archiveIndex(len(doc.Objects)))
 			}
 			savedObjectSetRefs(&record, "Effects", refs, true)
 			if err := projectSavedModifierWords(&doc, &record, map[sim.EffectKind]int32{sim.EffectSpeed: tc.current}); err != nil {

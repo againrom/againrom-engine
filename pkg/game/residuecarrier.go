@@ -51,7 +51,7 @@ type residueLoad struct {
 	// ids maps a saved actor ID to the reopened World's actor.
 	ids map[sim.EntityID]sim.EntityID
 	// objects maps a SAV object index to the reopened World's actor.
-	objects map[uint16]sim.EntityID
+	objects map[archiveIndex]sim.EntityID
 }
 
 // residueSAVKey names the currentActionData fields the carrier writes and the
@@ -71,7 +71,7 @@ type residueProjection struct {
 	w *sim.World
 	a *currentActionData
 	// actors and structures map an entity to its SAV object index.
-	actors, structures map[sim.EntityID]uint16
+	actors, structures map[sim.EntityID]archiveIndex
 }
 
 func residueNotCaptured(*mapWorld, *SnapshotResidue)    {}

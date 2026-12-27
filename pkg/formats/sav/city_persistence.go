@@ -67,14 +67,14 @@ func (p *CityProvenance) Data() CityData {
 		indices = append(indices, int(index))
 	}
 	sort.Ints(indices)
-	ids := make(map[*cityObject]uint16, len(indices))
+	ids := make(map[*cityObject]Index, len(indices))
 	for i, index := range indices {
-		ids[d.objects[uint16(index)]] = uint16(i + 1)
+		ids[d.objects[Index(index)]] = Index(i + 1)
 	}
-	ref := func(o *cityObject) uint16 { return ids[o] }
+	ref := func(o *cityObject) Index { return ids[o] }
 	out.Players, out.DeadActors = cityDataSlice(d.players, ref), cityDataSlice(d.deadActors, ref)
 	for _, index := range indices {
-		o := d.objects[uint16(index)]
+		o := d.objects[Index(index)]
 		x := CityObjectData{Class: o.class}
 		if o.player != nil {
 			v := cityToDataPlayer(*o.player, ref)
@@ -146,13 +146,13 @@ func CityFromData(data CityData) (*CityProvenance, error) {
 	d := &cityDocument{counter04: data.Counter04, counter00: data.Counter00,
 		mapName: data.MapName, head: data.Head, playerList: data.PlayerList,
 		marker: data.Marker, globalDWord: data.GlobalDWord, trailerState: cityDataCopy(data.TrailerState),
-		objects: make(map[uint16]*cityObject, len(data.Objects))}
+		objects: make(map[Index]*cityObject, len(data.Objects))}
 	for i, x := range data.Objects {
-		d.objects[uint16(i+1)] = &cityObject{sourceIndex: uint16(i + 1), class: x.Class}
+		d.objects[Index(i+1)] = &cityObject{sourceIndex: Index(i + 1), class: x.Class}
 	}
-	ref := func(index uint16) *cityObject { return d.objects[index] }
+	ref := func(index Index) *cityObject { return d.objects[index] }
 	for i, x := range data.Objects {
-		o := d.objects[uint16(i+1)]
+		o := d.objects[Index(i+1)]
 		if x.Player != nil {
 			v := cityFromDataPlayer(*x.Player, ref)
 			o.player = &v
@@ -293,8 +293,8 @@ func (b *cityDataBudget) check(v reflect.Value) error {
 	return nil
 }
 
-func cityDataReferences(x CityObjectData) []uint16 {
-	var refs []uint16
+func cityDataReferences(x CityObjectData) []Index {
+	var refs []Index
 	if p := x.Player; p != nil {
 		for _, g := range p.Groups {
 			refs = append(refs, g.Actors...)
@@ -355,9 +355,9 @@ func validateCityDataGraph(data CityData) error {
 			return fmt.Errorf("sav: city non-Weapon has Weapon reference")
 		}
 	}
-	seen := make(map[uint16]bool, len(data.Objects))
-	var visit func(uint16, int) error
-	visit = func(index uint16, depth int) error {
+	seen := make(map[Index]bool, len(data.Objects))
+	var visit func(Index, int) error
+	visit = func(index Index, depth int) error {
 		if index == 0 {
 			return nil
 		}

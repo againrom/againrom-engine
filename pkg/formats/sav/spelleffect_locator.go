@@ -13,14 +13,14 @@ import (
 // resolving prior-class tags and back-references without replaying actors.
 type SpellEffectArchiveLocation struct {
 	Off, NextIndex int
-	Classes        map[uint16]string
+	Classes        map[Index]string
 	Objects        []SpellEffectPriorObject
 }
 
 // SpellEffectPriorObject locates an already introduced object. Fields and
 // reference edges are deliberately absent; Off is its first body byte.
 type SpellEffectPriorObject struct {
-	Index uint16
+	Index Index
 	Off   int
 	Class string
 }
@@ -30,7 +30,7 @@ func (f *File) SpellEffectArchiveLocation() (SpellEffectArchiveLocation, bool, e
 		return SpellEffectArchiveLocation{}, false, fmt.Errorf("sav: invalid SpellEffect archive prefix")
 	}
 	w := &walker{Cursor: bytecursor.Cursor{B: f.Body, Off: f.Head.End}, next: 1, prof: f.profile(),
-		classes: map[uint16]string{}, objects: map[uint16]*Record{}}
+		classes: map[Index]string{}, objects: map[Index]*Record{}}
 	if _, err := w.playerRecords(f.Head.PlayerCount); err != nil {
 		return SpellEffectArchiveLocation{}, false, err
 	}

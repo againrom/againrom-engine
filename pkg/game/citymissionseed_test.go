@@ -328,7 +328,7 @@ func TestCityMissionSeedEquipSpellKeyDoesNotDependOnCityPlayerKey(t *testing.T) 
 	var expected *sim.SavedObjects
 	var expectedBindings []sim.SavedObjectBinding
 	for cycle, playerKey := range []uint32{16777220, 16777232} {
-		namespace := sav.DocumentData{Version: sav.DocumentDataVersion, Players: []uint16{1},
+		namespace := sav.DocumentData{Version: sav.DocumentDataVersion, Players: []archiveIndex{1},
 			Objects: []sav.DocumentRecordData{{Class: "Player", Values: []sav.DocumentValueData{{Name: "This", Value: playerKey}}}}}
 		used := map[uint32]bool{playerKey: true}
 		for offset := uint32(0); offset < 14; offset++ {
@@ -340,7 +340,7 @@ func TestCityMissionSeedEquipSpellKeyDoesNotDependOnCityPlayerKey(t *testing.T) 
 			namespace.Objects = append(namespace.Objects, sav.DocumentRecordData{Class: "Unit", Values: []sav.DocumentValueData{{Name: "Identity", Value: key}}})
 		}
 		beforeNamespace := namespace
-		beforeNamespace.Players = append([]uint16(nil), namespace.Players...)
+		beforeNamespace.Players = append([]archiveIndex(nil), namespace.Players...)
 		beforeNamespace.Objects = append([]sav.DocumentRecordData(nil), namespace.Objects...)
 		for i := range beforeNamespace.Objects {
 			beforeNamespace.Objects[i].Values = append([]sav.DocumentValueData(nil), namespace.Objects[i].Values...)
@@ -392,11 +392,11 @@ func TestCityMissionSeedBookAliasesSurviveOrdinarySAVEditsAndTwoColdLoads(t *tes
 		if err != nil || a.Inventory == nil || len(a.Inventory.BookActors) != 1 {
 			t.Fatal("current book root presence is absent", err)
 		}
-		indices := map[sim.SavedObjectID]uint16{}
+		indices := map[sim.SavedObjectID]archiveIndex{}
 		for _, row := range a.Ownership {
 			indices[row.ID] = row.Object
 		}
-		var actor uint16
+		var actor archiveIndex
 		for _, binding := range a.Bindings {
 			if binding.ID == a.Inventory.BookActors[0] && !binding.Structure && !binding.Missing {
 				actor = binding.Object

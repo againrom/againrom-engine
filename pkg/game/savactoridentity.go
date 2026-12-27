@@ -10,7 +10,7 @@ import (
 )
 
 func restoreCurrentActorIdentities(ms *Mission, a *currentActionData, ids map[sim.EntityID]sim.EntityID) error {
-	byObject := map[uint16]sim.EntityID{}
+	byObject := map[archiveIndex]sim.EntityID{}
 	for _, b := range ms.savedDocument.Actors {
 		if !b.Retired {
 			byObject[b.ObjectIndex] = b.EntityID
@@ -20,7 +20,7 @@ func restoreCurrentActorIdentities(ms *Mission, a *currentActionData, ids map[si
 		for i, r := range ms.savedDocument.Document.Objects {
 			key, err := savedStructureValue(&r, "Identity")
 			if err == nil && key == d.Source.Identity {
-				byObject[uint16(i+1)] = d.ID
+				byObject[archiveIndex(i+1)] = d.ID
 			}
 		}
 	}

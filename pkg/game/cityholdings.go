@@ -262,15 +262,15 @@ func cityReturnGraphFromWorld(r *sim.SavedObjects, entity sim.EntityID, worn boo
 }
 
 // cityGraphFromWorld builds a closed city return graph from its root items.
-func cityGraphFromWorld(r *sim.SavedObjects, roots []sim.SavedItemObject, noun string) ([]sav.DocumentRecordData, map[sim.SavedObjectID]uint16, error) {
-	indices := make(map[sim.SavedObjectID]uint16)
+func cityGraphFromWorld(r *sim.SavedObjects, roots []sim.SavedItemObject, noun string) ([]sav.DocumentRecordData, map[sim.SavedObjectID]archiveIndex, error) {
+	indices := make(map[sim.SavedObjectID]archiveIndex)
 	var effects []sim.SavedEffectObject
 	var spells []sim.SavedSpellObject
 	add := func(id sim.SavedObjectID) error {
 		if id == 0 || indices[id] != 0 || len(indices) >= 4096 {
 			return fmt.Errorf("city return %s has aliased/absent item child", noun)
 		}
-		indices[id] = uint16(len(indices) + 1)
+		indices[id] = archiveIndex(len(indices) + 1)
 		return nil
 	}
 	for _, row := range roots {

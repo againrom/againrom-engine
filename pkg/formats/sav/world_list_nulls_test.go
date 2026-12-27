@@ -113,7 +113,7 @@ func TestWorldListsKeepEmptySackSlotsInTheDocument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, list := range map[string][]uint16{
+	for name, list := range map[string][]Index{
 		"buildings": doc.World.Buildings,
 		"effects":   doc.World.Effects,
 		"extra":     doc.World.Extra,
@@ -133,7 +133,7 @@ func TestWorldListsKeepEmptySackSlotsInTheDocument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, pair := range map[string][2][]uint16{
+	for name, pair := range map[string][2][]Index{
 		"buildings": {doc.World.Buildings, reloaded.World.Buildings},
 		"effects":   {doc.World.Effects, reloaded.World.Effects},
 		"sacks":     {doc.World.Sacks, reloaded.World.Sacks},

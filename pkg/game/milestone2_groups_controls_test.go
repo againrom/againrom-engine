@@ -43,7 +43,7 @@ func groups1155Fixture(t *testing.T, duplicateSlots bool) (*FrontEnd, []byte) {
 		t.Fatal(err)
 	}
 	ordinal := 0
-	for _, index := range []uint16{doc.Players[0], doc.Players[3]} {
+	for _, index := range []archiveIndex{doc.Players[0], doc.Players[3]} {
 		player := &doc.Objects[index-1]
 		for i := range player.Groups {
 			g := &player.Groups[i]
@@ -74,7 +74,7 @@ func groups1155Fixture(t *testing.T, duplicateSlots bool) (*FrontEnd, []byte) {
 	left, right := &doc.Objects[doc.Players[0]-1], &doc.Objects[doc.Players[3]-1]
 	g := &left.Groups[2]
 	a, b := g.RefSlots[0].Objects[0], g.RefSlots[0].Objects[1]
-	g.RefSlots[0].Objects = []uint16{a, 0, b, a}
+	g.RefSlots[0].Objects = []archiveIndex{a, 0, b, a}
 	group1155SetCount(t, g, "Actors", 4)
 	group1155SetCount(t, left, "Actors", 4)
 	// B moves across Player containers. Group+44 of the last Group remains
@@ -107,7 +107,7 @@ func groups1155Fixture(t *testing.T, duplicateSlots bool) (*FrontEnd, []byte) {
 	return f, raw
 }
 
-func groups1155Inputs(t *testing.T, raw []byte) (groups1155Source, map[uint16]uint16, sav.DocumentData) {
+func groups1155Inputs(t *testing.T, raw []byte) (groups1155Source, map[archiveIndex]archiveIndex, sav.DocumentData) {
 	t.Helper()
 	f, err := sav.Open(raw)
 	if err != nil {
@@ -174,7 +174,7 @@ func TestGroups1155RawDocumentControls(t *testing.T) {
 	})
 	t.Run("normalize raw Document too early", func(t *testing.T) {
 		mutate(t, func(record *sav.DocumentRecordData) {
-			var members []uint16
+			var members []archiveIndex
 			for _, archive := range g.current {
 				members = append(members, join[archive])
 			}
@@ -350,10 +350,10 @@ func TestGroups1155IdentityControls(t *testing.T) {
 		}
 	})
 	t.Run("equal-valued distinct actors cannot share a DTO identity", func(t *testing.T) {
-		var human []uint16
+		var human []archiveIndex
 		for i, r := range doc.Objects {
 			if r.Class == "Human" {
-				human = append(human, uint16(i+1))
+				human = append(human, archiveIndex(i+1))
 			}
 		}
 		if len(human) != 2 {
@@ -370,7 +370,7 @@ func TestGroups1155IdentityControls(t *testing.T) {
 			t.Fatal(err)
 		}
 		s, mapping, d := groups1155Inputs(t, equal)
-		var archive []uint16
+		var archive []archiveIndex
 		for index, a := range s.actors {
 			if a.class == "Human" {
 				archive = append(archive, index)

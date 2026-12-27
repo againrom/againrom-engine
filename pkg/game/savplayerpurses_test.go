@@ -66,7 +66,7 @@ func purseLiteral1115(t *testing.T, f *FrontEnd, slots, money [2]uint32) []byte 
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i, object := range []uint16{1, 4} {
+	for i, object := range []archiveIndex{1, 4} {
 		p := &doc.Objects[object-1]
 		newGroupSetValue1115(t, p, "Slot", slots[i])
 		newGroupSetValue1115(t, p, "SlotAgain", slots[i])

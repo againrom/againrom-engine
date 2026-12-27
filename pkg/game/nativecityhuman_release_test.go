@@ -107,7 +107,7 @@ func checkNativeCityKnownFields(t *testing.T, f *FrontEnd, p *sav.CityProvenance
 			}
 		}
 		var worn int16
-		for _, ref := range append([]uint16{unit.Reference74, unit.Reference78}, unit.Equipment[:12]...) {
+		for _, ref := range append([]archiveIndex{unit.Reference74, unit.Reference78}, unit.Equipment[:12]...) {
 			if ref != 0 {
 				worn += int16(binary.LittleEndian.Uint16(document.Objects[ref-1].Item.Fields[9:11]))
 			}

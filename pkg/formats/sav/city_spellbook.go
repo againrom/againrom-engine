@@ -12,8 +12,8 @@ func (p *CityProvenance) ValidateSpellUpdates(updates []CityCharacterUpdate) err
 	return err
 }
 
-func (p *CityProvenance) spellUpdates(updates []CityCharacterUpdate) (map[uint16][5]byte, error) {
-	byActor := make(map[uint16][]SavedSpell)
+func (p *CityProvenance) spellUpdates(updates []CityCharacterUpdate) (map[Index][5]byte, error) {
+	byActor := make(map[Index][]SavedSpell)
 	for _, u := range updates {
 		if u.Spells == nil {
 			continue
@@ -40,7 +40,7 @@ func (p *CityProvenance) spellUpdates(updates []CityCharacterUpdate) (map[uint16
 		}
 		byActor[index] = *u.Spells
 	}
-	requests := make(map[uint16][5]byte)
+	requests := make(map[Index][5]byte)
 	request := func(spell *cityObject, desired [5]byte) error {
 		if before, ok := requests[spell.sourceIndex]; ok && before != desired {
 			return fmt.Errorf("sav: conflicting shared Spell %d updates", spell.sourceIndex)
@@ -63,9 +63,9 @@ func (p *CityProvenance) spellUpdates(updates []CityCharacterUpdate) (map[uint16
 	}
 	sort.Ints(indices)
 	for _, index := range indices {
-		obj := p.document.objects[uint16(index)]
+		obj := p.document.objects[Index(index)]
 		if u := obj.unit; u != nil {
-			updated, n := byActor[uint16(index)], 0
+			updated, n := byActor[Index(index)], 0
 			for _, spell := range u.spells {
 				if spell == nil {
 					continue

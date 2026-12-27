@@ -39,14 +39,14 @@ func (rule savWornRule) carries(r *sav.DocumentRecordData) bool {
 
 // writeSavEquipment sets the equipment fields from one ref per slot, in
 // slot order, through the site's own setter.
-func writeSavEquipment(refs [sim.EquipSlots]uint16, carriesWorn bool, set func(field string, refs []uint16)) {
-	var worn [sim.EquipSlots]uint16
+func writeSavEquipment(refs [sim.EquipSlots]archiveIndex, carriesWorn bool, set func(field string, refs []archiveIndex)) {
+	var worn [sim.EquipSlots]archiveIndex
 	for slot, place := range sav.EquipmentPlaces() {
 		if place.Field == sav.WornField {
 			worn[place.Ordinal] = refs[slot]
 			continue
 		}
-		set(place.Field, []uint16{refs[slot]})
+		set(place.Field, []archiveIndex{refs[slot]})
 	}
 	if carriesWorn {
 		set(sav.WornField, worn[:])
@@ -119,14 +119,14 @@ func (e *savEquipmentError) Error() string {
 // savEquipmentView is one ref per slot; Located marks a slot whose field has
 // a position for it.
 type savEquipmentView struct {
-	Refs    [sim.EquipSlots]uint16
+	Refs    [sim.EquipSlots]archiveIndex
 	Located [sim.EquipSlots]bool
 }
 
-type savRefsGetter func(field string) ([]uint16, bool, error)
+type savRefsGetter func(field string) ([]archiveIndex, bool, error)
 
 func savedObjectRefsGetter(r *sav.DocumentRecordData) savRefsGetter {
-	return func(field string) ([]uint16, bool, error) {
+	return func(field string) ([]archiveIndex, bool, error) {
 		refs, ok := savedObjectRefs(r, field)
 		return refs, ok, nil
 	}
@@ -136,7 +136,7 @@ func savedObjectRefsGetter(r *sav.DocumentRecordData) savRefsGetter {
 // shape first, then each held field, then the worn positions.
 func readSavEquipment(r *sav.DocumentRecordData, p savEquipmentPolicy, get savRefsGetter) (savEquipmentView, error) {
 	var v savEquipmentView
-	var worn []uint16
+	var worn []archiveIndex
 	if p.Worn == savWornByField || sav.CarriesWorn(r.Class) {
 		refs, ok, err := get(sav.WornField)
 		if err != nil || ok && p.High == savWornExactLength && len(refs) != sim.EquipSlots {
@@ -157,7 +157,7 @@ func readSavEquipment(r *sav.DocumentRecordData, p savEquipmentPolicy, get savRe
 		case p.Held == savHeldExact:
 			return v, &savEquipmentError{Fault: savHeldShapeFault, Field: place.Field, Err: err}
 		}
-		var at uint16
+		var at archiveIndex
 		if slot < len(worn) {
 			at = worn[slot]
 		}

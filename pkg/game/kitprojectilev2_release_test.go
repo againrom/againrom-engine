@@ -31,15 +31,15 @@ func carriedCastFile(edition string) string {
 // in first-reach order, with each reference replaced by its position in that
 // order, so two documents compare without their archive numbering.
 func carriedSpellChain(doc sav.DocumentData) []sav.DocumentRecordData {
-	position := map[uint16]uint16{}
-	var order []uint16
-	var visit func(uint16)
-	visit = func(index uint16) {
+	position := map[archiveIndex]archiveIndex{}
+	var order []archiveIndex
+	var visit func(archiveIndex)
+	visit = func(index archiveIndex) {
 		if index == 0 || position[index] != 0 {
 			return
 		}
 		order = append(order, index)
-		position[index] = uint16(len(order))
+		position[index] = archiveIndex(len(order))
 		for _, slot := range doc.Objects[index-1].RefSlots {
 			for _, child := range slot.Objects {
 				visit(child)

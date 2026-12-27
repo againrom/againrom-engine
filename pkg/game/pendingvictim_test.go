@@ -272,7 +272,7 @@ func pendingVictimOriginalDocument() *SnapshotSAVDocument {
 			binary.LittleEndian.PutUint32(order[0xc:], 0x700003)
 		}
 		state.Document.Objects = append(state.Document.Objects, record)
-		state.Actors = append(state.Actors, SnapshotSAVActor{EntityID: sim.EntityID(i + 1), ObjectIndex: uint16(i + 1)})
+		state.Actors = append(state.Actors, SnapshotSAVActor{EntityID: sim.EntityID(i + 1), ObjectIndex: archiveIndex(i + 1)})
 	}
 	return state
 }

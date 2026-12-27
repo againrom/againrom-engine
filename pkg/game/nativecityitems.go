@@ -87,14 +87,14 @@ func nativeCityItemObjects(base int, item sim.ItemInstance, count uint32, owner 
 		binary.LittleEndian.PutUint32(effectFields[2:6], effect.Value.Operand)
 		effectToken, _ := binary.Append(nil, binary.LittleEndian, effect.Token)
 		out = append(out, sav.CityObjectData{Class: savedclass.EffectName, Effect: &sav.CityEffectData{Token: effectToken, Fields: effectFields}})
-		out[0].Item.Effects = append(out[0].Item.Effects, uint16(base+len(out)))
+		out[0].Item.Effects = append(out[0].Item.Effects, archiveIndex(base+len(out)))
 	}
 	if spell != nil {
 		spellFields := nativeCitySpellFields(sim.SpellRule{ID: uint16(spell.Value.ID), MaxRange: spell.Value.Range,
 			ManaCost: int32(spell.Value.ManaCost)}, spell.This)
 		spellFields[2] = spell.Value.Defensive
 		out = append(out, sav.CityObjectData{Class: "Spell", Spell: &sav.CitySpellData{Fields: spellFields}})
-		out[0].Item.WeaponExtra = uint16(base + len(out))
+		out[0].Item.WeaponExtra = archiveIndex(base + len(out))
 	}
 	return out, nil
 }
@@ -203,7 +203,7 @@ func nativeCityAttachItemsConstruct(objects []sav.CityObjectData, unit *sav.City
 		*seq++
 		return nativeCityIdentity(4096 + *seq)
 	}
-	appendItem := func(item sim.ItemInstance, equipped bool, count uint32) (uint16, error) {
+	appendItem := func(item sim.ItemInstance, equipped bool, count uint32) (archiveIndex, error) {
 		if count == 0 || count > 65535 {
 			return 0, originalCityUnsupportedf("native city item count is outside uint16")
 		}
@@ -219,7 +219,7 @@ func nativeCityAttachItemsConstruct(objects []sav.CityObjectData, unit *sav.City
 		if spell.Present {
 			extra++
 		}
-		if len(objects) > 65535-extra || len(item.Effects) > 65535-extra-len(objects) {
+		if len(objects) > sav.MaxArchiveIndex-extra || len(item.Effects) > sav.MaxArchiveIndex-extra-len(objects) {
 			return 0, originalCityUnsupportedf("native city item effects exceed the object reference range")
 		}
 		item.SourceEquipment.Spell = spell
@@ -228,10 +228,10 @@ func nativeCityAttachItemsConstruct(objects []sav.CityObjectData, unit *sav.City
 			return 0, err
 		}
 		objects = append(objects, written...)
-		ref := uint16(len(objects) - len(written) + 1)
+		ref := archiveIndex(len(objects) - len(written) + 1)
 		return ref, nil
 	}
-	unit.Equipment = make([]uint16, 13)
+	unit.Equipment = make([]archiveIndex, 13)
 	wornItems := mapload.MemberItemEquipment(member, table)
 	for i, item := range sim.Worn(&wornItems) {
 		if item.Code == 0 {
@@ -311,7 +311,7 @@ func nativeCityAttachItemsConstruct(objects []sav.CityObjectData, unit *sav.City
 			binary.LittleEndian.PutUint16(fields[3:5], slot.ManaCost)
 			binary.LittleEndian.PutUint32(fields[5:9], mint())
 			objects = append(objects, sav.CityObjectData{Class: "Spell", Spell: &sav.CitySpellData{Fields: fields}})
-			unit.Spells[i] = uint16(len(objects))
+			unit.Spells[i] = archiveIndex(len(objects))
 		}
 		unit.SpellbookCount = uint32(len(unit.Spells)) + 1
 		return objects, nil
@@ -322,7 +322,7 @@ func nativeCityAttachItemsConstruct(objects []sav.CityObjectData, unit *sav.City
 			"native city save has no installed Spells row to bind %s's known spell", member.Name)
 	}
 	if len(rules) > 0 || member.SpellbookRestored && member.SpellbookPresent {
-		if len(objects) > 65535-len(rules) {
+		if len(objects) > sav.MaxArchiveIndex-len(rules) {
 			return nil, originalCityUnsupportedf("native city spellbook exceeds the object reference range")
 		}
 		unit.SpellbookFlag = 1
@@ -337,10 +337,10 @@ func nativeCityAttachItemsConstruct(objects []sav.CityObjectData, unit *sav.City
 				widest = int(rule.ID)
 			}
 		}
-		unit.Spells = make([]uint16, widest)
+		unit.Spells = make([]archiveIndex, widest)
 		for _, rule := range rules {
 			objects = append(objects, sav.CityObjectData{Class: "Spell", Spell: &sav.CitySpellData{Fields: nativeCitySpellFields(rule, mint())}})
-			unit.Spells[rule.ID-1] = uint16(len(objects))
+			unit.Spells[rule.ID-1] = archiveIndex(len(objects))
 		}
 		unit.SpellbookCount = uint32(len(unit.Spells)) + 1
 	}

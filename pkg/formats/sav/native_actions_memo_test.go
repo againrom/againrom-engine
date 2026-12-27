@@ -10,7 +10,7 @@ import (
 func TestNativeRemapMemoAnswersAsTheComputation(t *testing.T) {
 	payload := `{"Version":1,"Groups":[{"Object":1,"Inline":3,"ID":99,"Authored":true}],"Ownership":[{"Object":2,"Owner":1}],"SpellCasters":[{"Object":2,"Caster":3},{"Object":4,"Caster":3}]}`
 	for _, city := range []bool{false, true} {
-		for _, permutation := range [][]uint16{{0, 3, 1, 2, 4}, {0, 1, 2, 3, 4}, {0, 3, 0, 2, 1}} {
+		for _, permutation := range [][]Index{{0, 3, 1, 2, 4}, {0, 1, 2, 3, 4}, {0, 3, 0, 2, 1}} {
 			state := nativeRemapState(t, payload)
 			nativeRemaps.mu.Lock()
 			nativeRemaps.entries = nil

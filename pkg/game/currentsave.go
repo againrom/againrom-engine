@@ -162,7 +162,7 @@ func (f *FrontEnd) currentCityBase(s Snapshot, wordSelection bool) (sav.Document
 func cityBaseDocument(table *mapload.Table, s Snapshot, wordSelection bool) (sav.DocumentData, []int, error) {
 	empty := func(objects []sav.CityObjectData, u *sav.CityUnitData, p mapload.PartyMember, t *mapload.Table, owner uint32, seq *int) ([]sav.CityObjectData, error) {
 		u.ContainerFlag, u.ContainerTails[0] = 1, p.PackAt().Field(sim.NewPackIndex)
-		u.Equipment = make([]uint16, 13)
+		u.Equipment = make([]archiveIndex, 13)
 		if p.Book.WirePresent(p.KnownSpells) {
 			u.SpellbookFlag, u.SpellbookCount = 1, 1
 		}
@@ -250,10 +250,10 @@ func (f *FrontEnd) currentCityDocument(s Snapshot, wordSelection bool) (sav.Docu
 	if f.Table != nil && f.Table.TerrainCosts != nil {
 		a.WriterCarriers = currentWriterCarriers
 	}
-	var actors []uint16
+	var actors []archiveIndex
 	for i, r := range doc.Objects {
 		if r.Class == "Human" || r.Class == "Unit" {
-			actors = append(actors, uint16(i+1))
+			actors = append(actors, archiveIndex(i+1))
 		}
 	}
 	if len(actors) != len(s.Party) {
@@ -262,7 +262,7 @@ func (f *FrontEnd) currentCityDocument(s Snapshot, wordSelection bool) (sav.Docu
 	if order != nil {
 		// The document lists actors group by group. Bind each back to its
 		// party member, which is the order everything below reads.
-		byMember := make([]uint16, len(actors))
+		byMember := make([]archiveIndex, len(actors))
 		for k, member := range order {
 			byMember[member] = actors[k]
 		}
@@ -316,7 +316,7 @@ func (f *FrontEnd) currentCityDocument(s Snapshot, wordSelection bool) (sav.Docu
 	return doc, nil
 }
 
-func (b *generatedDocumentBuilder) currentCityHoldings(index uint16, member mapload.PartyMember, a *currentActionData, locations ...*[]currentPartyHoldingLocation) error {
+func (b *generatedDocumentBuilder) currentCityHoldings(index archiveIndex, member mapload.PartyMember, a *currentActionData, locations ...*[]currentPartyHoldingLocation) error {
 	projection, err := newCityObjectProjection(nil, []mapload.PartyMember{member}, b.table)
 	if err != nil {
 		return err

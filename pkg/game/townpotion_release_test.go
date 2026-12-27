@@ -42,7 +42,7 @@ func townPotionOldRecord(t *testing.T, raw []byte, memberID string) []byte {
 	if err != nil || a == nil {
 		t.Fatal("current city policy", err)
 	}
-	var object uint16
+	var object archiveIndex
 	for i, p := range a.Party {
 		if string(p.ID) != memberID || p.City == nil {
 			continue

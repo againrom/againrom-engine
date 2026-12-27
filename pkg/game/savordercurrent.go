@@ -14,7 +14,7 @@ import (
 // AI-FOLLOWSET-116, DEFEND-111 and FOLLOW-112 own +10, closing +18 and +70.
 // SAV-HUMRESUME-460 requires stage zero for order reference repair and does not
 // turn a missing lookup into null. Never emit a guessed target key.
-func projectSavedCurrentOrder(state *SnapshotSAVDocument, entities []sim.Entity, index uint16, order sim.SavedActorOrder, worlds ...*sim.World) (string, error) {
+func projectSavedCurrentOrder(state *SnapshotSAVDocument, entities []sim.Entity, index archiveIndex, order sim.SavedActorOrder, worlds ...*sim.World) (string, error) {
 	gap := func(detail string) (string, error) {
 		return fmt.Sprintf("actor %d SAV order: %s", order.Entity, detail), nil
 	}
@@ -139,7 +139,7 @@ func savedCurrentOrderActorKey(state *SnapshotSAVDocument, w *sim.World, entitie
 	if !found {
 		return 0, fmt.Errorf("target is no longer present")
 	}
-	var index uint16
+	var index archiveIndex
 	for _, a := range state.Actors {
 		if a.EntityID == target && !a.Retired {
 			index = a.ObjectIndex

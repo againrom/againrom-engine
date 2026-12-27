@@ -57,7 +57,7 @@ type Character struct {
 	// 1135, originaldiaries.go export path): a stable join key that does not
 	// depend on MapUnitID, which the party's own lead character carries
 	// none of.
-	ArchiveIndex uint16
+	ArchiveIndex Index
 
 	// Key is the record's own identity key, the dword the file writes at the
 	// end of every placeable object's head. It is a POINTER IN THE ORIGINAL'S
@@ -167,7 +167,7 @@ type SavedSpell struct {
 	Range        uint8
 	Defensive    uint8
 	ManaCost     uint16
-	ArchiveIndex uint16
+	ArchiveIndex Index
 	Key          uint32
 }
 

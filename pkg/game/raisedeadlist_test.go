@@ -144,7 +144,7 @@ func TestOriginalLoadRanksDeadRecordBodiesInRootOrder(t *testing.T) {
 		key := 0x900 + uint32(id)
 		actors = append(actors, sim.Entity{ID: id, MapUnitID: uint16(id), X: int32(i), Y: 1, HP: 20, MaxHP: 20, Class: 35,
 			TypeID: 0x41, Owner: 3, Capacity: data.UnitCapacity(), TokenSize: 1})
-		batch = append(batch, sim.OriginalDeadActor{ID: id, Source: sim.OriginalDeadSource{Identity: key, ArchiveIndex: uint16(id),
+		batch = append(batch, sim.OriginalDeadActor{ID: id, Source: sim.OriginalDeadSource{Identity: key, ArchiveIndex: archiveIndex(id),
 			MapUnitID: uint16(id), Class: 1, State: sim.DeadActorState{RuntimeID: 50 + uint32(id), Cell: 0x0100 | uint16(i),
 				FineX: 128, FineY: 128, Stage: 2, HP: -40}}})
 		doc.Objects = append(doc.Objects, sav.DocumentRecordData{Class: "Unit", Values: []sav.DocumentValueData{{Name: "Identity", Value: key}}})
@@ -156,7 +156,7 @@ func TestOriginalLoadRanksDeadRecordBodiesInRootOrder(t *testing.T) {
 	if err := w.ImportOriginalDeadActors(batch); err != nil {
 		t.Fatal(err)
 	}
-	doc.DeadActors = []uint16{3, 1, 2}
+	doc.DeadActors = []archiveIndex{3, 1, 2}
 	importSavedDeadList(w, &SnapshotSAVDocument{Document: doc})
 	if got := w.DeadList(); !reflect.DeepEqual(got, []sim.EntityID{13, 11, 12}) {
 		t.Fatalf("dead list %v, want the root order [13 11 12]", got)

@@ -14,7 +14,7 @@ type document struct {
 	// extra is the second game's Token list after the Sacks.
 	extra      []*Record
 	priorItems map[*Record]bool
-	objects    map[uint16]*Record
+	objects    map[Index]*Record
 	deadRoots  DocumentDeadRootLocation
 	// trailer is world+0x118's 400-byte block (SAV-790, TrailerBody).
 	trailer    TrailerBody
@@ -40,7 +40,7 @@ func (f *File) walkDocument(indexOnly bool) (*document, bool, error) {
 		return nil, false, fmt.Errorf("sav: document requires a save")
 	}
 	w := &walker{Cursor: bytecursor.Cursor{B: f.Body, Off: f.Head.End}, next: 1, prof: f.profile(), indexOnly: indexOnly,
-		classes: map[uint16]string{}, objects: map[uint16]*Record{}}
+		classes: map[Index]string{}, objects: map[Index]*Record{}}
 	players, err := w.playerRecords(f.Head.PlayerCount)
 	if err != nil {
 		return nil, false, err

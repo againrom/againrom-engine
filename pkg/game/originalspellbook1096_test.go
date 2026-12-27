@@ -253,7 +253,7 @@ func spellbookCitySource(t *testing.T) ([]byte, func() *FrontEnd) {
 	model := cityfixture.City(false)
 	book := model.Objects[2].Unit
 	book.SpellbookFlag, book.SpellbookCount = 1, 27
-	book.Spells = make([]uint16, 26)
+	book.Spells = make([]archiveIndex, 26)
 	book.Spells[25] = 4
 	model.Objects = append(model.Objects, sav.CityObjectData{Class: "Spell", Spell: &sav.CitySpellData{Fields: []byte{26, 0, 0, 0, 0, 0x67, 0x45, 0, 0}}})
 	document, err := sav.CityFromData(model)
@@ -285,7 +285,7 @@ func assertCityBookSAV(t *testing.T, payload []byte, newFront func() *FrontEnd, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	var actor uint16
+	var actor archiveIndex
 	for i, record := range doc.Objects {
 		if record.Class != "Human" {
 			continue
@@ -295,14 +295,14 @@ func assertCityBookSAV(t *testing.T, payload []byte, newFront func() *FrontEnd, 
 				if actor != 0 {
 					t.Fatal("ordinary Book actor name is ambiguous")
 				}
-				actor = uint16(i + 1)
+				actor = archiveIndex(i + 1)
 			}
 		}
 	}
 	if actor == 0 {
 		t.Fatal("ordinary Book actor missing")
 	}
-	characters, err := sav.ReadDocumentCharacters(doc, []uint16{actor})
+	characters, err := sav.ReadDocumentCharacters(doc, []archiveIndex{actor})
 	if err != nil || len(characters) != 1 || characters[0].Character.KnownSpells() != want[0].KnownSpells&0x1ffffffe {
 		t.Fatalf("ordinary Book lost current membership: %+v %v", characters, err)
 	}
@@ -326,7 +326,7 @@ func assertCityBookSAV(t *testing.T, payload []byte, newFront func() *FrontEnd, 
 		t.Fatalf("current city policy missing: %v", err)
 	}
 	r := &doc.Objects[actor-1]
-	slots := append([]uint16(nil), cityGraftRefs(t, r, "Spells")...)
+	slots := append([]archiveIndex(nil), cityGraftRefs(t, r, "Spells")...)
 	if len(slots) == 0 || slots[0] == 0 {
 		t.Fatal("ordinary Book control needs spell 1")
 	}

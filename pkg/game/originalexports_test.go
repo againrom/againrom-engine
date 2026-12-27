@@ -130,13 +130,13 @@ func exportOriginalCellRecords(f *sav.File, w *sim.World) error {
 // the record LOAD built it from.
 // Any Player's Human or Humanoid may own one. It has no production caller and
 // refuses a save with no world half.
-func exportOriginalDiaries(f *sav.File, w *sim.World, indices map[sim.EntityID]uint16) error {
+func exportOriginalDiaries(f *sav.File, w *sim.World, indices map[sim.EntityID]archiveIndex) error {
 	if w == nil {
 		return fmt.Errorf("original diaries export: nil world")
 	}
 	archiveIndexByEntity := maps.Clone(indices)
 	if archiveIndexByEntity == nil {
-		archiveIndexByEntity = make(map[sim.EntityID]uint16, len(w.Entities()))
+		archiveIndexByEntity = make(map[sim.EntityID]archiveIndex, len(w.Entities()))
 	}
 	for _, d := range w.OriginalDeadActors() {
 		if d.Source.ArchiveIndex != 0 {
@@ -153,8 +153,8 @@ func exportOriginalDiaries(f *sav.File, w *sim.World, indices map[sim.EntityID]u
 
 // loadedArchiveIndices is the archive index of the record LOAD built each actor
 // of ms from.
-func loadedArchiveIndices(ms *Mission) map[sim.EntityID]uint16 {
-	out := map[sim.EntityID]uint16{}
+func loadedArchiveIndices(ms *Mission) map[sim.EntityID]archiveIndex {
+	out := map[sim.EntityID]archiveIndex{}
 	if ms.actorRegistry != nil {
 		for _, b := range ms.actorRegistry.actors {
 			out[b.ID] = b.Source.ArchiveIndex
@@ -163,7 +163,7 @@ func loadedArchiveIndices(ms *Mission) map[sim.EntityID]uint16 {
 	return out
 }
 
-func exportDiaries(f *sav.File, diaries []sim.SavedDiary, archiveIndexByEntity map[sim.EntityID]uint16) error {
+func exportDiaries(f *sav.File, diaries []sim.SavedDiary, archiveIndexByEntity map[sim.EntityID]archiveIndex) error {
 	if f == nil || f.World == nil {
 		return fmt.Errorf("original diaries export: this save has no world session")
 	}
@@ -178,7 +178,7 @@ func exportDiaries(f *sav.File, diaries []sim.SavedDiary, archiveIndexByEntity m
 	if err != nil {
 		return fmt.Errorf("original diaries export: %w", err)
 	}
-	actorDiaries := map[uint16]*sav.Record{}
+	actorDiaries := map[archiveIndex]*sav.Record{}
 	for _, o := range owners {
 		if o.Actor && o.Diary != nil {
 			actorDiaries[o.ArchiveIndex] = o.Diary
@@ -322,7 +322,7 @@ func exportOriginalMoverRoutes(f *sav.File, w *sim.World) error {
 	if !present {
 		return fmt.Errorf("original mover/route export: this world carries no saved motion state")
 	}
-	byEntity := make(map[sim.EntityID]uint16, len(w.Entities()))
+	byEntity := make(map[sim.EntityID]archiveIndex, len(w.Entities()))
 	for _, e := range w.Entities() {
 		if e.SourceBinding.Class != 0 {
 			byEntity[e.ID] = e.SourceBinding.ArchiveIndex

@@ -121,11 +121,11 @@ func TestTownActorsFollowPartyOrder(t *testing.T) {
 	keepOrderMembers(mage.Kept, []mapload.PartyMember{{ID: "b"}}, func(int) uint32 { return 2 })
 	record := func(key uint32) sav.DocumentRecordData {
 		return sav.DocumentRecordData{Class: "Human", Values: []sav.DocumentValueData{{Name: "Identity", Value: key}},
-			Raw: []sav.DocumentRawData{{Name: "U158", Bytes: slices.Clone(order[:])}}, RefSlots: []sav.DocumentRefsData{{Name: "Spells", Objects: []uint16{3}}}}
+			Raw: []sav.DocumentRawData{{Name: "U158", Bytes: slices.Clone(order[:])}}, RefSlots: []sav.DocumentRefsData{{Name: "Spells", Objects: []archiveIndex{3}}}}
 	}
 	doc := sav.DocumentData{Objects: []sav.DocumentRecordData{record(0x20), record(0x30),
 		{Class: "Spell", Values: []sav.DocumentValueData{{Name: "This", Value: 0x40}}}}}
-	if err := writeKeptOrderKeys(&doc, []mapload.PartyMember{mage, {ID: "b"}}, []uint16{1, 2}); err != nil {
+	if err := writeKeptOrderKeys(&doc, []mapload.PartyMember{mage, {ID: "b"}}, []archiveIndex{1, 2}); err != nil {
 		t.Fatal(err)
 	}
 	keeps, err := secondTownKeeps(nil, &doc)

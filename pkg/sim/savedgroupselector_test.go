@@ -21,7 +21,7 @@ func selectorWorld(t *testing.T, owners []uint32, groups [][2]uint32, ents []Ent
 		sg.AI[0x45] = 1
 		for _, e := range ents {
 			if e.Group == id {
-				sg.Members = append(sg.Members, SavedGroupMember{Archive: uint16(e.ID), Entity: e.ID, Bound: true})
+				sg.Members = append(sg.Members, SavedGroupMember{Archive: archiveIndex(e.ID), Entity: e.ID, Bound: true})
 			}
 		}
 		saved = append(saved, sg)

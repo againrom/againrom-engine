@@ -30,12 +30,12 @@ func TestCurrentArchiveCoordinatesRelocateEveryTypedHolder(t *testing.T) {
 			}
 			before := mustMarshal(t, w)
 			for cycle := 0; cycle < 2; cycle++ {
-				seen := map[uint16]bool{}
+				seen := map[archiveIndex]bool{}
 				var rows, inverse []CurrentArchiveCoordinate
-				w.currentArchiveFields(func(index *uint16) {
+				w.currentArchiveFields(func(index *archiveIndex) {
 					if *index != 0 && !seen[*index] {
-						rows = append(rows, CurrentArchiveCoordinate{*index, *index + 100})
-						inverse = append(inverse, CurrentArchiveCoordinate{*index + 100, *index})
+						rows = append(rows, CurrentArchiveCoordinate{*index, *index + 65536})
+						inverse = append(inverse, CurrentArchiveCoordinate{*index + 65536, *index})
 						seen[*index] = true
 					}
 				})

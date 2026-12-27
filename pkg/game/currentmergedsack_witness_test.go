@@ -15,7 +15,7 @@ func TestCurrentMergedSackFromLegacyFixture(t *testing.T) {
 		newGroupSetValue1115(t, &r, "Identity", 0x12345678)
 		newGroupSetValue1115(t, &r, "S3C", 31)
 		doc.Objects = append(doc.Objects, r)
-		doc.World.Sacks = append(doc.World.Sacks, uint16(len(doc.Objects)))
+		doc.World.Sacks = append(doc.World.Sacks, archiveIndex(len(doc.Objects)))
 	})
 	if sacks := f.live.world.Sacks(); len(sacks) != 1 || sacks[0].Gold != 54 || sacks[0].ObjectID != 0 {
 		t.Fatal("legacy fixture did not yield the measured current unbound Sack", sacks)

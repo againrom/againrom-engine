@@ -35,10 +35,10 @@ func mageCity1101(t *testing.T, present, shared bool) []byte {
 		// identity 0x4567. These parameters deliberately disagree with table.
 		d.Objects = append(d.Objects, sav.CityObjectData{Class: "Spell", Spell: &sav.CitySpellData{Fields: []byte{1, 99, 2, 255, 255, 0x67, 0x45, 0, 0}}})
 		u := d.Objects[2].Unit
-		u.SpellbookFlag, u.SpellbookCount, u.Spells = 1, 2, []uint16{4}
+		u.SpellbookFlag, u.SpellbookCount, u.Spells = 1, 2, []archiveIndex{4}
 		if shared {
 			u = d.Objects[1].Unit
-			u.SpellbookFlag, u.SpellbookCount, u.Spells = 1, 2, []uint16{4}
+			u.SpellbookFlag, u.SpellbookCount, u.Spells = 1, 2, []archiveIndex{4}
 		}
 	}
 	p, err := sav.CityFromData(d)

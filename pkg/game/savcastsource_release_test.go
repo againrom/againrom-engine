@@ -23,7 +23,7 @@ func castsWithoutSource(doc sav.DocumentData) []string {
 			continue
 		}
 		spell, _ := savedStructureValue(r, "U64")
-		borrow := uint16(0)
+		borrow := archiveIndex(0)
 		if refs, _ := savedObjectRefs(r, "U68"); len(refs) == 1 {
 			borrow = refs[0]
 		}

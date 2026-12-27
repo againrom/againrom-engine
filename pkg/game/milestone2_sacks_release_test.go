@@ -29,7 +29,7 @@ func TestReleaseMilestone2Sacks1151(t *testing.T) {
 		t.Fatal(err)
 	}
 	origins := sack1151Origins(originRows)
-	check := func(front *FrontEnd, want sackByteSource, join map[uint16]uint16) Snapshot {
+	check := func(front *FrontEnd, want sackByteSource, join map[archiveIndex]archiveIndex) Snapshot {
 		t.Helper()
 		snapshot, _, err := front.Snapshot(true)
 		if err != nil {
@@ -64,7 +64,7 @@ func TestReleaseMilestone2Sacks1151(t *testing.T) {
 	if target == nil || len(target.ItemInstances) != 2 || target.Gold != 264 {
 		t.Fatal("natural destination Sack changed")
 	}
-	var sackArchive uint16
+	var sackArchive archiveIndex
 	for _, index := range source.roots {
 		token := sack1151Token(source.rows[index])
 		if token.Position[2] == 42 && token.Position[3] == 39 {
@@ -76,7 +76,7 @@ func TestReleaseMilestone2Sacks1151(t *testing.T) {
 	}
 	// Bind every original archive object to its stable native identity before
 	// the action. Snapshot may reindex the DTO when the ownership edge moves.
-	initialIDs := map[uint16]sim.SavedObjectID{}
+	initialIDs := map[archiveIndex]sim.SavedObjectID{}
 	for _, group := range [][]SnapshotSAVObjectBinding{before.SavedDocument.Objects.Sacks, before.SavedDocument.Objects.Items, before.SavedDocument.Objects.Effects, before.SavedDocument.Objects.Spells} {
 		for _, binding := range group {
 			for archive, local := range origins {
@@ -86,14 +86,14 @@ func TestReleaseMilestone2Sacks1151(t *testing.T) {
 			}
 		}
 	}
-	currentOrigins := func(state *SnapshotSAVDocument) map[uint16]uint16 {
-		byID := map[sim.SavedObjectID]uint16{}
+	currentOrigins := func(state *SnapshotSAVDocument) map[archiveIndex]archiveIndex {
+		byID := map[sim.SavedObjectID]archiveIndex{}
 		for _, group := range [][]SnapshotSAVObjectBinding{state.Objects.Sacks, state.Objects.Items, state.Objects.Effects, state.Objects.Spells} {
 			for _, b := range group {
 				byID[b.ID] = b.ObjectIndex
 			}
 		}
-		join := map[uint16]uint16{}
+		join := map[archiveIndex]archiveIndex{}
 		for archive, id := range initialIDs {
 			join[archive] = byID[id]
 		}
@@ -115,7 +115,7 @@ func TestReleaseMilestone2Sacks1151(t *testing.T) {
 	if ordinal < 0 {
 		t.Fatal("natural one-unit distinct drop subject absent")
 	}
-	var itemArchive uint16
+	var itemArchive archiveIndex
 	for archive, id := range initialIDs {
 		if id == dropped.ObjectID {
 			itemArchive = archive
@@ -125,7 +125,7 @@ func TestReleaseMilestone2Sacks1151(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &sackByteReader{body: file.Body, byIndex: map[uint16]sav.DocumentObjectLocation{}, byOff: map[int]sav.DocumentObjectLocation{}, source: source}
+	r := &sackByteReader{body: file.Body, byIndex: map[archiveIndex]sav.DocumentObjectLocation{}, byOff: map[int]sav.DocumentObjectLocation{}, source: source}
 	for _, loc := range locations {
 		r.byIndex[loc.ArchiveIndex], r.byOff[loc.Off] = loc, loc
 	}

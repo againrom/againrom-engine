@@ -64,10 +64,10 @@ func TestTownSaveKeepsCurrentExperience(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				var actors []uint16
+				var actors []archiveIndex
 				for i, r := range doc.Objects {
 					if r.Class == "Human" {
-						actors = append(actors, uint16(i+1))
+						actors = append(actors, archiveIndex(i+1))
 					}
 				}
 				chars, err := sav.ReadDocumentCharacters(doc, actors)

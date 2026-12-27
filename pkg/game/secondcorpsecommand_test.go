@@ -13,10 +13,10 @@ import (
 // corpse of decay stage 4.
 func buryRecord(t *testing.T, doc *sav.DocumentData, r *sav.DocumentRecordData) {
 	t.Helper()
-	object := uint16(0)
+	object := archiveIndex(0)
 	for i := range doc.Objects {
 		if &doc.Objects[i] == r {
-			object = uint16(i + 1)
+			object = archiveIndex(i + 1)
 		}
 	}
 	for i := range doc.Objects {

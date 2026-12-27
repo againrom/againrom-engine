@@ -17,12 +17,12 @@ func City(graph bool) sav.CityData {
 		return b
 	}
 	human := func(name string, id uint32, row byte, strength uint16) *sav.CityUnitData {
-		u := &sav.CityUnitData{Token: token(id, row), Name: name, RawA6: make([]byte, 24), RawBE: make([]byte, 22), Raw114: make([]byte, 24), RawD4: make([]byte, 64), Raw154: make([]byte, 180), Raw158: make([]byte, 148), Scalar1: make([]byte, 19), Scalar2: make([]byte, 55), ScalarTail: make([]byte, 17), XP: make([]byte, 24), Equipment: make([]uint16, 13), ContainerFlag: 1}
+		u := &sav.CityUnitData{Token: token(id, row), Name: name, RawA6: make([]byte, 24), RawBE: make([]byte, 22), Raw114: make([]byte, 24), RawD4: make([]byte, 64), Raw154: make([]byte, 180), Raw158: make([]byte, 148), Scalar1: make([]byte, 19), Scalar2: make([]byte, 55), ScalarTail: make([]byte, 17), XP: make([]byte, 24), Equipment: make([]sav.Index, 13), ContainerFlag: 1}
 		binary.LittleEndian.PutUint16(u.Scalar2, strength)
 		return u
 	}
 	p := &sav.CityPlayerData{Name: "Synthetic Player", Fixed: make([]byte, 51), Raw32: make([]byte, 32),
-		Groups: []sav.CityGroupData{{Raw80: make([]byte, 80), Actors: []uint16{2, 3}, F44: 0x1234}}}
+		Groups: []sav.CityGroupData{{Raw80: make([]byte, 80), Actors: []sav.Index{2, 3}, F44: 0x1234}}}
 	binary.LittleEndian.PutUint16(p.Fixed, 1)
 	binary.LittleEndian.PutUint32(p.Fixed[2:], 1)
 	binary.LittleEndian.PutUint32(p.Fixed[21:], 123^0x5c073f4d)
@@ -30,7 +30,7 @@ func City(graph bool) sav.CityData {
 	binary.LittleEndian.PutUint32(p.Fixed[47:], 0x1234)
 	// Exercise the published version-1 map representation as an independent
 	// input too; production Data/EncodeSave canonicalize it to ordered version 2.
-	d := sav.CityData{Version: 1, FileVersion: sav.MinVersion, MapName: "10.alm", PlayerList: 1, Players: []uint16{1}, Marker: 0xbadface1, TrailerState: make([]byte, 400),
+	d := sav.CityData{Version: 1, FileVersion: sav.MinVersion, MapName: "10.alm", PlayerList: 1, Players: []sav.Index{1}, Marker: 0xbadface1, TrailerState: make([]byte, 400),
 		Objects: []sav.CityObjectData{{Class: "Player", Player: p}, {Class: "Human", Unit: human("Companion", 0x2345, 29, 31)}, {Class: "Human", Unit: human("Leader", 0x3456, 28, 41)}}}
 	d.Head[12] = 2
 	d.Campaign.Base.DWords[0] = 10

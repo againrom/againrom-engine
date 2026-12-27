@@ -338,7 +338,7 @@ func TestReleaseCurrentSkillImportedBookWeaponAlias(t *testing.T) {
 	if !ok || len(weaponRefs) != 1 || weaponRefs[0] == 0 {
 		t.Fatal("retained book fixture has no ordinary weapon", weaponRefs)
 	}
-	mustSetRefs(&doc.Objects[weaponRefs[0]-1], "WeaponSpell", []uint16{bookRefs[1]})
+	mustSetRefs(&doc.Objects[weaponRefs[0]-1], "WeaponSpell", []archiveIndex{bookRefs[1]})
 	indexed, _, err := sav.ReindexDocumentData(*doc)
 	if err != nil {
 		t.Fatal(err)

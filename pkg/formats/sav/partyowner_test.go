@@ -90,7 +90,7 @@ func TestPartyWalkLeavesOutADeadMemberAnotherPlayerOwns(t *testing.T) {
 	if err != nil {
 		t.Fatalf("one-Player PartyWalk: %v", err)
 	}
-	var merc uint16
+	var merc Index
 	for _, c := range chars {
 		if c.RuntimeID == 111 {
 			merc = c.ArchiveIndex
@@ -99,7 +99,7 @@ func TestPartyWalkLeavesOutADeadMemberAnotherPlayerOwns(t *testing.T) {
 	if merc == 0 {
 		t.Fatal("the walk did not reach the dead merc")
 	}
-	rest, _, err := walkOpen(t, partyOwnerFixture(other, otherPlayer(other, merc))).PartyWalk()
+	rest, _, err := walkOpen(t, partyOwnerFixture(other, otherPlayer(other, uint16(merc)))).PartyWalk()
 	if err != nil || len(rest) != len(chars)-1 {
 		t.Fatalf("PartyWalk %d members, err %v, want %d", len(rest), err, len(chars)-1)
 	}

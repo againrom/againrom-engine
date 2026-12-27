@@ -31,10 +31,10 @@ func cityOneItemFront(t *testing.T, duplicate bool) *FrontEnd {
 	binary.LittleEndian.PutUint32(token[29:], 0x55773322)
 	item := sav.CityItemData{Token: token, Fields: []byte{13, 14, 5, 0, 3, 71, 72, 0x54, 0x73, 7, 0, 0x99}}
 	d.Objects = append(d.Objects, sav.CityObjectData{Class: "Item", Item: &item})
-	idx := uint16(len(d.Objects))
+	idx := archiveIndex(len(d.Objects))
 	for _, o := range d.Objects {
 		if o.Unit != nil && o.Unit.Name == "Leader" {
-			o.Unit.Container = []uint16{idx}
+			o.Unit.Container = []archiveIndex{idx}
 			o.Unit.ContainerTails = [2]uint32{10000, 35}
 			if duplicate {
 				other := item
@@ -42,7 +42,7 @@ func cityOneItemFront(t *testing.T, duplicate bool) *FrontEnd {
 				binary.LittleEndian.PutUint32(other.Token[29:], 0x55773323)
 				other.Fields[11] = 0x88
 				d.Objects = append(d.Objects, sav.CityObjectData{Class: "Item", Item: &other})
-				o.Unit.Container = append(o.Unit.Container, uint16(len(d.Objects)))
+				o.Unit.Container = append(o.Unit.Container, archiveIndex(len(d.Objects)))
 				o.Unit.ContainerTails[1] = 70
 			}
 		}

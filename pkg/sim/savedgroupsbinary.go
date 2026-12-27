@@ -16,6 +16,7 @@ func (w *World) appendSavedGroups(b []byte) []byte {
 	// forms equal.
 	le := binary.LittleEndian
 	start := len(b)
+	wide := wideArchiveForm(b)
 	words := func(v []uint16) {
 		b = le.AppendUint32(b, uint32(len(v)))
 		for _, x := range v {
@@ -24,7 +25,7 @@ func (w *World) appendSavedGroups(b []byte) []byte {
 	}
 	reference := func(r SavedGroupReference) {
 		b = le.AppendUint32(b, r.Key)
-		b = le.AppendUint16(b, r.Archive)
+		b = appendArchiveIndex(b, r.Archive, wide)
 		b = le.AppendUint32(append(b, r.Class), r.Owner)
 	}
 	if s := w.groupsForm(); s != nil {
@@ -40,7 +41,7 @@ func (w *World) appendSavedGroups(b []byte) []byte {
 			words(g.Path)
 			b = le.AppendUint32(b, uint32(len(g.Members)))
 			for _, m := range g.Members {
-				b = le.AppendUint16(b, m.Archive)
+				b = appendArchiveIndex(b, m.Archive, wide)
 				b = le.AppendUint32(b, uint32(m.Entity))
 				b = append(b, layoutBool(m.Bound))
 			}
@@ -125,6 +126,21 @@ func splitSavedGroups(b []byte) ([]byte, *savedGroupState, error) {
 		get(v)
 		return v
 	}
+	index := func(dst *archiveIndex) {
+		if wideArchiveForm(b) {
+			get(dst)
+			return
+		}
+		var word uint16
+		get(&word)
+		*dst = archiveIndex(word)
+	}
+	reference := func(ref *SavedGroupReference) {
+		get(&ref.Key)
+		index(&ref.Archive)
+		get(&ref.Class)
+		get(&ref.Owner)
+	}
 	s := &savedGroupState{}
 	s.Groups = make([]SavedGroup, count(119))
 	for i := range s.Groups {
@@ -137,8 +153,8 @@ func splitSavedGroups(b []byte) ([]byte, *savedGroupState, error) {
 			err = fmt.Errorf("sim: invalid Group construction mode")
 		}
 		g.Authored = authored == 1
-		get(&g.Reference)
-		get(&g.Owner)
+		reference(&g.Reference)
+		reference(&g.Owner)
 		get(&g.AI)
 		g.Words, g.Path = words(), words()
 		if n := count(7); n > 0 {
@@ -146,7 +162,7 @@ func splitSavedGroups(b []byte) ([]byte, *savedGroupState, error) {
 		}
 		for j := range g.Members {
 			m := &g.Members[j]
-			get(&m.Archive)
+			index(&m.Archive)
 			get(&m.Entity)
 			var bound uint8
 			get(&bound)

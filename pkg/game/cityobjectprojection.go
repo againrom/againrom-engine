@@ -17,7 +17,7 @@ type cityObjectProjection struct {
 	items   map[sim.SavedObjectID]sim.ItemStack
 	effects map[sim.SavedObjectID]sim.ItemEffect
 	spells  map[sim.SavedObjectID]sim.SourceItemSpell
-	indices map[sim.SavedObjectID]uint16
+	indices map[sim.SavedObjectID]archiveIndex
 }
 
 func (p *cityObjectProjection) currentItemValue(node cityItemTopology, native sim.ItemStack, table *mapload.Table) (sim.ItemInstance, error) {
@@ -377,7 +377,7 @@ func newCityObjectProjection(source *cityObjectTopology, party []mapload.PartyMe
 }
 
 func (p *cityObjectProjection) emit(b *generatedDocumentBuilder, a *currentActionData) error {
-	p.indices = map[sim.SavedObjectID]uint16{}
+	p.indices = map[sim.SavedObjectID]archiveIndex{}
 	token := func() sim.SavedObjectToken {
 		v := sim.SavedObjectToken{Identity: b.identity(), T0E: 0x21}
 		v.Position[4], v.Position[5] = 128, 128
@@ -513,7 +513,7 @@ func (p *cityObjectProjection) emit(b *generatedDocumentBuilder, a *currentActio
 	return nil
 }
 
-func (p *cityObjectProjection) holdings(b *generatedDocumentBuilder, index uint16, member mapload.PartyMember, locations ...*[]currentPartyHoldingLocation) error {
+func (p *cityObjectProjection) holdings(b *generatedDocumentBuilder, index archiveIndex, member mapload.PartyMember, locations ...*[]currentPartyHoldingLocation) error {
 	var root cityPartyObjectRoots
 	var book cityBookTopology
 	for _, row := range p.graph.Roots {
@@ -526,9 +526,9 @@ func (p *cityObjectProjection) holdings(b *generatedDocumentBuilder, index uint1
 			book = row
 		}
 	}
-	var worn [sim.EquipSlots]uint16
-	var refs []uint16
-	held := make([]uint16, 0, len(worn)+len(root.Pack))
+	var worn [sim.EquipSlots]archiveIndex
+	var refs []archiveIndex
+	held := make([]archiveIndex, 0, len(worn)+len(root.Pack))
 	hasWorn := cityProjectionWorn.carries(&b.doc.Objects[index-1])
 	for slot, id := range sim.Worn(&root.Worn) {
 		ref := p.indices[id]
@@ -545,7 +545,7 @@ func (p *cityObjectProjection) holdings(b *generatedDocumentBuilder, index uint1
 	packedEquipment := len(refs)
 	pack, weight := p.packRefs(b, root)
 	refs = append(refs, pack...)
-	var spells []uint16
+	var spells []archiveIndex
 	for slot, id := range book.Slots {
 		if id != 0 {
 			for len(spells) <= slot {
@@ -556,7 +556,7 @@ func (p *cityObjectProjection) holdings(b *generatedDocumentBuilder, index uint1
 	}
 	rebindCityItemOwners(&b.doc, index, append(held, refs...))
 	r := &b.doc.Objects[index-1]
-	writeSavEquipment(worn, hasWorn, func(field string, refs []uint16) { mustSetRefs(r, field, refs) })
+	writeSavEquipment(worn, hasWorn, func(field string, refs []archiveIndex) { mustSetRefs(r, field, refs) })
 	mustSetRefs(r, "Inventory", refs)
 	mustSetCount(r, "Inventory", uint32(len(refs)))
 	mustSetValue(r, "Inventory20", uint32(weight))
@@ -591,8 +591,8 @@ func (p *cityObjectProjection) holdings(b *generatedDocumentBuilder, index uint1
 
 // packRefs is the Inventory references of a root's pack, a zero for each
 // empty place, and the pack's weight.
-func (p *cityObjectProjection) packRefs(b *generatedDocumentBuilder, root cityPartyObjectRoots) ([]uint16, int32) {
-	var refs []uint16
+func (p *cityObjectProjection) packRefs(b *generatedDocumentBuilder, root cityPartyObjectRoots) ([]archiveIndex, int32) {
+	var refs []archiveIndex
 	var weight int32
 	for _, id := range root.Pack {
 		if id == 0 {
@@ -609,7 +609,7 @@ func (p *cityObjectProjection) packRefs(b *generatedDocumentBuilder, root cityPa
 // appendPack writes the pack of party member id after the references record
 // index's Inventory holds and answers the references it wrote; the
 // Inventory's weight is the caller's.
-func (p *cityObjectProjection) appendPack(b *generatedDocumentBuilder, index uint16, id string) ([]uint16, error) {
+func (p *cityObjectProjection) appendPack(b *generatedDocumentBuilder, index archiveIndex, id string) ([]archiveIndex, error) {
 	for _, root := range p.graph.Roots {
 		if string(root.PartyID) != id {
 			continue
@@ -634,7 +634,7 @@ func (p *cityObjectProjection) appendPack(b *generatedDocumentBuilder, index uin
 // the written document. The city Player is constructed with a fresh key, so a
 // source Item's Player key would otherwise be left dangling. A zero Reference
 // and one that still resolves keep their loaded value.
-func rebindCityItemOwners(doc *sav.DocumentData, holder uint16, items []uint16) {
+func rebindCityItemOwners(doc *sav.DocumentData, holder archiveIndex, items []archiveIndex) {
 	owner, err := savedStructureValue(&doc.Objects[holder-1], "Reference")
 	if err != nil || owner == 0 {
 		return
@@ -730,7 +730,7 @@ func captureOriginalCityTopology(doc *sav.DocumentData, party []mapload.PartyMem
 	if len(party) != len(chars) {
 		return nil, fmt.Errorf("city topology lacks original actor/party bindings")
 	}
-	byKey := map[uint32]uint16{}
+	byKey := map[uint32]archiveIndex{}
 	for i, record := range doc.Objects {
 		if record.Class != "Human" && record.Class != "Humanoid" && record.Class != "Unit" {
 			continue
@@ -739,7 +739,7 @@ func captureOriginalCityTopology(doc *sav.DocumentData, party []mapload.PartyMem
 		if err != nil || key == 0 || byKey[key] != 0 {
 			return nil, fmt.Errorf("city topology has ambiguous original actor identity")
 		}
-		byKey[key] = uint16(i + 1)
+		byKey[key] = archiveIndex(i + 1)
 	}
 	var bindings []cityActorObjectBinding
 	for i, member := range party {

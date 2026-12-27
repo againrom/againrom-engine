@@ -36,11 +36,11 @@ func cityBookFixture(t *testing.T, oldRange uint8, distinct, second, weapon bool
 		t.Fatal(err)
 	}
 	d := p.Data()
-	var firstSpell uint16
+	var firstSpell archiveIndex
 	var units []*sav.CityUnitData
 	for i := range d.Objects {
 		if d.Objects[i].Spell != nil {
-			firstSpell = uint16(i + 1)
+			firstSpell = archiveIndex(i + 1)
 			d.Objects[i].Spell.Fields[1] = oldRange
 		}
 		if d.Objects[i].Unit != nil {
@@ -56,7 +56,7 @@ func cityBookFixture(t *testing.T, oldRange uint8, distinct, second, weapon bool
 		d.Objects = append(d.Objects, sav.CityObjectData{Class: "Spell", Spell: &sav.CitySpellData{Fields: fields}})
 		for _, unit := range units {
 			if unit.Name == "Leader" {
-				unit.Spells[0] = uint16(len(d.Objects))
+				unit.Spells[0] = archiveIndex(len(d.Objects))
 			}
 		}
 	}
@@ -64,7 +64,7 @@ func cityBookFixture(t *testing.T, oldRange uint8, distinct, second, weapon bool
 		d.Objects = append(d.Objects, sav.CityObjectData{Class: "Spell", Spell: &sav.CitySpellData{Fields: []byte{2, 99, 3, 188, 1, 0, 0x60, 0, 0}}})
 		for _, u := range units {
 			u.SpellbookCount = 3
-			u.Spells = append(u.Spells, uint16(len(d.Objects)))
+			u.Spells = append(u.Spells, archiveIndex(len(d.Objects)))
 		}
 	}
 	if weapon {
@@ -75,7 +75,7 @@ func cityBookFixture(t *testing.T, oldRange uint8, distinct, second, weapon bool
 		fields[4], derived[0] = 2, 1
 		d.Objects = append(d.Objects, sav.CityObjectData{Class: "Weapon", Item: &sav.CityItemData{Token: token, Fields: fields, Derived: derived, WeaponExtra: firstSpell}})
 		for _, u := range units {
-			u.Reference74 = uint16(len(d.Objects))
+			u.Reference74 = archiveIndex(len(d.Objects))
 		}
 	}
 	p, err = sav.CityFromData(d)

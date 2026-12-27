@@ -16,7 +16,7 @@ import (
 // it is independent of exportOriginalMoverRoutes: it never calls it, so a bug
 // shared with the production join would not silently pass both this and the
 // byte-level export check the corpus/release tests also run.
-func sameMoverRouteForAudit(file map[uint16]sav.ActorRecord, live map[uint16]sim.SavedActorMotion) (string, bool) {
+func sameMoverRouteForAudit(file map[archiveIndex]sav.ActorRecord, live map[archiveIndex]sim.SavedActorMotion) (string, bool) {
 	if len(file) != len(live) {
 		return fmt.Sprintf("count %d vs %d", len(file), len(live)), false
 	}
@@ -54,15 +54,15 @@ func sameMoverRouteForAudit(file map[uint16]sav.ActorRecord, live map[uint16]sim
 // through Entity.SourceBinding.ArchiveIndex, the same join
 // exportOriginalMoverRoutes performs, so a corpus/release test can build its
 // comparison value without depending on that function's own internals.
-func archiveMotionsForAudit(w *sim.World) map[uint16]sim.SavedActorMotion {
-	byEntity := make(map[sim.EntityID]uint16)
+func archiveMotionsForAudit(w *sim.World) map[archiveIndex]sim.SavedActorMotion {
+	byEntity := make(map[sim.EntityID]archiveIndex)
 	for _, e := range w.Entities() {
 		if e.SourceBinding.Class != 0 {
 			byEntity[e.ID] = e.SourceBinding.ArchiveIndex
 		}
 	}
 	motions, _, _, _ := w.SavedActorMotions()
-	out := make(map[uint16]sim.SavedActorMotion, len(motions))
+	out := make(map[archiveIndex]sim.SavedActorMotion, len(motions))
 	for _, m := range motions {
 		if archiveIndex, ok := byEntity[m.Entity]; ok {
 			out[archiveIndex] = m
@@ -78,8 +78,8 @@ func archiveMotionsForAudit(w *sim.World) map[uint16]sim.SavedActorMotion {
 // Each gets a source binding and a saved motion, so this is the population
 // exportOriginalMoverRoutes writes back. A stage-1 dying actor keeps its
 // stored state and binds at LOAD (SAV-DEADLOAD-126).
-func archiveActorsForAudit(graph sav.SavedActorGraph) map[uint16]sav.ActorRecord {
-	out := make(map[uint16]sav.ActorRecord, len(graph.Actors))
+func archiveActorsForAudit(graph sav.SavedActorGraph) map[archiveIndex]sav.ActorRecord {
+	out := make(map[archiveIndex]sav.ActorRecord, len(graph.Actors))
 	for _, a := range graph.Actors {
 		if ownsOriginalEntity(a) {
 			out[a.ArchiveIndex] = a
@@ -111,7 +111,7 @@ func sameMoverRouteByIdentityForAudit(file sav.SavedActorGraph, saved sav.SavedA
 		if !got[0].HasMover {
 			return living, fmt.Sprintf("actor %d (identity %d): SAVE wrote no mover block", f.ArchiveIndex, f.Identity), false
 		}
-		if msg, ok := sameMoverRouteForAudit(map[uint16]sav.ActorRecord{0: f}, map[uint16]sim.SavedActorMotion{0: l}); !ok {
+		if msg, ok := sameMoverRouteForAudit(map[archiveIndex]sav.ActorRecord{0: f}, map[archiveIndex]sim.SavedActorMotion{0: l}); !ok {
 			return living, fmt.Sprintf("identity %d, file archive %d: %s", f.Identity, f.ArchiveIndex, msg), false
 		}
 	}
@@ -130,7 +130,7 @@ func TestArchiveActorsForAuditKeepsTheEntitiesLoadBuilds(t *testing.T) {
 		{Actor: sav.Actor{RuntimeID: 8, HP: -10}, ArchiveIndex: 8},
 		{Actor: sav.Actor{RuntimeID: 9, HP: -10}, DeadList: true, ArchiveIndex: 9},
 	}}
-	var got []uint16
+	var got []archiveIndex
 	for archiveIndex := range archiveActorsForAudit(graph) {
 		got = append(got, archiveIndex)
 	}
@@ -138,7 +138,7 @@ func TestArchiveActorsForAuditKeepsTheEntitiesLoadBuilds(t *testing.T) {
 	// Living, both stage-1 dying records, the current one and the one struck
 	// before his fall; the stage-3 corpse, the terminal record, the record
 	// without a runtime ID and the dead list's own stay out.
-	if want := []uint16{1, 2, 3, 6, 8}; !slices.Equal(got, want) {
+	if want := []archiveIndex{1, 2, 3, 6, 8}; !slices.Equal(got, want) {
 		t.Fatalf("archiveActorsForAudit kept %v, want %v", got, want)
 	}
 }
@@ -146,7 +146,7 @@ func TestArchiveActorsForAuditKeepsTheEntitiesLoadBuilds(t *testing.T) {
 func TestSameMoverRouteByIdentityJoinsSavedRecords(t *testing.T) {
 	var mover [180]byte
 	mover[5] = 0x41
-	record := func(identity uint32, archiveIndex uint16, hp int16, stage uint8, dynamic ...uint16) sav.ActorRecord {
+	record := func(identity uint32, archiveIndex archiveIndex, hp int16, stage uint8, dynamic ...uint16) sav.ActorRecord {
 		return sav.ActorRecord{Actor: sav.Actor{RuntimeID: 1, HP: hp, Stage: stage}, Identity: identity, ArchiveIndex: archiveIndex,
 			HasMover: true, Mover: mover, StaticRoute: []uint16{0x0101}, DynamicRoute: dynamic}
 	}

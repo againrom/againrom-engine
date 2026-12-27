@@ -83,7 +83,7 @@ func validateCurrentPending(q *currentPendingQueue) error {
 	return nil
 }
 
-func projectCurrentPending(r SnapshotResidue, actors, structures map[sim.EntityID]uint16) (*currentPendingQueue, error) {
+func projectCurrentPending(r SnapshotResidue, actors, structures map[sim.EntityID]archiveIndex) (*currentPendingQueue, error) {
 	if err := validateSnapshotPending(r.PendingQueue); err != nil || r.PendingQueue == nil {
 		return nil, err
 	}
@@ -115,11 +115,11 @@ func projectCurrentPending(r SnapshotResidue, actors, structures map[sim.EntityI
 	return q, validateCurrentPending(q)
 }
 
-func (mw *mapWorld) restoreCurrentPending(q *currentPendingQueue, actors map[uint16]sim.EntityID) error {
+func (mw *mapWorld) restoreCurrentPending(q *currentPendingQueue, actors map[archiveIndex]sim.EntityID) error {
 	if err := validateCurrentPending(q); err != nil {
 		return err
 	}
-	structures := map[uint16]sim.EntityID{}
+	structures := map[archiveIndex]sim.EntityID{}
 	ss, _, _ := mw.world.SavedStructures()
 	for _, s := range ss {
 		object, err := currentTypedIdentityIndex(mw.mission.state.savedDocument.Document, savedStructureClass(s.Class), s.SourceKey)

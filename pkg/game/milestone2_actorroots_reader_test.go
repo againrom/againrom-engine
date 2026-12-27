@@ -22,18 +22,18 @@ type actor1161Record struct {
 	maxHP   uint16
 	values  map[string]uint32
 	counts  map[string]uint32
-	refs    map[string][]uint16
+	refs    map[string][]archiveIndex
 	current *milestoneActorCurrent
 	items   *nativeActorItemModes
 }
 
-func actor1161Reference(r *sackByteReader, p *int) uint16 {
+func actor1161Reference(r *sackByteReader, p *int) archiveIndex {
 	start := *p
-	tag := uint16(r.number(p, 2))
+	tag, back := r.tag(p)
 	if tag == 0 || r.err != nil {
 		return 0
 	}
-	if tag < 0x8000 {
+	if back {
 		loc, ok := r.byIndex[tag]
 		if !ok || loc.Off >= start {
 			r.err = fmt.Errorf("invalid archive backref %d at %d", tag, start)
@@ -82,7 +82,7 @@ func actor1161Reference(r *sackByteReader, p *int) uint16 {
 	return r.reference(p, 0)
 }
 
-func readActorRoots(f *sav.File, raw []byte) ([]actor1161Record, *sackByteReader, map[uint16]uint16, error) {
+func readActorRoots(f *sav.File, raw []byte) ([]actor1161Record, *sackByteReader, map[archiveIndex]archiveIndex, error) {
 	document, os, err := sav.DecodeDocumentDataWithOrigins(raw)
 	if err != nil {
 		return nil, nil, nil, err
@@ -116,11 +116,11 @@ func readActorRoots(f *sav.File, raw []byte) ([]actor1161Record, *sackByteReader
 
 type actor1161Population struct{ live, rawOnly, books, spellRefs, effects, u68 int }
 
-func actor1161WorldDifferences(roots []actor1161Record, r *sackByteReader, origins map[uint16]uint16, state *SnapshotSAVDocument, world *sim.World, contexts ...*Mission) ([]string, actor1161Population) {
+func actor1161WorldDifferences(roots []actor1161Record, r *sackByteReader, origins map[archiveIndex]archiveIndex, state *SnapshotSAVDocument, world *sim.World, contexts ...*Mission) ([]string, actor1161Population) {
 	return actorRootEntityDifferences(roots, r, origins, state, world, world.Entities(), contexts...)
 }
 
-func actorRootEntityDifferences(roots []actor1161Record, r *sackByteReader, origins map[uint16]uint16, state *SnapshotSAVDocument, world *sim.World, observed []sim.Entity, contexts ...*Mission) ([]string, actor1161Population) {
+func actorRootEntityDifferences(roots []actor1161Record, r *sackByteReader, origins map[archiveIndex]archiveIndex, state *SnapshotSAVDocument, world *sim.World, observed []sim.Entity, contexts ...*Mission) ([]string, actor1161Population) {
 	var differences []string
 	var pop actor1161Population
 	add := func(format string, args ...any) { differences = append(differences, fmt.Sprintf(format, args...)) }
@@ -137,13 +137,13 @@ func actorRootEntityDifferences(roots []actor1161Record, r *sackByteReader, orig
 	subjects, subjectDifferences := newMilestoneActorSubjects(observed, state, contexts...)
 	differences = append(differences, subjectDifferences...)
 	entities := subjects.byArchive
-	ids := map[uint16]sim.SavedObjectID{}
+	ids := map[archiveIndex]sim.SavedObjectID{}
 	if state.Objects != nil {
 		for _, b := range state.Objects.Items {
 			ids[b.ObjectIndex] = b.ID
 		}
 	}
-	bindings := map[sim.EntityID]uint16{}
+	bindings := map[sim.EntityID]archiveIndex{}
 	for _, b := range state.Actors {
 		bindings[b.EntityID] = b.ObjectIndex
 	}
@@ -232,7 +232,7 @@ func actorRootEntityDifferences(roots []actor1161Record, r *sackByteReader, orig
 		if !ok {
 			add("%s equipment absent", prefix)
 		}
-		expected := make([]uint16, sim.EquipSlots)
+		expected := make([]archiveIndex, sim.EquipSlots)
 		copy(expected, a.refs["Worn"])
 		expected[0] = a.refs["HeldWeapon"][0]
 		expected[1] = a.refs["HeldShield"][0]
@@ -357,16 +357,16 @@ func actorRootEntityDifferences(roots []actor1161Record, r *sackByteReader, orig
 	return differences, pop
 }
 
-func actor1161ReadLocations(body []byte, actors []sav.DocumentActorLocation, locs []sav.DocumentObjectLocation, origins []sav.DocumentObjectOrigin) ([]actor1161Record, *sackByteReader, map[uint16]uint16, error) {
+func actor1161ReadLocations(body []byte, actors []sav.DocumentActorLocation, locs []sav.DocumentObjectLocation, origins []sav.DocumentObjectOrigin) ([]actor1161Record, *sackByteReader, map[archiveIndex]archiveIndex, error) {
 	population, err := unit1158Read(body, actors, locs, origins)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	admission := map[uint16]unitCombatRecord{}
+	admission := map[archiveIndex]unitCombatRecord{}
 	for _, row := range population.records {
 		admission[row.archive] = row
 	}
-	r := &sackByteReader{body: body, byIndex: map[uint16]sav.DocumentObjectLocation{}, byOff: map[int]sav.DocumentObjectLocation{}, source: sackByteSource{rows: map[uint16]*sackByteRecord{}}}
+	r := &sackByteReader{body: body, byIndex: map[archiveIndex]sav.DocumentObjectLocation{}, byOff: map[int]sav.DocumentObjectLocation{}, source: sackByteSource{rows: map[archiveIndex]*sackByteRecord{}}}
 	for _, loc := range locs {
 		if loc.ArchiveIndex == 0 || loc.Off < 0 || loc.Off >= len(body) {
 			return nil, r, nil, fmt.Errorf("invalid object location")
@@ -382,15 +382,15 @@ func actor1161ReadLocations(body []byte, actors []sav.DocumentActorLocation, loc
 	}
 	out := make([]actor1161Record, 0, len(actors))
 	for _, loc := range actors {
-		a := actor1161Record{loc: loc, stage: admission[loc.ArchiveIndex].stage, hp: admission[loc.ArchiveIndex].hp, maxHP: admission[loc.ArchiveIndex].maxHP, values: map[string]uint32{}, counts: map[string]uint32{}, refs: map[string][]uint16{}}
+		a := actor1161Record{loc: loc, stage: admission[loc.ArchiveIndex].stage, hp: admission[loc.ArchiveIndex].hp, maxHP: admission[loc.ArchiveIndex].maxHP, values: map[string]uint32{}, counts: map[string]uint32{}, refs: map[string][]archiveIndex{}}
 		p := loc.Off + 37
 		a.counts["Effects"], a.refs["Effects"] = r.list(&p, 0)
 		if p != loc.RoutesOff && r.err == nil {
 			r.err = fmt.Errorf("actor %d effects endpoint %d != routes %d", loc.ArchiveIndex, p, loc.RoutesOff)
 		}
 		p = loc.ControlOff + 19
-		a.refs["HeldWeapon"] = []uint16{actor1161Reference(r, &p)}
-		a.refs["HeldShield"] = []uint16{actor1161Reference(r, &p)}
+		a.refs["HeldWeapon"] = []archiveIndex{actor1161Reference(r, &p)}
+		a.refs["HeldShield"] = []archiveIndex{actor1161Reference(r, &p)}
 		if p != loc.StateOff && r.err == nil {
 			r.err = fmt.Errorf("actor %d held endpoint %d != state %d", loc.ArchiveIndex, p, loc.StateOff)
 		}
@@ -400,7 +400,7 @@ func actor1161ReadLocations(body []byte, actors []sav.DocumentActorLocation, loc
 			return nil, r, nil, fmt.Errorf("extended CString not covered by this bounded actor reader")
 		}
 		r.take(&p, int(n)+55)
-		a.refs["U68"] = []uint16{actor1161Reference(r, &p)}
+		a.refs["U68"] = []archiveIndex{actor1161Reference(r, &p)}
 		a.values["HasInventory"] = r.number(&p, 1)
 		if a.values["HasInventory"] != 0 {
 			a.counts["Inventory"], a.refs["Inventory"] = r.list(&p, 0)
@@ -432,7 +432,7 @@ func actor1161ReadLocations(body []byte, actors []sav.DocumentActorLocation, loc
 			for range 12 {
 				a.refs["Worn"] = append(a.refs["Worn"], r.reference(&p, 0))
 			}
-			a.refs["Diary"] = []uint16{actor1161Reference(r, &p)}
+			a.refs["Diary"] = []archiveIndex{actor1161Reference(r, &p)}
 		}
 		if r.err != nil {
 			return nil, r, nil, fmt.Errorf("actor %d %s: %w", loc.ArchiveIndex, loc.Class, r.err)
@@ -442,7 +442,7 @@ func actor1161ReadLocations(body []byte, actors []sav.DocumentActorLocation, loc
 	return out, r, population.origins, nil
 }
 
-func actor1161DocumentDifferences(roots []actor1161Record, r *sackByteReader, origins map[uint16]uint16, doc *sav.DocumentData) []string {
+func actor1161DocumentDifferences(roots []actor1161Record, r *sackByteReader, origins map[archiveIndex]archiveIndex, doc *sav.DocumentData) []string {
 	if doc == nil {
 		return []string{"missing actor-root Document"}
 	}
@@ -498,14 +498,14 @@ func actor1161DocumentDifferences(roots []actor1161Record, r *sackByteReader, or
 			}
 		}
 		for name, refs := range a.refs {
-			expected := make([]uint16, len(refs))
+			expected := make([]archiveIndex, len(refs))
 			for i, x := range refs {
 				expected[i] = origins[x]
 				if x != 0 && expected[i] == 0 {
 					differences = append(differences, fmt.Sprintf("%s missing target %d", prefix, x))
 				}
 			}
-			var actual []uint16
+			var actual []archiveIndex
 			n := 0
 			for _, v := range got.RefSlots {
 				if v.Name == name {

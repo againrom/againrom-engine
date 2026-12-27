@@ -141,7 +141,7 @@ func TestCurrentSavePreservesTornDownActorGroupCoordinate(t *testing.T) {
 	if err != nil || actions == nil {
 		t.Fatal("current actor bindings", err)
 	}
-	var object uint16
+	var object archiveIndex
 	for _, binding := range actions.Bindings {
 		if binding.ID == member && !binding.Structure && !binding.Missing {
 			object = binding.Object

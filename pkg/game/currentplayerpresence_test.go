@@ -198,7 +198,7 @@ func TestCurrentMixedPlayerMalformedPresenceIsAtomic(t *testing.T) {
 			case "non-player":
 				a.AbsentPlayers[0].Object = a.Bindings[0].Object
 			case "out of range":
-				a.AbsentPlayers[0].Object = uint16(len(doc.Objects) + 1)
+				a.AbsentPlayers[0].Object = archiveIndex(len(doc.Objects) + 1)
 			case "empty anchor":
 				a.AbsentPlayers[0].Anchor = [32]byte{}
 			case "absent carrier":

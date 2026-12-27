@@ -9,10 +9,10 @@ import (
 func TestCurrentItemAbsenceRequiresMatchingOrdinaryFields(t *testing.T) {
 	f := itemObjectsOpen(t, false)
 	doc, _ := currentRootSAVDocument(t, f)
-	var object uint16
+	var object archiveIndex
 	for i, record := range doc.Objects {
 		if record.Class == "Weapon" {
-			object = uint16(i + 1)
+			object = archiveIndex(i + 1)
 			break
 		}
 	}

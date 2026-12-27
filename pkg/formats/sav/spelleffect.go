@@ -298,13 +298,13 @@ func (f *File) patchEffect(r *Record, e Effect) error {
 
 // refSpan answers where the bytes right after one object reference at
 // tagStart begin, and whether that reference is a fresh introduction a
-// caller may recurse a scalar patch into. A null reference and a
-// back-reference are both exactly two bytes here and neither is fresh: a
-// back-reference's own record was fully written wherever it was first
-// introduced, which is never at or after tagStart.
+// caller may recurse a scalar patch into.
 func refSpan(tagStart int, child *Record) (int, bool) {
-	if child == nil || child.Off <= tagStart {
+	if child == nil {
 		return tagStart + 2, false
+	}
+	if child.Off <= tagStart {
+		return tagStart + objectReferenceWidth(child.Index), false
 	}
 	return child.End, true
 }

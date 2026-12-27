@@ -113,10 +113,12 @@ func registryActors1111(t *testing.T, w *sim.World) map[uint16]sim.Entity {
 func registryIdentity1111(t *testing.T, w *sim.World, first sim.EntityID) {
 	t.Helper()
 	for _, want := range []struct {
-		typ, index, mapID uint16
-		entity            sim.EntityID
-		runtime           uint32
-		class             uint8
+		typ     uint16
+		index   archiveIndex
+		mapID   uint16
+		entity  sim.EntityID
+		runtime uint32
+		class   uint8
 	}{
 		{35, 4, 0, 1, 501, 1}, {3, 6, 900, 2, 502, 2}, {33, 7, 900, 3, 503, 2},
 	} {

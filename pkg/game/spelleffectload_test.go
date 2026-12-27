@@ -27,7 +27,7 @@ func spellEffectRootsBoundNative(doc *sav.DocumentData) (map[int]bool, error) {
 	if actions == nil {
 		return native, nil
 	}
-	named := map[uint16]bool{}
+	named := map[archiveIndex]bool{}
 	for _, row := range actions.NativeAreas {
 		named[row.Object] = true
 	}
@@ -75,7 +75,7 @@ func spellEffectsWithoutOffsets(list []sav.SpellEffect) []sav.SpellEffect {
 }
 
 func TestSpellEffectRootsBoundNativeFollowTheActionsLeaf(t *testing.T) {
-	doc := sav.DocumentData{World: &sav.DocumentWorldData{Effects: []uint16{3, 5, 7}}}
+	doc := sav.DocumentData{World: &sav.DocumentWorldData{Effects: []archiveIndex{3, 5, 7}}}
 	native, err := spellEffectRootsBoundNative(&doc)
 	if err != nil || len(native) != 0 {
 		t.Fatalf("a file without current actions: %v, %v; want every root carried", native, err)

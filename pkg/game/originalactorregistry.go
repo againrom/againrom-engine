@@ -74,9 +74,9 @@ func planOriginalActors(m *alm.Map, graph sav.SavedActorGraph, party []mapload.P
 	}
 	actors := append([]sav.ActorRecord(nil), graph.Actors...)
 	slices.SortFunc(actors, func(a, b sav.ActorRecord) int { return int(a.ArchiveIndex) - int(b.ArchiveIndex) })
-	byOff, byIndex, byKey := map[int]int{}, map[uint16]bool{}, map[uint32]bool{}
+	byOff, byIndex, byKey := map[int]int{}, map[archiveIndex]bool{}, map[uint32]bool{}
 	sourceCounts := map[uint16]int{}
-	byIndexPos := map[uint16]int{}
+	byIndexPos := map[archiveIndex]int{}
 	for i, actor := range actors {
 		if _, ok := byOff[actor.Off]; ok || actor.ArchiveIndex == 0 || byIndex[actor.ArchiveIndex] || actor.Identity != 0 && byKey[actor.Identity] {
 			return nil, nil, fmt.Errorf("original actor registry: ambiguous source actor at %d", actor.Off)
@@ -101,7 +101,7 @@ func planOriginalActors(m *alm.Map, graph sav.SavedActorGraph, party []mapload.P
 	// ArchiveIndex. Every other claimant stays a distinct source-only actor, so
 	// no Unit is dropped or invented. A script's lookup is numbered's.
 	person, withdrawn := repeatedPlacements(m, actors, placements)
-	winner := map[uint16]uint16{}
+	winner := map[uint16]archiveIndex{}
 	for _, actor := range actors {
 		if !ownsOriginalEntity(actor) || actor.MapUnitID == 0 || len(placements[actor.MapUnitID]) != 1 {
 			continue
@@ -195,8 +195,8 @@ func planOriginalActors(m *alm.Map, graph sav.SavedActorGraph, party []mapload.P
 // and the units leave the map. Only a Humanoid, which no record builds alone,
 // keeps one, of his own type before another. It returns the unit each Humanoid
 // of a shared number keeps, by archive index, and the units withdrawn.
-func repeatedPlacements(m *alm.Map, actors []sav.ActorRecord, placements map[uint16][]int) (map[uint16]int, map[int]bool) {
-	person, withdrawn := map[uint16]int{}, map[int]bool{}
+func repeatedPlacements(m *alm.Map, actors []sav.ActorRecord, placements map[uint16][]int) (map[archiveIndex]int, map[int]bool) {
+	person, withdrawn := map[archiveIndex]int{}, map[int]bool{}
 	for _, at := range placements {
 		for _, i := range at {
 			if len(at) > 1 {

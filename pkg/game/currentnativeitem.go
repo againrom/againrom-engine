@@ -17,7 +17,7 @@ func nativeItemRecord(v sim.SavedItemObject) sim.NativeItemRecord {
 
 type nativeItemEmission struct {
 	value sim.ItemStack
-	index uint16
+	index archiveIndex
 }
 
 func nativeItemRecordAnchor(v sim.NativeItemRecord) [32]byte {
@@ -29,14 +29,14 @@ func nativeItemPlayerReference(doc *sav.DocumentData, reference uint32) uint32 {
 	if reference == 0 {
 		return 0
 	}
-	var object uint16
+	var object archiveIndex
 	for i, r := range doc.Objects {
 		for _, v := range r.Values {
 			if (v.Name == "Identity" || v.Name == "This") && v.Value == reference {
 				if object != 0 {
 					return 0
 				}
-				object = uint16(i + 1)
+				object = archiveIndex(i + 1)
 				break
 			}
 		}

@@ -70,7 +70,7 @@ func TestTerminalTerrainAcceptanceOnlyReleasesExactDeadSlots(t *testing.T) {
 		mustSetValue(&r, "Health", uint32(uint16(tuple.hp)))
 		mustSetValue(&r, "Stage", tuple.stage)
 		doc.Objects = append(doc.Objects, r)
-		doc.DeadActors = append(doc.DeadActors, uint16(i+1))
+		doc.DeadActors = append(doc.DeadActors, archiveIndex(i+1))
 	}
 	wants := []terrainAcceptanceRecord{{0x0808, 0x27, 0xe7}, {0x0809, 0x27, 0xe7}, {0x080a, 0x27, 0xe7}, {0x080b, 0x27, 0xe7}, {0x080c, 0x27, 0xe7}}
 	got := terminalTerrainAcceptance(wants, doc)
@@ -100,7 +100,7 @@ func TestTerminalTerrainAcceptanceReleasesTheBodyCellOnlyWhenNoSlotHoldsIt(t *te
 		}
 		binary.LittleEndian.PutUint16(position, tuple.cell)
 		doc.Objects = append(doc.Objects, r)
-		doc.DeadActors = append(doc.DeadActors, uint16(i+1))
+		doc.DeadActors = append(doc.DeadActors, archiveIndex(i+1))
 	}
 	wants := []terrainAcceptanceRecord{{0x0808, 0x27, 0xe7}, {0x0809, 0x27, 0xe7}, {0x080a, 0x27, 0xe7}, {0x080b, 0x27, 0xe7}}
 	got := terminalTerrainAcceptance(wants, doc)

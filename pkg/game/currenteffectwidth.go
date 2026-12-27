@@ -13,7 +13,7 @@ import (
 )
 
 type currentEffectWidth struct {
-	Object, Actor uint16
+	Object, Actor archiveIndex
 	Spell         uint8
 	Wire          uint16
 	Lift          int64
@@ -30,11 +30,11 @@ func matchingCurrentEffectWidths(doc *sav.DocumentData, rows []currentEffectWidt
 	if len(rows) == 0 {
 		return nil, nil
 	}
-	if doc == nil || len(rows) > len(doc.Objects) || len(rows) > 65534 {
+	if doc == nil || len(rows) > len(doc.Objects) || len(rows) > sav.MaxArchiveIndex {
 		return nil, fmt.Errorf("current effect width population exceeds ordinary objects")
 	}
 	incoming := savedDocumentIncoming(doc)
-	seen := map[uint16]bool{}
+	seen := map[archiveIndex]bool{}
 	var matched []currentEffectWidth
 	for _, row := range rows {
 		magnitude := int64(int16(row.Wire)) + row.Lift
@@ -67,13 +67,13 @@ func matchingCurrentEffectWidths(doc *sav.DocumentData, rows []currentEffectWidt
 
 func captureCurrentEffectWidths(doc *sav.DocumentData, state *SnapshotSAVDocument, world *sim.World, a *currentActionData) error {
 	a.EffectWidths = nil
-	actors := map[sim.EntityID]uint16{}
+	actors := map[sim.EntityID]archiveIndex{}
 	for _, actor := range state.Actors {
 		if !actor.Retired {
 			actors[actor.EntityID] = actor.ObjectIndex
 		}
 	}
-	effects := map[actorEffectKey]uint16{}
+	effects := map[actorEffectKey]archiveIndex{}
 	if state.ActorEffects != nil {
 		for i, key := range state.ActorEffects.keys() {
 			effects[key] = state.ActorEffects.Rows[i].ObjectIndex
@@ -116,13 +116,13 @@ func matchCurrentEffectWidths(ms *Mission, a *currentActionData) error {
 	if err != nil {
 		return err
 	}
-	actors := map[uint16]sim.EntityID{}
+	actors := map[archiveIndex]sim.EntityID{}
 	for _, actor := range ms.savedDocument.Actors {
 		if !actor.Retired {
 			actors[actor.ObjectIndex] = actor.EntityID
 		}
 	}
-	nth := map[uint16]int{}
+	nth := map[archiveIndex]int{}
 	if effects := ms.savedDocument.ActorEffects; effects != nil {
 		for i, key := range effects.keys() {
 			nth[effects.Rows[i].ObjectIndex] = key.Nth

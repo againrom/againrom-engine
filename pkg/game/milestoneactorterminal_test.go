@@ -5,7 +5,7 @@ import (
 	"slices"
 )
 
-func (s *milestoneActorSubjects) terminal(archive uint16, off int, class string, identity, runtime uint32, object uint16, current *milestoneActorCurrent, stage byte, hp int16, maxHP uint16, position []byte) (bool, string) {
+func (s *milestoneActorSubjects) terminal(archive archiveIndex, off int, class string, identity, runtime uint32, object archiveIndex, current *milestoneActorCurrent, stage byte, hp int16, maxHP uint16, position []byte) (bool, string) {
 	if current == nil || current.Terminal == nil {
 		return false, ""
 	}

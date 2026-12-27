@@ -88,7 +88,7 @@ func widenedSavedStructurePin(old []byte) []byte {
 func savedStructureSources1114(structures []Structure) []SavedStructure {
 	out := make([]SavedStructure, len(structures))
 	for i, s := range structures {
-		out[i] = SavedStructure{ID: s.ID, Class: SavedBuilding, SourceKey: uint32(900 + i), ArchiveIndex: uint16(3 + i),
+		out[i] = SavedStructure{ID: s.ID, Class: SavedBuilding, SourceKey: uint32(900 + i), ArchiveIndex: archiveIndex(3 + i),
 			Position: [12]byte{byte(s.Col), byte(s.Row)}, Kind: 1, Blocking: 5}
 		out[i].Base52[14], out[i].Base52[15] = s.Width, s.Height
 		binary.LittleEndian.PutUint32(out[i].Base52[18:], 5)

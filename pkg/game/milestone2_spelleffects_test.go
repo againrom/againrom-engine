@@ -19,25 +19,25 @@ import (
 // Token; SAV-CLASSSER-173..175 and SAV-EFFCHAIN-046 fix the six body programmes.
 // The earlier prefix's class/index/offset locators remain a trusted boundary.
 type spell1152Node struct {
-	id     uint16
+	id     archiveIndex
 	off    int
 	class  string
 	values map[string]uint32
 	raw    map[string][]byte
-	refs   map[string]uint16
+	refs   map[string]archiveIndex
 }
 
 type spell1152Graph struct {
-	roots []uint16
-	nodes map[uint16]*spell1152Node
+	roots []archiveIndex
+	nodes map[archiveIndex]*spell1152Node
 	span  int
 }
 
 type spell1152Reader struct {
 	b            []byte
 	p, end, next int
-	classes      map[uint16]string
-	prior        map[uint16]sav.SpellEffectPriorObject
+	classes      map[archiveIndex]string
+	prior        map[archiveIndex]sav.SpellEffectPriorObject
 	graph        spell1152Graph
 	err          error
 }
@@ -55,8 +55,8 @@ func spell1152Expected(f *sav.File) (spell1152Graph, error) {
 
 func spell1152Read(b []byte, loc sav.SpellEffectArchiveLocation, end int) (spell1152Graph, error) {
 	r := &spell1152Reader{b: b, p: loc.Off, end: end, next: loc.NextIndex,
-		classes: map[uint16]string{}, prior: map[uint16]sav.SpellEffectPriorObject{},
-		graph: spell1152Graph{nodes: map[uint16]*spell1152Node{}}}
+		classes: map[archiveIndex]string{}, prior: map[archiveIndex]sav.SpellEffectPriorObject{},
+		graph: spell1152Graph{nodes: map[archiveIndex]*spell1152Node{}}}
 	if loc.Off < 0 || loc.Off > end || end > len(b) || loc.NextIndex < 1 || loc.NextIndex > 0x8000 {
 		return r.graph, fmt.Errorf("invalid SpellEffect span or archive cursor")
 	}
@@ -108,12 +108,12 @@ func (r *spell1152Reader) number(n int) uint32 {
 	}
 }
 
-func (r *spell1152Reader) index() uint16 {
+func (r *spell1152Reader) index() archiveIndex {
 	if r.next < 1 || r.next >= 0x8000 {
 		r.err = fmt.Errorf("SpellEffect archive index space exhausted at %d", r.p)
 		return 0
 	}
-	id := uint16(r.next)
+	id := archiveIndex(r.next)
 	r.next++
 	return id
 }
@@ -128,7 +128,7 @@ func spell1152Class(class, base string) bool {
 	return class == "SpellEffect" || class == "PointEffect" || class == "AreaEffect" || class == "SpellTransport"
 }
 
-func (r *spell1152Reader) ref(base string, depth int) uint16 {
+func (r *spell1152Reader) ref(base string, depth int) archiveIndex {
 	if r.err != nil {
 		return 0
 	}
@@ -136,11 +136,11 @@ func (r *spell1152Reader) ref(base string, depth int) uint16 {
 		r.err = fmt.Errorf("SpellEffect nesting exceeds bounded reader at %d", r.p)
 		return 0
 	}
-	tag := uint16(r.number(2))
+	tag := archiveIndex(r.number(2))
 	if r.err != nil || tag == 0 {
 		return 0
 	}
-	var id uint16
+	var id archiveIndex
 	var class string
 	if tag < 0x8000 {
 		id = tag
@@ -184,9 +184,9 @@ func (r *spell1152Reader) ref(base string, depth int) uint16 {
 	return id
 }
 
-func (r *spell1152Reader) body(id uint16, class string, depth int) {
+func (r *spell1152Reader) body(id archiveIndex, class string, depth int) {
 	n := &spell1152Node{id: id, off: r.p, class: class,
-		values: map[string]uint32{}, raw: map[string][]byte{}, refs: map[string]uint16{}}
+		values: map[string]uint32{}, raw: map[string][]byte{}, refs: map[string]archiveIndex{}}
 	r.graph.nodes[id] = n // Register before children: a back-reference is identity.
 	raw := func(name string, size int) { n.raw[name] = bytes.Clone(r.take(size)) }
 	value := func(name string, size int) { n.values[name] = r.number(size) }
@@ -233,8 +233,8 @@ func (r *spell1152Reader) body(id uint16, class string, depth int) {
 func (g spell1152Graph) typedDifferences(live []sim.SavedSpellEffect) []string {
 	var differences []string
 	add := func(path, detail string) { differences = append(differences, path+": "+detail) }
-	var effect func(uint16, *sim.SavedEffect, string)
-	effect = func(id uint16, got *sim.SavedEffect, path string) {
+	var effect func(archiveIndex, *sim.SavedEffect, string)
+	effect = func(id archiveIndex, got *sim.SavedEffect, path string) {
 		if id == 0 || got == nil {
 			if (id == 0) != (got == nil) {
 				add(path, "Effect presence differs")
@@ -248,8 +248,8 @@ func (g spell1152Graph) typedDifferences(live []sim.SavedSpellEffect) []string {
 			add(path, fmt.Sprintf("typed Effect=%+v file=%+v", *got, want))
 		}
 	}
-	var spell func(uint16, *sim.SavedSpellEffect, string, int)
-	spell = func(id uint16, got *sim.SavedSpellEffect, path string, depth int) {
+	var spell func(archiveIndex, *sim.SavedSpellEffect, string, int)
+	spell = func(id archiveIndex, got *sim.SavedSpellEffect, path string, depth int) {
 		if id == 0 || got == nil {
 			if (id == 0) != (got == nil) {
 				add(path, "SpellEffect presence differs")
@@ -295,9 +295,9 @@ func (g spell1152Graph) documentDifferences(state *SnapshotSAVDocument) []string
 	if len(doc.World.Effects) != len(g.roots) {
 		add("retained roots=%d raw=%d", len(doc.World.Effects), len(g.roots))
 	}
-	forward, reverse := map[uint16]uint16{}, map[uint16]uint16{}
-	var visit func(uint16, uint16, string)
-	visit = func(rawID, liveID uint16, path string) {
+	forward, reverse := map[archiveIndex]archiveIndex{}, map[archiveIndex]archiveIndex{}
+	var visit func(archiveIndex, archiveIndex, string)
+	visit = func(rawID, liveID archiveIndex, path string) {
 		if rawID == 0 || liveID == 0 {
 			if rawID != liveID {
 				add("%s: retained reference presence differs", path)
@@ -323,7 +323,7 @@ func (g spell1152Graph) documentDifferences(state *SnapshotSAVDocument) []string
 		if got.Class != n.class {
 			add("%s: retained class %q, raw %q", path, got.Class, n.class)
 		}
-		values, raw, refs := map[string]uint32{}, map[string][]byte{}, map[string][]uint16{}
+		values, raw, refs := map[string]uint32{}, map[string][]byte{}, map[string][]archiveIndex{}
 		for _, v := range got.Values {
 			values[v.Name] = v.Value
 		}
@@ -368,7 +368,7 @@ func spell1152Keys[V any](m map[string]V) []string {
 
 func (g spell1152Graph) population() (fields, typed, references, aliases int, classes map[string]int) {
 	classes = map[string]int{"SpellEffect": 0, "PointEffect": 0, "AreaEffect": 0, "SpellTransport": 0, "Effect": 0, "Effect_DirectDamage": 0}
-	incoming := map[uint16]int{}
+	incoming := map[archiveIndex]int{}
 	for _, id := range g.roots {
 		if id != 0 {
 			incoming[id]++

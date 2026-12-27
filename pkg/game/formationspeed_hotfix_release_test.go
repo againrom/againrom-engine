@@ -12,9 +12,9 @@ import (
 
 // formationSaveWords maps each live Player-1 Human's archive index to its
 // saved speed word, and names the overloaded ones.
-func formationSaveWords(t *testing.T, raw []byte) (words map[uint16]int16, overloaded []uint16) {
+func formationSaveWords(t *testing.T, raw []byte) (words map[archiveIndex]int16, overloaded []archiveIndex) {
 	t.Helper()
-	words = map[uint16]int16{}
+	words = map[archiveIndex]int16{}
 	for _, a := range formationHumans(t, raw) {
 		ls := a.Character.LoadState
 		words[a.ArchiveIndex] = ls.Speed

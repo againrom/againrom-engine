@@ -123,7 +123,7 @@ func TestCitySalesPreserveLiteralRemainingObjectAndStoredLoad(t *testing.T) {
 
 type cityTestNativeBinding struct {
 	ID        uint32
-	Object    uint16
+	Object    Index
 	Structure bool
 	Missing   bool
 }
@@ -133,7 +133,7 @@ type cityTestNativeActions struct {
 	Bindings []cityTestNativeBinding
 }
 
-func addCityTestBoundSaleItem(t *testing.T, p *CityProvenance, owner uint32, objectIndex uint16, itemIdentity uint32) {
+func addCityTestBoundSaleItem(t *testing.T, p *CityProvenance, owner uint32, objectIndex Index, itemIdentity uint32) {
 	t.Helper()
 	actor := p.document.objects[p.characterSourceIndex[owner]]
 	if actor == nil || actor.unit == nil || p.document.objects[objectIndex] != nil {
@@ -149,7 +149,7 @@ func addCityTestBoundSaleItem(t *testing.T, p *CityProvenance, owner uint32, obj
 	p.document.objects[objectIndex] = item
 }
 
-func cityTestCurrentActorBinding(t *testing.T, p *CityProvenance, identity uint32) uint16 {
+func cityTestCurrentActorBinding(t *testing.T, p *CityProvenance, identity uint32) Index {
 	t.Helper()
 	index := cityObjectLocalOrdinals(p.document)[p.characterSourceIndex[identity]]
 	if index == 0 {
@@ -177,7 +177,7 @@ func cityTestCurrentActorBinding(t *testing.T, p *CityProvenance, identity uint3
 	return index
 }
 
-func cityTestSaleWithCurrentBinding(t *testing.T, saleOwner string) (*CityProvenance, uint32, uint16, bool) {
+func cityTestSaleWithCurrentBinding(t *testing.T, saleOwner string) (*CityProvenance, uint32, Index, bool) {
 	t.Helper()
 	file, err := Open(cityTestSource(t))
 	if err != nil {
@@ -203,7 +203,7 @@ func cityTestSaleWithCurrentBinding(t *testing.T, saleOwner string) (*CityProven
 	if saleOwner == "Danath" {
 		seller = danath
 	}
-	itemIndex := uint16(3) // before both actors
+	itemIndex := Index(3) // before both actors
 	if saleOwner == "Danath" {
 		itemIndex = 6 // no-shift
 	}
@@ -256,12 +256,12 @@ func TestCitySaleRemapsCurrentActorBindingAcrossReindex(t *testing.T) {
 			if shifted && newIndex == oldIndex || !shifted && newIndex != oldIndex {
 				t.Fatalf("current actor index = %d after sale, before %d, shifted=%v", newIndex, oldIndex, shifted)
 			}
-			characters, err := ReadDocumentCharacters(data, []uint16{newIndex})
+			characters, err := ReadDocumentCharacters(data, []Index{newIndex})
 			if err != nil || len(characters) != 1 || characters[0].Character.Name != "Danath" {
 				t.Fatal("current binding no longer resolves to Danath", characters, err)
 			}
 			if shifted {
-				if _, err := ReadDocumentCharacters(data, []uint16{oldIndex}); err == nil || !strings.Contains(err.Error(), "has class Item") {
+				if _, err := ReadDocumentCharacters(data, []Index{oldIndex}); err == nil || !strings.Contains(err.Error(), "has class Item") {
 					t.Fatal("stale-index negative control did not identify the surviving Item", err)
 				}
 			}

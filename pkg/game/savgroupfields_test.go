@@ -18,17 +18,17 @@ func groupFieldsLiteral1115() sav.DocumentRecordData {
 		Values:   []sav.DocumentValueData{{Name: "G1C", Value: 19}, {Name: "G40", Value: 29}, {Name: "G44", Value: 39}},
 		Raw:      []sav.DocumentRawData{{Name: "G20", Bytes: []byte{1, 0}}, {Name: "G3C", Bytes: ai}, {Name: "G4C", Bytes: []byte{2, 0, 3, 0}}},
 		Counts:   []sav.DocumentCountData{{Name: "Actors", Count: 1}, {Name: "G20", Count: 1}, {Name: "G4C", Count: 2}},
-		RefSlots: []sav.DocumentRefsData{{Name: "Actors", Objects: []uint16{7}}}}
+		RefSlots: []sav.DocumentRefsData{{Name: "Actors", Objects: []archiveIndex{7}}}}
 }
 
-func currentGroupFieldsLiteral1115() (sim.SavedGroup, []uint16) {
+func currentGroupFieldsLiteral1115() (sim.SavedGroup, []archiveIndex) {
 	g := sim.SavedGroup{ID: 919, Selector: 0xfedcba98, Reference: sim.SavedGroupReference{Key: 123}, Owner: sim.SavedGroupReference{Key: 456},
 		Words: []uint16{0xff00, 0x1201, 0xff00}, Path: []uint16{0x1002, 0x3040},
 		Members: []sim.SavedGroupMember{{Entity: 0, Bound: true, Archive: 313}, {}, {Archive: 414}}}
 	for i := range g.AI {
 		g.AI[i] = byte(i + 47)
 	}
-	return g, []uint16{31, 0, 27}
+	return g, []archiveIndex{31, 0, 27}
 }
 
 func orderFieldsLiteral1115(class string) sav.DocumentRecordData {
@@ -40,7 +40,7 @@ func orderFieldsLiteral1115(class string) sav.DocumentRecordData {
 		Values:   []sav.DocumentValueData{{Name: "Identity", Value: 0x12345678}},
 		Raw:      []sav.DocumentRawData{{Name: "Block12", Bytes: []byte{1, 2, 3}}, {Name: "U158", Bytes: raw}, {Name: "U158_90", Bytes: []byte{1, 0}}, {Name: "U50", Bytes: []byte{9, 0, 0, 0}}},
 		Counts:   []sav.DocumentCountData{{Name: "U158_90", Count: 1}},
-		RefSlots: []sav.DocumentRefsData{{Name: "HeldWeapon", Objects: []uint16{0}}}}
+		RefSlots: []sav.DocumentRefsData{{Name: "HeldWeapon", Objects: []archiveIndex{0}}}}
 }
 
 func currentOrderFieldsLiteral1115() sim.SavedActorOrder {
@@ -64,7 +64,7 @@ func TestSavedGroupFields1115CurrentListsKeysNullsAndTransportTail(t *testing.T)
 	if !reflect.DeepEqual(record.Values, []sav.DocumentValueData{{Name: "G1C", Value: 0xfedcba98}, {Name: "G40", Value: 0}, {Name: "G44", Value: 0x88776655}}) || !reflect.DeepEqual(record.Counts, []sav.DocumentCountData{{Name: "Actors", Count: 3}, {Name: "G20", Count: 3}, {Name: "G4C", Count: 2}}) {
 		t.Fatal("selector/independent caller keys/counts differ", record)
 	}
-	if !bytes.Equal(record.Raw[0].Bytes, []byte{0, 255, 1, 18, 0, 255}) || !bytes.Equal(record.Raw[2].Bytes, []byte{2, 16, 64, 48}) || !bytes.Equal(record.Raw[1].Bytes[:76], group.AI[:]) || !bytes.Equal(record.Raw[1].Bytes[76:], []byte{0xab, 0xcd, 0xef, 0x91}) || !reflect.DeepEqual(record.RefSlots[0].Objects, []uint16{31, 0, 27}) {
+	if !bytes.Equal(record.Raw[0].Bytes, []byte{0, 255, 1, 18, 0, 255}) || !bytes.Equal(record.Raw[2].Bytes, []byte{2, 16, 64, 48}) || !bytes.Equal(record.Raw[1].Bytes[:76], group.AI[:]) || !bytes.Equal(record.Raw[1].Bytes[76:], []byte{0xab, 0xcd, 0xef, 0x91}) || !reflect.DeepEqual(record.RefSlots[0].Objects, []archiveIndex{31, 0, 27}) {
 		t.Fatal("lists were sorted/reversed/merged or pointer tail was overwritten", record)
 	}
 	input, inputMembers := currentGroupFieldsLiteral1115()
@@ -75,7 +75,7 @@ func TestSavedGroupFields1115CurrentListsKeysNullsAndTransportTail(t *testing.T)
 	clear(group.Path)
 	clear(group.Members)
 	clear(members)
-	if !bytes.Equal(record.Raw[0].Bytes, []byte{0, 255, 1, 18, 0, 255}) || !reflect.DeepEqual(record.RefSlots[0].Objects, []uint16{31, 0, 27}) {
+	if !bytes.Equal(record.Raw[0].Bytes, []byte{0, 255, 1, 18, 0, 255}) || !reflect.DeepEqual(record.RefSlots[0].Objects, []archiveIndex{31, 0, 27}) {
 		t.Fatal("projected lists share input storage")
 	}
 	clear(record.Raw[1].Bytes)
@@ -114,26 +114,28 @@ func TestSavedOrderFields1115CurrentRawStateAndIndependentRing(t *testing.T) {
 func TestSavedGroupAndOrderFields1115LateRefusalsAreAtomic(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
-		mutate func(*sav.DocumentRecordData, *sim.SavedGroup, *[]uint16)
+		mutate func(*sav.DocumentRecordData, *sim.SavedGroup, *[]archiveIndex)
 	}{
-		{"authored", func(_ *sav.DocumentRecordData, g *sim.SavedGroup, _ *[]uint16) { g.Authored = true }},
-		{"wrong class", func(r *sav.DocumentRecordData, _ *sim.SavedGroup, _ *[]uint16) { r.Class = "Player" }},
-		{"last scalar absent", func(r *sav.DocumentRecordData, _ *sim.SavedGroup, _ *[]uint16) { r.Values = r.Values[:2] }},
-		{"duplicate scalar", func(r *sav.DocumentRecordData, _ *sim.SavedGroup, _ *[]uint16) { r.Values[2].Name = "G40" }},
-		{"AI short", func(r *sav.DocumentRecordData, _ *sim.SavedGroup, _ *[]uint16) { r.Raw[1].Bytes = r.Raw[1].Bytes[:79] }},
-		{"AI long", func(r *sav.DocumentRecordData, _ *sim.SavedGroup, _ *[]uint16) {
+		{"authored", func(_ *sav.DocumentRecordData, g *sim.SavedGroup, _ *[]archiveIndex) { g.Authored = true }},
+		{"wrong class", func(r *sav.DocumentRecordData, _ *sim.SavedGroup, _ *[]archiveIndex) { r.Class = "Player" }},
+		{"last scalar absent", func(r *sav.DocumentRecordData, _ *sim.SavedGroup, _ *[]archiveIndex) { r.Values = r.Values[:2] }},
+		{"duplicate scalar", func(r *sav.DocumentRecordData, _ *sim.SavedGroup, _ *[]archiveIndex) { r.Values[2].Name = "G40" }},
+		{"AI short", func(r *sav.DocumentRecordData, _ *sim.SavedGroup, _ *[]archiveIndex) {
+			r.Raw[1].Bytes = r.Raw[1].Bytes[:79]
+		}},
+		{"AI long", func(r *sav.DocumentRecordData, _ *sim.SavedGroup, _ *[]archiveIndex) {
 			r.Raw[1].Bytes = append(r.Raw[1].Bytes, 0)
 		}},
-		{"path count", func(r *sav.DocumentRecordData, _ *sim.SavedGroup, _ *[]uint16) { r.Counts[2].Count++ }},
-		{"path absent", func(r *sav.DocumentRecordData, _ *sim.SavedGroup, _ *[]uint16) { r.Raw = r.Raw[:2] }},
-		{"members count", func(r *sav.DocumentRecordData, _ *sim.SavedGroup, _ *[]uint16) { r.Counts[0].Count++ }},
-		{"members absent", func(r *sav.DocumentRecordData, _ *sim.SavedGroup, _ *[]uint16) { r.RefSlots = nil }},
-		{"mapped count", func(_ *sav.DocumentRecordData, _ *sim.SavedGroup, m *[]uint16) { *m = (*m)[:2] }},
-		{"lost unbound member", func(_ *sav.DocumentRecordData, _ *sim.SavedGroup, m *[]uint16) { (*m)[2] = 0 }},
-		{"lost native zero member", func(_ *sav.DocumentRecordData, _ *sim.SavedGroup, m *[]uint16) { (*m)[0] = 0 }},
-		{"invented null member", func(_ *sav.DocumentRecordData, _ *sim.SavedGroup, m *[]uint16) { (*m)[1] = 31 }},
-		{"list bound", func(_ *sav.DocumentRecordData, g *sim.SavedGroup, _ *[]uint16) { g.Path = make([]uint16, 65537) }},
-		{"existing list bound", func(r *sav.DocumentRecordData, _ *sim.SavedGroup, _ *[]uint16) { r.Counts[2].Count = 65537 }},
+		{"path count", func(r *sav.DocumentRecordData, _ *sim.SavedGroup, _ *[]archiveIndex) { r.Counts[2].Count++ }},
+		{"path absent", func(r *sav.DocumentRecordData, _ *sim.SavedGroup, _ *[]archiveIndex) { r.Raw = r.Raw[:2] }},
+		{"members count", func(r *sav.DocumentRecordData, _ *sim.SavedGroup, _ *[]archiveIndex) { r.Counts[0].Count++ }},
+		{"members absent", func(r *sav.DocumentRecordData, _ *sim.SavedGroup, _ *[]archiveIndex) { r.RefSlots = nil }},
+		{"mapped count", func(_ *sav.DocumentRecordData, _ *sim.SavedGroup, m *[]archiveIndex) { *m = (*m)[:2] }},
+		{"lost unbound member", func(_ *sav.DocumentRecordData, _ *sim.SavedGroup, m *[]archiveIndex) { (*m)[2] = 0 }},
+		{"lost native zero member", func(_ *sav.DocumentRecordData, _ *sim.SavedGroup, m *[]archiveIndex) { (*m)[0] = 0 }},
+		{"invented null member", func(_ *sav.DocumentRecordData, _ *sim.SavedGroup, m *[]archiveIndex) { (*m)[1] = 31 }},
+		{"list bound", func(_ *sav.DocumentRecordData, g *sim.SavedGroup, _ *[]archiveIndex) { g.Path = make([]uint16, 65537) }},
+		{"existing list bound", func(r *sav.DocumentRecordData, _ *sim.SavedGroup, _ *[]archiveIndex) { r.Counts[2].Count = 65537 }},
 	} {
 		t.Run("group/"+tc.name, func(t *testing.T) {
 			r := groupFieldsLiteral1115()
@@ -189,7 +191,7 @@ func TestSavedGroupAndOrderFields1115EmptyAndListBounds(t *testing.T) {
 			t.Fatal("last list element truncated", length)
 		}
 		g.Members = make([]sim.SavedGroupMember, length)
-		members := make([]uint16, length)
+		members := make([]archiveIndex, length)
 		if length > 0 {
 			g.Members[length-1] = sim.SavedGroupMember{Bound: true}
 			members[length-1] = 0xffff

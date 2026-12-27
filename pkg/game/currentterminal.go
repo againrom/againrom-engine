@@ -19,7 +19,7 @@ func pureCurrentTerminalActorValue(value sim.ActorValues, id sim.EntityID) bool 
 	return reflect.DeepEqual(value, sim.ActorValues{})
 }
 
-func currentTerminalObjectIdentity(state *SnapshotSAVDocument, object uint16) (uint32, error) {
+func currentTerminalObjectIdentity(state *SnapshotSAVDocument, object archiveIndex) (uint32, error) {
 	if state == nil || state.Document == nil || object == 0 || int(object) > len(state.Document.Objects) {
 		return 0, fmt.Errorf("current terminal actor has an invalid SAV object")
 	}
@@ -36,7 +36,7 @@ func currentTerminalObjectIdentity(state *SnapshotSAVDocument, object uint16) (u
 	return key, nil
 }
 
-func currentTerminalActionObject(state *SnapshotSAVDocument, a *currentActionData, id sim.EntityID) (uint16, uint32, error) {
+func currentTerminalActionObject(state *SnapshotSAVDocument, a *currentActionData, id sim.EntityID) (archiveIndex, uint32, error) {
 	if a == nil {
 		return 0, 0, fmt.Errorf("current terminal actor %d has no current action state", id)
 	}
@@ -44,7 +44,7 @@ func currentTerminalActionObject(state *SnapshotSAVDocument, a *currentActionDat
 	if !ok || !pureCurrentTerminalActorValue(value, id) {
 		return 0, 0, fmt.Errorf("current terminal actor %d has no pure current value", id)
 	}
-	var object uint16
+	var object archiveIndex
 	bindings := 0
 	for _, binding := range a.Bindings {
 		if binding.Structure || binding.ID != id {
@@ -85,8 +85,8 @@ func captureCurrentTerminalValues(w *sim.World, a *currentActionData) error {
 }
 
 // currentTerminalActorBindings resolves terminal IDs to SAV objects.
-func currentTerminalActorBindings(state *SnapshotSAVDocument, world *sim.World) (map[sim.EntityID]uint16, error) {
-	out := map[sim.EntityID]uint16{}
+func currentTerminalActorBindings(state *SnapshotSAVDocument, world *sim.World) (map[sim.EntityID]archiveIndex, error) {
+	out := map[sim.EntityID]archiveIndex{}
 	if world == nil {
 		return nil, fmt.Errorf("current terminal actor has no world")
 	}
@@ -100,9 +100,9 @@ func currentTerminalActorBindings(state *SnapshotSAVDocument, world *sim.World) 
 	if actionErr != nil {
 		return nil, actionErr
 	}
-	seenObjects, seenKeys := map[uint16]bool{}, map[uint32]bool{}
+	seenObjects, seenKeys := map[archiveIndex]bool{}, map[uint32]bool{}
 	for _, terminal := range world.CurrentTerminalActors() {
-		var object uint16
+		var object archiveIndex
 		actorBinding := false
 		for _, actor := range state.Actors {
 			if actor.EntityID != terminal.ID {
@@ -153,12 +153,12 @@ func currentTerminalActorBindings(state *SnapshotSAVDocument, world *sim.World) 
 	return out, nil
 }
 
-func currentTerminalActorObjects(state *SnapshotSAVDocument, world *sim.World) (map[uint16]sim.EntityID, error) {
+func currentTerminalActorObjects(state *SnapshotSAVDocument, world *sim.World) (map[archiveIndex]sim.EntityID, error) {
 	bindings, err := currentTerminalActorBindings(state, world)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uint16]sim.EntityID, len(bindings))
+	out := make(map[archiveIndex]sim.EntityID, len(bindings))
 	for id, object := range bindings {
 		if old, exists := out[object]; exists && old != id {
 			return nil, fmt.Errorf("current terminal SAV actor %d has aliased identities", object)
@@ -175,7 +175,7 @@ func currentTerminalImportRows(ms *Mission, a *currentActionData) ([]sim.Current
 		return nil, fmt.Errorf("current terminal actor import has no current mission document")
 	}
 	var rows []sim.CurrentTerminalActor
-	seenObjects, seenKeys := map[uint16]bool{}, map[uint32]bool{}
+	seenObjects, seenKeys := map[archiveIndex]bool{}, map[uint32]bool{}
 	for id, values := range a.Values {
 		if values.CurrentTerminal == nil {
 			continue
@@ -232,8 +232,8 @@ func currentTerminalActorKeys(state *SnapshotSAVDocument) (map[uint32]bool, erro
 	return out, nil
 }
 
-func currentTerminalActorBindingsFromActions(state *SnapshotSAVDocument, a *currentActionData) (map[uint16]bool, error) {
-	out := map[uint16]bool{}
+func currentTerminalActorBindingsFromActions(state *SnapshotSAVDocument, a *currentActionData) (map[archiveIndex]bool, error) {
+	out := map[archiveIndex]bool{}
 	keys := map[uint32]bool{}
 	for id, values := range a.Values {
 		if values.CurrentTerminal == nil {

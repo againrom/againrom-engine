@@ -50,6 +50,9 @@ var savByteProducers = map[string]savByteProducer{
 	"EngineDocument":                 {savReader, "reads the engine document a loaded second-game town file carries, or answers the input"},
 	"EngineDocumentWithProfileWidth": {savReader, "reads that document and whether its file has wider profile fields; writes nothing"},
 	"ReserveDocumentKeys":            {savReader, "allocates document key numbers, not bytes"},
+	"ReindexDocumentData":            {savReader, "returns the renumbered document and its old-to-new object indices, not bytes"},
+	"ReindexDocumentFragment":        {savReader, "returns the renumbered fragment and its old-to-new object indices, not bytes"},
+	"RetireDocumentData":             {savReader, "returns the document without the named objects and its old-to-new object indices, not bytes"},
 	"DocumentFragment.MarshalJSON":   {savReader, "a JSON view of a fragment for tools, not SAV bytes"},
 }
 

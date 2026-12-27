@@ -45,14 +45,14 @@ func retainSavedActorPlacements(m *alm.Map, graph sav.SavedActorGraph, dead []sa
 		})
 		return
 	}
-	keys := make(map[uint32]uint16)
+	keys := make(map[uint32]archiveIndex)
 	for i, record := range state.Document.Objects {
 		if record.Class == "Unit" || record.Class == "Human" || record.Class == "Humanoid" {
 			key, err := savedStructureValue(&record, "Identity")
 			if err != nil || key == 0 || keys[key] != 0 {
 				return
 			}
-			keys[key] = uint16(i + 1)
+			keys[key] = archiveIndex(i + 1)
 		}
 	}
 	seen := make(map[uint32]bool)

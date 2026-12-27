@@ -33,7 +33,7 @@ func originalBoundaryActors(t *testing.T, doc *sav.DocumentData) []originalBound
 	var out []originalBoundaryActor
 	for i := range doc.Objects {
 		r := &doc.Objects[i]
-		if r.Class != "Human" && r.Class != "Unit" || slices.Contains(doc.DeadActors, uint16(i+1)) {
+		if r.Class != "Human" && r.Class != "Unit" || slices.Contains(doc.DeadActors, archiveIndex(i+1)) {
 			continue
 		}
 		phase, err := savedMotionRaw(r, "U58", 4)

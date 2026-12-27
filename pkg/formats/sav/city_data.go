@@ -13,7 +13,7 @@ type CityData struct {
 	MapName              string
 	Head                 [13]uint32
 	PlayerList           uint32
-	Players, DeadActors  []uint16
+	Players, DeadActors  []Index
 	Marker, GlobalDWord  uint32
 	TrailerState         []byte
 	Objects              []CityObjectData
@@ -66,7 +66,7 @@ type CityGroupData struct {
 	Words20 []uint16
 	Raw80   []byte
 	Words3c []uint16
-	Actors  []uint16
+	Actors  []Index
 	F1c     uint32
 	F40     uint32
 	F44     uint32
@@ -82,7 +82,7 @@ type CityPlayerData struct {
 
 type CityUnitData struct {
 	Token          []byte
-	Effects        []uint16
+	Effects        []Index
 	Words15c       []uint16
 	Words178       []uint16
 	RawA6          []byte
@@ -93,29 +93,29 @@ type CityUnitData struct {
 	Raw158         []byte
 	Words158       []uint16
 	Scalar1        []byte
-	Reference74    uint16
-	Reference78    uint16
+	Reference74    Index
+	Reference78    Index
 	Name           string
 	Scalar2        []byte
-	Reference68    uint16
+	Reference68    Index
 	ContainerFlag  byte
-	Container      []uint16
+	Container      []Index
 	ContainerTails [2]uint32
 	SpellbookFlag  byte
 	SpellbookDWord uint32
 	SpellbookCount uint32
-	Spells         []uint16
+	Spells         []Index
 	ScalarTail     []byte
 	XP             []byte
-	Equipment      []uint16
+	Equipment      []Index
 }
 
 type CityItemData struct {
 	Token       []byte
-	Effects     []uint16
+	Effects     []Index
 	Fields      []byte
 	Derived     []byte
-	WeaponExtra uint16
+	WeaponExtra Index
 }
 
 type CityEffectData struct {
@@ -178,7 +178,7 @@ func cityDataArrays6(v [6][]uint16) (out [6][]uint16) {
 	return
 }
 
-func cityToDataDiary(v cityDiary, ref func(*cityObject) uint16) CityDiaryData {
+func cityToDataDiary(v cityDiary, ref func(*cityObject) Index) CityDiaryData {
 	return CityDiaryData{
 		DWords:    cityDataCopy(v.dwords),
 		Words:     cityDataCopy(v.words),
@@ -186,14 +186,14 @@ func cityToDataDiary(v cityDiary, ref func(*cityObject) uint16) CityDiaryData {
 	}
 }
 
-func cityFromDataDiary(v CityDiaryData, ref func(uint16) *cityObject) cityDiary {
+func cityFromDataDiary(v CityDiaryData, ref func(Index) *cityObject) cityDiary {
 	return cityDiary{
 		diaryArrays: diaryArrays{dwords: cityDataCopy(v.DWords), words: cityDataCopy(v.Words)},
 		reference:   v.Reference,
 	}
 }
 
-func cityToDataGroup(v cityGroup, ref func(*cityObject) uint16) CityGroupData {
+func cityToDataGroup(v cityGroup, ref func(*cityObject) Index) CityGroupData {
 	return CityGroupData{
 		Words20: cityDataCopy(v.words20),
 		Raw80:   cityDataCopy(v.raw80),
@@ -205,7 +205,7 @@ func cityToDataGroup(v cityGroup, ref func(*cityObject) uint16) CityGroupData {
 	}
 }
 
-func cityFromDataGroup(v CityGroupData, ref func(uint16) *cityObject) cityGroup {
+func cityFromDataGroup(v CityGroupData, ref func(Index) *cityObject) cityGroup {
 	return cityGroup{
 		words20: cityDataCopy(v.Words20),
 		raw80:   cityDataCopy(v.Raw80),
@@ -217,7 +217,7 @@ func cityFromDataGroup(v CityGroupData, ref func(uint16) *cityObject) cityGroup 
 	}
 }
 
-func cityToDataPlayer(v cityPlayer, ref func(*cityObject) uint16) CityPlayerData {
+func cityToDataPlayer(v cityPlayer, ref func(*cityObject) Index) CityPlayerData {
 	return CityPlayerData{
 		Name:   v.name,
 		Fixed:  cityDataCopy(v.fixed),
@@ -227,7 +227,7 @@ func cityToDataPlayer(v cityPlayer, ref func(*cityObject) uint16) CityPlayerData
 	}
 }
 
-func cityFromDataPlayer(v CityPlayerData, ref func(uint16) *cityObject) cityPlayer {
+func cityFromDataPlayer(v CityPlayerData, ref func(Index) *cityObject) cityPlayer {
 	return cityPlayer{
 		name:   v.Name,
 		fixed:  cityDataCopy(v.Fixed),
@@ -237,7 +237,7 @@ func cityFromDataPlayer(v CityPlayerData, ref func(uint16) *cityObject) cityPlay
 	}
 }
 
-func cityToDataUnit(v cityUnit, ref func(*cityObject) uint16) CityUnitData {
+func cityToDataUnit(v cityUnit, ref func(*cityObject) Index) CityUnitData {
 	return CityUnitData{
 		Token:          cityDataCopy(v.token),
 		Effects:        cityDataSlice(v.effects, ref),
@@ -269,7 +269,7 @@ func cityToDataUnit(v cityUnit, ref func(*cityObject) uint16) CityUnitData {
 	}
 }
 
-func cityFromDataUnit(v CityUnitData, ref func(uint16) *cityObject) cityUnit {
+func cityFromDataUnit(v CityUnitData, ref func(Index) *cityObject) cityUnit {
 	return cityUnit{
 		token:          cityDataCopy(v.Token),
 		effects:        cityDataSlice(v.Effects, ref),
@@ -301,7 +301,7 @@ func cityFromDataUnit(v CityUnitData, ref func(uint16) *cityObject) cityUnit {
 	}
 }
 
-func cityToDataItem(v cityItem, ref func(*cityObject) uint16) CityItemData {
+func cityToDataItem(v cityItem, ref func(*cityObject) Index) CityItemData {
 	return CityItemData{
 		Token:       cityDataCopy(v.token),
 		Effects:     cityDataSlice(v.effects, ref),
@@ -311,7 +311,7 @@ func cityToDataItem(v cityItem, ref func(*cityObject) uint16) CityItemData {
 	}
 }
 
-func cityFromDataItem(v CityItemData, ref func(uint16) *cityObject) cityItem {
+func cityFromDataItem(v CityItemData, ref func(Index) *cityObject) cityItem {
 	return cityItem{
 		token:       cityDataCopy(v.Token),
 		effects:     cityDataSlice(v.Effects, ref),
@@ -321,61 +321,61 @@ func cityFromDataItem(v CityItemData, ref func(uint16) *cityObject) cityItem {
 	}
 }
 
-func cityToDataEffect(v cityEffect, ref func(*cityObject) uint16) CityEffectData {
+func cityToDataEffect(v cityEffect, ref func(*cityObject) Index) CityEffectData {
 	return CityEffectData{
 		Token:  cityDataCopy(v.token),
 		Fields: cityDataCopy(v.fields),
 	}
 }
 
-func cityFromDataEffect(v CityEffectData, ref func(uint16) *cityObject) cityEffect {
+func cityFromDataEffect(v CityEffectData, ref func(Index) *cityObject) cityEffect {
 	return cityEffect{
 		token:  cityDataCopy(v.Token),
 		fields: cityDataCopy(v.Fields),
 	}
 }
 
-func cityToDataSpell(v citySpell, ref func(*cityObject) uint16) CitySpellData {
+func cityToDataSpell(v citySpell, ref func(*cityObject) Index) CitySpellData {
 	return CitySpellData{
 		Fields: cityDataCopy(v.fields),
 	}
 }
 
-func cityFromDataSpell(v CitySpellData, ref func(uint16) *cityObject) citySpell {
+func cityFromDataSpell(v CitySpellData, ref func(Index) *cityObject) citySpell {
 	return citySpell{
 		fields: cityDataCopy(v.Fields),
 	}
 }
 
-func cityToDataCampaignBase(v cityCampaignBase, ref func(*cityObject) uint16) CityCampaignBaseData {
+func cityToDataCampaignBase(v cityCampaignBase, ref func(*cityObject) Index) CityCampaignBaseData {
 	return CityCampaignBaseData{
 		DWords: v.dwords,
 		Arrays: cityDataArrays2(v.arrays),
 	}
 }
 
-func cityFromDataCampaignBase(v CityCampaignBaseData, ref func(uint16) *cityObject) cityCampaignBase {
+func cityFromDataCampaignBase(v CityCampaignBaseData, ref func(Index) *cityObject) cityCampaignBase {
 	return cityCampaignBase{
 		dwords: v.DWords,
 		arrays: cityDataArrays2(v.Arrays),
 	}
 }
 
-func cityToDataCampaignChild(v cityCampaignChild, ref func(*cityObject) uint16) CityCampaignChildData {
+func cityToDataCampaignChild(v cityCampaignChild, ref func(*cityObject) Index) CityCampaignChildData {
 	return CityCampaignChildData{
 		Base: cityToDataCampaignBase(v.base, ref),
 		Age:  v.age,
 	}
 }
 
-func cityFromDataCampaignChild(v CityCampaignChildData, ref func(uint16) *cityObject) cityCampaignChild {
+func cityFromDataCampaignChild(v CityCampaignChildData, ref func(Index) *cityObject) cityCampaignChild {
 	return cityCampaignChild{
 		base: cityFromDataCampaignBase(v.Base, ref),
 		age:  v.Age,
 	}
 }
 
-func cityToDataCampaignMarker(v cityCampaignMarker, ref func(*cityObject) uint16) CityCampaignMarkerData {
+func cityToDataCampaignMarker(v cityCampaignMarker, ref func(*cityObject) Index) CityCampaignMarkerData {
 	return CityCampaignMarkerData{
 		Value: v.value,
 		Text:  cityDataCopy(v.text),
@@ -383,7 +383,7 @@ func cityToDataCampaignMarker(v cityCampaignMarker, ref func(*cityObject) uint16
 	}
 }
 
-func cityFromDataCampaignMarker(v CityCampaignMarkerData, ref func(uint16) *cityObject) cityCampaignMarker {
+func cityFromDataCampaignMarker(v CityCampaignMarkerData, ref func(Index) *cityObject) cityCampaignMarker {
 	return cityCampaignMarker{
 		value: v.Value,
 		text:  cityDataCopy(v.Text),
@@ -391,7 +391,7 @@ func cityFromDataCampaignMarker(v CityCampaignMarkerData, ref func(uint16) *city
 	}
 }
 
-func cityToDataCampaign(v cityCampaign, ref func(*cityObject) uint16) CityCampaignData {
+func cityToDataCampaign(v cityCampaign, ref func(*cityObject) Index) CityCampaignData {
 	return CityCampaignData{
 		Base:      cityToDataCampaignBase(v.base, ref),
 		Children:  cityDataSlice(v.children, func(x cityCampaignChild) CityCampaignChildData { return cityToDataCampaignChild(x, ref) }),
@@ -405,7 +405,7 @@ func cityToDataCampaign(v cityCampaign, ref func(*cityObject) uint16) CityCampai
 	}
 }
 
-func cityFromDataCampaign(v CityCampaignData, ref func(uint16) *cityObject) cityCampaign {
+func cityFromDataCampaign(v CityCampaignData, ref func(Index) *cityObject) cityCampaign {
 	return cityCampaign{
 		base:      cityFromDataCampaignBase(v.Base, ref),
 		children:  cityDataSlice(v.Children, func(x CityCampaignChildData) cityCampaignChild { return cityFromDataCampaignChild(x, ref) }),

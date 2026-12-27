@@ -9,7 +9,7 @@ import (
 
 type currentStructureBinding struct {
 	ID            sim.StructureID
-	Object        uint16
+	Object        archiveIndex
 	SourceKey     uint32
 	Class         sim.SavedStructureClass
 	Ordinal       uint16
@@ -71,15 +71,15 @@ func validateCurrentStructureBindings(doc *sav.DocumentData, a *currentActionDat
 	if doc == nil || doc.World == nil || len(*a.StructureBindings) > 32767 {
 		return fmt.Errorf("current structures: invalid world/population")
 	}
-	roots := map[uint16]bool{}
+	roots := map[archiveIndex]bool{}
 	for _, object := range doc.World.Buildings {
 		roots[object] = true
 	}
 	if len(roots) != len(*a.StructureBindings) {
 		return fmt.Errorf("current structures: incomplete root coverage")
 	}
-	used, keys := map[uint16]bool{}, map[uint32]bool{}
-	coordinates := map[uint16]currentArchiveCoordinate{}
+	used, keys := map[archiveIndex]bool{}, map[uint32]bool{}
+	coordinates := map[archiveIndex]currentArchiveCoordinate{}
 	a.structureGenerated = map[uint32]bool{}
 	for _, row := range a.ArchiveCoordinates {
 		coordinates[row.Object] = row

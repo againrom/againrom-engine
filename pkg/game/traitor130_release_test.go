@@ -363,7 +363,7 @@ func runBetrayal130(t *testing.T, female, breederFirstPart bool) {
 		if err != nil || a == nil {
 			t.Fatal("missing exact actor bindings", err)
 		}
-		var object uint16
+		var object archiveIndex
 		for _, binding := range a.Bindings {
 			if binding.ID == x.companion && !binding.Structure && !binding.Missing {
 				object = binding.Object

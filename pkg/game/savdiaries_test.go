@@ -24,7 +24,7 @@ func diaryPlayersDocument(t *testing.T, diaries ...sav.Diary) *SnapshotSAVDocume
 		}
 		r.Inline[0].Record = diary
 		doc.Objects = append(doc.Objects, r)
-		doc.Players = append(doc.Players, uint16(i+1))
+		doc.Players = append(doc.Players, archiveIndex(i+1))
 	}
 	state := &SnapshotSAVDocument{Document: doc}
 	if err := importCurrentPlayerRoots(state); err != nil {
@@ -109,7 +109,7 @@ func TestRetiredDiaryKeepsValuesAndExactDeadRoot(t *testing.T) {
 	}
 	state := &SnapshotSAVDocument{Document: &sav.DocumentData{Objects: []sav.DocumentRecordData{
 		{Class: "Human", Values: []sav.DocumentValueData{{Name: "Identity", Value: 0x110}},
-			RefSlots: []sav.DocumentRefsData{{Name: "Diary", Objects: []uint16{2}}}}, mustNewDiaryRecord(4, 0)}},
+			RefSlots: []sav.DocumentRefsData{{Name: "Diary", Objects: []archiveIndex{2}}}}, mustNewDiaryRecord(4, 0)}},
 		Actors: []SnapshotSAVActor{{EntityID: 7, ObjectIndex: 1, Retired: true}}}
 	w := world(7)
 	w.SetSavedDiaries([]sim.SavedDiary{{Owner: sim.SavedDiaryOwner{Actor: 7}, Length: 4,

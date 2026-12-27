@@ -43,8 +43,8 @@ const diaryUntouchedRemaining = 1024
 // setting: a mission's local Player writes his in force, the unstored default
 // too (R2-ENGINE-5506), any other a stored one (R2-ENGINE-675,
 // R2-SESSION-150). A Player with none keeps the tables a Player is built with.
-func secondPlayerTables(s Snapshot, w *sim.World, doc *sav.DocumentData, table *mapload.Table) (map[uint16]sav.PlayerKeep, error) {
-	out, seen, local := map[uint16]sav.PlayerKeep{}, map[uint32]uint16{}, false
+func secondPlayerTables(s Snapshot, w *sim.World, doc *sav.DocumentData, table *mapload.Table) (map[archiveIndex]sav.PlayerKeep, error) {
+	out, seen, local := map[archiveIndex]sav.PlayerKeep{}, map[uint32]uint16{}, false
 	for _, object := range doc.Players {
 		if object == 0 || int(object) > len(doc.Objects) {
 			continue

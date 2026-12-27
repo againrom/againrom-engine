@@ -10,14 +10,14 @@ import (
 func TestBookSelectionUsesExactSparseNodeAndKeepsAliasSlot(t *testing.T) {
 	for _, control := range []struct {
 		name string
-		refs []uint16
+		refs []archiveIndex
 		key  uint32
 		want uint16
 	}{
-		{"equal intrinsic ID distinct nodes", []uint16{2, 3}, 102, 2},
-		{"shared node distinct slots", []uint16{3, 3}, 102, 2},
-		{"ordinary pointer edit", []uint16{2, 3}, 101, 1},
-		{"ordinary pointer removal", []uint16{2, 3}, 0, 0},
+		{"equal intrinsic ID distinct nodes", []archiveIndex{2, 3}, 102, 2},
+		{"shared node distinct slots", []archiveIndex{3, 3}, 102, 2},
+		{"ordinary pointer edit", []archiveIndex{2, 3}, 101, 1},
+		{"ordinary pointer removal", []archiveIndex{2, 3}, 0, 0},
 	} {
 		t.Run(control.name, func(t *testing.T) {
 			doc := sav.DocumentData{Objects: []sav.DocumentRecordData{
@@ -40,7 +40,7 @@ func TestAbsentAdmittedBookNodeRetainsOrdinaryFieldWithoutClearingHistory(t *tes
 	if err := f.live.world.RestoreActions(a, nil); err != nil {
 		t.Fatal(err)
 	}
-	for _, refs := range [][]uint16{nil, {0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 99}} {
+	for _, refs := range [][]archiveIndex{nil, {0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 99}} {
 		doc := sav.DocumentData{Objects: []sav.DocumentRecordData{{Class: "Human", Values: []sav.DocumentValueData{{Name: "U44", Value: 777}}, RefSlots: []sav.DocumentRefsData{{Name: "Spells", Objects: refs}}}}}
 		state := SnapshotSAVDocument{Document: &doc, Objects: &SnapshotSAVObjectBindings{}, Actors: []SnapshotSAVActor{{EntityID: 1, ObjectIndex: 1}}}
 		if err := projectCurrentCastWire(&state, f.live.world); err != nil || savedRecordValueForTest(t, doc.Objects[0], "U44") != 777 || f.live.world.Entities()[0].AdmittedBookSpell != 6 {

@@ -54,7 +54,7 @@ func TestCurrentDocumentCloneReindexesBindingsAfterRootOrderChanges(t *testing.T
 	if state.Actors[0] != binding || !reflect.DeepEqual(doc.Objects[binding.ObjectIndex-1], want) {
 		t.Fatal("capture changed its input")
 	}
-	player.Groups[0].RefSlots[0].Objects = []uint16{65535}
+	player.Groups[0].RefSlots[0].Objects = []archiveIndex{65535}
 	if _, err := cloneSavedDocument(state); err == nil {
 		t.Fatal("invalid current reference was repaired")
 	}

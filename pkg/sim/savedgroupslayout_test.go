@@ -19,14 +19,18 @@ func referenceAppendSavedGroups(w *World, b []byte) []byte {
 			put(g.ID)
 			put(g.Selector)
 			put(g.Authored)
-			put(g.Reference)
-			put(g.Owner)
+			for _, ref := range []SavedGroupReference{g.Reference, g.Owner} {
+				put(ref.Key)
+				put(uint16(ref.Archive))
+				put(ref.Class)
+				put(ref.Owner)
+			}
 			put(g.AI)
 			words(g.Words)
 			words(g.Path)
 			put(uint32(len(g.Members)))
 			for _, m := range g.Members {
-				put(m.Archive)
+				put(uint16(m.Archive))
 				put(m.Entity)
 				put(m.Bound)
 			}
@@ -60,14 +64,14 @@ func randomSavedGroups(rng *rand.Rand) *savedGroupState {
 		return v
 	}
 	reference := func() SavedGroupReference {
-		return SavedGroupReference{Key: rng.Uint32(), Archive: uint16(rng.Uint32()), Class: uint8(rng.Uint32()), Owner: rng.Uint32()}
+		return SavedGroupReference{Key: rng.Uint32(), Archive: archiveIndex(rng.Uint32()), Class: uint8(rng.Uint32()), Owner: rng.Uint32()}
 	}
 	for i := rng.Intn(4); i > 0; i-- {
 		g := SavedGroup{ID: rng.Uint32(), ContainerID: rng.Uint32(), OwnerID: rng.Uint32(), Selector: rng.Uint32(), Authored: rng.Intn(2) == 1,
 			Reference: reference(), Owner: reference(), Words: words(), Path: words()}
 		rng.Read(g.AI[:])
 		for j := rng.Intn(4); j > 0; j-- {
-			g.Members = append(g.Members, SavedGroupMember{Archive: uint16(rng.Uint32()), Entity: EntityID(rng.Uint32()), Bound: rng.Intn(2) == 1})
+			g.Members = append(g.Members, SavedGroupMember{Archive: archiveIndex(rng.Uint32()), Entity: EntityID(rng.Uint32()), Bound: rng.Intn(2) == 1})
 		}
 		s.Groups = append(s.Groups, g)
 	}

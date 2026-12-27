@@ -75,7 +75,7 @@ func (a currentActionData) MarshalJSON() ([]byte, error) {
 }
 
 func nativeBasisRecord(doc *sav.DocumentData, a *currentActionData, id sim.EntityID, removed bool) (*sav.DocumentRecordData, error) {
-	var object uint16
+	var object archiveIndex
 	bindings := 0
 	for _, b := range a.Bindings {
 		if b.ID == id && !b.Structure {

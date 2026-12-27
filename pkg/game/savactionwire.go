@@ -56,7 +56,7 @@ func currentActionTargetKey(state *SnapshotSAVDocument, w *sim.World, id sim.Ent
 // Authored orders already own their current raw scalar/ring operands. This
 // pass translates only typed endpoints. Repair-stage and runtime scheduling
 // differences remain in the supplement; they cannot leave stale target keys.
-func projectNativeOrder(state *SnapshotSAVDocument, w *sim.World, entities []sim.Entity, index uint16, o sim.SavedActorOrder) error {
+func projectNativeOrder(state *SnapshotSAVDocument, w *sim.World, entities []sim.Entity, index archiveIndex, o sim.SavedActorOrder) error {
 	var e sim.Entity
 	found := false
 	for _, v := range entities {
@@ -169,7 +169,7 @@ func (c castOrderWords) put(w *sim.World, caster sim.Entity, raw [144]byte) [144
 // by executing an original callback at SAVE or LOAD.
 func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 	actions := w.Actions()
-	actors := map[sim.EntityID]uint16{}
+	actors := map[sim.EntityID]archiveIndex{}
 	for _, b := range state.Actors {
 		if !b.Retired {
 			actors[b.EntityID] = b.ObjectIndex
@@ -208,7 +208,7 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 						return err
 					}
 					savedObjectSetValue(r, "U64", key)
-					savedObjectSetRefs(r, "U68", []uint16{item}, false)
+					savedObjectSetRefs(r, "U68", []archiveIndex{item}, false)
 					mustSetRaw(r, "U54", binary.LittleEndian.AppendUint32(nil, 0xd))
 				}
 			}
@@ -301,7 +301,7 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 			// Native consumables are detached reservations, not the researched
 			// weapon-borrow route. Their complete current object/child graph lives
 			// in the typed supplement (DIV-1369); never retain an obsolete borrow.
-			savedObjectSetRefs(r, "U68", []uint16{0}, false)
+			savedObjectSetRefs(r, "U68", []archiveIndex{0}, false)
 			savedObjectSetValue(r, "U6C", uint32(remaining))
 			savedObjectSetValue(r, "U136", 0)
 			if complete {
@@ -384,7 +384,7 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 				return fmt.Errorf("pending scroll has no caster object")
 			}
 			r := &state.Document.Objects[index-1]
-			savedObjectSetRefs(r, "U68", []uint16{items[c.Item.ObjectID]}, false)
+			savedObjectSetRefs(r, "U68", []archiveIndex{items[c.Item.ObjectID]}, false)
 			stateCode, target := uint32(0xd), uint32(0)
 			if c.AtCell {
 				stateCode = 0xe
@@ -489,7 +489,7 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 func readCurrentCastFlights(state *SnapshotSAVDocument, a *currentActionData) error {
 	doc := state.Document
 	keys := savedActorKeysOf(state)
-	objects := map[sim.EntityID]uint16{}
+	objects := map[sim.EntityID]archiveIndex{}
 	for _, b := range state.Actors {
 		if b.Retired || b.ObjectIndex == 0 || int(b.ObjectIndex) > len(doc.Objects) {
 			continue

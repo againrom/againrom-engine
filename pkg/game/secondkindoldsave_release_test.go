@@ -62,9 +62,12 @@ func TestReleaseSecondOldMissionSaveTakesKindWordsFromRecords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	type key struct{ class, index uint16 }
+	type key struct {
+		class uint16
+		index archiveIndex
+	}
 	id := func(e sim.Entity) key {
-		return key{uint16(e.SourceBinding.Class), uint16(e.SourceBinding.ArchiveIndex)}
+		return key{uint16(e.SourceBinding.Class), e.SourceBinding.ArchiveIndex}
 	}
 	want := map[key]uint16{}
 	for _, e := range f.live.world.Entities() {

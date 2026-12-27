@@ -63,12 +63,12 @@ func TestCurrentDeadContainerOverridesRetainedDocumentAcrossSaves(t *testing.T) 
 			if len(doc.DeadActors) != 1 {
 				t.Fatalf("fixture dead roots = %d", len(doc.DeadActors))
 			}
-			var staleRefs []uint16
+			var staleRefs []archiveIndex
 			if tc.staleItem {
 				item := mustNewRecord("Item")
 				savedObjectSetValue(&item, "Identity", 0x7f000001)
 				doc.Objects = append(doc.Objects, item)
-				staleRefs = []uint16{uint16(len(doc.Objects))}
+				staleRefs = []archiveIndex{archiveIndex(len(doc.Objects))}
 			}
 			retained := &doc.Objects[doc.DeadActors[0]-1]
 			savedObjectSetValue(retained, "HasInventory", 1)

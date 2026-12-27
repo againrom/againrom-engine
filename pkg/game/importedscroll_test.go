@@ -29,8 +29,8 @@ func TestTwoScrollWindUpReadsSeparateSpellKeys(t *testing.T) {
 	order[8], order[0x5c] = 0, 1
 	binary.LittleEndian.PutUint32(order[0x28:], 0x200)
 	binary.LittleEndian.PutUint32(order[0x30:], 0x702)
-	caster.RefSlots = []sav.DocumentRefsData{{Name: "U68", Objects: []uint16{3}}}
-	item := literalItemRecord("Item", 0x0e10, 1, 0x300, []uint16{4}, 0)
+	caster.RefSlots = []sav.DocumentRefsData{{Name: "U68", Objects: []archiveIndex{3}}}
+	item := literalItemRecord("Item", 0x0e10, 1, 0x300, []archiveIndex{4}, 0)
 	newGroupSetValue1115(t, &item, "F44", 4)
 	effect := literalSavedEffectRecord(0x400)
 	newGroupSetValue1115(t, &effect, "E3C", 41)
@@ -76,11 +76,11 @@ func TestOriginalScrollWindUpUsesDetachedItemOnce(t *testing.T) {
 		}
 		caster := castRecoveryActor(0x100, 0x200, 0x701, 2)
 		mustSetRaw(&caster, "U58", []byte{5, 0, 0, 0})
-		caster.RefSlots = []sav.DocumentRefsData{{Name: "U68", Objects: []uint16{3}}}
+		caster.RefSlots = []sav.DocumentRefsData{{Name: "U68", Objects: []archiveIndex{3}}}
 		if shared {
-			caster.RefSlots = append(caster.RefSlots, sav.DocumentRefsData{Name: "Inventory", Objects: []uint16{3}})
+			caster.RefSlots = append(caster.RefSlots, sav.DocumentRefsData{Name: "Inventory", Objects: []archiveIndex{3}})
 		}
-		item := literalItemRecord("Item", 0x0e10, 1, 0x300, []uint16{4}, 0)
+		item := literalItemRecord("Item", 0x0e10, 1, 0x300, []archiveIndex{4}, 0)
 		newGroupSetValue1115(t, &item, "F44", 4)
 		effect := literalSavedEffectRecord(0x400)
 		newGroupSetValue1115(t, &effect, "E3C", 41)

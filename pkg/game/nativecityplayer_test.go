@@ -438,7 +438,7 @@ func checkPreservedPlayerN4(t *testing.T, f *FrontEnd, s Snapshot, old *sav.File
 	if err != nil || a == nil || len(a.Party) != 2 || len(a.Bindings) != 2 || a.Session == nil {
 		t.Fatal("N4 current continuation missing or invalid", err)
 	}
-	for i, object := range []uint16{2, 6} {
+	for i, object := range []archiveIndex{2, 6} {
 		p := a.Party[i]
 		if a.Bindings[i] != (currentActionBinding{ID: sim.EntityID(i), Object: object}) || p.Entity != sim.EntityID(i) ||
 			string(p.ID) != s.Party[i].ID || p.Member != nil || p.Policy == nil || p.Base == nil || p.City == nil {

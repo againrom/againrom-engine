@@ -24,12 +24,12 @@ type SnapshotSAVObjectBindings struct {
 
 type SnapshotSAVObjectBinding struct {
 	ID          sim.SavedObjectID
-	ObjectIndex uint16
+	ObjectIndex archiveIndex
 	Unavailable string
 }
 
 type SnapshotSAVObjectCoverage struct {
-	ObjectIndex uint16
+	ObjectIndex archiveIndex
 	Reason      string
 }
 
@@ -59,7 +59,7 @@ func cloneSavedObjectBindings(src *SnapshotSAVObjectBindings, doc *sav.DocumentD
 	if src.Version != 1 && src.Version != 2 || doc == nil || doc.World == nil || len(src.Sacks) > sim.MaxSavedObjects || len(src.Unavailable) > len(doc.Objects) {
 		return nil, fmt.Errorf("saved SAV object bindings have invalid version or bounds")
 	}
-	roots := make(map[uint16]bool)
+	roots := make(map[archiveIndex]bool)
 	for _, index := range doc.World.Sacks {
 		if index == 0 {
 			continue
@@ -69,7 +69,7 @@ func cloneSavedObjectBindings(src *SnapshotSAVObjectBindings, doc *sav.DocumentD
 		}
 		roots[index] = true
 	}
-	seen := make(map[uint16]bool)
+	seen := make(map[archiveIndex]bool)
 	allowDrift := len(allowCurrentSackDrift) != 0 && allowCurrentSackDrift[0]
 	for i, row := range src.Sacks {
 		if row.ID == 0 || i > 0 && src.Sacks[i-1].ID >= row.ID || row.Unavailable != "" && row.Unavailable != savedSackContentsUnavailable && !(src.Version == 2 && row.Unavailable == savedSackConstructorUnavailable) || row.ObjectIndex == 0 && row.Unavailable != "" {
@@ -158,9 +158,9 @@ func savedSackEmpty(record *sav.DocumentRecordData) bool {
 
 // Only archive RefSlots and actual document roots are edges. Token keys and
 // raw/cell operands do not become references merely by equalling an index.
-func savedSackExternalIncoming(doc *sav.DocumentData) map[uint16]bool {
-	incoming := make(map[uint16]bool)
-	for _, roots := range [][]uint16{doc.Players, doc.DeadActors, doc.World.Buildings, doc.World.Effects} {
+func savedSackExternalIncoming(doc *sav.DocumentData) map[archiveIndex]bool {
+	incoming := make(map[archiveIndex]bool)
+	for _, roots := range [][]archiveIndex{doc.Players, doc.DeadActors, doc.World.Buildings, doc.World.Effects} {
 		for _, index := range roots {
 			incoming[index] = true
 		}
@@ -238,7 +238,7 @@ func attachSavedObjectAuthority(ms *Mission, state *SnapshotSAVDocument, origin 
 	}
 	registry := &sim.SavedObjects{Version: sim.SavedObjectsVersion, NextID: 1}
 	metadata := &SnapshotSAVObjectBindings{Version: 2}
-	unique, cells, identities := make(map[uint16]bool), make(map[uint16]int), make(map[uint32]int)
+	unique, cells, identities := make(map[archiveIndex]bool), make(map[uint16]int), make(map[uint32]int)
 	for _, index := range next.Document.World.Sacks {
 		if index == 0 || unique[index] {
 			continue
@@ -251,7 +251,7 @@ func attachSavedObjectAuthority(ms *Mission, state *SnapshotSAVDocument, origin 
 		cells[binary.LittleEndian.Uint16(token.Position[2:])]++
 		identities[token.Identity]++
 	}
-	byObject := make(map[uint16]sim.SavedObjectID)
+	byObject := make(map[archiveIndex]sim.SavedObjectID)
 	var bindings []sim.SavedSackBinding
 	native := ms.World.Sacks()
 	cellOperands := savedSackCellOperands(ms.World)
@@ -382,7 +382,7 @@ func validateSavedObjectBindingWorldDecoded(state *SnapshotSAVDocument, world *s
 			return fmt.Errorf("saved SAV object registry has an unpaired non-Sack container")
 		}
 	}
-	byObject := make(map[uint16]sim.SavedObjectID)
+	byObject := make(map[archiveIndex]sim.SavedObjectID)
 	cellOperands := savedSackCellOperands(world)
 	for i, binding := range metadata.Sacks {
 		row := registry.Sacks[i]
@@ -424,7 +424,7 @@ func validateSavedObjectBindingWorldDecoded(state *SnapshotSAVDocument, world *s
 
 // The caller stages the containing document too. Zero is accepted for an
 // already retired binding; an uncovered source object may never disappear.
-func remapSavedObjectBindings(bindings *SnapshotSAVObjectBindings, permutation []uint16) error {
+func remapSavedObjectBindings(bindings *SnapshotSAVObjectBindings, permutation []archiveIndex) error {
 	if bindings == nil {
 		return nil
 	}
@@ -458,8 +458,8 @@ func remapSavedObjectBindings(bindings *SnapshotSAVObjectBindings, permutation [
 	return nil
 }
 
-func remapSavedSackDocument(state *SnapshotSAVDocument, permutation []uint16) error {
-	remap := func(index *uint16) error {
+func remapSavedSackDocument(state *SnapshotSAVDocument, permutation []archiveIndex) error {
+	remap := func(index *archiveIndex) error {
 		if int(*index) >= len(permutation) || *index != 0 && permutation[*index] == 0 {
 			return fmt.Errorf("saved SAV Sack retirement lost a non-Sack binding")
 		}
@@ -480,7 +480,7 @@ func remapSavedSackDocument(state *SnapshotSAVDocument, permutation []uint16) er
 	}
 	if groups := state.GroupBindings; groups != nil {
 		for i := range groups.Groups {
-			for _, index := range []*uint16{&groups.Groups[i].PlayerObject, &groups.Groups[i].Reference.ObjectIndex, &groups.Groups[i].Owner.ObjectIndex} {
+			for _, index := range []*archiveIndex{&groups.Groups[i].PlayerObject, &groups.Groups[i].Reference.ObjectIndex, &groups.Groups[i].Owner.ObjectIndex} {
 				if err := remap(index); err != nil {
 					return err
 				}
@@ -528,7 +528,7 @@ func projectSavedSackObjects(state *SnapshotSAVDocument, world *sim.World, table
 	if registry == nil || len(registry.Sacks) != len(next.Objects.Sacks) {
 		return fmt.Errorf("saved SAV Sack projection lost its native registry")
 	}
-	var retired []uint16
+	var retired []archiveIndex
 	for i := range next.Objects.Sacks {
 		binding := &next.Objects.Sacks[i]
 		row := registry.Sacks[i]
@@ -571,7 +571,7 @@ func projectSavedSackObjects(state *SnapshotSAVDocument, world *sim.World, table
 		}
 	}
 	if len(retired) != 0 {
-		next.Document.World.Sacks = slices.DeleteFunc(next.Document.World.Sacks, func(index uint16) bool { return slices.Contains(retired, index) })
+		next.Document.World.Sacks = slices.DeleteFunc(next.Document.World.Sacks, func(index archiveIndex) bool { return slices.Contains(retired, index) })
 		doc, permutation, err := sav.RetireDocumentData(*next.Document, retired)
 		if err != nil {
 			return err

@@ -36,20 +36,20 @@ func (b *generatedDocumentBuilder) currentDeadRecord(record *sav.DocumentRecordD
 		mustSetValue(record, "Inventory20", s.ContainerTail[1])
 	}
 	if s.References[3] != 0 {
-		var object uint16
+		var object archiveIndex
 		for i, r := range b.doc.Objects {
 			key, err := savedStructureValue(&r, "Identity")
 			if err == nil && key == s.References[3] {
 				if object != 0 {
 					return fmt.Errorf("retained actor reference has repeated identity")
 				}
-				object = uint16(i + 1)
+				object = archiveIndex(i + 1)
 			}
 		}
 		if object == 0 {
 			return fmt.Errorf("retained actor reference has no current object")
 		}
-		mustSetRefs(record, "U68", []uint16{object})
+		mustSetRefs(record, "U68", []archiveIndex{object})
 	}
 	if weapon := s.HeldWeapon; weapon.Present {
 		r := mustNewRecord("Weapon")
@@ -70,7 +70,7 @@ func (b *generatedDocumentBuilder) currentDeadRecord(record *sav.DocumentRecordD
 		if err != nil {
 			return err
 		}
-		mustSetRefs(record, sav.HeldWeaponField, []uint16{object})
+		mustSetRefs(record, sav.HeldWeaponField, []archiveIndex{object})
 	}
 	return buildWorldCarriers(deadRecordBuild, carrierBuild{b: b, record: record, body: body})
 }
@@ -150,11 +150,11 @@ func keepLoadedFields(record, source *sav.DocumentRecordData, s sim.OriginalDead
 
 // loadedDeadObject is the loaded document's DeadActors root of the dead
 // source's Identity and class, or 0.
-func (b *generatedDocumentBuilder) loadedDeadObject(s sim.OriginalDeadSource) (uint16, error) {
+func (b *generatedDocumentBuilder) loadedDeadObject(s sim.OriginalDeadSource) (archiveIndex, error) {
 	if b.loaded == nil {
 		return 0, nil
 	}
-	var object uint16
+	var object archiveIndex
 	for _, root := range b.loaded.DeadActors {
 		if root == 0 || int(root) > len(b.loaded.Objects) {
 			continue
@@ -173,7 +173,7 @@ func (b *generatedDocumentBuilder) loadedDeadObject(s sim.OriginalDeadSource) (u
 // loadedDeadBook reads the spellbook of a loaded dead record: its presence
 // flag, header word, slot count and the loaded Spell object of each slot. ok
 // is false when the record holds no well-formed book fields.
-func loadedDeadBook(doc *sav.DocumentData, object uint16) (has, header, count uint32, slots []uint16, ok bool) {
+func loadedDeadBook(doc *sav.DocumentData, object archiveIndex) (has, header, count uint32, slots []archiveIndex, ok bool) {
 	r := &doc.Objects[object-1]
 	has, err := savedStructureValue(r, "HasSpellbook")
 	if err != nil || has > 1 {
@@ -225,13 +225,13 @@ func (b *generatedDocumentBuilder) retainDeadBook(record *sav.DocumentRecordData
 		return nil
 	}
 	savedObjectSetValue(record, "SpellsHeader", header)
-	slots := make([]uint16, len(refs))
+	slots := make([]archiveIndex, len(refs))
 	for i, ref := range refs {
 		if ref == 0 {
 			continue
 		}
 		if b.retainedSpells == nil {
-			b.retainedSpells = map[uint16]uint16{}
+			b.retainedSpells = map[archiveIndex]archiveIndex{}
 		}
 		if index := b.retainedSpells[ref]; index != 0 {
 			slots[i] = index
@@ -369,7 +369,7 @@ func (b *generatedDocumentBuilder) appendAbsentDeadRecords(w *sim.World, ms *Mis
 			if err != nil {
 				return false, err
 			}
-			mustSetRefs(&r, "Diary", []uint16{index})
+			mustSetRefs(&r, "Diary", []archiveIndex{index})
 		}
 		index, err := b.append(r)
 		if err != nil {

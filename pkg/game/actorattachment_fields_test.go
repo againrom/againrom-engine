@@ -38,7 +38,7 @@ func attachedSpellWorld(t *testing.T) (*FrontEnd, *Mission) {
 			savedObjectSetValue(record, "U144", 0)
 		}
 	}
-	doc, _, err := sav.RetireDocumentData(*ms.savedDocument.Document, []uint16{binding.ObjectIndex})
+	doc, _, err := sav.RetireDocumentData(*ms.savedDocument.Document, []archiveIndex{binding.ObjectIndex})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +226,7 @@ func TestOtherAttachedSpellRowsKeepTheirType(t *testing.T) {
 }
 
 func TestSecondGameEffectTypeHolderStillWritesZero(t *testing.T) {
-	doc := sav.DocumentData{Players: []uint16{1}, Objects: []sav.DocumentRecordData{
+	doc := sav.DocumentData{Players: []archiveIndex{1}, Objects: []sav.DocumentRecordData{
 		{Class: "Player", Values: []sav.DocumentValueData{{Name: "Hero", Value: 7}, {Name: "Participant", Value: 0}}},
 		{Class: "Human", Values: []sav.DocumentValueData{{Name: "Identity", Value: 7}}},
 	}}

@@ -14,7 +14,7 @@ import (
 
 type nativeActorItemPolicy struct {
 	ID                            sim.SavedObjectID
-	Object                        uint16
+	Object                        archiveIndex
 	Kind                          uint8
 	Retired                       bool
 	WeightKnown, EquipmentKnown   bool
@@ -30,9 +30,9 @@ type nativeActorItemPolicy struct {
 
 type nativeActorItemModes struct {
 	present     bool
-	byObject    map[uint16]nativeActorItemPolicy
-	playerRoots []uint16
-	objectKeys  map[uint16]uint32
+	byObject    map[archiveIndex]nativeActorItemPolicy
+	playerRoots []archiveIndex
+	objectKeys  map[archiveIndex]uint32
 }
 
 // Only input identity and presence modes are read here. All compared values
@@ -65,7 +65,7 @@ func nativeActorReadItemModes(doc *sav.DocumentData, f *sav.File) (nativeActorIt
 	if legacy && (len(input.Inventory.ItemRoots) != 0 || len(input.Inventory.BookActors) != 0) {
 		return out, fmt.Errorf("legacy native item mode has explicit roots")
 	}
-	out.present, out.byObject = true, make(map[uint16]nativeActorItemPolicy)
+	out.present, out.byObject = true, make(map[archiveIndex]nativeActorItemPolicy)
 	ids := make(map[sim.SavedObjectID]bool)
 	for _, p := range input.Ownership {
 		if p.Kind != 1 || p.Object == 0 {
@@ -97,7 +97,7 @@ func nativeActorReadItemModes(doc *sav.DocumentData, f *sav.File) (nativeActorIt
 	if err != nil {
 		return out, err
 	}
-	out.playerRoots, out.objectKeys = players.roots, map[uint16]uint32{}
+	out.playerRoots, out.objectKeys = players.roots, map[archiveIndex]uint32{}
 	locations, err := f.DocumentObjectLocations()
 	if err != nil {
 		return out, err
@@ -129,7 +129,7 @@ func nativeActorItemRecordAnchor(history sim.NativeItemRecord, version uint8, mo
 	var wire []byte
 	if version != 0 {
 		wire = []byte{1, 0}
-		var subject uint16
+		var subject archiveIndex
 		matches := 0
 		for object, key := range modes.objectKeys {
 			if history.Token.Reference != 0 && key == history.Token.Reference {
@@ -171,8 +171,8 @@ func nativeActorItemAnchor(raw sim.ItemStack, equipment bool) [32]byte {
 	return sha256.Sum256(b)
 }
 
-func nativeActorItemDifferences(prefix string, got sim.ItemStack, ref uint16, worn bool, location sim.SavedItemLocation,
-	r *sackByteReader, origins map[uint16]uint16, ids map[uint16]sim.SavedObjectID,
+func nativeActorItemDifferences(prefix string, got sim.ItemStack, ref archiveIndex, worn bool, location sim.SavedItemLocation,
+	r *sackByteReader, origins map[archiveIndex]archiveIndex, ids map[archiveIndex]sim.SavedObjectID,
 	state *SnapshotSAVDocument, world *sim.World, modes nativeActorItemModes) []string {
 	var differences []string
 	add := func(s string) { differences = append(differences, prefix+": "+s) }
@@ -284,7 +284,7 @@ func nativeActorItemDifferences(prefix string, got sim.ItemStack, ref uint16, wo
 	if !equipmentAbsent && token.T0C != uint8(row.values["T0C"]) {
 		add("typed current definition row differs")
 	}
-	childID := func(ref uint16, bindings []SnapshotSAVObjectBinding) sim.SavedObjectID {
+	childID := func(ref archiveIndex, bindings []SnapshotSAVObjectBinding) sim.SavedObjectID {
 		if ref == 0 {
 			return 0
 		}

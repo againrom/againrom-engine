@@ -20,7 +20,7 @@ const savedGroupFieldListLimit = 1 << 16
 // SAV-GRPAI-563 and GRPSAVENEXT-572 replace the AI list pointer on LOAD: its
 // last four raw transport bytes remain owned by the imported record, while
 // the first76 bytes and both ordered lists come from current saved state.
-func projectSavedGroupFields(record *sav.DocumentRecordData, group sim.SavedGroup, members []uint16, referenceKey, ownerKey uint32) error {
+func projectSavedGroupFields(record *sav.DocumentRecordData, group sim.SavedGroup, members []archiveIndex, referenceKey, ownerKey uint32) error {
 	if record == nil || record.Class != "Group" {
 		return fmt.Errorf("saved SAV Group fields require an inline Group record")
 	}

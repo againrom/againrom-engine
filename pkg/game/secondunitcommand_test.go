@@ -580,7 +580,7 @@ func TestSecondCommandSpellReferenceFollowsTheBook(t *testing.T) {
 		for i := range doc.Objects {
 			r := &doc.Objects[i]
 			spells, ok := savedObjectRefs(r, "Spells")
-			if at := slices.IndexFunc(spells, func(o uint16) bool { return o != 0 }); ok && at >= 0 && secondCommandBlock(r) != nil {
+			if at := slices.IndexFunc(spells, func(o archiveIndex) bool { return o != 0 }); ok && at >= 0 && secondCommandBlock(r) != nil {
 				return secondCommandBlock(r), quietValue(t, &doc.Objects[spells[at]-1], "This")
 			}
 		}

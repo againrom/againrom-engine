@@ -22,7 +22,7 @@ import (
 const tokenRowsRefusal = "sav: AgainromRows requires version 1 and ascending archive index, row pairs above 255"
 
 type tokenRow struct {
-	index uint16
+	index Index
 	row   uint32
 }
 
@@ -59,18 +59,18 @@ func validateTokenRows(b []byte) error {
 
 func decodeTokenRows(b []byte) ([]tokenRow, error) {
 	le := binary.LittleEndian
-	if len(b) < 12 || (len(b)-4)%8 != 0 || le.Uint32(b) != 1 {
+	if len(b) < 12 || (len(b)-4)/8 > MaxArchiveIndex || (len(b)-4)%8 != 0 || le.Uint32(b) != 1 {
 		return nil, errors.New(tokenRowsRefusal)
 	}
 	rows := make([]tokenRow, 0, (len(b)-4)/8)
 	prior := uint32(0)
 	for at := 4; at < len(b); at += 8 {
 		index, row := le.Uint32(b[at:]), le.Uint32(b[at+4:])
-		if index <= prior || index > 0xffff || row <= 0xff {
+		if index <= prior || index > MaxArchiveIndex || row <= 0xff {
 			return nil, errors.New(tokenRowsRefusal)
 		}
 		prior = index
-		rows = append(rows, tokenRow{uint16(index), row})
+		rows = append(rows, tokenRow{index, row})
 	}
 	return rows, nil
 }
@@ -149,7 +149,7 @@ func (f *File) fileTokenRows() ([]tokenRow, error) {
 	if !present {
 		return nil, nil
 	}
-	if node.Dir || node.Type != reg.TypeIntArray {
+	if node.Dir || node.Type != reg.TypeIntArray || len(node.Ints) > 1+2*MaxArchiveIndex {
 		return nil, errors.New(tokenRowsRefusal)
 	}
 	b := make([]byte, 0, 4*len(node.Ints))
@@ -169,12 +169,12 @@ func (w *walker) applyFileRows(f *File, complete bool) error {
 	if !complete && w.next != 0 {
 		rows = slices.DeleteFunc(rows, func(r tokenRow) bool { return r.index >= w.next })
 	}
-	return applyTokenRows(rows, func(i uint16) *Record { return w.objects[i] })
+	return applyTokenRows(rows, func(i Index) *Record { return w.objects[i] })
 }
 
 // applyTokenRows gives each record of rows its row or its item code. The
 // record must hold the low part of it in its own field.
-func applyTokenRows(rows []tokenRow, record func(uint16) *Record) error {
+func applyTokenRows(rows []tokenRow, record func(Index) *Record) error {
 	for _, r := range rows {
 		rec := record(r.index)
 		if rec == nil || rec.Value == nil {

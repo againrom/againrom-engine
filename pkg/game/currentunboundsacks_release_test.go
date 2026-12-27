@@ -26,7 +26,7 @@ func TestReleaseCurrentUnboundSackItemsKeepAbsenceAndOrdinaryEdits(t *testing.T)
 			constructedBefore := worldHashWithConstructedCurrentSessionHead1115(t, f.live.world)
 			doc, a := currentRootSAVDocument(t, f)
 			if edited && cycle == 0 {
-				var item uint16
+				var item archiveIndex
 				for _, index := range doc.World.Sacks {
 					token, _, _, err := savedSackRecord(&doc.Objects[index-1])
 					if err != nil {

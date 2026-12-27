@@ -89,7 +89,7 @@ func restoreAbsentStructureCells(w *sim.World, marks []currentAbsentStructureCel
 
 type currentAbsentDiary struct {
 	Owner  sim.SavedDiaryOwner
-	Object uint16
+	Object archiveIndex
 	Inline uint32
 	Anchor [32]byte
 }

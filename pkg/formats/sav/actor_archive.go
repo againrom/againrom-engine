@@ -50,7 +50,7 @@ func DecodeActorArchive(blob []byte) (DocumentCharacter, error) {
 			return DocumentCharacter{}, err
 		}
 	}
-	w := &walker{Cursor: bytecursor.Cursor{B: body}, next: 1, classes: map[uint16]string{}, objects: map[uint16]*Record{}}
+	w := &walker{Cursor: bytecursor.Cursor{B: body}, next: 1, classes: map[Index]string{}, objects: map[Index]*Record{}}
 	r, err := w.object(0)
 	if err != nil {
 		return DocumentCharacter{}, err

@@ -93,7 +93,7 @@ func consumedCorpseTuple(t *testing.T, raw []byte, want sim.CurrentTerminalActor
 		t.Fatal("raw SAV lacks consumed terminal marker", err)
 	}
 	got := *a.Values[want.ID].CurrentTerminal
-	var object uint16
+	var object archiveIndex
 	bindings := 0
 	for _, b := range a.Bindings {
 		if !b.Structure && b.ID == want.ID {

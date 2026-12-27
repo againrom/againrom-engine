@@ -45,8 +45,8 @@ func projectSavedStructures(document *sav.DocumentData, world *sim.World) error 
 	if err != nil {
 		return fmt.Errorf("saved SAV structures: %w", err)
 	}
-	rootObjects := make(map[uint16]bool, len(next.World.Buildings))
-	byKey := make(map[uint32]uint16, len(next.World.Buildings))
+	rootObjects := make(map[archiveIndex]bool, len(next.World.Buildings))
+	byKey := make(map[uint32]archiveIndex, len(next.World.Buildings))
 	for _, index := range next.World.Buildings {
 		if index == 0 || int(index) > len(next.Objects) {
 			return fmt.Errorf("saved SAV structures have invalid root %d", index)
@@ -299,7 +299,7 @@ func projectUnregisteredStructureGeometry(document *sav.DocumentData, world *sim
 	}
 	type position struct{ col, row byte }
 	roots := make(map[position][]*sav.DocumentRecordData)
-	seen := make(map[uint16]bool, len(document.World.Buildings))
+	seen := make(map[archiveIndex]bool, len(document.World.Buildings))
 	for _, index := range document.World.Buildings {
 		if index == 0 || int(index) > len(document.Objects) || seen[index] {
 			continue

@@ -131,7 +131,7 @@ func readCurrentTerminalMotions(ms *Mission, a *currentActionData, ids map[sim.E
 			return nil, fmt.Errorf("current terminal motion identity or issue is invalid")
 		}
 		seen[row.Entity] = true
-		var object uint16
+		var object archiveIndex
 		missing := false
 		for _, b := range a.Bindings {
 			if b.ID == row.Entity && !b.Structure {

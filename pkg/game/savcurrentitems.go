@@ -166,8 +166,8 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 			return err
 		}
 	}
-	chunks := func(record sav.DocumentRecordData, count uint32, first uint16) ([]uint16, error) {
-		var refs []uint16
+	chunks := func(record sav.DocumentRecordData, count uint32, first archiveIndex) ([]archiveIndex, error) {
+		var refs []archiveIndex
 		for count != 0 {
 			part := min(count, uint32(65535))
 			savedObjectSetValue(&record, "F42", part)
@@ -191,7 +191,7 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 		}
 		return refs, nil
 	}
-	itemRefs := make(map[sim.SavedObjectID][]uint16)
+	itemRefs := make(map[sim.SavedObjectID][]archiveIndex)
 	weights := make(map[uint16]sim.ItemWeight)
 	for _, weight := range world.ItemWeights() {
 		weights[weight.Code] = weight
@@ -230,9 +230,9 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 	for index := range boundRetired {
 		retiredSacks[index] = true
 	}
-	unbound := func(value sim.ItemStack, owner uint32, held bool) ([]uint16, error) {
+	unbound := func(value sim.ItemStack, owner uint32, held bool) ([]archiveIndex, error) {
 		if value.Empty() {
-			return []uint16{0}, nil
+			return []archiveIndex{0}, nil
 		}
 		if value.ObjectID != 0 {
 			refs := itemRefs[value.ObjectID]
@@ -248,7 +248,7 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 		}
 		return chunks(b.doc.Objects[index-1], value.Count, index)
 	}
-	knownItems := make(map[uint16]sim.SavedObjectID)
+	knownItems := make(map[archiveIndex]sim.SavedObjectID)
 	for _, item := range r.Items {
 		if object := indices[item.ID]; object != 0 {
 			knownItems[object] = item.ID
@@ -279,7 +279,7 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 			return fmt.Errorf("current item owner %d is absent", a.EntityID)
 		}
 		owner, _ := savedStructureValue(&b.doc.Objects[a.ObjectIndex-1], "Reference")
-		var worn [sim.EquipSlots]uint16
+		var worn [sim.EquipSlots]archiveIndex
 		for slot, value := range sim.Worn(&items) {
 			if value.Empty() {
 				continue
@@ -297,15 +297,15 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 			}
 			savedObjectSetRefs(&b.doc.Objects[a.ObjectIndex-1], "U68", refs, false)
 		} else if refs, _ := savedObjectRefs(&b.doc.Objects[a.ObjectIndex-1], "U68"); len(refs) == 1 && refs[0] != 0 && int(refs[0]) <= len(b.doc.Objects) && b.doc.Objects[refs[0]-1].Class == "Item" {
-			savedObjectSetRefs(&b.doc.Objects[a.ObjectIndex-1], "U68", []uint16{0}, false)
+			savedObjectSetRefs(&b.doc.Objects[a.ObjectIndex-1], "U68", []archiveIndex{0}, false)
 		}
 		actor := &b.doc.Objects[a.ObjectIndex-1]
-		writeSavEquipment(worn, currentItemsWorn.carries(actor), func(field string, refs []uint16) { savedObjectSetRefs(actor, field, refs, false) })
+		writeSavEquipment(worn, currentItemsWorn.carries(actor), func(field string, refs []archiveIndex) { savedObjectSetRefs(actor, field, refs, false) })
 	}
 	sacks := boundGroundSacks(world)
 	for _, c := range r.Containers {
 		var values []sim.ItemStack
-		var index uint16
+		var index archiveIndex
 		field, cursor := "Inventory", "Inventory1C"
 		var tail int
 		switch c.Owner.Kind {
@@ -375,7 +375,7 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 			savedObjectSetValue(&b.doc.Objects[index-1], "Inventory20", uint32(c.Accumulator))
 		}
 		owner, _ := savedStructureValue(&b.doc.Objects[index-1], "Reference")
-		var refs []uint16
+		var refs []archiveIndex
 		insert := uint64(c.InsertIndex)
 		for i, value := range values[:len(values)-tail] {
 			if c.Owner.Kind != sim.SavedOwnerSack && value.ObjectID != c.Items[i] {
@@ -519,8 +519,8 @@ func rejectRetiringSackAliases(state *SnapshotSAVDocument, world *sim.World) err
 	if registry == nil {
 		return nil
 	}
-	retiring := make(map[uint16]bool)
-	boundRetiring := make(map[uint16]bool)
+	retiring := make(map[archiveIndex]bool)
+	boundRetiring := make(map[archiveIndex]bool)
 	for _, binding := range state.Objects.Sacks {
 		if binding.ObjectIndex == 0 {
 			continue
@@ -533,8 +533,8 @@ func rejectRetiringSackAliases(state *SnapshotSAVDocument, world *sim.World) err
 	if len(retiring) == 0 {
 		return nil
 	}
-	var walk func(uint16, *sav.DocumentRecordData) error
-	walk = func(source uint16, record *sav.DocumentRecordData) error {
+	var walk func(archiveIndex, *sav.DocumentRecordData) error
+	walk = func(source archiveIndex, record *sav.DocumentRecordData) error {
 		for _, refs := range record.RefSlots {
 			for _, target := range refs.Objects {
 				if retiring[target] && source != target && !boundRetiring[source] {
@@ -555,7 +555,7 @@ func rejectRetiringSackAliases(state *SnapshotSAVDocument, world *sim.World) err
 		return nil
 	}
 	for i := range state.Document.Objects {
-		if err := walk(uint16(i+1), &state.Document.Objects[i]); err != nil {
+		if err := walk(archiveIndex(i+1), &state.Document.Objects[i]); err != nil {
 			return err
 		}
 	}
@@ -593,7 +593,7 @@ func sackRun(items []sim.ItemInstance, at, slot int, cut uint32, insert *uint32)
 
 // sackUnitRecords writes the Item records of a Sack with no saved object
 // under key. Each record contributes its price once and its weight per unit.
-func (b *generatedDocumentBuilder) sackUnitRecords(sack sim.Sack, table *mapload.Table, key uint32, insert *uint32) (refs []uint16, resolved []sim.ItemInstance, weight int32, err error) {
+func (b *generatedDocumentBuilder) sackUnitRecords(sack sim.Sack, table *mapload.Table, key uint32, insert *uint32) (refs []archiveIndex, resolved []sim.ItemInstance, weight int32, err error) {
 	items := currentSackItemInstances(sack)
 	var cut uint32
 	if sack.Index != 0 {
@@ -616,12 +616,12 @@ func (b *generatedDocumentBuilder) sackUnitRecords(sack sim.Sack, table *mapload
 
 // A merged unbound Sack replaces all source roots at its cell with one
 // current root. Retaining a stale source row would resurrect old contents.
-func projectCurrentUnboundSackRoots(b *generatedDocumentBuilder, state *SnapshotSAVDocument, world *sim.World, reconcileAmbiguousSacks bool) (map[uint16]bool, error) {
-	retired := make(map[uint16]bool)
+func projectCurrentUnboundSackRoots(b *generatedDocumentBuilder, state *SnapshotSAVDocument, world *sim.World, reconcileAmbiguousSacks bool) (map[archiveIndex]bool, error) {
+	retired := make(map[archiveIndex]bool)
 	if b == nil || state == nil || state.Document == nil || world == nil {
 		return retired, nil
 	}
-	bound := make(map[uint16]bool)
+	bound := make(map[archiveIndex]bool)
 	if state.Objects != nil {
 		for _, row := range state.Objects.Sacks {
 			if row.ObjectIndex != 0 {
@@ -640,7 +640,7 @@ func projectCurrentUnboundSackRoots(b *generatedDocumentBuilder, state *Snapshot
 			currentCells[uint16(sack.X)|uint16(sack.Y)<<8] = true
 		}
 	}
-	roots := make(map[uint16][]uint16)
+	roots := make(map[uint16][]archiveIndex)
 	sourceKeys := make(map[uint16]uint32)
 	var invalidRoot error
 	for _, index := range b.doc.World.Sacks {
@@ -671,7 +671,7 @@ func projectCurrentUnboundSackRoots(b *generatedDocumentBuilder, state *Snapshot
 		}
 	}
 	var wireKey func(uint16) (uint32, error)
-	var generated []uint16
+	var generated []archiveIndex
 	sackIDs := world.SackRuntimeIDs()
 	for _, sackIndex := range sackArchiveOrder(sackIDs) {
 		sack := sacks[sackIndex]
@@ -742,7 +742,7 @@ func projectCurrentUnboundSackRoots(b *generatedDocumentBuilder, state *Snapshot
 		}
 	}
 	if len(retired) != 0 {
-		b.doc.World.Sacks = slices.DeleteFunc(b.doc.World.Sacks, func(index uint16) bool { return retired[index] })
+		b.doc.World.Sacks = slices.DeleteFunc(b.doc.World.Sacks, func(index archiveIndex) bool { return retired[index] })
 		if state.Objects != nil {
 			state.Objects.Unavailable = slices.DeleteFunc(state.Objects.Unavailable, func(row SnapshotSAVObjectCoverage) bool { return retired[row.ObjectIndex] })
 		}
@@ -756,7 +756,7 @@ func projectCurrentUnboundSackRoots(b *generatedDocumentBuilder, state *Snapshot
 	return retired, nil
 }
 
-func currentUnboundSackMatchesSource(doc *sav.DocumentData, index uint16, sack sim.Sack) bool {
+func currentUnboundSackMatchesSource(doc *sav.DocumentData, index archiveIndex, sack sim.Sack) bool {
 	if doc == nil || index == 0 || int(index) > len(doc.Objects) {
 		return false
 	}
@@ -820,14 +820,14 @@ func currentSackWireKeys(world *sim.World) func(uint16) (uint32, error) {
 
 // Remove only known Item edges whose current native owner has gone away.
 // Other source references and retained actor operands keep their own authority.
-func clearCurrentRetiredActorItems(record *sav.DocumentRecordData, actor sim.EntityID, items map[uint16]sim.SavedObjectID, registry *sim.SavedObjects) {
+func clearCurrentRetiredActorItems(record *sav.DocumentRecordData, actor sim.EntityID, items map[archiveIndex]sim.SavedObjectID, registry *sim.SavedObjects) {
 	equipment := sav.EquipmentFields()
 	for _, field := range append([]string{"Inventory"}, equipment[:]...) {
 		refs, present := savedObjectRefs(record, field)
 		if !present {
 			continue
 		}
-		var kept []uint16
+		var kept []archiveIndex
 		changed := false
 		for ordinal, ref := range refs {
 			owner := sim.SavedObjectOwner{Kind: sim.SavedOwnerActorPack, Entity: actor}
@@ -871,8 +871,8 @@ func currentSackItemInstances(sack sim.Sack) []sim.ItemInstance {
 
 // Current Sack roots and ordinary records share the same identity table as
 // their Items. Only exact retired Sack bindings authorize record removal.
-func projectCurrentSackRoots(b *generatedDocumentBuilder, bindings *SnapshotSAVObjectBindings, registry *sim.SavedObjects, indices map[sim.SavedObjectID]uint16, put func(sim.SavedObjectID, sav.DocumentRecordData) error) (map[uint16]bool, error) {
-	oldObjects := make(map[uint16]bool, len(bindings.Sacks))
+func projectCurrentSackRoots(b *generatedDocumentBuilder, bindings *SnapshotSAVObjectBindings, registry *sim.SavedObjects, indices map[sim.SavedObjectID]archiveIndex, put func(sim.SavedObjectID, sav.DocumentRecordData) error) (map[archiveIndex]bool, error) {
+	oldObjects := make(map[archiveIndex]bool, len(bindings.Sacks))
 	oldIDs := make(map[sim.SavedObjectID]bool, len(bindings.Sacks))
 	oldCoverage := make(map[sim.SavedObjectID]string, len(bindings.Sacks))
 	for _, binding := range bindings.Sacks {
@@ -882,7 +882,7 @@ func projectCurrentSackRoots(b *generatedDocumentBuilder, bindings *SnapshotSAVO
 			oldObjects[binding.ObjectIndex] = true
 		}
 	}
-	retired := make(map[uint16]bool)
+	retired := make(map[archiveIndex]bool)
 	var rows []SnapshotSAVObjectBinding
 	for _, sack := range registry.Sacks {
 		delete(oldIDs, sack.ID)
@@ -929,7 +929,7 @@ func projectCurrentSackRoots(b *generatedDocumentBuilder, bindings *SnapshotSAVO
 	}
 	// Preserve unbound ordinary roots in place, and project the exact current
 	// registered root sequence, including repeated references to one Sack.
-	roots := make([]uint16, 0, len(b.doc.World.Sacks)+len(registry.SackRoots))
+	roots := make([]archiveIndex, 0, len(b.doc.World.Sacks)+len(registry.SackRoots))
 	at := 0
 	appendRoot := func() error {
 		index := indices[registry.SackRoots[at]]
@@ -998,9 +998,9 @@ func currentItemRecordValue(item sim.ItemInstance, held bool, weights map[uint16
 	return item
 }
 
-func currentUnreachableItems(doc sav.DocumentData, retiredSacks map[uint16]bool) ([]uint16, error) {
-	seen := map[uint16]bool{}
-	var walk func(uint16) error
+func currentUnreachableItems(doc sav.DocumentData, retiredSacks map[archiveIndex]bool) ([]archiveIndex, error) {
+	seen := map[archiveIndex]bool{}
+	var walk func(archiveIndex) error
 	var record func(sav.DocumentRecordData) error
 	record = func(r sav.DocumentRecordData) error {
 		for _, refs := range r.RefSlots {
@@ -1022,7 +1022,7 @@ func currentUnreachableItems(doc sav.DocumentData, retiredSacks map[uint16]bool)
 		}
 		return nil
 	}
-	walk = func(ref uint16) error {
+	walk = func(ref archiveIndex) error {
 		if ref == 0 || seen[ref] {
 			return nil
 		}
@@ -1032,7 +1032,7 @@ func currentUnreachableItems(doc sav.DocumentData, retiredSacks map[uint16]bool)
 		seen[ref] = true
 		return record(doc.Objects[ref-1])
 	}
-	roots := [][]uint16{doc.Players, doc.DeadActors}
+	roots := [][]archiveIndex{doc.Players, doc.DeadActors}
 	if doc.World != nil {
 		roots = append(roots, doc.World.Buildings, doc.World.Sacks, doc.World.Effects)
 	}
@@ -1043,16 +1043,16 @@ func currentUnreachableItems(doc sav.DocumentData, retiredSacks map[uint16]bool)
 			}
 		}
 	}
-	var retired []uint16
+	var retired []archiveIndex
 	for i, r := range doc.Objects {
-		if seen[uint16(i+1)] && retiredSacks[uint16(i+1)] {
+		if seen[archiveIndex(i+1)] && retiredSacks[archiveIndex(i+1)] {
 			return nil, fmt.Errorf("current graph retains retired Sack node %d", i+1)
 		}
-		if !seen[uint16(i+1)] {
-			if !savedItemClass(r.Class) && r.Class != savedclass.EffectName && r.Class != "Spell" && !(r.Class == "Sack" && retiredSacks[uint16(i+1)]) {
+		if !seen[archiveIndex(i+1)] {
+			if !savedItemClass(r.Class) && r.Class != savedclass.EffectName && r.Class != "Spell" && !(r.Class == "Sack" && retiredSacks[archiveIndex(i+1)]) {
 				return nil, fmt.Errorf("current graph lost %s node %d", r.Class, i+1)
 			}
-			retired = append(retired, uint16(i+1))
+			retired = append(retired, archiveIndex(i+1))
 		}
 	}
 	return retired, nil

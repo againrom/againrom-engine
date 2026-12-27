@@ -10,7 +10,7 @@ import (
 )
 
 type currentAbsentPlayer struct {
-	Object uint16
+	Object archiveIndex
 	Anchor [32]byte
 }
 
@@ -65,7 +65,7 @@ func validateCurrentAbsentPlayers(doc *sav.DocumentData, a *currentActionData) e
 	if doc == nil || len(a.AbsentPlayers) > 65535 || a.GroupPlayers == nil || !*a.GroupPlayers {
 		return fmt.Errorf("current Player absence lacks its native carrier")
 	}
-	roots, seen, native := map[uint16]bool{}, map[uint16]bool{}, map[uint16]bool{}
+	roots, seen, native := map[archiveIndex]bool{}, map[archiveIndex]bool{}, map[archiveIndex]bool{}
 	for _, object := range doc.Players {
 		roots[object] = object != 0
 	}
@@ -86,11 +86,11 @@ func validateCurrentAbsentPlayers(doc *sav.DocumentData, a *currentActionData) e
 	return nil
 }
 
-func matchCurrentAbsentPlayers(doc *sav.DocumentData, a *currentActionData) (map[uint16]bool, error) {
+func matchCurrentAbsentPlayers(doc *sav.DocumentData, a *currentActionData) (map[archiveIndex]bool, error) {
 	if err := validateCurrentAbsentPlayers(doc, a); err != nil {
 		return nil, err
 	}
-	matching := map[uint16]bool{}
+	matching := map[archiveIndex]bool{}
 	for _, row := range a.AbsentPlayers {
 		anchor, err := currentPlayerPresenceAnchor(doc.Objects[row.Object-1])
 		if err != nil {
@@ -103,9 +103,9 @@ func matchCurrentAbsentPlayers(doc *sav.DocumentData, a *currentActionData) (map
 
 // A changed Player, or a now-real Group using it, promotes this ordinary root
 // to a native container. Absence never replaces an ordinary scalar or edge.
-func absentCurrentPlayerIDs(bindings *SnapshotSAVGroupBindings, groups []SnapshotSAVGroupBinding, matching map[uint16]bool) []uint32 {
+func absentCurrentPlayerIDs(bindings *SnapshotSAVGroupBindings, groups []SnapshotSAVGroupBinding, matching map[archiveIndex]bool) []uint32 {
 	var absent []uint32
-	used := map[uint16]bool{}
+	used := map[archiveIndex]bool{}
 	for _, g := range groups {
 		if !g.RootOnly {
 			used[g.PlayerObject], used[g.Owner.ObjectIndex], used[g.Reference.ObjectIndex] = true, true, true

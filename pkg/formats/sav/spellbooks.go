@@ -105,7 +105,7 @@ func (a ActorSpellbook) KnownSpells() uint32 { return savedSpellMembership(a.Spe
 // shared Spell references produce detached per-actor values.
 // A malformed late Player cannot publish a partial book population. The dead
 // list's corpse records follow, marked Corpse, for the corpse book step.
-func (f *File) ActorSpellbooks(current ...uint16) ([]ActorSpellbook, error) {
+func (f *File) ActorSpellbooks(current ...Index) ([]ActorSpellbook, error) {
 	doc, _, err := f.exactDocument()
 	if err != nil {
 		return nil, err

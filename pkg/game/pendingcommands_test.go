@@ -166,7 +166,7 @@ func TestPendingCommandsTypedDomainsAndActorZero(t *testing.T) {
 		sim.SetPlayerParameter(91, sim.PlayerParameterFormation, 2),
 	}
 	r := SnapshotResidue{PendingQueue: &SnapshotPendingQueue{Commands: commands, Ignored: make([]bool, len(commands))}, Commanded: []uint32{91, 0}}
-	q, err := projectCurrentPending(r, map[sim.EntityID]uint16{0: 3, 91: 7}, map[sim.EntityID]uint16{91: 8})
+	q, err := projectCurrentPending(r, map[sim.EntityID]archiveIndex{0: 3, 91: 7}, map[sim.EntityID]archiveIndex{91: 8})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,10 +174,10 @@ func TestPendingCommandsTypedDomainsAndActorZero(t *testing.T) {
 		if p.Command != commands[i] {
 			t.Fatal("projection normalized ordered command operands")
 		}
-		if p.Issuer != nil && (p.Issuer.Missing || p.Issuer.Object != map[sim.EntityID]uint16{0: 3, 91: 7}[commands[i].Entity]) {
+		if p.Issuer != nil && (p.Issuer.Missing || p.Issuer.Object != map[sim.EntityID]archiveIndex{0: 3, 91: 7}[commands[i].Entity]) {
 			t.Fatal("actor zero lost its exact binding")
 		}
-		if p.Target != nil && p.Target.Object != map[bool]uint16{false: 7, true: 8}[p.Target.Structure] {
+		if p.Target != nil && p.Target.Object != map[bool]archiveIndex{false: 7, true: 8}[p.Target.Structure] {
 			t.Fatal("actor/structure namespaces were conflated")
 		}
 	}
@@ -185,7 +185,7 @@ func TestPendingCommandsTypedDomainsAndActorZero(t *testing.T) {
 	q.Commands = q.Commands[:4]
 	q.Commanded = nil
 	before := marshalWorld(t, f.live.world)
-	if err := f.live.restoreCurrentPending(q, map[uint16]sim.EntityID{3: 0, 7: 2}); err != nil {
+	if err := f.live.restoreCurrentPending(q, map[archiveIndex]sim.EntityID{3: 0, 7: 2}); err != nil {
 		t.Fatal(err)
 	}
 	if f.live.pending[0].Entity != 0 || f.live.pending[0].X != 2 || f.live.pending[1].Y != 6 || f.live.pending[2].X != 91 || f.live.pending[3].Group != 7 || !bytes.Equal(before, marshalWorld(t, f.live.world)) {

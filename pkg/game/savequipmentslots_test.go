@@ -69,7 +69,7 @@ func TestSavEquipmentSitePolicyTable(t *testing.T) {
 	}
 }
 
-func equipmentRecord(class string, weapon, shield []uint16, worn []uint16) *sav.DocumentRecordData {
+func equipmentRecord(class string, weapon, shield []archiveIndex, worn []archiveIndex) *sav.DocumentRecordData {
 	r := &sav.DocumentRecordData{Class: class}
 	if weapon != nil {
 		r.RefSlots = append(r.RefSlots, sav.DocumentRefsData{Name: "HeldWeapon", Objects: weapon})
@@ -83,8 +83,8 @@ func equipmentRecord(class string, weapon, shield []uint16, worn []uint16) *sav.
 	return r
 }
 
-func wornRun(n int, at map[int]uint16) []uint16 {
-	out := make([]uint16, n)
+func wornRun(n int, at map[int]archiveIndex) []archiveIndex {
+	out := make([]archiveIndex, n)
 	for i, ref := range at {
 		out[i] = ref
 	}
@@ -95,7 +95,7 @@ func wornRun(n int, at map[int]uint16) []uint16 {
 // the fault the policy raises.
 func TestReadSavEquipmentPolicies(t *testing.T) {
 	type outcome struct {
-		refs  [3]uint16
+		refs  [3]archiveIndex
 		fault savEquipmentFault
 	}
 	policies := []savEquipmentPolicy{cityTopologyEquipment, wornMaskEquipment, deadBodyEquipment, savedItemEquipment, cityPartyEquipment}
@@ -104,20 +104,20 @@ func TestReadSavEquipmentPolicies(t *testing.T) {
 		record *sav.DocumentRecordData
 		want   [5]outcome
 	}{
-		{"plain", equipmentRecord("Humanoid", []uint16{5}, []uint16{0}, wornRun(12, map[int]uint16{2: 7})),
-			[5]outcome{{refs: [3]uint16{5, 0, 7}}, {refs: [3]uint16{5, 0, 7}}, {refs: [3]uint16{5, 0, 7}}, {refs: [3]uint16{5, 0, 7}}, {refs: [3]uint16{5, 0, 7}}}},
-		{"held beside Worn 0", equipmentRecord("Humanoid", []uint16{5}, []uint16{0}, wornRun(12, map[int]uint16{0: 9})),
-			[5]outcome{{fault: savOverlapFault}, {refs: [3]uint16{5}}, {refs: [3]uint16{5}}, {fault: savOverlapFault}, {refs: [3]uint16{5}}}},
-		{"Worn 0 under an empty held field", equipmentRecord("Humanoid", []uint16{0}, []uint16{0}, wornRun(12, map[int]uint16{0: 9})),
-			[5]outcome{{refs: [3]uint16{9}}, {refs: [3]uint16{9}}, {refs: [3]uint16{}}, {fault: savOverlapFault}, {refs: [3]uint16{9}}}},
-		{"Worn 0 without a held field", equipmentRecord("Humanoid", nil, []uint16{0}, wornRun(12, map[int]uint16{0: 9})),
-			[5]outcome{{fault: savHeldShapeFault}, {refs: [3]uint16{9}}, {refs: [3]uint16{}}, {fault: savHeldShapeFault}, {refs: [3]uint16{}}}},
-		{"Unit with a Worn field", equipmentRecord("Unit", []uint16{5}, []uint16{6}, wornRun(12, map[int]uint16{2: 7})),
-			[5]outcome{{refs: [3]uint16{5, 6, 7}}, {refs: [3]uint16{5, 6, 7}}, {refs: [3]uint16{5, 6}}, {refs: [3]uint16{5, 6, 7}}, {refs: [3]uint16{5, 6, 7}}}},
-		{"Worn past the last slot", equipmentRecord("Humanoid", []uint16{5}, []uint16{0}, wornRun(13, map[int]uint16{2: 7, 12: 4})),
-			[5]outcome{{fault: savWornShapeFault}, {refs: [3]uint16{5, 0, 7}}, {refs: [3]uint16{5, 0, 7}}, {fault: savOverlapFault}, {refs: [3]uint16{5, 0, 7}}}},
-		{"two refs in a held field", equipmentRecord("Humanoid", []uint16{5, 8}, []uint16{0}, wornRun(12, nil)),
-			[5]outcome{{fault: savHeldShapeFault}, {refs: [3]uint16{5}}, {refs: [3]uint16{}}, {fault: savHeldShapeFault}, {refs: [3]uint16{5}}}},
+		{"plain", equipmentRecord("Humanoid", []archiveIndex{5}, []archiveIndex{0}, wornRun(12, map[int]archiveIndex{2: 7})),
+			[5]outcome{{refs: [3]archiveIndex{5, 0, 7}}, {refs: [3]archiveIndex{5, 0, 7}}, {refs: [3]archiveIndex{5, 0, 7}}, {refs: [3]archiveIndex{5, 0, 7}}, {refs: [3]archiveIndex{5, 0, 7}}}},
+		{"held beside Worn 0", equipmentRecord("Humanoid", []archiveIndex{5}, []archiveIndex{0}, wornRun(12, map[int]archiveIndex{0: 9})),
+			[5]outcome{{fault: savOverlapFault}, {refs: [3]archiveIndex{5}}, {refs: [3]archiveIndex{5}}, {fault: savOverlapFault}, {refs: [3]archiveIndex{5}}}},
+		{"Worn 0 under an empty held field", equipmentRecord("Humanoid", []archiveIndex{0}, []archiveIndex{0}, wornRun(12, map[int]archiveIndex{0: 9})),
+			[5]outcome{{refs: [3]archiveIndex{9}}, {refs: [3]archiveIndex{9}}, {refs: [3]archiveIndex{}}, {fault: savOverlapFault}, {refs: [3]archiveIndex{9}}}},
+		{"Worn 0 without a held field", equipmentRecord("Humanoid", nil, []archiveIndex{0}, wornRun(12, map[int]archiveIndex{0: 9})),
+			[5]outcome{{fault: savHeldShapeFault}, {refs: [3]archiveIndex{9}}, {refs: [3]archiveIndex{}}, {fault: savHeldShapeFault}, {refs: [3]archiveIndex{}}}},
+		{"Unit with a Worn field", equipmentRecord("Unit", []archiveIndex{5}, []archiveIndex{6}, wornRun(12, map[int]archiveIndex{2: 7})),
+			[5]outcome{{refs: [3]archiveIndex{5, 6, 7}}, {refs: [3]archiveIndex{5, 6, 7}}, {refs: [3]archiveIndex{5, 6}}, {refs: [3]archiveIndex{5, 6, 7}}, {refs: [3]archiveIndex{5, 6, 7}}}},
+		{"Worn past the last slot", equipmentRecord("Humanoid", []archiveIndex{5}, []archiveIndex{0}, wornRun(13, map[int]archiveIndex{2: 7, 12: 4})),
+			[5]outcome{{fault: savWornShapeFault}, {refs: [3]archiveIndex{5, 0, 7}}, {refs: [3]archiveIndex{5, 0, 7}}, {fault: savOverlapFault}, {refs: [3]archiveIndex{5, 0, 7}}}},
+		{"two refs in a held field", equipmentRecord("Humanoid", []archiveIndex{5, 8}, []archiveIndex{0}, wornRun(12, nil)),
+			[5]outcome{{fault: savHeldShapeFault}, {refs: [3]archiveIndex{5}}, {refs: [3]archiveIndex{}}, {fault: savHeldShapeFault}, {refs: [3]archiveIndex{5}}}},
 	}
 	for _, c := range cases {
 		for i, p := range policies {
@@ -136,7 +136,7 @@ func TestReadSavEquipmentPolicies(t *testing.T) {
 }
 
 func TestReadSavEquipmentLocated(t *testing.T) {
-	r := equipmentRecord("Humanoid", nil, []uint16{0}, wornRun(4, map[int]uint16{3: 7}))
+	r := equipmentRecord("Humanoid", nil, []archiveIndex{0}, wornRun(4, map[int]archiveIndex{3: 7}))
 	v, err := readSavEquipment(r, cityPartyEquipment, savedObjectRefsGetter(r))
 	if err != nil {
 		t.Fatal(err)
@@ -148,20 +148,20 @@ func TestReadSavEquipmentLocated(t *testing.T) {
 }
 
 func TestWriteSavEquipment(t *testing.T) {
-	var refs [sim.EquipSlots]uint16
+	var refs [sim.EquipSlots]archiveIndex
 	for slot := range refs {
-		refs[slot] = uint16(slot + 1)
+		refs[slot] = archiveIndex(slot + 1)
 	}
 	for _, carries := range []bool{false, true} {
-		got := map[string][]uint16{}
+		got := map[string][]archiveIndex{}
 		var order []string
-		writeSavEquipment(refs, carries, func(field string, refs []uint16) {
+		writeSavEquipment(refs, carries, func(field string, refs []archiveIndex) {
 			got[field], order = refs, append(order, field)
 		})
-		want := map[string][]uint16{"HeldWeapon": {1}, "HeldShield": {2}}
+		want := map[string][]archiveIndex{"HeldWeapon": {1}, "HeldShield": {2}}
 		wantOrder := []string{"HeldWeapon", "HeldShield"}
 		if carries {
-			want["Worn"] = []uint16{0, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}
+			want["Worn"] = []archiveIndex{0, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}
 			wantOrder = append(wantOrder, "Worn")
 		}
 		if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(order, wantOrder) {

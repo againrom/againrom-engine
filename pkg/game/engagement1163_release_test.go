@@ -31,7 +31,7 @@ func TestReleaseEngagement1163OriginalAndNativeContinuation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var actorArchive, targetArchive uint16
+	var actorArchive, targetArchive archiveIndex
 	var targetKey uint32
 	count := 0
 	for _, r := range scalars.records {
@@ -78,7 +78,7 @@ func TestReleaseEngagement1163OriginalAndNativeContinuation(t *testing.T) {
 		t.Fatal("map-menu LOAD did not replace the driver")
 	}
 	mover1160Initial(t, movement, f.live.mission.state)
-	bind := func(archive uint16) sim.EntityID {
+	bind := func(archive archiveIndex) sim.EntityID {
 		var found sim.EntityID
 		for _, e := range f.live.world.Entities() {
 			if e.SourceBinding.ArchiveIndex == archive {
@@ -228,7 +228,7 @@ func engagement1163Projection(state *SnapshotSAVDocument, w *sim.World, actor, t
 	if state == nil || state.Document == nil {
 		return fmt.Errorf("missing engagement Document")
 	}
-	var index uint16
+	var index archiveIndex
 	for _, b := range state.Actors {
 		if b.EntityID == actor && !b.Retired {
 			index = b.ObjectIndex

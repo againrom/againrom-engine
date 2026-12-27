@@ -19,7 +19,7 @@ func TestCurrentAuthoredGroupBindsAbsentContainerToItsSlotPlayer(t *testing.T) {
 			mustSetValue(&first, "This", 100)
 			mustSetValue(&second, "Slot", 2)
 			mustSetValue(&second, "This", 200)
-			state := &SnapshotSAVDocument{Document: &sav.DocumentData{Players: []uint16{1, 2}, Objects: []sav.DocumentRecordData{first, second}},
+			state := &SnapshotSAVDocument{Document: &sav.DocumentData{Players: []archiveIndex{1, 2}, Objects: []sav.DocumentRecordData{first, second}},
 				GroupBindings: &SnapshotSAVGroupBindings{PlayersPresent: true, PlayersConstructed: true,
 					Players: []SnapshotSAVGroupPlayerBinding{{ID: 7, ObjectIndex: 1}, {ID: 9, ObjectIndex: 2}}}}
 			group := sim.SavedGroup{ID: 42, Authored: true, Owner: sim.SavedGroupReference{Class: 1, Owner: 2}}
@@ -41,7 +41,7 @@ func TestCurrentAuthoredGroupBindsAbsentContainerToItsSlotPlayer(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			binding, err := bindAuthoredSavedGroup(state, group, map[uint32]uint16{7: 1, 9: 2})
+			binding, err := bindAuthoredSavedGroup(state, group, map[uint32]archiveIndex{7: 1, 9: 2})
 			if change == "absent carrier" || change == "native container" || change == "missing native container" {
 				if err != nil || binding.ContainerID != group.ContainerID || binding.PlayerObject != 2 || binding.Owner != (SnapshotSAVGroupReferenceBinding{Key: 200, Class: 1, ObjectIndex: 2, Owner: 2}) {
 					t.Fatal("current owner did not select its exact ordinary Player", binding, err)

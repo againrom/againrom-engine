@@ -203,7 +203,7 @@ func pruneCitySoldObjects(d *cityDocument) error {
 		}
 	}
 	indices := w.indices()
-	d.objects = make(map[uint16]*cityObject, len(indices))
+	d.objects = make(map[Index]*cityObject, len(indices))
 	for object, index := range indices {
 		// Keep the detached source index as the join key for any native
 		// continuation carried beside this document. The map key is the new

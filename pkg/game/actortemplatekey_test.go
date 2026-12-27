@@ -59,7 +59,7 @@ func TestSecondActorTemplateKeysWriteLoadAndPreserveOtherBytes(t *testing.T) {
 			mustSetValue(&r, "T0C", tc.row)
 			mustSetValue(&r, "U148", tc.before)
 			doc.Objects = append(doc.Objects, r)
-			index := uint16(len(doc.Objects))
+			index := archiveIndex(len(doc.Objects))
 			player := &doc.Objects[doc.Players[0]-1]
 			refs, _ := savedObjectRefs(&player.Groups[0], "Actors")
 			savedObjectSetRefs(&player.Groups[0], "Actors", append(slices.Clone(refs), index), true)
@@ -91,7 +91,7 @@ func TestSecondActorTemplateKeysWriteLoadAndPreserveOtherBytes(t *testing.T) {
 			if out.SecondTail == nil {
 				out.SecondTail, control.SecondTail = &sav.SecondTail{}, &sav.SecondTail{}
 			}
-			index = uint16(1 + slices.IndexFunc(out.Objects, func(r sav.DocumentRecordData) bool {
+			index = archiveIndex(1 + slices.IndexFunc(out.Objects, func(r sav.DocumentRecordData) bool {
 				v, _ := savedStructureValue(&r, "Identity")
 				return v == 0x1234
 			}))

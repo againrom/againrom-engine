@@ -1634,9 +1634,16 @@ func (w *World) encode() []byte {
 	return w.encodeInto(nil)
 }
 
-func (w *World) binaryBodyLen() int {
+func entityRecordWidth(wide bool) int {
+	if wide {
+		return entityLen + 2
+	}
+	return entityLen
+}
+
+func (w *World) binaryBodyLen(wide bool) int {
 	n := headerLen + len(w.grid) + len(w.cost) + len(w.height) + relationLen +
-		entityLen*len(w.entities)
+		entityRecordWidth(wide)*len(w.entities)
 	for _, r := range w.routes {
 		n += routeCountLen + cellLen*len(r)
 	}
@@ -1664,7 +1671,7 @@ func (w *World) binaryBodyLen() int {
 	n += w.structureSectionLen()
 	n += w.itemStateSectionLen()
 	n += w.scriptSectionLen()
-	n += w.originalDeadSectionLen()
+	n += w.originalDeadSectionLen(wide)
 	n += w.actorLoadSectionLen()
 	n += w.instanceWeightSectionLen()
 	return n
@@ -1714,7 +1721,8 @@ func entityMark(version byte, what string, mark func(*Entity) *bool) formSection
 
 // encodePlayInto writes the plain form: every section except the form wrappers.
 func (w *World) encodePlayInto(b []byte) []byte {
-	n := w.binaryBodyLen()
+	wide := w.wideArchive()
+	n := w.binaryBodyLen(wide)
 	if cap(b) < n {
 		b = make([]byte, n, n+w.tailCapacity(n))
 	} else {
@@ -1729,6 +1737,9 @@ func (w *World) encodePlayInto(b []byte) []byte {
 	binary.LittleEndian.PutUint32(b[21:25], uint32(w.bounds.Height))
 	binary.LittleEndian.PutUint32(b[25:29], uint32(len(w.entities)))
 	b[29] = byte(w.mode)
+	if wide {
+		b[29] |= wideArchiveBit
+	}
 	if w.safeMode {
 		b[29] |= 0x80
 	}
@@ -1746,7 +1757,7 @@ func (w *World) encodePlayInto(b []byte) []byte {
 
 	records := headerLen + len(w.grid) + len(w.cost) + len(w.height)
 	for i, e := range w.entities {
-		o := records + entityLen*i
+		o := records + entityRecordWidth(wide)*i
 		binary.LittleEndian.PutUint32(b[o:o+4], uint32(e.ID))
 		binary.LittleEndian.PutUint32(b[o+4:o+8], uint32(e.X))
 		binary.LittleEndian.PutUint32(b[o+8:o+12], uint32(e.Y))
@@ -1992,13 +2003,16 @@ func (w *World) encodePlayInto(b []byte) []byte {
 		b[o+454], b[o+455] = e.SecondBase, e.SecondSpread
 		b[o+456] = byte(e.CurrentProfileBasis)
 		putSourceBinding(b[o+entityLenV75:o+entityLen], &e.SourceBinding)
+		if wide {
+			binary.LittleEndian.PutUint16(b[o+entityLen:], uint16(e.SourceBinding.ArchiveIndex>>16))
+		}
 	}
 
 	// One route per entity, in the same order, each a count and that many cells.
 	// A unit holding none writes the count 0 and nothing after it, so a world
 	// whose routes are all empty and one whose route slice holds nothing but
 	// nils are the same bytes — there is no absent case here either.
-	o := records + entityLen*len(w.entities)
+	o := records + entityRecordWidth(wide)*len(w.entities)
 	for _, r := range w.routes {
 		binary.LittleEndian.PutUint32(b[o:o+4], uint32(len(r)))
 		o += routeCountLen
@@ -2199,7 +2213,7 @@ func (w *World) encodePlayInto(b []byte) []byte {
 	// offsets and buy nothing; at the end it moves none, and the two counted
 	// sections keep meaning exactly what the header says they mean.
 	o = w.encodeScript(b, o)
-	o = w.encodeOriginalDead(b, o)
+	o = w.encodeOriginalDead(b, o, wide)
 	o = w.encodeInstanceWeights(b, o)
 	w.encodeActorLoads(b, o)
 	w.relations.encodeInto(b[len(b)-relationLen:])
@@ -2602,7 +2616,8 @@ func (w *World) unmarshalBinary(data []byte) error {
 	}
 	data = body
 
-	mode := Mode(data[29] &^ (0x80 | originalRandomBit))
+	wide := wideArchiveForm(data)
+	mode := Mode(data[29] &^ (0x80 | originalRandomBit | wideArchiveBit))
 	if !mode.defined() {
 		return fmt.Errorf("sim: byte form names routing mode %d, which is not defined", data[29])
 	}
@@ -2666,7 +2681,7 @@ func (w *World) unmarshalBinary(data []byte) error {
 	// int32-sized factors cannot wrap into a small plausible span, and it is
 	// required to fit in what the buffer still holds.
 	declared := binary.LittleEndian.Uint32(data[25:29])
-	span := int64(declared) * entityLen
+	span := int64(declared) * int64(entityRecordWidth(wide))
 	if avail := int64(len(data) - records); span > avail {
 		return fmt.Errorf("sim: byte form declares %d entities, whose records are %d byte(s), "+
 			"and carries %d byte(s) after its planes", declared, span, avail)
@@ -2675,7 +2690,7 @@ func (w *World) unmarshalBinary(data []byte) error {
 
 	ents := make([]Entity, n)
 	for i := range ents {
-		o := records + entityLen*i
+		o := records + entityRecordWidth(wide)*i
 		e := Entity{
 			ID:      EntityID(binary.LittleEndian.Uint32(data[o : o+4])),
 			X:       int32(binary.LittleEndian.Uint32(data[o+4 : o+8])),
@@ -2879,6 +2894,9 @@ func (w *World) unmarshalBinary(data []byte) error {
 			return fmt.Errorf("sim: invalid source Group owner presence")
 		}
 		getSourceBinding(data[o+entityLenV75:o+entityLen], &e.SourceBinding)
+		if wide {
+			e.SourceBinding.ArchiveIndex |= archiveIndex(binary.LittleEndian.Uint16(data[o+entityLen:])) << 16
+		}
 		book, err := decodeSpellbook(data[o+341:o+entityLenV71], e.KnownSpells)
 		if err != nil {
 			return fmt.Errorf("sim: entity %d: %w", e.ID, err)
@@ -3241,7 +3259,7 @@ func (w *World) unmarshalBinary(data []byte) error {
 		return fmt.Errorf("sim: missing original dead span")
 	}
 	deadLen := uint64(binary.LittleEndian.Uint32(data[deadEnd:]))
-	if deadLen > uint64(deadEnd-records-int(span)) || deadLen%originalDeadRecordLen != 0 {
+	if deadLen > uint64(deadEnd-records-int(span)) || deadLen%uint64(deadRecordWidth(wide)) != 0 {
 		return fmt.Errorf("sim: invalid original dead span")
 	}
 	deadStart := deadEnd - int(deadLen)
@@ -3354,7 +3372,7 @@ func (w *World) unmarshalBinary(data []byte) error {
 		}
 	}
 	rel = rel.sized(game.scriptLimits().Players)
-	dead, err := decodeOriginalDead(data[deadStart:deadEnd], b, ents, carried, equipment, game.decay)
+	dead, err := decodeOriginalDead(data[deadStart:deadEnd], b, ents, carried, equipment, game.decay, wide)
 	if err != nil {
 		return err
 	}

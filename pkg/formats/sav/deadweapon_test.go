@@ -18,7 +18,7 @@ func deadWeaponSentinelRecord(t *testing.T) *Record {
 		b = append(b, v)
 	}
 	b = append(b, 0, 0)
-	w := &walker{Cursor: bytecursor.Cursor{B: b}, next: 1, classes: map[uint16]string{}, objects: map[uint16]*Record{}}
+	w := &walker{Cursor: bytecursor.Cursor{B: b}, next: 1, classes: map[Index]string{}, objects: map[Index]*Record{}}
 	r, err := w.object(0)
 	if err != nil || w.Off != len(b) {
 		t.Fatalf("sentinel weapon: %v end=%d/%d", err, w.Off, len(b))

@@ -288,7 +288,7 @@ func TestNativeActorNameMalformedMembershipIsAtomic(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var object uint16
+			var object archiveIndex
 			for _, b := range a.Bindings {
 				if !b.Structure && b.ID == p.NativeActors[0].Entity {
 					object = b.Object

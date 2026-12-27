@@ -17,7 +17,7 @@ func player1154Values(r sav.DocumentRecordData) map[string]uint32 {
 	return out
 }
 
-func players1154DocumentDifferences(want players1154Source, join map[uint16]uint16, doc *sav.DocumentData) []string {
+func players1154DocumentDifferences(want players1154Source, join map[archiveIndex]archiveIndex, doc *sav.DocumentData) []string {
 	var differences []string
 	fail := func(format string, args ...any) { differences = append(differences, fmt.Sprintf(format, args...)) }
 	if doc == nil {
@@ -25,7 +25,7 @@ func players1154DocumentDifferences(want players1154Source, join map[uint16]uint
 	}
 	// An origin correspondence cannot make two source identities one DTO
 	// object, even when all values agree. Genuine aliases reuse one source ID.
-	used := map[uint16]uint16{}
+	used := map[archiveIndex]archiveIndex{}
 	for archive, local := range join {
 		if archive == 0 || local == 0 || int(local) > len(doc.Objects) {
 			fail("invalid origin %d -> %d", archive, local)
@@ -36,7 +36,7 @@ func players1154DocumentDifferences(want players1154Source, join map[uint16]uint
 		}
 		used[local] = archive
 	}
-	roots := make([]uint16, len(want.roots))
+	roots := make([]archiveIndex, len(want.roots))
 	for i, index := range want.roots {
 		roots[i] = join[index]
 		if index != 0 && roots[i] == 0 {
@@ -55,7 +55,7 @@ func players1154DocumentDifferences(want players1154Source, join map[uint16]uint
 	if players != len(want.players) {
 		fail("distinct Document Players %d != raw %d", players, len(want.players))
 	}
-	get := func(index uint16, class string) *sav.DocumentRecordData {
+	get := func(index archiveIndex, class string) *sav.DocumentRecordData {
 		local := join[index]
 		if local == 0 || int(local) > len(doc.Objects) {
 			fail("archive %d has no retained %s", index, class)
@@ -128,7 +128,7 @@ func players1154DocumentDifferences(want players1154Source, join map[uint16]uint
 			for _, slot := range owner.RefSlots {
 				if slot.Name == "Diary" {
 					found++
-					if !slices.Equal(slot.Objects, []uint16{join[loc.ArchiveIndex]}) {
+					if !slices.Equal(slot.Objects, []archiveIndex{join[loc.ArchiveIndex]}) {
 						fail("%s reference/alias differs", label)
 					}
 				}
@@ -175,7 +175,7 @@ type players1154LivePopulation struct {
 	excluded                                                           []string
 }
 
-func players1154LiveDifferences(want players1154Source, join map[uint16]uint16, state *SnapshotSAVDocument, world *sim.World) ([]string, players1154LivePopulation) {
+func players1154LiveDifferences(want players1154Source, join map[archiveIndex]archiveIndex, state *SnapshotSAVDocument, world *sim.World) ([]string, players1154LivePopulation) {
 	var differences []string
 	var population players1154LivePopulation
 	fail := func(format string, args ...any) { differences = append(differences, fmt.Sprintf(format, args...)) }
@@ -186,7 +186,7 @@ func players1154LiveDifferences(want players1154Source, join map[uint16]uint16, 
 	if !present || !state.GroupBindings.PlayersPresent || len(players) != len(want.players) || len(state.GroupBindings.Players) != len(want.players) || len(state.PlayerPurses.Players) != len(want.players) {
 		fail("live Player identity/binding population differs from %d raw identities", len(want.players))
 	}
-	byObject := map[uint16]uint32{}
+	byObject := map[archiveIndex]uint32{}
 	for _, b := range state.GroupBindings.Players {
 		if b.ID == 0 || byObject[b.ObjectIndex] != 0 {
 			fail("Player binding identity repeated/zero")
@@ -267,8 +267,8 @@ func players1154LiveDifferences(want players1154Source, join map[uint16]uint16, 
 	// the first retained map unit 0, before the party's own offset range), not
 	// a "missing" sentinel: every membership test below on this map must use
 	// the comma-ok form, never a bare ==0/!=0 read of the stored EntityID.
-	entities := map[uint16]sim.EntityID{}
-	actorBasis := map[uint16]sim.SourceActor{}
+	entities := map[archiveIndex]sim.EntityID{}
+	actorBasis := map[archiveIndex]sim.SourceActor{}
 	for _, e := range world.Entities() {
 		if e.SourceBinding.ArchiveIndex != 0 {
 			if _, bound := entities[e.SourceBinding.ArchiveIndex]; bound {
@@ -307,7 +307,7 @@ func players1154LiveDifferences(want players1154Source, join map[uint16]uint16, 
 		}
 	}
 	wanted := map[sim.SavedDiaryOwner]diary1154Raw{}
-	identities := map[uint16]uint32{}
+	identities := map[archiveIndex]uint32{}
 	for _, root := range currentPlayerRoots(state) {
 		identities[root.ObjectIndex] = root.ID
 	}

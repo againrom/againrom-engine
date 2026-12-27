@@ -34,7 +34,7 @@ func walkDocumentKeys(r *DocumentRecordData, fn func(*DocumentRecordData)) {
 // key completion. New graph keys must avoid unresolved retained raw references,
 // or an allocation would accidentally bind those references.
 func ReserveDocumentKeys(doc DocumentData, count int) ([]uint32, error) {
-	if count < 0 || count > 1<<16 {
+	if count < 0 || count > MaxArchiveIndex {
 		return nil, fmt.Errorf("sav: invalid identity reservation count %d", count)
 	}
 	used := map[uint32]bool{0: true}

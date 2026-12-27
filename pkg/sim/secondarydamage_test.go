@@ -100,7 +100,7 @@ func TestSecondaryDamageRoundTripsHashesAndRejectsMalformedSelectors(t *testing.
 	// With one empty entity, the canonical item-state section is: its two
 	// counts, one carried count, twelve empty item heads, one source tag,
 	// twelve regeneration/rotation bytes, then base, spread and selector.
-	itemStateAt := len(form) - entityIDFloorLen - spellDeliverySpanLen - 65 - w.scriptSectionLen() - relationLen - w.originalDeadSectionLen() - w.instanceWeightSectionLen() - w.actorLoadSectionLen() - w.scrollSectionLen() - w.itemStateSectionLen()
+	itemStateAt := len(form) - entityIDFloorLen - spellDeliverySpanLen - 65 - w.scriptSectionLen() - relationLen - w.originalDeadSectionLen(false) - w.instanceWeightSectionLen() - w.actorLoadSectionLen() - w.scrollSectionLen() - w.itemStateSectionLen()
 	selectorAt := itemStateAt + 2*itemStateCountLen + itemStateCountLen + EquipSlots*itemHeadLen + 1 + 3*4 + 2
 	malformed := append([]byte(nil), form...)
 	malformed[selectorAt] = 5

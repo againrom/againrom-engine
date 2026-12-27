@@ -12,7 +12,7 @@ import (
 
 type generatedDocumentBuilder struct {
 	nativeItems          map[uint32]nativeItemEmission
-	nativeItemIndices    map[uint32]uint16
+	nativeItemIndices    map[uint32]archiveIndex
 	doc                  sav.DocumentData
 	state                *SnapshotSAVDocument
 	nextKey              uint32
@@ -29,7 +29,7 @@ type generatedDocumentBuilder struct {
 	retainedKeys map[uint32]bool
 	// retainedSpells maps a loaded dead book's Spell object to the object
 	// this build wrote for it.
-	retainedSpells map[uint16]uint16
+	retainedSpells map[archiveIndex]archiveIndex
 	// joined is the identity that joins each actor to its loaded record.
 	joined map[sim.EntityID]uint32
 }
@@ -171,20 +171,20 @@ func (c *generatedDocumentBuilder) reserveCurrentWorld(w *sim.World) error {
 	}
 	return nil
 }
-func (c *generatedDocumentBuilder) append(r sav.DocumentRecordData) (uint16, error) {
+func (c *generatedDocumentBuilder) append(r sav.DocumentRecordData) (archiveIndex, error) {
 	if len(c.doc.Objects) >= sav.MaxArchiveIndex {
 		return 0, fmt.Errorf("generated world exceeds object reference range")
 	}
 	c.doc.Objects = append(c.doc.Objects, r)
-	return uint16(len(c.doc.Objects)), nil
+	return archiveIndex(len(c.doc.Objects)), nil
 }
 
-func (c *generatedDocumentBuilder) retainedNativeItem(identity uint32) (uint16, error) {
+func (c *generatedDocumentBuilder) retainedNativeItem(identity uint32) (archiveIndex, error) {
 	if identity == 0 {
 		return 0, nil
 	}
 	if c.nativeItemIndices == nil {
-		c.nativeItemIndices = map[uint32]uint16{}
+		c.nativeItemIndices = map[uint32]archiveIndex{}
 		for i, record := range c.doc.Objects {
 			if !savedItemClass(record.Class) {
 				continue
@@ -196,7 +196,7 @@ func (c *generatedDocumentBuilder) retainedNativeItem(identity uint32) (uint16, 
 			if _, exists := c.nativeItemIndices[key]; exists {
 				c.nativeItemIndices[key] = 0
 			} else {
-				c.nativeItemIndices[key] = uint16(i + 1)
+				c.nativeItemIndices[key] = archiveIndex(i + 1)
 			}
 		}
 	}
@@ -217,7 +217,7 @@ func mustSetRaw(r *sav.DocumentRecordData, n string, b []byte) {
 		panic(err)
 	}
 }
-func mustSetRefs(r *sav.DocumentRecordData, n string, refs []uint16) {
+func mustSetRefs(r *sav.DocumentRecordData, n string, refs []archiveIndex) {
 	for i := range r.RefSlots {
 		if r.RefSlots[i].Name == n {
 			r.RefSlots[i].Objects = slices.Clone(refs)

@@ -651,7 +651,7 @@ func joinLoadedActors(c carrierBuild) error {
 	if l == nil || l.Document == nil {
 		return nil
 	}
-	join := func(id sim.EntityID, object uint16) {
+	join := func(id sim.EntityID, object archiveIndex) {
 		if object != 0 && int(object) <= len(l.Document.Objects) {
 			if key, _ := savedStructureValue(&l.Document.Objects[object-1], "Identity"); key != 0 && !held[key] {
 				b.joined[id], b.currentKeys[key] = key, true

@@ -174,7 +174,7 @@ func TestReleaseOriginalHoldings1108NaturalEmptyAndValuedStaff(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				var actorIndex uint16
+				var actorIndex archiveIndex
 				for _, a := range graph.Actors {
 					if a.Off != src.Off {
 						continue

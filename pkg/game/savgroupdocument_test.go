@@ -70,7 +70,7 @@ func groupDocumentSnapshot(t *testing.T, front *FrontEnd) Snapshot {
 	return snapshot
 }
 
-func groupDocumentBindings1115(t *testing.T, state *SnapshotSAVDocument, world *sim.World) map[sim.EntityID]uint16 {
+func groupDocumentBindings1115(t *testing.T, state *SnapshotSAVDocument, world *sim.World) map[sim.EntityID]archiveIndex {
 	t.Helper()
 	if state == nil || state.Document == nil || state.GroupBindings == nil {
 		t.Fatal("missing group projection state")
@@ -101,7 +101,7 @@ func groupDocumentBindings1115(t *testing.T, state *SnapshotSAVDocument, world *
 		if len(actors) != 5 {
 			t.Fatal("independent source World actor population changed", len(actors))
 		}
-		actionObjects := map[sim.EntityID]uint16{}
+		actionObjects := map[sim.EntityID]archiveIndex{}
 		for _, binding := range actions.Bindings {
 			if binding.Structure || binding.Missing {
 				continue
@@ -115,8 +115,8 @@ func groupDocumentBindings1115(t *testing.T, state *SnapshotSAVDocument, world *
 			t.Fatal("current-action actor coverage differs from source World", actionObjects)
 		}
 		seen := map[sim.EntityID]bool{}
-		objects := map[uint16]bool{}
-		source := map[sim.EntityID]uint16{}
+		objects := map[archiveIndex]bool{}
+		source := map[sim.EntityID]archiveIndex{}
 		for _, binding := range state.Actors {
 			actor, exists := actors[binding.EntityID]
 			if binding.Retired || !exists || seen[binding.EntityID] || binding.ObjectIndex == 0 || int(binding.ObjectIndex) > len(state.Document.Objects) || objects[binding.ObjectIndex] || actionObjects[binding.EntityID] != binding.ObjectIndex {
@@ -143,7 +143,7 @@ func groupDocumentBindings1115(t *testing.T, state *SnapshotSAVDocument, world *
 		}
 	}
 	originalKeys := map[uint32]bool{1004: false, 1006: false, 1007: false}
-	out := map[sim.EntityID]uint16{}
+	out := map[sim.EntityID]archiveIndex{}
 	for _, binding := range state.Actors {
 		if binding.Retired {
 			continue
@@ -335,7 +335,7 @@ func TestSavedGroupDocument1115CurrentStateReindexesWholeGraph(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	seenPlayers := map[uint16]bool{}
+	seenPlayers := map[archiveIndex]bool{}
 	for _, index := range sourceDocument.Players {
 		if index == 0 || seenPlayers[index] {
 			continue
@@ -417,7 +417,7 @@ func TestSavedGroupDocument1115CurrentStateReindexesWholeGraph(t *testing.T) {
 		t.Fatal("current SAV actor graph", err)
 	}
 	group := graph.Groups[0]
-	byArchive := map[uint16]uint32{}
+	byArchive := map[archiveIndex]uint32{}
 	for _, actor := range graph.Actors {
 		byArchive[actor.ArchiveIndex] = actor.Identity
 		n, exists := map[uint32]byte{1004: 0, 1006: 1, 1007: 2}[actor.Identity]

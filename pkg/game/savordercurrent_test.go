@@ -25,7 +25,7 @@ func currentScriptOrderFront(t *testing.T, command int32) (*FrontEnd, sim.Entity
 	// materialized group admitted by the ordinary current Group dispatcher.
 	for i := range group.RefSlots {
 		if group.RefSlots[i].Name == "Actors" {
-			group.RefSlots[i].Objects = slices.DeleteFunc(group.RefSlots[i].Objects, func(v uint16) bool { return v == 0 })
+			group.RefSlots[i].Objects = slices.DeleteFunc(group.RefSlots[i].Objects, func(v archiveIndex) bool { return v == 0 })
 		}
 	}
 	for i := range group.Counts {
@@ -272,7 +272,7 @@ func TestSavedCurrentOrder1115TargetAndStateGapsAreAtomic(t *testing.T) {
 			break
 		}
 	}
-	var object uint16
+	var object archiveIndex
 	for _, actor := range state.Actors {
 		if actor.EntityID == sourceOrder.Entity {
 			object = actor.ObjectIndex

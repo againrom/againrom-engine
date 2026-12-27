@@ -48,9 +48,9 @@ func TestCurrentPartyReadsOrdinaryBindingAndPlayerSuffix(t *testing.T) {
 		}
 	}
 	doc.Objects = append(doc.Objects, secondPlayer)
-	doc.Players = append(doc.Players, uint16(len(doc.Objects)), doc.Players[0])
+	doc.Players = append(doc.Players, archiveIndex(len(doc.Objects)), doc.Players[0])
 	before, _ := json.Marshal(doc)
-	got, err := sav.ReadDocumentCharacters(doc, []uint16{binding.ObjectIndex, binding.ObjectIndex})
+	got, err := sav.ReadDocumentCharacters(doc, []archiveIndex{binding.ObjectIndex, binding.ObjectIndex})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,8 +72,8 @@ func TestCurrentPartyReadsOrdinaryBindingAndPlayerSuffix(t *testing.T) {
 	if string(before) != string(after) {
 		t.Fatal("ordinary read changed the document")
 	}
-	for _, id := range []uint16{0, uint16(len(doc.Objects) + 1), doc.Players[0]} {
-		if rows, err := sav.ReadDocumentCharacters(doc, []uint16{binding.ObjectIndex, id}); err == nil || rows != nil {
+	for _, id := range []archiveIndex{0, archiveIndex(len(doc.Objects) + 1), doc.Players[0]} {
+		if rows, err := sav.ReadDocumentCharacters(doc, []archiveIndex{binding.ObjectIndex, id}); err == nil || rows != nil {
 			t.Fatal("invalid binding returned a partial party", id, err)
 		}
 	}

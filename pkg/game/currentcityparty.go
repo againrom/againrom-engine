@@ -45,7 +45,7 @@ type currentPartyHoldingLocation struct {
 	Inventory uint32
 }
 
-func projectCurrentCityParty(doc *sav.DocumentData, party []mapload.PartyMember, actors []uint16, a *currentActionData, table *mapload.Table) error {
+func projectCurrentCityParty(doc *sav.DocumentData, party []mapload.PartyMember, actors []archiveIndex, a *currentActionData, table *mapload.Table) error {
 	if len(party) != len(actors) {
 		return fmt.Errorf("current city party lacks complete bindings")
 	}
@@ -143,7 +143,7 @@ func restoreCurrentCityParty(doc *sav.DocumentData, a *currentActionData, table 
 	if err != nil {
 		return nil, nil, false, err
 	}
-	items := map[uint16]sim.ItemStack{}
+	items := map[archiveIndex]sim.ItemStack{}
 	for _, row := range a.Ownership {
 		if row.Object == 0 || row.Kind != 1 || row.Item != nil || row.Effect != nil || row.Spell != nil || row.Sack != nil {
 			return nil, nil, false, fmt.Errorf("current city item has no ordinary binding")
@@ -197,8 +197,8 @@ func restoreCurrentCityParty(doc *sav.DocumentData, a *currentActionData, table 
 	return party, chars, true, nil
 }
 
-func currentCityPartyState(doc *sav.DocumentData, a *currentActionData, p currentPartyMember, items map[uint16]sim.ItemStack, table *mapload.Table) (*currentPartyState, error) {
-	var actor uint16
+func currentCityPartyState(doc *sav.DocumentData, a *currentActionData, p currentPartyMember, items map[archiveIndex]sim.ItemStack, table *mapload.Table) (*currentPartyState, error) {
+	var actor archiveIndex
 	for _, binding := range a.Bindings {
 		if !binding.Structure && binding.ID == p.Entity && !binding.Missing {
 			actor = binding.Object
@@ -207,7 +207,7 @@ func currentCityPartyState(doc *sav.DocumentData, a *currentActionData, p curren
 	return currentOrdinaryPartyState(doc, actor, p, p.City, items, table)
 }
 
-func currentOrdinaryPartyState(doc *sav.DocumentData, actor uint16, p currentPartyMember, policy *currentCityPartyPolicy, items map[uint16]sim.ItemStack, table *mapload.Table, locations ...[]currentPartyHoldingLocation) (*currentPartyState, error) {
+func currentOrdinaryPartyState(doc *sav.DocumentData, actor archiveIndex, p currentPartyMember, policy *currentCityPartyPolicy, items map[archiveIndex]sim.ItemStack, table *mapload.Table, locations ...[]currentPartyHoldingLocation) (*currentPartyState, error) {
 	if p.ordinary == nil || p.Base == nil || policy == nil || policy.BookMode > uint8(sim.BookNativeAbsent) {
 		return nil, fmt.Errorf("incomplete ordinary party state")
 	}
@@ -293,7 +293,7 @@ func currentOrdinaryPartyState(doc *sav.DocumentData, actor uint16, p currentPar
 	if err != nil {
 		return nil, err
 	}
-	item := func(ref uint16) (sim.ItemStack, error) {
+	item := func(ref archiveIndex) (sim.ItemStack, error) {
 		if ref == 0 {
 			return sim.ItemStack{}, nil
 		}

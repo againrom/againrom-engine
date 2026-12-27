@@ -13,7 +13,7 @@ import (
 )
 
 type SnapshotSAVSpellNode struct {
-	ObjectIndex, PayloadIndex uint16
+	ObjectIndex, PayloadIndex archiveIndex
 }
 
 // Legacy AGS keeps its historical inert graph until an explicit SAV projection.
@@ -106,10 +106,10 @@ func needsSpellGraph(doc *sav.DocumentData) bool {
 func bindSavedSpellGraph(state *SnapshotSAVDocument, world *sim.World, meta *SnapshotSAVWorldEffects, drivers *sim.SavedWorldEffects) (*sim.SavedSpellGraph, error) {
 	doc := state.Document
 	g := &sim.SavedSpellGraph{}
-	ids := map[uint16]uint32{}
+	ids := map[archiveIndex]uint32{}
 	actor := savedActorKeysOf(state).NamesWithBodies(world.OriginalDeadActors())
-	var visit func(uint16) (uint32, error)
-	visit = func(index uint16) (uint32, error) {
+	var visit func(archiveIndex) (uint32, error)
+	visit = func(index archiveIndex) (uint32, error) {
 		if index == 0 {
 			return 0, nil
 		}
@@ -127,14 +127,14 @@ func bindSavedSpellGraph(state *SnapshotSAVDocument, world *sim.World, meta *Sna
 		value := func(name string) uint32 { v, _ := savedStructureValue(r, name); return v }
 		v := sim.SavedSpellEffect{Class: r.Class, SE40: uint8(value("SE40")), SE41: uint8(value("SE41"))}
 		n := sim.SavedSpellNode{Spell: uint16(value("T0C"))}
-		ref := func(name string) uint16 {
+		ref := func(name string) archiveIndex {
 			v, _ := savedObjectRefs(r, name)
 			if len(v) == 1 {
 				return v[0]
 			}
 			return 0
 		}
-		var payload uint16
+		var payload archiveIndex
 		switch r.Class {
 		case savedclass.SpellTransportName:
 			v.ST4C = uint16(value("ST4C"))
@@ -225,7 +225,7 @@ func projectSpellGraphFields(state *SnapshotSAVDocument, graph *sim.SavedSpellGr
 	if len(rows) != len(graph.Nodes) {
 		return fmt.Errorf("spell graph binding count differs")
 	}
-	index := func(id uint32) uint16 {
+	index := func(id uint32) archiveIndex {
 		if id == 0 {
 			return 0
 		}
@@ -233,7 +233,7 @@ func projectSpellGraphFields(state *SnapshotSAVDocument, graph *sim.SavedSpellGr
 	}
 	state.Document.World.Effects = nil
 	if len(graph.Roots) > 0 {
-		state.Document.World.Effects = make([]uint16, len(graph.Roots))
+		state.Document.World.Effects = make([]archiveIndex, len(graph.Roots))
 	}
 	for i, id := range graph.Roots {
 		state.Document.World.Effects[i] = index(id)
@@ -255,8 +255,8 @@ func projectSpellGraphFields(state *SnapshotSAVDocument, graph *sim.SavedSpellGr
 		switch v.Class {
 		case savedclass.SpellTransportName:
 			savedObjectSetValue(r, "ST4C", uint32(v.ST4C))
-			savedObjectSetRefs(r, "ST44", []uint16{index(n.Primary)}, false)
-			savedObjectSetRefs(r, "ST48", []uint16{index(n.Fallback)}, false)
+			savedObjectSetRefs(r, "ST44", []archiveIndex{index(n.Primary)}, false)
+			savedObjectSetRefs(r, "ST48", []archiveIndex{index(n.Fallback)}, false)
 		case savedclass.PointEffectName:
 			savedObjectSetValue(r, "PE44", v.PE44)
 		case savedclass.AreaEffectName:
@@ -330,7 +330,7 @@ func validateSavedSpellGraph(state *SnapshotSAVDocument, world *sim.World) error
 				field = "AE44"
 			}
 			refs, ok := savedObjectRefs(r, field)
-			if !ok || !slices.Equal(refs, []uint16{row.PayloadIndex}) {
+			if !ok || !slices.Equal(refs, []archiveIndex{row.PayloadIndex}) {
 				return fmt.Errorf("spell payload reference differs")
 			}
 		}
@@ -406,11 +406,11 @@ func projectSavedSpellGraph(state *SnapshotSAVDocument, world *sim.World) error 
 		if len(world.SavedSpellEffects()) != 0 || spellGraphAreasRemain(world) {
 			return fmt.Errorf("spell graph carrier lost while effects remain")
 		}
-		retiredRoots := make(map[uint16]bool, len(state.WorldEffects.SpellNodes))
+		retiredRoots := make(map[archiveIndex]bool, len(state.WorldEffects.SpellNodes))
 		for _, row := range state.WorldEffects.SpellNodes {
 			retiredRoots[row.ObjectIndex] = true
 		}
-		state.Document.World.Effects = slices.DeleteFunc(state.Document.World.Effects, func(index uint16) bool { return retiredRoots[index] })
+		state.Document.World.Effects = slices.DeleteFunc(state.Document.World.Effects, func(index archiveIndex) bool { return retiredRoots[index] })
 	} else {
 		if err := projectSpellGraphFields(state, g); err != nil {
 			return err
@@ -419,12 +419,12 @@ func projectSavedSpellGraph(state *SnapshotSAVDocument, world *sim.World) error 
 	// Only this family's unreachable records may retire. Shared payloads remain
 	// while any root or another object's reference still reaches them.
 	incoming := savedDocumentIncoming(state.Document)
-	removed := map[uint16]bool{}
-	var retired []uint16
+	removed := map[archiveIndex]bool{}
+	var retired []archiveIndex
 	for changed := true; changed; {
 		changed = false
 		for _, row := range state.WorldEffects.SpellNodes {
-			for _, id := range []uint16{row.ObjectIndex, row.PayloadIndex} {
+			for _, id := range []archiveIndex{row.ObjectIndex, row.PayloadIndex} {
 				if id == 0 || removed[id] || incoming[id] != 0 {
 					continue
 				}

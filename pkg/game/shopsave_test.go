@@ -77,7 +77,7 @@ func TestShopSaveReturnsWholeGraphToOwnerAcrossColdLoad(t *testing.T) {
 				t.Fatal(err)
 			}
 			doc, actions, indices := cityProjectionWire(t, encoded)
-			var actor uint16
+			var actor archiveIndex
 			for _, member := range actions.Party {
 				if string(member.ID) != before[0].ID {
 					continue
@@ -91,7 +91,7 @@ func TestShopSaveReturnsWholeGraphToOwnerAcrossColdLoad(t *testing.T) {
 			if actor == 0 {
 				t.Fatal("saved owner has no ordinary actor")
 			}
-			var wantRefs []uint16
+			var wantRefs []archiveIndex
 			for _, id := range roots {
 				wantRefs = append(wantRefs, indices[id])
 			}

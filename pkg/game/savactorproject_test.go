@@ -59,7 +59,7 @@ func actorProjectionFixture(t *testing.T, class string) (sav.DocumentData, Snaps
 	if err != nil || len(graph.Actors) != 2 {
 		t.Fatal(graph, err)
 	}
-	var object uint16
+	var object archiveIndex
 	for _, origin := range origins {
 		if origin.ArchiveIndex == graph.Actors[0].ArchiveIndex {
 			object = origin.ObjectIndex
@@ -264,7 +264,7 @@ func TestSavedActorValues1115CurrentValuesExactBindingsAndUnownedState(t *testin
 				t.Fatal("independent graph readback", graph, err)
 			}
 			// The moved actor detaches; the original positional null remains.
-			if !slices.Equal(graph.Groups[0].Members, []uint16{0}) || len(graph.Groups[1].Members) != 2 || graph.Groups[1].Members[1] != graph.Actors[0].ArchiveIndex {
+			if !slices.Equal(graph.Groups[0].Members, []archiveIndex{0}) || len(graph.Groups[1].Members) != 2 || graph.Groups[1].Members[1] != graph.Actors[0].ArchiveIndex {
 				t.Fatal("aliased record changed final group attachment", graph.Groups)
 			}
 			reloaded, err := sav.DecodeDocumentData(encoded)
@@ -286,7 +286,7 @@ func TestSavedActorValues1115RefusalsAndRetirementAreAtomic(t *testing.T) {
 			case "zero object":
 				bindings[0].ObjectIndex = 0
 			case "outside object":
-				bindings[0].ObjectIndex = uint16(len(doc.Objects) + 1)
+				bindings[0].ObjectIndex = archiveIndex(len(doc.Objects) + 1)
 			case "wrong class":
 				bindings[0].ObjectIndex = 1 // Player, not an actor
 			case "wrong actor class":

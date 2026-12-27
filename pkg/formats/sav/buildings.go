@@ -16,7 +16,7 @@ type Building struct {
 	Health, MaxHealth    uint16
 	Width, Height        uint8
 	Blocking, Attach     uint32
-	ArchiveIndex         uint16
+	ArchiveIndex         Index
 	Position             [12]byte
 	RuntimeID            uint32
 	// Token0C is a byte in the first game and a word in the second

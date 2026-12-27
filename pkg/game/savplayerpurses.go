@@ -188,7 +188,7 @@ func projectSavedPlayerPurses(state *SnapshotSAVDocument, world *sim.World) erro
 		return err
 	}
 	type update struct {
-		index  uint16
+		index  archiveIndex
 		record sav.DocumentRecordData
 	}
 	updates := make([]update, 0, len(state.PlayerPurses.Players))

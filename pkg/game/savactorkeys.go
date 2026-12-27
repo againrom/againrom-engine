@@ -22,7 +22,7 @@ type savedActorKeys struct {
 	ambiguous map[uint32]bool
 	objects   []sav.DocumentRecordData
 	// classed indexes the archive's Identity keys by class, built on first use.
-	classed map[savedClassKey][]uint16
+	classed map[savedClassKey][]archiveIndex
 	// repeated is that a live actor holds no key or shares one with another.
 	repeated bool
 	// err is an actor record that cannot be read as a binding.
@@ -167,13 +167,13 @@ type savedClassKey struct {
 }
 
 // Object is the last 1-based archive index of a class holding key, and how many do.
-func (t *savedActorKeys) Object(class string, key uint32) (uint16, int) {
+func (t *savedActorKeys) Object(class string, key uint32) (archiveIndex, int) {
 	if t.classed == nil {
-		t.classed = map[savedClassKey][]uint16{}
+		t.classed = map[savedClassKey][]archiveIndex{}
 		for i := range t.objects {
 			if k, err := savedStructureValue(&t.objects[i], "Identity"); err == nil {
 				ck := savedClassKey{t.objects[i].Class, k}
-				t.classed[ck] = append(t.classed[ck], uint16(i+1))
+				t.classed[ck] = append(t.classed[ck], archiveIndex(i+1))
 			}
 		}
 	}
@@ -185,7 +185,7 @@ func (t *savedActorKeys) Object(class string, key uint32) (uint16, int) {
 }
 
 // savedRecordKeys is each actor's Identity from its 1-based object index.
-func savedRecordKeys(doc *sav.DocumentData, objects map[sim.EntityID]uint16) map[sim.EntityID]uint32 {
+func savedRecordKeys(doc *sav.DocumentData, objects map[sim.EntityID]archiveIndex) map[sim.EntityID]uint32 {
 	bound := make([]SnapshotSAVActor, 0, len(objects))
 	for id, idx := range objects {
 		bound = append(bound, SnapshotSAVActor{EntityID: id, ObjectIndex: idx})

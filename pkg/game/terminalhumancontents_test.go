@@ -28,7 +28,7 @@ type terminalContentGraph struct {
 func terminalHumanContentsGraph(t *testing.T, doc sav.DocumentData, identity uint32) terminalContentGraph {
 	t.Helper()
 	var graph terminalContentGraph
-	key := func(object uint16) uint32 {
+	key := func(object archiveIndex) uint32 {
 		if object == 0 {
 			return 0
 		}
@@ -41,7 +41,7 @@ func terminalHumanContentsGraph(t *testing.T, doc sav.DocumentData, identity uin
 		}
 		return value
 	}
-	var root uint16
+	var root archiveIndex
 	for _, object := range doc.DeadActors {
 		if key(object) == identity {
 			graph.Roots = append(graph.Roots, identity)
@@ -54,8 +54,8 @@ func terminalHumanContentsGraph(t *testing.T, doc sav.DocumentData, identity uin
 	if root == 0 || doc.Objects[root-1].Class != "Human" {
 		t.Fatal("terminal Human root missing", identity)
 	}
-	seen := map[uint16]bool{}
-	var visit func(uint16)
+	seen := map[archiveIndex]bool{}
+	var visit func(archiveIndex)
 	refs := func(slot sav.DocumentRefsData) terminalContentRefs {
 		out := terminalContentRefs{Name: slot.Name}
 		for _, child := range slot.Objects {
@@ -63,7 +63,7 @@ func terminalHumanContentsGraph(t *testing.T, doc sav.DocumentData, identity uin
 		}
 		return out
 	}
-	visit = func(object uint16) {
+	visit = func(object archiveIndex) {
 		if object == 0 || seen[object] {
 			return
 		}
@@ -115,10 +115,10 @@ func terminalHumanContentsFixture(t *testing.T) ([]byte, uint32) {
 	}
 	position[4], position[5] = 72, 184
 	doc.Objects = append(doc.Objects, literalSavedEffectRecord(0x610001), literalSavedEffectRecord(0x610002))
-	effect, second := uint16(len(doc.Objects)-1), uint16(len(doc.Objects))
-	literalSavedObjectRefs(t, &doc.Objects[root-1], "Effects", []uint16{effect, second, effect}, true)
+	effect, second := archiveIndex(len(doc.Objects)-1), archiveIndex(len(doc.Objects))
+	literalSavedObjectRefs(t, &doc.Objects[root-1], "Effects", []archiveIndex{effect, second, effect}, true)
 	held, _ := savedObjectRefs(&doc.Objects[root-1], "HeldWeapon")
-	literalSavedObjectRefs(t, &doc.Objects[held[0]-1], "Effects", []uint16{second, effect, second}, true)
+	literalSavedObjectRefs(t, &doc.Objects[held[0]-1], "Effects", []archiveIndex{second, effect, second}, true)
 	doc, _, err = sav.ReindexDocumentData(doc)
 	if err != nil {
 		t.Fatal(err)
@@ -273,13 +273,13 @@ func TestTerminalHumanContentsRequireExactRetainedSource(t *testing.T) {
 		},
 		"duplicate identity": func(s *SnapshotSAVDocument, _ *[]sav.DocumentObjectOrigin, _ *sav.DeadActor) {
 			s.Document.Objects = append(s.Document.Objects, s.Document.Objects[s.Document.DeadActors[0]-1])
-			s.Document.DeadActors = append(s.Document.DeadActors, uint16(len(s.Document.Objects)))
+			s.Document.DeadActors = append(s.Document.DeadActors, archiveIndex(len(s.Document.Objects)))
 		},
 		"null root": func(s *SnapshotSAVDocument, _ *[]sav.DocumentObjectOrigin, _ *sav.DeadActor) {
 			s.Document.DeadActors = append(s.Document.DeadActors, 0)
 		},
 		"out of bounds root": func(s *SnapshotSAVDocument, _ *[]sav.DocumentObjectOrigin, _ *sav.DeadActor) {
-			s.Document.DeadActors = append(s.Document.DeadActors, uint16(len(s.Document.Objects)+1))
+			s.Document.DeadActors = append(s.Document.DeadActors, archiveIndex(len(s.Document.Objects)+1))
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

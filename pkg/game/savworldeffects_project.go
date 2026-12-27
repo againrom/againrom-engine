@@ -66,7 +66,7 @@ func projectSavedWorldEffects(state *SnapshotSAVDocument, world *sim.World) erro
 		if len(drivers.Areas) != len(state.WorldEffects.Areas) {
 			return fmt.Errorf("current area binding count differs")
 		}
-		var retired []uint16
+		var retired []archiveIndex
 		var effects []sim.SavedSpellEffect
 		for i, d := range drivers.Areas {
 			if i == 0 && world.SavedSpellGraph() != nil {
@@ -83,7 +83,7 @@ func projectSavedWorldEffects(state *SnapshotSAVDocument, world *sim.World) erro
 				continue
 			}
 			if d.Root < 0 {
-				state.Document.World.Effects = slices.DeleteFunc(state.Document.World.Effects, func(index uint16) bool { return index == row.ObjectIndex })
+				state.Document.World.Effects = slices.DeleteFunc(state.Document.World.Effects, func(index archiveIndex) bool { return index == row.ObjectIndex })
 				retired = append(retired, row.ObjectIndex, row.ChildIndex)
 				row.ObjectIndex, row.ChildIndex = 0, 0
 				continue
@@ -125,12 +125,12 @@ func projectSavedWorldEffects(state *SnapshotSAVDocument, world *sim.World) erro
 			}
 		}
 	} else if len(state.WorldEffects.Areas) != 0 {
-		var retired []uint16
+		var retired []archiveIndex
 		for _, row := range state.WorldEffects.Areas {
 			if row.ObjectIndex == 0 {
 				continue
 			}
-			state.Document.World.Effects = slices.DeleteFunc(state.Document.World.Effects, func(index uint16) bool { return index == row.ObjectIndex })
+			state.Document.World.Effects = slices.DeleteFunc(state.Document.World.Effects, func(index archiveIndex) bool { return index == row.ObjectIndex })
 			retired = append(retired, row.ObjectIndex, row.ChildIndex)
 		}
 		state.WorldEffects.Areas = nil

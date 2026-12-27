@@ -21,12 +21,12 @@ func TestTwoSavedEffectsOfOneSpellBothRunAndSave(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		held := uint16(slices.IndexFunc(doc.Objects, func(r sav.DocumentRecordData) bool {
+		held := archiveIndex(slices.IndexFunc(doc.Objects, func(r sav.DocumentRecordData) bool {
 			spell, err := savedStructureValue(&r, "E0C")
 			return r.Class == "Effect" && err == nil && spell == uint32(long.Spell)
 		}) + 1)
 		doc.Objects = append(doc.Objects, record)
-		pair := []uint16{held, uint16(len(doc.Objects))}
+		pair := []archiveIndex{held, archiveIndex(len(doc.Objects))}
 		want := []uint16{long.Remaining, short.Remaining}
 		if shortFirst {
 			slices.Reverse(pair)

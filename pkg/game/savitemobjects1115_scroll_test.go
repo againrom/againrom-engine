@@ -31,24 +31,24 @@ func itemScrollOpen1115(t *testing.T, count uint32, shared bool) (*FrontEnd, *ui
 	newGroupSetValue1115(t, &effect, "E3C", 41)
 	newGroupSetValue1115(t, &effect, "E40", 1|40<<16)
 	doc.Objects = append(doc.Objects, effect)
-	effectIndex := uint16(len(doc.Objects))
-	refs := []uint16{effectIndex}
+	effectIndex := archiveIndex(len(doc.Objects))
+	refs := []archiveIndex{effectIndex}
 	if shared {
 		refs = append(refs, effectIndex)
 	}
 	item := literalItemRecord("Item", 0x0e01, count, 0x820001, refs, 0)
 	newGroupSetValue1115(t, &item, "F44", 4)
 	doc.Objects = append(doc.Objects, item)
-	itemIndex := uint16(len(doc.Objects))
+	itemIndex := archiveIndex(len(doc.Objects))
 	for i := range doc.Objects {
 		r := &doc.Objects[i]
 		if r.Class == "Unit" && actorProjectionValue(t, *r, "Identity") == newGroupA {
-			literalSavedObjectRefs(t, r, "Inventory", []uint16{itemIndex}, true)
+			literalSavedObjectRefs(t, r, "Inventory", []archiveIndex{itemIndex}, true)
 		}
 	}
 	if shared {
-		doc.Objects = append(doc.Objects, literalItemRecord("Item", 0x0e02, 1, 0x820002, []uint16{effectIndex}, 0))
-		literalSavedObjectRefs(t, &doc.Objects[doc.World.Sacks[0]-1], "Contents", []uint16{uint16(len(doc.Objects))}, true)
+		doc.Objects = append(doc.Objects, literalItemRecord("Item", 0x0e02, 1, 0x820002, []archiveIndex{effectIndex}, 0))
+		literalSavedObjectRefs(t, &doc.Objects[doc.World.Sacks[0]-1], "Contents", []archiveIndex{archiveIndex(len(doc.Objects))}, true)
 	}
 	var err error
 	doc, _, err = sav.ReindexDocumentData(doc)

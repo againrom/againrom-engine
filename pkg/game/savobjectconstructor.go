@@ -10,10 +10,10 @@ import (
 // Both initial-world and acquisition graphs use the same exact item operand
 // constructor and current record producers. The document owns temporary keys;
 // wire remint runs once after the complete graph and external bindings exist.
-func (c *generatedDocumentBuilder) spell(value sim.SourceItemSpell) (uint16, error) {
+func (c *generatedDocumentBuilder) spell(value sim.SourceItemSpell) (archiveIndex, error) {
 	return c.append(savedCurrentSpellRecord(sim.SavedSpellObject{Value: value, This: c.identity()}))
 }
-func (c *generatedDocumentBuilder) item(item sim.ItemInstance, count uint32, owner uint32) (uint16, error) {
+func (c *generatedDocumentBuilder) item(item sim.ItemInstance, count uint32, owner uint32) (archiveIndex, error) {
 	value := sim.StackItem(item, count)
 	var observed uint32
 	if item.NativeRecord != nil {
@@ -33,7 +33,7 @@ func (c *generatedDocumentBuilder) item(item sim.ItemInstance, count uint32, own
 	if err != nil {
 		return 0, err
 	}
-	indices := map[sim.SavedObjectID]uint16{}
+	indices := map[sim.SavedObjectID]archiveIndex{}
 	for _, effect := range effects {
 		index, err := c.append(savedCurrentEffectRecord(effect))
 		if err != nil {

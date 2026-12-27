@@ -38,7 +38,7 @@ type savedForm struct {
 	tail func(s Snapshot) (*sav.SecondTail, error)
 	// players is each Player's tables in the profile's records; nil writes
 	// none.
-	players func(s Snapshot, w *sim.World, doc *sav.DocumentData, table *mapload.Table) (map[uint16]sav.PlayerKeep, error)
+	players func(s Snapshot, w *sim.World, doc *sav.DocumentData, table *mapload.Table) (map[archiveIndex]sav.PlayerKeep, error)
 	// leaf is that the engine's own document travels in the AgainromForm
 	// leaf, which a LOAD reads.
 	leaf bool
@@ -159,7 +159,7 @@ func secondFormKeeps(w *sim.World, doc *sav.DocumentData) (sav.ProfileKeeps, err
 	if err != nil {
 		return sav.ProfileKeeps{}, err
 	}
-	objects := map[sim.EntityID]uint16{}
+	objects := map[sim.EntityID]archiveIndex{}
 	if actions != nil {
 		for _, b := range actions.Bindings {
 			if _, seen := objects[b.ID]; !seen && !b.Structure && !b.Missing && b.Object != 0 {
@@ -234,7 +234,7 @@ func secondTownKeeps(_ *sim.World, doc *sav.DocumentData) (sav.ProfileKeeps, err
 			return keeps, err
 		}
 		k := sav.CommandKeep{Loaded: sav.CommandOfOrder(order), Post: binary.LittleEndian.Uint16(order)}
-		if command := left[uint16(i+1)]; len(command) == len(k.Loaded) {
+		if command := left[archiveIndex(i+1)]; len(command) == len(k.Loaded) {
 			k.Loaded = sav.CommandWithOrder(command, order)
 			k.AutoSpell, k.CommandStrike = sav.CommandCurrent(command)
 		}
@@ -245,18 +245,18 @@ func secondTownKeeps(_ *sim.World, doc *sav.DocumentData) (sav.ProfileKeeps, err
 
 // townCommands is the command block a mission left each member of a town
 // document, by his record.
-func townCommands(doc *sav.DocumentData) (map[uint16][]byte, error) {
+func townCommands(doc *sav.DocumentData) (map[archiveIndex][]byte, error) {
 	a, err := readCurrentActions(doc)
 	if err != nil || a == nil {
 		return nil, err
 	}
-	objects := map[sim.EntityID]uint16{}
+	objects := map[sim.EntityID]archiveIndex{}
 	for _, b := range a.Bindings {
 		if !b.Structure && !b.Missing {
 			objects[b.ID] = b.Object
 		}
 	}
-	out := map[uint16][]byte{}
+	out := map[archiveIndex][]byte{}
 	for _, p := range a.Party {
 		if p.City != nil && len(p.City.Command) != 0 {
 			out[objects[p.Entity]] = p.City.Command
@@ -512,7 +512,7 @@ type formHolding struct {
 	doc   *sav.DocumentData
 	s     Snapshot
 	table *mapload.Table
-	hero  uint16
+	hero  archiveIndex
 	// values are the current values of the actor each record index holds.
 	values map[int]sim.ActorValues
 	// ownNames are the record indices whose name is the actor's own, not
@@ -534,8 +534,8 @@ func (h *formHolding) addLoadedDead(w *sim.World) {
 		return
 	}
 	h.loadedDead = map[int]bool{}
-	var owned func(object uint16)
-	owned = func(object uint16) {
+	var owned func(object archiveIndex)
+	owned = func(object archiveIndex) {
 		for _, slot := range h.doc.Objects[object-1].RefSlots {
 			for _, ref := range slot.Objects {
 				if ref == 0 || int(ref) > len(h.doc.Objects) {
@@ -673,7 +673,7 @@ func secondActorTemplateKey(h *formHolding, i int) (uint32, bool) {
 	}
 	// A town record has no actor: the hero's identity, else the word his
 	// row's constructor stores.
-	if r.Class == "Human" && uint16(i+1) == h.hero {
+	if r.Class == "Human" && archiveIndex(i+1) == h.hero {
 		if id, ok := mapload.PartyIdentity(nativeCityHeroOf(h.s.Party), h.table); ok {
 			return packed | uint32(uint16(id)), true
 		}
@@ -690,7 +690,7 @@ func secondActorTemplateKey(h *formHolding, i int) (uint32, bool) {
 // and not his own.
 func secondCompanionName(h *formHolding, i int) (string, bool) {
 	r := &h.doc.Objects[i]
-	if h.table == nil || uint16(i+1) == h.hero || h.ownNames[i] {
+	if h.table == nil || archiveIndex(i+1) == h.hero || h.ownNames[i] {
 		return "", false
 	}
 	packed, err := savedStructureValue(r, "U148")
@@ -720,7 +720,7 @@ func secondEffectMark(h *formHolding, i int) (uint32, bool) {
 	}
 	for k := range h.doc.Objects {
 		if r := &h.doc.Objects[k]; r.Class == "Unit" || r.Class == "Human" {
-			if refs, _ := savedObjectRefs(r, "Effects"); slices.Contains(refs, uint16(i+1)) {
+			if refs, _ := savedObjectRefs(r, "Effects"); slices.Contains(refs, archiveIndex(i+1)) {
 				return 2*row + 8, true
 			}
 		}
@@ -847,7 +847,7 @@ func secondMainSkillHeld(h *formHolding, i int) (uint32, bool) {
 		return uint32(v.MainSkill), true
 	}
 	r := &h.doc.Objects[i]
-	if uint16(i+1) == h.hero {
+	if archiveIndex(i+1) == h.hero {
 		return uint32(mapload.PartyMainSkill(nativeCityHeroOf(h.s.Party))), true
 	}
 	if key, err := savedStructureValue(r, "U148"); err == nil && h.table != nil {
@@ -867,7 +867,7 @@ func secondMainSkillHeld(h *formHolding, i int) (uint32, bool) {
 // names (secondRowExperience): the hero's, and in a town every member's. A
 // mission's other Human keeps his field.
 func secondRowExperienceHeld(h *formHolding, i int) (uint32, bool) {
-	if uint16(i+1) != h.hero && h.s.Mission != 0 {
+	if archiveIndex(i+1) != h.hero && h.s.Mission != 0 {
 		return 0, false
 	}
 	row, err := savedStructureValue(&h.doc.Objects[i], "T0C")
@@ -1118,7 +1118,7 @@ func writeSecondTownBag(h *formHolding, bag mapload.PartyMember) error {
 	}
 	secondUnsaleableLast(&b.doc, hero)
 	itemWordsAlone(&b.doc)
-	var moved []uint16
+	var moved []archiveIndex
 	if *doc, moved, err = sav.ReindexDocumentData(b.doc); err != nil {
 		return err
 	}
@@ -1134,8 +1134,8 @@ func writeSecondTownBag(h *formHolding, bag mapload.PartyMember) error {
 // secondTownHeroRecord is the record of the Human the local Player names as
 // its hero. That Player's Participant word is 0; it need not be the first of
 // a mission's Players.
-func secondTownHeroRecord(doc sav.DocumentData) (uint16, error) {
-	player := slices.IndexFunc(doc.Players, func(ref uint16) bool {
+func secondTownHeroRecord(doc sav.DocumentData) (archiveIndex, error) {
+	player := slices.IndexFunc(doc.Players, func(ref archiveIndex) bool {
 		return ref != 0 && int(ref) <= len(doc.Objects) && localPlayerRecord(&doc.Objects[ref-1])
 	})
 	if player < 0 {
@@ -1150,7 +1150,7 @@ func secondTownHeroRecord(doc sav.DocumentData) (uint16, error) {
 			continue
 		}
 		if id, err := savedStructureValue(&doc.Objects[i], "Identity"); err == nil && id == hero {
-			return uint16(i + 1), nil
+			return archiveIndex(i + 1), nil
 		}
 	}
 	return 0, fmt.Errorf("second-game town records hold no hero")
@@ -1226,8 +1226,8 @@ func secondCampaignTail(s Snapshot) (*sav.SecondTail, error) {
 // secondUnsaleableLast moves the hero's units at a negative price, the quest
 // scroll, behind the goods of his bag: a town file of the original holds it
 // last (DIV-4191).
-func secondUnsaleableLast(doc *sav.DocumentData, hero uint16) {
-	unsaleable := func(ref uint16) int {
+func secondUnsaleableLast(doc *sav.DocumentData, hero archiveIndex) {
+	unsaleable := func(ref archiveIndex) int {
 		if ref != 0 && int(ref) <= len(doc.Objects) {
 			if price, err := savedStructureValue(&doc.Objects[ref-1], "T1C"); err == nil && int32(price) < 0 {
 				return 1
@@ -1238,7 +1238,7 @@ func secondUnsaleableLast(doc *sav.DocumentData, hero uint16) {
 	for i := range doc.Objects[hero-1].RefSlots {
 		if slot := &doc.Objects[hero-1].RefSlots[i]; slot.Name == "Inventory" {
 			refs := slices.Clone(slot.Objects)
-			slices.SortStableFunc(refs, func(a, b uint16) int { return unsaleable(a) - unsaleable(b) })
+			slices.SortStableFunc(refs, func(a, b archiveIndex) int { return unsaleable(a) - unsaleable(b) })
 			slot.Objects = refs
 		}
 	}

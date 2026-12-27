@@ -110,9 +110,9 @@ type CityProvenance struct {
 	document               *cityDocument
 	state                  *cityState
 	campaign               *cityCampaign
-	participantSourceIndex uint16
+	participantSourceIndex Index
 	roster                 []CityCharacter
-	characterSourceIndex   map[uint32]uint16
+	characterSourceIndex   map[uint32]Index
 	characterHasXP         map[uint32]bool
 }
 
@@ -179,7 +179,7 @@ func newCityProvenance(version uint32, document *cityDocument, state *cityState,
 	p := &CityProvenance{
 		version: version, document: document, state: state, campaign: campaign,
 		participantSourceIndex: participant.sourceIndex,
-		characterSourceIndex:   map[uint32]uint16{},
+		characterSourceIndex:   map[uint32]Index{},
 		characterHasXP:         map[uint32]bool{},
 	}
 	heroes := 0
@@ -289,25 +289,25 @@ func (p *CityProvenance) ParticipantName() string {
 	return ""
 }
 
-func cityObjectLocalOrdinals(document *cityDocument) map[uint16]uint16 {
+func cityObjectLocalOrdinals(document *cityDocument) map[Index]Index {
 	indices := make([]int, 0, len(document.objects))
 	for index := range document.objects {
 		indices = append(indices, int(index))
 	}
 	sort.Ints(indices)
-	out := make(map[uint16]uint16, len(indices))
+	out := make(map[Index]Index, len(indices))
 	for i, index := range indices {
-		out[uint16(index)] = uint16(i + 1)
+		out[Index(index)] = Index(i + 1)
 	}
 	return out
 }
 
-func remapCityCurrentState(source CityData, sourceObjectOrdinals map[uint16]uint16, document *cityDocument, state *cityState, campaign *cityCampaign, version uint32) error {
+func remapCityCurrentState(source CityData, sourceObjectOrdinals map[Index]Index, document *cityDocument, state *cityState, campaign *cityCampaign, version uint32) error {
 	if _, present, err := NativeActions(documentStateData(source.State)); err != nil || !present {
 		return err
 	}
 	working := (&CityProvenance{version: version, document: document, state: state, campaign: campaign}).Data()
-	permutation := make([]uint16, len(source.Objects)+1)
+	permutation := make([]Index, len(source.Objects)+1)
 	newObjectOrdinals := cityObjectLocalOrdinals(document)
 	for newArchiveIndex, object := range document.objects {
 		oldIndex := sourceObjectOrdinals[object.sourceIndex]

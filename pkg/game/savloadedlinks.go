@@ -111,13 +111,13 @@ func loadedActorLinkKey(state, loaded *SnapshotSAVDocument, world *sim.World, en
 		written, _ := savedStructureValue(root, "Identity")
 		return written
 	}
-	index := uint16(0)
+	index := archiveIndex(0)
 	for i := range loaded.Document.Objects {
 		if id, err := savedStructureValue(&loaded.Document.Objects[i], "Identity"); err == nil && id == key {
 			if index != 0 {
 				return 0
 			}
-			index = uint16(i + 1)
+			index = archiveIndex(i + 1)
 		}
 	}
 	if index == 0 {

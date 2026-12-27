@@ -10,8 +10,8 @@ import (
 // Both endpoints are relocatable archive addresses, never original pointer
 // claims. Caster zero records a caster that has already left the population.
 type currentSpellCaster struct {
-	Object uint16
-	Caster uint16
+	Object archiveIndex
+	Caster archiveIndex
 }
 
 func restoreCurrentSpellCasters(ms *Mission, rows []currentSpellCaster) error {
@@ -23,7 +23,7 @@ func restoreCurrentSpellCasters(ms *Mission, rows []currentSpellCaster) error {
 	if g == nil || state.WorldEffects == nil || len(g.Nodes) != len(state.WorldEffects.SpellNodes) {
 		return fmt.Errorf("current spell caster has no graph")
 	}
-	actors := map[uint16]sim.EntityID{}
+	actors := map[archiveIndex]sim.EntityID{}
 	for _, a := range state.Actors {
 		if !a.Retired {
 			actors[a.ObjectIndex] = a.EntityID
@@ -32,7 +32,7 @@ func restoreCurrentSpellCasters(ms *Mission, rows []currentSpellCaster) error {
 	for _, d := range ms.World.OriginalDeadActors() {
 		actors[d.Source.ArchiveIndex] = d.ID
 	}
-	seen := map[uint16]bool{}
+	seen := map[archiveIndex]bool{}
 	for _, row := range rows {
 		if seen[row.Object] || row.Object == 0 {
 			return fmt.Errorf("repeated or null current spell node")

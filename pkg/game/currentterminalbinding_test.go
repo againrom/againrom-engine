@@ -11,10 +11,10 @@ import (
 
 func TestCurrentTerminalBindingsImportWithoutSnapshotActorEntity(t *testing.T) {
 	const id sim.EntityID = 34
-	const object uint16 = 1
+	const object archiveIndex = 1
 	const identity uint32 = 0x62000020
 	terminal := sim.CurrentTerminalActor{ID: id, Cell: 0x0504, HP: -601, Stage: 4, MaxHP: 31, MaxHPPresent: true}
-	doc := sav.DocumentData{Version: sav.DocumentDataVersion, Head: sav.DocumentHeadData{Mission: 130}, World: &sav.DocumentWorldData{}, DeadActors: []uint16{object},
+	doc := sav.DocumentData{Version: sav.DocumentDataVersion, Head: sav.DocumentHeadData{Mission: 130}, World: &sav.DocumentWorldData{}, DeadActors: []archiveIndex{object},
 		Objects: []sav.DocumentRecordData{{Class: "Unit", Values: []sav.DocumentValueData{{Name: "Identity", Value: identity}, {Name: "HealthMax", Value: 31}}}}}
 	stateData := sav.NewCityStateData("terminal binding")
 	doc.State = sav.DocumentStateData{RootKind: stateData.RootKind, DirectoryRecords: stateData.DirectoryRecords, ValueRecords: stateData.ValueRecords}
@@ -46,11 +46,11 @@ func TestCurrentTerminalBindingsImportWithoutSnapshotActorEntity(t *testing.T) {
 		t.Fatalf("terminal restore did not retire only the constructor actor at its exact ID: %+v", got)
 	}
 	byID, err := currentTerminalActorBindings(state, w)
-	if err != nil || !reflect.DeepEqual(byID, map[sim.EntityID]uint16{id: object}) {
+	if err != nil || !reflect.DeepEqual(byID, map[sim.EntityID]archiveIndex{id: object}) {
 		t.Fatalf("terminal SAV bindings = %v, err %v", byID, err)
 	}
 	byObject, err := currentTerminalActorObjects(state, w)
-	if err != nil || !reflect.DeepEqual(byObject, map[uint16]sim.EntityID{object: id}) {
+	if err != nil || !reflect.DeepEqual(byObject, map[archiveIndex]sim.EntityID{object: id}) {
 		t.Fatalf("terminal actor objects = %v, err %v", byObject, err)
 	}
 	keys, err := currentTerminalActorKeys(state)
@@ -61,7 +61,7 @@ func TestCurrentTerminalBindingsImportWithoutSnapshotActorEntity(t *testing.T) {
 
 func TestCurrentTerminalBindingRejectsMissingDeadRootBeforeRetiringConstructor(t *testing.T) {
 	const id sim.EntityID = 34
-	const object uint16 = 1
+	const object archiveIndex = 1
 	terminal := sim.CurrentTerminalActor{ID: id, Cell: 0x0504, HP: -601, Stage: 4}
 	doc := sav.DocumentData{Version: sav.DocumentDataVersion, Head: sav.DocumentHeadData{Mission: 130}, World: &sav.DocumentWorldData{},
 		Objects: []sav.DocumentRecordData{{Class: "Unit", Values: []sav.DocumentValueData{{Name: "Identity", Value: 0x62000020}}}}}

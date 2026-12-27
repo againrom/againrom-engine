@@ -8,7 +8,7 @@ import (
 
 type currentPlayerIdentity struct {
 	ID     uint32
-	Object uint16
+	Object archiveIndex
 }
 
 func captureCurrentPlayerIdentities(state *SnapshotSAVDocument, w *sim.World, a *currentActionData) error {
@@ -50,7 +50,7 @@ func restoreCurrentPlayerIdentities(ms *Mission, a *currentActionData) error {
 		return fmt.Errorf("current Player identity does not cover exact imported roots")
 	}
 	ids := make(map[uint32]uint32, len(bindings))
-	byObject, unmodeled := map[uint16]uint32{}, map[uint16]bool{}
+	byObject, unmodeled := map[archiveIndex]uint32{}, map[archiveIndex]bool{}
 	var highWater uint32
 	for i, row := range *a.PlayerIdentities {
 		if row.ID == 0 || i > 0 && (*a.PlayerIdentities)[i-1].ID >= row.ID || byObject[row.Object] != 0 {

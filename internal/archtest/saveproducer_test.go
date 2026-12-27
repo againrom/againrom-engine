@@ -154,6 +154,9 @@ func NativeMods(DocumentStateData) ([]byte, bool, error) { return nil, false, ni
 func EngineDocument([]byte) ([]byte, error) { return nil, nil }
 func EngineDocumentWithProfileWidth([]byte) ([]byte, bool, error) { return nil, false, nil }
 func ReserveDocumentKeys(DocumentData, int) ([]uint32, error) { return nil, nil }
+func ReindexDocumentData(d DocumentData) (DocumentData, []uint32, error) { return d, nil, nil }
+func ReindexDocumentFragment(d DocumentData) (DocumentData, []uint32, error) { return d, nil, nil }
+func RetireDocumentData(d DocumentData, _ []uint32) (DocumentData, []uint32, error) { return d, nil, nil }
 func CommandOfOrder([]byte) []byte { return nil }
 func CommandWithOrder(_, _ []byte) []byte { return nil }
 func CommandLeft([]byte) []byte { return nil }

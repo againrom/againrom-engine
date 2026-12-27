@@ -55,7 +55,7 @@ func TestCurrentOrderSpellAbsenceYieldsToOrdinaryFields(t *testing.T) {
 			}
 			doc, a := currentRootSAVDocument(t, f)
 			target := poolEntity(t, f.live.world, 92).ID
-			var actor, other uint16
+			var actor, other archiveIndex
 			for _, row := range a.Bindings {
 				if !row.Structure && !row.Missing {
 					if row.ID == caster {

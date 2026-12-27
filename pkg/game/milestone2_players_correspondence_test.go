@@ -11,7 +11,7 @@ import (
 // objects. Current Player/actor bindings provide only local indices; expected
 // Player and Diary values continue to come from nativeExpectedPlayers(f).
 // Scope is the Player/Diary subjects, not every original object in the graph.
-func players1154SnapshotOrigins(want players1154Source, original map[uint16]uint16, baseline, current *SnapshotSAVDocument) (map[uint16]uint16, error) {
+func players1154SnapshotOrigins(want players1154Source, original map[archiveIndex]archiveIndex, baseline, current *SnapshotSAVDocument) (map[archiveIndex]archiveIndex, error) {
 	if baseline == nil || current == nil || baseline.Document == nil || current.Document == nil || baseline.GroupBindings == nil || current.GroupBindings == nil {
 		return nil, fmt.Errorf("Player/Diary continuation has no complete identity bindings")
 	}
@@ -19,11 +19,11 @@ func players1154SnapshotOrigins(want players1154Source, original map[uint16]uint
 		kind       uint8 // 1: Player ID; 2: actor EntityID; 3: unresolved member handle
 		player     uint32
 		entity     sim.EntityID
-		unresolved uint16
+		unresolved archiveIndex
 	}
-	identities := func(state *SnapshotSAVDocument) (map[uint16]identity, map[identity]uint16, error) {
-		byObject, byIdentity := map[uint16]identity{}, map[identity]uint16{}
-		add := func(index uint16, id identity) error {
+	identities := func(state *SnapshotSAVDocument) (map[archiveIndex]identity, map[identity]archiveIndex, error) {
+		byObject, byIdentity := map[archiveIndex]identity{}, map[identity]archiveIndex{}
+		add := func(index archiveIndex, id identity) error {
 			if index == 0 || int(index) > len(state.Document.Objects) {
 				return fmt.Errorf("invalid continuation object %d", index)
 			}
@@ -68,8 +68,8 @@ func players1154SnapshotOrigins(want players1154Source, original map[uint16]uint
 	if err != nil {
 		return nil, err
 	}
-	join, used := map[uint16]uint16{}, map[uint16]uint16{}
-	bind := func(archive, local uint16) error {
+	join, used := map[archiveIndex]archiveIndex{}, map[archiveIndex]archiveIndex{}
+	bind := func(archive, local archiveIndex) error {
 		if archive == 0 || local == 0 || int(local) > len(current.Document.Objects) {
 			return fmt.Errorf("missing continuation origin %d -> %d", archive, local)
 		}
@@ -82,7 +82,7 @@ func players1154SnapshotOrigins(want players1154Source, original map[uint16]uint
 		join[archive], used[local] = local, archive
 		return nil
 	}
-	bindOwner := func(archive uint16) error {
+	bindOwner := func(archive archiveIndex) error {
 		id, found := baselineIDs[original[archive]]
 		if !found {
 			return fmt.Errorf("source owner archive %d has no frozen Player/actor identity", archive)
@@ -103,7 +103,7 @@ func players1154SnapshotOrigins(want players1154Source, original map[uint16]uint
 			continue
 		}
 		owner := current.Document.Objects[join[loc.OwnerArchiveIndex]-1]
-		var targets []uint16
+		var targets []archiveIndex
 		found := 0
 		for _, slot := range owner.RefSlots {
 			if slot.Name == "Diary" {

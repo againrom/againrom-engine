@@ -253,7 +253,7 @@ func TestSackObjects1115ProductionGrabAndUnboundPour(t *testing.T) {
 		}
 		t.Run("ordinary item edits", func(t *testing.T) {
 			doc, a := currentRootSAVDocument(t, f)
-			var object uint16
+			var object archiveIndex
 			for _, row := range a.Ownership {
 				if row.Kind == 4 && row.ID == binding.ID {
 					object = row.Object
@@ -408,7 +408,7 @@ func TestSackObjects1115HostilePairsRefuseBeforeAdoption(t *testing.T) {
 func TestSackObjects1115RemapAndLateRetirementFailureAreAtomic(t *testing.T) {
 	bindings := &SnapshotSAVObjectBindings{Version: 1, Sacks: []SnapshotSAVObjectBinding{{ID: 1, ObjectIndex: 2}}, Unavailable: []SnapshotSAVObjectCoverage{{ObjectIndex: 3, Reason: savedSackItemsUnavailable}}}
 	before := &SnapshotSAVObjectBindings{Version: 1, Sacks: slices.Clone(bindings.Sacks), Unavailable: slices.Clone(bindings.Unavailable)}
-	if err := remapSavedObjectBindings(bindings, []uint16{0, 2, 1, 0}); err == nil || !reflect.DeepEqual(bindings, before) {
+	if err := remapSavedObjectBindings(bindings, []archiveIndex{0, 2, 1, 0}); err == nil || !reflect.DeepEqual(bindings, before) {
 		t.Fatal("late uncovered-object remap failure partially published")
 	}
 	f, _, _ := sackObjectsOpen(t, nil)
@@ -418,7 +418,7 @@ func TestSackObjects1115RemapAndLateRetirementFailureAreAtomic(t *testing.T) {
 	// A second, explicitly uncovered Sack retains an incoming archive edge.
 	// Removing only the bound Sack must fail; the graph helper must not GC it.
 	sackObjectsAddIncoming1115(t, source.Document, index)
-	source.Objects.Unavailable = []SnapshotSAVObjectCoverage{{ObjectIndex: uint16(len(source.Document.Objects)), Reason: savedSackItemsUnavailable}}
+	source.Objects.Unavailable = []SnapshotSAVObjectCoverage{{ObjectIndex: archiveIndex(len(source.Document.Objects)), Reason: savedSackItemsUnavailable}}
 	// Use a real pickup, which retires the exact native owner independently of
 	// whether a later original-document producer can retire its incoming edges.
 	actor := newGroupActors1115(t, ms.World)[newGroupA]
@@ -442,7 +442,7 @@ func TestSackObjects1115RemapAndLateRetirementFailureAreAtomic(t *testing.T) {
 	}
 }
 
-func sackObjectsAddIncoming1115(t *testing.T, doc *sav.DocumentData, index uint16) {
+func sackObjectsAddIncoming1115(t *testing.T, doc *sav.DocumentData, index archiveIndex) {
 	t.Helper()
 	r := doc.Objects[index-1]
 	r.Values, r.Counts, r.RefSlots = slices.Clone(r.Values), slices.Clone(r.Counts), slices.Clone(r.RefSlots)
@@ -462,11 +462,11 @@ func sackObjectsAddIncoming1115(t *testing.T, doc *sav.DocumentData, index uint1
 	}
 	for i := range r.RefSlots {
 		if r.RefSlots[i].Name == "Contents" {
-			r.RefSlots[i].Objects = []uint16{index}
+			r.RefSlots[i].Objects = []archiveIndex{index}
 		}
 	}
 	doc.Objects = append(doc.Objects, r)
-	doc.World.Sacks = append(doc.World.Sacks, uint16(len(doc.Objects)))
+	doc.World.Sacks = append(doc.World.Sacks, archiveIndex(len(doc.Objects)))
 }
 
 func TestSackObjects1115AmbiguousOriginalSacksKeepNativeSave(t *testing.T) {
@@ -476,7 +476,7 @@ func TestSackObjects1115AmbiguousOriginalSacksKeepNativeSave(t *testing.T) {
 		newGroupSetValue1115(t, &r, "Identity", 0x12345678)
 		newGroupSetValue1115(t, &r, "S3C", 31)
 		doc.Objects = append(doc.Objects, r)
-		doc.World.Sacks = append(doc.World.Sacks, uint16(len(doc.Objects)))
+		doc.World.Sacks = append(doc.World.Sacks, archiveIndex(len(doc.Objects)))
 	})
 	s := snapshotCurrentObjects(t, f)
 	if len(s.SavedDocument.Objects.Sacks) != 0 || len(s.SavedDocument.Objects.Unavailable) != 2 || len(f.live.world.Sacks()) != 1 || f.live.world.Sacks()[0].Gold != 54 || f.live.world.Sacks()[0].ObjectID != 0 {

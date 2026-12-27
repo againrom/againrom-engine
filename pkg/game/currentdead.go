@@ -118,7 +118,7 @@ func currentRetainedDeadKeys(state *SnapshotSAVDocument) (map[uint32]bool, error
 		if !v.RetainedDead {
 			continue
 		}
-		var object uint16
+		var object archiveIndex
 		for _, b := range a.Bindings {
 			if b.ID != id || b.Structure {
 				continue

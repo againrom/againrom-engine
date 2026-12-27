@@ -127,6 +127,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Highlighting a grey map keeps the last playable map selected for the guest.
 - [BASE] Create waits for a connecting player to send their character and receive the map.
 - [BASE] The waiting room shows Cyrillic map filenames in the Russian menu font.
+- [BASE] You can save and reload large missions with more than 65,535 archive entries, including maps with thousands of separate loot items.
 
 ### For map makers and modders
 

@@ -18,7 +18,7 @@ func projectCurrentBooks(state *SnapshotSAVDocument, world *sim.World) error {
 		return err
 	}
 	after := savedDocumentIncoming(&b.doc)
-	var retired []uint16
+	var retired []archiveIndex
 	for id := range before {
 		if after[id] == 0 && b.doc.Objects[id-1].Class == "Spell" {
 			retired = append(retired, id)
@@ -78,8 +78,8 @@ func TestCurrentBookProjectionRetainsUnchangedWeaponAlias(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustSetRefs(&b.doc.Objects[weapon-1], "WeaponSpell", []uint16{old[0]})
-	mustSetRefs(&b.doc.Objects[binding.ObjectIndex-1], "HeldWeapon", []uint16{weapon})
+	mustSetRefs(&b.doc.Objects[weapon-1], "WeaponSpell", []archiveIndex{old[0]})
+	mustSetRefs(&b.doc.Objects[binding.ObjectIndex-1], "HeldWeapon", []archiveIndex{weapon})
 	book := sim.Spellbook{State: sim.BookPresent}
 	book.Slots[0] = sim.BookSpell{Range: value.Value.Range, Defensive: value.Value.Defensive, ManaCost: value.Value.ManaCost}
 	if err := w.ImportOriginalActorSpellbooks([]sim.OriginalActorSpellbook{{ID: binding.EntityID, KnownSpells: 1 << 1, Book: book}}); err != nil {
@@ -139,7 +139,7 @@ func TestCurrentBookProjectionUpdatesSlotsWithoutChangingSharedSpell(t *testing.
 					r := &doc.Objects[i]
 					savedObjectSetValue(r, "HasSpellbook", 1)
 					savedObjectSetValue(r, "SpellsHeader", 0)
-					savedObjectSetRefs(r, "Spells", []uint16{old[0]}, true)
+					savedObjectSetRefs(r, "Spells", []archiveIndex{old[0]}, true)
 					mustSetCount(r, "Spells", 2)
 					found = true
 					break

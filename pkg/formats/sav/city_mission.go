@@ -7,7 +7,7 @@ import "fmt"
 // ownership and source records select the graph; item values never identify
 // an object. The caller supplies already-normalized current Human/item fields.
 // Mission terrain, other actors and their exclusively owned graph are omitted.
-func CityFromMissionDocument(data DocumentData, actorIndices []uint16) (*CityProvenance, error) {
+func CityFromMissionDocument(data DocumentData, actorIndices []Index) (*CityProvenance, error) {
 	d, err := saveDocumentFromData(data)
 	if err != nil {
 		return nil, err

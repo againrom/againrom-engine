@@ -30,7 +30,7 @@ type currentObjectContainer struct {
 // only for records without a reachable wire node, including retired owners.
 type currentOwnedObject struct {
 	ID                            sim.SavedObjectID
-	Object                        uint16
+	Object                        archiveIndex
 	Kind                          uint8
 	Origin                        sim.SavedObjectOrigin
 	Owner                         sim.SavedObjectOwner `json:",omitzero"`
@@ -67,7 +67,7 @@ type currentSpellRange struct {
 	Value uint8
 }
 
-func currentItemPolicy(v sim.ItemStack, object uint16) currentOwnedObject {
+func currentItemPolicy(v sim.ItemStack, object archiveIndex) currentOwnedObject {
 	row := currentOwnedObject{ID: v.ObjectID, Object: object, Kind: 1, WeightKnown: v.WeightPresent,
 		EquipmentKnown: v.SourceEquipment.Class != 0, Definition: v.SourceEquipment.Definition, EffectsUnsupported: v.SourceEquipment.EffectsUnsupported, NativeRecordKnown: v.NativeRecord != nil, Word: v.LoadedWord}
 	if v.SourceEquipment.Class == sim.SourceWeapon {
@@ -153,12 +153,12 @@ func captureCurrentObjects(state *SnapshotSAVDocument, w *sim.World) (*currentOb
 	r := w.SavedObjects()
 	g := &currentObjectGraph{Version: sim.SavedObjectsVersion, Present: r != nil}
 	var rows []currentOwnedObject
-	indices := map[sim.SavedObjectID]uint16{}
+	indices := map[sim.SavedObjectID]archiveIndex{}
 	if state.Objects != nil {
 		indices = savedObjectIndices(state.Objects)
 	}
-	seen := map[uint16]bool{}
-	itemPolicy := func(v sim.ItemStack, object uint16) currentOwnedObject {
+	seen := map[archiveIndex]bool{}
+	itemPolicy := func(v sim.ItemStack, object archiveIndex) currentOwnedObject {
 		seen[object] = true
 		if v.ObjectID == 0 {
 			v.Count = min(v.Count, 65535)
@@ -235,7 +235,7 @@ func captureCurrentObjects(state *SnapshotSAVDocument, w *sim.World) (*currentOb
 		}
 	}
 	type holdings struct {
-		object uint16
+		object archiveIndex
 		pack   []sim.ItemStack
 		worn   [sim.EquipSlots]sim.ItemInstance
 	}
@@ -403,16 +403,16 @@ func restoreCurrentObjects(ms *Mission, g *currentObjectGraph, rows []currentOwn
 		return nil, fmt.Errorf("current ownership lacks imported graph")
 	}
 	oldIndices := savedObjectIndices(ms.savedDocument.Objects)
-	oldByObject := map[uint16]sim.SavedObjectID{}
+	oldByObject := map[archiveIndex]sim.SavedObjectID{}
 	for id, object := range oldIndices {
 		if object != 0 {
 			oldByObject[object] = id
 		}
 	}
-	byObject := map[uint16]sim.SavedObjectID{}
+	byObject := map[archiveIndex]sim.SavedObjectID{}
 	ids, identities := map[sim.SavedObjectID]bool{}, map[sim.SavedObjectID]sim.SavedObjectID{}
 	values := map[sim.SavedObjectID]sim.ItemStack{}
-	ordinaryItems := map[uint16]sim.ItemStack{}
+	ordinaryItems := map[archiveIndex]sim.ItemStack{}
 	r := &sim.SavedObjects{Version: sim.SavedObjectsVersion, NextID: g.NextID}
 	metadata := &SnapshotSAVObjectBindings{Version: 2}
 	for _, row := range rows {
@@ -680,7 +680,7 @@ func restoreCurrentObjects(ms *Mission, g *currentObjectGraph, rows []currentOwn
 			return nil, fmt.Errorf("duplicate current book actor")
 		}
 		bookActors[entity] = true
-		var object uint16
+		var object archiveIndex
 		for _, actor := range ms.savedDocument.Actors {
 			if actor.EntityID == entity && !actor.Retired {
 				if object != 0 {

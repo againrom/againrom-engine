@@ -10,7 +10,7 @@ import (
 // identities. Player Diaries are inline (ArchiveIndex zero, RefOff -1).
 // Off is -1 for a null Humanoid Diary; RefOff still locates its raw null tag.
 type DocumentDiaryLocation struct {
-	OwnerArchiveIndex, ArchiveIndex uint16
+	OwnerArchiveIndex, ArchiveIndex Index
 	OwnerClass                      string
 	OwnerOff, RefOff, Off           int
 }
@@ -38,7 +38,7 @@ func (f *File) DocumentDiaryLocations() ([]DocumentDiaryLocation, error) {
 // DiaryOwner is a Player, whose Diary is inline, or a Human or Humanoid
 // (Actor), whose Diary object is nil when its reference is null.
 type DiaryOwner struct {
-	ArchiveIndex uint16
+	ArchiveIndex Index
 	Actor        bool
 	Owner, Diary *Record
 }

@@ -30,7 +30,7 @@ func captureCurrentActorManifest(doc *sav.DocumentData, state *SnapshotSAVDocume
 	if manifest == nil {
 		return policy, nil
 	}
-	objects := map[sim.EntityID]uint16{}
+	objects := map[sim.EntityID]archiveIndex{}
 	bindings := map[sim.EntityID]int{}
 	for _, binding := range state.Actors {
 		if !binding.Retired {
@@ -123,7 +123,7 @@ func restoreCurrentActorManifest(ms *Mission, a *currentActionData, table *maplo
 	var manifest *SnapshotActorManifest
 	if a.Manifest.Present || a.Manifest.NativeActors != nil {
 		manifest = &SnapshotActorManifest{Version: actorManifestVersion, NativeNamesOnly: !a.Manifest.Present}
-		objects := map[sim.EntityID]uint16{}
+		objects := map[sim.EntityID]archiveIndex{}
 		bindings := map[sim.EntityID]int{}
 		for _, binding := range ms.savedDocument.Actors {
 			if !binding.Retired {
@@ -186,7 +186,7 @@ func loadedDepartedNames(ms *Mission) []SnapshotActor {
 }
 
 func projectCurrentHiredNames(doc *sav.DocumentData, a *currentActionData, table *mapload.Table) {
-	objects := map[sim.EntityID]uint16{}
+	objects := map[sim.EntityID]archiveIndex{}
 	for _, b := range a.Bindings {
 		if !b.Structure && !b.Missing {
 			objects[b.ID] = b.Object

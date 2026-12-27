@@ -60,7 +60,7 @@ func (s *spell1152Literal) damage() uint16 {
 func spell1152LiteralList(loc sav.SpellEffectArchiveLocation, shared bool) []byte {
 	s := &spell1152Literal{next: uint16(loc.NextIndex), classes: map[string]uint16{}}
 	for id, class := range loc.Classes {
-		s.classes[class] = id
+		s.classes[class] = uint16(id)
 	}
 	s.u32(4)
 	s.object("SpellTransport")
@@ -140,7 +140,7 @@ func spell1152Fixture(t *testing.T, shared bool) (*FrontEnd, []byte, spell1152Gr
 	return f, raw, want
 }
 
-func spell1152DocRef(t *testing.T, doc *sav.DocumentData, id uint16, name string) *uint16 {
+func spell1152DocRef(t *testing.T, doc *sav.DocumentData, id archiveIndex, name string) *archiveIndex {
 	t.Helper()
 	for i := range doc.Objects[id-1].RefSlots {
 		r := &doc.Objects[id-1].RefSlots[i]
@@ -257,7 +257,7 @@ func TestSpellEffect1152WitnessRejectsLostState(t *testing.T) {
 			area := *spell1152DocRef(t, d, d.World.Effects[0], "ST48")
 			ref := spell1152DocRef(t, d, area, "AE44")
 			d.Objects = append(d.Objects, d.Objects[*ref-1])
-			*ref = uint16(len(d.Objects))
+			*ref = archiveIndex(len(d.Objects))
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -372,18 +372,18 @@ func TestSpellEffect1152LiteralFieldsAndPriorReference(t *testing.T) {
 	// The prefix supplies its body locator only; its seven fields still come
 	// from this reader's raw bytes. No source value is carried in the locator.
 	s := &spell1152Literal{next: 1, classes: map[string]uint16{}}
-	prior := s.object("Effect")
+	prior := archiveIndex(s.object("Effect"))
 	off := len(s.b)
 	s.token(8)
 	s.b = append(s.b, 9, 10)
 	s.u32(0xabcdef12)
 	s.b = append(s.b, 11)
-	loc = sav.SpellEffectArchiveLocation{Off: len(s.b), NextIndex: int(s.next), Classes: map[uint16]string{1: "Effect"}, Objects: []sav.SpellEffectPriorObject{{Index: prior, Off: off, Class: "Effect"}}}
+	loc = sav.SpellEffectArchiveLocation{Off: len(s.b), NextIndex: int(s.next), Classes: map[archiveIndex]string{1: "Effect"}, Objects: []sav.SpellEffectPriorObject{{Index: prior, Off: off, Class: "Effect"}}}
 	s.u32(1)
 	s.object("PointEffect")
 	s.token(9)
 	s.b = append(s.b, 12, 13)
-	s.u16(prior)
+	s.u16(uint16(prior))
 	s.u32(0)
 	g, err = spell1152Read(s.b, loc, len(s.b))
 	if err != nil || len(g.nodes) != 2 || g.nodes[prior].values["E40"] != 0xabcdef12 || g.nodes[g.roots[0]].refs["PE48"] != prior {

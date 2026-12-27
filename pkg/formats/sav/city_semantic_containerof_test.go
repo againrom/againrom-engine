@@ -26,7 +26,7 @@ func TestRemintCityIdentitiesRecoversOwnerFromRetainedContainer(t *testing.T) {
 		token:     cityIdentityToken(retainedIdentity, 0),
 		container: []*cityObject{item},
 	}}
-	d := &cityDocument{objects: map[uint16]*cityObject{1: human, 2: item}}
+	d := &cityDocument{objects: map[Index]*cityObject{1: human, 2: item}}
 
 	if err := remintCityIdentities(d, true); err != nil {
 		t.Fatalf("remintCityIdentities: %v, want the item's stale owner %#08x recovered from its retaining Human's own container edge", err, staleOwnerIdentity)
@@ -44,7 +44,7 @@ func TestRemintCityIdentitiesRecoversOwnerFromRetainedContainer(t *testing.T) {
 func TestRemintCityIdentitiesStillRefusesAnUnrecoverableStaleOwner(t *testing.T) {
 	const itemIdentity, staleOwnerIdentity = 0x2000, 0x9999
 	item := &cityObject{sourceIndex: 1, class: "Item", item: &cityItem{token: cityIdentityToken(itemIdentity, staleOwnerIdentity)}}
-	d := &cityDocument{objects: map[uint16]*cityObject{1: item}}
+	d := &cityDocument{objects: map[Index]*cityObject{1: item}}
 
 	if err := remintCityIdentities(d, true); err == nil {
 		t.Fatal("remintCityIdentities: want an error for an owner identity no object or container edge recovers")
@@ -63,7 +63,7 @@ func TestRemintCityIdentitiesRefusesAStaleOwnerOnExportEvenWithARetainedContaine
 		token:     cityIdentityToken(retainedIdentity, 0),
 		container: []*cityObject{item},
 	}}
-	d := &cityDocument{objects: map[uint16]*cityObject{1: human, 2: item}}
+	d := &cityDocument{objects: map[Index]*cityObject{1: human, 2: item}}
 
 	if err := remintCityIdentities(d, false); err == nil {
 		t.Fatal("remintCityIdentities: want export (tolerateStaleOwners false) to refuse rather than recover a stale owner from a container edge")

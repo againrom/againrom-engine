@@ -26,9 +26,9 @@ func cityProjectionSource(t *testing.T) ([]byte, func() *FrontEnd) {
 	}
 	for i := 1; i <= 2; i++ {
 		u := model.Objects[i].Unit
-		u.SpellbookFlag, u.SpellbookCount, u.Spells = 1, 27, make([]uint16, 26)
+		u.SpellbookFlag, u.SpellbookCount, u.Spells = 1, 27, make([]archiveIndex, 26)
 		u.Spells[25] = 6
-		u.Container = []uint16{7, uint16(7 + i)}
+		u.Container = []archiveIndex{7, archiveIndex(7 + i)}
 		u.Reference74 = 7
 	}
 	model.Objects = append(model.Objects,
@@ -42,9 +42,9 @@ func cityProjectionSource(t *testing.T) ([]byte, func() *FrontEnd) {
 		fields[4] = 2
 		binary.LittleEndian.PutUint16(fields[10:], 9)
 		derived[0] = 1
-		children := []uint16{4, 4}
+		children := []archiveIndex{4, 4}
 		if i == 1 {
-			children = []uint16{4, 5}
+			children = []archiveIndex{4, 5}
 		}
 		model.Objects = append(model.Objects, sav.CityObjectData{Class: "Weapon", Item: &sav.CityItemData{
 			Token: token(uint32(0x7000 + i*0x1000)), Fields: fields, Derived: derived, Effects: children, WeaponExtra: 6}})
@@ -93,7 +93,7 @@ func cityProjectionSave(t *testing.T, f *FrontEnd) []byte {
 	return raw
 }
 
-func cityProjectionWire(t *testing.T, raw []byte) (sav.DocumentData, *currentActionData, map[sim.SavedObjectID]uint16) {
+func cityProjectionWire(t *testing.T, raw []byte) (sav.DocumentData, *currentActionData, map[sim.SavedObjectID]archiveIndex) {
 	t.Helper()
 	doc, err := sav.DecodeDocumentData(raw)
 	if err != nil {
@@ -103,7 +103,7 @@ func cityProjectionWire(t *testing.T, raw []byte) (sav.DocumentData, *currentAct
 	if err != nil || a == nil || a.Inventory == nil {
 		t.Fatal("current city topology metadata absent", err)
 	}
-	indices := map[sim.SavedObjectID]uint16{}
+	indices := map[sim.SavedObjectID]archiveIndex{}
 	for _, row := range a.Objects {
 		if row.ID == 0 || indices[row.ID] != 0 {
 			t.Fatal("city repeated/absent topology ID", row)
@@ -235,7 +235,7 @@ func TestCityObjectProjectionCurrentWeaponSpellAbsence(t *testing.T) {
 				continue
 			}
 			weapons++
-			item, err := savedItemRecord(&doc, uint16(i+1))
+			item, err := savedItemRecord(&doc, archiveIndex(i+1))
 			if err != nil || item.Value.SourceEquipment.Spell != want {
 				t.Fatal("ordinary SAVE changed current weapon Spell", cycle, item.Value.SourceEquipment.Spell, want, err)
 			}
@@ -436,7 +436,7 @@ func TestCityObjectProjectionOrdinaryReferenceEditsRetainNodeIdentities(t *testi
 	doc, a, indices := cityProjectionWire(t, raw)
 	want := f.Town.cityObjects.Clone()
 	root := &want.Roots[0]
-	var actor uint16
+	var actor archiveIndex
 	for _, member := range a.Party {
 		if string(member.ID) != string(root.PartyID) {
 			continue
@@ -451,7 +451,7 @@ func TestCityObjectProjectionOrdinaryReferenceEditsRetainNodeIdentities(t *testi
 		t.Fatal("no distinct ordered item roots")
 	}
 	slices.Reverse(root.Pack)
-	mustSetRefs(&doc.Objects[actor-1], "Inventory", []uint16{indices[root.Pack[0]], indices[root.Pack[1]]})
+	mustSetRefs(&doc.Objects[actor-1], "Inventory", []archiveIndex{indices[root.Pack[0]], indices[root.Pack[1]]})
 	shared := root.Worn[0]
 	for i := range want.Items {
 		if want.Items[i].ID == shared {
@@ -459,7 +459,7 @@ func TestCityObjectProjectionOrdinaryReferenceEditsRetainNodeIdentities(t *testi
 			record := want.ItemRecords[shared]
 			record.Effects = slices.Clone(want.Items[i].Effects)
 			want.ItemRecords[shared] = record
-			var refs []uint16
+			var refs []archiveIndex
 			for _, id := range want.Items[i].Effects {
 				refs = append(refs, indices[id])
 			}
@@ -610,7 +610,7 @@ func TestCityObjectProjectionWritesTheWornWeaponAsHeld(t *testing.T) {
 			if record.Class != "Weapon" {
 				continue
 			}
-			item, err := savedItemRecord(&doc, uint16(i+1))
+			item, err := savedItemRecord(&doc, archiveIndex(i+1))
 			if err != nil {
 				t.Fatal(err)
 			}

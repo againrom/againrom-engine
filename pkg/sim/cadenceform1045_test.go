@@ -131,7 +131,7 @@ func TestCadenceForm62RefusesEveryMalformedLifecycleClass(t *testing.T) {
 	valid := mustMarshal(t, w)
 	bookAt := cadenceBookAt(t, valid, validCast)
 	entityAt := headerLen + 3*int(gridCells(w.bounds))
-	script := len(valid) - 65 - entityIDFloorLen - spellDeliverySpanLen - relationLen - w.originalDeadSectionLen() - w.instanceWeightSectionLen() - w.actorLoadSectionLen() - w.scriptSectionLen()
+	script := len(valid) - 65 - entityIDFloorLen - spellDeliverySpanLen - relationLen - w.originalDeadSectionLen(false) - w.instanceWeightSectionLen() - w.actorLoadSectionLen() - w.scriptSectionLen()
 	items := script - w.scrollSectionLen() - w.itemStateSectionLen()
 	structures := items - w.structureSectionLen()
 	stateAt := structures - w.scriptStateSectionLen()

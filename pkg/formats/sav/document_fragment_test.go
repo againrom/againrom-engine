@@ -19,7 +19,7 @@ func fragmentFixture(t *testing.T) DocumentFragment {
 	for i := range actor.Texts {
 		actor.Texts[i].Value = string([]byte{0xc4, 0xe0, 0xed, 0, 0xff})
 	}
-	setRefs := func(r *DocumentRecordData, name string, refs ...uint16) {
+	setRefs := func(r *DocumentRecordData, name string, refs ...Index) {
 		for i := range r.RefSlots {
 			if r.RefSlots[i].Name == name {
 				r.RefSlots[i].Objects = refs
@@ -75,7 +75,7 @@ func TestDocumentFragmentOwnsLocalGraphAndByteText(t *testing.T) {
 	if err := SetNativeActions(&state, leaf); err != nil {
 		t.Fatal(err)
 	}
-	if err := remapNativeActionObjects(&state, []uint16{0, 9, 8, 7, 6}); err != nil {
+	if err := remapNativeActionObjects(&state, []Index{0, 9, 8, 7, 6}); err != nil {
 		t.Fatal(err)
 	}
 	result, _, _ := NativeActions(state)
@@ -88,16 +88,16 @@ func TestDocumentFragmentOwnsLocalGraphAndByteText(t *testing.T) {
 func TestDocumentFragmentRejectsMalformedGraphWithoutPartialResult(t *testing.T) {
 	for name, corrupt := range map[string]func(*DocumentFragment){
 		"no root":           func(f *DocumentFragment) { f.Actor = 0 },
-		"outside root":      func(f *DocumentFragment) { f.Actor = uint16(len(f.Objects) + 1) },
+		"outside root":      func(f *DocumentFragment) { f.Actor = Index(len(f.Objects) + 1) },
 		"wrong root class":  func(f *DocumentFragment) { f.Actor = 2 },
 		"orphan":            func(f *DocumentFragment) { f.Objects = append(f.Objects, f.Objects[1]) },
 		"second actor":      func(f *DocumentFragment) { f.Objects = append(f.Objects, f.Objects[0]) },
 		"object budget":     func(f *DocumentFragment) { f.Objects = make([]DocumentRecordData, maxDocumentDataObjects+1) },
-		"outside reference": func(f *DocumentFragment) { f.Objects[0].RefSlots[0].Objects = []uint16{65535} },
+		"outside reference": func(f *DocumentFragment) { f.Objects[0].RefSlots[0].Objects = []Index{65535} },
 		"bad child class": func(f *DocumentFragment) {
 			for i := range f.Objects[0].RefSlots {
 				if f.Objects[0].RefSlots[i].Name == "HeldWeapon" {
-					f.Objects[0].RefSlots[i].Objects = []uint16{1}
+					f.Objects[0].RefSlots[i].Objects = []Index{1}
 				}
 			}
 		},

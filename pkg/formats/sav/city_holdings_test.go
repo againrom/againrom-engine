@@ -36,12 +36,12 @@ func cityHoldingsFixture(t *testing.T) *CityItemGraph {
 		t.Fatal(err)
 	}
 	roots := readArchive1115(t, w.b, 1, true)
-	b := documentDataBuilder{ids: map[*Record]uint16{}, inline: map[*Record]bool{}}
+	b := documentDataBuilder{ids: map[*Record]Index{}, inline: map[*Record]bool{}}
 	ref, err := b.ref(roots[0], 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &CityItemGraph{Present: true, InsertIndex: 9, Accumulator: -17, Objects: b.objects, Inventory: []uint16{ref}}
+	return &CityItemGraph{Present: true, InsertIndex: 9, Accumulator: -17, Objects: b.objects, Inventory: []Index{ref}}
 }
 
 func TestCityHoldings1172AtomicGraftAndPrune(t *testing.T) {
@@ -107,7 +107,7 @@ func TestCityHoldings1172AtomicGraftAndPrune(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g.Inventory = []uint16{uint16(len(g.Objects) + 1)}
+	g.Inventory = []Index{Index(len(g.Objects) + 1)}
 	if b, err := p.Marshal(u); err == nil || b != nil {
 		t.Fatal("missing root produced output")
 	}
@@ -177,31 +177,34 @@ func TestCityHoldings1172RefusesOutputBeyondColdImportBounds(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if extent == "aggregate city objects" {
+				old := p.participantSourceIndex
+				player := p.document.objects[old]
+				delete(p.document.objects, old)
+				p.participantSourceIndex = MaxArchiveIndex
+				player.sourceIndex = MaxArchiveIndex
+				p.document.objects[MaxArchiveIndex] = player
+			}
 			before := p.Data()
 			g := cityHoldingsFixture(t)
 			u := CityUpdate{Label: []byte("oversize current pack")}
 			for _, c := range p.Roster() {
 				u.Characters = append(u.Characters, CityCharacterUpdate{Identity: c.Identity, Name: c.Name, Stats: c.Stats, SkillLevels: c.SkillLevels, SkillXP: c.SkillXP, Experience: c.Experience})
 			}
-			// The largest graph that fits alone leaves no index for the city.
-			classes := map[string]bool{}
-			for _, r := range g.Objects {
-				classes[r.Class] = true
-			}
-			objects := maxCityDataObjects - len(classes) - 1
+			objects := len(g.Objects)
 			if extent == "expanded source loadout" {
 				*documentValue1115(t, &g.Objects[g.Inventory[0]-1], "F42") = 65535
 				objects = len(g.Objects) + MaxSaveUnits/65535
 			}
 			item := &g.Objects[g.Inventory[0]-1]
-			refs := append([]uint16(nil), (*documentRefsForField(t, item, "Effects"))...)
+			refs := append([]Index(nil), (*documentRefsForField(t, item, "Effects"))...)
 			prototype := g.Objects[refs[0]-1]
 			for len(g.Objects) < objects {
 				effect := prototype
 				effect.Values = append([]DocumentValueData(nil), prototype.Values...)
 				*documentValue1115(t, &effect, "Identity") = 0x72000000 + uint32(len(g.Objects))*16
 				g.Objects = append(g.Objects, effect)
-				refs = append(refs, uint16(len(g.Objects)))
+				refs = append(refs, Index(len(g.Objects)))
 			}
 			item = &g.Objects[g.Inventory[0]-1]
 			*documentRefsForField(t, item, "Effects") = refs

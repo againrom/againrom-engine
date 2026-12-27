@@ -4,7 +4,9 @@ import (
 	"againrom/pkg/savedclass"
 	"encoding/binary"
 	"fmt"
+	"maps"
 	"reflect"
+	"slices"
 )
 
 // CityItemGraph is a complete current pack, with local one-based references.
@@ -12,13 +14,13 @@ import (
 // Shared or borrowed children remain outside this bounded city update.
 type CityItemGraph struct {
 	Objects     []DocumentRecordData
-	Inventory   []uint16
+	Inventory   []Index
 	Present     bool
 	InsertIndex uint32
 	Accumulator int32
 }
 
-func cityItemGraphRoots(g *CityItemGraph) ([]*cityObject, map[uint16]*cityObject, error) {
+func cityItemGraphRoots(g *CityItemGraph) ([]*cityObject, map[Index]*cityObject, error) {
 	if g == nil || len(g.Objects) > maxCityDataObjects || len(g.Inventory) > maxCityDataObjects ||
 		!g.Present && (len(g.Inventory) != 0 || g.InsertIndex != 0 || g.Accumulator != 0) {
 		return nil, nil, fmt.Errorf("sav: invalid current city pack extent/presence")
@@ -99,13 +101,13 @@ func ValidateCityItemGraph(g *CityItemGraph) error {
 // reference for it exactly as it replaces a filled one.
 type CityEquipmentGraph struct {
 	Objects []DocumentRecordData
-	Slots   [12]uint16
+	Slots   [12]Index
 }
 
 // cityEquipmentGraphRoots mirrors cityItemGraphRoots, but a zero Slots entry
 // is a legitimate empty slot rather than a missing root: it is skipped from
 // the visit/serialize pass and its output position stays nil.
-func cityEquipmentGraphRoots(g *CityEquipmentGraph) ([12]*cityObject, map[uint16]*cityObject, error) {
+func cityEquipmentGraphRoots(g *CityEquipmentGraph) ([12]*cityObject, map[Index]*cityObject, error) {
 	var empty [12]*cityObject
 	if g == nil || len(g.Objects) > maxCityDataObjects {
 		return empty, nil, fmt.Errorf("sav: invalid current city worn extent")
@@ -215,25 +217,7 @@ func applyCityEquipment(d *cityDocument, actor *cityObject, g *CityEquipmentGrap
 			actor.unit.equipment[place.Ordinal] = slots[slot]
 		}
 	}
-	var next uint16
-	for index := range d.objects {
-		next = max(next, index)
-	}
-	var added []*cityObject
-	for index := uint16(1); index != 0; index++ {
-		o := objects[index]
-		if o == nil {
-			continue
-		}
-		if next >= 32766 {
-			return nil, fmt.Errorf("sav: current city worn set exhausts object indices")
-		}
-		next++
-		o.sourceIndex = next
-		d.objects[next] = o
-		added = append(added, o)
-	}
-	return added, nil
+	return addCityObjects(d, objects, "worn set")
 }
 
 func applyCityHoldings(d *cityDocument, actor *cityObject, g *CityItemGraph) ([]*cityObject, error) {
@@ -253,20 +237,23 @@ func applyCityHoldings(d *cityDocument, actor *cityObject, g *CityItemGraph) ([]
 		actor.unit.containerFlag = 1
 	}
 	actor.unit.containerTails = [2]uint32{g.InsertIndex, uint32(g.Accumulator)}
-	var next uint16
+	return addCityObjects(d, objects, "pack")
+}
+
+func addCityObjects(d *cityDocument, objects map[Index]*cityObject, kind string) ([]*cityObject, error) {
+	var next Index
 	for index := range d.objects {
 		next = max(next, index)
 	}
-	// Archive-local order is deterministic; no pointer or map order is an
-	// allocation input. The ordinary city writer later remints all live keys.
+	if next > MaxArchiveIndex || len(objects) > MaxArchiveIndex-int(next) {
+		return nil, fmt.Errorf("sav: current city %s exhausts object indices", kind)
+	}
+	// Archive order determines the allocation order even across class tags.
 	var added []*cityObject
-	for index := uint16(1); index != 0; index++ {
+	for _, index := range slices.Sorted(maps.Keys(objects)) {
 		o := objects[index]
-		if o == nil {
-			continue
-		}
-		if next >= 32766 {
-			return nil, fmt.Errorf("sav: current city pack exhausts object indices")
+		if o == nil || index == 0 || index > MaxArchiveIndex {
+			return nil, fmt.Errorf("sav: invalid city %s object index %d", kind, index)
 		}
 		next++
 		o.sourceIndex = next

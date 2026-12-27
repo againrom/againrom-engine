@@ -36,7 +36,7 @@ func bindCurrentPartyRecords(a *currentActionData, doc *sav.DocumentData) error 
 			bindings[b.ID] = b
 		}
 	}
-	var indices []uint16
+	var indices []archiveIndex
 	var members []*currentPartyMember
 	for _, rows := range [][]currentPartyMember{a.Party, a.Roster} {
 		seen := map[sim.EntityID]bool{}

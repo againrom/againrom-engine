@@ -299,7 +299,7 @@ func (h *formHolding) keptRecords() *secondKeptRecords { return h.s.second.keptR
 
 // member is the kept member record i is; a mission's is the hero alone.
 func (h *formHolding) member(i int) (uint16, bool) {
-	if uint16(i+1) == h.hero {
+	if archiveIndex(i+1) == h.hero {
 		return 0, true
 	}
 	if h.s.Mission != 0 || h.doc.Objects[i].Class != "Human" {
@@ -378,7 +378,7 @@ func secondUnitManaReserve(h *formHolding, i int) (uint32, bool) {
 // (R2-ENGINE-5853). A robe taken off leaves it (R2-ENGINE-6146); a change that
 // derives him counts it anew, and a hero a file or a mission gave keeps his.
 func secondNewHeroManaReserve(h *formHolding, i int) (uint32, bool) {
-	if h.s.Mission != 0 || uint16(i+1) != h.hero || len(h.s.Party) == 0 || (h.s.Party[0].Kept != nil && !h.s.Party[0].Kept.Built) || h.s.Party[0].Regeared {
+	if h.s.Mission != 0 || archiveIndex(i+1) != h.hero || len(h.s.Party) == 0 || (h.s.Party[0].Kept != nil && !h.s.Party[0].Kept.Built) || h.s.Party[0].Regeared {
 		return 0, false
 	}
 	maximum, err := savedStructureValue(&h.doc.Objects[i], "ManaMax")
@@ -398,7 +398,7 @@ func secondPartyState(h *formHolding, i int) (uint32, bool) {
 	if err != nil {
 		return 0, false
 	}
-	state, hero := binary.LittleEndian.Uint32(raw), uint16(i+1) == h.hero
+	state, hero := binary.LittleEndian.Uint32(raw), archiveIndex(i+1) == h.hero
 	if h.s.Mission == 0 {
 		return secondStoodState, state == townBuiltState && !hero
 	}

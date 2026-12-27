@@ -10,7 +10,7 @@ import (
 
 // castRecoveryActor is a Human in a book cast's recovery: action 0xd, phase
 // 7, order progress 2, the cast Spell in U64 and the remaining wait in U6C.
-func castRecoveryActor(identity, target, spell, wait uint32, spells ...uint16) sav.DocumentRecordData {
+func castRecoveryActor(identity, target, spell, wait uint32, spells ...archiveIndex) sav.DocumentRecordData {
 	r := loadedLinksActor("Human", identity, target, 0, 0, spell, 0xd, 0xc, 0, spells...)
 	mustSetRaw(&r, "U58", binary.LittleEndian.AppendUint32(nil, 7))
 	savedObjectSetValue(&r, "U6C", wait)

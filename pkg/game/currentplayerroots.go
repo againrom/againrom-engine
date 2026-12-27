@@ -25,7 +25,7 @@ func cloneCurrentPlayerRoots(src *[]SnapshotSAVGroupPlayerBinding, doc *sav.Docu
 	if len(*src) > 65535 || doc == nil {
 		return nil, fmt.Errorf("current Player roots lack bounded document")
 	}
-	roots, seen := map[uint16]bool{}, map[uint16]bool{}
+	roots, seen := map[archiveIndex]bool{}, map[archiveIndex]bool{}
 	for _, object := range doc.Players {
 		roots[object] = object != 0
 	}
@@ -41,7 +41,7 @@ func cloneCurrentPlayerRoots(src *[]SnapshotSAVGroupPlayerBinding, doc *sav.Docu
 
 func importCurrentPlayerRoots(state *SnapshotSAVDocument) error {
 	rows := []SnapshotSAVGroupPlayerBinding{}
-	seen := map[uint16]bool{}
+	seen := map[archiveIndex]bool{}
 	for _, object := range state.Document.Players {
 		if object == 0 || seen[object] {
 			continue

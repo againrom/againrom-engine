@@ -14,7 +14,7 @@ import (
 // worldEffectFamily lists the loaded records the World's original spell
 // effects reach from the World effect list, in visit order. It is empty when
 // the World holds no original spell graph and no original area.
-func worldEffectFamily(loaded *SnapshotSAVDocument, w *sim.World) ([]uint16, error) {
+func worldEffectFamily(loaded *SnapshotSAVDocument, w *sim.World) ([]archiveIndex, error) {
 	drivers := w.SavedWorldEffectDrivers()
 	if loaded == nil || loaded.Document == nil || loaded.Document.World == nil || loaded.WorldEffects == nil ||
 		w.SavedSpellGraph() == nil && (drivers == nil || len(drivers.Areas)+len(drivers.Tokens) == 0) {
@@ -23,11 +23,11 @@ func worldEffectFamily(loaded *SnapshotSAVDocument, w *sim.World) ([]uint16, err
 	return worldEffectRecords(loaded.Document)
 }
 
-func worldEffectRecords(doc *sav.DocumentData) ([]uint16, error) {
-	seen := map[uint16]bool{}
-	var order []uint16
-	var visit func(uint16) error
-	visit = func(index uint16) error {
+func worldEffectRecords(doc *sav.DocumentData) ([]archiveIndex, error) {
+	seen := map[archiveIndex]bool{}
+	var order []archiveIndex
+	var visit func(archiveIndex) error
+	visit = func(index archiveIndex) error {
 		if index == 0 || seen[index] {
 			return nil
 		}
@@ -86,7 +86,7 @@ func (b *generatedDocumentBuilder) currentWorldEffects(loaded *SnapshotSAVDocume
 	}
 	// A family whose records all retired still binds every graph node.
 	source := loaded
-	tokens := map[uint16]sim.SavedObjectToken{}
+	tokens := map[archiveIndex]sim.SavedObjectToken{}
 	if drivers != nil && len(drivers.Tokens) != 0 {
 		if len(source.WorldEffects.TokenObjects) != len(drivers.Tokens) {
 			return fmt.Errorf("world effect Token binding count differs")
@@ -97,7 +97,7 @@ func (b *generatedDocumentBuilder) currentWorldEffects(loaded *SnapshotSAVDocume
 			}
 		}
 	}
-	moved := map[uint16]uint16{}
+	moved := map[archiveIndex]archiveIndex{}
 	for _, index := range family {
 		r := cloneEffectRecord(source.Document.Objects[index-1])
 		if value, present := tokens[index]; present {
@@ -141,7 +141,7 @@ func (b *generatedDocumentBuilder) currentWorldEffects(loaded *SnapshotSAVDocume
 // holds: every node's spell and payload, and every area's identity, mode,
 // spell, cell key, common state, countdown and stage.
 func (b *generatedDocumentBuilder) projectWorldEffectTokens(meta *SnapshotSAVWorldEffects, w *sim.World) error {
-	payload := func(index uint16, p *sim.SavedEffect) error {
+	payload := func(index archiveIndex, p *sim.SavedEffect) error {
 		if index == 0 || p == nil {
 			return nil
 		}

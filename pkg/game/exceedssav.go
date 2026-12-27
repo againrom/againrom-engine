@@ -96,7 +96,7 @@ func creatureDamage(r *sav.DocumentRecordData, rows []sim.ActorNumericResidue) (
 // savedCreatureDamage is the damage pair of each Unit record of doc that a
 // living actor or a town's member stands on, by object number. A body in the
 // dead list keeps the bytes its file held.
-func savedCreatureDamage(doc *sav.DocumentData, a *currentActionData) map[uint16][2]int32 {
+func savedCreatureDamage(doc *sav.DocumentData, a *currentActionData) map[archiveIndex][2]int32 {
 	if a == nil {
 		return nil
 	}
@@ -114,7 +114,7 @@ func savedCreatureDamage(doc *sav.DocumentData, a *currentActionData) map[uint16
 			}
 		}
 	}
-	out := map[uint16][2]int32{}
+	out := map[archiveIndex][2]int32{}
 	for _, b := range a.Bindings {
 		if b.Structure || b.Missing || b.Object == 0 || int(b.Object) > len(doc.Objects) {
 			continue

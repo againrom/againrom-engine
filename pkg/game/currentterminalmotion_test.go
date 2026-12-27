@@ -32,7 +32,7 @@ func currentRemovedMotionFront(t *testing.T) *FrontEnd {
 func assertCurrentBoundTerminalMotion(t *testing.T, doc sav.DocumentData, a *currentActionData, world *sim.World) {
 	t.Helper()
 	dead := world.OriginalDeadActors()[0]
-	var object uint16
+	var object archiveIndex
 	for _, root := range doc.DeadActors {
 		if root == 0 {
 			continue
@@ -171,7 +171,7 @@ func TestCurrentBoundTerminalMotionMalformedPolicyIsAtomic(t *testing.T) {
 			case "empty-issue":
 				a.TerminalMotions[0].Issue = ""
 			case "duplicate-object-binding":
-				var other uint16
+				var other archiveIndex
 				for _, b := range a.Bindings {
 					if b.ID != a.TerminalMotions[0].Entity && !b.Missing && !b.Structure {
 						other = b.Object

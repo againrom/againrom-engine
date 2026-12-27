@@ -24,7 +24,7 @@ func TestNativeItemReferenceAbsenceUsesBoundObjectIdentity(t *testing.T) {
 			mustSetValue(&item, "F40", 0x0e01)
 			mustSetValue(&item, "F42", 1)
 			mustSetValue(&item, "T1C", 19)
-			doc := sav.DocumentData{Version: sav.DocumentDataVersion, Players: []uint16{1, 2}, Objects: []sav.DocumentRecordData{first, second, item}}
+			doc := sav.DocumentData{Version: sav.DocumentDataVersion, Players: []archiveIndex{1, 2}, Objects: []sav.DocumentRecordData{first, second, item}}
 			policy := currentOwnedObject{Object: 3, Kind: 1}
 			if err := captureCurrentItemAbsence(&doc, &policy); err != nil {
 				t.Fatal(err)
@@ -81,8 +81,8 @@ func TestNativeItemReferenceAnchorHasIndependentVersionedBytes(t *testing.T) {
 			mustSetValue(&item, "RuntimeID", 3)
 			mustSetValue(&item, "F40", 0x0e01)
 			mustSetValue(&item, "F42", 1)
-			doc := sav.DocumentData{Version: sav.DocumentDataVersion, Players: []uint16{1, 2}, Objects: []sav.DocumentRecordData{first, second, item}}
-			modes := nativeActorItemModes{playerRoots: []uint16{2, 5}, objectKeys: map[uint16]uint32{2: playerKey, 5: otherKey, 9: itemKey}}
+			doc := sav.DocumentData{Version: sav.DocumentDataVersion, Players: []archiveIndex{1, 2}, Objects: []sav.DocumentRecordData{first, second, item}}
+			modes := nativeActorItemModes{playerRoots: []archiveIndex{2, 5}, objectKeys: map[archiveIndex]uint32{2: playerKey, 5: otherKey, 9: itemKey}}
 			reference, ordinal := playerKey, uint32(1)
 			switch name {
 			case "Player renamed":

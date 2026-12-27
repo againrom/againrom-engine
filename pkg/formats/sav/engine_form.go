@@ -161,7 +161,7 @@ type ProfileKeeps struct {
 	// record's Token Identity.
 	Movers map[uint32]MoverKeep
 	// Damage is the damage base and spread of Unit records, by object number.
-	Damage map[uint16][2]int32
+	Damage map[Index][2]int32
 	// Sees answers whether Player slot viewer sees by the bodies of slot
 	// owner, the World's fog; nil sees nothing.
 	Sees func(viewer, owner uint32) bool
@@ -173,7 +173,7 @@ type ProfileKeeps struct {
 	// document's bytes.
 	BuildingPlanes func(cell uint16, static, dynamic byte) (s, d byte, held bool)
 	// Players is each Player record's own tables, by its object number.
-	Players map[uint16]PlayerKeep
+	Players map[Index]PlayerKeep
 	// SessionResults holds the result slots past the first hundred from the
 	// World's current state; nil falls back to the profile's defaults.
 	SessionResults []int32
@@ -194,7 +194,7 @@ type PlayerKeep struct {
 }
 
 // players writes each Player's tables into the members the profile names.
-func (f *documentForm) players(out *DocumentData, keeps map[uint16]PlayerKeep) error {
+func (f *documentForm) players(out *DocumentData, keeps map[Index]PlayerKeep) error {
 	if f.killBlock == "" {
 		return nil
 	}
@@ -849,7 +849,7 @@ func DocumentInProfile(data DocumentData, p *Profile, keeps ProfileKeeps) (Docum
 		p.form.sight(&out, p.session.diplomacySide, keeps.Sees)
 		for _, r := range keeps.Extra {
 			out.Objects = append(out.Objects, r)
-			out.World.Extra = append(out.World.Extra, uint16(len(out.Objects)))
+			out.World.Extra = append(out.World.Extra, Index(len(out.Objects)))
 		}
 	}
 	held := map[uint32]bool{}
@@ -866,7 +866,7 @@ func DocumentInProfile(data DocumentData, p *Profile, keeps ProfileKeeps) (Docum
 			return DocumentData{}, false, fmt.Errorf("sav: a %s record has no %s form", out.Objects[i].Class, p.Game)
 		}
 		out.Objects[i] = p.form.record(out.Objects[i], held)
-		if pair, ok := keeps.Damage[uint16(i+1)]; ok && p.damageFifteens {
+		if pair, ok := keeps.Damage[Index(i+1)]; ok && p.damageFifteens {
 			writeDamage(&out.Objects[i], pair)
 		}
 	}
@@ -908,16 +908,16 @@ func dropClassRecords(data *DocumentData, classes []string) {
 	if len(classes) == 0 {
 		return
 	}
-	next := make([]uint16, len(data.Objects)+1)
+	next := make([]Index, len(data.Objects)+1)
 	kept := data.Objects[:0]
 	for i, r := range data.Objects {
 		if !slices.Contains(classes, r.Class) {
 			kept = append(kept, r)
-			next[i+1] = uint16(len(kept))
+			next[i+1] = Index(len(kept))
 		}
 	}
 	data.Objects = kept
-	ids := func(list []uint16) {
+	ids := func(list []Index) {
 		for i, id := range list {
 			list[i] = next[id]
 		}
@@ -940,7 +940,7 @@ func dropClassRecords(data *DocumentData, classes []string) {
 	ids(data.Players)
 	ids(data.DeadActors)
 	if w := data.World; w != nil {
-		for _, list := range [][]uint16{w.Buildings, w.Effects, w.Sacks, w.Extra} {
+		for _, list := range [][]Index{w.Buildings, w.Effects, w.Sacks, w.Extra} {
 			ids(list)
 		}
 	}

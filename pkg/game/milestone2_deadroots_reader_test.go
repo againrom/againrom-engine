@@ -10,9 +10,9 @@ import (
 )
 
 type dead1163Source struct {
-	roots      []uint16                 // full counted sequence, including repeated references
+	roots      []archiveIndex           // full counted sequence, including repeated references
 	actors     []sim.OriginalDeadSource // distinct archives in first-occurrence order
-	origins    map[uint16]uint16
+	origins    map[archiveIndex]archiveIndex
 	scalars    unitScalarSet
 	actorRoots []actor1161Record
 	children   *sackByteReader
@@ -45,8 +45,8 @@ func dead1163Expected(f *sav.File, raw []byte) (dead1163Source, error) {
 	}
 	out.origins = origins
 	out.scalars, out.actorRoots, out.children = scalars, roots, children
-	byArchive := map[uint16]unit1156Record{}
-	tails := map[uint16]actor1161Record{}
+	byArchive := map[archiveIndex]unit1156Record{}
+	tails := map[archiveIndex]actor1161Record{}
 	for _, a := range scalars.records {
 		byArchive[a.archive] = a
 	}
@@ -62,7 +62,7 @@ func dead1163Expected(f *sav.File, raw []byte) (dead1163Source, error) {
 	if uint64(n)*2 > uint64(len(f.Body)-p) || uint64(n) != uint64(len(loc.RefOffs)) {
 		return out, fmt.Errorf("raw dead count%d vs located%d", n, len(loc.RefOffs))
 	}
-	seen := map[uint16]bool{}
+	seen := map[archiveIndex]bool{}
 	last := p - 1
 	for _, off := range loc.RefOffs {
 		if off < p || off <= last {
@@ -129,7 +129,7 @@ func (want dead1163Source) documentDifferences(state *SnapshotSAVDocument) []str
 	if state == nil || state.Document == nil {
 		return []string{"dead roots lack complete Document"}
 	}
-	var expected []uint16
+	var expected []archiveIndex
 	for _, archive := range want.roots {
 		index := want.origins[archive]
 		if index == 0 || int(index) > len(state.Document.Objects) {
@@ -185,7 +185,7 @@ func (want dead1163Source) liveDifferences(got []sim.OriginalDeadRecord, bodies 
 	if len(got) != len(want.actors) {
 		fail("dead distinct population%d != raw%d", len(got), len(want.actors))
 	}
-	byArchive := map[uint16]sim.OriginalDeadRecord{}
+	byArchive := map[archiveIndex]sim.OriginalDeadRecord{}
 	byNative := map[sim.EntityID]bool{}
 	live := map[sim.EntityID]sim.Entity{}
 	for _, e := range entities {
@@ -240,7 +240,7 @@ func (want dead1163Source) currentRootDifferences(state *SnapshotSAVDocument) []
 	if state == nil || state.Document == nil || len(state.Document.DeadActors) != len(want.roots) {
 		return []string{"current dead-root population differs"}
 	}
-	keys := map[uint16]uint32{}
+	keys := map[archiveIndex]uint32{}
 	for _, a := range want.actors {
 		keys[a.ArchiveIndex] = a.Identity
 	}

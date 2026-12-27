@@ -10,7 +10,7 @@ import (
 // unitResidualMapUnitsForAudit groups the records LOAD builds as entities by
 // map unit ID. Several records can share one ID: LOAD keeps duplicate source
 // map IDs as distinct actors (planOriginalActors).
-func unitResidualMapUnitsForAudit(want map[uint16]sav.ActorRecord) map[uint16][]sav.ActorRecord {
+func unitResidualMapUnitsForAudit(want map[archiveIndex]sav.ActorRecord) map[uint16][]sav.ActorRecord {
 	out := make(map[uint16][]sav.ActorRecord)
 	for _, a := range want {
 		if a.MapUnitID != 0 {
@@ -24,7 +24,7 @@ func unitResidualMapUnitsForAudit(want map[uint16]sav.ActorRecord) map[uint16][]
 // imported entity is its archive record. An entity without an archive binding,
 // as LOAD keeps an Againrom-written SAV's actors (DIV-2885), is the one record
 // carrying its map unit ID; a shared ID names no record.
-func unitResidualRecordForAudit(e sim.Entity, byArchive map[uint16]sav.ActorRecord, byMapUnit map[uint16][]sav.ActorRecord) (sav.ActorRecord, bool) {
+func unitResidualRecordForAudit(e sim.Entity, byArchive map[archiveIndex]sav.ActorRecord, byMapUnit map[uint16][]sav.ActorRecord) (sav.ActorRecord, bool) {
 	if e.SourceBinding.Class != 0 && !e.SourceBinding.Generated() {
 		a, ok := byArchive[e.SourceBinding.ArchiveIndex]
 		return a, ok
@@ -53,7 +53,7 @@ func unitResidualWantForAudit(c sav.Character) (own, load int16, sight uint8) {
 	return own, s.Load, uint8(c.Basis.Human.Fields.Sight >> 8)
 }
 
-func unitResidualRecordForTest(archive, mapUnit uint16, class string, load sav.ActorLoadState, sight uint16) sav.ActorRecord {
+func unitResidualRecordForTest(archive archiveIndex, mapUnit uint16, class string, load sav.ActorLoadState, sight uint16) sav.ActorRecord {
 	basis := &sav.ActorBasis{Class: class}
 	basis.Human.Fields.Sight = sight
 	load.Present = true
@@ -72,7 +72,7 @@ func TestUnitResidualRecordForAuditJoinsEachActorToItsOwnRecord(t *testing.T) {
 	}}
 	byArchive := archiveActorsForAudit(graph)
 	byMapUnit := unitResidualMapUnitsForAudit(byArchive)
-	for _, archive := range []uint16{642, 837, 1018} {
+	for _, archive := range []archiveIndex{642, 837, 1018} {
 		e := sim.Entity{MapUnitID: 128, SourceBinding: sim.SourceBinding{Class: 1, ArchiveIndex: archive}}
 		got, ok := unitResidualRecordForAudit(e, byArchive, byMapUnit)
 		if !ok || got.ArchiveIndex != archive {

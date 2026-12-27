@@ -293,7 +293,7 @@ func legacyBinaryBufferEncoding(w *World) []byte {
 	n += w.structureSectionLen()
 	n += w.itemStateSectionLen()
 	n += w.scriptSectionLen()
-	n += w.originalDeadSectionLen()
+	n += w.originalDeadSectionLen(false)
 	n += w.actorLoadSectionLen()
 	n += w.instanceWeightSectionLen()
 	b := make([]byte, n)
@@ -446,7 +446,7 @@ func legacyBinaryBufferEncoding(w *World) []byte {
 		encodeSpellbook(b[o+341:o+entityLenV71], e.Book)
 		b[o+454], b[o+455] = e.SecondBase, e.SecondSpread
 		b[o+456] = byte(e.CurrentProfileBasis)
-		_, _ = binary.Encode(b[o+entityLenV75:o+entityLen], binary.LittleEndian, e.SourceBinding)
+		_, _ = binary.Encode(b[o+entityLenV75:o+entityLen], binary.LittleEndian, layoutOfBinding(e.SourceBinding))
 	}
 	o := records + entityLen*len(w.entities)
 	for _, r := range w.routes {
@@ -558,7 +558,7 @@ func legacyBinaryBufferEncoding(w *World) []byte {
 	o = w.encodeItemState(b, o)
 	o = w.encodeScrolls(b, o)
 	o = w.encodeScript(b, o)
-	o = w.encodeOriginalDead(b, o)
+	o = w.encodeOriginalDead(b, o, false)
 	o = w.encodeInstanceWeights(b, o)
 	w.encodeActorLoads(b, o)
 	w.relations.encodeInto(b[len(b)-relationLen:])

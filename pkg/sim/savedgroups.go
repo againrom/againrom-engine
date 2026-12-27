@@ -10,7 +10,7 @@ import (
 // is 0 for unresolved, 1 for Player and 2 for another archive object.
 type SavedGroupReference struct {
 	Key     uint32
-	Archive uint16
+	Archive archiveIndex
 	Class   uint8
 	Owner   uint32
 }
@@ -18,7 +18,7 @@ type SavedGroupReference struct {
 // SavedGroupMember keeps unresolved archive membership visible. Entity is only
 // meaningful when Bound; zero is itself a valid native entity ID.
 type SavedGroupMember struct {
-	Archive uint16
+	Archive archiveIndex
 	Entity  EntityID
 	Bound   bool
 }
@@ -228,7 +228,7 @@ func savedGroupsFault(s *savedGroupState, entities []Entity, dead []originalDead
 	if err := savedFormationsFault(s); err != nil {
 		return err
 	}
-	ids, members, archives, orders := map[uint32]bool{}, map[EntityID]bool{}, map[uint16]bool{}, map[EntityID]bool{}
+	ids, members, archives, orders := map[uint32]bool{}, map[EntityID]bool{}, map[archiveIndex]bool{}, map[EntityID]bool{}
 	for _, g := range s.Groups {
 		if g.ID == 0 || ids[g.ID] {
 			return fmt.Errorf("sim: duplicate or zero saved Group identity %d", g.ID)

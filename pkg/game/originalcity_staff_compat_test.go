@@ -27,7 +27,7 @@ func staffCityFixture(t *testing.T, weaponName string) (*FrontEnd, Snapshot) {
 	model := cityfixture.City(false)
 	for _, obj := range model.Objects {
 		if u := obj.Unit; u != nil {
-			u.SpellbookFlag, u.SpellbookCount, u.Spells = 1, 27, make([]uint16, 26)
+			u.SpellbookFlag, u.SpellbookCount, u.Spells = 1, 27, make([]archiveIndex, 26)
 			u.Scalar1[3] = 4
 		}
 	}
@@ -44,7 +44,7 @@ func staffCityFixture(t *testing.T, weaponName string) (*FrontEnd, Snapshot) {
 	derived[14], derived[15], derived[46] = 10, 10, 1
 	model.Objects[2].Unit.Equipment[0] = 4
 	model.Objects = append(model.Objects,
-		sav.CityObjectData{Class: "Weapon", Item: &sav.CityItemData{Token: token(0x4567), Fields: fields, Derived: derived, Effects: []uint16{5}}},
+		sav.CityObjectData{Class: "Weapon", Item: &sav.CityItemData{Token: token(0x4567), Fields: fields, Derived: derived, Effects: []archiveIndex{5}}},
 		sav.CityObjectData{Class: "Effect", Effect: &sav.CityEffectData{Token: token(0x5678), Fields: effect}})
 	document, err := sav.CityFromData(model)
 	if err != nil {

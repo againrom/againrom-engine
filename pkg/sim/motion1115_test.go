@@ -421,7 +421,7 @@ func TestSavedMotion1115TypedSlotIdentityCannotBeReboundToExistingActor(t *testi
 		for i := range cells {
 			binary.LittleEndian.PutUint32(cells[i].Payload[4:], cells[i].Ground.Key)
 			if withSource {
-				w.entities[i].SourceBinding = SourceBinding{Class: 1, ArchiveIndex: uint16(i + 1), Identity: cells[i].Ground.Key}
+				w.entities[i].SourceBinding = SourceBinding{Class: 1, ArchiveIndex: archiveIndex(i + 1), Identity: cells[i].Ground.Key}
 				w.entities[i].ActorLoad = ActorLoad{Present: true, Source: SourceActor{Class: 1}}
 			}
 		}

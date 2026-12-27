@@ -625,7 +625,7 @@ func originalAttackCycle(phase, complete, action uint32, progress byte, countdow
 // (HERO-CROSSHOLD-146, HERO-CADENCE-112). A book cast that runs writes both
 // words itself; one that waits has written neither.
 func holdOrderResidues(state *SnapshotSAVDocument, w *sim.World, held map[sim.EntityID]sim.HeldOrder) error {
-	var books map[uint16]uint32
+	var books map[archiveIndex]uint32
 	if !w.ResidueOverBookCasts() {
 		books, _ = currentCastObjects(state.Document)
 	}

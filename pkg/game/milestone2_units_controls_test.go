@@ -125,7 +125,7 @@ func TestUnit1156DocumentControls(t *testing.T) {
 					case "missing-document":
 						bad.Document = nil
 					case "collapsed-equal-actors":
-						changed.origins = map[uint16]uint16{}
+						changed.origins = map[archiveIndex]archiveIndex{}
 						for archive, object := range want.origins {
 							changed.origins[archive] = object
 						}

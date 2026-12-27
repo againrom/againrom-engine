@@ -49,7 +49,7 @@ type milestoneActorPresence struct {
 	Current *struct{ NativeBasis *milestoneActorBasisMask }
 }
 
-func milestoneActorCurrentInputs(doc *sav.DocumentData) (map[uint16]*milestoneActorCurrent, error) {
+func milestoneActorCurrentInputs(doc *sav.DocumentData) (map[archiveIndex]*milestoneActorCurrent, error) {
 	transport, present, err := sav.NativeActions(doc.State)
 	if err != nil || !present {
 		return nil, err
@@ -59,7 +59,7 @@ func milestoneActorCurrentInputs(doc *sav.DocumentData) (map[uint16]*milestoneAc
 		NativeHistoryVersion uint8
 		Bindings             []struct {
 			ID                 sim.EntityID
-			Object             uint16
+			Object             archiveIndex
 			Missing, Structure bool
 		}
 		Values map[sim.EntityID]struct {
@@ -77,7 +77,7 @@ func milestoneActorCurrentInputs(doc *sav.DocumentData) (map[uint16]*milestoneAc
 	if input.Version != 1 || input.NativeHistoryVersion > 1 || len(input.Bindings) > 131072 || len(input.Actions.Actors)+len(input.Held) > 65535 {
 		return nil, fmt.Errorf("actor subject input version/population invalid")
 	}
-	objects, ids := map[uint16]bool{}, map[sim.EntityID]uint16{}
+	objects, ids := map[archiveIndex]bool{}, map[sim.EntityID]archiveIndex{}
 	for _, b := range input.Bindings {
 		if b.Structure {
 			continue
@@ -90,7 +90,7 @@ func milestoneActorCurrentInputs(doc *sav.DocumentData) (map[uint16]*milestoneAc
 			objects[b.Object] = true
 		}
 	}
-	out, seen := map[uint16]*milestoneActorCurrent{}, map[sim.EntityID]bool{}
+	out, seen := map[archiveIndex]*milestoneActorCurrent{}, map[sim.EntityID]bool{}
 	for _, rows := range [][]milestoneActorPresence{input.Actions.Actors, input.Held} {
 		for _, row := range rows {
 			object, bound := ids[row.Entity]
@@ -180,7 +180,7 @@ func milestoneActorCurrentInputs(doc *sav.DocumentData) (map[uint16]*milestoneAc
 }
 
 type milestoneActorSubjects struct {
-	byArchive    map[uint16]sim.Entity
+	byArchive    map[archiveIndex]sim.Entity
 	byID         map[sim.EntityID]sim.Entity
 	duplicateIDs map[sim.EntityID]bool
 	state        *SnapshotSAVDocument
@@ -190,7 +190,7 @@ type milestoneActorSubjects struct {
 }
 
 func newMilestoneActorSubjects(observed []sim.Entity, state *SnapshotSAVDocument, contexts ...*Mission) (*milestoneActorSubjects, []string) {
-	s := &milestoneActorSubjects{byArchive: map[uint16]sim.Entity{}, byID: map[sim.EntityID]sim.Entity{}, duplicateIDs: map[sim.EntityID]bool{}, state: state, usedIDs: map[sim.EntityID]bool{}}
+	s := &milestoneActorSubjects{byArchive: map[archiveIndex]sim.Entity{}, byID: map[sim.EntityID]sim.Entity{}, duplicateIDs: map[sim.EntityID]bool{}, state: state, usedIDs: map[sim.EntityID]bool{}}
 	var differences []string
 	if len(contexts) == 1 {
 		s.mission = contexts[0]
@@ -213,7 +213,7 @@ func newMilestoneActorSubjects(observed []sim.Entity, state *SnapshotSAVDocument
 	return s, differences
 }
 
-func (s *milestoneActorSubjects) actor(archive uint16, off int, class string, identity, runtime uint32, object uint16, current *milestoneActorCurrent) (sim.Entity, bool, bool, string) {
+func (s *milestoneActorSubjects) actor(archive archiveIndex, off int, class string, identity, runtime uint32, object archiveIndex, current *milestoneActorCurrent) (sim.Entity, bool, bool, string) {
 	if current != nil && current.Terminal != nil {
 		return sim.Entity{}, false, true, ""
 	}

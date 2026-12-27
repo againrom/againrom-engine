@@ -15,7 +15,7 @@ func targetOrderWorld(t *testing.T) *World {
 		{ID: 3, Owner: 2, X: 4, Y: 2, HP: 100, MaxHP: 100, DyingTime: 200},
 	}
 	for i := range actors {
-		actors[i].SourceBinding = SourceBinding{Class: 1, ArchiveIndex: uint16(i + 1), Identity: uint32(i + 1)}
+		actors[i].SourceBinding = SourceBinding{Class: 1, ArchiveIndex: archiveIndex(i + 1), Identity: uint32(i + 1)}
 		actors[i].ActorLoad = ActorLoad{Present: true, Source: SourceActor{Class: 1}}
 	}
 	w := mustWorld(t, 7, Bounds{Width: 8, Height: 8}, actors)

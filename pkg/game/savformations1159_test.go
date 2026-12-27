@@ -76,7 +76,7 @@ func savedFormationLiteral(t *testing.T, f *FrontEnd) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i, index := range []uint16{doc.Players[0], doc.Players[3]} {
+	for i, index := range []archiveIndex{doc.Players[0], doc.Players[3]} {
 		p := &doc.Objects[index-1]
 		newGroupSetValue1115(t, p, "Slot", uint32(2-i))
 		newGroupSetValue1115(t, p, "SlotAgain", uint32(2-i))
@@ -123,7 +123,7 @@ func formation1159Initial(t *testing.T, raw []byte, f *FrontEnd) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bySource := map[uint16]*player1154Raw{}
+	bySource := map[archiveIndex]*player1154Raw{}
 	// Object locations give structural identity only. Expected fields and byte31
 	// were read independently from original Body, before any Snapshot projection.
 	for _, loc := range locations {
@@ -142,7 +142,7 @@ func formation1159Initial(t *testing.T, raw []byte, f *FrontEnd) {
 	}
 	// Independent source root order and exact object-origin bridge; neither
 	// natural identifier agreement nor the projected DTO supplies expected mode.
-	seen := map[uint16]bool{}
+	seen := map[archiveIndex]bool{}
 	at := 0
 	for _, index := range want.roots {
 		if index == 0 || seen[index] {

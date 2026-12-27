@@ -11,7 +11,7 @@ import (
 
 // loadedLinksActor is an actor record with the order words and action links
 // the loaded-link carry reads.
-func loadedLinksActor(class string, identity, u5c, u60, u61, u64, action, state uint32, inner byte, spells ...uint16) sav.DocumentRecordData {
+func loadedLinksActor(class string, identity, u5c, u60, u61, u64, action, state uint32, inner byte, spells ...archiveIndex) sav.DocumentRecordData {
 	order := make([]byte, 148)
 	order[8] = inner
 	r := sav.DocumentRecordData{Class: class,

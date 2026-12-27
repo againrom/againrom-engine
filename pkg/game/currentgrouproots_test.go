@@ -226,7 +226,7 @@ func TestCurrentActorRootKeepsExactEqualSlotOwners(t *testing.T) {
 		mustSetValue(&left, "This", 100)
 		mustSetValue(&right, "This", 200)
 		mustSetValue(&actor, "Reference", 200)
-		state := &SnapshotSAVDocument{Document: &sav.DocumentData{Players: []uint16{1, 0, 1, 2}, Objects: []sav.DocumentRecordData{left, right, actor}},
+		state := &SnapshotSAVDocument{Document: &sav.DocumentData{Players: []archiveIndex{1, 0, 1, 2}, Objects: []sav.DocumentRecordData{left, right, actor}},
 			Actors: []SnapshotSAVActor{{EntityID: 0, ObjectIndex: 3}}, GroupBindings: &SnapshotSAVGroupBindings{Version: 1, PlayersPresent: true,
 				Players: []SnapshotSAVGroupPlayerBinding{{ID: 7, ObjectIndex: 1}, {ID: 9, ObjectIndex: 2}}}}
 		w, err := sim.NewWorld(1, sim.Bounds{Width: 8, Height: 8}, sim.ModeCanonical, nil, []sim.Entity{{ID: 0, X: 2, Y: 2, Owner: 1, HP: 10, MaxHP: 10}})
@@ -239,7 +239,7 @@ func TestCurrentActorRootKeepsExactEqualSlotOwners(t *testing.T) {
 	if err := appendCurrentActorRoots(s, w); err != nil {
 		t.Fatal(err)
 	}
-	if len(s.Document.Objects[0].Groups) != 0 || len(s.Document.Objects[1].Groups) != 1 || len(s.GroupBindings.Groups) != 1 || s.GroupBindings.Groups[0].ContainerID != 9 || !slices.Equal(s.Document.Players, []uint16{1, 0, 1, 2}) {
+	if len(s.Document.Objects[0].Groups) != 0 || len(s.Document.Objects[1].Groups) != 1 || len(s.GroupBindings.Groups) != 1 || s.GroupBindings.Groups[0].ContainerID != 9 || !slices.Equal(s.Document.Players, []archiveIndex{1, 0, 1, 2}) {
 		t.Fatal("equal-slot Players were merged or the wrong owner was chosen", s.GroupBindings)
 	}
 	for _, tc := range []struct {

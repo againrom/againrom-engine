@@ -41,7 +41,7 @@ type CorpseWords struct {
 // ActorCurrentProfiles traverses the complete, exact shared archive, including
 // every Player and repeated/null group references. Values are detached. A late
 // malformed object returns no partial projection (SAV-HUMLOAD-445).
-func (f *File) ActorCurrentProfiles(current ...uint16) ([]ActorCurrent, error) {
+func (f *File) ActorCurrentProfiles(current ...Index) ([]ActorCurrent, error) {
 	doc, _, err := f.exactDocument()
 	if err != nil {
 		return nil, err
@@ -55,7 +55,7 @@ func (f *File) ActorCurrentProfiles(current ...uint16) ([]ActorCurrent, error) {
 
 // CorpseProfiles are the profiles of the dead list's corpses outside the
 // population of ActorCurrentProfiles, each with its CorpseWords.
-func (f *File) CorpseProfiles(current ...uint16) ([]ActorCurrent, error) {
+func (f *File) CorpseProfiles(current ...Index) ([]ActorCurrent, error) {
 	doc, _, err := f.exactDocument()
 	if err != nil {
 		return nil, err
@@ -123,7 +123,7 @@ func (doc *document) withCorpses(population []*Record) []*Record {
 	return population
 }
 
-func (f *File) playerActors(current []uint16) ([]*Record, error) {
+func (f *File) playerActors(current []Index) ([]*Record, error) {
 	if f == nil {
 		return nil, fmt.Errorf("sav: actors require a save")
 	}
@@ -134,7 +134,7 @@ func (f *File) playerActors(current []uint16) ([]*Record, error) {
 	return doc.playerActors(current)
 }
 
-func (doc *document) playerActors(current []uint16) ([]*Record, error) {
+func (doc *document) playerActors(current []Index) ([]*Record, error) {
 	seen := make(map[*Record]bool)
 	var out []*Record
 	for _, actor := range currentActorRecords(doc.players, current, doc.dead) {

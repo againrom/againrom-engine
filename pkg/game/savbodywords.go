@@ -91,7 +91,7 @@ func loadedBodyReference(state, loaded *SnapshotSAVDocument, r *sav.DocumentReco
 	if err != nil || target == 0 {
 		return 0
 	}
-	entity := map[uint16]bool{}
+	entity := map[archiveIndex]bool{}
 	for _, a := range state.Actors {
 		if !a.Retired {
 			entity[a.ObjectIndex] = true
@@ -126,7 +126,7 @@ func loadedDeadRoot(r *sav.DocumentRecordData, loaded *SnapshotSAVDocument) *sav
 	if err != nil || key == 0 {
 		return nil
 	}
-	var found uint16
+	var found archiveIndex
 	for _, root := range doc.DeadActors {
 		if root == 0 || int(root) > len(doc.Objects) {
 			continue

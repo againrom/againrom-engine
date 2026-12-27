@@ -37,7 +37,7 @@ func TestReleaseCurrentPartyOrdinaryWireWins(t *testing.T) {
 	if err != nil || a == nil || len(a.Party) != 1 {
 		t.Fatal("missing current party binding", err)
 	}
-	var index uint16
+	var index archiveIndex
 	for _, b := range a.Bindings {
 		if b.ID == a.Party[0].Entity && !b.Structure && !b.Missing {
 			index = b.Object
@@ -156,7 +156,7 @@ func TestReleaseCurrentPartyWeaponWireWins(t *testing.T) {
 	if err != nil || a == nil || len(a.Party) != 1 || a.Party[0].Member != nil || a.Party[0].Policy == nil || a.Party[0].Weapon == nil || a.Party[0].Weapon.Fallback != nil {
 		t.Fatal("current held weapon retained in supplement", err)
 	}
-	var actor uint16
+	var actor archiveIndex
 	for _, b := range a.Bindings {
 		if b.ID == a.Party[0].Entity && !b.Structure && !b.Missing {
 			actor = b.Object

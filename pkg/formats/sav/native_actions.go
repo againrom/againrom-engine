@@ -23,7 +23,7 @@ func SetNativeActions(state *DocumentStateData, value []byte) error {
 
 // Registry continuation addresses are part of the document graph. Relocate
 // only those addresses; action values and carrier-local labels are opaque.
-func remapNativeActionObjects(state *DocumentStateData, permutation []uint16) error {
+func remapNativeActionObjects(state *DocumentStateData, permutation []Index) error {
 	return remapNativeActionObjectsMode(state, permutation, false)
 }
 
@@ -32,11 +32,11 @@ func remapNativeActionObjects(state *DocumentStateData, permutation []uint16) er
 // item (for example, a sale) while retaining the rest of the current-state
 // supplement. Ownership rows for that retired item are then absent state, not
 // a malformed continuation; all other retired-object rules remain strict.
-func remapNativeActionObjectsForCity(state *DocumentStateData, permutation []uint16) error {
+func remapNativeActionObjectsForCity(state *DocumentStateData, permutation []Index) error {
 	return remapNativeActionObjectsMode(state, permutation, true)
 }
 
-func remapNativeActionObjectsMode(state *DocumentStateData, permutation []uint16, dropRetiredOwnership bool) error {
+func remapNativeActionObjectsMode(state *DocumentStateData, permutation []Index, dropRetiredOwnership bool) error {
 	data, present, err := nativeActionsView(*state)
 	if err != nil || !present {
 		return err
@@ -83,7 +83,7 @@ func remapNativeActionObjectsMode(state *DocumentStateData, permutation []uint16
 		}
 		next := make([]map[string]json.RawMessage, 0, len(rows))
 		for _, row := range rows {
-			var object uint16
+			var object Index
 			if err := json.Unmarshal(row["Object"], &object); err != nil || int(object) >= len(permutation) {
 				return fmt.Errorf("sav: current action object exceeds remap")
 			}
@@ -100,7 +100,7 @@ func remapNativeActionObjectsMode(state *DocumentStateData, permutation []uint16
 				if current == 0 {
 					continue
 				}
-				var player uint16
+				var player Index
 				if err := json.Unmarshal(row["Player"], &player); err != nil || int(player) >= len(permutation) {
 					return fmt.Errorf("sav: current actor Group exceeds remap")
 				}
@@ -118,7 +118,7 @@ func remapNativeActionObjectsMode(state *DocumentStateData, permutation []uint16
 				continue
 			}
 			if name == "EffectWidths" {
-				var actor uint16
+				var actor Index
 				if err := json.Unmarshal(row["Actor"], &actor); err != nil || actor == 0 || int(actor) >= len(permutation) {
 					return fmt.Errorf("sav: current effect width actor exceeds remap")
 				}
@@ -131,7 +131,7 @@ func remapNativeActionObjectsMode(state *DocumentStateData, permutation []uint16
 				if current == 0 {
 					continue
 				}
-				var caster uint16
+				var caster Index
 				if err := json.Unmarshal(row["Caster"], &caster); err != nil || int(caster) >= len(permutation) {
 					return fmt.Errorf("sav: current spell caster exceeds remap")
 				}
@@ -188,7 +188,7 @@ func remapNativeActionObjectsMode(state *DocumentStateData, permutation []uint16
 	return nil
 }
 
-func remapPendingCommandObjects(raw json.RawMessage, permutation []uint16) (json.RawMessage, error) {
+func remapPendingCommandObjects(raw json.RawMessage, permutation []Index) (json.RawMessage, error) {
 	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
 		return raw, nil
 	}
@@ -201,7 +201,7 @@ func remapPendingCommandObjects(raw json.RawMessage, permutation []uint16) (json
 		if err := json.Unmarshal(raw, &binding); err != nil {
 			return nil, fmt.Errorf("sav: invalid pending endpoint")
 		}
-		var object uint16
+		var object Index
 		var missing bool
 		if err := json.Unmarshal(binding["Object"], &object); err != nil || int(object) >= len(permutation) {
 			return nil, fmt.Errorf("sav: pending endpoint exceeds remap")
@@ -262,15 +262,15 @@ type nativeRemapEntry struct {
 
 const nativeRemapEntries = 8
 
-func remapPermutationKey(permutation []uint16) string {
-	b := make([]byte, 2*len(permutation))
+func remapPermutationKey(permutation []Index) string {
+	b := make([]byte, 4*len(permutation))
 	for i, v := range permutation {
-		binary.LittleEndian.PutUint16(b[2*i:], v)
+		binary.LittleEndian.PutUint32(b[4*i:], v)
 	}
 	return string(b)
 }
 
-func (m *nativeRemapMemo) lookup(in []byte, permutation []uint16, drop bool) ([]byte, bool) {
+func (m *nativeRemapMemo) lookup(in []byte, permutation []Index, drop bool) ([]byte, bool) {
 	key := remapPermutationKey(permutation)
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -282,7 +282,7 @@ func (m *nativeRemapMemo) lookup(in []byte, permutation []uint16, drop bool) ([]
 	return nil, false
 }
 
-func (m *nativeRemapMemo) store(in []byte, permutation []uint16, drop bool, out []byte) {
+func (m *nativeRemapMemo) store(in []byte, permutation []Index, drop bool, out []byte) {
 	e := nativeRemapEntry{in: string(in), permutation: remapPermutationKey(permutation), drop: drop, out: bytes.Clone(out)}
 	m.mu.Lock()
 	defer m.mu.Unlock()

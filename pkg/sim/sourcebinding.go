@@ -10,7 +10,7 @@ import (
 // is not represented here and no incoming AI continuation is implied.
 type SourceBinding struct {
 	Class                                    uint8 // 1..3 imported; 4 generated Unit; 5 generated Human
-	ArchiveIndex                             uint16
+	ArchiveIndex                             archiveIndex
 	Identity, RuntimeID                      uint32
 	TokenRow                                 uint16 // byte form: the low byte; tokenRowFormVersion: the high byte
 	TypeID                                   uint16
@@ -86,7 +86,7 @@ func (s SourceBinding) Validate(e Entity) error {
 }
 
 func sourceBindingsFault(entities []Entity) error {
-	indices, keys := map[uint16]bool{}, map[uint32]bool{}
+	indices, keys := map[archiveIndex]bool{}, map[uint32]bool{}
 	for _, e := range entities {
 		s := e.SourceBinding
 		if err := s.Validate(e); err != nil {

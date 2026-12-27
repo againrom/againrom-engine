@@ -89,7 +89,7 @@ func TestPendingGoldCommandSurvivesValidationAndProjection(t *testing.T) {
 	if err := validateSnapshotPending(q); err != nil {
 		t.Fatal(err)
 	}
-	cur, err := projectCurrentPending(SnapshotResidue{PendingQueue: q}, map[sim.EntityID]uint16{}, map[sim.EntityID]uint16{})
+	cur, err := projectCurrentPending(SnapshotResidue{PendingQueue: q}, map[sim.EntityID]archiveIndex{}, map[sim.EntityID]archiveIndex{})
 	if err != nil {
 		t.Fatal(err)
 	}

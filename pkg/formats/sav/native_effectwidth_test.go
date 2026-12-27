@@ -11,11 +11,11 @@ func TestCurrentEffectWidthAddressesRelocateAndRetire(t *testing.T) {
 	if err := SetNativeActions(&state, []byte(payload)); err != nil {
 		t.Fatal(err)
 	}
-	if err := remapNativeActionObjects(&state, []uint16{0, 3, 1}); err != nil {
+	if err := remapNativeActionObjects(&state, []Index{0, 3, 1}); err != nil {
 		t.Fatal(err)
 	}
 	requireActionPayload(t, state, `{"Version":1,"EffectWidths":[{"Object":3,"Actor":1,"Spell":20,"Wire":40000,"Lift":65536,"Anchor":[3,4]}]}`)
-	for _, permutation := range [][]uint16{{0, 1, 2, 0}, {0, 0, 2, 1}} {
+	for _, permutation := range [][]Index{{0, 1, 2, 0}, {0, 0, 2, 1}} {
 		copy := state
 		if err := remapNativeActionObjects(&copy, permutation); err != nil {
 			t.Fatal(err)
@@ -36,7 +36,7 @@ func TestCurrentEffectWidthAddressErrorsAreAtomic(t *testing.T) {
 			t.Fatal(err)
 		}
 		before, _, _ := NativeActions(state)
-		if err := remapNativeActionObjects(&state, []uint16{0, 1}); err == nil {
+		if err := remapNativeActionObjects(&state, []Index{0, 1}); err == nil {
 			t.Fatal("invalid width address accepted")
 		}
 		after, _, _ := NativeActions(state)

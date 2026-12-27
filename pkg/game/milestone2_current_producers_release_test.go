@@ -210,7 +210,7 @@ func actorProducer1162Differences(w *sim.World, state *SnapshotSAVDocument) []st
 	for _, e := range w.Entities() {
 		entities[e.ID] = e
 	}
-	seenActors, seenObjects := map[sim.EntityID]bool{}, map[uint16]bool{}
+	seenActors, seenObjects := map[sim.EntityID]bool{}, map[archiveIndex]bool{}
 	for _, binding := range state.Actors {
 		if binding.Retired {
 			continue

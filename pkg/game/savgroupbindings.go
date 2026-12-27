@@ -28,7 +28,7 @@ type SnapshotSAVGroupBindings struct {
 
 type SnapshotSAVGroupPlayerBinding struct {
 	ID          uint32
-	ObjectIndex uint16
+	ObjectIndex archiveIndex
 	Constructed bool `json:",omitempty"`
 }
 
@@ -46,7 +46,7 @@ func nativeSavedPlayerBindings(bindings *SnapshotSAVGroupBindings) []SnapshotSAV
 // registry identity; PlayerObject and InlineIndex identify the exact container.
 type SnapshotSAVGroupBinding struct {
 	ID               uint32
-	PlayerObject     uint16
+	PlayerObject     archiveIndex
 	InlineIndex      uint32
 	Reference, Owner SnapshotSAVGroupReferenceBinding
 	ContainerID      uint32
@@ -57,7 +57,7 @@ type SnapshotSAVGroupBinding struct {
 // ObjectIndex records the resolved object, never a cast of Key or owner slot.
 // The source key/class/owner tuple detects changed native reference authority.
 type SnapshotSAVGroupReferenceBinding struct {
-	ObjectIndex uint16
+	ObjectIndex archiveIndex
 	Key         uint32
 	Class       uint8
 	Owner       uint32
@@ -69,9 +69,9 @@ type SnapshotSAVGroupReferenceBinding struct {
 // independently assigned ObjectIndex; transient import-origin rows are dropped.
 type SnapshotSAVGroupMemberBinding struct {
 	EntityID         sim.EntityID
-	UnresolvedHandle uint16
+	UnresolvedHandle archiveIndex
 	Bound            bool
-	ObjectIndex      uint16
+	ObjectIndex      archiveIndex
 }
 
 func savedGroupMemberCompare(a, b SnapshotSAVGroupMemberBinding) int {
@@ -100,7 +100,7 @@ func cloneSavedGroupBindings(src *SnapshotSAVGroupBindings, doc *sav.DocumentDat
 	if doc == nil || src.Version != 1 || len(src.Unavailable) > 4096 || strings.ContainsRune(src.Unavailable, '\x00') || len(src.Members) > len(doc.Objects) {
 		return nil, fmt.Errorf("saved SAV Group bindings have invalid version or bounds")
 	}
-	roots := make(map[uint16]bool)
+	roots := make(map[archiveIndex]bool)
 	groupCount := 0
 	for _, index := range doc.Players {
 		if index == 0 || roots[index] {
@@ -120,7 +120,7 @@ func cloneSavedGroupBindings(src *SnapshotSAVGroupBindings, doc *sav.DocumentDat
 		return nil, err
 	}
 	type site struct {
-		player uint16
+		player archiveIndex
 		inline uint32
 	}
 	seenSites := make(map[site]bool, len(src.Groups))
@@ -179,11 +179,11 @@ func cloneSavedGroupBindings(src *SnapshotSAVGroupBindings, doc *sav.DocumentDat
 			}
 		}
 	}
-	actorObjects := make(map[sim.EntityID]uint16, len(actors))
+	actorObjects := make(map[sim.EntityID]archiveIndex, len(actors))
 	for _, a := range actors {
 		actorObjects[a.EntityID] = a.ObjectIndex
 	}
-	seenObjects := make(map[uint16]bool, len(src.Members))
+	seenObjects := make(map[archiveIndex]bool, len(src.Members))
 	for i, m := range src.Members {
 		if m.ObjectIndex == 0 || int(m.ObjectIndex) > len(doc.Objects) || seenObjects[m.ObjectIndex] || i > 0 && savedGroupMemberCompare(src.Members[i-1], m) >= 0 || m.Bound && m.UnresolvedHandle != 0 || !m.Bound && (m.UnresolvedHandle == 0 || m.EntityID != 0) {
 			return nil, fmt.Errorf("saved SAV Group bindings have ambiguous member")
@@ -201,8 +201,8 @@ func cloneSavedGroupBindings(src *SnapshotSAVGroupBindings, doc *sav.DocumentDat
 	return savedMetaClone(src)
 }
 
-func savedGroupPlayerObjects(src *SnapshotSAVGroupBindings, doc *sav.DocumentData, roots map[uint16]bool) (map[uint32]uint16, error) {
-	players := make(map[uint32]uint16)
+func savedGroupPlayerObjects(src *SnapshotSAVGroupBindings, doc *sav.DocumentData, roots map[archiveIndex]bool) (map[uint32]archiveIndex, error) {
+	players := make(map[uint32]archiveIndex)
 	if !src.PlayersPresent {
 		if len(src.Players) != 0 {
 			return nil, fmt.Errorf("saved SAV absent Player registry has bindings")
@@ -212,8 +212,8 @@ func savedGroupPlayerObjects(src *SnapshotSAVGroupBindings, doc *sav.DocumentDat
 	if len(src.Players) != len(roots) {
 		return nil, fmt.Errorf("saved SAV Player bindings do not cover distinct roots")
 	}
-	seen := make(map[uint16]bool, len(src.Players))
-	var orderedRoots []uint16
+	seen := make(map[archiveIndex]bool, len(src.Players))
+	var orderedRoots []archiveIndex
 	for _, index := range doc.Players {
 		if index != 0 && !seen[index] {
 			orderedRoots = append(orderedRoots, index)
@@ -312,7 +312,7 @@ func validateSavedGroupBindingWorld(state *SnapshotSAVDocument, world *sim.World
 	return nil
 }
 
-func importSavedGroupBindings(doc *sav.DocumentData, world *sim.World, byArchive map[uint16]uint16) (*SnapshotSAVGroupBindings, error) {
+func importSavedGroupBindings(doc *sav.DocumentData, world *sim.World, byArchive map[archiveIndex]archiveIndex) (*SnapshotSAVGroupBindings, error) {
 	groups, _, present := world.SavedGroups()
 	if !present {
 		return nil, nil
@@ -324,7 +324,7 @@ func importSavedGroupBindings(doc *sav.DocumentData, world *sim.World, byArchive
 	for _, g := range groups {
 		byID[g.ID] = g
 	}
-	seenPlayers := make(map[uint16]bool)
+	seenPlayers := make(map[archiveIndex]bool)
 	ordinal := uint32(0)
 	bindRef := func(ref sim.SavedGroupReference) (SnapshotSAVGroupReferenceBinding, error) {
 		bound := SnapshotSAVGroupReferenceBinding{Key: ref.Key, Class: ref.Class, Owner: ref.Owner}

@@ -211,7 +211,7 @@ func assertCurrentSignedPoolBoundary(t *testing.T, live *FrontEnd, raw []byte, i
 			if !present || lift < 0 {
 				t.Fatal("signed Mana lacks its exact ordinary anchor")
 			}
-			var object uint16
+			var object archiveIndex
 			for _, binding := range a.Bindings {
 				if binding.ID == id && !binding.Structure && !binding.Missing {
 					object = binding.Object

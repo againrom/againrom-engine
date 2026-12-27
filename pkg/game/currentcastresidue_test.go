@@ -25,7 +25,7 @@ func TestCurrentFirstGameBookCompletionIsNotAnIdleOrderResidue(t *testing.T) {
 			doc := sav.DocumentData{Objects: []sav.DocumentRecordData{
 				{Class: "Human", Values: []sav.DocumentValueData{{Name: "U136", Value: 1}, {Name: "U6C", Value: 0}},
 					Raw:      []sav.DocumentRawData{{Name: "U58", Bytes: make([]byte, 4)}, {Name: "U158", Bytes: make([]byte, 148)}},
-					RefSlots: []sav.DocumentRefsData{{Name: "Spells", Objects: []uint16{2}}}},
+					RefSlots: []sav.DocumentRefsData{{Name: "Spells", Objects: []archiveIndex{2}}}},
 				{Class: "Spell", Values: []sav.DocumentValueData{{Name: "This", Value: 123}}},
 			}}
 			if tc.current {

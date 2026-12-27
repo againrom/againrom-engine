@@ -67,7 +67,7 @@ func nativeSubjectCold(t *testing.T, source *FrontEnd, raw []byte) *FrontEnd {
 	return f
 }
 
-func nativeSubjectRead(t *testing.T, raw []byte) ([]actor1161Record, *sackByteReader, map[uint16]uint16, unit1158Set) {
+func nativeSubjectRead(t *testing.T, raw []byte) ([]actor1161Record, *sackByteReader, map[archiveIndex]archiveIndex, unit1158Set) {
 	t.Helper()
 	file, err := sav.Open(raw)
 	if err != nil {

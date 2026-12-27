@@ -16,16 +16,16 @@ func TestNewCityStateDataBuildsAValidCityAcceptedByCityFromData(t *testing.T) {
 		Token: cityTestToken(identity, owner, 0), RawA6: make([]byte, 24), RawBE: make([]byte, 22),
 		Raw114: make([]byte, 24), RawD4: make([]byte, 64), Raw154: make([]byte, 180), Raw158: make([]byte, 148),
 		Scalar1: make([]byte, 19), Name: "Hero", Scalar2: make([]byte, 55),
-		ScalarTail: make([]byte, 17), XP: make([]byte, 24), Equipment: make([]uint16, 13),
+		ScalarTail: make([]byte, 17), XP: make([]byte, 24), Equipment: make([]Index, 13),
 	}
 	data := CityData{
 		Version: CityDataVersion, FileVersion: MinVersion, Head: [13]uint32{12: 2},
-		PlayerList: 1, Players: []uint16{1}, Marker: GeneratedCityMarker,
+		PlayerList: 1, Players: []Index{1}, Marker: GeneratedCityMarker,
 		TrailerState: make([]byte, generatedCityTrailerLen),
 		Objects: []CityObjectData{
 			{Class: "Player", Player: &CityPlayerData{
 				Name: "Player", Fixed: fixed, Raw32: make([]byte, 32),
-				Groups: []CityGroupData{{Raw80: make([]byte, 80), F44: owner, Actors: []uint16{2}}},
+				Groups: []CityGroupData{{Raw80: make([]byte, 80), F44: owner, Actors: []Index{2}}},
 			}},
 			{Class: "Human", Unit: &unit},
 		},
@@ -78,16 +78,16 @@ func TestNewCityStateDataRejectsNoStartingHeroAtTheDTOBoundary(t *testing.T) {
 		Token: cityTestToken(identity, owner, 0), RawA6: make([]byte, 24), RawBE: make([]byte, 22),
 		Raw114: make([]byte, 24), RawD4: make([]byte, 64), Raw154: make([]byte, 180), Raw158: make([]byte, 148),
 		Scalar1: make([]byte, 19), Name: "Hero", Scalar2: make([]byte, 55),
-		ScalarTail: make([]byte, 17), XP: make([]byte, 24), Equipment: make([]uint16, 13),
+		ScalarTail: make([]byte, 17), XP: make([]byte, 24), Equipment: make([]Index, 13),
 	}
 	data := CityData{
 		Version: CityDataVersion, FileVersion: MinVersion, Head: [13]uint32{12: 2},
-		PlayerList: 1, Players: []uint16{1}, Marker: GeneratedCityMarker,
+		PlayerList: 1, Players: []Index{1}, Marker: GeneratedCityMarker,
 		TrailerState: make([]byte, generatedCityTrailerLen),
 		Objects: []CityObjectData{
 			{Class: "Player", Player: &CityPlayerData{
 				Name: "Player", Fixed: fixed, Raw32: make([]byte, 32),
-				Groups: []CityGroupData{{Raw80: make([]byte, 80), F44: owner, Actors: []uint16{2}}},
+				Groups: []CityGroupData{{Raw80: make([]byte, 80), F44: owner, Actors: []Index{2}}},
 			}},
 			{Class: "Human", Unit: &unit},
 		},

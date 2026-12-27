@@ -9,7 +9,7 @@ import (
 )
 
 type currentWorldEffectToken struct {
-	Object uint16
+	Object archiveIndex
 	Value  *sim.SavedObjectToken `json:",omitempty"`
 	Wire   *sim.SavedObjectToken `json:",omitempty"`
 }
@@ -83,13 +83,13 @@ func restoreCurrentWorldEffectTokens(ms *Mission, a *currentActionData) error {
 		d = &sim.SavedWorldEffects{}
 	}
 	d.Tokens = nil
-	var objects []uint16
-	seen := map[uint16]bool{}
+	var objects []archiveIndex
+	seen := map[archiveIndex]bool{}
 	family, err := worldEffectRecords(ms.savedDocument.Document)
 	if err != nil {
 		return err
 	}
-	allowed := map[uint16]bool{}
+	allowed := map[archiveIndex]bool{}
 	for _, object := range family {
 		allowed[object] = true
 	}

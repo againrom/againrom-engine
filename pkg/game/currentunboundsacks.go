@@ -9,8 +9,8 @@ import (
 
 // Unregistered ground items still have exact ordinary Sack/Contents addresses.
 // Their absent native IDs do not suppress the ordinary value reader.
-func currentUnboundSackValues(doc *sav.DocumentData, rows []currentOwnedObject, items map[uint16]sim.ItemStack) ([]sim.Sack, error) {
-	objects := map[uint16]bool{}
+func currentUnboundSackValues(doc *sav.DocumentData, rows []currentOwnedObject, items map[archiveIndex]sim.ItemStack) ([]sim.Sack, error) {
+	objects := map[archiveIndex]bool{}
 	for _, row := range rows {
 		if row.Kind == 4 && row.ID == 0 && row.Object != 0 {
 			objects[row.Object] = true

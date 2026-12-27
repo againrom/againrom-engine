@@ -16,7 +16,7 @@ import (
 // structural starts and the identity-only archive/DTO permutation come from
 // production. No decoded block, ActorHoldings or imported population is expected.
 type unitCombatRecord struct {
-	archive           uint16
+	archive           archiveIndex
 	class             string
 	off               int
 	identity, runtime uint32
@@ -32,7 +32,7 @@ type unitCombatRecord struct {
 
 type unit1158Set struct {
 	records []unitCombatRecord
-	origins map[uint16]uint16
+	origins map[archiveIndex]archiveIndex
 }
 
 var unit1158Blocks = [...]struct {
@@ -68,8 +68,8 @@ func readUnitCombatExpected(f *sav.File, source []byte) (unit1158Set, error) {
 }
 
 func unit1158Read(body []byte, locations []sav.DocumentActorLocation, objects []sav.DocumentObjectLocation, origins []sav.DocumentObjectOrigin) (unit1158Set, error) {
-	out := unit1158Set{origins: map[uint16]uint16{}}
-	all, pending := map[uint16]sav.DocumentObjectLocation{}, map[uint16]sav.DocumentObjectLocation{}
+	out := unit1158Set{origins: map[archiveIndex]archiveIndex{}}
+	all, pending := map[archiveIndex]sav.DocumentObjectLocation{}, map[archiveIndex]sav.DocumentObjectLocation{}
 	for _, object := range objects {
 		if object.ArchiveIndex == 0 || all[object.ArchiveIndex].ArchiveIndex != 0 {
 			return out, fmt.Errorf("duplicate/zero tagged archive %d", object.ArchiveIndex)
@@ -82,7 +82,7 @@ func unit1158Read(body []byte, locations []sav.DocumentActorLocation, objects []
 	if len(origins) != len(objects) {
 		return out, fmt.Errorf("origin population %d, raw tagged population %d", len(origins), len(objects))
 	}
-	reverse := map[uint16]bool{}
+	reverse := map[archiveIndex]bool{}
 	for _, origin := range origins {
 		if all[origin.ArchiveIndex].ArchiveIndex == 0 || origin.ObjectIndex == 0 || int(origin.ObjectIndex) > len(objects) || out.origins[origin.ArchiveIndex] != 0 || reverse[origin.ObjectIndex] {
 			return out, fmt.Errorf("non-bijective origin archive %d -> DTO %d", origin.ArchiveIndex, origin.ObjectIndex)
@@ -145,7 +145,7 @@ func (want unit1158Set) documentDifferences(state *SnapshotSAVDocument) []string
 	if population != len(want.records) || len(state.Document.Objects) != len(want.origins) {
 		differences = append(differences, fmt.Sprintf("retained population actors/objects %d/%d, raw %d/%d", population, len(state.Document.Objects), len(want.records), len(want.origins)))
 	}
-	seen := map[uint16]bool{}
+	seen := map[archiveIndex]bool{}
 	for _, r := range want.records {
 		index := want.origins[r.archive]
 		prefix := fmt.Sprintf("archive %d %s", r.archive, r.class)

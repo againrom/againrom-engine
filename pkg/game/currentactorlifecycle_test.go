@@ -11,32 +11,32 @@ import (
 )
 
 func TestCurrentActorRetirementClosure(t *testing.T) {
-	record := func(children ...uint16) sav.DocumentRecordData {
+	record := func(children ...archiveIndex) sav.DocumentRecordData {
 		return sav.DocumentRecordData{RefSlots: []sav.DocumentRefsData{{Name: "children", Objects: children}}}
 	}
-	doc := sav.DocumentData{Players: []uint16{1}, Objects: []sav.DocumentRecordData{
+	doc := sav.DocumentData{Players: []archiveIndex{1}, Objects: []sav.DocumentRecordData{
 		record(2), record(5), record(4, 5, 6), record(3), record(), record(7), record(), record(),
 	}}
 	// 3/4 are an exclusive retired cycle; 5 is shared with a live root.
 	// 6/7 model an active reserved item and child; 8 is an unrelated orphan.
-	got, err := retiredActorClosure(&doc, []uint16{3}, []uint16{6})
-	if err != nil || !slices.Equal(got, []uint16{3, 4}) {
+	got, err := retiredActorClosure(&doc, []archiveIndex{3}, []archiveIndex{6})
+	if err != nil || !slices.Equal(got, []archiveIndex{3, 4}) {
 		t.Fatal("retired closure changed shared, reserved or unrelated objects", got, err)
 	}
-	doc.DeadActors = []uint16{3}
-	if got, err := retiredActorClosure(&doc, []uint16{3}, nil); err != nil || len(got) != 0 {
+	doc.DeadActors = []archiveIndex{3}
+	if got, err := retiredActorClosure(&doc, []archiveIndex{3}, nil); err != nil || len(got) != 0 {
 		t.Fatal("held corpse graph retired", got, err)
 	}
 	doc.DeadActors = nil
-	if got, err := retiredActorClosure(&doc, []uint16{3}, []uint16{3}); err != nil || len(got) != 0 {
+	if got, err := retiredActorClosure(&doc, []archiveIndex{3}, []archiveIndex{3}); err != nil || len(got) != 0 {
 		t.Fatal("live actor graph retired", got, err)
 	}
 	doc.Objects[7].Inline = []sav.DocumentInlineData{{Name: "nested", Record: record(4)}}
-	if got, err := retiredActorClosure(&doc, []uint16{3}, nil); err != nil || len(got) != 0 {
+	if got, err := retiredActorClosure(&doc, []archiveIndex{3}, nil); err != nil || len(got) != 0 {
 		t.Fatal("surviving inline reference lost", got, err)
 	}
 	doc.Objects[7] = record(99)
-	if _, err := retiredActorClosure(&doc, []uint16{3}, nil); err == nil {
+	if _, err := retiredActorClosure(&doc, []archiveIndex{3}, nil); err == nil {
 		t.Fatal("malformed noncandidate reference was ignored")
 	}
 }
@@ -114,7 +114,7 @@ func TestCurrentActorPopulationIncludesBoundLateRoots(t *testing.T) {
 	if err != nil || len(ordinary.Actors) != 0 {
 		t.Fatal("ordinary actor population changed", ordinary, err)
 	}
-	current, err := file.CurrentActorGraph([]uint16{dead[0].ArchiveIndex})
+	current, err := file.CurrentActorGraph([]archiveIndex{dead[0].ArchiveIndex})
 	if err != nil || len(current.Actors) != 1 {
 		t.Fatal("current late root was not admitted", current, err)
 	}

@@ -29,7 +29,7 @@ func documentDataFromDocumentCellsOracle(d *saveDocument, origins *[]DocumentObj
 	a := d.archive
 	h := a.head
 	out := DocumentData{Version: DocumentDataVersion, FileVersion: d.version, Label: cityDataCopy(d.label), Head: DocumentHeadData{h.CounterA, h.CounterB, h.MapName, h.Reserved, h.Mission, h.Difficulty, h.PlayerListField}, Marker: a.marker, GlobalDWord: a.global, Trailer: trailerBodyToArray(a.trailer)}
-	b := documentDataBuilder{ids: map[*Record]uint16{}, inline: map[*Record]bool{}}
+	b := documentDataBuilder{ids: map[*Record]Index{}, inline: map[*Record]bool{}}
 	var err error
 	if out.Players, err = b.refs(a.players, 0); err != nil {
 		return DocumentData{}, err
@@ -47,7 +47,7 @@ func documentDataFromDocumentCellsOracle(d *saveDocument, origins *[]DocumentObj
 		}
 		for _, list := range []struct {
 			src []*Record
-			dst *[]uint16
+			dst *[]Index
 		}{{w.buildings, &out.World.Buildings}, {w.effects, &out.World.Effects}, {w.sacks, &out.World.Sacks}} {
 			if *list.dst, err = b.refs(list.src, 0); err != nil {
 				return DocumentData{}, err
@@ -90,7 +90,7 @@ func documentDataFromDocumentCellsOracle(d *saveDocument, origins *[]DocumentObj
 	return out, nil
 }
 
-func saveDocumentFromDataCellsOracle(data DocumentData, permutation []uint16, borrowRaw bool) (*saveDocument, error) {
+func saveDocumentFromDataCellsOracle(data DocumentData, permutation []Index, borrowRaw bool) (*saveDocument, error) {
 	if data.Version != DocumentDataVersion {
 		return nil, fmt.Errorf("sav: unsupported document data version %d", data.Version)
 	}
@@ -122,7 +122,7 @@ func saveDocumentFromDataCellsOracle(data DocumentData, permutation []uint16, bo
 			return nil, fmt.Errorf("sav: document object %d: %w", i+1, err)
 		}
 	}
-	refs := func(ids []uint16) []*Record {
+	refs := func(ids []Index) []*Record {
 		var out []*Record
 		for _, id := range ids {
 			if id == 0 {
@@ -236,10 +236,10 @@ func documentCellsDataDifferential(t *testing.T, data DocumentData) {
 	}
 	for _, borrowRaw := range []bool{false, true} {
 		for _, reindex := range []bool{false, true} {
-			var gotPermutation, wantPermutation []uint16
+			var gotPermutation, wantPermutation []Index
 			if reindex {
-				gotPermutation = make([]uint16, len(data.Objects)+1)
-				wantPermutation = make([]uint16, len(data.Objects)+1)
+				gotPermutation = make([]Index, len(data.Objects)+1)
+				wantPermutation = make([]Index, len(data.Objects)+1)
 			}
 			got, err := saveDocumentFromDataIndexedMode(data, gotPermutation, borrowRaw)
 			want, wantErr := saveDocumentFromDataCellsOracle(data, wantPermutation, borrowRaw)
@@ -341,7 +341,7 @@ func TestDocumentCellsDataFailuresMatchWholeFunction(t *testing.T) {
 	}{
 		{"version", func(d *DocumentData) { d.Version++ }},
 		{"label", func(d *DocumentData) { d.Label = []byte{'x', 0} }},
-		{"root-range", func(d *DocumentData) { d.Players[0] = uint16(len(d.Objects) + 1) }},
+		{"root-range", func(d *DocumentData) { d.Players[0] = Index(len(d.Objects) + 1) }},
 		{"unreachable", func(d *DocumentData) { d.Objects = append(d.Objects, d.Objects[len(d.Objects)-1]) }},
 		{"class", func(d *DocumentData) { d.Objects[len(d.Objects)-1].Class = "Unsupported" }},
 		{"raw-extent", func(d *DocumentData) { documentRecordByClass(t, d, "Outpost").Raw[0].Bytes = []byte{0} }},
@@ -363,7 +363,7 @@ func TestDocumentCellsDataFailuresMatchWholeFunction(t *testing.T) {
 	data := reverseDocumentIndices(t, documentDataFixture(t))
 	documentCellsDataDifferential(t, data)
 	for _, borrowRaw := range []bool{false, true} {
-		gotPermutation, wantPermutation := []uint16{0}, []uint16{0}
+		gotPermutation, wantPermutation := []Index{0}, []Index{0}
 		got, err := saveDocumentFromDataIndexedMode(data, gotPermutation, borrowRaw)
 		want, wantErr := saveDocumentFromDataCellsOracle(data, wantPermutation, borrowRaw)
 		if fmt.Sprint(err) != fmt.Sprint(wantErr) || !reflect.DeepEqual(got, want) || !reflect.DeepEqual(gotPermutation, wantPermutation) {

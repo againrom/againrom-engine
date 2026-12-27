@@ -121,9 +121,9 @@ func TestSackCurrentUnboundCoverageUsesExactCurrentObject(t *testing.T) {
 func sackReindexedFixture() sack1151Fixture {
 	f := sack1151Literal()
 	order := []int{9, 5, 0, 2, 8, 1, 7, 3, 6, 4}
-	objects, remap := slices.Clone(f.doc.Objects), map[uint16]uint16{0: 0}
+	objects, remap := slices.Clone(f.doc.Objects), map[archiveIndex]archiveIndex{0: 0}
 	for current, original := range order {
-		remap[uint16(original+1)] = uint16(current + 1)
+		remap[archiveIndex(original+1)] = archiveIndex(current + 1)
 	}
 	for current, original := range order {
 		row := objects[original]
@@ -167,29 +167,31 @@ func TestSackCurrentCurrentIdentityJoinPreservesRawChecks(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name string
-		edit func(*sav.DocumentData, map[uint16]uint16, sackByteSource)
+		edit func(*sav.DocumentData, map[archiveIndex]archiveIndex, sackByteSource)
 	}{
-		{"gold", func(d *sav.DocumentData, j map[uint16]uint16, s sackByteSource) {
+		{"gold", func(d *sav.DocumentData, j map[archiveIndex]archiveIndex, s sackByteSource) {
 			newGroupSetValue1115(t, &d.Objects[j[s.roots[0]]-1], "S3C", 0)
 		}},
-		{"code", func(d *sav.DocumentData, j map[uint16]uint16, s sackByteSource) {
+		{"code", func(d *sav.DocumentData, j map[archiveIndex]archiveIndex, s sackByteSource) {
 			ref := s.rows[s.roots[0]].refs["Contents"][0]
 			newGroupSetValue1115(t, &d.Objects[j[ref]-1], "F40", 0)
 		}},
-		{"service", func(d *sav.DocumentData, j map[uint16]uint16, s sackByteSource) {
+		{"service", func(d *sav.DocumentData, j map[archiveIndex]archiveIndex, s sackByteSource) {
 			ref := s.rows[s.roots[0]].refs["Contents"][0]
 			newGroupSetValue1115(t, &d.Objects[j[ref]-1], "F47", 0)
 		}},
-		{"opaque Token", func(d *sav.DocumentData, j map[uint16]uint16, s sackByteSource) {
+		{"opaque Token", func(d *sav.DocumentData, j map[archiveIndex]archiveIndex, s sackByteSource) {
 			d.Objects[j[s.roots[0]]-1].Raw[0].Bytes = make([]byte, 12)
 		}},
-		{"root alias", func(d *sav.DocumentData, _ map[uint16]uint16, _ sackByteSource) { d.World.Sacks[1] = d.World.Sacks[0] }},
-		{"child alias", func(d *sav.DocumentData, j map[uint16]uint16, s sackByteSource) {
+		{"root alias", func(d *sav.DocumentData, _ map[archiveIndex]archiveIndex, _ sackByteSource) {
+			d.World.Sacks[1] = d.World.Sacks[0]
+		}},
+		{"child alias", func(d *sav.DocumentData, j map[archiveIndex]archiveIndex, s sackByteSource) {
 			ref := s.rows[s.roots[0]].refs["Contents"][0]
 			v := d.Objects[j[ref]-1].RefSlots[0].Objects
 			v[2] = v[1]
 		}},
-		{"coherent Effect key and edge swap", func(d *sav.DocumentData, j map[uint16]uint16, s sackByteSource) {
+		{"coherent Effect key and edge swap", func(d *sav.DocumentData, j map[archiveIndex]archiveIndex, s sackByteSource) {
 			item := s.rows[s.roots[0]].refs["Contents"][0]
 			refs := s.rows[item].refs["Effects"]
 			first, second := j[refs[0]], j[refs[1]]

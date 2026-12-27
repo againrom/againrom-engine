@@ -21,23 +21,23 @@ func cityTopologyDocument() (*sav.DocumentData, []cityActorObjectBinding, []curr
 		mustNewRecord("Effect"), mustNewRecord("Effect"),
 		mustNewRecord("Item"), mustNewRecord("Spell"), mustNewRecord("Sack"),
 	}}
-	mustSetRefs(&doc.Objects[0], "Inventory", []uint16{3, 4, 0, 3})
-	mustSetRefs(&doc.Objects[0], "HeldWeapon", []uint16{3})
-	worn := make([]uint16, sim.EquipSlots)
+	mustSetRefs(&doc.Objects[0], "Inventory", []archiveIndex{3, 4, 0, 3})
+	mustSetRefs(&doc.Objects[0], "HeldWeapon", []archiveIndex{3})
+	worn := make([]archiveIndex, sim.EquipSlots)
 	worn[2] = 7
 	mustSetRefs(&doc.Objects[0], "Worn", worn)
-	mustSetRefs(&doc.Objects[0], "Spells", []uint16{5, 0, 6, 5})
-	mustSetRefs(&doc.Objects[1], "Inventory", []uint16{4})
-	mustSetRefs(&doc.Objects[1], "HeldWeapon", []uint16{4})
-	mustSetRefs(&doc.Objects[1], "Spells", []uint16{5})
+	mustSetRefs(&doc.Objects[0], "Spells", []archiveIndex{5, 0, 6, 5})
+	mustSetRefs(&doc.Objects[1], "Inventory", []archiveIndex{4})
+	mustSetRefs(&doc.Objects[1], "HeldWeapon", []archiveIndex{4})
+	mustSetRefs(&doc.Objects[1], "Spells", []archiveIndex{5})
 	for _, i := range []int{2, 3} {
 		mustSetValue(&doc.Objects[i], "F42", 5)
-		mustSetRefs(&doc.Objects[i], "Effects", []uint16{8, 8, 0, 9})
-		mustSetRefs(&doc.Objects[i], "WeaponSpell", []uint16{5})
+		mustSetRefs(&doc.Objects[i], "Effects", []archiveIndex{8, 8, 0, 9})
+		mustSetRefs(&doc.Objects[i], "WeaponSpell", []archiveIndex{5})
 	}
 	mustSetValue(&doc.Objects[6], "F42", 9)
 	mustSetValue(&doc.Objects[9], "F42", 1)
-	mustSetRefs(&doc.Objects[6], "Effects", []uint16{8})
+	mustSetRefs(&doc.Objects[6], "Effects", []archiveIndex{8})
 	actors := []cityActorObjectBinding{{Object: 2, PartyID: string([]byte{0xff, 'b'})}, {Object: 1, PartyID: "alpha"}}
 	owned := []currentOwnedObject{
 		{Object: 3, ID: 10, Kind: 1}, {Object: 4, Kind: 1},
@@ -47,7 +47,7 @@ func cityTopologyDocument() (*sav.DocumentData, []cityActorObjectBinding, []curr
 	return doc, actors, owned
 }
 
-func mustCaptureCityTopology(t *testing.T) (*cityObjectTopology, map[uint16]sim.SavedObjectID) {
+func mustCaptureCityTopology(t *testing.T) (*cityObjectTopology, map[archiveIndex]sim.SavedObjectID) {
 	t.Helper()
 	doc, actors, owned := cityTopologyDocument()
 	g, indices, err := captureCityObjectTopology(doc, actors, owned, 3)
@@ -64,7 +64,7 @@ func TestCityObjectTopologyCapturesOrdinaryAliasesAndSeparateEqualNodes(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantIDs := map[uint16]sim.SavedObjectID{3: 10, 4: 1001, 5: 20, 6: 1002, 7: 1003, 8: 30, 9: 1004}
+	wantIDs := map[archiveIndex]sim.SavedObjectID{3: 10, 4: 1001, 5: 20, 6: 1002, 7: 1003, 8: 30, 9: 1004}
 	if !reflect.DeepEqual(indices, wantIDs) || g.NextID != 1005 {
 		t.Fatal("bindings or allocator lost the full reserved population", indices, g.NextID)
 	}
@@ -104,7 +104,7 @@ func TestCityObjectTopologyCapturesOrdinaryAliasesAndSeparateEqualNodes(t *testi
 		t.Fatal("ordinary edits changed topology or lost current Worn quantity", err, again)
 	}
 	// Fresh capture uses the exact ordinary edge order, including repeated nodes.
-	mustSetRefs(&doc.Objects[2], "Effects", []uint16{9, 8, 8, 0})
+	mustSetRefs(&doc.Objects[2], "Effects", []archiveIndex{9, 8, 8, 0})
 	changed, _, err := captureCityObjectTopology(doc, actors, owned, 3)
 	if err != nil || !slices.Equal(changed.Items[0].Effects, []sim.SavedObjectID{1004, 30, 30, 0}) {
 		t.Fatal("ordinary child references lost authority", err, changed)
@@ -252,7 +252,7 @@ func TestCityObjectTopologyRejectsMalformedOrdinaryCaptureAtomically(t *testing.
 			(*a)[0].PartyID = (*a)[1].PartyID
 		}},
 		{"missing child", func(d *sav.DocumentData, _ *[]cityActorObjectBinding, _ *[]currentOwnedObject) {
-			mustSetRefs(&d.Objects[2], "Effects", []uint16{65535})
+			mustSetRefs(&d.Objects[2], "Effects", []archiveIndex{65535})
 		}},
 		{"zero quantity", func(d *sav.DocumentData, _ *[]cityActorObjectBinding, _ *[]currentOwnedObject) {
 			mustSetValue(&d.Objects[6], "F42", 0)
@@ -266,20 +266,20 @@ func TestCityObjectTopologyRejectsMalformedOrdinaryCaptureAtomically(t *testing.
 			}
 		}},
 		{"wrong child", func(d *sav.DocumentData, _ *[]cityActorObjectBinding, _ *[]currentOwnedObject) {
-			mustSetRefs(&d.Objects[2], "WeaponSpell", []uint16{8})
+			mustSetRefs(&d.Objects[2], "WeaponSpell", []archiveIndex{8})
 		}},
 		{"repeated site", func(d *sav.DocumentData, _ *[]cityActorObjectBinding, _ *[]currentOwnedObject) {
 			d.Objects[2].RefSlots = append(d.Objects[2].RefSlots, sav.DocumentRefsData{Name: "Effects"})
 		}},
 		{"wide book", func(d *sav.DocumentData, _ *[]cityActorObjectBinding, _ *[]currentOwnedObject) {
-			mustSetRefs(&d.Objects[0], "Spells", make([]uint16, 29))
+			mustSetRefs(&d.Objects[0], "Spells", make([]archiveIndex, 29))
 		}},
 		{"held overlap", func(d *sav.DocumentData, _ *[]cityActorObjectBinding, _ *[]currentOwnedObject) {
 			refs, _ := savedObjectRefs(&d.Objects[0], "Worn")
 			refs[0] = 3
 		}},
 		{"short worn", func(d *sav.DocumentData, _ *[]cityActorObjectBinding, _ *[]currentOwnedObject) {
-			mustSetRefs(&d.Objects[0], "Worn", []uint16{0})
+			mustSetRefs(&d.Objects[0], "Worn", []archiveIndex{0})
 		}},
 		{"repeated ID", func(_ *sav.DocumentData, _ *[]cityActorObjectBinding, o *[]currentOwnedObject) {
 			(*o)[1].ID = (*o)[0].ID

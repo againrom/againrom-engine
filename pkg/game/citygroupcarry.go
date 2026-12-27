@@ -283,7 +283,7 @@ func writeCityGroups(city *sav.CityData, party []mapload.PartyMember, live []cit
 // values remapped to the written Player and its actor references unresolved.
 type loadedPlayerGroup struct {
 	payload sav.CityGroupData
-	actors  []uint16
+	actors  []archiveIndex
 }
 
 // loadedPlayerGroups reads a loaded town's Player groups. The owner and group
@@ -323,7 +323,7 @@ func loadedGroups(key uint32, groups []sav.CityGroupData) []loadedPlayerGroup {
 // reference to party member table each source supplies. A member is placed once, in the first group naming
 // it. A group the file lists with no actor is kept; a group whose actors none
 // resolves is dropped.
-func cityGroupsOver(loaded []loadedPlayerGroup, byActor map[uint16]string) []cityLiveGroup {
+func cityGroupsOver(loaded []loadedPlayerGroup, byActor map[archiveIndex]string) []cityLiveGroup {
 	var out []cityLiveGroup
 	placed := map[string]bool{}
 	for _, g := range loaded {

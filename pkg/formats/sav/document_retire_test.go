@@ -70,7 +70,7 @@ func retireDocument1115Literal(t *testing.T, survivors bool) DocumentData {
 	}
 	clear(source)
 	wantClasses := []string{"Sack", "Sack", "Weapon", "Effect", "Spell", "Sack", "Weapon"}
-	otherSack := uint16(6)
+	otherSack := Index(6)
 	if survivors {
 		wantClasses = []string{"Sack", "Sack", "Weapon", "Effect", "Spell"}
 		otherSack = 2
@@ -82,7 +82,7 @@ func retireDocument1115Literal(t *testing.T, survivors bool) DocumentData {
 	if !reflect.DeepEqual(classes, wantClasses) {
 		t.Fatal("independent archive encounter order changed", classes)
 	}
-	d.World.Sacks = []uint16{1, otherSack, otherSack}
+	d.World.Sacks = []Index{1, otherSack, otherSack}
 	// These scalars deliberately equal the retired local IDs. They are NOT
 	// archive edges and must remain unchanged even when those objects vanish.
 	*documentValue1115(t, &d.Objects[0], "Identity") = 3
@@ -96,7 +96,7 @@ func retireDocument1115Literal(t *testing.T, survivors bool) DocumentData {
 func retireDocument1115Pending(t *testing.T) DocumentData {
 	t.Helper()
 	d := retireDocument1115Literal(t, false)
-	*documentRefsForField(t, &d.Objects[0], "Contents") = []uint16{6}
+	*documentRefsForField(t, &d.Objects[0], "Contents") = []Index{6}
 	return d
 }
 
@@ -109,7 +109,7 @@ func assertRetireDocument1115Unchanged(t *testing.T, before []byte, input Docume
 }
 
 func TestRetireDocument1115ExplicitSackAndItemKeepSharedChildren(t *testing.T) {
-	for _, retired := range [][]uint16{{2, 3}, {3, 2}} {
+	for _, retired := range [][]Index{{2, 3}, {3, 2}} {
 		input := retireDocument1115Pending(t)
 		requireCurrentActionRetirement(t, input)
 		before, _ := documentDataGobCopy(t, input)
@@ -118,7 +118,7 @@ func TestRetireDocument1115ExplicitSackAndItemKeepSharedChildren(t *testing.T) {
 		}
 		want := retireDocument1115Literal(t, true)
 		got, permutation, err := RetireDocumentData(input, retired)
-		if err != nil || !reflect.DeepEqual(permutation, []uint16{0, 1, 0, 0, 4, 5, 2, 3}) || !reflect.DeepEqual(got, want) {
+		if err != nil || !reflect.DeepEqual(permutation, []Index{0, 1, 0, 0, 4, 5, 2, 3}) || !reflect.DeepEqual(got, want) {
 			t.Fatalf("explicit retirement differs from independent survivor literal: permutation %v, error %v", permutation, err)
 		}
 		assertRetireDocument1115Unchanged(t, before, input)
@@ -167,10 +167,10 @@ func TestRetireDocument1115WholeWorldRootsInlineGroupsAndNoop(t *testing.T) {
 			t.Fatal("literal complete-world graph changed")
 		}
 		input := reverseDocumentIndices(t, want)
-		var retired []uint16
+		var retired []Index
 		if remove {
 			input.World.Sacks = nil
-			retired = []uint16{2, 1}
+			retired = []Index{2, 1}
 			want.World.Sacks = nil
 			want.Objects = want.Objects[:7]
 		}
@@ -180,7 +180,7 @@ func TestRetireDocument1115WholeWorldRootsInlineGroupsAndNoop(t *testing.T) {
 			t.Fatal("root/inline/Group remapping changed retained complete state", remove, err)
 		}
 		for old := 1; old <= 9; old++ {
-			expected := uint16(10 - old)
+			expected := Index(10 - old)
 			if remove && old <= 2 {
 				expected = 0
 			}
@@ -208,7 +208,7 @@ func TestRetireDocument1115ArchiveCyclesAndRetiredOutgoingEdges(t *testing.T) {
 		input.Objects = append(input.Objects, extra.Objects[1])
 		input = reverseDocumentIndices(t, input)
 		before, _ := documentDataGobCopy(t, input)
-		got, permutation, err := RetireDocumentData(input, []uint16{1})
+		got, permutation, err := RetireDocumentData(input, []Index{1})
 		if err != nil || !reflect.DeepEqual(got, want) || permutation[1] != 0 {
 			t.Fatal("retirement changed surviving archive cycle", self, permutation, err)
 		}
@@ -216,7 +216,7 @@ func TestRetireDocument1115ArchiveCyclesAndRetiredOutgoingEdges(t *testing.T) {
 		// The whole explicitly retired cycle may retain dead-to-dead edges.
 		input = want
 		input.World.Effects = nil
-		retired := []uint16{1}
+		retired := []Index{1}
 		if !self {
 			retired = append(retired, 2)
 		}
@@ -235,50 +235,50 @@ func TestRetireDocument1115ArchiveCyclesAndRetiredOutgoingEdges(t *testing.T) {
 func TestRetireDocument1115RefusesDanglingMalformedAndImplicitGC(t *testing.T) {
 	for _, tc := range []struct {
 		name string
-		edit func(*DocumentData, *[]uint16)
+		edit func(*DocumentData, *[]Index)
 	}{
-		{"zero retirement", func(_ *DocumentData, r *[]uint16) { *r = []uint16{0} }},
-		{"unknown retirement", func(_ *DocumentData, r *[]uint16) { *r = []uint16{8} }},
-		{"duplicate retirement", func(_ *DocumentData, r *[]uint16) { *r = []uint16{2, 2} }},
-		{"retirement count", func(_ *DocumentData, r *[]uint16) { *r = make([]uint16, 8) }},
-		{"live root to retired", func(d *DocumentData, _ *[]uint16) { d.World.Sacks[1] = 2 }},
-		{"live archive ref to retired", func(d *DocumentData, _ *[]uint16) { *documentRefsForField(t, &d.Objects[0], "Contents") = []uint16{2} }},
-		{"shared child still referenced", func(_ *DocumentData, r *[]uint16) { *r = []uint16{2, 3, 4} }},
-		{"unlisted orphan", func(_ *DocumentData, r *[]uint16) { *r = []uint16{2} }},
-		{"no implicit garbage collection", func(_ *DocumentData, r *[]uint16) { *r = nil }},
-		{"unknown root", func(d *DocumentData, _ *[]uint16) { d.World.Sacks[0] = 65535 }},
-		{"unknown surviving ref", func(d *DocumentData, _ *[]uint16) {
-			*documentRefsForField(t, &d.Objects[0], "Contents") = []uint16{65535}
+		{"zero retirement", func(_ *DocumentData, r *[]Index) { *r = []Index{0} }},
+		{"unknown retirement", func(_ *DocumentData, r *[]Index) { *r = []Index{8} }},
+		{"duplicate retirement", func(_ *DocumentData, r *[]Index) { *r = []Index{2, 2} }},
+		{"retirement count", func(_ *DocumentData, r *[]Index) { *r = make([]Index, 8) }},
+		{"live root to retired", func(d *DocumentData, _ *[]Index) { d.World.Sacks[1] = 2 }},
+		{"live archive ref to retired", func(d *DocumentData, _ *[]Index) { *documentRefsForField(t, &d.Objects[0], "Contents") = []Index{2} }},
+		{"shared child still referenced", func(_ *DocumentData, r *[]Index) { *r = []Index{2, 3, 4} }},
+		{"unlisted orphan", func(_ *DocumentData, r *[]Index) { *r = []Index{2} }},
+		{"no implicit garbage collection", func(_ *DocumentData, r *[]Index) { *r = nil }},
+		{"unknown root", func(d *DocumentData, _ *[]Index) { d.World.Sacks[0] = 65535 }},
+		{"unknown surviving ref", func(d *DocumentData, _ *[]Index) {
+			*documentRefsForField(t, &d.Objects[0], "Contents") = []Index{65535}
 		}},
-		{"unknown retired ref", func(d *DocumentData, _ *[]uint16) { (*documentRefsForField(t, &d.Objects[1], "Contents"))[0] = 65535 }},
-		{"retired unknown class", func(d *DocumentData, _ *[]uint16) { d.Objects[2].Class = "Unknown" }},
-		{"retired bad count", func(d *DocumentData, _ *[]uint16) { *documentCountForField(t, &d.Objects[1], "Contents") = 3 }},
-		{"retired overflow count", func(d *DocumentData, _ *[]uint16) { *documentCountForField(t, &d.Objects[1], "Contents") = 0xffffffff }},
-		{"retired bad scalar width", func(d *DocumentData, _ *[]uint16) { *documentValue1115(t, &d.Objects[2], "F42") = 65536 }},
-		{"retired missing scalar", func(d *DocumentData, _ *[]uint16) { d.Objects[2].Values = d.Objects[2].Values[1:] }},
-		{"retired duplicate scalar", func(d *DocumentData, _ *[]uint16) {
+		{"unknown retired ref", func(d *DocumentData, _ *[]Index) { (*documentRefsForField(t, &d.Objects[1], "Contents"))[0] = 65535 }},
+		{"retired unknown class", func(d *DocumentData, _ *[]Index) { d.Objects[2].Class = "Unknown" }},
+		{"retired bad count", func(d *DocumentData, _ *[]Index) { *documentCountForField(t, &d.Objects[1], "Contents") = 3 }},
+		{"retired overflow count", func(d *DocumentData, _ *[]Index) { *documentCountForField(t, &d.Objects[1], "Contents") = 0xffffffff }},
+		{"retired bad scalar width", func(d *DocumentData, _ *[]Index) { *documentValue1115(t, &d.Objects[2], "F42") = 65536 }},
+		{"retired missing scalar", func(d *DocumentData, _ *[]Index) { d.Objects[2].Values = d.Objects[2].Values[1:] }},
+		{"retired duplicate scalar", func(d *DocumentData, _ *[]Index) {
 			d.Objects[2].Values = append(d.Objects[2].Values, d.Objects[2].Values[0])
 		}},
-		{"retired bad raw extent", func(d *DocumentData, _ *[]uint16) { d.Objects[2].Raw[0].Bytes = []byte{1} }},
-		{"retired inactive groups", func(d *DocumentData, _ *[]uint16) { d.Objects[2].Groups = []DocumentRecordData{{Class: "Group"}} }},
-		{"retired inactive inline", func(d *DocumentData, _ *[]uint16) {
+		{"retired bad raw extent", func(d *DocumentData, _ *[]Index) { d.Objects[2].Raw[0].Bytes = []byte{1} }},
+		{"retired inactive groups", func(d *DocumentData, _ *[]Index) { d.Objects[2].Groups = []DocumentRecordData{{Class: "Group"}} }},
+		{"retired inactive inline", func(d *DocumentData, _ *[]Index) {
 			d.Objects[2].Inline = []DocumentInlineData{{Name: "Diary", Record: DocumentRecordData{Class: "Spell"}}}
 		}},
-		{"surviving bad count", func(d *DocumentData, _ *[]uint16) { *documentCountForField(t, &d.Objects[0], "Contents") = 0 }},
-		{"orphan Sack", func(d *DocumentData, _ *[]uint16) { d.World.Sacks[0] = 0 }},
-		{"wrong root class", func(d *DocumentData, _ *[]uint16) { d.World.Buildings = []uint16{4} }},
-		{"wrong document version", func(d *DocumentData, _ *[]uint16) { d.Version++ }},
-		{"bad envelope label", func(d *DocumentData, _ *[]uint16) { d.Label = []byte{'x', 0} }},
-		{"inactive global value", func(d *DocumentData, _ *[]uint16) { d.Marker, d.GlobalDWord = 0, 1 }},
-		{"bad campaign", func(d *DocumentData, _ *[]uint16) { d.Campaign.Parallel[0] = append(d.Campaign.Parallel[0], 3) }},
-		{"duplicate state", func(d *DocumentData, _ *[]uint16) {
+		{"surviving bad count", func(d *DocumentData, _ *[]Index) { *documentCountForField(t, &d.Objects[0], "Contents") = 0 }},
+		{"orphan Sack", func(d *DocumentData, _ *[]Index) { d.World.Sacks[0] = 0 }},
+		{"wrong root class", func(d *DocumentData, _ *[]Index) { d.World.Buildings = []Index{4} }},
+		{"wrong document version", func(d *DocumentData, _ *[]Index) { d.Version++ }},
+		{"bad envelope label", func(d *DocumentData, _ *[]Index) { d.Label = []byte{'x', 0} }},
+		{"inactive global value", func(d *DocumentData, _ *[]Index) { d.Marker, d.GlobalDWord = 0, 1 }},
+		{"bad campaign", func(d *DocumentData, _ *[]Index) { d.Campaign.Parallel[0] = append(d.Campaign.Parallel[0], 3) }},
+		{"duplicate state", func(d *DocumentData, _ *[]Index) {
 			d.State.ValueRecords = append(d.State.ValueRecords, d.State.ValueRecords[0])
 		}},
-		{"unordered blocks", func(d *DocumentData, _ *[]uint16) { d.World.Blocks = []BlockRecord{{Cell: 2}, {Cell: 1}} }},
+		{"unordered blocks", func(d *DocumentData, _ *[]Index) { d.World.Blocks = []BlockRecord{{Cell: 2}, {Cell: 1}} }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			input := retireDocument1115Pending(t)
-			retired := []uint16{2, 3}
+			retired := []Index{2, 3}
 			tc.edit(&input, &retired)
 			before, _ := documentDataGobCopy(t, input)
 			out, permutation, err := RetireDocumentData(input, retired)
@@ -293,7 +293,7 @@ func TestRetireDocument1115RefusesDanglingMalformedAndImplicitGC(t *testing.T) {
 	input := documentDataFixture(t)
 	input.DeadActors = nil
 	before, _ := documentDataGobCopy(t, input)
-	if out, permutation, err := RetireDocumentData(input, []uint16{2}); err == nil || !reflect.DeepEqual(out, DocumentData{}) || permutation != nil {
+	if out, permutation, err := RetireDocumentData(input, []Index{2}); err == nil || !reflect.DeepEqual(out, DocumentData{}) || permutation != nil {
 		t.Fatal("surviving inline Group reference to retired actor was accepted", err)
 	}
 	assertRetireDocument1115Unchanged(t, before, input)
@@ -302,7 +302,7 @@ func TestRetireDocument1115RefusesDanglingMalformedAndImplicitGC(t *testing.T) {
 func TestRetireDocument1115BudgetsAndRetiredWireDepth(t *testing.T) {
 	for name, edit := range map[string]func(*DocumentData){
 		"object count":  func(d *DocumentData) { d.Objects = make([]DocumentRecordData, maxDocumentDataObjects+1) },
-		"root count":    func(d *DocumentData) { d.Players = make([]uint16, maxListElements+1) },
+		"root count":    func(d *DocumentData) { d.Players = make([]Index, maxListElements+1) },
 		"terrain count": func(d *DocumentData) { d.World.Cells = make([]DocumentCellData, maxListElements+1) },
 		"recursive retired inline": func(d *DocumentData) {
 			cycle := make([]DocumentInlineData, 1)
@@ -313,7 +313,7 @@ func TestRetireDocument1115BudgetsAndRetiredWireDepth(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			input := retireDocument1115Pending(t)
 			edit(&input)
-			out, permutation, err := RetireDocumentData(input, []uint16{2, 3})
+			out, permutation, err := RetireDocumentData(input, []Index{2, 3})
 			if err == nil || !reflect.DeepEqual(out, DocumentData{}) || permutation != nil || !strings.Contains(err.Error(), "bound") && !strings.Contains(err.Error(), "budget") {
 				t.Fatal("retirement bypassed an input ownership/depth bound", err)
 			}
@@ -326,15 +326,15 @@ func TestRetireDocument1115BudgetsAndRetiredWireDepth(t *testing.T) {
 		}
 		base := input.Objects[0]
 		input.Objects = make([]DocumentRecordData, n)
-		var retired []uint16
+		var retired []Index
 		for i := range input.Objects {
 			input.Objects[i] = base
-			next := uint16(i + 2)
+			next := Index(i + 2)
 			if i == n-1 {
 				next = 0
 			}
-			input.Objects[i].RefSlots = []DocumentRefsData{{Name: "AE44", Objects: []uint16{next}}}
-			retired = append(retired, uint16(i+1))
+			input.Objects[i].RefSlots = []DocumentRefsData{{Name: "AE44", Objects: []Index{next}}}
+			retired = append(retired, Index(i+1))
 		}
 		input.World.Effects = nil
 		before, _ := documentDataGobCopy(t, input)
@@ -359,18 +359,18 @@ func TestRetireDocument1115DepthUsesActualRootsNotObjectOrder(t *testing.T) {
 	input.Objects = make([]DocumentRecordData, maxWalkDepth+1)
 	for i := range input.Objects {
 		input.Objects[i] = base
-		next := uint16(i + 2)
+		next := Index(i + 2)
 		if i == len(input.Objects)-1 {
 			next = 0
 		}
-		input.Objects[i].RefSlots = []DocumentRefsData{{Name: "AE44", Objects: []uint16{next}}}
+		input.Objects[i].RefSlots = []DocumentRefsData{{Name: "AE44", Objects: []Index{next}}}
 	}
 	// Root2 first reaches exactly the legal depth. Later Root1 only points to
 	// an already encountered object. Walking the noncanonical table from1 would
 	// invent a too-deep traversal that the actual archive never performs.
-	input.World.Effects = []uint16{2, 1}
+	input.World.Effects = []Index{2, 1}
 	got, permutation, err := RetireDocumentData(input, nil)
-	if err != nil || permutation[1] != uint16(maxWalkDepth+1) || permutation[2] != 1 {
+	if err != nil || permutation[1] != Index(maxWalkDepth+1) || permutation[2] != 1 {
 		t.Fatal("retirement used object table order as wire traversal", permutation, err)
 	}
 	if _, err := EncodeDocumentData(got); err != nil {

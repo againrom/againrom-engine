@@ -29,8 +29,8 @@ func players1154Fixture(t *testing.T, equalPlayers, aliasDiaries bool) (*FrontEn
 		words = binary.LittleEndian.AppendUint16(words, 17) // deliberately independent of Count.
 		return sav.DocumentRecordData{Class: "Diary", Values: []sav.DocumentValueData{{Name: "D2C", Value: 0x1234}}, Counts: []sav.DocumentCountData{{Name: "Journal", Count: 3}, {Name: "JournalWords", Count: 3}}, Raw: []sav.DocumentRawData{{Name: "Journal", Bytes: dwords}, {Name: "JournalWords", Bytes: words}}}
 	}
-	var firstPlayer uint16
-	var firstDiary uint16
+	var firstPlayer archiveIndex
+	var firstDiary archiveIndex
 	objects := len(doc.Objects)
 	for i := 0; i < objects; i++ {
 		record := &doc.Objects[i]
@@ -58,7 +58,7 @@ func players1154Fixture(t *testing.T, equalPlayers, aliasDiaries bool) (*FrontEn
 			newGroupSetValue1115(t, record, "F58", seed+23)
 			if equalPlayers {
 				if firstPlayer == 0 {
-					firstPlayer = uint16(i + 1)
+					firstPlayer = archiveIndex(i + 1)
 				} else {
 					record.Values = slices.Clone(doc.Objects[firstPlayer-1].Values)
 					record.Texts = slices.Clone(doc.Objects[firstPlayer-1].Texts)
@@ -67,7 +67,7 @@ func players1154Fixture(t *testing.T, equalPlayers, aliasDiaries bool) (*FrontEn
 		} else if record.Class == "Human" {
 			index := firstDiary
 			if !aliasDiaries || index == 0 {
-				index = uint16(len(doc.Objects) + 1)
+				index = archiveIndex(len(doc.Objects) + 1)
 				doc.Objects = append(doc.Objects, diary(7))
 				if firstDiary == 0 {
 					firstDiary = index
@@ -75,7 +75,7 @@ func players1154Fixture(t *testing.T, equalPlayers, aliasDiaries bool) (*FrontEn
 			}
 			for j := range doc.Objects[i].RefSlots {
 				if doc.Objects[i].RefSlots[j].Name == "Diary" {
-					doc.Objects[i].RefSlots[j].Objects = []uint16{index}
+					doc.Objects[i].RefSlots[j].Objects = []archiveIndex{index}
 				}
 			}
 		}
@@ -91,7 +91,7 @@ func players1154Fixture(t *testing.T, equalPlayers, aliasDiaries bool) (*FrontEn
 	return f, raw
 }
 
-func players1154Inputs(t *testing.T, raw []byte) (players1154Source, map[uint16]uint16, sav.DocumentData) {
+func players1154Inputs(t *testing.T, raw []byte) (players1154Source, map[archiveIndex]archiveIndex, sav.DocumentData) {
 	t.Helper()
 	f, err := sav.Open(raw)
 	if err != nil {
@@ -126,7 +126,7 @@ func TestPlayers1154RetainedOmissionAndAliasControls(t *testing.T) {
 		t.Fatal("same-Slot distinct-tail/Diary subject absent")
 	}
 	player := join[left.index]
-	mutate := func(t *testing.T, change func(*sav.DocumentData, map[uint16]uint16)) {
+	mutate := func(t *testing.T, change func(*sav.DocumentData, map[archiveIndex]archiveIndex)) {
 		t.Helper()
 		copy, err := sav.CloneDocumentData(doc)
 		if err != nil {
@@ -140,23 +140,23 @@ func TestPlayers1154RetainedOmissionAndAliasControls(t *testing.T) {
 	}
 	for _, field := range doc.Objects[player-1].Values {
 		t.Run("omit scalar "+field.Name, func(t *testing.T) {
-			mutate(t, func(d *sav.DocumentData, _ map[uint16]uint16) {
+			mutate(t, func(d *sav.DocumentData, _ map[archiveIndex]archiveIndex) {
 				r := &d.Objects[player-1]
 				r.Values = slices.DeleteFunc(r.Values, func(v sav.DocumentValueData) bool { return v.Name == field.Name })
 			})
 		})
 	}
-	cases := map[string]func(*sav.DocumentData, map[uint16]uint16){
-		"omit Name": func(d *sav.DocumentData, _ map[uint16]uint16) { d.Objects[player-1].Texts = nil },
-		"omit Raw10": func(d *sav.DocumentData, _ map[uint16]uint16) {
+	cases := map[string]func(*sav.DocumentData, map[archiveIndex]archiveIndex){
+		"omit Name": func(d *sav.DocumentData, _ map[archiveIndex]archiveIndex) { d.Objects[player-1].Texts = nil },
+		"omit Raw10": func(d *sav.DocumentData, _ map[archiveIndex]archiveIndex) {
 			r := &d.Objects[player-1]
 			r.Raw = slices.DeleteFunc(r.Raw, func(v sav.DocumentRawData) bool { return v.Name == "Raw10" })
 		},
-		"omit tail": func(d *sav.DocumentData, _ map[uint16]uint16) {
+		"omit tail": func(d *sav.DocumentData, _ map[archiveIndex]archiveIndex) {
 			r := &d.Objects[player-1]
 			r.Raw = slices.DeleteFunc(r.Raw, func(v sav.DocumentRawData) bool { return v.Name == "PRaw32" })
 		},
-		"tail byte31": func(d *sav.DocumentData, _ map[uint16]uint16) {
+		"tail byte31": func(d *sav.DocumentData, _ map[archiveIndex]archiveIndex) {
 			for i := range d.Objects[player-1].Raw {
 				r := &d.Objects[player-1].Raw[i]
 				if r.Name == "PRaw32" {
@@ -164,17 +164,17 @@ func TestPlayers1154RetainedOmissionAndAliasControls(t *testing.T) {
 				}
 			}
 		},
-		"omit inline Diary":          func(d *sav.DocumentData, _ map[uint16]uint16) { d.Objects[player-1].Inline = nil },
-		"omit root null":             func(d *sav.DocumentData, _ map[uint16]uint16) { d.Players = slices.Delete(d.Players, 1, 2) },
-		"alias root to other Player": func(d *sav.DocumentData, _ map[uint16]uint16) { d.Players[2] = d.Players[3] },
-		"omit origin":                func(_ *sav.DocumentData, j map[uint16]uint16) { delete(j, left.index) },
+		"omit inline Diary":          func(d *sav.DocumentData, _ map[archiveIndex]archiveIndex) { d.Objects[player-1].Inline = nil },
+		"omit root null":             func(d *sav.DocumentData, _ map[archiveIndex]archiveIndex) { d.Players = slices.Delete(d.Players, 1, 2) },
+		"alias root to other Player": func(d *sav.DocumentData, _ map[archiveIndex]archiveIndex) { d.Players[2] = d.Players[3] },
+		"omit origin":                func(_ *sav.DocumentData, j map[archiveIndex]archiveIndex) { delete(j, left.index) },
 	}
 	for name, change := range cases {
 		t.Run(name, func(t *testing.T) { mutate(t, change) })
 	}
 	for _, name := range []string{"D2C", "Journal count", "JournalWords count", "Journal bytes", "JournalWords bytes"} {
 		t.Run("omit inline Diary "+name, func(t *testing.T) {
-			mutate(t, func(d *sav.DocumentData, _ map[uint16]uint16) {
+			mutate(t, func(d *sav.DocumentData, _ map[archiveIndex]archiveIndex) {
 				r := &d.Objects[player-1].Inline[0].Record
 				switch name {
 				case "D2C":
@@ -235,7 +235,7 @@ func TestPlayers1154EqualValuedIdentityControls(t *testing.T) {
 		owner := &copy.Objects[join[tagged[1].location.OwnerArchiveIndex]-1]
 		for i := range owner.RefSlots {
 			if owner.RefSlots[i].Name == "Diary" {
-				owner.RefSlots[i].Objects = []uint16{mapping[tagged[0].location.ArchiveIndex]}
+				owner.RefSlots[i].Objects = []archiveIndex{mapping[tagged[0].location.ArchiveIndex]}
 			}
 		}
 		if d := players1154DocumentDifferences(want, mapping, &copy); len(d) == 0 {
@@ -245,7 +245,7 @@ func TestPlayers1154EqualValuedIdentityControls(t *testing.T) {
 	t.Run("true Diary alias remains one archive object", func(t *testing.T) {
 		_, raw := players1154Fixture(t, false, true)
 		source, _, _ := players1154Inputs(t, raw)
-		var indices []uint16
+		var indices []archiveIndex
 		for _, d := range source.diaries {
 			if d.location.ArchiveIndex != 0 {
 				indices = append(indices, d.location.ArchiveIndex)
@@ -273,9 +273,9 @@ func TestPlayers1154SnapshotOriginsAfterInsertion(t *testing.T) {
 			for i, object := range source.Objects {
 				switch object.Class {
 				case "Player":
-					baseline.GroupBindings.Players = append(baseline.GroupBindings.Players, SnapshotSAVGroupPlayerBinding{ID: uint32(i + 1), ObjectIndex: uint16(i + 1)})
+					baseline.GroupBindings.Players = append(baseline.GroupBindings.Players, SnapshotSAVGroupPlayerBinding{ID: uint32(i + 1), ObjectIndex: archiveIndex(i + 1)})
 				case "Human", "Unit", "Humanoid":
-					baseline.Actors = append(baseline.Actors, SnapshotSAVActor{EntityID: sim.EntityID(i + 1), ObjectIndex: uint16(i + 1)})
+					baseline.Actors = append(baseline.Actors, SnapshotSAVActor{EntityID: sim.EntityID(i + 1), ObjectIndex: archiveIndex(i + 1)})
 				}
 			}
 			copy, err := sav.CloneDocumentData(source)
@@ -298,7 +298,7 @@ func TestPlayers1154SnapshotOriginsAfterInsertion(t *testing.T) {
 			savedObjectSetValue(owner, "HasInventory", 1)
 			savedObjectSetValue(owner, "Inventory1C", 0)
 			savedObjectSetValue(owner, "Inventory20", 0)
-			savedObjectSetRefs(owner, "Inventory", append(slices.Clone(refs), uint16(len(current.Document.Objects))), true)
+			savedObjectSetRefs(owner, "Inventory", append(slices.Clone(refs), archiveIndex(len(current.Document.Objects))), true)
 			doc, permutation, err := sav.ReindexDocumentData(*current.Document)
 			if err != nil {
 				t.Fatal(err)
@@ -355,7 +355,7 @@ func TestPlayers1154SnapshotOriginsAfterInsertion(t *testing.T) {
 					t.Fatal(err)
 				}
 				owner := &current.Document.Objects[join[tagged[1].location.OwnerArchiveIndex]-1]
-				savedObjectSetRefs(owner, "Diary", []uint16{join[tagged[0].location.ArchiveIndex]}, false)
+				savedObjectSetRefs(owner, "Diary", []archiveIndex{join[tagged[0].location.ArchiveIndex]}, false)
 				if d := check(); len(d) == 0 {
 					t.Fatal("distinct equal Diaries collapsed after reindex")
 				}
@@ -480,8 +480,8 @@ func TestPlayers1154RawScopeAndF58Controls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byOff, byIndex := map[int]sav.DocumentObjectLocation{}, map[uint16]sav.DocumentObjectLocation{}
-	playersByOff := map[int]uint16{}
+	byOff, byIndex := map[int]sav.DocumentObjectLocation{}, map[archiveIndex]sav.DocumentObjectLocation{}
+	playersByOff := map[int]archiveIndex{}
 	for _, loc := range objects {
 		byOff[loc.Off], byIndex[loc.ArchiveIndex] = loc, loc
 	}
@@ -490,7 +490,7 @@ func TestPlayers1154RawScopeAndF58Controls(t *testing.T) {
 	}
 	t.Run("missing Group structure", func(t *testing.T) {
 		copy := want
-		copy.memberContainers = map[uint16][]int{}
+		copy.memberContainers = map[archiveIndex][]int{}
 		r := player1154Reader{body: file.Body}
 		if err := copy.readGroups(&r, groups[1:], playersByOff, byOff, byIndex); err == nil {
 			t.Fatal("missing Group location hid raw population")
@@ -498,7 +498,7 @@ func TestPlayers1154RawScopeAndF58Controls(t *testing.T) {
 	})
 	t.Run("missing actor reference structure", func(t *testing.T) {
 		copy := want
-		copy.memberContainers = map[uint16][]int{}
+		copy.memberContainers = map[archiveIndex][]int{}
 		locations := slices.Clone(groups)
 		for i, g := range locations {
 			if len(g.ActorRefOffs) > 0 {

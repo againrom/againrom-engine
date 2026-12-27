@@ -38,7 +38,7 @@ func secondActorKeys(t *testing.T, doc sav.DocumentData) (keys map[uint32]uint32
 			t.Fatal(err)
 		}
 		ref, _ := savedStructureValue(r, "Reference")
-		if uint16(i+1) == hero {
+		if archiveIndex(i+1) == hero {
 			id = secondHeroSlot
 		} else if id == 0 {
 			continue

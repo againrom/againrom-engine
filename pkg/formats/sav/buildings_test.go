@@ -52,7 +52,7 @@ func TestBuildingsExactCountedHealthProjection(t *testing.T) {
 		want := Building{Off: offsets[i], Class: "Building", Identity: 0xa0000000 | uint32(90-i),
 			AuthoredID: uint32(52 - i), Col: uint8(5 + i), Row: 6, Kind: 1,
 			Health: hp, MaxHealth: uint16(37 + i), Width: 3, Height: 2, Blocking: 5, Attach: 63,
-			ArchiveIndex: uint16(2 + i), RuntimeID: uint32(90 - i), Token0C: 1, Token0E: 0x21,
+			ArchiveIndex: Index(2 + i), RuntimeID: uint32(90 - i), Token0C: 1, Token0E: 0x21,
 			Token18: 0x1818, Token1C: 0x1c1c1c1c, Field48: 2}
 		want.Position = [12]byte{uint8(5 + i), 6, uint8(5 + i), 6, 128, 128, 0x77, 0x07, 0x20, 0xa0, 0x34, 0x12}
 		if !reflect.DeepEqual(got[i], want) {

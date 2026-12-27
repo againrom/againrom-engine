@@ -62,7 +62,7 @@ func cityGroupsToggle(t *testing.T, f *FrontEnd, typ int) {
 
 // cityGroupKind names an actor of a written document by what the document
 // holds: its class, its Name and its hire type.
-func cityGroupKind(data sav.CityData, actor uint16) string {
+func cityGroupKind(data sav.CityData, actor archiveIndex) string {
 	object := data.Objects[actor-1]
 	hire := uint32(0)
 	if object.Unit != nil && len(object.Unit.Scalar2) == 55 {

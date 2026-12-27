@@ -17,24 +17,24 @@ import (
 // (its unaffected item clauses) and SAV-SPELL-044 fix the seven layouts.
 // New-object endpoints and every list count/reference are computed here.
 type sackByteRecord struct {
-	index    uint16
+	index    archiveIndex
 	class    string
 	off, end int
 	values   map[string]uint32
 	raw      map[string][]byte
 	counts   map[string]uint32
-	refs     map[string][]uint16
+	refs     map[string][]archiveIndex
 }
 
 type sackByteSource struct {
 	count uint32
-	roots []uint16
-	rows  map[uint16]*sackByteRecord
+	roots []archiveIndex
+	rows  map[archiveIndex]*sackByteRecord
 }
 
 type sackByteReader struct {
 	body    []byte
-	byIndex map[uint16]sav.DocumentObjectLocation
+	byIndex map[archiveIndex]sav.DocumentObjectLocation
 	byOff   map[int]sav.DocumentObjectLocation
 	source  sackByteSource
 	err     error
@@ -65,16 +65,20 @@ func (r *sackByteReader) number(p *int, n int) uint32 {
 	}
 }
 
-func (r *sackByteReader) list(p *int, depth int) (uint32, []uint16) {
+func (r *sackByteReader) list(p *int, depth int) (uint32, []archiveIndex) {
 	n := r.number(p, 4)
 	if r.err != nil {
 		return n, nil
 	}
-	if n > 65536 || uint64(n)*2 > uint64(len(r.body)-*p) {
+	limit := uint32(sav.MaxArchiveList)
+	if depth == 1 {
+		limit = sav.MaxArchiveIndex
+	}
+	if n > limit || uint64(n)*2 > uint64(len(r.body)-*p) {
 		r.err = fmt.Errorf("Sack byte walk: list count %d at %d exceeds remaining tags", n, *p-4)
 		return n, nil
 	}
-	refs := make([]uint16, 0, n)
+	refs := make([]archiveIndex, 0, n)
 	for range n {
 		refs = append(refs, r.reference(p, depth+1))
 		if r.err != nil {
@@ -84,16 +88,38 @@ func (r *sackByteReader) list(p *int, depth int) (uint32, []uint16) {
 	return n, refs
 }
 
-func (r *sackByteReader) reference(p *int, depth int) uint16 {
+func (r *sackByteReader) tag(p *int) (archiveIndex, bool) {
+	tag := r.number(p, 2)
+	if tag != 0x8000 {
+		return tag, tag < 0x8000
+	}
+	index := r.number(p, 2)
+	if index == 0 {
+		index = r.number(p, 4)
+		if index <= 65535 {
+			r.err = fmt.Errorf("noncanonical archive index %d", index)
+		}
+	}
+	_, object := r.byIndex[index]
+	if index < 0x7fff || index > sav.MaxArchiveIndex || object && index < 0x8000 {
+		r.err = fmt.Errorf("bad archive index %d", index)
+	}
+	if object {
+		return index, true
+	}
+	return tag, false
+}
+
+func (r *sackByteReader) reference(p *int, depth int) archiveIndex {
 	if depth > 16 {
 		r.err = fmt.Errorf("Sack byte walk: nesting exceeds 16")
 		return 0
 	}
-	tag := uint16(r.number(p, 2))
+	tag, back := r.tag(p)
 	if r.err != nil || tag == 0 {
 		return 0
 	}
-	if tag < 0x8000 {
+	if back {
 		loc, ok := r.byIndex[tag]
 		if !ok || loc.Off >= *p {
 			r.err = fmt.Errorf("Sack byte walk: unknown/forward archive reference %d at %d", tag, *p-2)
@@ -131,7 +157,7 @@ func (r *sackByteReader) record(loc sav.DocumentObjectLocation, depth int) *sack
 		return old
 	}
 	row := &sackByteRecord{index: loc.ArchiveIndex, class: loc.Class, off: loc.Off,
-		values: map[string]uint32{}, raw: map[string][]byte{}, counts: map[string]uint32{}, refs: map[string][]uint16{}}
+		values: map[string]uint32{}, raw: map[string][]byte{}, counts: map[string]uint32{}, refs: map[string][]archiveIndex{}}
 	r.source.rows[row.index] = row
 	p := row.off
 	v := func(name string, width int) { row.values[name] = r.number(&p, width) }
@@ -179,7 +205,7 @@ func (r *sackByteReader) record(loc sav.DocumentObjectLocation, depth int) *sack
 				b("W52", 24)
 				b("W6A", 22)
 				v("W50", 1)
-				row.refs["WeaponSpell"] = []uint16{r.reference(&p, depth+1)}
+				row.refs["WeaponSpell"] = []archiveIndex{r.reference(&p, depth+1)}
 			case "Armor":
 				b("A52", 22)
 				v("A50", 1)
@@ -195,7 +221,7 @@ func (r *sackByteReader) record(loc sav.DocumentObjectLocation, depth int) *sack
 }
 
 func sackRead(body []byte, start int, locations []sav.DocumentObjectLocation) (sackByteSource, error) {
-	r := &sackByteReader{body: body, byIndex: map[uint16]sav.DocumentObjectLocation{}, byOff: map[int]sav.DocumentObjectLocation{}, source: sackByteSource{rows: map[uint16]*sackByteRecord{}}}
+	r := &sackByteReader{body: body, byIndex: map[archiveIndex]sav.DocumentObjectLocation{}, byOff: map[int]sav.DocumentObjectLocation{}, source: sackByteSource{rows: map[archiveIndex]*sackByteRecord{}}}
 	for _, loc := range locations {
 		if _, ok := r.byIndex[loc.ArchiveIndex]; ok {
 			return r.source, fmt.Errorf("duplicate archive location %d", loc.ArchiveIndex)
@@ -234,8 +260,8 @@ func sackByteWalk(f *sav.File) (sackByteSource, error) {
 	return sackRead(f.Body, f.World.SessionOff+4374, locations)
 }
 
-func (s sackByteSource) indices() []uint16 {
-	out := make([]uint16, 0, len(s.rows))
+func (s sackByteSource) indices() []archiveIndex {
+	out := make([]archiveIndex, 0, len(s.rows))
 	for index := range s.rows {
 		out = append(out, index)
 	}

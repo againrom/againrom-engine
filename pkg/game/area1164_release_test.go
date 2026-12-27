@@ -50,7 +50,7 @@ func TestReleaseAreaDamageLifecycle1164(t *testing.T) {
 	}
 	// Isolate Poison HP from ordinary regeneration, automatic Heal (zero mana) and the pre-existing
 	// Light expiry derive: these private endpoint changes are explicit.
-	var actorIndex uint16
+	var actorIndex archiveIndex
 	for _, row := range f.live.mission.state.savedDocument.Actors {
 		if row.EntityID == target {
 			actorIndex = row.ObjectIndex

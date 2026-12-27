@@ -56,6 +56,7 @@ var WorldGameAllowed = map[string]map[string]string{
 		"pkg/sim/carriers.go#groupsAsConstructed":             "decode: an omitted registry cannot equal a constructed one yet",
 		"pkg/sim/savedgroups.go#ImportSavedGroups":            "import: preserve metadata only from an installed registry",
 		"pkg/sim/carriers.go#constructGroups":                 "construction: keep the installed registry",
+		"pkg/sim/currentarchive.go#currentArchiveFields":      "decode: a form reads its wide indices before the registry is constructed",
 		"pkg/sim/creaturespell.go#fillOrderSlotWindows":       "decode: a wrapper can precede registry construction",
 		"pkg/sim/savedgroups.go#savedOrder":                   "decode: no order exists before the registry is constructed",
 		"pkg/sim/playerparticipants.go#RestoreCurrentPlayers": "decode: restore Players before constructing an omitted registry",

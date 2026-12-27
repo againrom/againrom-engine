@@ -78,7 +78,7 @@ func TestCurrentAdmissionKeepsNativeIDsAcrossUnjoinedALM(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				var object uint16
+				var object archiveIndex
 				for _, b := range a.Bindings {
 					if !b.Structure && !b.Missing && b.ID == 0 {
 						object = b.Object

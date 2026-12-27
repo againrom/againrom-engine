@@ -142,7 +142,7 @@ func TestNativeScalarSemanticFieldsWin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var object uint16
+	var object archiveIndex
 	for _, binding := range a.Bindings {
 		if !binding.Structure && binding.ID == 0 {
 			object = binding.Object
@@ -182,7 +182,7 @@ func TestNativeScalarAvailabilityTransport(t *testing.T) {
 		t.Fatal(err)
 	}
 	var metadata *sim.NativeActorBasis
-	var object uint16
+	var object archiveIndex
 	for _, actor := range a.Actions.Actors {
 		if actor.Entity == 0 && actor.Current != nil {
 			metadata = actor.Current.NativeBasis
@@ -250,7 +250,7 @@ func TestNativeScalarHydratedAdapterRewriteKeepsWireAuthority(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, doc, hydrated := saveCurrentEffect(t, f)
-	var object uint16
+	var object archiveIndex
 	for _, binding := range hydrated.Bindings {
 		if binding.ID == 0 && !binding.Structure {
 			object = binding.Object
@@ -361,7 +361,7 @@ func TestNativeScalarRawDwordsUseLittleEndian(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var object uint16
+	var object archiveIndex
 	for _, binding := range a.Bindings {
 		if !binding.Structure && binding.ID == 0 {
 			object = binding.Object

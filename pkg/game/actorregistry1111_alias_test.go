@@ -70,7 +70,7 @@ func assertAliasWorld1111(t *testing.T, w *sim.World, ids []sim.EntityID, heroGr
 		}
 		sourceCount++
 		want, ok := map[sim.EntityID]struct {
-			index uint16
+			index archiveIndex
 			hp    int32
 			group uint32
 		}{1: {5, 17, heroGroup}, 2: {4, 11, 1}, 3: {6, 23, 1}}[e.ID]

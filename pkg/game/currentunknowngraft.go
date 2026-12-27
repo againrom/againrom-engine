@@ -162,8 +162,8 @@ func graftUnknownObjects(doc *sav.DocumentData, state, loaded *SnapshotSAVDocume
 	}
 	old := loaded.Document
 	spans := unknownRecordSpans()
-	joined := map[uint16]uint16{}
-	join := func(to, from uint16) {
+	joined := map[archiveIndex]archiveIndex{}
+	join := func(to, from archiveIndex) {
 		if to == 0 || from == 0 || int(to) > len(doc.Objects) || int(from) > len(old.Objects) {
 			return
 		}
@@ -171,7 +171,7 @@ func graftUnknownObjects(doc *sav.DocumentData, state, loaded *SnapshotSAVDocume
 			joined[to] = from
 		}
 	}
-	entities := map[sim.EntityID]uint16{}
+	entities := map[sim.EntityID]archiveIndex{}
 	for _, a := range loaded.Actors {
 		if !a.Retired {
 			entities[a.EntityID] = a.ObjectIndex
@@ -183,7 +183,7 @@ func graftUnknownObjects(doc *sav.DocumentData, state, loaded *SnapshotSAVDocume
 		}
 	}
 	if state.GroupBindings != nil && loaded.GroupBindings != nil {
-		players := map[uint32]uint16{}
+		players := map[uint32]archiveIndex{}
 		for _, p := range loaded.GroupBindings.Players {
 			players[p.ID] = p.ObjectIndex
 		}
@@ -191,8 +191,8 @@ func graftUnknownObjects(doc *sav.DocumentData, state, loaded *SnapshotSAVDocume
 			join(p.ObjectIndex, players[p.ID])
 		}
 	}
-	keyed := func(d *sav.DocumentData) map[string]uint16 {
-		out, repeated := map[string]uint16{}, map[string]bool{}
+	keyed := func(d *sav.DocumentData) map[string]archiveIndex {
+		out, repeated := map[string]archiveIndex{}, map[string]bool{}
 		for i := range d.Objects {
 			r := &d.Objects[i]
 			name := "Identity"
@@ -207,7 +207,7 @@ func graftUnknownObjects(doc *sav.DocumentData, state, loaded *SnapshotSAVDocume
 			if _, seen := out[k]; seen {
 				repeated[k] = true
 			}
-			out[k] = uint16(i + 1)
+			out[k] = archiveIndex(i + 1)
 		}
 		for k := range repeated {
 			delete(out, k)
@@ -227,8 +227,8 @@ func graftUnknownObjects(doc *sav.DocumentData, state, loaded *SnapshotSAVDocume
 // graftHeldBases maps each written actor record to the native basis the
 // World holds for it: a bound entity's, retired or not, and a removed actor's
 // held basis on its terminal or dead record. Those bytes are never grafted.
-func graftHeldBases(doc *sav.DocumentData, state *SnapshotSAVDocument, world *sim.World) (map[uint16]*sim.NativeActorBasis, error) {
-	bases := map[uint16]*sim.NativeActorBasis{}
+func graftHeldBases(doc *sav.DocumentData, state *SnapshotSAVDocument, world *sim.World) (map[archiveIndex]*sim.NativeActorBasis, error) {
+	bases := map[archiveIndex]*sim.NativeActorBasis{}
 	for _, e := range world.Entities() {
 		for _, a := range state.Actors {
 			if a.EntityID == e.ID && a.ObjectIndex != 0 && int(a.ObjectIndex) <= len(doc.Objects) {
@@ -254,7 +254,7 @@ func graftHeldBases(doc *sav.DocumentData, state *SnapshotSAVDocument, world *si
 		}
 		if matches == 1 {
 			basis := removed[i]
-			bases[uint16(at+1)] = &basis
+			bases[archiveIndex(at+1)] = &basis
 		}
 	}
 	return bases, nil

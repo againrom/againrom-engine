@@ -135,7 +135,7 @@ func TestNativeBasisWireAnchorRejectsMissingAndExtraRecords(t *testing.T) {
 
 func TestNativeBasisHeldWireTracksKnownOrdinaryBytes(t *testing.T) {
 	doc, binding, _ := actorProjectionFixture(t, "Human")
-	doc.DeadActors = []uint16{binding.ObjectIndex}
+	doc.DeadActors = []archiveIndex{binding.ObjectIndex}
 	basis := sim.NativeActorBasis{BasePresent: true, BaseKnown: 1 << 22,
 		ModifierPresent: true, ModifierKnown: 1 << 40, BodyPresent: true, BodyKnown: true}
 	basis.Base[0], basis.Base[22], basis.Modifier[40] = 17, 23, 29
@@ -185,7 +185,7 @@ func TestNativeBasisHeldWireTracksKnownOrdinaryBytes(t *testing.T) {
 func TestRemovedNativeBasisRequiresExactOrdinaryDeadRoot(t *testing.T) {
 	doc, binding, _ := actorProjectionFixture(t, "Unit")
 	mustSetValue(&doc.Objects[binding.ObjectIndex-1], "Identity", 0x51000070)
-	doc.DeadActors = []uint16{binding.ObjectIndex}
+	doc.DeadActors = []archiveIndex{binding.ObjectIndex}
 	basis := (sim.NativeActorBasis{}).WithBody(0)
 	a := currentActionData{Bindings: []currentActionBinding{{ID: 7, Object: binding.ObjectIndex}},
 		Values:             map[sim.EntityID]sim.ActorValues{7: {CurrentTerminal: &sim.CurrentTerminalActor{ID: 7, Cell: 0x0304, HP: -10001, Stage: 5}}},

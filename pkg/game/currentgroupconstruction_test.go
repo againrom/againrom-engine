@@ -87,7 +87,7 @@ func TestCurrentSavedOrderCursorOrdinaryEdit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var object uint16
+	var object archiveIndex
 	for _, binding := range leaf.Bindings {
 		if !binding.Structure && binding.ID == a.ID {
 			object = binding.Object

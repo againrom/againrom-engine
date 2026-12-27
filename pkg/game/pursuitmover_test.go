@@ -117,7 +117,7 @@ func pursuitMoverActor(t *testing.T, w *sim.World, id sim.EntityID) sim.Entity {
 }
 
 // pursuitMoverObject is the document object a loaded front binds actor id to.
-func pursuitMoverObject(t *testing.T, f *FrontEnd, id sim.EntityID) uint16 {
+func pursuitMoverObject(t *testing.T, f *FrontEnd, id sim.EntityID) archiveIndex {
 	t.Helper()
 	for _, a := range f.live.mission.state.savedDocument.Actors {
 		if a.EntityID == id && !a.Retired {

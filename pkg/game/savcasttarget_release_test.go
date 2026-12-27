@@ -23,7 +23,7 @@ var castTargetFields = []string{"U136", "U6C", "U58", "U5C", "U138", "U134", "UA
 // whose Identity it names, or castTargetUnresolved.
 type castTargetActor struct {
 	Class    string
-	Archive  uint16
+	Archive  archiveIndex
 	Runtime  uint32
 	Col, Row int
 	Fields   map[string]uint32
@@ -38,14 +38,14 @@ func castTargetActors(raw []byte) (map[uint32]castTargetActor, error) {
 	if err != nil {
 		return nil, err
 	}
-	archive := map[uint16]uint16{}
+	archive := map[archiveIndex]archiveIndex{}
 	for _, o := range origins {
 		archive[o.ObjectIndex] = o.ArchiveIndex
 	}
-	byKey := map[uint32]uint16{}
+	byKey := map[uint32]archiveIndex{}
 	for i := range doc.Objects {
 		if key, err := savedStructureValue(&doc.Objects[i], "Identity"); err == nil && key != 0 {
-			byKey[key] = archive[uint16(i+1)]
+			byKey[key] = archive[archiveIndex(i+1)]
 		}
 	}
 	out := map[uint32]castTargetActor{}
@@ -64,7 +64,7 @@ func castTargetActors(raw []byte) (map[uint32]castTargetActor, error) {
 			return nil, err
 		}
 		cell := binary.LittleEndian.Uint16(position)
-		row := castTargetActor{Class: r.Class, Archive: archive[uint16(i+1)], Runtime: runtime, Col: int(cell & 0xff), Row: int(cell >> 8), Fields: map[string]uint32{}}
+		row := castTargetActor{Class: r.Class, Archive: archive[archiveIndex(i+1)], Runtime: runtime, Col: int(cell & 0xff), Row: int(cell >> 8), Fields: map[string]uint32{}}
 		for _, name := range castTargetFields {
 			var v uint32
 			if name == "U58" {

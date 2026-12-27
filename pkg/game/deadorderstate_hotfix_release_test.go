@@ -40,7 +40,7 @@ func TestReleaseDeadActorRetainedOrderStateSAVReloads(t *testing.T) {
 	if victim.SourceBinding.Identity == 0 || escort.SourceBinding.Identity == 0 {
 		t.Fatal("fixture lacks two source-bound ground actors without a map unit")
 	}
-	var index uint16
+	var index archiveIndex
 	for _, a := range probe.live.mission.state.savedDocument.Actors {
 		if a.EntityID == victim.ID && !a.Retired {
 			index = a.ObjectIndex

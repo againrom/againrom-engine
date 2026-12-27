@@ -97,14 +97,14 @@ func TestCurrentItemGraphReservesUnregisteredItemBeforeEffectMint(t *testing.T) 
 			mustSetValue(&actor, "Reference", 23)
 			player, group := mustNewRecord("Player"), newSavedGroupRecord()
 			mustSetValue(&player, "This", 64)
-			mustSetRefs(&group, "Actors", []uint16{1})
+			mustSetRefs(&group, "Actors", []archiveIndex{1})
 			mustSetCount(&group, "Actors", 1)
 			player.Groups = []sav.DocumentRecordData{group}
 			mustSetCount(&player, "Groups", 1)
 			mustSetCount(&player, "Actors", 1)
 			application, _, _ := actorProjectionFixture(t, "Human")
 			doc := sav.DocumentData{Version: sav.DocumentDataVersion, FileVersion: sav.MinVersion, Marker: sav.GeneratedCityMarker,
-				Objects: []sav.DocumentRecordData{actor, player}, Players: []uint16{2}, World: &sav.DocumentWorldData{TerrainIdentity: 11},
+				Objects: []sav.DocumentRecordData{actor, player}, Players: []archiveIndex{2}, World: &sav.DocumentWorldData{TerrainIdentity: 11},
 				State: application.State, Campaign: application.Campaign, Trailer: application.Trailer}
 			keys, err := sav.ReserveDocumentKeys(doc, 3)
 			if err != nil {
@@ -198,10 +198,10 @@ func TestCurrentPartyTemplateReservesNativeItemBeforeEffects(t *testing.T) {
 
 func TestCurrentNativeItemEmissionReusesRetainedSourceObject(t *testing.T) {
 	doc, _, _ := actorProjectionFixture(t, "Human")
-	var retained uint16
+	var retained archiveIndex
 	for i := range doc.Objects {
 		if doc.Objects[i].Class == "Item" {
-			retained = uint16(i + 1)
+			retained = archiveIndex(i + 1)
 			break
 		}
 	}

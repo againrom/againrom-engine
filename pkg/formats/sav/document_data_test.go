@@ -56,7 +56,7 @@ func documentValue1115(t *testing.T, r *DocumentRecordData, name string) *uint32
 	return nil
 }
 
-func documentRefsForField(t *testing.T, r *DocumentRecordData, name string) *[]uint16 {
+func documentRefsForField(t *testing.T, r *DocumentRecordData, name string) *[]Index {
 	t.Helper()
 	for i := range r.RefSlots {
 		if r.RefSlots[i].Name == name {
@@ -97,7 +97,7 @@ func TestDocumentData1115LiteralErasureGobAndWholeContainer(t *testing.T) {
 	if d.Version != DocumentDataVersion || d.Head.CounterA != 0x87654321 || d.Head.CounterB != 0x76543210 || d.Head.Mission != 23 || d.Head.Difficulty != 3 || d.Head.PlayerListField != 9 || d.Head.Reserved[10] != 0x10a {
 		t.Fatal("literal head values lost")
 	}
-	if !reflect.DeepEqual(d.Players, []uint16{0, 1, 1}) || len(d.DeadActors) != 2 || d.DeadActors[0] != d.DeadActors[1] || d.Objects[d.DeadActors[0]-1].Class != "Human" {
+	if !reflect.DeepEqual(d.Players, []Index{0, 1, 1}) || len(d.DeadActors) != 2 || d.DeadActors[0] != d.DeadActors[1] || d.Objects[d.DeadActors[0]-1].Class != "Human" {
 		t.Fatal("local root indices do not retain nulls/repetitions")
 	}
 	p := documentRecordByClass(t, &d, "Player")
@@ -380,9 +380,9 @@ func TestDocumentData1115RejectsMalformedAndIgnoredFields(t *testing.T) {
 		"label size":       func(d *DocumentData) { d.Label = make([]byte, 256) },
 		"map size":         func(d *DocumentData) { d.Head.MapName = strings.Repeat("x", 255) },
 		"global inactive":  func(d *DocumentData) { d.Marker = 0 },
-		"root range":       func(d *DocumentData) { d.Players[0] = uint16(len(d.Objects) + 1) },
+		"root range":       func(d *DocumentData) { d.Players[0] = Index(len(d.Objects) + 1) },
 		"nested range": func(d *DocumentData) {
-			(*documentRefsForField(t, documentRecordByClass(t, d, "Sack"), "Contents"))[0] = uint16(len(d.Objects) + 1)
+			(*documentRefsForField(t, documentRecordByClass(t, d, "Sack"), "Contents"))[0] = Index(len(d.Objects) + 1)
 		},
 		"unreachable":       func(d *DocumentData) { d.Objects = append(d.Objects, d.Objects[len(d.Objects)-1]) },
 		"index permutation": func(d *DocumentData) { d.Players[1] = 2 },
@@ -399,7 +399,7 @@ func TestDocumentData1115RejectsMalformedAndIgnoredFields(t *testing.T) {
 		},
 		"inline archive conflict": func(d *DocumentData) {
 			p := documentRecordByClass(t, d, "Player")
-			p.RefSlots = []DocumentRefsData{{"Diary", []uint16{0}}}
+			p.RefSlots = []DocumentRefsData{{"Diary", []Index{0}}}
 		},
 		"group wrong class": func(d *DocumentData) { documentRecordByClass(t, d, "Player").Groups[0].Class = "Diary" },
 		"inactive groups": func(d *DocumentData) {
@@ -525,7 +525,7 @@ func TestDocumentData1115RejectsMalformedAndIgnoredFields(t *testing.T) {
 func TestDocumentData1115BoundsBeforeCopies(t *testing.T) {
 	for name, mutate := range map[string]func(*DocumentData){
 		"objects":       func(d *DocumentData) { d.Objects = make([]DocumentRecordData, maxDocumentDataObjects+1) },
-		"root count":    func(d *DocumentData) { d.Players = make([]uint16, maxListElements+1) },
+		"root count":    func(d *DocumentData) { d.Players = make([]Index, maxListElements+1) },
 		"terrain count": func(d *DocumentData) { d.World.Cells = make([]DocumentCellData, maxListElements+1) },
 		"recursive inline slices": func(d *DocumentData) {
 			cycle := make([]DocumentInlineData, 1)
@@ -939,7 +939,7 @@ func TestDocumentData1115ExactOriginsExcludeInlineAndIgnoreKeys(t *testing.T) {
 		if self {
 			want = want[:1]
 		}
-		if !reflect.DeepEqual(rows, want) || !reflect.DeepEqual(data.World.Effects, []uint16{1, 1}) {
+		if !reflect.DeepEqual(rows, want) || !reflect.DeepEqual(data.World.Effects, []Index{1, 1}) {
 			t.Fatalf("cycle/alias origins differ: %+v", rows)
 		}
 		for i := range data.Objects {
@@ -984,11 +984,11 @@ func TestDocumentData1115CloneChecksWireNestingAndNoSize(t *testing.T) {
 		d.Objects = make([]DocumentRecordData, n)
 		for i := range d.Objects {
 			d.Objects[i] = base
-			next := uint16(i + 2)
+			next := Index(i + 2)
 			if i == n-1 {
 				next = 0
 			}
-			d.Objects[i].RefSlots = []DocumentRefsData{{"AE44", []uint16{next}}}
+			d.Objects[i].RefSlots = []DocumentRefsData{{"AE44", []Index{next}}}
 		}
 		clone, err := CloneDocumentData(d)
 		if n == maxWalkDepth {
@@ -1022,10 +1022,10 @@ func TestDocumentData1115CloneChecksWireNestingAndNoSize(t *testing.T) {
 	*documentCountForField(t, &diary, "Journal") = maxListElements
 	*documentCountForField(t, &diary, "JournalWords") = 0
 	d.Objects = d.Objects[:1]
-	var ids []uint16
+	var ids []Index
 	for range 129 {
 		d.Objects = append(d.Objects, diary)
-		ids = append(ids, uint16(len(d.Objects)))
+		ids = append(ids, Index(len(d.Objects)))
 	}
 	*documentRefsForField(t, &d.Objects[0], "Contents") = ids
 	*documentCountForField(t, &d.Objects[0], "Contents") = uint32(len(ids))

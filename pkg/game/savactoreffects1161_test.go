@@ -29,7 +29,7 @@ func actorEffectFixture(t *testing.T) (*FrontEnd, *Mission) {
 		if actor.Class != "Human" {
 			continue
 		}
-		savedObjectSetRefs(actor, "Effects", []uint16{uint16(len(doc.Objects))}, true)
+		savedObjectSetRefs(actor, "Effects", []archiveIndex{archiveIndex(len(doc.Objects))}, true)
 		savedObjectSetValue(actor, "U144", 1)
 		for j := range actor.Raw {
 			if actor.Raw[j].Name == "UD4" {
@@ -213,9 +213,9 @@ func TestActorEffects1161RetirementReindexesAndPreservesIdentity(t *testing.T) {
 	}
 	// An explicit remap may move bindings but must never silently erase one.
 	bad, _ := cloneSavedDocument(before)
-	permutation := make([]uint16, len(before.Document.Objects)+1)
+	permutation := make([]archiveIndex, len(before.Document.Objects)+1)
 	for i := range permutation {
-		permutation[i] = uint16(i)
+		permutation[i] = archiveIndex(i)
 	}
 	permutation[removed] = 0
 	if err := remapSavedActorEffects(bad, permutation); err == nil {

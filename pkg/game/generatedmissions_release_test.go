@@ -338,7 +338,7 @@ func generatedMissionSaveIn(t *testing.T, f *FrontEnd, app *ui.App, dir string) 
 	if err != nil || actions == nil {
 		t.Fatal(err)
 	}
-	actorObjects := map[sim.EntityID]uint16{}
+	actorObjects := map[sim.EntityID]archiveIndex{}
 	for _, binding := range actions.Bindings {
 		if !binding.Structure && !binding.Missing {
 			actorObjects[binding.ID] = binding.Object

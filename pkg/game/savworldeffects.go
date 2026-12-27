@@ -17,7 +17,7 @@ import (
 
 type SnapshotSAVWorldEffects struct {
 	Version       uint32
-	TokenObjects  []uint16
+	TokenObjects  []archiveIndex
 	SpellNodes    []SnapshotSAVSpellNode
 	Areas         []SnapshotSAVArea
 	Projectiles   bool
@@ -29,7 +29,7 @@ type SnapshotSAVWorldEffects struct {
 // only resolves cell-layer keys after uniqueness has been proved separately.
 type SnapshotSAVArea struct {
 	ID                      uint32
-	ObjectIndex, ChildIndex uint16
+	ObjectIndex, ChildIndex archiveIndex
 }
 
 const detachedProjectileTarget = sim.EntityID(math.MaxUint32)
@@ -346,9 +346,9 @@ func loadedEffectFamily(state *SnapshotSAVDocument) (*SnapshotSAVDocument, error
 	if err != nil {
 		return nil, err
 	}
-	moved := make([]uint16, len(state.Document.Objects)+1)
+	moved := make([]archiveIndex, len(state.Document.Objects)+1)
 	for i, index := range family {
-		moved[index] = uint16(i + 1)
+		moved[index] = archiveIndex(i + 1)
 	}
 	doc := &sav.DocumentData{Version: state.Document.Version, FileVersion: state.Document.FileVersion, Game: state.Document.Game, World: &sav.DocumentWorldData{}}
 	for _, index := range family {
@@ -413,7 +413,7 @@ func cloneSavedWorldEffects(src *SnapshotSAVWorldEffects, doc *sav.DocumentData)
 	if len(src.TokenObjects) > 65534 {
 		return fail()
 	}
-	tokenSeen := map[uint16]bool{}
+	tokenSeen := map[archiveIndex]bool{}
 	for _, object := range src.TokenObjects {
 		if int(object) > len(doc.Objects) || object != 0 && tokenSeen[object] {
 			return fail()
@@ -423,7 +423,7 @@ func cloneSavedWorldEffects(src *SnapshotSAVWorldEffects, doc *sav.DocumentData)
 	if len(src.SpellNodes) > 65534 {
 		return fail()
 	}
-	spellSeen := map[uint16]bool{}
+	spellSeen := map[archiveIndex]bool{}
 	for _, row := range src.SpellNodes {
 		if int(row.ObjectIndex) > len(doc.Objects) || int(row.PayloadIndex) > len(doc.Objects) || row.ObjectIndex != 0 && spellSeen[row.ObjectIndex] {
 			return fail()
@@ -441,7 +441,7 @@ func cloneSavedWorldEffects(src *SnapshotSAVWorldEffects, doc *sav.DocumentData)
 		}
 	}
 	incoming := savedDocumentIncoming(doc)
-	seen := map[uint16]bool{}
+	seen := map[archiveIndex]bool{}
 	for i, row := range src.Areas {
 		if row.ID == 0 || i > 0 && src.Areas[i-1].ID >= row.ID || int(row.ObjectIndex) > len(doc.Objects) || int(row.ChildIndex) > len(doc.Objects) {
 			return fail()
@@ -458,14 +458,14 @@ func cloneSavedWorldEffects(src *SnapshotSAVWorldEffects, doc *sav.DocumentData)
 		seen[row.ObjectIndex], seen[row.ChildIndex] = true, true
 		object := &doc.Objects[row.ObjectIndex-1]
 		refs, ok := savedObjectRefs(object, "AE44")
-		if object.Class != savedclass.AreaEffectName || len(src.SpellNodes) == 0 && !slices.Contains(doc.World.Effects, row.ObjectIndex) || !ok || !slices.Equal(refs, []uint16{row.ChildIndex}) {
+		if object.Class != savedclass.AreaEffectName || len(src.SpellNodes) == 0 && !slices.Contains(doc.World.Effects, row.ObjectIndex) || !ok || !slices.Equal(refs, []archiveIndex{row.ChildIndex}) {
 			return fail()
 		}
 	}
 	return savedMetaClone(src)
 }
 
-func remapSavedWorldEffects(state *SnapshotSAVDocument, permutation []uint16) error {
+func remapSavedWorldEffects(state *SnapshotSAVDocument, permutation []archiveIndex) error {
 	if state.WorldEffects == nil {
 		return nil
 	}
@@ -477,7 +477,7 @@ func remapSavedWorldEffects(state *SnapshotSAVDocument, permutation []uint16) er
 	}
 	for i := range state.WorldEffects.SpellNodes {
 		r := &state.WorldEffects.SpellNodes[i]
-		for _, index := range []*uint16{&r.ObjectIndex, &r.PayloadIndex} {
+		for _, index := range []*archiveIndex{&r.ObjectIndex, &r.PayloadIndex} {
 			if int(*index) >= len(permutation) || *index != 0 && permutation[*index] == 0 {
 				return fmt.Errorf("implicit spell graph retirement")
 			}
@@ -486,7 +486,7 @@ func remapSavedWorldEffects(state *SnapshotSAVDocument, permutation []uint16) er
 	}
 	for i := range state.WorldEffects.Areas {
 		row := &state.WorldEffects.Areas[i]
-		for _, index := range []*uint16{&row.ObjectIndex, &row.ChildIndex} {
+		for _, index := range []*archiveIndex{&row.ObjectIndex, &row.ChildIndex} {
 			if int(*index) >= len(permutation) || *index != 0 && permutation[*index] == 0 {
 				return fmt.Errorf("implicit world-effect retirement")
 			}

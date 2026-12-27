@@ -59,7 +59,7 @@ func requireActionPayload(t *testing.T, state DocumentStateData, want string) {
 	}
 }
 
-func requireCurrentActionReindex(t *testing.T, source DocumentData, oldActor, newActor uint16) {
+func requireCurrentActionReindex(t *testing.T, source DocumentData, oldActor, newActor Index) {
 	t.Helper()
 	input := source
 	payload := fmt.Sprintf(`{"Version":1,"Bindings":[{"ID":41,"Object":%d,"Structure":false,"Missing":false},{"ID":99,"Object":%d,"Structure":false,"Missing":false},{"ID":5,"Object":0,"Structure":true,"Missing":true}],"Objects":[{"ID":123,"Object":%d}],"Actions":{"Progress":17,"Target":99},"VisualNext":789}`, oldActor, newActor, oldActor+1)
@@ -100,7 +100,7 @@ func requireCurrentActionRetirement(t *testing.T, source DocumentData) {
 		t.Fatal(err)
 	}
 	before, _ := json.Marshal(input)
-	out, _, err := RetireDocumentData(input, []uint16{2, 3})
+	out, _, err := RetireDocumentData(input, []Index{2, 3})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,7 @@ func TestCurrentActionRemapRejectsUnresolvedAddressesAtomically(t *testing.T) {
 			t.Fatal(err)
 		}
 		before, _ := json.Marshal(state)
-		if err := remapNativeActionObjects(&state, []uint16{0, 1}); err == nil {
+		if err := remapNativeActionObjects(&state, []Index{0, 1}); err == nil {
 			t.Fatalf("accepted malformed continuation %s", payload)
 		}
 		after, _ := json.Marshal(state)
@@ -149,11 +149,11 @@ func TestCurrentGroupAndSpellCasterArchiveRelocation(t *testing.T) {
 	if err := SetNativeActions(&state, []byte(`{"Version":1,"Groups":[{"Object":1,"Inline":3,"ID":99,"Authored":true}],"SpellCasters":[{"Object":2,"Caster":3},{"Object":4,"Caster":3}]}`)); err != nil {
 		t.Fatal(err)
 	}
-	if err := remapNativeActionObjects(&state, []uint16{0, 3, 1, 2, 0}); err != nil {
+	if err := remapNativeActionObjects(&state, []Index{0, 3, 1, 2, 0}); err != nil {
 		t.Fatal(err)
 	}
 	requireActionPayload(t, state, `{"Version":1,"Groups":[{"Object":3,"Inline":3,"ID":99,"Authored":true}],"SpellCasters":[{"Object":1,"Caster":2}]}`)
-	if err := remapNativeActionObjects(&state, []uint16{0, 1, 0, 3}); err != nil {
+	if err := remapNativeActionObjects(&state, []Index{0, 1, 0, 3}); err != nil {
 		t.Fatal(err)
 	}
 	requireActionPayload(t, state, `{"Version":1,"Groups":[{"Object":3,"Inline":3,"ID":99,"Authored":true}],"SpellCasters":[{"Object":1,"Caster":0}]}`)
@@ -164,12 +164,12 @@ func TestCurrentPlayerSlotArchiveRelocation(t *testing.T) {
 	if err := SetNativeActions(&state, []byte(`{"Version":1,"PlayerSlots":[{"Object":1,"Wire":2,"Native":0}]}`)); err != nil {
 		t.Fatal(err)
 	}
-	if err := remapNativeActionObjects(&state, []uint16{0, 3}); err != nil {
+	if err := remapNativeActionObjects(&state, []Index{0, 3}); err != nil {
 		t.Fatal(err)
 	}
 	requireActionPayload(t, state, `{"Version":1,"PlayerSlots":[{"Object":3,"Wire":2,"Native":0}]}`)
 	before, _ := json.Marshal(state)
-	if err := remapNativeActionObjects(&state, []uint16{0, 1, 2, 0}); err == nil {
+	if err := remapNativeActionObjects(&state, []Index{0, 1, 2, 0}); err == nil {
 		t.Fatal("retired Player kept a native slot policy")
 	}
 	after, _ := json.Marshal(state)
@@ -183,12 +183,12 @@ func TestCurrentAbsentPlayerArchiveRelocationIsAtomic(t *testing.T) {
 	if err := SetNativeActions(&state, []byte(`{"Version":1,"AbsentPlayers":[{"Object":1,"Anchor":[19,23]}]}`)); err != nil {
 		t.Fatal(err)
 	}
-	if err := remapNativeActionObjects(&state, []uint16{0, 3}); err != nil {
+	if err := remapNativeActionObjects(&state, []Index{0, 3}); err != nil {
 		t.Fatal(err)
 	}
 	requireActionPayload(t, state, `{"Version":1,"AbsentPlayers":[{"Object":3,"Anchor":[19,23]}]}`)
 	before, _ := json.Marshal(state)
-	if err := remapNativeActionObjects(&state, []uint16{0, 1, 2, 0}); err == nil {
+	if err := remapNativeActionObjects(&state, []Index{0, 1, 2, 0}); err == nil {
 		t.Fatal("retired Player retained an absence binding")
 	}
 	after, _ := json.Marshal(state)
@@ -202,11 +202,11 @@ func TestCurrentAbsentDiaryArchiveRelocationAndRetirement(t *testing.T) {
 	if err := SetNativeActions(&state, []byte(`{"Version":1,"AbsentDiaries":[{"Object":1,"Inline":0,"Owner":{"Player":false,"Actor":17},"Anchor":[1,2]},{"Object":2,"Inline":3,"Owner":{"Player":true,"Actor":0},"Anchor":[3,4]}]}`)); err != nil {
 		t.Fatal(err)
 	}
-	if err := remapNativeActionObjects(&state, []uint16{0, 3, 1}); err != nil {
+	if err := remapNativeActionObjects(&state, []Index{0, 3, 1}); err != nil {
 		t.Fatal(err)
 	}
 	requireActionPayload(t, state, `{"Version":1,"AbsentDiaries":[{"Object":3,"Inline":0,"Owner":{"Player":false,"Actor":17},"Anchor":[1,2]},{"Object":1,"Inline":3,"Owner":{"Player":true,"Actor":0},"Anchor":[3,4]}]}`)
-	if err := remapNativeActionObjects(&state, []uint16{0, 2, 1, 0}); err != nil {
+	if err := remapNativeActionObjects(&state, []Index{0, 2, 1, 0}); err != nil {
 		t.Fatal(err)
 	}
 	requireActionPayload(t, state, `{"Version":1,"AbsentDiaries":[{"Object":2,"Inline":3,"Owner":{"Player":true,"Actor":0},"Anchor":[3,4]}]}`)
@@ -217,11 +217,11 @@ func TestCurrentArchiveCoordinateRelocationAndDetachment(t *testing.T) {
 	if err := SetNativeActions(&state, []byte(`{"Version":1,"ArchiveCoordinates":[{"Object":1,"Native":71},{"Object":2,"Native":0}],"ActorGroups":[{"Object":1,"Player":2,"Inline":3,"Native":29,"Anchor":[4,5]}]}`)); err != nil {
 		t.Fatal(err)
 	}
-	if err := remapNativeActionObjects(&state, []uint16{0, 3, 1}); err != nil {
+	if err := remapNativeActionObjects(&state, []Index{0, 3, 1}); err != nil {
 		t.Fatal(err)
 	}
 	requireActionPayload(t, state, `{"Version":1,"ArchiveCoordinates":[{"Object":3,"Native":71},{"Object":1,"Native":0}],"ActorGroups":[{"Object":3,"Player":1,"Inline":3,"Native":29,"Anchor":[4,5]}]}`)
-	if err := remapNativeActionObjects(&state, []uint16{0, 0, 2, 1}); err != nil {
+	if err := remapNativeActionObjects(&state, []Index{0, 0, 2, 1}); err != nil {
 		t.Fatal(err)
 	}
 	requireActionPayload(t, state, `{"Version":1,"ArchiveCoordinates":[{"Object":1,"Native":71}],"ActorGroups":[]}`)

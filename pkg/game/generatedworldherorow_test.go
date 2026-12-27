@@ -63,7 +63,7 @@ func TestGeneratedMissionHeroDefRowMatchesChargenRow(t *testing.T) {
 	if err != nil || policy == nil {
 		t.Fatal("missing actor bindings", err)
 	}
-	var object uint16
+	var object archiveIndex
 	for _, binding := range policy.Bindings {
 		if binding.ID == hero.ID && !binding.Structure && !binding.Missing {
 			object = binding.Object

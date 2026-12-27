@@ -111,7 +111,7 @@ func TestSavedGroupPlayersValidation1115AliasesDistinctRootsAndMalformedRegistry
 	// one container; the second object remains another, regardless of slot.
 	fixture := func() (*sav.DocumentData, *SnapshotSAVGroupBindings) {
 		return &sav.DocumentData{
-				Players: []uint16{1, 0, 1, 2},
+				Players: []archiveIndex{1, 0, 1, 2},
 				Objects: []sav.DocumentRecordData{
 					{Class: "Player", Values: []sav.DocumentValueData{{Name: "Slot", Value: 1}, {Name: "This", Value: 0x111}}, Groups: []sav.DocumentRecordData{{Class: "Group"}}},
 					{Class: "Player", Values: []sav.DocumentValueData{{Name: "Slot", Value: 1}, {Name: "This", Value: 0x222}}},

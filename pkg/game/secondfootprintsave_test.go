@@ -20,7 +20,7 @@ func secondStandingKeys(t *testing.T, raw []byte) map[uint16]uint32 {
 	if err != nil {
 		t.Fatal(err)
 	}
-	object := map[uint16]uint16{}
+	object := map[archiveIndex]archiveIndex{}
 	for _, o := range origins {
 		object[o.ArchiveIndex] = o.ObjectIndex
 	}

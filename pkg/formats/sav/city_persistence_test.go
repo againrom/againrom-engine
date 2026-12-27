@@ -85,7 +85,7 @@ func TestCityDataRejectsMalformedWholeModels(t *testing.T) {
 		"field length":      func(d *sav.CityData) { d.Objects[1].Unit.RawD4 = nil },
 		"equipment count":   func(d *sav.CityData) { d.Objects[1].Unit.Equipment = nil },
 		"spell count":       func(d *sav.CityData) { d.Objects[1].Unit.SpellbookFlag = 1; d.Objects[1].Unit.SpellbookCount = 3 },
-		"inactive field":    func(d *sav.CityData) { d.Objects[1].Unit.Spells = []uint16{2} },
+		"inactive field":    func(d *sav.CityData) { d.Objects[1].Unit.Spells = []sav.Index{2} },
 		"identity relation": func(d *sav.CityData) { binary.LittleEndian.PutUint32(d.Objects[0].Player.Fixed[43:], 0xdead) },
 		"parallel count":    func(d *sav.CityData) { d.Campaign.Parallel[0] = nil },
 		"state shape":       func(d *sav.CityData) { delete(d.State.Values, "/Inventory/IsOpen") },
@@ -96,7 +96,7 @@ func TestCityDataRejectsMalformedWholeModels(t *testing.T) {
 		"bytes bound":   func(d *sav.CityData) { d.MapName = strings.Repeat("x", (4<<20)+1) },
 		"depth": func(d *sav.CityData) {
 			for i := 0; i < 70; i++ {
-				d.Objects = append(d.Objects, sav.CityObjectData{Class: "Weapon", Item: &sav.CityItemData{WeaponExtra: uint16(len(d.Objects) + 2)}})
+				d.Objects = append(d.Objects, sav.CityObjectData{Class: "Weapon", Item: &sav.CityItemData{WeaponExtra: sav.Index(len(d.Objects) + 2)}})
 			}
 			d.Objects[1].Unit.Reference74 = 4
 		},
@@ -156,7 +156,7 @@ func TestCityDataSourcePartyBoundsExpandedAliases(t *testing.T) {
 	// Reuse the single item many times as a full stack. The compact graph is small,
 	// but importing each into independent loadouts must be rejected up front.
 	d.Objects[1].Unit.Reference74, d.Objects[2].Unit.Reference78 = 0, 0
-	d.Objects[1].Unit.Container = slices.Repeat([]uint16{4}, sav.MaxSaveUnits/65535+1)
+	d.Objects[1].Unit.Container = slices.Repeat([]sav.Index{4}, sav.MaxSaveUnits/65535+1)
 	binary.LittleEndian.PutUint16(d.Objects[3].Item.Fields[2:], 65535)
 	p, err := sav.CityFromData(d)
 	if err != nil {

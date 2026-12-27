@@ -50,7 +50,7 @@ type SavedStructure struct {
 	ID                        StructureID
 	Class                     SavedStructureClass
 	SourceKey                 uint32
-	ArchiveIndex              uint16
+	ArchiveIndex              archiveIndex
 	AuthoredID, AuthoredIndex uint32
 	HasAuthored               bool
 	Position                  [12]byte
@@ -123,7 +123,7 @@ func validateSavedStructures(structures []Structure, source []SavedStructure, ce
 		return fmt.Errorf("saved structures: roster/source count mismatch")
 	}
 	keys := make(map[uint32]bool, len(source))
-	archives := make(map[uint16]bool, len(source))
+	archives := make(map[archiveIndex]bool, len(source))
 	authored := make(map[uint32]bool, len(source))
 	for i, s := range source {
 		if s.ID != structures[i].ID || (i > 0 && s.ID <= source[i-1].ID) {

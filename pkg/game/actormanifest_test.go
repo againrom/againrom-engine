@@ -19,7 +19,7 @@ import (
 func actorManifestWorld1111(t *testing.T, entities []sim.Entity) *sim.World {
 	t.Helper()
 	for i := range entities {
-		entities[i].SourceBinding = sim.SourceBinding{Class: 1, ArchiveIndex: uint16(entities[i].ID + 1), TypeID: 35, TokenRow: 4, Face: 3}
+		entities[i].SourceBinding = sim.SourceBinding{Class: 1, ArchiveIndex: archiveIndex(entities[i].ID + 1), TypeID: 35, TokenRow: 4, Face: 3}
 		entities[i].ActorLoad = sim.ActorLoad{Present: true, Source: sim.SourceActor{Class: 1, TypeID: 35}}
 	}
 	w, err := sim.NewWorld(17, sim.Bounds{Width: 8, Height: 8}, sim.ModeCanonical, make([]byte, 64), entities)
@@ -150,7 +150,7 @@ func TestActorManifestOmitsRemovedActorsWithoutAliasing(t *testing.T) {
 	entities := []sim.Entity{{ID: 4, HP: 9, MaxHP: 31},
 		{ID: 9, Class: 35, TypeID: 35, X: 4, Y: 4, Owner: 3, HP: 30, MaxHP: 50, Speed: 10, TokenSize: 1, DyingTime: 4, Capacity: data.UnitCapacity()}}
 	for i := range entities {
-		entities[i].SourceBinding = sim.SourceBinding{Class: 1, Identity: uint32(0x100 + i), ArchiveIndex: uint16(i + 1), TypeID: 35, TokenRow: 4, Face: 3}
+		entities[i].SourceBinding = sim.SourceBinding{Class: 1, Identity: uint32(0x100 + i), ArchiveIndex: archiveIndex(i + 1), TypeID: 35, TokenRow: 4, Face: 3}
 		entities[i].ActorLoad = sim.ActorLoad{Present: true, Source: sim.SourceActor{Class: 1, TypeID: 35}}
 	}
 	w, err := sim.NewWorld(17, sim.Bounds{Width: 8, Height: 8}, sim.ModeCanonical, make([]byte, 64), entities)

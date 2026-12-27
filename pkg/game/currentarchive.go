@@ -10,16 +10,18 @@ import (
 	"againrom/pkg/sim"
 )
 
+type archiveIndex = sav.Index
+
 type currentArchiveCoordinate struct {
-	Object     uint16
-	Native     uint16
+	Object     archiveIndex
+	Native     archiveIndex
 	Generated  bool      `json:",omitempty"`
 	ModeAnchor *[32]byte `json:",omitempty"`
 }
 
 type currentActorGroupCoordinate struct {
-	Object uint16
-	Player uint16
+	Object archiveIndex
+	Player archiveIndex
 	Inline uint32
 	Native uint32
 	Anchor [32]byte
@@ -40,14 +42,14 @@ func currentGroupSiteAnchor(doc *sav.DocumentData, site currentGroupSite) [32]by
 }
 
 type currentGroupSite struct {
-	Player uint16
+	Player archiveIndex
 	Inline uint32
 }
 
 // The final occurrence owns an actor; repeated Player roots do not replay
 // their Groups. This is the same relationship exposed by ActorGraph.
-func currentActorGroupSites(doc *sav.DocumentData) map[uint16]currentGroupSite {
-	out, seen := map[uint16]currentGroupSite{}, map[uint16]bool{}
+func currentActorGroupSites(doc *sav.DocumentData) map[archiveIndex]currentGroupSite {
+	out, seen := map[archiveIndex]currentGroupSite{}, map[archiveIndex]bool{}
 	for _, player := range doc.Players {
 		if player == 0 || seen[player] {
 			continue
@@ -83,10 +85,10 @@ func currentArchiveModeAnchor(r *sav.DocumentRecordData) [32]byte {
 
 // All typed archive holders join through existing exact object bindings.
 // Coordinates are not scalar address keys, native IDs or owner slots.
-func currentArchiveObjects(state *SnapshotSAVDocument, w *sim.World) (map[uint16]currentArchiveCoordinate, error) {
-	out := map[uint16]currentArchiveCoordinate{}
+func currentArchiveObjects(state *SnapshotSAVDocument, w *sim.World) (map[archiveIndex]currentArchiveCoordinate, error) {
+	out := map[archiveIndex]currentArchiveCoordinate{}
 	doc := state.Document
-	add := func(object, archive uint16, generated bool) error {
+	add := func(object, archive archiveIndex, generated bool) error {
 		if object == 0 || int(object) > len(doc.Objects) {
 			return fmt.Errorf("current archive coordinate lacks an exact object")
 		}
@@ -99,7 +101,7 @@ func currentArchiveObjects(state *SnapshotSAVDocument, w *sim.World) (map[uint16
 		out[object] = currentArchiveCoordinate{Object: object, Native: archive, Generated: generated}
 		return nil
 	}
-	actors, unresolved := map[sim.EntityID]uint16{}, map[uint16]uint16{}
+	actors, unresolved := map[sim.EntityID]archiveIndex{}, map[archiveIndex]archiveIndex{}
 	for _, b := range state.Actors {
 		if !b.Retired {
 			actors[b.EntityID] = b.ObjectIndex
@@ -168,8 +170,8 @@ func currentArchiveObjects(state *SnapshotSAVDocument, w *sim.World) (map[uint16
 			return nil, fmt.Errorf("current archive Group lacks exact binding")
 		}
 		for _, ref := range []struct {
-			object  uint16
-			archive uint16
+			object  archiveIndex
+			archive archiveIndex
 		}{{b.Reference.ObjectIndex, g.Reference.Archive}, {b.Owner.ObjectIndex, g.Owner.Archive}} {
 			if ref.archive != 0 && ref.object != 0 {
 				if err := add(ref.object, ref.archive, false); err != nil {
@@ -220,17 +222,17 @@ func captureCurrentArchiveCoordinates(doc *sav.DocumentData, state *SnapshotSAVD
 }
 
 func validateCurrentArchiveCoordinates(doc *sav.DocumentData, a *currentActionData) error {
-	if len(a.ArchiveCoordinates) > 65535 || len(a.ActorGroups) > 32767 {
+	if len(a.ArchiveCoordinates) > sav.MaxArchiveIndex || len(a.ActorGroups) > 32767 {
 		return fmt.Errorf("current archive coordinate population exceeds bounds")
 	}
-	objects, coordinates := map[uint16]bool{}, map[uint16]bool{}
+	objects, coordinates := map[archiveIndex]bool{}, map[archiveIndex]bool{}
 	for _, row := range a.ArchiveCoordinates {
-		if row.Object == 0 || int(row.Object) > len(doc.Objects) || objects[row.Object] || row.Native != 0 && coordinates[row.Native] || row.Generated != (row.ModeAnchor != nil) || row.Generated && (row.Native != 0 || *row.ModeAnchor == ([32]byte{})) {
+		if row.Object == 0 || int(row.Object) > len(doc.Objects) || objects[row.Object] || row.Native > sav.MaxArchiveIndex || row.Native != 0 && coordinates[row.Native] || row.Generated != (row.ModeAnchor != nil) || row.Generated && (row.Native != 0 || *row.ModeAnchor == ([32]byte{})) {
 			return fmt.Errorf("current archive coordinate is malformed or aliased")
 		}
 		objects[row.Object], coordinates[row.Native] = true, true
 	}
-	objects = map[uint16]bool{}
+	objects = map[archiveIndex]bool{}
 	for _, row := range a.ActorGroups {
 		if row.Object == 0 || int(row.Object) > len(doc.Objects) || objects[row.Object] || int(row.Player) > len(doc.Objects) || row.Player == 0 && row.Inline != 0 || row.Player != 0 && doc.Objects[row.Player-1].Class != "Player" || row.Anchor == ([32]byte{}) {
 			return fmt.Errorf("current actor Group coordinate is malformed")
@@ -251,7 +253,7 @@ func prepareCurrentArchiveCoordinates(ms *Mission, a *currentActionData) ([]sim.
 	if err != nil {
 		return nil, err
 	}
-	targets, used := map[uint16]uint16{}, map[uint16]bool{}
+	targets, used := map[archiveIndex]archiveIndex{}, map[archiveIndex]bool{}
 	for _, row := range a.ArchiveCoordinates {
 		if row.Generated && currentArchiveModeAnchor(&ms.savedDocument.Document.Objects[row.Object-1]) != *row.ModeAnchor {
 			continue
@@ -268,7 +270,7 @@ func prepareCurrentArchiveCoordinates(ms *Mission, a *currentActionData) ([]sim.
 	var out []sim.CurrentArchiveCoordinate
 	next := uint32(1)
 	for _, object := range objects {
-		current := actual[uint16(object)].Native
+		current := actual[archiveIndex(object)].Native
 		if current == 0 {
 			continue
 		}
@@ -276,13 +278,13 @@ func prepareCurrentArchiveCoordinates(ms *Mission, a *currentActionData) ([]sim.
 		if !ok {
 			value = current
 			if used[value] {
-				for next <= 65535 && used[uint16(next)] {
+				for next <= sav.MaxArchiveIndex && used[archiveIndex(next)] {
 					next++
 				}
-				if next > 65535 {
+				if next > sav.MaxArchiveIndex {
 					return nil, fmt.Errorf("current archive coordinate namespace exhausted")
 				}
-				value = uint16(next)
+				value = archiveIndex(next)
 			}
 			used[value] = true
 		}
@@ -293,7 +295,7 @@ func prepareCurrentArchiveCoordinates(ms *Mission, a *currentActionData) ([]sim.
 
 func restoreCurrentArchiveCoordinates(ms *Mission, a *currentActionData, rows []sim.CurrentArchiveCoordinate) error {
 	sites := currentActorGroupSites(ms.savedDocument.Document)
-	actors := map[uint16]sim.EntityID{}
+	actors := map[archiveIndex]sim.EntityID{}
 	for _, b := range ms.savedDocument.Actors {
 		if !b.Retired {
 			actors[b.ObjectIndex] = b.EntityID
@@ -332,7 +334,7 @@ func restoreCurrentArchiveCoordinates(ms *Mission, a *currentActionData, rows []
 		return err
 	}
 	if bindings := ms.savedDocument.GroupBindings; bindings != nil {
-		mapping := map[uint16]uint16{}
+		mapping := map[archiveIndex]archiveIndex{}
 		for _, row := range rows {
 			mapping[row.From] = row.To
 		}

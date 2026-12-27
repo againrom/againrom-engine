@@ -92,7 +92,7 @@ func TestOriginalCellPlanesHeldDocumentFollowsItsAreaEffects(t *testing.T) {
 		ms.savedDocument = &SnapshotSAVDocument{}
 		held := &heldDocument{doc: &sav.DocumentData{World: &sav.DocumentWorldData{}}}
 		if effects > 0 {
-			held.doc.World.Effects = []uint16{1}
+			held.doc.World.Effects = []archiveIndex{1}
 		}
 		source := &cellPlaneSource{raw: synth.Reg(0x11, nil)}
 		if err := importOriginalCellPlanes(&ms, source, nil, held); err != nil {

@@ -105,7 +105,7 @@ func crossingCellLiteral(t *testing.T, f *FrontEnd, keepSack bool) []byte {
 		}
 		binary.LittleEndian.PutUint32(crossingRawField(t, &sack, "Block12")[8:], crossingTerrain1115)
 		doc.Objects = append(doc.Objects, sack)
-		doc.World.Sacks = []uint16{uint16(len(doc.Objects))}
+		doc.World.Sacks = []archiveIndex{archiveIndex(len(doc.Objects))}
 	} else {
 		doc.World.Cells[1].Sack = 0
 	}

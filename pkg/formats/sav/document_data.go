@@ -16,8 +16,10 @@ import (
 // independently of the original SAV container version.
 const DocumentDataVersion uint32 = 1
 
+type Index = savedclass.Index
+
 const (
-	MaxArchiveIndex         = 1<<16 - 1
+	MaxArchiveIndex         = maxDocumentDataElements
 	MaxArchiveList          = maxListElements
 	maxDocumentDataObjects  = MaxArchiveIndex
 	maxDocumentDataElements = 1 << 20
@@ -39,7 +41,7 @@ type DocumentData struct {
 	Version, FileVersion uint32
 	Label                []byte
 	Head                 DocumentHeadData
-	Players, DeadActors  []uint16
+	Players, DeadActors  []Index
 	World                *DocumentWorldData
 	Marker, GlobalDWord  uint32
 	// Trailer stays the flat 100-dword array this DTO has always gob-encoded
@@ -69,13 +71,13 @@ type DocumentHeadData struct {
 }
 
 type DocumentWorldData struct {
-	Buildings, Effects, Sacks []uint16
+	Buildings, Effects, Sacks []Index
 	Blocks                    []BlockRecord
 	Cells                     []DocumentCellData
 	TerrainIdentity           uint32
 	Session                   DocumentSessionData
 	// Extra is the second game's Token list after the Sacks (R2-ENGINE-601).
-	Extra []uint16
+	Extra []Index
 	// CellRest is each terrain entry's bytes past the first game's cell
 	// fields the profile reads, entry after entry: 16 bytes per second-game
 	// entry (payload +0x2c..+0x3b), none for the first game, whose
@@ -128,7 +130,7 @@ type DocumentCountData struct {
 }
 type DocumentRefsData struct {
 	Name    string
-	Objects []uint16
+	Objects []Index
 }
 type DocumentInlineData struct {
 	Name   string
@@ -165,7 +167,7 @@ func DecodeDocumentData(raw []byte) (DocumentData, error) {
 // ArchiveIndex belongs to this input stream; ObjectIndex belongs to its DTO.
 // Rows include every tagged object once and exclude inline Diary/Groups.
 type DocumentObjectOrigin struct {
-	ArchiveIndex, ObjectIndex uint16
+	ArchiveIndex, ObjectIndex Index
 }
 
 // DecodeDocumentDataWithOrigins also returns exact source bindings captured
@@ -254,11 +256,11 @@ func CloneDocumentData(data DocumentData) (DocumentData, error) {
 // Callers must apply the old-to-new permutation to every external binding.
 // Slot zero stays nil; numeric wire keys and inline Group ordinals stay intact.
 // Decode, Clone and Encode still require canonical ordering.
-func ReindexDocumentData(data DocumentData) (DocumentData, []uint16, error) {
+func ReindexDocumentData(data DocumentData) (DocumentData, []Index, error) {
 	if len(data.Objects) > maxDocumentDataObjects {
 		return DocumentData{}, nil, fmt.Errorf("sav: document object count exceeds bound")
 	}
-	permutation := make([]uint16, len(data.Objects)+1)
+	permutation := make([]Index, len(data.Objects)+1)
 	d, err := saveDocumentFromDataIndexedMode(data, permutation, true)
 	if err != nil {
 		return DocumentData{}, nil, err
@@ -564,11 +566,11 @@ func shapeVisits(t reflect.Type) bool {
 
 type documentDataBuilder struct {
 	objects []DocumentRecordData
-	ids     map[*Record]uint16
+	ids     map[*Record]Index
 	inline  map[*Record]bool
 }
 
-func (b *documentDataBuilder) ref(r *Record, depth int) (uint16, error) {
+func (b *documentDataBuilder) ref(r *Record, depth int) (Index, error) {
 	if r == nil {
 		return 0, nil
 	}
@@ -581,7 +583,7 @@ func (b *documentDataBuilder) ref(r *Record, depth int) (uint16, error) {
 	if len(b.objects) == maxDocumentDataObjects {
 		return 0, fmt.Errorf("sav: document object count exceeds bound")
 	}
-	id := uint16(len(b.objects) + 1)
+	id := Index(len(b.objects) + 1)
 	b.ids[r] = id // Publish before children, including a self reference.
 	b.objects = append(b.objects, DocumentRecordData{})
 	data, err := b.record(r, false, depth)
@@ -592,13 +594,13 @@ func (b *documentDataBuilder) ref(r *Record, depth int) (uint16, error) {
 	return id, nil
 }
 
-func (b *documentDataBuilder) refs(records []*Record, depth int) ([]uint16, error) {
-	if len(records) > maxListElements {
+func (b *documentDataBuilder) refs(records []*Record, depth int) ([]Index, error) {
+	if len(records) > MaxArchiveIndex {
 		return nil, fmt.Errorf("sav: document reference count exceeds bound")
 	}
-	var out []uint16
+	var out []Index
 	if len(records) != 0 {
-		out = make([]uint16, len(records))
+		out = make([]Index, len(records))
 	}
 	for i, r := range records {
 		var err error
@@ -696,7 +698,7 @@ func documentDataFromDocument(d *saveDocument, origins *[]DocumentObjectOrigin) 
 	a := d.archive
 	h := a.head
 	out := DocumentData{Version: DocumentDataVersion, FileVersion: d.version, Label: cityDataCopy(d.label), Head: DocumentHeadData{h.CounterA, h.CounterB, h.MapName, h.Reserved, h.Mission, h.Difficulty, h.PlayerListField}, Marker: a.marker, GlobalDWord: a.global, Trailer: trailerBodyToArray(a.trailer), Game: prof.Game}
-	b := documentDataBuilder{ids: map[*Record]uint16{}, inline: map[*Record]bool{}}
+	b := documentDataBuilder{ids: map[*Record]Index{}, inline: map[*Record]bool{}}
 	var err error
 	if out.Players, err = b.refs(a.players, 0); err != nil {
 		return DocumentData{}, err
@@ -718,7 +720,7 @@ func documentDataFromDocument(d *saveDocument, origins *[]DocumentObjectOrigin) 
 		}
 		for _, list := range []struct {
 			src []*Record
-			dst *[]uint16
+			dst *[]Index
 		}{{w.buildings, &out.World.Buildings}, {w.effects, &out.World.Effects}, {w.sacks, &out.World.Sacks}, {w.extra, &out.World.Extra}} {
 			if *list.dst, err = b.refs(list.src, 0); err != nil {
 				return DocumentData{}, err
@@ -758,13 +760,13 @@ func documentDataFromDocument(d *saveDocument, origins *[]DocumentObjectOrigin) 
 	return out, nil
 }
 
-func documentDataGraph(data DocumentData, permutation []uint16) error {
+func documentDataGraph(data DocumentData, permutation []Index) error {
 	if len(data.Objects) > maxDocumentDataObjects {
 		return fmt.Errorf("sav: document object count exceeds bound")
 	}
 	seen := make([]bool, len(data.Objects))
 	next := 1
-	var refs func([]uint16, int) error
+	var refs func([]Index, int) error
 	var record func(DocumentRecordData, int) error
 	record = func(r DocumentRecordData, depth int) error {
 		if depth > maxDocumentDataDepth {
@@ -787,8 +789,8 @@ func documentDataGraph(data DocumentData, permutation []uint16) error {
 		}
 		return nil
 	}
-	refs = func(ids []uint16, depth int) error {
-		if len(ids) > maxListElements {
+	refs = func(ids []Index, depth int) error {
+		if len(ids) > MaxArchiveIndex {
 			return fmt.Errorf("sav: document reference count exceeds bound")
 		}
 		for _, id := range ids {
@@ -805,7 +807,7 @@ func documentDataGraph(data DocumentData, permutation []uint16) error {
 				return fmt.Errorf("sav: document object indices are not in first-encounter order")
 			}
 			if permutation != nil {
-				permutation[id] = uint16(next)
+				permutation[id] = Index(next)
 			}
 			next++
 			seen[id-1] = true
@@ -815,11 +817,14 @@ func documentDataGraph(data DocumentData, permutation []uint16) error {
 		}
 		return nil
 	}
-	lists := [][]uint16{data.Players, data.DeadActors}
+	lists := [][]Index{data.Players, data.DeadActors}
 	if w := data.World; w != nil {
 		lists = append(lists, w.Buildings, w.Effects, w.Sacks, w.Extra)
 	}
 	for _, list := range lists {
+		if len(list) > maxListElements {
+			return fmt.Errorf("sav: document root count exceeds bound")
+		}
 		if err := refs(list, 0); err != nil {
 			return err
 		}
@@ -947,11 +952,11 @@ func saveDocumentFromData(data DocumentData) (*saveDocument, error) {
 	return saveDocumentFromDataIndexed(data, nil)
 }
 
-func saveDocumentFromDataIndexed(data DocumentData, permutation []uint16) (*saveDocument, error) {
+func saveDocumentFromDataIndexed(data DocumentData, permutation []Index) (*saveDocument, error) {
 	return saveDocumentFromDataIndexedMode(data, permutation, false)
 }
 
-func saveDocumentFromDataIndexedMode(data DocumentData, permutation []uint16, borrowRaw bool) (*saveDocument, error) {
+func saveDocumentFromDataIndexedMode(data DocumentData, permutation []Index, borrowRaw bool) (*saveDocument, error) {
 	if data.Version != DocumentDataVersion {
 		return nil, fmt.Errorf("sav: unsupported document data version %d", data.Version)
 	}
@@ -997,7 +1002,7 @@ func saveDocumentFromDataIndexedMode(data DocumentData, permutation []uint16, bo
 			return nil, fmt.Errorf("sav: document object %d: %w", i+1, err)
 		}
 	}
-	refs := func(ids []uint16) []*Record {
+	refs := func(ids []Index) []*Record {
 		var out []*Record
 		for _, id := range ids {
 			if id == 0 {
@@ -1056,7 +1061,7 @@ func documentDataEnvelope(version uint32, label []byte, mapName string, marker, 
 // must be checked for Clone too, before a caller adopts the document natively.
 func validateDocumentRoots(data DocumentData) error {
 	type rootList struct {
-		ids      []uint16
+		ids      []Index
 		class    string
 		nullable bool
 	}

@@ -23,7 +23,7 @@ func (want mover1160Source) documentDifferences(state *SnapshotSAVDocument) []st
 	if population != len(want.records) || len(state.Document.Objects) != len(want.origins) {
 		differences = append(differences, fmt.Sprintf("retained actors/objects %d/%d, raw %d/%d", population, len(state.Document.Objects), len(want.records), len(want.origins)))
 	}
-	seen := map[uint16]bool{}
+	seen := map[archiveIndex]bool{}
 	for _, r := range want.records {
 		prefix := fmt.Sprintf("archive %d %s", r.archive, r.class)
 		index := want.origins[r.archive]
@@ -83,7 +83,7 @@ func (want mover1160Source) worldDifferences(w *sim.World, state *SnapshotSAVDoc
 // still owe the complete Document comparison. Native, archive and DTO IDs
 // are distinct namespaces; Token identity cannot redirect this join.
 func (want mover1160Source) carrierDifferences(entities []sim.Entity, motions []sim.SavedActorMotion, orders []sim.SavedActorOrder, state *SnapshotSAVDocument) (differences, excluded []string, population mover1160Population) {
-	byArchive := map[uint16]sim.Entity{}
+	byArchive := map[archiveIndex]sim.Entity{}
 	byMotion := map[sim.EntityID]sim.SavedActorMotion{}
 	byOrder := map[sim.EntityID]sim.SavedActorOrder{}
 	for _, e := range entities {

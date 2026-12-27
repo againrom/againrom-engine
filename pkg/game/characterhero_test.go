@@ -26,12 +26,12 @@ func recorded(items []sim.ItemInstance) []sim.ItemInstance {
 
 // repeatRef fills r's list named to with n references to the first object of
 // its field from, and answers that object.
-func repeatRef(r *sav.DocumentRecordData, from, to string, n int) uint16 {
+func repeatRef(r *sav.DocumentRecordData, from, to string, n int) archiveIndex {
 	at := func(name string) *sav.DocumentRefsData {
 		return &r.RefSlots[slices.IndexFunc(r.RefSlots, func(s sav.DocumentRefsData) bool { return s.Name == name })]
 	}
 	object := at(from).Objects[0]
-	at(to).Objects = slices.Repeat([]uint16{object}, n)
+	at(to).Objects = slices.Repeat([]archiveIndex{object}, n)
 	r.Counts[slices.IndexFunc(r.Counts, func(c sav.DocumentCountData) bool { return c.Name == to })].Count = uint32(n)
 	return object
 }

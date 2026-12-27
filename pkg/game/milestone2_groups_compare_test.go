@@ -46,7 +46,7 @@ func (c *group1155Comparison) count(record sav.DocumentRecordData, name string, 
 	}
 }
 
-func (c *group1155Comparison) group(record sav.DocumentRecordData, want group1155Raw, members []uint16, label string) {
+func (c *group1155Comparison) group(record sav.DocumentRecordData, want group1155Raw, members []archiveIndex, label string) {
 	if record.Class != "Group" || len(record.Values) != 3 || len(record.Raw) != 3 || len(record.Counts) != 3 || len(record.RefSlots) != 1 {
 		c.fail("%s Group field population differs", label)
 	}
@@ -74,12 +74,12 @@ func (c *group1155Comparison) order(record sav.DocumentRecordData, want group115
 	c.raw(record, "U50", binary.LittleEndian.AppendUint32(nil, want.state), label)
 }
 
-func groups1155DocumentDifferences(want groups1155Source, join map[uint16]uint16, doc *sav.DocumentData) []string {
+func groups1155DocumentDifferences(want groups1155Source, join map[archiveIndex]archiveIndex, doc *sav.DocumentData) []string {
 	var c group1155Comparison
 	if doc == nil {
 		return []string{"initial complete Group Document absent"}
 	}
-	used := map[uint16]uint16{}
+	used := map[archiveIndex]archiveIndex{}
 	for archive, local := range join {
 		if archive == 0 || local == 0 || int(local) > len(doc.Objects) {
 			c.fail("invalid raw archive %d -> Document %d", archive, local)
@@ -89,7 +89,7 @@ func groups1155DocumentDifferences(want groups1155Source, join map[uint16]uint16
 		}
 		used[local] = archive
 	}
-	get := func(index uint16, class string) *sav.DocumentRecordData {
+	get := func(index archiveIndex, class string) *sav.DocumentRecordData {
 		local := join[index]
 		if local == 0 || int(local) > len(doc.Objects) || doc.Objects[local-1].Class != class {
 			c.fail("archive %d lacks exact %s Document binding", index, class)
@@ -97,7 +97,7 @@ func groups1155DocumentDifferences(want groups1155Source, join map[uint16]uint16
 		}
 		return &doc.Objects[local-1]
 	}
-	var roots []uint16
+	var roots []archiveIndex
 	for _, index := range want.players.roots {
 		roots = append(roots, join[index])
 	}
@@ -125,7 +125,7 @@ func groups1155DocumentDifferences(want groups1155Source, join map[uint16]uint16
 			c.fail("raw Group Player %d inline %d omitted", g.player, g.inline)
 			continue
 		}
-		members := make([]uint16, len(g.members))
+		members := make([]archiveIndex, len(g.members))
 		for i, archive := range g.members {
 			members[i] = join[archive]
 			if archive != 0 && members[i] == 0 {
@@ -150,7 +150,7 @@ type groups1155Population struct {
 	unavailable, issues           []string
 }
 
-func groups1155LiveDifferences(want groups1155Source, join map[uint16]uint16, state *SnapshotSAVDocument, world *sim.World) ([]string, groups1155Population) {
+func groups1155LiveDifferences(want groups1155Source, join map[archiveIndex]archiveIndex, state *SnapshotSAVDocument, world *sim.World) ([]string, groups1155Population) {
 	var c group1155Comparison
 	var p groups1155Population
 	if state == nil || state.GroupBindings == nil || world == nil {
@@ -168,13 +168,13 @@ func groups1155LiveDifferences(want groups1155Source, join map[uint16]uint16, st
 	// The import allocates distinct Player IDs in first-root encounter order.
 	// That explicit namespace gives the comparator an independent anchor even
 	// if a wrong same-Slot container and its DTO binding agree with one another.
-	playerIDs := map[uint16]uint32{}
+	playerIDs := map[archiveIndex]uint32{}
 	for _, root := range want.players.roots {
 		if root != 0 && playerIDs[root] == 0 {
 			playerIDs[root] = uint32(len(playerIDs) + 1)
 		}
 	}
-	playerObjects := map[uint32]uint16{}
+	playerObjects := map[uint32]archiveIndex{}
 	for _, row := range b.Players {
 		if _, duplicate := playerObjects[row.ID]; row.ID == 0 || duplicate {
 			c.fail("native Player binding identity %d repeated/zero", row.ID)
@@ -199,8 +199,8 @@ func groups1155LiveDifferences(want groups1155Source, join map[uint16]uint16, st
 		}
 	}
 	entities := map[sim.EntityID]sim.Entity{}
-	actorIDs := map[uint16]sim.EntityID{}
-	bindActor := func(archive uint16, id sim.EntityID) {
+	actorIDs := map[archiveIndex]sim.EntityID{}
+	bindActor := func(archive archiveIndex, id sim.EntityID) {
 		if prior, duplicate := actorIDs[archive]; duplicate && prior != id {
 			c.fail("raw actor %d binds distinct native entities", archive)
 		}
@@ -217,10 +217,10 @@ func groups1155LiveDifferences(want groups1155Source, join map[uint16]uint16, st
 			bindActor(d.Source.ArchiveIndex, d.ID)
 		}
 	}
-	seenNative := map[sim.EntityID]uint16{}
+	seenNative := map[sim.EntityID]archiveIndex{}
 	byEntity := map[sim.EntityID]SnapshotSAVGroupMemberBinding{}
-	byHandle := map[uint16]SnapshotSAVGroupMemberBinding{}
-	seenObject := map[uint16]bool{}
+	byHandle := map[archiveIndex]SnapshotSAVGroupMemberBinding{}
+	seenObject := map[archiveIndex]bool{}
 	for _, row := range b.Members {
 		if row.ObjectIndex == 0 || seenObject[row.ObjectIndex] {
 			c.fail("Group member Document identity %d repeated/zero", row.ObjectIndex)

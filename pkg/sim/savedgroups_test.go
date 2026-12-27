@@ -535,7 +535,7 @@ func savedIncomingEscortWorld(t *testing.T) *World {
 	binary.LittleEndian.PutUint32(w.savedGroups.Groups[0].AI[0x48:], 1)
 	for i := range w.entities {
 		e := &w.entities[i]
-		e.SourceBinding = SourceBinding{Class: 1, ArchiveIndex: uint16(i + 1), Identity: 1000 + uint32(i)}
+		e.SourceBinding = SourceBinding{Class: 1, ArchiveIndex: archiveIndex(i + 1), Identity: 1000 + uint32(i)}
 		e.ActorLoad = ActorLoad{Present: true, Source: SourceActor{Class: 1}}
 	}
 	w.entities[2].X, w.entities[2].Y = 24, 24

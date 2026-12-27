@@ -11,9 +11,9 @@ import (
 // This is a wire component, not an admission or live-world export policy.
 type archiveWriter struct {
 	b           []byte
-	next        uint16
-	classes     map[string]uint16
-	objects     map[*Record]uint16
+	next        Index
+	classes     map[string]Index
+	objects     map[*Record]Index
 	err         error
 	wideIndices bool
 	// prof is the game whose programmes the writer runs.
@@ -26,7 +26,7 @@ type archiveWriter struct {
 }
 
 func newArchiveWriter() *archiveWriter {
-	return &archiveWriter{next: 1, classes: map[string]uint16{}, objects: map[*Record]uint16{}, prof: FirstGame}
+	return &archiveWriter{next: 1, classes: map[string]Index{}, objects: map[*Record]Index{}, prof: FirstGame}
 }
 
 func (w *archiveWriter) profile() *Profile {
@@ -60,13 +60,34 @@ func (w *archiveWriter) put(b []byte) {
 func (w *archiveWriter) word(v uint16)  { w.put(binary.LittleEndian.AppendUint16(nil, v)) }
 func (w *archiveWriter) dword(v uint32) { w.put(binary.LittleEndian.AppendUint32(nil, v)) }
 
-func (w *archiveWriter) takeIndex() (uint16, error) {
-	if w.next == 0 || !w.wideIndices && w.next >= instanceTagBit {
+func (w *archiveWriter) takeIndex() (Index, error) {
+	if w.next == 0 || w.next > MaxArchiveIndex || !w.wideIndices && w.next >= instanceTagBit {
 		return 0, fmt.Errorf("sav: archive index space exhausted")
 	}
 	index := w.next
 	w.next++
 	return index, nil
+}
+
+func objectReferenceWidth(index Index) int {
+	switch {
+	case index < instanceTagBit:
+		return 2
+	case index <= 0xffff:
+		return 4
+	default:
+		return 8
+	}
+}
+
+func (w *archiveWriter) extended(index Index) {
+	w.word(instanceTagBit)
+	if objectReferenceWidth(index) != 8 {
+		w.word(uint16(index))
+		return
+	}
+	w.word(0)
+	w.dword(index)
 }
 
 func (w *archiveWriter) reference(r *Record, depth int) error {
@@ -81,10 +102,11 @@ func (w *archiveWriter) reference(r *Record, depth int) error {
 		return w.err
 	}
 	if index, ok := w.objects[r]; ok {
-		if index >= instanceTagBit {
-			w.word(instanceTagBit)
+		if objectReferenceWidth(index) != 2 {
+			w.extended(index)
+		} else {
+			w.word(uint16(index))
 		}
-		w.word(index)
 		return w.err
 	}
 	prog, ok := w.prof.programmes[r.Class]
@@ -93,10 +115,9 @@ func (w *archiveWriter) reference(r *Record, depth int) error {
 	}
 	if index, ok := w.classes[r.Class]; ok {
 		if index >= instanceTagBit-1 {
-			w.word(instanceTagBit)
-			w.word(index)
+			w.extended(index)
 		} else {
-			w.word(instanceTagBit | index)
+			w.word(instanceTagBit | uint16(index))
 		}
 	} else {
 		index, err := w.takeIndex()
@@ -132,7 +153,7 @@ func (w *archiveWriter) programme(prog []step, r *Record, depth int) error {
 
 func (w *archiveWriter) refs(r *Record, name string, n, depth int) error {
 	refs := r.RefSlots[name]
-	if n < 0 || n > maxListElements || len(refs) != n {
+	if n < 0 || n > archiveListLimit(name) || len(refs) != n {
 		return fmt.Errorf("complete reference slots %d do not match count %d", len(refs), n)
 	}
 	for _, ref := range refs {
@@ -145,7 +166,7 @@ func (w *archiveWriter) refs(r *Record, name string, n, depth int) error {
 
 func archiveCount(r *Record, name string) (int, error) {
 	n, ok := r.Counts[name]
-	if !ok || n < 0 || n > maxListElements {
+	if !ok || n < 0 || n > archiveListLimit(name) {
 		return 0, fmt.Errorf("missing or invalid count for %s", name)
 	}
 	return n, nil
@@ -286,9 +307,9 @@ func detachArchiveRecords(roots []*Record) []*Record {
 // Capture the original tagged record identity while assigning its detached
 // pointer, never by joining saved address keys or guessing shared indices.
 // Inline records have Index zero and are deliberately absent from this map.
-func detachArchiveRecordsWithOrigins(roots []*Record) ([]*Record, map[*Record]uint16) {
+func detachArchiveRecordsWithOrigins(roots []*Record) ([]*Record, map[*Record]Index) {
 	seen := map[*Record]*Record{}
-	origins := map[*Record]uint16{}
+	origins := map[*Record]Index{}
 	var clone func(*Record) *Record
 	var refs func([]*Record) []*Record
 	refs = func(in []*Record) []*Record {

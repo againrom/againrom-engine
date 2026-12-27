@@ -52,7 +52,7 @@ func TestItemDeath1115CurrentOwnersSurviveOrdinarySave(t *testing.T) {
 			}
 			sack := after.SavedDocument.Document.Objects[sackBinding.ObjectIndex-1]
 			contents, _ := savedObjectRefs(&sack, "Contents")
-			if !slices.Equal(contents, []uint16{itemBinding.ObjectIndex}) {
+			if !slices.Equal(contents, []archiveIndex{itemBinding.ObjectIndex}) {
 				t.Fatal("death Sack does not own the exact current Item edge", contents)
 			}
 			for _, binding := range after.SavedDocument.Actors {
@@ -62,7 +62,7 @@ func TestItemDeath1115CurrentOwnersSurviveOrdinarySave(t *testing.T) {
 				r := after.SavedDocument.Document.Objects[binding.ObjectIndex-1]
 				held, _ := savedObjectRefs(&r, "HeldWeapon")
 				pack, _ := savedObjectRefs(&r, "Inventory")
-				if binding.Retired || !slices.Equal(held, []uint16{0}) || len(pack) != 0 || itemObjectValue1115(t, r, "Health") != uint32(uint16(dead.HP)) || itemObjectValue1115(t, r, "Inventory1C") != 10000 || itemObjectValue1115(t, r, "Inventory20") != 0 {
+				if binding.Retired || !slices.Equal(held, []archiveIndex{0}) || len(pack) != 0 || itemObjectValue1115(t, r, "Health") != uint32(uint16(dead.HP)) || itemObjectValue1115(t, r, "Inventory1C") != 10000 || itemObjectValue1115(t, r, "Inventory20") != 0 {
 					t.Fatal("retained corpse actor projected stale health/holdings/container")
 				}
 			}
@@ -100,7 +100,7 @@ func TestItemDeath1115RemovedActorRetiresUndroppableWeaponBeforeSave(t *testing.
 	for i := range doc.Objects {
 		r := &doc.Objects[i]
 		if r.Class == "Unit" && actorProjectionValue(t, *r, "Identity") == newGroupA {
-			literalSavedObjectRefs(t, r, "HeldWeapon", []uint16{uint16(len(doc.Objects))}, false)
+			literalSavedObjectRefs(t, r, "HeldWeapon", []archiveIndex{archiveIndex(len(doc.Objects))}, false)
 		}
 	}
 	doc, _, err := sav.ReindexDocumentData(doc)
@@ -164,7 +164,7 @@ func TestItemDeath1115RemovedActorRetiresUndroppableWeaponBeforeSave(t *testing.
 		r := after.SavedDocument.Document.Objects[binding.ObjectIndex-1]
 		held, _ := savedObjectRefs(&r, "HeldWeapon")
 		pack, _ := savedObjectRefs(&r, "Inventory")
-		if !binding.Retired || !slices.Equal(held, []uint16{0}) || len(pack) != 0 {
+		if !binding.Retired || !slices.Equal(held, []archiveIndex{0}) || len(pack) != 0 {
 			t.Fatal("retired actor retained an inbound Item edge")
 		}
 	}

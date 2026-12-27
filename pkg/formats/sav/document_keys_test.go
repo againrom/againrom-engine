@@ -129,7 +129,7 @@ func TestReserveDocumentKeys1170BoundsAndRawExclusion(t *testing.T) {
 			t.Fatal("reservation collided or repeated", keys)
 		}
 	}
-	for _, count := range []int{-1, 1<<16 + 1} {
+	for _, count := range []int{-1, MaxArchiveIndex + 1} {
 		if _, err := ReserveDocumentKeys(d, count); err == nil {
 			t.Fatal("unbounded reservation accepted", count)
 		}

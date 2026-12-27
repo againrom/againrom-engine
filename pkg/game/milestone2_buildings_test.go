@@ -22,7 +22,7 @@ type building1145Want struct {
 	next       int
 }
 
-func building1145Raw(body []byte, off int, class string, archive uint16) (building1145Want, error) {
+func building1145Raw(body []byte, off int, class string, archive archiveIndex) (building1145Want, error) {
 	var want building1145Want
 	if off < 0 || off > len(body)-77 {
 		return want, fmt.Errorf("Building at %d has no complete 77-byte base", off)
@@ -88,7 +88,7 @@ func buildings1145Expected(f *sav.File) ([]building1145Want, map[uint16]uint32, 
 	if err != nil || !present || f.World == nil {
 		return nil, nil, fmt.Errorf("Building enumeration: present=%v err=%v", present, err)
 	}
-	byArchive, byOffset := map[uint16]sav.Building{}, map[int]sav.Building{}
+	byArchive, byOffset := map[archiveIndex]sav.Building{}, map[int]sav.Building{}
 	for _, row := range rows {
 		if _, exists := byArchive[row.ArchiveIndex]; exists {
 			return nil, nil, fmt.Errorf("duplicate Building locator %d", row.ArchiveIndex)
@@ -113,7 +113,7 @@ func buildings1145Expected(f *sav.File) ([]building1145Want, map[uint16]uint32, 
 		}
 	}
 	var wants []building1145Want
-	seen := map[uint16]bool{}
+	seen := map[archiveIndex]bool{}
 	for i := uint32(0); i < n; i++ {
 		if p > end-2 {
 			return nil, nil, fmt.Errorf("missing Building root tag %d", i)
@@ -126,7 +126,7 @@ func buildings1145Expected(f *sav.File) ([]building1145Want, map[uint16]uint32, 
 		var row sav.Building
 		var exists bool
 		if tag < 0x8000 {
-			row, exists = byArchive[tag]
+			row, exists = byArchive[archiveIndex(tag)]
 		} else {
 			class := ""
 			if tag == 0xffff {

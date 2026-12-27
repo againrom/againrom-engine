@@ -14,18 +14,18 @@ import (
 type currentActionBinding struct {
 	ID        sim.EntityID
 	Structure bool
-	Object    uint16
+	Object    archiveIndex
 	Missing   bool
 }
 type currentActionObject struct {
 	ID     sim.SavedObjectID
-	Object uint16
+	Object archiveIndex
 	Item   *sim.SavedItemObject   `json:",omitempty"`
 	Effect *sim.SavedEffectObject `json:",omitempty"`
 	Spell  *sim.SavedSpellObject  `json:",omitempty"`
 }
 type currentGroupContinuation struct {
-	Object       uint16
+	Object       archiveIndex
 	Inline       uint32
 	ID           uint32
 	Authored     bool
@@ -40,11 +40,11 @@ type currentGroupContinuation struct {
 	Uncontained bool `json:",omitempty"`
 }
 type currentNativeArea struct {
-	Object uint16
+	Object archiveIndex
 	Policy sim.CurrentAreaPolicy
 }
 type currentNativeDelivery struct {
-	Object uint16
+	Object archiveIndex
 	Policy sim.CurrentDeliveryPolicy
 }
 
@@ -310,8 +310,8 @@ func restoreCurrentDepartedCharacters(mw *mapWorld, rows []uint32, identities ma
 // created by the engine can hold live structures before it has any imported
 // SavedStructures provenance; currentSpatial writes those structures to
 // World.Buildings in the world's stable structure order.
-func currentStructureObjects(doc *sav.DocumentData, w *sim.World) (map[sim.EntityID]uint16, error) {
-	byStructure := map[sim.EntityID]uint16{}
+func currentStructureObjects(doc *sav.DocumentData, w *sim.World) (map[sim.EntityID]archiveIndex, error) {
+	byStructure := map[sim.EntityID]archiveIndex{}
 	structures, _, _ := w.SavedStructures()
 	for _, v := range structures {
 		index, err := currentTypedIdentityIndex(doc, savedStructureClass(v.Class), v.SourceKey)
@@ -329,14 +329,14 @@ func currentStructureObjects(doc *sav.DocumentData, w *sim.World) (map[sim.Entit
 	return byStructure, nil
 }
 
-func currentTypedIdentityIndex(doc *sav.DocumentData, class string, key uint32) (uint16, error) {
+func currentTypedIdentityIndex(doc *sav.DocumentData, class string, key uint32) (archiveIndex, error) {
 	if key == 0 {
 		return 0, nil
 	}
 	if doc == nil || class == "" {
 		return 0, fmt.Errorf("current typed identity %#x lacks an expected SAV class", key)
 	}
-	var index uint16
+	var index archiveIndex
 	for i, record := range doc.Objects {
 		if record.Class != class {
 			continue
@@ -345,10 +345,10 @@ func currentTypedIdentityIndex(doc *sav.DocumentData, class string, key uint32) 
 			if (value.Name != "Identity" && value.Name != "This") || value.Value != key {
 				continue
 			}
-			if index != 0 && index != uint16(i+1) {
+			if index != 0 && index != archiveIndex(i+1) {
 				return 0, fmt.Errorf("current SAV identity %#x is ambiguous within class %s", key, class)
 			}
-			index = uint16(i + 1)
+			index = archiveIndex(i + 1)
 		}
 	}
 	return index, nil
@@ -497,7 +497,7 @@ func projectCurrentActions(doc *sav.DocumentData, state *SnapshotSAVDocument, w 
 			}
 		}
 	}
-	seenIdentity := map[uint32]uint16{}
+	seenIdentity := map[uint32]archiveIndex{}
 	for i, r := range doc.Objects {
 		for _, v := range r.Values {
 			if (v.Name != "Identity" && v.Name != "This") || v.Value == 0 {
@@ -506,14 +506,14 @@ func projectCurrentActions(doc *sav.DocumentData, state *SnapshotSAVDocument, w 
 			if seenIdentity[v.Value] != 0 {
 				return fmt.Errorf("current action object identity is ambiguous")
 			}
-			seenIdentity[v.Value] = uint16(i + 1)
+			seenIdentity[v.Value] = archiveIndex(i + 1)
 		}
 	}
 	terminal := map[sim.EntityID]bool{}
 	for _, e := range w.Entities() {
 		terminal[e.ID] = !e.Alive() && e.CorpseRemoved()
 	}
-	byActor := map[sim.EntityID]uint16{}
+	byActor := map[sim.EntityID]archiveIndex{}
 	for _, b := range state.Actors {
 		if !b.Retired {
 			if b.ObjectIndex == 0 || int(b.ObjectIndex) > len(doc.Objects) {
@@ -846,7 +846,7 @@ func projectCurrentActions(doc *sav.DocumentData, state *SnapshotSAVDocument, w 
 
 func resolveCurrentActions(ms *Mission, a *currentActionData) (map[sim.EntityID]sim.EntityID, error) {
 	state := ms.savedDocument
-	actors := map[uint16]sim.EntityID{}
+	actors := map[archiveIndex]sim.EntityID{}
 	for _, b := range state.Actors {
 		if !b.Retired {
 			actors[b.ObjectIndex] = b.EntityID
@@ -872,7 +872,7 @@ func resolveCurrentActions(ms *Mission, a *currentActionData) (map[sim.EntityID]
 		}
 		actors[object] = id
 	}
-	structures := map[uint16]sim.EntityID{}
+	structures := map[archiveIndex]sim.EntityID{}
 	ss, _, _ := ms.World.SavedStructures()
 	for _, v := range ss {
 		object, err := currentTypedIdentityIndex(state.Document, savedStructureClass(v.Class), v.SourceKey)
@@ -1439,7 +1439,7 @@ func (mw *mapWorld) restoreOriginalActionView() error {
 		return err
 	}
 	// View-only identity resolution must not reserve missing targets again.
-	byObject := map[uint16]sim.EntityID{}
+	byObject := map[archiveIndex]sim.EntityID{}
 	for _, b := range ms.savedDocument.Actors {
 		if !b.Retired {
 			byObject[b.ObjectIndex] = b.EntityID
@@ -1449,7 +1449,7 @@ func (mw *mapWorld) restoreOriginalActionView() error {
 		for i, r := range ms.savedDocument.Document.Objects {
 			key, err := savedStructureValue(&r, "Identity")
 			if err == nil && key == dead.Source.Identity {
-				byObject[uint16(i+1)] = dead.ID
+				byObject[archiveIndex(i+1)] = dead.ID
 			}
 		}
 	}

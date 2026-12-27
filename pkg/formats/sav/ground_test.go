@@ -122,7 +122,7 @@ func TestGroundSackRepeatedRootKeepsOneValueAndExactTailTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 	end := doc.sacks[1].End
-	alias := binary.LittleEndian.AppendUint16(nil, doc.sacks[0].Index)
+	alias := binary.LittleEndian.AppendUint16(nil, uint16(doc.sacks[0].Index))
 	f.Body = append(append(append([]byte(nil), f.Body[:end]...), alias...), f.Body[end:]...)
 	binary.LittleEndian.PutUint32(f.Body[offsets["sackCount"]:], 3)
 	rows, present, err := f.GroundSacks()

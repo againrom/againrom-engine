@@ -12,9 +12,9 @@ import (
 	"againrom/pkg/sim"
 )
 
-func roodDocumentActor(t *testing.T, doc sav.DocumentData) (uint16, uint32) {
+func roodDocumentActor(t *testing.T, doc sav.DocumentData) (archiveIndex, uint32) {
 	t.Helper()
-	var object uint16
+	var object archiveIndex
 	var identity uint32
 	for i := range doc.Objects {
 		r := &doc.Objects[i]
@@ -29,7 +29,7 @@ func roodDocumentActor(t *testing.T, doc sav.DocumentData) (uint16, uint32) {
 		if object != 0 {
 			t.Fatal("Rood has repeated Human records")
 		}
-		object = uint16(i + 1)
+		object = archiveIndex(i + 1)
 		identity, _ = savedStructureValue(r, "Identity")
 	}
 	if object == 0 || identity == 0 {

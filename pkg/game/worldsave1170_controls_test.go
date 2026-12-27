@@ -127,7 +127,7 @@ func world1170LossControls(t *testing.T, s Snapshot, original []byte, world *sim
 	if err != nil {
 		t.Fatal(err)
 	}
-	var orderIndex uint16
+	var orderIndex archiveIndex
 	for _, binding := range reservation.Actors {
 		if binding.EntityID == actor.ID {
 			orderIndex = binding.ObjectIndex
@@ -206,7 +206,7 @@ func world1170LossControls(t *testing.T, s Snapshot, original []byte, world *sim
 					}
 				}
 				incoming := savedDocumentIncoming(&d)
-				retired := []uint16{root}
+				retired := []archiveIndex{root}
 				for at := 0; at < len(retired); at++ {
 					for _, refs := range d.Objects[retired[at]-1].RefSlots {
 						for _, id := range refs.Objects {
@@ -249,7 +249,7 @@ func world1170LossControls(t *testing.T, s Snapshot, original []byte, world *sim
 
 // world1170DropOwnershipRows removes the current-action ownership rows that
 // name a record about to be retired.
-func world1170DropOwnershipRows(t *testing.T, d *sav.DocumentData, retired []uint16) {
+func world1170DropOwnershipRows(t *testing.T, d *sav.DocumentData, retired []archiveIndex) {
 	t.Helper()
 	raw, present, err := sav.NativeActions(d.State)
 	if err != nil || !present {
@@ -265,7 +265,7 @@ func world1170DropOwnershipRows(t *testing.T, d *sav.DocumentData, retired []uin
 	}
 	kept := rows[:0]
 	for _, row := range rows {
-		var object uint16
+		var object archiveIndex
 		if err := json.Unmarshal(row["Object"], &object); err != nil {
 			t.Fatal(err)
 		}
@@ -299,7 +299,7 @@ func world1170ExpiredRootControl(t *testing.T, aliveWire, expiredWire []byte) {
 		t.Fatal("current empty root oracle", err)
 	}
 	root := alive.Objects[alive.World.Effects[0]-1]
-	var children []uint16
+	var children []archiveIndex
 	for _, slot := range root.RefSlots {
 		for _, child := range slot.Objects {
 			if child != 0 {
@@ -314,7 +314,7 @@ func world1170ExpiredRootControl(t *testing.T, aliveWire, expiredWire []byte) {
 	if len(child.RefSlots) != 0 {
 		t.Fatal("resurrection child has another graph")
 	}
-	rootIndex, childIndex := uint16(len(expired.Objects)+1), uint16(len(expired.Objects)+2)
+	rootIndex, childIndex := archiveIndex(len(expired.Objects)+1), archiveIndex(len(expired.Objects)+2)
 	for i := range root.RefSlots {
 		for j, ref := range root.RefSlots[i].Objects {
 			if ref != 0 {

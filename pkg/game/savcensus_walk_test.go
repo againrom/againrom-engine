@@ -42,6 +42,13 @@ func (l censusLeaf) bytes() []byte {
 		if v.Type().Elem().Kind() == reflect.Uint8 {
 			return append([]byte(nil), v.Bytes()...)
 		}
+		if v.Type().Elem().Kind() == reflect.Uint32 {
+			b := make([]byte, 0, 4*v.Len())
+			for i := 0; i < v.Len(); i++ {
+				b = binary.LittleEndian.AppendUint32(b, uint32(v.Index(i).Uint()))
+			}
+			return b
+		}
 		if v.Type().Elem().Kind() == reflect.Uint16 {
 			b := make([]byte, 0, 2*v.Len())
 			for i := 0; i < v.Len(); i++ {
@@ -134,7 +141,7 @@ func censusClass(pattern string) string {
 	return pattern
 }
 
-// censusWalk keeps collection indices in the instance; uint16 lists are topology.
+// censusWalk keeps collection indices in the instance; root references and word lists are topology.
 func censusWalk(emit func(pattern, instance string, v reflect.Value, topo bool), v reflect.Value, pattern, instance string, writes ...*[]func()) {
 	var walk func(v reflect.Value, pattern, instance string)
 	walk = func(v reflect.Value, pattern, instance string) {
@@ -175,6 +182,11 @@ func censusWalk(emit func(pattern, instance string, v reflect.Value, topo bool),
 				walk(v.Index(i), pattern+"[]", fmt.Sprintf("%s[%d]", instance, i))
 			}
 		case reflect.Slice:
+			switch pattern {
+			case "Players", "DeadActors", "World.Buildings", "World.Effects", "World.Sacks", "World.Extra":
+				emit(pattern, instance, v, true)
+				return
+			}
 			switch v.Type().Elem().Kind() {
 			case reflect.Uint8:
 				emit(pattern, instance, v, false)

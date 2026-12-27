@@ -13,7 +13,7 @@ import (
 // A book can have native values without a Spell identity. Anchor that missing
 // Order pointer to the emitted book slot and key, never to copied order bytes.
 func currentOrderSpellKey(doc *sav.DocumentData, a *currentActionData, id sim.EntityID) (uint32, uint32, error) {
-	var object uint16
+	var object archiveIndex
 	for _, row := range a.Bindings {
 		if row.ID == id && !row.Structure && !row.Missing {
 			object = row.Object
@@ -132,7 +132,7 @@ func finalizeCurrentOrderProjection(doc *sav.DocumentData, a *currentActionData,
 		if o == nil {
 			continue
 		}
-		var object uint16
+		var object archiveIndex
 		for _, b := range a.Bindings {
 			if b.ID == row.Entity && !b.Structure && !b.Missing {
 				object = b.Object

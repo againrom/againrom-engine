@@ -24,14 +24,14 @@ func TestCityEquipmentRecordSlotPositions(t *testing.T) {
 			t.Fatal(err)
 		}
 		g.Objects = append(g.Objects, r)
-		g.Slots[slot] = uint16(slot + 1)
+		g.Slots[slot] = Index(slot + 1)
 	}
 	frozen := func(n int) *cityObject { return &cityObject{class: fmt.Sprintf("frozen%d", n)} }
 	u := &cityUnit{reference74: frozen(74), reference78: frozen(78)}
 	for at := 0; at < 13; at++ {
 		u.equipment = append(u.equipment, frozen(at))
 	}
-	d := &cityDocument{objects: map[uint16]*cityObject{}}
+	d := &cityDocument{objects: map[Index]*cityObject{}}
 	if _, err := applyCityEquipment(d, &cityObject{class: "Human", unit: u}, g); err != nil {
 		t.Fatal(err)
 	}

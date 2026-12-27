@@ -37,11 +37,11 @@ func savedGroupSourceCheck1113(t *testing.T, w *sim.World) {
 	if !present || len(g) != 1 || len(o) != 3 || g[0].ID != 1 || g[0].Selector != 0 || g[0].Owner.Class != 0 || g[0].Authored {
 		t.Fatalf("incoming registry: %t %+v %+v", present, g, o)
 	}
-	var archive []uint16
+	var archive []archiveIndex
 	for _, m := range g[0].Members {
 		archive = append(archive, m.Archive)
 	}
-	if !reflect.DeepEqual(archive, []uint16{6, 4, 7}) || g[0].AI[0x20] != 4 || g[0].AI[10] != 23 {
+	if !reflect.DeepEqual(archive, []archiveIndex{6, 4, 7}) || g[0].AI[0x20] != 4 || g[0].AI[10] != 23 {
 		t.Fatal("incoming ordered fields", g)
 	}
 	for _, ord := range o {

@@ -46,7 +46,7 @@ func cfWorld(t *testing.T) *World {
 // this fixture.
 func castingSectionAt(t *testing.T, w *World, form []byte) int {
 	t.Helper()
-	at := len(form) - entityIDFloorLen - spellDeliverySpanLen - 65 - relationLen - w.originalDeadSectionLen() - w.instanceWeightSectionLen() - w.actorLoadSectionLen() - (scriptStateLen + scriptCountsLen) -
+	at := len(form) - entityIDFloorLen - spellDeliverySpanLen - 65 - relationLen - w.originalDeadSectionLen(false) - w.instanceWeightSectionLen() - w.actorLoadSectionLen() - (scriptStateLen + scriptCountsLen) -
 		w.scrollSectionLen() - w.itemStateSectionLen() -
 		w.structureSectionLen() -
 		(relationSlots + tailCountLen) -

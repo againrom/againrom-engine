@@ -37,7 +37,7 @@ func projectMotion(state *SnapshotSAVDocument, world *sim.World) error {
 		}
 		motions = append(motions, m)
 	}
-	actors := map[sim.EntityID]uint16{}
+	actors := map[sim.EntityID]archiveIndex{}
 	for _, a := range state.Actors {
 		actors[a.EntityID] = a.ObjectIndex
 	}

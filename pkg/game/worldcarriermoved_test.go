@@ -84,7 +84,7 @@ func TestTheSetSeatsTheLoadedRecordInTheBuilder(t *testing.T) {
 func TestTheIdentityStepImportsTheTerminalActors(t *testing.T) {
 	const id sim.EntityID = 34
 	terminal := sim.CurrentTerminalActor{ID: id, Cell: 0x0504, HP: -601, Stage: 4, MaxHP: 31, MaxHPPresent: true}
-	doc := sav.DocumentData{Version: sav.DocumentDataVersion, Head: sav.DocumentHeadData{Mission: 130}, World: &sav.DocumentWorldData{}, DeadActors: []uint16{1},
+	doc := sav.DocumentData{Version: sav.DocumentDataVersion, Head: sav.DocumentHeadData{Mission: 130}, World: &sav.DocumentWorldData{}, DeadActors: []archiveIndex{1},
 		Objects: []sav.DocumentRecordData{{Class: "Unit", Values: []sav.DocumentValueData{{Name: "Identity", Value: 0x62000020}, {Name: "HealthMax", Value: 31}}}}}
 	stateData := sav.NewCityStateData("terminal step")
 	doc.State = sav.DocumentStateData{RootKind: stateData.RootKind, DirectoryRecords: stateData.DirectoryRecords, ValueRecords: stateData.ValueRecords}

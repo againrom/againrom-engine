@@ -41,8 +41,8 @@ func deadEffectDocument(t *testing.T) (sav.DocumentData, sim.SavedEffectObject) 
 	body := mustNewRecord("Human")
 	mustSetValue(&body, "Identity", 0x0f6a3530)
 	mustSetValue(&body, "U144", 1<<8)
-	savedObjectSetRefs(&body, "Effects", []uint16{2}, true)
-	doc := sav.DocumentData{Objects: []sav.DocumentRecordData{body, savedCurrentEffectRecord(effect)}, DeadActors: []uint16{1}}
+	savedObjectSetRefs(&body, "Effects", []archiveIndex{2}, true)
+	doc := sav.DocumentData{Objects: []sav.DocumentRecordData{body, savedCurrentEffectRecord(effect)}, DeadActors: []archiveIndex{1}}
 	return doc, effect
 }
 
@@ -80,17 +80,17 @@ func TestRetainedDeadEffectsRefuseOtherShapes(t *testing.T) {
 	for name, alter := range map[string]func(*sav.DocumentData){
 		"root with a second owner": func(doc *sav.DocumentData) {
 			owner := mustNewRecord("Human")
-			savedObjectSetRefs(&owner, "Effects", []uint16{1}, true)
+			savedObjectSetRefs(&owner, "Effects", []archiveIndex{1}, true)
 			doc.Objects = append(doc.Objects, owner)
 		},
 		"shared Effect": func(doc *sav.DocumentData) {
 			other := mustNewRecord("Human")
-			savedObjectSetRefs(&other, "Effects", []uint16{2}, true)
+			savedObjectSetRefs(&other, "Effects", []archiveIndex{2}, true)
 			doc.Objects = append(doc.Objects, other)
 		},
 		"repeated spell": func(doc *sav.DocumentData) {
 			doc.Objects = append(doc.Objects, doc.Objects[1])
-			savedObjectSetRefs(&doc.Objects[0], "Effects", []uint16{2, 3}, true)
+			savedObjectSetRefs(&doc.Objects[0], "Effects", []archiveIndex{2, 3}, true)
 		},
 		"not a dead root": func(doc *sav.DocumentData) { doc.DeadActors = nil },
 	} {

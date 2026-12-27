@@ -33,9 +33,9 @@ func mover1160CurrentOrderDifferences(state *SnapshotSAVDocument, w *sim.World) 
 		return []string{"current order projection unavailable: " + state.GroupBindings.Unavailable}
 	}
 	var differences []string
-	byEntity := map[sim.EntityID]uint16{}
-	byObject := map[uint16]sim.EntityID{}
-	bind := func(entity sim.EntityID, index uint16, repeatedMember bool) {
+	byEntity := map[sim.EntityID]archiveIndex{}
+	byObject := map[archiveIndex]sim.EntityID{}
+	bind := func(entity sim.EntityID, index archiveIndex, repeatedMember bool) {
 		if prior, found := byEntity[entity]; found {
 			if !repeatedMember || prior != index {
 				differences = append(differences, fmt.Sprintf("current order%d has duplicate/conflicting DTO binding", entity))
@@ -150,7 +150,7 @@ func mover1160CurrentOrderBytes(order sim.SavedActorOrder, entities map[sim.Enti
 	return want, nil
 }
 
-func mover1160OrderControl(t *testing.T) (*FrontEnd, Snapshot, uint16) {
+func mover1160OrderControl(t *testing.T) (*FrontEnd, Snapshot, archiveIndex) {
 	t.Helper()
 	f := unit1158FixtureFront(t)
 	open, town, err := f.RestoreOriginal(mover1160AppFixture(t))
@@ -277,7 +277,7 @@ func TestMover1160CurrentTypedOrderTransforms(t *testing.T) {
 				t.Fatal("Snapshot changed the current World")
 			}
 			var subject sim.SavedActorOrder
-			var index uint16
+			var index archiveIndex
 			for _, o := range orders {
 				if o.Authored && (tc.command == 14 && o.State == 0xa || tc.command != 14 && (o.State == 8 || o.State == 0x11) && o.Raw[8] == 4) {
 					subject = o

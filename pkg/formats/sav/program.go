@@ -431,7 +431,7 @@ type Record struct {
 	// NUMBER — one written through its owner's vtable rather than as
 	// `ar << CObject*`, which is the Player's own Diary (SAV-PLDIARY-054). The
 	// counter starts at 1, so 0 is a value no tagged object holds.
-	Index uint16
+	Index Index
 
 	// Value, Text and Raw are the members the programme's straight runs read,
 	// merged across the whole programme including the base classes'.
@@ -497,7 +497,7 @@ type Record struct {
 
 // newRecord is one empty record of a class, at an offset, under an archive
 // index. An index of 0 means the archive did not number it.
-func newRecord(class string, off int, index uint16) *Record {
+func newRecord(class string, off int, index Index) *Record {
 	return &Record{
 		Class:    class,
 		Off:      off,
@@ -524,7 +524,7 @@ func (r *Record) value(name string) uint32 {
 
 // SAV-STREAM-013: zero is null, 0xffff a new class, a high bit a known class,
 // other tags name prior objects. SAVX uses the unused class-zero tag 0x8000
-// before a full 16-bit index. That index names either a class or an object.
+// before a word index, or zero and a dword for larger indices.
 const (
 	nullTag     = 0x0000
 	newClassTag = 0xffff
@@ -539,13 +539,20 @@ const maxWalkDepth = 16
 // arbitrary, and an arbitrary count must not become an allocation.
 const maxListElements = 1 << 16
 
+func archiveListLimit(name string) int {
+	if name == "Contents" {
+		return MaxArchiveIndex
+	}
+	return maxListElements
+}
+
 // walker holds the archive state one walk needs: the position, the shared
 // index counter, and what each index named.
 type walker struct {
 	bytecursor.Cursor
-	next    uint16
-	classes map[uint16]string
-	objects map[uint16]*Record
+	next    Index
+	classes map[Index]string
+	objects map[Index]*Record
 	// retainGraph keeps every named array/header and nullable reference site
 	// needed by the inverse programme. Ordinary narrow readers remain unchanged.
 	retainGraph bool
@@ -563,7 +570,7 @@ func (f *File) Walk() (*Record, error) {
 	if f.Head.End < 0 || f.Head.End > len(f.Body) {
 		return nil, fmt.Errorf("sav: Player list offset is outside the document")
 	}
-	w := &walker{Cursor: bytecursor.Cursor{B: f.Body, Off: f.Head.End}, next: 1, classes: map[uint16]string{}, objects: map[uint16]*Record{}, prof: f.profile()}
+	w := &walker{Cursor: bytecursor.Cursor{B: f.Body, Off: f.Head.End}, next: 1, classes: map[Index]string{}, objects: map[Index]*Record{}, prof: f.profile()}
 	if f.Head.PlayerCount > maxListElements {
 		return nil, fmt.Errorf("sav: Player count exceeds bound")
 	}
@@ -603,9 +610,19 @@ func (w *walker) object(depth int) (*Record, error) {
 		}
 		return w.body(name, depth)
 	case tag == instanceTagBit:
-		index, err := w.u16()
+		word, err := w.u16()
 		if err != nil {
 			return nil, err
+		}
+		index := Index(word)
+		if word == 0 {
+			index, err = w.u32()
+			if err != nil {
+				return nil, err
+			}
+			if index <= 0xffff || index > MaxArchiveIndex {
+				return nil, fmt.Errorf("sav: invalid wide archive index %d at %d", index, w.Off-8)
+			}
 		}
 		if name, ok := w.classes[index]; ok && index >= instanceTagBit-1 {
 			return w.body(name, depth)
@@ -615,7 +632,7 @@ func (w *walker) object(depth int) (*Record, error) {
 		}
 		return nil, fmt.Errorf("sav: invalid extended archive reference %d at %d", index, w.Off-4)
 	case tag&instanceTagBit != 0:
-		name, ok := w.classes[tag&^instanceTagBit]
+		name, ok := w.classes[Index(tag&^instanceTagBit)]
 		if !ok {
 			return nil, fmt.Errorf("sav: tag %#04x at %d names class index %d, which the "+
 				"stream has not introduced", tag, w.Off-2, tag&^instanceTagBit)
@@ -625,7 +642,7 @@ func (w *walker) object(depth int) (*Record, error) {
 		// A BACK-REFERENCE IS NOT A SECOND COPY. The tag names an object
 		// already read, and the file carries nothing further, so the walk
 		// hands back the record it already has.
-		rec, ok := w.objects[tag]
+		rec, ok := w.objects[Index(tag)]
 		if !ok {
 			return nil, fmt.Errorf("sav: back-reference to object %d at %d, which the walk "+
 				"has not read", tag, w.Off-2)
@@ -652,7 +669,7 @@ func (w *walker) classRecord() (string, error) {
 	}
 	text, _ := w.Take(n, "")
 	name := string(text)
-	if w.next == 0 {
+	if w.next == 0 || w.next > MaxArchiveIndex {
 		return "", fmt.Errorf("sav: archive class index space exhausted at %d", w.Off)
 	}
 	w.classes[w.next] = name
@@ -671,7 +688,7 @@ func (w *walker) body(class string, depth int) (*Record, error) {
 		return nil, fmt.Errorf("sav: class %s has no serialization programme, so the walk "+
 			"cannot step over its record", class)
 	}
-	if w.next == 0 {
+	if w.next == 0 || w.next > MaxArchiveIndex {
 		return nil, fmt.Errorf("sav: archive object index space exhausted at %d", w.Off)
 	}
 	rec := newRecord(class, w.Off, w.next)
@@ -747,7 +764,7 @@ func (w *walker) step(s step, rec *Record, depth int) error {
 		if err != nil {
 			return err
 		}
-		if n > maxListElements {
+		if n > uint32(archiveListLimit(s.name)) || uint64(n) > uint64(w.Remaining()/2) {
 			return fmt.Errorf("%s declares %d elements", s.name, n)
 		}
 		rec.Counts[s.name] += int(n)
@@ -826,7 +843,7 @@ func (w *walker) step(s step, rec *Record, depth int) error {
 		if err != nil {
 			return err
 		}
-		if n > maxListElements {
+		if n > uint32(archiveListLimit(s.name)) || uint64(n) > uint64(w.Remaining()/2) {
 			return fmt.Errorf("%s declares %d elements", s.name, n)
 		}
 		rec.Counts[s.name] += int(n)

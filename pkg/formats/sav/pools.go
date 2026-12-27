@@ -18,7 +18,7 @@ type ActorPools struct {
 // order (SAV-ROSTER-024, SAV-DOC-053). Null slots add no actor and repeated
 // references name the same object, not another copy. The four statistic words
 // are SAV-UNITFLD-049's named fields; no opaque runtime block is interpreted.
-func (f *File) ActorPools(current ...uint16) ([]ActorPools, error) {
+func (f *File) ActorPools(current ...Index) ([]ActorPools, error) {
 	actors, err := f.playerActors(current)
 	if err != nil {
 		return nil, err

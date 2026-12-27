@@ -36,7 +36,7 @@ func retireCurrentActors(state *SnapshotSAVDocument, world *sim.World) error {
 	for _, d := range world.CurrentTerminalActors() {
 		held[d.ID] = true
 	}
-	var seeds, protected []uint16
+	var seeds, protected []archiveIndex
 	for _, a := range state.Actors {
 		if a.Retired && !held[a.EntityID] {
 			seeds = append(seeds, a.ObjectIndex)
@@ -56,7 +56,7 @@ func retireCurrentActors(state *SnapshotSAVDocument, world *sim.World) error {
 	if err != nil {
 		return err
 	}
-	removed := make(map[uint16]bool)
+	removed := make(map[archiveIndex]bool)
 	for _, id := range retired {
 		removed[id] = true
 	}
@@ -79,11 +79,11 @@ func retireCurrentActors(state *SnapshotSAVDocument, world *sim.World) error {
 // Only descendants of explicitly retired actors are candidates. Every other
 // object, including an unrelated orphan, remains a root for the shared-child
 // test. This also handles exclusive cycles and references in inline records.
-func retiredActorClosure(doc *sav.DocumentData, seeds, protected []uint16) ([]uint16, error) {
-	edges := make([][]uint16, len(doc.Objects)+1)
-	var refs func(*sav.DocumentRecordData) []uint16
-	refs = func(r *sav.DocumentRecordData) []uint16 {
-		var out []uint16
+func retiredActorClosure(doc *sav.DocumentData, seeds, protected []archiveIndex) ([]archiveIndex, error) {
+	edges := make([][]archiveIndex, len(doc.Objects)+1)
+	var refs func(*sav.DocumentRecordData) []archiveIndex
+	refs = func(r *sav.DocumentRecordData) []archiveIndex {
+		var out []archiveIndex
 		for _, slot := range r.RefSlots {
 			out = append(out, slot.Objects...)
 		}
@@ -103,8 +103,8 @@ func retiredActorClosure(doc *sav.DocumentData, seeds, protected []uint16) ([]ui
 			}
 		}
 	}
-	walk := func(roots []uint16) (map[uint16]bool, error) {
-		seen := make(map[uint16]bool)
+	walk := func(roots []archiveIndex) (map[archiveIndex]bool, error) {
+		seen := make(map[archiveIndex]bool)
 		queue := slices.Clone(roots)
 		for len(queue) != 0 {
 			id := queue[len(queue)-1]
@@ -131,17 +131,17 @@ func retiredActorClosure(doc *sav.DocumentData, seeds, protected []uint16) ([]ui
 		roots = append(roots, doc.World.Sacks...)
 	}
 	for i := range doc.Objects {
-		if !candidates[uint16(i+1)] {
-			roots = append(roots, uint16(i+1))
+		if !candidates[archiveIndex(i+1)] {
+			roots = append(roots, archiveIndex(i+1))
 		}
 	}
 	kept, err := walk(roots)
 	if err != nil {
 		return nil, err
 	}
-	var out []uint16
+	var out []archiveIndex
 	for i := range doc.Objects {
-		id := uint16(i + 1)
+		id := archiveIndex(i + 1)
 		if candidates[id] && !kept[id] {
 			out = append(out, id)
 		}

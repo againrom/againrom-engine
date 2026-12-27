@@ -25,7 +25,7 @@ func stagedWorldEffectSource(t *testing.T, spell, mode, direction byte) []byte {
 	}
 	s := &spell1152Literal{next: uint16(loc.NextIndex), classes: map[string]uint16{}}
 	for id, class := range loc.Classes {
-		s.classes[class] = id
+		s.classes[class] = uint16(id)
 	}
 	token := func(id uint32) {
 		s.b = append(s.b, 10, 10, 10, 10, 128, 128, 0, 0, 0, 0, 0, 0)

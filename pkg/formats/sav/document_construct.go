@@ -46,7 +46,7 @@ func NewDocumentRecord(class string, flags ...string) (DocumentRecordData, error
 				}
 				out.Values = append(out.Values, DocumentValueData{Name: s.name, Value: v})
 			case stpObjRef:
-				out.RefSlots = append(out.RefSlots, DocumentRefsData{Name: s.name, Objects: make([]uint16, 1)})
+				out.RefSlots = append(out.RefSlots, DocumentRefsData{Name: s.name, Objects: make([]Index, 1)})
 			case stpList, stpContainer, stpSpellbook, stpRefRun:
 				n := 0
 				if s.op == stpRefRun {
@@ -61,7 +61,7 @@ func NewDocumentRecord(class string, flags ...string) (DocumentRecordData, error
 					out.Values = append(out.Values, DocumentValueData{Name: s.name + "1C"}, DocumentValueData{Name: s.name + "20"})
 				}
 				out.Counts = append(out.Counts, DocumentCountData{Name: s.name, Count: uint32(count)})
-				out.RefSlots = append(out.RefSlots, DocumentRefsData{Name: s.name, Objects: make([]uint16, n)})
+				out.RefSlots = append(out.RefSlots, DocumentRefsData{Name: s.name, Objects: make([]Index, n)})
 			case stpU16List, stpDWordArray, stpWordArray, stpRawArray:
 				out.Counts = append(out.Counts, DocumentCountData{Name: s.name})
 				out.Raw = append(out.Raw, DocumentRawData{Name: s.name})

@@ -104,7 +104,7 @@ func TestMilestone2UnitScalars(t *testing.T) {
 			if got := fmt.Sprintf("%x", sha256.Sum256(mf.raw)); got != input.sha {
 				t.Errorf("D8 source SHA %s, want %s", got, input.sha)
 			} else {
-				live := map[uint16]bool{}
+				live := map[archiveIndex]bool{}
 				for _, actor := range ms.World.Entities() {
 					live[actor.SourceBinding.ArchiveIndex] = true
 				}
@@ -139,7 +139,7 @@ func TestMilestone2UnitScalars(t *testing.T) {
 		}
 		differences, excluded, n := worldExpected.worldDifferences(ms.World, ms.ActorManifest, ms)
 		if pinnedDrops, pinned := unitHiredInputs[mf.rel]; pinned {
-			hired := map[uint16]string{}
+			hired := map[archiveIndex]string{}
 			for i, member := range ms.Party {
 				if i < len(ms.Start.IDs) && member.Hired() {
 					if e, ok := ms.World.Entity(ms.Start.IDs[i]); ok {
@@ -147,13 +147,13 @@ func TestMilestone2UnitScalars(t *testing.T) {
 					}
 				}
 			}
-			rawName := map[uint16]string{}
+			rawName := map[archiveIndex]string{}
 			for _, r := range want.records {
 				rawName[r.archive] = r.name
 			}
 			kept, dropped := differences[:0:0], 0
 			for _, difference := range differences {
-				var archive uint16
+				var archive archiveIndex
 				fmt.Sscanf(difference, "archive %d ", &archive)
 				_, isHired := hired[archive]
 				_, standard := mercenaryHireTypeFromName(rawName[archive])

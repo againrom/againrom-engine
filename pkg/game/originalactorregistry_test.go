@@ -10,7 +10,7 @@ import (
 	"againrom/pkg/sim"
 )
 
-func registrySource(index uint16, off int, mapID uint16) sav.ActorRecord {
+func registrySource(index archiveIndex, off int, mapID uint16) sav.ActorRecord {
 	return sav.ActorRecord{Actor: sav.Actor{Off: off, Class: "Unit", RuntimeID: uint32(index), HP: 7, MapUnitID: mapID},
 		ArchiveIndex: index, Identity: uint32(0xa000) + uint32(index)}
 }
@@ -70,7 +70,7 @@ func TestOriginalActorRegistryAdmitsTwoALMUnitsWithOneID(t *testing.T) {
 // stay distinct source-only actors. The claimant whose owner and type match
 // the unit wins over a lower archive index.
 func TestOriginalActorRegistryBindsOneOfSeveralClaimants(t *testing.T) {
-	claim := func(index uint16, off int, owner, typeID uint16) sav.ActorRecord {
+	claim := func(index archiveIndex, off int, owner, typeID uint16) sav.ActorRecord {
 		a := registrySource(index, off, 22)
 		a.OwnerSlot, a.TypeID = owner, typeID
 		return a

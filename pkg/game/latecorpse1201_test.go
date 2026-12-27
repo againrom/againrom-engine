@@ -23,7 +23,7 @@ func latecorpse1201DeadInput(id sim.EntityID, stage uint8) sim.OriginalDeadActor
 		runtime, hp = 0, -10001
 	}
 	return sim.OriginalDeadActor{ID: id, Source: sim.OriginalDeadSource{
-		Identity: 900 + uint32(id), ArchiveIndex: uint16(id) + 1, Class: 2,
+		Identity: 900 + uint32(id), ArchiveIndex: archiveIndex(id) + 1, Class: 2,
 		State: sim.DeadActorState{RuntimeID: runtime, Cell: 0x0304, FineX: 128, FineY: 128, Stage: stage, HP: hp},
 	}}
 }

@@ -27,7 +27,7 @@ func projectDeadActorOrders(state *SnapshotSAVDocument, world *sim.World) error 
 	if state == nil || state.Document == nil || world == nil {
 		return nil
 	}
-	bound := make(map[sim.EntityID]uint16, len(state.Actors))
+	bound := make(map[sim.EntityID]archiveIndex, len(state.Actors))
 	for _, a := range state.Actors {
 		if !a.Retired && a.ObjectIndex != 0 {
 			bound[a.EntityID] = a.ObjectIndex
@@ -105,13 +105,13 @@ func projectSavedGroupGraph(state *SnapshotSAVDocument, world *sim.World) error 
 	if gap != "" {
 		return unavailable(gap)
 	}
-	boundMembers := make(map[sim.EntityID]uint16)
+	boundMembers := make(map[sim.EntityID]archiveIndex)
 	for _, m := range next.GroupBindings.Members {
 		if m.Bound {
 			boundMembers[m.EntityID] = m.ObjectIndex
 		}
 	}
-	actorObjects := make(map[sim.EntityID]uint16, len(next.Actors))
+	actorObjects := make(map[sim.EntityID]archiveIndex, len(next.Actors))
 	for _, a := range next.Actors {
 		if !a.Retired {
 			actorObjects[a.EntityID] = a.ObjectIndex
@@ -218,24 +218,24 @@ func savedGroupReferenceKey(doc *sav.DocumentData, binding SnapshotSAVGroupRefer
 // inline Group. Reordering must not silently turn a resolved link into null.
 func savedGroupReferenceOrder(state *SnapshotSAVDocument) error {
 	type site struct {
-		player uint16
+		player archiveIndex
 		inline uint32
 	}
 	bindings := make(map[site]SnapshotSAVGroupBinding)
 	for _, g := range state.GroupBindings.Groups {
 		bindings[site{g.PlayerObject, g.InlineIndex}] = g
 	}
-	seen := make(map[uint16]bool)
-	var walkObject func(uint16) error
-	var walkRecord func(*sav.DocumentRecordData, uint16) error
-	walkObject = func(index uint16) error {
+	seen := make(map[archiveIndex]bool)
+	var walkObject func(archiveIndex) error
+	var walkRecord func(*sav.DocumentRecordData, archiveIndex) error
+	walkObject = func(index archiveIndex) error {
 		if index == 0 || seen[index] {
 			return nil
 		}
 		seen[index] = true
 		return walkRecord(&state.Document.Objects[index-1], index)
 	}
-	walkRecord = func(record *sav.DocumentRecordData, index uint16) error {
+	walkRecord = func(record *sav.DocumentRecordData, index archiveIndex) error {
 		for _, refs := range record.RefSlots {
 			for _, target := range refs.Objects {
 				if err := walkObject(target); err != nil {
