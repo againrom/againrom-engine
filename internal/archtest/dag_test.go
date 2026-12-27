@@ -351,7 +351,7 @@ func TestUITierAllowanceIsPinned(t *testing.T) {
 	// pkg/pathdialog is the shared system path service; it imports no game state.
 	// pkg/herokind is the shared selector and order leaf; pkg/scriptprofile
 	// the stdlib-only table of the map script's limits; pkg/strictjson the decoder.
-	want := []string{"pkg/render", "pkg/render/", "pkg/audio", "pkg/video", "pkg/random", "pkg/words", "pkg/locale",
+	want := []string{"pkg/modui", "pkg/render", "pkg/render/", "pkg/audio", "pkg/video", "pkg/random", "pkg/words", "pkg/locale",
 		"pkg/ui/cursorclip",
 		"pkg/ui/systemclick", "pkg/ui/soundoutput", "pkg/ui/heldkey", "pkg/ui/widgetkit", "pkg/pathdialog", "pkg/editormcp", "pkg/intmath", "pkg/namefold", "pkg/herokind",
 		"pkg/scriptprofile", "pkg/savename", "pkg/strictjson", "pkg/crashreport"}
@@ -380,7 +380,7 @@ func TestUITierAllowanceIsPinned(t *testing.T) {
 		}
 	}
 	for _, rel := range []string{
-		"pkg/render", "pkg/render/terrain", "pkg/render/camera",
+		"pkg/modui", "pkg/render", "pkg/render/terrain", "pkg/render/camera",
 		"pkg/ui/cursorclip",
 		"pkg/render/frame", "pkg/render/menu", "pkg/audio", "pkg/video", "pkg/words", "pkg/pathdialog", "pkg/editormcp",
 		"pkg/herokind",

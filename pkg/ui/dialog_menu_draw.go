@@ -30,13 +30,17 @@ func (a *App) GameMenuPanel() (pic *image.RGBA) {
 // save acknowledgement under it.
 func (a *App) menuListPicture() *image.RGBA {
 	dst := composeGameMenuPanel(a.flow.menuFont, a.flow.menuPanelSurface(), a.flow.menuRows(), a.flow.menuList, a.flow.menuArt, a.menuPointer(), a.flow.menuGeometryProfile())
+	a.drawMenuAcknowledgement(dst)
+	return dst
+}
+
+func (a *App) drawMenuAcknowledgement(dst *image.RGBA) {
 	if message := a.gameMenuAcknowledgement(); message != "" {
 		font := a.flow.menuFont
 		r := image.Rect(pickerLeft, pickerMessageY, pickerLeft+pickerCols*pickerAdvance, pickerMessageY+pickerLine)
 		message = menuFit(font).Fit(message, r.Dx())
 		font.Draw(dst.SubImage(r).(*image.RGBA), message, r.Min.X, r.Min.Y, color.RGBA{255, 255, 255, 255})
 	}
-	return dst
 }
 
 func (a *App) gameMenuAcknowledgement() string {
@@ -44,7 +48,7 @@ func (a *App) gameMenuAcknowledgement() string {
 		return ""
 	}
 	message := a.flow.saveAcknowledgement()
-	if a.flow.msg == message || a.flow.msg == a.flow.saveRefused {
+	if a.flow.msg == message || a.flow.msg == a.flow.saveRefused || a.flow.msg == a.flow.modUI.said {
 		return a.flow.msg
 	}
 	return ""

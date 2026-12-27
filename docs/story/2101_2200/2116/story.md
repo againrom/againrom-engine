@@ -3,7 +3,7 @@
 ## Result
 
 A player changes the settings of a mod during a mission in either game.
-Shared settings are in the game options under Mods. A hero's own settings open from the Mods button beside his card.
+Shared settings are in the game options under Mods. A hero's own settings open from the button beside his card.
 The rule of the mod uses the new value from its next event on, and a rule can change a value itself.
 Values stay after a save, go on to the next mission after a victory and return to those of the entry after a retry.
 In a network game every computer holds the same values.
@@ -40,7 +40,7 @@ In a network game every computer holds the same values.
 | World form | `formSection`, `formWrappers` | one optional section |
 | save | `currentActionData`, `modMark` | values of the mission and of the entry |
 | campaign store | `modKind`, `worldCarrierSet`, `mod.SettingRecord` | one row for live settings, values as text |
-| pages | `settingsPage`, `pushButton` | rows from the declarations and two entries |
+| pages | `settingsPage`, `App.liveControl` | rows from the declarations and two entries of the mod list |
 | network | `turnSchedule.take` | a remote packet cannot name the local player |
 
 ## Proof
@@ -60,5 +60,5 @@ Release tests at the release: none.
 ## Open debt
 
 - A LOAD drops the values of a hero whose body is gone. No test plays it for want of a fixture with two heroes.
-- No test opens a message while the Mods button of a hero is held, or sends a forged network packet.
+- No test sends a forged network packet.
 - The values are not shown in town or on the world map.

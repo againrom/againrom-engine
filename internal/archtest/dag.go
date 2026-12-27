@@ -187,7 +187,7 @@ var allow = map[string][]string{
 	// tree ships, and pkg/audio's own empty allow-set (above) is what keeps
 	// this a one-directional grant rather than the audio leaf learning what
 	// a viewer, a camera or an entity is.
-	"pkg/ui": {"pkg/render", "pkg/render/", "pkg/audio", "pkg/video", "pkg/random", "pkg/words", "pkg/locale",
+	"pkg/ui": {"pkg/modui", "pkg/render", "pkg/render/", "pkg/audio", "pkg/video", "pkg/random", "pkg/words", "pkg/locale",
 		"pkg/ui/cursorclip",
 		"pkg/ui/systemclick", "pkg/ui/soundoutput", "pkg/ui/heldkey", "pkg/ui/widgetkit", "pkg/pathdialog", "pkg/editormcp", "pkg/intmath", "pkg/namefold", "pkg/herokind",
 		"pkg/scriptprofile", "pkg/savename", "pkg/strictjson", "pkg/crashreport"},
@@ -499,7 +499,8 @@ var allow = map[string][]string{
 	// The mod runtime runs a mod's Starlark script and hands the simulation
 	// nothing but a finished rules.Rules value. It is the only package that
 	// may import the interpreter, and no package below pkg/sim may reach it.
-	"pkg/modrt":   {"pkg/mod", "pkg/rules", "pkg/locale"},
+	"pkg/modui":   {"pkg/rules"},
+	"pkg/modrt":   {"pkg/modui", "pkg/mod", "pkg/rules", "pkg/locale"},
 	"cmd/starter": {"pkg/base", "pkg/crashreport", "pkg/campaignset", "pkg/installinfo", "pkg/hostfile", "pkg/ini", "pkg/launch", "pkg/mod", "pkg/locale", "pkg/namefold", "pkg/pathdialog", "pkg/installpath", "pkg/vfs", "pkg/starterart", "pkg/systemlang", "pkg/render/catmullrom", "pkg/render/textfit", "pkg/ui/widgetkit", "pkg/ui/heldkey", "internal/appicon", "internal/buildinfo", "internal/toolpic"},
 	// The one launch of a program by another (the starter's game and editor,
 	// the editor's test play) imports only the pkg/ini leaf, to read the

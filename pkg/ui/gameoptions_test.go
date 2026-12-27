@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"againrom/pkg/modui"
 	"againrom/pkg/ui/widgetkit"
 )
 
@@ -399,9 +400,12 @@ func TestSettingsRowsCarryTheDraftAndUseThePageControls(t *testing.T) {
 		live[i].Set = func(n int) { live[i].Value = n }
 	}
 	f.gameOptions.Live = func(bool, uint32) []LiveOption { return live }
+	if err := a.SetModScreens(nil, modui.Entry{Place: "settings", Live: true}, modui.Entry{Place: "hero", Hero: "any", Live: true}); err != nil {
+		t.Fatal(err)
+	}
 	f.rebuildGameMenu(gameMenuGameOptionsPage, 0)
 	for i, r := range f.menuRows() {
-		if r.Action == gameMenuLiveMods {
+		if r.Action == gameMenuModScreen {
 			f.menuList.Select(i)
 			f.chooseGameMenu()
 			break
@@ -456,21 +460,34 @@ func TestSettingsRowsCarryTheDraftAndUseThePageControls(t *testing.T) {
 	f.viewer, f.screen = pane, ScreenMap
 	f.setMenuUp(false)
 	box, ok := pane.panelRect()
-	b := pane.heroModsButton()
-	if !ok || b.Rect.Empty() || b.Rect.Max.X > box.Min.X {
-		t.Fatalf("hero button %v beside the pane %v", b.Rect, box)
+	var snap modui.Snapshot
+	snap.Hero.ID, snap.HasHero = 1, true
+	pane.SetModSnapshot(func(uint32, bool) (uint64, modui.Snapshot) { return 0, snap })
+	buttons := a.modButtons(pane).Controls
+	if !ok || len(buttons) != 1 || buttons[0].Rect.Max.X > box.Min.X {
+		t.Fatalf("hero button %v beside the pane %v", buttons, box)
 	}
-	pic, at, _ := pane.panelPresent()
-	corner := b.Rect.Min.Sub(at)
-	if at.X != b.Rect.Min.X || pic.RGBAAt(corner.X, corner.Y).A == 0 || pic.RGBAAt(corner.X, pic.Rect.Max.Y-1).A != 0 {
-		t.Fatalf("the button is not drawn at %v of a picture at %v", b.Rect, at)
+	b := buttons[0].Rect
+	a.stepModOverlay(pane, appInput{})
+	pic, at, _ := pane.modPresent()
+	if corner := b.Min.Sub(at); pic == nil || pic.RGBAAt(corner.X, corner.Y).A == 0 {
+		t.Fatalf("the button is not drawn at %v of a picture at %v", b, at)
 	}
-	x, y := (b.Rect.Min.X+b.Rect.Max.X)/2, (b.Rect.Min.Y+b.Rect.Max.Y)/2
-	if !pane.panelCaptures(x, y) {
+	x, y := (b.Min.X+b.Max.X)/2, (b.Min.Y+b.Max.Y)/2
+	press := appInput{CursorX: x, CursorY: y, PrimaryPressed: true}
+	if !a.stepModOverlay(pane, appInput{CursorX: x, CursorY: y, SecondaryPressed: true}) {
 		t.Fatal("the button lets a right click through to the map")
 	}
-	if !a.stepHeroMods(pane, appInput{CursorX: x, CursorY: y, PrimaryPressed: true}) || f.screen != ScreenMap ||
-		!a.stepHeroMods(pane, appInput{CursorX: x, CursorY: y, PrimaryReleased: true}) || f.screen != ScreenMod || !f.modUI.live.hero {
+	if !a.stepModOverlay(pane, press) || !f.modUI.dynamic.overlay.press.Holds() {
+		t.Fatal("the button took no press")
+	}
+	pane.SetNotice("Stop", NoticeDialogue)
+	if a.stepModOverlay(pane, appInput{CursorX: x, CursorY: y}); f.modUI.dynamic.overlay.press.Holds() {
+		t.Fatal("a message left the press held")
+	}
+	pane.ClearNotice()
+	if !a.stepModOverlay(pane, press) || f.screen != ScreenMap ||
+		!a.stepModOverlay(pane, appInput{CursorX: x, CursorY: y, PrimaryReleased: true}) || f.screen != ScreenMod || !f.modUI.live.hero {
 		t.Fatal("the hero's button did not open his page")
 	}
 	f.closeModScreen()

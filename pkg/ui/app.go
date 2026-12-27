@@ -84,6 +84,7 @@ func monitorSize() (int, int) {
 // reachable in a test with no window. Update stays a gatherer with no logic of
 // its own.
 type appInput struct {
+	modKey string
 	// AnyKey is used by the cutscene overlay (VIDEO-036) and by a world map
 	// whose AnyKeySkips is set. Other screens consume their named controls.
 	AnyKey  bool
@@ -1231,6 +1232,9 @@ func (a *App) dropWidgetLatches() {
 	f.questPress.Clear()
 	f.endingPress.Clear()
 	f.modUI.press.Clear()
+	if f.modUI.dynamic != nil {
+		f.modUI.dynamic.overlay.press.Clear()
+	}
 	if f.saveScreen != nil {
 		f.saveScreen.ui.press.Clear()
 	}
@@ -1652,6 +1656,12 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 	// across every destination a notice can choose: did THIS statement change
 	// what viewer is adopted.
 	viewer := a.flow.viewer
+	if viewer != nil && a.flow.modUI.dynamic != nil && a.stepModOverlay(viewer, in) {
+		if a.flow.screen == ScreenMap {
+			a.holdModMap(in, now)
+		}
+		return false
+	}
 	if viewer != nil && viewer.goldModalOpen() {
 		if a.flow.noticeOpen() {
 			viewer.cancelGold()
@@ -1794,11 +1804,6 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 		// It is also why it stands FIRST among the viewer's statements now,
 		// where the lattice used to: the popup gate below has to be one
 		// statement, and the step must run under it rather than beside it.
-		if quickBlocked || a.flow.popupOpen() {
-			a.flow.modUI.press.Clear()
-		} else if a.stepHeroMods(v, in) {
-			return false
-		}
 		v.step(in.Viewer, now)
 
 		if a.flow.popupOpen() {

@@ -39,8 +39,13 @@ func (a *App) addMenuNotice(title, line string, args ...any) {
 	if f.menuFont != nil {
 		title, line = f.menuText(title), f.menuText(line)
 	}
-	text := title + "\n\n" + line
 	a.hasMenu = false
+	f.addNoticeText(title, line)
+}
+
+// addNoticeText takes bytes already in the menu font.
+func (f *flow) addNoticeText(title, line string) {
+	text := title + "\n\n" + line
 	if f.menuFont == nil {
 		if f.msg != "" {
 			text = f.msg + "\n" + text

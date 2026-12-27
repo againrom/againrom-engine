@@ -261,7 +261,7 @@ func (f *flow) menuPlacement() menuWindowPlacement {
 		return wideFramePlacement
 	}
 	pl := f.pages.menu.placement()
-	if f.screen == ScreenDocuments {
+	if f.screen == ScreenDocuments || f.screen == ScreenMod && f.modUI.back == ScreenMap {
 		// The sheet is a window over the standing map (MENU-DOC-009, MENU-272).
 		pl.menuWindowHost = missionViewHost
 		return pl

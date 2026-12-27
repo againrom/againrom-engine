@@ -966,7 +966,7 @@ func (v *Viewer) inventoryCaptures(x, y int) bool {
 
 func (v *Viewer) groundSurfaceCaptures(x, y int) bool {
 	return v.inventoryCaptures(x, y) || v.commandPanelCaptures(x, y) ||
-		v.spellbookCaptures(x, y) || v.minimapCaptures(x, y) || v.panelCaptures(x, y)
+		v.spellbookCaptures(x, y) || v.minimapCaptures(x, y) || v.panelCaptures(x, y) || v.modButtonCaptures(x, y)
 }
 
 func (v *Viewer) inventoryPairTarget(x, y int) int {

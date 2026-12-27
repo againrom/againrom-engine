@@ -66,6 +66,7 @@ const (
 	missionKeyClearMessages
 	missionKeyGroup
 	missionKeyTraffic
+	missionKeyMod
 )
 
 // keyMod is what a row asks of one modifier: either state, held, or up.
@@ -388,6 +389,8 @@ func (in *appInput) readMissionKeyRows(p missionKeyAction, pressed, held func(eb
 // act sets the field of one binding's action.
 func (in *appInput) act(b missionKeyBinding) {
 	switch b.action {
+	case missionKeyMod:
+		in.modKey = b.name
 	case missionKeyGrab:
 		in.Grab = true
 	case missionKeyPickup:

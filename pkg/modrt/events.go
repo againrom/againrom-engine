@@ -107,8 +107,13 @@ type provider struct {
 	live     []boundSetting
 }
 
+func requiredParams(fn *starlark.Function, arity int) bool {
+	return fn != nil && fn.NumParams() == arity && fn.NumKwonlyParams() == 0 && !fn.HasVarargs() && !fn.HasKwargs() && fn.ParamDefault(arity-1) == nil
+}
+
 func (l *loader) register(rel string, g starlark.StringDict, settings *starlarkstruct.Struct, sh *shared) (bool, error) {
 	found := false
+	var press *starlark.Function
 	for _, name := range g.Keys() {
 		if !strings.HasPrefix(name, "on_") && name != "init" {
 			continue
@@ -123,10 +128,14 @@ func (l *loader) register(rel string, g starlark.StringDict, settings *starlarks
 		if name == "init" {
 			arity = 2
 		}
-		if fn.NumParams() != arity || fn.NumKwonlyParams() != 0 || fn.HasVarargs() || fn.HasKwargs() || fn.ParamDefault(arity-1) != nil {
+		if !requiredParams(fn, arity) {
 			return false, at.Errorf("%s needs %d required positional parameters", name, arity)
 		}
 		if name == "init" {
+			continue
+		}
+		if name == "on_press" && len(l.script.pages) > 0 {
+			press = fn
 			continue
 		}
 		spec, known := eventByName(name)
@@ -136,6 +145,9 @@ func (l *loader) register(rel string, g starlark.StringDict, settings *starlarks
 		p := provider{eventSpec: spec, Source: at, fn: fn, settings: settings}
 		sh.events = append(sh.events, mod.Patch[string, provider]{Source: at, Key: name, Fields: []mod.PatchField{{Name: "handler", Line: at.Line}}, Apply: func(dst *provider) { *dst = p }})
 		found = true
+	}
+	if len(l.script.pages) > 0 {
+		return found, l.bindPages(sh, settings, press)
 	}
 	if !found && g["init"] == nil {
 		return false, fmt.Errorf("mod %q: %s:1: define an event or init", l.id, rel)
@@ -184,26 +196,7 @@ func (p provider) bind(opt Options, digest string) rules.Decision {
 			return refuse(e, "call limit", "call limit per tick exceeded")
 		}
 		fields := p.fields(e)
-		fields["settings"] = p.settings
-		if len(p.live) != 0 {
-			dict := starlark.StringDict{}
-			p.settings.ToStringDict(dict)
-			for _, s := range p.live {
-				if s.Hero && e.Read == nil {
-					continue
-				}
-				v := s.Default
-				if e.Read != nil {
-					v = e.Read(s.index)
-				}
-				if len(s.Choices) > 0 {
-					dict[s.Key] = starlark.String(s.Choices[v])
-				} else {
-					dict[s.Key] = starlark.MakeInt64(int64(v))
-				}
-			}
-			fields["settings"] = record(dict)
-		}
+		fields["settings"] = withLive(p.settings, p.live, e.Read, e.Read != nil)
 		input := record(fields)
 		input.Freeze()
 		t := &starlark.Thread{Name: p.Mod}
@@ -282,30 +275,69 @@ func (*changedAnswer) Freeze()               {}
 func (*changedAnswer) Truth() starlark.Bool  { return true }
 func (*changedAnswer) Hash() (uint32, error) { return 0, fmt.Errorf("unhashable change") }
 
+func (s boundSetting) value(v starlark.Value) (int32, bool) {
+	var n int32
+	if len(s.Choices) > 0 {
+		name, ok := starlark.AsString(v)
+		if !ok {
+			return 0, false
+		}
+		n = int32(slices.Index(s.Choices, name))
+	} else if b, ok := v.(starlark.Bool); ok && s.Boolean {
+		if b {
+			n = 1
+		}
+	} else {
+		i, err := starlark.AsInt32(v)
+		if err != nil {
+			return 0, false
+		}
+		n = int32(i)
+	}
+	return n, n >= s.Min && n <= s.Max
+}
+
+func (sh *shared) liveOf(mod string) []boundSetting {
+	var out []boundSetting
+	for _, s := range sh.live {
+		if s.Mod == mod {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// A nil read gives the defaults.
+func withLive(starter *starlarkstruct.Struct, live []boundSetting, read func(int32) int32, hero bool) *starlarkstruct.Struct {
+	if len(live) == 0 {
+		return starter
+	}
+	dict := starlark.StringDict{}
+	starter.ToStringDict(dict)
+	for _, s := range live {
+		if s.Hero && !hero {
+			dict[s.Key] = starlark.None
+			continue
+		}
+		v := s.Default
+		if read != nil {
+			v = read(s.index)
+		}
+		if len(s.Choices) > 0 {
+			dict[s.Key] = starlark.String(s.Choices[v])
+		} else {
+			dict[s.Key] = starlark.MakeInt64(int64(v))
+		}
+	}
+	return record(dict)
+}
+
 func (p provider) change(a *changedAnswer) rules.Change {
 	for _, s := range p.live {
 		if a.key != starlark.String(s.Key) {
 			continue
 		}
-		var v int32
-		if len(s.Choices) > 0 {
-			name, ok := starlark.AsString(a.value)
-			if !ok {
-				break
-			}
-			v = int32(slices.Index(s.Choices, name))
-		} else if b, ok := a.value.(starlark.Bool); ok && s.Boolean {
-			if b {
-				v = 1
-			}
-		} else {
-			n, err := starlark.AsInt32(a.value)
-			if err != nil {
-				break
-			}
-			v = int32(n)
-		}
-		if v >= s.Min && v <= s.Max {
+		if v, ok := s.value(a.value); ok {
 			return rules.Change{Field: s.index, Value: v, Set: true}
 		}
 		break

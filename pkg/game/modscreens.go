@@ -2,10 +2,31 @@ package game
 
 import (
 	"againrom/pkg/mod"
+	"againrom/pkg/modui"
 	"againrom/pkg/rules"
+	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
 )
+
+func (mw *mapWorld) modSnapshot(id uint32, one bool) (uint64, modui.Snapshot) {
+	w := mw.world
+	snap := modui.Snapshot{Kills: w.PlayerTally(mw.localSlot).Monsters}
+	if one {
+		k := mw.managedMember(sim.EntityID(id))
+		if e, ok := w.Entity(sim.EntityID(id)); ok && k >= 0 && !e.Dead() && e.Owner == mw.localSlot && sim.InPersistBand(e.TypeID) {
+			snap.Hero = rules.Unit{ID: id, HP: e.HP, MaxHP: e.MaxHP, Mana: e.Mana}
+			snap.HasHero, snap.Mage = true, mw.mission.party[k].Mage
+		}
+	}
+	if n := len(w.Rules().LiveFields()); n > 0 {
+		snap.Live = make([]int32, n)
+		for i := range snap.Live {
+			snap.Live[i] = w.LiveValue(sim.EntityID(snap.Hero.ID), int32(i))
+		}
+	}
+	return w.Tick(), snap
+}
 
 var baseMenuActions = []struct {
 	screen        mod.Screen

@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
+	"againrom/pkg/modui"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -155,6 +157,73 @@ func TestLivePracticeSaveRetryAndVictory(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(cold, 25, 1)
+}
+
+func TestAWindowReadsAndChangesLiveSettings(t *testing.T) {
+	r, err := modrt.Load(liveMod(t, `[show]
+scope="mod"
+type="bool"
+default=true
+[credit]
+scope="hero"
+type="int"
+min=0
+max=10
+default=3
+`, `def page(v):
+    return ui.window("Hunt", ui.value("Credit", v.settings.credit), ui.check("show"), ui.slider("credit"),
+        ui.button("full", "Full"), ui.button("back", "Back"))
+def on_press(p):
+    if p.id == "full":
+        return ui.set("credit", p.view.settings.credit + 6)
+    return ui.reset()
+ui.entry("panel", "Hunt", page, hero="any")
+`), "rom1-en", nil, modrt.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := livePracticeFront(t, r)
+	a := f.App("Window")
+	a.Layout(1024, 768)
+	if err := a.SetModScreens(nil, r.Views...); err != nil {
+		t.Fatal(err)
+	}
+	party := f.ChargenParty(ui.ChargenResult{Name: "Practice", Choices: []int{0, 0, 0}, Stats: []int{31, 27, 24, 29}})
+	if err := a.OpenMission(f.MissionOpenerWith(10, party)); err != nil {
+		t.Fatal(err)
+	}
+	mw := f.live
+	id := mw.mission.ids[0]
+	if err := a.HeadlessSelectEntity(uint32(id)); err != nil {
+		t.Fatal(err)
+	}
+	modPointer(t, a, 1024-276, 146)
+	if a.Screen() != ui.ScreenMod {
+		t.Fatalf("no window over screen %v: %s", a.Screen(), a.HeadlessMessageText())
+	}
+	keys := func(credit, show int32, names ...string) {
+		t.Helper()
+		for _, k := range names {
+			if err := a.HeadlessKey(k); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for range 3 {
+			if err := a.HeadlessStep(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		_, snap := mw.modSnapshot(uint32(id), true)
+		page, err := r.Views[0].Fill(modui.View{Snapshot: snap})
+		if err != nil || page.Children[0].Labels[0] != strconv.Itoa(int(credit)) || mw.world.LiveValue(0, 1) != show {
+			t.Fatalf("after %v: %+v, %v", names, mw.world.LiveSettings(), err)
+		}
+	}
+	keys(3, 1)
+	keys(3, 0, "enter")
+	keys(4, 0, "tab", "right")
+	keys(10, 0, "tab", "enter")
+	keys(3, 0, "tab", "enter")
 }
 
 func TestATownSaveKeepsLiveChoicesByTheirKeys(t *testing.T) {

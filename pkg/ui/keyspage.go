@@ -53,12 +53,18 @@ func (a *App) keysControl(row gameMenuRow, c *settingsControl) {
 // keysList is the page's list model, one row per listed action.
 func (a *App) keysList() *Picker {
 	slots := listedMissionKeys(a.missionKeys)
-	if a.player.list == nil || a.player.list.Len() != len(slots) {
+	var pages []PickerRow
+	for _, s := range a.flow.modUI.screens {
+		if s.Entry != nil && s.Entry.Key {
+			pages = append(pages, PickerRow{Text: s.pageKey()})
+		}
+	}
+	if a.player.list == nil || a.player.list.Len() != len(slots)+len(pages) {
 		rows := make([]PickerRow, len(slots))
 		for i, s := range slots {
 			rows[i] = PickerRow{Text: s.name()}
 		}
-		a.player.list = NewPicker(rows).SetWindow(keysListRows)
+		a.player.list = NewPicker(append(rows, pages...)).SetWindow(keysListRows)
 	}
 	return a.player.list
 }
@@ -67,6 +73,21 @@ func (a *App) keysList() *Picker {
 func (a *App) keyRowText(row, width int) string {
 	f := a.flow
 	slots := listedMissionKeys(a.missionKeys)
+	if row >= len(slots) && row < a.keysList().Len() {
+		name := a.player.list.Rows()[row].Text
+		for _, s := range f.modUI.screens {
+			if s.Entry == nil || !s.Entry.Key || s.pageKey() != name {
+				continue
+			}
+			caption := f.menuWord("keys.none")
+			if a.player.capture == name {
+				caption = keyWaitMark
+			} else if c, ok := a.player.keys[name]; ok && !c.None {
+				caption = c.caption()
+			}
+			return rowEnds(f.menuFont, f.menuText(s.Mod+"  "+s.MenuLabel), caption, width)
+		}
+	}
 	if row < 0 || row >= len(slots) {
 		return ""
 	}
@@ -128,9 +149,9 @@ func (a *App) missionKeyCaptions(s missionKeySlot) string {
 
 // startKeyCapture waits for the selected action's new key.
 func (a *App) startKeyCapture() {
-	slots := listedMissionKeys(a.missionKeys)
-	if i := a.keysList().Selection(); i >= 0 && i < len(slots) {
-		a.player.capture = slots[i].name()
+	list := a.keysList()
+	if i := list.Selection(); i >= 0 && i < list.Len() {
+		a.player.capture = list.Rows()[i].Text
 		a.flow.sayInstall(a.flow.menuWord("keys.press"))
 	}
 }

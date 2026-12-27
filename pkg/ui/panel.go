@@ -2155,11 +2155,9 @@ func drawPanelBackground(dst, src *image.RGBA) {
 // is here because a fitted panel anchored to a corner moves when the window
 // resizes, and the serial because a layout is not comparable.
 type panelKey struct {
-	mods                 string
-	modsHot, modsPressed bool
-	subject              PanelSubject
-	serial               int
-	area                 image.Point
+	subject PanelSubject
+	serial  int
+	area    image.Point
 
 	statistics      bool
 	figure          *image.RGBA
@@ -2319,21 +2317,12 @@ func (v *Viewer) panelPresent() (*image.RGBA, image.Point, bool) {
 		statistics: view.Statistics, figure: view.Figure,
 		packOpen: view.PackOpen, bookOpen: view.BookOpen,
 		selectionStatus: view.SelectionStatus}
-	button := v.heroModsButton()
-	extra := button.Rect.Dx()
-	key.mods, key.modsHot, key.modsPressed = button.Label, button.Hover, button.Pressed
 	panel := v.panelHUD.present(key, recorded(func() *image.RGBA {
-		pic := image.NewRGBA(image.Rect(0, 0, rect.Dx()+characterPaneSeamW+extra, rect.Dy()))
-		if extra > 0 {
-			view.PaneRect = view.PaneRect.Add(image.Pt(extra, 0))
-			button.Rect = button.Rect.Sub(image.Pt(button.Rect.Min.X, rect.Min.Y))
-			drawFrame(pic, frameSpec{Kind: frameFill, Rect: button.Rect, Fill: hoverFill})
-			drawPushButton(pic, f, button)
-		}
+		pic := image.NewRGBA(image.Rect(0, 0, rect.Dx()+characterPaneSeamW, rect.Dy()))
 		DrawTownCharacterRegion(pic, view)
 		return pic
 	}))
-	return panel, image.Pt(rect.Min.X-characterPaneSeamW-extra, rect.Min.Y), true
+	return panel, image.Pt(rect.Min.X-characterPaneSeamW, rect.Min.Y), true
 }
 
 // panelRect is where the character panel stands in FRAME PIXELS, and whether
@@ -2362,8 +2351,7 @@ func (v *Viewer) panelRect() (image.Rectangle, bool) {
 // latch added for a box nothing inside is draggable.
 func (v *Viewer) panelCaptures(x, y int) bool {
 	r, ok := v.panelRect()
-	p := image.Pt(x, y)
-	return ok && (p.In(r) || p.In(v.heroModsButton().Rect))
+	return ok && image.Pt(x, y).In(r)
 }
 
 // panelOrigin is where the box's top-left corner lands in an area of the given

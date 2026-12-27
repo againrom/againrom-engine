@@ -714,6 +714,140 @@ againrom.exe -assets "GAME" -mods practice -mod-setting practice.miss=25 -mod-se
 againrom.exe -assets "GAME" -mods practice -mod-setting practice.miss=25 -mod-setting practice.taken=10 -trace-rules
 ```
 
+## Buttons and windows
+
+```python
+def hunt(v):
+    return ui.window("Hunt", ui.value("Monsters", v.kills))
+
+ui.entry("panel", "Hunt", hunt)
+```
+
+Put this in `main.star` with `api = 2` in the manifest. Both games show
+a button by the command panel. A shared button opens a scrolling list in
+mod order, then by function name. Use a different named function for
+each entry. Use `tr("Hunt", "Охота")` wherever a label is expected.
+
+| Call at the top level of the main file | Effect |
+|---|---|
+| `ui.entry(place, caption, fill, hero=None, key=False)` | Offer a window. The name of the fill function identifies the entry. |
+| `ui.hud(fill)` | Offer one line on the map. Return text, a value, a progress bar or `None` to leave it blank. |
+
+| Place | Button |
+|---|---|
+| `"main"` | Main menu, lower left |
+| `"game"` | End of the in-game menu |
+| `"settings"` | Mods in Game Options |
+| `"panel"` | Beside the command panel |
+| `"hero"` | Beside the selected hero's card |
+| `"inventory"`, `"book"` | Above the open strips |
+
+Except on main and settings, add `key=True` to offer a shortcut in
+Keys. It starts unassigned. Taking a key moves it from its previous
+action. Defaults clears the assignment. Keys belong to the player's
+profile for that game. The shortcut works on the map even with the strip hidden.
+
+Use `hero="any"`, `"fighter"` or `"mage"` on the same mission entries
+to require one selected party hero of your own. Without one the game
+asks the player to select a hero. The page follows that
+hero until closed or the hero is lost. A map line follows the selection.
+The game refreshes up to three enabled lines every five ticks, in mod
+order. In Game Options choose Mods, then Map lines to hide all or
+individual lines for this run. The lines take no clicks.
+
+| Read in the fill function | Meaning |
+|---|---|
+| `v.place` | Entry place, or `"hud"` for a map line |
+| `v.settings.name` | This mod's starter or [live](#settings-that-change-in-play) value. Outside a mission a live one is its `default`. A hero's setting is `None` while `v.hero` is |
+| `v.kills` | Monsters credited to this player in the mission, zero outside a mission |
+| `v.hero` | Bound hero or `None`. Read `id`, `hp`, `max_hp` and `mana` on a hero. |
+| `v.local.get("choice", 0)` | Local list selection or tab by control ID, counting from zero |
+
+| Return or include in a window | Result |
+|---|---|
+| `ui.window(title, *rows)` | A window with a fixed title and exit. Give the rows as separate arguments. |
+| `ui.text(label)`, `ui.heading(label)` | Wrapped paragraph or section heading |
+| `ui.value(label, n)` | Label and value in two columns |
+| `ui.progress(label, n, maximum)` | Bar and number. Use signed 32-bit integers and a positive maximum. |
+| `ui.picture(ui.art("2.3"))` | The picture of entry 3 in document register 2 of this mod, fitted to the row |
+| `ui.list("choice", ["One", "Two"])` | Select locally. Enter or double-click sends a press. |
+| `ui.tabs("tab", ui.page("A", ui.text("One")), ui.page("B", ui.text("Two")))` | Switch between groups of rows |
+| `ui.check("show")` | Check box of a live `bool` setting |
+| `ui.slider("credit")` | Slider of a live `int` setting |
+| `ui.button("done", "Done")` | Send a press when released inside, or with Enter |
+| `ui.tip(ui.button("done", "Done"), "Return to play")` | Attach a hint to any row |
+
+Define `on_press(p)` once per mod if a window has buttons. Read `p.id`,
+`p.view` and `p.index` (list position starting at zero, otherwise
+`None`). Return one of these:
+
+| Return | Result |
+|---|---|
+| `None` | Stay |
+| `ui.close()` | Leave |
+| `ui.open(other_fill)` | Replace the page with another entry at the same place in this mod |
+| `ui.set("mode", "on")` | Change one live setting of this mod |
+| `ui.reset()` | Return this mod's hero settings to their defaults on a page with a hero, else the shared ones |
+
+A check box or slider takes its caption, bounds and `id` from the
+setting, so use each once per window. A hero's setting needs an entry
+with `hero`. These controls, `ui.set` and `ui.reset` send the same change
+as the page of settings: it waits with `...` for the next step of the
+game, only the host changes a shared value, and a setting with
+`editable = false` is refused. Pages change play in no other way.
+Escape and right click go back.
+A map button adds no pause. A window opened in a menu keeps its pause.
+
+The game calls the fill function on opening, after local changes and
+once per tick if the visible values change. Use at most 16 entries per
+mod, 64 controls per window including tab pages, 256 labels per list,
+256 characters per label and unique control IDs of 1 to 64 bytes.
+Pictures come from the mod's document registers in file order, up to
+1024 pixels per side and 4,194,304 pixels in total. A fill or press
+gets 32,768 steps, a line 2,048. A bad page closes with a message.
+A broken line disappears.
+
+### Count monsters
+
+Copy [count](examples/count/) to `mods/count/`. These three files are the
+whole mod. Start a mission, bind the button in Keys, kill a monster
+and compare the window and the line. The check box turns the line off.
+
+`mod.toml`
+
+```toml
+id = "count"
+title = "Hunt"
+version = "1.0"
+api = 2
+```
+
+`settings.toml`
+
+```toml
+[show]
+scope = "mod"
+type = "bool"
+label = { en = "Enable map line", ru = "Разрешить строку на карте" }
+default = true
+```
+
+`main.star`
+
+```python
+title = tr("Monsters killed", "Убито монстров")
+
+def tally(v):
+    return ui.window(title, ui.value(title, v.kills), ui.check("show"))
+
+def line(v):
+    if v.settings.show:
+        return ui.value(title, v.kills)
+
+ui.entry("panel", title, tally, key=True)
+ui.hud(line)
+```
+
 ## Settings that change in play
 
 ```python
@@ -751,8 +885,9 @@ the file and the line. The starter does not list live settings, and
 `-mod-setting` and `@name` in data files take starter values only.
 
 During a mission the player finds shared settings in the game options
-under Mods, and a hero's settings under the Mods button beside the card of
-the selected hero. Whole numbers are sliders, `bool` is a check box and
+under Mods, and a hero's settings under the button beside the card of
+the selected hero. With pages of mods at the same place both buttons open a
+list, where this page is called Mod settings. Whole numbers are sliders, `bool` is a check box and
 `choice` a list. Give a choice key its own caption with a text of the same
 key in `text/<lang>/strings.toml`. Defaults returns every setting the
 player may change to its `default`. A change waits for the next step of the

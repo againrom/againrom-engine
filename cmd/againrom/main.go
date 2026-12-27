@@ -1023,7 +1023,7 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 		}
 		front.ConfigureSaveSeams(app, profile.Saves, orig, nil)
 		front.ConfigureCharacters(app, profile.Characters)
-		if err := app.SetModScreens(game.ModScreens(modRun.Screens, modRun.Rules, front.Words.Engine)); err != nil {
+		if err := app.SetModScreens(game.ModScreens(modRun.Screens, modRun.Rules, front.Words.Engine), modRun.Views...); err != nil {
 			fmt.Fprintln(stderr, "againrom:", err)
 			return 2
 		}
@@ -1054,7 +1054,7 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 	app.SetMenuLabel(menuLabel())
 	app.SetWindowed(o.window)
 	app.SetCursorInWindow(o.cursorInWindow)
-	if err := app.SetModScreens(game.ModScreens(modRun.Screens, modRun.Rules, front.Words.Engine)); err != nil {
+	if err := app.SetModScreens(game.ModScreens(modRun.Screens, modRun.Rules, front.Words.Engine), modRun.Views...); err != nil {
 		return fail(2, err)
 	}
 	if profile.Saves.Dir != "" {

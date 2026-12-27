@@ -104,7 +104,8 @@ var saveGateRows = []saveGateRow{
 
 // savePlace is the screen whose save point kind k asks about: the screen the
 // game menu was opened over for the menu's own kinds, the town for the town
-// menu's Save row, and the open screen for the keys and the autosave.
+// menu's Save row, and the open screen for the keys and the autosave. A mod
+// window over the running map leaves the autosave the map.
 func (f *flow) savePlace(k saveKind) Screen {
 	switch k {
 	case saveMenuAction, saveMenuWindow:
@@ -114,6 +115,10 @@ func (f *flow) savePlace(k saveKind) Screen {
 		return f.menuBack
 	case saveMenuRow:
 		return ScreenTown
+	case saveAutosave:
+		if f.screen == ScreenMod && f.modUI.back == ScreenMap {
+			return ScreenMap
+		}
 	}
 	return f.screen
 }

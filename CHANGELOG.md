@@ -96,7 +96,6 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A scroll deep in a large pack can target a fallen unit after loading a save.
 - [ROM2] A wall of earth can share a cell with saved darkness without blocking a save.
 - [BASE] Fighters and mages keep the same twelve equipment places and the same order of items in saves and loot.
-- [BASE] Settings of a mod can change during a mission. Shared ones are in the game options under Mods, those of a hero under the Mods button beside his card. They stay after a save and go on to the next mission; in a network game the host changes the shared ones.
 - [BASE] A mod can let fighters learn from misses and wounds they survive. Choose the two shares in the starter.
 - [BASE] Mod pages use the settings window and show which mod they belong to. Long menus now open a scrolling Mods list.
 - [BASE] If saving a character fails between network maps, you can retry before leaving the map.
@@ -131,6 +130,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] You can save and reload large missions with more than 65,535 archive entries, including maps with thousands of separate loot items.
 - [BASE] A mod can help a party mage practise a weaker school or keep mana for healing.
 - [BASE] Mod clothing leaves the pack when worn. Its protection, weight and magic count, and E, the shop and the inn show covered items. A save with extra worn items uses SAVX.
+- [BASE] Open a mod window from its button or assign it a shortcut in Keys. When several mods share a button, choose one from the list.
+- [BASE] See up to three mod readouts on the map. Hide them together or separately in Game Options.
+- [BASE] Settings of a mod can change during a mission. Shared ones are in the game options under Mods, those of a hero under the button beside his card. They stay after a save and go on to the next mission; in a network game the host changes the shared ones.
 
 ### For map makers and modders
 
@@ -200,6 +202,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] An editor client can add shop stock or an inn offer by naming the building.
 - [BASE] Editor clients now work on a map with the same few commands as on the pages of a mod: read, find, set, add, copy, move, remove and paint. Refresh the tool list and update scripts, since the 53 old map command names are gone.
 - [BASE] Read an address of a map to see its values, choices and the commands it takes. Change many records by a rule or a list at once and undo them in one step.
+- [BASE] Scripts can add buttons, fill standard windows and show the selected hero or a monster tally in both games.
+- [BASE] A page of a mod can show a check box or a slider of such a setting, and its buttons can change or reset one.
 
 ### For developers
 

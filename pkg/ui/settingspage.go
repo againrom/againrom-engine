@@ -3,6 +3,7 @@ package ui
 import (
 	"image"
 
+	"againrom/pkg/modui"
 	"againrom/pkg/render/debugtext"
 	"againrom/pkg/render/frame"
 	"againrom/pkg/ui/widgetkit"
@@ -50,7 +51,7 @@ func (p settingsPage) layout(a *App) settingsForm {
 	if p.rows != nil {
 		m.controls = p.rows(a)
 		m.walkArrows = true
-		if m.focus != nil && m.focus.Len() != len(m.controls) {
+		if m.focus != nil && (m.focus.Len() != len(m.controls) || a.flow.modUI.dynamic != nil && a.flow.screen == ScreenMod) {
 			rows := make([]PickerRow, len(m.controls))
 			for i, c := range m.controls {
 				rows[i].Choosable = c.kind >= settingsCheck && !c.disabled
@@ -116,6 +117,8 @@ const settingsBarInset = 10
 // settingsControl is one control; its kind picks how it draws, what a press
 // does and which keys it takes.
 type settingsControl struct {
+	progress                     *modui.Row
+	tabHints                     []string
 	commit                       func()
 	accept, quiet, openOnRelease bool
 	picture                      *image.RGBA
@@ -238,6 +241,9 @@ func (a *App) settingsPicture(p settingsPage) *image.RGBA {
 			font.Draw(dst, string(line), p.notice.Min.X, p.notice.Min.Y+i*(font.Height()+1), gameMenuText)
 		}
 	}
+	if p.notice.Empty() {
+		a.drawMenuAcknowledgement(dst)
+	}
 	if popup >= 0 {
 		a.drawSettingsControl(dst, m.controls[popup], popup, true, pointer, pointerOK)
 	}
@@ -289,6 +295,9 @@ func (a *App) drawSettingsControl(dst *image.RGBA, c settingsControl, row int, f
 		}
 		put(c.label, at.X)
 		put(c.value, c.labelAt.X)
+		if c.progress != nil {
+			drawModProgress(dst, r.Add(image.Pt(0, r.Dy())), *c.progress)
+		}
 	case settingsCaption:
 		ink := gameMenuText
 		if c.gold {
@@ -444,6 +453,9 @@ func (a *App) settingsKey(m settingsForm, in appInput) bool {
 		case in.End:
 			c.list.Select(c.list.Len() - 1)
 		}
+		if c.picked != nil && m.walkArrows {
+			c.picked()
+		}
 		return true
 	}
 	if (in.Up || in.Down) && c.kind == settingsRadio {
@@ -546,6 +558,9 @@ func (a *App) settingsPointer(p settingsPage, m settingsForm, in appInput) {
 		}
 		if inFrame && pt.In(c.rect) && wheeled(in) {
 			c.list.Move(settingsPageList.WheelStep(in))
+			if c.picked != nil && m.walkArrows {
+				c.picked()
+			}
 		}
 		owner := listOwner(c.box, c.list)
 		if h.bar.drive(&owner, pt, inFrame, in) != barNone {
@@ -562,6 +577,9 @@ func (a *App) settingsPointer(p settingsPage, m settingsForm, in appInput) {
 			if c := controls[held]; c.kind == settingsList && !c.openOnRelease {
 				if n, ok := c.entryAt(pt); ok {
 					c.list.Select(n)
+					if c.picked != nil && m.walkArrows {
+						c.picked()
+					}
 				}
 			}
 		} else if i, ok := window.at(pt, inFrame); ok && controls[i].kind == settingsRadio {
@@ -617,6 +635,10 @@ func (a *App) settingsPointer(p settingsPage, m settingsForm, in appInput) {
 					m.focus.Select(i)
 					if c.picked != nil {
 						c.picked()
+						if in.PrimaryDouble && m.walkArrows && c.commit != nil {
+							c.commit()
+							return
+						}
 					}
 				}
 			}

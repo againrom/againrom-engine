@@ -41,6 +41,7 @@ var recaptioned = map[string]bool{"load.mods.layer": true, "keys.action.spell": 
 // laterIDs are ids authored after the dump, like the editor words.
 var laterIDs = map[string]bool{
 	"menu.mods": true, "menu.mod_close": true,
+	"mods.all_lines": true, "mods.failed": true, "mods.map_lines": true, "mods.need.any": true, "mods.need.fighter": true, "mods.need.mage": true, "mods.refused": true, "mods.settings": true,
 	"keys.action.traffic": true, "traffic.in": true, "traffic.current": true, "traffic.average": true, "traffic.maximum": true, "traffic.unit": true,
 	"load.mods.spell": true, "mission.unknown.class": true, "load.mods.material": true, "item.material.adjective_endings": true, "item.material.noun_endings": true, "keys.action.message-colours": true, "options.message_colours": true, "keys.action.unit-names": true, "keys.action.map-debug": true, "options.unit_names": true, "keys.action.bind-item": true, "keys.action.bind-spell": true,
 	"characters.changed": true,

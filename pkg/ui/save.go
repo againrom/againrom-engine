@@ -307,8 +307,6 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 			d.autosave.Enabled = !d.autosave.Enabled
 		}
 		f.rebuildGameMenu(gameMenuGameOptionsPage, selection)
-	case gameMenuLiveMods:
-		f.openLiveOptions(false, 0, selection)
 	case gameMenuAutosaveMinutes:
 		if d := f.gameOptions.draft; d != nil {
 			d.autosave.Minutes = min(d.autosave.Minutes+1, MaxAutosaveMinutes)
@@ -342,7 +340,7 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 		})
 	case gameMenuModScreen:
 		if rows := f.menuRows(); selection >= 0 && selection < len(rows) && rows[selection].Mod > 0 {
-			f.openModScreen(rows[selection].Mod-1, ScreenGameMenu, selection)
+			f.openModGroup(rows[selection].Mod-1, ScreenGameMenu, selection, rows[selection].Place)
 		}
 	case gameMenuModAction:
 		if rows := f.menuRows(); selection >= 0 && selection < len(rows) && rows[selection].Mod > 0 {

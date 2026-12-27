@@ -1,0 +1,5 @@
+[show]
+scope = "mod"
+type = "bool"
+label = { en = "Enable map line", ru = "Разрешить строку на карте" }
+default = true

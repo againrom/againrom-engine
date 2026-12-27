@@ -528,7 +528,12 @@ func (a *App) settingsTooltip(p image.Point) tooltipTarget {
 	var hints []string
 	var rows controlLayout
 	for i, c := range page.layout(a).controls {
-		if c.openOnRelease {
+		if _, in := (controlLayout{{rect: c.rect}}).under(p); in && len(c.tabHints) > 0 {
+			if part, n := c.tabs.layout(c.rect, menuFit(a.flow.menuFont)).hit(p); part == popupTab && c.tabHints[n] != c.tabs.Captions[n] {
+				c.hint = c.tabHints[n]
+			}
+		}
+		if c.openOnRelease || c.kind == settingsList && a.flow.screen == ScreenMod {
 			if n, hit := c.entryAt(p); hit {
 				return tooltipTarget{tooltipText, fmt.Sprintf("setting/%d/%d", i, n), tooltipLines(c.list.Rows()[n].Text), a.tooltip.baseFont}
 			} else {

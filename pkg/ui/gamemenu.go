@@ -106,7 +106,6 @@ const (
 	gameMenuDisconnect
 	gameMenuDisconnectConfirm
 	gameMenuDisconnectBack
-	gameMenuLiveMods
 )
 
 // gameMenuPage is the state within ScreenGameMenu. Keeping every destination
@@ -146,7 +145,8 @@ type gameMenuRow struct {
 	// Status displays a readable value without making it selectable.
 	Status bool
 	// Mod is a one-based entry index. One past the entries opens their list.
-	Mod int
+	Mod   int
+	Place string
 	// Width is a mod row's label width in pixels.
 	Width int
 	// Mark is a gameMenuDiplomacyMark row's checkbox: its player row times

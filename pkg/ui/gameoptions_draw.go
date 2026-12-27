@@ -14,7 +14,7 @@ func isGameOptionButton(a gameMenuAction) bool {
 	if o, ok := actionOption(a); ok {
 		return o.stepping()
 	}
-	return a == gameMenuLiveMods || a == gameMenuTooltipDelay || a == gameMenuAutosaveMinutes || a == gameMenuPageReturn || a == gameMenuOptionsCancel
+	return a == gameMenuTooltipDelay || a == gameMenuAutosaveMinutes || a == gameMenuPageReturn || a == gameMenuOptionsCancel
 }
 
 // isGameOptionCheck reports whether a Game Options row is a checkbox.
@@ -77,7 +77,7 @@ func (a *App) gameOptionsControl(row gameMenuRow, c *settingsControl) {
 		c.group = choiceGroup{Kind: choiceRadio, Rect: optionRadioRows(r), Labels: w.Choices[o][:3],
 			Selected: f.optionValues()[o], Off: f.gameOptions.Radios[0], On: f.gameOptions.Radios[1]}
 		c.set = func(n int) int { f.setDraftOption(o, n); rebuild(); return n }
-	case isGameOptionButton(row.Action):
+	case row.Action == gameMenuModScreen || isGameOptionButton(row.Action):
 		c.kind = settingsPush
 		if row.Action == gameMenuAutosaveMinutes {
 			minutes := func(delta int) {

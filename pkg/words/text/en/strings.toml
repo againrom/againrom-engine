@@ -114,6 +114,14 @@
 "speed.unpaced" = "UNLIMITED"
 "menu.mods" = "Mods"
 "menu.mod_close" = "Close"
+"mods.map_lines" = "Map lines"
+"mods.all_lines" = "Show map lines"
+"mods.settings" = "Mod settings"
+"mods.failed" = "Mod error"
+"mods.refused" = "This setting cannot be changed now"
+"mods.need.any" = "Select one hero first"
+"mods.need.fighter" = "Select one fighter first"
+"mods.need.mage" = "Select one mage first"
 "speed.paused" = "PAUSED"
 
 # Tooltip delay row: the game menu's label, the Game Options page's label.

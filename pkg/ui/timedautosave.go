@@ -63,7 +63,7 @@ func (a *App) pollTimedAutosave(exit, unfocused bool) (failed bool) {
 	}
 	ready := !exit && !unfocused && a.cutscene == nil && !a.cutsceneDrain && f.savePoint(saveAutosave).open()
 	err := f.requestSave(saveRowTimed, func() (string, error) {
-		return "", f.gameOptions.Autosave.Poll(f.viewer, f.screen == ScreenMap, ready)
+		return "", f.gameOptions.Autosave.Poll(f.viewer, f.savePlace(saveAutosave) == ScreenMap, ready)
 	})
 	return failed || err != nil
 }

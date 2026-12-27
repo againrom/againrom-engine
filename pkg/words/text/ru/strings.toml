@@ -111,6 +111,14 @@
 "speed.unpaced" = "МАКСИМУМ"
 "menu.mods" = "Моды"
 "menu.mod_close" = "Закрыть"
+"mods.map_lines" = "Строки на карте"
+"mods.all_lines" = "Показывать строки на карте"
+"mods.settings" = "Настройки модов"
+"mods.failed" = "Ошибка мода"
+"mods.refused" = "Сейчас эту настройку менять нельзя"
+"mods.need.any" = "Сначала выберите одного героя"
+"mods.need.fighter" = "Сначала выберите одного воина"
+"mods.need.mage" = "Сначала выберите одного мага"
 "speed.paused" = "ПАУЗА"
 
 # Tooltip delay row: the game menu's label, the Game Options page's label.

@@ -145,8 +145,13 @@ func (a *App) holdMapUnderCover(in appInput, now time.Time) {
 	if !f.coverHoldsMap(ScreenMap) {
 		return
 	}
+	a.runMapUnder(in, now)
+}
+
+func (a *App) runMapUnder(in appInput, now time.Time) {
+	f := a.flow
 	if f.popupOpen() {
-		a.holdMapUnder(f.cover.back, in, now)
+		a.holdMapUnder(ScreenMap, in, now)
 		return
 	}
 	// The page takes the pointer and the keys; the map only runs.

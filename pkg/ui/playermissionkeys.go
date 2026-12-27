@@ -3,6 +3,7 @@ package ui
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -179,6 +180,13 @@ func missionKeyRows(p missionKeyAction, k PlayerMissionKeys) []missionKeyBinding
 			}
 		}
 	}
+	for name, c := range k {
+		if isPageKey(name) && !c.None {
+			b := exactRow(c)
+			b.name, b.action = name, missionKeyMod
+			rows = append(rows, b)
+		}
+	}
 	return rows
 }
 
@@ -229,7 +237,7 @@ func loneModifier(k ebiten.Key) bool {
 
 // bind gives name the chord c; an action that answered c is not assigned.
 func (k PlayerMissionKeys) bind(p missionKeyAction, name string, c MissionKeyChord) (PlayerMissionKeys, error) {
-	listed := false
+	listed := isPageKey(name)
 	for _, s := range listedMissionKeys(p) {
 		listed = listed || s.name() == name
 	}
@@ -267,6 +275,11 @@ func (k PlayerMissionKeys) takeOver(p missionKeyAction, name string, chords []Mi
 	var taken []missionKeyBinding
 	for _, c := range chords {
 		taken = append(taken, exactRow(c))
+	}
+	for other, c := range k {
+		if other != name && isPageKey(other) && !c.None && overlapsAny(exactRow(c), taken) {
+			k[other] = MissionKeyChord{None: true}
+		}
 	}
 	rows := missionKeyRows(p, k)
 	for _, s := range listedMissionKeys(p) {
@@ -383,8 +396,26 @@ func PlayerMissionKeysFrom(profile string, settings map[string]string) PlayerMis
 			k.setChords(s.name(), nil)
 		}
 	}
+	prefix := MissionKeyPrefix(profile)
+	for _, key := range slices.Sorted(maps.Keys(settings)) {
+		name, ok := strings.CutPrefix(key, prefix)
+		if !ok || !isPageKey(name) {
+			continue
+		}
+		c, err := ParseMissionKeyChord(settings[key])
+		if err == nil && (c.None || !missionKeyFixed(p, c) && !overlapsAny(exactRow(c), claimed)) {
+			k[name] = c
+			if !c.None {
+				claimed = append(claimed, exactRow(c))
+			}
+		}
+	}
 	return k
 }
+
+func isPageKey(name string) bool { return strings.HasPrefix(name, "mod-") && len(name) > 4 }
+
+func (s ModScreen) pageKey() string { return fmt.Sprintf("mod-%x-%x", s.Mod, s.Key) }
 
 type playerKeys struct {
 	keys  PlayerMissionKeys

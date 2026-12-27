@@ -31,6 +31,7 @@ import (
 
 	"againrom/pkg/locale"
 	"againrom/pkg/mod"
+	"againrom/pkg/modui"
 	"againrom/pkg/rules"
 )
 
@@ -53,6 +54,7 @@ type Options struct {
 
 // Result is what running a mod set produced.
 type Result struct {
+	Views []modui.Entry
 	// Rules are the parameters the mods set; the original game's when no mod
 	// sets one.
 	Rules rules.Rules
@@ -225,13 +227,20 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 			return strings.Compare(a.Key, b.Key)
 		})
 		r = r.WithLiveFields(live, digest)
+		shared, hero := false, false
+		for i, s := range live {
+			sh.live = append(sh.live, boundSetting{int32(i), s})
+			shared, hero = shared || !s.Hero, hero || s.Hero
+		}
+		if shared {
+			sh.views = append(sh.views, modui.Entry{Place: "settings", Live: true})
+		}
+		if hero {
+			sh.views = append(sh.views, modui.Entry{Place: "hero", Hero: "any", Live: true})
+		}
 	}
 	for _, p := range events.Records {
-		for i, s := range live {
-			if s.Mod == p.Mod {
-				p.live = append(p.live, boundSetting{int32(i), s})
-			}
-		}
+		p.live = sh.liveOf(p.Mod)
 		r = r.WithDecision(p.kind, p.bind(opt, digest))
 		providers = append(providers, fmt.Sprintf("%s: %s/%s", p.name, p.Mod, p.Position()))
 	}
@@ -242,7 +251,7 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 	if !sh.files.Empty() {
 		sh.files.Order = precedence
 	}
-	return Result{Rules: r, Set: set, Ordered: ordered, Data: sh.data, Files: sh.files, Warnings: warnings, Providers: providers, Overrides: events.Overrides}, nil
+	return Result{Views: sh.views, Rules: r, Set: set, Ordered: ordered, Data: sh.data, Files: sh.files, Warnings: warnings, Providers: providers, Overrides: events.Overrides}, nil
 }
 
 // LanguageFor is the language a mod's text is read in on a base: the locale
@@ -256,6 +265,8 @@ func LanguageFor(base string) string {
 
 // shared holds what every mod's game handle edits.
 type shared struct {
+	views  []modui.Entry
+	live   []boundSetting
 	params rules.Params
 	lang   string
 	data   mod.Data
@@ -404,6 +415,7 @@ func runMod(m mod.Entry, values []mod.SettingValue, sh *shared, opt Options, dat
 		return false, fmt.Errorf("mod %q: entry %s: %w", id, entry, err)
 	}
 	thread := l.newThread()
+	thread.SetLocal("pages", script)
 	globals, err := l.execFile(thread, rel, src)
 	if err != nil {
 		return false, describe(id, err)

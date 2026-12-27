@@ -20,6 +20,7 @@ import (
 
 	"againrom/pkg/audio"
 	"againrom/pkg/intmath"
+	"againrom/pkg/modui"
 	"againrom/pkg/render/camera"
 	"againrom/pkg/render/frame"
 	"againrom/pkg/render/terrain"
@@ -109,6 +110,8 @@ func (m Mode) String() string {
 // or, for a map that also carries a static-object layer, NewViewerWithStatics —
 // and hand it to Run.
 type Viewer struct {
+	modSnapshot         func(uint32, bool) (uint64, modui.Snapshot)
+	modOverlay          *mapOverlay
 	missionScreen       MissionScreen
 	refusedText         string
 	shadowTheta         *float64

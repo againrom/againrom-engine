@@ -16,6 +16,7 @@ import (
 )
 
 type scriptLimits struct {
+	pages        []registration
 	depth, bytes int
 	decl         []mod.Setting
 	files        []mod.ScriptFile
@@ -28,6 +29,12 @@ const collectionLimit = 2048
 func (l *scriptLimits) check(f *syntax.File) error {
 	l.writes = map[*syntax.DotExpr]bool{}
 	fields := map[string]bool{"data": true, "rules": true, "add": true, "settings": true}
+	for _, name := range pageCalls {
+		fields[name] = true
+	}
+	for _, name := range []string{"kills", "place", "view", "index", "local", "get"} {
+		fields[name] = true
+	}
 	for _, name := range FieldNames() {
 		fields[name] = true
 	}
@@ -281,6 +288,12 @@ func scalar(v starlark.Value) bool {
 
 var eventEnv = func() starlark.StringDict {
 	env := starlark.StringDict{}
+	ui := starlark.StringDict{}
+	for _, name := range pageCalls {
+		ui[name] = starlark.NewBuiltin(name, pageCall)
+	}
+	env["ui"] = record(ui)
+	env["tr"] = starlark.NewBuiltin("tr", pageCall)
 	for _, name := range []string{"True", "False", "None", "len"} {
 		env[name] = starlark.Universe[name]
 	}
@@ -334,6 +347,10 @@ func limitedCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw [
 		return &changedAnswer{answer: a[2], key: a[0], value: a[1]}, charge(t, 0, 64)
 	case "@field":
 		switch obj := a[0].(type) {
+		case *starlark.Dict:
+			if t.Local("view") != nil && a[1] == starlark.String("get") {
+				return obj.Attr("get")
+			}
 		case *starlarkstruct.Struct, *gameValue, *dataValue, *rulesValue:
 			key := string(a[1].(starlark.String))
 			v, err := obj.(starlark.HasAttrs).Attr(key)
