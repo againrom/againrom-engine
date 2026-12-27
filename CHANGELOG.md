@@ -22,6 +22,8 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [BASE] A mod choice given as its label now takes that choice even when the labels are numbers.
+- [BASE] A speed, retreat or tips choice made by a key now says when it cannot be saved, and a loaded original save says when some hero roles of the mission script were not restored.
 - [BASE] Network inns confirm a quest or reward only after the choice succeeds.
 - [BASE] Inn rewards show the correct item count and label allies separately.
 - [BASE] The quest panel keeps the target name shown at the inn.

@@ -16,6 +16,17 @@ type optionWrite struct {
 	value  int
 }
 
+func draftByRows(write func(bool, GameOption, int) error) func(bool, []GameOption, GameOptionValues) error {
+	return func(onMap bool, order []GameOption, v GameOptionValues) (first error) {
+		for _, o := range order {
+			if err := write(onMap, o, v[o]); first == nil {
+				first = err
+			}
+		}
+		return first
+	}
+}
+
 // optionsApp opens Game Options over a map with every write recorded in order.
 func optionsApp(t *testing.T, values *GameOptionValues, log *[]optionWrite, fail *bool) *App {
 	t.Helper()
@@ -23,19 +34,20 @@ func optionsApp(t *testing.T, values *GameOptionValues, log *[]optionWrite, fail
 	a.Layout(640, 480)
 	a.flow.viewer, a.flow.screen = fiViewer(t), ScreenMap
 	a.flow.menuFont = gameMenuTestFont()
+	write := func(onMap bool, o GameOption, v int) error {
+		if !onMap {
+			t.Fatal("map menu lost its owning screen")
+		}
+		if fail != nil && *fail {
+			return errors.New("read-only profile")
+		}
+		(*values)[o] = v
+		*log = append(*log, optionWrite{o, v})
+		return nil
+	}
 	a.SetGameOptionControls(GameOptionControls{
-		Read: func(bool) GameOptionValues { return *values },
-		Write: func(onMap bool, o GameOption, v int) error {
-			if !onMap {
-				t.Fatal("map menu lost its owning screen")
-			}
-			if fail != nil && *fail {
-				return errors.New("read-only profile")
-			}
-			(*values)[o] = v
-			*log = append(*log, optionWrite{o, v})
-			return nil
-		},
+		Read:  func(bool) GameOptionValues { return *values },
+		Write: write, WriteDraft: draftByRows(write),
 		Words: GameOptionWords{Title: "Game Options", Tips: "Tips", OK: "OK", Cancel: "Cancel", Speed: "Game Speed",
 			Labels:  [gameOptionCount]string{"Day/Night", "Health", "Damage", "Formation", "Retreat", "Pathfinding", "Smoothing", "Shadows", "Lighting", "Animation", "AutoHealing", "Loot dots", "AutoCast", "Names"},
 			Choices: [gameOptionCount][4]string{GameOptionFormation: {"Off", "Auto", "On"}, GameOptionRetreat: {"Never", "Low", "Medium"}, GameOptionAutoHealing: {"No", "Standard", "Often"}, GameOptionAutoCast: {"Off", "Minimum", "Average", "Maximum"}}},
@@ -169,6 +181,11 @@ func TestGameOptionsFailedWriteKeepsThePageOpen(t *testing.T) {
 	}
 	if a.flow.optionValues()[GameOptionHealth] != 0 {
 		t.Fatal("the copy was lost with the failure")
+	}
+	a.flow.screen, a.flow.msg = ScreenMap, ""
+	a.ReportOptionsFailure(errors.New("disk full"))
+	if !a.flow.viewer.NoticeOpen() || !strings.Contains(a.HeadlessMessage(), "disk full") {
+		t.Fatal("a key's failed write stayed silent", a.HeadlessMessage())
 	}
 }
 

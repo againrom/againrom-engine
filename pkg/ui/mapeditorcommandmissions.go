@@ -34,7 +34,7 @@ var (
 func modFieldsArg(help string) map[string]any {
 	return map[string]any{"type": "array", "description": help, "minItems": 1,
 		"items": map[string]any{"type": "object", "additionalProperties": false, "required": []string{"key", "value"}, "properties": map[string]any{
-			"key": textArg("Field key, as read lists it"), "value": textArg("Value as typed; a choice by its number")}}}
+			"key": textArg("Field key, as read lists it"), "value": textArg("Value as typed; a choice by its label, or by its number when no label is that text")}}}
 }
 
 // linkClassArg and linkSexArg are the arguments that name the starting

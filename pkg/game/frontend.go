@@ -1047,13 +1047,12 @@ func (f *FrontEnd) App(title string) *ui.App {
 		a.SetCutscenes(f.OpenCutscenes(edition.DefaultCutscenes))
 	}
 	a.SetStartupCutscenes(edition.StartupCutscenes)
-	// GameSpeed is process-local driver state, not campaign/save state. Read it
-	// when this App is built, then let the App retain the chosen normal rung
-	// across every map it opens. The sink writes +/- and Game Options changes; the
-	// separate unpaced selector never reaches OptionsStore.
+	// GameSpeed is driver state, not save state: the App keeps the rung across
+	// maps. The unpaced selector never reaches OptionsStore.
 	gameSpeed, _ := f.Options.GameSpeed()
+	f.Options.report = a.ReportOptionsFailure
 	a.SetMapCadencePreference(gameSpeed, func(rung int) {
-		_ = f.Options.SetGameSpeed(rung)
+		f.Options.keep(f.Options.SetGameSpeed(rung))
 	})
 	a.SetChargenGate(f.newGameChargen)
 	if f.directNewGame() {

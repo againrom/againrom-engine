@@ -295,10 +295,22 @@ func (f *flow) setGameOption(o GameOption, value int) {
 		f.rebuildGameMenu(gameMenuGameOptionsPage, selection)
 	}
 	if err != nil {
-		f.sayEngine(f.gameOptionsFailure(err))
-		if f.screen == ScreenMap {
-			f.showTextNotice(f.msg)
-		}
+		f.sayOptionsFailure(err)
+	}
+}
+
+// sayOptionsFailure shows a notice over a map, else a screen line.
+func (f *flow) sayOptionsFailure(err error) {
+	f.sayEngine(f.gameOptionsFailure(err))
+	if !f.showTextNotice(f.msg) {
+		f.postLine(f.msg)
+	}
+}
+
+// ReportOptionsFailure reports in the settings page's words.
+func (a *App) ReportOptionsFailure(err error) {
+	if a != nil && a.flow != nil && err != nil {
+		a.flow.sayOptionsFailure(err)
 	}
 }
 

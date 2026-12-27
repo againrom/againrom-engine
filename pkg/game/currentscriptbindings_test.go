@@ -112,6 +112,11 @@ func TestCurrentScriptRolesPreserveBoundReferencesAndChangedProgram(t *testing.T
 	if !bytes.Equal(old, next) {
 		t.Fatal("late mismatched instruction partially restored earlier role references")
 	}
+	src, all := currentScriptRoleSource(), mapload.ScriptRefs{Roles: map[uint32]sim.EntityID{10001: 1, 10002: 7, 10003: 0}}
+	if !heroRoleUnbound(base, src, mapload.FirstGameScript) || heroRoleUnbound(currentScriptRoleProgram(t, all), src, mapload.FirstGameScript) ||
+		heroRoleUnbound(base, alm.Script{}, mapload.FirstGameScript) {
+		t.Fatal("unbound hero roles misreported")
+	}
 }
 
 func TestCurrentScriptPartyRefsUseSuppliedIdentity(t *testing.T) {

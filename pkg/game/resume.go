@@ -655,8 +655,7 @@ func resumeWorld(ms *Mission, s *Snapshot, table *mapload.Table) error {
 			}
 		}
 	}
-	// Resolve hero ordinals an older build left unbound; never refuses the load.
-	_ = restoreCurrentScriptBindings(ms, table)
+	keepScriptBindings(ms, table)
 	return nil
 }
 
@@ -677,12 +676,8 @@ func (f *FrontEnd) liveDriver(mw *mapWorld, n int, party []mapload.PartyMember) 
 	releaseWorldAudio(f.runtimeAudio(), f.activateLive(f.campaign(), mw, f.missionIdentity(n), party))
 }
 
-// LiveWorld is the world the open map screen is running, for a developer tool
-// that has no window to read one off (cmd/savecheck).
-//
-// IT IS A READ AND NOTHING ELSE. Nothing in the game calls it; it exists because
-// `go test ./...` is green with no install, so the only place a save taken in a
-// SHIPPED mission can be shown to come back is a tool pointed at a real one.
+// LiveWorld is the world of the open map screen, a read for a developer tool
+// (cmd/savecheck) that shows a shipped mission's save comes back.
 func (f *FrontEnd) LiveWorld() (*sim.World, bool) {
 	if f.live == nil || f.live.world == nil {
 		return nil, false
@@ -729,10 +724,8 @@ type NoticePage struct {
 // LiveNoticePages is every page of the notice the open map screen is paging
 // through, each measured against that screen's own notice window.
 //
-// It is LiveNotice's counterpart for the whole notice rather than the page on
-// screen, and it exists for the same reason LiveWorld does: `go test ./...` is
-// green with no install, so the only place the REAL font's line count can be
-// read is a developer tool pointed at an install (cmd/savecheck).
+// It is LiveNotice's counterpart for the whole notice, for a developer tool
+// that reads the installed font's line count (cmd/savecheck).
 //
 // An empty result means no notice is paging: either none is open, or the one
 // that is came out of an event file and is paged by EventPart instead.

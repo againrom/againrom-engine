@@ -16,12 +16,13 @@ func settingsContractOptionsApp(t *testing.T) *App {
 	a.Layout(640, 480)
 	a.SetMapCadencePreference(defaultCadenceRung(), nil)
 	values := GameOptionValues{}
+	write := func(_ bool, option GameOption, value int) error {
+		values[option] = value
+		return nil
+	}
 	a.SetGameOptionControls(GameOptionControls{
-		Read: func(bool) GameOptionValues { return values },
-		Write: func(_ bool, option GameOption, value int) error {
-			values[option] = value
-			return nil
-		},
+		Read:  func(bool) GameOptionValues { return values },
+		Write: write, WriteDraft: draftByRows(write),
 		Words: GameOptionWords{Title: "Game Options", OK: "OK", Cancel: "Cancel", Speed: "Game Speed"},
 	})
 	a.flow.menuFont, a.flow.screen = gameMenuTestFont(), ScreenPicker

@@ -144,10 +144,6 @@ func (f *flow) commitGameOptions() error {
 	}
 	if f.gameOptions.WriteDraft != nil {
 		note(f.gameOptions.WriteDraft(f.gameOptionsOnMap(), offered, v))
-	} else if f.gameOptions.Write != nil {
-		for _, o := range offered {
-			note(f.gameOptions.Write(f.gameOptionsOnMap(), o, v[o]))
-		}
 	}
 	if f.tooltip != nil && d.delay != d.delayStart {
 		note(f.setTooltipDelay(d.delay))

@@ -1402,8 +1402,7 @@ func restoreOriginalActions(ms *Mission, table *mapload.Table) error {
 		if err := restoreCurrentScriptProgram(ms, table, a.Program); err != nil {
 			return err
 		}
-		// Best effort: a failure keeps the saved program and never refuses the load.
-		_ = restoreCurrentScriptBindings(ms, table)
+		keepScriptBindings(ms, table)
 	}
 	if err := decodeWorldCarriersFrom(cellRecord, carrierDecode{w: ms.World, ms: ms, state: ms.savedDocument, actions: a}); err != nil {
 		return err

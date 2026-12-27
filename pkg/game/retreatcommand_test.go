@@ -33,6 +33,12 @@ func TestRetreatCycleQueuesParameterThreePersistsAndWaitsForTheTick(t *testing.T
 	}
 
 	f.cycleRetreat(mw) // persisted High -> Off
+	failed, told := *f, 0
+	failed.Options = OptionsStore{Path: t.TempDir(), report: func(error) { told++ }}
+	failed.cycleRetreat(retreatTestMapWorld(t, worldFixtureMap(), mapload.FromALM(worldFixtureMap()).Entities()[0]))
+	if told != 1 || failed.labels.retreat == f.labels.retreat {
+		t.Fatal("a failed preference write was silent or dropped the choice", told)
+	}
 	want := []sim.Command{{
 		Kind: sim.KindPlayerParameter, Player: sim.SelfSlot,
 		X: int32(sim.PlayerParameterRetreat), Y: sim.RetreatModeOff,

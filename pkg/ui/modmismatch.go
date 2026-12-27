@@ -33,6 +33,8 @@ const (
 	// holds; packed things may stand beside that row.
 	ModMismatchBodies
 	ModMismatchLostEnd
+	// ModMismatchUnbound: a load left script hero roles unbound.
+	ModMismatchUnbound
 )
 
 // ModMismatchKind is one way the active mods differ from the save's.
@@ -87,6 +89,7 @@ const (
 	ModMismatchCampaignLost
 	// ModMismatchSpell: Who lost spell What, which no mod brings now.
 	ModMismatchSpell
+	ModMismatchRoles
 )
 
 // ModMismatchRow is one difference: its kind, the mod's id, the setting's key
@@ -189,6 +192,8 @@ func (f *flow) modMismatchWord(k ModMismatchKind) string {
 		return f.word("load.lost.row")
 	case ModMismatchSpell:
 		return f.word("load.mods.spell")
+	case ModMismatchRoles:
+		return f.word("load.roles.row")
 	}
 	return ""
 }
@@ -234,9 +239,9 @@ func (f *flow) modMismatchWindow(m ModMismatch) *dialogRun {
 		w.Runs = append(w.Runs, modMismatchRow(f.word("load.mods.keyless"), ModMismatchRow{}))
 	case ModMismatchChanged:
 		w.Title, w.Hint = f.word("load.mods.changed_title"), f.word("load.mods.changed_hint")
-		// The mods' hint does not hold for a packed thing or a body.
+		// The mods' hint does not hold for what the mods did not take.
 		if slices.ContainsFunc(m.Rows, func(r ModMismatchRow) bool {
-			return r.Kind == ModMismatchWornPacked || r.Kind == ModMismatchBody || r.Kind == ModMismatchCampaignLost
+			return r.Kind == ModMismatchWornPacked || r.Kind == ModMismatchBody || r.Kind == ModMismatchCampaignLost || r.Kind == ModMismatchRoles
 		}) {
 			w.Hint = ""
 		}
@@ -246,6 +251,8 @@ func (f *flow) modMismatchWindow(m ModMismatch) *dialogRun {
 		w.Title, w.Hint = f.word("load.bodies.title"), ""
 	case ModMismatchLostEnd:
 		w.Title, w.Hint = f.word("load.lost.title"), ""
+	case ModMismatchUnbound:
+		w.Title, w.Hint = f.word("load.roles.title"), ""
 	}
 	for _, r := range m.Rows {
 		if r.Kind == ModMismatchSkill {

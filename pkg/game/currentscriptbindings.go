@@ -8,6 +8,51 @@ import (
 	"againrom/pkg/sim"
 )
 
+func keepScriptBindings(ms *Mission, table *mapload.Table) {
+	if err := restoreCurrentScriptBindings(ms, table); err != nil {
+		src, unread := ms.Map.Script()
+		ms.rolesUnbound = unread == nil && heroRoleUnbound(ms.World.Script(), src, tableFiles(table).scriptCompiler)
+	}
+}
+
+// heroRoleUnbound binds every role src names and looks for a unit current
+// lacks; another shape counts as unbound.
+func heroRoleUnbound(current *sim.Script, src alm.Script, compiler mapload.ScriptCompiler) bool {
+	roles := map[uint32]sim.EntityID{}
+	for _, nodes := range [][]alm.ScriptNode{src.Conditions, src.Actions} {
+		for _, n := range nodes {
+			for _, v := range n.Value {
+				if int32(v) >= mapload.ScriptHeroBandLow {
+					roles[v] = 0
+				}
+			}
+		}
+	}
+	if len(roles) == 0 {
+		return false
+	}
+	bound, _, err := compiler.CompileFrom(src, mapload.ScriptRefs{Roles: roles})
+	if err != nil || bound == nil {
+		return false
+	}
+	checks, instants := current.Checks(), current.Instants()
+	wantChecks, wantInstants := bound.Checks(), bound.Instants()
+	if len(checks) != len(wantChecks) || len(instants) != len(wantInstants) {
+		return true
+	}
+	for i, want := range wantChecks {
+		if want.HasUnit && !checks[i].HasUnit || want.HasUnit2 && !checks[i].HasUnit2 {
+			return true
+		}
+	}
+	for i, want := range wantInstants {
+		if want.HasUnit && !instants[i].HasUnit || want.HasUnit2 && !instants[i].HasUnit2 {
+			return true
+		}
+	}
+	return false
+}
+
 // Party roles arrive after ordinary actor admission and identity relocation.
 // Use their exact current IDs to complete the authored role references; a
 // reference already resolved by ordinary LOAD keeps its own endpoint.

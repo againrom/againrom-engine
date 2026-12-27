@@ -291,8 +291,8 @@ func (e *MapEditor) admitModField(f InspectionField, scope, key, value string) (
 	return value, nil
 }
 
-// modChoiceValue is the choice value of a choice field f given by its number
-// or label; a value of neither goes to the page as typed, which refuses it
+// modChoiceValue is the choice value of a choice field f given by its label
+// or number; a value of neither goes to the page as typed, which refuses it
 // in its words, and a choice the field shuts is refused with its label.
 func (e *MapEditor) modChoiceValue(f InspectionField, value string) (string, error) {
 	k, err := e.fieldChoice(f, value)
@@ -303,14 +303,14 @@ func (e *MapEditor) modChoiceValue(f InspectionField, value string) (string, err
 }
 
 // fieldChoice is the place of the choice of field f value names by its
-// number or label, -1 for none; a choice the field shuts is refused with
-// its label.
+// label, or by its number when no label is that text, -1 for none; a choice
+// the field shuts is refused with its label.
 func (e *MapEditor) fieldChoice(f InspectionField, value string) (int, error) {
-	k := slices.IndexFunc(f.Choices, func(c InspectionChoice) bool { return strconv.FormatInt(c.Value, 10) == strings.TrimSpace(value) })
+	k := slices.IndexFunc(f.Choices, func(c InspectionChoice) bool {
+		return c.Label == value || e.mcpDisplay(c.Label) == value || c.Also != "" && c.Also == value
+	})
 	if k < 0 {
-		k = slices.IndexFunc(f.Choices, func(c InspectionChoice) bool {
-			return c.Label == value || e.mcpDisplay(c.Label) == value || c.Also != "" && c.Also == value
-		})
+		k = slices.IndexFunc(f.Choices, func(c InspectionChoice) bool { return strconv.FormatInt(c.Value, 10) == strings.TrimSpace(value) })
 	}
 	if k >= 0 && slices.Contains(f.Shut, f.Choices[k].Value) {
 		return k, words.Refuse("editor.refusal.choice_field_shut", value, f.Key, e.mcpDisplay(f.Choices[k].Label))

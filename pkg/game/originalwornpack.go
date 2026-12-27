@@ -107,6 +107,9 @@ func missionPackedRows(mw *mapWorld, selector int) []ui.ModMismatchRow {
 	if n := report.BodiesPartlyRead; n != 0 {
 		rows = append(rows, ui.ModMismatchRow{Kind: ui.ModMismatchBody, Saved: strconv.Itoa(n)})
 	}
+	if ms.rolesUnbound {
+		rows = append(rows, ui.ModMismatchRow{Kind: ui.ModMismatchRoles})
+	}
 	return rows
 }
 
@@ -122,6 +125,8 @@ func loadNoticeReason(rows []ui.ModMismatchRow) ui.ModMismatchReason {
 		case ui.ModMismatchWornPacked:
 		case ui.ModMismatchBody:
 			reason = ui.ModMismatchBodies
+		case ui.ModMismatchRoles:
+			reason = ui.ModMismatchUnbound
 		default:
 			return ui.ModMismatchChanged
 		}

@@ -27,6 +27,15 @@ type OptionsStore struct {
 	Path        string
 	originalDir string
 	profile     *runtimeProfileAccess
+	// report is nil until a window is wired.
+	report func(error)
+}
+
+// keep reports a failed write; the value stays in force.
+func (s OptionsStore) keep(err error) {
+	if err != nil && s.report != nil {
+		s.report(err)
+	}
 }
 
 const optionsFileName = "options.txt"
@@ -368,9 +377,8 @@ func (f *FrontEnd) TipsOff() bool { return f != nil && f.PersistenceContext.tips
 
 func (p *PersistenceContext) tipsOffNow() bool { return p.tipsOff }
 
-// SetTipsOff updates the cached flag and persists it. A store with no Path
-// (Options never set) still updates the in-memory flag, matching every
-// other install-backed field's "absent source, no-op write" shape.
+// SetTipsOff updates the cached flag and persists it; a store with no Path
+// writes nothing.
 func (f *FrontEnd) SetTipsOff(off bool) {
 	if f == nil {
 		return
@@ -380,5 +388,5 @@ func (f *FrontEnd) SetTipsOff(off bool) {
 
 func (p *PersistenceContext) setTipsOff(off bool) {
 	p.tipsOff = off
-	_ = p.Options.SetTipsMode(!off)
+	p.Options.keep(p.Options.SetTipsMode(!off))
 }

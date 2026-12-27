@@ -51,6 +51,8 @@ func MissionMap(n int) (string, bool) {
 // and re-decoding to get at it would be both wasteful and a second chance to
 // disagree about what the file says.
 type Mission struct {
+	rolesUnbound bool
+
 	// Number is the mission the world was built for.
 	Number int
 
