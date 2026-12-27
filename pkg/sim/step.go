@@ -506,6 +506,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	if obs == nil && w.releasesInStep() {
 		obs = &castObs{}
 	}
+	clear(w.ruleCalls[:])
 	w.beginTurnSubTick()
 	defer w.endTurnSubTick()
 	w.movers = slices.Clone(w.movers)

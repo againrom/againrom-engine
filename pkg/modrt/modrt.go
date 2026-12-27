@@ -26,7 +26,6 @@ import (
 
 	"go.starlark.net/resolve"
 	"go.starlark.net/starlark"
-	"go.starlark.net/starlarkstruct"
 	"go.starlark.net/syntax"
 
 	"againrom/pkg/locale"
@@ -46,7 +45,9 @@ type Options struct {
 	// requiring its target base or companion mods to be active in that editor.
 	Authoring bool
 	// Print receives the output of the script's print function. Nil discards it.
-	Print func(modID, msg string)
+	Print  func(modID, msg string)
+	Report func(string)
+	Trace  func(string)
 }
 
 // Result is what running a mod set produced.
@@ -63,8 +64,10 @@ type Result struct {
 	mod.Data
 	// Files are the install files the mods carry for the base's language, in
 	// load order, with the order the mods state.
-	Files    mod.FileData
-	Warnings []string
+	Files     mod.FileData
+	Warnings  []string
+	Providers []string
+	Overrides []mod.Override
 }
 
 // Load orders mods for the base, resolves their settings from given and runs
@@ -127,6 +130,11 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 		if err != nil {
 			return Result{}, fmt.Errorf("mod %q: %w", id, err)
 		}
+		if m.Manifest.API >= 2 {
+			if err := checkStarter(decl); err != nil {
+				return Result{}, fmt.Errorf("mod %q: settings.toml:1: %w", id, err)
+			}
+		}
 		values, err := mod.ResolveSettings(id, decl, byMod[id])
 		if err != nil {
 			return Result{}, err
@@ -144,7 +152,11 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 		if err != nil {
 			return Result{}, err
 		}
-		state, err := runMod(m, values, sh, opt, data)
+		var script *scriptLimits
+		if m.Manifest.API >= 2 {
+			script = &scriptLimits{values: values}
+		}
+		state, err := runMod(m, values, sh, opt, data, script)
 		if err != nil {
 			return Result{}, err
 		}
@@ -171,21 +183,39 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 		if err != nil {
 			return Result{}, fmt.Errorf("mod %q: %w", id, err)
 		}
-		set.Mods = append(set.Mods, mod.SetEntry{ID: id, Version: m.Manifest.Version, Digest: digest, Settings: values, StateFree: !state && !data.maps, MapsOnly: !state && data.maps,
-			Rest: rest, Materials: materials})
+		entry := mod.SetEntry{ID: id, Version: m.Manifest.Version, Digest: digest, Settings: values, StateFree: !state && !data.maps, MapsOnly: !state && data.maps,
+			Rest: rest, Materials: materials}
+		if script != nil {
+			entry.IncludeScripts(script.files)
+		}
+		set.Mods = append(set.Mods, entry)
 	}
 	r, err := rules.New(sh.params)
 	if err != nil {
 		return Result{}, fmt.Errorf("the mods set rules the game refuses: %w", err)
 	}
-	sh.data.SetOrder(mod.PrecedenceOf(ordered))
+	precedence := mod.PrecedenceOf(ordered)
+	events, err := mod.Merge("event", nil, func(p provider) string { return p.name }, sh.events, precedence, nil)
+	if err != nil {
+		return Result{}, err
+	}
+	var providers []string
+	var digest string
+	if len(events.Records) > 0 {
+		digest = set.Marked().Digest()
+	}
+	for _, p := range events.Records {
+		r = r.WithDecision(p.kind, p.bind(opt, digest))
+		providers = append(providers, fmt.Sprintf("%s: %s/%s", p.name, p.Mod, p.Position()))
+	}
+	sh.data.SetOrder(precedence)
 	if !sh.data.Missions.Empty() {
 		sh.data.Missions.Requires = mod.RequiresOf(ordered)
 	}
 	if !sh.files.Empty() {
-		sh.files.Order = mod.PrecedenceOf(ordered)
+		sh.files.Order = precedence
 	}
-	return Result{Rules: r, Set: set, Ordered: ordered, Data: sh.data, Files: sh.files, Warnings: warnings}, nil
+	return Result{Rules: r, Set: set, Ordered: ordered, Data: sh.data, Files: sh.files, Warnings: warnings, Providers: providers, Overrides: events.Overrides}, nil
 }
 
 // LanguageFor is the language a mod's text is read in on a base: the locale
@@ -203,6 +233,7 @@ type shared struct {
 	lang   string
 	data   mod.Data
 	files  mod.FileData
+	events []mod.Patch[string, provider]
 }
 
 // ruleField declares one parameter of game.rules. Adding a parameter is adding
@@ -324,7 +355,7 @@ var fileOptions = &syntax.FileOptions{}
 
 // runMod executes one mod's entry file and its init, and reports whether the
 // script set a rule. Held data determines its own state mark.
-func runMod(m mod.Entry, values []mod.SettingValue, sh *shared, opt Options, data *dataValue) (state bool, err error) {
+func runMod(m mod.Entry, values []mod.SettingValue, sh *shared, opt Options, data *dataValue, script *scriptLimits) (state bool, err error) {
 	id := m.Manifest.ID
 	entry := m.Manifest.Entry
 	if entry == "" {
@@ -337,9 +368,12 @@ func runMod(m mod.Entry, values []mod.SettingValue, sh *shared, opt Options, dat
 		}
 		entry = EntryName
 	}
-	l := &loader{id: id, dir: m.Dir, opt: opt, cache: map[string]*module{}, watch: newHeldWatch()}
+	l := &loader{id: id, dir: m.Dir, opt: opt, cache: map[string]*module{}, watch: newHeldWatch(), script: script}
 	src, rel, err := l.read(entry)
 	if err != nil {
+		if l.script != nil {
+			return false, fmt.Errorf("mod %q: %s:1: %w", id, entry, err)
+		}
 		return false, fmt.Errorf("mod %q: entry %s: %w", id, entry, err)
 	}
 	thread := l.newThread()
@@ -348,7 +382,7 @@ func runMod(m mod.Entry, values []mod.SettingValue, sh *shared, opt Options, dat
 		return false, describe(id, err)
 	}
 	initFn, ok := globals["init"].(starlark.Callable)
-	if !ok {
+	if l.script == nil && !ok {
 		return false, fmt.Errorf("mod %q: %s defines no init(game, settings)", id, rel)
 	}
 	dict := starlark.StringDict{}
@@ -357,12 +391,23 @@ func runMod(m mod.Entry, values []mod.SettingValue, sh *shared, opt Options, dat
 		case mod.KindInt:
 			dict[v.Key] = starlark.MakeInt64(v.Value.Int)
 		case mod.KindBool:
-			dict[v.Key] = starlark.Bool(v.Value.Bool)
+			if l.script != nil {
+				dict[v.Key] = flagValue(v.Value.Bool)
+			} else {
+				dict[v.Key] = starlark.Bool(v.Value.Bool)
+			}
 		default:
 			dict[v.Key] = starlark.String(v.Value.Str)
 		}
 	}
-	settings := starlarkstruct.FromStringDict(starlarkstruct.Default, dict)
+	settings := record(dict)
+	if l.script != nil {
+		settings.Freeze()
+		state, err = l.register(rel, globals, settings, sh)
+		if err != nil || globals["init"] == nil {
+			return state, err
+		}
+	}
 	data.loader = l
 	game := &gameValue{rules: &rulesValue{sh: sh, state: &state}, data: data}
 	if _, err := starlark.Call(thread, initFn, starlark.Tuple{game, settings}, nil); err != nil {
@@ -382,17 +427,22 @@ type module struct {
 }
 
 type loader struct {
-	id    string
-	dir   string
-	opt   Options
-	cache map[string]*module
-	watch *heldWatch
+	id     string
+	dir    string
+	opt    Options
+	cache  map[string]*module
+	watch  *heldWatch
+	script *scriptLimits
 }
 
 func (l *loader) newThread() *starlark.Thread {
 	t := &starlark.Thread{Name: l.id}
-	t.OnMaxSteps = l.watch.step
-	t.SetMaxExecutionSteps(1)
+	if l.script == nil {
+		t.OnMaxSteps = l.watch.step
+		t.SetMaxExecutionSteps(1)
+	} else {
+		limitThread(t, 1_000_000)
+	}
 	t.Print = func(_ *starlark.Thread, msg string) {
 		if l.opt.Print != nil {
 			l.opt.Print(l.id, msg)

@@ -109,6 +109,7 @@ var (
 		Usage: "directory holding the mod folders and packed mods (default: the folder the starter.ini beside this binary names, else mods beside this binary)"}
 	ModSetting = Setting{Key: "mod-setting", Kind: Verbatim, Repeat: true, Flag: "mod-setting", Needs: "mods",
 		Usage: "a mod setting as <mod>.<key>=<value>; repeat the flag for several (a setting not given keeps the mod's default)"}
+	TraceRules         = Setting{Key: "trace-rules", Kind: Switch, Default: "false", Flag: "trace-rules", Needs: "mods", Usage: "print combat rule decisions with tick, hero and result"}
 	ModsAcceptUnmarked = Setting{Key: "mods-accept-unmarked", Kind: Switch, Default: "false", Flag: "mods-accept-unmarked", Needs: "mods",
 		Usage: "let a saved game that carries no mod mark start under the active mods (without it such a save is refused)"}
 	// -hero is the map editor's test play: the party window chose the hero.
@@ -169,7 +170,7 @@ var gameSettings = []Setting{Sound, Volume, Movies, Video, WindowFilter, Markers
 var Settings = append(gameSettings, Extra)
 
 // Table is every row, in the order the game's arguments pass them.
-var Table = slices.Concat([]Setting{Assets, Base, Mods, ModsDir, ModSetting, ModsAcceptUnmarked, Hero}, gameSettings, []Setting{Check, Version, Extra})
+var Table = slices.Concat([]Setting{Assets, Base, Mods, ModsDir, ModSetting, ModsAcceptUnmarked, TraceRules, Hero}, gameSettings, []Setting{Check, Version, Extra})
 
 func modeFlag(arg string) (string, bool) {
 	flag, ok := strings.CutPrefix(arg, "-")

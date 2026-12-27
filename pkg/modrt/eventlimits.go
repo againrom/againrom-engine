@@ -1,0 +1,406 @@
+package modrt
+
+import (
+	"errors"
+	"fmt"
+	"math/bits"
+	"slices"
+	"strconv"
+
+	"go.starlark.net/starlark"
+	"go.starlark.net/starlarkstruct"
+	"go.starlark.net/syntax"
+
+	"againrom/pkg/mod"
+	"againrom/pkg/rules"
+)
+
+type scriptLimits struct {
+	depth, bytes int
+	values       []mod.SettingValue
+	files        []mod.ScriptFile
+	declarations map[string]int
+	writes       map[*syntax.DotExpr]bool
+}
+
+func checkStarter(decl []mod.Setting) error {
+	if len(decl) > 32 {
+		return errors.New("at most 32 settings")
+	}
+	for _, s := range decl {
+		if s.Min < -1<<31 || s.Max > 1<<31-1 {
+			return fmt.Errorf("%s needs signed 32-bit bounds", s.Key)
+		}
+		if len(s.Choices) > 32 {
+			return fmt.Errorf("%s has more than 32 choices", s.Key)
+		}
+		for i, k := range s.Choices {
+			if len(k) == 0 || len(k) > 32 || slices.Contains(s.Choices[:i], k) {
+				return fmt.Errorf("%s needs distinct short choices", s.Key)
+			}
+			for _, c := range k {
+				if c > 127 {
+					return fmt.Errorf("%s needs ASCII choices", s.Key)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+const collectionLimit = 2048
+
+func (l *scriptLimits) check(f *syntax.File) error {
+	l.writes = map[*syntax.DotExpr]bool{}
+	fields := map[string]bool{"data": true, "rules": true, "add": true, "settings": true}
+	for _, name := range FieldNames() {
+		fields[name] = true
+	}
+	for _, spec := range events {
+		for name, v := range spec.fields(rules.Event{}) {
+			fields[name] = true
+			if obj, ok := v.(starlark.HasAttrs); ok {
+				for _, n := range obj.AttrNames() {
+					fields[n] = true
+				}
+			}
+		}
+	}
+	var err error
+	var handler *syntax.DefStmt
+	var param string
+	var input starlark.StringDict
+	var aliases map[string]string
+	fieldOf := func(expr syntax.Expr) string {
+		switch x := expr.(type) {
+		case *syntax.Ident:
+			return aliases[x.Name]
+		case *syntax.DotExpr:
+			if id, ok := x.X.(*syntax.Ident); ok && id.Name == param {
+				return x.Name.Name
+			}
+		}
+		return ""
+	}
+	if l.depth == 1 {
+		l.declarations = map[string]int{}
+	}
+	names := map[*syntax.Ident]bool{}
+	depth := 0
+	syntax.Walk(f, func(node syntax.Node) bool {
+		if node == nil {
+			if depth == 2 {
+				handler = nil
+			}
+			depth--
+			return false
+		}
+		if err != nil {
+			return false
+		}
+		depth++
+		bad := func(reason string) { err = syntax.Error{Pos: syntax.Start(node), Msg: reason} }
+		if depth > 128 {
+			bad("script expression too deep")
+			return false
+		}
+		switch x := node.(type) {
+		case *syntax.LambdaExpr:
+			bad("use a named function at the top level")
+		case *syntax.DefStmt:
+			if depth != 2 {
+				bad("define helpers at the top level")
+			} else if len(x.Params) == 1 {
+				if spec, known := eventByName(x.Name.Name); known {
+					if id, ok := x.Params[0].(*syntax.Ident); ok {
+						handler, param, input = x, id.Name, spec.fields(rules.Event{})
+						aliases = map[string]string{}
+					}
+				}
+			}
+		case *syntax.Literal:
+			switch x.Token {
+			case syntax.STRING:
+			case syntax.INT:
+				if _, ok := x.Value.(int64); !ok {
+					bad("integer outside signed 64-bit range")
+				}
+			default:
+				bad("expected an integer or string")
+			}
+		case *syntax.ForStmt:
+			if id, ok := x.Vars.(*syntax.Ident); ok {
+				delete(aliases, id.Name)
+			}
+		case *syntax.AssignStmt:
+			if x.Op != syntax.EQ {
+				bad("use plain assignment")
+			}
+			switch dst := x.LHS.(type) {
+			case *syntax.Ident:
+				if l.depth == 1 && depth == 2 {
+					l.declarations[dst.Name] = int(dst.NamePos.Line)
+				}
+				if handler != nil {
+					if depth == 3 {
+						aliases[dst.Name] = fieldOf(x.RHS)
+					} else {
+						delete(aliases, dst.Name)
+					}
+				}
+			case *syntax.DotExpr:
+				if fieldByName(dst.Name.Name) == nil || handler != nil {
+					bad("event inputs are read-only")
+				}
+				l.writes[dst] = true
+			default:
+				bad("assign a name or game rule")
+			}
+		case *syntax.Ident:
+			if !names[x] && starlark.Universe.Has(x.Name) && !eventEnv.Has(x.Name) {
+				bad("unavailable name " + x.Name)
+			}
+		case *syntax.DotExpr:
+			names[x.Name] = true
+			name := x.Name.Name
+			if id, ok := x.X.(*syntax.Ident); ok && handler != nil && id.Name == param && name != "settings" && !input.Has(name) {
+				bad("unknown event field " + name)
+			}
+			setting := slices.ContainsFunc(l.values, func(v mod.SettingValue) bool { return v.Key == name })
+			parent, _ := x.X.(*syntax.DotExpr)
+			if !setting && (parent != nil && parent.Name.Name == "settings" || !fields[name]) {
+				bad("unknown field " + name)
+			}
+			if field := fieldOf(x.X); handler != nil && field != "" {
+				obj, ok := input[field].(starlark.HasAttrs)
+				if field == "settings" {
+					if !setting {
+						bad("unknown setting " + name)
+					}
+				} else if !ok || !slices.Contains(obj.AttrNames(), name) {
+					bad("unknown field " + name)
+				}
+			}
+		case *syntax.BinaryExpr:
+			switch x.Op {
+			case syntax.AND, syntax.OR, syntax.EQ:
+			default:
+				if !eventEnv.Has(opName(x.Op)) {
+					bad("unsupported operator " + x.Op.String())
+				}
+			}
+		case *syntax.UnaryExpr:
+			if x.Op == syntax.STAR || x.Op == syntax.STARSTAR {
+				bad("use positional arguments")
+			}
+		case *syntax.SliceExpr, *syntax.TupleExpr:
+			bad("use a list and a single index")
+		case *syntax.ListExpr:
+			if len(x.List) > collectionLimit {
+				bad("list too long")
+			}
+		case *syntax.DictExpr:
+			if len(x.List) > collectionLimit {
+				bad("dictionary too long")
+			}
+		case *syntax.Comprehension:
+			loops := 0
+			for _, c := range x.Clauses {
+				if _, ok := c.(*syntax.ForClause); ok {
+					loops++
+				}
+			}
+			if loops > 1 {
+				bad("use one loop per comprehension")
+			}
+		}
+		return err == nil
+	})
+	return err
+}
+
+func opName(op syntax.Token) string { return "@" + op.String() }
+
+func (l *scriptLimits) guard(x syntax.Expr) syntax.Expr {
+	at := syntax.Start(x)
+	call := func(name string, args ...syntax.Expr) syntax.Expr {
+		return &syntax.CallExpr{Fn: &syntax.Ident{Name: name, NamePos: at}, Lparen: at, Args: args, Rparen: at}
+	}
+	switch e := x.(type) {
+	case *syntax.BinaryExpr:
+		if name := opName(e.Op); eventEnv.Has(name) {
+			return call(name, e.X, e.Y)
+		}
+	case *syntax.UnaryExpr:
+		if e.Op != syntax.NOT {
+			return call(opName(e.Op), e.X)
+		}
+	case *syntax.DotExpr:
+		if !l.writes[e] {
+			return call("@field", e.X, &syntax.Literal{Token: syntax.STRING, TokenPos: e.NamePos, Raw: strconv.Quote(e.Name.Name), Value: e.Name.Name})
+		}
+	case *syntax.DictEntry:
+		e.Key = call("@key", e.Key)
+	case *syntax.IndexExpr:
+		e.Y = call("@index", e.Y)
+	case *syntax.ListExpr:
+		for i, a := range e.List {
+			e.List[i] = call("@item", a)
+		}
+	case *syntax.Comprehension:
+		if !e.Curly {
+			e.Body = call("@item", e.Body)
+		}
+	}
+	return x
+}
+
+type scriptBudget struct {
+	steps     uint64
+	remaining int
+}
+
+func limitThread(t *starlark.Thread, steps uint64) {
+	t.SetMaxExecutionSteps(steps + 1)
+	t.SetLocal("budget", &scriptBudget{steps, 256 << 10})
+}
+
+func charge(t *starlark.Thread, n, size int) error {
+	b := t.Local("budget").(*scriptBudget)
+	b.remaining -= size
+	if b.remaining < 0 {
+		return errors.New("temporary data limit exceeded")
+	}
+	t.Steps += uint64(n)
+	if t.Steps > b.steps {
+		return errors.New("too many steps")
+	}
+	return nil
+}
+
+func scalar(v starlark.Value) bool {
+	switch v.(type) {
+	case starlark.Int, starlark.String, starlark.Bool, starlark.NoneType:
+		return true
+	}
+	return false
+}
+
+var eventEnv = func() starlark.StringDict {
+	env := starlark.StringDict{}
+	for _, name := range []string{"True", "False", "None", "len"} {
+		env[name] = starlark.Universe[name]
+	}
+	for _, name := range []string{"@field", "@key", "@index", "@item", "range", "sorted", "min", "max", "fail"} {
+		env[name] = starlark.NewBuiltin(name, limitedCall)
+	}
+	for _, op := range []syntax.Token{syntax.PLUS, syntax.MINUS, syntax.STAR, syntax.SLASHSLASH, syntax.PERCENT, syntax.TILDE, syntax.LT, syntax.GT, syntax.LE, syntax.GE, syntax.EQL, syntax.NEQ} {
+		name := opName(op)
+		env[name] = starlark.NewBuiltin(name, func(t *starlark.Thread, _ *starlark.Builtin, a starlark.Tuple, _ []starlark.Tuple) (starlark.Value, error) {
+			if op >= syntax.LT && op <= syntax.NEQ {
+				if !scalar(a[0]) || !scalar(a[1]) {
+					return nil, errors.New("compare scalar values")
+				}
+				ok, err := starlark.Compare(op, a[0], a[1])
+				return starlark.Bool(ok), err
+			}
+			for _, v := range a {
+				if _, ok := v.(starlark.Int); !ok {
+					return nil, errors.New("arithmetic needs integers")
+				}
+			}
+			var v starlark.Value
+			var err error
+			if len(a) == 1 {
+				v, err = starlark.Unary(op, a[0])
+			} else {
+				v, err = starlark.Binary(op, a[0], a[1])
+			}
+			if err != nil {
+				return nil, err
+			}
+			if _, ok := v.(starlark.Int).Int64(); !ok {
+				return nil, errors.New("integer overflow")
+			}
+			return v, nil
+		})
+	}
+	return env
+}()
+
+func limitedCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
+	name := b.Name()
+	if len(kw) > 0 || len(a) == 0 {
+		return nil, fmt.Errorf("%s needs positional arguments", name)
+	}
+	switch name {
+	case "@field":
+		switch obj := a[0].(type) {
+		case *starlarkstruct.Struct, *gameValue, *dataValue, *rulesValue:
+			key := string(a[1].(starlark.String))
+			v, err := obj.(starlark.HasAttrs).Attr(key)
+			if err == nil && v == nil {
+				err = fmt.Errorf("unknown field %s", key)
+			}
+			return v, err
+		}
+		return nil, errors.New("expected a record")
+	case "@item":
+		return a[0], charge(t, 0, 32)
+	case "@index", "@key":
+		if !scalar(a[0]) {
+			return nil, errors.New("expected a scalar key")
+		}
+		if name == "@key" {
+			return a[0], charge(t, 0, 96)
+		}
+		return a[0], nil
+	case "range":
+		for _, v := range a {
+			i, err := starlark.AsInt32(v)
+			if err != nil || i < -1<<29 || i > 1<<29 {
+				return nil, errors.New("range argument too large")
+			}
+		}
+		v, err := starlark.Call(t, starlark.Universe[name], a, nil)
+		if err == nil && starlark.Len(v) > collectionLimit {
+			return nil, errors.New("range too long")
+		}
+		return v, err
+	case "fail":
+		msg, ok := starlark.AsString(a[0])
+		if !ok || len(msg) > 256 {
+			return nil, errors.New("fail expects a short string")
+		}
+		return nil, errors.New(msg)
+	}
+	var values starlark.Value = a
+	if len(a) == 1 {
+		values = a[0]
+	} else if name == "sorted" {
+		return nil, errors.New("sorted needs one argument")
+	}
+	n := starlark.Len(values)
+	if n < 0 || n > collectionLimit {
+		return nil, errors.New("expected a short collection")
+	}
+	cost := n
+	if name == "sorted" {
+		cost *= 1 + bits.Len(uint(n))
+	}
+	if err := charge(t, cost, 32*n); err != nil {
+		return nil, err
+	}
+	it := starlark.Iterate(values)
+	if it == nil {
+		return nil, errors.New("expected an iterable")
+	}
+	defer it.Done()
+	var v starlark.Value
+	for it.Next(&v) {
+		if !scalar(v) {
+			return nil, errors.New("expected scalar values")
+		}
+	}
+	return starlark.Call(t, starlark.Universe[name], a, nil)
+}

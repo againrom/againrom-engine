@@ -88,13 +88,17 @@ func (w *World) heroOfClass(class int32) int32 {
 	return 0
 }
 
+func (w *World) liveMainHero(e *Entity) bool {
+	return e.Alive() && w.HumanOwner(e.Owner) && slices.Contains(w.mainHeroes, e.ID)
+}
+
 // liveMainHeroes is the ascending ids of the living main heroes on the map
 // whose owner is a human player.
 func (w *World) liveMainHeroes() []EntityID {
 	var out []EntityID
 	for i := range w.entities {
 		e := &w.entities[i]
-		if !e.Alive() || !w.HumanOwner(e.Owner) || !slices.Contains(w.mainHeroes, e.ID) {
+		if !w.liveMainHero(e) {
 			continue
 		}
 		out = insertAscending(out, e.ID)

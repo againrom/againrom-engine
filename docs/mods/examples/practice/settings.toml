@@ -1,0 +1,13 @@
+[miss]
+type = "int"
+label = { en = "Miss (%)", ru = "Промах (%)" }
+min = 0
+max = 100
+default = 50
+
+[taken]
+type = "int"
+label = { en = "Blow taken (%)", ru = "Полученный удар (%)" }
+min = 0
+max = 100
+default = 5

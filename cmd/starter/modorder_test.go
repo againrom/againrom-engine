@@ -198,7 +198,7 @@ func TestEnabledModsStandInTheGamesLoadOrderOnEveryBase(t *testing.T) {
 // does not fit the base. Selecting the base where they fit clears those rows.
 func TestEveryRefusalStandsOnTheRowOfItsMod(t *testing.T) {
 	mods := map[string]string{
-		"api2":     manifest("api2", "api = 2"),
+		"api3":     manifest("api3", "api = 3"),
 		"clash":    manifest("clash", `conflicts = ["core"]`),
 		"core":     manifest("core"),
 		"loop-a":   manifest("loop-a", `load-after = ["loop-b"]`),
@@ -209,10 +209,10 @@ func TestEveryRefusalStandsOnTheRowOfItsMod(t *testing.T) {
 		"spare":    manifest("spare"),
 		"spare-ru": manifest("spare-ru", `applies-to = ["rom1-ru"]`),
 	}
-	r := baseRig(t, []string{"api2", "clash", "core", "loop-a", "loop-b", "needy", "old", "ru-only"}, mods)
+	r := baseRig(t, []string{"api3", "clash", "core", "loop-a", "loop-b", "needy", "old", "ru-only"}, mods)
 	a := r.app()
 	want := map[string]string{
-		"api2":     caption("en", cRefusedAPI, 2, mod.SupportedAPI),
+		"api3":     caption("en", cRefusedAPI, 3, mod.SupportedAPI),
 		"clash":    caption("en", cRefusedConflict, "core"),
 		"core":     "",
 		"loop-a":   caption("en", cRefusedCycle, "loop-b"),

@@ -66,7 +66,7 @@ func TestOrderRefusalsNameTheMods(t *testing.T) {
 		base string
 		want string
 	}{
-		{"api", []Entry{entry("a", "1", func(m *Manifest) { m.API = 2 })}, "rom1-en", `mod "a": api 2 is not supported`},
+		{"api", []Entry{entry("a", "1", func(m *Manifest) { m.API = 3 })}, "rom1-en", `mod "a": api 3 is not supported`},
 		{"wrong base", []Entry{entry("a", "1", func(m *Manifest) { m.AppliesTo = []string{"rom1-ru"} })}, "rom1-en", `mod "a": applies-to rom1-ru does not include the active base rom1-en`},
 		{"rom2 mod on rom1", []Entry{entry("a", "1", func(m *Manifest) { m.AppliesTo = []string{"rom2"} })}, "rom1-en", `mod "a"`},
 		{"conflict", []Entry{entry("a", "1", func(m *Manifest) { m.Conflicts = []string{"b"} }), entry("b", "1", nil)}, "rom1-en", `mod "a" conflicts with the enabled mod "b"`},
@@ -106,7 +106,7 @@ func texts(rs []Refusal) []string {
 // first in the order the launch printed it, and is still put in load order.
 func TestOrderNamesEveryRefusalAndKeepsTheFirstText(t *testing.T) {
 	mods := []Entry{
-		entry("api", "1", func(m *Manifest) { m.API = 2; m.AppliesTo = []string{"rom2"} }),
+		entry("api", "1", func(m *Manifest) { m.API = 3; m.AppliesTo = []string{"rom2"} }),
 		entry("clash", "1", func(m *Manifest) { m.Conflicts = []string{"core", "absent"} }),
 		entry("core", "1.1", nil),
 		entry("loop-a", "1", func(m *Manifest) { m.LoadAfter = []string{"loop-b"} }),
@@ -116,7 +116,7 @@ func TestOrderNamesEveryRefusalAndKeepsTheFirstText(t *testing.T) {
 	}
 	o := Order(mods, "rom1-en")
 	want := []string{
-		`mod "api": api 2 is not supported (this game runs api 1)`,
+		`mod "api": api 3 is not supported (this game runs api 2)`,
 		`mod "api": applies-to rom2 does not include the active base rom1-en`,
 		`mod "clash" conflicts with the enabled mod "core"`,
 		`mod "needs" requires "core>=1.2" but "core" 1.1 is enabled`,
@@ -139,7 +139,7 @@ func TestOrderNamesEveryRefusalAndKeepsTheFirstText(t *testing.T) {
 	if r := o.Refusals[3]; r.Mod != "needs" || r.Other != "core" || r.Requirement != "core>=1.2" || r.Version != "1.1" {
 		t.Errorf("version refusal data %+v", r)
 	}
-	if r := o.Refusals[1]; r.Base != "rom1-en" || !reflect.DeepEqual(r.AppliesTo, []string{"rom2"}) || o.Refusals[0].API != 2 {
+	if r := o.Refusals[1]; r.Base != "rom1-en" || !reflect.DeepEqual(r.AppliesTo, []string{"rom2"}) || o.Refusals[0].API != 3 {
 		t.Errorf("fit refusal data %+v %+v", o.Refusals[0], r)
 	}
 	if r := o.Refusals[2]; r.Other != "core" {

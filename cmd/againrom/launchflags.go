@@ -33,6 +33,7 @@ func launchFlags(o *options, skill, mods *string) map[string]launchFlag {
 			o.modSettings = append(o.modSettings, f)
 			return nil
 		}},
+		"trace-rules":           {target: &o.traceRules},
 		"mods-accept-unmarked":  {target: &o.modsAcceptUnmarked},
 		"hero":                  {target: &o.heroWord, list: herokind.Words()},
 		"check":                 {target: &o.check},

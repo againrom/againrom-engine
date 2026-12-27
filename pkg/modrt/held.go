@@ -10,6 +10,8 @@ import (
 
 	"go.starlark.net/starlark"
 	"go.starlark.net/syntax"
+
+	"againrom/pkg/mod"
 )
 
 // MaxHeld bounds the bytes the values of one mod's script may hold, as
@@ -159,16 +161,32 @@ func repeat(t *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, _ []st
 // execFile runs a file of the mod as starlark.ExecFileOptions does, under the
 // guards.
 func (l *loader) execFile(t *starlark.Thread, rel string, src []byte) (starlark.StringDict, error) {
+	if l.script != nil {
+		l.script.depth++
+		defer func() { l.script.depth-- }()
+		l.script.bytes += len(src)
+		if len(src) > 64<<10 || l.script.bytes > 256<<10 || l.script.depth > 32 {
+			return nil, fmt.Errorf("%s:1: script size or load depth exceeded", rel)
+		}
+	}
 	f, err := fileOptions.Parse(rel, src, 0)
 	if err != nil {
 		return nil, err
 	}
-	guardRepeats(reflect.ValueOf(f))
-	prog, err := starlark.FileProgram(f, guarded.Has)
+	env := guarded
+	if l.script != nil {
+		if err := l.script.check(f); err != nil {
+			return nil, err
+		}
+		l.script.files = append(l.script.files, mod.ScriptFile{Path: rel, Source: src})
+		env = eventEnv
+	}
+	guardRepeats(reflect.ValueOf(f), l.script)
+	prog, err := starlark.FileProgram(f, env.Has)
 	if err != nil {
 		return nil, err
 	}
-	globals, err := prog.Init(t, guarded)
+	globals, err := prog.Init(t, env)
 	globals.Freeze()
 	return globals, err
 }
@@ -177,7 +195,7 @@ var exprType = reflect.TypeFor[syntax.Expr]()
 
 // guardRepeats turns every x * y under v into a call of repeat at the same
 // place of the file, and x *= y of a plain name into x = x * y.
-func guardRepeats(v reflect.Value) {
+func guardRepeats(v reflect.Value, script *scriptLimits) {
 	call := func(at syntax.Position, x, y syntax.Expr) syntax.Expr {
 		return &syntax.CallExpr{Fn: &syntax.Ident{NamePos: at, Name: repeatName}, Lparen: at, Args: []syntax.Expr{x, y}, Rparen: at}
 	}
@@ -186,7 +204,13 @@ func guardRepeats(v reflect.Value) {
 		if v.IsNil() {
 			return
 		}
-		guardRepeats(v.Elem())
+		guardRepeats(v.Elem(), script)
+		if script != nil {
+			if v.Type() == exprType {
+				v.Set(reflect.ValueOf(script.guard(v.Interface().(syntax.Expr))))
+			}
+			return
+		}
 		if b, ok := v.Interface().(*syntax.BinaryExpr); ok && b.Op == syntax.STAR && v.Type() == exprType {
 			v.Set(reflect.ValueOf(call(b.OpPos, b.X, b.Y)))
 		}
@@ -198,12 +222,12 @@ func guardRepeats(v reflect.Value) {
 	case reflect.Struct:
 		for i := range v.NumField() {
 			if f := v.Field(i); f.CanSet() {
-				guardRepeats(f)
+				guardRepeats(f, script)
 			}
 		}
 	case reflect.Slice:
 		for i := range v.Len() {
-			guardRepeats(v.Index(i))
+			guardRepeats(v.Index(i), script)
 		}
 	}
 }

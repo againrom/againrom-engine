@@ -112,7 +112,7 @@ import (
 	"againrom/pkg/ui"
 )
 
-var usage = "usage: againrom [-assets <dir>] [-check | --headless <scenario.json> | -dump-base <dir> | -pack-mod <folder> -pack-out <dir> [-pack-replace]] [-markers] [-chicken] [-smooth-regen] [-net-map-debug] [-shop-stock-multiplier <" + launchRange(launchset.ShopStockMultiplier) + ">] [-window] [-seed <n>] [-original-random] [-picker | -mission <n> [-hero <kind>]] [-skill <name>] [-chargen] [-base <id>] [-sound] [-volume <n>] [-saves <dir>] [-mods <id,id,...>] [-mods-dir <dir>] [-mod-setting <mod>.<key>=<value>]... [-mods-accept-unmarked]\n       againrom --editor <map editor arguments>\n       with no -assets and no AGAINROM_ASSETS, the working directory and then this binary's own folder are searched for an install"
+var usage = "usage: againrom [-assets <dir>] [-check | --headless <scenario.json> | -dump-base <dir> | -pack-mod <folder> -pack-out <dir> [-pack-replace]] [-markers] [-chicken] [-smooth-regen] [-net-map-debug] [-shop-stock-multiplier <" + launchRange(launchset.ShopStockMultiplier) + ">] [-window] [-seed <n>] [-original-random] [-picker | -mission <n> [-hero <kind>]] [-skill <name>] [-chargen] [-base <id>] [-sound] [-volume <n>] [-saves <dir>] [-mods <id,id,...>] [-mods-dir <dir>] [-mod-setting <mod>.<key>=<value>]... [-mods-accept-unmarked] [-trace-rules]\n       againrom --editor <map editor arguments>\n       with no -assets and no AGAINROM_ASSETS, the working directory and then this binary's own folder are searched for an install"
 
 // chargenUsage is the -chargen flag's own help text, named because parse
 // discards the flag set's output, so a second copy of this string could drift
@@ -186,7 +186,14 @@ func resolveMods(o options, executable string) ([]mod.Entry, error) {
 // original game's rules.
 func activateMods(o options, mods []mod.Entry, root string) (modrt.Result, error) {
 	base := game.BaseID(game.InspectInstall(root))
-	return modrt.Load(mods, base, o.modSettings, modrt.Options{})
+	opt := modrt.Options{}
+	if o.ruleOutput != nil {
+		opt.Report = func(line string) { fmt.Fprintln(o.ruleOutput, "againrom:", line) }
+		if o.traceRules {
+			opt.Trace = opt.Report
+		}
+	}
+	return modrt.Load(mods, base, o.modSettings, opt)
 }
 
 // dumpBase writes the base dump into dir and reports each file written and
@@ -431,6 +438,8 @@ type options struct {
 	// modsAcceptUnmarked is -mods-accept-unmarked.
 	modSettings        []mod.SettingFlag
 	modsAcceptUnmarked bool
+	traceRules         bool
+	ruleOutput         io.Writer
 
 	// base is -base: the profile id the asset root must be detected as, empty
 	// for any.
@@ -859,6 +868,7 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 			fmt.Fprintln(stderr, "againrom: -mods does not apply to a mission-stage scenario")
 			return 2
 		}
+		o.ruleOutput = stderr
 		if modRun, err = activateMods(o, mods, root); err != nil {
 			return fail(2, err)
 		}

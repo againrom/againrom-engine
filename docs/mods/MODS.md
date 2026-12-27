@@ -82,7 +82,8 @@ bytes, so names over 15 bytes need no warning.
 
 Files outside this table and outside paths named by rows are warned about and
 excluded from packing and the digest. Dotted names are ignored. The top-level
-read-me is packed but excluded from the digest. Removing an unread file from an
+read-me is packed and normally excluded from the digest. API 2 counts every
+script it runs, even a read-me selected as the entry. Removing an unread file from an
 old mod's digest changes its save mark once: a save made with the old digest will
 report different files. A previously state-free speaker-only mod now enters the
 save mark and can likewise make an older save report a different active mod set.
@@ -335,7 +336,7 @@ A list can span lines or be a single string. The limit for `mod.toml` and
 | `version` | required string, not empty |
 | `author` | optional string for people; shown and edited in W |
 | `description` | optional string for people; shown and edited in W |
-| `api` | integer, default 1; this build runs api 1 and refuses any other |
+| `api` | integer, default 1. Use 2 for combat rules (Rules in scripts) |
 | `applies-to` | a string or list; default `["common"]`. Entries are `common` (every install), an install id such as `rom1-en`, or a family word: `rom1` (every first-game install) or `rom2` (every second-game install). The mod is refused on an install none of them names |
 | `entry` | the Starlark file; default `main.star` when the folder holds one |
 | `requires` | ids the mod needs, each with an optional constraint such as `"base>=1.0"` (operators `>=`, `<=`, `>`, `<`, `=` or `==`, dotted numbers). The required mod must be enabled and loads before this one |
@@ -497,6 +498,91 @@ The script's `print` output is discarded, in `againrom -check` and in play.
 A script reports a problem with `fail("text")`; the refusal names the mod,
 the file and the line (`mod "m": main.star:3: fail: text`), and it stops the
 check or the launch.
+
+## Rules in scripts
+
+```python
+def on_training(e):
+    if e.miss:
+        return 50
+```
+
+With `api = 2` in `mod.toml`, put these lines in `main.star`. A fighter
+earns half the raw experience for a miss. Falling through or returning
+`None` keeps the ordinary result. No `init` is needed.
+
+| Read | Meaning |
+|---|---|
+| `e.miss` | 1 for a complete miss by the hero, 0 for a wound the hero takes |
+| `e.amount` | On a miss, the primary damage roll before armour. On a wound, health lost to the blow before its spell |
+| `e.hero`, `e.enemy` | The fighter and the hostile computer opponent after the blow and its spell |
+| `.id`, `.hp`, `.max_hp`, `.mana` | On either unit, its map number, current and maximum health, and current mana in points |
+| `e.settings.name` | This mod's starter value. Integers keep their value, booleans give 1 or 0, choices give their key |
+
+Both games call the rule for a human player's permanent party fighters,
+including companions. Both units must survive. One blow gives at most one
+call, for a positive amount. A wound from a second part of the blow
+takes precedence over a primary miss. A stopped blow, a kill and a
+separate spell give no call.
+In ROM1 a swing already under way can still give experience if the target
+leaves the map temporarily, while ROM2 skips that target and neither game
+counts a deleted target.
+
+Return an integer from 0 to 100. The share uses the enemy's experience
+value and maximum health even when the hero takes the blow. The game
+rounds the share down before applying Mind, reward restrictions and
+the skill cap. It trains the weapon in hand and keeps normal awards.
+
+### Limits
+
+Give the handler one required argument. Define named helpers and constants
+at the top level or import them with `load("lib.star", "share")` from the
+same mod. Nested functions and lambdas are unavailable.
+Globals freeze after loading. Use signed 64-bit integers, `//` for division,
+strings, comparisons of simple values, loops and plain assignments.
+Lists and dictionaries can use one loop per comprehension. Use scalar
+keys and index one element at a time. Dictionaries keep insertion order.
+
+Use `len`, `range`, `min`, `max`, `sorted` and `fail("message")`.
+Keep range arguments between −536870912 and 536870912 inclusive.
+A failure message takes up to 256 bytes.
+Sorting and extrema take simple values. Use positional arguments.
+Collection methods, slices, tuples, recursion, floating point, randomness,
+clocks and access to the computer are unavailable.
+
+| Limit | Maximum |
+|---|---|
+| Source | 64 KiB per file, 256 KiB together, 32 files deep |
+| Starter settings | 32 per mod. Integer bounds fit signed 32 bits. Up to 32 distinct ASCII choices of 1–32 characters |
+| Load | 1,000,000 steps per mod, 128 levels of nested syntax |
+| Training | First 32 qualifying blows per tick in order, 256 steps each |
+| Collections and temporary data | 2,048 entries per collection, 256 KiB temporary payload per call |
+
+Check and launch refuse bad declarations, syntax and missing dependencies.
+A wrong return, error or exhausted budget in play gives ordinary rewards.
+The game names the mod, file and line on the first failure of each kind
+at that line.
+Later blows still get their turns.
+
+When two mods define the rule, put `load-after = ["practice"]` in the
+manifest of the mod that should replace practice. An unordered pair
+stops launch. Only the winner runs, even if it returns `None`.
+Use the same mods, files, order and starter values for network play
+and to resume a mission.
+
+### Try it
+
+Copy [practice](examples/practice/) to `mods/practice/`. Choose the two
+percentages in the starter. In a separate terminal launch, pass each
+setting you want to change from its default of 50% for a miss or 5% for a wound.
+Replace GAME with the install folder. The first command shows the active
+rule and any overrides. The second shows each decision in a fight against
+a computer enemy, including the percentage and the experience gained.
+
+```text
+againrom.exe -assets "GAME" -mods practice -mod-setting practice.miss=25 -mod-setting practice.taken=10 -check
+againrom.exe -assets "GAME" -mods practice -mod-setting practice.miss=25 -mod-setting practice.taken=10 -trace-rules
+```
 
 ## Screens
 

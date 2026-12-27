@@ -80,6 +80,7 @@ var nstPinned = []struct {
 		{"fullTick", "uint32"},
 		{"rng", "sim.rng"},
 		{"rules", "rules.Rules"},
+		{"ruleCalls", "rules.Calls"},
 		{"bounds", "sim.Bounds"},
 		{"mode", "sim.Mode"},
 		{"grid", "[]uint8"},

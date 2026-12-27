@@ -12,21 +12,23 @@ import (
 	"againrom/pkg/ui"
 )
 
+func duelFront(t *testing.T, health, low, high int32) *FrontEnd {
+	f := poolFixtureFrontMap(t, synth.ALM(synth.ALMOptions{Width: 40, Height: 40,
+		Units: []synth.ALMUnit{{X: 20<<8 | 128, Y: 16<<8 | 128, ClassID: 70, UnitID: 91, Owner: 3}}}))
+	f.Table, f.Humans = actorRegistryTable(), fourBaseHumans()
+	row := f.Table.Units.(dbCollection)[1].params
+	row[4], row[11], row[12], row[29], row[30] = health, low, high, 70, 0
+	f.Table.Humans = append(fourBaseHumans(), dbEntry{name: "actor runtime", params: humansParams(50, 0, 5)})
+	f.Campaign = resolved(Campaign{Main: []int{10}, Offered: []int{10}, Chapters: map[int]Chapter{10: {Mission: 10}}}, nil)
+	return f
+}
+
 // A fighter of 200 strength plays with whole numbers: he strikes a creature of
 // 5,000,000 health, is wounded and healed, is saved as SAVX and is loaded the
 // same (DIV-7018, DIV-7019, DIV-7020).
 func TestAFighterOf200StrengthPlaysSavesAndLoads(t *testing.T) {
 	const creatureHealth, wound, heal = 5000000, 300000000, 30000
-	front := func() *FrontEnd {
-		f := poolFixtureFrontMap(t, synth.ALM(synth.ALMOptions{Width: 40, Height: 40,
-			Units: []synth.ALMUnit{{X: 20<<8 | 128, Y: 16<<8 | 128, ClassID: 70, UnitID: 91, Owner: 3}}}))
-		f.Table, f.Humans = actorRegistryTable(), fourBaseHumans()
-		row := f.Table.Units.(dbCollection)[1].params
-		row[4], row[11], row[12], row[29], row[30] = creatureHealth, 200000, 400000, 70, 0
-		f.Table.Humans = append(fourBaseHumans(), dbEntry{name: "actor runtime", params: humansParams(50, 0, 5)})
-		f.Campaign = resolved(Campaign{Main: []int{10}, Offered: []int{10}, Chapters: map[int]Chapter{10: {Mission: 10}}}, nil)
-		return f
-	}
+	front := func() *FrontEnd { return duelFront(t, creatureHealth, 200000, 400000) }
 	f := front()
 	party := f.ChargenParty(ui.ChargenResult{Name: "Strong", Choices: []int{0, 0, 1}, Stats: []int{31, 27, 24, 29}})
 	party[0].Hero.Body = 200

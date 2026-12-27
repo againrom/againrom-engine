@@ -30,7 +30,7 @@ const SetFormat = 1
 type SetEntry struct {
 	ID       string
 	Version  string
-	Digest   string // ContentDigest of the mod folder
+	Digest   string // ContentDigest and API 2 scripts
 	Settings []SettingValue
 	// StateFree reports that the mod holds no state kind, sets no rule
 	// and serves no install text file, so it
@@ -46,6 +46,29 @@ type SetEntry struct {
 	// the set's canonical form.
 	Rest      string
 	Materials bool
+}
+
+type ScriptFile struct {
+	Path   string
+	Source []byte
+}
+
+func (m *SetEntry) IncludeScripts(files []ScriptFile) {
+	if len(files) == 0 {
+		return
+	}
+	h := sha256.New()
+	for _, file := range files {
+		hashFile(h, file.Path, file.Source)
+	}
+	scripts := h.Sum(nil)
+	include := func(base string) string {
+		h.Reset()
+		hashFile(h, "api2", scripts)
+		hashFile(h, "base", []byte(base))
+		return hex.EncodeToString(h.Sum(nil))
+	}
+	m.Digest, m.Rest = include(m.Digest), include(m.Rest)
 }
 
 // NoRest is the Rest of a mod that does nothing but add materials.

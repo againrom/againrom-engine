@@ -77,6 +77,7 @@ func Defaults() Params { return Params{SkillCap: ROM1SkillCap, Abandon: 1} }
 
 // Rules is the immutable value built from Params.
 type Rules struct {
+	events     [eventCount]Decision
 	skillCap   int32
 	abandonOff bool
 	skillXP    []int32 // S(0)..S(skillCap); nil in the zero value
@@ -333,11 +334,23 @@ func MainSkill(levels [6]int32) int32 {
 }
 
 // IsDefault reports whether the rules use the engine's defaults.
-func (r Rules) IsDefault() bool { return r.SkillCap() == ROM1SkillCap && r.spell == nil && r.Abandon() }
+func (r Rules) IsDefault() bool {
+	return r.SkillCap() == ROM1SkillCap && r.spell == nil && r.Abandon() && r.sameEvents(Rules{})
+}
+
+func (r Rules) sameEvents(o Rules) bool {
+	for i, d := range r.events {
+		other := o.events[i]
+		if (d.Decide == nil) != (other.Decide == nil) || d.Digest != other.Digest || d.Calls != other.Calls {
+			return false
+		}
+	}
+	return true
+}
 
 // Equal reports whether two rules are the same parameters.
 func (r Rules) Equal(o Rules) bool {
-	return r.Params() == o.Params() && spellTablesEqual(r.spell, o.spell)
+	return r.Params() == o.Params() && spellTablesEqual(r.spell, o.spell) && r.sameEvents(o)
 }
 
 func (r Rules) table() []int32 {

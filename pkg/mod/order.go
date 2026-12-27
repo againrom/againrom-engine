@@ -12,7 +12,7 @@ import (
 )
 
 // SupportedAPI is the mod interface version this build runs.
-const SupportedAPI = 1
+const SupportedAPI = 2
 
 // Applies reports whether a manifest's applies-to list names the active base:
 // "common" names every base, and any other entry a name the base answers to,
@@ -218,7 +218,7 @@ func (o Ordering) Of(id string) []Refusal {
 // name the base. Order raises them first for each mod.
 func Fit(m Manifest, base string) []Refusal {
 	var out []Refusal
-	if m.API != SupportedAPI {
+	if m.API < 1 || m.API > SupportedAPI {
 		out = append(out, Refusal{Kind: RefusedAPI, Mod: m.ID, API: m.API,
 			err: Refuse("editor.mod.why.ord.api", fmt.Errorf("mod %q: api %d is not supported (this game runs api %d)", m.ID, m.API, SupportedAPI), m.ID, m.API, SupportedAPI)})
 	}

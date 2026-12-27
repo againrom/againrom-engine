@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 
+	"againrom/pkg/rules"
 	"againrom/pkg/scriptprofile"
 )
 
@@ -2005,6 +2006,7 @@ type World struct {
 
 	rng            rng
 	rules          Rules
+	ruleCalls      rules.Calls
 	bounds         Bounds
 	mode           Mode
 	grid           []byte

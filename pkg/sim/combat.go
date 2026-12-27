@@ -6,6 +6,7 @@ import (
 	"math"
 
 	"againrom/pkg/intmath"
+	"againrom/pkg/rules"
 )
 
 // AttackPhase is where an attacker stands in its attack cycle: charging
@@ -902,6 +903,8 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 		return
 	}
 
+	decision := w.rules.Decision(rules.Training)
+	practice := decision.Decide != nil && a.InLife(LifeStanding) && t.InLife(LifeStanding)
 	dmg := w.blowValue(*a)
 	roll := int64(w.uniform(hitRollSpan)) + hitRollFloor
 	rollHit := int64(a.ToHit)+roll > int64(t.Defence)
@@ -918,6 +921,9 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 		w.resolveDamageAttribution(ai, ti, w.blowKind(ai))
 		w.reportPhysicalBlow(*t, ti)
 		w.weaponRiderApply(ai, ti, blowMissed, obs)
+		if practice {
+			w.trainBlow(decision, indexOfEntity(w.entities, attackerID), indexOfEntity(w.entities, victimID), true, dmg)
+		}
 		return
 	}
 	w.flipOnResolvedBlow(ai, ti)
@@ -973,6 +979,7 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 	aliveBeforeBlow := paidBeforeBlow(*t)
 	before := *t
 	t.loseHealth(dmg)
+	lost := int64(before.HP) - int64(t.HP)
 	w.reportPhysicalBlow(before, ti)
 	w.clearFelled(ti)
 	// The physical resolver writes attribution before an item rider can replace
@@ -1005,9 +1012,40 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 	if ai < 0 || ti < 0 {
 		return
 	}
-	a, t = &w.entities[ai], &w.entities[ti]
 	if !w.entities[ti].InLife(LifeBones) {
 		w.payExperience(ai, ti, dmg, aliveBeforeBlow)
+	}
+	if practice && landing == blowWounded {
+		w.trainBlow(decision, ti, ai, false, lost)
+	}
+}
+
+func (w *World) trainBlow(d rules.Decision, hi, ei int, miss bool, amount int64) {
+	if hi < 0 || ei < 0 || amount <= 0 {
+		return
+	}
+	h, enemy := &w.entities[hi], &w.entities[ei]
+	if !h.InLife(LifeStanding) || !enemy.InLife(LifeStanding) || enemy.MaxHP <= 0 ||
+		!w.liveMainHero(h) || h.XPSlot == 0 || int(h.XPSlot) >= len(h.SkillXP) || skillMage(*h) ||
+		!w.computerControlledUnit(*enemy) || !w.hostileTo(h, enemy) {
+		return
+	}
+	unit := func(e *Entity) rules.Unit {
+		return rules.Unit{ID: uint32(e.ID), HP: e.HP, MaxHP: e.MaxHP, Mana: e.Mana}
+	}
+	event := rules.Event{Tick: w.tick, Hero: unit(h), Enemy: unit(enemy), Miss: miss, Amount: amount}
+	p := w.ruleCalls.Ask(rules.Training, d, event)
+	if p <= 0 || p > 100 {
+		return
+	}
+	slot := h.XPSlot
+	before := h.SkillXP[slot]
+	raw := xpRaw(enemy.ExperienceValue(), amount, enemy.MaxHP)
+	if bonus := raw/100*p + raw%100*p/100; bonus > 0 {
+		w.awardSkill(hi, 0, bonus, ei)
+	}
+	if d.Trace != nil {
+		d.Trace(event, p, w.entities[hi].SkillXP[slot]-before)
 	}
 }
 

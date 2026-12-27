@@ -289,6 +289,7 @@ func TestLaunchTableFlagsCarryTheRows(t *testing.T) {
 		launchset.ModsDir.Key:            {"D ü"},
 		launchset.ModSetting.Key:         {"a.k=x y", `b.v="q"=ночь`},
 		launchset.ModsAcceptUnmarked.Key: {"true"},
+		launchset.TraceRules.Key:         {"true"},
 		launchset.Check.Key:              {"true"},
 	}
 	build := func() []string {
@@ -307,7 +308,7 @@ func TestLaunchTableFlagsCarryTheRows(t *testing.T) {
 	got, err := parse(build())
 	want := []mod.SettingFlag{{Mod: "a", Key: "k", Value: "x y"}, {Mod: "b", Key: "v", Value: `"q"=ночь`}}
 	if err != nil || got.assets != `C:\a b` || got.base != base.ROM1RU || !reflect.DeepEqual(got.mods, []string{"a", "b"}) ||
-		got.modsDir != "D ü" || !reflect.DeepEqual(got.modSettings, want) || !got.modsAcceptUnmarked || !got.check {
+		got.modsDir != "D ü" || !reflect.DeepEqual(got.modSettings, want) || !got.modsAcceptUnmarked || !got.traceRules || !got.check {
 		t.Fatalf("parsed %+v (%v)", got, err)
 	}
 	values[launchset.Mods.Key] = nil

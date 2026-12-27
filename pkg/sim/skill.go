@@ -15,6 +15,15 @@ type Rules = rules.Rules
 // RulesParams are the parameters a Rules value is built from.
 type RulesParams = rules.Params
 
+// RuleEvent is what a mod's rule is asked about; RuleDecision is that rule.
+type (
+	RuleEvent    = rules.Event
+	RuleDecision = rules.Decision
+)
+
+// RuleTraining is the event of a blow a hero may learn from.
+const RuleTraining = rules.Training
+
 // NewRules builds the Rules a RulesParams describes.
 func NewRules(p RulesParams) (Rules, error) { return rules.New(p) }
 
