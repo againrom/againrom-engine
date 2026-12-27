@@ -178,11 +178,11 @@ func currentCityMissionObjects(graph *cityObjectTopology, party []mapload.PartyM
 			row.Value.NativeRecord = nil
 		}
 		row.F48 = row.CapacityWord()
-		if value.NativeRecord == nil {
+		_, hasSource := p.graph.ItemRecords[node.ID]
+		if !hasSource && value.NativeRecord == nil {
 			stateItemOperands(&row, table)
 		}
 		row.Token.T1C = uint32(value.Price)
-		_, hasSource := p.graph.ItemRecords[node.ID]
 		if value.SourceEquipment.Class != 0 || value.SourceEquipment.DefinitionRow != 0 || !hasSource && value.NativeRecord == nil {
 			row.Token.T0C = value.SourceEquipment.DefinitionRow
 		}

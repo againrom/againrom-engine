@@ -96,7 +96,9 @@ type currentActionData struct {
 	DetectorsWritten bool `json:",omitempty"`
 	// WornSpellsWritten says a worn Weapon of the second game holds its Spell
 	// as its equip built it; an older save omits it (matchCurrentWornSpells).
-	WornSpellsWritten    bool `json:",omitempty"`
+	WornSpellsWritten bool `json:",omitempty"`
+	// ItemOperandsWritten: the file's zero item operands are kept.
+	ItemOperandsWritten  bool `json:",omitempty"`
 	Version              uint32
 	WriterCarriers       uint32
 	NativeHistoryVersion uint8              `json:",omitempty"`
@@ -171,6 +173,14 @@ type currentActionData struct {
 	Session              *currentSessionData              `json:",omitempty"`
 	// Residue holds each keyed residue carrier's rows under its name.
 	Residue map[string]json.RawMessage `json:",omitempty"`
+}
+
+func writeCurrentActions(doc *sav.DocumentData, a *currentActionData) error {
+	b, err := json.Marshal(a)
+	if err != nil {
+		return err
+	}
+	return sav.SetNativeActions(&doc.State, b)
 }
 
 func readCurrentActions(doc *sav.DocumentData) (*currentActionData, error) {

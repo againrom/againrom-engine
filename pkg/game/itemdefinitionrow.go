@@ -1,6 +1,8 @@
 package game
 
 import (
+	"slices"
+
 	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
@@ -69,11 +71,9 @@ func fillItemOperands(r *sav.DocumentRecordData, code uint32, table *mapload.Tab
 	return true
 }
 
-// stateItemOperands gives an equipment row holding neither class nor material
-// what the constructor stores from the code: both, and the capacity of its
-// rows where it holds none. Without them the item cannot be enchanted
-// (R2-ENGINE-711). Equipment is what the writers' constructor classes. The
-// mission seed and sack SAVE skip a row held against its item's own record.
+// stateItemOperands gives equipment holding neither class nor material what its
+// code states, and the capacity of its rows where it holds none; without them
+// it cannot be enchanted (R2-ENGINE-711).
 func stateItemOperands(row *sim.SavedItemObject, table *mapload.Table) {
 	class := mapload.SourceConstructedItem(row.Value.Instance(), table).SourceEquipment.Class
 	if class == 0 || row.F45 != 0 || row.F46 != 0 {
@@ -92,9 +92,7 @@ func stateItemOperands(row *sim.SavedItemObject, table *mapload.Table) {
 	}
 }
 
-// repairLoadedEquipmentRows re-encodes only a document holding a row-0
-// record or an older engine's ids of map-placed objects (adoptMapRuntimeIDs),
-// so every reader of the loaded bytes binds the derived row and the map's id.
+// repairLoadedEquipmentRows re-encodes only a document it has repaired.
 func repairLoadedEquipmentRows(saved []byte, base uint32, table *mapload.Table) ([]byte, error) {
 	doc, err := sav.DecodeDocumentData(saved)
 	if err != nil {
@@ -104,7 +102,11 @@ func repairLoadedEquipmentRows(saved []byte, base uint32, table *mapload.Table) 
 	if err != nil {
 		return nil, err
 	}
-	if repairEquipmentRecords(&doc, table) == 0 && !adopted {
+	stated, table, err := stateOlderItemRows(&doc, table)
+	if err != nil {
+		return nil, err
+	}
+	if repairEquipmentRecords(&doc, table) == 0 && !adopted && !stated {
 		return saved, nil
 	}
 	repaired, err := sav.EncodeDocumentData(doc)
@@ -112,4 +114,46 @@ func repairLoadedEquipmentRows(saved []byte, base uint32, table *mapload.Table) 
 		return saved, nil
 	}
 	return repaired, err
+}
+
+// stateOlderItemRows gives no table where a 0 is the file's own.
+func stateOlderItemRows(doc *sav.DocumentData, table *mapload.Table) (bool, *mapload.Table, error) {
+	a, err := readCurrentActions(doc)
+	if err != nil || a == nil || a.ItemOperandsWritten || table == nil {
+		return false, nil, nil // the LOAD itself answers for a damaged state
+	}
+	stated := false
+	for i := range a.Objects {
+		if row := a.Objects[i].Item; row != nil {
+			shape, material := row.F45, row.F46
+			stateItemOperands(row, table)
+			stated = stated || row.F45 != shape || row.F46 != material
+		}
+	}
+	if !stated {
+		return false, table, nil
+	}
+	return true, table, writeCurrentActions(doc, a)
+}
+
+// markKeptItemOperands keeps the World's zeros through the next LOAD.
+func markKeptItemOperands(doc *sav.DocumentData, table *mapload.Table) error {
+	for i := range doc.Objects {
+		r := doc.Objects[i]
+		code, err := savedStructureValue(&r, "F40")
+		if !equipmentRecordClass(r.Class) || err != nil {
+			continue
+		}
+		r.Values = slices.Clone(r.Values)
+		if !fillItemOperands(&r, code, table) {
+			continue
+		}
+		a, err := readCurrentActions(doc)
+		if err != nil || a == nil {
+			return err
+		}
+		a.ItemOperandsWritten = true
+		return writeCurrentActions(doc, a)
+	}
+	return nil
 }

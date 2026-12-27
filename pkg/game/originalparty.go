@@ -808,7 +808,7 @@ func savedHeroFigure(c sav.Character, t *mapload.Table) (data.FigureDir, bool) {
 // template-built hero his template's row whatever row an older SAVE wrote.
 func savedHeroRow(c sav.Character, dir data.FigureDir, t *mapload.Table) uint16 {
 	hero := mapload.PartyMember{StartingHero: true, DefinitionRow: c.DefRow, FigureDir: string(dir)}
-	if t == nil || t.Humans == nil {
+	if t == nil || t.Humans == nil || mapload.KeptHeroRow(int(c.DefRow), t) {
 		return c.DefRow
 	}
 	if _, identified := mapload.PartyIdentity(hero, t); !identified {

@@ -692,6 +692,9 @@ func secondHeroRow(h *formHolding, i int) (uint32, bool) {
 	if h.table == nil || archiveIndex(i+1) != h.hero {
 		return 0, false
 	}
+	if held, err := savedStructureValue(&h.doc.Objects[i], "T0C"); err == nil && mapload.KeptHeroRow(int(held), h.table) {
+		return 0, false
+	}
 	hero := nativeCityHeroOf(h.s.Party)
 	row := mapload.PartyHumanRow(hero, hero, h.table)
 	return uint32(row), row > 0

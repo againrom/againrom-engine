@@ -559,7 +559,6 @@ func (p *cityObjectProjection) emit(b *generatedDocumentBuilder, a *currentActio
 		if source, present := p.graph.ItemRecords[node.ID]; present {
 			row.F45, row.F46, row.F47, row.F48 = source.F45, source.F46, source.F47, source.F48
 		}
-		stateItemOperands(&row, b.table)
 		record, err := savedCurrentItemRecord(row, p.indices)
 		if err != nil {
 			return err

@@ -102,3 +102,32 @@ func TestOlderSaveValuesAreNotOverruled(t *testing.T) {
 		t.Fatal("an edited record is taken for the anchored one")
 	}
 }
+
+func TestOnlyAnOlderEngineSaveStatesItemOperands(t *testing.T) {
+	code := data.ComposeItemCode(2, 3, 1, 1)
+	items := &mapload.Table{Shapes: resumeRepairScale{rows: 8, index: -1}, Materials: resumeRepairScale{rows: 16, index: -1}}
+	doc := &sav.DocumentData{}
+	if _, table, err := stateOlderItemRows(doc, items); err != nil || table != nil {
+		t.Fatalf("a file with no engine state is stated: %v", err)
+	}
+	row := sim.SavedItemObject{Value: sim.StackItem(sim.ItemInstance{Code: code.Word()}, 1)}
+	row.Value.SourceEquipment.Class = sim.SourceArmor
+	if err := writeCurrentActions(doc, &currentActionData{Version: 1, Objects: []currentActionObject{{Item: &row}}}); err != nil {
+		t.Fatal(err)
+	}
+	if stated, table, err := stateOlderItemRows(doc, items); err != nil || !stated || table == nil {
+		t.Fatalf("an older SAVE is not stated: %t %v", stated, err)
+	}
+	a, err := readCurrentActions(doc)
+	if err != nil || len(a.Objects) != 1 || a.Objects[0].Item.F46 != uint8(data.BaseMaterial(code.A())) {
+		t.Fatalf("the kept item row is not stated: %v", err)
+	}
+	doc.Objects = []sav.DocumentRecordData{{Class: "Armor", Values: []sav.DocumentValueData{
+		{Name: "F40", Value: uint32(code)}, {Name: "F45"}, {Name: "F46"}, {Name: "F48"}}}}
+	if err := markKeptItemOperands(doc, items); err != nil {
+		t.Fatal(err)
+	}
+	if _, table, err := stateOlderItemRows(doc, items); err != nil || table != nil {
+		t.Fatalf("the World's own zeros would be stated: %v", err)
+	}
+}

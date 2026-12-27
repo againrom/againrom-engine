@@ -97,8 +97,20 @@ func TestGroundContainerCorpusAudit1136(t *testing.T) {
 				// An Againrom-written SAV without the Sacks bit is no oracle
 				// for the registry: LOAD keeps its Sacks unbound (DIV-2884),
 				// so the native export finds no live tail. The player's SAVE
-				// must write each Sack and its items unchanged.
+				// must write each Sack and its items as the LOAD repairs them.
 				uncarriedFiles++
+				repaired, err := repairLoadedEquipmentRows(raw, editionDialect(loaded.Base().Profile.Edition()).MapRuntimeIDs(), loaded.Table)
+				if err != nil {
+					t.Fatalf("repair: %v", err)
+				}
+				read, err := sav.Open(repaired)
+				if err != nil {
+					t.Fatalf("sav.Open (repaired): %v", err)
+				}
+				stated, _, err := read.GroundSacks()
+				if err != nil {
+					t.Fatalf("repaired GroundSacks: %v", err)
+				}
 				s, _, err := loaded.Snapshot(true)
 				if err != nil {
 					t.Fatalf("Snapshot: %v", err)
@@ -115,7 +127,7 @@ func TestGroundContainerCorpusAudit1136(t *testing.T) {
 				if err != nil {
 					t.Fatalf("SAVE's GroundSacks: %v", err)
 				}
-				if msg, ok := sameGroundSacksByCellForAudit(sacks, written); !ok {
+				if msg, ok := sameGroundSacksByCellForAudit(stated, written); !ok {
 					mismatches++
 					t.Errorf("file vs SAVE ground Sacks: %s", msg)
 				}

@@ -94,6 +94,9 @@ func (f *FrontEnd) ExportCurrentSave(s Snapshot, label string) ([]byte, error) {
 	if err := writeWorldCarriers(carrierSave{f: f, s: &s, doc: &doc}, lateStage); err != nil {
 		return nil, err
 	}
+	if err := markKeptItemOperands(&doc, f.Table); err != nil {
+		return nil, err
+	}
 	raw, err := sav.EncodeDocumentData(doc)
 	if err != nil {
 		return nil, err

@@ -72,3 +72,8 @@ func PartyMainSkill(p PartyMember) int32 {
 func HeroTemplateRow(name string) bool {
 	return strings.Contains(name, "_Hero") || strings.Contains(name, "Start_")
 }
+
+// KeptHeroRow reports a stated row no SAVE or LOAD replaces.
+func KeptHeroRow(row int, t *Table) bool {
+	return t != nil && t.Humans != nil && row > 0 && (row >= t.Humans.Len() || HeroTemplateRow(t.Humans.EntryName(row)))
+}
