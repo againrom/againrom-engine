@@ -98,10 +98,11 @@ type netTransport struct {
 	silence, beat time.Duration
 	// born starts the clock of the beats; heard is that of the last one answered,
 	// answers the times of the last paceMemory, and pong the beat to answer.
-	born    time.Time
-	heard   time.Duration
-	answers []netAnswer
-	pong    int64
+	born     time.Time
+	incoming incomingTraffic
+	heard    time.Duration
+	answers  []netAnswer
+	pong     int64
 	// choice numbers the last start that offered the peer a map, and sent is how
 	// much of that map's file he was sent.
 	choice uint32
@@ -197,6 +198,7 @@ func (t *netTransport) read() {
 			return
 		}
 		t.mu.Lock()
+		t.incoming.add(time.Since(t.born), size)
 		for t.full() && !t.closing {
 			t.room.Wait()
 		}
@@ -206,6 +208,32 @@ func (t *netTransport) read() {
 		}
 		t.mu.Unlock()
 	}
+}
+
+type incomingTraffic struct {
+	seconds, bits, total, current, peak uint64
+}
+
+func (m *incomingTraffic) add(age time.Duration, size int) {
+	seconds := uint64(age / time.Second)
+	if seconds > m.seconds {
+		m.total += m.bits
+		m.peak = max(m.peak, m.bits)
+		m.current = m.bits
+		if seconds-m.seconds > 1 {
+			m.current = 0
+		}
+		m.seconds, m.bits = seconds, 0
+	}
+	m.bits += uint64(size) * 8
+}
+
+func (t *netTransport) trafficRates() [3]uint64 {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	m := t.incoming
+	m.add(time.Since(t.born), 0)
+	return [3]uint64{m.current, m.total / max(1, m.seconds), m.peak}
 }
 
 // full reports that the reader waits until packets are taken; the caller holds

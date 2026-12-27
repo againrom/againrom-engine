@@ -64,6 +64,7 @@ const (
 	missionKeySpeedReset
 	missionKeyClearMessages
 	missionKeyGroup
+	missionKeyTraffic
 )
 
 // keyMod is what a row asks of one modifier: either state, held, or up.
@@ -214,6 +215,7 @@ func missionBindings(p missionKeyAction) []missionKeyBinding {
 		{name: "f", key: ebiten.KeyF, ctrl: modHeld, action: missionKeyFormation},
 		{name: "n", key: ebiten.KeyN, ctrl: modHeld, action: missionKeyTimeFlow},
 		{name: "o", key: ebiten.KeyO, ctrl: modHeld, action: missionKeySmoothing},
+		{only: secondGameKeys, name: "t", key: ebiten.KeyT, ctrl: modHeld, shift: modFree, alt: modFree, action: missionKeyTraffic},
 		// Second game only: the first game reads Ctrl+C as C (AI-KEY-125).
 		{only: secondGameKeys, name: "c", key: ebiten.KeyC, ctrl: modHeld, action: missionKeyMessageColours},
 		{name: "u", key: ebiten.KeyU, ctrl: modHeld, action: missionKeyAutoHealing},
@@ -319,7 +321,7 @@ type keyAgain struct {
 // repeats reports a row a held key presses again. The quick save and load and
 // the fixed rows act once.
 func (b missionKeyBinding) repeats() bool {
-	return !b.hold && !b.fixed && b.action != missionKeyQuickSave && b.action != missionKeyQuickLoad
+	return !b.hold && !b.fixed && b.action != missionKeyQuickSave && b.action != missionKeyQuickLoad && b.action != missionKeyTraffic
 }
 
 // repeatOtherKeys presses the held key's field again where it belongs to text
@@ -412,6 +414,8 @@ func (in *appInput) act(b missionKeyBinding) {
 		in.Grid = true
 	case missionKeyReadout:
 		in.Readout = true
+	case missionKeyTraffic:
+		in.Traffic = true
 	case missionKeyFPS:
 		in.FPS = true
 	case missionKeyReveal:

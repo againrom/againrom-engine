@@ -91,8 +91,9 @@ func (t *townScreen) bankShopRow() shopBinding {
 				t.defaults = secondDefaultTownDescription()
 			}
 		},
-		fresh:  true,
-		speech: secondShopSpeech,
+		fresh:    true,
+		dragGold: true,
+		speech:   secondShopSpeech,
 		dealOf: func(s *CampaignSession) *Shop {
 			c := secondOf(s)
 			if c == nil {

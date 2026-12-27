@@ -106,7 +106,8 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 	v.Words = t.in.Words
 
 	shop := t.deal()
-	purse := int64(t.sess.Town.Gold())
+	funds := int64(t.sess.Town.Gold())
+	purse := t.displayPurse(funds)
 	buy, sell := t.shownShopTotals()
 	v.Purse, v.Buy, v.Sell = purse, buy, sell
 	v.Total = purse + sell - buy
@@ -135,7 +136,7 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 			v.Shelf[i].Emptied = k >= 0 && k < len(items)
 			continue
 		}
-		v.Shelf[i] = t.labelled(t.shopShelfCell(items[k], intmath.Clamp32(purse)), items[k].Instance())
+		v.Shelf[i] = t.labelled(t.shopShelfCell(items[k], intmath.Clamp32(funds)), items[k].Instance())
 	}
 
 	t.tableBase = min(max(t.tableBase, 0), t.tableScrollMax())
@@ -153,10 +154,12 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 	// (SHOP-SCREEN-036 arm a, SHOP-MONEY-048). It scrolls with the list, so it
 	// leaves the strip when the strip is turned past it. It is the list's
 	// first element, or its last where the room's rules say so (packStack).
+	moneyCell := -1
 	for i := 0; i < len(v.Pack); i++ {
 		k := t.packStackOf(i, len(stacks))
 		switch {
 		case k == -1:
+			moneyCell = i
 			v.Pack[i] = ui.ShopCell{Money: true, MoneySigned: t.pageRules().MoneySigned, Count: sim.PurseWord(purse), Balance: purse}
 		case k >= 0 && k < len(stacks):
 			v.Pack[i] = t.labelled(t.shopPackCell(stacks[k]), stacks[k].Instance())
@@ -193,6 +196,9 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 	}
 	if t.shop.dress != nil {
 		t.shop.dress(&v)
+	}
+	if t.row.dragGold && moneyCell >= 0 && v.Art != nil {
+		v.Pack[moneyCell].Icon = v.Art.Coin
 	}
 	if i := t.shopMemberIndex(); i < len(party) && i == t.shopSuppressMember && t.shopSuppressSlot != 0 && t.shopSuppressFigure != nil {
 		v.Figure = t.shopSuppressFigure
@@ -297,7 +303,7 @@ func (t *shopController) speechOf(ware bool) func() {
 // passes the release's Shift modifier to its existing one/whole operation.
 // A miss or same-cell release leaves every item at its origin.
 func (t *shopController) ShopDrag(from, to ui.ShopControl) ui.TownAction {
-	if !t.shownRoom() || t.row.wornFixed && (from.Kind == ui.ShopControlDoll || to.Kind == ui.ShopControlDoll) {
+	if !t.shownRoom() || t.purse.lifting || t.row.wornFixed && (from.Kind == ui.ShopControlDoll || to.Kind == ui.ShopControlDoll) {
 		return ui.TownAction{}
 	}
 	defer t.speechOf(from.Kind == ui.ShopControlShelfCell && to.Kind == ui.ShopControlTableCell)()
@@ -316,6 +322,17 @@ func (t *shopController) ShopDrag(from, to ui.ShopControl) ui.TownAction {
 	return a
 }
 
+func (t *shopController) displayPurse(funds int64) int64 {
+	if t.purse.base != funds {
+		t.purse.base, t.purse.extra, t.purse.held = funds, 0, 0
+	}
+	return funds + t.purse.extra
+}
+
+func (t *shopController) purseCell(c ui.ShopControl) bool {
+	return t.row.dragGold && c.Kind == ui.ShopControlPackCell && t.packStack(c.Index) == -1
+}
+
 // ShopLift sounds the pick of a drag as it takes a place off the table, and
 // the drop, with the keeper's response, when the drag ends and the table is as
 // it was: the thing went back (SHOP-116, SHOP-SOUND-135, R2-ENGINE-6084).
@@ -326,7 +343,20 @@ func (t *shopController) ShopLift(from ui.ShopControl, up bool) {
 	shop := t.deal()
 	lifted := shop.lifted
 	shop.lifted = nil
+	if !up && t.purse.lifting {
+		t.purse.extra += t.purse.held
+		t.purse.lifting, t.purse.held = false, 0
+		return
+	}
 	if !t.shownRoom() {
+		return
+	}
+	if up && t.purseCell(from) {
+		amount := t.displayPurse(int64(t.sess.Town.Gold()))
+		if !from.Shift {
+			amount = min(amount, 1)
+		}
+		t.purse.held, t.purse.lifting = amount, true
 		return
 	}
 	table := shop.Table()
@@ -894,7 +924,15 @@ func (t *shopController) shopIcons() map[data.ItemCode]*image.RGBA {
 // action wears or uses it (MENU-145, ITEM-USE-112, R2-ENGINE-5012); an item it
 // refuses stays in the pack.
 func (t *shopController) ShopClick(c ui.ShopControl) ui.TownAction {
+	if t == nil || t.purse.lifting {
+		return ui.TownAction{}
+	}
 	if c.Kind == ui.ShopControlPackCell && !c.Shift {
+		if t.shownRoom() && t.purseCell(c) {
+			t.ShopLift(c, true)
+			t.ShopLift(c, false)
+			return ui.TownAction{}
+		}
 		return t.ShopDrag(c, ui.ShopControl{Kind: ui.ShopControlDoll})
 	}
 	if !t.shownRoom() || t.row.wornFixed && c.Kind == ui.ShopControlDoll {

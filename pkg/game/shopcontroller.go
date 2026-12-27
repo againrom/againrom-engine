@@ -20,6 +20,10 @@ type shopController struct {
 	// refusedDeal: the gesture asked for a purchase the page refused, which on
 	// a map asks for the character write as a done one does (R2-ENGINE-4132).
 	refusedDeal bool
+	purse       struct {
+		base, extra, held int64
+		lifting           bool
+	}
 	// sess and in are the campaign the page trades in and its install.
 	sess *CampaignSession
 	in   *InstallResources

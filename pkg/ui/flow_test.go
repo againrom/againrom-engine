@@ -643,7 +643,7 @@ func TestFlow(t *testing.T) {
 			// The next bird or animal call, which runs on over a LOAD.
 			"ambientDue": false,
 			// The frame-rate meter and its switch, which outlive a viewer.
-			"fps": false, "fpsShown": false,
+			"fps": false, "fpsShown": false, "trafficShown": false,
 			// The hero panel's face, which the next map opens with.
 			"dollHidden": false,
 			// The open multiplayer result window's round and its list.

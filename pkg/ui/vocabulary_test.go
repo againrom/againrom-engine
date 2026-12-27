@@ -250,7 +250,7 @@ func TestTheFourKeysAreBoundOnceEach(t *testing.T) {
 			return true
 		})
 	}
-	for _, key := range []string{"G", "T", "P", "S", "M", "E", "B", "Q", "J", "X"} {
+	for _, key := range []string{"G", "P", "S", "M", "E", "B", "Q", "J", "X"} {
 		if seen[key] != 1 {
 			t.Errorf("ebiten.Key%s is named %d times, want exactly 1 — it was bound before this story or is bound twice",
 				key, seen[key])

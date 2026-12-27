@@ -146,6 +146,9 @@ func (n *netSeat) attach(mw *mapWorld, profile *PersistenceContext) error {
 	mw.lockstep.countdown = n.f != nil && n.f.Base().Profile.SessionRounds
 	n.live = mw
 	if mw.view != nil {
+		if n.transport != nil && mw.lockstep.localSlot != mw.lockstep.host {
+			mw.view.SetNetTraffic(n.transport.trafficRates)
+		}
 		mw.view.SetNetChangeMap(func(initiate bool) (ui.NetGame, string, error) {
 			return n.changeMap(mw, initiate)
 		})

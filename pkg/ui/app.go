@@ -310,7 +310,8 @@ type appInput struct {
 
 	// FPS is F12, the frame-rate readout's toggle (MENU-060). A press edge on
 	// the map arm below the popup gate; off at load.
-	FPS bool
+	FPS     bool
+	Traffic bool
 
 	// TimeFlow is the day/night cycle's switch. It takes a LETTER under Ctrl,
 	// which is the counterexample the register comment above is narrowed for:
@@ -1799,6 +1800,10 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 		if in.ClearMessages {
 			v.ClearMessages()
 		}
+		if in.Traffic && v.trafficRates != nil {
+			a.flow.trafficShown = !a.flow.trafficShown
+			v.trafficShown = a.flow.trafficShown
+		}
 		if in.FPS {
 			a.flow.fpsShown = v.ToggleFPS()
 		}
@@ -3013,7 +3018,9 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 			}
 			if held && a.shopDragMoved >= itemLift {
 				a.shopDragLiftShift = in.ShiftHeld
-				a.shopLift(shopDragOriginAt(shopView, a.shopDragOrigin, a.shopDragOriginBase), true)
+				from := shopDragOriginAt(shopView, a.shopDragOrigin, a.shopDragOriginBase)
+				from.Shift = a.shopDragLiftShift
+				a.shopLift(from, true)
 			}
 		}
 		a.flow.cursor.SetCursor(a.shopDragCursorName(shopView, in))

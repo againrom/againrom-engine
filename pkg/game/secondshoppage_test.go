@@ -285,6 +285,45 @@ func TestSecondShopPageGoldFollowsTheBag(t *testing.T) {
 	}
 }
 
+func TestShopGoldReturnsToDisplayOnly(t *testing.T) {
+	for _, gold := range []int{1000, 100, 0, -8} {
+		c := secondShopSample()
+		*c.heroBag() = nil
+		s := secondShopPage(c, gold)
+		s.shop.page = func() *town.ShopSpec { return &town.ShopSpec{MoneyLast: true, MoneySigned: true} }
+		cell := ui.ShopControl{Kind: ui.ShopControlPackCell}
+		s.ShopLift(cell, true)
+		s.ShopDrag(cell, ui.ShopControl{Kind: ui.ShopControlTableCell})
+		s.ShopLift(cell, false)
+		want := int64(gold + min(gold, 1))
+		if v := s.ShopScreen(); v.Purse != want || v.Pack[0].Balance != want || len(c.shop.Table()) != 0 {
+			t.Fatalf("return at %d: purse %d cell %d table %v", gold, v.Purse, v.Pack[0].Balance, c.shop.Table())
+		}
+		cell.Shift = true
+		s.ShopLift(cell, true)
+		s.ShopLift(cell, false)
+		if v := s.ShopScreen(); v.Purse != 2*want || s.sess.Town.Gold() != gold {
+			t.Fatalf("whole purse at %d: shown %d funds %d", gold, v.Purse, s.sess.Town.Gold())
+		}
+		s.ShopClick(ui.ShopControl{Kind: ui.ShopControlPackCell})
+		if v := s.ShopScreen(); v.Purse != 2*want+min(2*want, 1) || s.sess.Town.Gold() != gold {
+			t.Fatalf("double click at %d: shown %d funds %d", gold, v.Purse, s.sess.Town.Gold())
+		}
+		if gold > 0 {
+			s.click(ui.ShopControlShelfPick, 0)
+			s.click(ui.ShopControlShelfCell, 0)
+			s.click(ui.ShopControlButton, 1)
+			if gold == 100 {
+				if s.sess.Town.Gold() != gold || len(c.shop.buying()) != 1 {
+					t.Fatal("display credit bought an unaffordable item")
+				}
+			} else if v := s.ShopScreen(); v.Purse != 875 || s.sess.Town.Gold() != 875 {
+				t.Fatalf("purchase: shown %d funds %d", v.Purse, s.sess.Town.Gold())
+			}
+		}
+	}
+}
+
 // TestSecondShopPlaqueAnchorsCheckTheCaptionPositions draws the second
 // game's four shop command captions from each town's profile offsets and
 // checks the draw anchors against R2-ENGINE-4640: labels at P+(554,34),

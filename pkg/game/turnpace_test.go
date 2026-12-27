@@ -5,6 +5,21 @@ import (
 	"time"
 )
 
+func TestIncomingTrafficCountsCompletedSeconds(t *testing.T) {
+	var m incomingTraffic
+	m.add(0, 40)
+	m.add(time.Millisecond, 60)
+	m.add(time.Second, 50)
+	m.add(2*time.Second, 10)
+	if m.current != 400 || m.total/m.seconds != 600 || m.peak != 800 {
+		t.Fatalf("rates after two seconds: %+v", m)
+	}
+	m.add(4*time.Second, 0)
+	if m.current != 0 || m.total/m.seconds != 320 || m.peak != 800 {
+		t.Fatalf("rates after an idle second: %+v", m)
+	}
+}
+
 // meteredLine is a transport that says how long its line answers.
 type meteredLine struct {
 	TurnTransport

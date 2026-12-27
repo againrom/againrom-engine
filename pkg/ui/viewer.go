@@ -756,10 +756,13 @@ type Viewer struct {
 	readoutHUD    hudPicture[readoutKey]
 	// The frame-rate readout (fpsreadout.go): off at load, so the zero value is
 	// the default.
-	fpsShown bool
-	fps      *fpsMeter
-	fpsHUD   hudPicture[fpsKey]
-	stepCost StepCostFunc
+	fpsShown     bool
+	fps          *fpsMeter
+	fpsHUD       hudPicture[fpsKey]
+	trafficHUD   hudPicture[[3]uint64]
+	trafficShown bool
+	trafficRates func() [3]uint64
+	stepCost     StepCostFunc
 
 	// The notice. Every field below mirrors one of the readout's above and
 	// carries its reason.
@@ -3653,6 +3656,9 @@ func (v *Viewer) layerReadout(screen *ebiten.Image, f *windowPass) {
 }
 
 func (v *Viewer) layerFrameRate(screen *ebiten.Image, f *windowPass) {
+	if v.trafficShown && v.trafficRates != nil && v.font != nil {
+		v.paintHUD(screen, v.trafficHUD.layer(""), v.trafficPresent)
+	}
 	_, pic, at, ok := v.FPSReadout(time.Now().UnixMilli())
 	if ok {
 		v.drawHUDLayer(screen, v.fpsHUD.layer(""), pic, at)

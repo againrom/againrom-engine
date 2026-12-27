@@ -241,6 +241,7 @@ func (t *townScreen) resetForNewGame() {
 	t.shopChosen, t.shopShelf = shopNoShelf, ShelfArmour
 	t.speechTableRelease, t.detachedHolder, t.refusedDeal, t.held = false, false, false, false
 	t.shelfBase, t.packBase, t.tableBase = 0, 0, 0
+	t.purse.base, t.purse.extra, t.purse.held, t.purse.lifting = 0, 0, 0, false
 	t.shopMember, t.tavernSelection, t.schoolCell = 0, tavernCandidateKey{}, schoolNoSelection
 	t.schoolHover = -1
 	t.rewardStars = 0

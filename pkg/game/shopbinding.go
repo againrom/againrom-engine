@@ -21,7 +21,8 @@ type shopBinding struct {
 	drunk *[]sim.ItemInstance
 	layer *mapload.ModItem
 	// fresh drops the page's presentation state with the binding.
-	fresh bool
+	fresh    bool
+	dragGold bool
 	// dealOf selects the deal of a session. The customers are the session's
 	// Carried party. A city transaction runs them over its candidate
 	// session. goods is the holder of the goods the deal moves.

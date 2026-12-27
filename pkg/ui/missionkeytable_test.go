@@ -79,7 +79,7 @@ func TestMissionKeyTableListsEveryKeyOnce(t *testing.T) {
 	)
 	second := append(append(slices.Clone(both), slotRows("pickup-p")...),
 		"p no-ctrl = pickup", "g no-ctrl = guard", "d no-ctrl = defend", "c no-ctrl = cast", "s no-ctrl = march",
-		"t no-ctrl = stand-ground", "r no-ctrl = retreat", "m no-ctrl = move", "l no-ctrl = support", "c ctrl = message-colours",
+		"t ctrl no-shift no-alt = traffic", "t no-ctrl = stand-ground", "r no-ctrl = retreat", "m no-ctrl = move", "l no-ctrl = support", "c ctrl = message-colours",
 	)
 	for _, tc := range []struct {
 		profile string
@@ -218,6 +218,7 @@ func baseMissionInput(second bool, pressed, held func(ebiten.Key) bool, ctrl, sh
 	in.March, in.StandGround = orders(ebiten.KeyS), orders(ebiten.KeyT)
 	in.PlayerRetreat, in.Move = orders(ebiten.KeyR), orders(ebiten.KeyM)
 	in.Support = second && pressed(ebiten.KeyL) && !ctrl
+	in.Traffic = second && pressed(ebiten.KeyT) && ctrl && !shift && !alt
 	in.MessageColours = second && pressed(ebiten.KeyC) && ctrl
 	for i := 0; i < 9; i++ {
 		if pressed(ebiten.Key(int(ebiten.KeyF4)+i)) && (!alt || second && i == 6) {

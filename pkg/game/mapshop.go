@@ -419,6 +419,9 @@ func (t *shopController) shopThings(c ui.ShopControl) (list []shopThing, at int,
 }
 
 func (t *shopController) ShopThing(c ui.ShopControl) any {
+	if t.purseCell(c) {
+		return shopThing{mine: true}
+	}
 	if list, at, _ := t.shopThings(c); at >= 0 && at < len(list) && list[at].unit.Code != 0 {
 		return list[at]
 	}
@@ -431,6 +434,9 @@ func (s *Shop) tracksShelfPlaces() bool {
 
 func (t *shopController) ShopThingAt(c ui.ShopControl, thing any) (ui.ShopControl, bool) {
 	held, ok := thing.(shopThing)
+	if ok && held.unit.Code == 0 {
+		return c, t.purseCell(c)
+	}
 	if !ok {
 		return c, false
 	}

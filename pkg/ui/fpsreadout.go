@@ -83,6 +83,33 @@ func (v *Viewer) FPSReadout(ms int64) (rate float64, pic *image.RGBA, at image.P
 	return
 }
 
+func (v *Viewer) SetNetTraffic(rates func() [3]uint64) {
+	v.trafficRates = rates
+}
+
+func (v *Viewer) trafficPresent() (*image.RGBA, image.Point, bool) {
+	rates := v.trafficRates()
+	pic := v.trafficHUD.present(rates, recorded(func() *image.RGBA {
+		words := v.words.Engine
+		lines := [4]string{words.Text("traffic.in"), words.Text("traffic.current"), words.Text("traffic.average"), words.Text("traffic.maximum")}
+		width, pitch := 150, max(17, v.font.Height()+1)
+		for i, line := range lines {
+			if i > 0 {
+				line = fmt.Sprintf("%s %d %s", line, rates[i-1], words.Text("traffic.unit"))
+			}
+			lines[i] = v.EngineBytes(line)
+			width = max(width, v.font.Advance(lines[i])+10)
+		}
+		pic := image.NewRGBA(image.Rect(0, 0, width, max(75, 4*pitch+6)))
+		draw.Draw(pic, pic.Bounds(), image.NewUniform(fpsBoxInk), image.Point{}, draw.Src)
+		for i, line := range lines {
+			v.font.Draw(pic, line, 5, 3+i*pitch, fpsTextInk)
+		}
+		return pic
+	}))
+	return pic, image.Pt(max(0, min(300, v.cam.ViewW-pic.Bounds().Dx())), 30), true
+}
+
 // fpsBoxRect is the readout's box in view pixels for a view viewW wide.
 func fpsBoxRect(viewW int) image.Rectangle {
 	return image.Rect(viewW-fpsBoxLeft, 0, viewW-fpsBoxRight, fpsBoxHeight)
