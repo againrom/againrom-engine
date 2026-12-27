@@ -112,19 +112,13 @@ and adds the new file to the table below.
 
 | File |
 |---|
-| `docs/divergences/accepted/base/campaign-and-town.md` |
 | `docs/divergences/accepted/base/client.md` |
-| `docs/divergences/accepted/base/magic.md` |
 | `docs/divergences/accepted/base/map-editor-maps-and-units.md` |
 | `docs/divergences/accepted/base/menus.md` |
 | `docs/divergences/accepted/base/saves.md` |
 | `docs/divergences/accepted/base/simulation.md` |
-| `docs/divergences/accepted/rom1/audio.md` |
 | `docs/divergences/accepted/rom1/campaign.md` |
 | `docs/divergences/accepted/rom1/client.md` |
-| `docs/divergences/accepted/rom1/magic-casting.md` |
-| `docs/divergences/accepted/rom1/saves-actions.md` |
-| `docs/divergences/accepted/rom1/saves-city.md` |
 | `docs/divergences/accepted/rom1/saves-original.md` |
 | `docs/divergences/accepted/rom1/town.md` |
 | `docs/divergences/accepted/rom2/general.md` |
@@ -133,6 +127,7 @@ and adds the new file to the table below.
 | `docs/divergences/accepted/rom2/town.md` |
 | `docs/divergences/owner-accepted/base/campaign-and-town.md` |
 | `docs/divergences/owner-accepted/base/client-mission-screen.md` |
+| `docs/divergences/owner-accepted/base/client-rendering-and-session.md` |
 | `docs/divergences/owner-accepted/base/client.md` |
 | `docs/divergences/owner-accepted/base/combat.md` |
 | `docs/divergences/owner-accepted/base/dialogue.md` |
