@@ -38,9 +38,9 @@ func (s *mapInspectionEdits) bodyPicture(project *editorModDocument, bodies []mo
 		if raw == nil {
 			return nil
 		}
+		sum := fnv.New64a()
+		sum.Write(raw)
 		if b.Is256() {
-			sum := fnv.New64a()
-			sum.Write(raw)
 			return x.pickPicture(fmt.Sprintf("body256:%s:%d:%x", name, len(raw), sum.Sum64()), func() *image.RGBA {
 				sheet, _ := data.UnitSheetPaths("body")
 				sheets := sheetCache{src: memorySource{graphicsPrefix + sheet: raw}, decoded: map[string]*spr256.Sprite{}, converted: map[string][]*terrain.StaticFrame{}}
@@ -53,7 +53,7 @@ func (s *mapInspectionEdits) bodyPicture(project *editorModDocument, bodies []mo
 		if b.Width <= 0 || b.Height <= 0 {
 			return nil
 		}
-		return x.pickPicture(fmt.Sprintf("body:%s:%d:%d:%d", name, len(raw), b.Width, b.Height), func() *image.RGBA {
+		return x.pickPicture(fmt.Sprintf("body:%s:%d:%d:%d:%x", name, len(raw), b.Width, b.Height, sum.Sum64()), func() *image.RGBA {
 			img, err := decodeModPicture(raw, plainPictureRule)
 			if err != nil {
 				return nil

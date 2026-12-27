@@ -338,6 +338,9 @@ func TestSaveAsIntoTheOpenModIsNoLastSave(t *testing.T) {
 			}
 		}
 	}
+	if !s.MapDirty() {
+		t.Fatal("Undo of the saved page left the tab clean")
+	}
 	if err := pastNotice(e, "saveas"); err != nil {
 		t.Fatal(err)
 	}
@@ -476,6 +479,49 @@ func TestSaveOfOneMapDoesNotDependOnTheRestOfTheMod(t *testing.T) {
 	}
 	if b, err := os.ReadFile(source); err != nil || !bytes.Equal(b, want) {
 		t.Fatalf("the saved map: %v", err)
+	}
+}
+
+func TestSavingAnotherTabKeepsTheExternalMapAndTheDraft(t *testing.T) {
+	_, e := workspaceFixture(t)
+	openMapsMod(t, e, 2)
+	a := e.Document().Edits.(*mapInspectionEdits)
+	t.Cleanup(a.inspector.dropRecovery)
+	if err := workspaceField(e, "package", 9, "2"); err != nil {
+		t.Fatal(err)
+	}
+	b := e.Document().Edits.(*mapInspectionEdits)
+	outside := b.model.Clone()
+	if err := outside.SetDescription("Outside"); err != nil {
+		t.Fatal(err)
+	}
+	if err := workspaceField(e, "metadata", 0, "Draft"); err != nil {
+		t.Fatal(err)
+	}
+	if err := workspaceField(e, "package", 9, "1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := workspaceField(e, "metadata", 0, "First"); err != nil {
+		t.Fatal(err)
+	}
+	writeTestPlayInput(t, b.source, outside.Bytes())
+	if _, err := a.SaveMapInMod(); err != nil {
+		t.Fatal(err)
+	}
+	x := a.inspector
+	x.awaitCopy()
+	if x.recovery == "" || x.copies.failed != nil {
+		t.Fatal("missing recovery before first tick", x.copies.failed)
+	}
+	if err := b.Shown(a, []ui.InspectionEdits{a, b}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.SaveMapInMod(); err != nil {
+		t.Fatal(err)
+	}
+	copies, err := filepath.Glob(b.source + ".disk-*")
+	if err != nil || len(copies) != 1 || checkWritten(copies[0], outside.Bytes()) != nil || !strings.Contains(b.SaveNote(), filepath.Base(copies[0])) {
+		t.Fatalf("outside map: %v, %v, %s", copies, err, b.SaveNote())
 	}
 }
 

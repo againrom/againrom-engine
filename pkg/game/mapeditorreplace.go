@@ -43,6 +43,12 @@ func (s *mapInspectionEdits) keepReplaced(to string, grants ...*runtimeProfileAc
 	if err != nil {
 		return nil, nil
 	}
+	// A tab holds its file whether or not Save may write over it in place.
+	for _, t := range s.openEdits() {
+		if t != s && ui.ParseMapSource(t.source).Kind == ui.SourceHost && sameSaveFile(target, t.source) {
+			return nil, wordErr("editor.err.saveas.open", filepath.Base(target))
+		}
+	}
 	st, err := os.Lstat(target)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
@@ -51,12 +57,6 @@ func (s *mapInspectionEdits) keepReplaced(to string, grants ...*runtimeProfileAc
 		return nil, err
 	case !hostfile.IsFile(st):
 		return nil, wordErr("editor.err.saveplain", filepath.Base(target))
-	}
-	// A tab holds its file whether or not Save may write over it in place.
-	for _, t := range s.openEdits() {
-		if t != s && ui.ParseMapSource(t.source).Kind == ui.SourceHost && sameSaveFile(target, t.source) {
-			return nil, wordErr("editor.err.saveas.open", filepath.Base(target))
-		}
 	}
 	k := &replacedMap{target: target, files: map[string][]byte{}, grants: grants}
 	names, err := folderNames(filepath.Dir(target))

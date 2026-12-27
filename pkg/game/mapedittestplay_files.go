@@ -900,7 +900,7 @@ func writeEditedMapPages(root, source, path string, data []byte, c mapCompanions
 		}
 	}
 	c.pages = pages
-	if len(pages) == 0 {
+	if len(pages) == 0 && !(pages != nil && overwrite && existing != nil && existing.IsDir() && sameSaveFile(source, path)) {
 		_, target, err := editedMapTarget(root, source, path, overwrite, grants...)
 		if err != nil {
 			return "", err
@@ -919,8 +919,13 @@ func writeEditedMapPages(root, source, path string, data []byte, c mapCompanions
 	if !locale.Known(lang) {
 		return "", wordErr("editor.err.pagelang", lang)
 	}
-	stage, err := hostfile.NewStage(parent, ".map-pages-")
+	swap, err := hostfile.NewStage(parent, ".map-pages-")
 	if err != nil {
+		return "", err
+	}
+	defer os.Remove(swap)
+	stage := filepath.Join(swap, "new")
+	if err := os.Mkdir(stage, 0700); err != nil {
 		return "", err
 	}
 	defer os.RemoveAll(stage)
@@ -942,24 +947,26 @@ func writeEditedMapPages(root, source, path string, data []byte, c mapCompanions
 	if err != nil {
 		return "", err
 	}
-	// One Set writes the map, then renames the staged folder into place. An
-	// existing folder waits at its backup until the swap is done and returns
-	// when it fails. A failed swap removes a new map; a replaced map stays.
+	// Keep both originals until the map and its folder are in place.
 	set, err := editedMapSet(mapParent, target, data, overwrite)
 	if err != nil {
 		return "", err
 	}
-	// A replaced map that held its pages inside returns with them when the
-	// swap fails: the pages are then in neither the new map nor the folder.
-	if prior, err := os.ReadFile(target); overwrite && err == nil {
-		if _, held, _ := alm.TextsOf(prior); held {
+	if overwrite {
+		prior, err := os.ReadFile(target)
+		if err == nil {
 			set.Files[0].Overwrite, set.Files[0].Seen, set.Files[0].Prior = hostfile.Backup, hostfile.SeenPresent, prior
+			set.Words.Restore = "restore %s from %s: %v"
+		} else if errors.Is(err, os.ErrNotExist) {
+			set.Files[0].Seen = hostfile.SeenAbsent
+		} else {
+			return "", err
 		}
 	}
 	pagesRow := hostfile.File{Path: folder, Folder: stage}
 	if overwrite && existing != nil {
-		pagesRow.Backup = folder + ".old"
-		pagesRow.Stale = true
+		pagesRow.Backup = filepath.Join(swap, "prior")
+		set.Words.RestoreFolder = "replace pages: %v, prior folder retained at %s: %v"
 	}
 	set.Files = append(set.Files, pagesRow)
 	if _, err := hostfile.Commit(set); err != nil {

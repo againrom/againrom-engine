@@ -558,6 +558,7 @@ func (s *mapInspectionEdits) saveProject(alone bool) (string, error) {
 		return "", err
 	}
 	s.joinMod()
+	s.returnDrafts(nil, mod.LayoutChange{}, m.dir, m.dir, m)
 	s.followFile(filepath.Join(m.dir, filepath.FromSlash(e.Map)))
 	s.saved, s.savedInside = s.model.Bytes(), s.TextsInside()
 	if s.MapDirty() {

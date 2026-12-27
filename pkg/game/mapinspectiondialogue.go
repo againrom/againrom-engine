@@ -109,6 +109,18 @@ func (s *mapInspectionEdits) openDialogues(w *editorWorkspaceState, source strin
 	}
 }
 
+func changedDialogues(saved, held map[string][]byte) map[string][]byte {
+	talks := map[string][]byte{}
+	for name := range saved {
+		talks[name] = nil
+	}
+	maps.Copy(talks, held)
+	maps.DeleteFunc(talks, func(name string, b []byte) bool {
+		return bytes.Equal(b, saved[name]) && (b == nil) == (saved[name] == nil)
+	})
+	return talks
+}
+
 // dialogueHeld is the dialogues a read or a write sees: the stage's while a
 // change is under way, else the workspace's.
 func (s *mapInspectionEdits) dialogueHeld() map[string][]byte {

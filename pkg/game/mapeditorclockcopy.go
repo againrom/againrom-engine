@@ -321,19 +321,24 @@ func (x *MapInspector) noteDisk(path string, b []byte) {
 
 // keepLooseFile is keepDiskFiles for a map file outside the open mod that is
 // about to take b.
-func (x *MapInspector) keepLooseFile(path string, b []byte) (map[string]string, func(), error) {
+func (x *MapInspector) keepLooseFile(path string, b []byte, baseline ...[]byte) (map[string]string, func(), error) {
 	none := func() {}
 	abs, key, ok := diskKey(path)
 	if !ok || x.mod != nil && x.mod.pathIn(abs) != "" {
 		return nil, none, nil
 	}
 	prior, known := x.disk[key]
-	if !known {
+	if len(baseline) != 0 {
+		prior, known = sha256.Sum256(baseline[0]), baseline[0] != nil
+	} else if !known {
 		return nil, none, nil
 	}
 	name := filepath.Base(abs)
 	// A loose save replaces its file even when this map still matches the
 	// bytes the editor read on opening it.
-	m := &editorMod{dir: filepath.Dir(abs), snapshot: map[string][sha256.Size]byte{namefold.ModTree(name): prior}}
+	m := &editorMod{dir: filepath.Dir(abs), snapshot: map[string][sha256.Size]byte{}}
+	if known {
+		m.snapshot[namefold.ModTree(name)] = prior
+	}
 	return m.keepDiskFiles(map[string][]byte{name: b}, false)
 }

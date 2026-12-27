@@ -223,11 +223,18 @@ func TestEditorModMissionOrderAndHistorySurviveMapSwitches(t *testing.T) {
 	if err := workspaceField(e, "package", 8, "73"); err != nil {
 		t.Fatal(err)
 	}
+	title := first.workspace.Package.Title
+	if _, err := first.SetWorkspaceField("package", "title", "New title"); err != nil {
+		t.Fatal(err)
+	}
 	if err := workspaceField(e, "package", 9, "2"); err != nil {
 		t.Fatal(err)
 	}
 	if e.Document().Edits != s || e.OpenMapCount() != 2 {
 		t.Fatal("the second mission opened a second tab of its map")
+	}
+	if _, err := s.SetWorkspaceField("package", "author", "Other tab"); err != nil {
+		t.Fatal(err)
 	}
 	if !e.Dirty() || s.workspace.Project.Missions[0].Gold != 73 {
 		t.Fatal("switch hid a pending edit")
@@ -237,6 +244,15 @@ func TestEditorModMissionOrderAndHistorySurviveMapSwitches(t *testing.T) {
 	}
 	if e.Document().Edits != first {
 		t.Fatal("the first mission's tab was not shown again")
+	}
+	if _, err := first.Undo(); err != nil || first.workspace.Package.Title != title || first.workspace.Package.Manifest.Title != title || first.workspace.Package.Manifest.Author != "Other tab" {
+		t.Fatal("Undo lost the title step after switching tabs", err)
+	}
+	if _, err := first.Redo(); err != nil || first.workspace.Package.Title != "New title" {
+		t.Fatal("Redo lost the title step", err)
+	}
+	if _, err := first.Undo(); err != nil {
+		t.Fatal(err)
 	}
 	if err := e.Key("undo"); err != nil {
 		t.Fatal(err)

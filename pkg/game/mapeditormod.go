@@ -400,13 +400,7 @@ func (s *mapInspectionEdits) takeBackPages(d *editorModDocument, saved *editorWo
 	if labels := mod.MapLabelFile(m.Map); d.Files[labels] == nil && !maps.Equal(s.workspace.Variables, saved.Variables) {
 		d.Files[labels] = encodeMapLabels(s.workspace.Variables)
 	}
-	talks := map[string][]byte{}
-	for name := range saved.Dialogues {
-		talks[name] = nil
-	}
-	maps.Copy(talks, s.workspace.Dialogues)
-	maps.DeleteFunc(talks, func(name string, b []byte) bool { return bytes.Equal(b, saved.Dialogues[name]) })
-	s.syncDialogueDrafts(d, mod.MissionPlace{Map: m.Map}.Dialogs(), talks)
+	s.syncDialogueDrafts(d, mod.MissionPlace{Map: m.Map}.Dialogs(), changedDialogues(saved.Dialogues, s.workspace.Dialogues))
 	lang := s.inspector.pageLanguage()
 	for name, was := range saved.Pages {
 		b, ok := s.workspace.Pages[name]

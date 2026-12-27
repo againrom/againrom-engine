@@ -194,7 +194,10 @@ func (e *MapEditor) openModMode() {
 		host.ShowModThing(ModMissionsPage, "") // the open map's settings
 	}
 	e.leave(leaveDrag | leavePick | leaveReport)
-	e.message, e.modConfirm = "", ""
+	if e.modConfirm != "" {
+		e.dismissModQuestion()
+	}
+	e.message = ""
 	e.selectWindow(&modWindowRow)
 	e.objectHidden = false
 	if !e.modMode() {

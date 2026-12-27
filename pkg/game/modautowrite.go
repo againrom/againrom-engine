@@ -126,7 +126,7 @@ func (s *mapInspectionEdits) unpackBeside() error {
 		return err
 	}
 	s.joinMod()
-	s.returnDrafts(nil, mod.LayoutChange{}, old.dir, target)
+	s.returnDrafts(nil, mod.LayoutChange{}, old.dir, target, old)
 	if had {
 		x.mod.selected = entry.RowID()
 		if _, ok := x.mod.entryFor(s.source); !ok && entry.Map != "" {

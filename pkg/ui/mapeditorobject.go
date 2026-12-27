@@ -1600,9 +1600,11 @@ func (e *MapEditor) closeObject() {
 	if e.windowRules().scope != nil {
 		e.obj.doc = nil
 	}
+	if e.modConfirm != "" {
+		e.dismissModQuestion()
+	}
 	e.selectWindow(&objectWindowRow)
 	e.graphLink = false
-	e.modConfirm = ""
 	e.messagePage, e.dialog = 0, nil
 	e.objectHidden, e.unitSummaryOpen = true, false
 	e.obj.open, e.obj.focus, e.obj.messageGrid = -1, -1, 0

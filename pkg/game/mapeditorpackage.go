@@ -396,6 +396,7 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 	s.restoreSection(w)
 	s.model, s.source, s.workspace, s.textsInside, s.savedInside = next.model, source, w, next.textsInside, next.savedInside
 	s.saved = next.saved
+	s.savedWorkspace = textsOf(s.savedWorkspace, next.savedWorkspace)
 	s.eventBase, s.eventNote = next.eventBase, next.eventNote
 	s.workspaceImage = workspaceBytes(w)
 	s.refreshModSelection(true)
@@ -405,7 +406,6 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 
 type packageSaveOptions struct {
 	manifestOnly bool
-	publish      bool
 	moved        *mod.LayoutChange // takes the move the save made of the mod's files
 	alone        bool              // the save is of the open map: what the mod's rows lack is not said
 	// save is a Save of the user's: no check of the mod is asked, and what the
@@ -565,13 +565,9 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	var layout mod.LayoutChange
 	var held map[string][]byte
 	var whole, rowsLeft *editorWorkspaceState
-	publishing := false
 	defer func() {
 		if whole != nil {
 			s.workspace = whole
-		}
-		if publishing && !errors.As(said, new(packageRefusal)) {
-			target, said = s.settleSave(target, said)
 		}
 	}()
 	switch {
@@ -664,7 +660,7 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	wrote := map[string][]byte{}
 	plan := missionPackagePlan{Check: x.admitMissionPackage, Expected: missions, Word: x.word, Owned: true, Wrote: func(files map[string][]byte) { wrote = files }}
 	plan.Unchecked = opts.save
-	if opts.save || opts.publish {
+	if opts.save {
 		plan.Kept = func(rel, copy string) {
 			problems = append(problems, s.noteDiskCopy(rel, copy))
 		}
@@ -672,14 +668,9 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	if s.workspace.Project != nil {
 		plan.Source = s.retainedSource(folder)
 	}
-	from := folder
+	from, prior := folder, x.mod
 	if x.mod != nil {
 		from = x.mod.dir
-	}
-	if opts.publish {
-		plan.Check = x.admitPublishDraft
-		s.startSave()
-		s.savedWhole, publishing = true, true
 	}
 	if err := x.writeEditorProject(folder, p.ID, old, files, plan, plan.Source == folder || len(old) > 0); err != nil {
 		return "", err
@@ -743,7 +734,7 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	if outside {
 		s.savedWorkspace = textsOf(s.workspaceImage, texts)
 	}
-	s.returnDrafts(held, layout, from, folder)
+	s.returnDrafts(held, layout, from, folder, prior)
 	if opts.moved != nil {
 		*opts.moved = layout
 	}

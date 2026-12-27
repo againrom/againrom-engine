@@ -393,21 +393,22 @@ page does with the chosen spell: `table.KEY` opens a table, `table.step` with a 
 with the mod and in the game where the entry is a factor.
 
 `import_mod_rows` takes `from_mod` (another mod's folder), `page` (`items`, `spells`, `towns`, `bodies`,
-`companions`, `settings`, `speakers`, `globals`), `keys` (row keys of that page in `from_mod`, as
+`companions`, `settings`, `speakers`, `dolls`, `globals`), `keys` (row keys of that page in `from_mod`, as
 `read` lists them there) and optional `rename` (an object, row key of `from_mod` to key here),
 `replace` and `dry`. The other mod is read as `diff_mods` reads it; each row becomes one row of the page's
 whole write, as `set` writes it, so the call is one edit and one Undo step. A new row is made by the
-page's add field (the armour's stand-in, the weapon's base, the body's or speaker's picture), which makes its
+page's add field (a treasure sprite or the picture of a body or speaker), which makes its
 key here, then its fields are set in the page's order; a row every mod's page shows (`spell.NAME`,
 `global.all`, `town.ID`) is written over the open mod's row of that key. A choice is written by its label;
-a choice naming another row of the page (a material's weapon) names that row's copy when `keys` holds it,
+a choice naming another row of the page names that row's copy when `keys` holds it,
 else the open mod's row of the key `rename` gives or of the same key. A picture comes from `from_mod`'s
 folder through the page's import (a packed `from_mod` with a picture is refused); a text comes in every
 language through the row's text fields, under a key the page makes. `rename` gives a copied global or body
 its name here, puts a copied row every mod shows over another row, or points a choice at a row of the open
-mod. A row arrives as the game reads it: the lines the page shows but does not offer are copied
+mod. On Items only `treasure` rows can be copied. Two source rows cannot write the same destination key.
+A spell with an empty icon, cast or burst field clears that override. The import copies the following read-only fields
 (`cast_row`, `burst_row` and `imported` of a spell, `moveticks`, `attackticks` and `idleticks` of a body
-whose frames differ), and a row that is off (an armour, weapon or change showing `state`, a town showing
+whose frames differ), and a row that is off (a treasure showing `state`, a town showing
 `on`) arrives off; a town here that is off is switched on before a copied town that is on is written. A
 picture one write names twice is imported once. The result's `rows` maps each key of `from_mod` to its key here; `files` (`row`, `field`, `file`),
 `texts` and `renames` list what came. `dry: true` answers the same lists with `rows` as the planned writes

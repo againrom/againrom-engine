@@ -32,17 +32,22 @@ type rowsPlan struct {
 }
 
 func importModRowsCommand() editorCommand {
-	var pages []string
+	var pages, listed []string
 	for _, p := range modRowPages {
 		if len(modRowCopies[p.Scope]) > 0 {
 			pages = append(pages, p.Name())
+			var kinds []string
+			for _, c := range modRowCopies[p.Scope] {
+				kinds = append(kinds, c.Kind)
+			}
+			listed = append(listed, p.Name()+" ("+strings.Join(kinds, ", ")+")")
 		}
 	}
 	return windowCommand("import_mod_rows", "Copy rows of a page of another mod into the open mod as one edit and one undo step, each row through the page's own write as set writes it: a new row by the page's add field, which makes its key here (the result's rows map each key of from_mod to its key here), then its fields; a row every mod's page shows (a spell, a town) is written over the open mod's row of that key. "+
 		"Pictures the rows name are imported from from_mod's folder as set imports a file; one under a name the open mod holds already refuses unless replace is true. Texts come in every language through the row's text fields, under keys the page makes. "+
 		"A choice naming another row of the page follows that row's key here when the call copies it; else it names the open mod's row of the key rename gives, or of the same key, and a row the open mod does not hold refuses, naming it. A row the page refuses (a name the mod holds already) refuses the call in the page's words and nothing changes: import_mod_rows changed nothing: <reason>. "+
 		"A row arrives as the game reads it: the lines the game reads that the page shows but does not offer (a spell's cast_row, burst_row and imported, a body's frame times) are copied, a row that is off arrives off, and a row showing any other such line (kept: keys of the file the page cannot write) refuses the call, naming the row and the line; dry refuses the same. "+
-		"Pages and kinds of row copied: items (item, weapon, change, material), spells (spell, global), towns (town), bodies (body), companions (join), settings (setting), speakers (speaker), globals (global)",
+		"Pages and kinds of row copied: "+strings.Join(listed, ", "),
 		[]commandArg{req("from_mod", textArg("The other mod's folder on the computer")),
 			req("page", textArg("The page, as read names it", pages...)),
 			req("keys", map[string]any{"type": "array", "minItems": 1, "items": textArg("A row key of from_mod's page, as read lists it there"), "description": "The rows to copy"}),
@@ -165,6 +170,7 @@ func (e *MapEditor) importPlan(p ModRowPage, from ModFolderData, a rowsImport) (
 	for i, c := range picked {
 		order[c.row.key] = i + 1
 	}
+	seen := map[string]bool{}
 	for _, it := range picked {
 		r, c := it.row, copies[it.copy]
 		w := ModPageRow{Add: c.Add}
@@ -176,6 +182,9 @@ func (e *MapEditor) importPlan(p ModRowPage, from ModFolderData, a rowsImport) (
 			}
 		case renamed && c.Key == "":
 			return plan, words.Refuse("editor.refusal.row_page_makes_key", r.key, p.Name(), c.Kind)
+		}
+		if err := admitRowKey(seen, w.Key); err != nil {
+			return plan, err
 		}
 		off := false
 		for _, f := range r.fields {
@@ -199,6 +208,9 @@ func (e *MapEditor) importPlan(p ModRowPage, from ModFolderData, a rowsImport) (
 			}
 			if slices.Contains(c.Pictures, f.key) {
 				if value == "" {
+					if c.Add == "" {
+						w.Fields = append(w.Fields, ModField{Key: f.key})
+					}
 					continue
 				}
 				if from.Dir == "" {

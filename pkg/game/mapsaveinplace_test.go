@@ -139,6 +139,13 @@ func TestSaveInPlaceRewritesOwnTextsFolderOnly(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(folder, "stale.txt"), []byte("stale"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	backup := filepath.Join(folder+".old", "translation")
+	if err := os.Mkdir(filepath.Dir(backup), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(backup, []byte("keep"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	pages := map[string][]byte{"title.txt": []byte("fresh")}
 	if _, err := writeEditedMapPages("", path, path, []byte("new"), mapCompanions{pages: pages, own: true}, "en", true); err != nil {
 		t.Fatal(err)
@@ -149,8 +156,15 @@ func TestSaveInPlaceRewritesOwnTextsFolderOnly(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(folder, "stale.txt")); err == nil {
 		t.Fatal("stale page kept")
 	}
-	if _, err := os.Stat(folder + ".old"); err == nil {
-		t.Fatal("backup folder left")
+	if err := checkWritten(backup, []byte("keep")); err != nil {
+		t.Fatal(err)
+	}
+	drafts := filepath.Join(folder, "en", "drafts")
+	if err := os.MkdirAll(drafts, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := readPageTree(dir, "map.text", map[string][]byte{}, true, "en"); err == nil {
+		t.Fatal("strict export skipped nested drafts")
 	}
 	if b, _ := os.ReadFile(path); string(b) != "new" {
 		t.Fatalf("map %q", b)

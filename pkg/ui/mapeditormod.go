@@ -486,13 +486,20 @@ func (e *MapEditor) modSaveState() string {
 	return ""
 }
 
+func (e *MapEditor) dismissModQuestion() {
+	if e.modConfirm == ModAssetReplaceKey {
+		_, _ = e.setMapField(mapField{Scope: "package", Key: e.modConfirm})
+	}
+	e.modConfirm, e.modStatus = "", ""
+	e.modConfirmRows, e.modConfirmScope, e.modConfirmMission = nil, "", ""
+}
+
 func (e *MapEditor) modButton(n int) error {
 	if e.modConfirm != "" {
 		if n == 0 {
 			return e.modAction(e.modConfirm, "confirmed")
 		} else {
-			e.modConfirm = ""
-			e.modStatus = ""
+			e.dismissModQuestion()
 			e.obj.focus = 0
 		}
 		return nil
@@ -681,8 +688,7 @@ func (e *MapEditor) modKey(key string) (bool, error) {
 		case "enter":
 			return true, e.modButton(max(0, min(1, o.focus-len(o.fields))))
 		case "escape":
-			e.modConfirm, e.modStatus = "", ""
-			o.focus = 0
+			return true, e.modButton(1)
 		}
 		return true, nil
 	}
@@ -822,12 +828,6 @@ func (e *MapEditor) modKey(key string) (bool, error) {
 	case "escape":
 		if e.treeTyping() {
 			e.tree.search, e.tree.typing = "", false
-			return true, nil
-		}
-		if e.modConfirm != "" {
-			e.modConfirm = ""
-			e.modStatus = ""
-			o.focus = 0
 			return true, nil
 		}
 		if e.dropdownOpen() {

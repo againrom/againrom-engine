@@ -373,6 +373,16 @@ type modPageWrite struct {
 	retry             string
 }
 
+func admitRowKey(seen map[string]bool, key string) error {
+	if key != "" {
+		if seen[key] {
+			return words.Refuse("editor.refusal.row_named_twice", key)
+		}
+		seen[key] = true
+	}
+	return nil
+}
+
 // decodeWritePage checks rows against the page as the read gives it: a row
 // key once. Admit checks the add control and each row field
 // against the draft at its edit, after earlier choices have taken effect.
@@ -393,10 +403,10 @@ func (e *MapEditor) decodeWritePage(p ModRowPage, a modPageWrite) (modPageWrite,
 			return modPageWrite{}, words.Refuse("editor.refusal.new_row_removed_call", i+1, r.Add)
 		case r.Key != "" && r.Value != "":
 			return modPageWrite{}, words.Refuse("editor.refusal.row_takes_no_value", r.Key)
-		case seen[r.Key]:
-			return modPageWrite{}, words.Refuse("editor.refusal.row_named_twice", r.Key)
 		}
-		seen[r.Key] = r.Key != ""
+		if err := admitRowKey(seen, r.Key); err != nil {
+			return modPageWrite{}, err
+		}
 		if r.Key != "" && !slices.ContainsFunc(rows, func(row modPageRow) bool { return row.key == r.Key }) {
 			return modPageWrite{}, missingRow(a.base, r.Key, rows)
 		}

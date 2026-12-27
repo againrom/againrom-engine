@@ -8,26 +8,14 @@ import (
 	"strings"
 
 	"againrom/pkg/mod"
-	"againrom/pkg/modrt"
 	"againrom/pkg/ui"
 )
-
-func (x *MapInspector) admitPublishDraft(result modrt.Result) error {
-	if len(result.Ordered) == 1 && len(result.Ordered[0].Manifest.Requires) != 0 {
-		var err error
-		result, err = x.loadProject(result.Ordered[0], x.archives.BaseID(), false)
-		if err != nil {
-			return err
-		}
-	}
-	return x.admitMissionPackage(result)
-}
 
 func (s *mapInspectionEdits) publishEditorMod(action, value string) (err error) {
 	x, saved := s.inspector, false
 	defer func() {
 		var confirmation *ui.WorkspaceConfirmation
-		if err != nil && !errors.As(err, &confirmation) && x.mod != nil && !x.mod.packed && (saved || !s.Dirty()) {
+		if err != nil && !errors.As(err, &confirmation) && x.mod != nil && !x.mod.packed && (saved || !s.anyDirty()) {
 			err = fmt.Errorf("%s %s: %w", x.word("editor.mod.savecomplete"), x.word("editor.mod.publishfailed"), err)
 		}
 	}()
@@ -65,14 +53,27 @@ func (s *mapInspectionEdits) publishEditorMod(action, value string) (err error) 
 	if s.workspace.Project == nil || s.looseMap() {
 		return wordErr("editor.mod.err.addmap")
 	}
-	if s.Dirty() {
+	if s.anyDirty() {
 		if action != "publish-save" || value != "confirmed" {
 			return &ui.WorkspaceConfirmation{Action: "publish-save", Message: x.word("editor.mod.asksave"), Confirm: x.word("editor.mod.savepublish")}
 		}
-		if _, err := s.saveWorkspacePackage(x.mod.dir, packageSaveOptions{publish: true}); err != nil {
+		if _, err := s.saveWholeMod(nil); err != nil {
 			return err
 		}
+		if len(s.left) != 0 || !s.savedWhole || s.anyDirty() {
+			why := x.word("editor.mod.unsaved")
+			if len(s.left) != 0 {
+				why = s.left[0].Why
+			}
+			if s.leftCopy != "" {
+				return &ui.RecoveredSave{Copy: s.leftCopy, Text: fmt.Sprintf(x.word("editor.save.recovered"), why, s.leftCopy)}
+			}
+			return errors.New(why)
+		}
 		saved = true
+		if hasError(s.saveProblems) {
+			return s.loaderRefusal(s.saveProblems)
+		}
 	}
 	entries, err := mod.Resolve(filepath.Dir(x.mod.dir), []string{x.mod.id})
 	if err != nil {

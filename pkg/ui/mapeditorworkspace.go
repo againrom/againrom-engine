@@ -350,7 +350,7 @@ func (e *MapEditor) turnModPage(n int) bool {
 		n = (slices.Index(pages, e.modPage) + 1) % len(pages)
 	}
 	if e.modConfirm != "" {
-		e.modConfirm, e.modStatus = "", ""
+		e.dismissModQuestion()
 	}
 	if n < len(pages) && e.applyModField() == nil {
 		e.showModPage(pages[n])

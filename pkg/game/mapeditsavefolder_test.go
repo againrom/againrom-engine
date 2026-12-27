@@ -153,6 +153,37 @@ func TestSaveAsBesideTheSourceKeepsItsDialogue(t *testing.T) {
 	}
 }
 
+func TestSaveProtectsOutsideDialogueEdits(t *testing.T) {
+	f := newSaveFolderFixture(t, "")
+	s := f.edits
+	edit := func(text string) {
+		t.Helper()
+		d := ui.DialogueData{Nodes: []ui.DialogueNodeData{{ID: 1, Name: "start", Text: bothLanguages(text)}}}
+		if _, err := s.WriteDialogue("intro", d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	edit("First.")
+	target, err := s.SaveAs(filepath.Join(f.maps, "one.almx"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := dialogueFile(target, "intro")
+	outside := bytes.ReplaceAll(s.dialogueHeld()["intro"], []byte("First."), []byte("Outside."))
+	writeTestPlayInput(t, file, outside)
+	if _, err := s.SaveInPlace(); err != nil || checkWritten(file, outside) != nil {
+		t.Fatal("untouched dialogue replaced", err)
+	}
+	edit("Second.")
+	if _, err := s.SaveInPlace(); err != nil {
+		t.Fatal(err)
+	}
+	copies, err := filepath.Glob(file + ".disk-*")
+	if err != nil || len(copies) != 1 || checkWritten(copies[0], outside) != nil || checkWritten(file, s.dialogueHeld()["intro"]) != nil {
+		t.Fatalf("dialogue conflict: %v, %v", copies, err)
+	}
+}
+
 // Every other folder in the install stays refused, with nothing written there
 // but the recovery copy in the maps folder and no install file changed: the install, the profile beside the maps folder, the
 // saves folder and a folder the install holds.

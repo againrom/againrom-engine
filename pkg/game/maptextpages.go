@@ -109,6 +109,11 @@ func (s *mapInspectionEdits) exportPageTree(folder string, recorded []string) (m
 			files[lang+"/"+name] = bytes.Clone(b)
 		}
 	}
+	s.removedPages(&saved, func(local string, was []byte) {
+		if bytes.Equal(files[local], was) {
+			delete(files, local)
+		}
+	})
 	// A names page undone since the last save stays as an empty file, so the
 	// one on disk loses its lines.
 	for _, row := range placedNameRows {
@@ -123,6 +128,14 @@ func (s *mapInspectionEdits) exportPageTree(folder string, recorded []string) (m
 		}
 	}
 	return files, nil
+}
+
+func (s *mapInspectionEdits) removedPages(saved *editorWorkspaceState, remove func(string, []byte)) {
+	for name, was := range saved.ownPages() {
+		if _, held := s.workspace.Pages[name]; !held && !placedNamePage(name) && missionPageName(name) {
+			remove(s.inspector.pageLanguage()+"/"+name, was)
+		}
+	}
 }
 
 func pageTreeName(name string) bool {
@@ -142,6 +155,9 @@ func readPageTree(dir, root string, files map[string][]byte, strict bool, lang s
 		count := 0
 		for _, e := range entries {
 			if e.IsDir() {
+				if strict && (prefix != "" || !locale.Known(e.Name())) {
+					return nil, fmt.Errorf(words.For(lang).Text("editor.pages.invalid"), filepath.Join(dir, filepath.FromSlash(relative), e.Name()))
+				}
 				continue
 			}
 			name := prefix + e.Name()

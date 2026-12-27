@@ -130,6 +130,22 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] Saving one map keeps a copy of outside changes when you later save another open map over them.
+- [BASE] Save As leaves another open map alone even if its file has moved.
+- [BASE] Undo and Redo work on the mod title after switching maps and keep changes to other fields.
+- [BASE] Saving one map starts a recovery copy for unsaved work in the other tabs, even before the first timed copy.
+- [ROM1] Publishing saves changes in all open maps before building the mod archive.
+- [ROM1] Publishing a mod with dependencies checks new mission reports against the dialogues you just saved.
+- [ROM1] Saving a map leaves untouched dialogues alone and keeps a copy if you and someone else edited the same dialogue.
+- [ROM1] Cancelling a picture replacement discards the crop so you can choose a fresh one.
+- [ROM1] The picture list shows the new image even when a replacement PNG has the same size.
+- [ROM1] Undoing a new event page and saving removes the page from the map folder.
+- [ROM1] Undoing a saved text change in a mod marks the map as changed and asks you to save before closing.
+- [ROM1] Saving map texts leaves existing backup folders and nested translation folders alone.
+- [ROM1] If replacing the text folder fails, the editor restores the previous map or keeps its backup.
+- [ROM1] Copying a spell without a custom icon clears the old custom icon at its destination.
+- [ROM1] The import help lists the kinds of items you can copy.
+- [ROM1] Importing two entries under the same new name reports the conflict before either is written.
 - [ROM2] The add_stock command accepts a building index to add shop stock or an inn offer.
 - [BASE] When choice lists overlap, clicking selects from the list drawn on top.
 - [BASE] Unit cards compare the full game values with the map, even when the display shortens a large number.

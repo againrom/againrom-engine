@@ -110,6 +110,7 @@ type editorWorkspaceState struct {
 
 type editorWorkspaceSnapshot struct {
 	workspace *editorWorkspaceState
+	departed  *editorWorkspaceState
 	model     *mapedit.Editor
 	source    string
 	// carried is the edits' carry count the step was recorded under.
@@ -421,13 +422,22 @@ func (s *mapInspectionEdits) travelWorkspace(undo bool) (*ui.InspectionDocument,
 		// A step that changes which map these edits hold comes back whole:
 		// its own map's part is no part of the map held now.
 		if sameSaveName(last.source, s.source) {
-			last.workspace = s.carriedOver(last.workspace)
+			last.workspace = s.carriedOver(last.workspace, last.departed)
 		} else {
 			last.workspace = s.wholeStep(last.workspace)
 		}
 	}
 	trial := *s
 	trial.workspace, trial.model, trial.source = last.workspace, last.model, last.source
+	if trial.project0() != nil && sameSaveName(last.source, s.source) {
+		var saved editorWorkspaceState
+		decodeWorkspace(s.savedWorkspace, &saved)
+		if !sameTexts(trial.workspace, &saved) {
+			last.workspace = cloneWorkspace(last.workspace)
+			trial.workspace = last.workspace
+			trial.takeBackPages(last.workspace.Project, &saved)
+		}
+	}
 	oldMod := s.inspector.mod
 	if !bytes.Equal(s.workspace.contextDraft(), last.workspace.contextDraft()) {
 		if err := s.draftModContext(last.workspace); err != nil {

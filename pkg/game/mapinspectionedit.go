@@ -1614,6 +1614,26 @@ func (s *mapInspectionEdits) writeEdited(path string, b []byte, c *mapCompanions
 			drop()
 			return "", err
 		}
+		if c != nil && sameSaveFile(path, s.source) {
+			var saved editorWorkspaceState
+			decodeWorkspace(s.savedWorkspace, &saved)
+			c.dialogues = changedDialogues(saved.Dialogues, c.dialogues)
+			for _, name := range slices.Sorted(maps.Keys(c.dialogues)) {
+				if !mod.ValidDialogueName(name) {
+					continue
+				}
+				file := dialogueFile(path, name)
+				kept, undo, err := x.keepLooseFile(file, c.dialogues[name], saved.Dialogues[name])
+				if err != nil {
+					undo()
+					drop()
+					return "", err
+				}
+				for rel, copy := range kept {
+					s.diskKept += x.diskCopyNote(rel, copy) + " "
+				}
+			}
+		}
 	default:
 		var err error
 		if drop, err = s.setTextsAside(path, grants...); err != nil {
@@ -1628,12 +1648,18 @@ func (s *mapInspectionEdits) writeEdited(path string, b []byte, c *mapCompanions
 		target, err = writeEditedMap(root, s.source, path, b, overwrite, grants...)
 	}
 	if target == "" {
+		for name, copy := range copies {
+			if prior, readErr := os.ReadFile(copy); readErr != nil || checkWritten(path, prior) != nil {
+				s.diskKept = x.diskCopyNote(name, copy)
+				return "", err
+			}
+		}
 		drop()
 		return "", err
 	}
 	x.noteDisk(target, b)
 	for name, copy := range copies {
-		s.diskKept = x.diskCopyNote(name, copy)
+		s.diskKept += x.diskCopyNote(name, copy)
 	}
 	return target, err
 }
@@ -1694,6 +1720,15 @@ func (s *mapInspectionEdits) pagesOverFolder(path string, c *mapCompanions, over
 	}
 	pages := c.pages
 	c.pages = nil
+	if overwrite && s.workspace != nil && sameSaveFile(target, s.source) {
+		var saved editorWorkspaceState
+		decodeWorkspace(s.savedWorkspace, &saved)
+		s.removedPages(&saved, func(local string, was []byte) {
+			if checkWritten(filepath.Join(folder, filepath.FromSlash(local)), was) == nil {
+				pages[local] = nil
+			}
+		})
+	}
 	return writeProjectCopy(folder, pages, grant)
 }
 

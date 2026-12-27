@@ -6,6 +6,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -292,6 +293,12 @@ func (s *mapInspectionEdits) Shown(left ui.InspectionEdits, open []ui.Inspection
 			}
 		}
 	}
+	for _, steps := range [][]editorWorkspaceSnapshot{s.undoWorkspace, s.redoWorkspace} {
+		departed := s.workspace
+		for i := len(steps) - 1; i >= 0 && steps[i].carried == s.carried; i-- {
+			steps[i].departed, departed = departed, steps[i].workspace
+		}
+	}
 	s.carry(p, from.workspace.Package)
 	var saved, base editorWorkspaceState
 	decodeWorkspace(s.savedWorkspace, &saved)
@@ -350,13 +357,47 @@ func (s *mapInspectionEdits) carry(p *editorModDocument, pack editorPackageSpec)
 // project was carried restores: the step's own map, pages and labels, in the
 // project as it stands now with this map's mission row and drafts as the
 // step held them.
-func (s *mapInspectionEdits) carriedOver(step *editorWorkspaceState) *editorWorkspaceState {
+func (s *mapInspectionEdits) carriedOver(step, departed *editorWorkspaceState) *editorWorkspaceState {
 	now := s.project0()
 	if step == nil || step.Project == nil || now == nil {
 		return step
 	}
 	w := cloneWorkspace(step)
 	p := now.clone()
+	pack := s.workspace.Package
+	if departed != nil && departed.Project != nil {
+		for _, k := range mod.ManifestKeys {
+			if k.Edit != mod.EditNone && k.Name != "id" && reflect.DeepEqual(k.Get(pack.Manifest), k.Get(departed.Package.Manifest)) {
+				k.Set(&pack.Manifest, k.Get(w.Package.Manifest))
+			}
+		}
+		if pack.Title == departed.Package.Title {
+			pack.Title = w.Package.Title
+		}
+		left := departed.Project
+		for name, b := range left.Files {
+			current, held := now.Files[name]
+			if held && (current == nil) == (b == nil) && bytes.Equal(current, b) {
+				if prior, ok := step.Project.Files[name]; ok {
+					p.Files[name] = prior
+				} else {
+					delete(p.Files, name)
+				}
+			}
+		}
+		for name, prior := range step.Project.Files {
+			_, was := left.Files[name]
+			if _, held := now.Files[name]; !was && !held {
+				p.Files[name] = prior
+			}
+		}
+		if reflect.DeepEqual(now.Towns, left.Towns) {
+			p.Towns = w.Project.Towns
+		}
+		if reflect.DeepEqual(now.TownRecords, left.TownRecords) {
+			p.TownRecords = w.Project.TownRecords
+		}
+	}
 	for _, name := range s.ownDraftNames(p) {
 		delete(p.Files, name)
 	}
@@ -370,8 +411,9 @@ func (s *mapInspectionEdits) carriedOver(step *editorWorkspaceState) *editorWork
 			}
 		}
 	}
+	s.keepOtherDrafts(p, now)
 	w.Project = p
-	w.Package.ID, w.Package.Title, w.Package.Manifest = s.workspace.Package.ID, s.workspace.Package.Title, mod.CloneManifest(s.workspace.Package.Manifest)
+	w.Package.ID, w.Package.Title, w.Package.Manifest = pack.ID, pack.Title, mod.CloneManifest(pack.Manifest)
 	if p.Selected >= 0 && p.Selected < len(p.Missions) {
 		w.Package = modPackageSpec(p.Missions[p.Selected], w.Package)
 	}
@@ -387,20 +429,22 @@ func (s *mapInspectionEdits) wholeStep(step *editorWorkspaceState) *editorWorksp
 		return step
 	}
 	w := cloneWorkspace(step)
-	p := step.Project.clone()
+	s.keepOtherDrafts(w.Project, now)
+	return w
+}
+
+func (s *mapInspectionEdits) keepOtherDrafts(p, now *editorModDocument) {
 	for _, t := range s.openEdits() {
 		if t == s {
 			continue
 		}
-		for _, name := range t.ownDraftNames(step.Project) {
+		for _, name := range t.ownDraftNames(p) {
 			delete(p.Files, name)
 		}
 		for _, name := range t.ownDraftNames(now) {
 			p.Files[name] = bytes.Clone(now.Files[name])
 		}
 	}
-	w.Project = p
-	return w
 }
 
 // heldDrafts takes the other open maps' drafts out of the project these
@@ -443,7 +487,7 @@ func (s *mapInspectionEdits) MapSource() string { return s.source }
 // the paths the save's move c gave their files. The save of the mod at from
 // went into to: every other open map, and each step of every open map's
 // history, that names a file of from names that file's place in to.
-func (s *mapInspectionEdits) returnDrafts(held map[string][]byte, c mod.LayoutChange, from, to string) {
+func (s *mapInspectionEdits) returnDrafts(held map[string][]byte, c mod.LayoutChange, from, to string, prior *editorMod) {
 	moved := func(name string) string {
 		for _, mv := range c.Moves {
 			if namefold.ModTree(name) == namefold.ModTree(mv.From) {
@@ -451,6 +495,17 @@ func (s *mapInspectionEdits) returnDrafts(held map[string][]byte, c mod.LayoutCh
 			}
 		}
 		return name
+	}
+	retain := func(name string) {
+		if prior == nil || name == "" {
+			return
+		}
+		key := namefold.ModTree(moved(name))
+		if sum, seen := prior.snapshot[namefold.ModTree(name)]; seen {
+			s.inspector.mod.snapshot[key] = sum
+		} else {
+			delete(s.inspector.mod.snapshot, key)
+		}
 	}
 	follow := func(path string) string {
 		rel, err := filepath.Rel(from, path)
@@ -461,6 +516,7 @@ func (s *mapInspectionEdits) returnDrafts(held map[string][]byte, c mod.LayoutCh
 	}
 	for _, t := range s.openEdits() {
 		if t != s {
+			retain(prior.pathIn(t.source))
 			t.source = follow(t.source)
 		}
 		for _, history := range [][]editorWorkspaceSnapshot{t.undoWorkspace, t.redoWorkspace} {
@@ -473,6 +529,7 @@ func (s *mapInspectionEdits) returnDrafts(held map[string][]byte, c mod.LayoutCh
 		return
 	}
 	for name, b := range held {
+		retain(name)
 		s.workspace.Project.Files[moved(name)] = b
 	}
 	s.workspaceImage = workspaceBytes(s.workspace)

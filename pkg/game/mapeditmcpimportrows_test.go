@@ -114,6 +114,28 @@ func spellsImport(t *testing.T, edit func(r *mod.SpellRow)) (h modHarness, from,
 	return modFieldsMod(t, install), src.dir, name
 }
 
+func TestImportModRowsRefusesTwoSpellsAtOneKey(t *testing.T) {
+	h, from, name := spellsImport(t, func(*mod.SpellRow) {})
+	g := mapload.SpellGameOf(h.x.contextBase().table)
+	for _, other := range rules.SpellCatalog() {
+		if _, ok := rules.SpellNumber(g, other); !ok || other == name {
+			continue
+		}
+		first, second := "spell."+name, "spell."+other
+		for _, dry := range []bool{true, false} {
+			leavesModAsIs(t, importRows{h, from}, func() {
+				msg := toolError(t, h.tool("import_mod_rows", map[string]any{"from_mod": from, "page": "spells",
+					"keys": []string{first, second}, "rename": map[string]string{first: second}, "dry": dry}))
+				if !strings.Contains(msg, second) || !strings.Contains(msg, "twice") {
+					t.Fatal(msg)
+				}
+			})
+		}
+		return
+	}
+	t.Fatal("no second spell")
+}
+
 // A spell's sheet rows and its imported mark, which the page shows as
 // lines, arrive with its pictures.
 func TestImportModRowsCarriesASpellsSheetRowsAndImportedMark(t *testing.T) {
@@ -121,6 +143,8 @@ func TestImportModRowsCarriesASpellsSheetRowsAndImportedMark(t *testing.T) {
 		r.CastRow, r.BurstRow = mod.NewSpellSheet(1, 1, 20, 22, 1, 0), mod.NewSpellSheet(1, 16, 64, 64, 0, 0)
 		r.Imported = mod.SpellBool{Set: true, Val: true}
 	})
+	icon := spellPicturePNG(t, 36, 36, color.RGBA{R: 0xd0, A: 0xff})
+	h.must("set", map[string]any{"at": "mod/spells", "rows": []any{row("spell."+name, "icon", hostFile(t, "Pic.png", icon))}})
 	h.must("import_mod_rows", map[string]any{"from_mod": from, "page": "spells", "keys": []string{"spell." + name}})
 	s := h.edits()
 	d, err := s.heldRows(s.workspace.Project, nil, mod.SpellsFile)
@@ -132,6 +156,9 @@ func TestImportModRowsCarriesASpellsSheetRowsAndImportedMark(t *testing.T) {
 		t.Fatal("the spell did not arrive")
 	}
 	r := d.Spells.Rows[i]
+	if r.Icon.Set || r.Icon.Path != "" {
+		t.Fatalf("the destination icon survived: %+v", r.Icon)
+	}
 	sheet := func(s *mod.SpellSheet) []int32 {
 		var out []int32
 		for _, v := range s.Ints() {

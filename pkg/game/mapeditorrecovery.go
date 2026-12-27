@@ -51,7 +51,7 @@ func (s *mapInspectionEdits) settleSave(target string, err error) (string, error
 	if err == nil && left == nil {
 		if !s.anyDirty() {
 			x.dropRecovery()
-		} else if x.recovery != "" {
+		} else {
 			// What this save wrote is newer than the copy of the rest, and
 			// the next start passes over such a copy: it is written again.
 			x.awaitCopy()
@@ -124,7 +124,7 @@ func (s *mapInspectionEdits) writtenParts(target string) (parts []ui.SavedPart) 
 // anyDirty reports unsaved work in any open map or in the mod.
 func (s *mapInspectionEdits) anyDirty() bool {
 	for _, t := range s.openEdits() {
-		if t.Dirty() || t.MapDirty() {
+		if t == s && t.Dirty() || t.MapDirty() {
 			return true
 		}
 	}

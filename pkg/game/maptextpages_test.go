@@ -51,6 +51,34 @@ func TestMapPagesSaveAsCarriesPages(t *testing.T) {
 	t.Logf("ALM=%d bytes identical; page=%d bytes identical in SaveAs, cold Open and W builder", len(b), len(page))
 }
 
+func TestUndoRemovesTheLastSavedLocalPage(t *testing.T) {
+	_, e := workspaceFixture(t)
+	s := e.Document().Edits.(*mapInspectionEdits)
+	target, err := s.SaveAs(filepath.Join(t.TempDir(), "hill.alm"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const page = "event01.txt"
+	if _, err := s.changeWorkspace(func(w *editorWorkspaceState) error {
+		return s.withPage(w, page, "Hand the letter over.")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(mapTextFolder(target), "en", page)
+	if _, err := s.SaveInPlace(); err != nil || checkWritten(file, s.workspace.Pages[page]) != nil {
+		t.Fatal("page missing before Undo", err)
+	}
+	if _, err := s.travelWorkspace(true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SaveInPlace(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Fatalf("undone page still on disk: %v", err)
+	}
+}
+
 func TestMapPagesSourceOrder(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
 		for _, arm := range []string{"language", "unlanguaged", "absent", "install", "campaign"} {

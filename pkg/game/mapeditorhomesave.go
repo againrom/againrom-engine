@@ -323,10 +323,9 @@ func (s *mapInspectionEdits) newInMod(path string) (string, *replacedMap, error)
 	}
 	rel := s.savePath(x.mod.pathIn(path))
 	at := slices.IndexFunc(x.mod.files, func(name string) bool { return namefold.ModTree(name) == namefold.ModTree(rel) })
-	if at < 0 {
-		return rel, nil, nil
+	if at >= 0 {
+		rel = x.mod.files[at] // the rows name the file by its spelling there
 	}
-	rel = x.mod.files[at] // the rows name the file by its spelling there
 	over, err := s.keepReplaced(filepath.Join(x.mod.dir, filepath.FromSlash(rel)), x.modWriteGrants()...)
 	return rel, over, err
 }
