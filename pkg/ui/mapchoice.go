@@ -146,7 +146,6 @@ type mapChoiceState struct {
 	feedClosed    bool
 	seen          map[string]struct{}
 	pendingSelect string
-	pendingStart  string
 }
 
 func (m *mapChoiceState) stopFeed() {
@@ -395,6 +394,7 @@ func (f *flow) chooseMap() {
 	}
 	chosen := f.saves[i].Name
 	if m.game != nil {
+		m.pendingSelect = ""
 		m.game.StartMap(chosen)
 		f.pollMapChoice()
 		return
@@ -462,6 +462,7 @@ func (f *flow) mapChoiceRow(source string) int {
 func (f *flow) followHostMap(source string) {
 	if idx := f.mapChoiceRow(source); idx >= 0 && f.loadList != nil {
 		f.loadList.Select(idx)
+		f.loadUI.choice.pendingSelect = ""
 	}
 }
 
@@ -485,19 +486,6 @@ func (f *flow) appendMapChoiceItems(items []MapChoiceItem) {
 	if wasEmpty && f.msg == w.Empty {
 		f.clearMessage()
 	}
-	if m.pendingSelect != "" {
-		cur := ""
-		if idx := f.loadList.Selection(); idx >= 0 && idx < len(f.saves) {
-			cur = f.saves[idx].Name
-		}
-		if cur != m.pendingStart && m.pendingStart != "" {
-			m.pendingSelect, m.pendingStart = "", ""
-		} else if idx := f.mapChoiceRow(m.pendingSelect); idx >= 0 {
-			f.loadList.Select(idx)
-			m.pendingSelect, m.pendingStart = "", ""
-		}
-	}
-	f.syncMapChoiceIcon()
 }
 
 // drainMapChoiceFeed reads every row ready on the active feed without blocking.
@@ -521,13 +509,19 @@ func (f *flow) drainMapChoiceFeed() {
 		}
 	}
 done:
+	if len(batch) > 0 {
+		f.appendMapChoiceItems(batch)
+	}
+	if m.pendingSelect != "" && f.loadList != nil {
+		picked := f.loadUI.rowPressed || f.loadList.Selection() > 0
+		if picked || len(batch) > 0 && f.loadList.Select(f.mapChoiceRow(m.pendingSelect)) {
+			m.pendingSelect = ""
+		}
+	}
 	if closed {
 		m.stopFeed()
 		m.feedClosed = true
-		m.pendingSelect, m.pendingStart = "", ""
-	}
-	if len(batch) > 0 {
-		f.appendMapChoiceItems(batch)
+		m.pendingSelect = ""
 	}
 	if closed && len(f.saves) == 0 {
 		if msg := f.mapChoiceWords().Empty; msg != f.msg {
@@ -547,6 +541,7 @@ func (f *flow) refreshMapChoiceFeed(feed MapChoiceFeed, selectedSource string) {
 	}
 	m := &f.loadUI.choice
 	m.setFeed(feed)
+	f.loadUI.rowPressed = false
 	items := m.dedupeItems(feed.First)
 	entries, rows := mapChoiceRowsOf(items, 0, f.mapChoiceWords())
 	f.saves = entries
@@ -555,18 +550,12 @@ func (f *flow) refreshMapChoiceFeed(feed MapChoiceFeed, selectedSource string) {
 	} else {
 		f.loadList.SetRows(rows)
 	}
-	want := cmp.Or(selectedSource, kept)
-	if idx := cmp.Or(f.mapChoiceRow(selectedSource)+1, f.mapChoiceRow(kept)+1) - 1; idx >= 0 {
-		f.loadList.Select(idx)
-		m.pendingSelect, m.pendingStart = "", ""
-	} else {
+	want := cmp.Or(m.pendingSelect, kept, selectedSource)
+	m.pendingSelect = ""
+	if !f.loadList.Select(f.mapChoiceRow(want)) {
 		f.loadList.Select(0)
-		m.pendingSelect, m.pendingStart = "", ""
-		if want != "" && !m.feedClosed {
+		if !m.feedClosed {
 			m.pendingSelect = want
-			if len(f.saves) > 0 {
-				m.pendingStart = f.saves[0].Name
-			}
 		}
 	}
 	f.syncMapChoiceIcon()
@@ -617,16 +606,10 @@ func (f *flow) pollMapChoice() bool {
 	m.setChat(l.Chat)
 	if changedCurrent || fetched || left || peerNow && !m.hadPeer {
 		m.hadPeer = peerNow
-		sel := l.Selected
-		if l.Host && f.loadList != nil {
-			if idx := f.loadList.Selection(); idx >= 0 && idx < len(f.saves) {
-				sel = f.saves[idx].Name
-			}
-		}
-		f.refreshMapChoiceFeed(m.game.MapsFeed(), sel)
+		f.refreshMapChoiceFeed(m.game.MapsFeed(), l.Selected)
 	}
 	if l.Host {
-		if f.loadList != nil {
+		if f.loadList != nil && m.pendingSelect == "" {
 			if idx := f.loadList.Selection(); idx >= 0 && idx < len(f.saves) {
 				if src := f.saves[idx].Name; src != m.lastSelected {
 					m.lastSelected = src

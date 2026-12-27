@@ -6,6 +6,57 @@ import (
 	"testing"
 )
 
+func TestMapRefreshKeepsTheHostsChoiceThroughTheLastBatch(t *testing.T) {
+	for name, a := range multiplayerApps(t) {
+		t.Run(name, func(t *testing.T) {
+			a.SetMapChoiceWords(MapChoiceWords{Extras: name == "second"})
+			items := mapChoiceSampleItems()
+			host := &testNetMapGame{items: items, lobby: NetLobby{Host: true, Ready: true}}
+			a.flow.openNetMapChoice("host.chr", host)
+			a.flow.loadList.Select(2)
+			a.flow.pollMapChoice()
+			refresh := func() chan MapChoiceItem {
+				ch := make(chan MapChoiceItem, 2)
+				a.flow.refreshMapChoiceFeed(MapChoiceFeed{First: items[:1], Items: ch}, host.selected)
+				a.flow.pollMapChoice()
+				if host.selected != items[2].Source {
+					t.Fatalf("published %q while looking for %q", host.selected, items[2].Source)
+				}
+				return ch
+			}
+			ch := refresh()
+			ch <- items[1]
+			ch <- items[2]
+			close(ch)
+			a.flow.pollMapChoice()
+			if got := a.HeadlessListSelection(); got != 2 || host.selected != items[2].Source {
+				t.Fatalf("after close selected %d, published %q", got, host.selected)
+			}
+			ch = refresh()
+			a.flow.loadUI.pressRow(a.flow.loadList, true, true, 0, false)
+			ch <- items[2]
+			close(ch)
+			a.flow.pollMapChoice()
+			if host.selected != items[0].Source {
+				t.Fatalf("ignored a press on the first row, published %q", host.selected)
+			}
+			a.flow.loadList.Select(1)
+			a.flow.pollMapChoice()
+			ch = refresh()
+			ch <- items[1]
+			a.flow.pollMapChoice()
+			a.flow.loadList.Select(1)
+			a.flow.pollMapChoice()
+			ch <- items[2]
+			close(ch)
+			a.flow.pollMapChoice()
+			if got := a.HeadlessListSelection(); got != 1 || host.selected != items[1].Source {
+				t.Fatalf("new choice lost, selected %d, published %q", got, host.selected)
+			}
+		})
+	}
+}
+
 func TestMapChoiceFeedAppendsKeepsSelectionScrollStopsAndReopens(t *testing.T) {
 	for _, tc := range []struct {
 		name   string

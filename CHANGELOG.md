@@ -31,12 +31,20 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] Abandoning or restarting a mission restores the shortcuts you had on entry, even after saving and loading in town.
 - [ROM2] Loading a victory when the campaign has already reached its final stage now starts the ending without another click.
 - [ROM2] If another customer buys the last item you are dragging in a map shop, the drag ends. Identical goods from separate shelf places stay separate on the counter.
+- [BASE] When the multiplayer map list refreshes, the host keeps the chosen map even if it arrives last. Guests no longer see a temporary switch to the first map.
+- [Starter] When the starter reads an old settings file, it leaves modules meant only for the other game off each game's list, even if you close it straight away.
+- [Starter] The editor follows the modules of the selected game even when two starter windows save changes in turn.
+- [Starter] A missing game folder stays in Settings. Play and Editor use a working copy when one is available.
+- [Starter] If the starter cannot save your settings when you switch games and play, it shows the first warning in full. The game still starts.
+- [Starter] If a module changes while you type a number, the starter keeps the edit with the same setting and drops it if that setting is gone.
+- [Starter] The plus and minus buttons stop at the largest and smallest allowed numbers even for a module that uses the full range of whole numbers.
 
 ### For map makers and modders
 
 - [ROM1] The card of a person placed on a map now offers the open mod's dolls after the game's faces, and a face whose doll is gone is named in the card and in the map check. Before, only the Characters page offered them.
 - [BASE] In the map editor, the Creatures page of a first-game mod takes all creatures of the second game in one step: the fifth tier of those both games have and all tiers of the others, each with its weapon and spells. The page now edits a creature's weapon, spells and magic skills, and skeletons whose bodies another class draws can be taken too.
 - [BASE] A mod can bring a spell only the other game has: "Use the other game" on the Spells page copies it, mages learn and cast it, and saves keep it. The first game takes Ice Missile, Blizzard and Diamond Dust, also with the creatures that cast them, and its shops sell their books and scrolls; the second takes Fire Sacrifice and Freezing Cloud, without books and scrolls in the shops.
+- [Starter] Taking a screenshot of the editor choice with only one game installed no longer opens the editor.
 
 ## 0.181.0
 

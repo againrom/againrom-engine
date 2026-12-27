@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math"
 	"strconv"
 	"strings"
 
@@ -306,8 +307,15 @@ func (a *app) stepField(id fieldID, by int64) {
 		f.take("")
 		return
 	}
-	n = max(n+by*f.step, f.min)
-	if !f.endless {
+	if by > 0 {
+		n = min(n, math.MaxInt64-f.step) + f.step
+	} else {
+		n = max(n, math.MinInt64+f.step) - f.step
+	}
+	n = max(n, f.min)
+	if f.endless {
+		n = min(n, math.MaxInt)
+	} else {
 		n = min(n, f.max)
 	}
 	f.take(strconv.FormatInt(n, 10))

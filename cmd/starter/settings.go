@@ -206,7 +206,7 @@ func (s settings) store(f *ini.File) {
 		}
 	}
 	f.Set(secMods, launch.ModsDirKey, s.ModsDir)
-	f.Set(secMods, launch.ModsEnabledKey, strings.Join(s.Mods[s.Game].active(), ","))
+	s.storeEnabled(f)
 	for i, l := range s.Mods {
 		f.Set(secMods, enabledKeys[i], strings.Join(l.On, ","))
 		f.Set(secMods, plainKeys[i], launch.FormatBool(l.Plain))
@@ -231,6 +231,10 @@ func (s settings) store(f *ini.File) {
 	}
 }
 
+func (s settings) storeEnabled(f *ini.File) {
+	f.Set(secMods, launch.ModsEnabledKey, strings.Join(s.Mods[s.Game].active(), ","))
+}
+
 // file is s alone as a settings file.
 func (s settings) file() *ini.File {
 	f, _ := ini.Parse(nil)
@@ -241,21 +245,19 @@ func (s settings) file() *ini.File {
 // storeChanges writes into f, the settings file as it is now, what s changed
 // since was, the settings as this window last read or wrote them. What another
 // window or an editor wrote meanwhile stays; a plain key f lacks is added.
-func (s settings) storeChanges(f, was *ini.File) {
+func (s settings) storeChanges(f, was *ini.File, disk settings) {
 	for i := range s.Mods {
 		before, _ := modsOf(was, i)
-		merged := settings{}
-		merged.Mods[i].On, _ = modsOf(f, i)
 		for _, id := range slices.Concat(before, s.Mods[i].On) {
-			if on := s.modEnabled(i, id); on != slices.Contains(before, id) && on != merged.modEnabled(i, id) {
-				merged.toggleMod(i, id)
+			if on := s.modEnabled(i, id); on != slices.Contains(before, id) && on != disk.modEnabled(i, id) {
+				disk.toggleMod(i, id)
 			}
 		}
-		s.Mods[i].On = merged.Mods[i].On
+		s.Mods[i].On = disk.Mods[i].On
 	}
 	now := s.file()
 	for _, sec := range now.Sections() {
-		list := sec == secBases || strings.HasPrefix(sec, secModPrefix)
+		list := sec == secBases || sec == secBaseGames || strings.HasPrefix(sec, secModPrefix)
 		for _, k := range now.Keys(sec) {
 			v, _ := now.Get(sec, k)
 			old, had := was.Get(sec, k)
@@ -271,11 +273,24 @@ func (s settings) storeChanges(f, was *ini.File) {
 				continue
 			}
 			// The key of a removed base may name a base another window added.
+			if sec == secBaseGames {
+				path, _ := was.Get(secBases, k)
+				if other, ok := f.Get(secBases, k); ok && other != path {
+					continue
+				}
+			}
 			old, _ := was.Get(sec, k)
-			if v, _ := f.Get(sec, k); sec != secBases || v == old {
+			if v, _ := f.Get(sec, k); (sec != secBases && sec != secBaseGames) || v == old {
 				f.Delete(sec, k)
 			}
 		}
+	}
+	// The editor reads one list. A second window can change the selected
+	// game or its list before this one saves.
+	merged := loadSettings(f)
+	if game, ok := merged.baseGame(launch.SelectedKey(merged.Bases, merged.LastBase)); ok {
+		merged.Game = game
+		merged.storeEnabled(f)
 	}
 }
 

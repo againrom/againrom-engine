@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	basepkg "againrom/pkg/base"
+	"againrom/pkg/launch"
 	"againrom/pkg/mod"
 )
 
@@ -90,6 +91,54 @@ func orderOf(t *testing.T, dir string, enabled []string, base string) []string {
 		out = append(out, e.Manifest.ID)
 	}
 	return out
+}
+
+func TestStarterKeepsEachGamesModulesAcrossWindows(t *testing.T) {
+	r := baseRig(t, []string{"first", "second"}, map[string]string{
+		"first":  manifest("first", `applies-to = ["rom1"]`),
+		"second": manifest("second", `applies-to = ["rom2"]`),
+	})
+	path := filepath.Join(r.dir, "mods", "first", "settings.toml")
+	if err := os.WriteFile(path, []byte(panelSettings), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	older := panel(r.app())
+	typeInto(t, older, fSetting0, "120")
+	check := func(want string) {
+		t.Helper()
+		if got := launch.StarterEnabled(r.dir); !reflect.DeepEqual(got, []string{want}) {
+			t.Fatalf("editor sees %v, want %s\n%s", got, want, iniText(t, r))
+		}
+	}
+	check("first")
+	a := r.app()
+	for game, want := range []string{"first", "second"} {
+		if got := a.s.Mods[game].On; !reflect.DeepEqual(got, []string{want}) {
+			t.Fatalf("game %d reopened with %v, want %s", game, got, want)
+		}
+	}
+	selectBase(t, a, basepkg.ROM2EN)
+	check("second")
+	first, _, _ := strings.Cut(panelSettings, "[cloaks]")
+	if err := os.WriteFile(path, []byte(strings.Replace(first, "skill_cap", "other", 1)+panelSettings), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	older.setFocused(true)
+	older.enter()
+	older.s.toggleMod(0, "added")
+	older.keep()
+	check("second")
+	b := r.app()
+	if v, _ := b.s.modValue("first", "skill_cap"); v != "120" {
+		t.Fatalf("the draft moved to another setting: %+v", b.s.ModSettings)
+	}
+	if _, ok := b.s.modValue("first", "other"); ok {
+		t.Fatal("rescan changed the newly published setting")
+	}
+	selectBase(t, b, basepkg.ROM1EN)
+	if got := launch.StarterEnabled(r.dir); !reflect.DeepEqual(got, []string{"first", "added"}) {
+		t.Fatalf("after switching back the editor sees %v", got)
+	}
 }
 
 // The enabled rows stand in mod.Order's load order on each served base, common

@@ -309,14 +309,16 @@ func newApp(iniPath, selfPath, goos, starterVersion string, d deps) *app {
 		}
 	}
 	learned := a.take(s)
+	a.rescan()
 	if early != nil {
 		early()
 	}
 	if learned {
-		_ = a.writeSettings()
+		if err := a.writeSettings(); err != nil && early == nil {
+			a.saveFailed(err)
+		}
 	}
 	a.explainBase()
-	a.rescan()
 	a.probeVersion()
 	a.readArt()
 	a.foundInstall(0)
@@ -360,6 +362,7 @@ func (a *app) keep() {
 // saveFailed says a settings write failed: in full at the first failure, then
 // in the line under the page until a write succeeds.
 func (a *app) saveFailed(err error) {
+	a.kept = a.s.file().Bytes()
 	first := a.saveErr == nil
 	a.saveErr = err
 	a.fail(cSaveFailed, err)
@@ -432,6 +435,7 @@ func (a *app) seenBase(b base) bool {
 func (a *app) selfDir() string { return filepath.Dir(a.selfPath) }
 
 func (a *app) rescan() {
+	previous := a.declared[a.selMod].list
 	dir := a.s.modsDir(a.selfDir())
 	if dir != a.scanDir {
 		a.selMission, a.selMissionMod = 0, ""
@@ -441,13 +445,39 @@ func (a *app) rescan() {
 	a.declared = map[string]declaredSetts{}
 	a.missions = map[string]declaredMissions{}
 	a.dirty = true
-	// A list from an older file goes to both games; a mod of one of them alone
-	// is taken out of the other's.
-	for i := range a.s.Mods {
-		if l := &a.s.Mods[i]; l.shared {
+	a.splitSharedMods(&a.s)
+	if a.focus < fSetting0 {
+		return
+	}
+	i := int(a.focus - fSetting0)
+	a.focus, a.front.hot = fNone, action{}
+	id, current, ok := a.panelSettings()
+	if !ok || i >= len(previous) {
+		return
+	}
+	for j, st := range current {
+		if st.Key == previous[i].Key && st.Kind == mod.KindInt {
+			if a.draft == a.settingText(id, previous[i]) {
+				a.draft = a.settingText(id, st)
+			}
+			a.focus = fSetting0 + fieldID(j)
+			a.scroll[a.view] += j - i
+			return
+		}
+	}
+}
+
+func (a *app) splitSharedMods(s *settings) {
+	scan, dir := a.scan, a.scanDir
+	for i := range s.Mods {
+		if l := &s.Mods[i]; l.shared {
+			if root := s.modsDir(a.selfDir()); root != dir {
+				scan, _ = mod.Scan(root)
+				dir = root
+			}
 			l.shared = false
 			l.On = slices.DeleteFunc(slices.Clone(l.On), func(id string) bool {
-				return slices.ContainsFunc(a.scan, func(e mod.Entry) bool { return e.Folder == id && a.foreign(e, i) })
+				return slices.ContainsFunc(scan, func(e mod.Entry) bool { return e.Folder == id && a.foreign(e, i) })
 			})
 		}
 	}
@@ -1260,7 +1290,8 @@ func (a *app) writeSettings() error {
 	if len(f.Sections()) == 0 {
 		before, _ = ini.Parse(nil) // the file is gone or empty: it gets every setting
 	}
-	a.s.storeChanges(f, before)
+	a.splitSharedMods(&now)
+	a.s.storeChanges(f, before, now)
 	path, perm := a.iniPath, os.FileMode(0o644)
 	if real, err := filepath.EvalSymlinks(path); err == nil {
 		path = real

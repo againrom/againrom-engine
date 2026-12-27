@@ -142,22 +142,12 @@ type frontState struct {
 }
 
 // gameBase is the folder the game i of frontGames starts from: the selected
-// one, else the one used last, else the first that is an install of it. A
-// folder that is no install now counts as the game's it was last used for.
+// one, else the one used last, else the first usable install of that game.
+// Settings still lists absent folders under the game they last held.
 func (a *app) gameBase(i int) (base, bool) {
-	of := func(b base) bool {
-		info := a.infos[b.Path]
-		if !info.Valid() {
-			if game, ok := a.s.baseGame(b.Key); ok {
-				return game == i
-			}
-			return sameKey(b.Key, a.s.LastOf[i])
-		}
-		return gameOf(info) == i
-	}
 	for _, key := range []string{a.s.LastBase, a.s.LastOf[i], ""} {
 		for _, b := range a.s.Bases {
-			if (key == "" || sameKey(b.Key, key)) && of(b) {
+			if (key == "" || sameKey(b.Key, key)) && gameOf(a.infos[b.Path]) == i {
 				return b, true
 			}
 		}
@@ -665,8 +655,12 @@ func (a *app) takeFolder(text string) {
 // pages are the pages -screenshot-page names. A refused start is drawn as the
 // front page shows it: what a start would refuse is asked, nothing starts.
 var pages = map[string]func(a *app){
-	"front":    func(*app) {},
-	"editor":   func(a *app) { a.apply(action{kind: aFrontEditor}) },
+	"front": func(*app) {},
+	"editor": func(a *app) {
+		if a.games() > 1 {
+			a.apply(action{kind: aFrontEditor})
+		}
+	},
 	"second":   func(a *app) { a.heat(action{aFrontGame, 1}) },
 	"modules":  func(a *app) { a.apply(action{kind: aFrontMods}) },
 	"missions": func(a *app) { a.apply(action{kind: aFrontMissions}) },
