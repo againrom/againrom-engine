@@ -1463,8 +1463,8 @@ shop = true
 
 ### Wear positions
 
-A person of the party has the twelve places of the game and one place for each
-wear position. A worn item's defence, absorption, weight and magic count in
+A person has the twelve places of the game and one place for each wear
+position. A worn item's defence, absorption, weight and magic count in
 each. Four positions are ready for every mod: `underwear`, `trousers`,
 `gambeson` and `cloak`. A `[[position]]` table in `data/items.toml` adds
 another:
@@ -1497,9 +1497,20 @@ mage = 6
 - The opaque pixels of the item's doll picture answer the pointer. An item
   covered on the doll has its own cell in the inventory window, the shop and
   the inn.
-- Only the hero and his party wear these items. A placed person whose clothes
-  name one goes without it, and Check says so. The figure on the map does not
-  change.
+- The hero, his party, placed persons and enemies wear these items. A thing in
+  a position counts, shows on the person's portrait, falls at death with the
+  rest and is kept by a save. The figure on the map does not change.
+- A person's row or a unit template puts the item on by its name, in the cell of
+  the item's table: the `shield` cell for a `slot = "shield"` item, an `armour`
+  cell for the others. The class gate is the one of any armour. A second item of
+  one position takes the place, and the first goes to the pack.
+- A row and a unit template have one `shield`. Naming a `slot = "shield"` item of
+  a position there takes the shield of the row away, with no message.
+- A creature wears one only when a unit template gives it to it, and its card in
+  the editor has no fields for the positions.
+- In the map editor, a placed person's card has one field for each position that
+  an item of the open mod, or of a mod it needs, names. The map holds the choice
+  with the person's other things.
 - `layer` and `anchor` of older mods are refused; write `position` instead.
 - The editor's Items page has a Wear positions page for all of this.
 

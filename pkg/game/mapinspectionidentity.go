@@ -644,7 +644,7 @@ func (x *MapInspector) peopleArt(units []alm.Unit, t *mapload.Table) (map[sim.En
 		if !ok || x.archives == nil {
 			return nil
 		}
-		r := speakerResolver{src: x.archives.artSource(), figure: &fig, equipment: world.equipmentOf(id), layers: world.wornLayers(id), npcFaces: speakerFaces(x.table)}
+		r := speakerResolver{src: x.archives.artSource(), figure: &fig, equipment: world.equipmentOf(id), layers: figureLayersFor(world.activeLayers(id), x.table), npcFaces: speakerFaces(x.table)}
 		pic, _, _ := r.SpeakerFace(-1)
 		return pic
 	}

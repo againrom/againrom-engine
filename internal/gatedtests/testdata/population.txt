@@ -885,6 +885,7 @@ pkg/game.TestReleaseModLayersWearSaveAndLoad
 pkg/game.TestReleaseModLayersInTheMissionInventory
 pkg/game.TestReleaseModLayersPaintInOrder
 pkg/game.TestReleaseModLayersPaperdollPicture
+pkg/game.TestReleaseModLayersOnPlacedPeople
 pkg/game.TestReleaseModLayerBoughtBackIsNotWornAgain
 pkg/game.TestReleaseModSlotItemSurvivesAMissionSaveAndColdLoad touched
 pkg/game.TestReleaseModItemChangeAppliesToTheShippedRow

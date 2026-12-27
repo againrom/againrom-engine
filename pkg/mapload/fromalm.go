@@ -301,8 +301,8 @@ func fromALMRoster(m *alm.Map, t *Table, diff Difficulty, start *Start) (*sim.Wo
 		// to decide about WHERE an item goes — only whether there is
 		// anything here worth an entry at all. A placement naming nothing
 		// resolvable costs no entry, exactly as before this story.
-		if !itemEquipmentEmpty(b.worn) || len(b.carried) > 0 {
-			loadout = append(loadout, sim.Stock{ID: sim.EntityID(i),
+		if !itemEquipmentEmpty(b.worn) || len(b.carried) > 0 || len(b.positions) > 0 {
+			loadout = append(loadout, sim.Stock{ID: sim.EntityID(i), Positions: sim.ClonePositions(b.positions),
 				ItemInstances: cloneItemInstances(b.carried), EquippedItems: cloneItemEquipment(b.worn)})
 		}
 	}
@@ -352,9 +352,16 @@ func fromALMRoster(m *alm.Map, t *Table, diff Difficulty, start *Start) (*sim.Wo
 	// handed, which name the same codes in a shape that has not been folded
 	// yet.
 	declareItemWeights(w, t)
+	// A stock item worn on load goes to the added place its mod gives it.
+	w.SetPositionRule(func(_ sim.EntityID, item sim.ItemInstance) (string, int) {
+		m, _ := PositionFor(t, item.Code)
+		return m.Position.Key, m.Position.Slot
+	})
+	defer w.SetPositionRule(nil)
 	for _, stock := range authoredStock {
 		var healthDelta, manaDelta, defenceDelta, absorptionDelta int32
 		var inherited [sim.EquipSlots]sim.ItemInstance
+		var inheritedAdded []sim.Position
 		placement := units[int(stock.id)]
 		resolved := Resolve(placement, t)
 		if placement.Flags&0x80 != 0 && resolved.Found() && resolved.Arm != ArmUnits && resolved.Arm != ArmNPC {
@@ -364,6 +371,7 @@ func fromALMRoster(m *alm.Map, t *Table, diff Difficulty, start *Start) (*sim.Wo
 			}
 			// The retained row item is the one the placement wears unedited.
 			inherited = placedPersonWorn(inherited, false, t)
+			inheritedAdded = RowPositions(t.humans().EntryStrings(resolved.Index), roster[stock.id].Mage, t)
 		}
 		for _, element := range stock.items {
 			item := element.item
@@ -380,8 +388,13 @@ func fromALMRoster(m *alm.Map, t *Table, diff Difficulty, start *Start) (*sim.Wo
 				item = inherited[slot-1].Clone()
 				retained = append(retained, item)
 			}
+			if was := sim.Positioned(inheritedAdded, slot); element.use && !was.Empty() && ItemRecipeEqual(item, was) {
+				item = was
+				retained = append(retained, item)
+			}
 			e, _ := w.Entity(stock.id)
 			worn, _ := w.EquippedItems(stock.id)
+			added := w.Positions(stock.id)
 			displace := EquipmentDisplacement(slot, CodeOf(item), worn, t)
 			slot, use := t.stockUse().admits(e, roster[stock.id].Mage, item, slot, element.use, t)
 			if !w.ReceiveStockItem(stock.id, item, slot, displace, use, retained...) {
@@ -389,7 +402,7 @@ func fromALMRoster(m *alm.Map, t *Table, diff Difficulty, start *Start) (*sim.Wo
 			}
 			if use && slot > 0 {
 				now, _ := w.EquippedItems(stock.id)
-				before, after := wornArmour(worn, t), wornArmour(now, t)
+				before, after := wornArmour(worn, t, added...), wornArmour(now, t, w.Positions(stock.id)...)
 				defence, absorption := after.Defence-before.Defence, after.Absorption-before.Absorption
 				if e.Humanoid {
 					defenceDelta, absorptionDelta = defenceDelta+defence, absorptionDelta+absorption
@@ -404,7 +417,7 @@ func fromALMRoster(m *alm.Map, t *Table, diff Difficulty, start *Start) (*sim.Wo
 			}
 			if use && (slot > 0 || e.PotionStats != after.PotionStats) {
 				if member, ok := roster[stock.id]; ok {
-					if _, ok := RearmWithLayers(w, stock.id, member.Hero, member.Profile, nil, true, t, e.RotationSpeed, nil,
+					if _, ok := RearmWithLayers(w, stock.id, member.Hero, member.Profile, nil, true, t, e.RotationSpeed, w.Positions(stock.id),
 						InitialEquipment{Placed: true, Placement: units[int(stock.id)], HealthDelta: healthDelta, ManaDelta: manaDelta,
 							DefenceDelta: defenceDelta, AbsorptionDelta: absorptionDelta}); !ok {
 						return nil, nil, fmt.Errorf("mapload: stock equipment could not rebuild actor %d", stock.id)
@@ -806,6 +819,12 @@ func relationFor(groups []alm.Group, script *sim.Script) sim.Relations {
 // disagree with. Which source each of the three reads off is blockFor's own
 // story, exactly as the mana pair's is, and never a literal written out
 // here.
+// wornSet is what a placement wears, the twelve places and the added ones.
+type wornSet struct {
+	places [sim.EquipSlots]sim.ItemInstance
+	added  []sim.Position
+}
+
 type spawnBlock struct {
 	nativeBasis  sim.NativeActorBasis
 	nativeClass  sim.NativeClass
@@ -871,6 +890,8 @@ type spawnBlock struct {
 	// value cross the loader boundary with the piece. pkg/sim retains no item
 	// table and therefore cannot reconstruct either from a code later.
 	worn [sim.EquipSlots]sim.ItemInstance
+	// positions is what it wears in the places a mod adds.
+	positions []sim.Position
 
 	// carried is the CONTAINER OVERFLOW this placement's row costs: an armour
 	// whose Slot column names no slot at all, or a shield whose row weapon
@@ -913,7 +934,7 @@ func reachOf(reach int32) uint8 { return intmath.Byte(reach) }
 //
 // A refusal from either builder takes the world with it. A placement shipped
 // with half a definition is the failure the whole of this is against.
-func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...[sim.EquipSlots]sim.ItemInstance) (spawnBlock, error) {
+func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...wornSet) (spawnBlock, error) {
 	def, worn, ok, err := definitionFor(u, t, diff)
 	if err != nil {
 		return spawnBlock{}, err
@@ -921,6 +942,7 @@ func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...[sim.EquipSlot
 	if ok {
 		b := unitRowBlock(int32(u.ClassID), Resolve(u, t).Index, def, worn, t).withTailStats(u.Tail)
 		b.carried = UnitRowCarried(t, Resolve(u, t).Index)
+		b.positions = unitRowPositions(t, Resolve(u, t).Index)
 		return b, nil
 	}
 
@@ -929,8 +951,12 @@ func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...[sim.EquipSlot
 		return spawnBlock{}, err
 	}
 	if ok {
+		var positions []sim.Position
+		if r := Resolve(u, t); !skipsGear(u, r) {
+			positions = RowPositions(t.humans().EntryStrings(r.Index), rowMage(h), t)
+		}
 		if len(equipment) > 0 {
-			hworn = equipment[0]
+			hworn, positions = equipment[0].places, equipment[0].added
 			w = CurrentItemWeapon(hworn[0], t)
 		}
 		class := int32(u.ClassID)
@@ -976,12 +1002,13 @@ func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...[sim.EquipSlot
 		// or missing item collections); the fallback below keeps exactly
 		// this arm's pre-hotfix loadout (the weapon alone) for that case, so
 		// a table too thin to fold armour still starts a person armed.
-		nativeBasis := nativeInitialModifier(nativeInitialBase(&h.Skill), &hworn, t, h.Skill[0], true, h.Profile().Fighter)
+		nativeBasis := nativeInitialModifier(nativeInitialBase(&h.Skill), &hworn, t, h.Skill[0], true, h.Profile().Fighter, positions...)
 		loadout, lok := ResolveEquipmentLoadout(EquipmentOf(hworn), w, false, t)
 		if !lok {
 			loadout = data.Loadout{Weapon: w, Rules: t.rules()}
 		}
-		ApplyItemEffects(&loadout, hworn, h.Profile().Fighter)
+		AddPositions(&loadout, positions, t)
+		ApplyItemEffects(&loadout, hworn, h.Profile().Fighter, positions...)
 		// The constructor derives from the row; the stat stores and the
 		// second derivation follow, which leave the live health and mana at
 		// the lesser of the two derivations' maxima.
@@ -1013,7 +1040,7 @@ func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...[sim.EquipSlot
 		// value replaces its base and the equipment adds to that.
 		speed := storedStat(der.Speed-loadout.Mod.Speed, u.Tail.Speed) + loadout.Mod.Speed
 		sight := storedStat(der.Sight-loadout.Mod.Sight, u.Tail.Sight) + loadout.Mod.Sight
-		_, _, taught := EquippedPoolEffects(hworn)
+		_, _, taught := EquippedPoolEffects(hworn, positions...)
 		kind, main := RowActorKind(true, Resolve(u, t).Index, t)
 		return spawnBlock{class: class, health: der.HealthMax, hp: hp, hpSet: true, domain: domainForCode(h.MovementType),
 			kindWord: kind, mainSkill: main,
@@ -1045,7 +1072,7 @@ func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...[sim.EquipSlot
 			rotationSpeed:      HumanTurnRate(speed),
 			secondaryDamage:    der.SecondaryDamage,
 			suppressCorpseLoot: SuppressesCorpseLoot(personRowName(u, t)),
-			worn:               hworn, carried: hcarried}, nil
+			worn:               hworn, positions: positions, carried: hcarried}, nil
 	}
 
 	// THE UNRESOLVED ARM SUBSTITUTES THE WHOLE CONSTRUCTOR DEFINITION, once,

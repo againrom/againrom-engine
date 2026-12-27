@@ -79,6 +79,7 @@ func (w *World) innAllyJoin(e Entity, word uint16) bool {
 	actor.Owner, actor.summonKey = e.Owner, 0
 	id, err := w.createActor(actor, c.Pack, c.Worn, e.X, e.Y, secondPlacement(e.X, e.Y, 5), true)
 	if err == nil {
+		w.dressAdded(id, c.Positions)
 		w.setInnLevel(id, uint8(word>>8))
 		w.castObservation.recordCreatedActor(id, c.Name)
 	}

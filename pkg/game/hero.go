@@ -422,7 +422,7 @@ func assembleParty(in partyInputs) []mapload.PartyMember {
 		}
 		out[0].WornItems = items
 	}
-	mapload.WearRowPositions(&out[0], in.Cells, in.Table)
+	out[0].Positions = mapload.RowPositions(in.Cells, in.Mage, in.Table)
 	look := heroAppearance(nil, 0, out[0], in.List, heroCreated)
 	out[0].Class, out[0].Body, out[0].BodyDir = look.Class, string(look.Body), look.Dir
 	if in.Documents {

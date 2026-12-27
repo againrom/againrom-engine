@@ -204,12 +204,17 @@ func (w *World) CheatSummon(template Entity, pack []ItemStack, worn [EquipSlots]
 }
 
 // ChatSummon is CheatSummon for the summon command: placement at radius 3,
-// whose failure creates nothing (R2-ENGINE-301, UNIT-698).
-func (w *World) ChatSummon(template Entity, pack []ItemStack, worn [EquipSlots]ItemInstance, x, y int32) (EntityID, error) {
+// whose failure creates nothing (R2-ENGINE-301, UNIT-698). positions is what
+// the creature wears in the places a mod adds.
+func (w *World) ChatSummon(template Entity, pack []ItemStack, worn [EquipSlots]ItemInstance, x, y int32, positions ...Position) (EntityID, error) {
 	if _, ok := w.cellIndex(x, y); !ok {
 		return 0, fmt.Errorf("sim: cheat summon anchor is outside map")
 	}
-	return w.createActor(template, pack, worn, x, y, secondPlacement(x, y, 3), true)
+	id, err := w.createActor(template, pack, worn, x, y, secondPlacement(x, y, 3), true)
+	if err == nil {
+		w.dressAdded(id, positions)
+	}
+	return id, err
 }
 
 func (w *World) cheatHoldingCapacity(pack []ItemStack, worn *[EquipSlots]ItemInstance, ground bool) bool {

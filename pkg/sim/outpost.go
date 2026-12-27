@@ -37,6 +37,8 @@ type OutpostMember struct {
 	Body    *Entity `json:",omitempty"`
 	Worn    [EquipSlots]ItemInstance
 	Carried []ItemStack `json:",omitempty"`
+	// Positions is what he wore in the places a mod adds.
+	Positions []Position `json:",omitempty"`
 }
 
 // Clone returns a copy that shares no slice or pointer with m.
@@ -45,6 +47,10 @@ func (m OutpostMember) Clone() OutpostMember {
 	m.Carried = cloneStacks(m.Carried)
 	if len(m.Carried) == 0 {
 		m.Carried = nil
+	}
+	m.Positions = ClonePositions(m.Positions)
+	if len(m.Positions) == 0 {
+		m.Positions = nil
 	}
 	if m.Body != nil {
 		body := *m.Body
@@ -90,6 +96,11 @@ func (w *World) memberTemplate(i int) OutpostMember {
 		if !item.Empty() {
 			m.Worn[slot] = w.memberItem(item)
 		}
+	}
+	for _, p := range w.positions[body.ID] {
+		p.Item = w.memberItem(p.Item)
+		p.Reference, p.Handle = 0, 0
+		m.Positions = append(m.Positions, p)
 	}
 	m.Carried = w.memberStacks(w.carried[i])
 	if len(m.Carried) > maxBodyCarried {
@@ -474,6 +485,9 @@ func (w *World) recreateOutpostMember(o Outpost, m OutpostMember) (EntityID, boo
 	id, err := w.createActor(body, t.Carried, t.Worn, at.x, at.y, freeCellSearch(at.x, at.y, r, secondGameSearch), true,
 		actorCreationProfile{reuse: reuse, keepsID: true, ungrouped: true, level: w.innLevel(*m.Body), hasLevel: true,
 			runtimeID: w.mapRuntimeID(uint32(m.Body.MapUnitID))})
+	if err == nil {
+		w.dressAdded(id, t.Positions)
+	}
 	return id, err == nil
 }
 

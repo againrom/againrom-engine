@@ -23,6 +23,7 @@ func siegeDefinition(p PartyMember, t *Table) (sim.ActorDefinition, spawnBlock, 
 			return sim.ActorDefinition{}, spawnBlock{}, err
 		}
 		b := unitRowBlock(p.Class, row, d, worn, t)
+		b.positions = unitRowPositions(t, row)
 		return b.actorDefinition(t), b, nil
 	}
 	b, err := blockFor(alm.Unit{ClassID: int16(p.Class), ClassSubID: uint16(p.FigureFace)}, t, DifficultyNormal)

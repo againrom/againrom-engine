@@ -96,7 +96,7 @@ func rearmWithLayers(w *sim.World, id sim.EntityID, h data.Hero, profile data.Pr
 		actor, _ := w.Entity(id)
 		if actor.PotionStats == ([4]int32{}) {
 			p := placement[0]
-			b, err := blockFor(p.Placement, t, DifficultyNormal, items)
+			b, err := blockFor(p.Placement, t, DifficultyNormal, wornSet{places: items, added: layers})
 			if err != nil {
 				return nil, false
 			}

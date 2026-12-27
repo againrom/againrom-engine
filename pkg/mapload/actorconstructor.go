@@ -203,10 +203,10 @@ func ConstructActorBasis(e sim.Entity, member PartyMember, placement *alm.Unit, 
 
 // ConstructActorLoad completes the same basis after the actual native stock
 // has been enriched. Own weight and container load are independent accumulators.
-func ConstructActorLoad(e sim.Entity, worn [sim.EquipSlots]sim.ItemInstance, pack []sim.ItemStack) sim.Entity {
+func ConstructActorLoad(e sim.Entity, worn [sim.EquipSlots]sim.ItemInstance, pack []sim.ItemStack, positions ...sim.Position) sim.Entity {
 	var own int32
 	var carried int64
-	for _, item := range sim.Worn(&worn) {
+	for _, item := range sim.Worn(&worn, positions...) {
 		if item.Code != 0 {
 			own += item.Weight
 		}

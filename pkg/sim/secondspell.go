@@ -110,6 +110,8 @@ type SpellCreature struct {
 	Actor Entity
 	Pack  []ItemStack
 	Worn  [EquipSlots]ItemInstance
+	// Positions is what it wears in the places a mod adds.
+	Positions []Position
 }
 
 // DeclareSpellCreatures installs the actors a Summon cast can create. A
@@ -117,7 +119,7 @@ type SpellCreature struct {
 func (w *World) DeclareSpellCreatures(creatures []SpellCreature) {
 	w.spellCreatures = nil
 	for _, c := range creatures {
-		c.Pack = cloneStacks(c.Pack)
+		c.Pack, c.Positions = cloneStacks(c.Pack), ClonePositions(c.Positions)
 		w.spellCreatures = append(w.spellCreatures, c)
 	}
 }
@@ -126,7 +128,7 @@ func (w *World) DeclareSpellCreatures(creatures []SpellCreature) {
 func (w *World) SpellCreatures() []SpellCreature {
 	out := make([]SpellCreature, len(w.spellCreatures))
 	for i, c := range w.spellCreatures {
-		c.Pack = cloneStacks(c.Pack)
+		c.Pack, c.Positions = cloneStacks(c.Pack), ClonePositions(c.Positions)
 		out[i] = c
 	}
 	return out
@@ -190,6 +192,7 @@ func (w *World) castSummon(ci int) bool {
 	if err != nil {
 		return false
 	}
+	w.dressAdded(id, c.Positions)
 	w.castObservation.recordCreatedActor(id, c.Name)
 	w.recountROM2Activity()
 	return true

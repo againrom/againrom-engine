@@ -39,6 +39,16 @@ type unitSheet struct {
 	// start: its life state, decay stage and sheet facing.
 	Life          uint8
 	Decay, Facing int
+	// Positions is what the actor wears in the places a mod adds.
+	Positions []sim.Position
+}
+
+// wornAt is what the sheet wears in a place, one of the twelve or an added one.
+func (s unitSheet) wornAt(slot int) sim.ItemInstance {
+	if slot > sim.EquipSlots {
+		return sim.Positioned(s.Positions, slot)
+	}
+	return s.Worn[slot-1]
 }
 
 // valuesOf reads the popup's numbers off a spawned actor. The damage range is
@@ -152,6 +162,7 @@ func unitSheets(m *alm.Map, t *mapload.Table) ([]unitSheet, error) {
 		}
 		s := unitSheet{Values: valuesOf(e), Suppressed: e.SuppressCorpseLoot, Life: lifeOf(&e), Decay: int(e.Decay), Facing: drawnFacing(e)}
 		s.Worn, _ = w.EquippedItems(id)
+		s.Positions = w.Positions(id)
 		s.Carried, _ = w.CarriedItems(id)
 		out[i] = s
 	}

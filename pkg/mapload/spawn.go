@@ -888,7 +888,7 @@ func unitRowDefinition(t *Table, index int, diff Difficulty) (data.UnitDef, [sim
 	if gear.Shield == nil && (weaponItem.Empty() || WeaponAllowsShield(CodeOf(weaponItem), t)) {
 		cells[cellShield] = shield
 	}
-	gearWorn, _, _, gerr := wearRowItems(cells, anyWearer, t)
+	gearWorn, _, _, _, positions, gerr := wearRowCells(cells, anyWearer, t)
 	if gerr != nil {
 		return data.UnitDef{}, worn, gerr
 	}
@@ -901,7 +901,7 @@ func unitRowDefinition(t *Table, index int, diff Difficulty) (data.UnitDef, [sim
 	// it is equipped on, whatever the unit's class (ITEM-ARMFOLD-033,
 	// R2-ENGINE-4569): the one fold a person's worn items take.
 	if t.Shapes != nil && t.Materials != nil {
-		fold := wornArmour(gearWorn, t)
+		fold := wornArmour(gearWorn, t, positions...)
 		d.Defence = intmath.Add32(d.Defence, fold.Defence)
 		d.Absorption = intmath.Add32(d.Absorption, fold.Absorption)
 	}
@@ -953,6 +953,18 @@ func RowCardDamage(t *Table, index int) (base, spread int32, ok bool) {
 	}
 	d, _ = d.ByteStoredDamage(nil)
 	return d.DamageBase, d.DamageSpread, true
+}
+
+// unitRowPositions is what a unit of the Units row at index wears in added
+// places: the cells of the open mods' unit template, which alone name them.
+func unitRowPositions(t *Table, index int) []sim.Position {
+	g, ok := t.Mods.Gear[GearTarget{Creature: true, Row: index}]
+	if !ok {
+		return nil
+	}
+	cells, _ := creatureGearCells(g)
+	_, _, _, _, positions, _ := wearRowCells(cells, anyWearer, t)
+	return positions
 }
 
 // UnitRowCarried is what the open mods' unit template puts in the bag of a unit
@@ -1314,7 +1326,7 @@ const (
 // worn piece contributes to any derived number is not decoded and this
 // function does not touch one.
 func WearRow(names []string, mage bool, t *Table) (worn [sim.EquipSlots]uint16, carried []uint16, weapon *data.Weapon, cells [cellCount]WornCell) {
-	wornItems, carriedItems, weapon, cells, _ := wearRowCells(names, personWearer(mage), t)
+	wornItems, carriedItems, weapon, cells, _, _ := wearRowCells(names, personWearer(mage), t)
 	for i := range sim.Worn(&wornItems) {
 		worn[i] = wornItems[i].Code
 	}
@@ -1342,11 +1354,41 @@ var (
 )
 
 func wearRowItems(names []string, who rowWearer, t *Table) (worn [sim.EquipSlots]sim.ItemInstance, carried []sim.ItemInstance, weapon *data.Weapon, err error) {
-	worn, carried, weapon, _, err = wearRowCells(names, who, t)
+	worn, carried, weapon, _, _, err = wearRowCells(names, who, t)
 	return worn, carried, weapon, err
 }
 
-func wearRowCells(names []string, who rowWearer, t *Table) (worn [sim.EquipSlots]sim.ItemInstance, carried []sim.ItemInstance, weapon *data.Weapon, cells [cellCount]WornCell, err error) {
+// RowPositions is what a person of the cells' row wears in the places the mods
+// add beside the twelve slots.
+func RowPositions(cells []string, mage bool, t *Table) []sim.Position {
+	_, _, _, _, positions, _ := wearRowCells(cells, personWearer(mage), t)
+	return positions
+}
+
+// wearRowCells is the one reader of a row's ten cells. An item of an added
+// place goes to its place by the rules of a slot: a class that may not wear it
+// carries it, and a later item of a place puts the earlier one in the bag.
+func wearRowCells(names []string, who rowWearer, t *Table) (worn [sim.EquipSlots]sim.ItemInstance, carried []sim.ItemInstance, weapon *data.Weapon, cells [cellCount]WornCell, positions []sim.Position, err error) {
+	// displace empties the cell of a piece whose place a later one takes.
+	displace := func(i, slot int) {
+		for j := range cells[:i] {
+			if cells[j].Slot == slot {
+				cells[j] = WornCell{Carried: true, Displaced: true}
+			}
+		}
+	}
+	wearAdded := func(i int, item sim.ItemInstance, place mod.WearPosition) {
+		if !who.wears(item, t) {
+			carried, cells[i].Carried, cells[i].Unsuited = append(carried, item), true, true
+			return
+		}
+		if old := sim.Positioned(positions, place.Slot); !old.Empty() {
+			carried = append(carried, old)
+			displace(i, place.Slot)
+		}
+		positions = sim.WithPosition(positions, sim.Position{Key: place.Key, Slot: place.Slot, Item: item})
+		cells[i].Slot = place.Slot
+	}
 	if len(names) > cellWeapon && names[cellWeapon] != "" {
 		at := &cells[cellWeapon]
 		at.Err = errNoWeaponTable
@@ -1363,7 +1405,7 @@ func wearRowCells(names []string, who rowWearer, t *Table) (worn [sim.EquipSlots
 					at.Err = errNoEquipSlot
 				}
 			} else if strings.Contains(names[cellWeapon], "{") {
-				return worn, nil, nil, cells, resolveErr
+				return worn, nil, nil, cells, nil, resolveErr
 			}
 		}
 	}
@@ -1375,8 +1417,8 @@ func wearRowCells(names []string, who rowWearer, t *Table) (worn [sim.EquipSlots
 			s, item, resolveErr := resolveShieldCell(names[cellShield], t)
 			at.Err = resolveErr
 			if resolveErr == nil {
-				if _, added := PositionFor(t, item.Code); added {
-					at.Err = errors.New("party wear position omitted from placed dress")
+				if m, added := PositionFor(t, item.Code); added {
+					wearAdded(cellShield, item, m.Position)
 				} else if slot, ok := data.EquipSlotFor(s.Code); !ok {
 					at.Err = errNoEquipSlot
 				} else if who.wears(item, t) && (worn[cellWeapon].Empty() || WeaponAllowsShield(CodeOf(worn[cellWeapon]), t)) {
@@ -1385,7 +1427,7 @@ func wearRowCells(names []string, who rowWearer, t *Table) (worn [sim.EquipSlots
 					carried, at.Carried, at.Unsuited = append(carried, item), true, !who.wears(item, t)
 				}
 			} else if strings.Contains(names[cellShield], "{") {
-				return worn, nil, weapon, cells, resolveErr
+				return worn, nil, weapon, cells, nil, resolveErr
 			}
 		}
 	}
@@ -1404,22 +1446,18 @@ func wearRowCells(names []string, who rowWearer, t *Table) (worn [sim.EquipSlots
 		if resolveErr != nil {
 			at.Err = resolveErr
 			if strings.Contains(names[i], "{") {
-				return worn, nil, weapon, cells, resolveErr
+				return worn, nil, weapon, cells, nil, resolveErr
 			}
 			continue //
 		}
-		if _, added := PositionFor(t, item.Code); added {
-			at.Err = errors.New("party wear position omitted from placed dress")
+		if m, added := PositionFor(t, item.Code); added {
+			wearAdded(i, item, m.Position)
 		} else if slot, ok := data.EquipSlotFor(a.Code); ok && who.wears(item, t) {
 			// The piece a later one displaces goes into the container
 			// (ITEM-HUMEQ-030).
 			if !worn[slot-1].Empty() {
 				carried = append(carried, worn[slot-1])
-				for j := range cells[:i] {
-					if cells[j].Slot == slot {
-						cells[j] = WornCell{Carried: true, Displaced: true}
-					}
-				}
+				displace(i, slot)
 			}
 			worn[slot-1], at.Slot = item, slot
 		} else {
@@ -1427,7 +1465,7 @@ func wearRowCells(names []string, who rowWearer, t *Table) (worn [sim.EquipSlots
 		}
 	}
 
-	return worn, carried, weapon, cells, nil
+	return worn, carried, weapon, cells, positions, nil
 }
 
 // unitReach is unitWeapon's own shape over a different question: not "what
@@ -1549,6 +1587,9 @@ func rosterTemplate(u alm.Unit, t *Table, id sim.EntityID, rows ...int) (PartyMe
 		CarriedItems:       cloneItemInstances(carried),
 		Weapon:             w,
 		SuppressCorpseLoot: SuppressesCorpseLoot(name),
+	}
+	if !skipsGear(u, r) {
+		p.Positions = RowPositions(t.humans().EntryStrings(r.Index), p.Mage, t)
 	}
 	_, p.MainSkill = RowActorKind(true, r.Index, t)
 	p.Profile.Female = femaleCaps(p, t)

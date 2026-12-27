@@ -128,11 +128,11 @@ func innAllyCreature(t *Table, class, face int32) (sim.SpellCreature, bool) {
 			continue
 		}
 		name := units.EntryName(i)
-		e, pack, worn, err := CheatActor(name, false, t, DifficultyNormal)
+		c, err := CheatCreature(name, false, t, DifficultyNormal)
 		if err != nil {
 			return sim.SpellCreature{}, false
 		}
-		return sim.SpellCreature{Name: name, Actor: e, Pack: pack, Worn: worn}, true
+		return c, true
 	}
 	return sim.SpellCreature{}, false
 }

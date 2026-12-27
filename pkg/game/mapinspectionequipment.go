@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -50,12 +51,40 @@ func equipmentField(key string) (int, string) {
 	for _, part := range []string{"recipe", "material", "tier", ""} {
 		if text, ok := strings.CutPrefix(key, "wear"+part); ok {
 			slot, _ := strconv.Atoi(text)
-			if slot >= 1 && slot <= sim.EquipSlots {
+			if slot >= 1 && slot <= math.MaxUint8 {
 				return slot, part
 			}
 		}
 	}
 	return 0, ""
+}
+
+// wearSlot is one place a person's card offers, under the name it shows.
+type wearSlot struct {
+	Number int
+	Label  string
+}
+
+// wearSlots are the twelve places, then each added place an item of the card's
+// catalog goes to: the items of the open mod and of the mods it needs.
+func (x *MapInspector) wearSlots() []wearSlot {
+	var out, added []wearSlot
+	for _, slot := range mod.EquipmentSlots() {
+		out = append(out, wearSlot{slot.Number, x.equipmentSlotLabel(slot.Name)})
+	}
+	for _, choice := range x.recordCatalog("item") {
+		item, ok := mapload.PositionFor(x.table, uint16(choice.Value))
+		p := item.Position
+		if !ok || slices.ContainsFunc(added, func(v wearSlot) bool { return v.Number == p.Slot }) {
+			continue
+		}
+		if p.English == "" || p.Russian == "" {
+			p = namedPosition(p, "editor.positions.common."+p.Key)
+		}
+		added = append(added, wearSlot{p.Slot, positionName(x, p)})
+	}
+	slices.SortFunc(added, func(a, b wearSlot) int { return a.Number - b.Number })
+	return append(out, added...)
 }
 
 func (s *mapInspectionEdits) equipmentFields(u *unitTemplateView) []ui.InspectionField {
@@ -74,7 +103,7 @@ func (s *mapInspectionEdits) equipmentFields(u *unitTemplateView) []ui.Inspectio
 		elements = loot.Records[stock].Elements
 	}
 	var out []ui.InspectionField
-	for _, slot := range mod.EquipmentSlots() {
+	for _, slot := range x.wearSlots() {
 		value, recipe, elementIndex := int64(-1), int64(0), 0
 		if placement.Flags&0x80 != 0 && r.Arm != mapload.ArmNPC {
 			value = 0
@@ -95,11 +124,11 @@ func (s *mapInspectionEdits) equipmentFields(u *unitTemplateView) []ui.Inspectio
 				choices = append(choices, choice)
 			}
 		}
-		label := x.equipmentSlotLabel(slot.Name)
+		label := slot.Label
 		meaning := x.word("editor.equipment.native")
 		if sheets := s.unitViewSheets(); u.index < len(sheets) {
 			sheet := sheets[u.index]
-			meaning = fmt.Sprintf(x.word("editor.equipment.effective"), x.itemList(sheet.Worn[slot.Number-1:slot.Number], true))
+			meaning = fmt.Sprintf(x.word("editor.equipment.effective"), x.itemList([]sim.ItemInstance{sheet.wornAt(slot.Number)}, true))
 			if slot.Number == 1 {
 				meaning += " / " + fmt.Sprintf(x.word("editor.equipment.carried"), x.itemList(sheet.Carried, true)) + " / " + x.word("editor.equipment.native")
 			}
@@ -150,6 +179,9 @@ func (s *mapInspectionEdits) equipmentFields(u *unitTemplateView) []ui.Inspectio
 }
 
 func (s *mapInspectionEdits) setEquipment(m *mapedit.Editor, index, slot int, part string, value int64) (bool, error) {
+	if !slices.ContainsFunc(s.inspector.wearSlots(), func(v wearSlot) bool { return v.Number == slot }) {
+		return false, fmt.Errorf("unknown equipment field")
+	}
 	templateView := s.unitTemplate(mapedit.KindUnit, index, m)
 	stock, err := templateView.stock()
 	if err != nil {
@@ -236,6 +268,14 @@ func (s *mapInspectionEdits) setEquipment(m *mapedit.Editor, index, slot int, pa
 				return false, err
 			}
 		}
+		added := mapload.RowPositions(t.Humans.EntryStrings(r.Index), mapload.HumanRowMage(r.Index, t), t)
+		for _, p := range slices.Backward(added) {
+			if p.Slot != slot {
+				if err := s.writeStockItem(m, stock, p.Item, 1, true); err != nil {
+					return false, err
+				}
+			}
+		}
 		for at := range sim.Worn(&worn) {
 			i := len(worn) - 1 - at
 			if i+1 != slot && !worn[i].Empty() {
@@ -253,8 +293,9 @@ func (s *mapInspectionEdits) setEquipment(m *mapedit.Editor, index, slot int, pa
 		if err != nil {
 			return false, err
 		}
-		if !worn[slot-1].Empty() {
-			if err := s.writeStockItem(m, stock, worn[slot-1], 1, false); err != nil {
+		row := unitSheet{Worn: worn, Positions: mapload.RowPositions(t.Humans.EntryStrings(r.Index), mapload.HumanRowMage(r.Index, t), t)}
+		if item := row.wornAt(slot); !item.Empty() {
+			if err := s.writeStockItem(m, stock, item, 1, false); err != nil {
 				return false, err
 			}
 		}

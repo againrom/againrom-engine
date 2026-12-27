@@ -34,6 +34,10 @@ func deadBodyWorld(t *testing.T, stocked bool) *World {
 // of the byte form and stay out of the digest of play.
 func TestDeadBodyKeepsDepartedContents(t *testing.T) {
 	w := deadBodyWorld(t, true)
+	// A thing in a place a mod adds stays in its place, not in the bag.
+	if !w.SetPositions(3, []Position{{Key: "gambeson", Slot: 15, Item: PlainItem(0x2348)}}) {
+		t.Fatal("fixture refused an added place")
+	}
 	Step(w, nil)
 	if _, held := w.Entity(3); held || len(w.CurrentTerminalActors()) != 2 {
 		t.Fatal("fixture did not remove both bodies")
@@ -53,8 +57,11 @@ func TestDeadBodyKeepsDepartedContents(t *testing.T) {
 	if placed.Worn[0].Code != 0x2347 || placed.Body == nil || placed.Body.MapUnitID != 24 || len(placed.Carried) != 0 {
 		t.Fatalf("placed contents %+v", placed)
 	}
-	got[0].Carried[0].Code = 1
-	if w.DeadBodies()[0].Carried[0].Code != 0x1234 {
+	if len(unplaced.Positions) != 1 || unplaced.Positions[0].Item.Code != 0x2348 || len(w.Positions(3)) != 0 {
+		t.Fatalf("added places of the body %+v", unplaced.Positions)
+	}
+	got[0].Carried[0].Code, got[0].Positions[0].Item.Code = 1, 1
+	if w.DeadBodies()[0].Carried[0].Code != 0x1234 || w.DeadBodies()[0].Positions[0].Item.Code != 0x2348 {
 		t.Fatal("getter aliases retained contents")
 	}
 	bare := *w
@@ -77,6 +84,15 @@ func TestDeadBodyKeepsDepartedContents(t *testing.T) {
 	again, err := cold.MarshalBinary()
 	if err != nil || !bytes.Equal(again, form) {
 		t.Fatal("cold form is not canonical", err)
+	}
+	// A dead record of twelve places gives the body back without the added
+	// place; the LOAD puts it there from the mod mark.
+	kept := w.DeadBodies()[0].Positions
+	if err := cold.RestoreBodyPositions(3, nil); err != nil || len(cold.DeadBodies()[0].Positions) != 0 || cold.Hash() == w.Hash() {
+		t.Fatal("the added place did not leave the body", err)
+	}
+	if err := cold.RestoreBodyPositions(3, kept); err != nil || cold.Hash() != w.Hash() {
+		t.Fatal("the added place did not return to the body", err)
 	}
 	Step(&cold, nil)
 	Step(w, nil)

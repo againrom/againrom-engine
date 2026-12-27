@@ -37,8 +37,8 @@ var modStockReaders = map[string]string{
 // modStockEntries are the named entries: a function that reads the session's
 // mod context item list for a save, with its reason. Neither stocks a shop.
 var modStockEntries = map[string]string{
-	"pkg/game/originalrestore.go restoreRosterPositions context": "",
-	"pkg/game/modmark.go modMarkPositions context":               "",
+	"pkg/game/originalrestore.go restoreWorldPositions context": "",
+	"pkg/game/modmark.go modMarkPositions context":              "",
 	// A SAVE writes each mod item's stand-in code and the worn positions' mark.
 	"pkg/game/currentsave.go ExportCurrentSave context": "",
 	// A LOAD checks the mark against the declared positions.

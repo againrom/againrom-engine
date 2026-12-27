@@ -55,13 +55,20 @@ func (c cheatDefinition) EntryName(row int) string {
 	return c.Collection.EntryName(row)
 }
 
-// CheatActor builds the actor a summon names: the creature of that name, else
+// CheatActor is CheatCreature's actor, bag and twelve worn places.
+func CheatActor(name string, hero bool, t *Table, diff Difficulty) (sim.Entity, []sim.ItemStack, [sim.EquipSlots]sim.ItemInstance, error) {
+	c, err := CheatCreature(name, hero, t, diff)
+	return c.Actor, c.Pack, c.Worn, err
+}
+
+// CheatCreature builds the actor a summon names: the creature of that name, else
 // the person. hero builds the person as a hero, which leaves with the party at
 // the mission's end (UNIT-741); it changes no creature.
-func CheatActor(name string, hero bool, t *Table, diff Difficulty) (sim.Entity, []sim.ItemStack, [sim.EquipSlots]sim.ItemInstance, error) {
+func CheatCreature(name string, hero bool, t *Table, diff Difficulty) (sim.SpellCreature, error) {
+	var none sim.SpellCreature
 	var worn [sim.EquipSlots]sim.ItemInstance
 	if t == nil || name == "" || len(name) > 4096 {
-		return sim.Entity{}, nil, worn, fmt.Errorf("actor name is unavailable")
+		return none, fmt.Errorf("actor name is unavailable")
 	}
 	local := *t
 	// The scratch map has no terrain: its World builds no installed cell planes.
@@ -69,20 +76,21 @@ func CheatActor(name string, hero bool, t *Table, diff Difficulty) (sim.Entity, 
 	local.heroMode = hero
 	row, placement, err := t.unitKeys().cheatPlacement(name, t, &local, alm.Unit{X: 12<<8 | 128, Y: 12<<8 | 128})
 	if err != nil {
-		return sim.Entity{}, nil, worn, err
+		return none, err
 	}
 	m := &alm.Map{Width: 40, Height: 40, Units: []alm.Unit{placement}}
 	w, roster, err := FromALMRoster(m, &local, diff)
 	if err != nil {
-		return sim.Entity{}, nil, worn, err
+		return none, err
 	}
 	e, found := w.Entity(0)
 	r := Resolve(placement, &local)
 	if !found || r.Index != local.heroTemplate(Resolution{Arm: r.Arm, Index: row}).Index {
-		return sim.Entity{}, nil, worn, fmt.Errorf("actor definition did not construct its exact row")
+		return none, fmt.Errorf("actor definition did not construct its exact row")
 	}
 	pack, _ := w.CarriedStacks(e.ID)
 	worn, _ = w.EquippedItems(e.ID)
+	positions := w.Positions(e.ID)
 	var derive []humanBasis
 	if e.Humanoid {
 		derive = []humanBasis{{
@@ -96,7 +104,7 @@ func CheatActor(name string, hero bool, t *Table, diff Difficulty) (sim.Entity, 
 	initial := e.NativeBasis
 	e, _, err = ConstructActorBasis(e, roster[e.ID], &placement, &local, 1, 1, nil, 0, derive...)
 	if err != nil {
-		return sim.Entity{}, nil, worn, err
+		return none, err
 	}
 	if initial.BasePresent {
 		e.ActorLoad.Source.Base = initial.Base
@@ -104,7 +112,7 @@ func CheatActor(name string, hero bool, t *Table, diff Difficulty) (sim.Entity, 
 	if initial.ModifierPresent {
 		e.ActorLoad.Source.Modifier = initial.Modifier
 	}
-	e = ConstructActorLoad(e, worn, pack)
+	e = ConstructActorLoad(e, worn, pack, positions...)
 	// A legacy book with no spell is no book, as the source flag states, so
 	// SAVE writes none and LOAD reads the flag back clear.
 	if e.Book.State == sim.BookLegacy && !e.Book.WirePresent(e.KnownSpells) {
@@ -120,7 +128,7 @@ func CheatActor(name string, hero bool, t *Table, diff Difficulty) (sim.Entity, 
 		// word carries it (HERO-252, UNIT-698).
 		e.SourceBinding.Face = uint8(member.FigureFace)
 	}
-	return e, pack, worn, nil
+	return sim.SpellCreature{Name: name, Actor: e, Pack: pack, Worn: worn, Positions: positions}, nil
 }
 
 // heroNameLists are the names of the women and the men a template name
@@ -251,9 +259,8 @@ func declareSpellCreatures(w *sim.World, t *Table, diff Difficulty) {
 	}
 	names = append(names, sim.RaisedCreatureNames()...)
 	for _, name := range names {
-		e, pack, worn, err := CheatActor(name, false, t, diff)
-		if err == nil {
-			out = append(out, sim.SpellCreature{Name: name, Actor: e, Pack: pack, Worn: worn})
+		if c, err := CheatCreature(name, false, t, diff); err == nil {
+			out = append(out, c)
 		}
 	}
 	w.DeclareSpellCreatures(out)

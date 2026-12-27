@@ -333,18 +333,19 @@ func (mw *mapWorld) chatSummon(row chatCommandRow, arg string, hero sim.Entity) 
 		difficulty = mapload.DifficultyNormal
 	}
 	name := EncodeInstallText(arg, mw.view.TextSelector())
-	template, pack, worn, err := mapload.CheatActor(name, asHero, mw.mission.table, difficulty)
+	creature, err := mapload.CheatCreature(name, asHero, mw.mission.table, difficulty)
 	if err != nil {
 		mw.cheats.failure = err
 		return false
 	}
+	template, pack, worn := creature.Actor, creature.Pack, creature.Worn
 	template.Owner = hero.Owner
 	template.ActorLoad.Source.HasOwner = true
 	if person, ok := mapload.HeroPersonOf(name, mw.mission.table); ok {
 		asHero, arg = true, person.Name
 	}
 	for range count {
-		id, err := mw.world.ChatSummon(template, pack, worn, hero.X, hero.Y)
+		id, err := mw.world.ChatSummon(template, pack, worn, hero.X, hero.Y, creature.Positions...)
 		if errors.Is(err, sim.ErrNoFreeCell) {
 			continue // UNIT-698: no message, the next creature is tried
 		}

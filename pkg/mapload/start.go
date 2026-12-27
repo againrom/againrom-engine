@@ -846,8 +846,9 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 			ents = append(ents, sim.NewActor(def, sim.ActorPlacement{ID: id, X: st.Cells[i].X, Y: st.Cells[i].Y,
 				Owner: MemberOwner(p), MapUnitID: savedMapUnitID(p)}))
 			startKept(&ents[len(ents)-1], p)
-			if !itemEquipmentEmpty(b.worn) || len(b.carried) > 0 {
-				worn = append(worn, sim.Stock{ID: id, ItemInstances: cloneItemInstances(b.carried), EquippedItems: cloneItemEquipment(b.worn)})
+			if !itemEquipmentEmpty(b.worn) || len(b.carried) > 0 || len(b.positions) > 0 {
+				worn = append(worn, sim.Stock{ID: id, Positions: sim.ClonePositions(b.positions),
+					ItemInstances: cloneItemInstances(b.carried), EquippedItems: cloneItemEquipment(b.worn)})
 			}
 			continue
 		}

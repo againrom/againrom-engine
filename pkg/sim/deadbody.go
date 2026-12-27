@@ -29,6 +29,9 @@ type DeadBody struct {
 	// InnMarked is the places (ItemChildren.Place) of the items that carry the
 	// Inn's enchant mark. The items say it; formedBody writes the list.
 	InnMarked []uint32
+	// Positions is what the body wears in the places a mod adds. The dead
+	// record of twelve places does not hold it.
+	Positions []Position `json:",omitempty"`
 	// form is the row's bytes in the World's form. A row never changes once
 	// stored, so they are made once.
 	form []byte
@@ -65,6 +68,8 @@ const (
 	maxBodyCarried = 65535
 	maxBodyCount   = 65535
 	maxBodyEffects = 65535
+	// addedBodyPlace is InnMarked's number of the first added place.
+	addedBodyPlace uint32 = 1 << 24
 )
 
 // Clone returns a copy that shares no slice or pointer with b.
@@ -80,6 +85,10 @@ func (b DeadBody) Clone() DeadBody {
 	}
 	b.Effects = slices.Clone(b.Effects)
 	b.InnMarked = slices.Clone(b.InnMarked)
+	b.Positions = ClonePositions(b.Positions)
+	if len(b.Positions) == 0 {
+		b.Positions = nil
+	}
 	if b.Body != nil {
 		body := *b.Body
 		b.Body = &body
@@ -93,11 +102,12 @@ func (b DeadBody) empty() bool {
 }
 
 func (b DeadBody) wears() bool {
-	return !equipmentItemsEmpty(b.Worn)
+	return !equipmentItemsEmpty(b.Worn) || len(b.Positions) != 0
 }
 
-// HoldsItems reports whether the body wears or carries anything.
-func (b DeadBody) HoldsItems() bool { return b.wears() || len(b.Carried) != 0 }
+// HoldsItems reports whether the body's dead record holds anything: a worn
+// thing of the twelve places or a carried one.
+func (b DeadBody) HoldsItems() bool { return !equipmentItemsEmpty(b.Worn) || len(b.Carried) != 0 }
 
 // ChildrenAt is the identity of the objects owned by the item at place.
 func (b DeadBody) ChildrenAt(place uint32) (ItemChildren, bool) {
@@ -192,11 +202,12 @@ func (w *World) bodyHoldings(i int) DeadBody {
 			b.Worn[slot] = hold(item, slot)
 		}
 	}
-	carried := w.carried[i]
 	for _, p := range w.positions[b.ID] {
-		carried = append(slices.Clip(carried), StackItem(w.wornItem(i, p.Slot), 1))
+		p.Item, _ = w.bodyItem(w.wornItem(i, p.Slot))
+		p.Reference, p.Handle = 0, 0
+		b.Positions = append(b.Positions, p)
 	}
-	for _, st := range carried {
+	for _, st := range w.carried[i] {
 		if st.Empty() || len(b.Carried) >= maxBodyCarried {
 			continue
 		}
@@ -233,6 +244,9 @@ func (w *World) keepDeadBody(i int, held DeadBody) {
 		held.Effects = slices.Clone(prior.Effects)
 		if !held.HoldsItems() {
 			held.Worn, held.Carried, held.Children = prior.Worn, prior.Carried, prior.Children
+		}
+		if len(held.Positions) == 0 {
+			held.Positions = ClonePositions(prior.Positions)
 		}
 	}
 	for _, effect := range w.attached {
@@ -314,6 +328,11 @@ func formedBody(b DeadBody) DeadBody {
 			b.InnMarked = append(b.InnMarked, uint32(EquipSlots+i))
 		}
 	}
+	for i, p := range b.Positions {
+		if p.Item.innMarked {
+			b.InnMarked = append(b.InnMarked, addedBodyPlace+uint32(i))
+		}
+	}
 	raw, err := json.Marshal(b)
 	var out DeadBody
 	if err != nil || json.Unmarshal(raw, &out) != nil {
@@ -333,6 +352,8 @@ func (b *DeadBody) markInnItems() {
 			b.Worn[place].innMarked = !b.Worn[place].Empty()
 		} else if i := int(place - EquipSlots); i < len(b.Carried) {
 			b.Carried[i].innMarked = true
+		} else if i := int(place) - int(addedBodyPlace); i >= 0 && i < len(b.Positions) {
+			b.Positions[i].Item.innMarked = true
 		}
 	}
 }
@@ -347,6 +368,23 @@ func (w *World) leavesDeadBody(id EntityID) bool {
 		}
 	}
 	return slices.ContainsFunc(w.originalDead, func(row originalDeadRecord) bool { return row.ID == id && row.terminal.Stage != 0 })
+}
+
+// RestoreBodyPositions gives the kept body of id what it wore in added places,
+// which its dead record does not hold. It changes nothing on refusal.
+func (w *World) RestoreBodyPositions(id EntityID, positions []Position) error {
+	row := DeadBody{ID: id}
+	if at, ok := w.deadBodyAt(id); ok {
+		row = w.deadBodies[at].Clone()
+	}
+	row.Positions = PlainPositions(positions)
+	next := *w
+	next.storeDeadBody(row)
+	if err := next.deadBodiesFault(); err != nil {
+		return err
+	}
+	w.deadBodies = next.deadBodies
+	return nil
 }
 
 // RestoreDeadBodies adopts the bodies a LOAD read from dead records. A row
@@ -364,6 +402,9 @@ func (w *World) RestoreDeadBodies(rows []DeadBody) error {
 		}
 		for i := range r.Carried {
 			r.Carried[i].ObjectID, r.Carried[i].LoadedWord = 0, 0
+		}
+		for i := range r.Positions {
+			r.Positions[i].Item.ObjectID, r.Positions[i].Item.LoadedWord = 0, 0
 		}
 		if r.Body != nil {
 			body := BodyEntity(departedEntity(Entity(*r.Body)))
@@ -435,6 +476,12 @@ func (w *World) deadBodiesFault() error {
 		for _, item := range Worn(&b.Worn) {
 			if !item.Empty() && bodyItemFault(item) {
 				return fmt.Errorf("sim: invalid worn item on dead body %d", b.ID)
+			}
+		}
+		for k, p := range b.Positions {
+			if p.Key == "" || p.Slot <= EquipSlots || p.Slot > lastWornSlot || k > 0 && p.Slot <= b.Positions[k-1].Slot ||
+				p.Item.Empty() || bodyItemFault(p.Item) {
+				return fmt.Errorf("sim: invalid added worn item on dead body %d", b.ID)
 			}
 		}
 		for _, st := range b.Carried {

@@ -170,6 +170,13 @@ func (w *World) sameObjectItem(object, worn ItemInstance) bool {
 	return SameUnit(object, worn, UnitDeal)
 }
 
+// dressAdded puts on a created actor what its template wears in added places.
+func (w *World) dressAdded(id EntityID, positions []Position) {
+	if len(positions) > 0 && w.SetPositions(id, PlainPositions(positions)) {
+		w.recomputeLoad(indexOfEntity(w.entities, id))
+	}
+}
+
 func (w *World) SetPositionRule(rule func(EntityID, ItemInstance) (string, int)) {
 	w.positionRule = rule
 }

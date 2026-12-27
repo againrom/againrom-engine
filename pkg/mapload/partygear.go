@@ -32,23 +32,6 @@ func addedCell(pos int, name string, t *Table) (place mod.WearPosition, item sim
 	return m.Position, item, ok
 }
 
-// WearRowPositions puts on party member p the items of his row's cells that go
-// to added places; a placed person's dress leaves them out. What his class may
-// not wear, and a second item of a place, go to his pack.
-func WearRowPositions(p *PartyMember, cells []string, t *Table) {
-	for pos, name := range cells[:min(len(cells), data.HumanCellCount)] {
-		place, item, ok := addedCell(pos, name, t)
-		if !ok {
-			continue
-		}
-		if !personWearer(p.Mage).wears(item, t) || !sim.Positioned(p.Positions, place.Slot).Empty() {
-			p.Carried, p.CarriedItems = append(p.Carried, item.Code), append(p.CarriedItems, item)
-			continue
-		}
-		p.Positions = sim.WithPosition(p.Positions, sim.Position{Key: place.Key, Slot: place.Slot, Item: item})
-	}
-}
-
 // WearPartyCells puts on member p the items the cells name, as a person's
 // row puts its cells on him (wearRowItems): each cell resolves through the
 // item constructor to the slot its code names, and a shield the weapon leaves

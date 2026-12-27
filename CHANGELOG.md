@@ -26,6 +26,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] On the starter's page of advanced settings the hint or error under the list no longer sits against the last setting.
 - [BASE] Loot sacks and flat buildings now dim under Darkness and brighten under Light or beside a fire at night.
 - [ROM2] A unit that stays on his feet after Drain Life no longer grunts; one that falls still gives the fall cry.
+- [BASE] With a mod that adds places for clothing, placed persons, enemies and hired creatures wear it too: it protects them, weighs, works its magic, shows on their portraits and falls with them.
+
+### For map makers and modders
+
+- [BASE] A person's card in the map editor offers each added place for clothing, and a row or unit template that names such a thing puts it on. Before, the person went without it.
 
 ## 0.182.0
 

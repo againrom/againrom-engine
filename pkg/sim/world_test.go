@@ -165,6 +165,8 @@ func init() {
 	worldWriters = append(worldWriters, "AdoptConstructedGroups")
 	worldMethods = append(worldMethods, "RestoreBodyReferences")
 	worldWriters = append(worldWriters, "RestoreBodyReferences")
+	worldMethods = append(worldMethods, "RestoreBodyPositions")
+	worldWriters = append(worldWriters, "RestoreBodyPositions")
 	worldMethods = append(worldMethods, "ReconcileTerminalActorRegistry")
 	worldWriters = append(worldWriters, "ReconcileTerminalActorRegistry")
 	worldMethods = append(worldMethods, "ReconcileNativeActorRegistry")

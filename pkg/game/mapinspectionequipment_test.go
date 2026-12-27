@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"image"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"againrom/pkg/data"
+	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/render/text"
 	"againrom/pkg/ui"
 )
@@ -203,5 +206,96 @@ func TestEditorOrdinaryEmptyMaterializesNativeStockAndRecipe(t *testing.T) {
 	}
 	if _, err := reopened.SetField("Unit", 1, "wear7", 0x101); err == nil {
 		t.Fatal("weapon admitted into body armour slot")
+	}
+}
+
+// A person's card offers each added place a mod's item goes to; what the card
+// writes and what the person's row names are worn there, with their defence and
+// magic, and never as body armour.
+func TestEditorCardDressesAPlacedPersonInAddedPlaces(t *testing.T) {
+	const quilt, place = 0x702, 15
+	editor := func(cells ...string) *mapInspectionEdits {
+		f, s, _ := nativeEquipmentEditor(t)
+		params := make([]int32, 17)
+		params[4], params[9], params[10], params[15] = 7, 5, 1, 4
+		f.Table.Armors = append(f.Table.Armors.(dbCollection), dbEntry{name: "Quilt", params: params})
+		f.Table.Names[quilt] = "Quilt"
+		f.Table.Mods.Items = []mapload.ModItem{{Mod: "m", Key: "quilt", Code: quilt, Row: 2, Position: mod.WearPosition{Key: "gambeson", Slot: place}}}
+		for _, row := range []int{1, 2} {
+			e := f.Table.Humans.(dbCollection)[row]
+			e.strings = cells
+			f.Table.Humans.(dbCollection)[row] = e
+		}
+		return s
+	}
+	sheet := func(s *mapInspectionEdits) unitSheet {
+		m, err := s.model.Map()
+		if err != nil {
+			t.Fatal(err)
+		}
+		sheets, err := unitSheets(m, s.inspector.table)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sheets[0]
+	}
+	set := func(s *mapInspectionEdits, key string, value int64) {
+		if _, err := s.SetField("Unit", 0, key, value); err != nil {
+			t.Fatal(key, err)
+		}
+	}
+	wears := func(s *mapInspectionEdits, want bool) unitSheet {
+		at := sheet(s)
+		if got := at.wornAt(place).Code == quilt; got != want || at.Worn[6].Code != 0x701 {
+			t.Fatalf("added places %+v, body %#x, want the quilt %v", at.Positions, at.Worn[6].Code, want)
+		}
+		return at
+	}
+
+	s := editor("Iron Sword", "Iron Ward", "Iron Mail")
+	fields := s.Fields("Unit", 0)
+	card := fields[fieldIndex(t, fields, "wear15")]
+	offers := func(f ui.InspectionField, value int64) bool {
+		return slices.ContainsFunc(f.Choices, func(c ui.InspectionChoice) bool { return c.Value == value })
+	}
+	if card.Label != "Gambeson" || !offers(card, quilt) || !offers(card, -1) || !offers(card, 0) || offers(fields[fieldIndex(t, fields, "wear7")], quilt) {
+		t.Fatalf("card %q %+v", card.Label, card.Choices)
+	}
+	bare := wears(s, false)
+	set(s, "wear15", quilt)
+	if on := wears(s, true); on.Values.Defence != bare.Values.Defence+5 || on.Values.Absorption != bare.Values.Absorption+1 {
+		t.Fatalf("chosen quilt: defence %d and absorption %d over %d and %d", on.Values.Defence, on.Values.Absorption, bare.Values.Defence, bare.Values.Absorption)
+	}
+	set(s, "wear15", 0)
+	wears(s, false)
+
+	s = editor("Iron Sword", "Iron Ward", "Iron Mail", "Iron Quilt{speed=5}")
+	dressed := wears(s, true)
+	if dressed.Values.Speed != bare.Values.Speed+5 || dressed.Values.Defence != bare.Values.Defence+5 {
+		t.Fatalf("row quilt: speed %d and defence %d over %d and %d", dressed.Values.Speed, dressed.Values.Defence, bare.Values.Speed, bare.Values.Defence)
+	}
+	// Emptying another place writes the row's things out; the quilt stays.
+	set(s, "wear1", 0)
+	if at := wears(s, true); at.Values.Speed != dressed.Values.Speed || len(at.wornAt(place).Effects) != 1 {
+		t.Fatalf("materialized quilt %+v", at.Positions)
+	}
+	set(s, "wear15", 0)
+	wears(s, false)
+
+	// A later thing of the place takes it, and the earlier one goes to the bag.
+	s = editor("Iron Sword", "Iron Ward", "Iron Mail", "Iron Quilt{speed=5}", "Iron Quilt")
+	if at := wears(s, true); len(at.wornAt(place).Effects) != 0 || len(at.Carried) != 1 || at.Carried[0].Code != quilt || len(at.Carried[0].Effects) != 1 {
+		t.Fatalf("two quilts: worn %+v, bag %+v", at.wornAt(place), at.Carried)
+	}
+
+	// The card of a creature offers no place at all.
+	s = editor("Iron Sword", "Iron Ward", "Iron Mail")
+	set(s, "identity", 1)
+	fields = s.Fields("Unit", 0)
+	has := func(key string) bool {
+		return slices.ContainsFunc(fields, func(f ui.InspectionField) bool { return f.Key == key })
+	}
+	if has("wear7") || has("wear15") {
+		t.Fatalf("a creature card: wear7 %v, wear15 %v", has("wear7"), has("wear15"))
 	}
 }

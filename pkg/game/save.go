@@ -117,6 +117,9 @@ type Snapshot struct {
 	// derive inputs. They are captured with World, never inferred from names.
 	CurrentPartyIDs []sim.EntityID
 	CurrentRoster   map[sim.EntityID]mapload.PartyMember
+	// CurrentAdded and BodyAdded are what actors outside the party and the
+	// roster, and kept bodies, wear in the places a mod adds.
+	CurrentAdded, BodyAdded map[sim.EntityID][]sim.Position
 	// Fame is additive campaign score history. Nil means an older writer never
 	// recorded it, so restore does not invent a complete earned score.
 	Fame *SnapshotFame

@@ -209,11 +209,10 @@ func (f *FrontEnd) captured(onMap bool) (Snapshot, string, error) {
 			}
 		}
 		for id, p := range s.CurrentRoster {
-			if _, ok := f.live.world.Entity(id); ok {
-				p.Positions = f.live.world.Positions(id)
-				s.CurrentRoster[id] = p
-			}
+			p.Positions = f.live.world.Positions(id)
+			s.CurrentRoster[id] = p
 		}
+		s.CurrentAdded, s.BodyAdded = addedBesideRoster(f.live.world, s.CurrentPartyIDs, s.CurrentRoster)
 	}
 	if s.SavedDocument != nil && !s.CampaignState {
 		for _, e := range f.live.world.Entities() {
@@ -972,4 +971,27 @@ func (f *FrontEnd) LiveCompleteCampaign() (int, string, error) {
 		return 0, line, errors.New(line)
 	}
 	return next, line, nil
+}
+
+// addedBesideRoster is what w's other actors and kept bodies wear in added
+// places.
+func addedBesideRoster(w *sim.World, party []sim.EntityID, roster map[sim.EntityID]mapload.PartyMember) (live, bodies map[sim.EntityID][]sim.Position) {
+	add := func(to *map[sim.EntityID][]sim.Position, id sim.EntityID, list []sim.Position) {
+		if len(list) == 0 {
+			return
+		}
+		if *to == nil {
+			*to = map[sim.EntityID][]sim.Position{}
+		}
+		(*to)[id] = list
+	}
+	for _, e := range w.Entities() {
+		if _, held := roster[e.ID]; !held && !slices.Contains(party, e.ID) {
+			add(&live, e.ID, w.Positions(e.ID))
+		}
+	}
+	for _, body := range w.DeadBodies() {
+		add(&bodies, body.ID, body.Positions)
+	}
+	return live, bodies
 }

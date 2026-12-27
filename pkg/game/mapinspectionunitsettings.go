@@ -174,7 +174,7 @@ func (s *mapInspectionEdits) UnitSettings(index int, values []ui.InspectionField
 		_, face, authored := mapload.AuthoredFace(m.Units[index], s.inspector.table)
 		// A face no doll answers has no picture; the card names it.
 		if fig, ok := mw.figures[id]; ok && !(authored && trial.faceLost(fig.Dir, face)) {
-			r := speakerResolver{src: trial.figureArt(), figure: &fig, equipment: mw.equipmentOf(id), layers: mw.wornLayers(id),
+			r := speakerResolver{src: trial.figureArt(), figure: &fig, equipment: mw.equipmentOf(id), layers: figureLayersFor(mw.activeLayers(id), s.inspector.table),
 				npcFaces: speakerFaces(s.inspector.table)}
 			speaker := -1
 			if id, _ := mapload.Identify(m.Units[index], s.inspector.table); id.Kind == mapload.UnitNamed {

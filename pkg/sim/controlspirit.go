@@ -171,6 +171,7 @@ func (w *World) raiseCorpse(ci, ti int, minted bool) (consumed bool, raised Enti
 	if err != nil {
 		return true, 0
 	}
+	w.dressAdded(id, c.Positions)
 	w.burst.raised = &id
 	if c.Name != "" {
 		w.castObservation.recordCreatedActor(id, c.Name)

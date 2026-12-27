@@ -117,6 +117,8 @@ func WearDerives(before, after [sim.EquipSlots]sim.ItemInstance) bool {
 
 // wornArmour is the defence and absorption worn pieces add to the unit that
 // wears them, whatever its class (ITEM-ARMFOLD-033, R2-ENGINE-4569).
-func wornArmour(worn [sim.EquipSlots]sim.ItemInstance, t *Table) data.EquipMod {
-	return data.FoldWear(EquipmentOf(worn), t.Shapes, t.Materials, t.Shields, t.Armors)
+func wornArmour(worn [sim.EquipSlots]sim.ItemInstance, t *Table, positions ...sim.Position) data.EquipMod {
+	l := data.Loadout{Mod: data.FoldWear(EquipmentOf(worn), t.Shapes, t.Materials, t.Shields, t.Armors)}
+	AddPositions(&l, positions, t)
+	return l.Mod
 }

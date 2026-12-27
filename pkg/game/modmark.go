@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -56,13 +57,20 @@ type modMark struct {
 
 type modMarkPosition struct {
 	Member string
+	// Roster is the actor of a mission who wears the item. Unit marks one who
+	// is no roster member, or actor 0, and Body a kept body.
 	Roster sim.EntityID `json:"roster,omitempty"`
+	Unit   bool         `json:"unit,omitempty"`
+	Body   bool         `json:"body,omitempty"`
 	modMarkItem
 	Position sim.Position
 	// Marked is the Inn enchant builder's mark, which an item's own record
 	// does not hold.
 	Marked bool `json:"marked,omitempty"`
 }
+
+// party reports a mark of the party the save enters with.
+func (p modMarkPosition) party() bool { return p.Roster == 0 && !p.Unit && !p.Body }
 
 func (s Snapshot) markedPositions(t *mapload.Table) []modMarkPosition {
 	list := modMarkPositions(s.Party, t)
@@ -77,8 +85,20 @@ func (s Snapshot) markedPositions(t *mapload.Table) []modMarkPosition {
 		party := []mapload.PartyMember{s.CurrentRoster[id]}
 		mapload.NameParty(party)
 		for _, mark := range modMarkPositions(party, t) {
-			mark.Roster = id
+			mark.Roster, mark.Unit = id, id == 0
 			list = append(list, mark)
+		}
+	}
+	for _, kept := range []struct {
+		worn map[sim.EntityID][]sim.Position
+		body bool
+	}{{s.CurrentAdded, false}, {s.BodyAdded, true}} {
+		for _, id := range slices.Sorted(maps.Keys(kept.worn)) {
+			one := []mapload.PartyMember{{ID: fmt.Sprintf("unit:%d", id), Positions: kept.worn[id]}}
+			for _, mark := range modMarkPositions(one, t) {
+				mark.Roster, mark.Unit, mark.Body = id, !kept.body, kept.body
+				list = append(list, mark)
+			}
 		}
 	}
 	return list

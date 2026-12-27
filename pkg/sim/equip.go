@@ -49,8 +49,8 @@ func (w *World) ReceiveStockItem(id EntityID, item ItemInstance, slot, displace 
 	if use {
 		if item.Kind == 3 {
 			w.usePotion(i, index)
-		} else if slot > 0 && slot <= EquipSlots {
-			held := w.equipment[i][slot-1]
+		} else if slot > 0 && (slot <= EquipSlots || w.positionRule != nil) {
+			held := w.wornItem(i, slot)
 			w.equip(i, index, slot, displace, retained...)
 			// A weapon put on or taken off derives the wearer, and so does
 			// an item's effect (UNIT-351, UNIT-764).
@@ -162,7 +162,11 @@ func (w *World) equip(i, cindex, slot, displace int, retained ...ItemInstance) {
 	}
 	if len(retained) > 0 && StackStateEqual(StackItem(item, 1), StackItem(retained[0], 1)) {
 		// A materialized row item keeps its constructor value.
-		w.equipment[i][slot-1] = retained[0].Clone()
+		if slot <= EquipSlots {
+			w.equipment[i][slot-1] = retained[0].Clone()
+		} else {
+			w.wearItem(i, slot, retained[0].Clone())
+		}
 	}
 }
 

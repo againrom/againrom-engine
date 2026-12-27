@@ -482,7 +482,11 @@ func (src *originalSource) planMission(in originalInstall, units *terrain.UnitSe
 	}
 	restored, report := RestoreParty(sf, fresh, in.bodies, in.table)
 	applyOriginalCharacterName(restored, src.characterName)
-	entry := slices.DeleteFunc(slices.Clone(src.mods.layers), func(l modMarkPosition) bool { return l.Roster != 0 })
+	// A hired creature returns only with the current party, at mission start.
+	mapload.NameParty(restored)
+	entry := slices.DeleteFunc(slices.Clone(src.mods.layers), func(l modMarkPosition) bool {
+		return !l.party() || !slices.ContainsFunc(restored, func(p mapload.PartyMember) bool { return p.ID == l.Member })
+	})
 	if _, err := applyModPositions(restored, entry, tableModContext(in.table).Items, false); err != nil {
 		return nil, err
 	}
@@ -579,12 +583,7 @@ func (src *originalSource) prepareMission(in originalInstall, plan *originalMiss
 					return err
 				}
 			}
-			for i, id := range ms.Start.IDs {
-				if i < len(ms.Party) && len(ms.Party[i].Positions) > 0 && !ms.World.SetPositions(id, ms.Party[i].Positions) {
-					return modMarkRefusal("invalid wear positions on %q", ms.Party[i].ID)
-				}
-			}
-			if err := l.restoreRosterPositions(); err != nil {
+			if err := l.restoreWorldPositions(); err != nil {
 				return err
 			}
 			if len(src.mods.layers) > 0 {
@@ -606,26 +605,64 @@ func (src *originalSource) prepareMission(in originalInstall, plan *originalMiss
 	}
 }
 
-func (l originalLoad) restoreRosterPositions() error {
-	byID := map[sim.EntityID][]modMarkPosition{}
-	for _, p := range l.src.mods.layers {
-		if p.Roster != 0 {
-			byID[p.Roster] = append(byID[p.Roster], p)
+// restoreWorldPositions puts on each party member, actor and kept body what the
+// mark names. The mission start dressed them as their rows state, so each is
+// stripped too: the save is the truth.
+func (l originalLoad) restoreWorldPositions() error {
+	party := slices.DeleteFunc(slices.Clone(l.src.mods.layers), func(p modMarkPosition) bool { return !p.party() })
+	if _, err := applyModPositions(l.ms.Party, party, tableModContext(l.in.table).Items, false); err != nil {
+		return err
+	}
+	for i, id := range l.ms.Start.IDs {
+		if i < len(l.ms.Party) && !l.ms.World.SetPositions(id, l.ms.Party[i].Positions) {
+			return modMarkRefusal("invalid wear positions on %q", l.ms.Party[i].ID)
 		}
 	}
-	for id, marks := range byID {
-		p, ok := l.ms.Start.Roster[id]
-		if !ok {
-			return modMarkRefusal("unknown roster member %d", id)
+	for _, e := range l.ms.World.Entities() {
+		if !slices.Contains(l.ms.Start.IDs, e.ID) && !l.ms.World.SetPositions(e.ID, nil) {
+			return modMarkRefusal("invalid wear positions on actor %d", e.ID)
 		}
-		party := []mapload.PartyMember{p}
-		if _, err := applyModPositions(party, marks, tableModContext(l.in.table).Items, false); err != nil {
+	}
+	type wearer struct {
+		id   sim.EntityID
+		body bool
+	}
+	var order []wearer
+	marks := map[wearer][]modMarkPosition{}
+	for _, p := range l.src.mods.layers {
+		if p.party() {
+			continue
+		}
+		k := wearer{p.Roster, p.Body}
+		if marks[k] == nil {
+			order = append(order, k)
+		}
+		marks[k] = append(marks[k], p)
+	}
+	for _, k := range order {
+		first := marks[k][0]
+		member, inRoster := l.ms.Start.Roster[k.id]
+		if !inRoster && !first.Unit && !first.Body {
+			return modMarkRefusal("unknown roster member %d", k.id)
+		}
+		one := []mapload.PartyMember{{ID: first.Member}}
+		if _, err := applyModPositions(one, marks[k], tableModContext(l.in.table).Items, false); err != nil {
 			return err
 		}
-		if _, live := l.ms.World.Entity(id); live && !l.ms.World.SetPositions(id, party[0].Positions) {
-			return modMarkRefusal("invalid wear positions on %q", p.ID)
+		worn := one[0].Positions
+		if k.body {
+			if err := l.ms.World.RestoreBodyPositions(k.id, worn); err != nil {
+				return modMarkRefusal("invalid wear positions on body %d: %v", k.id, err)
+			}
+			continue
 		}
-		l.ms.Start.Roster[id] = party[0]
+		if _, live := l.ms.World.Entity(k.id); live && !l.ms.World.SetPositions(k.id, worn) {
+			return modMarkRefusal("invalid wear positions on %q", first.Member)
+		}
+		if inRoster {
+			member.Positions = worn
+			l.ms.Start.Roster[k.id] = member
+		}
 	}
 	return nil
 }

@@ -14,8 +14,10 @@ import (
 	"againrom/internal/firstgame"
 	"againrom/internal/witness"
 	"againrom/pkg/data"
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -467,5 +469,192 @@ func TestReleaseModLayersInTheMissionInventory(t *testing.T) {
 	_, _, plainLoad := plain.SaveSeams(store, OriginalStore{}, nil)
 	if _, _, err := plainLoad(localOriginalSaveToken(name)); err == nil || !errors.Is(err, ErrModMark) {
 		t.Fatalf("a mission LOAD without the mod: %v", err)
+	}
+}
+
+// An enemy person, an enemy creature, a map's own person, a hired creature and
+// a hired siege engine wear a mod's gambeson from their rows: it counts, a
+// person's portrait shows it, a SAVE keeps it over what the rows say at the
+// LOAD, it falls with its wearer and a removed body keeps it.
+func TestReleaseModLayersOnPlacedPeople(t *testing.T) {
+	firstgame.SkipOnSecondGame(t)
+	const brigand, townsman, pikeman = 116, 58, 64
+	var code uint16
+	var catapult int
+	open := func(f *FrontEnd) *mapWorld {
+		t.Helper()
+		party := f.ChargenParty(ui.ChargenResult{Name: "Mod items", Choices: []int{1, 0, 0}, Stats: []int{31, 27, 24, 29}})
+		hire, ok := mapload.CampaignActor(f.Table, mapload.CampaignActorSpec{Identity: 3, Hire: true, Profile: mapload.CampaignActorProfile{
+			UnitName: f.Table.Units.EntryName(pikeman), Temporary: true, RowDefinition: true, UnitPerson: true}}, nil)
+		if !ok {
+			t.Fatal("no hire of the creature row")
+		}
+		engine, ok := siegeHireMember(f.Table.Units, 1)
+		if !ok {
+			t.Fatal("no siege hire")
+		}
+		party = append(party, hire, engine)
+		if err := f.App("placed layers").OpenMission(f.MissionOpenerWith(20, party)); err != nil {
+			t.Fatal(err)
+		}
+		return f.live
+	}
+	mk := func(dressed bool) *FrontEnd {
+		f := modItemFront(t)
+		code, _, _ = layerCodes(t, f)
+		catapult = data.FindByName(f.Table.Units, "Catapult")
+		if !dressed {
+			return f
+		}
+		f.Table.Humans = data.NewEditedRows(f.Table.Humans, map[int]data.RowEdit{
+			brigand: {Cells: map[int]string{9: "Iron gambeson{speed=2}"}}, townsman: {Cells: map[int]string{8: "Iron gambeson"}}})
+		gear := mod.RowGear{Armour: []string{"Iron gambeson"}}
+		f.Table.Mods.Gear = map[mapload.GearTarget]mod.RowGear{{Creature: true, Row: pikeman}: gear, {Creature: true, Row: catapult}: gear}
+		return f
+	}
+	type wearer struct {
+		row int
+		id  sim.EntityID
+	}
+	find := func(mw *mapWorld, f *FrontEnd) []wearer {
+		t.Helper()
+		var out []wearer
+		for _, row := range []int{brigand, townsman, pikeman} {
+			at := slices.IndexFunc(mw.mission.state.Map.Units, func(u alm.Unit) bool {
+				r := mapload.Resolve(u, f.Table)
+				return r.Index == row && (r.Arm == mapload.ArmUnits) == (row == pikeman)
+			})
+			if at < 0 {
+				t.Fatalf("no placement of row %d", row)
+			}
+			id := mw.mission.state.Map.Units[at].UnitID
+			i := slices.IndexFunc(mw.world.Entities(), func(e sim.Entity) bool { return e.MapUnitID == id })
+			out = append(out, wearer{row, mw.world.Entities()[i].ID})
+		}
+		ids := mw.mission.ids
+		return append(out, wearer{pikeman, ids[len(ids)-2]}, wearer{catapult, ids[len(ids)-1]})
+	}
+	entity := func(w *sim.World, id sim.EntityID) sim.Entity {
+		t.Helper()
+		e, ok := w.Entity(id)
+		if !ok {
+			t.Fatalf("actor %d left the world", id)
+		}
+		return e
+	}
+	holds := func(list []sim.Position) bool {
+		return len(list) == 1 && list[0].Key == "gambeson" && list[0].Item.Code == code
+	}
+
+	plain := mk(false)
+	bare := open(plain)
+	f := mk(true)
+	mw := open(f)
+	people := find(mw, f)
+	for _, p := range people {
+		before, now := entity(bare.world, p.id), entity(mw.world, p.id)
+		if !holds(mw.world.Positions(p.id)) || len(bare.world.Positions(p.id)) != 0 {
+			t.Fatalf("row %d wears %+v", p.row, mw.world.Positions(p.id))
+		}
+		if now.Defence != before.Defence+6 || now.Absorption != before.Absorption+1 || now.Load != before.Load+6 {
+			t.Fatalf("row %d: defence %d, absorption %d, load %d over %d, %d, %d",
+				p.row, now.Defence, now.Absorption, now.Load, before.Defence, before.Absorption, before.Load)
+		}
+		if p.row == brigand && now.Speed != before.Speed+2 {
+			t.Fatalf("the gambeson's magic left speed %d over %d", now.Speed, before.Speed)
+		}
+		if (p.row == brigand || p.row == townsman) && len(mw.wornLayers(p.id)) != 1 {
+			t.Fatalf("row %d: the doll shows %+v", p.row, mw.wornLayers(p.id))
+		}
+	}
+
+	// The SAVE is the truth over what the LOAD's rows say.
+	reload := func(mw *mapWorld, f *FrontEnd, dressed bool, ext string) (*mapWorld, *FrontEnd) {
+		t.Helper()
+		store := SaveStore{Dir: t.TempDir()}
+		save, _, _ := f.SaveSeams(store, OriginalStore{}, nil)
+		name, err := save(true)
+		if err != nil || !strings.HasSuffix(strings.ToLower(name), ext) {
+			t.Fatalf("mission SAVE wrote %q: %v", name, err)
+		}
+		g := mk(dressed)
+		_, _, load := g.SaveSeams(store, OriginalStore{}, nil)
+		opener, town, err := load(localOriginalSaveToken(name))
+		if err != nil || town {
+			t.Fatalf("LOAD: town=%v err=%v", town, err)
+		}
+		if err := g.App("placed layers loaded").OpenMission(opener); err != nil {
+			t.Fatal(err)
+		}
+		return g.live, g
+	}
+	// A SAVE made with the rows bare stays bare under rows that name the
+	// thing, the hired ones' too.
+	stayed, _ := reload(bare, plain, true, ".sav")
+	for _, p := range people {
+		if worn := stayed.world.Positions(p.id); len(worn) != 0 || entity(stayed.world, p.id).Load != entity(bare.world, p.id).Load {
+			t.Fatalf("row %d got a thing out of a bare SAVE: %+v", p.row, worn)
+		}
+	}
+
+	loaded, g := reload(mw, f, false, ".savx")
+	for _, p := range people {
+		was, now := entity(mw.world, p.id), entity(loaded.world, p.id)
+		if !holds(loaded.world.Positions(p.id)) || now.Defence != was.Defence || now.Load != was.Load || now.Speed != was.Speed {
+			t.Fatalf("row %d after the LOAD: %+v, defence %d load %d speed %d over %d %d %d", p.row,
+				loaded.world.Positions(p.id), now.Defence, now.Load, now.Speed, was.Defence, was.Load, was.Speed)
+		}
+	}
+
+	// Death: the enemy's gambeson lies with the rest of his things.
+	enemy := people[0].id
+	loaded.world.CheatKillPlayer(entity(loaded.world, enemy).Owner)
+	fallen := func(w *sim.World) bool {
+		return slices.ContainsFunc(w.Sacks(), func(s sim.Sack) bool {
+			return slices.ContainsFunc(s.ItemInstances, func(i sim.ItemInstance) bool { return i.Code == code })
+		})
+	}
+	for range 40000 {
+		if _, ok := loaded.world.Entity(enemy); !ok {
+			break
+		}
+		sim.Step(loaded.world, nil)
+	}
+	if _, ok := loaded.world.Entity(enemy); ok {
+		t.Fatal("the body stayed")
+	}
+	if !fallen(loaded.world) || len(loaded.world.Positions(enemy)) != 0 {
+		t.Fatal("the gambeson did not fall")
+	}
+	kept := []sim.Position{{Key: "gambeson", Slot: mw.world.Positions(enemy)[0].Slot, Item: mw.world.Positions(enemy)[0].Item}}
+	if err := loaded.world.RestoreBodyPositions(enemy, kept); err != nil {
+		t.Fatal(err)
+	}
+	// The gambesons of the townsman and of the hires are gone; rows that name
+	// them do not bring them back.
+	stripped := []sim.EntityID{people[1].id, people[3].id, people[4].id}
+	for _, id := range stripped {
+		if !loaded.world.SetPositions(id, nil) {
+			t.Fatalf("actor %d kept his gambeson", id)
+		}
+	}
+	again, _ := reload(loaded, g, true, ".savx")
+	for _, id := range stripped {
+		if worn := again.world.Positions(id); len(worn) != 0 {
+			t.Fatalf("a row dressed stripped actor %d after the LOAD: %+v", id, worn)
+		}
+	}
+	bodies := again.world.DeadBodies()
+	at := slices.IndexFunc(bodies, func(b sim.DeadBody) bool { return b.ID == enemy })
+	if at < 0 || !holds(bodies[at].Positions) {
+		t.Fatalf("the removed body keeps %+v", bodies)
+	}
+	var joiner sim.World
+	form, err := again.world.MarshalBinary()
+	if err != nil || len(again.world.Positions(enemy)) != 0 {
+		t.Fatalf("a removed actor still wears %+v: %v", again.world.Positions(enemy), err)
+	}
+	if err := joiner.UnmarshalBinary(form); err != nil || joiner.Hash() != again.world.Hash() {
+		t.Fatalf("a joining player does not get the World: %v", err)
 	}
 }

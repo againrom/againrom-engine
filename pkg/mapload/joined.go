@@ -106,7 +106,6 @@ func characterTemplate(t *Table, s CharacterSpec, party []PartyMember, exactRow 
 	if !ok {
 		return PartyMember{}, false
 	}
-	WearRowPositions(&member, local.Humans.EntryStrings(row), t)
 	if s.NPC != 0 {
 		member.ID = (Membership{Kind: CompanionMember, Identity: int(s.NPC)}).ID(0)
 		member.CompanionNPC = int(s.NPC)
