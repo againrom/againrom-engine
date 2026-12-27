@@ -778,7 +778,15 @@ func (w *World) cellLayerOccupants(x, y int32) (ground, air []int) {
 		}
 	}
 	bound := [2]bool{held[0] >= 0, held[1] >= 0}
-	for i := range w.entities {
+	bodies, listed := w.walk.castBudget.bodiesAt(w, cell{x: x, y: y})
+	count := len(w.entities)
+	if listed {
+		count = len(bodies)
+	}
+	for i := range count {
+		if listed {
+			i = bodies[i]
+		}
 		e := &w.entities[i]
 		if !entityCoversCell(e, x, y) || !w.enteredCell(i, x, y) || !cellRecordHolds(e) {
 			continue

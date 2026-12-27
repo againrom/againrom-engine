@@ -1,7 +1,13 @@
 package sim
 
 func (w *World) unsafeUnorderedArea(ci, ti int, rule SpellRule) bool {
-	if !rule.Area || !isMage(w.entities[ci]) || !w.healArmRules(w.entities[ci]) || w.holdsOrderedVictim(w.entities[ci]) {
+	return !w.holdsOrderedVictim(w.entities[ci]) && w.unsafeArea(ci, ti, rule)
+}
+
+// unsafeArea holds under an attack order too: a spell a script chose is not
+// the player's own (DIV-3917, DIV-7887).
+func (w *World) unsafeArea(ci, ti int, rule SpellRule) bool {
+	if !rule.Area || !isMage(w.entities[ci]) || !w.healArmRules(w.entities[ci]) {
 		return false
 	}
 	caster := w.entities[ci]
@@ -47,13 +53,37 @@ func (w *World) unsafeUnorderedArea(ci, ti int, rule SpellRule) bool {
 
 // R2-ENGINE-4365. A positive square permits the cast at the original victim.
 func (w *World) positiveAreaScore(ci int, target EntityID, row secondArmRow) bool {
-	caster := &w.entities[ci]
-	candidates := w.groupCandidates(w.castGroup(ci), false)
-	if w.build.AppendAreaTarget {
-		if ti := indexOfEntity(w.entities, target); ti >= 0 && !containsIndex(candidates, ti) {
-			candidates = append(candidates, ti)
+	return w.areaScorer(ci, row)(target)
+}
+
+// areaScorer is positiveAreaScore for any target of one spell. Only an appended
+// target asks for a square of its own.
+func (w *World) areaScorer(ci int, row secondArmRow) func(target EntityID) bool {
+	candidates := w.scoreCandidates(ci)
+	shared := w.positiveSquare(ci, candidates, row)
+	return func(target EntityID) bool {
+		if shared || !w.build.AppendAreaTarget {
+			return shared
 		}
+		ti := indexOfEntity(w.entities, target)
+		return ti >= 0 && !containsIndex(candidates, ti) && w.positiveSquare(ci, []int{ti}, row)
 	}
+}
+
+// scoreCandidates are read once for all spells of a script's list.
+func (w *World) scoreCandidates(ci int) []int {
+	b := w.walk.castBudget
+	if b == nil {
+		return w.groupCandidates(w.castGroup(ci), false)
+	}
+	if !b.scored && b.visit(2*len(w.entities)) {
+		b.foes, b.scored = w.groupCandidates(w.castGroup(ci), false), true
+	}
+	return b.foes
+}
+
+func (w *World) positiveSquare(ci int, candidates []int, row secondArmRow) bool {
+	caster := &w.entities[ci]
 	for _, i := range candidates {
 		c := w.entities[i]
 		if !w.hostileTo(caster, &c) {

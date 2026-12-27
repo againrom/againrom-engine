@@ -231,6 +231,10 @@ func (w *World) computerSupport(e Entity) (supportCastPolicy, bool) {
 // supportCast shares the self-support prefix and book admission with the
 // computer policy (R2-ENGINE-1244, AI-785).
 func (w *World) supportCast(ci int) {
+	w.visitSupport(ci, nil)
+}
+
+func (w *World) visitSupport(ci int, offers *castOffers) {
 	caster := w.entities[ci]
 	s := w.AutoCast(caster.Owner)
 	policy := supportCastPolicy{minimumMana: autoCastTiers[0].mana}
@@ -262,18 +266,18 @@ func (w *World) supportCast(ci int) {
 		}
 		healRule = rule
 	}
-	if caster.HP != caster.MaxHP && w.autoCastAt(ci, ci, heal, false, policy.freeHeal) {
+	if caster.HP != caster.MaxHP && w.trySupport(ci, ci, heal, false, policy.freeHeal, offers) {
 		return
 	}
-	if policy.shield == shieldBeforeCandidates && w.autoCastAt(ci, ci, autoCastRoleArm(autoCastShielder), true, false) {
+	if policy.shield == shieldBeforeCandidates && w.trySupport(ci, ci, autoCastRoleArm(autoCastShielder), true, false, offers) {
 		return
 	}
 	pick := supportPicks[policy.pick]
 	candidates := pick.candidates(w, ci, s, healRule, policy)
-	if ti, ok := pick.patient(w, ci, candidates); ok && w.autoCastAt(ci, ti, heal, false, policy.freeHeal) {
+	if ti, ok := pick.patient(w, ci, candidates); ok && w.trySupport(ci, ti, heal, false, policy.freeHeal, offers) {
 		return
 	}
-	pick.finish(w, ci, s, candidates, policy)
+	pick.finish(w, ci, s, candidates, policy, offers)
 }
 
 // firstHurt is the heal arms' patient past the caster: the first candidate
@@ -284,6 +288,9 @@ func (w *World) supportCast(ci int) {
 func (w *World) firstHurt(ci int, candidates []int, inReach bool) (int, bool) {
 	caster := w.entities[ci]
 	rule, known := w.bookSpell(caster, uint32(w.spellIDOfArm(autoCastRoleArm(autoCastHealer))))
+	if !w.walk.castBudget.visit(len(candidates)) {
+		return -1, false
+	}
 	asksPeriod := w.spellRow().playerHealAsksPeriod && !w.computerControlledUnit(caster)
 	for _, ti := range candidates {
 		t := w.entities[ti]
@@ -369,7 +376,7 @@ const (
 // for the drawn rule taken from a list that holds only candidates within it.
 type supportPick struct {
 	candidates func(w *World, ci int, s AutoCastSetting, heal SpellRule, policy supportCastPolicy) []int
-	finish     func(w *World, ci int, s AutoCastSetting, candidates []int, policy supportCastPolicy)
+	finish     func(w *World, ci int, s AutoCastSetting, candidates []int, policy supportCastPolicy, offers *castOffers)
 	patient    func(w *World, ci int, candidates []int) (int, bool)
 }
 
@@ -379,7 +386,7 @@ var supportPicks = [...]supportPick{
 		candidates: func(w *World, ci int, s AutoCastSetting, _ SpellRule, _ supportCastPolicy) []int {
 			return w.autoCastCandidates(ci, s, false)
 		},
-		finish: func(w *World, ci int, s AutoCastSetting, candidates []int, _ supportCastPolicy) {
+		finish: func(w *World, ci int, s AutoCastSetting, candidates []int, _ supportCastPolicy, offers *castOffers) {
 			for _, l := range autoCastTiers[1:] {
 				if s&l.bit == 0 || w.entities[ci].Mana < l.mana {
 					return
@@ -392,13 +399,13 @@ var supportPicks = [...]supportPick{
 						if spellArmOf(arm).autoCast.role == autoCastHider && (ti == ci || w.autoCastNeutral(ci, ti)) {
 							continue
 						}
-						if w.autoCastAt(ci, ti, arm, true, false) {
+						if w.trySupport(ci, ti, arm, true, false, offers) {
 							return
 						}
 					}
 				}
 			}
-			w.autoCastAt(ci, ci, autoCastRoleArm(autoCastHider), true, false)
+			w.trySupport(ci, ci, autoCastRoleArm(autoCastHider), true, false, offers)
 		},
 		patient: func(w *World, ci int, candidates []int) (int, bool) {
 			return w.firstHurt(ci, candidates, true)
@@ -408,7 +415,7 @@ var supportPicks = [...]supportPick{
 		candidates: func(w *World, ci int, s AutoCastSetting, heal SpellRule, policy supportCastPolicy) []int {
 			return w.areaListOrder(ci, w.autoCastCandidates(ci, s, heal.HealHostile), int64(heal.MaxRange), policy.groundSlotOnly)
 		},
-		finish: func(w *World, ci int, _ AutoCastSetting, candidates []int, policy supportCastPolicy) {
+		finish: func(w *World, ci int, _ AutoCastSetting, candidates []int, policy supportCastPolicy, _ *castOffers) {
 			// This Shield arm compares no cost: an unpaid Shield ends the
 			// attempt and no other spell is drawn (R2-ENGINE-4544).
 			if policy.shield == shieldAfterCandidateHeal && w.autoCastAt(ci, ci, autoCastRoleArm(autoCastShielder), true, true) {
@@ -426,12 +433,25 @@ var supportPicks = [...]supportPick{
 // the target is not attempted. A free attempt asks no cost and reports an
 // unpaid arm as done.
 func (w *World) autoCastAt(ci, ti int, arm uint16, buff, free bool) bool {
+	return w.trySupport(ci, ti, arm, buff, free, nil)
+}
+
+func (w *World) trySupport(ci, ti int, arm uint16, buff, free bool, offers *castOffers) bool {
+	if !w.walk.castBudget.visit(1) {
+		return false
+	}
 	rule, ok := w.autoCastAdmits(ci, ti, arm, free)
 	if !ok {
 		return false
 	}
 	id := rule.ID
 	if _, standing := effectIndex(w.attached, w.entities[ti].ID, id); buff && standing {
+		return false
+	}
+	if offers != nil {
+		if ti == ci || w.withinCastReach(&w.entities[ci], &w.entities[ti], w.castReachOf(w.entities[ci], rule), reachChoice) {
+			offers.add(w, ci, ti, rule)
+		}
 		return false
 	}
 	if w.unsafeUnorderedArea(ci, ti, rule) {
@@ -494,12 +514,7 @@ func (w *World) areaListOrder(ci int, candidates []int, reach int64, groundSlotO
 		if groundSlotOnly && lawDomain(t.Domain) == 3 {
 			continue
 		}
-		eachFootprintCell(t.TokenSize, t.X, t.Y, edgeKeepAll, func(cx, cy int32) bool {
-			if c := (cell{x: cx, y: cy}); centre.chebyshevTo(c) <= reach && w.enteredCell(ti, cx, cy) {
-				at[c] = append(at[c], ti)
-			}
-			return true
-		})
+		w.listBody(at, ti, func(c cell) bool { return centre.chebyshevTo(c) <= reach })
 	}
 	out := at[centre]
 	walkCellRings(centre, reach, cellRingWalk{}, func(x, y int64) bool {
@@ -507,6 +522,18 @@ func (w *World) areaListOrder(ci int, candidates []int, reach int64, groundSlotO
 		return false
 	})
 	return out
+}
+
+// listBody adds actor i to at under each cell of its footprint that it entered
+// and keep admits.
+func (w *World) listBody(at map[cell][]int, i int, keep func(cell) bool) {
+	e := &w.entities[i]
+	eachFootprintCell(e.TokenSize, e.X, e.Y, edgeKeepAll, func(cx, cy int32) bool {
+		if c := (cell{x: cx, y: cy}); keep(c) && w.enteredCell(i, cx, cy) {
+			at[c] = append(at[c], i)
+		}
+		return true
+	})
 }
 
 func (w *World) autoCastNeutral(ci, ti int) bool {
@@ -529,9 +556,14 @@ func (w *World) supportAffinity(c, t *Entity, s AutoCastSetting) bool {
 // for a computer's Heal row that heals them.
 func (w *World) autoCastCandidates(ci int, s AutoCastSetting, healsHostile bool) []int {
 	caster := w.entities[ci]
+	count := w.choiceCount()
+	if !w.walk.castBudget.visit(count) {
+		return nil
+	}
 	var sight autoChoiceSight
 	var out []int
-	for i := range w.entities {
+	for n := range count {
+		i := w.choiceAt(n)
 		t := w.entities[i]
 		if !autoCastTargetAdmitted(t) {
 			continue

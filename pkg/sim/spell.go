@@ -2372,7 +2372,8 @@ func (w *World) stepAutoCast(i int, claimed bool, obs *castObs) {
 			w.entities[i].AutoSpell = 0
 		}
 	}
-	if claimed || !w.autoCastMoment(i) || w.autoCastOrdered(i, obs) {
+	if claimed || !w.autoCastMoment(i) || w.autoCastOrdered(i, obs) ||
+		w.walk.mageTurn && w.walk.mage == w.entities[i].ID && w.castByRule(i) {
 		return
 	}
 	// An idle mage asks for support once a group pass; an attacking one
@@ -2508,6 +2509,9 @@ func (w *World) victimInReach(e Entity) bool {
 // for ci: a candidate of its group that its scorer does not refuse as past
 // reach (AI-STAND-076, AI-REACH-072).
 func (w *World) hostileInReach(ci int) bool {
+	if !w.walk.castBudget.visit(2 * len(w.entities)) {
+		return false
+	}
 	e := w.entities[ci]
 	members := w.groupLivingMembers(e.Owner, effectiveGroup(&e))
 	if len(members) == 0 {
@@ -2889,10 +2893,19 @@ func (w *World) autoCastTarget(ci int, rule SpellRule, unsafe ...*bool) (EntityI
 		level = caster.Skill[rule.School]
 	}
 	power := spellPowerUnder(w.rules, rule, level, caster.Mind)
+	return w.autoBookTarget(ci, rule, power, nil, unsafe...)
+}
+
+func (w *World) autoBookTarget(ci int, rule SpellRule, power int32, offers *castOffers, unsafe ...*bool) (EntityID, bool) {
+	reach := spellRangeOf(w.rules, rule, power, rangeCast)
 	if spellArmOf(rule.arm()).summon {
-		return caster.ID, w.summonsNow(ci, spellRangeOf(w.rules, rule, power, rangeCast))
+		found := w.summonsNow(ci, reach)
+		if found && offers != nil {
+			offers.add(w, ci, ci, rule)
+		}
+		return w.entities[ci].ID, found
 	}
-	return w.autoCastTargetWithin(ci, rule, spellRangeOf(w.rules, rule, power, rangeCast), power, unsafe...)
+	return w.chooseAutoTarget(ci, rule, reach, power, offers, unsafe...)
 }
 
 // summonsNow reports when a mage casts his selected Summon, at himself: he
@@ -2904,7 +2917,12 @@ func (w *World) summonsNow(ci int, reach int64) bool {
 		return true
 	}
 	var sight autoChoiceSight
-	for i := range w.entities {
+	count := w.choiceCount()
+	if !w.walk.castBudget.visit(count) {
+		return false
+	}
+	for n := range count {
+		i := w.choiceAt(n)
 		t := &w.entities[i]
 		if t.Alive() && w.hostileTo(&caster, t) && w.withinCastReach(&caster, t, reach, reachChoice) && w.autoChoiceSees(ci, i, &sight) {
 			return true
@@ -2980,12 +2998,20 @@ func attacksFoes(rule SpellRule) bool {
 }
 
 func (w *World) autoCastTargetWithin(ci int, rule SpellRule, reach int64, power int32, unsafe ...*bool) (EntityID, bool) {
+	return w.chooseAutoTarget(ci, rule, reach, power, nil, unsafe...)
+}
+
+func (w *World) chooseAutoTarget(ci int, rule SpellRule, reach int64, power int32, offers *castOffers, unsafe ...*bool) (EntityID, bool) {
 	caster := w.entities[ci]
 	if rule.Restorative && !rule.Damaging && !w.computerControlledUnit(caster) {
 		return w.listedHealPatient(ci, rule, reach)
 	}
+	count := w.choiceCount()
+	if !w.walk.castBudget.visit(count) {
+		return 0, false
+	}
 	row := w.spellRow().second(rule)
-	scoreArea := row.scoreRadius > 0 && caster.AutoSpell == rule.ID && isMage(caster) && !w.computerControlledUnit(caster)
+	scoreArea := row.scoreRadius > 0 && (caster.AutoSpell == rule.ID || offers != nil) && isMage(caster) && !w.computerControlledUnit(caster)
 	keepVictim := scoreArea && caster.HasAttackTarget && caster.AttackTargetKind == AttackTargetUnit
 	var sight autoChoiceSight
 	var best EntityID
@@ -2993,7 +3019,8 @@ func (w *World) autoCastTargetWithin(ci int, rule SpellRule, reach int64, power 
 	var bestDistance int64
 	var bestDeficit int64
 	found := false
-	for i := range w.entities {
+	for n := range count {
+		i := w.choiceAt(n)
 		if !autoCastTargetAdmitted(w.entities[i]) || !w.autoCastArmAdmits(rule.arm(), w.entities[i]) {
 			continue
 		}
@@ -3059,7 +3086,11 @@ func (w *World) autoCastTargetWithin(ci int, rule SpellRule, reach int64, power 
 			}
 			key = int64(t.HP) - int64(t.MaxHP)
 		}
-		if !(keepVictim && w.build.AppendAreaTarget) && !w.autoChoiceSees(ci, i, &sight) {
+		if !(offers == nil && keepVictim && w.build.AppendAreaTarget) && !w.autoChoiceSees(ci, i, &sight) {
+			continue
+		}
+		if offers != nil {
+			offers.add(w, ci, i, rule)
 			continue
 		}
 		if w.unsafeUnorderedArea(ci, i, rule) {

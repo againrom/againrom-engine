@@ -128,6 +128,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Create waits for a connecting player to send their character and receive the map.
 - [BASE] The waiting room shows Cyrillic map filenames in the Russian menu font.
 - [BASE] You can save and reload large missions with more than 65,535 archive entries, including maps with thousands of separate loot items.
+- [BASE] A mod can help a party mage practise a weaker school or keep mana for healing.
 
 ### For map makers and modders
 
@@ -190,6 +191,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Write a combat rule in a script. Check names the mod that supplies it, and the trace shows each decision and the experience gained.
 - [BASE] You can add more than three pages to the main menu and more than two to the game menu, including in the editor.
 - [ROM1] On extended maps that increment the script counter, the editor keeps new variables and once-only replies out of cell 90 and reports existing conflicts.
+- [BASE] A script can choose a spell and a visible target for a free mage. The mod guide includes two complete examples.
+- [ROM1] A script is never offered an area spell that would hurt the mage, your units or your allies.
 
 ### For developers
 

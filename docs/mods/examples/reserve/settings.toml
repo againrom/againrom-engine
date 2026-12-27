@@ -1,0 +1,6 @@
+[keep]
+type = "int"
+label = { en = "Keep mana", ru = "Запас маны" }
+min = 0
+max = 10000
+default = 10

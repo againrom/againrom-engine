@@ -1,0 +1,211 @@
+package sim
+
+import (
+	"slices"
+	"testing"
+)
+
+func castAnswer(spell uint16, target uint32) int64 { return int64(spell)<<32 | int64(target) }
+
+func TestCastRuleSharesAutomaticChoices(t *testing.T) {
+	for _, tc := range []struct {
+		armed  uint16
+		pick   uint32
+		want   uint16
+		target EntityID
+		calls  int
+	}{
+		{0, 3, 2, 3, 1},
+		{0, 2, 18, 1, 1},
+		{0, 1, 18, 1, 1},
+		{2, 2, 2, 3, 0},
+	} {
+		w := safeAreaWorld(t, true)
+		w.entities[0].AutoSpell = tc.armed
+		w.entities[1].X = 6
+		w.spells[0].Radius = 2
+		w.SetMainHeroes([]EntityID{1})
+		w.SetAutoCast(SelfSlot, AutoCastMinimum|AutoCastOwn)
+		calls := 0
+		w.SetRules(w.Rules().WithDecision(ruleCasting, RuleDecision{Calls: 1, Decide: func(e RuleEvent, over bool) int64 {
+			calls++
+			if over || e.Hero.ID != 1 || len(e.Spells) != 2 || e.Spells[0].ID != 2 || !e.Spells[0].Attack ||
+				e.Spells[0].Cost != 3 || e.Spells[1].ID != 18 || e.Spells[1].Attack {
+				t.Fatalf("choices %+v", e)
+			}
+			if ts := e.Spells[0].Targets; len(ts) != 1 || ts[0].ID != 3 {
+				t.Fatalf("targets %+v", ts)
+			}
+			return castAnswer(2, tc.pick)
+		}}))
+		for !tickClocks[w.game.tickClock].scriptPassStep(w) {
+			w.tick++
+		}
+		w.walk.mage, w.walk.mageTurn = w.castingMage()
+		w.stepAutoCast(0, false, nil)
+		if calls != tc.calls || len(w.bookCasts) != 1 || w.bookCasts[0].Spell != tc.want || w.bookCasts[0].Target != tc.target ||
+			w.entities[0].AutoSpell != tc.armed || w.entities[0].Mana != 500 {
+			t.Fatalf("%+v: calls %d, casts %+v mana %d", tc, calls, w.bookCasts, w.entities[0].Mana)
+		}
+	}
+	eachGame(t, func(t *testing.T, second bool) {
+		mage := acCaster(1, 8, 8, 8, 1<<1|1<<18, 0)
+		mage.Owner, mage.Skill[1] = SelfSlot, 13
+		other := mage
+		other.ID, other.Y = 2, 9
+		ents := []Entity{mage, other}
+		for id := EntityID(3); id <= 24; id++ {
+			enemy := spEnt(id, 4+int32(id-3)%8, 5+int32(id-3)/8)
+			enemy.Owner = 2
+			ents = append(ents, enemy)
+		}
+		expensive := acbShield()
+		expensive.ManaCost = 9
+		w := hlWorld(t, 2, acEnemies(t), []SpellRule{expensive, hlArrow()}, ents...)
+		setTestGame(w, second)
+		w.SetMainHeroes([]EntityID{2, 1})
+		w.SetRules(w.Rules().WithDecision(ruleCasting, RuleDecision{Calls: 1, Decide: func(RuleEvent, bool) int64 { return 0 }}))
+		for tick, want := range []EntityID{1, 2, 1} {
+			w.tick = uint64(tick)
+			if id, ok := w.castingMage(); !ok || id != want {
+				t.Fatalf("tick %d, mage %d", tick, id)
+			}
+		}
+		spells := w.castOptions(0)
+		if len(spells) != 1 || spells[0].Level != 13 || spells[0].School != 1 || len(spells[0].Targets) != 20 ||
+			spells[0].Targets[0].ID != 22 || spells[0].Targets[1].ID != 23 {
+			t.Fatalf("ranked choices %+v", spells)
+		}
+		w.walk.castBudget = &castBudget{left: 1}
+		if partial := w.castOptions(0); len(partial) != 0 || w.walk.castBudget.left >= 0 {
+			t.Fatalf("oversized scan yielded %+v", partial)
+		}
+		w.walk.castBudget = nil
+		m := &w.entities[0]
+		m.HasAttackTarget, m.AttackTarget, m.AttackTargetKind, m.ActorState = true, 3, AttackTargetUnit, actorStateEngage
+		if spells = w.castOptions(0); len(spells) != 1 || len(spells[0].Targets) != 1 || spells[0].Targets[0].ID != 3 {
+			t.Fatalf("ordered target %+v", spells)
+		}
+	})
+}
+
+func TestPassingCastRuleKeepsDrawsAndHash(t *testing.T) {
+	eachGame(t, func(t *testing.T, second bool) {
+		newWorld := func() (*World, *scriptedDraws) {
+			w := safeAreaWorld(t, true)
+			setTestGame(w, second)
+			w.SetMainHeroes([]EntityID{1})
+			w.entities[0].AutoSpell = 0
+			w.spells[0].DamageMax = 26
+			rng := &scriptedDraws{}
+			w.rng.scripted = rng
+			return w, rng
+		}
+		a, x := newWorld()
+		b, y := newWorld()
+		calls := 0
+		b.SetRules(b.Rules().WithDecision(ruleCasting, RuleDecision{Calls: 1, Decide: func(e RuleEvent, over bool) int64 {
+			if over || len(e.Spells) == 0 {
+				t.Fatal("extra or empty cast call")
+			}
+			calls++
+			return 0
+		}}))
+		for tick := range 48 {
+			var cmds []Command
+			if tick == 8 {
+				cmds = []Command{Cast(1, 3, 2)}
+			}
+			Step(a, cmds)
+			Step(b, cmds)
+			if a.Hash() != b.Hash() || !slices.Equal(x.widths, y.widths) {
+				t.Fatalf("pass changed the world or draws at tick %d", tick)
+			}
+		}
+		if calls == 0 {
+			t.Fatal("pass was never asked")
+		}
+		b.entities[0].KnownSpells = 0
+		before := calls
+		if b.castByRule(0) || calls != before {
+			t.Fatal("empty book reached the rule")
+		}
+	})
+}
+
+func TestCastRuleSparesFriendsAndHealsFirst(t *testing.T) {
+	last := func(calls *int) RuleDecision {
+		return RuleDecision{Calls: 1, Decide: func(e RuleEvent, _ bool) (answer int64) {
+			*calls++
+			for _, s := range e.Spells {
+				if s.Attack {
+					answer = castAnswer(s.ID, s.Targets[0].ID)
+				}
+			}
+			return answer
+		}, Reject: func(_ RuleEvent, reason string) { t.Error(reason) }}
+	}
+	ally := spEnt(4, 9, 7)
+	ally.Owner = 3
+	for _, tc := range []struct {
+		name    string
+		victim  int32
+		friends []Entity
+		want    uint16
+	}{
+		{"open", 9, nil, 2},
+		{"ally beside the victim", 9, []Entity{ally}, 1},
+		{"mage beside the victim", 5, nil, 1},
+	} {
+		w := safeAreaWorld(t, false, tc.friends...)
+		w.relations.Set(SelfSlot, 3, relationLocked)
+		w.spells = append([]SpellRule{hlArrow()}, w.spells...)
+		w.SetMainHeroes([]EntityID{1})
+		w.entities[1].X = tc.victim
+		m := &w.entities[0]
+		m.KnownSpells, m.AutoSpell, m.ActorState = 1<<1|1<<2, 0, actorStateEngage
+		m.HasAttackTarget, m.AttackTarget, m.AttackTargetKind = true, 2, AttackTargetUnit
+		for id := EntityID(10); id < 1810; id++ {
+			far := spEnt(id, 100, 100)
+			far.Owner = 2
+			w.entities = append(w.entities, far)
+		}
+		calls := 0
+		w.SetRules(w.Rules().WithDecision(ruleCasting, last(&calls)))
+		w.walk.mage, w.walk.mageTurn = w.castingMage()
+		w.stepAutoCast(0, false, nil)
+		if calls != 1 || len(w.bookCasts) != 1 || w.bookCasts[0].Spell != tc.want || w.bookCasts[0].Target != 2 || w.entities[0].AttackTarget != 2 {
+			t.Errorf("%s: calls %d, casts %+v, want spell %d", tc.name, calls, w.bookCasts, tc.want)
+		}
+	}
+
+	heal := hlHeal()
+	heal.ID = 24
+	newWorld := func() *World {
+		mage, friend, enemy := acCaster(1, 4, 8, 50, 1<<1|1<<24, 0), spEnt(2, 5, 8), spEnt(3, 9, 8)
+		mage.Owner, friend.Owner, enemy.Owner = SelfSlot, SelfSlot, 2
+		friend.HP, friend.HealthRegenPeriod = 95, 100
+		w := hlWorld(t, 3, acEnemies(t), []SpellRule{secondRow(hlArrow()), secondRow(heal)}, mage, friend, enemy)
+		setTestGame(w, true)
+		w.SetMainHeroes([]EntityID{1})
+		w.SetAutoCast(SelfSlot, AutoCastMinimum|AutoCastOwn)
+		return w
+	}
+	a, b, calls := newWorld(), newWorld(), 0
+	b.SetRules(b.Rules().WithDecision(ruleCasting, last(&calls)))
+	var spells []uint16
+	for range 200 {
+		plain, ruled := StepObserved(a, nil), StepObserved(b, nil)
+		if len(spells) == 0 && (calls != 0 || len(plain) != len(ruled) || a.Hash() != b.Hash()) {
+			t.Fatalf("the rule came before the heal: calls %d, casts %+v", calls, ruled)
+		}
+		for _, cast := range ruled {
+			if cast.Caster == 1 {
+				spells = append(spells, cast.Spell)
+			}
+		}
+	}
+	if len(spells) < 2 || spells[0] != 24 || spells[1] != 1 {
+		t.Fatalf("spells %v, want the heal and then the attack", spells)
+	}
+}

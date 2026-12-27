@@ -308,6 +308,9 @@ func (w *World) marchInto(reader sightReader, stamp []byte, acc *[sightArea]int3
 		reader.shift = w.scanShift()
 		reader.tables = sightTablesAt[reader.shift]
 	}
+	if !w.walk.castBudget.visit(1) {
+		return
+	}
 	acc[sightOffset(0, 0)] = sightSeed(sight256, reader.shift)
 
 	// The observer's own cell is marked before any ring and outside the inset
@@ -319,6 +322,9 @@ func (w *World) marchInto(reader sightReader, stamp []byte, acc *[sightArea]int3
 	observer := int32(int8(w.heightAt(from)))
 
 	for r := int32(1); r <= sightRings; r++ {
+		if !w.walk.castBudget.visit(len(sightRing(r))) {
+			return
+		}
 		lit := false
 		for _, d := range sightRing(r) {
 			if w.marchCell(reader, stamp, acc, from, d[0], d[1], observer) {
@@ -426,6 +432,9 @@ const sightRelight = sightStep
 // shape a single range could not produce however it was chosen.
 func (w *World) groupSight(reader sightReader, members []int) []byte {
 	stamp := make([]byte, len(w.grid))
+	if !w.walk.castBudget.visit(len(members)) {
+		return stamp
+	}
 	for _, i := range members {
 		e := w.entities[i]
 		w.marchSight(reader, stamp, cellOf(&e), int32(e.ScanRange))
@@ -655,6 +664,10 @@ type observerSet struct {
 // in entity order.
 func (w *World) observersOf(owner uint32, admits func(j int, e *Entity) bool) observerSet {
 	s := observerSet{owner: owner}
+	if !w.walk.castBudget.visit(len(w.entities)) {
+		s.stamp = make([]byte, len(w.grid))
+		return s
+	}
 	for j := range w.entities {
 		if e := &w.entities[j]; e.Alive() && admits(j, e) {
 			s.members = append(s.members, j)
@@ -722,6 +735,9 @@ func (w *World) setPerceives(q perception, t int, at cell) bool {
 	if !w.invisible(t) {
 		return true
 	}
+	if !w.walk.castBudget.visit(len(q.set.members)) {
+		return false
+	}
 	for _, j := range q.set.members {
 		if w.perceives(perception{purpose: q.purpose, observer: j, target: t}) {
 			return true
@@ -741,6 +757,9 @@ func (w *World) groupDetects(q perception, t int, at cell) bool {
 				return true
 			}
 		}
+		return false
+	}
+	if !w.walk.castBudget.visit(len(q.members)) {
 		return false
 	}
 	for _, m := range q.members {

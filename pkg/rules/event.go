@@ -4,6 +4,7 @@ type EventKind uint8
 
 const (
 	Training EventKind = iota
+	Casting
 	eventCount
 )
 
@@ -12,11 +13,36 @@ type Unit struct {
 	HP, MaxHP, Mana int32
 }
 
+type CastSpell struct {
+	ID      uint16
+	Cost    int32
+	School  uint8
+	Level   int32
+	Attack  bool
+	Targets []Unit
+}
+
+func CastAnswer(spell uint16, target uint32) int64 {
+	return int64(spell)<<32 | int64(target)
+}
+
+func (e Event) CastChoice(answer int64) (uint16, uint32, bool) {
+	for _, s := range e.Spells {
+		for _, t := range s.Targets {
+			if CastAnswer(s.ID, t.ID) == answer {
+				return s.ID, t.ID, true
+			}
+		}
+	}
+	return 0, 0, false
+}
+
 type Event struct {
 	Tick        uint64
 	Hero, Enemy Unit
 	Miss        bool
 	Amount      int64
+	Spells      []CastSpell
 }
 
 type Decision struct {
@@ -24,6 +50,7 @@ type Decision struct {
 	Calls  uint8
 	Decide func(event Event, overLimit bool) int64
 	Trace  func(event Event, answer int64, gain int32)
+	Reject func(event Event, reason string)
 }
 
 func (r Rules) WithDecision(kind EventKind, d Decision) Rules {

@@ -1020,6 +1020,10 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 	}
 }
 
+func ruleUnit(e *Entity) rules.Unit {
+	return rules.Unit{ID: uint32(e.ID), HP: e.HP, MaxHP: e.MaxHP, Mana: e.Mana}
+}
+
 func (w *World) trainBlow(d rules.Decision, hi, ei int, miss bool, amount int64) {
 	if hi < 0 || ei < 0 || amount <= 0 {
 		return
@@ -1030,10 +1034,7 @@ func (w *World) trainBlow(d rules.Decision, hi, ei int, miss bool, amount int64)
 		!w.computerControlledUnit(*enemy) || !w.hostileTo(h, enemy) {
 		return
 	}
-	unit := func(e *Entity) rules.Unit {
-		return rules.Unit{ID: uint32(e.ID), HP: e.HP, MaxHP: e.MaxHP, Mana: e.Mana}
-	}
-	event := rules.Event{Tick: w.tick, Hero: unit(h), Enemy: unit(enemy), Miss: miss, Amount: amount}
+	event := rules.Event{Tick: w.tick, Hero: ruleUnit(h), Enemy: ruleUnit(enemy), Miss: miss, Amount: amount}
 	p := w.ruleCalls.Ask(rules.Training, d, event)
 	if p <= 0 || p > 100 {
 		return

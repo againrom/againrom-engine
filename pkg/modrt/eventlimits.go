@@ -56,6 +56,9 @@ func (l *scriptLimits) check(f *syntax.File) error {
 	for _, name := range FieldNames() {
 		fields[name] = true
 	}
+	for _, name := range spellFields(rules.CastSpell{}).AttrNames() {
+		fields[name] = true
+	}
 	for _, spec := range events {
 		for name, v := range spec.fields(rules.Event{}) {
 			fields[name] = true
@@ -131,6 +134,12 @@ func (l *scriptLimits) check(f *syntax.File) error {
 		case *syntax.ForStmt:
 			if id, ok := x.Vars.(*syntax.Ident); ok {
 				delete(aliases, id.Name)
+			} else if _, pair := x.Vars.(*syntax.TupleExpr); pair {
+				bad("use one loop variable")
+			}
+		case *syntax.ForClause:
+			if _, pair := x.Vars.(*syntax.TupleExpr); pair {
+				bad("use one loop variable")
 			}
 		case *syntax.AssignStmt:
 			if x.Op != syntax.EQ {
@@ -193,7 +202,11 @@ func (l *scriptLimits) check(f *syntax.File) error {
 			if x.Op == syntax.STAR || x.Op == syntax.STARSTAR {
 				bad("use positional arguments")
 			}
-		case *syntax.SliceExpr, *syntax.TupleExpr:
+		case *syntax.TupleExpr:
+			if len(x.List) != 2 {
+				bad("expected a pair")
+			}
+		case *syntax.SliceExpr:
 			bad("use a list and a single index")
 		case *syntax.ListExpr:
 			if len(x.List) > collectionLimit {
@@ -226,6 +239,11 @@ func (l *scriptLimits) guard(x syntax.Expr) syntax.Expr {
 	call := func(name string, args ...syntax.Expr) syntax.Expr {
 		return &syntax.CallExpr{Fn: &syntax.Ident{Name: name, NamePos: at}, Lparen: at, Args: args, Rparen: at}
 	}
+	items := func(list []syntax.Expr) {
+		for i, a := range list {
+			list[i] = call("@item", a)
+		}
+	}
 	switch e := x.(type) {
 	case *syntax.BinaryExpr:
 		if name := opName(e.Op); eventEnv.Has(name) {
@@ -243,10 +261,10 @@ func (l *scriptLimits) guard(x syntax.Expr) syntax.Expr {
 		e.Key = call("@key", e.Key)
 	case *syntax.IndexExpr:
 		e.Y = call("@index", e.Y)
+	case *syntax.TupleExpr:
+		items(e.List)
 	case *syntax.ListExpr:
-		for i, a := range e.List {
-			e.List[i] = call("@item", a)
-		}
+		items(e.List)
 	case *syntax.Comprehension:
 		if !e.Curly {
 			e.Body = call("@item", e.Body)

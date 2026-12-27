@@ -23,6 +23,7 @@ type eventSpec struct {
 
 var events = []eventSpec{
 	{"on_training", rules.Training, 32, 256, trainingFields, percentage},
+	{"on_cast", rules.Casting, 1, 24576, castFields, castPair},
 }
 
 func eventByName(name string) (eventSpec, bool) {
@@ -54,6 +55,37 @@ func unitFields(u rules.Unit) *starlarkstruct.Struct {
 
 func trainingFields(e rules.Event) starlark.StringDict {
 	return starlark.StringDict{"hero": unitFields(e.Hero), "enemy": unitFields(e.Enemy), "miss": flagValue(e.Miss), "amount": starlark.MakeInt64(e.Amount)}
+}
+
+func spellFields(s rules.CastSpell) *starlarkstruct.Struct {
+	targets := make(starlark.Tuple, len(s.Targets))
+	for i, t := range s.Targets {
+		targets[i] = unitFields(t)
+	}
+	return record(starlark.StringDict{
+		"id": starlark.MakeInt(int(s.ID)), "cost": starlark.MakeInt64(int64(s.Cost)),
+		"school": starlark.MakeInt(int(s.School)), "level": starlark.MakeInt64(int64(s.Level)),
+		"attack": flagValue(s.Attack), "targets": targets,
+	})
+}
+
+func castFields(e rules.Event) starlark.StringDict {
+	spells := make(starlark.Tuple, len(e.Spells))
+	for i, s := range e.Spells {
+		spells[i] = spellFields(s)
+	}
+	return starlark.StringDict{"hero": unitFields(e.Hero), "spells": spells}
+}
+
+func castPair(v starlark.Value) (int64, error) {
+	if pair, ok := v.(starlark.Tuple); ok && len(pair) == 2 {
+		var spell uint16
+		var target uint32
+		if starlark.AsInt(pair[0], &spell) == nil && spell != 0 && starlark.AsInt(pair[1], &target) == nil {
+			return rules.CastAnswer(spell, target), nil
+		}
+	}
+	return 0, fmt.Errorf("expected (spell_id, target_id)")
 }
 
 func percentage(v starlark.Value) (int64, error) {
@@ -114,30 +146,40 @@ func (p provider) bind(opt Options, digest string) rules.Decision {
 	d := rules.Decision{Digest: digest, Calls: p.calls}
 	trace := func(e rules.Event, outcome string, gain int32) {
 		if opt.Trace != nil {
+			if p.kind == rules.Casting {
+				opt.Trace(fmt.Sprintf("tick %d %s %s hero %d -> %s", e.Tick, p.Mod, p.name, e.Hero.ID, outcome))
+				return
+			}
 			opt.Trace(fmt.Sprintf("tick %d %s %s hero %d enemy %d miss %s amount %d -> %s, XP %d", e.Tick, p.Mod, p.name, e.Hero.ID, e.Enemy.ID, flagValue(e.Miss).String(), e.Amount, outcome, gain))
 		}
 	}
 	if opt.Trace != nil {
 		d.Trace = func(e rules.Event, answer int64, gain int32) {
+			if p.kind == rules.Casting {
+				spell, target, _ := e.CastChoice(answer)
+				trace(e, fmt.Sprintf("spell %d target %d", spell, target), 0)
+				return
+			}
 			trace(e, fmt.Sprintf("%d%%", answer), gain)
 		}
 	}
-	d.Decide = func(e rules.Event, over bool) int64 {
-		refuse := func(reason, detail string) int64 {
-			trace(e, reason, 0)
-			if opt.Report != nil {
-				site, _, located := strings.Cut(detail, ": ")
-				if !located {
-					site = ""
-				}
-				if _, loaded := seen.LoadOrStore([2]string{reason, site}, true); !loaded {
-					opt.Report(fmt.Sprintf("%s/%s %s: %s", p.Mod, p.Position(), p.name, strings.Join(strings.Fields(detail), " ")))
-				}
+	refuse := func(e rules.Event, reason, detail string) int64 {
+		trace(e, reason, 0)
+		if opt.Report != nil {
+			site, _, located := strings.Cut(detail, ": ")
+			if !located {
+				site = ""
 			}
-			return 0
+			if _, loaded := seen.LoadOrStore([2]string{reason, site}, true); !loaded {
+				opt.Report(fmt.Sprintf("%s/%s %s: %s", p.Mod, p.Position(), p.name, strings.Join(strings.Fields(detail), " ")))
+			}
 		}
+		return 0
+	}
+	d.Reject = func(e rules.Event, reason string) { refuse(e, reason, reason) }
+	d.Decide = func(e rules.Event, over bool) int64 {
 		if over {
-			return refuse("call limit", "call limit per tick exceeded")
+			return refuse(e, "call limit", "call limit per tick exceeded")
 		}
 		fields := p.fields(e)
 		fields["settings"] = p.settings
@@ -152,7 +194,7 @@ func (p provider) bind(opt Options, digest string) rules.Decision {
 			if strings.Contains(detail, "too many steps") {
 				reason = "step limit"
 			}
-			return refuse(reason, detail)
+			return refuse(e, reason, detail)
 		}
 		if v == starlark.None {
 			trace(e, "pass", 0)
@@ -160,7 +202,7 @@ func (p provider) bind(opt Options, digest string) rules.Decision {
 		}
 		n, err := p.answer(v)
 		if err != nil {
-			return refuse("bad answer", err.Error())
+			return refuse(e, "bad answer", err.Error())
 		}
 		if n == 0 {
 			trace(e, "0%", 0)

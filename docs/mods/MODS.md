@@ -533,6 +533,128 @@ value and maximum health even when the hero takes the blow. The game
 rounds the share down before applying Mind, reward restrictions and
 the skill cap. It trains the weapon in hand and keeps normal awards.
 
+### Choose a spell with `on_cast(e)`
+
+In both games one living mage in a human player's permanent party gets a
+turn each tick. The game takes the tick modulo the number of these mages
+in ascending map number order. A busy mage misses the turn. Movement,
+retreat, a manual order, an explicit support order and an action already
+under way take priority. The game tries the assigned spell and ordinary
+healing at rest before asking the mod. In the second game that healing is
+part of support: while a wounded unit waits for it, the mod is not asked,
+unless you ordered the mage to attack someone. Clear the assigned spell to
+give the rule more chances.
+
+| Read | Meaning |
+|---|---|
+| `e.hero` | Mage with `id`, `hp`, `max_hp` and `mana` as above |
+| `e.settings.name` | This mod's starter value |
+| `e.spells` | Known automatic book spells the mage can pay for, in ascending spell number order |
+| `s.id`, `s.cost` | Spell number and mana cost from the mage's book |
+| `s.school`, `s.level` | School number and the mage's current skill in that school |
+| `s.attack` | 1 for an attack aimed at enemies, 0 otherwise |
+| `s.targets` | Up to 20 units with the same fields as the hero, nearest first, ties by map number |
+
+Distance is the larger of the two differences between the units' map cells.
+A large creature is measured from its top left cell. Sight, allegiance,
+reach and spell restrictions apply. An ordered attack keeps its victim, who
+must already be an enemy. Support follows the player's level and target
+settings. Healing offers the normal patient and summoning the caster.
+Spells without targets stay out. An empty list skips the call.
+
+A downed enemy has `t.hp` of 0 or less. He is listed for damaging spells,
+because the game's own automatic cast finishes the downed too. Test
+`t.hp > 0` to spend mana on standing enemies only.
+
+Area spells follow the rules of the automatic cast, even at a victim you
+ordered the mage to attack.
+
+- In the first game a target is left out if the area would hurt the mage,
+  your other units or your allies.
+- The second game does not protect friends. Fire Ball, Wall of Fire, Poison
+  Cloud and Blizzard are listed only while the area around some enemy in
+  sight holds more enemies than other units and not the mage. The spell
+  goes to the target you name and can still hurt friends beside him.
+
+Return `(s.id, t.id)` with a target from that spell's list. The mage casts
+from the current position and keeps the assigned spell and attack range.
+Returning `None` or falling through leaves ordinary support available. So
+does a pair outside the list, which the game also reports. None of them
+spends mana.
+
+#### Train the weaker school
+
+Copy [tutor](examples/tutor/) or create these two files. The mage uses
+the attack with the lowest school skill, then aims at its weakest standing
+target. A school with nobody to aim at gives way to the next. Ties keep the
+first entry.
+
+`mods/tutor/mod.toml`
+
+```toml
+id = "tutor"
+title = "School practice"
+version = "1.0"
+api = 2
+```
+
+`mods/tutor/main.star`
+
+```python
+def on_cast(e):
+    spell = None
+    victim = None
+    for s in e.spells:
+        if s.attack and (not spell or s.level < spell.level):
+            weakest = None
+            for t in s.targets:
+                if t.hp > 0 and (not weakest or t.hp < weakest.hp):
+                    weakest = t
+            if weakest:
+                spell = s
+                victim = weakest
+    if spell:
+        return (spell.id, victim.id)
+```
+
+#### Keep mana for healing
+
+Use [reserve](examples/reserve/) on its own. Set the amount to keep in
+the starter, for example to the cost of a heal. The mage uses the first
+attack that leaves that much mana and has a standing target. The reserve applies only to attacks
+this rule requests. An assigned spell and ordinary support can still spend it.
+
+`mods/reserve/mod.toml`
+
+```toml
+id = "reserve"
+title = "Mana for healing"
+version = "1.0"
+api = 2
+```
+
+`mods/reserve/settings.toml`
+
+```toml
+[keep]
+type = "int"
+label = { en = "Keep mana", ru = "Запас маны" }
+min = 0
+max = 10000
+default = 10
+```
+
+`mods/reserve/main.star`
+
+```python
+def on_cast(e):
+    for s in e.spells:
+        if s.attack and e.hero.mana - s.cost >= e.settings.keep:
+            for t in s.targets:
+                if t.hp > 0:
+                    return (s.id, t.id)
+```
+
 ### Limits
 
 Give the handler one required argument. Define named helpers and constants
@@ -547,7 +669,7 @@ Use `len`, `range`, `min`, `max`, `sorted` and `fail("message")`.
 Keep range arguments between −536870912 and 536870912 inclusive.
 A failure message takes up to 256 bytes.
 Sorting and extrema take simple values. Use positional arguments.
-Collection methods, slices, tuples, recursion, floating point, randomness,
+Tuples can be constructed as pairs. Collection methods, slices, recursion, floating point, randomness,
 clocks and access to the computer are unavailable.
 
 | Limit | Maximum |
@@ -556,15 +678,23 @@ clocks and access to the computer are unavailable.
 | Starter settings | 32 per mod. Integer bounds fit signed 32 bits. Up to 32 distinct ASCII choices of 1–32 characters |
 | Load | 1,000,000 steps per mod, 128 levels of nested syntax |
 | Training | First 32 qualifying blows per tick in order, 256 steps each |
+| Casting | One call per tick, 24,576 steps and up to 16,384 extra unit or cell visits. An oversized choice is skipped in full and reported once |
 | Collections and temporary data | 2,048 entries per collection, 256 KiB temporary payload per call |
 
 Check and launch refuse bad declarations, syntax and missing dependencies.
-A wrong return, error or exhausted budget in play gives ordinary rewards.
+A wrong return, error or exhausted budget in play keeps ordinary play.
 The game names the mod, file and line on the first failure of each kind
 at that line.
-Later blows still get their turns.
+Training and casting have separate budgets. Later turns still run.
 
-When two mods define the rule, put `load-after = ["practice"]` in the
+Making the list for `on_cast` reads every unit of the map up to five times
+and the sight of the mage's side up to twice. An area costs only its cells
+and the units on them. By this count the largest shipped map, Horror with
+1,815 units, uses about 9,100 visits before sight and targets. A large
+party there, or a map with well over 2,000 units, can pass the limit. The
+mod is then not asked and ordinary support goes on.
+
+When two mods define the same handler, put `load-after = ["practice"]` in the
 manifest of the mod that should replace practice. An unordered pair
 stops launch. Only the winner runs, even if it returns `None`.
 Use the same mods, files, order and starter values for network play
