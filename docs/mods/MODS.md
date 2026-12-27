@@ -489,7 +489,8 @@ def init(game, settings):
 
 Each script sees its own settings and the rules left by earlier mods.
 `game.rules.skill_cap` takes an integer from 1 to 150 and starts at 100.
-The other rule is `game.rules.abandon` (Mission abandon). Assigning either
+The other rules are `game.rules.abandon` (Mission abandon) and
+`game.rules.party_loot` (group collection). Assigning any of these rules
 marks the mod as changing state. `load` reads only `.star` files in the
 same mod. The entry script, its modules and `init` share 20 million steps
 and a 128 MiB memory budget.
@@ -498,6 +499,28 @@ The script's `print` output is discarded, in `againrom -check` and in play.
 A script reports a problem with `fail("text")`; the refusal names the mod,
 the file and the line (`mod "m": main.star:3: fail: text`), and it stops the
 check or the launch.
+
+### Group collection
+
+Enable [party-loot](examples/party-loot/) in either game, select several
+heroes and press the collect key (P by default). A mod can enable the
+same rule in `main.star`.
+
+```python
+def init(game, settings):
+    game.rules.party_loot = 1
+```
+
+The default (`0`) keeps the usual single collector. With `1`, a hero
+standing on a sack takes it first. Other heroes get distinct reachable
+sacks within their own search radius. The game assigns as many heroes as
+possible, then minimizes their combined walking cost to the next sacks.
+After a pickup the game plans again from the new positions. A new order
+takes that hero out of the search.
+
+Clicking a sack still orders a single pickup. Gold, items, quest documents
+and each game's timing follow the usual pickup rules. All players in a
+network game need the same mod set.
 
 ## Rules in scripts
 

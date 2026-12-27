@@ -483,6 +483,7 @@ func StepReportedDeals(w *World, cmds []Command, deals DealSource) Report {
 func StepTimed(w *World, cmds []Command, deals DealSource, part func(StepPart)) Report {
 	obs := castObs{deals: deals, part: part}
 	stepWorld(w, cmds, nil, &obs, nil)
+	w.planCollectContinuations(obs.sackPickups)
 	return Report{Tick: w.Tick(), ScriptMessages: obs.scriptMessages, TriggerTraces: obs.triggerTraces, Casts: obs.casts, CastStarts: obs.castStarts, AreaWaits: obs.areaWaits, ScriptCasts: obs.scriptCasts,
 		AreaPaints: obs.paints, Damages: obs.damages, Fallen: obs.fallen, Relocations: obs.relocations, CreatedActors: obs.createdActors,
 		FlightStarts: obs.flightStarts, ProjectilePhases: obs.projectilePhases, ProjectileMarks: obs.projectileMarks, PurseCredits: obs.purseCredits,

@@ -4118,9 +4118,6 @@ func (mw *mapWorld) grab(entity uint32, col, row int, action ui.GrabAction) {
 		}
 		mw.pickUpUnderfoot(sim.EntityID(mw.invSubject.ID))
 	case ui.GrabCollect:
-		// One press offers one member, whose search alone decides whether
-		// anyone collects. col is the member's place in the press, row the
-		// members after it (R2-ENGINE-3605).
 		if col == 0 {
 			mw.collectPress = mw.collectPress[:0]
 		}
@@ -4128,15 +4125,14 @@ func (mw *mapWorld) grab(entity uint32, col, row int, action ui.GrabAction) {
 		if row > 0 {
 			return
 		}
-		taker, ok := mw.collectTaker(mw.collectPress)
-		if !ok {
-			return
-		}
-		if order, ok := mw.world.CollectOrder(taker); ok {
-			mw.queueGroup(func(tag uint32) sim.Command {
-				order.Group = tag
-				return order
-			})
+		if mw.world.Rules().PartyLoot() {
+			for _, order := range mw.world.CollectOrders(mw.collectPress, mw.ordersNotCarried(), false) {
+				mw.queueListed(order)
+			}
+		} else if taker, ok := mw.collectTaker(mw.collectPress); ok {
+			if order, ok := mw.world.CollectOrder(taker); ok {
+				mw.queueListed(order)
+			}
 		}
 	case ui.GrabAtCell:
 		mw.orderPickup(sim.EntityID(entity), int32(col), int32(row))
@@ -4199,6 +4195,11 @@ func (mw *mapWorld) observeAreaWaits(ids []sim.EntityID) {
 // each sack taken, the host's line for each sack that was gone, and each
 // collect order's next search queued as its taker's order.
 func (mw *mapWorld) observePickups(settled []sim.SackPickupSettled) {
+	var queued []sim.Command
+	var ready []sim.EntityID
+	if len(settled) > 0 && mw.lockstep != nil && mw.world.Rules().PartyLoot() {
+		queued = mw.ordersNotCarried()
+	}
 	for _, taken := range settled {
 		if taken.Outcome == sim.SackPickupTaken {
 			mw.tookSack(taken.SackPickup)
@@ -4206,19 +4207,25 @@ func (mw *mapWorld) observePickups(settled []sim.SackPickupSettled) {
 		if taken.Outcome == sim.SackPickupAbsent {
 			mw.postNoSack(taken.Order)
 		}
-		if taken.Next || taken.Outcome == sim.SackPickupOrder {
-			if s := mw.lockstep; s != nil {
-				if e, ok := mw.entity(taken.Taker); !ok || e.Owner != s.localSlot {
-					continue
-				}
+		if !taken.Next && taken.Outcome != sim.SackPickupOrder {
+			continue
+		}
+		if s := mw.lockstep; s != nil {
+			if e, ok := mw.entity(taken.Taker); !ok || e.Owner != s.localSlot {
+				continue
 			}
-			mw.queueGroup(func(tag uint32) sim.Command {
-				order := taken.Order
-				if taken.Next {
-					order.Group = tag
-				}
-				return order
-			})
+		}
+		if !taken.Next {
+			mw.queueGroup(func(uint32) sim.Command { return taken.Order })
+		} else if len(queued) != 0 {
+			ready = append(ready, taken.Taker)
+		} else {
+			mw.queueListed(taken.Order)
+		}
+	}
+	if len(ready) > 0 {
+		for _, order := range mw.world.CollectOrders(ready, queued, true) {
+			mw.queueListed(order)
 		}
 	}
 }

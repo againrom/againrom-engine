@@ -129,11 +129,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			}
 		case KindMoveTo, KindPickUp:
 			if c.Kind == KindPickUp {
-				found := false
-				for _, sack := range w.sacks {
-					found = found || sack.X == c.X && sack.Y == c.Y
-				}
-				if !found {
+				if !w.sackAt(c.X, c.Y) {
 					// The order still puts its unit in a Group of its own; the
 					// unit's action goes on (ITEM-250, R2-ENGINE-7566).
 					if e.Alive() && !e.OffMap {

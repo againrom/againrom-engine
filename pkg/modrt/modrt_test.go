@@ -175,7 +175,7 @@ func TestScriptErrorsNameTheModFileAndLine(t *testing.T) {
 		{"undefined name", "def init(game, settings):\n    pass\nx = nosuch\n", `mod "m": main.star:3: undefined: nosuch`},
 		{"runtime", "def init(game, settings):\n    y = 1 // 0\n", `mod "m": main.star:2:`},
 		{"no init", "x = 1\n", `mod "m": main.star defines no init(game, settings)`},
-		{"unknown parameter", "def init(game, settings):\n    game.rules.hp_cap = 5\n", `main.star:2: game.rules has no parameter "hp_cap" (declared: skill_cap, abandon)`},
+		{"unknown parameter", "def init(game, settings):\n    game.rules.hp_cap = 5\n", `main.star:2: game.rules has no parameter "hp_cap" (declared: skill_cap, abandon, party_loot)`},
 		{"read unknown parameter", "def init(game, settings):\n    x = game.rules.hp_cap\n", `main.star:2: game.rules has no parameter "hp_cap"`},
 		{"out of range", "def init(game, settings):\n    game.rules.skill_cap = 5000\n", `main.star:2: game.rules.skill_cap: 5000 is outside the declared range 1..150`},
 		{"huge", "def init(game, settings):\n    game.rules.skill_cap = 1 << 100\n", `outside the declared range`},
@@ -361,11 +361,27 @@ func TestPrintGoesToTheCallerOnly(t *testing.T) {
 }
 
 func TestRulesDeclareTheirFields(t *testing.T) {
-	if !reflect.DeepEqual(FieldNames(), []string{"skill_cap", "abandon"}) {
+	if !reflect.DeepEqual(FieldNames(), []string{"skill_cap", "abandon", "party_loot"}) {
 		t.Fatalf("%v", FieldNames())
 	}
 	f := fieldByName("skill_cap")
 	if f.min != int64(rules.MinSkillCap) || f.max != int64(rules.MaxSkillCap) {
 		t.Fatalf("the declared range is not the rules package's: %d..%d", f.min, f.max)
+	}
+}
+
+func TestPartyLootExample(t *testing.T) {
+	entries, err := mod.Resolve(filepath.Join("..", "..", "docs", "mods", "examples"), []string{"party-loot"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, base := range []string{"rom1-ru", "rom2-ru", "rom1-en", "rom2-en"} {
+		r, err := Load(entries, base, nil, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.Rules.IsDefault() || !r.Rules.PartyLoot() || r.Rules.Params().PartyLoot != 1 || r.Rules.Equal(rules.Rules{}) || len(r.Set.Marked().Record().Mods) != 1 {
+			t.Fatalf("%s: party-loot lost its rule or save mark", base)
+		}
 	}
 }

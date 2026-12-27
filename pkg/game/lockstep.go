@@ -718,7 +718,6 @@ func (mw *mapWorld) tryLockstepTurn() (ticks, applied int) {
 			mw.commanded[c.Entity] = true
 		}
 	}
-	var deferred []sim.Command
 	for i := range turnTicks {
 		applied += mw.tickStep(nil, i == turnTicks-1)
 		if mw.world.PlayerLeft(s.localSlot) {
@@ -726,13 +725,13 @@ func (mw *mapWorld) tryLockstepTurn() (ticks, applied int) {
 			return i + 1, applied
 		}
 		if len(mw.pending) > 0 {
-			deferred = append(deferred, mw.drainLocalPending()...)
+			// Later ticks in this turn must see already reserved pickup destinations.
+			s.unsent.Commands = append(s.unsent.Commands, mw.drainLocalPending()...)
 		}
 	}
 	mw.observeDiplomacy(turnCmds)
 	s.dropLeft(mw.world)
 	mw.dropDealLists(turnCmds)
-	s.unsent.Commands = append(s.unsent.Commands, deferred...)
 	if s.follows() {
 		// The player who enters sends nothing yet: he runs the turns already
 		// played and compares his worlds with the host's.

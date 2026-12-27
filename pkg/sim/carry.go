@@ -3,7 +3,6 @@ package sim
 import (
 	"fmt"
 	"slices"
-	"sort"
 
 	"againrom/pkg/rules"
 )
@@ -714,11 +713,8 @@ func (w *World) MoveCarried(from, to EntityID, code uint16, count uint32) error 
 // what it refuses. A SACK ITSELF DOES NOT STACK and is not touched here: it
 // is a flat code list on the ground and stays one.
 //
-// It finds the sack through the world's own (Y, X)-ascending list —
-// sackAt's own binary search, restated here rather than reused because this
-// call needs the INDEX to remove, not sackAt's bool — merges every one of
-// the sack's codes into id's container IN THE SACK'S OWN ORDER, adds the
-// sack's signed gold to the purse of the picking unit's owner,
+// The take merges the sack's codes into the actor's container in sack
+// order, adds its signed gold to the purse of the picking unit's owner,
 // and removes the sack from the world's list entirely. The list stays
 // ascending and duplicate-free by construction: removing one entry from an
 // ordered, duplicate-free list leaves it ordered and duplicate-free, so
@@ -750,11 +746,8 @@ func (w *World) TakeSack(id EntityID, x, y int32) error {
 	if !w.hasActorContainer(i) {
 		return fmt.Errorf("sim: actor %d has no container", id)
 	}
-	j := sort.Search(len(w.sacks), func(j int) bool {
-		s := w.sacks[j]
-		return s.Y > y || (s.Y == y && s.X >= x)
-	})
-	if j >= len(w.sacks) || w.sacks[j].X != x || w.sacks[j].Y != y {
+	j := w.savedGroundIndex(x, y)
+	if j < 0 {
 		return fmt.Errorf("sim: TakeSack names (%d,%d), which holds no sack", x, y)
 	}
 	owner := w.entities[i].Owner

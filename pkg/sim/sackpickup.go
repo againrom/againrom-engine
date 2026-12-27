@@ -67,7 +67,7 @@ const (
 // which the driver queues beside any physical progress (AI-356) and the World
 // stores for the group pass (storeOrder).
 func (w *World) OrderSackPickup(taker EntityID, at CellPoint) (order Command, ok bool) {
-	if _, sack := w.groundSackAt(at.X, at.Y); !sack {
+	if !w.sackAt(at.X, at.Y) {
 		return order, false
 	}
 	if i := indexOfEntity(w.entities, taker); i < 0 || !w.entities[i].Alive() || w.entities[i].OffMap {
@@ -94,6 +94,12 @@ func (w *World) OrderMapPickup(taker EntityID, at CellPoint, packIndex uint32) (
 // the sack test alone; a ring cell also needs its footprint square clear of
 // the taker's move-kind plane-two bits (R2-ENGINE-3011).
 func (w *World) OrderSackCollect(taker EntityID) (order Command, ok bool) {
+	if w.rules.PartyLoot() {
+		if orders := w.CollectOrders([]EntityID{taker}, nil, false); len(orders) != 0 && orders[0].Kind == KindPickUp {
+			return orders[0], true
+		}
+		return order, false
+	}
 	e, ok := w.collectTaker(taker)
 	if !ok {
 		return order, false
@@ -193,7 +199,7 @@ func (w *World) SetSackDocuments(docs SackDocuments) { w.sackDocuments = docs }
 // action 2, which keeps the order for one step; only then does he look for a
 // victim (AI-645, AI-1092, R2-ENGINE-7566). It reports a step spent on the
 // pickup.
-func (w *World) stepSackPickup(i int, obs *castObs) (completed bool) {
+func (w *World) stepSackPickup(i int, scratch *routeScratch, obs *castObs) (completed bool) {
 	e := w.entities[i]
 	if e.PendingOrder.Kind != PendingPickup && e.PendingOrder.Kind != PendingCollect {
 		return completed
@@ -212,13 +218,25 @@ func (w *World) stepSackPickup(i int, obs *castObs) (completed bool) {
 		}
 		return completed
 	}
-	there := e.X == e.PendingOrder.X && e.Y == e.PendingOrder.Y
-	if !w.sackPickupArrived(i) || !there && e.HasTarget {
+	if !w.sackPickupArrived(i) {
 		return completed
 	}
-	sack, ok := w.groundSackAt(e.PendingOrder.X, e.PendingOrder.Y)
-	if !there && ok {
-		return completed
+	p := e.PendingOrder
+	there := e.X == p.X && e.Y == p.Y
+	var sack Sack
+	var ok bool
+	if there {
+		sack, ok = w.groundSackAt(p.X, p.Y)
+	} else {
+		present := w.sackAt(p.X, p.Y)
+		wait := e.HasTarget || present
+		if p.Collect && w.rules.PartyLoot() {
+			scratch.settle(w, i)
+			wait = present && e.HasTarget && !w.destinationBlocked(scratch, i, cell{p.X, p.Y})
+		}
+		if wait {
+			return completed
+		}
 	}
 	if !ok && there && e.ActorState != actorStatePickupComplete {
 		actor := &w.entities[i]
@@ -305,6 +323,11 @@ func (w *World) collectAgain(i int, done PendingOrder, taken SackPickup) SackPic
 // collectNext answers a collect order's next search from the taker's cell;
 // CollectOrder states what a failed search does.
 func (w *World) collectNext(taken SackPickup) SackPickup {
+	if w.rules.PartyLoot() {
+		// All collectors due this step must see the same settled positions and sacks.
+		taken.Next = true
+		return taken
+	}
 	taken.Order, taken.Next = w.CollectOrder(taken.Taker)
 	if taken.Order.Kind == KindPickUp {
 		taken.Order.Spell = pickupCollectsOn

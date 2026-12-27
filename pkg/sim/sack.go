@@ -242,54 +242,29 @@ func normaliseSacks(b Bounds, in []Sack) ([]Sack, error) {
 	return out, nil
 }
 
-// sackAt reports whether a ground sack occupies (x, y).
-//
-// It is a BINARY SEARCH over the world's own ordered list: the list is
-// ascending by (Y, X), which is the same key the search steps on, so no
-// index, no map and no plane is needed to answer it. The original keeps a
-// per-cell flag beside a hash bucket; this is a different mechanism for the
-// same answer, and the difference is not observable through the sack query
-// (D-2) — this build's only reader of a sack's presence, not of anything
-// it carries.
+func (w *World) sackLowerBound(x, y int32) int {
+	return sort.Search(len(w.sacks), func(i int) bool {
+		s := &w.sacks[i]
+		return s.Y > y || s.Y == y && s.X >= x
+	})
+}
+
 func (w *World) sackAt(x, y int32) bool {
 	return w.savedGroundIndex(x, y) >= 0
 }
 
 func (w *World) savedGroundIndex(x, y int32) int {
-	i := sort.Search(len(w.sacks), func(i int) bool {
-		s := w.sacks[i]
-		return s.Y > y || (s.Y == y && s.X >= x)
-	})
+	i := w.sackLowerBound(x, y)
 	if i < len(w.sacks) && w.sacks[i].X == x && w.sacks[i].Y == y {
 		return i
 	}
 	return -1
 }
 
-// pourSack merges gold and items onto the ground sack at (x, y), or plants a
-// fresh one there when the cell holds none. It returns the sack index and
-// whether the sack is new. Only a new sack adopts a dropped pack's index.
-//
-// IT IS sackAt's OWN SEARCH, restated here rather than reused because this
-// call needs the INDEX to either merge at or insert at, exactly as
-// TakeSack (carry.go) restates it for the index it needs to remove.
-// MERGING ADDS items ONE BY ONE AT THE FOUND SACK'S INSERT INDEX (ITEM-256)
-// and adds gold at full width, the same one-sack-per-cell rule
-// normaliseSacks applies at load.
-// PLANTING A FRESH
-// SACK INSERTS AT THE SEARCH'S OWN INDEX, which preserves the (Y, X) order
-// by construction: nothing here re-sorts and nothing re-scans, and a
-// sort.Slice in its place would be a second place deciding what the
-// list's order is, free to disagree with this one.
-//
-// ITEMS IS DEEP-COPIED at the boundary. Every caller supplies complete item
-// instances now, and their Effects slices are mutable values; the sack must
-// not alias the corpse, container or caller after ownership moves.
+// pourSack inserts items at the sack's own insert index (ITEM-256).
+// Only a new sack adopts a dropped pack's index.
 func (w *World) pourSack(x, y int32, gold int64, items []ItemInstance) (int, bool) {
-	j := sort.Search(len(w.sacks), func(j int) bool {
-		s := w.sacks[j]
-		return s.Y > y || (s.Y == y && s.X >= x)
-	})
+	j := w.sackLowerBound(x, y)
 	if j < len(w.sacks) && w.sacks[j].X == x && w.sacks[j].Y == y {
 		w.sacks[j].Gold += gold
 		if len(items) != 0 {

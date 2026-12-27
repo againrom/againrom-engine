@@ -68,8 +68,9 @@ var rom1SkillXP = [101]int32{
 // settings; Defaults returns the engine's.
 type Params struct {
 	// SkillCap is the highest skill level, within [MinSkillCap, MaxSkillCap].
-	SkillCap int32
-	Abandon  int32
+	SkillCap  int32
+	Abandon   int32
+	PartyLoot int32
 }
 
 // Defaults are the engine's parameters.
@@ -82,6 +83,7 @@ type Rules struct {
 	events     [eventCount]Decision
 	skillCap   int32
 	abandonOff bool
+	partyLoot  bool
 	skillXP    []int32 // S(0)..S(skillCap); nil in the zero value
 	spell      *spellTables
 	// schoolPools leaves skill slot 0 out of the pools' experience.
@@ -114,11 +116,14 @@ func New(p Params) (Rules, error) {
 	if p.Abandon < 0 || p.Abandon > 1 {
 		return Rules{}, fmt.Errorf("abandon %d is outside the declared range 0..1", p.Abandon)
 	}
+	if p.PartyLoot < 0 || p.PartyLoot > 1 {
+		return Rules{}, fmt.Errorf("party_loot %d is outside the declared range 0..1", p.PartyLoot)
+	}
 	table := make([]int32, p.SkillCap+1)
 	for n := range table {
 		table[n] = skillXPAt(int32(n))
 	}
-	return Rules{skillCap: p.SkillCap, skillXP: table, abandonOff: p.Abandon == 0}, nil
+	return Rules{skillCap: p.SkillCap, skillXP: table, abandonOff: p.Abandon == 0, partyLoot: p.PartyLoot == 1}, nil
 }
 
 // skillXPAt is the curve at one level: the original table where it has one,
@@ -146,6 +151,9 @@ func skillXPAt(level int32) int32 {
 func (r Rules) Params() Params {
 	p := Defaults()
 	p.SkillCap = r.SkillCap()
+	if r.PartyLoot() {
+		p.PartyLoot = 1
+	}
 	if !r.Abandon() {
 		p.Abandon = 0
 	}
@@ -337,7 +345,7 @@ func MainSkill(levels [6]int32) int32 {
 
 // IsDefault reports whether the rules use the engine's defaults.
 func (r Rules) IsDefault() bool {
-	return r.SkillCap() == ROM1SkillCap && r.spell == nil && r.Abandon() && r.sameEvents(Rules{})
+	return r.Params() == Defaults() && r.spell == nil && r.sameEvents(Rules{})
 }
 
 func (r Rules) sameEvents(o Rules) bool {
@@ -383,3 +391,10 @@ func FemaleHeroTypeID(typeID int32) bool { return typeID == 0x22 || typeID == 0x
 
 // ClassStatCaps reports whether statistics are capped by class and sex.
 func (r Rules) ClassStatCaps() bool { return r.classStatCaps }
+
+func (r Rules) PartyLoot() bool { return r.partyLoot }
+
+func (r Rules) WithPartyLoot() Rules {
+	r.partyLoot = true
+	return r
+}

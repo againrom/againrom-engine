@@ -140,7 +140,7 @@ func (w *World) runUnitPart(p unitPart, i int, u *unitRun, scratch *routeScratch
 			scratch.stale = true
 		}
 	case unitPickup:
-		u.pickedUp = w.stepSackPickup(i, r.obs)
+		u.pickedUp = w.stepSackPickup(i, scratch, r.obs)
 	case unitPendingOrder:
 		if u.pickedUp {
 			return
@@ -199,7 +199,7 @@ func (w *World) runUnitPart(p unitPart, i int, u *unitRun, scratch *routeScratch
 // order ends, a health word a script left falls, and its body goes on.
 func (w *World) fallUnit(i int, obs *castObs) {
 	id := w.entities[i].ID
-	w.stepSackPickup(i, obs)
+	w.stepSackPickup(i, nil, obs)
 	w.stepBookCast(id, obs)
 	w.stepScrollCasts(id, obs)
 	w.stepRetreat(i)
@@ -249,7 +249,7 @@ func (w *World) settleAbsent(obs *castObs) {
 	var fallen []EntityID
 	for i := range w.entities {
 		if w.entities[i].OffMap {
-			w.stepSackPickup(i, obs)
+			w.stepSackPickup(i, nil, obs)
 			w.stepScrollCasts(w.entities[i].ID, obs)
 			if e := &w.entities[i]; !e.Alive() && !terminalRegistryActor(e) {
 				fallen = append(fallen, e.ID)
