@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"image"
 	"image/color"
 	"image/draw"
@@ -414,7 +415,13 @@ func TestHeldSpellsReadWithTheModsSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(d.Spells.Rows) != 1 {
+	if len(d.Spells.Rows) != 1 || d.Spells.Rows[0].Mana.Val != 7 {
 		t.Fatalf("spells %+v", d.Spells)
+	}
+	before := s.workspace.contextDraft()
+	files := s.workspace.Project.Files
+	files[mod.SettingsName] = bytes.Replace(files[mod.SettingsName], []byte("default = 7"), []byte("default = 8"), 1)
+	if bytes.Equal(before, s.workspace.contextDraft()) {
+		t.Fatal("a new spell default kept the old context")
 	}
 }

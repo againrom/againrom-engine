@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 
-	"againrom/pkg/base"
 	"againrom/pkg/hostfile"
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
@@ -22,13 +21,19 @@ const editorPackageRecord = ".editor-files.json"
 // path is its place: the manifest, the mission table, the map, the pages
 // beside it in lang's folder (or the page tree, keyed below the pages
 // folder), the labels when there are any, and the files m carries.
-func missionPackageFiles(title, description string, m mod.Mission, game base.Game, lang string, labels []byte, trees ...map[string][]byte) map[string][]byte {
+func (p editorPackageSpec) missionPackageFiles(m mod.Mission, lang string, labels []byte, trees ...map[string][]byte) (map[string][]byte, error) {
 	place := mod.MissionPlace{Map: m.Map}
 	m.Texts = ""
-	p := editorPackageSpec{ID: m.Mod, Title: title, Manifest: defaultPackageManifest(game)}
-	p.Manifest.Description = description
-	manifest, _ := p.manifestBytes(nil)
-	files := map[string][]byte{mod.ManifestName: manifest, mod.MissionsFile: testPlayMissions(m), m.Map: bytes.Clone(m.MapBytes)}
+	manifest, manifestErr := p.manifestBytes(nil)
+	files := map[string][]byte{mod.ManifestName: manifest, m.Map: bytes.Clone(m.MapBytes)}
+	d := editorModDocument{Missions: []mod.Mission{m}}
+	rows, rowErr := writeHeld(mod.MissionsFile, nil, d.data())
+	if rowErr != nil {
+		name, data := d.unfinishedRows(mod.MissionsFile, rowErr)
+		files[name] = data
+	} else {
+		files[mod.MissionsFile] = rows
+	}
 	for name, b := range m.DialogueFiles {
 		files[place.Dialogs()+"/"+name+".toml"] = bytes.Clone(b)
 	}
@@ -51,7 +56,7 @@ func missionPackageFiles(title, description string, m mod.Mission, game base.Gam
 	for name, b := range m.Carried {
 		files[name] = bytes.Clone(b)
 	}
-	return files
+	return files, errors.Join(manifestErr, rowErr)
 }
 
 // checkMissionRoute refuses the route of mission m, a guest or a replacing
@@ -321,7 +326,9 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 	}
 	w := cloneWorkspace(s.workspace)
 	if flush && s.model != nil {
-		s.syncModDocument(w, w.Pages, w.Variables, s.mapFileChanged())
+		if err := s.syncModDocument(w, w.Pages, w.Variables, s.mapFileChanged()); err != nil {
+			return nil, err
+		}
 	}
 	entry := mod.Mission{Map: loose}
 	if loose == "" {
@@ -596,9 +603,14 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 		m = p.mission(b, s.workspace.ownPages(), s.place())
 		m.DialogueFiles = s.workspace.dialogueFiles()
 		missions = []mod.Mission{m}
-		files = missionPackageFiles(p.Title, p.Manifest.Description, m, x.installGame(), x.pageLanguage(), s.labelsForSave())
-		files[mod.ManifestName], err = p.manifestBytes(nil)
+		files, err = p.missionPackageFiles(m, x.pageLanguage(), s.labelsForSave())
 		if err != nil {
+			// The route is refused in test play's words before its row is.
+			if !opts.save {
+				if route := x.checkMissionSet(missions, projectView(nil, files)); route != nil {
+					return "", route
+				}
+			}
 			return "", err
 		}
 		if rel, text, edited := s.editedSection(s.workspace); edited {

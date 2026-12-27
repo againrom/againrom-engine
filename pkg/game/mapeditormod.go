@@ -207,6 +207,10 @@ func (d *editorModDocument) selected(p editorPackageSpec, word func(string) stri
 	if m.Off || m.ByFileName() {
 		return m, nil
 	}
+	return p.applyMission(m), nil
+}
+
+func (p editorPackageSpec) applyMission(m mod.Mission) mod.Mission {
 	m.Kind, m.Number = p.Kind, p.Number
 	m.After, m.Guest, m.Chapter, m.Gold = p.After, p.Guest, p.Chapter, p.Gold
 	m.Class, m.Sex = p.Class, p.Sex
@@ -220,7 +224,7 @@ func (d *editorModDocument) selected(p editorPackageSpec, word func(string) stri
 	if len(m.Party) != 0 {
 		m.Guest, m.Chapter, m.Carry = 0, 0, ""
 	}
-	return m, nil
+	return m
 }
 
 // fileMissionFixed refuses a change of the selected mission's route or place

@@ -1,6 +1,9 @@
 package ui
 
-import "image"
+import (
+	"image"
+	"slices"
+)
 
 // chromeLayer is one part of the chrome in draw order: key is the digest of
 // what the part draws, draw paints it (nil when it paints nothing now) and
@@ -346,8 +349,8 @@ func (e *MapEditor) wholeWhen(on func() bool) func() image.Rectangle {
 // rowDropdowns are the open lists of the choice rows, in draw order.
 func (e *MapEditor) rowDropdowns() []dropdown {
 	var open []dropdown
-	for _, from := range []func() (dropdown, bool){e.openDropdown, e.promptDropdown, e.placeOwnerDropdown} {
-		if d, ok := from(); ok && d.Open {
+	for _, id := range slices.Backward(rowListWindows[:]) {
+		if d, _, ok := e.openList(id); ok {
 			open = append(open, d)
 		}
 	}

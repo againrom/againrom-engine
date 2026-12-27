@@ -688,7 +688,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 	for i, section := range ids {
 		payload := doc.RecordPayload(i)
 		r := ui.InspectionRecord{Kind: ui.KindSection, Section: int(section), Index: i, Label: fmt.Sprintf("type %d, %d bytes", section, len(payload)), Details: []string{fmt.Sprintf("File record: %d", i), fmt.Sprintf("Payload bytes: %d", len(payload)), fmt.Sprintf("First bytes: %x", payload[:min(24, len(payload))])}}
-		if section >= 10 {
+		if m.Records[i].Unknown {
 			r.Warning = "Unknown section; raw bytes preserved"
 		}
 		if last[section] != i {

@@ -144,6 +144,10 @@ func (e *MapEditor) refreshGroup() {
 }
 
 func (e *MapEditor) adoptEdit(next *InspectionDocument, err error) error {
+	return e.adoptDocument(next, err, false)
+}
+
+func (e *MapEditor) adoptDocument(next *InspectionDocument, err error, terrain bool) error {
 	if err != nil {
 		e.message = err.Error()
 		return err
@@ -151,24 +155,24 @@ func (e *MapEditor) adoptEdit(next *InspectionDocument, err error) error {
 	if next == nil {
 		return nil // unavailable history or same-cell move
 	}
-	e.saveNote = ""
-	if e.terrainDiffers(next) {
-		return e.adoptTerrainEdit(next, nil)
-	}
-	e.clearSelection()
-	// A record edit does not change terrain. Retain the live viewer (camera,
-	// GPU caches and render settings) and refresh entities, structures and sacks.
-	old := e.doc.Viewer
-	old.SetEntities(next.Viewer.entities)
-	old.adoptPlacements(next.Viewer)
-	next.Viewer = old
+	e.saveNote, e.saveNoteFor = "", ""
 	var key uint64
 	if e.selected >= 0 && e.selected < len(e.doc.Records) {
 		key = e.doc.Records[e.selected].Key
 	}
-	e.doc = next
-	e.cancelRestore = nil
-	e.listRestore = nil
+	e.cancelRestore, e.listRestore = nil, nil
+	e.clearSelection()
+	if terrain || e.terrainDiffers(next) {
+		e.adoptTerrainEdit(next)
+	} else {
+		// A record edit does not change terrain. Retain the live viewer (camera,
+		// GPU caches and render settings) and refresh entities, structures and sacks.
+		old := e.doc.Viewer
+		old.SetEntities(next.Viewer.entities)
+		old.adoptPlacements(next.Viewer)
+		next.Viewer = old
+		e.doc = next
+	}
 	e.refreshBarReport()
 	e.selected = e.linkedRecord(RecordRef{}, key)
 	e.refreshGroup()

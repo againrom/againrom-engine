@@ -635,15 +635,22 @@ func (e *MapEditor) decodeSetUnitsGroup(raw json.RawMessage) (unitsGroup, error)
 }
 
 func (e *MapEditor) decodeAddStock(raw json.RawMessage) (RecordRef, error) {
-	a, err := decodeArgs[struct{ Unit int }](raw, editorCommandArgs("add_stock"))
+	a, err := decodeArgs[struct{ Unit, Structure *int }](raw, editorCommandArgs("add_stock"))
 	if err != nil {
 		return RecordRef{}, err
 	}
 	if _, ok := Seam[InspectionStock](e.doc.Edits); !ok {
 		return RecordRef{}, errNoEditHost
 	}
-	_, err = e.recordOf(KindUnit, a.Unit)
-	return RecordRef{Kind: KindUnit, Index: a.Unit}, err
+	if (a.Unit == nil) == (a.Structure == nil) {
+		return RecordRef{}, words.Refuse("editor.refusal.stock_owner")
+	}
+	kind, index := KindUnit, a.Unit
+	if a.Structure != nil {
+		kind, index = KindStructure, a.Structure
+	}
+	_, err = e.recordOf(kind, *index)
+	return RecordRef{Kind: kind, Index: *index}, err
 }
 
 func (e *MapEditor) decodeAddItemRecipe(raw json.RawMessage) (itemRecipe, error) {

@@ -92,16 +92,7 @@ func variableFree(sc alm.Script, limits scriptprofile.Profile, used map[uint32]b
 // nodeIndex is the index of the one node of nodes with id, -1 when none or
 // several carry it.
 func nodeIndex(nodes []alm.ScriptNode, id uint32) int {
-	at := -1
-	for i, n := range nodes {
-		if n.ID == id {
-			if at >= 0 {
-				return -1
-			}
-			at = i
-		}
-	}
-	return at
+	return mapload.UniqueScriptNode(nodes, id)
 }
 
 // wizardRoom refuses a plan the map's trigger form cannot hold: more pairs

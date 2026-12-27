@@ -392,13 +392,14 @@ func (e *MapEditor) cardRows(s *popupSpec, links *[]int, field func(i int, label
 		}
 		return true
 	}
-	cell := func(f PanelField, label, value string, pen, start, end, y int) {
+	cell := func(f PanelField, label, value, full string, pen, start, end, y int) {
 		if value == "" {
 			return
 		}
 		// A pair such as health's hp/max has an input on each number when
 		// the map stores both.
-		number, rest, pair := strings.Cut(value, "/")
+		number, _, pair := strings.Cut(value, "/")
+		first, rest, _ := strings.Cut(full, "/")
 		box := image.Rectangle{Min: image.Pt(pen, y).Mul(cardScale), Max: image.Pt(pen+font.Advance(number), y+lineH).Mul(cardScale)}
 		if !pair {
 			box.Max.X = (pen + font.Advance(value)) * cardScale
@@ -422,7 +423,7 @@ func (e *MapEditor) cardRows(s *popupSpec, links *[]int, field func(i int, label
 			secondStart = min(secondStart, reach-holds(secondMax))
 			limit = min(limit, secondStart)
 		}
-		if i, ok := edits[f]; ok && input(i, label, number, box, start*cardScale, limit) {
+		if i, ok := edits[f]; ok && input(i, label, first, box, start*cardScale, limit) {
 			if hasMax {
 				input(secondMax, "", rest, second, secondStart, reach)
 			}
@@ -462,14 +463,14 @@ func (e *MapEditor) cardRows(s *popupSpec, links *[]int, field func(i int, label
 			// The name's input takes the card's whole line.
 			labelEnd = layout.Pad.X
 		}
-		cell(r.Field, r.Label, r.Value, left+r.ValueX, labelEnd, end, r.At.Y)
+		cell(r.Field, r.Label, r.Value, r.FullValue, left+r.ValueX, labelEnd, end, r.At.Y)
 		if r.Right {
 			right := r.At.X + r.RightX
 			if r.RightLabel != "" {
 				width, _ := font.Measure(r.RightLabel)
 				right += width + layout.LabelGap
 			}
-			cell(r.RightField, r.RightLabel, r.RightValue, r.At.X+r.RightX+r.RightValueX, right, layout.Size.X-layout.Pad.X, r.At.Y)
+			cell(r.RightField, r.RightLabel, r.RightValue, r.FullRightValue, r.At.X+r.RightX+r.RightValueX, right, layout.Size.X-layout.Pad.X, r.At.Y)
 		}
 	}
 	for _, line := range differ {

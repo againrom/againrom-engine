@@ -2747,19 +2747,16 @@ func (e *MapEditor) chromeHitBuilt(p image.Point) editorPopupID {
 	if b, ok := e.openMenuEntry(); ok && e.menuDropdown(b, true).Covers(e.font, p) {
 		return popMenu
 	}
-	if s, ok := e.promptSpec(); ok && (p.In(layoutPopup(s, e.font, e.bodyFont()).Rect) || e.overOpenList(popPrompt, p)) {
+	if s, ok := e.promptSpec(); ok && p.In(layoutPopup(s, e.font, e.bodyFont()).Rect) {
 		return popPrompt
 	}
-	// An open drop-down list is drawn over every window: it takes a press
-	// on what it draws before any window under it.
+	for _, id := range rowListWindows {
+		if e.overOpenList(id, p) {
+			return id
+		}
+	}
 	object, _, objectOK := e.objectSpec()
-	if objectOK && e.overOpenList(popObject, p) {
-		return popObject
-	}
 	list, listOK := e.listSpec()
-	if listOK && e.overOpenList(popList, p) {
-		return popList
-	}
 	stack := e.popupStack()
 	for _, id := range slices.Backward(stack[:]) {
 		switch id {

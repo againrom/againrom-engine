@@ -365,7 +365,11 @@ func TestSpellsPageWritesTheChosenSpellsFieldsAndTheGlobals(t *testing.T) {
 		t.Fatal("the globals do not unfold")
 	}
 	typeSpellsField(t, e, "global.damage_mul", "3/2")
+	typeSpellsField(t, e, "global.mana_mul", "0")
 	src := spellsSource(e)
+	if !strings.Contains(src, "mana_mul = [0, 1]") {
+		t.Fatalf("zero multiplier missing: %s", src)
+	}
 	for _, want := range []string{"[[spell]]\ntarget = \"Fire_Arrow\"\nmana = 20\n", "[global]\ndamage_mul = [3, 2]\n"} {
 		if !strings.Contains(src, want) {
 			t.Fatalf("the spells file lacks %q:\n%s", want, src)

@@ -45,6 +45,14 @@ type SpellRatio struct {
 	Line     int
 }
 
+func (v SpellRatio) numeratorInRange() bool {
+	return v.Num >= 0 && v.Num <= SpellMaxRatio
+}
+
+func (v SpellRatio) InRange() bool {
+	return v.numeratorInRange() && v.Den >= 1 && v.Den <= SpellMaxRatio
+}
+
 type SpellBool struct {
 	Set  bool
 	Val  bool
@@ -589,13 +597,14 @@ func (r spellReader) ratio(name string, v tomlValue, line int) (SpellRatio, erro
 	if err != nil {
 		return SpellRatio{}, err
 	}
-	if num < 0 || num > SpellMaxRatio {
+	ratio := SpellRatio{Set: true, Num: num, Den: den, Line: line}
+	if !ratio.numeratorInRange() {
 		return SpellRatio{}, r.bad(line, "spl.numer", "%s numerator is %d, outside 0..%d", name, num, SpellMaxRatio)
 	}
-	if den < 1 || den > SpellMaxRatio {
+	if !ratio.InRange() {
 		return SpellRatio{}, r.bad(line, "spl.denom", "%s denominator is %d, outside 1..%d", name, den, SpellMaxRatio)
 	}
-	return SpellRatio{Set: true, Num: num, Den: den, Line: line}, nil
+	return ratio, nil
 }
 
 func (r spellReader) global(t tomlTable) (SpellGlobal, error) {

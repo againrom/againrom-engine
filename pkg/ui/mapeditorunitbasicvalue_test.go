@@ -108,6 +108,11 @@ func TestMapEditorUnitBasicViewStatesTheGamesValue(t *testing.T) {
 			if got := shownWords(e); strings.Contains(got, strings.Join(ingame, " ")) {
 				t.Fatalf("%s panel=%v: equal values add words %q", lang, panel, got)
 			}
+			e = derivedEditor(t, lang, panel, 123456700, false)
+			typeCardField(t, e, "body", "15")
+			if got := shownWords(e); !strings.Contains(got, "123456715") {
+				t.Fatalf("%s panel=%v: full body value missing from %q", lang, panel, got)
+			}
 			e = derivedEditor(t, lang, panel, 0, true)
 			typeCardField(t, e, "defence", "55")
 			if got := shownWords(e); !strings.Contains(got, "Ignored by this unit; in game: 99") {

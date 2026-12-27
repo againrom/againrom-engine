@@ -281,8 +281,8 @@ func (s *mapInspectionEdits) writeMissionRow(w *editorWorkspaceState, at int, fi
 // offeredMissionField refuses key unless the Maps page offers it to the
 // chosen row as one of the mission's own fields that takes a value.
 func (s *mapInspectionEdits) offeredMissionField(w *editorWorkspaceState, key string) error {
-	for _, f := range s.editsOver(w).WorkspaceFields("package") {
-		if f.Key != key || f.Column != 1 || key == "source" || f.Action && !rowTableKey(key) {
+	for _, f := range s.editsOver(w).missionFields(w, &w.Package) {
+		if f.Key != key || f.Action && !rowTableKey(key) {
 			continue
 		}
 		if f.ReadOnly {

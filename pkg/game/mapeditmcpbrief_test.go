@@ -117,6 +117,11 @@ func TestMapEditorMCPPaintReportsHeightsBeforeAndAfter(t *testing.T) {
 	if change["cells"] != 5.0 || change["changed"] != 5.0 || change["min"] != 3.0 || change["max"] != 3.0 || fmt.Sprint(change["box"]) != "[4 4 6 6]" {
 		t.Fatalf("height_change %v", change)
 	}
+	set := commandReport(t, must("paint", map[string]any{"plane": "height", "set": true, "value": 127, "radius": 1, "cells": [][]int{{25, 25}}, "verbose": true}))
+	change = set["height_change"].(map[string]any)
+	if change["changed"] != set["cells_total"] || change["cells"].(float64) <= 5 || float64(len(set["heights"].([]any))) != change["cells"] {
+		t.Fatalf("height report missed slope changes: %v", set)
+	}
 }
 
 // A stroke of three centres covers three circles, each cell once, as the

@@ -52,15 +52,6 @@ const (
 	// scriptNone is pkg/sim's ScriptNone: the value an unused instant slot
 	// carries.
 	scriptNone int32 = -1
-
-	// The two Target_Unit band edges, read from pkg/mapload's own
-	// scriptHeroBandLow/High and spelled here on the same terms as the opcodes
-	// above. A value below the low edge is a placed record's own unit id; the
-	// band itself is an ordinal into the live player list; above the high edge
-	// is the name band 11001..11008 (TRIG-456). The listing needs them to say why a
-	// reference did not resolve, which is four facts and not one.
-	heroBandLow  = 10001
-	heroBandHigh = 11000
 )
 
 func cmdScript(path string) error {
@@ -191,7 +182,7 @@ func cmdScript(path string) error {
 
 	fmt.Println()
 	fmt.Println("-- the triggers --")
-	fmt.Println("  Compiled with no party, so the map's own unit table resolves and nothing else.")
+	fmt.Println("  Compiled with map units and structures, without campaign party or name bindings.")
 	fmt.Println("  A hero-band reference is therefore unresolved in this run by construction.")
 	if len(triggers) == 0 {
 		fmt.Println("  none")
@@ -259,16 +250,8 @@ func cmdScript(path string) error {
 	// check-21 node's structure reference resolves and none of it reads here,
 	// so every such node printed "names no unit" — true and beside the point.
 	//
-	// A FAILURE IS NOT ONE FACT. A unit value below the hero band is a
-	// dangling map reference and is the map's own defect. A unit value in the
-	// band is an ordinal into the live player list: ordinal 1 resolves
-	// whenever the caller supplies a party, and THIS VERB SUPPLIES NONE, so it
-	// fails here by construction and says nothing about the game. A higher
-	// ordinal names nobody in a one-player build even with a party. Story
-	// 1029's adversarial pass, which compiled with a party, and this tool,
-	// which does not, disagreed about exactly one check for exactly this
-	// reason. A structure value has one shape only: the map does not place a
-	// structure with that word (refFailureNote's own comment).
+	// A missing placement and a reference that needs a roster have different
+	// explanations. This listing supplies no campaign bindings.
 	refNote := func(ci int) string {
 		c := allChecks[ci]
 		fails := unresolvedAt[nodeID(ci)]
@@ -458,49 +441,20 @@ func printGroupCmdArms(count map[int32]int) {
 	}
 }
 
-// unitBand names which of the three Target_Unit id spaces a value falls in, so
-// an unresolved reference says WHY it did not resolve.
-func unitBand(v uint32) string {
-	switch {
-	case v < 10001:
-		return "a placed unit this map does not carry"
-	case v <= 11000:
-		return "a hero ordinal — the party is not on the map"
-	default:
-		return "the static name table, which this tree does not carry"
-	}
-}
-
-// unitFailureNote spells one failed Target_Unit reference by the BAND its raw
-// value falls in. The three bands are pkg/mapload resolveUnit's own, and they
-// are three different findings:
-//
-// Below the low edge the value is a placed record's own unit id, and a failure
-// means the map names a unit it does not place. That is the map's defect and
-// the only one of the three that is.
-//
-// Inside the band the value is an ordinal into the live player list. Ordinal 1
-// resolves whenever the caller supplies a party. THE script VERB SUPPLIES NONE,
-// so ordinal 1 fails here by construction and the note says so rather than
-// reporting the tool's own configuration as a property of the map. A higher
-// ordinal names nobody in a one-player build even with a party, which is a
-// standing limitation of this tree and not of the run.
-//
-// Above the high edge is the name band, which fails here for want of a party
-// too.
 func unitFailureNote(v uint32) string {
 	switch {
-	case v < heroBandLow:
+	case v < mapload.ScriptHeroBandLow:
 		return fmt.Sprintf("map unit %d is not in this map's unit table", v)
-	case v == heroBandLow:
-		return "hero ordinal 1, which resolves when the caller supplies a party and did not here"
-	case v <= heroBandHigh:
-		return fmt.Sprintf("hero ordinal %d, which names nobody in a one-player build even with a party", v-heroBandLow+1)
+	case v < mapload.ScriptNameBandLow:
+		return fmt.Sprintf("hero ordinal %d, no party supplied in this run", v-mapload.ScriptHeroBandLow+1)
+	case v-mapload.ScriptNameBandLow < uint32(len(mapload.ScriptHeroNames)):
+		return fmt.Sprintf("name-table id %d, no campaign names supplied in this run", v)
+	default:
+		return fmt.Sprintf("unit reference %d has no binding in this run", v)
 	}
-	return fmt.Sprintf("name-table id %d, a table this tree does not carry", v)
 }
 
-// structureBand and structureFailureNote are unitBand and unitFailureNote's
+// structureBand and structureFailureNote are unitFailureNote's
 // own shape for a Target_Structure reference. There is exactly one id space
 // (ScriptRefs' own comment: "no hero band and no static table for this
 // reference kind"), so unlike a unit reference a structure failure has one
@@ -522,7 +476,7 @@ func refBand(kind mapload.ScriptRefKind, v uint32) string {
 	if kind == mapload.ScriptRefStructure {
 		return structureBand(v)
 	}
-	return unitBand(v)
+	return unitFailureNote(v)
 }
 
 func refFailureNote(kind mapload.ScriptRefKind, v uint32) string {

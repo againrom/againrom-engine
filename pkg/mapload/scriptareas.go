@@ -116,7 +116,7 @@ func ConditionOf(a ScriptArea, sc alm.Script, triggers []sim.ScriptTrigger, chec
 		return AreaCondition{}, false
 	}
 	is := func(id uint32, k int32) bool {
-		i := scriptNodeIndex(sc.Conditions, id)
+		i := UniqueScriptNode(sc.Conditions, id)
 		if i < 0 || k < 0 || int(k) >= len(checks) || checks[k].Op != int32(sc.Conditions[i].Opcode) {
 			return false
 		}
@@ -193,7 +193,7 @@ type comparison struct {
 	left        bool
 }
 
-func scriptNodeIndex(nodes []alm.ScriptNode, id uint32) int {
+func UniqueScriptNode(nodes []alm.ScriptNode, id uint32) int {
 	at := -1
 	for i, n := range nodes {
 		if n.ID == id {
@@ -211,7 +211,7 @@ func (p *placer) node(t int, condition bool, id uint32, c comparison) {
 	if condition {
 		nodes = p.sc.Conditions
 	}
-	i := scriptNodeIndex(nodes, id)
+	i := UniqueScriptNode(nodes, id)
 	note := ScriptPlaceNote{Trigger: t, Condition: condition, Node: i}
 	if i < 0 {
 		note.Reason = Unresolved
@@ -326,7 +326,7 @@ var noRadius = radiusSource{node: -1, slot: -1}
 // side is a constant (TRIG-COND-003): the outline of the cells within that
 // distance, false when the comparison leaves none; and the constant's slot.
 func (p *placer) radius(c comparison) (int, radiusSource, bool) {
-	i := scriptNodeIndex(p.sc.Conditions, c.other)
+	i := UniqueScriptNode(p.sc.Conditions, c.other)
 	if c.other == 0 || i < 0 || p.sc.Conditions[i].Opcode != ScriptConstant {
 		return 0, noRadius, false
 	}

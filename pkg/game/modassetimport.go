@@ -93,6 +93,7 @@ const (
 // modAssetRequest is an import that waits for the answer to its question:
 // again repeats it with the replacement allowed.
 type modAssetRequest struct {
+	keys  []string
 	again func() (*ui.InspectionDocument, error)
 }
 
@@ -323,8 +324,11 @@ type modDraftFile struct {
 // nil it is its own undo step, and again repeats it; else it runs in step w.
 func (s *mapInspectionEdits) importModFiles(w *editorWorkspaceState, im pageImport, replace bool, again func() (*ui.InspectionDocument, error)) ([]string, *ui.InspectionDocument, error) {
 	rels, ask := s.importPlaces(im.files, replace || im.own)
-	if ask == nil {
-		defer func() { s.inspector.cropped = nil }()
+	if ask != nil && im.question != nil {
+		if err := im.question(ask); err != nil {
+			return nil, nil, err
+		}
+		ask = nil
 	}
 	if ask != nil {
 		if w == nil {
@@ -332,6 +336,7 @@ func (s *mapInspectionEdits) importModFiles(w *editorWorkspaceState, im pageImpo
 		}
 		return nil, nil, ask
 	}
+	defer func() { s.inspector.cropped = nil }()
 	put := func(w *editorWorkspaceState) error {
 		putDraftFiles(w, im.files, rels)
 		if im.edit == nil {
@@ -360,7 +365,7 @@ func (s *mapInspectionEdits) importModFiles(w *editorWorkspaceState, im pageImpo
 }
 
 // importPlaces is the path of each of files in the project: a held file goes
-// over its held name when replace is set, else the question names them all.
+// over its held name, and without replace the question names them all.
 func (s *mapInspectionEdits) importPlaces(files []modDraftFile, replace bool) ([]string, *ui.WorkspaceConfirmation) {
 	rels := make([]string, len(files))
 	var asked []string
@@ -373,7 +378,7 @@ func (s *mapInspectionEdits) importPlaces(files []modDraftFile, replace bool) ([
 	}
 	if len(asked) > 0 && !replace {
 		x := s.inspector
-		return nil, &ui.WorkspaceConfirmation{Action: modAssetReplaceKey, Message: fmt.Sprintf(x.word("editor.asset.replace"), strings.Join(asked, ", ")), Confirm: x.word("editor.mod.replacefile")}
+		return rels, &ui.WorkspaceConfirmation{Action: modAssetReplaceKey, Message: fmt.Sprintf(x.word("editor.asset.replace"), strings.Join(asked, ", ")), Confirm: x.word("editor.mod.replacefile")}
 	}
 	return rels, nil
 }
@@ -383,10 +388,11 @@ func (s *mapInspectionEdits) importPlaces(files []modDraftFile, replace bool) ([
 // record's edit (nil: none), given the files' paths. note, filled by the edit,
 // follows the imported text in the status line.
 type pageImport struct {
-	files []modDraftFile
-	own   bool
-	edit  func(w *editorWorkspaceState, rels []string) error
-	note  *string
+	question func(*ui.WorkspaceConfirmation) error
+	files    []modDraftFile
+	own      bool
+	edit     func(w *editorWorkspaceState, rels []string) error
+	note     *string
 }
 
 // importFiles is im in the draft step k; files the step put already with
@@ -398,12 +404,8 @@ func (k kindFiles) importFiles(im pageImport) error {
 		return !ok || !put || !bytes.Equal(now, f.data) || bytes.Equal(k.before[held], f.data)
 	})
 	im.own = im.own || again
-	if !im.own && !k.replace && k.questions != nil {
-		_, ask := k.s.importPlaces(im.files, false)
-		if err := k.question(ask); err != nil {
-			return err
-		}
-		im.own = ask != nil
+	if k.questions != nil {
+		im.question = k.question
 	}
 	_, _, err := k.s.importModFiles(k.w, im, k.replace, nil)
 	return err

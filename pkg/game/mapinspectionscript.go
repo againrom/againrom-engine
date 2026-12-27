@@ -446,7 +446,7 @@ func (s *mapInspectionEdits) TriggerPlaces(pairs []ui.WizardPair) []image.Rectan
 	put := func(n ui.WizardNode) uint32 {
 		node := alm.ScriptNode{Opcode: n.Opcode, Type: n.Types, Value: n.Values}
 		if n.Keep {
-			i := scriptNodeIndex(sc.Conditions, n.ID)
+			i := nodeIndex(sc.Conditions, n.ID)
 			if i < 0 {
 				return 0
 			}

@@ -988,26 +988,13 @@ func equalSlice[T comparable](a, b []T) bool {
 // new document's own, since a viewer cannot replace its grid; the camera and
 // the display switches carry over from the old one. Another map, which opening
 // a mod or a map of one shows, is fitted to the window.
-func (e *MapEditor) adoptTerrainEdit(next *InspectionDocument, err error) error {
-	if err != nil {
-		e.message = err.Error()
-		return err
-	}
-	if next == nil {
-		return nil
-	}
+func (e *MapEditor) adoptTerrainEdit(next *InspectionDocument) {
 	old, another := e.doc.Viewer, next.Source != e.doc.Source
-	var key uint64
-	if e.selected >= 0 && e.selected < len(e.doc.Records) {
-		key = e.doc.Records[e.selected].Key
-	}
 	nv := next.Viewer
 	nv.editorView = true
 	nv.wheelZoomPercent = 0
 	nv.flat, nv.unshaded, nv.showGrid = old.flat, old.unshaded, old.showGrid
 	e.doc = next
-	e.cancelRestore, e.listRestore = nil, nil
-	e.clearSelection()
 	if e.modMode() {
 		// The Layout below leaves the unseen map alone: it keeps its size.
 		nv.frameW, nv.frameH, nv.place = old.frameW, old.frameH, old.place
@@ -1021,11 +1008,6 @@ func (e *MapEditor) adoptTerrainEdit(next *InspectionDocument, err error) error 
 	if another {
 		e.Fit()
 	}
-	e.refreshBarReport()
-	e.selected = e.linkedRecord(RecordRef{}, key)
-	e.refreshGroup()
-	e.message = ""
-	return nil
 }
 
 // CellPoint is the position, in the window, of the centre of a map cell

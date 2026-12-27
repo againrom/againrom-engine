@@ -196,6 +196,11 @@ func TestReadWriteSettingsPage(t *testing.T) {
 				st[1].Kind == mod.KindBool && st[2].Max == 3
 		},
 		refuse: []any{row("setting.1", "label.en", "Kept"), row("setting.0", "min", "9")}, words: "9"}.round(t, h)
+	h.must("set", map[string]any{"at": "mod/settings", "rows": []any{newRow(settingsAddKey, "", "type", "2", "choices", "red, blue", "default", "red")}})
+	h.must("set", map[string]any{"at": "mod/settings", "rows": []any{row("setting.3", "choices", "blue, red", "default", "red")}})
+	if got := heldSettings(t, h.edits())[3].Default.Str; got != "red" {
+		t.Fatalf("reordered default = %q", got)
+	}
 }
 
 // A removal goes after the rows above it are written, so a key of the read

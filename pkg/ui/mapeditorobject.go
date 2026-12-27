@@ -1219,8 +1219,8 @@ func (e *MapEditor) rowDropdown(control image.Rectangle, value string, list *Pic
 }
 
 // rowListWindows are the windows with a choice row whose list opens over
-// every window (openList).
-var rowListWindows = [...]editorPopupID{popObject, popPrompt, popList}
+// every window (openList), front to back.
+var rowListWindows = [...]editorPopupID{popPrompt, popObject, popList}
 
 // openList is the open list of a choice row of window id and what a press on
 // it does; false while none is open.
@@ -1268,11 +1268,9 @@ func (e *MapEditor) frontOpenList() (dropdown, bool) {
 // drawRowDropdowns paints the open lists of choice rows over everything but
 // an open menu.
 func (e *MapEditor) drawRowDropdowns(pic *image.RGBA) {
-	for _, id := range rowListWindows {
-		if d, _, ok := e.openList(id); ok {
-			d.Press = &e.buttonPress
-			e.drawEditorDropdown(pic, e.bodyFont(), d)
-		}
+	for _, d := range e.rowDropdowns() {
+		d.Press = &e.buttonPress
+		e.drawEditorDropdown(pic, e.bodyFont(), d)
 	}
 }
 

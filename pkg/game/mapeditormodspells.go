@@ -732,10 +732,11 @@ func spellGlobalRows() []fieldRow[mod.SpellGlobal] {
 			if err == nil && cut {
 				den, err = strconv.ParseInt(strings.TrimSpace(d), 10, 64)
 			}
-			if err != nil || den <= 0 || num <= 0 || num > mod.SpellMaxRatio || den > mod.SpellMaxRatio {
+			ratio := mod.SpellRatio{Set: true, Num: num, Den: den, Line: v.Line}
+			if err != nil || !ratio.InRange() {
 				return wordErr("editor.err.spell.ratio", key, at.value)
 			}
-			*v = mod.SpellRatio{Set: true, Num: num, Den: den, Line: v.Line}
+			*v = ratio
 			return nil
 		}}
 	}

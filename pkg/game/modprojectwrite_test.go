@@ -231,7 +231,17 @@ func TestManifestDraftWithoutAMapSharesHistory(t *testing.T) {
 
 func TestNewPackageUsesManifestDefaultsWithoutAnEntry(t *testing.T) {
 	p := editorPackageSpec{ID: "example", Title: "Example", Manifest: defaultPackageManifest(base.GameROM1)}
-	files := missionPackageFiles(p.Title, p.Manifest.Description, p.mission([]byte("map bytes"), nil, missionPlace("", false)), base.GameROM1, "en", nil)
+	p.Kind, p.Number = mod.MissionReplace, 20
+	m := p.mission([]byte("map bytes"), nil, missionPlace("", false))
+	files, err := p.missionPackageFiles(m, "en", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Number = 0
+	partial, err := p.missionPackageFiles(m, "en", nil)
+	if err == nil || len(partial[mod.MissionsFile+".unfinished"]) == 0 || !bytes.Equal(partial[m.Map], m.MapBytes) {
+		t.Fatalf("invalid mission lost its diagnostic or recovery files: %v", err)
+	}
 	want := "id = \"example\"\ntitle = \"Example\"\nversion = \"1.0.0\"\napi = 1\napplies-to = [\"rom1\"]\n"
 	if string(files[mod.ManifestName]) != want {
 		t.Fatalf("manifest:\n%s", files[mod.ManifestName])

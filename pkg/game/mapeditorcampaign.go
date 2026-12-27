@@ -157,7 +157,12 @@ func (s *mapInspectionEdits) editCampaignField(w *editorWorkspaceState, n int, k
 	case !missionFieldKey(key):
 		err = wordErr("editor.mod.err.packagefield", key)
 	default:
-		err = trial.editPackageField(w, key, value)
+		if key != "AutoGetMission" && !rowTableKey(key) {
+			err = trial.offeredMissionField(w, key)
+		}
+		if err == nil {
+			err = trial.editPackageField(w, key, value)
+		}
 	}
 	if err != nil {
 		return err

@@ -4356,6 +4356,7 @@
 "editor.refusal.no_mod_open_new" = "ни один мод не открыт; new_mod создает мод"
 "editor.refusal.open_map_home" = "карта не открыта или открытая карта уже лежит в моде"
 "editor.refusal.button_mission_list_field" = "%q это кнопка списка миссий, а не поле строки; это делает %s"
+"editor.refusal.stock_owner" = "укажите либо unit, либо structure"
 "editor.refusal.give_exactly_one_number" = "укажите ровно одно из number, step и place"
 "editor.refusal.number_mission_number" = "number это номер миссии, 1..65535"
 "editor.refusal.open_mod_has_no_mission_mod" = "в открытом моде нет миссии %q; список дает mod_missions"

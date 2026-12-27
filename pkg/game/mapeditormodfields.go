@@ -155,8 +155,10 @@ func missionRows() []fieldRow[editorPackageSpec] {
 	}
 	linked := func(at *specAt) bool { return at.r.inCampaign() && at.s.campaignLocked() != nil }
 	hero := func(key string, of func(p *editorPackageSpec) *string) fieldRow[editorPackageSpec] {
-		return row(groupWho, nil, fieldRow[editorPackageSpec]{key: key, show: func(at *specAt) shown {
-			return at.only(!at.r.inCampaign(), func() shown { return shown{at.x.heroField(key, *of(at.r))} })
+		return row(groupWho, linked, fieldRow[editorPackageSpec]{key: key, when: func(p *editorPackageSpec) bool {
+			return p.Kind != mod.MissionCampaign
+		}, show: func(at *specAt) shown {
+			return shown{at.x.heroField(key, *of(at.r))}
 		}, set: func(at *specAt) error {
 			word, ok := heroWord(key, at.value)
 			if !ok {

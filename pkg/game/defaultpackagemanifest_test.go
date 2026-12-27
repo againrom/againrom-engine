@@ -12,7 +12,11 @@ import (
 // game they were built on, read back from the written manifest.
 func TestPackageManifestAppliesToTheGameItWasBuiltOn(t *testing.T) {
 	for _, g := range []base.Game{base.GameROM1, base.GameROM2} {
-		files := missionPackageFiles("Map", "Map", mod.Mission{Mod: "packagetest", Map: "scenario/20.alm"}, g, "en", nil)
+		p := editorPackageSpec{ID: "packagetest", Title: "Map", Manifest: defaultPackageManifest(g), Kind: mod.MissionReplace, Number: 20}
+		files, err := p.missionPackageFiles(p.mission(nil, nil, mod.MissionPlace{Map: "scenario/20.alm"}), "en", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
 		m, err := mod.ParseManifest(files[mod.ManifestName])
 		if err != nil {
 			t.Fatal(err)

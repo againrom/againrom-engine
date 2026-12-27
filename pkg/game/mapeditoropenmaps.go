@@ -392,12 +392,11 @@ func (s *mapInspectionEdits) wholeStep(step *editorWorkspaceState) *editorWorksp
 		if t == s {
 			continue
 		}
+		for _, name := range t.ownDraftNames(step.Project) {
+			delete(p.Files, name)
+		}
 		for _, name := range t.ownDraftNames(now) {
-			if b, ok := now.Files[name]; ok {
-				p.Files[name] = bytes.Clone(b)
-			} else {
-				delete(p.Files, name)
-			}
+			p.Files[name] = bytes.Clone(now.Files[name])
 		}
 	}
 	w.Project = p

@@ -35,6 +35,14 @@ func TestTriggerPlacesAreTheAreasOfTheWrittenTrigger(t *testing.T) {
 	if got, want := host.TriggerPlaces([]ui.WizardPair{{Left: box, Right: one}}), []image.Rectangle{image.Rect(3, 4, 9, 7)}; !slices.Equal(got, want) {
 		t.Fatalf("the box has the areas %v, want %v", got, want)
 	}
+	conditions[0].values = []uint32{10001, 3, 4, 8, 6}
+	conditions = append(conditions, conditions[0])
+	o.Type7Payload = goalScript(nil, conditions, nil)
+	e, _ = openGoalMap(t, built(t, o, nil, nil).Bytes())
+	host = e.Document().Edits.(ui.InspectionTriggerPlaces)
+	if got := host.TriggerPlaces([]ui.WizardPair{{Left: ui.WizardNode{ID: 1, Keep: true}, Right: one}}); len(got) != 0 {
+		t.Fatalf("ambiguous kept condition drew %v", got)
+	}
 }
 
 // A picked unit gives only a number a script finds it by, and a group number

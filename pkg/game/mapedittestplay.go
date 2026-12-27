@@ -391,12 +391,6 @@ func testPlayGuest(c Campaign, src *vfs.FS) (mod.Mission, error) {
 	return mod.Mission{}, wordErr("editor.err.tp.noguest")
 }
 
-// testPlayMissions is the test mod's data/missions.toml for m.
-func testPlayMissions(m mod.Mission) []byte {
-	b, _ := writeHeld(mod.MissionsFile, nil, mod.Data{Missions: mod.MissionData{Missions: []mod.Mission{m}}})
-	return b
-}
-
 // writeTestMod validates the resulting mod before publishing it. Its record
 // admits replacement only of its own files and removal only of its old pages.
 func writeTestMod(profile RuntimeProfile, root string, m mod.Mission, plan *missionPackagePlan, protected ...packageGuard) (string, error) {
@@ -434,15 +428,22 @@ func writeTestMod(profile RuntimeProfile, root string, m mod.Mission, plan *miss
 		}
 		return fenceEditorWrite(root, dir, "Test play")
 	})
-	info := InspectInstall(root)
-	lang := locale.Fallback
-	if l, ok := locale.ByBaseSuffix(BaseID(info)); ok {
-		lang = l.Code
-	}
-	files := missionPackageFiles("Map editor test play", "The map the map editor plays: written by its test play key, replaced by the next one.", m, info.Base.Profile.GameOf(), lang, nil)
+	var files map[string][]byte
 	options := missionPackagePlan{}
 	if plan != nil {
 		files, options = plan.Files, *plan
+	} else {
+		info := InspectInstall(root)
+		lang := locale.Fallback
+		if l, ok := locale.ByBaseSuffix(BaseID(info)); ok {
+			lang = l.Code
+		}
+		p := editorPackageSpec{ID: m.Mod, Title: "Map editor test play", Manifest: defaultPackageManifest(info.Base.Profile.GameOf())}
+		p.Manifest.Description = "The map the map editor plays: written by its test play key, replaced by the next one."
+		files, err = p.missionPackageFiles(m, lang, nil)
+		if err != nil {
+			return "", err
+		}
 	}
 	if err := testPlayTargets(folder, old, files); err != nil {
 		return "", err

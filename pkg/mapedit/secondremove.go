@@ -115,11 +115,12 @@ func secondRemoveParts(e *Editor, w walk, i int) (edit, error) {
 				goneMarker[k] = true
 			}
 		}
+		offer := int64(alm.ShopStockID(uint16(id)))
 		stock := int64(-1)
 		if alm.IsShopKind(uint32(byte(e.u32(at + alm.ObjectKind)))) {
-			stock = int64(alm.ShopStockID(uint16(id)))
+			stock = offer
 		}
-		if err := e.secondCutLists(f, b, id, stock); err != nil {
+		if err := e.secondCutLists(f, b, [3]int64{offer, stock, int64(id)}); err != nil {
 			return nil, err
 		}
 	case alm.TypeLoot:
@@ -226,9 +227,9 @@ func below(set map[int]bool, n int) int {
 
 // secondCutLists removes the type-11a and type-11c entries whose id is the
 // structure's and lowers the type-0 counts of their lists. A type-11b entry
-// goes only with the Shop it is bound to, by the id stock names (-1 for a
+// goes only with the Shop it is bound to, by the id key B names (-1 for a
 // structure that is no Shop); an entry bound to no Shop stays.
-func (e *Editor) secondCutLists(f frame, b *secondEdit, id uint32, stock int64) error {
+func (e *Editor) secondCutLists(f frame, b *secondEdit, keys [3]int64) error {
 	sp, counts, ok, err := e.secondLists(f)
 	if err != nil || !ok {
 		return err
@@ -238,7 +239,7 @@ func (e *Editor) secondCutLists(f frame, b *secondEdit, id uint32, stock int64) 
 	for a, n := range counts {
 		for k := 0; k < n; k++ {
 			word := int64(e.u32(sp.abs(off)))
-			if a != 1 && word == int64(id) || a == 1 && word == stock {
+			if word == keys[a] {
 				b.cut(sp, sp.abs(off), secondListWidths[a])
 				b.words[meta.abs(alm.SecondMeta11Count+4*a)]--
 			}

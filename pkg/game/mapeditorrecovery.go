@@ -215,7 +215,9 @@ func (s *mapInspectionEdits) recoveryFiles() (string, map[string][]byte) {
 		m := w.Package.mission(b, w.ownPages(), s.place())
 		m.DialogueFiles = w.dialogueFiles()
 		pages, _ := s.pagesForSave()
-		lay(missionPackageFiles(w.Package.Title, w.Package.Manifest.Description, m, x.installGame(), x.pageLanguage(), s.labelsForSave(), pages))
+		// Keep the map, its pages and any unfinished rows even on a writer error.
+		partial, _ := w.Package.missionPackageFiles(m, x.pageLanguage(), s.labelsForSave(), pages)
+		lay(partial)
 		if rel, text, edited := s.editedSection(w); edited {
 			lay(map[string][]byte{rel: text})
 		}

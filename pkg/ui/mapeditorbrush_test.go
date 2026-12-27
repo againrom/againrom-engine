@@ -120,7 +120,11 @@ func TestMapEditorBrushStrokeIsOneEditAndKeepsTheView(t *testing.T) {
 	standAside(t, e)
 	cam := *e.doc.Viewer.cam
 	old := e.doc.Viewer
+	e.saveNote, e.saveNoteFor = "old report", e.doc.Source
 	drag(e, image.Pt(20, 20), image.Pt(23, 20))
+	if e.saveNote != "" {
+		t.Fatal("paint kept the previous save report")
+	}
 	if len(p.strokes) != 1 {
 		t.Fatalf("a drag made %d strokes, want 1", len(p.strokes))
 	}

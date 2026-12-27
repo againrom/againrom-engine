@@ -156,6 +156,11 @@ func TestEditorImportedPartySurvivesWorkspaceProjection(t *testing.T) {
 	if len(m.Party) != 1 || m.Party[0].Weapon == nil || m.Party[0].Armour == nil {
 		t.Fatalf("workspace discarded party: members=%d guest=%d", len(m.Party), m.Guest)
 	}
+	p := editorPackageSpec{Kind: mod.MissionReplace, Number: 20, Guest: 22, Gold: 50, Adjust: []mod.Adjustment{{Character: mod.PartyHero}}}
+	m = p.mission(nil, nil, mod.MissionPlace{})
+	if missionLanding(m) != 0 || m.Companion() != 22 || m.Gold != 50 || len(m.Adjust) != 1 {
+		t.Fatalf("replacement lost its companion or adjustments: %+v", m)
+	}
 	_ = f
 }
 

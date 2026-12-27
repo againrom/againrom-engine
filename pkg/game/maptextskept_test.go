@@ -283,8 +283,9 @@ func TestModDraftNeverLosesTheMapsTexts(t *testing.T) {
 		if _, err := s.withTexts(s.model.Bytes()); err == nil {
 			t.Fatal("the fixture's record fits")
 		}
-		if _, err := s.activateWorkspaceMission(2, true); err != nil {
-			t.Fatal(err)
+		before := s.workspace
+		if _, err := s.activateWorkspaceMission(2, true); err == nil || s.workspace != before || !s.TextsInside() || !s.Dirty() {
+			t.Fatalf("failed draft changed the open map or lost its error: %v", err)
 		}
 		if b, drafted := s.workspace.Project.Files["maps/first.almx"]; drafted {
 			t.Fatalf("a draft of %d bytes replaced the map whose record cannot be made", len(b))

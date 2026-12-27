@@ -87,6 +87,24 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [ROM2] The add_stock command accepts a building index to add shop stock or an inn offer.
+- [BASE] When choice lists overlap, clicking selects from the list drawn on top.
+- [BASE] Unit cards compare the full game values with the map, even when the display shortens a large number.
+- [BASE] New packages and test play report mission file errors. Recovery keeps unfinished missions beside the map.
+- [BASE] New mission packages keep character adjustments and the replacement party's gold.
+- [BASE] Replacement missions show their companion and hero restrictions. The mission command also respects read-only fields.
+- [BASE] The map script listing explains which party and name bindings were missing from its run. A second party member can still resolve in play.
+- [BASE] Painting, resizing and randomizing heights clear the previous save message.
+- [BASE] The height report includes slope changes outside the brush outline.
+- [BASE] The editor recognizes extended script, text and speaker sections and the extra sections in second-game maps.
+- [BASE] The trigger preview skips a saved condition when several records have its ID.
+- [BASE] You can enter zero for a spell multiplier. Clearing the field still restores the game default.
+- [BASE] Changing a mod setting refreshes the spells that use it, including on undo.
+- [BASE] A batch edit now uses the choices available after each change, so reordering a list keeps a default selected by name.
+- [BASE] A page edit lists all files it would replace. Confirmation applies only to those edits and that draft.
+- [ROM2] Deleting an inn with a high map ID also removes its offer.
+- [BASE] Undoing a mission removal after switching tabs no longer brings back discarded drafts from another open map.
+- [BASE] If the editor cannot keep the current map and its texts in the mod draft, it explains why and keeps the mission open when you switch or remove it.
 - [BASE] Editor clients now use read and set for every mod page. Refresh the tool list and update scripts that used the old page commands.
 - [BASE] Read a row by its address to see choices and preview changes. Edit several rows together and undo them in one step.
 - [BASE] Custom buildings such as types 290 and 291 still look like shops, but no longer sell goods.

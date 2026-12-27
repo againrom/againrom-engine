@@ -224,7 +224,7 @@ func editorCommandRows() []editorCommand {
 			"smooth adds it around each centre in turn, the whole value at the centre and less toward the rim by a cosine that reaches 0 one cell past the radius, so overlapping centres add again. "+
 			"Height with set: value is a height 0..255, written clamped to 0..127; without flat only the first centre takes it and the cells of a circle of radius at least 1 around it move toward it by the cosine of their distance, the other centres unused; "+
 			"with flat every covered cell of every centre takes it. "+
-			"The brush bounds only some row steps, so a step above 31 can remain. Step, level, smooth and set with flat lower a covered cell that stands more than 31 above the cell in the row above it, and in the rows above the first centre's row first raise a covered cell that stands more than 31 below the cell under it. Set without flat bounds only the covered cells whose column distance from the first centre is less than their row distance, each against its neighbour towards the first centre's row; the first centre's row and the other covered cells are not bounded. A cell the stroke does not cover never changes, so a covered cell can stand 32 or more from an uncovered neighbour. "+
+			"The brush bounds only some row steps, so a step above 31 can remain. Step, level, smooth and set with flat lower a covered cell that stands more than 31 above the cell in the row above it, and in the rows above the first centre's row first raise a covered cell that stands more than 31 below the cell under it. Set without flat can adjust slopes up to four rows beyond the circle within its column span, where column distance from the first centre is less than row distance. The outline shows the brush, and the height report includes every extra cell changed. "+
 			"Bridge: value 1 lays bridge structures over the covered cells, 0 takes them away; each centre covers a rectangle of at least 3x2 cells, 2*radius+1 on a side, and takes no shape",
 			[]commandArg{req("plane", textArg("Grid layer", "terrain", "height", "objects", "passability", "bridge")), req("cells", cellsArg("Stroke centres in order")),
 				opt("value", intArg("Terrain class or object code from brushes; height change, or the height with set; passability 1 closes, 0 opens; bridge 1 lays, 0 takes away")),
@@ -321,8 +321,8 @@ func editorCommandRows() []editorCommand {
 		typedCommand("select_group", "Recall group 1 to 9 and frame it, as the number keys do",
 			[]commandArg{req("group", intArg("Group"))},
 			(*MapEditor).decodeSelectGroup, (*MapEditor).commandSelectGroup),
-		typedCommand("add_stock", "Create a unit's shop stock, as K on a selected unit does",
-			[]commandArg{req("unit", intArg("Unit index"))},
+		typedCommand("add_stock", "Create stock or an inn offer as K does. Give exactly one of unit and structure",
+			[]commandArg{opt("unit", intArg("Unit index in ROM1")), opt("structure", intArg("Shop or inn structure index in ROM2"))},
 			(*MapEditor).decodeAddStock, (*MapEditor).commandAddStock),
 		typedCommand("add_item_recipe", "Add an item recipe to a stock or a sack, as I and its item prompt do",
 			[]commandArg{req("kind", textArg("Record kind", kindWords(KindStock, KindSack)...)), req("index", intArg("Record index")), req("item", intArg("Item number, from 1"))},
@@ -432,7 +432,7 @@ func (e *MapEditor) adopted(next *InspectionDocument, ref *RecordRef) (editorCha
 
 // adoptedTerrain takes a document whose terrain the operation redrew.
 func (e *MapEditor) adoptedTerrain(next *InspectionDocument) (editorChange, error) {
-	_ = e.adoptTerrainEdit(next, nil)
+	_ = e.adoptDocument(next, nil, true)
 	return editorChange{doc: next}, nil
 }
 
@@ -2112,11 +2112,23 @@ func (e *MapEditor) changeReport(before *InspectionDocument, ch editorChange, ce
 	planes := map[string]int{}
 	total := 0
 	var box image.Rectangle
+	var covered []bool
+	if len(ch.touched) != 0 {
+		covered = make([]bool, after.Width*after.Height)
+		for _, c := range ch.touched {
+			if c.X >= 0 && c.X < after.Width && c.Y >= 0 && c.Y < after.Height {
+				covered[c.Y*after.Width+c.X] = true
+			}
+		}
+	}
 	for i := 0; i < after.Width*after.Height; i++ {
 		changed := false
 		for _, p := range cellPlanes {
 			if p.changed(a, b, i) {
 				planes[p.name]++
+				if covered != nil && !covered[i] && p.name == "height" {
+					ch.touched = append(ch.touched, image.Pt(i%after.Width, i/after.Width))
+				}
 				changed = true
 			}
 		}

@@ -24,12 +24,19 @@ func TestSecondShopStockIsMadeEditedAndReadBackAfterSave(t *testing.T) {
 	if _, ok := ui.Seam[ui.InspectionStock](host); !ok {
 		t.Fatal("the stock seam is off on the second game's row")
 	}
-	if _, err := host.AddStock(ui.RecordRef{Kind: ui.KindUnit, Index: 0}); err == nil {
-		t.Fatal("a unit took a stock on a second-game map")
-	}
-	d, err = host.AddStock(ui.RecordRef{Kind: ui.KindStructure, Index: 0})
-	if err != nil {
+	e := ui.NewMapEditor(nil, nil, func(string) (*ui.InspectionDocument, error) { return d, nil })
+	e.Layout(1280, 800)
+	if err := e.Open("second.alm"); err != nil {
 		t.Fatal(err)
+	}
+	tool, must := editorMCP(t, e)
+	toolError(t, tool("add_stock", map[string]any{"unit": 0}))
+	must("add_stock", map[string]any{"structure": 0})
+	d = e.Document()
+	for _, r := range d.Records {
+		if r.Kind == ui.KindSection && r.Section == 11 && strings.Contains(r.Warning, "Unknown section") {
+			t.Fatal(r.Warning)
+		}
 	}
 	stock := recordByKind(t, d, ui.KindShopStock, 0)
 	if stock.Kind != ui.KindShopStock || !stock.Kind.Fielded() {

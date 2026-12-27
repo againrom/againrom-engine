@@ -35,6 +35,7 @@ const (
 // are validated constants (7, 20) and not stored; typeId, the payload byte
 // length, and opaque +0x10 word are decoded (ALM-HEADER-098).
 type Record struct {
+	Unknown     bool
 	TypeID      uint32
 	PayloadSize uint32
 	Word10      uint32 // record header +0x10, uninterpreted bits; may differ between records
@@ -703,35 +704,33 @@ func walkRecordsIn(data []byte, d dialect) (recordFrame, error) {
 		// An id outside the jump table selects no case and is stepped over, no
 		// error recorded (ALM-REQ-055). Its bytes stay in the stream and are
 		// preserved by a Document; nothing here interprets them.
-		if d == dialectROM2 && typeID >= TypeIDCount && typeID < TypeIDCount+3 {
+		rec := Record{TypeID: typeID, PayloadSize: payloadSize, Word10: word10}
+		switch {
+		case d == dialectROM2 && typeID >= TypeIDCount && typeID < TypeIDCount+3:
 			f.extPresent[typeID-TypeIDCount] = true
 			f.ext[typeID-TypeIDCount] = data[payloadStart:payloadEnd]
 			if i == fh.recordCount-1 {
 				f.lastExt = data[payloadStart:]
 			}
-		}
 		// The Againrom records a format's reader takes are its row of
 		// againromRecords; an id it does not take stays where the original
 		// leaves it.
-		if againromRecords[d].script && typeID == ScriptRecordTypeID {
+		case againromRecords[d].script && typeID == ScriptRecordTypeID:
 			f.scriptRecords++
 			f.scriptRecord = data[payloadStart:payloadEnd]
-		}
-		if againromRecords[d].texts && typeID == TextsRecordTypeID {
+		case againromRecords[d].texts && typeID == TextsRecordTypeID:
 			f.textsRecords++
 			f.textsRecord = data[payloadStart:payloadEnd]
-		}
-		if againromRecords[d].speakers && typeID == SpeakersRecordTypeID {
+		case againromRecords[d].speakers && typeID == SpeakersRecordTypeID:
 			f.speakersRecords++
 			f.speakersRecord = data[payloadStart:payloadEnd]
-		}
-		if typeID < TypeIDCount {
+		case typeID < TypeIDCount:
 			f.present[typeID] = true
 			f.payloads[typeID] = data[payloadStart:payloadEnd:total]
 			f.headerWords[typeID] = word10
+		default:
+			rec.Unknown = true
 		}
-
-		rec := Record{TypeID: typeID, PayloadSize: payloadSize, Word10: word10}
 		if d == dialectROM2 {
 			rec.Tag = tag
 		}

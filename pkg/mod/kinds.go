@@ -486,7 +486,7 @@ var dataKinds = []DataKind{
 		Base:   "a setting is a knob of its mod, chosen per launch and kept in the save's mod mark; the base has none",
 		Shared: "no: a setting is its mod's own",
 		read:   readSettings, write: writeSettings,
-		Draft: Drafting{Held: true},
+		Draft: Drafting{Context: DraftAlways, Held: true},
 	},
 	{Name: "manifest", Files: []string{ManifestName}, Format: "TOML subset", Language: "shared", Found: "required fixed path"},
 	{Name: "entry script", Files: []string{EntryName}, Format: "Starlark", Language: "shared", Found: "optional fixed path; existing manifest entry"},

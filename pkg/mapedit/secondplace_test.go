@@ -465,6 +465,22 @@ func TestSecondStructureDeleteTakesItsElementsAndListEntries(t *testing.T) {
 	}
 }
 
+func TestSecondDeleteInnTakesItsSignedOffer(t *testing.T) {
+	shop := secondStructureBytes(12<<8|0x80, 12<<8|0x80, 0x22, 1)
+	inn := secondStructureBytes(12<<8|0x80, 12<<8|0x80, 0x43, 0x8001)
+	e, _ := secondOpen(t, bytes.Replace(secondPlacedMap(), shop, inn, 1))
+	if _, err := e.AddStock(mapedit.KindStructure, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Delete(mapedit.KindStructure, 0); err != nil {
+		t.Fatal(err)
+	}
+	m := secondReload(t, e)
+	if offers, ok := m.InnOffers(); !ok || len(offers) != 1 || offers[0].ID != 1 || m.Meta.Count11[2] != 1 {
+		t.Fatalf("remaining offers %v, counts %v", offers, m.Meta.Count11)
+	}
+}
+
 func TestSecondPlacementCreatesAbsentRecordsInTheEditorsOrder(t *testing.T) {
 	raw := secondPlacedMap(4, 6, 8)
 	e, m := secondOpen(t, raw)

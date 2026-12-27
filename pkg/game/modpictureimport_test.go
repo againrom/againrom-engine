@@ -120,4 +120,13 @@ func TestRowReplacementNamesBothFilesBeforeConfirmation(t *testing.T) {
 	if !bytes.Equal(before, workspaceBytes(h.edits().workspace)) {
 		t.Fatal("one undo did not restore both files")
 	}
+	delete(args, "confirmed")
+	toolError(t, h.tool("set", args))
+	if _, err := h.edits().SetWorkspaceField("package", "title", "Changed draft"); err != nil {
+		t.Fatal(err)
+	}
+	args["confirmed"] = true
+	if msg := toolError(t, h.tool("set", args)); !strings.Contains(msg, h.x.word("editor.mod.noquestion")) {
+		t.Fatalf("a different draft answered the question: %s", msg)
+	}
 }

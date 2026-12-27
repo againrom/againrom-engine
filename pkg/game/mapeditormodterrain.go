@@ -460,6 +460,7 @@ type kindFiles struct {
 	w         *editorWorkspaceState
 	replace   bool
 	questions *ui.WorkspaceConfirmation
+	approved  *ui.WorkspaceConfirmation
 	// before is the files the step found (editKind); nil for none.
 	before map[string][]byte
 }
@@ -468,6 +469,12 @@ func (k kindFiles) collectQuestions(edit func(kindFiles) error) error {
 	k.questions = &ui.WorkspaceConfirmation{}
 	if err := edit(k); err != nil {
 		return err
+	}
+	if k.approved != nil {
+		if *k.approved != *k.questions {
+			return wordErr("editor.mod.noquestion")
+		}
+		return nil
 	}
 	if k.questions.Action != "" {
 		return k.questions

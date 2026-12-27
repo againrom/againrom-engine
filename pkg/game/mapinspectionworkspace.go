@@ -996,22 +996,11 @@ func (s *mapInspectionEdits) currentPages() *mod.MissionPages {
 // mission is the package's mission row for map b and its pages, the map at
 // place; the pages lie beside it, so the row names no texts folder.
 func (p editorPackageSpec) mission(b []byte, pages map[string][]byte, place mod.MissionPlace) mod.Mission {
-	m := mod.Mission{Mod: p.ID, File: mod.MissionsFile, Kind: p.Kind, Key: "map", Number: p.Number, Map: place.Map, MapBytes: bytes.Clone(b), TextFiles: pages}
-	if p.Kind != mod.MissionReplace {
-		m.After, m.Guest, m.Chapter, m.Gold, m.Carry = p.After, p.Guest, p.Chapter, p.Gold, mod.CarryJoin
-		m.Class, m.Sex = p.Class, p.Sex
-		m.Party = mod.CloneMission(mod.Mission{Party: p.Party}).Party
-		if len(m.Party) != 0 {
-			m.Guest, m.Chapter, m.Carry = 0, 0, ""
-		}
-	} else if len(p.Party) != 0 {
-		// A replacing mission takes the party the game builds beside the
-		// replaced mission; the second game's test play writes it this way.
-		m.Party = mod.CloneMission(mod.Mission{Party: p.Party}).Party
+	m := mod.Mission{Mod: p.ID, File: mod.MissionsFile, Key: "map", Map: place.Map, MapBytes: bytes.Clone(b), TextFiles: pages}
+	if !p.inCampaign() || p.Guest != 0 {
+		m.Carry = mod.CarryJoin
 	}
-	m.AutoGetMission, m.Links, m.MainParty = p.AutoGetMission, slices.Clone(p.Links), p.MainParty
-	m.Report, m.ReportPlace, m.RouteColor = p.Report, p.ReportPlace, p.RouteColor
-	return m
+	return p.applyMission(m)
 }
 
 // missionPlace is where the map from source goes in a mod: the place rule

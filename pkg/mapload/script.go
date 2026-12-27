@@ -76,8 +76,8 @@ const (
 	scriptBuildFloor   uint32 = 0x10002
 
 	// The Target_Unit bands.
-	scriptHeroBandLow  = 10001
-	scriptHeroBandHigh = 11000
+	ScriptHeroBandLow  = 10001
+	scriptHeroBandHigh = ScriptNameBandLow - 1
 )
 
 // ScriptNameBandLow is the first Target_Unit value of the name band: 11001+k
@@ -906,8 +906,8 @@ func bindScriptParams(n alm.ScriptNode, refs ScriptRefs, rep *ScriptReport, cond
 			id, ok := unitBodies[p.Units](v, refs)
 			if !ok {
 				miss(ScriptRefUnit, v)
-				b.roleFailed = b.roleFailed || v >= scriptHeroBandLow && v <= scriptHeroBandHigh
-				b.absentHero = b.absentHero || refs.AbsentHero && v == scriptHeroBandLow
+				b.roleFailed = b.roleFailed || v >= ScriptHeroBandLow && v <= scriptHeroBandHigh
+				b.absentHero = b.absentHero || refs.AbsentHero && v == ScriptHeroBandLow
 			}
 			switch b.seenUnit {
 			case 0:
@@ -959,15 +959,15 @@ func bindScriptParams(n alm.ScriptNode, refs ScriptRefs, rep *ScriptReport, cond
 
 func resolveROM2Unit(v uint32, refs ScriptRefs) (sim.EntityID, bool) {
 	// A map unit numbered into the hero band is not named (R2-ENGINE-5903).
-	if v < scriptHeroBandLow {
+	if v < ScriptHeroBandLow {
 		if id, ok := refs.Units[uint16(v)]; ok {
 			return id, true
 		}
 	}
-	if v == scriptHeroBandLow && refs.HasHero {
+	if v == ScriptHeroBandLow && refs.HasHero {
 		return refs.Hero, true
 	}
-	if v == scriptHeroBandLow+1 && refs.HasCompanion {
+	if v == ScriptHeroBandLow+1 && refs.HasCompanion {
 		return refs.Companion, true
 	}
 	id, ok := refs.Roles[v]
@@ -981,7 +981,7 @@ func signedWord(v uint32) bool { return v == uint32(int32(int16(v))) }
 // placedUnit is the map unit's number v names: any below the hero band, a
 // negative one included (TRIG-383).
 func placedUnit(v uint32) (uint16, bool) {
-	return uint16(v), int32(v) < scriptHeroBandLow && signedWord(v)
+	return uint16(v), int32(v) < ScriptHeroBandLow && signedWord(v)
 }
 
 // resolveUnit resolves one Target_Unit value through its three id bands.
@@ -991,10 +991,10 @@ func resolveUnit(v uint32, refs ScriptRefs) (sim.EntityID, bool) {
 		return id, ok
 	}
 	if v <= scriptHeroBandHigh {
-		if v == scriptHeroBandLow && refs.HasHero {
+		if v == ScriptHeroBandLow && refs.HasHero {
 			return refs.Hero, true
 		}
-		if v == scriptHeroBandLow+1 && refs.HasCompanion {
+		if v == ScriptHeroBandLow+1 && refs.HasCompanion {
 			return refs.Companion, true
 		}
 	}

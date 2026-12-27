@@ -76,14 +76,13 @@ func (e *MapEditor) keyRecords(key string) error {
 		// The new stock opens in its window as the unit's sack row opens
 		// it: Back returns to the owner.
 		back := append(e.objectBack, e.objectPlace())
-		old := e.doc
 		ch, err := e.commandAddStock(RecordRef{Kind: kind, Index: index})
 		if err != nil {
 			e.message = err.Error()
 			return err
 		}
-		if ch.doc != nil {
-			e.selectNewest(kind.grownStock(old, e.doc))
+		if ch.record != nil {
+			e.selectNewest(ch.record.Kind, *ch.record)
 			e.objectBack = back
 			e.message = e.plainWord(createdWord)
 		}

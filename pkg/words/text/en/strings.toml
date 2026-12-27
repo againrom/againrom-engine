@@ -4359,6 +4359,7 @@
 "editor.refusal.no_mod_open_new" = "no mod is open; new_mod creates one"
 "editor.refusal.open_map_home" = "no map is open, or the open map is already a map of a mod"
 "editor.refusal.button_mission_list_field" = "%q is a button of the mission list, not a field of the row; %s does it"
+"editor.refusal.stock_owner" = "give exactly one of unit and structure"
 "editor.refusal.give_exactly_one_number" = "give exactly one of number, step and place"
 "editor.refusal.number_mission_number" = "number is a mission number, 1..65535"
 "editor.refusal.open_mod_has_no_mission_mod" = "the open mod has no mission %q; mod_missions lists them"

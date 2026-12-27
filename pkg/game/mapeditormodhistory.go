@@ -47,14 +47,14 @@ func sameWorkspace(a, b []byte) bool {
 // syncModDocument writes the selected row's edits into the project's
 // drafts: the map when mapChanged, each page that differs from oldPages,
 // and the labels file beside the map when w's variables are not oldVariables.
-func (s *mapInspectionEdits) syncModDocument(w *editorWorkspaceState, oldPages map[string][]byte, oldVariables mapVariables, mapChanged bool) {
+func (s *mapInspectionEdits) syncModDocument(w *editorWorkspaceState, oldPages map[string][]byte, oldVariables mapVariables, mapChanged bool) error {
 	d := w.Project
 	if d == nil || d.Selected >= len(d.Missions) {
-		return
+		return nil
 	}
 	m, row, err := d.current(w.Package, s.inspector.word)
 	if err != nil || m.Off {
-		return
+		return nil
 	}
 	place := draftPlace(m)
 	if mapChanged {
@@ -65,9 +65,10 @@ func (s *mapInspectionEdits) syncModDocument(w *editorWorkspaceState, oldPages m
 		if err == nil && !s.TextsInside() {
 			err = s.unfoldTexts(d.Files, place.Map, b)
 		}
-		if err == nil {
-			d.Files[place.Map] = b
+		if err != nil {
+			return err
 		}
+		d.Files[place.Map] = b
 	}
 	if !maps.Equal(w.Variables, oldVariables) {
 		d.Files[place.Labels()] = encodeMapLabels(w.Variables)
@@ -104,6 +105,7 @@ func (s *mapInspectionEdits) syncModDocument(w *editorWorkspaceState, oldPages m
 	if row {
 		d.Missions[d.Selected] = m
 	}
+	return nil
 }
 
 func (s *mapInspectionEdits) unfoldProjectTexts(d *editorModDocument, b []byte) {

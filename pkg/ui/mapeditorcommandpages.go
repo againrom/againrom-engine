@@ -374,11 +374,11 @@ type modPageWrite struct {
 }
 
 // decodeWritePage checks rows against the page as the read gives it: a row
-// key once and an add field the page offers. Admit checks each row field
+// key once. Admit checks the add control and each row field
 // against the draft at its edit, after earlier choices have taken effect.
 func (e *MapEditor) decodeWritePage(p ModRowPage, a modPageWrite) (modPageWrite, error) {
 	scope, name := p.Scope, p.Name()
-	page, tree, err := e.modPageRead(scope)
+	_, tree, err := e.modPageRead(scope)
 	if err != nil {
 		return modPageWrite{}, err
 	}
@@ -397,22 +397,6 @@ func (e *MapEditor) decodeWritePage(p ModRowPage, a modPageWrite) (modPageWrite,
 			return modPageWrite{}, words.Refuse("editor.refusal.row_named_twice", r.Key)
 		}
 		seen[r.Key] = r.Key != ""
-		if r.Add != "" {
-			add := slices.IndexFunc(page, func(f modPageField) bool { return f.key == r.Add })
-			fields := page
-			for _, o := range rows {
-				if f, ok := strings.CutPrefix(r.Add, o.key+"."); ok && add < 0 {
-					fields = o.fields
-					add = slices.IndexFunc(fields, func(g modPageField) bool { return g.key == f })
-				}
-			}
-			if add >= 0 {
-				if r.Value, err = e.admitModField(fields[add].f, scope, r.Add, r.Value); err != nil {
-					return modPageWrite{}, err
-				}
-			}
-		}
-
 		if r.Key != "" && !slices.ContainsFunc(rows, func(row modPageRow) bool { return row.key == r.Key }) {
 			return modPageWrite{}, missingRow(a.base, r.Key, rows)
 		}
@@ -422,6 +406,12 @@ func (e *MapEditor) decodeWritePage(p ModRowPage, a modPageWrite) (modPageWrite,
 		r.Admit = func(fields []InspectionField, kinds []ModRowKind, key, field, value string) (string, error) {
 			rowKey := strings.TrimSuffix(key, "."+field)
 			for _, f := range fields {
+				if field == "" {
+					if f.Key == key {
+						return e.admitModField(f, scope, key, value)
+					}
+					continue
+				}
 				if !strings.HasPrefix(f.Key, rowKey+".") {
 					continue
 				}
@@ -435,8 +425,8 @@ func (e *MapEditor) decodeWritePage(p ModRowPage, a modPageWrite) (modPageWrite,
 					}
 				}
 			}
-			if r.Add != "" {
-				return value, nil
+			if field == "" {
+				return value, words.Refuse("editor.refusal.has_no_field_button", scope, key)
 			}
 			return value, words.Refuse("editor.refusal.row_page_has_no", rowKey, name, field, name)
 		}

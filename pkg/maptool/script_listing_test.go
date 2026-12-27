@@ -28,6 +28,11 @@ func TestUnitFailureNoteSeparatesTheThreeBands(t *testing.T) {
 		want string
 	}{
 		{
+			"a signed word outside the name table",
+			^uint32(0),
+			"unit reference 4294967295 has no binding in this run",
+		},
+		{
 			"a placed record's own id",
 			42,
 			"map unit 42 is not in this map's unit table",
@@ -38,24 +43,24 @@ func TestUnitFailureNoteSeparatesTheThreeBands(t *testing.T) {
 			"map unit 10000 is not in this map's unit table",
 		},
 		{
-			"the band's own low edge is ordinal 1, which a party resolves",
+			"the band's own low edge is ordinal 1",
 			10001,
-			"hero ordinal 1, which resolves when the caller supplies a party and did not here",
+			"hero ordinal 1, no party supplied in this run",
 		},
 		{
-			"the next ordinal names nobody in a one-player build",
+			"the next ordinal can name a companion",
 			10002,
-			"hero ordinal 2, which names nobody in a one-player build even with a party",
+			"hero ordinal 2, no party supplied in this run",
 		},
 		{
 			"the band's own high edge is still an ordinal",
 			11000,
-			"hero ordinal 1000, which names nobody in a one-player build even with a party",
+			"hero ordinal 1000, no party supplied in this run",
 		},
 		{
 			"one past the high edge is the name table",
 			11001,
-			"name-table id 11001, a table this tree does not carry",
+			"name-table id 11001, no campaign names supplied in this run",
 		},
 	}
 	for _, c := range cases {
@@ -72,10 +77,10 @@ func TestUnitFailureNoteNamesOrdinalOneOnlyAtTheBandEdge(t *testing.T) {
 	if one == two {
 		t.Fatalf("ordinal 1 and ordinal 2 both note %q", one)
 	}
-	if want := "resolves when the caller supplies a party"; !strings.Contains(one, want) {
+	if want := "hero ordinal 1, no party supplied"; !strings.Contains(one, want) {
 		t.Errorf("ordinal 1 notes %q, which does not say %q", one, want)
 	}
-	if want := "names nobody in a one-player build"; !strings.Contains(two, want) {
+	if want := "hero ordinal 2, no party supplied"; !strings.Contains(two, want) {
 		t.Errorf("ordinal 2 notes %q, which does not say %q", two, want)
 	}
 }

@@ -27,11 +27,12 @@ func (s *mapInspectionEdits) newModDocument(w *editorWorkspaceState) error {
 	if err != nil {
 		return err
 	}
-	files := missionPackageFiles(w.Package.Title, w.Package.Manifest.Description, m, s.inspector.installGame(), s.inspector.pageLanguage(), s.labelsForSave(), pages)
-	files[mod.ManifestName], err = w.Package.manifestBytes(nil)
-	if err != nil {
+	if _, err := w.Package.manifestBytes(nil); err != nil {
 		return err
 	}
+	// A draft keeps a mission the reader refuses; the save reports it.
+	files, _ := w.Package.missionPackageFiles(m, s.inspector.pageLanguage(), s.labelsForSave(), pages)
+	delete(files, mod.MissionsFile+".unfinished")
 	w.Project = &editorModDocument{Source: bytes.Clone(files[mod.MissionsFile]), Manifest: bytes.Clone(files[mod.ManifestName]), Original: []mod.Mission{mod.CloneMission(m)}, Missions: []mod.Mission{m}, Files: files}
 	return nil
 }
@@ -108,7 +109,9 @@ func (s *mapInspectionEdits) setModControl(key, value string) (*ui.InspectionDoc
 		if d := w.Project; key == "remove" && d != nil && d.ownMap() != "" && s.model != nil {
 			// The next mission's map opens in place of this one, whose edits
 			// stay as a draft at its path.
-			s.syncModDocument(w, w.Pages, w.Variables, s.mapFileChanged())
+			if err := s.syncModDocument(w, w.Pages, w.Variables, s.mapFileChanged()); err != nil {
+				return err
+			}
 		}
 		return s.editModControl(w, key, value)
 	})
