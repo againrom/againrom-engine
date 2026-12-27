@@ -16,6 +16,18 @@ var ModBases = []ModBase{
 	{Name: ROM2, Game: GameROM2}, {Name: ROM2EN, Game: GameROM2}, {Name: ROM2RU, Game: GameROM2},
 }
 
+// ModNamesOf are the applies-to names, AllBases aside, that the bases of game
+// g answer to.
+func ModNamesOf(g Game) []string {
+	var names []string
+	for _, p := range Profiles {
+		if SameGame(p.GameOf(), g) {
+			names = append(names, AppliesTo(p.ID)...)
+		}
+	}
+	return names
+}
+
 // ModFamilyOf is game g's first family word.
 func ModFamilyOf(g Game) string {
 	return g.ModFamily()[0]

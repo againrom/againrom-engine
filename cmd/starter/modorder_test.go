@@ -104,13 +104,14 @@ func TestStarterKeepsEachGamesModulesAcrossWindows(t *testing.T) {
 	}
 	older := panel(r.app())
 	typeInto(t, older, fSetting0, "120")
-	check := func(want string) {
+	check := func(game, want string) {
 		t.Helper()
-		if got := launch.StarterEnabled(r.dir); !reflect.DeepEqual(got, []string{want}) {
-			t.Fatalf("editor sees %v, want %s\n%s", got, want, iniText(t, r))
+		if got := launch.StarterGameMods(r.dir, game).Active(); !reflect.DeepEqual(got, []string{want}) {
+			t.Fatalf("editor sees %v for %s, want %s\n%s", got, game, want, iniText(t, r))
 		}
 	}
-	check("first")
+	check("rom1", "first")
+	check("rom2", "second")
 	a := r.app()
 	for game, want := range []string{"first", "second"} {
 		if got := a.s.Mods[game].On; !reflect.DeepEqual(got, []string{want}) {
@@ -118,7 +119,7 @@ func TestStarterKeepsEachGamesModulesAcrossWindows(t *testing.T) {
 		}
 	}
 	selectBase(t, a, basepkg.ROM2EN)
-	check("second")
+	check("rom2", "second")
 	first, _, _ := strings.Cut(panelSettings, "[cloaks]")
 	if err := os.WriteFile(path, []byte(strings.Replace(first, "skill_cap", "other", 1)+panelSettings), 0o644); err != nil {
 		t.Fatal(err)
@@ -127,7 +128,7 @@ func TestStarterKeepsEachGamesModulesAcrossWindows(t *testing.T) {
 	older.enter()
 	older.s.toggleMod(0, "added")
 	older.keep()
-	check("second")
+	check("rom2", "second")
 	b := r.app()
 	if v, _ := b.s.modValue("first", "skill_cap"); v != "120" {
 		t.Fatalf("the draft moved to another setting: %+v", b.s.ModSettings)
@@ -136,7 +137,7 @@ func TestStarterKeepsEachGamesModulesAcrossWindows(t *testing.T) {
 		t.Fatal("rescan changed the newly published setting")
 	}
 	selectBase(t, b, basepkg.ROM1EN)
-	if got := launch.StarterEnabled(r.dir); !reflect.DeepEqual(got, []string{"first", "added"}) {
+	if got := launch.StarterGameMods(r.dir, "rom1").Active(); !reflect.DeepEqual(got, []string{"first", "added"}) {
 		t.Fatalf("after switching back the editor sees %v", got)
 	}
 }
@@ -306,5 +307,82 @@ func TestRequirementOnAnEnabledUnusableModIsNotCalledNotEnabled(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestPerGameModsAndSettingsInStarterAndEditorReader(t *testing.T) {
+	r := baseRig(t, nil, map[string]string{
+		"alpha": manifest("alpha", `applies-to = ["rom1"]`),
+		"beta":  manifest("beta", `applies-to = ["rom2"]`),
+	})
+	for _, id := range []string{"alpha", "beta"} {
+		if err := os.WriteFile(filepath.Join(r.dir, "mods", id, "settings.toml"), []byte(panelSettings), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	baseIni := strings.Replace(iniText(t, r), "[mods]\nenabled = \n", "", 1)
+	perGame := baseIni + "[mods]\nenabled = beta\nenabled-rom1 = alpha\nplain-rom1 = false\nenabled-rom2 = beta\nplain-rom2 = false\n[mod.alpha]\nskill_cap = 120\n[mod.beta]\nskill_cap = 140\n"
+	if err := os.WriteFile(r.ini, []byte(perGame), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a := r.app()
+	wantROM1 := []launch.ModSettingValue{{Mod: "alpha", Key: "skill_cap", Value: "120"}}
+	wantROM2 := []launch.ModSettingValue{{Mod: "beta", Key: "skill_cap", Value: "140"}}
+	for _, tc := range []struct {
+		game, baseID, modID, setting string
+		wantSettings                 []launch.ModSettingValue
+	}{
+		{"rom1", basepkg.ROM1EN, "alpha", "alpha.skill_cap=120", wantROM1},
+		{"rom2", basepkg.ROM2EN, "beta", "beta.skill_cap=140", wantROM2},
+	} {
+		gm := launch.StarterGameMods(r.dir, tc.game)
+		if !reflect.DeepEqual(gm.Active(), []string{tc.modID}) || gm.Plain || !reflect.DeepEqual(gm.Settings, tc.wantSettings) {
+			t.Fatalf("editor reader %s = %+v", tc.game, gm)
+		}
+		selectBase(t, a, tc.baseID)
+		args, err := a.gameArgs(a.selected(), false, "")
+		if err != nil {
+			t.Fatalf("starter %s: %v", tc.game, err)
+		}
+		joined := strings.Join(args, " ")
+		if !strings.Contains(joined, "-mods "+tc.modID) || !strings.Contains(joined, "-mod-setting "+tc.setting) {
+			t.Fatalf("starter %s args = %q", tc.game, args)
+		}
+	}
+	plainTwo := strings.Replace(perGame, "plain-rom2 = false", "plain-rom2 = true", 1)
+	if err := os.WriteFile(r.ini, []byte(plainTwo), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if gm := launch.StarterGameMods(r.dir, "rom2"); !gm.Plain || len(gm.Active()) != 0 || len(gm.Settings) != 0 {
+		t.Fatalf("plain rom2 = %+v", gm)
+	}
+	if gm := launch.StarterGameMods(r.dir, "rom1"); gm.Plain || !reflect.DeepEqual(gm.Active(), []string{"alpha"}) || !reflect.DeepEqual(gm.Settings, wantROM1) {
+		t.Fatalf("rom1 under plain rom2 = %+v", gm)
+	}
+	// Legacy file with one shared enabled list splits by game in both readers.
+	legacy := baseIni + "[mods]\nenabled = alpha, beta\n[mod.alpha]\nskill_cap = 120\n[mod.beta]\nskill_cap = 140\n"
+	if err := os.WriteFile(r.ini, []byte(legacy), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	scan, err := mod.Scan(filepath.Join(r.dir, "mods"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, tc := range []struct {
+		game         string
+		g            basepkg.Game
+		modID        string
+		wantSettings []launch.ModSettingValue
+	}{
+		{"rom1", basepkg.GameROM1, "alpha", wantROM1},
+		{"rom2", basepkg.GameROM2, "beta", wantROM2},
+	} {
+		gm := launch.StarterGameMods(r.dir, tc.game).Split(func(id string) bool { return mod.ForeignIn(scan, id, basepkg.ModNamesOf(tc.g)) })
+		if !reflect.DeepEqual(gm.Active(), []string{tc.modID}) || !reflect.DeepEqual(gm.Settings, tc.wantSettings) {
+			t.Fatalf("legacy editor reader %s = %+v", tc.game, gm)
+		}
+		if got := r.app().s.Mods[i].active(); !reflect.DeepEqual(got, []string{tc.modID}) {
+			t.Fatalf("legacy starter %s = %v", tc.game, got)
+		}
 	}
 }

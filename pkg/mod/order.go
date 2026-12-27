@@ -27,6 +27,29 @@ func Applies(appliesTo []string, id string) bool {
 	return false
 }
 
+// Foreign is whether e is made for another game than the one whose applies-to
+// names are own (base.ModNamesOf): it names another game's and none of own.
+func Foreign(e Entry, own []string) bool {
+	list := e.Manifest.AppliesTo
+	named := func(names []string) bool {
+		return slices.ContainsFunc(list, func(a string) bool { return slices.Contains(names, a) })
+	}
+	if e.Err != nil || slices.Contains(list, base.AllBases) || named(own) {
+		return false
+	}
+	for _, g := range base.Games() {
+		if named(base.ModNamesOf(g)) {
+			return true
+		}
+	}
+	return false
+}
+
+// ForeignIn is Foreign of the mod in the folder id among scan.
+func ForeignIn(scan []Entry, id string, own []string) bool {
+	return slices.ContainsFunc(scan, func(e Entry) bool { return e.Folder == id && Foreign(e, own) })
+}
+
 // Dep is one requires entry: a mod id and an optional version constraint.
 type Dep struct {
 	ID      string

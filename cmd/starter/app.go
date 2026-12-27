@@ -471,32 +471,19 @@ func (a *app) rescan() {
 
 func (a *app) splitSharedMods(s *settings) {
 	scan, dir := a.scan, a.scanDir
+	all := basepkg.Games()
 	for i := range s.Mods {
 		if l := &s.Mods[i]; l.shared {
 			if root := s.modsDir(a.selfDir()); root != dir {
 				scan, _ = mod.Scan(root)
 				dir = root
 			}
-			l.shared = false
-			l.On = slices.DeleteFunc(slices.Clone(l.On), func(id string) bool {
-				return slices.ContainsFunc(scan, func(e mod.Entry) bool { return e.Folder == id && a.foreign(e, i) })
+			m := launch.GameMods{On: l.On, Plain: l.Plain, Shared: true}.Split(func(id string) bool {
+				return mod.ForeignIn(scan, id, basepkg.ModNamesOf(all[i]))
 			})
+			l.On, l.shared = m.On, m.Shared
 		}
 	}
-}
-
-// foreign reports whether the mod e is made for another game than the game i.
-func (a *app) foreign(e mod.Entry, i int) bool {
-	if e.Err != nil {
-		return false
-	}
-	fits := func(g basepkg.Game) bool {
-		return slices.ContainsFunc(basepkg.Profiles, func(p basepkg.Profile) bool {
-			return basepkg.SameGame(p.GameOf(), g) && mod.Applies(e.Manifest.AppliesTo, p.ID)
-		})
-	}
-	all := basepkg.Games()
-	return !fits(all[i]) && slices.ContainsFunc(all, fits)
 }
 
 // setFocused takes in whether the window has the focus. Regaining it reads
@@ -687,19 +674,12 @@ func (a *app) modSettings(mods []string) ([]string, error) {
 		if err != nil {
 			return nil, captionErr(cModError, id, a.errText(err))
 		}
-		given := map[string]string{}
-		for _, st := range decl {
-			if v, ok := a.s.modValue(id, st.Key); ok && strings.TrimSpace(v) != "" {
-				given[st.Key] = v
-			}
-		}
-		if _, err := mod.ResolveSettings(id, decl, given); err != nil {
+		flags, err := mod.SettingFlags(id, decl, func(key string) (string, bool) { return a.s.modValue(id, key) })
+		if err != nil {
 			return nil, err
 		}
-		for _, st := range decl {
-			if v, ok := given[st.Key]; ok {
-				args = append(args, mod.SettingFlag{Mod: id, Key: st.Key, Value: strings.TrimSpace(v)}.String())
-			}
+		for _, f := range flags {
+			args = append(args, f.String())
 		}
 	}
 	return args, nil
@@ -799,7 +779,7 @@ func (a *app) modRowsOn(game int) []modRow {
 		rows = append(rows, r)
 	}
 	for _, e := range a.scan {
-		if a.s.modEnabled(game, e.Folder) || a.foreign(e, game) {
+		if a.s.modEnabled(game, e.Folder) || mod.Foreign(e, basepkg.ModNamesOf(basepkg.Games()[game])) {
 			continue
 		}
 		var refused []mod.Refusal

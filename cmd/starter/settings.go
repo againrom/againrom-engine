@@ -21,10 +21,6 @@ const (
 	secBaseGames = "base-games"
 	secMods      = launch.ModsSection
 	secOptions   = "options"
-
-	// secModPrefix starts the name of a mod's own section: [mod.<id>] holds the
-	// values of the mod's settings.
-	secModPrefix = "mod."
 )
 
 // languageKey names the language of the starter's own words.
@@ -33,16 +29,8 @@ const languageKey = "language"
 // lastOfKeys name each game's base used last in the starter's section.
 var lastOfKeys = [frontGameCount]string{"last-rom1", "last-rom2"}
 
-// gameKeys name each game in the folder games section.
+// gameKeys name each game in the folder games section and in [mods].
 var gameKeys = [frontGameCount]string{"rom1", "rom2"}
-
-// Each game's own mods in the mods section: its list, and whether the game runs
-// without them. The common list ModsEnabledKey holds what runs with the game
-// selected last; the map editor and a starter of before read it.
-var (
-	enabledKeys = [frontGameCount]string{"enabled-rom1", "enabled-rom2"}
-	plainKeys   = [frontGameCount]string{"plain-rom1", "plain-rom2"}
-)
 
 // modList is what one game runs with.
 type modList struct {
@@ -61,21 +49,7 @@ func (l modList) active() []string {
 	return l.On
 }
 
-// modsOf is the list of ticked mods of the game i in the settings file f: its
-// own, else the common one, and whether it was that.
-func modsOf(f *ini.File, i int) (on []string, shared bool) {
-	if _, own := f.Get(secMods, enabledKeys[i]); own {
-		return launch.ModList(f, enabledKeys[i]), false
-	}
-	on = launch.EnabledMods(f)
-	return on, len(on) > 0
-}
-
-// modSetting is the text of one mod setting as the starter keeps it: the value
-// the player typed or chose, which the game checks against the mod's declaration.
-type modSetting struct {
-	Mod, Key, Value string
-}
+type modSetting = launch.ModSettingValue
 
 // base is one named game root.
 type base = launch.NamedBase
@@ -152,20 +126,11 @@ func loadSettings(f *ini.File) settings {
 	}
 	s.ModsDir = get(secMods, launch.ModsDirKey)
 	for i := range s.Mods {
-		s.Mods[i].On, s.Mods[i].shared = modsOf(f, i)
-		s.Mods[i].Plain = launch.ParseBool(get(secMods, plainKeys[i]), false)
+		m := launch.ReadGameMods(f, gameKeys[i])
+		s.Mods[i] = modList{On: m.On, Plain: m.Plain, shared: m.Shared}
 	}
 	s.AcceptUnmarked = launch.ParseBool(get(secMods, "accept-unmarked"), false)
-	for _, sec := range f.Sections() {
-		id, ok := strings.CutPrefix(sec, secModPrefix)
-		if !ok || id == "" {
-			continue
-		}
-		for _, k := range f.Keys(sec) {
-			v, _ := f.Get(sec, k)
-			s.ModSettings = append(s.ModSettings, modSetting{id, k, v})
-		}
-	}
+	s.ModSettings = launch.ReadModSettings(f)
 	for _, st := range launch.Settings {
 		s.setOption(st, st.Load(get(secOptions, st.Key)))
 	}
@@ -209,17 +174,17 @@ func (s settings) store(f *ini.File) {
 	f.Set(secMods, launch.ModsDirKey, s.ModsDir)
 	s.storeEnabled(f)
 	for i, l := range s.Mods {
-		f.Set(secMods, enabledKeys[i], strings.Join(l.On, ","))
-		f.Set(secMods, plainKeys[i], launch.FormatBool(l.Plain))
+		f.Set(secMods, launch.ModsEnabledKeyOf(gameKeys[i]), strings.Join(l.On, ","))
+		f.Set(secMods, launch.ModsPlainKeyOf(gameKeys[i]), launch.FormatBool(l.Plain))
 	}
 	f.Set(secMods, "accept-unmarked", launch.FormatBool(s.AcceptUnmarked))
 	kept := map[string]bool{}
 	for _, m := range s.ModSettings {
-		kept[strings.ToLower(secModPrefix+m.Mod+"\x00"+m.Key)] = true
-		f.Set(secModPrefix+m.Mod, m.Key, m.Value)
+		kept[strings.ToLower(launch.ModSectionPrefix+m.Mod+"\x00"+m.Key)] = true
+		f.Set(launch.ModSectionPrefix+m.Mod, m.Key, m.Value)
 	}
 	for _, sec := range f.Sections() {
-		if id, ok := strings.CutPrefix(sec, secModPrefix); ok && id != "" {
+		if id, ok := strings.CutPrefix(sec, launch.ModSectionPrefix); ok && id != "" {
 			for _, k := range f.Keys(sec) {
 				if !kept[strings.ToLower(sec+"\x00"+k)] {
 					f.Delete(sec, k)
@@ -248,7 +213,7 @@ func (s settings) file() *ini.File {
 // window or an editor wrote meanwhile stays; a plain key f lacks is added.
 func (s settings) storeChanges(f, was *ini.File, disk settings) {
 	for i := range s.Mods {
-		before, _ := modsOf(was, i)
+		before := launch.ReadGameMods(was, gameKeys[i]).On
 		for _, id := range slices.Concat(before, s.Mods[i].On) {
 			if on := s.modEnabled(i, id); on != slices.Contains(before, id) && on != disk.modEnabled(i, id) {
 				disk.toggleMod(i, id)
@@ -258,7 +223,7 @@ func (s settings) storeChanges(f, was *ini.File, disk settings) {
 	}
 	now := s.file()
 	for _, sec := range now.Sections() {
-		list := sec == secBases || sec == secBaseGames || strings.HasPrefix(sec, secModPrefix)
+		list := sec == secBases || sec == secBaseGames || strings.HasPrefix(sec, launch.ModSectionPrefix)
 		for _, k := range now.Keys(sec) {
 			v, _ := now.Get(sec, k)
 			old, had := was.Get(sec, k)
@@ -434,7 +399,7 @@ func (s *settings) modValuePtr(id, key, def string) *string {
 			return &s.ModSettings[i].Value
 		}
 	}
-	s.ModSettings = append(s.ModSettings, modSetting{id, key, def})
+	s.ModSettings = append(s.ModSettings, modSetting{Mod: id, Key: key, Value: def})
 	return &s.ModSettings[len(s.ModSettings)-1].Value
 }
 

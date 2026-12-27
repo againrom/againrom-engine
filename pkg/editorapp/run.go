@@ -346,7 +346,7 @@ func printFindings(out io.Writer, rows []ui.InspectionFinding) error {
 func testPlayHost(self, userConfigDir, root, modsDir string) game.TestPlayHost {
 	return game.TestPlayHost{
 		ModsFolder:  launch.ProgramModsFolder(modsDir, filepath.Dir(self)),
-		EnabledMods: func() []string { return launch.StarterEnabled(filepath.Dir(self)) },
+		StarterMods: func(game string) launch.GameMods { return launch.StarterGameMods(filepath.Dir(self), game) },
 		Installs: func() []string {
 			bases, _ := launch.StarterBases(filepath.Dir(self))
 			roots := make([]string, len(bases))

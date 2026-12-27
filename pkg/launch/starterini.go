@@ -3,6 +3,7 @@ package launch
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"againrom/pkg/ini"
@@ -17,22 +18,89 @@ const (
 	LastBaseKey    = "last-base"
 )
 
-// Section and keys of the starter's settings file that name the mods folder
-// and the mods enabled in it.
+// Section and keys of the starter's settings file that name the mods folder,
+// the mods enabled in it and each mod's settings section.
 const (
-	ModsSection    = "mods"
-	ModsDirKey     = "dir"
-	ModsEnabledKey = "enabled"
+	ModsSection      = "mods"
+	ModsDirKey       = "dir"
+	ModsEnabledKey   = "enabled"
+	ModSectionPrefix = "mod."
 )
 
-// EnabledMods is the ids of the mods the settings file f enables for the game it
-// selects, in file order; the starter keeps the list and the editor reads it.
-func EnabledMods(f *ini.File) []string {
-	return ModList(f, ModsEnabledKey)
+func ModsEnabledKeyOf(game string) string { return ModsEnabledKey + "-" + game }
+
+func ModsPlainKeyOf(game string) string { return "plain-" + game }
+
+// ModSettingValue is one mod setting as the player typed or chose it; the mod's
+// declaration decides whether it holds.
+type ModSettingValue struct {
+	Mod, Key, Value string
 }
 
-// ModList is the ids the settings file f lists under key of its mods section.
-func ModList(f *ini.File, key string) []string {
+// GameMods is what the starter's settings file says for one game.
+type GameMods struct {
+	On       []string
+	Plain    bool
+	Shared   bool // On is the old list both games had
+	Settings []ModSettingValue
+}
+
+// Active is the mods the game runs with.
+func (m GameMods) Active() []string {
+	if m.Plain {
+		return nil
+	}
+	return m.On
+}
+
+// Split narrows an old shared list by dropping the other game's mods.
+func (m GameMods) Split(foreign func(id string) bool) GameMods {
+	if m.Shared {
+		m.Shared = false
+		m.On = slices.DeleteFunc(slices.Clone(m.On), foreign)
+		m.Settings = m.activeSettings(m.Settings)
+	}
+	return m
+}
+
+func (m GameMods) activeSettings(all []ModSettingValue) []ModSettingValue {
+	active := m.Active()
+	return slices.DeleteFunc(slices.Clone(all), func(st ModSettingValue) bool {
+		return !slices.Contains(active, st.Mod)
+	})
+}
+
+func ReadModSettings(f *ini.File) []ModSettingValue {
+	var out []ModSettingValue
+	for _, sec := range f.Sections() {
+		id, ok := strings.CutPrefix(sec, ModSectionPrefix)
+		if !ok || id == "" {
+			continue
+		}
+		for _, k := range f.Keys(sec) {
+			v, _ := f.Get(sec, k)
+			out = append(out, ModSettingValue{Mod: id, Key: k, Value: v})
+		}
+	}
+	return out
+}
+
+// ReadGameMods falls back to the old shared list when game's own key is absent.
+func ReadGameMods(f *ini.File, game string) GameMods {
+	var m GameMods
+	if _, own := f.Get(ModsSection, ModsEnabledKeyOf(game)); own {
+		m.On = modList(f, ModsEnabledKeyOf(game))
+	} else {
+		m.On = modList(f, ModsEnabledKey)
+		m.Shared = len(m.On) > 0
+	}
+	plain, _ := f.Get(ModsSection, ModsPlainKeyOf(game))
+	m.Plain = ParseBool(plain, false)
+	m.Settings = m.activeSettings(ReadModSettings(f))
+	return m
+}
+
+func modList(f *ini.File, key string) []string {
 	v, _ := f.Get(ModsSection, key)
 	var out []string
 	for _, p := range strings.Split(v, ",") {
@@ -43,15 +111,15 @@ func ModList(f *ini.File, key string) []string {
 	return out
 }
 
-// StarterEnabled is EnabledMods of the starter.ini in the folder dir, none
+// StarterGameMods is ReadGameMods of the starter.ini in the folder dir, empty
 // when it cannot be read.
-func StarterEnabled(dir string) []string {
+func StarterGameMods(dir, game string) GameMods {
 	data, err := os.ReadFile(StarterINI(dir))
 	if err != nil {
-		return nil
+		return GameMods{}
 	}
 	f, _ := ini.Parse(data)
-	return EnabledMods(f)
+	return ReadGameMods(f, game)
 }
 
 // ModsFolder is the one mods folder of the programs in the folder programDir,

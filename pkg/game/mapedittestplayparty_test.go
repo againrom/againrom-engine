@@ -13,6 +13,7 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/formats/reg"
 	"againrom/pkg/herokind"
+	"againrom/pkg/launch"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/ui"
@@ -169,6 +170,11 @@ func TestTestPlayStartsALaterLinkWithTheHeroAlone(t *testing.T) {
 	for _, name := range []string{"first.alm", "second.alm"} {
 		writeTestPlayInput(t, filepath.Join(dir, name), e.Document().SourceBytes)
 	}
+	// The player's value of the mod's setting goes with the test play.
+	writeModText(t, dir, mod.SettingsName, "[cap]\nlabel = 'Cap'\ntype = 'int'\ndefault = 150\nmin = 100\nmax = 150\n")
+	f.x.testPlay.StarterMods = func(string) launch.GameMods {
+		return launch.GameMods{Settings: []launch.ModSettingValue{{Mod: "ambush", Key: "cap", Value: "120"}}}
+	}
 	before := tree(t, dir)
 	if err := workspaceField(e, "package", 0, dir); err != nil {
 		t.Fatal(err)
@@ -184,6 +190,9 @@ func TestTestPlayStartsALaterLinkWithTheHeroAlone(t *testing.T) {
 	}
 	if err := e.Key("enter"); err != nil || len(f.started) != 1 {
 		t.Fatalf("the hero alone did not start: %v, %q, started %q", err, e.Message(), f.started)
+	}
+	if v, _ := startedFlag(f, launch.ModSetting.Flag); v != "ambush.cap=120" {
+		t.Fatalf("started %q", f.started)
 	}
 	folder := filepath.Join(f.profile, TestPlayModID, "ambush")
 	first, second, played := loadWorkspaceMod(t, f.root, folder, 0), loadWorkspaceMod(t, f.root, folder, 1), loadWorkspaceMod(t, f.root, folder, 2)

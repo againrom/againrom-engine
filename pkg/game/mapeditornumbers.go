@@ -48,7 +48,7 @@ type mapNumberSources struct {
 
 func (x *MapInspector) mapSources() *mapNumberSources {
 	m := x.mod
-	if m == nil || x.testPlay == nil || x.testPlay.EnabledMods == nil || m.loaded == nil || m.context == nil {
+	if m == nil || x.testPlay == nil || x.testPlay.StarterMods == nil || m.loaded == nil || m.context == nil {
 		return nil
 	}
 	if m.numbers != nil {
@@ -56,7 +56,8 @@ func (x *MapInspector) mapSources() *mapNumberSources {
 	}
 	n := &mapNumberSources{required: modSet(m.id, mod.RequiresOf(m.loaded.Ordered))}
 	m.numbers = n
-	if !slices.ContainsFunc(x.testPlay.EnabledMods(), func(id string) bool { return !n.required[id] }) {
+	gm, _ := x.starterMods()
+	if !slices.ContainsFunc(gm.Active(), func(id string) bool { return !n.required[id] }) {
 		return n
 	}
 	var project mod.Entry

@@ -51,9 +51,9 @@ type TestPlayHost struct {
 	// ModsFolder is the mods folder the program resolved, the one the starter
 	// and the game read; Publish writes there when no folder is typed.
 	ModsFolder string
-	// EnabledMods is the ids of the mods the starter enables in ModsFolder,
-	// read when asked; nil enables none.
-	EnabledMods func() []string
+	// StarterMods reads one game's active mods and changed settings from
+	// starter.ini; nil enables none.
+	StarterMods func(game string) launch.GameMods
 	// Installs is the game roots the starter lists, read when asked; the
 	// main page picks one whose game is not the editor's into second-game.
 	Installs func() []string
@@ -133,7 +133,13 @@ func (s *mapInspectionEdits) testPlayWith(party []mod.GuestMember, hero herokind
 	if err != nil {
 		return "", wordErr("editor.err.tp.prefix", err)
 	}
-	args, err := TestPlayArgs(x.archives.Root, modsDir, m.Number, word, id)
+	var modSettings []string
+	if c != nil {
+		if modSettings, err = x.testPlayModSettings(filepath.Join(modsDir, id)); err != nil {
+			return "", wordErr("editor.err.tp.prefix", err)
+		}
+	}
+	args, err := testPlayArgs(x.archives.Root, modsDir, m.Number, word, id, modSettings)
 	if err != nil {
 		var refused *launch.Refusal
 		if errors.As(err, &refused) {
@@ -250,6 +256,10 @@ func TestPlayArgs(root, modsDir string, n int, hero string, ids ...string) ([]st
 	if len(ids) != 0 {
 		id = ids[0]
 	}
+	return testPlayArgs(root, modsDir, n, hero, id, nil)
+}
+
+func testPlayArgs(root, modsDir string, n int, hero, id string, modSettings []string) ([]string, error) {
 	return launch.Build(func(st launch.Setting) []string {
 		switch st.Key {
 		case launch.Assets.Key:
@@ -263,6 +273,8 @@ func TestPlayArgs(root, modsDir string, n int, hero string, ids ...string) ([]st
 			return []string{id}
 		case launch.ModsDir.Key:
 			return []string{modsDir}
+		case launch.ModSetting.Key:
+			return modSettings
 		case launch.Mission.Key:
 			return []string{strconv.Itoa(n)}
 		case launch.Hero.Key:
@@ -272,6 +284,17 @@ func TestPlayArgs(root, modsDir string, n int, hero string, ids ...string) ([]st
 		}
 		return []string{st.Load("")}
 	})
+}
+
+// testPlayModSettings is the player's values for the staged mod in dir.
+func (x *MapInspector) testPlayModSettings(dir string) ([]string, error) {
+	gm, _ := x.starterMods()
+	flags, err := settingFlagsFor([]mod.Entry{mod.Load(dir)}, gm.Settings)
+	var out []string
+	for _, f := range flags {
+		out = append(out, f.String())
+	}
+	return out, err
 }
 
 // testPlayMission wraps the map and its shared page source in the mission the

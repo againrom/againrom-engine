@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"againrom/internal/synth"
+	"againrom/pkg/launch"
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
 	"againrom/pkg/ui"
@@ -54,7 +55,7 @@ func filesInstall(t *testing.T, x *MapInspector, enabled *[]string) string {
 	withInstallTable(x)
 	mods := t.TempDir()
 	host := *x.testPlay
-	host.ModsFolder, host.EnabledMods = mods, func() []string { return *enabled }
+	host.ModsFolder, host.StarterMods = mods, func(string) launch.GameMods { return launch.GameMods{On: *enabled} }
 	x.SetTestPlay(host)
 	return mods
 }

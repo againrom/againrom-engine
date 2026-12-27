@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 
+	"againrom/pkg/base"
+	"againrom/pkg/launch"
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
 	"againrom/pkg/namefold"
@@ -251,57 +253,130 @@ func (s *mapInspectionEdits) filesOverrides(d *editorModDocument) []string {
 	return *m.filesCheck
 }
 
-// modNotEnabled is whether the starter's list is known and m is not in it.
-func (x *MapInspector) modNotEnabled(m *editorMod) bool {
+// starterMods is what the starter holds for the game of the open install, which
+// every open map and the mod in work belong to; false when it cannot be asked.
+func (x *MapInspector) starterMods() (launch.GameMods, bool) {
 	h := x.testPlay
-	return h != nil && h.EnabledMods != nil && !slices.Contains(h.EnabledMods(), m.id)
+	if h == nil || h.StarterMods == nil {
+		return launch.GameMods{}, false
+	}
+	g := x.installGame()
+	gm := h.StarterMods(base.ModFamilyOf(g))
+	if gm.Shared {
+		if dir := x.modsFolder(); dir != "" {
+			scan, _ := mod.Scan(dir)
+			own := base.ModNamesOf(g)
+			gm = gm.Split(func(id string) bool { return mod.ForeignIn(scan, id, own) })
+		}
+	}
+	return gm, true
 }
 
-func (x *MapInspector) enabledEntries(project mod.Entry) ([]mod.Entry, error) {
-	dir := x.modsFolder()
-	if x.testPlay == nil || x.testPlay.EnabledMods == nil || dir == "" {
+// settingFlagsFor is the starter's -mod-setting values for entries.
+func settingFlagsFor(entries []mod.Entry, stored []launch.ModSettingValue) ([]mod.SettingFlag, error) {
+	if len(stored) == 0 {
 		return nil, nil
 	}
+	var out []mod.SettingFlag
+	for _, e := range entries {
+		if e.Err != nil {
+			continue
+		}
+		decl, err := mod.LoadSettings(e.Dir)
+		if err != nil {
+			return nil, err
+		}
+		flags, err := mod.SettingFlags(e.Manifest.ID, decl, func(key string) (string, bool) {
+			i := slices.IndexFunc(stored, func(s launch.ModSettingValue) bool { return s.Mod == e.Manifest.ID && s.Key == key })
+			if i < 0 {
+				return "", false
+			}
+			return stored[i].Value, true
+		})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, flags...)
+	}
+	return out, nil
+}
+
+// modNotEnabled is whether the starter's list is known and m is not in it.
+func (x *MapInspector) modNotEnabled(m *editorMod) bool {
+	gm, ok := x.starterMods()
+	return ok && !slices.Contains(gm.Active(), m.id)
+}
+
+func (x *MapInspector) enabledEntries(project mod.Entry) ([]mod.Entry, []launch.ModSettingValue, error) {
+	dir := x.modsFolder()
+	gm, ok := x.starterMods()
+	if !ok || dir == "" {
+		return nil, nil, nil
+	}
 	var entries []mod.Entry
-	for _, id := range x.testPlay.EnabledMods() {
+	for _, id := range gm.Active() {
 		if id == project.Manifest.ID {
 			entries = append(entries, project)
 			continue
 		}
 		e, err := mod.Resolve(dir, []string{id})
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		entries = append(entries, e...)
+	}
+	return entries, gm.Settings, nil
+}
+
+// requiredEntries is project with what its requires lines reach in the mods
+// folder, whatever the player has ticked.
+func (x *MapInspector) requiredEntries(project mod.Entry) ([]mod.Entry, error) {
+	dir := x.modsFolder()
+	entries := []mod.Entry{project}
+	if dir == "" {
+		return entries, nil
+	}
+	seen := map[string]bool{project.Manifest.ID: true}
+	for i := 0; i < len(entries); i++ {
+		for _, req := range entries[i].Manifest.Requires {
+			dep, err := mod.ParseDep(req)
+			if err != nil || seen[dep.ID] {
+				continue
+			}
+			seen[dep.ID] = true
+			found, err := mod.Resolve(dir, []string{dep.ID})
+			if err != nil {
+				return nil, err
+			}
+			entries = append(entries, found...)
+		}
 	}
 	return entries, nil
 }
 
+// loadProject runs project over base: with all, as the player runs it, else
+// with its requirements and the declared defaults.
 func (x *MapInspector) loadProject(project mod.Entry, base string, all bool) (modrt.Result, error) {
-	entries, err := x.projectEntries(project, all)
+	if !all {
+		entries, err := x.requiredEntries(project)
+		if err != nil {
+			return modrt.Result{}, err
+		}
+		return modrt.Load(entries, base, nil, modrt.Options{})
+	}
+	entries, settings, err := x.enabledEntries(project)
 	if err != nil {
 		return modrt.Result{}, err
-	}
-	return modrt.Load(entries, base, nil, modrt.Options{})
-}
-
-func (x *MapInspector) projectEntries(project mod.Entry, all bool) ([]mod.Entry, error) {
-	if !all && len(project.Manifest.Requires) == 0 {
-		return []mod.Entry{project}, nil
-	}
-	entries, err := x.enabledEntries(project)
-	if err != nil {
-		return nil, err
 	}
 	id := project.Manifest.ID
 	if !slices.ContainsFunc(entries, func(e mod.Entry) bool { return e.Manifest.ID == id }) {
 		entries = append(entries, project)
 	}
-	if !all {
-		required := modSet(id, mod.RequiresOf(entries))
-		entries = slices.DeleteFunc(entries, func(e mod.Entry) bool { return !required[e.Manifest.ID] })
+	flags, err := settingFlagsFor(entries, settings)
+	if err != nil {
+		return modrt.Result{}, err
 	}
-	return entries, nil
+	return modrt.Load(entries, base, flags, modrt.Options{})
 }
 
 // modFileOverrides serves the install files of the enabled mods, with drafts
@@ -310,17 +385,21 @@ func (x *MapInspector) projectEntries(project mod.Entry, all bool) ([]mod.Entry,
 func (x *MapInspector) modFileOverrides(m *editorMod, view draftView) []string {
 	h := x.testPlay
 	modsDir := x.modsFolder()
-	if h == nil || h.EnabledMods == nil || modsDir == "" || x.archives == nil || x.archives.Containers == nil {
+	if h == nil || h.StarterMods == nil || modsDir == "" || x.archives == nil || x.archives.Containers == nil {
 		return nil
 	}
-	entries, err := x.enabledEntries(mod.Load(m.dir))
+	entries, settings, err := x.enabledEntries(mod.Load(m.dir))
 	if err != nil {
 		return []string{err.Error()}
 	}
 	if len(entries) < 2 {
 		return nil
 	}
-	result, err := modrt.Load(entries, m.base, nil, modrt.Options{})
+	flags, err := settingFlagsFor(entries, settings)
+	if err != nil {
+		return []string{err.Error()}
+	}
+	result, err := modrt.Load(entries, m.base, flags, modrt.Options{})
 	if err != nil {
 		return []string{err.Error()}
 	}

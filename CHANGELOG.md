@@ -204,6 +204,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Read an address of a map to see its values, choices and the commands it takes. Change many records by a rule or a list at once and undo them in one step.
 - [BASE] Scripts can add buttons, fill standard windows and show the selected hero or a monster tally in both games.
 - [BASE] A page of a mod can show a check box or a slider of such a setting, and its buttons can change or reset one.
+- [BASE] The map editor now uses the active mods and your mod settings of the game you are editing, in its previews and in test play.
 
 ### For developers
 

@@ -360,6 +360,28 @@ type SettingFlag struct{ Mod, Key, Value string }
 // String is the -mod-setting value ParseSettingFlag reads back to f.
 func (f SettingFlag) String() string { return f.Mod + "." + f.Key + "=" + f.Value }
 
+// SettingFlags is the player's values of the settings modID declares, in
+// declaration order. A blank value and a key no longer declared are left out;
+// a value the declaration refuses is an error.
+func SettingFlags(modID string, decl []Setting, stored func(key string) (string, bool)) ([]SettingFlag, error) {
+	given := map[string]string{}
+	for _, s := range decl {
+		if v, ok := stored(s.Key); ok && strings.TrimSpace(v) != "" {
+			given[s.Key] = v
+		}
+	}
+	if _, err := ResolveSettings(modID, decl, given); err != nil {
+		return nil, err
+	}
+	var out []SettingFlag
+	for _, s := range decl {
+		if v, ok := given[s.Key]; ok {
+			out = append(out, SettingFlag{Mod: modID, Key: s.Key, Value: strings.TrimSpace(v)})
+		}
+	}
+	return out, nil
+}
+
 // ParseSettingFlag reads "<mod id>.<key>=<value>". The key is the text after
 // the last '.' before the '=', since a mod id may itself contain dots and a
 // key may not.
