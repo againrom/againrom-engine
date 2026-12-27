@@ -683,15 +683,21 @@ func restoredCarry(c sav.Character, worn [sim.EquipSlots]sim.ItemInstance, items
 	if c.LoadState.Present && !hired {
 		carry.LiveLoad = originalActorLoad(c.LoadState, int32(c.LoadState.Speed))
 		carry.LiveLoad.Inventory.Source = originalActorBasis(c.Basis, table)
-		for _, piece := range c.Items {
-			carry.OrderedStacks = append(carry.OrderedStacks, sim.StackItem(originalItemInstance(piece, nil, table), uint32(piece.Stack)))
-		}
+		carry.OrderedStacks = restoredPackRecords(c.Items, table)
 		for _, p := range packed {
 			carry.OrderedStacks = append(carry.OrderedStacks, sim.StackItem(p.item, uint32(p.count)))
 		}
 		packOnLoad(carry.LiveLoad, packed)
 	}
 	return carry
+}
+
+func restoredPackRecords(pieces []sav.Piece, table *mapload.Table) []sim.ItemStack {
+	var stacks []sim.ItemStack
+	for _, piece := range pieces {
+		stacks = append(stacks, sim.StackItem(originalItemInstance(piece, nil, table), uint32(piece.Stack)))
+	}
+	return stacks
 }
 
 func restoredPartyID(c sav.Character) string {

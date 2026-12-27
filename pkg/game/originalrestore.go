@@ -340,6 +340,15 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 			if err != nil {
 				return report, modTownLoss{}, err
 			}
+			for i, member := range restored {
+				carry, pieces := member.Carry, cityCharacters[i].Items
+				if carry != nil && carry.OrderedStacks == nil && needsPackRecords(carry.ItemInstances, len(pieces)) {
+					carry.OrderedStacks = restoredPackRecords(pieces, in.table)
+					if mapload.ValidatePartyLoad(member) != nil {
+						carry.OrderedStacks = nil
+					}
+				}
+			}
 			keepLoadedTownActors(restored, cityCharacters, in.table)
 		}
 	}

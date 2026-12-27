@@ -1,12 +1,14 @@
 package game
 
 import (
+	"encoding/json"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
 	"againrom/pkg/data"
+	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/rules"
 	"againrom/pkg/sim"
@@ -871,6 +873,55 @@ func TestCityFlatPackFoldsEqualUnits(t *testing.T) {
 	}
 	if root := cityShopRoots(t, f, 0).Pack; len(root) != 1 || len(cityMemberStacks(f.Carried[0], f.Table)) != 1 {
 		t.Fatalf("pack roots %v after the whole cell left", root)
+	}
+}
+
+func TestCitySaleKeepsCountedPotionRecordsOnFlatLoad(t *testing.T) {
+	f, _ := shopRoom(t, nil)
+	f.Town.open = true
+	f.Carried[0].ID, f.Carried[0].Name = "hero", "Hero"
+	f.Carried[0].StartingHero, f.Carried[0].PlayerCharacter = true, true
+	f.Carried[0].Profile.Fighter = true
+	f.Carried[0].Hero = data.NewHero(data.Spread{Body: 25, Reaction: 25, Mind: 25, Spirit: 25}, 1)
+	potion := sim.ItemInstance{Code: 0x0e06, Kind: 3, Price: 50}
+	cityShopSetTestPack(t, f, 0, sim.StackItem(potion, 2), sim.StackItem(potion, 1))
+	cityShopGraph(t, f)
+	ids := slices.Clone(cityShopRoots(t, f, 0).Pack)
+	doc, actions, _ := cityProjectionWire(t, cityProjectionSave(t, f))
+	actions.Party[0].City.OrderedStacks = false
+	leaf, err := json.Marshal(actions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sav.SetNativeActions(&doc.State, leaf); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := sav.EncodeDocumentData(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cold := cityProjectionLoad(t, raw, func() *FrontEnd { return &FrontEnd{InstallResources: f.InstallResources} })
+	screen := cold.TownScreen().(*townScreen)
+	screen.room = roomShop
+	if flat := sim.FoldItems(mapload.MemberCarriedItems(cold.Carried[0], cold.Table)); len(flat) != 1 || flat[0].Count != 3 {
+		t.Fatalf("expected three identical potions, got %+v", flat)
+	}
+	if cells := screen.shopPackStacks(); len(cells) != 2 || cells[0].Count != 2 || cells[1].Count != 1 {
+		t.Fatalf("loaded potion cells %+v", cells)
+	}
+	if a := screen.shopFromPack(1, true); len(cold.Shop.table) != 1 || cold.Shop.table[0].ShopItem.CityID != ids[1] {
+		t.Fatalf("second potion record did not reach the table: %+v (%s)", cold.Shop.table, a.Msg)
+	}
+	gold := cold.Town.Gold()
+	if a := screen.shopSell(); cold.Town.Gold() != gold+25 || len(cold.Shop.table) != 0 {
+		t.Fatalf("sale left %d gold and table %+v (%s)", cold.Town.Gold(), cold.Shop.table, a.Msg)
+	}
+	again := cityShopColdLoad(t, cold)
+	if pack := cityShopRoots(t, again, 0).Pack; !slices.Equal(pack, ids[:1]) {
+		t.Fatalf("remaining potion records %v, want %v", pack, ids[:1])
+	}
+	if cells := cityMemberStacks(again.Carried[0], again.Table); len(cells) != 1 || cells[0].Count != 2 || cells[0].Price != 50 {
+		t.Fatalf("remaining potion cells %+v", cells)
 	}
 }
 

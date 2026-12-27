@@ -22,6 +22,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [ROM1] After loading a town save with identical potions in separate stacks, you can sell the stack you choose.
 - [ROM1] When a map shop has two equal stacks, returned goods once again join the first matching stack.
 - [ROM1] Loading a damaged save with a missing or invalid step before an attack now reports the error before play resumes.
 - [ROM1] An item dragged from the pack or the figure and let go over a hired man now falls at the feet of the one who held it. Before, it could fall on a cell next to him instead.

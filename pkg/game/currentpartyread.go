@@ -323,7 +323,7 @@ func (p currentPartyMember) restoreFromState(state *currentPartyState, t *maploa
 	}
 	out.Weapon = weapon.restore(equipment[0], out.WeaponMaterialized, t)
 	out.Weapon = canonicalMageWeapon(out.Weapon, out.Mage, t)
-	if out.Carry != nil {
+	if out.Carry != nil || p.City != nil && !p.City.OrderedStacks && len(stacks) != 0 {
 		out.Carry = &mapload.Carry{SkillXP: state.SkillXP, Items: out.Carried, ItemInstances: items,
 			Equipped: out.Worn, EquippedItems: equipment, OrderedStacks: stacks, LiveLoad: state.Load, NativeHistory: state.NativeHistory}
 	}

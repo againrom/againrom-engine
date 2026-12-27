@@ -2,7 +2,7 @@ package sim
 
 import "testing"
 
-func safeAreaWorld(t *testing.T, far bool) *World {
+func safeAreaWorld(t *testing.T, far bool, friends ...Entity) *World {
 	t.Helper()
 	mage := acCaster(1, 4, 8, 500, 1<<2|1<<18, 2)
 	mage.Owner, mage.MaxMana = SelfSlot, 500
@@ -19,7 +19,7 @@ func safeAreaWorld(t *testing.T, far bool) *World {
 	rule := SpellRule{ID: 2, Area: true, Damaging: true, Radius: 1, AreaHits: AreaHitsAll, DamageMin: 20, DamageMax: 20, ManaCost: 3, MaxRange: 12}
 	rel := acEnemies(t)
 	rel.Set(2, SelfSlot, relationLocked)
-	return hlWorld(t, 5, rel, []SpellRule{rule, acbShield()}, ents...)
+	return hlWorld(t, 5, rel, []SpellRule{rule, acbShield()}, append(ents, friends...)...)
 }
 
 func TestSelectedAreaScoreKeepsTheAttackTarget(t *testing.T) {
@@ -72,6 +72,23 @@ func TestUnorderedAreaCastSparesItsSide(t *testing.T) {
 				t.Fatalf("unsafe selection: caster=%d near=%d far=%d", spAt(t, w, 1).HP, spAt(t, w, 2).HP, spAt(t, w, 3).HP)
 			}
 		})
+	}
+}
+
+func TestAreaWaitReportsOnlyWhenNoSafeTargetRemains(t *testing.T) {
+	friend := spEnt(4, 5, 7)
+	friend.Owner = SelfSlot
+	for _, safe := range []bool{false, true} {
+		w := safeAreaWorld(t, safe, friend)
+		w.entities[0].X = 1
+		var obs castObs
+		casting := w.autoCastOrdered(0, &obs)
+		if casting != safe {
+			t.Fatalf("safe alternative %v, casting %v", safe, casting)
+		}
+		if safe && len(obs.areaWaits) != 0 || !safe && (len(obs.areaWaits) != 1 || obs.areaWaits[0] != 1) {
+			t.Fatalf("safe alternative %v, waiting mages %v", safe, obs.areaWaits)
+		}
 	}
 }
 

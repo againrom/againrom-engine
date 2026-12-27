@@ -329,7 +329,7 @@ func currentOrdinaryPartyState(doc *sav.DocumentData, actor uint16, p currentPar
 			state.Equipment[location.Slot] = v.Instance()
 		}
 	}
-	if policy.OrderedStacks {
+	if policy.OrderedStacks || p.City != nil {
 		state.Stacks = make([]sim.ItemStack, 0, len(refs))
 	}
 	var effects uint64
@@ -348,9 +348,16 @@ func currentOrdinaryPartyState(doc *sav.DocumentData, actor uint16, p currentPar
 		for count := v.Count; count > 0; count-- {
 			state.Items = append(state.Items, v.Instance())
 		}
-		if policy.OrderedStacks {
+		if state.Stacks != nil {
 			state.Stacks = append(state.Stacks, v)
 		}
 	}
+	if !policy.OrderedStacks && state.Stacks != nil && !needsPackRecords(state.Items, len(state.Stacks)) {
+		state.Stacks = nil
+	}
 	return state, nil
+}
+
+func needsPackRecords(items []sim.ItemInstance, records int) bool {
+	return len(items) > records && len(sim.FoldItems(items)) != records
 }
