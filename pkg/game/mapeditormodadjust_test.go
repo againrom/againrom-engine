@@ -149,8 +149,8 @@ func TestModPageEditsRowAdjustmentsAndUndoes(t *testing.T) {
 func TestModPageAdjustRoutesThroughWriteMissionAndWindowKeys(t *testing.T) {
 	_, e, s, _ := graphEditFixture(t, "")
 	_, must := editorMCP(t, e)
-	must("set_mod_field", map[string]any{"scope": "package", "key": "adjust.0.add", "value": ""})
-	must("set_mod_field", map[string]any{"scope": "package", "key": "adjust.0.body", "value": "+5"})
+	must("set", map[string]any{"at": "mod/package", "fields": map[string]any{"adjust.0.add": ""}})
+	must("set", map[string]any{"at": "mod/package", "fields": map[string]any{"adjust.0.body": "+5"}})
 	if _, err := s.WriteModMission(s.workspace.Project.Missions[s.workspace.Project.Selected].Key, []ui.ModField{
 		{Key: "adjust.0.add", Value: ""},
 		{Key: "adjust.1.mind", Value: "40"},

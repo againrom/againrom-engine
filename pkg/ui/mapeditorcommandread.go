@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"image"
 	"math"
-	"strings"
 )
 
 // The typed readers an agent needs beside the command table: a record by
@@ -16,7 +15,7 @@ import (
 // text in the font's encoding is given as UTF-8.
 
 func editorReaders() []editorReader {
-	return append([]editorReader{
+	return []editorReader{
 		{name: "record", help: "Read one record by kind and index: its map record and every field with its key, value, choices and whether it is read-only; a field of more than 32 choices lists them only with verbose",
 			args: []commandArg{req("kind", textArg("Record kind")), req("index", intArg("Record index")),
 				opt("verbose", boolArg("List every field's choices; default false, a field of more than 32 choices is named under choices_omitted"))}, read: (*MapEditor).readRecord},
@@ -39,12 +38,12 @@ func editorReaders() []editorReader {
 				opt("hold", boolArg("Run the actions as if every condition held"))}, read: (*MapEditor).readTryTrigger},
 		{name: "map_fields", help: "The map property fields of a group, as the Metadata (M) and Pages (X) prompts and the mod package window (W) show them",
 			args: []commandArg{req("scope", textArg("Field group", "metadata", "pages", "package"))}, read: (*MapEditor).readMapFields},
-		{name: "mod_fields", help: "The fields of a scope of the mod window (W) as its page shows them: each field's key, label, kind (text, number, choice, line, action), value, choice, enabled, the row it stands in (group), the row whose button it is (of), help, the file extensions a value names (pick) and choices; buttons are the scope's controls that are no field, each with the key and value set_mod_field takes; asks is a question W waits on. A field of more than 32 choices lists them only with verbose",
-			args: []commandArg{req("scope", textArg("Mod window scope: "+strings.Join(modWindowScopes(), ", ")+"; campaign.N is the graph's mission N")),
-				opt("verbose", boolArg("List every field's choices; default false, a field of more than 32 choices is named under choices_omitted"))}, read: (*MapEditor).readModFields},
+		{name: "read", help: "Discover mod pages at mod, a page at mod/items, a row at mod/items/thing.sun or a record at Unit/0. Escape ~ and / as ~0 and ~1. Prefix tabs/N/ to read another map.",
+			args: []commandArg{req("at", textArg("Address")), opt("verbose", boolArg("Include all choices, controls and verb schemas")), opt("controls", boolArg("Show the window fields and buttons")), opt("filter", textArg("Set the Files filter")),
+				opt("values", map[string]any{"type": "object", "description": "Proposed row fields or Add step values"}), opt("new", boolArg("Describe Add for a record kind")), opt("x", intArg("Add cell x")), opt("y", intArg("Add cell y"))}, read: (*MapEditor).readAt},
 		{name: "mod_missions", help: "The open mod's missions and campaign graph as data: missions are its rows in the order of the mod's missions file, each with key, map, kind (campaign, guest, replace, draft), number, after, successor (-1 none; absent keeps the install's), title, landing (0 guest companion, 1 party, 2 main party), guest, chapter, gold, party, adjust (each character a fresh start changes: character or hero, the numbers it sets or adds, wear, pack), passage (map, brief, none), briefing-screen (none, scroll) and map_point (object, record, or point with rect); graph is what the Graph page draws: nodes by index (node, kind, number, title, key, place, guest_after, column, row, marks, side, empty, destination, selected, pick, region), edges and routes (from, to, marked, heroes), and whether the mod's campaign was refused, unbuilt or unread; asks is a question W waits on",
 			read: (*MapEditor).readModMissions},
-		{name: "diff_mods", help: "The differences of two mod folders of the computer as data, b against a; it changes nothing and needs a mod open in W, whose pages read both. missions: keys added, removed and changed (kind, map, number, after, successor); links: the graph links \"KEY after N\" and \"KEY successor N\" added and removed; pages: per page of rows (as read_<page> names its rows) the row keys added and removed and the changed rows, each with its fields' values in a and b; files: paths added, removed and changed; texts: per language the strings keys added, removed and changed",
+		{name: "diff_mods", help: "The differences of two mod folders of the computer as data, b against a; it changes nothing and needs a mod open in W, whose pages read both. missions: keys added, removed and changed (kind, map, number, after, successor); links: the graph links \"KEY after N\" and \"KEY successor N\" added and removed; pages: per page of rows (as read names its rows) the row keys added and removed and the changed rows, each with its fields' values in a and b; files: paths added, removed and changed; texts: per language the strings keys added, removed and changed",
 			args: []commandArg{req("a", textArg("A mod folder")), req("b", textArg("Another mod folder"))}, read: (*MapEditor).readDiffMods},
 		{name: "goals", help: "The script's goals as the Goals (G) report lists them: goal index, arm, text, the record kind a target takes (pick), the script record and the target's cell", read: (*MapEditor).readGoals},
 		{name: "messages", help: "Without page, the map's message pages and their text; with page, its parts in order (source, number, body, speaker) and the speakers a part takes",
@@ -57,7 +56,7 @@ func editorReaders() []editorReader {
 			args: []commandArg{req("name", textArg("Dialogue name")), dialogueFolderArg()}, read: (*MapEditor).readDialogue},
 		{name: "search", help: "The search field's (Ctrl+F) hits for text, as its list shows them: each hit's category, its row's label, and the record (kind and index) or the unit group (player, group, unit count) choosing the hit selects; text is matched within the names and texts the Objects tree lists, letter case aside",
 			args: []commandArg{req("text", textArg("Search text"))}, read: (*MapEditor).readSearch},
-	}, modPageReaders()...)
+	}
 }
 
 // globalChoices are the globals of the open map's mod as write_trigger
@@ -209,16 +208,26 @@ func (e *MapEditor) readRecord(raw json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	r, err := e.recordOf(a.Kind, a.Index)
+	out := map[string]any{}
+	_, err = e.recordForm(RecordRef{Kind: a.Kind, Index: a.Index}, a.Verbose || !ownResult("record"), out)
+	return out, err
+}
+
+func (e *MapEditor) recordForm(ref RecordRef, verbose bool, out map[string]any) (InspectionRecord, error) {
+	r, err := e.recordOf(ref.Kind, ref.Index)
 	if err != nil {
-		return nil, err
+		return r, err
 	}
-	states, omitted := e.fieldStates(e.recordReadFields(r), a.Verbose || !ownResult("record"))
-	out := map[string]any{"record": e.plainRecord(r), "fields": states}
+	states, omitted := e.fieldStates(e.recordReadFields(r), verbose)
+	for i := range states {
+		f := &states[i]
+		f.Writable = f.Writable && f.Kind != "action" && !e.catalog
+	}
+	out["record"], out["fields"] = e.plainRecord(r), states
 	if len(omitted) > 0 {
 		out["choices_omitted"] = omitted
 	}
-	return out, nil
+	return r, nil
 }
 
 // heightsMost is the most cells one heights read gives.

@@ -286,9 +286,9 @@ func creatureArmsRows() []fieldRow[mod.Creature] {
 	for i, school := range []string{"fire", "water", "air", "earth", "astral"} {
 		out = append(out, fieldRow[mod.Creature]{key: "skill" + school, help: "editor.creatures.skill.help", show: func(at *creatureRowAt) shown {
 			if i >= len(at.r.Skills) {
-				return at.typed("")
+				return withBounds(at.typed(""), 0, mod.MaxCreatureSkill)
 			}
-			return at.number(int64(at.r.Skills[i]))
+			return withBounds(at.number(int64(at.r.Skills[i])), 0, mod.MaxCreatureSkill)
 		}, set: func(at *creatureRowAt) error {
 			v := 0
 			if at.value != "" {

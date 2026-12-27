@@ -482,8 +482,8 @@ func inGroup(group string, fields []ui.InspectionField) []ui.InspectionField {
 // game's stands, the game's value its hint; its damage laid out as its
 // formula, its book cell, its pictures, its switch and, read whole, its tables.
 func spellRows() []fieldRow[mod.SpellRow] {
-	num := func(key, word string, of func(r *mod.SpellRow) *mod.SpellInt, game func(at *spellAt) string) fieldRow[mod.SpellRow] {
-		return fieldRow[mod.SpellRow]{key: key, word: word, show: func(at *spellAt) shown { return at.inherits(spellIntText(*of(at.r)), game(at)) },
+	num := func(key, word string, lo, hi int64, of func(r *mod.SpellRow) *mod.SpellInt, game func(at *spellAt) string) fieldRow[mod.SpellRow] {
+		return fieldRow[mod.SpellRow]{key: key, word: word, show: func(at *spellAt) shown { return withBounds(at.inherits(spellIntText(*of(at.r)), game(at)), lo, hi) },
 			set: func(at *spellAt) error { return setSpellInt(of(at.r), key, at.value) }}
 	}
 	of := func(v func(g data.Spell) int32) func(at *spellAt) string {
@@ -505,7 +505,7 @@ func spellRows() []fieldRow[mod.SpellRow] {
 		}
 		return f
 	}
-	position := num("book_position", "cell", func(r *mod.SpellRow) *mod.SpellInt { return &r.BookPosition }, func(at *spellAt) string {
+	position := num("book_position", "cell", 1, int64(rules.SpellBookPositions()), func(r *mod.SpellRow) *mod.SpellInt { return &r.BookPosition }, func(at *spellAt) string {
 		if p, ok := rules.GameSpellOf(at.spellGame(), at.spellNumber(at.id)); ok && p.Slot != 0 {
 			return strconv.Itoa(int(p.Slot))
 		}
@@ -534,13 +534,13 @@ func spellRows() []fieldRow[mod.SpellRow] {
 			v := strings.TrimSpace(strings.Trim(fmt.Sprint(at.r.Table), "[]") + " " + at.r.Effects.Val)
 			return at.only(at.every && at.r.Brings(), func() shown { return at.data(v, at.label()+": "+v) })
 		}},
-		num("mana", "", func(r *mod.SpellRow) *mod.SpellInt { return &r.Mana }, of(func(g data.Spell) int32 { return int32(g.ManaCost) })),
-		num("range", "", func(r *mod.SpellRow) *mod.SpellInt { return &r.Range }, of(func(g data.Spell) int32 { return int32(g.MaxRange) })),
-		num("radius", "", func(r *mod.SpellRow) *mod.SpellInt { return &r.Radius }, of(func(g data.Spell) int32 { return int32(g.Radius) })),
-		num("duration", "", func(r *mod.SpellRow) *mod.SpellInt { return &r.Duration }, of(func(g data.Spell) int32 { return int32(g.SpellDuration) })),
-		num("area_duration", "areaduration", func(r *mod.SpellRow) *mod.SpellInt { return &r.AreaLife }, of(func(g data.Spell) int32 { return int32(g.AreaDuration) })),
-		damage(num("damage_min", "", func(r *mod.SpellRow) *mod.SpellInt { return &r.DamageMin }, of(func(g data.Spell) int32 { return int32(g.DamageMin) }))),
-		damage(num("damage_max", "", func(r *mod.SpellRow) *mod.SpellInt { return &r.DamageMax }, of(func(g data.Spell) int32 { return int32(g.DamageMax) }))),
+		num("mana", "", 0, mod.SpellMaxMana, func(r *mod.SpellRow) *mod.SpellInt { return &r.Mana }, of(func(g data.Spell) int32 { return int32(g.ManaCost) })),
+		num("range", "", 0, mod.SpellMaxRange, func(r *mod.SpellRow) *mod.SpellInt { return &r.Range }, of(func(g data.Spell) int32 { return int32(g.MaxRange) })),
+		num("radius", "", 0, mod.SpellMaxRadius, func(r *mod.SpellRow) *mod.SpellInt { return &r.Radius }, of(func(g data.Spell) int32 { return int32(g.Radius) })),
+		num("duration", "", 0, mod.SpellMaxDuration, func(r *mod.SpellRow) *mod.SpellInt { return &r.Duration }, of(func(g data.Spell) int32 { return int32(g.SpellDuration) })),
+		num("area_duration", "areaduration", 0, mod.SpellMaxAreaLife, func(r *mod.SpellRow) *mod.SpellInt { return &r.AreaLife }, of(func(g data.Spell) int32 { return int32(g.AreaDuration) })),
+		damage(num("damage_min", "", 0, mod.SpellMaxDamage, func(r *mod.SpellRow) *mod.SpellInt { return &r.DamageMin }, of(func(g data.Spell) int32 { return int32(g.DamageMin) }))),
+		damage(num("damage_max", "", 0, mod.SpellMaxDamage, func(r *mod.SpellRow) *mod.SpellInt { return &r.DamageMax }, of(func(g data.Spell) int32 { return int32(g.DamageMax) }))),
 		damage(fieldRow[mod.SpellRow]{key: "damage", set: func(at *spellAt) error {
 			lo, hi, ok := strings.Cut(at.value, "-")
 			a, errA := strconv.ParseInt(strings.TrimSpace(lo), 10, 32)
@@ -747,7 +747,7 @@ func spellGlobalRows() []fieldRow[mod.SpellGlobal] {
 		ratio("radius_mul", "radius", func(g *mod.SpellGlobal) *mod.SpellRatio { return &g.Radius }),
 		ratio("duration_mul", "duration", func(g *mod.SpellGlobal) *mod.SpellRatio { return &g.Duration }),
 		{key: "book_size", word: "booksize", show: func(at *globalAt) shown {
-			f := at.inherits(spellIntText(at.r.BookSize), strconv.Itoa(rules.GameProfile(at.spellGame()).BookSize))
+			f := withBounds(at.inherits(spellIntText(at.r.BookSize), strconv.Itoa(rules.GameProfile(at.spellGame()).BookSize)), 1, int64(rules.SpellBookPositions()))
 			f[0].Column = 1
 			return f
 		}, set: func(at *globalAt) error { return setSpellInt(&at.r.BookSize, "book_size", at.value) }},

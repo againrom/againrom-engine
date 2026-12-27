@@ -35,6 +35,29 @@ func TestEditorCommandToolsComeFromTheTable(t *testing.T) {
 			}
 		}
 	}
+	for _, p := range modRowPages {
+		for _, prefix := range []string{"read_", "write_"} {
+			if _, exists := byName[prefix+p.Name()]; exists {
+				t.Fatal("retired page command", prefix+p.Name())
+			}
+		}
+	}
+	if byName["read"].typed == nil || byName["set"].typed == nil {
+		t.Fatal("missing address commands")
+	}
+	e := newMapEditorFixture(t)
+	server := e.EnableMCP(0)
+	defer e.CloseMCP()
+	for _, name := range []string{"read_items", "write_files", "mod_fields", "set_mod_field"} {
+		if _, ok := byName[name]; ok {
+			t.Fatal(name)
+		}
+		request := fmt.Sprintf(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":%q,"arguments":{}}}`, name)
+		response, _ := server.Handle(t.Context(), []byte(request), editormcp.LegacyVersion)
+		if !strings.Contains(string(response), "Unknown tool") {
+			t.Fatalf("%s: %s", name, response)
+		}
+	}
 	for _, c := range editorCommandRows() {
 		check(c.name, c.help, c.args)
 	}

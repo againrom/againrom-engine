@@ -27,7 +27,7 @@ type modHarness struct {
 }
 
 // modFieldsMod is an editor over the fixture install install makes, with a
-// new mod made through set_mod_field's folder in mods (a temporary folder
+// new mod made through set's folder in mods (a temporary folder
 // when ""); the map open in the editor goes into the mod.
 func modFieldsMod(t *testing.T, install func(*testing.T, *MapInspector) string) modHarness {
 	t.Helper()
@@ -50,28 +50,31 @@ func pagesInstall(t *testing.T, x *MapInspector) string {
 	return ""
 }
 
-// set is one set_mod_field call that must be taken.
+// set is one set call that must be taken.
 func (h modHarness) set(t *testing.T, scope, key, value string) map[string]any {
 	t.Helper()
 	if scope == ui.ModItemsScope && isSeedItemKey(key) {
 		seedItem(t, h.edits(), key, value)
 		return map[string]any{}
 	}
-	r := h.tool("set_mod_field", map[string]any{"scope": scope, "key": key, "value": value})
+	if p, ok := ui.ModRowPageOf(scope); ok {
+		scope = p.Name()
+	}
+	r := h.tool("set", map[string]any{"at": "mod/" + scope, "fields": map[string]any{key: value}})
 	if r.IsError {
-		t.Fatalf("set_mod_field %s %s = %q: %s", scope, key, value, r.Content[0].Text)
+		t.Fatalf("set %s %s = %q: %s", scope, key, value, r.Content[0].Text)
 	}
 	return commandReport(t, r)
 }
 
-// modFieldsRead is mod_fields of scope as plain values.
+// modFieldsRead is read of scope as plain values.
 type modFieldsRead struct {
 	Fields  []modFieldRead
 	Buttons []struct{ Key, Value, Caption string }
 	Asks    map[string]any
 }
 
-// modFieldRead is one field mod_fields lists.
+// modFieldRead is one field read lists.
 type modFieldRead struct {
 	Key, Kind, Value, Group, Of string
 	Enabled                     bool
@@ -83,7 +86,10 @@ type modFieldRead struct {
 
 func (h modHarness) fields(t *testing.T, scope string) modFieldsRead {
 	t.Helper()
-	r := h.must("mod_fields", map[string]any{"scope": scope})
+	if p, ok := ui.ModRowPageOf(scope); ok {
+		scope = p.Name()
+	}
+	r := h.must("read", map[string]any{"at": "mod/" + scope, "controls": true})
 	var out modFieldsRead
 	if err := json.Unmarshal([]byte(r.Content[0].Text), &out); err != nil {
 		t.Fatal(err)
@@ -91,7 +97,7 @@ func (h modHarness) fields(t *testing.T, scope string) modFieldsRead {
 	return out
 }
 
-// value is the value mod_fields gives field key of scope; false when the
+// value is the value read gives field key of scope; false when the
 // scope lists no such field.
 func (h modHarness) value(t *testing.T, scope, key string) (string, bool) {
 	t.Helper()
@@ -121,7 +127,7 @@ func (h modHarness) loaded(t *testing.T) (mod.Entry, modrt.Result) {
 }
 
 // modPageCase is one page's round: the calls that add a row, a field set
-// (keyOf names its key where set gives none) and what mod_fields then
+// (keyOf names its key where set gives none) and what read then
 // lists, a value the page refuses with its words, and what the game's mod
 // reader finds of the set in the saved mod. listed, where set, is the key
 // prefix of a field the set adds; else the set field reads the set value.
@@ -162,7 +168,11 @@ func (c modPageCase) round(t *testing.T, h modHarness) {
 	}
 	s := h.edits()
 	before, steps := workspaceBytes(s.workspace), len(s.undoWorkspace)
-	msg := toolError(t, h.tool("set_mod_field", map[string]any{"scope": c.scope, "key": c.refuse[0], "value": c.refuse[1]}))
+	scope := c.scope
+	if p, ok := ui.ModRowPageOf(scope); ok {
+		scope = p.Name()
+	}
+	msg := toolError(t, h.tool("set", map[string]any{"at": "mod/" + scope, "fields": map[string]any{c.refuse[0]: c.refuse[1]}}))
 	if !strings.Contains(msg, c.refuse[2]) {
 		t.Fatalf("%s %s = %q refused with %q, want the page's %q", c.scope, c.refuse[0], c.refuse[1], msg, c.refuse[2])
 	}
@@ -209,8 +219,8 @@ func adds(scope string, kv ...string) func(*testing.T, modHarness) {
 	}
 }
 
-// Every page of the mod window reads through mod_fields and sets through
-// set_mod_field: a row added by its action field or adder, a field set that
+// Every page of the mod window reads through read and sets through
+// set: a row added by its action field or adder, a field set that
 // the game's mod reader loads from the saved mod, and a value the page
 // refuses in its words with the mod unchanged.
 func TestModFieldsSetEveryPageTheModReaderLoads(t *testing.T) {
@@ -315,7 +325,7 @@ func TestModFieldsSetEveryPageTheModReaderLoads(t *testing.T) {
 	}
 }
 
-// A press of a page's add then of the row's remove through set_mod_field
+// A press of a page's add then of the row's remove through set
 // adds the row and takes it away again, on the Globals, Settings and
 // Screens pages; each press is one undo step.
 func TestModFieldsAddThenRemoveARowOnThreePages(t *testing.T) {
@@ -337,7 +347,7 @@ func TestModFieldsAddThenRemoveARowOnThreePages(t *testing.T) {
 	}
 }
 
-// One undo after a set_mod_field takes that set back and no more.
+// One undo after a set takes that set back and no more.
 func TestModFieldsSetIsOneUndoStep(t *testing.T) {
 	h := modFieldsMod(t, pagesInstall)
 	h.set(t, ui.ModGlobalsScope, ui.GlobalNewKey, "")
@@ -401,14 +411,14 @@ func TestModFieldsSetTheGraphScopesAndTowns(t *testing.T) {
 }
 
 // The package keys that open, close or switch what W edits run through
-// set_mod_field: the output folder, Publish with its question, the mission
+// set: the output folder, Publish with its question, the mission
 // row and the map list, Close mod (refused while changes are unsaved), and
 // folder-open of the packed mod with its Unpack question. The keys that ask
 // a person's file window are refused with that reason.
 func TestModFieldsReachThePackageKeysTheWindowKept(t *testing.T) {
 	h := modFieldsMod(t, pagesInstall)
 	for key, words := range map[string]string{"folder.pick": "system folder window", "output.pick": "system folder window", "open": "system file window"} {
-		if msg := toolError(t, h.tool("set_mod_field", map[string]any{"scope": "package", "key": key, "value": ""})); !strings.Contains(msg, words) {
+		if msg := toolError(t, h.tool("set", map[string]any{"at": "mod/package", "fields": map[string]any{key: ""}})); !strings.Contains(msg, words) {
 			t.Fatalf("%s refused with %q, want %q", key, msg, words)
 		}
 	}
@@ -448,7 +458,7 @@ func TestModFieldsReachThePackageKeysTheWindowKept(t *testing.T) {
 	if h.fields(t, "package").Asks != nil {
 		t.Fatal("escape left the question pending")
 	}
-	if msg := toolError(t, h.tool("set_mod_field", map[string]any{"scope": "package", "key": "unpack", "value": "confirmed"})); !strings.Contains(msg, "asks no question") && !strings.Contains(msg, "no field or button") {
+	if msg := toolError(t, h.tool("set", map[string]any{"at": "mod/package", "fields": map[string]any{"unpack": "confirmed"}})); !strings.Contains(msg, "asks no question") && !strings.Contains(msg, "no field or button") {
 		t.Fatalf("unpack confirmed after Back: %q", msg)
 	}
 	if _, err := os.Stat(filepath.Join(out, filepath.Base(h.dir))); err == nil {
@@ -471,7 +481,7 @@ func TestModFieldsOpenTheDialogueWindow(t *testing.T) {
 	if r := h.set(t, ui.ModDialoguesScope, ui.DialogueNewKey, ""); r["popup"] == "" || r["popup"] == nil {
 		t.Fatalf("New dialogue opened no window: %v", r)
 	}
-	if msg := toolError(t, h.tool("set_mod_field", map[string]any{"scope": "package", "key": "newpath", "value": "x"})); !strings.Contains(msg, "no field or button") {
+	if msg := toolError(t, h.tool("set", map[string]any{"at": "mod/package", "fields": map[string]any{"newpath": "x"}})); !strings.Contains(msg, "no field or button") {
 		t.Fatalf("an unknown key: %q", msg)
 	}
 }
@@ -480,7 +490,7 @@ func TestModFieldsConfirmedAnswersOnlyAPendingQuestion(t *testing.T) {
 	h := modFieldsMod(t, pagesInstall)
 	h.set(t, ui.ModGlobalsScope, ui.GlobalNewKey, "")
 	for _, key := range []string{"unpack", "unpack-replace", "publish-save", "publish-replace", "remove", "closemod", "folder-open"} {
-		msg := toolError(t, h.tool("set_mod_field", map[string]any{"scope": "package", "key": key, "value": "confirmed"}))
+		msg := toolError(t, h.tool("set", map[string]any{"at": "mod/package", "fields": map[string]any{key: "confirmed"}}))
 		if !strings.Contains(msg, "asks no question") && !strings.Contains(msg, "no field or button") {
 			t.Fatalf("%s confirmed with no question: %q", key, msg)
 		}
@@ -495,11 +505,11 @@ func TestModFieldsConfirmedAnswersOnlyAPendingQuestion(t *testing.T) {
 	if asks["key"] != "folder-open" {
 		t.Fatalf("folder-open over unsaved changes asks %v", asks)
 	}
-	if msg := toolError(t, h.tool("set_mod_field", map[string]any{"scope": ui.ModGlobalsScope, "key": "global.0.name", "value": "mill_coins"})); !strings.Contains(msg, "prompt") {
+	if msg := toolError(t, h.tool("set", map[string]any{"at": "mod/" + ui.ModGlobalsScope, "fields": map[string]any{"global.0.name": "mill_coins"}})); !strings.Contains(msg, "prompt") {
 		t.Fatalf("another call went over the open question: %q", msg)
 	}
 	h.must("key", map[string]any{"name": "escape"})
-	if msg := toolError(t, h.tool("set_mod_field", map[string]any{"scope": "package", "key": "folder-open", "value": "confirmed"})); !strings.Contains(msg, "asks no question") {
+	if msg := toolError(t, h.tool("set", map[string]any{"at": "mod/package", "fields": map[string]any{"folder-open": "confirmed"}})); !strings.Contains(msg, "asks no question") {
 		t.Fatalf("a dropped question was answered: %q", msg)
 	}
 }
@@ -543,7 +553,7 @@ func TestModWindowPagesReadAndEditOverGenericTools(t *testing.T) {
 		}
 		read := h.fields(t, c.scope)
 		if len(read.Fields) == 0 {
-			t.Fatalf("mod_fields %s lists no fields", c.scope)
+			t.Fatalf("read %s lists no fields", c.scope)
 		}
 		shown := map[string]bool{}
 		for _, f := range rep.Fields {
@@ -551,7 +561,7 @@ func TestModWindowPagesReadAndEditOverGenericTools(t *testing.T) {
 		}
 		for _, f := range read.Fields {
 			if !shown[f.Key] {
-				t.Fatalf("mod_page %s shows no field %s of mod_fields", c.page, f.Key)
+				t.Fatalf("mod_page %s shows no field %s of read", c.page, f.Key)
 			}
 		}
 	}
@@ -576,7 +586,7 @@ func TestModWindowPagesReadAndEditOverGenericTools(t *testing.T) {
 	if !found {
 		t.Fatalf("the Characters page shows no companion join field: %v", st["fields"])
 	}
-	// set_mod_field sets one field as set_popup_field's click and typing do.
+	// set sets one field as set_popup_field's click and typing do.
 	set := modFieldsMod(t, pagesInstall)
 	click := modFieldsMod(t, pagesInstall)
 	for _, m := range []modHarness{set, click} {
@@ -586,12 +596,12 @@ func TestModWindowPagesReadAndEditOverGenericTools(t *testing.T) {
 	set.set(t, ui.ModGlobalsScope, "global.0.name", "mill_coins")
 	click.must("set_popup_field", map[string]any{"key": "global.0.name", "value": "mill_coins"})
 	if !bytes.Equal(workspaceBytes(set.edits().workspace), workspaceBytes(click.edits().workspace)) {
-		t.Fatal("set_mod_field differs from the click and typing of the field")
+		t.Fatal("set differs from the click and typing of the field")
 	}
 	if got, ok := set.value(t, ui.ModGlobalsScope, "global.0.name"); !ok || got != "mill_coins" {
 		t.Fatalf("global.0.name reads %q (%v)", got, ok)
 	}
-	// press presses a row's button, chosen or not, as set_mod_field does.
+	// press presses a row's button, chosen or not, as set does.
 	press, other := modFieldsMod(t, pagesInstall), modFieldsMod(t, pagesInstall)
 	for _, m := range []modHarness{press, other} {
 		m.must("mod_page", map[string]any{"name": "globals"})
@@ -601,7 +611,7 @@ func TestModWindowPagesReadAndEditOverGenericTools(t *testing.T) {
 	press.must("press", map[string]any{"key": "global.0.remove"})
 	other.set(t, ui.ModGlobalsScope, "global.0.remove", "")
 	if !bytes.Equal(workspaceBytes(press.edits().workspace), workspaceBytes(other.edits().workspace)) {
-		t.Fatal("press of a row's button differs from set_mod_field")
+		t.Fatal("press of a row's button differs from set")
 	}
 }
 
@@ -625,7 +635,7 @@ func TestModFieldsLeaveQuestionGuardsFolderOpen(t *testing.T) {
 			t.Fatalf("%s %q moved the mod to %q", c.key, c.value, got)
 		}
 		if h.fields(t, "package").Asks == nil {
-			t.Fatalf("mod_fields does not report the question after %s", c.key)
+			t.Fatalf("read does not report the question after %s", c.key)
 		}
 		h.must("key", map[string]any{"name": "escape"})
 	}

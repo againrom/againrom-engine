@@ -3,6 +3,7 @@ package game
 import (
 	"cmp"
 	"image"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -212,7 +213,15 @@ func (at *recordAt[R]) shows() shown {
 	for i := range at.kind.rows {
 		if f := &at.kind.rows[i]; f.show != nil && at.has(f) {
 			at.open(f, "")
-			out = append(out, f.show(at)...)
+			fields := f.show(at)
+			if at.every {
+				for i := range fields {
+					if f.press != nil || fields[i].Action && fields[i].Dialogue.Name != "" {
+						fields[i].WindowOnly = true
+					}
+				}
+			}
+			out = append(out, fields...)
 		}
 	}
 	if at.kind.head != nil && at.r != nil {
@@ -559,7 +568,14 @@ func (at *fieldAt) inherits(v, game string) shown {
 }
 
 // number is a field to type a number in.
-func (at *fieldAt) number(v int64) shown { return at.typed(strconv.FormatInt(v, 10)) }
+func (at *fieldAt) number(v int64) shown {
+	return withBounds(at.typed(strconv.FormatInt(v, 10)), math.MinInt, math.MaxInt)
+}
+
+func withBounds(fields shown, lo, hi int64) shown {
+	fields[0].Bounds = &[2]int64{lo, hi}
+	return fields
+}
 
 // png is a field that takes a PNG picture of the host and holds no value.
 func (at *fieldAt) png() shown { return at.typed("", "png") }

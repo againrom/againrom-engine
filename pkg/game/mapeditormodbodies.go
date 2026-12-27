@@ -406,7 +406,7 @@ func bodyNumber(at *bodyAt, lo, hi int) (int, error) {
 // bodyFrame is a size of a picture body's frame or a side of its origin,
 // which lies in the frame. A selection the frame no longer holds goes.
 func bodyFrame(key string, of func(b *mod.BodySheet) *int) fieldRow[mod.BodySheet] {
-	return fieldRow[mod.BodySheet]{key: key, when: bodyIsPicture, show: func(at *bodyAt) shown { return at.number(int64(*of(at.r))) }, set: func(at *bodyAt) error {
+	return fieldRow[mod.BodySheet]{key: key, when: bodyIsPicture, show: func(at *bodyAt) shown { return withBounds(at.number(int64(*of(at.r))), 0, 512) }, set: func(at *bodyAt) error {
 		n, err := bodyNumber(at, 0, 512)
 		if err != nil {
 			return err
@@ -434,7 +434,7 @@ func bodyActions() []fieldRow[mod.BodySheet] {
 		of    func(b *mod.BodySheet) *mod.BodyAction
 	}{{"move", 1, func(b *mod.BodySheet) *mod.BodyAction { return &b.Move }}, {"attack", 1, func(b *mod.BodySheet) *mod.BodyAction { return &b.Attack }},
 		{"idle", 0, func(b *mod.BodySheet) *mod.BodyAction { return &b.Idle }}} {
-		out = append(out, fieldRow[mod.BodySheet]{key: a.key + "frames", when: bodyIsPicture, show: func(at *bodyAt) shown { return at.number(int64(a.of(at.r).Frames)) }, set: func(at *bodyAt) error {
+		out = append(out, fieldRow[mod.BodySheet]{key: a.key + "frames", when: bodyIsPicture, show: func(at *bodyAt) shown { return withBounds(at.number(int64(a.of(at.r).Frames)), int64(a.least), 64) }, set: func(at *bodyAt) error {
 			n, err := bodyNumber(at, a.least, 64)
 			if err != nil {
 				return err
@@ -454,7 +454,7 @@ func bodyActions() []fieldRow[mod.BodySheet] {
 			}
 			return nil
 		}}, fieldRow[mod.BodySheet]{key: a.key + "time", when: bodyIsPicture, show: func(at *bodyAt) shown {
-			return at.only(a.least > 0 || a.of(at.r).Frames > 0, func() shown { return at.number(int64(firstTick(*a.of(at.r)))) })
+			return at.only(a.least > 0 || a.of(at.r).Frames > 0, func() shown { return withBounds(at.number(int64(firstTick(*a.of(at.r)))), 1, 255) })
 		}, set: func(at *bodyAt) error {
 			n, err := bodyNumber(at, 1, 255)
 			for j := range a.of(at.r).Ticks {

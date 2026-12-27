@@ -398,6 +398,13 @@ func (k kindFiles) importFiles(im pageImport) error {
 		return !ok || !put || !bytes.Equal(now, f.data) || bytes.Equal(k.before[held], f.data)
 	})
 	im.own = im.own || again
+	if !im.own && !k.replace && k.questions != nil {
+		_, ask := k.s.importPlaces(im.files, false)
+		if err := k.question(ask); err != nil {
+			return err
+		}
+		im.own = ask != nil
+	}
 	_, _, err := k.s.importModFiles(k.w, im, k.replace, nil)
 	return err
 }

@@ -351,7 +351,7 @@ func editorCommandRows() []editorCommand {
 				opt("crop", boolArg("Remove what would fall outside; default false")),
 				opt("dry", boolArg("Answer what the call would move, remove or leave outside and change nothing; default false"))},
 			(*MapEditor).decodeResizeMap, (*MapEditor).commandResizeMap),
-		typedCommand("add_global", "Add a global variable to the open map's mod as the trigger wizard's New global choice does: the Globals page's adder gives it the first free number and the name global<number>, as one edit. The result's global and name name it; write_trigger takes either at a global parameter, and set_mod_field scope globals renames it",
+		typedCommand("add_global", "Add a global variable to the open map's mod as the trigger wizard's New global choice does: the Globals page's adder gives it the first free number and the name global<number>, as one edit. The result's global and name name it; write_trigger takes either at a global parameter, and set mod/globals renames it",
 			nil, (*MapEditor).decodeAddGlobal, (*MapEditor).commandNewGlobal),
 		typedCommand("name_variable", "Name, renumber or make a variable of the open map as one edit. Triggers, fields and once replies take a variable's number, never the cell the editor keeps it in",
 			[]commandArg{req("number", intArg("The variable; a number no variable has makes one")), opt("to", intArg("Its new number")),
@@ -409,11 +409,11 @@ func editorCommandRows() []editorCommand {
 		windowCommand("editor_mode", "Switch the window between the Map mode and the Mod mode, as the switch under the top bar does; state's home.mode is the mode shown. The tools work alike in both",
 			[]commandArg{req("mode", textArg("map or mod"))},
 			(*MapEditor).decodeMode, (*MapEditor).commandMode),
-		windowCommand("set_mod_field", "Set a field of a scope of the mod window (W), or press one of its action fields or buttons (add, remove, up, down, makemission, publish, save, moveold and the rest the page offers), as W's field and button routes do: one call is one undo step, and a value the page refuses is refused in its words and changes nothing. A choice takes its number or label, a field that names a file of the computer its path; folder, folder-open, output, source, map, closemod, newmod and unpack open, close or switch what W edits. A question W asks first is the result's asks: its key with value confirmed answers it. W opens when it is not shown; mod_fields lists each scope's keys",
-			[]commandArg{req("scope", textArg("Mod window scope: "+strings.Join(modWindowScopes(), ", ")+"; campaign.N is the graph's mission N")), req("key", textArg("Field or button key, as mod_fields lists it")),
-				req("value", textArg("Value as typed; for an action field or a button the value mod_fields lists, or a file's path"))},
-			(*MapEditor).decodeSetModField, (*MapEditor).commandSetModField),
-	}...), append(modMissionCommands(), modPageCommands()...)...)
+		windowCommand("set", "Set one window field or button, fields of a row or record, or rows of a mod page as one edit. Use read for addresses, choices, file extensions and confirmations.",
+			[]commandArg{req("at", textArg("Address from read")), opt("fields", addressFieldsArg()), opt("rows", addressRowsArg()),
+				opt("confirmed", boolArg("Repeat the same row edit to replace a held file")), opt("apply", boolArg("Use the record popup transaction")), opt("cell", pairArg("Move the record too", 2))},
+			(*MapEditor).decodeSetAt, (*MapEditor).commandSetAt),
+	}...), append(modMissionCommands(), importModRowsCommand())...)
 }
 
 // windowCommand is a row of the window's own controls: it needs no open map
@@ -1441,19 +1441,23 @@ func (e *MapEditor) decodeSetObject(raw json.RawMessage) (recordFields, error) {
 	if err != nil {
 		return recordFields{}, err
 	}
-	o, err := e.objectValues(a.Kind, a.Index, a.Fields)
+	return e.objectEdit(a.Kind, a.Index, a.Fields, a.Cell)
+}
+
+func (e *MapEditor) objectEdit(kind RecordKind, index int, fields []fieldArgs, cell []int) (recordFields, error) {
+	o, err := e.objectValues(kind, index, fields)
 	if err != nil {
 		return o, err
 	}
-	if a.Cell != nil {
-		r, _ := e.recordOf(a.Kind, a.Index)
-		if !a.Kind.Editable() || !r.Spatial {
-			return o, words.Refuse("editor.refusal.does_move", a.Kind)
+	if cell != nil {
+		r, _ := e.recordOf(kind, index)
+		if !kind.Editable() || !r.Spatial {
+			return o, words.Refuse("editor.refusal.does_move", kind)
 		}
-		if len(a.Cell) != 2 {
+		if len(cell) != 2 {
 			return o, words.Refuse("editor.refusal.cell_is_two_integers")
 		}
-		c, err := e.cellOn(a.Cell[0], a.Cell[1])
+		c, err := e.cellOn(cell[0], cell[1])
 		if err != nil {
 			return o, err
 		}
@@ -1779,7 +1783,7 @@ func (e *MapEditor) decodeMapField(raw json.RawMessage) (mapField, error) {
 }
 
 // packageWindowOnly are the mod package fields set_map_field leaves to W's
-// route, which set_mod_field takes: the working folder, the output folder
+// route, which set takes: the working folder, the output folder
 // and the project's mission choice open or switch what the window edits, not
 // a value of the package.
 var packageWindowOnly = map[string]bool{"folder": true, "folder-open": true, "newmod": true, "closemod": true, "unpack": true, "unpack-replace": true, "output": true, "source": true, "map": true}
@@ -1911,7 +1915,7 @@ func (c editorCommand) mcpRun(e *MapEditor, raw json.RawMessage) (any, error) {
 		// A window command works the popup whose field holds the keyboard.
 		busy = nil
 	}
-	if busy != nil && c.name == "set_mod_field" && e.modLeavePending() && e.pathDialog.pending == nil {
+	if busy != nil && c.name == "set" && e.modLeavePending() && e.pathDialog.pending == nil {
 		busy = nil
 	}
 	if busy != nil {

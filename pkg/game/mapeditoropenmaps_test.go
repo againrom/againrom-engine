@@ -402,4 +402,29 @@ func TestEditorMCPListsAndShowsOpenMaps(t *testing.T) {
 	if r := tool("show_map", map[string]any{"map": 2}); !r.IsError || !strings.Contains(r.Content[0].Text, "open_maps lists 2") {
 		t.Fatalf("show_map outside the open maps: %+v", r)
 	}
+	must("set", map[string]any{"at": "mod/settings", "fields": map[string]string{settingsAddKey: ""}})
+	const page = "tabs/1/mod/settings"
+	doc, selected, refs := e.Document(), e.Selected(), e.SelectedRecords()
+	check := func() {
+		t.Helper()
+		if e.ShownMap() != 0 || e.Document() != doc || e.Selected() != selected || !slices.Equal(refs, e.SelectedRecords()) {
+			t.Fatal("address lookup changed the active tab or selection")
+		}
+	}
+	preview := commandReport(t, must("read", map[string]any{"at": page + "/setting.0", "values": map[string]int{"max": 6}}))
+	if readAddressField(t, preview, "max")["value"] != "6" {
+		t.Fatal(preview)
+	}
+	check()
+	if msg := toolError(t, tool("set", map[string]any{"at": page, "rows": []any{row("setting.0", "max", "6"), row("setting.9", "max", "1")}})); !strings.Contains(msg, page+"/setting.0") {
+		t.Fatal(msg)
+	}
+	check()
+	for _, path := range []string{"mod/settngs", "Unit/999"} {
+		msg := toolError(t, tool("read", map[string]any{"at": "tabs/1/" + path}))
+		if !strings.Contains(msg, "try tabs/1/") || strings.Contains(msg, ", mod") || strings.Contains(msg, ", Unit/") {
+			t.Fatal(msg)
+		}
+		check()
+	}
 }

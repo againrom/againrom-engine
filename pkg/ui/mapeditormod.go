@@ -253,7 +253,7 @@ func (e *MapEditor) modAction(key, value string) error {
 
 // modSetField sets key of scope to value through the window's one route and
 // shows W again with its focus kept: the field route of W's fields, buttons
-// and rows, and of set_mod_field. A confirmation the host asks stands as W's
+// and rows, and of set. A confirmation the host asks stands as W's
 // question. A leave of unsaved changes asks the leave question.
 // refreshModFields reads the open mod window's fields again, keeping its
 // focus and detail; a closed window has nothing to read.
@@ -266,6 +266,15 @@ func (e *MapEditor) refreshModFields() {
 	e.loadObject()
 	e.obj.detail = detail
 	e.obj.focus = min(focus, len(e.obj.fields)+e.modButtonCount()-1)
+}
+
+func (e *MapEditor) shownDialogue(scope, key string) int {
+	if e.windowRules().action == nil || e.modFieldScope() != scope {
+		return -1
+	}
+	return slices.IndexFunc(e.obj.fields, func(f InspectionField) bool {
+		return f.Key == key && f.Action && f.Dialogue.Name != ""
+	})
 }
 
 func (e *MapEditor) modSetField(scope, key, value string) error {
@@ -297,7 +306,7 @@ func (e *MapEditor) modSetField(scope, key, value string) error {
 			return e.OpenDialogue(name)
 		}
 	}
-	if i := slices.IndexFunc(e.obj.fields, func(f InspectionField) bool { return f.Key == key && f.Action && f.Dialogue.Name != "" }); i >= 0 && e.windowRules().action != nil {
+	if i := e.shownDialogue(scope, key); i >= 0 {
 		return e.openModDialogue(e.obj.fields[i].Dialogue)
 	}
 	focus, detail := e.obj.focus, e.obj.detail
@@ -452,6 +461,7 @@ func (e *MapEditor) chooseNewThing(before []string) {
 // askModQuestion makes the confirmation the host asks W's question; mission
 // names the mission row the question of a mission tool is about.
 func (e *MapEditor) askModQuestion(ask *WorkspaceConfirmation, mission string) {
+	e.modConfirmRows, e.modConfirmScope = nil, ""
 	e.modConfirm = ask.Action
 	e.modConfirmLabel = ask.Confirm
 	e.modStatus = ask.Message

@@ -33,7 +33,7 @@ func newImportRows(t *testing.T, more ...func(h modHarness)) importRows {
 		return ""
 	}
 	h := modFieldsMod(t, install)
-	h.must("write_globals", map[string]any{"rows": []any{newRow(ui.GlobalNewKey, "", "name", "goblins", "initial", "3")}})
+	h.must("set", map[string]any{"at": "mod/globals", "rows": []any{newRow(ui.GlobalNewKey, "", "name", "goblins", "initial", "3")}})
 	for _, f := range more {
 		f(h)
 	}
@@ -72,7 +72,7 @@ func leavesModAsIs(t *testing.T, h importRows, call func()) {
 // call in the page's words; rename gives the copy another name.
 func TestImportModRowsRefusesATakenKeyAndRenameMapsIt(t *testing.T) {
 	h := newImportRows(t)
-	h.must("write_globals", map[string]any{"rows": []any{newRow(ui.GlobalNewKey, "", "name", "goblins")}})
+	h.must("set", map[string]any{"at": "mod/globals", "rows": []any{newRow(ui.GlobalNewKey, "", "name", "goblins")}})
 	args := map[string]any{"page": "globals", "keys": []string{"global.0"}}
 	leavesModAsIs(t, h, func() {
 		msg := toolError(t, h.tool("import_mod_rows", h.call(args)))
@@ -103,7 +103,7 @@ func spellsImport(t *testing.T, edit func(r *mod.SpellRow)) (h modHarness, from,
 			name = n
 		}
 	}
-	src.must("write_spells", map[string]any{"rows": []any{row("spell."+name, "mana", "20",
+	src.must("set", map[string]any{"at": "mod/spells", "rows": []any{row("spell."+name, "mana", "20",
 		"cast", hostFile(t, "bolt-cast.16a", regCurSheet16A()), "burst", hostFile(t, "bolt-burst.16a", regCurSheet16A()))}})
 	if _, err := src.edits().editKind(func(k kindFiles) error {
 		return spellsRows.edits(k, nil, func(d *mod.Data) error { edit(spellRow(&d.Spells, name)); return nil })

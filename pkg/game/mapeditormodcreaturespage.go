@@ -82,10 +82,8 @@ var creaturesRows = pageRows{files: heldFiles(mod.CreaturesFile), save: "editor.
 // creature a map places, or of one that moves the number of a creature a map
 // places, is asked first.
 func removeCreature(at *creatureRowAt) error {
-	if !at.k.replace {
-		if ask := at.s.creatureRemoveAsk(at.d.Creatures, at.i); ask != nil {
-			return ask
-		}
+	if err := at.k.question(at.s.creatureRemoveAsk(at.d.Creatures, at.i)); err != nil {
+		return err
 	}
 	files := creatureFiles(*at.r)
 	err := removeRecord(at)
@@ -173,9 +171,9 @@ func creatureFigureRows() []fieldRow[mod.Creature] {
 		}
 		out = append(out, fieldRow[mod.Creature]{key: f.key, word: word, help: "editor.creatures.figure.help", show: func(at *creatureRowAt) shown {
 			if f.column >= len(at.r.Stats) || at.r.Stats[f.column] == creatureUnset {
-				return at.typed("")
+				return withBounds(at.typed(""), 0, math.MaxInt32)
 			}
-			return at.number(int64(at.r.Stats[f.column]))
+			return withBounds(at.number(int64(at.r.Stats[f.column])), 0, math.MaxInt32)
 		}, set: func(at *creatureRowAt) error {
 			v := int64(creatureUnset)
 			if at.value != "" {

@@ -15,7 +15,7 @@ import (
 	"againrom/pkg/ui"
 )
 
-// readShowsPage checks read_<page> against what the page shows: shown is,
+// readShowsPage checks read mod/<page> against what the page shows: shown is,
 // for a row key of the read, the page with that row shown and the key
 // prefix of its fields there; each field the page shows of the row stands
 // in the read's row with the value the page shows, in the page's group
@@ -24,7 +24,7 @@ func readShowsPage(t *testing.T, h modHarness, scope string, rows int, shown fun
 	t.Helper()
 	read := h.pageRead(t, scope, false)
 	if len(read.Rows) != rows {
-		t.Fatalf("read_%s gives %d rows, the page shows %d", scope, len(read.Rows), rows)
+		t.Fatalf("read mod/%s gives %d rows, the page shows %d", scope, len(read.Rows), rows)
 	}
 	for _, r := range read.Rows {
 		prefix, fields := shown(r.Key)
@@ -38,11 +38,11 @@ func readShowsPage(t *testing.T, h modHarness, scope string, rows int, shown fun
 			i := slices.IndexFunc(r.Fields, func(g modFieldRead) bool { return g.Key == rest })
 			switch {
 			case i < 0:
-				t.Fatalf("read_%s row %s has no field %s: %+v", scope, r.Key, rest, r.Fields)
+				t.Fatalf("read mod/%s row %s has no field %s: %+v", scope, r.Key, rest, r.Fields)
 			case r.Fields[i].Value != pageShown(f):
-				t.Fatalf("read_%s %s.%s = %q, the page shows %q", scope, r.Key, rest, r.Fields[i].Value, pageShown(f))
+				t.Fatalf("read mod/%s %s.%s = %q, the page shows %q", scope, r.Key, rest, r.Fields[i].Value, pageShown(f))
 			case f.Group != "" && r.Group != f.Group:
-				t.Fatalf("read_%s row %s is in group %q, the page shows %q", scope, r.Key, r.Group, f.Group)
+				t.Fatalf("read mod/%s row %s is in group %q, the page shows %q", scope, r.Key, r.Group, f.Group)
 			}
 		}
 		if n == 0 {
@@ -58,18 +58,18 @@ func pageAsShown(h modHarness, scope string) func(string) (string, []ui.Inspecti
 	return func(row string) (string, []ui.InspectionField) { return row + ".", h.edits().WorkspaceFields(scope) }
 }
 
-// refusedAsHeld checks a write_<page> of rows that imports a picture over a
+// refusedAsHeld checks a set mod/<page> of rows that imports a picture over a
 // file the mod holds already: the question is reported, nothing changes.
 func refusedAsHeld(t *testing.T, h modHarness, scope string, rows []any) {
 	t.Helper()
 	s := h.edits()
 	before, steps := workspaceBytes(s.workspace), len(s.undoWorkspace)
-	msg := toolError(t, h.tool("write_"+scope, map[string]any{"rows": rows}))
+	msg := toolError(t, h.tool("set", map[string]any{"at": "mod/" + scope, "rows": rows}))
 	if !strings.Contains(msg, "already holds") || !strings.Contains(msg, "confirmed true") {
-		t.Fatalf("write_%s over a held picture is refused with %q", scope, msg)
+		t.Fatalf("set mod/%s over a held picture is refused with %q", scope, msg)
 	}
 	if s = h.edits(); !bytes.Equal(before, workspaceBytes(s.workspace)) || len(s.undoWorkspace) != steps {
-		t.Fatalf("the refused write_%s changed the mod or its history", scope)
+		t.Fatalf("the refused set mod/%s changed the mod or its history", scope)
 	}
 }
 
@@ -108,6 +108,10 @@ func TestReadWriteTerrainPage(t *testing.T) {
 		},
 		refuse: []any{row("ground.14", "name", "Kept"), newRow(terrainAddKey, groundPNG(t, "wide.png", squaresPicture(8, 8)))},
 		words:  "64 squares"}.round(t, h)
+	form := commandReport(t, h.must("read", map[string]any{"at": "mod/terrain/ground.15"}))
+	if f := readAddressField(t, form, "name"); f["min_bytes"] != float64(1) || f["max_bytes"] != float64(32) {
+		t.Fatal(f)
+	}
 	// The new ground's picture became its strips in the write's step.
 	d := h.edits().workspace.Project
 	for b := range 4 {
@@ -155,6 +159,12 @@ func TestReadWriteItemsPage(t *testing.T) {
 		},
 		refuse: []any{row("item.armour", "price", "66"), row("change.0", "price", "a lot")}, words: "a lot"}.round(t, h)
 
+	form := commandReport(t, h.must("read", map[string]any{"at": "mod/items/change.0"}))
+	for _, key := range []string{"price", "damage-min"} {
+		if f := readAddressField(t, form, key); f["inherit"] != true || f["default"] == nil {
+			t.Fatalf("missing inherited %s: %v", key, f)
+		}
+	}
 	// A material the mod adds has its word, base and factors on the page and
 	// goes with the records that name it.
 	adds(ui.ModItemsScope, itemsNewMaterialKey, "", "factor.material-own-material.name.en", "Damascus", "factor.material-own-material.weight", "0.5")(t, h)
@@ -168,7 +178,7 @@ func TestReadWriteItemsPage(t *testing.T) {
 	if rows := added(); len(rows) != 1 || rows[0].Base != "Iron" || len(rows[0].Words) != 1 || rows[0].Words[0] != "Damascus" {
 		t.Fatalf("the page adds %+v", rows)
 	}
-	h.must("write_items", map[string]any{"rows": []any{map[string]any{"key": "factor.material-own-material", "remove": true}}})
+	h.must("set", map[string]any{"at": "mod/items", "rows": []any{map[string]any{"key": "factor.material-own-material", "remove": true}}})
 	if rows := added(); len(rows) != 0 {
 		t.Fatalf("the page leaves %+v", rows)
 	}
@@ -177,7 +187,7 @@ func TestReadWriteItemsPage(t *testing.T) {
 	// one step; a second picture of that name is the window's question.
 	source, png := assetFile(t, "bone.png", assetPNG(t, 32, 32, color.RGBA{200, 40, 40, 255}))
 	steps := len(h.edits().undoWorkspace)
-	h.must("write_items", map[string]any{"rows": []any{row("item.armour", "sprite", source)}})
+	h.must("set", map[string]any{"at": "mod/items", "rows": []any{row("item.armour", "sprite", source)}})
 	imported(t, h, mod.AssetsFolder+"/items/bone.png", png)
 	if len(h.edits().undoWorkspace) != steps+1 {
 		t.Fatal("the sprite's import is not one undo step")
@@ -185,9 +195,9 @@ func TestReadWriteItemsPage(t *testing.T) {
 	other, _ := assetFile(t, "bone.png", assetPNG(t, 32, 32, color.RGBA{40, 200, 40, 255}))
 	adds(ui.ModItemsScope, itemsNewWeapon, installValue(t, h.x, "Dagger"))(t, h)
 	refusedAsHeld(t, h, ui.ModItemsScope, []any{row("weapon.weapon", "sprite", other)})
-	// The write makes the refusals set_mod_field makes: an action answered
+	// The write makes the refusals set makes: an action answered
 	// confirmed with no question.
-	if msg := toolError(t, h.tool("write_items", map[string]any{"rows": []any{row("item.armour", "off", "confirmed")}})); !strings.Contains(msg, h.x.word("editor.mod.noquestion")) {
+	if msg := toolError(t, h.tool("set", map[string]any{"at": "mod/items", "rows": []any{row("item.armour", "off", "confirmed")}})); !strings.Contains(msg, h.x.word("editor.mod.noquestion")) {
 		t.Fatalf("an action answered confirmed is refused with %q", msg)
 	}
 }
@@ -232,7 +242,7 @@ func TestReadWriteSpellsPage(t *testing.T) {
 	red := color.RGBA{R: 0xd0, A: 0xff}
 	icon := spellPicturePNG(t, 36, 36, red)
 	steps := len(h.edits().undoWorkspace)
-	h.must("write_spells", map[string]any{"rows": []any{row("spell."+a, "icon", hostFile(t, "Bare.png", icon))}})
+	h.must("set", map[string]any{"at": "mod/spells", "rows": []any{row("spell."+a, "icon", hostFile(t, "Bare.png", icon))}})
 	imported(t, h, "assets/spells/bare.png", icon)
 	if len(h.edits().undoWorkspace) != steps+1 {
 		t.Fatal("the icon's import is not one undo step")
@@ -284,7 +294,7 @@ func TestWritePageRefusesAnEditThatMovesRowsItNames(t *testing.T) {
 		itemsNewMaterial, strconv.Itoa(len(h.x.installItems())+1))(t, h)
 	s := h.edits()
 	before, steps := workspaceBytes(s.workspace), len(s.undoWorkspace)
-	msg := toolError(t, h.tool("write_items", map[string]any{"rows": []any{
+	msg := toolError(t, h.tool("set", map[string]any{"at": "mod/items", "rows": []any{
 		row("material.0", "allow", "2"), map[string]any{"key": "weapon.weapon", "remove": true}}}))
 	if !strings.Contains(msg, "write them in another call") {
 		t.Fatalf("the write is refused with %q", msg)

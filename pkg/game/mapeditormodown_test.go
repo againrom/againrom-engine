@@ -61,7 +61,7 @@ func TestAModsCreatureStandsFirstAndOpensOnItsPage(t *testing.T) {
 	}
 	_ = e.Key("escape")
 	_, must := editorMCP(t, e)
-	must("set_mod_field", map[string]any{"scope": "package", "key": "folder-open", "value": dir})
+	must("set", map[string]any{"at": "mod/package", "fields": map[string]any{"folder-open": dir}})
 	edits := func() *mapInspectionEdits { return e.Document().Edits.(*mapInspectionEdits) }
 	if !edits().InMod() {
 		t.Fatal("the mod's map is not open")
@@ -135,7 +135,7 @@ func TestAModsCreatureStandsFirstAndOpensOnItsPage(t *testing.T) {
 	}
 	set := func(key, value string) {
 		t.Helper()
-		must("set_mod_field", map[string]any{"scope": ui.ModCreaturesScope, "key": "creature.0." + key, "value": value})
+		must("set", map[string]any{"at": "mod/" + ui.ModCreaturesScope, "fields": map[string]any{"creature.0." + key: value}})
 	}
 	set("health", "777")
 	set("name", "Grey")

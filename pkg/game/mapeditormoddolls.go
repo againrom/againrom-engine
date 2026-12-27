@@ -90,7 +90,7 @@ var dollsRows = pageRows{files: heldFiles(mod.DollsFile), save: "editor.dolls.er
 				return moveDoll(at, figure, at.r.Face)
 			}},
 			{key: "face", show: func(at *dollAt) shown {
-				f := at.number(int64(at.r.Face))
+				f := withBounds(at.number(int64(at.r.Face)), mod.MinDollFace, mod.MaxDollFace)
 				f[0].Meaning = fmt.Sprintf(at.help(), mod.MinDollFace, mod.MaxDollFace)
 				return f
 			}, set: func(at *dollAt) error {

@@ -17,14 +17,14 @@ import (
 	"againrom/pkg/ui"
 )
 
-// nestedRowRead is a row of read_<page> with the rows under it.
+// nestedRowRead is a row of read mod/<page> with the rows under it.
 type nestedRowRead struct {
 	Key, Group string
 	Fields     []modFieldRead
 	Rows       []nestedRowRead
 }
 
-// nestedPageRead is read_<page>'s answer of a page whose rows stand under
+// nestedPageRead is read mod/<page>'s answer of a page whose rows stand under
 // rows, and each row by its key with the key of the row it stands under.
 type nestedPageRead struct {
 	Page   string
@@ -36,7 +36,7 @@ type nestedPageRead struct {
 
 func (h modHarness) nestedRead(t *testing.T, scope string) nestedPageRead {
 	t.Helper()
-	r := h.must("read_"+pageName(scope), map[string]any{"verbose": true})
+	r := h.must("read", map[string]any{"at": "mod/" + pageName(scope), "verbose": true})
 	var out nestedPageRead
 	if err := json.Unmarshal([]byte(r.Content[0].Text), &out); err != nil {
 		t.Fatal(err)
@@ -46,7 +46,7 @@ func (h modHarness) nestedRead(t *testing.T, scope string) nestedPageRead {
 	walk = func(rows []nestedRowRead, parent string) {
 		for _, r := range rows {
 			if _, twice := out.rows[r.Key]; twice {
-				t.Fatalf("read_%s gives row %s twice", scope, r.Key)
+				t.Fatalf("read mod/%s gives row %s twice", scope, r.Key)
 			}
 			out.rows[r.Key], out.under[r.Key] = r, parent
 			walk(r.Rows, r.Key)
@@ -70,11 +70,11 @@ func (r nestedPageRead) value(t *testing.T, row, key string) string {
 			return f.Value
 		}
 	}
-	t.Fatalf("read_%s row %s has no field %s: %+v", r.Page, row, key, r.rows[row].Fields)
+	t.Fatalf("read mod/%s row %s has no field %s: %+v", r.Page, row, key, r.rows[row].Fields)
 	return ""
 }
 
-// nestedReadShowsPage checks read_<page> against the page's own fields:
+// nestedReadShowsPage checks read mod/<page> against the page's own fields:
 // every field of a row stands in that row, under the row the page's kinds
 // name as its parent, with the value the page shows, a text of one language
 // in every language the page holds.
@@ -93,12 +93,12 @@ func nestedReadShowsPage(t *testing.T, h modHarness, scope string) nestedPageRea
 		r, ok := read.rows[at.Row]
 		switch {
 		case !ok:
-			t.Fatalf("read_%s has no row %s", scope, at.Row)
+			t.Fatalf("read mod/%s has no row %s", scope, at.Row)
 		case r.Group != f.Group:
-			t.Fatalf("read_%s row %s is in group %q, the page shows %q", scope, at.Row, r.Group, f.Group)
+			t.Fatalf("read mod/%s row %s is in group %q, the page shows %q", scope, at.Row, r.Group, f.Group)
 		}
 		if _, shown := read.rows[at.Parent]; shown && read.under[at.Row] != at.Parent {
-			t.Fatalf("read_%s row %s stands under %q, not %s", scope, at.Row, read.under[at.Row], at.Parent)
+			t.Fatalf("read mod/%s row %s stands under %q, not %s", scope, at.Row, read.under[at.Row], at.Parent)
 		}
 		want := map[string]string{at.Field: pageShown(f)}
 		base := strings.TrimSuffix("."+at.Field, "."+strings.ToLower(f.Tag))
@@ -107,12 +107,12 @@ func nestedReadShowsPage(t *testing.T, h modHarness, scope string) nestedPageRea
 		}
 		for key, v := range want {
 			if got := read.value(t, at.Row, key); got != v {
-				t.Fatalf("read_%s %s.%s = %q, the page holds %q", scope, at.Row, key, got, v)
+				t.Fatalf("read mod/%s %s.%s = %q, the page holds %q", scope, at.Row, key, got, v)
 			}
 		}
 	}
 	if len(seen) != len(read.rows) || len(seen) == 0 {
-		t.Fatalf("read_%s gives %d rows, the page shows %d", scope, len(read.rows), len(seen))
+		t.Fatalf("read mod/%s gives %d rows, the page shows %d", scope, len(read.rows), len(seen))
 	}
 	return read
 }
@@ -123,18 +123,18 @@ func pageWrite(t *testing.T, h modHarness, scope string, rows []any) map[string]
 	t.Helper()
 	s := h.edits()
 	before, steps := workspaceBytes(s.workspace), len(s.undoWorkspace)
-	r := commandReport(t, h.must("write_"+pageName(scope), map[string]any{"rows": rows}))
+	r := commandReport(t, h.must("set", map[string]any{"at": "mod/" + pageName(scope), "rows": rows}))
 	if s = h.edits(); len(s.undoWorkspace) != steps+1 {
-		t.Fatalf("write_%s took %d undo steps", scope, len(s.undoWorkspace)-steps)
+		t.Fatalf("set mod/%s took %d undo steps", scope, len(s.undoWorkspace)-steps)
 	}
 	after := workspaceBytes(s.workspace)
 	h.must("undo", map[string]any{})
 	if !bytes.Equal(before, workspaceBytes(h.edits().workspace)) {
-		t.Fatalf("one undo did not take write_%s back", scope)
+		t.Fatalf("one undo did not take set mod/%s back", scope)
 	}
 	h.must("redo", map[string]any{})
 	if !bytes.Equal(after, workspaceBytes(h.edits().workspace)) {
-		t.Fatalf("redo did not make write_%s again", scope)
+		t.Fatalf("redo did not make set mod/%s again", scope)
 	}
 	return r
 }
@@ -145,11 +145,11 @@ func pageRefuses(t *testing.T, h modHarness, scope, words string, rows []any) {
 	t.Helper()
 	s := h.edits()
 	before, steps := workspaceBytes(s.workspace), len(s.undoWorkspace)
-	if msg := toolError(t, h.tool("write_"+pageName(scope), map[string]any{"rows": rows})); !strings.Contains(msg, words) {
-		t.Fatalf("write_%s refused with %q, want the page's %q", scope, msg, words)
+	if msg := toolError(t, h.tool("set", map[string]any{"at": "mod/" + pageName(scope), "rows": rows})); !strings.Contains(msg, words) {
+		t.Fatalf("set mod/%s refused with %q, want the page's %q", scope, msg, words)
 	}
 	if s = h.edits(); !bytes.Equal(before, workspaceBytes(s.workspace)) || len(s.undoWorkspace) != steps {
-		t.Fatalf("the refused write_%s changed the mod or its history", scope)
+		t.Fatalf("the refused set mod/%s changed the mod or its history", scope)
 	}
 }
 
@@ -191,7 +191,7 @@ func TestReadWriteTownsPage(t *testing.T) {
 	}
 	read = nestedReadShowsPage(t, h, scope)
 	if _, ok := read.rows[dropped]; ok || read.under[added] == "" || read.value(t, kept, "talk.en") != "Words of the tavern" {
-		t.Fatalf("read_towns after the write: %+v", read.Rows)
+		t.Fatalf("read mod/towns after the write: %+v", read.Rows)
 	}
 	pageRefuses(t, h, scope, "glyph", []any{row(kept, "talk.en", "Other words"), row("town.1", "name.en", "Harbor")})
 	ru := read.value(t, kept, "talk.ru")
@@ -225,7 +225,7 @@ func TestReadWriteTownsPage(t *testing.T) {
 	pageWrite(t, h, scope, []any{row(added, "speaker", speaker)})
 	other := strconv.Itoa(int(heldSpeakers(t, h.edits())[0].ID) + 1)
 	pageRefuses(t, h, scope, other, []any{row(added, "speaker", other)})
-	if msg := toolError(t, h.tool("set_mod_field", map[string]any{"scope": ui.ModSpeakersScope, "key": "speaker.0.remove", "value": ""})); !strings.Contains(msg, mod.TownsFile) {
+	if msg := toolError(t, h.tool("set", map[string]any{"at": "mod/" + ui.ModSpeakersScope, "fields": map[string]any{"speaker.0.remove": ""}})); !strings.Contains(msg, mod.TownsFile) {
 		t.Fatalf("removing the row's speaker is refused with %q", msg)
 	}
 	pageWrite(t, h, scope, []any{newRow(added+".addwhen", "hero"), newRow(added+".addwhen", "won"), newRow(added+".addwhen", "chapter")})
@@ -241,12 +241,17 @@ func TestReadWriteTownsPage(t *testing.T) {
 		added + ".when.1.kind": "5", added + ".when.1.hero": "1", added + ".when.2.kind": "3", added + ".when.2.cmp": "1"} {
 		at, _ := ui.ModRowOf(key, townsRows.shape())
 		if got := read.value(t, at.Row, at.Field); got != want {
-			t.Fatalf("read_towns gives %s as %q, want %q", key, got, want)
+			t.Fatalf("read mod/towns gives %s as %q, want %q", key, got, want)
 		}
 	}
 	// The row's Open dialogue button shows the talk in the dialogue window,
 	// whose Apply writes it back into the mod's folder.
 	h.must("mod_page", map[string]any{"name": pageName(scope)})
+	form := commandReport(t, h.must("read", map[string]any{"at": "mod/towns/" + added}))
+	if f := readAddressField(t, form, "talkopen"); f["writable"] != false || f["window_only"] != true {
+		t.Fatal(f)
+	}
+	pageRefuses(t, h, scope, "talkopen", []any{row(added, "talkopen", "")})
 	h.set(t, scope, added+".talkopen", "")
 	if !h.e.DialogueOpen() {
 		t.Fatalf("%s.talkopen opened no dialogue window", added)
@@ -305,7 +310,7 @@ func TestReadWriteTownsPage(t *testing.T) {
 		t.Fatalf("the once toggle took %d undo steps", got-steps)
 	}
 	if read = h.nestedRead(t, scope); read.value(t, kept, "once") != "1" {
-		t.Fatalf("read_towns gives %s.once as %q", kept, read.value(t, kept, "once"))
+		t.Fatalf("read mod/towns gives %s.once as %q", kept, read.value(t, kept, "once"))
 	}
 	h.set(t, "package", "save", "")
 	_, res = h.loaded(t)
@@ -327,7 +332,7 @@ func TestReadWriteScreensPage(t *testing.T) {
 	adds(scope, screensAddKey, "", screensAddKey, "", "screen.0.addline", "")(t, h)
 	read := nestedReadShowsPage(t, h, scope)
 	if read.under["screen.0.text.2"] != "screen.0" || read.under["screen.1.text.1"] != "screen.1" {
-		t.Fatalf("read_screens stands its paragraphs under %v", read.under)
+		t.Fatalf("read mod/screens stands its paragraphs under %v", read.under)
 	}
 	r := pageWrite(t, h, scope, []any{row("screen.0", "title.en", "Facts"), row("screen.1.text.1", "en", "First paragraph"),
 		newRow("screen.1.addline", "", "en", "Second paragraph"), map[string]any{"key": "screen.0.text.1", "remove": true}})
@@ -336,7 +341,7 @@ func TestReadWriteScreensPage(t *testing.T) {
 	}
 	read = nestedReadShowsPage(t, h, scope)
 	if _, ok := read.rows["screen.0.text.2"]; ok || read.value(t, "screen.1.text.2", "en") != "Second paragraph" {
-		t.Fatalf("read_screens after the write: %+v", read.Rows)
+		t.Fatalf("read mod/screens after the write: %+v", read.Rows)
 	}
 	pageRefuses(t, h, scope, h.x.word("editor.screens.err.last"), []any{row("screen.1.text.2", "en", "Changed"),
 		map[string]any{"key": "screen.0.text.1", "remove": true}})

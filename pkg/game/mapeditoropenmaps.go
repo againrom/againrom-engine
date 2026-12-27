@@ -306,6 +306,17 @@ func (s *mapInspectionEdits) Shown(left ui.InspectionEdits, open []ui.Inspection
 	return said
 }
 
+// AddressView reads the other map with the live project without showing it.
+func (s *mapInspectionEdits) AddressView(shown ui.InspectionEdits) ui.InspectionEdits {
+	from, ok := shown.(*mapInspectionEdits)
+	if !ok || from.project0() == nil || s.project0() == nil {
+		return s
+	}
+	view := s.editsOver(s.workspace)
+	view.carry(from.project0().clone(), from.workspace.Package)
+	return view
+}
+
 // carry makes project p, with the mod's fields of pack, the project these
 // edits hold: this map's row selected in it and its mission fields read
 // from that row. Undo and redo steps recorded before it keep the project.

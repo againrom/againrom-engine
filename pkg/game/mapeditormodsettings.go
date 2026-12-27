@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -29,7 +30,7 @@ var settingsRows = pageRows{files: heldFiles(mod.SettingsName), save: "editor.se
 				return at.choice(int64(at.r.Kind), at.x.wordChoice(int64(mod.KindInt), "editor.settings.type.int"),
 					at.x.wordChoice(int64(mod.KindBool), "editor.settings.type.bool"), at.x.wordChoice(int64(mod.KindChoice), "editor.settings.type.choice"))
 			}, set: setSettingType},
-			{key: "default", when: settingOf(mod.KindInt), show: func(at *settingAt) shown { return at.number(at.r.Default.Int) }, set: func(at *settingAt) error {
+			{key: "default", when: settingOf(mod.KindInt), show: func(at *settingAt) shown { return withBounds(at.number(at.r.Default.Int), at.r.Min, at.r.Max) }, set: func(at *settingAt) error {
 				n, err := settingNumber(at)
 				if err == nil && (n < at.r.Min || n > at.r.Max) {
 					err = wordErr("editor.settings.err.range", at.r.Min, at.r.Max)
@@ -39,11 +40,11 @@ var settingsRows = pageRows{files: heldFiles(mod.SettingsName), save: "editor.se
 				}
 				return err
 			}},
-			{key: "min", when: settingOf(mod.KindInt), show: func(at *settingAt) shown { return at.number(at.r.Min) }, set: func(at *settingAt) error {
+			{key: "min", when: settingOf(mod.KindInt), show: func(at *settingAt) shown { return withBounds(at.number(at.r.Min), math.MinInt64, at.r.Max) }, set: func(at *settingAt) error {
 				n, err := settingNumber(at)
 				return settingBounds(at, n, at.r.Max, err)
 			}},
-			{key: "max", when: settingOf(mod.KindInt), show: func(at *settingAt) shown { return at.number(at.r.Max) }, set: func(at *settingAt) error {
+			{key: "max", when: settingOf(mod.KindInt), show: func(at *settingAt) shown { return withBounds(at.number(at.r.Max), at.r.Min, math.MaxInt64) }, set: func(at *settingAt) error {
 				n, err := settingNumber(at)
 				return settingBounds(at, at.r.Min, n, err)
 			}},

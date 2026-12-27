@@ -13,7 +13,7 @@ import (
 	"againrom/pkg/ui"
 )
 
-// flatPageRead is read_<page>'s answer.
+// flatPageRead is read mod/<page>'s answer.
 type flatPageRead struct {
 	Page   string
 	Fields []modFieldRead
@@ -25,7 +25,7 @@ type flatPageRead struct {
 
 func (h modHarness) pageRead(t *testing.T, scope string, verbose bool) flatPageRead {
 	t.Helper()
-	r := h.must("read_"+scope, map[string]any{"verbose": verbose})
+	r := h.must("read", map[string]any{"at": "mod/" + scope, "verbose": verbose})
 	var out flatPageRead
 	if err := json.Unmarshal([]byte(r.Content[0].Text), &out); err != nil {
 		t.Fatal(err)
@@ -48,7 +48,7 @@ func pageShown(f ui.InspectionField) string {
 	return strconv.FormatInt(f.Value, 10)
 }
 
-// readMatchesPage checks read_<page> against the page's own fields: every
+// readMatchesPage checks read mod/<page> against the page's own fields: every
 // field of a row "<kind>.<n>.<rest>" stands in the row of that key as rest
 // with the value the page shows, in the page's rows and groups.
 func readMatchesPage(t *testing.T, h modHarness, scope string) flatPageRead {
@@ -69,32 +69,32 @@ func readMatchesPage(t *testing.T, h modHarness, scope string) flatPageRead {
 		seen[key] = true
 		i, ok := rows[key]
 		if !ok {
-			t.Fatalf("read_%s has no row %s: %+v", scope, key, read.Rows)
+			t.Fatalf("read mod/%s has no row %s: %+v", scope, key, read.Rows)
 		}
 		if read.Rows[i].Group != f.Group {
-			t.Fatalf("read_%s row %s is in group %q, the page shows %q", scope, key, read.Rows[i].Group, f.Group)
+			t.Fatalf("read mod/%s row %s is in group %q, the page shows %q", scope, key, read.Rows[i].Group, f.Group)
 		}
 		found := false
 		for _, g := range read.Rows[i].Fields {
 			if g.Key == field {
 				found = true
 				if g.Value != pageShown(f) {
-					t.Fatalf("read_%s %s.%s = %q, the page shows %q", scope, key, field, g.Value, pageShown(f))
+					t.Fatalf("read mod/%s %s.%s = %q, the page shows %q", scope, key, field, g.Value, pageShown(f))
 				}
 			}
 		}
 		if !found {
-			t.Fatalf("read_%s row %s has no field %s: %+v", scope, key, field, read.Rows[i].Fields)
+			t.Fatalf("read mod/%s row %s has no field %s: %+v", scope, key, field, read.Rows[i].Fields)
 		}
 	}
 	if len(seen) != len(read.Rows) || len(read.Rows) == 0 {
-		t.Fatalf("read_%s gives %d rows, the page shows %d", scope, len(read.Rows), len(seen))
+		t.Fatalf("read mod/%s gives %d rows, the page shows %d", scope, len(read.Rows), len(seen))
 	}
 	return read
 }
 
 // flatPageCase is one page's round: setup makes two rows through
-// set_mod_field, write changes both and adds one, finds is what the game's
+// set, write changes both and adds one, finds is what the game's
 // mod reader finds of it in the saved mod, and refuse is a write the page
 // refuses in words.
 type flatPageCase struct {
@@ -108,7 +108,7 @@ type flatPageCase struct {
 	// draft instead of the saved mod: the fixture install's campaign
 	// grants one companion, and its save gate refuses any other join.
 	draft string
-	// read, where set, checks read_<page> against the page instead of
+	// read, where set, checks read mod/<page> against the page instead of
 	// readMatchesPage; same is a page whose write adds no row.
 	read func(t *testing.T, h modHarness) flatPageRead
 	same bool
@@ -144,41 +144,41 @@ func (c flatPageCase) round(t *testing.T, h modHarness) {
 	s := h.edits()
 	before, steps := workspaceBytes(s.workspace), len(s.undoWorkspace)
 	rows := c.write(read)
-	h.must("write_"+c.scope, map[string]any{"rows": rows})
+	h.must("set", map[string]any{"at": "mod/" + c.scope, "rows": rows})
 	if s = h.edits(); len(s.undoWorkspace) != steps+1 {
-		t.Fatalf("write_%s took %d undo steps", c.scope, len(s.undoWorkspace)-steps)
+		t.Fatalf("set mod/%s took %d undo steps", c.scope, len(s.undoWorkspace)-steps)
 	}
 	want := len(read.Rows) + 1
 	if c.same {
 		want--
 	}
 	if got := matches(t, h); len(got.Rows) != want {
-		t.Fatalf("write_%s left %d rows, want %d", c.scope, len(got.Rows), want)
+		t.Fatalf("set mod/%s left %d rows, want %d", c.scope, len(got.Rows), want)
 	}
 	h.must("undo", map[string]any{})
 	if !bytes.Equal(before, workspaceBytes(h.edits().workspace)) {
-		t.Fatalf("one undo did not take write_%s back", c.scope)
+		t.Fatalf("one undo did not take set mod/%s back", c.scope)
 	}
-	h.must("write_"+c.scope, map[string]any{"rows": rows})
+	h.must("set", map[string]any{"at": "mod/" + c.scope, "rows": rows})
 	s = h.edits()
 	before, steps = workspaceBytes(s.workspace), len(s.undoWorkspace)
-	msg := toolError(t, h.tool("write_"+c.scope, map[string]any{"rows": c.refuse}))
+	msg := toolError(t, h.tool("set", map[string]any{"at": "mod/" + c.scope, "rows": c.refuse}))
 	if !strings.Contains(msg, c.words) {
-		t.Fatalf("write_%s refused with %q, want the page's %q", c.scope, msg, c.words)
+		t.Fatalf("set mod/%s refused with %q, want the page's %q", c.scope, msg, c.words)
 	}
 	if s = h.edits(); !bytes.Equal(before, workspaceBytes(s.workspace)) || len(s.undoWorkspace) != steps {
-		t.Fatalf("the refused write_%s changed the mod or its history", c.scope)
+		t.Fatalf("the refused set mod/%s changed the mod or its history", c.scope)
 	}
 	if c.draft != "" {
 		d, err := s.heldRows(s.workspace.Project, nil, c.draft)
 		if err != nil || !c.finds(modrt.Result{Data: d}) {
-			t.Fatalf("the mod reader does not find write_%s in the draft: %+v %v", c.scope, d, err)
+			t.Fatalf("the mod reader does not find set mod/%s in the draft: %+v %v", c.scope, d, err)
 		}
 		return
 	}
 	h.set(t, "package", "save", "")
 	if _, res := h.loaded(t); !c.finds(res) {
-		t.Fatalf("the mod reader does not find write_%s: %+v", c.scope, res.Data)
+		t.Fatalf("the mod reader does not find set mod/%s: %+v", c.scope, res.Data)
 	}
 }
 
@@ -204,8 +204,8 @@ func TestReadWriteSettingsPage(t *testing.T) {
 func TestWritePageRemovesWithoutMovingTheRowsItWrites(t *testing.T) {
 	h := modFieldsMod(t, pagesInstall)
 	adds(ui.ModSettingsScope, settingsAddKey, "", settingsAddKey, "", settingsAddKey, "")(t, h)
-	h.must("write_settings", map[string]any{"rows": []any{row("setting.1", "label.en", "Second"), row("setting.2", "label.en", "Third")}})
-	r := commandReport(t, h.must("write_settings", map[string]any{"rows": []any{
+	h.must("set", map[string]any{"at": "mod/settings", "rows": []any{row("setting.1", "label.en", "Second"), row("setting.2", "label.en", "Third")}})
+	r := commandReport(t, h.must("set", map[string]any{"at": "mod/settings", "rows": []any{
 		map[string]any{"key": "setting.0", "remove": true}, row("setting.2", "max", "7"), newRow(settingsAddKey, "", "label.en", "Fourth")}}))
 	if got := fmt.Sprint(r["rows"]); got != "[ setting.1 setting.2]" {
 		t.Fatalf("the write names its rows %s", got)
@@ -280,8 +280,13 @@ func TestReadWriteCharactersPage(t *testing.T) {
 	read := h.pageRead(t, ui.ModCharactersScope, false)
 	for _, f := range read.Rows[1].Fields {
 		if f.Key == "name.ru" && f.Value != "Гость" {
-			t.Fatalf("read_characters gives name.ru %q", f.Value)
+			t.Fatalf("read mod/characters gives name.ru %q", f.Value)
 		}
+	}
+	addCharacter(t, h.edits(), "change")
+	form := commandReport(t, h.must("read", map[string]any{"at": "mod/characters/character.3", "verbose": true}))
+	if gold := readAddressField(t, form, "gold"); gold["min"] != float64(0) || gold["max"] != float64(mod.MaxTemplateGold) {
+		t.Fatal(gold)
 	}
 }
 
@@ -302,4 +307,146 @@ func TestReadWriteCompanionsPage(t *testing.T) {
 		},
 		refuse: []any{row("join.1", "talk", "9"), row("join.0", "chapter", "0")},
 		words:  fmt.Sprintf(h.x.word("editor.companions.err.number"), 1, mod.MaxJoinNumber)}.round(t, h)
+}
+
+func TestReadDiscoversModPagesAndTheirRows(t *testing.T) {
+	h := modFieldsMod(t, pagesInstall)
+	root := commandReport(t, h.must("read", map[string]any{"at": "mod"}))
+	listed := map[string]bool{}
+	for _, address := range root["pages"].([]any) {
+		listed[address.(string)] = true
+	}
+	for _, r := range workspaceScopes {
+		if r.rows == nil {
+			continue
+		}
+		name := "mod/" + ui.ModPageName(r.scope)
+		if !listed[name] {
+			t.Errorf("missing %s", name)
+			continue
+		}
+		got := commandReport(t, h.must("read", map[string]any{"at": name, "verbose": true}))
+		if got["fields"] == nil || got["rows"] == nil || got["schemas"] == nil || got["help"] == nil {
+			t.Fatalf("%s has no page form", name)
+		}
+		for _, v := range got["rows"].([]any) {
+			row := v.(map[string]any)
+			if !strings.HasPrefix(row["at"].(string), name+"/") {
+				t.Fatal(row["at"])
+			}
+			for _, value := range row["fields"].([]any) {
+				f := value.(map[string]any)
+				if f["kind"] == nil || f["value"] == nil || f["writable"] == nil || f["enabled"] == nil {
+					t.Fatalf("%s field %v", name, f)
+				}
+			}
+		}
+	}
+	if msg := toolError(t, h.tool("read", map[string]any{"at": "mod/settngs"})); !strings.Contains(msg, "mod/settings") {
+		t.Fatal(msg)
+	}
+}
+
+func TestSetRowMatchesWindowAndPreviewLeavesHistoryAlone(t *testing.T) {
+	h, window := modFieldsMod(t, pagesInstall), modFieldsMod(t, pagesInstall)
+	const page = "mod/settings"
+	const at = page + "/setting.0"
+	h.must("set", map[string]any{"at": page, "fields": map[string]string{settingsAddKey: ""}})
+	win := window.edits()
+	if _, err := win.SetWorkspaceField(ui.ModSettingsScope, settingsAddKey, ""); err != nil {
+		t.Fatal(err)
+	}
+	before, steps := workspaceBytes(h.edits().workspace), len(h.edits().undoWorkspace)
+	preview := commandReport(t, h.must("read", map[string]any{"at": at, "values": map[string]int{"max": 6}, "verbose": true}))
+	found := false
+	for _, value := range preview["fields"].([]any) {
+		f := value.(map[string]any)
+		if f["key"] == "default" {
+			found = f["min"] == float64(0) && f["max"] == float64(6) && f["writable"] == true
+		}
+	}
+	if !found || !bytes.Equal(before, workspaceBytes(h.edits().workspace)) || len(h.edits().undoWorkspace) != steps {
+		t.Fatalf("preview %v", preview)
+	}
+	pageRefuses(t, h, ui.ModSettingsScope, at, []any{row("setting.0", "max", "6"), row("setting.8", "max", "2")})
+	values := []map[string]string{}
+	for _, kv := range [][2]string{{"label.en", "Speed"}, {"max", "6"}, {"default", "5"}, {"type", "2"}, {"default", "second"}} {
+		values = append(values, map[string]string{"key": kv[0], "value": kv[1]})
+		v := kv[1]
+		if v == "second" {
+			v = "1"
+		}
+		if _, err := win.SetWorkspaceField(ui.ModSettingsScope, "setting.0."+kv[0], v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result := commandReport(t, h.must("set", map[string]any{"at": at, "fields": values}))
+	got, want := h.edits().workspace.Project.Files[mod.SettingsName], win.workspace.Project.Files[mod.SettingsName]
+	if len(got) == 0 || !bytes.Equal(got, want) || len(h.edits().undoWorkspace) != steps+1 || fmt.Sprint(result["addresses"]) != "["+at+"]" {
+		t.Fatalf("set %s, window %s, result %v", got, want, result)
+	}
+	h.must("undo", map[string]any{})
+	if !bytes.Equal(before, workspaceBytes(h.edits().workspace)) {
+		t.Fatal("one undo did not restore the page")
+	}
+}
+
+func readAddressField(t *testing.T, form map[string]any, key string) map[string]any {
+	t.Helper()
+	for _, v := range form["fields"].([]any) {
+		if f := v.(map[string]any); f["key"] == key {
+			return f
+		}
+	}
+	t.Fatalf("no %s on %v", key, form["at"])
+	return nil
+}
+
+func TestRowWriteKeepsTheFocusedText(t *testing.T) {
+	h := modFieldsMod(t, pagesInstall)
+	adds(ui.ModSettingsScope, settingsAddKey, "", settingsAddKey, "")(t, h)
+	h.must("mod_page", map[string]any{"name": "settings"})
+	if !h.e.FocusModField("setting.0.label.en") {
+		t.Fatal("no label")
+	}
+	h.e.TextInput("Draft")
+	focus, from, to := h.e.FieldFocus()
+	pageRefuses(t, h, ui.ModSettingsScope, "finish the current field", []any{row("setting.1", "max", "6")})
+	if i, a, b := h.e.FieldFocus(); i < 0 || i != focus || a != from || b != to {
+		t.Fatal("focus or caret moved")
+	}
+	if err := h.e.Key("enter"); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := h.value(t, ui.ModSettingsScope, "setting.0.label.en"); !strings.Contains(v, "Draft") {
+		t.Fatalf("lost typed text: %q", v)
+	}
+}
+
+func TestAdjustmentRowUsesTheSelectedMissionDraft(t *testing.T) {
+	f, e := workspaceFixture(t)
+	withInstallTable(f.x)
+	charactersInstall(t, f.x, "en")
+	dir := adjustmentMod(t, e, simpleAdjustmentMissions)
+	if err := workspaceField(e, "package", 0, dir); err != nil {
+		t.Fatal(err)
+	}
+	tool, must := editorMCP(t, e)
+	h := modHarness{e: e, x: f.x, tool: tool, must: must}
+	const key = "adjust.monk.0"
+	const at = "mod/adjustments/" + key
+	before := workspaceBytes(h.edits().workspace)
+	preview := commandReport(t, must("read", map[string]any{"at": at, "values": map[string]int{"body": 46}}))
+	if readAddressField(t, preview, "body")["value"] != "46" || !bytes.Equal(before, workspaceBytes(h.edits().workspace)) {
+		t.Fatalf("body preview %v", preview)
+	}
+	pageRefuses(t, h, ui.ModAdjustmentsScope, "remove", []any{map[string]any{"key": key, "remove": true}})
+	result := pageWrite(t, h, ui.ModAdjustmentsScope, []any{row(key, "armour", "1", "armour0", "0")})
+	if fmt.Sprint(result["addresses"]) != "["+at+"]" {
+		t.Fatalf("addresses %v", result["addresses"])
+	}
+	live := commandReport(t, must("read", map[string]any{"at": at}))
+	if readAddressField(t, live, "armour0")["value"] != "0" {
+		t.Fatal("missing override")
+	}
 }

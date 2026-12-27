@@ -958,9 +958,9 @@ func townText(what, stated string, limit int, of func(e *town.Entry) (key, plain
 func townPoint(key string, of func(p *image.Point) *int) fieldRow[townRow] {
 	return fieldRow[townRow]{key: key, word: "map" + key, help: "map.hint", show: func(at *townAt) shown {
 		if p, _, ok := at.r.now.MapPoint.Stated(); ok {
-			return at.number(int64(*of(&p)))
+			return withBounds(at.number(int64(*of(&p))), 0, math.MaxInt)
 		}
-		return at.typed("")
+		return withBounds(at.typed(""), 0, math.MaxInt)
 	}, set: func(at *townAt) error {
 		if at.value == "" {
 			// One emptied number never takes the point the record states
@@ -1134,11 +1134,8 @@ func townOfferRows() []fieldRow[townOffer] {
 		return at.action()
 	}, set: dropOffer})
 	for i := range rows {
-		switch {
-		case rows[i].key == "more":
+		if rows[i].key == "more" {
 			rows[i].set = moreOffer
-		case rows[i].key == "talkopen":
-			rows[i].set = func(*offerAt) error { return nil }
 		}
 		if show := rows[i].show; show != nil {
 			rows[i].show = func(at *offerAt) shown {

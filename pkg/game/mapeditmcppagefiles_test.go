@@ -34,16 +34,20 @@ func TestReadWriteFilesPage(t *testing.T) {
 	h.set(t, scope, importKey("en", filesText), text)
 	read := nestedReadShowsPage(t, h, scope)
 	heldText := "held.files/en/" + filesText
+	escaped := "mod/files/" + strings.ReplaceAll(heldText, "/", "~1")
+	if got := commandReport(t, h.must("read", map[string]any{"at": escaped})); got["key"] != heldText {
+		t.Fatalf("escaped path %s gives %v", escaped, got)
+	}
 	for _, key := range []string{"install." + filesPicture, "install." + filesText, "install." + filesSound, heldText} {
 		if _, ok := read.rows[key]; !ok {
-			t.Fatalf("read_files has no row %s: %v", key, slices.Sorted(maps.Keys(read.rows)))
+			t.Fatalf("read mod/files has no row %s: %v", key, slices.Sorted(maps.Keys(read.rows)))
 		}
 	}
 	if read.rows["install."+filesPicture].Group != filesPicture || read.value(t, heldText, "drop") != "" {
-		t.Fatalf("read_files rows: %+v", read.Rows)
+		t.Fatalf("read mod/files rows: %+v", read.Rows)
 	}
 
-	r := h.must("read_files", map[string]any{"filter": ".WAV"})
+	r := h.must("read", map[string]any{"at": "mod/files", "filter": ".WAV"})
 	var filtered nestedPageRead
 	if err := json.Unmarshal([]byte(r.Content[0].Text), &filtered); err != nil {
 		t.Fatal(err)
@@ -53,12 +57,12 @@ func TestReadWriteFilesPage(t *testing.T) {
 		keys = append(keys, row.Key)
 	}
 	if !slices.Equal(keys, []string{heldText, "install." + filesSound}) {
-		t.Fatalf("read_files filter .WAV gives rows %v", keys)
+		t.Fatalf("read mod/files filter .WAV gives rows %v", keys)
 	}
 	if _, ok := filesField(h.edits(), importKey("common", filesPicture)); ok {
 		t.Fatal("the page does not show the filter the read set")
 	}
-	h.must("read_files", map[string]any{"filter": ""})
+	h.must("read", map[string]any{"at": "mod/files", "filter": ""})
 
 	picture, _ := assetFile(t, "a.bmp", filesBMP(4, 3))
 	w := pageWrite(t, h, scope, []any{row("install."+filesPicture, "common", picture), map[string]any{"key": heldText, "remove": true}})

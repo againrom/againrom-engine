@@ -21,9 +21,10 @@ const (
 	ItemThing // [[thing]]: a finished thing, one tier and material of a row
 )
 
-// maxCastPower is the most power a [[thing]]'s spell has: the item panel and
+// MaxCastPower is the most power a [[thing]]'s spell has: the item panel and
 // the character file hold one byte of it.
-const maxCastPower = 255
+const MaxCastPower = 255
+const MaxCastChance = 100
 
 // itemKind is what the reader knows of one kind; strict refuses an empty
 // string.
@@ -77,9 +78,9 @@ func (r *ItemRow) thingField(p tomlPair, str func() (string, error), bad func(in
 		r.SpellLine = p.line
 		r.Spell, err = str()
 	case "power":
-		r.Power = num(maxCastPower)
+		r.Power = num(MaxCastPower)
 	case "chance":
-		r.Chance = num(100)
+		r.Chance = num(MaxCastChance)
 	case "price":
 		r.Price = num(maxItemPrice)
 	case "number":

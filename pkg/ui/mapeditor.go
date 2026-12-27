@@ -200,6 +200,9 @@ type InspectionSlot struct {
 
 // InspectionField is one control or derived read-only block of a record.
 type InspectionField struct {
+	ByteBounds *[2]int   `json:"-"`
+	Bounds     *[2]int64 `json:"-"`
+	WindowOnly bool      `json:"-"`
 	// Note marks a read-only text field as a note of that kind: the window
 	// shows it in its page's notes block, not as a row.
 	Note            NoteKind

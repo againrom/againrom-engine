@@ -29,26 +29,35 @@ type windowControl struct {
 	rect     image.Rectangle
 }
 
-// windowFieldState is one field as state and mod_fields report it. The
-// fields after Focus are mod_fields' alone: the row (group) the field stands
+// windowFieldState is one field as state and read report it. The
+// read command also reports the row (group) the field stands
 // in, the row whose button it is (of), its help, the file extensions a value
 // names (pick), and its choices.
 type windowFieldState struct {
-	Key     string              `json:"key"`
-	Label   string              `json:"label,omitempty"`
-	Kind    string              `json:"kind"`
-	Value   string              `json:"value"`
-	Choice  string              `json:"choice,omitempty"`
-	Enabled bool                `json:"enabled"`
-	Focus   bool                `json:"focus,omitempty"`
-	Group   string              `json:"group,omitempty"`
-	Of      string              `json:"of,omitempty"`
-	Help    string              `json:"help,omitempty"`
-	Pick    []string            `json:"pick,omitempty"`
-	Choices []windowChoiceState `json:"choices,omitempty"`
+	MinBytes   int                 `json:"min_bytes,omitempty"`
+	MaxBytes   int                 `json:"max_bytes,omitempty"`
+	WindowOnly bool                `json:"window_only,omitempty"`
+	Writable   bool                `json:"writable"`
+	Min        *int64              `json:"min,omitempty"`
+	Max        *int64              `json:"max,omitempty"`
+	Inherit    bool                `json:"inherit,omitempty"`
+	Default    *string             `json:"default,omitempty"`
+	Absent     *int64              `json:"absent,omitempty"`
+	Key        string              `json:"key"`
+	Label      string              `json:"label,omitempty"`
+	Kind       string              `json:"kind"`
+	Value      string              `json:"value"`
+	Choice     string              `json:"choice,omitempty"`
+	Enabled    bool                `json:"enabled"`
+	Focus      bool                `json:"focus,omitempty"`
+	Group      string              `json:"group,omitempty"`
+	Of         string              `json:"of,omitempty"`
+	Help       string              `json:"help,omitempty"`
+	Pick       []string            `json:"pick,omitempty"`
+	Choices    []windowChoiceState `json:"choices,omitempty"`
 }
 
-// windowChoiceState is one choice of a field: the value set_mod_field takes,
+// windowChoiceState is one choice of a field: the value set takes,
 // its label, its name in the game's files, and whether the field shows it but refuses it.
 type windowChoiceState struct {
 	Value int64  `json:"value"`
@@ -57,10 +66,33 @@ type windowChoiceState struct {
 	Shut  bool   `json:"shut,omitempty"`
 }
 
-// fieldState is field f, named key, as state and mod_fields report it, its
-// input holding value; page adds what mod_fields reports of a page's field.
+func writableField(f InspectionField) bool {
+	return !f.ReadOnly && !f.WindowOnly && !(f.Action && f.Of != "" && f.Key == f.Of+modChoose)
+}
+
+// fieldState is field f, named key, as state and read report it, its
+// input holding value; page adds what read reports of a page's field.
 func (e *MapEditor) fieldState(f InspectionField, key, value string, page bool) windowFieldState {
 	s := windowFieldState{Key: key, Label: e.mcpDisplay(f.Label), Kind: fieldKind(f), Value: e.mcpDisplay(value), Enabled: !f.ReadOnly}
+	dialogue := f.Action && f.Dialogue.Name != ""
+	s.WindowOnly = f.WindowOnly || dialogue
+	s.Writable = writableField(f) && (!dialogue || e.shownDialogue(e.modFieldScope(), f.Key) >= 0)
+	if f.Bounds != nil {
+		s.Min, s.Max = &f.Bounds[0], &f.Bounds[1]
+		if s.Kind == "text" {
+			s.Kind = "number"
+		}
+	}
+	if f.ByteBounds != nil {
+		s.MinBytes, s.MaxBytes = f.ByteBounds[0], f.ByteBounds[1]
+	}
+	if f.Inherit || f.Text && f.Inherited != "" {
+		value := e.mcpDisplay(f.Inherited)
+		s.Inherit, s.Default = true, &value
+		if !f.Text {
+			s.Absent = &f.Absent
+		}
+	}
 	if s.Kind == "choice" {
 		for _, c := range f.Choices {
 			if strconv.FormatInt(c.Value, 10) == strings.TrimSpace(s.Value) {

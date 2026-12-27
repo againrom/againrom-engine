@@ -358,7 +358,7 @@ func templateRows() []fieldRow[mod.CharacterRow] {
 	changes := func(r *mod.CharacterRow) bool { return r.Target != "" }
 	number := func(key, word, help string, most int64, of func(r *mod.CharacterRow) *int32) fieldRow[mod.CharacterRow] {
 		return fieldRow[mod.CharacterRow]{key: key, word: word, help: help, when: changes,
-			show: func(at *characterAt) shown { return at.choice(int64(*of(at.r))) },
+			show: func(at *characterAt) shown { return withBounds(at.choice(int64(*of(at.r))), 0, most) },
 			set: templateSetter(func(at *characterAt) error {
 				n, err := strconv.ParseInt(at.value, 10, 64)
 				if err != nil || n < 0 || n > most {

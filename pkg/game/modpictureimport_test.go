@@ -26,18 +26,21 @@ func TestPageWriteOverAHeldPictureAsksThenReplaces(t *testing.T) {
 	heldText, rel := "held.files/en/"+filesText, "files/common/"+filesPicture
 	rows := []any{row("install."+filesPicture, "common", again), map[string]any{"key": heldText, "remove": true}}
 
-	noQuestion := toolError(t, h.tool("write_files", map[string]any{"rows": rows, "confirmed": true}))
+	noQuestion := toolError(t, h.tool("set", map[string]any{"at": "mod/files", "rows": rows, "confirmed": true}))
 	if !strings.Contains(noQuestion, h.x.word("editor.mod.noquestion")) {
 		t.Fatalf("a confirmed write with no question was refused with %q", noQuestion)
 	}
 	pageRefuses(t, h, scope, rel, rows)
+	if msg := toolError(t, h.tool("set", map[string]any{"at": "mod/files", "rows": rows[:1], "confirmed": true})); !strings.Contains(msg, h.x.word("editor.mod.noquestion")) {
+		t.Fatalf("a different batch answered the question: %s", msg)
+	}
 	if bytes.Equal(h.edits().workspace.Project.Files[rel], bytesB) {
 		t.Fatal("the write that asked replaced the file")
 	}
 
 	s := h.edits()
 	steps := len(s.undoWorkspace)
-	h.must("write_files", map[string]any{"rows": rows, "confirmed": true})
+	h.must("set", map[string]any{"at": "mod/files", "rows": rows, "confirmed": true})
 	s = h.edits()
 	if len(s.undoWorkspace) != steps+1 {
 		t.Fatalf("the answered write took %d undo steps", len(s.undoWorkspace)-steps)
@@ -49,7 +52,7 @@ func TestPageWriteOverAHeldPictureAsksThenReplaces(t *testing.T) {
 	if bytes.Equal(h.edits().workspace.Project.Files[rel], bytesB) || h.edits().workspace.Project.Files["files/en/"+filesText] == nil {
 		t.Fatal("one undo did not take the picture and the page's other row back")
 	}
-	again2 := toolError(t, h.tool("write_files", map[string]any{"rows": rows, "confirmed": true}))
+	again2 := toolError(t, h.tool("set", map[string]any{"at": "mod/files", "rows": rows, "confirmed": true}))
 	if !strings.Contains(again2, h.x.word("editor.mod.noquestion")) {
 		t.Fatalf("the answer was taken twice: %q", again2)
 	}
@@ -82,5 +85,39 @@ func TestTerrainGroundOverHeldStripsAsks(t *testing.T) {
 	}
 	if got := s.workspace.Project.Files[modStripFile(13, 0)]; len(got) < 5 || bytes.Equal(got, []byte("held")) {
 		t.Fatalf("the answer left the strip as %d bytes", len(got))
+	}
+}
+
+func TestRowReplacementNamesBothFilesBeforeConfirmation(t *testing.T) {
+	h := filesMod(t)
+	first, _ := assetFile(t, "first.txt", []byte("Original"))
+	for _, lang := range []string{"common", "en"} {
+		h.set(t, ui.ModFilesScope, importKey(lang, filesText), first)
+	}
+	common, _ := assetFile(t, "common.txt", []byte("Common"))
+	en, _ := assetFile(t, "english.txt", []byte("English"))
+	args := map[string]any{"at": "mod/files", "rows": []any{row("install."+filesText, "common", common, "en", en)}}
+	before := workspaceBytes(h.edits().workspace)
+	question := toolError(t, h.tool("set", args))
+	for _, path := range []string{"files/common/" + filesText, "files/en/" + filesText} {
+		if !strings.Contains(question, path) {
+			t.Fatalf("missing %s in %q", path, question)
+		}
+	}
+	toolError(t, h.tool("set", map[string]any{"at": "mod/package", "fields": map[string]string{ui.ModAssetReplaceKey: "confirmed"}}))
+	toolError(t, h.tool("import_mod_asset", map[string]any{"confirmed": true}))
+	toolError(t, h.tool("set", map[string]any{"at": "tabs/0/mod/files", "rows": args["rows"], "confirmed": true}))
+	if !bytes.Equal(before, workspaceBytes(h.edits().workspace)) {
+		t.Fatal("a different command replaced files")
+	}
+	args["confirmed"] = true
+	h.must("set", args)
+	files := h.edits().workspace.Project.Files
+	if string(files["files/common/"+filesText]) != "Common" || string(files["files/en/"+filesText]) != "English" {
+		t.Fatal("the matching answer did not replace both files")
+	}
+	h.must("undo", map[string]any{})
+	if !bytes.Equal(before, workspaceBytes(h.edits().workspace)) {
+		t.Fatal("one undo did not restore both files")
 	}
 }

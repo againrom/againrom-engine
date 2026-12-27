@@ -710,6 +710,9 @@ func (s *mapInspectionEdits) recordFields(kind ui.RecordKind, k mapedit.Kind, in
 			continue
 		}
 		row := ui.InspectionField{Key: f.Key, Label: f.Label, Text: f.Text != nil, Toward: f.Toward, ValueWidth: fieldValueWidth(f), ReadOnly: f.ReadOnly, CellPair: f.CellPair, CellOwn: f.CellOwn}
+		if f.Text == nil {
+			row.Bounds = &[2]int64{f.Min, f.Max}
+		}
 		locked = locked || f.ReadOnly
 		if strings.HasPrefix(f.Label, "editor.") {
 			row.Label = fieldWordLabel(s.inspector, f.Key, f.Label)

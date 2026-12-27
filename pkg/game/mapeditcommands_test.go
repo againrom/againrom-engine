@@ -568,6 +568,7 @@ func TestMapEditorCommandsRefuseZeroInAnInheritingField(t *testing.T) {
 		{"set_field", map[string]any{"kind": "Unit", "index": 0, "key": "body", "value": 0}},
 		{"set_fields", map[string]any{"kind": "Unit", "index": 0, "fields": zero}},
 		{"set_object", map[string]any{"kind": "Unit", "index": 0, "fields": zero}},
+		{"set", map[string]any{"at": "Unit/0", "fields": map[string]int{"body": 0}}},
 	} {
 		_, m := openAuthoring(t)
 		tool, must := editorMCP(t, m)

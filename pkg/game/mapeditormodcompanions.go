@@ -175,7 +175,7 @@ func joinRecords(head func(at *joinAt) string, first ...fieldRow[mod.CompanionJo
 // name, where the install's campaign has any.
 func (at *fieldAt) joinNumber(v int, vals []int, name func(int) string) shown {
 	if len(vals) == 0 {
-		return at.number(int64(v))
+		return withBounds(at.number(int64(v)), 1, mod.MaxJoinNumber)
 	}
 	return at.choice(int64(v), at.x.joinChoices(vals, v, name)...)
 }

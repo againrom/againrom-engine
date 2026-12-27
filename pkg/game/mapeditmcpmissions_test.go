@@ -307,8 +307,8 @@ func TestRemoveMissionAsksBeforeItActs(t *testing.T) {
 	}
 	// W's own answer, the confirm button's key, acts on the asked mission,
 	// not on the chosen row.
-	must("set_mod_field", map[string]any{"scope": "package", "key": "remove", "value": "confirmed"})
-	removed("set_mod_field")
+	must("set", map[string]any{"at": "mod/package", "fields": map[string]any{"remove": "confirmed"}})
+	removed("set")
 	must("undo", map[string]any{})
 	if !bytes.Equal(before, workspaceBytes(s.workspace)) {
 		t.Fatal("undo did not bring the removed row back")

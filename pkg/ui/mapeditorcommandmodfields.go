@@ -2,14 +2,13 @@ package ui
 
 import (
 	"againrom/pkg/words"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 )
 
-// mod_fields and set_mod_field read and set the fields of a scope of the mod
+// read and set use the fields of a scope of the mod
 // window (W) through the seam W itself works through: WorkspaceFields gives a
 // scope's fields, and a set goes W's field route (modSetField, then the
 // command table's set of a workspace field). A scope's buttons are its
@@ -17,7 +16,7 @@ import (
 // Maps page, the folder a leave drops changes for, the graph's picks.
 
 // modButtonState is a control of a scope that is no field: the key and value
-// set_mod_field takes, its caption, the row it stands on and its help. A
+// set takes, its caption, the row it stands on and its help. A
 // button with choices asks one first: its value is the chosen number, a bar
 // and value, as "N|value".
 type modButtonState struct {
@@ -71,7 +70,7 @@ func (e *MapEditor) modScope(scope string) (modScopeView, error) {
 			v.buttons = append(v.buttons, b)
 		}
 	}
-	if len(v.fields) == 0 && len(v.buttons) == 0 && !e.modScopePageShown(scope) {
+	if len(v.fields) == 0 && len(v.buttons) == 0 && !e.modScopePageShown(scope) && !workspaceHolds(host, scope) {
 		return v, words.Refuse("editor.refusal.mod_window_shows_nothing", scope)
 	}
 	return v, nil
@@ -155,32 +154,6 @@ func (e *MapEditor) fieldStates(fields []InspectionField, verbose bool) ([]windo
 	return out, omitted
 }
 
-func (e *MapEditor) readModFields(raw json.RawMessage) (any, error) {
-	a, err := decodeArgs[struct {
-		Scope   string
-		Verbose bool
-	}](raw, editorCommandArgs("mod_fields"))
-	if err != nil {
-		return nil, err
-	}
-	v, err := e.modScope(a.Scope)
-	if err != nil {
-		return nil, err
-	}
-	fields, omitted := e.fieldStates(v.fields, a.Verbose)
-	out := map[string]any{"scope": a.Scope, "fields": fields}
-	if len(v.buttons) > 0 {
-		out["buttons"] = v.buttons
-	}
-	if len(omitted) > 0 {
-		out["choices_omitted"] = omitted
-	}
-	if _, ok := e.modPending(); ok {
-		out["asks"] = e.modAsks("")
-	}
-	return out, nil
-}
-
 type modQuestion struct{ text, key, caption string }
 
 func (e *MapEditor) modDirty() bool {
@@ -203,13 +176,21 @@ func (e *MapEditor) modPending() (modQuestion, bool) {
 }
 
 // modAsks is the question W asks before an edit: its text, and the key and
-// value set_mod_field answers it with in scope; Back is any other call. A
+// value set answers it with in scope; Back is any other call. A
 // question of the mission tools names its mission, which the tool's
 // confirmed answers.
 func (e *MapEditor) modAsks(scope string) map[string]any {
 	q, _ := e.modPending()
 	out := map[string]any{"question": e.mcpDisplay(q.text), "key": q.key, "value": "confirmed", "caption": e.mcpDisplay(q.caption)}
-	if scope != "" {
+	if e.modConfirm != "" && len(e.modConfirmRows) > 0 {
+		delete(out, "key")
+		delete(out, "value")
+		if e.modConfirmScope != "" {
+			out["at"], out["confirmed"] = e.modConfirmScope, true
+		} else {
+			out["tool"], out["replace"] = "import_mod_rows", true
+		}
+	} else if scope != "" {
 		out["scope"] = scope
 	}
 	if e.modConfirm != "" && e.modConfirmMission != "" {
@@ -226,7 +207,7 @@ type modAnswer struct {
 }
 
 var modAnswers = map[string]modAnswer{
-	"set_mod_field":    {},
+	"set":              {},
 	"remove_mission":   {keys: []string{"remove"}, mission: true},
 	"publish_mod":      {keys: []string{"publish-save", "publish-replace"}},
 	"import_mod_asset": {keys: []string{ModAssetReplaceKey}},
@@ -234,10 +215,14 @@ var modAnswers = map[string]modAnswer{
 
 // confirmedFor reports that W asks a question tool answers; the leave
 // question is answered in the package scope only.
-func (e *MapEditor) confirmedFor(tool, scope, key, mission string) bool {
+func (e *MapEditor) confirmedFor(tool, scope, key, mission string, rows ...ModPageRow) bool {
 	q, ok := e.modPending()
 	if !ok {
 		return false
+	}
+	if len(rows) > 0 || e.modConfirm != "" && len(e.modConfirmRows) > 0 {
+		return tool == "set" && len(rows) > 0 && e.modConfirm == ModAssetReplaceKey &&
+			scope != "" && e.modConfirmScope == scope && slices.EqualFunc(rows, e.modConfirmRows, samePageRow)
 	}
 	a := modAnswers[tool]
 	if a.keys == nil && key != q.key || a.keys != nil && !slices.Contains(a.keys, q.key) {
@@ -249,20 +234,21 @@ func (e *MapEditor) confirmedFor(tool, scope, key, mission string) bool {
 	return e.modConfirm != "" || scope == "package"
 }
 
-func (e *MapEditor) decodeSetModField(raw json.RawMessage) (mapField, error) {
-	a, err := decodeArgs[mapField](raw, editorCommandArgs("set_mod_field"))
-	if err != nil {
-		return a, err
-	}
+func (e *MapEditor) admitControl(a mapField) (mapField, error) {
 	v, err := e.modScope(a.Scope)
 	if err != nil {
 		return a, err
 	}
 	answer := a.Value == "confirmed"
-	if answer && e.confirmedFor("set_mod_field", a.Scope, a.Key, "") {
-		return a, nil
-	}
 	noQuestion := words.Refuse("editor.mod.noquestion")
+	if answer {
+		if e.confirmedFor("set", a.Scope, a.Key, "") {
+			return a, nil
+		}
+		if e.modConfirm != "" && a.Key == e.modConfirm {
+			return a, noQuestion
+		}
+	}
 	if i := slices.IndexFunc(v.fields, func(f InspectionField) bool { return f.Key == a.Key }); i >= 0 {
 		a.Value, err = e.admitModField(v.fields[i], a.Scope, a.Key, a.Value)
 		return a, err
@@ -283,7 +269,7 @@ func (e *MapEditor) decodeSetModField(raw json.RawMessage) (mapField, error) {
 }
 
 // admitModField is the one check of a value an MCP call gives field f of W,
-// keyed key on scope, for set_mod_field and write_<page>: a line takes no
+// for both controls and rows. A line takes no
 // value, an action answered confirmed has no question to answer, the folder
 // window's action needs a person, and a choice is given by its number or
 // label (modChoiceValue). An empty value in a file pick goes to the page as
@@ -291,6 +277,8 @@ func (e *MapEditor) decodeSetModField(raw json.RawMessage) (mapField, error) {
 // It answers the value the page takes.
 func (e *MapEditor) admitModField(f InspectionField, scope, key, value string) (string, error) {
 	switch {
+	case f.WindowOnly || f.Action && f.Dialogue.Name != "" && e.shownDialogue(scope, key) < 0:
+		return value, words.Refuse("editor.refusal.show_scope_use_control", scope, key)
 	case f.ReadOnly:
 		return value, words.Refuse("editor.refusal.field_line_page_shows", scope, key)
 	case f.Action && value == "confirmed":
@@ -332,7 +320,7 @@ func (e *MapEditor) fieldChoice(f InspectionField, value string) (int, error) {
 
 // cutChoices drops the choices of a field over recordChoicesShown unless
 // verbose, answering how many it dropped: the one cut of the MCP reads
-// (record, mod_fields, read_<page>).
+// (record, read, read).
 func cutChoices[T any](choices *[]T, verbose bool) int {
 	n := len(*choices)
 	if verbose || n <= recordChoicesShown {
@@ -342,6 +330,13 @@ func cutChoices[T any](choices *[]T, verbose bool) int {
 	return n
 }
 
+func (e *MapEditor) checkModInput() error {
+	if e.windowDraft() || e.objectTyping() && e.objectDirty() {
+		return words.Refuse("editor.refusal.finish_current_field")
+	}
+	return nil
+}
+
 // commandSetModField sets a field of a scope of W, or presses its action
 // field or button, through W's field route; W opens when it is not shown. A
 // question W asks, the leave question included, is the result's asks.
@@ -349,6 +344,9 @@ func (e *MapEditor) commandSetModField(f mapField) (editorChange, error) {
 	typing := e.objectTyping()
 	if e.modLeavePending() && !(f.Scope == "package" && f.Key == "folder-open" && f.Value == "confirmed") {
 		return editorChange{}, e.mcpBusy()
+	}
+	if err := e.checkModInput(); err != nil {
+		return editorChange{}, err
 	}
 	if err := e.openModWindow(); err != nil {
 		return editorChange{}, err

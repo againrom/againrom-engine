@@ -79,14 +79,18 @@ var structuresRows = pageRows{files: heldFiles(mod.StructuresFile), save: "edito
 			{key: "size", show: func(at *structureRowAt) shown {
 				return at.line(ui.NoteNone, fmt.Sprintf(at.label(), at.r.Width, at.r.Rows()))
 			}},
-			{key: "height", show: func(at *structureRowAt) shown { return at.number(int64(at.r.Height)) }, set: structureNumber(1, (*mod.Structure).Rows, func(r *mod.Structure, n int) error {
+			{key: "height", show: func(at *structureRowAt) shown {
+				return withBounds(at.number(int64(at.r.Height)), 1, int64(min(at.r.Rows(), mod.MaxStructureCells/max(1, at.r.Width))))
+			}, set: structureNumber(1, (*mod.Structure).Rows, func(r *mod.Structure, n int) error {
 				if n*r.Width > mod.MaxStructureCells {
 					return wordErr("editor.structures.err.cells", r.Width*n, mod.MaxStructureCells)
 				}
 				r.Height = n
 				return nil
 			})},
-			{key: "health", show: func(at *structureRowAt) shown { return at.number(int64(at.r.Health)) }, set: structureNumber(0, func(*mod.Structure) int { return mod.MaxStructureHealth }, func(r *mod.Structure, n int) error {
+			{key: "health", show: func(at *structureRowAt) shown {
+				return withBounds(at.number(int64(at.r.Health)), 0, mod.MaxStructureHealth)
+			}, set: structureNumber(0, func(*mod.Structure) int { return mod.MaxStructureHealth }, func(r *mod.Structure, n int) error {
 				r.Health = n
 				return nil
 			})},
@@ -568,10 +572,8 @@ func namesStructurePicture(rows []mod.Structure, pic string) bool {
 // removeStructure takes the class out. A removal of a class a map places, or
 // of one that moves the number of a class a map places, is asked first.
 func removeStructure(at *structureRowAt) error {
-	if !at.k.replace {
-		if ask := at.s.structureRemoveAsk(at.d.Structures, at.i); ask != nil {
-			return ask
-		}
+	if err := at.k.question(at.s.structureRemoveAsk(at.d.Structures, at.i)); err != nil {
+		return err
 	}
 	pics := []string{at.r.Picture, at.r.Destroyed, at.r.InfoPicture}
 	err := removeRecord(at)

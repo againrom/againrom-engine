@@ -767,7 +767,7 @@ func cellNumberRows() []fieldRow[gridCell] {
 			if v, ok := at.r.rec.Number(k.Key); ok {
 				text = strconv.Itoa(int(v))
 			}
-			f := at.typed(text)
+			f := withBounds(at.typed(text), 0, k.Max)
 			f[0].Meaning = fmt.Sprintf(at.x.word("editor.items.pair.number.help"), k.Max)
 			return f
 		}, set: func(at *gridCellAt) error {

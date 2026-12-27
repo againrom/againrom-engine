@@ -26,7 +26,9 @@ var globalsRows = pageRows{files: heldFiles(mod.GlobalsFile), save: "editor.glob
 		rows: []fieldRow[mod.Global]{
 			{key: "name", show: func(at *globalAt) shown { return at.typed(at.r.Name) }, set: setGlobalName},
 			{key: "id", show: func(at *globalAt) shown { return at.line(ui.NoteNone, fmt.Sprintf(at.label(), at.r.ID)) }},
-			{key: "initial", show: func(at *globalAt) shown { return at.number(int64(at.r.Initial)) }, set: func(at *globalAt) error {
+			{key: "initial", show: func(at *globalAt) shown {
+				return withBounds(at.number(int64(at.r.Initial)), math.MinInt32, math.MaxInt32)
+			}, set: func(at *globalAt) error {
 				n, err := at.whole(math.MinInt32, math.MaxInt32, wordErr("editor.globals.err.initial", math.MinInt32, math.MaxInt32))
 				if err == nil {
 					at.r.Initial = int32(n)

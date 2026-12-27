@@ -87,6 +87,8 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] Editor clients now use read and set for every mod page. Refresh the tool list and update scripts that used the old page commands.
+- [BASE] Read a row by its address to see choices and preview changes. Edit several rows together and undo them in one step.
 - [BASE] Custom buildings such as types 290 and 291 still look like shops, but no longer sell goods.
 - [BASE] Closing the last map keeps unsaved changes to the mod in the mod window.
 - [BASE] Switching off the MCP server closes its connection window and hides the old address and token.

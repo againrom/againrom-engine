@@ -3,6 +3,7 @@ package game
 import (
 	"cmp"
 	"errors"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -345,6 +346,25 @@ func (s *mapInspectionEdits) ModPageFields(scope string) ([]ui.InspectionField, 
 // row's picks give choices at their edit (pickedChoice).
 func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow, replace bool) (_ []string, _ *ui.InspectionDocument, said error) {
 	defer s.worded(&said)
+	return s.writeModPage(scope, rows, replace, nil)
+}
+
+func (s *mapInspectionEdits) PreviewModRow(scope string, row ui.ModPageRow) (_ []ui.InspectionField, _ []ui.ModRowKind, _ string, said error) {
+	defer s.worded(&said)
+	if err := s.prepareWorkspace(); err != nil {
+		return nil, nil, "", err
+	}
+	w := cloneWorkspace(s.workspace)
+	trial := s.editsOver(w)
+	keys, _, err := trial.writeModPage(scope, []ui.ModPageRow{row}, false, w)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	fields, kinds := trial.ModPageFields(scope)
+	return fields, kinds, keys[0], nil
+}
+
+func (s *mapInspectionEdits) writeModPage(scope string, rows []ui.ModPageRow, replace bool, preview *editorWorkspaceState) ([]string, *ui.InspectionDocument, error) {
 	r, ok := pageScope(scope)
 	page, listed := ui.ModRowPageOf(scope)
 	if !ok || !listed || r.rows == nil || !s.row().offersScope(scope) {
@@ -362,7 +382,7 @@ func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow, re
 	}
 	p := r.rows
 	keys := make([]string, len(rows))
-	d, err := s.editKindReplacing(func(k kindFiles) error {
+	write := func(k kindFiles) error {
 		t := s.editsOver(k.w)
 		k.s = t
 		shown, err := p.rowKeys(t, k.w)
@@ -416,7 +436,17 @@ func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow, re
 			}
 			for e, f := range edits {
 				key := keys[i]
-				v, err := t.pickedChoice(scope, row, f.Key, key+"."+f.Key, f.Value, keys)
+				v := f.Value
+				if e < len(row.Fields) {
+					v, err = t.pickedChoice(scope, row, f.Key, key+"."+f.Key, f.Value, keys)
+				} else {
+					fields, _ := t.ModPageFields(scope)
+					if !slices.ContainsFunc(fields, func(b ui.InspectionField) bool {
+						return b.Key == key+"."+f.Key && b.Action && !b.ReadOnly && !b.WindowOnly
+					}) {
+						return wordErr("editor.refusal.row_page_has_no", key, page.Name(), f.Key, page.Name())
+					}
+				}
 				if err != nil {
 					return err
 				}
@@ -438,7 +468,15 @@ func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow, re
 			}
 		}
 		return nil
-	}, replace)
+	}
+	apply := func(k kindFiles) error { return k.collectQuestions(write) }
+	if preview != nil {
+		if err := preview.openProject(s.inspector.mod); err != nil {
+			return nil, nil, err
+		}
+		return keys, nil, apply(kindFiles{s: s, w: preview, before: maps.Clone(preview.Project.Files)})
+	}
+	d, err := s.editKindReplacing(apply, replace)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -451,6 +489,10 @@ func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow, re
 func (s *mapInspectionEdits) pickedChoice(scope string, row ui.ModPageRow, field, key, value string, keys []string) (string, error) {
 	i := slices.IndexFunc(row.Picks, func(p ui.ModPick) bool { return p.Field == field })
 	if i < 0 {
+		if row.Admit != nil && field != "" {
+			fields, kinds := s.ModPageFields(scope)
+			return row.Admit(fields, kinds, key, field, value)
+		}
 		return value, nil
 	}
 	p := row.Picks[i]

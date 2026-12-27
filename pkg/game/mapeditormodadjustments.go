@@ -17,10 +17,14 @@ var adjustmentsRows = pageRows{files: heldFiles(), records: []pageRecords{adjust
 // the mission's key; a row shows no button that adds, removes or moves it.
 func adjustmentRecords() *recordKind[mod.Adjustment] {
 	k := adjustTable.records("editor.adjustments.character")
-	for i := range k.rows {
-		if slices.Contains([]string{"up", "down", "remove"}, k.rows[i].key) {
-			k.rows[i].show = nil
+	k.rows = slices.DeleteFunc(k.rows, func(f fieldRow[mod.Adjustment]) bool {
+		return slices.Contains([]string{"up", "down", "remove"}, f.key)
+	})
+	adjustments := func(w *editorWorkspaceState, d *editorModDocument, i int) *[]mod.Adjustment {
+		if w != nil && w.Project == d && d.Selected == i {
+			return &w.Package.Adjust
 		}
+		return &d.Missions[i].Adjust
 	}
 	k.parts, k.gone = 2, func(string) error { return wordErr("editor.mod.err.noadjust") }
 	k.ids = func(s *mapInspectionEdits, _ mod.Data) []string {
@@ -29,11 +33,11 @@ func adjustmentRecords() *recordKind[mod.Adjustment] {
 			return nil
 		}
 		var ids []string
-		for _, m := range project.Missions {
+		for index, m := range project.Missions {
 			if m.Off || m.Key == "" {
 				continue
 			}
-			for i := range m.Adjust {
+			for i := range *adjustments(s.workspace, project, index) {
 				ids = append(ids, m.Key+"."+strconv.Itoa(i))
 			}
 		}
@@ -46,10 +50,11 @@ func adjustmentRecords() *recordKind[mod.Adjustment] {
 		if i < 0 {
 			return nil
 		}
-		if w := at.k.w; w != nil && w.Project.Selected == i {
-			return &w.Package.Adjust
+		w := at.k.w
+		if w == nil {
+			w = at.s.workspace
 		}
-		return &at.project.Missions[i].Adjust
+		return adjustments(w, at.project, i)
 	}
 	k.head = func(at *recordAt[mod.Adjustment]) string {
 		return fmt.Sprintf(at.x.word("editor.adjustments.head"), at.s.missionLabel(at.project, at.project.Missions[at.adjustedMission()].Number), at.s.adjustmentCharacter(at.r.Character))

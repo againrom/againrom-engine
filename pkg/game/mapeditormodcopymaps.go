@@ -104,22 +104,25 @@ func (s *mapInspectionEdits) copyModMaps(w *editorWorkspaceState, value string, 
 	if err != nil {
 		return err
 	}
-	for _, p := range picked {
-		rel := at[p.add.Name]
-		switch number := replacedNumber(p.entry); {
-		case number != 0:
-			err = s.makeMission(w, strconv.Itoa(number)+"|"+rel)
-		case slices.ContainsFunc(p.entry.Rows, func(r mod.Mission) bool { return r.Kind == mod.MissionGuest }):
-			err = s.makeMission(w, rel)
+	k := kindFiles{s: s.editsOver(w), w: w, replace: replace}
+	return k.collectQuestions(func(step kindFiles) error {
+		for _, p := range picked {
+			rel := at[p.add.Name]
+			switch number := replacedNumber(p.entry); {
+			case number != 0:
+				err = s.makeMission(w, strconv.Itoa(number)+"|"+rel)
+			case slices.ContainsFunc(p.entry.Rows, func(r mod.Mission) bool { return r.Kind == mod.MissionGuest }):
+				err = s.makeMission(w, rel)
+			}
+			if err == nil {
+				err = s.copyModSpeakers(step, tree, entry.Folder, p, rel)
+			}
+			if err != nil {
+				return err
+			}
 		}
-		if err == nil {
-			err = s.copyModSpeakers(w, tree, entry.Folder, p, rel, replace)
-		}
-		if err != nil {
-			return err
-		}
-	}
-	return nil
+		return nil
+	})
 }
 
 // replacedNumber is the mission e replaces, by a replacing row or by its
@@ -139,7 +142,8 @@ func replacedNumber(e mod.MapEntry) int {
 // copyModSpeakers adds to w's speakers file the records of tree's that are
 // bound to map p or that its dialogues show, bound to rel, the map's path
 // here, with their pictures.
-func (s *mapInspectionEdits) copyModSpeakers(w *editorWorkspaceState, tree mod.Tree, id string, p sourceModMap, rel string, replace bool) error {
+func (s *mapInspectionEdits) copyModSpeakers(step kindFiles, tree mod.Tree, id string, p sourceModMap, rel string) error {
+	w := step.w
 	src, err := tree.ReadFile(mod.SpeakersFile)
 	if err != nil {
 		return nil
@@ -192,7 +196,7 @@ func (s *mapInspectionEdits) copyModSpeakers(w *editorWorkspaceState, tree mod.T
 				}
 				if name, ok := s.heldModFile(r.Picture); !ok || !bytes.Equal(s.heldBytes(w.Project, name), b) {
 					im := pageImport{files: []modDraftFile{{r.Picture, b}}}
-					if _, _, err := s.importModFiles(w, im, replace, nil); err != nil {
+					if err := step.importFiles(im); err != nil {
 						return err
 					}
 				}

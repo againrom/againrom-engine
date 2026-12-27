@@ -212,6 +212,8 @@ type editorMode struct {
 	modReveal                 bool
 	modRefusal                string
 	modConfirm                string
+	modConfirmRows            []ModPageRow
+	modConfirmScope           string
 	modConfirmLabel           string
 	modConfirmMission         string // the mission row a pending question of the mission tools is about
 	modStatus                 string

@@ -47,14 +47,15 @@ func thingRows() []fieldRow[mod.ItemRow] {
 	// A thing's numbers, which 0 leaves unset.
 	for _, n := range []struct {
 		field, word string
+		limit       int64
 		of          func(*mod.ItemRow) *int32
-	}{{"power", "thing.power", func(r *mod.ItemRow) *int32 { return &r.Power }}, {"chance", "thing.chance", func(r *mod.ItemRow) *int32 { return &r.Chance }},
-		{"price", "price", itemPrice}, {"number", "thing.number", func(r *mod.ItemRow) *int32 { return &r.Place }}} {
+	}{{"power", "thing.power", mod.MaxCastPower, func(r *mod.ItemRow) *int32 { return &r.Power }}, {"chance", "thing.chance", mod.MaxCastChance, func(r *mod.ItemRow) *int32 { return &r.Chance }},
+		{"price", "price", itemNumberMax("price"), itemPrice}, {"number", "thing.number", mod.ThingNumbers, func(r *mod.ItemRow) *int32 { return &r.Place }}} {
 		rows = append(rows, fieldRow[mod.ItemRow]{key: n.field, word: n.word, help: "thing." + n.field + ".help", show: func(at *itemRowAt) shown {
 			if v := *n.of(at.r); v != 0 {
-				return at.number(int64(v))
+				return withBounds(at.number(int64(v)), 1, n.limit)
 			}
-			return at.typed("")
+			return withBounds(at.typed(""), 1, n.limit)
 		}, set: func(at *itemRowAt) error {
 			v := int64(0)
 			if at.value != "" {

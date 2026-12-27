@@ -21,7 +21,7 @@ type oneEncoderField struct {
 	Enabled *bool
 }
 
-// record and map_fields give their fields in the shape mod_fields gives them.
+// record and map_fields give their fields in the shape read gives them.
 func TestRecordAndMapFieldsReadThroughOneFieldEncoder(t *testing.T) {
 	e := agentEditor(t)
 	_, must := editorMCP(t, e)
@@ -47,6 +47,14 @@ func TestRecordAndMapFieldsReadThroughOneFieldEncoder(t *testing.T) {
 		t.Fatal(err)
 	}
 	by := check("record", rec.Fields)
+	var addressed struct{ Fields []oneEncoderField }
+	if err := json.Unmarshal([]byte(must("read", map[string]any{"at": "tabs/0/Unit/0"}).Content[0].Text), &addressed); err != nil {
+		t.Fatal(err)
+	}
+	if got := check("read", addressed.Fields); got["script_id"].Value != id || len(got) != len(by) {
+		t.Fatal(got)
+	}
+
 	if s := by["script_id"]; s.Value != id || *s.Enabled || s.Kind != "line" && s.Kind != "number" {
 		t.Fatalf("record's script_id field is %+v, want value %s and read-only", s, id)
 	}
@@ -57,7 +65,7 @@ func TestRecordAndMapFieldsReadThroughOneFieldEncoder(t *testing.T) {
 	check("map_fields", fields)
 }
 
-// write_spells sets a spell's field and a global as the window does: the
+// set mod/spells sets a spell's field and a global as the window does: the
 // spells file the window's edit leaves is the file the MCP write leaves.
 func TestWriteSpellsMakesTheWindowsEdit(t *testing.T) {
 	setup := func(t *testing.T) (modHarness, string) {
@@ -73,14 +81,14 @@ func TestWriteSpellsMakesTheWindowsEdit(t *testing.T) {
 	}
 	win, name := setup(t)
 	win.set(t, ui.ModSpellsScope, spellsGridKey, strconv.Itoa(slices.Index(rules.SpellCatalog(), name)+1))
-	// write_spells takes the rows from the last up, the globals first.
+	// set mod/spells takes the rows from the last up, the globals first.
 	for _, c := range [][2]string{{spellGlobalKey + "mana_mul", "3/2"}, {"spell.mana", "20"}, {"spell.damage_min", "3"}, {"spell.damage_max", "9"}} {
 		if _, err := win.edits().SetWorkspaceField(ui.ModSpellsScope, c[0], c[1]); err != nil {
 			t.Fatalf("the window refuses %s = %s: %v", c[0], c[1], err)
 		}
 	}
 	viaMCP, _ := setup(t)
-	viaMCP.must("write_spells", map[string]any{"rows": []any{
+	viaMCP.must("set", map[string]any{"at": "mod/spells", "rows": []any{
 		row("spell."+name, "mana", "20", "damage_min", "3", "damage_max", "9"), row("global.all", "mana_mul", "3/2")}})
 	want, got := win.edits().workspace.Project.Files[mod.SpellsFile], viaMCP.edits().workspace.Project.Files[mod.SpellsFile]
 	if len(want) == 0 || string(want) != string(got) {
@@ -101,13 +109,13 @@ func TestWriteSpellsClearsASpellPicture(t *testing.T) {
 		}
 	}
 	icon := spellPicturePNG(t, 36, 36, color.RGBA{R: 0xd0, A: 0xff})
-	h.must("write_spells", map[string]any{"rows": []any{row("spell."+name, "icon", hostFile(t, "Pic.png", icon), "mana", "20")}})
+	h.must("set", map[string]any{"at": "mod/spells", "rows": []any{row("spell."+name, "icon", hostFile(t, "Pic.png", icon), "mana", "20")}})
 	if !strings.Contains(string(h.edits().workspace.Project.Files[mod.SpellsFile]), "pic.png") {
 		t.Fatal("the write named no picture in the spells file")
 	}
-	r := h.tool("write_spells", map[string]any{"rows": []any{row("spell."+name, "icon", "")}})
+	r := h.tool("set", map[string]any{"at": "mod/spells", "rows": []any{row("spell."+name, "icon", "")}})
 	if r.IsError {
-		t.Fatalf("write_spells refuses an empty picture: %s", r.Content[0].Text)
+		t.Fatalf("set mod/spells refuses an empty picture: %s", r.Content[0].Text)
 	}
 	if src := string(h.edits().workspace.Project.Files[mod.SpellsFile]); strings.Contains(src, "pic.png") || !strings.Contains(src, "mana") {
 		t.Fatalf("the spells file after the clear:\n%s", src)

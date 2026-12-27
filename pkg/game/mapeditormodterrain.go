@@ -59,6 +59,8 @@ const groundKind = "ground"
 
 type terrainRowAt = recordAt[mod.TerrainGroup]
 
+var groundNameBytes = [2]int{1, 32}
+
 // terrainRows is the terrain page: the button that adds a ground, the pressed
 // mod ground's controls, then one grid of every ground, the game's then the
 // mod's. Read and written whole it has each mod ground's controls.
@@ -95,8 +97,12 @@ var terrainRows = pageRows{files: heldFiles(mod.TerrainFile),
 				{key: "state", word: "incomplete", show: func(at *terrainRowAt) shown {
 					return at.only(at.x.heldGroundWords(*at.r) == nil, func() shown { return at.line(ui.NoteWarning, at.label()) })
 				}},
-				{key: "name", show: func(at *terrainRowAt) shown { return at.typed(at.r.Name) }, set: func(at *terrainRowAt) error {
-					if at.value == "" || len(at.value) > 32 {
+				{key: "name", show: func(at *terrainRowAt) shown {
+					f := at.typed(at.r.Name)
+					f[0].ByteBounds = &groundNameBytes
+					return f
+				}, set: func(at *terrainRowAt) error {
+					if len(at.value) < groundNameBytes[0] || len(at.value) > groundNameBytes[1] {
 						return wordErr("editor.terrain.err.name")
 					}
 					at.r.Name = at.value
@@ -450,11 +456,38 @@ func (s *mapInspectionEdits) mapsHolding(holds func(*alm.Map) bool) []string {
 // the project holds whole (mod.HeldDraft); a file of another kind is
 // refused. replace answers the held-file question yes.
 type kindFiles struct {
-	s       *mapInspectionEdits
-	w       *editorWorkspaceState
-	replace bool
+	s         *mapInspectionEdits
+	w         *editorWorkspaceState
+	replace   bool
+	questions *ui.WorkspaceConfirmation
 	// before is the files the step found (editKind); nil for none.
 	before map[string][]byte
+}
+
+func (k kindFiles) collectQuestions(edit func(kindFiles) error) error {
+	k.questions = &ui.WorkspaceConfirmation{}
+	if err := edit(k); err != nil {
+		return err
+	}
+	if k.questions.Action != "" {
+		return k.questions
+	}
+	return nil
+}
+
+func (k kindFiles) question(ask *ui.WorkspaceConfirmation) error {
+	if ask == nil || k.replace {
+		return nil
+	}
+	if k.questions == nil {
+		return ask
+	}
+	if k.questions.Action == "" {
+		*k.questions = *ask
+	} else {
+		k.questions.Message += "\n" + ask.Message
+	}
+	return nil
 }
 
 // editKind is one draft step of the project's files of the held kinds:

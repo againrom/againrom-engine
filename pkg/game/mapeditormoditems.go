@@ -360,7 +360,7 @@ var itemsRows = pageRows{noted: true, files: func(*editorModDocument) []string {
 		addedItems(mod.ItemArmour, "armour", func(r *mod.ItemRow) string { return r.StandIn }, armourRows()...),
 		addedItems(mod.ItemWeapon, "weapon", itemBaseName, append([]fieldRow[mod.ItemRow]{
 			itemPick("base", "", "", func(r *mod.ItemRow) *string { return &r.Base }, func(_ *mod.ItemRow, it installItem) bool { return weaponBase(it) }, false),
-		}, weaponParamRows(mod.WeaponParams, func(r *mod.ItemRow) *[]mod.WeaponParamValue { return &r.Params }, "param.keep", "editor.items.param.keep.help", nil)...)...),
+		}, weaponParamRows(mod.WeaponParams, itemBaseName, func(r *mod.ItemRow) *[]mod.WeaponParamValue { return &r.Params }, "param.keep", "editor.items.param.keep.help", nil)...)...),
 		addedItems(mod.ItemTreasure, "treasure", func(*mod.ItemRow) string { return "" }, itemNumberRow("price", "treasure.price.help", itemPrice)),
 		addedItems(mod.ItemThing, "thing", itemBaseName, thingRows()...),
 		itemChanges,
@@ -484,9 +484,24 @@ func (at *fieldAt) itemNumber() (int32, error) {
 	return int32(n), nil
 }
 
+func itemNumberMax(key string) int64 {
+	for _, k := range mod.PairNumberKeys {
+		if k.Key == key {
+			return k.Max
+		}
+	}
+	return 0
+}
+
 // itemNumberRow is the number of an added row at of.
 func itemNumberRow(key, help string, of func(r *mod.ItemRow) *int32) fieldRow[mod.ItemRow] {
-	return fieldRow[mod.ItemRow]{key: key, help: help, show: func(at *itemRowAt) shown { return at.number(int64(*of(at.r))) }, set: func(at *itemRowAt) error {
+	return fieldRow[mod.ItemRow]{key: key, help: help, show: func(at *itemRowAt) shown {
+		lo := int64(0)
+		if at.r.Kind == mod.ItemTreasure {
+			lo = 1
+		}
+		return withBounds(at.number(int64(*of(at.r))), lo, itemNumberMax(key))
+	}, set: func(at *itemRowAt) error {
 		n, err := at.itemNumber()
 		if err == nil {
 			*of(at.r) = n
@@ -578,7 +593,7 @@ var itemChanges = &recordKind[mod.ItemChange]{words: "editor.items.", pageKind: 
 	},
 	rows: slices.Concat([]fieldRow[mod.ItemChange]{
 		itemPick("item", "pair.item", "new.change.help", func(c *mod.ItemChange) *string { return &c.Item }, func(_ *mod.ItemChange, it installItem) bool { return anyItem(it) }, false),
-	}, changeNumberRows(), weaponParamRows(mod.ChangeParams(), func(c *mod.ItemChange) *[]mod.WeaponParamValue { return &c.Params }, "param.unchanged", "editor.items.unchanged",
+	}, changeNumberRows(), weaponParamRows(mod.ChangeParams(), func(c *mod.ItemChange) string { return c.Item }, func(c *mod.ItemChange) *[]mod.WeaponParamValue { return &c.Params }, "param.unchanged", "editor.items.unchanged",
 		func(at *itemChangeAt, key string) bool { return changedItem(at).table == "weapon" || key == "for" }),
 		[]fieldRow[mod.ItemChange]{{key: "kept", when: func(c *mod.ItemChange) bool { return c.Off != nil && !*c.Off }, show: func(at *itemChangeAt) shown {
 			return at.x.keptLines(at.prefix, at.x.word("editor.items.kept.off"))
@@ -596,6 +611,44 @@ var itemChanges = &recordKind[mod.ItemChange]{words: "editor.items.", pageKind: 
 
 func changeOff(at *itemChangeAt) bool { return at.r.Off != nil && *at.r.Off }
 
+func (x *MapInspector) itemDefault(it installItem, field string) string {
+	t := x.contextBase().table
+	if t == nil || it.row <= 0 {
+		return ""
+	}
+	code := data.ComposeItemCode(data.ModItemMaterial, it.class, data.ModItemShape, it.row)
+	switch field {
+	case "price":
+		if v := x.newItemChange(it.name).Price; v != nil {
+			return strconv.Itoa(int(*v))
+		}
+	case "weight":
+		if p, ok := x.shippedItemRow(it.name); ok {
+			return strconv.Itoa(int(data.ScaledWeight(p, data.ModItemShape, data.ModItemMaterial, t.Shapes, t.Materials)))
+		}
+	case "defence", "absorption":
+		var d, a int32
+		if it.table == "shield" {
+			v, err := data.ShieldFromCode(code, t.Shapes, t.Materials, t.Shields)
+			if err != nil {
+				return ""
+			}
+			d, a = v.Defence, v.Absorption
+		} else {
+			v, err := data.ArmorFromCode(code, t.Shapes, t.Materials, t.Armors)
+			if err != nil {
+				return ""
+			}
+			d, a = v.Defence, v.Absorption
+		}
+		if field == "defence" {
+			return strconv.Itoa(int(d))
+		}
+		return strconv.Itoa(int(a))
+	}
+	return ""
+}
+
 // changeNumberRows are the numbers a change sets, empty for the game's. A
 // weapon's defence and absorption are taken and not shown.
 func changeNumberRows() []fieldRow[mod.ItemChange] {
@@ -609,7 +662,8 @@ func changeNumberRows() []fieldRow[mod.ItemChange] {
 			if v := *n.change(at.r); v != nil {
 				value = strconv.Itoa(int(*v))
 			}
-			f := at.typed(value)
+			f := withBounds(at.typed(value), 0, itemNumberMax(n.field))
+			f[0].Inherited = at.x.itemDefault(changedItem(at), n.field)
 			f[0].Meaning += " " + at.x.word("editor.items.unchanged")
 			return f
 		}, set: func(at *itemChangeAt) error {
@@ -832,7 +886,7 @@ func scaleRow[R any](key, word string, scale func(t *mapload.Table) data.ScaleTa
 // of, each a number typed, empty keeping the row's, or a choice of its words
 // after a first, keep, that keeps the row's; keepHelp says what an empty number
 // keeps. shows tells the ones shown (nil: all).
-func weaponParamRows[R any](params []mod.WeaponParam, of func(r *R) *[]mod.WeaponParamValue, keep, keepHelp string, shows func(at *recordAt[R], key string) bool) []fieldRow[R] {
+func weaponParamRows[R any](params []mod.WeaponParam, base func(*R) string, of func(r *R) *[]mod.WeaponParamValue, keep, keepHelp string, shows func(at *recordAt[R], key string) bool) []fieldRow[R] {
 	var rows []fieldRow[R]
 	for _, wp := range params {
 		rows = append(rows, fieldRow[R]{key: wp.Key, word: "param." + wp.Key, show: func(at *recordAt[R]) shown {
@@ -846,7 +900,10 @@ func weaponParamRows[R any](params []mod.WeaponParam, of func(r *R) *[]mod.Weapo
 				if i >= 0 {
 					value = strconv.Itoa(int(set[i].Value))
 				}
-				f := at.typed(value)
+				f := withBounds(at.typed(value), wp.Min, wp.Max)
+				if p, ok := at.x.shippedItemRow(base(at.r)); ok && wp.Column < len(p) {
+					f[0].Inherited = strconv.Itoa(int(p[wp.Column]))
+				}
 				f[0].Meaning += " " + at.x.word(keepHelp)
 				return f
 			}

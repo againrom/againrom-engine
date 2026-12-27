@@ -96,10 +96,8 @@ func (at *fieldAt) pictureFile(have string) shown {
 // removeObject takes the class out. A removal of a class a map places, or of
 // one that moves the placement byte of a class a map places, is asked first.
 func removeObject(at *objectAt) error {
-	if !at.k.replace {
-		if ask := at.s.objectRemoveAsk(at.d.Objects, at.i); ask != nil {
-			return ask
-		}
+	if err := at.k.question(at.s.objectRemoveAsk(at.d.Objects, at.i)); err != nil {
+		return err
 	}
 	pic := at.r.Picture
 	if err := removeRecord(at); err != nil {
