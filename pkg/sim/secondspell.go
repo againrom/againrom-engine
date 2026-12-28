@@ -198,11 +198,12 @@ func (w *World) castSummon(ci int) bool {
 	return true
 }
 
-// summonIDs are the ids at indices ci and ti before a Summon row applies,
-// nil for every other row: a creature that reuses a pooled id stands before
-// the actors above it in id order, so summonIndices finds both again.
-func (w *World) summonIDs(rule SpellRule, ci, ti int) []EntityID {
-	if !spellArmOf(rule.arm()).summon {
+// listIDs are the ids at indices ci and ti before a row whose payload changes
+// the unit list applies, nil for every other row: a creature that reuses a
+// pooled id stands before the actors above it in id order, and a raise takes
+// its corpse out. listIndices finds both again.
+func (w *World) listIDs(rule SpellRule, ci, ti int) []EntityID {
+	if arm := spellArmOf(rule.arm()); !arm.summon && !arm.controlSpirit {
 		return nil
 	}
 	ids := []EntityID{^EntityID(0), ^EntityID(0)}
@@ -214,12 +215,18 @@ func (w *World) summonIDs(rule SpellRule, ci, ti int) []EntityID {
 	return ids
 }
 
-// summonIndices is ci and ti found again by the ids summonIDs took.
-func (w *World) summonIndices(ids []EntityID, ci, ti int) (int, int) {
+// listIndices is ci and ti found again by the ids listIDs took, -1 for a unit
+// that left the list. A raise that reused its corpse's id leaves no target
+// either: the unit under that id is the raised one.
+func (w *World) listIndices(rule SpellRule, ids []EntityID, ci, ti int) (int, int) {
 	if ids == nil {
 		return ci, ti
 	}
-	return indexOfEntity(w.entities, ids[0]), indexOfEntity(w.entities, ids[1])
+	ci, ti = indexOfEntity(w.entities, ids[0]), indexOfEntity(w.entities, ids[1])
+	if raised := w.burst.raised; raised != nil && *raised == ids[1] && spellArmOf(rule.arm()).controlSpirit {
+		ti = -1
+	}
+	return ci, ti
 }
 
 // summonKeyOf is the key a caster gives its creatures: the id plus one, so a

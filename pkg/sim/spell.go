@@ -299,10 +299,10 @@ func (w *World) ordinaryEffect(ci, ti int, rule SpellRule, power int32) bool {
 			return applied
 		}
 	}
-	ids := w.summonIDs(rule, ci, ti)
+	ids := w.listIDs(rule, ci, ti)
 	applied := w.ordinaryEffectPayload(ci, ti, rule, power)
 	if applied {
-		ci, ti = w.summonIndices(ids, ci, ti)
+		ci, ti = w.listIndices(rule, ids, ci, ti)
 		w.pointAttribution(ci, ti, rule)
 	}
 	return applied
@@ -1111,7 +1111,7 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 	w.refreshAppliedBook(ci, spellID)
 
 	w.burst.raised = nil
-	summoned := w.summonIDs(rule, ci, vi)
+	listed := w.listIDs(rule, ci, vi)
 	// An area landing's refusal was answered before the cost; its result is
 	// not read here.
 	fanPrepared := laidAtInstall(rule) && w.bookAlreadyPaid(casterID, rule.ID)
@@ -1128,7 +1128,7 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 		w.recountROM2Activity()
 		return true
 	}
-	ci, vi = w.summonIndices(summoned, ci, vi)
+	ci, vi = w.listIndices(rule, listed, ci, vi)
 
 	w.markBookCaster(ci, rule)
 	if rule.Delivery != 2 {

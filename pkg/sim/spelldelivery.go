@@ -271,10 +271,16 @@ func (w *World) applySpellDelivery(d spellDelivery, obs *castObs) {
 		w.applyFrozenPoint(ci, ti, d.Rule, d.Payload)
 		return
 	}
-	ids := w.summonIDs(d.Rule, ci, ti)
+	ids := w.listIDs(d.Rule, ci, ti)
 	if w.ordinaryEffect(ci, ti, d.Rule, d.Power) {
-		_, ti = w.summonIndices(ids, ci, ti)
-		w.markSpellEffect(ti, d.Rule.ID)
+		_, ti = w.listIndices(d.Rule, ids, ci, ti)
+		// A raise took the target; the mark goes to the unit it raised.
+		if raised := w.burst.raised; ti < 0 && raised != nil && spellArmOf(d.Rule.arm()).controlSpirit {
+			ti = indexOfEntity(w.entities, *raised)
+		}
+		if ti >= 0 {
+			w.markSpellEffect(ti, d.Rule.ID)
+		}
 	}
 }
 
