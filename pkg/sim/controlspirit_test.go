@@ -6,6 +6,35 @@ func csRule() SpellRule {
 	return SpellRule{ID: 25, ManaCost: 2, TargetsUnit: true, MaxRange: 4}
 }
 
+func TestControlSpiritLeavesTheNextFallenUnitNeutralAndHealable(t *testing.T) {
+	corpse := spEnt(1, 2, 2)
+	corpse.HP, corpse.Decay = -10, DecayBones
+	neutral := spEnt(2, 12, 12)
+	neutral.Owner, neutral.HP, neutral.Decay, neutral.HealthRegenPeriod = 5, 0, DecayFallen, 100
+	caster := effectMage(3, 1, 1, 1<<25)
+	healer := effectMage(4, 11, 12, 1<<6)
+	raise, heal := csRule(), hlHeal()
+	raise.Delivery, heal.Defensive = 1, true
+	w := hlGhostWorld(t, 35, []SpellRule{raise, heal}, hlGhostTemplate(), corpse, neutral, caster, healer)
+	w.ImportAutoHealing(healer.Owner, 100)
+
+	events := spRunCast(w, Cast(caster.ID, corpse.ID, 25))
+	if _, present := w.Entity(corpse.ID); present || len(events) != 1 || spAt(t, w, events[0].Target).Class != hlGhostTemplate().Class {
+		t.Fatalf("Control Spirit did not replace the corpse with a ghost: %v", actorKinds(w))
+	}
+	got := spAt(t, w, neutral.ID)
+	if got.HP != 0 || got.Decay != DecayFallen || got.HasKillCredit || w.attackNoticeAt(indexOfEntity(w.entities, got.ID)).Cell != 0 {
+		t.Errorf("neutral unit after the raise: HP %d, stage %d, attacker %d, spell %d", got.HP, got.Decay, got.KillCreditSource, got.KillCreditSpell)
+	}
+	if r := w.Relations(); r.Byte(caster.Owner, neutral.Owner) != 0 || r.Byte(neutral.Owner, caster.Owner) != 0 {
+		t.Error("raising a corpse changed diplomacy with a different unit's owner")
+	}
+	spRunCast(w, Cast(healer.ID, neutral.ID, 6))
+	if got := spAt(t, w, neutral.ID); got.HP <= 0 || got.Decay != DecayNone {
+		t.Fatalf("Heal left the neutral unit at HP %d, stage %d", got.HP, got.Decay)
+	}
+}
+
 func TestScrollOrderTargetsAnUnplacedSavedBody(t *testing.T) {
 	caster := spEnt(1, 1, 1)
 	caster.Owner, caster.AttackCharge, caster.AttackRelax = 7, 4, 2
@@ -135,7 +164,7 @@ func TestBookCastOfControlSpiritUnderAGroundActorConsumesTheCorpseOnly(t *testin
 	caster.Owner = 7
 	corpse := spEnt(2, 2, 2)
 	other := spEnt(3, 2, 2)
-	other.TokenSize = 1
+	other.TokenSize, other.Owner = 1, 5
 	w := hlGhostWorld(t, 33, []SpellRule{csRule()}, hlGhostTemplate(), caster, corpse, other)
 	w.entities[1].HP, w.entities[1].Decay = -10, DecayBones
 	spRunCast(w, Cast(1, 2, 25))
@@ -143,6 +172,9 @@ func TestBookCastOfControlSpiritUnderAGroundActorConsumesTheCorpseOnly(t *testin
 		t.Fatalf("actors %v, want caster and the ground actor", actorKinds(w))
 	}
 	csConsumedOnly(t, w, 2)
+	if spAt(t, w, other.ID).HasKillCredit || w.relations.Hostile(caster.Owner, other.Owner) {
+		t.Fatal("a blocked raise hit the unit standing over the corpse")
+	}
 
 	// Cell-ordered Control Spirit (AI-1306 cell 17 = 0) raises a bones corpse
 	// at the targeted cell.
