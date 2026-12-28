@@ -195,10 +195,12 @@ func TestAnOlderLayoutModPlaysAndItsNextSaveWritesTheTree(t *testing.T) {
 			if len(after) != len(before) {
 				t.Errorf("the save left %d files of %d: %q", len(after), len(before), slices.Sorted(maps.Keys(after)))
 			}
-			// The new key goes at the end of its row.
+			// The new key goes at the end of its row, before the empty line that
+			// parts it from the next row, so a comment above the next row stays
+			// with that row. In the last row of the file it stays at the end.
 			rows := strings.ReplaceAll(form.rows, "party = [{character = 'npc22'}]", "party = \"npc22\"")
 			want := rows + "gold = 73\n"
-			if at := strings.Index(rows, "[[mission]]\nkey = 'second'"); at > 0 {
+			if at := strings.Index(rows, "\n[[mission]]\nkey = 'second'"); at > 0 {
 				want = rows[:at] + "gold = 73\n" + rows[at:]
 			}
 			if after[mod.MissionsFile] != want {
