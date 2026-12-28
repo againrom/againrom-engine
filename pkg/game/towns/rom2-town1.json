@@ -300,13 +300,12 @@
          {"name": "out", "source": "inn-interior", "key": "out.wav", "cite": ["R2-ENGINE-246", "R2-ENGINE-687"]},
          {"name": "add", "source": "inn-interior", "key": "add.wav", "cite": ["R2-ENGINE-496", "DIV-4372"]},
          {"name": "noadd", "source": "inn-interior", "key": "noadd.wav", "cite": ["R2-ENGINE-496", "DIV-4372"]},
-         {"name": "nofit", "source": "inn-interior", "key": "town/shop/nofit.wav", "cite": ["R2-ENGINE-496", "DIV-4372"]},
          {"name": "talk", "source": "inn-interior", "key": "talk.wav", "cite": ["R2-ENGINE-246", "R2-ENGINE-687"]}
        ],
        "triggers": [
          {"on": "leave-press", "slot": "out", "cite": ["R2-ENGINE-246", "R2-ENGINE-687"]},
          {"on": "hire", "slot": "add", "cite": ["R2-ENGINE-496", "DIV-4372"]},
-         {"on": "hire-short", "slot": "nofit", "cite": ["R2-ENGINE-496", "DIV-4372"]},
+         {"on": "hire-short", "slot": "add", "cite": ["R2-ENGINE-496", "DIV-4372"]},
          {"on": "dismiss", "slot": "noadd", "cite": ["R2-ENGINE-496", "DIV-4372"]},
          {"on": "talk", "slot": "talk", "cite": ["R2-ENGINE-246", "R2-ENGINE-687"]}
        ], "cite": ["R2-ENGINE-248", "DIV-4372"]},

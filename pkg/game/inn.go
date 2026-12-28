@@ -692,11 +692,11 @@ func (t *townScreen) originalTopic(word innOffer) bool {
 
 // Only unchanged topics share the first word (R2-ENGINE-498).
 func (t *townScreen) askSectionTalk(seat *innSeat, req *innTalkRequest) {
+	t.raiseShownRoomEvent(roomEventTalk)
 	if seat.hire() {
 		req.key = fmt.Sprintf("npc%dabout", seat.word.npc)
 		return
 	}
-	t.raiseShownRoomEvent(roomEventTalk)
 	word := seat.word
 	if c := t.state(); c != nil {
 		if first, ok := c.innWord(word.npc); ok && first.topic != word.topic && t.originalTopic(first) && t.originalTopic(word) {
@@ -723,7 +723,7 @@ func pressSeatHire(t *townScreen, npc int) ui.TownAction {
 		t.raiseShownRoomEvent(roomEventDismiss)
 	case c.hired(npc):
 		t.raiseShownRoomEvent(roomEventHire)
-	case key != "":
+	default:
 		t.raiseShownRoomEvent(roomEventHireShort)
 	}
 	if key != "" {

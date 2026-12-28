@@ -53,6 +53,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] After you load a mission save from the original game, a blow already in progress still lands, health and mana recover on time, and hired soldiers stay in your party.
 - [ROM1] A tavern reply no longer gives a quest or companion after an earlier reply closed the offer.
 - [ROM2] Ctrl+U cycles auto support. The separate healing setting is gone. Fallen heroes regain full defence after victory, and saves keep Invisibility, Bless and Curse. C leaves an open spell book alone. In English, a hero can use a signpost with a spell picked. Water stops with Lighting off. In Russian shops, Undo and Exit play just the button sound.
+- [ROM2] In the inn a refused hire now plays the same sound as a hire you get, and talking to a mercenary plays the talk sound. In a network mission a chat line from a sender the session does not know now shows as written, without a name or a sound.
 
 ### For map makers and modders
 

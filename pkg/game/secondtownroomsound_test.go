@@ -123,17 +123,22 @@ var secondRoomSoundExceptions = map[string][]roomSoundRequest{
 		{"enter", "town/shop/start.wav"},
 		{"enter", "town/shop/depart.wav"}, {"on rack-changed", "town/shop/depart.wav"},
 	}, firstMerchantSounds...),
+	"rom2-town1/inn": {secondInnHireShort},
 	"rom2-town2/inn": {
 		{"enter", "town/inn/enter.wav"}, {"step", "town/inn/water.wav"}, {"step", "town/inn/steam.wav"},
 		{"actor", "town/inn/drink.wav"}, {"actor", "town/inn/glotok.wav"}, {"actor", "town/inn/chair.wav"},
-		{"actor", "town/shop/breath.wav"},
+		{"actor", "town/shop/breath.wav"}, secondInnHireShort,
 	},
 	"rom2-town3/inn": {
 		{"enter", "town/inn/enter.wav"}, {"step", "town/inn/water.wav"},
 		{"step", "town/inn/steam.wav"}, {"actor", "town/inn/drink.wav"}, {"actor", "town/inn/glotok.wav"},
-		{"actor", "town/inn/chair.wav"}, {"actor", "town/shop/breath.wav"},
+		{"actor", "town/inn/chair.wav"}, {"actor", "town/shop/breath.wav"}, secondInnHireShort,
 	},
 }
+
+// secondInnHireShort is the first game's refused-hire request: the second
+// game's inn plays add.wav for it on every outcome of a Hire press (DIV-4372).
+var secondInnHireShort = roomSoundRequest{"on hire-short", "town/shop/nofit.wav"}
 
 // firstMerchantSounds are the first game's merchant frame and idle sounds
 // (SHOP-201, TOWN-670), which the keepers of towns 2 and 3 do not request.
@@ -283,9 +288,9 @@ func TestSecondShopRequestsItsRoomSounds(t *testing.T) {
 	}
 }
 
-// The second game's inn raises its room events on its own scene: Hire
-// requests add.wav, Fire noadd.wav, a refused hire town/shop/nofit.wav, TALK
-// talk.wav and the exit out.wav.
+// The second game's inn raises its room events on its own scene: Hire and a
+// refused hire request add.wav, Fire noadd.wav, TALK and the Talk of a hire
+// seat talk.wav and the exit out.wav (R2-ENGINE-3930, R2-ENGINE-5071).
 func TestSecondInnRequestsItsRoomSounds(t *testing.T) {
 	f, app, screen := secondCampaignFixtureFiles(t, false)
 	rec := addRoomSounds(f)
@@ -303,7 +308,7 @@ func TestSecondInnRequestsItsRoomSounds(t *testing.T) {
 	for _, step := range []struct {
 		seat int
 		key  string
-	}{{0, "add.wav"}, {0, "noadd.wav"}, {1, "noadd.wav"}, {1, "town/shop/nofit.wav"}} {
+	}{{0, "add.wav"}, {0, "noadd.wav"}, {1, "noadd.wav"}, {1, "add.wav"}} {
 		from := len(rec.requests)
 		screen.innAct(screen.innRows(false), step.seat+1)
 		if !requested(rec, from, step.key) {
@@ -320,5 +325,14 @@ func TestSecondInnRequestsItsRoomSounds(t *testing.T) {
 	screen.innAct(screen.innRows(false), 3)
 	if !requested(rec, from, "talk.wav") {
 		t.Errorf("TALK requested %v, want talk.wav", rec.keys(from))
+	}
+	seats, _ := screen.innPageSeats()
+	if len(seats) == 0 || !seats[0].hire() {
+		t.Fatal("the inn lists no hire seat")
+	}
+	from = len(rec.requests)
+	screen.innAction(screen.innProfile(), &seats[0], innTalk)
+	if !requested(rec, from, "talk.wav") {
+		t.Errorf("the Talk of a hire seat requested %v, want talk.wav", rec.keys(from))
 	}
 }

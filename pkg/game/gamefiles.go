@@ -114,6 +114,10 @@ type gameFiles struct {
 	// sessionHeroLabels: on a session map each human player's hero carries
 	// its name label.
 	sessionHeroLabels bool
+	// unknownChatRaw: a session chat line whose sender is no player of the
+	// session stands as its raw text in white, with no name and no sound
+	// (R2-ENGINE-6053); off, the local player drops it.
+	unknownChatRaw bool
 	// mapShop is the Shop placed at a structure of a map, by its own record.
 	mapShop func(m *alm.Map, structure sim.StructureID, town int) *Shop
 	// messageRestart: a message of any length posted into the empty message
@@ -337,6 +341,7 @@ var firstGameFiles = gameFiles{
 	sessionConfig:          "",
 	updateListSkips:        true,
 	sessionHeroLabels:      false,
+	unknownChatRaw:         false,
 	mapShop:                firstMapShop,
 	messageRestart:         false,
 	refusedText:            func(locale.Locale) string { return "" },
@@ -476,6 +481,7 @@ var secondGameFiles = gameFiles{
 	sessionConfig:        "srv.cfg",
 	updateListSkips:      false,
 	sessionHeroLabels:    true,
+	unknownChatRaw:       true,
 	mapShop:              secondMapShop,
 	messageRestart:       true,
 	refusedText:          func(l locale.Locale) string { return l.SecondRefusedText },

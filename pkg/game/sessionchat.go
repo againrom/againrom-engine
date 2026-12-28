@@ -23,7 +23,8 @@ func (mw *mapWorld) sendSessionChat(line string) {
 
 // takeSessionChat posts the other players' lines on the message line, each in
 // its sender's colour with the sound of slot 15 (TEXT-206, ANIM-439). A
-// sender the local player silences posts nothing.
+// sender the local player silences posts nothing; a sender no player carries
+// is showUnknownChat's.
 func (mw *mapWorld) takeSessionChat() {
 	if mw.lockstep == nil || mw.view == nil {
 		return
@@ -34,13 +35,28 @@ func (mw *mapWorld) takeSessionChat() {
 	}
 	for _, line := range drainChats(t, mw.localSlot, mw.lockstep.gen, false) {
 		from := line.from
-		if !slices.Contains(mw.lockstep.players, from) ||
-			mw.world.Relations().Byte(mw.localSlot, from)&silentRelation != 0 {
+		if !slices.Contains(mw.lockstep.players, from) {
+			mw.showUnknownChat(line.text)
+			continue
+		}
+		if mw.world.Relations().Byte(mw.localSlot, from)&silentRelation != 0 {
 			continue
 		}
 		if mw.showChat(from, line.text) {
 			mw.view.PlayUISound(ui.UISoundQuestNotice)
 		}
+	}
+}
+
+// showUnknownChat posts a line whose sender is no player of the session: the
+// second game shows its raw text in white, with no name and no sound, and the
+// first game drops it (R2-ENGINE-6053).
+func (mw *mapWorld) showUnknownChat(line string) {
+	if !mw.files().unknownChatRaw {
+		return
+	}
+	if text := EncodeInstallText(line, mw.view.TextSelector()); text != "" {
+		mw.view.PostMessage(text, ui.MessageWhite, consoleLineLife)
 	}
 }
 
