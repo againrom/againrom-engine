@@ -533,6 +533,150 @@ value and maximum health even when the hero takes the blow. The game
 rounds the share down before applying Mind, reward restrictions and
 the skill cap. It trains the weapon in hand and keeps normal awards.
 
+### Combat experience
+
+Copy [killxp](examples/killxp/) into `mods/killxp/` and enable it in the
+starter. Both games now give combat experience only for kills. The
+`credit` setting gives it to the killer (`killer`, the default) or divides
+it equally (`party`). If a hired mercenary, a summoned creature or a monster
+makes the kill, nobody gains experience, even with `party`. Green text
+shows each recipient's gain beside the damage figures.
+
+Ordinary play pays half the enemy's value at the kill and the rest through
+blows, so the example pays the whole value at the kill, at least 1 XP.
+The award comes when the enemy dies for good, about 0.6 to 1 second after
+the last blow or up to about 3 seconds if left lying at 0 to −9 health.
+
+Put `api = 2` in `mod.toml`. Here is the whole script in `killxp/main.star`.
+
+```python
+def on_experience(e):
+    pass
+
+
+def on_kill(e):
+    to = e.party if e.settings.credit == "party" else e.attacker
+    for gain in give_experience(to, max(e.value, 1)):
+        ui.float_text(gain.unit, "+", gain.amount, " XP", color=0x60ff90)
+```
+
+#### Combat facts
+
+A fact tells each mod what just happened. All handlers run in load order
+without needing `load-after`. Return nothing. An answer, including
+`change(...)`, is an error. The next mod still runs.
+
+| Fact | When | Extra fields | Calls per tick | Steps per mod |
+|---|---|---|---|---|
+| `on_attack_started(e)` | Once at the start of a swing or bow shot | `skill` | 64 | 512 |
+| `on_attack_finished(e)` | After the blow, its weapon spell and ordinary awards | `skill`, `hit`, `damage`, `felled`, `value`, `hit_worth` | 128 | 512 |
+| `on_kill(e)` | At final death, after gold, counts and quest credit | `skill`, `value` | 240 | 1024 |
+
+Attacks on buildings and casts, including attacks that start as weapon
+spells, have no swing facts. A saved swing resumes without another start.
+Excess facts of each kind are skipped and the limit is reported once.
+
+All three have `attacker`, `target`, `party` and this mod's `settings`.
+If the mod has no settings, `settings` is `None`.
+A missing unit is `None`, including an uncredited killer. A unit has
+`id`, `hp`, `max_hp` and `mana`. The party lists the player's living
+permanent heroes on the map, including companions but excluding hired
+mercenaries. The actor comes first, then ascending unit number. A monster,
+a hired mercenary or a summoned creature has `party = None`.
+
+The deed trains `skill` 1 to 5, or 0 for none. `value` is the whole
+target value after Mind and game modifiers, zero for an ineligible pair.
+A miss, an unreachable target or a refused strike on a flyer gives
+`hit = 0`. Armour can leave `hit = 1` and `damage = 0`. Damage counts
+health lost to the blow alone. If a living target falls to the blow or
+its spell, `felled` is 1, otherwise 0.
+
+On a miss, `hit_worth` estimates the hero's gain for a successful blow.
+For a hero under attack it estimates a return blow against this attacker.
+It uses the missed primary roll or the midpoint for a return blow,
+midpoints for extra rolls, armour and the skill cap. It draws no random
+numbers. Without an eligible fighter facing a hostile computer opponent
+it is zero.
+
+```python
+def on_attack_finished(e):
+    if not e.hit:
+        ui.float_text(e.attacker, "Miss")
+```
+
+#### Methods
+
+Call `give_experience(to, amount)` in a fact or in `on_experience`.
+Use a unit from the event or the party itself. `None` pays nobody.
+Give a final integer from 0 to 2147483647. Mind does not apply again.
+The actor trains the deed's skill, skipping a deed with no skill.
+Others train their weapon or main school. A missing main school uses
+the highest trained school, lowest slot on a tie. Add `skill=1` through
+`skill=5` to choose one slot for everyone, fighters included.
+
+Session and enemy reward restrictions apply to each receiver. For the
+target, the attacker is the enemy. An ownerless target or dead killer
+pays nobody. As in ordinary play, a blow against another player's unit
+gives no experience. Only blows against computer opponents count.
+Eligible party members split the sum equally in party order,
+one extra point each until the remainder runs out. Each share has its own
+cap. Excess is lost. A skill at its limit gets nothing.
+
+Both forms return a list of actual gains in payment order. Each has
+`unit` after payment and positive `amount`. No gain gives an empty list.
+These payments trigger no events. Invalid arguments and a fifth call in
+one handler fail before payment. An error drops that handler's text and
+keeps completed payments.
+
+#### Ordinary awards and current_action
+
+For each ordinary award `on_experience(e)` runs first in the last loaded
+mod defining it. Calling `current_action(e)` once with this very event
+passes the award to the previous mod, ending at the game's payment, and
+returns all gains made below in the same list format.
+
+Return nothing. Omitting the call skips the remaining awards for this
+event. An error or step limit before delegation or a successful payment
+lets the next mod run. After either action the handler stops with the
+payments already made. Each tick allows 64 awards with 512 steps per
+mod per award. Further awards go straight to the game.
+
+Read `hero`, `enemy` (`None` for a book), `party`, `settings`, `skill`,
+`value`, `amount` (ordinary gain), `worth` (before the personal cap)
+and `cause`. Causes are `"blow"`, `"spell"`, `"book"`, `"poison"`,
+`"kill"` and the extra awards `"miss"` and `"wound"` from `on_training`.
+[Practice](examples/practice/) still runs. To show ordinary gains, use
+this handler alone.
+
+```python
+def on_experience(e):
+    for gain in current_action(e):
+        ui.float_text(gain.unit, "+", gain.amount, " XP")
+```
+
+`-trace-rules` shows facts, calls to `current_action`, requested and
+paid amounts and the reason `skill at its limit`.
+
+### Rising text with `ui.float_text`
+
+Use `ui.float_text(unit, part, ...)` in a fact, `on_experience`,
+`on_training`, `on_cast`, `on_weapon` or their helpers. A page, HUD,
+`init` or top-level code cannot call it. It returns `None`.
+
+| Argument | Default | What to give |
+|---|---|---|
+| `unit` | Required | A unit from this event, such as `e.hero`, `e.enemy` or a target from `e.spells`. A number is invalid. `None` draws nothing |
+| `part, ...` | At least one | Strings and integers. The game joins them without spaces. Use 1 to 32 printable characters in total |
+| `color=` | `0xffffff` (white) | RGB from `0x000000` to `0xffffff` |
+| `side=` | Away from damage, left for your own units and right for others | −4 to 4 pixels per animation tick. Zero goes straight up |
+| `speed=` | 3 | 1 to 6 pixels up per animation tick |
+
+Each handler can draw 16 lines. The step shows at most 128. Extra lines
+are silently dropped. Errors and rejected answers discard that call's text.
+Lines over one unit in one tick stack in order, even when
+identical. They follow the damage display switch and fog of war, last one
+second and disappear on load. A save keeps no labels.
+
 ### Choose a spell with `on_cast(e)`
 
 In both games one living mage in a human player's permanent party gets a
@@ -865,13 +1009,17 @@ clocks and access to the computer are unavailable.
 | Source | 64 KiB per file, 256 KiB together, 32 files deep |
 | Settings | 32 per mod. Integer bounds fit signed 32 bits. Up to 32 distinct ASCII choices of 1–32 characters |
 | Load | 1,000,000 steps per mod, 128 levels of nested syntax |
+| `on_experience` | 64 calls per tick, 512 steps each |
+| `on_attack_started` | 64 calls per tick, 512 steps each |
+| `on_attack_finished` | 128 calls per tick, 512 steps each |
+| `on_kill` | 240 calls per tick, 1024 steps each |
 | Training | First 32 qualifying blows per tick in order, 256 steps each |
 | Casting | One call per tick, 49,152 steps and up to 16,384 extra unit or cell visits, and as many again for `e.attacks`. An oversized choice is skipped in full and reported once |
 | Weapon sets | Four calls per tick, 512 steps each. A map with more than 8,192 units is not asked |
 | Collections and temporary data | 2,048 entries per collection, 256 KiB temporary payload per call |
 
 Check and launch refuse bad declarations, syntax and missing dependencies.
-A wrong return, error or exhausted budget in play keeps ordinary play.
+Training, cast and weapon decisions keep ordinary play on errors or exhausted budgets.
 The game names the mod, file and line on the first failure of each kind
 at that line.
 Each kind of handler has its own budget. Later turns still run.
@@ -891,7 +1039,7 @@ and the units on them. By this count the largest shipped map, Horror with
 party there, or a map with well over 2,000 units, can pass the limit. The
 mod is then not asked and ordinary support goes on.
 
-When two mods define the same handler, put `load-after = ["practice"]` in the
+When two mods both define `on_training`, `on_cast` or `on_weapon`, put `load-after = ["practice"]` in the
 manifest of the mod that should replace practice. An unordered pair
 stops launch. Only the winner runs, even if it returns `None`.
 Use the same mods, files, order and starter values for network play
@@ -949,6 +1097,7 @@ named function. Use `tr("Hunt", "Охота")` wherever a label is expected.
 | Call at the top level of the main file | Effect |
 |---|---|
 | `ui.entry(place, caption, fill, hero=None, key=False)` | Offer a window. The name of the fill function identifies the entry. |
+| [`ui.float_text(unit, part, ...)`](#rising-text-with-uifloat_text) | Draw rising text above a unit during a mission event. |
 | `ui.hud(fill)` | Offer one line on the map. Return text, a value, a progress bar or `None` to leave it blank. |
 
 | Place | Button |

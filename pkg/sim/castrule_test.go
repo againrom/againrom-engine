@@ -221,6 +221,15 @@ func castWithSetting(w *World, choose func(RuleEvent) int64) {
 	}}))
 }
 
+func stageRuleLabel(e RuleEvent) {
+	if e.Texts == nil {
+		return
+	}
+	lines := slices.Grow(*e.Texts, 1)[:1]
+	lines[0].Target, lines[0].Text.Words = e.Hero.ID, "ready"
+	*e.Texts = lines
+}
+
 func TestCastRuleRejectsUnlistedChange(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -243,7 +252,9 @@ func TestCastRuleRejectsUnlistedChange(t *testing.T) {
 			w := safeAreaWorld(t, true)
 			w.SetMainHeroes([]EntityID{1})
 			w.entities[0].AutoSpell = 0
-			castWithSetting(w, func(RuleEvent) int64 {
+			w.damageObservation = &damageObservation{}
+			castWithSetting(w, func(e RuleEvent) int64 {
+				stageRuleLabel(e)
 				if tc.after != nil {
 					tc.after(w)
 				}
@@ -254,6 +265,9 @@ func TestCastRuleRejectsUnlistedChange(t *testing.T) {
 			d.Reject = func(_ RuleEvent, reason string) { rejected = reason }
 			w.SetRules(w.Rules().WithDecision(ruleCasting, d))
 			started := w.castByRule(0)
+			if got := w.damageObservation.texts; len(got) != int(tc.want) {
+				t.Fatalf("cast labels %+v, want %d", got, tc.want)
+			}
 			if started != tc.start || w.LiveValue(1, 0) != tc.want || rejected != tc.reject {
 				t.Fatalf("cast started %v, last %d, want %d, rejection %q", started, w.LiveValue(1, 0), tc.want, rejected)
 			}

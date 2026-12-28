@@ -1,0 +1,5 @@
+[credit]
+type = "choice"
+choices = ["killer", "party"]
+label = { en = "Kills (killer or equal party shares)", ru = "За убийство (убийце или поровну отряду)" }
+default = "killer"

@@ -7,6 +7,8 @@ import (
 	"againrom/pkg/rules"
 )
 
+type RisingText = rules.RisingText
+
 var townPlaces = map[string]string{
 	"square": "town", "shop": "shop", "tavern": "tavern", "inn": "tavern", "school": "school", "world": "world",
 }

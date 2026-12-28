@@ -71,6 +71,8 @@ func TestTheCardExampleShowsOnlyTheBoundHeroesGear(t *testing.T) {
         return ui.window("w", ui.number("mode"))
     if pick == "unit":
         return ui.window("w", ui.hero(v.hero))
+    if pick == "id":
+        return ui.window("w", ui.hero(v.hero.id))
     if pick == "tabs":
         return ui.window("w", ui.tabs("t", None))
     if pick == "cell":
@@ -91,8 +93,16 @@ ui.entry("panel", "w", page)
 	if c := got.Children[0].Children; c[0].Kind != "field" || c[1].Kind != "radio" || c[1].Hint != "h" || c[1].Value != 1 || strings.Join(c[1].Labels, " ") != "A B" {
 		t.Fatalf("%+v", c)
 	}
-	for pick, want := range map[string]string{"count": "list of 2 labels", "type": "wrong type", "unit": "v.hero", "cell": "v.items", "tabs": "tab page", "twice": "duplicate control ID"} {
-		_, err := res.Views[0].Fill(modui.View{Texts: map[string]string{"pick": pick}})
+	for pick, want := range map[string]string{
+		"count": "list of 2 labels", "type": "wrong type", "unit": "v.hero",
+		"id":   "hero: expected v.hero of an entry with hero",
+		"cell": "v.items", "tabs": "tab page", "twice": "duplicate control ID",
+	} {
+		input := modui.View{Texts: map[string]string{"pick": pick}}
+		if pick == "id" {
+			input.Snapshot = modui.Snapshot{HasHero: true, Hero: view.Hero}
+		}
+		_, err := res.Views[0].Fill(input)
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: %v, want %q", pick, err, want)
 		}

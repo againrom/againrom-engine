@@ -236,7 +236,7 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 	}
 	var providers []string
 	var digest string
-	if len(events.Records) > 0 || len(live) > 0 {
+	if len(sh.listeners) > 0 || len(events.Records) > 0 || len(live) > 0 {
 		digest = set.Marked().Digest()
 	}
 	if len(live) > 0 {
@@ -259,9 +259,9 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 			sh.views = append(sh.views, modui.Entry{Place: "hero", Hero: "any", Live: true})
 		}
 	}
-	for _, p := range events.Records {
+	for _, p := range append(events.Records, sh.listeners...) {
 		p.live = sh.liveOf(p.Mod)
-		r = r.WithDecision(p.kind, p.bind(opt, digest))
+		r = r.WithDecision(p.kind, p.bind(opt, digest, r.Decision(p.kind)))
 		providers = append(providers, fmt.Sprintf("%s: %s/%s", p.name, p.Mod, p.Position()))
 	}
 	sh.data.SetOrder(precedence)
@@ -285,13 +285,14 @@ func LanguageFor(base string) string {
 
 // shared holds what every mod's game handle edits.
 type shared struct {
-	views  []modui.Entry
-	live   []boundSetting
-	params rules.Params
-	lang   string
-	data   mod.Data
-	files  mod.FileData
-	events []mod.Patch[string, provider]
+	views     []modui.Entry
+	live      []boundSetting
+	params    rules.Params
+	lang      string
+	data      mod.Data
+	files     mod.FileData
+	events    []mod.Patch[string, provider]
+	listeners []provider
 }
 
 // ruleField declares one parameter of game.rules. Adding a parameter is adding

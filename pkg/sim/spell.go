@@ -1106,7 +1106,13 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 	if rule.Area || !arm.prismatic {
 		w.awardBookCast(ci, rule.ID)
 	}
-	if castUnitHealRefusal(*target, rule) != "" || w.castUnitApplyRefusal(ci, vi, rule, power, aimX, aimY) != "" {
+	if w.rules.Listens(rules.Experience) {
+		ci, vi = indexOfEntity(w.entities, casterID), indexOfEntity(w.entities, victim)
+		if ci < 0 || vi < 0 {
+			return false
+		}
+	}
+	if castUnitHealRefusal(w.entities[vi], rule) != "" || w.castUnitApplyRefusal(ci, vi, rule, power, aimX, aimY) != "" {
 		return false
 	}
 	w.refreshAppliedBook(ci, spellID)
@@ -1116,8 +1122,8 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 	// An area landing's refusal was answered before the cost; its result is
 	// not read here.
 	fanPrepared := laidAtInstall(rule) && w.bookAlreadyPaid(casterID, rule.ID)
-	victims, landed := w.landCast(castSource{ci: ci, caster: caster.ID, hasCaster: true,
-		fromX: caster.X, fromY: caster.Y,
+	victims, landed := w.landCast(castSource{ci: ci, caster: casterID, hasCaster: true,
+		fromX: w.entities[ci].X, fromY: w.entities[ci].Y,
 		aim:         areaAim{Target: victim, Has: true},
 		fanPrepared: fanPrepared},
 		rule, power, vi, aimX, aimY, obs)
@@ -1201,6 +1207,12 @@ func (w *World) castBookAt(ci int, x, y int32, spellID uint32, obs *castObs) boo
 	}
 	// The cell form pays the one cast award the unit form does (DIV-238).
 	w.awardBookCast(ci, rule.ID)
+	if w.rules.Listens(rules.Experience) {
+		ci = indexOfEntity(w.entities, casterID)
+		if ci < 0 {
+			return false
+		}
+	}
 	if arm.controlSpirit {
 		refusal = w.controlSpiritCellRefusal(ci, x, y)
 	} else {
@@ -1228,7 +1240,7 @@ func (w *World) castBookAt(ci int, x, y int32, spellID uint32, obs *castObs) boo
 		w.finishControlSpiritCast(casterID, rule, castFromX, castFromY, obs)
 		return true
 	} else {
-		if !w.layArea(areaAim{}, rule, uint16(power), caster.ID, true, caster.X, caster.Y, x, y, obs) {
+		if !w.layArea(areaAim{}, rule, uint16(power), casterID, true, w.entities[ci].X, w.entities[ci].Y, x, y, obs) {
 			return false
 		}
 		obs.recordAt(w, ci, rule, x, y)

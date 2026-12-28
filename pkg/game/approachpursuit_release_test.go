@@ -71,21 +71,7 @@ func acquiredVictimRound(t *testing.T, app *ui.App, live *mapWorld, heroID, foeI
 	if h, alive := live.entity(heroID); !ok || !foe.Alive() || foe.OffMap || !alive || !h.Alive() {
 		return 0, false
 	}
-	if err := app.HeadlessSelectEntity(uint32(heroID)); err != nil {
-		t.Fatal(err)
-	}
-	inspectionCentre(live, int(foe.X), int(foe.Y))
-	if err := app.HeadlessKey("attack"); err != nil {
-		t.Fatal(err)
-	}
-	x, y, err := app.HeadlessEntityPoint(uint32(foeID))
-	if err != nil {
-		t.Fatal(err)
-	}
-	pursuitAppClick(t, app, x, y)
-	if len(live.pending) != 1 || live.pending[0].Kind != sim.KindAttack {
-		t.Fatal("App did not queue player attack", live.pending)
-	}
+	clickMissionAttack(t, app, live, heroID, foe)
 	contact, control := false, false
 	for tick := 0; tick < 2200; tick++ {
 		live.tick()
@@ -115,7 +101,7 @@ func acquiredVictimRound(t *testing.T, app *ui.App, live *mapWorld, heroID, foeI
 	if err := app.HeadlessKey("d"); err != nil {
 		t.Fatal(err)
 	}
-	x, y, err = app.HeadlessEntityPoint(uint32(heroID))
+	x, y, err := app.HeadlessEntityPoint(uint32(heroID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,6 +161,25 @@ func acquiredVictimRound(t *testing.T, app *ui.App, live *mapWorld, heroID, foeI
 	}
 	t.Logf("candidate %d foe %d delay %d: %d acquisition ticks, %d loaded and %d ready beyond-reach ticks, player path control %t", candidate, foeID, delay, markers, loaded, checked, control)
 	return loaded + checked, control
+}
+
+func clickMissionAttack(t *testing.T, app *ui.App, live *mapWorld, heroID sim.EntityID, foe sim.Entity) {
+	t.Helper()
+	if err := app.HeadlessSelectEntity(uint32(heroID)); err != nil {
+		t.Fatal(err)
+	}
+	inspectionCentre(live, int(foe.X), int(foe.Y))
+	if err := app.HeadlessKey("attack"); err != nil {
+		t.Fatal(err)
+	}
+	x, y, err := app.HeadlessEntityPoint(uint32(foe.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pursuitAppClick(t, app, x, y)
+	if len(live.pending) != 1 || live.pending[0].Kind != sim.KindAttack {
+		t.Fatal("App did not queue player attack", live.pending)
+	}
 }
 
 // pursuitReleaseFacing is the heading from one fine point to the other: the axis

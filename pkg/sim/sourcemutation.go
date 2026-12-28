@@ -9,7 +9,7 @@ import "slices"
 func (w *World) sourceMutationCopy(i int) World {
 	n := *w
 	if w.damageObservation != nil {
-		n.damageObservation = &damageObservation{events: append([]DamageEvent(nil), w.damageObservation.events...)}
+		n.damageObservation = &damageObservation{events: slices.Clone(w.damageObservation.events), texts: slices.Clone(w.damageObservation.texts)}
 	}
 	n.savedGroups = cloneSavedGroups(w.savedGroups)
 	n.savedObjects = w.savedObjects.Clone()

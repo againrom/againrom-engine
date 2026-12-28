@@ -15,15 +15,25 @@ type Rules = rules.Rules
 // RulesParams are the parameters a Rules value is built from.
 type RulesParams = rules.Params
 
-// RuleEvent is what a mod's rule is asked about; RuleDecision is that rule.
+// These types describe the events a mod receives and the effects it can request.
 type (
-	RuleEvent    = rules.Event
-	RuleDecision = rules.Decision
-	RuleAttack   = rules.CastAttack
+	RuleEvent     = rules.Event
+	RuleDecision  = rules.Decision
+	RuleAttack    = rules.CastAttack
+	RuleCalls     = rules.Calls
+	RuleGain      = rules.Gain
+	RuleRecipient = rules.Recipient
+	RuleUnitText  = rules.UnitText
 )
 
-// RuleTraining is the event of a blow a hero may learn from.
-const RuleTraining = rules.Training
+// These event kinds select which rules the world calls.
+const (
+	RuleTraining       = rules.Training
+	RuleExperience     = rules.Experience
+	RuleAttackStarted  = rules.AttackStarted
+	RuleAttackFinished = rules.AttackFinished
+	RuleKill           = rules.Kill
+)
 
 // NewRules builds the Rules a RulesParams describes.
 func NewRules(p RulesParams) (Rules, error) { return rules.New(p) }
@@ -226,75 +236,114 @@ func (w *World) writeTrainedSkill(i int, e *Entity, slot, level int32) {
 	e.Skill[slot] = w.rules.EffectiveSkill(level, w.wornSkillBonus(i, slot))
 }
 
-func (w *World) awardSkill(ai int, named int32, amount int64, srcIdx int) bool {
+type skillCredit struct {
+	actor         int
+	slot, level   int32
+	cap           int64
+	mage, payable bool
+}
+
+func (w *World) skillCredit(ai int, named int32, srcIdx int, admitted, explicit bool) (skillCredit, bool) {
 	a := &w.entities[ai]
 	if !a.GainsXP || !InPersistBand(a.TypeID) || w.build.SessionNoSkillAward && w.build.GameType != GameCooperative {
-		return false
+		return skillCredit{}, false
 	}
-	award := w.game.skillAward
 	if srcIdx >= 0 {
 		s := &w.entities[srcIdx]
 		if w.paysNoReward(*s) && a.Humanoid || w.ownerPaysNothing(*s) {
-			return false
+			return skillCredit{}, false
 		}
 		// The shared sink bypasses ownership and protected-relation checks only
 		// after the source has fallen below zero. A downed source at exactly zero
 		// still takes both refusals.
 		if !s.Dead() {
 			if a.Owner == s.Owner || a.Owner == 0 {
-				return false
+				return skillCredit{}, false
 			}
 			// The refusal reads the victim's owner's relation toward the
 			// attacker's.
 			if w.relations.Locked(s.Owner, a.Owner) {
-				return false
+				return skillCredit{}, false
 			}
 		}
 	}
-	var slot int32
-	mage := skillMage(*a)
-	if mage {
+	c := skillCredit{actor: ai, mage: skillMage(*a)}
+	if !admitted {
+		return c, true
+	}
+	if c.mage || explicit {
 		if named <= 0 || named >= skillSlots {
-			return false
+			return c, true
 		}
-		slot = named
+		c.slot = named
 	} else {
-		if named != 0 {
-			return false
+		if named != 0 || a.XPSlot == 0 || int(a.XPSlot) >= skillSlots {
+			return c, true
 		}
-		slot = int32(a.XPSlot)
-		if slot == 0 {
-			return false
-		}
+		c.slot = int32(a.XPSlot)
 	}
 	if a.ActorLoad.Source.Class == 2 && !w.sourceDeriveReady(ai) {
-		return false
+		return c, true
 	}
 	if w.NativeTrainingNeedsProducer(a.ID) {
-		return false
+		return c, true
 	}
 	// The training cap applies to the trained base, never to the effective level.
-	level := w.trainedSkill(ai, slot)
-	if level >= w.rules.SkillCap() {
-		return false
+	c.level = w.trainedSkill(ai, c.slot)
+	if c.level >= w.rules.SkillCap() {
+		return c, true
 	}
 
+	c.cap = int64(w.rules.SkillXP(c.level+1) - w.rules.SkillXP(c.level))
+	if w.build.SessionMap {
+		c.cap /= sessionAwardDivisor
+	}
+	c.payable = true
+	return c, true
+}
+
+func (w *World) skillWorth(c skillCredit, amount int64, srcIdx int) int64 {
+	a, slot := &w.entities[c.actor], c.slot
+	award := w.game.skillAward
 	gain := binaryMindGain(amount, a.Mind)
 	if srcIdx >= 0 && award.victimKinds > 0 {
 		if n, held := a.victimKinds.find(victimKind(w.entities[srcIdx])); held {
 			gain = victimKindCut(gain, n)
 		}
 	}
-	if d := award.offMainDivisor; d > 0 && slot != award.freeSkill && slot != a.MainSkill {
+	if d := award.offMainDivisor; d > 0 && slot != 0 && slot != award.freeSkill && slot != a.MainSkill {
 		gain = (gain + d - 1) / d
 	}
-	cap := int64(w.rules.SkillXP(level+1) - w.rules.SkillXP(level))
-	if w.build.SessionMap {
-		cap /= sessionAwardDivisor
+	return gain
+}
+
+func (w *World) awardSkill(ai int, named int32, amount int64, srcIdx int) bool {
+	return w.awardExperience(ai, named, amount, srcIdx, "blow", true)
+}
+
+func (w *World) awardExperience(ai int, named int32, amount int64, srcIdx int, cause string, admitted bool) bool {
+	listen := w.rules.Listens(rules.Experience)
+	if !admitted && !listen {
+		return false
 	}
-	if gain > cap {
-		gain = cap
+	c, offer := w.skillCredit(ai, named, srcIdx, admitted, false)
+	if !offer || !c.payable && !listen {
+		return false
 	}
+	worth := w.skillWorth(c, amount, srcIdx)
+	var gain int64
+	if c.payable {
+		gain = min(worth, c.cap)
+	}
+	if listen {
+		return w.decideExperience(c, srcIdx, cause, gain, worth)
+	}
+	return w.paySkill(c, gain)
+}
+
+func (w *World) paySkill(c skillCredit, gain int64) bool {
+	ai, slot, level := c.actor, c.slot, c.level
+	a := &w.entities[ai]
 	if a.ActorLoad.Source.Class == 2 {
 		return w.sourceSkillAward(ai, slot, int32(gain))
 	}
@@ -316,7 +365,7 @@ func (w *World) awardSkill(ai int, named int32, amount int64, srcIdx int) bool {
 	w.deriveAuthored(ai)
 	effective := a.Skill[slot]
 	w.writeTrainedSkill(ai, a, slot, before+1)
-	if !mage && a.ActorLoad.Source.Class == 0 {
+	if !c.mage && slot == int32(a.XPSlot) && a.ActorLoad.Source.Class == 0 {
 		a.adjustSkillAttack(effective, a.Skill[slot])
 	}
 	RefreshBook(w.rules, a, w.spells)
@@ -330,6 +379,10 @@ func (w *World) awardSkill(ai int, named int32, amount int64, srcIdx int) bool {
 // must be an owned non-human-participant actor and must have a health maximum
 // for the proportional formula.
 func (w *World) awardSpellDamage(ai, ti int, rule SpellRule, amount int64) {
+	w.spellExperience(ai, ti, rule, amount, "spell")
+}
+
+func (w *World) spellExperience(ai, ti int, rule SpellRule, amount int64, cause string) {
 	if ai < 0 || ai >= len(w.entities) || ti < 0 || ti >= len(w.entities) {
 		return
 	}
@@ -338,12 +391,12 @@ func (w *World) awardSpellDamage(ai, ti int, rule SpellRule, amount int64) {
 		return
 	}
 	named := int32(0)
-	if skillMage(w.entities[ai]) {
+	mage := skillMage(w.entities[ai])
+	if mage {
 		named = int32(rule.School)
-	} else if w.game.skillAward.spellNeedsMage {
-		return
 	}
-	w.awardSkill(ai, named, xpRaw(t.ExperienceValue(), amount, t.MaxHP), ti)
+	admitted := mage || !w.game.skillAward.spellNeedsMage
+	w.awardExperience(ai, named, xpRaw(t.ExperienceValue(), amount, t.MaxHP), ti, cause, admitted)
 }
 
 // awardBookCast is the hero book-cast school experience award (MAGIC-501,
@@ -357,5 +410,5 @@ func (w *World) awardBookCast(ci int, spellID uint16) {
 	if !ok || row.School == 0 {
 		return
 	}
-	w.awardSkill(ci, int32(row.School), (int64(max(row.ManaCost, 0))+1)/2, -1)
+	w.awardExperience(ci, int32(row.School), (int64(max(row.ManaCost, 0))+1)/2, -1, "book", true)
 }

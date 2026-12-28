@@ -346,7 +346,7 @@ func (r Rules) sameEvents(o Rules) bool {
 	}
 	for i, d := range r.events {
 		other := o.events[i]
-		if (d.Decide == nil) != (other.Decide == nil) || d.Digest != other.Digest || d.Calls != other.Calls {
+		if (d.Decide == nil) != (other.Decide == nil) || d.Mod != other.Mod || d.Digest != other.Digest || d.Calls != other.Calls {
 			return false
 		}
 	}

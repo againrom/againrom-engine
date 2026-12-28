@@ -87,14 +87,31 @@ func (w *World) setLive(actor EntityID, field, v int32) {
 	}
 }
 
-func (w *World) askRule(kind rules.EventKind, d rules.Decision, e rules.Event) (int64, rules.Change) {
+func (w *World) askRule(kind rules.EventKind, d rules.Decision, e rules.Event, accept func(int64, rules.Change) bool) int64 {
 	var change rules.Change
 	if len(w.rules.LiveFields()) > 0 {
 		e.Read = func(field int32) int32 { return w.LiveValue(EntityID(e.Hero.ID), field) }
 		e.Change = &change
 	}
+	var texts []rules.UnitText
+	if w.damageObservation != nil {
+		e.Texts = &texts
+	}
 	n := w.ruleCalls.Ask(kind, d, e)
-	return n, change
+	if accept == nil {
+		w.applyRuleChange(EntityID(e.Hero.ID), change)
+	} else if !accept(n, change) {
+		return 0
+	}
+	if o := w.damageObservation; o != nil {
+		for _, line := range texts {
+			if len(o.texts) >= 128 {
+				break
+			}
+			o.texts = append(o.texts, TextEvent{Target: EntityID(line.Target), Text: line.Text})
+		}
+	}
+	return n
 }
 
 func (w *World) applyRuleChange(hero EntityID, change rules.Change) {

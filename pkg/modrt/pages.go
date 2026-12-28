@@ -22,7 +22,7 @@ import (
 	"againrom/pkg/modui"
 )
 
-var pageCalls = []string{"entry", "hud", "window", "text", "heading", "value", "progress", "picture", "art", "list", "tabs", "page", "button", "tip", "open", "close", "check", "slider", "set", "reset", "row", "item", "hero", "spell", "field", "number", "select", "radio", "kit", "swap", "take"}
+var pageCalls = []string{"entry", "hud", "window", "text", "heading", "value", "progress", "picture", "art", "list", "tabs", "page", "button", "tip", "open", "close", "check", "slider", "set", "reset", "row", "item", "hero", "spell", "field", "number", "select", "radio", "kit", "swap", "take", "float_text"}
 
 var pageArity = map[string]int{"tr": 2, "text": 1, "heading": 1, "value": 2, "progress": 3, "button": 2, "art": 1, "picture": 1, "list": 2, "open": 1, "close": 0, "tip": 2, "check": 1, "slider": 1, "set": 2, "reset": 0, "item": 1, "hero": 1, "spell": 1, "field": 2, "number": 1, "select": 2, "radio": 2, "kit": 1, "swap": 0, "take": 1}
 
@@ -184,6 +184,9 @@ type pageContext struct {
 
 func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
 	name := b.Name()
+	if name == "float_text" {
+		return floatText(t, a, kw)
+	}
 	if name == "entry" || name == "hud" {
 		s, _ := t.Local("pages").(*scriptLimits)
 		return s.addPage(name, a, kw)
@@ -248,21 +251,8 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 		}
 		r.Cells, tok.count, tok.cells = []modui.Cell{g.cell}, 0, 1
 	case "hero":
-		u, ok := a[0].(*starlarkstruct.Struct)
-		var id uint64
-		if ok {
-			if v, err := u.Attr("id"); err == nil {
-				n, isInt := v.(starlark.Int)
-				if isInt {
-					id, ok = n.Uint64()
-				} else {
-					ok = false
-				}
-			} else {
-				ok = false
-			}
-		}
-		if !ok || !ctx.hero || id != uint64(ctx.unit) {
+		u, ok := unitFromValue(a[0])
+		if !ok || !ctx.hero || u.ID != ctx.unit {
 			return nil, errors.New("hero: expected v.hero of an entry with hero")
 		}
 		if ctx.gear != nil {

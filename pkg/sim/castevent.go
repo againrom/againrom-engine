@@ -140,6 +140,7 @@ type castObs struct {
 	scriptCasts    []ScriptCastEvent
 	paints         []AreaPaint
 	damages        []DamageEvent
+	texts          []TextEvent
 	relocations    []Relocation
 	createdActors  []CreatedActor
 	fallen         []EntityID
@@ -333,6 +334,11 @@ func (o *castObs) recordScriptCast(ev ScriptCastEvent) {
 	if o != nil {
 		o.scriptCasts = append(o.scriptCasts, ev)
 	}
+}
+
+type TextEvent struct {
+	Target EntityID
+	Text   rules.RisingText
 }
 
 // DamageEvent carries a health message in application order. A zero strike

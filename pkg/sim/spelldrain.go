@@ -21,7 +21,21 @@ func (w *World) applyDrainLife(ci, ti int, rule SpellRule, power int32) {
 		return
 	}
 	w.flipOnBlow(ci, ti, blowDirect)
+	targetID := w.entities[ti].ID
+	var casterID EntityID
+	if ci >= 0 {
+		casterID = w.entities[ci].ID
+	}
 	w.awardSpellDamage(ci, ti, rule, amount)
+	if w.rules.Listens(rules.Experience) {
+		ti = indexOfEntity(w.entities, targetID)
+		if ti < 0 {
+			return
+		}
+		if ci >= 0 {
+			ci = indexOfEntity(w.entities, casterID)
+		}
+	}
 	before := w.entities[ti]
 	w.entities[ti].setCurrentHealth(int32(int64(w.entities[ti].HP) - amount))
 	events := 0

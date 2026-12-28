@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"unicode"
+	"unicode/utf8"
 
 	"go.starlark.net/starlark"
 	"go.starlark.net/starlarkstruct"
@@ -24,6 +26,10 @@ type eventSpec struct {
 }
 
 var events = []eventSpec{
+	{"on_experience", rules.Experience, 64, 512, experienceFields, nil},
+	{"on_attack_started", rules.AttackStarted, 64, 512, startedFields, nil},
+	{"on_attack_finished", rules.AttackFinished, 128, 512, finishedFields, nil},
+	{"on_kill", rules.Kill, 240, 1024, killFields, nil},
 	{"on_training", rules.Training, 32, 256, trainingFields, percentage},
 	{"on_cast", rules.Casting, 1, 49152, castFields, castPair},
 	{"on_weapon", rules.Weapon, 4, 512, weaponFields, handSetNumber},
@@ -49,15 +55,239 @@ func record(fields starlark.StringDict) *starlarkstruct.Struct {
 	return starlarkstruct.FromStringDict(starlarkstruct.Default, fields)
 }
 
-func unitFields(u rules.Unit) *starlarkstruct.Struct {
-	return record(starlark.StringDict{
+type unitRecord struct {
+	*starlarkstruct.Struct
+	unit rules.Unit
+}
+
+func unitFields(u rules.Unit) *unitRecord {
+	return &unitRecord{unit: u, Struct: record(starlark.StringDict{
 		"id": starlark.MakeUint64(uint64(u.ID)), "hp": starlark.MakeInt64(int64(u.HP)),
 		"max_hp": starlark.MakeInt64(int64(u.MaxHP)), "mana": starlark.MakeInt64(int64(u.Mana)),
-	})
+	})}
+}
+
+func unitFromValue(v starlark.Value) (rules.Unit, bool) {
+	u, ok := v.(*unitRecord)
+	if !ok {
+		return rules.Unit{}, false
+	}
+	return u.unit, true
 }
 
 func trainingFields(e rules.Event) starlark.StringDict {
 	return starlark.StringDict{"hero": unitFields(e.Hero), "enemy": unitFields(e.Enemy), "miss": flagValue(e.Miss), "amount": starlark.MakeInt64(e.Amount)}
+}
+
+func participant(u rules.Unit, absent bool) starlark.Value {
+	if absent {
+		return starlark.None
+	}
+	return unitFields(u)
+}
+
+func participants(e rules.Event, hero, enemy string) starlark.StringDict {
+	var party starlark.Value = starlark.None
+	if e.Party != nil {
+		units := make([]starlark.Value, len(e.Party))
+		for i, u := range e.Party {
+			units[i] = unitFields(u)
+		}
+		party = starlark.NewList(units)
+	}
+	return starlark.StringDict{
+		hero: participant(e.Hero, e.NoHero), enemy: participant(e.Enemy, e.NoEnemy),
+		"party": party, "skill": starlark.MakeInt64(int64(e.Skill)),
+	}
+}
+
+func startedFields(e rules.Event) starlark.StringDict {
+	return participants(e, "attacker", "target")
+}
+
+func killFields(e rules.Event) starlark.StringDict {
+	f := startedFields(e)
+	f["value"] = starlark.MakeInt64(e.Value)
+	return f
+}
+
+func finishedFields(e rules.Event) starlark.StringDict {
+	f := killFields(e)
+	f["hit"] = flagValue(e.Hit)
+	f["damage"] = starlark.MakeInt64(e.Damage)
+	f["felled"] = flagValue(e.Felled)
+	f["hit_worth"] = starlark.MakeInt64(e.HitWorth)
+	return f
+}
+
+func experienceFields(e rules.Event) starlark.StringDict {
+	f := participants(e, "hero", "enemy")
+	f["cause"] = starlark.String(e.Cause)
+	f["amount"] = starlark.MakeInt64(e.Amount)
+	f["value"] = starlark.MakeInt64(e.Value)
+	f["worth"] = starlark.MakeInt64(e.Worth)
+	return f
+}
+
+type experienceCall struct {
+	event        *starlarkstruct.Struct
+	fields       starlark.StringDict
+	units        map[*unitRecord]bool
+	give         func(rules.Recipient, int64, int32) []rules.Gain
+	current      func() []rules.Gain
+	trace        func([]rules.Gain, int64)
+	calls        int
+	called, paid bool
+}
+
+func (c *experienceCall) allows(u *unitRecord) bool {
+	if c.units[u] {
+		return true
+	}
+	for _, key := range []string{"hero", "enemy", "attacker", "target"} {
+		if c.fields[key] == u {
+			return true
+		}
+	}
+	if list, ok := c.fields["party"].(*starlark.List); ok {
+		for i := 0; i < list.Len(); i++ {
+			if list.Index(i) == u {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func experienceMethod(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
+	c, _ := t.Local("experience").(*experienceCall)
+	if c == nil {
+		return nil, fmt.Errorf("%s is only available in a combat fact or on_experience", b.Name())
+	}
+	var gains []rules.Gain
+	if b.Name() == "current_action" {
+		if c.current == nil || len(a) != 1 || len(kw) != 0 || a[0] != c.event {
+			return nil, errors.New("current_action needs this on_experience event")
+		}
+		if c.called {
+			return nil, errors.New("current_action may be called only once")
+		}
+		c.called = true
+		gains = c.current()
+	} else {
+		var to, amount, skill starlark.Value
+		if err := starlark.UnpackArgs(b.Name(), a, kw, "to", &to, "amount", &amount, "skill?", &skill); err != nil {
+			return nil, err
+		}
+		var n, slot int32
+		if starlark.AsInt(amount, &n) != nil || n < 0 {
+			return nil, errors.New("expected experience in 0..2147483647")
+		}
+		if skill != nil && (starlark.AsInt(skill, &slot) != nil || slot < 1 || slot > 5) {
+			return nil, errors.New("expected skill in 1..5")
+		}
+		c.calls++
+		if c.calls > 4 {
+			return nil, errors.New("at most four give_experience calls")
+		}
+		var rec rules.Recipient
+		switch {
+		case to == starlark.None:
+		case to == c.fields["party"]:
+			rec.Party = true
+		default:
+			u, ok := to.(*unitRecord)
+			if !ok || !c.allows(u) {
+				return nil, errors.New("expected a unit or party from this event")
+			}
+			rec.ID = u.unit.ID
+		}
+		if to != starlark.None && n > 0 && c.give != nil {
+			gains = c.give(rec, int64(n), slot)
+			c.paid = c.paid || len(gains) > 0
+			c.trace(gains, int64(n))
+		}
+	}
+	list := make([]starlark.Value, len(gains))
+	for i, g := range gains {
+		u := unitFields(g.Unit)
+		c.units[u] = true
+		list[i] = record(starlark.StringDict{"unit": u, "amount": starlark.MakeInt64(g.Amount)})
+	}
+	return starlark.NewList(list), nil
+}
+
+type eventTexts struct {
+	lines []rules.UnitText
+}
+
+func floatText(t *starlark.Thread, a starlark.Tuple, kw []starlark.Tuple) (starlark.Value, error) {
+	out, _ := t.Local("eventTexts").(*eventTexts)
+	if out == nil {
+		return nil, errors.New("ui.float_text: only in an event of a mission")
+	}
+	if len(out.lines) >= 16 || len(a) > 0 && a[0] == starlark.None {
+		return starlark.None, nil
+	}
+	if err := charge(t, len(a)+len(kw), 192); err != nil {
+		return nil, err
+	}
+	if len(a) < 2 {
+		return nil, errors.New("expected a unit and text")
+	}
+	u, ok := unitFromValue(a[0])
+	if !ok {
+		return nil, errors.New("expected a unit from the event")
+	}
+	var words strings.Builder
+	for _, part := range a[1:] {
+		var s string
+		switch v := part.(type) {
+		case starlark.String:
+			s = string(v)
+		case starlark.Int:
+			s = v.String()
+		default:
+			return nil, errors.New("expected strings or integers")
+		}
+		if len(s) > 128-words.Len() {
+			return nil, errors.New("text exceeds 32 characters")
+		}
+		words.WriteString(s)
+	}
+	s := words.String()
+	if s == "" || !utf8.ValidString(s) || utf8.RuneCountInString(s) > 32 ||
+		strings.IndexFunc(s, func(r rune) bool { return !unicode.IsPrint(r) }) >= 0 {
+		return nil, errors.New("expected 1..32 printable characters")
+	}
+	label := rules.RisingText{Words: s, RGB: 0xffffff, AutoSide: true, Rise: 3}
+	for _, pair := range kw {
+		n, err := starlark.AsInt32(pair[1])
+		if err != nil {
+			return nil, err
+		}
+		switch pair[0] {
+		case starlark.String("color"):
+			if n < 0 || n > 0xffffff {
+				return nil, errors.New("expected color in 0..0xffffff")
+			}
+			label.RGB = uint32(n)
+		case starlark.String("side"):
+			if n < -4 || n > 4 {
+				return nil, errors.New("expected side in -4..4")
+			}
+			label.Drift, label.AutoSide = int(n), false
+		case starlark.String("speed"):
+			if n < 1 || n > 6 {
+				return nil, errors.New("expected speed in 1..6")
+			}
+			label.Rise = int(n)
+		default:
+			return nil, errors.New("expected color, side or speed")
+		}
+	}
+	out.lines = append(out.lines, rules.UnitText{Target: u.ID, Text: label})
+	return starlark.None, nil
 }
 
 func spellFields(s rules.CastSpell) *starlarkstruct.Struct {
@@ -227,7 +457,11 @@ func (l *loader) register(rel string, g starlark.StringDict, settings *starlarks
 			return false, at.Errorf("unknown event %s", name)
 		}
 		p := provider{eventSpec: spec, Source: at, fn: fn, settings: settings}
-		sh.events = append(sh.events, mod.Patch[string, provider]{Source: at, Key: name, Fields: []mod.PatchField{{Name: "handler", Line: at.Line}}, Apply: func(dst *provider) { *dst = p }})
+		if spec.answer == nil {
+			sh.listeners = append(sh.listeners, p)
+		} else {
+			sh.events = append(sh.events, mod.Patch[string, provider]{Source: at, Key: name, Fields: []mod.PatchField{{Name: "handler", Line: at.Line}}, Apply: func(dst *provider) { *dst = p }})
+		}
 		found = true
 	}
 	if len(l.script.pages) > 0 {
@@ -239,11 +473,33 @@ func (l *loader) register(rel string, g starlark.StringDict, settings *starlarks
 	return found, nil
 }
 
-func (p provider) bind(opt Options, digest string) rules.Decision {
+func (p provider) bind(opt Options, digest string, prior rules.Decision) rules.Decision {
 	var seen sync.Map
 	d := rules.Decision{Mod: p.Mod, Digest: digest, Calls: p.calls}
+	if prior.Decide != nil {
+		d.Mod = prior.Mod + "," + p.Mod
+	}
 	trace := func(e rules.Event, outcome string, gain int32) {
 		if opt.Trace != nil {
+			if p.answer == nil {
+				if e.SkillAtLimit {
+					outcome += " (skill at its limit)"
+				}
+				if p.kind == rules.Experience {
+					opt.Trace(fmt.Sprintf("tick %d %s %s %s hero %d enemy %d skill %d amount %d worth %d value %d -> %s", e.Tick, p.Mod, p.name, e.Cause, e.Hero.ID, e.Enemy.ID, e.Skill, e.Amount, e.Worth, e.Value, outcome))
+				} else {
+					attacker := fmt.Sprint(e.Hero.ID)
+					if e.NoHero {
+						attacker = "None"
+					}
+					extra := ""
+					if p.kind == rules.AttackFinished {
+						extra = fmt.Sprintf(" hit %s damage %d felled %s hit_worth %d", flagValue(e.Hit), e.Damage, flagValue(e.Felled), e.HitWorth)
+					}
+					opt.Trace(fmt.Sprintf("tick %d %s %s attacker %s target %d skill %d value %d%s -> %s", e.Tick, p.Mod, p.name, attacker, e.Enemy.ID, e.Skill, e.Value, extra, outcome))
+				}
+				return
+			}
 			if p.kind == rules.Weapon {
 				opt.Trace(fmt.Sprintf("tick %d %s %s hero %d enemy %d distance %d -> %s", e.Tick, p.Mod, p.name, e.Hero.ID, e.Enemy.ID, e.Distance, outcome))
 				return
@@ -255,7 +511,7 @@ func (p provider) bind(opt Options, digest string) rules.Decision {
 			opt.Trace(fmt.Sprintf("tick %d %s %s hero %d enemy %d miss %s amount %d -> %s, XP %d", e.Tick, p.Mod, p.name, e.Hero.ID, e.Enemy.ID, flagValue(e.Miss).String(), e.Amount, outcome, gain))
 		}
 	}
-	if opt.Trace != nil {
+	if opt.Trace != nil && p.answer != nil {
 		d.Trace = func(e rules.Event, answer int64, gain int32) {
 			if p.kind == rules.Weapon {
 				trace(e, fmt.Sprintf("set %d", answer), 0)
@@ -274,25 +530,40 @@ func (p provider) bind(opt Options, digest string) rules.Decision {
 		}
 	}
 	refuse := func(e rules.Event, reason, detail string) int64 {
-		trace(e, reason, 0)
-		if opt.Report != nil {
+		if p.answer != nil {
+			trace(e, reason, 0)
+		}
+		if opt.Report != nil || reason == "call limit" && opt.Trace != nil {
 			site, _, located := strings.Cut(detail, ": ")
 			if !located {
 				site = ""
 			}
 			if _, loaded := seen.LoadOrStore([2]string{reason, site}, true); !loaded {
-				opt.Report(fmt.Sprintf("%s/%s %s: %s", p.Mod, p.Position(), p.name, strings.Join(strings.Fields(detail), " ")))
+				if reason == "call limit" && p.answer == nil && opt.Trace != nil {
+					opt.Trace(fmt.Sprintf("tick %d %s %s: %s", e.Tick, p.Mod, p.name, detail))
+				}
+				if opt.Report != nil {
+					opt.Report(fmt.Sprintf("%s/%s %s: %s", p.Mod, p.Position(), p.name, strings.Join(strings.Fields(detail), " ")))
+				}
 			}
 		}
 		return 0
 	}
 	d.Reject = func(e rules.Event, reason string) { refuse(e, reason, reason) }
 	d.Decide = func(e rules.Event, over bool) int64 {
+		if prior.Decide != nil && (over || p.kind != rules.Experience) {
+			prior.Decide(e, over)
+		}
 		if over {
 			return refuse(e, "call limit", "call limit per tick exceeded")
 		}
 		fields := p.fields(e)
-		fields["settings"] = withLive(p.settings, p.live, e.Read, e.Read != nil)
+		settings := withLive(p.settings, p.live, e.Read, e.Read != nil && !e.NoHero)
+		if p.answer == nil && len(settings.AttrNames()) == 0 {
+			fields["settings"] = starlark.None
+		} else {
+			fields["settings"] = settings
+		}
 		event := record(fields)
 		var input starlark.Value = event
 		if p.kind == rules.Casting {
@@ -301,7 +572,50 @@ func (p provider) bind(opt Options, digest string) rules.Decision {
 		input.Freeze()
 		t := &starlark.Thread{Name: p.Mod}
 		limitThread(t, p.steps)
+		var texts eventTexts
+		t.SetLocal("eventTexts", &texts)
+		var call experienceCall
+		if p.answer == nil {
+			call = experienceCall{event: event, fields: fields, units: map[*unitRecord]bool{}, give: e.Give}
+			call.trace = func(gains []rules.Gain, asked int64) {
+				if opt.Trace != nil {
+					for _, g := range gains {
+						opt.Trace(fmt.Sprintf("tick %d %s %s payment receiver %d skill %d asked %d paid %d", e.Tick, p.Mod, p.name, g.Unit.ID, g.Skill, asked, g.Amount))
+					}
+				}
+			}
+			if p.kind == rules.Experience {
+				call.current = func() []rules.Gain {
+					if prior.Decide != nil {
+						return runPrior(prior, e)
+					}
+					if e.Current == nil {
+						return nil
+					}
+					gains := e.Current()
+					call.trace(gains, e.Amount)
+					return gains
+				}
+			}
+			t.SetLocal("experience", &call)
+		}
 		v, err := starlark.Call(t, p.fn, starlark.Tuple{input}, nil)
+		if p.answer == nil {
+			failed := err != nil || v != starlark.None
+			if failed && call.current != nil && !call.called && !call.paid {
+				call.current()
+			}
+			if opt.Trace != nil {
+				result := fmt.Sprintf("steps %d", t.Steps)
+				if call.current != nil {
+					result += fmt.Sprintf(" current_action %t", call.called)
+				}
+				if failed {
+					result += " error"
+				}
+				trace(e, result, 0)
+			}
+		}
 		if err != nil {
 			detail := where(err)
 			reason := "script error"
@@ -312,6 +626,9 @@ func (p provider) bind(opt Options, digest string) rules.Decision {
 				reason = forecastLimit
 			}
 			return refuse(e, reason, detail)
+		}
+		if p.answer == nil && v != starlark.None {
+			return refuse(e, "bad answer", p.name+" tells what happened: return nothing")
 		}
 		var write rules.Change
 		if wrapper, ok := v.(*changedAnswer); ok {
@@ -328,8 +645,14 @@ func (p provider) bind(opt Options, digest string) rules.Decision {
 				return refuse(e, "bad answer", err.Error())
 			}
 		}
+		if e.Texts != nil {
+			*e.Texts = append(*e.Texts, texts.lines...)
+		}
 		if write.Set {
 			*e.Change = write
+		}
+		if p.answer == nil {
+			return 0
 		}
 		if v == starlark.None {
 			trace(e, "pass", 0)
@@ -339,6 +662,26 @@ func (p provider) bind(opt Options, digest string) rules.Decision {
 		return n
 	}
 	return d
+}
+
+func runPrior(prior rules.Decision, e rules.Event) []rules.Gain {
+	var paid []rules.Gain
+	if give := e.Give; give != nil {
+		e.Give = func(to rules.Recipient, n int64, slot int32) []rules.Gain {
+			gains := give(to, n, slot)
+			paid = append(paid, gains...)
+			return gains
+		}
+	}
+	if current := e.Current; current != nil {
+		e.Current = func() []rules.Gain {
+			gains := current()
+			paid = append(paid, gains...)
+			return gains
+		}
+	}
+	prior.Decide(e, false)
+	return paid
 }
 
 type boundSetting struct {

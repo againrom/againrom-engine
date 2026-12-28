@@ -240,35 +240,36 @@ func (w *World) castByRule(ci int) bool {
 	if len(event.Spells) == 0 || w.restHealWaits(ci, event.Spells) {
 		return false
 	}
-	answer, change := w.askRule(ruleCasting, d, event)
-	if answer == 0 {
-		w.applyRuleChange(e.ID, change)
-		return false
-	}
-	spell, target, led := rules.SplitCast(answer)
-	if !led {
-		if _, _, listed := event.CastChoice(answer); !listed {
-			return reject("expected a listed spell and target")
+	return w.askRule(ruleCasting, d, event, func(answer int64, change rules.Change) bool {
+		if answer == 0 {
+			w.applyRuleChange(e.ID, change)
+			return true
 		}
-		if !w.startUnbidden(ci, Cast(e.ID, EntityID(target), SpellID(spell)), w.castOrder) {
-			return false
+		spell, target, led := rules.SplitCast(answer)
+		if !led {
+			if _, _, listed := event.CastChoice(answer); !listed {
+				return reject("expected a listed spell and target")
+			}
+			if !w.startUnbidden(ci, Cast(e.ID, EntityID(target), SpellID(spell)), w.castOrder) {
+				return false
+			}
+		} else {
+			offers, ok := event.Attacks()
+			if !ok {
+				return reject("cast visit limit")
+			}
+			at := slices.IndexFunc(offers, func(o rules.CastAttack) bool { return o.Lead && o.Spell == spell && o.Target == target })
+			if at < 0 {
+				return reject("expected an offered lead")
+			}
+			if !w.castOrder(ci, CastAt(e.ID, SpellID(spell), CellPoint{X: offers[at].X, Y: offers[at].Y})) {
+				return false
+			}
 		}
-	} else {
-		offers, ok := event.Attacks()
-		if !ok {
-			return reject("cast visit limit")
+		w.applyRuleChange(EntityID(event.Hero.ID), change)
+		if d.Trace != nil {
+			d.Trace(event, answer, 0)
 		}
-		at := slices.IndexFunc(offers, func(o rules.CastAttack) bool { return o.Lead && o.Spell == spell && o.Target == target })
-		if at < 0 {
-			return reject("expected an offered lead")
-		}
-		if !w.castOrder(ci, CastAt(e.ID, SpellID(spell), CellPoint{X: offers[at].X, Y: offers[at].Y})) {
-			return false
-		}
-	}
-	w.applyRuleChange(EntityID(event.Hero.ID), change)
-	if d.Trace != nil {
-		d.Trace(event, answer, 0)
-	}
-	return true
+		return true
+	}) != 0
 }

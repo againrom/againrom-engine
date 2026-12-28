@@ -50,6 +50,12 @@ func (w *World) applyPoisonAttachment(index, target int) {
 	w.entities[target].setCurrentHealth(intmath.Clamp32(int64(before) - damage))
 	w.reportHealthMessage(previous, target)
 	w.awardPoisonTick(index, target, damage)
+	if w.rules.Listens(rules.Experience) {
+		target = indexOfEntity(w.entities, previous.ID)
+		if target < 0 {
+			return
+		}
+	}
 	// A dying body this raises above 0 takes no reset of a heal: it keeps its
 	// dying mark, halved defence, countdown and pending order, and its next
 	// tick runs that order (UNIT-699).

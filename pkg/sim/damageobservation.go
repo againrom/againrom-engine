@@ -4,6 +4,7 @@ package sim
 // own independent copies, so a refused transaction publishes no messages.
 type damageObservation struct {
 	events []DamageEvent
+	texts  []TextEvent
 }
 
 func (o *damageObservation) loss(before, after Entity, actsOnBody bool) {

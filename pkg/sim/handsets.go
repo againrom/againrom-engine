@@ -727,25 +727,27 @@ func (w *World) handByRule(d rules.Decision, i int) {
 	}
 	event.Enemy, event.Distance = ruleUnit(&w.entities[enemy]), int32(distance)
 	event.Sets = w.HandSetFacts(hero.ID)
-	answer, change := w.askRule(ruleWeapon, d, event)
-	w.applyRuleChange(hero.ID, change)
-	if answer == 0 {
-		return
-	}
-	set := int(answer) - 1
-	if !event.Sets[set].Ready {
-		if d.Reject != nil {
-			d.Reject(event, "set is not ready")
+	w.askRule(ruleWeapon, d, event, func(answer int64, change rules.Change) bool {
+		w.applyRuleChange(hero.ID, change)
+		if answer == 0 {
+			return true
 		}
-		return
-	}
-	taken, falls := w.takeHandSet(i, set, true)
-	if falls && d.Reject != nil {
-		d.Reject(event, "the change would put the hero down")
-	}
-	if taken && d.Trace != nil {
-		d.Trace(event, answer, 0)
-	}
+		set := int(answer) - 1
+		if !event.Sets[set].Ready {
+			if d.Reject != nil {
+				d.Reject(event, "set is not ready")
+			}
+			return false
+		}
+		taken, falls := w.takeHandSet(i, set, true)
+		if falls && d.Reject != nil {
+			d.Reject(event, "the change would put the hero down")
+		}
+		if taken && d.Trace != nil {
+			d.Trace(event, answer, 0)
+		}
+		return taken
+	})
 }
 
 // SavedHandSet is one hand of one set as a save names it: the pack cell, or -1

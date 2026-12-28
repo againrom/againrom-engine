@@ -106,7 +106,10 @@ func wardedSwapAndForgetting(t *testing.T, w *World) {
 	w.SetMainHeroes([]EntityID{1, 2, 3, 4, 5}) // the driver binds these, not the byte form
 	var refused []string
 	w.SetRules(w.Rules().WithDecision(ruleWeapon, RuleDecision{Calls: handRuleBatch,
-		Decide: func(RuleEvent, bool) int64 { return 1 },
+		Decide: func(e RuleEvent, _ bool) int64 {
+			stageRuleLabel(e)
+			return 1
+		},
 		Reject: func(e RuleEvent, reason string) { refused = append(refused, reason) }}))
 	w.SetHandRule(func(_ bool, item ItemInstance) HandItem {
 		return HandItem{Slot: map[uint16]int{1: 1, 2: 2, 3: 1}[item.Code], TwoHanded: item.Code == 3}
@@ -116,7 +119,11 @@ func wardedSwapAndForgetting(t *testing.T, w *World) {
 		n.equipment[1][0].Effects = []ItemEffect{{Kind: kind, Operand: 60}}
 		n.entities[1].HP = 23
 		for range 3 {
-			Step(&n, nil)
+			for _, line := range StepReported(&n, nil).Texts {
+				if line.Target == 2 {
+					t.Fatal("refused change drew a label", line)
+				}
+			}
 		}
 		if e := n.entities[1]; e.HP != 23 || n.equipment[1][0].Code != 3 || !slices.Contains(refused, "the change would put the hero down") {
 			t.Fatal("kind", kind, "the rule", e.HP, n.equipment[1][0].Code, refused)

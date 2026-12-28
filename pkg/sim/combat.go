@@ -743,6 +743,8 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		w.beginStrikePasses(e.ID)
 		if weaponSpellEligible && !structure && laidAtInstall(weaponRule) {
 			w.releaseWeaponSpell(i, ti, weaponRule, obs)
+		} else if !weaponSpellEligible && !structure && w.rules.Listens(rules.AttackStarted) {
+			w.tellFact(rules.AttackStarted, i, ti, blowResult{}, killAward{})
 		}
 		// The load turn pays no decrement; the first one comes with the next
 		// update (AI-982, R2-ENGINE-2193).
@@ -888,6 +890,23 @@ func (w *World) countStrikePass(id EntityID) {
 // (castevent.go) — it hands obs to weaponRiderApply below unchanged, exactly
 // as advanceAttack already hands it to releaseWeaponSpell.
 func (w *World) resolveBlow(ai, ti int, obs *castObs) {
+	if !w.rules.Listens(rules.AttackFinished) {
+		w.applyBlow(ai, ti, obs)
+		return
+	}
+	attacker, target := w.entities[ai].ID, w.entities[ti].ID
+	alive := w.entities[ti].Alive()
+	result := w.applyBlow(ai, ti, obs)
+	result.alive = alive
+	w.tellFact(rules.AttackFinished, indexOfEntity(w.entities, attacker), indexOfEntity(w.entities, target), result, killAward{})
+}
+
+type blowResult struct {
+	alive, hit, attempted bool
+	rolled, damage        int64
+}
+
+func (w *World) applyBlow(ai, ti int, obs *castObs) (result blowResult) {
 	a, t := &w.entities[ai], &w.entities[ti]
 	attackerID, victimID := a.ID, t.ID
 	if !w.blowInReach(*a, *t) || !t.hasHealth() && !(w.game.blow.unguardedMaxBlows && (t.MaxHP < 0 || t.MaxHP == 0 && t.InLife(LifeStanding))) {
@@ -903,9 +922,9 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 		return
 	}
 
-	decision := w.rules.Decision(rules.Training)
-	practice := decision.Decide != nil && a.InLife(LifeStanding) && t.InLife(LifeStanding)
+	practice := w.rules.Listens(rules.Training) && a.InLife(LifeStanding) && t.InLife(LifeStanding)
 	dmg := w.blowValue(*a)
+	result.rolled, result.attempted = dmg, true
 	roll := int64(w.uniform(hitRollSpan)) + hitRollFloor
 	rollHit := int64(a.ToHit)+roll > int64(t.Defence)
 	physicalHit := a.AlwaysHits || rollHit || roll >= autoHitRoll
@@ -922,54 +941,15 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 		w.reportPhysicalBlow(*t, ti)
 		w.weaponRiderApply(ai, ti, blowMissed, obs)
 		if practice {
-			w.trainBlow(decision, indexOfEntity(w.entities, attackerID), indexOfEntity(w.entities, victimID), true, dmg)
+			hi, ei := indexOfEntity(w.entities, attackerID), indexOfEntity(w.entities, victimID)
+			w.trainBlow(hi, ei, "miss", dmg)
 		}
 		return
 	}
 	w.flipOnResolvedBlow(ai, ti)
 
-	if !primaryAdmitted {
-		dmg = 0
-	} else {
-		if !a.AlwaysHits && dmg > 0 {
-			dmg -= int64(t.Absorption)
-		}
-		if dmg < 0 {
-			dmg = 0
-		}
-		if dmg > 0 {
-			if a.XPSlot == 0 {
-				value := uint8(0)
-				if t.ActorLoad.Source.Class != 0 {
-					value = t.ActorLoad.Source.Defence[16]
-				} else if t.NativeBasis.DefenceByteKnown(16) {
-					value = t.NativeBasis.Defence[16]
-				}
-				dmg = resistPhysicalDamage(dmg, value)
-			} else if slot := int(a.XPSlot) - 1; slot >= 0 && slot < len(t.Resistance) {
-				dmg = resistPhysicalDamage(dmg, t.Resistance[slot])
-			}
-		}
-	}
-	if secondPresent {
-		component := int64(a.SecondBase) + w.spreadDraw(int64(a.SecondSpread))
-		// target+0xc6 is signed Water protection, not the third selector.
-		// Do not pre-clamp it: a negative word amplifies this component.
-		component = (component*(100-int64(t.Protection[1])) + 75) / 100
-		if component > 0 {
-			dmg += component
-		}
-	}
-	if secondaryPresent && primaryAdmitted && secondaryAdded {
-		component := int64(secondary.Base) + w.spreadDraw(int64(secondary.Spread))
-		// The protection word is signed and unbounded: a negative one raises
-		// the component, and only the result is clamped (HERO-CLAMP-030,
-		// R2-ENGINE-1830).
-		component = (component*(100-int64(t.Protection[secondary.Selector])) + 75) / 100
-		if component > 0 {
-			dmg += component
-		}
-	}
+	result.hit = true
+	dmg = resolvedBlowDamage(a, t, dmg, primaryAdmitted, secondaryAdded, w.uniform)
 	if dmg <= 0 {
 		w.resolveDamageAttribution(ai, ti, w.blowKind(ai))
 		w.reportPhysicalBlow(*t, ti)
@@ -980,6 +960,7 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 	before := *t
 	t.loseHealth(dmg)
 	lost := int64(before.HP) - int64(t.HP)
+	result.damage = lost
 	w.reportPhysicalBlow(before, ti)
 	w.clearFelled(ti)
 	// The physical resolver writes attribution before an item rider can replace
@@ -1016,27 +997,86 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 		w.payExperience(ai, ti, dmg, aliveBeforeBlow)
 	}
 	if practice && landing == blowWounded {
-		w.trainBlow(decision, ti, ai, false, lost)
+		if w.rules.Listens(rules.Experience) {
+			ai, ti = indexOfEntity(w.entities, attackerID), indexOfEntity(w.entities, victimID)
+		}
+		w.trainBlow(ti, ai, "wound", lost)
 	}
+	return result
+}
+
+func resolvedBlowDamage(a, t *Entity, dmg int64, primaryAdmitted, secondaryAdded bool, roll drawBound) int64 {
+	secondary := a.SecondaryDamage
+	secondaryPresent := secondary.Base != 0 || secondary.Spread != 0
+	secondPresent := a.SecondBase != 0 || a.SecondSpread != 0
+	if !primaryAdmitted {
+		dmg = 0
+	} else {
+		if !a.AlwaysHits && dmg > 0 {
+			dmg -= int64(t.Absorption)
+		}
+		if dmg < 0 {
+			dmg = 0
+		}
+		if dmg > 0 {
+			if a.XPSlot == 0 {
+				value := uint8(0)
+				if t.ActorLoad.Source.Class != 0 {
+					value = t.ActorLoad.Source.Defence[16]
+				} else if t.NativeBasis.DefenceByteKnown(16) {
+					value = t.NativeBasis.Defence[16]
+				}
+				dmg = resistPhysicalDamage(dmg, value)
+			} else if slot := int(a.XPSlot) - 1; slot >= 0 && slot < len(t.Resistance) {
+				dmg = resistPhysicalDamage(dmg, t.Resistance[slot])
+			}
+		}
+	}
+	if secondPresent {
+		component := int64(a.SecondBase) + spreadUnder(roll, int64(a.SecondSpread))
+		// target+0xc6 is signed Water protection, not the third selector.
+		// Do not pre-clamp it: a negative word amplifies this component.
+		component = (component*(100-int64(t.Protection[1])) + 75) / 100
+		if component > 0 {
+			dmg += component
+		}
+	}
+	if secondaryPresent && primaryAdmitted && secondaryAdded {
+		component := int64(secondary.Base) + spreadUnder(roll, int64(secondary.Spread))
+		// The protection word is signed and unbounded: a negative one raises
+		// the component, and only the result is clamped (HERO-CLAMP-030,
+		// R2-ENGINE-1830).
+		component = (component*(100-int64(t.Protection[secondary.Selector])) + 75) / 100
+		if component > 0 {
+			dmg += component
+		}
+	}
+	return dmg
 }
 
 func ruleUnit(e *Entity) rules.Unit {
 	return rules.Unit{ID: uint32(e.ID), HP: e.HP, MaxHP: e.MaxHP, Mana: e.Mana}
 }
 
-func (w *World) trainBlow(d rules.Decision, hi, ei int, miss bool, amount int64) {
-	if hi < 0 || ei < 0 || amount <= 0 {
+func (w *World) trainingPair(hi, ei int) bool {
+	if hi < 0 || ei < 0 {
+		return false
+	}
+	h, enemy := &w.entities[hi], &w.entities[ei]
+	return h.InLife(LifeStanding) && enemy.InLife(LifeStanding) && enemy.MaxHP > 0 &&
+		w.liveMainHero(h) && h.XPSlot != 0 && int(h.XPSlot) < len(h.SkillXP) && !skillMage(*h) &&
+		w.computerControlledUnit(*enemy) && w.hostileTo(h, enemy)
+}
+
+func (w *World) trainBlow(hi, ei int, cause string, amount int64) {
+	if amount <= 0 || !w.trainingPair(hi, ei) {
 		return
 	}
 	h, enemy := &w.entities[hi], &w.entities[ei]
-	if !h.InLife(LifeStanding) || !enemy.InLife(LifeStanding) || enemy.MaxHP <= 0 ||
-		!w.liveMainHero(h) || h.XPSlot == 0 || int(h.XPSlot) >= len(h.SkillXP) || skillMage(*h) ||
-		!w.computerControlledUnit(*enemy) || !w.hostileTo(h, enemy) {
-		return
-	}
+	miss := cause == "miss"
 	event := rules.Event{Tick: w.tick, Hero: ruleUnit(h), Enemy: ruleUnit(enemy), Miss: miss, Amount: amount}
-	p, change := w.askRule(rules.Training, d, event)
-	w.applyRuleChange(h.ID, change)
+	d := w.rules.Decision(rules.Training)
+	p := w.askRule(rules.Training, d, event, nil)
 	if p <= 0 || p > 100 {
 		return
 	}
@@ -1044,7 +1084,7 @@ func (w *World) trainBlow(d rules.Decision, hi, ei int, miss bool, amount int64)
 	before := h.SkillXP[slot]
 	raw := xpRaw(enemy.ExperienceValue(), amount, enemy.MaxHP)
 	if bonus := raw/100*p + raw%100*p/100; bonus > 0 {
-		w.awardSkill(hi, 0, bonus, ei)
+		w.awardExperience(hi, 0, bonus, ei, cause, true)
 	}
 	if d.Trace != nil {
 		d.Trace(event, p, w.entities[hi].SkillXP[slot]-before)
@@ -1102,15 +1142,20 @@ var firstGameBlow = blowRule{}
 
 var secondGameBlow = blowRule{unguardedMaxBlows: true, flyerRefusal: true, sparesOffMap: true}
 
+func (w *World) blowRange(a Entity) (int64, int64) {
+	base, spread := int64(a.DamageBase), int64(a.DamageSpread)
+	if _, ok := w.attachedMagnitude(a.ID, w.blessingSpell()); ok && a.Humanoid && w.sessionBlessRules() {
+		base, spread = base*4, spread*4
+	}
+	return base, spread
+}
+
 // blowValue is the physical pair's value and makes its draws. Bless that takes
 // effect gives base plus spread, Curse the base; the spread draws only when
 // neither did (HERO-205, HERO-DAMAGE-022, R2-ENGINE-1149). Bless in a session
 // scales the pair before either chance draw (R2-ENGINE-4263).
 func (w *World) blowValue(a Entity) int64 {
-	base, spread := int64(a.DamageBase), int64(a.DamageSpread)
-	if _, ok := w.attachedMagnitude(a.ID, w.blessingSpell()); ok && a.Humanoid && w.sessionBlessRules() {
-		base, spread = base*4, spread*4
-	}
+	base, spread := w.blowRange(a)
 	blessed, cursed := w.blessCurseDraws(a)
 	switch {
 	case blessed:

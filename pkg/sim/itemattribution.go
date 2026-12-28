@@ -1,5 +1,7 @@
 package sim
 
+import "againrom/pkg/rules"
+
 // sourceHasDefinition is the simulation's canonical counterpart of the
 // original source-definition pointer. A nonzero TypeID is a resolved actor
 // definition; zero is the unresolved/plain constructor state.
@@ -122,11 +124,28 @@ func (w *World) awardKill(i int) {
 	w.innKillDeath(w.entities[i])
 	w.recordDiaryKill(i)
 	w.payKill(i)
-	w.processKillCredit(i)
+	id := w.entities[i].ID
+	credit := w.processKillCredit(i)
+	if w.rules.Listens(rules.Experience) {
+		i = indexOfEntity(w.entities, id)
+		if i < 0 {
+			return
+		}
+	}
 	reached := w.scoreKill(i)
 	w.dropRune(i)
 	if reached {
 		w.endArenaRound(RoundScoreReached)
+	}
+	if w.rules.Listens(rules.Kill) {
+		ai := -1
+		if w.entities[i].HasKillCredit {
+			ai = indexOfEntity(w.entities, w.entities[i].KillCreditSource)
+			if ai >= 0 && w.entities[ai].OffMap {
+				ai = -1
+			}
+		}
+		w.tellFact(rules.Kill, ai, i, blowResult{}, credit)
 	}
 }
 
@@ -150,7 +169,16 @@ func (w *World) payKill(ti int) {
 	}
 }
 
-func (w *World) processKillCredit(ti int) {
+func (p skillAwardProfile) acceptsKill(mage bool, spell int8) bool {
+	return !p.spellNeedsMage || mage || spell == 0
+}
+
+type killAward struct {
+	skill skillCredit
+	value int64
+}
+
+func (w *World) processKillCredit(ti int) (credit killAward) {
 	target := &w.entities[ti]
 	if target.Owner == 0 || !target.HasKillCredit {
 		return
@@ -166,21 +194,38 @@ func (w *World) processKillCredit(ti int) {
 	// (R2-ENGINE-1157). A mage's spell with no row makes no call.
 	award := w.game.skillAward
 	mage := skillMage(w.entities[ci])
-	if !w.entities[ci].InLife(LifeNonNegative) || award.spellNeedsMage && !mage && target.KillCreditSpell != 0 {
+	if !w.entities[ci].InLife(LifeNonNegative) {
 		return
 	}
+	called := award.acceptsKill(mage, target.KillCreditSpell)
 	named := int32(0)
 	if mage && target.KillCreditSpell != 0 {
 		id := int32(target.KillCreditSpell)
-		if id <= 0 {
-			return
+		called = false
+		if id > 0 {
+			if rule, ok := w.findSpell(uint32(id)); ok {
+				called = true
+				named = int32(rule.School)
+			}
 		}
-		rule, ok := w.findSpell(uint32(id))
-		if !ok {
-			return
-		}
-		named = int32(rule.School)
 	}
-	w.awardSkill(ci, named, int64(target.ExperienceValue())/2, ti)
-	w.countVictimKind(ci, ti)
+	if w.rules.Listens(rules.Kill) {
+		var offer bool
+		credit.skill, offer = w.skillCredit(ci, named, ti, called, false)
+		if offer {
+			credit.value = w.targetWorth(credit.skill, ti)
+		}
+	}
+	killerID, victimID := target.KillCreditSource, target.ID
+	w.awardExperience(ci, named, int64(target.ExperienceValue())/2, ti, "kill", called)
+	if called {
+		if w.rules.Listens(rules.Experience) {
+			ci, ti = indexOfEntity(w.entities, killerID), indexOfEntity(w.entities, victimID)
+			if ci < 0 || ti < 0 {
+				return credit
+			}
+		}
+		w.countVictimKind(ci, ti)
+	}
+	return credit
 }

@@ -765,7 +765,7 @@ func (w *World) awardPoisonTick(effectIndex, targetIndex int, damage int64) {
 		return
 	}
 	// The tick runs no blow reaction (AI-650, R2-ENGINE-2870).
-	w.awardSpellDamage(ci, targetIndex, rule, damage)
+	w.spellExperience(ci, targetIndex, rule, damage, "poison")
 }
 
 // expireBodyAttachments is the death pass over a body's effects: each effect

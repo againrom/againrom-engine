@@ -3,6 +3,8 @@ package sim
 import (
 	"math"
 	"slices"
+
+	"againrom/pkg/rules"
 )
 
 const consumedCorpseStage uint8 = 5
@@ -230,6 +232,12 @@ func (w *World) endKilledFall(i int) bool {
 	w.entities[i].Dwell = 0
 	if w.entities[i].readyForTeardown() {
 		w.stepFallenBody(i)
+		if w.rules.Listens(rules.Experience) || w.rules.Listens(rules.Kill) {
+			i = indexOfEntity(w.entities, e.ID)
+			if i < 0 {
+				return false
+			}
+		}
 	} else {
 		w.entities[i].Decay = e.Decay
 	}

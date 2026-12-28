@@ -6,6 +6,10 @@ const (
 	Training EventKind = iota
 	Casting
 	Weapon
+	Experience
+	AttackStarted
+	AttackFinished
+	Kill
 	eventCount
 )
 
@@ -86,14 +90,46 @@ func (e Event) CastChoice(answer int64) (uint16, uint32, bool) {
 	return 0, 0, false
 }
 
+type RisingText struct {
+	Words       string
+	RGB         uint32
+	Drift, Rise int
+	AutoSide    bool
+}
+
+type UnitText struct {
+	Target uint32
+	Text   RisingText
+}
+
+type Recipient struct {
+	ID    uint32
+	Party bool
+}
+
+type Gain struct {
+	Unit   Unit
+	Amount int64
+	Skill  int32
+}
+
 type Event struct {
-	Read        func(field int32) int32
-	Change      *Change
-	Tick        uint64
-	Hero, Enemy Unit
-	Miss        bool
-	Amount      int64
-	Spells      []CastSpell
+	Cause                          string
+	Skill                          int32
+	Worth, Value, Damage, HitWorth int64
+	NoHero, NoEnemy                bool
+	Hit, Felled, SkillAtLimit      bool
+	Party                          []Unit
+	Give                           func(Recipient, int64, int32) []Gain
+	Current                        func() []Gain
+	Texts                          *[]UnitText
+	Read                           func(field int32) int32
+	Change                         *Change
+	Tick                           uint64
+	Hero, Enemy                    Unit
+	Miss                           bool
+	Amount                         int64
+	Spells                         []CastSpell
 	// Distance is the gap to Enemy in cells, touching 1; Casting says a visible
 	// enemy winds up a spell.
 	Distance int32
@@ -105,7 +141,7 @@ type Event struct {
 }
 
 type Decision struct {
-	// Mod is the id of the mod that won the event.
+	// Mod lists the active mod IDs in their order.
 	Mod    string
 	Digest string
 	Calls  uint8
@@ -118,6 +154,8 @@ func (r Rules) WithDecision(kind EventKind, d Decision) Rules {
 	r.events[kind] = d
 	return r
 }
+
+func (r *Rules) Listens(kind EventKind) bool { return r.events[kind].Decide != nil }
 
 func (r Rules) Decision(kind EventKind) Decision { return r.events[kind] }
 

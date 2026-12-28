@@ -32,7 +32,7 @@ func (l *scriptLimits) check(f *syntax.File) error {
 	for _, name := range pageCalls {
 		fields[name] = true
 	}
-	for _, name := range []string{"kills", "place", "view", "index", "local", "get", "items", "book", "name", "count", "worn"} {
+	for _, name := range []string{"unit", "kills", "place", "view", "index", "local", "get", "items", "book", "name", "count", "worn"} {
 		fields[name] = true
 	}
 	for _, name := range FieldNames() {
@@ -293,6 +293,8 @@ var eventEnv = func() starlark.StringDict {
 		ui[name] = starlark.NewBuiltin(name, pageCall)
 	}
 	env["ui"] = record(ui)
+	env["give_experience"] = starlark.NewBuiltin("give_experience", experienceMethod)
+	env["current_action"] = starlark.NewBuiltin("current_action", experienceMethod)
 	env["tr"] = starlark.NewBuiltin("tr", pageCall)
 	for _, name := range []string{"True", "False", "None", "len"} {
 		env[name] = starlark.Universe[name]
@@ -304,6 +306,9 @@ var eventEnv = func() starlark.StringDict {
 		name := opName(op)
 		env[name] = starlark.NewBuiltin(name, func(t *starlark.Thread, _ *starlark.Builtin, a starlark.Tuple, _ []starlark.Tuple) (starlark.Value, error) {
 			if op >= syntax.LT && op <= syntax.NEQ {
+				if (op == syntax.EQL || op == syntax.NEQ) && (a[0] == starlark.None || a[1] == starlark.None) {
+					return starlark.Bool((a[0] == starlark.None && a[1] == starlark.None) == (op == syntax.EQL)), nil
+				}
 				if !scalar(a[0]) || !scalar(a[1]) {
 					return nil, errors.New("compare scalar values")
 				}
@@ -351,7 +356,7 @@ func limitedCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw [
 			if t.Local("view") != nil && a[1] == starlark.String("get") {
 				return obj.Attr("get")
 			}
-		case *starlarkstruct.Struct, *castEvent, *gameValue, *dataValue, *rulesValue, *gearValue:
+		case *starlarkstruct.Struct, *unitRecord, *castEvent, *gameValue, *dataValue, *rulesValue, *gearValue:
 			key := string(a[1].(starlark.String))
 			v, err := obj.(starlark.HasAttrs).Attr(key)
 			if err == nil && v == nil {

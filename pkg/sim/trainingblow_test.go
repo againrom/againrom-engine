@@ -25,7 +25,18 @@ func TestTrainingSharesTheBlowAndItsDraws(t *testing.T) {
 			w.rng.scripted = rng
 			var events []RuleEvent
 			var gains []int32
+			var paid []string
 			if tc.p >= 0 {
+				w.SetRules(w.Rules().WithDecision(RuleExperience, RuleDecision{Calls: 64, Decide: func(e RuleEvent, over bool) int64 {
+					if over || e.Amount != int64(tc.want) {
+						t.Fatalf("training award %+v", e)
+					}
+					if gains := e.Current(); len(gains) != 1 || gains[0].Amount != e.Amount {
+						t.Fatal(gains)
+					}
+					paid = append(paid, e.Cause)
+					return 0
+				}}))
 				w.SetRules(w.Rules().WithDecision(RuleTraining, RuleDecision{Calls: 32, Decide: func(e RuleEvent, over bool) int64 {
 					if over {
 						t.Fatal("unexpected limit")
@@ -56,9 +67,12 @@ func TestTrainingSharesTheBlowAndItsDraws(t *testing.T) {
 			if len(events) != 2 || !events[0].Miss || events[1].Miss || events[0].Amount != 10 || events[1].Amount != 10 || events[1].Hero.HP != 90 || events[1].Enemy.ID != 2 {
 				t.Fatalf("events %+v", events)
 			}
+			if tc.p == 0 && len(paid) != 0 || tc.p > 0 && !slices.Equal(paid, []string{"miss", "wound"}) {
+				t.Fatal("training awards", paid)
+			}
 			if tc.p > 0 {
 				w.entities[0].GainsXP = false
-				w.trainBlow(w.Rules().Decision(RuleTraining), 0, 1, true, 10)
+				w.trainBlow(0, 1, "miss", 10)
 				if !slices.Equal(gains, []int32{tc.want, tc.want, 0}) {
 					t.Fatalf("trace includes a refused award: %v", gains)
 				}

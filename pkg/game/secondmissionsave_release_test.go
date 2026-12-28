@@ -74,7 +74,11 @@ func secondMissionSettled(t *testing.T) (*FrontEnd, *ui.App) {
 
 func secondMissionSettledAt(t *testing.T, mission int) (*FrontEnd, *ui.App) {
 	t.Helper()
-	f := secondGameFront(t)
+	return settleSecondMission(t, secondGameFront(t), mission)
+}
+
+func settleSecondMission(t *testing.T, f *FrontEnd, mission int) (*FrontEnd, *ui.App) {
+	t.Helper()
 	app := f.App("first mission save")
 	app.Layout(1024, 768)
 	enterSecondCampaignMission(t, app)

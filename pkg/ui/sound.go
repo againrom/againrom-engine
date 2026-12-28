@@ -329,6 +329,7 @@ func (v *Viewer) beginSoundEntry() {
 // Entity.HP is server context; the receiver compares AfterHP to client memory.
 // Update marks an unprojected tick's entity entry, read as SetEntities' own.
 type DamageMessage struct {
+	Text        RisingText
 	Tick        uint64
 	Entity      MapEntity
 	AfterHP     int
@@ -338,6 +339,7 @@ type DamageMessage struct {
 }
 
 type soundMessage struct {
+	text        RisingText
 	tick        uint64
 	entity      soundEntity
 	damage      bool
@@ -371,7 +373,7 @@ func soundEntityOf(e MapEntity) soundEntity {
 // replacement cannot overwrite them; stepSound consumes the stream once.
 func (v *Viewer) AppendDamageMessages(messages []DamageMessage) {
 	for _, message := range messages {
-		v.soundMessages = append(v.soundMessages, soundMessage{tick: message.Tick, entity: soundEntityOf(message.Entity),
+		v.soundMessages = append(v.soundMessages, soundMessage{text: message.Text, tick: message.Tick, entity: soundEntityOf(message.Entity),
 			damage: !message.Update, afterHP: message.AfterHP, fallenDrain: message.FallenDrain, drainLoss: message.DrainLoss})
 	}
 }
@@ -386,6 +388,10 @@ func (v *Viewer) stepSound(now time.Time) {
 	}
 	for _, message := range v.soundMessages {
 		e := message.entity
+		if message.text.Words != "" {
+			v.receiveNumeral(e, message.tick, 0, message.text, now)
+			continue
+		}
 		m := v.voices[e.ID]
 		if message.damage {
 			hp := message.afterHP

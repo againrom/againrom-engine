@@ -1,6 +1,7 @@
 package modrt
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -145,6 +146,251 @@ func TestTrainingAdmissionLimitsAndPrecedence(t *testing.T) {
 		}
 	}
 	var reports []string
+	const draw = "ui.float_text(e.hero, 'ok')\n    "
+	for _, body := range []string{
+		"return 1", "return change('last', 1, None)", "give_experience(1,1)", "give_experience([e.hero],1)", "give_experience(e,1)",
+		"give_experience(e.hero,-1)", "give_experience(e.party,2147483648)", "give_experience(None,True)",
+		"give_experience(e.hero,1,skill=0)", "give_experience(e.hero,1,skill=6)", "give_experience(e.hero,1,skill=None)",
+		"for i in range(5):\n        give_experience(e.hero,1)",
+		"ui.float_text(0, 'x')", "ui.float_text(e, 'x')", "ui.float_text([e.hero], 'x')",
+		"ui.float_text(e.hero, True)", "ui.float_text(e.hero, '')", "ui.float_text(e.hero, 'two\\nlines')",
+		"ui.float_text(e.hero, '12345678901234567890123456789012', 3)",
+		"ui.float_text(e.hero, 'x', color=16777216)", "ui.float_text(e.hero, 'x', side=-5)",
+		"ui.float_text(e.hero, 'x', speed=0)", "ui.float_text(e.hero, 'x', speed=7)",
+		"fail('broken')", "for i in range(1000):\n        pass",
+	} {
+		var faults []string
+		r, err := load("def on_experience(e):\n    "+draw+body+"\n", Options{Report: func(s string) { faults = append(faults, s) }})
+		if err != nil {
+			t.Fatal(body, err)
+		}
+		given := 0
+		var lines []rules.UnitText
+		d := r.Rules.Decision(rules.Experience)
+		d.Decide(rules.Event{Hero: rules.Unit{MaxHP: 1}, Give: func(rules.Recipient, int64, int32) []rules.Gain { given++; return nil }, Texts: &lines}, false)
+		wantGiven := 0
+		if strings.Contains(body, "range(5)") {
+			wantGiven = 4
+		}
+		if d.Calls != 64 || given != wantGiven || len(faults) != 1 || len(lines) != 0 {
+			t.Fatal(body, given, faults, lines)
+		}
+	}
+	for _, answer := range []string{"0", "change('last', 1, None)", "True"} {
+		var faults []string
+		data := files("def on_kill(e):\n    ui.float_text(e.target, 'ok')\n    return " + answer + "\n")
+		data[mod.SettingsName] = "[last]\nscope='mod'\neditable=false\ntype='int'\ndefault=0\nmin=0\nmax=12\n"
+		r, err := Load(makeMods(t, map[string]map[string]string{"practice": data}), "rom2-ru", nil, Options{Report: func(s string) { faults = append(faults, s) }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var lines []rules.UnitText
+		var change rules.Change
+		d := r.Rules.Decision(rules.Kill)
+		for range 2 {
+			d.Decide(rules.Event{Hero: rules.Unit{MaxHP: 1}, Texts: &lines, Change: &change, Read: func(int32) int32 { return 0 }}, false)
+		}
+		if d.Calls != 240 || len(lines) != 0 || change.Set || len(faults) != 1 || !strings.Contains(faults[0], "on_kill tells what happened: return nothing") {
+			t.Fatal(answer, lines, change, faults)
+		}
+	}
+	for _, tc := range []struct {
+		body            string
+		ordinary, given int
+	}{
+		{"pass", 0, 0},
+		{"current_action(e)", 1, 0},
+		{"gains = current_action(e)\n    if len(gains) != 2 or gains[0].amount != 2 or gains[1].amount != 3: fail('wrong payments')", 1, 0},
+		{"current_action(e)\n    current_action(e)", 1, 0},
+		{"current_action(e)\n    fail('after')", 1, 0},
+		{"give_experience(e.hero, 1)\n    fail('after')", 0, 1},
+		{"give_experience(None, 1)\n    fail('before')", 1, 0},
+		{"for i in range(1000):\n        pass", 1, 0},
+		{"give_experience(e.hero, 1)\n    for i in range(1000):\n        pass", 0, 1},
+		{"current_action(e.hero)", 1, 0},
+	} {
+		lower := files("def on_experience(e):\n    ui.float_text(e.hero, 'inner')\n    give_experience(e.hero, 2)\n    current_action(e)\n")
+		upper := files("def on_experience(e):\n    " + tc.body + "\n")
+		upper[mod.ManifestName] = strings.Replace(practiceManifest, "practice", "upper", 1) + "load-after=['practice']\n"
+		var faults []string
+		r, err := Load(makeMods(t, map[string]map[string]string{"practice": lower, "upper": upper}), "rom1-en", nil, Options{Report: func(s string) { faults = append(faults, s) }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var lines []rules.UnitText
+		ordinary, given := 0, 0
+		e := rules.Event{Texts: &lines, Current: func() []rules.Gain { ordinary++; return []rules.Gain{{Amount: 3}} }, Give: func(_ rules.Recipient, n int64, _ int32) []rules.Gain {
+			given += int(n)
+			return []rules.Gain{{Amount: n}}
+		}}
+		r.Rules.Decision(rules.Experience).Decide(e, false)
+		ok := tc.body == "pass" || tc.body == "current_action(e)" || strings.HasPrefix(tc.body, "gains =")
+		if ordinary != tc.ordinary || given != tc.given+2*tc.ordinary || len(lines) != tc.ordinary || ok != (len(faults) == 0) {
+			t.Fatal(tc.body, ordinary, given, lines, faults)
+		}
+	}
+	{
+		data := map[string]map[string]string{}
+		for _, id := range []string{"left", "right"} {
+			f := files("def on_kill(e):\n    give_experience(e.attacker, e.settings.points)\n    ui.float_text(e.attacker, 'ok')\n    if e.settings.points == 1: fail('after')\n")
+			f[mod.ManifestName] = strings.Replace(practiceManifest, "practice", id, 1)
+			points := "1"
+			if id == "right" {
+				points = "2"
+			}
+			f[mod.SettingsName] = "[points]\ntype='int'\ndefault=" + points + "\nmin=0\nmax=3\n"
+			data[id] = f
+		}
+		var faults []string
+		r, err := Load(makeMods(t, data), "rom1-en", nil, Options{Report: func(s string) { faults = append(faults, s) }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		calls := ""
+		var lines []rules.UnitText
+		d := r.Rules.Decision(rules.Kill)
+		e := rules.Event{Texts: &lines, Give: func(_ rules.Recipient, n int64, _ int32) []rules.Gain {
+			if n == 1 {
+				calls += "left,"
+			} else if n == 2 {
+				calls += "right,"
+			}
+			return []rules.Gain{{Amount: n}}
+		}}
+		d.Decide(e, false)
+		if r.Rules.IsDefault() || r.Rules.Decision(rules.Kill).Digest == "" || d.Mod != r.Ordered[0].Manifest.ID+","+r.Ordered[1].Manifest.ID {
+			t.Fatal("fact providers", d.Mod)
+		}
+		if calls != r.Ordered[0].Manifest.ID+","+r.Ordered[1].Manifest.ID+"," || len(faults) != 1 || len(lines) != 1 || len(r.Overrides) != 0 {
+			t.Fatal(calls, faults, lines)
+		}
+	}
+	{
+		r, err := load("def on_kill(e):\n    for i in range(17):\n        ui.float_text(e.target, i)\n    give_experience(e.target, 3, skill=5)\n", Options{Report: func(s string) { t.Error(s) }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var lines []rules.UnitText
+		paid := false
+		r.Rules.Decision(rules.Kill).Decide(rules.Event{Texts: &lines, Give: func(to rules.Recipient, n int64, slot int32) []rules.Gain {
+			paid = to.ID == 0 && n == 3 && slot == 5
+			return nil
+		}}, false)
+		if len(lines) != 16 || !paid {
+			t.Fatal("text limit", lines, paid)
+		}
+	}
+	for _, credit := range []string{"killer", "party"} {
+		mods, err := mod.Resolve(filepath.Join("..", "..", "docs", "mods", "examples"), []string{"killxp"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var steps uint64
+		r, err := Load(mods, "rom2-ru", []mod.SettingFlag{flag(t, "killxp.credit="+credit)}, Options{Report: func(s string) { t.Error(s) }, Trace: func(s string) {
+			if _, tail, ok := strings.Cut(s, " -> steps "); ok {
+				if _, err := fmt.Sscan(tail, &steps); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		kill := r.Rules.Decision(rules.Kill).Decide
+		for _, absent := range []bool{true, false} {
+			var lines []rules.UnitText
+			asked := false
+			kill(rules.Event{Texts: &lines, Party: nil, NoHero: absent, Hero: rules.Unit{ID: 1}, Value: 16,
+				Give: func(rules.Recipient, int64, int32) []rules.Gain {
+					asked = true
+					return nil
+				}}, false)
+			if asked != (!absent && credit == "killer") || len(lines) != 0 {
+				t.Fatal(credit, absent, asked, lines)
+			}
+		}
+		if credit != "party" {
+			continue
+		}
+		steps = 0
+		party := make([]rules.Unit, 16)
+		var lines []rules.UnitText
+		kill(rules.Event{Texts: &lines, Party: party, Value: 16, Give: func(to rules.Recipient, n int64, slot int32) []rules.Gain {
+			if !to.Party || n != 16 || slot != 0 {
+				t.Fatal(to, n, slot)
+			}
+			out := make([]rules.Gain, len(party))
+			for i := range out {
+				out[i] = rules.Gain{Unit: party[i], Amount: 1}
+			}
+			return out
+		}}, false)
+		if steps == 0 || steps > 1024 || len(lines) != 16 {
+			t.Fatal(steps, lines)
+		}
+		t.Logf("killxp for %d recipients used %d steps", len(party), steps)
+	}
+	const outside = "only in an event of a mission"
+	for _, script := range []string{"ui.float_text(0, 'x')\n", "def init(game, settings): ui.float_text(0, 'x')\n"} {
+		if _, err := load(script, Options{}); err == nil || !strings.Contains(err.Error(), outside) {
+			t.Fatal(script, err)
+		}
+	}
+	for _, register := range []string{"ui.entry('panel','Test',page)", "ui.hud(page)"} {
+		r, err := load("def page(v): return ui.float_text(0, 'x')\n"+register+"\n", Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.Views[0].Fill(modui.View{}); err == nil || !strings.Contains(err.Error(), outside) {
+			t.Fatal(register, err)
+		}
+	}
+	rising, err := load(`def show(unit, n):
+    return ui.float_text(unit, "+", n, " XP")
+def on_experience(e):
+    if e.enemy != None: fail("book enemy")
+    return show(e.hero, 1)
+def on_kill(e):
+    if e.attacker != None or e.party != None or e.settings != None: fail("expected None")
+    ui.float_text(e.attacker, "absent")
+    show(e.target, 27)
+    show(e.target, 18)
+    ui.float_text(e.target, "!", color=0, side=0, speed=6)
+def on_attack_started(e):
+    show(e.attacker, e.skill)
+def on_attack_finished(e):
+    show(e.target, e.hit_worth)
+def on_cast(e):
+    return show(e.spells[0].targets[0], 5)
+def on_training(e):
+    return show(e.enemy, 3)
+def on_weapon(e):
+    return show(e.hero, 4)
+`, Options{Report: func(s string) { t.Error(s) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []rules.EventKind{rules.Experience, rules.Kill, rules.AttackStarted, rules.AttackFinished, rules.Casting, rules.Training, rules.Weapon} {
+		var lines []rules.UnitText
+		unit := rules.Unit{MaxHP: 1}
+		event := rules.Event{Hero: unit, Texts: &lines, Amount: 27, Spells: []rules.CastSpell{{Targets: []rules.Unit{unit}}}}
+		if kind == rules.Experience {
+			event.NoEnemy = true
+		}
+		if kind == rules.Kill {
+			event.NoHero = true
+		}
+		if kind == rules.Training {
+			event.Enemy = unit
+		}
+		rising.Rules.Decision(kind).Decide(event, false)
+		if len(lines) == 0 || lines[0].Target != 0 || !lines[0].Text.AutoSide || lines[0].Text.RGB != 0xffffff || lines[0].Text.Rise != 3 {
+			t.Fatal(kind, lines)
+		}
+		if kind == rules.Kill && (len(lines) != 3 || lines[0].Text.Words != "+27 XP" || lines[1].Text.Words != "+18 XP" || lines[2].Text.AutoSide || lines[2].Text.Rise != 6 || lines[2].Text.RGB != 0) {
+			t.Fatal(lines)
+		}
+	}
 	broken, err := load("def on_training(e):\n    if e.miss:\n        fail('first')\n    fail('second')\n", Options{Report: func(s string) { reports = append(reports, s) }})
 	if err != nil {
 		t.Fatal(err)

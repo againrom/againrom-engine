@@ -4740,6 +4740,12 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	// recorder stamps the NEXT scene, which is the one this tick will push, so
 	// the first jolt phase is visible rather than already one tick old.
 	mw.observeDamage(report.Damages, report.Tick)
+	for _, event := range report.Texts {
+		mw.pendingDamage = append(mw.pendingDamage, damageTickEvent{
+			DamageEvent: sim.DamageEvent{Target: event.Target}, Tick: report.Tick,
+			text: event.Text,
+		})
+	}
 	// A unit whose killing weapon raised it is gone from the World: its last
 	// update says it fell, and the sound step gives its death cry.
 	for _, id := range report.Fallen {
@@ -5251,6 +5257,8 @@ func (mw *mapWorld) push() {
 			draw, ok := byID[uint32(event.Target)]
 			switch {
 			case !ok:
+			case event.text.Words != "":
+				messages = append(messages, ui.DamageMessage{Tick: event.Tick, Entity: draw, Text: event.text})
 			case event.FallenDrain:
 				draw.HP, draw.Life = int(event.AfterHP), ui.LifeAlive
 				messages = append(messages, ui.DamageMessage{Tick: event.Tick, Entity: draw, Update: true, FallenDrain: true})
@@ -6185,6 +6193,7 @@ var fallenDamageJolt = [...]image.Point{
 
 type damageTickEvent struct {
 	sim.DamageEvent
+	text ui.RisingText
 	Tick uint64
 	// An update (noteHeard) carries the health in AfterHP.
 	update bool

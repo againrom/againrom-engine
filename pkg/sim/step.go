@@ -438,6 +438,7 @@ type Report struct {
 	ScriptCasts   []ScriptCastEvent
 	AreaPaints    []AreaPaint
 	Damages       []DamageEvent
+	Texts         []TextEvent
 	// Fallen names each unit killed in this step whose body the killing weapon
 	// raised at once, so that no World shows it dead.
 	Fallen []EntityID
@@ -484,7 +485,7 @@ func StepTimed(w *World, cmds []Command, deals DealSource, part func(StepPart)) 
 	obs := castObs{deals: deals, part: part}
 	stepWorld(w, cmds, nil, &obs, nil)
 	return Report{Tick: w.Tick(), ScriptMessages: obs.scriptMessages, TriggerTraces: obs.triggerTraces, Casts: obs.casts, CastStarts: obs.castStarts, AreaWaits: obs.areaWaits, ScriptCasts: obs.scriptCasts,
-		AreaPaints: obs.paints, Damages: obs.damages, Fallen: obs.fallen, Relocations: obs.relocations, CreatedActors: obs.createdActors,
+		AreaPaints: obs.paints, Damages: obs.damages, Texts: obs.texts, Fallen: obs.fallen, Relocations: obs.relocations, CreatedActors: obs.createdActors,
 		FlightStarts: obs.flightStarts, ProjectilePhases: obs.projectilePhases, ProjectileMarks: obs.projectileMarks, PurseCredits: obs.purseCredits,
 		ItemGrants: obs.itemGrants, Undressed: obs.undressed, Visits: obs.visits, SackPickups: obs.sackPickups, Settled: obs.settled,
 		Round: obs.round, Runes: obs.runes, CharacterSaves: obs.characterSaves, RefusedReplies: obs.refused}
@@ -514,6 +515,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 		w.damageObservation = &damageObservation{}
 		defer func() {
 			obs.damages = w.damageObservation.events
+			obs.texts = w.damageObservation.texts
 			w.damageObservation = nil
 		}()
 	}

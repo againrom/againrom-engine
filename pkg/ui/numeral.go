@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"againrom/pkg/modui"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/render/text"
 )
@@ -66,18 +67,21 @@ var DamageNumeralColors = [8]color.RGBA{
 	{R: 0xff, G: 0x98, B: 0x30, A: 0xff},
 }
 
+type RisingText = modui.RisingText
+
 // damageNumeral follows its victim and merges only at the same raw tick.
 type damageNumeral struct {
-	victim uint32
-	tick   uint64
-	damage int
-	born   time.Time
-	off    image.Point
-	drift  int
-	colour color.RGBA
-	pic    *image.RGBA
-	blit   *image.RGBA
-	calls  []text.DrawCall
+	victim      uint32
+	tick        uint64
+	damage      int
+	words       string
+	born        time.Time
+	off         image.Point
+	drift, rise int
+	colour      color.RGBA
+	pic         *image.RGBA
+	blit        *image.RGBA
+	calls       []text.DrawCall
 }
 
 // numeralsOn reports whether the display is showing. It is stored INVERTED on
@@ -87,10 +91,8 @@ type damageNumeral struct {
 func (v *Viewer) numeralsOn() bool { return !v.numeralsHidden }
 
 // DamageNumerals reports whether the display is on and how many figures are
-// live, mirroring EntityMarkers' shape and reason: the tier that owns the world
-// needs to see that a blow produced a figure without opening a window, and a
-// viewer silently making none is otherwise indistinguishable from one drawing
-// them.
+// live. A headless witness can distinguish a hidden display from a blow that
+// produced no figure.
 func (v *Viewer) DamageNumerals() (on bool, live int) { return v.numeralsOn(), len(v.numerals) }
 
 // ToggleDamageNumerals flips the display and reports the new state.
@@ -125,18 +127,29 @@ func (v *Viewer) numeralLook() numeralLook {
 // receiveDamageNumeral consumes a causal message, never a snapshot decrease.
 // ANIM-071: merging changes the amount without refreshing birth or position.
 func (v *Viewer) receiveDamageNumeral(e soundEntity, tick uint64, damage int, now time.Time) {
-	if damage <= 0 || !v.numeralsOn() || !v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {
+	v.receiveNumeral(e, tick, damage, RisingText{}, now)
+}
+
+func (v *Viewer) receiveNumeral(e soundEntity, tick uint64, damage int, label RisingText, now time.Time) {
+	if damage <= 0 && label.Words == "" || !v.numeralsOn() || !v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {
 		return
 	}
 	look := v.numeralLook()
+	lift := 0
 	for i := range v.numerals {
 		n := &v.numerals[i]
-		if n.victim == e.ID && n.tick == tick {
+		if n.victim != e.ID || n.tick != tick {
+			continue
+		}
+		if damage > 0 && n.damage > 0 {
 			n.damage += damage
 			n.pic, n.blit, n.calls = glyphPicture(v.textSmoothingEnabled && v.font != nil, func() *image.RGBA {
-				return v.composeNumeral(n.damage, n.colour, look)
+				return v.composeNumeral(strconv.Itoa(n.damage), n.colour, look)
 			})
 			return
+		}
+		if n.pic != nil {
+			lift += n.pic.Bounds().Dy()
 		}
 	}
 	scale, side := max(1, e.TileSize), 1
@@ -144,17 +157,44 @@ func (v *Viewer) receiveDamageNumeral(e soundEntity, tick uint64, damage int, no
 		side = -1
 	}
 	colour := v.numeralColour(e.Owner)
+	drift, rise := side*damageNumeralDrift, damageNumeralRise
+	words := label.Words
+	if words == "" {
+		words = strconv.Itoa(damage)
+	} else {
+		colour = color.RGBA{R: uint8(label.RGB >> 16), G: uint8(label.RGB >> 8), B: uint8(label.RGB), A: 255}
+		drift, rise = label.Drift, label.Rise
+		if label.AutoSide {
+			drift = -side * damageNumeralDrift
+		}
+		side = 0
+		if drift < 0 {
+			side = -1
+		} else if drift > 0 {
+			side = 1
+		}
+	}
 	pic, blit, calls := glyphPicture(v.textSmoothingEnabled && v.font != nil, func() *image.RGBA {
-		return v.composeNumeral(damage, colour, look)
+		return v.composeNumeral(words, colour, look)
 	})
+	x := side * damageNumeralOffsetX * scale
+	// The offset is the left edge. A leftward label ends at the
+	// unit centre to stay clear of the damage.
+	if label.Words != "" && pic != nil {
+		if drift < 0 {
+			x = -pic.Bounds().Dx()
+		} else if drift == 0 {
+			x = -pic.Bounds().Dx() / 2
+		}
+	}
 	age := 0
 	if v.lightClock >= tick {
 		age = int(v.lightClock - tick)
 	}
 	v.numerals = append(v.numerals, damageNumeral{
-		victim: e.ID, tick: tick, damage: damage, born: now,
-		off:   image.Pt(side*(damageNumeralOffsetX*scale+age*damageNumeralDrift), -damageNumeralOffsetY*scale-age*damageNumeralRise),
-		drift: side * damageNumeralDrift, colour: colour, pic: pic, blit: blit, calls: calls,
+		victim: e.ID, tick: tick, damage: damage, words: label.Words, born: now,
+		off:   image.Pt(x+age*drift, -damageNumeralOffsetY*scale-age*rise-lift),
+		drift: drift, rise: rise, colour: colour, pic: pic, blit: blit, calls: calls,
 	})
 }
 
@@ -207,7 +247,7 @@ func (v *Viewer) driftNumerals() {
 	}
 	for i := range v.numerals {
 		v.numerals[i].off.X += steps * v.numerals[i].drift
-		v.numerals[i].off.Y -= steps * damageNumeralRise
+		v.numerals[i].off.Y -= steps * v.numerals[i].rise
 	}
 }
 
@@ -262,13 +302,13 @@ var DamageNumeralShadowColor = color.RGBA{A: 0xff}
 // ordinary state of the standalone developer viewer and of every viewer built
 // before a font existed: the record still lives, drifts and expires, and simply
 // draws nothing.
-func (v *Viewer) composeNumeral(damage int, c color.RGBA, look numeralLook) *image.RGBA {
+func (v *Viewer) composeNumeral(words string, c color.RGBA, look numeralLook) *image.RGBA {
 	var ramp *text.Ramp
 	if look.ramp != nil {
 		r := look.ramp(c)
 		ramp = &r
 	}
-	return v.composeOverUnit(look.font, []string{strconv.Itoa(damage)}, 0, c, look.shadow, DamageNumeralShadow, ramp)
+	return v.composeOverUnit(look.font, []string{words}, 0, c, look.shadow, DamageNumeralShadow, ramp)
 }
 
 // numeralPlacement is one figure ready to reach the screen: the picture and the
@@ -369,6 +409,7 @@ func (v *Viewer) entityByID(id uint32) (MapEntity, bool) {
 // DamageNumeralState is a read-only record for headless event witnesses.
 type DamageNumeralState struct {
 	Victim uint32
+	Words  string
 	Tick   uint64
 	Amount int
 	Offset image.Point
@@ -378,7 +419,7 @@ type DamageNumeralState struct {
 func (v *Viewer) DamageNumeralStates() []DamageNumeralState {
 	out := make([]DamageNumeralState, len(v.numerals))
 	for i, n := range v.numerals {
-		out[i] = DamageNumeralState{Victim: n.victim, Tick: n.tick, Amount: n.damage, Offset: n.off}
+		out[i] = DamageNumeralState{Victim: n.victim, Tick: n.tick, Amount: n.damage, Words: n.words, Offset: n.off}
 	}
 	return out
 }

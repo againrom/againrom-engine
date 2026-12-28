@@ -86,6 +86,83 @@ func TestDamageNumeralMergeKeepsBirthFlightAndColour(t *testing.T) {
 	if len(v.numerals) != 0 {
 		t.Fatal("merge refreshed expiry")
 	}
+	v = litViewer(t)
+	v.SetPeriod(100000)
+	v.SetLocalOwner(u.Owner)
+	push(v, at0, u)
+	v.AppendDamageMessages([]DamageMessage{
+		{Tick: 7, Entity: u, Text: RisingText{Words: "+27 XP", RGB: 0x60ff90, AutoSide: true, Rise: 3}},
+		{Tick: 7, Entity: u, Text: RisingText{Words: "+18 XP", RGB: 0xffffff, AutoSide: true, Rise: 3}},
+		{Tick: 7, Entity: u, AfterHP: 70},
+		{Tick: 7, Entity: numeralUnit(1, 2, 70), AfterHP: 65},
+	})
+	u.HP = 65
+	push(v, at0, u)
+	if len(v.numerals) != 3 || v.numerals[2].damage != 15 {
+		t.Fatal(v.DamageNumeralStates())
+	}
+	label := v.numerals[0]
+	if label.damage != 0 || label.colour.R != 0x60 || label.colour.G != 255 || label.colour.B != 0x90 || label.pic == nil {
+		t.Fatal("missing coloured text")
+	}
+	damage := v.numerals[2]
+	hit := damage.pic.Bounds().Add(damage.off)
+	if hit.Min.X != 16 {
+		t.Fatal("damage moved", hit)
+	}
+	for _, line := range v.numerals[:2] {
+		box := line.pic.Bounds().Add(line.off)
+		if box.Max.X != 0 || box.Overlaps(hit) {
+			t.Fatalf("label %v, damage %v", box, hit)
+		}
+	}
+	if v.numerals[1].off.Y != label.off.Y-label.pic.Bounds().Dy() {
+		t.Fatal("text lines overlap", v.DamageNumeralStates())
+	}
+	push(v, at0.Add(300*time.Millisecond), u)
+	if v.numerals[0].off != label.off.Add(image.Pt(-3, -9)) {
+		t.Fatal("text flight", v.DamageNumeralStates())
+	}
+	other := litViewer(t)
+	other.SetLocalOwner(u.Owner + 1)
+	other.SetPeriod(100000)
+	push(other, at0, u)
+	other.AppendDamageMessages([]DamageMessage{
+		{Tick: 7, Entity: u, AfterHP: u.HP - 10},
+		{Tick: 7, Entity: u, Text: RisingText{Words: "+27 XP", AutoSide: true, Rise: 3}},
+	})
+	u.HP -= 10
+	push(other, at0, u)
+	if len(other.numerals) != 2 {
+		t.Fatal(other.DamageNumeralStates())
+	}
+	d, l := other.numerals[0], other.numerals[1]
+	if d.drift != -1 || l.drift != 1 || d.pic.Bounds().Add(d.off).Overlaps(l.pic.Bounds().Add(l.off)) {
+		t.Fatal("enemy label", other.DamageNumeralStates())
+	}
+	for _, tc := range []struct {
+		drift int
+		font  bool
+		want  int
+	}{{0, true, 0}, {1, true, 16}, {-1, false, -16}, {0, false, 0}, {1, false, 16}} {
+		v := numeralViewer(t)
+		if tc.font {
+			v.SetFont(numeralFont())
+		}
+		v.AppendDamageMessages([]DamageMessage{{Tick: 7, Entity: u, Text: RisingText{Words: "+27 XP", Drift: tc.drift, Rise: 3}}})
+		push(v, at0, u)
+		if len(v.numerals) != 1 {
+			t.Fatal("missing label", tc)
+		}
+		line := v.numerals[0]
+		want := tc.want
+		if tc.font && tc.drift == 0 {
+			want = -line.pic.Bounds().Dx() / 2
+		}
+		if line.off.X != want {
+			t.Fatalf("drift %d, font %t: label starts at %d, want %d", tc.drift, tc.font, line.off.X, want)
+		}
+	}
 }
 
 func TestDamageNumeralLifeAtEveryShippedSpeed(t *testing.T) {
