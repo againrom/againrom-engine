@@ -434,7 +434,7 @@ func writeRows(source []byte, before, after []sourceRow, pad func(string) string
 			line, last := p.line-t.line, p.last-t.line
 			if value, ok := newValues[p.key]; ok {
 				var done bool
-				if done, err = rewriteInts(block, line, value, false); err == nil && !done {
+				if done, err = rewriteTokens(block, line, value, false, -1, ""); err == nil && !done {
 					_, err = rewritePair(block, line, 0, value)
 				}
 			} else {
@@ -468,36 +468,25 @@ func writeRows(source []byte, before, after []sourceRow, pad func(string) string
 }
 
 // ValueEdit is the value the pair at Line of a row file takes: a string,
-// or a raw TOML value when Raw.
+// the string element Index of a list when List, or a raw TOML value when Raw.
 type ValueEdit struct {
 	Line  int
+	List  bool
+	Index int
 	Value string
 	Raw   bool
 }
 
-// RewriteValues is source with each edit applied in place; every other byte
-// stays. The result is read back as a row file.
+// RewriteValues is source with each edit applied in place by the row writer's
+// own rewrite: a string value, one list element, or a raw value that keeps
+// its shape; every other byte stays. The result is read back as a row file.
 func RewriteValues(source []byte, edits []ValueEdit) ([]byte, error) {
 	lines := strings.SplitAfter(string(source), "\n")
 	for _, e := range edits {
 		if e.Line < 1 || e.Line > len(lines) {
 			return nil, refuseWords("linegone", "line %d is not in the file", e.Line)
 		}
-		if e.Raw {
-			done, err := rewriteInts(lines, e.Line-1, e.Value, true)
-			if err == nil && !done {
-				_, err = rewritePair(lines, e.Line-1, 0, e.Value)
-			}
-			if err != nil {
-				return nil, refuseIn("editor.mod.wrap.line", fmt.Errorf("line %d: %w", e.Line, err), err, e.Line)
-			}
-			continue
-		}
-		q, err := writeString(e.Value)
-		if err != nil {
-			return nil, refuseIn("editor.mod.wrap.line", fmt.Errorf("line %d: %w", e.Line, err), err, e.Line)
-		}
-		if _, err := rewritePair(lines, e.Line-1, 0, q); err != nil {
+		if err := rewriteEdit(lines, e); err != nil {
 			return nil, refuseIn("editor.mod.wrap.line", fmt.Errorf("line %d: %w", e.Line, err), err, e.Line)
 		}
 	}
@@ -506,6 +495,36 @@ func RewriteValues(source []byte, edits []ValueEdit) ([]byte, error) {
 		return nil, err
 	}
 	return out, nil
+}
+
+// rewriteEdit applies e to lines by the one token or pair writer its kind
+// needs.
+func rewriteEdit(lines []string, e ValueEdit) error {
+	n := e.Line - 1
+	if e.Raw {
+		done, err := rewriteTokens(lines, n, e.Value, true, -1, "")
+		if err != nil || done {
+			return err
+		}
+		_, err = rewritePair(lines, n, 0, e.Value)
+		return err
+	}
+	q, err := writeString(e.Value)
+	if err != nil {
+		return err
+	}
+	if e.List {
+		done, err := rewriteTokens(lines, n, "", false, e.Index, q)
+		if err != nil {
+			return err
+		}
+		if !done {
+			return refuseWords("tomlitem", "the list element was not found")
+		}
+		return nil
+	}
+	_, err = rewritePair(lines, n, 0, q)
+	return err
 }
 
 func WriteManifestTitle(source []byte, title string) ([]byte, error) {

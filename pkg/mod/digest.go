@@ -11,10 +11,11 @@ import (
 
 // ContentDigest fingerprints the files of the mod at dir, its folder or its
 // RES file: admitted regular files by slash-separated path and content,
-// in path order, except the read-me and dotted names. Text
-// files (.toml, .star, .txt, .md) are hashed with line ends read as LF so a
-// checkout's line-end setting does not change the digest. A mod and its
-// packed RES give one digest. The result is lowercase hex SHA-256.
+// in path order, except the read-me, dotted names and files carried only by
+// a row's list field or a beside rule. Text files (.toml, .star, .txt, .md)
+// are hashed with line ends read as LF so a checkout's line-end setting does
+// not change the digest. A mod and its packed RES give one digest. The result
+// is lowercase hex SHA-256.
 func ContentDigest(dir string) (string, error) {
 	t, err := OpenTree(dir)
 	if err != nil {
@@ -84,7 +85,8 @@ const NoRest = "none"
 // Rest fingerprints what the mod id of the tree does besides adding
 // materials, d being the data its files gave; adds reports that it adds one.
 // The rows of a material's own pairs go with the material. The manifest, the
-// words and the pictures and sounds change no state and are left out.
+// words and the pictures and sounds change no state and are left out; a
+// carried file is left out as the fingerprint leaves it out.
 func (t Tree) Rest(id string, d Data) (rest string, adds bool, err error) {
 	own := map[string]bool{}
 	for _, r := range d.Factors.AddedMaterials() {
@@ -119,7 +121,7 @@ func (t Tree) Rest(id string, d Data) (rest string, adds bool, err error) {
 		some = true
 		hashFile(h, f.rel, b)
 	}
-	paths, err := t.Files()
+	paths, err := t.fingerprinted()
 	if err != nil {
 		return "", false, err
 	}

@@ -28,6 +28,9 @@ type TreeFile struct {
 	Path   string
 	Kind   string
 	Digest bool
+	// Carried marks a file admitted only by a row's list field or a beside
+	// rule; it stays admitted and listed, but out of the fingerprint.
+	Carried bool
 }
 
 // TreeDescription is the table's admission of held files, including old row paths.
@@ -38,13 +41,21 @@ type TreeDescription struct {
 	// warning, one each; a mission row's old map and pages are moved by
 	// TreeLayout.
 	OldPaths []OldPath
+	// Kept are the admitted files rows that need no move read: a file they
+	// name, a companion beside their sheet, or an art file of a town
+	// description.
+	Kept []string
 }
 
 // OldPath is the value of Key at Line of data file File that names the file
-// Rel outside the folder under assets that holds the kind's files.
+// Rel outside the folder under assets that holds the kind's files. Index is
+// the element of a list value, from 0, or -1 for a string value; Ref is the
+// reference rule that names Rel.
 type OldPath struct {
 	File, Key, Rel, Folder string
 	Line                   int
+	Index                  int
+	Ref                    Reference
 }
 
 func (d TreeDescription) Admits(rel string) bool {
@@ -101,14 +112,34 @@ func (k DataKind) takes(rel string) bool {
 func (t Tree) describe() (TreeDescription, error) {
 	var out TreeDescription
 	references := map[string]string{}
-	patterns := map[string]string{}
-	add := func(rel, kind string) {
+	plainRef := map[string]bool{}
+	carriedRef := map[string]bool{}
+	addFile := func(rel, kind string, carried bool) {
 		if resolved, err := modFilePath(rel); err == nil {
-			references[namefold.ModTree(resolved)] = kind
+			key := namefold.ModTree(resolved)
+			references[key] = kind
+			if carried {
+				carriedRef[key] = true
+			} else {
+				plainRef[key] = true
+			}
 		}
 	}
+	add := func(rel, kind string) { addFile(rel, kind, false) }
+	addCarried := func(rel, kind string) { addFile(rel, kind, true) }
+	patterns := map[string]string{}
 	warn := func(file string, line int, format string, args ...any) {
 		out.Warnings = append(out.Warnings, (&ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}).Error())
+	}
+	present := func(rel string) bool {
+		st, err := t.Stat(rel)
+		return err == nil && !st.IsDir()
+	}
+	keptByKey := map[string]string{}
+	keep := func(rel string) {
+		if resolved, err := modFilePath(rel); err == nil && present(resolved) {
+			keptByKey[namefold.ModTree(resolved)] = resolved
+		}
 	}
 	manifest, err := t.ReadFile(ManifestName)
 	if err == nil {
@@ -152,18 +183,19 @@ func (t Tree) describe() (TreeDescription, error) {
 						continue
 					}
 					for _, pair := range row.pairs {
-						if !slices.Contains(ref.fields, pair.key) || pair.val.kind != tomlString {
+						if !slices.Contains(ref.fields, pair.key) {
 							continue
 						}
-						for _, name := range ref.paths(pair.val.str) {
-							rel, err := ref.Path(name)
+						for _, value := range rowRefValues(ref, pair) {
+							rel, err := ref.Path(value.name)
 							if err != nil {
 								continue
 							}
-							if (ref.role == referenceFile || ref.role == referenceTown) && !k.inPlace(rel) {
+							old := (ref.role == referenceFile || ref.role == referenceTown) && !k.inPlace(rel)
+							if old {
 								warn(file, pair.line, "%s %s uses an old path; use %s", pair.key, rel, k.placeAdvice(rel))
 								place, _ := k.AssetPlace()
-								out.OldPaths = append(out.OldPaths, OldPath{File: file, Line: pair.line, Key: pair.key, Rel: rel, Folder: path.Base(place)})
+								out.OldPaths = append(out.OldPaths, OldPath{File: file, Line: pair.line, Key: pair.key, Rel: rel, Folder: path.Base(place), Index: value.index, Ref: ref})
 							}
 							switch ref.role {
 							case referenceMap:
@@ -179,11 +211,32 @@ func (t Tree) describe() (TreeDescription, error) {
 								}
 							case referenceTown:
 								add(rel, k.Name)
-								if err := t.describeTownArt(k, rel, add, warn); err != nil {
+								if err := t.describeTownArt(k, rel, add, warn, func(p string) {
+									if !old {
+										keep(p)
+									}
+								}); err != nil {
 									return out, err
 								}
+								if !old {
+									keep(rel)
+								}
 							default:
-								add(rel, k.Name)
+								if ref.list {
+									addCarried(rel, k.Name)
+								} else {
+									add(rel, k.Name)
+								}
+								beside := ref.Beside(rel, present)
+								for _, b := range beside {
+									addCarried(b.Path, k.Name)
+								}
+								if !old {
+									keep(rel)
+									for _, b := range beside {
+										keep(b.Path)
+									}
+								}
 							}
 						}
 						if ref.role == referenceMap && !(MissionPlace{Map: pair.val.str}).InTree() {
@@ -212,17 +265,20 @@ func (t Tree) describe() (TreeDescription, error) {
 		if d.IsDir() {
 			return nil
 		}
-		kind, digest := references[namefold.ModTree(rel)], true
+		key := namefold.ModTree(rel)
+		kind, digest := references[key], true
 		named := kind != ""
+		covered := false
 		for _, k := range dataKinds {
 			if k.takes(rel) {
-				kind, digest = k.Name, !k.NoDigest
+				kind, digest, covered = k.Name, !k.NoDigest, true
 				if place, _ := k.AssetPlace(); place != "" && !named && !slices.Contains(k.Files, rel) {
 					warn(rel, 0, "no row names this file of %s; the game does not read it", k.Name)
 				}
 				break
 			}
 		}
+		pattern := ""
 		if kind == "" {
 			var matching []string
 			for p := range patterns {
@@ -232,23 +288,66 @@ func (t Tree) describe() (TreeDescription, error) {
 			}
 			slices.Sort(matching)
 			if len(matching) > 0 {
-				kind = patterns[matching[0]]
+				pattern = matching[0]
+				kind = patterns[pattern]
+			}
+		} else if carriedRef[key] && !plainRef[key] && !covered {
+			for p := range patterns {
+				if treeMatch(p, rel) {
+					pattern = p
+					break
+				}
 			}
 		}
 		if kind == "" {
 			warn(rel, 0, "no fixed-tree kind reads this file; it is excluded from packing and the digest")
 			return nil
 		}
-		out.Files = append(out.Files, TreeFile{Path: rel, Kind: kind, Digest: digest})
+		carried := carriedRef[key] && !plainRef[key] && !covered && pattern == ""
+		out.Files = append(out.Files, TreeFile{Path: rel, Kind: kind, Digest: digest, Carried: carried})
 		return nil
 	})
 	slices.Sort(out.Warnings)
+	for _, rel := range keptByKey {
+		out.Kept = append(out.Kept, rel)
+	}
+	slices.Sort(out.Kept)
 	return out, err
 }
 
 func fsNotExist(err error) bool { return errors.Is(err, fs.ErrNotExist) }
 
-func (t Tree) describeTownArt(k DataKind, rel string, add func(string, string), warn func(string, int, string, ...any)) error {
+// rowRefValue is one path a row field names: the value itself or one string
+// element of its list, with the element's index or -1 for a string value.
+type rowRefValue struct {
+	name  string
+	index int
+}
+
+func rowRefValues(ref Reference, pair tomlPair) []rowRefValue {
+	if ref.list {
+		if pair.val.kind != tomlArray {
+			return nil
+		}
+		var out []rowRefValue
+		for i, e := range pair.val.list {
+			if e.kind == tomlString && e.str != "" {
+				out = append(out, rowRefValue{name: e.str, index: i})
+			}
+		}
+		return out
+	}
+	if pair.val.kind != tomlString {
+		return nil
+	}
+	var out []rowRefValue
+	for _, name := range ref.paths(pair.val.str) {
+		out = append(out, rowRefValue{name: name, index: -1})
+	}
+	return out
+}
+
+func (t Tree) describeTownArt(k DataKind, rel string, add func(string, string), warn func(string, int, string, ...any), keep func(string)) error {
 	if _, err := t.Stat(rel); fsNotExist(err) {
 		return nil
 	} else if err != nil {
@@ -271,6 +370,7 @@ func (t Tree) describeTownArt(k DataKind, rel string, add func(string, string), 
 	}
 	for _, f := range files {
 		add(f.Path, k.Name)
+		keep(f.Path)
 		if !k.inFolder(f.Path) {
 			warn(rel, 0, "art %s uses an old path; use %s%s", f.Key, ModArtPrefix, k.folderAdvice(f.Path))
 		}

@@ -474,7 +474,7 @@ var dataKinds = []DataKind{
 	{
 		Format: "TOML subset; unit sheets, colour tables, BMP, WAV", Language: "shared", Found: "held file; row sheet, info_picture and sounds", State: true,
 		Paths:      []string{"assets/creatures/**/*.256", "assets/creatures/**/*.pal", "assets/creatures/**/*.bmp", "assets/creatures/**/*.wav"},
-		references: []Reference{CreatureSheet, CreaturePicture},
+		references: []Reference{CreatureSheet, CreaturePicture, CreatureSound},
 		Name:       "creatures", Files: []string{CreaturesFile}, Key: "`key`, a name of 1 to 32 characters of a-z, 0-9 and _",
 		Class: CatalogData, Layer: LayerMerged,
 		Base:   "empty: a row takes a unit class id and type id above the install's, in the order the rows are stated",

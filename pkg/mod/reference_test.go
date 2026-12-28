@@ -256,6 +256,24 @@ func TestAssetWarnings(t *testing.T) {
 			[]string{"assets/bodies/b.png: no row names this file of body sheets; the game does not read it", "assets/items/spare.png: no row names this file of items; the game does not read it",
 				"assets/speakers/1.png: no row names this file of speakers; the game does not read it", "assets/towns/loose.bmp: no row names this file of towns; the game does not read it"}},
 		{"named without case", map[string]string{ItemsFile: material("assets/items/Pike.png"), "assets/items/pike.png": "p"}, nil},
+		{"creature companions in place", map[string]string{
+			CreaturesFile:                    "[[creature]]\nsheet = \"assets/creatures/c/sprites.256\"\ninfo_picture = \"assets/creatures/c/info.bmp\"\nsounds = [\"assets/creatures/c/sound1.wav\", \"\"]\n",
+			"assets/creatures/c/sprites.256": "p", "assets/creatures/c/spritesb.256": "p",
+			"assets/creatures/c/palette.pal": "p", "assets/creatures/c/info.bmp": "p",
+			"assets/creatures/c/sound1.wav": "p",
+		}, nil},
+		{"creature palette after a gap", map[string]string{
+			CreaturesFile:                    "[[creature]]\nsheet = \"assets/creatures/c/sprites.256\"\n",
+			"assets/creatures/c/sprites.256": "p", "assets/creatures/c/palette.pal": "p",
+			"assets/creatures/c/palette3.pal": "p",
+		}, []string{"assets/creatures/c/palette3.pal: no row names this file of creatures; the game does not read it"}},
+		{"creature sound outside", map[string]string{
+			CreaturesFile: "[[creature]]\nsounds = [\"sounds/a.wav\", \"\"]\n", "sounds/a.wav": "p",
+		}, []string{CreaturesFile + ":2: sounds sounds/a.wav uses an old path; use assets/creatures/<name>.wav"}},
+		{"body sheet outline in place", map[string]string{
+			BodiesFile:            "[[body]]\nheroes = \"assets/bodies/h.256\"\nheroes_l = \"assets/bodies/h.256\"\n",
+			"assets/bodies/h.256": "p", "assets/bodies/spritesb.256": "p",
+		}, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "warnings")

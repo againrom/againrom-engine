@@ -35,12 +35,140 @@ type Reference struct {
 	// refused.
 	loose bool
 	role  referenceRole
+	// list marks a field whose value is a list of paths; an empty element
+	// names no file.
+	list bool
+	// keepFolder marks a reference whose files keep their old folder under
+	// the kind's folder on a move, so companions and same-named files stay
+	// together and apart.
+	keepFolder bool
+	// beside lists the files read beside each file the value names.
+	beside []companion
+}
+
+// CompanionRole says how a companion file is read beside a row's file.
+type CompanionRole uint8
+
+const (
+	// CompanionOutline is an outline sheet paired with a .256 sheet.
+	CompanionOutline CompanionRole = iota + 1
+	// CompanionPalette is a colour table beside a creature sheet.
+	CompanionPalette
+)
+
+// BesideFile is one file read beside a row's file, in its folder.
+type BesideFile struct {
+	Path string
+	Role CompanionRole
+}
+
+// BesideData is a companion file read from the mod.
+type BesideData struct {
+	BesideFile
+	Bytes []byte
+}
+
+// companion is a group of files read beside a named file, in its folder:
+// names in order, a gap ending the run at its first absent name, and ext
+// limiting the group to files with one of these extensions.
+type companion struct {
+	names []string
+	gap   bool
+	ext   []string
+	role  CompanionRole
+}
+
+func (c companion) applies(rel string) bool {
+	if len(c.ext) == 0 {
+		return true
+	}
+	return slices.ContainsFunc(c.ext, func(ext string) bool { return namefold.HostEqual(path.Ext(rel), ext) })
+}
+
+// Beside lists the companion files of rel that the mod holds, asking present
+// whether it holds a path; a run with a gap ends at its first absent name.
+func (r Reference) Beside(rel string, present func(path string) bool) []BesideFile {
+	var out []BesideFile
+	dir := path.Dir(rel)
+	for _, c := range r.beside {
+		if !c.applies(rel) {
+			continue
+		}
+		for _, name := range c.names {
+			p := path.Join(dir, name)
+			if !present(p) {
+				if c.gap {
+					break
+				}
+				continue
+			}
+			out = append(out, BesideFile{Path: p, Role: c.role})
+		}
+	}
+	return out
+}
+
+// BesideNames lists every companion file rel can be read with, in reading
+// order, whether or not the mod holds it.
+func (r Reference) BesideNames(rel string) []BesideFile {
+	return r.Beside(rel, func(string) bool { return true })
+}
+
+// ReadBeside reads the companion files of rel from the mod at dir or from
+// pending, which holds a file not written yet; a missing companion is
+// skipped, and a run with a gap ends at its first missing name.
+func (r Reference) ReadBeside(dir, rel string, pending func(rel string) ([]byte, bool)) ([]BesideData, error) {
+	bytes := map[string][]byte{}
+	var err error
+	present := func(p string) bool {
+		if err != nil {
+			return false
+		}
+		b, e := readBeside(dir, p, pending)
+		if e != nil {
+			err = e
+			return false
+		}
+		if b == nil {
+			return false
+		}
+		bytes[p] = b
+		return true
+	}
+	var out []BesideData
+	for _, f := range r.Beside(rel, present) {
+		out = append(out, BesideData{BesideFile: f, Bytes: bytes[f.Path]})
+	}
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// KeepsFolder reports whether a file a row names as rel keeps its old folder
+// under the kind's folder on a move.
+func (r Reference) KeepsFolder(rel string) bool {
+	if r.keepFolder {
+		return true
+	}
+	return slices.ContainsFunc(r.beside, func(c companion) bool { return c.applies(rel) })
+}
+
+// creaturePaletteNames are the colour tables beside a creature sheet, in
+// tier order.
+func creaturePaletteNames() []string {
+	out := make([]string, MaxCreatureFace)
+	for t := 1; t <= MaxCreatureFace; t++ {
+		out[t-1] = CreaturePaletteName(t)
+	}
+	return out
 }
 
 // The values of a mod's files that name another file of the mod.
 var (
 	ItemSprite       = Reference{Kind: "items", tables: []string{"item", "change", "weapon", "material", "treasure", "thing"}, fields: []string{"sprite", "doll_mfighter", "doll_mmage", "doll_ffighter", "doll_fmage"}, exts: []string{".png"}}
-	BodySheetPicture = Reference{Kind: "body sheets", tables: []string{"body"}, fields: []string{"heroes", "heroes_l"}, exts: []string{".png", ".256"}}
+	BodySheetPicture = Reference{Kind: "body sheets", tables: []string{"body"}, fields: []string{"heroes", "heroes_l"}, exts: []string{".png", ".256"},
+		beside: []companion{{names: []string{CreatureOverlay}, ext: []string{Sheet256Ext}, role: CompanionOutline}}}
 	MissionMap       = Reference{Kind: "missions", tables: []string{"mission"}, fields: []string{"map"}, loose: true, role: referenceMap}
 	MissionTexts     = Reference{Kind: "missions", tables: []string{"mission"}, fields: []string{"texts"}, loose: true, role: referencePages}
 	TownDescription  = Reference{Kind: "towns", tables: []string{"town"}, fields: []string{"description"}, exts: []string{".json"}, loose: true, role: referenceTown}
@@ -52,10 +180,14 @@ var (
 	SpellIcon        = Reference{Kind: "spells", tables: []string{"spell"}, fields: []string{"icon"}, exts: []string{".png"}}
 	SpellEffect      = Reference{Kind: "spells", tables: []string{"spell"}, fields: []string{"cast", "burst"}, exts: []string{".16a", ".256"}}
 	SpellSound       = Reference{Kind: "spells", tables: []string{"spell"}, fields: []string{"cast_sound", "burst_sound"}, exts: []string{".wav"}}
-	CreatureSheet    = Reference{Kind: "creatures", tables: []string{"creature"}, fields: []string{"sheet"}, exts: []string{".256"}}
-	CreaturePicture  = Reference{Kind: "creatures", tables: []string{"creature"}, fields: []string{"info_picture"}, exts: []string{".bmp"}}
-	CreaturePalette  = Reference{Kind: "creatures", exts: []string{".pal"}}
-	CreatureSound    = Reference{Kind: "creatures", exts: []string{".wav"}}
+	CreatureSheet    = Reference{Kind: "creatures", tables: []string{"creature"}, fields: []string{"sheet"}, exts: []string{".256"}, keepFolder: true,
+		beside: []companion{
+			{names: []string{CreatureOverlay}, role: CompanionOutline},
+			{names: creaturePaletteNames(), gap: true, role: CompanionPalette},
+		}}
+	CreaturePicture = Reference{Kind: "creatures", tables: []string{"creature"}, fields: []string{"info_picture"}, exts: []string{".bmp"}, keepFolder: true}
+	CreaturePalette = Reference{Kind: "creatures", exts: []string{".pal"}}
+	CreatureSound   = Reference{Kind: "creatures", tables: []string{"creature"}, fields: []string{"sounds"}, exts: []string{".wav"}, list: true, keepFolder: true}
 )
 
 // The files a creature row's folder holds by name: the sheet the editor

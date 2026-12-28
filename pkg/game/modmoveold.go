@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 
@@ -35,16 +36,40 @@ func (p oldPathPlan) empty() bool {
 	return len(p.moves) == 0 && len(p.whole) == 0 && len(p.values) == 0
 }
 
+// sheetMove is a row sheet carried to its new place.
+type sheetMove struct {
+	ref      mod.Reference
+	from, to string
+}
+
 // planOldPaths is the plan for the rows of the open mod that name a file on
-// an old path. A data row's file takes the import's place and name
-// (modAssetBytes) and the row's value is rewritten by mod.RewriteValues. A
-// mission row's map and pages take the place rule's (mod.TreeLayout), its
-// rows written through the missions kind (writeHeld), and a speaker bound to a moved map
-// follows (mod.MoveSpeakerMaps).
-func (s *mapInspectionEdits) planOldPaths(tree mod.Tree, old []mod.OldPath) (oldPathPlan, error) {
+// an old path. A data row's file takes the tree's place under assets, keeping
+// its old folder when the reference says so, with the companions read beside
+// it; the row's value is rewritten by mod.RewriteValues. A mission row's map
+// and pages take the place rule's (mod.TreeLayout), its rows written through
+// the missions kind (writeHeld), and a speaker bound to a moved map follows
+// (mod.MoveSpeakerMaps).
+func (s *mapInspectionEdits) planOldPaths(tree mod.Tree, described mod.TreeDescription) (oldPathPlan, error) {
 	x := s.inspector
 	plan := oldPathPlan{whole: map[string][]byte{}, values: map[string][]mod.ValueEdit{}, held: map[string]bool{}}
-	for _, o := range old {
+	present := func(rel string) bool {
+		st, err := tree.Stat(rel)
+		return err == nil && !st.IsDir()
+	}
+	kept := map[string]bool{}
+	for _, rel := range described.Kept {
+		kept[namefold.ModTree(rel)] = true
+	}
+	addMove := func(from, to string) {
+		move := mod.FileMove{From: from, To: to}
+		if slices.Contains(plan.moves, move) {
+			return
+		}
+		plan.moves = append(plan.moves, move)
+		plan.removes = append(plan.removes, from)
+	}
+	var sheets []sheetMove
+	for _, o := range described.OldPaths {
 		data, _, err := tree.ReadInside(o.Rel)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
@@ -52,15 +77,41 @@ func (s *mapInspectionEdits) planOldPaths(tree mod.Tree, old []mod.OldPath) (old
 		if err != nil {
 			return plan, err
 		}
-		to, err := s.modAssetBytes(o.Folder, modAssetName(o.Rel), data)
+		name := modAssetName(o.Rel)
+		if o.Ref.KeepsFolder(o.Rel) {
+			if dir := path.Dir(o.Rel); dir != "." {
+				name = dir + "/" + name
+			}
+		}
+		to, err := s.modAssetBytes(o.Folder, name, data)
 		if err != nil {
 			return plan, err
 		}
-		if move := (mod.FileMove{From: o.Rel, To: to}); !slices.Contains(plan.moves, move) {
-			plan.moves = append(plan.moves, move)
-			plan.removes = append(plan.removes, o.Rel)
+		addMove(o.Rel, to)
+		edit := mod.ValueEdit{Line: o.Line, Value: to}
+		if o.Index >= 0 {
+			edit.List, edit.Index = true, o.Index
 		}
-		plan.values[o.File] = append(plan.values[o.File], mod.ValueEdit{Line: o.Line, Value: to})
+		plan.values[o.File] = append(plan.values[o.File], edit)
+		if len(o.Ref.BesideNames(o.Rel)) == 0 {
+			continue
+		}
+		for _, b := range o.Ref.Beside(o.Rel, present) {
+			companion, _, err := tree.ReadInside(b.Path)
+			if err != nil {
+				return plan, err
+			}
+			compName := path.Base(b.Path)
+			if dir := path.Dir(name); dir != "." {
+				compName = dir + "/" + compName
+			}
+			compTo, err := s.modAssetBytes(o.Folder, compName, companion)
+			if err != nil {
+				return plan, err
+			}
+			addMove(b.Path, compTo)
+		}
+		sheets = append(sheets, sheetMove{ref: o.Ref, from: o.Rel, to: to})
 	}
 	layout := mod.TreeLayout(x.mod.missions.Missions, x.mod.files, nil)
 	if len(layout.Places) != 0 {
@@ -84,6 +135,7 @@ func (s *mapInspectionEdits) planOldPaths(tree mod.Tree, old []mod.OldPath) (old
 			}
 		}
 	}
+	plan.removes = slices.DeleteFunc(plan.removes, func(rel string) bool { return kept[namefold.ModTree(rel)] })
 	spelled := map[string]string{}
 	err := tree.WalkDir(func(rel string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
@@ -116,7 +168,87 @@ func (s *mapInspectionEdits) planOldPaths(tree mod.Tree, old []mod.OldPath) (old
 			plan.held[m.To] = true
 		}
 	}
+	if err := s.checkBesideGains(sheets, spelled, plan, present); err != nil {
+		return plan, err
+	}
 	return plan, nil
+}
+
+// checkBesideGains refuses a move that would make a sheet standing in a
+// target folder after the move read a companion it did not read before.
+func (s *mapInspectionEdits) checkBesideGains(sheets []sheetMove, spelled map[string]string, plan oldPathPlan, present func(string) bool) error {
+	byTo := map[string]string{}
+	moved := map[string]bool{}
+	for _, m := range plan.moves {
+		key := namefold.ModTree(m.To)
+		byTo[key] = m.From
+		moved[key] = true
+	}
+	presentAfter := func(rel string) bool {
+		key := namefold.ModTree(rel)
+		if moved[key] {
+			return true
+		}
+		_, exists := spelled[key]
+		return exists
+	}
+	type besideCase struct {
+		ref           mod.Reference
+		before, after string
+		movedFrom     string
+	}
+	var cases []besideCase
+	for _, m := range sheets {
+		cases = append(cases, besideCase{ref: m.ref, before: m.from, after: m.to, movedFrom: m.from})
+	}
+	byFolder := map[string][]string{}
+	for _, rel := range spelled {
+		key := namefold.ModTree(path.Dir(rel))
+		byFolder[key] = append(byFolder[key], rel)
+	}
+	done := map[string]bool{}
+	for _, m := range sheets {
+		key := namefold.ModTree(path.Dir(m.to))
+		if done[key] {
+			continue
+		}
+		done[key] = true
+		companions := map[string]bool{}
+		for _, other := range sheets {
+			if namefold.ModTree(path.Dir(other.to)) != key {
+				continue
+			}
+			for _, b := range other.ref.BesideNames(other.to) {
+				companions[namefold.ModTree(path.Base(b.Path))] = true
+			}
+		}
+		for _, rel := range byFolder[key] {
+			if !m.ref.Names(rel) || companions[namefold.ModTree(path.Base(rel))] {
+				continue
+			}
+			cases = append(cases, besideCase{ref: m.ref, before: rel, after: rel})
+		}
+	}
+	for _, c := range cases {
+		read := map[string]bool{}
+		for _, b := range c.ref.Beside(c.before, present) {
+			read[path.Base(b.Path)] = true
+		}
+		for _, b := range c.ref.Beside(c.after, presentAfter) {
+			if read[path.Base(b.Path)] {
+				continue
+			}
+			from := c.movedFrom
+			if from == "" {
+				from = byTo[namefold.ModTree(b.Path)]
+				if from == "" {
+					from = b.Path
+				}
+			}
+			return fmt.Errorf(s.inspector.word("editor.mod.err.movebeside"), from, b.Path, c.after)
+		}
+	}
+	return nil
 }
 
 // moveOldPaths carries every file a row names on an old path to its place
@@ -150,7 +282,7 @@ func (s *mapInspectionEdits) moveOldPaths() (*ui.InspectionDocument, error) {
 	if err != nil {
 		return nil, err
 	}
-	plan, err := s.planOldPaths(tree, described.OldPaths)
+	plan, err := s.planOldPaths(tree, described)
 	if err != nil {
 		return nil, err
 	}

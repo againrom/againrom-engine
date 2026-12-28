@@ -299,13 +299,14 @@ func modBodyClass(src entrySource, units *terrain.UnitSet, b mod.BodySheet, dir 
 	ownDying := false
 	if b.Is256() {
 		var outline []byte
-		if b.Dir != "" {
-			outline, err = mod.ReadBeside(b.Dir, sheetPath, mod.CreatureOverlay, pending)
-			if err != nil {
-				return nil, nil, mod.WithWords(bad("%v", err), err)
+		beside, err := mod.BodySheetPicture.ReadBeside(b.Dir, sheetPath, pending)
+		if err != nil {
+			return nil, nil, mod.WithWords(bad("%v", err), err)
+		}
+		for _, c := range beside {
+			if c.Role == mod.CompanionOutline {
+				outline = c.Bytes
 			}
-		} else if pending != nil {
-			outline, _ = pending(path.Join(path.Dir(sheetPath), mod.CreatureOverlay))
 		}
 		s := base.Selection
 		reg := data.UnitClass{Z: int32(base.Z), TileSize: int32(base.TileSize), Projectile: int32(base.Projectile),

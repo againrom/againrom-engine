@@ -89,7 +89,7 @@ func (t Tree) Describe() (TreeDescription, error) {
 }
 
 func cloneDescription(d TreeDescription) TreeDescription {
-	d.Files, d.Warnings, d.OldPaths = slices.Clone(d.Files), slices.Clone(d.Warnings), slices.Clone(d.OldPaths)
+	d.Files, d.Warnings, d.OldPaths, d.Kept = slices.Clone(d.Files), slices.Clone(d.Warnings), slices.Clone(d.OldPaths), slices.Clone(d.Kept)
 	return d
 }
 

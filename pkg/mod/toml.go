@@ -360,11 +360,13 @@ func rewritePair(lines []string, n, from int, value string) (last int, err error
 	return last, nil
 }
 
-// rewriteInts replaces each integer token of the pair at lines[n] with the
-// matching integer of value when both share the same shape (inline tables by
-// key; zeroDefault allows an absent zero-valued key). On any other difference
-// done is false and lines stays unchanged.
-func rewriteInts(lines []string, n int, value string, zeroDefault bool) (done bool, err error) {
+// rewriteTokens rewrites values in place in the pair at lines[n], keeping
+// every other byte: a raw value of the same shape has its integer tokens
+// replaced by the matching integers of value (zeroDefault allows an absent
+// zero-valued key); with listIndex at least 0, the string element listIndex
+// of a list takes listValue, a quoted string. done is false when a raw value
+// has another shape, leaving lines unchanged.
+func rewriteTokens(lines []string, n int, value string, zeroDefault bool, listIndex int, listValue string) (done bool, err error) {
 	line := lines[n]
 	eq := strings.IndexByte(line, '=')
 	if eq < 0 {
@@ -386,69 +388,89 @@ func rewriteInts(lines []string, n int, value string, zeroDefault bool) (done bo
 	if err != nil {
 		return false, refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %w", key, err), err, key)
 	}
-	next, _, err := parseTOMLValue(value, true)
-	if err != nil {
-		return false, refuseIn("editor.mod.wrap.newvalue", fmt.Errorf("%s: new value: %w", key, err), err, key)
-	}
 	type intChange struct{ old, next int64 }
 	var nums []intChange
 	changed := false
-	var match func(a, b tomlValue) bool
-	match = func(a, b tomlValue) bool {
-		if a.kind != b.kind {
-			return false
+	stringChanges := map[int]string{}
+	if listIndex >= 0 {
+		next, _, err := parseTOMLValue(listValue, true)
+		if err != nil {
+			return false, refuseIn("editor.mod.wrap.newvalue", fmt.Errorf("%s: new value: %w", key, err), err, key)
 		}
-		switch a.kind {
-		case tomlInt:
-			nums = append(nums, intChange{a.num, b.num})
-			changed = changed || a.num != b.num
-			return true
-		case tomlString:
-			return a.str == b.str
-		case tomlBool:
-			return a.flag == b.flag
-		case tomlDecimal:
-			return a.dec == b.dec
-		case tomlArray:
-			if len(a.list) != len(b.list) {
+		if next.kind != tomlString {
+			return false, refuseIn("editor.mod.wrap.newvalue", fmt.Errorf("%s: new value is not a string", key), nil, key)
+		}
+		if old.kind != tomlArray || listIndex >= len(old.list) || old.list[listIndex].kind != tomlString {
+			return false, refuseWords("tomlitem", "the list has no string element %d", listIndex+1)
+		}
+		ordinal := 0
+		for _, el := range old.list[:listIndex] {
+			ordinal += stringTokens(el)
+		}
+		stringChanges[ordinal] = listValue
+		changed = true
+	} else {
+		next, _, err := parseTOMLValue(value, true)
+		if err != nil {
+			return false, refuseIn("editor.mod.wrap.newvalue", fmt.Errorf("%s: new value: %w", key, err), err, key)
+		}
+		var match func(a, b tomlValue) bool
+		match = func(a, b tomlValue) bool {
+			if a.kind != b.kind {
 				return false
 			}
-			for i := range a.list {
-				if !match(a.list[i], b.list[i]) {
+			switch a.kind {
+			case tomlInt:
+				nums = append(nums, intChange{a.num, b.num})
+				changed = changed || a.num != b.num
+				return true
+			case tomlString:
+				return a.str == b.str
+			case tomlBool:
+				return a.flag == b.flag
+			case tomlDecimal:
+				return a.dec == b.dec
+			case tomlArray:
+				if len(a.list) != len(b.list) {
 					return false
 				}
-			}
-			return true
-		case tomlInline:
-			byKey := make(map[string]tomlValue, len(b.tbl))
-			for _, p := range b.tbl {
-				byKey[p.key] = p.val
-			}
-			seen := make(map[string]bool, len(a.tbl))
-			for _, p := range a.tbl {
-				bv, ok := byKey[p.key]
-				if !ok || !match(p.val, bv) {
-					return false
+				for i := range a.list {
+					if !match(a.list[i], b.list[i]) {
+						return false
+					}
 				}
-				seen[p.key] = true
-			}
-			for _, p := range b.tbl {
-				if !seen[p.key] && !(zeroDefault && p.val.kind == tomlInt && p.val.num == 0) {
-					return false
+				return true
+			case tomlInline:
+				byKey := make(map[string]tomlValue, len(b.tbl))
+				for _, p := range b.tbl {
+					byKey[p.key] = p.val
 				}
+				seen := make(map[string]bool, len(a.tbl))
+				for _, p := range a.tbl {
+					bv, ok := byKey[p.key]
+					if !ok || !match(p.val, bv) {
+						return false
+					}
+					seen[p.key] = true
+				}
+				for _, p := range b.tbl {
+					if !seen[p.key] && !(zeroDefault && p.val.kind == tomlInt && p.val.num == 0) {
+						return false
+					}
+				}
+				return true
 			}
-			return true
+			return false
 		}
-		return false
-	}
-	if !match(old, next) {
-		return false, nil
-	}
-	if !changed {
-		return true, nil
+		if !match(old, next) {
+			return false, nil
+		}
+		if !changed {
+			return true, nil
+		}
 	}
 	edited := append([]string(nil), lines[n:last+1]...)
-	depth, idx := 0, 0
+	depth, idx, strIdx, strUsed := 0, 0, 0, 0
 	for k := n; k <= last; k++ {
 		offset := 0
 		if k == n {
@@ -466,7 +488,15 @@ func rewriteInts(lines []string, n int, value string, zeroDefault bool) (done bo
 				if err != nil {
 					return false, err
 				}
-				i += len(seg[i:]) - len(rest)
+				end := i + len(seg[i:]) - len(rest)
+				if rep, ok := stringChanges[strIdx]; ok {
+					b.WriteString(lines[k][copied : offset+i])
+					b.WriteString(rep)
+					copied = offset + end
+					strUsed++
+				}
+				strIdx++
+				i = end
 			case c == '+' || c == '-' || c >= '0' && c <= '9':
 				end := i + 1
 				for end < len(seg) && seg[end] >= '0' && seg[end] <= '9' {
@@ -527,8 +557,32 @@ func rewriteInts(lines []string, n int, value string, zeroDefault bool) (done bo
 	if idx != len(nums) {
 		return false, nil
 	}
+	if strUsed != len(stringChanges) {
+		return false, refuseWords("tomlitem", "the list element was not found")
+	}
 	copy(lines[n:last+1], edited)
 	return true, nil
+}
+
+// stringTokens counts the string tokens in v in reading order.
+func stringTokens(v tomlValue) int {
+	switch v.kind {
+	case tomlString:
+		return 1
+	case tomlArray:
+		n := 0
+		for _, e := range v.list {
+			n += stringTokens(e)
+		}
+		return n
+	case tomlInline:
+		n := 0
+		for _, p := range v.tbl {
+			n += stringTokens(p.val)
+		}
+		return n
+	}
+	return 0
 }
 
 // lastOwnLine is the index right after the last line in lines[from:end] that

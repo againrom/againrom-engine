@@ -6,11 +6,14 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
+	"againrom/internal/synth"
 	"againrom/internal/witness"
 	"againrom/pkg/mod"
+	"againrom/pkg/modrt"
 	"againrom/pkg/render/text"
 	"againrom/pkg/ui"
 )
@@ -185,5 +188,356 @@ func TestMoveOldPathsRefusesToWriteOverADifferentFile(t *testing.T) {
 	}
 	if !reflect.DeepEqual(before, tree(t, dir)) {
 		t.Error("a refused move changed the mod")
+	}
+}
+
+// The move carries a creature's sheet with its outline, colour tables,
+// picture and sounds, and a .256 body sheet with its outline, keeping each
+// old folder under the kind's folder; the check names only the unread file,
+// and the loaded bytes, folder and packed, stay the same.
+func TestMoveOldPathsCarriesCreatureAndBodyCompanions(t *testing.T) {
+	_, s, dir, _ := moveOldEditor(t, "package")
+	sheet := func(tint color.RGBA) []byte {
+		return synth.Sheet256(synth.Sheet256Options{Palette: []color.RGBA{{}, tint}, Frames: []synth.Frame256{{Width: 2, Height: 2}, {Width: 2, Height: 2}}})
+	}
+	files := map[string][]byte{
+		"gfx/bear/bear.256":                  sheet(color.RGBA{R: 0x10, A: 0xff}),
+		"gfx/bear/spritesb.256":              sheet(color.RGBA{G: 0x20, A: 0xff}),
+		"gfx/bear/palette.pal":               synthBMP8(1, 1, 1),
+		"gfx/bear/palette2.pal":              synthBMP8(1, 1, 2),
+		"gfx/bear/info.bmp":                  synthBMP8(4, 4, 3),
+		"gfx/bear/sound1.wav":                speechWAV(1),
+		"gfx/bear/sound2.wav":                speechWAV(2),
+		"assets/creatures/wolf/sprites.256":  sheet(color.RGBA{B: 0x30, A: 0xff}),
+		"assets/creatures/wolf/spritesb.256": sheet(color.RGBA{R: 0x40, G: 0x40, A: 0xff}),
+		"assets/creatures/wolf/palette.pal":  synthBMP8(1, 1, 4),
+		"assets/creatures/wolf/info.bmp":     synthBMP8(4, 4, 5),
+		"assets/creatures/wolf/sound1.wav":   speechWAV(3),
+		"assets/creatures/unused.pal":        synthBMP8(1, 1, 6),
+		"assets/bodies/x/wolf.256":           sheet(color.RGBA{R: 0x90, A: 0xff}),
+		"assets/bodies/x/sprites.256":        sheet(color.RGBA{G: 0x90, A: 0xff}),
+		"assets/bodies/x/spritesb.256":       sheet(color.RGBA{B: 0x90, A: 0xff}),
+		"assets/spells/a.wav":                speechWAV(4),
+		"gfx/heroes/sprites.256":             sheet(color.RGBA{R: 0x50, B: 0x50, A: 0xff}),
+		"gfx/heroes/spritesb.256":            sheet(color.RGBA{G: 0x60, A: 0xff}),
+		"gfx/heroes_l/sprites.256":           sheet(color.RGBA{B: 0x70, A: 0xff}),
+		"gfx/heroes_l/spritesb.256":          sheet(color.RGBA{R: 0x80, G: 0x80, A: 0xff}),
+	}
+	for rel, b := range files {
+		writeTestPlayInput(t, filepath.Join(dir, filepath.FromSlash(rel)), b)
+	}
+	creaturesSrc := strings.Join([]string{
+		"# first creature on an old path",
+		"[[creature]]",
+		`key = "old_bear"`,
+		`name = "Old Bear"`,
+		`sheet = "gfx/bear/bear.256" # old sheet`,
+		`info_picture = "gfx/bear/info.bmp"`,
+		"sounds = [ # voices",
+		`  "gfx/bear/sound1.wav", # first`,
+		`  "", # silent slot`,
+		`  "gfx/bear/sound2.wav",`,
+		"]",
+		"face = 1 # one tier",
+		"stats = [1, 2, 3]",
+		"",
+		"# a creature already in place",
+		"[[creature]]",
+		`key = "wolf"`,
+		`name = "Wolf"`,
+		`sheet = "assets/creatures/wolf/sprites.256"`,
+		`info_picture = "assets/creatures/wolf/info.bmp"`,
+		`sounds = ["", "assets/creatures/wolf/sound1.wav"]`,
+		"face = 1",
+		"stats = [1, 2, 3]",
+		"",
+		"# a creature sharing its files",
+		"[[creature]]",
+		`key = "shared"`,
+		`name = "Shared"`,
+		`sheet = "assets/bodies/x/wolf.256"`,
+		`sounds = ["assets/spells/a.wav"]`,
+		"face = 1 # one tier",
+		"stats = [1, 2, 3]",
+	}, "\r\n") + "\r\n"
+	bodySrc := strings.Join([]string{
+		"# a body on an old path",
+		"[[body]]",
+		`name = "old_body"`,
+		`heroes = "gfx/heroes/sprites.256" # plain`,
+		`heroes_l = "gfx/heroes_l/sprites.256" # light`,
+		"class = { Width = 2, Height = 2, CenterX = 1, CenterY = 1, MovePhases = 1, MoveAnimTime = [1], MoveAnimFrame = [0], AttackPhases = 1, AttackAnimTime = [1], AttackAnimFrame = [0] } # keys",
+		"",
+		"# a body already in place",
+		"[[body]]",
+		`name = "placed_body"`,
+		`heroes = "assets/bodies/x/sprites.256"`,
+		`heroes_l = "assets/bodies/x/sprites.256"`,
+		"class = { Width = 2, Height = 2, CenterX = 1, CenterY = 1, MovePhases = 1, MoveAnimTime = [1], MoveAnimFrame = [0], AttackPhases = 1, AttackAnimTime = [1], AttackAnimFrame = [0] }",
+	}, "\r\n") + "\r\n"
+	spellsSrc := "[[spell]]\ntarget = \"Fire_Ball\"\ncast_sound = \"assets/spells/a.wav\"\n"
+	writeTestPlayInput(t, filepath.Join(dir, filepath.FromSlash(mod.CreaturesFile)), []byte(creaturesSrc))
+	writeTestPlayInput(t, filepath.Join(dir, filepath.FromSlash(mod.BodiesFile)), []byte(bodySrc))
+	writeTestPlayInput(t, filepath.Join(dir, filepath.FromSlash(mod.SpellsFile)), []byte(spellsSrc))
+
+	type creatureBytes struct {
+		sheet, overlay, info string
+		palettes, sounds     []string
+	}
+	loadedCreatures := func(entry mod.Entry) map[string]creatureBytes {
+		t.Helper()
+		res, err := modrt.Load([]mod.Entry{entry}, "rom1-en", nil, modrt.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]creatureBytes{}
+		for _, c := range res.Data.Creatures.Creatures {
+			got := creatureBytes{sheet: string(c.SheetBytes), overlay: string(c.OverlayBytes), info: string(c.InfoPicBytes)}
+			for _, p := range c.PaletteBytes {
+				got.palettes = append(got.palettes, string(p))
+			}
+			for _, b := range c.SoundBytes {
+				got.sounds = append(got.sounds, string(b))
+			}
+			out[c.Key] = got
+		}
+		return out
+	}
+	type bodyBytes struct {
+		heroes, heroesLight, outlineHeroes, outlineLight string
+	}
+	loadedBodies := func(entry mod.Entry) []bodyBytes {
+		t.Helper()
+		res, err := modrt.Load([]mod.Entry{entry}, "rom1-en", nil, modrt.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		read := func(rel string) string {
+			if rel == "" {
+				return ""
+			}
+			b, _, err := mod.ReadInside(entry.Dir, rel)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return string(b)
+		}
+		var out []bodyBytes
+		for _, b := range res.Data.Bodies.Bodies {
+			got := bodyBytes{heroes: read(b.Heroes), heroesLight: read(b.HeroesLight)}
+			for _, c := range mod.BodySheetPicture.BesideNames(b.Heroes) {
+				got.outlineHeroes = read(c.Path)
+			}
+			for _, c := range mod.BodySheetPicture.BesideNames(b.HeroesLight) {
+				got.outlineLight = read(c.Path)
+			}
+			out = append(out, got)
+		}
+		return out
+	}
+	beforeCreatures := loadedCreatures(mod.Load(dir))
+	beforeBodies := loadedBodies(mod.Load(dir))
+	if len(beforeCreatures) != 3 || len(beforeBodies) != 2 {
+		t.Fatalf("loaded %d creatures and %d bodies", len(beforeCreatures), len(beforeBodies))
+	}
+	beforeModTree, err := mod.OpenTree(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	beforeCheck, err := beforeModTree.Describe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"gfx/bear/bear.256 uses an old path", "gfx/bear/info.bmp uses an old path",
+		"gfx/bear/sound1.wav uses an old path", "gfx/bear/sound2.wav uses an old path",
+		"assets/bodies/x/wolf.256 uses an old path", "assets/spells/a.wav uses an old path",
+		"gfx/heroes/sprites.256 uses an old path", "gfx/heroes_l/sprites.256 uses an old path",
+	} {
+		if !slices.ContainsFunc(beforeCheck.Warnings, func(w string) bool { return strings.Contains(w, want) }) {
+			t.Errorf("the check before the move does not warn %q: %q", want, beforeCheck.Warnings)
+		}
+	}
+	for _, rel := range []string{"assets/creatures/wolf/spritesb.256", "assets/creatures/wolf/palette.pal", "assets/creatures/wolf/sound1.wav",
+		"assets/bodies/x/sprites.256", "assets/bodies/x/spritesb.256", "assets/spells/a.wav"} {
+		if slices.ContainsFunc(beforeCheck.Warnings, func(w string) bool { return strings.HasPrefix(w, rel+":") }) {
+			t.Errorf("the check before the move warns of %s: %q", rel, beforeCheck.Warnings)
+		}
+	}
+	unread := "assets/creatures/unused.pal: no row names this file of creatures; the game does not read it"
+	if !slices.Contains(beforeCheck.Warnings, unread) {
+		t.Errorf("the check before the move does not name the unread file: %q", beforeCheck.Warnings)
+	}
+	beforeTree := tree(t, dir)
+	carried := []string{
+		"gfx/bear/spritesb.256", "gfx/bear/palette.pal", "gfx/bear/palette2.pal",
+		"gfx/bear/sound1.wav", "gfx/bear/sound2.wav",
+		"gfx/heroes/spritesb.256", "gfx/heroes_l/spritesb.256",
+	}
+	var gotCarried []string
+	for _, f := range beforeCheck.Files {
+		if f.Carried {
+			gotCarried = append(gotCarried, f.Path)
+		}
+	}
+	slices.Sort(gotCarried)
+	wantCarried := slices.Clone(carried)
+	slices.Sort(wantCarried)
+	if !slices.Equal(gotCarried, wantCarried) {
+		t.Errorf("carried files are %q, want %q", gotCarried, wantCarried)
+	}
+	listed, err := beforeModTree.Files()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range carried {
+		if !slices.Contains(listed, rel) {
+			t.Errorf("Tree.Files leaves out %s", rel)
+		}
+	}
+	fingerprint, err := mod.ContentDigest(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trimmed := filepath.Join(t.TempDir(), "trimmed")
+	for rel, body := range beforeTree {
+		if slices.Contains(carried, rel) {
+			continue
+		}
+		writeTestPlayInput(t, filepath.Join(trimmed, filepath.FromSlash(rel)), []byte(body))
+	}
+	trimmedDigest, err := mod.ContentDigest(trimmed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if trimmedDigest != fingerprint {
+		t.Errorf("the fingerprint covers carried files: %s, trimmed %s", fingerprint, trimmedDigest)
+	}
+	beforePacked := packedEntry(t, dir)
+	packedDigest, err := mod.ContentDigest(beforePacked.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if packedDigest != fingerprint {
+		t.Errorf("the packed fingerprint is %s, want %s", packedDigest, fingerprint)
+	}
+	for _, rel := range carried {
+		if got, _, err := mod.ReadInside(beforePacked.Dir, rel); err != nil || string(got) != beforeTree[rel] {
+			t.Errorf("the packed mod does not hold %s: %v", rel, err)
+		}
+	}
+	if got := loadedCreatures(beforePacked); !reflect.DeepEqual(got, beforeCreatures) {
+		t.Errorf("the packed mod before the move loads\n%+v\nwant\n%+v", got, beforeCreatures)
+	}
+	if got := loadedBodies(beforePacked); !reflect.DeepEqual(got, beforeBodies) {
+		t.Errorf("the packed mod before the move loads bodies\n%+v\nwant\n%+v", got, beforeBodies)
+	}
+	if _, err := s.SetWorkspaceField("package", modMoveOldKey, ""); err != nil {
+		t.Fatal(err)
+	}
+	afterTree := tree(t, dir)
+	moved := map[string]string{
+		"gfx/bear/bear.256":         "assets/creatures/gfx/bear/bear.256",
+		"gfx/bear/spritesb.256":     "assets/creatures/gfx/bear/spritesb.256",
+		"gfx/bear/palette.pal":      "assets/creatures/gfx/bear/palette.pal",
+		"gfx/bear/palette2.pal":     "assets/creatures/gfx/bear/palette2.pal",
+		"gfx/bear/info.bmp":         "assets/creatures/gfx/bear/info.bmp",
+		"gfx/bear/sound1.wav":       "assets/creatures/gfx/bear/sound1.wav",
+		"gfx/bear/sound2.wav":       "assets/creatures/gfx/bear/sound2.wav",
+		"assets/bodies/x/wolf.256":  "assets/creatures/assets/bodies/x/wolf.256",
+		"gfx/heroes/sprites.256":    "assets/bodies/gfx/heroes/sprites.256",
+		"gfx/heroes/spritesb.256":   "assets/bodies/gfx/heroes/spritesb.256",
+		"gfx/heroes_l/sprites.256":  "assets/bodies/gfx/heroes_l/sprites.256",
+		"gfx/heroes_l/spritesb.256": "assets/bodies/gfx/heroes_l/spritesb.256",
+	}
+	for from, to := range moved {
+		if afterTree[to] != beforeTree[from] || afterTree[from] != "" {
+			t.Errorf("%s did not move to %s", from, to)
+		}
+	}
+	shared := map[string]string{
+		"assets/bodies/x/spritesb.256": "assets/creatures/assets/bodies/x/spritesb.256",
+		"assets/spells/a.wav":          "assets/creatures/assets/spells/a.wav",
+	}
+	for from, to := range shared {
+		if afterTree[to] != beforeTree[from] || afterTree[from] != beforeTree[from] {
+			t.Errorf("%s was not copied to %s and kept", from, to)
+		}
+	}
+	for _, rel := range []string{
+		"assets/creatures/wolf/sprites.256", "assets/creatures/wolf/spritesb.256",
+		"assets/creatures/wolf/palette.pal", "assets/creatures/wolf/info.bmp",
+		"assets/creatures/wolf/sound1.wav", "assets/creatures/unused.pal",
+		"assets/bodies/x/sprites.256", "assets/bodies/x/spritesb.256", "assets/spells/a.wav",
+	} {
+		if afterTree[rel] != beforeTree[rel] {
+			t.Errorf("the move changed %s", rel)
+		}
+	}
+	if len(afterTree) != len(beforeTree)+len(shared) {
+		t.Errorf("the move left %d files of %d", len(afterTree), len(beforeTree))
+	}
+	creaturesWant := strings.NewReplacer(
+		`"gfx/bear/bear.256"`, `"assets/creatures/gfx/bear/bear.256"`,
+		`"gfx/bear/info.bmp"`, `"assets/creatures/gfx/bear/info.bmp"`,
+		`"gfx/bear/sound1.wav"`, `"assets/creatures/gfx/bear/sound1.wav"`,
+		`"gfx/bear/sound2.wav"`, `"assets/creatures/gfx/bear/sound2.wav"`,
+		`"assets/bodies/x/wolf.256"`, `"assets/creatures/assets/bodies/x/wolf.256"`,
+		`"assets/spells/a.wav"`, `"assets/creatures/assets/spells/a.wav"`,
+	).Replace(creaturesSrc)
+	if afterTree[mod.CreaturesFile] != creaturesWant {
+		t.Errorf("the creature row is\n%s\nwant\n%s", afterTree[mod.CreaturesFile], creaturesWant)
+	}
+	for _, comment := range []string{"# old sheet", "# voices", "# first", "# silent slot", "# one tier", "# a creature already in place", "# a creature sharing its files"} {
+		if !strings.Contains(afterTree[mod.CreaturesFile], comment) {
+			t.Errorf("the moved creature file lost %q", comment)
+		}
+	}
+	if strings.Count(afterTree[mod.CreaturesFile], "\r\n") != strings.Count(creaturesSrc, "\r\n") {
+		t.Errorf("the moved creature file lost its CRLF line ends")
+	}
+	if strings.Count(afterTree[mod.BodiesFile], "\r\n") != strings.Count(bodySrc, "\r\n") {
+		t.Errorf("the moved body file lost its CRLF line ends")
+	}
+	bodiesWant := strings.NewReplacer(
+		`"gfx/heroes/sprites.256"`, `"assets/bodies/gfx/heroes/sprites.256"`,
+		`"gfx/heroes_l/sprites.256"`, `"assets/bodies/gfx/heroes_l/sprites.256"`,
+	).Replace(bodySrc)
+	if afterTree[mod.BodiesFile] != bodiesWant {
+		t.Errorf("the body row is\n%s\nwant\n%s", afterTree[mod.BodiesFile], bodiesWant)
+	}
+	afterModTree, err := mod.OpenTree(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	afterCheck, err := afterModTree.Describe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(afterCheck.OldPaths) != 0 {
+		t.Errorf("old paths remain: %v", afterCheck.OldPaths)
+	}
+	if !slices.Contains(afterCheck.Warnings, unread) {
+		t.Errorf("the check after the move does not name the unread file: %q", afterCheck.Warnings)
+	}
+	if slices.ContainsFunc(afterCheck.Warnings, func(w string) bool {
+		return strings.Contains(w, "uses an old path") || strings.HasPrefix(w, "assets/creatures/gfx/bear/") ||
+			strings.HasPrefix(w, "assets/creatures/wolf/") || strings.HasPrefix(w, "assets/bodies/") ||
+			strings.HasPrefix(w, "assets/spells/")
+	}) {
+		t.Errorf("the check after the move warns of moved or companion files: %q", afterCheck.Warnings)
+	}
+	if got := loadedCreatures(mod.Load(dir)); !reflect.DeepEqual(got, beforeCreatures) {
+		t.Errorf("the moved mod loads\n%+v\nwant\n%+v", got, beforeCreatures)
+	}
+	if got := loadedBodies(mod.Load(dir)); !reflect.DeepEqual(got, beforeBodies) {
+		t.Errorf("the moved mod loads bodies\n%+v\nwant\n%+v", got, beforeBodies)
+	}
+	afterPacked := packedEntry(t, dir)
+	if got := loadedCreatures(afterPacked); !reflect.DeepEqual(got, beforeCreatures) {
+		t.Errorf("the packed moved mod loads\n%+v\nwant\n%+v", got, beforeCreatures)
+	}
+	if got := loadedBodies(afterPacked); !reflect.DeepEqual(got, beforeBodies) {
+		t.Errorf("the packed moved mod loads bodies\n%+v\nwant\n%+v", got, beforeBodies)
 	}
 }

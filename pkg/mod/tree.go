@@ -645,10 +645,12 @@ func (d *packedDir) ReadDir(n int) ([]fs.DirEntry, error) {
 	return out, nil
 }
 
-// digest is ContentDigest of the tree, read from its files. The manifest is
-// read as it is given to others, except in a draft tree.
+// digest is ContentDigest of the tree, read from the files the fingerprint
+// covers: the description's digest-covered files that are not carried by a
+// list field or a beside rule. The manifest is read as it is given to others,
+// except in a draft tree.
 func (t Tree) digest() (string, error) {
-	paths, err := t.Files()
+	paths, err := t.fingerprinted()
 	if err != nil {
 		return "", err
 	}
@@ -676,15 +678,24 @@ func hashFile(h io.Writer, p string, data []byte) {
 	h.Write(data)
 }
 
-// Files lists the description's digest-covered regular files in path order.
-func (t Tree) Files() ([]string, error) {
+// Files lists the description's digest-covered regular files in path order,
+// carried files included: files admitted only by a list field or a beside
+// rule, which the editor copies and test-plays but the fingerprint leaves
+// out.
+func (t Tree) Files() ([]string, error) { return t.files(true) }
+
+// fingerprinted lists the description's regular files the fingerprint covers:
+// digest-covered files that are not carried.
+func (t Tree) fingerprinted() ([]string, error) { return t.files(false) }
+
+func (t Tree) files(includeCarried bool) ([]string, error) {
 	description, err := t.Describe()
 	if err != nil {
 		return nil, err
 	}
 	var paths []string
 	for _, f := range description.Files {
-		if !f.Digest {
+		if !f.Digest || f.Carried && !includeCarried {
 			continue
 		}
 		st, err := t.Lstat(f.Path)

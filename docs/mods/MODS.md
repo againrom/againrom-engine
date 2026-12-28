@@ -69,8 +69,12 @@ held file loading.
 Old paths named by rows remain readable and packed. Old mission map and page paths,
 and the second weapon bodies name, produce check warnings naming the fixed place.
 The mod window's "Move old paths" button moves each file such a row names into
-that place and rewrites the row, and refuses, naming both files, when a target
-holds a different file.
+that place and rewrites the row. A creature's files keep their old folder under
+`assets/creatures/`: its sheet takes the outline sheet and the colour tables
+beside it, and each sound in its list moves too. A `.256` body sheet keeps its
+old folder under `assets/bodies/` and takes its outline sheet. The move refuses,
+naming both paths, when a target holds a different file or a sheet would gain
+another one's outline or colour table, and changes nothing.
 A title or briefing key with a page produces a warning because
 the key wins. A map file that no mission names and whose file name replaces no
 mission produces the warning "no mission names this map; the game does not play

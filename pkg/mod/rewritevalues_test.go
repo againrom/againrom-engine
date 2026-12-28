@@ -16,6 +16,21 @@ func TestRewriteValuesKeepsEveryOtherByte(t *testing.T) {
 	if _, err := RewriteValues([]byte(src), []ValueEdit{{Line: 99, Value: "x"}}); err == nil {
 		t.Error("a line outside the file is accepted")
 	}
+	list := "sounds = [\n  'old/a.wav', # first\n  \"\",\n  \"old/b.wav\",\n] # after\n"
+	out, err = RewriteValues([]byte(list), []ValueEdit{
+		{Line: 1, List: true, Index: 0, Value: "new/a.wav"},
+		{Line: 1, List: true, Index: 2, Value: "new/b.wav"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantList := "sounds = [\n  \"new/a.wav\", # first\n  \"\",\n  \"new/b.wav\",\n] # after\n"
+	if string(out) != wantList {
+		t.Errorf("list got\n%s\nwant\n%s", out, wantList)
+	}
+	if _, err := RewriteValues([]byte(list), []ValueEdit{{Line: 1, List: true, Index: 3, Value: "x"}}); err == nil {
+		t.Error("a list index outside the array is accepted")
+	}
 	raw := "mark = 12 # once\r\nwhen = [\r\n  { cmp = 1, global = 3, value = 2 }, # 3\r\n  { global = 3, value = 3, hero = \"global = 3\" },\r\n]\r\n"
 	got, err := RewriteValues([]byte(raw), []ValueEdit{
 		{Line: 1, Value: "45", Raw: true},

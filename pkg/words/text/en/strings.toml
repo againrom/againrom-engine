@@ -3604,6 +3604,7 @@
 "editor.mod.err.mod" = "mod %q"
 "editor.mod.err.nofoldername" = "no mod folder is named"
 "editor.mod.err.moveclash" = "cannot move %s: %s and %s are different files, and the move never writes over a file; nothing was moved"
+"editor.mod.err.movebeside" = "cannot move %s: %s would be read beside %s; nothing was moved"
 "editor.mod.err.movedirty" = "save the mod first: the move changes the mod's folder and does not carry unsaved edits"
 "editor.mod.err.noentry" = "no mission of mod %q names this map (%s); add its entry to %s"
 "editor.mod.err.mapsize" = "the map is %d bytes; a mod map holds at most %d"

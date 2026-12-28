@@ -554,9 +554,8 @@ func (s *mapInspectionEdits) bodyProblem(d *editorModDocument, b mod.BodySheet) 
 	}
 	writeBytes(b.Heroes)
 	writeBytes(b.HeroesLight)
-	if b.Is256() {
-		writeBytes(path.Join(path.Dir(b.Heroes), mod.CreatureOverlay))
-		writeBytes(path.Join(path.Dir(b.HeroesLight), mod.CreatureOverlay))
+	for _, rel := range bodyOutlines(b.Heroes, b.HeroesLight) {
+		writeBytes(rel)
 	}
 	var key string
 	if b.Is256() {
@@ -603,16 +602,32 @@ func (s *mapInspectionEdits) shippedBodyName(name string) bool {
 	return shippedBody(a.artSource(), data.HeroBody(name))
 }
 
+// bodyOutlines lists the outline files the reference reads beside the .256
+// sheets.
+func bodyOutlines(sheets ...string) []string {
+	var out []string
+	for _, sheet := range sheets {
+		for _, b := range mod.BodySheetPicture.BesideNames(sheet) {
+			out = append(out, b.Path)
+		}
+	}
+	return out
+}
+
 func (s *mapInspectionEdits) body256Files(name, dir, source string) ([]modDraftFile, error) {
 	rel, raw, err := s.modAssetDraft(bodiesAssets, source, name+"/"+dir+"/"+mod.CreatureSheetName, noSlot)
 	if err != nil {
 		return nil, err
 	}
 	files := []modDraftFile{{rel, raw}}
-	overlay := filepath.Join(filepath.Dir(source), mod.CreatureOverlay)
-	if !namefold.HostEqual(filepath.Base(source), mod.CreatureOverlay) {
+	for _, b := range mod.BodySheetPicture.BesideNames(rel) {
+		companion := path.Base(b.Path)
+		if namefold.HostEqual(filepath.Base(source), companion) {
+			continue
+		}
+		overlay := filepath.Join(filepath.Dir(source), companion)
 		if st, err := os.Stat(overlay); err == nil && !st.IsDir() {
-			ovRel, ovRaw, err := s.modAssetDraft(bodiesAssets, overlay, name+"/"+dir+"/"+mod.CreatureOverlay, noSlot)
+			ovRel, ovRaw, err := s.modAssetDraft(bodiesAssets, overlay, name+"/"+dir+"/"+companion, noSlot)
 			if err != nil {
 				return nil, err
 			}
@@ -674,11 +689,18 @@ func importBodyPicture(at *bodyAt, dir string, of func(b *mod.BodySheet) *string
 		if err := dropSheets(at.k, unusedSheets(*at.list, old), *at.list, rel); err != nil {
 			return err
 		}
-		overlay := path.Join(path.Dir(rel), mod.CreatureOverlay)
-		if !cur.Is256() || len(rels) != 1 || !namesFile(path.Dir(old), path.Dir(rel)) || !strings.HasPrefix(namefold.ModTree(overlay), mod.AssetsFolder+"/"+bodiesAssets+"/") {
+		if !cur.Is256() || len(rels) != 1 || !namesFile(path.Dir(old), path.Dir(rel)) {
 			return nil
 		}
-		return at.k.drop(overlay)
+		for _, b := range mod.BodySheetPicture.BesideNames(rel) {
+			if !strings.HasPrefix(namefold.ModTree(b.Path), mod.AssetsFolder+"/"+bodiesAssets+"/") {
+				continue
+			}
+			if err := at.k.drop(b.Path); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	im.note = note
 	return im, err
@@ -748,8 +770,10 @@ func dropSheets(k kindFiles, left []string, bodies []mod.BodySheet, keep string)
 			return b.Is256() && namesFile(dir, path.Dir(b.Heroes), path.Dir(b.HeroesLight))
 		})
 		if !usedDir {
-			if err := k.drop(path.Join(dir, mod.CreatureOverlay)); err != nil {
-				return err
+			for _, b := range mod.BodySheetPicture.BesideNames(p) {
+				if err := k.drop(b.Path); err != nil {
+					return err
+				}
 			}
 		}
 	}

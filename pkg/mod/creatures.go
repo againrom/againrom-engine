@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -184,18 +183,17 @@ func creatureSheetField() kindField[Creature] {
 		if c.SheetBytes, err = f.read(CreatureSheet, c.Sheet); err != nil {
 			return err
 		}
-		if c.OverlayBytes, err = ReadBeside(f.dir, c.Sheet, CreatureOverlay, f.pending); err != nil {
+		beside, err := CreatureSheet.ReadBeside(f.dir, c.Sheet, f.pending)
+		if err != nil {
 			return c.Errorf("sheet", "creature %q: %v", c.Key, err)
 		}
-		for t := 1; t <= MaxCreatureFace; t++ {
-			b, err := ReadBeside(f.dir, c.Sheet, CreaturePaletteName(t), f.pending)
-			if err != nil {
-				return c.Errorf("sheet", "creature %q: %v", c.Key, err)
+		for _, b := range beside {
+			switch b.Role {
+			case CompanionOutline:
+				c.OverlayBytes = b.Bytes
+			case CompanionPalette:
+				c.PaletteBytes = append(c.PaletteBytes, b.Bytes)
 			}
-			if b == nil {
-				break
-			}
-			c.PaletteBytes = append(c.PaletteBytes, b)
 		}
 		return nil
 	}
@@ -290,22 +288,22 @@ func classValue(class []CreatureClassKey) string {
 	return "{ " + strings.Join(parts, ", ") + " }"
 }
 
-// ReadBeside reads the file name beside sheet in the mod at dir, or nil
-// when neither the draft nor the mod holds it.
-func ReadBeside(dir, sheet, name string, pending func(rel string) ([]byte, bool)) ([]byte, error) {
-	p := path.Join(path.Dir(sheet), name)
+func readBeside(dir, rel string, pending func(rel string) ([]byte, bool)) ([]byte, error) {
 	if pending != nil {
-		if b, ok := pending(p); ok {
+		if b, ok := pending(rel); ok {
 			return b, nil
 		}
+	}
+	if dir == "" {
+		return nil, nil
 	}
 	t, err := OpenTree(dir)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := t.Stat(p); errors.Is(err, fs.ErrNotExist) {
+	if _, err := t.Stat(rel); errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
-	b, _, err := t.ReadInside(p)
+	b, _, err := t.ReadInside(rel)
 	return b, err
 }

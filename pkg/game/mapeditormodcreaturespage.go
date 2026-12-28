@@ -3,7 +3,6 @@ package game
 import (
 	"fmt"
 	"math"
-	"path"
 	"slices"
 	"strconv"
 
@@ -106,10 +105,16 @@ func removeCreature(at *creatureRowAt) error {
 func creatureFiles(r mod.Creature) []string {
 	var out []string
 	if r.Sheet != "" {
-		dir := path.Dir(r.Sheet)
-		out = append(out, r.Sheet, path.Join(dir, mod.CreatureOverlay))
-		for t := range r.PaletteBytes {
-			out = append(out, path.Join(dir, mod.CreaturePaletteName(t+1)))
+		out = append(out, r.Sheet)
+		palettes := 0
+		for _, b := range mod.CreatureSheet.BesideNames(r.Sheet) {
+			if b.Role == mod.CompanionPalette {
+				if palettes >= len(r.PaletteBytes) {
+					break
+				}
+				palettes++
+			}
+			out = append(out, b.Path)
 		}
 	}
 	for _, name := range append([]string{r.InfoPicture}, r.Sounds...) {
