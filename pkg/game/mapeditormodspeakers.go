@@ -234,8 +234,8 @@ func importSpeakerPicture(at *speakerAt) (pageImport, error) {
 // open map's pages and the mod's page files the project does not hold.
 func (s *mapInspectionEdits) speakerUses(w *editorWorkspaceState, id int32) []string {
 	var uses []string
-	scan := func(place string, b []byte) {
-		if namesSpeaker(string(b), int(id)) && !slices.Contains(uses, place) {
+	visit := func(place string, speaker int) {
+		if speaker == int(id) && !slices.Contains(uses, place) {
 			uses = append(uses, place)
 		}
 	}
@@ -243,14 +243,8 @@ func (s *mapInspectionEdits) speakerUses(w *editorWorkspaceState, id int32) []st
 		uses = append(uses, mod.TownsFile)
 	}
 	held := map[string]bool{}
-	for name, b := range w.Project.Files {
-		held[namefold.ModTree(name)] = true
-		if strings.HasSuffix(namefold.ModTree(name), ".txt") || slices.Contains(textFiles(), name) {
-			scan(name, b)
-		}
-	}
 	for name, b := range w.Pages {
-		scan(name, b)
+		scanSpeakerText(name, b, visit)
 	}
 	own := ""
 	if w.Project != nil {
@@ -258,33 +252,20 @@ func (s *mapInspectionEdits) speakerUses(w *editorWorkspaceState, id int32) []st
 			own = namefold.ModTree(mod.MissionPlace{Map: p}.Dialogs()) + "/"
 		}
 	}
-	scanDialogue := func(place string, b []byte) {
-		if d, err := mod.ParseDialogue(place, b); err == nil && slices.ContainsFunc(d.Nodes, func(n mod.DialogueNode) bool { return n.Speaks && n.Speaker == int(id) }) && !slices.Contains(uses, place) {
-			uses = append(uses, place)
-		}
-	}
 	scanFile := func(rel string, b []byte) {
 		low := namefold.ModTree(rel)
-		switch {
-		case mod.IsDialogueFile(low):
-			if stem, ok := strings.CutPrefix(low, own); ok && own != "" {
-				if _, mine := w.Dialogues[strings.TrimSuffix(stem, ".toml")]; mine {
-					return
-				}
-			}
-			scanDialogue(rel, b)
-		case strings.HasSuffix(low, mod.ExtendedMapExt):
-			if pages, _, err := alm.TextsOf(b); err == nil {
-				for name, text := range pages {
-					scan(rel+" ("+name+")", text)
-				}
+		if stem, ok := strings.CutPrefix(low, own); ok && own != "" && mod.IsDialogueFile(low) {
+			if _, mine := w.Dialogues[strings.TrimSuffix(stem, ".toml")]; mine {
+				return
 			}
 		}
+		scanSpeakerFile(rel, b, visit)
 	}
 	for name, b := range w.dialogueFiles() {
-		scanDialogue(name, b)
+		scanSpeakerDialogue(name, b, visit)
 	}
 	for name, b := range w.Project.Files {
+		held[namefold.ModTree(name)] = true
 		scanFile(name, b)
 	}
 	if m := s.inspector.mod; m != nil {
@@ -300,32 +281,44 @@ func (s *mapInspectionEdits) speakerUses(w *editorWorkspaceState, id int32) []st
 				uses = append(uses, rel)
 				continue
 			}
-			if strings.HasSuffix(namefold.ModTree(rel), ".txt") {
-				scan(rel, b)
-			} else {
-				scanFile(rel, b)
-			}
+			scanFile(rel, b)
 		}
 	}
 	slices.Sort(uses)
 	return uses
 }
 
-// namesSpeaker reports whether a tag of text names speaker id with npc=.
-func namesSpeaker(text string, id int) bool {
-	for {
-		i := strings.IndexByte(text, '<')
-		if i < 0 {
-			return false
+// scanSpeakerFile visits the speaker references in one project file.
+func scanSpeakerFile(rel string, b []byte, visit func(string, int)) {
+	low := namefold.ModTree(rel)
+	switch {
+	case mod.IsDialogueFile(low):
+		scanSpeakerDialogue(rel, b, visit)
+	case IsMapPath(low):
+		if pages, _, err := alm.TextsOf(b); err == nil {
+			for name, text := range pages {
+				scanSpeakerText(rel+" ("+name+")", text, visit)
+			}
 		}
-		text = text[i+1:]
-		j := strings.IndexByte(text, '>')
-		if j < 0 {
-			return false
+	case strings.HasSuffix(low, ".txt") || slices.Contains(textFiles(), rel):
+		scanSpeakerText(rel, b, visit)
+	}
+}
+
+func scanSpeakerDialogue(place string, b []byte, visit func(string, int)) {
+	if d, err := mod.ParseDialogue(place, b); err == nil {
+		for _, n := range d.Nodes {
+			if n.Speaks {
+				visit(place, n.Speaker)
+			}
 		}
-		if v, named := tagSpeaker(text[:j]); named && v == id {
-			return true
+	}
+}
+
+func scanSpeakerText(place string, b []byte, visit func(string, int)) {
+	for _, tag := range decodeMessageMarkup(string(b)).Tags {
+		if id, named := tagSpeaker(tag.Tag); named {
+			visit(place, id)
 		}
-		text = text[j+1:]
 	}
 }

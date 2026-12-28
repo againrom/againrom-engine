@@ -56,9 +56,12 @@ func (x *MapInspector) mapRoles(e mod.MapEntry) []string {
 	}
 	var roles []string
 	for _, m := range e.Rows {
-		if m.Kind == mod.MissionGuest {
+		switch m.Kind {
+		case mod.MissionGuest:
 			roles = append(roles, fmt.Sprintf(x.word("editor.mod.map.guest"), m.Number, m.After))
-		} else {
+		case mod.MissionCampaign:
+			roles = append(roles, fmt.Sprintf(x.word("editor.mod.map.campaign"), m.Number))
+		default:
 			roles = append(roles, fmt.Sprintf(x.word("editor.mod.map.replace"), m.Number))
 		}
 	}

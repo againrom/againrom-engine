@@ -74,7 +74,7 @@ var settingsRows = pageRows{files: heldFiles(mod.SettingsName), save: "editor.se
 				}
 				return err
 			}},
-			{key: "choices", when: settingOf(mod.KindChoice), show: func(at *settingAt) shown { return at.typed(strings.Join(at.r.Choices, ", ")) }, set: setSettingChoices},
+			{key: "choices", when: settingOf(mod.KindChoice), show: showSettingChoices, set: setSettingChoices},
 			{key: "remove", show: (*settingAt).action, set: removeRecord[mod.Setting]},
 		}},
 }}
@@ -170,16 +170,50 @@ func settingBounds(at *settingAt, lo, hi int64, err error) error {
 	return err
 }
 
-// setSettingChoices takes the choices parted by commas; a default they lack
-// becomes the first.
+// Quote only choices that would change on a second reading.
+func showSettingChoices(at *settingAt) shown {
+	list := slices.Clone(at.r.Choices)
+	for i, c := range list {
+		if strings.TrimSpace(c) != c || strings.ContainsAny(c, ",\"\r\n\t") {
+			list[i] = strconv.Quote(c)
+		}
+	}
+	return at.typed(strings.Join(list, ", "))
+}
+
+// setSettingChoices keeps the default unless the author removes its value.
 func setSettingChoices(at *settingAt) error {
 	var list []string
-	for _, c := range strings.Split(at.value, ",") {
-		c = strings.TrimSpace(c)
+	rest := at.value
+	for {
+		rest = strings.TrimSpace(rest)
+		var c string
+		if strings.HasPrefix(rest, "\"") {
+			q, err := strconv.QuotedPrefix(rest)
+			if err != nil {
+				return wordErr("editor.settings.err.choices")
+			}
+			c, err = strconv.Unquote(q)
+			if err != nil {
+				return wordErr("editor.settings.err.choices")
+			}
+			rest = strings.TrimSpace(rest[len(q):])
+		} else {
+			c, _, _ = strings.Cut(rest, ",")
+			rest = rest[len(c):]
+			c = strings.TrimSpace(c)
+		}
 		if c == "" || slices.Contains(list, c) {
 			return wordErr("editor.settings.err.choices")
 		}
 		list = append(list, c)
+		if rest == "" {
+			break
+		}
+		if rest[0] != ',' {
+			return wordErr("editor.settings.err.choices")
+		}
+		rest = rest[1:]
 	}
 	at.r.Choices = list
 	if !slices.Contains(list, at.r.Default.Str) {

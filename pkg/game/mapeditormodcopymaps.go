@@ -31,7 +31,7 @@ type sourceModMap struct {
 // draft step. A map that replaces mission N there, by a row or by its file
 // name, replaces N here, and a guest mission's map is a guest mission here
 // by the Maps page's Make mission; any other map stays a draft. The
-// speaker records the map is bound to or its dialogues show come with their
+// speakers bound to the map or named in its texts or dialogues bring their
 // pictures; a number the project holds for another record refuses.
 func (s *mapInspectionEdits) copyModMaps(w *editorWorkspaceState, value string, replace bool) error {
 	x, d := s.inspector, w.Project
@@ -114,14 +114,14 @@ func (s *mapInspectionEdits) copyModMaps(w *editorWorkspaceState, value string, 
 			case slices.ContainsFunc(p.entry.Rows, func(r mod.Mission) bool { return r.Kind == mod.MissionGuest }):
 				err = s.makeMission(w, rel)
 			}
-			if err == nil {
-				err = s.copyModSpeakers(step, tree, entry.Folder, p, rel)
-			}
 			if err != nil {
 				return err
 			}
 		}
-		return nil
+		if !namesFile(mod.SpeakersFile, files...) {
+			return nil
+		}
+		return step.copyModSpeakers(tree, entry.Folder, picked, at)
 	})
 }
 
@@ -139,55 +139,51 @@ func replacedNumber(e mod.MapEntry) int {
 	return 0
 }
 
-// copyModSpeakers adds to w's speakers file the records of tree's that are
-// bound to map p or that its dialogues show, bound to rel, the map's path
-// here, with their pictures.
-func (s *mapInspectionEdits) copyModSpeakers(step kindFiles, tree mod.Tree, id string, p sourceModMap, rel string) error {
-	w := step.w
+// copyModSpeakers resolves bindings across all picked maps before comparing
+// records. A message on one map may name a speaker bound to another.
+func (step kindFiles) copyModSpeakers(tree mod.Tree, id string, picked []sourceModMap, paths map[string]string) error {
+	s, w := step.s, step.w
 	src, err := tree.ReadFile(mod.SpeakersFile)
 	if err != nil {
-		return nil
+		return err
 	}
 	all, err := mod.ParseSpeakers(id, mod.SpeakersFile, src)
 	if err != nil {
 		return err
 	}
 	shown := map[int]bool{}
-	dialogs := namefold.ModTree(mod.MissionPlace{Map: p.entry.Path}.Dialogs()) + "/"
-	for _, f := range p.add.Files {
-		full := path.Join(p.dir, f)
-		if !strings.HasPrefix(namefold.ModTree(full), dialogs) || !mod.IsDialogueFile(namefold.ModTree(full)) {
-			continue
-		}
-		b, err := tree.ReadFile(full)
-		if err != nil {
-			return err
-		}
-		if dl, err := mod.ParseDialogue(full, b); err == nil {
-			for _, n := range dl.Nodes {
-				if n.Speaks {
-					shown[n.Speaker] = true
-				}
-			}
-		}
+	for _, rel := range paths {
+		scanSpeakerFile(rel, w.Project.Files[rel], func(_ string, speaker int) { shown[speaker] = true })
+	}
+	placed := map[string]string{}
+	for _, p := range picked {
+		placed[namefold.ModTree(p.entry.Path)] = paths[p.add.Name]
 	}
 	var come []mod.Speaker
 	for _, r := range all.Speakers {
-		bound := r.Bound && namefold.ModTree(r.Map) == namefold.ModTree(p.entry.Path)
-		if !r.Off && (bound || shown[int(r.ID)]) {
-			come = append(come, r)
+		rel := placed[namefold.ModTree(r.Map)]
+		if r.Off || (rel == "" && !shown[int(r.ID)]) {
+			continue
 		}
+		n := mod.NewSpeaker(r.ID, r.Name, r.Picture)
+		if r.Bound && rel != "" {
+			n.Bind(rel, r.Unit)
+		} else if r.Picture == "" {
+			return wordErr("editor.mod.why.speaker", strconv.Itoa(int(r.ID)))
+		}
+		come = append(come, n)
 	}
 	if len(come) == 0 {
 		return nil
 	}
 	return s.editSpeakers(w, func(d *mod.SpeakerData) error {
 		for _, r := range come {
-			if at := slices.IndexFunc(d.Speakers, func(o mod.Speaker) bool { return o.ID == r.ID }); at >= 0 {
-				if o := d.Speakers[at]; o.Name != r.Name || o.Picture != r.Picture {
+			at := slices.IndexFunc(d.Speakers, func(o mod.Speaker) bool { return o.ID == r.ID })
+			if at >= 0 {
+				o := d.Speakers[at]
+				if o.Off || o.Name != r.Name || o.Picture != r.Picture || o.Bound != r.Bound || o.Unit != r.Unit || !namesFile(o.Map, r.Map) {
 					return wordErr("editor.mod.err.speakertaken", r.ID)
 				}
-				continue
 			}
 			if r.Picture != "" {
 				b, err := tree.ReadFile(r.Picture)
@@ -201,11 +197,9 @@ func (s *mapInspectionEdits) copyModSpeakers(step kindFiles, tree mod.Tree, id s
 					}
 				}
 			}
-			n := mod.NewSpeaker(r.ID, r.Name, r.Picture)
-			if r.Bound && namefold.ModTree(r.Map) == namefold.ModTree(p.entry.Path) {
-				n.Bind(rel, r.Unit)
+			if at < 0 {
+				d.Speakers = append(d.Speakers, r)
 			}
-			d.Speakers = append(d.Speakers, n)
 		}
 		return nil
 	})

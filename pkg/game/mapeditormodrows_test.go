@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -92,6 +93,21 @@ func heldSettings(t *testing.T, s *mapInspectionEdits) []mod.Setting {
 		t.Fatal(err)
 	}
 	return d.Settings.Settings
+}
+
+func TestModSettingsAppendKeepsQuotedChoicesAndDefault(t *testing.T) {
+	x, s, _ := charactersPage(t, "en")
+	seedProject(t, x, s, map[string]string{
+		mod.SettingsName: "[route]\nlabel='Route'\ntype='choice'\nchoices=[' North ', 'East, West', 'A \"B\"']\ndefault='East, West'\n",
+	})
+	const key = "setting.0.choices"
+	field := pageField(t, s, ui.ModSettingsScope, key)
+	pageStep(t, s, ui.ModSettingsScope, key, field.TextValue+", South")
+	pageRefused(t, s, ui.ModSettingsScope, key, "\"East, West", "")
+	got := heldSettings(t, s)[0]
+	if got.Default.Str != "East, West" || !slices.Equal(got.Choices, []string{" North ", "East, West", "A \"B\"", "South"}) {
+		t.Fatalf("appending South left choices %q and default %q", got.Choices, got.Default.Str)
+	}
 }
 
 // The Settings page adds, changes and removes settings, each edit one undo

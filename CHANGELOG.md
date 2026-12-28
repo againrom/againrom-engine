@@ -62,6 +62,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mission can be run with mods without opening a window, so a mod's author can check it from a scenario file.
 - [BASE] An assistant can save with the cursor in an unchanged field, including after switching missions on the World map. A rejected edit leaves the previous text in place.
 - [BASE] The editor's World map now follows the starting hero's class and sex. When routes differ, it lists each route by hero and previews the first one.
+- [BASE] Copying maps between mods brings along speakers named in messages and asks before replacing a different portrait. The editor keeps commas and spaces in setting choices and labels new campaign missions correctly.
 
 ## 0.182.0
 

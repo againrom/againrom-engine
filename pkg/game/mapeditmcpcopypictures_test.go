@@ -37,7 +37,8 @@ func newCopyPictures(t *testing.T, same bool) (copyPicturesCase, func(string, an
 		t.Fatal(err)
 	}
 	fresh := speakerPNG(t, filepath.Join(other, filepath.FromSlash(pic)), color.RGBA{R: 200, A: 255})
-	held := assetPNG(t, 4, 4, color.RGBA{B: 200, A: 255})
+	size := speakerPictureSize()
+	held := assetPNG(t, size.X, size.Y, color.RGBA{B: 200, A: 255})
 	if same {
 		held = fresh
 	}
@@ -85,5 +86,33 @@ func TestCopyModMapsKeepsAHeldSpeakerPictureOfTheSameBytes(t *testing.T) {
 	must("copy", c.args)
 	if !bytes.Equal(c.file(c.pic), c.new) || c.file(mod.SpeakersFile) == nil {
 		t.Fatal("the copy did not add the record over the same picture")
+	}
+}
+
+func TestCopyModMapsChecksExistingPortraitAndAddsMessageSpeaker(t *testing.T) {
+	c, must := newCopyPictures(t, false)
+	other := c.args["from_mod"].(string)
+	ann := fmt.Sprintf("[[speaker]]\nid=20000\nname='Ann'\npicture='%s'\n", c.pic)
+	pic := speakerPictureFile(20001)
+	bob := fmt.Sprintf("[[speaker]]\nid=20001\nname='Bob'\npicture='%s'\n", pic)
+	writeTestPlayInput(t, filepath.Join(other, mod.SpeakersFile), []byte(ann+bob))
+	face := speakerPNG(t, filepath.Join(other, pic), color.RGBA{G: 200, A: 255})
+	writeTestPlayInput(t, filepath.Join(other, "maps", "ford.dialogs", "hello.toml"), []byte("[[node]]\nid=1\nen='Hi'\nspeaker=20000\n"))
+	writeTestPlayInput(t, filepath.Join(other, "maps", "ford.text", "event01.txt"), []byte("<part=1 npc=20001>Hello"))
+	c.host.workspace.Project.Files[mod.SpeakersFile] = []byte(ann)
+	if text := c.tool("copy", c.args); !strings.Contains(text, c.pic) {
+		t.Fatalf("the refusal omits the conflicting portrait: %q", text)
+	}
+	if !bytes.Equal(c.file(c.pic), c.old) || string(c.file(mod.SpeakersFile)) != ann || c.file(pic) != nil {
+		t.Fatal("the refused copy changed the speakers")
+	}
+	c.args["replace"] = true
+	must("copy", c.args)
+	d, err := mod.ParseSpeakers("ambush", mod.SpeakersFile, c.file(mod.SpeakersFile))
+	if err != nil || len(d.Speakers) != 2 || d.Speakers[1].ID != 20001 || d.Speakers[1].Picture != pic {
+		t.Fatalf("the copied speakers: %+v, %v", d.Speakers, err)
+	}
+	if !bytes.Equal(c.file(c.pic), c.new) || !bytes.Equal(c.file(pic), face) {
+		t.Fatal("the dialogue and message did not bring both portraits")
 	}
 }
