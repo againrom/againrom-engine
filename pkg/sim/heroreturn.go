@@ -111,11 +111,16 @@ func (w *World) rebuildHero(i int, at CellPoint) bool {
 	for k := range Worn(&worn) {
 		worn[k].ObjectID = 0
 	}
-	positions := PlainPositions(w.positions[body.ID])
+	// His settings come back with him, as his positions do.
+	positions, settings := PlainPositions(w.positions[body.ID]), w.liveSettings
 	if !w.remove([]EntityID{body.ID}) {
 		return false
 	}
 	w.takePooledDead(body.ID)
 	_, err := w.createActor(hero, pack, worn, x, y, nearestFreeCell(x, y), false, actorCreationProfile{reuse: body.ID, keepsID: true})
-	return err == nil && w.SetPositions(body.ID, positions)
+	if err != nil {
+		return false
+	}
+	w.liveSettings = settings
+	return w.SetPositions(body.ID, positions)
 }

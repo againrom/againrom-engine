@@ -1615,6 +1615,16 @@ func (w *World) remove(gone []EntityID) bool {
 	if gonesDiary := func(d SavedDiary) bool { return d.Owner.IsActor() && containsID(gone, d.Owner.Actor) }; slices.ContainsFunc(w.savedDiaries, gonesDiary) {
 		w.savedDiaries = slices.DeleteFunc(cloneSavedDiaries(w.savedDiaries), gonesDiary)
 	}
+	// A hero's settings leave with him.
+	if len(w.liveSettings) != 0 {
+		fields := w.rules.LiveFields()
+		gones := func(r LiveSetting) bool {
+			return r.Field >= 0 && int(r.Field) < len(fields) && fields[r.Field].Hero && containsID(gone, r.Actor)
+		}
+		if slices.ContainsFunc(w.liveSettings, gones) {
+			w.liveSettings = slices.DeleteFunc(slices.Clone(w.liveSettings), gones)
+		}
+	}
 	w.dropMovers()
 	for i := range w.entities {
 		if w.entities[i].HasPendingAttackTarget && w.entities[i].PendingAttackTargetKind == AttackTargetUnit && indexOfEntity(w.entities, w.entities[i].PendingAttackTarget) < 0 {

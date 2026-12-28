@@ -65,6 +65,7 @@ func (s *rulesSession) joinRunning(t *testing.T, what string) {
 func TestAPlayerEntersAndReentersARunningMap(t *testing.T) {
 	for k, c := range visitCasesOf(66) {
 		t.Run(c.name, func(t *testing.T) {
+			r := livePractice(t)
 			made := c.front
 			c.front = func(t *testing.T) *FrontEnd {
 				f := made(t)
@@ -72,6 +73,9 @@ func TestAPlayerEntersAndReentersARunningMap(t *testing.T) {
 					buildings := make(dbCollection, 67)
 					buildings[66] = dbEntry{name: "church", params: []int32{2, 2, 0, 100, 0xF, 0xF}}
 					f.Table.Buildings = buildings
+				}
+				if err := f.SetMods(r.Rules, r.Set, false); err != nil {
+					t.Fatal(err)
 				}
 				return f
 			}
@@ -83,6 +87,7 @@ func TestAPlayerEntersAndReentersARunningMap(t *testing.T) {
 			host := s.f[0].live
 			host.world.SetSmoothRegen(true)
 			hero := netPlayHero(t, host, host.localSlot)
+			host.pending = append(host.pending, sim.SetHeroSetting(host.localSlot, hero.ID, 0, 30))
 			victim, err := host.world.CheatSummon(sim.Entity{Owner: 3, HP: 30000, MaxHP: 30000, Reach: 1, DyingTime: 8, XPValue: 4},
 				nil, [sim.EquipSlots]sim.ItemInstance{}, hero.X+1, hero.Y)
 			if err != nil {
@@ -131,6 +136,16 @@ func TestAPlayerEntersAndReentersARunningMap(t *testing.T) {
 				if s.f[0].live != host || joined.world.Tick() < 20 {
 					t.Fatalf("round %d: the host's map was not kept, or the player is at tick %d", round, joined.world.Tick())
 				}
+				startOwn := netPlayHero(t, joined, joined.localSlot)
+				wantOwn := int32(0)
+				if round == 1 {
+					wantOwn = 45
+				}
+				for i, f := range s.f {
+					if got := f.live.world.LiveValue(startOwn.ID, 0); got != wantOwn {
+						t.Fatalf("round %d: peer %d's hero setting is %d, want %d", round, i, got, wantOwn)
+					}
+				}
 				tick := max(host.world.Tick(), joined.world.Tick())
 				for end := tick + 200; tick < end; tick += LockstepTurnTicks {
 					s.play(t, [2]uint64{tick, tick})
@@ -172,8 +187,25 @@ func TestAPlayerEntersAndReentersARunningMap(t *testing.T) {
 					}
 				}
 				joined.enqueue(uint32(own.ID), int(own.X)+3, int(own.Y))
+				joined.pending = append(joined.pending, sim.SetHeroSetting(joined.localSlot, own.ID, 0, 45))
 				s.play(t, [2]uint64{tick + 80, tick + 80})
 				s.sameWorld(t, "the player's order")
+				for i, f := range s.f {
+					rows := f.live.world.LiveSettings()
+					if len(rows) != 2 {
+						t.Fatalf("round %d: peer %d holds %+v, want the host's row and the player's", round, i, rows)
+					}
+					want := map[sim.EntityID]int32{hero.ID: 30, own.ID: 45}
+					for _, row := range rows {
+						if row.Field != 0 || row.Actor != hero.ID && row.Actor != own.ID || want[row.Actor] != row.Value {
+							t.Fatalf("round %d: peer %d holds %+v, want the host %d at 30 and the player %d at 45", round, i, rows, hero.ID, own.ID)
+						}
+						delete(want, row.Actor)
+					}
+					if len(want) != 0 {
+						t.Fatalf("round %d: peer %d misses %v in %+v", round, i, want, rows)
+					}
+				}
 				if at := netPlayHero(t, host, joined.localSlot); at.X == own.X && at.Y == own.Y {
 					t.Fatalf("round %d: the player's hero did not move on the host's map", round)
 				}

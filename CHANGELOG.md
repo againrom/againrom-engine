@@ -22,6 +22,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [BASE] In a network game with a mod that has a setting for each hero, a player can enter the running map again after someone who changed such a setting left. Before, the host's game let nobody in.
 - [ROM2] Hills and ruined buildings look different. Shift selects your buildings. The pack and selected hero carry through town. Each mission starts without the previous mission's messages. The shop and inn close the spell book. A spell short of mana gets two tries. Scrolls lose their sparkles. Bats and spiders show armor piercing. Pickup and gold messages are grey. Diplomacy reports shared sight, war and alliance in order.
 - [BASE] Press P to send selected heroes to different nearby sacks. They keep collecting until they find no more, and a new order takes just that hero out of the search.
 - [BASE] Open mod windows in town, shops, taverns and schools with Alt+M or the button beside the picture. On the world map Alt+M keeps your place in the briefing or journey. Settings carry into the next mission.
