@@ -859,6 +859,11 @@ func (t *Town) Offers(b TownBuilding) []TownOffer { return t.offersHeard(b, nil)
 
 // offersHeard is Offers with heard, the missions the tavern's talks queued
 // in the visit, which leaving registers, counted as taken.
+//
+// A ROW THAT STATES A LIFETIME OF ITS OWN (from, or lasts) IS NOT OFFERED
+// WHILE ITS QUEST IS ON THE AVAILABLE LIST: it stands in the next chapter
+// with its quest taken already, and taking it again does nothing. The
+// scenario's own rows state neither, so they keep their offers.
 func (t *Town) offersHeard(b TownBuilding, heard []int) []TownOffer {
 	// A campaign of several towns shows each town its own rows, and a row
 	// that waits for a win shows once the campaign holds it.
@@ -868,7 +873,7 @@ func (t *Town) offersHeard(b TownBuilding, heard []int) []TownOffer {
 			return true
 		}
 		row, ok := t.chapterRow(t.ChapterData().Mission, b, o.NPC, o.Mission)
-		return ok && !t.shows(row)
+		return ok && (!t.shows(row) || (row.From > 0 || row.Lasts != 0) && t.available[o.Mission])
 	})
 	if b != TownTavern || len(out) == 0 {
 		return out

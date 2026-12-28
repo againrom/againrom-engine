@@ -57,6 +57,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] Ctrl+U cycles auto support. The separate healing setting is gone. Fallen heroes regain full defence after victory, and saves keep Invisibility, Bless and Curse. C leaves an open spell book alone. In English, a hero can use a signpost with a spell picked. Water stops with Lighting off. In Russian shops, Undo and Exit play just the button sound.
 - [ROM2] In the inn a refused hire now plays the same sound as a hire you get, and talking to a mercenary plays the talk sound. In a network mission a chat line from a sender the session does not know now shows as written, without a name or a sound.
 - [ROM2] In the second game the town menu, the film list, the Drop Gold buttons, the save and load pages and the question before deleting a save now sit where the original puts them, and that question's Yes and No come from the installed text.
+- [ROM1] In a mod's town a tavern quest you have taken is not offered again while it is on your list; a quest's report shows the person who could have given it to your hero; a SAVE in the tavern no longer loses a quest you have just heard when the talk changes what the tavern offers.
 
 ### For map makers and modders
 

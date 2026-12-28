@@ -75,6 +75,12 @@ func (t *townScreen) newTownWalk(book *townBook, modID string, pages []mod.Dialo
 // giveAtReply has the first reply of w that takes the mission run give, nil
 // for none, before its own changes: a global it sets may take the row that
 // gives the mission off the list. The chosen seat stays on its person.
+//
+// After the reply's changes the missions waiting in the visit's queue that no
+// tavern offer carries any more are registered at once: leaving the tavern
+// registers the queue, and a SAVE made before that would keep the globals of
+// the reply and lose a mission its row no longer offers. The queue keeps the
+// missions, so leaving still registers what was heard, in the same order.
 func (t *townScreen) giveAtReply(w *talkWalk, give func()) {
 	change := w.chosen
 	w.chosen = func(r mod.DialogueReply) {
@@ -84,7 +90,26 @@ func (t *townScreen) giveAtReply(w *talkWalk, give func()) {
 				give = nil
 			}
 			change(r)
+			t.registerHiddenHeard()
 		})
+	}
+}
+
+// registerHiddenHeard registers each mission still waiting in the visit's
+// queue that no offer of the tavern carries any more. A mission an offer
+// still carries stays queued alone, and an empty queue does nothing.
+func (t *townScreen) registerHiddenHeard() {
+	if len(t.innQueue) == 0 || t.sess == nil || t.sess.Town == nil {
+		return
+	}
+	home, offers := t.sess.Town, t.sess.Town.Offers(TownTavern)
+	for _, mission := range t.innQueue {
+		if mission <= 0 || slices.ContainsFunc(offers, func(o TownOffer) bool { return o.Mission == mission }) {
+			continue
+		}
+		if home.registerInnMission(mission) {
+			t.markWorldSelected(mission)
+		}
 	}
 }
 

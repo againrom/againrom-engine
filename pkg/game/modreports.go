@@ -206,22 +206,50 @@ func (t *townScreen) playMissionReport(room string) {
 }
 
 // giverRow is one talk row a town's campaign offers a report giver from: the
-// NPC, the mission its talk is about, and whether the row is shown in the
-// party's town.
+// NPC, the mission its talk is about, whether the row is shown in the
+// party's town, and whether the row's own conditions hold now.
 type giverRow struct {
 	npc, mission int
-	shown        bool
+	shown, holds bool
 }
 
-// reportGiverOf is the one report giver builder: the NPC of the first of
-// rows that is shown and offers mission n; 0 for none.
+// reportGiverOf is the one report giver builder: the NPC of the first shown
+// row offering mission n whose conditions hold now; when none does, of the
+// first shown row offering n, as the row the report's talk names; 0 for none.
+// A row is never dropped for its conditions alone: a report plays after the
+// mission's win, and that win or a global the talk set may be what turned a
+// lone row's condition false, and its face is still the one the report shows.
 func reportGiverOf(rows []giverRow, n int) int {
+	first := 0
 	for _, r := range rows {
-		if r.mission == n && r.npc > 0 && r.shown {
+		if r.mission != n || r.npc <= 0 || !r.shown {
+			continue
+		}
+		if r.holds {
 			return r.npc
 		}
+		if first == 0 {
+			first = r.npc
+		}
 	}
-	return 0
+	return first
+}
+
+// giverHolds reports whether the live chapter's row of building b, NPC
+// record npc and mission m offers it now, the win of m itself left out of
+// what counts as won: a report plays after that win, which a row that stands
+// until its mission is won would otherwise fail. A pair with no row behind it
+// states no conditions and holds.
+func (t *Town) giverHolds(b TownBuilding, npc, m int) bool {
+	r, ok := t.chapterRow(t.ChapterData().Mission, b, npc, m)
+	if !ok {
+		return true
+	}
+	at := t.offerState()
+	if won := at.won; won != nil {
+		at.won = func(n int) bool { return n != m && won(n) }
+	}
+	return at.admits(r)
 }
 
 // giverRows are the chapter's tavern pairs, which the offer builder admits
@@ -235,13 +263,15 @@ func (c chapterTownCampaign) giverRows() []giverRow {
 	var out []giverRow
 	for i := range min(len(ch.Inn), len(ch.InnNPC)) {
 		npc := ch.InnNPC[i]
-		out = append(out, giverRow{npc: home.tavernTalker(npc, ch.Inn[i]), mission: ch.Inn[i], shown: npc > 0 && home.tavernHere(npc, ch.Inn[i])})
+		out = append(out, giverRow{npc: home.tavernTalker(npc, ch.Inn[i]), mission: ch.Inn[i],
+			shown: npc > 0 && home.tavernHere(npc, ch.Inn[i]), holds: home.giverHolds(TownTavern, npc, ch.Inn[i])})
 	}
 	return out
 }
 
 // giverRows are the inn's mission rows without a place that the offer
-// builder admits over the campaign's state with the won missions left out.
+// builder admits over the campaign's state with the won missions left out;
+// the offer builder has already tested their conditions, so each holds.
 func (c destinationTownCampaign) giverRows() []giverRow {
 	s := c.bank()
 	if s == nil {
@@ -252,7 +282,7 @@ func (c destinationTownCampaign) giverRows() []giverRow {
 	var out []giverRow
 	for _, o := range innOffers(s.offerRows(), at) {
 		row, _ := c.talkRow(o)
-		out = append(out, giverRow{npc: cmp.Or(row.Speaker, o.npc), mission: o.topic, shown: o.kind == town.OfferMission && o.place == ""})
+		out = append(out, giverRow{npc: cmp.Or(row.Speaker, o.npc), mission: o.topic, shown: o.kind == town.OfferMission && o.place == "", holds: true})
 	}
 	return out
 }

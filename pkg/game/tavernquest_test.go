@@ -201,8 +201,8 @@ func TestAOnceTavernTalkPlaysOnceThroughSaveAndLoad(t *testing.T) {
 // A tavern row of a mod hands out its mission by key in Plagat: it waits
 // for its win and its global, plays its two-speaker talk with the reward,
 // the taken mission stands on the world map and pays its gold when won; a
-// second run leaves it unwon until its one main mission runs out, when the
-// talk and the mission are gone. A SAVE and LOAD in the town keeps both.
+// second run takes it once, when its talk leaves the tavern, and its one
+// main mission runs the mission out. A SAVE and LOAD in the town keeps both.
 func TestATavernQuestByKeyTalksOnConditionsAndLasts(t *testing.T) {
 	dir := t.TempDir()
 	for name, s := range tavernQuestFiles {
@@ -259,8 +259,8 @@ func TestATavernQuestByKeyTalksOnConditionsAndLasts(t *testing.T) {
 			quest = o
 		}
 	}
-	if m, ok := g.Town.Take(TownTavern, quest.Index); !ok || m != 31 || !slices.Contains(g.Town.Available(), 31) {
-		t.Fatalf("taking the quest: %d %v, available %v", m, ok, g.Town.Available())
+	if m, ok := g.Town.Take(TownTavern, quest.Index); !ok || m != 31 || !slices.Contains(g.Town.Available(), 31) || talker(g) {
+		t.Fatalf("taking the quest: %d %v, available %v, tavern %+v", m, ok, g.Town.Available(), g.Town.Offers(TownTavern))
 	}
 	if side, ok := g.Town.Won(40); !ok || side {
 		t.Fatalf("the win of 40: side %v accepted %v", side, ok)
@@ -268,5 +268,247 @@ func TestATavernQuestByKeyTalksOnConditionsAndLasts(t *testing.T) {
 	g = tavernQuestReload(t, g, dir)
 	if g.Town.Chapter() != 50 || talker(g) || slices.Contains(g.Town.Available(), 31) {
 		t.Fatalf("chapter %d after the quest's lifetime: tavern %+v, available %v", g.Town.Chapter(), g.Town.Offers(TownTavern), g.Town.Available())
+	}
+}
+
+// A mod's tavern quest is over once it is taken, its report names the person
+// whose row could have given it, and a SAVE in the tavern keeps a quest just
+// heard: a row that outlives its chapter is not offered again and its talker
+// leaves, while an untaken row still stands in the next chapter; of two rows
+// handing one mission out under opposite conditions the report names the one
+// that holds, and a lone row its talk turned false keeps its face; a reply
+// that takes its own row off the list registers the mission it queued, and
+// leaving the tavern still ends as it did.
+func TestATavernQuestTakenReportedAndSaved(t *testing.T) {
+	t.Run("taken quest leaves", tavernQuestTakenLeaves)
+	t.Run("report giver", tavernQuestReportGiver)
+	t.Run("save in the tavern", tavernQuestSaveInTavern)
+}
+
+// tavernQuestTakenLeaves: a tavern row that outlives its chapter (a `from`
+// row, or a row with `lasts`) is seated in every chapter it stands in until
+// its quest is won, so it sits there again once its quest is taken; a taken
+// quest on the available list is not offered again and its talker leaves. An
+// untaken row is still offered in the next chapter. A school row with `from`
+// goes the same way.
+func tavernQuestTakenLeaves(t *testing.T) {
+	const quest = "mission = \"smugglers\"\nwhen = [{ won = 30 }]\ntalk = \"smugglers\"\n"
+	// The scenario's shop row of mission 31 in chapter 30 stays switched off,
+	// as tavernQuestFiles does: an open shop would take 31's record into
+	// chapter 30 and run it out before chapter 50.
+	const shopOff = "[[shop]]\ntown = 1\nchapter = 30\nmission = 31\noff = true\n\n"
+	speaks := func(f *FrontEnd) bool {
+		return slices.ContainsFunc(f.Town.Offers(TownTavern), func(o TownOffer) bool { return o.NPC == 41 && o.Mission == 31 })
+	}
+	hear := func(t *testing.T, f *FrontEnd) { hearTavernTalk(t, f, "NPC 41") }
+	for _, tc := range []struct {
+		name     string
+		towns    string
+		building TownBuilding
+		mission  int
+		seated   func(*FrontEnd) bool
+		take     func(*testing.T, *FrontEnd)
+	}{
+		{"tavern from", shopOff + "[[tavern]]\ntown = 1\nfrom = 40\nnpc = 41\n" + quest, TownTavern, 31, speaks, hear},
+		{"tavern lasts = 0", shopOff + "[[tavern]]\ntown = 1\nchapter = 40\nnpc = 41\n" + quest + "lasts = 0\n", TownTavern, 31, speaks, hear},
+		{"tavern lasts = 2", shopOff + "[[tavern]]\ntown = 1\nchapter = 40\nnpc = 41\n" + quest + "lasts = 2\n", TownTavern, 31, speaks, hear},
+		{"school from", "[[school]]\ntown = 1\nfrom = 40\nmission = 41\n", TownSchool, 41,
+			func(f *FrontEnd) bool {
+				return slices.ContainsFunc(f.Town.Offers(TownSchool), func(o TownOffer) bool { return o.Mission == 41 })
+			},
+			func(t *testing.T, f *FrontEnd) {
+				for _, o := range f.Town.Offers(TownSchool) {
+					if o.Mission != 41 {
+						continue
+					}
+					if m, ok := f.Town.Take(TownSchool, o.Index); !ok || m != 41 {
+						t.Fatalf("the school gave mission %d, ok %v; want 41", m, ok)
+					}
+					return
+				}
+				t.Fatal("the school offers no mission 41")
+			}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			files := maps.Clone(tavernQuestFiles)
+			files["data/towns.toml"] = tc.towns
+			for name, s := range files {
+				writeFileAll(t, filepath.Join(dir, "quest", filepath.FromSlash(name)), []byte(s))
+			}
+
+			// Untaken, the row still shows in the next chapter.
+			g := tavernQuestFront(t, dir)
+			g.Town.Won(30)
+			if g.Town.Chapter() != 40 || !tc.seated(g) {
+				t.Fatalf("chapter %d offers %+v, want the row in chapter 40", g.Town.Chapter(), g.Town.Offers(tc.building))
+			}
+			g.Town.Won(40)
+			if g.Town.Chapter() != 50 || !tc.seated(g) || slices.Contains(g.Town.Available(), tc.mission) {
+				t.Fatalf("untaken, chapter %d offers %+v and available %v, want mission %d's row still offered in chapter 50",
+					g.Town.Chapter(), g.Town.Offers(tc.building), g.Town.Available(), tc.mission)
+			}
+
+			// Taken, it leaves, and the quest is on the available list.
+			f := tavernQuestFront(t, dir)
+			f.Town.Won(30)
+			tc.take(t, f)
+			if !slices.Contains(f.Town.Available(), tc.mission) || tc.seated(f) {
+				t.Fatalf("after taking mission %d: available %v, offers %+v", tc.mission, f.Town.Available(), f.Town.Offers(tc.building))
+			}
+			f.Town.Won(40)
+			if f.Town.Chapter() != 50 || tc.seated(f) || !slices.Contains(f.Town.Available(), tc.mission) {
+				t.Fatalf("taken, chapter %d offers %+v and available %v, want mission %d's row gone from chapter 50",
+					f.Town.Chapter(), f.Town.Offers(tc.building), f.Town.Available(), tc.mission)
+			}
+		})
+	}
+}
+
+// tavernQuestReportGiver: two talk rows hand mission 31 out in chapter 40,
+// the first while mod global 1 is 0 and the second while it is 1; a report of
+// the mission names the person whose row's conditions hold now. A lone row
+// whose own talk's reply set its global to another value loses its condition
+// with the quest taken, and the report still names that row's person.
+func tavernQuestReportGiver(t *testing.T) {
+	dir := t.TempDir()
+	files := maps.Clone(tavernQuestFiles)
+	files["data/towns.toml"] = "[[tavern]]\nchapter = 40\nnpc = 41\nmission = \"smugglers\"\ntalk = \"smugglers\"\nwhen = [{ global = 1, cmp = 0, value = 0 }]\n\n" +
+		"[[tavern]]\nchapter = 40\nnpc = 42\nmission = \"smugglers\"\ntalk = \"smugglers\"\nwhen = [{ global = 1, cmp = 0, value = 1 }]\n"
+	for name, s := range files {
+		writeFileAll(t, filepath.Join(dir, "quest", filepath.FromSlash(name)), []byte(s))
+	}
+	f := tavernQuestFront(t, dir)
+	f.Town.Won(30)
+	s := f.TownScreen().(*townScreen)
+	for _, step := range []struct {
+		bell  int32
+		giver int
+	}{{0, 41}, {1, 42}, {0, 41}} {
+		f.Town.changeGlobal(f.Town.camp.Towns, "quest", mod.DialogueGlobal{ID: 1, Value: step.bell})
+		if giver := reportGiverOf(chapterTownCampaign{s}.giverRows(), 31); giver != step.giver {
+			t.Fatalf("with global 1 at %d the report of mission 31 has giver NPC %d, want NPC %d", step.bell, giver, step.giver)
+		}
+	}
+
+	// The lone row: its own talk's take reply sets global 1 to another value
+	// than its condition names, and it still gives the report its face.
+	files["data/towns.toml"] = "[[tavern]]\nchapter = 40\nnpc = 41\nmission = \"smugglers\"\ntalk = \"smugglers\"\nwhen = [{ global = 1, cmp = 0, value = 3 }]\n"
+	files["dialogs/smugglers.toml"] = "[[node]]\nid = 1\nspeaker = 7\nen = \"Smugglers took the ford.\"\n\n" +
+		"[[reply]]\nen = \"I will.\"\ntake = true\nset = [{ global = 1, value = 9 }]\n\n" +
+		"[[reply]]\nen = \"No.\"\n"
+	dir = t.TempDir()
+	for name, data := range files {
+		writeFileAll(t, filepath.Join(dir, "quest", filepath.FromSlash(name)), []byte(data))
+	}
+	f = tavernQuestFront(t, dir)
+	f.Town.Won(30)
+	s, _ = openQuestTalk(t, f)
+	s.ChooseTownReply(1)
+	if !slices.Contains(f.Town.Available(), 31) || slices.ContainsFunc(f.Town.Offers(TownTavern), func(o TownOffer) bool { return o.NPC == 41 }) {
+		t.Fatalf("after the take reply: available %v, tavern offers %+v", f.Town.Available(), f.Town.Offers(TownTavern))
+	}
+	if giver := reportGiverOf(chapterTownCampaign{s}.giverRows(), 31); giver != 41 {
+		t.Fatalf("the report of the taken quest has giver NPC %d, want the lone row's NPC 41", giver)
+	}
+}
+
+// tavernQuestSaveInTavern: a talk with replies and no take reply queues its
+// mission, and its single reply sets a global that turns its own row's
+// condition false. The reply registers the mission at once, so a SAVE made in
+// the tavern holds it and the LOAD still offers neither the row nor a lost
+// quest. So does a reply of another talk whose global takes the first talk's
+// row off the list. A second talk whose row still shows waits in the queue,
+// and leaving the tavern registers the queue as before: both quests taken and
+// the last one heard selected.
+func tavernQuestSaveInTavern(t *testing.T) {
+	dir := t.TempDir()
+	files := maps.Clone(tavernQuestFiles)
+	files["data/towns.toml"] = "[[tavern]]\nchapter = 40\nnpc = 41\nmission = \"smugglers\"\nwhen = [{ won = 30 }, { global = 1, cmp = 0, value = 3 }]\ntalk = \"smugglers\"\n\n" +
+		"[[tavern]]\nchapter = 40\nnpc = 42\nmission = 41\ntalk = \"smugglers\"\n"
+	files["dialogs/smugglers.toml"] = "[[node]]\nid = 1\nspeaker = 7\nen = \"Smugglers took the ford.\"\n\n" +
+		"[[reply]]\nen = \"Later.\"\nset = [{ global = 1, value = 1 }]\n\n" +
+		"[[reply]]\nen = \"No.\"\n"
+	for name, s := range files {
+		writeFileAll(t, filepath.Join(dir, "quest", filepath.FromSlash(name)), []byte(s))
+	}
+	seated := func(f *FrontEnd, npc, mission int) bool {
+		return slices.ContainsFunc(f.Town.Offers(TownTavern), func(o TownOffer) bool { return o.NPC == npc && o.Mission == mission })
+	}
+
+	// The SAVE is made in the tavern, after the reply and before the visit ends.
+	f := tavernQuestFront(t, dir)
+	f.Town.Won(30)
+	s, _ := openQuestTalk(t, f)
+	if !slices.Contains(queuedInnMissions(s), 31) || slices.Contains(f.Town.Available(), 31) {
+		t.Fatalf("after the talk opens: inn queue %v, available %v", queuedInnMissions(s), f.Town.Available())
+	}
+	s.ChooseTownReply(1)
+	if !slices.Contains(f.Town.Available(), 31) || seated(f, 41, 31) {
+		t.Fatalf("after the reply: available %v, tavern offers %+v", f.Town.Available(), f.Town.Offers(TownTavern))
+	}
+	f = tavernQuestReload(t, f, dir)
+	if !slices.Contains(f.Town.Available(), 31) || seated(f, 41, 31) {
+		t.Fatalf("after SAVE and LOAD in the tavern: available %v, tavern offers %+v", f.Town.Available(), f.Town.Offers(TownTavern))
+	}
+
+	// Leaving the tavern registers the queue as it did, the talk heard last
+	// selected.
+	g := tavernQuestFront(t, dir)
+	g.Town.Won(30)
+	s, app := openQuestTalk(t, g)
+	s.ChooseTownReply(1)
+	if err := app.HeadlessKey("escape"); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []string{"TAVERN", "NPC 42"} {
+		if err := app.HeadlessActivate(step); err != nil {
+			t.Fatal(step, err)
+		}
+	}
+	s.ChooseTownReply(1)
+	if err := app.HeadlessKey("escape"); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(g.Town.Available(), 31) || !slices.Contains(g.Town.Available(), 41) ||
+		g.Town.selectedMission() != 41 || len(queuedInnMissions(s)) != 0 {
+		t.Fatalf("after leaving the tavern: available %v, selected mission %d, inn queue %v",
+			g.Town.Available(), g.Town.selectedMission(), queuedInnMissions(s))
+	}
+
+	// Another talk's reply sets a global that takes talk A's row off the list:
+	// A's queued mission is registered too, and the SAVE holds it.
+	dir = t.TempDir()
+	files = maps.Clone(tavernQuestFiles)
+	files["data/globals.toml"] = "[[global]]\nid = 1\nname = \"bell\"\n"
+	files["data/towns.toml"] = "[[tavern]]\nchapter = 40\nnpc = 41\nmission = \"smugglers\"\nwhen = [{ won = 30 }, { global = 1, cmp = 0, value = 0 }]\ntalk = \"smugglers\"\n\n" +
+		"[[tavern]]\nchapter = 40\nnpc = 42\nmission = 0\ntalk = \"bell\"\n"
+	files["dialogs/bell.toml"] = "[[node]]\nid = 1\nspeaker = 7\nen = \"The bell rings.\"\n\n" +
+		"[[reply]]\nen = \"Ring it.\"\nset = [{ global = 1, value = 1 }]\n\n" +
+		"[[reply]]\nen = \"No.\"\n"
+	for name, data := range files {
+		writeFileAll(t, filepath.Join(dir, "quest", filepath.FromSlash(name)), []byte(data))
+	}
+	f = tavernQuestFront(t, dir)
+	f.Town.Won(30)
+	s, app = openQuestTalk(t, f)
+	for n := 0; s.room == roomTalk && n < 8; n++ {
+		if err := app.HeadlessKey("enter"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !slices.Contains(queuedInnMissions(s), 31) || slices.Contains(f.Town.Available(), 31) {
+		t.Fatalf("after hearing NPC 41: inn queue %v, available %v", queuedInnMissions(s), f.Town.Available())
+	}
+	if err := app.HeadlessActivate("NPC 42"); err != nil {
+		t.Fatal(err)
+	}
+	s.ChooseTownReply(1)
+	if !slices.Contains(f.Town.Available(), 31) || seated(f, 41, 31) {
+		t.Fatalf("after NPC 42's reply: available %v, tavern offers %+v", f.Town.Available(), f.Town.Offers(TownTavern))
+	}
+	f = tavernQuestReload(t, f, dir)
+	if !slices.Contains(f.Town.Available(), 31) || seated(f, 41, 31) {
+		t.Fatalf("after SAVE and LOAD in the tavern: available %v, tavern offers %+v", f.Town.Available(), f.Town.Offers(TownTavern))
 	}
 }

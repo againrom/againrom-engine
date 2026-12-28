@@ -153,7 +153,7 @@ func TestAConditionedTavernTalkWaitsForAWinThroughSaveAndLoad(t *testing.T) {
 
 // A shop's and a school's hand-out are rows of the same catalog: a mod
 // switches the shop's mission off, gives one to the school, and a row
-// stands from a chapter on until its mission is won.
+// stands from a chapter on until its quest is taken.
 func TestShopAndSchoolRowsAndTheChapterFloor(t *testing.T) {
 	dir := t.TempDir()
 	writeTownMod(t, dir, "m", "[[shop]]\ntown = 1\nchapter = 30\nmission = 31\noff = true\n"+
@@ -188,6 +188,9 @@ func TestShopAndSchoolRowsAndTheChapterFloor(t *testing.T) {
 	school := tw.Offers(TownSchool)
 	if m, ok := tw.Take(TownSchool, school[0].Index); !ok || m != 31 {
 		t.Fatalf("the school gave %d %v", m, ok)
+	}
+	if got := offerMissions(tw.Offers(TownSchool)); len(got) != 0 {
+		t.Fatalf("after taking 31 the school offers %v, want the taken quest's row gone", got)
 	}
 	tw.Won(31)
 	if got := offerMissions(tw.Offers(TownSchool)); !slices.Equal(got, []int{41}) {

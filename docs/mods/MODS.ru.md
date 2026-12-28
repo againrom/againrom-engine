@@ -170,7 +170,8 @@ F5 запускает мод вместе с модами, которых он �
 
 - [Towns](MODS.md#towns): как добавить город и что в нем бывает.
 - [Tavern rows](MODS.md#tavern-rows): кто сидит в таверне и какую миссию дает.
-- [Tavern quests](MODS.md#tavern-quests): миссия мода как задание таверны.
+- [Tavern quests](MODS.md#tavern-quests): миссия мода как задание таверны. Взятое
+  задание, пока оно есть в списке заданий, больше не предлагают.
 - [Talks with replies](MODS.md#talks-with-replies): разговор с ответами в городе.
 - [Report talks](MODS.md#report-talks): разговор, который бывает один раз.
 - [Shop and school rows](MODS.md#shop-and-school-rows): миссии, которые дают лавка

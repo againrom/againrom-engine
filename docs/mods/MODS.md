@@ -5027,7 +5027,7 @@ or switches the row off with `off = true`.
 |---|---|
 | `town` | part of the key; the town whose tavern shows the row; absent, town 1 of the first game's catalog, Plagat |
 | `chapter` | part of the key; the main mission whose chapter the row belongs to (30, 40, ...) |
-| `from` | written instead of `chapter`: the row stands in that chapter and every later one, until its own mission is won. It names the row as `chapter` does, and over a row of one chapter it replaces the chapter |
+| `from` | written instead of `chapter`: the row stands in that chapter and every later one. It is not offered while its quest is taken, on the available list; it stops for good when its mission is won. It names the row as `chapter` does, and over a row of one chapter it replaces the chapter |
 | `npc` | part of the key; the NPC record that speaks; a chapter names a record in one town, and a record of several rows there tells them apart by `order` |
 | `order` | part of the key when stated, -64 to 64; absent, 0, the scenario's own rows; a negative order stands before them. Rows of one record in a chapter have distinct orders |
 | `mission` | the mission the talk offers; 0 is a talk with nothing to give (REG-SCN-064). A heard mission is queued and registered on leaving the tavern (TAVERN-023, TAVERN-024) |
@@ -5159,12 +5159,12 @@ game):
   `"female"`, the starting hero. `cmp` is a trigger comparison code, 0 when
   absent.
 - `lasts = N` is the row's lifetime in main missions from its chapter: the
-  talk stands in N main missions, and a taken mission not yet won stays on
-  the available list as long. Absent, the talk stands in its chapter and a
-  taken mission stays two main missions, as an original side mission does;
-  `lasts = 0` stands until the mission is won. When the check compares two
-  rows of one NPC record, a row with `lasts` counts as standing from its
-  chapter on.
+  talk stands in N main missions and is not offered while its quest is on
+  the available list; a taken mission not yet won stays on that list as
+  long. Absent, the talk stands in its chapter and a taken mission stays two
+  main missions, as an original side mission does; `lasts = 0` stands until
+  its mission is won. When the check compares two rows of one NPC record, a
+  row with `lasts` counts as standing from its chapter on.
 - `speaker = N` names a speaker record of a loaded mod, 20000 to 99999
   (see "Speakers"), that speaks for the row's `npc` (`DIV-6108`): the
   talk's pages that name no speaker show its face, the row's talk cell
@@ -5355,7 +5355,8 @@ chapter = 30
 mission = 31
 off     = true
 
-# The school hands it out instead, from chapter 30 on, until it is won.
+# The school hands it out instead, from chapter 30 on; it is not offered
+# while mission 31 is taken.
 [[school]]
 town    = 1
 from    = 30
