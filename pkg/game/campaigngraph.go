@@ -30,6 +30,19 @@ func newCampaignFlow(c Campaign, missions mod.MissionData) *campaignFlow {
 	return &campaignFlow{campaign: c, missions: missions}
 }
 
+// worldMapEntries is the world-map record builder of the flow: its campaign's
+// map records, or the registry its install serves, over its mission rows.
+func (flow *campaignFlow) worldMapEntries() worldMapEntryBuilder {
+	c, d := flow.campaign, flow.missions
+	assets := &worldMapAssets{desc: WorldMapDescriptionFor(flow.in.profile())}
+	if c.worldMap != nil {
+		assets.data = c.worldMap.data
+	} else if c.BankMissions == 0 && flow.in != nil && flow.in.Archives != nil && flow.in.Archives.Containers != nil {
+		assets.data = readWorldMapCatalog(flow.in.Archives.Containers).data
+	}
+	return worldMapEntryBuilder{assets: assets, rows: &d}
+}
+
 // The columns of the campaign graph: the films, then the columns every area
 // and every loose mission stand in, the first being the start's.
 const (
@@ -50,17 +63,20 @@ type campaignGraph struct {
 	row      graphRow // where the campaign's nodes and arrows come from
 	missions mod.MissionData
 	page     ui.CampaignGraphPage
-	mission  map[int]int    // the node of a mission, by its number
-	town     map[int]int    // the node of a chapter's town
-	film     map[int]int    // the film node of the start's or a mission's node
-	edges    map[[2]int]int // an arrow's place in the page, by its two nodes
-	plays    []heroPlay     // the campaign as each starting hero plays it
+	mission  map[int]int            // the node of a mission, by its number
+	town     map[int]int            // the node of a chapter's town
+	film     map[int]int            // the film node of the start's or a mission's node
+	edges    map[[2]int]int         // a drawn arrow's place in the page, by its two nodes
+	routeAt  map[[2]int]int         // a route's place in the page, by its two nodes
+	routes   []ui.CampaignGraphEdge // the campaign's links, as the page's routes
+	plays    []heroPlay             // the campaign as each starting hero plays it
 	walked   map[graphWalk]bool
 	laid     map[int]bool                    // the chapters whose town has its hand-outs
 	told     map[int]bool                    // the chapters whose town offers its mission itself
 	queue    []int                           // the chapters reached and not laid, in that order
 	base     map[town.OfferKey]town.OfferRow // the install's offer rows, layer 0
 	rows     []town.OfferRow                 // the campaign's offer rows: the merged ones, else layer 0
+	points   worldMapEntryBuilder            // where a mission's world-map point is read
 }
 
 // heroPlay is the campaign as the starting heroes given play it.
@@ -70,8 +86,12 @@ type heroPlay struct {
 }
 
 // graphWalk is a win follow has drawn: play's win of mission n, with the main
-// mission the campaign stands on and the chapter of the town n was taken in.
-type graphWalk struct{ play, n, stands, home int }
+// mission the campaign stands on, the chapter of the town n was taken in, and
+// whether the town is open.
+type graphWalk struct {
+	play, n, stands, home int
+	open                  bool
+}
 
 // The graph splits guests in toTown. The map needs their separate wins too.
 func heroPlays(c Campaign, splitGuests bool) []heroPlay {
@@ -92,9 +112,16 @@ func heroPlays(c Campaign, splitGuests bool) []heroPlay {
 // (advances), the guest mission a starting hero plays after it (AfterWin)
 // and each chapter's building lists.
 func campaignGraphOf(stock, c Campaign, missions mod.MissionData, films filmShelf) ui.CampaignGraphPage {
+	return campaignGraphOfFlow(stock, newCampaignFlow(c, missions), films)
+}
+
+// campaignGraphOfFlow is campaignGraphOf over the given flow.
+func campaignGraphOfFlow(stock Campaign, flow *campaignFlow, films filmShelf) ui.CampaignGraphPage {
+	c, missions := flow.campaign, flow.missions
 	g := &campaignGraph{stock: stock, c: c, missions: missions, mission: map[int]int{}, town: map[int]int{},
-		film: map[int]int{}, edges: map[[2]int]int{}, walked: map[graphWalk]bool{},
-		laid: map[int]bool{}, told: map[int]bool{}, base: map[town.OfferKey]town.OfferRow{}}
+		film: map[int]int{}, edges: map[[2]int]int{}, routeAt: map[[2]int]int{}, walked: map[graphWalk]bool{},
+		laid: map[int]bool{}, told: map[int]bool{}, base: map[town.OfferKey]town.OfferRow{},
+		points: flow.worldMapEntries()}
 	table := stock.Towns.offerTable()
 	if c.Towns == nil {
 		g.c.Towns = stock.Towns
@@ -116,7 +143,7 @@ func campaignGraphOf(stock, c Campaign, missions mod.MissionData, films filmShel
 		start := g.node(ui.CampaignGraphNode{Kind: ui.GraphStart, Column: graphFirstColumn})
 		at, _ := g.missionNode(first)
 		g.edge(start, at, ui.EveryHero)
-		g.follow(at, first, first, 0)
+		g.follow(at, first, first, 0, false)
 	}
 	g.layTowns()
 	chapters := make([]int, 0, len(c.Chapters))
@@ -140,23 +167,29 @@ func campaignGraphOf(stock, c Campaign, missions mod.MissionData, films filmShel
 			}
 			at, _ := g.missionNode(n)
 			if g.row.chain {
-				g.follow(at, n, stands, 0)
+				g.follow(at, n, stands, 0, false)
 			}
 			g.layTowns()
 		}
 	}
 	// An arrow names its heroes only where the arrows out of its node differ.
-	reach := map[int]ui.HeroAudience{}
-	for _, e := range g.page.Edges {
-		reach[e.From] |= e.Heroes
-		g.page.Nodes[e.To].ReachedBy |= e.Heroes
-	}
-	for i := range g.page.Edges {
-		if e := &g.page.Edges[i]; e.Heroes == reach[e.From] {
-			e.Heroes = 0
+	normalize := func(edges []ui.CampaignGraphEdge, reached bool) {
+		reach := map[int]ui.HeroAudience{}
+		for _, e := range edges {
+			reach[e.From] |= e.Heroes
+			if reached {
+				g.page.Nodes[e.To].ReachedBy |= e.Heroes
+			}
+		}
+		for i := range edges {
+			if e := &edges[i]; e.Heroes == reach[e.From] {
+				e.Heroes = 0
+			}
 		}
 	}
-	g.page.Routes = slices.Clone(g.page.Edges)
+	g.page.Routes = g.routes
+	normalize(g.page.Routes, true)
+	normalize(g.page.Edges, false)
 	g.regions()
 	g.films(films)
 	g.levels()
@@ -173,14 +206,31 @@ func (g *campaignGraph) node(n ui.CampaignGraphNode) int {
 // leaves a mission whose successor the mod states, or ends at or leaves a
 // mission the mod adds.
 func (g *campaignGraph) edge(from, to int, heroes ui.HeroAudience) {
-	if at, ok := g.edges[[2]int{from, to}]; ok {
-		g.page.Edges[at].Heroes |= heroes
+	g.addEdge(&g.page.Edges, g.edges, from, to, heroes)
+	g.addEdge(&g.routes, g.routeAt, from, to, heroes)
+}
+
+// drawnEdge draws an arrow the campaign's routes do not hold: only the page
+// shows it.
+func (g *campaignGraph) drawnEdge(from, to int, heroes ui.HeroAudience) {
+	g.addEdge(&g.page.Edges, g.edges, from, to, heroes)
+}
+
+// routeEdge keeps an arrow the campaign's routes hold without drawing it.
+func (g *campaignGraph) routeEdge(from, to int, heroes ui.HeroAudience) {
+	g.addEdge(&g.routes, g.routeAt, from, to, heroes)
+}
+
+func (g *campaignGraph) addEdge(edges *[]ui.CampaignGraphEdge, at map[[2]int]int, from, to int, heroes ui.HeroAudience) {
+	key := [2]int{from, to}
+	if i, ok := at[key]; ok {
+		(*edges)[i].Heroes |= heroes
 		return
 	}
-	g.edges[[2]int{from, to}] = len(g.page.Edges)
+	at[key] = len(*edges)
 	a, b := g.page.Nodes[from], g.page.Nodes[to]
 	marked := a.Kind == ui.GraphMission && (a.FlowMark || a.AddedMark) || b.Kind == ui.GraphMission && b.AddedMark
-	g.page.Edges = append(g.page.Edges, ui.CampaignGraphEdge{From: from, To: to, Marked: marked, Heroes: heroes})
+	*edges = append(*edges, ui.CampaignGraphEdge{From: from, To: to, Marked: marked, Heroes: heroes})
 }
 
 // missionNode is the node of mission n, made when the graph has none, and
@@ -230,27 +280,45 @@ func (g *campaignGraph) reach(n int) int {
 
 // follow draws what the win of mission n, the node at, leads each starting
 // hero to (followAs).
-func (g *campaignGraph) follow(at, n, stands, home int) {
+func (g *campaignGraph) follow(at, n, stands, home int, open bool) {
 	for play := range g.plays {
-		g.followAs(play, at, n, stands, home)
+		g.followAs(play, at, n, stands, home, open)
 	}
 }
 
 // followAs draws what the win of mission n, the node at, leads the heroes of
 // play to, by their campaign's walk of that win. stands is the main mission the campaign
 // stands on, zero for a side mission nothing reaches; home is the chapter
-// of the town n was taken in, zero for none. A win that moves that town
-// nowhere returns to it; any other opens the town of the walk's offer, or
-// leads to the offer's mission where no town stands before it.
-func (g *campaignGraph) followAs(play, at, n, stands, home int) {
-	walk := graphWalk{play, n, stands, home}
+// of the town n was taken in, zero for none; open is whether the town is
+// open. A win that moves that town nowhere returns to it; a win whose
+// linked mission has no world-map point goes there too; any other opens the
+// town of the walk's offer, or leads to the offer's mission where no town
+// stands before it.
+func (g *campaignGraph) followAs(play, at, n, stands, home int, open bool) {
+	walk := graphWalk{play: play, n: n, stands: stands, home: home, open: open}
 	if g.walked[walk] {
 		return
 	}
 	g.walked[walk] = true
 	c, heroes := g.plays[play].c, g.plays[play].heroes
 	path, stood, offer, ok := c.winRoute(n, stands)
-	for _, next := range path[1:] {
+	s := CampaignSession{Town: NewTown(c)}
+	main := stands
+	for i := 0; i+1 < len(path); i++ {
+		from, next := path[i], path[i+1]
+		if containsMission(c.Main, next) {
+			main = next
+		}
+		s.Town.main, s.Town.open, s.Town.won = main, open, map[int]bool{from: true}
+		if s.chapterDestination(c, from, next, g.points.travels(), g.points) == winTown {
+			to := g.reach(next)
+			g.routeEdge(at, to, heroes)
+			town := g.townNode(main)
+			g.drawnEdge(at, town, heroes)
+			g.drawnEdge(town, to, heroes)
+			g.followAs(play, to, next, main, 0, true)
+			return
+		}
 		to := g.reach(next)
 		g.edge(at, to, heroes)
 		at = to
@@ -274,7 +342,7 @@ func (g *campaignGraph) followAs(play, at, n, stands, home int) {
 	default:
 		to := g.reach(offer.Mission)
 		g.edge(at, to, heroes)
-		g.followAs(play, to, offer.Mission, offer.Mission, 0)
+		g.followAs(play, to, offer.Mission, offer.Mission, 0, open)
 	}
 }
 
@@ -310,7 +378,7 @@ func (g *campaignGraph) offered(chapter int) {
 	}
 	to, _ := g.missionNode(chapter)
 	g.edge(g.town[chapter], to, ui.EveryHero)
-	g.follow(to, chapter, chapter, 0)
+	g.follow(to, chapter, chapter, 0, true)
 }
 
 // graphHandout is one offer of a town's building: the building, the
@@ -431,9 +499,9 @@ func (g *campaignGraph) layTowns() {
 				continue
 			}
 			if g.c.advances(h.mission, chapter) {
-				g.follow(to, h.mission, h.mission, 0)
+				g.follow(to, h.mission, h.mission, 0, true)
 			} else {
-				g.follow(to, h.mission, chapter, chapter)
+				g.follow(to, h.mission, chapter, chapter, true)
 			}
 		}
 	}
@@ -700,7 +768,7 @@ func (s *mapInspectionEdits) CampaignGraph() ui.CampaignGraphPage {
 	}
 	stock := x.installFlow()
 	if flow.graph == nil {
-		built := campaignGraphOf(stock.campaign, flow.campaign, flow.missions, x.films().Films)
+		built := campaignGraphOfFlow(stock.campaign, flow, x.films().Films)
 		for i := range built.Nodes {
 			n := &built.Nodes[i]
 			if n.Kind != ui.GraphMission {

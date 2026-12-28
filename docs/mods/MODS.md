@@ -3340,7 +3340,10 @@ The check explains how to add the point. If 33 has a party array, starting it by
 party to town after the win. The route for 33 notes this difference from campaign play.
 
 In the first game, once the town is open, an automatic link to a mission with no valid point on the
-loaded world map can lead back to town. The check reports the file and line of the broken link.
+loaded world map can lead back to town. The campaign graph then draws no arrow between the two
+missions: the linked one stands with the town that offers it, and where that is another town an
+arrow leads into it. The mission's fields still name the linked mission. The check reports the file
+and line of the broken link.
 It follows missions available at the gate as well as those offered in buildings. With `-mission N`,
 the check still reports on mission N when a link elsewhere fails.
 Set `map-point` on the destination or change `AutoGetMission`. Check `after`, `class` and `sex` if no

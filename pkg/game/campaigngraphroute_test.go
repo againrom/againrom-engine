@@ -327,6 +327,105 @@ func heldHome(page ui.CampaignGraphPage, after map[int][]string) {
 	}
 }
 
+// A mission an automatic link reaches with no world-map point sends the win
+// to the open town; the page draws that way through the town while its routes
+// keep the direct link. With a point the direct arrow is drawn.
+func TestCampaignGraphDrawsAnUnmappedLinkThroughTheTown(t *testing.T) {
+	rows34 := func(point string) string {
+		return `[[mission]]
+kind = "campaign"
+key = "from"
+number = 30
+AutoGetMission = 34
+[[mission]]
+kind = "campaign"
+key = "to"
+number = 34
+map = "maps/target.alm"
+AutoGetMission = 35
+` + point + `[[mission]]
+kind = "campaign"
+key = "later"
+number = 35
+map = "maps/later.alm"
+map-point = { point = [22, 23], rect = [20, 21, 5, 5] }
+`
+	}
+	const rows40 = `[[mission]]
+kind = "campaign"
+key = "from"
+number = 30
+AutoGetMission = 40
+[[mission]]
+kind = "campaign"
+key = "forty"
+number = 40
+map = "maps/forty.alm"
+`
+	for _, tc := range []struct {
+		name, rows  string
+		next, town  int
+		throughTown bool
+	}{
+		{"linked mission with no map point", rows34(""), 34, 30, true},
+		{"linked mission with a map point", rows34("map-point = { point = [12, 23], rect = [10, 21, 5, 5] }\n"), 34, 30, false},
+		{"main successor with no map point", rows40, 40, 40, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stock := graphCampaign(t)
+			d, err := mod.ParseMissions("town", mod.MissionsFile, []byte(tc.rows), func(string) (string, bool) { return "", false }, "en")
+			if err != nil {
+				t.Fatal(err)
+			}
+			c, err := stock.withModMissions(d)
+			if err != nil {
+				t.Fatal(err)
+			}
+			flow := newCampaignFlow(c, d)
+			flow.in = &InstallResources{Archives: &Archives{Containers: passageFS(t)}}
+			page := campaignGraphOfFlow(stock, flow, nil)
+			edge := func(edges []ui.CampaignGraphEdge, fromKind ui.GraphNodeKind, from int, toKind ui.GraphNodeKind, to int) bool {
+				for _, e := range edges {
+					a, b := page.Nodes[e.From], page.Nodes[e.To]
+					if a.Kind == fromKind && a.Number == from && b.Kind == toKind && b.Number == to {
+						return true
+					}
+				}
+				return false
+			}
+			if !edge(page.Routes, ui.GraphMission, 30, ui.GraphMission, tc.next) {
+				t.Fatalf("page.Routes has no arrow 30 > %d:\n%s", tc.next, strings.Join(graphLines(page), "\n"))
+			}
+			if got := edge(page.Edges, ui.GraphMission, 30, ui.GraphMission, tc.next); got == tc.throughTown {
+				t.Fatalf("page.Edges arrow 30 > %d = %t, want %t:\n%s", tc.next, got, !tc.throughTown, strings.Join(graphLines(page), "\n"))
+			}
+			if edge(page.Routes, ui.GraphMission, 30, ui.GraphTown, tc.town) {
+				t.Fatalf("page.Routes holds the drawn arrow 30 > town %d:\n%s", tc.town, strings.Join(graphLines(page), "\n"))
+			}
+			if tc.throughTown {
+				if edge(page.Routes, ui.GraphTown, tc.town, ui.GraphMission, tc.next) {
+					t.Fatalf("page.Routes holds the drawn arrow town %d > %d", tc.town, tc.next)
+				}
+				if tc.next == 40 {
+					if !edge(page.Edges, ui.GraphMission, 30, ui.GraphTown, 40) {
+						t.Fatalf("page.Edges has no arrow 30 > town 40:\n%s", strings.Join(graphLines(page), "\n"))
+					}
+				} else {
+					drawn := edge(page.Edges, ui.GraphTown, 30, ui.GraphMission, 34)
+					town := slices.IndexFunc(page.Nodes, func(n ui.CampaignGraphNode) bool { return n.Kind == ui.GraphTown && n.Number == 30 })
+					held := town >= 0 && slices.ContainsFunc(page.Nodes[town].Region, func(i int) bool {
+						n := page.Nodes[i]
+						return n.Kind == ui.GraphMission && n.Number == 34
+					})
+					if !drawn && !held {
+						t.Fatalf("neither page.Edges holds town 30 > mission 34 nor page.Nodes[town 30].Region holds mission 34:\n%s", strings.Join(graphLines(page), "\n"))
+					}
+				}
+			}
+		})
+	}
+}
+
 // Over each fixture campaign and mod, every mission node of the graph leads
 // to what the campaign plays after its win, for the same heroes, but for a
 // return to the town whose area holds it, and the graph holds a node for

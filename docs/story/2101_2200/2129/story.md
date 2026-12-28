@@ -43,4 +43,4 @@ Release tests at the release: `TestReleaseModMissionChainPlaysAndReturns`,
 
 ## Open debt
 
-- A separate hotfix should settle automatic mod links with no point after the town has opened.
+- None.

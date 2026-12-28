@@ -1269,6 +1269,11 @@ func (in *InstallResources) townEntry(id int) (town.Entry, bool) {
 	return TownCatalog(in.profile()).Town(id)
 }
 
+// travels reports that the map shows a passage into a mission a win opens.
+func (b worldMapEntryBuilder) travels() bool {
+	return b.assets != nil && b.assets.desc != nil && b.assets.desc.Page.WinTravel
+}
+
 // missionPoint is mission n's record as a passage and a return read its
 // point: the registry's object, else its row's map-point.
 func (b worldMapEntryBuilder) missionPoint(n int) ui.WorldMapMission {

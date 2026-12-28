@@ -47,13 +47,7 @@ func (flow *campaignFlow) missionChecks(word func(string) string) []ui.MissionCh
 	if len(d.Missions) == 0 {
 		return nil
 	}
-	assets := &worldMapAssets{desc: WorldMapDescriptionFor(flow.in.profile())}
-	if c.worldMap != nil {
-		assets.data = c.worldMap.data
-	} else if c.BankMissions == 0 && flow.in != nil && flow.in.Archives != nil && flow.in.Archives.Containers != nil {
-		assets.data = readWorldMapCatalog(flow.in.Archives.Containers).data
-	}
-	w := missionWalk{rows: d, points: worldMapEntryBuilder{assets: assets, rows: &d}, word: word,
+	w := missionWalk{rows: d, points: flow.worldMapEntries(), word: word,
 		results: map[missionResult]herokind.Set{}, reached: map[int]herokind.Set{},
 		ways: map[int]herokind.Set{}, conditional: map[int]map[herokind.Kind][][]town.OfferCondition{}}
 	named := map[int]bool{}
@@ -182,7 +176,7 @@ func (w *missionWalk) chapters(c Campaign, k herokind.Kind, first int) {
 			t.activateMission(n)
 			next, _ = s.recordWin(c, n, nil, nil, nil, nil, townArrival{arrive: t.Arrive, welcome: func(int) {}, guest: guest})
 		}
-		travel := w.points.assets.desc != nil && w.points.assets.desc.Page.WinTravel
+		travel := w.points.travels()
 		r := missionResult{number: n}
 		switch route := s.chapterDestination(c, n, next, travel, w.points); route {
 		case winEnding:
