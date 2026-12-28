@@ -145,8 +145,25 @@ func structureKind(kind, extBit uint32) uint32 {
 	return kind
 }
 
+// FreshStructureWord is the word 0x0c a new structure record takes: 100
+// (ALM-384) limits the first game's shop prices at 100000, and a Building kind
+// whose word is zero loads with no health (R2-ENGINE-2656).
+const FreshStructureWord = 100
+
+// StructureWordKey is the key of the field that holds a structure's word 0x0c:
+// the formats name it differently.
+func (e *Editor) StructureWordKey() string {
+	for _, f := range e.rowOf(KindStructure).fields(e, make([]byte, alm.ObjectSize)) {
+		if f.Offset == alm.ObjectPlacement {
+			return f.Key
+		}
+	}
+	return ""
+}
+
 // NewStructureRecord builds a structure record of kind for owner at x, y: the
-// format's row gives its identity, its extension and its word 0x0c.
+// format's row gives its identity and extension; the word 0x0c is
+// FreshStructureWord.
 func (e *Editor) NewStructureRecord(x, y, kind uint32, owner uint16) ([]byte, error) {
 	w, err := e.placementSection(KindStructure, "build a structure")
 	if err != nil {
@@ -159,7 +176,7 @@ func (e *Editor) NewStructureRecord(x, y, kind uint32, owner uint16) ([]byte, er
 	binary.LittleEndian.PutUint32(rec, x)
 	binary.LittleEndian.PutUint32(rec[4:], y)
 	binary.LittleEndian.PutUint32(rec[8:], kind)
-	binary.LittleEndian.PutUint16(rec[alm.ObjectPlacement:], w.sec.freshWord)
+	binary.LittleEndian.PutUint16(rec[alm.ObjectPlacement:], FreshStructureWord)
 	binary.LittleEndian.PutUint16(rec[alm.ObjectOwner:], owner)
 	if err := w.sec.renumber(e, w, rec); err != nil {
 		return nil, err

@@ -96,9 +96,6 @@ type section struct {
 	ownRecipes bool
 	// fresh, on a unit row, is what NewUnit builds a new record from.
 	fresh *newUnitRow
-	// freshWord, on a structure row, is the word 0x0c of a new record: the
-	// first game's 100 (ALM-384) limits a shop's prices at 100000.
-	freshWord uint16
 	// extBit, on a structure row, is the kind bit that reads as the
 	// extension kind; 0: none.
 	extBit uint32
@@ -160,7 +157,6 @@ func init() {
 			fields:     structureFields(func([]byte) []Field { return structureFieldsBase }, structureExtFields),
 			cardFields: structureCardFields,
 			renumber:   renumberStructure,
-			freshWord:  100,
 		},
 		KindLoot: {name: "sack", typeID: alm.TypeLoot, count: alm.MetaLootCount, x: alm.LootX, y: alm.LootY, create: true, insertAfter: alm.TypeTileMarkers,
 			length:      lootLength,

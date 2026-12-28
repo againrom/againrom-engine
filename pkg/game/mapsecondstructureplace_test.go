@@ -10,6 +10,7 @@ import (
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
+	"againrom/pkg/ui"
 )
 
 func TestSecondMapPaletteBuildsAPlainStructureFromTheRoster(t *testing.T) {
@@ -38,7 +39,7 @@ func TestSecondMapPaletteBuildsAPlainStructureFromTheRoster(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if uint8(v.Objects[0].Kind) != 5 || v.Objects[0].Field0C != 0 ||
+	if uint8(v.Objects[0].Kind) != 5 || v.Objects[0].Field0C != 100 ||
 		binary.LittleEndian.Uint16(rec[alm.ObjectOwner:]) != 2 || binary.LittleEndian.Uint16(rec[alm.ObjectIdentity:]) < 1 {
 		t.Fatalf("record %+v", v.Objects[0])
 	}
@@ -70,5 +71,48 @@ func TestSecondMapPaletteBuildsAPlainStructureFromTheRoster(t *testing.T) {
 	}
 	if len(ofRule(findings(t, x, h2.model, "new.alm"), "structure-kind")) != 0 {
 		t.Fatal("reloaded map has structure-kind findings")
+	}
+
+	// A building the map already holds with field0c 0 is the palette's
+	// template: the copy takes field0c 100, the source keeps 0, and a bare
+	// CloneRecord of the source keeps 0.
+	raw := secondFixtureMap()
+	fx := secondTestInspector(t)
+	fd, err := fx.inspect(raw, "copy.alm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fh := fd.Edits.(*mapInspectionEdits)
+	for _, set := range []struct {
+		key   string
+		value int64
+	}{{"kind", 5}, {"field0c", 0}} {
+		if _, err := fh.SetField(ui.KindStructure, 0, set.key, set.value); err != nil {
+			t.Fatalf("set %s=%d: %v", set.key, set.value, err)
+		}
+	}
+	before := fh.model.Bytes()
+	if _, err := fh.AddStructure(image.Pt(20, 10), 5); err != nil {
+		t.Fatal(err)
+	}
+	fv, err := fh.model.Map()
+	if err != nil || len(fv.Objects) != 3 || fv.Objects[0].Field0C != 0 || fv.Objects[2].Field0C != 100 {
+		t.Fatalf("field0c of the source and the copied building: %+v (%v)", fv, err)
+	}
+	if _, err := fh.Undo(); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, fh.model.Bytes()) {
+		t.Fatal("one Undo did not take back the copied building and its field0c")
+	}
+	if _, err := fh.Redo(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fh.model.CloneRecord(mapedit.KindStructure, 0, 20<<8|128, 20<<8|128); err != nil {
+		t.Fatal(err)
+	}
+	fv, err = fh.model.Map()
+	if err != nil || len(fv.Objects) != 4 || fv.Objects[0].Field0C != 0 || fv.Objects[3].Field0C != 0 {
+		t.Fatalf("field0c after CloneRecord of the source: %+v (%v)", fv, err)
 	}
 }

@@ -47,9 +47,6 @@ func init() {
 			fields:      structureFields(secondStructureFieldsBase, secondStructureExtFields),
 			removeParts: secondRemoveParts,
 			extBit:      alm.SecondObjectExtBit,
-			// The Building arm copies a zero word 0x0c to +0x42; a nonzero
-			// one leaves the row's parameter 3 there (R2-ENGINE-2656).
-			freshWord: 0,
 		},
 		KindLoot: {name: "sack", typeID: alm.TypeLoot, count: alm.MetaLootCount, x: alm.LootX, y: alm.LootY, create: true,
 			length:      lootLength,

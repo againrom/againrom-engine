@@ -102,11 +102,18 @@ func (s *mapInspectionEdits) matchingTemplate(m *mapedit.Editor, k mapedit.Kind,
 	case mapedit.KindStructure:
 		for i, o := range view.Objects {
 			if int64(uint8(o.Kind)) == kind {
+				mark := m.Mark()
 				at, err := s.fromTemplate(m, k, i, cell)
 				if err != nil {
 					return -1, err
 				}
-				return at, m.SetField(k, at, "owner", int64(newRecordOwner(view, ui.KindStructure)))
+				if err := m.SetFields(k, at,
+					mapedit.FieldSet{Key: "owner", Value: int64(newRecordOwner(view, ui.KindStructure))},
+					mapedit.FieldSet{Key: m.StructureWordKey(), Value: mapedit.FreshStructureWord}); err != nil {
+					return -1, err
+				}
+				m.Squash(mark)
+				return at, nil
 			}
 		}
 	}

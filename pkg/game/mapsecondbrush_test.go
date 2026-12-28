@@ -155,7 +155,7 @@ func TestSecondMapBrushRefusalsAndRandomHeights(t *testing.T) {
 
 // On a second-game map the bridge brush lays kind 0x21, a building of a by b
 // cells from its record's cell (R2-ENGINE-2137, R2-ENGINE-2291): the saved
-// records cover the stroke's cells, hold word 0x0c zero and an id of their
+// records cover the stroke's cells, hold word 0x0c 100 and an id of their
 // own, the fixture's bridge out of the stroke's reach keeps its bytes, and the
 // right button erases the bridges.
 func TestSecondMapBridgeBrushLaysKind33Buildings(t *testing.T) {
@@ -175,7 +175,7 @@ func TestSecondMapBridgeBrushLaysKind33Buildings(t *testing.T) {
 	covered := map[image.Point]bool{}
 	for _, o := range got.Objects[len(was.Objects):] {
 		w, h, ok := o.VariableExtent()
-		if o.Kind != alm.ObjectExtKind || !ok || o.Field0C != 0 || uint16(o.Field0E) != 1 || o.Field12 == 0 || ids[o.Field12] {
+		if o.Kind != alm.ObjectExtKind || !ok || o.Field0C != 100 || uint16(o.Field0E) != 1 || o.Field12 == 0 || ids[o.Field12] {
 			t.Fatalf("bridge record %+v", o)
 		}
 		ids[o.Field12] = true
