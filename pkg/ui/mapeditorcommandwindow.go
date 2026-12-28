@@ -358,7 +358,7 @@ func (e *MapEditor) decodeSetPopupField(raw json.RawMessage) (popupFieldArgs, er
 // groups that hold it), a text or number by a click on the field and typed
 // text over its whole content. W applies the field as its Enter does; any
 // other popup keeps it as a draft its Apply writes.
-func (e *MapEditor) commandSetPopupField(a popupFieldArgs) (editorChange, error) {
+func (e *MapEditor) commandSetPopupField(a popupFieldArgs) (change editorChange, err error) {
 	i := e.windowField(a.Key)
 	if i < 0 {
 		var ids []string
@@ -374,6 +374,15 @@ func (e *MapEditor) commandSetPopupField(a popupFieldArgs) (editorChange, error)
 	r, shown := e.FindControl(ControlQuery{Role: ControlField, N: i})
 	if !shown {
 		return editorChange{}, words.Refuse("editor.refusal.field_shown", a.Key)
+	}
+	if e.windowRules().commitField != nil {
+		buf := &e.obj.buf[i]
+		value, focus, input := *buf, e.obj.focus, e.input
+		defer func() {
+			if err != nil && i < len(e.obj.buf) && buf == &e.obj.buf[i] {
+				*buf, e.obj.focus, e.input = value, focus, input
+			}
+		}()
 	}
 	before := e.doc
 	if fieldKind(f) == "choice" {
@@ -430,8 +439,7 @@ func (e *MapEditor) chooseFieldValue(i int, r image.Rectangle, value string) err
 	for range 4 {
 		l := &e.obj.choices
 		if row := slices.IndexFunc(l.entries, func(en choiceListEntry) bool { return en.index == k }); row >= 0 {
-			e.chooseObjectChoice(row)
-			return nil
+			return e.chooseFieldChoice(i, k, row)
 		}
 		row := slices.IndexFunc(l.entries, func(en choiceListEntry) bool {
 			return en.index < 0 && len(en.path) > len(l.path) && choicePathHolds(f, en.path, v)

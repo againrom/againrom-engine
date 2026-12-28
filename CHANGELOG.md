@@ -55,6 +55,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mod can give heroes two sets for their hands and say in a script which one to take. The guide and a whole example mod show how.
 - [BASE] A weapon a mod adds can be held to the tiers and materials it names, so a named sword no longer turns up in shops and sacks as many swords.
 - [BASE] A mission can be run with mods without opening a window, so a mod's author can check it from a scenario file.
+- [BASE] An assistant can save with the cursor in an unchanged field, including after switching missions on the World map. A rejected edit leaves the previous text in place.
 
 ## 0.182.0
 

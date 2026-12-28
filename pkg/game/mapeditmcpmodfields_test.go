@@ -514,6 +514,79 @@ func TestModFieldsConfirmedAnswersOnlyAPendingQuestion(t *testing.T) {
 	}
 }
 
+func TestWorldMapSaveWaitsOnlyForUnfinishedText(t *testing.T) {
+	rows := "[[mission]]\nkey = \"first\"\nnumber = 25\nmap = \"maps/first.alm\"\nafter = 20\n" +
+		"[[mission]]\nkey = \"second\"\nnumber = 26\nmap = \"maps/detour.alm\"\nafter = 25\n"
+	_, e, s, dir := graphEditFixtureRows(t, "", rows)
+	s.inspector.worldArt = &worldMapAssets{
+		desc: &WorldMapDescription{Records: "registry", Page: WorldMapPagePolicy{WinTravel: true}},
+		data: &globalMapData{},
+	}
+	tool, must := editorMCP(t, e)
+	h := modHarness{e: e, dir: dir, tool: tool, must: must}
+	must("open", map[string]any{"at": "mod/worldmap"})
+	h.set(t, ui.ModWorldMapScope, worldMapMissionKey, "25")
+	if !e.FocusModField(worldMapMissionKey) {
+		t.Fatal("no mission choice")
+	}
+	h.set(t, ui.ModWorldMapScope, worldMapMissionKey, "26")
+	if i, _, _ := e.FieldFocus(); i < 0 || s.worldMission != 26 {
+		t.Fatalf("mission %d, focus %d", s.worldMission, i)
+	}
+	save := map[string]any{}
+	must("save", save)
+	if !e.FocusModField(worldMapKey) {
+		t.Fatal("no map field")
+	}
+	must("save", save)
+	for _, step := range []struct{ text, key string }{
+		{"move 26 300,200", "enter"},
+		{"move 26 400,300", "escape"},
+	} {
+		must("key", map[string]any{"name": "selectall"})
+		must("key", map[string]any{"text": step.text})
+		if msg := toolError(t, tool("save", save)); !strings.Contains(msg, "key enter keeps the text, key escape drops it") {
+			t.Fatalf("save with %q typed: %s", step.text, msg)
+		}
+		must("key", map[string]any{"name": step.key})
+		must("save", save)
+		_, loaded := h.loaded(t)
+		rows := loaded.Missions.Missions
+		if len(rows) != 2 || rows[1].MapPoint == nil || !slices.Equal(rows[1].MapPoint.Point, []int{300, 200}) {
+			t.Fatalf("after %s the saved missions read %+v", step.key, rows)
+		}
+	}
+
+	must("open", map[string]any{"at": "mod/missions"})
+	missionKey := func() any {
+		t.Helper()
+		return windowField(t, commandReport(t, must("state", map[string]any{})), "key")["value"]
+	}
+	setKey := func(value string) string {
+		t.Helper()
+		return toolError(t, tool("set", map[string]any{"at": "popup", "fields": map[string]any{"key": value}}))
+	}
+	before := missionKey()
+	if msg := setKey("9ford"); !strings.Contains(msg, "a-z") {
+		t.Fatalf("invalid mission key: %s", msg)
+	}
+	must("save", save)
+	if got := missionKey(); got != before {
+		t.Fatalf("refused edit changed %v to %v", before, got)
+	}
+	if !e.FocusModField("key") {
+		t.Fatal("no mission key")
+	}
+	must("key", map[string]any{"name": "selectall"})
+	must("key", map[string]any{"text": "bridge"})
+	if msg := setKey("ford"); !strings.Contains(msg, "a popup field is being typed") {
+		t.Fatalf("set over a draft: %s", msg)
+	}
+	if got := missionKey(); got != "bridge" {
+		t.Fatalf("lost typed mission key: %v", got)
+	}
+}
+
 // Every mod window page is selected by its name, reads its fields and
 // companion rows on the Characters page, and the generic tools set a field
 // and press a row button as a click does.

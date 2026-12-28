@@ -212,10 +212,12 @@ the same row's apply method, so a typed call writes the bytes the window
 writes, takes one step of the same Undo history, and shows a host refusal on
 the window's status line. `tools/list` gives each tool's input schema; extra,
 null, missing or mistyped arguments are refused with `isError` and change
-nothing. A map or record edit is refused while a window prompt, path question or
-popup field is open; finish or cancel it with `key` first. The refusal names
-what is open: the system file dialog, the prompt by its title (`key enter`
-answers it, `key escape` closes it), or the popup field being typed. A
+nothing. A save or map edit waits for a system file dialog, a window prompt
+or an unapplied popup edit. Focus alone leaves the tools available. Answer a
+prompt with `key enter` or close it with `key escape`. Close an open list
+with `key escape` first. On a mod page, `key enter` accepts a single line,
+`key tab` accepts a multiline field and `key escape` drops the edit. For a
+map popup, use `key` with `button` set to `apply` or `cancel`. A
 `save` or `open` call that is refused closes the path prompt it opened, so
 the next call is not refused by it.
 

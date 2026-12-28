@@ -1742,8 +1742,9 @@ func (c editorCommand) mcpRun(e *MapEditor, raw json.RawMessage) (any, error) {
 		}
 	}
 	busy := e.mcpBusy()
-	if c.window && e.objectTyping() && e.pathDialog.pending == nil && !e.prompt.modal() {
-		// A window command works the popup whose field holds the keyboard.
+	if busy != nil && c.window && e.pathDialog.pending == nil && !e.prompt.modal() &&
+		(c.name == "key" || c.page || at == "popup" && e.windowRules().commitField == nil) {
+		// Popup controls edit the draft. A page edit checks it separately.
 		busy = nil
 	}
 	if busy != nil && c.page && e.modLeavePending() && e.pathDialog.pending == nil {

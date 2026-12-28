@@ -142,6 +142,9 @@ func TestModWindowUsesTheSharedSaveDiscardCancelQuestion(t *testing.T) {
 		}
 		_ = e.Key("clear")
 		e.TextInput("other-mod")
+		if e.windowDraft() || e.checkModInput() == nil || e.mcpBusy() == nil {
+			t.Fatal("a typed folder must block tools without becoming an unsaved edit")
+		}
 		_ = e.Key("enter")
 		if !asked(e) || !e.prompt.then.workspace {
 			t.Fatal("folder change did not reach the shared question")

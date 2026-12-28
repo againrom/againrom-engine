@@ -899,8 +899,18 @@ func (e *MapEditor) mcpBusy() error {
 			title = e.mcpDisplay(s.Title)
 		}
 		return fmt.Errorf("the window prompt %q is open: key enter answers it, key escape closes it; state shows it", title)
-	case e.objectTyping():
-		return fmt.Errorf("a popup field is being typed: key enter keeps the text, key escape drops it")
+	case e.toolDraft():
+		advice := "key enter keeps the text, key escape drops it"
+		switch {
+		case e.windowRules().commitField == nil:
+			advice = "key with button apply keeps the text, key with button cancel drops it"
+		case e.multilineField(e.obj.focus):
+			advice = "key tab keeps the text, key escape drops it"
+		}
+		if e.dropdownOpen() {
+			advice = "close the list first with key escape, then " + advice
+		}
+		return fmt.Errorf("a popup field is being typed: %s", advice)
 	}
 	return nil
 }

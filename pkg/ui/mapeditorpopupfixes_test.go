@@ -212,6 +212,9 @@ func TestEditorBarButtonsActWhileAFieldIsFocused(t *testing.T) {
 	t.Run("save", func(t *testing.T) {
 		e, h, _ := focusedUnit(t, true)
 		h.target = "mod"
+		if e.mcpBusy() == nil || e.checkModInput() == nil {
+			t.Fatal("tools missed the typed unit value")
+		}
 		openMenuRow(t, e, "file", "saveas")
 		if h.saves != 1 {
 			t.Fatalf("Save did not act: %d saves", h.saves)

@@ -4453,7 +4453,7 @@
 "editor.refusal.rows_needs_page_address" = "rows needs a page address"
 "editor.refusal.has_no_row_transaction" = "%s has no row transaction"
 "editor.refusal.show_scope_use_control" = "show %s in the mod window and use its control %s"
-"editor.refusal.finish_current_field" = "finish the current field with Enter or Escape before another edit"
+"editor.refusal.finish_current_field" = "finish the current field before another edit. Close any list with Escape first. On a mod page use Enter (Tab for multiple lines) or Escape. In a map popup use Apply or Cancel"
 "editor.refusal.remove_row_button_remove" = "remove is the row's button: remove true removes the row"
 "editor.refusal.row_page_has_no" = "row %q of the %s page has no field %q; read mod/%s lists them"
 "editor.refusal.map_has_no_script" = "this map has no script goals"

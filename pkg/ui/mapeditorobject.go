@@ -1305,22 +1305,22 @@ func (e *MapEditor) chooseObjectChoice(row int) {
 }
 
 // chooseFieldChoice sets field to its choice row and closes the open picker.
-func (e *MapEditor) chooseFieldChoice(field, row, selected int) {
+func (e *MapEditor) chooseFieldChoice(field, row, selected int) error {
 	o := &e.obj
 	if field < 0 || field >= len(o.fields) || row < 0 || row >= len(o.fields[field].Choices) {
-		return
+		return nil
 	}
 	if slices.Contains(o.fields[field].Shut, o.fields[field].Choices[row].Value) {
-		return
+		return nil
 	}
 	if f := e.dialogChoiceField(); f >= 0 && field == f {
 		e.chooseDialog(o.fields[f].Choices[row].Value)
-		return
+		return nil
 	}
 	if r := newRecordRowOf(o.fields[field].Choices[row].Value); r != nil && r.fits(e, field) {
 		o.open = -1
 		_ = r.create(e, field)
-		return
+		return nil
 	}
 	value := o.fields[field].Choices[row].Value
 	commit := e.messageChoiceAlone(field, value)
@@ -1334,8 +1334,9 @@ func (e *MapEditor) chooseFieldChoice(field, row, selected int) {
 		e.applyObject()
 	}
 	if commit := e.windowRules().commitField; commit != nil {
-		_ = commit(e)
+		return commit(e)
 	}
+	return nil
 }
 
 // messageGridPress picks choice n of the message popup's open speaker grid.

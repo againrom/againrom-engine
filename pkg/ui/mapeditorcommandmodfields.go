@@ -332,7 +332,7 @@ func cutChoices[T any](choices *[]T, verbose bool) int {
 }
 
 func (e *MapEditor) checkModInput() error {
-	if e.windowDraft() || e.objectTyping() && e.objectDirty() {
+	if e.toolDraft() {
 		return words.Refuse("editor.refusal.finish_current_field")
 	}
 	return nil

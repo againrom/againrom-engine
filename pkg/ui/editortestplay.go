@@ -43,6 +43,14 @@ func (e *MapEditor) promptDraft() bool {
 // has not applied: they are in no map and in no mod yet. A path typed in the
 // mod window is a question, not an edit.
 func (e *MapEditor) windowDraft() bool {
+	return e.hasWindowDraft(false)
+}
+
+func (e *MapEditor) toolDraft() bool {
+	return e.hasWindowDraft(true)
+}
+
+func (e *MapEditor) hasWindowDraft(includePath bool) bool {
 	if e.promptDraft() {
 		return true
 	}
@@ -52,7 +60,7 @@ func (e *MapEditor) windowDraft() bool {
 	}
 	if e.windowRules().commitField != nil {
 		f, ok := e.modFocusField()
-		return ok && !e.modApplying && !f.Action && !f.ReadOnly && modPathRows[f.Key] == nil && o.buf[o.focus] != fieldInput(f)
+		return ok && !e.modApplying && !f.Action && !f.ReadOnly && (includePath || modPathRows[f.Key] == nil) && o.buf[o.focus] != fieldInput(f)
 	}
 	return e.objectDirty()
 }

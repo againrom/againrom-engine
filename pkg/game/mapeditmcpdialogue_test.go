@@ -223,10 +223,19 @@ func windowField(t *testing.T, report map[string]any, key string) map[string]any
 }
 
 func TestPressAndSetPopupFieldWorkTheDialogueWindow(t *testing.T) {
-	e, s, _, _, must := millDialogueMod(t)
+	e, s, _, tool, must := millDialogueMod(t)
 	startDialogueRow(t, e)
+	refuseSave := func() {
+		t.Helper()
+		msg := toolError(t, tool("save", map[string]any{}))
+		if !strings.Contains(msg, "button apply") || !strings.Contains(msg, "button cancel") {
+			t.Fatalf("save over a dialogue draft: %s", msg)
+		}
+	}
 	must("set", map[string]any{"at": "popup", "fields": map[string]any{ui.DialogueLineText: "Hello"}})
+	refuseSave()
 	report := commandReport(t, must("set", map[string]any{"at": "popup", "fields": map[string]any{"d.after": "Reply choice"}}))
+	refuseSave()
 	if f := windowField(t, report, "d.after"); f["kind"] != "choice" || f["choice"] != "Reply choice" || f["enabled"] != true {
 		t.Fatalf("d.after reads %v", f)
 	}
