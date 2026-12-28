@@ -54,16 +54,32 @@ func (s *mapInspectionEdits) CheckRelief(r ui.Relief) (said error) {
 }
 
 // ResizeMap gives the map r's sides through the map size builder as one
-// edit; crop removes what falls outside as the window's delete does. A dry
-// r runs on a copy and answers what falls outside instead of refusing.
+// edit; crop removes what falls outside as the window's delete does, but for
+// a script node that delete refuses, which stays. A dry r runs on a copy and
+// answers what falls outside instead of refusing; with crop, also how many
+// nodes the map check would name anew.
 func (s *mapInspectionEdits) ResizeMap(r ui.MapResize) (rep ui.MapResizeReport, _ *ui.InspectionDocument, said error) {
 	defer s.worded(&said)
 	run := func(m *mapedit.Editor) (bool, error) {
 		w, h := m.GridSize()
+		count := r.Dry && r.Crop
+		var was map[flaggedNode]bool
+		if count {
+			was = s.flaggedNodes(m)
+		}
 		got, err := m.Resize(mapedit.Resize{Width: r.Width, Height: r.Height, Anchor: mapedit.Anchor{X: r.Anchor.X, Y: r.Anchor.Y}, Crop: r.Crop,
 			Remove: func(k mapedit.Kind, i int) error { return resizeRemove(m, s.numbers(), k, i) },
 			Admits: func(it mapedit.ResizeItem, w, h int) bool { return resizeAdmits(m, it, w, h) }})
-		rep = ui.MapResizeReport{Offset: image.Pt(got.Offset.X, got.Offset.Y), Moved: resizeRows(got.Moved), Removed: resizeRows(got.Removed), Outside: resizeRows(got.Outside)}
+		rep = ui.MapResizeReport{Offset: image.Pt(got.Offset.X, got.Offset.Y), Moved: resizeRows(got.Moved), Removed: resizeRows(got.Removed), Stays: resizeRows(got.Stays), Outside: resizeRows(got.Outside)}
+		if count && err == nil {
+			anew := map[uint64]bool{}
+			for n := range s.flaggedNodes(m) {
+				if !was[n] {
+					anew[n.key] = true
+				}
+			}
+			rep.Flagged = len(anew)
+		}
 		var side *mapedit.ResizeSideError
 		var outside *mapedit.ResizeOutsideError
 		var crop *mapedit.ResizeRemoveError
@@ -73,9 +89,9 @@ func (s *mapInspectionEdits) ResizeMap(r ui.MapResize) (rep ui.MapResizeReport, 
 		case errors.As(err, &outside) && r.Dry:
 			err = nil
 		case errors.As(err, &outside):
-			err = wordErr("editor.err.resize.outside", outside.Width, outside.Height, resizeNames(rep.Outside))
+			err = wordErr("editor.err.resize.outside", outside.Width, outside.Height, s.resizeNames(rep.Outside))
 		case errors.As(err, &crop):
-			err = wordErr("editor.err.resize.crop", resizeNames(resizeRows([]mapedit.ResizeItem{crop.Item})), crop.Err)
+			err = wordErr("editor.err.resize.crop", s.resizeNames(resizeRows([]mapedit.ResizeItem{crop.Item})), crop.Err)
 		}
 		return err == nil && (w != r.Width || h != r.Height), err
 	}
@@ -85,6 +101,30 @@ func (s *mapInspectionEdits) ResizeMap(r ui.MapResize) (rep ui.MapResizeReport, 
 	}
 	d, err := s.change(run)
 	return rep, d, err
+}
+
+// flaggedNode is a script node the map check names, by its session key, and
+// whether for a cell off the map or for a record the map does not hold.
+type flaggedNode struct {
+	key  uint64
+	cell bool
+}
+
+// flaggedNodes are the script nodes of m the map check's rules name so.
+func (s *mapInspectionEdits) flaggedNodes(m *mapedit.Editor) map[flaggedNode]bool {
+	view, err := m.ViewCopy()
+	if err != nil {
+		return nil
+	}
+	c := &mapCheck{x: s.inspector, model: m, m: view, source: s.source}
+	c.script, c.scriptErr = view.Script()
+	out := map[flaggedNode]bool{}
+	for _, h := range slices.Concat(c.scriptReference(), c.scriptCell(), c.dropHits()) {
+		if (h.Kind == ui.KindAction || h.Kind == ui.KindCondition) && !(h.HasCell && c.inside(h.Cell)) {
+			out[flaggedNode{key: m.RecordKey(editKinds[h.Kind], h.Index), cell: h.HasCell}] = true
+		}
+	}
+	return out
 }
 
 // resizeRemove is a crop's removal: a drop zone's action goes as the drop
@@ -131,14 +171,14 @@ func resizeRows(items []mapedit.ResizeItem) []ui.MapResizeRecord {
 	return out
 }
 
-// resizeNames lists rows as kind, index and first cell, the address a
-// remove or find names them by.
-func resizeNames(rows []ui.MapResizeRecord) string {
+// resizeNames lists rows as a refusal names a record, each with its first
+// cell.
+func (s *mapInspectionEdits) resizeNames(rows []ui.MapResizeRecord) string {
 	names := make([]string, len(rows))
 	for i, r := range rows {
-		names[i] = fmt.Sprintf("%s %d (%d,%d)", r.Kind, r.Index, r.From.X, r.From.Y)
-		if r.Cellless {
-			names[i] = fmt.Sprintf("%s %d", r.Kind, r.Index)
+		names[i] = s.recordName(ui.RecordRef{Kind: r.Kind, Index: r.Index})
+		if !r.Cellless {
+			names[i] += fmt.Sprintf(" (%d,%d)", r.From.X, r.From.Y)
 		}
 	}
 	return strings.Join(names, ", ")

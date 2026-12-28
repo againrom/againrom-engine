@@ -109,7 +109,7 @@ func (e *MapEditor) areaHandleFrom(i int) (*areaHandle, bool) {
 	h := &areaHandle{area: i, fromRadius: a.Radius}
 	for k, s := range a.Slots {
 		if s >= 0 && s < 10 {
-			h.from[k] = int(min(n.Values[s], 1<<16))
+			h.from[k] = int(max(-1<<16, min(int32(n.Values[s]), 1<<16)))
 		}
 	}
 	if a.Shape == AreaSquare {

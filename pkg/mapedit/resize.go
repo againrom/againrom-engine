@@ -15,9 +15,10 @@ type Anchor struct{ X, Y int }
 
 // Resize is a map size: Width x Height cells and the anchor of the old
 // content. Crop removes every record and script node with a cell outside,
-// each through Remove (nil: Delete), where a resize would refuse. Admits,
-// when set, judges an item at its new cell on the new sides; an item it
-// refuses falls outside as one off the grid does.
+// each through Remove (nil: Delete), where a resize would refuse; a script
+// node Remove refuses stays, its cell off the map. Admits, when set, judges an
+// item at a cell on a map's sides; an item it takes at the old cell and
+// refuses at the new one falls outside as one off the grid does.
 type Resize struct {
 	Width, Height int
 	Anchor        Anchor
@@ -47,10 +48,11 @@ func (it ResizeItem) String() string {
 }
 
 // ResizeReport is what a resize moves and removes, and on a refusal what
-// falls outside. Offset is where the old top-left cell lands.
+// falls outside; Stays are the script nodes a crop left with a cell outside.
+// Offset is where the old top-left cell lands.
 type ResizeReport struct {
-	Offset                  Cell
-	Moved, Removed, Outside []ResizeItem
+	Offset                         Cell
+	Moved, Removed, Stays, Outside []ResizeItem
 }
 
 // ResizeSideError is a side the game's terrain build does not take.
@@ -74,7 +76,7 @@ func (e *ResizeOutsideError) Error() string {
 	return fmt.Sprintf("mapedit: a %d x %d map leaves outside %s", e.Width, e.Height, strings.Join(names, "; "))
 }
 
-// ResizeRemoveError is an item crop could not remove, and why.
+// ResizeRemoveError is a record crop could not remove, and why.
 type ResizeRemoveError struct {
 	Item ResizeItem
 	Err  error
@@ -119,29 +121,26 @@ func (e *Editor) Resize(r Resize) (ResizeReport, error) {
 		return rep, nil
 	}
 	mark := e.Mark()
-	removed, err := e.resizeApply(r, rep, w, h)
-	if err != nil {
+	if err := e.resizeApply(r, &rep, w, h); err != nil {
 		e.rollback(mark)
 		return ResizeReport{Offset: rep.Offset, Outside: rep.Outside}, err
 	}
 	e.Squash(mark)
-	rep.Removed, rep.Outside = removed, nil
+	rep.Outside = nil
 	return rep, nil
 }
 
 // resizeApply makes the edits of a resize of a w x h map that Resize
-// admitted, and answers what a crop removed.
-func (e *Editor) resizeApply(r Resize, rep ResizeReport, w, h int) ([]ResizeItem, error) {
-	var removed []ResizeItem
+// admitted, and reports what a crop removed and left.
+func (e *Editor) resizeApply(r Resize, rep *ResizeReport, w, h int) error {
 	if r.Crop {
-		var err error
-		if removed, err = e.cropOutside(r, rep); err != nil {
-			return nil, err
+		if err := e.cropOutside(r, rep); err != nil {
+			return err
 		}
 	}
 	recs, err := e.resizeRecords(rep.Offset, r.Width, r.Height, nil)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	sackBits := e.cellBits(KindLoot)
 	for _, rc := range recs {
@@ -150,19 +149,19 @@ func (e *Editor) resizeApply(r Resize, rep ResizeReport, w, h int) ([]ResizeItem
 		}
 		if rc.own {
 			if err := e.Move(rc.item.Kind, rc.item.Index, rc.x, rc.y); err != nil {
-				return nil, err
+				return err
 			}
 		}
 		if len(rc.sets) > 0 {
-			if err := e.SetFields(rc.item.Kind, rc.item.Index, rc.sets...); err != nil {
-				return nil, err
+			if err := e.setFields(rc.item.Kind, rc.item.Index, nodeKind(rc.item.Kind), rc.sets); err != nil {
+				return err
 			}
 		}
 	}
 	ox, oy := max(0, -rep.Offset.X), max(0, -rep.Offset.Y)
 	patch, err := e.CopyPatch(ox, oy, min(w, r.Width-rep.Offset.X)-ox, min(h, r.Height-rep.Offset.Y)-oy)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	f := e.locate()
 	loaded := e.u32(f.required(alm.TypeMeta).abs(alm.MetaBitmask))
@@ -172,7 +171,7 @@ func (e *Editor) resizeApply(r Resize, rep ResizeReport, w, h int) ([]ResizeItem
 		for _, rc := range recs {
 			if rc.own && rc.item.Kind == KindLoot {
 				if err := e.Move(rc.item.Kind, rc.item.Index, rc.x, rc.y); err != nil {
-					return nil, err
+					return err
 				}
 			}
 		}
@@ -180,75 +179,154 @@ func (e *Editor) resizeApply(r Resize, rep ResizeReport, w, h int) ([]ResizeItem
 	// Every old cell keeps its planes wherever it lands, the second game's
 	// band included: no plane's band bounds a size change.
 	if _, err := e.pastePatch(patch, Cell{ox + rep.Offset.X, oy + rep.Offset.Y}, [3]int{}); err != nil {
-		return nil, err
+		return err
 	}
 	// A paste that changed no tile word left the mask of the old plane.
 	f = e.locate()
 	mask := alm.SavedTileGroupMask(e.format, loaded, e.tileWords(f.required(alm.TypeTiles), r.Width*r.Height))
 	if mask != e.u32(f.required(alm.TypeMeta).abs(alm.MetaBitmask)) {
-		return removed, e.SetBitmask(mask)
+		return e.SetBitmask(mask)
 	}
-	return removed, nil
+	return nil
 }
 
-// cropOutside removes each item with a cell outside, the last first, and
-// answers every record that is gone after the removals, by its session key:
-// a removal can take other records with it, so the items are walked again
-// before each.
-func (e *Editor) cropOutside(r Resize, rep ResizeReport) ([]ResizeItem, error) {
+// nodeKind reports a kind whose records are nodes of the script.
+func nodeKind(k Kind) bool { return k == KindAction || k == KindCondition }
+
+// cropOutside removes each item with a cell outside and reports, by session
+// key, every record that is gone after the removals and every script node a
+// refused removal left. A removal can free a node refused before it, so the
+// passes go on until one removes nothing more.
+func (e *Editor) cropOutside(r Resize, rep *ResizeReport) error {
+	before, err := e.keyedItems(rep.Offset, r.Width, r.Height)
+	if err != nil {
+		return err
+	}
+	out, err := e.outsideItems(r, rep.Offset)
+	for n := len(out) + 1; err == nil && len(out) < n; {
+		n = len(out)
+		out, err = e.cropPass(r, rep.Offset, out)
+	}
+	if err != nil {
+		return err
+	}
+	left := make(map[uint64]bool, len(out))
+	for _, k := range out {
+		if !nodeKind(k.item.Kind) {
+			return &ResizeRemoveError{Item: k.item, Err: fmt.Errorf("it stays after the removals")}
+		}
+		left[k.key] = true
+	}
+	after, err := e.keyedItems(rep.Offset, r.Width, r.Height)
+	if err != nil {
+		return err
+	}
+	held := make(map[uint64]bool, len(after))
+	for _, k := range after {
+		held[k.key] = true
+	}
+	for _, k := range before {
+		switch {
+		case left[k.key]:
+			rep.Stays = append(rep.Stays, k.item)
+		case !held[k.key]:
+			rep.Removed = append(rep.Removed, k.item)
+		}
+	}
+	return nil
+}
+
+// cropPass tries the removal of each item of out once, the last first, and
+// answers what is still outside. A removal can take other records with it, so
+// the items are walked again after each.
+func (e *Editor) cropPass(r Resize, off Cell, out []keyedItem) ([]keyedItem, error) {
 	remove := r.Remove
 	if remove == nil {
 		remove = e.Delete
 	}
-	outside := func() ([]ResizeItem, error) {
-		recs, err := e.resizeRecords(rep.Offset, r.Width, r.Height, r.Admits)
-		var out []ResizeItem
-		for _, rc := range recs {
-			if rc.item.Outside {
-				out = append(out, rc.item)
-			}
+	tried := map[uint64]bool{}
+	for {
+		i := len(out) - 1
+		for i >= 0 && tried[out[i].key] {
+			i--
 		}
-		return out, err
+		if i < 0 {
+			return out, nil
+		}
+		it, mark := out[i].item, e.Mark()
+		tried[out[i].key] = true
+		if err := remove(it.Kind, it.Index); err != nil {
+			if !nodeKind(it.Kind) {
+				return nil, &ResizeRemoveError{Item: it, Err: err}
+			}
+			if e.Mark() > mark {
+				e.rollback(mark)
+			}
+			continue
+		}
+		var err error
+		if out, err = e.outsideItems(r, off); err != nil {
+			return nil, err
+		}
 	}
-	before, err := e.keyedItems(rep.Offset, r.Width, r.Height)
+}
+
+// outsideItems is every item that falls outside r's sides, with its key.
+func (e *Editor) outsideItems(r Resize, off Cell) ([]keyedItem, error) {
+	recs, err := e.resizeRecords(off, r.Width, r.Height, r.Admits)
 	if err != nil {
 		return nil, err
 	}
-	for range rep.Outside {
-		out, err := outside()
+	var out []keyedItem
+	for _, rc := range recs {
+		if rc.item.Outside {
+			out = append(out, keyedItem{e.RecordKey(rc.item.Kind, rc.item.Index), rc.item})
+		}
+	}
+	return out, nil
+}
+
+// OffGridNode is a script node with a cell off the map, and that cell.
+type OffGridNode struct {
+	Kind  Kind
+	Index int
+	Cell  Cell
+}
+
+// OffGridNodes are the script nodes with a cell off the map, by the slots a
+// resize moves.
+func (e *Editor) OffGridNodes() ([]OffGridNode, error) {
+	w, h := e.GridSize()
+	f := e.locate()
+	if !f.carries(alm.TypeScript) {
+		return nil, nil
+	}
+	var out []OffGridNode
+	for _, k := range []Kind{KindAction, KindCondition} {
+		wk, err := e.walkSection(k, "find the cells off the map")
 		if err != nil {
 			return nil, err
 		}
-		if len(out) == 0 {
-			break
-		}
-		it := out[len(out)-1]
-		if err := remove(it.Kind, it.Index); err != nil {
-			return nil, &ResizeRemoveError{Item: it, Err: err}
-		}
-	}
-	out, err := outside()
-	if err == nil && len(out) > 0 {
-		err = &ResizeRemoveError{Item: out[0], Err: fmt.Errorf("it stays after the removals")}
-	}
-	if err != nil {
-		return nil, err
-	}
-	after, err := e.keyedItems(rep.Offset, r.Width, r.Height)
-	if err != nil {
-		return nil, err
-	}
-	stays := make(map[uint64]bool, len(after))
-	for _, k := range after {
-		stays[k.key] = true
-	}
-	var removed []ResizeItem
-	for _, k := range before {
-		if !stays[k.key] {
-			removed = append(removed, k.item)
+		for i := range wk.n() {
+			fields := cellFields(e, k, wk.sec, wk.record(e, i))
+			var cell Cell
+			off := false
+			for n, c := range fields {
+				side := w
+				if c.axis == 0 {
+					cell.X = int(c.v)
+				} else {
+					cell.Y, side = int(c.v), h
+				}
+				off = off || c.v < 0 || c.v >= int64(side)
+				if off && (c.axis == 1 || n+1 == len(fields) || fields[n+1].axis == 0) {
+					out = append(out, OffGridNode{Kind: k, Index: i, Cell: cell})
+					break
+				}
+			}
 		}
 	}
-	return removed, nil
+	return out, nil
 }
 
 // keyedItem is a record of a walked row with its session key.
@@ -310,10 +388,14 @@ type resizeRecord struct {
 
 // resizeRecords walks every section row the map carries; each cell moves by
 // off, and one off the w x h grid, one its row refuses, or an item admits
-// refuses at its new first cell, falls outside.
+// refuses at its new first cell, falls outside. What stood no better before
+// does not fall outside: an item admits refuses at its old cell too, and,
+// off the old grid already, a script node or, on a map that only grows, a
+// record no field bounds.
 func (e *Editor) resizeRecords(off Cell, w, h int, admits func(ResizeItem, int, int) bool) ([]resizeRecord, error) {
 	f := e.locate()
-	inside := func(c Cell) bool { return c.X >= 0 && c.Y >= 0 && c.X < w && c.Y < h }
+	ow, oh := e.GridSize()
+	inside := func(c Cell, w, h int) bool { return c.X >= 0 && c.Y >= 0 && c.X < w && c.Y < h }
 	var out []resizeRecord
 	for k := KindUnit; k <= KindMusicArea; k++ {
 		sec, err := sectionFor(k, f)
@@ -328,6 +410,7 @@ func (e *Editor) resizeRecords(off Cell, w, h int, admits func(ResizeItem, int, 
 			rec := wk.record(e, i)
 			r := resizeRecord{item: ResizeItem{Kind: k, Name: sec.name, Index: i}}
 			first := [2]bool{}
+			was := false // a cell off the old grid
 			if sec.cellless == nil || !sec.cellless(rec) {
 				bits := int64(e.cellBits(k))
 				x := int64(binary.LittleEndian.Uint32(rec[sec.x:])) << sec.cellShift & bits
@@ -335,16 +418,18 @@ func (e *Editor) resizeRecords(off Cell, w, h int, admits func(ResizeItem, int, 
 				nx, ny := x+int64(off.X)<<8, y+int64(off.Y)<<8
 				r.own, r.item.From, first = true, Cell{int(x >> 8), int(y >> 8)}, [2]bool{true, true}
 				r.item.To = Cell{int(nx >> 8), int(ny >> 8)}
-				r.item.Outside = !inside(r.item.To) || sec.checkCell != nil && sec.checkCell(uint32(nx)>>sec.cellShift, uint32(ny)>>sec.cellShift) != nil
+				was = !inside(r.item.From, ow, oh)
+				r.item.Outside = !inside(r.item.To, w, h) || sec.checkCell != nil && sec.checkCell(uint32(nx)>>sec.cellShift, uint32(ny)>>sec.cellShift) != nil
 				r.x, r.y = uint32(nx), uint32(ny)
 			}
 			fields := cellFields(e, k, sec, rec)
 			for _, c := range fields {
-				d, side := off.X, w
+				d, side, old := off.X, w, ow
 				if c.axis == 1 {
-					d, side = off.Y, h
+					d, side, old = off.Y, h, oh
 				}
 				v := c.v + int64(d)
+				was = was || c.v < 0 || c.v >= int64(old)
 				r.item.Outside = r.item.Outside || v < 0 || v >= int64(side)
 				r.sets = append(r.sets, FieldSet{Key: c.key, Value: v})
 				if !first[c.axis] {
@@ -357,7 +442,13 @@ func (e *Editor) resizeRecords(off Cell, w, h int, admits func(ResizeItem, int, 
 				}
 			}
 			if r.own || len(fields) > 0 {
-				r.item.Outside = r.item.Outside || admits != nil && !admits(r.item, w, h)
+				switch here := r.item; {
+				case r.item.Outside:
+					r.item.Outside = !was || !nodeKind(k) && (w < ow || h < oh || k == KindEnchantment)
+				case admits != nil && !was && !admits(r.item, w, h):
+					here.To = here.From
+					r.item.Outside = admits(here, ow, oh)
+				}
 				out = append(out, r)
 			}
 		}

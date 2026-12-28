@@ -2,8 +2,13 @@ package game
 
 import (
 	"bytes"
+	"image"
+	"strconv"
 	"strings"
 	"testing"
+
+	"againrom/pkg/mapedit"
+	"againrom/pkg/ui"
 )
 
 // resize_map is one undo step: a grow at the centre moves the unit and the
@@ -11,7 +16,9 @@ import (
 // gives back the map's bytes; a dry shrink to 16 x 16, all ring, lists the
 // unit and both drop zones outside and changes nothing; the shrink itself is
 // refused naming them; with crop each is removed and listed with the trigger
-// a drop zone's removal takes, and one undo gives the map back.
+// a drop zone's removal takes, and one undo gives the map back. A condition a
+// trigger names stays through a crop, named by the report and the map check,
+// and gets its cell back with the ground.
 func TestResizeMapCommandIsOneUndoStep(t *testing.T) {
 	e := agentEditor(t)
 	tool, must := editorMCP(t, e)
@@ -38,7 +45,7 @@ func TestResizeMapCommandIsOneUndoStep(t *testing.T) {
 		t.Fatalf("a dry shrink reports %v", r)
 	}
 	refused := tool("set", map[string]any{"at": "map", "width": 16, "height": 16})
-	if !refused.IsError || !strings.Contains(refused.Content[0].Text, "Action") || !bytes.Equal(before, current()) {
+	if !refused.IsError || !strings.Contains(refused.Content[0].Text, "action ") || !bytes.Equal(before, current()) {
 		t.Fatalf("a shrink that leaves the drop zone outside answers error=%v %s", refused.IsError, refused.Content[0].Text)
 	}
 	if side := tool("set", map[string]any{"at": "map", "width": 300, "height": 16}); !side.IsError || !strings.Contains(side.Content[0].Text, "8 to 256") {
@@ -51,5 +58,39 @@ func TestResizeMapCommandIsOneUndoStep(t *testing.T) {
 	must("undo", map[string]any{})
 	if !bytes.Equal(before, current()) {
 		t.Fatal("one undo does not give back the map crop changed")
+	}
+
+	hero, err := strconv.Atoi(heroDefault(t, must))
+	if err != nil {
+		t.Fatal(err)
+	}
+	must("add", map[string]any{"at": "Trigger", "name": "Near", "conditions": []any{map[string]any{"item": "c.heroarea", "params": []any{hero, []int{9, 9, 20, 20}}}}, "actions": []any{map[string]any{"item": "a.win"}}})
+	before = bytes.Clone(current())
+	dry, _, err := formHost(e).ResizeMap(ui.MapResize{Width: 22, Height: 32, Anchor: image.Pt(2, 1), Crop: true, Dry: true})
+	if err != nil || len(dry.Stays) != 1 || dry.Stays[0].Kind != ui.KindCondition || dry.Flagged != 1 || !bytes.Equal(before, current()) {
+		t.Fatalf("a dry crop of the area's left side answers %+v (%v)", dry, err)
+	}
+	r = commandReport(t, must("set", map[string]any{"at": "map", "width": 22, "height": 32, "anchor": "right", "crop": true}))
+	if stays, _ := r["stays"].([]any); len(stays) != 1 || stays[0].(map[string]any)["kind"] != "Condition" {
+		t.Fatalf("crop reports %v", r)
+	}
+	left := func() int64 {
+		v, err := formHost(e).model.FieldValue(mapedit.KindCondition, dry.Stays[0].Index, "value1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	if rows := ofRule(formHost(e).Report(), "script-cell"); left() != -1 || len(rows) != 1 || rows[0].Error || rows[0].Cell != image.Pt(-1, 9) {
+		t.Fatalf("the area starts at column %d, the check says %+v", left(), rows)
+	}
+	must("set", map[string]any{"at": "map", "width": 32, "height": 32, "anchor": "right"})
+	if rows := ofRule(formHost(e).Report(), "script-cell"); left() != 9 || len(rows) != 0 {
+		t.Fatalf("after the pull back the area starts at column %d, the check says %+v", left(), rows)
+	}
+	must("undo", map[string]any{})
+	must("undo", map[string]any{})
+	if !bytes.Equal(before, current()) {
+		t.Fatal("two undos do not give back the map with the area")
 	}
 }

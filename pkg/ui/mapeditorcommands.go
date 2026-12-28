@@ -783,6 +783,23 @@ func (e *MapEditor) commandRandomize(w wholeMap) (editorChange, error) {
 // the old cells at column i%3 and row i/3 of MapResize's anchor.
 var resizeAnchors = []string{"top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right"}
 
+// cutOf answers, without changing the map, what a cut to r's sides would
+// remove and leave, and whether it is to be asked about: not where the resize
+// only grows or leaves nothing outside.
+func (e *MapEditor) cutOf(r MapResize) (rep MapResizeReport, asks bool, err error) {
+	h, ok := e.wholeMapHost()
+	if !ok || r.Width >= e.doc.Width && r.Height >= e.doc.Height {
+		return rep, false, nil
+	}
+	r.Dry = true
+	if rep, _, err = h.ResizeMap(r); err != nil || len(rep.Outside) == 0 {
+		return rep, false, err
+	}
+	r.Crop = true
+	rep, _, err = h.ResizeMap(r)
+	return rep, err == nil, err
+}
+
 func (e *MapEditor) commandResizeMap(r MapResize) (editorChange, error) {
 	h, ok := e.wholeMapHost()
 	if !ok {
@@ -803,7 +820,7 @@ func (e *MapEditor) commandResizeMap(r MapResize) (editorChange, error) {
 		return out
 	}
 	detail := map[string]any{"anchor": resizeAnchors[3*r.Anchor.Y+r.Anchor.X], "offset": []int{rep.Offset.X, rep.Offset.Y},
-		"moved": rows(rep.Moved), "removed": rows(rep.Removed)}
+		"moved": rows(rep.Moved), "removed": rows(rep.Removed), "stays": rows(rep.Stays)}
 	if r.Dry {
 		detail["dry"], detail["outside"] = true, rows(rep.Outside)
 		return editorChange{detail: detail}, nil

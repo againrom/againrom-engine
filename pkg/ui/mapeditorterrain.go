@@ -42,10 +42,14 @@ type MapResizeRecord struct {
 }
 
 // MapResizeReport is where the old top-left cell lands and the records and
-// nodes a resize moves, removes and, refused, leaves outside.
+// nodes a resize moves, removes and, refused, leaves outside. Stays are the
+// script nodes a crop cannot remove, which keep a cell off the map. Flagged,
+// on a dry crop, is how many script nodes the map check would name for a cell
+// off the map or a missing record that it does not name so now.
 type MapResizeReport struct {
-	Offset                  image.Point
-	Moved, Removed, Outside []MapResizeRecord
+	Offset                         image.Point
+	Moved, Removed, Stays, Outside []MapResizeRecord
+	Flagged                        int
 }
 
 // InspectionAreaCopy is the optional seam of a host whose copy also takes the

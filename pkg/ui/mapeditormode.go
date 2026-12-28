@@ -115,6 +115,8 @@ const (
 	// promptGamePath takes that folder typed.
 	promptGameFolder
 	promptGamePath
+	// promptResizeCrop asks before a map resize removes what falls outside.
+	promptResizeCrop
 )
 
 // modPick is what a promptModChoice holds: the one field whose choices are
@@ -155,6 +157,8 @@ type editorPrompt struct {
 	del RecordRef
 	// game is what a question about a game holds.
 	game *gameAsk
+	// resize is what a promptResizeCrop holds.
+	resize *resizeAsk
 	// left is the copy a promptRecovery names.
 	left *LeftWork
 	// draft is the window a promptDraft asks about.

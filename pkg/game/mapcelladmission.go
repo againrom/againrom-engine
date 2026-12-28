@@ -185,7 +185,7 @@ func (s *mapInspectionEdits) admitCell(m *mapedit.Editor, cell image.Point, what
 	return nil
 }
 
-// resizeAdmits judges item it's new cell on a w x h map by the add row of
+// resizeAdmits judges item it at its cell To on a w x h map by the add row of
 // its kind, a drop zone's action as a drop cell: bounds, ring, edge and the
 // border arm, which closes the new ring. The footprint is not judged.
 func resizeAdmits(m *mapedit.Editor, it mapedit.ResizeItem, w, h int) bool {

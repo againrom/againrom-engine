@@ -509,8 +509,10 @@ open map new sides, 8..256, as one edit: the old cells keep their place at `anch
 `top`, `top-right`, `left`, `center`, `right`, `bottom-left`, `bottom`, `bottom-right`), a new cell
 holds the new map's tile and height and no object, and every record and script cell moves with the old
 cells. A record that would fall outside, or on a cell its kind is refused, refuses the call, naming each,
-unless `crop` removes it. The report adds `anchor`, `offset`, `moved` and `removed`; `dry` answers
-them with `outside` and changes nothing.
+unless `crop` removes it; one that stood on such a cell before does not. A condition or action that `crop`
+cannot remove, for instance one a trigger names, stays: its cell goes with the ground off the map, below 0
+or past the last cell, and `check` names it under `script-cell`. The report adds `anchor`, `offset`,
+`moved`, `removed` and `stays`; `dry` answers them with `outside` and changes nothing.
 
 ### Text search
 

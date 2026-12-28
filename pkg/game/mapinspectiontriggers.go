@@ -292,7 +292,11 @@ func (s *inspectionScript) node(r *ui.InspectionRecord, kind ui.RecordKind, n al
 		if tag <= 9 {
 			name = mapload.ScriptParameterNames[tag]
 		}
-		label := fmt.Sprintf("Par%d %s [tag %d] = %d", i, name, tag, n.Value[i])
+		value := int64(n.Value[i])
+		if tag == mapload.ScriptX || tag == mapload.ScriptY {
+			value = int64(int32(n.Value[i]))
+		}
+		label := fmt.Sprintf("Par%d %s [tag %d] = %d", i, name, tag, value)
 		s.line(r, label, "")
 		if tag > 9 {
 			s.issue(r, fmt.Sprintf("Par%d unknown type tag %d", i, tag))
@@ -321,7 +325,7 @@ func (s *inspectionScript) node(r *ui.InspectionRecord, kind ui.RecordKind, n al
 		if n.Type[i] != 5 || n.Type[i+1] != 6 {
 			continue
 		}
-		label := fmt.Sprintf("Cell %d,%d (Par%d/%d)", n.Value[i], n.Value[i+1], i, i+1)
+		label := fmt.Sprintf("Cell %d,%d (Par%d/%d)", int32(n.Value[i]), int32(n.Value[i+1]), i, i+1)
 		s.point(r, label, role, n.Value[i], n.Value[i+1])
 	}
 	// TRIG-DIST-014, R2-ENGINE-4150: this signature bounds a Chebyshev square.

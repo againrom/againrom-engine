@@ -56,6 +56,9 @@ type InspectionRecord struct {
 	// who it is, its number and its cell. The tree, the unit's window and
 	// the unit choices show it; empty for any other record.
 	Name string
+	// HostID is the ScriptID of the unit or structure a record with no cell
+	// of its own belongs to: a unit's sack, a shop's stock, an inn's offer.
+	HostID int
 
 	// Footprint is the cells the record takes in the world the game builds
 	// from the map; empty: the cells of Cell and Size.
@@ -756,12 +759,19 @@ func (e *MapEditor) Fit() {
 		return
 	}
 	c := e.doc.Viewer.cam
-	z := e.fitZoom()
-	c.SetMinimumZoom(math.Min(camera.ZoomMin, z))
-	c.SetZoom(z)
+	c.SetMinimumZoom(e.zoomFloor())
+	c.SetZoom(e.fitZoom())
 	c.X, c.Y = 0, 0
 	c.Clamp()
 }
+
+// floorRoom is the share of the exact fit the least zoom stands at, so free
+// room is left on every side of the map to see and pull its edges.
+const floorRoom = 0.85
+
+// zoomFloor is the editor's least zoom, the game's where that already leaves
+// the room.
+func (e *MapEditor) zoomFloor() float64 { return math.Min(camera.ZoomMin, floorRoom*e.fitZoom()) }
 
 func (e *MapEditor) fitZoom() float64 {
 	c := e.doc.Viewer.cam
@@ -1178,7 +1188,7 @@ func (e *MapEditor) Layout(w, h int) (int, int) {
 		v.frameW, v.frameH = fw, fh
 		v.place = frame.Fit(fw, fh, fw, 2*area.Min.Y+fh)
 		v.syncMapViewport()
-		v.cam.SetMinimumZoom(math.Min(camera.ZoomMin, e.fitZoom()))
+		v.cam.SetMinimumZoom(e.zoomFloor())
 	}
 	return w, h
 }
@@ -1437,26 +1447,10 @@ func (e *MapEditor) onCanvas(p image.Point, rail, grow int) bool {
 func (e *MapEditor) mapResizePointer(in Input, p image.Point, rail int) bool {
 	d := e.mapResizeDrag
 	if d == nil {
-		if !in.PrimaryDown || in.Shift || e.down || e.recordDrag != nil || e.cancelledDrag ||
-			!e.free() || !e.editable() || e.blocksCanvas() || e.brushActive() {
+		if !in.PrimaryDown || in.Shift || e.down || e.cancelledDrag {
 			return false
 		}
-		if _, ok := e.wholeMapHost(); !ok {
-			return false
-		}
-		if !e.onCanvas(p, rail, mapResizeGrab) {
-			return false
-		}
-		if len(e.hitsAt(p)) > 0 {
-			return false
-		}
-		if _, ok := e.areaHandleAt(p); ok {
-			return false
-		}
-		if _, ok := e.boxPress(p, -1); ok {
-			return false
-		}
-		edge := e.mapResizeEdgeAt(p)
+		edge := e.mapResizeGrabAt(p, rail)
 		if edge == 0 {
 			return false
 		}
@@ -1470,9 +1464,7 @@ func (e *MapEditor) mapResizePointer(in Input, p image.Point, rail int) bool {
 	if !in.PrimaryDown {
 		e.mapResizeDrag = nil
 		if d.width != e.doc.Width || d.height != e.doc.Height {
-			if _, err := e.commandResizeMap(MapResize{Width: d.width, Height: d.height, Anchor: d.anchor}); err != nil {
-				e.message = err.Error()
-			}
+			e.releaseMapResize(MapResize{Width: d.width, Height: d.height, Anchor: d.anchor})
 			return true
 		}
 		// A drag that changed no size is a click on the map.
@@ -1598,7 +1590,7 @@ func (e *MapEditor) mapResizeLines() []editorLine {
 	if d == nil || d.width <= 0 || d.height <= 0 {
 		return nil
 	}
-	return e.areaOutline(image.Rect(0, 0, d.width, d.height), editorGold)
+	return e.areaOutline(e.mapResizeRect(d), editorGold)
 }
 
 // resizeLabelRows show the new size above the new map border while a resize
@@ -1609,7 +1601,7 @@ func (e *MapEditor) resizeLabelRows() []mapLabel {
 		return nil
 	}
 	ox, oy := e.mapOrigin()
-	x, y := e.corner(image.Pt(0, 0))
+	x, y := e.corner(e.mapResizeRect(d).Min)
 	return []mapLabel{{
 		source: labelResize,
 		anchor: image.Pt(int(math.Round(float64(x)+ox)), int(math.Round(float64(y)+oy))),

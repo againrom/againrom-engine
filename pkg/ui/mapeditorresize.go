@@ -282,19 +282,24 @@ func edgeCursorShape(edge popupEdge) ebiten.CursorShapeType {
 }
 
 // windowCursor is the one place the editor sets its window's pointer shape:
-// the resize cursor of the popup border a press would grab, or of the border
-// held in a resize drag, else the default. It only sets a shape that changed.
+// the resize cursor of the popup or map border a press would grab, or of the
+// border held in a resize drag, else the default. It only sets a changed one.
 func (e *MapEditor) windowCursor() {
 	shape := ebiten.CursorShapeDefault
 	switch {
 	case e.drag != popNone && e.dragEdge != 0:
 		shape = edgeCursorShape(e.dragEdge)
+	case e.mapResizeDrag != nil:
+		shape = edgeCursorShape(popupEdge(e.mapResizeDrag.edge))
 	case e.drag == popNone && e.pointerOK && e.menu == "" && !e.down:
 		defer e.holdWindows(true)()
 		target := e.chromeHit(e.pointer)
 		modal := e.prompt.modal() || e.message != ""
 		if !modal || target == popPrompt {
 			shape = edgeCursorShape(e.resizeEdgeAt(target, e.pointer))
+		}
+		if target == popNone {
+			shape = edgeCursorShape(popupEdge(e.mapResizeHover()))
 		}
 	}
 	if shape != e.cursorShape {

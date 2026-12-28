@@ -228,7 +228,7 @@ func (s *mapInspectionEdits) DropGoals() []ui.InspectionGoal {
 	for i, n := range sc.Actions {
 		if n.Opcode == 0x10002 {
 			rows = append(rows, ui.InspectionGoal{Arm: "Drop", Kind: ui.KindAction, Index: i,
-				OpenKind: ui.KindAction, OpenIndex: i, Cell: image.Pt(int(n.Value[0]), int(n.Value[1])), HasCell: true})
+				OpenKind: ui.KindAction, OpenIndex: i, Cell: image.Pt(int(int32(n.Value[0])), int(int32(n.Value[1]))), HasCell: true})
 		}
 	}
 	return rows

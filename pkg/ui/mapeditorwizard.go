@@ -692,9 +692,9 @@ func (e *MapEditor) readParams(it wizItem, n InspectionScriptNode, right bool, o
 		v := n.Values[at[k]:]
 		switch p.kind {
 		case wpCell:
-			out[k] = fmt.Sprintf("%d,%d", v[0], v[1])
+			out[k] = fmt.Sprintf("%d,%d", int32(v[0]), int32(v[1]))
 		case wpBox:
-			out[k] = fmt.Sprintf("%d,%d,%d,%d", v[0], v[1], v[2], v[3])
+			out[k] = fmt.Sprintf("%d,%d,%d,%d", int32(v[0]), int32(v[1]), int32(v[2]), int32(v[3]))
 		case wpNumber, wpMessage, wpRelation, wpVariable, wpSpell, wpProperty, wpGlobal, wpDoll, wpHeroClass, wpRegister, wpEntry:
 			out[k] = strconv.FormatInt(int64(int32(v[0])), 10)
 		case wpCommand:

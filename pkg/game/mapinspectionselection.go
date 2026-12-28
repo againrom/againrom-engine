@@ -124,6 +124,12 @@ func (s *mapInspectionEdits) recordName(ref ui.RecordRef) string {
 		return fmt.Sprintf(s.inspector.word("editor.selection.enchantment"), ref.Index)
 	case ui.KindScenery:
 		return fmt.Sprintf(s.inspector.word("editor.selection.scenery"), ref.Index)
+	case ui.KindAction:
+		return fmt.Sprintf("%s %d", s.inspector.word("editor.check.kind.action"), ref.Index)
+	case ui.KindCondition:
+		return fmt.Sprintf("%s %d", s.inspector.word("editor.check.kind.condition"), ref.Index)
+	case resizeKinds[mapedit.KindMusicArea]:
+		return fmt.Sprintf(s.inspector.word("editor.selection.musicarea"), ref.Index)
 	}
 	return fmt.Sprintf(s.inspector.word("editor.selection.sack"), ref.Index)
 }

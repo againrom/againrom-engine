@@ -62,6 +62,8 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] The map editor now zooms out until there is free room on all four sides of the map, also on the largest maps. Before, a large map filled the window from top to bottom at the farthest zoom.
+- [BASE] In the map editor the pointer over an edge or corner of the map now shows stretch arrows, and only the pulled side of the map moves on screen. When a pull inward would cut off objects, the editor names them and offers to cut them all the same; before, it refused. A condition or action a trigger still needs stays and the map report names it, and a pull outward is no longer refused for a unit at the border.
 - [BASE] The map editor keeps your comments in a mod's files where you wrote them when you change or add a value, a mission or a setting. Before, an added line could land under the comment of the next entry, and a new number for a global or a mission rewrote dialogue files without their comments.
 - [BASE] F5 in the map editor now plays a mod together with the mods it needs and names one that is missing, off, broken or of another version. It checks with your own settings, also when the starter keeps them elsewhere, as on macOS, and says why a game ended at its start. Before, it refused every mod that needs another.
 - [BASE] The map editor keeps the texts and variable names that another program changed beside a map: its version stays, or lies beside yours as a copy the note names. Before, Save wrote over the texts or removed the names without a word. Publish asks again when the packed mod changed after the question.

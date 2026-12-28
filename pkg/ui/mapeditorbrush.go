@@ -9,7 +9,6 @@ import (
 	"slices"
 
 	"againrom/pkg/intmath"
-	"againrom/pkg/render/camera"
 )
 
 // BrushTerrain is one terrain the host lets the window paint. Swatch is a
@@ -999,11 +998,11 @@ func (e *MapEditor) adoptTerrainEdit(next *InspectionDocument) {
 		// The Layout below leaves the unseen map alone: it keeps its size.
 		nv.frameW, nv.frameH, nv.place = old.frameW, old.frameH, old.place
 		nv.syncMapViewport()
-		nv.cam.SetMinimumZoom(math.Min(camera.ZoomMin, e.fitZoom()))
+		nv.cam.SetMinimumZoom(e.zoomFloor())
 	}
 	e.Layout(e.window.X, e.window.Y)
 	nv.syncWorld()
-	nv.cam.Zoom, nv.cam.X, nv.cam.Y = old.cam.Zoom, old.cam.X, old.cam.Y
+	nv.cam.Zoom, nv.cam.X, nv.cam.Y, nv.cam.Overrun = old.cam.Zoom, old.cam.X, old.cam.Y, old.cam.Overrun
 	nv.cam.Clamp()
 	if another {
 		e.Fit()

@@ -374,12 +374,13 @@ func square(c image.Point, r int) image.Rectangle {
 	return image.Rect(c.X-r, c.Y-r, c.X+r+1, c.Y+r+1)
 }
 
-// scriptCells are the node's cells: each X slot followed by a Y slot.
+// scriptCells are the node's cells: each X slot followed by a Y slot. A slot
+// is signed, for a cut of the map can leave a cell before its first one.
 func scriptCells(n alm.ScriptNode) []image.Point {
 	var out []image.Point
 	for s := 0; s+1 < len(n.Type); s++ {
 		if n.Type[s] == ScriptX && n.Type[s+1] == ScriptY {
-			out = append(out, image.Pt(int(n.Value[s]), int(n.Value[s+1])))
+			out = append(out, image.Pt(int(int32(n.Value[s])), int(int32(n.Value[s+1]))))
 			s++
 		}
 	}

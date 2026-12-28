@@ -4,8 +4,6 @@ import (
 	"image"
 	"image/color"
 	"math"
-
-	"againrom/pkg/render/camera"
 )
 
 // These DTOs contain presentation data only. The game adapter resolves authored
@@ -75,7 +73,7 @@ func (e *MapEditor) FocusReference(index int) bool {
 	// Padding is in screen pixels, so the focused nine-pixel cross fits even
 	// when a whole-map target requires zoom below the ordinary Fit scale.
 	z := math.Min(1, math.Min(float64(max(1, c.ViewW-48))/(maxX-minX), float64(max(1, c.ViewH-48))/(maxY-minY)))
-	c.SetMinimumZoom(math.Min(camera.ZoomMin, math.Min(e.fitZoom(), z)))
+	c.SetMinimumZoom(math.Min(e.zoomFloor(), z))
 	c.SetZoom(z)
 	c.CenterOn((minX+maxX)/2, (minY+maxY)/2)
 	return true

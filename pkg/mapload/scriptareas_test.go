@@ -73,6 +73,10 @@ func TestScriptAreaOfABoxIsInclusiveAndARevertedBoxIsNone(t *testing.T) {
 	if a.Shape != AreaBox || a.Rect != image.Rect(3, 4, 9, 7) {
 		t.Fatalf("box: %+v", a)
 	}
+	// A corner a cut of the map left before its first cell.
+	if a, _ = onlyArea(t, box(^uint32(3), 4, 8, 6)); a.Rect != image.Rect(0, 4, 9, 7) {
+		t.Fatalf("box from cell -4: %+v", a)
+	}
 	areas, notes := ScriptAreas(areaMap(), box(8, 4, 3, 6), scriptprofile.OpsFirst)
 	if len(areas) != 0 || notes[0].Reason != ReversedBox {
 		t.Fatalf("reversed box: %+v %+v", areas, notes)

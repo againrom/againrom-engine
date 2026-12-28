@@ -265,6 +265,12 @@ func (e *Editor) SetField(k Kind, i int, key string, v int64) error {
 // reverts them together. Each write follows SetField's rules and sees the
 // record the writes before it left; a key named twice is refused.
 func (e *Editor) SetFields(k Kind, i int, sets ...FieldSet) error {
+	return e.setFields(k, i, false, sets)
+}
+
+// setFields is SetFields; carried takes a value past the field's range, for a
+// script cell that goes with its ground off the map.
+func (e *Editor) setFields(k Kind, i int, carried bool, sets []FieldSet) error {
 	if len(sets) == 0 {
 		return fmt.Errorf("mapedit: no field to set")
 	}
@@ -294,7 +300,7 @@ func (e *Editor) SetFields(k Kind, i int, sets ...FieldSet) error {
 			return fmt.Errorf("mapedit: %s field %q is named twice", w.sec.name, set.Key)
 		}
 		seen[set.Key] = true
-		if set.Value < f.Min || set.Value > f.Max {
+		if !carried && (set.Value < f.Min || set.Value > f.Max) {
 			return fmt.Errorf("mapedit: %s %d is outside %d..%d", f.said(), set.Value, f.Min, f.Max)
 		}
 		if f.TaggedFacing {

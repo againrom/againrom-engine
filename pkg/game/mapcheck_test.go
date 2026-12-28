@@ -261,7 +261,7 @@ func TestMapCheckWarnsOfADollTheOpenModDoesNotHave(t *testing.T) {
 
 func TestMapRuleTableIsDataWithAKindPerRow(t *testing.T) {
 	errs := []string{"terrain-planes", "texts-folder", "map-decode", "mission-build", "record-outside", "script-reference", "item-code", "structure-kind", "global-undeclared"}
-	warnings := []string{"owner-slot", "doll-value", "unit-face", "extended-name", "unit-terrain", "left-out", "unit-owner", "registry-enemy", ui.RulePlayerSight, "structure-overlap", "structure-border", "sack-duplicate", "drop-cell", "victory", "stock-link", "mod-message-text", ruleDialogueFile, "outside-campaign", ui.RuleVariableCell, "build-action-slot", "message-overlap"}
+	warnings := []string{"owner-slot", "doll-value", "unit-face", "extended-name", "unit-terrain", "left-out", "unit-owner", "registry-enemy", ui.RulePlayerSight, "structure-overlap", "structure-border", "sack-duplicate", "drop-cell", "script-cell", "victory", "stock-link", "mod-message-text", ruleDialogueFile, "outside-campaign", ui.RuleVariableCell, "build-action-slot", "message-overlap"}
 	var gotErrs, gotWarnings []string
 	seen := map[string]bool{}
 	for _, r := range mapRules {
@@ -458,6 +458,13 @@ func TestMapRulesFindTheirDefectAndNothingInTheCleanMap(t *testing.T) {
 			},
 			func() *mapedit.Editor {
 				return built(t, scriptWith([]scriptNode{{label: "drop", opcode: 0x10002, id: 1, values: []uint32{14, 14}, tags: []uint32{5, 6}}}, nil), nil, nil)
+			}},
+		{"a condition with a cell off the map", "script-cell", "Condition", 0,
+			func() *mapedit.Editor {
+				return built(t, scriptWith(nil, []scriptNode{{label: "sack", opcode: 14, id: 3, values: []uint32{^uint32(3), 12}, tags: []uint32{5, 6}}}), nil, nil)
+			},
+			func() *mapedit.Editor {
+				return built(t, scriptWith(nil, []scriptNode{{label: "sack", opcode: 14, id: 3, values: []uint32{14, 12}, tags: []uint32{5, 6}}}), nil, nil)
 			}},
 		{"a drop cell on blocked ground", "drop-cell", "Action", 0,
 			func() *mapedit.Editor {

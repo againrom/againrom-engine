@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"image"
 	"slices"
 	"strconv"
@@ -9,6 +10,8 @@ import (
 	"time"
 
 	"againrom/pkg/render/terrain"
+
+	"github.com/hajimehoshi/ebiten/v2"
 )
 
 // terrainHost is a full host that also takes the whole-map commands and the
@@ -393,6 +396,10 @@ type resizeDragHost struct {
 	modesFull
 	got  []MapResize
 	w, h int
+	// outside is what a smaller side leaves off the map.
+	outside []MapResizeRecord
+	// flagged, when set, is how many script nodes a cut leaves, removing none.
+	flagged int
 }
 
 func (p *resizeDragHost) RandomTerrain() (*InspectionDocument, error) {
@@ -407,6 +414,15 @@ func (p *resizeDragHost) ReliefDefaults() Relief   { return Relief{} }
 func (p *resizeDragHost) CheckRelief(Relief) error { return nil }
 
 func (p *resizeDragHost) ResizeMap(r MapResize) (MapResizeReport, *InspectionDocument, error) {
+	if r.Dry {
+		if r.Crop && p.flagged > 0 {
+			return MapResizeReport{Stays: p.outside, Flagged: p.flagged}, nil, nil
+		}
+		if r.Crop {
+			return MapResizeReport{Removed: p.outside}, nil, nil
+		}
+		return MapResizeReport{Outside: p.outside}, nil, nil
+	}
 	p.got = append(p.got, r)
 	p.w, p.h = r.Width, r.Height
 	return MapResizeReport{}, p.doc(p.self), nil
@@ -497,5 +513,90 @@ func TestMapEdgeDragResizesThroughTheOneBuilder(t *testing.T) {
 	pointer(record, false)
 	if e.selected != len(e.doc.Records)-1 || len(h.got) != 2 {
 		t.Fatalf("the press on the record near the border selected %d and resized with %+v", e.selected, h.got)
+	}
+}
+
+// At the least zoom a map of the largest side stands with free room on all
+// four sides. The top border shows the up-down pointer and, pulled in, previews the cut at
+// the top. With a record outside, the release asks and changes nothing until
+// the answer; the cut then leaves the bottom border where it stood on screen.
+// Where the cut removes nothing and leaves script nodes, the question and the
+// notice after it count them.
+func TestMapEdgeCutAsksAndKeepsTheOtherSides(t *testing.T) {
+	was := setEditorCursorShape
+	setEditorCursorShape = func(ebiten.CursorShapeType) {}
+	t.Cleanup(func() { setEditorCursorShape = was })
+	e, h := editorEdgeResizeHost(t)
+	h.w, h.h = 256, 256
+	_ = e.adoptDocument(h.doc(h), nil, true)
+	cam := e.doc.Viewer.cam
+	cam.SetZoom(0.001)
+	x0, y0 := e.doc.Viewer.cellScreenCorner(0, 0)
+	x1, y1 := e.doc.Viewer.cellScreenCorner(h.w, h.h)
+	if room := min(x0, y0, float64(cam.ViewW)-x1, float64(cam.ViewH)-y1); room < 16 {
+		t.Fatalf("the least zoom leaves %v pixels of room around the map", room)
+	}
+	h.w, h.h = terrainSide, terrainSide
+	_ = e.adoptDocument(h.doc(h), nil, true)
+	e.Fit()
+	h.outside = []MapResizeRecord{{Kind: KindUnit, Index: 7, Cellless: true}, {Kind: KindSack, From: image.Pt(12, 1)},
+		{Kind: KindTrigger, Cellless: true}, {Kind: KindStock, Index: 1, Cellless: true},
+		{Kind: KindStructure, From: image.Pt(3, 1)}, {Kind: KindShopStock, Cellless: true},
+		{Kind: KindEnchantment, From: image.Pt(4, 1)}, {Kind: KindEnchantment, Index: 1, Cellless: true}}
+	pointer := func(p image.Point, down bool) {
+		e.Pointer(Input{CursorX: p.X, CursorY: p.Y, PrimaryDown: down}, time.Unix(2, 0))
+		e.windowCursor()
+	}
+	step := int(terrain.CellSize*e.doc.Viewer.cam.Zoom + 0.5)
+	top := editorEdgeWindowPoint(e, e.doc.Width/2, 0)
+	bottom := editorEdgeWindowPoint(e, 0, e.doc.Height)
+	pointer(top, false)
+	if e.cursorShape != ebiten.CursorShapeNSResize {
+		t.Fatalf("the pointer over the top border is %v", e.cursorShape)
+	}
+	down := top.Add(image.Pt(0, 2*step))
+	drag := func() {
+		e.doc.Records = []InspectionRecord{{Kind: KindSack}, {Kind: KindTrigger}, {Kind: KindStock, Index: 1, HostID: 5},
+			{Kind: KindUnit, Index: 7, Name: "Orc", ScriptID: 5},
+			{Kind: KindStructure, ScriptID: 9, Label: "House"}, {Kind: KindShopStock, HostID: 9, Label: "shop 9"},
+			{Kind: KindEnchantment, Spatial: true, Label: "Trap"}, {Kind: KindEnchantment, Index: 1, Label: "item recipe 2 / tag 0"}}
+		e.doc.Script = &InspectionScriptModel{Triggers: []InspectionTrigger{{Record: 1, Name: "Deploy"}}}
+		pointer(top, true)
+		pointer(down, true)
+		if e.mapResizeDrag == nil || e.cursorShape != ebiten.CursorShapeNSResize || e.mapResizeRect(e.mapResizeDrag) != image.Rect(0, 2, 50, 50) {
+			t.Fatalf("the top drag shows %+v with pointer %v", e.mapResizeDrag, e.cursorShape)
+		}
+		pointer(down, false)
+		if e.prompt.kind != promptResizeCrop || len(h.got) != 0 {
+			t.Fatalf("the cut did not ask: prompt %v, resizes %+v", e.prompt.kind, h.got)
+		}
+	}
+	drag()
+	notes := e.prompt.resize.notes
+	for i, want := range []string{": 1 (Orc)", ": 1 (cell 12,1)", "Deploy)", ": 1 (Orc)",
+		": 1 (Structure 9: House)", ": 1 (Structure 9: House)", ": 2 (Trap, item recipe 2)"} {
+		if len(notes) != 9 || !strings.HasSuffix(notes[i+1], want) {
+			t.Fatalf("the question says %q", notes)
+		}
+	}
+	e.leave(leavePrompt)
+	if len(h.got) != 0 || e.doc.Height != 50 {
+		t.Fatalf("the refused cut resized %+v", h.got)
+	}
+	h.flagged = 2
+	drag()
+	left := fmt.Sprintf(e.word("editor.cropask.nodes"), 2, e.word("editor.tool.report"))
+	if notes := e.prompt.resize.notes; len(notes) != 3 || notes[0] != fmt.Sprintf(e.word("editor.cropask.size"), 50, 48) || notes[1] != left {
+		t.Fatalf("the question about script nodes alone says %q", notes)
+	}
+	e.resizeCropGo()
+	if e.message != left {
+		t.Fatalf("after the cut the editor says %q", e.message)
+	}
+	if len(h.got) != 1 || !h.got[0].Crop || h.got[0].Height != 48 || h.got[0].Anchor != image.Pt(0, 2) {
+		t.Fatalf("the accepted cut resized with %+v", h.got)
+	}
+	if after := editorEdgeWindowPoint(e, 0, e.doc.Height); after.Sub(bottom).X != 0 || max(after.Y-bottom.Y, bottom.Y-after.Y) > 1 {
+		t.Fatalf("the bottom border moved on screen from %v to %v", bottom, after)
 	}
 }

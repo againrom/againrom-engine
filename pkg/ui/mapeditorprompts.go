@@ -152,6 +152,7 @@ func init() {
 		promptAreaShared: {spec: (*MapEditor).areaSharedSpec, accept: done((*MapEditor).areaSharedContinue)},
 		promptToGroup:    {spec: (*MapEditor).toGroupSpec, accept: done((*MapEditor).toGroupChosen)},
 		promptToOwner:    {spec: (*MapEditor).ownerSpec, accept: done((*MapEditor).ownerChosen)},
+		promptResizeCrop: {spec: (*MapEditor).resizeCropSpec, accept: done((*MapEditor).resizeCropGo)},
 		promptGroupWarn:  {spec: (*MapEditor).groupWarnSpec, accept: done((*MapEditor).groupWarnGo)},
 		promptScriptForm: {spec: (*MapEditor).scriptFormSpec, accept: done((*MapEditor).scriptFormGo)},
 		promptDelete:     {spec: (*MapEditor).playerDeleteSpec, accept: done((*MapEditor).playerDeleteGo)},

@@ -579,7 +579,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 	var sacks []ui.MapSack
 	if lootErr == nil {
 		for i, l := range loot.Records {
-			r := ui.InspectionRecord{Kind: lootKind(l), Section: 8, Index: i, Label: fmt.Sprintf("owner %d", l.Owner), Size: image.Pt(1, 1)}
+			r := ui.InspectionRecord{Kind: lootKind(l), Section: 8, Index: i, Label: fmt.Sprintf("owner %d", l.Owner), Size: image.Pt(1, 1), HostID: int(l.Owner)}
 			if l.Ground() {
 				r.Label, r.Spatial, r.Cell = "ground loot", true, lootCell(m, l)
 				sacks = append(sacks, ui.MapSack{Cell: r.Cell})
@@ -602,7 +602,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 	// A Shop's stock entry names its Shop by id and stands on no cell.
 	if shops, ok := m.ShopStocks(); ok {
 		for i, s := range shops {
-			r := ui.InspectionRecord{Kind: ui.KindShopStock, Section: 11, Index: i, Label: fmt.Sprintf("shop %d", int32(s.ID)), Size: image.Pt(1, 1)}
+			r := ui.InspectionRecord{Kind: ui.KindShopStock, Section: 11, Index: i, Label: fmt.Sprintf("shop %d", int32(s.ID)), Size: image.Pt(1, 1), HostID: int(int32(s.ID))}
 			r.Details = fieldEdits.recordFieldDetails(r.Kind, i)
 			add(r)
 		}
@@ -610,7 +610,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 	// An Inn's offer entry names its Inn by id and stands on no cell.
 	if inns, ok := m.InnOffers(); ok {
 		for i, s := range inns {
-			r := ui.InspectionRecord{Kind: ui.KindInnOffer, Section: 11, Index: i, Label: fmt.Sprintf("inn %d", int32(s.ID)), Size: image.Pt(1, 1)}
+			r := ui.InspectionRecord{Kind: ui.KindInnOffer, Section: 11, Index: i, Label: fmt.Sprintf("inn %d", int32(s.ID)), Size: image.Pt(1, 1), HostID: int(int32(s.ID))}
 			r.Details = fieldEdits.recordFieldDetails(r.Kind, i)
 			add(r)
 		}

@@ -168,6 +168,10 @@ var mapRules = []mapRule{
 		Authority: "MISSION-DROP-002, TRIG-DROP-013",
 		Meaning:   "the map has no start point and the party lands at a random cell, or a drop cell lies outside the map or on a cell the party cannot stand on",
 		run:       (*mapCheck).dropCell},
+	{ID: "script-cell", Error: false,
+		Authority: "ALM-TRIG-046; mapedit.OffGridNodes",
+		Meaning:   "a condition or action names a cell outside the map, as a cut of the map can leave it; a drop cell is drop-cell's",
+		run:       (*mapCheck).scriptCell},
 	{ID: ui.RuleVictory, Error: false,
 		Authority: "TRIG-END-009, MISSION-WIN-003, R2-ENGINE-2133",
 		Meaning:   "no trigger runs instant 4, the one action that wins a map: nothing wins this map and it is endless",
@@ -651,6 +655,32 @@ func (c *mapCheck) scriptReference() []mapHit {
 			h.Text = c.say("editor.check.ref.missing", c.nodeKind(kind), u.NodeID, u.Opcode, c.x.word("editor.check.ref."+u.Kind.String()), u.Value, tail)
 		}
 		out = append(out, h)
+	}
+	return out
+}
+
+// scriptCell warns of a script node with a cell off the map. A drop cell is
+// dropCell's.
+func (c *mapCheck) scriptCell() []mapHit {
+	if c.scriptErr != nil {
+		return nil
+	}
+	nodes, err := c.model.OffGridNodes()
+	if err != nil {
+		return nil
+	}
+	var out []mapHit
+	for _, off := range nodes {
+		kind, held := ui.KindAction, c.script.Actions
+		if off.Kind == mapedit.KindCondition {
+			kind, held = ui.KindCondition, c.script.Conditions
+		}
+		if off.Index >= len(held) || kind == ui.KindAction && held[off.Index].Opcode == dropActionOpcode {
+			continue
+		}
+		n, cell := held[off.Index], image.Pt(off.Cell.X, off.Cell.Y)
+		out = append(out, mapHit{Kind: kind, Index: off.Index, Cell: cell, HasCell: true,
+			Text: c.say("editor.check.scriptcell", c.nodeKind(kind), n.ID, n.Opcode, cell.X, cell.Y, c.width(), c.height())})
 	}
 	return out
 }

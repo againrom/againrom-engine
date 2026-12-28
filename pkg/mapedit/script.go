@@ -102,9 +102,9 @@ func nodeFields(p scriptprofile.Profile, condition bool, rec []byte) []Field {
 		case paramUnit:
 			f.Label, f.Min, f.Max, f.Check = "unit id", 1, math.MaxUint16, CheckScriptUnit
 		case paramX:
-			f.Label, f.Min, f.Max = "cell X", 0, 255
+			f.Label, f.Signed, f.Min, f.Max = "cell X", true, 0, 255
 		case paramY:
-			f.Label, f.Min, f.Max = "cell Y", 0, 255
+			f.Label, f.Signed, f.Min, f.Max = "cell Y", true, 0, 255
 		case paramStructure:
 			f.Label, f.Min, f.Max, f.Check = "structure id", 1, math.MaxUint32, CheckScriptStructure
 		case 8:

@@ -175,8 +175,12 @@ func TestMapEditor1092LargeMapFitAndLocalZoomAtSupportedSizes(t *testing.T) {
 			_ = e.Key("fit")
 			check()
 			e.Pointer(Input{CursorX: 150, CursorY: 240, WheelY: -1}, time.Unix(1, 0))
-			want = math.Max(math.Min(0.125, want), want/WheelZoomStep)
+			floor := math.Min(0.125, floorRoom*want)
+			want = math.Max(floor, want/WheelZoomStep)
 			check() // zoom floor remains editor-local after shared camera input
+			v.cam.SetZoom(0.001)
+			want = floor
+			check() // the least zoom leaves room past the exact fit
 			ordinary, err := NewViewer("ordinary", g, &terrain.Tileset{})
 			if err != nil {
 				t.Fatal(err)

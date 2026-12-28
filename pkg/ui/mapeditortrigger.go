@@ -384,7 +384,7 @@ func (e *MapEditor) nodeParams(condition bool, opcode uint32, types, values [10]
 		value := e.targetText(t, v)
 		switch {
 		case t == scriptX && s+1 < len(types) && types[s+1] == scriptY:
-			value = fmt.Sprintf("%d,%d", v, values[s+1])
+			value = fmt.Sprintf("%d,%d", int32(v), int32(values[s+1]))
 			s++
 		case e.orderNode(condition, opcode) && s == 0 && t == scriptConst:
 			value = e.commandName(v)
@@ -595,10 +595,11 @@ func (e *MapEditor) widenTrigger(v scriptView, pairs, acts int, grouped bool) {
 	o.focus, o.open = -1, -1
 }
 
-// slotValue is a slot's value as its field reads it: a number or constant
-// is signed.
+// slotValue is a slot's value as its field reads it: a number, a constant
+// and a cell, which a cut of the map can leave before the first, are signed.
 func slotValue(t, v uint32) int64 {
-	if t == scriptInt || t == scriptConst {
+	switch t {
+	case scriptInt, scriptConst, scriptX, scriptY:
 		return int64(int32(v))
 	}
 	return int64(v)
@@ -650,14 +651,14 @@ func (e *MapEditor) nodeFields(v scriptView, types [10]uint32, opcode, command u
 			f.Choices = e.parameterChoices(kind, f.Value)
 		case t == scriptX && s+1 < len(types) && types[s+1] == scriptY:
 			f.Key, f.Text = fmt.Sprintf("cell%d", s), true
-			f.TextValue = fmt.Sprintf("%d,%d", f.Value, n.Values[s+1])
+			f.TextValue = fmt.Sprintf("%d,%d", f.Value, int32(n.Values[s+1]))
 			if types[s+1] != n.Types[s+1] {
 				f.TextValue = fmt.Sprintf("%d,0", f.Value)
 			}
 			// A cell that copies another while both hold it is written
 			// from that cell on Apply (scriptValues).
 			if from, same := followed(form, s, types, n.Values); formOK && from != s && (same || types != n.Types || entered) {
-				f.ReadOnly, f.TextValue = true, fmt.Sprintf("%d,%d", n.Values[from], n.Values[from+1])
+				f.ReadOnly, f.TextValue = true, fmt.Sprintf("%d,%d", int32(n.Values[from]), int32(n.Values[from+1]))
 				f.Label = fmt.Sprintf(e.word("editor.node.followslabel"), f.Label, e.slotLabel(v.condition, opcode, command, from, types[from]))
 			}
 			s++
@@ -1372,7 +1373,7 @@ func (e *MapEditor) scriptValues(v scriptView) ([]InspectionFieldValue, error) {
 				return nil, fmt.Errorf("%s: %s", e.hostUTF8(f.Label), e.plainWord("editor.node.cell"))
 			}
 			for k, w := range []int64{x, y} {
-				if o.types[s+k] != v.node.Types[s+k] || int64(v.node.Values[s+k]) != w {
+				if o.types[s+k] != v.node.Types[s+k] || slotValue(o.types[s+k], v.node.Values[s+k]) != w {
 					values = append(values, InspectionFieldValue{Key: fmt.Sprintf("value%d", s+k), Value: w})
 				}
 			}
@@ -1439,7 +1440,7 @@ func (e *MapEditor) followValues(v scriptView) ([]InspectionFieldValue, error) {
 			return nil, fmt.Errorf("%s: %s", e.hostUTF8(o.fields[j].Label), e.plainWord("editor.node.cell"))
 		}
 		for k, w := range []int64{x, y} {
-			if o.types[s+k] != v.node.Types[s+k] || int64(v.node.Values[s+k]) != w {
+			if o.types[s+k] != v.node.Types[s+k] || slotValue(o.types[s+k], v.node.Values[s+k]) != w {
 				out = append(out, InspectionFieldValue{Key: fmt.Sprintf("value%d", s+k), Value: w})
 			}
 		}

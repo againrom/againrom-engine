@@ -61,6 +61,8 @@ type Camera struct {
 	// columns the player is looking at. The function is installed by the tier
 	// that owns that projection; camera remains geometry-agnostic.
 	verticalClamp func(viewMinX, viewMaxX float64) (minY, maxY float64)
+	// Overrun widens the clamp; only Hold and a copy of a camera set it.
+	Overrun Overrun
 }
 
 // New returns a camera over a Cols x Rows world at native zoom, positioned at the
@@ -230,6 +232,7 @@ func (c *Camera) SetMinimumZoom(z float64) {
 // SetZoom clamps to the camera's floor (ZoomMin by default) and ZoomMax.
 func (c *Camera) SetZoom(z float64) {
 	c.Zoom = math.Min(math.Max(z, c.zoomFloor()), ZoomMax)
+	c.Overrun = Overrun{}
 	c.Clamp()
 }
 
@@ -243,14 +246,14 @@ func (c *Camera) Clamp() {
 		minX, minY, maxX, maxY = c.clampRect[0], c.clampRect[1], c.clampRect[2], c.clampRect[3]
 	}
 	if c.cellClamp {
-		c.X = clampAxisBounds(c.X, minX, maxX, vw)
+		c.X = clampOverrun(c.X, minX, maxX, vw, c.Overrun.Left, c.Overrun.Right)
 		if vh <= maxY-minY {
 			vh = math.Floor(vh/CellSize) * CellSize
 		}
-		c.Y = clampAxisBounds(c.Y, minY, maxY, vh)
+		c.Y = clampOverrun(c.Y, minY, maxY, vh, c.Overrun.Top, c.Overrun.Bottom)
 		return
 	}
-	c.X = clampAxisBounds(c.X, minX, maxX, vw)
+	c.X = clampOverrun(c.X, minX, maxX, vw, c.Overrun.Left, c.Overrun.Right)
 	if c.verticalClamp != nil {
 		resolvedMin, resolvedMax := c.verticalClamp(c.X, c.X+vw)
 		if !math.IsNaN(resolvedMin) && !math.IsInf(resolvedMin, 0) &&
@@ -259,7 +262,33 @@ func (c *Camera) Clamp() {
 			minY, maxY = resolvedMin, resolvedMax
 		}
 	}
-	c.Y = clampAxisBounds(c.Y, minY, maxY, vh)
+	c.Y = clampOverrun(c.Y, minY, maxY, vh, c.Overrun.Top, c.Overrun.Bottom)
+}
+
+// Overrun is how far, in world pixels, the view may pass the position the
+// clamp alone allows, on each side. The zero value is the plain clamp.
+type Overrun struct{ Left, Top, Right, Bottom float64 }
+
+// Hold puts the view at x, y and widens the clamp just enough to keep it
+// there until the zoom changes: an edited map keeps its ground on screen.
+func (c *Camera) Hold(x, y float64) {
+	c.Overrun = Overrun{}
+	c.X, c.Y = x, y
+	c.Clamp()
+	c.Overrun = Overrun{Left: max(0, c.X-x), Top: max(0, c.Y-y), Right: max(0, x-c.X), Bottom: max(0, y-c.Y)}
+	c.X, c.Y = x, y
+	c.Clamp()
+}
+
+// clampOverrun is clampAxisBounds with the allowed positions widened by under
+// below them and by over above them.
+func clampOverrun(pos, lo, hi, view, under, over float64) float64 {
+	if under == 0 && over == 0 || math.IsNaN(pos) {
+		return clampAxisBounds(pos, lo, hi, view)
+	}
+	least := clampAxisBounds(math.Inf(-1), lo, hi, view) - under
+	most := clampAxisBounds(math.Inf(1), lo, hi, view) + over
+	return math.Min(math.Max(pos, least), most)
 }
 
 // clampAxis holds pos within [0, world-view], or centers the axis when the world
@@ -366,6 +395,7 @@ func (c *Camera) zoomAbout(sx, sy, target float64) {
 	z := c.zoom()
 	c.X = wx - sx/z
 	c.Y = wy - sy/z
+	c.Overrun = Overrun{}
 	c.Clamp()
 }
 

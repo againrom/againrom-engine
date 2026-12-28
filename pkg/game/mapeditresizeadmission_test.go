@@ -48,7 +48,7 @@ func TestResizeMapRefusesWhatTheAddRefusesOnTheNewRing(t *testing.T) {
 	if !refused.IsError {
 		t.Fatalf("a shrink that puts records on the ring answers %s", refused.Content[0].Text)
 	}
-	for _, name := range []string{"Unit 0 (42,42)", "Structure 0 (40,20)", "(44,30)"} {
+	for _, name := range []string{"unit 0 (42,42)", "structure 0 (40,20)", "(44,30)"} {
 		if !strings.Contains(refused.Content[0].Text, name) {
 			t.Fatalf("the refusal %q does not name %s", refused.Content[0].Text, name)
 		}
@@ -84,7 +84,7 @@ func TestResizeMapRefusesASecondGameStructureAtTheNewEdge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	name := fmt.Sprintf("Structure %d (20,20)", next.AddedRecord.Index)
+	name := fmt.Sprintf("structure %d (20,20)", next.AddedRecord.Index)
 	if _, _, err := host.ResizeMap(ui.MapResize{Width: 28, Height: 28}); err == nil || !strings.Contains(err.Error(), name) {
 		t.Fatalf("a shrink that puts the structure at the edge answers %v", err)
 	}
@@ -93,8 +93,8 @@ func TestResizeMapRefusesASecondGameStructureAtTheNewEdge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(resizeNames(rep.Removed), name) || host.model.Count(mapedit.KindStructure) >= structures {
-		t.Fatalf("crop removes %s", resizeNames(rep.Removed))
+	if !strings.Contains(host.resizeNames(rep.Removed), name) || host.model.Count(mapedit.KindStructure) >= structures {
+		t.Fatalf("crop removes %s", host.resizeNames(rep.Removed))
 	}
 }
 
