@@ -1200,6 +1200,10 @@ where the setting has one. The write takes effect at that event, so the next
 event already reads it. A wrong name, a value out of bounds or a bad answer
 drops both the write and the answer.
 
+In `on_cast`, the setting changes when the mage starts the chosen spell or
+when the rule passes with `None`. If the game refuses the choice or the
+mage cannot start the spell, the setting keeps its previous value.
+
 | Where | What happens to the values |
 |---|---|
 | Save and load | Kept, with changes that still wait. Such a save is a `.savx` |

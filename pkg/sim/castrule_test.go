@@ -227,20 +227,35 @@ func TestCastRuleRejectsUnlistedChange(t *testing.T) {
 		answer int64
 		start  bool
 		want   int32
+		after  func(*World)
+		reject string
 	}{
-		{"unlisted target", castAnswer(2, 999), false, 0},
-		{"unavailable lead", castAnswer(2, 3) | 1<<48, false, 0},
-		{"listed", castAnswer(2, 3), true, 1},
-		{"pass", 0, false, 1},
+		{"unlisted target", castAnswer(2, 999), false, 0, nil, "expected a listed spell and target"},
+		{"unavailable lead", castAnswer(2, 3) | 1<<48, false, 0, nil, "expected an offered lead"},
+		{"listed", castAnswer(2, 3), true, 1, nil, ""},
+		{"pass", 0, false, 1, nil, ""},
+		{"forecast limit", castAnswer(2, 3) | 1<<48, false, 0, func(w *World) {
+			w.effects = []cellEffect{{Spell: 2, Cells: make([]uint16, castVisits+1)}}
+		}, "cast visit limit"},
+		{"short of mana at start", castAnswer(2, 3), false, 0, func(w *World) { w.entities[0].Mana = 0 }, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := safeAreaWorld(t, true)
 			w.SetMainHeroes([]EntityID{1})
 			w.entities[0].AutoSpell = 0
-			castWithSetting(w, func(RuleEvent) int64 { return tc.answer })
+			castWithSetting(w, func(RuleEvent) int64 {
+				if tc.after != nil {
+					tc.after(w)
+				}
+				return tc.answer
+			})
+			var rejected string
+			d := w.Rules().Decision(ruleCasting)
+			d.Reject = func(_ RuleEvent, reason string) { rejected = reason }
+			w.SetRules(w.Rules().WithDecision(ruleCasting, d))
 			started := w.castByRule(0)
-			if started != tc.start || w.LiveValue(1, 0) != tc.want {
-				t.Fatalf("cast started %v, last %d, want %d", started, w.LiveValue(1, 0), tc.want)
+			if started != tc.start || w.LiveValue(1, 0) != tc.want || rejected != tc.reject {
+				t.Fatalf("cast started %v, last %d, want %d, rejection %q", started, w.LiveValue(1, 0), tc.want, rejected)
 			}
 		})
 	}

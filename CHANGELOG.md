@@ -71,6 +71,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Buildings numbered 32768 to 65535 now show the correct script number, work as victory targets and keep their script links when renumbered. In ROM2, deleting one also removes its spells and visit links.
 - [BASE] When a mod replaces a mission map for only some heroes, the campaign graph lets you open both maps and shows which heroes play each one.
 - [BASE] Shop scenarios pick the visible copy of an item after scrolling and tell a mod material from its base material.
+- [BASE] A mod that cycles through spells no longer skips a spell when the mage cannot start the chosen cast.
 
 ## 0.182.0
 
