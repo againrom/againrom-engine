@@ -308,6 +308,9 @@ func (a *App) headlessWindowFrame() (*image.RGBA, string, error) {
 	ox := (float64(win.X) - s*float64(native.Rect.Dx())) / 2
 	oy := (float64(win.Y) - s*float64(native.Rect.Dy())) / 2
 	filter := referenceFinalFrame(out, native, s, ox, oy, a.frameFilter())
+	if h, x, y := a.townModPicture(); h != nil {
+		referenceNearest(out, h.pic, s, x, y)
+	}
 	stage := fmt.Sprintf("stages: native %dx%d -> window %dx%d: %s x%.4f", native.Rect.Dx(), native.Rect.Dy(), win.X, win.Y, filter, s)
 	if note != "" {
 		stage = note + "; " + stage

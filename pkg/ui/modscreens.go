@@ -19,6 +19,7 @@ type modScreenState struct {
 	screens    []ModScreen
 	open       int
 	back       Screen
+	townPlace  string
 	returnRow  int
 	top        int
 	focus      *Picker
@@ -87,6 +88,9 @@ func (a *App) SetModScreens(screens []ModScreen, views ...modui.Entry) error {
 		screens = append([]ModScreen(nil), screens...)
 		for i := range views {
 			e := &views[i]
+			if modui.IsTownPlace(e.Place) && dynamic.town == nil {
+				dynamic.town = &townModButton{}
+			}
 			if e.Place == "hud" {
 				dynamic.hud = append(dynamic.hud, modHUDLine{entry: e})
 				continue
@@ -231,6 +235,10 @@ func (f *flow) openModGroup(i int, back Screen, row int, place string) {
 		m.dynamic.suspended = nil
 	}
 	m.back, m.returnRow, m.returnPage = back, row, f.menuPage
+	m.townPlace = ""
+	if back == ScreenTown || back == ScreenGameMenu && f.menuBack == ScreenTown && m.dynamic != nil {
+		m.townPlace = f.currentTownPlace()
+	}
 	m.list, m.entries = nil, nil
 	if i == len(m.screens) {
 		var rows []PickerRow
@@ -275,6 +283,7 @@ func (f *flow) closeModScreen() {
 	}
 	m.live = nil
 	back := m.back
+	m.townPlace = ""
 	f.menuPress.Clear()
 	f.settingsHold = settingsHold{}
 	m.open, m.top, m.lines, m.focus, m.list, m.entries = -1, 0, nil, nil, nil, nil
@@ -750,6 +759,21 @@ func init() {
 		Panel:    func(f *flow) (image.Rectangle, bool) { return f.modDialog().Rectangle, true },
 		Tip:      (*App).settingsTooltip,
 		Step: func(a *App, in *appInput, now time.Time) bool {
+			if a.flow.modUI.back == ScreenTown {
+				a.holdMapUnderCover(*in, now)
+				if a.flow.screen != ScreenMod {
+					return false
+				}
+				if a.flow.townModBlocked() {
+					a.flow.suspendModPage()
+					return false
+				}
+			}
+			if a.flow.modUI.townPlace != "" && a.flow.currentTownPlace() != a.flow.modUI.townPlace {
+				a.flow.modUI.list = nil
+				a.flow.closeModScreen()
+				return false
+			}
 			if a.flow.modUI.back == ScreenGameMenu {
 				a.holdMapUnderMenu(*in, now)
 			}

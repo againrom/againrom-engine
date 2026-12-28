@@ -177,8 +177,17 @@ func carryLiveEntry(c carrierTown) error {
 	return nil
 }
 
+func liveOption(s rules.LiveField, v int32) ui.LiveOption {
+	return ui.LiveOption{Mod: s.Mod, Key: s.Key, Label: s.Label, Choices: s.ChoiceLabels,
+		Boolean: s.Boolean, Min: int(s.Min), Max: int(s.Max), Default: int(s.Default), Value: int(v)}
+}
+
 func (f *FrontEnd) liveOptions(hero bool, actor uint32) []ui.LiveOption {
 	mw := f.live
+	return mw.liveOptions(hero, actor, func() bool { return f.live == mw })
+}
+
+func (mw *mapWorld) liveOptions(hero bool, actor uint32, active func() bool) []ui.LiveOption {
 	if mw == nil || mw.world == nil || len(mw.world.Rules().LiveFields()) == 0 {
 		return nil
 	}
@@ -201,12 +210,11 @@ func (f *FrontEnd) liveOptions(hero bool, actor uint32) []ui.LiveOption {
 		}
 		v := w.LiveValue(id, field)
 		cmd := order(v)
-		row := ui.LiveOption{Mod: s.Mod, Key: s.Key, Label: s.Label, Choices: s.ChoiceLabels,
-			Boolean: s.Boolean, Min: int(s.Min), Max: int(s.Max), Default: int(s.Default), Value: int(v)}
+		row := liveOption(s, v)
 		if w.MaySetLive(cmd) {
 			row.Set = func(n int) {
 				c := order(int32(n))
-				if f.live == mw && w.MaySetLive(c) {
+				if active() && w.MaySetLive(c) {
 					mw.pending = append(mw.pending, c)
 				}
 			}

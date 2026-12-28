@@ -34,7 +34,7 @@ func (mw *mapWorld) heroGear(e sim.Entity, k int) *modui.Gear {
 		return c.held
 	}
 	subject := mw.gearSubject(e, k)
-	next := &modui.Gear{Figure: subject.Figure, Items: mw.gearItems(subject), Book: mw.gearBook(e)}
+	next := &modui.Gear{Figure: subject.Figure, Items: c.gearItems(subject), Book: mw.gearBook(e)}
 	if flat := mw.unitPicture(e.ID, e.Class); flat != nil {
 		next.Figure = flat
 	}
@@ -80,13 +80,13 @@ func (mw *mapWorld) gearSubject(e sim.Entity, k int) ui.InventorySubject {
 }
 
 // gearItems is the worn slots in their order, then the pack in its order.
-func (mw *mapWorld) gearItems(s ui.InventorySubject) []modui.Cell {
+func (g *modGear) gearItems(s ui.InventorySubject) []modui.Cell {
 	var out []modui.Cell
 	add := func(c modui.Cell) {
 		if c.Icon == nil && len(c.Info) == 0 {
 			return
 		}
-		c.Name = mw.gameText(cmp.Or(c.Info...))
+		c.Name = g.gameText(cmp.Or(c.Info...))
 		out = append(out, c)
 	}
 	for i, info := range s.SlotInfo {
@@ -118,21 +118,25 @@ func (mw *mapWorld) gearBook(e sim.Entity) []modui.Cell {
 		rows = mw.spells().BookRows
 	}
 	book, _ := selectedSpellbook(mw.world.SpellGame(), mw.world.Rules(), []sim.Entity{e}, mw.world.Spells(), mw.spellNames, mw.view.Words(), mw.spellIcon, rows)
+	return mw.modGear.bookCells(book)
+}
+
+func (g *modGear) bookCells(book []ui.SpellEntry) []modui.Cell {
 	var out []modui.Cell
 	for _, s := range book {
 		if s.ID != 0 && !s.Unavailable {
-			out = append(out, modui.Cell{ID: int(s.ID), Name: mw.gameText(s.Name), Info: s.Info, Icon: s.Icon})
+			out = append(out, modui.Cell{ID: int(s.ID), Name: g.gameText(s.Name), Info: s.Info, Icon: s.Icon})
 		}
 	}
 	return out
 }
 
 // gameText is a text of the game's font as UTF-8, for a script.
-func (mw *mapWorld) gameText(s string) string {
-	if mw.modGear.text == nil {
+func (g *modGear) gameText(s string) string {
+	if g.text == nil {
 		return s
 	}
-	return mw.modGear.text(s)
+	return g.text(s)
 }
 
 // noteDroppedSettings says that an order of a live setting did not apply: the

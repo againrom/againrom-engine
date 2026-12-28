@@ -190,7 +190,7 @@ func init() {
 		List:   func(f *flow) *Picker { return f.townList },
 		Step: func(a *App, in *appInput, now time.Time) bool {
 			a.holdMapUnderCover(*in, now)
-			if a.flow.screen == ScreenTown {
+			if a.flow.screen == ScreenTown && !a.stepTownMods(*in) {
 				a.stepTownAt(*in, now)
 			}
 			return false

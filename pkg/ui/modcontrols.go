@@ -584,7 +584,22 @@ func (f *flow) suspendModPage() {
 func (f *flow) resumeModPage() bool {
 	d := f.modUI.dynamic
 	s := d.suspended
-	if s == nil || s.viewer == f.viewer && f.popupOpen() {
+	if s == nil {
+		return false
+	}
+	if s.state.back == ScreenTown {
+		if f.screen != ScreenTown {
+			d.suspended = nil
+			return false
+		}
+		if f.townModBlocked() {
+			return false
+		}
+		if f.currentTownPlace() != s.state.townPlace {
+			d.suspended = nil
+			return false
+		}
+	} else if s.viewer == f.viewer && f.popupOpen() {
 		return false
 	}
 	d.suspended = nil
@@ -609,6 +624,9 @@ func (f *flow) resumeModPage() bool {
 // modRoomless reports an entry of a map button the map has no room for now:
 // the game menu lists it.
 func (f *flow) modRoomless(e *modui.Entry) bool {
+	if e != nil && f.menuBack == ScreenTown && modui.IsTownPlace(e.Place) {
+		return e.Place == f.currentTownPlace()
+	}
 	if e == nil || f.viewer == nil || f.menuBack != ScreenMap || !slices.Contains(mapPlaces, e.Place) || e.Live && !f.liveEntryOpens(e.Place) {
 		return false
 	}

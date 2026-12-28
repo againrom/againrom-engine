@@ -45,7 +45,7 @@ func (f *flow) kitRow(set int) (KitRow, bool) {
 
 func (f *flow) orderKit(mod string, answer modui.Row) {
 	set := max(1, answer.Value)
-	if f.gameOptions.Kit == nil || !f.modUI.dynamic.view.HasHero {
+	if f.gameOptions.Kit == nil || !f.overMission() || !f.modUI.dynamic.view.HasHero {
 		return
 	}
 	row, ok := f.gameOptions.Kit(mod, f.modUI.dynamic.view.Hero.ID, set)

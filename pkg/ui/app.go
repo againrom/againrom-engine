@@ -1234,6 +1234,13 @@ func (a *App) dropWidgetLatches() {
 	f.modUI.press.Clear()
 	if f.modUI.dynamic != nil {
 		f.modUI.dynamic.overlay.press.Clear()
+		if s := f.modUI.dynamic.suspended; s != nil && s.state.back == ScreenTown && f.screen != ScreenTown {
+			f.modUI.dynamic.suspended = nil
+		}
+		if b := f.modUI.dynamic.town; b != nil {
+			b.press.Clear()
+			b.hover = false
+		}
 	}
 	if f.saveScreen != nil {
 		f.saveScreen.ui.press.Clear()
@@ -2895,7 +2902,7 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 			world.WorldMapMove(-worldMapList.Key)
 		case wheel > 0 || key > 0:
 			world.WorldMapMove(+worldMapList.Key)
-		case in.Enter, in.AnyKey && world.WorldMapView().AnyKeySkips:
+		case in.Enter, in.AnyKey && !in.Viewer.Alt && world.WorldMapView().AnyKeySkips:
 			a.flow.applyTownAction(world.WorldMapChoose())
 			a.syncViewerLayout()
 		case in.PrimaryPressed && a.hasTownCursor:

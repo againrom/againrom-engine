@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"againrom/pkg/mod"
+	"againrom/pkg/modui"
 	"againrom/pkg/rules"
 )
 
@@ -78,6 +79,13 @@ func TestTrainingAdmissionLimitsAndPrecedence(t *testing.T) {
 		d := res.Rules.Decision(rules.Training)
 		if d.Decide(rules.Event{Miss: true}, false) != 50 || d.Decide(rules.Event{}, false) != 17 {
 			t.Fatal("starter values", base)
+		}
+		if len(res.Views) != 1 || res.Views[0].Place != "town" {
+			t.Fatal("practice needs one town entry", base)
+		}
+		page, err := res.Views[0].Fill(modui.View{})
+		if err != nil || len(page.Children) != 2 || page.Children[0].Labels[0] != "50" || page.Children[1].Labels[0] != "17" {
+			t.Fatal("practice window", page, err)
 		}
 	}
 	files := func(script string) map[string]string {

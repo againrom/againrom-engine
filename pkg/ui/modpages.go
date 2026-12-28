@@ -39,6 +39,7 @@ type modPages struct {
 	hud     []modHUDLine
 	hidden  bool
 	overlay mapOverlay
+	town    *townModButton
 }
 
 func (v *Viewer) SetModSnapshot(read func(uint32, bool) (uint64, modui.Snapshot)) {
@@ -70,6 +71,9 @@ func (f *flow) liveEntryOpens(place string) bool {
 			return false
 		}
 		id = snap.Hero.ID
+	} else if f.menuBack == ScreenTown {
+		host, ok := f.town.(townModHost)
+		return ok && f.currentTownPlace() != "" && len(host.TownModOptions(false, 0)) != 0
 	} else if f.menuBack != ScreenMap {
 		return false
 	}
@@ -106,7 +110,7 @@ func (f *flow) startView(i int) {
 	}
 	f.refreshView()
 	if e := m.screens[i].Entry; e.Live && m.open == i {
-		m.live = &livePage{hero: e.Hero != "", actor: d.view.Hero.ID, drops: map[int]*dropdown{}}
+		m.live = &livePage{hero: e.Hero != "", drops: map[int]*dropdown{}}
 	}
 }
 
@@ -173,6 +177,14 @@ func (f *flow) refreshView() bool {
 	var snap modui.Snapshot
 	if f.overMission() {
 		tick, snap = f.viewer.pageSnapshot(d.view.Hero.ID, d.view.HasHero)
+	} else if host := f.townModHost(); host != nil {
+		if !d.changed && !missionShopOpen(f.town) {
+			return false
+		}
+		tick, snap = host.TownModSnapshot(e.Hero != "")
+		if d.view.HasHero && snap.Hero.ID != d.view.Hero.ID {
+			snap.HasHero = false
+		}
 	}
 	if !d.changed && tick == d.tick {
 		return false
@@ -186,7 +198,11 @@ func (f *flow) refreshView() bool {
 		opening := d.page.Kind == ""
 		f.closeModScreen()
 		if opening {
-			f.sayView(f.word("mods.need."+e.Hero), MessageWhite)
+			key := "mods.need." + e.Hero
+			if modui.IsTownPlace(e.Place) {
+				key = "mods.town." + e.Hero
+			}
+			f.sayView(f.word(key), MessageWhite)
 		}
 		return false
 	}

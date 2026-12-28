@@ -18,6 +18,7 @@ import (
 	"againrom/pkg/modrt"
 	"againrom/pkg/modui"
 	"againrom/pkg/render/frame"
+	"againrom/pkg/video"
 )
 
 func TestScriptAndFileShareRowsAndHits(t *testing.T) {
@@ -163,6 +164,179 @@ func pressHandSetRows(t *testing.T, base, lang string, size image.Point) {
 	}
 	if slices.Contains(pressed, "take1") || slices.Contains(pressed, "clear1") {
 		t.Fatal("a disabled button ran", pressed)
+	}
+}
+
+type modTownFixture struct {
+	fakeTownDialogue
+	place   string
+	value   int
+	waiting bool
+}
+
+func (t *modTownFixture) ModTurnWaiting() bool { return t.waiting }
+func (t *modTownFixture) ModPlace() string     { return t.place }
+func (t *modTownFixture) TownModSnapshot(hero bool) (uint64, modui.Snapshot) {
+	return 0, modui.Snapshot{HasHero: hero, Live: []int32{int32(t.value)}}
+}
+func (t *modTownFixture) TownModOptions(hero bool, _ uint32) []LiveOption {
+	if hero {
+		return nil
+	}
+	return []LiveOption{{Mod: "practice", Key: "show", Boolean: true, Max: 1, Value: t.value, Set: func(n int) { t.value = n }}}
+}
+
+func TestTownModButtonAndList(t *testing.T) {
+	a := newTestApp(t, appRows(3), okLoader(t))
+	town := &modTownFixture{}
+	a.SetTown(town)
+	f := a.flow
+	if !f.showTown("") {
+		t.Fatal("town")
+	}
+	var entries []modui.Entry
+	fills := 0
+	for _, place := range []string{"town", "shop", "tavern", "school", "world"} {
+		entries = append(entries, modui.Entry{Place: place, Mod: "practice", Name: place, Caption: "Practice", Fill: func(v modui.View) (modui.Row, error) {
+			fills++
+			return modui.Row{Kind: "window", Label: place, Children: []modui.Row{
+				{Kind: "value", Label: "Show", Labels: []string{fmt.Sprint(v.Live[0])}},
+				{Kind: "field", ID: "note", Label: "Note"},
+			}}, nil
+		}})
+	}
+	if err := a.SetModScreens(nil, entries...); err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		town.place = entry.Place
+		a.Layout(640, 480)
+		if !a.townModRect().Empty() {
+			t.Fatal("button over the picture")
+		}
+		if err := a.HeadlessKey("alt-m"); err != nil || a.Screen() != ScreenMod || f.modUI.list == nil || f.modUI.list.Len() != 1 {
+			t.Fatal("missing room list", entry.Place, err)
+		}
+		a.step(appInput{Enter: true}, atAt)
+		if f.modUI.dynamic.page.Label != entry.Place {
+			t.Fatal(entry.Place)
+		}
+		a.step(appInput{Escape: true}, atAt)
+		a.step(appInput{Escape: true}, atAt)
+		a.Layout(1600, 900)
+		h, x, y := a.townModPicture()
+		if h == nil || h.pic == nil || x < 1400 || x+float64(h.pic.Rect.Dx())*a.place.Scale() > 1600 {
+			t.Fatal("right margin", entry.Place, x)
+		}
+		if entry.Place == "town" {
+			wide, _, err := a.headlessWindowFrame()
+			if err != nil {
+				t.Fatal(err)
+			}
+			town.place = ""
+			plain, _, err := a.headlessWindowFrame()
+			if err != nil {
+				t.Fatal(err)
+			}
+			town.place = entry.Place
+			changed := false
+			for y := 0; y < wide.Rect.Dy(); y++ {
+				for x := 0; x < wide.Rect.Dx(); x++ {
+					if wide.RGBAAt(x, y) != plain.RGBAAt(x, y) {
+						if x < 1400 {
+							t.Fatal("covered room", x, y)
+						}
+						changed = true
+					}
+				}
+			}
+			if !changed {
+				t.Fatal("missing button")
+			}
+		}
+		before := fills
+		atTapPoint(a, int(x)+10, int(y)+10)
+		if a.Screen() != ScreenMod || f.modUI.list != nil || f.modUI.dynamic.page.Label != entry.Place || fills != before+1 {
+			t.Fatal("direct open", entry.Place, a.Screen())
+		}
+		if f.menuPlacement().backdrop != townBackdrop {
+			t.Fatal("lost room backdrop")
+		}
+		f.changeLive("practice", modui.Row{Kind: "set", ID: "show", Value: 1 - town.value})
+		a.step(appInput{}, atAt)
+		a.step(appInput{}, atAt)
+		if fills != before+2 || f.modUI.dynamic.page.Children[0].Labels[0] != fmt.Sprint(town.value) {
+			t.Fatal("stale setting or repeated fill", entry.Place)
+		}
+		town.pic = image.NewRGBA(image.Rect(0, 0, 320, 200))
+		a.step(appInput{}, atAt)
+		if a.Screen() != ScreenTown || f.modUI.dynamic.suspended == nil {
+			t.Fatal("dialogue did not take the window")
+		}
+		town.pic = nil
+		a.step(appInput{}, atAt)
+		if a.Screen() != ScreenMod || f.modUI.dynamic.page.Label != entry.Place {
+			t.Fatal("lost the room after dialogue")
+		}
+		if entry.Place == "tavern" {
+			a.step(appInput{Typed: "bow"}, atAt)
+			town.waiting, town.place = true, ""
+			a.step(appInput{}, atAt)
+			if a.Screen() != ScreenTown || f.modUI.dynamic.suspended == nil {
+				t.Fatal("network wait did not suspend the window")
+			}
+			a.step(appInput{AltLetter: 'M'}, atAt)
+			if a.Screen() != ScreenTown {
+				t.Fatal("window opened during network wait")
+			}
+			town.waiting, town.place = false, entry.Place
+			a.step(appInput{}, atAt)
+			if note := f.modUI.dynamic.fields["note"]; a.Screen() != ScreenMod || note == nil || note.state.Text != "bow" {
+				t.Fatal("lost the draft after network wait")
+			}
+		}
+		town.place = ""
+		a.step(appInput{}, atAt)
+		town.place = entry.Place
+		a.step(appInput{}, atAt)
+		if a.Screen() != ScreenTown || f.modUI.open != -1 {
+			t.Fatal("room exit", entry.Place)
+		}
+	}
+	town.pic = image.NewRGBA(image.Rect(0, 0, 320, 200))
+	if err := a.HeadlessKey("alt-m"); err != nil || a.Screen() != ScreenTown {
+		t.Fatal("dialogue", err)
+	}
+	town.pic = nil
+	town.place = "shop"
+	for _, screen := range []Screen{ScreenSave, ScreenLoad, ScreenTown} {
+		f.screen = screen
+		if screen == ScreenTown {
+			a.cutscene = new(video.Player)
+		}
+		if h, _, _ := a.townModPicture(); h != nil || a.stepTownMods(appInput{AltLetter: 'M'}) {
+			t.Fatal("covered button", screen)
+		}
+		a.cutscene = nil
+	}
+	f.openGameMenu(ScreenTown)
+	if ids := f.modScreenIndexes(true); !slices.Equal(ids, []int{1}) {
+		t.Fatal("other rooms in menu", ids)
+	}
+	f.closeGameMenu()
+	mage := entries[1]
+	mage.Hero = "mage"
+	if err := a.SetModScreens(nil, mage); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.HeadlessKey("alt-m"); err != nil || a.Screen() != ScreenTown || f.msg != f.menuWord("mods.town.mage") {
+		t.Fatal("mage requirement in the shop", err, f.msg)
+	}
+	if err := a.SetModScreens(nil, entries[1], entries[1]); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.HeadlessKey("alt-m"); err != nil || f.modUI.list == nil || f.modUI.list.Len() != 2 {
+		t.Fatal("shared button", err)
 	}
 }
 

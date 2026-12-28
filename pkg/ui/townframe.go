@@ -252,6 +252,16 @@ func (a *App) layerTownToWindow(screen *ebiten.Image, f *townWindowPass) {
 			&a.settledBuf, &a.settledTex, &a.textSettleFallbacks)
 		a.textKept = len(capturedText)
 		drawFinalFrame(screen, present, &op, &townCompositeSharpBuf, a.frameFilter())
+		if h, x, y := a.townModPicture(); h != nil {
+			if h.fresh {
+				uploadLayerImage(&h.img, h.pic)
+				h.fresh = false
+			}
+			var button ebiten.DrawImageOptions
+			button.GeoM.Scale(a.place.Scale(), a.place.Scale())
+			button.GeoM.Translate(x, y)
+			screen.DrawImage(h.img, &button)
+		}
 		if len(capturedText) > 0 {
 			a.textOverlay.draw(screen, capturedText, a.place.Scale(), ox, oy)
 		}

@@ -131,6 +131,9 @@
 "mods.need.any" = "Select one hero first"
 "mods.need.fighter" = "Select one fighter first"
 "mods.need.mage" = "Select one mage first"
+"mods.town.any" = "This window requires a hero"
+"mods.town.fighter" = "This window requires a fighter"
+"mods.town.mage" = "This window requires a mage"
 "speed.paused" = "PAUSED"
 
 # Tooltip delay row: the game menu's label, the Game Options page's label.

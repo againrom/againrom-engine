@@ -113,6 +113,10 @@ func (f *flow) openCover(kind CoverKind, back Screen) bool {
 // closeCover drops the showing screen and returns to its back screen.
 func (f *flow) closeCover() {
 	row := &coverRows[f.cover.kind]
+	if f.screen == ScreenMod && f.modUI.back == row.shows {
+		f.modUI.list = nil
+		f.closeModScreen()
+	}
 	row.release(f)
 	f.cover.up = false
 	if f.screen == row.shows {
@@ -136,7 +140,7 @@ func (f *flow) settleCover() {
 // it, over back.
 func (f *flow) coverHoldsMap(back Screen) bool {
 	row := &coverRows[f.cover.kind]
-	return f.cover.up && f.screen == row.shows && f.cover.back == back && row.holdsMap(f)
+	return f.cover.up && (f.screen == row.shows || f.screen == ScreenMod && f.modUI.back == row.shows) && f.cover.back == back && row.holdsMap(f)
 }
 
 // holdMapUnderCover steps the map under the showing screen when its row says so.

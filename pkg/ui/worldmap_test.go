@@ -367,9 +367,13 @@ func TestApplicationDrivesAndDrawsTheWorldMapThroughTown(t *testing.T) {
 			t.Fatalf("any key skips %v: %d chooses", skips, town.chooses)
 		}
 	}
+	step(appInput{AnyKey: true, Viewer: Input{Alt: true}})
+	if town.chooses != 2 {
+		t.Fatalf("Alt before M changed the choice count to %d", town.chooses)
+	}
 	a.canvas = ebiten.NewImage(frame.W, frame.H)
 	a.drawTown()
-	if len(town.hovers) != 7 {
+	if len(town.hovers) != 8 {
 		t.Fatalf("hover updates = %d, want one per driven frame", len(town.hovers))
 	}
 }

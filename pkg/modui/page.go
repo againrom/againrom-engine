@@ -7,6 +7,21 @@ import (
 	"againrom/pkg/rules"
 )
 
+var townPlaces = map[string]string{
+	"square": "town", "shop": "shop", "tavern": "tavern", "inn": "tavern", "school": "school", "world": "world",
+}
+
+func TownPlace(room string) string { return townPlaces[room] }
+
+func IsTownPlace(place string) bool {
+	for _, name := range townPlaces {
+		if name == place {
+			return true
+		}
+	}
+	return false
+}
+
 type Snapshot struct {
 	// HasHero, not a nonzero number, says Hero is there.
 	Hero          rules.Unit

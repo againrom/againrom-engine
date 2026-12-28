@@ -19,14 +19,28 @@ type LiveOption struct {
 
 type livePage struct {
 	hero  bool
-	actor uint32
 	top   int
 	drops map[int]*dropdown
 }
 
 func (f *flow) pageOptions(hero bool) []LiveOption {
 	view := f.modUI.dynamic.view
-	if f.gameOptions.Live == nil || !f.overMission() || hero && !view.HasHero {
+	if hero && !view.HasHero {
+		return nil
+	}
+	if host := f.townModHost(); host != nil {
+		rows := host.TownModOptions(hero, view.Hero.ID)
+		for i := range rows {
+			if set := rows[i].Set; set != nil {
+				rows[i].Set = func(n int) {
+					set(n)
+					f.modUI.dynamic.changed = true
+				}
+			}
+		}
+		return rows
+	}
+	if f.gameOptions.Live == nil || !f.overMission() {
 		return nil
 	}
 	if !hero {
@@ -117,7 +131,7 @@ func (a *App) liveControl(o LiveOption, label string, r image.Rectangle, at int)
 
 func (a *App) liveRows(page *livePage, g dialogGeometry, close settingsControl) []settingsControl {
 	f := a.flow
-	opts := f.gameOptions.Live(page.hero, page.actor)
+	opts := f.pageOptions(page.hero)
 	const count = 5
 	if len(opts) == 0 {
 		return []settingsControl{close}

@@ -22,6 +22,8 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [BASE] Open mod windows in town, shops, taverns and schools with Alt+M or the button beside the picture. On the world map Alt+M keeps your place in the briefing or journey. Settings carry into the next mission.
+- [BASE] Mod windows in a shop or inn return with your typed text after a network wait.
 - [ROM1] Click the briefing scroll itself to start the mission. The party shield appears only at the start of a road, including in the editor preview.
 - [BASE] Raising a ghost from a corpse no longer turns an unrelated unit hostile, or blames your healer or anyone else for striking it.
 - [ROM2] After saving and loading in a mission, a hero who had walked somewhere, to pick a thing up for one, now goes on exactly as if the game had never been loaded.

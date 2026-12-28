@@ -136,7 +136,12 @@ func (s *scriptLimits) addPage(name string, a starlark.Tuple, kw []starlark.Tupl
 			}
 		case "game", "panel", "hero", "inventory", "book":
 		default:
-			return nil, fmt.Errorf("unknown place %q", e.Place)
+			if !modui.IsTownPlace(e.Place) {
+				return nil, fmt.Errorf("unknown place %q", e.Place)
+			}
+			if e.Key {
+				return nil, fmt.Errorf("%s takes no key", e.Place)
+			}
 		}
 		if hero != starlark.None {
 			e.Hero, _ = starlark.AsString(hero)
@@ -155,7 +160,9 @@ func (s *scriptLimits) addPage(name string, a starlark.Tuple, kw []starlark.Tupl
 		if p.entry.Place != "hud" {
 			n++
 		}
-		if p.entry.Name == e.Name || e.Place == "hud" && p.entry.Place == "hud" {
+		reuse := p.fn == r.fn && p.entry.Place != e.Place && e.Place != "hud" && p.entry.Place != "hud" &&
+			(modui.IsTownPlace(p.entry.Place) || modui.IsTownPlace(e.Place))
+		if p.entry.Name == e.Name && !reuse || e.Place == "hud" && p.entry.Place == "hud" {
 			return nil, errors.New("duplicate fill or HUD")
 		}
 	}

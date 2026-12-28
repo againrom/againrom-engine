@@ -922,8 +922,9 @@ ui.entry("panel", "Hunt", hunt)
 
 Put this in `main.star` with `api = 2` in the manifest. Both games show
 a button by the command panel. A shared button opens a scrolling list in
-mod order, then by function name. Use a different named function for
-each entry. Use `tr("Hunt", "Охота")` wherever a label is expected.
+mod order, then by function name. Reuse a mission window in town with
+`ui.entry("town", "Hunt", hunt)`. Give each window at one place its own
+named function. Use `tr("Hunt", "Охота")` wherever a label is expected.
 
 | Call at the top level of the main file | Effect |
 |---|---|
@@ -938,13 +939,41 @@ each entry. Use `tr("Hunt", "Охота")` wherever a label is expected.
 | `"panel"` | Beside the command panel |
 | `"hero"` | Beside the selected hero's card |
 | `"inventory"`, `"book"` | Above the open strips |
+| `"town"` | Town square in either game |
+| `"shop"` | Shop in either game |
+| `"tavern"` | Tavern or inn, including an inn on a mission map |
+| `"school"` | School in the first game |
+| `"world"` | World map in either game |
 
-Except on main and settings, add `key=True` to offer a shortcut in
+In the last five places, press Alt+M or use the button beside the lower
+right corner of the picture. A long caption becomes Mods with no tooltip.
+If the margin is too narrow, as at 640×480, 800×600 and 1024×768, there
+is no button. Alt+M opens the Mods list for that place. Only on the square
+can you also reach these entries through the town menu. In the other four
+places Escape takes you back. On the world map, pressing Alt before M
+will neither start a mission nor start or skip a journey.
+The [practice](examples/practice/) button shows both training percentages.
+
+On game, panel, hero, inventory and book, add `key=True` to offer a shortcut in
 Keys. It starts unassigned. Taking a key moves it from its previous
 action. Defaults clears the assignment. Keys belong to the player's
 profile for that game. The shortcut works on the map even with the strip hidden.
 
-Use `hero="any"`, `"fighter"` or `"mage"` on the same mission entries
+In town and on the world map, `hero="any"`, `"fighter"` or `"mage"`
+binds the starting hero. The hero, items and book are read-only.
+Changes to live settings take effect immediately and travel with the
+campaign save into the next mission. A shop or inn on a mission map uses
+the local player's first main hero and the mission's orders. Only the host
+can change shared settings there. A network wait hides the window and
+blocks entry. When play resumes in the same room, the window returns with
+the text you typed. Leaving closes it.
+
+The hero is fixed in these places. If the hero does not match the filter,
+the game says which hero the window requires. Weapon set rows are hidden
+and `ui.swap()` and `ui.take()` do nothing, including in shops and inns
+on a mission map.
+
+Use the same hero filter on mission entries
 to require one selected party hero of your own. Without one the game
 asks the player to select a hero. The page follows that
 hero until closed or the hero is lost. A map line follows the selection.
@@ -955,7 +984,7 @@ individual lines for this run. The lines take no clicks.
 | Read in the fill function | Meaning |
 |---|---|
 | `v.place` | Entry place, or `"hud"` for a map line |
-| `v.settings.name` | This mod's starter or [live](#settings-that-change-in-play) value. Outside a mission a live one is its `default`. A hero's setting is `None` while `v.hero` is |
+| `v.settings.name` | This mod's starter or [live](#settings-that-change-in-play) value in the mission or campaign. The main menu uses defaults for live values. A hero's setting is `None` while `v.hero` is |
 | `v.kills` | Monsters credited to this player in the mission, zero outside a mission |
 | `v.hero` | Bound hero or `None`. Read `id`, `hp`, `max_hp` and `mana` on a hero. |
 | `v.local.get("choice", 0)` | Local list selection or tab by control ID, counting from zero, or the committed text of a `ui.field` |
@@ -1024,7 +1053,7 @@ the allowed range shown until the player corrects or cancels the edit.
 
 A check box or slider takes its caption, bounds and `id` from the
 setting, so use each once per window. A hero's setting needs an entry
-with `hero`. These controls, `ui.set` and `ui.reset` send the same change
+with `hero`. In a mission these controls, `ui.set` and `ui.reset` send the same change
 as the page of settings: it waits with `...` for the next step of the
 game, only the host changes a shared value, and a setting with
 `editable = false` is refused. Pages change play in no other way.
@@ -1032,9 +1061,9 @@ An order the game cannot apply when
 its step comes leaves the old value and says so.
 A map button adds no pause. A window opened in a menu keeps its pause.
 A dialogue or an outcome hides a window on the map and gives it back
-afterwards, unless the mission or the hero is gone. A button with no
-room on the screen is listed under Mods in the in-game menu. A button
-that shows Mods for a long caption has the whole caption as its hint.
+afterwards, unless the mission or the hero is gone. A map button with no
+room on the screen is listed under Mods in the in-game menu. On the mission
+map, hover over a shortened Mods button to read the full caption.
 
 The game calls the fill function on opening, after local changes and
 once per tick if the visible values change. Use at most 16 entries per

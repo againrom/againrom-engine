@@ -54,6 +54,7 @@ const (
 const (
 	menuArtBackdrop menuBackdrop = iota
 	noBackdrop
+	townBackdrop
 )
 
 const (
@@ -172,6 +173,12 @@ func (u menuUnderlay) drawOver(f *flow, draw func()) {
 // paint composes the menu art over dst; a window over the mission keeps its
 // transparent backing.
 func (b menuBackdrop) paint(a *App, dst *image.RGBA) {
+	if b == townBackdrop {
+		if room, err := a.composeTownRoom(); err == nil && room != nil {
+			draw.Draw(dst, dst.Bounds(), room, image.Point{}, draw.Src)
+		}
+		return
+	}
 	if b == menuArtBackdrop && a.assets != nil {
 		draw.Draw(dst, dst.Bounds(), a.assets.Compose(a.sel.State()), image.Point{}, draw.Src)
 	}
@@ -268,6 +275,9 @@ func (f *flow) menuPlacement() menuWindowPlacement {
 	}
 	if f.menuBack != ScreenMap || !f.menuWindowShown() {
 		pl.menuWindowHost = wideFrameHost
+	}
+	if f.screen == ScreenMod && f.modUI.townPlace != "" {
+		pl.backdrop = townBackdrop
 	}
 	if f.pages.menu.TownRootPanel != (image.Rectangle{}) && f.menuPageRow().root {
 		pl.town = f.pages.menu.TownRootPanel.Size()

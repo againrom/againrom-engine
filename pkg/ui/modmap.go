@@ -253,14 +253,17 @@ func (a *App) modHUD(v *Viewer) (*image.RGBA, image.Point, bool) {
 	key := modHUDKey{lines: lines, bounds: bounds, width: width}
 	for _, c := range w.Controls {
 		rect := c.Rect.Sub(bounds.Min)
-		label, _, _ := a.modButtonCaption(mapPlaces[c.ID-1], c.Rect)
-		over := o.hover == c.ID
-		key.buttons = append(key.buttons, pushButton{Rect: rect, Label: f.menuText(label), Literal: true, Hover: over, Inside: over, Pressed: o.press.Pressed(c.ID)})
+		key.buttons = append(key.buttons, a.modPushButton(mapPlaces[c.ID-1], rect, o.hover == c.ID, o.press.Pressed(c.ID)))
 	}
 	if len(lines) > 0 {
 		key.at = image.Pt(4, y).Sub(bounds.Min)
 	}
 	return o.hud.present(key, recorded(func() *image.RGBA { return a.modHUDPicture(key) })), bounds.Min, true
+}
+
+func (a *App) modPushButton(place string, rect image.Rectangle, over, pressed bool) pushButton {
+	label, _, _ := a.modButtonCaption(place, rect)
+	return pushButton{Rect: rect, Label: a.flow.menuText(label), Literal: true, Hover: over, Inside: over, Pressed: pressed}
 }
 
 func (a *App) modHUDPicture(key modHUDKey) *image.RGBA {

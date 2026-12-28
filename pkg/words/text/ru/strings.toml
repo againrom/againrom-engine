@@ -128,6 +128,9 @@
 "mods.need.any" = "Сначала выберите одного героя"
 "mods.need.fighter" = "Сначала выберите одного воина"
 "mods.need.mage" = "Сначала выберите одного мага"
+"mods.town.any" = "Для этого окна нужен герой"
+"mods.town.fighter" = "Это окно доступно только воину"
+"mods.town.mage" = "Это окно доступно только магу"
 "speed.paused" = "ПАУЗА"
 
 # Tooltip delay row: the game menu's label, the Game Options page's label.

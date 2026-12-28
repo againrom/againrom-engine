@@ -248,6 +248,83 @@ ui.entry("panel", "Hunt", page, hero="any")
 	}
 }
 
+func TestTownModPlacesReadCampaignHero(t *testing.T) {
+	script := `def card(v):
+    return ui.window(v.place, ui.hero(v.hero), ui.value("Items", len(v.items)), ui.value("Spells", len(v.book)), ui.slider("credit"))
+`
+	for _, place := range []string{"panel", "town", "shop", "tavern", "school", "world"} {
+		script += "ui.entry('" + place + "', 'Card', card, hero='any')\n"
+	}
+	settings := "[credit]\nscope='hero'\ntype='int'\nmin=0\nmax=10\ndefault=3\n"
+	for _, base := range []string{"rom1-en", "rom2-ru"} {
+		r, err := modrt.Load(liveMod(t, settings, script), base, nil, modrt.Options{})
+		if err != nil {
+			t.Fatal(base, err)
+		}
+		var f *FrontEnd
+		var room *townScreen
+		places := []string{"square", "shop", "tavern", "school", "gates"}
+		if base == "rom1-en" {
+			f = livePracticeFront(t, r)
+			f.Carried = f.ChargenParty(ui.ChargenResult{Name: "Practice", Choices: []int{0, 0, 0}, Stats: []int{31, 27, 24, 29}})
+			p := make([]int32, mod.SpellColumns)
+			p[1], p[2], p[4], p[6], p[8], p[16], p[17] = 1, 1, 1, 12, 1, 4, 8
+			f.Table.Spells = dbCollection{{}, {name: "Dart", params: p}}
+			f.Carried[0].KnownSpells, f.Carried[0].Book = 1<<1, sim.Spellbook{State: sim.BookLegacy}
+			f.Town.gold = 17
+			room = f.TownScreen().(*townScreen)
+		} else {
+			f, _, room, _ = secondBagFront(t, secondBagSample())
+			if err := f.SetMods(r.Rules, r.Set, false); err != nil {
+				t.Fatal(err)
+			}
+			places = []string{"square", "shop", "inn", "gates"}
+		}
+		for i, name := range places {
+			if name == "gates" && base == "rom2-ru" {
+				room.campaignTown().setRoom("square")
+				leaveSecondTown(t, room)
+			} else {
+				room.campaignTown().setRoom(name)
+			}
+			want := map[string]string{"square": "town", "shop": "shop", "tavern": "tavern", "school": "school", "inn": "tavern", "gates": "world"}[name]
+			if room.ModPlace() != want {
+				t.Fatal(base, name, room.ModPlace())
+			}
+			_, snap := room.TownModSnapshot(true)
+			if !snap.HasHero || snap.Gear == nil || len(snap.Gear.Items) == 0 || len(snap.Live) != 1 || snap.Live[0] != int32(3+i) {
+				t.Fatal(base, name, snap)
+			}
+			if base == "rom1-en" {
+				last := snap.Gear.Items[len(snap.Gear.Items)-1]
+				if len(snap.Gear.Book) != 1 || snap.Gear.Book[0].ID != 1 || !last.Purse || last.Balance != 17 {
+					t.Fatal("hero book and purse", snap.Gear)
+				}
+			}
+			at := slices.IndexFunc(r.Views, func(e modui.Entry) bool { return e.Place == want })
+			if at < 0 {
+				t.Fatal("missing entry", want)
+			}
+			row, err := r.Views[at].Fill(modui.View{Snapshot: snap})
+			if err != nil || row.Label != want || len(row.Children) != 4 || row.Children[1].Labels[0] != strconv.Itoa(len(snap.Gear.Items)) || row.Children[2].Labels[0] != strconv.Itoa(len(snap.Gear.Book)) {
+				t.Fatal(base, name, row, err)
+			}
+			opt := room.TownModOptions(true, snap.Hero.ID)[0]
+			opt.Set(4 + i)
+			opt.Set(11)
+			if name == "gates" {
+				opt.Set(opt.Default)
+				if len(f.Town.liveEntry) != 0 {
+					t.Fatal("reset retained an override")
+				}
+			}
+		}
+	}
+	if _, err := modrt.Load(liveMod(t, settings, script+"ui.entry('town','Card',card,key=True)\n"), "rom1-en", nil, modrt.Options{}); err == nil || !strings.Contains(err.Error(), "takes no key") {
+		t.Fatal("town key", err)
+	}
+}
+
 func TestATownSaveKeepsLiveChoicesByTheirKeys(t *testing.T) {
 	setting := func(key, scope, rest string) string {
 		return "[" + key + "]\nscope='" + scope + "'\n" + rest + "\n"
@@ -277,6 +354,13 @@ func TestATownSaveKeepsLiveChoicesByTheirKeys(t *testing.T) {
 	}
 	f.endLive()
 	f.Town.open = true
+	room := f.TownScreen().(*townScreen)
+	_, view := room.TownModSnapshot(true)
+	if !view.HasHero || view.Live[2] != 2 || view.Live[3] != 4 {
+		t.Fatal("town did not read the mission", view)
+	}
+	room.TownModOptions(true, view.Hero.ID)[1].Set(1)
+	room.TownModOptions(false, 0)[1].Set(7)
 	raw := globalsSave(t, f, false)
 	cold := livePracticeFront(t, load("choices=['a','c','d']\ndefault='a'", "type='bool'\ndefault=false", "choices=['off','quarter','half','full']\ndefault='off'"))
 	if _, town, err := cold.RestoreOriginal(raw); err != nil || !town {
@@ -286,7 +370,7 @@ func TestATownSaveKeepsLiveChoicesByTheirKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	w, hero := cold.live.world, cold.live.mission.ids[0]
-	for field, want := range []int32{0, 0, 3, 4} {
+	for field, want := range []int32{0, 0, 2, 7} {
 		if got := w.LiveValue(hero, int32(field)); got != want {
 			t.Errorf("%s is %d after the edit of the mod, want %d", w.Rules().LiveFields()[field].Key, got, want)
 		}
@@ -300,7 +384,29 @@ func TestLiveOrdersAgreeAcrossPeersAndJoin(t *testing.T) {
 		mw.world.SetRules(r.Rules)
 		mw.world.SetMainHeroes([]sim.EntityID{0, 2})
 	}
-	a.pending = []sim.Command{sim.SetModSetting(a.localSlot, 2, 1), sim.SetHeroSetting(a.localSlot, 0, 0, 30), sim.SetHeroSetting(a.localSlot, 0, 0, 45)}
+	for _, mw := range []*mapWorld{a, b} {
+		_, _, room := secondNewGameOnBoundScreen(t)
+		room.visit = &missionShopVisit{live: mw, owner: mw.localSlot, room: "inn"}
+		if room.ModPlace() != "tavern" {
+			t.Fatal("missing local inn", mw.localSlot)
+		}
+		shared := room.TownModOptions(false, 0)
+		if len(shared) != 1 || (shared[0].Set != nil) != (mw == a) {
+			t.Fatal("shared control", mw.localSlot)
+		}
+		mw.lockstep.waitingForTurn = true
+		if !room.ModTurnWaiting() || room.ModPlace() != "" {
+			t.Fatal("window during wait")
+		}
+		mw.lockstep.waitingForTurn = false
+		if room.ModTurnWaiting() || room.ModPlace() != "tavern" {
+			t.Fatal("inn unavailable after wait")
+		}
+		if mw == a {
+			shared[0].Set(1)
+		}
+	}
+	a.pending = append(a.pending, sim.SetHeroSetting(a.localSlot, 0, 0, 30), sim.SetHeroSetting(a.localSlot, 0, 0, 45))
 	b.pending = []sim.Command{sim.SetModSetting(b.localSlot, 2, 0), sim.SetHeroSetting(b.localSlot, 0, 0, 70), sim.SetHeroSetting(b.localSlot, 2, 0, 99), sim.SetHeroSetting(b.localSlot, 2, 1, 0)}
 	lockstepAdvancePair(t, a, b, LockstepCommandDelay+2)
 	w := a.world

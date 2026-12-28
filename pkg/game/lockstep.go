@@ -399,7 +399,8 @@ type turnSchedule struct {
 	stands time.Time
 	stood  time.Duration
 	// waitLine is when the player is told next that the turns stand.
-	waitLine time.Time
+	waitLine       time.Time
+	waitingForTurn bool
 }
 
 func newTurnSchedule(localSlot uint32, players []uint32, transport TurnTransport, gen ...uint32) (*turnSchedule, error) {
@@ -805,9 +806,11 @@ func (mw *mapWorld) tellWait(now time.Time, ran bool) {
 	switch {
 	case ran || s.end != SessionPlaying || mw.view == nil:
 		s.waitLine = time.Time{}
+		s.waitingForTurn = false
 	case s.waitLine.IsZero():
 		s.waitLine = now.Add(netWaitLine)
 	case !now.Before(s.waitLine):
+		s.waitingForTurn = true
 		s.waitLine = now.Add(sessionNoticeLife)
 		mw.view.PostEngineMessage(mw.view.Words().Engine.Text("session.net.waits"), ui.MessageGrey, sessionNoticeLife)
 	}
