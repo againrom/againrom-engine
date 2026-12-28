@@ -703,7 +703,7 @@ func (w *World) walkUnit(scratch *routeScratch, i int, retreatHold bool) (cellHe
 		return false
 	}
 
-	if e.Walk.Waited {
+	if e.Walk.Waited || e.PendingOrder.Kind == PendingCollect && e.Stall != 0 {
 		return false // Until the Group pass sends the walk again (endBlockedWaits).
 	}
 
@@ -849,6 +849,12 @@ func (w *World) walkUnit(scratch *routeScratch, i int, retreatHold bool) (cellHe
 			// Any other walk with no victim ends refused at the sixteenth
 			// stalled pass (answerRefusedWalk).
 			e.Stall++
+			if e.PendingOrder.Collect && e.Stall >= stallLimit/2 && e.Stall < stallLimit && w.collectCrowded(i) {
+				w.routes[i] = nil
+				e.Walk = WalkRefresh{}
+				w.awaitCollectPass(i, e.PendingOrder)
+				return false
+			}
 			if e.Stall >= stallLimit && w.keepsBlockedWalk(i) {
 				e.Stall = 0
 				return false

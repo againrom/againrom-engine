@@ -22,15 +22,13 @@ type SackDocuments struct {
 // taker, the sack, each holder's pack before and after the take (the taker,
 // then the documents' holder when he is another actor), and the local
 // player's purse before and after, the pairs a script grant reports too.
-// Order is the command a driver queues for SackPickupOrder, and for any
-// outcome when Next is set: the collect order's next search.
+// Order holds a deferred underfoot take or the missing sack's command.
 type SackPickup struct {
 	Taker   EntityID
 	Sack    Sack
 	Holders []ItemGrant
 	Purse   PurseCredit
 	Order   Command
-	Next    bool
 }
 
 // pickupCollects is the Spell operand of CollectPickUp; pickupStoresIndex is
@@ -40,6 +38,7 @@ const (
 	pickupCollects    uint16 = 1
 	pickupStoresIndex uint16 = 2
 	pickupCollectsOn  uint16 = 3
+	pickupWaits       uint16 = 4
 )
 
 // SackPickupOutcome is how one pickup call ended.
@@ -67,7 +66,7 @@ const (
 // which the driver queues beside any physical progress (AI-356) and the World
 // stores for the group pass (storeOrder).
 func (w *World) OrderSackPickup(taker EntityID, at CellPoint) (order Command, ok bool) {
-	if _, sack := w.groundSackAt(at.X, at.Y); !sack {
+	if !w.sackAt(at.X, at.Y) {
 		return order, false
 	}
 	if i := indexOfEntity(w.entities, taker); i < 0 || !w.entities[i].Alive() || w.entities[i].OffMap {
@@ -88,51 +87,17 @@ func (w *World) OrderMapPickup(taker EntityID, at CellPoint, packIndex uint32) (
 	return order, ok
 }
 
-// OrderSackCollect plans one hero's collect key through the pickup admission:
-// the collect pickup of the found sack; refused when the search finds none.
-// afterCollect has it called again after each take. The centre takes
-// the sack test alone; a ring cell also needs its footprint square clear of
-// the taker's move-kind plane-two bits (R2-ENGINE-3011).
+// OrderSackCollect returns the pickup part of a single hero's press.
 func (w *World) OrderSackCollect(taker EntityID) (order Command, ok bool) {
-	e, ok := w.collectTaker(taker)
-	if !ok {
-		return order, false
-	}
-	accept := func(at CellPoint) bool {
-		_, ok := w.OrderSackPickup(taker, at)
-		return ok && !w.restingRune(e.Owner, at)
-	}
-	if at := (CellPoint{X: e.X, Y: e.Y}); accept(at) {
-		return CollectPickUp(taker, at), true
-	}
-	probe := func(x, y int64) bool {
-		if x < 0 || y < 0 || x >= int64(w.bounds.Width) || y >= int64(w.bounds.Height) {
-			return false
-		}
-		if !w.terrainOpenFootprint(e, int32(x), int32(y), secondMoveKindMasks[e.Domain]) {
-			return false
-		}
-		at := CellPoint{X: int32(x), Y: int32(y)}
-		accepted := accept(at)
-		if accepted {
-			order = CollectPickUp(taker, at)
-		}
-		return accepted
-	}
-	if walkCellRings(cellOf(&e), int64(e.SightWord(e.Humanoid)>>8), cellRingWalk{firstStep: true}, probe) {
-		return order, true
+	orders := w.CollectOrders([]EntityID{taker}, nil, false)
+	if len(orders) != 0 && orders[0].Kind == KindPickUp {
+		return orders[0], true
 	}
 	return order, false
 }
 
 // collectHeroType is the collect member test's type outside the persist band.
 const collectHeroType = PersistLow - 1
-
-// SackCollector reports whether taker passes the collect key's member test.
-func (w *World) SackCollector(taker EntityID) bool {
-	_, ok := w.collectTaker(taker)
-	return ok
-}
 
 // collectTaker is the collect key's member test: a living hero of a human
 // player on the map. The hero types of
@@ -193,7 +158,7 @@ func (w *World) SetSackDocuments(docs SackDocuments) { w.sackDocuments = docs }
 // action 2, which keeps the order for one step; only then does he look for a
 // victim (AI-645, AI-1092, R2-ENGINE-7566). It reports a step spent on the
 // pickup.
-func (w *World) stepSackPickup(i int, obs *castObs) (completed bool) {
+func (w *World) stepSackPickup(i int, scratch *routeScratch, obs *castObs) (completed bool) {
 	e := w.entities[i]
 	if e.PendingOrder.Kind != PendingPickup && e.PendingOrder.Kind != PendingCollect {
 		return completed
@@ -207,18 +172,43 @@ func (w *World) stepSackPickup(i int, obs *castObs) (completed bool) {
 	}
 	if e.PendingOrder.Kind == PendingCollect {
 		if tickClocks[w.game.tickClock].scriptPassStep(w) {
-			w.cancelSackPickup(e.ID)
-			obs.recordSackPickup(SackPickupSettled{w.collectNext(SackPickup{Taker: e.ID}), SackPickupNone})
+			if e.Stall == 0 {
+				w.cancelSackPickup(e.ID)
+			} else if _, eligible := w.collectTaker(e.ID); !eligible {
+				w.clearOrder(i)
+				w.cancelSackPickup(e.ID)
+				return completed
+			}
+			w.walk.collectors = append(w.walk.collectors, e.ID)
+			obs.recordSackPickup(SackPickupSettled{SackPickup{Taker: e.ID}, SackPickupNone})
 		}
 		return completed
 	}
-	there := e.X == e.PendingOrder.X && e.Y == e.PendingOrder.Y
-	if !w.sackPickupArrived(i) || !there && e.HasTarget {
+	if !w.sackPickupArrived(i) {
 		return completed
 	}
-	sack, ok := w.groundSackAt(e.PendingOrder.X, e.PendingOrder.Y)
-	if !there && ok {
-		return completed
+	p := e.PendingOrder
+	there := e.X == p.X && e.Y == p.Y
+	var sack Sack
+	var ok bool
+	if there {
+		sack, ok = w.groundSackAt(p.X, p.Y)
+	} else {
+		present := w.sackAt(p.X, p.Y)
+		wait := e.HasTarget || present
+		if p.Collect && present {
+			scratch.settle(w, i)
+			blocked := w.destinationBlocked(scratch, i, cell{p.X, p.Y})
+			wait = e.HasTarget && !blocked
+			if !e.HasTarget && !blocked {
+				e.PendingOrder.Collect = false
+			}
+		} else if p.Collect && w.otherCollector(&e) {
+			wait = false
+		}
+		if wait {
+			return completed
+		}
 	}
 	if !ok && there && e.ActorState != actorStatePickupComplete {
 		actor := &w.entities[i]
@@ -243,14 +233,15 @@ func (w *World) stepSackPickup(i int, obs *castObs) (completed bool) {
 				w.stopTargetOrder(i)
 			}
 		}
-		obs.recordSackPickup(SackPickupSettled{w.afterCollect(i, e.PendingOrder, SackPickup{Taker: e.ID}), SackPickupNone})
+		w.afterCollect(i, e.PendingOrder)
+		obs.recordSackPickup(SackPickupSettled{SackPickup{Taker: e.ID}, SackPickupNone})
 		return completed
 	}
 	taken, outcome := w.pickUpSack(e.ID, sack, w.sackDocuments)
 	w.cancelSackPickup(e.ID)
 	if outcome == SackPickupTaken {
 		completed = true
-		taken = w.afterCollect(i, e.PendingOrder, taken)
+		w.afterCollect(i, e.PendingOrder)
 	} else {
 		w.latchPost(i) // Every end of a pickup posts the unit where it stands (AI-645).
 		w.syncSavedPost(i)
@@ -267,58 +258,27 @@ const (
 	collectAtPass
 )
 
-// collectRuleBody holds how a collectRule goes on after the pickup done of
-// taker i and answers taken.
-type collectRuleBody struct {
-	next func(w *World, i int, done PendingOrder, taken SackPickup) SackPickup
+// The first game searches at once (DIV-6571). The second waits for the group pass.
+var collectBodies = [...]func(*World, int, PendingOrder){
+	collectAtOnce: func(w *World, i int, _ PendingOrder) {
+		w.walk.collectors = append(w.walk.collectors, w.entities[i].ID)
+	},
+	collectAtPass: (*World).awaitCollectPass,
 }
 
-// collectBodies: the first game searches at once (DIV-6571); the second lets
-// the order stand until the group pass (R2-ENGINE-3745).
-var collectBodies = [...]collectRuleBody{
-	collectAtOnce: {next: func(w *World, _ int, _ PendingOrder, taken SackPickup) SackPickup { return w.collectNext(taken) }},
-	collectAtPass: {next: (*World).collectAgain},
-}
-
-// afterCollect ends the pickup done of taker i and answers taken.
-func (w *World) afterCollect(i int, done PendingOrder, taken SackPickup) SackPickup {
-	if !done.Collect {
-		return taken
-	}
-	return collectBodies[w.game.orders.collect].next(w, i, done, taken)
-}
-
-// collectAgain leaves taker i the collect order of done for the group pass.
-func (w *World) collectAgain(i int, done PendingOrder, taken SackPickup) SackPickup {
+func (w *World) awaitCollectPass(i int, done PendingOrder) {
 	e := &w.entities[i]
-	if !e.Alive() || e.OffMap {
-		return taken
-	}
 	if e.PendingOrder.Kind == PendingPickupComplete {
 		e.clearActiveAttack()
 		e.Retreat = RetreatContinuation{}
 	}
 	e.PendingOrder = PendingOrder{Kind: PendingCollect, X: done.X, Y: done.Y}
-	return taken
 }
 
-// collectNext answers a collect order's next search from the taker's cell;
-// CollectOrder states what a failed search does.
-func (w *World) collectNext(taken SackPickup) SackPickup {
-	taken.Order, taken.Next = w.CollectOrder(taken.Taker)
-	if taken.Order.Kind == KindPickUp {
-		taken.Order.Spell = pickupCollectsOn
+func (w *World) afterCollect(i int, done PendingOrder) {
+	if done.Collect && w.entities[i].Alive() && !w.entities[i].OffMap {
+		collectBodies[w.game.orders.collect](w, i, done)
 	}
-	return taken
-}
-
-// CollectOrder is a collect search's order: the found sack's pickup, else
-// Stand Ground (R2-ENGINE-4397, R2-ENGINE-4952); false for no collector.
-func (w *World) CollectOrder(taker EntityID) (Command, bool) {
-	if order, ok := w.OrderSackCollect(taker); ok {
-		return order, true
-	}
-	return GroupStance(taker, OrderStandGround, 0), w.SackCollector(taker)
 }
 
 // CheatPickupAll is #pickup all: every ground sack, first to last, is the

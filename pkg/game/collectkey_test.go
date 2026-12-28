@@ -188,21 +188,9 @@ func TestSecondGameCollectKeyOrdersOneHeroWhoCollectsUntilTheSearchFails(t *test
 	}
 }
 
-// The key's message names one member, the first the member test admits in the
-// client's unit map, whatever the selection's order: the two heroes' keys
-// share a bucket, so the later arrival. That member's search alone decides,
-// and the other is never offered (R2-ENGINE-3605, R2-ENGINE-5254).
-func TestSecondGameCollectKeyOffersOnlyTheFirstAdmittedMember(t *testing.T) {
+func TestSecondGameCollectKeySkipsMembersWithoutASack(t *testing.T) {
 	f, _, hero, other, cells := collectRowMission(t)
 	w := f.live.world
-	// An id the World does not hold is a member the admission refuses.
-	pressCollect(f.live, sim.Entity{ID: 0xfffff}, hero, other)
-	if q := f.live.pending; hero.SourceBinding.RuntimeID>>4 != other.SourceBinding.RuntimeID>>4 || len(q) != 1 || q[0].Entity != other.ID || q[0].Kind != sim.KindPickUp {
-		t.Fatalf("P queued %+v, want the later of the two heroes %d", q, other.ID)
-	}
-	f.live.pending = f.live.pending[:0]
-	// The hero stands on the third sack, the only one left, out of the
-	// other's reach: the other finds nothing and the hero is not offered.
 	keep, ro := cells[2], int32(other.ScanRange)
 	if d := keep.X - other.X; d <= ro && -d <= ro && keep.Y-other.Y <= ro && other.Y-keep.Y <= ro {
 		t.Fatalf("fixture: sack %+v is in the other hero %+v's reach", keep, other)
@@ -218,8 +206,8 @@ func TestSecondGameCollectKeyOffersOnlyTheFirstAdmittedMember(t *testing.T) {
 	}
 	before := w.Hash()
 	pressCollect(f.live, other, hero)
-	if q := f.live.pending; len(q) != 1 || q[0].Entity != other.ID || q[0].Kind != sim.KindGroupStance || w.Hash() != before {
-		t.Fatalf("P with the first member's search empty queued %+v, want his Stand Ground alone", q)
+	if q := f.live.pending; len(q) != 1 || q[0].Entity != hero.ID || q[0].Kind != sim.KindPickUp || w.Hash() != before {
+		t.Fatalf("the hero on the sack must collect alone, got %+v", q)
 	}
 	f.live.pending = f.live.pending[:0]
 	pressCollect(f.live, hero)
@@ -227,14 +215,49 @@ func TestSecondGameCollectKeyOffersOnlyTheFirstAdmittedMember(t *testing.T) {
 		t.Fatalf("P queued %+v, want the hero %d's pickup at %+v", q, hero.ID, keep)
 	}
 	f.live.pending = f.live.pending[:0]
-	// Nobody's search finds a sack: the key's one member stands.
 	if err := w.TakeSack(other.ID, keep.X, keep.Y); err != nil {
 		t.Fatal(err)
 	}
 	before = w.Hash()
 	pressCollect(f.live, hero, other)
-	if q := f.live.pending; len(q) != 1 || q[0].Entity != other.ID || q[0].Kind != sim.KindGroupStance || w.Hash() != before {
-		t.Fatalf("P with no sack in reach queued %+v, want the later hero's Stand Ground alone", q)
+	if q := f.live.pending; len(q) != 0 || w.Hash() != before {
+		t.Fatalf("empty group search interrupted existing orders: %+v", q)
+	}
+}
+
+func TestSecondGameCollectKeySharesWorkAndIgnoresSelectionOrder(t *testing.T) {
+	f, app, hero, other, cells := collectRowMission(t)
+	w := f.live.world
+	before := w.Hash()
+	for _, group := range [][]sim.Entity{{{ID: 0xfffff}, hero, other}, {other, hero, other}} {
+		f.live.pending = nil
+		pressCollect(f.live, group...)
+		q := f.live.pending
+		if len(q) != 2 || q[0].Entity != hero.ID || q[1].Entity != other.ID || w.Hash() != before {
+			t.Fatalf("group pickup queue %+v, want both heroes and no world mutation", q)
+		}
+		for k, c := range q {
+			if c.Kind != sim.KindPickUp || c.X != cells[k].X || c.Y != cells[k].Y {
+				t.Fatalf("order %d: %+v, want sack at %+v", k, c, cells[k])
+			}
+		}
+	}
+	f.live.tick()
+	cold, _ := loadCollectSAV(t, secondPageSave(t, f, app))
+	for _, mw := range []*mapWorld{f.live, cold.live} {
+		mw.stopped = false
+		for i := 0; i < 500; i++ {
+			a, _ := mw.world.Entity(hero.ID)
+			b, _ := mw.world.Entity(other.ID)
+			p, q := a.PendingOrder, b.PendingOrder
+			if p.Collect && q.Collect && p.X == q.X && p.Y == q.Y {
+				t.Fatalf("tick %d: both heroes sent to (%d,%d)", i, p.X, p.Y)
+			}
+			mw.tick()
+		}
+		if sacks := mw.world.Sacks(); len(sacks) != 1 || sacks[0].X != cells[3].X || mw.world.Purse(sim.SelfSlot) != 87 {
+			t.Fatalf("group left %+v, purse %d", sacks, mw.world.Purse(sim.SelfSlot))
+		}
 	}
 }
 
@@ -347,5 +370,203 @@ func TestSecondGameCollectWithAnEmptySearchStopsTheMember(t *testing.T) {
 	f.live.tick()
 	if e, _ := f.live.world.Entity(hero.ID); e.HasTarget {
 		t.Fatalf("an empty collect left the walk on: %+v", e)
+	}
+}
+
+func TestCollectGivesTheSackToTheHeroStandingOnIt(t *testing.T) {
+	f, _, hero, other, cells := collectRowMission(t)
+	w := f.live.world
+	walkCollectFixture(t, f.live, hero.ID, cells[0])
+	for _, at := range cells[1:] {
+		if err := w.TakeSack(other.ID, at.X, at.Y); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pressCollect(f.live, other, hero)
+	q := f.live.pending
+	if len(q) != 1 || q[0].Kind != sim.KindPickUp || q[0].Entity != hero.ID || q[0].X != cells[0].X || q[0].Y != cells[0].Y {
+		t.Fatalf("standing hero %d, neighbour %d, queue %+v", hero.ID, other.ID, q)
+	}
+	tickUntil(f.live, 100, func() bool { return len(w.Sacks()) == 0 })
+	if e, _ := w.Entity(other.ID); len(w.Sacks()) != 0 || e.X != other.X || e.Y != other.Y || e.HasTarget {
+		t.Fatalf("sacks %v, neighbour at (%d,%d), moving %v", w.Sacks(), e.X, e.Y, e.HasTarget)
+	}
+}
+
+func TestReleaseCollectKeyRetrievesDroppedGold(t *testing.T) {
+	app, mw, id := releaseMissionInputApp(t)
+	t.Cleanup(app.StopAudio)
+	for i := 0; i < 16 && app.HeadlessNoticeOpen(); i++ {
+		if err := app.HeadlessKey("enter"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e := releaseEntity(t, mw, id)
+	w := mw.world
+	before := len(w.Sacks())
+	if !w.SetPurse(e.Owner, 100) {
+		t.Fatal("cannot set purse")
+	}
+	at := sim.CellPoint{X: e.X + 1, Y: e.Y}
+	mw.pending = append(mw.pending, sim.DropGold(e.Owner, 17, at))
+	mw.tick()
+	if len(w.Sacks()) != before+1 || w.Purse(e.Owner) != 83 {
+		t.Fatalf("drop at %v left %d sacks and %d gold", at, len(w.Sacks()), w.Purse(e.Owner))
+	}
+	if err := app.HeadlessSelectEntity(uint32(id)); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.HeadlessKey("p"); err != nil {
+		t.Fatal(err)
+	}
+	tickUntil(mw, 160, func() bool { return w.Purse(e.Owner) == 100 })
+	if len(w.Sacks()) != before || w.Purse(e.Owner) != 100 {
+		t.Fatalf("collect at %v left %d sacks and %d gold", at, len(w.Sacks()), w.Purse(e.Owner))
+	}
+}
+
+func TestCollectContinuationRespectsInFlightOrders(t *testing.T) {
+	f, _, hero, other, cells := collectRowMission(t)
+	mw := f.live
+	walkCollectFixture(t, mw, hero.ID, sim.CellPoint{X: (cells[0].X + cells[1].X) / 2, Y: hero.Y})
+	players := []uint32{sim.SelfSlot, sim.SelfSlot + 1}
+	bus := NewLoopbackTransport(players)
+	s, err := newTurnSchedule(players[0], players, bus.Endpoint(players[0]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mw.bindLockstep(s)
+	s.unsent.Commands = []sim.Command{sim.CollectPickUp(other.ID, cells[0])}
+	pressCollect(mw, hero)
+	if len(mw.pending) != 1 || mw.pending[0].Kind != sim.KindPickUp || mw.pending[0].X != cells[1].X {
+		t.Fatalf("the press ignored the other collector: %+v", mw.pending)
+	}
+	first := mw.pending[0]
+	mw.pending = nil
+	s.unsent.Commands = []sim.Command{sim.MoveTo(hero.ID, cells[2])}
+	mw.observePickups(sim.StepReported(mw.world, []sim.Command{first}).SackPickups)
+	for range 200 {
+		mw.observePickups(sim.StepReported(mw.world, nil).SackPickups)
+	}
+	if len(mw.pending) != 0 || len(s.unsent.Commands) != 1 || s.unsent.Commands[0].Kind != sim.KindMoveTo || mw.world.SackCount() >= 4 {
+		t.Fatalf("a pending move was overwritten or collection stalled: %+v, %+v", mw.pending, s.unsent.Commands)
+	}
+}
+
+func TestPartyLootPeersCollectOnce(t *testing.T) {
+	for _, c := range visitCases() {
+		t.Run(c.name, func(t *testing.T) {
+			s := openRulesSession(t, c, [2]string{})
+			if err := s.app[0].HeadlessConnectionAnswer(2); err != nil {
+				t.Fatal(err)
+			}
+			s.step(t, "host alone", func() bool { return s.f[0].live != nil && s.f[0].live.world.Tick() > 20 })
+			host := s.f[0].live
+			hero := netPlayHero(t, host, host.localSlot)
+			before := host.world.SackCount()
+			if !host.world.CheatAddGold(host.localSlot, 24) {
+				t.Fatal("cannot fund the drops")
+			}
+			for y := hero.Y - 2; y <= hero.Y+2; y++ {
+				for x := hero.X - 2; x <= hero.X+2; x++ {
+					if x != hero.X || y != hero.Y {
+						host.pending = append(host.pending, sim.DropGold(host.localSlot, 1, sim.CellPoint{X: x, Y: y}))
+					}
+				}
+			}
+			s.step(t, "drop gold", func() bool { return host.world.SackCount() > before })
+			dropped := host.world.SackCount()
+			pressCollect(host, hero)
+			s.step(t, "collecting", func() bool { return host.world.SackCount() < dropped })
+			s.joinRunning(t, "entry during collection")
+			s.turns(t, 2)
+			if host.world.SackCount() <= before {
+				t.Fatal("no collection at disconnect")
+			}
+			s.loseGuest(t)
+			s.joinRunning(t, "reentry")
+			start := host.world.SackCount()
+			s.turns(t, 25)
+			if start > before && host.world.SackCount() >= start {
+				t.Fatalf("collection stopped after reentry with %d sacks", start)
+			}
+		})
+	}
+	t.Run("four peers contest a sack", func(t *testing.T) {
+		slots := []uint32{1, 2, 3, 4}
+		wire := NewLoopbackTransport(slots)
+		var peers []*mapWorld
+		party := []sim.Entity{
+			{ID: 7, Owner: 1, TypeID: sim.HumanTypeID, Humanoid: true, X: 21, Y: 23, HP: 100, MaxHP: 100, ScanRange: 6},
+			{ID: 8, Owner: 2, TypeID: sim.HumanTypeID, Humanoid: true, X: 27, Y: 23, HP: 100, MaxHP: 100, ScanRange: 6},
+		}
+		for _, slot := range slots {
+			w, err := sim.NewSpelledWorld(1, sim.Bounds{Width: worldFixtureW, Height: worldFixtureH}, sim.ModeCanonical, nil, party, nil, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, player := range slots {
+				w.SeatHuman(player)
+			}
+			if err := w.ReplaceGroundSacks([]sim.Sack{{X: 24, Y: 23, Gold: 1}, {X: 24, Y: 27, Gold: 2}}); err != nil {
+				t.Fatal(err)
+			}
+			mw := newMapWorld(w, nil, nil, worldFixtureViewer(t, worldFixtureMap()))
+			s, err := newTurnSchedule(slot, slots, wire.Endpoint(slot))
+			if err != nil {
+				t.Fatal(err)
+			}
+			mw.bindLockstep(s)
+			peers = append(peers, mw)
+		}
+		for i, hero := range party {
+			pressCollect(peers[i], hero)
+			if q := peers[i].pending; len(q) != 1 || q[0].X != 24 || q[0].Y != 23 {
+				t.Fatalf("contest: %v", q)
+			}
+		}
+		for turn := range 100 {
+			for k := range peers {
+				mw := peers[(k+turn)%len(peers)]
+				if turn == 3 && k == len(peers)-1 {
+					lead := peers[turn%len(peers)]
+					if lead.world.Tick() != mw.world.Tick()+LockstepTurnTicks {
+						t.Fatal("expected a peer one turn behind")
+					}
+				}
+				if ticks, _ := mw.tryLockstepTurn(); ticks != LockstepTurnTicks {
+					t.Fatalf("turn %d slot %d ran %d ticks", turn, mw.localSlot, ticks)
+				}
+			}
+			for _, mw := range peers {
+				if mw.world.Hash() != peers[0].world.Hash() || turn > 5 && len(mw.ordersNotCarried()) != 0 {
+					t.Fatalf("turn %d slot %d diverged or sent extra orders", turn, mw.localSlot)
+				}
+			}
+		}
+		if w := peers[0].world; w.SackCount() != 0 || w.Purse(1)+w.Purse(2) != 3 {
+			t.Fatalf("sacks %v purses %d %d", w.Sacks(), w.Purse(1), w.Purse(2))
+		}
+	})
+	a, _, hero, other, _ := collectRowMission(t)
+	b, _, _, _, _ := collectRowMission(t)
+	players := []uint32{sim.SelfSlot, sim.SelfSlot + 1}
+	bus := NewLoopbackTransport(players)
+	for i, mw := range []*mapWorld{a.live, b.live} {
+		s, err := newTurnSchedule(players[i], players, bus.Endpoint(players[i]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		mw.bindLockstep(s)
+	}
+	pressCollect(a.live, hero, other)
+	for i := 0; i < 100; i++ {
+		lockstepAdvancePair(t, a.live, b.live, 1)
+		if a.live.world.Hash() != b.live.world.Hash() || len(b.live.ordersNotCarried()) != 0 {
+			t.Fatalf("turn %d: different peer state or remote continuation", i)
+		}
+	}
+	if w := a.live.world; w.Purse(sim.SelfSlot) != 87 || w.SackCount() != 1 {
+		t.Fatalf("sacks %d, purse %d", w.SackCount(), w.Purse(sim.SelfSlot))
 	}
 }

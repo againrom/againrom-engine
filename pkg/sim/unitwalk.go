@@ -45,6 +45,7 @@ type unitWalk struct {
 	on         bool
 	unit       EntityID
 	linked     []EntityID
+	collectors []EntityID
 	orderAt    map[EntityID]int
 	mage       EntityID
 	mageTurn   bool
@@ -64,7 +65,7 @@ func (w *World) fallWaits(i int) bool {
 // walkUnits runs every unit of the world list whole before the next, in the
 // order of the list. A unit another one links acts behind the rest, or in the
 // next step when the linking unit was the last (MOVE-470, R2-ENGINE-6230).
-func (w *World) walkUnits(r *stepRun) {
+func (w *World) walkUnits(r *stepRun) []EntityID {
 	w.settleAbsent(r.obs)
 	w.settleWeaponKills(r.obs)
 	w.pruneStructureUses()
@@ -96,6 +97,7 @@ func (w *World) walkUnits(r *stepRun) {
 		}
 		w.walk.linked = nil
 	}
+	return w.walk.collectors
 }
 
 // inWalk reports a unit the original still lists: a torn-down body has left
@@ -140,7 +142,7 @@ func (w *World) runUnitPart(p unitPart, i int, u *unitRun, scratch *routeScratch
 			scratch.stale = true
 		}
 	case unitPickup:
-		u.pickedUp = w.stepSackPickup(i, r.obs)
+		u.pickedUp = w.stepSackPickup(i, scratch, r.obs)
 	case unitPendingOrder:
 		if u.pickedUp {
 			return
@@ -199,7 +201,7 @@ func (w *World) runUnitPart(p unitPart, i int, u *unitRun, scratch *routeScratch
 // order ends, a health word a script left falls, and its body goes on.
 func (w *World) fallUnit(i int, obs *castObs) {
 	id := w.entities[i].ID
-	w.stepSackPickup(i, obs)
+	w.stepSackPickup(i, nil, obs)
 	w.stepBookCast(id, obs)
 	w.stepScrollCasts(id, obs)
 	w.stepRetreat(i)
@@ -249,7 +251,7 @@ func (w *World) settleAbsent(obs *castObs) {
 	var fallen []EntityID
 	for i := range w.entities {
 		if w.entities[i].OffMap {
-			w.stepSackPickup(i, obs)
+			w.stepSackPickup(i, nil, obs)
 			w.stepScrollCasts(w.entities[i].ID, obs)
 			if e := &w.entities[i]; !e.Alive() && !terminalRegistryActor(e) {
 				fallen = append(fallen, e.ID)

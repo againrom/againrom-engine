@@ -136,7 +136,18 @@ func (w *World) runStepPass(p stepPass, r *stepRun) {
 		if r.tr != nil {
 			r.tr.Won, r.tr.Lost, r.tr.Outcome = w.won, w.lost, w.outcome
 		}
-		w.walkUnits(r)
+		if ready := w.walkUnits(r); len(ready) != 0 {
+			var search collectSearch
+			orders := search.orders(w, ready, nil, true)
+			if r.obs != nil {
+				r.obs.collect = search
+			}
+			for i := range orders {
+				orders[i].Group = uint32(i + 1)
+			}
+			w.applyCommands(orders, r.obs)
+			search.resumeWalks(w, orders)
+		}
 	case passHands:
 		w.stepHandRule(r)
 	case passClose:

@@ -17,8 +17,6 @@ package sim
 // a search to integer arithmetic. It takes the same per-tick scratch, so the
 // label plane a tick allocates is the one both searches use.
 
-import "container/heap"
-
 // The start/target rectangle this search used to be confined to — the smallest
 // one containing both, grown by a margin of eight and clipped to the bounds — is
 // GONE, and removing it is what this story exists for. As a bound it answered
@@ -54,16 +52,10 @@ type costItem struct {
 
 // costHeap orders by cost, then by y, then by x.
 //
-// The two coordinate terms are INERT — Dijkstra's distances do not depend on
-// which of two equal-cost cells is popped first, because either pop relaxes the
-// same neighbours to the same values. They are here so that the pop order is a
-// total order of the data rather than an artefact of how the heap happens to
-// sift, and a mutant that drops them is expected to survive.
+// Equal-cost destinations settle in map order for collection.
 type costHeap []costItem
 
-func (h costHeap) Len() int      { return len(h) }
-func (h costHeap) Swap(i, j int) { h[i], h[j] = h[j], h[i] }
-func (h costHeap) Less(i, j int) bool {
+func (h costHeap) less(i, j int) bool {
 	if h[i].cost != h[j].cost {
 		return h[i].cost < h[j].cost
 	}
@@ -73,14 +65,37 @@ func (h costHeap) Less(i, j int) bool {
 	return h[i].c.x < h[j].c.x
 }
 
-func (h *costHeap) Push(x any) { *h = append(*h, x.(costItem)) }
+func (h *costHeap) push(item costItem) {
+	a := append(*h, item)
+	for i := len(a) - 1; i > 0; {
+		parent := (i - 1) / 2
+		if !a.less(i, parent) {
+			break
+		}
+		a[i], a[parent] = a[parent], a[i]
+		i = parent
+	}
+	*h = a
+}
 
-func (h *costHeap) Pop() any {
-	old := *h
-	n := len(old)
-	it := old[n-1]
-	*h = old[:n-1]
-	return it
+func (h *costHeap) pop() costItem {
+	a := *h
+	item := a[0]
+	a[0] = a[len(a)-1]
+	a = a[:len(a)-1]
+	for i := 0; 2*i+1 < len(a); {
+		child := 2*i + 1
+		if child+1 < len(a) && a.less(child+1, child) {
+			child++
+		}
+		if !a.less(child, i) {
+			break
+		}
+		a[i], a[child] = a[child], a[i]
+		i = child
+	}
+	*h = a
+	return item
 }
 
 // optimisedRoute is the minimum-cost admissible route from the entity at index
@@ -137,53 +152,7 @@ func (w *World) optimisedRoute(s *routeScratch, self int, r relation, half int32
 		return nil, false
 	}
 
-	// The mover's domain, read once, exactly as the canonical search reads it.
-	dom := w.entities[self].Domain
-
-	ti, _ := w.cellIndex(target.x, target.y) // open implies in bounds
-	s.plane[ti] = 1                          // cost 0, held as cost+1
-	s.touched = append(s.touched, ti)
-
-	h := &costHeap{{cost: 0, c: target}}
-	for h.Len() > 0 {
-		it := heap.Pop(h).(costItem)
-		i, _ := w.cellIndex(it.c.x, it.c.y)
-		if s.plane[i]-1 != it.cost {
-			// A stale entry: this cell was lowered after it was pushed. Lazy
-			// deletion keeps the heap free of any index to maintain.
-			continue
-		}
-		for dx := int32(-1); dx <= 1; dx++ {
-			for dy := int32(-1); dy <= 1; dy++ {
-				if dx == 0 && dy == 0 {
-					continue
-				}
-				nx, ny := it.c.x+dx, it.c.y+dy
-				if !win.holds(nx, ny) || !w.open(s, r, self, nx, ny) {
-					continue
-				}
-				if !w.cornerClear(s, r, self, it.c.x, it.c.y, dx, dy) {
-					continue
-				}
-				ni, _ := w.cellIndex(nx, ny)
-				// THIS FLOOD RUNS BACKWARD, from the target outward, so its
-				// labels are costs TO the target and the step being priced here
-				// goes from the neighbour INTO it.c. The entered cell is
-				// therefore it.c and not the neighbour — the opposite loop
-				// variable from the canonical wave's, which is why the cell is
-				// named at the site rather than inferred from the deltas.
-				held := it.cost + stepCost(dom, w.costAt(it.c), dx, dy) + 1
-				if s.plane[ni] != 0 && held >= s.plane[ni] {
-					continue
-				}
-				if s.plane[ni] == 0 {
-					s.touched = append(s.touched, ni)
-				}
-				s.plane[ni] = held
-				heap.Push(h, costItem{cost: held - 1, c: cell{x: nx, y: ny}})
-			}
-		}
-	}
+	w.floodCosts(s, self, r, win, target, nil, nil)
 
 	total, found := uint64(0), false
 	w.eachLegalStep(s, win, r, self, start, func(_ cell, cost uint64) {
@@ -231,6 +200,80 @@ func (w *World) optimisedRoute(s *routeScratch, self int, r relation, half int32
 		cur = next
 	}
 	return route, true
+}
+
+const blockedCost = ^uint64(0)
+
+// Routes price the reverse step into the popped cell. A visitor searches
+// forward from the actor and may stop once its destinations are settled.
+func (w *World) floodCosts(s *routeScratch, self int, r relation, win window, origin cell, parent []cell, visit func(costItem) bool) {
+	dom := w.entities[self].Domain
+
+	ti, ok := w.cellIndex(origin.x, origin.y)
+	if !ok {
+		return
+	}
+	s.plane[ti] = 1 // cost 0, held as cost+1
+	s.touched = append(s.touched, ti)
+
+	h := &s.costs
+	*h = append((*h)[:0], costItem{c: origin})
+	for len(*h) > 0 {
+		it := h.pop()
+		i, _ := w.cellIndex(it.c.x, it.c.y)
+		if s.plane[i]-1 != it.cost {
+			// A stale entry: this cell was lowered after it was pushed. Lazy
+			// deletion keeps the heap free of any index to maintain.
+			continue
+		}
+		if visit != nil && visit(it) {
+			return
+		}
+		for dx := int32(-1); dx <= 1; dx++ {
+			for dy := int32(-1); dy <= 1; dy++ {
+				if dx == 0 && dy == 0 {
+					continue
+				}
+				nx, ny := it.c.x+dx, it.c.y+dy
+				if !win.holds(nx, ny) {
+					continue
+				}
+				ni, ok := w.cellIndex(nx, ny)
+				if !ok {
+					continue
+				}
+				if s.plane[ni] != 0 && (s.plane[ni]-1 <= it.cost || s.plane[ni] == blockedCost) {
+					continue
+				}
+				if s.plane[ni] == 0 && !w.open(s, r, self, nx, ny) {
+					if visit != nil {
+						s.plane[ni] = blockedCost
+						s.touched = append(s.touched, ni)
+					}
+					continue
+				}
+				if (visit == nil || w.mode == ModeOptimised) && !w.cornerClear(s, r, self, it.c.x, it.c.y, dx, dy) {
+					continue
+				}
+				entered := it.c
+				if visit != nil {
+					entered = cell{nx, ny}
+				}
+				held := it.cost + stepCost(dom, w.costAt(entered), dx, dy) + 1
+				if s.plane[ni] != 0 && held >= s.plane[ni] {
+					continue
+				}
+				if s.plane[ni] == 0 {
+					s.touched = append(s.touched, ni)
+				}
+				s.plane[ni] = held
+				if parent != nil {
+					parent[ni] = it.c
+				}
+				h.push(costItem{cost: held - 1, c: cell{x: nx, y: ny}})
+			}
+		}
+	}
 }
 
 // eachLegalStep calls yield for each neighbour of from that a route may step to

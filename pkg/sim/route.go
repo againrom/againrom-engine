@@ -104,6 +104,7 @@ func stepCost(d Domain, cost uint8, dx, dy int32) uint64 {
 // digest that UnmarshalBinary would have to rebuild, and it is exactly what
 // TestTheCanonicalWorldsFieldSetsArePinned refuses by name.
 type routeScratch struct {
+	costs    costHeap
 	plane    []uint64
 	touched  []int
 	frontier []cell
@@ -817,6 +818,11 @@ func (w *World) open(s *routeScratch, r relation, self int, x, y int32) bool {
 	e := &w.entities[self]
 	if r == terrainRelation {
 		return w.terrainOpenSize(e.Domain, e.TokenSize, x, y)
+	}
+	if e.TokenSize <= 1 && w.savedMotion == nil && w.savedCellPlanes == nil &&
+		(x != e.X || y != e.Y) && (self >= len(s.claims) || s.claims[self].held == 0) {
+		k, ok := w.cellIndex(x, y)
+		return ok && s.at(e.Domain.layer(), k) == 0 && w.terrainOpen(e.Domain, x, y)
 	}
 	return w.cellsOpen(s, self, x, y, e.TokenSize, true)
 }

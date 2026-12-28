@@ -18,18 +18,13 @@ func settleWorld(t *testing.T, sacks []Sack, x7, y7, x8, y8 int32) *World {
 	return w
 }
 
-// stepOnce is one Step: the cells the pickup order's arm took in it and the
-// orders the driver queues for the next Step.
-func stepOnce(w *World, cmds []Command) (taken []CellPoint, next []Command) {
+func stepOnce(w *World, cmds []Command) (taken []CellPoint) {
 	for _, s := range StepReported(w, cmds).SackPickups {
 		if s.Outcome == SackPickupTaken {
 			taken = append(taken, CellPoint{s.Sack.X, s.Sack.Y})
 		}
-		if s.Next {
-			next = append(next, s.Order)
-		}
 	}
-	return taken, next
+	return taken
 }
 
 // arrivedTakers answers each actor that holds a pending pickup and stands
@@ -101,7 +96,8 @@ func TestThePickupArmServesEveryArrivedTakerOnTheNextStep(t *testing.T) {
 			cmds := tc.first(w)
 			var arrived map[EntityID]CellPoint
 			for k := 0; k < 600; k++ {
-				_, cmds = stepOnce(w, cmds)
+				stepOnce(w, cmds)
+				cmds = nil
 				for id, cell := range arrived {
 					if _, still := w.groundSackAt(cell.X, cell.Y); still {
 						t.Fatalf("tick %d: hero %d arrived at %+v on the step before and the arm left the sack", k, id, cell)
@@ -143,9 +139,8 @@ func TestTwoHeroesSentToOneSackBothEnd(t *testing.T) {
 			}
 			var taken []CellPoint
 			for k := 0; k < 600; k++ {
-				var got []CellPoint
-				got, cmds = stepOnce(w, cmds)
-				taken = append(taken, got...)
+				taken = append(taken, stepOnce(w, cmds)...)
+				cmds = nil
 			}
 			e7, _ := w.Entity(7)
 			e8, _ := w.Entity(8)

@@ -16,9 +16,9 @@ func TestCellRingWalkHasOneBuilder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	readers := map[string]bool{"settleFor": false, "OrderSackCollect": false}
+	readers := map[string]bool{"settleFor": false, "preferredSack": false}
 	builders := 0
-	for _, name := range []string{"route.go", "sackpickup.go"} {
+	for _, name := range []string{"route.go", "collect.go"} {
 		file, err := parseDiskSource(filepath.Join(root, "pkg", "sim", name))
 		if err != nil {
 			t.Fatal(err)

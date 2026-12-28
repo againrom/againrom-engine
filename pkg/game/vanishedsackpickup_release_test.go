@@ -7,6 +7,38 @@ import (
 	"againrom/pkg/sim"
 )
 
+func TestReleaseFirstGamePartyContinuesAfterSAVLoad(t *testing.T) {
+	firstgame.SkipOnSecondGame(t)
+	a := openLoadedCycleArena(t, 2)
+	var sacks []sim.Sack
+	for _, id := range a.heroes {
+		e := a.get(id)
+		for _, dx := range []int32{2, 4} {
+			sacks = append(sacks, sim.Sack{X: e.X - dx, Y: e.Y, Gold: 1})
+		}
+	}
+	if err := a.live.world.ReplaceGroundSacks(sacks); err != nil {
+		t.Fatal(err)
+	}
+	pressCollect(a.live, a.get(a.heroes[0]), a.get(a.heroes[1]))
+	a.live.tick()
+	cold, _ := a.reload(t)
+	for _, id := range a.heroes {
+		e, ok := cold.world.Entity(id)
+		if !ok || !e.PendingOrder.Collect || e.PendingOrder != a.get(id).PendingOrder {
+			t.Fatalf("hero %d lost pickup: %+v", id, e.PendingOrder)
+		}
+	}
+	before := a.live.world.Purse(sim.SelfSlot)
+	for _, mw := range []*mapWorld{a.live, cold} {
+		mw.stopped = false
+		tickUntil(mw, 400, func() bool { return mw.world.SackCount() == 0 })
+		if mw.world.SackCount() != 0 || mw.world.Purse(sim.SelfSlot) != before+4 {
+			t.Fatalf("sacks %v, purse %d", mw.world.Sacks(), mw.world.Purse(sim.SelfSlot))
+		}
+	}
+}
+
 // A pickup whose sack went before arrival is saved with F2 and cold loaded;
 // both sessions walk on and complete it without a transfer, tick for tick
 // (AI-645).

@@ -132,12 +132,16 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 				claim(e.ID)
 			}
 		case KindMoveTo, KindPickUp:
+			collect := c.Kind == KindPickUp && (c.Spell == pickupCollects || c.Spell == pickupCollectsOn || c.Spell == pickupWaits)
 			if c.Kind == KindPickUp {
-				found := false
-				for _, sack := range w.sacks {
-					found = found || sack.X == c.X && sack.Y == c.Y
-				}
-				if !found {
+				if collect {
+					if _, inside := w.cellIndex(c.X, c.Y); !inside {
+						continue
+					}
+					if _, ok := w.collectTaker(c.Entity); !ok {
+						continue
+					}
+				} else if !w.sackAt(c.X, c.Y) {
 					// The order still puts its unit in a Group of its own; the
 					// unit's action goes on (ITEM-250, R2-ENGINE-7566).
 					if e.Alive() && !e.OffMap {
@@ -175,8 +179,11 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			if c.Kind == KindPickUp && c.Spell == pickupStoresIndex {
 				w.storeInsertIndex(i, c.Player)
 			}
-			if c.Kind == KindPickUp && (c.Spell == pickupCollects || c.Spell == pickupCollectsOn) {
-				e.PendingOrder.Collect = true
+			if collect && c.Spell == pickupWaits {
+				w.clearOrder(i)
+				w.awaitCollectPass(i, w.entities[i].PendingOrder)
+			} else if collect {
+				w.entities[i].PendingOrder.Collect = true
 			}
 			w.leaveSupport(i)
 			w.storeOrder(i, c)

@@ -129,6 +129,7 @@ func (o *castObs) holdStart(caster EntityID) {
 // Step and StepObserved the same code path — recorders return rather than
 // callers branching.
 type castObs struct {
+	collect collectSearch
 	// part hears the end of each timed part of the step.
 	part           func(StepPart)
 	scriptMessages []int32

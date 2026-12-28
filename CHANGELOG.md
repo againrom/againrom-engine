@@ -22,6 +22,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [BASE] Press P to send selected heroes to different nearby sacks. They keep collecting until they find no more, and a new order takes just that hero out of the search.
 - [BASE] Open mod windows in town, shops, taverns and schools with Alt+M or the button beside the picture. On the world map Alt+M keeps your place in the briefing or journey. Settings carry into the next mission.
 - [BASE] Mod windows in a shop or inn return with your typed text after a network wait.
 - [ROM1] Click the briefing scroll itself to start the mission. The party shield appears only at the start of a road, including in the editor preview.
