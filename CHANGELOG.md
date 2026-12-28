@@ -67,6 +67,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] `savtool set` writes only to a new file and refuses numbers that do not fit.
 - [BASE] The list of differences from the original games now explains why loose mission files and text tables beside the game are ignored.
 - [BASE] New dialogs leave missing pages used by other actions alone. Saving texts inside a map stops if a translation cannot be read, and trigger trials keep unit links when a unit moves away from the border.
+- [BASE] On maps without a player list, the trigger inspector now shows player slot 1 without a name or a false warning.
 
 ## 0.182.0
 

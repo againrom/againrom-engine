@@ -15,6 +15,27 @@ import (
 	"againrom/pkg/ui"
 )
 
+func TestTriggerPlayerSlots(t *testing.T) {
+	for _, tc := range []struct {
+		groups  []alm.Group
+		slot    uint32
+		line    string
+		warning string
+	}{
+		{nil, 1, "Player slot 1 (no map anchor)", ""},
+		{nil, 0, "", "Unresolved player slot 0"},
+		{nil, 2, "", "Unresolved player slot 2"},
+		{[]alm.Group{{Name: "Copper"}}, 1, "Player slot 1: Copper (no map anchor)", ""},
+	} {
+		s := inspectionScript{m: &alm.Map{Groups: tc.groups}, text: plainText}
+		var r ui.InspectionRecord
+		s.parameter(&r, "action", 3, tc.slot)
+		if r.Warning != tc.warning || tc.line != "" && (len(r.Lines) != 1 || r.Lines[0].Text != tc.line) {
+			t.Errorf("groups %v slot %d: warning %q, lines %+v, want warning %q, line %q", tc.groups, tc.slot, r.Warning, r.Lines, tc.warning, tc.line)
+		}
+	}
+}
+
 func playerWindow(t *testing.T) (*MapInspector, *ui.MapEditor, string) {
 	t.Helper()
 	spec := alm.DefaultNewMap()

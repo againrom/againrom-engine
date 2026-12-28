@@ -340,11 +340,15 @@ func (s *inspectionScript) parameter(r *ui.InspectionRecord, role string, tag, i
 	case 2:
 		label, targets, unique = fmt.Sprintf("Group %d", id), s.groups[id], false
 	case 3:
-		if id == 0 || uint64(id) > uint64(len(s.m.Groups)) {
+		if id == 0 || uint64(id) > uint64(mapload.RosterSlots(s.m)) {
 			s.issue(r, fmt.Sprintf("Unresolved player slot %d", id))
 			return
 		}
-		s.line(r, fmt.Sprintf("Player slot %d: %s (no map anchor)", id, s.text(s.player.Decode([]byte(s.m.Groups[id-1].Name)))), role)
+		label = fmt.Sprintf("Player slot %d", id)
+		if len(s.m.Groups) != 0 {
+			label += ": " + s.text(s.player.Decode([]byte(s.m.Groups[id-1].Name)))
+		}
+		s.line(r, label+" (no map anchor)", role)
 		return
 	case 4:
 		if id >= 10001 {
