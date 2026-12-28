@@ -35,7 +35,8 @@ type loadWindow struct {
 	// besidePressed is a held press on no control of a HeldPick page.
 	besidePressed bool
 	// doubled: a double click's second press; its release loads.
-	doubled bool
+	doubled   bool
+	doubleRow int
 	// place is where the open page last saw the pointer: only a move gives a
 	// control the focus (pointFocus).
 	place pointerPlace
@@ -419,6 +420,11 @@ func (a *App) stepPage(v pageView, in appInput) {
 		e.textHeld = false
 		return
 	}
+	if in.Delete || in.Backspace || in.Typed != "" {
+		v.ui.rowPressed, v.ui.doubled = false, false
+	} else if in.PrimaryPressed {
+		v.ui.doubled = false
+	}
 	p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY)
 	if role.side.takes(a, v, in, p, ok) {
 		return
@@ -461,7 +467,7 @@ func (a *App) stepPage(v pageView, in appInput) {
 			keyed.Home, keyed.End = false, false
 		}
 		if pageListKeyed(keyed) {
-			v.ui.rowPressed = false
+			v.ui.rowPressed, v.ui.doubled = false, false
 			v.takeFocus(saveListControl)
 		}
 		if v.hasKeys(saveListControl) {
@@ -503,7 +509,11 @@ func (a *App) stepPage(v pageView, in appInput) {
 		return
 	}
 	if in.PrimaryReleased && v.ui.doubled {
-		a.acceptPage(v)
+		if !v.confirming() && l.Selection() == v.ui.doubleRow {
+			a.acceptPage(v)
+		} else {
+			v.ui.resetPointer()
+		}
 		return
 	}
 	if !ok {
@@ -608,6 +618,7 @@ func (a *App) stepPageBar(v pageView, l *Picker, p image.Point, ok bool, in appI
 func (w *loadWindow) pressRow(l *Picker, onRow, rowOK bool, row int, double bool) (took, second bool) {
 	if onRow && double && w.rowPressed {
 		w.rowPressed, w.doubled = false, true
+		w.doubleRow = l.Selection()
 		return false, true
 	}
 	w.rowPressed = rowOK

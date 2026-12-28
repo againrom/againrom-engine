@@ -296,6 +296,58 @@ func TestSavePageSlotRowsAndOverwriteWithoutConfirmation(t *testing.T) {
 	}
 }
 
+func TestSavePageNavigationCancelsHeldDoubleClick(t *testing.T) {
+	fake := &pageSeamsFake{
+		entries:  []SaveEntry{{Name: "a.sav", Label: "Alpha"}, {Name: "b.sav", Label: "Beta"}},
+		existing: map[string]bool{"a.sav": true, "b.sav": true},
+	}
+	page := NewSavePage(SlotListPageProfile(), testSavePage(fake))
+	a := newTestApp(t, appRows(1), okLoader(t))
+	a.SetSaveDialogSeams(fake.seams())
+	a.SetSavePages(SavePages{Load: firstLoadPage(LoadWindowWords{}), Save: &page})
+	openTestSavePage(t, a)
+	box := a.pageListBox(a.flow.saveScreen.view())
+	now := time.Unix(600, 0)
+	step := func(in appInput) {
+		in.CursorX, in.CursorY = box.Rect.Min.X+20, box.Rect.Min.Y+box.Pitch+box.Pitch/2
+		a.step(in, now)
+		now = now.Add(20 * time.Millisecond)
+	}
+	step(appInput{PrimaryPressed: true})
+	step(appInput{PrimaryReleased: true})
+	if state, ok := a.HeadlessSaveState(); !ok || state.Request.Label != "Alpha" {
+		t.Fatalf("first click selected %q", state.Request.Label)
+	}
+	step(appInput{PrimaryPressed: true})
+	step(appInput{Down: true, Viewer: Input{PrimaryDown: true}})
+	step(appInput{PrimaryReleased: true})
+	if state, ok := a.HeadlessSaveState(); !ok || state.Request.Label != "Beta" || len(fake.requests) != 0 {
+		t.Fatalf("release after Down: open=%v label=%q requests=%+v", ok, state.Request.Label, fake.requests)
+	}
+	step(appInput{Enter: true})
+	if len(fake.requests) != 1 || fake.requests[0].Name != "b.sav" || !reflect.DeepEqual(fake.overwrite, []bool{true}) {
+		t.Fatalf("explicit save: requests=%+v overwrite=%v", fake.requests, fake.overwrite)
+	}
+}
+
+func TestLoadPageWheelOnDoubleClickRelease(t *testing.T) {
+	var loaded []string
+	a := loadScrollTestApp(t, nil, &loaded)
+	box := a.loadListBox()
+	x, y := box.Rect.Min.X+20, box.Rect.Min.Y+box.Pitch/2
+	now := time.Unix(600, 0)
+	press := appInput{CursorX: x, CursorY: y, PrimaryPressed: true}
+	release := appInput{CursorX: x, CursorY: y, PrimaryReleased: true}
+	a.step(press, now)
+	a.step(release, now.Add(time.Millisecond))
+	a.step(press, now.Add(100*time.Millisecond))
+	release.WheelY = -1
+	a.step(release, now.Add(101*time.Millisecond))
+	if got := a.flow.loadList.Selection(); got != 3 || len(loaded) != 0 {
+		t.Fatalf("wheel on release selected %d and loaded %v, want row 3 and no load", got, loaded)
+	}
+}
+
 func TestSavePageMatchesStoredLabelBytes(t *testing.T) {
 	fake := &pageSeamsFake{entries: []SaveEntry{{Name: "old.sav", Label: "А", LabelBytes: "\xc0"}}}
 	page := testSavePage(fake)
