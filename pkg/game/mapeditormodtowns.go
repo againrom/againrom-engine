@@ -182,11 +182,15 @@ func talkPart(source []byte, section string) []byte {
 	return []byte(installText(nil, heldSectionSource.holding(source), TextCode{}).section(section))
 }
 
+func talkBodyAllowed(value string, section bool) bool {
+	return strings.TrimSpace(value) != "" && utf8.RuneCountInString(value) <= 1000 && (!section || !strings.ContainsAny(value, "#\x00"))
+}
+
 func (s *mapInspectionEdits) writeTalk(d *editorModDocument, lang string, r town.OfferRow, value string) error {
 	path, section, ok := s.talkAddress(r)
 	refused := wordErr("editor.towns.err.talk")
 	bad := func(_, value string) error {
-		if !ok || strings.TrimSpace(value) == "" || utf8.RuneCountInString(value) > 1000 || section != "" && strings.ContainsAny(value, "#\x00") {
+		if !ok || !talkBodyAllowed(value, section != "") {
 			return refused
 		}
 		return nil

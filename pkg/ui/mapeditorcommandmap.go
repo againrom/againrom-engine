@@ -406,6 +406,8 @@ func (e *MapEditor) findAt(raw json.RawMessage) (any, error) {
 
 func (e *MapEditor) findIn(path string, m mapInput) (any, error) {
 	switch path {
+	case "texts":
+		return e.findTexts(m)
 	case "tabs", "recent", "catalog":
 		if len(m) != 0 {
 			return nil, words.Refuse("editor.refusal.read_options", path)

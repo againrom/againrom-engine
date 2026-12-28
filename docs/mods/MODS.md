@@ -2902,6 +2902,33 @@ with `npc=`. The refusal names the files that use it.
 
 ## Writing text files
 
+To change a word across a mod, open one of its maps. Press Ctrl+F, type the
+word and choose **Find and replace across the mod** at the end of the list.
+Search is case-sensitive and includes parts of words. Choose literal text
+or a regular expression. An empty replacement deletes the match. English
+or Russian alone skips texts without a language. The default includes them.
+
+Press Enter to see the count. Scroll through separate lines for each source,
+place, old text and new text. Unreadable files come first and stay unchanged. The
+search omits script text and registry names. A replacement that cannot fit
+blocks the edit. Press Enter again to apply or Esc to cancel.
+
+Undo from the map where the replacement started restores the texts together.
+Even after saving, Undo and Redo restore both languages inside the map.
+Save again to keep the restored texts on disk.
+A linked tab names that map when Undo reaches the shared replacement.
+Opening a changed map before saving shows the replacement, including texts
+inside the map. Undo and Redo wait for that tab to close. Closing it without
+saving keeps the replacement and discards later edits on that tab. Retry
+on the map where the replacement started.
+Save the mod to keep the changes, including drafts of closed maps. Typing
+the original words back on a page keeps them in that language alone.
+For a map closed during replacement, Undo and Redo keep unrelated pages,
+including pages added when saving. A conflict names the page or map and
+leaves the whole group unchanged.
+A shared text changes everywhere its key or file is used. See
+[Text search](MAPEDIT-MCP.md#text-search) for the sources and language rules.
+
 `text/en/strings.toml` and `text/ru/strings.toml` hold one `"key" = "text"`
 line per text and no `[table]`. Another file names a text by its key. A key may
 be quoted or bare; quote a key with a dot.

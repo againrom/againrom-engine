@@ -177,6 +177,15 @@ func (e *MapEditor) nameOpenMaps(left *InspectionDocument) {
 	}
 	if err := h.Shown(from, open); err != nil {
 		e.message = err.Error()
+		return
+	}
+	if host, ok := Seam[ModTexts](e.doc.Edits); ok && len(e.openMaps) > 0 {
+		if next, err := host.TextRefresh(); err != nil {
+			e.message = err.Error()
+		} else if next != nil {
+			e.openMaps[e.shownMap].doc = next
+			e.doc = next
+		}
 	}
 }
 

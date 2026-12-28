@@ -452,7 +452,11 @@ func (s *mapInspectionEdits) ModTexts() (_ []ui.ModText, said error) {
 	if err != nil {
 		return nil, err
 	}
-	held, err := s.heldRows(d, nil, textFiles()...)
+	return s.modTexts(d, textFiles()...)
+}
+
+func (s *mapInspectionEdits) modTexts(d *editorModDocument, files ...string) ([]ui.ModText, error) {
+	held, err := s.heldRows(d, nil, files...)
 	if err != nil {
 		return nil, err
 	}
@@ -474,37 +478,24 @@ func (s *mapInspectionEdits) ModTexts() (_ []ui.ModText, said error) {
 	return out, nil
 }
 
-// WriteModTexts writes each text over its key in its language's strings
-// file as one draft step, through the strings files' row step (editRows)
-// behind the gate of every page edit. A key the file does not hold is
-// refused and nothing changes.
-func (s *mapInspectionEdits) WriteModTexts(texts []ui.ModText) (_ *ui.InspectionDocument, said error) {
-	defer s.worded(&said)
-	if err := s.prepareWorkspace(); err != nil {
-		return nil, err
-	}
-	if err := s.modPageGate(); err != nil {
-		return nil, err
-	}
-	return s.editKind(func(k kindFiles) error {
-		doc := k.w.Project
-		err := k.editRows(nil, textFiles(), func(d *mod.Data) error {
-			for _, t := range texts {
-				if _, ok := d.Strings[t.Lang][t.Key]; !ok {
-					return wordErr("editor.texts.err.gone", t.Lang, t.Key)
-				}
-				key := t.Key
-				err := langText{gone: wordErr("editor.texts.err.gone", t.Lang, t.Key), store: keyText{sets: d.Strings, key: &key,
-					emptied: func(k string) { s.textEmptied(doc, d.Strings, k, nil, false) }}.set}.set(t.Lang, t.Text)
-				if err != nil {
-					return err
-				}
+func (s *mapInspectionEdits) writeModTexts(k kindFiles, texts []ui.ModText) error {
+	doc := k.w.Project
+	err := k.editRows(nil, textFiles(), func(d *mod.Data) error {
+		for _, t := range texts {
+			if _, ok := d.Strings[t.Lang][t.Key]; !ok {
+				return wordErr("editor.texts.err.gone", t.Lang, t.Key)
 			}
-			return nil
-		})
-		if err != nil {
-			return err
+			key := t.Key
+			err := langText{gone: wordErr("editor.texts.err.gone", t.Lang, t.Key), store: keyText{sets: d.Strings, key: &key,
+				emptied: func(k string) { s.textEmptied(doc, d.Strings, k, nil, false) }}.set}.set(t.Lang, t.Text)
+			if err != nil {
+				return err
+			}
 		}
-		return doc.citedTexts(s.inspector.pageLanguage())
+		return nil
 	})
+	if err != nil {
+		return err
+	}
+	return doc.citedTexts(s.inspector.pageLanguage())
 }

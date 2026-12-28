@@ -505,7 +505,10 @@ func (s *mapInspectionEdits) dialogueFit(held map[string][]byte, name string, d 
 	if s.inspector == nil || s.inspector.font == nil {
 		return nil
 	}
-	lang := words.For(s.inspector.pageLanguage()).Lang()
+	return s.dialogueFitIn(held, name, d, words.For(s.inspector.pageLanguage()).Lang())
+}
+
+func (s *mapInspectionEdits) dialogueFitIn(held map[string][]byte, name string, d ui.DialogueData, lang string) error {
 	var stored ui.DialogueData
 	if _, ok := held[name]; ok {
 		stored, _ = readDialogue(held, name)

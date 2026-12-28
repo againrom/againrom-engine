@@ -335,20 +335,24 @@ func setGlobalName(at *globalAt) error {
 }
 
 func setGlobalNote(at *globalAt) error {
-	notes := map[string]string{}
-	for k, v := range at.r.Notes {
-		notes[k] = v
-	}
-	if lang := at.x.pageLanguage(); at.value == "" {
-		delete(notes, lang)
-	} else {
-		notes[lang] = at.value
-	}
-	if len(notes) == 0 {
-		notes = nil
-	}
-	at.r.Notes = notes
+	at.r.Notes = withGlobalNote(at.r.Notes, at.x.pageLanguage(), at.value)
 	return nil
+}
+
+func withGlobalNote(held map[string]string, lang, value string) map[string]string {
+	notes := maps.Clone(held)
+	if value == "" {
+		delete(notes, lang)
+		if len(notes) == 0 {
+			return nil
+		}
+	} else {
+		if notes == nil {
+			notes = map[string]string{}
+		}
+		notes[lang] = value
+	}
+	return notes
 }
 
 // modGlobalData is the one read of the globals the open mod declares in the

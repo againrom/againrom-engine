@@ -91,7 +91,7 @@ func (e *MapEditor) promptWindow() popupSpec {
 		},
 		List: func(n int, double bool) {
 			s.List.Select(n)
-			if double {
+			if double && e.prompt.kind != promptTextReplace {
 				enter(e)
 			}
 		},
@@ -193,6 +193,7 @@ func init() {
 		}},
 		// The title is of the variable asked for.
 		promptVariableLabel: {help: "editor.labels.prompt.help", accept: (*MapEditor).acceptVariable},
+		promptTextReplace:   {title: "editor.texts.replace", help: "editor.texts.help", accept: (*MapEditor).acceptTextReplace},
 		promptMapsFolder:    {title: "editor.mod.addmaps.title", accept: (*MapEditor).mapsFolderAccept},
 	}
 }

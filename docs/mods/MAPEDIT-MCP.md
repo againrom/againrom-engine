@@ -145,7 +145,7 @@ and the same questions. `at` is an address: a slash path such as `map`,
 | `open` | `path` or `at`; with `at` `map` optional `x`, `y`; optional `discard`, `verbose` | Opens a map file, or shows what an address names. See [Window, mod and project](#window-mod-and-project). |
 | `save` | optional `at` (`mod`, `mod/package`), `path`, `output`, `confirmed`, `verbose` | See [Saving](#saving). |
 | `read` | `at`, optional `verbose`, `controls`, `filter`, `area`, `preview`, `new`, `values`, `x` and `y` by target | The form at an address, with the verbs it admits and what stands under it. See [Addresses and edits](#addresses-and-edits) and [Map addresses](#map-addresses). |
-| `find` | `at` (a record kind, `records`, `map`, `goals`, `zones`, `dialogues`, `mod/talk`, `tabs`, `recent`, `catalog`); optional `rule`, `area`, `text` | List what a rule, an area or a text picks. See [Selectors](#selectors). |
+| `find` | `at` (a record kind, `records`, `map`, `texts`, `goals`, `zones`, `dialogues`, `mod/talk`, `tabs`, `recent`, `catalog`); optional `rule`, `area`, `text` | List what a rule, an area or a text picks. At `texts` also takes `scope`, `sources`, `lang`, `regex`. See [Text search](#text-search) and [Selectors](#selectors). |
 | `set` | `at` and the arguments of that address, optional `verbose` | Edit a window control, mod rows, a record, a batch of records, a mission or a property of the map. |
 | `add` | `at` and the arguments of that address, optional `verbose` | Make a map, a mod, a mission, a record, a drop zone, a trigger, stock, a box area, a global, a hand-out, an asset or an item recipe. |
 | `copy` | `at`; `x`, `y`, or a selector or `area` with `x`, `y`; `from`, `to`, `offset`, `triggers`, `dry` between tabs; `from_mod`, `to_mod`, `from_map`, `to_map`, `players`, `maps`, `keys`, `rename`, `replace` between mods | Clone a record, copy a trigger, paste a copy on this map or another open map, or copy a region, maps and rows from another mod. |
@@ -155,7 +155,7 @@ and the same questions. `at` is an address: a slash path such as `map`,
 | `paint` | `plane` (`terrain`, `height`, `objects`, `passability`, `bridge`), `cells` (`[[x,y],...]`, the stroke in order), or `whole:true` for a whole map (see [Whole map](#whole-map)); optional `value`, `radius` (default 0), `shape` (`circle`, `square`), `fill` (`pattern`, `random`, `variant`), `variant`, `pool` and `mask` (`all`, `water`) for terrain; `set`, `flat`, `mode` (`step`, `level`, `smooth`) for height; `forest` (`{"kinds":[...],"share":25,"thin":false}`) for objects; `verbose` | One brush stroke. `pool` lists the variants (from 0, as `variant` counts) a `random` fill draws from; left out or empty, it draws from all. `mask` `water` makes a terrain stroke paint only the cells whose ground is water, the game's or a mod ground of the water kind; any other cell changes only where the corner rule needs it for the painted cells. `value` is a terrain class or object code from `read` at `brushes`, a height change (-31..31, not 0), the height with `set`, or 1 to close and 0 to open a cell. With `forest` the stroke is the object brush's Forest stroke and `value` is left out: it plants the object classes `kinds` over `share` per cent (1..100, default 25) of the open cells it covers, or with `thin` removes that share of those classes. A forest stroke draws from the window's stroke seed, so two strokes over one map plant different cells. A height stroke works as Height brush below states. `bridge` is the Bridge brush's drag: `value` 1 lays bridge structures over the cells the stroke covers, as the left button does, and 0 takes them away, as the right button does; each centre covers a rectangle of at least 3x2 cells, `2*radius+1` on a side, and `shape` is refused. As for the other planes, the cells between two centres are not filled, so a span takes every cell on it. |
 | `check` | optional `at`, `ticks`, `hold`, `verbose` | The map check's findings. At `Trigger/N` try a trigger with `ticks` and `hold` (see [Triggers](#triggers)). At `mod/missions` or `mod/missions/KEY` check the campaign routes, with `verbose` for the list. |
 | `test_play` | optional `hero` (0 man fighter, 1 woman fighter, 2 man mage, 3 woman mage), `party` (`[{"card","rows"}]`), `standard`, `confirmed` | Test play (F5), its notice and its party window. The map plays as it stands, unsaved edits included; the map, its file and its history stay as they are. An error of the map report refuses it and opens the report, as the window does. Warnings the notice lists refuse it with their lines unless `"confirmed":true`, as the notice's Continue does. Where the party window asks who plays, the call is its Start: without `party` the choice the window would open with; with `party` each card that plays by its key (`hero` is the map maker's hero) with the rows it comes with (`skills`, `spells`, `best`, those the card is offered); a card left out does not play. `hero` is the kind of hero the cards stand beside and `standard` the switch of a mission that declares its own party. Both are kept as the window keeps them. The report answers `played` and, with the party window, `party`: `hero`, `rows`, each card's `card`, `name`, `plays`, `rows` and `offered`, and `standard`. |
-| `replace_text` | `find`, `replace`; optional `scope` (`all`, `messages`, `triggers`, `dialogues`, `strings`; default `all`), `lang` (`en`, `ru`), `regex`, `dry` | No window action. One text reader reads the open map's message pages part by part, its triggers' text fields, its dialogues (each node in every language and hero variant, and each reply) and the open mod's strings files, which hold the mission titles and briefings and every page's texts. Each hit is listed in `hits` (`scope`, `where`, `lang`, `old`, `new`; a map text has no `lang`, and `lang` leaves map texts out). A real call writes the changed pages, trigger fields and dialogues as `set` writes them, as one edit and one Undo step of the map, and the changed strings through the strings files' row step as one more Undo step of the mod; `steps` counts them. A part the map refuses refuses the call: `replace_text changed nothing: <reason>`, and nothing changes. With `"dry":true` the call answers `count` and `hits` and changes nothing. |
+| `replace_text` | `find`, `replace`, optional `scope`, `sources`, `lang`, `regex`, `dry` | Preview or apply one [text replacement](#text-search) in the map and mod. |
 | `renumber` | `kind` (`mission` or `global`), `from`, `to`; optional `dry` (`global` only) | `kind` `mission`: the Maps page's number field of the row numbered `from`, as `move` with `number` writes it, as one edit: a guest or added mission moves its chain and hand-outs with it, and the graph shows it at `to`. The result adds `mission` (the row's key), `from` and `to`. A number another mission holds is refused in the page's words and nothing changes; a number no row holds is refused (`the open mod has no mission number N`), and a number two rows hold names both. `kind` `global`: the Globals page's row of global `from` takes number `to` (its name, start value and notes stay), every check and action node of every map of the mod whose first slot names `from` takes `to`, and every hand-out row whose condition names `from` takes `to`, as one undo step. The open map's nodes change through the Script panel's value field; the other maps of the mod change as drafts, which the next Save writes; no map outside the mod is read or written. The result adds `row` (`name`, `id`), `maps` (each `map`, `nodes`, `open`), `offers`, `dry` and `note`. Refused, changing nothing: a `to` another global holds (naming it) or that a map names without a declaration, a `to` outside 1..1024, a `from` the mod does not declare, a map of the mod that cannot be read, a global node whose first slot is not a plain number, that is int, constant, X or Y (naming the map, the node and the slot type: the global it reads is not known), and a map that names `from` while it is open in another tab (close the tab first). `dry` true answers the same result and changes nothing. A game saved before the call loads the global at its default value: the save file still holds the value under the old number, but the mod no longer declares that number, so the load drops it; the result's `note` says so, on a `dry` call too. |
 
 ### Short results
@@ -499,6 +499,64 @@ holds the new map's tile and height and no object, and every record and script c
 cells. A record that would fall outside, or on a cell its kind is refused, refuses the call, naming each,
 unless `crop` removes it. The report adds `anchor`, `offset`, `moved` and `removed`; `dry` answers
 them with `outside` and changes nothing.
+
+### Text search
+
+`find` at `map` searches the record list. At `texts` it searches stored words.
+The same sources serve Ctrl+F's mod search and `replace_text`. Search matches
+case exactly and can match part of a word. An empty replacement deletes the match.
+With `regex` true, `${1}` inserts the first captured group. Both `$1ов` and
+`${1}ов` keep the Russian ending. Use braces before a Latin suffix.
+The word boundaries `\b` and `\B` use ASCII word characters. A pattern such
+as `\bкот\b` is refused. Preview first.
+
+```json
+{"name":"find","arguments":{"at":"texts","text":"Oak"}}
+{"name":"replace_text","arguments":{"find":"Oak","replace":"Ash","dry":true}}
+{"name":"replace_text","arguments":{"find":"Oak","replace":"Ash","sources":["text/en/strings.toml"],"dry":false}}
+```
+
+| `scope` | Stored words |
+|---|---|
+| `all` | All the following, by default. The project includes open tabs and closed maps. |
+| `messages` | A message page or event section, once per stored part, including parts shared by several heroes. |
+| `triggers` | Trigger, action and condition text fields. A label that selects a dialogue file stays a reference. |
+| `dialogues` | Map dialogue nodes, hero variants and replies. |
+| `talks` | Mod dialogues and the text files of town talks, including sections. |
+| `strings` | Localized values by key, including mission titles, briefings, item and character names and mod window text. |
+| `names` | Map names and descriptions, players, placed names, variable and setting labels, wear positions, speakers in maps and mod files, creatures, structures, decor, terrain, imported spells and mod title, author and description. |
+| `pages` | Other map pages and global notes. |
+| `files` | Other install text overrides in the mod, including individual sections. |
+
+`lang` selects `en` or `ru`. Omitting it includes both and texts without
+a language. A key shared by several rows or a file shared by maps counts
+once. `count` counts matching stored values, or changed values for a
+replacement. `hits` gives `source`, `scope`, `where`, `lang` when known,
+`old` and `new`. `sources` and `languages` give counts. `no_hit` lists
+the selected languages without hits. `excluded` names script text and
+registry names, which the search leaves out. A name that is a strings key
+stays intact. Its value is visited under `strings`. For an open replacement
+map, an inherited page can become a mod draft. The install stays untouched.
+
+`skipped` names unreadable files and refusals with their reasons. Unreadable
+files stay unchanged. A preview with `blocked` true means that the editor
+cannot apply the group, for example when a new name is too long.
+To limit a run, pass a nonempty `sources` list of exact source names from the
+preview. A page inside a map uses the map path followed by `#` and the page.
+Preview checks the writers on copies. Omitting `dry` applies the edit.
+One Undo on the initiating tab restores the group. A linked tab names
+that tab when Undo reaches the replacement. Save the mod to write closed
+files from the project drafts. Replacing dialogue text preserves comments.
+For texts inside a map, Undo and Redo also restore the language the editor
+is not showing. Search sees both versions immediately. Save again to write them.
+Opening a changed map before saving reads its draft. If that map was closed
+during replacement, Undo and Redo name its tab and change nothing. Close it
+without saving to discard later edits on that tab and keep the replacement.
+Retry on the initiating tab. Undo and Redo check only the changed record
+pages and, if edited, the map bytes outside the record. A conflict names
+the file or `map#page` and leaves the group unchanged. Saving writes the
+displayed page even if it matches the last save. The other language keeps
+its replacement.
 
 ### Selectors
 

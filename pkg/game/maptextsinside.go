@@ -37,17 +37,20 @@ func (s *mapInspectionEdits) SetTextsInside(on bool) (said error) {
 	return nil
 }
 
-// withTexts is b with the map's pages in its texts record when the switch is
-// on, else b: the page tree of pagesForSave. A map that
-// with the record is over the size mod.Mission.ReadTexts reads is refused:
-// the game would read no page from it.
-func (s *mapInspectionEdits) withTexts(b []byte) ([]byte, error) {
+// A closed map supplies its record directly. An open map collects its current pages.
+func (s *mapInspectionEdits) withTexts(b []byte, record ...map[string][]byte) ([]byte, error) {
 	if !s.TextsInside() {
 		return b, nil
 	}
-	pages, err := s.pagesForSave()
-	if err != nil {
-		return nil, err
+	var pages map[string][]byte
+	if len(record) > 0 && record[0] != nil {
+		pages = record[0]
+	} else {
+		var err error
+		pages, err = s.pagesForSave()
+		if err != nil {
+			return nil, err
+		}
 	}
 	out, err := alm.AppendTextsRecord(b, pages)
 	if err == nil && len(out) > mod.MaxFileBytes {
@@ -85,7 +88,7 @@ var mapBytesRow = [...]struct{ save, record bool }{
 
 // mapBytes is the map's bytes for purpose. Every writer of the map's bytes
 // asks it, and only it writes the texts record.
-func (s *mapInspectionEdits) mapBytes(purpose mapBytesPurpose) ([]byte, error) {
+func (s *mapInspectionEdits) mapBytes(purpose mapBytesPurpose, record ...map[string][]byte) ([]byte, error) {
 	row := mapBytesRow[purpose]
 	b := s.model.Bytes()
 	if row.save {
@@ -97,22 +100,38 @@ func (s *mapInspectionEdits) mapBytes(purpose mapBytesPurpose) ([]byte, error) {
 	if !row.record {
 		return b, nil
 	}
-	return s.withTexts(b)
+	return s.withTexts(b, record...)
 }
 
-// sourceTexts is the page tree the texts record of the map's own file holds,
-// and whether the file holds the record; none when the map has no host file,
-// it cannot be read, or holds no record.
-func (s *mapInspectionEdits) sourceTexts() (map[string][]byte, bool, error) {
+func (s *mapInspectionEdits) textMapDraft() []byte {
+	if s.openingMap != nil {
+		return s.openingMap
+	}
+	if d := s.project0(); d != nil {
+		return d.Files[d.ownMap()]
+	}
+	return nil
+}
+
+// sourceTexts reads the draft map record before the file on disk. When the
+// setting is off and the draft has no record, the saved record still
+// supplies the pages to move into the text folder.
+func (s *mapInspectionEdits) sourceTexts() (pages map[string][]byte, held, fromDraft bool, err error) {
+	if b := s.textMapDraft(); b != nil {
+		if pages, held, err := alm.TextsOf(b); held || err != nil || !s.savedInside || s.TextsInside() {
+			return pages, held, true, err
+		}
+	}
 	path, ok := mapHostPath(ui.ParseMapSource(s.source), s.inspector.archives)
 	if !ok {
-		return nil, false, nil
+		return nil, false, false, nil
 	}
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return nil, false, nil
+		return nil, false, false, nil
 	}
-	return alm.TextsOf(b)
+	pages, held, err = alm.TextsOf(b)
+	return pages, held, false, err
 }
 
 // textsKept is the refusal of a save that would leave the pages the map's

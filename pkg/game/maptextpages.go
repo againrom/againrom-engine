@@ -90,27 +90,29 @@ func (s *mapInspectionEdits) exportPageTree(folder string, recorded []string) (m
 	}
 	// The pages the map's own file holds inside come before its folder's, as
 	// mod.Mission.ReadTexts reads them.
-	inside, _, err := s.sourceTexts()
+	inside, _, fromDraft, err := s.sourceTexts()
 	if err != nil {
 		return nil, err
 	}
 	maps.Copy(files, inside)
+	maps.Copy(files, s.workspace.RecordPages)
 	var saved editorWorkspaceState
 	_ = json.Unmarshal(s.savedWorkspace, &saved)
 	lang := x.pageLanguage()
 	otherLang := locale.Other(lang)
 	for name, b := range s.workspace.ownPages() {
+		_, drafted := inside[lang+"/"+name]
 		_, localized := files[lang+"/"+name]
 		_, common := files[name]
 		// An unchanged page from the other language's folder stays there.
 		other, fromOther := files[otherLang+"/"+name]
 		fromOther = fromOther && bytes.Equal(other, b)
-		if before, exists := saved.Pages[name]; !exists || !bytes.Equal(before, b) || (!localized && !common && !fromOther) {
+		if before, exists := saved.Pages[name]; fromDraft && drafted || !exists || !bytes.Equal(before, b) || (!localized && !common && !fromOther) {
 			files[lang+"/"+name] = bytes.Clone(b)
 		}
 	}
 	s.removedPages(&saved, func(local string, was []byte) {
-		if bytes.Equal(files[local], was) {
+		if _, drafted := inside[local]; fromDraft && drafted || bytes.Equal(files[local], was) {
 			delete(files, local)
 		}
 	})
@@ -206,6 +208,11 @@ func mapTextFolder(path string) string { return mod.MissionPlace{Map: path}.Page
 // install's pages of its mission, then the mod entry's, then the map's own
 // folder, resolved by mod.ResolvePages. keep is mod.Mission.ReadTexts' own.
 func (x *MapInspector) editorPages(source string, keep ...func(string) bool) *mod.MissionPages {
+	return (&mapInspectionEdits{inspector: x, source: source}).editorPages(keep...)
+}
+
+func (s *mapInspectionEdits) editorPages(keep ...func(string) bool) *mod.MissionPages {
+	x, source, draft := s.inspector, s.source, s.textMapDraft()
 	p := &mod.MissionPages{ID: filepath.Base(source)}
 	lang := x.pageLanguage()
 	var layers []mod.PageLayer
@@ -235,6 +242,9 @@ func (x *MapInspector) editorPages(source string, keep ...func(string) bool) *mo
 	if x.mod != nil {
 		if entry, ok := x.mod.entryFor(source); ok {
 			p.ID, p.Entry = x.mod.id, entry
+			if draft != nil {
+				entry.MapBytes = draft
+			}
 			layer, err := entry.ReadPageLayer(mod.PageMod, x.mod.dir, lang, keep...)
 			if err != nil {
 				p.Err = err
@@ -245,7 +255,7 @@ func (x *MapInspector) editorPages(source string, keep ...func(string) bool) *mo
 		}
 	}
 	if path, ok := mapHostPath(ui.ParseMapSource(source), x.archives); ok {
-		layer, err := mod.Mission{Map: filepath.Base(path)}.ReadPageLayer(mod.PageMap, filepath.Dir(path), lang, keep...)
+		layer, err := mod.Mission{Map: filepath.Base(path), MapBytes: draft}.ReadPageLayer(mod.PageMap, filepath.Dir(path), lang, keep...)
 		if err != nil {
 			p.Err = err
 			p.Pages = mod.ResolvePages(missionPageName, layers...)

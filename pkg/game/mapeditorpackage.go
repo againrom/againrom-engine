@@ -751,6 +751,7 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	s.workspaceImage = workspaceBytes(s.workspace)
 	if len(b) > 0 && !mapLeft {
 		s.saved, s.savedInside = s.model.Bytes(), s.TextsInside()
+		s.inheritedTexts = nil
 	}
 	s.savedWorkspace = s.workspaceImage
 	if rowsLeft != nil {

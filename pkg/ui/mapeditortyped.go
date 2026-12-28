@@ -69,6 +69,9 @@ func (e *MapEditor) pressTyped(rows []popupRow, n int) {
 		case f.stands || e.word(f.label) != rows[n].Label:
 		case len(f.values) > 0:
 			f.value = (f.value + 1) % len(f.values)
+			if e.prompt.previewText != "" {
+				e.message = ""
+			}
 		default:
 			e.focusTyped(i)
 		}

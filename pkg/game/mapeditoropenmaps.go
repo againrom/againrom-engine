@@ -180,7 +180,7 @@ func (s *mapInspectionEdits) MapDirty() bool {
 		for _, name := range drafts {
 			was, held := base[name]
 			now, holds := d.Files[name]
-			if name != file && (held != holds || !bytes.Equal(was, now)) {
+			if (name != file || s.inheritedTexts[name] != nil) && (held != holds || !bytes.Equal(was, now)) {
 				dirty = true
 			}
 		}
@@ -253,6 +253,7 @@ func (s *mapInspectionEdits) openMapAt(rel string) *mapInspectionEdits {
 func (s *mapInspectionEdits) Shown(left ui.InspectionEdits, open []ui.InspectionEdits) (said error) {
 	defer s.worded(&said)
 	x := s.inspector
+	opening := !slices.Contains(x.openMaps, s)
 	clear(x.openMaps)
 	x.openMaps = x.openMaps[:0]
 	for _, o := range open {
@@ -276,7 +277,9 @@ func (s *mapInspectionEdits) Shown(left ui.InspectionEdits, open []ui.Inspection
 	p := from.workspace.Project.clone()
 	if m, ok := from.ownMission(p); ok && from.model != nil && len(open) != 0 {
 		name := draftPlace(m).Map
-		if !from.mapFileChanged() && !(from.TextsInside() && from.MapDirty()) {
+		if b := from.inheritedTexts[name]; b != nil && !from.CanUndo() && from.TextsInside() == from.savedInside {
+			p.Files[name] = b
+		} else if !from.mapFileChanged() && !(from.TextsInside() && from.MapDirty()) {
 			delete(p.Files, name)
 		} else {
 			if b, err := from.mapBytes(mapDraft); err == nil {
@@ -292,6 +295,9 @@ func (s *mapInspectionEdits) Shown(left ui.InspectionEdits, open []ui.Inspection
 				delete(p.Files, name)
 			}
 		}
+		for name, b := range from.inheritedTexts {
+			p.Files[name] = b
+		}
 	}
 	for _, steps := range [][]editorWorkspaceSnapshot{s.undoWorkspace, s.redoWorkspace} {
 		departed := s.workspace
@@ -299,7 +305,14 @@ func (s *mapInspectionEdits) Shown(left ui.InspectionEdits, open []ui.Inspection
 			steps[i].departed, departed = departed, steps[i].workspace
 		}
 	}
+	reopen := opening && s.model != nil && s.inheritTexts(p)
 	s.carry(p, from.workspace.Package)
+	if reopen {
+		if _, err := s.activateWorkspaceMission(p.Selected+1, false, p.Loose); err != nil {
+			return err
+		}
+		s.textRefresh = true
+	}
 	var saved, base editorWorkspaceState
 	decodeWorkspace(s.savedWorkspace, &saved)
 	decodeWorkspace(from.savedWorkspace, &base)

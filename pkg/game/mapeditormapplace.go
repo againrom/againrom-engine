@@ -66,7 +66,7 @@ func (s *mapInspectionEdits) unplacedMap() bool {
 
 // sameTexts reports that a and b hold the same pages, labels and dialogues.
 func sameTexts(a, b *editorWorkspaceState) bool {
-	return maps.EqualFunc(a.Pages, b.Pages, bytes.Equal) && maps.Equal(a.Variables, b.Variables) &&
+	return maps.EqualFunc(a.RecordPages, b.RecordPages, bytes.Equal) && maps.EqualFunc(a.Pages, b.Pages, bytes.Equal) && maps.Equal(a.Variables, b.Variables) &&
 		maps.EqualFunc(a.Dialogues, b.Dialogues, bytes.Equal)
 }
 
@@ -76,7 +76,7 @@ func textsOf(image, from []byte) []byte {
 	var w, texts editorWorkspaceState
 	decodeWorkspace(image, &w)
 	decodeWorkspace(from, &texts)
-	w.Pages, w.Variables, w.Dialogues = texts.Pages, texts.Variables, texts.Dialogues
+	w.Pages, w.Variables, w.Dialogues, w.RecordPages = texts.Pages, texts.Variables, texts.Dialogues, texts.RecordPages
 	return workspaceBytes(&w)
 }
 

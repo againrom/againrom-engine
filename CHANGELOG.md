@@ -51,6 +51,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] In the map editor, Ctrl+F previews replacements across both languages and closed maps. Scroll through the old and new texts on separate lines. Unreadable files are skipped. Saving keeps words typed back after a replacement. Undo and Redo on the starting tab restore both languages, keep unrelated pages and name any tab to close first.
 - [BASE] Map makers can preview a village copy between mods, reassign players and undo in one step. Triggers that stay behind appear in the preview without blocking the copy.
 - [BASE] The mod check follows each starting hero through wins and town gates. It explains broken links, missing roads, unreachable missions and when starting by number changes the route.
 - [BASE] Edit and save mod scripts without a map, jump to an error in the open mod and preview a window with a sample hero. The editor flags differences on disk and protects outside edits.

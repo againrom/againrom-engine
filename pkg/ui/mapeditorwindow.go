@@ -562,7 +562,11 @@ func markWord(on bool, id string) string {
 // on, and a row is disabled while its action would do nothing.
 func (e *MapEditor) menuItems(menu string) []menuItem {
 	if menu == searchKey {
-		return e.searchItems()
+		items := e.searchItems()
+		if e.canSearchTexts() {
+			items = append(items, menuItem{key: searchKey, label: e.word("editor.texts.replace")})
+		}
+		return items
 	}
 	var out []menuItem
 	for _, t := range e.toolStates() {
@@ -2081,6 +2085,9 @@ func (e *MapEditor) promptSpecBase() (popupSpec, bool) {
 		e.promptRows(&s, text)
 	}
 	l := layoutPopup(s, e.font, e.bodyFont())
+	if s.List != nil && s.List == e.prompt.preview && l.ListRows > 0 && s.List.visibleRows() != l.ListRows {
+		s.List.SetWindow(l.ListRows)
+	}
 	if asking && e.message != "" && len(s.Notes) > 0 && len(l.Notes) == 0 {
 		// The notes do not page, so a message too long for the room would
 		// fold whole into the title's (?) help and take the kept line with

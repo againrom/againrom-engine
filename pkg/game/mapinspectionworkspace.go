@@ -94,9 +94,10 @@ func (s *mapInspectionEdits) defaultGuestRoute(p *editorPackageSpec) {
 }
 
 type editorWorkspaceState struct {
-	Pages   map[string][]byte
-	Package editorPackageSpec
-	Project *editorModDocument
+	RecordPages map[string][]byte `json:",omitempty"`
+	Pages       map[string][]byte
+	Package     editorPackageSpec
+	Project     *editorModDocument
 	// Sections is the install path of the one text file in Pages whose #key
 	// sections are the map's pages; "": Pages are the map's own page files.
 	Sections string `json:",omitempty"`
@@ -109,10 +110,13 @@ type editorWorkspaceState struct {
 }
 
 type editorWorkspaceSnapshot struct {
-	workspace *editorWorkspaceState
-	departed  *editorWorkspaceState
-	model     *mapedit.Editor
-	source    string
+	textOwner   *mapInspectionEdits
+	linked      []linkedTextMap
+	closedTexts []closedTextFile
+	workspace   *editorWorkspaceState
+	departed    *editorWorkspaceState
+	model       *mapedit.Editor
+	source      string
 	// carried is the edits' carry count the step was recorded under.
 	carried int
 	// own is about how many bytes the step holds that the state after it does
@@ -126,6 +130,14 @@ const undoMemory = 256 << 20
 
 // apart counts own for the step before the state of workspace w and model m.
 func (h editorWorkspaceSnapshot) apart(w *editorWorkspaceState, m *mapedit.Editor) (n int) {
+	for _, file := range h.closedTexts {
+		for _, change := range file.changes {
+			n += len(change.before) + len(change.after)
+		}
+	}
+	for _, link := range h.linked {
+		n += (editorWorkspaceSnapshot{model: link.model, workspace: link.workspace}).apart(link.texts, link.expected)
+	}
 	if h.model != nil && h.model != m {
 		h.model.Rest()
 		n += h.model.Held()
@@ -144,6 +156,7 @@ func (h editorWorkspaceSnapshot) apart(w *editorWorkspaceState, m *mapedit.Edito
 			}
 		}
 	}
+	count(h.workspace.RecordPages, w.RecordPages)
 	count(h.workspace.Pages, w.Pages)
 	count(h.workspace.Dialogues, w.Dialogues)
 	if p := h.workspace.Project; p != nil {
@@ -184,6 +197,7 @@ func cloneWorkspace(w *editorWorkspaceState) *editorWorkspaceState {
 	}
 	next.Package.Manifest = mod.CloneManifest(w.Package.Manifest)
 	next.Pages = sharedFiles(w.Pages)
+	next.RecordPages = maps.Clone(w.RecordPages)
 	next.Variables = maps.Clone(w.Variables)
 	if w.Dialogues != nil {
 		next.Dialogues = sharedFiles(w.Dialogues)
@@ -278,7 +292,7 @@ func (s *mapInspectionEdits) prepareWorkspace() error {
 		s.openSectionFile(w)
 		keeps, only = placedNamePage, []func(string) bool{placedNamePage}
 	}
-	if p := x.editorPages(s.source, only...); p != nil {
+	if p := s.editorPages(only...); p != nil {
 		if p.Err != nil && !sections {
 			return p.Err
 		}
@@ -289,6 +303,16 @@ func (s *mapInspectionEdits) prepareWorkspace() error {
 			if keeps(name) {
 				w.Pages[name] = bytes.Clone(b)
 			}
+		}
+	}
+	// Undo needs the other languages even after a save replaces the source record.
+	if s.TextsInside() {
+		pages, _, _, err := s.sourceTexts()
+		if err == nil {
+			for name := range w.ownPages() {
+				delete(pages, x.pageLanguage()+"/"+name)
+			}
+			w.RecordPages = pages
 		}
 	}
 	if err := s.bindWorkspaceMod(w, s.source); err != nil {
@@ -394,6 +418,9 @@ func (s *mapInspectionEdits) StepOnMap(redo bool) bool {
 		return !s.workspaceHistory
 	}
 	last := steps[len(steps)-1]
+	if last.textOwner != nil {
+		return false
+	}
 	if last.model != s.model || last.workspace == nil || s.workspace == nil {
 		return last.model != s.model
 	}
@@ -418,17 +445,70 @@ func (s *mapInspectionEdits) travelWorkspace(undo bool) (*ui.InspectionDocument,
 		from, to = to, from
 	}
 	last := (*from)[len(*from)-1]
+	if owner := last.textOwner; owner != nil {
+		return nil, wordErr("editor.texts.tabowner", owner.ownMap())
+	}
+	for _, file := range last.closedTexts {
+		if tab := s.openMapAt(file.mapPath); tab != nil && tab != s {
+			return nil, wordErr("editor.texts.tabclose", file.mapPath)
+		}
+	}
+	for _, link := range last.linked {
+		t := link.tab
+		if !slices.Contains(s.openEdits(), t) {
+			continue
+		}
+		n := len(t.undoWorkspace)
+		if undo && (n == 0 || t.undoWorkspace[n-1].textOwner != s) || t.model != link.expected || !sameTexts(t.workspace, link.texts) {
+			return nil, wordErr("editor.texts.tabchanged", t.ownMap())
+		}
+	}
 	if last.carried != s.carried {
 		// A step that changes which map these edits hold comes back whole:
 		// its own map's part is no part of the map held now.
 		if sameSaveName(last.source, s.source) {
+			before := last.workspace
 			var err error
 			last.workspace, err = s.carriedOver(last.workspace, last.departed)
 			if err != nil {
 				return nil, err
 			}
+			for _, link := range last.linked {
+				t := link.tab
+				if !slices.Contains(s.openEdits(), t) || last.workspace.Project == nil || before.Project == nil {
+					continue
+				}
+				for _, rel := range t.ownDraftNames(last.workspace.Project) {
+					delete(last.workspace.Project.Files, rel)
+				}
+				for _, rel := range t.ownDraftNames(before.Project) {
+					last.workspace.Project.Files[rel] = before.Project.Files[rel]
+				}
+			}
 		} else {
 			last.workspace = s.wholeStep(last.workspace)
+		}
+	}
+	if len(last.closedTexts) != 0 {
+		if last.workspace == nil || last.workspace.Project == nil || s.project0() == nil {
+			return nil, wordErr("editor.mod.err.nofolder")
+		}
+		last.workspace = cloneWorkspace(last.workspace)
+		for _, file := range last.closedTexts {
+			disk := s.modDiskBytes(file.name)
+			current, ok := s.project0().Files[file.name]
+			if !ok {
+				current = disk
+			}
+			target, err := file.restore(s.inspector, current, undo)
+			if err != nil {
+				return nil, err
+			}
+			if bytes.Equal(target, disk) {
+				delete(last.workspace.Project.Files, file.name)
+			} else {
+				last.workspace.Project.Files[file.name] = target
+			}
 		}
 	}
 	trial := *s
@@ -454,6 +534,10 @@ func (s *mapInspectionEdits) travelWorkspace(undo bool) (*ui.InspectionDocument,
 		return nil, err
 	}
 	s.pushStep(to)
+	(*to)[len(*to)-1].closedTexts = last.closedTexts
+	if len(last.linked) > 0 {
+		(*to)[len(*to)-1].linked = s.swapTextMaps(last.linked, undo)
+	}
 	*from = slices.Delete(*from, len(*from)-1, len(*from))
 	switched := !sameSaveName(s.source, last.source)
 	s.model, s.workspace, s.source, s.built = last.model, last.workspace, last.source, trial.built
@@ -495,12 +579,15 @@ func (s *mapInspectionEdits) changeWorkspace(apply func(*editorWorkspaceState) e
 		return nil, err
 	}
 	s.syncModDocument(next, s.workspace.Pages, s.workspace.Variables, false)
+	return s.commitWorkspace(next, s.model)
+}
+
+func (s *mapInspectionEdits) commitWorkspace(next *editorWorkspaceState, model *mapedit.Editor) (*ui.InspectionDocument, error) {
 	image := workspaceBytes(next)
-	if bytes.Equal(image, s.workspaceImage) {
+	if model == s.model && bytes.Equal(image, s.workspaceImage) {
 		return nil, nil
 	}
 	oldMod := s.inspector.mod
-	model := s.model
 	var packs *mapNumberSources
 	if !slices.Equal(s.workspace.Package.Manifest.Requires, next.Package.Manifest.Requires) {
 		packs = s.mapPacks()
@@ -937,17 +1024,21 @@ func (s *mapInspectionEdits) editMissionKey(w *editorWorkspaceState, value strin
 	return nil
 }
 
+func setMapName(m *mapedit.Editor, value string) error {
+	encoded, err := m.TextField(alm.MapNameText).Encode(value)
+	if err != nil {
+		return err
+	}
+	return m.SetEncodedName(encoded)
+}
+
 func (s *mapInspectionEdits) setMapMetadata(key, value string) (*ui.InspectionDocument, error) {
 	return s.change(func(m *mapedit.Editor) (bool, error) {
 		before := m.Bytes()
 		var err error
 		switch key {
 		case "name":
-			var encoded []byte
-			encoded, err = m.TextField(alm.MapNameText).Encode(value)
-			if err == nil {
-				err = m.SetEncodedName(encoded)
-			}
+			err = setMapName(m, value)
 		case "description":
 			err = m.SetDescription(value)
 		default:
@@ -992,7 +1083,7 @@ func (s *mapInspectionEdits) setMapMetadata(key, value string) (*ui.InspectionDo
 }
 
 func (s *mapInspectionEdits) currentPages() *mod.MissionPages {
-	p := s.inspector.editorPages(s.source)
+	p := s.editorPages()
 	if s.workspace == nil || p.Err != nil {
 		return p
 	}

@@ -12,7 +12,7 @@ import (
 
 // WriteDialogue is d as a dialogue file ParseDialogue reads back equal. A
 // dialogue the file cannot hold is refused with the check's first issue.
-func WriteDialogue(d Dialogue) ([]byte, error) {
+func WriteDialogue(d Dialogue, source ...[]byte) ([]byte, error) {
 	if issues := CheckDialogue(d, d.NamedNodes()); len(issues) != 0 {
 		return nil, refuseWords("dlg.writeissue", "dialogue %s: %s", d.File, issues[0].Text())
 	}
@@ -25,7 +25,29 @@ func WriteDialogue(d Dialogue) ([]byte, error) {
 		plan: func([]byte) ([]sourceRow, []sourceRow, error) {
 			return nil, dialogueRows(d), nil
 		},
-		write: func([]byte, []sourceRow, []sourceRow) ([]byte, error) { return layDialogue(d) },
+		write: func(_ []byte, _, rows []sourceRow) ([]byte, error) {
+			if len(source) == 0 {
+				return layDialogue(d)
+			}
+			tables, err := rowTables(d.File, source[0], "[[node]]", "[[reply]]")
+			if err != nil {
+				return nil, err
+			}
+			if len(tables) != len(rows) {
+				return nil, fmt.Errorf("dialogue has %d tables, expected %d", len(tables), len(rows))
+			}
+			var edits []ValueEdit
+			for i, t := range tables {
+				values := pairMap(rows[i])
+				for _, p := range t.pairs {
+					lang, _, _ := strings.Cut(p.key, "_")
+					if locale.Known(lang) && values[p.key] != p.val.str {
+						edits = append(edits, ValueEdit{Line: p.line, Value: values[p.key]})
+					}
+				}
+			}
+			return RewriteValues(source[0], edits)
+		},
 	})
 }
 
@@ -34,10 +56,10 @@ func WriteDialogue(d Dialogue) ([]byte, error) {
 // value of a node that speaks, a mark of a reply that is once.
 func dialogueRows(d Dialogue) []sourceRow {
 	var out []sourceRow
-	text := func(prefix string, t DialogueText, p []missionPair) []missionPair {
+	text := func(suffix string, t DialogueText, p []missionPair) []missionPair {
 		for _, l := range locale.All() {
 			if s, ok := t[l.Code]; ok {
-				p = append(p, missionPair{prefix + l.Code, s})
+				p = append(p, missionPair{l.Code + suffix, s})
 			}
 		}
 		return p
@@ -49,7 +71,7 @@ func dialogueRows(d Dialogue) []sourceRow {
 		}
 		p = text("", n.Text, p)
 		for _, key := range DialogueVariantKeys() {
-			p = text(key+"_", n.Variants[key], p)
+			p = text("_"+key, n.Variants[key], p)
 		}
 		out = append(out, sourceRow{table: "node", pairs: p})
 		for _, r := range n.Replies {

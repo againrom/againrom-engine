@@ -177,6 +177,17 @@ func (e *MapEditor) searchModel() *Picker {
 // chooseGroup and any other member by chooseListed.
 func (e *MapEditor) chooseHit(n int) {
 	hits := e.searchHits()
+	if n == len(hits) && e.canSearchTexts() {
+		e.searchLeave(false)
+		e.openPrompt(editorPrompt{kind: promptTextReplace, field: 1, typed: &typedFields{clears: true,
+			fields: []typedField{
+				{label: "editor.texts.find"}, {label: "editor.texts.with"},
+				{label: "editor.texts.language", values: append([]string{e.word("editor.texts.all")}, textLanguageCodes()...)},
+				{label: "editor.texts.mode", values: []string{e.word("editor.texts.literal"), e.word("editor.texts.regex")}},
+			},
+			text: []string{e.search.text, "", "", ""}}})
+		return
+	}
 	if n < 0 || n >= len(hits) {
 		return
 	}
@@ -186,6 +197,55 @@ func (e *MapEditor) chooseHit(n int) {
 	} else {
 		e.chooseListed(r.record)
 	}
+}
+
+func (e *MapEditor) canSearchTexts() bool {
+	if _, ok := Seam[ModTexts](e.modEdits()); !ok {
+		return false
+	}
+	return e.searchTyping() && e.search.text != "" && e.currentModStatus().Open
+}
+
+func (e *MapEditor) acceptTextReplace() error {
+	lang := append([]string{""}, textLanguageCodes()...)[e.prompt.typed.value("editor.texts.language")]
+	a := textReplace{Find: e.typedText(0), Replace: e.typedText(1), Lang: lang, Regex: e.prompt.typed.value("editor.texts.mode") == 1, Dry: true}
+	preview, err := e.commandReplaceText(a)
+	if err != nil {
+		e.prompt.previewText = ""
+		e.message = e.refusalText(err)
+		return nil
+	}
+	report := preview.detail
+	n := report["count"].(int)
+	summary := fmt.Sprintf(e.word("editor.texts.preview"), n)
+	if missing := report["no_hit"].([]string); len(missing) > 0 {
+		summary += " " + fmt.Sprintf(e.word("editor.texts.missing"), strings.Join(missing, ", "))
+	}
+	if lang != "" {
+		summary += " " + e.word("editor.texts.tagged")
+	}
+	blocked := report["blocked"].(bool)
+	if blocked {
+		summary = e.word("editor.texts.blocked") + " " + summary
+	} else if n > 0 {
+		summary += " " + e.word("editor.texts.apply")
+	}
+	details := textPreview(report)
+	if n == 0 || blocked || e.message != summary || e.prompt.previewText != details {
+		e.message = summary
+		e.prompt.previewText = details
+		e.prompt.preview = nil
+		return nil
+	}
+	a.Dry = false
+	if _, err = e.commandReplaceText(a); err != nil {
+		e.prompt.previewText = ""
+		e.message = e.refusalText(err)
+		return nil
+	}
+	e.leave(leavePrompt)
+	e.message = fmt.Sprintf(e.word("editor.texts.done"), n)
+	return nil
 }
 
 // searchRow is the search field as a text field row: its text, its hint

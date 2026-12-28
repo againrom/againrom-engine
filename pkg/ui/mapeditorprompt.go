@@ -57,6 +57,24 @@ func (e *MapEditor) promptHelp() string {
 // edit rows. The save window adds its switch row; a prompt of two rows
 // labels each, a prompt of one row has no label.
 func (e *MapEditor) promptRows(s *popupSpec, text int) {
+	if e.prompt.kind == promptTextReplace {
+		s.LabelWidth = 140
+		s.Rows = append(s.Rows, e.fieldRows()...)
+		if p := &e.prompt; p.previewText != "" && e.message != "" {
+			if p.preview == nil || p.previewWidth != text {
+				var rows []PickerRow
+				for entry := range strings.SplitSeq(p.previewText, "\n") {
+					for _, line := range editorTextLines(e.bodyFont(), strings.TrimSuffix(entry, "\r"), text) {
+						rows = append(rows, PickerRow{Text: line, Choosable: true})
+					}
+				}
+				p.preview, p.previewWidth = NewPicker(rows), text
+			}
+			s.List, s.ListRows = p.preview, min(groupListRows, p.preview.Len())
+			s.ListLeast, s.ListMost = 1, s.ListRows
+		}
+		return
+	}
 	if e.prompt.variable != nil {
 		e.variablePromptRows(s, text)
 		return

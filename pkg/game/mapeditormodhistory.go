@@ -127,7 +127,7 @@ func (s *mapInspectionEdits) unfoldTexts(files map[string][]byte, name string, b
 	if _, held, _ := alm.TextsOf(b); held {
 		return nil
 	}
-	inside, _, err := s.sourceTexts()
+	inside, _, _, err := s.sourceTexts()
 	place := mod.MissionPlace{Map: name}
 	for page, data := range inside {
 		rel := path.Join(place.Pages(""), page)

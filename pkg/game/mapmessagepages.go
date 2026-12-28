@@ -358,7 +358,10 @@ func (s *mapInspectionEdits) SetMessage(page uint32, body string, speaker int64)
 // dialogue for that hero: the hero's sex and class, the speaker records of
 // the mission start, and the tag rules of the editor's game.
 func (s *mapInspectionEdits) heroAudiences() [4]EventAudience {
-	records := s.missionStart().records
+	var records map[int32]data.NPCFace
+	if s.model != nil {
+		records = s.missionStart().records
+	}
 	var out [4]EventAudience
 	for h, k := range herokind.AudienceOrder {
 		out[h] = partyAudience(plantedHero(k), records)
@@ -460,6 +463,10 @@ func (s *mapInspectionEdits) MessageParts(page uint32) []ui.InspectionMessagePar
 	if !exists {
 		return nil
 	}
+	return s.messagePartsOf(raw)
+}
+
+func (s *mapInspectionEdits) messagePartsOf(raw string) []ui.InspectionMessagePart {
 	d := decodeMessageMarkup(raw)
 	out := messageCells(d, s.heroAudiences())
 	if len(out) == 0 {
@@ -482,7 +489,6 @@ func (s *mapInspectionEdits) SetMessageParts(page uint32, parts []ui.InspectionM
 	if !exists {
 		return nil, errors.New(s.inspector.word("editor.message.unavailable"))
 	}
-	d := decodeMessageMarkup(raw)
 	for _, part := range parts {
 		fields := s.MessageFields(page, part.Source)
 		valid := false
@@ -495,7 +501,19 @@ func (s *mapInspectionEdits) SetMessageParts(page uint32, parts []ui.InspectionM
 			return nil, errors.New(s.inspector.word("editor.message.badspeaker"))
 		}
 	}
-	stored := s.MessageParts(page)
+	value, err := s.messageValue(raw, parts)
+	if err != nil || value == raw {
+		return nil, err
+	}
+	previous := s.page
+	s.page = s.messagePageName(page)
+	defer func() { s.page = previous }()
+	return s.SetWorkspaceField("pages", "body", value)
+}
+
+func (s *mapInspectionEdits) messageValue(raw string, parts []ui.InspectionMessagePart) (string, error) {
+	d := decodeMessageMarkup(raw)
+	stored := s.messagePartsOf(raw)
 	// A speaker added or removed changes the box every part is drawn in.
 	reshaped := messageHasSpeaker(stored) != messageHasSpeaker(parts)
 	type partKey struct {
@@ -513,7 +531,7 @@ func (s *mapInspectionEdits) SetMessageParts(page uint32, parts []ui.InspectionM
 			continue
 		}
 		if used, limit := s.MessageFit(parts, i); !part.Never && !part.Ends && used > limit && limit > 0 {
-			return nil, fmt.Errorf(s.inspector.word("editor.message.toolong"), part.Number, used, limit)
+			return "", fmt.Errorf(s.inspector.word("editor.message.toolong"), part.Number, used, limit)
 		}
 	}
 	cells := slices.ContainsFunc(parts, func(p ui.InspectionMessagePart) bool { return p.Heroes != 0 || p.Never || p.Ends })
@@ -523,19 +541,13 @@ func (s *mapInspectionEdits) SetMessageParts(page uint32, parts []ui.InspectionM
 		edits, renumber = cellEdits(d, messageCells(d, heroes), parts)
 	}
 	value, err := d.write(edits, renumber)
-	if err != nil {
-		return nil, err
-	}
-	if value == d.Raw {
-		return nil, nil
+	if err != nil || value == d.Raw {
+		return value, err
 	}
 	if cells && !slices.Equal(cellReadings(parts), cellReadings(messageCells(decodeMessageMarkup(value), heroes))) {
-		return nil, errors.New(s.inspector.word("editor.message.unreached"))
+		return "", errors.New(s.inspector.word("editor.message.unreached"))
 	}
-	previous := s.page
-	s.page = s.messagePageName(page)
-	defer func() { s.page = previous }()
-	return s.SetWorkspaceField("pages", "body", value)
+	return value, nil
 }
 
 // MessageFit is the lines parts[i]'s body needs in the game's message box and

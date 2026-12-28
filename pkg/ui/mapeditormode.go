@@ -108,6 +108,7 @@ const (
 	promptRecovery
 	// promptDraft asks about typed values before their window closes.
 	promptDraft
+	promptTextReplace
 )
 
 // modPick is what a promptModChoice holds: the one field whose choices are
@@ -120,6 +121,10 @@ type modPick struct {
 // editorPrompt is a prompt and the data it owns: the typed text, the field it
 // cycles to and, for a palette's placing, its run.
 type editorPrompt struct {
+	preview      *Picker
+	previewText  string
+	previewWidth int
+
 	workspace *workspaceRows
 	kind      promptKind
 	field     int

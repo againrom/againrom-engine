@@ -644,6 +644,32 @@ func (s *mapInspectionEdits) sectionFile(w *editorWorkspaceState) string {
 	return s.modTextFile(w.Sections)
 }
 
+func (w *editorWorkspaceState) hasSections() bool { return w.Sections != "" }
+
+func (p *textPass) sectionPages(tab *mapInspectionEdits) {
+	w := tab.workspace
+	if !w.hasSections() || !(p.wants("files") || p.wants("messages")) {
+		return
+	}
+	src := tab.sectionFile(w)
+	data := w.Pages[w.Sections]
+	if d := p.w.Project; d != nil {
+		if file, ok := talkFile(d, tab.inspector.pageLanguage(), w.Sections); ok {
+			src, data = file, d.Files[file]
+		} else if file, ok := talkFile(d, mod.CommonFiles, w.Sections); ok {
+			src, data = file, d.Files[file]
+		}
+	}
+	if !p.selected(src) {
+		return
+	}
+	if tab.eventNote != "" {
+		p.unread(src, errors.New(tab.eventNote))
+		return
+	}
+	w.Pages[w.Sections] = p.installText(tab, src, data)
+}
+
 // modTextFile is the mod file the install text file at place goes into.
 func (s *mapInspectionEdits) modTextFile(place string) string {
 	return path.Join(mod.FilesDir, s.inspector.pageLanguage(), place)
@@ -688,7 +714,7 @@ func (s *mapInspectionEdits) sectionPage(w *editorWorkspaceState, name string) (
 
 // takePages makes the pages and the text file of w those of next.
 func (w *editorWorkspaceState) takePages(next *editorWorkspaceState) {
-	w.Pages, w.Sections = next.Pages, next.Sections
+	w.Pages, w.Sections, w.RecordPages = next.Pages, next.Sections, next.RecordPages
 }
 
 // restoreSection puts the text file the project drafts back into the pages.
@@ -950,9 +976,9 @@ func (s *mapInspectionEdits) objectiveNodes(count int, from []int) (moves []obje
 // mapTexts is the state w as its bytes in two parts: the texts of the open
 // map, and all else, which is the mod's.
 func (s *mapInspectionEdits) mapTexts(w *editorWorkspaceState) (texts, rest []byte) {
-	texts = workspaceBytes(&editorWorkspaceState{Pages: w.Pages, Sections: w.Sections, Variables: w.Variables, Dialogues: w.Dialogues})
+	texts = workspaceBytes(&editorWorkspaceState{Pages: w.Pages, Sections: w.Sections, Variables: w.Variables, Dialogues: w.Dialogues, RecordPages: w.RecordPages})
 	w = cloneWorkspace(w)
-	w.Pages, w.Sections, w.Variables, w.Dialogues = nil, "", nil, nil
+	w.Pages, w.Sections, w.Variables, w.Dialogues, w.RecordPages = nil, "", nil, nil, nil
 	if w.Project != nil {
 		for _, name := range s.ownDraftNames(w.Project) {
 			delete(w.Project.Files, name)

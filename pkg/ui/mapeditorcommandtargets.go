@@ -367,7 +367,7 @@ func addressTargets() []addressTarget {
 		}}}},
 		{at: "layers"},
 		{at: "layers/", verbs: map[string]addressVerb{"set": {takes: "on", run: keyed("layer", rawKey, body((*MapEditor).decodeSetLayer, (*MapEditor).commandSetLayer))}}},
-		{at: "texts", verbs: map[string]addressVerb{"set": {takes: textsKeys, run: body((*MapEditor).decodeTextsInside, (*MapEditor).commandSetTextsInside),
+		{at: "texts", verbs: map[string]addressVerb{"find": {takes: "text ?scope ?sources ?lang ?regex"}, "set": {takes: textsKeys, run: body((*MapEditor).decodeTextsInside, (*MapEditor).commandSetTextsInside),
 			need: func(e *MapEditor, _ string) bool { _, ok := e.textsInsideHost(); return ok }}}},
 		{at: "script", verbs: map[string]addressVerb{"set": {takes: "?extend", run: body((*MapEditor).decodeScriptForm, (*MapEditor).commandScriptForm),
 			need: both(hasScript, func(e *MapEditor, _ string) bool { _, ok := Seam[InspectionScriptForm](e.doc.Edits); return ok })}}},

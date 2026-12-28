@@ -132,8 +132,11 @@ type mapInspectionEdits struct {
 	statusKeep modStatusKeep
 	// modDir is the folder of the mod these edits belong to: the mod open
 	// when the map was opened or last saved into, empty for none.
-	modDir string
-	built  *builtDocument // nil: none built
+	modDir         string
+	textRefresh    bool
+	openingMap     []byte
+	inheritedTexts map[string][]byte
+	built          *builtDocument // nil: none built
 }
 
 func (s *mapInspectionEdits) Dirty() bool {
@@ -1544,7 +1547,7 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 	c := mapCompanions{texts: s.sectionsForSave(), own: true}
 	kept := false
 	if (pageFiles || s.holdsNames()) && !s.TextsInside() {
-		_, kept, _ = s.sourceTexts()
+		_, kept, _, _ = s.sourceTexts()
 		var unread error
 		c.pages, unread = s.pagesForSave()
 		ownFolder := sameSaveName(mapTextFolder(path), mapTextFolder(s.source))
@@ -1687,7 +1690,7 @@ func (s *mapInspectionEdits) pagesForSave() (map[string][]byte, error) {
 			return tree, nil
 		}
 	}
-	pages, _, _ := s.sourceTexts()
+	pages, _, _, _ := s.sourceTexts()
 	out := maps.Clone(pages)
 	if out == nil {
 		out = map[string][]byte{}
