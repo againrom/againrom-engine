@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"againrom/internal/firstgame"
+	"againrom/pkg/base"
 	"againrom/pkg/sim"
 )
 
@@ -25,6 +26,31 @@ func TestUnitEffectAgeMatchesFullParameter(t *testing.T) {
 	}
 	if unitEffectAge(in, before, before, sim.ScriptInstantRun{Outcome: sim.ScriptInstantNoStateChange}) {
 		t.Error("p0=20 missing Remaining write accepted by the effect oracle")
+	}
+}
+
+func TestScriptTotalsFollowTheDetectedBase(t *testing.T) {
+	var nodes []nodeCoverage
+	for _, k := range operationKeys() {
+		nodes = append(nodes, nodeCoverage{Family: k.Family, Opcode: k.Opcode, Reachable: true})
+	}
+	for _, tc := range []struct {
+		root, id         string
+		checks, triggers int
+		valid            bool
+	}{
+		{"Rage of Mages", base.ROM1RU, 648, 397, true},
+		{"en", base.ROM1RU, 648, 397, true},
+		{"ru", base.ROM1EN, 650, 398, true},
+		{"en", base.ROM1RU, 650, 398, false},
+		{"ru", base.ROM1EN, 648, 397, false},
+		{"en", "", 650, 398, false},
+		{"ru", base.ROM2RU, 648, 397, false},
+	} {
+		r := coverageResult{Root: rootLabel(tc.root), BaseID: tc.id, Maps: 28, Checks: tc.checks, Instants: 729, Triggers: tc.triggers, Nodes: nodes}
+		if err := validateDenominator(&r); (err == nil) != tc.valid {
+			t.Errorf("%q in %q with %d checks and %d triggers: want valid=%t, got %v", tc.id, tc.root, tc.checks, tc.triggers, tc.valid, err)
+		}
 	}
 }
 

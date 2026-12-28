@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // The address filter is the census's DENOMINATOR: everything it rejects is a
 // file the count never mentions, so a filter that is too narrow reports a
@@ -34,10 +37,13 @@ func TestIsEventText(t *testing.T) {
 // would be left unparsed and the asset root would come out empty — a failure
 // that reads as "no install" rather than as "the arguments were not understood".
 func TestTheVerbDoesNotSwallowTheFlags(t *testing.T) {
-	if err := run([]string{"census", "-assets", ""}, discard{}); err == nil {
-		t.Fatal("an empty asset root must be refused")
-	} else if got := err.Error(); got == "usage: dlgtool census [-assets DIR]" {
-		t.Fatalf("the flags were not parsed: %v", got)
+	t.Setenv("AGAINROM_ASSETS", "")
+	if err := run([]string{"census", "-assets", ""}, discard{}); err == nil || !strings.Contains(err.Error(), "no asset root") {
+		t.Fatalf("without either root, want the missing-root error, got %v", err)
+	}
+	dir := t.TempDir()
+	if err := run([]string{"census", "-assets", dir}, discard{}); err == nil || !strings.Contains(err.Error(), dir) {
+		t.Fatalf("want an archive error under %q, got %v", dir, err)
 	}
 	if err := run(nil, discard{}); err == nil {
 		t.Fatal("no verb must be refused")

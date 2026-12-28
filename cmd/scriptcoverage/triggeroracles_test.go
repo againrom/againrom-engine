@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	"againrom/internal/firstgame"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
@@ -45,6 +46,7 @@ func triggerClosureDenominator(t *testing.T) {
 	if root == "" {
 		t.Skip("AGAINROM_ASSETS is unset; the 52-key reachable-row check needs a shipped asset root")
 	}
+	firstgame.SkipOnSecondGame(t)
 	result, _, err := loadCoverage(root)
 	if err != nil {
 		t.Fatalf("loadCoverage: %v", err)
@@ -196,6 +198,7 @@ func triggerClosureCheckSilence(t *testing.T) {
 	if root == "" {
 		return
 	}
+	firstgame.SkipOnSecondGame(t)
 	result, maps, err := loadCoverage(root)
 	if err != nil {
 		t.Fatalf("loadCoverage: %v", err)
