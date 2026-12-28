@@ -112,15 +112,10 @@ and adds the new file to the table below.
 
 | File |
 |---|
-| `docs/divergences/accepted/base/map-editor-maps-and-units.md` |
-| `docs/divergences/accepted/base/menus.md` |
-| `docs/divergences/accepted/base/saves.md` |
 | `docs/divergences/accepted/base/simulation.md` |
 | `docs/divergences/accepted/rom1/campaign.md` |
-| `docs/divergences/accepted/rom1/client.md` |
 | `docs/divergences/accepted/rom1/town.md` |
 | `docs/divergences/accepted/rom2/general.md` |
-| `docs/divergences/accepted/rom2/multiplayer.md` |
 | `docs/divergences/accepted/rom2/saves.md` |
 | `docs/divergences/accepted/rom2/town.md` |
 | `docs/divergences/owner-accepted/base/campaign-and-town.md` |
