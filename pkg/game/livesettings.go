@@ -218,13 +218,7 @@ func (f *FrontEnd) liveOptions(hero bool, actor uint32) []ui.LiveOption {
 				}
 			}
 		}
-		if t := mw.lockstep; t != nil {
-			for turn := t.nextTurn; turn <= t.sent; turn++ {
-				preview(t.packets[turn][mw.localSlot].Commands)
-			}
-			preview(t.unsent.Commands)
-		}
-		preview(mw.pending)
+		mw.eachQueued(preview)
 		out = append(out, row)
 	}
 	return out

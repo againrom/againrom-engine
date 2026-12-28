@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"image"
 	"slices"
 	"time"
@@ -642,13 +643,13 @@ func (t *townScreen) commitMissionWorn(v *missionShopVisit, others []worldPack, 
 	extra := sim.PositionSlots(world.Positions(shown), t.shopPartyMember(t.shopMemberIndex()).Positions)
 	for at, want := range sim.Worn(page, extra...) {
 		slot, now := at+1, world.WornAt(shown, at+1)
-		if want.Empty() && now.Empty() || !want.Empty() && !now.Empty() && sim.SameUnit(want, now, sim.UnitDeal) {
+		if want.Empty() && now.Empty() || !want.Empty() && !now.Empty() && sameDealObject(want, now) {
 			continue
 		}
 		if want.Empty() {
 			moved := false
 			for _, other := range sim.Worn(page, extra...) {
-				if !other.Empty() && sim.SameUnit(other, now, sim.UnitDeal) {
+				if !other.Empty() && sameDealObject(other, now) {
 					moved = true
 					break
 				}
@@ -662,7 +663,11 @@ func (t *townScreen) commitMissionWorn(v *missionShopVisit, others []worldPack, 
 		if !now.Empty() {
 			taken = append(taken, now)
 		}
-		if k := slices.IndexFunc(stacks, func(s sim.ItemStack) bool { return sim.SameUnit(want, s.Instance(), sim.UnitDeal) }); k < 0 || avail[k] == 0 {
+		k := slices.IndexFunc(stacks, func(s sim.ItemStack) bool { return sameDealObject(want, s.Instance()) })
+		if k < 0 {
+			k = slices.IndexFunc(stacks, func(s sim.ItemStack) bool { return sim.SameUnit(want, s.Instance(), sim.UnitDeal) })
+		}
+		if k < 0 || avail[k] == 0 {
 			bought = append(bought, newWorldUnit(want))
 			for i := range others {
 				if k := others[i].lost(want); k >= 0 {
@@ -711,8 +716,7 @@ func shopDealDiff(stacks []sim.ItemStack, held, taken []sim.ItemInstance, rule *
 	takenUsed := make([]bool, len(taken))
 	left := make([]uint32, len(stacks))
 	for e, s := range stacks {
-		unit, shown := rule.viewOf(table, s.Instance())
-		if !shown {
+		if _, shown := rule.viewOf(table, s.Instance()); !shown {
 			for range s.Count {
 				k := slices.IndexFunc(taken, func(u sim.ItemInstance) bool { return sim.SameUnit(s.Instance(), u, sim.UnitDeal) })
 				for k >= 0 && takenUsed[k] {
@@ -738,27 +742,44 @@ func shopDealDiff(stacks []sim.ItemStack, held, taken []sim.ItemInstance, rule *
 			continue
 		}
 		left[e] = s.Count
-		for range s.Count {
-			k := dealIndex(held, unit, func(k int) bool { return !used[k] })
-			if k < 0 || held[k].Price != unit.Price {
-				continue
-			}
-			used[k] = true
-			left[e]--
-		}
 	}
-	for e, s := range stacks {
-		unit, shown := rule.viewOf(table, s.Instance())
+	// Every recorded object claims itself before any unit claims a twin of its
+	// price. Where the page lost a mark, recorded units claim first, so the
+	// spare ones leave.
+	claim := func(e int, own, priced bool) {
+		unit, shown := rule.viewOf(table, stacks[e].Instance())
 		if !shown {
-			continue
+			return
 		}
 		for ; left[e] > 0; left[e]-- {
-			k := dealIndex(held, unit, func(k int) bool { return !used[k] })
-			if k < 0 {
-				sold = append(sold, e)
-				continue
+			k := dealIndex(held, unit, func(k int) bool { return !used[k] && (!own || held[k].HandMark() == unit.HandMark()) })
+			if k < 0 || priced && held[k].Price != unit.Price {
+				return
 			}
 			used[k] = true
+		}
+	}
+	order := make([]int, len(stacks))
+	for e := range order {
+		order[e] = e
+	}
+	for _, priced := range []bool{true, false} {
+		for _, e := range order {
+			claim(e, true, priced)
+		}
+	}
+	slices.SortStableFunc(order, func(a, b int) int {
+		return cmp.Compare(min(stacks[b].Instance().HandMark(), 1), min(stacks[a].Instance().HandMark(), 1))
+	})
+	for _, e := range order {
+		claim(e, false, true)
+	}
+	for _, e := range order {
+		claim(e, false, false)
+	}
+	for e := range stacks {
+		for range left[e] {
+			sold = append(sold, e)
 		}
 	}
 	for j, h := range held {
@@ -767,6 +788,12 @@ func shopDealDiff(stacks []sim.ItemStack, held, taken []sim.ItemInstance, rule *
 		}
 	}
 	return sold, bought
+}
+
+// sameDealObject reports one unit of the page and of the World: equal, and the
+// same recorded object if either is one.
+func sameDealObject(a, b sim.ItemInstance) bool {
+	return sim.SameUnit(a, b, sim.UnitDeal) && a.HandMark() == b.HandMark()
 }
 
 // newWorldUnit is a unit the page puts into the world's pack: one unit that

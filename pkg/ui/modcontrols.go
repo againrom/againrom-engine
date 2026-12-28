@@ -59,6 +59,8 @@ func (a *App) rowNatural(r modui.Row) (int, bool) {
 		return portraitW, true
 	case "picture":
 		return 96, false
+	case "kit":
+		return a.kitWidth(), false
 	case "button":
 		return max(80, a.modMeasure(r.Label)+24), false
 	case "check":
@@ -361,6 +363,8 @@ func (a *App) viewControls(l modLine, rect image.Rectangle, at int) []settingsCo
 		return image.Rect(rect.Min.X+x, rect.Min.Y+22, rect.Min.X+x+w, rect.Min.Y+48)
 	}
 	switch r.Kind {
+	case "kit":
+		out = a.kitControls(r.Value, rect)
 	case "item", "spell":
 		size := itemCellSize
 		if r.Kind == "spell" {
@@ -486,8 +490,9 @@ func (a *App) viewControls(l modLine, rect image.Rectangle, at int) []settingsCo
 		c.row, c.band, c.frame = l.control, l.band, rect
 		if c.key == "" && c.kind >= settingsCheck {
 			id := r.ID
-			if r.Kind == "hud" {
-				// A line of the Map lines page has no id but its place.
+			if r.Kind == "hud" || r.Kind == "kit" {
+				// A line of the Map lines page and a set's row have no id but
+				// their number.
 				id = strconv.Itoa(r.Value)
 			}
 			c.key = fmt.Sprintf("%s/%s/%d", r.Kind, id, c.part)

@@ -1,0 +1,142 @@
+package game
+
+import (
+	"againrom/pkg/mapload"
+	"againrom/pkg/rules"
+	"againrom/pkg/sim"
+	"againrom/pkg/ui"
+)
+
+// handRule is what the item tables make of an item in a hero's hand, asked by
+// the World's hand sets on every machine alike.
+func handRule(t *mapload.Table) sim.HandRule {
+	return func(mage bool, item sim.ItemInstance) sim.HandItem {
+		code := mapload.CodeOf(item)
+		slot, ok := EquipTarget(code, t)
+		if !ok || slot > 2 || !wearAdmits(t, mage, code) {
+			return sim.HandItem{}
+		}
+		return sim.HandItem{Slot: slot, TwoHanded: slot == 1 && !mapload.WeaponAllowsShield(code, t)}
+	}
+}
+
+// bindHandRule gives the World the rule for one read or step; the returned
+// call takes it back.
+func (mw *mapWorld) bindHandRule() func() {
+	if mw.mission == nil || mw.mission.table == nil {
+		return func() {}
+	}
+	world := mw.world
+	world.SetHandRule(handRule(mw.mission.table))
+	return func() { world.SetHandRule(nil) }
+}
+
+// handSetWorn records, before the step, the worn items of every hero with a
+// hand set: the weapon decision changes them with no order.
+func (mw *mapWorld) handSetWorn() []wornBefore {
+	var out []wornBefore
+	for _, id := range mw.world.HandSetActors() {
+		if mw.equippedMember(id) == nil {
+			continue
+		}
+		if worn, ok := mw.world.EquippedItems(id); ok {
+			out = append(out, wornBefore{id: id, worn: worn, on: mw.activeLayers(id)})
+		}
+	}
+	return out
+}
+
+// restoreHandSets puts a save's hand sets back once every item stands. The
+// sets of a hero whose body is gone go with him.
+func restoreHandSets(w *sim.World, saved []sim.SavedHandSet, actors map[sim.EntityID]sim.EntityID) error {
+	var rows []sim.SavedHandSet
+	for _, r := range saved {
+		actor, ok := actors[r.Actor]
+		if _, stands := w.Entity(actor); !ok || !stands {
+			continue
+		}
+		r.Actor = actor
+		rows = append(rows, r)
+	}
+	return w.SeatHandSets(rows)
+}
+
+// eachQueued visits the local player's orders the World has not run yet, in
+// the order they will run.
+func (mw *mapWorld) eachQueued(visit func([]sim.Command)) {
+	if t := mw.lockstep; t != nil {
+		for turn := t.nextTurn; turn <= t.sent; turn++ {
+			visit(t.packets[turn][mw.localSlot].Commands)
+		}
+		visit(t.unsent.Commands)
+	}
+	visit(mw.pending)
+}
+
+// kitRow is set of actor as a page of mod shows and orders it. Only the mod
+// whose weapon decision plays manages sets.
+func (f *FrontEnd) kitRow(mod string, actor uint32, set int) (ui.KitRow, bool) {
+	var row ui.KitRow
+	mw := f.live
+	if mw == nil || mw.world == nil || mw.mission == nil {
+		return row, false
+	}
+	w, id := mw.world, sim.EntityID(actor)
+	if d := w.Rules().Decision(rules.Weapon); d.Decide == nil || d.Mod != mod || !w.LiveHero(id) {
+		return row, false
+	}
+	unbind := mw.bindHandRule()
+	defer unbind()
+	view := w.HandSets(id)[set-1]
+	table := mw.mission.table
+	for hand, item := range [2]sim.ItemInstance{view.Weapon, view.Shield} {
+		if item.Empty() {
+			continue
+		}
+		row.Cells[hand].Cell.Info = itemInstanceInfoLines(item, table, mw.view.Words())
+		row.Cells[hand].Cell.Icon, _ = itemIcon(mw.mission.src, table, mapload.ItemFace(table, item), mw.invIconCache)
+	}
+	row.Recorded, row.Worn = view.Recorded, view.Worn
+	// A set order waits for the World before the next is offered.
+	waiting := false
+	mw.eachQueued(func(cmds []sim.Command) {
+		for _, c := range cmds {
+			waiting = waiting || c.Kind == sim.KindHandSet && c.Entity == id
+		}
+	})
+	order := func(action sim.HandSetAction, hand int) func() {
+		c := sim.HandSetOrder(mw.localSlot, id, action, set, hand)
+		if waiting || !w.MayHandSet(c) {
+			return nil
+		}
+		return func() {
+			if f.live == mw && w.MayHandSet(c) {
+				mw.pending = append(mw.pending, c)
+			}
+		}
+	}
+	row.Record = order(sim.HandSetRecord, 0)
+	row.Swap = order(sim.HandSetSwap, 0)
+	if view.Recorded {
+		row.Clear = order(sim.HandSetClear, 0)
+	}
+	if view.Ready && !view.Worn {
+		row.Take = order(sim.HandSetTake, 0)
+	}
+	for hand := range row.Cells {
+		row.Cells[hand].Previous, row.Cells[hand].Next = order(sim.HandSetPrevious, hand), order(sim.HandSetNext, hand)
+	}
+	return row, true
+}
+
+// swapHandSets is W for a hero with a recorded set: it orders the other set
+// into his hands and reports that the previous weapon is not asked.
+func (mw *mapWorld) swapHandSets(id sim.EntityID) bool {
+	sets := mw.world.HandSets(id)
+	order := sim.HandSetOrder(mw.localSlot, id, sim.HandSetSwap, 1, 0)
+	if !sets[0].Recorded && !sets[1].Recorded || !mw.world.MayHandSet(order) {
+		return false
+	}
+	mw.pending = append(mw.pending, order)
+	return true
+}

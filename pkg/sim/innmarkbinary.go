@@ -11,8 +11,8 @@ const innMarkFormVersion byte = 155
 
 const innMarkRecordLen = 9
 
-// eachInnItem visits the World's items, then the saved objects' own values.
-func (w *World) eachInnItem(visit func(itemPlace, *ItemInstance)) {
+// eachItemValue visits the World's items, then the saved objects' own values.
+func (w *World) eachItemValue(visit func(itemPlace, *ItemInstance)) {
 	w.eachOwnedItem(func(_ uint32, at itemPlace, item *ItemInstance) { visit(at, item) })
 	if w.savedObjects != nil {
 		for i := range w.savedObjects.Items {
@@ -24,7 +24,7 @@ func (w *World) eachInnItem(visit func(itemPlace, *ItemInstance)) {
 func (w *World) appendInnMarks(b []byte) []byte {
 	ws := beginWrapper(b)
 	le := binary.LittleEndian
-	w.eachInnItem(func(at itemPlace, item *ItemInstance) {
+	w.eachItemValue(func(at itemPlace, item *ItemInstance) {
 		if item.innMarked {
 			b = le.AppendUint32(le.AppendUint32(append(b, at.kind), at.a), at.b)
 		}
@@ -52,7 +52,7 @@ func (w *World) unmarshalInnMarks(data []byte, proof formProof) error {
 	le := binary.LittleEndian
 	// The rows stand in the walk's order, so a row out of order, named twice
 	// or without an item is left over.
-	next.eachInnItem(func(at itemPlace, item *ItemInstance) {
+	next.eachItemValue(func(at itemPlace, item *ItemInstance) {
 		if len(s) != 0 && at == (itemPlace{s[0], le.Uint32(s[1:]), le.Uint32(s[5:])}) {
 			item.innMarked, s = true, s[innMarkRecordLen:]
 		}

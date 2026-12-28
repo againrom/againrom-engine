@@ -1123,7 +1123,7 @@ func (w *World) fallScriptHealth(i int) {
 // count starts, once. A unit another one fells keeps both until its own step
 // and holds the pending-fall marker, which the plane and the saves read.
 func (w *World) clearFelled(i int) {
-	if !w.entities[i].Alive() {
+	if !w.fallHeld && !w.entities[i].Alive() {
 		if w.fallWaits(i) {
 			w.entities[i].deferFall()
 			w.syncFootprint(i)

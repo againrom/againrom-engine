@@ -255,7 +255,8 @@ func itemNameSurfaces(t *testing.T) map[string][]string {
 		var lines []string
 		items := surfaceItems(secondSurfaceTable(true))
 		for _, it := range items {
-			lines = append(lines, fmt.Sprintf("%+v %q", it, s.shopItemName(it)))
+			text := strings.Replace(fmt.Sprintf("%+v", it), " HandMark:0", "", 1)
+			lines = append(lines, fmt.Sprintf("%s %q", text, s.shopItemName(it)))
 		}
 		out[tab.name+"/shopItemName"] = lines
 	}

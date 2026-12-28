@@ -5,6 +5,7 @@ type EventKind uint8
 const (
 	Training EventKind = iota
 	Casting
+	Weapon
 	eventCount
 )
 
@@ -31,6 +32,13 @@ type Change struct {
 	Field int32
 	Value int32
 	Set   bool
+}
+
+// HandSet is one of a hero's two hand sets as the weapon decision reads it:
+// the item codes, 0 for an empty hand.
+type HandSet struct {
+	Weapon, Shield uint16
+	Ready, Worn    bool
 }
 
 type CastSpell struct {
@@ -86,12 +94,19 @@ type Event struct {
 	Miss        bool
 	Amount      int64
 	Spells      []CastSpell
+	// Distance is the gap to Enemy in cells, touching 1; Casting says a visible
+	// enemy winds up a spell.
+	Distance int32
+	Casting  bool
+	Sets     [2]HandSet
 	// Attacks makes the attack offers when asked, false past the visit limit.
 	Attacks  func() ([]CastAttack, bool)
 	HealCost int32
 }
 
 type Decision struct {
+	// Mod is the id of the mod that won the event.
+	Mod    string
 	Digest string
 	Calls  uint8
 	Decide func(event Event, overLimit bool) int64

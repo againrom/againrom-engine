@@ -778,6 +778,71 @@ def on_cast(e):
                     return (s.id, t.id)
 ```
 
+### Two weapon sets with `on_weapon(e)`
+
+A hero of yours keeps two sets, I and II: a weapon and a shield each. The
+player fills them in a window of the mod and takes one by a button.
+[hands](examples/hands/) is the whole mod. The sets belong to the mod that
+defines `on_weapon`: its rows, `ui.swap` and `ui.take` work only with that
+handler. It may return `None` every time and leave the choice to the player.
+
+A set names the things themselves. A second sword of the same kind does not
+stand in for the recorded one. A recorded thing that is sold, dropped, worn
+out or gone leaves its set empty. Sets last for one mission. A saved game and
+a player who joins keep them.
+
+Put `ui.kit(1)` and `ui.kit(2)` in a window of an entry with `hero`, or in a
+`ui.row`. A mod window is too narrow for two of them side by side, so the row
+places one under the other. Each is the row of one set:
+
+| Part of the row | What it does |
+|---|---|
+| Two cells, weapon and shield | Show what the set holds. The pointer names it |
+| `<` and `>` | Choose another thing for that hand out of the hero's pack and hands |
+| Record | Store what the hero holds now as this set |
+| Clear | Empty the set |
+| Take | Put the set in the hero's hands. In hand: he holds it already |
+
+A two-handed weapon leaves the shield cell empty. A set is taken whole, both
+hands in the same step, or not at all, and the usual rules say who may wear
+what. A button waits for the next step of the game.
+
+From a press, `ui.swap()` takes the set the hero does not hold, and `ui.take(1)`
+or `ui.take(2)` takes that one. The weapon-swap key of the game, `W` or
+`Shift+W` where `W` opens the quest log, does what `ui.swap()` does once a
+hero has a set.
+
+`on_weapon(e)` returns `1`, `2` or `None` to keep what the hero holds:
+
+```python
+def on_weapon(e):
+    if e.distance <= 2 and e.first.ready:
+        return 1
+    if e.distance >= 5 and e.second.ready:
+        return 2
+```
+
+| `e` | Value |
+|---|---|
+| `e.settings.name` | A setting of this mod |
+| `e.hero`, `e.enemy` | `id`, `hp`, `max_hp`, `mana`. The enemy is the nearest one the hero sees |
+| `e.distance` | Cells to that enemy, `1` beside it |
+| `e.casting` | `True` while a visible enemy is casting |
+| `e.first`, `e.second` | A set: `ready` (recorded and all of it at hand), `worn`, `weapon` and `shield` (item codes, `0` for none) |
+
+The rule never takes a set after which the hero would not stay standing, as
+when the thing he holds lends him health. The trace says so. By hand the player
+may still do it, as in the game without the mod.
+
+The rule takes back a change made by hand while its enemy is in sight. With one
+set recorded and in the hero's hands the swap key does nothing.
+
+The game asks only for a fighter who is free: standing, with a set recorded and
+a visible enemy. A walk, a retreat, a blow under way or an order of this step
+come first. A mage takes a set only by hand. Up to four fighters are asked in
+a step, in turn. An answer that names a set that is not ready changes nothing
+and is reported once.
+
 ### Limits
 
 Give the handler one required argument. Define named helpers and constants
@@ -802,13 +867,14 @@ clocks and access to the computer are unavailable.
 | Load | 1,000,000 steps per mod, 128 levels of nested syntax |
 | Training | First 32 qualifying blows per tick in order, 256 steps each |
 | Casting | One call per tick, 49,152 steps and up to 16,384 extra unit or cell visits, and as many again for `e.attacks`. An oversized choice is skipped in full and reported once |
+| Weapon sets | Four calls per tick, 512 steps each. A map with more than 8,192 units is not asked |
 | Collections and temporary data | 2,048 entries per collection, 256 KiB temporary payload per call |
 
 Check and launch refuse bad declarations, syntax and missing dependencies.
 A wrong return, error or exhausted budget in play keeps ordinary play.
 The game names the mod, file and line on the first failure of each kind
 at that line.
-Training and casting have separate budgets. Later turns still run.
+Each kind of handler has its own budget. Later turns still run.
 
 `tutor` takes about 115 steps for an entry of `e.attacks` that passes its
 filters and far less for one it drops, so about 420 entries fit one call even
@@ -917,6 +983,7 @@ individual lines for this run. The lines take no clicks.
 | `ui.hero(v.hero)` | The portrait of the bound hero, as his card shows it, no higher than the window body |
 | `ui.button("done", "Done")` | Send a press when released inside, or with Enter |
 | `ui.tip(ui.button("done", "Done"), "Return to play")` | Attach a hint to any child, on hover or keyboard focus |
+| `ui.kit(1)`, `ui.kit(2)` | The row of a [weapon set](#two-weapon-sets-with-on_weapone) of `v.hero` |
 
 Define `on_press(p)` once per mod if a window has buttons. Read `p.id`,
 `p.view` and `p.index` (list position starting at zero, otherwise
@@ -929,6 +996,8 @@ Define `on_press(p)` once per mod if a window has buttons. Read `p.id`,
 | `ui.open(other_fill)` | Replace the page with another entry at the same place in this mod |
 | `ui.set("mode", "on")` | Change one live setting of this mod |
 | `ui.reset()` | Return this mod's hero settings to their defaults on a page with a hero, else the shared ones |
+| `ui.swap()` | Take the [weapon set](#two-weapon-sets-with-on_weapone) the hero does not hold |
+| `ui.take(1)`, `ui.take(2)` | Take that set |
 
 `ui.window`, `ui.row` and `ui.page` also take a list of rows in the
 place of a row and skip `None`, so a comprehension makes a grid:

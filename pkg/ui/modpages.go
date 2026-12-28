@@ -256,6 +256,8 @@ func (f *flow) pressView(id string, index int) {
 		f.closeModScreen()
 	case "set", "reset":
 		f.changeLive(e.Mod, answer)
+	case "swap", "take":
+		f.orderKit(e.Mod, answer)
 	case "open":
 		for i, s := range m.screens {
 			if s.Entry != nil && s.Mod == e.Mod && s.Entry.Place == e.Place && s.Key == answer.ID {
@@ -311,6 +313,8 @@ func (a *App) viewLines(children []modui.Row, width int) []modLine {
 			height = 96
 		case "list":
 			height = 4*max(24, listRowPitch(a.flow.menuFont)) + listBottomExtra
+		case "kit":
+			height = pitch + itemCellSize + rowGap
 		case "progress":
 			height = pitch + terrain.StatusBarHeight
 		}

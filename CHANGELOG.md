@@ -33,6 +33,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mod button that has no room on the screen is now listed under Mods in the game menu, and a shortened button shows its full caption on hover.
 - [BASE] When a mod setting cannot be changed after all, the game keeps the old value and says so.
 - [ROM2] You can load a mission save made after a hired creature died and its body disappeared, including saves made before this fix.
+- [BASE] With the example mod of two weapon sets a hero keeps a sword with a shield and a bow, and you swap them by a button or the swap key.
+- [BASE] With the same mod a fighter shoots from afar and takes the sword when the enemy comes near. Walking and your orders come first.
 
 ### For map makers and modders
 
@@ -44,6 +46,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The example mod tutor now trains the mage's weaker school within a set loss of damage, by default picks no aim that reaches your own side, and has its choices in a window.
 - [BASE] A mod window can set controls side by side and show a hero's portrait, worn things, pack and spells; the new example card does it in one short script.
 - [BASE] New window controls: a text field, a number with typed digits, a drop-down choice and radio buttons, with a hint on any of them.
+- [BASE] A mod can give heroes two sets for their hands and say in a script which one to take. The guide and a whole example mod show how.
 
 ## 0.182.0
 

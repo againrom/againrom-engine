@@ -81,6 +81,9 @@ func SameUnit[T ItemUnit](a, b T, rule UnitRule) bool {
 	case UnitPricedObject:
 		return i.ObjectID == j.ObjectID && i.Price == j.Price && ItemEqual(i, j)
 	case UnitMerge, UnitMergeScrolls:
+		if i.kit != j.kit {
+			return false
+		}
 		i.WeightPresent, i.Weight, i.SourceEquipment = false, 0, SourceEquipment{}
 		j.WeightPresent, j.Weight, j.SourceEquipment = false, 0, SourceEquipment{}
 		if scrolls := rule == UnitMergeScrolls; stacks(i, scrolls) && stacks(j, scrolls) {
@@ -88,7 +91,7 @@ func SameUnit[T ItemUnit](a, b T, rule UnitRule) bool {
 		}
 		return ItemEqual(i, j) && i.Price == j.Price && nativeItemMergeEqual(i.NativeRecord, j.NativeRecord)
 	case UnitLoaded:
-		return ItemEqual(i, j) && i.Price == j.Price && i.Kind == j.Kind && nativeItemMergeEqual(i.NativeRecord, j.NativeRecord)
+		return i.kit == j.kit && ItemEqual(i, j) && i.Price == j.Price && i.Kind == j.Kind && nativeItemMergeEqual(i.NativeRecord, j.NativeRecord)
 	case UnitWorn:
 		i.SourceEquipment.Spell, j.SourceEquipment.Spell = SourceItemSpell{}, SourceItemSpell{}
 		return ItemEqual(i, j)

@@ -26,6 +26,7 @@ type eventSpec struct {
 var events = []eventSpec{
 	{"on_training", rules.Training, 32, 256, trainingFields, percentage},
 	{"on_cast", rules.Casting, 1, 49152, castFields, castPair},
+	{"on_weapon", rules.Weapon, 4, 512, weaponFields, handSetNumber},
 }
 
 func eventByName(name string) (eventSpec, bool) {
@@ -150,6 +151,28 @@ func castPair(v starlark.Value) (int64, error) {
 	return 0, fmt.Errorf("expected (spell_id, target_id) or an attack's pick")
 }
 
+func handSetFields(s rules.HandSet) *starlarkstruct.Struct {
+	return record(starlark.StringDict{
+		"weapon": starlark.MakeInt(int(s.Weapon)), "shield": starlark.MakeInt(int(s.Shield)),
+		"ready": flagValue(s.Ready), "worn": flagValue(s.Worn),
+	})
+}
+
+func weaponFields(e rules.Event) starlark.StringDict {
+	return starlark.StringDict{"hero": unitFields(e.Hero), "enemy": unitFields(e.Enemy), "distance": starlark.MakeInt64(int64(e.Distance)),
+		"casting": flagValue(e.Casting), "first": handSetFields(e.Sets[0]), "second": handSetFields(e.Sets[1])}
+}
+
+func handSetNumber(v starlark.Value) (int64, error) {
+	if i, ok := v.(starlark.Int); ok {
+		if n, ok := i.Int64(); ok && (n == 1 || n == 2) {
+			return n, nil
+		}
+		return 0, fmt.Errorf("expected 1 or 2, got %s", i.String())
+	}
+	return 0, fmt.Errorf("expected 1 or 2, got %s", v.Type())
+}
+
 func percentage(v starlark.Value) (int64, error) {
 	if i, ok := v.(starlark.Int); ok {
 		if n, ok := i.Int64(); ok && n >= 0 && n <= 100 {
@@ -218,9 +241,13 @@ func (l *loader) register(rel string, g starlark.StringDict, settings *starlarks
 
 func (p provider) bind(opt Options, digest string) rules.Decision {
 	var seen sync.Map
-	d := rules.Decision{Digest: digest, Calls: p.calls}
+	d := rules.Decision{Mod: p.Mod, Digest: digest, Calls: p.calls}
 	trace := func(e rules.Event, outcome string, gain int32) {
 		if opt.Trace != nil {
+			if p.kind == rules.Weapon {
+				opt.Trace(fmt.Sprintf("tick %d %s %s hero %d enemy %d distance %d -> %s", e.Tick, p.Mod, p.name, e.Hero.ID, e.Enemy.ID, e.Distance, outcome))
+				return
+			}
 			if p.kind == rules.Casting {
 				opt.Trace(fmt.Sprintf("tick %d %s %s hero %d -> %s", e.Tick, p.Mod, p.name, e.Hero.ID, outcome))
 				return
@@ -230,6 +257,10 @@ func (p provider) bind(opt Options, digest string) rules.Decision {
 	}
 	if opt.Trace != nil {
 		d.Trace = func(e rules.Event, answer int64, gain int32) {
+			if p.kind == rules.Weapon {
+				trace(e, fmt.Sprintf("set %d", answer), 0)
+				return
+			}
 			if p.kind == rules.Casting {
 				spell, target, led := rules.SplitCast(answer)
 				aim := ""

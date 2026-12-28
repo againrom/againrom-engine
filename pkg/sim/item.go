@@ -73,6 +73,9 @@ type ItemInstance struct {
 	// the pack and every bag copy carry it; SAV needs no field because a
 	// multiplayer game has no save and load.
 	innMarked bool
+	// kit names the object to the hand sets of a hero; 0 names none. Every
+	// move carries it and a marked item never joins a twin's cell.
+	kit uint32
 }
 
 // InnMarked reports whether the Russian Inn enchant builder marked the item
@@ -487,7 +490,7 @@ func (s ItemStack) Instance() ItemInstance {
 func StackStateEqual(a, b ItemStack) bool {
 	x, y := a.ItemInstance, b.ItemInstance
 	return a.Count == b.Count && x.ObjectID == y.ObjectID && x.Code == y.Code && x.Own == y.Own && x.Kind == y.Kind && x.Price == y.Price &&
-		x.Weight == y.Weight && x.WeightPresent == y.WeightPresent && x.SourceEquipment == y.SourceEquipment && itemEffectsEqual(x.Effects, y.Effects) && nativeItemRecordEqual(x.NativeRecord, y.NativeRecord) && x.innMarked == y.innMarked
+		x.Weight == y.Weight && x.WeightPresent == y.WeightPresent && x.SourceEquipment == y.SourceEquipment && itemEffectsEqual(x.Effects, y.Effects) && nativeItemRecordEqual(x.NativeRecord, y.NativeRecord) && x.innMarked == y.innMarked && x.kit == y.kit
 }
 
 func cloneItems(in []ItemInstance) []ItemInstance {

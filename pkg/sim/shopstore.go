@@ -387,7 +387,7 @@ func (w *World) leaveShops(gone ...EntityID) {
 // shopUnits is n units of s as a shelf holds them.
 func shopUnits(s ItemStack, n uint32) ItemStack {
 	item := s.Instance().WithInnMarked(false)
-	item.ObjectID = 0
+	item.ObjectID, item.kit = 0, 0
 	return StackItem(item, n)
 }
 

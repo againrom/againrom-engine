@@ -378,3 +378,9 @@ func SetModSetting(player uint32, field, value int32) Command {
 func SetHeroSetting(player uint32, hero EntityID, field, value int32) Command {
 	return Command{Kind: KindHeroSetting, Player: player, Entity: hero, X: field, Y: value}
 }
+
+// HandSetOrder manages hero's hand set 1 or 2; hand, 0 the weapon and 1 the
+// shield, is read by the two cycling actions.
+func HandSetOrder(player uint32, hero EntityID, action HandSetAction, set, hand int) Command {
+	return Command{Kind: KindHandSet, Player: player, Entity: hero, X: int32(action), Y: int32(set), Spell: uint16(hand)}
+}

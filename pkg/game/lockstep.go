@@ -714,7 +714,7 @@ func (mw *mapWorld) tryLockstepTurn() (ticks, applied int) {
 		if c.Kind == sim.KindLeaveSession && c.Group == sim.LostLine && mw.view != nil && !mw.world.PlayerLeaving(c.Player) {
 			mw.view.PostEngineMessage(mw.view.Words().Engine.Text("session.net.lost"), ui.MessageWhite, sessionNoticeLife)
 		}
-		if c.Entity != 0 && c.Kind != sim.KindHeroSetting {
+		if c.Entity != 0 && c.Kind != sim.KindHeroSetting && c.Kind != sim.KindHandSet {
 			mw.commanded[c.Entity] = true
 		}
 	}

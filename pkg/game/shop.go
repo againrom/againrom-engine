@@ -122,7 +122,7 @@ type ShopItem = shopitem.Item
 
 func shopItemFromInstance(item sim.ItemInstance, count int32) ShopItem {
 	item = item.Clone()
-	return ShopItem{ObjectID: item.ObjectID, Code: mapload.CodeOf(item), Kind: item.Kind, Effects: item.Effects, Price: item.Price, Count: count, Weight: item.Weight, WeightPresent: item.WeightPresent, SourceEquipment: item.SourceEquipment, LoadedWord: item.LoadedWord, InnMarked: item.InnMarked()}
+	return ShopItem{ObjectID: item.ObjectID, Code: mapload.CodeOf(item), Kind: item.Kind, Effects: item.Effects, Price: item.Price, Count: count, Weight: item.Weight, WeightPresent: item.WeightPresent, SourceEquipment: item.SourceEquipment, LoadedWord: item.LoadedWord, InnMarked: item.InnMarked(), HandMark: item.HandMark()}
 }
 
 // shopItemEqual is a page lot's identity: one city node, and one saved

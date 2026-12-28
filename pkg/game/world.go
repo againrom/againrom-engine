@@ -4709,7 +4709,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 		}
 	}
 	cmds := mw.commands()
-	equipped := mw.queuedEquipActors()
+	equipped := joinWorn(mw.queuedEquipActors(), mw.handSetWorn())
 	heroes := mw.sessionWorn()
 	lives := mw.heroLives()
 	applied := len(mw.pending)
@@ -4729,6 +4729,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 			return mapload.EquipmentDisplacement(slot, mapload.CodeOf(item), worn, table)
 		})
 	}
+	unbind := mw.bindHandRule()
 	stepped := time.Now()
 	part, endParts := mw.cheats.statistics.partClock()
 	report := sim.StepTimed(mw.world, cmds, &mw.deals, part)
@@ -4736,6 +4737,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	mw.world.SetEquipmentClassRule(nil)
 	mw.world.SetEquipmentDisplacementRule(nil)
 	mw.world.SetPositionRule(nil)
+	unbind()
 	mw.observeTurnTime(time.Since(stepped))
 	if mw.world.PlayerLeft(mw.localSlot) {
 		// The local player's map ends with this step; a turn schedule tells

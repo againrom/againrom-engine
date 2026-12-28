@@ -1,12 +1,14 @@
 package ui
 
 import (
+	"againrom/pkg/rules"
 	"errors"
 	"fmt"
 	"image"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -15,6 +17,7 @@ import (
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
 	"againrom/pkg/modui"
+	"againrom/pkg/render/frame"
 )
 
 func TestScriptAndFileShareRowsAndHits(t *testing.T) {
@@ -80,6 +83,86 @@ func TestScriptAndFileShareRowsAndHits(t *testing.T) {
 				t.Fatalf("different row %d", i)
 			}
 		}
+		pressHandSetRows(t, tc.base, tc.lang, tc.size)
+	}
+}
+
+// pressHandSetRows opens the weapon-set example and presses its rows: the
+// arrows, the set buttons and the page's own swap button.
+func pressHandSetRows(t *testing.T, base, lang string, size image.Point) {
+	t.Helper()
+	mods, err := mod.Resolve(filepath.Join("..", "..", "docs", "mods", "examples"), []string{"hands"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := modrt.Load(mods, base, nil, modrt.Options{Report: func(s string) { t.Error(s) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gear := slices.IndexFunc(res.Views, func(e modui.Entry) bool { return e.Name == "gear" })
+	if gear < 0 || res.Views[gear].Place != "inventory" || !res.Views[gear].Key {
+		t.Fatal("no weapon-set page", res.Views)
+	}
+	a, v, _ := atOnMap(t)
+	a.Layout(size.X, size.Y)
+	a.flow.menuFont = gameMenuTestFont()
+	v.SetModSnapshot(func(uint32, bool) (uint64, modui.Snapshot) {
+		return 5, modui.Snapshot{Hero: rules.Unit{ID: 1, HP: 5, MaxHP: 5}, HasHero: true}
+	})
+	var pressed []string
+	a.flow.gameOptions.Kit = func(id string, actor uint32, set int) (KitRow, bool) {
+		note := func(what string) func() {
+			return func() { pressed = append(pressed, fmt.Sprint(what, set)) }
+		}
+		row := KitRow{Record: note("record"), Swap: note("swap"), Recorded: true, Worn: set == 1}
+		if set == 2 {
+			row.Clear, row.Take = note("clear"), note("take")
+			row.Cells[0] = KitCell{Cell: modui.Cell{Icon: image.NewRGBA(image.Rect(0, 0, 80, 80)), Info: []string{"Bow"}}, Next: note("next")}
+		}
+		return row, id == "hands" && actor == 1
+	}
+	if err := a.SetModScreens(nil, res.Views[gear]); err != nil {
+		t.Fatal(err)
+	}
+	f := a.flow
+	f.openModScreen(0, ScreenMap, 1)
+	// Every button that answers is pressed once, scrolling one line at a time.
+	labels := map[string]bool{}
+	seen := map[string]bool{}
+	for top := 0; top <= a.modMaxTop(); top++ {
+		f.modUI.top = top
+		page := f.modPage()
+		a.settingsPicture(page)
+		for _, c := range page.layout(a).controls {
+			if c.kind != settingsPush || c.label == f.menuWord("menu.mod_close") {
+				continue
+			}
+			labels[c.label] = true
+			key := fmt.Sprint(c.label, c.rect.Min.X, c.rect.Min.Y+top*a.modLineHeight())
+			if c.disabled || seen[key] {
+				continue
+			}
+			seen[key] = true
+			// The fixture widens its window after the viewer took its placement.
+			v.place = frame.Fit(v.frameW, v.frameH, v.frameW, v.frameH)
+			x, y, ok := a.nativeFrameToWindow(midOf(c.rect))
+			if !ok {
+				t.Fatal("off the window", c.label, c.rect)
+			}
+			a.clicks.armed = false // each press is a click of its own
+			click(a, image.Pt(x, y))
+			if f.screen != ScreenMod {
+				t.Fatal("closed by", c.label, c.rect, f.msg)
+			}
+		}
+	}
+	for _, want := range []string{"record1", "record2", "clear2", "take2", "next2", "swap1"} {
+		if !slices.Contains(pressed, want) {
+			t.Fatal(lang, "no press reached", want, pressed, labels)
+		}
+	}
+	if slices.Contains(pressed, "take1") || slices.Contains(pressed, "clear1") {
+		t.Fatal("a disabled button ran", pressed)
 	}
 }
 

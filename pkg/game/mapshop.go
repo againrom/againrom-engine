@@ -130,7 +130,7 @@ func (mw *mapWorld) tickShops() {
 // worldUnits is n units of i as the World's shelves hold them.
 func worldUnits(i ShopItem, n int32) sim.ItemStack {
 	i.ObjectID = 0
-	return sim.StackItem(i.Instance().WithInnMarked(false), uint32(n))
+	return sim.StackItem(i.Instance().WithInnMarked(false).WithHandMark(0), uint32(n))
 }
 
 // worldTable is the Shop's goods on the table, by the shelf they come from.

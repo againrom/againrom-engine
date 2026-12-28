@@ -135,13 +135,7 @@ func (w *World) WearCarried(hero EntityID, bought []ItemStack, steps []WearStep)
 			}
 			continue
 		}
-		index := -1
-		for k := range n.carried[i] {
-			if SameUnit(s.Item, n.carried[i][k].Instance(), UnitDeal) {
-				index = k
-				break
-			}
-		}
+		index := carriedUnit(n.carried[i], s.Item)
 		if index < 0 {
 			return false
 		}

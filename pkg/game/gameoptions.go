@@ -626,7 +626,7 @@ func (f *FrontEnd) gameOptionWords() ui.GameOptionWords {
 }
 
 func (f *FrontEnd) wireGameOptions(a *ui.App) {
-	c := ui.GameOptionControls{Live: f.liveOptions, Column: f.optionColumn(), Read: f.gameOptionValues, Write: f.setGameOption, WriteDraft: f.setGameOptions, Words: f.gameOptionWords(),
+	c := ui.GameOptionControls{Live: f.liveOptions, Kit: f.kitRow, Column: f.optionColumn(), Read: f.gameOptionValues, Write: f.setGameOption, WriteDraft: f.setGameOptions, Words: f.gameOptionWords(),
 		Current: func(o ui.GameOption) int { return gameOptionRows[o].sessionValue(f, f.optionColumn()) }}
 	if f.Archives != nil {
 		set, _ := loadScreen(f.Archives.artSource(), ScreensDescription(f.profile()), "game-options")

@@ -124,22 +124,26 @@ func (v *missionShopVisit) worldPacks(t *townScreen) []worldPack {
 	return out
 }
 
-// dealIndex is the index of the first free unit equal to u, one of the same
-// price before any other.
+// dealIndex is the index of the first free unit equal to u: u's own recorded
+// object before a twin, then one of the same price before any other.
 func dealIndex(units []sim.ItemInstance, u sim.ItemInstance, free func(k int) bool) int {
-	first := -1
+	best, rank := -1, 0
 	for k, x := range units {
 		if !free(k) || !sim.SameUnit(x, u, sim.UnitDeal) {
 			continue
 		}
-		if x.Price == u.Price {
-			return k
+		r := 1
+		if x.HandMark() == u.HandMark() {
+			r += 2
 		}
-		if first < 0 {
-			first = k
+		if x.Price == u.Price {
+			r++
+		}
+		if r > rank {
+			best, rank = k, r
 		}
 	}
-	return first
+	return best
 }
 
 // find is the first unit equal to u that is not gone and that ok admits,

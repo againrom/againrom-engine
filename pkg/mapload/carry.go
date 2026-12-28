@@ -3,6 +3,7 @@ package mapload
 import (
 	"againrom/pkg/data"
 	"againrom/pkg/sim"
+	"slices"
 )
 
 // Carry retains the last mission's experience and canonical holdings.
@@ -232,9 +233,15 @@ func leaveWorld(out []PartyMember, w *sim.World, liveIDs []sim.EntityID) []Party
 // item a carried party holds, so the next world binds each item once. It
 // changes out in place and returns it.
 func DropObjectIDs(out []PartyMember) []PartyMember {
+	// A hand set ends with its map: its cells fold before the marks go.
+	for i := range out {
+		if c := out[i].Carry; c != nil && slices.ContainsFunc(c.OrderedStacks, func(s sim.ItemStack) bool { return s.Instance().HandMark() != 0 }) {
+			c.OrderedStacks = sim.ForgetHandMarks(c.OrderedStacks)
+		}
+	}
 	return MapCarriedItems(out, func(item sim.ItemInstance) sim.ItemInstance {
 		item.ObjectID = 0
-		return item
+		return item.WithHandMark(0)
 	})
 }
 

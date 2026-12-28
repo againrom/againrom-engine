@@ -114,6 +114,13 @@ type netTransport struct {
 type netFrame struct {
 	TurnPacket
 	InnMarks []int `json:",omitempty"`
+	// HandMarks are the recorded objects, by the same ordinals.
+	HandMarks []netHandMark `json:",omitempty"`
+}
+
+type netHandMark struct {
+	At   int
+	Mark uint32
 }
 
 // newNetTransport reads conn's frames until it closes.
@@ -575,12 +582,15 @@ func encodeNetFrame(pkt TurnPacket) ([]byte, error) {
 	}
 	f := netFrame{TurnPacket: pkt}
 	n := 0
-	walkDealItems(&pkt, func(marked bool) bool {
-		if marked {
+	walkDealItems(&pkt, func(v sim.ItemInstance) sim.ItemInstance {
+		if v.InnMarked() {
 			f.InnMarks = append(f.InnMarks, n)
 		}
+		if m := v.HandMark(); m != 0 {
+			f.HandMarks = append(f.HandMarks, netHandMark{At: n, Mark: m})
+		}
 		n++
-		return marked
+		return v
 	})
 	body, err := json.Marshal(f)
 	if err != nil {
@@ -628,26 +638,33 @@ func decodeNetFrame(body []byte) (TurnPacket, error) {
 		return TurnPacket{}, fmt.Errorf("a chat line of %d/%d bytes is larger than %d/%d", len(pkt.Chat.Sender), len(pkt.Chat.Text), netChatSenderLimit, netChatTextLimit)
 	}
 	n := 0
-	walkDealItems(&pkt, func(bool) bool {
-		marked := slices.Contains(f.InnMarks, n)
+	hand := map[int]uint32{}
+	for _, m := range f.HandMarks {
+		hand[m.At] = m.Mark
+	}
+	walkDealItems(&pkt, func(v sim.ItemInstance) sim.ItemInstance {
+		v = v.WithInnMarked(slices.Contains(f.InnMarks, n)).WithHandMark(hand[n])
 		n++
-		return marked
+		return v
 	})
 	return pkt, nil
 }
 
-// walkDealItems visits the Inn mark of every item a packet's deals carry,
-// in ascending ticket order, each deal's lists in field order; an item
-// whose mark visit answers changed takes the answer.
-func walkDealItems(pkt *TurnPacket, visit func(marked bool) bool) {
+// walkDealItems visits every item a packet's deals carry, in ascending ticket
+// order, each deal's lists in field order; an item whose marks visit answers
+// changed takes the answer.
+func walkDealItems(pkt *TurnPacket, visit func(sim.ItemInstance) sim.ItemInstance) {
+	changed := func(a, b sim.ItemInstance) bool {
+		return a.InnMarked() != b.InnMarked() || a.HandMark() != b.HandMark()
+	}
 	stack := func(s *sim.ItemStack) {
-		if m := s.Instance().InnMarked(); visit(m) != m {
-			*s = sim.StackItem(s.Instance().WithInnMarked(!m), s.Count)
+		if v := visit(s.Instance()); changed(v, s.Instance()) {
+			*s = sim.StackItem(v, s.Count)
 		}
 	}
 	item := func(i *sim.ItemInstance) {
-		if m := i.InnMarked(); visit(m) != m {
-			*i = i.WithInnMarked(!m)
+		if v := visit(*i); changed(v, *i) {
+			*i = v
 		}
 	}
 	guard := func(g *sim.DealGuard) {

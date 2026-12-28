@@ -72,7 +72,8 @@ const (
 const currentWriterCarriers = currentCarrierTerrainBlockPlane | currentCarrierSessionBlock
 
 type currentActionData struct {
-	LiveSettings         []sim.LiveSetting `json:",omitempty"`
+	LiveSettings         []sim.LiveSetting  `json:",omitempty"`
+	HandSets             []sim.SavedHandSet `json:",omitempty"`
 	structureGenerated   map[uint32]bool
 	StructureBindings    *[]currentStructureBinding   `json:",omitempty"`
 	NativeBasisWires     []currentNativeBasisWire     `json:",omitempty"`
@@ -382,7 +383,7 @@ func sourceActorDocumentClass(class uint8) string {
 // layer relocates these addresses with every reindex/retirement; final key
 // completion is independent. Constructor objects may still have a zero wire key.
 func projectCurrentActions(doc *sav.DocumentData, state *SnapshotSAVDocument, w *sim.World, s Snapshot, table *mapload.Table, captured ...sim.CurrentWorldPolicy) error {
-	a := currentActionData{LiveSettings: w.LiveSettings(), Version: 1, Actions: w.Actions(), RemovedNativeBases: w.RemovedNativeActorBases()}
+	a := currentActionData{LiveSettings: w.LiveSettings(), HandSets: w.SavedHandSets(), Version: 1, Actions: w.Actions(), RemovedNativeBases: w.RemovedNativeActorBases()}
 	captureDepartedBodies(w, &a)
 	if _, held := w.SavedCellPlanes(); held {
 		a.WriterCarriers = currentWriterCarriers
@@ -1452,6 +1453,9 @@ func restoreOriginalActions(ms *Mission, table *mapload.Table) error {
 	// native are the World's now: leave them out of the retained document, as
 	// the document of a save does (retireCurrentAreaDocument).
 	if err := retireCurrentAreaDocument(ms, a.NativeAreas, a.NativeDeliveries); err != nil {
+		return err
+	}
+	if err := restoreHandSets(ms.World, a.HandSets, actorIDs); err != nil {
 		return err
 	}
 	*original.World = *ms.World

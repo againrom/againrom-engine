@@ -37,6 +37,8 @@ type Item struct {
 	SourceEquipment sim.SourceEquipment
 	LoadedWord      itemvalue.Bytes `json:"-"`
 	InnMarked       bool            `json:"-"`
+	// HandMark tells a recorded weapon or shield from its twins.
+	HandMark uint32 `json:"-"`
 
 	Table    Table `json:"-"`
 	Row      int   `json:"-"`
@@ -57,7 +59,7 @@ func PairCapacity(c any, row, shape, material int) (int32, bool) {
 
 func (i Item) Instance() sim.ItemInstance {
 	return sim.ItemInstance{ObjectID: i.ObjectID, Code: i.Code.Word(), Own: i.Code.Own(), Kind: i.Kind,
-		Effects: append([]sim.ItemEffect(nil), i.Effects...), Price: i.Price, Weight: i.Weight, WeightPresent: i.WeightPresent, SourceEquipment: i.SourceEquipment, LoadedWord: i.LoadedWord}.WithInnMarked(i.InnMarked)
+		Effects: append([]sim.ItemEffect(nil), i.Effects...), Price: i.Price, Weight: i.Weight, WeightPresent: i.WeightPresent, SourceEquipment: i.SourceEquipment, LoadedWord: i.LoadedWord}.WithInnMarked(i.InnMarked).WithHandMark(i.HandMark)
 }
 
 func (i Item) Clone() Item {

@@ -27,6 +27,8 @@ const (
 	passWorldEffects
 	// passUnits is the walk of the units, each whole (unitOrder).
 	passUnits
+	// passHands is the weapon decision of a mod, on the units as they acted.
+	passHands
 	passClose
 )
 
@@ -37,7 +39,7 @@ var stepOrder = []stepPass{
 	passRecount, passMarks, passStarted,
 	passScript, passGroups, passCellMoves, passBuildings, passWorld,
 	passCommands, passHeld,
-	passScriptCasts, passBuildingCasts, passWorldEffects, passUnits, passClose,
+	passScriptCasts, passBuildingCasts, passWorldEffects, passUnits, passHands, passClose,
 }
 
 // stepRun is what the passes of one step hand to each other. None of it
@@ -135,6 +137,8 @@ func (w *World) runStepPass(p stepPass, r *stepRun) {
 			r.tr.Won, r.tr.Lost, r.tr.Outcome = w.won, w.lost, w.outcome
 		}
 		w.walkUnits(r)
+	case passHands:
+		w.stepHandRule(r)
 	case passClose:
 		w.closeStep(r)
 	}

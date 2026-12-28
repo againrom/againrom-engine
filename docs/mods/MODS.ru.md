@@ -18,6 +18,10 @@
 - [Settings and scripts](MODS.md#settings-and-scripts) объясняет, как задать
   настройки игрока и прочитать их в скрипте. [Пример](MODS.md#training-example)
   меняет предел навыка и расход маны.
+- [Two weapon sets](MODS.md#two-weapon-sets-with-on_weapone): два комплекта
+  оружия у героя, кнопки и правило `on_weapon`, которое само берет меч вблизи
+  и лук вдали. Готовый мод: [hands](examples/hands/). Комплект помнит сами вещи,
+  а не их вид, и живет одну миссию.
 - [Load order and the starter's list](MODS.md#load-order-and-the-starters-list): в
   каком порядке загружаются моды и почему стартер отказывает моду.
 - [The mods folder, and starting a mod's mission from the starter](MODS.md#the-mods-folder-and-starting-a-mods-mission-from-the-starter):

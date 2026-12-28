@@ -42,7 +42,7 @@ var recaptioned = map[string]bool{"load.mods.layer": true, "keys.action.spell": 
 var laterIDs = map[string]bool{
 	"load.roles.title": true, "load.roles.row": true,
 	"menu.mods": true, "menu.mod_close": true,
-	"mods.all_lines": true, "mods.failed": true, "mods.map_lines": true, "mods.need.any": true, "mods.need.fighter": true, "mods.need.mage": true, "mods.number": true, "mods.refused": true, "mods.settings": true,
+	"mods.all_lines": true, "mods.set.name": true, "mods.set.record": true, "mods.set.clear": true, "mods.set.take": true, "mods.set.held": true, "mods.failed": true, "mods.map_lines": true, "mods.need.any": true, "mods.need.fighter": true, "mods.need.mage": true, "mods.number": true, "mods.refused": true, "mods.settings": true,
 	"keys.action.traffic": true, "traffic.in": true, "traffic.current": true, "traffic.average": true, "traffic.maximum": true, "traffic.unit": true,
 	"load.mods.spell": true, "mission.unknown.class": true, "load.mods.material": true, "item.material.adjective_endings": true, "item.material.noun_endings": true, "keys.action.message-colours": true, "options.message_colours": true, "keys.action.unit-names": true, "keys.action.map-debug": true, "options.unit_names": true, "keys.action.bind-item": true, "keys.action.bind-spell": true,
 	"characters.changed": true,

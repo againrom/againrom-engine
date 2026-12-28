@@ -207,10 +207,16 @@ func (w *World) restHealWaits(ci int, spells []rules.CastSpell) bool {
 	return slices.ContainsFunc(spells, func(s rules.CastSpell) bool { return s.ID == heal })
 }
 
+// scriptBarred reports what keeps a script from acting for unit i: a command,
+// a retreat, a building in use or a computer's control.
+func (w *World) scriptBarred(i int) bool {
+	e := &w.entities[i]
+	return underCommand(*e) || e.ActorState == actorStateRetreat || w.usingStructure(e.ID) || w.computerControlledUnit(*e)
+}
+
 func (w *World) castByRule(ci int) bool {
 	e := &w.entities[ci]
-	if !w.liveMainHero(e) || !skillMage(*e) || w.autoCastBars(ci) || underCommand(*e) ||
-		e.ActorState == actorStateSupport || e.ActorState == actorStateRetreat || w.computerControlledUnit(*e) {
+	if !w.liveMainHero(e) || !skillMage(*e) || w.autoCastBars(ci) || e.ActorState == actorStateSupport || w.scriptBarred(ci) {
 		return false
 	}
 	d := w.rules.Decision(ruleCasting)

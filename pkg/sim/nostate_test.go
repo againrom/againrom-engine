@@ -72,6 +72,8 @@ var nstPinned = []struct {
 		// form or digest carries it.
 		{"equipmentClass", "sim.EquipmentClassRule"},
 		{"equipmentDisplacement", "sim.EquipmentDisplacementRule"},
+		{"handRule", "sim.HandRule"},
+		{"fallHeld", "bool"},
 		{"turnSteps", "map[sim.EntityID]struct {}"},
 		{"turnStepScope", "bool"},
 		{"attackIssued", "bool"},
@@ -163,6 +165,8 @@ var nstPinned = []struct {
 		{"liveSettings", "[]sim.LiveSetting"},
 		// The slot of a session's host, which each peer binds anew.
 		{"liveHost", "uint32"},
+		// The heroes' hand sets; the HND1 form wrapper carries them.
+		{"handSets", "[]sim.handSet"},
 		// A mod's document registers; the DOC1 form wrapper carries them.
 		{"documents", "[]sim.DocumentRegister"},
 		// The mission dolls triggers gave; the DOL1 form wrapper carries them.

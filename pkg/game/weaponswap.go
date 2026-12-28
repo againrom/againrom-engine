@@ -40,12 +40,6 @@ type weaponSwapPlan struct {
 	issued uint64
 }
 
-const (
-	swapStageWeapon = iota
-	swapStageShield
-	swapStageDone
-)
-
 // swapMember is the party member a swap may act on: the population with a
 // pack of its own, which alone becomes the inventory subject. A hire has none
 // (PARTY-072, MERC-TYPE-001).
@@ -273,6 +267,9 @@ func (mw *mapWorld) swapWeapons(ids []uint32) {
 		if _, ok := mw.swapMember(id); !ok {
 			continue
 		}
+		if mw.swapHandSets(id) {
+			continue
+		}
 		if slices.ContainsFunc(s.plans, func(p weaponSwapPlan) bool { return p.id == id }) {
 			continue
 		}
@@ -280,7 +277,7 @@ func (mw *mapWorld) swapWeapons(ids []uint32) {
 		if !ok || want.weapon.Empty() || mw.packIndex(id, want.weapon) < 0 {
 			continue
 		}
-		s.plans = append(s.plans, weaponSwapPlan{id: id, want: want, stage: swapStageWeapon, issued: ^uint64(0)})
+		s.plans = append(s.plans, weaponSwapPlan{id: id, want: want, issued: ^uint64(0)})
 	}
 	mw.advanceWeaponSwaps()
 }
@@ -320,11 +317,6 @@ func (mw *mapWorld) advanceWeaponSwaps() {
 
 // nextSwapCommand is the plan's next order, read from the unit's current
 // equipment and pack, or false when the swap is finished or can go no further.
-//
-// The weapon step wears the previous weapon and sends the current shield to
-// the pack unless it is the previous shield and the weapon leaves a hand free.
-// The shield step wears the previous shield, or empties slot 2 when the
-// previous pair had none, so the hands end holding the previous pair.
 func (mw *mapWorld) nextSwapCommand(p *weaponSwapPlan) (sim.Command, bool) {
 	var none sim.Command
 	member, ok := mw.swapMember(p.id)
@@ -335,39 +327,17 @@ func (mw *mapWorld) nextSwapCommand(p *weaponSwapPlan) (sim.Command, bool) {
 	if !ok {
 		return none, false
 	}
-	t := mw.invParty.table
-	w, shield := p.want.weapon, p.want.shield
-	freeHand := mapload.WeaponAllowsShield(mapload.CodeOf(w), t)
-	if p.stage == swapStageWeapon {
-		p.stage = swapStageShield
-		if !sim.SameUnit(worn[0], w, sim.UnitWorn) {
-			idx := mw.packIndex(p.id, w)
-			if idx < 0 || !mw.swapWears(member, w, 1) {
-				return none, false
-			}
-			var displace sim.EquipSlot
-			if !worn[1].Empty() && (shield.Empty() || !sim.SameUnit(worn[1], shield, sim.UnitWorn) || !freeHand) {
-				displace = 2
-			}
-			return sim.EquipDisplacing(p.id, sim.ItemSlot(idx), 1, displace), true
-		}
+	want := sim.HandWant{Weapon: p.want.weapon, Shield: p.want.shield,
+		FreeHand: mapload.WeaponAllowsShield(mapload.CodeOf(p.want.weapon), mw.invParty.table),
+		Same:     func(held, wanted sim.ItemInstance) bool { return sim.SameUnit(held, wanted, sim.UnitWorn) },
+		Pack:     func(wanted sim.ItemInstance) int { return mw.packIndex(p.id, wanted) },
+		Wears: func(wanted sim.ItemInstance, slot int) bool {
+			return mw.swapWears(member, wanted, slot)
+		},
 	}
-	if p.stage != swapStageShield || !sim.SameUnit(worn[0], w, sim.UnitWorn) {
-		return none, false
-	}
-	p.stage = swapStageDone
-	if !shield.Empty() && sim.SameUnit(worn[1], shield, sim.UnitWorn) {
-		return none, false
-	}
-	if !shield.Empty() && freeHand && mw.swapWears(member, shield, 2) {
-		if idx := mw.packIndex(p.id, shield); idx >= 0 {
-			return sim.Equip(p.id, sim.ItemSlot(idx), 2), true
-		}
-	}
-	if !worn[1].Empty() {
-		return sim.Unequip(p.id, 2), true
-	}
-	return none, false
+	cmd, stage, ok := sim.HandStep(p.id, worn, want, p.stage)
+	p.stage = stage
+	return cmd, ok
 }
 
 // swapWears reports whether item goes to equipment slot slot and member's

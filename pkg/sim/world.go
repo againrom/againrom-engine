@@ -1986,8 +1986,14 @@ type World struct {
 	// step, bound by the driver that steps the World; it is not state.
 	equipmentClass        EquipmentClassRule
 	equipmentDisplacement EquipmentDisplacementRule
-	turnSteps             map[EntityID]struct{}
-	turnStepScope         bool
+	// handRule reads the item tables for the hand sets; bound like the two
+	// above, it is not state.
+	handRule HandRule
+	// fallHeld keeps clearFelled off a candidate that may be dropped; the
+	// caller fells the unit after it commits.
+	fallHeld      bool
+	turnSteps     map[EntityID]struct{}
+	turnStepScope bool
 	// attackIssued is up while an attack command of a game that lets a loaded
 	// turn end first is applied.
 	attackIssued bool
@@ -2103,6 +2109,9 @@ type World struct {
 	globals      []ScriptGlobal
 	liveSettings []LiveSetting
 	liveHost     uint32
+	// handSets are the heroes' recorded hand sets, sorted by actor
+	// (handsets.go); nil until a player records one.
+	handSets []handSet
 
 	// documents are the mod's document registers, sorted by id
 	// (documents.go); nil outside a mod that declares one.

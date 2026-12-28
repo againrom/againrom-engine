@@ -1,0 +1,19 @@
+[distance]
+scope = "hero"
+type = "bool"
+label = { en = "Switch by range", ru = "Смена по дальности" }
+default = true
+
+[magic]
+scope = "hero"
+type = "bool"
+label = { en = "Set I against magic", ru = "I против магии" }
+default = false
+
+[low]
+scope = "hero"
+type = "int"
+label = { en = "Set I below HP (%)", ru = "I при здоровье ниже (%)" }
+min = 0
+max = 100
+default = 35

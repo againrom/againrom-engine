@@ -14,6 +14,8 @@ type Snapshot struct {
 	Kills         uint32
 	// Live is by field index of the rules.
 	Live []int32
+	// Sets are the hero's hand sets, which redraw a page that shows them.
+	Sets [2]rules.HandSet
 	// Gear is replaced, never changed, when what the hero carries changes.
 	Gear *Gear
 }
@@ -37,7 +39,7 @@ type Cell struct {
 }
 
 func (s Snapshot) Equal(t Snapshot) bool {
-	return s.Hero == t.Hero && s.HasHero == t.HasHero && s.Mage == t.Mage && s.Kills == t.Kills && slices.Equal(s.Live, t.Live) && s.Gear == t.Gear
+	return s.Hero == t.Hero && s.HasHero == t.HasHero && s.Mage == t.Mage && s.Kills == t.Kills && s.Sets == t.Sets && slices.Equal(s.Live, t.Live) && s.Gear == t.Gear
 }
 
 type View struct {

@@ -22,14 +22,14 @@ import (
 	"againrom/pkg/modui"
 )
 
-var pageCalls = []string{"entry", "hud", "window", "text", "heading", "value", "progress", "picture", "art", "list", "tabs", "page", "button", "tip", "open", "close", "check", "slider", "set", "reset", "row", "item", "hero", "spell", "field", "number", "select", "radio"}
+var pageCalls = []string{"entry", "hud", "window", "text", "heading", "value", "progress", "picture", "art", "list", "tabs", "page", "button", "tip", "open", "close", "check", "slider", "set", "reset", "row", "item", "hero", "spell", "field", "number", "select", "radio", "kit", "swap", "take"}
 
-var pageArity = map[string]int{"tr": 2, "text": 1, "heading": 1, "value": 2, "progress": 3, "button": 2, "art": 1, "picture": 1, "list": 2, "open": 1, "close": 0, "tip": 2, "check": 1, "slider": 1, "set": 2, "reset": 0, "item": 1, "hero": 1, "spell": 1, "field": 2, "number": 1, "select": 2, "radio": 2}
+var pageArity = map[string]int{"tr": 2, "text": 1, "heading": 1, "value": 2, "progress": 3, "button": 2, "art": 1, "picture": 1, "list": 2, "open": 1, "close": 0, "tip": 2, "check": 1, "slider": 1, "set": 2, "reset": 0, "item": 1, "hero": 1, "spell": 1, "field": 2, "number": 1, "select": 2, "radio": 2, "kit": 1, "swap": 0, "take": 1}
 
 // maxRadio is the most choices a radio group stands on one page.
 const maxRadio, maxCells = 10, 256
 
-var rowKinds = []string{"text", "heading", "value", "progress", "picture", "button", "check", "slider", "list", "item", "hero", "spell", "field", "number", "select", "radio"}
+var rowKinds = []string{"text", "heading", "value", "progress", "picture", "button", "check", "slider", "list", "item", "hero", "spell", "field", "number", "select", "radio", "kit"}
 
 type registration struct {
 	entry   modui.Entry
@@ -224,7 +224,16 @@ func pageCall(t *starlark.Thread, b *starlark.Builtin, a starlark.Tuple, kw []st
 		if tok.fn == nil {
 			return nil, errors.New("expected a fill function")
 		}
-	case "close", "reset":
+	case "close", "reset", "swap":
+	case "kit", "take":
+		n, ferr := starlark.AsInt32(a[0])
+		if ferr != nil || n < 1 || n > 2 {
+			return nil, fmt.Errorf("%s: expected set 1 or 2", name)
+		}
+		if name == "kit" && !ctx.hero {
+			return nil, errors.New("kit needs an entry with hero")
+		}
+		r.Value = n
 	case "item", "spell":
 		g, ok := a[0].(*gearValue)
 		if !ok || g.spell != (name == "spell") {
@@ -554,7 +563,7 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 				tok, err := call(v, press, id, i)
 				if err == nil {
 					switch tok.row.Kind {
-					case "", "close", "set", "reset":
+					case "", "close", "set", "reset", "swap", "take":
 						return tok.row, nil
 					case "open":
 						for _, dest := range pages {
@@ -563,7 +572,7 @@ func (l *loader) bindPages(sh *shared, settings *starlarkstruct.Struct, press *s
 							}
 						}
 					}
-					err = errors.New("expected None, close, set, reset or open in this place")
+					err = errors.New("expected None, close, set, reset, swap, take or open in this place")
 				}
 				return modui.Row{}, fmt.Errorf("%s/%s on_press: %w", e.Mod, press.Position(), err)
 			}

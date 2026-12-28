@@ -225,6 +225,8 @@ type GameOptionWords struct {
 type GameOptionControls struct {
 	told bool
 	Live func(bool, uint32) []LiveOption
+	// Kit is a hero's hand set 1 or 2 for a page of the named mod.
+	Kit func(mod string, actor uint32, set int) (KitRow, bool)
 	// Column is the edition's Game Options column (base.Edition.Options).
 	Column     string
 	Autosave   TimedAutosaveControls

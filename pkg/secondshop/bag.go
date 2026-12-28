@@ -255,7 +255,7 @@ func Unit(in sim.ItemInstance) sim.ItemInstance {
 	}
 	if out, ok := unit(it, int(in.Code>>8)&0xf, kind); ok {
 		out.LoadedWord = in.LoadedWord
-		out = out.WithInnMarked(in.InnMarked())
+		out = out.WithInnMarked(in.InnMarked()).WithHandMark(in.HandMark())
 		return out
 	}
 	return in.Clone()
@@ -288,7 +288,7 @@ func magicPayloadKind(in sim.ItemInstance) uint8 {
 func MissionUnit(u sim.ItemInstance, decode func(code uint16) sim.ItemInstance) sim.ItemInstance {
 	out := decode(u.Code)
 	out.Code, out.Own, out.Price, out.LoadedWord = u.Code, u.Own, u.Price, u.LoadedWord
-	out = out.WithInnMarked(u.InnMarked())
+	out = out.WithInnMarked(u.InnMarked()).WithHandMark(u.HandMark())
 	if len(u.Effects) != 0 {
 		out.Effects = slices.Clone(u.Effects)
 	}

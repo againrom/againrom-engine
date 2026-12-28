@@ -212,6 +212,7 @@ func (s *CampaignSession) carryMissionHome(in townInstall, n int, party []maploa
 		if err := w.NormalizeMissionSurvivors(localSlot, placed...); err != nil {
 			return fmt.Sprintf("mission %d return refused: %v", n, err)
 		}
+		w.ForgetHandSets()
 	}
 	carryParty, carryIDs := party, ids
 	if w != nil && s.live != nil && s.live.world == w && s.live.mission != nil {

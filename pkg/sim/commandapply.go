@@ -29,6 +29,10 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 		if runs.consumed[k] || !commandKinds[c.Kind].Known {
 			continue
 		}
+		if c.Kind == KindHandSet {
+			w.applyHandSet(c)
+			continue
+		}
 		if c.Kind == KindModSetting || c.Kind == KindHeroSetting {
 			if w.MaySetLive(c) {
 				w.setLive(c.Entity, c.X, c.Y)

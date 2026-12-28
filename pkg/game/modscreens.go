@@ -18,6 +18,9 @@ func (mw *mapWorld) modSnapshot(id uint32, one bool) (uint64, modui.Snapshot) {
 			snap.Hero = rules.Unit{ID: id, HP: e.HP, MaxHP: e.MaxHP, Mana: e.Mana}
 			snap.HasHero, snap.Mage = true, mw.mission.party[k].Mage
 			snap.Gear = mw.heroGear(e, k)
+			unbind := mw.bindHandRule()
+			snap.Sets = w.HandSetFacts(sim.EntityID(id))
+			unbind()
 		}
 	}
 	if n := len(w.Rules().LiveFields()); n > 0 {
