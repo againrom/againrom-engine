@@ -35,7 +35,7 @@ const (
 const CarryJoin = "join"
 
 // The passages a mission row names: the road on the world map, the
-// mission's world-map text with a continue button, or no screen at all.
+// mission's text alone, or no screen at all.
 const (
 	PassageMap   = "map"
 	PassageBrief = "brief"

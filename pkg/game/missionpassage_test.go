@@ -174,7 +174,7 @@ func passageScreen(t *testing.T, f *FrontEnd, dest ui.NoticeDest) *townScreen {
 }
 
 // briefOf asserts mission n's text alone and continues into n.
-func briefOf(t *testing.T, f *FrontEnd, s *townScreen, n int) {
+func briefOf(t *testing.T, s *townScreen, n int) {
 	t.Helper()
 	v := s.WorldMapView()
 	if len(v.Missions) != 1 || v.Missions[0].Number != n || len(v.Route) != 0 {
@@ -183,12 +183,12 @@ func briefOf(t *testing.T, f *FrontEnd, s *townScreen, n int) {
 	if v.HideScrolls || !v.ScrollHovered || v.Hovered != 0 || v.Missions[0].Problem != "" {
 		t.Fatalf("brief of %d: the scroll is not open with its text: %+v", n, v)
 	}
-	if v.Words.WorldHomeTitle != f.Words.OutcomeContinue && v.Words.WorldHomeTitle != ui.AuthoredWords().OutcomeContinue {
-		t.Fatalf("brief of %d: the town card reads %q, want the continue word", n, v.Words.WorldHomeTitle)
+	if !v.NoTownCard || !v.HideParty {
+		t.Fatalf("brief of %d: the text page kept the town card or shield", n)
 	}
 	act := s.WorldMapChoose()
 	if act.Open == nil {
-		t.Fatalf("continue did not open mission %d: %+v", n, act)
+		t.Fatalf("Enter did not open mission %d: %+v", n, act)
 	}
 	if _, _, _, _, _, _, _, _, _, _, err := act.Open(); err != nil {
 		t.Fatalf("open %d: %v", n, err)
@@ -214,7 +214,7 @@ func paletteColor(t *testing.T, name string) color.RGBA {
 func crossOf(t *testing.T, s *townScreen, at image.Point, n int, want color.RGBA) {
 	t.Helper()
 	v := s.WorldMapView()
-	if len(v.Route) != 0 || !v.CrossOnly || v.Selected < 0 || v.Selected >= len(v.Missions) || v.Missions[v.Selected].Number != n || v.Missions[v.Selected].Anchor != at {
+	if len(v.Route) != 0 || !v.CrossOnly || !v.HideParty || v.Selected < 0 || v.Selected >= len(v.Missions) || v.Missions[v.Selected].Number != n || v.Missions[v.Selected].Anchor != at {
 		t.Fatalf("cross of %d: route %v crossOnly %t selected %d missions %+v, want the Cross at %v", n, v.Route, v.CrossOnly, v.Selected, v.Missions, at)
 	}
 	// The Cross's fallback dot is read on its rim, outside the task flag's
@@ -319,7 +319,7 @@ func TestPassageWalksEachPartyFromItsLastPoint(t *testing.T) {
 			case "cross":
 				crossOf(t, passageScreen(t, f, dest), image.Pt(12, 23), 11, violet)
 			case "brief":
-				briefOf(t, f, passageScreen(t, f, dest), 11)
+				briefOf(t, passageScreen(t, f, dest), 11)
 			default:
 				atOnce(t, f, dest, 11)
 			}
@@ -369,7 +369,7 @@ func TestPassageBriefShowsTheRowsTextFirst(t *testing.T) {
 	openMissionFlow(t, f, 10)
 	s := passageScreen(t, f, winPassage(t, f, 10))
 	text(s, 11, "EAST ROAD", "The east road waits.")
-	briefOf(t, f, s, 11)
+	briefOf(t, s, 11)
 	s = passageScreen(t, f, winPassage(t, f, 11))
 	text(s, 12, "WEST ROW", "The west row's briefing.")
 	m := worldMapEntryBuilder{assets: s.art.worldMap(), in: s.in}.record(worldMapEntry{place: partyPlace{id: 20}, text: "mission-files", point: "registry"})

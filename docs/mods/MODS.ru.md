@@ -89,6 +89,11 @@
 - [Mission reports](MODS.md#mission-reports): разговор в городе после победы.
 - [The road to a mission](MODS.md#the-road-to-a-mission) и
   [Road colours](MODS.md#road-colours): дорога на карте мира и ее цвет.
+  При `briefing-screen = "scroll"` наведите указатель на свиток миссии, чтобы
+  прочитать брифинг. Колесо и стрелки вверх и вниз прокручивают текст.
+  Щелчок по свитку или Enter запускает переход. Щит отряда виден в начале
+  дороги. Во время брифинга и при показе одного крестика щита нет.
+  В редакторе нажмите на свиток или кнопку «Начать».
 - [Mission abandon](MODS.md#mission-abandon): что остается у игрока, если он ушел из
   миссии.
 - [Campaign registries](MODS.md#campaign-registries): как заменить всю кампанию

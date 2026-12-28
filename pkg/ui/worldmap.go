@@ -109,6 +109,10 @@ type WorldMapView struct {
 	// NoTownCard leaves the town card's corner empty beside the missions'
 	// cards.
 	NoTownCard bool
+	// BriefingCard is the mission index plus one while its scroll holds travel.
+	BriefingCard int
+	// HideParty omits both the shield and its fallback dot.
+	HideParty bool
 	// Text is drawn last, over every sprite, when present.
 	Text *WorldMapTextBlock
 	// Cursor names the pointer's cursor while the map is up; empty keeps the
@@ -401,7 +405,8 @@ var (
 
 // worldMapTaskFlag is the mission whose anchor carries the task Flag1, or -1.
 // The flag is drawn only while the party stands on the first MapObject
-// (`TOWN-528`). Before a choice it follows the hovered task; a chosen task
+// (`TOWN-528`). A briefing holds its own flag. Otherwise it follows the
+// hovered task until a choice. A chosen task
 // keeps it from the choice through the route until arrival, whatever the
 // pointer does.
 func worldMapTaskFlag(v WorldMapView) int {
@@ -409,7 +414,9 @@ func worldMapTaskFlag(v WorldMapView) int {
 		return -1
 	}
 	i := v.Hovered
-	if v.Selected >= 0 {
+	if v.BriefingCard > 0 {
+		i = v.BriefingCard - 1
+	} else if v.Selected >= 0 {
 		i = v.Selected
 	}
 	if i < 0 || i >= len(v.Missions) || !v.Missions[i].Enabled {
@@ -472,11 +479,12 @@ func ComposeWorldMap(v WorldMapView) *image.RGBA {
 	}
 	if i := worldMapTaskFlag(v); i >= 0 {
 		placeSprite(dst, v.Available, v.Missions[i].Anchor, v.AvailableAt, color.RGBA{R: 220, G: 210, B: 175, A: 255}, 3)
-	}
-	if v.Task != nil && v.Hovered < 0 && v.Selected < 0 && v.AtHome && !v.Returning {
+	} else if v.Task != nil && v.Hovered < 0 && v.Selected < 0 && v.AtHome && !v.Returning {
 		placeSprite(dst, v.Available, *v.Task, v.AvailableAt, color.RGBA{R: 220, G: 210, B: 175, A: 255}, 3)
 	}
-	placeSprite(dst, v.Flag, v.Position, v.FlagAt, color.RGBA{R: 242, G: 235, B: 211, A: 255}, 4)
+	if !v.HideParty {
+		placeSprite(dst, v.Flag, v.Position, v.FlagAt, color.RGBA{R: 242, G: 235, B: 211, A: 255}, 4)
+	}
 
 	words := v.Words
 	authored := AuthoredWords()

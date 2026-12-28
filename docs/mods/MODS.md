@@ -2917,7 +2917,7 @@ add a mission; see Campaign flow below.
 | `report` | optional, a row with a `map`; the name of a dialogue file in the map's dialogue folder (`<stem>.dialogs/<name>.toml`, see Interactive dialogues) whose nodes offer no replies. The town plays it once after the mission's win (see Mission reports) |
 | `report-place` | optional, only with `report`; `"tavern"` or `"inn"`: the room page the report plays in. Without it the report plays in the town's talk room: the tavern in the first game, the inn in the second |
 | `passage` | optional, first game; `"map"`, `"brief"` or `"none"`: how the win that opens the mission leads into it (see The road to a mission) The first mission New Game opens may use `"map"` too: the cross shows at its point, then it opens |
-| `briefing-screen` | optional, first game; `"none"` (default) or `"scroll"`: with `"scroll"` the world map shows first, the mission's own scroll at the top unrolls under the pointer with the row's briefing, and Continue beside it plays the passage (see The road to a mission) |
+| `briefing-screen` | optional, first game. With `"none"` (default) the passage starts at once. With `"scroll"` the mission's scroll unrolls under the pointer on the world map. Click it or press Enter to start the passage (see The road to a mission) |
 | `road-from` | optional, first game; a mission number, positive and other than the row's own: forces the road origin of the mission to that mission's point for the whole party, whatever the party members' locations say (see The road to a mission) |
 | `route_color` | optional, both games; a palette name, `"road"`, `"red"`, `"blue"`, `"green"`, `"cyan"`, `"violet"`, `"orange"`, `"white"` or `"magenta"`: the colour of the road to the mission on the world map. No RGB value is read (see Road colours) |
 | `map-point` | optional; the mission's world-map point, written as a town's `map-point` (see Towns): `{ object = n }`, `{ record = true }` or `{ point = [x, y], rect = [x, y, w, h] }`. A mission the install's registry places keeps the registry's point |
@@ -3279,26 +3279,30 @@ and arrival is decided by the first road as before (DIV-6730).
 | `none` | the mission opens at once |
 
 `briefing-screen` is read with `passage`. `"none"` (default) plays the passage
-as above. `"scroll"` shows the world map first, as it always looks, with the
-mission's point drawn as the mission flag. The mission's scroll at the top, the
-one a task has on that map, is rolled up and unrolls while the pointer is on it,
-with its title and the row's `briefing` text (else the texts' briefmap); beside
-it stands the Continue scroll in place of the town's, which does not unroll. The
-other scrolls of that map stand and open too, and a click on any of them does
-nothing. The map waits without a time limit. On any scroll of the first game's
-map, a text longer than the map is high moves with the mouse wheel or Up and
-Down while the scroll is open; `...` marks where it goes on. Continue, or Enter,
-removes the Continue scroll: the corner stays empty, the mission's scroll stays
-at its place and
-the passage plays as with `"none"` (the road, else the cross
-alone), then the mission opens. With `passage = "none"` the mission opens at
-once after Continue, and the world map's home position becomes the mission's point, as a road's arrival sets it. `passage = "brief"` ignores it. On New Game the opening film plays first, once, then the world map shows, then the mission opens: the one built for the generated hero. No SAV is offered while the passage shows. The first mission New
-Game opens takes part too: a row for mission 10 with `passage = "map"` shows
-the cross at its point (the party has no point to leave from) before it opens.
-Without `passage`, or with `brief`, New Game shows no passage; without
-`passage`, `briefing-screen = "scroll"` still shows the mission's scroll, and Continue
-opens the mission. The editor sets both keys on the mod window's World map
-page, and its Test path button plays them.
+as above. `"scroll"` first shows the mission flag on the world map. The town
+corner is empty. Point to the mission's scroll at the top to read its title
+and the row's `briefing` text (else the texts' briefmap). The map waits without
+a time limit. On any open scroll in the first game, use the wheel or Up and
+Down to read long text. An ellipsis (`...`) marks more text.
+
+Click the mission's scroll, rolled up or open, or press Enter to start the
+passage. Other scrolls still open under the pointer. Clicking them or the map
+does nothing. The mission's scroll stays in place during travel. The party
+shield appears at the start of a road. It stays hidden during the briefing
+and when only the destination cross plays. With `passage = "none"` the click
+opens the mission at once and sets the world map's home position to its point,
+as arrival by road does. `passage = "brief"` ignores the scroll setting.
+
+In a new game the opening film plays once before the passage. A row for
+mission 10 with `passage = "map"` shows the cross at the mission point.
+The party has no point to leave from. With `passage = "brief"` the first
+mission opens directly. Without `passage` it also opens directly unless the
+row sets `briefing-screen = "scroll"`. In that case clicking the scroll
+opens the mission built for the generated hero. No SAV is offered during
+the passage.
+
+Set both keys on the mod window's World map page. In Test path, click the
+scroll or press Start to play the passage.
 
 ```toml
 [[mission]]
@@ -5976,8 +5980,8 @@ two is refused with this list.
 | `ground` | the first free place of the map view, scanning its rows from the top left in steps of 4 pixels, past the boxes and the edge-scroll bands |
 | `shop` | `{ "surface": s, "index": n, "code": c }`; `s` is `doll`, `doll_box`, `shelf`, `pack`, `table`, `picker_prev`, `picker_next`, `shelf_pick`, `button` or `merchant`; `index` counts from 0 (from 1 for `doll`) and `code` names a `shelf`, `pack` or `table` cell by its item |
 | `shop_idle` | a place on the shop's frame that is no control |
-| `world_map_mission` | the world-map card of this mission number |
-| `world_map_town` | the world map's return-to-town card |
+| `world_map_mission` | the scroll for this mission number, including its briefing |
+| `world_map_town` | the return-to-town card, absent during a briefing and its travel |
 | `world_map_miss` | a place on the world map that is no card and no region |
 | `document` | `left`, `right` or `ok` of the documents panel |
 | `tip_close` | the Close button of the tip panel a town opens with |

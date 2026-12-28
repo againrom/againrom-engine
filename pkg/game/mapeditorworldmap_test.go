@@ -204,7 +204,7 @@ func TestWorldMapPageTestPathStartsTheTravel(t *testing.T) {
 
 // The campaign's first mission, whose row the mod lacks, takes the map passage
 // and the briefing scroll from the page: each choice writes its key and is one
-// undo step, and Test path shows the scroll, then on Continue the cross.
+// undo step, and pressing the scroll in Test path plays the cross.
 func TestWorldMapPageOpensTheFirstMissionByScrollAndCross(t *testing.T) {
 	_, e, s, _ := graphEditFixture(t, "")
 	s.inspector.worldArt = &worldMapAssets{
@@ -249,13 +249,24 @@ func TestWorldMapPageOpensTheFirstMissionByScrollAndCross(t *testing.T) {
 	if p := s.worldPlay; p == nil || !p.scroll || p.travelling() {
 		t.Fatalf("Test path does not hold at the scroll: %+v", p)
 	}
-	at, ok := e.PopupWorldMapPoint(image.Pt(580, 20))
-	if !ok {
-		t.Fatal("the page shows no map")
+	if v := s.worldPlay.view(s.inspector.worldMapViewInput(s.worldPlay)); !v.NoTownCard || !v.HideParty {
+		t.Fatal("the preview shows the town card or shield during the briefing")
 	}
-	mockClicker(t).click(e, image.Rectangle{Min: at, Max: at.Add(image.Pt(1, 1))}, true, "Continue")
+	press := func(slot int) {
+		t.Helper()
+		at, ok := e.PopupWorldMapPoint(ui.WorldMapCardRect(slot).Min.Add(image.Pt(20, 20)))
+		if !ok {
+			t.Fatal("the page shows no map")
+		}
+		mockClicker(t).click(e, image.Rectangle{Min: at, Max: at.Add(image.Pt(1, 1))}, true, "briefing")
+	}
+	press(-1)
+	if p := s.worldPlay; p == nil || !p.scroll {
+		t.Fatal("the empty corner started the preview")
+	}
+	press(0)
 	if p := s.worldPlay; p == nil || p.scroll || !p.crossOnly || !p.travelling() || p.missions[p.selected].Number != 10 {
-		t.Fatalf("Continue does not play the cross: %+v", p)
+		t.Fatalf("the briefing scroll does not play the cross: %+v", p)
 	}
 	if err := e.Key("escape"); err != nil {
 		t.Fatal(err)

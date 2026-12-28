@@ -150,7 +150,7 @@ func (s *mapInspectionEdits) worldMapFields() []ui.InspectionField {
 	play := ui.InspectionField{Key: ui.WorldMapPlayKey, Label: x.word("editor.worldmap.play"), Meaning: x.word("editor.worldmap.play.hint"), Action: true}
 	switch {
 	case s.worldPlay != nil && s.worldPlay.scroll:
-		play.Label = x.word("editor.worldmap.play.continue")
+		play.Label = x.word("editor.worldmap.play.start")
 	case !trip.play:
 		play.Off = trip.line
 	}
@@ -434,16 +434,12 @@ func (s *mapInspectionEdits) worldMapView(b worldMapEntryBuilder, numbers []int,
 		// Every road is drawn whole, a longer one past the first one's end too.
 		v.RouteShown = st.routePoints()
 	}
-	if stands := trip.passage.kind == passageMap && !trip.cross || trip.start; !trip.play || !stands {
-		// The page knows no place the party stands at: its flag is off the map.
-		v.Position = image.Pt(-worldMapNoPoint.X, -worldMapNoPoint.Y)
-	}
 	return v
 }
 
 // worldMapViewInput is the fonts and words the game draws its world map with.
 func (x *MapInspector) worldMapViewInput(st *worldMapState) worldMapViewInput {
-	in := worldMapViewInput{font: x.body, detail: x.cardFont, task: st.frame}
+	in := worldMapViewInput{font: x.body, detail: x.cardFont, task: st.frame, preview: true}
 	if in.font == nil {
 		in.font = x.font
 	}
@@ -484,8 +480,7 @@ func worldMapPreview(b worldMapEntryBuilder, numbers []int, chosen int, trip wor
 	return st
 }
 
-// continueWorldPath is Continue on the preview's briefing scroll: the travel
-// starts, and with none the mission would open, which ends the preview.
+// continueWorldPath starts travel or ends the preview at immediate entry.
 func (s *mapInspectionEdits) continueWorldPath() {
 	if i, travel, ok := s.worldPlay.endScroll(); !ok || !travel || !s.worldPlay.startTravel(i) {
 		s.worldPlay = nil
@@ -501,7 +496,7 @@ func (s *mapInspectionEdits) hoverWorldPath(p image.Point) {
 }
 
 // pressWorldPath is a press on the preview's map as the game takes it: the
-// scroll waits for Continue, and a press during the travel skips it.
+// briefing waits for its card, and a press during travel skips it.
 func (s *mapInspectionEdits) pressWorldPath(p image.Point) {
 	st := s.worldPlay
 	if st == nil {
@@ -509,13 +504,13 @@ func (s *mapInspectionEdits) pressWorldPath(p image.Point) {
 	}
 	if !st.scroll {
 		st.skipTravel()
-	} else if i, ok := ui.WorldMapCardAt(st.view(s.inspector.worldMapViewInput(st)), p); ok && i < 0 {
+	} else if briefingCardAt(st.view(s.inspector.worldMapViewInput(st)), p) {
 		s.continueWorldPath()
 	}
 }
 
 // toggleWorldPath starts the path preview of the chosen mission's road; while
-// one runs it presses Continue on its briefing scroll, else ends it.
+// one runs it presses the briefing scroll or stops the preview.
 func (s *mapInspectionEdits) toggleWorldPath() error {
 	if s.worldPlay != nil {
 		if s.worldPlay.scroll {

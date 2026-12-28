@@ -35,19 +35,17 @@ type worldMapState struct {
 	// It is separate from selected: home is the party's town, not a mission
 	// scroll.
 	returnMission int
-	// brief is a passage that shows its one record's text with the town
-	// card as the continue button instead of a road (missionPassage).
+	// brief shows the record's text alone until a press.
 	brief bool
 	// scroll is a passage's briefing phase: the map shows the mission's point
-	// with its flag and the mission's card open, and no travel runs.
+	// with its flag and waits for a press on the mission's card.
 	scroll bool
 	// scrollLine is the first line shown of a text longer than the map.
 	scrollLine int
 	// briefed is one more than the record of a passage that began with its
 	// briefing, up through the scroll phase and the road after it; 0 for none.
 	briefed int
-	// scrollMap is a map passage held behind the scroll: Continue starts
-	// its travel; false opens the mission at once.
+	// scrollMap starts travel after the briefing. Otherwise the mission opens.
 	scrollMap bool
 	// crossOnly is a travel with no road: the destination Cross plays at the
 	// record's point, the party stays where it stands (passage.crossOnly).
@@ -198,7 +196,7 @@ func (s *worldMapState) travellingTo(i int) bool {
 
 // holdPassage readies the open map for passage p into record i: the Cross
 // alone, or the points of its further origins. True reports that p's briefing
-// scroll is up and holds the passage until Continue (endWorldMapScroll).
+// scroll holds the passage until endWorldMapScroll.
 func (s *worldMapState) holdPassage(b worldMapEntryBuilder, p passage, i int) bool {
 	s.crossOnly = p.crossOnly
 	if p.kind == passageMap && !p.crossOnly && len(p.origins) > 0 {
@@ -319,9 +317,8 @@ func (s *worldMapState) routeSound() {
 const noCard = -2
 
 // openCard is the card under the pointer: a mission's index or -1, the town.
-// The town card does not unroll while it is the briefing's Continue.
 func (s *worldMapState) openCard() int {
-	if s.scrollHovered && (!s.scroll || s.hovered >= 0) {
+	if s.scrollHovered {
 		return s.hovered
 	}
 	return noCard
@@ -390,6 +387,7 @@ type worldMapViewInput struct {
 	font, detail, name *rendertext.Font
 	words              ui.Words
 	task               int
+	preview            bool
 	text               func(kind string, id int) (name, body string)
 }
 
@@ -399,8 +397,8 @@ func (s *worldMapState) view(in worldMapViewInput) ui.WorldMapView {
 	art := a.mode(s.mode)
 	v := ui.WorldMapView{
 		Background: worldMapOptionalImage(art.background), Ball: worldMapOptionalImage(a.ball),
-		Flag: worldMapOptionalImage(a.flagFrame(s.mode, s.frame)), Available: worldMapOptionalImage(a.availableFrame(in.task)),
-		Cross: worldMapOptionalImage(a.crossFrame(s.cross)),
+		Available: worldMapOptionalImage(a.availableFrame(in.task)),
+		Cross:     worldMapOptionalImage(a.crossFrame(s.cross)),
 		Scroll: [3]image.Image{
 			worldMapOptionalImage(a.scroll[0]), worldMapOptionalImage(a.scroll[1]), worldMapOptionalImage(a.scroll[2]),
 		},
@@ -414,6 +412,7 @@ func (s *worldMapState) view(in worldMapViewInput) ui.WorldMapView {
 		Hovered:   s.hovered, Selected: s.selected, Route: append([]image.Point(nil), s.route...),
 		RouteShown: min(s.shown, s.routePoints()), Roads: cloneWorldMapRoads(s.roads), Position: s.current, AtHome: s.current == s.home(),
 		HideScrolls: s.hideScrolls(),
+		HideParty:   s.scroll || s.brief || s.crossOnly || in.preview && len(s.route) == 0,
 		Returning:   s.returnMission != 0, Destination: s.home(),
 		Task:    s.task,
 		Problem: a.problem,
@@ -421,31 +420,25 @@ func (s *worldMapState) view(in worldMapViewInput) ui.WorldMapView {
 	if d != nil {
 		v.Cursor = d.Cursor
 	}
-	continueTitle := in.words.OutcomeContinue
-	if continueTitle == "" {
-		continueTitle = ui.AuthoredWords().OutcomeContinue
+	if !v.HideParty {
+		v.Flag = worldMapOptionalImage(a.flagFrame(s.mode, s.frame))
 	}
+	v.NoTownCard = s.brief || s.briefed > 0
 	if i := s.briefed - 1; s.brief && len(v.Missions) > 0 {
 		v.Brief, v.HideScrolls, v.ScrollHovered, v.Hovered, v.CardBase = true, false, true, 0, 0
 		v.Missions[0].Problem = ""
-		v.Words.WorldHomeTitle = continueTitle
 	} else if i >= 0 && i < len(v.Missions) {
-		// A briefed passage is the ordinary map with its scrolls and flag
-		// standing wherever the party is. The town card is Continue through
-		// the briefing and is gone on the road.
 		v.HideScrolls, v.AtHome, v.CardBase = false, true, ui.WorldMapCardPageBase(i)
 		v.Missions[i].Problem = ""
 		if s.scroll {
-			v.Selected, v.Words.WorldHomeTitle = -1, continueTitle
-		} else {
-			v.NoTownCard = true
+			v.Selected, v.BriefingCard = -1, s.briefed
 		}
 	}
 	if d == nil {
 		return v
 	}
 	v.FlagAt, v.CrossAt, v.AvailableAt = mode.Party.place(), d.Cross.place(), d.Task.place()
-	v.PointerPicks, v.AnyKeySkips = d.Pick == "nearest", d.AnyKeySkips
+	v.PointerPicks, v.AnyKeySkips = d.Pick == "nearest", d.AnyKeySkips && !s.scroll
 	// Rule markers stand over the route dots (R2-ENGINE-429); registry
 	// pictures are whole-map overlays beneath them.
 	v.MarkersOverRoute = len(d.Markers) > 0

@@ -615,8 +615,12 @@ func (a *App) HeadlessWorldMapMissionPoint(number int) (int, int, error) {
 // HeadlessWorldMapTownPoint is a window pixel the world map screen's own
 // separate return-to-town card answers for — WorldMapCardAt's slot -1.
 func (a *App) HeadlessWorldMapTownPoint() (int, int, error) {
-	if _, err := a.headlessWorldMap(); err != nil {
+	view, err := a.headlessWorldMap()
+	if err != nil {
 		return 0, 0, err
+	}
+	if view.NoTownCard {
+		return 0, 0, fmt.Errorf("headless world map: the town card is absent")
 	}
 	r := WorldMapCardRect(-1)
 	return headlessControlPoint(r, image.Pt(a.winW, a.winH), a.nativeFrameToWindow, a.windowToNativeFrame, "headless world map town card")

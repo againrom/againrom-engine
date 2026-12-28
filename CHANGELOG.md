@@ -22,6 +22,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [ROM1] Click the briefing scroll itself to start the mission. The party shield appears only at the start of a road, including in the editor preview.
 - [BASE] Raising a ghost from a corpse no longer turns an unrelated unit hostile, or blames your healer or anyone else for striking it.
 - [ROM2] After saving and loading in a mission, a hero who had walked somewhere, to pick a thing up for one, now goes on exactly as if the game had never been loaded.
 - [ROM2] Loading a mission save of the original game and saving it again no longer changes the items your heroes carry.

@@ -114,10 +114,8 @@ func (s *worldMapState) moveCard(view func() ui.WorldMapView, delta int) bool {
 // worldMapChoose is Enter. The original's key-down and character slots call
 // the progress helper a missed scroll click calls, without reading the key
 // value or the selection (`TOWN-485`, `TOWN-486`, High; `TOWN-487` binds
-// Return through the campaign; R2-ENGINE-428). So Enter does what a click
-// that misses every scroll does at the same moment (skipTravel). It never
-// opens a record itself and reports no problem. On a passage's
-// text it is the continue button.
+// Return through the campaign; R2-ENGINE-428). Enter skips travel, accepts
+// the briefing scroll or opens the mission from its text page.
 func worldMapChoose(c worldMapCampaign) ui.TownAction {
 	if s := c.worldMapNow(); s != nil && s.scroll {
 		return endWorldMapScroll(c)
@@ -157,6 +155,11 @@ func endWorldMapScroll(c worldMapCampaign) ui.TownAction {
 	return c.arriveWorldMap()
 }
 
+func briefingCardAt(v ui.WorldMapView, p image.Point) bool {
+	i, ok := ui.WorldMapCardAt(v, p)
+	return ok && i >= 0 && i+1 == v.BriefingCard
+}
+
 // worldMapClick is a press. During a travel a press anywhere, on a scroll too,
 // finishes the travel and chooses nothing (`TOWN-121`, `MOVE-318`,
 // R2-ENGINE-432).
@@ -172,7 +175,7 @@ func worldMapClick(c worldMapCampaign, p image.Point) ui.TownAction {
 		return ui.TownAction{}
 	}
 	if s.scroll {
-		if i, ok := ui.WorldMapCardAt(c.WorldMapView(), p); ok && i < 0 {
+		if briefingCardAt(c.WorldMapView(), p) {
 			return endWorldMapScroll(c)
 		}
 		return ui.TownAction{}

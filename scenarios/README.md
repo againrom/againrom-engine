@@ -286,8 +286,8 @@ when a layout constant moves.
 | `{"shop": {"surface": "doll", "index": 1}}` | a shop room surface: `doll` (slot 1..12), `shelf`, `pack`, `table` (0-based), `picker_prev`, `picker_next` |
 | `{"shop": {"surface": "pack", "code": 265}}` | a `pack` or `table` cell named by what it holds |
 | `{"shop_idle": true}` | a shop frame pixel naming no control |
-| `{"world_map_mission": 30}` | the world map's own scroll card for mission number 30, named by campaign number, not display slot — `WorldMapClick`'s selection surface |
-| `{"world_map_town": true}` | the world map's separate return-to-town card |
+| `{"world_map_mission": 30}` | the scroll for campaign mission 30. During its briefing, press this scroll or use `activate` with `mission 30` to start the passage |
+| `{"world_map_town": true}` | the return-to-town card, absent during a briefing and its travel |
 | `{"world_map_miss": true}` | a world map pixel naming neither a card nor a mission region — `WorldMapClick`'s skip arm |
 
 Prefer `pack_code` and `shop.code` to an index. A container's order is a fact

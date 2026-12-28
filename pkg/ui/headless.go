@@ -882,11 +882,8 @@ const headlessWorldMapArrivalFrames = 4000
 // returns nil there by design, so the Picker path above has no rows to match
 // against and a scenario naming a mission fails with "available: []". This
 // reads the mission set from the same TownWorldMapScreen seam a player's
-// mouse and keyboard use, selects the target mission through the same
-// WorldMapMove dispatch Up and Down drive in stepTown (pkg/ui/app.go), never
-// by writing selection state directly, and then steps App's own ticks until the
-// travel arrives. The walk sends no Enter: what Enter does on the map is not
-// settled, so the walk does not depend on it.
+// mouse and keyboard use. Press the briefing scroll or nearest record,
+// otherwise step through the offers with Down. Then wait for arrival.
 func (a *App) headlessActivateWorldMap(world TownWorldMapScreen, target string) error {
 	view := world.WorldMapView()
 	available := make([]int, 0, len(view.Missions))
@@ -909,20 +906,31 @@ func (a *App) headlessActivateWorldMap(world TownWorldMapScreen, target string) 
 	if want < 0 {
 		return fmt.Errorf("headless activate %q: no record %d on screen town; available missions: %v", target, number, available)
 	}
-	if view.PointerPicks {
-		// The pointer targets the record nearest it; a press travels there,
-		// or skips a travel already running toward it. The map acts on the press.
-		x, y, ok := a.nativeFrameToWindow(view.Missions[want].Anchor)
-		if !ok {
-			return fmt.Errorf("headless activate %q: record %d stands outside the placed frame", target, number)
+	if view.BriefingCard > 0 || view.PointerPicks {
+		var x, y int
+		if view.BriefingCard > 0 {
+			if view.BriefingCard != want+1 {
+				return fmt.Errorf("headless activate %q: another mission holds the briefing", target)
+			}
+			var err error
+			x, y, err = a.HeadlessWorldMapMissionPoint(number)
+			if err != nil {
+				return err
+			}
+		} else {
+			x, y, ok = a.nativeFrameToWindow(view.Missions[want].Anchor)
+			if !ok {
+				return fmt.Errorf("headless activate %q: record %d stands outside the placed frame", target, number)
+			}
 		}
-		if err := a.HeadlessPointer("hover", x, y); err != nil {
-			return err
-		}
-		for _, action := range []string{"press", "release"} {
+		for _, action := range []string{"hover", "press", "release"} {
 			if err := a.HeadlessPointer(action, x, y); err != nil {
 				return err
 			}
+		}
+		if a.flow.screen != ScreenTown || !world.AtWorldMap() {
+			a.syncViewerLayout()
+			return nil
 		}
 		view = world.WorldMapView()
 	}
