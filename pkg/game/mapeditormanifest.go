@@ -41,30 +41,29 @@ func (x *MapInspector) installGame() base.Game {
 }
 
 // manifestValues are the keys the editor writes, from mod.ManifestKeys.
-func (p editorPackageSpec) manifestValues() map[string]any {
+func (p editorPackageSpec) manifestValues(creating bool) map[string]any {
 	m := p.Manifest
 	if m.Version == "" {
 		m = defaultPackageManifest(base.Profile{}.GameOf())
 	}
 	values := map[string]any{}
 	for _, k := range mod.ManifestKeys {
-		if k.Edit != mod.EditNone {
+		if k.Edit != mod.EditNone || creating && k.Name == "api" {
 			values[k.Name] = k.Get(m)
 		}
 	}
-	values["id"], values["title"], values["api"] = p.ID, p.Title, 1
+	values["id"], values["title"] = p.ID, p.Title
 	return values
 }
 
 func (p editorPackageSpec) manifestBytes(source []byte) ([]byte, error) {
-	values := p.manifestValues()
+	values := p.manifestValues(len(source) == 0)
 	if len(source) != 0 {
 		m, err := mod.ParseManifest(source)
 		if err != nil {
 			return nil, err
 		}
-		before := editorPackageSpec{ID: m.ID, Title: m.Title, Manifest: m}.manifestValues()
-		before["api"] = m.API
+		before := editorPackageSpec{ID: m.ID, Title: m.Title, Manifest: m}.manifestValues(false)
 		for key, value := range values {
 			if reflect.DeepEqual(value, before[key]) {
 				delete(values, key)
@@ -128,7 +127,7 @@ func (x *MapInspector) baseNames(list string) string {
 
 func (s *mapInspectionEdits) manifestFields() []ui.InspectionField {
 	p := s.workspace.Package
-	values := p.manifestValues()
+	values := p.manifestValues(false)
 	bases := manifestBases()
 	var fields []ui.InspectionField
 	for _, k := range mod.ManifestKeys {

@@ -39,6 +39,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] Save mod keeps the mod’s API version, so API 2 scripts and settings still work after an edit.
 - [BASE] A person's card in the map editor offers each added place for clothing, and a row or unit template that names such a thing puts it on. Before, the person went without it.
 - [BASE] The editor commands for assistants are now 19 general ones that work on an address. The old command names are gone.
 - [BASE] An assistant is now told where an address can start, and reading such a place lists what is under it.

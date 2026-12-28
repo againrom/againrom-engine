@@ -63,6 +63,62 @@ func TestManifestDraftFieldsUndoAndOneSave(t *testing.T) {
 	}
 }
 
+func TestSaveModKeepsManifestAPI(t *testing.T) {
+	for _, tc := range []struct {
+		name, line string
+		api        int
+	}{
+		{"live", "api = 2 # live settings\n", 2},
+		{"legacy", "api=1\n", 1},
+		{"implicit", "", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			x, _ := noMapEditor(t)
+			dir := filepath.Join(t.TempDir(), "practice")
+			src := "# Practice\nid = 'practice'\ntitle = \"Old\" # caption\nversion = '1'\n" + tc.line +
+				"author = 'A'\ndescription = 'Sample'\nsecond-game = ''\napplies-to = 'common'\n" +
+				"entry = 'main.star'\nrequires = []\nconflicts = ['other']\nload-after = []\n[notes]\nextra = 'keep'\n"
+			writeModText(t, dir, mod.ManifestName, src)
+			writeModText(t, dir, mod.EntryName, "def init(game, settings):\n    pass\n")
+			if tc.api == 2 {
+				writeModText(t, dir, mod.SettingsName, "[shared]\nscope = \"mod\"\ntype = \"bool\"\ndefault = false\n")
+			}
+			set := func(key, value string) {
+				t.Helper()
+				if _, err := x.modHost().SetWorkspaceField("package", key, value); err != nil {
+					t.Fatalf("%s: %v", key, err)
+				}
+			}
+			set("folder-open", dir)
+			set("title", "New")
+			want := strings.Replace(src, `"Old"`, `"New"`, 1)
+			s := x.modHost().(*mapInspectionEdits)
+			if _, files := s.recoveryFiles(); string(files[mod.ManifestName]) != want {
+				t.Fatalf("recovery manifest:\n%s", files[mod.ManifestName])
+			}
+			set("save", "")
+			got, err := os.ReadFile(filepath.Join(dir, mod.ManifestName))
+			if err != nil || string(got) != want {
+				t.Fatalf("saved manifest: %v\n%s\nwant:\n%s", err, got, want)
+			}
+			entry := mod.Load(dir)
+			if entry.Err != nil || entry.Manifest.API != tc.api {
+				t.Fatalf("saved API = %d, want %d: %v", entry.Manifest.API, tc.api, entry.Err)
+			}
+			if tc.api == 2 {
+				settings, err := mod.LoadSettings(dir, entry.Manifest.API)
+				if err != nil || len(settings) != 1 || settings[0].Key != "shared" || settings[0].Scope != "mod" {
+					t.Fatalf("saved settings: %+v, %v", settings, err)
+				}
+				s.workspace.Package.Title = "\xff"
+				if _, files := s.recoveryFiles(); string(files[mod.ManifestName]) != want {
+					t.Fatalf("recovery after a refused title:\n%s", files[mod.ManifestName])
+				}
+			}
+		})
+	}
+}
+
 func TestManifestFieldRefusalIsTheReadersMessage(t *testing.T) {
 	// The manifest fields of an open mod; with no mod open they are the New mod form's.
 	s, _ := modSpeakerProject(t)

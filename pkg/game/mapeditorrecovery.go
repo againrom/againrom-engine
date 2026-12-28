@@ -284,10 +284,17 @@ func (s *mapInspectionEdits) recoveryFiles() (string, map[string][]byte) {
 	var source []byte
 	if d != nil {
 		source = d.Manifest
+	} else if x.mod != nil && x.checkModID(x.mod.id) == nil {
+		files[mod.ManifestName] = bytes.Clone(x.mod.manifest)
+		return x.mod.id, files
 	}
 	manifest, err := w.Package.manifestBytes(source)
 	if err != nil {
-		manifest, _ = editorPackageSpec{ID: w.Package.ID, Title: w.Package.ID, Manifest: defaultPackageManifest(x.installGame())}.manifestBytes(nil)
+		if original, bad := mod.ParseManifest(source); bad == nil && original.ID == w.Package.ID {
+			manifest = bytes.Clone(source)
+		} else {
+			manifest, _ = editorPackageSpec{ID: w.Package.ID, Title: w.Package.ID, Manifest: defaultPackageManifest(x.installGame())}.manifestBytes(nil)
+		}
 	}
 	files[mod.ManifestName] = manifest
 	return w.Package.ID, files
