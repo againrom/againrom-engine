@@ -162,6 +162,8 @@ func (t *shopController) shopPackItemInstances() []sim.ItemInstance {
 		source = *bag
 	} else if t.row.packRead != nil && len(t.shopParty()) != 0 {
 		source = t.row.packRead(t.sess, t.shopMemberIndex())
+	} else if m := t.shopPartyMember(t.shopMemberIndex()); m != nil {
+		return mapload.MemberCarriedItems(*m, t.in.Table)
 	}
 	return cloneItemInstances(source)
 }
@@ -339,22 +341,11 @@ func (t *shopController) shopParty() []mapload.PartyMember {
 // Equipped array means "wearing nothing"; minting one here for a member who has
 // never finished a mission would strip what he starts wearing.
 func (t *shopController) shopPackItems() []uint16 {
-	if t.row.packRead != nil || t.shopBag() != nil {
-		var codes []uint16
-		for _, item := range t.shopPackItemInstances() {
-			codes = append(codes, item.Code)
-		}
-		return codes
+	var codes []uint16
+	for _, item := range t.shopPackItemInstances() {
+		codes = append(codes, item.Code)
 	}
-	party := t.shopParty()
-	if len(party) == 0 {
-		return nil
-	}
-	m := party[t.shopMemberIndex()]
-	if m.Carry != nil {
-		return m.Carry.Items
-	}
-	return m.Carried
+	return codes
 }
 
 // shopPackStacks is the pack folded into stacks, which is what a strip cell

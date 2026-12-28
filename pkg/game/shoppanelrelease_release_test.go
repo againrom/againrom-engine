@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"againrom/internal/firstgame"
+	"againrom/pkg/data"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -164,7 +165,7 @@ func TestReleaseShopPanelReleaseRoutesByStamp(t *testing.T) {
 	}
 	packCell := func() image.Point {
 		t.Helper()
-		cell, err := s.headlessShopCell("pack", code)
+		cell, err := s.headlessShopCell("pack", data.ItemCode(code))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -239,7 +240,7 @@ func releaseShopBuyToPack(t *testing.T, app *ui.App, f *FrontEnd, code uint16) i
 		}
 	}
 	// A bought-out good keeps its shelf cell, so the cell is found by code.
-	shelf, err := f.townUI.headlessShopCell("shelf", code)
+	shelf, err := f.townUI.headlessShopCell("shelf", data.ItemCode(code))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +249,7 @@ func releaseShopBuyToPack(t *testing.T, app *ui.App, f *FrontEnd, code uint16) i
 	step(point("button", 1), "press", "release")
 	wheel := point("pack", 1)
 	for range 32 {
-		cell, err := f.townUI.headlessShopCell("pack", code)
+		cell, err := f.townUI.headlessShopCell("pack", data.ItemCode(code))
 		if err != nil {
 			t.Fatal(err)
 		}

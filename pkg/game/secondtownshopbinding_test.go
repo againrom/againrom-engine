@@ -1,15 +1,20 @@
 package game
 
 import (
+	"encoding/json"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
+	"againrom/pkg/mapload"
+	"againrom/pkg/sim"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
 
-func TestHeadlessSecondTownReadsTheOpenShop(t *testing.T) {
+func openHeadlessSecondShop(t *testing.T) (*FrontEnd, *ui.App, *townScreen, *secondCampaign) {
+	t.Helper()
 	f, app, s := secondNewGameOnBoundScreen(t)
 	c := secondShopSample()
 	c.current = secondTown(2)
@@ -22,7 +27,12 @@ func TestHeadlessSecondTownReadsTheOpenShop(t *testing.T) {
 		t.Fatalf("square %q town %+v shop %+v", square.TownPlace, square.town, square.Shop)
 	}
 	c.room = secondTownShop
-	ware, potion := uint16(c.shop.shelves[0][0].Code), (*c.heroBag())[0].Code
+	return f, app, s, c
+}
+
+func TestHeadlessSecondTownReadsTheOpenShop(t *testing.T) {
+	f, app, _, c := openHeadlessSecondShop(t)
+	ware, potion := c.shop.shelves[0][0].Code, mapload.CodeOf((*c.heroBag())[0])
 	if !c.shop.take(0) {
 		t.Fatal("could not stage the armour")
 	}
@@ -40,7 +50,7 @@ func TestHeadlessSecondTownReadsTheOpenShop(t *testing.T) {
 			t.Fatalf("%s by code: %v", cell.Surface, err)
 		}
 	}
-	want := HeadlessShopAssertion{Table: []HeadlessCarryClause{{Code: ware}}, Carries: []HeadlessCarryClause{{Code: potion}}}
+	want := HeadlessShopAssertion{Table: []HeadlessShopCarryClause{{Code: ware}}, Carries: []HeadlessShopCarryClause{{Code: potion}}}
 	if err := runHeadlessStep(f, app, HeadlessStep{Command: "assert_shop", Shop: &want}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -59,6 +69,105 @@ func TestHeadlessSecondTownReadsTheOpenShop(t *testing.T) {
 	if err := app.HeadlessActivate(f.Words.ShopUndo); err != nil || len(c.shop.Table()) != 0 {
 		t.Fatalf("undo left %+v, error %v", c.shop.Table(), err)
 	}
+}
+
+func TestHeadlessShopSelectsVisibleFullCode(t *testing.T) {
+	t.Run("scrolled pack", func(t *testing.T) {
+		f, app, s, c := openHeadlessSecondShop(t)
+		cheap := sim.ItemInstance{Code: 0x0e46, Kind: 3, Price: 100}
+		dear := cheap
+		dear.Price = 200
+		*c.heroBag() = []sim.ItemInstance{cheap, dear, secondStackAxe, secondStackStaff, secondStackRing}
+		s.scrollPack(1)
+		if s.packBase != 1 {
+			t.Fatal("pack did not scroll")
+		}
+		var at HeadlessPoint
+		if err := json.Unmarshal([]byte(`{"shop":{"surface":"pack","code":3654}}`), &at); err != nil {
+			t.Fatal(err)
+		}
+		first := HeadlessPoint{Shop: &HeadlessShopPointRef{Surface: "pack", Index: 0}}
+		x, y, err := first.resolve(f, app)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if px, py, err := at.resolve(f, app); err != nil || px != x || py != y {
+			t.Fatalf("potion at %d,%d, want cell zero at %d,%d: %v", px, py, x, y, err)
+		}
+		for _, action := range []string{"shift-press", "shift-release"} {
+			if err := runHeadlessStep(f, app, HeadlessStep{Command: "pointer", Action: action, At: &at}, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if table := c.shop.Table(); len(table) != 1 || table[0].ShopItem.Price != dear.Price {
+			t.Fatalf("wanted the visible potion on the counter, got %+v", table)
+		}
+	})
+	t.Run("scrolled shelf and counter", func(t *testing.T) {
+		f, app, s, c := openHeadlessSecondShop(t)
+		if !c.shop.take(0) {
+			t.Fatal("could not stage the armour")
+		}
+		c.shop.shelves[0] = slices.Repeat(c.shop.shelves[0], len(ui.ShopScreenView{}.Shelf)+2)
+		c.shop.table = slices.Repeat(c.shop.Table(), len(ui.ShopScreenView{}.Table)+1)
+		shop := headlessAppSnapshot(f, app).Shop
+		if shop == nil || len(shop.Table) == 0 {
+			t.Fatal("no armour on the counter")
+		}
+		s.scrollShelf(1)
+		s.tableBase = s.tableScrollMax()
+		if s.shelfBase == 0 || s.tableBase == 0 {
+			t.Fatal("shelf or counter did not scroll")
+		}
+		for _, surface := range []string{"shelf", "table"} {
+			at := HeadlessPoint{Shop: &HeadlessShopPointRef{Surface: surface, Code: &shop.Table[0].Code}}
+			if _, _, err := at.resolve(f, app); err != nil {
+				t.Fatalf("%s: %v", surface, err)
+			}
+		}
+	})
+	t.Run("added material", func(t *testing.T) {
+		f, app, _, c := openHeadlessSecondShop(t)
+		axe := sim.ItemInstance{Code: 257, Own: 1, Kind: 2, Price: 90}
+		*c.heroBag() = []sim.ItemInstance{axe}
+		c.heroMember().Worn[0], c.heroMember().WornItems[0] = axe.Code, axe
+		f.Carried = c.party
+		c.shop.shelves[0] = []ShopItem{shopItemFromInstance(axe, 2)}
+		if !c.shop.take(0) {
+			t.Fatal("could not stage the axe")
+		}
+		got := headlessAppSnapshot(f, app).Shop
+		if got == nil || len(got.Table) != 1 || uint32(got.Table[0].Code) != 65793 ||
+			len(got.Carried) != 1 || uint32(got.Carried[0]) != 65793 || uint32(got.Worn[0]) != 65793 || uint32(got.Doll[0]) != 65793 {
+			t.Fatalf("capture lost the added material: %+v", got)
+		}
+		var cells []HeadlessShopPointRef
+		if err := json.Unmarshal([]byte(`[{"code":257},{"code":65793}]`), &cells); err != nil {
+			t.Fatal(err)
+		}
+		for _, surface := range []string{"shelf", "pack", "table"} {
+			for i, cell := range cells {
+				cell.Surface = surface
+				at := HeadlessPoint{Shop: &cell}
+				if _, _, err := at.resolve(f, app); (err == nil) != (i == 1) {
+					t.Fatalf("%s code %d: %v", surface, *cell.Code, err)
+				}
+			}
+		}
+		var want HeadlessShopAssertion
+		if err := json.Unmarshal([]byte(`{"table":[{"code":257,"absent":true},{"code":65793,"count":1}],
+			"carries":[{"code":65793}],"worn":[{"slot":1,"code":65793}],"doll":[{"slot":1,"code":65793}]}`), &want); err != nil {
+			t.Fatal(err)
+		}
+		step := HeadlessStep{Command: "assert_shop", Shop: &want}
+		if err := runHeadlessStep(f, app, step, nil); err != nil {
+			t.Fatal(err)
+		}
+		want.Table[0].Absent = false
+		if err := runHeadlessStep(f, app, step, nil); err == nil {
+			t.Fatal("the added material counted as the base axe")
+		}
+	})
 }
 
 // A second-game town screen is bound before NEW GAME makes the campaign: the

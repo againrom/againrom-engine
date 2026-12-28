@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"againrom/internal/firstgame"
+	"againrom/pkg/data"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -65,7 +66,7 @@ func TestReleaseShopPaneReleaseBySourceOverEachRectangle(t *testing.T) {
 		t.Helper()
 		wheel := pointOf("pack", 1)
 		for range 32 {
-			cell, err := s.headlessShopCell("pack", code)
+			cell, err := s.headlessShopCell("pack", data.ItemCode(code))
 			if err != nil {
 				t.Fatal(err)
 			}

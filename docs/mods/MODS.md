@@ -6030,8 +6030,10 @@ equipment, load and capacity) and the open dialog or panel, if any.
 
 In both games an open shop adds `shop` to the state. It shows the selected
 member, gold, equipment, pack and the items on the counter. Use `assert_shop`
-to check them. A `code` in `at.shop` looks up an item on the selected shelf,
-in the shown pack or on the counter.
+to check them. A `code` in `at.shop` picks the first visible match on the selected
+shelf, in the shown pack or on the counter. Use the full item code from the
+shop capture in both `at.shop` and `assert_shop`. An added material and its
+base material have different codes.
 
 A `capture` step also prints `name`. From version 10 it prints `town` while the
 party is in town, including in the shop and on the game menu over the town.

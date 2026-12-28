@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"againrom/pkg/data"
+	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -116,7 +117,7 @@ type HeadlessShopPointRef struct {
 	Index   int    `json:"index,omitempty"`
 
 	// Code names a `pack`, `table` or `shelf` cell by what it holds.
-	Code *uint16 `json:"code,omitempty"`
+	Code *data.ItemCode `json:"code,omitempty"`
 }
 
 func (p *HeadlessPoint) validate() error {
@@ -271,33 +272,44 @@ func (f *FrontEnd) headlessPackElement(code uint16) (int, error) {
 // headlessShopCell is which cell of the shop's pack strip or table holds code.
 // The pack strip is numbered as ShopClick numbers it, with the money cell
 // where the room's rules put it and the scroll folded in, so the answer is the index a press produces.
-func (t *townScreen) headlessShopCell(surface string, code uint16) (int, error) {
+func (t *townScreen) headlessShopCell(surface string, code data.ItemCode) (int, error) {
 	if !t.AtTownShop() {
 		return 0, fmt.Errorf("at.shop.code %d: no shop room is open", code)
 	}
 	switch surface {
 	case "shelf":
 		_, items := t.shelfGrid()
-		for i, item := range items {
-			if uint16(item.Code) == code && item.Count > 0 {
-				return i - t.shelfBase, nil
+		for cell := range len(ui.ShopScreenView{}.Shelf) {
+			i := t.shelfBase + cell
+			if i >= 0 && i < len(items) && !sim.EmptyShopPlace(items[i].Count) && items[i].Code == code {
+				return cell, nil
 			}
 		}
-		return 0, fmt.Errorf("at.shop.code %d: the selected shelf holds none of it", code)
+		return 0, fmt.Errorf("at.shop.code %d: not visible on the selected shelf", code)
 	case "pack":
+		var hidden int
 		for i, stack := range t.shopPackStacks() {
-			if stack.Code == code && stack.Count > 0 {
-				return t.packCell(i), nil
+			if mapload.CodeOf(stack.ItemInstance) == code && stack.Count > 0 {
+				cell := t.packCell(i)
+				if cell >= 0 && cell < len(ui.ShopScreenView{}.Pack) {
+					return cell, nil
+				}
+				hidden = cell
 			}
+		}
+		if hidden != 0 {
+			return hidden, nil
 		}
 		return 0, fmt.Errorf("at.shop.code %d: the shown member's pack holds none of it", code)
 	case "table":
-		for i, place := range t.deal().Table() {
-			if uint16(place.ShopItem.Code) == code {
-				return i - t.tableBase, nil
+		table := t.deal().Table()
+		for cell := range len(ui.ShopScreenView{}.Table) {
+			i := t.tableBase + cell
+			if i >= 0 && i < len(table) && table[i].ShopItem.Code == code {
+				return cell, nil
 			}
 		}
-		return 0, fmt.Errorf("at.shop.code %d: the table holds none of it", code)
+		return 0, fmt.Errorf("at.shop.code %d: not visible on the table", code)
 	}
 	return 0, fmt.Errorf("at.shop.code %d: the %s is not addressed by code", code, surface)
 }
@@ -350,20 +362,20 @@ type HeadlessSack struct {
 // instance effect list because this surface witnesses shop gestures, not item
 // identity.
 type HeadlessShopState struct {
-	Member  int                    `json:"member"`
-	Gold    int                    `json:"gold"`
-	Doll    [sim.EquipSlots]uint16 `json:"doll"`
-	Worn    [sim.EquipSlots]uint16 `json:"worn"`
-	Carried []uint16               `json:"carried"`
-	Table   []HeadlessTablePlace   `json:"table,omitempty"`
+	Member  int                           `json:"member"`
+	Gold    int                           `json:"gold"`
+	Doll    [sim.EquipSlots]data.ItemCode `json:"doll"`
+	Worn    [sim.EquipSlots]data.ItemCode `json:"worn"`
+	Carried []data.ItemCode               `json:"carried"`
+	Table   []HeadlessTablePlace          `json:"table,omitempty"`
 }
 
 // HeadlessTablePlace is one of the five table places.
 type HeadlessTablePlace struct {
-	Code  uint16 `json:"code"`
-	Price int32  `json:"price"`
-	Count int32  `json:"count"`
-	Mine  bool   `json:"mine"`
+	Code  data.ItemCode `json:"code"`
+	Price int32         `json:"price"`
+	Count int32         `json:"count"`
+	Mine  bool          `json:"mine"`
 }
 
 // headlessInventory reads the live map screen's inventory. It reads and
@@ -431,35 +443,46 @@ func (t *townScreen) headlessShop() *HeadlessShopState {
 		return nil
 	}
 	i := t.shopMemberIndex()
-	state := &HeadlessShopState{Member: i, Gold: t.sess.Town.Gold(), Carried: append([]uint16(nil), t.shopPackItems()...)}
-	if worn := t.shopWornSlots(i); worn != nil {
-		state.Worn = *worn
+	state := &HeadlessShopState{Member: i, Gold: t.sess.Town.Gold()}
+	for _, item := range t.shopPackItemInstances() {
+		state.Carried = append(state.Carried, mapload.CodeOf(item))
+	}
+	if worn := t.shopWornItemSlots(i); worn != nil {
+		for at, item := range sim.Worn(worn) {
+			state.Worn[at] = mapload.CodeOf(item)
+		}
 	}
 	for at := range sim.Worn(&state.Doll) {
 		if code, ok := t.shopEquippedCode(i, at+1); ok {
-			state.Doll[at] = uint16(code)
+			state.Doll[at] = code
 		}
 	}
 	for _, place := range t.deal().Table() {
 		state.Table = append(state.Table, HeadlessTablePlace{
-			Code: uint16(place.ShopItem.Code), Price: place.ShopItem.Price, Count: place.ShopItem.Count, Mine: place.Mine})
+			Code: place.ShopItem.Code, Price: place.ShopItem.Price, Count: place.ShopItem.Count, Mine: place.Mine})
 	}
 	return state
 }
 
 // HeadlessSlotClause asserts one equipment slot: a code, or empty.
-type HeadlessSlotClause struct {
-	Slot  int     `json:"slot"`
-	Code  *uint16 `json:"code,omitempty"`
-	Empty bool    `json:"empty,omitempty"`
+type HeadlessSlotClause = headlessSlotClause[uint16]
+type HeadlessShopSlotClause = headlessSlotClause[data.ItemCode]
+
+type headlessSlotClause[T uint16 | data.ItemCode] struct {
+	Slot  int  `json:"slot"`
+	Code  *T   `json:"code,omitempty"`
+	Empty bool `json:"empty,omitempty"`
 }
 
 // HeadlessCarryClause asserts one item code in a container: present, present
 // exactly count times, or absent.
-type HeadlessCarryClause struct {
-	Code   uint16 `json:"code"`
-	Count  *int   `json:"count,omitempty"`
-	Absent bool   `json:"absent,omitempty"`
+type HeadlessCarryClause = headlessCarryClause[uint16]
+type HeadlessShopCarryClause = headlessCarryClause[data.ItemCode]
+
+type headlessCarryClause[T uint16 | data.ItemCode] struct {
+	Code   T    `json:"code"`
+	Count  *int `json:"count,omitempty"`
+	Absent bool `json:"absent,omitempty"`
 }
 
 // HeadlessInventoryAssertion is the map screen's own inventory, asserted.
@@ -474,12 +497,12 @@ type HeadlessInventoryAssertion struct {
 
 // HeadlessShopAssertion is the open shop room, asserted.
 type HeadlessShopAssertion struct {
-	Member  *int                  `json:"member,omitempty"`
-	Gold    *int                  `json:"gold,omitempty"`
-	Doll    []HeadlessSlotClause  `json:"doll,omitempty"`
-	Worn    []HeadlessSlotClause  `json:"worn,omitempty"`
-	Carries []HeadlessCarryClause `json:"carries,omitempty"`
-	Table   []HeadlessCarryClause `json:"table,omitempty"`
+	Member  *int                      `json:"member,omitempty"`
+	Gold    *int                      `json:"gold,omitempty"`
+	Doll    []HeadlessShopSlotClause  `json:"doll,omitempty"`
+	Worn    []HeadlessShopSlotClause  `json:"worn,omitempty"`
+	Carries []HeadlessShopCarryClause `json:"carries,omitempty"`
+	Table   []HeadlessShopCarryClause `json:"table,omitempty"`
 }
 
 func (a *HeadlessInventoryAssertion) validate() error {
@@ -506,7 +529,7 @@ func (a *HeadlessShopAssertion) validate() error {
 		len(a.Carries) == 0 && len(a.Table) == 0 {
 		return fmt.Errorf("assert_shop states nothing")
 	}
-	for _, c := range append(append([]HeadlessSlotClause(nil), a.Doll...), a.Worn...) {
+	for _, c := range append(append([]HeadlessShopSlotClause(nil), a.Doll...), a.Worn...) {
 		if err := c.validate(); err != nil {
 			return err
 		}
@@ -514,7 +537,7 @@ func (a *HeadlessShopAssertion) validate() error {
 	return nil
 }
 
-func (c HeadlessSlotClause) validate() error {
+func (c headlessSlotClause[T]) validate() error {
 	if c.Slot < 1 || c.Slot > sim.EquipSlots {
 		return fmt.Errorf("slot %d: equipment has slots 1 to %d", c.Slot, sim.EquipSlots)
 	}
@@ -524,7 +547,7 @@ func (c HeadlessSlotClause) validate() error {
 	return nil
 }
 
-func (c HeadlessSlotClause) holds(slots [sim.EquipSlots]uint16, what string) error {
+func (c headlessSlotClause[T]) holds(slots [sim.EquipSlots]T, what string) error {
 	got := slots[c.Slot-1]
 	if c.Empty {
 		if got != 0 {
@@ -538,7 +561,7 @@ func (c HeadlessSlotClause) holds(slots [sim.EquipSlots]uint16, what string) err
 	return nil
 }
 
-func (c HeadlessCarryClause) holds(codes []uint16, what string) error {
+func (c headlessCarryClause[T]) holds(codes []T, what string) error {
 	n := 0
 	for _, code := range codes {
 		if code == c.Code {
@@ -611,7 +634,7 @@ func assertHeadlessShop(got *HeadlessShopState, want HeadlessShopAssertion) erro
 	if err := headlessHolds(want.Carries, got.Carried, "the shown member's pack"); err != nil {
 		return err
 	}
-	var staged []uint16
+	var staged []data.ItemCode
 	for _, place := range got.Table {
 		for n := int32(0); n < place.Count; n++ {
 			staged = append(staged, place.Code)
