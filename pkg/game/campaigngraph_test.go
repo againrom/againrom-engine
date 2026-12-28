@@ -517,6 +517,46 @@ func TestEditorGraphOfAModOpensTheModsMap(t *testing.T) {
 	}
 }
 
+func TestEditorGraphOpensBothMapsOfAPartialReplacement(t *testing.T) {
+	partial := strings.Replace(graphModMissions, "number = 20", "number = 20\nclass = \"fighter\"", 1)
+	both := []string{"graph.open=Fighter: Open mod map", "graph.open.install=Mage: Open installed map"}
+	for _, tc := range []struct {
+		name, rows, action string
+		want               []string
+	}{
+		{"fighter", partial, "graph.open", both},
+		{"mage", partial, "graph.open.install", both},
+		{"all", graphModMissions, "graph.open", []string{"graph.open=Open map"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, e := graphFixture(t)
+			dir := graphMod(t, tc.rows)
+			if err := workspaceField(e, "package", 0, dir); err != nil {
+				t.Fatal(err)
+			}
+			showGraph(t, e)
+			clickGraphMission(t, e, 20)
+			var got []string
+			for _, f := range e.ObjectFields() {
+				if strings.HasPrefix(f.Key, "graph.open") && f.Action {
+					got = append(got, f.Key+"="+f.Label)
+				}
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Fatalf("map buttons %q, want %q", got, tc.want)
+			}
+			graphAction(t, e, tc.action)
+			source := filepath.Join(dir, "mission", "en", "map.alm")
+			if tc.action == "graph.open.install" {
+				source = "scenario/20.alm"
+			}
+			if got := openSource(e); got != source {
+				t.Fatalf("opened %q, want %q", got, source)
+			}
+		})
+	}
+}
+
 // A mod whose missions the game refuses shows the install's campaign and
 // says so.
 func TestEditorGraphOfARefusedModIsTheInstalls(t *testing.T) {

@@ -259,7 +259,7 @@ func (e *MapEditor) loadObject() {
 					// The page's buttons are rows of the selected box's fields:
 					// the map's own first, the arrow and the new map after them.
 					if i := slices.IndexFunc(page.Nodes, func(n CampaignGraphNode) bool { return n.Kind == GraphMission && n.Number == e.graphMission }); i >= 0 && !e.graphPicked && !e.graphAdd && (page.Nodes[i].Source != "" || page.Nodes[i].ModMission > 0) {
-						o.fields = append([]InspectionField{{Key: "graph.open", Label: e.plainWord("editor.graph.open"), Action: true}}, o.fields...)
+						o.fields = append(e.graphMapButtons(page.Nodes[i]), o.fields...)
 					}
 					if !e.graphAdd {
 						o.fields = append(o.fields, InspectionField{Key: "graph.add", Label: e.plainWord("editor.graph.addmap"), Action: true, Of: graphCaptionKey})

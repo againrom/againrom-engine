@@ -3294,6 +3294,8 @@
 "editor.graph.mod" = "The campaign with the open mod's changes. A click selects; a double click on a mission opens its settings where the mod gives its map, else the map itself."
 "editor.graph.readonly" = "Read-only: open a mod to edit its campaign."
 "editor.graph.open" = "Open map"
+"editor.graph.open.mod" = "%s: Open mod map"
+"editor.graph.open.install" = "%s: Open installed map"
 "editor.graph.nothing" = "Select a mission or a town on the graph"
 "editor.graph.legend" = "Legend"
 "editor.graph.legend.kinds" = "Boxes"

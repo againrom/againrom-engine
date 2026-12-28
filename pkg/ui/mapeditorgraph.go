@@ -45,8 +45,8 @@ const (
 // it on the graph's grid. The marks say what the open mod changes: MapMark
 // a replaced map, FlowMark an overridden successor, AddedMark a mission the
 // mod adds, PartyMark a guest party. Source is the install map a mission
-// node opens; ModMission, when not zero, is the row of the open mod's
-// mission list that holds the mission's map instead.
+// node opens. ModMission is the row of a mod map. ModHeroes names
+// the starting heroes admitted by a partial replacement.
 type CampaignGraphNode struct {
 	Kind   GraphNodeKind
 	Place  GraphPlace
@@ -73,6 +73,7 @@ type CampaignGraphNode struct {
 	Side        bool
 	Source      string
 	ModMission  int
+	ModHeroes   HeroAudience
 	// Payment is the gold a hand-out's mission of the mod pays, beside its
 	// Title; zero shows no reward.
 	Payment int
@@ -379,6 +380,21 @@ func (e *MapEditor) graphMarks(n CampaignGraphNode) []graphMark {
 
 // graphHeroes is the words of the starting heroes h.
 func (e *MapEditor) graphHeroes(h HeroAudience) string { return HeroNames(h, e.word) }
+
+const (
+	graphOpen        = "graph.open"
+	graphOpenInstall = "graph.open.install"
+)
+
+func (e *MapEditor) graphMapButtons(n CampaignGraphNode) []InspectionField {
+	if n.ModMission == 0 || n.Source == "" {
+		return []InspectionField{{Key: graphOpen, Label: e.plainWord("editor.graph.open"), Action: true}}
+	}
+	return []InspectionField{
+		{Key: graphOpen, Label: fmt.Sprintf(e.plainWord("editor.graph.open.mod"), e.graphHeroes(n.ModHeroes)), Action: true},
+		{Key: graphOpenInstall, Label: fmt.Sprintf(e.plainWord("editor.graph.open.install"), e.graphHeroes(EveryHero&^n.ModHeroes)), Action: true},
+	}
+}
 
 // graphLinks are the choices of whose arrow out of mission n is taken away:
 // every hero's, then each hero's own arrow by the mission it leads to. A
@@ -1194,11 +1210,11 @@ func (e *MapEditor) graphPress(part popupPart, n int, p image.Point) {
 		e.loadObject()
 		e.obj.focus = len(e.obj.fields)
 		if e.pressDouble {
-			e.openGraphNode(page.Nodes[n])
+			_ = e.openGraphNode(page.Nodes[n], "")
 		}
 		return
 	}
-	e.openGraphNode(page.Nodes[n])
+	_ = e.openGraphNode(page.Nodes[n], "")
 }
 
 func (e *MapEditor) graphDrop(part popupPart, from, to int) {
@@ -1290,12 +1306,9 @@ func (e *MapEditor) graphAction(key, value string) error {
 			e.graphPress(popupCanvasBox, i, image.Point{})
 			return nil
 		}
-	case "graph.open":
+	case graphOpen, graphOpenInstall:
 		if i := slices.IndexFunc(page.Nodes, func(n CampaignGraphNode) bool { return n.Kind == GraphMission && n.Number == e.graphMission }); i >= 0 && !e.graphPicked {
-			e.openGraphNode(page.Nodes[i])
-			if page.Nodes[i].ModMission > 0 && e.shownMapOpens() {
-				return e.openShownMap()
-			}
+			return e.openGraphNode(page.Nodes[i], key)
 		}
 		return nil
 	case "graph.legend":
@@ -1342,12 +1355,19 @@ func (e *MapEditor) graphDrag(p image.Point, down bool) {
 // openGraphNode leads on from a mission node: a mission of the open mod to
 // the settings of its map, an install mission to its map, as the map list
 // opens it.
-func (e *MapEditor) openGraphNode(n CampaignGraphNode) {
+func (e *MapEditor) openGraphNode(n CampaignGraphNode, action string) error {
 	switch {
 	case n.Kind != GraphMission:
-	case n.ModMission > 0:
-		_ = e.showModThing(ModMissionsPage, ModThing{Key: n.MissionKey})
+		return nil
+	case n.ModMission > 0 && action != graphOpenInstall:
+		if err := e.showModThing(ModMissionsPage, ModThing{Key: n.MissionKey}); err != nil {
+			return err
+		}
+		if action == graphOpen && e.shownMapOpens() {
+			return e.openShownMap()
+		}
 	case n.Source != "":
-		_ = e.Open(n.Source)
+		return e.Open(n.Source)
 	}
+	return nil
 }

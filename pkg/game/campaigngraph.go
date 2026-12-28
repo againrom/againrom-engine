@@ -716,8 +716,13 @@ func (s *mapInspectionEdits) CampaignGraph() ui.CampaignGraphPage {
 					n.Title = m.Title
 				}
 				if m.Map != "" {
-					// The mod's map is the mission's; the install's is not offered.
-					n.Source, n.ModMission = "", -1
+					n.ModMission = -1
+					// A partial replacement keeps the install map for other heroes.
+					if replacement, ok := flow.missions.HeroReplacing(n.Number); ok {
+						n.ModHeroes = ui.HeroesOf(replacement.Heroes())
+					} else {
+						n.Source = ""
+					}
 				}
 			}
 		}
