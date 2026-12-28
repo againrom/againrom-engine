@@ -178,7 +178,7 @@ func TestAppCandidateDollHoverClickAndDragAreReadOnly(t *testing.T) {
 		TavernArt:         &TownTavernArt{},
 		Candidate:         TownCharacterView{HasSubject: true, Figure: figure, Font: townShellRosterTestFont()},
 		CandidateSlotMask: mask,
-		CandidateSlotInfo: [12][]string{0: {"Sword", "#Damage 3"}},
+		CandidateSlotInfo: [PanelWornSlots][]string{0: {"Sword", "#Damage 3"}},
 	}}
 	a := newTestApp(t, appRows(1), nil)
 	a.SetTooltipDelayPreference(0, nil)

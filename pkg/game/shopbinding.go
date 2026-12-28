@@ -121,7 +121,7 @@ func (t *townScreen) chapterShopRow() shopBinding {
 				v.Character, _, _ = t.heroPane(t.chapterPane("shop"))
 				v.ButtonStyle = t.in.roomButtonStyle(t.townDescription())
 			},
-			face: func(i int) (*image.RGBA, *ui.SlotMask, [12][]string) {
+			face: func(i int) (*image.RGBA, *ui.SlotMask, [sim.EquipSlots][]string) {
 				mask, info := t.shopDollHover(i)
 				return t.shopFigure(i), mask, info
 			},

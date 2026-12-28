@@ -125,7 +125,7 @@ type shopHost struct {
 	// faces is the room's part of a recomposition of the party's figures.
 	faces func(src entrySource, party []mapload.PartyMember, player *image.RGBA, players map[int]*image.RGBA)
 	// face is member i's pane figure, slot map and worn item text.
-	face func(i int) (*image.RGBA, *ui.SlotMask, [12][]string)
+	face func(i int) (*image.RGBA, *ui.SlotMask, [sim.EquipSlots][]string)
 	// pane is the room's character pane; the book control is the pane's.
 	pane func() *town.PaneSpec
 }

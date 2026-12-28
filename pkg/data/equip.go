@@ -3,11 +3,13 @@ package data
 import (
 	"sort"
 	"strings"
+
+	"againrom/pkg/herokind"
 )
 
 // EquipSlots is how many equipment slots a character carries: twelve, the
 // original's own width.
-const EquipSlots = 12
+const EquipSlots = herokind.EquipSlots
 
 // Equipment is a character's twelve equipment slots, addressed by the
 // original's OWN NUMBERING — 1 to 12 — rather than by a Go index. A

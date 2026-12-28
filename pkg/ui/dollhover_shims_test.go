@@ -19,7 +19,7 @@ func shopDollSlotAt(v ShopScreenView, mask *SlotMask, p image.Point) (int, bool)
 }
 
 func shopDollAreaAt(pane TownCharacterView, p image.Point) bool {
-	return characterPaneDollHover(pane, nil, [12][]string{}).Covers(p)
+	return characterPaneDollHover(pane, nil, [PanelWornSlots][]string{}).Covers(p)
 }
 
 func chargenDollHoverLines(c *Chargen, p image.Point) ([]string, int, bool) {

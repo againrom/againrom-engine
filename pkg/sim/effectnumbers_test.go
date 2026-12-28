@@ -46,3 +46,45 @@ func TestSpellArmOfIDKeepsTheWideId(t *testing.T) {
 		t.Errorf("an id past 16 bits answers %d", got)
 	}
 }
+
+func TestEffectRearmMatchesLanding(t *testing.T) {
+	e := rcEnt(1, 1, 1, 1, 2, 3, 4, 5, 6, 7, false, 3)
+	e.Humanoid, e.Spirit, e.MaxMana = true, 20, 40
+	e.HealthRegeneration, e.ManaRegeneration = 3, 5
+	d := DerivedBlock{MaxHP: e.MaxHP, MaxMana: e.MaxMana, Speed: e.Speed, Spirit: e.Spirit,
+		HealthRegeneration: e.HealthRegeneration, ManaRegeneration: e.ManaRegeneration,
+		Combat: CombatBlock{Absorption: e.Absorption}}
+	for i, r := range effectNumbers {
+		want, _, moves := effectLanding(e, r.Kind, 2)
+		rearm := moves && !r.Stat && r.Kind != EffectHealth
+		if r.Kind != EffectKind(i+1) || rearm != (r.Rearm != noRearm) || rearm != (r.Native != noModifier) ||
+			r.Fold != (r.Native == addWord) || r.Fold != r.Kind.FoldsIntoModifier() {
+			t.Fatalf("inconsistent effect row %d: %+v", i, r)
+		}
+		if !rearm {
+			continue
+		}
+		w := rcWorld(t, e)
+		w.attached = []ActiveEffect{{Target: e.ID, Kind: r.Kind, Mode: EffectDuration, Magnitude: 2}}
+		if !w.SetDerived(e.ID, d) {
+			t.Fatalf("rearm refused for %+v", r)
+		}
+		got := rcAt(t, w, e.ID)
+		if got.Speed != want.Speed || got.ScanRange != want.ScanRange || got.Absorption != want.Absorption ||
+			got.HealthRegeneration != want.HealthRegeneration || got.ManaRegeneration != want.ManaRegeneration || got.Protection != want.Protection {
+			t.Errorf("rearm disagrees with landing for %+v", r)
+		}
+		got.NativeBasis = NativeActorBasis{ModifierPresent: true, ModifierKnown: ^uint64(0)}
+		value := 2 * r.Scale
+		if r.Native == storeWord {
+			value = want.ManaRegeneration
+			if want.HealthRegeneration != e.HealthRegeneration {
+				value = want.HealthRegeneration
+			}
+		}
+		nativeModifierEffectDelta(&got, r.Kind, 2)
+		if r.Scale <= 0 || got.NativeBasis.Modifier != (NativeActorBasis{}).WithModifierWord(r.Offset, value).Modifier {
+			t.Errorf("native word mismatch for %+v", r)
+		}
+	}
+}

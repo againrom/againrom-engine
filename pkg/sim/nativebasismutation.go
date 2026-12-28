@@ -20,10 +20,15 @@ func nativeModifierEffectDelta(e *Entity, kind EffectKind, amount int32) {
 	if !b.ModifierPresent {
 		return
 	}
-	if kind == EffectHealthRegeneration || kind == EffectManaRegeneration {
-		at, value := 10, e.HealthRegeneration
-		if kind == EffectManaRegeneration {
-			at, value = 14, e.ManaRegeneration
+	row, ok := effectNumberOfKind(kind)
+	if !ok || row.Native == noModifier {
+		return
+	}
+	at := row.Offset
+	if row.Native == storeWord {
+		value := e.HealthRegeneration
+		if row.Rearm == manaRegenField {
+			value = e.ManaRegeneration
 		}
 		*b = b.WithModifierWord(at, value)
 		return
@@ -31,25 +36,11 @@ func nativeModifierEffectDelta(e *Entity, kind EffectKind, amount int32) {
 	if amount == 0 {
 		return
 	}
-	at, scale := -1, int32(1)
-	switch kind {
-	case EffectSpeed:
-		at = 4
-	case EffectScanRange:
-		at, scale = 16, 256
-	case EffectAbsorption:
-		at = 44
-	case EffectProtectionFire, EffectProtectionWater, EffectProtectionAir, EffectProtectionEarth:
-		at = 48 + 2*int(kind-EffectProtectionFire)
-	}
-	if at < 0 {
-		return
-	}
 	r := NativeModifierEquipmentUpdate{Value: b.Modifier}
 	for n := range r.Known {
 		r.Known[n] = b.ModifierByteKnown(n)
 	}
-	r.wideDelta(at, int64(amount)*int64(scale), true)
+	r.wideDelta(at, int64(amount)*int64(row.Scale), true)
 	b.Modifier = r.Value
 	for n := at; n < at+2; n++ {
 		if !r.Known[n] {

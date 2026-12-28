@@ -27,12 +27,12 @@ type DollHover struct {
 	// Mask is the slot map: 1..12 per pixel, 0 where no slot is painted.
 	Mask *SlotMask
 	// Cells are the twelve slot rectangles in window pixels, in slot order.
-	Cells [12]image.Rectangle
+	Cells [PanelWornSlots]image.Rectangle
 	Worn  []WornCell
 	// Goods are what a room's figure shows as cells in Clip.
 	Goods WornGoods
 	// Info is each slot's item text, zero-based like Cells.
-	Info [12][]string
+	Info [PanelWornSlots][]string
 	// Tip says how the text of a hovered slot is placed.
 	Tip DollTip
 	// NoTip withholds the text although the slots still answer a press.

@@ -189,10 +189,10 @@ func projectWornWeaponArm(document *sav.DocumentData, bindings []SnapshotSAVActo
 		if err != nil {
 			return err
 		}
-		for _, m := range savedModifierEffects {
-			if delta := effects[e.ID][m.kind] * m.scale; delta != 0 && m.offset >= 44 {
-				word := int32(int16(binary.LittleEndian.Uint16(formed.Modifier[m.offset:])))
-				binary.LittleEndian.PutUint16(formed.Modifier[m.offset:], intmath.Word(intmath.Clamp32(int64(word)+int64(delta))))
+		for m := range sim.SavedModifierEffects {
+			if delta := effects[e.ID][m.Kind] * m.Scale; delta != 0 && m.Offset >= 44 {
+				word := int32(int16(binary.LittleEndian.Uint16(formed.Modifier[m.Offset:])))
+				binary.LittleEndian.PutUint16(formed.Modifier[m.Offset:], intmath.Word(intmath.Clamp32(int64(word)+int64(delta))))
 			}
 		}
 		for _, n := range sim.WornArmBytes() {
@@ -237,29 +237,6 @@ func projectCurrentActorOwner(document *sav.DocumentData, record *sav.DocumentRe
 	return savedActorSetValue(record, "Reference", key)
 }
 
-// savedModifierEffect is one timed effect kind whose magnitude the original
-// adds to a Human's modifier block word and subtracts again at expiry
-// (MAGIC-ATTACH-016, MAGIC-CONSUME-144). Offsets are block-relative: speed
-// +4, sight +0x10 in 1/256 cell, absorption +0x2c and the protections from
-// +0x2e (HERO-FOLD-035, SAV-1116 for the fold that adds each into its live
-// word).
-type savedModifierEffect struct {
-	kind   sim.EffectKind
-	key    uint32
-	offset int
-	scale  int32
-}
-
-var savedModifierEffects = [...]savedModifierEffect{
-	{sim.EffectSpeed, 17, 4, 1},
-	{sim.EffectScanRange, 19, 16, 256},
-	{sim.EffectAbsorption, 16, 44, 1},
-	{sim.EffectProtectionFire, 21, 48, 1},
-	{sim.EffectProtectionWater, 22, 50, 1},
-	{sim.EffectProtectionAir, 23, 52, 1},
-	{sim.EffectProtectionEarth, 24, 54, 1},
-}
-
 // currentModifierEffectDeltas sums each actor's live non-continuous effects
 // per modifier-backed kind.
 func currentModifierEffectDeltas(world *sim.World) map[sim.EntityID]map[sim.EffectKind]int32 {
@@ -268,15 +245,13 @@ func currentModifierEffectDeltas(world *sim.World) map[sim.EntityID]map[sim.Effe
 		if e.Mode&sim.EffectContinuous != 0 {
 			continue
 		}
-		for _, m := range savedModifierEffects {
-			if e.Kind != m.kind {
-				continue
-			}
-			if out[e.Target] == nil {
-				out[e.Target] = map[sim.EffectKind]int32{}
-			}
-			out[e.Target][e.Kind] += e.Magnitude
+		if !e.Kind.FoldsIntoModifier() {
+			continue
 		}
+		if out[e.Target] == nil {
+			out[e.Target] = map[sim.EffectKind]int32{}
+		}
+		out[e.Target][e.Kind] += e.Magnitude
 	}
 	return out
 }
@@ -300,11 +275,11 @@ func projectNativeModifierWords(document *sav.DocumentData, record *sav.Document
 		return err
 	}
 	refs, _ := savedObjectRefs(record, "Effects")
-	for _, m := range savedModifierEffects {
-		if basis.ModifierByteKnown(m.offset) && basis.ModifierByteKnown(m.offset+1) {
+	for m := range sim.SavedModifierEffects {
+		if basis.ModifierByteKnown(m.Offset) && basis.ModifierByteKnown(m.Offset+1) {
 			continue
 		}
-		word := int32(int16(binary.LittleEndian.Uint16(previousBlock[m.offset:])))
+		word := int32(int16(binary.LittleEndian.Uint16(previousBlock[m.Offset:])))
 		var previous int32
 		for _, index := range refs {
 			if index == 0 || int(index) > len(document.Objects) {
@@ -314,17 +289,17 @@ func projectNativeModifierWords(document *sav.DocumentData, record *sav.Document
 			kind, kindErr := savedStructureValue(child, "E3C")
 			mode, modeErr := savedStructureValue(child, "E3D")
 			operand, operandErr := savedStructureValue(child, "E40")
-			if kindErr != nil || modeErr != nil || operandErr != nil || kind != m.key || mode&uint32(sim.EffectContinuous) != 0 {
+			if kindErr != nil || modeErr != nil || operandErr != nil || kind != m.Key || mode&uint32(sim.EffectContinuous) != 0 {
 				continue
 			}
-			previous += int32(int16(operand)) * m.scale
+			previous += int32(int16(operand)) * m.Scale
 		}
 		remainder := word - previous
 		if word == 0 {
 			remainder = 0
 		}
-		binary.LittleEndian.PutUint16(block[m.offset:], intmath.Word(intmath.Clamp32(int64(remainder)+int64(current[m.kind])*int64(m.scale))))
-		for n := m.offset; n < m.offset+2; n++ {
+		binary.LittleEndian.PutUint16(block[m.Offset:], intmath.Word(intmath.Clamp32(int64(remainder)+int64(current[m.Kind])*int64(m.Scale))))
+		for n := m.Offset; n < m.Offset+2; n++ {
 			if basis.ModifierByteKnown(n) {
 				block[n] = basis.Modifier[n]
 			}

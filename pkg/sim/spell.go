@@ -32,6 +32,7 @@ const (
 	EffectMind
 	EffectReaction
 	EffectSpirit
+	effectKindCount
 )
 
 type EffectMode uint8

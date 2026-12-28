@@ -722,7 +722,7 @@ func TestTavernCandidateDollRoutesOnlyMarkedPixelsToFullItemLines(t *testing.T) 
 	v := TownSurfaceView{Kind: TownSurfaceTavern,
 		Candidate:         TownCharacterView{HasSubject: true},
 		CandidateSlotMask: mask,
-		CandidateSlotInfo: [12][]string{2: {"Steel Helm", "#Armour 4", "#Value 180"}},
+		CandidateSlotInfo: [PanelWornSlots][]string{2: {"Steel Helm", "#Armour 4", "#Value 180"}},
 	}
 	at := image.Pt(11, 240) // the figure pane's corner (0,238) plus (11,2), TAVERN-065
 	if got, ok := TownCandidateHoverLines(firstTavernPage(v), at.Add(image.Pt(1, 0))); !ok || !reflect.DeepEqual(got, v.CandidateSlotInfo[2]) {
@@ -750,7 +750,7 @@ func TestTavernCandidateInspectionDrawsStatsDollAndNormalHover(t *testing.T) {
 		Candidate: TownCharacterView{HasSubject: true, Figure: figure, Font: font, CardFont: font,
 			Subject: PanelSubject{Name: "Candidate", HP: 4, MaxHP: 5}},
 		CandidateSlotMask: mask,
-		CandidateSlotInfo: [12][]string{0: {"Sword", "#Damage 3", "#Value 25"}},
+		CandidateSlotInfo: [PanelWornSlots][]string{0: {"Sword", "#Damage 3", "#Value 25"}},
 	}
 	bare := ComposeTownSurface(firstTavernPage(v))
 	if got := bare.RGBAAt(11, 240); got != mark {
@@ -766,7 +766,7 @@ func TestTavernCandidateInspectionDrawsStatsDollAndNormalHover(t *testing.T) {
 func TestTavernCandidateInspectionIsNotAnInputControl(t *testing.T) {
 	v := TownSurfaceView{Kind: TownSurfaceTavern, Candidate: TownCharacterView{HasSubject: true},
 		CandidateSlotMask: &SlotMask{W: 1, H: 1, Slot: []uint8{1}},
-		CandidateSlotInfo: [12][]string{0: {"item"}},
+		CandidateSlotInfo: [PanelWornSlots][]string{0: {"item"}},
 	}
 	for y := 0; y < 480; y++ {
 		for x := 0; x < 160; x++ {

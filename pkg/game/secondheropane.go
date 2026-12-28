@@ -4,6 +4,7 @@ import (
 	"image"
 
 	"againrom/pkg/mapload"
+	"againrom/pkg/sim"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
@@ -14,7 +15,7 @@ import (
 type secondHeroFace struct {
 	member  int
 	subject ui.InventorySubject
-	info    [12][]string
+	info    [sim.EquipSlots][]string
 }
 
 // secondPaneParty is the party the panes show: the campaign's party, the one
@@ -43,10 +44,10 @@ func (t *townScreen) heroFace() *secondHeroFace {
 
 // heroFaceView is the shown member's face as the room panes draw it: his
 // figure, its slot map and his worn item text; nothing without a party.
-func (t *townScreen) heroFaceView(int) (*image.RGBA, *ui.SlotMask, [12][]string) {
+func (t *townScreen) heroFaceView(int) (*image.RGBA, *ui.SlotMask, [sim.EquipSlots][]string) {
 	f := t.heroFace()
 	if f == nil {
-		return nil, nil, [12][]string{}
+		return nil, nil, [sim.EquipSlots][]string{}
 	}
 	return f.subject.Figure, f.subject.SlotMask, f.info
 }

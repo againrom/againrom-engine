@@ -9,7 +9,7 @@ type WornCell struct {
 	Box  image.Rectangle
 }
 
-func wornCells(icons [12]*image.RGBA, info [12][]string, extra []WornCell, area image.Rectangle, compact bool) []WornCell {
+func wornCells(icons [PanelWornSlots]*image.RGBA, info [PanelWornSlots][]string, extra []WornCell, area image.Rectangle, compact bool) []WornCell {
 	var cells []WornCell
 	for i, pic := range icons {
 		if compact && pic == nil && len(info[i]) == 0 {
@@ -38,8 +38,8 @@ func wornCells(icons [12]*image.RGBA, info [12][]string, extra []WornCell, area 
 // texts of the twelve slots and the items of added places. With none of those
 // there are no cells.
 type WornGoods struct {
-	Icon  [12]*image.RGBA
-	Info  [12][]string
+	Icon  [PanelWornSlots]*image.RGBA
+	Info  [PanelWornSlots][]string
 	Extra []WornCell
 }
 

@@ -366,7 +366,7 @@ type ShopScreenView struct {
 	// SlotMask stands substituted for the SUPPRESSED mask while a doll drag
 	// on this member is armed (`ShopScreen`'s own suppression arm below).
 	SlotMask *SlotMask
-	SlotInfo [12][]string
+	SlotInfo [PanelWornSlots][]string
 
 	OrdinaryDollMask *SlotMask
 
@@ -376,9 +376,9 @@ type ShopScreenView struct {
 	// itemLift, exactly as command.go's own dragIcon reads invSubject.Slots[idx]
 	// — the icon a released gesture carries on the cursor is the SAME picture
 	// the worn box already draws for that slot, never a second load of its own.
-	SlotIcon [12]*image.RGBA
+	SlotIcon [PanelWornSlots]*image.RGBA
 	Extra    []WornCell
-	SlotHeld [12]bool
+	SlotHeld [PanelWornSlots]bool
 
 	// Msg is the front-end's own last line, filled by this package before the
 	// screen is composed: it is the answer to the press that just happened and
@@ -572,7 +572,7 @@ func shopDollHover(v ShopScreenView, mask *SlotMask) DollHover {
 // shopDollArea is the area the shop's doll answers in, whether or not the
 // figure marks a slot there right now.
 func shopDollArea(v ShopScreenView) image.Rectangle {
-	return characterPaneDollHover(shopCharacterView(v), nil, [12][]string{}).Clip
+	return characterPaneDollHover(shopCharacterView(v), nil, [PanelWornSlots][]string{}).Clip
 }
 
 // shopHoverTip is how the shop shows the characteristics of what the pointer

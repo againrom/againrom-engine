@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 
+	"againrom/pkg/herokind"
 	"againrom/pkg/render/text"
 )
 
@@ -318,11 +319,8 @@ const (
 	CharacterBandCreature
 )
 
-// PanelWornSlots is the width of a subject's worn row: twelve, the worn set's
-// own slot count (0128 spec Terms, "Worn set"). It is a LOCAL constant for
-// PanelSkillSlots' own reason: this package takes no import from pkg/sim, so
-// it cannot spell sim.EquipSlots and must carry the number itself.
-const PanelWornSlots = 12
+// PanelWornSlots is the fixed width shared with the simulation.
+const PanelWornSlots = herokind.EquipSlots
 
 // UnitCharacter is what a unit's sheet states beyond those eight: the four
 // statistics a blow's numbers were derived from, the six skill levels he

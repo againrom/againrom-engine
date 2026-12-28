@@ -80,7 +80,7 @@ func TestSetDerivedRecomputesExactlyAfterAClampedRemoval(t *testing.T) {
 	if got := spAt(t, w, 2).OwnSpeed(); got != 1 {
 		t.Fatalf("after Haste expired speed is %d, want the floor 1 — the setup itself changed", got)
 	}
-	delta := w.effectDelta(2, EffectSpeed)
+	delta := w.rearmDelta(2, speedField)
 	if delta != -14 {
 		t.Fatalf("the active total is %d, want -14 (Slow's -7 plus Freezing Cloud's -7)"+
 			" — the setup itself changed", delta)

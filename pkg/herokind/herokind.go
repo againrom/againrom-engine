@@ -8,6 +8,10 @@ import (
 	"strings"
 )
 
+// EquipSlots counts the fixed wear positions shared by all hero kinds.
+// Mods append their own positions after this row.
+const EquipSlots = 12
+
 // Kind is a hero's class and sex in the selector order of the composed
 // archetype rows: male fighter, female fighter, male mage, female mage, so
 // female adds 1 and mage adds 2 (HERO-JOIN-120).

@@ -155,8 +155,8 @@ type InventorySubject struct {
 	// continue to use SlotMask's strict topmost-pixel ownership.
 	HoverSlotMask *SlotMask
 	Extra         []WornCell
-	Slots         [12]*image.RGBA
-	SlotInfo      [12][]string
+	Slots         [PanelWornSlots]*image.RGBA
+	SlotInfo      [PanelWornSlots][]string
 	Pack          []*image.RGBA
 	PackCount     []uint32
 	// PackStars is the normal compact-record display bit for each carried
@@ -239,8 +239,8 @@ var (
 
 // wornSlotRects is the twelve slot cells in SLOT ORDER, in the WORN BOX's own
 // pixels, wrapped at invSlotColumns and CENTRED across the box.
-func wornSlotRects() [12]image.Rectangle {
-	var slots [12]image.Rectangle
+func wornSlotRects() [PanelWornSlots]image.Rectangle {
+	var slots [PanelWornSlots]image.Rectangle
 	gridW := invSlotColumns*(invCellSize+invCellGap) - invCellGap
 	x0 := (sidebarWidth - gridW) / 2
 	for i := range slots {
@@ -255,7 +255,7 @@ func wornSlotRects() [12]image.Rectangle {
 // wornBoxSize is the worn box's own size: sidebarWidth across, like every other
 // box in the column it stands in, and as tall as the slot grid plus the pad.
 func wornBoxSize() image.Point {
-	rows := (12 + invSlotColumns - 1) / invSlotColumns
+	rows := (PanelWornSlots + invSlotColumns - 1) / invSlotColumns
 	h := rows*(invCellSize+invCellGap) - invCellGap
 	return image.Pt(sidebarWidth, h+2*invPad)
 }

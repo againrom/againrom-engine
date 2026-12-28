@@ -3,10 +3,11 @@ package sim
 import (
 	"iter"
 
+	"againrom/pkg/herokind"
 	"againrom/pkg/intmath"
 )
 
-const EquipSlots = 12
+const EquipSlots = herokind.EquipSlots
 
 func Worn[T any](places *[EquipSlots]T, extra ...WearPosition[T]) iter.Seq2[int, T] {
 	return wornInOrder(places, slotWeapon, extra...)

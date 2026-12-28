@@ -111,7 +111,7 @@ func (w *World) SetDerived(id EntityID, d DerivedBlock) bool {
 	if d.BodyPresent {
 		e.NativeBasis = e.NativeBasis.WithBody(d.Body)
 	}
-	priorSpeed := w.effectDelta(id, EffectSpeed)
+	priorSpeed := w.rearmDelta(id, speedField)
 	e.setDerivedPools(d.MaxHP, d.MaxMana)
 	// Reconcile attached magnitudes when the fresh base cannot sustain them.
 	// The raw modifier changes by that history delta, not by a sheet inverse.
@@ -120,14 +120,14 @@ func (w *World) SetDerived(id EntityID, d DerivedBlock) bool {
 	// modifier a negative sum cleared stays cleared (SAV-1116, MOVE-RATE-053).
 	// Any other actor rebuilds the modifier from items and standing effects.
 	carry := e.nativeHumanoid() && e.itemSpeedSet
-	speed := d.Speed + w.effectDelta(id, EffectSpeed)
+	speed := d.Speed + w.rearmDelta(id, speedField)
 	if carry {
 		speed = d.Speed + e.SpeedModifier - e.itemSpeed
 	}
 	// The floor lifts only the part no effect record holds; the sum with the
 	// records is stored whole and floored on reading.
 	raw := speed
-	speed += max(0, minEffectSpeed-(speed-w.effectDelta(id, EffectSpeed)))
+	speed += max(0, minEffectSpeed-(speed-w.rearmDelta(id, speedField)))
 	if carry {
 		e.SpeedModifier += d.SpeedModifier - e.itemSpeed + speed - raw
 		e.Speed = speed
@@ -140,11 +140,11 @@ func (w *World) SetDerived(id EntityID, d DerivedBlock) bool {
 	if e.nativeHumanoid() {
 		e.itemSpeed, e.itemSpeedSet = d.SpeedModifier, true
 	}
-	nativeModifierEffectDelta(e, EffectSpeed, w.effectDelta(id, EffectSpeed)-priorSpeed)
+	nativeModifierEffectDelta(e, EffectSpeed, w.rearmDelta(id, speedField)-priorSpeed)
 	e.HumanMovement = HumanMovement{}
 	e.Reaction, e.Mind, e.Spirit = d.Reaction, d.Mind, d.Spirit
-	e.HealthRegeneration = d.HealthRegeneration + w.effectDelta(id, EffectHealthRegeneration)
-	e.ManaRegeneration = d.ManaRegeneration + w.effectDelta(id, EffectManaRegeneration)
+	e.HealthRegeneration = d.HealthRegeneration + w.rearmDelta(id, healthRegenField)
+	e.ManaRegeneration = d.ManaRegeneration + w.rearmDelta(id, manaRegenField)
 	nativeModifierEffectDelta(e, EffectHealthRegeneration, 0)
 	nativeModifierEffectDelta(e, EffectManaRegeneration, 0)
 	e.RotationSpeed = d.RotationSpeed
@@ -166,7 +166,7 @@ func (w *World) SetDerived(id EntityID, d DerivedBlock) bool {
 		e.Load = e.ActorLoad.CurrentLoad()
 	}
 	e.deriveNativeHumanSpeed()
-	sight := int32(d.ScanRange) + w.effectDelta(id, EffectScanRange)
+	sight := int32(d.ScanRange) + w.rearmDelta(id, sightField)
 	if sight < 0 {
 		sight = 0
 	} else if sight > 255 {
@@ -232,7 +232,7 @@ func (w *World) applyCombat(i int, c CombatBlock) {
 	e.DamageBase, e.DamageSpread = c.DamageBase, c.DamageSpread
 	e.retireCurrentProfile()
 	e.SecondBase, e.SecondSpread = c.SecondBase, c.SecondSpread
-	e.ToHit, e.Defence, e.Absorption = c.ToHit, c.Defence, c.Absorption+w.effectDelta(id, EffectAbsorption)
+	e.ToHit, e.Defence, e.Absorption = c.ToHit, c.Defence, c.Absorption+w.rearmDelta(id, absorptionField)
 	// THE PROTECTION SLOTS ARE FIVE AND THE PROTECTION EFFECT KINDS ARE FOUR.
 	// Protection[4] is Astral (pkg/ui/panel.go's own row order) and this
 	// vocabulary has no EffectProtectionAstral: EffectProtectionFire + 4 is
@@ -248,11 +248,11 @@ func (w *World) applyCombat(i int, c CombatBlock) {
 	// expiry, could leave the actor below its base — this loop's own clamp
 	// silently discarded what an active effect's stored magnitude assumed
 	// still had headroom. hasEffect gates the redistribution exactly where
-	// the doc above already gates the effectDelta read: Astral (k=4) has no
+	// the doc above already gates the rearmDelta read: Astral (k=4) has no
 	// EffectKind at all, so there is no active-effect sibling to correct
 	// against and none is attempted.
 	for k := range e.Protection {
-		prior := w.effectDelta(id, EffectProtectionFire+EffectKind(k))
+		prior := w.rearmDelta(id, protectionField+rearmField(k))
 		e.Protection[k] = c.Protection[k]
 		hasEffect := e.Humanoid && EffectKind(k) <= EffectProtectionEarth-EffectProtectionFire
 		if word, ok := e.protectionWord(EffectProtectionFire + EffectKind(k)); hasEffect && ok && e.Protection[k] == humanProtection(e.Spirit, word) {
@@ -261,7 +261,7 @@ func (w *World) applyCombat(i int, c CombatBlock) {
 			continue
 		}
 		if hasEffect {
-			e.Protection[k] += w.effectDelta(id, EffectProtectionFire+EffectKind(k))
+			e.Protection[k] += w.rearmDelta(id, protectionField+rearmField(k))
 		}
 		raw := e.Protection[k]
 		if e.Protection[k] < 0 {
@@ -276,7 +276,7 @@ func (w *World) applyCombat(i int, c CombatBlock) {
 			if shortfall := e.Protection[k] - raw; shortfall != 0 {
 				w.redistributeShortfall(id, EffectProtectionFire+EffectKind(k), -1, shortfall)
 			}
-			nativeModifierEffectDelta(e, EffectProtectionFire+EffectKind(k), w.effectDelta(id, EffectProtectionFire+EffectKind(k))-prior)
+			nativeModifierEffectDelta(e, EffectProtectionFire+EffectKind(k), w.rearmDelta(id, protectionField+rearmField(k))-prior)
 		}
 	}
 	// Weapon-kind resistances have no timed effect delta and no [0,100]

@@ -640,8 +640,8 @@ func (t *shopController) stepMemberOver(party []mapload.PartyMember, step int) u
 // worn items from the worn codes it finds unfilled, which is right in the
 // shop's own paint and wrong in a room whose paint must leave the town's saved
 // state alone, so the worn items are resolved here on a copy.
-func (t *shopController) shopDollHover(i int) (*ui.SlotMask, [12][]string) {
-	var info [12][]string
+func (t *shopController) shopDollHover(i int) (*ui.SlotMask, [sim.EquipSlots][]string) {
+	var info [sim.EquipSlots][]string
 	if i < 0 || i >= len(t.shopFigureMasks) {
 		return nil, info
 	}
@@ -662,7 +662,7 @@ func (in *InstallResources) positionCells(m mapload.PartyMember, icon func(sim.I
 
 // wornGoods are the small cells of m's figure, info the text of his twelve
 // slots; fallback is wornItemLines'.
-func (t *shopController) wornGoods(m mapload.PartyMember, info [12][]string, fallback func() (data.ItemCode, bool)) ui.WornGoods {
+func (t *shopController) wornGoods(m mapload.PartyMember, info [sim.EquipSlots][]string, fallback func() (data.ItemCode, bool)) ui.WornGoods {
 	if len(m.Positions) == 0 {
 		return ui.WornGoods{}
 	}
@@ -684,8 +684,8 @@ func (t *shopController) wornGoods(m mapload.PartyMember, info [12][]string, fal
 // wornItemLines is the item information lines of each slot m wears, read
 // from his worn items, else his worn codes; fallback is his slot-1 code while
 // slot 1 is empty.
-func (in *InstallResources) wornItemLines(m mapload.PartyMember, fallback func() (data.ItemCode, bool)) [12][]string {
-	var info [12][]string
+func (in *InstallResources) wornItemLines(m mapload.PartyMember, fallback func() (data.ItemCode, bool)) [sim.EquipSlots][]string {
+	var info [sim.EquipSlots][]string
 	var items [sim.EquipSlots]sim.ItemInstance
 	if m.Carry != nil {
 		items = m.Carry.EquippedItems

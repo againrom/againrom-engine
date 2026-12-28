@@ -129,7 +129,7 @@ func TestRenderWorn(t *testing.T) {
 	// Same input, same picture — the composition is a pure function of the
 	// subject and nothing else.
 	t.Run("deterministic: the same subject composes the same pixels", func(t *testing.T) {
-		s := InventorySubject{ID: 3, Slots: [12]*image.RGBA{0: solidPic(4, 4, color.RGBA{R: 1, A: 1})}}
+		s := InventorySubject{ID: 3, Slots: [PanelWornSlots]*image.RGBA{0: solidPic(4, 4, color.RGBA{R: 1, A: 1})}}
 		a, b := RenderWorn(s), RenderWorn(s)
 		if !slices.Equal(a.Pix, b.Pix) || a.Bounds() != b.Bounds() {
 			t.Error("two compositions of the same subject produced different pixels")

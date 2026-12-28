@@ -156,7 +156,7 @@ type townScreen struct {
 	tavernDetailType   int
 	tavernDetail       ui.TownCharacterView
 	tavernDetailMask   *ui.SlotMask
-	tavernDetailInfo   [12][]string
+	tavernDetailInfo   [sim.EquipSlots][]string
 	tavernDetailPixels *image.RGBA
 	tavernDetailText   []text.DrawCall
 

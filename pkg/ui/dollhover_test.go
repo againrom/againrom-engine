@@ -13,14 +13,14 @@ func dollHoverMask() *SlotMask {
 	return mask
 }
 
-var dollHoverInfo = [12][]string{
+var dollHoverInfo = [PanelWornSlots][]string{
 	2: {"Steel Helm", "#Armour 4", "#Value 180"},
 	4: {"Oak Staff", "#Damage 3-9"},
 }
 
 // detailedChargenWithDoll is detailedChargen with a preview that carries a doll
 // slot map and the item information of its worn slots.
-func detailedChargenWithDoll(t *testing.T, info [12][]string) *Chargen {
+func detailedChargenWithDoll(t *testing.T, info [PanelWornSlots][]string) *Chargen {
 	t.Helper()
 	stats := make([]ChargenStat, 4)
 	for i := range stats {
@@ -72,7 +72,7 @@ func TestTooltipChargenDollShowsWornItemInformation(t *testing.T) {
 // With no item information on the preview the same pixels name nothing: the
 // information reaches the hover only through the preview's SlotInfo.
 func TestTooltipChargenDollWithoutInformationNamesNothing(t *testing.T) {
-	c := detailedChargenWithDoll(t, [12][]string{})
+	c := detailedChargenWithDoll(t, [PanelWornSlots][]string{})
 	a := NewApp("chargen", nil, nil, nil)
 	a.Layout(640, 480)
 	a.flow.chargen, a.flow.screen = c, ScreenChargen
@@ -87,7 +87,7 @@ func TestTooltipChargenDollWithoutInformationNamesNothing(t *testing.T) {
 // corner control, with the slot each is marked as.
 var townDollPixels = [2]image.Point{{70, 100}, {90, 140}}
 
-func townHeroSurface(statistics bool, info [12][]string) TownSurfaceView {
+func townHeroSurface(statistics bool, info [PanelWornSlots][]string) TownSurfaceView {
 	mask := &SlotMask{W: 160, H: 240, Slot: make([]uint8, 160*240)}
 	mask.Slot[townDollPixels[0].Y*160+townDollPixels[0].X] = 3
 	mask.Slot[townDollPixels[1].Y*160+townDollPixels[1].X] = 5
@@ -113,7 +113,7 @@ func TestTownHeroDollRoutesMarkedPixelsToItemInformation(t *testing.T) {
 	if got, ok := TownHeroHoverLines(townHeroSurface(true, dollHoverInfo), at.Add(townDollPixels[0])); ok || got != nil {
 		t.Errorf("statistics card shows doll information %q", got)
 	}
-	if got, ok := TownHeroHoverLines(townHeroSurface(false, [12][]string{}), at.Add(townDollPixels[0])); ok || got != nil {
+	if got, ok := TownHeroHoverLines(townHeroSurface(false, [PanelWornSlots][]string{}), at.Add(townDollPixels[0])); ok || got != nil {
 		t.Errorf("slot without information shows %q", got)
 	}
 }
@@ -129,7 +129,7 @@ func TestTooltipTownHeroDollShowsWornItemInformation(t *testing.T) {
 	if got := a.tooltipTarget(); !reflect.DeepEqual(got.lines, dollHoverInfo[2]) || got.key() == "" {
 		t.Fatalf("school hero doll hint = %q, want %q", got.lines, dollHoverInfo[2])
 	}
-	s.view = townHeroSurface(false, [12][]string{})
+	s.view = townHeroSurface(false, [PanelWornSlots][]string{})
 	if got := a.tooltipTarget(); got.key() != "" {
 		t.Fatalf("a doll without item information still hints %q", got.lines)
 	}

@@ -26,7 +26,7 @@ type secondInnPatron struct {
 	frames  []image.Image
 	// mask is the figure's slot map and info each worn slot's item text.
 	mask  *ui.SlotMask
-	info  [12][]string
+	info  [sim.EquipSlots][]string
 	goods ui.WornGoods
 }
 

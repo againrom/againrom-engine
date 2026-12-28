@@ -159,8 +159,8 @@ func (a *App) HeadlessDollSlotPoint(slot int) (int, int, error) {
 	if err != nil {
 		return 0, 0, err
 	}
-	if slot < 1 || slot > 12 {
-		return 0, 0, fmt.Errorf("headless doll slot %d: the doll has slots 1 to 12", slot)
+	if slot < 1 || slot > PanelWornSlots {
+		return 0, 0, fmt.Errorf("headless doll slot %d: the doll has slots 1 to %d", slot, PanelWornSlots)
 	}
 	box, ok := v.dollBox()
 	if !ok {

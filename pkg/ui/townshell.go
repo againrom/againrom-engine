@@ -329,7 +329,7 @@ type TownRoomView struct {
 	// the item information lines of each worn slot, the same lines the shop
 	// shows over the same doll. They are read only for hover.
 	HeroSlotMask *SlotMask
-	HeroSlotInfo [12][]string
+	HeroSlotInfo [PanelWornSlots][]string
 	Message      string
 	Font         *text.Font
 	// CardFont is the compact 48x64 tavern card's text font. The room chrome
@@ -381,7 +381,7 @@ type TownRoomView struct {
 	// them from the room's data; the cells fill each seat's frames and
 	// captions.
 	Page              RoomPage
-	CandidateSlotInfo [12][]string
+	CandidateSlotInfo [PanelWornSlots][]string
 	CandidatePixels   *image.RGBA
 	// CandidateText is the glyphs CandidatePixels was drawn with (text.Record),
 	// re-captured each frame the cached picture is pasted.
@@ -421,7 +421,7 @@ func (v TownRoomView) heroDollHover() DollHover {
 	return townHeroDollHover(v.Hero, v.HeroSlotMask, v.HeroSlotInfo)
 }
 
-func townHeroDollHover(hero TownCharacterView, mask *SlotMask, info [12][]string) DollHover {
+func townHeroDollHover(hero TownCharacterView, mask *SlotMask, info [PanelWornSlots][]string) DollHover {
 	if !hero.HasSubject || hero.Statistics || mask == nil {
 		return DollHover{}
 	}
@@ -436,7 +436,7 @@ func townHeroDollHover(hero TownCharacterView, mask *SlotMask, info [12][]string
 // except where the Book corner and the bottom controls stand. Their
 // rectangles are the ones a click on the pane reaches, and the mode corner
 // still shares its figure pixels through the gesture split.
-func characterPaneDollHover(pane TownCharacterView, mask *SlotMask, info [12][]string) DollHover {
+func characterPaneDollHover(pane TownCharacterView, mask *SlotMask, info [PanelWornSlots][]string) DollHover {
 	r := pane.paneRect()
 	d := DollHover{At: characterPaneFigureOrigin(r), Clip: characterPaneFigureRect(r), Mask: mask, Info: info}
 	if !pane.Statistics {
@@ -696,7 +696,7 @@ func drawTownShellOutline(dst *image.RGBA, r image.Rectangle, selected bool) {
 func DrawTownCharacterRegion(dst *image.RGBA, v TownCharacterView) {
 	drawCharacterPaneBody(dst, v)
 	drawCharacterPaneCorners(dst, v)
-	drawWornCells(dst, characterPaneDollHover(v, nil, [12][]string{}).Worn)
+	drawWornCells(dst, characterPaneDollHover(v, nil, [PanelWornSlots][]string{}).Worn)
 }
 
 func DrawCharacterPaneBody(dst *image.RGBA, v TownCharacterView) {

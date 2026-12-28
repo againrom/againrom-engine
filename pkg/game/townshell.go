@@ -98,7 +98,7 @@ func (t *townScreen) activateTavernSelection(candidates []tavernCandidate) {
 
 func (t *townScreen) clearTavernDetail() {
 	t.tavernDetailType, t.tavernDetail = 0, ui.TownCharacterView{}
-	t.tavernDetailMask, t.tavernDetailInfo, t.tavernDetailPixels = nil, [12][]string{}, nil
+	t.tavernDetailMask, t.tavernDetailInfo, t.tavernDetailPixels = nil, [sim.EquipSlots][]string{}, nil
 	t.tavernDetailText = nil
 }
 
@@ -145,11 +145,11 @@ func (t *townScreen) tavernSurfaceCells() []ui.TownSurfaceCell {
 // tavernCandidateDetail builds one real generated candidate through the same
 // subject, equipment, doll compositor and item-popup producers used by the
 // character pane and inventory. It has no mutation handle back to the member.
-func (t *townScreen) tavernCandidateDetail(typ int) (ui.TownCharacterView, *ui.SlotMask, [12][]string, bool) {
+func (t *townScreen) tavernCandidateDetail(typ int) (ui.TownCharacterView, *ui.SlotMask, [sim.EquipSlots][]string, bool) {
 	if t.tavernDetailType == typ && t.tavernDetail.HasSubject {
 		return t.tavernDetail, t.tavernDetailMask, t.tavernDetailInfo, true
 	}
-	var info [12][]string
+	var info [sim.EquipSlots][]string
 	members, ok := t.tavernSquad(typ, 1)
 	if !ok || len(members) != 1 {
 		return ui.TownCharacterView{}, nil, info, false

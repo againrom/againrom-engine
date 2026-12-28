@@ -13,7 +13,7 @@ import (
 // figure or statistics card in p's rectangle, the card by the generator's
 // presentation, the corners TOWN-354 gates (TOWN-353), the book corner when
 // p has one. A nil p has no book.
-func (t *townScreen) heroPane(p *town.PaneSpec) (ui.TownCharacterView, *ui.SlotMask, [12][]string) {
+func (t *townScreen) heroPane(p *town.PaneSpec) (ui.TownCharacterView, *ui.SlotMask, [sim.EquipSlots][]string) {
 	var spec town.PaneSpec
 	if p != nil {
 		spec = *p
@@ -50,7 +50,7 @@ func (t *townScreen) heroPane(p *town.PaneSpec) (ui.TownCharacterView, *ui.SlotM
 	if spec.Font == town.PaneFontInstall {
 		v.Font = t.in.Font.Value()
 	}
-	var info [12][]string
+	var info [sim.EquipSlots][]string
 	var mask *ui.SlotMask
 	if t.shop.face != nil {
 		var figure *image.RGBA

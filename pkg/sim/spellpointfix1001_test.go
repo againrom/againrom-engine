@@ -78,10 +78,6 @@ func TestASlowedActorGetsExactlyItsSpeedBack(t *testing.T) {
 // protection slots and only four protection effect kinds exist, so
 // EffectProtectionFire + 4 is EffectBless — a probability in [20,100] landing
 // in the Astral row, hashed, serialized and displayed.
-//
-// TO CONFIRM IT WITNESSES THE FIX, restore the unbounded
-// `c.Protection[k] + w.effectDelta(id, EffectProtectionFire+EffectKind(k))` in
-// SetCombat (pkg/sim/rearm.go) and rerun.
 func TestBlessDoesNotLandInTheAstralProtectionSlot(t *testing.T) {
 	caster := effectMage(1, 2, 2, 1<<23)
 	caster.Mind = 100

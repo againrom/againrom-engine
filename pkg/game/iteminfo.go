@@ -427,12 +427,12 @@ func itemEffectInfoLine(effect sim.ItemEffect, table *mapload.Table, installed .
 // slotInfoLines is itemInfoLines run over every OCCUPIED slot of eq, in
 // slot order — the worn box's own popup text, one entry per slot index and
 // a nil entry for a slot nothing is worn in.
-func slotInfoLines(eq data.Equipment, table *mapload.Table) [12][]string {
+func slotInfoLines(eq data.Equipment, table *mapload.Table) [sim.EquipSlots][]string {
 	return slotInfoLinesWithWeaponDamage(eq, table, nil)
 }
 
-func slotInfoLinesWithWeaponDamage(eq data.Equipment, table *mapload.Table, resolve weaponCastResolver) [12][]string {
-	var out [12][]string
+func slotInfoLinesWithWeaponDamage(eq data.Equipment, table *mapload.Table, resolve weaponCastResolver) [sim.EquipSlots][]string {
+	var out [sim.EquipSlots][]string
 	for i := range sim.Worn(&out) {
 		n := i + 1
 		occupied, _ := eq.Occupied(n)

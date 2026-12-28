@@ -181,41 +181,87 @@ func (w *World) insertAttached(e ActiveEffect) int {
 // cadence the engine has.
 const minEffectSpeed int32 = 1
 
-// effectNumber is one row: kind, original number, stat slot (stat kinds only).
+type rearmField uint8
+
+const (
+	noRearm rearmField = iota
+	speedField
+	sightField
+	absorptionField
+	healthRegenField
+	manaRegenField
+	protectionField // first elemental slot
+)
+
+type modifierMode uint8
+
+const (
+	noModifier modifierMode = iota
+	addWord
+	storeWord
+)
+
+// EffectKind order also gives the save order of the folded words.
+// Sight uses 1/256 cell. Regeneration stores the live value even at zero delta.
 type effectNumber struct {
 	Kind   EffectKind
 	Number uint8
 	Slot   int
 	Stat   bool
+	Rearm  rearmField
+	Native modifierMode
+	Offset int
+	Scale  int32
+	Fold   bool
 }
 
-var effectNumbers = [...]effectNumber{
-	{EffectBody, 2, 0, true},
-	{EffectMind, 3, 2, true},
-	{EffectReaction, 4, 1, true},
-	{EffectSpirit, 5, 3, true},
-	{EffectHealth, 6, 0, false},
-	{EffectHealthRegeneration, 8, 0, false},
-	{EffectManaRegeneration, 11, 0, false},
-	{EffectAbsorption, 16, 0, false},
-	{EffectSpeed, 17, 0, false},
-	{EffectScanRange, 19, 0, false},
-	{EffectProtectionFire, 21, 0, false},
-	{EffectProtectionWater, 22, 0, false},
-	{EffectProtectionAir, 23, 0, false},
-	{EffectProtectionEarth, 24, 0, false},
-	{EffectInvisible, 38, 0, false},
-	{EffectBless, 39, 0, false},
-	{EffectCurse, 40, 0, false},
+var effectNumbers [effectKindCount - 1]effectNumber = [...]effectNumber{
+	{EffectHealth, 6, 0, false, noRearm, noModifier, 0, 0, false},
+	{EffectSpeed, 17, 0, false, speedField, addWord, 4, 1, true},
+	{EffectScanRange, 19, 0, false, sightField, addWord, 16, 256, true},
+	{EffectAbsorption, 16, 0, false, absorptionField, addWord, 44, 1, true},
+	{EffectProtectionFire, 21, 0, false, protectionField, addWord, 48, 1, true},
+	{EffectProtectionWater, 22, 0, false, protectionField + 1, addWord, 50, 1, true},
+	{EffectProtectionAir, 23, 0, false, protectionField + 2, addWord, 52, 1, true},
+	{EffectProtectionEarth, 24, 0, false, protectionField + 3, addWord, 54, 1, true},
+	{EffectBless, 39, 0, false, noRearm, noModifier, 0, 0, false},
+	{EffectCurse, 40, 0, false, noRearm, noModifier, 0, 0, false},
+	{EffectInvisible, 38, 0, false, noRearm, noModifier, 0, 0, false},
+	{EffectHealthRegeneration, 8, 0, false, healthRegenField, storeWord, 10, 1, false},
+	{EffectManaRegeneration, 11, 0, false, manaRegenField, storeWord, 14, 1, false},
+	{EffectBody, 2, 0, true, noRearm, noModifier, 0, 0, false},
+	{EffectMind, 3, 2, true, noRearm, noModifier, 0, 0, false},
+	{EffectReaction, 4, 1, true, noRearm, noModifier, 0, 0, false},
+	{EffectSpirit, 5, 3, true, noRearm, noModifier, 0, 0, false},
 }
 
 func effectNumberOfKind(kind EffectKind) (effectNumber, bool) {
+	if kind == EffectNone || kind >= effectKindCount {
+		return effectNumber{}, false
+	}
+	return effectNumbers[kind-1], true
+}
+
+// SavedModifierEffect describes a timed contribution to a Human modifier word
+// (MAGIC-ATTACH-016, MAGIC-CONSUME-144, HERO-FOLD-035, SAV-1116).
+type SavedModifierEffect struct {
+	Kind   EffectKind
+	Key    uint32
+	Offset int
+	Scale  int32
+}
+
+func SavedModifierEffects(yield func(SavedModifierEffect) bool) {
 	for _, r := range effectNumbers {
-		if r.Kind == kind {
-			return r, true
+		if r.Fold && !yield(SavedModifierEffect{r.Kind, uint32(r.Number), r.Offset, r.Scale}) {
+			return
 		}
 	}
-	return effectNumber{}, false
+}
+
+func (kind EffectKind) FoldsIntoModifier() bool {
+	r, _ := effectNumberOfKind(kind)
+	return r.Fold
 }
 
 func effectNumberOfNumber(number uint8) (effectNumber, bool) {
@@ -431,7 +477,7 @@ func effectLandingMode(r Rules, e Entity, kind EffectKind, amount int32, mode Ef
 		before := e.Protection[k]
 		if word, ok := e.protectionWord(kind); ok {
 			next := max(0, intmath.Add32(word, amount))
-			e.NativeBasis = e.NativeBasis.WithModifierWord(48+2*k, next)
+			e.NativeBasis = e.NativeBasis.WithModifierWord(effectNumbers[kind-1].Offset, next)
 			if !e.Humanoid {
 				return e, 0, true
 			}
@@ -454,7 +500,7 @@ func (e *Entity) protectionWord(kind EffectKind) (int32, bool) {
 	if kind < EffectProtectionFire || kind > EffectProtectionEarth || e.ActorLoad.Source.Class != 0 {
 		return 0, false
 	}
-	at := 48 + 2*int(kind-EffectProtectionFire)
+	at := effectNumbers[kind-1].Offset
 	if !e.NativeBasis.ModifierByteKnown(at) || !e.NativeBasis.ModifierByteKnown(at+1) {
 		return 0, false
 	}
@@ -575,10 +621,13 @@ func (w *World) hasAttachedSpell(target EntityID, spell uint16) bool {
 	return ok
 }
 
-func (w *World) effectDelta(target EntityID, kind EffectKind) int32 {
+func (w *World) rearmDelta(target EntityID, field rearmField) int32 {
 	var out int32
 	for _, e := range w.attached {
-		if e.Target == target && e.Kind == kind && e.Mode&EffectContinuous == 0 {
+		if e.Target != target || e.Mode&EffectContinuous != 0 {
+			continue
+		}
+		if r, ok := effectNumberOfKind(e.Kind); ok && r.Rearm == field {
 			out += e.Magnitude
 		}
 	}
