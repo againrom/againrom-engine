@@ -196,6 +196,34 @@ func TestResizeGrowsWithEachAnchorAndMovesEveryCell(t *testing.T) {
 	}
 }
 
+func TestResizeShrinkDropsSceneryKeysWithThePlane(t *testing.T) {
+	for _, f := range resizeFormats {
+		e, err := mapedit.NewMap(alm.NewMapSpec{Width: 256, Height: 256, Tile: 0x11, Altitude: 64, Format: f})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, x := range []int{20, 200} {
+			if err := e.SetCell(mapedit.GridRaw, mapedit.GridOverlay, x, x, 1); err != nil {
+				t.Fatal(err)
+			}
+		}
+		key := e.SceneryKey(200*256 + 200)
+		if key == 0 {
+			t.Fatal("no scenery at the cropped cell")
+		}
+		m := e.Clone()
+		if _, err := m.Resize(mapedit.Resize{Width: 80, Height: 80}); err != nil {
+			t.Fatal(f, err)
+		}
+		if kept := m.SceneryKey(20*80 + 20); kept == 0 || kept == key {
+			t.Fatalf("format %d: retained cell has key %d, cropped key %d", f, kept, key)
+		}
+		if !m.Undo() || m.SceneryKey(200*256+200) != key || !bytes.Equal(m.Bytes(), e.Bytes()) {
+			t.Fatalf("format %d: undo lost the original scenery", f)
+		}
+	}
+}
+
 // A shrink that leaves a record or a script cell outside is refused naming
 // each, and changes nothing; with crop each is removed, listed, and the
 // resize with the removals is one undo.

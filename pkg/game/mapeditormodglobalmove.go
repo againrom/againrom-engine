@@ -45,15 +45,16 @@ func (s *mapInspectionEdits) RenumberModGlobal(from, to int, dry bool) (_ ui.Glo
 	if i := slices.IndexFunc(list, func(g mod.Global) bool { return int(g.ID) == to }); i >= 0 {
 		return move, nil, wordErr("editor.globals.err.taken", to, list[i].Name)
 	}
-	if places := s.globalUsers(s.workspace)[int32(to)]; len(places) > 0 {
+	users := s.globalUsers(s.workspace)
+	if users.err != nil {
+		return move, nil, users.err
+	}
+	if places := users.byID[int32(to)]; len(places) > 0 {
 		return move, nil, wordErr("editor.globals.err.takenmap", to, strings.Join(places, "; "))
 	}
 	move.Name = list[at].Name
 	var plans []globalMoveMap
-	for _, one := range s.modMapScripts(s.workspace) {
-		if one.err != nil {
-			return move, nil, wordErr("editor.globals.err.unread", one.rel, one.err.Error())
-		}
+	for _, one := range users.scripts {
 		var nodes []globalNode
 		for _, n := range globalNodes(one.model.Profile(), one.script) {
 			if !n.Plain {

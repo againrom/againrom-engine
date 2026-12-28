@@ -111,7 +111,10 @@ func TestModMapSwitchOffKeepsBothLanguagesAcrossTabsAndSave(t *testing.T) {
 	} else if _, held := recordHolds(t, b); held {
 		t.Fatal("the other tab kept the record")
 	}
-	_, recovered := next.recoveryFiles()
+	_, recovered, _, err := next.recoveryFiles()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := s.Shown(next, open); err != nil {
 		t.Fatal(err)
 	}

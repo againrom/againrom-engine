@@ -33,7 +33,7 @@ func handoutEditFixture(t *testing.T, entry, towns string, files ...[2]string) (
 		f.x.archives.Containers.Overlay(p, func() ([]byte, error) { return []byte("<part=1>\r\nwords"), nil })
 	}
 	dir := writeEditorMod(t, t.TempDir(), graphEditableRows)
-	writeFileAll(t, filepath.Join(dir, "maps", "first.alm"), synth.ALM(synth.ALMOptions{Width: 24, Height: 24, Name: "first"}))
+	writeFileAll(t, filepath.Join(dir, "maps", "first.alm"), synth.ALM(synth.ALMOptions{Width: 24, Height: 24, Name: "first", Type7Payload: make([]byte, 12)}))
 	if towns != "" {
 		writeFileAll(t, filepath.Join(dir, filepath.FromSlash(mod.TownsFile)), []byte(towns))
 	}

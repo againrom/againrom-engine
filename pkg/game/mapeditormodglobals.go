@@ -37,15 +37,22 @@ var globalsRows = pageRows{files: heldFiles(mod.GlobalsFile), save: "editor.glob
 			}},
 			{key: "note", show: func(at *globalAt) shown { return at.typed(at.r.Notes[at.x.pageLanguage()]) }, set: setGlobalNote},
 			{key: "users", show: func(at *globalAt) shown {
-				users := once(&at.fieldAt, "users", func() map[int32][]string { return at.s.globalUsers(at.s.workspace) })
+				users := once(&at.fieldAt, "users", func() globalUsage { return at.s.globalUsers(at.s.workspace) })
+				if users.err != nil {
+					return at.line(ui.NoteWarning, at.x.inLanguage(users.err).Error())
+				}
 				used := at.x.word("editor.globals.users.none")
-				if u := users[at.r.ID]; len(u) > 0 {
+				if u := users.byID[at.r.ID]; len(u) > 0 {
 					used = fmt.Sprintf(at.label(), strings.Join(u, "; "))
 				}
 				return at.line(ui.NoteInfo, used)
 			}},
 			{key: "remove", show: (*globalAt).action, set: func(at *globalAt) error {
-				if u := at.s.globalUsers(at.k.w)[at.r.ID]; len(u) > 0 {
+				users := at.s.globalUsers(at.k.w)
+				if users.err != nil {
+					return users.err
+				}
+				if u := users.byID[at.r.ID]; len(u) > 0 {
 					return wordErr("editor.globals.err.used", at.r.Name, strings.Join(u, "; "))
 				}
 				return removeRecord(at)
@@ -59,12 +66,13 @@ func globalLabel(g mod.Global) string { return g.Name }
 // modMapScript is one map file of the open mod as the global walk reads
 // it; err when the map or its script cannot be read.
 type modMapScript struct {
-	rel       string
-	open      bool
-	model     *mapedit.Editor
-	script    alm.Script
-	dialogues map[string][]byte
-	err       error
+	rel         string
+	open        bool
+	model       *mapedit.Editor
+	script      alm.Script
+	dialogues   map[string][]byte
+	err         error
+	dialogueErr error
 }
 
 // modMapScripts is every map file of the open mod in the project of w: the
@@ -76,12 +84,12 @@ func (s *mapInspectionEdits) modMapScripts(w *editorWorkspaceState) []modMapScri
 	}
 	d := w.Project
 	view := projectView(x.mod.files, d.Files)
-	read := func(rel string) []byte {
+	read := func(rel string) ([]byte, error) {
 		if b, drafted := view.Draft(rel); drafted {
-			return b
+			return b, nil
 		}
-		b, _ := modDataFile(x.mod.dir, rel)
-		return b
+		b, _, err := mod.ReadInside(x.mod.dir, rel)
+		return b, err
 	}
 	var out []modMapScript
 	list, _ := s.mapList(d)
@@ -95,11 +103,11 @@ func (s *mapInspectionEdits) modMapScripts(w *editorWorkspaceState) []modMapScri
 					one.dialogues[name+".toml"] = b
 				}
 			} else {
-				b := read(rel)
-				if len(b) == 0 {
-					continue
+				b, err := read(rel)
+				one.err = err
+				if one.err == nil {
+					one.model, one.err = x.openModel(b)
 				}
-				one.model, one.err = x.openModel(b)
 				prefix := namefold.ModTree(mod.MissionPlace{Map: rel}.Dialogs()) + "/"
 				var entries []string
 				spelled := map[string]string{}
@@ -110,8 +118,11 @@ func (s *mapInspectionEdits) modMapScripts(w *editorWorkspaceState) []modMapScri
 					}
 				}
 				one.dialogues = mod.DialogueFiles(entries, mod.MaxFileBytes, func(e string) ([]byte, bool) {
-					b := read(spelled[e])
-					return b, len(b) > 0
+					b, err := read(spelled[e])
+					if err != nil && one.dialogueErr == nil {
+						one.dialogueErr = fmt.Errorf("%s: %w", spelled[e], err)
+					}
+					return b, err == nil && len(b) > 0
 				})
 			}
 			if one.err == nil {
@@ -126,20 +137,29 @@ func (s *mapInspectionEdits) modMapScripts(w *editorWorkspaceState) []modMapScri
 	return out
 }
 
-// globalUsers is where the open project names each global id: the maps of
-// the mod (modMapScripts), the dialogues beside each and the offer rows. A
-// place is named once per id. A map or dialogue the game cannot read names
-// nothing.
-func (s *mapInspectionEdits) globalUsers(w *editorWorkspaceState) map[int32][]string {
+type globalUsage struct {
+	byID    map[int32][]string
+	scripts []modMapScript
+	err     error
+}
+
+// globalUsers lists each place once per id and keeps the same maps for a move.
+func (s *mapInspectionEdits) globalUsers(w *editorWorkspaceState) globalUsage {
 	out := map[int32][]string{}
+	scan := globalUsage{byID: out, scripts: s.modMapScripts(w)}
 	x := s.inspector
 	if x.mod == nil || w == nil || w.Project == nil {
-		return out
+		return scan
 	}
 	d := w.Project
-	for _, one := range s.modMapScripts(w) {
-		if one.err != nil {
-			continue
+	for _, one := range scan.scripts {
+		err := one.err
+		if err == nil {
+			err = one.dialogueErr
+		}
+		if err != nil {
+			scan.err = wordErr("editor.globals.err.unread", one.rel, err.Error())
+			return scan
 		}
 		rel, script := one.rel, one.script
 		at := rel
@@ -181,7 +201,11 @@ func (s *mapInspectionEdits) globalUsers(w *editorWorkspaceState) map[int32][]st
 			}
 		}
 	}
-	files, _ := s.talkFiles(w)
+	files, err := s.talkFiles(w)
+	if err != nil {
+		scan.err = err
+		return scan
+	}
 	for _, name := range slices.Sorted(maps.Keys(files)) {
 		file, err := mod.ParseDialogue(name+".toml", files[name])
 		if err != nil {
@@ -198,7 +222,7 @@ func (s *mapInspectionEdits) globalUsers(w *editorWorkspaceState) map[int32][]st
 			}
 		}
 	}
-	return out
+	return scan
 }
 
 // eachTalkGlobal visits the number of each global a town talk's reply reads
@@ -282,8 +306,11 @@ func addGlobal(at *pageAt) error {
 	if len(d.Globals) >= mod.MaxGlobals {
 		return wordErr("editor.globals.err.full", mod.MaxGlobals)
 	}
+	if named.err != nil {
+		return named.err
+	}
 	for id := int32(mod.FirstGlobal); id <= mod.LastGlobal; id++ {
-		if _, taken := named[id]; taken || slices.ContainsFunc(d.Globals, func(g mod.Global) bool { return g.ID == id }) {
+		if _, taken := named.byID[id]; taken || slices.ContainsFunc(d.Globals, func(g mod.Global) bool { return g.ID == id }) {
 			continue
 		}
 		name := "global" + strconv.Itoa(int(id))

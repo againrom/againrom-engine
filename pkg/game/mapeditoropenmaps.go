@@ -353,19 +353,55 @@ func (s *mapInspectionEdits) carry(p *editorModDocument, pack editorPackageSpec)
 	s.carried++
 }
 
-// carriedOver is the workspace an undo or redo step recorded before the
-// project was carried restores: the step's own map, pages and labels, in the
-// project as it stands now with this map's mission row and drafts as the
-// step held them.
-func (s *mapInspectionEdits) carriedOver(step, departed *editorWorkspaceState) *editorWorkspaceState {
+// A step can edit any mission. Restore its fields on the current rows by ID.
+// A changed row list can return whole only if other tabs left it alone.
+func (p *editorModDocument) restoreMissions(step, left *editorModDocument) error {
+	if !slices.EqualFunc(step.Missions, left.Missions, func(a, b mod.Mission) bool { return shownID(a) == shownID(b) }) {
+		if !reflect.DeepEqual(p.Missions, left.Missions) {
+			return wordErr("editor.mod.err.history")
+		}
+		p.Missions, p.Selected, p.Loose = step.Missions, step.Selected, step.Loose
+		return nil
+	}
+	for i, row := range step.Missions {
+		was := left.Missions[i]
+		if reflect.DeepEqual(row, was) {
+			continue
+		}
+		id := shownID(row)
+		at := slices.IndexFunc(p.Missions, func(m mod.Mission) bool { return shownID(m) == id })
+		if at < 0 {
+			return wordErr("editor.mod.err.history")
+		}
+		now := reflect.ValueOf(&p.Missions[at]).Elem()
+		want, old := reflect.ValueOf(row), reflect.ValueOf(was)
+		for j := 0; j < now.NumField(); j++ {
+			field := now.Field(j)
+			if !field.CanSet() || reflect.DeepEqual(want.Field(j).Interface(), old.Field(j).Interface()) {
+				continue
+			}
+			if !reflect.DeepEqual(field.Interface(), old.Field(j).Interface()) {
+				return wordErr("editor.mod.err.history")
+			}
+			field.Set(want.Field(j))
+		}
+	}
+	return nil
+}
+
+// carriedOver restores the step's map, pages and labels in the current project.
+func (s *mapInspectionEdits) carriedOver(step, departed *editorWorkspaceState) (*editorWorkspaceState, error) {
 	now := s.project0()
 	if step == nil || step.Project == nil || now == nil {
-		return step
+		return step, nil
 	}
 	w := cloneWorkspace(step)
 	p := now.clone()
 	pack := s.workspace.Package
 	if departed != nil && departed.Project != nil {
+		if err := p.restoreMissions(w.Project, departed.Project); err != nil {
+			return nil, err
+		}
 		for _, k := range mod.ManifestKeys {
 			if k.Edit != mod.EditNone && k.Name != "id" && reflect.DeepEqual(k.Get(pack.Manifest), k.Get(departed.Package.Manifest)) {
 				k.Set(&pack.Manifest, k.Get(w.Package.Manifest))
@@ -404,20 +440,13 @@ func (s *mapInspectionEdits) carriedOver(step, departed *editorWorkspaceState) *
 	for _, name := range s.ownDraftNames(step.Project) {
 		p.Files[name] = bytes.Clone(step.Project.Files[name])
 	}
-	if row, ok := s.ownMission(step.Project); ok && row.RowID() != "" {
-		for i := range p.Missions {
-			if p.Missions[i].RowID() == row.RowID() {
-				p.Missions[i] = row
-			}
-		}
-	}
 	s.keepOtherDrafts(p, now)
 	w.Project = p
 	w.Package.ID, w.Package.Title, w.Package.Manifest = pack.ID, pack.Title, mod.CloneManifest(pack.Manifest)
 	if p.Selected >= 0 && p.Selected < len(p.Missions) {
 		w.Package = modPackageSpec(p.Missions[p.Selected], w.Package)
 	}
-	return w
+	return w, nil
 }
 
 // wholeStep is the workspace an undo or redo step that changes which map

@@ -438,7 +438,11 @@ func TestATownTalkReplyIsEditedInTheDialogueWindow(t *testing.T) {
 	if got := d.Nodes[0].Replies[0].Talk; got != want {
 		t.Fatalf("the reply reads back as %+v, want %+v", got, want)
 	}
-	if users := h.edits().globalUsers(h.edits().workspace)[1]; len(users) != 1 || !strings.Contains(users[0], "ford.toml") {
+	scan := h.edits().globalUsers(h.edits().workspace)
+	if scan.err != nil {
+		t.Fatal(scan.err)
+	}
+	if users := scan.byID[1]; len(users) != 1 || !strings.Contains(users[0], "ford.toml") {
 		t.Fatalf("the global's users are %q", users)
 	}
 	h.must("key", map[string]string{"name": "escape"})

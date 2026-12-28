@@ -422,7 +422,11 @@ func (s *mapInspectionEdits) travelWorkspace(undo bool) (*ui.InspectionDocument,
 		// A step that changes which map these edits hold comes back whole:
 		// its own map's part is no part of the map held now.
 		if sameSaveName(last.source, s.source) {
-			last.workspace = s.carriedOver(last.workspace, last.departed)
+			var err error
+			last.workspace, err = s.carriedOver(last.workspace, last.departed)
+			if err != nil {
+				return nil, err
+			}
 		} else {
 			last.workspace = s.wholeStep(last.workspace)
 		}

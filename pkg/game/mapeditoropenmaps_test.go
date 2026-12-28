@@ -137,6 +137,53 @@ func openMapsAnswer(t *testing.T, e *ui.MapEditor, n int) {
 	openMapsClick(e, r.Min.Add(image.Pt(r.Dx()/2, r.Dy()/2)))
 }
 
+func TestUndoNamedMissionAcrossTabs(t *testing.T) {
+	f, e := workspaceFixture(t)
+	builtCampaign(t, f)
+	e.SetWords(words.For(""))
+	e.Layout(1280, 800)
+	openMapsMod(t, e, 2)
+	if err := workspaceField(e, "package", 9, "2"); err != nil {
+		t.Fatal(err)
+	}
+	gold := func(key, value string) {
+		t.Helper()
+		if _, err := formHost(e).WriteModMission(key, []ui.ModField{{Key: "gold", Value: value}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	openMapsTab(t, e, 0)
+	a := formHost(e)
+	before := a.project0().Missions[1].Gold
+	gold("m2", "20")
+	openMapsTab(t, e, 1)
+	gold("m1", "30")
+	openMapsTab(t, e, 0)
+	check := func(second int) {
+		t.Helper()
+		p := a.project0()
+		if p.Selected != 0 || p.Missions[0].Gold != 30 || a.workspace.Package.Gold != 30 || p.Missions[1].Gold != second {
+			t.Fatalf("selected %d, gold %d/%d, package %d, want first selected with 30/%d", p.Selected, p.Missions[0].Gold, p.Missions[1].Gold, a.workspace.Package.Gold, second)
+		}
+	}
+	if _, err := a.Undo(); err != nil {
+		t.Fatal(err)
+	}
+	check(before)
+	if _, err := a.Redo(); err != nil {
+		t.Fatal(err)
+	}
+	check(20)
+	openMapsTab(t, e, 1)
+	gold("m2", "40")
+	openMapsTab(t, e, 0)
+	steps := len(a.undoWorkspace)
+	if _, err := a.Undo(); err == nil || len(a.undoWorkspace) != steps {
+		t.Fatal("a conflicting undo must refuse and keep the step")
+	}
+	check(40)
+}
+
 // Three maps of one mod stay open as tabs. Each keeps its view, its changes
 // and its undo history; Save writes the map shown and no other map's file; a
 // map already open is shown, never opened twice; closing a tab and leaving

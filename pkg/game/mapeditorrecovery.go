@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -168,12 +169,13 @@ func (x *MapInspector) dropRecovery() {
 }
 
 // recoveryFiles is the open work as the files of a mod, and the mod's id.
-// Nothing here refuses: a part that cannot take its own form goes in as the
-// editor holds it.
-func (s *mapInspectionEdits) recoveryFiles() (string, map[string][]byte) {
+// A gone file is left out; unread names other failed reads.
+func (s *mapInspectionEdits) recoveryFiles() (id string, files map[string][]byte, unread []string, err error) {
 	x, was := s.inspector, s.workspace
 	defer func() { s.workspace = was }()
-	if s.prepareWorkspace() != nil || s.workspace == nil {
+	if err := s.prepareWorkspace(); err != nil && x.mod != nil {
+		return "", nil, nil, err
+	} else if err != nil || s.workspace == nil {
 		s.workspace = &editorWorkspaceState{Pages: map[string][]byte{}, Package: editorPackageSpec{Kind: mod.MissionGuest, Manifest: defaultPackageManifest(x.installGame())}}
 	}
 	was = s.workspace
@@ -186,13 +188,27 @@ func (s *mapInspectionEdits) recoveryFiles() (string, map[string][]byte) {
 		w.Package.Title = w.Package.ID
 	}
 	w.Package.Manifest.ID, w.Package.Manifest.Title = w.Package.ID, w.Package.Title
-	files := map[string][]byte{}
+	files = map[string][]byte{}
 	if x.mod != nil {
-		if tree, err := mod.OpenTree(x.mod.dir); err == nil {
-			for _, rel := range x.mod.files {
-				if b, err := tree.ReadFile(rel); err == nil && rel != editorPackageRecord {
-					files[rel] = b
-				}
+		tree, err := mod.OpenTree(x.mod.dir)
+		if err != nil {
+			return "", nil, nil, err
+		}
+		// Some inventory drafts exist only in memory.
+		var view draftView
+		if w.Project != nil {
+			view = projectView(nil, w.Project.Files)
+		}
+		for _, rel := range x.mod.files {
+			if _, drafted := view.Draft(rel); drafted || rel == editorPackageRecord {
+				continue
+			}
+			b, err := tree.ReadFile(rel)
+			switch {
+			case err == nil:
+				files[rel] = b
+			case !errors.Is(err, fs.ErrNotExist):
+				unread = append(unread, rel)
 			}
 		}
 	}
@@ -286,7 +302,7 @@ func (s *mapInspectionEdits) recoveryFiles() (string, map[string][]byte) {
 		source = d.Manifest
 	} else if x.mod != nil && x.checkModID(x.mod.id) == nil {
 		files[mod.ManifestName] = bytes.Clone(x.mod.manifest)
-		return x.mod.id, files
+		return x.mod.id, files, unread, nil
 	}
 	manifest, err := w.Package.manifestBytes(source)
 	if err != nil {
@@ -297,7 +313,7 @@ func (s *mapInspectionEdits) recoveryFiles() (string, map[string][]byte) {
 		}
 	}
 	files[mod.ManifestName] = manifest
-	return w.Package.ID, files
+	return w.Package.ID, files, unread, nil
 }
 
 // recoveryMap is the open map's bytes: the save form, or the bytes the

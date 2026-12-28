@@ -93,8 +93,8 @@ func TestSaveModKeepsManifestAPI(t *testing.T) {
 			set("title", "New")
 			want := strings.Replace(src, `"Old"`, `"New"`, 1)
 			s := x.modHost().(*mapInspectionEdits)
-			if _, files := s.recoveryFiles(); string(files[mod.ManifestName]) != want {
-				t.Fatalf("recovery manifest:\n%s", files[mod.ManifestName])
+			if _, files, _, err := s.recoveryFiles(); err != nil || string(files[mod.ManifestName]) != want {
+				t.Fatalf("recovery manifest: %v\n%s", err, files[mod.ManifestName])
 			}
 			set("save", "")
 			got, err := os.ReadFile(filepath.Join(dir, mod.ManifestName))
@@ -111,8 +111,8 @@ func TestSaveModKeepsManifestAPI(t *testing.T) {
 					t.Fatalf("saved settings: %+v, %v", settings, err)
 				}
 				s.workspace.Package.Title = "\xff"
-				if _, files := s.recoveryFiles(); string(files[mod.ManifestName]) != want {
-					t.Fatalf("recovery after a refused title:\n%s", files[mod.ManifestName])
+				if _, files, _, err := s.recoveryFiles(); err != nil || string(files[mod.ManifestName]) != want {
+					t.Fatalf("recovery after a refused title: %v\n%s", err, files[mod.ManifestName])
 				}
 			}
 		})

@@ -73,7 +73,9 @@ func (e *Editor) shiftRecordKeys(ed edit) map[int]recordIdentity {
 		if at >= p.off+len(p.removed) {
 			at += delta[i+1]
 		} else {
-			if len(p.inserted) == 0 {
+			// A resize clears the overlay before pasting. Old cell offsets can
+			// land in a later section or past the end of the new map.
+			if len(p.inserted) == 0 || identity.cell && len(p.inserted) != len(p.removed) {
 				continue
 			}
 			if p.relocated != nil {

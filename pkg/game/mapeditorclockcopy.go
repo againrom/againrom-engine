@@ -124,9 +124,12 @@ func (s *mapInspectionEdits) stageRecovery() (recoveryJob, error) {
 	if x.recovery == "" {
 		x.recovery = filepath.Join(folder, editorRecoveryFolder, fmt.Sprintf("%s-%d", time.Now().Format("20060102-150405"), os.Getpid()))
 	}
-	id, files := s.recoveryFiles()
+	id, files, unread, err := s.recoveryFiles()
+	if err != nil {
+		return recoveryJob{}, err
+	}
 	j := recoveryJob{run: x.recovery, folder: filepath.Join(x.recovery, id), files: files, grant: grant}
-	j.gone = x.copies.lay(id, files)
+	j.gone = x.copies.lay(id, files, unread...)
 	j.record = recoveryRecord{Open: j.folder, Written: time.Now()}
 	if x.mod != nil {
 		j.record.Target = x.mod.dir
@@ -145,13 +148,16 @@ func (s *mapInspectionEdits) stageRecovery() (recoveryJob, error) {
 }
 
 // lay notes files as written in the copy folder id and answers those of an
-// earlier copy there that files lacks, by names as the host compares them.
-func (c *recoveryState) lay(id string, files map[string][]byte) (gone []string) {
+// earlier copy there that files and unread lack, by host name comparison.
+func (c *recoveryState) lay(id string, files map[string][]byte, unread ...string) (gone []string) {
 	if c.laid == nil {
 		c.laid = map[string]bool{}
 	}
 	held := map[string]bool{}
 	for name := range files {
+		held[namefold.Host(name)] = true
+	}
+	for _, name := range unread {
 		held[namefold.Host(name)] = true
 	}
 	for at := range c.laid {

@@ -3,6 +3,7 @@ package game
 import (
 	"bytes"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -569,5 +570,44 @@ func TestMapOnlySaveKeepsEachOutsideVersionOfAnUnchangedMap(t *testing.T) {
 	}
 	if !keptFirst || !keptSecond {
 		t.Fatalf("outside edits lost after two saves, copies %v", copies)
+	}
+}
+
+func TestRecoveryCopyKeepsAnUnreadableModFileAndDropsAGoneOne(t *testing.T) {
+	s, dir := keptMod(t, insideMap(t, true))
+	const name = "maps/second.almx"
+	disk := filepath.Join(dir, filepath.FromSlash(name))
+	folder, err := s.writeRecovery()
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := filepath.Join(folder, filepath.FromSlash(name))
+	want, err := os.ReadFile(kept)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest := filepath.Join(folder, mod.ManifestName)
+	for _, gone := range []bool{false, true} {
+		if err := os.Remove(disk); err != nil {
+			t.Fatal(err)
+		}
+		if !gone {
+			if err := os.Mkdir(disk, 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.Remove(manifest); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.writeRecovery(); err != nil {
+			t.Fatalf("file gone %v: %v", gone, err)
+		}
+		if _, err := os.Stat(manifest); err != nil {
+			t.Fatalf("file gone %v: the rest is not copied: %v", gone, err)
+		}
+		got, err := os.ReadFile(kept)
+		if gone && !errors.Is(err, fs.ErrNotExist) || !gone && !bytes.Equal(got, want) {
+			t.Fatalf("file gone %v: the copy holds %q, %v", gone, got, err)
+		}
 	}
 }
