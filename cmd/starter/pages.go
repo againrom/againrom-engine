@@ -447,7 +447,7 @@ func (p *paper) notice(text []string) {
 	var said []note
 	for i, s := range text {
 		l := lookInk
-		if i == 0 && a.statusBad {
+		if i == 0 && (len(a.failures) > 0 || a.statusBad) {
 			l = lookAlarm
 		}
 		said = append(said, note{s, l})

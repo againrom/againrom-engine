@@ -44,6 +44,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In town talks, repeating an answer can now unlock another reply on the same page.
 - [BASE] Multiplayer lets you choose when several new characters appear and warns if the address could not be saved. Sending chat no longer hides a completed map download.
 - [BASE] Retrying Game Options keeps the chosen tooltip delay. Ctrl+O preserves menu edits, and repeated formation and autohealing shortcuts count in multiplayer. Timed autosave pauses if settings cannot be read. The Hall of Fame names the file it cannot read or write.
+- [BASE] The starter keeps every crash report until you close it, and forgets a check of the game that no longer fits the chosen mods. A mission without a window starts with the chosen skill.
 
 ### For map makers and modders
 
@@ -63,6 +64,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] An assistant can save with the cursor in an unchanged field, including after switching missions on the World map. A rejected edit leaves the previous text in place.
 - [BASE] The editor's World map now follows the starting hero's class and sex. When routes differ, it lists each route by hero and previews the first one.
 - [BASE] Copying maps between mods brings along speakers named in messages and asks before replacing a different portrait. The editor keeps commas and spaces in setting choices and labels new campaign missions correctly.
+- [BASE] `savtool set` writes only to a new file and refuses numbers that do not fit.
 
 ## 0.182.0
 

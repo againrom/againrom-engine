@@ -7,6 +7,7 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -224,9 +225,9 @@ type app struct {
 	statusBad bool
 	saveErr   error // the last settings write that failed, until one succeeds
 	output    []string
-	// report is the crash report of the program that ended last, when the
-	// output box names one.
-	report string
+	// Each failed program keeps its own notice until dismissed, even during
+	// a content check.
+	failures []programFailure
 
 	front frontState
 	held  held
@@ -252,6 +253,11 @@ type app struct {
 	folderDialogResults chan folderDialogResult
 	dirty               bool
 	closing             bool
+}
+
+type programFailure struct {
+	line, report string
+	openErr      error
 }
 
 type result struct {
@@ -401,7 +407,7 @@ func (a *app) fail(id captionID, args ...any) {
 
 // printed puts the lines of a program into the output box.
 func (a *app) printed(lines []string) {
-	a.output, a.outputWords, a.report = lines, nil, ""
+	a.output, a.outputWords = lines, nil
 }
 
 func (a *app) say(id captionID, args []any, bad bool) {
@@ -443,6 +449,7 @@ func (a *app) selfDir() string { return filepath.Dir(a.selfPath) }
 
 func (a *app) rescan() {
 	previous := a.declared[a.selMod].list
+	oldScan, oldSettings := a.scan, a.declared
 	dir := a.s.modsDir(a.selfDir())
 	if dir != a.scanDir {
 		a.selMission, a.selMissionMod = 0, ""
@@ -453,6 +460,23 @@ func (a *app) rescan() {
 	a.missions = map[string]declaredMissions{}
 	a.dirty = true
 	a.splitSharedMods(&a.s)
+	if a.view == viewCheck && a.checkCmd != "" {
+		b, _ := a.gameBase(a.tab)
+		cmd, err := a.command(b)
+		changed := err != nil || cmd != a.checkCmd
+		for _, id := range a.s.Mods[a.gameIndex(b)].active() {
+			match := func(e mod.Entry) bool { return e.Folder == id }
+			i, j := slices.IndexFunc(oldScan, match), slices.IndexFunc(a.scan, match)
+			if i < 0 || j < 0 || !reflect.DeepEqual(oldScan[i], a.scan[j]) || !reflect.DeepEqual(oldSettings[id], a.declared[id]) {
+				changed = true
+				break
+			}
+		}
+		if changed {
+			a.back()
+			a.ok(cModsFound, len(a.scan), dir)
+		}
+	}
 	if a.focus < fSetting0 {
 		return
 	}
@@ -894,6 +918,12 @@ func (a *app) apply(act action) {
 		return
 	}
 	defer a.keep()
+	if len(a.failures) > 0 && (act.kind == aCloseNote || act.kind == aBack || act.kind == aFrontSettings && a.failures[0].report == "") {
+		a.failures = a.failures[1:]
+		if act.kind == aCloseNote {
+			return
+		}
+	}
 	if a.stepOption(act.kind) {
 		return
 	}
@@ -1003,6 +1033,15 @@ func (a *app) setView(v viewKind) {
 // show shows the page v and drops the focus, which may sit on a field v does not
 // show.
 func (a *app) show(v viewKind) {
+	if a.view == viewCheck && v != viewCheck {
+		a.checkProbe++
+		a.checkCmd = ""
+		switch a.said.id {
+		case cRunningCheck, cCheckPassed, cCheckFailed, cCannotCheck:
+			a.status, a.statusBad, a.front.told = "", false, false
+			a.printed(nil)
+		}
+	}
 	a.front.asked, a.front.noted, a.front.hot, a.front.at = false, true, action{}, image.Pt(-1, -1)
 	a.view, a.focus, a.sure, a.dirty = v, fNone, action{}, true
 	a.endPress()
@@ -1381,22 +1420,21 @@ func (a *app) gameFailed(line string) { a.results <- result{kind: "failed", outp
 // report, names the file under the status line and offers its folder.
 func (a *app) showFailure(output string) {
 	line, report, _ := strings.Cut(output, "\n")
-	a.fail(cGameFailed, line)
-	a.report = report
-	if report != "" {
-		a.tell(func() []string { return []string{a.t(cCrashReport, filepath.Base(report)), filepath.Dir(report)} })
-	}
+	a.failures = append(a.failures, programFailure{line: line, report: report})
+	a.dirty = true
 }
 
 func (a *app) openReportFolder() {
-	if err := launch.OpenFolder(a.goos, filepath.Dir(a.report)); err != nil {
-		a.fail(cCannotStart, filepath.Dir(a.report), err)
+	if len(a.failures) > 0 && a.failures[0].report != "" {
+		f := &a.failures[0]
+		f.openErr = launch.OpenFolder(a.goos, filepath.Dir(f.report))
 	}
 }
 
 // check asks the game to look at the shown game's folder and mods.
 func (a *app) check() {
 	a.checkProbe++
+	a.checkCmd = ""
 	probe := a.checkProbe
 	b, _ := a.gameBase(a.tab)
 	a.printed(nil)

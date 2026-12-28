@@ -3,6 +3,7 @@ package main
 import (
 	"image"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -206,12 +207,24 @@ func gameOf(info installinfo.Info) int {
 // message is what a page tells in full: a refusal, a failed program or
 // a selected folder that is no install, with the lines that go with it.
 func (a *app) message() []string {
+	if len(a.failures) > 0 {
+		f := a.failures[0]
+		lines := []string{a.t(cGameFailed, f.line)}
+		if f.report != "" {
+			dir := filepath.Dir(f.report)
+			lines = append(lines, a.t(cCrashReport, filepath.Base(f.report)), dir)
+			if f.openErr != nil {
+				lines = append(lines, a.t(cCannotStart, dir, f.openErr))
+			}
+		}
+		return lines
+	}
 	root, ok := a.selectedRoot()
 	lost := ok && !a.infos[root].Valid() && len(a.output) > 0 && a.view == viewFront
-	if a.view == viewCheck && a.report == "" {
+	if a.view == viewCheck {
 		return nil // the page itself shows it
 	}
-	if a.front.noted || !a.statusBad && a.report == "" && !lost {
+	if a.front.noted || !a.statusBad && !lost {
 		return nil
 	}
 	var out []string
@@ -385,7 +398,7 @@ func (p *paper) message(note []string) bool {
 		most = (area.Dy()-60)/pitch + 1
 		for n, s := range note {
 			w := try.word
-			if n == 0 && a.statusBad {
+			if n == 0 && (len(a.failures) > 0 || a.statusBad) {
 				w.look = lookBad
 			}
 			for _, line := range wrap(s, w, float64(area.Dx()-28)) {
@@ -414,7 +427,7 @@ func (p *paper) message(note []string) bool {
 
 // remedy is what can be done about a message beside putting it away.
 func (a *app) remedy() (captionID, action) {
-	if a.report != "" {
+	if len(a.failures) > 0 && a.failures[0].report != "" {
 		return cOpenFolder, action{kind: aOpenReport}
 	}
 	return cGameFolders, action{kind: aFrontSettings}
@@ -622,7 +635,7 @@ func (a *app) step(by int) {
 // takeFolder adds and selects.
 func (a *app) takeFolder(text string) {
 	want := a.front.want
-	a.report, a.front.want = "", 0
+	a.front.want = 0
 	path, err := a.folderFit(text)
 	if err != nil {
 		a.printed(nil)

@@ -333,7 +333,10 @@ func runSyntheticStage(scenario game.HeadlessScenario, stdout, stderr io.Writer)
 	return game.RunPlayScenario(play, scenario, stdout, stderr)
 }
 
-func runMissionStage(root string, scenario game.HeadlessScenario, stdout, stderr io.Writer) error {
+func runMissionStage(root string, o options, scenario game.HeadlessScenario, stdout, stderr io.Writer) error {
+	if err := o.applyPartySkill(); err != nil {
+		return err
+	}
 	archives, err := game.OpenArchives(root)
 	if err != nil {
 		return err
@@ -622,18 +625,23 @@ func frontEnd(root string, o options, preferences game.OptionsStore) (*game.Fron
 	return modFrontEnd(root, o, preferences, mod.FileData{})
 }
 
-// modFrontEnd is frontEnd with the install files the mods carry served in
-// place of the install's own.
-func modFrontEnd(root string, o options, preferences game.OptionsStore, files mod.FileData) (*game.FrontEnd, error) {
+func (o options) applyPartySkill() error {
 	// -skill, BEFORE game.NewFrontEnd: NewFrontEnd calls LoadDefinitions, which
 	// resolves the party's starting weapon against whatever game.PartySkillSlot
 	// answers AT THAT MOMENT (table.go's own resolveStartingWeapon). Setting it
 	// after NewFrontEnd has returned would reach a hero already built and
 	// change nothing.
-	if o.skill != skillNone {
-		if err := game.SetPartySkill(o.skill); err != nil {
-			return nil, err
-		}
+	if o.skill == skillNone {
+		return nil
+	}
+	return game.SetPartySkill(o.skill)
+}
+
+// modFrontEnd is frontEnd with the install files the mods carry served in
+// place of the install's own.
+func modFrontEnd(root string, o options, preferences game.OptionsStore, files mod.FileData) (*game.FrontEnd, error) {
+	if err := o.applyPartySkill(); err != nil {
+		return nil, err
 	}
 	// Resolve local preferences before opening any audio device. Each explicit
 	// flag overrides only its own value, including true and 100. Launching
@@ -890,7 +898,7 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 	// load assets nothing in the run reads and would make a play scenario fail
 	// on an install whose menu graphics are the only thing wrong with it.
 	if missionStage && len(mods) == 0 {
-		if err := runMissionStage(root, scenario, stdout, stderr); err != nil {
+		if err := runMissionStage(root, o, scenario, stdout, stderr); err != nil {
 			fmt.Fprintln(stderr, "againrom: headless:", err)
 			return 1
 		}

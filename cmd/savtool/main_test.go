@@ -226,10 +226,26 @@ func TestSetWritesOutOfPlaceAndOnlyWhereTold(t *testing.T) {
 	if len(b) != len(in) {
 		t.Fatalf("the file changed length: %d -> %d", len(in), len(b))
 	}
+	targets := []string{path, outPath}
+	alias := filepath.Join(filepath.Dir(path), "alias.sav")
+	if err := os.Link(path, alias); err == nil {
+		targets = append(targets, alias)
+	}
+	for _, target := range targets {
+		if err := run([]string{"set", "-out", target, "-money", "123", path}, &out); err == nil {
+			t.Fatalf("accepted existing destination %s", target)
+		}
+	}
+	for file, want := range map[string][]byte{path: in, outPath: b} {
+		if got, err := os.ReadFile(file); err != nil || !bytes.Equal(got, want) {
+			t.Fatalf("existing save %s changed: %v", file, err)
+		}
+	}
 }
 
 func TestRunRefusesWhatItCannotDo(t *testing.T) {
 	path := write(t, "game0000.sav", synthetic())
+	dest := filepath.Join(filepath.Dir(path), "bad.sav")
 	for _, args := range [][]string{
 		nil,
 		{"nonsense", path},
@@ -239,16 +255,30 @@ func TestRunRefusesWhatItCannotDo(t *testing.T) {
 		{"objects", "-class", "Unit", path},
 		{"verify"},
 		{"set", path}, // no -out
-		{"set", "-out", "x", "-actor", "1:2", path},         // too few fields
-		{"set", "-out", "x", "-actor", "1:2:3:4:5:6", path}, // too many
-		{"set", "-out", "x", "-latch", "1:x", path},         // not a number
-		{"set", "-out", "x", "-diplomacy", "1:-2:3", path},
-		{"set", "-out", "x", "-outcome", "9", path},
+		{"set", "-out", dest, "-actor", "1:2", path},         // too few fields
+		{"set", "-out", dest, "-actor", "1:2:3:4:5:6", path}, // too many
+		{"set", "-out", dest, "-latch", "1:x", path},         // not a number
+		{"set", "-out", dest, "-diplomacy", "1:-2:3", path},
+		{"set", "-out", dest, "-outcome", "9", path},
+		{"set", "-out", dest, "-money", "4294967296", path},
+		{"set", "-out", dest, "-mission", "4294967296", path},
+		{"set", "-out", dest, "-outcome", "257", path},
+		{"set", "-out", dest, "-outcome", "-1", path},
+		{"set", "-out", dest, "-actor", "0:10:12:9", path},
+		{"set", "-out", dest, "-actor", "0:10:12:256:0", path},
+		{"set", "-out", dest, "-actor", "0:10:12:0:256", path},
+		{"set", "-out", dest, "-latch", "0:256", path},
+		{"set", "-out", dest, "-diplomacy", "0:1:256", path},
+		{"set", "-out", dest, "-block", "0:256:1", path},
+		{"set", "-out", dest, "-block", "0:1:256", path},
 		{"info", filepath.Join(t.TempDir(), "absent.sav")},
 	} {
 		var out bytes.Buffer
 		if err := run(args, &out); err == nil {
 			t.Fatalf("%v was accepted", args)
+		}
+		if _, err := os.Stat(dest); !os.IsNotExist(err) {
+			t.Fatalf("%v left output: %v", args, err)
 		}
 	}
 }

@@ -35,6 +35,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -464,12 +465,12 @@ func verify(out io.Writer, paths []string) error {
 func set(out io.Writer, args []string) error {
 	fs := flag.NewFlagSet("set", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	outPath := fs.String("out", "", "where to write the result (required; never in place)")
+	outPath := fs.String("out", "", "new file for the result (required)")
 	player := fs.Int("player", 0, "which roster slot the -money and -outcome edits name")
-	money := fs.Int64("money", -1, "set that player's purse")
-	outcome := fs.Int("outcome", -1, "set that player's mission-outcome latch: 0 in progress, 1 complete, 2 failed")
+	money := fs.Uint64("money", 0, "set that player's purse")
+	outcome := fs.Uint64("outcome", 0, "set that player's mission-outcome latch: 0 in progress, 1 complete, 2 failed")
 	label := fs.String("label", "", "set the save's slot text")
-	mission := fs.Int("mission", -1, "set the campaign mission number")
+	mission := fs.Uint64("mission", 0, "set the campaign mission number")
 	actor := fs.String("actor", "", "move an actor: INDEX:COL:ROW[:FINEX:FINEY]")
 	latch := fs.String("latch", "", "set a fire-once trigger latch: INDEX:VALUE")
 	diplo := fs.String("diplomacy", "", "set a diplomacy entry: A:B:VALUE")
@@ -483,16 +484,27 @@ func set(out io.Writer, args []string) error {
 	if *outPath == "" {
 		return fmt.Errorf("set requires -out: it never writes in place")
 	}
+	given := make(map[string]bool)
+	fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
+	if *money > math.MaxUint32 {
+		return fmt.Errorf("-money %d exceeds %d", *money, uint64(math.MaxUint32))
+	}
+	if *mission > math.MaxUint32 {
+		return fmt.Errorf("-mission %d exceeds %d", *mission, uint64(math.MaxUint32))
+	}
+	if *outcome > math.MaxUint8 {
+		return fmt.Errorf("-outcome %d must be 0, 1 or 2", *outcome)
+	}
 	f, err := open(fs.Arg(0))
 	if err != nil {
 		return err
 	}
-	if *money >= 0 {
+	if given["money"] {
 		if err := f.SetMoney(*player, uint32(*money)); err != nil {
 			return err
 		}
 	}
-	if *outcome >= 0 {
+	if given["outcome"] {
 		if err := f.SetOutcome(*player, uint8(*outcome)); err != nil {
 			return err
 		}
@@ -502,15 +514,18 @@ func set(out io.Writer, args []string) error {
 			return err
 		}
 	}
-	if *mission >= 0 {
+	if given["mission"] {
 		f.SetMission(uint32(*mission))
 	}
-	if *actor != "" {
+	if given["actor"] {
 		n, err := fields(*actor, 3, 5)
 		if err != nil {
 			return fmt.Errorf("-actor: %w", err)
 		}
 		fx, fy := 0x80, 0x80
+		if len(n) == 4 {
+			return fmt.Errorf("-actor needs both fine coordinates or neither")
+		}
 		if len(n) == 5 {
 			fx, fy = n[3], n[4]
 		}
@@ -518,7 +533,7 @@ func set(out io.Writer, args []string) error {
 			return err
 		}
 	}
-	if *latch != "" {
+	if given["latch"] {
 		n, err := fields(*latch, 2, 2)
 		if err != nil {
 			return fmt.Errorf("-latch: %w", err)
@@ -527,7 +542,7 @@ func set(out io.Writer, args []string) error {
 			return err
 		}
 	}
-	if *diplo != "" {
+	if given["diplomacy"] {
 		n, err := fields(*diplo, 3, 3)
 		if err != nil {
 			return fmt.Errorf("-diplomacy: %w", err)
@@ -536,7 +551,7 @@ func set(out io.Writer, args []string) error {
 			return err
 		}
 	}
-	if *block != "" {
+	if given["block"] {
 		n, err := fields(*block, 3, 3)
 		if err != nil {
 			return fmt.Errorf("-block: %w", err)
@@ -546,7 +561,19 @@ func set(out io.Writer, args []string) error {
 		}
 	}
 	b := f.Marshal()
-	if err := os.WriteFile(*outPath, b, 0o644); err != nil {
+	dst, err := os.OpenFile(*outPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if err != nil {
+		if os.IsExist(err) {
+			return fmt.Errorf("-out requires a new file: %w", err)
+		}
+		return err
+	}
+	_, err = dst.Write(b)
+	if closeErr := dst.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		_ = os.Remove(*outPath)
 		return err
 	}
 	fmt.Fprintf(out, "wrote %s: %d bytes\n", *outPath, len(b))
@@ -569,6 +596,9 @@ func fields(s string, lo, hi int) ([]int, error) {
 		}
 		if v < 0 {
 			return nil, fmt.Errorf("%q: %d is negative", s, v)
+		}
+		if i > 0 && v > math.MaxUint8 {
+			return nil, fmt.Errorf("%q: field %d exceeds %d", s, i+1, math.MaxUint8)
 		}
 		out[i] = v
 	}

@@ -735,6 +735,17 @@ func TestAMissionScenarioTakesTheMissionRouteAndNotTheFrontEnd(t *testing.T) {
 			}
 		})
 	}
+
+	before := game.PartySkillSlot()
+	t.Cleanup(func() { _ = game.SetPartySkill(before) })
+	root := writeInstall(t, installOptions{archiveMaps: []string{"10.alm"}, withShootWeapon: true})
+	var out, errOut bytes.Buffer
+	if code := run([]string{"-assets", root, "--headless", mission, "-skill", "shooting"}, noEnv, &out, &errOut); code != 0 {
+		t.Fatalf("mission exit %d: %s", code, errOut.String())
+	}
+	if got := game.PartySkillSlot(); got != data.SkillShoot {
+		t.Fatalf("mission selected skill %d, want shooting", got)
+	}
 }
 
 // TestMarkerFlag covers the one flag this command owns beyond the asset root

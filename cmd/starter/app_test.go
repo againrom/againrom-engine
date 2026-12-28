@@ -415,13 +415,14 @@ func TestPlayStartsTheGameWithTheExactArgumentList(t *testing.T) {
 	if a.closing || a.statusBad {
 		t.Fatalf("closing=%v status %q", a.closing, a.status)
 	}
-	// A game that ends with an error says so in the status line.
+	// A game that ends with an error shows the failure in a notice.
 	r.fakes.failLine = "againrom: no picture"
 	a.play()
 	a.poll()
-	if !a.statusBad || a.status != "the program ended with an error: againrom: no picture" {
-		t.Fatalf("status %q bad=%v", a.status, a.statusBad)
+	if msg := a.message(); len(msg) != 1 || msg[0] != "the program ended with an error: againrom: no picture" {
+		t.Fatalf("failure notice %q", msg)
 	}
+	a.escape()
 	r.fakes.failLine = ""
 	a.s.CloseOnPlay = true
 	a.play()
@@ -519,6 +520,56 @@ func TestCheckRunsTheGameWithCheckAndShowsItsOutput(t *testing.T) {
 	a.poll()
 	if a.status != refusal || len(a.output) != 0 {
 		t.Fatal("late result replaced a refusal", a.status, a.output)
+	}
+}
+
+func TestCheckStaysOnItsPageAndKeepsCrashReports(t *testing.T) {
+	r := newRig(t, "[starter]\nlast-base = en\n[bases]\nen = {root}\n")
+	mods := filepath.Join(r.dir, "mods")
+	writeModFolder(t, mods, "alpha", goodMod("alpha"))
+	a := r.app()
+	var finish func()
+	a.deps.async = func(fn func()) { finish = fn }
+	do(t, a, action{kind: aCheck})
+	a.escape()
+	do(t, a, action{aToggleMod, 0})
+	finish()
+	a.poll()
+	if !a.s.modEnabled(0, "alpha") || containsText(a, a.t(cCheckPassed)) || len(a.output) != 0 {
+		t.Fatalf("old check on changed list: %q %q", texts(a), a.output)
+	}
+
+	do(t, a, action{kind: aCheck})
+	writeModFolder(t, mods, "alpha", "id = nope\n")
+	a.rescan()
+	finish()
+	a.poll()
+	if a.view != viewMods || containsText(a, a.t(cCheckPassed)) || len(a.output) != 0 {
+		t.Fatalf("old check after rescan: %q %q", texts(a), a.output)
+	}
+
+	writeModFolder(t, mods, "alpha", goodMod("alpha"))
+	a.rescan()
+	for _, crashFirst := range []bool{true, false} {
+		do(t, a, action{kind: aCheck})
+		writeModFolder(t, mods, "beta", goodMod("beta"))
+		a.rescan()
+		if !crashFirst {
+			finish()
+		}
+		a.gameFailed("exit status 2\n" + filepath.Join(r.dir, "crash.txt"))
+		if crashFirst {
+			finish()
+		}
+		a.poll()
+		if _, act := a.remedy(); act.kind != aOpenReport || !strings.Contains(strings.Join(a.message(), " "), "crash.txt") {
+			t.Fatalf("missing crash report: %q", a.message())
+		}
+		a.escape()
+		if !containsText(a, a.t(cCheckPassed)) || !containsText(a, "line one") {
+			t.Fatalf("lost check result: %q", texts(a))
+		}
+		a.escape()
 	}
 }
 
