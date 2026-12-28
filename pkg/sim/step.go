@@ -506,6 +506,10 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 		obs = &castObs{}
 	}
 	clear(w.ruleCalls[:])
+	if len(w.handSets) != 0 && w.handRule != nil && w.rules.Listens(ruleWeapon) {
+		w.beginWeaponTurn(cmds)
+		defer func() { w.weaponTurn = nil }()
+	}
 	w.beginTurnSubTick()
 	defer w.endTurnSubTick()
 	w.movers = slices.Clone(w.movers)

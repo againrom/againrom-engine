@@ -623,8 +623,15 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		}
 	} else {
 		ti = indexOfEntity(w.entities, e.AttackTarget)
-		// A loaded order on a vetoed victim ends here, and so does an attack on
-		// a hidden one.
+		if w.weaponTurn != nil && ti >= 0 && e.atLoadTurn() && !e.HasPendingAttackTarget {
+			standing := !e.HasTarget && e.Transit == 0 && !e.Turning() && !w.motionActive(e.ID)
+			if e.PursuitIdle || standing && w.closedOn(i, ti) || w.targetVetoed(i, ti) {
+				if w.weaponForAttack(i, ti, true) {
+					return
+				}
+				e = &w.entities[i]
+			}
+		}
 		if ti >= 0 && (!w.entities[ti].OffMap || e.swingBegun()) && (e.swingBegun() || !w.invisibleToActor(i, ti) && !w.targetVetoed(i, ti)) {
 			position, closed, valid = w.entities[ti], w.closedOn(i, ti), true
 			victimOwner = position.Owner
@@ -1126,11 +1133,13 @@ const flyerBlowAttackType = 5
 // refused, as its type is unknown (R2-ENGINE-1605: the writers of the
 // attacker's type byte are unread, Medium).
 func (w *World) refusesFlyerBlow(ai int, t Entity) bool {
-	a := w.entities[ai]
+	return refusesFlyerWeapon(w.entities[ai], t, w.equipment[ai][slotWeapon])
+}
+
+func refusesFlyerWeapon(a, t Entity, weapon ItemInstance) bool {
 	if !a.Humanoid || isMage(a) || t.Domain != DomainAir {
 		return false
 	}
-	weapon := w.equipment[ai][slotWeapon]
 	if weapon.Empty() {
 		return true
 	}

@@ -1988,7 +1988,9 @@ type World struct {
 	equipmentDisplacement EquipmentDisplacementRule
 	// handRule reads the item tables for the hand sets; bound like the two
 	// above, it is not state.
-	handRule HandRule
+	handRule   HandRule
+	handCombat HandCombat
+	weaponTurn *weaponTurn
 	// fallHeld keeps clearFelled off a candidate that may be dropped; the
 	// caller fells the unit after it commits.
 	fallHeld      bool

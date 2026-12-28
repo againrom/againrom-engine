@@ -175,14 +175,17 @@ func (e Entity) RequestedAttackTarget() (EntityID, AttackTargetKind, bool) {
 	return e.AttackTarget, e.AttackTargetKind, e.HasAttackTarget
 }
 
-func (w *World) pendingAttackValid(i int) bool {
+func (w *World) pendingAttackValid(i int, waiting bool) bool {
 	e := w.entities[i]
 	if e.PendingAttackTargetKind == AttackTargetStructure {
 		at := indexOfStructure(w.structures, StructureID(e.PendingAttackTarget))
 		return at >= 0 && w.structures[at].physicalTarget()
 	}
 	at := indexOfEntity(w.entities, e.PendingAttackTarget)
-	return at >= 0 && at != i && !w.entities[at].OffMap && !w.invisibleToActor(i, at) && !w.targetVetoed(i, at)
+	if at < 0 || at == i || w.entities[at].OffMap || w.invisibleToActor(i, at) {
+		return false
+	}
+	return waiting || !w.attackVeto(i, at, false)
 }
 
 func (w *World) takePendingAttack(i int) {
@@ -190,11 +193,15 @@ func (w *World) takePendingAttack(i int) {
 	if !e.HasPendingAttackTarget || e.PendingOrder.Stored || !e.Alive() || e.OffMap {
 		return
 	}
-	if !w.pendingAttackValid(i) {
+	waiting := false
+	if w.weaponTurn != nil && e.PendingAttackTargetKind == AttackTargetUnit && !w.mayDrawWeapon(i) {
+		_, waiting = w.handRow(e.ID)
+	}
+	if !w.pendingAttackValid(i, waiting) {
 		e.clearPendingAttack()
 		return
 	}
-	if !e.atLoadTurn() {
+	if waiting || !e.atLoadTurn() {
 		return
 	}
 	w.copyQueuedVictim(i, e.PendingAttackTarget, e.PendingAttackTargetKind)

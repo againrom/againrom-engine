@@ -330,6 +330,26 @@ func TestTrainingAdmissionLimitsAndPrecedence(t *testing.T) {
 		}
 		t.Logf("killxp for %d recipients used %d steps", len(party), steps)
 	}
+	hands, err := load(`def on_weapon(e):
+    if e.phase == "attack" and not e.current.allowed and e.first.reach < e.distance:
+        if e.second.ready and e.second.allowed and e.second.reach >= e.distance:
+            return 2
+`, Options{Report: func(s string) { t.Error(s) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	choice := rules.Event{WeaponPhase: "attack", Distance: 3, Sets: [2]rules.HandSet{{Reach: 1}, {Reach: 5, Ready: true, Allowed: true}}}
+	weapon := hands.Rules.Decision(rules.Weapon)
+	if weapon.Decide(choice, false) != 2 {
+		t.Fatal("attack choice")
+	}
+	choice.WeaponPhase = "idle"
+	if weapon.Decide(choice, false) != 0 {
+		t.Fatal("idle choice")
+	}
+	if _, err := load("def on_weapon(e): return e.second.can_hit\n", Options{}); err == nil {
+		t.Fatal("unknown set field")
+	}
 	const outside = "only in an event of a mission"
 	for _, script := range []string{"ui.float_text(0, 'x')\n", "def init(game, settings): ui.float_text(0, 'x')\n"} {
 		if _, err := load(script, Options{}); err == nil || !strings.Contains(err.Error(), outside) {

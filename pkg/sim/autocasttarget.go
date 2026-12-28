@@ -17,6 +17,10 @@ func (w *World) autoChoiceSees(ci, ti int, s *autoChoiceSight) bool {
 	if c := w.entities[ci]; w.holdsOrderedVictim(c) && c.AttackTargetKind == AttackTargetUnit && c.AttackTarget == w.entities[ti].ID && !w.invisibleToActor(ci, ti) {
 		return true
 	}
+	return w.choiceSightSees(ci, ti, s)
+}
+
+func (w *World) choiceSightSees(ci, ti int, s *autoChoiceSight) bool {
 	if b := w.walk.castBudget; b != nil {
 		s = &b.sight
 	}

@@ -960,32 +960,44 @@ hero has a set.
 
 ```python
 def on_weapon(e):
-    if e.distance <= 2 and e.first.ready:
-        return 1
-    if e.distance >= 5 and e.second.ready:
-        return 2
+    if e.phase == "attack" and not e.current.allowed:
+        if e.second.ready and e.second.allowed:
+            return 2
+    return None
 ```
+
+Record a sword as I and a bow as II. With this rule, order an attack on a
+flyer. The fighter can draw the bow before the sword would cost him the
+order. A nearer enemy on the ground does not replace the flyer in the question.
 
 | `e` | Value |
 |---|---|
+| `e.phase` | `"attack"` for a specific enemy or `"idle"` for the nearest visible enemy of a free fighter |
 | `e.settings.name` | A setting of this mod |
-| `e.hero`, `e.enemy` | `id`, `hp`, `max_hp`, `mana`. The enemy is the nearest one the hero sees |
-| `e.distance` | Cells to that enemy, `1` beside it |
-| `e.casting` | `True` while a visible enemy is casting |
-| `e.first`, `e.second` | A set: `ready` (recorded and all of it at hand), `worn`, `weapon` and `shield` (item codes, `0` for none) |
+| `e.hero`, `e.enemy` | `id`, `hp`, `max_hp`, `mana` |
+| `e.distance` | Gap to that enemy in cells, `1` beside it |
+| `e.casting` | `1` if any visible enemy is casting, including one behind the target |
+| `e.current`, `e.first`, `e.second` | Hands now, set I and set II. Each has `ready`, `worn`, `weapon` and `shield` (item codes, `0` for none), `allowed` and `reach` |
 
-The rule never takes a set after which the hero would not stay standing, as
-when the thing he holds lends him health. The trace says so. By hand the player
-may still do it, as in the game without the mod.
+A recorded set is ready when both hands can be filled as recorded. Check
+`allowed` for whether that weapon can hit this enemy in this game. Compare
+`distance` with `reach` for whether the enemy is close enough. A long weapon
+alone need not let a fighter strike a flyer in the second game.
 
-The rule takes back a change made by hand while its enemy is in sight. With one
-set recorded and in the hero's hands the swap key does nothing.
+The rule also runs for a group order, a fighter choosing an enemy, a new
+swing and a fighter who still holds a target but cannot reach it by walking.
+An order during a swing, Stone Curse, a cast or a scroll waits until the
+fighter can change weapons. Saving or joining keeps the queued enemy.
+A pass keeps the usual choice. If a set is missing or cannot hit the named
+enemy, the fighter keeps his weapon and the mod report gives the reason.
+A change by hand takes priority for that step. A later call can change it back.
 
-The game asks only for a fighter who is free: standing, with a set recorded and
-a visible enemy. A walk, a retreat, a blow under way or an order of this step
-come first. A mage takes a set only by hand. Up to four fighters are asked in
-a step, in turn. An answer that names a set that is not ready changes nothing
-and is reported once.
+Only standing fighters with sets are asked. A mage can still switch by hand.
+An automatic change that would bring the fighter down fails. The rule runs
+at most once per fighter per tick, with 512 steps per call. Every fighter
+with a target has his own call. After attacks, up to four idle fighters
+take their turn. Above 8,192 units the game skips the idle search and
+`e.casting` in an attack reports only whether the named enemy is casting.
 
 ### Limits
 
@@ -1015,7 +1027,7 @@ clocks and access to the computer are unavailable.
 | `on_kill` | 240 calls per tick, 1024 steps each |
 | Training | First 32 qualifying blows per tick in order, 256 steps each |
 | Casting | One call per tick, 49,152 steps and up to 16,384 extra unit or cell visits, and as many again for `e.attacks`. An oversized choice is skipped in full and reported once |
-| Weapon sets | Four calls per tick, 512 steps each. A map with more than 8,192 units is not asked |
+| Weapon sets | One call per fighter per tick, up to four idle calls, 512 steps each |
 | Collections and temporary data | 2,048 entries per collection, 256 KiB temporary payload per call |
 
 Check and launch refuse bad declarations, syntax and missing dependencies.

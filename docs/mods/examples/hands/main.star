@@ -1,11 +1,20 @@
 def on_weapon(e):
     a = e.settings
-    if (a.magic and e.casting) or e.hero.hp * 100 < e.hero.max_hp * a.low:
-        return 1 if e.first.ready else None
-    if a.distance:
-        if e.distance <= 2 and e.first.ready:
+    if e.phase == "attack" and not e.current.allowed:
+        if e.second.ready and e.second.allowed:
+            return 2
+        if e.first.ready and e.first.allowed:
             return 1
-        if e.distance >= 5 and e.second.ready:
+        return None
+    if e.phase == "attack" and a.distance and e.current.reach < e.distance:
+        if e.second.ready and e.second.allowed and e.second.reach >= e.distance:
+            return 2
+    if (a.magic and e.casting) or e.hero.hp * 100 < e.hero.max_hp * a.low:
+        return 1 if e.first.ready and e.first.allowed else None
+    if a.distance:
+        if e.distance <= 2 and e.first.ready and e.first.allowed:
+            return 1
+        if e.distance >= 5 and e.second.ready and e.second.allowed:
             return 2
 
 title = tr("Weapon sets", "Комплекты оружия")

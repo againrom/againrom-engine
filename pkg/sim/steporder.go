@@ -119,6 +119,9 @@ func (w *World) runStepPass(p stepPass, r *stepRun) {
 			w.deliveries[i].fresh = true
 		}
 	case passCommands:
+		if w.weaponTurn != nil {
+			w.weaponTurn.orders = nil
+		}
 		r.claimed = unionOfClaims(r.claimed, w.applyCommands(r.cmds, r.obs))
 	case passScriptCasts:
 		w.walk.waits = true

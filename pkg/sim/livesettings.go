@@ -97,7 +97,12 @@ func (w *World) askRule(kind rules.EventKind, d rules.Decision, e rules.Event, a
 	if w.damageObservation != nil {
 		e.Texts = &texts
 	}
-	n := w.ruleCalls.Ask(kind, d, e)
+	calls := &w.ruleCalls
+	if kind == ruleWeapon && e.WeaponPhase == "attack" {
+		// weaponTurn limits attacks to one call per fighter.
+		calls = &rules.Calls{}
+	}
+	n := calls.Ask(kind, d, e)
 	if accept == nil {
 		w.applyRuleChange(EntityID(e.Hero.ID), change)
 	} else if !accept(n, change) {

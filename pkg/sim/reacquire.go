@@ -13,7 +13,36 @@ func (w *World) reacquireWithinReach(i int) {
 // shared chooser ranks by turn. AI-327, AI-FILTER-001, AI-1292,
 // R2-ENGINE-1019, R2-ENGINE-4423.
 func (w *World) reacquisitionVictim(i int) int {
-	return w.chooseTarget(i, w.nearestHostilesWithin(i, w.attackRange(i)), orderStandGround, targetTurn)
+	reach := w.attackRange(i)
+	candidates := w.nearestHostilesWithin(i, reach)
+	var options [2]weaponOption
+	extended := false
+	if len(candidates) == 0 && w.weaponTurn != nil && w.weaponFighter(i) && w.mayDrawWeapon(i) {
+		options = w.weaponOptions(i)
+		for _, o := range options {
+			if int64(o.set.Reach) > reach {
+				reach = int64(o.set.Reach)
+				extended = true
+			}
+		}
+		if extended {
+			candidates = w.nearestHostilesWithin(i, reach)
+		}
+	}
+	ti := w.chooseTarget(i, candidates, orderStandGround, targetTurn)
+	if extended && ti >= 0 {
+		if !w.weaponEnemy(i, ti, &autoChoiceSight{}) {
+			return -1
+		}
+		gap := cellOf(&w.entities[i]).chebyshevTo(cellOf(&w.entities[ti]))
+		for k := range options {
+			options[k].refused = int64(options[k].set.Reach) < gap
+		}
+		if !w.askWeapon(i, ti, options, "attack") {
+			return -1
+		}
+	}
+	return ti
 }
 
 // nearestHostilesWithin is the re-pick's candidates: units within reach cells

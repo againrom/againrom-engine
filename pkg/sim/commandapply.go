@@ -257,26 +257,15 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 				w.cancelScroll(i)
 			}
 			w.dropCastApproach(i)
-			// AN ORDER NAMING THE VICTIM ALREADY HELD LEAVES THE CYCLE ALONE, and it
-			// ENDS WHATEVER WALK THIS UNIT WAS ON. Both rules moved into orderAttack
-			// when the engagement decision became a second producer of this order: a
-			// rule with two callers written out at both of them is a rule that comes
-			// to differ between them, and the first of these two is load-bearing on
-			// the decision's side rather than a convenience — see the note there.
-			//
-			// The CROSSING is not ended, by the rule that already lets an arrival
-			// finish one: a body between two cells is where it is whatever it has
-			// been told to do next. Nor is the group rate term, which the two move
-			// arms zero because the order they carry is a movement order and the
-			// term is a movement rate.
-			//
+			// A reissue keeps the swing. The attack ends a walk but keeps
+			// an admitted crossing and the group rate.
 			// AI-CMD-054's ordinary target-cost veto faces the named actor
 			// and acquires in place. It does not install a named engagement.
 			// A self-target takes the same arm (AI-1111); facing itself, it
 			// keeps its heading, as does a caster whose facing its cast has
 			// admitted.
 			if kind == AttackTargetUnit {
-				if selfTarget || w.targetVetoed(i, ti) {
+				if selfTarget || w.attackVeto(i, ti, true) {
 					w.cancelStructureUse(e.ID)
 					w.resetAttackMember(i)
 					// Replace the previous primary action before acquiring.

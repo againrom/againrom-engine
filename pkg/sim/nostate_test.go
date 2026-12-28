@@ -73,6 +73,8 @@ var nstPinned = []struct {
 		{"equipmentClass", "sim.EquipmentClassRule"},
 		{"equipmentDisplacement", "sim.EquipmentDisplacementRule"},
 		{"handRule", "sim.HandRule"},
+		{"handCombat", "sim.HandCombat"},
+		{"weaponTurn", "*sim.weaponTurn"},
 		{"fallHeld", "bool"},
 		{"turnSteps", "map[sim.EntityID]struct {}"},
 		{"turnStepScope", "bool"},

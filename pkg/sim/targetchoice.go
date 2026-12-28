@@ -66,27 +66,78 @@ type attackRegroupRule struct {
 // leaves the actor holding a victim.
 func (w *World) chooseTarget(i int, candidates []int, order uint8, ranking targetRanking) int {
 	row := targetRows[ranking]
-	winner, best := -1, scoreSeed
-	for _, ci := range candidates {
-		if ci == i {
-			continue
-		}
-		if row.key == nil {
+	if row.key == nil {
+		for _, ci := range candidates {
+			if ci == i {
+				continue
+			}
 			w.orderAttack(i, w.entities[ci].ID)
 			if w.entities[i].HasAttackTarget {
 				return ci
 			}
+		}
+		return -1
+	}
+	if len(candidates) == 0 {
+		return -1
+	}
+	var reach int32
+	if ranking != targetTurn {
+		reach = int32(w.attackRange(i))
+	}
+	var choices *weaponRanking
+	if w.weaponTurn != nil && ranking != targetTurn && w.weaponFighter(i) && w.mayDrawWeapon(i) {
+		choices = &weaponRanking{options: w.weaponOptions(i)}
+	}
+	var ordinary, possible targetPick
+	for _, ci := range candidates {
+		if ci == i {
 			continue
 		}
-		cost, ok := row.key(w, i, ci, order)
-		if !ok {
-			continue
-		}
-		if cost < best || row.ties == tieLater && cost == best {
-			winner, best = ci, cost
+		cost, ok := row.key(w, i, ci, order, reach)
+		if ok && cost < scoreSeed {
+			ordinary.offer(ci, cost, row.ties)
+			if choices != nil {
+				possible.offer(ci, cost, row.ties)
+			}
+		} else if choices != nil && w.weaponEnemy(i, ci, &choices.sight) {
+			for k := range choices.options {
+				o := &choices.options[k]
+				if !o.set.Worn && w.weaponAllowed(i, ci, o.item, o.set.Reach) {
+					if value, valid := row.key(w, i, ci, order, o.set.Reach); valid && value < scoreSeed {
+						possible.offer(ci, value, row.ties)
+					}
+				}
+			}
 		}
 	}
-	return winner
+	if choices != nil && possible.found && (!ordinary.found || ordinary.index != possible.index) {
+		ti := possible.index
+		for k := range choices.options {
+			o := &choices.options[k]
+			value, ok := row.key(w, i, ti, order, o.set.Reach)
+			o.refused = !ok || value >= scoreSeed
+		}
+		if w.askWeapon(i, ti, choices.options, "attack") {
+			return ti
+		}
+	}
+	if ordinary.found {
+		return ordinary.index
+	}
+	return -1
+}
+
+type targetPick struct {
+	found bool
+	index int
+	cost  int32
+}
+
+func (p *targetPick) offer(i int, cost int32, ties targetTie) {
+	if !p.found || cost < p.cost || ties == tieLater && cost == p.cost {
+		*p = targetPick{true, i, cost}
+	}
 }
 
 // targetTie is which candidate an equal key keeps.
@@ -101,31 +152,31 @@ const (
 // is a candidate at all, and which candidate an equal key keeps. A row without
 // a key engages each candidate in turn instead.
 type targetRow struct {
-	key  func(w *World, i, ci int, order uint8) (int32, bool)
+	key  func(w *World, i, ci int, order uint8, reach int32) (int32, bool)
 	ties targetTie
 }
 
 var targetRows = [...]targetRow{
-	targetGroupScore: {key: func(w *World, i, ci int, order uint8) (int32, bool) {
-		return w.candidateCost(i, ci, order), true
+	targetGroupScore: {key: func(w *World, i, ci int, order uint8, reach int32) (int32, bool) {
+		return w.candidateCostWithin(i, ci, order, reach), true
 	}},
-	targetTurn: {ties: tieLater, key: func(w *World, i, ci int, _ uint8) (int32, bool) {
+	targetTurn: {ties: tieLater, key: func(w *World, i, ci int, _ uint8, reach int32) (int32, bool) {
 		return facingArc(w.entities[i].Facing, w.headingBetween(w.entities[i], w.entities[ci])), true
 	}},
-	targetCover: {key: func(w *World, i, ci int, _ uint8) (int32, bool) {
-		if w.targetVetoed(i, ci) {
+	targetCover: {key: func(w *World, i, ci int, _ uint8, reach int32) (int32, bool) {
+		if w.candidateCostWithin(i, ci, orderNone, reach) == scoreSeed {
 			return 0, false
 		}
 		return int32(w.targetEdgeDistance(w.entities[i], w.entities[ci])), true
 	}},
-	targetIdleDistance: {ties: tieLater, key: func(w *World, i, ci int, _ uint8) (int32, bool) {
-		if w.candidateCost(i, ci, orderGuard) == scoreSeed {
+	targetIdleDistance: {ties: tieLater, key: func(w *World, i, ci int, _ uint8, reach int32) (int32, bool) {
+		if w.candidateCostWithin(i, ci, orderGuard, reach) == scoreSeed {
 			return 0, false
 		}
-		return w.idleKey(i, ci, true)
+		return w.idleKey(i, ci, true, reach)
 	}},
-	targetIdleReserve: {ties: tieLater, key: func(w *World, i, ci int, _ uint8) (int32, bool) {
-		return w.idleKey(i, ci, false)
+	targetIdleReserve: {ties: tieLater, key: func(w *World, i, ci int, _ uint8, reach int32) (int32, bool) {
+		return w.idleKey(i, ci, false, reach)
 	}},
 	targetFirstEngaged: {},
 }
@@ -133,13 +184,13 @@ var targetRows = [...]targetRow{
 // idleKey is the idle rankings' key: edge distance, a flier one cell farther
 // for a walker when fliers count, then the turn arc below it; nothing past the
 // actor's reach ranks.
-func (w *World) idleKey(i, ci int, fliersFarther bool) (int32, bool) {
+func (w *World) idleKey(i, ci int, fliersFarther bool, reach int32) (int32, bool) {
 	m, c := w.entities[i], w.entities[ci]
 	d := int32(w.targetEdgeDistance(m, c))
 	if fliersFarther && lawDomain(c.Domain) == 3 && lawDomain(m.Domain) != 3 {
 		d++
 	}
-	if int64(d) > w.attackRange(i) {
+	if d > reach {
 		return 0, false
 	}
 	return d<<8 + facingArc(m.Facing, w.headingBetween(m, c)), true

@@ -826,7 +826,7 @@ func (w *World) attachAttack(i int, victim EntityID, kind AttackTargetKind, queu
 			return false
 		}
 		// Every writer reaches the victim store here, so the flier veto sits here.
-		if w.targetVetoed(i, vi) {
+		if w.attackVeto(i, vi, queued) {
 			return false
 		}
 	}

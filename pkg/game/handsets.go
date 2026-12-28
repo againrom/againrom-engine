@@ -1,6 +1,7 @@
 package game
 
 import (
+	"againrom/pkg/intmath"
 	"againrom/pkg/mapload"
 	"againrom/pkg/rules"
 	"againrom/pkg/sim"
@@ -28,7 +29,40 @@ func (mw *mapWorld) bindHandRule() func() {
 	}
 	world := mw.world
 	world.SetHandRule(handRule(mw.mission.table))
-	return func() { world.SetHandRule(nil) }
+	if world.Rules().Decision(rules.Weapon).Decide != nil {
+		world.SetHandCombat(mw.handCombat)
+	}
+	return func() { world.SetHandRule(nil); world.SetHandCombat(nil) }
+}
+
+func (mw *mapWorld) handCombat(e sim.Entity, items [sim.EquipSlots]sim.ItemInstance) (sim.CombatBlock, bool) {
+	if e.ActorLoad.Source.Class != 0 {
+		// The saved actor derives his own combat block during equip.
+		if items[0].Empty() {
+			return sim.CombatBlock{Reach: 1}, true
+		}
+		if weapon := mapload.CurrentItemWeapon(items[0], mw.mission.table); weapon != nil {
+			return sim.CombatBlock{Reach: intmath.Byte(weapon.Range)}, true
+		}
+		return sim.CombatBlock{}, false
+	}
+	for i := range mw.derives {
+		c := &mw.derives[i]
+		if c.id != e.ID {
+			continue
+		}
+		member := c.member
+		if current := mw.missionPartyMember(c.id); current != nil {
+			member.Hero = current.Hero
+		}
+		previous, _ := mw.world.EquippedItems(e.ID)
+		sheet, ok := mw.deriveSheet(c, e, member, items, previous, mw.activeLayers(c.id), true)
+		if !ok {
+			break
+		}
+		return simDerivedBlock(sheet.d, sheet.spellID, e.WeaponSpellSource).Combat, true
+	}
+	return sim.CombatBlock{}, false
 }
 
 // handSetWorn records, before the step, the worn items of every hero with a

@@ -41,8 +41,9 @@ type Change struct {
 // HandSet is one of a hero's two hand sets as the weapon decision reads it:
 // the item codes, 0 for an empty hand.
 type HandSet struct {
-	Weapon, Shield uint16
-	Ready, Worn    bool
+	Weapon, Shield       uint16
+	Ready, Worn, Allowed bool
+	Reach                int32
 }
 
 type CastSpell struct {
@@ -132,9 +133,11 @@ type Event struct {
 	Spells                         []CastSpell
 	// Distance is the gap to Enemy in cells, touching 1; Casting says a visible
 	// enemy winds up a spell.
-	Distance int32
-	Casting  bool
-	Sets     [2]HandSet
+	Distance    int32
+	Casting     bool
+	Sets        [2]HandSet
+	Held        HandSet
+	WeaponPhase string
 	// Attacks makes the attack offers when asked, false past the visit limit.
 	Attacks  func() ([]CastAttack, bool)
 	HealCost int32

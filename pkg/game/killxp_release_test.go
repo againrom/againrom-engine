@@ -20,45 +20,7 @@ func TestReleaseKillExperienceExampleInTheFirstMission(t *testing.T) {
 		t.Fatal(err)
 	}
 	start := func(t *testing.T, trace func(string)) (*FrontEnd, *ui.App) {
-		t.Helper()
-		f := releaseFront(t)
-		f.SetDeterministicFrames(true)
-		m, err := modrt.Load(entries, f.Archives.BaseID(), nil, modrt.Options{
-			Trace: trace, Report: func(s string) { t.Error(s) },
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := f.SetMods(m.Rules, m.Set, false); err != nil {
-			t.Fatal(err)
-		}
-		if f.Archives.Game() == base.GameROM2 {
-			f.MusicPlayer = &secondTestMusic{}
-			return settleSecondMission(t, f, 10)
-		}
-		app := f.App("kill experience")
-		app.SetCutscenes(nil)
-		app.Layout(1024, 768)
-		app.SetNewGameChargen(func() *ui.ChargenEntry {
-			return &ui.ChargenEntry{Model: ui.NewChargen(f.ChargenSetup()), Begin: func(r ui.ChargenResult) (ui.MapOpener, error) {
-				return f.NewGameOpener(10, r), nil
-			}}
-		})
-		if err := app.HeadlessActivate("new game"); err != nil {
-			t.Fatal(err)
-		}
-		if err := headlessCreateCharacter(app, HeadlessCharacter{Name: "Hunter", Class: "Fighter"}); err != nil {
-			t.Fatal(err)
-		}
-		for n := 0; n < 80 && (f.live == nil || app.HeadlessNoticeOpen()); n++ {
-			if err := stepConsumableApp(app); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if f.live == nil || app.HeadlessNoticeOpen() {
-			t.Fatal("mission 10 did not open", app.Screen())
-		}
-		return f, app
+		return startCombatExample(t, entries, trace)
 	}
 
 	f, _ := start(t, nil)
@@ -249,4 +211,52 @@ func fightForKillExperience(t *testing.T, f *FrontEnd, app *ui.App, foe sim.Enti
 	}
 	last, _ := w.Entity(foe.ID)
 	t.Fatalf("no kill award for unit %d, health %d", foe.ID, last.HP)
+}
+
+func combatExampleFront(t *testing.T, entries []mod.Entry, trace func(string)) *FrontEnd {
+	t.Helper()
+	f := releaseFront(t)
+	f.SetDeterministicFrames(true)
+	m, err := modrt.Load(entries, f.Archives.BaseID(), nil, modrt.Options{
+		Trace: trace, Report: func(s string) { t.Error(s) },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.SetMods(m.Rules, m.Set, false); err != nil {
+		t.Fatal(err)
+	}
+	f.MusicPlayer = &secondTestMusic{}
+	return f
+}
+
+func startCombatExample(t *testing.T, entries []mod.Entry, trace func(string)) (*FrontEnd, *ui.App) {
+	t.Helper()
+	f := combatExampleFront(t, entries, trace)
+	if f.Archives.Game() == base.GameROM2 {
+		return settleSecondMission(t, f, 10)
+	}
+	app := f.App("combat example")
+	app.SetCutscenes(nil)
+	app.Layout(1024, 768)
+	app.SetNewGameChargen(func() *ui.ChargenEntry {
+		return &ui.ChargenEntry{Model: ui.NewChargen(f.ChargenSetup()), Begin: func(r ui.ChargenResult) (ui.MapOpener, error) {
+			return f.NewGameOpener(10, r), nil
+		}}
+	})
+	if err := app.HeadlessActivate("new game"); err != nil {
+		t.Fatal(err)
+	}
+	if err := headlessCreateCharacter(app, HeadlessCharacter{Name: "Hunter", Class: "Fighter"}); err != nil {
+		t.Fatal(err)
+	}
+	for n := 0; n < 80 && (f.live == nil || app.HeadlessNoticeOpen()); n++ {
+		if err := stepConsumableApp(app); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if f.live == nil || app.HeadlessNoticeOpen() {
+		t.Fatal("mission 10 did not open", app.Screen())
+	}
+	return f, app
 }

@@ -136,9 +136,13 @@ func (w *World) handItem(i int, v ItemInstance) HandItem {
 func (w *World) HandSetFacts(id EntityID) [2]rules.HandSet {
 	var out [2]rules.HandSet
 	for set, v := range w.HandSets(id) {
-		out[set] = rules.HandSet{Weapon: v.Weapon.Code, Shield: v.Shield.Code, Ready: v.Ready, Worn: v.Worn}
+		out[set] = v.facts()
 	}
 	return out
+}
+
+func (v HandSetView) facts() rules.HandSet {
+	return rules.HandSet{Weapon: v.Weapon.Code, Shield: v.Shield.Code, Ready: v.Ready, Worn: v.Worn}
 }
 
 // HandSets are unit id's sets I and II.
@@ -209,13 +213,13 @@ func (w *World) applyHandSet(c Command) {
 	case HandSetClear:
 		w.clearHandSet(i, set)
 	case HandSetTake:
-		w.takeHandSet(i, set, false)
+		w.takeHandSet(i, set, false, nil)
 	case HandSetSwap:
 		next := 0
 		if w.handSetView(i, row.marks[0]).Worn || row.marks[0] == [handCount]uint32{} {
 			next = 1
 		}
-		w.takeHandSet(i, next, false)
+		w.takeHandSet(i, next, false, nil)
 	case HandSetNext:
 		w.cycleHandSet(i, set, hand, 1)
 	case HandSetPrevious:
@@ -608,7 +612,7 @@ func HandStep(id EntityID, worn [EquipSlots]ItemInstance, want HandWant, stage i
 
 // takeHandSet puts set into actor i's hands, both hands in this tick or none.
 // keepUp refuses a change after which he would not stand; falls says so.
-func (w *World) takeHandSet(i, set int, keepUp bool) (taken, falls bool) {
+func (w *World) takeHandSet(i, set int, keepUp bool, check func(*World) bool) (taken, falls bool) {
 	id := w.entities[i].ID
 	marks := w.handMarks(id).marks[set]
 	view := w.handSetView(i, marks)
@@ -646,7 +650,19 @@ func (w *World) takeHandSet(i, set int, keepUp bool) (taken, falls bool) {
 	if keepUp && !n.entities[i].InLife(LifeStanding) {
 		return false, true
 	}
+	if check != nil && !check(&n) {
+		return false, false
+	}
 	n.reclassAfterEquipment(i, false)
+	if check != nil {
+		// The unit and group passes still hold references into these slices.
+		copy(w.entities, n.entities)
+		n.entities = w.entities
+		g := w.savedGroups
+		copy(g.Orders, n.savedGroups.Orders)
+		copy(g.Groups, n.savedGroups.Groups)
+		n.savedGroups.Orders, n.savedGroups.Groups = g.Orders, g.Groups
+	}
 	n.fallHeld = w.fallHeld
 	*w = n
 	w.clearFelled(i)
@@ -658,8 +674,7 @@ const (
 	handRuleVisits = 16384
 )
 
-// stepHandRule asks the weapon decision, after the units have acted, for up to
-// four fighters with a set, taken in turn by tick.
+// Four idle fighters per step.
 func (w *World) stepHandRule(r *stepRun) {
 	if len(w.handSets) == 0 {
 		return
@@ -681,9 +696,15 @@ func (w *World) stepHandRule(r *stepRun) {
 	}
 	first := int(w.tick%uint64((len(ids)+handRuleBatch-1)/handRuleBatch)) * handRuleBatch
 	for _, id := range ids[first:min(first+handRuleBatch, len(ids))] {
+		if w.ruleCalls[ruleWeapon] >= d.Calls {
+			return
+		}
+		if t := w.weaponTurn; t != nil && slices.Contains(t.skipped, id) {
+			continue
+		}
 		ordered := r.claimed[id] || slices.ContainsFunc(r.cmds, func(c Command) bool { return c.Entity == id })
-		if i := indexOfEntity(w.entities, id); i >= 0 && !ordered && w.freeToChangeHands(i) {
-			w.handByRule(d, i)
+		if i := indexOfEntity(w.entities, id); i >= 0 && !ordered && !w.entities[i].HasAttackTarget && w.freeToChangeHands(i) {
+			w.askWeapon(i, -1, w.weaponOptions(i), "idle")
 		}
 	}
 }
@@ -701,53 +722,34 @@ func (w *World) windsUpSpell(i int) bool {
 	return w.entities[i].AttackPhase == AttackCasting || o.charging() || o.scrollBegun()
 }
 
-func (w *World) handByRule(d rules.Decision, i int) {
+func (w *World) weaponSight(i, enemy int) (int, bool) {
 	hero := &w.entities[i]
-	event := rules.Event{Tick: w.tick, Hero: ruleUnit(hero)}
-	if 2*len(w.entities) > handRuleVisits {
-		if d.Reject != nil {
-			d.Reject(event, "weapon visit limit")
-		}
-		return
+	if enemy >= 0 && w.windsUpSpell(enemy) {
+		return enemy, true
 	}
+	if 2*len(w.entities) > handRuleVisits {
+		if d := w.rules.Decision(ruleWeapon); enemy < 0 && d.Reject != nil {
+			d.Reject(rules.Event{Tick: w.tick, Hero: ruleUnit(hero)}, "weapon visit limit")
+		}
+		return enemy, false
+	}
+	named := enemy >= 0
 	var sight autoChoiceSight
 	foes, _ := w.foeCandidates(foeSweep{owner: hero.Owner, keep: func(ti int, t *Entity) bool {
-		return ti != i && t.Alive() && t.OrdinaryTargetable() && w.autoChoiceSees(i, ti, &sight)
+		return ti != i && t.Alive() && t.OrdinaryTargetable() && (!named || w.windsUpSpell(ti)) && w.autoChoiceSees(i, ti, &sight)
 	}})
-	enemy := -1
+	if named {
+		return enemy, len(foes) != 0
+	}
+	var casting bool
 	var distance uint8
 	for _, ti := range foes {
-		event.Casting = event.Casting || w.windsUpSpell(ti)
+		casting = casting || w.windsUpSpell(ti)
 		if gap := w.targetEdgeDistance(*hero, w.entities[ti]); enemy < 0 || gap < distance {
 			enemy, distance = ti, gap
 		}
 	}
-	if enemy < 0 {
-		return
-	}
-	event.Enemy, event.Distance = ruleUnit(&w.entities[enemy]), int32(distance)
-	event.Sets = w.HandSetFacts(hero.ID)
-	w.askRule(ruleWeapon, d, event, func(answer int64, change rules.Change) bool {
-		w.applyRuleChange(hero.ID, change)
-		if answer == 0 {
-			return true
-		}
-		set := int(answer) - 1
-		if !event.Sets[set].Ready {
-			if d.Reject != nil {
-				d.Reject(event, "set is not ready")
-			}
-			return false
-		}
-		taken, falls := w.takeHandSet(i, set, true)
-		if falls && d.Reject != nil {
-			d.Reject(event, "the change would put the hero down")
-		}
-		if taken && d.Trace != nil {
-			d.Trace(event, answer, 0)
-		}
-		return taken
-	})
+	return enemy, casting
 }
 
 // SavedHandSet is one hand of one set as a save names it: the pack cell, or -1

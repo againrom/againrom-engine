@@ -55,6 +55,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For map makers and modders
 
+- [BASE] A fighter can draw a bow for the flyer you order him to attack. The hands example uses the new target and reach fields of on_weapon.
 - [ROM2] A building added in the map editor now stands whole in play; before, it could stand in ruins.
 - [BASE] The map editor opens maps and mods of both games in one window and turns into the editor of that game; the last maps hold both games. It asks for the folder of a game it does not know and remembers it for the starter too.
 - [BASE] Mods can react to attacks and kills, share experience and show gains over each hero. The killxp example gives experience only for kills.

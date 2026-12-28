@@ -228,8 +228,8 @@ func init() {
 	worldArgReaders["Positions"] = []reflect.Value{reflect.ValueOf(EntityID(7))}
 	worldArgReaders["WornAt"] = []reflect.Value{reflect.ValueOf(EntityID(7)), reflect.ValueOf(1)}
 	worldMethods = append(worldMethods, "PositionReservations", "Positions", "ReleaseIdleSessions", "SetPositionRule", "SetPositions", "WornAt")
-	worldMethods = append(worldMethods, "SetHandRule", "HandSetActors", "HandSetFacts", "HandSets", "MayHandSet", "ForgetHandSets", "SavedHandSets", "SeatHandSets")
-	worldWriters = append(worldWriters, "SetHandRule", "ForgetHandSets", "SeatHandSets")
+	worldMethods = append(worldMethods, "SetHandRule", "SetHandCombat", "HandSetActors", "HandSetFacts", "HandSets", "MayHandSet", "ForgetHandSets", "SavedHandSets", "SeatHandSets")
+	worldWriters = append(worldWriters, "SetHandRule", "SetHandCombat", "ForgetHandSets", "SeatHandSets")
 	worldArgReaders["HandSetFacts"] = []reflect.Value{reflect.ValueOf(EntityID(7))}
 	worldArgReaders["HandSets"] = []reflect.Value{reflect.ValueOf(EntityID(7))}
 	worldArgReaders["MayHandSet"] = []reflect.Value{reflect.ValueOf(HandSetOrder(SelfSlot, 7, HandSetTake, 1, 0))}

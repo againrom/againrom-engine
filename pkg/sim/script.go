@@ -2569,7 +2569,7 @@ func (w *World) cmdGroupAttack(in ScriptInstant) {
 		return
 	}
 	for _, mi := range w.stopGroupMembers(in.Group) {
-		stop := mi == ti || w.targetVetoed(mi, ti)
+		stop := mi == ti || w.attackVeto(mi, ti, true)
 		if !w.entities[mi].Alive() {
 			w.fallenScriptOrder(mi, in.Unit, stop, 0)
 			continue

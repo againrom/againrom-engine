@@ -153,3 +153,273 @@ func wardedSwapAndForgetting(t *testing.T, w *World) {
 		t.Fatal("the end of the sets left a mark", w.carried[2])
 	}
 }
+
+func TestWeaponChoiceForAnOrderedFlyer(t *testing.T) {
+	for _, second := range []bool{false, true} {
+		var asked []RuleEvent
+		var refused []string
+		answer := int64(2)
+		bind := func(w *World, heroes []EntityID) {
+			w.SetMainHeroes(heroes)
+			w.SetHandRule(func(_ bool, item ItemInstance) HandItem { return HandItem{Slot: 1, TwoHanded: item.Code == 3} })
+			w.SetHandCombat(func(_ Entity, items [EquipSlots]ItemInstance) (CombatBlock, bool) {
+				r := uint8(1)
+				if items[0].Code == 3 {
+					r = 6
+				}
+				return CombatBlock{Reach: r, AttackCharge: 3, AttackRelax: 3, DamageBase: 1}, true
+			})
+			w.SetRules(w.Rules().WithDecision(ruleWeapon, RuleDecision{Calls: handRuleBatch, Reject: func(_ RuleEvent, reason string) {
+				refused = append(refused, reason)
+			}, Decide: func(e RuleEvent, over bool) int64 {
+				if over {
+					t.Fatal("call limit")
+				}
+				asked = append(asked, e)
+				if e.WeaponPhase == "attack" {
+					return answer
+				}
+				return 0
+			}}))
+		}
+		makeWorld := func(sets bool, others ...EntityID) *World {
+			h, ground, air := spEnt(1, 5, 5), spEnt(2, 5, 6), spEnt(3, 8, 5)
+			h.Owner, h.ScanRange, h.Reach, h.Humanoid = SelfSlot, sightRings, 1, true
+			h.AttackCharge, h.AttackRelax, h.DamageBase = 3, 3, 1
+			ground.Owner, air.Owner, air.Domain = 2, 2, DomainAir
+			var script *Script
+			if second {
+				var err error
+				script, err = newScript(ScriptROM2, nil, nil, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			actors := []Entity{h, ground, air}
+			for _, id := range others {
+				member := h
+				member.ID, member.X, member.Y = id, int32(id), 4
+				actors = append(actors, member)
+			}
+			w, err := NewStockedSpelledWorld(5, Bounds{Width: 16, Height: 16}, ModeCanonical, Terrain{}, actors, script, acEnemies(t), nil, nil, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			heroes := append([]EntityID{1}, others...)
+			if sets {
+				bind(w, heroes)
+			}
+			for _, id := range heroes {
+				i := indexOfEntity(w.entities, id)
+				w.equipment[i][0] = ItemInstance{Code: 1, Kind: 2}
+				w.carried[i] = []ItemStack{StackItem(ItemInstance{Code: 3, Kind: 2}, 1)}
+				if !sets {
+					continue
+				}
+				w.applyHandSet(HandSetOrder(SelfSlot, id, HandSetRecord, 1, 0))
+				for range 2 {
+					w.applyHandSet(HandSetOrder(SelfSlot, id, HandSetNext, 2, 0))
+				}
+				if !w.HandSets(id)[1].Ready {
+					t.Fatal("no bow")
+				}
+			}
+			asked, refused = nil, nil
+			return w
+		}
+		check := func(w *World) {
+			t.Helper()
+			h := w.entities[0]
+			if !h.HasAttackTarget || h.AttackTarget != 3 || h.Reach != 6 || !w.HandSets(1)[1].Worn {
+				t.Fatalf("second %v target %d reach %d sets %+v", second, h.AttackTarget, h.Reach, w.HandSets(1))
+			}
+		}
+		w := makeWorld(true)
+		Step(w, []Command{Attack(1, 3)})
+		check(w)
+		if len(asked) != 1 || asked[0].Enemy.ID != 3 || asked[0].Distance != 3 || asked[0].Held.Allowed ||
+			asked[0].Sets[0].Allowed || asked[0].Sets[0].Reach != 1 || !asked[0].Sets[1].Allowed || asked[0].Sets[1].Reach != 6 {
+			t.Fatal("ordered enemy", asked)
+		}
+		nextSwing := false
+		for range 120 {
+			before := w.entities[0]
+			asked = nil
+			Step(w, nil)
+			if len(asked) > 1 || before.swingBegun() && len(asked) > 0 {
+				t.Fatal("decision during swing", asked)
+			}
+			if before.AttackPhase == AttackBoundaryTwo && len(asked) == 1 && asked[0].Enemy.ID == 3 {
+				nextSwing = true
+				break
+			}
+		}
+		if !nextSwing || asked[0].WeaponPhase != "attack" {
+			t.Fatal("no next swing", asked)
+		}
+		for _, transfer := range []bool{false, true} {
+			w = makeWorld(true, 4, 5, 6, 7)
+			orders := []Command{Attack(1, 3), Attack(4, 3), Attack(5, 3), Attack(6, 3)}
+			if transfer {
+				last := &w.entities[indexOfEntity(w.entities, 7)]
+				last.HasAttackTarget, last.AttackTarget, last.AttackPhase = true, 2, AttackBoundaryTwo
+				last.HasPendingAttackTarget, last.PendingAttackTarget = true, 3
+			} else {
+				orders = append(orders, Attack(7, 3))
+			}
+			Step(w, orders)
+			if len(asked) != 5 {
+				t.Fatal("group calls", transfer, asked)
+			}
+			for _, id := range w.mainHeroes {
+				member, ok := w.Entity(id)
+				if !ok || !member.HasAttackTarget || member.AttackTarget != 3 || member.HasPendingAttackTarget || !w.HandSets(id)[1].Worn {
+					t.Fatal("group lost flyer", transfer, id, member.AttackTarget, asked)
+				}
+			}
+		}
+		w = makeWorld(true)
+		w.bookCasts = []bookCast{{Caster: 3, Target: 1, Phase: bookCharging}}
+		w.beginWeaponTurn(nil)
+		w.attackVeto(0, 1, true)
+		if len(asked) != 1 || asked[0].Enemy.ID != 2 || !asked[0].Casting {
+			t.Fatal("caster behind the enemy", asked)
+		}
+		w = makeWorld(true)
+		w.entities[0].HasAttackTarget, w.entities[0].AttackTarget, w.entities[0].PursuitIdle = true, 2, true
+		w.entities[1].Y = 9
+		w.beginWeaponTurn(nil)
+		w.advanceAttack(0, nil)
+		if len(asked) != 1 || asked[0].Enemy.ID != 2 || asked[0].WeaponPhase != "attack" || !w.HandSets(1)[1].Worn {
+			t.Fatal("idle pursuit", asked)
+		}
+		for _, busy := range []string{"stone", "book", "scroll"} {
+			w = makeWorld(true)
+			switch busy {
+			case "stone":
+				w.attached = []ActiveEffect{{Target: 1, Spell: w.stoneCurseSpell(), Kind: EffectAbsorption, Mode: EffectDuration, Remaining: 200}}
+			case "book":
+				w.bookCasts = []bookCast{{Caster: 1, Target: 2, Phase: bookCharging}}
+			case "scroll":
+				w.scrollCasts = []ScrollCast{{Caster: 1, Target: 2, Started: true}}
+			}
+			w.beginWeaponTurn(nil)
+			w.applyCommands([]Command{Attack(1, 3)}, nil)
+			if !w.entities[0].HasAttackTarget || w.entities[0].AttackTarget != 3 || len(asked) != 0 {
+				t.Fatal("order while busy", busy, asked)
+			}
+			w.attached, w.bookCasts, w.scrollCasts = nil, nil, nil
+			for range 32 {
+				Step(w, nil)
+				if len(asked) != 0 {
+					break
+				}
+			}
+			check(w)
+		}
+		w = makeWorld(true)
+		Step(w, []Command{Attack(1, 3), HandSetOrder(SelfSlot, 1, HandSetTake, 1, 0)})
+		if len(asked) != 0 || !w.HandSets(1)[0].Worn {
+			t.Fatal("manual choice", asked)
+		}
+		w = makeWorld(true)
+		w.entities[1].OffMap = true
+		w.beginWeaponTurn(nil)
+		if got := w.reacquisitionVictim(0); got != 2 || !w.HandSets(1)[1].Worn {
+			t.Fatal("extended reach", got, asked)
+		}
+		w = makeWorld(true)
+		w.beginWeaponTurn(nil)
+		w.attackVeto(0, 0, true)
+		w.entities[2].Owner = SelfSlot
+		w.attackVeto(0, 2, true)
+		if len(asked) != 0 {
+			t.Fatal("friendly target", asked)
+		}
+		for _, reply := range []int64{0, 1, 2} {
+			answer = reply
+			w = makeWorld(true)
+			Step(w, []Command{Attack(1, 3)})
+			if len(asked) != 1 || asked[0].Enemy.ID != 3 || (w.entities[0].HasAttackTarget && w.entities[0].AttackTarget == 3) != (reply == 2) {
+				t.Fatal("order and fallback", reply, asked, w.entities[0].AttackTarget)
+			}
+			if reply == 1 && !slices.Equal(refused, []string{"set cannot hit this enemy"}) {
+				t.Fatal("unusable sword", refused)
+			}
+
+			w = makeWorld(true)
+			w.beginWeaponTurn(nil)
+			at := w.chooseTarget(0, []int{2}, orderStandGround, targetGroupScore)
+			if len(asked) != 1 || (at == 2) != (answer == 2) || w.HandSets(1)[1].Worn != (answer == 2) {
+				t.Fatal("standing choice", answer, at, asked)
+			}
+		}
+		w = makeWorld(true)
+		w.beginWeaponTurn(nil)
+		w.cmdGroupAttack(ScriptInstant{HasUnit: true, Unit: 3, Group: partyGroup})
+		check(w)
+		if len(asked) != 1 {
+			t.Fatal("group", asked)
+		}
+		w = makeWorld(true)
+		if second {
+			weapon := w.carried[0][0].Instance()
+			weapon.SourceEquipment.Definition.Present = true
+			weapon.SourceEquipment.Definition.AttackType = 1
+			if w.weaponAllowed(0, 2, weapon, 6) {
+				t.Fatal("reach alone admitted a sword")
+			}
+		}
+		if !w.orderAttack(0, 2) {
+			t.Fatal("first victim")
+		}
+		w.entities[0].AttackPhase, w.entities[0].AttackCountdown = AttackRelaxing, 3
+		Step(w, []Command{Attack(1, 3)})
+		if !w.entities[0].HasPendingAttackTarget || w.entities[0].PendingAttackTarget != 3 || len(asked) != 0 || !w.HandSets(1)[0].Worn {
+			t.Fatal("no pending victim", w.entities[0].PendingAttackTarget, asked)
+		}
+		form, err := w.MarshalBinary()
+		if err != nil {
+			t.Fatal(err)
+		}
+		joined := makeWorld(true)
+		if err := joined.RestoreSession(form, w.SessionWords()); err != nil {
+			t.Fatal(err)
+		}
+		bind(joined, []EntityID{1})
+		loaded := makeWorld(true)
+		if err := loaded.UnmarshalBinary(form); err != nil {
+			t.Fatal(err)
+		}
+		bind(loaded, []EntityID{1})
+		if err := loaded.RestoreActions(actionCopy(t, w.Actions()), nil); err != nil {
+			t.Fatal(err)
+		}
+		if w.Hash() != joined.Hash() || w.Hash() != loaded.Hash() {
+			t.Fatal("restoring the pending attack", second)
+		}
+		for range 16 {
+			for _, peer := range []*World{w, joined, loaded} {
+				Step(peer, nil)
+			}
+			if w.Hash() != joined.Hash() || w.Hash() != loaded.Hash() {
+				t.Fatal("continuation diverged", second, w.Tick())
+			}
+		}
+		check(w)
+		plain, other := makeWorld(false), makeWorld(false)
+		other.SetHandRule(w.handRule)
+		other.SetHandCombat(w.handCombat)
+		for n := range 120 {
+			var cmds []Command
+			if n == 0 {
+				cmds = []Command{Attack(1, 3)}
+			}
+			Step(plain, cmds)
+			Step(other, cmds)
+			if plain.Hash() != other.Hash() {
+				t.Fatal("without a listener", second, n)
+			}
+		}
+	}
+}
