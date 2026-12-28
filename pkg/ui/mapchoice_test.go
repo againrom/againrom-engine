@@ -293,12 +293,48 @@ func TestMapChoiceSelectOkAndCancel(t *testing.T) {
 	}
 }
 
+func TestChatShowsMapReceivedWhileSending(t *testing.T) {
+	for name, a := range multiplayerApps(t) {
+		t.Run(name, func(t *testing.T) {
+			a.SetWords(AuthoredWords(), chargenTestFont(), nil)
+			a.SetMapChoiceWords(MapChoiceWords{Extras: true})
+			items := mapChoiceSampleItems()
+			g := &testNetMapGame{
+				items: items[:1],
+				lobby: NetLobby{Players: []string{"Host", "Guest"}, LocalSlot: 1, CurrentMap: "alpha.alm", Selected: "beta.alm"},
+			}
+			a.flow.openNetMapChoice("guest.chr", g)
+			g.lobby.Fetch = "Downloading Beta"
+			if err := a.HeadlessType("hi", false); err != nil {
+				t.Fatal(err)
+			}
+			if a.HeadlessMessage() != g.lobby.Fetch || len(a.HeadlessRows()) != 1 {
+				t.Fatalf("before sending: %q, rows %q", a.HeadlessMessage(), rowTexts(a))
+			}
+			g.onSend = func() {
+				g.items = items[:2]
+				g.lobby.Fetch = ""
+			}
+			if err := a.HeadlessKey("enter"); err != nil {
+				t.Fatal(err)
+			}
+			if st, ok := a.HeadlessMapChoice(); !ok || !slices.Equal(st.Chat, []string{"Guest: hi"}) {
+				t.Fatalf("chat after sending = %q, open %v", st.Chat, ok)
+			}
+			if a.HeadlessMessage() != "" || len(a.HeadlessRows()) != 2 || a.HeadlessListSelection() != 1 {
+				t.Fatalf("after sending: %q, rows %q, selection %d, want Beta selected", a.HeadlessMessage(), rowTexts(a), a.HeadlessListSelection())
+			}
+		})
+	}
+}
+
 type testNetMapGame struct {
 	items    []MapChoiceItem
 	lobby    NetLobby
 	selected string
 	started  string
 	sentChat []string
+	onSend   func()
 	closed   bool
 }
 
@@ -310,7 +346,14 @@ func (g *testNetMapGame) StartMap(src string)     { g.started = src }
 func (g *testNetMapGame) MapsFeed() MapChoiceFeed { return MapChoiceFeed{First: g.items} }
 func (g *testNetMapGame) SendChat(text string) {
 	g.sentChat = append(g.sentChat, text)
-	g.lobby.Chat = append(g.lobby.Chat, "Host: "+text)
+	sender := "Host"
+	if g.lobby.LocalSlot == 1 {
+		sender = "Guest"
+	}
+	g.lobby.Chat = append(g.lobby.Chat, sender+": "+text)
+	if g.onSend != nil {
+		g.onSend()
+	}
 }
 
 // TestMapChoiceDrawsEachCaptionAtItsOwnButton renders the page under swapped

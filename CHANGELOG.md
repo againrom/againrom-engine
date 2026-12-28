@@ -42,6 +42,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Mod missions now give the right changes to the main hero and waiting companions, give each document folder once, and keep a two-handed weapon equipped when the same kit includes a shield.
 - [ROM2] Modded inns give the quest you select when one speaker offers several. Offers and replies follow companion and quest conditions throughout the visit.
 - [BASE] In town talks, repeating an answer can now unlock another reply on the same page.
+- [BASE] Multiplayer lets you choose when several new characters appear and warns if the address could not be saved. Sending chat no longer hides a completed map download.
 
 ### For map makers and modders
 

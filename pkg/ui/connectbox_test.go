@@ -11,6 +11,61 @@ import (
 	"againrom/pkg/random"
 )
 
+func TestServerWaitsForCharacterChoiceAndShowsAddressFailure(t *testing.T) {
+	for name, a := range multiplayerApps(t) {
+		t.Run(name, func(t *testing.T) {
+			a.flow.menuFont = gameMenuTestFont()
+			calls := &characterStoreCalls{}
+			files := fakeCharacterFiles(calls)
+			files.New = func() *ChargenEntry {
+				return &ChargenEntry{Model: NewChargen(chargenNamedSetup()), Begin: func(res ChargenResult) (MapOpener, error) {
+					calls.rows = append(calls.rows, SaveEntry{Name: "b.chr", Label: res.Name})
+					return nil, nil
+				}}
+			}
+			var asked, kept string
+			files.Maps = func(character string) []MapChoiceItem {
+				asked = character
+				return []MapChoiceItem{{Source: "m.alm", Row: PickerRow{Text: "Map", Choosable: true}}}
+			}
+			files.Enter = func(string, string) (MapOpener, error) { return nil, nil }
+			files.KeepAddress = func(address string) error {
+				kept = address
+				return fmt.Errorf("cannot save address")
+			}
+			a.SetCharacterFiles(files)
+			a.flow.openCharacters(true)
+			enter := func() {
+				t.Helper()
+				if err := a.HeadlessKey("enter"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			enter()
+			calls.rows = []SaveEntry{{Name: "a.chr", Label: "Other"}}
+			acceptChargen(t, a)
+			if _, open := a.HeadlessConnection(); open || !a.CharacterList() || !slices.Equal(rowTexts(a), []string{"Other", "Hero", "New Character"}) {
+				t.Fatalf("connection open %v with rows %q, want both characters available for selection", open, rowTexts(a))
+			}
+			if err := a.HeadlessKey("up"); err != nil {
+				t.Fatal(err)
+			}
+			enter()
+			enter()
+			if err := a.HeadlessType("host", false); err != nil {
+				t.Fatal(err)
+			}
+			enter()
+			if asked != "b.chr" || kept != "host" || a.flow.loadUI.connect.address != kept || !slices.Equal(rowTexts(a), []string{"Map"}) {
+				t.Fatalf("maps for %q at %q, tried to save %q, rows %q", asked, a.flow.loadUI.connect.address, kept, rowTexts(a))
+			}
+			if got := a.HeadlessMessage(); got != "cannot save address" {
+				t.Fatalf("map page message = %q, want address failure", got)
+			}
+		})
+	}
+}
+
 // noticeCornerClear is the side of a window's corner ornament an answer
 // must stay clear of.
 const noticeCornerClear = 36

@@ -221,8 +221,7 @@ func (f *flow) connectionDialog(stage connectStage) Dialog {
 	return Dialog{}
 }
 
-// openConnection opens Select Connection over the character page for the
-// character file named character. A store without a map choice opens
+// openConnection opens Select Connection; a store without a map choice opens
 // nothing.
 func (f *flow) openConnection(character string) {
 	if c := f.pages.characterFiles; !c.hasMaps() || c.Enter == nil {
@@ -232,7 +231,6 @@ func (f *flow) openConnection(character string) {
 	f.showConnection(connectSelect)
 }
 
-// showConnection shows the box of stage, connectClosed none.
 func (f *flow) showConnection(stage connectStage) {
 	c := &f.loadUI.connect
 	c.stage, c.run = stage, dialogRun{Dialog: f.connectionDialog(stage), fielded: stage == connectSettings}
@@ -251,14 +249,15 @@ func (f *flow) showConnection(stage connectStage) {
 
 // answerConnection takes the open box's answer: Ok goes one box on, Cancel
 // one box back, and Select Connection's Cancel shows the character page.
-// Create opens the character's map choice, on a page of the Server button Ok
-// in TCP/IP Settings does; Games and Join do nothing.
+// Create opens the map choice, as Ok does on the Server path; Join dials.
 func (f *flow) answerConnection(answer int) {
 	c := &f.loadUI.connect
 	if keep := f.pages.characterFiles.KeepAddress; keep != nil && c.stage == connectSettings && answer == 0 {
 		// Kept at Ok, before any connection is tried (MENU-558).
 		if err := keep(c.address); err != nil {
-			f.sayEngine(err.Error())
+			// The generator has no message line; the map list sets its own.
+			c.under = nil
+			defer f.sayEngine(err.Error())
 		}
 	}
 	if answer == len(c.run.Answers)-1 {
@@ -309,8 +308,6 @@ func (f *flow) joinGame() {
 	f.showConnection(connectLobby)
 }
 
-// hostGame opens the lobby box over the character page for the game the
-// character hosts.
 func (f *flow) hostGame(character string, g NetGame) {
 	c := &f.loadUI.connect
 	c.character, c.under = character, nil

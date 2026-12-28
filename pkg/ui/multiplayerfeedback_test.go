@@ -129,6 +129,15 @@ func TestMultiplayerPageControlsShowTheirStatesAndSounds(t *testing.T) {
 			if _, open := a.HeadlessConnection(); !open {
 				t.Error("a press let go off the answers closed the box")
 			}
+			a.flow.pages.characterFiles.Join = func(string, string) (NetGame, error) { return &testNetMapGame{}, nil }
+			c.address = "host"
+			a.flow.showConnection(connectGames)
+			if b, ok := drawn()[lay.Answers[connectJoin]]; !ok || !b.Disabled {
+				t.Fatalf("direct Join drawn %v, disabled %v, want it dark", ok, b.Disabled)
+			}
+			if err := a.HeadlessConnectionAnswer(connectJoin); err != nil || c.stage != connectLobby {
+				t.Fatalf("direct Join left stage %v, error %v", c.stage, err)
+			}
 		})
 	}
 }

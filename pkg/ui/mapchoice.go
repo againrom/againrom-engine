@@ -270,16 +270,15 @@ func (m *mapChoiceState) setChat(lines []string) {
 	}
 }
 
-func (m *mapChoiceState) sendChat(f *flow) {
+func (m *mapChoiceState) sendChat() {
 	text := strings.TrimSpace(m.chatInput)
 	m.chatInput, m.chatCaret = "", 0
 	if text == "" {
 		return
 	}
 	if m.game != nil {
+		// The deferred poll reads chat echo and map progress together.
 		m.game.SendChat(text)
-		m.lobby = m.game.Lobby()
-		m.setChat(m.lobby.Chat)
 		return
 	}
 	line := text
@@ -689,7 +688,7 @@ func (a *App) stepMapChoiceExtras(v pageView, in appInput, p image.Point, pointe
 			return true
 		}
 		if in.Enter && m.chatInput != "" {
-			m.sendChat(a.flow)
+			m.sendChat()
 			return true
 		}
 	}

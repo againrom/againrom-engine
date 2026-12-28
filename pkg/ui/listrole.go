@@ -290,13 +290,21 @@ func (f *flow) newCharacter() {
 		if open, err := e.Begin(res); err != nil || open != nil {
 			return open, err
 		}
-		if name, ok := f.showCharacters(back, func(s SaveEntry) bool { return !listed[s.Name] }); ok {
-			f.openConnection(name)
-			if f.loadUI.connect.open() {
-				f.loadUI.connect.under = e.Model
-			}
-		}
+		fresh := func(s SaveEntry) bool { return !listed[s.Name] }
+		name, ok := f.showCharacters(back, fresh)
 		f.loadUI.connect.silences = true
+		if !ok {
+			return nil, nil
+		}
+		// Of two new files, the generator's is unknown.
+		if slices.ContainsFunc(f.saves[f.loadList.Selection()+1:], fresh) {
+			f.loadList.Select(len(f.saves))
+			return nil, nil
+		}
+		f.openConnection(name)
+		if f.loadUI.connect.open() {
+			f.loadUI.connect.under = e.Model
+		}
 		return nil, nil
 	}
 	f.armChargen(e.Model, begin, ScreenLoad)
