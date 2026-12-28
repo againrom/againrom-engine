@@ -208,17 +208,9 @@ func (c *mapCheck) buildActionSlot() []mapHit {
 		word = "editor.report.buildslot.extended"
 	}
 	var out []mapHit
-	for i, trigger := range c.script.Triggers {
-		if mapload.DropsTrigger(trigger, c.script.Extended) {
-			continue
-		}
-		for _, id := range trigger.Acts {
-			index := scriptNodeIndex(c.script.Actions, id)
-			if id != 0 && index >= 0 && !mapload.RuntimeAction(c.script.Actions[index]) {
-				out = append(out, mapHit{Kind: ui.KindTrigger, Index: i, Text: c.x.word(word)})
-				break
-			}
-		}
+	report, _ := c.compiledScript()
+	for _, i := range report.BuildActionTriggers {
+		out = append(out, mapHit{Kind: ui.KindTrigger, Index: i, Text: c.x.word(word)})
 	}
 	return out
 }
@@ -270,6 +262,9 @@ func (c *mapCheck) messageOverlap() []mapHit {
 		return nil
 	}
 	for i, trigger := range c.script.Triggers {
+		if mapload.DropsTrigger(trigger, c.script.Extended) {
+			continue
+		}
 		count := 0
 		for _, id := range trigger.Acts {
 			index := scriptNodeIndex(c.script.Actions, id)
@@ -299,7 +294,8 @@ type mapCheck struct {
 	loot      alm.Loot
 	lootErr   error
 
-	plane      []byte
+	compiled   *mapload.ScriptReport
+	compileErr error
 	fates      []mapload.PlacementFate
 	terrainRan bool
 	terrainErr error
@@ -595,68 +591,54 @@ func scriptNodeIndex(nodes []alm.ScriptNode, id uint32) int {
 	return -1
 }
 
-// scriptGroupParam is the parameter type code of a Target_Group value, and
-// scriptHeroBand to scriptHeroTop the Target_Unit values that name the party
-// and no placed unit. A value above the band is the name band 11001..11008,
-// which needs a party; the check has none and names it as a missing placement.
 const (
-	scriptGroupParam = 2
+	scriptGroupParam = mapload.ScriptGroup
 	scriptHeroBand   = mapload.ScriptHeroBandLow
 	scriptHeroTop    = mapload.ScriptNameBandLow - 1
 )
+
+func (c *mapCheck) compiledScript() (*mapload.ScriptReport, error) {
+	if c.compiled == nil {
+		refs := campaignScriptRefs(c.m, c.x.table, nil, sourceMission(c.source))
+		refs.Records = true
+		_, report, err := tableFiles(c.x.table).scriptCompiler.Compile(c.m, refs)
+		c.compiled, c.compileErr = &report, err
+	}
+	return c.compiled, c.compileErr
+}
 
 func (c *mapCheck) scriptReference() []mapHit {
 	if c.scriptErr != nil {
 		return nil
 	}
+	report, err := c.compiledScript()
 	var out []mapHit
-	refs := campaignScriptRefs(c.m, c.x.table, nil, sourceMission(c.source))
-	refs.Records = true
-	_, report, err := tableFiles(c.x.table).scriptCompiler.Compile(c.m, refs)
 	if err != nil {
 		out = append(out, mapHit{Text: err.Error()})
-	} else {
-		heroLimit := mapload.ScriptHeroLimit(c.x.table)
-		for _, u := range report.Unresolved {
-			if u.Kind == mapload.ScriptRefGroup || u.Kind == mapload.ScriptRefPlayer {
-				continue // checked per parameter below
-			}
-			if u.Kind == mapload.ScriptRefUnit && u.Value >= scriptHeroBand && u.Value <= heroLimit {
-				continue // the party, which no placement holds
-			}
-			kind, nodes := ui.ScriptNodeKind(u.Condition), c.script.Actions
-			if u.Condition {
-				nodes = c.script.Conditions
-			}
-			i := scriptNodeIndex(nodes, u.NodeID)
-			if i < 0 {
-				continue
-			}
-			out = append(out, mapHit{Kind: kind, Index: i,
-				Text: c.say("editor.check.ref.missing", c.nodeKind(kind), u.NodeID, u.Opcode, c.x.word("editor.check.ref."+u.Kind.String()), u.Value, c.tail("script-reference", ""))})
-		}
 	}
-	groups := map[uint32]bool{}
-	for _, u := range c.m.Units {
-		groups[u.GroupID] = true
-	}
-	for _, family := range []struct {
-		kind  ui.RecordKind
-		nodes []alm.ScriptNode
-	}{{ui.KindAction, c.script.Actions}, {ui.KindCondition, c.script.Conditions}} {
-		for i, n := range family.nodes {
-			for p, tag := range n.Type {
-				if tag == 3 && !mapload.LateReference(c.model.Profile(), uint32(tag), n.Value[p]) && rosterSlotError(c.m, n.Value[p]) != nil {
-					out = append(out, mapHit{Kind: family.kind, Index: i,
-						Text: c.say("editor.check.ref.player.param", c.nodeKind(family.kind), n.ID, n.Opcode, p, n.Value[p], c.tail("script-reference", ""))})
-				}
-				// A reserved value names a set of the party or a player, not a unit group.
-				if tag == scriptGroupParam && n.Value[p] != 0 && !groups[n.Value[p]] && !c.model.Profile().ReservedGroup(n.Value[p]) && !mapload.LateReference(c.model.Profile(), uint32(tag), n.Value[p]) {
-					out = append(out, mapHit{Kind: family.kind, Index: i,
-						Text: c.say("editor.check.ref.group.empty", c.nodeKind(family.kind), n.ID, n.Opcode, n.Value[p], c.tail("script-reference", ""))})
-				}
-			}
+	for _, u := range report.MapReferences(c.m, c.script, c.model.Profile(), err) {
+		if u.Kind == mapload.ScriptRefUnit && mapload.ScriptHeroValue(c.x.table, u.Value) {
+			continue
 		}
+		kind, nodes := ui.ScriptNodeKind(u.Condition), c.script.Actions
+		if u.Condition {
+			nodes = c.script.Conditions
+		}
+		i := scriptNodeIndex(nodes, u.NodeID)
+		if i < 0 {
+			continue
+		}
+		h := mapHit{Kind: kind, Index: i}
+		tail := c.tail("script-reference", "")
+		switch u.Kind {
+		case mapload.ScriptRefPlayer:
+			h.Text = c.say("editor.check.ref.player.param", c.nodeKind(kind), u.NodeID, u.Opcode, u.PlayerParameter, u.Value, tail)
+		case mapload.ScriptRefGroup:
+			h.Text = c.say("editor.check.ref.group.empty", c.nodeKind(kind), u.NodeID, u.Opcode, u.Value, tail)
+		default:
+			h.Text = c.say("editor.check.ref.missing", c.nodeKind(kind), u.NodeID, u.Opcode, c.x.word("editor.check.ref."+u.Kind.String()), u.Value, tail)
+		}
+		out = append(out, h)
 	}
 	return out
 }
@@ -747,9 +729,8 @@ func (c *mapCheck) dollValue() []mapHit {
 // rosterSlotError is why owner is not a slot of the map's roster, or nil. A map
 // without a type-5 record plays with one synthesised side (ALM-REQ-056).
 func rosterSlotError(m *alm.Map, owner uint32) error {
-	slots := mapload.RosterSlots(m)
-	if owner < 1 || int(owner) > slots {
-		return wordErr("editor.err.roster", owner, slots)
+	if !mapload.HasRosterSlot(m, owner) {
+		return wordErr("editor.err.roster", owner, mapload.RosterSlots(m))
 	}
 	return nil
 }
@@ -910,17 +891,9 @@ func (c *mapCheck) leftOut() []mapHit {
 			out = append(out, hit)
 		}
 	}
-	if c.script.Extended {
-		return out
-	}
-	for i, t := range c.script.Triggers {
-		first, _, _ := t.Pair(0)
-		whole := false
-		for k := range t.Pairs() {
-			left, right, _ := t.Pair(k)
-			whole = whole || left != 0 && right != 0
-		}
-		if t.Once != 0 && first != 0 && !whole {
+	if c.scriptErr == nil {
+		report, _ := c.compiledScript()
+		for _, i := range report.LostOnce {
 			out = append(out, mapHit{Kind: ui.KindTrigger, Index: i, Text: c.x.word("editor.check.leftout.once")})
 		}
 	}
@@ -984,88 +957,36 @@ func (c *mapCheck) dropCell() []mapHit {
 }
 
 func (c *mapCheck) dropHits() []mapHit {
-	cells := mapload.DropCells(c.m)
-	if c.plane == nil {
-		c.plane = mapload.PassabilityWith(c.m, c.x.table)
-	}
-	out := c.fallbackDrop(cells)
-	if len(cells) == 0 {
-		return out
-	}
-	var nodes []int
-	for i, n := range c.script.Actions {
-		if n.Opcode == dropActionOpcode {
-			nodes = append(nodes, i)
+	r := mapload.CheckDrops(c.m, c.x.table)
+	var out []mapHit
+	var text string
+	switch {
+	case r.Count == 0:
+		text = c.say("editor.check.drop.nostart", r.Low, r.High)
+		if r.Lost > 0 {
+			text += c.say("editor.check.drop.nostart.lost", r.Lost, r.Total, c.width(), c.height())
 		}
+	case r.Lost > 0 && r.Fallbacks < r.Count:
+		text = c.say("editor.check.drop.zero", r.Fallbacks, r.Count, r.Low, r.High, r.Lost, r.Total, c.width(), c.height())
+	case r.Lost > 0:
+		text = c.say("editor.check.drop.unusable", r.Low, r.High, r.Lost, r.Total, c.width(), c.height())
 	}
-	for k, d := range cells {
-		cell := image.Pt(int(d.X), int(d.Y))
-		text := ""
-		switch {
-		case !c.inside(cell):
+	if text != "" {
+		out = append(out, mapHit{Text: text})
+	}
+	for _, issue := range r.Issues {
+		cell := image.Pt(int(issue.X), int(issue.Y))
+		if issue.Outside {
 			text = c.say("editor.check.drop.outside", cell.X, cell.Y, c.width(), c.height())
-		case len(c.plane) == c.width()*c.height() && sim.DomainGround.BlockedBy(c.plane[cell.Y*c.width()+cell.X]):
-			text = c.say("editor.check.drop.blocked", cell.X, cell.Y)
-		default:
-			continue
-		}
-		h := mapHit{Kind: ui.KindAction, Index: -1, Cell: cell, HasCell: true, Text: text}
-		if len(nodes) == len(cells) {
-			h.Index = nodes[k]
 		} else {
-			h.Kind = ""
+			text = c.say("editor.check.drop.blocked", cell.X, cell.Y)
 		}
-		out = append(out, h)
+		out = append(out, mapHit{Kind: ui.KindAction, Index: issue.Action, Cell: cell, HasCell: true, Text: text})
 	}
 	return out
 }
 
-// fallbackDrop (DIV-3212) answers the finding for a map whose drop cells give the party no
-// cell, or only some (the start picks one at random): the start then draws one cell from the fallback square on each axis
-// (MISSION-DROP-002), and the finding counts the cells of that square the party
-// cannot stand on, outside the map or blocked. A map with no drop cell at all
-// has no start point and is always named.
-func (c *mapCheck) fallbackDrop(cells []mapload.Cell) []mapHit {
-	zero := 0
-	for _, d := range cells {
-		if d.X == 0 || d.Y == 0 {
-			zero++
-		}
-	}
-	if zero == 0 && len(cells) > 0 {
-		return nil
-	}
-	low, high := mapload.FallbackDropRange()
-	lost, total := 0, 0
-	for y := low; y <= high; y++ {
-		for x := low; x <= high; x++ {
-			total++
-			cell := image.Pt(int(x), int(y))
-			if !c.inside(cell) || len(c.plane) == c.width()*c.height() && sim.DomainGround.BlockedBy(c.plane[cell.Y*c.width()+cell.X]) {
-				lost++
-			}
-		}
-	}
-	if len(cells) == 0 {
-		text := c.say("editor.check.drop.nostart", low, high)
-		if lost > 0 {
-			text += c.say("editor.check.drop.nostart.lost", lost, total, c.width(), c.height())
-		}
-		return []mapHit{{Text: text}}
-	}
-	if lost == 0 {
-		return nil
-	}
-	if zero > 0 && zero < len(cells) {
-		return []mapHit{{Text: c.say("editor.check.drop.zero",
-			zero, len(cells), low, high, lost, total, c.width(), c.height())}}
-	}
-	return []mapHit{{Text: c.say("editor.check.drop.unusable",
-		low, high, lost, total, c.width(), c.height())}}
-}
-
-// dropActionOpcode is the script action whose first two values are a drop cell.
-const dropActionOpcode = 0x10002
+const dropActionOpcode = mapload.ScriptDropOpcode
 
 // stockOwnerRef is one record that can own a stock: its id and the finding
 // that points at it.

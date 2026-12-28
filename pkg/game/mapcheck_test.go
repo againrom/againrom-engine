@@ -547,6 +547,152 @@ func worldFS(t *testing.T, files ...synth.File) *vfs.FS {
 	return fsys
 }
 
+func TestMapCheckAndTriggersUseTheLoadedScript(t *testing.T) {
+	payload := goalScript([]scriptNode{
+		{label: "start", opcode: dropActionOpcode, id: 8, values: []uint32{270, 14, 99}, tags: []uint32{5, 6, 3}},
+		{label: "win", opcode: scriptOpWin, id: 9},
+	}, []scriptNode{
+		{label: "constant", opcode: mapload.ScriptConstant, id: 1, values: []uint32{99}, tags: []uint32{3}},
+		{label: "player", opcode: 5, id: 2, values: []uint32{1}, tags: []uint32{3}},
+		{label: "late", opcode: 5, id: 3, values: []uint32{8001}, tags: []uint32{3}},
+	}, []goalTrigger{
+		{name: "ignored", right: 1, actions: []uint32{8}},
+		{name: "win", left: 1, right: 1, actions: []uint32{9}},
+	})
+	o := cleanOptions()
+	o.Type7Payload = payload
+	b := secondFixtureMap()
+	offset := secondPayloads(b)(7)
+	binary.LittleEndian.PutUint32(b[offset-alm.RecordHeaderSize+alm.RecordPayloadSize:], uint32(len(payload)))
+	second, err := mapedit.New(append(b[:offset], payload...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name      string
+		x         *MapInspector
+		model     *mapedit.Editor
+		badPlayer bool
+	}{
+		{"rom1", checkInspector(), built(t, o, nil, nil), true},
+		{"rom2", secondTestInspector(t), second, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, err := tc.model.ViewCopy()
+			if err != nil {
+				t.Fatal(err)
+			}
+			sc, err := m.Script()
+			if err != nil {
+				t.Fatal(err)
+			}
+			c := mapCheck{x: tc.x, model: tc.model, m: m, script: sc}
+			report, err := c.compiledScript()
+			if err != nil || !slices.Equal(report.DroppedTriggers, []int{0}) || len(c.buildActionSlot()) != 0 ||
+				!slices.Equal(report.PackedCoordinates, []uint16{0x0e0e}) ||
+				!slices.Equal(mapload.DropCells(m), []mapload.Cell{{X: 14, Y: 14}}) {
+				t.Fatalf("start or trigger changed: %+v, %v", report, err)
+			}
+			hits := c.scriptReference()
+			if len(hits) > 1 || (len(hits) == 1) != tc.badPlayer || len(hits) == 1 && (hits[0].Kind != ui.KindCondition || hits[0].Index != 2) {
+				t.Fatalf("player references: %+v", hits)
+			}
+			d := &ui.InspectionDocument{}
+			inspectScript(d, m, sc, tc.model.Profile(), plainText, alm.PlayerNameText, tc.x.table)
+			for _, r := range d.Records {
+				if r.Kind == ui.KindTrigger {
+					continue
+				}
+				want := tc.badPlayer && r.Kind == ui.KindCondition && r.Index == 2
+				if strings.Contains(r.Warning, "Unresolved player") != want {
+					t.Errorf("%s %d: %s", r.Kind, r.Index, r.Warning)
+				}
+				if r.Kind == ui.KindAction && r.Index == 0 && (len(r.References) != 1 || len(r.References[0].Targets) != 1 || r.References[0].Targets[0].Cell != image.Pt(14, 14)) {
+					t.Errorf("start links: %+v", r.References)
+				}
+			}
+		})
+	}
+	for _, tc := range []struct {
+		name              string
+		extended, refused bool
+	}{
+		{"original records", false, false},
+		{"extended endpoints", true, false},
+		{"compile error", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			o := cleanOptions()
+			actions := []scriptNode{
+				{label: "group", opcode: 6, id: 21, values: []uint32{77}, tags: []uint32{mapload.ScriptGroup}},
+				{label: "start", opcode: dropActionOpcode, id: 22, values: []uint32{15, 0}, tags: []uint32{5, 6}},
+				{label: "zero", opcode: 6, id: 23, values: []uint32{0}, tags: []uint32{mapload.ScriptGroup}},
+			}
+			if tc.refused {
+				actions[0].opcode = mapload.AgainromScriptOperation(false)
+			}
+			o.Type7Payload = scriptPayloadWithDrop(actions, []scriptNode{
+				{label: "player", opcode: 5, id: 31, values: []uint32{1, 99}, tags: []uint32{mapload.ScriptInt, mapload.ScriptPlayer}},
+			})
+			model := built(t, o, nil, nil)
+			if tc.extended {
+				if err := model.ExtendScript(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			m, err := model.ViewCopy()
+			if err != nil {
+				t.Fatal(err)
+			}
+			sc, err := m.Script()
+			if err != nil {
+				t.Fatal(err)
+			}
+			c := mapCheck{x: checkInspector(), model: model, m: m, script: sc}
+			report, err := c.compiledScript()
+			if (err != nil) != tc.refused {
+				t.Fatalf("compile error: %v", err)
+			}
+			if tc.extended {
+				_, group := report.ActionOf[21]
+				_, zero := report.ActionOf[23]
+				_, player := report.CheckOf[31]
+				if !group || !zero || !player || len(report.Unresolved)+len(report.OmittedActions)+len(report.OmittedChecks) != 0 {
+					t.Fatalf("extended bindings: %+v", report)
+				}
+			}
+			hits := c.scriptReference()
+			if tc.refused {
+				if len(hits) == 0 || !strings.Contains(hits[0].Text, "names no unit") {
+					t.Fatalf("missing compile error: %+v", hits)
+				}
+				hits = hits[1:]
+			}
+			if !tc.extended {
+				if len(hits) != 3 || !strings.Contains(hits[1].Text, "names group 0,") {
+					t.Fatalf("original group zero: %+v", hits)
+				}
+				hits = slices.Delete(hits, 1, 2)
+			}
+			if len(hits) != 2 || hits[0].Kind != ui.KindAction || hits[0].Index != 0 || !strings.Contains(hits[0].Text, "names group 77,") ||
+				hits[1].Kind != ui.KindCondition || hits[1].Index != 0 || !strings.Contains(hits[1].Text, "parameter 1 names player 99,") {
+				t.Fatalf("missing records: %+v", hits)
+			}
+			d := &ui.InspectionDocument{}
+			inspectScript(d, m, sc, model.Profile(), plainText, alm.PlayerNameText, c.x.table)
+			if !strings.Contains(d.Records[d.Script.Actions[0].Record].Warning, "Unresolved Group 77") ||
+				!strings.Contains(d.Records[d.Script.Conditions[0].Record].Warning, "Unresolved player slot 99") {
+				t.Fatalf("panel warnings: %+v", d.Records)
+			}
+			drops := c.dropCell()
+			if len(drops) != 2 || drops[0].HasCell || drops[1].Kind != ui.KindAction || drops[1].Index != 1 ||
+				!drops[1].HasCell || drops[1].Cell != image.Pt(15, 0) || drops[1].Text != c.say("editor.check.drop.blocked", 15, 0)+c.tail("drop-cell", "") {
+				t.Fatalf("fallback and authored cell: %+v", drops)
+			}
+		})
+	}
+}
+
 func TestMapReportRunsTheMissionBuildAndNamesItsRefusal(t *testing.T) {
 	// A unit definition row too short for the columns the build reads is a
 	// refusal of the mission build; the same map over whole rows builds.

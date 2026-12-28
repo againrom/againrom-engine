@@ -1,6 +1,9 @@
 package mapload
 
-import "againrom/pkg/formats/alm"
+import (
+	"againrom/pkg/formats/alm"
+	"againrom/pkg/sim"
+)
 
 // Cell is a whole-tile position: a column and a row of a map's grid.
 //
@@ -12,11 +15,12 @@ type Cell struct {
 	X, Y int32
 }
 
-// dropOpcode is the action opcode the loader consumes at load time instead of
-// dispatching at runtime: the drop table. It is the ONE opcode this file gives a
-// meaning to, and the reason a story about starting a mission can read a map's
-// script without owning the script's runtime.
-const dropOpcode = 0x10002
+func ScriptDropCell(n alm.ScriptNode) Cell {
+	return Cell{X: int32(byte(n.Value[0])), Y: int32(byte(n.Value[1]))}
+}
+
+func (c Cell) packed() uint16     { return uint16(c.X) | uint16(c.Y)<<8 }
+func (c Cell) UsesFallback() bool { return c.X == 0 || c.Y == 0 }
 
 // DropCells is every cell the map's script authorises as a start position, in
 // node order.
@@ -42,19 +46,73 @@ const dropOpcode = 0x10002
 // A nil map is no cells, for the reason every derivation in this package is
 // total: the signature has no error a caller could act on.
 func DropCells(m *alm.Map) []Cell {
+	var out []Cell
+	walkDrops(m, func(_ int, d Cell) { out = append(out, d) })
+	return out
+}
+
+func walkDrops(m *alm.Map, visit func(int, Cell)) {
 	if m == nil {
-		return nil
+		return
 	}
 	sc, err := m.Triggers.Decode(alm.ScriptLabelText)
 	if err != nil {
-		return nil
+		return
 	}
-	var out []Cell
-	for _, n := range sc.Actions {
-		if n.Opcode != dropOpcode {
-			continue
+	for i, n := range sc.Actions {
+		if n.Opcode == ScriptDropOpcode {
+			visit(i, ScriptDropCell(n))
 		}
-		out = append(out, Cell{X: int32(byte(n.Value[0])), Y: int32(byte(n.Value[1]))})
 	}
-	return out
+}
+
+type DropIssue struct {
+	Cell
+	Action  int
+	Outside bool
+}
+
+type DropReport struct {
+	Count, Fallbacks int
+	Low, High        int32
+	Lost, Total      int
+	Issues           []DropIssue
+}
+
+// CheckDrops tests the authored starts and the fallback square on the same ground plane.
+// A zero coordinate sends only that pick to the square (MISSION-DROP-002, DIV-3212).
+func CheckDrops(m *alm.Map, t *Table) DropReport {
+	var report DropReport
+	if m == nil {
+		return report
+	}
+	plane := PassabilityWith(m, t)
+	bad := func(d Cell) (outside, blocked bool) {
+		x, y := int(d.X), int(d.Y)
+		if x < 0 || y < 0 || x >= m.Width || y >= m.Height {
+			return true, false
+		}
+		return false, len(plane) == m.Width*m.Height && sim.DomainGround.BlockedBy(plane[y*m.Width+x])
+	}
+	walkDrops(m, func(i int, d Cell) {
+		report.Count++
+		if d.UsesFallback() {
+			report.Fallbacks++
+		}
+		if outside, blocked := bad(d); outside || blocked {
+			report.Issues = append(report.Issues, DropIssue{Cell: d, Action: i, Outside: outside})
+		}
+	})
+	if report.Count == 0 || report.Fallbacks > 0 {
+		report.Low, report.High = FallbackDropRange()
+		for y := report.Low; y <= report.High; y++ {
+			for x := report.Low; x <= report.High; x++ {
+				report.Total++
+				if outside, blocked := bad(Cell{X: x, Y: y}); outside || blocked {
+					report.Lost++
+				}
+			}
+		}
+	}
+	return report
 }

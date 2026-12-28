@@ -93,12 +93,15 @@ func (c chapterTownCampaign) gateOpen() bool {
 func (c chapterTownCampaign) savePoint() bool     { return c.ready() && c.t.sess.Town.Open() }
 func (chapterTownCampaign) bank() *secondCampaign { return nil }
 
-func (c chapterTownCampaign) talkRow(npc, mission int) (town.OfferRow, bool) {
+func (c chapterTownCampaign) talkRow(word innOffer) (town.OfferRow, bool) {
 	home := c.t.sess.Town
 	if home == nil {
 		return town.OfferRow{}, false
 	}
-	return home.chapterRow(home.ChapterData().Mission, TownTavern, npc, mission)
+	if word.live != nil {
+		return *word.live, true
+	}
+	return home.chapterRow(home.ChapterData().Mission, TownTavern, word.npc, word.topic)
 }
 
 // innInput is the chapter's inn input: no options, the hire offers of the

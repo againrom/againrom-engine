@@ -211,13 +211,13 @@ func (c destinationTownCampaign) talking() bool {
 
 func (c destinationTownCampaign) talkSeated() bool { return c.bank() != nil }
 
-func (c destinationTownCampaign) talkRow(npc, mission int) (town.OfferRow, bool) {
+func (c destinationTownCampaign) talkRow(word innOffer) (town.OfferRow, bool) {
 	s := c.bank()
 	if s == nil {
 		return town.OfferRow{}, false
 	}
 	rows := s.offerRows()
-	i := slices.IndexFunc(rows, func(r town.OfferRow) bool { return r.Place == "" && r.NPC == npc && r.Topic == mission })
+	i := slices.IndexFunc(rows, func(r town.OfferRow) bool { return r.Place == "" && r.NPC == word.npc && r.Topic == word.topic })
 	if i < 0 {
 		return town.OfferRow{}, false
 	}

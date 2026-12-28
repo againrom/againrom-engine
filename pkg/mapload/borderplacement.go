@@ -215,7 +215,11 @@ func RosterSlots(m *alm.Map) int {
 // unrostered reports whether u's owner slot names no Player of m. A slot is
 // 1-based over the roster, so zero names none.
 func unrostered(m *alm.Map, u alm.Unit) bool {
-	return u.Owner < 1 || uint64(u.Owner) > uint64(RosterSlots(m))
+	return !HasRosterSlot(m, u.Owner)
+}
+
+func HasRosterSlot(m *alm.Map, slot uint32) bool {
+	return slot > 0 && uint64(slot) <= uint64(RosterSlots(m))
 }
 
 // WithdrawUnrostered removes, in place, every placed unit whose owner names no

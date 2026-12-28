@@ -31,6 +31,8 @@ func operationNameIn(ops scriptprofile.Ops, condition bool, opcode uint32) strin
 type inspectionScript struct {
 	doc     *ui.InspectionDocument
 	profile scriptprofile.Profile
+	table   *mapload.Table
+	records mapload.ScriptRefs
 	m       *alm.Map
 	text    func(string) string // UTF-8 to the font's bytes
 	player  alm.TextField       // a player name field, in the map's table
@@ -44,6 +46,7 @@ type inspectionScript struct {
 // the name fields edit.
 func inspectScript(d *ui.InspectionDocument, m *alm.Map, script alm.Script, limits scriptprofile.Profile, text func(string) string, player alm.TextField, tables ...*mapload.Table) {
 	s := inspectionScript{doc: d, m: m, profile: limits, text: text, player: player, conditions: make(map[uint32][]alm.ScriptNode), actions: make(map[uint32][]alm.ScriptNode), units: make(map[uint32][]ui.InspectionTarget), groups: make(map[uint32][]ui.InspectionTarget), structures: make(map[uint32][]ui.InspectionTarget)}
+	s.records = mapload.MapScriptRecords(m)
 	for _, n := range script.Conditions {
 		s.conditions[n.ID] = append(s.conditions[n.ID], n)
 	}
@@ -52,7 +55,8 @@ func inspectScript(d *ui.InspectionDocument, m *alm.Map, script alm.Script, limi
 	}
 	var fates []mapload.PlacementFate
 	if len(tables) > 0 {
-		fates = mapload.PlacementFates(m, tables[0])
+		s.table = tables[0]
+		fates = mapload.PlacementFates(m, s.table)
 	}
 	for _, r := range d.Records {
 		t := ui.InspectionTarget{Cell: r.Cell, Size: r.Size}
@@ -139,7 +143,7 @@ func inspectScript(d *ui.InspectionDocument, m *alm.Map, script alm.Script, limi
 			s.line(&r, fmt.Sprintf("%d: A%d / %s", p+1, id, label), "action")
 		}
 		s.line(&r, "Live state unknown; not executed", "")
-		if first, _, _ := t.Pair(0); first == 0 && !script.Extended {
+		if mapload.DropsTrigger(t, script.Extended) {
 			s.line(&r, "First Left 0: omitted by runtime builder", "")
 		}
 		// Preserve every reference in the summary; expand each node identity only
@@ -279,6 +283,7 @@ func (s *inspectionScript) node(r *ui.InspectionRecord, kind ui.RecordKind, n al
 	if op == "Unknown operation" && vocabulary.Unknown == scriptprofile.Noted {
 		s.issue(r, fmt.Sprintf("Unknown %s opcode %d (%#x)", kind, n.Opcode, n.Opcode))
 	}
+	binds := mapload.BindsScriptParams(n, kind == ui.KindCondition, !s.profile.Extended)
 	for i, tag := range n.Type {
 		if tag == 0 && n.Value[i] == 0 {
 			continue
@@ -292,11 +297,24 @@ func (s *inspectionScript) node(r *ui.InspectionRecord, kind ui.RecordKind, n al
 		if tag > 9 {
 			s.issue(r, fmt.Sprintf("Par%d unknown type tag %d", i, tag))
 		}
-		s.parameter(r, role, tag, n.Value[i])
+		if binds {
+			s.parameter(r, role, tag, n.Value[i])
+		}
 	}
 	// All ten positions remain visible, even tag-0 values and trailing zeros.
 	s.line(r, fmt.Sprintf("Raw values: %v", n.Value), "")
 	s.line(r, fmt.Sprintf("Raw tags: %v", n.Type), "")
+	if !binds {
+		if kind == ui.KindAction {
+			cell := mapload.ScriptDropCell(n)
+			if cell.UsesFallback() {
+				s.line(r, "Random start in the fallback square", role)
+			} else {
+				s.point(r, fmt.Sprintf("Cell %d,%d (Par0/1)", cell.X, cell.Y), role, uint32(cell.X), uint32(cell.Y))
+			}
+		}
+		return
+	}
 	// Coordinates come from actual typed slots, never from a node's label or
 	// opcode's expected schema (the mismatched PalNearChief is a real example).
 	for i := 0; i < len(n.Type)-1; i++ {
@@ -304,12 +322,7 @@ func (s *inspectionScript) node(r *ui.InspectionRecord, kind ui.RecordKind, n al
 			continue
 		}
 		label := fmt.Sprintf("Cell %d,%d (Par%d/%d)", n.Value[i], n.Value[i+1], i, i+1)
-		if uint64(n.Value[i]) >= uint64(s.m.Width) || uint64(n.Value[i+1]) >= uint64(s.m.Height) {
-			s.issue(r, label+": outside map; no target")
-			continue
-		}
-		x, y := int(n.Value[i]), int(n.Value[i+1])
-		s.link(r, label, role, []ui.InspectionTarget{{Cell: image.Pt(x, y), Size: image.Pt(1, 1)}})
+		s.point(r, label, role, n.Value[i], n.Value[i+1])
 	}
 	// TRIG-DIST-014, R2-ENGINE-4150: this signature bounds a Chebyshev square.
 	// The helper masks coordinates to bytes. Wide maps can therefore alias
@@ -333,28 +346,47 @@ func (s *inspectionScript) node(r *ui.InspectionRecord, kind ui.RecordKind, n al
 	}
 }
 
+func (s *inspectionScript) point(r *ui.InspectionRecord, label, role string, x, y uint32) {
+	if uint64(x) >= uint64(s.m.Width) || uint64(y) >= uint64(s.m.Height) {
+		s.issue(r, label+": outside map; no target")
+		return
+	}
+	s.link(r, label, role, []ui.InspectionTarget{{Cell: image.Pt(int(x), int(y)), Size: image.Pt(1, 1)}})
+}
+
 func (s *inspectionScript) parameter(r *ui.InspectionRecord, role string, tag, id uint32) {
 	var targets []ui.InspectionTarget
 	label, unique := "", true
+	if mapload.LateReference(s.profile, tag, id) {
+		s.line(r, fmt.Sprintf("Late reference %d (no map anchor)", id), role)
+		return
+	}
 	switch tag {
-	case 2:
+	case mapload.ScriptGroup:
+		if s.profile.ReservedGroup(id) {
+			s.line(r, fmt.Sprintf("Reserved group %d (no map anchor)", id), role)
+			return
+		}
 		label, targets, unique = fmt.Sprintf("Group %d", id), s.groups[id], false
-	case 3:
-		if id == 0 || uint64(id) > uint64(mapload.RosterSlots(s.m)) {
+	case mapload.ScriptPlayer:
+		if s.records.MissingPlayer(id) {
 			s.issue(r, fmt.Sprintf("Unresolved player slot %d", id))
 			return
 		}
 		label = fmt.Sprintf("Player slot %d", id)
-		if len(s.m.Groups) != 0 {
+		if id != 0 && uint64(id) <= uint64(len(s.m.Groups)) {
 			label += ": " + s.text(s.player.Decode([]byte(s.m.Groups[id-1].Name)))
 		}
 		s.line(r, label+" (no map anchor)", role)
 		return
-	case 4:
-		if id >= 10001 {
-			if id <= 11000 {
-				s.line(r, fmt.Sprintf("External hero ordinal %d; no placed target", id-10000), role)
-			} else {
+	case mapload.ScriptUnit:
+		if id >= mapload.ScriptHeroBandLow {
+			switch {
+			case mapload.ScriptHeroValue(s.table, id):
+				s.line(r, fmt.Sprintf("External hero ordinal %d; no placed target", id-mapload.ScriptHeroBandLow+1), role)
+			case id < mapload.ScriptNameBandLow:
+				s.issue(r, fmt.Sprintf("Unresolved hero ordinal %d", id-mapload.ScriptHeroBandLow+1))
+			default:
 				s.line(r, fmt.Sprintf("External static unit %d; no placed target", id), role)
 			}
 			return
@@ -369,6 +401,10 @@ func (s *inspectionScript) parameter(r *ui.InspectionRecord, role string, tag, i
 		return
 	}
 	if len(targets) == 0 {
+		if tag == mapload.ScriptGroup && !s.records.MissingGroup(s.profile, id) {
+			s.line(r, label+" (no map anchor)", role)
+			return
+		}
 		s.issue(r, "Unresolved "+label)
 		return
 	}

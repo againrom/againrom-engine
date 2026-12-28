@@ -49,6 +49,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Retrying Game Options keeps the chosen tooltip delay. Ctrl+O preserves menu edits, and repeated formation and autohealing shortcuts count in multiplayer. Timed autosave pauses if settings cannot be read. The Hall of Fame names the file it cannot read or write.
 - [BASE] The starter keeps every crash report until you close it, and forgets a check of the game that no longer fits the chosen mods. A mission without a window starts with the chosen skill.
 - [ROM2] After you load a mission save from the original game, a blow already in progress still lands, health and mana recover on time, and hired soldiers stay in your party.
+- [ROM1] A tavern reply no longer gives a quest or companion after an earlier reply closed the offer.
 
 ### For map makers and modders
 
@@ -82,6 +83,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mod that cycles through spells no longer skips a spell when the mage cannot start the chosen cast.
 - [BASE] One call can turn a draft map into a guest mission for a class or sex and set its fields. Draft errors give the call to use. Window edits return short answers unless asked for details.
 - [BASE] Check Map reports broken scripts, unreachable hero numbers, missing wins and starts blocked by buildings. The editor shows both limits of a distance range.
+- [BASE] Check Map and the trigger panel no longer flag player references in constants or starting points. The panel shows the start cell the game reads or marks a random start.
 
 ## 0.182.0
 

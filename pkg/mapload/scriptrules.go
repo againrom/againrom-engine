@@ -29,6 +29,25 @@ var recordBodies = [...]func(*alm.Map, *ScriptRefs){
 	},
 }
 
+func MapScriptRecords(m *alm.Map) ScriptRefs {
+	var refs ScriptRefs
+	recordBodies[scriptprofile.RecordLookups](m, &refs)
+	return refs
+}
+func (refs *ScriptRefs) BindMapRecords(m *alm.Map, p scriptprofile.Profile) {
+	if bind := recordBodies[p.Records]; refs.Records && bind != nil {
+		bind(m, refs)
+	}
+}
+
+func (refs ScriptRefs) MissingPlayer(v uint32) bool {
+	return refs.Players != nil && !refs.Players[v]
+}
+
+func (refs ScriptRefs) MissingGroup(p scriptprofile.Profile, v uint32) bool {
+	return refs.Groups != nil && !p.ReservedGroup(v) && !refs.Groups[v]
+}
+
 // BindsScriptRecords reports whether the mission looks groups and players up
 // in the map or the saved records (TRIG-BIND-010, R2-ENGINE-5903).
 func BindsScriptRecords(p scriptprofile.Profile) bool { return recordBodies[p.Records] != nil }

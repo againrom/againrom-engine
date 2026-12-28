@@ -66,13 +66,25 @@ func liveOfferCondition(c town.OfferCondition) bool {
 	return c.Companion != "" || c.Global.Set()
 }
 
-// A talk can change the party and mod globals within a visit.
+func (o *innOffer) bindConditions(row *town.OfferRow) {
+	if slices.ContainsFunc(row.When, liveOfferCondition) {
+		o.live = row
+	}
+}
+
+func (o innOffer) sameChoice(other innOffer) bool {
+	return o.npc == other.npc && o.topic == other.topic && o.kind == other.kind
+}
+
+// A visit keeps the entry gates. Only companions and globals can change in a talk.
 func (o innOffer) availableTo(s innState) bool {
-	if o.live != nil {
-		for _, c := range o.live.When {
-			if liveOfferCondition(c) && !s.holds(c) {
-				return false
-			}
+	return o.live == nil || s.meets(o.live.When, true)
+}
+
+func (s innState) meets(when []town.OfferCondition, liveOnly bool) bool {
+	for _, c := range when {
+		if (!liveOnly || liveOfferCondition(c)) && !s.holds(c) {
+			return false
 		}
 	}
 	return true
@@ -122,7 +134,7 @@ func (s innState) admits(r town.OfferRow) bool {
 		!r.StandsAt(s.stage, mainMissionStride),
 		r.After > 0 && s.stage <= r.After,
 		s.won != nil && r.UntilWon() && s.won(r.Topic),
-		slices.ContainsFunc(r.When, func(c town.OfferCondition) bool { return !s.holds(c) }):
+		!s.meets(r.When, false):
 		return false
 	}
 	for _, i := range r.Zero {
@@ -151,9 +163,7 @@ func innOffers(rows []town.OfferRow, s innState) []innOffer {
 	for i, r := range rows {
 		if s.admits(r) {
 			o := innOffer{kind: r.Kind, topic: r.Topic, npc: r.NPC, place: r.Place}
-			if slices.ContainsFunc(r.When, liveOfferCondition) {
-				o.live = &rows[i]
-			}
+			o.bindConditions(&rows[i])
 			out = append(out, o)
 		}
 	}

@@ -167,7 +167,7 @@ func (s *mapInspectionEdits) TryTrigger(index, ticks int, hold bool) (_ *ui.Trig
 	t.at = int32(slices.IndexFunc(triggers, func(c sim.ScriptTrigger) bool { return c.Latch == int32(index) }))
 	if t.at < 0 {
 		t.out.Why = t.word("editor.trial.why.unbound")
-		if first, _, _ := t.row.Pair(0); first == 0 {
+		if mapload.DropsTrigger(t.row, t.script.Extended) {
 			t.out.Why = t.word("editor.trial.why.dropped")
 		}
 		return &t.out, nil

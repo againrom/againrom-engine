@@ -404,7 +404,14 @@ func (t *townScreen) openTownDialogue(building TownBuilding, offer TownOffer, np
 // no accept or decline state: Enter, Escape and the button all turn the page
 // and close it, so what the player pressed decides nothing.
 func (t *townScreen) openOfferDialogue(building TownBuilding, offer TownOffer, npc int) bool {
-	_, ok := t.startInnTalk(t.innProfile(), innTalkRequest{building: building, offer: offer, npc: npc})
+	req := innTalkRequest{building: building, offer: offer, npc: npc}
+	if building == TownTavern {
+		req.choice = innTalkRows(t.sess.Town, []TownOffer{offer})[0].word
+		if !t.canTalk(req.choice) {
+			return false
+		}
+	}
+	_, ok := t.startInnTalk(t.innProfile(), req)
 	return ok
 }
 

@@ -12,6 +12,7 @@ import (
 	"againrom/internal/synth"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
+	"againrom/pkg/mapload"
 	"againrom/pkg/ui"
 )
 
@@ -27,7 +28,8 @@ func TestTriggerPlayerSlots(t *testing.T) {
 		{nil, 2, "", "Unresolved player slot 2"},
 		{[]alm.Group{{Name: "Copper"}}, 1, "Player slot 1: Copper (no map anchor)", ""},
 	} {
-		s := inspectionScript{m: &alm.Map{Groups: tc.groups}, text: plainText}
+		m := &alm.Map{Groups: tc.groups}
+		s := inspectionScript{m: m, records: mapload.MapScriptRecords(m), text: plainText}
 		var r ui.InspectionRecord
 		s.parameter(&r, "action", 3, tc.slot)
 		if r.Warning != tc.warning || tc.line != "" && (len(r.Lines) != 1 || r.Lines[0].Text != tc.line) {

@@ -251,7 +251,7 @@ func (c destinationTownCampaign) giverRows() []giverRow {
 	at.won = nil
 	var out []giverRow
 	for _, o := range innOffers(s.offerRows(), at) {
-		row, _ := c.talkRow(o.npc, o.topic)
+		row, _ := c.talkRow(o)
 		out = append(out, giverRow{npc: cmp.Or(row.Speaker, o.npc), mission: o.topic, shown: o.kind == town.OfferMission && o.place == ""})
 	}
 	return out

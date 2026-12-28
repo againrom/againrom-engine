@@ -105,7 +105,7 @@ func (t *townScreen) keepSeat(change func()) {
 	}
 	seats, _ := t.innPageSeats()
 	t.composed.seat = slices.IndexFunc(seats, func(s innSeat) bool {
-		return s.word.npc == person.npc && s.word.topic == person.topic && s.word.kind == person.kind
+		return s.word.sameChoice(person)
 	})
 }
 

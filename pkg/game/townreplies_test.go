@@ -210,6 +210,56 @@ func innTalkWithReplies(t *testing.T) {
 	}
 }
 
+func TestInnOfferAtTakingReply(t *testing.T) {
+	for _, game := range []string{"rom1", "rom2"} {
+		for _, tc := range []struct {
+			name, change string
+			want         bool
+		}{
+			{"open", "", true},
+			{"closed by earlier reply", "set = [{ global = 1, value = 1 }]\n", false},
+		} {
+			t.Run(game+"/"+tc.name, func(t *testing.T) {
+				dialogue := "[[node]]\nid = 1\nen = \"A job.\"\n[[reply]]\nen = \"Explain.\"\nnext = 2\n" + tc.change +
+					"[[reply]]\nen = \"Leave.\"\n[[node]]\nid = 2\nen = \"The mill.\"\n[[reply]]\nen = \"Yes.\"\ntake = true\n" +
+					"set = [{ global = 1, value = 1 }]\n[[reply]]\nen = \"No.\"\n"
+				var s *townScreen
+				var granted func() bool
+				if game == "rom1" {
+					dir := t.TempDir()
+					files := maps.Clone(tavernQuestFiles)
+					files["dialogs/smugglers.toml"] = dialogue
+					for name, data := range files {
+						writeFileAll(t, filepath.Join(dir, "quest", filepath.FromSlash(name)), []byte(data))
+					}
+					f := tavernQuestFront(t, dir)
+					f.Town.Won(30)
+					s, _ = openQuestTalk(t, f)
+					granted = func() bool { return slices.Contains(f.Town.Available(), 31) }
+				} else {
+					var c *secondCampaign
+					s, c = secondInnWithReplies(t, "[[inn]]\ntopic = 31\nnpc = 2108\ntalk = \"mill\"\nwhen = [{ global = 1, value = 0 }]\n", dialogue, 2108)
+					s.Choose(0)
+					i := slices.IndexFunc(s.Rows(), func(r ui.TownRow) bool { return r.Text == "TALK 2108" })
+					if i < 0 {
+						t.Fatal("missing topic 31")
+					}
+					s.Choose(i)
+					granted = func() bool { return c.has(partyPlace{kind: placeMission, id: 31}) }
+				}
+				s.ChooseTownReply(1)
+				if granted() || !slices.Equal(s.view().Page.Replies, []string{"Yes.", "No."}) {
+					t.Fatal("expected an unclaimed offer on the second page")
+				}
+				s.ChooseTownReply(1)
+				if granted() != tc.want {
+					t.Fatalf("mission 31 granted = %v, want %v", granted(), tc.want)
+				}
+			})
+		}
+	}
+}
+
 func TestSecondInnKeepsTheChosenTopicAndRechecksGlobals(t *testing.T) {
 	s, c := secondInnWithReplies(t, `[[inn]]
 topic = 31
@@ -241,7 +291,6 @@ when = [{ global = 1, value = 1 }]
 		t.Fatalf("entry topics %v", got)
 	}
 	old := &seats[1]
-	take := s.wordTaken(innTalkRequest{word: &old.word})
 	s.composed.seat = 3
 	s.ActivateTownSquare(4)
 	first := partyPlace{kind: placeMission, id: 31}
@@ -255,7 +304,6 @@ when = [{ global = 1, value = 1 }]
 		t.Fatalf("after the reply: topics %v, selection %d", got, s.composed.seat)
 	}
 	s.innAction(s.innProfile(), old, innTalk)
-	take()
 	if c.has(first) || s.campaignTown().talking() {
 		t.Fatal("a stale seat opened a talk or gave mission 31")
 	}

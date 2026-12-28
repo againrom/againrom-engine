@@ -391,7 +391,7 @@ func DrawDrop(cells []Cell, draws *sim.Draws) (at Cell, fallback bool) {
 	if len(cells) > 0 {
 		at = cells[draws.Upto(int32(len(cells)-1))]
 	}
-	if at.X != 0 && at.Y != 0 {
+	if !at.UsesFallback() {
 		return at, false
 	}
 	x := fallbackLow + draws.Upto(fallbackSpan)

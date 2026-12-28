@@ -5049,6 +5049,8 @@ to four on a page) with these keys in place of a map's `do`, `once` and
   mission when it opens, as a talk without replies does. A `take` reply on a
   row that gives no mission refuses the launch. In the first game the mission
   is in the campaign at once, so a SAVE made in the tavern holds it.
+  In both games the reply gives nothing if an earlier reply in the same talk
+  made a global or companion condition of the row false.
 - A companion who joins at the talk joins at the `take` reply too, in both
   games; after any other reply he waits. In a talk with no `take` reply he
   joins as in a talk without replies.
