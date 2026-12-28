@@ -151,12 +151,18 @@ var (
 
 // windowReport is a window command's result: the window state it concerns,
 // whether the map changed and what the command adds.
-func (e *MapEditor) windowReport(ch editorChange) map[string]any {
-	out := briefState(e.mcpState(), commandWindowResult)
-	out["changed"] = ch.doc != nil
-	for k, v := range ch.detail {
-		out[k] = v
+func (e *MapEditor) windowReport(ch editorChange, write *windowEdit) map[string]any {
+	var out map[string]any
+	if write != nil {
+		out = write.result(e, ch)
+	} else {
+		out = briefState(e.mcpState(), commandWindowResult)
 	}
+	out["changed"] = ch.doc != nil
+	if values, ok := out["changed_fields"].(map[string]any); ok && len(values) != 0 {
+		out["changed"] = true
+	}
+	maps.Copy(out, ch.detail)
 	return out
 }
 
@@ -173,7 +179,7 @@ func (e *MapEditor) mcpWindowState(state map[string]any) {
 		return
 	}
 	st := e.currentModStatus()
-	mod := map[string]any{"open": st.Open, "id": st.ID, "packed": st.Packed}
+	mod := mcpModState(st)
 	if q, ok := e.modPending(); ok {
 		mod["asks"] = e.mcpDisplay(q.text)
 	}
@@ -194,6 +200,14 @@ const everyToolOwnResult = true
 // ownResult reports that tool answers its own result unless verbose is true.
 func ownResult(tool string) bool {
 	return everyToolOwnResult || tool == "save" || tool == "key"
+}
+
+func windowWrite(tool string) bool {
+	return tool == "set" || tool == "add" || tool == "move" || tool == "remove"
+}
+
+func mcpModState(st ModStatus) map[string]any {
+	return map[string]any{"open": st.Open, "id": st.ID, "packed": st.Packed}
 }
 
 // briefState is the keys of state the brief names.

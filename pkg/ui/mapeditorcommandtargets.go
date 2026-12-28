@@ -445,8 +445,8 @@ func windowTargets() []addressTarget {
 		}},
 		{at: "mod/missions", verbs: map[string]addressVerb{
 			"open": when(modIsOpen, showPageVerb("missions")),
-			"add": when(modIsOpen, window("?path ?kind ?number ?folder",
-				"path and kind add a map as W's Maps page does: path is a map the page offers (maps/name.alm) or a map file of the computer, which is copied in first; kind guest makes a guest mission, replace a replacement of mission number, draft adds the map alone. folder alone adds every map of that folder as drafts",
+			"add": when(modIsOpen, window("?path ?kind ?number ?folder ?after ?class ?sex",
+				"path and kind add a map as W's Maps page does: path is a map the page offers (maps/name.alm) or a map file of the computer, which is copied in first; kind guest makes a guest mission (with after, class and sex can limit who plays it), replace a replacement of mission number, draft adds the map alone. folder alone adds every map of that folder as drafts",
 				addMission)),
 			"copy": when(modIsOpen, window("from_mod to_mod maps ?replace",
 				"Add maps of the mod at from_mod to the open mod to_mod (its id) as one edit: each map (a mission key of from_mod or a map path in it) with its pages, labels, dialogues and speaker records with their pictures. A map that replaces mission N there replaces N here, a guest mission's map becomes a guest mission, any other stays a draft. A number this mod already replaces or a speaker number it holds for another record refuses and changes nothing; so does a picture held with other bytes, unless replace is true",
@@ -454,8 +454,8 @@ func windowTargets() []addressTarget {
 		}},
 		{at: "mod/missions/", verbs: map[string]addressVerb{
 			"set": window("?fields ?kind ?number ?after ?successor ?class ?sex",
-				"Give one of three forms. fields sets fields of the mission's row in order as one undo step, as the Maps page does: kind, number, after, key, guest, gold, class, sex, report, landing, party.N.* (character, level), adjust.N.* (character, body, reaction, mind, spirit, blade, axe, bludgeon, pike, shooting: +10 or -10 adds, empty off), both tables' gear fields (weapon, shield, armour0 to armour7: item code or name, 0 empty, -1 his own; armour: 1 sets all eight, 0 his own; wear and pack: names split by commas), buttons (party.0.add, adjust.0.add, N.up, N.down, N.remove), missiontitle.LANG, missionbriefing.LANG, passage (map, brief, none), briefing-screen (scroll, none), road-from (mission number), map-point (X,Y) and AutoGetMission. "+
-					"kind changes the map's kind and place as the Maps page does: draft takes the mission row away and keeps the map, guest is played after the win of mission after, replace replaces campaign mission number, campaign chains after mission after. "+
+				"fields sets fields of the mission's row in order as one undo step, as the Maps page does: kind, number, after, key, guest, gold, class, sex, report, landing, party.N.* (character, level), adjust.N.* (character, body, reaction, mind, spirit, blade, axe, bludgeon, pike, shooting: +10 or -10 adds, empty off), both tables' gear fields (weapon, shield, armour0 to armour7: item code or name, 0 empty, -1 his own; armour: 1 sets all eight, 0 his own; wear and pack: names split by commas), buttons (party.0.add, adjust.0.add, N.up, N.down, N.remove), missiontitle.LANG, missionbriefing.LANG, passage (map, brief, none), briefing-screen (scroll, none), road-from (mission number), map-point (X,Y) and AutoGetMission. "+
+					"kind changes the map's kind and place before any fields: draft takes the mission row away and keeps the map, guest is played after the win of mission after, replace replaces campaign mission number, campaign chains after mission after. With guest or campaign and after, class and sex limit the link to those starting heroes. "+
 					"after and successor set links: the mission whose win starts a guest, the mission its win leads to (0 keeps the install's, -1 none); class and sex narrow successor to those starting heroes",
 				setMission),
 			"move": window("?number ?step ?place ?class ?sex",
@@ -528,7 +528,7 @@ func setMission(e *MapEditor, key string, m mapInput) (editorChange, error) {
 	run := orderedFields(body((*MapEditor).decodeWriteMission, (*MapEditor).commandWriteMission))
 	switch {
 	case m["kind"] != nil:
-		run = body((*MapEditor).decodePlaceMission, (*MapEditor).commandPlaceMission)
+		run = orderedFields(body((*MapEditor).decodePlaceMission, (*MapEditor).commandPlaceMission))
 	case m["after"] != nil || m["successor"] != nil:
 		run = body((*MapEditor).decodeLinkMissions, (*MapEditor).commandLinkMissions)
 	}
@@ -762,6 +762,8 @@ func (e *MapEditor) readBeside(path string, q addressRead, out map[string]any) (
 	return true, nil
 }
 
+func MissionAddress(name string) string { return "mod/missions/" + escapeSegment(name) }
+
 // readMissionAt reads the missions and the graph, or the one mission whose
 // key or map the last segment names.
 func (e *MapEditor) readMissionAt(path string, out map[string]any) error {
@@ -777,7 +779,7 @@ func (e *MapEditor) readMissionAt(path string, out map[string]any) error {
 		if !ok {
 			name = row["map"].(string)
 		}
-		row["at"] = "mod/missions/" + escapeSegment(name)
+		row["at"] = MissionAddress(name)
 		options = append(options, row["at"].(string))
 	}
 	if path == "mod/missions" {

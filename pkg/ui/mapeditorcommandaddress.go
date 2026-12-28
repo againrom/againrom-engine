@@ -389,7 +389,7 @@ func (e *MapEditor) readAt(raw json.RawMessage) (any, error) {
 	}
 	out["verbs"] = form.verbs()
 	if q.Verbose {
-		out["schemas"] = form.schemas(at.path, reads)
+		out["schemas"] = form.schemas(at, reads)
 	}
 	return addressAnswer(out, tabOf(at.at)), nil
 }

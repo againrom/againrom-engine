@@ -573,13 +573,12 @@ func (e *MapEditor) commandNewMod(a newModArgs) (editorChange, error) {
 }
 
 type addMapArgs struct {
-	Path   string
-	Kind   string
-	Number int
+	Path string
+	missionPlaceArgs
 }
 
 func (e *MapEditor) decodeAddMapToMod(raw json.RawMessage) (addMapArgs, error) {
-	a, err := decodeArgs[addMapArgs](raw, mapKeys("path kind ?number"))
+	a, err := decodeArgs[addMapArgs](raw, mapKeys("path kind ?number ?after ?class ?sex"))
 	if err != nil {
 		return a, err
 	}
@@ -591,7 +590,7 @@ func (e *MapEditor) decodeAddMapToMod(raw json.RawMessage) (addMapArgs, error) {
 	case a.Kind != "replace" && a.Number != 0:
 		return a, words.Refuse("editor.refusal.number_goes_kind_replace")
 	}
-	return a, nil
+	return a, a.checkPlace()
 }
 
 // modMapPaths are the mod paths of the maps W's Maps page offers to
@@ -639,17 +638,25 @@ func (e *MapEditor) commandAddMapToMod(a addMapArgs) (editorChange, error) {
 		}
 		rel = added[0]
 	}
+	var ch editorChange
 	var err error
-	switch a.Kind {
-	case "guest":
+	switch {
+	case a.Kind == "guest" && a.After != 0:
+		a.Mission = rel
+		ch, err = e.commandPlaceMission(a.missionPlaceArgs)
+	case a.Kind == "guest":
 		err = e.modAction("makemission", rel)
-	case "replace":
+	case a.Kind == "replace":
 		err = e.modAction("makemission", strconv.Itoa(a.Number)+"|"+rel)
 	}
 	if err != nil {
 		return editorChange{}, err
 	}
-	return editorChange{doc: changedDoc(before, e.doc), detail: map[string]any{"map": rel}}, nil
+	if ch.detail == nil {
+		ch.detail = map[string]any{}
+	}
+	ch.doc, ch.detail["map"] = changedDoc(before, e.doc), rel
+	return ch, nil
 }
 
 // ModMissionDraft is the kind of a map of the mod that no mission row names.
@@ -669,6 +676,8 @@ const ModMissionCampaign = "campaign"
 type ModMissionPlace struct {
 	Key, Map, Kind string
 	Number, After  int
+	Class, Sex     string
+	Fields         []ModField
 	Successor      *int
 	// Links are its successors by the starting hero, in place of Successor;
 	// Heroes, of a place to take, the heroes whose link from After it stands
@@ -736,6 +745,7 @@ type ModField struct{ Key, Value string }
 // fields of one mission row as one edit.
 type ModMissionPlacer interface {
 	ModMissionPlaces() []ModMissionPlace
+	ModMissionFields(mission string) []InspectionField
 	PlaceModMission(mission string, to ModMissionPlace) (*InspectionDocument, error)
 	WriteModMission(mission string, fields []ModField) (*InspectionDocument, error)
 }
@@ -767,6 +777,12 @@ func (e *MapEditor) modMissionRow(p ModMissionPlace, route bool) map[string]any 
 	}
 	if p.After != 0 {
 		row["after"] = p.After
+	}
+	if p.Class != "" {
+		row["class"] = p.Class
+	}
+	if p.Sex != "" {
+		row["sex"] = p.Sex
 	}
 	if !route || p.Kind == ModMissionDraft {
 		return row
@@ -859,33 +875,41 @@ type missionPlaceArgs struct {
 	Kind    string
 	Number  int
 	After   int
+	Fields  []ModField
 	linkWords
 }
 
 func (e *MapEditor) decodePlaceMission(raw json.RawMessage) (missionPlaceArgs, error) {
-	a, err := decodeArgs[missionPlaceArgs](raw, mapKeys("mission kind ?number ?after ?class ?sex"))
+	a, err := decodeArgs[missionPlaceArgs](raw, mapKeys("mission kind ?number ?after ?class ?sex ?fields"))
 	if err != nil {
 		return a, err
 	}
+	return a, a.checkPlace()
+}
+
+func (a missionPlaceArgs) checkPlace() error {
 	switch {
 	case !slices.Contains([]string{ModMissionDraft, "guest", "replace", ModMissionCampaign}, a.Kind):
-		return a, words.Refuse("editor.refusal.kind_draft_guest_replace_campaign")
+		return words.Refuse("editor.refusal.kind_draft_guest_replace_campaign")
 	case a.Kind == "replace" && a.Number <= 0:
-		return a, words.Refuse("editor.refusal.replacement_names_campaign_mission")
-	case a.Kind == ModMissionDraft && (a.Number != 0 || a.After != 0):
-		return a, words.Refuse("editor.refusal.draft_has_no_number")
+		return words.Refuse("editor.refusal.replacement_names_campaign_mission")
+	case a.Kind == ModMissionDraft && (a.Number != 0 || a.After != 0 || len(a.Fields) > 0):
+		return words.Refuse("editor.refusal.draft_has_no_number")
 	case a.Kind == "replace" && a.After != 0:
-		return a, words.Refuse("editor.refusal.after_goes_kind_guest")
+		return words.Refuse("editor.refusal.after_goes_kind_guest")
 	case a.Number < 0 || a.After < 0:
-		return a, words.Refuse("editor.refusal.number_after_mission_numbers")
+		return words.Refuse("editor.refusal.number_after_mission_numbers")
 	case a.Kind == ModMissionCampaign && a.After == 0:
-		return a, words.Refuse("editor.refusal.campaign_takes_after")
+		return words.Refuse("editor.refusal.campaign_takes_after")
 	}
 	heroes, err := a.heroes()
-	if err == nil && heroes != 0 && a.Kind != ModMissionCampaign {
-		err = words.Refuse("editor.refusal.heroes_take_mission_place")
+	if err != nil {
+		return err
 	}
-	return a, err
+	if heroes != 0 && a.Kind != ModMissionCampaign && !(a.Kind == "guest" && a.After > 0) {
+		return words.Refuse("editor.refusal.heroes_take_mission_place")
+	}
+	return missionFieldKeys(a.Fields)
 }
 
 // commandPlaceMission changes a map's kind and place in the open mod as W's
@@ -896,7 +920,8 @@ func (e *MapEditor) commandPlaceMission(a missionPlaceArgs) (editorChange, error
 		return editorChange{}, err
 	}
 	return e.modMissionEdit(func(host ModMissionPlacer) (*InspectionDocument, error) {
-		return host.PlaceModMission(a.Mission, ModMissionPlace{Kind: a.Kind, Number: a.Number, After: a.After, Heroes: heroes})
+		return host.PlaceModMission(a.Mission, ModMissionPlace{Kind: a.Kind, Number: a.Number, After: a.After,
+			Heroes: heroes, Class: a.Class, Sex: a.Sex, Fields: a.Fields})
 	}, a.Mission)
 }
 

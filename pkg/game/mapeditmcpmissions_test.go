@@ -143,6 +143,61 @@ func TestModMissionsGivesTheRowsAndTheGraphThePageDraws(t *testing.T) {
 	}
 }
 
+func TestGuestMissionsByClassFromDrafts(t *testing.T) {
+	f, e, s, dir := graphEditFixture(t, "")
+	tool, must := editorMCP(t, e)
+	folder := t.TempDir()
+	writeFileAll(t, filepath.Join(folder, "spur.alm"), synth.ALM(synth.ALMOptions{Width: 24, Height: 24, Name: "spur"}))
+	must("add", map[string]any{"at": "mod/missions", "folder": folder})
+	at := atMission("maps/spur.alm")
+	msg := toolError(t, tool("set", map[string]any{"at": at, "fields": map[string]any{"landing": 0}}))
+	for _, part := range []string{"maps/spur.alm", "draft", "set", at, "guest", "after"} {
+		if !strings.Contains(msg, part) {
+			t.Fatalf("draft refusal %q lacks %q", msg, part)
+		}
+	}
+	for _, guest := range []struct{ key, class string }{{"detour", "fighter"}, {"spur", "mage"}} {
+		at := atMission("maps/" + guest.key + ".alm")
+		args := map[string]any{"at": at, "kind": "guest", "after": 20, "class": guest.class}
+		if guest.key == "spur" {
+			args["fields"] = []any{map[string]any{"key": "landing", "value": 0}, map[string]any{"key": "gold", "value": 300}}
+		}
+		steps := len(s.undoWorkspace)
+		out := commandReport(t, must("set", args))
+		fields, _ := out["changed_fields"].(map[string]any)
+		if out["at"] != at || fields["class"] != guest.class || fields["after"] != float64(20) ||
+			out["buttons"] != nil || out["fields"] != nil || out["missions"] != nil || out["dirty"] != true ||
+			len(s.undoWorkspace) != steps+1 {
+			t.Fatalf("guest write at %s gave %v", at, out)
+		}
+	}
+	before := workspaceBytes(s.workspace)
+	toolError(t, tool("set", map[string]any{"at": atMission("spur"), "kind": "guest", "after": 20, "class": "fighter"}))
+	if !bytes.Equal(before, workspaceBytes(s.workspace)) {
+		t.Fatal("overlapping classes changed the mod")
+	}
+	out := commandReport(t, must("set", map[string]any{"at": atMission("detour"), "kind": "guest", "after": 20, "sex": "female"}))
+	if !reflect.DeepEqual(out["changed_fields"], map[string]any{"sex": "female"}) || out["warnings"] == nil || out["message"] == nil || out["prompt_open"] != false {
+		t.Fatalf("single field edit gave %v", out)
+	}
+	must("undo", map[string]any{})
+	_ = e.Key("escape")
+	saveMod(t, e)
+	d := reopened(t, f, dir)
+	fighter, ok := rowOf(d, "maps/detour.alm")
+	mage, found := rowOf(d, "maps/spur.alm")
+	if !ok || !found || fighter.Kind != mod.MissionGuest || mage.Kind != mod.MissionGuest ||
+		fighter.After != 20 || mage.After != 20 || fighter.Class != "fighter" || fighter.Sex != "" || mage.Class != "mage" || mage.Gold != 300 {
+		t.Fatalf("saved guests %+v and %+v", fighter, mage)
+	}
+	_, other, _, _ := graphEditFixture(t, "")
+	_, add := editorMCP(t, other)
+	out = commandReport(t, add("add", map[string]any{"at": "mod/missions", "path": "maps/detour.alm", "kind": "guest", "after": 20, "class": "mage"}))
+	if out["buttons"] != nil || readRow(t, modMissionsRead(t, add), "detour")["class"] != "mage" {
+		t.Fatalf("add guest gave %v", out)
+	}
+}
+
 // set sets fields of one row, its adjust rows among them, as one
 // draft step and one undo step; undo takes them back, and the saved
 // missions.toml loads in the game's mod reader as the read showed it.

@@ -478,7 +478,8 @@ func TestModFieldsReachThePackageKeysTheWindowKept(t *testing.T) {
 // does; a line the page shows takes no value.
 func TestModFieldsOpenTheDialogueWindow(t *testing.T) {
 	h := modFieldsMod(t, pagesInstall)
-	if r := h.set(t, ui.ModDialoguesScope, ui.DialogueNewKey, ""); r["popup"] == "" || r["popup"] == nil {
+	h.set(t, ui.ModDialoguesScope, ui.DialogueNewKey, "")
+	if r := commandReport(t, h.must("state", map[string]any{})); r["popup"] == "" || r["popup"] == nil {
 		t.Fatalf("New dialogue opened no window: %v", r)
 	}
 	if msg := toolError(t, h.tool("set", map[string]any{"at": "mod/package", "fields": map[string]any{"newpath": "x"}})); !strings.Contains(msg, "no field or button") {

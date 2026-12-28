@@ -22,7 +22,7 @@ func (s *mapInspectionEdits) ModMissionPlaces() []ui.ModMissionPlace {
 			continue
 		}
 		p := ui.ModMissionPlace{Key: m.Key, Map: m.Map, Kind: m.Kind, Number: m.Number, After: m.After, Title: m.Title,
-			Landing: missionLanding(m), Guest: m.Guest, Chapter: m.Chapter, Gold: m.Gold}
+			Landing: missionLanding(m), Guest: m.Guest, Chapter: m.Chapter, Gold: m.Gold, Class: m.Class, Sex: m.Sex}
 		if m.AutoGetMission != nil {
 			next := *m.AutoGetMission
 			p.Successor = &next
@@ -60,6 +60,21 @@ func (s *mapInspectionEdits) ModMissionPlaces() []ui.ModMissionPlace {
 	return out
 }
 
+func (s *mapInspectionEdits) ModMissionFields(mission string) []ui.InspectionField {
+	d := s.project0()
+	if d == nil {
+		return nil
+	}
+	at := missionRowNamed(d, mission)
+	if at < 0 {
+		return nil
+	}
+	w, project := *s.workspace, *d
+	project.Selected, project.Loose = at, ""
+	w.Project, w.Package = &project, modPackageSpec(d.Missions[at], w.Package)
+	return s.editsOver(&w).missionFields(&w, &w.Package)
+}
+
 // PlaceModMission gives the open mod's mission named by key, or its draft
 // map named by path, the kind and place of to as one edit.
 func (s *mapInspectionEdits) PlaceModMission(mission string, to ui.ModMissionPlace) (_ *ui.InspectionDocument, said error) {
@@ -89,6 +104,7 @@ func (s *mapInspectionEdits) editsOver(w *editorWorkspaceState) *mapInspectionEd
 func (s *mapInspectionEdits) placeModMission(w *editorWorkspaceState, mission string, to ui.ModMissionPlace) error {
 	return s.keepChosenRow(w, func(d *editorModDocument) error {
 		at := missionRowNamed(d, mission)
+		var err error
 		switch {
 		case at < 0:
 			list, _ := s.mapList(d)
@@ -96,16 +112,23 @@ func (s *mapInspectionEdits) placeModMission(w *editorWorkspaceState, mission st
 			if i < 0 || list[i].Role() != mod.MapUnused {
 				return wordErr("editor.mod.err.mapunknown", mission)
 			}
+			mission = list[i].Path
 			if to.Kind == mod.MissionCampaign {
-				return s.placeInChain(w, 0, list[i].Path, to)
+				err = s.placeInChain(w, 0, mission, to)
+			} else {
+				err = s.makeDraftMission(w, mission, to)
 			}
-			return s.makeDraftMission(w, list[i].Path, to)
 		case to.Kind == ui.ModMissionDraft:
 			return s.writeMissionRow(w, at, []ui.ModField{{Key: "remove", Value: "confirmed"}})
 		case to.Kind == mod.MissionCampaign:
-			return s.placeInChain(w, d.Missions[at].Number, "", to)
+			err = s.placeInChain(w, d.Missions[at].Number, "", to)
+		default:
+			err = s.routeMission(w, at, to)
 		}
-		return s.routeMission(w, at, to)
+		if err != nil || len(to.Fields) == 0 {
+			return err
+		}
+		return s.writeMissionRow(w, missionRowNamed(d, mission), to.Fields)
 	})
 }
 
@@ -135,6 +158,10 @@ func (s *mapInspectionEdits) WriteModMission(mission string, fields []ui.ModFiel
 		return trial.keepChosenRow(w, func(d *editorModDocument) error {
 			at := missionRowNamed(d, mission)
 			if at < 0 {
+				list, _ := trial.mapList(d)
+				if i := mapEntryOf(list, mission); i >= 0 && list[i].Role() == mod.MapUnused {
+					return wordErr("editor.mod.err.mapdraft", list[i].Path, ui.MissionAddress(list[i].Path))
+				}
 				return wordErr("editor.mod.err.mapunknown", mission)
 			}
 			return trial.writeMissionRow(w, at, fields)
@@ -211,7 +238,7 @@ func (s *mapInspectionEdits) makeDraftMission(w *editorWorkspaceState, rel strin
 	if len(at) == 0 {
 		return wordErr("editor.mod.err.mapunknown", rel)
 	}
-	return s.routeMission(w, at[len(at)-1], ui.ModMissionPlace{Kind: mod.MissionGuest, After: to.After, Number: to.Number})
+	return s.routeMission(w, at[len(at)-1], to)
 }
 
 // routeMission sets row at's kind, then the mission a guest follows and the
@@ -220,6 +247,14 @@ func (s *mapInspectionEdits) routeMission(w *editorWorkspaceState, at int, to ui
 	var fields []ui.ModField
 	if to.Kind != w.Project.Missions[at].Kind {
 		fields = append(fields, ui.ModField{Key: "kind", Value: to.Kind})
+	}
+	if to.Kind == mod.MissionGuest {
+		if to.Class != "" {
+			fields = append(fields, ui.ModField{Key: "class", Value: to.Class})
+		}
+		if to.Sex != "" {
+			fields = append(fields, ui.ModField{Key: "sex", Value: to.Sex})
+		}
 	}
 	if to.After != 0 {
 		fields = append(fields, ui.ModField{Key: "after", Value: strconv.Itoa(to.After)})

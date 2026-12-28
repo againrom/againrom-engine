@@ -234,12 +234,12 @@ func TestPressAndSetPopupFieldWorkTheDialogueWindow(t *testing.T) {
 	}
 	must("set", map[string]any{"at": "popup", "fields": map[string]any{ui.DialogueLineText: "Hello"}})
 	refuseSave()
-	report := commandReport(t, must("set", map[string]any{"at": "popup", "fields": map[string]any{"d.after": "Reply choice"}}))
+	report := commandReport(t, must("set", map[string]any{"at": "popup", "fields": map[string]any{"d.after": "Reply choice"}, "verbose": true}))
 	refuseSave()
 	if f := windowField(t, report, "d.after"); f["kind"] != "choice" || f["choice"] != "Reply choice" || f["enabled"] != true {
 		t.Fatalf("d.after reads %v", f)
 	}
-	report = commandReport(t, must("set", map[string]any{"at": "popup", "fields": map[string]any{"d.rt": "Hi"}}))
+	report = commandReport(t, must("set", map[string]any{"at": "popup", "fields": map[string]any{"d.rt": "Hi"}, "verbose": true}))
 	if f := windowField(t, report, "d.rt"); f["value"] != "Hi" || f["focus"] != true {
 		t.Fatalf("d.rt reads %v", f)
 	}
@@ -374,7 +374,7 @@ func TestMissionKeyIsAFieldWithTheReadersCheck(t *testing.T) {
 	if msg := toolError(t, tool("set", map[string]any{"at": "popup", "fields": map[string]any{"key": "9ford"}})); !strings.Contains(msg, "a-z") {
 		t.Fatalf("a key that starts with a digit is refused with %q", msg)
 	}
-	report := commandReport(t, must("set", map[string]any{"at": "popup", "fields": map[string]any{"key": "ford"}}))
+	report := commandReport(t, must("set", map[string]any{"at": "popup", "fields": map[string]any{"key": "ford"}, "verbose": true}))
 	if k := windowField(t, report, "key"); k["value"] != "ford" || k["kind"] != "text" {
 		t.Fatalf("the key field reads %v", k)
 	}

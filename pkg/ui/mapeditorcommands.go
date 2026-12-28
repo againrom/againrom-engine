@@ -218,6 +218,7 @@ func editorCommandRows() []editorCommand {
 			opt("parts", messagePartsArg()), opt("name", textArg("Trigger name")), opt("once", boolArg("Run once")), opt("conditions", triggerRowsArg(true)), opt("actions", triggerRowsArg(false)),
 			opt("id", textArg("Mod id")), opt("title", textArg("Mod title")), opt("open_map", boolArg("Mod of the open map")), opt("path", textArg("Map or file")),
 			opt("kind", textArg("Kind of added map", "guest", "replace", "draft")), opt("number", intArg("Mission replaced")), opt("folder", textArg("Folder of maps")),
+			opt("after", intArg("Mission a guest follows")), linkClassArg, linkSexArg,
 			opt("town", intArg("Town chapter")), opt("building", textArg("Building add key")), opt("mission", intArg("Mission handed out")), opt("npc", intArg("Tavern visitor")),
 			opt("fields", addressFieldsArg()), opt("confirmed", boolArg("Answer the question asked"))}),
 		mapCommand("set", "Edit at an address: a mod field, row or page batch, mod/missions/KEY, mod/handout/PICK, the popup, a record or a map property. For atomic batches at records or a kind use rule or records. Read the address first.", []commandArg{
@@ -240,10 +241,10 @@ func editorCommandRows() []editorCommand {
 			opt("from", intArg("Source tab")), opt("to", intArg("Destination tab")), opt("offset", pairArg("Delta", 2)), opt("triggers", boolArg("Bring local triggers")), opt("dry", boolArg("Preview")),
 			opt("from_mod", textArg("Other mod folder")), opt("to_mod", textArg("Mod that takes the copy")), opt("maps", stringsArg("Maps to copy")), opt("keys", stringsArg("Rows to copy")),
 			opt("rename", map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"}}), opt("replace", boolArg("Replace held pictures"))}),
-		typedCommand("test_play", "Play the open map in the game as Test play (F5) does: the map as it stands, unsaved edits included; the map, its file and its history stay as they are. A report error refuses it and opens the report, as in the window. Warnings the notice before a test play lists refuse it unless confirmed is true, as the notice's play button does. Where the party window asks who plays, hero, party and standard are its choices: without party it plays the choice the window would open with; the result lists cards and rows",
-			[]commandArg{opt("hero", intArg("Kind of hero: 0 man fighter, 1 woman fighter, 2 man mage, 3 woman mage; default the party window's last")),
-				opt("party", testPartyArg()), opt("standard", boolArg("For a mission that declares its party: play that party, as the window's Standard does; default the window's last choice")),
-				opt("confirmed", boolArg("Play over the notice's warnings; default false"))},
+		typedCommand("test_play", "Play the open map (F5) including unsaved edits. Map, file and history stay intact. Report errors block play and open the report. Use hero, party and standard only for the party window. Omit party for its opening selection. Returns cards and rows",
+			[]commandArg{opt("hero", intArg("0 man fighter, 1 woman fighter, 2 man mage, 3 woman mage (defaults to last hero chosen)")),
+				opt("party", testPartyArg()), opt("standard", boolArg("Only for missions declaring a party. Use that party (defaults to last setting)")),
+				opt("confirmed", boolArg("Notice warnings block play unless true (default false)"))},
 			(*MapEditor).decodeTestPlay, (*MapEditor).commandTestPlay),
 		typedCommand("undo", "Undo the last edit of the history the window shares; redo true redoes the next one", []commandArg{opt("redo", boolArg("Redo"))},
 			(*MapEditor).decodeUndo, (*MapEditor).commandHistory),
@@ -265,22 +266,24 @@ func stringsArg(help string) map[string]any {
 	return map[string]any{"type": "array", "minItems": 1, "description": help, "items": map[string]any{"type": "string"}}
 }
 
+const windowVerboseHelp = "Full window state (default false)"
+
 // openArgs, saveArgs and keyArgs are the arguments of the tools of those
 // names, whose path, text and key forms the window takes itself.
 func openArgs() []commandArg {
 	return []commandArg{opt("path", textArg("Map path")), opt("at", textArg("Address")), opt("x", intArg("Cell x")), opt("y", intArg("Cell y")),
-		opt("discard", boolArg("Drop unsaved changes")), opt("verbose", verboseArg())}
+		opt("discard", boolArg("Drop unsaved changes")), opt("verbose", boolArg(windowVerboseHelp))}
 }
 
 func saveArgs() []commandArg {
 	return []commandArg{opt("at", textArg("mod or mod/package")), opt("path", textArg("Save as this path")), opt("output", textArg("Publish folder")),
-		opt("confirmed", boolArg("Answer the question asked")), opt("verbose", verboseArg())}
+		opt("confirmed", boolArg("Answer the question asked")), opt("verbose", boolArg(windowVerboseHelp))}
 }
 
 func keyArgs() []commandArg {
 	return []commandArg{opt("name", textArg("Window key")), opt("ctrl", boolArg("With Ctrl")), opt("shift", boolArg("With Shift")),
 		opt("text", textArg("Text typed into the focused field")), opt("button", textArg("Popup control key")),
-		opt("field", textArg("The control's row")), opt("value", textArg("The control's value")), opt("verbose", verboseArg())}
+		opt("field", textArg("The control's row")), opt("value", textArg("The control's value")), opt("verbose", boolArg(windowVerboseHelp))}
 }
 
 // routedCommands run the address forms of open, save and key.
@@ -1760,12 +1763,19 @@ func (c editorCommand) mcpRun(e *MapEditor, raw json.RawMessage) (any, error) {
 	if c.opens {
 		before = nil
 	}
-	cells := true
-	if commandTakes(c.args, "verbose") {
+	takesVerbose := commandTakes(c.args, "verbose")
+	verbose := false
+	if takesVerbose {
 		var err error
-		if raw, cells, err = takeVerbose(raw); err != nil {
+		if raw, verbose, err = takeVerbose(raw); err != nil {
 			return nil, err
 		}
+	}
+	var write *windowEdit
+	if c.window && windowWrite(c.name) && !verbose && ownResult(c.name) {
+		write = &windowEdit{at: at, before: before}
+		_ = json.Unmarshal(raw, &write.args)
+		write.capture(e)
 	}
 	ch, err := c.run(e, raw)
 	if err != nil {
@@ -1776,7 +1786,7 @@ func (c editorCommand) mcpRun(e *MapEditor, raw json.RawMessage) (any, error) {
 		return nil, errors.New(e.mcpDisplay(e.formQuestionText(err, at)))
 	}
 	if c.window {
-		return e.windowReport(ch), nil
+		return e.windowReport(ch, write), nil
 	}
 	if ch.from != nil {
 		before = ch.from
@@ -1785,6 +1795,7 @@ func (c editorCommand) mcpRun(e *MapEditor, raw json.RawMessage) (any, error) {
 	if tabOf(at) != "" {
 		prefix = tabPrefix(e.shownMap)
 	}
+	cells := !takesVerbose || windowWrite(c.name) || verbose
 	return addressAnswer(e.changeReport(before, ch, cells), prefix), nil
 }
 

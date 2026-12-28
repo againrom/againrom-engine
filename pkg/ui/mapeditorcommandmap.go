@@ -205,6 +205,9 @@ func dialogueTarget(path string, m mapInput) (bool, error) {
 }
 
 func mapCommand(name, help string, args []commandArg) editorCommand {
+	if windowWrite(name) {
+		args = append(args, opt("verbose", boolArg("Include the full form for a window edit")))
+	}
 	return editorCommand{name: name, help: help, args: args, run: func(e *MapEditor, raw json.RawMessage) (editorChange, error) {
 		m, err := decodeArgs[mapInput](raw, args)
 		if err != nil {
@@ -725,13 +728,16 @@ func pointPairs(points []image.Point) [][]int {
 
 // schemas are the argument schemas of form's verbs at path, each with what
 // the address table says of it, read's own beside them.
-func (form verbForms) schemas(path string, read []string) map[string]any {
-	t, _, _ := targetOf(path)
+func (form verbForms) schemas(at editorAddress, read []string) map[string]any {
+	t, _, _ := targetOf(at.path)
 	out := map[string]any{}
 	for verb, keys := range form {
 		args := editorCommandArgs(verb)
 		if keys != allVerbArgs {
 			takes := mapKeys("at " + keys)
+			if windowWrite(verb) && (t.verbs[verb].mode == windowVerb || verb == "set" && (isModAddress(at.path) || at.view != nil)) {
+				takes = append(takes, mapKeys("?verbose")...)
+			}
 			args = slices.DeleteFunc(args, func(a commandArg) bool { return !commandTakes(takes, a.name) })
 			for i, a := range args {
 				args[i].required = slices.ContainsFunc(takes, func(t commandArg) bool { return t.name == a.name && t.required })

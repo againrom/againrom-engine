@@ -216,12 +216,16 @@ func (e *MapEditor) decodeWriteMission(raw json.RawMessage) (missionWrite, error
 	if err != nil {
 		return a, err
 	}
-	for _, f := range a.Fields {
+	return a, missionFieldKeys(a.Fields)
+}
+
+func missionFieldKeys(fields []ModField) error {
+	for _, f := range fields {
 		if tool, ok := rowControls[f.Key]; ok {
-			return a, words.Refuse("editor.refusal.button_mission_list_field", f.Key, tool)
+			return words.Refuse("editor.refusal.button_mission_list_field", f.Key, tool)
 		}
 	}
-	return a, nil
+	return nil
 }
 
 func (e *MapEditor) commandWriteMission(a missionWrite) (editorChange, error) {

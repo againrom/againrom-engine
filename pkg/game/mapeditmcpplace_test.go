@@ -49,7 +49,7 @@ func TestPlaceMissionMovesAReplacementTheGraphShows(t *testing.T) {
 	if n, ok := graphMissionOf(s, "detour"); !ok || n.Number != 20 {
 		t.Fatalf("the graph shows the replacement at %+v", n)
 	}
-	missions := stateMissions(t, must("set", map[string]any{"at": "mod/missions/detour", "kind": "replace", "number": 31}))
+	missions := stateMissions(t, must("set", map[string]any{"at": "mod/missions/detour", "kind": "replace", "number": 31, "verbose": true}))
 	want := map[string]any{"key": "detour", "map": lang, "kind": "replace", "number": float64(31)}
 	if len(missions) < 2 || !reflect.DeepEqual(missions[1], want) {
 		t.Fatalf("state's missions %v, want %v second", missions, want)
@@ -71,7 +71,7 @@ func TestPlaceMissionMovesAReplacementTheGraphShows(t *testing.T) {
 	if row, ok := rowOf(reopened(t, f, dir), lang); !ok || row.Key != "detour" || row.Kind != mod.MissionReplace || row.Number != 31 {
 		t.Fatalf("the saved row %+v", row)
 	}
-	missions = stateMissions(t, must("set", map[string]any{"at": "mod/missions/detour", "kind": "draft"}))
+	missions = stateMissions(t, must("set", map[string]any{"at": "mod/missions/detour", "kind": "draft", "verbose": true}))
 	draft := map[string]any{"map": lang, "kind": "draft"}
 	if _, ok := graphMissionOf(s, "detour"); ok || !slices.ContainsFunc(missions, func(m any) bool { return reflect.DeepEqual(m, draft) }) {
 		t.Fatalf("draft leaves the missions %v", missions)
