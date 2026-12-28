@@ -21,8 +21,11 @@ func TestRaisedSessionHeroReturnsAndEachPlayerKeepsHisKills(t *testing.T) {
 	w.SetMainHeroes([]EntityID{3})
 	w.SetBuildingVisits(true, []EntityID{3})
 
-	if !w.ordinaryEffectPayload(0, 1, w.spells[0], 17) || len(w.entities) != 4 {
+	if !w.ordinaryEffect(0, 1, w.spells[0], 17) || len(w.entities) != 4 {
 		t.Fatalf("%d units after the raise, want the caster, the body, the victim and the raised one", len(w.entities))
+	}
+	if e := w.entities[indexOfEntity(w.entities, 3)]; e.HasKillCredit || e.KillCreditSource != 0 || w.relations.Hostile(7, SelfSlot) {
+		t.Fatalf("the raise blamed the hero's body: source %d", e.KillCreditSource)
 	}
 	if w.controlSpiritCorpseAt(16, 16) >= 0 {
 		t.Fatal("the raised body can be raised again")

@@ -216,14 +216,15 @@ func (w *World) listIDs(rule SpellRule, ci, ti int) []EntityID {
 }
 
 // listIndices is ci and ti found again by the ids listIDs took, -1 for a unit
-// that left the list. A raise that reused its corpse's id leaves no target
-// either: the unit under that id is the raised one.
+// that left the list. A raise leaves no target either: a session hero's body
+// stays in the list, and the raise does not touch it (MAGIC-251); a corpse id
+// taken over names the raised unit.
 func (w *World) listIndices(rule SpellRule, ids []EntityID, ci, ti int) (int, int) {
 	if ids == nil {
 		return ci, ti
 	}
 	ci, ti = indexOfEntity(w.entities, ids[0]), indexOfEntity(w.entities, ids[1])
-	if raised := w.burst.raised; raised != nil && *raised == ids[1] && spellArmOf(rule.arm()).controlSpirit {
+	if spellArmOf(rule.arm()).controlSpirit {
 		ti = -1
 	}
 	return ci, ti
