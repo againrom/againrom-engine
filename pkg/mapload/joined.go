@@ -1,6 +1,7 @@
 package mapload
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -142,6 +143,10 @@ func CheckAuthoredCells(t *Table, cells map[int]string) error {
 	return CheckCharacterCells(t, cells)
 }
 
+// ErrHeldPair marks the refusal of a weapon whose added row does not have
+// the pair the name asks for.
+var ErrHeldPair = errors.New("its tiers and materials hold it to other pairs")
+
 // CheckCharacterCells refuses an equipment cell that names no item of its
 // cell's kind: the weapon cell a weapon, the shield cell a shield, every
 // other cell of the row an armour piece, a cell past the row an item of an
@@ -155,7 +160,11 @@ func CheckCharacterCells(t *Table, cells map[int]string) error {
 		var err error
 		switch {
 		case pos == data.HumanCellWeapon:
-			_, _, err = resolveWeaponCell(name, t)
+			var w data.Weapon
+			w, _, err = resolveWeaponCell(name, t)
+			if err == nil && t.HeldPairMissing(w.Code) {
+				err = ErrHeldPair
+			}
 		case pos == data.HumanCellShield:
 			_, _, err = resolveShieldCell(name, t)
 		case pos >= data.HumanCellCount:
@@ -166,7 +175,7 @@ func CheckCharacterCells(t *Table, cells map[int]string) error {
 			_, _, err = resolveArmorCell(name, t)
 		}
 		if err != nil {
-			return fmt.Errorf("%q: %v", name, err)
+			return fmt.Errorf("%q: %w", name, err)
 		}
 	}
 	return nil

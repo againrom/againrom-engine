@@ -25,6 +25,7 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
+	"againrom/pkg/vfs"
 )
 
 // PlayWorld is the mission a mission-stage scenario drives: the world, and the
@@ -1443,6 +1444,24 @@ func StartScenarioMission(a *Archives, s HeadlessScenario) (*PlayWorld, *Mission
 	if a == nil {
 		return nil, nil, errors.New("mission stage: no archives")
 	}
+	return scenarioMission(a.Containers, s, func() (*Definitions, error) {
+		return LoadDefinitionsOf(a.Containers, a.Base.Profile)
+	})
+}
+
+// StartScenarioMissionWith starts the scenario mission over a front end's
+// containers, definition table after the mods are applied, starting weapon and
+// body list.
+func StartScenarioMissionWith(containers *vfs.FS, table *mapload.Table, weapon *data.Weapon,
+	bodies data.BodyList, s HeadlessScenario) (*PlayWorld, *Mission, error) {
+	if containers == nil {
+		return nil, nil, errors.New("mission stage: no archives")
+	}
+	defs := &Definitions{Table: table, StartWeapon: weapon, Bodies: bodies}
+	return scenarioMission(containers, s, func() (*Definitions, error) { return defs, nil })
+}
+
+func scenarioMission(containers *vfs.FS, s HeadlessScenario, load func() (*Definitions, error)) (*PlayWorld, *Mission, error) {
 	if s.StageName() != StageMission {
 		return nil, nil, fmt.Errorf("mission stage: scenario is on stage %q", s.StageName())
 	}
@@ -1450,16 +1469,21 @@ func StartScenarioMission(a *Archives, s HeadlessScenario) (*PlayWorld, *Mission
 	if err != nil {
 		return nil, nil, err
 	}
-	defs, err := LoadDefinitionsOf(a.Containers, a.Base.Profile)
+	defs, err := load()
 	if err != nil {
 		return nil, nil, err
 	}
 	party := MissionPartyAt(defs, s.Mage, s.Mission)
-	ms, err := StartMission(a.Containers, s.Mission, defs.Table, diff, party)
+	addr, ok := MissionMap(s.Mission)
+	if !ok {
+		return nil, nil, fmt.Errorf("mission %d: not a campaign mission number", s.Mission)
+	}
+	addr = heroMissionMap(addr, s.Mission, tableMissions(defs.Table), party)
+	ms, err := startMissionAt(containers, addr, s.Mission, defs.Table, diff, party)
 	if err != nil {
 		return nil, nil, err
 	}
 	p := NewPlayWorld(ms)
-	p.watchAnnouncements(ms, a.Containers, speakerFaces(defs.Table), defs.Table)
+	p.watchAnnouncements(ms, containers, speakerFaces(defs.Table), defs.Table)
 	return p, ms, nil
 }

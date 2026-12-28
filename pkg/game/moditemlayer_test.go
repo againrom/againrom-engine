@@ -390,3 +390,46 @@ func TestSetModItemsAThingIsWornWithAPictureOfItsRow(t *testing.T) {
 		t.Fatalf("the thing is worn with %v (%v), want the layer of its row", b, err)
 	}
 }
+
+func TestSetModItemsHeldWeaponRowKeepsOnlyTheNamedTierAndMaterial(t *testing.T) {
+	tab := fixtureItemTable(10, 5, 5)
+	baseRow := tab.Weapons.(*fixtureCollection)
+	baseRow.raw[1] = data.ItemMaskRaw([data.ShopShapes]uint16{0b0111, 0b0001})
+	base := data.ComposeItemCode(0, 1, 0, 1)
+	f := itemFrontWithIcons(t, tab, base)
+	w := testWeapon("m", "star", "Dagger", nil)
+	w.Tiers, w.TiersLine = []string{"Common"}, 24
+	w.Materials, w.MaterialsLine = []string{"Iron"}, 25
+	if err := f.SetModItems(mod.ItemData{Rows: []mod.ItemRow{w}}); err != nil {
+		t.Fatal(err)
+	}
+	row := 5
+	wantMasks := [data.ShopShapes]uint16{0b0001}
+	if masks := data.ItemMasks(maskTable(tab.Weapons), row); masks != wantMasks {
+		t.Fatalf("masks %v", masks)
+	}
+	allowed := data.ComposeItemCode(0, 1, 0, row)
+	if tab.HeldPairMissing(allowed) {
+		t.Fatal("the held pair is missing")
+	}
+	for _, code := range []data.ItemCode{data.ComposeItemCode(1, 1, 0, row), data.ComposeItemCode(0, 1, 1, row), data.ComposeItemCode(1, 1, 1, row)} {
+		if !tab.HeldPairMissing(code) {
+			t.Fatalf("pair %#04x is not reported missing", uint16(code))
+		}
+	}
+	err := mapload.CheckCharacterCells(tab, map[int]string{data.HumanCellWeapon: "Common Leather star"})
+	if err == nil || !strings.Contains(err.Error(), `"Common Leather star"`) || !strings.Contains(err.Error(), "other pairs") {
+		t.Fatalf("gear list naming another pair: %v", err)
+	}
+	if err := mapload.CheckCharacterCells(tab, map[int]string{data.HumanCellWeapon: "Common Iron star"}); err != nil {
+		t.Fatalf("gear list naming the held pair: %v", err)
+	}
+	other := fixtureItemTable(10, 5, 5)
+	w2 := testWeapon("m", "star", "Dagger", nil)
+	w2.Tiers, w2.TiersLine = []string{"Common"}, 24
+	w2.Materials, w2.MaterialsLine = []string{"Mithrill"}, 25
+	err = itemFront(other).SetModItems(mod.ItemData{Rows: []mod.ItemRow{w2}})
+	if err == nil || !strings.Contains(err.Error(), "data/items.toml:25") || !strings.Contains(err.Error(), "materials") || !strings.Contains(err.Error(), `weapon row "star"`) {
+		t.Fatalf("unknown material: %v", err)
+	}
+}

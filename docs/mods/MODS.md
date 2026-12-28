@@ -2172,6 +2172,8 @@ install, `DAT-WEAPCELLS-023`); a fifth added row is refused.
 | `two-handed` | 14 | `true` (2: the shield comes off) or `false` (-1) | `ITEM-WEAPCOL-021` |
 | `for` | 15 | `any`, `fighter` or `mage` (3, 1, 2) | `ITEM-220` |
 | `sprite` | | Optional inventory PNG for every pair, 1 to 80 pixels per side | |
+| `tiers` | | Optional list of tiers the row exists in | `DAT-MATMASK-020` |
+| `materials` | | Optional list of materials the row exists in | `DAT-MATMASK-020` |
 
 Price, weight, damage, to-hit and defence scale by tier and material as the
 shipped rows' do. The damage pair must stay in order: `damage-min` may not
@@ -2201,6 +2203,30 @@ damage-max = 80
 range      = 3
 price      = 900
 ```
+
+#### One sword, not twelve
+
+Without `tiers` and `materials` a row exists in every pair of its base row, so
+shops and sacks offer a named sword in all of them. With them it exists only in
+the pairs of the base row whose tier and material are listed; a list left out
+does not limit. Names are those of the `[[material]]` table, a mod's own
+material included. A shop, a sack, a gear list, a `[[thing]]` and the editor
+follow this; a gear list that names another pair is refused. The bare `key`
+means the material `None`, so write the material. A `[[material]]` with
+`allow = true` still adds a pair. A tier or material the base row has no pair
+for is refused.
+
+```toml
+# The king's sword exists as one item: an Uncommon Steel one.
+[[weapon]]
+key       = "kings_sword"
+name      = "item.kings_sword"
+base      = "Long Sword"
+tiers     = ["Uncommon"]
+materials = ["Steel"]
+```
+
+A gear list names it `Uncommon Steel kings_sword`.
 
 ### Treasures
 
@@ -5823,9 +5849,22 @@ the stage a mod's town is checked on. The mission stage plays one campaign
 mission's simulation with no screen above it: `mission` is the campaign
 mission number (required with `assets` `install`), `difficulty` is `easy`,
 `normal` or `hard`, `mage` is `true` when the hero opens as a caster, and
-`world` is the authored world of an `assets` `synthetic` scenario. `-mods` does
-not apply to the mission stage, and `original_saves`, `saves` and `window`
-are refused there.
+`world` is the authored world of an `assets` `synthetic` scenario.
+`original_saves`, `saves` and `window` are refused there.
+
+The mission stage takes `-mods` as the front-end stage does, so a mission is
+checked under the mod with no window. The party is the opening hero and the companions
+of that mission; a guest party a `[[mission]]` row declares is not seated. A `synthetic` scenario reads no install
+and no mod.
+
+```
+againrom.exe -assets C:\Games\Rage -mods east-town -mods-dir C:\Mods --headless mission.json
+```
+
+```json
+{"version":11,"stage":"mission","mission":10,
+ "steps":[{"command":"report","name":"placed"}]}
+```
 
 ### Saves
 

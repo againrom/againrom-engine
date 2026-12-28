@@ -155,6 +155,13 @@ func StartMission(fsys entrySource, n int, t *mapload.Table, diff mapload.Diffic
 	if !ok {
 		return nil, fmt.Errorf("mission %d: not a campaign mission number", n)
 	}
+	return startMissionAt(fsys, addr, n, t, diff, party)
+}
+
+// startMissionAt is StartMission over the map at addr, which a mod may have
+// chosen for the party's hero.
+func startMissionAt(fsys entrySource, addr string, n int, t *mapload.Table, diff mapload.Difficulty,
+	party []mapload.PartyMember) (*Mission, error) {
 	if fsys == nil {
 		return nil, fmt.Errorf("read %s: no archive", addr)
 	}

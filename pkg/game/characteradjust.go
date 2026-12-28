@@ -1,6 +1,7 @@
 package game
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -264,6 +265,10 @@ func checkGear(table *mapload.Table, cells, worn map[int]string, pack []string) 
 	}
 	for _, name := range pack {
 		if _, ok := mapload.CheatItem(name, table); !ok {
+			err := mapload.CheckCharacterCells(table, map[int]string{data.HumanCellWeapon: name})
+			if errors.Is(err, mapload.ErrHeldPair) {
+				return err
+			}
 			return fmt.Errorf("%q is no item of the item tables", name)
 		}
 	}

@@ -695,11 +695,14 @@ var recordCatalogRows = []choiceCatalog{
 			return
 		}
 		for _, code := range mapload.ShippedItemCodes(x.table) {
-			if code != 0 {
+			if code != 0 && !x.table.HeldPairMissing(code) {
 				emit(int64(code), x.fontUTF8(mapload.ItemDisplayName(x.table, mapload.ItemSubject{Code: code, Form: mapload.ItemNameEditorList})))
 			}
 		}
 		for _, code := range x.modPairCodes() {
+			if x.table.HeldPairMissing(code) {
+				continue
+			}
 			emit(int64(code), data.ComposedItemName(code, x.table.Shapes, x.table.Materials, x.table.Weapons, x.table.Shields, x.table.Armors))
 		}
 	}, built: func(x *MapInspector, rows []ui.InspectionChoice) { x.itemGroups = x.itemChoiceGroups(rows) }},

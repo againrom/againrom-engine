@@ -17,28 +17,34 @@ func CheatItem(name string, t *Table) (sim.ItemInstance, bool) {
 	if t == nil || name == "" || len(name) > 4096 {
 		return sim.ItemInstance{}, false
 	}
+	kept := func(item sim.ItemInstance) (sim.ItemInstance, bool) {
+		if t.HeldPairMissing(CodeOf(item)) {
+			return sim.ItemInstance{}, false
+		}
+		return item, true
+	}
 	if x, ok := thingByName(name, t); ok {
-		return SourceConstructedItem(ItemInstanceFromCode(uint16(x.Face), t), t), true
+		return kept(SourceConstructedItem(ItemInstanceFromCode(uint16(x.Face), t), t))
 	}
 	if row := MagicItemRowByName(t, name); row != 0 {
-		return ItemInstanceFromCode(uint16(0x0e00|row), t), true
+		return kept(ItemInstanceFromCode(uint16(0x0e00|row), t))
 	}
 	if code, ok := ShippedItemCode(t, t.installText(name)); ok {
 		if _, face := t.Mods.Things.Faced(code); !face {
-			return SourceConstructedItem(MakeItem(code, t), t), true
+			return kept(SourceConstructedItem(MakeItem(code, t), t))
 		}
 	}
 	if _, _, rejected, err := ParseItemCell(name, t); err != nil || rejected != 0 {
 		return sim.ItemInstance{}, false
 	}
 	if _, item, err := resolveWeaponCell(name, t); err == nil {
-		return item, true
+		return kept(item)
 	}
 	if _, item, err := resolveShieldCell(name, t); err == nil {
-		return item, true
+		return kept(item)
 	}
 	if _, item, err := resolveArmorCell(name, t); err == nil {
-		return item, true
+		return kept(item)
 	}
 	return sim.ItemInstance{}, false
 }

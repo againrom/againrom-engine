@@ -116,10 +116,15 @@ type ItemRow struct {
 	FigureLine int
 
 	// A weapon row copies the shipped row Base names, with the parameters it
-	// sets.
-	Base     string
-	BaseLine int
-	Params   []WeaponParamValue
+	// sets. Tiers and Materials hold it to the pairs whose tier and material
+	// they name, all when empty; their lines are TiersLine and MaterialsLine.
+	Base          string
+	BaseLine      int
+	Tiers         []string
+	TiersLine     int
+	Materials     []string
+	MaterialsLine int
+	Params        []WeaponParamValue
 
 	// A material allows or forbids one material for one tier of an armour,
 	// shield or weapon row: one bit of the row's five material masks

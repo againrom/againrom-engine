@@ -61,7 +61,7 @@ func thingCode(r mod.ItemRow, t *mapload.Table) (data.ItemCode, *itemClass, erro
 			break
 		}
 	}
-	if !own && len(items) != 0 {
+	if !own && len(items) != 0 || class.name == "weapon" && t.HeldPairMissing(code) {
 		return bad(r.Line, "base %q has no item of tier %q and material %q; a [[material]] row with allow = true gives it one", r.Base, r.Tier, r.Material)
 	}
 	if class.name == "weapon" {

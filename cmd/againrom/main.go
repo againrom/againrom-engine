@@ -342,6 +342,19 @@ func runMissionStage(root string, scenario game.HeadlessScenario, stdout, stderr
 	if err != nil {
 		return err
 	}
+	return playScenarioMission(play, ms, scenario, stdout, stderr)
+}
+
+func runModMissionStage(front *game.FrontEnd, scenario game.HeadlessScenario, stdout, stderr io.Writer) error {
+	play, ms, err := game.StartScenarioMissionWith(front.Archives.Containers, front.Table,
+		front.StartWeapon.Value(), front.Bodies, scenario)
+	if err != nil {
+		return err
+	}
+	return playScenarioMission(play, ms, scenario, stdout, stderr)
+}
+
+func playScenarioMission(play *game.PlayWorld, ms *game.Mission, scenario game.HeadlessScenario, stdout, stderr io.Writer) error {
 	fmt.Fprintf(stderr, "againrom: mission %d  %s  %d unit(s), party of %d, %d script arm(s) this build cannot run\n",
 		ms.Number, ms.Address, len(ms.World.Entities())-len(play.Party), len(play.Party),
 		len(ms.World.Script().Unsupported()))
@@ -862,12 +875,9 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 
 	// THE MODS RUN BEFORE ANYTHING IS BUILT FROM THE INSTALL: a script error, a
 	// refused setting or a refused order stops the launch here, naming the mod.
+	missionStage := o.headless != "" && scenario.StageName() == game.StageMission
 	var modRun modrt.Result
 	if len(mods) > 0 {
-		if o.headless != "" && scenario.StageName() == game.StageMission {
-			fmt.Fprintln(stderr, "againrom: -mods does not apply to a mission-stage scenario")
-			return 2
-		}
 		o.ruleOutput = stderr
 		if modRun, err = activateMods(o, mods, root); err != nil {
 			return fail(2, err)
@@ -879,7 +889,7 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 	// sheet and no save directory, so building the whole front end for it would
 	// load assets nothing in the run reads and would make a play scenario fail
 	// on an install whose menu graphics are the only thing wrong with it.
-	if o.headless != "" && scenario.StageName() == game.StageMission {
+	if missionStage && len(mods) == 0 {
 		if err := runMissionStage(root, scenario, stdout, stderr); err != nil {
 			fmt.Fprintln(stderr, "againrom: headless:", err)
 			return 1
@@ -897,7 +907,7 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 	}
 	var profile game.RuntimeProfile
 	orig := game.OriginalStore{Dir: root}
-	if profileOptions.saves != "" || !o.check && !o.mediaCheck && o.dumpBase == "" {
+	if !missionStage && (profileOptions.saves != "" || !o.check && !o.mediaCheck && o.dumpBase == "") {
 		profile, orig, err = loadSources(root, profileOptions, executable, userConfigDir)
 		if err != nil {
 			fmt.Fprintln(stderr, "againrom: profile unavailable:", err)
@@ -909,7 +919,11 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 			fmt.Fprintln(stderr, "againrom: player files left behind:", err)
 		}
 	}
-	front, err := modFrontEnd(root, o, profile.Options, modRun.Files)
+	preferences := profile.Options
+	if missionStage {
+		preferences = game.OptionsStore{}
+	}
+	front, err := modFrontEnd(root, o, preferences, modRun.Files)
 	if err != nil {
 		var notInstall *base.NotInstallError
 		if errors.As(baseErr, &notInstall) {
@@ -941,6 +955,13 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 		for _, o := range front.ModFileOverrides() {
 			fmt.Fprintln(stderr, "againrom: override:", o)
 		}
+	}
+	if missionStage {
+		if err := runModMissionStage(front, scenario, stdout, stderr); err != nil {
+			fmt.Fprintln(stderr, "againrom: headless:", err)
+			return 1
+		}
+		return 0
 	}
 	if o.dumpBase != "" {
 		return dumpBase(front, o.dumpBase, stdout, stderr)

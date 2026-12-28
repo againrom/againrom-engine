@@ -47,6 +47,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mod window can set controls side by side and show a hero's portrait, worn things, pack and spells; the new example card does it in one short script.
 - [BASE] New window controls: a text field, a number with typed digits, a drop-down choice and radio buttons, with a hint on any of them.
 - [BASE] A mod can give heroes two sets for their hands and say in a script which one to take. The guide and a whole example mod show how.
+- [BASE] A weapon a mod adds can be held to the tiers and materials it names, so a named sword no longer turns up in shops and sacks as many swords.
+- [BASE] A mission can be run with mods without opening a window, so a mod's author can check it from a scenario file.
 
 ## 0.182.0
 

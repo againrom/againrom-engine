@@ -119,9 +119,11 @@ func itemRecordOwner(items mod.ItemData, install []installItem, name string) str
 type itemBase struct {
 	id, label, block, key, sprite string
 	it                            installItem
-	grid                          bool
-	filled, total                 int
-	icon                          *image.RGBA
+	// held states each own material of an added weapon row held by materials.
+	held          itemPairs
+	grid          bool
+	filled, total int
+	icon          *image.RGBA
 }
 
 // recordItem is the name a material record of b spells its item with.
@@ -182,6 +184,9 @@ func itemGridMasks(b itemBase, items mod.ItemData, t *mapload.Table) (shipped, n
 			has := b.it.masks[shape]&(1<<uint(base)) != 0
 			if allow, ok := said[itemPair{shape, base}]; ok && base != material {
 				has = allow
+			}
+			if held, ok := b.held[p]; ok {
+				has = held
 			}
 			shipped[p], now[p] = has, has
 			if allow, ok := said[p]; ok {
@@ -246,8 +251,13 @@ func (s *mapInspectionEdits) itemBases(items mod.ItemData, install []installItem
 			switch {
 			case r.Kind == mod.ItemWeapon && slot.Number == data.WeaponShopClass(nil):
 				base := installOf(install, r.Base)
+				it := base
+				masks, held, err := holdWeaponRow(base.masks, r, t)
+				if err == nil {
+					it.masks = masks
+				}
 				b := itemBase{id: "weapon:" + r.Key, key: r.Key, label: fmt.Sprintf(x.word("editor.items.grid.own"), itemPlaceName(r.Name, r.Key)),
-					block: block, it: base, grid: base.name != "", sprite: r.Sprite, icon: s.itemsPicture(r.Sprite, base.code)}
+					block: block, it: it, held: held, grid: base.name != "", sprite: r.Sprite, icon: s.itemsPicture(r.Sprite, base.code)}
 				if b.grid {
 					count(&b)
 				}

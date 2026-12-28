@@ -1697,6 +1697,9 @@ type ModContext struct {
 	Items []ModItem
 	// ItemCodes records each added item row in allocation order for map moves.
 	ItemCodes []ModItemCode
+	// HeldWeaponRows marks by row number the added weapon rows whose tiers or
+	// materials keep them to some pairs only.
+	HeldWeaponRows map[int]bool
 	// Things are the finished things the mods name; nil for none.
 	Things *Things
 	// Characters are the characters the mods edited, for the names the panels
@@ -1730,6 +1733,27 @@ type ModContext struct {
 	// Documents are the document registers each mod declares; a mission
 	// seats those of the mod that plays it.
 	Documents mod.DocumentData
+}
+
+// HeldPairMissing reports that code names a pair of an added weapon row that
+// its tiers or materials keep out of the row's masks. A row not held answers
+// false.
+func (t *Table) HeldPairMissing(code data.ItemCode) bool {
+	if t == nil || t.Weapons == nil || code.Family() != data.ItemWeapon {
+		return false
+	}
+	row, shape := code.D(), code.C()
+	if !t.Mods.HeldWeaponRows[row] || shape >= data.ShopShapes || row >= t.Weapons.Len() {
+		return false
+	}
+	if code.Own() != 0 {
+		return !slices.Contains(data.OwnMaterialsOf(t.Weapons, row, shape), code.A())
+	}
+	masks, ok := t.Weapons.(data.MaskTable)
+	if !ok {
+		return false
+	}
+	return data.MaskOf(masks.EntryRaw(row), shape)&(1<<uint(code.A())) == 0
 }
 
 // ModItemCounter names the allocator counter that gave an added item its code.

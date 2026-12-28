@@ -213,13 +213,52 @@ func (r *ItemRow) weaponField(p tomlPair, str func() (string, error), bad func(i
 		r.NoShop, r.ShopLine = !p.val.flag, p.line
 		return nil
 	}
+	if p.key == "tiers" || p.key == "materials" {
+		list, err := weaponList(p, bad)
+		if err != nil {
+			return err
+		}
+		if p.key == "tiers" {
+			r.Tiers, r.TiersLine = list, p.line
+		} else {
+			r.Materials, r.MaterialsLine = list, p.line
+		}
+		return nil
+	}
 	i := weaponParamIndex(p.key)
 	if i < 0 {
-		return bad(p.line, "weaponparam", "%q is not a weapon parameter a mod may set (keys: key, name, base, sprite, shop, %s); every other parameter keeps the base row's value", p.key, weaponParamKeys())
+		return bad(p.line, "weaponparam", "%q is not a weapon parameter a mod may set (keys: key, name, base, sprite, shop, tiers, materials, %s); every other parameter keeps the base row's value", p.key, weaponParamKeys())
 	}
 	v, err := weaponParamValue(WeaponParams[i], p, bad)
 	r.Params = append(r.Params, v)
 	return err
+}
+
+// weaponList reads tiers or materials: a non-empty list of unique non-blank
+// strings.
+func weaponList(p tomlPair, bad func(int, string, string, ...any) error) ([]string, error) {
+	if p.val.kind != tomlArray {
+		return nil, bad(p.line, "muststrarr", "%s must be a list of strings, not %s", p.key, p.val.kind)
+	}
+	if len(p.val.list) == 0 {
+		return nil, bad(p.line, "nonempty", "%s must not be empty", p.key)
+	}
+	var out []string
+	seen := map[string]bool{}
+	for _, v := range p.val.list {
+		if v.kind != tomlString {
+			return nil, bad(p.line, "holdsnotstr", "%s must hold strings only, not %s", p.key, v.kind)
+		}
+		if strings.TrimSpace(v.str) == "" {
+			return nil, bad(p.line, "weapon.entryempty", "%s holds a blank entry", p.key)
+		}
+		if seen[v.str] {
+			return nil, bad(p.line, "weapon.entrytwice", "%s names %q twice", p.key, v.str)
+		}
+		seen[v.str] = true
+		out = append(out, v.str)
+	}
+	return out, nil
 }
 
 // weaponParamValue is the value pair p gives parameter wp: an integer within

@@ -61,6 +61,12 @@ func itemSourceRows(d ItemData) ([]sourceRow, error) {
 			w.text("key", r.Key)
 			w.text("name", r.NameKey)
 			w.text("base", r.Base)
+			if len(r.Tiers) != 0 {
+				w.texts("tiers", r.Tiers)
+			}
+			if len(r.Materials) != 0 {
+				w.texts("materials", r.Materials)
+			}
 			w.some("sprite", r.Sprite)
 			if r.NoShop {
 				w.raw("shop", "false")
