@@ -80,6 +80,10 @@ func currentMemberActorRecord(member, hero mapload.PartyMember, table *mapload.T
 		return sav.DocumentRecordData{}, err
 	}
 	class := "Human"
+	campaignUnit := member.Membership().Is(mapload.CampaignMember) && member.UnitMember()
+	if campaignUnit {
+		class = "Unit"
+	}
 	sourcePools := member.Carry != nil && member.Carry.LiveLoad != nil && member.Carry.LiveLoad.Inventory.Source.Class != 0
 	if sourcePools {
 		load := member.Carry.LiveLoad
@@ -107,7 +111,7 @@ func currentMemberActorRecord(member, hero mapload.PartyMember, table *mapload.T
 	}
 	r, err := sav.DocumentActorFromCityUnit(class, unit)
 	// The city head holds the row's low byte; the record holds the row.
-	if row := nativeCityDefRow(member, hero, table); err == nil && class == "Human" && row > 0xff {
+	if row := nativeCityDefRow(member, hero, table); err == nil && (class == "Human" || campaignUnit) && row > 0xff {
 		mustSetValue(&r, "T0C", uint32(row))
 	}
 	return r, err

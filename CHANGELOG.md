@@ -32,6 +32,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mod window on the map now comes back after a dialogue or a mission message instead of closing for good.
 - [BASE] A mod button that has no room on the screen is now listed under Mods in the game menu, and a shortened button shows its full caption on hover.
 - [BASE] When a mod setting cannot be changed after all, the game keeps the old value and says so.
+- [ROM2] You can load a mission save made after a hired creature died and its body disappeared, including saves made before this fix.
 
 ### For map makers and modders
 

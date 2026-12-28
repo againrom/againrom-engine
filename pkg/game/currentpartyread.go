@@ -211,6 +211,10 @@ func (p currentPartyMember) restoreFromState(state *currentPartyState, t *maploa
 	}
 	c := p.ordinary.Character
 	if out.Membership().Is(mapload.CampaignMember) {
+		if p.Template != nil && out.UnitMember() && c.Class != "Unit" {
+			// Older SAV wrote a campaign unit as Human; read it as Unit.
+			c.Class = "Unit"
+		}
 		if out.UnitMember() != (c.Class == "Unit") {
 			return mapload.PartyMember{}, fmt.Errorf("campaign hire collection differs from its ordinary actor")
 		}
