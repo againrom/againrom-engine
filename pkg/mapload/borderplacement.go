@@ -172,13 +172,17 @@ func WithdrawPlacementsWithReport(m *alm.Map, t *Table) (int, []uint16) {
 		return fates[i].Refusal != Kept
 	})
 	for i := range m.Units {
-		u := &m.Units[i]
-		cx, cy := unitCell(*u)
-		if x, y, _ := seatCell(int(cx), int(cy), int(m.Width), int(m.Height)); x != int(cx) || y != int(cy) {
-			u.X, u.Y = uint32(x)<<8|u.X&0xff, uint32(y)<<8|u.Y&0xff
-		}
+		m.Units[i] = SeatedPlacement(m, m.Units[i])
 	}
 	return n, missing
+}
+
+// SeatedPlacement moves u to its start cell and keeps the subcell offsets.
+func SeatedPlacement(m *alm.Map, u alm.Unit) alm.Unit {
+	cx, cy := unitCell(u)
+	x, y, _ := seatCell(int(cx), int(cy), m.Width, m.Height)
+	u.X, u.Y = uint32(x)<<8|u.X&0xff, uint32(y)<<8|u.Y&0xff
+	return u
 }
 
 // WithdrawUnits removes from m each placement drop selects, asked once for

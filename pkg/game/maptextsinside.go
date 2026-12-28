@@ -45,7 +45,10 @@ func (s *mapInspectionEdits) withTexts(b []byte) ([]byte, error) {
 	if !s.TextsInside() {
 		return b, nil
 	}
-	pages, _ := s.pagesForSave()
+	pages, err := s.pagesForSave()
+	if err != nil {
+		return nil, err
+	}
 	out, err := alm.AppendTextsRecord(b, pages)
 	if err == nil && len(out) > mod.MaxFileBytes {
 		return nil, fmt.Errorf(words.For(s.inspector.pageLanguage()).Text("editor.save.textsinside.size"), len(out), mod.MaxFileBytes)

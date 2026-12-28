@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"path"
 	"path/filepath"
 	"slices"
@@ -306,18 +307,29 @@ func (s *mapInspectionEdits) pageTitle(name string) string {
 	return fmt.Sprintf(x.word("editor.pages.bodyof"), name)
 }
 
-// pageReaders words who reads a page: the actions whose shown text names
-// it, else that no node names it.
-func (s *mapInspectionEdits) pageReaders() func(name string) string {
-	x, st := s.inspector, s.row().messages
-	byMessage := map[uint32][]string{}
-	if _, sc, err := wizardScript(s.model); err == nil {
+func (s *mapInspectionEdits) messageReaders(visit func(index int, page uint32)) {
+	m := s.model
+	if s.batch != nil {
+		m = s.batch
+	}
+	if m == nil {
+		return
+	}
+	if _, sc, err := wizardScript(m); err == nil {
 		for i, n := range sc.Actions {
 			if scriptprofile.ShowsText(false, n.Opcode, n.Type, 0) {
-				byMessage[n.Value[0]] = append(byMessage[n.Value[0]], fmt.Sprintf(x.word("editor.node.action"), i+1))
+				visit(i, n.Value[0])
 			}
 		}
 	}
+}
+
+func (s *mapInspectionEdits) pageReaders() func(name string) string {
+	x, st := s.inspector, s.row().messages
+	byMessage := map[uint32][]string{}
+	s.messageReaders(func(i int, page uint32) {
+		byMessage[page] = append(byMessage[page], fmt.Sprintf(x.word("editor.node.action"), i+1))
+	})
 	return func(name string) string {
 		if n, ok := st.number(name); ok && len(byMessage[n]) > 0 {
 			return strings.Join(byMessage[n], ", ")
@@ -473,18 +485,48 @@ var pageSources = map[bool]pageSource{
 	}},
 }
 
-// freeMessage is the first number a new message in w may take: not
-// reserved, no page of that name held, and in a text file no header the
-// game's substring lookup would find first.
-func (s *mapInspectionEdits) freeMessage(w *editorWorkspaceState) uint32 {
+// A missing page belongs to its readers. Only a direct edit of its sole
+// action can fill it. A wizard can leave the old action in another trigger.
+func (s *mapInspectionEdits) freeMessage(w *editorWorkspaceState, owner ...ui.InspectionMessageOwner) uint32 {
 	st := s.row().messages
-	var keys []string
-	if w.Sections != "" {
-		keys = eventSectionKeys(string(w.Pages[w.Sections]))
+	taken := map[uint32]bool{}
+	replace := -1
+	if len(owner) != 0 {
+		o := owner[0]
+		if o.Trigger != nil {
+			for i, a := range o.Trigger.Actions {
+				if i != o.Action && !a.Keep && scriptprofile.ShowsText(false, a.Opcode, a.Types, 0) {
+					taken[a.Values[0]] = true
+				}
+			}
+		} else if o.Kind == ui.KindAction {
+			replace = o.Index
+		}
 	}
-	for n := max(st.least, 1); ; n++ {
-		if slices.Contains(st.reserved, n) {
+	s.messageReaders(func(i int, page uint32) {
+		if i != replace {
+			taken[page] = true
+		}
+	})
+	var keys []string
+	var text lineText
+	if w.Sections != "" {
+		text = installText(nil, heldSectionSource.holding(w.Pages[w.Sections]), TextCode{})
+		keys = text.sectionKeys()
+	}
+candidate:
+	for n := max(st.least, 1); n <= math.MaxInt32; n++ {
+		if taken[n] || slices.Contains(st.reserved, n) {
 			continue
+		}
+		if w.Sections != "" {
+			// A new #event10 would also answer a missing #event1.
+			for p, scale := n/10, uint32(10); p != 0; p, scale = p/10, scale*10 {
+				if taken[p] && !text.hasSectionPrefix(fmt.Sprintf(st.message, p)) {
+					n = (p+1)*scale - 1
+					continue candidate
+				}
+			}
 		}
 		name := fmt.Sprintf(st.message, n)
 		shadowed := slices.ContainsFunc(keys, func(key string) bool { return strings.HasPrefix(key, name) })
@@ -492,22 +534,18 @@ func (s *mapInspectionEdits) freeMessage(w *editorWorkspaceState) uint32 {
 			return n
 		}
 	}
+	return 0
 }
 
-// addMessage puts a new message holding text into workspace w and returns
-// its number. A refused text leaves w as it is.
-func (s *mapInspectionEdits) addMessage(w *editorWorkspaceState, text string) (uint32, error) {
-	return s.addMessageChecked(w, text, true)
-}
-
-// addMessageChecked is addMessage with the text check only when check. A
-// mission text the editor could not read takes no message: a file made from
-// nothing would replace the installed one.
-func (s *mapInspectionEdits) addMessageChecked(w *editorWorkspaceState, text string, check bool) (uint32, error) {
+// Copied pages keep their bytes. Only newly typed text needs checking.
+func (s *mapInspectionEdits) addMessageChecked(w *editorWorkspaceState, text string, check bool, owner ...ui.InspectionMessageOwner) (uint32, error) {
 	if s.eventNote != "" {
 		return 0, errors.New(s.eventNote)
 	}
-	n := s.freeMessage(w)
+	n := s.freeMessage(w, owner...)
+	if n == 0 {
+		return 0, wordErr("editor.err.nomessagenumber")
+	}
 	err := s.putPage(w, fmt.Sprintf(s.row().messages.message, n), text, check)
 	return n, err
 }

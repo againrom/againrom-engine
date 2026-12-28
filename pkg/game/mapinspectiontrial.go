@@ -1,7 +1,6 @@
 package game
 
 import (
-	"reflect"
 	"slices"
 
 	"againrom/pkg/data"
@@ -216,13 +215,12 @@ func restoreTriggers(w *sim.World, triggers []sim.ScriptTrigger) error {
 	return w.RestoreScriptProgram(program)
 }
 
-// nameUnits names each entity the start placed: a map record by its place in
-// units, the map's records before any was withdrawn, a member by his name.
+// Withdrawals keep record order. Compare placements at their start cells.
 func (t *triggerTrial) nameUnits(units []alm.Unit) {
 	t.units = map[sim.EntityID]ui.TrialUnit{}
 	next := 0
 	for i, k := range mapload.PlacementEntities(t.ms.Map) {
-		for next < len(units) && !reflect.DeepEqual(units[next], t.ms.Map.Units[i]) {
+		for next < len(units) && mapload.SeatedPlacement(t.ms.Map, units[next]) != t.ms.Map.Units[i] {
 			next++
 		}
 		if k >= 0 && next < len(units) {

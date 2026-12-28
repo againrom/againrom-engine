@@ -15,6 +15,54 @@ import (
 	"againrom/pkg/ui"
 )
 
+func TestNewMessageLeavesOtherActionsMissingPagesAlone(t *testing.T) {
+	e, _, _ := scriptAddEditor(t, scriptAddLangs[0], copyPagesMap(t))
+	s := copyEdits(t, e)
+	owner := ui.InspectionMessageOwner{Kind: ui.KindAction, Index: 1, Key: "value0"}
+	if _, page, err := s.CreateMessage(owner, "Hold.", -1); err != nil || page != 3 {
+		t.Fatalf("new dialog for the second action: page %d, %v", page, err)
+	}
+	if _, err := s.CopyTrigger(1); err != nil {
+		t.Fatal(err)
+	}
+	sc := wizScript(t, s.model.Bytes())
+	for i, want := range [][]uint32{{1}, {3, 2}, {4, 2}} {
+		for slot, page := range want {
+			if got := wizNode(t, sc.Actions, sc.Triggers[i].Acts[slot]).Value[0]; got != page {
+				t.Fatalf("trigger %d slot %d shows %d, want %d", i, slot, got, page)
+			}
+		}
+	}
+	if p := s.workspace.Pages; len(p) != 2 || string(p["event03.txt"]) != "<part=1>\nHold." || !bytes.Equal(p["event03.txt"], p["event04.txt"]) {
+		t.Fatalf("pages after copy: %q", p)
+	}
+
+	var sections strings.Builder
+	for i := 2; i <= 9; i++ {
+		fmt.Fprintf(&sections, "#event%d\r\nHeld.\r\n", i)
+	}
+	second, _ := secondEventTextHost(t, sections.String())
+	if _, err := second.SetField(ui.KindAction, 0, "value0", 1); err != nil {
+		t.Fatal(err)
+	}
+	w := &editorWorkspaceState{Sections: "mission.txt", Pages: map[string][]byte{
+		"mission.txt": []byte(sections.String() + "prefix#event1"),
+	}}
+	if got := second.freeMessage(w); got != 10 {
+		t.Fatalf("existing event1 marker without a body: new section is event%d, want event10", got)
+	}
+	if _, err := second.NewMessage(ui.InspectionMessageOwner{Kind: ui.KindMessage}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := second.messagePage(1); ok {
+		t.Fatal("the missing event1 now reads a longer key")
+	}
+	sc, _ = secondAuthorScript(t, second)
+	if got := sc.Actions[1].Value[0]; got != 20 {
+		t.Fatalf("new section is event%d, want event20", got)
+	}
+}
+
 // A second-game map makes a new message as the first game's does: the
 // send-event action names the first free event number, a new section at the
 // end of the mission text holds it, its target opens that section, and one

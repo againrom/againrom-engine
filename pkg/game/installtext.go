@@ -1195,6 +1195,11 @@ func (t lineText) lines() []string {
 	return strings.Split(s, "\n")
 }
 
+func (t lineText) hasSectionPrefix(key string) bool {
+	t.must(keySections)
+	return t.ok && sectionIndex(string(t.body), key) >= 0
+}
+
 // section is key's section of the text, empty when it has none.
 func (t lineText) section(key string) string {
 	t.must(keySections)
@@ -1262,9 +1267,13 @@ func secondGameTextSection(payload []byte, key string) string {
 	return source[start:end]
 }
 
+func sectionIndex(source, key string) int {
+	return strings.Index(source, "#"+key)
+}
+
 // sectionSpan is where the section the game reads for key stands in source.
 func sectionSpan(source, key string) (start, end int, ok bool) {
-	at := strings.Index(source, "#"+strings.ToLower(key))
+	at := sectionIndex(source, strings.ToLower(key))
 	if at < 0 {
 		return 0, 0, false
 	}
@@ -1282,7 +1291,7 @@ func sectionSpan(source, key string) (start, end int, ok bool) {
 // longerNumberSection reports that the first key of source beginning with key,
 // which ends in a number, goes on with another digit.
 func longerNumberSection(source, key string) bool {
-	at := strings.Index(source, "#"+key)
+	at := sectionIndex(source, key)
 	if at < 0 {
 		return false
 	}

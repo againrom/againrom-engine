@@ -203,6 +203,37 @@ func TestSwitchOnSaveRefusesAMapTheGameReadsNoPageFrom(t *testing.T) {
 	}
 }
 
+func TestTextsInsideRefusesIncompleteTranslations(t *testing.T) {
+	dir := t.TempDir()
+	source := filepath.Join(dir, "bridge.almx")
+	original := insideMap(t, true)
+	writeTestPlayInput(t, source, original)
+	ru := filepath.Join(dir, "bridge.text", "ru", "event01.txt")
+	writeTestPlayInput(t, ru, []byte("Vpered."))
+	writeTestPlayInput(t, filepath.Join(dir, "bridge.text", "en", "event01.txt"), []byte("Go."))
+	s := insideHost(t, insideInspector(t), source)
+	if err := s.prepareWorkspace(); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetTextsInside(true); err != nil {
+		t.Fatal(err)
+	}
+	writeTestPlayInput(t, ru, bytes.Repeat([]byte("x"), mod.MaxFileBytes+1))
+	if target, err := s.SaveInPlace(); err == nil || target != "" || !s.Dirty() {
+		t.Fatalf("incomplete export saved as %q, error %v, dirty %v", target, err, s.Dirty())
+	}
+	if b, err := os.ReadFile(source); err != nil || !bytes.Equal(b, original) {
+		t.Fatalf("refused save changed the map: %v", err)
+	}
+	writeTestPlayInput(t, ru, []byte("Vpered."))
+	if _, err := s.SaveInPlace(); err != nil {
+		t.Fatal(err)
+	}
+	if got := pagesOf(t, source); string(got["ru/event01.txt"]) != "Vpered." || string(got["en/event01.txt"]) != "Go." {
+		t.Fatalf("translations after retry: %q", got)
+	}
+}
+
 // A map just under the size with its pages inside saves, and the game reads
 // its pages: the refusal is the reader's own bound, not a lower one.
 func TestSwitchOnSaveWritesAMapTheGameReads(t *testing.T) {

@@ -834,7 +834,7 @@ func (s *mapInspectionEdits) pointMessage(owner ui.InspectionMessageOwner, n uin
 	w := cloneWorkspace(s.workspace)
 	st := s.row().messages
 	if fresh {
-		if n, err = s.addMessage(w, st.fresh); err != nil {
+		if n, err = s.addMessageChecked(w, st.fresh, true, owner); err != nil {
 			return nil, 0, err
 		}
 	} else if _, exists := s.inspector.pageText(w, fmt.Sprintf(st.message, n)); !exists {
