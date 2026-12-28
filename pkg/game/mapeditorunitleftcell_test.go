@@ -163,8 +163,8 @@ func TestUnitChangesItsCellOffersHeroesAndPlacedUnits(t *testing.T) {
 			r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlField, N: wizField(t, e, "c0.p0")})
 			trigClick(t, e, r, ok, "unit field")
 			choices := e.DropdownChoices()
-			if len(choices) != 1004 {
-				t.Fatalf("the unit list has %d rows, want 4 placed units and the 1000 hero numbers", len(choices))
+			if len(choices) != 4+235 {
+				t.Fatalf("the unit list has %d rows, want 4 placed units and 235 hero roles", len(choices))
 			}
 			for i, c := range choices {
 				if placed := strings.Contains(c, ",14"); placed != (i < 4) {

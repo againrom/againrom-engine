@@ -28,6 +28,7 @@ const (
 // exclusive and clipped to the map; Centre and Radius are a square's.
 type ScriptArea struct {
 	Trigger   int // index in the script's triggers
+	Pair      int // source pair in the trigger
 	Condition bool
 	Node      int // index in the conditions or the actions
 	Opcode    uint32
@@ -127,30 +128,29 @@ func ConditionOf(a ScriptArea, sc alm.Script, triggers []sim.ScriptTrigger, chec
 		return checks[k].Args == want
 	}
 	id := sc.Conditions[a.Node].ID
-	for k, p := range triggers[at].ConditionPairs() {
-		left, right, cmp := sc.Triggers[a.Trigger].Pair(k)
-		if left != id && right != id {
-			continue
-		}
-		if !p.Used || p.Cmp != int32(cmp) {
-			break
-		}
-		if !is(left, p.Left) || !is(right, p.Right) {
-			return AreaCondition{Trigger: triggers[at]}, true
-		}
-		c := checks[p.Left]
-		if left != id {
-			c = checks[p.Right]
-		}
-		return AreaCondition{Trigger: triggers[at], Checked: true, Pair: p, Unit: c.Unit, HasUnit: c.HasUnit}, true
+	pairs := triggers[at].ConditionPairs()
+	if a.Pair < 0 || a.Pair >= len(pairs) {
+		return AreaCondition{}, false
 	}
-	return AreaCondition{}, false
+	p := pairs[a.Pair]
+	left, right, cmp := sc.Triggers[a.Trigger].Pair(a.Pair)
+	if left != id && right != id || !p.Used || p.Cmp != int32(cmp) {
+		return AreaCondition{}, false
+	}
+	if !is(left, p.Left) || !is(right, p.Right) {
+		return AreaCondition{Trigger: triggers[at]}, true
+	}
+	c := checks[p.Left]
+	if left != id {
+		c = checks[p.Right]
+	}
+	return AreaCondition{Trigger: triggers[at], Checked: true, Pair: p, Unit: c.Unit, HasUnit: c.HasUnit}, true
 }
 
 // triggers places every node the triggers name.
 func (p *placer) triggers() {
 	for t, tr := range p.sc.Triggers {
-		seen := map[[2]uint32]bool{}
+		seen := map[uint32]int{}
 		for k := range tr.Pairs() {
 			left, right, cmp := tr.Pair(k)
 			for side, id := range []uint32{left, right} {
@@ -158,19 +158,32 @@ func (p *placer) triggers() {
 				if side == 1 {
 					other = left
 				}
-				if id == 0 || seen[[2]uint32{1, id}] {
+				if id == 0 || side == 1 && left == right {
 					continue
 				}
-				seen[[2]uint32{1, id}] = true
-				p.node(t, true, id, comparison{other: other, code: cmp, left: side == 0})
+				at, repeated := seen[id]
+				if repeated {
+					op, _ := scriptprofile.OpRow(p.ops, true, p.notes[at].Opcode)
+					if op.Shape != scriptprofile.ShapeDistance && op.Shape != scriptprofile.ShapeUnitSquare {
+						continue
+					}
+				}
+				note := p.node(t, true, id, comparison{pair: k, other: other, code: cmp, left: side == 0})
+				if !repeated {
+					seen[id] = len(p.notes)
+					p.notes = append(p.notes, note)
+				} else if note.Reason == "" {
+					p.notes[at] = note
+				}
 			}
 		}
+		actions := map[uint32]bool{}
 		for _, id := range tr.Acts {
-			if id == 0 || seen[[2]uint32{0, id}] {
+			if id == 0 || actions[id] {
 				continue
 			}
-			seen[[2]uint32{0, id}] = true
-			p.node(t, false, id, comparison{})
+			actions[id] = true
+			p.notes = append(p.notes, p.node(t, false, id, comparison{}))
 		}
 	}
 }
@@ -189,6 +202,7 @@ type placer struct {
 // comparison is the other side of the pair a condition stands in: its
 // condition id, the comparison code and whether the condition is the left.
 type comparison struct {
+	pair        int
 	other, code uint32
 	left        bool
 }
@@ -206,7 +220,7 @@ func UniqueScriptNode(nodes []alm.ScriptNode, id uint32) int {
 	return at
 }
 
-func (p *placer) node(t int, condition bool, id uint32, c comparison) {
+func (p *placer) node(t int, condition bool, id uint32, c comparison) ScriptPlaceNote {
 	nodes := p.sc.Actions
 	if condition {
 		nodes = p.sc.Conditions
@@ -215,13 +229,12 @@ func (p *placer) node(t int, condition bool, id uint32, c comparison) {
 	note := ScriptPlaceNote{Trigger: t, Condition: condition, Node: i}
 	if i < 0 {
 		note.Reason = Unresolved
-		p.notes = append(p.notes, note)
-		return
+		return note
 	}
 	n := nodes[i]
 	note.Opcode = n.Opcode
 	add := func(shape ScriptAreaShape, r image.Rectangle, centre image.Point, radius int, slots [4]int, rad radiusSource) {
-		p.areas = append(p.areas, ScriptArea{Trigger: t, Condition: condition, Node: i, Opcode: n.Opcode, Shape: shape,
+		p.areas = append(p.areas, ScriptArea{Trigger: t, Pair: c.pair, Condition: condition, Node: i, Opcode: n.Opcode, Shape: shape,
 			Rect: r.Intersect(image.Rect(0, 0, p.m.Width, p.m.Height)), Centre: centre, Radius: radius,
 			Slots: slots, RadiusNode: rad.node, RadiusSlot: rad.slot, RadiusBias: rad.bias})
 		note.Drawn = true
@@ -281,7 +294,7 @@ func (p *placer) node(t int, condition bool, id uint32, c comparison) {
 	if !note.Drawn || reason == PointOnly {
 		note.Reason = reason
 	}
-	p.notes = append(p.notes, note)
+	return note
 }
 
 // unitSquare draws check 6's distance as a square around its first unit's

@@ -92,21 +92,22 @@ func TestSecondMapOffersTheDropZonesAndReportsNoStart(t *testing.T) {
 	if len(rows) != 1 || rows[0].Error || !strings.Contains(rows[0].Text, "no start point") || !strings.Contains(rows[0].Text, "action 65538") {
 		t.Fatalf("drop-cell findings %+v, want one warning with the list's source", rows)
 	}
-	if _, err := host.AddDropZone(image.Pt(12, 13)); err != nil {
+	drop := image.Pt(12, 14)
+	if _, err := host.AddDropZone(drop); err != nil {
 		t.Fatal(err)
 	}
 	cells := mapload.DropCells(hostMap(t, host))
-	if len(cells) != 1 || cells[0] != (mapload.Cell{X: 12, Y: 13}) {
+	if len(cells) != 1 || cells[0] != (mapload.Cell{X: 12, Y: 14}) {
 		t.Fatalf("drop cells %v, want the added one", cells)
 	}
-	if f := host.MapFacts(); len(f.Drops) != 1 || f.Drops[0] != image.Pt(12, 13) {
+	if f := host.MapFacts(); len(f.Drops) != 1 || f.Drops[0] != drop {
 		t.Errorf("panel drops %v", f.Drops)
 	}
-	if goals := host.DropGoals(); len(goals) != 1 || goals[0].Cell != image.Pt(12, 13) {
+	if goals := host.DropGoals(); len(goals) != 1 || goals[0].Cell != drop {
 		t.Errorf("drop rows %+v", goals)
 	}
 	if rows := ofRule(findings(t, x, host.model, "second.alm"), ui.RuleDropCell); len(rows) != 0 {
-		t.Errorf("a map with a drop cell is reported: %+v", rows)
+		t.Errorf("mission start admits the hero on the open shop cell %v, got findings %+v", drop, rows)
 	}
 	if _, err := host.AddDropZone(image.Pt(0, 9)); err == nil {
 		t.Error("a drop cell with a zero coordinate is accepted: the placement then draws the random cell")

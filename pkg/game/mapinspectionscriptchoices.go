@@ -86,7 +86,7 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 			add(mapload.ScriptPlayer, uint32(r.Index+1), i, r.Label, fmt.Sprintf(x.word("editor.param.playerchoice"), r.Label), 0)
 		}
 	}
-	for id := uint32(10001); id <= 11000; id++ {
+	for id, limit := uint32(scriptHeroBand), mapload.ScriptHeroLimit(x.table); id <= limit; id++ {
 		add(mapload.ScriptUnit, id, -1, heroes.Label(int64(id)-10000, int64(id)-10000), "", 0)
 	}
 	seen := map[uint32]bool{}
@@ -94,7 +94,7 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 		for _, n := range nodes {
 			for p, tag := range n.Type {
 				v := n.Value[p]
-				if tag == mapload.ScriptUnit && v > 11000 && !seen[v] {
+				if tag == mapload.ScriptUnit && v > scriptHeroTop && !seen[v] {
 					seen[v] = true
 					add(tag, v, -1, fmt.Sprintf(x.word("editor.param.named"), v), "", 0)
 				}

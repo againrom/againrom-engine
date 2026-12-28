@@ -115,6 +115,30 @@ func TestScriptAreaOfADistanceIsAChebyshevSquare(t *testing.T) {
 	}
 }
 
+func TestDistanceBoundsKeepTheirOwnComparisons(t *testing.T) {
+	sc := alm.Script{Conditions: []alm.ScriptNode{
+		areaNode(15, 1, [2]uint32{ScriptPlayer, 1}, [2]uint32{ScriptX, 20}, [2]uint32{ScriptY, 20}),
+		areaNode(ScriptConstant, 2, [2]uint32{ScriptConst, 3}),
+		areaNode(ScriptConstant, 3, [2]uint32{ScriptConst, 8}),
+	}, Triggers: []alm.ScriptTrigger{{Left: []uint32{1, 1}, Right: []uint32{2, 3}, Cmp: []uint32{4, 5}}}}
+	program, _, err := FirstGameScript.CompileFrom(sc, ScriptRefs{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	areas, notes := ScriptAreas(areaMap(), sc, scriptprofile.OpsFirst)
+	live := ScriptConditionAreas(areaMap(), sc, scriptprofile.OpsFirst)
+	if len(areas) != 2 || len(notes) != 3 || !slices.Equal(areas, live) {
+		t.Fatalf("editor %+v, live %+v, notes %+v", areas, live, notes)
+	}
+	for i, radius := range []int{2, 8} {
+		a := areas[i]
+		c, ok := ConditionOf(a, sc, program.Triggers(), program.Checks())
+		if a.Radius != radius || a.RadiusNode != i+1 || !ok || !c.Checked || c.Pair.Cmp != int32(4+i) || c.Pair.Right != int32(i+1) {
+			t.Errorf("bound %d: area %+v, condition %+v", i, a, c)
+		}
+	}
+}
+
 func TestScriptAreaAroundAUnitIsTheUnitTheScriptBinds(t *testing.T) {
 	check6 := func(unit uint32) alm.Script {
 		return alm.Script{Conditions: []alm.ScriptNode{

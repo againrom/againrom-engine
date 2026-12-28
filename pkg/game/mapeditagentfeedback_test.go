@@ -123,7 +123,10 @@ func TestMapEditorMCPVictoryTriggerNamesTheUnitAddRecordReports(t *testing.T) {
 		for _, p := range it.Params {
 			for _, c := range p.Choices {
 				listed = listed || it.Item == "c.unitdead" && c.Value == int64(id)
-				heroTop = heroTop || it.Item == "c.unitdead" && c.Value == 11000
+				heroTop = heroTop || it.Item == "c.unitdead" && c.Value == 10235
+				if it.Item == "c.unitdead" && c.Value > 10235 && c.Value <= 11000 {
+					t.Errorf("unit choice %d is beyond the last hero role", c.Value)
+				}
 				group = group || p.Kind == "group" && c.Value == 2
 			}
 		}

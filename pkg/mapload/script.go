@@ -85,6 +85,15 @@ const (
 // case sensitive (TRIG-456).
 const ScriptNameBandLow = 11001
 
+// ScriptHeroLimit is the highest unit value the party binder can name.
+func ScriptHeroLimit(t *Table) uint32 {
+	source, _ := heroBand(t)
+	if source.identities() {
+		return scriptHeroBandHigh
+	}
+	return ScriptHeroBandLow + maxHeroOrdinal
+}
+
 // ScriptHeroNames are the names of the name band, in value order.
 var ScriptHeroNames = [...]string{
 	"Danath", "Reniesta", "Fergard", "Naira", "Treyrak", "Brian", "Glaen", "Woman",
@@ -608,14 +617,11 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 			triggers = append(triggers, extendedTrigger(i, t, registerOf, instantOf, buildTime))
 			continue
 		}
-		// A trigger whose FIRST pair's left id is zero is dropped whole, before
-		// anything of it is built. It is not a trigger with no condition — that
-		// is a trigger whose first pair IS set and whose others are not.
 		if t.Pairs() > len(sim.ScriptTrigger{}.Pairs) || len(t.Acts) > len(sim.ScriptTrigger{}.Instants) {
 			return nil, rep, fmt.Errorf("mapload: trigger %d holds %d pairs and %d actions, past the record's %d and %d",
 				i, t.Pairs(), len(t.Acts), len(sim.ScriptTrigger{}.Pairs), len(sim.ScriptTrigger{}.Instants))
 		}
-		if first, _, _ := t.Pair(0); first == 0 {
+		if DropsTrigger(t, src.Extended) {
 			rep.DroppedTriggers = append(rep.DroppedTriggers, i)
 			continue
 		}
@@ -755,6 +761,12 @@ func lookupOr0(tbl map[uint32]int32, id uint32) int32 {
 		return v
 	}
 	return 0
+}
+
+// DropsTrigger reports an original record dropped for its empty first left slot.
+func DropsTrigger(t alm.ScriptTrigger, extended bool) bool {
+	first, _, _ := t.Pair(0)
+	return !extended && first == 0
 }
 
 // triggerOnAbsentHero reports a trigger with a pair naming a check on the

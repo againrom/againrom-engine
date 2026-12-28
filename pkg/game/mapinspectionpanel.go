@@ -37,6 +37,9 @@ func armTriggers(sc alm.Script, opcode uint32, reasoned bool) []int {
 	action := actionOpcodes(sc, reasoned)
 	var out []int
 	for i, t := range sc.Triggers {
+		if mapload.DropsTrigger(t, sc.Extended) {
+			continue
+		}
 		for _, id := range t.Acts {
 			if id != 0 && action[id] == opcode {
 				out = append(out, i)

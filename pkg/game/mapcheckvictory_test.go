@@ -1,7 +1,6 @@
 package game
 
 import (
-	"encoding/binary"
 	"slices"
 	"testing"
 
@@ -14,10 +13,10 @@ func TestMapRuleVictoryNamesAMapNothingWins(t *testing.T) {
 	x := checkInspector()
 	drop := scriptNode{label: "Drop location", opcode: dropActionOpcode, id: 99, values: []uint32{16, 16}, tags: []uint32{5, 6}}
 	win := scriptNode{label: "Mission complete", opcode: scriptOpWin, id: winActionID}
-	withTrigger := func(actions []scriptNode, acts uint32) []byte {
-		b := scriptPayload(actions, nil)
-		b = binary.LittleEndian.AppendUint32(b[:len(b)-4], 1)
-		return append(b, winTrigger("T", acts)...)
+	lose := scriptNode{label: "Mission failed", opcode: scriptOpLose, id: 50}
+	withTrigger := func(left, action uint32) []byte {
+		return goalScript([]scriptNode{drop, win, lose}, []scriptNode{{opcode: 0x10002, id: 1}},
+			[]goalTrigger{{name: "T", left: left, right: 1, actions: []uint32{action}}})
 	}
 	for _, c := range []struct {
 		name   string
@@ -27,8 +26,9 @@ func TestMapRuleVictoryNamesAMapNothingWins(t *testing.T) {
 		{"an empty script", make([]byte, 12), true},
 		{"only a drop cell", scriptPayload([]scriptNode{drop}, nil), true},
 		{"an instant 4 no trigger runs", scriptPayload([]scriptNode{drop, win}, nil), true},
-		{"a trigger that runs another action", withTrigger([]scriptNode{drop, win}, 99), true},
-		{"a trigger that runs instant 4", withTrigger([]scriptNode{drop, win}, winActionID), false},
+		{"a trigger that runs another action", withTrigger(1, lose.id), true},
+		{"a dropped trigger naming instant 4", withTrigger(0, win.id), true},
+		{"a trigger that runs instant 4", withTrigger(1, win.id), false},
 	} {
 		o := cleanOptions()
 		o.Type7Payload = c.script

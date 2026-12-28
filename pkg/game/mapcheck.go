@@ -101,7 +101,7 @@ var mapRules = []mapRule{
 		run:       (*mapCheck).recordOutside},
 	{ID: "script-reference", Error: true,
 		Authority: "ALM-TRIG-046, ALM-TRIG-047; the script compile's unresolved references",
-		Meaning:   "a script names a unit, structure, group or player the map does not hold",
+		Meaning:   "the script fails to compile or names a unit, structure, group or player the map does not hold",
 		run:       (*mapCheck).scriptReference},
 	{ID: "owner-slot", Error: false,
 		Authority: "ALM-OWN-039",
@@ -209,7 +209,7 @@ func (c *mapCheck) buildActionSlot() []mapHit {
 	}
 	var out []mapHit
 	for i, trigger := range c.script.Triggers {
-		if first, _, _ := trigger.Pair(0); first == 0 && !c.script.Extended {
+		if mapload.DropsTrigger(trigger, c.script.Extended) {
 			continue
 		}
 		for _, id := range trigger.Acts {
@@ -601,8 +601,8 @@ func scriptNodeIndex(nodes []alm.ScriptNode, id uint32) int {
 // which needs a party; the check has none and names it as a missing placement.
 const (
 	scriptGroupParam = 2
-	scriptHeroBand   = 10001
-	scriptHeroTop    = 11000
+	scriptHeroBand   = mapload.ScriptHeroBandLow
+	scriptHeroTop    = mapload.ScriptNameBandLow - 1
 )
 
 func (c *mapCheck) scriptReference() []mapHit {
@@ -610,10 +610,18 @@ func (c *mapCheck) scriptReference() []mapHit {
 		return nil
 	}
 	var out []mapHit
-	_, report, err := tableFiles(c.x.table).scriptCompiler.Compile(c.m, campaignScriptRefs(c.m, c.x.table, nil, sourceMission(c.source)))
-	if err == nil {
+	refs := campaignScriptRefs(c.m, c.x.table, nil, sourceMission(c.source))
+	refs.Records = true
+	_, report, err := tableFiles(c.x.table).scriptCompiler.Compile(c.m, refs)
+	if err != nil {
+		out = append(out, mapHit{Text: err.Error()})
+	} else {
+		heroLimit := mapload.ScriptHeroLimit(c.x.table)
 		for _, u := range report.Unresolved {
-			if u.Kind == mapload.ScriptRefUnit && u.Value >= scriptHeroBand && u.Value <= scriptHeroTop {
+			if u.Kind == mapload.ScriptRefGroup || u.Kind == mapload.ScriptRefPlayer {
+				continue // checked per parameter below
+			}
+			if u.Kind == mapload.ScriptRefUnit && u.Value >= scriptHeroBand && u.Value <= heroLimit {
 				continue // the party, which no placement holds
 			}
 			kind, nodes := ui.ScriptNodeKind(u.Condition), c.script.Actions
@@ -978,7 +986,7 @@ func (c *mapCheck) dropCell() []mapHit {
 func (c *mapCheck) dropHits() []mapHit {
 	cells := mapload.DropCells(c.m)
 	if c.plane == nil {
-		c.plane = mapload.Passability(c.m)
+		c.plane = mapload.PassabilityWith(c.m, c.x.table)
 	}
 	out := c.fallbackDrop(cells)
 	if len(cells) == 0 {

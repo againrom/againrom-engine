@@ -60,9 +60,9 @@ func scriptPayloadWithDrop(actions, conditions []scriptNode) []byte {
 		actions = append(slices.Clone(actions), scriptNode{label: "Drop location", opcode: dropActionOpcode, id: 99, values: []uint32{16, 16}, tags: []uint32{5, 6}})
 	}
 	actions = append(slices.Clone(actions), scriptNode{label: "Mission complete", opcode: scriptOpWin, id: winActionID})
-	b := scriptPayload(actions, conditions)
-	b = binary.LittleEndian.AppendUint32(b[:len(b)-4], 1)
-	return append(b, winTrigger("Win", winActionID)...)
+	const zero = 98
+	conditions = append(slices.Clone(conditions), scriptNode{label: "Zero", opcode: mapload.ScriptConstant, id: zero, tags: []uint32{1}})
+	return goalScript(actions, conditions, []goalTrigger{{name: "Win", left: zero, right: zero, actions: []uint32{winActionID}}})
 }
 
 // winActionID is the id of the fixtures' instant 4.
@@ -372,6 +372,9 @@ func TestMapRulesFindTheirDefectAndNothingInTheCleanMap(t *testing.T) {
 		{"a script naming a unit above the hero band", "script-reference", "Condition", 0,
 			func() *mapedit.Editor { return built(t, scriptWith(nil, alive(12345)), nil, nil) },
 			func() *mapedit.Editor { return built(t, scriptWith(nil, alive(10)), nil, nil) }},
+		{"a role beyond the last hero section", "script-reference", "Condition", 0,
+			func() *mapedit.Editor { return built(t, scriptWith(nil, alive(10236)), nil, nil) },
+			func() *mapedit.Editor { return built(t, scriptWith(nil, alive(10235)), nil, nil) }},
 		{"a script naming a structure the map lacks", "script-reference", "Condition", 0,
 			func() *mapedit.Editor {
 				return built(t, with(func(o *synth.ALMOptions) {
@@ -487,6 +490,19 @@ func TestMapRulesFindTheirDefectAndNothingInTheCleanMap(t *testing.T) {
 	if rows := findings(t, x, built(t, scriptWith(nil, alive(10001)), nil, nil), "x"); len(rows) != 0 {
 		t.Fatalf("a condition naming the party: %+v", rows)
 	}
+	o := cleanOptions()
+	o.Objects = []synth.ALMObject{hut(16, 16, 1)}
+	for _, block := range []int32{1, 0} {
+		x.table.Buildings = dbCollection{{}, {name: "Hut", params: []int32{1, 1, 0, 100, block, 1}}}
+		o.Overlay = make([]uint8, 32*32)
+		if block == 0 {
+			o.Overlay[16*32+16] = 1
+		}
+		rows := ofRule(findings(t, x, built(t, o, nil, nil), "x"), ui.RuleDropCell)
+		if len(rows) != int(block) || block == 1 && rows[0].Cell != image.Pt(16, 16) {
+			t.Errorf("drop inside hut with blocking mask %d: %+v", block, rows)
+		}
+	}
 }
 
 type linkedMap struct{ *mapedit.Editor }
@@ -538,6 +554,14 @@ func TestMapReportRunsTheMissionBuildAndNamesItsRefusal(t *testing.T) {
 	m := built(t, cleanOptions(), nil, nil)
 	if rows := findings(t, x, m, "scenario/10.alm"); len(rows) != 0 {
 		t.Fatalf("whole rows: %+v", rows)
+	}
+	o := cleanOptions()
+	o.Type7Payload = scriptPayloadWithDrop([]scriptNode{
+		{label: "Undying", opcode: mapload.AgainromScriptOperation(false), id: 51, values: []uint32{1}, tags: []uint32{mapload.ScriptInt}},
+	}, nil)
+	rows := findings(t, x, built(t, o, nil, nil), "scenario/10.alm")
+	if len(rows) != 1 || !rows[0].Error || rows[0].Rule != "script-reference" || !strings.Contains(rows[0].Text, "node 51") || !strings.Contains(rows[0].Text, "names no unit") {
+		t.Fatalf("unlinked action prevents compilation: %+v", rows)
 	}
 	x.table = authoringTable()
 	got := ofRule(findings(t, x, m, "scenario/10.alm"), "mission-build")
