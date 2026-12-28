@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"againrom/pkg/campaignset"
@@ -246,10 +247,11 @@ func startCarriedMission(m *alm.Map, addr string, n int, t *mapload.Table, diff 
 	return ms, t, nil
 }
 
-// rowAdjust is a mission row's adjust list and the main hero's registry key.
+// rowAdjust tracks the main hero and the items held during one adjustment pass.
 type rowAdjust struct {
 	list []mod.Adjustment
 	hero string
+	held []sim.ItemInstance
 }
 
 // placeParty is a fresh start's one party step, the door's and a headless
@@ -261,18 +263,22 @@ func placeParty(m *alm.Map, t *mapload.Table, party []mapload.PartyMember,
 	authored []alm.Unit, row rowAdjust) ([]mapload.PartyMember, []alm.Unit, *mapload.Table, error) {
 	placed := append([]mapload.PartyMember(nil), party...)
 	spill := map[int][]sim.ItemInstance{}
+	if slices.ContainsFunc(row.list, givesDocuments) {
+		row.held = append(row.held, startHoldings(m, t, placed, spill)...)
+	}
 	for i, member := range party {
 		a, ok := adjustFor(t, row.list, registryKey(member), row.hero)
 		if !ok {
 			continue
 		}
 		member = mapload.CloneParty([]mapload.PartyMember{member})[0]
-		items, err := adjustMember(&member, a, t, startHoldings(m, t, placed, spill)...)
+		items, err := row.give(&member, a, t)
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("adjust %s: %v", a.Character, err)
 		}
 		if len(items) != 0 {
 			spill[i] = items
+			row.held = append(row.held, items...)
 		}
 		placed[i] = member
 	}
@@ -284,11 +290,12 @@ func placeParty(m *alm.Map, t *mapload.Table, party []mapload.PartyMember,
 				return nil, false
 			}
 			next := mapload.CloneParty([]mapload.PartyMember{*p})[0]
-			items, err := adjustMember(&next, a, table, startHoldings(m, table, placed, spill)...)
+			items, err := row.give(&next, a, table)
 			if err != nil {
 				return nil, false
 			}
 			*p = next
+			row.held = append(row.held, items...)
 			return items, true
 		}
 		started.Spill = spill

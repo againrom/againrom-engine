@@ -6,6 +6,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/sim"
 )
 
@@ -76,6 +77,74 @@ func TestAdjustChangesThePlacedCompanionOnceAndHeKeepsIt(t *testing.T) {
 		t.Fatal("companion 22 did not come home")
 	}
 	want(joined, "the companion after the win")
+}
+
+func TestGuestLeaderAndWaitingHeroTakeTheirOwnAdjustments(t *testing.T) {
+	d := registryRows(t, afterRow(25, 20, `party = "npc22"`)+afterRow(26, 25, `party = "npc22"
+adjust = [{hero = true, body = "+4"}, {character = "npc22", body = 12}]`))
+	front := func() *FrontEnd { return registryFront(t, d, false, false) }
+	f := front()
+	openMissionFlow(t, f, 10)
+	winMissionFlow(t, f, 20)
+	openMissionFlow(t, f, 20)
+	winMissionFlow(t, f, 25)
+	body := mapload.StartingHero(f.Carried).Hero.Body
+	openMissionFlow(t, f, 25)
+	winMissionFlow(t, f, 26)
+	openMissionFlow(t, f, 26)
+	for _, game := range []*FrontEnd{f, loadedFront(t, front, guestMissionSave(t, f), false)} {
+		if lead, ok := registryCompanion(game.liveParty); !ok || lead.Hero.Body != 12 {
+			t.Fatalf("guest leader present %t, body %d, want 12", ok, lead.Hero.Body)
+		}
+		winRegistry(t, game)
+		if got := mapload.StartingHero(game.Carried).Hero.Body; got != body+4 {
+			t.Fatalf("returning hero body %d, want %d+4", got, body)
+		}
+	}
+}
+
+func TestWaitingRecordsShareOneFolderAcrossGuestChains(t *testing.T) {
+	const folder uint16 = 0x0e40
+	for _, tc := range waitingPlacementCases {
+		t.Run(tc.name, func(t *testing.T) {
+			d := registryRows(t, afterRow(25, 20, `party = "npc22"`)+afterRow(35, 30, `party = "scout"
+adjust = [{hero = true, documents = ["1"]}, {character = "npc22", body = "+3", documents = ["1"]}]`)+
+				afterRow(36, 35, `party = "npc22"`))
+			f := registryFront(t, registryRows(t, ""), false, tc.party)
+			mods := &f.Table.Mods
+			mods.Catalog = append(mods.Catalog, mod.Character{Key: "scout", Row: "PC_Companion"})
+			mods.Documents.Registers = []mod.DocumentRegister{{Mod: "flow", ID: 1, Name: "Letters"}}
+			mods.Items = []mapload.ModItem{{Mod: "flow", Key: mapload.FolderKey(1), Code: folder, Treasure: true, Register: 1}}
+			if _, err := f.SetModMissions(d); err != nil {
+				t.Fatal(err)
+			}
+			openMissionFlow(t, f, 10)
+			winMissionFlow(t, f, 20)
+			openMissionFlow(t, f, 20)
+			winMissionFlow(t, f, 25)
+			openMissionFlow(t, f, 25)
+			winRegistry(t, f)
+			openMissionFlow(t, f, 30)
+			winMissionFlow(t, f, 35)
+			body := waitingCompanion(t, f, tc.party, "before mission 35").Hero.Body
+			openMissionFlow(t, f, 35)
+			winMissionFlow(t, f, 36)
+			openMissionFlow(t, f, 36)
+			if lead, ok := registryCompanion(f.liveParty); !ok || lead.Hero.Body != body+3 {
+				t.Fatalf("companion present %t, body %d, want %d+3", ok, lead.Hero.Body, body)
+			}
+			winRegistry(t, f)
+			count := 0
+			for _, item := range membersItems(f.Table, f.Carried, f.Town.waitingCompanions()) {
+				if item.Code == folder {
+					count++
+				}
+			}
+			if count != 1 {
+				t.Fatalf("the party and waiting records hold %d folders, want 1", count)
+			}
+		})
+	}
 }
 
 // A headless start plays the row's adjust as the door: the placed companion's

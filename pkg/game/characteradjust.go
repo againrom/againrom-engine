@@ -36,6 +36,17 @@ func (id missionIdentity) adjust() []mod.Adjustment {
 	return nil
 }
 
+func givesDocuments(a mod.Adjustment) bool { return len(a.Documents) != 0 }
+
+// Each accepted folder counts before the next grant, even on an unlinked record.
+func (row *rowAdjust) give(p *mapload.PartyMember, a mod.Adjustment, table *mapload.Table) ([]sim.ItemInstance, error) {
+	items, err := adjustMember(p, a, table, row.held...)
+	if err == nil && givesDocuments(a) {
+		row.held = append(row.held, mapload.MemberCarriedItems(*p, table)...)
+	}
+	return items, err
+}
+
 // adjustFolders are the folder items of the registers adjustment a gives,
 // those whose folder exists already, in p's pack or in elsewhere (the other
 // characters, records and ground), left out.
@@ -180,6 +191,17 @@ func adjustMember(p *mapload.PartyMember, a mod.Adjustment, table *mapload.Table
 		cells map[int]string
 		pack  []string
 	}{{named, nil}, {worn, pack}} {
+		// Resolve both hands together before sequential equips or single-item retries.
+		weapon, shield := step.cells[data.HumanCellWeapon], step.cells[data.HumanCellShield]
+		if weapon != "" && shield != "" {
+			w, weaponOK := mapload.CheatItem(weapon, table)
+			s, shieldOK := mapload.CheatItem(shield, table)
+			_, added := mapload.PositionFor(table, s.Code)
+			if weaponOK && shieldOK && !added && mapload.WeaponBlocksShield(mapload.CodeOf(w), table) {
+				delete(step.cells, data.HumanCellShield)
+				step.pack = append([]string{shield}, step.pack...)
+			}
+		}
 		if len(step.cells) == 0 && len(step.pack) == 0 || give(step.cells, step.pack) == nil {
 			continue
 		}
@@ -306,66 +328,82 @@ func checkAdjust(table *mapload.Table, m mod.Mission) error {
 // every waiting record whose key is not of party, the party that won; and
 // of a guest link's waiting party, each member who did not play it, as a
 // waiting record his party takes when it comes back (rejoinWaiting).
-func (f *FrontEnd) adjustRegistry(n int, party []mapload.PartyMember) error {
-	id := f.missionIdentity(n)
+func (f *FrontEnd) adjustRegistry(in winInput) error {
+	id := f.missionIdentity(in.n)
 	list := id.adjust()
 	if len(list) == 0 || f.Town == nil {
 		return nil
 	}
-	return f.adjustRecords(id, list, party)
+	return f.adjustRecords(id, list, in)
 }
 
-// recordHoldings are the items the party that played, the carried party and
-// the guest records hold when the registry records are adjusted.
-func recordHoldings(f *FrontEnd, party []mapload.PartyMember) []sim.ItemInstance {
-	out := membersItems(f.Table, party, f.Carried)
-	for r := f.Town.guest; r != nil; r = r.previous {
-		if r.member != nil {
-			out = append(out, membersItems(f.Table, []mapload.PartyMember{*r.member})...)
+// Adjust waiting keys once.
+func (f *FrontEnd) adjustRecords(id missionIdentity, list []mod.Adjustment, in winInput) error {
+	g := id.record
+	ref := f.Carried
+	var waiting []mapload.PartyMember
+	stash := id.guest && g.stash != nil
+	if stash {
+		var err error
+		ref, waiting, err = f.waitingRegistry(g.stash, g.previous, g.fallen)
+		if err != nil {
+			return waitingFailure{err}
 		}
 	}
-	return out
-}
-
-// adjustRecords is adjustRegistry's change of the records.
-func (f *FrontEnd) adjustRecords(id missionIdentity, list []mod.Adjustment, party []mapload.PartyMember) error {
-	hero := heroKey(f.Carried)
-	played := map[string]bool{}
-	for _, p := range party {
-		played[registryKey(p)] = true
+	row := rowAdjust{list: list, hero: heroKey(ref)}
+	if slices.ContainsFunc(list, givesDocuments) {
+		if !stash {
+			waiting = g.waiting()
+		}
+		row.held = membersItems(f.Table, in.party, ref, waiting)
+		if in.w != nil {
+			for _, actor := range rosterCompanions(in.roster) {
+				items, _ := in.w.CarriedItems(actor)
+				row.held = append(row.held, items...)
+			}
+		}
 	}
-	g := f.Town.guest
-	// The start changed them on the map, and the win carries them from it.
+	seen := map[string]bool{}
+	for _, p := range in.party {
+		seen[registryKey(p)] = true
+	}
 	for _, key := range g.placedKeys() {
-		played[key] = true
+		seen[key] = true
 	}
-	for r := g; r != nil; r = r.previous {
-		if r.member == nil || played[registryKey(*r.member)] {
-			continue
+	if stash {
+		for _, key := range g.fallen {
+			seen[key] = true
 		}
-		if a, ok := adjustFor(f.Table, list, registryKey(*r.member), hero); ok {
-			if _, err := adjustMember(r.member, a, f.Table, recordHoldings(f, party)...); err != nil {
+	}
+	change := func(p *mapload.PartyMember) (bool, error) {
+		key := registryKey(*p)
+		if seen[key] {
+			return false, nil
+		}
+		seen[key] = true
+		a, ok := adjustFor(f.Table, row.list, key, row.hero)
+		if !ok {
+			return false, nil
+		}
+		_, err := row.give(p, a, f.Table)
+		return true, err
+	}
+	// Change linked records in place, newest first. Link only changed stash copies.
+	for r := g; r != nil; r = r.previous {
+		if r.member != nil {
+			if _, err := change(r.member); err != nil {
 				return err
 			}
 		}
 	}
-	if !id.guest || g == nil || g.stash == nil {
+	if !stash {
 		return nil
 	}
-	ref, _, err := f.waitingRegistry(g.stash, nil, nil)
-	if err != nil {
-		return waitingFailure{err}
-	}
 	var records []*mapload.PartyMember
-	for _, p := range ref {
-		key := registryKey(p)
-		if _, waits := g.waitingRecord(key); played[key] || waits {
-			continue
-		}
-		if a, ok := adjustFor(f.Table, list, key, hero); ok {
-			if _, err := adjustMember(&p, a, f.Table, recordHoldings(f, party)...); err != nil {
-				return err
-			}
+	for _, p := range slices.Concat(ref, waiting) {
+		if changed, err := change(&p); err != nil {
+			return err
+		} else if changed {
 			records = append(records, &p)
 		}
 	}

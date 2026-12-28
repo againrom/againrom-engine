@@ -39,6 +39,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] With the same mod a fighter shoots from afar and takes the sword when the enemy comes near. Walking and your orders come first.
 - [BASE] Moving through the save list with the keyboard or wheel while holding a double-click now cancels the click, so releasing the mouse cannot overwrite or load the next save.
 - [BASE] Mod windows keep the latest text for buttons and show the allowed range until you correct or cancel an invalid number. Lists can grow or shrink during a dialogue without crashing the window.
+- [BASE] Mod missions now give the right changes to the main hero and waiting companions, give each document folder once, and keep a two-handed weapon equipped when the same kit includes a shield.
 
 ### For map makers and modders
 

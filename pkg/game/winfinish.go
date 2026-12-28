@@ -195,7 +195,7 @@ func (f *FrontEnd) finishWin(in winInput) (int, string) {
 	// rows carry them on; a win the rows refuse puts them back.
 	records := town.snapshotGuest()
 	next, line := -1, ""
-	err := f.adjustRegistry(in.n, in.party)
+	err := f.adjustRegistry(in)
 	if err != nil {
 		line = fmt.Sprintf("mission %d won - adjust: %v", in.n, err)
 	}

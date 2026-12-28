@@ -755,22 +755,36 @@ func entryMember(member mapload.PartyMember, table *mapload.Table) mapload.Party
 // waitingRecords are the records a fresh start of mission n mints a placed
 // companion from: the town's waiting records; while a guest party plays, the
 // companions and the records of the party that waits, and stash is true.
-func (p missionPorts) waitingRecords(t *Town, n int) (records []mapload.PartyMember, stash bool, err error) {
-	id := t.missionIdentity(n, tableMissions(p.install.missionTable()))
+func (p missionPorts) waitingRecords(t *Town, n int) (records []mapload.PartyMember, stash bool, row rowAdjust, err error) {
+	table := p.install.missionTable()
+	id := t.missionIdentity(n, tableMissions(table))
 	g := id.record
-	if !id.guest || len(g.stash) == 0 || p.waiting == nil {
-		return t.waitingCompanions(), false, nil
+	members := p.session.Carried
+	stash = id.guest && len(g.stash) != 0 && p.waiting != nil
+	if stash {
+		members, records, err = p.waiting(g.stash, g.previous, g.fallen)
+		if err != nil {
+			return nil, false, row, fmt.Errorf("the waiting party could not be read: %w", err)
+		}
+	} else {
+		records = t.waitingCompanions()
 	}
-	members, records, err := p.waiting(g.stash, g.previous, g.fallen)
-	if err != nil {
-		return nil, false, fmt.Errorf("the waiting party could not be read: %w", err)
+	row.list, row.hero = id.adjust(), heroKey(members)
+	if slices.ContainsFunc(row.list, givesDocuments) {
+		row.held = membersItems(table, records)
+		if stash {
+			row.held = append(row.held, membersItems(table, members)...)
+		}
+	}
+	if !stash {
+		return records, false, row, nil
 	}
 	for _, m := range members {
 		if m.CompanionID() != 0 && !m.StartingHero {
 			records = append(records, m)
 		}
 	}
-	return records, true, nil
+	return records, true, row, nil
 }
 
 // startMission turns the decoded map into a started mission and grants what
@@ -807,18 +821,17 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 	var fromStash bool
 	if r.fresh() {
 		var err error
-		if met, fromStash, err = ports.waitingRecords(r.town, r.n); err != nil {
+		town := r.town
+		if town == nil {
+			town = ports.session.Town
+		}
+		if met, fromStash, carry.row, err = ports.waitingRecords(town, r.n); err != nil {
 			return nil, nil, err
 		}
 		// A fresh start drops the placements the original loader refuses.
 		// A resume rebuilds its placement set from the saved actors.
 		_, missing = mapload.WithdrawPlacementsWithReport(mv.Map, table)
-		town := r.town
-		if town == nil {
-			town = ports.session.Town
-		}
 		carry.place, carry.materialize = true, true
-		carry.row = rowAdjust{list: town.missionIdentity(r.n, tableMissions(table)).adjust(), hero: heroKey(ports.session.Carried)}
 		carry.draws = func() *sim.Draws { return missionRandom(ports.random) }
 	}
 	// A World built from the map alone, a fresh start or a prepared map that
