@@ -25,7 +25,7 @@ func unitWindowFixture(t *testing.T, lang string, plain bool) (*mapInspectionEdi
 
 // The unit's bag lists its gold first, then its loot (what it leaves and
 // what the corpse drops), then the items it carries: in the fields the
-// game's host gives and in the detailed mode's rows. The normal mode shows
+// game's host gives and in the detailed mode's rows. The small view shows
 // no bag. In English and Russian.
 func TestEditorUnitBagListsGoldThenLootThenItems(t *testing.T) {
 	for _, lang := range []string{"", "russian"} {
@@ -52,9 +52,10 @@ func TestEditorUnitBagListsGoldThenLootThenItems(t *testing.T) {
 			}
 			gold, noloot, add := fieldIndex(t, fields, unitGoldField), fieldIndex(t, fields, "noloot"), fieldIndex(t, fields, "carryadd")
 			if plain {
+				e.Select(e.Selected(), false)
 				for _, i := range []int{gold, noloot, add} {
 					if _, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlField, N: i}); ok {
-						t.Errorf("%q: the normal mode shows the bag's %s", lang, fields[i].Key)
+						t.Errorf("%q: the small view shows the bag's %s", lang, fields[i].Key)
 					}
 				}
 				continue
@@ -113,7 +114,7 @@ func TestEditorAnimalOpensThePersonsUnitWindow(t *testing.T) {
 	c := &editorClicker{t: t}
 	for name, e := range map[string]*ui.MapEditor{"person": person, "animal": animal} {
 		if _, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlViewSwitch}); !ok {
-			t.Errorf("the %s's window offers no normal and detailed mode", name)
+			t.Errorf("the %s's window offers no compact and detailed views", name)
 		}
 	}
 	human, creature := unitSectionLayout(t, person), unitSectionLayout(t, animal)

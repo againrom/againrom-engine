@@ -33,7 +33,7 @@ func (h *trimmedHost) UnitSettings(index int, values []InspectionFieldValue) (Ma
 }
 
 // Edit fields on a unit window a map click opened in its card mode leaves
-// the card mode for the mode the profile chose, through the view switch, and
+// the card mode for the detailed mode, through the view switch, and
 // focuses the first field, on a map of many fields and on one of few.
 func TestEditorEditFieldsLeavesTheCardOfAMapClick(t *testing.T) {
 	for _, trimmed := range []bool{false, true} {
@@ -62,9 +62,6 @@ func TestEditorEditFieldsLeavesTheCardOfAMapClick(t *testing.T) {
 					t.Fatal(err)
 				}
 				want := "detailed"
-				if plain {
-					want = "normal"
-				}
 				if got := e.UnitWindowMode(); got != want {
 					t.Errorf("edit fields leaves the window in the %q mode, want %q", got, want)
 				}

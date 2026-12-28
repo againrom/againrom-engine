@@ -63,7 +63,7 @@ func TestSecondUnitFieldsEditSingleFieldSaveReloadAndUndo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantKeys := []string{"owner", "definition", "hp", "hpmax", "flags", "group", "field08", "field0a", "person", "offer1", "offer2", "offer4", "nodrop", "field10", "field20"}
+	wantKeys := []string{"owner", "definition", "hp", "hpmax", "flags", "group", "field08", "field0a", "person", "offer1", "offer2", "offer4", "nodrop", "field10", "field20", "facing"}
 	if got := fieldKeys(fs); !slices.Equal(got, wantKeys) {
 		t.Fatalf("unit fields = %v, want %v", got, wantKeys)
 	}
@@ -85,6 +85,7 @@ func TestSecondUnitFieldsEditSingleFieldSaveReloadAndUndo(t *testing.T) {
 		{"field0a", 3, alm.SecondUnitField0A, 2},
 		{"field10", 8, alm.SecondUnitFlags10, 4},
 		{"field20", 10, alm.SecondUnitField20, 4},
+		{"facing", 6, alm.SecondUnitField20 + 1, 3},
 	}
 	for _, tc := range cases {
 		if err := e.SetField(mapedit.KindUnit, 0, tc.key, tc.value); err != nil {
@@ -95,8 +96,10 @@ func TestSecondUnitFieldsEditSingleFieldSaveReloadAndUndo(t *testing.T) {
 			t.Fatalf("%s SaveBytes: %v", tc.key, err)
 		}
 		assertOnlyByteRangeChanged(t, tc.key, raw, saved, unitBase+tc.off, unitBase+tc.off+tc.width)
-		if _, err := alm.OpenFormat(saved, alm.SecondFormat); err != nil {
+		if m, err := alm.OpenFormat(saved, alm.SecondFormat); err != nil {
 			t.Fatalf("%s OpenFormat: %v", tc.key, err)
+		} else if tc.key == "facing" && m.Units[0].Tail.Facing != 6 {
+			t.Fatal("placement lost the authored facing")
 		}
 		reloaded, err := mapedit.New(saved)
 		if err != nil {
@@ -110,6 +113,37 @@ func TestSecondUnitFieldsEditSingleFieldSaveReloadAndUndo(t *testing.T) {
 		}
 		if got, _ := e.SaveBytes(); !bytes.Equal(got, raw) {
 			t.Fatalf("%s Undo did not restore original bytes", tc.key)
+		}
+	}
+
+	for _, word := range []uint32{0, 10, 0x12345678} {
+		input := bytes.Clone(raw)
+		offset := unitBase + alm.SecondUnitField20
+		binary.LittleEndian.PutUint32(input[offset:], word)
+		model, _ := secondOpen(t, bytes.Clone(input))
+		if saved, err := model.SaveBytes(); err != nil || !bytes.Equal(saved, input) {
+			t.Fatalf("untouched +0x20=%x changed on save: %v", word, err)
+		}
+		err := model.SetField(mapedit.KindUnit, 0, "facing", 6)
+		if word > 255 {
+			if err != mapedit.ErrFacingConflict {
+				t.Fatalf("turn on untagged +0x20=%x: %v, want facing conflict", word, err)
+			}
+		} else {
+			if err != nil {
+				t.Fatal(err)
+			}
+			saved, err := model.SaveBytes()
+			if err != nil || saved[offset] != byte(word) || alm.SecondFacing(binary.LittleEndian.Uint32(saved[offset:])) != 6 {
+				t.Fatalf("turn failed to preserve +0x20=%x or store facing 6: %v", word, err)
+			}
+			model, _ = secondOpen(t, saved)
+			if err := model.SetField(mapedit.KindUnit, 0, "facing", 0); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if saved, err := model.SaveBytes(); err != nil || !bytes.Equal(saved, input) {
+			t.Fatalf("reset or refused turn changed input with +0x20=%x: %v", word, err)
 		}
 	}
 

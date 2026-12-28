@@ -65,7 +65,7 @@ func (h *namedHost) UnitSettings(index int, values []InspectionFieldValue) (MapE
 }
 
 // unitWindowEditor is cardEditor's unit of class, a person (300) or a
-// creature (301), over namedHost, its window in the normal mode when plain.
+// creature (301), over namedHost, its window with the given record profile.
 func unitWindowEditor(t *testing.T, lang string, class int64, plain bool) *MapEditor {
 	t.Helper()
 	e, _ := namedUnitEditor(t, lang, class, plain, namedField)
@@ -109,7 +109,7 @@ func unitWindowCases(t *testing.T, run func(t *testing.T, e *MapEditor, lang str
 
 // The unit window's card stands under no heading; the name is edited in an
 // input on the card, and no row of its own edits it; the equipment heading
-// stands once in the detailed mode and not in the normal one, and no
+// stands once in the detailed mode, and no
 // heading repeats.
 func TestEditorUnitWindowCardEditsTheNameUnderNoHeading(t *testing.T) {
 	unitWindowCases(t, func(t *testing.T, e *MapEditor, lang string, plain bool) {
@@ -133,7 +133,7 @@ func TestEditorUnitWindowCardEditsTheNameUnderNoHeading(t *testing.T) {
 				t.Errorf("heading %q stands twice", row.Label)
 			}
 		}
-		if want := map[bool]int{false: 1, true: 0}[plain]; equipment != want {
+		if want := 1; equipment != want {
 			t.Errorf("%d equipment headings, want %d", equipment, want)
 		}
 		name := slices.IndexFunc(e.obj.fields, func(f InspectionField) bool { return f.Key == "name" })
@@ -252,61 +252,20 @@ func shownCell(c text.DrawCall, n int) (image.Point, int) {
 	return image.Pt(c.X+n%w*k, c.Y+n/w*k), k
 }
 
-// The normal mode is the detailed mode reduced: its rows are the detailed
-// mode's rows, in the same order with the same words and values, less the
-// equipment, the bag, the face and the sex, and the headings over them.
-func TestEditorUnitWindowNormalModeIsTheDetailedModeReduced(t *testing.T) {
-	type shown struct {
-		kind         popupRowKind
-		label, value string
-		hold         popupHold
-		key          string
-	}
-	rows := func(e *MapEditor, plain bool) []shown {
-		e.props.plain = plain
-		s, _, ok := e.objectSpec()
-		if !ok {
-			t.Fatal("no unit window")
+func TestEditorUnitWindowIgnoresTheRecordView(t *testing.T) {
+	for _, old := range []string{"plain", "normal", "technical"} {
+		e, _, saved := plainEditor(t, "en", []byte(`{"record":{"view":"`+old+`"}}`), viewsUnit)
+		e.Layout(1920, 1080)
+		e.Select(viewsUnit, false)
+		before := len(*saved)
+		for _, want := range []string{"summary", "detailed", "summary"} {
+			if got := e.UnitWindowMode(); got != want || e.PlainView() {
+				t.Fatalf("profile %s: got %q, want %q", old, got, want)
+			}
+			clickSwitch(t, e)
 		}
-		var out []shown
-		for i, row := range s.Rows {
-			r := shown{kind: row.Kind, label: row.Label, value: row.Value, hold: row.Hold}
-			if f, ok := e.obj.rowField[i]; ok {
-				r.key = e.obj.fields[f].Key
-			}
-			out = append(out, r)
-		}
-		return out
-	}
-	for _, lang := range []string{"en", "ru"} {
-		for _, class := range []int64{300, 301} {
-			e := unitWindowEditor(t, lang, class, false)
-			detailed, normal := rows(e, false), rows(e, true)
-			name := fmt.Sprintf("%s class %d", lang, class)
-			// left checks that the normal mode may leave out detailed row d.
-			left := func(d shown) {
-				section := ""
-				if f := slices.IndexFunc(e.obj.fields, func(f InspectionField) bool { return f.Key == d.key }); f >= 0 {
-					section = e.obj.fields[f].Section
-				}
-				if d.key != "" && d.key != "face" && d.key != "sex" && section != "equipment" && section != "inventory" {
-					t.Errorf("%s: the normal mode leaves out the detailed row %q (%s)", name, d.label, d.key)
-				}
-			}
-			at := 0
-			for _, r := range normal {
-				for at < len(detailed) && detailed[at] != r {
-					left(detailed[at])
-					at++
-				}
-				if at == len(detailed) {
-					t.Fatalf("%s: the normal mode's row %q %q is not the detailed mode's, in its order", name, r.label, r.value)
-				}
-				at++
-			}
-			for _, d := range detailed[at:] {
-				left(d)
-			}
+		if len(*saved) != before {
+			t.Fatal("unit switch wrote the profile")
 		}
 	}
 }

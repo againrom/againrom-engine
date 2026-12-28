@@ -61,7 +61,7 @@ func otherCreatureDraft(t *testing.T) (s *mapInspectionEdits, dir, other string)
 	if err := e.Open(newMapSource(32, 32)); err != nil {
 		t.Fatal(err)
 	}
-	s = openInW(t, e.Document().Edits.(*mapInspectionEdits), dir)
+	s = firstModMapEdits(t, openInW(t, e.Document().Edits.(*mapInspectionEdits), dir))
 	pageStep(t, s, "package", secondGameKey, other)
 	return s, dir, other
 }

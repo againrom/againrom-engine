@@ -45,8 +45,8 @@ func TestEditorPlainUnitWindowOffersTheMercenaryLevel(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.SetPanelProfile(nil, os.ErrNotExist, nil)
-	selectUnitFull(t, e, recordOf(doc, "Unit", index), false)
-	if !e.PlainView() {
+	e.Select(recordOf(doc, "Unit", index), false)
+	if e.UnitWindowMode() != "summary" {
 		t.Fatal("the unit window opened technical")
 	}
 	has := func(key string) bool {
@@ -99,12 +99,12 @@ func TestEditorPlainUnitWindowOffersTheMercenaryLevel(t *testing.T) {
 
 	for _, plain := range []bool{true, false} {
 		e.SetPanelProfile(nil, os.ErrNotExist, nil)
-		selectUnitFull(t, e, recordOf(doc, "Unit", 0), false)
+		e.Select(recordOf(doc, "Unit", 0), false)
 		if !plain {
 			r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlViewSwitch})
 			c.click(e, r, ok, "view switch")
 		}
-		if e.PlainView() != plain {
+		if (e.UnitWindowMode() == "summary") != plain {
 			t.Fatalf("plain view = %v, want %v", e.PlainView(), plain)
 		}
 		if has("level") {

@@ -166,7 +166,7 @@ func (e *MapEditor) windowFields() []windowFieldState {
 	}
 	ids := e.windowFieldIDs()
 	for i, f := range e.obj.fields {
-		if !e.messageFieldShown(i) {
+		if !e.messageFieldShown(i) || !e.shownUnitField(i) {
 			continue
 		}
 		value := ""
@@ -194,6 +194,8 @@ func (e *MapEditor) popupButtonKey(n int) string {
 		return "apply"
 	case n == 1:
 		return "cancel"
+	case n == 2 && e.unitWindowShown():
+		return "reset"
 	case n == 2 && e.messagePage != 0 && e.dialog != nil && !e.dialog.fresh:
 		return "delete"
 	}
@@ -211,8 +213,18 @@ func (e *MapEditor) windowControls() []windowControl {
 	l := layoutPopup(s, e.font, e.bodyFont())
 	ids := e.windowFieldIDs()
 	var out []windowControl
+	if e.unitWindowShown() && !l.SwitchButton.Empty() {
+		key := "compact"
+		if e.unitSummaryOpen {
+			key = "details"
+		}
+		out = append(out, windowControl{Key: key, Caption: e.mcpDisplay(s.SwitchButton), rect: l.SwitchButton})
+	}
 	for n, r := range l.Buttons {
 		c := windowControl{Key: e.popupButtonKey(n), rect: r}
+		if n < len(s.Disabled) {
+			c.Disabled = s.Disabled[n]
+		}
 		if n < len(s.Buttons) {
 			c.Caption = e.mcpDisplay(s.Buttons[n])
 		}

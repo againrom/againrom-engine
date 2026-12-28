@@ -230,7 +230,7 @@ type editorMode struct {
 	// is selected by the same code that applies a draft first.
 	draftApplying bool
 	catalog       bool
-	startShown    bool // the start page stands in the catalogue's place
+	recentShown   bool // the recent list stands in the catalogue's place
 	prompt        editorPrompt
 	pick          pickKind
 	pickNote      string // what the last click of the armed pick found
@@ -296,7 +296,7 @@ func (e *MapEditor) leave(x exits) {
 		e.closeReport()
 	}
 	if x&leaveCatalog != 0 {
-		e.catalog, e.startShown = false, false
+		e.catalog, e.recentShown = false, false
 		e.resetList(0)
 	}
 	if x&leaveBrush != 0 {
@@ -419,18 +419,18 @@ func (e *MapEditor) modWindowSelected() bool { return e.windowRow == &modWindowR
 // Mods block lists again.
 func (e *MapEditor) enterCatalog() {
 	e.rememberListCancel("catalog")
-	e.catalog, e.startShown = true, false
+	e.catalog, e.recentShown = true, false
 	e.catalogMods.held = false
 	e.resetList(0)
 }
 
-// enterStart shows the start page as a face of the catalogue layer, so what
+// enterRecent shows the recent list as a face of the catalogue layer, so what
 // the catalogue bars it bars. With no map open nothing stands under it.
-func (e *MapEditor) enterStart() {
+func (e *MapEditor) enterRecent() {
 	if e.listRestore = nil; e.doc != nil && !e.catalog {
-		e.rememberListCancel("start")
+		e.rememberListCancel("recent")
 	}
-	e.catalog, e.startShown = true, true
+	e.catalog, e.recentShown = true, true
 	e.resetList(0)
 }
 

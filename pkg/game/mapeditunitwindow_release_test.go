@@ -16,7 +16,7 @@ import (
 )
 
 // TestReleaseMapEditorUnitWindowFrames opens the unit window of the first
-// person and the first creature of an installed map in its normal and its
+// person and the first creature of an installed map in its compact and its
 // detailed mode, rendered headless at 1920x1080, and writes each frame as a
 // PNG into AGAINROM_UNIT_WINDOW_FRAMES. Without that directory it only drives
 // the same steps: both units open the one unit window, in both modes.
@@ -54,7 +54,7 @@ func TestReleaseMapEditorUnitWindowFrames(t *testing.T) {
 		if e.UnitWindowMode() != "summary" || e.PlainView() {
 			t.Fatalf("%s: the window did not open compact: mode %q plain %v", who, e.UnitWindowMode(), e.PlainView())
 		}
-		for _, mode := range []string{"normal", "detailed"} {
+		for _, mode := range []string{"detailed", "summary"} {
 			r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlViewSwitch})
 			if !ok {
 				t.Fatalf("%s: the unit window offers no view switch", who)
@@ -63,7 +63,7 @@ func TestReleaseMapEditorUnitWindowFrames(t *testing.T) {
 			e.Pointer(ui.Input{CursorX: p.X, CursorY: p.Y, PrimaryDown: true}, now)
 			e.Pointer(ui.Input{CursorX: p.X, CursorY: p.Y}, now)
 			now = now.Add(time.Second)
-			if e.PlainView() != (mode == "normal") {
+			if e.UnitWindowMode() != mode || e.PlainView() {
 				t.Fatalf("%s: the window is not in its %s mode", who, mode)
 			}
 			screen := ebiten.NewImage(1920, 1080)

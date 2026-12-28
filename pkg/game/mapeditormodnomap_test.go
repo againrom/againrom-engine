@@ -75,7 +75,7 @@ func TestEditorOpensAModWithNoMapOpen(t *testing.T) {
 	}
 }
 
-// A mod with a mission opens that mission's map from an editor with no map.
+// Opening a mod leaves its mission unselected until the author opens it.
 func TestEditorOpensAMissionModWithNoMapOpen(t *testing.T) {
 	x, e := noMapEditor(t)
 	dir := writeEditorMod(t, t.TempDir(), editorModMissions)
@@ -86,7 +86,42 @@ func TestEditorOpensAMissionModWithNoMapOpen(t *testing.T) {
 	if err := workspaceField(e, "package", 0, dir); err != nil {
 		t.Fatal(err)
 	}
-	if e.Document() == nil || x.mod == nil || x.mod.dir != dir || !e.ModWindowOpen() {
+	if e.Document() != nil || x.mod == nil || x.mod.dir != dir || !e.ModWindowOpen() {
 		t.Fatalf("document %v mod %+v window %v", e.Document() != nil, x.mod, e.ModWindowOpen())
+	}
+	host := x.modHost().(*mapInspectionEdits)
+	if m := host.ModMaps(); m.Value != 0 || len(m.Choices) == 0 {
+		t.Fatalf("map choice %+v", m)
+	}
+	source, hint := false, false
+	for _, f := range host.WorkspaceFields("package") {
+		if f.Column != 1 {
+			continue
+		}
+		switch f.Key {
+		case "source":
+			source = f.Value == 0 && len(f.Choices) != 0
+		case "choosemap":
+			hint = f.ReadOnly && f.TextValue == x.word("editor.why.list")
+		default:
+			t.Fatalf("field %s without a map", f.Key)
+		}
+	}
+	if !source || !hint {
+		t.Fatalf("mission choice %v, hint %v", source, hint)
+	}
+	for _, key := range []string{"gold", "class", "after", "add"} {
+		if _, err := host.SetWorkspaceField("package", key, "5"); err == nil || !strings.Contains(err.Error(), x.word("editor.mod.nomap")) {
+			t.Fatalf("%s without a map: %v", key, err)
+		}
+	}
+	if host.Dirty() || host.CanUndo() {
+		t.Fatal("a refused mission field changed the mod")
+	}
+	if err := e.OpenModMap(1); err != nil || e.Document() == nil {
+		t.Fatalf("explicit map: %v", err)
+	}
+	if m := e.Document().Edits.(*mapInspectionEdits).ModMaps(); m.Value != 1 {
+		t.Fatalf("open map choice %+v", m)
 	}
 }

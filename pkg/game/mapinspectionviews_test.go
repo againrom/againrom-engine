@@ -73,7 +73,7 @@ func viewsWindow(t *testing.T, s *mapInspectionEdits, plain bool, kind ui.Record
 		t.Fatalf("no %s record", kind)
 	}
 	selectUnitFull(t, e, at, false)
-	if e.PlainView() != plain {
+	if e.PlainView() != (plain && kind != ui.KindUnit) {
 		t.Fatalf("%s window plain %v, want %v", kind, e.PlainView(), plain)
 	}
 	return e
@@ -143,7 +143,7 @@ func showField(t *testing.T, e *ui.MapEditor, c *editorClicker, key string) bool
 
 // gameFieldShapes places every field shape the game's host gives the
 // fixture's unit, structure and sack: the block of the plain view whose row
-// edits it; for the unit window's normal mode "card" for an input on the
+// edits it; for the unit window's detailed mode "card" for an input on the
 // card, else the row's section; "" for a field only the detailed view
 // shows. A shape the host adds fails here until the window and this table
 // place it.
@@ -227,6 +227,9 @@ func TestEditorViewsPlaceEveryHostField(t *testing.T) {
 				continue
 			}
 			want, listed := gameFieldShapes[kind][viewsShape(f.Key)]
+			if kind == ui.KindUnit && listed && want == "" {
+				continue
+			}
 			if got := blocks[f.Key]; !listed || got != want {
 				t.Errorf("%s %s: plain block %q, the table %q (listed %v)", kind, f.Key, got, want, listed)
 			}
@@ -273,8 +276,8 @@ func TestEditorViewsUnitLootStandsWithTheBag(t *testing.T) {
 	}
 }
 
-// typeField types value into field key's box and presses Apply.
-func typeField(t *testing.T, e *ui.MapEditor, c *editorClicker, key string, value int64) {
+// draftField types a number and leaves it pending in the open window.
+func draftField(t *testing.T, e *ui.MapEditor, c *editorClicker, key string, value int64) {
 	t.Helper()
 	if !showField(t, e, c, key) {
 		t.Fatalf("%s does not show", key)
@@ -286,7 +289,13 @@ func typeField(t *testing.T, e *ui.MapEditor, c *editorClicker, key string, valu
 		_ = e.Key("backspace")
 	}
 	e.TextInput(strconv.FormatInt(value, 10))
-	r, ok = e.FindControl(ui.ControlQuery{Role: ui.ControlPopupButton, N: 0})
+}
+
+// typeField types value into field key's box and presses Apply.
+func typeField(t *testing.T, e *ui.MapEditor, c *editorClicker, key string, value int64) {
+	t.Helper()
+	draftField(t, e, c, key, value)
+	r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupButton, N: 0})
 	c.click(e, r, ok, "Apply")
 }
 
@@ -372,6 +381,9 @@ func TestEditorViewsWriteTheSameBytes(t *testing.T) {
 				}
 			}
 			if mode == "switched" {
+				if edit.kind == ui.KindUnit {
+					e.Select(e.Selected(), false)
+				}
 				r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlViewSwitch})
 				c.click(e, r, ok, "view switch")
 				if e.PlainView() || !bytes.Equal(raw, s.model.Bytes()) {
@@ -408,9 +420,9 @@ func TestEditorViewsKeepUnknownBytes(t *testing.T) {
 	b := inspectionFixtureBytes(t)
 	_, e, _ := openTestMapEditor(t, b)
 	e.SetPanelProfile(nil, os.ErrNotExist, nil)
-	selectUnitFull(t, e, 0, false)
-	if !e.PlainView() {
-		t.Fatal("the unit window opened technical")
+	e.Select(0, false)
+	if e.UnitWindowMode() != "summary" {
+		t.Fatal("the unit window did not open compact")
 	}
 	c := &editorClicker{t: t}
 	host := e.Document().Edits.(*mapInspectionEdits)

@@ -154,6 +154,7 @@ var secondUnitFields = []Field{
 	{Key: "nodrop", Label: "editor.second.unit.nodrop", Offset: alm.SecondUnitFlags10, Width: 4, Min: 0, Max: 1, Bit: 8},
 	{Key: "field10", Label: "editor.second.unit.offers", Offset: alm.SecondUnitFlags10, Width: 4, Min: 0, Max: math.MaxUint32},
 	{Key: "field20", Label: "editor.second.unit.dword20", Offset: alm.SecondUnitField20, Width: 4, Min: 0, Max: math.MaxUint32},
+	{Key: "facing", Label: "editor.unit.field.facing", Offset: alm.SecondUnitField20, Width: 4, Max: alm.FacingDirections, Check: CheckUnitFacing, TaggedFacing: true},
 }
 
 // secondSpellMax is the highest spell a shipped type-9 record names

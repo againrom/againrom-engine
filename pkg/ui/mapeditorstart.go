@@ -38,9 +38,6 @@ type InspectionRecent interface {
 	RecentState(RecentEntry) RecentState
 }
 
-// startPageKey is the File menu's row that shows the start page.
-const startPageKey = "startpage"
-
 // recentMost is how many maps, and how many mods, the profile keeps.
 const recentMost = 12
 
@@ -121,11 +118,14 @@ func (e *MapEditor) setRecent(l recentLists) {
 	e.savePanels()
 }
 
-// startPage is the start page's own state: the line of what went wrong on it.
-type startPage struct{ wrong string }
+// recentList is the recent list's own state: the line of what went wrong on it.
+type recentList struct {
+	wrong string
+	mods  bool
+}
 
-// startRow is one line of the lists. It is known once the disk has answered.
-type startRow struct {
+// recentRow is one line of the lists. It is known once the disk has answered.
+type recentRow struct {
 	RecentEntry
 	state RecentState
 	known bool
@@ -188,9 +188,9 @@ func (q *recentReads) ask(host InspectionRecent, r RecentEntry) (RecentState, bo
 	return RecentState{Name: r.Name, Path: r.Path}, false
 }
 
-// ShowStartPage shows the start page. What is open stays open under it, with
+// ShowRecentList shows the recent list. What is open stays open under it, with
 // its unsaved work, and Esc returns to an open map, in the Map mode.
-func (e *MapEditor) ShowStartPage() {
+func (e *MapEditor) ShowRecentList(mods bool) {
 	if e.applyWindowDraft() != nil {
 		return // the window stays with the reason
 	}
@@ -202,37 +202,37 @@ func (e *MapEditor) ShowStartPage() {
 	}
 	e.leave(leaveDrag | leavePick | leaveReport)
 	e.message = ""
-	e.enterStart()
-	e.startPage, e.recentReads.states = startPage{}, nil
+	e.enterRecent()
+	e.recentList, e.recentReads.states = recentList{mods: mods}, nil
 }
 
-// StartPageReading reports that the disk has not answered for some line of the
-// start page yet.
-func (e *MapEditor) StartPageReading() bool {
-	return slices.ContainsFunc(e.startRows(), func(r startRow) bool { return !r.known })
+// RecentListReading reports that the disk has not answered for some line of the
+// recent list yet.
+func (e *MapEditor) RecentListReading() bool {
+	return slices.ContainsFunc(e.recentRows(), func(r recentRow) bool { return !r.known })
 }
 
-// StartPageOpen reports whether the start page is what the list popup shows.
-func (e *MapEditor) StartPageOpen() bool { return e.listKind() == "start" }
+// RecentListOpen reports whether the recent list is what the list popup shows.
+func (e *MapEditor) RecentListOpen() bool { return e.listKind() == "recent" }
 
-func (e *MapEditor) startRows() []startRow {
+func (e *MapEditor) recentRows() []recentRow {
 	e.recentReads.take()
 	host, ok := Seam[InspectionRecent](e.modEdits())
-	rows := []startRow{}
+	rows := []recentRow{}
 	for _, r := range slices.Concat(e.recent.Maps, e.recent.Mods) {
-		row := startRow{RecentEntry: r, state: RecentState{Name: r.Name, Path: r.Path}}
+		row := recentRow{RecentEntry: r, state: RecentState{Name: r.Name, Path: r.Path}}
 		if ok {
 			row.state, row.known = e.recentReads.ask(host, r)
 		}
 		rows = append(rows, row)
 	}
 	// Two copies of one mod, or of one map, read apart by their paths.
-	alike := func(a, b startRow) bool {
+	alike := func(a, b recentRow) bool {
 		return a.Mod == b.Mod && a.state.Name == b.state.Name && (a.Mod || a.state.Home == b.state.Home)
 	}
 	read := slices.Clone(rows)
 	for i, r := range read {
-		if r.state.Gone == "" && slices.ContainsFunc(read, func(b startRow) bool { return b.Path != r.Path && alike(r, b) }) {
+		if r.state.Gone == "" && slices.ContainsFunc(read, func(b recentRow) bool { return b.Path != r.Path && alike(r, b) }) {
 			rows[i].state.Path = r.Path
 		}
 	}
@@ -260,30 +260,19 @@ func (e *MapEditor) recentTime(at time.Time) string {
 	return text
 }
 
-var startDesc = embeddedPopupDesc("start")
+var recentDesc = embeddedPopupDesc("recent")
 
-// startActs are the page's buttons by the action its description names.
-var startActs = map[string]func(*MapEditor){
-	"newmap":  func(e *MapEditor) { _ = e.keyNew("") },
-	"openmap": func(e *MapEditor) { _ = e.keyOpen("") },
-	"game":    (*MapEditor).enterCatalog,
-	"newmod":  (*MapEditor).startNewMod,
-	"openmod": (*MapEditor).askOpenMod,
-}
-
-// startSpec is the start page as data. Its notices list stands above the two
-// columns, a line of the first column each with its pair in the second.
-func (e *MapEditor) startSpec() popupSpec {
-	d := startDesc()
+func (e *MapEditor) recentSpec() popupSpec {
+	d := recentDesc()
 	width := e.popupWide(popList, min(d.Width, e.window.X-16))
-	column := width/2 - 3*popupPad
-	sc := &popupScope{Lists: map[string][]popupScope{"notices": nil, "maps": nil, "mods": nil}}
-	if e.startPage.wrong != "" {
-		for _, line := range editorTextLines(e.bodyFont(), e.startPage.wrong, column) {
+	column := width - 3*popupPad
+	sc := &popupScope{Lists: map[string][]popupScope{"notices": nil, "entries": nil}}
+	if e.recentList.wrong != "" {
+		for _, line := range editorTextLines(e.bodyFont(), e.recentList.wrong, column) {
 			sc.Lists["notices"] = append(sc.Lists["notices"], popupScope{Values: map[string]string{"text": line}})
 		}
 	}
-	rows := e.startRows()
+	rows := slices.DeleteFunc(e.recentRows(), func(r recentRow) bool { return r.Mod != e.recentList.mods })
 	for _, r := range rows {
 		item := popupScope{Values: map[string]string{"name": r.state.Name, "home": r.state.Home}}
 		if r.state.Gone != "" {
@@ -292,25 +281,21 @@ func (e *MapEditor) startSpec() popupSpec {
 			// The path is last: a narrow line cuts it and keeps the time.
 			item.Values["home"] = strings.TrimSpace(r.state.Home + "   " + e.recentTime(r.Last) + "   " + r.state.Path)
 		}
-		list := "maps"
-		if r.Mod {
-			list = "mods"
-		}
-		sc.Lists[list] = append(sc.Lists[list], item)
+		sc.Lists["entries"] = append(sc.Lists["entries"], item)
 	}
-	for _, list := range []string{"maps", "mods"} {
-		if len(sc.Lists[list]) == 0 {
-			sc.flag("no" + list)
-		}
+	if len(rows) == 0 {
+		sc.flag("empty")
 	}
 	s, made := d.build(sc, e.word)
-	s.Rows, made = madeRowLines(s.Rows, made, lineBox{Measure: advanceOf(e.bodyFont()), Width: column})
+	if e.recentList.mods {
+		s.Title = e.word("editor.start.mod.last")
+	}
+	s.Rows, _ = madeRowLines(s.Rows, made, lineBox{Measure: advanceOf(e.bodyFont()), Width: column})
 	next := 0
 	for i := range s.Rows {
-		row, acts := &s.Rows[i], made[i].Acts
+		row := &s.Rows[i]
 		if row.Kind != popupLink {
 			row.LabelInk = row.Ink
-			row.Button = func(k int) { startActs[acts[k]](e) }
 			continue
 		}
 		r := rows[next]
@@ -326,9 +311,9 @@ func (e *MapEditor) startSpec() popupSpec {
 	return s
 }
 
-// StartPageLines are the shown page's rows, labels and values.
-func (e *MapEditor) StartPageLines() []string {
-	if !e.StartPageOpen() {
+// RecentListLines are the shown page's rows, labels and values.
+func (e *MapEditor) RecentListLines() []string {
+	if !e.RecentListOpen() {
 		return nil
 	}
 	s, _ := e.listSpec()
@@ -376,15 +361,13 @@ func (e *MapEditor) openRecent(r RecentEntry) (note string, err error) {
 	if !ok {
 		return "", errNoEditHost
 	}
-	e.startPage = startPage{}
+	e.recentList.wrong = ""
 	file, mod := host.OpenNow()
 	if r.Mod && mod != "" && sameMapSource(mod, r.Path) {
-		if e.doc != nil {
-			e.leave(leaveCatalog)
-		}
 		if err := e.openModWindow(); err != nil {
 			return "", e.recentFailed(r.Name, err)
 		}
+		e.leave(leaveCatalog)
 		return "", nil
 	}
 	if tab := e.openMapOf(r.Path); !r.Mod && e.doc != nil && (tab >= 0 || sameMapSource(file, r.Path)) {
@@ -397,16 +380,14 @@ func (e *MapEditor) openRecent(r RecentEntry) (note string, err error) {
 	state := host.RecentState(r)
 	e.recentReads.put(recentRead{keyOf(r), state})
 	if state.Gone != "" {
-		e.startPage.wrong = state.Gone
+		e.recentList.wrong = state.Gone
 		return "", words.Refuse("editor.refusal.recent_gone", r.Name)
 	}
 	if r.Mod {
-		if e.doc != nil {
-			e.leave(leaveCatalog)
-		}
 		if err := e.openMod(r.Path); err != nil {
 			return "", e.recentFailed(state.Name, err)
 		}
+		e.leave(leaveCatalog)
 		return "", nil
 	}
 	if err := e.Open(r.Path); err != nil {
@@ -422,7 +403,7 @@ func (e *MapEditor) openRecent(r RecentEntry) (note string, err error) {
 	return state.Note, nil
 }
 
-// recentFailed says on the start page why the entry name did not open, and
+// recentFailed says on the recent list why the entry name did not open, and
 // answers the refusal without the reason: that can name a path.
 func (e *MapEditor) recentFailed(name string, err error) error {
 	why := e.message
@@ -432,10 +413,11 @@ func (e *MapEditor) recentFailed(name string, err error) error {
 	if e.windowRules().rows != nil {
 		e.leave(leaveObject)
 	}
-	if !e.StartPageOpen() {
-		e.enterStart()
+	if e.RecentListOpen() {
+		e.recentList.wrong, e.message = name+": "+why, ""
+	} else {
+		e.message = name + ": " + why
 	}
-	e.startPage.wrong, e.message = name+": "+why, ""
 	return words.Refuse("editor.refusal.recent_failed", name)
 }
 
@@ -446,7 +428,7 @@ func (e *MapEditor) forgetRecent(r RecentEntry) {
 	if i := recentAt(*list, r.Path); i >= 0 {
 		*list = slices.Delete(slices.Clone(*list), i, i+1)
 	}
-	e.startPage.wrong = ""
+	e.recentList.wrong = ""
 	e.setRecent(next)
 }
 
@@ -480,7 +462,7 @@ func (e *MapEditor) recentReport() editorChange {
 	// The window's message is not of this call, and can name a path.
 	detail := map[string]any{"maps": []map[string]any{}, "mods": []map[string]any{}, "message": ""}
 	counts := map[string]int{}
-	for _, r := range e.startRows() {
+	for _, r := range e.recentRows() {
 		list := "maps"
 		if r.Mod {
 			list = "mods"

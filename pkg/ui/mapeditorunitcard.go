@@ -7,75 +7,44 @@ import (
 	"strings"
 )
 
-// The unit window is one window in three modes. The detailed mode shows every
-// section a unit has data for, each in its column: who the unit is with its
-// card, the doll, the equipment and the bag. The normal mode is the same
-// window less the parts unitModes names. The summary mode, the small window
-// every unit opens in, shows the essentials with Details as its switch to a
-// full mode; a full mode has Compact as its way back. The card is drawn
-// cardScale times its size and edits each value it states in place. The
-// switch changes what shows, never a value: the modes edit the one draft and
-// Apply writes it through applyObject.
-
-// unitMode is one mode of the unit window: what it leaves out of the detailed
-// window, whole sections and single fields, or the only sections it shows;
-// whether it is the small window, shows the character card and the edits
-// (Apply, Cancel, Reset and the triggers that use the unit); and its switch
-// and way-back captions, empty for none.
+// unitMode describes one view of the shared unit draft.
 type unitMode struct {
-	name           string
-	sections, keys []string
-	only           []string
-	small          bool
-	card, edits    bool
-	switchWord     string
-	backWord       string
+	name, switchWord string
+	small, card      bool
 }
 
-// The unit window's modes, by their place in unitModes.
 const (
 	unitModeDetailed = iota
-	unitModeNormal
 	unitModeSummary
 )
 
-// unitSmallKeys are the fields the summary mode shows, in the order the small
-// window states them.
+// unitSmallKeys names the editable fields of the small view.
 var unitSmallKeys = []string{"name", "identity", "definition", "owner", "group", "level", "hp", "hpmax"}
 
-// unitModes are the unit window's detailed mode, the profile's "technical"
-// view; its normal mode, the profile's "plain" view; and the summary mode,
-// the small window every unit opens in.
+// unitModes pairs each view with its switch to the other view.
 var unitModes = [...]unitMode{
-	unitModeDetailed: {name: "detailed", card: true, edits: true, backWord: "editor.unit.compact"},
-	unitModeNormal:   {name: "normal", sections: []string{"equipment", "inventory"}, keys: []string{"face", "sex"}, card: true, edits: true, backWord: "editor.unit.compact"},
+	unitModeDetailed: {name: "detailed", card: true, switchWord: "editor.unit.compact"},
 	unitModeSummary:  {name: "summary", small: true, switchWord: "editor.unit.details"},
 }
 
-// leaves reports that the mode does not show field f.
 func (m unitMode) leaves(f InspectionField) bool {
-	if m.small {
-		return !slices.Contains(unitSmallKeys, f.Key)
-	}
-	return slices.Contains(m.sections, f.Section) || slices.Contains(m.keys, f.Key) || m.only != nil && !slices.Contains(m.only, f.Section)
+	return m.small && !slices.Contains(unitSmallKeys, f.Key)
 }
 
-// unitModeShown is the mode the unit window shows: the summary while a unit
-// was opened and has not switched to a full mode, else the profile's mode.
 func (e *MapEditor) unitModeShown() unitMode {
-	switch {
-	case e.unitSummaryOpen:
+	if e.unitSummaryOpen {
 		return unitModes[unitModeSummary]
-	case e.props.plain:
-		return unitModes[unitModeNormal]
 	}
 	return unitModes[unitModeDetailed]
 }
 
-// UnitWindowMode names the mode the shown unit window shows: "detailed",
-// "normal" or "summary"; empty when no unit window shows.
+func (e *MapEditor) shownUnitField(i int) bool {
+	return !e.unitSummaryOpen || !e.unitWindowShown() || e.fieldRow(i) >= 0
+}
+
+// UnitWindowMode returns the visible unit view or an empty string when closed.
 func (e *MapEditor) UnitWindowMode() string {
-	if _, _, ok := e.objectSpec(); !ok || !e.unitWindowShown() {
+	if _, _, ok := e.objectSpec(); !ok || e.objectHidden || !e.unitWindowShown() {
 		return ""
 	}
 	return e.unitModeShown().name
@@ -116,9 +85,6 @@ func (e *MapEditor) unitSectionsShown(m unitMode, card *PanelSubject) []string {
 	r := e.doc.Records[e.selected]
 	var out []string
 	for _, section := range unitColumns {
-		if m.only != nil && !slices.Contains(m.only, section) {
-			continue
-		}
 		has := section == "identity" || section == "doll" && unitDoll(card)
 		if section == "doll" {
 			has = has || slices.ContainsFunc(e.obj.unit.fields, func(f InspectionField) bool { return f.Key == "speaker" && f.Picture != nil })

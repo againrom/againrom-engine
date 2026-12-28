@@ -104,7 +104,7 @@ func TestSelectorKeepReadsOnceUntilArchivesOrModChange(t *testing.T) {
 
 func TestModStatusKeptWhileIdleAndRebuiltAfterEdit(t *testing.T) {
 	_, s := contextEditor(t)
-	n := openInW(t, s, copyFixture(t, "reniesta"))
+	n := firstModMapEdits(t, openInW(t, s, copyFixture(t, "reniesta")))
 	first := n.ModStatus()
 	if len(first.Warnings) == 0 {
 		t.Fatal("expected initial warning on fixture mod")

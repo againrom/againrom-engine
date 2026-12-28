@@ -35,18 +35,15 @@ func secondUnitWindow(t *testing.T, plain bool) (*ui.MapEditor, *mapInspectionEd
 }
 
 func TestSecondUnitOpensTheUnitWindowInBothModes(t *testing.T) {
-	// The normal mode shows no bag; the detailed mode adds the bag's row.
 	for _, plain := range []bool{false, true} {
-		want := []string{"owner", "definition", "hp", "hpmax", "flags", "group", "field08", "field0a", "person", "offer1", "offer2", "offer4", "nodrop", "field10", "field20", "name"}
-		if !plain {
-			want = append(want, "carryadd")
-		}
+		want := []string{"owner", "definition", "hp", "hpmax", "flags", "group", "field08", "field0a", "person", "offer1", "offer2", "offer4", "nodrop", "field10", "field20", "facing", "name"}
+		want = append(want, "carryadd")
 		e, _ := secondUnitWindow(t, plain)
-		if e.PlainView() != plain {
+		if e.PlainView() || e.UnitWindowMode() != "detailed" {
 			t.Fatalf("plain %v: the window is in the other mode", plain)
 		}
 		if _, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlViewSwitch}); !ok {
-			t.Errorf("plain %v: the window offers no normal and detailed mode", plain)
+			t.Errorf("plain %v: the window offers no view switch", plain)
 		}
 		if _, ok := e.UnitCharacterSubject(); !ok {
 			t.Errorf("plain %v: the window has no unit card", plain)

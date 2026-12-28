@@ -143,10 +143,10 @@ type editorTool struct {
 // The window state a window tool answers without verbose: what a key, text,
 // pointer or open call concerns, and what a save concerns.
 var (
-	windowResult = []string{"last_call", "status", "message", "mode", "dirty", "path", "home", "closed_mod", "saved", "prompt", "prompt_open", "prompt_text", "popup", "dropdown", "report_open", "report_note", "selected"}
+	windowResult = []string{"last_call", "status", "message", "mode", "dirty", "path", "home", "closed_mod", "saved", "prompt", "prompt_open", "prompt_text", "recent_maps_open", "recent_mods_open", "unit_view", "popup", "dropdown", "report_open", "report_note", "selected"}
 	saveResult   = []string{"last_call", "saved", "path", "home", "dirty", "status", "message", "prompt", "prompt_open", "report_open", "report_note"}
 	// commandWindowResult is the state a window command answers.
-	commandWindowResult = []string{"last_call", "message", "mode", "dirty", "path", "closed_mod", "prompt", "prompt_open", "popup", "dropdown", "note", "fields", "buttons", "mod", "mod_page", "mod_pages", "missions"}
+	commandWindowResult = []string{"last_call", "message", "mode", "dirty", "path", "closed_mod", "prompt", "prompt_open", "recent_maps_open", "recent_mods_open", "unit_view", "popup", "dropdown", "note", "fields", "buttons", "mod", "mod_page", "mod_pages", "missions"}
 )
 
 // windowReport is a window command's result: the window state it concerns,
@@ -261,8 +261,8 @@ func editorTools() []editorTool {
 				e.mcp.last = "MCP: key " + key
 				return e.Key(key)
 			}},
-		{Tool: editormcp.Tool{Name: "pointer", Description: "Window pixels: move, press, release, click, double_click, drag, wheel; button left/right/middle; drag ends at to_x,to_y", InputSchema: editorToolSchema(map[string]string{"action": "string", "button": "string", "x": "integer", "y": "integer", "to_x": "integer", "to_y": "integer", "wheel": "number", "shift": "boolean", "ctrl": "boolean", "alt": "boolean"}, "action", "x", "y")}, apply: (*MapEditor).mcpPointer},
-		{Tool: editormcp.Tool{Name: "state", Description: "Read window status, panels, popups, prompts, selection, fields, path, dirty flag and help, the roots an address starts from and the keys heard; actions true lists every window key with its label, help and input gate", InputSchema: editorToolSchema(map[string]string{"actions": "boolean"})}, read: func(e *MapEditor, a editorToolArgs) (any, error) {
+		{Tool: editormcp.Tool{Name: "pointer", Description: "Window pixels: move, press, release, click, double_click, drag, wheel; button left/right/middle; drag ends at to_x,to_y. On a unit click selects, double_click or right click opens, Ctrl+left/right turns it clockwise/back one step, or all selected units if it is selected", InputSchema: editorToolSchema(map[string]string{"action": "string", "button": "string", "x": "integer", "y": "integer", "to_x": "integer", "to_y": "integer", "wheel": "number", "shift": "boolean", "ctrl": "boolean", "alt": "boolean"}, "action", "x", "y")}, apply: (*MapEditor).mcpPointer},
+		{Tool: editormcp.Tool{Name: "state", Description: "Read window status, panels, recent_maps_open, recent_mods_open, unit_view (empty, summary or detailed), visible fields and buttons, prompts, selection, path, dirty flag and help, the roots an address starts from and the keys heard; actions true lists every window key with its label, help and input gate", InputSchema: editorToolSchema(map[string]string{"actions": "boolean"})}, read: func(e *MapEditor, a editorToolArgs) (any, error) {
 			if a.Actions {
 				return map[string]any{"actions": e.EditorActions()}, nil
 			}
@@ -761,6 +761,17 @@ func (e *MapEditor) mcpState() map[string]any {
 		path = d.Source
 	}
 	fields := e.ObjectFields()
+	if e.objectHidden {
+		fields = nil
+	} else {
+		shown := fields[:0]
+		for i, f := range fields {
+			if e.shownUnitField(i) {
+				shown = append(shown, f)
+			}
+		}
+		fields = shown
+	}
 	report, reportOpen := e.ReportOpen()
 	report = append([]InspectionFinding(nil), report...)
 	for i := range report {
@@ -772,7 +783,7 @@ func (e *MapEditor) mcpState() map[string]any {
 		"panel": e.mcpLines(e.PanelLines()), "popup": e.mcpLines(e.PopupLines()),
 		"prompt": e.mcpLines(e.PromptNotes()), "prompt_open": e.prompt.modal(), "prompt_text": e.prompt.path,
 		"report": report, "report_open": reportOpen, "groups": e.mcpLines(e.GroupsText()), "tree": e.mcpLines(e.TreeLines()),
-		"dropdown": e.mcpLines(e.DropdownChoices()), "catalog_open": e.catalog && !e.startShown, "start_open": e.startShown, "mode": e.helpScreen(),
+		"dropdown": e.mcpLines(e.DropdownChoices()), "catalog_open": e.catalog && !e.recentShown, "recent_maps_open": e.RecentListOpen() && !e.recentList.mods, "recent_mods_open": e.RecentListOpen() && e.recentList.mods, "unit_view": e.UnitWindowMode(), "mode": e.helpScreen(),
 		"selection": e.SelectedRecords(), "selected": e.Selected(), "object_fields": fieldList,
 		"dirty": e.unsaved(), "path": path, "help": e.mcpLines(e.allHelpLines()),
 		"mode_help": e.mcpLines(e.helpLines()), "last_call": e.mcp.last, "window": e.window,
@@ -1011,6 +1022,9 @@ func (e *MapEditor) mcpPointer(a editorToolArgs) error {
 		}
 		push()
 	case "click", "double_click", "drag":
+		if a.Action == "double_click" {
+			e.mapClicks.cancelPair()
+		}
 		if err := button(false); err != nil {
 			return err
 		}

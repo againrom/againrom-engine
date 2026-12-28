@@ -121,16 +121,16 @@ func TestModeSwitchKeepsTheMapAndTheModPage(t *testing.T) {
 	_ = e.Key("escape")
 	kept("the list of maps")
 	press(homeModMode)
-	e.menuAct(startPageKey)
-	if e.modMode() || e.listKind() != "start" {
-		t.Fatalf("the start page: mode %v, list %q", e.modMode(), e.listKind())
+	e.menuAct("recentmaps")
+	if e.modMode() || e.listKind() != "recent" {
+		t.Fatalf("the recent list: mode %v, list %q", e.modMode(), e.listKind())
 	}
 	press(homeModMode)
-	if !e.modMode() || e.startShown {
-		t.Fatalf("the switch over the start page: mode %v, page %v", e.modMode(), e.startShown)
+	if !e.modMode() || e.recentShown {
+		t.Fatalf("the switch over the recent list: mode %v, page %v", e.modMode(), e.recentShown)
 	}
 	press(homeMapMode)
-	kept("the start page")
+	kept("the recent list")
 	host.dirty = true
 	press(homeModMode)
 	press(homeMapMode)

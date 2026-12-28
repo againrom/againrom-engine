@@ -346,8 +346,6 @@ func (e *MapEditor) dropOpenMapAt(n int) {
 		e.closeMaps()
 		if mod {
 			e.openModMode()
-		} else {
-			e.ShowStartPage()
 		}
 		if v := left.Viewer; v != nil {
 			releaseFrameCanvas(&v.canvas)

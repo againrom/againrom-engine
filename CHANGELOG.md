@@ -85,6 +85,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] One call can turn a draft map into a guest mission for a class or sex and set its fields. Draft errors give the call to use. Window edits return short answers unless asked for details.
 - [BASE] Check Map reports broken scripts, unreachable hero numbers, missing wins and starts blocked by buildings. The editor shows both limits of a distance range.
 - [BASE] Check Map and the trigger panel no longer flag player references in constants or starting points. The panel shows the start cell the game reads or marks a random start.
+- [BASE] The editor opens empty. File lists recent maps and mods. Click a unit to select it, double-click or right-click to edit it, and hold Ctrl while clicking to turn it or the selected units.
 
 ## 0.182.0
 

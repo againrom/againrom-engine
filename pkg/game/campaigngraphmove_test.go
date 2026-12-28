@@ -49,6 +49,7 @@ func TestCampaignGraphSelectedLooseMapGuest(t *testing.T) {
 	if err := workspaceField(e, "package", 0, dir); err != nil {
 		t.Fatal(err)
 	}
+	openFirstModMap(t, e)
 	s := e.Document().Edits.(*mapInspectionEdits)
 	if _, err := s.SetWorkspaceField("package", "makemission", "11.almx"); err != nil {
 		t.Fatal(err)
@@ -172,6 +173,7 @@ func TestGraphMoveSavesAndPlaysNumberedMaps(t *testing.T) {
 	if err := workspaceField(e, "package", 0, dir); err != nil {
 		t.Fatal(err)
 	}
+	openFirstModMap(t, e)
 	showGraph(t, e)
 	s := e.Document().Edits.(*mapInspectionEdits)
 	graphAction(t, e, ui.GraphOfferPrefix+"11.almx")

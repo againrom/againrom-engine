@@ -23,9 +23,8 @@ import (
 // secondProjectText is the text of mission 5 the synthetic install holds.
 const secondProjectText = "#briefing\r\nGo north.\r\n#event5\r\nThe gate opens.\r\n"
 
-// secondProject is a mod of three second-game missions on synthetic maps,
-// opened in an inspector of the second game with its first map open.
-func secondProject(t *testing.T) (*MapInspector, string, *mapInspectionEdits) {
+// secondProjectMod opens a mod of three synthetic missions and one unused map.
+func secondProjectMod(t *testing.T) (*MapInspector, string) {
 	t.Helper()
 	var missions strings.Builder
 	for i := range 3 {
@@ -65,11 +64,45 @@ func secondProject(t *testing.T) (*MapInspector, string, *mapInspectionEdits) {
 	if err := x.SetMod(dir); err != nil {
 		t.Fatal(err)
 	}
+	return x, dir
+}
+
+// secondProject opens the first map of the second-game mod.
+func secondProject(t *testing.T) (*MapInspector, string, *mapInspectionEdits) {
+	t.Helper()
+	x, dir := secondProjectMod(t)
 	d, err := x.Open(filepath.Join(dir, "map1.alm"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return x, dir, d.Edits.(*mapInspectionEdits)
+}
+
+func TestSecondModListsMapsBeforeOneOpens(t *testing.T) {
+	x, _ := secondProjectMod(t)
+	host := x.modHost().(*mapInspectionEdits)
+	list, ok := ui.Seam[ui.InspectionModContents](host)
+	if !ok {
+		t.Fatal("the second game offers no mod contents")
+	}
+	maps := list.ModContents()[ui.ModMissionsPage]
+	if len(maps) != 4 {
+		t.Fatalf("mod maps %v, want three missions and the spare map", maps)
+	}
+	want := map[string]bool{"m1": true, "m2": true, "m3": true, "maps/spare.alm": true}
+	for _, m := range maps {
+		if !want[m.Key] || m.Shown || m.Open {
+			t.Fatalf("unexpected or preselected map %+v", m)
+		}
+		delete(want, m.Key)
+	}
+	list.ShowModThing(ui.ModMissionsPage, "m2")
+	if file := pageField(t, host, "package", ui.ModMapFileKey); file.TextValue != "map2.alm" {
+		t.Fatalf("settings for %q, want map2.alm", file.TextValue)
+	}
+	if choice := pageField(t, host, "package", "source"); choice.Value != 2 || host.model != nil {
+		t.Fatalf("mission choice %d, open map %v", choice.Value, host.model != nil)
+	}
 }
 
 // A second-game map of a mod project offers the mod's map list, its make-map

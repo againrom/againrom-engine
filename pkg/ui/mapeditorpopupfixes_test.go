@@ -352,8 +352,8 @@ func TestEditorMapMenuRowsActWhileAFieldIsFocused(t *testing.T) {
 		done func(*testing.T, *MapEditor, *popupHost)
 	}{
 		{"new", true, func(t *testing.T, e *MapEditor, h *popupHost) {
-			if e.prompt.kind != promptRectangle || !e.catalog {
-				t.Fatalf("New map opened prompt %v catalog %v", e.prompt.kind, e.catalog)
+			if e.prompt.kind != promptRectangle || e.listKind() != "" {
+				t.Fatalf("New map opened prompt %v and list %q", e.prompt.kind, e.listKind())
 			}
 		}},
 		{"catalog", true, func(t *testing.T, e *MapEditor, h *popupHost) {

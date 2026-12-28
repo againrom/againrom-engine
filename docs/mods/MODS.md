@@ -4346,7 +4346,7 @@ bytes long.
 | i16 highest health | +0x28, 0 for the row's (Againrom) | +0x26, -1 for the row's |
 | i16 mana, -1 for the row's; i16 highest mana (Againrom) | +0x24, +0x26 | none |
 | u8 body, mind, spirit, reaction | +0x2c to +0x2f | none |
-| u8 speed (Againrom), defence, absorption, facing (Againrom), sight (Againrom) | +0x30 to +0x34 | none |
+| u8 speed (Againrom), defence, absorption, facing (Againrom), sight (Againrom) | +0x30 to +0x34 | facing (Againrom) at +0x21 when u16 at +0x22 is 0x4152 |
 | u8 skills: blade, axe, bludgeon, pike, shooting | +0x36 to +0x3a | none |
 | u8 protections: fire, water, air, earth, astral | +0x3b to +0x3f | none |
 | u16 unit id a script names | +0x40 | +0x28 |
@@ -4735,10 +4735,11 @@ a published mission start it again after such a change.
 
 ### Mod mode
 
-In either game, open a mod from the start page or with
+In either game, open a mod with **File** then **Open a mod...** or with
 `againrom --editor -mod <folder or file>`. A packed `mod-<id>.res` opens
 read-only. The editor uses the mod's terrain groups, characters, speakers
 and items on its maps. W or F7 switches between Map mode and Mod mode.
+W leaves the choice of map open unless the current map belongs to the mod.
 Choose the page in the list on the left. **About the mod** holds the
 version, author, description, target base, requirements, conflicts and
 load order hints.
@@ -6298,8 +6299,10 @@ editor's map list for either game. If the check fails, the starter shows
 the editor's error and opens nothing.
 A folder that is not an install and a missing game program are refused with the
 starter's message. From a terminal, `againrom --editor -assets <install>` opens the same
-window. It opens on its start page: New and Open for a map and for a mod, the
-game's maps, and the last maps and mods. The editor's own help names its
+window. It opens empty. File offers Create new map, Open, Maps of the game,
+New mod, Open a mod, Last maps and Last mods. Each list reports a missing file
+when opened. Opening a map leaves the Map panel as it was. Click Map on the top bar to open it.
+The editor's own help names its
 keys: PgUp and PgDn page the list; dragging a unit, structure or sack moves
 it and dragging the ground pans; C clones the selected unit, structure or
 sack (click a cell; Esc cancels), Del deletes it, E edits its fields (Tab:
@@ -6349,7 +6352,22 @@ warns when the map has none and its fallback landing cells leave the map).
 file and prints that report; `-new` alone opens the window on it, with
 `-check` it prints the report.
 
-A unit's window, in both views, sets the unit's Name, Speed, Sight and
+With no tool active, click a unit to select it. Double-click or right-click to open
+the small window. Apply saves the edit to the map. Details shows all fields
+and Compact returns to the small window.
+
+Ctrl and left click turn the unit one step clockwise. Ctrl and right click
+turn it back. Click a selected unit this way to turn all selected units.
+Ctrl+Z undoes the whole turn.
+
+In either game the facing field offers a random direction and eight steps
+clockwise from north. From random, a forward turn gives north and a backward
+turn gives north-west. In the second game a turn preserves the low byte of
+the word at +0x20 and stores the direction at +0x21 with tag 0x4152 at +0x22.
+Random clears the tag. A different use of the upper bytes blocks the turn.
+Editing the raw word can clear the direction.
+
+In the first game the detailed window sets the unit's Name, Speed, Sight and
 Facing (DIV-4481, DIV-4482). An empty Name, Speed or Sight shows the kind's
 value and keeps it. Speed is 1..255 and Sight 1..19 cells; both replace the
 kind's value, and a person's equipment still adds to them. Facing is the

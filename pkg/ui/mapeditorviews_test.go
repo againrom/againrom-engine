@@ -270,7 +270,8 @@ const technicalViewsGolden = "testdata/mapeditor_technical_views.golden"
 
 // The technical view of a unit, a structure and a sack is the window as it
 // was before the plain view: each row, tab, column and word, recorded from
-// that editor. MAPEDITOR_VIEWS_WRITE=1 rewrites the record.
+// that editor. Compact moved from the unit buttons to the view switch on the left.
+// MAPEDITOR_VIEWS_WRITE=1 rewrites the record.
 func TestMapEditorTechnicalViewKeepsTheWindow(t *testing.T) {
 	got := technicalViewsText(t)
 	if os.Getenv("MAPEDITOR_VIEWS_WRITE") != "" {

@@ -68,7 +68,7 @@ type editorChrome struct {
 	commandWords           [8]string
 	listShown              bool
 	objectHidden           bool
-	unitSummaryOpen        bool                    // a map click opened the unit window in its summary mode, and Details has not left it
+	unitSummaryOpen        bool                    // the unit window is in its small view
 	places                 [popCount]popupStanding // where each movable popup stands, its size and its policy: the placement store
 	model                  *Picker
 	modelKey               string
@@ -729,8 +729,12 @@ func (e *MapEditor) menuAct(key string) {
 		}
 	case "catalog":
 		_ = e.showCatalog()
-	case startPageKey:
-		e.ShowStartPage()
+	case "recentmaps", "recentmods":
+		e.ShowRecentList(key == "recentmods")
+	case "newmod":
+		e.startNewMod()
+	case "openmod":
+		e.askOpenMod()
 	case "tomod":
 		_ = e.askToMod("")
 	case "makemod":
@@ -967,7 +971,7 @@ func init() {
 			choose: func(e *MapEditor, n int, _ bool) { e.variablesChoose(n) },
 			body:   (*MapEditor).variableTableSpec, buttons: (*MapEditor).variableButtons},
 		"records": records,
-		"start":   {leave: leaveCatalog, spec: (*MapEditor).startSpec, listed: func(*MapEditor) bool { return false }},
+		"recent":  {leave: leaveCatalog, spec: (*MapEditor).recentSpec, listed: func(*MapEditor) bool { return false }},
 		"panel": {leave: leavePanel, spec: (*MapEditor).panelSpec, listed: func(*MapEditor) bool { return false },
 			bar: func(*MapEditor) string { return "panel" }},
 	}
@@ -993,13 +997,13 @@ func (e *MapEditor) closeList() {
 	if e.selectedInRow() {
 		e.objectHidden = true
 	}
-	if kind := e.listKind(); !e.catalog || e.doc != nil {
+	if kind := e.listKind(); kind != "" {
 		e.leave(listWindows[kind].leave)
 	}
 	e.releaseBarWindow()
 }
 
-// listKind is what the list popup shows: the start page, the map picker, the report or
+// listKind is what the list popup shows: the recent list, the map picker, the report or
 // script panel, the brush palette, the variables table, a records list,
 // or nothing.
 func (e *MapEditor) listKind() string {
@@ -1010,8 +1014,8 @@ func (e *MapEditor) listKind() string {
 		return ""
 	}
 	switch {
-	case e.catalog && e.startShown:
-		return "start"
+	case e.catalog && e.recentShown:
+		return "recent"
 	case e.catalog:
 		return "catalog"
 	case e.report.open && !e.report.corner:
@@ -1879,7 +1883,7 @@ func (e *MapEditor) objectSpecRows() (popupSpec, []int, bool) {
 		// The person window lists the triggers that use the unit under its
 		// fields on every section, in a mode that shows the edits; a unit no
 		// trigger uses shows no list.
-		if e.hasUsedBy() && !e.obj.usesShown && e.unitModeShown().edits {
+		if e.hasUsedBy() && !e.obj.usesShown && !e.unitModeShown().small {
 			if rows := e.usedByRows(); len(rows) > 0 {
 				e.usedBySection(&s, &links, rows)
 			}

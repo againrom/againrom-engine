@@ -67,6 +67,9 @@ func TestLastMapLeavesTheModDraftOpen(t *testing.T) {
 	if e.Document() != nil || len(f.x.openMaps) != 0 || !host.Dirty() || host.workspace == nil || host.workspace.Package.Title != title {
 		t.Fatal("closing the map lost the mod title or kept the map open")
 	}
+	if host.ModMaps().Value != 0 {
+		t.Fatal("the closed map is still selected in W")
+	}
 	if _, err := host.SaveIntoMod(); err != nil {
 		t.Fatal(err)
 	}
@@ -355,7 +358,13 @@ func TestEditorKeepsSeveralMapsOfOneModOpen(t *testing.T) {
 				t.Fatalf("leaving the mod, second question: %q %s", e.PromptNotes(), openMapsState(e))
 			}
 			openMapsAnswer(t, e, 1)
-			if _, open := e.PromptRect(); open || e.OpenMapCount() != 1 || filepath.Base(e.Document().Source) != "solo.alm" {
+			if _, open := e.PromptRect(); open || e.Document() != nil || !e.ModWindowOpen() {
+				t.Fatal("switching mods chose a map or kept a question")
+			}
+			if err := e.OpenModMap(1); err != nil {
+				t.Fatal(err)
+			}
+			if e.OpenMapCount() != 1 || filepath.Base(e.Document().Source) != "solo.alm" {
 				t.Fatalf("the other mod did not open alone: %q %s %s", e.PromptNotes(), openMapsState(e), e.Document().Source)
 			}
 			if openMapsTabs(e) != 0 {

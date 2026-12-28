@@ -305,6 +305,9 @@ func (s *mapInspectionEdits) Shown(left ui.InspectionEdits, open []ui.Inspection
 			steps[i].departed, departed = departed, steps[i].workspace
 		}
 	}
+	if s.model == nil {
+		s.showMission("")
+	}
 	reopen := opening && s.model != nil && s.inheritTexts(p)
 	s.carry(p, from.workspace.Package)
 	if reopen {
@@ -343,12 +346,12 @@ func (s *mapInspectionEdits) AddressView(shown ui.InspectionEdits) ui.Inspection
 func (s *mapInspectionEdits) carry(p *editorModDocument, pack editorPackageSpec) {
 	w := cloneWorkspace(s.workspace)
 	key, keyed, loose := "", false, ""
-	if m, ok := s.ownMission(p); ok {
+	if m, ok := s.ownMission(p); s.model != nil && ok {
 		key, keyed = m.RowID(), m.RowID() != ""
 		if !keyed {
 			loose = m.Map
 		}
-	} else if own := s.project0(); own != nil {
+	} else if own := s.project0(); s.model != nil && own != nil {
 		// Another tab removed this map's row; the map keeps its path.
 		loose = own.ownMap()
 	}

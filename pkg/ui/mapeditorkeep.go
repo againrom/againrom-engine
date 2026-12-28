@@ -62,6 +62,7 @@ var stateOutside = map[string]bool{
 	// The pointer and the press, which the painter reads.
 	"pointer": true, "pointerOK": true, "hoverCell": true, "hoverOK": true, "buttonPress": true, "tip": true,
 	"scroll": true, "press": true, "down": true, "moved": true, "uiDown": true, "clicks": true,
+	"mapClicks": true, "mapDouble": true, "mapCtrl": true, "rightHeld": true,
 	"pressDouble": true, "cursorShape": true, "dragFrom": true, "objectWheel": true, "listWheel": true,
 	"placementKey": true, "placementDoc": true, "placementView": true, "placementErr": true,
 	"dragCheckKey": true, "dragCheckDoc": true, "dragCheck": true,
@@ -213,7 +214,7 @@ func (e *MapEditor) windowState(list bool) uint64 {
 // listStampSource is the host source a list of kind reads.
 func (e *MapEditor) listStampSource(kind string) listSource {
 	var host any
-	if kind == "catalog" || kind == "start" {
+	if kind == "catalog" || kind == "recent" {
 		host = e.modEdits()
 	} else if e.doc != nil {
 		host = e.doc.Edits

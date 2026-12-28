@@ -144,12 +144,10 @@ func TestMapEditorNewTriggerKeyWorksFromTheMap(t *testing.T) {
 			if !bytes.Equal(e.Document().SourceBytes, click.Document().SourceBytes) {
 				t.Fatal("F4 wrote other bytes than the click")
 			}
-			// The Map panel a map opens with closes as the wizard opens.
+			// The open Map panel closes as the wizard opens.
 			p := openHeroLabelMap(t, heroLabelInspector(t, l.profile, l.sel), b)
 			p.Layout(1920, 1080)
-			if !p.PanelOpen() {
-				t.Fatal("the Map panel did not open with the map")
-			}
+			showMapPanel(t, p)
 			pressF4(t, p)
 			freshTriggerShown(t, p, triggers+1, false)
 			if p.PanelOpen() {

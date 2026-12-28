@@ -53,6 +53,7 @@ func TestReleaseTestPlayOfANewMapStartsAtOnce(t *testing.T) {
 	_ = e.Key("enter")
 	r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPromptButton, N: 0})
 	c.click(e, r, ok, "the mode button")
+	showMapPanel(t, e)
 	endless := strings.Join(strings.Fields(x.word("editor.panel.victory")+" "+x.word("editor.panel.victory.none")), " ")
 	openedPrefix, _, _ := strings.Cut(x.word("editor.testplay.opened"), "%s")
 	check := func(when string) {

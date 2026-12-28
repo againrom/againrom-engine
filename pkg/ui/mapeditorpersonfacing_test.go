@@ -33,7 +33,7 @@ func TestEditorPersonWindowFacingPadInBothViews(t *testing.T) {
 				e.obj.doc = nil
 				selectUnitFull(e, 0, false)
 				e.objectSpec()
-				if !e.nativeUnitWindow() || e.PlainView() != plain {
+				if !e.nativeUnitWindow() || e.PlainView() || e.UnitWindowMode() != "detailed" {
 					t.Fatalf("person window %v, plain %v", e.nativeUnitWindow(), e.PlainView())
 				}
 				for n := range 9 {

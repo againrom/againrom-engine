@@ -124,6 +124,7 @@ func openUnitBag(t *testing.T, e *MapEditor, view string) {
 	t.Helper()
 	selectUnitFull(e, viewsUnit, false)
 	if view == "plain" {
+		e.Select(viewsUnit, false)
 		if sackRow(e) >= 0 || strings.Contains(strings.Join(e.PopupLines(), "\n"), "Bag: Mace") {
 			t.Fatalf("the basic view shows the bag:\n%s", strings.Join(e.PopupLines(), "\n"))
 		}

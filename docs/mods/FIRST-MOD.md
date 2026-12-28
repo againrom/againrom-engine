@@ -18,7 +18,7 @@ The editor has two modes, switched by two buttons under the top bar or by W:
 ## An empty mod
 
 1. In the starter press **Editor** and, if it asks, click your game.
-2. On the start page press **New mod...** in the **Mod** column.
+2. Choose **File** then **New mod...**.
 3. Type `goblin-road` in **Mod ID**. The ID is the name of the folder: small Latin
    letters, digits and hyphens.
 4. Type `Goblins on the road` in **Mod name** and press **Create mod**.

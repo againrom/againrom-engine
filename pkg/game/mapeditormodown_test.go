@@ -62,6 +62,7 @@ func TestAModsCreatureStandsFirstAndOpensOnItsPage(t *testing.T) {
 	_ = e.Key("escape")
 	_, must := editorMCP(t, e)
 	must("set", map[string]any{"at": "mod/package", "fields": map[string]any{"folder-open": dir}})
+	openFirstModMap(t, e)
 	edits := func() *mapInspectionEdits { return e.Document().Edits.(*mapInspectionEdits) }
 	if !edits().InMod() {
 		t.Fatal("the mod's map is not open")

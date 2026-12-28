@@ -29,8 +29,9 @@ func TestEditRowAuthoredStructureAndRecordFields(t *testing.T) {
 	}{
 		{"first", first.Document().Edits.(*mapInspectionEdits).inspector, firstBytes, 5, 1,
 			"f2818db68ef779a6df1449f08900ebc127f61a2a1b5ca711e8fe03d7fa1ec8a0", "50f95494165d1827ed62760bdfef5121b424cb8a7544ac1ac3b0f416ed3767c3"},
+		// The second game includes the authored facing after field20.
 		{"second", secondTestInspector(t), secondFixtureMap(), 34, 2,
-			"3e30ca8e3cd75efe44d056cc42bde9bef467df1d61c7a4a1b5cc405ff47b1231", "d1b0f6a6deedc97a990b3781281e994732fc380036af2e660f9f0ab45e1053d4"},
+			"528a3d8c4660bcbcbb7496a6b0ec05dca50f88397d4cc12891db0d1b197676fb", "d1b0f6a6deedc97a990b3781281e994732fc380036af2e660f9f0ab45e1053d4"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d, err := tc.x.inspect(tc.raw, "records.alm")

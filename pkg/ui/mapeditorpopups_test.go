@@ -193,8 +193,12 @@ func editorClickAt(e *MapEditor, p image.Point, now time.Time) {
 
 func TestEditorMapPickerOpensByListAndMenu(t *testing.T) {
 	e, _ := popupEditor(t)
+	if e.listKind() != "" {
+		t.Fatal("the picker opened at start")
+	}
+	e.menuAct("catalog")
 	if e.listKind() != "catalog" {
-		t.Fatal("the picker is not open at start")
+		t.Fatal("the picker did not open")
 	}
 	s, _ := e.listSpec()
 	rows := s.List.Rows()

@@ -255,10 +255,13 @@ func (x *MapInspector) libraryRefusal(err error) error {
 // host boundary: one the host worded already reads as it is; any other is
 // the model's own, read under "the edit was refused" with the model's reason,
 // which stays English, and the error stays under it for logs and errors.As.
-// A mod file refusal is worded by libraryRefusal.
+// Mod file refusals and a conflict with stored unit data have their own wording.
 func (x *MapInspector) editRefusal(err error) error {
 	if r := x.modFileRefusal(err); r != nil || err == nil || worded(err) {
 		return x.libraryRefusal(err)
+	}
+	if errors.Is(err, mapedit.ErrFacingConflict) {
+		return x.inLanguage(wordCause(err, "editor.unit.facing.conflict"))
 	}
 	return x.inLanguage(wordCause(err, "editor.err.library", err.Error()))
 }

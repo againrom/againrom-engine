@@ -5,16 +5,19 @@ import (
 	"testing"
 )
 
-func TestNewKeyOpensTheCatalogueAtItsFirstRow(t *testing.T) {
+func TestNewKeyReplacesTheReportWithOnlyTheSizeQuestion(t *testing.T) {
 	e := reportEditor(t, &reportEdits{})
-	e.catalog = false
-	_ = e.Key("report")
+	if err := e.Key("report"); err != nil {
+		t.Fatal(err)
+	}
+	if _, open := e.ReportOpen(); !open {
+		t.Fatal("report did not open")
+	}
 	if err := e.Key("new"); err != nil {
 		t.Fatal(err)
 	}
-	e.listSpec()
-	if top, _ := e.model.Visible(); !e.catalog || top != 0 || e.model.Len() > 1 && e.model.Selection() != 1 {
-		t.Fatalf("catalogue %v top %d selection %d after N", e.catalog, top, e.model.Selection())
+	if e.prompt.kind != promptRectangle || e.listKind() != "" {
+		t.Fatalf("New opened prompt %v and list %q", e.prompt.kind, e.listKind())
 	}
 	if _, open := e.ReportOpen(); open {
 		t.Fatal("the report stayed open")

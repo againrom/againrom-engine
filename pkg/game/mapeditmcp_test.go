@@ -118,7 +118,14 @@ func TestMapEditorMCPKeepsRealModelHistoryAndSavedBytes(t *testing.T) {
 		t.Fatalf("selected %d", e.Selected())
 	}
 	to := e.CellPoint(image.Pt(13, 14))
-	// The unit's window opens in the middle; its title drag clears the cells.
+	if _, shown := e.PopupRect(); shown {
+		t.Fatal("single click opened a popup")
+	}
+	must("pointer", map[string]any{"action": "double_click", "x": from.X, "y": from.Y})
+	if _, shown := e.PopupRect(); !shown {
+		t.Fatal("double click did not open a popup")
+	}
+	// Clear the cells before dragging.
 	clearPopup(e, image.Pt(from.X, from.Y), to)
 	must("pointer", map[string]any{"action": "drag", "x": from.X, "y": from.Y, "to_x": to.X, "to_y": to.Y})
 	if !e.Dirty() || !e.Document().Edits.CanUndo() {

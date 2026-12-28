@@ -30,6 +30,7 @@ func TestReleaseDialogueWarningAndHelp(t *testing.T) {
 	if _, err := s.SetFields("Trigger", 0, []ui.InspectionFieldValue{{Key: "action0", Value: int64(message)}, {Key: "action1", Value: int64(message)}}); err != nil {
 		t.Fatal(err)
 	}
+	showMapPanel(t, e)
 	if len(ofRule(s.Report(), "message-overlap")) != 1 || !strings.Contains(strings.Join(e.PanelLines(), " "), x.word("editor.message.overlap")) {
 		t.Fatal("Map panel lacks the plain message warning", e.PanelLines())
 	}

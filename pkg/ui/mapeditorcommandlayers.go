@@ -139,7 +139,7 @@ func (e *MapEditor) commandOpenCatalogMap(o catalogOpen) (editorChange, error) {
 		}
 		return editorChange{detail: map[string]any{"maps": names}}, nil
 	}
-	if !e.catalog || e.startShown || e.modMode() {
+	if !e.catalog || e.recentShown || e.modMode() {
 		if err := e.showCatalog(); err != nil {
 			return editorChange{}, err
 		}

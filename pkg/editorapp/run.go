@@ -214,8 +214,6 @@ func runAs(self string, args []string, out io.Writer) error {
 		if err := e.Open(*path); err != nil {
 			return err
 		}
-	case *modDir == "":
-		e.ShowStartPage()
 	}
 	e.Layout(w, h)
 	if *selectRecord != "" {

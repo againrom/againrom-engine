@@ -143,7 +143,10 @@ func TestEditorViewSwitchStandsInTheButtonRow(t *testing.T) {
 		c := &editorClicker{t: t}
 		e := viewsWindow(t, s, true, kind)
 		for _, plain := range []bool{true, false, true} {
-			if e.PlainView() != plain {
+			if kind == ui.KindUnit && plain && e.UnitWindowMode() == "detailed" {
+				e.Select(e.Selected(), false)
+			}
+			if (e.PlainView() || e.UnitWindowMode() == "summary") != plain {
 				t.Fatalf("%s: plain %v, want %v", kind, e.PlainView(), plain)
 			}
 			sw, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlViewSwitch})

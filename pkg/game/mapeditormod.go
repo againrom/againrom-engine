@@ -60,11 +60,11 @@ func (d *editorModDocument) ownMap() string {
 // held as it is, so a mod saved with errors opens again; one that cannot be
 // read from the disk refuses the project.
 func (m *editorMod) document() (*editorModDocument, error) {
-	d := &editorModDocument{Source: bytes.Clone(m.source), Manifest: bytes.Clone(m.manifest), Files: map[string][]byte{}}
+	d := &editorModDocument{Selected: -1, Source: bytes.Clone(m.source), Manifest: bytes.Clone(m.manifest), Files: map[string][]byte{}}
 	for i, mission := range m.missions.Missions {
 		d.Original = append(d.Original, mod.CloneMission(mission))
 		d.Missions = append(d.Missions, mod.CloneMission(mission))
-		if mission.RowID() == m.selected {
+		if m.selected != "" && mission.RowID() == m.selected {
 			d.Selected = i
 		}
 	}

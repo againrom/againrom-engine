@@ -149,6 +149,16 @@ func init() {
 	brushes := []helpEntry{{screenTerrain, lineTerrain}, {screenHeight, lineHeight}, {screenObjects, lineObjects}, {screenPassability, linePassBrush}, {screenBridge, bridgeLine}}
 	editorKeyRows = []keyRow{
 		{key: "enter", label: "Enter", live: promptHears, act: (*MapEditor).keyEnter, help: []helpEntry{{screenGoals, lineTarget}, {screenPrompt, linePrompt}}},
+		{label: "File", help: keys(helpLine{Word: "editor.keys.files"})},
+		{label: "W", help: keys(helpLine{Word: "editor.keys.wmap"})},
+		{label: "Click", help: keys(helpLine{Word: "editor.keys.maptab"})},
+		{label: "Click", help: keys(helpLine{Word: "editor.keys.unitselect"})},
+		{label: "Double", help: keys(helpLine{Word: "editor.keys.unitopen"})},
+		{label: "Apply", help: keys(helpLine{Word: "editor.keys.unitviews"})},
+		{label: "Ctrl", help: keys(helpLine{Word: "editor.keys.turn"})},
+		{label: "Ctrl", help: keys(helpLine{Word: "editor.keys.turnback"})},
+		{label: "Selected", help: keys(helpLine{Word: "editor.keys.turngroup"})},
+		{label: "Ctrl+Z", help: keys(helpLine{Word: "editor.keys.turnundo"})},
 		{key: "clone", label: "C", act: (*MapEditor).recordKey, help: keys(lineMove)},
 		{key: "delete", label: "Del", act: (*MapEditor).recordKey, help: []helpEntry{{screenKeys, lineMove}, {screenPlayers, lineRoster}, {screenSelection, lineSelectionMove}}},
 		{key: "field", label: "E", act: (*MapEditor).recordKey, help: []helpEntry{{screenKeys, lineFields}, {screenPlayers, lineRosterFields}}},
@@ -487,7 +497,7 @@ func (e *MapEditor) keyEscape(string) error {
 		e.cancelPopup(popList)
 	case e.message != "":
 		e.message = ""
-	case e.catalog && (e.doc != nil || !e.startShown && e.listRestore != nil):
+	case e.catalog:
 		e.cancelPopup(popList)
 	case e.brush.mode != brushOff:
 		e.cancelPopup(popList)
@@ -509,7 +519,7 @@ func (e *MapEditor) keyOpen(string) error {
 }
 
 func (e *MapEditor) keyCatalog(string) error {
-	if e.catalog && !e.startShown && !e.modMode() {
+	if e.catalog && !e.recentShown && !e.modMode() {
 		e.leave(leaveDrag | leaveReport | leaveCatalog)
 		e.message = ""
 		return nil
@@ -692,9 +702,6 @@ func (e *MapEditor) keyNew(string) error {
 		}
 	}
 	e.leave(leaveDrag | leaveReport | leavePick)
-	if !e.startShown {
-		e.enterCatalog()
-	}
 	e.openPrompt(editorPrompt{kind: promptRectangle, path: "80x80"})
 	return nil
 }
@@ -779,7 +786,7 @@ func (e *MapEditor) keyPage(key string) error {
 	case "end":
 		m.Select(m.Len() - 1)
 	}
-	if e.catalog && !e.startShown && m.Len() > 0 && !m.Rows()[m.Selection()].Choosable {
+	if e.catalog && !e.recentShown && m.Len() > 0 && !m.Rows()[m.Selection()].Choosable {
 		if key == "end" || key == "pagedown" {
 			e.catalogStep(-1)
 		} else {

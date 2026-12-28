@@ -123,43 +123,9 @@ func (s *mapInspectionEdits) openWorkspace(dir string) (*ui.InspectionDocument, 
 		return nil, err
 	}
 	s.modDir = x.mod.dir
-	// Opening a packed .res loads it read-only and asks to unpack it into
-	// <its folder>/<id>.
-	if x.mod.packed {
-		var d *ui.InspectionDocument
-		var err error
-		if s.model != nil {
-			if d, err = x.inspect(bytes.Clone(s.saved), s.source); err == nil {
-				if next, ok := d.Edits.(*mapInspectionEdits); ok {
-					next.textsInside, next.savedInside = s.textsInside, s.savedInside
-				}
-			}
-		}
-		if err != nil {
-			x.setEditorMod(old)
-			s.modDir = x.modFolder()
-			return nil, err
-		}
-		if s.model == nil {
-			s.workspace, s.draftFlow = nil, nil
-			s.undoWorkspace, s.redoWorkspace, s.workspaceHistory = nil, nil, false
-		}
-		target := filepath.Join(filepath.Dir(x.mod.dir), x.mod.id)
-		return d, &ui.WorkspaceConfirmation{
-			Action:  "unpack",
-			Message: fmt.Sprintf(x.word("editor.mod.askunpack"), target),
-			Confirm: x.word("editor.mod.unpack"),
-		}
-	}
-	// The mission list is one view of the opened mod: its first enabled
-	// mission's map opens. A mod with none opens over the map in the editor
-	// as last saved.
 	var d *ui.InspectionDocument
 	var err error
-	if entry, ok := x.mod.firstEnabled(); ok {
-		x.mod.selected = entry.RowID()
-		d, err = x.Open(filepath.Join(dir, filepath.FromSlash(entry.Map)))
-	} else if s.model != nil {
+	if s.model != nil {
 		// The saved bytes hold no texts record; the switch stays as it is.
 		if d, err = x.inspect(bytes.Clone(s.saved), s.source); err == nil {
 			if next, ok := d.Edits.(*mapInspectionEdits); ok {
@@ -170,11 +136,23 @@ func (s *mapInspectionEdits) openWorkspace(dir string) (*ui.InspectionDocument, 
 	if err != nil {
 		x.setEditorMod(old)
 		s.modDir = x.modFolder()
-	} else if s.model == nil {
+		return nil, err
+	}
+	s.showMission("")
+	if s.model == nil {
 		s.workspace, s.draftFlow = nil, nil
 		s.undoWorkspace, s.redoWorkspace, s.workspaceHistory = nil, nil, false
 	}
-	return d, err
+	// A packed mod stays read-only until the author agrees to unpack it.
+	if x.mod.packed {
+		target := filepath.Join(filepath.Dir(x.mod.dir), x.mod.id)
+		return d, &ui.WorkspaceConfirmation{
+			Action:  "unpack",
+			Message: fmt.Sprintf(x.word("editor.mod.askunpack"), target),
+			Confirm: x.word("editor.mod.unpack"),
+		}
+	}
+	return d, nil
 }
 
 // closeMod closes the open mod and returns W to the start screen.
@@ -302,16 +280,6 @@ func (s *mapInspectionEdits) unpackMod(action, value string) (*ui.InspectionDocu
 		}
 	}
 	return d, nil
-}
-
-// firstEnabled is the mod's first mission that is not switched off.
-func (m *editorMod) firstEnabled() (mod.Mission, bool) {
-	for _, candidate := range m.missions.Missions {
-		if !candidate.Off && candidate.Map != "" {
-			return candidate, true
-		}
-	}
-	return mod.Mission{}, false
 }
 
 // activateWorkspaceMission makes these edits hold the map of the project's

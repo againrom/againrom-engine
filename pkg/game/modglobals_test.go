@@ -356,7 +356,7 @@ func TestGlobalsMillEditorCheckNamesAnUndeclaredGlobal(t *testing.T) {
 		want   bool
 	}{{7, true}, {1, false}} {
 		x, s := contextEditor(t)
-		n := openInW(t, s, globalsMillCopy(t, globalsMillMap(t, c.global), nil))
+		n := firstModMapEdits(t, openInW(t, s, globalsMillCopy(t, globalsMillMap(t, c.global), nil)))
 		if x.mod == nil || filepath.Base(n.source) != "mill.almx" {
 			t.Fatalf("global %d: the editor opened %s", c.global, n.source)
 		}

@@ -456,6 +456,7 @@ func TestEditorGraphOfAModOpensTheModsMap(t *testing.T) {
 	if err := workspaceField(e, "package", 0, dir); err != nil {
 		t.Fatal(err)
 	}
+	openFirstModMap(t, e)
 	if f.x.mod == nil || f.x.mod.dir != dir {
 		t.Fatal("the mod is not open")
 	}
@@ -604,6 +605,7 @@ func TestEditorGraphPageChangesNothing(t *testing.T) {
 	if err := workspaceField(e, "package", 0, dir); err != nil {
 		t.Fatal(err)
 	}
+	openFirstModMap(t, e)
 	if err := e.Key("escape"); err != nil {
 		t.Fatal(err)
 	}

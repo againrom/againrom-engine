@@ -113,10 +113,9 @@ func (e *MapEditor) modEdits() any {
 	return nil
 }
 
-// modOverCatalog reports the mod window open over the map list, the state
-// of W with no map open.
+// modOverCatalog reports the mod window open without a map.
 func (e *MapEditor) modOverCatalog() bool {
-	return e.windowRules().rows != nil && e.catalog && e.doc == nil
+	return e.windowRules().rows != nil && e.doc == nil
 }
 
 // modStatus is the status of the mod W works in; a host that does not

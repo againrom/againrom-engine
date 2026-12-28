@@ -9,7 +9,7 @@ import (
 
 // The summary mode is the small mode of the one builder: the essentials of
 // the detailed mode in the small order, with Experience and Position stated,
-// no card, no figure, no edit button, and Details as its switch.
+// no card, no figure, Apply, and Details as its switch.
 func TestEditorUnitSummaryModeIsTheDetailedModeReduced(t *testing.T) {
 	type shown struct {
 		label, value string
@@ -39,6 +39,16 @@ func TestEditorUnitSummaryModeIsTheDetailedModeReduced(t *testing.T) {
 			e := unitWindowEditor(t, lang, class, false)
 			whole, detailed := build(e, false)
 			s, summary := build(e, true)
+			state := e.mcpState()
+			if state["unit_view"] != "summary" {
+				t.Errorf("%s: state shows %v", name, state["unit_view"])
+			}
+			buttons := state["buttons"].([]windowControl)
+			for _, key := range []string{"apply", "details"} {
+				if !slices.ContainsFunc(buttons, func(b windowControl) bool { return b.Key == key }) {
+					t.Errorf("%s: missing %s", name, key)
+				}
+			}
 			all := map[string]bool{}
 			for _, r := range detailed {
 				if r.key != "" {
@@ -70,7 +80,7 @@ func TestEditorUnitSummaryModeIsTheDetailedModeReduced(t *testing.T) {
 					t.Errorf("%s: the summary lacks %q in %q", name, label, lines)
 				}
 			}
-			if whole.Card == nil || s.Card != nil || len(s.Buttons) != 0 || s.SwitchButton != e.word("editor.unit.details") {
+			if whole.Card == nil || s.Card != nil || len(s.Buttons) != 1 || s.Buttons[0] != e.word("editor.button.apply") || s.SwitchButton != e.word("editor.unit.details") {
 				t.Errorf("%s: the summary shows card %v, buttons %q, switch %q", name, s.Card != nil, s.Buttons, s.SwitchButton)
 			}
 		}

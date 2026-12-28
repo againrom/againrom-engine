@@ -108,6 +108,7 @@ func TestMapPanelCloseStates(t *testing.T) {
 					if err := e.Open("new/64x64"); err != nil {
 						t.Fatal(err)
 					}
+					e.openPanel()
 					// The modals open in the middle; the panel's close stands clear of them.
 					standAside(t, e)
 					base := mapPanelCloseStateOf(e)
@@ -208,6 +209,7 @@ func TestMapPanelCloseStates(t *testing.T) {
 						if err := e.Open("next"); err != nil {
 							t.Fatal(err)
 						}
+						e.openPanel()
 						want = mapPanelCloseStateOf(e)
 					case "mode-change":
 						e.openMetadata(ModeFieldKey)

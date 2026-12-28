@@ -15,14 +15,22 @@ import (
 	"againrom/pkg/ui"
 )
 
-// closeMapPanel closes the Map panel the editor opens a map with, for a test
-// whose gestures are on the map under it.
-func closeMapPanel(t *testing.T, e *ui.MapEditor) {
+func showMapPanel(t *testing.T, e *ui.MapEditor) {
 	t.Helper()
 	if !e.PanelOpen() {
-		t.Fatal("the Map panel did not open with the map")
+		r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlBar, Key: "panel"})
+		(&editorClicker{t: t}).click(e, r, ok, "Map")
 	}
-	_ = e.Key("escape")
+	if !e.PanelOpen() {
+		t.Fatal("Map did not open the panel")
+	}
+}
+
+func closeMapPanel(t *testing.T, e *ui.MapEditor) {
+	t.Helper()
+	if e.PanelOpen() {
+		_ = e.Key("escape")
+	}
 	if e.PanelOpen() {
 		t.Fatal("Esc did not close the Map panel")
 	}

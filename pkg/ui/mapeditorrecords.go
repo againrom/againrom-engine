@@ -188,7 +188,6 @@ func (e *MapEditor) recordKey(key string) error {
 		if e.nativeUnitWindow() {
 			e.objectHidden = false
 			if e.unitSummaryOpen && e.unitWindowShown() {
-				// The card has no field to edit: the view switch turns it to the profile's mode.
 				e.switchView()
 			}
 			e.objectSpec()

@@ -154,7 +154,7 @@ func TestMapEditorPlainViewRowsOfEachKind(t *testing.T) {
 // plainShapes places every field shape of the fixture: the block of the
 // plain view whose row edits it. A shape this table lacks fails until the
 // plain table and this table place it. The unit window has no plain table:
-// its normal mode is its detailed mode with less data.
+// its small view contains the essentials.
 var plainShapes = map[RecordKind]map[string]string{
 	KindStructure: {
 		"kind": "main", "owner": "main", "identity": "main", "width": "main", "height": "main",
@@ -183,7 +183,7 @@ func fieldShape(key string) string {
 }
 
 // (c) Every field of the fixture's structure and sack is placed in a block
-// of the plain view, every unit field has its row in the normal mode unless
+// of the plain view, every unit field has its row in the small view unless
 // the mode leaves it out, and every field is reachable in the technical
 // view: its row stands in the window in the section that holds it. A
 // unit's facing, speaker and map keys stand in neither view.
@@ -191,6 +191,9 @@ func TestMapEditorEveryFieldHasAPlace(t *testing.T) {
 	for _, record := range []int{viewsUnit, viewsStructure, viewsSack} {
 		e, _, _ := plainEditor(t, "en", minimizedPanels, record)
 		kind := e.doc.Records[record].Kind
+		if kind == KindUnit {
+			e.Select(record, false)
+		}
 		blocks := e.PlainFieldBlocks()
 		for _, f := range e.ObjectFields() {
 			if hiddenField(e.doc.Records[record], f) {
@@ -199,12 +202,12 @@ func TestMapEditorEveryFieldHasAPlace(t *testing.T) {
 				}
 				continue
 			}
-			// A unit field the normal mode leaves out has no row there; a
+			// A unit field the small view leaves out has no row there; a
 			// read-only field shows lines, never an input row.
 			if kind == KindUnit {
 				i := slices.IndexFunc(e.ObjectFields(), func(g InspectionField) bool { return g.Key == f.Key })
 				if left := e.unitModeShown().leaves(f); !f.ReadOnly && left != (e.fieldRow(i) < 0) {
-					t.Errorf("%s %s: left out %v, normal mode row %d", kind, f.Key, left, e.fieldRow(i))
+					t.Errorf("%s %s: left out %v, small view row %d", kind, f.Key, left, e.fieldRow(i))
 				}
 				continue
 			}
@@ -285,23 +288,23 @@ func TestMapEditorViewChoiceRoundTrip(t *testing.T) {
 		{"plain", []byte(`{"right":{"minimized":true,"view":"plain","width":520}}`), true},
 		{"unknown word", []byte(`{"right":{"minimized":true,"view":"tabs","width":520}}`), true},
 	} {
-		e, _, _ := plainEditor(t, "en", c.profile, viewsUnit)
+		e, _, _ := plainEditor(t, "en", c.profile, viewsStructure)
 		if e.PlainView() != c.plain {
 			t.Errorf("%s: plain %v, want %v", c.name, e.PlainView(), c.plain)
 		}
 	}
 	bare, _ := viewsEditor(t, "en")
-	selectUnitFull(bare, viewsUnit, false)
+	selectUnitFull(bare, viewsStructure, false)
 	if bare.PlainView() {
 		t.Fatal("an editor without a profile shows the plain view")
 	}
-	e, _, saved := plainEditor(t, "en", nil, viewsUnit)
+	e, _, saved := plainEditor(t, "en", nil, viewsStructure)
 	clickSwitch(t, e)
 	if len(*saved) == 0 || !strings.Contains(string((*saved)[len(*saved)-1]), `"view":"technical"`) {
 		t.Fatalf("the switch saved %q", *saved)
 	}
 	last := (*saved)[len(*saved)-1]
-	f, _, again := plainEditor(t, "en", last, viewsUnit)
+	f, _, again := plainEditor(t, "en", last, viewsStructure)
 	if f.PlainView() || f.panels.state != e.panels.state {
 		t.Fatalf("read back plain %v panels %v from %q", f.PlainView(), f.panels.state, last)
 	}
@@ -319,7 +322,7 @@ func TestMapEditorViewSwitchNamesBasicAndDetailed(t *testing.T) {
 		{"en", "View: Basic", "View: Detailed"},
 		{"ru", "Вид: Обычный", "Вид: Подробный"},
 	} {
-		for _, record := range []int{viewsUnit, viewsStructure, viewsSack} {
+		for _, record := range []int{viewsStructure, viewsSack} {
 			e, _, _ := plainEditor(t, c.lang, minimizedPanels, record)
 			e.Layout(1920, 1080)
 			caption := func() string {
@@ -334,7 +337,7 @@ func TestMapEditorViewSwitchNamesBasicAndDetailed(t *testing.T) {
 				t.Errorf("%s record %d: switched %q plain %v, want %q", c.lang, record, got, e.PlainView(), c.detailed)
 			}
 		}
-		old, _, _ := plainEditor(t, c.lang, []byte(`{"right":{"minimized":true,"view":"technical","width":520}}`), viewsUnit)
+		old, _, _ := plainEditor(t, c.lang, []byte(`{"right":{"minimized":true,"view":"technical","width":520}}`), viewsStructure)
 		old.Layout(1920, 1080)
 		if s, _, _ := old.objectSpec(); s.SwitchButton != c.detailed || old.PlainView() {
 			t.Errorf("%s: the technical profile opens %q plain %v, want %q", c.lang, s.SwitchButton, old.PlainView(), c.detailed)

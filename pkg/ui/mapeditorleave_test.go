@@ -207,7 +207,7 @@ func TestLeaveQuestionNamesTheMapInBothLanguages(t *testing.T) {
 }
 
 // Close map closes the map shown at any count: with unsaved changes it asks
-// first, the last map without a mod returns to the start page with nothing of
+// first, the last map without a mod leaves an empty editor with nothing of
 // it left behind, and the last map of a mod leaves the Mod mode.
 func TestCloseMapKeyClosesTheShownMapAndTheLastMap(t *testing.T) {
 	none := NewMapEditor(panelFont(), nil, nil)
@@ -229,8 +229,8 @@ func TestCloseMapKeyClosesTheShownMapAndTheLastMap(t *testing.T) {
 	if err := e.Key(closeMapKey); err != nil {
 		t.Fatal(err)
 	}
-	if e.Document() != nil || e.OpenMapCount() != 0 || !e.StartPageOpen() {
-		t.Fatalf("last map closed: doc %v count %d start %v", e.Document() != nil, e.OpenMapCount(), e.StartPageOpen())
+	if e.Document() != nil || e.OpenMapCount() != 0 || e.listKind() != "" {
+		t.Fatalf("last map closed: doc %v count %d start %v", e.Document() != nil, e.OpenMapCount(), e.RecentListOpen())
 	}
 	if e.brush.mode != brushOff || e.Message() != "" {
 		t.Fatalf("last map left brush %v message %q", e.brush.mode, e.Message())
@@ -244,11 +244,11 @@ func TestCloseMapKeyClosesTheShownMapAndTheLastMap(t *testing.T) {
 	if h := e.homeNow(); h.open || h.name != e.word("editor.home.nothing") {
 		t.Fatalf("the home row keeps %+v", h)
 	}
-	if err := e.Key("escape"); err != nil || !e.StartPageOpen() || e.Document() != nil {
-		t.Fatalf("Esc after the last map closed: %v start %v doc %v", err, e.StartPageOpen(), e.Document() != nil)
+	if err := e.Key("escape"); err != nil || e.listKind() != "" || e.Document() != nil {
+		t.Fatalf("Esc after the last map closed: %v start %v doc %v", err, e.RecentListOpen(), e.Document() != nil)
 	}
-	if err := e.Open("map1"); err != nil || e.Document() == nil || e.StartPageOpen() || e.OpenMapCount() != 1 {
-		t.Fatalf("a map opened after the close: %v %v %v %d", err, e.Document() != nil, e.StartPageOpen(), e.OpenMapCount())
+	if err := e.Open("map1"); err != nil || e.Document() == nil || e.RecentListOpen() || e.OpenMapCount() != 1 {
+		t.Fatalf("a map opened after the close: %v %v %v %d", err, e.Document() != nil, e.RecentListOpen(), e.OpenMapCount())
 	}
 
 	dirty, _ := newModesEditor(t, "plain")
@@ -264,8 +264,8 @@ func TestCloseMapKeyClosesTheShownMapAndTheLastMap(t *testing.T) {
 		t.Fatalf("second dirty Close map: %v prompt %d", err, dirty.prompt.kind)
 	}
 	leaveButton(t, dirty, leaveGo)
-	if dirty.Document() != nil || !dirty.StartPageOpen() {
-		t.Fatalf("discard left doc %v start %v", dirty.Document() != nil, dirty.StartPageOpen())
+	if dirty.Document() != nil || dirty.listKind() != "" {
+		t.Fatalf("discard left doc %v start %v", dirty.Document() != nil, dirty.RecentListOpen())
 	}
 
 	mod, _ := newModesEditor(t, "workspace")

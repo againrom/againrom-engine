@@ -791,16 +791,14 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 		}
 	}
 	e.addPageNotes(s, pageNotes)
-	// A unit window mode without the edits has its switch as its one button.
-	if !native || mode.edits {
-		s.Buttons = []string{e.word("editor.button.apply"), e.word("editor.button.cancel")}
-		s.Disabled = []bool{!e.objectDirty() || r.Kind == KindPlayer, false}
-	}
-	if native && mode.edits {
-		s.Buttons = append(s.Buttons, e.word("editor.person.reset"))
-	}
-	if native && mode.backWord != "" {
-		s.Buttons = append(s.Buttons, e.word(mode.backWord))
+	s.Buttons = []string{e.word("editor.button.apply")}
+	s.Disabled = []bool{!e.objectDirty() || r.Kind == KindPlayer}
+	if !native || !mode.small {
+		s.Buttons = append(s.Buttons, e.word("editor.button.cancel"))
+		s.Disabled = append(s.Disabled, false)
+		if native {
+			s.Buttons = append(s.Buttons, e.word("editor.person.reset"))
+		}
 	}
 	o.viewOffer = e.viewOffered()
 	if o.note != "" && w.notes.lines == 0 {
@@ -1462,10 +1460,6 @@ func (e *MapEditor) endFieldTyping() {
 
 // objectButton is Apply (0) or Cancel (1).
 func (e *MapEditor) objectButton(n int) {
-	if n == 3 && e.unitWindowShown() && e.unitModeShown().backWord != "" {
-		e.unitSummaryBack()
-		return
-	}
 	if n == 2 && e.messagePage != 0 && e.dialog != nil && !e.dialog.fresh {
 		e.deleteDialogue()
 		return

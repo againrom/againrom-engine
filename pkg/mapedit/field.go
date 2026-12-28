@@ -2,6 +2,7 @@ package mapedit
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -10,6 +11,9 @@ import (
 
 	"againrom/pkg/formats/alm"
 )
+
+// ErrFacingConflict protects an unrecognised value in a second-game unit record.
+var ErrFacingConflict = errors.New("cannot set the direction because the unit's field +0x20 holds other data")
 
 // FieldCheck names the reference check a host runs on a set value beyond the
 // field's own range. This package knows no installed table or roster, so it
@@ -74,6 +78,8 @@ type Field struct {
 	// field's value is the power the cast takes, so a held record reads as
 	// alm.WholePowerFrom and any number typed above that marks it.
 	WholePower bool
+	// TaggedFacing stores the second game's direction and tag above the low byte of +0x20 (DIV-4482).
+	TaggedFacing bool
 }
 
 // UnitField and UnitFieldCheck are the type-6 names of Field and FieldCheck.
@@ -291,6 +297,11 @@ func (e *Editor) SetFields(k Kind, i int, sets ...FieldSet) error {
 		if set.Value < f.Min || set.Value > f.Max {
 			return fmt.Errorf("mapedit: %s %d is outside %d..%d", f.said(), set.Value, f.Min, f.Max)
 		}
+		if f.TaggedFacing {
+			if _, ok := alm.WithSecondFacing(binary.LittleEndian.Uint32(next[f.Offset:]), uint8(set.Value)); !ok {
+				return ErrFacingConflict
+			}
+		}
 		if f.Check == CheckUnitGroup && e.Profile().ReservedGroup(uint32(set.Value)) {
 			return fmt.Errorf("mapedit: %s %d is a value a script reads as a set of units", f.said(), set.Value)
 		}
@@ -392,6 +403,11 @@ func (f Field) write(rec []byte, v int64) []byte {
 }
 
 func (f Field) put(b []byte, v int64) {
+	if f.TaggedFacing {
+		word, _ := alm.WithSecondFacing(binary.LittleEndian.Uint32(b), uint8(v))
+		binary.LittleEndian.PutUint32(b, word)
+		return
+	}
 	if f.WholePower {
 		if f.decode(b) == v {
 			return // the record already casts at v and keeps its word
@@ -425,6 +441,9 @@ func (f Field) put(b []byte, v int64) {
 }
 
 func (f Field) decode(b []byte) int64 {
+	if f.TaggedFacing {
+		return int64(alm.SecondFacing(binary.LittleEndian.Uint32(b)))
+	}
 	if f.WholePower {
 		power, _ := alm.HeldPowerOf(binary.LittleEndian.Uint16(b))
 		return int64(power)

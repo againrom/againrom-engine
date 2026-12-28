@@ -9,7 +9,9 @@ section says what differs in the second.
 ## Open the editor
 
 1. Run the starter and press **Editor**.
-2. When it knows both games, click the logo of yours. The start page **What will you make?** opens.
+2. When it knows both games, click the logo of yours. The editor opens empty.
+   File lists Last maps and Last mods. W opens a mod without choosing a map
+   unless the current map belongs to it.
 
 Good to know:
 
@@ -19,16 +21,16 @@ Good to know:
 
 ## New map
 
-1. Press **New map...** in the **Map** column.
+1. Choose **File** then **Create new map**.
 2. Type `48x48` in **New map size** and press Enter. Each side is 32 to 256 and
    divides by 8.
 3. In **New map mode** leave the height and the land as they are and press
    **Single-player**.
 
-The map opens under the **Map** window. The bright square is the part of the map
+The **Map** panel stays as you left it. The bright square is the part of the map
 where play goes on. Put everything inside it.
 
-4. In the **Map** window press the **Name** row, type `Goblins on the road` and
+4. Click **Map** on the top bar. Press the **Name** row, type `Goblins on the road` and
    press Enter.
 
 The **Victory** row is red: **nothing wins this map: it is endless**. You will
@@ -60,6 +62,14 @@ mend this below.
 4. Click three cells of the road, about five cells apart. Goblins that stand
    together attack together, and a new hero falls to them.
 5. Press Esc.
+
+With no tool active, click a unit to select it. Double-click or right-click to open
+the small window. Apply saves the edit to the map. Details shows all fields
+and Compact returns to the small window.
+
+Ctrl and left click turn the unit one step clockwise. Ctrl and right click
+turn it back. Click a selected unit this way to turn all selected units.
+Ctrl+Z undoes the whole turn.
 
 ## The player's place
 

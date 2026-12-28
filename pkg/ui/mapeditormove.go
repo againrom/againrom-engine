@@ -4,6 +4,7 @@ import (
 	"errors"
 	"image"
 	"math"
+	"slices"
 
 	"againrom/pkg/render/text"
 )
@@ -223,10 +224,79 @@ func (e *MapEditor) hitsAt(p image.Point) []int {
 	return hits
 }
 
-// selectAt is a map press at p: a record under it is selected, the next of
-// several under it on a second press, a unit's window opening in its summary
-// mode. Bare ground clears the selection, inside a trigger area too: only
-// the area's label selects the trigger.
+// Only a free canvas reaches this gesture. A turn follows each unit's
+// facing choices, skipping the random entry on wrap.
+func (e *MapEditor) unitClick(hits []int, turn, right bool) bool {
+	hit := -1
+	for _, i := range hits {
+		if e.doc.Records[i].Kind == KindUnit {
+			if hit < 0 || e.inSelection(i) {
+				hit = i
+			}
+			if i == e.selected {
+				hit = i
+				break
+			}
+		}
+	}
+	if hit < 0 {
+		return false
+	}
+	if !turn {
+		if !right && hit != e.selected {
+			return false
+		}
+		if at, ok := e.draftBeforeRecord(hit); ok {
+			e.Select(at, false)
+		}
+		return true
+	}
+	if !e.editable() {
+		return true
+	}
+	hit, ok := e.draftBeforeRecord(hit)
+	if !ok || hit < 0 || hit >= len(e.doc.Records) {
+		return true
+	}
+	r := e.doc.Records[hit]
+	refs, box := e.selection.refs, e.selection.box
+	units := []RecordRef{{Kind: r.Kind, Index: r.Index}}
+	if e.inSelection(hit) {
+		units = slices.DeleteFunc(slices.Clone(refs), func(r RecordRef) bool { return r.Kind != KindUnit })
+	}
+	changes := recordsApply{Refs: units, PerRecord: make(map[RecordRef][]fieldArgs)}
+	for _, ref := range units {
+		for _, f := range e.doc.Edits.Fields(ref.Kind, ref.Index) {
+			if f.Key != "facing" || len(f.Choices) < 2 {
+				continue
+			}
+			dirs := f.Choices[1:]
+			at := slices.IndexFunc(dirs, func(c InspectionChoice) bool { return c.Value == f.Value })
+			if right {
+				if at < 0 {
+					at = 0
+				}
+				at = (at + len(dirs) - 1) % len(dirs)
+			} else {
+				at = (at + 1) % len(dirs)
+			}
+			changes.PerRecord[ref] = []fieldArgs{{Key: f.Key, Value: &dirs[at].Value}}
+			break
+		}
+		if changes.PerRecord[ref] == nil {
+			e.message = e.plainWord("editor.record.nofields")
+			return true
+		}
+	}
+	if _, err := e.commandApplyToRecords(changes); err != nil {
+		e.message = e.refusalText(err)
+	} else {
+		e.selection.refs, e.selection.box = refs, box
+	}
+	return true
+}
+
+// selectAt handles a click on the map and cycles through overlapping records.
 func (e *MapEditor) selectAt(p image.Point) {
 	hits := e.hitsAt(p)
 	if len(hits) == 0 {
@@ -239,6 +309,9 @@ func (e *MapEditor) selectAt(p image.Point) {
 		e.clearSelection()
 		return
 	}
+	if (e.mapCtrl || e.mapDouble) && e.unitClick(hits, e.mapCtrl, false) {
+		return
+	}
 	chosen := hits[0]
 	for i, id := range hits {
 		if id == e.selected {
@@ -246,9 +319,11 @@ func (e *MapEditor) selectAt(p image.Point) {
 			break
 		}
 	}
-	if e.Select(chosen, false) {
-		e.unitSummaryOpen = e.doc.Records[e.selected].Kind == KindUnit
+	if kind, own := e.ownWindow(); chosen == e.selected && !e.objectHidden && own && kind == KindUnit {
+		e.draftMayLeave()
+		return
 	}
+	e.selectOnMap(chosen, nil)
 }
 
 // dragFades reports that a map drag has moved: the floating windows are
@@ -359,7 +434,7 @@ func (e *MapEditor) dragRecord(in Input, p image.Point, rail int) bool {
 				return true
 			}
 			if d.record = record; e.selected != record {
-				e.Select(record, false)
+				e.selectOnMap(record, nil)
 			}
 		}
 		d.moved = true
@@ -367,6 +442,9 @@ func (e *MapEditor) dragRecord(in Input, p image.Point, rail int) bool {
 	d.cell = cell
 	if !in.PrimaryDown {
 		e.recordDrag = nil
+		if d.moved {
+			e.mapClicks.cancelPair()
+		}
 		if d.moved && d.box {
 			_ = e.moveArea(cell.Sub(d.origin))
 		} else if d.moved && d.group {

@@ -864,12 +864,13 @@ func forestArg() map[string]any {
 // names, and the one edit each takes: Fields set, a move by Offset, or
 // Delete; Dry answers what each would change and changes nothing.
 type recordsApply struct {
-	Refs     []RecordRef
-	Fields   []fieldArgs
-	Proposed json.RawMessage
-	Offset   *image.Point
-	Delete   bool
-	Dry      bool
+	Refs      []RecordRef
+	Fields    []fieldArgs
+	PerRecord map[RecordRef][]fieldArgs
+	Proposed  json.RawMessage
+	Offset    *image.Point
+	Delete    bool
+	Dry       bool
 }
 
 // recordStep is one record's part of a batch: what it changes, the
@@ -960,8 +961,11 @@ func (e *MapEditor) recordSteps(a recordsApply) []recordStep {
 		r, _ := e.recordOf(ref.Kind, ref.Index)
 		st := recordStep{report: map[string]any{"at": recordPath(ref), "kind": ref.Kind, "index": ref.Index}}
 		switch {
-		case a.Fields != nil || a.Proposed != nil:
+		case a.Fields != nil || a.Proposed != nil || a.PerRecord != nil:
 			fields := a.Fields
+			if a.PerRecord != nil {
+				fields = a.PerRecord[ref]
+			}
 			if a.Proposed != nil {
 				var err error
 				fields, err = e.recordValues(ref, a.Proposed)

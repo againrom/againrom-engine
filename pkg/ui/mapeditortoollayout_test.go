@@ -23,15 +23,15 @@ func menuKeys(e *MapEditor, menu string) []string {
 // Owner items 1, 3, 4, 6: File keeps its file rows before the moved rows.
 func TestMapEditorMapMenuNamesItsRowsAndPutsTheBuiltInMapsBelow(t *testing.T) {
 	e, _ := newModesEditor(t, "full")
-	if got, want := menuKeys(e, "file"), []string{"new", "open", "saveas", "savemod", "saveto", "textsinside", "tomod", "makemod", "catalog", "testplay", "undo", "redo", "search", "records", "startpage", "closemap", "", "close"}; !slices.Equal(got, want) {
+	if got, want := menuKeys(e, "file"), []string{"new", "open", "newmod", "openmod", "recentmaps", "recentmods", "saveas", "savemod", "saveto", "textsinside", "tomod", "makemod", "catalog", "testplay", "undo", "redo", "search", "records", "closemap", "", "close"}; !slices.Equal(got, want) {
 		t.Fatalf("the Map menu's rows are %v, want %v", got, want)
 	}
 	for _, c := range []struct {
 		lang string
 		want []string
 	}{
-		{"", []string{"Create new map", "Open...", "Save (Ctrl+S)", "Save mod (Ctrl+Alt+S)", "Save as... (Ctrl+Shift+S)", markWord(false, "Texts inside the map"), "Add to a mod...", "Make a mod from this map...", "Maps of the game..."}},
-		{"russian", []string{"Создать новую карту", "Открыть...", "Сохранить (Ctrl+S)", "Сохранить мод (Ctrl+Alt+S)", "Сохранить как... (Ctrl+Shift+S)", markWord(false, "Тексты внутри карты"), "Добавить в мод...", "Создать мод из карты...", "Карты игры..."}},
+		{"", []string{"Create new map", "Open...", "New mod...", "Open a mod...", "Last maps", "Last mods", "Save (Ctrl+S)", "Save mod (Ctrl+Alt+S)", "Save as... (Ctrl+Shift+S)", markWord(false, "Texts inside the map"), "Add to a mod...", "Make a mod from this map...", "Maps of the game..."}},
+		{"russian", []string{"Создать новую карту", "Открыть...", "Новый мод...", "Открыть мод...", "Последние карты", "Последние моды", "Сохранить (Ctrl+S)", "Сохранить мод (Ctrl+Alt+S)", "Сохранить как... (Ctrl+Shift+S)", markWord(false, "Тексты внутри карты"), "Добавить в мод...", "Создать мод из карты...", "Карты игры..."}},
 	} {
 		e.SetWords(words.For(c.lang))
 		var got []string

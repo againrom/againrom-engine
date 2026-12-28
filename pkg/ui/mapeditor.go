@@ -425,108 +425,110 @@ type InspectionOpener func(string) (*InspectionDocument, error)
 // MapEditor is an authored-map canvas. It has no game App, command queue,
 // mission or simulation ticking seam. Host callbacks own edits and file writes.
 type MapEditor struct {
-	frameLog                    FrameLogOptions // what the frame log records when Path is set; the zero value records nothing
-	mcp                         editorMCP
-	mcpSwitch                   func(on bool) error // starts or stops the MCP server; nil: the window has no switch
-	mcpFixed                    bool                // the server's transport cannot be switched from the window
-	hitKeep                     chromeHitKeep       // the chrome hit answer within one hover sample
-	listKeep                    listKeep
-	windows                     windowKeep // the windows' descriptions between questions
-	strips                      [stripPanels + len(sidePanels)]keptWindow
-	framePictures               map[*terrain.StaticFrame]*image.RGBA
-	worldMapScaled              worldMapScaled // the world map picture scaled once per size
-	worldMapStepAt              time.Time      // when the path preview last stepped
-	worldMapHoverAt             image.Point    // the map point the path preview's pointer was last on
-	hostTextSets                int            // how many host text encoders were set
-	doc                         *InspectionDocument
-	font                        *editorFace
-	maps                        []EditorMap
-	open                        InspectionOpener
-	modHost                     func() ModWindowHost
-	hostText                    func(string) string
-	hostDecode                  func(string) string
-	heroRoles                   map[int64]string // hero N's role in host text; empty: the label is a number
-	nativeInput                 func() editorNativeInput
-	pathDialog                  editorPathDialog
-	selected                    int
-	filter                      int
-	barSets                     map[string]barWindowSet
-	barOwner                    string
-	editorMode                                            // the window's mode: catalogue, prompt, pick, brush and report
-	testPartyKept               map[string]map[string]int // the party window's choice by card key, kept in the editor's profile
-	testPartyHero               int                       // the kind of hero the map maker last chose in the party window
-	testPartyCustom             bool                      // the party window's switch for a mission with its own party: false is Standard, true Custom
-	copySkip                    CopyLayers                // the layers Ctrl+C on a box leaves out, kept in the editor's profile
-	copyQuiet                   bool                      // Ctrl+C on a box copies without the copy window, kept in the editor's profile
-	message                     string
-	messageKept                 string // the message of an error that left the map and its history as they were
-	down, moved                 bool
-	press                       image.Point
-	window                      image.Point
-	deviceScale                 float64         // device pixels per point; 0 and 1 draw on the window itself
-	pointsFrame                 *ebiten.Image   // the frame in points at another device scale
-	windowText                  []text.DrawCall // kept text the window draws after the scaler, at device resolution
-	focusedReference            int             // 1-based on the selected record; 0 means none
-	recordDrag                  *editorRecordDrag
-	mapResizeDrag               *mapResizeDrag
-	keptMarks                   func(*ebiten.Image) // the kept map picture's mark pass (keepMarks)
-	docSeen                     *InspectionDocument // the document docGeneration last saw
-	mapShown                    *Viewer             // the viewer that holds the kept map pictures
-	docGen                      uint64              // docGeneration's number
-	fills                       [2]cellFills        // the cells' fills by fillKind
-	cancelledDrag               bool                // consume the remainder of a cancelled press
-	textSmoothingEnabled        bool
-	textOverlay                 textOverlay
-	textLayers                  []textLayer
-	chromeWindows               []ChromeWindow // what ChromeWindows reads: the windows the last captured chrome drew
-	chromeSettled               chromeSettled
-	chromeParted                chromeParted
-	labels                      labelsKeep // the map's labels as placed last
-	labelArts                   labelArts
-	edges                       edgesKeep     // what the bars and the side panels leave of the window
-	chromePool                  []*image.RGBA // pictures kept to compose on and settle into
-	chromeGen                   uint64
-	chromeStep                  chromeStep
-	chromeScratch               []byte
-	chromeUploadedGen           uint64 // the settled text chromeImage holds
-	chromeUploadedTo            *ebiten.Image
-	textCaptured, textKept      int
-	placementKey                string
-	placementDoc, placementView *InspectionDocument
-	placementErr                error
-	dragCheckKey                string // the move dragCheck answers, on dragCheckDoc
-	dragCheckDoc                *InspectionDocument
-	dragCheck                   map[RecordRef]bool
-	cancelRestore               func()
-	listRestore                 func()
-	selection                   selectionState
-	input                       editorInputState
-	place                       placeGrid
-	relations                   relationMatrix
-	panels                      editorPanels
-	kept                        map[string]image.Point // the size each keeping list window was dragged to, by window name; outside editorChrome, so a cancelled window does not take it back
-	catalogMods                 catalogModList         // the mods the Map window's Mods block lists, read when the window opens
-	recent                      recentLists            // the last maps and mods, kept in the editor's profile
-	recentOpen                  recentOpen             // what noteRecent last saw open
-	startPage                   startPage              // the start page's line of what went wrong
-	recentReads                 recentReads            // what the disk answered of the last maps and mods
-	props                       propertyView           // the object window's plain or technical view
-	tree                        editorTree
-	treeApart                   editorTree // the other mode's list while e.tree is this one's
-	treeOfMod                   bool       // e.tree is the Mod mode's list
-	mapKept                     *mapModeKept
-	modTopKept                  int // the first row of the mod page the Mod mode was left on
-	search                      barSearch
-	openMaps                    []*openMap            // the open maps in tab order, while a second one was opened; the shown one's entry is filled when it is left
-	shownMap                    int                   // the place of the map shown in openMaps
-	leaveQueue                  []*InspectionDocument // the maps the unsaved-changes question still asks about
-	leaveDeclined               []InspectionEdits     // the maps it was answered to leave unsaved
-	clock                       clockState
+	frameLog                      FrameLogOptions // what the frame log records when Path is set; the zero value records nothing
+	mcp                           editorMCP
+	mcpSwitch                     func(on bool) error // starts or stops the MCP server; nil: the window has no switch
+	mcpFixed                      bool                // the server's transport cannot be switched from the window
+	hitKeep                       chromeHitKeep       // the chrome hit answer within one hover sample
+	listKeep                      listKeep
+	windows                       windowKeep // the windows' descriptions between questions
+	strips                        [stripPanels + len(sidePanels)]keptWindow
+	framePictures                 map[*terrain.StaticFrame]*image.RGBA
+	worldMapScaled                worldMapScaled // the world map picture scaled once per size
+	worldMapStepAt                time.Time      // when the path preview last stepped
+	worldMapHoverAt               image.Point    // the map point the path preview's pointer was last on
+	hostTextSets                  int            // how many host text encoders were set
+	doc                           *InspectionDocument
+	font                          *editorFace
+	maps                          []EditorMap
+	open                          InspectionOpener
+	modHost                       func() ModWindowHost
+	hostText                      func(string) string
+	hostDecode                    func(string) string
+	heroRoles                     map[int64]string // hero N's role in host text; empty: the label is a number
+	nativeInput                   func() editorNativeInput
+	pathDialog                    editorPathDialog
+	selected                      int
+	filter                        int
+	barSets                       map[string]barWindowSet
+	barOwner                      string
+	editorMode                                              // the window's mode: catalogue, prompt, pick, brush and report
+	testPartyKept                 map[string]map[string]int // the party window's choice by card key, kept in the editor's profile
+	testPartyHero                 int                       // the kind of hero the map maker last chose in the party window
+	testPartyCustom               bool                      // the party window's switch for a mission with its own party: false is Standard, true Custom
+	copySkip                      CopyLayers                // the layers Ctrl+C on a box leaves out, kept in the editor's profile
+	copyQuiet                     bool                      // Ctrl+C on a box copies without the copy window, kept in the editor's profile
+	message                       string
+	messageKept                   string // the message of an error that left the map and its history as they were
+	down, moved                   bool
+	press                         image.Point
+	window                        image.Point
+	deviceScale                   float64         // device pixels per point; 0 and 1 draw on the window itself
+	pointsFrame                   *ebiten.Image   // the frame in points at another device scale
+	windowText                    []text.DrawCall // kept text the window draws after the scaler, at device resolution
+	focusedReference              int             // 1-based on the selected record; 0 means none
+	recordDrag                    *editorRecordDrag
+	mapResizeDrag                 *mapResizeDrag
+	keptMarks                     func(*ebiten.Image) // the kept map picture's mark pass (keepMarks)
+	docSeen                       *InspectionDocument // the document docGeneration last saw
+	mapShown                      *Viewer             // the viewer that holds the kept map pictures
+	docGen                        uint64              // docGeneration's number
+	fills                         [2]cellFills        // the cells' fills by fillKind
+	cancelledDrag                 bool                // consume the remainder of a cancelled press
+	textSmoothingEnabled          bool
+	textOverlay                   textOverlay
+	textLayers                    []textLayer
+	chromeWindows                 []ChromeWindow // what ChromeWindows reads: the windows the last captured chrome drew
+	chromeSettled                 chromeSettled
+	chromeParted                  chromeParted
+	labels                        labelsKeep // the map's labels as placed last
+	labelArts                     labelArts
+	edges                         edgesKeep     // what the bars and the side panels leave of the window
+	chromePool                    []*image.RGBA // pictures kept to compose on and settle into
+	chromeGen                     uint64
+	chromeStep                    chromeStep
+	chromeScratch                 []byte
+	chromeUploadedGen             uint64 // the settled text chromeImage holds
+	chromeUploadedTo              *ebiten.Image
+	textCaptured, textKept        int
+	placementKey                  string
+	placementDoc, placementView   *InspectionDocument
+	placementErr                  error
+	dragCheckKey                  string // the move dragCheck answers, on dragCheckDoc
+	dragCheckDoc                  *InspectionDocument
+	dragCheck                     map[RecordRef]bool
+	cancelRestore                 func()
+	listRestore                   func()
+	selection                     selectionState
+	mapClicks                     doubleClick
+	mapDouble, mapCtrl, rightHeld bool
+	input                         editorInputState
+	place                         placeGrid
+	relations                     relationMatrix
+	panels                        editorPanels
+	kept                          map[string]image.Point // the size each keeping list window was dragged to, by window name; outside editorChrome, so a cancelled window does not take it back
+	catalogMods                   catalogModList         // the mods the Map window's Mods block lists, read when the window opens
+	recent                        recentLists            // the last maps and mods, kept in the editor's profile
+	recentOpen                    recentOpen             // what noteRecent last saw open
+	recentList                    recentList             // the recent list's line of what went wrong
+	recentReads                   recentReads            // what the disk answered of the last maps and mods
+	props                         propertyView           // the object window's plain or technical view
+	tree                          editorTree
+	treeApart                     editorTree // the other mode's list while e.tree is this one's
+	treeOfMod                     bool       // e.tree is the Mod mode's list
+	mapKept                       *mapModeKept
+	modTopKept                    int // the first row of the mod page the Mod mode was left on
+	search                        barSearch
+	openMaps                      []*openMap            // the open maps in tab order, while a second one was opened; the shown one's entry is filled when it is left
+	shownMap                      int                   // the place of the map shown in openMaps
+	leaveQueue                    []*InspectionDocument // the maps the unsaved-changes question still asks about
+	leaveDeclined                 []InspectionEdits     // the maps it was answered to leave unsaved
+	clock                         clockState
 	editorChrome
 }
 
 func NewMapEditor(font *text.Font, maps []EditorMap, open InspectionOpener) *MapEditor {
-	e := &MapEditor{maps: maps, open: open, selected: -1, editorMode: editorMode{catalog: true}, window: image.Pt(1280, 800), textSmoothingEnabled: true,
+	e := &MapEditor{maps: maps, open: open, selected: -1, window: image.Pt(1280, 800), textSmoothingEnabled: true,
 		editorChrome: editorChrome{obj: objectEdit{record: -1, focus: -1, open: -1, cell: -1, pickField: -1}}}
 	e.font = e.face(font)
 	return e
@@ -688,10 +690,12 @@ func (e *MapEditor) showOpened(next *InspectionDocument) {
 // is newly opened and is fitted to the window. From the Mod mode the map takes
 // over what was in hand on the one left.
 func (e *MapEditor) showDoc(next *InspectionDocument, kept *openMap) {
+	panel := e.panel
 	hand := e.inHand()
 	next.Viewer.editorView = true
 	next.Viewer.wheelZoomPercent = 0
 	e.doc = next
+	e.mapClicks.cancelPair()
 	e.place.icons, e.brush.variantIcons = nil, nil
 	e.place.sack, e.place.cast = nil, castPalette{}
 	e.barSets, e.barOwner, e.mapKept = nil, "", nil
@@ -728,11 +732,12 @@ func (e *MapEditor) showDoc(next *InspectionDocument, kept *openMap) {
 		return
 	}
 	e.message = next.OpenNote
+	if _, ok := e.mapPanel(); panel && ok {
+		e.openPanel()
+	}
 	e.Fit()
 	if hand != nil {
 		e.takeHand(hand)
-	} else if _, ok := e.mapPanel(); ok {
-		e.openPanel()
 	}
 }
 
@@ -854,6 +859,15 @@ func (e *MapEditor) Pointer(in Input, now time.Time) {
 		defer l.pointer(in)()
 	}
 	defer e.dropLostPick()
+	right := in.SecondaryDown && !e.rightHeld
+	e.rightHeld = in.SecondaryDown
+	if right || in.PrimaryDown && !e.down && (in.Ctrl || in.Shift || !e.free() || e.brushActive()) {
+		e.mapClicks.cancelPair()
+	}
+	if !in.PrimaryDown {
+		e.mapClicks.release()
+		defer func() { e.mapDouble, e.mapCtrl = false, false }()
+	}
 	if !in.PrimaryDown && e.search.closeOnRelease {
 		defer e.searchLeave(false)
 	}
@@ -887,6 +901,9 @@ func (e *MapEditor) Pointer(in Input, now time.Time) {
 		in.WheelY = 0
 	}
 	if e.chromePointer(in, now) {
+		if in.PrimaryDown {
+			e.mapClicks.cancelPair()
+		}
 		e.hoverOK = false
 		if e.doc != nil {
 			e.doc.Viewer.dragging = false
@@ -914,6 +931,16 @@ func (e *MapEditor) Pointer(in Input, now time.Time) {
 	}
 	if e.brushPointer(in, p, rail) {
 		return
+	}
+	if e.free() && !e.brushActive() && !e.down && e.onCanvas(p, rail, 0) {
+		if right && !in.PrimaryDown && !in.MiddleDown && e.menu == "" {
+			e.unitClick(e.hitsAt(p), in.Ctrl, true)
+			return
+		}
+		if in.PrimaryDown && !in.Shift {
+			e.mapCtrl = in.Ctrl
+			e.mapDouble = !in.Ctrl && e.mapClicks.press(e.pointer, now)
+		}
 	}
 	if e.marqueePointer(in, p, rail) {
 		return

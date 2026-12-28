@@ -834,6 +834,11 @@ func (s *mapInspectionEdits) metadataFields() []ui.InspectionField {
 	return out
 }
 
+// needsMapChoice leaves the mission settings hidden until a map or mission is shown.
+func (s *mapInspectionEdits) needsMapChoice(row *mod.Mission, rel string) bool {
+	return s.model == nil && row == nil && rel == ""
+}
+
 // packageFields are the mod's package fields, or the start screen's with no
 // mod open.
 func (s *mapInspectionEdits) packageFields() []ui.InspectionField {
@@ -869,10 +874,18 @@ func (s *mapInspectionEdits) packageFields() []ui.InspectionField {
 		out = append(out, field)
 	}
 	out = s.modFields(out)
-	if d := s.workspace.Project; d != nil && d.chosen() == nil && s.namedMission(d.Loose) != 0 {
-		// A map only its file's name makes a mission has its head alone.
+	if d := s.workspace.Project; d != nil {
 		head := s.inspector.word(missionGroupWords[groupHead])
-		out = slices.DeleteFunc(out, func(f ui.InspectionField) bool { return f.Column == 1 && f.Group != head })
+		switch {
+		case s.needsMapChoice(d.chosen(), d.ownMap()):
+			out = slices.DeleteFunc(out, func(f ui.InspectionField) bool { return f.Column == 1 && f.Key != "source" })
+			hint := s.inspector.pageLine(ui.NoteNone, "choosemap", head, s.inspector.word("editor.why.list"))
+			hint.Column = 1
+			out = append(out, hint)
+		case d.chosen() == nil && s.namedMission(d.Loose) != 0:
+			// A map only its file's name makes a mission has its head alone.
+			out = slices.DeleteFunc(out, func(f ui.InspectionField) bool { return f.Column == 1 && f.Group != head })
+		}
 	}
 	return out
 }

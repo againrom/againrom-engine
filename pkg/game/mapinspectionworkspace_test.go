@@ -18,7 +18,39 @@ import (
 	"againrom/pkg/ui"
 )
 
+// Map editing fixtures that import a project from a map continue with the
+// first playable mission. Opening the folder itself must leave W without a map.
 func workspaceField(e *ui.MapEditor, scope string, index int, value string) error {
+	var x *MapInspector
+	if scope == "package" && index == 0 && e.Document() != nil {
+		if s, ok := e.Document().Edits.(*mapInspectionEdits); ok {
+			x = s.inspector
+		}
+	}
+	err := enterWorkspaceField(e, scope, index, value)
+	if err != nil || x == nil || x.mod == nil || e.Document() != nil || !e.ModWindowOpen() {
+		return err
+	}
+	host := x.modHost().(*mapInspectionEdits)
+	for _, m := range x.mod.missions.Missions {
+		if m.Off || m.Map == "" {
+			continue
+		}
+		if err := host.prepareWorkspace(); err != nil {
+			return err
+		}
+		if err := e.OpenModMap(mapEntryOf(host.modMaps(), m.Map) + 1); err != nil {
+			return err
+		}
+		if !e.ModWindowOpen() {
+			return e.NextModPage()
+		}
+		break
+	}
+	return nil
+}
+
+func enterWorkspaceField(e *ui.MapEditor, scope string, index int, value string) error {
 	// The first Escape may close a question over the mod's page.
 	for n := 0; n < 3 && scope != "package" && e.ModWindowOpen(); n++ {
 		_ = e.Key("escape")
@@ -401,7 +433,7 @@ func TestMapEditorWorkspaceImportsManualModAsAnOwnedCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(e.Document().SourceBytes, original) {
-		t.Fatal("initial import did not select first mission")
+		t.Fatal("explicit first mission choice did not open its map")
 	}
 	if err := workspaceField(e, "package", 9, "2"); err != nil {
 		t.Fatal(err)

@@ -66,7 +66,7 @@ func personCardBandScrolls(t *testing.T, e *MapEditor, lang string, low bool) {
 }
 
 // Each mode of the unit window takes the size its rows need: as wide as its
-// columns need, the room at most, and no tabs; the normal mode's Kind row
+// columns need, the room at most, and no tabs; the Kind row
 // shown and changeable; both every row high, or as high as the room with
 // the rows scrolled.
 func TestEditorPersonWindowTakesTheSizeItsRowsNeed(t *testing.T) {
@@ -78,7 +78,7 @@ func TestEditorPersonWindowTakesTheSizeItsRowsNeed(t *testing.T) {
 					e.props.plain = plain
 					e.Layout(size.X, size.Y)
 					s, _, ok := e.objectSpec()
-					if !ok || e.PlainView() != plain {
+					if !ok || e.PlainView() || e.UnitWindowMode() != "detailed" {
 						t.Fatal("no person window in the asked view")
 					}
 					l := layoutPopup(s, e.font, e.bodyFont())

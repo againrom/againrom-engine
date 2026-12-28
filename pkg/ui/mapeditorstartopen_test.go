@@ -27,13 +27,19 @@ func startWithServerEditor(t *testing.T, server bool) *MapEditor {
 	return e
 }
 
-// The editor started with its MCP server shows the Map window in the middle,
+// When requested the Map window opens in the middle with the server running,
 // where a start without the server shows it, and does not open the server
 // connection window by itself. The Window menu's MCP connection row opens it
 // in the top right corner of the editor window, out of the Map window; the
 // close button closes it and leaves the Map window as it was.
 func TestMapEditorStartWithTheMCPServerKeepsTheMapWindowCentred(t *testing.T) {
 	plain, server := startWithServerEditor(t, false), startWithServerEditor(t, true)
+	for _, e := range []*MapEditor{plain, server} {
+		if e.listKind() != "" {
+			t.Fatal("editor opened a list")
+		}
+		e.menuAct("catalog")
+	}
 	cat, ok := plain.listSpec()
 	if !ok || plain.listKind() != "catalog" {
 		t.Fatalf("the start without the server shows no Map window: kind %q", plain.listKind())
@@ -111,6 +117,7 @@ func startsWithModsEditor(t *testing.T, host *modListHost) *MapEditor {
 	e := NewMapEditor(panelFont(), maps, open)
 	e.SetWords(words.For("en"))
 	e.SetModHost(func() ModWindowHost { return host })
+	e.enterCatalog()
 	e.Layout(1920, 1080)
 	return e
 }

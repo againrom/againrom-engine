@@ -94,7 +94,11 @@ func TestMapEditorWindowReachesEveryField(t *testing.T) {
 						// screen the editor takes.
 						e.Layout(1920, 1080)
 					}
-					selectUnitFull(e, record, false)
+					if basicUnit {
+						e.Select(record, false)
+					} else {
+						selectUnitFull(e, record, false)
+					}
 					e.objectSpec()
 					reached := map[string]bool{}
 					for _, section := range wideSections(e) {
@@ -116,7 +120,7 @@ func TestMapEditorWindowReachesEveryField(t *testing.T) {
 					var missed []string
 					for _, f := range e.obj.fields {
 						// The window shows no facing, speaker or map
-						// keys. The unit window's normal mode reaches the
+						// keys. The unit window's small view reaches the
 						// fields it keeps and no other: the rest stand in
 						// the detailed mode.
 						if hiddenField(e.doc.Records[record], f) {

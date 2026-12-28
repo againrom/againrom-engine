@@ -27,10 +27,12 @@ func modMapsMod(t *testing.T, x *MapInspector, e *ui.MapEditor, raw []byte) stri
 		writeTestPlayInput(t, filepath.Join(dir, filepath.FromSlash(name)), raw)
 	}
 	own := filepath.Join(t.TempDir(), filepath.Base(dir))
-	for _, folder := range []string{dir, own} {
-		if err := workspaceField(e, "package", 0, folder); err != nil {
-			t.Fatal(err)
-		}
+	if err := enterWorkspaceField(e, "package", 0, dir); err != nil {
+		t.Fatal(err)
+	}
+	openFirstModMap(t, e)
+	if err := workspaceField(e, "package", 0, own); err != nil {
+		t.Fatal(err)
 	}
 	// The third row's file is taken out of the project.
 	d := e.Document().Edits.(*mapInspectionEdits).workspace.Project

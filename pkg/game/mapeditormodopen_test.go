@@ -78,8 +78,25 @@ func openInW(t *testing.T, s *mapInspectionEdits, dir string) *mapInspectionEdit
 	return d.Edits.(*mapInspectionEdits)
 }
 
-// W opens every fixture mod, whatever kinds it holds: a mod with an enabled
-// mission opens that mission's map, any other over the map in the editor.
+// openFirstModMap picks the first map in the editor after opening the mod.
+func openFirstModMap(t *testing.T, e *ui.MapEditor) {
+	t.Helper()
+	if err := e.OpenModMap(1); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// firstModMapEdits makes the same choice through the workspace host.
+func firstModMapEdits(t *testing.T, s *mapInspectionEdits) *mapInspectionEdits {
+	t.Helper()
+	d, err := s.SetWorkspaceField("package", "map", "1")
+	if err != nil || d == nil {
+		t.Fatalf("open first mod map: %v", err)
+	}
+	return d.Edits.(*mapInspectionEdits)
+}
+
+// Opening a mod leaves the first mission unselected.
 // A mod the run refuses reports the refusal in W's status line.
 func TestEditorOpensEveryFixtureMod(t *testing.T) {
 	for _, name := range fixtureMods(t) {
@@ -91,9 +108,8 @@ func TestEditorOpensEveryFixtureMod(t *testing.T) {
 				t.Fatalf("mod %+v", x.mod)
 			}
 			want := s.source
-			entry, enabled := x.mod.firstEnabled()
-			if enabled {
-				want = filepath.Join(dir, filepath.FromSlash(entry.Map))
+			if n.ModMaps().Value != 0 {
+				t.Fatal("opening a mod chose a map")
 			}
 			status := n.ModStatus()
 			if n.source != want || !status.Open || status.Packed {

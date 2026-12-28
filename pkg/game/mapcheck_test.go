@@ -237,7 +237,7 @@ func TestMapCheckWarnsOfADollTheOpenModDoesNotHave(t *testing.T) {
 	}{{"missing doll", false, true}, {"declared doll", true, false}} {
 		t.Run(c.name, func(t *testing.T) {
 			x, s := contextEditor(t)
-			n := openInW(t, s, dir(c.declared))
+			n := firstModMapEdits(t, openInW(t, s, dir(c.declared)))
 			if x.mod == nil {
 				t.Fatal("the mod did not open")
 			}

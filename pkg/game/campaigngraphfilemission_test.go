@@ -71,11 +71,10 @@ func TestEditorGraphOpensAMissionAMapFileReplaces(t *testing.T) {
 			if err := workspaceField(e, "package", 0, dir); err != nil {
 				t.Fatal(err)
 			}
+			openFirstModMap(t, e)
 			if f.x.mod == nil || f.x.mod.refusal != "" || f.x.mod.contextIssue != "" {
 				t.Fatalf("the mod is not open as the game admits it: %+v", f.x.mod)
 			}
-			// The first row's map opens with the mod, as a row of a missions
-			// file does.
 			if got := openSource(e); got != filepath.Join(dir, "10.alm") || f.x.mod.selected != "10.alm" {
 				t.Fatalf("the mod opened %q as %q", got, f.x.mod.selected)
 			}
@@ -154,6 +153,7 @@ func TestEditorGraphOfRowsAndAMapFile(t *testing.T) {
 	if err := workspaceField(e, "package", 0, dir); err != nil {
 		t.Fatal(err)
 	}
+	openFirstModMap(t, e)
 	if f.x.mod == nil || f.x.mod.refusal != "" || f.x.mod.contextIssue != "" {
 		t.Fatalf("the mod is not open as the game admits it: %+v", f.x.mod)
 	}

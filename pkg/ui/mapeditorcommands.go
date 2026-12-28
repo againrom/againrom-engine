@@ -732,7 +732,7 @@ func (e *MapEditor) setMapField(f mapField) (editorChange, error) {
 	}
 	defer e.mergeOpenMaps()
 	if e.doc == nil {
-		// With no map open, a mod that names a mission opens its map.
+		// An explicit map choice can open the first tab.
 		if next == nil {
 			return editorChange{}, err
 		}

@@ -118,8 +118,8 @@ func TestInstalledUnitRemarksFrames(t *testing.T) {
 			t.Fatalf("no %s", who)
 		}
 		e.Select(recordOf(e.Document(), "Unit", unit), true)
-		for _, mode := range []string{"detailed", "standard"} {
-			if mode == "standard" {
+		for _, mode := range []string{"summary", "detailed"} {
+			if mode == "detailed" {
 				r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlViewSwitch})
 				(&editorClicker{t: t}).click(e, r, ok, "view switch")
 			}

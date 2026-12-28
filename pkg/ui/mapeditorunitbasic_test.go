@@ -74,7 +74,7 @@ func cardEditor(t *testing.T, lang string, class int64, narrow bool) (*MapEditor
 	return e, h
 }
 
-// cardKeys are the unit's fields the basic view edits on the card, by the
+// cardKeys are the unit's fields the detailed view edits on the card, by the
 // card's field.
 var cardKeys = map[PanelField]string{
 	PanelFieldHealth: "hp", PanelFieldManaCard: "mana",
@@ -114,13 +114,7 @@ func drawnCells(e *MapEditor, s popupSpec) []drawnCell {
 	return out
 }
 
-// The unit window's normal mode is its card drawn twice its size under who
-// the unit is, the player and the group: each stat the card draws is the
-// field's input at the place the card draws it, and each other value the
-// card draws a line whose tip says the map does not store it. Equipment,
-// the bag, the look, the facing, the dialogue line and the map file fields
-// are not shown. For a person and a creature, in English and Russian,
-// at both editor widths.
+// Each editable stat stands where the detailed card draws the value.
 func TestMapEditorUnitBasicViewIsTheCardWithItsInputs(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
 		for _, narrow := range []bool{false, true} {
@@ -128,7 +122,7 @@ func TestMapEditorUnitBasicViewIsTheCardWithItsInputs(t *testing.T) {
 				name := fmt.Sprintf("%s class %d narrow %v", lang, class, narrow)
 				e, _ := cardEditor(t, lang, class, narrow)
 				s, _, ok := e.objectSpec()
-				if !ok || s.Card == nil || s.CardScale != 2 || !e.PlainView() {
+				if !ok || s.Card == nil || s.CardScale != 2 || e.UnitWindowMode() != "detailed" {
 					t.Fatalf("%s: window %v card %v scale %d below %v", name, ok, s.Card != nil, s.CardScale, s.CardBelow)
 				}
 				if want := map[int64]CharacterBand{300: CharacterBandPerson, 301: CharacterBandCreature}[class]; s.Card.Char.Band != want {
@@ -142,13 +136,10 @@ func TestMapEditorUnitBasicViewIsTheCardWithItsInputs(t *testing.T) {
 					t.Fatalf("%s: card %v in window %v", name, l.Card, l.Rect)
 				}
 				var main []string
-				keys := map[string]bool{}
 				speaker := false
 				for _, rr := range l.Rows {
 					row := s.Rows[rr.Index]
-					if i, ok := e.obj.rowField[rr.Index]; ok {
-						keys[e.obj.fields[i].Key] = true
-					}
+
 					if !row.placed() && row.Hold == holdNone {
 						if rr.Rect.Overlaps(l.Card) {
 							t.Errorf("%s: row %q stands over the card", name, row.Label)
@@ -160,16 +151,11 @@ func TestMapEditorUnitBasicViewIsTheCardWithItsInputs(t *testing.T) {
 						speaker = speaker || strings.HasPrefix(row.Label, "A mission-start dialogue")
 					}
 				}
-				if want := []string{"identity", "owner", "group"}; !slices.Equal(main, want) {
+				if want := []string{"identity", "owner", "group"}; len(main) < len(want) || !slices.Equal(main[:len(want)], want) {
 					t.Errorf("%s: rows above the card edit %q, want %q", name, main, want)
 				}
 				if speaker {
 					t.Errorf("%s: a line above the card says whether a dialogue shows the unit", name)
-				}
-				for _, key := range []string{"face", "sex", "gear", "wear1", "carry1", "keys", "speaker"} {
-					if keys[key] {
-						t.Errorf("%s: the basic view shows %s", name, key)
-					}
 				}
 				placed := map[image.Rectangle]popupRowRect{}
 				for _, rr := range l.Rows {

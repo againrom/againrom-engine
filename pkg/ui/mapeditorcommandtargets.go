@@ -298,11 +298,11 @@ func pageCopies(_ *MapEditor, page string) bool {
 	return slices.ContainsFunc(modRowPages, func(p ModRowPage) bool { return p.Name() == page && len(modRowCopies[p.Scope]) > 0 })
 }
 
-// recentTargets are the rows of one of the start page's lists, kind "map" or
+// recentTargets are the rows of a recent list, kind "map" or
 // "mod".
 func recentTargets(at, kind string) addressTarget {
 	return addressTarget{at: at, verbs: map[string]addressVerb{
-		"open": {mode: openVerb, takes: "?discard", help: "Open the entry as the start page does; discard drops unsaved changes",
+		"open": {mode: openVerb, takes: "?discard", help: "Open the entry as the recent list does; discard drops unsaved changes",
 			run: given("kind", kind, keyed("n", indexKey, body((*MapEditor).decodeRecent, (*MapEditor).commandOpenRecent)))},
 		"remove": {mode: openVerb, help: "Take the entry off the list; its file stays. Answers both lists",
 			run: given("kind", kind, keyed("n", indexKey, body((*MapEditor).decodeRecent, (*MapEditor).commandForgetRecent)))},

@@ -239,11 +239,16 @@ func recoveredCopy(err error) bool {
 // closeMaps closes every open map: the window holds the open mod alone, or
 // nothing.
 func (e *MapEditor) closeMaps() {
+	if !e.modWindowSelected() {
+		e.leave(leaveObject)
+	}
 	e.leave(leaveDrag | leavePick | leaveReport | leavePrompt | leavePanel | leaveBrush)
-	e.enterCatalog()
+	e.leave(leaveCatalog | leaveRecords)
 	e.openMaps, e.shownMap, e.leaveQueue, e.doc = nil, 0, nil, nil
 	e.cancelRestore, e.listRestore = nil, nil
 	e.saveStatus = saveNotice{}
+	e.message, e.selected = "", -1
+	e.clearSelection()
 }
 
 // keepOneHome closes the maps that are no maps of the open mod after a

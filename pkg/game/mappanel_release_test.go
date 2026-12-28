@@ -202,9 +202,7 @@ func TestReleaseMapPanelLinesOfInstalledMaps(t *testing.T) {
 		if err := e.Open(key); err != nil {
 			t.Fatal(err)
 		}
-		if !e.PanelOpen() {
-			t.Fatalf("%s: the Map panel did not open first", key)
-		}
+		showMapPanel(t, e)
 		m, err := alm.Open(e.Document().SourceBytes)
 		if err != nil {
 			t.Fatal(err)
@@ -282,9 +280,7 @@ func TestReleaseMapPanelSaveIntoModWithBothWarningsWritesTheMap(t *testing.T) {
 			}
 		}
 	}
-	if !e.PanelOpen() {
-		t.Fatal("the Map panel is not open after the save")
-	}
+	showMapPanel(t, e)
 	bothNamed("the Map panel", strings.Join(e.PanelLines(), "\n"))
 	if err := e.Key("report"); err != nil {
 		t.Fatal(err)
@@ -340,8 +336,12 @@ func TestReleaseMapPanelFrames(t *testing.T) {
 			loose = key
 		}
 	}
-	shot(opened(campaign), "panel-campaign")
+	first := opened(campaign)
+	shot(first, "opened-map")
+	showMapPanel(t, first)
+	shot(first, "panel-campaign")
 	e := opened(loose)
+	showMapPanel(t, e)
 	shot(e, "panel-loose")
 	_ = e.Key("testplay")
 	if e.NoticeOpen() {

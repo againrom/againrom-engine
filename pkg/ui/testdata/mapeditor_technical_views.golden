@@ -40,7 +40,7 @@ title "Unit #0"
 2 "Add carried item" "0" [] ""
 3 "Carried item 1" "0x0102: Mace" [] ""
 tabs [] active 0 columns 2
-buttons ["Apply" "Cancel" "Reset overrides" "Compact"]
+buttons ["Apply" "Cancel" "Reset overrides"]
 == en Unit section 1
 title "Unit #0"
 1 "Identity and look" "" [] ""
@@ -83,7 +83,7 @@ title "Unit #0"
 2 "Add carried item" "0" [] ""
 3 "Carried item 1" "0x0102: Mace" [] ""
 tabs [] active 0 columns 2
-buttons ["Apply" "Cancel" "Reset overrides" "Compact"]
+buttons ["Apply" "Cancel" "Reset overrides"]
 == en Unit section 2
 title "Unit #0"
 1 "Identity and look" "" [] ""
@@ -126,7 +126,7 @@ title "Unit #0"
 2 "Add carried item" "0" [] ""
 3 "Carried item 1" "0x0102: Mace" [] ""
 tabs [] active 0 columns 2
-buttons ["Apply" "Cancel" "Reset overrides" "Compact"]
+buttons ["Apply" "Cancel" "Reset overrides"]
 == en Unit section 3
 title "Unit #0"
 1 "Identity and look" "" [] ""
@@ -169,7 +169,7 @@ title "Unit #0"
 2 "Add carried item" "0" [] ""
 3 "Carried item 1" "0x0102: Mace" [] ""
 tabs [] active 0 columns 2
-buttons ["Apply" "Cancel" "Reset overrides" "Compact"]
+buttons ["Apply" "Cancel" "Reset overrides"]
 == en Structure section 0
 title "Structure #0"
 4 "Cell" "20,20  2x2" [] ""
@@ -244,7 +244,7 @@ title "Unit #0"
 2 "Add carried item" "0" [] ""
 3 "Carried item 1" "0x0102: Mace" [] ""
 tabs [] active 0 columns 2
-buttons ["Применить" "Отмена" "Сброс параметров" "Кратко"]
+buttons ["Применить" "Отмена" "Сброс параметров"]
 == ru Unit section 1
 title "Unit #0"
 1 "Персонаж и облик" "" [] ""
@@ -287,7 +287,7 @@ title "Unit #0"
 2 "Add carried item" "0" [] ""
 3 "Carried item 1" "0x0102: Mace" [] ""
 tabs [] active 0 columns 2
-buttons ["Применить" "Отмена" "Сброс параметров" "Кратко"]
+buttons ["Применить" "Отмена" "Сброс параметров"]
 == ru Unit section 2
 title "Unit #0"
 1 "Персонаж и облик" "" [] ""
@@ -330,7 +330,7 @@ title "Unit #0"
 2 "Add carried item" "0" [] ""
 3 "Carried item 1" "0x0102: Mace" [] ""
 tabs [] active 0 columns 2
-buttons ["Применить" "Отмена" "Сброс параметров" "Кратко"]
+buttons ["Применить" "Отмена" "Сброс параметров"]
 == ru Unit section 3
 title "Unit #0"
 1 "Персонаж и облик" "" [] ""
@@ -373,7 +373,7 @@ title "Unit #0"
 2 "Add carried item" "0" [] ""
 3 "Carried item 1" "0x0102: Mace" [] ""
 tabs [] active 0 columns 2
-buttons ["Применить" "Отмена" "Сброс параметров" "Кратко"]
+buttons ["Применить" "Отмена" "Сброс параметров"]
 == ru Structure section 0
 title "Structure #0"
 4 "Клетка" "20,20  2x2" [] ""

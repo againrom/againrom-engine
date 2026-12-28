@@ -41,7 +41,7 @@ func motionWindow(t *testing.T, s *mapInspectionEdits, lang string, plain, treeO
 	}
 	at := slices.IndexFunc(doc.Records, func(r ui.InspectionRecord) bool { return r.Kind == ui.KindUnit })
 	selectUnitFull(t, e, at, false)
-	if e.PlainView() != plain {
+	if e.UnitWindowMode() != "detailed" {
 		t.Fatalf("plain %v, want %v", e.PlainView(), plain)
 	}
 	if r, ok := e.PopupRect(); !ok || !r.In(image.Rect(0, 0, 1920, 1080)) || e.MapRect().Max.X != 1920 {
@@ -232,7 +232,7 @@ func TestEditorUnitSpeedSightFacingInBothViews(t *testing.T) {
 					if plain {
 						places := e.UnitFieldPlaces()
 						if places["speed"] != "card" || places["sight"] != "card" || places["facing"] != "identity" {
-							t.Fatalf("normal mode places speed %q sight %q facing %q", places["speed"], places["sight"], places["facing"])
+							t.Fatalf("detailed mode places speed %q sight %q facing %q", places["speed"], places["sight"], places["facing"])
 						}
 					}
 					typeField(t, e, c, "speed", 37)

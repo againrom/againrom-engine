@@ -373,6 +373,9 @@ func (s *mapInspectionEdits) setShownMap(key, value string) (*ui.InspectionDocum
 	if at >= 0 {
 		row = &d.Missions[at]
 	}
+	if s.needsMapChoice(row, rel) && (missionFieldKey(key) || key == mapPlayKey || key == mapPlayAfterKey || key == mapPlayInsteadKey || key == mapAnotherKey) {
+		return nil, true, wordErr("editor.mod.nomap")
+	}
 	write := func(fields ...ui.ModField) (*ui.InspectionDocument, bool, error) {
 		next, err := s.WriteModMission(shownID(*row), fields)
 		return next, true, err

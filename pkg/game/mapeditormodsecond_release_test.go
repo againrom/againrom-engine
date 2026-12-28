@@ -125,8 +125,9 @@ func TestReleaseSecondGameModListsTheInstallMissions(t *testing.T) {
 	dir := scratchInstallMod(t, x, true)
 	writeFileAll(t, filepath.Join(dir, "maps", "en", "spare.alm"), synth.ALM(synth.ALMOptions{Width: 8, Height: 8, Name: "spare"}))
 	e := openInstallMod(t, x, dir)
+	openFirstModMap(t, e)
 	if e.Document() == nil {
-		t.Fatal("the mission mod opened no map")
+		t.Fatal("the chosen map did not open")
 	}
 	s := e.Document().Edits.(*mapInspectionEdits)
 	actions, ok := s.ModMapActions()

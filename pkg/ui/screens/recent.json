@@ -1,0 +1,62 @@
+{
+  "window": "recent",
+  "title": "editor.start.map.last",
+  "width": 1050,
+  "labelWidth": 170,
+  "columns": 1,
+  "rows": [
+    {
+      "each": "notices",
+      "rows": [
+        {
+          "kind": "text",
+          "labelBind": "text",
+          "ink": "warning"
+        }
+      ]
+    },
+    {
+      "each": "entries",
+      "rows": [
+        {
+          "kind": "link",
+          "labelBind": "name",
+          "value": "home",
+          "buttons": [
+            {
+              "word": "editor.start.forget",
+              "act": "forget",
+              "when": "gone"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "text",
+      "when": "empty",
+      "label": "editor.start.none"
+    }
+  ],
+  "sample": {
+    "lists": {
+      "entries": [
+        {
+          "words": {
+            "home": "editor.start.home.game",
+            "name": "editor.start.map.last"
+          }
+        },
+        {
+          "words": {
+            "home": "editor.start.none",
+            "name": "editor.start.mod.last"
+          },
+          "flags": [
+            "gone"
+          ]
+        }
+      ]
+    }
+  }
+}

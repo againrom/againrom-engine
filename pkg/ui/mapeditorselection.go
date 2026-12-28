@@ -163,9 +163,7 @@ func (e *MapEditor) clearSelection() {
 	e.noteSelection("", nil)
 }
 
-// setSelection makes refs the group and selects its first record. The
-// record's panel stays closed while a group is selected, so the map shows the
-// group.
+// setSelection selects the first record in document order and keeps the full group.
 func (e *MapEditor) setSelection(refs []RecordRef) {
 	if !e.draftMayLeave() {
 		return
@@ -177,14 +175,20 @@ func (e *MapEditor) setSelection(refs []RecordRef) {
 			break
 		}
 	}
-	if first >= 0 {
-		e.Select(first, false)
-	} else {
+	e.selectOnMap(first, slices.Clone(refs))
+}
+
+// selectOnMap keeps unit properties closed when a map gesture selects a record.
+// Lists and the tree open properties through Select directly.
+func (e *MapEditor) selectOnMap(index int, refs []RecordRef) {
+	if index < 0 {
 		e.selected = -1
+	} else if !e.Select(index, false) {
+		return
 	}
-	e.replaceGroup(slices.Clone(refs))
+	e.replaceGroup(refs)
 	e.selection.hidden = false
-	e.objectHidden = len(refs) > 1
+	e.objectHidden = len(refs) > 1 || e.selected >= 0 && e.doc.Records[e.selected].Kind == KindUnit
 }
 
 // selectionCell is the map cell under frame point p, clamped into the map.
@@ -229,6 +233,7 @@ func (e *MapEditor) marqueePointer(in Input, p image.Point, rail int) bool {
 		e.selection.marquee = nil
 		switch {
 		case m.box && m.moved:
+			e.mapClicks.cancelPair()
 			e.selectCellsOf(m.from, m.to, e.boxKinds())
 			e.selection.box = cellBox(m.from, m.to)
 		case m.box:
@@ -332,12 +337,7 @@ func (e *MapEditor) toggleAt(p image.Point) {
 	}
 	e.noteSelection("", nil)
 	if slices.Contains(refs, ref) {
-		if !e.Select(hit, false) {
-			return
-		}
-		e.replaceGroup(refs)
-		e.selection.hidden = false
-		e.objectHidden = len(refs) > 1
+		e.selectOnMap(hit, refs)
 		return
 	}
 	e.setSelection(refs)

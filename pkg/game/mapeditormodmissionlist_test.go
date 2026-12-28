@@ -39,6 +39,7 @@ func sevenMissionMod(t *testing.T, entry string) (*testPlayFixture, *ui.MapEdito
 	if err := workspaceField(e, "package", 0, dir); err != nil {
 		t.Fatal(err)
 	}
+	openFirstModMap(t, e)
 	return f, e, dir
 }
 

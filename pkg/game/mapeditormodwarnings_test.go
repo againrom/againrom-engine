@@ -31,7 +31,7 @@ func TestModRefusalKeepsItsWordsWhenTheLogChanges(t *testing.T) {
 // caused it is removed.
 func TestModWarningsAreWordsAndLeaveWithTheirCause(t *testing.T) {
 	_, s := contextEditor(t)
-	n := openInW(t, s, copyFixture(t, "reniesta"))
+	n := firstModMapEdits(t, openInW(t, s, copyFixture(t, "reniesta")))
 	warned := n.ModStatus().Warnings
 	if len(warned) == 0 {
 		t.Fatal("the mission's map has no start point and the status does not say so")

@@ -27,7 +27,7 @@ func (s popupSide) corner(size image.Point, room image.Rectangle) image.Point {
 
 // popupOnMap reports that popup id's window works on the map shown under it:
 // a palette or a record's window. The pages of the mod, the lists of maps and
-// the start page are about no place of the map.
+// the recent list are about no place of the map.
 func (e *MapEditor) popupOnMap(id editorPopupID) bool {
 	if e.doc == nil || e.catalog || e.windowRules().scope != nil {
 		return false

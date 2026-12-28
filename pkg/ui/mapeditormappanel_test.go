@@ -121,6 +121,10 @@ func mapPanelEditor(t *testing.T, p *mapPanelEdits, maps []EditorMap) (*MapEdito
 	if err := e.Open("scenario/10.alm"); err != nil {
 		t.Fatal(err)
 	}
+	if e.PanelOpen() {
+		t.Fatal("opening the map opened the panel")
+	}
+	e.openPanel()
 	return e, opened
 }
 
@@ -266,9 +270,9 @@ func TestMapPanelModeWords(t *testing.T) {
 	}
 }
 
-// The panel opens first with each map, Esc and its close button close it, and
+// The Map entry opens the panel, Esc and its close button close it, and
 // the Map entry brings it back over a records list (owner item 1).
-func TestMapPanelOpensFirstAndFromTheMapMenu(t *testing.T) {
+func TestMapPanelOpensFromTheMapMenu(t *testing.T) {
 	e, _ := mapPanelEditor(t, &mapPanelEdits{facts: playable()}, nil)
 	_ = e.Key("escape")
 	if e.PanelOpen() {
@@ -278,6 +282,9 @@ func TestMapPanelOpensFirstAndFromTheMapMenu(t *testing.T) {
 	chromeClick(e, barPoint(t, e, "panel"))
 	if !e.PanelOpen() || e.listShown {
 		t.Fatalf("the Map menu did not bring the panel back: %q", e.listKind())
+	}
+	if err := e.Open("scenario/12.alm"); err != nil || !e.PanelOpen() {
+		t.Fatalf("the open panel closed on map change: %v", err)
 	}
 	items := e.menuItems("file")
 	if slices.ContainsFunc(items, func(it menuItem) bool { return it.key == "panel" }) {
@@ -290,8 +297,8 @@ func TestMapPanelOpensFirstAndFromTheMapMenu(t *testing.T) {
 	if e.PanelOpen() {
 		t.Fatal("the close button did not close the panel")
 	}
-	if err := e.Open("scenario/11.alm"); err != nil || !e.PanelOpen() {
-		t.Fatalf("the panel did not open with the next map: %v", err)
+	if err := e.Open("scenario/11.alm"); err != nil || e.PanelOpen() {
+		t.Fatalf("the closed panel opened with the next map: %v", err)
 	}
 	// A host without the panel's facts opens no panel.
 	r := reportEditor(t, &reportEdits{})

@@ -14,8 +14,7 @@ import (
 // it. The basic view (the profile's "plain") shows fields, built by the same
 // row builder, in the order and the blocks of the record kind's plain table,
 // under plain words; a field the table leaves out stands in the detailed view
-// only. A unit's window has no plain table: its normal mode is its detailed
-// one with parts left out. The switch changes what shows, never a value: both
+// only. A unit has a separate choice of small and detailed views. Both
 // views edit the one draft and Apply writes it through applyObject.
 
 // plainShow is how the plain view presents a table row.
@@ -270,9 +269,7 @@ func (e *MapEditor) unitWindowShown() bool {
 	return ok && kind == KindUnit && e.nativeUnitWindow()
 }
 
-// switchView turns the object window to the other view and keeps the
-// choice in the editor profile; the unit window's summary mode turns to the
-// mode the profile chose. The draft stays as typed.
+// switchView keeps the draft and saves the view choice only for non-unit records.
 func (e *MapEditor) switchView() {
 	unit := e.unitWindowShown()
 	if unit {
@@ -282,26 +279,12 @@ func (e *MapEditor) switchView() {
 	}
 	e.obj.open, e.obj.focus = -1, -1
 	e.objectTop = 0
-	if unit && e.unitSummaryOpen {
-		e.unitSummaryOpen = false
+	if unit {
+		e.unitSummaryOpen = !e.unitSummaryOpen
 		return
 	}
 	e.props.plain = !e.props.plain
 	e.savePanels()
-}
-
-// unitSummaryBack returns a full unit window to its small mode, keeping the
-// window where it stands. The draft stays as typed.
-func (e *MapEditor) unitSummaryBack() {
-	if !e.unitWindowShown() || e.unitSummaryOpen {
-		return
-	}
-	if s, _, ok := e.objectSpec(); ok {
-		e.holdPopup(popObject, layoutPopup(s, e.font, e.bodyFont()).Rect.Min)
-	}
-	e.obj.open, e.obj.focus = -1, -1
-	e.objectTop = 0
-	e.unitSummaryOpen = true
 }
 
 // viewSwitchButton puts the offered view switch at the left end of the
@@ -323,15 +306,13 @@ func (e *MapEditor) controlViewSwitchRect() (image.Rectangle, bool) {
 	return layoutPopup(s, e.font, e.bodyFont()).SwitchButton, true
 }
 
-// PlainView reports that the object window shows its plain view, or the
-// unit window its normal mode. It loads the shown record's fields, which
-// name the unit window, and builds no window.
+// PlainView reports whether the record uses its basic field table.
 func (e *MapEditor) PlainView() bool {
 	if _, ok := e.ownWindow(); ok {
 		e.loadObject()
 	}
 	_, ok := e.plainTable()
-	return ok || e.unitWindowShown() && e.unitModeShown().name == unitModes[unitModeNormal].name
+	return ok
 }
 
 // viewOffered reports that the shown record's window offers the view

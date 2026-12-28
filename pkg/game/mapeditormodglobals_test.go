@@ -123,7 +123,8 @@ func openMillGlobals(t *testing.T, lang string) (*MapInspector, *mapInspectionEd
 		t.Fatalf("open the mill: %v", err)
 	}
 	own := filepath.Join(t.TempDir(), filepath.Base(dir))
-	doc, err = doc.Edits.(*mapInspectionEdits).SetWorkspaceField("package", "folder", own)
+	mill := firstModMapEdits(t, doc.Edits.(*mapInspectionEdits))
+	doc, err = mill.SetWorkspaceField("package", "folder", own)
 	if err != nil || doc == nil {
 		t.Fatalf("copy the mill: %v", err)
 	}

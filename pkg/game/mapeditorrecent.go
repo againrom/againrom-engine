@@ -13,7 +13,7 @@ import (
 	"againrom/pkg/ui"
 )
 
-// The host's side of the last maps and mods of the start page. The profile
+// The host's side of the last maps and mods in File. The profile
 // keeps the lists (ui.RecentEntry); where an entry belongs is read from the
 // disk each time, by the folder it lies in.
 

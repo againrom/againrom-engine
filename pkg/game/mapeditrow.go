@@ -326,7 +326,7 @@ var editRows = map[alm.Format]*editRow{
 		unitParts:    []unitFieldPart{unitRecordFields, unitName, unitBag},
 		refusal:      "editor.map.secondtool", undecoded: "editor.map.secondundecoded",
 		unstated: "editor.map.secondunstated",
-		// The record of a unit holds no facing, that of a player no control
+		// Placement leaves facing random. A player has no control
 		// word a claim reads; a type-9 record takes the steps its field table
 		// names.
 		newSteps: map[string]bool{"name": true, "colour": true, "once": true, "identity": true, "owner": true, "group": true, "kind": true, "placement": true, "item": true, "template": true, "spell": true, "link": true, "power": true, "range": true},
@@ -378,7 +378,7 @@ var editRows = map[alm.Format]*editRow{
 			reflect.TypeFor[ui.InspectionPlacementPreview](), reflect.TypeFor[ui.InspectionSaveNote](),
 			reflect.TypeFor[ui.InspectionMapSet](), reflect.TypeFor[ui.InspectionModSave](), reflect.TypeFor[ui.InspectionModSaveWithout](),
 			reflect.TypeFor[ui.InspectionModMaps](), reflect.TypeFor[ui.InspectionModMapActions](),
-			reflect.TypeFor[ui.InspectionModList](),
+			reflect.TypeFor[ui.InspectionModList](), reflect.TypeFor[ui.InspectionModContents](),
 			reflect.TypeFor[ui.ModWindowHost](), reflect.TypeFor[ui.ModStatusProvider](), reflect.TypeFor[ui.ModCampaignGraph](),
 			reflect.TypeFor[ui.InspectionVariableLabels](),
 			// The Mod window's missions, texts, pages, handouts, import and diff.

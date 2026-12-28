@@ -38,7 +38,7 @@ func editorWithOtherGame(t *testing.T) (*MapInspector, *mapInspectionEdits, stri
 	dir := writeEditorMod(t, t.TempDir(), editorModMissions)
 	writeTestPlayInput(t, filepath.Join(dir, "mission", "en", "map.alm"), raw)
 	writeTestPlayInput(t, filepath.Join(dir, "mission", "en", "text", "event01.txt"), []byte("Page one"))
-	s = openInW(t, s, dir)
+	s = firstModMapEdits(t, openInW(t, s, dir))
 	x.statics = &terrain.StaticSet{}
 	root := otherGameRoot(t, 1, color.RGBA{R: 0x80, B: 0x80, A: 0xff})
 	x.testPlay.Installs = func() []string { return []string{root} }

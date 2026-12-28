@@ -134,7 +134,7 @@ func TestReleaseEditorInteractionFrames(t *testing.T) {
 	if r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPromptButton, N: 2}); ok {
 		trigClick(t, e, r, true, "Cancel")
 	}
-	e.Select(recordOf(e.Document(), "Unit", 0), false)
+	selectUnitFull(t, e, recordOf(e.Document(), "Unit", 0), false)
 	write("unit-fields-card")
 	e.ScrollDetails(6)
 	write("unit-overrides-card")

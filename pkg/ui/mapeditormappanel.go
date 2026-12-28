@@ -322,9 +322,9 @@ func (e *MapEditor) PanelLines() []string {
 }
 
 // controlPanelRowRect is the rectangle of row n of the Map panel or of the
-// start page, or with k above 0 of the row's button k.
+// recent list, or with k above 0 of the row's button k.
 func (e *MapEditor) controlPanelRowRect(n, k int) (image.Rectangle, bool) {
-	if !e.PanelOpen() && !e.StartPageOpen() {
+	if !e.PanelOpen() && !e.RecentListOpen() {
 		return image.Rectangle{}, false
 	}
 	s, _ := e.listSpec()

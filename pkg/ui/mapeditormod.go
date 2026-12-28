@@ -181,8 +181,7 @@ func (e *MapEditor) openModRow(n int) {
 // openMod opens the mod at path through the mod window's open command: the
 // mod window stands first, so the command runs with no map open, then the
 // folder-open route takes the path: unsaved changes of an open mod ask the
-// leave question, and the mod's first mission's map opens as it does from the
-// mod window. A refusal shows in the message and leaves the window open.
+// leave question. A refusal shows in the message.
 func (e *MapEditor) openMod(path string) error {
 	e.catalogMods.held = false
 	if !e.ModWindowOpen() {

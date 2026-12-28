@@ -427,6 +427,10 @@ func TestMapEditorTreeChoiceIsAMapClick(t *testing.T) {
 	clickTreeRow(t, byTree, treeRowOf(byTree, 0))
 	byMap.Fit()
 	modesClick(byMap, byMap.CellPoint(image.Pt(10, 10)))
+	if _, _, shown := byMap.objectSpec(); shown || byMap.selected != 0 {
+		t.Fatal("single unit click must select only")
+	}
+	modesClick(byMap, byMap.CellPoint(image.Pt(10, 10)))
 	if byTree.selected != 0 || byMap.selected != 0 {
 		t.Fatalf("tree selects %d, map click %d", byTree.selected, byMap.selected)
 	}

@@ -197,6 +197,28 @@ const rom2RewardMarkBit = 8
 // definition id, so only the second game's placement asks.
 func (u Unit) RewardMarkROM2() bool { return u.DefID&rom2RewardMarkBit != 0 }
 
+// DIV-4482. The low byte keeps the installed value (R2-ASSET-313).
+const secondFacingTag uint32 = 0x41520000
+
+// SecondFacing reads an authored direction or returns zero for a random draw.
+func SecondFacing(word uint32) uint8 {
+	if dir := uint8(word >> 8); word>>16 == secondFacingTag>>16 && dir > 0 && dir <= FacingDirections {
+		return dir
+	}
+	return 0
+}
+
+// WithSecondFacing preserves the low byte and refuses unknown upper data.
+func WithSecondFacing(word uint32, dir uint8) (uint32, bool) {
+	if dir > FacingDirections || word > 255 && SecondFacing(word) == 0 {
+		return word, false
+	}
+	if dir == 0 {
+		return word & 255, true
+	}
+	return secondFacingTag | uint32(dir)<<8 | word&255, true
+}
+
 func (m *Map) decodeUnitsROM2(p []byte) error {
 	n := int(m.Meta.Count6)
 	if uint64(len(p)) != uint64(rom2UnitSize)*uint64(m.Meta.Count6) {
@@ -213,7 +235,7 @@ func (m *Map) decodeUnitsROM2(p []byte) error {
 			hp, most = -1, -1
 		}
 		units[i] = Unit{
-			Tail:         UnitTail{HealthMax: uint16(max(most, 0))},
+			Tail:         UnitTail{HealthMax: uint16(max(most, 0)), Facing: SecondFacing(le.Uint32(rec[SecondUnitField20:]))},
 			X:            le.Uint32(rec[0x00:]),
 			Y:            le.Uint32(rec[0x04:]),
 			ClassID:      int16(le.Uint16(rec[0x08:])),

@@ -78,6 +78,10 @@ func init() {
 	toolButtons = []toolButton{
 		{key: "new", word: "editor.menu.new", kind: toolAction, menu: "file"},
 		{key: "open", word: "editor.menu.open", kind: toolAction, menu: "file"},
+		{key: "newmod", word: "editor.start.mod.new", kind: toolAction, menu: "file"},
+		{key: "openmod", word: "editor.start.mod.open", kind: toolAction, menu: "file"},
+		{key: "recentmaps", word: "editor.start.map.last", kind: toolAction, menu: "file"},
+		{key: "recentmods", word: "editor.start.mod.last", kind: toolAction, menu: "file"},
 		{key: "saveas", word: "editor.menu.save", keyRow: "saveas", kind: toolAction, off: noEdit, menu: "file"},
 		{key: "savemod", word: "editor.menu.savemod", keyRow: "savemod", kind: toolAction, off: func(e *MapEditor) bool { return e.homeMod() == "" }, menu: "file"},
 		{key: "saveto", word: "editor.menu.saveas", keyRow: "saveto", kind: toolAction, off: noEdit, menu: "file"},
@@ -90,7 +94,6 @@ func init() {
 		{key: "redo", word: "editor.bar.redo", keyRow: "redo", kind: toolAction, off: func(e *MapEditor) bool { return !e.canStep(true) }, menu: "file"},
 		{key: searchKey, word: "editor.bar.search", kind: toolAction, off: noMap, menu: "file"},
 		{key: "records", word: "editor.view.records", kind: toolAction, off: noMap, menu: "file"},
-		{key: startPageKey, word: "editor.menu.startpage", kind: toolAction, menu: "file"},
 		{key: closeMapKey, word: "editor.menu.closemap", keyRow: closeMapKey, kind: toolAction, off: noMap, menu: "file"},
 		{key: "close", word: "editor.menu.exit", ruleBefore: true, kind: toolAction, menu: "file"},
 		{key: "select", icon: &iconSelect, word: "editor.tool.select", kind: toolPick, cell: image.Pt(1, 0), off: noMap, menu: "tools"},

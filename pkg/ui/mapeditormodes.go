@@ -36,7 +36,7 @@ func (e *MapEditor) inOpenMod() bool {
 // modModeKeys are the keys and the menu rows that act in the Mod mode beside
 // the mod window's own: the rest act on the map, which waits unseen.
 var modModeKeys = map[string]bool{
-	"new": true, "open": true, "saveas": true, "savemod": true, "saveto": true, startPageKey: true, "catalog": true, "testplay": true, "close": true,
+	"new": true, "open": true, "saveas": true, "savemod": true, "saveto": true, "recentmaps": true, "recentmods": true, "newmod": true, "openmod": true, "catalog": true, "testplay": true, "close": true,
 	closeMapKey: true, "mcp": true, mcpConnectionKey: true, "help": true, "package": true, modeKey: true, "nextmap": true, "prevmap": true, "undo": true, "redo": true,
 	"objectspanel": true, "reportpanel": true, textsInsideKey: true,
 }
