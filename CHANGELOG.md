@@ -65,6 +65,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The editor's World map now follows the starting hero's class and sex. When routes differ, it lists each route by hero and previews the first one.
 - [BASE] Copying maps between mods brings along speakers named in messages and asks before replacing a different portrait. The editor keeps commas and spaces in setting choices and labels new campaign missions correctly.
 - [BASE] `savtool set` writes only to a new file and refuses numbers that do not fit.
+- [BASE] The list of differences from the original games now explains why loose mission files and text tables beside the game are ignored.
 
 ## 0.182.0
 
