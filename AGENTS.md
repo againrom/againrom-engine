@@ -135,7 +135,8 @@ settings turn off automatic commit and pull-request attribution.
    focused tests, `scripts/check-fast.sh` (gofmt, the asset scan, and every
    package compiled with its fast set: the ordinary tests faster than the
    limit, fastest first within the package's time budget, and every test the
-   last full run did not time; bounded at 60 seconds) and any checks the task
+   last full run did not time; bounded at 60 seconds), beside it
+   `go test -trimpath ./internal/archtest`, which that gate leaves out, and any checks the task
    names. Also once, beside it: `scripts/check-touched.sh <base>` with
    `AGAINROM_ASSETS` set to a lawful install (any language). It runs the
    ordinary and release tests the change can reach, within 180 seconds, and

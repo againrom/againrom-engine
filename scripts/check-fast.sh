@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # check-fast.sh — the small gate, bounded at 60 seconds (owner): gofmt, the
 # asset scan and the fast set of ordinary tests; `go test` compiles every
-# package, one without tests too. A lane runs it before each commit; a landing
+# package, one without tests too. internal/archtest alone is left out: it reads
+# the whole module for 40 s or more, so it runs whole beside this gate. A lane
+# runs it before each commit; a landing
 # that cuts no release runs it on the merge. The full set (every ordinary test,
 # the release tests on both installs, the mission scenarios and the save
 # acceptance) runs at a release.
@@ -236,7 +238,7 @@ lint() {
 }
 lint &
 lintpid=$!
-others=$(go list ./... | grep -vx -e "$game" -e "$ui") || others=
+others=$(go list ./... | grep -vx -e "$game" -e "$ui" -e "$module/internal/archtest") || others=
 
 if [ -n "$others" ]; then
 	# shellcheck disable=SC2086 # one argument per package
