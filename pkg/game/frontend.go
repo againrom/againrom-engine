@@ -1032,6 +1032,7 @@ func (f *FrontEnd) App(title string) *ui.App {
 	a.SetCheatCommands(f.chatCommand, f.debugLetter)
 	a.SetCheatPrivilege(f.cheatsUnlocked)
 	a.SetChatNames(f.chatNames)
+	f.Options.words = f.Words.Engine
 	tooltipDelay, _ := f.Options.TooltipDelay()
 	a.SetTooltipDelayPreference(tooltipDelay, f.Options.SetTooltipDelay)
 	a.SetTooltipFont(f.tipFont())

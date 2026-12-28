@@ -135,17 +135,13 @@ func deleteNamedSaveSet(dir saveDirectoryIdentity, targets []namedSaveTarget, fe
 	}
 	rows := make([]hostfile.File, len(targets))
 	for i, target := range targets {
-		rows[i] = hostfile.File{Path: target.path, Remove: true, Prior: target.old}
+		rows[i] = hostfile.File{Path: target.path, Remove: true, Prior: target.old, Was: target.was()}
 	}
 	_, err := hostfile.Commit(hostfile.Set{
-		Files: rows, Dir: dir.path, Temp: namedSaveStage, Sync: true, Ops: files,
-		Check: func(step hostfile.Step, i int) error {
-			if err := checkDirectory(); err != nil || step != hostfile.StepPublish {
-				return err
-			}
-			return checkNamedSaveTarget(targets[i])
-		},
-		Words: hostfile.Words{Restore: "restore %s from %s: %w", RestoreNoCommit: "restore did not commit"},
+		Files: rows, Dir: dir.path, DirInfo: dir.info, Temp: namedSaveStage, Sync: true, Ops: files,
+		Check:   func(hostfile.Step, int) error { return checkDirectory() },
+		Changed: func(i int) error { return changedNamedSave(targets[i]) },
+		Words:   hostfile.Words{Restore: "restore %s from %s: %w", RestoreNoCommit: "restore did not commit"},
 	})
 	return err
 }

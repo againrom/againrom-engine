@@ -325,19 +325,26 @@ func (x *MapInspector) noteDisk(path string, b []byte) {
 	}
 }
 
+// readHere reports that b is what the editor last read or wrote at path.
+func (x *MapInspector) readHere(path string, b []byte) bool {
+	_, key, ok := diskKey(path)
+	sum, known := x.disk[key]
+	return ok && known && sum == sha256.Sum256(b)
+}
+
 // keepLooseFile is keepDiskFiles for a map file outside the open mod that is
-// about to take b.
-func (x *MapInspector) keepLooseFile(path string, b []byte, baseline ...[]byte) (map[string]string, func(), error) {
+// about to take b. was is the file it has seen there, nil when it did not look.
+func (x *MapInspector) keepLooseFile(path string, b []byte, baseline ...[]byte) (copies map[string]string, was *hostfile.State, drop func(), err error) {
 	none := func() {}
 	abs, key, ok := diskKey(path)
 	if !ok || x.mod != nil && x.mod.pathIn(abs) != "" {
-		return nil, none, nil
+		return nil, nil, none, nil
 	}
 	prior, known := x.disk[key]
 	if len(baseline) != 0 {
 		prior, known = sha256.Sum256(baseline[0]), baseline[0] != nil
 	} else if !known {
-		return nil, none, nil
+		return nil, nil, none, nil
 	}
 	name := filepath.Base(abs)
 	// A loose save replaces its file even when this map still matches the
@@ -346,5 +353,7 @@ func (x *MapInspector) keepLooseFile(path string, b []byte, baseline ...[]byte) 
 	if known {
 		m.snapshot[namefold.ModTree(name)] = prior
 	}
-	return m.keepDiskFiles(map[string][]byte{name: b}, false)
+	copies, drop, err = m.keepDiskFiles(map[string][]byte{name: b}, false)
+	sum, held := m.snapshot[namefold.ModTree(name)]
+	return copies, &hostfile.State{Present: held, Sum: sum}, drop, err
 }

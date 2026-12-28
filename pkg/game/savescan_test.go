@@ -2,10 +2,12 @@ package game
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"sort"
 	"strings"
 	"testing"
@@ -13,6 +15,7 @@ import (
 
 	"againrom/pkg/base"
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/hostfile"
 	"againrom/pkg/savename"
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
@@ -239,7 +242,10 @@ func TestLoadPageKeepsStoredLabelsWithoutAMangleSecondListing(t *testing.T) {
 
 // A save that lost its end has a row in the list of the game its first bytes
 // name, by its label or, cut before the label, by its file name. One whose
-// state store declares more bytes than the file holds does not open.
+// state store declares more bytes than the file holds does not open. One that
+// another program holds closed keeps a row, by its file name and the words that
+// it cannot be read now, and LOAD says who has it. So does a recovery copy,
+// behind the saves, but not the file a save of this program is writing.
 func TestDamagedSaveHasARow(t *testing.T) {
 	// A store header of five nodes with none behind it.
 	cut := append(labelledSave(3, "Cut"), make([]byte, 20)...)
@@ -267,6 +273,61 @@ func TestDamagedSaveHasARow(t *testing.T) {
 		if rows := ownGameSaves(dir, 0, tc.other); len(rows) != 0 {
 			t.Errorf("%s: the other game lists %+v", tc.name, rows)
 		}
+	}
+	f, dir := &FrontEnd{}, t.TempDir()
+	writeScanSave(t, dir, "game0001.sav", labelledSave(3, "First"), 2*time.Hour)
+	writeScanSave(t, dir, "game0002.sav", labelledSave(3, "Second"), time.Hour)
+	free := closeToReaders(t, filepath.Join(dir, "game0002.sav"))
+	rows := f.saveRows(SaveStore{Dir: dir}, OriginalStore{}, false)
+	if len(rows) != 2 || !rows[0].Unread || rows[0].Label != "game0002.sav: cannot be read now" || rows[1].Unread || rows[1].Label != "First" {
+		t.Fatalf("a held save: rows %+v", rows)
+	}
+	if runtime.GOOS == "windows" {
+		var refused *ui.SaveFileError
+		if _, _, err := f.loadSaveFile("game0002.sav", (SaveStore{Dir: dir}).Read); !errors.As(err, &refused) || refused.Reason != ui.SaveFileHeld {
+			t.Fatalf("LOAD of a held save: %v", err)
+		}
+	}
+	const copied = ".save-dialog-12345"
+	writeScanSave(t, dir, copied, labelledSave(3, "Kept"), 0)
+	freeCopy := closeToReaders(t, filepath.Join(dir, copied))
+	if rows := f.saveRows(SaveStore{Dir: dir}, OriginalStore{}, false); len(rows) != 3 || !rows[2].Unread || rows[2].Label != "[Recovery] "+copied+": cannot be read now" {
+		t.Fatalf("a held recovery copy: rows %+v", rows)
+	}
+	freeCopy()
+	if err := os.Remove(filepath.Join(dir, copied)); err != nil {
+		t.Fatal(err)
+	}
+	at, err := resolveSaveDirectory(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	staged := 0
+	_, err = hostfile.Commit(hostfile.Set{Dir: at.path, DirInfo: at.info, Temp: namedSaveStage,
+		Files: []hostfile.File{{Path: filepath.Join(at.path, "game0003.sav"), Data: labelledSave(3, "Third"), Overwrite: hostfile.Refuse}},
+		Check: func(step hostfile.Step, _ int) error {
+			if step != hostfile.StepPublish {
+				return nil
+			}
+			files, _ := filepath.Glob(filepath.Join(dir, namedSaveStage))
+			staged = len(files)
+			for _, file := range files {
+				defer closeToReaders(t, file)()
+			}
+			if rows := f.saveRows(SaveStore{Dir: dir}, OriginalStore{}, false); len(rows) != 2 {
+				t.Errorf("under a running save: rows %+v", rows)
+			}
+			return nil
+		}})
+	if err != nil || staged != 1 {
+		t.Fatalf("the save: %d staged, %v", staged, err)
+	}
+	if err := os.Remove(filepath.Join(dir, "game0003.sav")); err != nil {
+		t.Fatal(err)
+	}
+	free()
+	if rows := f.saveRows(SaveStore{Dir: dir}, OriginalStore{}, false); len(rows) != 2 || rows[0].Unread || rows[0].Label != "Second" {
+		t.Fatalf("a freed save: rows %+v", rows)
 	}
 }
 

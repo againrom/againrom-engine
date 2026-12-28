@@ -329,9 +329,10 @@ func (t bringTarget) put(rows ...bringRow) error {
 		if err != nil {
 			return err
 		}
-		files[i] = hostfile.File{Path: filepath.Join(t.dir.path, r.name), Data: r.data, Seen: hostfile.SeenAbsent}
+		files[i] = hostfile.File{Path: filepath.Join(t.dir.path, r.name), Data: r.data, Seen: hostfile.SeenAbsent, Was: hostfile.NoFile()}
 		if info != nil {
 			files[i].Overwrite, files[i].Seen, files[i].Prior = hostfile.Backup, hostfile.SeenPresent, held
+			files[i].Was = hostfile.StateOf(held)
 		}
 	}
 	if _, err := commitSaveRow(t.dir, saveWriteRow{files: files, temp: ".againrom-brought-*",

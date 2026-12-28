@@ -14,6 +14,7 @@ import (
 
 	"againrom/pkg/base"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/hostfile"
 	"againrom/pkg/locale"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mod"
@@ -358,7 +359,11 @@ func (g *EditorGames) TakeGameFolder(game, folder string) (note string, err erro
 	}
 	p.folder = folder
 	if g.host.Keep != nil {
-		if err := g.host.Keep(string(p.game), folder); err != nil {
+		err := g.host.Keep(string(p.game), folder)
+		if errors.Is(err, hostfile.ErrChanged) {
+			err = g.start.inLanguage(wordErr("editor.err.changedsince", "starter.ini"))
+		}
+		if err != nil {
 			return fmt.Sprintf(g.start.word("editor.game.unkept"), err), nil
 		}
 	}

@@ -7128,7 +7128,12 @@ another map left takes none of its pages: the folder is kept as
 `<name>.text.disk-<date>-<time>`, and the status line names it. New files are
 swapped in and read back, so a write that breaks leaves the old files whole. A
 file of the mod that another program changed is kept beside as
-`<file>.disk-<date>-<time>`, and yours is written. Rows of `data/missions.toml`
+`<file>.disk-<date>-<time>`, and yours is written. Beside a map of no mod the
+whole texts folder is kept that way when you and another program changed the
+same text. A text only the other program changed stays, and the status line
+names it once. A `.variables` file from outside stays when your map has no names
+of its own.
+Rows of `data/missions.toml`
 or `data/towns.toml` the game's reader refuses are not written there: the map,
 the pages and the other files are, the rows stay in the window as unsaved
 changes, and the recovery copy holds them as `<file>.unfinished`. Work that

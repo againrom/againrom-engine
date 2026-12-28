@@ -7,9 +7,16 @@ import (
 	"path/filepath"
 	"strings"
 
+	"againrom/pkg/hostfile"
 	"againrom/pkg/mod"
 	"againrom/pkg/ui"
 )
+
+// askedFile is the file a question to replace was about.
+type askedFile struct {
+	target string
+	was    hostfile.State
+}
 
 func (s *mapInspectionEdits) publishEditorMod(action, value string) (err error) {
 	x, saved := s.inspector, false
@@ -90,17 +97,31 @@ func (s *mapInspectionEdits) publishEditorMod(action, value string) (err error) 
 		return err
 	}
 	target := filepath.Join(out, mod.PackedName(x.mod.id))
-	replace := action == "publish-replace" && value == "confirmed"
-	if _, err := os.Lstat(target); err == nil && !replace {
+	// The answer holds for the file the question was about: one that another
+	// program wrote since is asked about again.
+	now, err := hostfile.Look(target)
+	if err != nil {
+		return err
+	}
+	asked := x.publishAsked
+	x.publishAsked = nil
+	confirmed := action == "publish-replace" && value == "confirmed"
+	changed := confirmed && asked != nil && (asked.target != target || asked.was != *now)
+	if now.Present && (!confirmed || changed) {
+		x.publishAsked = &askedFile{target: target, was: *now}
 		message := x.word("editor.mod.askreplace") + " " + target
+		if changed {
+			message = x.word("editor.mod.askreplacechanged") + " " + target
+		}
 		if saved {
 			message = x.word("editor.mod.saved") + " " + message
 		}
 		return &ui.WorkspaceConfirmation{Action: "publish-replace", Message: message, Confirm: x.word("editor.mod.replacefile")}
-	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
 	}
-	file, err := PackMod(x.mod.dir, out, replace, grants...)
+	file, err := packMod(x.mod.dir, out, now.Present, now, grants...)
+	if errors.Is(err, hostfile.ErrChanged) {
+		return wordCause(err, "editor.err.changedsince", target)
+	}
 	if err != nil {
 		return err
 	}

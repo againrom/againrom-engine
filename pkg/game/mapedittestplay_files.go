@@ -574,6 +574,13 @@ type mapCompanions struct {
 	dialogues map[string][]byte
 	texts     modTexts
 	own       bool
+
+	// What a save over the map's own file has seen of what it replaces: nil
+	// is a file it did not look at. earlier takes the folder that holds the
+	// texts folder as it was; without it that folder is removed.
+	mapWas, labelsWas *hostfile.State
+	dialoguesWas      map[string]*hostfile.State
+	earlier           func(folder string)
 }
 
 func changedProjectFiles(folder string, files map[string][]byte, baseline map[string][32]byte) (map[string][]byte, error) {
@@ -610,7 +617,13 @@ func sameProjectFile(prior [sha256.Size]byte, known bool, data []byte) bool {
 // writeProjectCopy writes files into folder through the project writer's set:
 // new files are swapped in, and one that breaks leaves the older ones whole.
 func writeProjectCopy(folder string, files map[string][]byte, grants ...*runtimeProfileAccess) error {
-	set, cleanup, err := editorProjectSet(folder, files, nil, grants...)
+	return writeProjectOver(folder, files, nil, grants...)
+}
+
+// writeProjectOver is writeProjectCopy over the files snapshot has read: one
+// another program changed since refuses the write.
+func writeProjectOver(folder string, files map[string][]byte, snapshot map[string][sha256.Size]byte, grants ...*runtimeProfileAccess) error {
+	set, cleanup, err := editorProjectSet(folder, files, snapshot, grants...)
 	if err != nil {
 		return err
 	}
@@ -655,9 +668,9 @@ func editorProjectSet(folder string, files map[string][]byte, snapshot map[strin
 			cleanup()
 			return set, func() {}, err
 		}
-		row := hostfile.File{Path: path, Data: files[rel], Prior: prior, Perm: 0o644, Seen: hostfile.SeenAbsent, Overwrite: hostfile.Backup, Remove: files[rel] == nil}
+		row := hostfile.File{Path: path, Data: files[rel], Prior: prior, Perm: 0o644, Seen: hostfile.SeenAbsent, Was: hostfile.NoFile(), Overwrite: hostfile.Backup, Remove: files[rel] == nil}
 		if err == nil {
-			row.Seen = hostfile.SeenPresent
+			row.Seen, row.Was = hostfile.SeenPresent, hostfile.StateOf(prior)
 			if st, err := os.Lstat(path); err == nil {
 				row.Perm = st.Mode().Perm()
 			}
@@ -669,17 +682,7 @@ func editorProjectSet(folder string, files map[string][]byte, snapshot map[strin
 		if err := checkModMapDirectory("", folder, filepath.Dir(row.Path), row.Path, grants...); err != nil {
 			return err
 		}
-		if step == hostfile.StepRestore {
-			return nil
-		}
-		current, err := os.ReadFile(row.Path)
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-		if !bytes.Equal(current, row.Prior) || (err == nil) != (row.Seen == hostfile.SeenPresent) {
-			return wordErr("editor.err.changedoutside", row.Path)
-		}
-		if snapshot != nil {
+		if step != hostfile.StepRestore && snapshot != nil {
 			rel, err := filepath.Rel(folder, row.Path)
 			if err != nil {
 				return err
@@ -691,12 +694,14 @@ func editorProjectSet(folder string, files map[string][]byte, snapshot map[strin
 		}
 		return nil
 	}
+	set.Changed = func(i int) error { return wordErr("editor.err.changedoutside", set.Files[i].Path) }
 	return set, cleanup, nil
 }
 
 // writeEditedMap writes a host file, never an input or a preserved install,
-// even through an alias.
-func writeEditedMap(root, source, path string, data []byte, overwrite bool, grants ...*runtimeProfileAccess) (string, error) {
+// even through an alias. A map written over is replaced only while it is still
+// was; nil is the file there now.
+func writeEditedMap(root, source, path string, data []byte, overwrite bool, was *hostfile.State, grants ...*runtimeProfileAccess) (string, error) {
 	if err := extendedName(data, path); err != nil {
 		return "", err
 	}
@@ -704,7 +709,7 @@ func writeEditedMap(root, source, path string, data []byte, overwrite bool, gran
 	if err != nil {
 		return "", err
 	}
-	set, err := editedMapSet(parent, target, data, overwrite)
+	set, err := editedMapSet(parent, target, data, overwrite, was)
 	if err != nil {
 		return "", err
 	}
@@ -718,9 +723,10 @@ func writeEditedMap(root, source, path string, data []byte, overwrite bool, gran
 // map is created exclusively and synchronized; a failed write removes it.
 // With overwrite the bytes go to a temporary file beside target, keep the
 // mode of the file they replace and are renamed over it, so a crash leaves
-// the old or the new file whole. An existing target must be an ordinary
-// file, not a link or a directory.
-func editedMapSet(parent, target string, data []byte, overwrite bool) (hostfile.Set, error) {
+// the old or the new file whole, and one that is no longer was, or no longer
+// the file here now when was is nil, is refused. An existing target must be an
+// ordinary file, not a link or a directory.
+func editedMapSet(parent, target string, data []byte, overwrite bool, was *hostfile.State) (hostfile.Set, error) {
 	if !overwrite {
 		return hostfile.Set{
 			Files: []hostfile.File{{Path: target, Data: data, Perm: 0600, Staging: hostfile.Direct, Overwrite: hostfile.Refuse}},
@@ -737,16 +743,30 @@ func editedMapSet(parent, target string, data []byte, overwrite bool) (hostfile.
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return hostfile.Set{}, err
 	}
+	if was == nil {
+		var err error
+		if was, err = hostfile.Look(target); err != nil {
+			return hostfile.Set{}, err
+		}
+	}
 	return hostfile.Set{
-		Files: []hostfile.File{{Path: target, Data: data, Perm: perm, Overwrite: hostfile.Replace}},
-		Dir:   parent,
-		Temp:  ".map-save-",
-		Sync:  true,
-		Words: hostfile.Words{Create: "create temporary map: %w"},
+		Files:   []hostfile.File{{Path: target, Data: data, Perm: perm, Overwrite: hostfile.Replace, Was: was}},
+		Dir:     parent,
+		Temp:    ".map-save-",
+		Sync:    true,
+		Changed: changedSince(target),
+		Words:   hostfile.Words{Create: "create temporary map: %w"},
 	}, nil
 }
 
-// replaceMapFile writes data over target through its replacing Set.
+// changedSince refuses a file beside the map that another program wrote while
+// the save was under way.
+func changedSince(target string) func(int) error {
+	return func(int) error {
+		return wordCause(&hostfile.ChangedError{Path: target}, "editor.err.changedsince", target)
+	}
+}
+
 // moveTextsFolder gives a texts folder another name beside itself.
 func moveTextsFolder(from, to string) error {
 	_, err := hostfile.Commit(hostfile.Set{Files: []hostfile.File{{Path: to, Folder: from}}})
@@ -771,8 +791,10 @@ func writeDiskCopy(dir, base string, data []byte) (string, error) {
 	return filepath.Join(dir, res.Name), nil
 }
 
-func replaceMapFile(parent, target string, data []byte) error {
-	set, err := editedMapSet(parent, target, data, true)
+// replaceMapFile writes data over target through its replacing Set, while
+// target is still was where it is given.
+func replaceMapFile(parent, target string, data []byte, was ...*hostfile.State) error {
+	set, err := editedMapSet(parent, target, data, true, oneState(was))
 	if err != nil {
 		return err
 	}
@@ -780,11 +802,27 @@ func replaceMapFile(parent, target string, data []byte) error {
 	return err
 }
 
+// removeMapFile removes target while it is still was where it is given.
+func removeMapFile(target string, was ...*hostfile.State) error {
+	_, err := hostfile.Commit(hostfile.Set{
+		Files:   []hostfile.File{{Path: target, Remove: true, Was: oneState(was)}},
+		Changed: changedSince(target),
+	})
+	return err
+}
+
+func oneState(was []*hostfile.State) *hostfile.State {
+	if len(was) == 0 {
+		return nil
+	}
+	return was[0]
+}
+
 // placeMapLabels writes labels beside the written map target, or removes the
 // map's old labels file when labels is nil. Empty, not nil, labels leave the
 // file as it is: one the open could not read. A new map does not take over a
-// file already there.
-func placeMapLabels(target string, labels []byte, overwrite bool, lang string) error {
+// file already there. was is the file the save has seen.
+func placeMapLabels(target string, labels []byte, overwrite bool, lang string, was ...*hostfile.State) error {
 	if labels != nil && len(labels) == 0 {
 		return nil
 	}
@@ -798,12 +836,12 @@ func placeMapLabels(target string, labels []byte, overwrite bool, lang string) e
 	case err == nil && (!overwrite || !hostfile.IsFile(fi)):
 		return labelsUnwritten{fmt.Errorf(words.For(lang).Text("editor.labels.inway"), path)}
 	case labels == nil:
-		if err := os.Remove(path); err != nil {
+		if err := removeMapFile(path, was...); err != nil {
 			return labelsUnwritten{err}
 		}
 		return nil
 	}
-	if err := replaceMapFile(filepath.Dir(path), path, labels); err != nil {
+	if err := replaceMapFile(filepath.Dir(path), path, labels, was...); err != nil {
 		return labelsUnwritten{err}
 	}
 	return nil
@@ -812,11 +850,11 @@ func placeMapLabels(target string, labels []byte, overwrite bool, lang string) e
 // placeMapCompanions writes the files that belong beside a written map and are
 // not its pages: the dialogue files and the labels. A failure is one the map
 // survives, reported as unwritten.
-func placeMapCompanions(target string, labels []byte, dialogues map[string][]byte, overwrite bool, lang string) error {
-	if err := placeMapDialogues(target, dialogues, overwrite, lang); err != nil {
+func placeMapCompanions(target string, c mapCompanions, overwrite bool, lang string) error {
+	if err := placeMapDialogues(target, c, overwrite, lang); err != nil {
 		return labelsUnwritten{err}
 	}
-	return placeMapLabels(target, labels, overwrite, lang)
+	return placeMapLabels(target, c.labels, overwrite, lang, c.labelsWas)
 }
 
 // dialogueFile is the file of dialogue name beside the map target, where the
@@ -828,9 +866,9 @@ func dialogueFile(target, name string) string {
 // placeMapDialogues writes the dialogue files beside the written map target.
 // A nil file removes the map's own file of that name; a file that is already
 // as it should be is left alone.
-func placeMapDialogues(target string, dialogues map[string][]byte, overwrite bool, lang string) error {
-	for _, name := range slices.Sorted(maps.Keys(dialogues)) {
-		b, file := dialogues[name], dialogueFile(target, name)
+func placeMapDialogues(target string, c mapCompanions, overwrite bool, lang string) error {
+	for _, name := range slices.Sorted(maps.Keys(c.dialogues)) {
+		b, file := c.dialogues[name], dialogueFile(target, name)
 		if !mod.ValidDialogueName(name) || len(b) > mod.MaxFileBytes {
 			return fmt.Errorf(words.For(lang).Text("editor.pages.invalid"), name)
 		}
@@ -839,7 +877,7 @@ func placeMapDialogues(target string, dialogues map[string][]byte, overwrite boo
 		case b == nil && (err != nil || !overwrite):
 			continue
 		case b == nil:
-			if err := os.Remove(file); err != nil {
+			if err := removeMapFile(file, c.dialoguesWas[name]); err != nil {
 				return err
 			}
 		case err == nil && bytes.Equal(have, b):
@@ -849,7 +887,7 @@ func placeMapDialogues(target string, dialogues map[string][]byte, overwrite boo
 			if err := os.MkdirAll(dir, 0o700); err != nil {
 				return err
 			}
-			if err := replaceMapFile(dir, file, b); err != nil {
+			if err := replaceMapFile(dir, file, b, c.dialoguesWas[name]); err != nil {
 				return err
 			}
 		}
@@ -874,7 +912,7 @@ func (t modTexts) unwritten() error {
 // install text is not written, and the answer is the target and a
 // textUnwritten.
 func writeEditedMapPages(root, source, path string, data []byte, c mapCompanions, lang string, overwrite bool, grants ...*runtimeProfileAccess) (string, error) {
-	pages, labels, dialogues := c.pages, c.labels, c.dialogues
+	pages := c.pages
 	if err := extendedName(data, path); err != nil {
 		return "", err
 	}
@@ -913,12 +951,12 @@ func writeEditedMapPages(root, source, path string, data []byte, c mapCompanions
 		if err != nil {
 			return "", err
 		}
-		target, err = writeEditedMap(root, source, path, data, overwrite, grants...)
+		target, err = writeEditedMap(root, source, path, data, overwrite, c.mapWas, grants...)
 		if err != nil {
 			return "", err
 		}
 		if c.own {
-			if err := placeMapCompanions(target, labels, dialogues, overwrite, lang); err != nil {
+			if err := placeMapCompanions(target, c, overwrite, lang); err != nil {
 				return target, err
 			}
 		}
@@ -956,7 +994,7 @@ func writeEditedMapPages(root, source, path string, data []byte, c mapCompanions
 		return "", err
 	}
 	// Keep both originals until the map and its folder are in place.
-	set, err := editedMapSet(mapParent, target, data, overwrite)
+	set, err := editedMapSet(mapParent, target, data, overwrite, c.mapWas)
 	if err != nil {
 		return "", err
 	}
@@ -973,19 +1011,22 @@ func writeEditedMapPages(root, source, path string, data []byte, c mapCompanions
 	}
 	pagesRow := hostfile.File{Path: folder, Folder: stage}
 	if overwrite && existing != nil {
-		pagesRow.Backup = filepath.Join(swap, "prior")
+		pagesRow.Backup, pagesRow.Keep = filepath.Join(swap, "prior"), c.earlier != nil
 		set.Words.RestoreFolder = "replace pages: %v, prior folder retained at %s: %v"
 	}
 	set.Files = append(set.Files, pagesRow)
 	if _, err := hostfile.Commit(set); err != nil {
 		return "", err
 	}
+	if pagesRow.Keep {
+		c.earlier(pagesRow.Backup)
+	}
 	for name, b := range pages {
 		if err := checkWritten(filepath.Join(folder, filepath.FromSlash(name)), b); err != nil {
 			return "", err
 		}
 	}
-	if err := placeMapCompanions(target, labels, dialogues, overwrite, lang); err != nil {
+	if err := placeMapCompanions(target, c, overwrite, lang); err != nil {
 		return target, err
 	}
 	return target, c.texts.unwritten()

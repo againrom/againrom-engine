@@ -28,6 +28,7 @@ type SaveEntry struct {
 	Name       string
 	Label      string
 	Detail     string `json:",omitempty"`
+	Unread     bool   `json:",omitempty"` // the file is there and cannot be read now
 }
 
 // SaveList is what is on disk, newest first; a store that cannot be read is an
@@ -48,6 +49,7 @@ const (
 	SaveFileOtherGame
 	SaveFileNewer
 	SaveFileGone
+	SaveFileHeld // another program holds it
 )
 
 // saveFileWords is what the player reads for each reason.
@@ -57,6 +59,7 @@ var saveFileWords = [...]string{
 	SaveFileOtherGame: "load.failure.other_game",
 	SaveFileNewer:     "load.failure.newer",
 	SaveFileGone:      "load.failure.gone",
+	SaveFileHeld:      "load.failure.held",
 }
 
 // SaveFileError is a LOAD seam's refusal of the save in File. Its text is

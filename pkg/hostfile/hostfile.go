@@ -115,6 +115,7 @@ type File struct {
 	Staging   Staging
 	Seen      Seen
 	Prior     []byte // the bytes preparation read at Path: a backup's content
+	Was       *State // what was read or chosen at Path: the file is replaced or removed only while it is still that
 	Remove    bool   // the file at Path is removed; a rollback publishes its backup again
 	Folder    string // a staged folder renamed to Path
 	Backup    string // with Folder: where the folder at Path waits until the swap is done
@@ -158,8 +159,9 @@ type Set struct {
 	// Recover names the hidden staged files of this process in Dir that a
 	// failed cleanup left; they are removed before a file is staged.
 	Recover func(name string) bool
-	DirInfo os.FileInfo // Dir's identity, for Recover
+	DirInfo os.FileInfo // Dir's identity, for Recover and StagedNow
 	Check   func(step Step, file int) error
+	Changed func(file int) error // the refusal of a file that is no longer its Was; a ChangedError when nil
 	Ops     Ops
 	Words   Words
 }
@@ -197,6 +199,9 @@ func (t *txn) run() (Result, error) {
 	w := t.s.Words
 	for i, f := range t.s.Files {
 		if err := t.check(StepStage, i); err != nil {
+			return t.end(err, false)
+		}
+		if err := t.still(i); err != nil {
 			return t.end(err, false)
 		}
 		if f.Staging == Sibling && !f.Remove && f.Folder == "" {
@@ -260,7 +265,7 @@ func (t *txn) stage(dir string, data []byte, perm fs.FileMode) (string, error) {
 		// lock, but its path is then known as active and recovery skips it.
 		tmp, err = t.createRegistered(dir)
 	} else {
-		tmp, err = t.ops.CreateTemp(dir, t.s.Temp)
+		tmp, err = t.createNamed(dir)
 	}
 	var refused *recoveryError
 	if errors.As(err, &refused) {
@@ -313,6 +318,9 @@ func (t *txn) publish(i int) error {
 	if err := t.check(StepPublish, i); err != nil {
 		return err
 	}
+	if err := t.still(i); err != nil {
+		return err
+	}
 	switch {
 	case f.Remove:
 		if err := t.ops.Remove(f.Path); err != nil {
@@ -338,6 +346,9 @@ func (t *txn) publish(i int) error {
 		return t.direct(f)
 	case f.Overwrite == Refuse || f.Seen == SeenAbsent:
 		result, err := t.ops.Publish(t.staged[i], f.Path)
+		if f.Was != nil && IsCollision(err) {
+			return t.changed(i)
+		}
 		if err == nil && !result.Committed {
 			if w.Publish == "" {
 				return say(w.NoCommit, f.Path)
@@ -604,6 +615,44 @@ func (t *txn) createRegistered(dir string) (TempFile, error) {
 	return tmp, nil
 }
 
+// createNamed creates one staged file and, in a set with a DirInfo, registers
+// it. The entry stands without a name while the file is created, so tempMu is
+// not held over the call.
+func (t *txn) createNamed(dir string) (tmp TempFile, err error) {
+	if t.s.DirInfo == nil {
+		return t.ops.CreateTemp(dir, t.s.Temp)
+	}
+	tempMu.Lock()
+	nextTempID++
+	id := nextTempID
+	t.ids = append(t.ids, id)
+	activeTemp[id] = activeName{dir: t.s.DirInfo}
+	tempMu.Unlock()
+	defer func() {
+		tempMu.Lock()
+		defer tempMu.Unlock()
+		if err != nil || tmp == nil {
+			delete(activeTemp, id)
+			return
+		}
+		activeTemp[id] = activeName{dir: t.s.DirInfo, name: filepath.Base(tmp.Name())}
+	}()
+	return t.ops.CreateTemp(dir, t.s.Temp)
+}
+
+// StagedNow reports that name in the directory dir may be a staged file or a
+// backup of a set with that DirInfo that this program is writing now.
+func StagedNow(dir os.FileInfo, name string) bool {
+	tempMu.Lock()
+	defer tempMu.Unlock()
+	for _, active := range activeTemp {
+		if os.SameFile(dir, active.dir) && (active.name == "" || SameName(name, active.name)) {
+			return true
+		}
+	}
+	return false
+}
+
 // retire ends the registration of this transaction's staged files; reap
 // then recovers what earlier writers left.
 func (t *txn) retire(reap bool) {
@@ -616,7 +665,7 @@ func (t *txn) retire(reap bool) {
 		delete(activeTemp, id)
 	}
 	t.ids = nil
-	if reap {
+	if reap && t.s.Recover != nil {
 		_ = t.recover()
 	}
 }

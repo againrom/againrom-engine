@@ -107,21 +107,21 @@ func TestSaveInPlaceNeverWritesIntoAnInstall(t *testing.T) {
 		if err := os.WriteFile(path, []byte("sentinel"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := writeEditedMap(en, path, path, []byte("changed"), true); err == nil {
+		if _, err := writeEditedMap(en, path, path, []byte("changed"), true, nil); err == nil {
 			t.Fatalf("overwrite into %s accepted", dir)
 		}
 		if b, _ := os.ReadFile(path); string(b) != "sentinel" {
 			t.Fatalf("%s changed", path)
 		}
 	}
-	if _, err := writeEditedMap(en, "x", filepath.Join(base, "none.txt"), nil, true); err == nil {
+	if _, err := writeEditedMap(en, "x", filepath.Join(base, "none.txt"), nil, true, nil); err == nil {
 		t.Fatal("non-.alm accepted")
 	}
 	dirTarget := filepath.Join(base, "d.alm")
 	if err := os.Mkdir(dirTarget, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := writeEditedMap(en, dirTarget, dirTarget, []byte("x"), true); err == nil {
+	if _, err := writeEditedMap(en, dirTarget, dirTarget, []byte("x"), true, nil); err == nil {
 		t.Fatal("directory replaced")
 	}
 }

@@ -32,7 +32,8 @@ type MapInspector struct {
 	modOutput      string
 	recovery       string // the folder of this editor's recovery copy, empty while there is none
 	copies         recoveryState
-	disk           map[string][32]byte // each map file's content as last read or written
+	disk           map[string][32]byte // each map, page and labels file's content as last read or written
+	publishAsked   *askedFile          // the packed mod the last question to replace was about
 	archives       *Archives
 	tiles          *terrain.Tileset
 	statics        *terrain.StaticSet
@@ -343,6 +344,7 @@ func (x *MapInspector) inspect(b []byte, source string) (*ui.InspectionDocument,
 	}
 	s := &mapInspectionEdits{inspector: x, model: model, source: source, saved: model.Bytes(), textsInside: inside, modDir: x.modFolder()}
 	s.savedInside = s.TextsInside()
+	s.seeTexts()
 	if inside {
 		s.openingMap = raw
 	}

@@ -340,6 +340,10 @@ func KeepStarterBase(programDir, game, path string) error {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
+	was := hostfile.NoFile()
+	if err == nil {
+		was = hostfile.StateOf(data)
+	}
 	f, _ := ini.Parse(data)
 	bases, _ := ReadBases(f)
 	added, key := AddBase(bases, path)
@@ -348,12 +352,14 @@ func KeepStarterBase(programDir, game, path string) error {
 	}
 	f.Set(BasesSection, key, path)
 	f.Set(BaseGamesSection, key, game)
-	return WriteStarterINI(file, f)
+	return WriteStarterINI(file, f, was)
 }
 
 // WriteStarterINI is the one writer of the starter's settings file: a new file
-// takes its place whole, where a link at path points and with its access.
-func WriteStarterINI(path string, f *ini.File) error {
+// takes its place whole, where a link at path points and with its access. was
+// is the file f was read from: one that another program wrote since is not
+// replaced.
+func WriteStarterINI(path string, f *ini.File, was *hostfile.State) error {
 	perm := os.FileMode(0o644)
 	if real, err := filepath.EvalSymlinks(path); err == nil {
 		path = real
@@ -365,7 +371,7 @@ func WriteStarterINI(path string, f *ini.File) error {
 		return err
 	}
 	_, err := hostfile.Commit(hostfile.Set{
-		Files: []hostfile.File{{Path: path, Data: f.Bytes(), Perm: perm, Overwrite: hostfile.Replace}},
+		Files: []hostfile.File{{Path: path, Data: f.Bytes(), Perm: perm, Overwrite: hostfile.Replace, Was: was}},
 		Temp:  ".starter-ini-*", Sync: true,
 	})
 	return err

@@ -11,6 +11,7 @@ import (
 
 	"againrom/pkg/base"
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/hostfile"
 	"againrom/pkg/savename"
 )
 
@@ -73,7 +74,7 @@ func listedSave(b []byte, game base.Game) error {
 // readSaveFacts answers the facts of dir/name from the cache while the file's
 // identity, size and modification time are unchanged. With withGame the
 // result also includes the game check and is cached separately per game.
-func readSaveFacts(dir, name string, fi os.FileInfo, game base.Game, withGame bool) (saveFacts, bool) {
+func readSaveFacts(dir, name string, fi os.FileInfo, game base.Game, withGame bool) (saveFacts, error) {
 	key := filepath.Join(dir, name)
 	if withGame {
 		key += "|" + fmt.Sprint(game)
@@ -82,12 +83,12 @@ func readSaveFacts(dir, name string, fi os.FileInfo, game base.Game, withGame bo
 	e := saveFactsCache.byKey[key]
 	saveFactsCache.Unlock()
 	if e != nil && e.size == fi.Size() && e.mod.Equal(fi.ModTime()) && os.SameFile(e.identity, fi) {
-		return *e, true
+		return *e, nil
 	}
 
 	b, fi, err := readSaveWithInfo(filepath.Join(dir, name))
 	if err != nil {
-		return saveFacts{}, false
+		return saveFacts{}, err
 	}
 	fresh := factsOfBytes(b, fi.Size(), fi.ModTime())
 	fresh.identity = fi
@@ -97,7 +98,7 @@ func readSaveFacts(dir, name string, fi os.FileInfo, game base.Game, withGame bo
 	saveFactsCache.byKey[key] = fresh
 	out := *fresh
 	saveFactsCache.Unlock()
-	return out, true
+	return out, nil
 }
 
 // originalSaveLabelOf is a save's list row: its description alone, as the
@@ -130,14 +131,17 @@ func (s saveScan) ownsEnvelope(f *saveFacts) bool {
 }
 
 // scannedSave is one save that passed the scan, newest first in the result.
+// Unread is a file that is there and cannot be read now, as while another
+// program holds it: what it is, and of which game, is not known.
 type scannedSave struct {
-	Name  string
-	Label []byte
-	Mod   time.Time
+	Name   string
+	Label  []byte
+	Mod    time.Time
+	Unread bool
 }
 
 // rowLabel is the list row text OriginalSaveLabel gives the same file, or the
-// name of a file that ends before its label.
+// name of a file that ends before its label or is unread.
 func (s scannedSave) rowLabel(selector int) string {
 	if s.Label == nil {
 		return s.Name
@@ -146,8 +150,8 @@ func (s scannedSave) rowLabel(selector int) string {
 }
 
 // scanSaves lists the saves that pass the scan, newest first, ties by name
-// descending. A missing or unreadable directory yields nothing; a file that
-// will not read or open is skipped.
+// descending. A missing or unreadable directory yields nothing; a file whose
+// contents will not open is skipped, one that cannot be read now is listed.
 func scanSaves(s saveScan) []scannedSave {
 	listing := profileListing[scannedSave]{dir: s.Dir, exts: savename.Extensions(), regular: true,
 		first: s.First, read: s.read, order: newestSaveFirst}
@@ -173,9 +177,10 @@ func newestSaveFirst(a, b scannedSave) int {
 	return cmp.Compare(b.Name, a.Name)
 }
 
-// read is the scan's row of the file e in dir: a file that will not read or
-// open is an error; one the scan's game or envelope filter refuses is passed
-// over.
+// read is the scan's row of the file e in dir: a file that will not open is an
+// error; one the scan's game or envelope filter refuses is passed over; one
+// that is there and will not read is an unread row, but for a copy that a save
+// of this program is writing now.
 func (s saveScan) read(dir string, e os.DirEntry) (scannedSave, bool, error) {
 	fi, err := e.Info()
 	if err != nil {
@@ -184,14 +189,24 @@ func (s saveScan) read(dir string, e os.DirEntry) (scannedSave, bool, error) {
 	if fi.Size() < 0 || fi.Size() > sav.MaxSaveFile {
 		return scannedSave{}, false, errSaveTooLarge
 	}
-	f, ok := readSaveFacts(dir, e.Name(), fi, s.Game, s.OfGame)
-	if !ok || !f.opens && (!f.ofGame || namedSaveStageFile(e.Name())) {
+	// Asked before the read: a copy whose save has ended is gone or stays.
+	writing := namedSaveStageFile(e.Name()) && stagedNow(dir, e.Name())
+	f, err := readSaveFacts(dir, e.Name(), fi, s.Game, s.OfGame)
+	if err != nil && !errors.Is(err, os.ErrNotExist) && !writing {
+		return scannedSave{Name: e.Name(), Mod: fi.ModTime(), Unread: true}, true, nil
+	}
+	if err != nil || !f.opens && (!f.ofGame || namedSaveStageFile(e.Name())) {
 		return scannedSave{}, false, errSaveWillNotOpen
 	}
 	if (s.OfGame && !f.ofGame) || !s.ownsEnvelope(&f) {
 		return scannedSave{}, false, nil
 	}
 	return scannedSave{Name: e.Name(), Label: f.label, Mod: f.mod}, true, nil
+}
+
+func stagedNow(dir, name string) bool {
+	info, err := os.Stat(dir)
+	return err == nil && hostfile.StagedNow(info, name)
 }
 
 var (

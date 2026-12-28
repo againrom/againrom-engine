@@ -191,7 +191,7 @@ func prepareOwnedNamedSave(directory string, base validatedSaveName, payloads []
 			}
 			target.old, err = ReadSaveFile(target.path)
 			if err != nil {
-				return out, err
+				return out, saveDiskError(err, filepath.Base(target.path))
 			}
 			target.oldHash = sha256.Sum256(target.old)
 			out.Existing = append(out.Existing, target.path)
@@ -270,20 +270,42 @@ func prepareOwnedNamedSave(directory string, base validatedSaveName, payloads []
 	return out, nil
 }
 
+// was is what preparation read at the target's path.
+func (t namedSaveTarget) was() *hostfile.State {
+	if t.before == nil {
+		return hostfile.NoFile()
+	}
+	return &hostfile.State{Present: true, Sum: t.oldHash}
+}
+
+// changedNamedSave refuses a target that is no longer what preparation read.
+func changedNamedSave(target namedSaveTarget) error {
+	if target.before == nil {
+		return changedSave("target appeared after preparation: " + target.path)
+	}
+	return changedSave("target contents changed after confirmation: " + target.path)
+}
+
+// changedSave is hostfile.ErrChanged in the words of a named save.
+type changedSave string
+
+func (e changedSave) Error() string { return string(e) }
+func (changedSave) Unwrap() error   { return hostfile.ErrChanged }
+
 func checkNamedSaveTarget(target namedSaveTarget) error {
 	now, err := os.Lstat(target.path)
 	if target.before == nil {
 		if os.IsNotExist(err) {
 			return nil
 		}
-		return fmt.Errorf("target appeared after preparation: %s", target.path)
+		return changedNamedSave(target)
 	}
 	if err != nil || !hostfile.IsFile(now) || !os.SameFile(target.before, now) {
 		return fmt.Errorf("target changed after confirmation: %s", target.path)
 	}
 	raw, err := ReadSaveFile(target.path)
 	if err != nil || sha256.Sum256(raw) != target.oldHash {
-		return fmt.Errorf("target contents changed after confirmation: %s", target.path)
+		return changedNamedSave(target)
 	}
 	return nil
 }
@@ -303,7 +325,7 @@ func namedSaveStageFile(name string) bool {
 func commitNamedSaveSet(dir saveDirectoryIdentity, targets []namedSaveTarget, fences []string, files namedSaveFileOps, profiles ...*runtimeProfileAccess) error {
 	rows := make([]hostfile.File, len(targets))
 	for i, target := range targets {
-		rows[i] = hostfile.File{Path: target.path, Data: target.data, Overwrite: hostfile.Backup, Seen: hostfile.SeenAbsent, Prior: target.old, Remove: target.remove}
+		rows[i] = hostfile.File{Path: target.path, Data: target.data, Overwrite: hostfile.Backup, Seen: hostfile.SeenAbsent, Prior: target.old, Was: target.was(), Remove: target.remove}
 		if target.before != nil {
 			rows[i].Seen = hostfile.SeenPresent
 		}
@@ -311,11 +333,10 @@ func commitNamedSaveSet(dir saveDirectoryIdentity, targets []namedSaveTarget, fe
 	_, err := commitSaveRow(dir, saveWriteRow{
 		files: rows, temp: namedSaveStage, ops: files,
 		fence: func(current saveDirectoryIdentity, i int) error {
-			if _, err := namedSaveDirectory(current.path, fences, profiles...); err != nil {
-				return err
-			}
-			return checkNamedSaveTarget(targets[i])
+			_, err := namedSaveDirectory(current.path, fences, profiles...)
+			return err
 		},
+		changed: func(i int) error { return changedNamedSave(targets[i]) },
 		words: hostfile.Words{
 			Stage:       "prepare save files: %w",
 			StageBackup: "prepare overwrite backup: %w",

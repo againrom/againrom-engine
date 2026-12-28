@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"againrom/pkg/hostfile"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/ui"
+	"againrom/pkg/words"
 )
 
 // Local persisted game preferences (1018 spec behaviour 4).
@@ -29,6 +31,8 @@ type OptionsStore struct {
 	profile     *runtimeProfileAccess
 	// report is nil until a window is wired.
 	report func(error)
+	// words says a refusal the player sees.
+	words words.Book
 }
 
 // keep reports a write; the value stays in force.
@@ -64,13 +68,14 @@ var errOptionsUnchanged = errors.New("options unchanged")
 // update is the one read-modify-write of the options file. A missing file
 // starts from an empty map. A file that exists and cannot be read is left as
 // it is and the read error is returned: writing from an empty map would drop
-// every other preference.
+// every other preference. So is one another program wrote since it was read.
 func (s OptionsStore) update(change func(m map[string]string) error) error {
 	if s.Path == "" {
 		return errors.New("no options path configured")
 	}
+	was, lookErr := hostfile.Look(s.Path)
 	m, err := s.readAll()
-	if err != nil {
+	if err = cmp.Or(err, lookErr); err != nil {
 		return err
 	}
 	if err := change(m); err != nil {
@@ -79,7 +84,11 @@ func (s OptionsStore) update(change func(m map[string]string) error) error {
 		}
 		return err
 	}
-	return s.writeAll(m)
+	err = s.writeAll(m, was)
+	if errors.Is(err, hostfile.ErrChanged) {
+		return errors.New(s.words.Text("options.changed"))
+	}
+	return err
 }
 
 func (s OptionsStore) readAll() (map[string]string, error) {
@@ -191,7 +200,9 @@ func (s OptionsStore) SetNetAddress(address string) error {
 	return s.setText(netAddressOption, address)
 }
 
-func (s OptionsStore) writeAll(m map[string]string) error {
+// writeAll writes m over the options file, only while that is still was where
+// it is given.
+func (s OptionsStore) writeAll(m map[string]string, was ...*hostfile.State) error {
 	if s.Path == "" {
 		return errors.New("no options path configured")
 	}
@@ -223,6 +234,9 @@ func (s OptionsStore) writeAll(m map[string]string) error {
 		target.oldHash = sha256.Sum256(target.old)
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
+	}
+	if len(was) != 0 && *was[0] != *target.was() {
+		return &hostfile.ChangedError{Path: path}
 	}
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return err

@@ -44,6 +44,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] You can load a mission save made after a hired creature died and its body disappeared, including saves made before this fix.
 - [BASE] With the example mod of two weapon sets a hero keeps a sword with a shield and a bow, and you swap them by a button or the swap key.
 - [BASE] With the same mod a fighter shoots from afar and takes the sword when the enemy comes near. Walking and your orders come first.
+- [BASE] A save that another program holds open stays in the save list, marked as one that cannot be read now, and Load says why. Before, it vanished from the list.
 - [BASE] Moving through the save list with the keyboard or wheel while holding a double-click now cancels the click, so releasing the mouse cannot overwrite or load the next save.
 - [BASE] Mod windows keep the latest text for buttons and show the allowed range until you correct or cancel an invalid number. Lists can grow or shrink during a dialogue without crashing the window.
 - [BASE] Mod missions now give the right changes to the main hero and waiting companions, give each document folder once, and keep a two-handed weapon equipped when the same kit includes a shield.
@@ -63,6 +64,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 - [BASE] The map editor keeps your comments in a mod's files where you wrote them when you change or add a value, a mission or a setting. Before, an added line could land under the comment of the next entry, and a new number for a global or a mission rewrote dialogue files without their comments.
 - [BASE] F5 in the map editor now plays a mod together with the mods it needs and names one that is missing, off, broken or of another version. It checks with your own settings, also when the starter keeps them elsewhere, as on macOS, and says why a game ended at its start. Before, it refused every mod that needs another.
+- [BASE] The map editor keeps the texts and variable names that another program changed beside a map: its version stays, or lies beside yours as a copy the note names. Before, Save wrote over the texts or removed the names without a word. Publish asks again when the packed mod changed after the question.
 - [BASE] A fighter can draw a bow for the flyer you order him to attack. The hands example uses the new target and reach fields of on_weapon.
 - [ROM2] A building added in the map editor now stands whole in play; before, it could stand in ruins.
 - [BASE] The map editor opens maps and mods of both games in one window and turns into the editor of that game; the last maps hold both games. It asks for the folder of a game it does not know and remembers it for the starter too.

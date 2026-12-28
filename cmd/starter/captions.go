@@ -137,6 +137,7 @@ const (
 	cTypeFolder         captionID = "type-folder"
 	cNotFolder          captionID = "not-folder"
 	cSaveFailed         captionID = "save-failed"
+	cSettingsChanged    captionID = "settings-changed"
 	cNoBaseSelected     captionID = "no-base-selected"
 	cBaseNotInstall     captionID = "base-not-install"
 	cModUnusable        captionID = "mod-unusable"
@@ -407,6 +408,7 @@ var captionRows = []captionRow{
 	row(cTypeFolder, "type or paste the folder of a game first", "сначала введите или вставьте папку игры", ""),
 	row(cNotFolder, "%s is not a folder", "%s - не папка", ""),
 	row(cSaveFailed, "cannot save the settings: %v", "не удалось сохранить настройки: %v", ""),
+	row(cSettingsChanged, "another program changed %s meanwhile, and its version is left there; change the setting again", "файл %s тем временем изменила другая программа, ее версия оставлена на месте; измените настройку еще раз", ""),
 	row(cNoBaseSelected, "no base game selected", "основная игра не выбрана", ""),
 	row(cBaseNotInstall, "base %s is not an install: %s", "%s не годится: %s", ""),
 	row(cModUnusable, "module %s is enabled but cannot be used: %s", "модуль %s включен, но непригоден: %s", ""),

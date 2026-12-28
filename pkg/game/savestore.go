@@ -162,13 +162,15 @@ type SaveEntry struct {
 	Name       string
 	Label      string
 	Mod        time.Time
+	Unread     bool // the file is there and cannot be read now
 }
 
 // List is what is on disk, NEWEST FIRST.
 //
-// A FILE THAT WILL NOT READ IS SKIPPED AND THE LIST IS STILL SHOWN. One corrupt
+// A FILE THAT WILL NOT OPEN IS SKIPPED AND THE LIST IS STILL SHOWN. One corrupt
 // save is not a reason the player cannot load the other nine, and its own
-// refusal sentence is what he gets if he had a row for it and chose it.
+// refusal sentence is what he gets if he had a row for it and chose it. A file
+// that cannot be read now, as while another program holds it, keeps its row.
 //
 // A MISSING DIRECTORY IS AN EMPTY LIST AND NOT AN ERROR: the store is created
 // on the first write (plan D-9), so "no saves yet" and "no directory yet" are
@@ -185,7 +187,7 @@ func (s SaveStore) List() ([]SaveEntry, error) {
 	}
 	var out []SaveEntry
 	for _, e := range scanSaves(saveScan{Dir: s.Dir}) {
-		out = append(out, SaveEntry{Name: e.Name, Label: e.rowLabel(s.Selector), Mod: e.Mod})
+		out = append(out, SaveEntry{Name: e.Name, Label: e.rowLabel(s.Selector), Mod: e.Mod, Unread: e.Unread})
 	}
 	return out, nil
 }
@@ -312,15 +314,17 @@ type saveWriteRow struct {
 	ops     hostfile.Ops
 	words   hostfile.Words
 	fence   func(current saveDirectoryIdentity, file int) error
+	changed func(file int) error
 }
 
 // commitSaveRow is the one save-directory write: it stages and publishes the
 // row's files in dir and, before each publication, refuses a directory that
-// is no longer the one resolved, then asks the row's fence.
+// is no longer the one resolved, then asks the row's fence. A file that is no
+// longer the one the row read is refused by the transaction.
 func commitSaveRow(dir saveDirectoryIdentity, r saveWriteRow) (hostfile.Result, error) {
 	return hostfile.Commit(hostfile.Set{
 		Files: r.files, Dir: dir.path, Temp: r.temp, Sync: true,
-		Claim: r.claim, Recover: r.recover, DirInfo: dir.info, Ops: r.ops, Words: r.words,
+		Claim: r.claim, Recover: r.recover, DirInfo: dir.info, Ops: r.ops, Words: r.words, Changed: r.changed,
 		Check: func(step hostfile.Step, i int) error {
 			if step != hostfile.StepPublish {
 				return nil
@@ -431,14 +435,14 @@ type OriginalStore struct {
 // List is every original save in the directory, newest first, labelled from its
 // own head.
 //
-// A FILE THAT WILL NOT READ IS SKIPPED, on SaveStore.List's reasoning: one save
+// A FILE THAT WILL NOT OPEN IS SKIPPED, on SaveStore.List's reasoning: one save
 // this tree cannot open is not a reason to hide the others. A MISSING OR UNSET
 // DIRECTORY IS AN EMPTY LIST AND NOT AN ERROR — a build pointed at no install,
 // or an install with no saves in it, are one state to a player.
 func (s OriginalStore) List() []SaveEntry {
 	var out []SaveEntry
 	for _, e := range scanSaves(saveScan{Dir: s.Dir}) {
-		out = append(out, SaveEntry{Name: e.Name, Label: e.rowLabel(s.Selector), Mod: e.Mod})
+		out = append(out, SaveEntry{Name: e.Name, Label: e.rowLabel(s.Selector), Mod: e.Mod, Unread: e.Unread})
 	}
 	return out
 }

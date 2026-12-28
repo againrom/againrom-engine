@@ -320,7 +320,11 @@ func (x *MapInspector) mapLabels(source string) (mapVariables, error) {
 	if err != nil {
 		return nil, err
 	}
-	return decodeMapLabels(name, b)
+	labels, err := decodeMapLabels(name, b)
+	if err == nil {
+		x.noteDisk(name, b)
+	}
+	return labels, err
 }
 
 // decodeMapLabels reads the labels file name holding b.

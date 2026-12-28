@@ -14,6 +14,7 @@ import (
 
 	basepkg "againrom/pkg/base"
 	"againrom/pkg/campaignset"
+	"againrom/pkg/hostfile"
 	"againrom/pkg/ini"
 	"againrom/pkg/installinfo"
 	"againrom/pkg/launch"
@@ -1245,6 +1246,10 @@ func (a *app) page(by int) { a.wheel(by * max(a.list.shown-1, 1)) }
 func (a *app) writeSettings() error {
 	a.s.Game = a.gameIndex(a.selected())
 
+	was, err := hostfile.Look(a.iniPath)
+	if err != nil {
+		return err
+	}
 	f, _, now, err := readSettings(a.iniPath)
 	if err != nil {
 		return err
@@ -1252,8 +1257,8 @@ func (a *app) writeSettings() error {
 	// A folder added here takes a key no other folder has in the file. A row
 	// of the file that this window removed holds its key no longer.
 	last := a.s.LastBase
-	was := loadSettings(a.file)
-	now.Bases = slices.DeleteFunc(now.Bases, func(b base) bool { return was.hasPath(b.Path) && !a.s.hasPath(b.Path) })
+	kept := loadSettings(a.file)
+	now.Bases = slices.DeleteFunc(now.Bases, func(b base) bool { return kept.hasPath(b.Path) && !a.s.hasPath(b.Path) })
 	for i, b := range a.s.Bases {
 		if path, old := a.file.Get(secBases, b.Key); old && launch.SameFolder(path, b.Path) {
 			continue
@@ -1275,7 +1280,9 @@ func (a *app) writeSettings() error {
 	}
 	a.splitSharedMods(&now)
 	a.s.storeChanges(f, before, now)
-	if err := launch.WriteStarterINI(a.iniPath, f); err != nil {
+	if err := launch.WriteStarterINI(a.iniPath, f, was); errors.Is(err, hostfile.ErrChanged) {
+		return captionErr(cSettingsChanged, a.iniPath)
+	} else if err != nil {
 		return err
 	}
 	if a.saveErr != nil {

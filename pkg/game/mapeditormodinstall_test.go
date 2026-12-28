@@ -66,6 +66,23 @@ func TestModSaveAndPublishBesideProgramsInsideTheInstall(t *testing.T) {
 	if _, err := s.SetWorkspaceField("package", "publish", ""); !errors.As(err, &ask) || ask.Action != "publish-replace" {
 		t.Fatal("a second Publish did not ask Replace", err)
 	}
+	// The answer holds for the file the question was about.
+	if err := os.WriteFile(file, []byte("theirs"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	question := ask.Message
+	if _, err := s.SetWorkspaceField("package", "publish-replace", "confirmed"); !errors.As(err, &ask) || ask.Action != "publish-replace" || ask.Message == question {
+		t.Fatal("Replace over a file changed after the question did not ask again", err)
+	}
+	if b, _ := os.ReadFile(file); string(b) != "theirs" {
+		t.Fatalf("the changed file was written over: %q", b)
+	}
+	if _, err := s.SetWorkspaceField("package", "publish-replace", "confirmed"); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(file); string(b) == "theirs" {
+		t.Fatal("the confirmed Replace wrote nothing")
+	}
 	after := installFiles(t, install)
 	for p, b := range before {
 		if after[p] != b {

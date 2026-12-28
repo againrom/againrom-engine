@@ -126,7 +126,9 @@ func (f *FrontEnd) SaveDialogSeams(store SaveStore, original OriginalStore, obse
 	}
 	return ui.SaveDialogSeams{Directory: store.Dir,
 		List: func(dir string) (ui.SaveDirectory, error) {
-			return listSaveDirectory(dir, fences, store.Selector, f.savedGame(), store.profile)
+			out, err := listSaveDirectory(dir, fences, store.Selector, f.savedGame(), store.profile)
+			out.Entries = nameUnread(out.Entries, f.Words.Engine)
+			return out, err
 		},
 		CanDelete: func(dir, name string) bool {
 			_, err := loadDeletePath(dir, saveDialogDeleteToken(name), fences, store.profile)

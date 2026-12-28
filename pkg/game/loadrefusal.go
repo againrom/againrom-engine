@@ -41,6 +41,8 @@ func saveFileError(file string, err error) error {
 		reason = ui.SaveFileDamaged
 	case errors.Is(err, errGoneSave):
 		reason = ui.SaveFileGone
+	case isHeld(err):
+		reason = ui.SaveFileHeld
 	}
 	return &ui.SaveFileError{File: file, Reason: reason, Err: err}
 }

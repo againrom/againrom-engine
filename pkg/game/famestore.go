@@ -1,7 +1,6 @@
 package game
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -171,12 +170,12 @@ func (s fameStore) add(row fame.Record) ([]fame.Record, error) {
 	if files == nil {
 		files = osNamedSaveFiles{}
 	}
-	seen := hostfile.SeenAbsent
+	seen, was := hostfile.SeenAbsent, hostfile.NoFile()
 	if before != nil {
-		seen = hostfile.SeenPresent
+		seen, was = hostfile.SeenPresent, hostfile.StateOf(old)
 	}
 	_, err = hostfile.Commit(hostfile.Set{
-		Files: []hostfile.File{{Path: path, Data: data, Overwrite: hostfile.Replace, Seen: seen}},
+		Files: []hostfile.File{{Path: path, Data: data, Overwrite: hostfile.Replace, Seen: seen, Was: was}},
 		Dir:   identity.path, Temp: ".againrom-fame-*.tmp", Sync: true, Ops: files,
 		Check: func(step hostfile.Step, _ int) error {
 			if step != hostfile.StepPublish {
@@ -189,29 +188,11 @@ func (s fameStore) add(row fame.Record) ([]fame.Record, error) {
 			if !os.SameFile(identity.info, current.info) {
 				return fmt.Errorf("hall directory changed")
 			}
-			if _, err = namedSaveDirectory(current.path, []string{s.OriginalDir}, s.profile); err != nil {
-				return err
-			}
-			if before == nil {
-				return nil
-			}
-			now, err := os.Lstat(path)
-			if err != nil {
-				return err
-			}
-			if !hostfile.IsFile(now) || !os.SameFile(before, now) {
-				return fmt.Errorf("hall table changed")
-			}
-			_, actual, err := readFameFile(path)
-			if err != nil && !errors.Is(err, os.ErrNotExist) {
-				return err
-			}
-			if !bytes.Equal(old, actual) {
-				return fmt.Errorf("hall table changed")
-			}
-			return nil
+			_, err = namedSaveDirectory(current.path, []string{s.OriginalDir}, s.profile)
+			return err
 		},
-		Words: hostfile.Words{NoCommit: "hall publication did not commit"},
+		Changed: func(int) error { return fmt.Errorf("hall table changed") },
+		Words:   hostfile.Words{NoCommit: "hall publication did not commit"},
 	})
 	if err != nil {
 		return nil, err

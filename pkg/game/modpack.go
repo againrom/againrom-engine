@@ -22,6 +22,13 @@ var (
 // set; then the new file takes its place whole. Nothing is left behind on a
 // failure. A folder one of grants admits is written.
 func PackMod(folder, outDir string, replace bool, grants ...*runtimeProfileAccess) (string, error) {
+	return packMod(folder, outDir, replace, nil, grants...)
+}
+
+// packMod is PackMod over the file that was chosen to be replaced: one that is
+// no longer that is refused. A nil was is the file there before the new bytes
+// are written.
+func packMod(folder, outDir string, replace bool, was *hostfile.State, grants ...*runtimeProfileAccess) (string, error) {
 	st, err := os.Stat(outDir)
 	if err != nil {
 		return "", err
@@ -63,9 +70,14 @@ func PackMod(folder, outDir string, replace bool, grants ...*runtimeProfileAcces
 		}
 		return target, err
 	}
+	if was == nil {
+		if was, err = hostfile.Look(target); err != nil {
+			return "", err
+		}
+	}
 	// A replacement is staged beside the target and renamed over it whole.
 	if _, err := hostfile.Commit(hostfile.Set{
-		Files: []hostfile.File{{Path: target, Data: data, Overwrite: hostfile.Replace}},
+		Files: []hostfile.File{{Path: target, Data: data, Overwrite: hostfile.Replace, Was: was}},
 		Dir:   outDir,
 		Temp:  "." + mod.PackedName(m.ID) + ".*",
 	}); err != nil {

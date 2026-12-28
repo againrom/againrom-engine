@@ -493,11 +493,11 @@ func (f *FrontEnd) saveRows(store SaveStore, orig OriginalStore, drawable bool) 
 			installed[i].Detail += "  " + f.Words.Engine.Text("save.installed")
 		}
 	}
-	return append(out, installed...)
+	return nameUnread(append(out, installed...), f.Words.Engine)
 }
 
 // anyLoadableSaveRow reports whether saveRows would list a row, without
-// reading more than the first save that opens.
+// reading more than the first save it lists.
 func (f *FrontEnd) anyLoadableSaveRow(store SaveStore, orig OriginalStore) bool {
 	g := f.savedGame()
 	own, installed := gameScan(store.Dir, g), gameScan(orig.Dir, g)

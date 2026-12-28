@@ -98,8 +98,13 @@ func init() {
 			}
 			return dir, f.msg
 		},
-		field:     func(e *pageEdit) *string { return &e.request.Label },
-		fill:      func(e SaveEntry) (string, bool) { return e.Label, false },
+		field: func(e *pageEdit) *string { return &e.request.Label },
+		fill: func(e SaveEntry) (string, bool) {
+			if e.Unread {
+				return "", false // its label says that it cannot be read
+			}
+			return e.Label, false
+		},
 		needsName: true,
 		target:    pageView.slotTarget,
 		blankRows: true,

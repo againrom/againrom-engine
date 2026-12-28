@@ -99,18 +99,23 @@ func AssembleModMission(root, lang string, mission int, out string) ([]string, e
 	for name, b := range pages {
 		files[place.Pages(lang)+"/"+name] = b
 	}
-	// Each file is written in place over what the mod folder holds, its
-	// folders made and kept; the files written before a failure stay.
+	// Each file takes the place of the one the mod folder holds, its folders
+	// made and kept; the files written before a failure stay.
 	rels := make([]string, 0, len(files))
 	rows := make([]hostfile.File, 0, len(files))
 	for rel, b := range files {
+		path := filepath.Join(out, filepath.FromSlash(rel))
+		was, err := hostfile.Look(path)
+		if err == nil {
+			err = os.MkdirAll(filepath.Dir(path), 0o755)
+		}
+		if err != nil {
+			return nil, err
+		}
 		rels = append(rels, rel)
-		rows = append(rows, hostfile.File{
-			Path: filepath.Join(out, filepath.FromSlash(rel)), Data: b, Perm: 0o644,
-			Staging: hostfile.Direct, Overwrite: hostfile.Replace,
-		})
+		rows = append(rows, hostfile.File{Path: path, Data: b, Perm: 0o644, Overwrite: hostfile.Replace, Was: was})
 	}
-	done, err := hostfile.Commit(hostfile.Set{Files: rows, Dirs: hostfile.Parents, DirPerm: 0o755})
+	done, err := hostfile.Commit(hostfile.Set{Files: rows, Temp: ".mod-save-"})
 	if err != nil && done.Done == 0 {
 		return nil, err
 	} else if err != nil {

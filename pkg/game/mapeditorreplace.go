@@ -177,20 +177,28 @@ func (k *replacedMap) clear() error {
 }
 
 // putBack writes again what clear removed, and the map file when a save that
-// failed left another there. The copy goes only when all of it is back.
-func (k *replacedMap) putBack() {
+// failed left another there. The copy goes only when all of it is back. wrote,
+// where it is given, is what the save tried to write: any other version there
+// is another program's, and it stays. The answer is false for that.
+func (k *replacedMap) putBack(wrote ...[]byte) bool {
+	newer := false
 	files := map[string][]byte{}
 	for _, name := range k.taken {
 		files[name] = k.files[name]
 	}
 	for name, b := range k.files {
-		if sameSaveName(k.path(name), k.target) && checkWritten(k.target, b) != nil {
+		if !sameSaveName(k.path(name), k.target) || checkWritten(k.target, b) == nil {
+			continue
+		}
+		now, err := os.ReadFile(k.target)
+		if newer = err == nil && len(wrote) != 0 && !bytes.Equal(now, wrote[0]); !newer {
 			files[name] = b
 		}
 	}
-	if len(files) == 0 || writeProjectCopy(filepath.Dir(k.target), files, k.grants...) == nil {
+	if err := writeProjectCopy(filepath.Dir(k.target), files, k.grants...); err == nil && !newer {
 		k.forget()
 	}
+	return !newer
 }
 
 func (k *replacedMap) forget() {
@@ -278,7 +286,10 @@ func (s *mapInspectionEdits) saveOver(path string) (string, error) {
 		return target, err
 	}
 	s.over = to
-	defer func() { s.over = "" }()
+	if b, held := k.files[filepath.Base(k.target)]; held {
+		s.overWas = hostfile.StateOf(b)
+	}
+	defer func() { s.over, s.overWas, s.overWrote = "", nil, nil }()
 	// A map of the same name but another extension shares its texts folder
 	// with the open one's file: the save writes that folder as its own.
 	if !sameSaveName(mapTextFolder(k.target), mapTextFolder(s.source)) {
@@ -289,7 +300,11 @@ func (s *mapInspectionEdits) saveOver(path string) (string, error) {
 		target, err = s.save(path, true)
 	}
 	if err != nil {
-		k.putBack()
+		if s.overWrote == nil {
+			k.putBack()
+		} else if !k.putBack(s.overWrote) {
+			return "", wordErr("editor.save.notputback", err, k.target, k.at)
+		}
 		return "", err
 	}
 	s.noteReplaced(k)

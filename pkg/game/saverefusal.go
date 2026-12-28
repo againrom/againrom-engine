@@ -243,6 +243,13 @@ var fileHeld = map[bool][]syscall.Errno{
 	true:  {32, 33},
 }[runtime.GOOS == "windows"]
 
+// isHeld reports that err is the system's refusal of a file another program
+// holds.
+func isHeld(err error) bool {
+	var number syscall.Errno
+	return errors.As(err, &number) && slices.Contains(fileHeld, number)
+}
+
 // savedFolder is how a sentence names the folder of saves at dir.
 func savedFolder(dir string) string { return filepath.Base(dir) + string(filepath.Separator) }
 
@@ -263,7 +270,7 @@ func saveDiskError(err error, name string) error {
 	switch {
 	case errors.As(err, &number) && slices.Contains(diskFull, number):
 		word = "save.refused.disk_full"
-	case errors.As(err, &number) && slices.Contains(fileHeld, number):
+	case isHeld(err):
 		word = "save.refused.file_held"
 	case errors.Is(err, fs.ErrPermission):
 		word = "save.refused.read_only"

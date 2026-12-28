@@ -415,7 +415,7 @@ func (s *mapInspectionEdits) saveMapAlone(cause error) (string, error) {
 	}
 	copies, drop, err := m.keepDiskFiles(files, false)
 	if err == nil {
-		err = writeProjectCopy(m.dir, files, grants...)
+		err = writeProjectOver(m.dir, files, m.snapshot, grants...)
 	}
 	if err != nil {
 		drop()

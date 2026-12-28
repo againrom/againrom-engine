@@ -68,11 +68,14 @@ type mapInspectionEdits struct {
 	importNote    string                 // what the last edit took from the other game
 	saveNote      string                 // what the last save did not write
 	diskKept      string                 // the copy the last save kept of another program's version
+	texts         textsSeen              // the texts folder the last save, or the open, left
 	unwritten     error                  // the part the save could not write beside what it wrote (settleSave)
 	left          []ui.LeftPart          // the parts the last save did not write
 	leftCopy      string                 // the recovery copy that holds them
 	copied        string                 // the copy outside the mod the last save wrote
 	over          string                 // the other map's file the running Save As writes over
+	overWas       *hostfile.State        // that file as its copy holds it
+	overWrote     []byte                 // what that Save As last tried to write there
 	replaced      string                 // the folder that keeps the one the last save wrote over
 	folderKept    string                 // the copy of a mod folder a packed mod is saved over, until a save told of it
 	folderNote    string                 // what that save says of the folder
@@ -1545,8 +1548,9 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 	// has only its names pages beside it; its edited text file goes into the
 	// mod holding the map.
 	c := mapCompanions{texts: s.sectionsForSave(), own: true}
-	kept := false
+	kept, tellTexts := false, func(string) {}
 	if (pageFiles || s.holdsNames()) && !s.TextsInside() {
+		tellTexts = s.outsideTexts()
 		_, kept, _, _ = s.sourceTexts()
 		var unread error
 		c.pages, unread = s.pagesForSave()
@@ -1563,7 +1567,6 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 	}
 	maps, grant := s.inspector.mapsFolder()
 	c.labels, c.dialogues = s.labelsForSave(), s.dialogueHeld()
-	labels := c.labels
 	target, err := s.writeEdited(path, b, &c, overwrite, grant)
 	if errors.As(err, new(textUnwritten)) && target != "" {
 		s.saveNote, s.unwritten = s.inspector.word("editor.save.eventtext"), err
@@ -1585,11 +1588,12 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 	if err := checkWritten(target, b); err != nil {
 		return "", err
 	}
+	tellTexts(target)
 	if !s.inModHome() {
 		s.followFile(target)
 	}
 	s.saved, s.savedInside = s.model.Bytes(), s.TextsInside()
-	s.labelsUnread = s.labelsUnread && overwrite && s.over == "" && labels != nil && len(labels) == 0
+	s.labelsUnread = s.labelsUnread && overwrite && s.over == "" && c.labels != nil && len(c.labels) == 0
 	if s.saveNote == "" {
 		s.checkpointPages()
 	}
@@ -1608,33 +1612,42 @@ func (s *mapInspectionEdits) writeEdited(path string, b []byte, c *mapCompanions
 	}
 	x := s.inspector
 	var copies map[string]string
+	var mapWas *hostfile.State
 	drop := func() {}
+	var beside keptBeside
 	switch {
 	case s.over != "": // keepReplaced has seen to the file
+		mapWas, s.overWrote = s.overWas, b
 	case overwrite:
 		var err error
-		if copies, drop, err = x.keepLooseFile(path, b); err != nil {
+		if copies, mapWas, drop, err = x.keepLooseFile(path, b); err != nil {
 			drop()
 			return "", err
 		}
 		if c != nil && sameSaveFile(path, s.source) {
 			var saved editorWorkspaceState
 			decodeWorkspace(s.savedWorkspace, &saved)
+			if err := s.keepLabels(path, c, &beside); err != nil {
+				beside.drop()
+				drop()
+				return "", err
+			}
+			c.earlier = s.keepEarlierTexts(mapTextFolder(path), c.pages, &saved)
 			c.dialogues = changedDialogues(saved.Dialogues, c.dialogues)
+			c.dialoguesWas = map[string]*hostfile.State{}
 			for _, name := range slices.Sorted(maps.Keys(c.dialogues)) {
 				if !mod.ValidDialogueName(name) {
 					continue
 				}
 				file := dialogueFile(path, name)
-				kept, undo, err := x.keepLooseFile(file, c.dialogues[name], saved.Dialogues[name])
+				kept, was, undo, err := x.keepLooseFile(file, c.dialogues[name], saved.Dialogues[name])
+				beside.add(file, kept, undo)
 				if err != nil {
-					undo()
+					beside.drop()
 					drop()
 					return "", err
 				}
-				for rel, copy := range kept {
-					s.diskKept += x.diskCopyNote(rel, copy) + " "
-				}
+				c.dialoguesWas[name] = was
 			}
 		}
 	default:
@@ -1646,14 +1659,16 @@ func (s *mapInspectionEdits) writeEdited(path string, b []byte, c *mapCompanions
 	var target string
 	var err error
 	if c != nil {
+		c.mapWas = mapWas
 		target, err = writeEditedMapPages(root, s.source, path, b, *c, x.pageLanguage(), overwrite, grants...)
 	} else {
-		target, err = writeEditedMap(root, s.source, path, b, overwrite, grants...)
+		target, err = writeEditedMap(root, s.source, path, b, overwrite, mapWas, grants...)
 	}
+	s.settleBeside(beside)
 	if target == "" {
 		for name, copy := range copies {
 			if prior, readErr := os.ReadFile(copy); readErr != nil || checkWritten(path, prior) != nil {
-				s.diskKept = x.diskCopyNote(name, copy)
+				s.tellDisk(x.diskCopyNote(name, copy))
 				return "", err
 			}
 		}
@@ -1661,10 +1676,21 @@ func (s *mapInspectionEdits) writeEdited(path string, b []byte, c *mapCompanions
 		return "", err
 	}
 	x.noteDisk(target, b)
+	if c != nil && c.own && len(c.labels) > 0 && !errors.As(err, new(labelsUnwritten)) {
+		x.noteDisk(mod.MapLabelFile(target), c.labels)
+	}
 	for name, copy := range copies {
-		s.diskKept += x.diskCopyNote(name, copy)
+		s.tellDisk(x.diskCopyNote(name, copy))
 	}
 	return target, err
+}
+
+// tellDisk adds note to what the save says of another program's versions.
+func (s *mapInspectionEdits) tellDisk(note string) {
+	if s.diskKept != "" {
+		s.diskKept += ". "
+	}
+	s.diskKept += note
 }
 
 // encodeForSave is the model's map bytes, with the pages in the texts record
@@ -1707,6 +1733,8 @@ func (s *mapInspectionEdits) pagesForSave() (map[string][]byte, error) {
 // the map at path, outside a mod, and leaves none in c: writeEditedMapPages
 // swaps that folder whole, which would drop the files pagesForSave could not
 // read. A folder that is not there, or lies in a mod, stays with that writer.
+// A page another program changed is kept as a copy, or left where the editor
+// holds no change of it.
 func (s *mapInspectionEdits) pagesOverFolder(path string, c *mapCompanions, overwrite bool) error {
 	root := ""
 	if s.inspector.archives != nil {
@@ -1723,16 +1751,16 @@ func (s *mapInspectionEdits) pagesOverFolder(path string, c *mapCompanions, over
 	}
 	pages := c.pages
 	c.pages = nil
+	var saved editorWorkspaceState
+	decodeWorkspace(s.savedWorkspace, &saved)
 	if overwrite && s.workspace != nil && sameSaveFile(target, s.source) {
-		var saved editorWorkspaceState
-		decodeWorkspace(s.savedWorkspace, &saved)
 		s.removedPages(&saved, func(local string, was []byte) {
 			if checkWritten(filepath.Join(folder, filepath.FromSlash(local)), was) == nil {
 				pages[local] = nil
 			}
 		})
 	}
-	return writeProjectCopy(folder, pages, grant)
+	return s.writePagesOver(folder, pages, &saved, grant)
 }
 
 // setTextsAside renames a texts folder that lies where a map new at path keeps
@@ -1753,11 +1781,11 @@ func (s *mapInspectionEdits) setTextsAside(path string, grants ...*runtimeProfil
 	if _, err := os.Lstat(folder); err != nil || sameSaveName(folder, mapTextFolder(s.source)) {
 		return drop, nil
 	}
-	aside := folder + ".disk-" + time.Now().Format("20060102-150405")
+	aside := freeAside(folder)
 	if err := moveTextsFolder(folder, aside); err != nil {
 		return drop, err
 	}
-	s.diskKept = fmt.Sprintf(s.inspector.word("editor.save.textsaside"), folder, aside)
+	s.tellDisk(fmt.Sprintf(s.inspector.word("editor.save.textsaside"), folder, aside))
 	return func() {
 		_ = moveTextsFolder(aside, folder)
 		s.diskKept = ""

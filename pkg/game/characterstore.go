@@ -493,7 +493,7 @@ func (f *FrontEnd) writeCharacter(row characterStoreRow, store CharacterStore, c
 	if err != nil {
 		return "", nil, err
 	}
-	name, at, overwrite := file, 0, hostfile.Replace
+	name, at, overwrite, read := file, 0, hostfile.Replace, hostfile.StateOf(c.doc)
 	release := func() {}
 	check := func() error {
 		current, _, err := readCharacterBytes(filepath.Join(identity.path, name), maxCharacterFile, true)
@@ -516,7 +516,7 @@ func (f *FrontEnd) writeCharacter(row characterStoreRow, store CharacterStore, c
 			return "", nil, err
 		}
 	} else {
-		overwrite = hostfile.Refuse
+		overwrite, read = hostfile.Refuse, nil
 		for ; ; at++ {
 			next, ok := row.fileName(at)
 			if !ok {
@@ -545,7 +545,7 @@ func (f *FrontEnd) writeCharacter(row characterStoreRow, store CharacterStore, c
 		}
 	}
 	_, err = hostfile.Commit(hostfile.Set{
-		Files: []hostfile.File{{Path: filepath.Join(identity.path, name), Data: data, Overwrite: overwrite}},
+		Files: []hostfile.File{{Path: filepath.Join(identity.path, name), Data: data, Overwrite: overwrite, Was: read}},
 		Dir:   identity.path, Temp: ".againrom-character-*.tmp", Sync: true, Ops: osNamedSaveFiles{},
 		Check: func(step hostfile.Step, _ int) error {
 			if step != hostfile.StepPublish {
@@ -559,13 +559,11 @@ func (f *FrontEnd) writeCharacter(row characterStoreRow, store CharacterStore, c
 				return fmt.Errorf("character folder changed")
 			}
 			_, err = namedSaveDirectory(current.path, fences, store.profile)
-			if err == nil && file != "" {
-				err = check()
-			}
 			// Windows replaces no file that is open, the held one included.
 			release()
 			return err
 		},
+		Changed: func(int) error { return errors.New(f.Words.Engine.Text("characters.changed")) },
 		Words: hostfile.Words{
 			Create:       "create temporary character file: %w",
 			Write:        "write temporary character file: %w",
