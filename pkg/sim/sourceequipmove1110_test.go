@@ -121,6 +121,35 @@ func TestSourceEquipment1110FirstSpellAndPrepareBeforeEviction(t *testing.T) {
 }
 
 func TestSourceEquipment1110DeathFreshContainerAndRefusal(t *testing.T) {
+	t.Run("own price", func(t *testing.T) {
+		armor := ItemInstance{Code: 0x0701, WeightPresent: true, Weight: 2, Price: 20000,
+			SourceEquipment: SourceEquipment{Class: SourceArmor, DefinitionRow: 1, OwnKind: 7},
+			Effects:         []ItemEffect{{Kind: 1, Operand: 20000}}}
+		w := sourceMutationWorld(t, armor)
+		w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
+		if !w.EquipSourceCarried(1, 0) || w.equipment[0][6].Code != armor.Code {
+			t.Fatal("priced armor did not go on")
+		}
+		if _, ok := w.UnequipSource(1, 7, true); !ok || !w.equipment[0][6].Empty() {
+			t.Fatal("priced armor did not come off")
+		}
+		if !w.EquipSourceCarried(1, 0) || w.equipment[0][6].Code != armor.Code {
+			t.Fatal("priced armor did not go back on")
+		}
+		Step(w, []Command{Damage(1, 65)})
+		for n := 0; n < 500 && !w.entities[0].CorpseDecayed; n++ {
+			Step(w, nil)
+		}
+		if e := w.entities[0]; !e.CorpseDecayed || e.Decay < DecayBones || !w.equipment[0][6].Empty() {
+			t.Fatalf("priced armor held the body at hp=%d stage=%d", e.HP, e.Decay)
+		}
+		if len(w.sacks) != 1 || len(w.sacks[0].ItemInstances) != 1 {
+			t.Fatal("missing priced armor", w.sacks)
+		}
+		if got := w.sacks[0].ItemInstances[0]; got.Code != armor.Code || got.Price != armor.Price || !reflect.DeepEqual(got.Effects, armor.Effects) {
+			t.Fatal("priced armor changed on death", got)
+		}
+	})
 	for _, mode := range []string{"ordinary", "suppressed", "undroppable", "late fault"} {
 		t.Run(mode, func(t *testing.T) {
 			w := sourceMutationWorld(t, ItemInstance{Code: 0xe01, WeightPresent: true, Weight: 3})

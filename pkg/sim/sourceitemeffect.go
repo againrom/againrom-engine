@@ -40,10 +40,8 @@ func (w *World) sourceItemEffect(i int, effect ItemEffect, sign int32) bool {
 	}
 	word := func(off int) { sourceWordAdd(s.Modifier[:], off, amount) }
 	switch kind := effect.Kind; {
-	case kind == 0 || kind >= 38 && kind <= 41:
+	case kind <= 1 || kind >= 38 && kind <= 41:
 		// Empty general arm; a derive is still reached below.
-	case kind == 1:
-		return false // actor Token value is outside this retained producer
 	case kind >= 2 && kind <= 5:
 		slot := [...]SourceNumber{0, 0, 0, 2, 1, 3}[kind]
 		stat, modifier := s.Number(NumberBody+slot), NumberModBody+slot

@@ -1644,7 +1644,7 @@ func (t *Table) deathItemDraw() sim.DeathItemDraw {
 	}
 }
 
-// bindTableInputs binds the table's rules and death item draw to w.
+// bindTableInputs binds only the table when m is nil.
 func (t *Table) bindTableInputs(w *sim.World, m *alm.Map) {
 	w.SetRules(t.rules())
 	var build sim.BuildRules
@@ -1652,6 +1652,14 @@ func (t *Table) bindTableInputs(w *sim.World, m *alm.Map) {
 		w.SetDeathItemDraw(t.deathItemDraw())
 		build = t.Build
 	}
+	if m != nil {
+		bindSessionInputs(&build, m)
+	}
+	w.SetBuildRules(build)
+}
+
+// bindSessionInputs adds the session map, team owners and start cells.
+func bindSessionInputs(build *sim.BuildRules, m *alm.Map) {
 	build.SessionMap = sessionMap(m)
 	if build.GameType == sim.GameTeamplay {
 		marks := RosterMarks(m)
@@ -1665,7 +1673,6 @@ func (t *Table) bindTableInputs(w *sim.World, m *alm.Map) {
 			}
 		}
 	}
-	w.SetBuildRules(build)
 }
 
 // rules is the table's rules; a nil table runs under the original game's.

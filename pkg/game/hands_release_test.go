@@ -3,7 +3,6 @@ package game
 import (
 	"fmt"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -32,19 +31,34 @@ func fightWithHands(t *testing.T, entries []mod.Entry, queued bool) {
 	t.Cleanup(app.StopAudio)
 	mw := f.live
 	w, id := mw.world, mw.mission.ids[0]
-	step := func(cmd sim.Command) {
-		mw.pending = append(mw.pending, cmd)
+	var loaded *mapWorld
+	step := func(cmds ...sim.Command) {
+		t.Helper()
+		mw.pending = append(mw.pending, cmds...)
 		mw.tickStep(nil, false)
+		if loaded != nil {
+			loaded.pending = append(loaded.pending, cmds...)
+			loaded.tickStep(nil, false)
+			if a, b := w.Hash(), loaded.world.Hash(); a != b {
+				t.Fatalf("tick %d after LOAD: %x / %x", w.Tick(), a, b)
+			}
+		}
 	}
 	sets := func() [2]sim.HandSetView {
 		defer mw.bindHandRule()()
 		return w.HandSets(id)
 	}
-	for k, code := range []uint16{witnessSword, witnessBow} {
-		item := mapload.ItemInstanceFromCode(code, f.Table)
-		if !w.CheatAddItem(id, sim.StackItem(item, 1)) {
+	give := func(code uint16) sim.ItemInstance {
+		t.Helper()
+		// Like the console, supply the numbers for codes the map never declared.
+		item := mapload.SourceConstructedItem(mapload.ItemInstanceFromCode(code, f.Table), f.Table)
+		if item.SourceEquipment.Class == 0 || !w.CheatAddItem(id, sim.StackItem(item, 1)) {
 			t.Fatalf("cannot give hero %d item %#x", id, code)
 		}
+		return item
+	}
+	for k, code := range []uint16{witnessSword, witnessBow} {
+		give(code)
 		stacks, _ := w.CarriedStacks(id)
 		for range len(stacks) + 2 {
 			step(sim.HandSetOrder(mw.localSlot, id, sim.HandSetNext, k+1, 0))
@@ -117,14 +131,16 @@ func fightWithHands(t *testing.T, entries []mod.Entry, queued bool) {
 		if cmd := mw.pending[0]; cmd.Entity != id || sim.EntityID(cmd.X) != foe.ID {
 			t.Fatalf("click missed %d: %+v", foe.ID, cmd)
 		}
-		mw.tickStep(nil, false)
+		step()
 	}
+	var shield sim.ItemInstance
 	if queued {
+		shield = give(0x0222)
 		ground := summon(sim.DomainGround, -1)
 		click(ground)
 		h = releaseEntity(t, mw, id)
 		for n := 0; n < 240 && h.AttackPhase != sim.AttackCharging; n++ {
-			mw.tickStep(nil, false)
+			step()
 			h = releaseEntity(t, mw, id)
 		}
 		if !h.HasAttackTarget || h.AttackPhase != sim.AttackCharging || h.AttackTarget != ground.ID || !sets()[0].Worn {
@@ -136,7 +152,6 @@ func fightWithHands(t *testing.T, entries []mod.Entry, queued bool) {
 	trace = nil
 	click(air)
 	h = releaseEntity(t, mw, id)
-	var loaded *mapWorld
 	if queued {
 		if !h.HasPendingAttackTarget || h.PendingAttackTarget != target || !sets()[0].Worn {
 			t.Fatalf("pending flyer %d, want %d with sword still worn", h.PendingAttackTarget, target)
@@ -168,42 +183,41 @@ func fightWithHands(t *testing.T, entries []mod.Entry, queued bool) {
 		t.Fatalf("click lost flyer %d: target %d, sets %+v", target, h.AttackTarget, sets())
 	}
 	match := fmt.Sprintf("on_weapon hero %d enemy %d ", id, target)
-	switched := false
 	for range 1200 {
 		h = releaseEntity(t, mw, id)
 		shot := h.HasAttackTarget && h.AttackTarget == target && h.AttackPhase == sim.AttackCharging &&
 			h.AttackCountdown <= 1 && h.Reach > 1 && sets()[1].Worn
 		hp := releaseEntity(t, mw, target).HP
-		mw.tickStep(nil, false)
-		if loaded != nil {
-			if shot {
-				shooter := releaseEntity(t, loaded, id)
-				items, ok := loaded.world.EquippedItems(id)
-				if !ok || items[0].Code != witnessBow || !shooter.HasAttackTarget || shooter.AttackTarget != target {
-					t.Fatal("loaded hero lost bow or flyer")
-				}
-			}
-			loaded.tickStep(nil, false)
-			switched = switched || sets()[1].Worn
-			if switched {
-				// Only the loaded hero records the weapon modifier in NativeBasis when switching sets.
-				for _, actor := range []sim.EntityID{id, target} {
-					want := releaseEntity(t, mw, actor)
-					got := releaseEntity(t, loaded, actor)
-					got.NativeBasis = want.NativeBasis
-					if !reflect.DeepEqual(want, got) {
-						t.Fatalf("tick %d after LOAD: actor %d differs outside NativeBasis", w.Tick(), actor)
-					}
-				}
-			} else if a, b := w.Hash(), loaded.world.Hash(); a != b {
-				t.Fatalf("tick %d after LOAD: %x / %x", w.Tick(), a, b)
+		if loaded != nil && shot {
+			shooter := releaseEntity(t, loaded, id)
+			items, ok := loaded.world.EquippedItems(id)
+			if !ok || items[0].Code != witnessBow || !shooter.HasAttackTarget || shooter.AttackTarget != target {
+				t.Fatal("loaded hero lost bow or flyer")
 			}
 		}
+		step()
 		if after := releaseEntity(t, mw, target).HP; shot && after < hp {
 			if !slices.ContainsFunc(trace, func(s string) bool { return strings.Contains(s, match) && strings.HasSuffix(s, "-> set 2") }) {
 				t.Fatal("missing bow decision", trace)
 			}
 			t.Logf("mission 10 hero %d hit flyer %d with bow, HP %d to %d", id, target, hp, after)
+			if loaded != nil {
+				step(sim.HandSetOrder(mw.localSlot, id, sim.HandSetTake, 1, 0))
+				if !sets()[0].Worn {
+					t.Fatal("hero did not return to set 1")
+				}
+				at := mw.packIndex(id, shield)
+				if at < 0 {
+					t.Fatal("shield missing from pack")
+				}
+				step(sim.Equip(id, sim.ItemSlot(at), 2))
+				for _, world := range []*sim.World{w, loaded.world} {
+					items, ok := world.EquippedItems(id)
+					if !ok || items[0].Code != witnessSword || items[1].Code != shield.Code {
+						t.Fatalf("expected sword and shield, got %#x and %#x", items[0].Code, items[1].Code)
+					}
+				}
+			}
 			return
 		}
 	}

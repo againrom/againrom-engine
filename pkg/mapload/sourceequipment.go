@@ -116,6 +116,7 @@ func SourceTownEquipment(p PartyMember, table *Table, index, slot int, item sim.
 		return p, sim.ItemInstance{}, false
 	}
 	BindSourceDerive(w)
+	table.bindTableInputs(w, nil)
 	var codes []uint16
 	for _, held := range stock.ItemInstances {
 		codes = append(codes, held.Code)

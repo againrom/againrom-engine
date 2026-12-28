@@ -115,7 +115,7 @@ func TestSourceEquipment1110CityRefusalsAreAtomic(t *testing.T) {
 				case "unsupported effect":
 					item.SourceEquipment.EffectsUnsupported = true
 				case "late effect":
-					item.Effects = []sim.ItemEffect{{Kind: 2, Operand: 1}, {Kind: 1, Operand: 2}}
+					item.Effects = []sim.ItemEffect{{Kind: 2, Operand: 1}, {Kind: 50, Operand: 2}}
 				}
 				m.Carry.OrderedStacks = []sim.ItemStack{sim.StackItem(item, 1)}
 				m.Carry.ItemInstances = []sim.ItemInstance{item}
