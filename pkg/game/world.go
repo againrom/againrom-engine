@@ -1331,7 +1331,7 @@ func openMission(ms *Mission, t *mapload.Table, units *terrain.UnitSet, v *ui.Vi
 	for _, p := range ms.pendingPickups {
 		pending = append(pending, mw.named([]sim.ItemStack{p.stack}, p.holder)...)
 	}
-	announce(v, pickupLinesForItems(pending, t, &words))
+	announce(v, mw.files().pickupInk, pickupLinesForItems(pending, t, &words))
 	ms.pendingPickups = nil
 
 	// A saved Player outcome is already reported state, not a new script edge.
@@ -1479,7 +1479,7 @@ func partyPanelSubject(p mapload.PartyMember, t *mapload.Table, installed ...ui.
 	s := ui.PanelSubject{
 		Name: p.Name, HP: int(health), MaxHP: int(maxHP), Mana: int(mana), MaxMana: int(maxMana),
 		UnitNameIndex: int(p.Class), DetailLevel: 7, DetailSet: true, Words: words,
-		OriginalPanel: originalPanelActor(p.PlayerCharacter, p.Class, 0),
+		OriginalPanel: tableFiles(t).originalPanelActor(p.PlayerCharacter, p.Class, 0),
 		Combat: ui.UnitCombat{Known: true, DamageBase: damageBase,
 			DamageSpread: damageSpread, ToHit: int(d.Combat.ToHit),
 			Defence: int(d.Combat.Defence), Absorption: int(d.Combat.Absorption),
@@ -1543,7 +1543,7 @@ func partyPanelSubject(p mapload.PartyMember, t *mapload.Table, installed ...ui.
 	return s
 }
 
-func originalPanelActor(playerCharacter bool, typeID int32, xpValue int32) ui.OriginalPanelActor {
+func (files *gameFiles) originalPanelActor(playerCharacter bool, typeID int32, xpValue int32) ui.OriginalPanelActor {
 	actor := ui.OriginalPanelActor{Known: true, XPValue: xpValue}
 	if playerCharacter {
 		actor.Flags |= 0x1
@@ -1551,7 +1551,7 @@ func originalPanelActor(playerCharacter bool, typeID int32, xpValue int32) ui.Or
 	if typeID >= 0 && typeID < 0x1a {
 		actor.Flags |= 0x10
 	}
-	if typeID == 0x49 { // UNIT-PANEL-010
+	if slices.Contains(files.piercingTypes, typeID) { // UNIT-PANEL-010, R2-ENGINE-2760
 		actor.Byte14A = 2
 	}
 	return actor
@@ -3771,7 +3771,7 @@ func (mw *mapWorld) skillRises() []string {
 		rows = append(rows, skillRiseRows(words, e.MaxMana > 0, last, e.Skill, mw.shownName(e.ID))...)
 	}
 	if mw.view != nil {
-		announce(mw.view, rows)
+		announce(mw.view, ui.MessageWhite, rows)
 	}
 	return rows
 }
@@ -4241,7 +4241,7 @@ func (mw *mapWorld) announcePickup(taken sim.SackPickup) {
 		gain = purseGain(taken.Purse.Before, taken.Purse.After)
 	}
 	words := mw.view.Words()
-	announce(mw.view, pickupLinesForTake(reached, gain, mw.shownName(taken.Taker), mw.invParty.table, &words))
+	announce(mw.view, mw.files().pickupInk, pickupLinesForTake(reached, gain, mw.shownName(taken.Taker), mw.invParty.table, &words))
 }
 
 // cheatPickupAll is #pickup all over the World's pickup, with each sack's
@@ -5320,8 +5320,16 @@ func wallFireAmbientCells(effects []sim.CellEffect) []image.Point {
 	return out
 }
 
+func (files *gameFiles) structurePicture(s sim.Structure, o alm.Object, placed bool) ui.MapStructure {
+	_, _, variable := o.VariableExtent()
+	return ui.MapStructure{ID: uint32(s.ID), Health: s.Field42, MaxHealth: s.MaxHealth,
+		ZeroWordRuin:     files.zeroWordRuins && placed && !variable && o.Field0C == 0 && s.MaxHealth == 0 && s.Field42 == 0,
+		SignAtZeroHealth: placed && sim.PointerKind(s.Kind) && o.Field0C == 0}
+}
+
 func (mw *mapWorld) structureDraws() []ui.MapStructure {
 	structures, relations := mw.world.Structures(), mw.world.Relations()
+	files := mw.files()
 	out := mw.structureStateScratch[:0]
 	for _, s := range structures {
 		if !mw.admitRecord(ui.InspectionStructure, int32(byte(s.Kind))) {
@@ -5335,11 +5343,11 @@ func (mw *mapWorld) structureDraws() []ui.MapStructure {
 		// +0x0e field; a structure bound to no placement has none.
 		placement, placed := mw.structurePlacement(s.ID)
 		owner := placement.Field0E & 0xffff
-		out = append(out, ui.MapStructure{ID: uint32(s.ID), Name: mw.structureName(s.ID), Health: s.Field42,
-			SignAtZeroHealth: placed && sim.PointerKind(s.Kind) && placement.Field0C == 0,
-			MaxHealth:        s.MaxHealth, Cell: image.Pt(int(s.Col), int(s.Row)),
-			Kind: s.Kind, Owner: owner, Size: image.Pt(int(s.Width), int(s.Height)),
-			Hostile: owner != 0 && relations.Hostile(mw.localSlot, owner), UseAdmission: admit})
+		draw := files.structurePicture(s, placement, placed)
+		draw.Name, draw.Kind, draw.Owner = mw.structureName(s.ID), s.Kind, owner
+		draw.Cell, draw.Size = image.Pt(int(s.Col), int(s.Row)), image.Pt(int(s.Width), int(s.Height))
+		draw.Hostile, draw.UseAdmission = owner != 0 && relations.Hostile(mw.localSlot, owner), admit
+		out = append(out, draw)
 	}
 	mw.structureStateScratch = out
 	return out
@@ -5578,6 +5586,7 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 }
 
 func (mw *mapWorld) projectEntities(target unitProjection) []ui.MapEntity {
+	files := mw.files()
 	var classes map[int32]*terrain.UnitClass
 	if mw.units != nil {
 		classes = mw.units.Classes
@@ -5771,7 +5780,7 @@ func (mw *mapWorld) projectEntities(target unitProjection) []ui.MapEntity {
 			// The exact four-field actor projection read by the two conditional
 			// installed captions. It deliberately does not reuse Mage or
 			// AlwaysHits: neither is part of either original predicate.
-			OriginalPanel: originalPanelActor(playerCharacter, e.TypeID, panelXPValue),
+			OriginalPanel: files.originalPanelActor(playerCharacter, e.TypeID, panelXPValue),
 			// The eight numbers a blow reads, off this tick's entity, for the unit
 			// panel to state.
 			Combat: ui.UnitCombat{Known: true,

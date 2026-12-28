@@ -17,7 +17,8 @@ import (
 // applies are the spellRow its spellGame selects, not a field of each row.
 type gameProfile struct {
 	// spellGame: the game whose spell effect rules the World's driver takes.
-	spellGame rules.SpellGame
+	spellGame       rules.SpellGame
+	manualManaTries uint8
 	// fogOwners: which other owner's bodies the fog stamp admits
 	// (fogOwnerRules).
 	fogOwners fogOwnerRule
@@ -322,6 +323,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 		rowtable.Row[func() gameProfile]{Name: "rom1", Value: func() gameProfile {
 			return gameProfile{
 				spellGame:                  rules.SpellGameFirst,
+				manualManaTries:            3,
 				fogOwners:                  fogOwnersByAlliance,
 				groupRoute:                 groupRouteProfile{},
 				creatureAim:                firstGameCreatureAim,
@@ -406,6 +408,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 		rowtable.Row[func() gameProfile]{Name: "rom2", Value: func() gameProfile {
 			return gameProfile{
 				spellGame:                  rules.SpellGameSecond,
+				manualManaTries:            2,
 				fogOwners:                  fogOwnersByRelation,
 				groupRoute:                 secondGameGroupRoute,
 				creatureAim:                secondGameCreatureAim,

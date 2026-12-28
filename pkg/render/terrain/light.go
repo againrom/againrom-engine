@@ -11,12 +11,13 @@ import "math"
 // skylight.go's schedule carries: the larger and the smaller level of a
 // shadow. ShadowLevel is their one reader, for the shadow pass of pkg/ui.
 type Light struct {
-	Theta        float64  // sun angle, radians (enters as cos|Theta| and tan|Theta|)
-	Ambient      uint8    // ambient intensity byte (the level's base term)
-	Range        uint8    // directional swing byte (the level's slope term)
-	SkyTint      [3]uint8 // sky RGB tint, added per channel before the shade multiply
-	ShroudObject uint8    // the band's larger shadow level
-	ShroudUnit   uint8    // the band's smaller shadow level
+	DirectionalRelief bool
+	Theta             float64  // sun angle, radians (enters as cos|Theta| and tan|Theta|)
+	Ambient           uint8    // ambient intensity byte (the level's base term)
+	Range             uint8    // directional swing byte (the level's slope term)
+	SkyTint           [3]uint8 // sky RGB tint, added per channel before the shade multiply
+	ShroudObject      uint8    // the band's larger shadow level
+	ShroudUnit        uint8    // the band's smaller shadow level
 }
 
 const (
@@ -67,7 +68,8 @@ func LightFromFields(angle float32, ambient, rng uint32) Light {
 }
 
 // LevelGrid computes the W*H per-vertex relief level grid from a height field and
-// a light, by the exact TERR-LIGHT-013 formula with the TERR-LIGHT-028 gradient.
+// a light. The first game's rule follows. R2-ENGINE-7856 changes the north
+// sample, incidence and clamp, and leaves the outer ring unwritten.
 // Each level is a byte in [0,95].
 //
 // The gradient is TWO ADJACENT ONE-CELL DIFFERENCES ALONG THE SAME (row) AXIS: a
@@ -140,6 +142,10 @@ func LevelGrid(heights []uint8, w, h int, lt Light) []uint8 {
 	// L and R are integer combinations of the light bytes; keep them exact.
 	L := float64(int(lt.Range)>>1 + int(lt.Ambient) + levelBias)
 	R := float64(lt.Range)
+	incidence, ceiling, border := baseIncidence, axisClampMax, 0
+	if lt.DirectionalRelief {
+		incidence, ceiling, border = 0.5235987666666667, 94, 1
+	}
 	absTheta := math.Abs(lt.Theta)
 	stepH := cellPitch / math.Cos(absTheta)
 	tanT := math.Tan(absTheta)
@@ -163,22 +169,22 @@ func LevelGrid(heights []uint8, w, h int, lt Light) []uint8 {
 	// than leaving an undefined float->byte conversion.
 	axisValue := func(delta float64) float64 {
 		slope := math.Atan2(delta, stepH)
-		v := L - R*math.Sin(baseIncidence-slope)
+		v := L - R*math.Sin(incidence-slope)
 		if math.IsNaN(v) {
 			return 0
 		}
 		if v < 0 {
 			return 0
 		}
-		if v > axisClampMax {
-			return axisClampMax
+		if v > ceiling {
+			return ceiling
 		}
 		return v
 	}
 
 	out := make([]uint8, w*h)
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+	for y := border; y < h-border; y++ {
+		for x := border; x < w-border; x++ {
 			h0 := height(x, y)
 
 			// Forward half: one row to y+1, sheared laterally by tanT.
@@ -190,13 +196,15 @@ func LevelGrid(heights []uint8, w, h int, lt Light) []uint8 {
 				hA = hb + (height(x+1, y+1)-hb)*tanT
 			}
 
-			// Backward half: one row from y-1, mirrored laterally on row y == 1.
+			east := y == 1
+			if lt.DirectionalRelief {
+				east = lt.Theta >= 0
+			}
+			ha := height(x, y-1)
 			var hB float64
-			if y == 1 {
-				ha := height(x, 0)
-				hB = ha + (height(x+1, 0)-ha)*tanT
+			if east {
+				hB = ha + (height(x+1, y-1)-ha)*tanT
 			} else {
-				ha := height(x, y-1)
 				hB = ha - (ha-height(x-1, y-1))*tanT
 			}
 

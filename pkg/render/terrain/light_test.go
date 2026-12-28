@@ -372,6 +372,26 @@ func TestLevelGridSignedHeights(t *testing.T) {
 
 func TestLevelGridClampsAxes(t *testing.T) {
 	const w, h = 5, 5
+	lt2 := terrain.DefaultDaytime
+	lt2.DirectionalRelief = true
+	for _, north := range []int{3, 1} {
+		grid := make([]byte, w*h)
+		grid[w+north] = 32
+		levels := terrain.LevelGrid(grid, w, h, lt2)
+		if levels[2*w+2] != 39 {
+			t.Errorf("north column %d: level %d", north, levels[2*w+2])
+		}
+		for i, level := range levels {
+			if (i%w == 0 || i%w == w-1 || i/w == 0 || i/w == h-1) && level != 0 {
+				t.Errorf("edge %d = %d", i, level)
+			}
+		}
+		lt2.Theta = -lt2.Theta
+	}
+	lt2.Range = 255
+	if got := terrain.LevelGrid(rowsGrid(w, []uint8{0, 40, 80, 120, 120}), w, h, lt2)[2*w+2]; got != 94 {
+		t.Errorf("second game clamp = %d", got)
+	}
 	override := terrain.Light{Theta: terrain.DefaultTheta, Ambient: 0, Range: 0xFF}
 
 	if got := specAxis(40, override); got != 95 {

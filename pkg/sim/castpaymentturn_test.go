@@ -158,8 +158,7 @@ func castPaysFacingItsTarget(t *testing.T, second bool) {
 // A cast whose caster turns first asks for its mana on the tick the facing
 // gate passes, not at the order. Short of the cost it pays nothing, starts no
 // countdown and is asked again (MAGIC-340, R2-ENGINE-543): it goes on once the
-// mana suffices, and ends at the third pass after its caster faces the aim
-// (MAGIC-541).
+// mana suffices, or ends after the game's last retry.
 func TestATurningCastShortOfManaEndsAtTheThirdPass(t *testing.T) {
 	for _, second := range []bool{false, true} {
 		for _, paid := range []bool{false, true} {
@@ -198,8 +197,12 @@ func TestATurningCastShortOfManaEndsAtTheThirdPass(t *testing.T) {
 				}
 				continue
 			}
-			if _, ok := w.bookCastIndex(1); ok || asked != 4 {
-				t.Fatalf("second %v: the order stood %d steps after the turn, want its start and three refused passes", second, asked)
+			want := 4
+			if second {
+				want = 3
+			}
+			if _, ok := w.bookCastIndex(1); ok || asked != want {
+				t.Fatalf("second %v: order stood %d steps after the turn, want %d", second, asked, want)
 			}
 		}
 
@@ -252,6 +255,45 @@ func TestASecondGameCastSavedDuringItsTurnPaysOnce(t *testing.T) {
 		if len(falls) != len(want) || len(want) == 1 && falls[0] != cost {
 			t.Fatalf("paid at order %v: mana fell by %v after the LOAD from %d, want %v", paidAtOrder, falls, full, want)
 		}
+	}
+}
+
+func TestShortBookOrderStopsBeforeTheThirdTry(t *testing.T) {
+	w := scriptedTurningPaymentWorld(t)
+	w.entities[0].Mana, w.entities[0].ManaRegenPeriod = 1, 0
+	stepAndRead(w, Cast(1, 2, 1))
+	Step(w, nil)
+	if !w.entities[0].PendingOrder.RowAdmitted || len(w.bookCasts) != 0 {
+		t.Fatalf("setup: order %+v casts %+v", w.entities[0].PendingOrder, w.bookCasts)
+	}
+	Step(w, nil)
+	if len(w.bookCasts) != 1 || w.bookCasts[0].Progress != 1 || !w.bookCasts[0].Complete {
+		t.Fatalf("first refusal: %+v", w.bookCasts)
+	}
+	back := worldRoundTripForTest(t, w)
+	if err := back.RestoreActions(actionCopy(t, w.Actions()), nil); err != nil {
+		t.Fatal(err)
+	}
+	legacy := worldRoundTripForTest(t, w)
+	legacy.bookCasts[0].Progress = 3
+	legacy = worldRoundTripForTest(t, legacy)
+	Step(legacy, nil)
+	if len(legacy.bookCasts) != 0 {
+		t.Fatal("old third refusal still pending")
+	}
+	for _, peer := range []*World{w, back} {
+		Step(peer, nil)
+		if len(peer.bookCasts) != 1 || peer.bookCasts[0].Progress != 2 {
+			t.Fatalf("second refusal: %+v", peer.bookCasts)
+		}
+		peer.entities[0].Mana = 50
+		Step(peer, nil)
+		if len(peer.bookCasts) != 0 || peer.entities[0].Mana != 50 {
+			t.Fatalf("third pass: %+v mana %d", peer.bookCasts, peer.entities[0].Mana)
+		}
+	}
+	if w.Hash() != back.Hash() {
+		t.Fatal("restore changed continuation")
 	}
 }
 

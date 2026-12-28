@@ -181,6 +181,50 @@ func TestAPlainClickSelectsAStructureAndARectangleDoesNot(t *testing.T) {
 
 // An indestructible class is not selected by a click (MISSION-065).
 func TestAPlainClickDoesNotSelectAnIndestructibleStructure(t *testing.T) {
+	for _, indestructible := range []bool{false, true} {
+		a, v := inspectionFixture(t, image.Pt(1024, 768))
+		v.SetMissionScreen(MissionScreen{ShiftStructures: true, GrazingBox: true})
+		v.structureInfo[7].Indestructible = indestructible
+		ref := InspectionSubject{InspectionStructure, 7}
+		x, y, err := v.InspectionPoint(ref)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, edge := range []string{"hover", "press", "release"} {
+			if err := a.HeadlessPointer(edge, x, y); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if len(v.sel) != 1 || v.sel[0] != 1 || len(v.SaveApplication().Structures) != 0 {
+			t.Fatal("plain click changed selection")
+		}
+		if indestructible {
+			if err := a.HeadlessPointer("shift-hover", x, y); err != nil {
+				t.Fatal(err)
+			}
+			if name, ok := v.missionHoverCursor(); !ok || name != "move" {
+				t.Fatalf("Shift over an unusable building: %q, %v", name, ok)
+			}
+			v.sel = nil
+		}
+		for _, edge := range []string{"shift-press", "shift-release"} {
+			if err := a.HeadlessPointer(edge, x, y); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if ids := v.SaveApplication().Structures; len(ids) != 1 || ids[0] != 7 {
+			t.Fatalf("Shift selection %v", ids)
+		}
+		if err := a.HeadlessPointer("shift-press", x-28, y-28); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.HeadlessPointer("shift-release", x+28, y+28); err != nil {
+			t.Fatal(err)
+		}
+		if len(v.SaveApplication().Structures) != 0 {
+			t.Fatal("Shift box did not toggle building off")
+		}
+	}
 	a, v := inspectionFixture(t, image.Pt(1024, 768))
 	v.sel = nil
 	c := v.structureInfo[7]
@@ -200,6 +244,33 @@ func TestAPlainClickDoesNotSelectAnIndestructibleStructure(t *testing.T) {
 	}
 	if got, ok := a.HeadlessSelectedStructure(); ok {
 		t.Errorf("an indestructible structure was selected: %+v", got)
+	}
+
+	v.SetMissionScreen(MissionScreen{ShiftStructures: true, GrazingBox: true})
+	v.sel = selection{1}
+	v.entities[0].PlayerCharacter = true
+	c.ID = 70
+	size := image.Pt(1, 1)
+	sign := structureAdmission(70, size)
+	sign.UseAmount = 1
+	v.SetStructures([]MapStructure{{ID: 7, Kind: 70, Size: size, Cell: image.Pt(6, 6), UseAdmission: sign}})
+	var used [2]uint32
+	v.SetStructureUseSink(func(hero, building uint32) { used = [2]uint32{hero, building} })
+	for _, edge := range []string{"hover", "shift-hover"} {
+		if err := a.HeadlessPointer(edge, x, y); err != nil {
+			t.Fatal(err)
+		}
+		if name, ok := v.missionHoverCursor(); !ok || name != "town" {
+			t.Fatalf("%s over a usable building: %q, %v", edge, name, ok)
+		}
+	}
+	for _, edge := range []string{"shift-press", "shift-release"} {
+		if err := a.HeadlessPointer(edge, x, y); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if used != [2]uint32{1, 7} || len(v.SaveApplication().Structures) != 0 {
+		t.Fatalf("Shift click used %v, selected %v", used, v.SaveApplication().Structures)
 	}
 }
 

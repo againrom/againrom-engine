@@ -61,6 +61,9 @@ func (v *Viewer) marqueeBeyond(x, y int) bool {
 func (v *Viewer) finishMarquee(x, y int) {
 	var added []uint32
 	box := v.gestureBox(x, y)
+	if v.shiftLatch {
+		v.shiftStructures(box, nil)
+	}
 	v.sel, added, _, _ = decide(v.sel, v.entities, v.groundCellAt, v.entityPickRect, v.localOwner, gesture{
 		walk:  v.unitWalk,
 		boxed: true, graze: v.missionScreen.GrazingBox, shift: v.shiftLatch, x: box.Max.X, y: box.Max.Y, px: box.Min.X, py: box.Min.Y,
@@ -105,6 +108,9 @@ func (v *Viewer) endSelection(added []uint32, shift, boxed bool) {
 	if !shift {
 		v.noteSelected(added)
 		if len(added) > 0 {
+			if v.missionScreen.ShiftStructures {
+				v.selStructure = InspectionSubject{}
+			}
 			v.loadedStructures = nil
 		}
 	}
@@ -1516,14 +1522,25 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 	}
 	hadUnits := len(presentSelected(v.sel, v.entities)) > 0
 	g.walk = v.unitWalk
+	selecting := g.tap && (!hadUnits || g.cursor == "select")
+	structureHit := selecting && !g.wide && g.hit.Kind == InspectionStructure && v.missionScreen.ShiftStructures
+	if selecting && g.shift {
+		if g.wide {
+			v.shiftStructures(g.box, nil)
+		} else if structureHit {
+			v.shiftStructures(g.box, &v.hover.hit)
+		}
+	}
 	sel, added, ords, ok := decide(v.sel, v.entities, v.groundCellAt, v.entityPickRect, v.localOwner, g)
-	v.sel = sel
+	if !structureHit {
+		v.sel = sel
+	}
 	v.endSelection(added, g.shift, g.wide)
 	// A plain click that selected no unit selects the structure under it when
 	// the class allows (MISSION-065); one that missed everything clears it.
-	if g.tap && !g.wide && !g.shift && !ok && (!hadUnits || g.cursor == "select") {
+	if selecting && !g.wide && !g.shift && !ok && !structureHit {
 		v.selStructure, v.loadedStructures = InspectionSubject{}, nil
-		if ref, hit := v.hoverAt(g.x, g.y); hit && len(sel) == 0 && v.selectableStructure(ref) {
+		if ref, hit := v.hoverAt(g.x, g.y); hit && !v.missionScreen.ShiftStructures && len(sel) == 0 && v.selectableStructure(ref) {
 			v.selStructure = ref
 		}
 	}

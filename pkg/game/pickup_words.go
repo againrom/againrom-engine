@@ -11,8 +11,8 @@ import (
 )
 
 // announceLife is how long a pickup, gold or skill-raise line stays once it is
-// the oldest on the message line: 3000 ms, in the white ramp
-// (MISSION-MSGPOST-058).
+// the oldest on the message line: 3000 ms
+// (MISSION-MSGPOST-058, R2-ENGINE-5521).
 const announceLife = 3 * time.Second
 
 // pickupWord is an install word, or the authored one when the install states
@@ -152,7 +152,7 @@ func (mw *mapWorld) named(stacks []sim.ItemStack, holder sim.EntityID) []namedSt
 func (mw *mapWorld) announcePurseGrant(before, after int64) {
 	if gain := purseGain(before, after); gain > 0 {
 		words := mw.view.Words()
-		announce(mw.view, []string{grantGoldLine(&words, gain)})
+		announce(mw.view, mw.files().pickupInk, []string{grantGoldLine(&words, gain)})
 	}
 }
 
@@ -170,7 +170,7 @@ func (mw *mapWorld) announceItemGrant(g sim.ItemGrant) {
 		lines = pickupLinesForItems
 	}
 	words := mw.view.Words()
-	announce(mw.view, lines(mw.named(reachedStacks(g.Before, g.After), g.Holder), mw.invParty.table, &words))
+	announce(mw.view, mw.files().pickupInk, lines(mw.named(reachedStacks(g.Before, g.After), g.Holder), mw.invParty.table, &words))
 }
 
 // observeGrants states each script money grant to the local player and each
@@ -186,10 +186,10 @@ func (mw *mapWorld) observeGrants(credits []sim.PurseCredit, items []sim.ItemGra
 	}
 }
 
-// announce posts each line to the map message line in white for announceLife.
-func announce(view *ui.Viewer, lines []string) {
+// announce posts each line to the map message line for announceLife.
+func announce(view *ui.Viewer, ink ui.MessageInk, lines []string) {
 	for _, line := range lines {
-		view.PostMessage(line, ui.MessageWhite, announceLife)
+		view.PostMessage(line, ink, announceLife)
 	}
 }
 

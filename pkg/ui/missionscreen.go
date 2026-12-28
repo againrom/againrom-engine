@@ -8,6 +8,8 @@ import (
 // MissionScreen is one game's mission screen layout data, read by the one
 // mission screen builder; the zero value is the plain first-game layout.
 type MissionScreen struct {
+	DirectionalRelief, ShiftStructures bool
+	ClearMessagesOnEntry               bool
 	// CastKeyNeedsClosedBook blocks C while the book is open (R2-ENGINE-1179, R2-ENGINE-7719).
 	CastKeyNeedsClosedBook bool
 	// WaterNeedsLighting stops water animation with lighting off (R2-ENGINE-6416).
@@ -90,10 +92,18 @@ func (v *Viewer) SetBookCastUsesTown(on bool) {
 	v.missionScreen.Pointer.BookCastUsesTown = on
 }
 
+func (v *Viewer) SetDirectionalRelief(on bool) {
+	if v.sun.DirectionalRelief != on {
+		v.sun.DirectionalRelief = on
+		v.rebuildRelief()
+	}
+}
+
 // SetMissionScreen adopts the game's mission screen layout data.
 func (v *Viewer) SetMissionScreen(s MissionScreen) {
 	v.hover.valid = false
 	v.missionScreen = s
+	v.SetDirectionalRelief(s.DirectionalRelief)
 	v.noticeLayouts[NoticeSuccess] = s.Outcome.Success.onto(v.noticeLayouts[NoticeSuccess], AuthoredSuccessLayout())
 	v.noticeLayouts[NoticeFailure] = s.Outcome.Failure.onto(v.noticeLayouts[NoticeFailure], AuthoredFailureLayout())
 	v.refreshOutcomeScroll()

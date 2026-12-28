@@ -104,6 +104,7 @@ type Words struct {
 	SessionScore [ScoreRowCount]string
 	RoundList    string
 	RuneNotices  [8]string
+	SightNotices [2][2]string
 	// QuestDone, QuestFailed and QuestLost are patch.txt rows 0x59, 0x5b and
 	// 0x5c, the lines a finished quest, a failed one and one that can no
 	// longer be completed post (R2-ENGINE-4523). QuestReward is its payment's

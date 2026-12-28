@@ -659,7 +659,7 @@ func (t *townScreen) rewardCell(list []innSeat, i int, in *roomSeatInput) {
 		}
 		in.hover = itemInstanceInfoLines(item, t.in.Table, t.in.Words)
 		cell.Icon = t.rewardIcon(mapload.CodeOf(item))
-		cell.Star, cell.StarPhase = cell.Icon != nil && itemShowsStarTrail(item), t.rewardStars
+		cell.Star, cell.StarPhase = cell.Icon != nil && tableFiles(t.in.Table).itemShowsStarTrail(item, int64(cell.Count)), t.rewardStars
 	}
 	if i == t.visit.given {
 		selected := row(mainSlotRewardSelected, rewardSelectedAt)

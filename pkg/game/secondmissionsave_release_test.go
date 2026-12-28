@@ -160,7 +160,9 @@ func secondMissionColdAt(t *testing.T, out, name string, mission int) (*FrontEnd
 	// The first frame has the light of the saved minute, not that of the last
 	// 20-minute mark the played game still shows (DIV-779, R2-ENGINE-5749).
 	view := cold.live.view
-	if want := terrain.SunAt(terrain.ClockMinute(cold.live.world.Tick()), view.TimeFlow()); view.Sun() != want {
+	want := terrain.SunAt(terrain.ClockMinute(cold.live.world.Tick()), view.TimeFlow())
+	want.DirectionalRelief = true
+	if view.Sun() != want {
 		t.Fatalf("LOAD light %+v, want the saved minute's %+v", view.Sun(), want)
 	}
 	return cold, app

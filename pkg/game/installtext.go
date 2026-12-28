@@ -114,6 +114,7 @@ const (
 	patchSlotMapChangeSeconds  = 0xcc
 	patchSlotRoundOver         = 0xd2
 	patchSlotSessionScore      = 0xb4
+	patchSlotSightNotices      = 70
 	patchSlotRuneNotices       = 0xc2
 	patchSlotRoundList         = 0xd1
 	mainSlotQuestNone          = 343
@@ -835,6 +836,11 @@ func (w *InstallWords) Words() ui.Words {
 	for i := range out.SessionScore {
 		if s, ok := w.patchRow(patchSlotSessionScore + i); ok {
 			out.SessionScore[i] = s
+		}
+	}
+	for i := range out.SightNotices {
+		for j := range out.SightNotices[i] {
+			out.SightNotices[i][j], _ = w.patchRow(patchSlotSightNotices + 2*i + j)
 		}
 	}
 	for i := range out.RuneNotices {

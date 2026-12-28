@@ -86,6 +86,9 @@ func (t *townScreen) leaveTown() {
 		t.leaving()
 	}
 	if s.leaveTown() {
+		if t.sess.Town != nil {
+			t.sess.Town.shownHero = t.takePickerID(t.sess.Carried)
+		}
 		in := t.in.townInstall()
 		t.sess.partyItems(in.table).keepEntry()
 		t.sess.leftLocation(in, false)

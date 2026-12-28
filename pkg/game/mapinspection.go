@@ -410,7 +410,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 	}
 	var structures []ui.MapStructure
 	for _, s := range mapload.Structures(m, x.table) {
-		structures = append(structures, ui.MapStructure{ID: uint32(s.ID), Health: s.Field42, MaxHealth: s.MaxHealth})
+		structures = append(structures, tableFiles(x.table).structurePicture(s, m.Objects[s.ID], true))
 	}
 	v.SetStructures(structures)
 	v.SetAnimated(false)

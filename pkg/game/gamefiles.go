@@ -153,7 +153,14 @@ type gameFiles struct {
 	// (R2-ENGINE-6023); off, by the hour.
 	shadowsByMap bool
 	// missionScreen is the game's mission screen layout data.
-	missionScreen ui.MissionScreen
+	missionScreen     ui.MissionScreen
+	keepTownView      bool
+	zeroWordRuins     bool
+	plainScrolls      bool
+	piercingTypes     []int32
+	pickupInk         ui.MessageInk
+	relationLines     []relationLine
+	firstRelationSlot uint32
 	// messagePolicy is the delivery row of the game's mission messages.
 	messagePolicy missionMessagePolicy
 	// gameMenu is the game's game-menu data.
@@ -261,6 +268,13 @@ const terrainCostsAddress = worldPrefix + "data/map.reg"
 const guardRangeAddress = worldPrefix + "data/ai.reg"
 
 var firstGameFiles = gameFiles{
+	keepTownView:         false,
+	zeroWordRuins:        false,
+	plainScrolls:         false,
+	piercingTypes:        []int32{73},
+	pickupInk:            ui.MessageWhite,
+	relationLines:        firstRelationLines,
+	firstRelationSlot:    0,
 	documents:            itemSet{codes: firstDocumentCodes()},
 	packHolds:            itemSet{},
 	messagePolicy:        latchMessagePolicy,
@@ -279,7 +293,7 @@ var firstGameFiles = gameFiles{
 	cardHints:            false,
 	hiredDropAtHolder:    true,
 	shadowsByMap:         false,
-	missionScreen:        ui.MissionScreen{NoticeOnScreen: true},
+	missionScreen:        ui.MissionScreen{NoticeOnScreen: true, ClearMessagesOnEntry: false},
 	boundedSaveView:      true,
 	newTownView:          0,
 	multiplayerMaps:      MultiplayerMapRule{},
@@ -353,6 +367,13 @@ var secondGameMenu = ui.GameMenuProfile{Rows: ui.SecondGameMenuRows, TownRootPan
 	Conduct: ui.GameMenuConduct{EndQuestFocus: 1, AbortGameFocus: 2}}
 
 var secondGameFiles = gameFiles{
+	keepTownView:        true,
+	zeroWordRuins:       true,
+	plainScrolls:        true,
+	piercingTypes:       []int32{70, 73, 104},
+	pickupInk:           ui.MessageGrey,
+	relationLines:       secondRelationLines,
+	firstRelationSlot:   sessionSeat,
 	messagePolicy:       reportMessagePolicy,
 	testMissionRefusals: map[string]error{mod.MissionGuest: errors.New("Test play plays first-game maps only: this campaign has no guest missions")},
 	characters:          secondCharacterFiles,
@@ -414,7 +435,7 @@ var secondGameFiles = gameFiles{
 	fallenAirPassed:       true,
 	shadowsByMap:          true,
 	missionSelectedStarts: []int{0},
-	missionScreen:         ui.MissionScreen{NoticeOnScreen: true, CastKeyNeedsClosedBook: true, WaterNeedsLighting: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, AnimalGroups: true, ClampedGold: true, UnitInManyGroups: true, GrazingBox: true, Pointer: ui.PointerKeys{CtrlSwarmsFoe: true, AltFirst: true, BookCastTakesSack: true, BookCastSelects: true}, SelectAllFliers: true, SharedSightSheet: true},
+	missionScreen:         ui.MissionScreen{NoticeOnScreen: true, CastKeyNeedsClosedBook: true, WaterNeedsLighting: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, AnimalGroups: true, ClampedGold: true, UnitInManyGroups: true, GrazingBox: true, Pointer: ui.PointerKeys{CtrlSwarmsFoe: true, AltFirst: true, BookCastTakesSack: true, BookCastSelects: true}, SelectAllFliers: true, SharedSightSheet: true, ShiftStructures: true, DirectionalRelief: true, ClearMessagesOnEntry: true},
 	gameMenu:              secondGameMenu,
 	table:                 databin.ROM2Layout,
 	mapFormat:             alm.SecondFormat,

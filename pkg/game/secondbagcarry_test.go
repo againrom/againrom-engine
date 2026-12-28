@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/secondshop"
 	"againrom/pkg/sim"
@@ -358,13 +359,28 @@ func TestSecondBagEntersTheMissionWithTheHero(t *testing.T) {
 				town = nil
 			}
 			f, app, screen, _ := secondBagFront(t, town)
+			f.Town.leaves = []sav.CityStateRecordData{
+				{Path: "/Inventory/IsOpen", Value: sav.CityStateValueData{Kind: 2, Int32: 1}},
+				{Path: "/SpellBook/IsOpen", Value: sav.CityStateValueData{Kind: 2, Int32: 1}},
+			}
+			if tc.atMap {
+				screen.TownSquarePane(ui.CharacterPaneNext)
+				f.Town.closeSpellBook()
+			}
 			own := mapload.MemberCarriedItems(f.Carried[0], f.Table)
 			if tc.atMap {
 				secondBagEnterFromMap(t, f, app, screen, tc.bag)
 			} else {
 				secondBagEnter(t, f, app, screen)
 			}
+			view := f.live.view.SaveApplication()
+			if !view.InventoryOpen || view.SpellBookOpen == tc.atMap {
+				t.Fatalf("inventory %v, book %v after town", view.InventoryOpen, view.SpellBookOpen)
+			}
 			packs, worn := secondBagHeld(f.live.world, f.live.mission.ids)
+			if tc.atMap && (len(view.Selection) != 1 || len(f.live.mission.ids) < 2 || view.Selection[0] != uint32(f.live.mission.ids[1])) {
+				t.Fatalf("selection %v, want the second member of %v", view.Selection, f.live.mission.ids)
+			}
 			if len(packs) != 2 {
 				t.Fatalf("mission party of %d, want the hero and Iglez", len(packs))
 			}

@@ -60,14 +60,22 @@ func townPickerPosition(party []mapload.PartyMember, i int) (position, count int
 // takeShownHero is the party ID of the hero the town's rooms showed last, ""
 // when they stand at the first one. The next visit starts at the first again.
 func (f *FrontEnd) takeShownHero() string {
-	t := f.townUI
+	if f.Town != nil && f.Town.shownHero != "" {
+		id := f.Town.shownHero
+		f.Town.shownHero = ""
+		return id
+	}
+	return f.townUI.takePickerID(f.Carried)
+}
+
+func (t *townScreen) takePickerID(party []mapload.PartyMember) string {
 	if t == nil || t.shopMember == 0 {
 		return ""
 	}
-	i := townPickerIndex(f.Carried, t.shopMember)
+	i := townPickerIndex(party, t.shopMember)
 	t.shopMember = 0
-	if i >= len(f.Carried) {
+	if i >= len(party) {
 		return ""
 	}
-	return f.Carried[i].ID
+	return party[i].ID
 }

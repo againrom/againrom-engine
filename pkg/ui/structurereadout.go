@@ -31,31 +31,53 @@ type structureReadoutKey struct {
 	font  *text.Font
 }
 
-// selectableStructure is whether a plain click selects the structure under it:
-// its class is not Indestructible and the structure answers a hover hit
-// (MISSION-065).
+// A plain click needs a destructible class (MISSION-065). A restored
+// Shift selection may include an indestructible structure (R2-ENGINE-7879).
 func (v *Viewer) selectableStructure(ref InspectionSubject) bool {
 	if ref.Kind != InspectionStructure {
 		return false
 	}
 	c := v.structureInfo[ref.ID]
-	if c == nil || c.Indestructible {
+	if c == nil || c.Indestructible && !v.missionScreen.ShiftStructures {
 		return false
 	}
 	_, exists := v.inspectionPanel(ref)
 	return exists
 }
 
-// selectedStructure is the structure a plain click selected, while no unit is
-// selected: the selection holds one object, so any selected unit replaces it.
 func (v *Viewer) selectedStructure() (InspectionSubject, bool) {
-	if v.selStructure.Kind != InspectionStructure || len(v.sel) != 0 {
+	ref := v.selStructure
+	if v.missionScreen.ShiftStructures && len(v.loadedStructures) == 1 {
+		ref = InspectionSubject{InspectionStructure, v.loadedStructures[0]}
+	}
+	if ref.Kind != InspectionStructure || len(v.sel) != 0 {
 		return InspectionSubject{}, false
 	}
-	if _, exists := v.inspectionPanel(v.selStructure); !exists {
+	if _, exists := v.inspectionPanel(ref); !exists {
 		return InspectionSubject{}, false
 	}
-	return v.selStructure, true
+	return ref, true
+}
+
+func (v *Viewer) shiftStructures(box image.Rectangle, click *hoverHit) {
+	if !v.missionScreen.ShiftStructures || v.selectionSummary()&selSummaryForeign != 0 {
+		return
+	}
+	toggle := func(hit hoverHit) {
+		if hit.structure != nil && hit.structure.Owner == v.localOwner {
+			v.selStructure = InspectionSubject{}
+			v.loadedStructures = toggled(v.loadedStructures, hit.subject.ID)
+		}
+	}
+	if click != nil {
+		toggle(*click)
+		return
+	}
+	for _, entry := range v.hoverRegistrations() {
+		if entry.hit.structure != nil && entry.hit.rect.covered(float64(box.Min.X), float64(box.Min.Y), float64(box.Max.X), float64(box.Max.Y)) > 10 {
+			toggle(entry.hit)
+		}
+	}
 }
 
 // readoutStructure is the object widget 8 reads: the hovered object whenever

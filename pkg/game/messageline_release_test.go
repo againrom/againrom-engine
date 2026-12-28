@@ -161,7 +161,7 @@ func TestReleaseMessageLineDrawsInstalledPickupText(t *testing.T) {
 			}
 		}
 		view := f.Words
-		announce(live.view, pickupLinesForTake(reached, 272, holder, live.invParty.table, &view))
+		announce(live.view, live.files().pickupInk, pickupLinesForTake(reached, 272, holder, live.invParty.table, &view))
 		requireMessageLines(t, f, want)
 	})
 

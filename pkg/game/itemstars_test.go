@@ -31,7 +31,16 @@ func TestMissionPackKeepsBaseIconsAndCarriesExactStarSelector(t *testing.T) {
 		t.Fatalf("shared code cache was changed to %+v", px)
 	}
 	want := []bool{false, true, false}
-	got := itemStackStarFlags([]sim.ItemStack{plain, enchanted, potion})
+	scroll := enchanted
+	scroll.Kind = 4
+	got := firstGameFiles.itemStackStarFlags([]sim.ItemStack{plain, enchanted, potion, scroll})
+	if !got[3] {
+		t.Error("first game lost the scroll trail")
+	}
+	second := secondGameFiles.itemStackStarFlags([]sim.ItemStack{plain, enchanted, potion, scroll})
+	if second[0] || !second[1] || second[2] || second[3] {
+		t.Errorf("second game stars = %v", second)
+	}
 	for i := range want {
 		if got[i] != want[i] {
 			t.Fatalf("star flags = %v, want %v (Potion explicitly clears the bit)", got, want)

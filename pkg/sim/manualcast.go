@@ -353,7 +353,7 @@ func (w *World) beginCastApproach(i int, c Command, repeats bool) bool {
 }
 
 // waitForMana stands a player's caster in reach of its aim and lets the cast
-// ask for its mana again on three passes (MAGIC-340, MAGIC-541). The group
+// ask for its mana again (MAGIC-541, R2-ENGINE-7860). The group
 // pass's Heal leaves the caster its Group and asks on (AI-1259).
 func (w *World) waitForMana(i int, c *bookCast) {
 	if c.Repeats {

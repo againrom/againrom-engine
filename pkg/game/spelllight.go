@@ -150,7 +150,11 @@ func (mw *mapWorld) structureLightStamps(out []ui.LightStamp) []ui.LightStamp {
 	slices.SortFunc(structures, structureLightRank(mw.world))
 	for _, s := range structures {
 		c := mw.view.StructureClass(s.Kind)
-		if c == nil || c.LightRadius == 0 || structureHealthWord(s) <= 0 {
+		if c == nil || c.LightRadius == 0 {
+			continue
+		}
+		o, placed := mw.structurePlacement(s.ID)
+		if mw.files().structurePicture(s, o, placed).PictureHealth() <= 0 {
 			continue
 		}
 		level := structureLightLevel(int32(c.LightPulse), tick)
@@ -162,15 +166,6 @@ func (mw *mapWorld) structureLightStamps(out []ui.LightStamp) []ui.LightStamp {
 		}
 	}
 	return out
-}
-
-// structureHealthWord is the health word the client holds for a structure:
-// its current health when its maximum is nonzero, else 1000 (TERR-STRUCT-210).
-func structureHealthWord(s sim.Structure) int16 {
-	if s.MaxHealth == 0 {
-		return 1000
-	}
-	return int16(s.Field42)
 }
 
 // structureLightLevel is the stamp byte (TERR-LIGHT-287): 32 at pulse 0, else

@@ -683,21 +683,18 @@ func purseInfo(files *gameFiles, w ui.Words, gold int64) []string {
 // purseHoverSlot is the main text line the shop's money cell hovers with.
 const purseHoverSlot = 74
 
-// itemShowsStarTrail is ITEM-STARFLAG-096's normal compact-display selector.
-// A non-empty Effect list is necessary, while Potion (kind 3) explicitly
-// clears the display bit. Nonzero picture is tested later by the cell painter
-// against the resolved icon, so a missing picture cannot produce bare stars.
-func itemShowsStarTrail(item sim.ItemInstance) bool {
-	return !item.Empty() && item.Kind != 3 && item.HasEnchantment()
+// ITEM-STARFLAG-096, R2-ENGINE-6086. The painter also requires an icon.
+func (files *gameFiles) itemShowsStarTrail(item sim.ItemInstance, count int64) bool {
+	return !item.Empty() && item.Kind != 3 && (!files.plainScrolls || item.Kind != 4 && count > 0) && item.HasEnchantment()
 }
 
-func itemStackStarFlags(stacks []sim.ItemStack) []bool {
+func (files *gameFiles) itemStackStarFlags(stacks []sim.ItemStack) []bool {
 	if len(stacks) == 0 {
 		return nil
 	}
 	flags := make([]bool, len(stacks))
 	for i := range stacks {
-		flags[i] = itemShowsStarTrail(stacks[i].Instance())
+		flags[i] = files.itemShowsStarTrail(stacks[i].Instance(), int64(stacks[i].Count))
 	}
 	return flags
 }
@@ -733,7 +730,7 @@ func itemIcon[C ~uint16 | ~uint32, K ~uint16 | ~uint32 | ~int64](src entrySource
 func fillInventoryPack(subject *ui.InventorySubject, src entrySource, table *mapload.Table, stacks []sim.ItemStack, cache map[data.ItemCode]*image.RGBA, fixed func(data.ItemCode) bool) {
 	subject.Pack, subject.PackCount, _ = buildInventoryPack(src, table, stacks, cache)
 	subject.PackKeys = inventoryItemKeys(stacks)
-	subject.PackStars = itemStackStarFlags(stacks)
+	subject.PackStars = tableFiles(table).itemStackStarFlags(stacks)
 	subject.PackFixed = make([]bool, len(stacks))
 	subject.PackHand = make([]bool, len(stacks))
 	for i := range stacks {

@@ -133,7 +133,8 @@ type Town struct {
 	// leaves are the option, panel and view leaves the last mission left;
 	// nil in a town no mission of this session came home to, whose SAVE takes
 	// the loaded file's. Replaced whole, never edited.
-	leaves []sav.CityStateRecordData
+	leaves    []sav.CityStateRecordData
+	shownHero string
 
 	// playerColor is the local Player's +0x44 the last mission or a town LOAD
 	// left. Before either it is 0, the constructor's value, in the first game

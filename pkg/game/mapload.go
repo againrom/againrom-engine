@@ -327,12 +327,13 @@ func newMapViewer(m *alm.Map, row mapViewerRow) (*ui.Viewer, error) {
 	if err != nil {
 		return nil, err
 	}
+	if row.files == nil && row.table != nil {
+		viewer.SetDirectionalRelief(tableFiles(row.table).missionScreen.DirectionalRelief)
+	}
 	if files := row.files; files != nil {
 		viewer.SetSpellTakesBody(files.spellTakesBody)
-		// A new mission opens with the spellbook and the inventory row switched
-		// off (MISSION-ROUTE-093, R2-ENGINE-588, DIV-4020).
-		viewer.SetSpellBookShown(false)
-		viewer.SetPackShown(false)
+		// A fresh viewer starts closed (MISSION-ROUTE-093, R2-ENGINE-588).
+		viewer.SetMissionPanels(false, false)
 		viewer.SetMissionScreen(files.missionScreen)
 		if files.shadowsByMap {
 			viewer.SetShadowTheta(terrain.MapShadowTheta(m.Angle))

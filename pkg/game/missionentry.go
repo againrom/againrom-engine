@@ -1023,15 +1023,32 @@ func settleMission(r missionRequest, mw *mapWorld, v *ui.Viewer, ms *Mission, fo
 		if len(mw.pending) != 0 {
 			mw.rememberApplicationFormation(int32(mw.formationSetting()))
 		}
-		selected := mw.files().missionSelectedStarts
+		files := mw.files()
+		if files.keepTownView && r.town != nil && v != nil && len(r.town.leaves) != 0 {
+			var pack, book bool
+			for _, leaf := range r.town.leaves {
+				switch leaf.Path {
+				case "/Inventory/IsOpen":
+					pack = leaf.Value.Int32 != 0
+				case "/SpellBook/IsOpen":
+					book = leaf.Value.Int32 != 0
+				}
+			}
+			v.SetMissionPanels(pack, book)
+		}
+		selected := files.missionSelectedStarts
 		// The end of a map selects the kept hero, who goes on to the next
 		// mission of the campaign with that mark, unless a town room between
-		// them showed another (UNIT-685).
+		// them showed another (UNIT-685, R2-ENGINE-6442).
 		i, ok := startingHeroIndex(ms.Party)
-		if at := slices.IndexFunc(r.party, func(p mapload.PartyMember) bool { return p.ID == r.shown }); r.shown != "" && at >= 0 {
+		roster := r.party
+		if files.keepTownView {
+			roster = ms.Party
+		}
+		if at := slices.IndexFunc(roster, func(p mapload.PartyMember) bool { return p.ID == r.shown }); r.shown != "" && at >= 0 {
 			i, ok = at, true
 		}
-		if ok && r.town != nil && i < len(r.party) && r.party[i].Carry != nil {
+		if ok && r.town != nil && i < len(roster) && (files.keepTownView || roster[i].Carry != nil) {
 			selected = []int{i}
 		}
 		for _, i := range selected {

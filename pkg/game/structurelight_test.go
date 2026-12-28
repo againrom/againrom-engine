@@ -4,6 +4,7 @@ import (
 	"image"
 	"testing"
 
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -136,6 +137,14 @@ func TestLightRadiusMovesTheStampBlock(t *testing.T) {
 // nothing; a Campfire's maximum of 0 gives health word 1000 (TERR-STRUCT-210).
 func TestStructureLightGates(t *testing.T) {
 	t.Parallel()
+	for _, kind := range []uint16{120, 133} {
+		s := sim.Structure{Kind: kind}
+		if secondGameFiles.structurePicture(s, alm.Object{}, true).PictureHealth() != 0 ||
+			secondGameFiles.structurePicture(s, alm.Object{Field0C: 1}, true).PictureHealth() != 1000 ||
+			firstGameFiles.structurePicture(s, alm.Object{}, true).PictureHealth() != 1000 {
+			t.Errorf("zero maximum, kind %d: wrong picture health", kind)
+		}
+	}
 	for _, tc := range []struct {
 		name   string
 		s      sim.Structure

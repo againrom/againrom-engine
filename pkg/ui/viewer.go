@@ -717,8 +717,8 @@ type Viewer struct {
 	// selStructure is the one structure a plain click selected, valid only
 	// while no unit is selected (selectedStructure).
 	selStructure InspectionSubject
-	// loadedStructures are the structures a LOAD selected, beside its units
-	// too (MISSION-169). Any new choice of the player drops them.
+	// loadedStructures holds Shift and restored selections beside the units
+	// (MISSION-169, R2-ENGINE-7879).
 	loadedStructures []uint32
 
 	// The filler's picture, composed when its art is set.
@@ -2109,7 +2109,13 @@ func (v *Viewer) relight() { v.relightAt(v.lightClock) }
 // were unusable therefore stays unlit through any number of relights, and its
 // Lit() answer never moves.
 func (v *Viewer) relightAt(subTicks uint64) {
+	directional := v.sun.DirectionalRelief
 	v.sun = terrain.SunAt(terrain.ClockMinute(subTicks+v.lightOffset), v.timeFlow)
+	v.sun.DirectionalRelief = directional
+	v.rebuildRelief()
+}
+
+func (v *Viewer) rebuildRelief() {
 	if v.levels == nil {
 		return
 	}
@@ -2382,6 +2388,7 @@ func (v *Viewer) SetRuins(on bool) { v.ruinedStructures = on }
 type MapStructure struct {
 	ID               uint32
 	SignAtZeroHealth bool
+	ZeroWordRuin     bool
 	// Name is the structure's own name, "" where its class names it.
 	Name      string
 	Health    uint16
@@ -2397,10 +2404,16 @@ type MapStructure struct {
 	UseAdmission interface{ Usable() bool }
 }
 
+// PictureHealth applies the client fallback before the class gates ruins
+// (TERR-STRUCT-210, R2-ENGINE-7858).
+func (s MapStructure) PictureHealth() int16 {
+	if s.MaxHealth == 0 && !s.ZeroWordRuin {
+		return 1000
+	}
+	return int16(s.Health)
+}
+
 // SetStructures adopts the current inspection snapshot and destroyed set.
-// Placement and passability do not change when health reaches zero. The
-// health the ruin gate reads is Health when MaxHealth is nonzero, else 1000
-// (TERR-STRUCT-210), so a structure without maximum health stays intact.
 func (v *Viewer) SetStructures(structures []MapStructure) {
 	v.hover.valid = false
 	v.structureStates = structures
@@ -2425,7 +2438,7 @@ func (v *Viewer) SetStructures(structures []MapStructure) {
 		clear(ruined)
 	}
 	for _, s := range structures {
-		if s.MaxHealth != 0 && int16(s.Health) <= 0 {
+		if s.PictureHealth() <= 0 {
 			ruined[s.ID] = true
 		}
 	}

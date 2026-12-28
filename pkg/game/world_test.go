@@ -3554,7 +3554,12 @@ func TestEntityDrawCarriesTheOriginalConditionalPanelOperands(t *testing.T) {
 		t.Errorf("type 0x17 humanoid projection = %+v, want %+v", got, want)
 	}
 
-	player := originalPanelActor(true, 0x49, 81)
+	for id, want := range map[int32]uint8{23: 0, 70: 2, 73: 2, 104: 2, 105: 0} {
+		if got := secondGameFiles.originalPanelActor(false, id, 0); got.Byte14A != want {
+			t.Errorf("type %d: piercing byte %d, want %d", id, got.Byte14A, want)
+		}
+	}
+	player := firstGameFiles.originalPanelActor(true, 0x49, 81)
 	if player.Flags != 0x1 || player.Byte14A != 2 || player.XPValue != 81 {
 		t.Errorf("player projection = %+v, want bit 0 plus the independently carried values", player)
 	}

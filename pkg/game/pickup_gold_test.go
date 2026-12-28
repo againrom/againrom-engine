@@ -75,6 +75,9 @@ func TestGoldPickupKeepsItemTextAndOrder(t *testing.T) {
 // gold line and the item line once, and an empty ground under the hero posts
 // nothing more and moves no gold.
 func TestGoldPickupPostsOnlyAfterSuccessfulTransfer(t *testing.T) {
+	if firstGameFiles.pickupInk != ui.MessageWhite || secondGameFiles.pickupInk != ui.MessageGrey {
+		t.Fatal("wrong pickup inks")
+	}
 	w, err := sim.NewLootWorld(1, sim.Bounds{Width: worldFixtureW, Height: worldFixtureH}, sim.ModeCanonical, sim.Terrain{},
 		[]sim.Entity{{ID: 7, X: 3, Y: 3, Owner: sim.SelfSlot, HP: 20, MaxHP: 20}}, nil, sim.Relations{},
 		[]sim.Sack{{X: 3, Y: 3, Gold: 500, Items: []uint16{eqSwordCode, eqSwordCode}}})

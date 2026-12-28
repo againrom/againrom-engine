@@ -812,7 +812,7 @@ func (t *shopController) shopShelfCell(item ShopItem, purse int32) ui.ShopCell {
 		Price:       price,
 		PlaquePrice: plaque,
 		Back:        back,
-		Star:        itemShowsStarTrail(instance),
+		Star:        tableFiles(t.in.Table).itemShowsStarTrail(instance, int64(item.Count)),
 		Info:        t.itemInfo(instance),
 	}
 }
@@ -894,7 +894,7 @@ func (t *shopController) shopPlaceCell(place ShopPlace) ui.ShopCell {
 		PlaquePrice: plaque,
 		Back:        t.placeBack(place, affordable),
 		Mine:        place.Mine,
-		Star:        itemShowsStarTrail(instance),
+		Star:        tableFiles(t.in.Table).itemShowsStarTrail(instance, int64(place.ShopItem.Count)),
 		Info:        t.itemInfo(instance),
 	}
 }
@@ -916,7 +916,7 @@ func (t *shopController) shopPackCell(st sim.ItemStack) ui.ShopCell {
 		PlaquePrice: plaque,
 		Back:        shopCellBack(t.shopUsable(code), false),
 		Mine:        true,
-		Star:        itemShowsStarTrail(instance),
+		Star:        tableFiles(t.in.Table).itemShowsStarTrail(instance, int64(st.Count)),
 		Info:        t.itemInfo(instance),
 	}
 }

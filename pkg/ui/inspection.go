@@ -149,9 +149,9 @@ func (v *Viewer) inspectionPanel(ref InspectionSubject) (PanelSubject, bool) {
 		}
 		if s, ok := v.structureState(ref); ok {
 			if !c.NoHover && (s.MaxHealth != 0 || c.Inspectable || v.usableStructure(ref)) {
-				hp, maximum := int(int16(s.Health)), int(s.MaxHealth)
+				hp, maximum := int(s.PictureHealth()), int(s.MaxHealth)
 				if maximum == 0 {
-					hp, maximum = 1000, 1000
+					maximum = 1000
 					if s.SignAtZeroHealth {
 						hp = 0
 					}

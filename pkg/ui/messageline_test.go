@@ -125,9 +125,12 @@ func TestMessageCapacityIsHalfTheLinesTheViewHolds(t *testing.T) {
 	}
 }
 
-func TestMissionMessagesAgeThroughTown(t *testing.T) {
+func messagesThroughTown(t *testing.T, screen MissionScreen) (*Viewer, time.Time) {
+	t.Helper()
 	f := newFlow(NewPicker(flowFixture()), nil)
 	old, fresh := messageViewer(t), messageViewer(t)
+	old.SetMissionScreen(screen)
+	fresh.SetMissionScreen(screen)
 	f.town = &fakeTown{}
 	advance := func(...NoticeAction) (NoticeDest, string, MapOpener) { return NoticeToTown, "", nil }
 	f.enter(old, nil, nil, nil, nil, advance, nil, nil, nil, nil)
@@ -143,6 +146,11 @@ func TestMissionMessagesAgeThroughTown(t *testing.T) {
 	f.dropCarry(ScreenTown)
 	fresh.PostMessage("new", MessageWhite, time.Second)
 	f.enter(fresh, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	return fresh, now
+}
+
+func TestMissionMessagesAgeThroughTown(t *testing.T) {
+	fresh, now := messagesThroughTown(t, MissionScreen{})
 	if got := messageTexts(fresh); !slices.Equal(got, []string{"first", "second", "new"}) {
 		t.Fatalf("on return: %q", got)
 	}
@@ -154,6 +162,17 @@ func TestMissionMessagesAgeThroughTown(t *testing.T) {
 	fresh.stepMessages(now.Add(time.Minute + time.Second + time.Millisecond))
 	if got := messageTexts(fresh); !slices.Equal(got, []string{"new"}) {
 		t.Fatalf("after the second line expired: %q", got)
+	}
+}
+
+func TestNextMapKeepsOnlyItsOwnMessagesAfterTown(t *testing.T) {
+	fresh, now := messagesThroughTown(t, MissionScreen{ClearMessagesOnEntry: true})
+	if got := messageTexts(fresh); !slices.Equal(got, []string{"new"}) {
+		t.Fatalf("on return: %q", got)
+	}
+	fresh.stepMessages(now.Add(time.Minute))
+	if got := messageTexts(fresh); !slices.Equal(got, []string{"new"}) {
+		t.Fatalf("after the first tick: %q", got)
 	}
 }
 

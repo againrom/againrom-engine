@@ -10,6 +10,17 @@ import (
 )
 
 func TestGameMenuContextReadsLiveOrderedRelations(t *testing.T) {
+	if got := secondGameFiles.relationWord(1, 0); got != 0 {
+		t.Errorf("local declaration posted %#x", got)
+	}
+	if got := secondGameFiles.relationWord(0, 19); got != 8|64|32 {
+		t.Errorf("received relations %#x", got)
+	}
+	for i, want := range []int{70, 148, 142} {
+		if got := secondGameFiles.relationLines[i].gained; got != want {
+			t.Errorf("notice %d row %d, want %d", i, got, want)
+		}
+	}
 	rel := sim.Relations{}
 	rel.Set(sim.SelfSlot, 7, 1)
 	rel.Set(sim.SelfSlot, 3, 2)

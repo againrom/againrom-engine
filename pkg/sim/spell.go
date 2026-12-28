@@ -1819,8 +1819,7 @@ func (w *World) admitFacingPayment(ci int, c *bookCast, f ActorCast) bool {
 }
 
 // retryShortCast turns the unpaid cast c of a player's caster who faces its
-// aim, short of the cost, into the order that asks for the mana on three
-// passes (MAGIC-340, MAGIC-541). A creature's order asks on without an end.
+// aim into a pending order. A creature's order keeps asking for mana.
 func (w *World) retryShortCast(ci int, c *bookCast, f ActorCast) {
 	rule, _ := w.bookSpell(w.entities[ci], uint32(f.Spell))
 	if rule.Delivery == 0 || c.Paid || c.HoldsFlight || !w.walksToCast(w.entities[ci]) ||
@@ -2142,10 +2141,13 @@ func (w *World) stepBookCast(id EntityID, obs *castObs) (released bool) {
 			w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
 			return false
 		}
-		if c.Complete && c.Progress == 3 {
-			// The third refused pass clears the progress: a creature's order
-			// is installed again, and so is the Heal the group pass stored; a
-			// player's own order ends (MAGIC-340, MAGIC-541, AI-1259).
+		// RowAdmitted spent setup. Progress counts refusals since then
+		// (MAGIC-541, R2-ENGINE-7860). Old saves can already hold three.
+		limit := uint8(3)
+		if byHand && !c.Repeats {
+			limit = w.game.manualManaTries
+		}
+		if c.Complete && c.Progress >= limit {
 			if byHand && !w.healAsksOn(ci, *c) {
 				gone := *c
 				w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
@@ -2237,9 +2239,7 @@ func (w *World) stepBookCast(id EntityID, obs *castObs) (released bool) {
 				w.startApproachedCast(ci, c)
 			}
 		case isManaRefusal(refusal) && held && c.Retained && (w.castApproachPursues(w.entities[ci]) || w.walksToCast(w.entities[ci])):
-			// In reach without the mana, a retained order waits for it as
-			// the admission retries (MAGIC-340, AI-554); a player's waits
-			// three passes.
+			// In reach, a retained order waits for mana (MAGIC-340, AI-554).
 			w.standForCreatureCast(ci)
 			c.Phase, c.Progress, c.Complete = bookPending, 0, false
 			if w.walksToCast(w.entities[ci]) {

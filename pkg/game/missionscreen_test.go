@@ -15,8 +15,8 @@ func TestMissionScreenIsEachGamesData(t *testing.T) {
 		files *gameFiles
 		want  ui.MissionScreen
 	}{
-		{"first", &firstGameFiles, ui.MissionScreen{NoticeOnScreen: true}},
-		{"second", &secondGameFiles, ui.MissionScreen{NoticeOnScreen: true, CastKeyNeedsClosedBook: true, WaterNeedsLighting: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, AnimalGroups: true, ClampedGold: true, UnitInManyGroups: true, GrazingBox: true, Pointer: ui.PointerKeys{CtrlSwarmsFoe: true, AltFirst: true, BookCastTakesSack: true, BookCastSelects: true}, SelectAllFliers: true, SharedSightSheet: true}},
+		{"first", &firstGameFiles, ui.MissionScreen{NoticeOnScreen: true, ClearMessagesOnEntry: false}},
+		{"second", &secondGameFiles, ui.MissionScreen{NoticeOnScreen: true, CastKeyNeedsClosedBook: true, WaterNeedsLighting: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, AnimalGroups: true, ClampedGold: true, UnitInManyGroups: true, GrazingBox: true, Pointer: ui.PointerKeys{CtrlSwarmsFoe: true, AltFirst: true, BookCastTakesSack: true, BookCastSelects: true}, SelectAllFliers: true, SharedSightSheet: true, ShiftStructures: true, DirectionalRelief: true, ClearMessagesOnEntry: true}},
 	} {
 		if tc.files.missionScreen != tc.want {
 			t.Errorf("%s game: mission screen %+v, want %+v", tc.name, tc.files.missionScreen, tc.want)

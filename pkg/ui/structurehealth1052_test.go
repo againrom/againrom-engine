@@ -41,4 +41,11 @@ func TestStructureWithoutMaximumHealthDrawsIntact(t *testing.T) {
 	if entries, ruined := v.StructureRuinFrames(7); entries != 1 || ruined != 0 {
 		t.Fatalf("zero health of zero maximum draws %d/%d ruin entries, want 0/1", ruined, entries)
 	}
+	for _, locked := range []bool{false, true} {
+		set.Classes[1].Indestructible = locked
+		v.SetStructures([]MapStructure{{ID: 7, ZeroWordRuin: true}})
+		if entries, ruins := v.StructureRuinFrames(7); entries != 1 || (ruins == 1) == locked {
+			t.Fatalf("zero placement word, indestructible %v: %d of %d ruin entries", locked, ruins, entries)
+		}
+	}
 }

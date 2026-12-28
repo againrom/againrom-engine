@@ -33,10 +33,11 @@ func readoutPicture(f *text.Font, lines [3]string) *image.RGBA {
 	return img
 }
 
-// Mission 20: widget 8 shows the hovered structure's building.txt name, the
-// main.txt word Health and its health over its maximum; a plain click selects a
-// destructible structure, which the readout then keeps showing, and never an
-// indestructible one (MENU-070, MENU-071, MENU-072, MISSION-065).
+// In mission 20, widget 8 shows the hovered building's name and health,
+// then the selected building's when the pointer moves away (MENU-070,
+// MENU-071, MENU-072). In ROM1, a plain click selects a destructible
+// building (MISSION-065). In ROM2 it keeps the hero selected (R2-ENGINE-7879).
+// With no unit selected, a Shift click selects a building the player owns.
 func TestReleaseWidgetEightReadsTheHoveredThenTheSelectedStructure(t *testing.T) {
 	f := releaseFront(t)
 	f.SetDeterministicFrames(true)
@@ -78,16 +79,33 @@ func TestReleaseWidgetEightReadsTheHoveredThenTheSelectedStructure(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
+	shiftStructures := f.files().missionScreen.ShiftStructures
+	owned := func(id uint32) bool {
+		return live.mission.state.Map.Objects[id].Field0E&0xffff == live.view.LocalOwner()
+	}
 	pick := func(indestructible bool) (ui.InspectionSubject, int, int, int32, int, int) {
-		for _, s := range live.world.Structures() {
+		structures := live.world.Structures()
+		picked := -1
+		for i, s := range structures {
 			kind := int32(live.mission.state.Map.Objects[s.ID].Kind)
 			c, ok := classes.ByID(kind)
-			if ok && s.MaxHealth != 0 && c.Usable == 0 && (c.Indestructible != 0) == indestructible {
-				return ui.InspectionSubject{Kind: ui.InspectionStructure, ID: uint32(s.ID)}, int(s.Col), int(s.Row), kind, int(int16(s.Field42)), int(s.MaxHealth)
+			if !ok || s.MaxHealth == 0 || c.Usable != 0 || (c.Indestructible != 0) != indestructible {
+				continue
+			}
+			if !shiftStructures || owned(uint32(s.ID)) {
+				picked = i
+				break
+			}
+			if picked < 0 {
+				picked = i
 			}
 		}
-		t.Fatalf("no structure with indestructible=%v in mission 20", indestructible)
-		return ui.InspectionSubject{}, 0, 0, 0, 0, 0
+		if picked < 0 {
+			t.Fatalf("no structure with indestructible=%v in mission 20", indestructible)
+		}
+		s := structures[picked]
+		kind := int32(live.mission.state.Map.Objects[s.ID].Kind)
+		return ui.InspectionSubject{Kind: ui.InspectionStructure, ID: uint32(s.ID)}, int(s.Col), int(s.Row), kind, int(int16(s.Field42)), int(s.MaxHealth)
 	}
 	ref, col, row, kind, hp, maxHP := pick(false)
 	name, ok := buildings.At(int(kind) - 1)
@@ -176,21 +194,43 @@ func TestReleaseWidgetEightReadsTheHoveredThenTheSelectedStructure(t *testing.T)
 	releaseHoverInspection(t, a, live, ref)
 	check("hovered")
 
-	// A plain click: the hero's selection gives way to the structure.
 	x, y, err := live.view.InspectionPoint(ref)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, edge := range []string{"press", "release"} {
-		if err := a.HeadlessPointer(edge, x, y); err != nil {
-			t.Fatal(err)
+	click := func(prefix string) {
+		t.Helper()
+		for _, edge := range []string{"press", "release"} {
+			if err := a.HeadlessPointer(prefix+edge, x, y); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
-	if got, ok := a.HeadlessSelectedStructure(); !ok || got != ref {
-		t.Fatalf("selected structure %+v,%v after a plain click, want %+v", got, ok, ref)
+	click("")
+	if shiftStructures {
+		if ids := live.view.SaveApplication().Structures; len(ids) != 0 {
+			t.Fatalf("plain click selected structures %v, want none", ids)
+		}
+		if sel := a.HeadlessSelection(); !slices.Equal(sel, []uint32{uint32(hero)}) {
+			t.Fatalf("selection %v after a plain click, want hero %d", sel, hero)
+		}
+		click("right-")
+		if sel := a.HeadlessSelection(); len(sel) != 0 {
+			t.Fatalf("unit selection %v before Shift click, want none", sel)
+		}
+		click("shift-")
 	}
 	if sel := a.HeadlessSelection(); len(sel) != 0 {
 		t.Errorf("unit selection %v after a structure click, want none", sel)
+	}
+	if shiftStructures && !owned(ref.ID) {
+		if ids := live.view.SaveApplication().Structures; len(ids) != 0 {
+			t.Fatalf("Shift click on foreign structure %d selected %v, want none", ref.ID, ids)
+		}
+		return
+	}
+	if got, ok := a.HeadlessSelectedStructure(); !ok || got != ref {
+		t.Fatalf("selected structure %+v,%v after a click, want %+v", got, ok, ref)
 	}
 	gx, gy, err := a.HeadlessGroundPoint()
 	if err != nil {
@@ -226,6 +266,9 @@ func TestReleaseWidgetEightReadsTheHoveredThenTheSelectedStructure(t *testing.T)
 		t.Error("a readout is drawn with a unit selected and nothing hovered")
 	}
 	checkLayers("restored selected unit", false)
+	if shiftStructures {
+		return
+	}
 
 	// An indestructible class is not selected: the click keeps the hero.
 	well, wcol, wrow, _, _, _ := pick(true)
