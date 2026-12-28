@@ -324,16 +324,20 @@ func (e *MapEditor) RecentListLines() []string {
 	return out
 }
 
-// startNewMod shows the mod window's form of a new mod. An open mod is closed
-// first, by the open route's empty path, which asks about its unsaved work.
-func (e *MapEditor) startNewMod() {
-	if e.doc != nil {
-		e.leave(leaveCatalog)
-	}
-	err := e.openModWindow()
-	if err == nil && e.currentModStatus().Open {
-		err = e.modAction("folder-open", "")
-	}
+// showNewMod shows the mod window's form of a new mod of the game shown. An open
+// mod is closed first, by the open route's empty path, which asks about its
+// unsaved work.
+func (e *MapEditor) showNewMod() {
+	err := e.cancelsBefore(func() error {
+		if e.doc != nil {
+			e.leave(leaveCatalog)
+		}
+		err := e.openModWindow()
+		if err == nil && e.currentModStatus().Open {
+			err = e.modAction("folder-open", "")
+		}
+		return err
+	})
 	if err != nil {
 		e.message = e.refusalText(err)
 	}

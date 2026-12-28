@@ -12,8 +12,12 @@ import (
 	"againrom/pkg/ui"
 )
 
-// startPathKey is the Start page's mods folder field.
-const startPathKey = "start.path"
+// startPathKey is the Start page's mods folder field, and startGameKey the line
+// that names the game of a new mod.
+const (
+	startPathKey = "start.path"
+	startGameKey = "start.game"
+)
 
 // startScreenFields builds W's start screen when no mod is open, through the
 // same field builder every mod page uses: New mod (ID, title, target path,
@@ -54,7 +58,14 @@ func (s *mapInspectionEdits) startScreenFields() []ui.InspectionField {
 		Group:   newGroup,
 	}
 
-	out := append([]ui.InspectionField{idField, titleField}, pathLines...)
+	// The mod is for the game the editor shows, which the question changes.
+	var out []ui.InspectionField
+	if x.games != nil {
+		out = append(out, ui.InspectionField{Key: startGameKey, Group: newGroup, ReadOnly: true, Text: true,
+			Label: x.word("editor.mod.start.game"), TextValue: x.games.GameName(x.games.GameNow())},
+			ui.InspectionField{Key: ui.ModNewGameKey, Label: x.word("editor.mod.start.othergame"), Action: true, Of: startGameKey, Group: newGroup})
+	}
+	out = append(append(out, idField, titleField), pathLines...)
 	out = append(out, createBtn)
 
 	// The mods folder is chosen in the system folder window, or typed where

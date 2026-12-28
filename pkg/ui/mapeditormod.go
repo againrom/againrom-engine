@@ -195,18 +195,19 @@ func (e *MapEditor) openMod(path string) error {
 		}
 		return err
 	}
-	if !e.ModWindowOpen() {
-		// The window that stands now closes: what it holds is applied first.
-		if err := e.applyWindowDraft(); err != nil {
-			e.message = err.Error()
-			return err
+	err := e.cancelsBefore(func() error {
+		if !e.ModWindowOpen() {
+			// The window that stands now closes: what it holds is applied first.
+			if err := e.applyWindowDraft(); err != nil {
+				return err
+			}
+			e.selectWindow(&modWindowRow)
+			e.objectHidden = false
+			e.dropObject()
+			e.loadObject()
 		}
-		e.selectWindow(&modWindowRow)
-		e.objectHidden = false
-		e.dropObject()
-		e.loadObject()
-	}
-	err := e.modAction("folder-open", path)
+		return e.modAction("folder-open", path)
+	})
 	if err != nil {
 		e.message = err.Error()
 	}
@@ -288,6 +289,9 @@ func (e *MapEditor) shownDialogue(scope, key string) int {
 }
 
 func (e *MapEditor) modSetField(scope, key, value string) error {
+	if key == ModNewGameKey {
+		return e.askNewGame(true)
+	}
 	if mission := e.modConfirmMission; mission != "" && e.modConfirm == key && value == "confirmed" {
 		// The answer to a mission tool's question acts on that mission's row.
 		_, err := e.modMissionEdit(func(host ModMissionPlacer) (*InspectionDocument, error) {
@@ -362,7 +366,9 @@ func (e *MapEditor) modSetField(scope, key, value string) error {
 	}
 	switch key {
 	case "folder", "folder-open", "closemod", "unpack", "unpack-replace":
-		if err == nil {
+		if _, fresh := NewModGame(value); err == nil && fresh {
+			e.closeMaps() // the maps left are of the other game
+		} else if err == nil {
 			e.keepOneHome(was)
 		}
 	}
@@ -893,9 +899,10 @@ func (e *MapEditor) modKey(key string) (bool, error) {
 		return true, e.modAction(action, "")
 	}
 	// A button of the window holds the keyboard; so does the window with no
-	// map under it. With no field or button focused the key is the map's.
+	// map under it, but for the keys the Mod mode hears. With no field or
+	// button focused the key is the map's.
 	if o.focus >= len(o.fields) || o.focus < 0 && e.doc == nil {
-		return true, nil
+		return !modModeKeys[key], nil
 	}
 	return false, nil
 }

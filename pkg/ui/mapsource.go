@@ -31,7 +31,7 @@ var mapSourcePrefixes = [...]struct {
 // MapSource is an editor map source parsed once: its kind, the source as
 // written, the path after the kind's prefix (the whole source for a host
 // file), and for a scenario map the mission number its file name gives. Game is
-// the game a map of an install is named with, "" for the one shown.
+// the game a map of an install or a new map is named with, "" for the one shown.
 type MapSource struct {
 	Kind      MapSourceKind
 	Game      string
@@ -44,7 +44,7 @@ type MapSource struct {
 // ParseMapSource is the one reading of an editor map source.
 func ParseMapSource(source string) MapSource {
 	if game, rest, ok := strings.Cut(source, gameMark); ok && len(game) > 1 {
-		if s := ParseMapSource(rest); s.Game == "" && (s.Kind == SourceScenario || s.Kind == SourceLoose) {
+		if s := ParseMapSource(rest); s.Game == "" && s.Kind != SourceHost {
 			s.Game, s.Text = game, source
 			return s
 		}
@@ -85,7 +85,27 @@ func GameMapSource(game, source string) string {
 	return source
 }
 
-// PlainMapSource is source without the game GameMapSource gave it.
+// NewMapOfGame is the source of the new map written size, of game, "" for the
+// one shown. A blank size is not asked yet.
+func NewMapOfGame(game, size string) string {
+	source := MapSourceKey(SourceNew, size)
+	if game != "" {
+		source = game + gameMark + source
+	}
+	return source
+}
+
+// newModOfGame stands for a mod's folder where a new mod of game is to be made:
+// that game, with no mod open.
+func newModOfGame(game string) string { return game + gameMark }
+
+// NewModGame is the game path names for a new mod.
+func NewModGame(path string) (string, bool) {
+	game, ok := strings.CutSuffix(path, gameMark)
+	return game, ok && len(game) > 1 && !strings.ContainsAny(game, `/\`)
+}
+
+// PlainMapSource is source without the game it names.
 func PlainMapSource(source string) string {
 	if s := ParseMapSource(source); s.Game != "" {
 		return MapSourceKey(s.Kind, s.Path)

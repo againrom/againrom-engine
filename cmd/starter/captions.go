@@ -96,8 +96,6 @@ const (
 	cFrontMods      captionID = "front-mods"
 	cFrontEditor    captionID = "front-editor"
 	cFrontExit      captionID = "front-exit"
-	cFrontBack      captionID = "front-back"
-	cWhichEditor    captionID = "which-editor"
 	cNameGame       captionID = "name-game"
 	cFoundGame      captionID = "found-game"
 	cClickTake      captionID = "click-take"
@@ -105,7 +103,6 @@ const (
 	cNameTheFolder  captionID = "name-the-folder"
 	cHintPlain      captionID = "hint-plain"
 	cHintMods       captionID = "hint-mods"
-	cHintEditor     captionID = "hint-editor"
 	cHintRefused    captionID = "hint-refused"
 	cFolderOther    captionID = "folder-other"
 	cFrontTitle     captionID = "front-title"
@@ -369,8 +366,6 @@ var captionRows = []captionRow{
 	row(cFrontMods, "Modules", "Подключаемые модули", ""),
 	row(cFrontEditor, "Editor", "Редактор", ""),
 	row(cFrontExit, "Exit", "Выход", ""),
-	row(cFrontBack, "Back", "Назад", ""),
-	row(cWhichEditor, "Editor: which game?", "Редактор: какая игра?", ""),
 	row(cNameGame, "Choose a game folder first", "Сначала укажите папку игры", ""),
 	row(cFoundGame, "Found: %s", "Нашлась сама: %s", ""),
 	row(cClickTake, "Click to use it", "Нажмите, чтобы взять ее", ""),
@@ -401,7 +396,6 @@ var captionRows = []captionRow{
 	row(cDemoLacks, "ships no character generation, document or training art", "в ней нет создания персонажа, картинок документов и обучения", ""),
 	row(cStarterLang, "Starter language", "Язык стартера", ""),
 	row(cLangMark, "EN", "RU", ""),
-	row(cHintEditor, "Open %s in the editor", "Открыть в редакторе «%s»", ""),
 
 	row(cReadSettingsFailed, "cannot read settings %s: %v", "не удалось прочитать установки %s: %v", ""),
 	row(cSettingsLine, "settings %s: %s (%d such line(s); the lines are kept as they are)", "установки %s: %s (таких строк: %d; строки оставлены как есть)", ""),

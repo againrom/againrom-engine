@@ -16,6 +16,8 @@ type leaveStep struct {
 	closeMap  bool    // close the open map shown, the other open maps stay
 	heights   *Relief // random heights to lay over the opened map
 	tiles     bool    // redraw the opened map's tiles among their look-alikes
+	fresh     bool    // a new map or mod whose next question is still to be asked
+	list      bool    // show the list of maps
 }
 
 // The question's buttons, in order.
@@ -116,6 +118,9 @@ func (e *MapEditor) leaveSpec() popupSpec {
 	if e.prompt.then.workspace {
 		// The step is W's: it closes the mod (no folder to open) or opens another.
 		title = e.word("editor.leave.title.openmod")
+		if _, fresh := NewModGame(e.prompt.then.source); fresh {
+			title, proceed = e.word("editor.mod.start.new"), e.word("editor.leave.close")
+		}
 		if e.prompt.then.source == "" {
 			title, proceed = e.word("editor.leave.title.closemod"), e.word("editor.leave.close")
 		}

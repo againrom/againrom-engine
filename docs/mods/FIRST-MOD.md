@@ -17,8 +17,8 @@ The editor has two modes, switched by two buttons under the top bar or by W:
 
 ## An empty mod
 
-1. In the starter press **Editor** and, if it asks, click your game.
-2. Choose **File** then **New mod...**.
+1. In the starter press **Editor**.
+2. Choose **File** then **New mod...** and click your game.
 3. Type `goblin-road` in **Mod ID**. The ID is the name of the folder: small Latin
    letters, digits and hyphens.
 4. Type `Goblins on the road` in **Mod name** and press **Create mod**.
@@ -109,7 +109,7 @@ publish again.
 
 ## In the second game
 
-- Open the editor with the second game selected. **Applies to** on the page
+- Choose the second game when **New mod...** asks. **Applies to** on the page
   **About the mod** then names that game.
 - A finished thing, its spell and the soldier's weapon are made the same way.
 - Missions stand as places on the world map, and towns hand some of them out. See

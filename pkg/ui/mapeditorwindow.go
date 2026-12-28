@@ -732,7 +732,7 @@ func (e *MapEditor) menuAct(key string) {
 	case "recentmaps", "recentmods":
 		e.ShowRecentList(key == "recentmods")
 	case "newmod":
-		e.startNewMod()
+		_ = e.askNewGame(true)
 	case "openmod":
 		e.askOpenMod()
 	case "tomod":
@@ -1032,15 +1032,14 @@ func (e *MapEditor) listKind() string {
 	return ""
 }
 
-// catalogBlocks are the Map window's map blocks in order: the heading word of
-// each, the test that puts a row of the editor's map list under it, and
-// whether a row there is a new map's size. The one block builder adds them.
+// catalogBlocks are the Map window's map blocks of a game in order: the heading
+// word of each and the test that puts a row of the editor's map list under it.
+// The one block builder adds them.
 var catalogBlocks = []struct {
 	word  string
-	size  bool
 	match func(EditorMap) bool
 }{
-	{word: "editor.picker.new", size: true, match: func(m EditorMap) bool { return ParseMapSource(m.Key).Kind == SourceNew }},
+	{word: "editor.picker.new", match: func(m EditorMap) bool { return ParseMapSource(m.Key).Kind == SourceNew }},
 	{word: "editor.picker.single", match: func(m EditorMap) bool {
 		return ParseMapSource(m.Key).Kind != SourceNew && !m.Multiplayer
 	}},
@@ -1065,11 +1064,16 @@ func catalogModOf(target int) (int, bool) {
 	return catalogModBase - target, true
 }
 
-// catalogRows are the map picker's rows: the open mod's maps first, then
-// under their headings the new-map sizes, the single-player maps and the
-// multiplayer maps, then under one heading the mods the editor can open. The
-// second result maps a row to its map, -1 for a heading, below -1 for a map
-// of the mod, and catalogModBase or below for a mod.
+// catalogFolderBase tags the row that asks for the folder of listed game n: its
+// maps value is catalogFolderBase less n, above every mod's.
+const catalogFolderBase = -1 << 15
+
+// catalogRows are the map picker's rows: the open mod's maps first, then for
+// each game under their headings the new-map sizes, the single-player maps and
+// the multiplayer maps, then under one heading the mods the editor can open.
+// The second result maps a row to its map, counted over the games, -1 for a
+// heading, below -1 for a map of the mod, catalogFolderBase or below for a
+// game's folder and catalogModBase or below for a mod.
 func (e *MapEditor) catalogRows() ([]PickerRow, []int) {
 	var rows []PickerRow
 	var maps []int
@@ -1087,21 +1091,49 @@ func (e *MapEditor) catalogRows() ([]PickerRow, []int) {
 			}
 		}
 	}
-	for _, b := range catalogBlocks {
-		first := true
-		for i, m := range e.maps {
-			if !b.match(m) {
-				continue
+	label := func(m EditorMap) string {
+		if s := ParseMapSource(m.Key); s.Kind == SourceNew { // under its heading a new map is its size: "32 x 32"
+			return strings.Replace(s.Path, "x", " x ", 1)
+		}
+		return m.Label
+	}
+	shown := map[string]bool{}
+	for _, m := range e.maps {
+		shown[label(m)] = true
+	}
+	before := 0
+	for n, g := range e.listedGames() {
+		of, own := "", g.Game == e.gameNow()
+		if g.Game != "" {
+			of = e.gameHost.GameName(g.Game)
+		}
+		for _, b := range catalogBlocks {
+			first := true
+			for i, m := range g.Maps {
+				if !b.match(m) {
+					continue
+				}
+				if first {
+					head := e.word(b.word)
+					if of != "" {
+						head = of + ": " + head
+					}
+					rows, maps = append(rows, PickerRow{Text: head}), append(maps, -1)
+					first = false
+				}
+				text := label(m)
+				if !own && shown[text] { // the game shown has a row of this text
+					text += " (" + of + ")"
+				}
+				rows, maps = append(rows, PickerRow{Text: "  " + text, Choosable: true}), append(maps, before+i)
 			}
-			if first {
-				rows, maps = append(rows, PickerRow{Text: e.word(b.word)}), append(maps, -1)
-				first = false
-			}
-			label := m.Label
-			if b.size { // under its heading a new map is its size: "32 x 32"
-				label = strings.Replace(ParseMapSource(m.Key).Path, "x", " x ", 1)
-			}
-			rows, maps = append(rows, PickerRow{Text: "  " + label, Choosable: true}), append(maps, i)
+		}
+		before += len(g.Maps)
+		if g.Missing {
+			rows = append(rows, PickerRow{Text: of + ": " + e.word("editor.picker.nofolder")}, PickerRow{Text: "  " + e.word("editor.game.folder.choose"), Choosable: true})
+			maps = append(maps, -1, catalogFolderBase-n)
+		} else if g.Why != "" {
+			rows, maps = append(rows, PickerRow{Text: of + ": " + g.Why}), append(maps, -1)
 		}
 	}
 	// The mods the editor can open: each opens through the mod window's
@@ -1133,8 +1165,9 @@ func (e *MapEditor) catalogRows() ([]PickerRow, []int) {
 			continue
 		}
 		switch target := maps[i]; {
-		case target >= 0 && target < len(e.maps):
-			if folder := mapSourceFolder(e.maps[target].Key); folder != "" {
+		case target >= 0:
+			m, _ := e.listedMap(target)
+			if folder := mapSourceFolder(m.Key); folder != "" {
 				r.Text += " (" + folder + ")"
 			}
 		default:
@@ -1685,6 +1718,12 @@ func (e *MapEditor) catalogChoose(n int, open bool) {
 	if !open {
 		return
 	}
+	if maps[n] <= catalogFolderBase {
+		if g := e.listedGames(); catalogFolderBase-maps[n] < len(g) {
+			_ = e.askNeed(leaveStep{list: true}, GameNeed{Game: g[catalogFolderBase-maps[n]].Game, Missing: true})
+		}
+		return
+	}
 	if maps[n] < 0 {
 		// A map of the open mod opens as a tab, through W's list route.
 		if err := e.OpenModMap(-maps[n] - 1); err != nil {
@@ -1692,10 +1731,10 @@ func (e *MapEditor) catalogChoose(n int, open bool) {
 		} else if e.catalog && e.doc != nil {
 			e.leave(leaveCatalog)
 		}
-	} else if key := e.maps[maps[n]].Key; ParseMapSource(key).Kind == SourceNew {
-		e.askNewMode(key)
-	} else {
-		_ = e.Open(key)
+	} else if m, ok := e.listedMap(maps[n]); ok && ParseMapSource(m.Key).Kind == SourceNew {
+		e.askNewMode(m.Key)
+	} else if ok {
+		_ = e.Open(m.Key)
 	}
 }
 

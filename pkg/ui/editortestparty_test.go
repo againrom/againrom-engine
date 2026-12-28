@@ -308,3 +308,32 @@ func TestThePartyWindowShowsALongNameWhole(t *testing.T) {
 		})
 	}
 }
+
+// twoGames is a window's host of two games.
+type twoGames struct {
+	GameHost
+	now string
+}
+
+func (g *twoGames) Games() []string { return []string{"rom1", "rom2"} }
+func (g *twoGames) GameNow() string { return g.now }
+
+// Both games name their cards alike, and each keeps its own party. What the
+// profile held before is the first game's.
+func TestThePartyOfEachGameIsItsOwn(t *testing.T) {
+	g := &twoGames{now: "rom2"}
+	e := &MapEditor{gameHost: g, testPartyKept: map[string]map[string]int{"npc24": {testPartyOnKey: 1}}}
+	e.prompt.party = &testPartyPrompt{}
+	card := TestPlayCard{Key: "npc24"}
+	if e.testPartyMember(card).On {
+		t.Fatal("the second game takes the first game's party")
+	}
+	e.testPartyKeep(testPartyHeroKey, TestPlayMember{On: false})
+	hero := TestPlayCard{Hero: true}
+	if e.testPartyMember(hero).On {
+		t.Fatal("the second game forgets its hero")
+	}
+	if g.now = "rom1"; !e.testPartyMember(card).On || !e.testPartyMember(hero).On {
+		t.Fatal("the first game lost the party the profile held")
+	}
+}

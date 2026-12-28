@@ -146,7 +146,7 @@ func TestFrontPageStates(t *testing.T) {
 					case aFrontMods, aFrontMissions:
 						ok = !none && a.view == map[actionKind]viewKind{aFrontMods: viewMods, aFrontMissions: viewMissions}[act.kind]
 					case aFrontEditor:
-						ok = len(set) == 1 && len(r.fakes.started) == 1 || len(set) == 2 && a.front.asked
+						ok = !none && len(r.fakes.started) == 1
 					case aFrontSettings:
 						ok = a.view == viewSettings
 					case aLanguage:
@@ -187,7 +187,7 @@ func TestFrontPageStates(t *testing.T) {
 }
 
 // TestFrontPageChoices goes through what follows a click: a logo starts its own
-// game and the editor opens with the game it asked for; a folder that is no game
+// game and one click opens the editor, with no question; a folder that is no game
 // is refused in full. The language pair changes the words alone, and starter.ini
 // keeps it.
 func TestFrontPageChoices(t *testing.T) {
@@ -210,19 +210,18 @@ func TestFrontPageChoices(t *testing.T) {
 		}
 	}
 	started := len(r.fakes.started)
+	selected := a.selected()
 	clickOn(t, a, action{kind: aFrontEditor})
-	if len(r.fakes.started) != started || !containsText(a, caption("ru", cWhichEditor)) {
-		t.Fatalf("with two games the editor does not ask: %q", texts(a))
+	if got := last(r); len(r.fakes.started) != started+1 || !strings.Contains(got, "folder of "+string(second)) || !strings.Contains(got, " -editor ") || a.selected() != selected {
+		t.Fatalf("with two games one click started %q and selected %v", got, a.selected())
 	}
-	a.escape()
-	if containsText(a, caption("ru", cWhichEditor)) || a.view != viewFront {
-		t.Fatal("Escape does not leave the question")
-	}
+	// The selected folder is gone: the editor starts over the other game's.
+	delete(r.fakes.validRoots, selected.Path)
 	clickOn(t, a, action{kind: aFrontEditor})
+	if got := last(r); !strings.Contains(got, "folder of "+string(first)) || !strings.Contains(got, " -editor ") || a.message() != nil {
+		t.Fatalf("with one of two folders left the editor started %q and the page says %q", got, a.message())
+	}
 	clickOn(t, a, action{aFrontGame, 0})
-	if got := last(r); !strings.Contains(got, "folder of "+string(first)) || !strings.Contains(got, " -editor ") {
-		t.Fatalf("the editor of the first game started %q", got)
-	}
 	clickOn(t, a, action{kind: aLanguage})
 	if !containsText(a, caption("en", cFrontMods)) || a.baseLang(a.selected()) != "ru" {
 		t.Fatalf("English words show %q over a base of %q", texts(a), a.baseLang(a.selected()))

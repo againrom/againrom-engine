@@ -71,9 +71,13 @@ const (
 	NewMapLand = "/land/"
 )
 
-// newLands are the grounds the new-map question offers on this install.
-func (e *MapEditor) newLands() []EditorLand {
-	for _, m := range e.maps {
+// newLands are the grounds the question about the new map of source offers.
+func (e *MapEditor) newLands(source string) []EditorLand {
+	maps := e.maps
+	if game := ParseMapSource(source).Game; game != "" && e.gameHost != nil {
+		maps = e.gameHost.NewMaps(game)
+	}
+	for _, m := range maps {
 		if len(m.Lands) != 0 {
 			return m.Lands
 		}

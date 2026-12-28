@@ -441,6 +441,7 @@ type MapEditor struct {
 	doc                           *InspectionDocument
 	font                          *editorFace
 	maps                          []EditorMap
+	otherMaps                     []GameMaps // the maps of the games not shown, read for the list of maps
 	open                          InspectionOpener
 	modHost                       func() ModWindowHost
 	gameHost                      GameHost // opens the maps and mods of every game; nil: the window has one

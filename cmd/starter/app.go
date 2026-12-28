@@ -89,7 +89,6 @@ const (
 	aFrontSettings
 	aExit
 	aLanguage  // word the starter in the language i of locale.All
-	aFrontBack // leave the question which game the editor opens
 	aCloseNote // put the message away
 )
 
@@ -1041,7 +1040,7 @@ func (a *app) show(v viewKind) {
 			a.printed(nil)
 		}
 	}
-	a.front.asked, a.front.noted, a.front.hot, a.front.at = false, true, action{}, image.Pt(-1, -1)
+	a.front.noted, a.front.hot, a.front.at = true, action{}, image.Pt(-1, -1)
 	a.view, a.focus, a.sure, a.dirty = v, fNone, action{}, true
 	a.endPress()
 	a.look = [frontGameCount]string{}
@@ -1210,8 +1209,6 @@ func (a *app) escape() {
 		a.focus = fNone
 	case a.sure.kind != aNone:
 		a.sure = action{}
-	case a.view == viewFront && a.front.asked:
-		a.apply(action{kind: aFrontBack})
 	case a.view == viewFront || a.message() != nil:
 		a.apply(action{kind: aCloseNote})
 	default:
@@ -1437,31 +1434,54 @@ func (a *app) check() {
 	})
 }
 
-// mapEditorPlan resolves the map editor beside this program, its arguments
-// for the selected base and the arguments of its map list check, and reports
-// why they cannot be had.
-func (a *app) mapEditorPlan() (exe string, start, check []string, err error) {
-	root, ok := a.selectedRoot()
-	if !ok {
-		return "", nil, nil, captionErr(cNoBaseSelected)
+// editorBase is the install the map editor starts over, which gives it its
+// language and its letters: the selected one, else the first usable one of a
+// game. The editor finds the other games' folders itself. With none usable the
+// answer says what is wrong with the first.
+func (a *app) editorBase() (base, error) {
+	var tried []base
+	try := func(b base) bool {
+		if b.Path == "" || slices.Contains(tried, b) {
+			return false
+		}
+		tried = append(tried, b)
+		a.reinspect(b.Path)
+		return a.infos[b.Path].Valid()
 	}
-	a.reinspect(root)
-	if info := a.infos[root]; !info.Valid() {
-		a.explainBase()
-		return "", nil, nil, notInstall(a.s.LastBase, info)
+	if b := a.selected(); try(b) {
+		return b, nil
+	}
+	for i := range frontGames {
+		if b, ok := a.gameBase(i); ok && try(b) {
+			return b, nil
+		}
+	}
+	if len(tried) == 0 {
+		return base{}, captionErr(cNoBaseSelected)
+	}
+	a.explain(tried[0].Path)
+	return base{}, notInstall(tried[0].Key, a.infos[tried[0].Path])
+}
+
+// mapEditorPlan resolves the map editor beside this program, the install it
+// starts over, its arguments and the arguments of its map list check, and
+// reports why they cannot be had.
+func (a *app) mapEditorPlan() (exe string, over base, start, check []string, err error) {
+	if over, err = a.editorBase(); err != nil {
+		return "", base{}, nil, nil, err
 	}
 	exe = editorExecutable(a.selfPath, a.goos)
 	if !fileExists(exe) {
-		return "", nil, nil, captionErr(cEditorNotFound, exe)
+		return "", base{}, nil, nil, captionErr(cEditorNotFound, exe)
 	}
-	root, modsDir := starterPath(root), starterPath(a.s.modsDir(a.selfDir()))
+	root, modsDir := starterPath(over.Path), starterPath(a.s.modsDir(a.selfDir()))
 	if start, err = editorArgs(root, modsDir, false); err == nil {
 		check, err = editorArgs(root, modsDir, true)
 	}
 	if err != nil {
-		return "", nil, nil, refusalErr(err)
+		return "", base{}, nil, nil, refusalErr(err)
 	}
-	return exe, start, check, nil
+	return exe, over, start, check, nil
 }
 
 // editorArgs is the map editor's arguments for the asset root and the mods
@@ -1483,17 +1503,17 @@ func editorArgs(root, modsDir string, list bool) ([]string, error) {
 	}))
 }
 
-// openMapEditor first runs the map editor's map list on the selected base,
-// which loads the base as the window would and exits; poll starts the editor
+// openMapEditor first runs the map editor's map list on the install the editor
+// starts over, which loads it as the window would and exits; poll starts the editor
 // the way Play starts the game when the list passed, and otherwise shows the
 // editor's own error output, which a window started without a console loses.
 func (a *app) openMapEditor() {
-	exe, args, check, err := a.mapEditorPlan()
+	exe, over, args, check, err := a.mapEditorPlan()
 	if err != nil {
 		a.fail(cCannotOpenEditor, err)
 		return
 	}
-	a.ok(cCheckingEditor, filepath.Base(exe), a.s.LastBase)
+	a.ok(cCheckingEditor, filepath.Base(exe), over.Key)
 	a.printed(nil)
 	a.deps.async(func() {
 		out, err := a.deps.run(exe, check)

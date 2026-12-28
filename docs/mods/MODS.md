@@ -6457,17 +6457,21 @@ Cell spells appear in the record list as traps, unit spell entries or casting st
 The record list's Add button on filter 5 opens the same cell-spell Add window.
 
 The map editor is the `--editor` mode of the game program, `againrom.exe
---editor` (`./againrom --editor` on macOS). The starter's **Editor** (**Редактор**) opens it on the game
-whose logo you click, or on the one game it knows, and passes it the starter's mods
+--editor` (`./againrom --editor` on macOS). The starter's **Editor** (**Редактор**) opens it empty,
+for the maps and mods of both games, and passes it the starter's mods
 folder (`-mods-dir`), where the editor keeps the mods it makes. Publish writes
 the packed mod elsewhere, into `<profile>/published` unless the page names
-another folder (see Publish below). The starter first runs the
-editor's map list for either game. If the check fails, the starter shows
+another folder (see Publish below). One click on Editor opens the window, and the starter
+asks for no game. It first runs the editor's map list over the game folder used last, or over
+the other game's when that one is not usable. If the check fails, the starter shows
 the editor's error and opens nothing.
 A folder that is not an install and a missing game program are refused with the
 starter's message. From a terminal, `againrom --editor -assets <install>` opens the same
 window. It opens empty. File offers Create new map, Open, Maps of the game,
-New mod, Open a mod, Last maps and Last mods. Each list reports a missing file
+New mod, Open a mod, Last maps and Last mods. Create new map and New mod first ask
+which game the map or the mod is for. A game whose folder is not known is named, and
+its folder can be chosen there. Maps of the game lists the maps of both games, each group under
+the name of its game, and the open mod's own maps before them. Each list reports a missing file
 when opened. Opening a map leaves the Map panel as it was. Click Map on the top bar to open it.
 The editor's own help names its
 keys: PgUp and PgDn page the list; dragging a unit, structure or sack moves
@@ -6827,6 +6831,8 @@ game's marks are frames of its own `radiob.256`; the state is saved with the gam
 
 W opens the mod window. With no mod open it shows the start screen: New mod
 creates `<mods folder>/<id>` with `mod.toml` immediately (no open map needed),
+its `applies-to` naming the game the form shows; Another game changes that game and
+keeps the typed ID and name, and Applies to on the page About the mod adds the other game later;
 the list beside it shows every folder mod and packed `mod-<id>.res` in the mods
 folder together with any load refusal line (the start screen shows load
 refusals only, no page warnings), and Open other opens any mod through

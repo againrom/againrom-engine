@@ -76,7 +76,8 @@ func textsOf(image, from []byte) []byte {
 	var w, texts editorWorkspaceState
 	decodeWorkspace(image, &w)
 	decodeWorkspace(from, &texts)
-	w.Pages, w.Variables, w.Dialogues, w.RecordPages = texts.Pages, texts.Variables, texts.Dialogues, texts.RecordPages
+	w.takePages(&texts)
+	w.Variables, w.Dialogues = texts.Variables, texts.Dialogues
 	return workspaceBytes(&w)
 }
 

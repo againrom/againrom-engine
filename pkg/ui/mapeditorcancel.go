@@ -7,6 +7,28 @@ func (e *MapEditor) rememberCancel() {
 	e.cancelRestore = e.cancelCheckpoint()
 }
 
+// keepCancel makes restore, the cancel point before a step, that of the
+// question the step opened over document. The window of a save tells what is
+// done: closing it takes nothing back.
+func (e *MapEditor) keepCancel(restore func(), document *InspectionDocument) {
+	if e.prompt.open() && e.prompt.kind != promptSaveResult && e.doc == document && restore != nil {
+		e.cancelRestore = restore
+	}
+}
+
+// cancelsBefore runs a step that opens a window and may then ask: a cancel of
+// that question goes back to before the window.
+func (e *MapEditor) cancelsBefore(step func() error) error {
+	held := e.cancelRestore != nil
+	e.rememberCancel()
+	restore, document := e.cancelRestore, e.doc
+	err := step()
+	if e.keepCancel(restore, document); !held && !e.prompt.open() {
+		e.cancelRestore = nil
+	}
+	return err
+}
+
 func (e *MapEditor) cancelCheckpoint() func() {
 	mode, chrome := e.editorMode, e.editorChrome
 	chrome.buttonPress = buttonPress{}

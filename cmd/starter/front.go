@@ -120,7 +120,6 @@ var (
 
 // frontState is what the front page keeps.
 type frontState struct {
-	asked bool // the logos choose the game the editor opens
 	noted bool // the player has put the last message away
 	// told is set while the last word of the starter goes before what the line
 	// under the pointer, then at toldAt, has to say.
@@ -239,12 +238,7 @@ func (a *app) frontLayout(p *paper) {
 		}
 	}
 	none := a.games() == 0
-	switch {
-	case !rows:
-	case a.front.asked:
-		p.put(choiceWord.at(frontW/2, 320), a.t(cWhichEditor), frontW-160, action{}, image.Rectangle{})
-		p.big(cFrontBack, action{kind: aFrontBack}, frontW/2, 352, false)
-	default:
+	if rows {
 		for _, l := range frontRows {
 			p.big(l.id, action{kind: l.act}, l.x, l.y, none && l.games)
 		}
@@ -347,8 +341,6 @@ func (a *app) hint() (string, bool) {
 		return a.t(cClickTake), false
 	case !named:
 		return a.t(cNotGameDo), false
-	case a.front.asked:
-		return a.t(cHintEditor, captionErr(frontGames[hot.i].name)), false
 	case len(a.s.Mods[hot.i].active()) == 0:
 		return a.t(cHintPlain), false
 	default:
@@ -474,21 +466,10 @@ func (a *app) applyFront(act action) {
 	case aFrontMissions:
 		a.showGames(viewMissions)
 	case aFrontEditor:
-		a.front.asked = true
-		if a.games() > 1 {
-			a.front.noted = true
-			return
-		}
-		for i := range frontGames {
-			if _, ok := a.gameBase(i); ok {
-				a.frontGame(i)
-				return
-			}
-		}
+		a.printed(nil)
+		a.openMapEditor()
 	case aFrontSettings:
 		a.setView(viewSettings)
-	case aFrontBack:
-		a.front.asked = false
 	case aCloseNote:
 		a.front.noted = true
 	case aLanguage:
@@ -498,13 +479,10 @@ func (a *app) applyFront(act action) {
 	}
 }
 
-// frontGame starts the game i of frontGames as Play does, or opens the editor
-// for it when that was the question. A game without a folder takes the one the
-// starter found, or asks for one.
+// frontGame starts the game i of frontGames as Play does. A game without a
+// folder takes the one the starter found, or asks for one.
 func (a *app) frontGame(i int) {
 	b, ok := a.gameBase(i)
-	editor := a.front.asked
-	a.front.asked = false
 	if !ok {
 		a.front.want = i + 1
 		if found := a.foundInstall(i); found != "" {
@@ -519,10 +497,6 @@ func (a *app) frontGame(i int) {
 	a.reinspect(b.Path)
 	a.selectBase(b.Key)
 	a.printed(nil)
-	if editor {
-		a.openMapEditor()
-		return
-	}
 	a.play()
 }
 
@@ -654,12 +628,7 @@ func (a *app) takeFolder(text string) {
 // pages are the pages -screenshot-page names. A refused start is drawn as the
 // front page shows it: what a start would refuse is asked, nothing starts.
 var pages = map[string]func(a *app){
-	"front": func(*app) {},
-	"editor": func(a *app) {
-		if a.games() > 1 {
-			a.apply(action{kind: aFrontEditor})
-		}
-	},
+	"front":    func(*app) {},
 	"second":   func(a *app) { a.heat(action{aFrontGame, 1}) },
 	"modules":  func(a *app) { a.apply(action{kind: aFrontMods}) },
 	"missions": func(a *app) { a.apply(action{kind: aFrontMissions}) },

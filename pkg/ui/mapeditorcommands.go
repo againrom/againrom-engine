@@ -215,6 +215,7 @@ func editorCommandRows() []editorCommand {
 			req("at", textArg("Address")), opt("x", intArg("Cell x")), opt("y", intArg("Cell y")), opt("values", map[string]any{"type": "object"}),
 			opt("area", areaArg("Trap or box")), opt("trigger", intArg("Box trigger")), opt("unit", intArg("Stock owner")), opt("structure", intArg("Shop owner")), opt("item", intArg("Recipe item")),
 			opt("width", intArg("Map width")), opt("height", intArg("Map height")), opt("altitude", intArg("Initial height")), opt("multiplayer", boolArg("Multiplayer map")), opt("discard", boolArg("Discard unsaved changes")),
+			opt("game", textArg("Game of a new map or mod: rom1 or rom2")),
 			opt("parts", messagePartsArg()), opt("name", textArg("Trigger name")), opt("once", boolArg("Run once")), opt("conditions", triggerRowsArg(true)), opt("actions", triggerRowsArg(false)),
 			opt("id", textArg("Mod id")), opt("title", textArg("Mod title")), opt("open_map", boolArg("Mod of the open map")), opt("path", textArg("Map or file")),
 			opt("kind", textArg("Kind of added map", "guest", "replace", "draft")), opt("number", intArg("Mission replaced")), opt("folder", textArg("Folder of maps")),
@@ -883,6 +884,7 @@ func (e *MapEditor) decodeNewMap(raw json.RawMessage) (mapOpening, error) {
 		Altitude      *int
 		Multiplayer   bool
 		Discard       bool
+		Game          string
 	}](raw, mapKeys(newMapKeys))
 	if err != nil {
 		return mapOpening{}, err
@@ -897,7 +899,11 @@ func (e *MapEditor) decodeNewMap(raw json.RawMessage) (mapOpening, error) {
 			return mapOpening{}, words.Refuse("editor.refusal.altitude_must", NewMapTopAltitude)
 		}
 	}
-	source := newMapAltitudeSource(fmt.Sprintf("new/%dx%d", a.Width, a.Height), h)
+	game, err := e.takeNewGame(a.Game)
+	if err != nil {
+		return mapOpening{}, err
+	}
+	source := newMapAltitudeSource(e.ownSource(NewMapOfGame(game, fmt.Sprintf("%dx%d", a.Width, a.Height))), h)
 	if a.Multiplayer {
 		source += NewMapMultiplayer
 	}

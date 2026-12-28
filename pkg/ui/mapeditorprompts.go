@@ -144,7 +144,7 @@ func init() {
 		promptTestParty: {spec: (*MapEditor).testPartySpec, accept: (*MapEditor).testPartyGo,
 			buttons: map[int]func(*MapEditor){testPartyKind: (*MapEditor).testPartyNextHero, testPartyMode: (*MapEditor).testPartySwitchMode},
 			parts:   grid((*MapEditor).testPartySwitch), list: (*MapEditor).testPartyList},
-		promptNewMode: {typed: (*MapEditor).newModeFields, spec: (*MapEditor).newModeSpec,
+		promptNewMode: {typed: func(e *MapEditor) *typedFields { return e.newModeFields("") }, spec: (*MapEditor).newModeSpec,
 			accept:  func(e *MapEditor) error { return e.newModeOpen(false) },
 			buttons: map[int]func(*MapEditor){newModeMulti: func(e *MapEditor) { _ = e.newModeOpen(true) }}},
 		promptAreaTrigger: {spec: (*MapEditor).areaTriggerSpec, accept: done((*MapEditor).areaCreate),
@@ -184,7 +184,7 @@ func init() {
 					e.message = fmt.Sprintf(e.plainWord("editor.newmap.badsize"), strings.TrimSpace(e.prompt.path))
 					return nil
 				}
-				e.askNewMode(MapSourceKey(SourceNew, size))
+				e.askNewMode(NewMapOfGame(ParseMapSource(e.prompt.then.source).Game, size))
 				return nil
 			}},
 		promptForestShare: {title: "editor.prompt.share", help: "editor.prompt.share.help", bytes: editorNumericBytes,

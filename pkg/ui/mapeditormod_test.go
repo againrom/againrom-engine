@@ -544,6 +544,20 @@ func TestModWindowOpensWithNoMapOpen(t *testing.T) {
 			t.Fatalf("%s: %v", key, err)
 		}
 	}
+	// The File menu and N reach their questions, a cancel comes back to the
+	// window, and a key of the map alone does nothing.
+	page := e.modPage
+	for _, key := range []string{"open", "new"} {
+		if e.menuAct(key); !e.prompt.open() {
+			t.Fatalf("File > %s asks nothing: %q", key, e.message)
+		}
+		if e.cancelPopup(); e.prompt.open() || !e.ModWindowOpen() || e.modPage != page {
+			t.Fatalf("%s, cancelled: question %v, window %v, page %d", key, e.prompt.open(), e.ModWindowOpen(), e.modPage)
+		}
+	}
+	if err := e.Key("unit"); err != nil || e.prompt.open() || !e.ModWindowOpen() || e.brush.mode != brushOff {
+		t.Fatalf("a key of the map: %v, question %v, window %v", err, e.prompt.open(), e.ModWindowOpen())
+	}
 	// On the start screen, Open other with no path window asks for the typed path.
 	host.status = ModStatus{Open: false}
 	s, _, _ = e.modSpec()

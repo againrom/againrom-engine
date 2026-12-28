@@ -476,7 +476,7 @@ type verbForms map[string]string
 const allVerbArgs = "*"
 
 const (
-	newMapKeys     = "width height ?altitude ?multiplayer ?discard"
+	newMapKeys     = "width height ?altitude ?multiplayer ?discard ?game"
 	resizeKeys     = "width height ?anchor ?crop ?dry"
 	triggerKeys    = "name ?once ?conditions actions"
 	relationsKeys  = "?unit ?structure"

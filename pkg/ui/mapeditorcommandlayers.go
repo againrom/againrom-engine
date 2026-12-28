@@ -121,6 +121,7 @@ func (e *MapEditor) decodeOpenCatalogMap(raw json.RawMessage) (catalogOpen, erro
 		return o, nil
 	}
 	o.name, o.named = strings.TrimSpace(*a.Name), true
+	e.readOtherMaps()
 	if e.catalogRow(o.name) < 0 {
 		return catalogOpen{}, words.Refuse("editor.refusal.no_catalog_map", o.name)
 	}
@@ -132,6 +133,9 @@ func (e *MapEditor) decodeOpenCatalogMap(raw json.RawMessage) (catalogOpen, erro
 // changes as add does.
 func (e *MapEditor) commandOpenCatalogMap(o catalogOpen) (editorChange, error) {
 	if !o.named {
+		if !e.catalog {
+			e.readOtherMaps()
+		}
 		rows, _ := e.catalogRows()
 		names := []string{}
 		for _, r := range rows {

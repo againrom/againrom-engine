@@ -133,6 +133,16 @@ func testPartyKey(c TestPlayCard) string {
 	return c.Key
 }
 
+// testPartyKeptAs is the key the choice of the card keyed key is kept by. Both
+// games name their cards alike, so every game but the first has its name before
+// the key; the first keeps the keys the profile had.
+func (e *MapEditor) testPartyKeptAs(key string) string {
+	if e.gameHost == nil || e.gameNow() == e.gameHost.Games()[0] {
+		return key
+	}
+	return e.gameNow() + gameMark + key
+}
+
 // testPartyRowPlays is the party window's first row; each row after it is
 // a row the host names.
 const testPartyRowPlays = 0
@@ -201,6 +211,7 @@ func testPartyOffer(host InspectionTestPlayParty, from int) (int, []TestPlayCard
 // testPartyKeep remembers m as the choice of the card keyed key, each box
 // under its profile key. A box of the profile file that no row names stays.
 func (e *MapEditor) testPartyKeep(key string, m TestPlayMember) {
+	key = e.testPartyKeptAs(key)
 	if e.testPartyKept == nil {
 		e.testPartyKept = map[string]map[string]int{}
 	}
@@ -238,11 +249,11 @@ func testPartyMemberOf(boxes map[string]int, rows []TestPlayRow) TestPlayMember 
 func (e *MapEditor) testPartyMember(c TestPlayCard) TestPlayMember {
 	rows := e.prompt.party.rows
 	if c.Hero && e.prompt.party.heroIn {
-		m := testPartyMemberOf(e.testPartyKept[testPartyHeroKey], rows)
+		m := testPartyMemberOf(e.testPartyKept[e.testPartyKeptAs(testPartyHeroKey)], rows)
 		m.On = true
 		return m
 	}
-	if boxes, ok := e.testPartyKept[testPartyKey(c)]; ok {
+	if boxes, ok := e.testPartyKept[e.testPartyKeptAs(testPartyKey(c))]; ok {
 		return testPartyMemberOf(boxes, rows)
 	}
 	return TestPlayMember{On: c.Hero}

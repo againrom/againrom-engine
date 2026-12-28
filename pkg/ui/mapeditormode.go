@@ -109,7 +109,7 @@ const (
 	// promptDraft asks about typed values before their window closes.
 	promptDraft
 	promptTextReplace
-	// promptGame asks which game a mod for several opens in.
+	// promptGame asks which game a mod for several opens in, or a new map or mod is for.
 	promptGame
 	// promptGameFolder names a game whose folder the editor does not know, and
 	// promptGamePath takes that folder typed.
@@ -137,7 +137,7 @@ type editorPrompt struct {
 	path      string
 	scope     string
 	add       *addRun
-	then      leaveStep // the step a promptLeave holds, or the new map a promptNewMode opens
+	then      leaveStep // the step a promptLeave holds, or the new map a question of its making opens
 	// notice is what a promptNotice continues to: test play
 	// into the mod.
 	notice noticeStep
@@ -424,11 +424,12 @@ func (e *MapEditor) resetList(int) {
 func (e *MapEditor) modWindowSelected() bool { return e.windowRow == &modWindowRow }
 
 // enterCatalog shows the catalogue at its first row, and reads the mods the
-// Mods block lists again.
+// Mods block lists and the maps of the other games again.
 func (e *MapEditor) enterCatalog() {
 	e.rememberListCancel("catalog")
 	e.catalog, e.recentShown = true, false
 	e.catalogMods.held = false
+	e.readOtherMaps()
 	e.resetList(0)
 }
 

@@ -15,7 +15,7 @@ func TestParseMapSourceAnswersEachKind(t *testing.T) {
 		{`C:\maps\one.alm`, MapSource{Kind: SourceHost, Text: `C:\maps\one.alm`, Path: `C:\maps\one.alm`}},
 		{"scenario/x.alm", MapSource{Kind: SourceScenario, Text: "scenario/x.alm", Path: "x.alm"}},
 		{"rom2:scenario/10.alm", MapSource{Kind: SourceScenario, Game: "rom2", Text: "rom2:scenario/10.alm", Path: "10.alm", Number: 10, HasNumber: true}},
-		{"rom2:new/64x64", MapSource{Kind: SourceHost, Text: "rom2:new/64x64", Path: "rom2:new/64x64"}},
+		{"rom2:new/64x64", MapSource{Kind: SourceNew, Game: "rom2", Text: "rom2:new/64x64", Path: "64x64"}},
 		{"", MapSource{Kind: SourceHost}},
 	} {
 		if got := ParseMapSource(c.source); got != c.want {

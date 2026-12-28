@@ -535,7 +535,7 @@ const (
 // multiplayer before it opens.
 func (e *MapEditor) askNewMode(source string) {
 	e.leave(leaveDrag | leavePick)
-	e.openPrompt(editorPrompt{kind: promptNewMode, path: strconv.Itoa(NewMapDefaultAltitude), then: leaveStep{open: true, source: source}})
+	e.openPrompt(editorPrompt{kind: promptNewMode, path: strconv.Itoa(NewMapDefaultAltitude), then: leaveStep{open: true, source: source}, typed: e.newModeFields(source)})
 }
 
 // The labels of the question's switches, which name them.
@@ -551,12 +551,12 @@ const (
 	newHeightsNoise  = 2
 )
 
-// newModeFields are the question's rows: the starting height the keyboard
-// types and, where the host offers grounds, the ground and the switches of the
+// newModeFields are the rows of the question about source: the starting height the
+// keyboard types and, where the host offers grounds, the ground and the switches of the
 // random heights and the random tiles.
-func (e *MapEditor) newModeFields() *typedFields {
+func (e *MapEditor) newModeFields(source string) *typedFields {
 	t := &typedFields{fields: []typedField{{label: "editor.newmap.height", number: true}}, text: []string{""}}
-	lands := e.newLands()
+	lands := e.newLands(source)
 	if len(lands) == 0 {
 		return t
 	}
@@ -580,7 +580,7 @@ func (e *MapEditor) newModeOpen(multi bool) error {
 		return nil
 	}
 	source := newMapAltitudeSource(e.prompt.then.source, h)
-	if lands, n := e.newLands(), e.prompt.typed.value(newModeGround); n < len(lands) && !lands[n].Default {
+	if lands, n := e.newLands(source), e.prompt.typed.value(newModeGround); n < len(lands) && !lands[n].Default {
 		source += NewMapLand + strconv.Itoa(int(lands[n].Tile))
 	}
 	step := leaveStep{open: true, tiles: e.prompt.typed.value(newModeTiles) != 0}
@@ -595,6 +595,7 @@ func (e *MapEditor) newModeOpen(multi bool) error {
 			*step.heights = e.brush.relief
 		}
 	}
+	defer e.keepCancel(e.cancelRestore, e.doc)
 	e.leave(leavePrompt)
 	if multi {
 		source += NewMapMultiplayer

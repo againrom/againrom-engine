@@ -149,6 +149,9 @@ func (g *EditorGames) read(dir string) (*MapInspector, error) {
 // source's. More than one choice is a mod that serves them all and has no
 // answer yet. What does not read opens in the game shown, whose route refuses it.
 func (g *EditorGames) gameOf(path string, isMod bool) (p *gamePlace, choices []*gamePlace) {
+	if game, fresh := ui.NewModGame(path); isMod && fresh {
+		return cmp.Or(g.placeOf(base.Game(game)), g.shown()), nil
+	}
 	if isMod {
 		return g.gameOfMod(manifestFolder(path))
 	}
@@ -244,6 +247,53 @@ func answerKey(dir string) string { return namefold.Host(filepath.Clean(absolute
 
 // GameNow is the game shown.
 func (g *EditorGames) GameNow() string { return string(g.shown().game) }
+
+// Games are the games the editor serves, in their order.
+func (g *EditorGames) Games() []string {
+	var out []string
+	for _, p := range g.places {
+		out = append(out, string(p.game))
+	}
+	return out
+}
+
+// NewMaps are the new-map sizes of game.
+func (g *EditorGames) NewMaps(game string) []ui.EditorMap {
+	return newMapRows(g.placeOf(base.Game(game)).format)
+}
+
+// GameMaps is what the list of maps shows of game, whose install is read when a
+// folder of it is known. Its letters are then the window's, so that the names of
+// a Russian install read beside an English one.
+func (g *EditorGames) GameMaps(game string) ui.GameMaps {
+	p := g.placeOf(base.Game(game))
+	out := ui.GameMaps{Game: game}
+	if g.folder(p, "") == "" {
+		out.Missing = true
+		return out
+	}
+	unread := p.x == nil
+	x, err := g.of(p, "")
+	if err != nil {
+		out.Why = g.now.inLanguage(err).Error()
+		return out
+	}
+	if unread && g.window != nil {
+		g.window.SetLetters(g.now.lettered(ui.EditorGame{}))
+	}
+	out.Maps = x.editorMaps()
+	if p == g.shown() {
+		return out
+	}
+	for i, m := range out.Maps {
+		if src := ui.ParseMapSource(m.Key); src.Kind == ui.SourceNew {
+			out.Maps[i].Key = ui.NewMapOfGame(game, src.Path)
+		} else {
+			out.Maps[i].Key = ui.GameMapSource(game, m.Key)
+		}
+	}
+	return out
+}
 
 // GameName is game's name in the menu's language.
 func (g *EditorGames) GameName(game string) string {
@@ -363,8 +413,27 @@ func (g *EditorGames) openMap(source string) (*ui.InspectionDocument, error) {
 	return d, nil
 }
 
+// newModForm is the host of the New mod form in next, with the id and the title
+// typed into the form of the game shown.
+func (g *EditorGames) newModForm(next *MapInspector) (*mapInspectionEdits, error) {
+	next.setEditorMod(nil)
+	host := &mapInspectionEdits{inspector: next}
+	if err := host.prepareWorkspace(); err != nil {
+		return nil, err
+	}
+	if form := g.now.noMap; g.now.mod == nil && form != nil && form.workspace != nil {
+		from, to := form.workspace.Package, &host.workspace.Package
+		to.ID, to.Title = from.ID, from.Title
+		to.Manifest.ID, to.Manifest.Title = from.ID, from.Title
+		host.workspaceImage = workspaceBytes(host.workspace)
+		host.checkpointForm()
+	}
+	return host, nil
+}
+
 // openMod opens the mod at dir when it is of another game than the one shown,
 // and reports whether it was. A packed mod is open when its question is asked.
+// Where dir stands for a new mod no mod opens, and the New mod form is shown.
 func (g *EditorGames) openMod(dir string) (taken bool, err error) {
 	if g == nil || strings.TrimSpace(dir) == "" {
 		return false, nil
@@ -376,6 +445,15 @@ func (g *EditorGames) openMod(dir string) (taken bool, err error) {
 	next, err := g.of(p, "")
 	if err != nil {
 		return true, err
+	}
+	if _, fresh := ui.NewModGame(dir); fresh {
+		host, err := g.newModForm(next)
+		if err != nil {
+			return true, err
+		}
+		next.noMap = host
+		g.change(next)
+		return true, nil
 	}
 	host := &mapInspectionEdits{inspector: next}
 	_, err = host.openWorkspace(dir)
@@ -420,18 +498,37 @@ func (x *MapInspector) otherGameMap(rel string) (string, bool) {
 
 // letters is the inspector whose install writes the window's text. The fonts of
 // every install hold the same letters, and one with a code page writes those of
-// both languages: the start's when it has one, else that of the install shown.
+// both languages: the start's when it has one, else that of the install shown,
+// else that of the other one once it is read, whose names the lists show.
 func (x *MapInspector) letters() *MapInspector {
-	if x.games != nil && locale.CodePageOf(x.games.start.textSelector()) != 0 {
-		return x.games.start
+	if x.games == nil {
+		return x
+	}
+	read := []*MapInspector{x.games.start, x}
+	for _, p := range x.games.places {
+		if p.x != nil {
+			read = append(read, p.x)
+		}
+	}
+	for _, r := range read {
+		if locale.CodePageOf(r.textSelector()) != 0 {
+			return r
+		}
 	}
 	return x
+}
+
+// lettered is game with the letters of the window.
+func (x *MapInspector) lettered(game ui.EditorGame) ui.EditorGame {
+	letters := x.letters()
+	game.Selector, game.Encode = letters.textSelector(), letters.faceEncode
+	game.Decode = func(value string) string { return letters.messageUTF8([]byte(value)) }
+	return game
 }
 
 // dress hands the window what it holds of the install shown: at the start, and
 // again at a change of game. The words of the menu and its fonts are not in it.
 func (x *MapInspector) dress(e *ui.MapEditor) {
-	letters := x.letters()
 	root, texts := "", ""
 	if x.archives != nil {
 		root = x.archives.Root
@@ -439,8 +536,7 @@ func (x *MapInspector) dress(e *ui.MapEditor) {
 	if x.games != nil {
 		texts = x.pageLanguage()
 	}
-	e.SetGame(ui.EditorGame{Maps: x.editorMaps(), Folder: root, Language: texts, Selector: letters.textSelector(),
-		Encode: letters.faceEncode, Decode: func(value string) string { return letters.messageUTF8([]byte(value)) }})
+	e.SetGame(x.lettered(ui.EditorGame{Maps: x.editorMaps(), Folder: root, Language: texts}))
 }
 
 // installRoots are the folders of the installs the editor knows, the one x

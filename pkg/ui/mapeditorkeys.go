@@ -425,11 +425,7 @@ func (e *MapEditor) Key(key string) error {
 	wasPrompt := e.prompt.open()
 	restore, document := e.cancelRestore, e.doc
 	err := row.act(e, key)
-	// The window of a save tells what is done: closing it takes nothing back.
-	if e.prompt.open() && e.prompt.kind != promptSaveResult && e.doc == document && restore != nil {
-		e.cancelRestore = restore
-	}
-	if !wasPrompt && !e.prompt.open() && e.pathDialog.pending == nil {
+	if e.keepCancel(restore, document); !wasPrompt && !e.prompt.open() && e.pathDialog.pending == nil {
 		e.cancelRestore = nil
 	}
 	return err
@@ -702,8 +698,7 @@ func (e *MapEditor) keyNew(string) error {
 		}
 	}
 	e.leave(leaveDrag | leaveReport | leavePick)
-	e.openPrompt(editorPrompt{kind: promptRectangle, path: "80x80"})
-	return nil
+	return e.askNewGame(false)
 }
 
 // keyUnit opens the Units palette.

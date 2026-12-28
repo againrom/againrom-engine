@@ -9,7 +9,7 @@ section says what differs in the second.
 ## Open the editor
 
 1. Run the starter and press **Editor**.
-2. When it knows both games, click the logo of yours. The editor opens empty.
+2. The editor opens empty.
    File lists Last maps and Last mods. W opens a mod without choosing a map
    unless the current map belongs to it.
 
@@ -21,7 +21,8 @@ Good to know:
 
 ## New map
 
-1. Choose **File** then **Create new map**.
+1. Choose **File** then **Create new map** and click your game. If the editor
+   does not know its folder, choose the folder there.
 2. Type `48x48` in **New map size** and press Enter. Each side is 32 to 256 and
    divides by 8.
 3. In **New map mode** leave the height and the land as they are and press

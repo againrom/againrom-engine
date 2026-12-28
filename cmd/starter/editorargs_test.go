@@ -28,7 +28,7 @@ func TestEditorArgumentsNameTheAssetRootAndTheModsFolder(t *testing.T) {
 		}
 		exe := writeEditor(t, r)
 		a := r.app()
-		got, start, check, err := a.mapEditorPlan()
+		got, _, start, check, err := a.mapEditorPlan()
 		if err != nil || got != exe {
 			t.Fatalf("%s: plan %q, %v", c.name, got, err)
 		}

@@ -20,18 +20,37 @@ type GameNeed struct {
 	Choices []string
 }
 
+// GameMaps is what the list of maps shows of one game: its new-map sizes and the
+// maps of its install, each keyed with the game when it is not the one shown.
+// Missing says that no folder of the game is known, and Why what keeps a known
+// one from being read.
+type GameMaps struct {
+	Game    string
+	Maps    []EditorMap
+	Missing bool
+	Why     string
+}
+
 // GameHost opens the maps and mods of every game. GameNow is the game shown,
-// which the host alone states. TakeGame answers a mod's Choices until the editor
+// which the host alone states, and Games are all in their order. GameMaps reads
+// the maps of a game, and NewMaps its new-map sizes, which need no install.
+// TakeGame answers a mod's Choices until the editor
 // closes, and TakeGameFolder a Missing folder; its note tells what of it was not
 // kept. GameSource names the game of a source an older recent list holds.
 type GameHost interface {
 	GameNow() string
+	Games() []string
+	GameMaps(game string) GameMaps
+	NewMaps(game string) []EditorMap
 	GameName(game string) string
 	GameNeed(path string, mod bool) (GameNeed, error)
 	TakeGame(path, game string)
 	TakeGameFolder(game, folder string) (note string, err error)
 	GameSource(source string) string
 }
+
+// ModNewGameKey is the action of the new mod's form that asks for its game again.
+const ModNewGameKey = "newmod.game"
 
 // OtherGameMap is the error of a mod's map that is of another game than the one
 // shown: it opens by its file, which changes the game.
@@ -57,16 +76,63 @@ func (e *MapEditor) SetGameHost(h GameHost) { e.gameHost = h }
 // from the one before.
 func (e *MapEditor) SetGame(g EditorGame) {
 	e.maps, e.textLang, e.pathDialog.baseDir = g.Maps, g.Language, g.Folder
+	e.SetLetters(g)
+	e.leave(leaveBrush)
+	e.selection.clip, e.mapKept = nil, nil
+	e.catalogMods, e.recentReads = catalogModList{}, recentReads{}
+	e.worldMapScaled = worldMapScaled{}
+	e.otherMaps = nil
+}
+
+// SetLetters takes from g what the fonts draw text by.
+func (e *MapEditor) SetLetters(g EditorGame) {
 	e.SetHostTextEncoder(g.Encode, g.Decode)
 	for _, face := range []*editorFace{e.font, e.body, e.cardFont} {
 		if face != nil {
 			face.Selector = g.Selector
 		}
 	}
-	e.leave(leaveBrush)
-	e.selection.clip, e.mapKept = nil, nil
-	e.catalogMods, e.recentReads = catalogModList{}, recentReads{}
-	e.worldMapScaled = worldMapScaled{}
+}
+
+// readOtherMaps reads the maps of the games not shown for the list of maps.
+func (e *MapEditor) readOtherMaps() {
+	e.otherMaps = nil
+	if e.gameHost == nil {
+		return
+	}
+	for _, game := range e.gameHost.Games() {
+		if game != e.gameNow() {
+			e.otherMaps = append(e.otherMaps, e.gameHost.GameMaps(game))
+		}
+	}
+}
+
+// listedGames are the games the list of maps shows in their order, with one
+// nameless game where the window has no host of every game.
+func (e *MapEditor) listedGames() []GameMaps {
+	if e.gameHost == nil {
+		return []GameMaps{{Maps: e.maps}}
+	}
+	var out []GameMaps
+	for _, game := range e.gameHost.Games() {
+		if game == e.gameNow() {
+			out = append(out, GameMaps{Game: game, Maps: e.maps})
+		} else if i := slices.IndexFunc(e.otherMaps, func(g GameMaps) bool { return g.Game == game }); i >= 0 {
+			out = append(out, e.otherMaps[i])
+		}
+	}
+	return out
+}
+
+// listedMap is map n of the list of maps, counted over its games.
+func (e *MapEditor) listedMap(n int) (EditorMap, bool) {
+	for _, g := range e.listedGames() {
+		if n < len(g.Maps) {
+			return g.Maps[n], true
+		}
+		n -= len(g.Maps)
+	}
+	return EditorMap{}, false
 }
 
 // gameNow is the game shown, "" with no host of every game.
@@ -121,32 +187,72 @@ func (e *MapEditor) askGame(step leaveStep) (changes, asked bool, err error) {
 		e.keptError(err)
 		return false, false, err
 	}
-	kind := promptGameFolder
-	switch {
-	case len(need.Choices) > 0:
-		kind = promptGame
-		err = words.Refuse("editor.refusal.game_which", strings.Join(need.Choices, ", "))
-	case need.Missing:
-		err = words.Refuse("editor.refusal.game_folder", e.gameHost.GameName(need.Game))
-	default:
+	if len(need.Choices) == 0 && !need.Missing {
 		return need.Game != "", false, nil
+	}
+	return false, true, e.askNeed(step, need)
+}
+
+// askNeed opens the question about need with step in it, or refuses the tool
+// call that runs.
+func (e *MapEditor) askNeed(step leaveStep, need GameNeed) error {
+	kind, err := promptGame, words.Refuse("editor.refusal.game_which", strings.Join(need.Choices, ", "))
+	if need.Missing {
+		kind, err = promptGameFolder, words.Refuse("editor.refusal.game_folder", e.gameHost.GameName(need.Game))
 	}
 	if e.mcp.call != nil {
 		e.mcp.refused = err
-		return false, true, err
+		return err
 	}
 	e.leave(leaveDrag | leavePick)
 	e.openPrompt(editorPrompt{kind: kind, then: step, game: &gameAsk{need: need}})
-	return false, true, nil
+	return nil
+}
+
+// askNewGame asks which game a new map, or a new mod, is for. What it is asked
+// next follows the answer; with no host of every game it follows at once.
+func (e *MapEditor) askNewGame(mod bool) error {
+	step := leaveStep{open: true, workspace: mod, fresh: true}
+	if e.gameHost == nil {
+		return e.startNew(step)
+	}
+	e.leave(leaveDrag | leavePick)
+	e.openPrompt(editorPrompt{kind: promptGame, then: step, game: &gameAsk{need: GameNeed{Choices: e.gameHost.Games()}}})
+	return nil
+}
+
+// startNew goes on with the new map or the new mod of step, whose source names
+// its game: the size of the map, or the form of the mod. A game with no known
+// folder asks for it first.
+func (e *MapEditor) startNew(step leaveStep) error {
+	if step.workspace {
+		if step.source != "" {
+			return e.openMod(step.source)
+		}
+		e.showNewMod()
+		return nil
+	}
+	if _, asked, err := e.askGame(step); asked || err != nil {
+		return err
+	}
+	e.openPrompt(editorPrompt{kind: promptRectangle, path: "80x80", then: step})
+	return nil
 }
 
 // gameAsked reports a question about a game.
 func (e *MapEditor) gameAsked() bool { return e.prompt.open() && e.prompt.game != nil }
 
-// resumeStep does the step a question about a game held, from its start.
+// resumeStep does the step a question about a game held, from its start. A
+// cancel of what it asks next goes back to before that question.
 func (e *MapEditor) resumeStep(step leaveStep) error {
+	defer e.keepCancel(e.cancelRestore, e.doc)
 	e.leave(leavePrompt)
-	if !step.workspace {
+	switch {
+	case step.list:
+		return e.showCatalog()
+	case step.fresh:
+		return e.startNew(step)
+	case !step.workspace:
 		return e.request(step)
 	}
 	err := e.openMod(step.source)
@@ -156,28 +262,43 @@ func (e *MapEditor) resumeStep(step leaveStep) error {
 	return err
 }
 
-// gameSpec asks which game a mod that serves several opens in.
+// gameSpec asks which game a new map or a new mod is for, or a mod that serves
+// several opens in.
 func (e *MapEditor) gameSpec() popupSpec {
 	name := e.prompt.then.source
 	if namefold.HostEqual(filepath.Base(name), "mod.toml") {
 		name = filepath.Dir(name)
+	}
+	note := fmt.Sprintf(e.word("editor.game.which.text"), filepath.Base(name))
+	switch step := e.prompt.then; {
+	case step.fresh && step.workspace:
+		note = e.word("editor.game.which.newmod")
+	case step.fresh:
+		note = e.word("editor.game.which.newmap")
 	}
 	var buttons []string
 	for _, game := range e.prompt.game.need.Choices {
 		buttons = append(buttons, e.gameHost.GameName(game))
 	}
 	return e.questionSpec(question{title: e.word("editor.game.which.title"), state: true,
-		notes:   []string{fmt.Sprintf(e.word("editor.game.which.text"), filepath.Base(name))},
+		notes:   []string{note},
 		buttons: append(buttons, e.word("editor.button.cancel"))})
 }
 
-// gameChosen opens the mod in choice n of the question.
+// gameChosen takes choice n of the question and goes on with its step.
 func (e *MapEditor) gameChosen(n int) error {
 	step, choices := e.prompt.then, e.prompt.game.need.Choices
 	if n >= len(choices) {
 		return nil
 	}
-	e.gameHost.TakeGame(step.source, choices[n])
+	switch game := choices[n]; {
+	case !step.fresh:
+		e.gameHost.TakeGame(step.source, game)
+	case !step.workspace:
+		step.source = e.ownSource(NewMapOfGame(game, ""))
+	case game != e.gameNow():
+		step.source = newModOfGame(game)
+	}
 	return e.resumeStep(step)
 }
 
@@ -220,6 +341,23 @@ func (e *MapEditor) gameFolderChosen(p editorPrompt, folder string) error {
 		e.message = strings.TrimSpace(e.message + " " + note)
 	}
 	return err
+}
+
+// takeNewGame is the game a tool call makes a new map or a new mod for: the one
+// it names, else the one shown. With nothing open a call that names none is
+// refused, as the window asks the person.
+func (e *MapEditor) takeNewGame(game string) (string, error) {
+	if e.gameHost == nil {
+		return "", nil
+	}
+	all := e.gameHost.Games()
+	if game == "" && (e.doc != nil || e.currentModStatus().Open) {
+		game = e.gameNow()
+	}
+	if !slices.Contains(all, game) {
+		return "", words.Refuse("editor.refusal.game_new", strings.Join(all, ", "))
+	}
+	return game, nil
 }
 
 // takeGameField takes the field game that stands beside the folder of a mod in a

@@ -553,14 +553,19 @@ func (e *MapEditor) commandModPage(name string) (editorChange, error) {
 type newModArgs struct {
 	ID    string
 	Title string
+	Game  string
 }
 
 func (e *MapEditor) decodeNewMod(raw json.RawMessage) (newModArgs, error) {
-	return decodeArgs[newModArgs](raw, mapKeys("id title"))
+	a, err := decodeArgs[newModArgs](raw, mapKeys("id title ?game"))
+	if err == nil {
+		a.Game, err = e.takeNewGame(a.Game)
+	}
+	return a, err
 }
 
-// commandNewMod creates a mod as W's start page does: its id and title
-// fields, then Create.
+// commandNewMod creates a mod as W's start page does: its game, its id and title
+// fields, then Create. Unsaved work of the game left refuses the call.
 func (e *MapEditor) commandNewMod(a newModArgs) (editorChange, error) {
 	if err := e.openModWindow(); err != nil {
 		return editorChange{}, err
@@ -569,6 +574,14 @@ func (e *MapEditor) commandNewMod(a newModArgs) (editorChange, error) {
 		return editorChange{}, words.Refuse("editor.refusal.mod_open_mod_window")
 	}
 	before := e.doc
+	if a.Game != e.gameNow() {
+		if e.unsaved() {
+			return editorChange{}, words.Refuse("editor.refusal.game_unsaved", e.gameHost.GameName(a.Game))
+		}
+		if err := e.modAction("folder-open", newModOfGame(a.Game)); err != nil {
+			return editorChange{}, err
+		}
+	}
 	values := [][2]string{{"id", a.ID}}
 	if a.Title != "" {
 		values = append(values, [2]string{"title", a.Title})

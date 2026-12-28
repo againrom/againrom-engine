@@ -15,39 +15,70 @@ import (
 	"againrom/pkg/ui"
 )
 
+// gamesFixture is an editor over an install of the first game, with one of the
+// second in root whose folder it does not know. Each holds the mission map
+// 10.alm, and raw is the second's.
+type gamesFixture struct {
+	t         *testing.T
+	x, second *MapInspector
+	games     *EditorGames
+	e         *ui.MapEditor
+	root      string
+	raw       []byte
+	kept      []string // what the starter is handed
+}
+
+func newGamesFixture(t *testing.T) *gamesFixture {
+	t.Helper()
+	f := &gamesFixture{t: t, second: secondTestInspector(t), root: t.TempDir(), raw: secondFixtureMap()}
+	f.x, _ = noMapEditor(t)
+	f.x.font.Selector = 0
+	f.second.font, f.second.archives.Base.Profile.Language = &text.Font{Selector: text.SelectorConverting}, "russian"
+	f.second.archives.Root = f.root
+	for _, name := range RequiredArchives() {
+		writeFileAll(t, filepath.Join(f.root, name), synth.Archive(nil))
+	}
+	writeFileAll(t, filepath.Join(f.root, WorldArchive), synth.Archive([]synth.File{{Path: "data/itemname.bin", Data: []byte{1}}}))
+	ten := MapEntry{Source: "10.alm", FromArchive: true, Name: "Ten"}
+	f.x.Maps, f.second.Maps = []MapEntry{ten}, []MapEntry{ten}
+	f.second.archives.Containers.Overlay("scenario/10.alm", func() ([]byte, error) { return f.raw, nil })
+	f.games = NewEditorGames(f.x, EditorGamesHost{
+		Open: func(dir string) (*MapInspector, error) {
+			if dir != f.root {
+				t.Errorf("the install read is %s", dir)
+			}
+			return f.second, nil
+		},
+		Keep: func(game, dir string) error { f.kept = append(f.kept, game, dir); return nil },
+	})
+	f.e = f.x.Editor()
+	f.e.SetPanelProfile([]byte(`{"recent":{"maps":[{"path":"scenario/10.alm","name":"Ten"}]}}`), nil, func([]byte) error { return nil })
+	f.e.Layout(1920, 1080)
+	return f
+}
+
+// answer presses a button of the open question, which says notes.
+func (f *gamesFixture) answer(button int, notes ...string) {
+	f.t.Helper()
+	for _, want := range notes {
+		if !strings.Contains(strings.Join(f.e.PromptNotes(), "\n"), want) {
+			f.t.Fatalf("the question says %q, not %q", f.e.PromptNotes(), want)
+		}
+	}
+	// A path dialog takes the release of the press that opened it: the buttons are up before the next.
+	f.e.Pointer(ui.Input{}, time.Unix(10, 0))
+	r, ok := f.e.FindControl(ui.ControlQuery{Role: ui.ControlPromptButton, N: button})
+	mockClicker(f.t).click(f.e, r, ok, "the question's button")
+}
+
 // A map or a mod of the other game makes the editor that game's, and what does
 // not open leaves the map, the mod and the game as they were: a map that does
 // not read, a game with no folder, a tool call that lacks an answer, a
 // cancelled question and a folder of another game. Names of things follow the
 // install shown, a Russian one here, and the menu stays English.
 func TestEditorBecomesTheGameOfWhatItOpens(t *testing.T) {
-	x, _ := noMapEditor(t)
-	second := secondTestInspector(t)
-	x.font.Selector = 0
-	second.font, second.archives.Base.Profile.Language = &text.Font{Selector: text.SelectorConverting}, "russian"
-	root := t.TempDir()
-	second.archives.Root = root
-	for _, name := range RequiredArchives() {
-		writeFileAll(t, filepath.Join(root, name), synth.Archive(nil))
-	}
-	writeFileAll(t, filepath.Join(root, WorldArchive), synth.Archive([]synth.File{{Path: "data/itemname.bin", Data: []byte{1}}}))
-	raw := secondFixtureMap()
-	ten := MapEntry{Source: "10.alm", FromArchive: true, Name: "Ten"}
-	x.Maps, second.Maps = []MapEntry{ten}, []MapEntry{ten}
-	second.archives.Containers.Overlay("scenario/10.alm", func() ([]byte, error) { return raw, nil })
-	var kept []string
-	games := NewEditorGames(x, EditorGamesHost{
-		Open: func(dir string) (*MapInspector, error) {
-			if dir != root {
-				t.Errorf("the install read is %s", dir)
-			}
-			return second, nil
-		},
-		Keep: func(game, dir string) error { kept = append(kept, game, dir); return nil },
-	})
-	e := x.Editor()
-	e.SetPanelProfile([]byte(`{"recent":{"maps":[{"path":"scenario/10.alm","name":"Ten"}]}}`), nil, func([]byte) error { return nil })
-	e.Layout(1920, 1080)
+	f := newGamesFixture(t)
+	x, second, games, e, root, raw, answer := f.x, f.second, f.games, f.e, f.root, f.raw, f.answer
 	dir := t.TempDir()
 	first, other, broken := recentListMap(t, dir, "first"), filepath.Join(dir, "other.alm"), filepath.Join(dir, "broken.alm")
 	writeFileAll(t, other, raw)
@@ -63,18 +94,6 @@ func TestEditorBecomesTheGameOfWhatItOpens(t *testing.T) {
 		if err := e.Open(path); err != nil {
 			t.Fatal(err)
 		}
-	}
-	answer := func(button int, notes ...string) {
-		t.Helper()
-		for _, want := range notes {
-			if !strings.Contains(strings.Join(e.PromptNotes(), "\n"), want) {
-				t.Fatalf("the question says %q, not %q", e.PromptNotes(), want)
-			}
-		}
-		// A path dialog takes the release of the press that opened it: the buttons are up before the next.
-		e.Pointer(ui.Input{}, time.Unix(10, 0))
-		r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPromptButton, N: button})
-		mockClicker(t).click(e, r, ok, "the question's button")
 	}
 	rom1, rom2 := string(base.GameROM1), string(base.GameROM2)
 
@@ -110,8 +129,8 @@ func TestEditorBecomesTheGameOfWhatItOpens(t *testing.T) {
 		}
 	}
 	shows("the other game's map", base.GameROM2, other)
-	if !slices.Equal(kept, []string{rom2, root}) {
-		t.Fatalf("the starter is handed %q", kept)
+	if !slices.Equal(f.kept, []string{rom2, root}) {
+		t.Fatalf("the starter is handed %q", f.kept)
 	}
 	def, _ := fieldOfKey(e.Document().Edits.(*mapInspectionEdits).Fields(ui.KindUnit, 0), "definition")
 	if len(def.Choices) == 0 || def.Choices[0].Label != "600: Гоблин с копьем" || second.word("editor.unit.kind.creature") != "Creature" {
@@ -187,5 +206,157 @@ func TestEditorBecomesTheGameOfWhatItOpens(t *testing.T) {
 	of1, of2 := recentListRow(e, games.GameName(rom1)), recentListRow(e, x.word("editor.start.home.game"))
 	if lines := e.RecentListLines(); of1 < 0 || of2 < 0 || of1 == of2 || strings.Contains(strings.Join(lines, "\n"), ":scenario/") {
 		t.Fatalf("the last maps are %q", lines)
+	}
+
+	// A map that a mod without text pages holds is not changed by being opened.
+	e.OpenPath(silent)
+	if err := e.OpenModMap(1); err != nil || e.Document() == nil || second.mod == nil || e.Dirty() || second.modHost().(*mapInspectionEdits).Dirty() {
+		t.Fatalf("the map of the mod without pages opens unsaved: %v, %q", err, e.Message())
+	}
+	if b, err := os.ReadFile(filepath.Join(silent, "maps", "en", "map.alm")); err != nil || string(b) != string(raw) {
+		t.Fatalf("opening wrote the map of the mod: %v", err)
+	}
+}
+
+// The editor starts with no game asked. The list of maps names the maps of both
+// games and finds the folder it lacks, a new map and a new mod ask their game,
+// and a tool call names it.
+func TestNewWorkAsksItsGameAndTheListShowsBoth(t *testing.T) {
+	f := newGamesFixture(t)
+	x, second, games, e := f.x, f.second, f.games, f.e
+	mods := t.TempDir()
+	x.SetTestPlay(TestPlayHost{ModsFolder: mods})
+	second.SetTestPlay(TestPlayHost{ModsFolder: mods})
+	rom1, rom2 := string(base.GameROM1), string(base.GameROM2)
+	name1, name2 := games.GameName(rom1), games.GameName(rom2)
+	tool, must := editorMCP(t, e)
+	for _, args := range []map[string]any{{"at": "map", "width": 48, "height": 48}, {"at": "mod", "id": "none", "title": "None"}, {"at": "map", "width": 48, "height": 48, "game": "other"}} {
+		if r := tool("add", args); !r.IsError || !strings.Contains(r.Content[0].Text, rom1+", "+rom2) {
+			t.Fatalf("add %v with nothing open answers %+v", args, r)
+		}
+	}
+	if len(e.PromptNotes()) != 0 || e.Document() != nil {
+		t.Fatalf("the editor starts with %q", e.PromptNotes())
+	}
+
+	// The list: the folder it lacks is chosen from its own row.
+	if err := e.Key("catalog"); err != nil {
+		t.Fatal(err)
+	}
+	at := func(lines []string, want string) int {
+		return slices.IndexFunc(lines, func(l string) bool { return strings.TrimSpace(l) == want })
+	}
+	ten := func(x *MapInspector) string {
+		rows := x.editorMaps()
+		return rows[len(rows)-1].Label
+	}
+	lines := e.ListLines()
+	missing := at(lines, name2+": "+x.word("editor.picker.nofolder"))
+	if at(lines, name1+": "+x.word("editor.picker.new")) != 0 || at(lines, ten(x)) < 0 || missing < 0 {
+		t.Fatalf("with one folder the list is %q", lines)
+	}
+	called := installInspectionDialog(e, "", pathdialog.Result{Path: f.root})
+	r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlListRow, N: missing + 1})
+	if !ok {
+		t.Fatalf("row %d is out of view: %q", missing+1, lines)
+	}
+	openMapsClick(e, r.Min.Add(r.Size().Div(2)))
+	if err := e.Key("enter"); err != nil && len(e.PromptNotes()) == 0 {
+		t.Fatal(err)
+	}
+	f.answer(0, name2)
+	finishInspectionDialog(t, e, called, pathdialog.ChooseFolder)
+	lines = e.ListLines()
+	ten2 := ten(second)
+	if ten2 == ten(x) {
+		ten2 += " (" + name2 + ")"
+	}
+	for _, want := range []string{name1 + ": " + x.word("editor.picker.single"), name2 + ": " + x.word("editor.picker.new"), name2 + ": " + x.word("editor.picker.single"), ten(x), ten2, "48 x 48", "48 x 48 (" + name2 + ")", "144 x 144"} {
+		if at(lines, want) < 0 {
+			t.Fatalf("the list of both games lacks %q: %q", want, lines)
+		}
+	}
+	if games.GameNow() != rom1 || x.letters() != second {
+		t.Fatalf("the list made the editor %s's, or draws the second game's names without its code page", games.GameNow())
+	}
+
+	// A new mod asks, keeps what is typed when its game changes, and is of the game chosen.
+	file := func(row string) {
+		t.Helper()
+		e.Pointer(ui.Input{}, time.Unix(11, 0))
+		mockBarOpen(t, e, "file")
+		n, _ := e.MenuRow("file", row)
+		r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlMenuRow, N: n})
+		mockClicker(t).click(e, r, ok, row)
+	}
+	form := func(game string) {
+		t.Helper()
+		line, _ := fieldOfKey(e.ObjectFields(), startGameKey)
+		if games.GameNow() != game || !e.ModWindowOpen() || x.mod != nil || second.mod != nil || line.TextValue != games.GameName(game) {
+			t.Fatalf("the form of a mod of %s: game %s names %q", game, games.GameNow(), line.TextValue)
+		}
+	}
+	file("newmod")
+	f.answer(0, x.word("editor.game.which.newmod"))
+	form(rom1)
+	for key, value := range map[string]string{"id": "typed", "title": "Typed"} {
+		if _, err := x.modHost().SetWorkspaceField("package", key, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	must("set", map[string]any{"at": "mod/package", "fields": map[string]any{ui.ModNewGameKey: ""}})
+	f.answer(1, x.word("editor.game.which.newmod"))
+	form(rom2)
+	if _, err := second.modHost().SetWorkspaceField("package", "newmod", ""); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(filepath.Join(mods, "typed", "mod.toml")); err != nil || !strings.Contains(string(b), `"rom2"`) || strings.Contains(string(b), `"rom1"`) {
+		t.Fatalf("the new mod's manifest: %v\n%s", err, b)
+	}
+	must("set", map[string]any{"at": "mod/package", "fields": map[string]any{"closemod": ""}})
+	report := commandReport(t, must("add", map[string]any{"at": "mod", "id": "called", "title": "Called", "game": rom1}))
+	if m, _ := report["mod"].(map[string]any); m["id"] != "called" || games.GameNow() != rom1 || x.mod == nil {
+		t.Fatalf("a call for a mod of the first game answers %v in %s", report, games.GameNow())
+	}
+
+	// Straight after that a new map asks its game, then its size and its mode. A
+	// cancel of either question comes back to the mod.
+	file("new")
+	f.answer(2, x.word("editor.game.which.newmap"))
+	for range 2 {
+		if e.PromptTitle() != "" || !e.ModWindowOpen() || x.mod == nil {
+			t.Fatalf("a cancelled new map leaves the question %q, the mod window %v", e.PromptTitle(), e.ModWindowOpen())
+		}
+		file("new")
+		f.answer(1, x.word("editor.game.which.newmap"))
+		f.answer(1)
+	}
+	file("new")
+	f.answer(1, x.word("editor.game.which.newmap"))
+	f.answer(0)
+	f.answer(0)
+	if d := e.Document(); d == nil || games.GameNow() != rom2 || !strings.HasPrefix(d.Source, "new/80x80") || x.mod != nil {
+		t.Fatalf("the new map: document %v, game %s: %q", d != nil, games.GameNow(), e.Message())
+	}
+	must("add", map[string]any{"at": "map", "width": 64, "height": 64, "game": rom1, "discard": true})
+	if d := e.Document(); games.GameNow() != rom1 || !strings.HasPrefix(d.Source, "new/64x64") {
+		t.Fatalf("a call for a map of the first game leaves %s in %s", d.Source, games.GameNow())
+	}
+
+	// A new mod or a mod of the other game over unsaved work, cancelled, leaves the
+	// window as it was.
+	must("set", map[string]any{"at": "map", "width": 72, "height": 72})
+	source := e.Document().Source
+	for what, ask := range map[string]func(){
+		"New mod":    func() { file("newmod"); f.answer(1) },
+		"Open a mod": func() { e.OpenPath(filepath.Join(mods, "typed")) },
+	} {
+		if ask(); len(e.PromptNotes()) == 0 || !e.ModWindowOpen() {
+			t.Fatalf("%s over unsaved work does not ask: %q", what, e.Message())
+		}
+		f.answer(2)
+		if d := e.Document(); e.PromptTitle() != "" || e.ModWindowOpen() || games.GameNow() != rom1 || d == nil || d.Source != source || !e.Dirty() {
+			t.Fatalf("%s, cancelled: question %q, mod window %v, game %s, unsaved %v", what, e.PromptTitle(), e.ModWindowOpen(), games.GameNow(), e.Dirty())
+		}
 	}
 }
