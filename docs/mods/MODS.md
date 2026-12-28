@@ -3102,7 +3102,9 @@ offered in the first town the player reaches, through the town row that hands
 it out, until it is won or its age ends it. It has no payment unless `Payment` sets one.
 
 `AutoGetMission` uses the scenario registry's spelling. Winning the source
-opens that mission without a town between. The target must be an installed
+normally opens the target at once. In the first game, an open town can
+intervene if the target has no valid point on the loaded world map
+(see [Checking mission routes](#checking-mission-routes)). The target must be an installed
 main mission above the current main mission, or a mission the mod adds
 above it. Installed side missions are refused, even with their own row;
 supporting them as automatic targets is open debt. The load checks the whole chain and the
@@ -3294,6 +3296,33 @@ after  = 25
 gold   = 100
 party  = [{ character = "npc22" }, { character = "sellsword", level = 2, weapon = "Iron Short Sword", armour = ["Hard Leather Mail"] }]
 ```
+
+### Checking mission routes
+
+`againrom -check` reports the wins a mod adds, replaces or links. The editor shows the same routes on
+the Campaign graph page and the same findings in the mod window. The assistant's read-only `check`
+accepts `at = "mod/missions"` or `at = "mod/missions/KEY"` for one mission. Use `verbose = true` for the list.
+Each line groups the starting heroes who get the same destination. A return to the current town
+after winning its main mission reads `town`.
+
+For example, after a win of 30 the party can wait while a guest plays 33. If 34 and 35 both have
+`after = 33`, with `class = "fighter"` and `class = "mage"` respectively, the waiting hero chooses the link.
+Without a point, 34 with `passage = "map"` or just `road-from` opens with a text briefing and no road.
+The check explains how to add the point. If 33 has a party array, starting it by number returns the
+party to town after the win. The route for 33 notes this difference from campaign play.
+
+In the first game, once the town is open, an automatic link to a mission with no valid point on the
+loaded world map can lead back to town. The check reports the file and line of the broken link.
+It follows missions available at the gate as well as those offered in buildings. With `-mission N`,
+the check still reports on mission N when a link elsewhere fails.
+Set `map-point` on the destination or change `AutoGetMission`. Check `after`, `class` and `sex` if no
+hero reaching a guest mission can take its next link. A broken link fails the check. A mission no
+starting hero reaches gets a warning.
+
+The walk assumes successful wins and party transfers. It cannot tell whether a script ever wins,
+a companion survives, a dialogue happens or a condition on a global becomes true. In the second game
+it uses the same scenario stage and available places as the single-mission check. Play can change
+the scenario bank. The walk does not load a saved campaign or play the maps.
 
 ### The road to a mission
 

@@ -3,6 +3,7 @@ package ui
 import (
 	"againrom/pkg/words"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"math"
@@ -17,8 +18,8 @@ import (
 
 func editorReaders() []editorReader {
 	return []editorReader{
-		{name: "check", help: "At mod/scripts check the script drafts of the open mod. The map report: every error and warning the map's check finds, with its record and cell. At Trigger/N run that trigger in memory, started as test play starts it, nothing written: its conditions' values, whether it fires and what each action changed or why nothing",
-			args: []commandArg{opt("at", textArg("Trigger/N or mod/scripts")), opt("ticks", intArg(fmt.Sprintf("Ticks to run, 1..%d; default 1", MaxTrialTicks))),
+		{name: "check", help: "Read the map report, try Trigger/N in memory, check the script drafts at mod/scripts, or check where each win leads each starting hero at mod/missions or mod/missions/KEY. No files change.",
+			args: []commandArg{opt("at", textArg("Trigger/N, mod/scripts, mod/missions or mod/missions/KEY")), opt("verbose", boolArg("List all mission routes and findings")), opt("ticks", intArg(fmt.Sprintf("Ticks to run, 1..%d; default 1", MaxTrialTicks))),
 				opt("hold", boolArg("Run the actions as if every condition held"))}, read: (*MapEditor).readCheckAt},
 		{name: "find", help: "Find records by kind or rule, list records in an area, search map text, or list goals, zones, dialogues, tabs, recent entries and catalogue maps.", args: []commandArg{req("at", textArg("Kind, records, map, goals, zones, dialogues, mod/talk, tabs, recent or catalog")), opt("rule", recordRuleArg()), opt("area", areaArg("Record footprints")), opt("text", textArg("Search text"))}, read: (*MapEditor).findAt},
 		{name: "read", help: "Read an address: a record, a kind, map and what stands under it, mod and its pages, mod/missions, mod/diff with values a and b, tabs, recent, catalog or popup; state lists the roots. Verbose adds choices and each verb's arguments. Escape ~ and / as ~0 and ~1; prefix tabs/N/ to read another map.",
@@ -27,7 +28,7 @@ func editorReaders() []editorReader {
 	}
 }
 
-// readCheckAt is the map report, or with at the trial of that trigger.
+// readCheckAt reads a map, a trigger trial or the mod's mission routes.
 func (e *MapEditor) readCheckAt(raw json.RawMessage) (any, error) {
 	m, err := decodeArgs[mapInput](raw, editorCommandArgs("check"))
 	if err != nil {
@@ -49,12 +50,61 @@ func (e *MapEditor) readCheckAt(raw json.RawMessage) (any, error) {
 		}
 		return e.checkScripts(false)
 	}
+	if target, _, ok := targetOf(at); ok && (target.at == "mod/missions" || target.at == "mod/missions/") {
+		q, err := decodeArgs[addressRead](raw, mapKeys("at ?verbose"))
+		if err != nil {
+			return nil, err
+		}
+		return e.checkMissionAt(q)
+	}
 	ref, err := recordKey(strings.TrimPrefix(at, tabPrefix(e.shownMap)))
 	if err != nil || ref.Kind != KindTrigger {
 		return nil, e.notTaken(at, "check", nil)
 	}
 	delete(m, "at")
 	return e.readTryTrigger(m.put("index", ref.Index).raw())
+}
+
+func (e *MapEditor) checkMissionAt(q addressRead) (any, error) {
+	selected := map[string]any{}
+	if err := e.readMissionAt(q.At, selected); err != nil {
+		return nil, err
+	}
+	n := 0
+	if row, ok := selected["mission"].(map[string]any); ok {
+		n, _ = row["number"].(int)
+		if n == 0 {
+			return nil, words.Refuse("editor.mod.chain.draft")
+		}
+	}
+	status := e.currentModStatus()
+	if len(status.Missions) == 0 && len(status.Issues) != 0 {
+		return nil, errors.New(strings.Join(status.Issues, "\n"))
+	}
+	out := map[string]any{"at": q.At}
+	lines := []map[string]any{}
+	errors, warnings, routes := 0, 0, 0
+	for _, line := range status.Missions {
+		if n != 0 && line.Number != n && line.Related != n {
+			continue
+		}
+		switch line.Level {
+		case "error":
+			errors++
+		case "warning":
+			warnings++
+		default:
+			routes++
+		}
+		if q.Verbose {
+			lines = append(lines, map[string]any{"mission": line.Number, "level": line.Level, "text": line.Text})
+		}
+	}
+	out["routes"], out["errors"], out["warnings"] = routes, errors, warnings
+	if q.Verbose {
+		out["lines"] = lines
+	}
+	return out, nil
 }
 
 // globalChoices are the globals of the open map's mod as add

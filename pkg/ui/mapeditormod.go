@@ -1112,6 +1112,13 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 			}
 		}
 	}
+	if page.graph || page.about {
+		for _, line := range status.Missions {
+			if line.Level == "route" {
+				e.addNote(&foot, NoteInfo, "", line.Text, width)
+			}
+		}
+	}
 	entries := 0
 	for _, m := range foot.NoteMeta {
 		if !m.Cont {

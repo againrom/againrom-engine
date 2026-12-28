@@ -997,6 +997,7 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 		for _, l := range front.BaseLines() {
 			fmt.Fprintln(stdout, l)
 		}
+		broken := false
 		if len(mods) > 0 {
 			for _, l := range modLines(modRun) {
 				if strings.HasPrefix(l, "againrom: warning:") {
@@ -1007,6 +1008,14 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 			}
 			for _, l := range applied {
 				fmt.Fprintln(stdout, "againrom:", l)
+			}
+			for _, line := range front.MissionChecks() {
+				if line.Level == "route" {
+					fmt.Fprintln(stdout, "againrom:", line.Text)
+				} else {
+					fmt.Fprintf(stderr, "againrom: %s: %s\n", line.Level, line.Text)
+					broken = broken || line.Level == "error"
+				}
 			}
 		}
 		// THE CHECK MODE ACCEPTS -mission TOO and reports the same outcome without
@@ -1035,6 +1044,9 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 			if !front.Base().Profile.Limits.NoCharacterGeneration {
 				fmt.Fprintln(stdout, chargenSummary(front))
 			}
+		}
+		if broken {
+			return 2
 		}
 		return 0
 	}

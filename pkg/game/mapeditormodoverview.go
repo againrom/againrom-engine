@@ -57,6 +57,7 @@ func (s *mapInspectionEdits) statusShown() ui.ModStatus {
 	st := s.statusKeep.value
 	st.Issues = slices.Clone(st.Issues)
 	st.Warnings = slices.Clone(st.Warnings)
+	st.Missions = slices.Clone(st.Missions)
 	d := s.project0()
 	row, file := s.pageMap(d)
 	var names []string
@@ -76,9 +77,8 @@ func (s *mapInspectionEdits) statusShown() ui.ModStatus {
 	return st
 }
 
-// ModStatus is W's status for the mod the editor works in: open state,
-// refusal and packed lines ("the game will not load the mod"), and check
-// warnings that open their page. It is empty with no mod open.
+// ModStatus reports the open mod, load errors, mission routes and check
+// findings. It is empty with no mod open.
 func (s *mapInspectionEdits) ModStatus() ui.ModStatus {
 	x := s.inspector
 	m := x.mod
@@ -104,11 +104,26 @@ func (s *mapInspectionEdits) ModStatus() ui.ModStatus {
 			graphWarnings[line] = true
 		})
 	}
-	for _, w := range s.checkWarnings() {
+	checked := s.checkWarnings()
+	for _, w := range checked.lines {
 		if graphWarnings[w.Error()] {
 			continue
 		}
 		st.Warnings, logs = append(st.Warnings, s.modWarningLine(w)), append(logs, w.Error())
+	}
+	if checked.err != nil {
+		st.Issues = append(st.Issues, x.modRefusal(checked.err.Error(), checked.err))
+	} else if checked.flow != nil {
+		st.Missions = checked.flow.missionChecks(x.word)
+		for _, line := range st.Missions {
+			switch line.Level {
+			case "warning":
+				st.Warnings = append(st.Warnings, ui.ModStatusLine{Page: ui.ModMissionsPage, Text: line.Text})
+				logs = append(logs, "mission "+strconv.Itoa(line.Number))
+			case "error":
+				st.Issues = append(st.Issues, line.Text)
+			}
+		}
 	}
 	s.statusKeep = modStatusKeep{held: true, key: key, value: st, logs: logs, builds: s.statusKeep.builds + 1}
 	return s.statusShown()
@@ -118,27 +133,35 @@ func (s *mapInspectionEdits) ModStatus() ui.ModStatus {
 // holds: the open run's while the rows are as their file has them, else the
 // run of the fork the rows build, kept until the rows change again. A draft
 // the check cannot build keeps the open run's.
-func (s *mapInspectionEdits) checkWarnings() mod.Warnings {
+func (s *mapInspectionEdits) checkWarnings() modWarned {
 	m := s.inspector.mod
+	run := modWarned{lines: m.report.warnings, flow: m.flow}
 	if s.workspace == nil || s.workspace.Project == nil || m.loaded == nil {
-		return m.report.warnings
+		return run
 	}
 	d := s.workspace.Project
 	rows, err := writeHeld(mod.MissionsFile, d.Source, d.data())
-	if err != nil || bytes.Equal(rows, d.Source) {
-		return m.report.warnings
+	if err != nil {
+		run.err = err
+		return run
 	}
-	towns, _, _ := d.townsDraft()
+	towns, changed, err := d.townsDraft()
+	if err != nil || !changed && bytes.Equal(rows, d.Source) {
+		run.err = err
+		return run
+	}
 	key := string(rows) + "\n" + string(towns)
 	if m.warned.key == key {
-		return m.warned.lines
+		return m.warned
 	}
-	lines := m.report.warnings
-	if _, report, err := s.missionFork(s.workspace); err == nil {
-		lines = report.warnings
+	run.key = key
+	f, report, err := s.missionFork(s.workspace)
+	run.err = err
+	if err == nil && f != nil {
+		run.lines, run.flow = report.warnings, forkFlow(f)
 	}
-	m.warned = modWarned{key: key, lines: lines}
-	return lines
+	m.warned = run
+	return run
 }
 
 // modPageTab is the tab word of each page a status warning opens.

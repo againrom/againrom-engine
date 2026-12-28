@@ -22,9 +22,10 @@ const (
 type passage struct {
 	won, to int
 	// origins are the road origins, the primary first; empty for none.
-	origins []partyPlace
-	walker  string
-	kind    passageKind
+	origins      []partyPlace
+	walker       string
+	kind         passageKind
+	missingPoint bool
 	// crossOnly is a map passage with no road: the walking party has no
 	// point to leave from, so the map plays the destination Cross at the
 	// mission's point and moves no party.
@@ -171,6 +172,7 @@ func passageOf(missions mod.MissionData, c Campaign, won func(int) bool, n, succ
 	case installed && declared == "":
 	case row != nil:
 		p.kind = passageBrief
+		p.missingPoint = !target && (declared == mod.PassageMap || declared == "" && row.RoadFrom > 0)
 	}
 	return p
 }

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"againrom/pkg/mod"
 	"againrom/pkg/random"
 	"againrom/pkg/render/text"
 	"againrom/pkg/sim"
@@ -53,7 +54,10 @@ func (c *secondCampaign) ended() bool { return c != nil && c.bank[768] >= 120 }
 // before it, through the rows' after and the links, or the first stage an
 // offer hands it out at. An added number says nothing of its place.
 func (f *FrontEnd) missionBefore(n int) int {
-	missions, camp := tableMissions(f.Table), f.CampaignSession.heroCampaign(f.Campaign.Value())
+	return f.CampaignSession.heroCampaign(f.Campaign.Value()).missionBefore(n, tableMissions(f.Table))
+}
+
+func (camp Campaign) missionBefore(n int, missions mod.MissionData) int {
 	for range len(missions.Missions) + 1 {
 		if secondCatalogAt(currentSecondLocation{placeMission, n}) >= 0 {
 			return n

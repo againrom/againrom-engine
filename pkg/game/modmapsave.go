@@ -24,6 +24,8 @@ import (
 type modWarned struct {
 	key   string
 	lines mod.Warnings
+	flow  *campaignFlow
+	err   error
 }
 
 type editorMod struct {

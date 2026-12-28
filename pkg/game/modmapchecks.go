@@ -60,6 +60,7 @@ func (k *modMapChecks) readFiles(m *mod.Mission, dir string, stamps *mod.Mission
 // unlined is m without the lines it stands on, which no check reads.
 func unlined(m mod.Mission) mod.Mission {
 	m.Line, m.PartyLine, m.OffLine, m.AutoLine = 0, 0, 0, 0
+	m.AfterLine = 0
 	return m
 }
 

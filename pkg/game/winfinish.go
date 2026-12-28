@@ -5,6 +5,7 @@ import (
 	"os"
 	"slices"
 
+	"againrom/pkg/herokind"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/sim"
@@ -303,10 +304,14 @@ func bankGuest(f *FrontEnd, _ winInput, s *winState) string {
 // session's hero: link, the successor n's row names, and the mod mission
 // that plays after n.
 func (f *FrontEnd) modExits(n int) (link int, exits []partyPlace) {
-	if next, ok := f.CampaignSession.heroCampaign(f.Campaign.Value()).AutoAdvance(n); ok {
+	return f.CampaignSession.heroCampaign(f.Campaign.Value()).modExits(n, tableMissions(f.Table), mapload.StartingHeroKind(mapload.HeroHold{Party: f.Carried}))
+}
+
+func (c Campaign) modExits(n int, d mod.MissionData, hero herokind.Kind) (link int, exits []partyPlace) {
+	if next, ok := c.AutoAdvance(n); ok {
 		link, exits = next, append(exits, secondMission(next))
 	}
-	if m, ok := tableMissions(f.Table).AfterWin(n, mapload.StartingHeroKind(mapload.HeroHold{Party: f.Carried})); ok {
+	if m, ok := d.AfterWin(n, hero); ok {
 		exits = append(exits, secondMission(m.Number))
 	}
 	return link, exits
@@ -346,10 +351,14 @@ func bankComplete(f *FrontEnd, in winInput, s *winState) string {
 }
 
 func bankPlace(f *FrontEnd, _ winInput, s *winState) (int, string) {
-	if c := f.Town.second; s.link != 0 && !c.ended() && c.canEnter(s.link) {
-		return s.link, ""
+	return f.Town.second.destination(s.link), ""
+}
+
+func (c *secondCampaign) destination(link int) int {
+	if link != 0 && !c.ended() && c.canEnter(link) {
+		return link
 	}
-	return f.Town.second.enteredWithoutMap(), ""
+	return c.enteredWithoutMap()
 }
 
 // bankRoute is the chapter route, one terminal test included, with the map in
@@ -585,15 +594,18 @@ func (f *FrontEnd) startAfterWin(n int, w *sim.World) (int, string) {
 
 func chapterRoute(f *FrontEnd, n, successor int) winRoute {
 	travels := WorldMapDescriptionFor(f.Base().Profile).Page.WinTravel
-	a := f.worldMapAssets()
+	b := worldMapEntryBuilder{assets: f.worldMapAssets(), in: &f.InstallResources}
+	return f.CampaignSession.chapterDestination(f.CampaignSession.heroCampaign(f.Campaign.Value()), n, successor, travels, b)
+}
+
+func (s *CampaignSession) chapterDestination(c Campaign, n, successor int, travels bool, b worldMapEntryBuilder) winRoute {
 	// A guest mission the win opened keeps its passage; every other
 	// successor the map does not place arrives at the town.
-	guest := f.Town != nil && f.Town.guest != nil && f.Town.guest.mission.Number == successor
+	guest := s.Town != nil && s.Town.guest != nil && s.Town.guest.mission.Number == successor
 	// Only a Valid row or a row's map-point is on the map, as opening the
 	// map judges it.
-	mapped := (worldMapEntryBuilder{assets: a, in: &f.InstallResources}).record(worldMapEntry{place: partyPlace{id: successor}, point: "registry"}).Enabled
-	unmapped := travels && a != nil && a.data != nil && !mapped && !guest
-	route := f.CampaignSession.routeAfterWin(f.CampaignSession.heroCampaign(f.Campaign.Value()), n, successor, unmapped)
+	unmapped := travels && b.assets != nil && b.assets.data != nil && !b.missionPoint(successor).Enabled && !guest
+	route := s.routeAfterWin(c, n, successor, unmapped)
 	if route != winMission || !travels {
 		return route
 	}

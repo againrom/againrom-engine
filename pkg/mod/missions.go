@@ -126,6 +126,7 @@ type Mission struct {
 	AutoGetMission *int       `json:",omitempty"`
 	Links          []AutoLink `json:",omitempty"`
 	AutoLine       int        `json:",omitempty"`
+	AfterLine      int        `json:"-"`
 	Payment        *int       `json:",omitempty"`
 	MainParty      bool       `json:",omitempty"`
 	// Passage is how the win before the mission leads into it: PassageMap,
@@ -721,6 +722,7 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 			case "number":
 				err = number(&m.Number, 1, maxMissionNumber)
 			case "after":
+				m.AfterLine = p.line
 				err = number(&m.After, 1, maxMissionNumber)
 			case "guest":
 				err = number(&m.Guest, 1, maxMissionNumber)

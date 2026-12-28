@@ -22,13 +22,19 @@ import (
 // school lists from the catalog's rows through the one offer builder. The
 // lists hold every row of the chapter whatever is won; shows asks that.
 func (c Campaign) chapter(n int) Chapter {
+	return c.chapterFor(n, nil)
+}
+
+func (c Campaign) chapterFor(n int, audience *offerAudience) Chapter {
 	ch := c.Chapters[n]
 	rows, ok := c.Towns.tavernRows()
 	if !ok {
 		return ch
 	}
 	ch.InnNPC, ch.Inn, ch.Shop, ch.School = nil, nil, nil, nil
-	for _, o := range innOffers(rows, stageCensus(n)) {
+	at := stageCensus(n)
+	at.audience = audience
+	for _, o := range innOffers(rows, at) {
 		switch o.place {
 		case town.PlaceShop:
 			ch.Shop = append(ch.Shop, o.topic)

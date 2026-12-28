@@ -1828,10 +1828,21 @@ func (f *FrontEnd) AdvanceLine(n int) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if !banked && directGuest(f.missionIdentity(n).declared()) {
+		return fmt.Sprintf("againrom: winning mission %d when started by number returns to town (direct guest start)", n), nil
+	}
 	in := winInput{n: n, party: ms.Party, w: ms.World, ids: ms.Start.IDs, seam: banked, won: banked}
 	successor, completion := f.finishWin(in)
 	if successor < 0 {
 		return "", errors.New(completion)
+	}
+	if !banked && !tableMissions(f.Table).Empty() {
+		switch chapterRoute(f, n, successor) {
+		case winTown:
+			return f.townLine(n), nil
+		case winEnding:
+			return fmt.Sprintf("againrom: winning mission %d ends the campaign", n), nil
+		}
 	}
 	if successor <= 0 {
 		if line := f.Town.bankCampaign().placesLine(n); line != "" {

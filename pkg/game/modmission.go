@@ -66,6 +66,10 @@ type guestMission struct {
 // instead of by the win before it: a campaign mission, or a direct start.
 func (g *guestMission) assigned() bool { return g.mission.Campaign() || g.direct }
 
+func directGuest(assigned *mod.Mission) bool {
+	return assigned != nil && !assigned.Campaign()
+}
+
 // guestHero is the class and figure of the waiting party's starting hero.
 type guestHero struct {
 	Mage      bool
@@ -549,9 +553,9 @@ func checkGuest(c Campaign, src *vfs.FS, d mod.MissionData, m mod.Mission) error
 		_, next, ok := c.forHero(k).opensTown(root.After)
 		switch {
 		case next != -1:
-			return fmt.Errorf("mission %d is followed by mission %d%s, not by a town", root.After, next, hero)
+			return fmt.Errorf("mission %d is followed by mission %d%s, not by a town. Set after to a win that opens a town", root.After, next, hero)
 		case !ok:
-			return fmt.Errorf("the win of mission %d opens no town%s", root.After, hero)
+			return fmt.Errorf("the win of mission %d opens no town%s. Set after to a win that opens a town", root.After, hero)
 		}
 	}
 	return nil
@@ -1102,7 +1106,8 @@ func (f *FrontEnd) startGuestMission(n int, w *sim.World, assigned *mod.Mission,
 		return 0, ""
 	}
 	// A mission started by its number plays for the heroes it names.
-	if hero := mapload.StartingHeroKind(mapload.HeroHold{Party: waiting}); assigned != nil && !m.Campaign() && !m.Heroes().Holds(hero) {
+	direct := directGuest(assigned)
+	if hero := mapload.StartingHeroKind(mapload.HeroHold{Party: waiting}); direct && !m.Heroes().Holds(hero) {
 		return 0, fmt.Sprintf("mod %q: mission %d plays for %s, and this hero is a %s", m.Mod, m.Number, m.Heroes(), hero)
 	}
 	for pending, count := f.missionIdentity(n).record, 0; pending != nil; pending, count = pending.previous, count+1 {
@@ -1124,7 +1129,7 @@ func (f *FrontEnd) startGuestMission(n int, w *sim.World, assigned *mod.Mission,
 		return 0, fmt.Sprintf("mod %q: %v", m.Mod, err)
 	}
 	g := &guestMission{mission: m, start: party[0], rest: party[1:], chain: missions.Chain(m),
-		direct: assigned != nil && !m.Campaign()}
+		direct: direct}
 	if g.main() {
 		g.rest = nil
 	}

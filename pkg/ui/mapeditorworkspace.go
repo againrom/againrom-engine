@@ -67,15 +67,20 @@ func modPageNamed(name string) (int, bool) {
 	return 0, false
 }
 
-// ModStatus is the state of the mod W works in: whether one is open, its id
-// and packed flag, its refusal and packed lines ("the game will not load the
-// mod"), and its check warnings that open their page.
+type MissionCheck struct {
+	Number, Related int
+	Level, Text     string
+}
+
+// ModStatus holds the open mod's identity, packed flag, load errors,
+// mission routes and check findings.
 type ModStatus struct {
 	Open     bool
 	ID       string
 	Packed   bool
 	Issues   []string
 	Warnings []ModStatusLine
+	Missions []MissionCheck
 }
 
 // ModStatusProvider is a document host that gives W the status of the mod
