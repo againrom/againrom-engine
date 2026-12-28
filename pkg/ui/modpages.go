@@ -394,7 +394,7 @@ func (a *App) viewControl(r modui.Row, rect image.Rectangle, at int) settingsCon
 		pitch := max(24, listRowPitch(f.menuFont))
 		box := listAtPitch(rect, max(1, (rect.Dy()-listBottomExtra)/pitch), pitch)
 		list := d.lists[r.ID]
-		if list == nil {
+		if list == nil || list.Len() != len(r.Labels) {
 			rows := make([]PickerRow, len(r.Labels))
 			for i := range rows {
 				rows[i].Choosable = true

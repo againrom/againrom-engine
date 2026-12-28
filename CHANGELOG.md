@@ -38,6 +38,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] With the example mod of two weapon sets a hero keeps a sword with a shield and a bow, and you swap them by a button or the swap key.
 - [BASE] With the same mod a fighter shoots from afar and takes the sword when the enemy comes near. Walking and your orders come first.
 - [BASE] Moving through the save list with the keyboard or wheel while holding a double-click now cancels the click, so releasing the mouse cannot overwrite or load the next save.
+- [BASE] Mod windows keep the latest text for buttons and show the allowed range until you correct or cancel an invalid number. Lists can grow or shrink during a dialogue without crashing the window.
 
 ### For map makers and modders
 

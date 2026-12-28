@@ -178,7 +178,7 @@ type settingsControl struct {
 	// key names a control of a mod page from one filling to the next; keep
 	// ends the edit of a field that lost the focus.
 	key  string
-	keep func()
+	keep func() bool
 }
 
 // area is the part of r the page shows of this control.
@@ -671,6 +671,9 @@ func (a *App) settingsPointer(p settingsPage, m settingsForm, in appInput) {
 	if in.PrimaryPressed && !f.menuPress.Holds() {
 		*h = settingsHold{bar: h.bar, place: h.place}
 		if i, ok := window.at(pt, inFrame); ok {
+			if typing && i != at && controls[at].draft.dirty() && !a.settleModEdits(true) {
+				return
+			}
 			switch c := controls[i]; c.kind {
 			case settingsTabs:
 				m.focus.Select(i)

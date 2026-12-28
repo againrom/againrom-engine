@@ -278,16 +278,9 @@ func modWindowEdges(t *testing.T, a *App, v *Viewer, values map[string]int, sent
 	}
 	press := func(r image.Rectangle) {
 		t.Helper()
-		for y := r.Min.Y + r.Dy()/2; y < r.Max.Y; y++ {
-			for x := r.Min.X + r.Dx()/2; x < r.Max.X; x++ {
-				if wx, wy, ok := a.nativeFrameToWindow(image.Pt(x, y)); ok {
-					step(appInput{CursorX: wx, CursorY: wy, PrimaryPressed: true})
-					step(appInput{CursorX: wx, CursorY: wy, PrimaryReleased: true})
-					return
-				}
-			}
-		}
-		t.Fatal("no window pixel", r)
+		x, y := modControlPoint(t, a, r)
+		step(appInput{CursorX: x, CursorY: y, PrimaryPressed: true})
+		step(appInput{CursorX: x, CursorY: y, PrimaryReleased: true})
 	}
 	tab := appInput{PaneMode: true}
 
@@ -380,6 +373,19 @@ func modWindowEdges(t *testing.T, a *App, v *Viewer, values map[string]int, sent
 	if values["low"] != 61 {
 		t.Fatal("+ does not count from the field", *sent)
 	}
+	typed("429")
+	before = len(*sent)
+	press(leave)
+	if a.Screen() != ScreenMod || f.msg == "" || len(*sent) != before {
+		t.Fatal("Close lost the range error", a.Screen(), f.msg, *sent)
+	}
+	if c := focused(); c.kind != settingsField || c.field.Text != "429" {
+		t.Fatal("Close lost the invalid edit", c.kind, c.field)
+	}
+	step(appInput{SecondaryPressed: true})
+	if a.Screen() != ScreenMod || focused().field.Text != "61" || f.msg != "" {
+		t.Fatal("right click did not discard the invalid edit")
+	}
 	typed("70")
 	step(appInput{Escape: true})
 	if a.Screen() != ScreenMod || focused().field.Text != "61" {
@@ -389,5 +395,71 @@ func modWindowEdges(t *testing.T, a *App, v *Viewer, values map[string]int, sent
 	press(leave)
 	if a.Screen() == ScreenMod || values["low"] != 70 {
 		t.Fatal("Close drops the typed number", a.Screen(), values["low"])
+	}
+}
+
+func modControlPoint(t *testing.T, a *App, r image.Rectangle) (int, int) {
+	t.Helper()
+	mid := midOf(r)
+	for y := mid.Y; y < r.Max.Y; y++ {
+		for x := mid.X; x < r.Max.X; x++ {
+			if wx, wy, ok := a.nativeFrameToWindow(image.Pt(x, y)); ok {
+				return wx, wy
+			}
+		}
+	}
+	t.Fatal("no window pixel", r)
+	return 0, 0
+}
+
+func TestModWindowResumesListAndSendsVisibleText(t *testing.T) {
+	a, v, _ := atOnMap(t)
+	f := a.flow
+	f.menuFont = gameMenuTestFont()
+	labels := []string{"Alex"}
+	var sent string
+	entry := modui.Entry{Mod: "card", Name: "card", Place: "panel", Caption: "Card", Fill: func(modui.View) (modui.Row, error) {
+		return modui.Row{Kind: "window", Label: "Card", Children: []modui.Row{
+			{Kind: "field", ID: "note", Label: "Note"},
+			{Kind: "button", ID: "send", Label: "Send"},
+			{Kind: "list", ID: "who", Labels: labels},
+		}}, nil
+	}, Press: func(view modui.View, id string, _ int) (modui.Row, error) {
+		if id == "send" {
+			sent = view.Texts["note"]
+		}
+		return modui.Row{Kind: "close"}, nil
+	}}
+	if err := a.SetModScreens(nil, entry); err != nil {
+		t.Fatal(err)
+	}
+	f.openModScreen(0, ScreenMap, 0)
+	a.settingsPicture(f.modPage())
+	v.SetNotice("words", NoticeDialogue)
+	v.noticeOpen, v.noticeTerminal = true, true
+	a.step(appInput{}, atAt)
+	if a.Screen() != ScreenMap {
+		t.Fatal("dialogue did not interrupt the window")
+	}
+	a.step(appInput{}, atAt)
+	labels = append(labels, "Sam")
+	v.noticeOpen = false
+	a.step(appInput{}, atAt)
+	if a.Screen() != ScreenMod {
+		t.Fatal("window did not resume")
+	}
+	a.settingsPicture(f.modPage())
+	form := f.modPage().layout(a)
+	if list := form.controls[4].list; list.Len() != 2 || list.Rows()[1].Text != "Sam" {
+		t.Fatal("missing row after dialogue", list.Rows())
+	}
+	for _, in := range []appInput{{Typed: "oak"}, {Enter: true}, {Typed: "s"}} {
+		a.step(in, atAt)
+	}
+	send := f.modPage().layout(a).controls[3]
+	x, y := modControlPoint(t, a, send.area(send.rect))
+	atTapPoint(a, x, y)
+	if sent != "oaks" || a.Screen() != ScreenMap {
+		t.Fatal("Send received", sent, a.Screen())
 	}
 }

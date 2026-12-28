@@ -977,7 +977,7 @@ individual lines for this run. The lines take no clicks.
 | `ui.number("credit")` | The same setting by typed digits and `-`, `+`, which count from the field |
 | `ui.select("mode", ["One", "Two"])` | A live `choice` setting by arrows or a drop-down list |
 | `ui.radio("mode", ["One", "Two"])` | The same as a group of radio buttons, at most 10 choices. A group taller than the window scrolls |
-| `ui.field("note", "Note")` | A local line of text, 64 characters. Enter commits it to `v.local`. It changes no rule |
+| `ui.field("note", "Note")` | A local line of text, 64 characters. Enter or leaving the field commits it to `v.local`. It changes no rule |
 | `ui.item(v.items[0])` | The cell of an item with its count and its game hint |
 | `ui.spell(v.book[0])` | The book icon of a spell with its hint |
 | `ui.hero(v.hero)` | The portrait of the bound hero, as his card shows it, no higher than the window body |
@@ -1017,10 +1017,10 @@ right click closes an open list or gives a typed edit its old value
 first, then closes the window.
 
 An edit keeps the focus until a click or Tab, and keeps it when the rows
-above change. A whole number within bounds is applied on Enter, when the
-focus leaves the field and when the window closes by its button. Any
-other number gives way to the old one, and the window names the bounds.
-A `ui.field` is applied by Enter alone.
+above change. Enter, leaving the field or pressing Close applies the
+text of a `ui.field` or a whole number within bounds. A button reads
+the latest text in `p.view.local`. An invalid number stays in focus with
+the allowed range shown until the player corrects or cancels the edit.
 
 A check box or slider takes its caption, bounds and `id` from the
 setting, so use each once per window. A hero's setting needs an entry

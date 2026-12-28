@@ -527,8 +527,9 @@ func (f *flow) modPage() settingsPage {
 		}
 		if s.Entry != nil {
 			close.commit = func() {
-				a.settleModEdits(true)
-				f.closeModScreen()
+				if a.settleModEdits(true) {
+					f.closeModScreen()
+				}
 			}
 		}
 		title := g.Rect(48, 40, g.Body().Dx()-48, 72)

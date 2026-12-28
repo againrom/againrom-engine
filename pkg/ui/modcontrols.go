@@ -203,24 +203,29 @@ func (a *App) revealActed(p settingsPage, in appInput) {
 	}
 }
 
-// settleModEdits keeps a lawful number typed into a field that lost the focus,
+// settleModEdits keeps text or numbers typed into a field that lost the focus,
 // with all into any field, and notes which control holds the focus. An open
 // list is scrolled wholly into view.
-func (a *App) settleModEdits(all bool) {
+func (a *App) settleModEdits(all bool) bool {
 	f := a.flow
 	d := f.modUI.dynamic
 	p, ok := f.settingsPage()
 	if !ok || d == nil || f.screen != ScreenMod {
-		return
+		return true
 	}
 	m := p.layout(a)
 	if m.focus == nil {
-		return
+		return true
 	}
 	at := m.focus.Selection()
 	for i, c := range m.controls {
-		if c.keep != nil && c.draft.dirty() && (all || i != at) {
-			c.keep()
+		if c.keep != nil && !c.disabled && c.draft.dirty() && (all || i != at) && !c.keep() {
+			f.menuPress.Clear()
+			f.settingsHold = settingsHold{place: f.settingsHold.place}
+			m.focus.Select(i)
+			d.focused = c.key
+			a.reveal(p, c, 0)
+			return false
 		}
 		if c.drop != nil && c.drop.Open {
 			a.reveal(p, c, 0)
@@ -229,6 +234,7 @@ func (a *App) settleModEdits(all bool) {
 	if at >= 0 && at < len(m.controls) {
 		d.focused = m.controls[at].key
 	}
+	return true
 }
 
 // restoreModFocus puts the focus back on the control that held it after the
@@ -394,10 +400,11 @@ func (a *App) viewControls(l modLine, rect image.Rectangle, at int) []settingsCo
 	case "field":
 		draft := d.draft(r.ID, d.view.Texts[r.ID], modTextLimit, strconv.IsPrint)
 		c := settingsControl{kind: settingsField, rect: low(0, rect.Dx()), part: 1, draft: draft, field: &draft.state, hint: hint}
-		c.commit = func() {
+		c.keep = func() bool {
 			draft.base = draft.state.Text
 			d.view.Texts[r.ID] = draft.state.Text
 			d.changed = true
+			return true
 		}
 		out = append(out, name(r.Label, top), c)
 	case "number":
@@ -421,21 +428,17 @@ func (a *App) viewControls(l modLine, rect image.Rectangle, at int) []settingsCo
 				disabled: o.Set == nil || next == o.Value, commit: func() { f.clearMessage(); delete(d.fields, r.ID); o.Set(next) }}
 		}
 		field := settingsControl{kind: settingsField, rect: low(32, 92), part: 2, draft: draft, field: &draft.state, hint: hint, disabled: o.Set == nil}
-		commit := func() {
+		field.keep = func() bool {
 			n, ok := typed()
 			if !ok || o.Set == nil {
 				f.sayEngine(fmt.Sprintf(f.word("mods.number"), o.Min, o.Max))
-				return
+				return false
 			}
 			f.clearMessage()
 			draft.state.Reset(strconv.Itoa(n))
 			draft.base = draft.state.Text
 			o.Set(n)
-		}
-		field.commit = commit
-		field.keep = func() {
-			commit()
-			draft.state.Reset(draft.base)
+			return true
 		}
 		minus, plus := step(0, -1, "-"), step(128, 1, "+")
 		minus.part, plus.part = 1, 3
@@ -498,10 +501,13 @@ func (a *App) viewControls(l modLine, rect image.Rectangle, at int) []settingsCo
 			c.key = fmt.Sprintf("%s/%s/%d", r.Kind, id, c.part)
 		}
 		// A press on a button first keeps what was typed beside it.
-		if commit := c.commit; commit != nil && c.kind != settingsField {
+		if keep := c.keep; keep != nil {
+			c.commit = func() { keep() }
+		} else if commit := c.commit; commit != nil {
 			c.commit = func() {
-				a.settleModEdits(false)
-				commit()
+				if a.settleModEdits(true) {
+					commit()
+				}
 			}
 		}
 	}
