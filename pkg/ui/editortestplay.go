@@ -1,6 +1,9 @@
 package ui
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // InspectionTestPlay is implemented by edits whose host can play the map in
 // the game. TestPlay writes the map as it now stands, unsaved edits included,
@@ -185,4 +188,21 @@ func (e *MapEditor) testPlayBy(play func() (string, error)) error {
 	}
 	e.message = line
 	return nil
+}
+
+// SetProgramFailures names where the host puts what a game it started ended
+// on: the last error line and, on a second line, the crash report it left.
+func (e *MapEditor) SetProgramFailures(ended <-chan string) { e.programEnded = ended }
+
+// showProgramFailure says in the message window why a started game ended.
+func (e *MapEditor) showProgramFailure() {
+	select {
+	case said := <-e.programEnded:
+		line, report, _ := strings.Cut(said, "\n")
+		e.message = fmt.Sprintf(e.plainWord("editor.testplay.ended"), line)
+		if report != "" {
+			e.message += ". " + fmt.Sprintf(e.plainWord("editor.testplay.report"), report)
+		}
+	default:
+	}
 }

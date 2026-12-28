@@ -100,6 +100,15 @@ func TestResolveSettingsAppliesGivenValuesOverDefaults(t *testing.T) {
 			t.Errorf("%v: got %v, want %q", c.given, err, c.want)
 		}
 	}
+	// A value stored before its setting became live is not passed on.
+	live := append([]Setting{{Key: "stance", Scope: "hero"}}, decl...)
+	flags, err := SettingFlags("m", live, func(key string) (string, bool) {
+		v, ok := map[string]string{"stance": "3", "skill_cap": "120", "retired": "1"}[key]
+		return v, ok
+	})
+	if err != nil || len(flags) != 1 || flags[0].String() != "m.skill_cap=120" {
+		t.Errorf("flags %v, %v", flags, err)
+	}
 }
 
 func TestParseSettingFlag(t *testing.T) {

@@ -50,18 +50,18 @@ func readBesideManifest(m mod.Entry, values []mod.SettingValue, sh *shared) (*da
 				continue
 			}
 			if err != nil {
-				return nil, fmt.Errorf("mod %q: %s: %w", d.id, rel, err)
+				return nil, mod.InMod(d.id, fmt.Errorf("%s: %w", rel, err))
 			}
 			if st.IsDir() {
 				continue
 			}
 			if err := d.read(k, rel); err != nil {
-				return nil, fmt.Errorf("mod %q: %w", d.id, err)
+				return nil, mod.InMod(d.id, err)
 			}
 		}
 		held, err := k.ReadNamed(r, &sh.data, t)
 		if err != nil {
-			return nil, fmt.Errorf("mod %q: %w", d.id, err)
+			return nil, mod.InMod(d.id, err)
 		}
 		d.maps = d.maps || held
 	}

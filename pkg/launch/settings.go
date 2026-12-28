@@ -107,6 +107,10 @@ var (
 		Usage: "comma-separated ids of the mods to load; each is a folder with a mod.toml or a packed file mod-<id>.res in the mods directory (the load order follows requires and load-after, not this list)"}
 	ModsDir = Setting{Key: "mods-dir", Kind: Verbatim, Flag: "mods-dir", Needs: "mods",
 		Usage: "directory holding the mod folders and packed mods (default: the folder the starter.ini beside this binary names, else mods beside this binary)"}
+	// -mod-folder is the map editor's test play: its copy of the open mod
+	// stands in for the one in the mods folder, beside the mods it requires.
+	ModFolder = Setting{Key: "mod-folder", Kind: Verbatim, Flag: "mod-folder", Needs: "mods",
+		Usage: "the folder of one of the mods, read in place of the one of its name in the mods directory"}
 	ModSetting = Setting{Key: "mod-setting", Kind: Verbatim, Repeat: true, Flag: "mod-setting", Needs: "mods",
 		Usage: "a mod setting as <mod>.<key>=<value>; repeat the flag for several (a setting not given keeps the mod's default)"}
 	TraceRules         = Setting{Key: "trace-rules", Kind: Switch, Default: "false", Flag: "trace-rules", Needs: "mods", Usage: "print combat rule decisions with tick, hero and result"}
@@ -170,7 +174,7 @@ var gameSettings = []Setting{Sound, Volume, Movies, Video, WindowFilter, Markers
 var Settings = append(gameSettings, Extra)
 
 // Table is every row, in the order the game's arguments pass them.
-var Table = slices.Concat([]Setting{Assets, Base, Mods, ModsDir, ModSetting, ModsAcceptUnmarked, TraceRules, Hero}, gameSettings, []Setting{Check, Version, Extra})
+var Table = slices.Concat([]Setting{Assets, Base, Mods, ModsDir, ModFolder, ModSetting, ModsAcceptUnmarked, TraceRules, Hero}, gameSettings, []Setting{Check, Version, Extra})
 
 func modeFlag(arg string) (string, bool) {
 	flag, ok := strings.CutPrefix(arg, "-")

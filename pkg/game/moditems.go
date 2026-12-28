@@ -66,7 +66,7 @@ func (c *itemClass) lookup(name string) int {
 }
 
 func itemFileError(modID, file string, line int, format string, args ...any) error {
-	return fmt.Errorf("mod %q: %w", modID, &modItemFileError{file: file, line: line, msg: fmt.Sprintf(format, args...)})
+	return mod.InMod(modID, &modItemFileError{file: file, line: line, msg: fmt.Sprintf(format, args...)})
 }
 
 type modItemFileError struct {

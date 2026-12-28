@@ -381,7 +381,7 @@ func TestPerGameModsAndSettingsInStarterAndEditorReader(t *testing.T) {
 		if !reflect.DeepEqual(gm.Active(), []string{tc.modID}) || !reflect.DeepEqual(gm.Settings, tc.wantSettings) {
 			t.Fatalf("legacy editor reader %s = %+v", tc.game, gm)
 		}
-		if got := r.app().s.Mods[i].active(); !reflect.DeepEqual(got, []string{tc.modID}) {
+		if got := r.app().s.Mods[i].Active(); !reflect.DeepEqual(got, []string{tc.modID}) {
 			t.Fatalf("legacy starter %s = %v", tc.game, got)
 		}
 	}

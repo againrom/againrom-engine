@@ -121,10 +121,10 @@ func modList(f *ini.File, key string) []string {
 	return out
 }
 
-// StarterGameMods is ReadGameMods of the starter.ini in the folder dir, empty
-// when it cannot be read.
-func StarterGameMods(dir, game string) GameMods {
-	data, err := os.ReadFile(StarterINI(dir))
+// StarterGameMods is ReadGameMods of the StarterFile of the programs in
+// programDir, empty when it cannot be read.
+func StarterGameMods(programDir, game string) GameMods {
+	data, err := os.ReadFile(StarterFile(programDir))
 	if err != nil {
 		return GameMods{}
 	}
@@ -142,10 +142,10 @@ func ModsFolder(named, programDir string) string {
 	return filepath.Join(programDir, "mods")
 }
 
-// StarterModsDir is the mods folder the starter.ini in the folder dir names,
-// blank when it names none or cannot be read.
-func StarterModsDir(dir string) string {
-	data, err := os.ReadFile(StarterINI(dir))
+// StarterModsDir is the mods folder the StarterFile of the programs in
+// programDir names, blank when it names none or cannot be read.
+func StarterModsDir(programDir string) string {
+	data, err := os.ReadFile(StarterFile(programDir))
 	if err != nil {
 		return ""
 	}
@@ -155,8 +155,8 @@ func StarterModsDir(dir string) string {
 }
 
 // ProgramModsFolder is ModsFolder for a program the starter did not start
-// with a folder: the folder its own flag names, else the one the starter.ini
-// beside it names.
+// with a folder: the folder its own flag names, else the one StarterFile
+// names.
 func ProgramModsFolder(flag, programDir string) string {
 	if strings.TrimSpace(flag) == "" {
 		flag = StarterModsDir(programDir)
@@ -266,17 +266,18 @@ func SelectedBase(bases []NamedBase, last string) (string, bool) {
 	return "", false
 }
 
-// StarterBase is the selected base of the starter.ini in the folder dir. A
-// missing or unreadable file, and a file with no base, answer false.
-func StarterBase(dir string) (string, bool) {
-	bases, last := StarterBases(dir)
+// StarterBase is the selected base of the StarterFile of the programs in
+// programDir. A missing or unreadable file, and a file with no base, answer
+// false.
+func StarterBase(programDir string) (string, bool) {
+	bases, last := StarterBases(programDir)
 	return SelectedBase(bases, last)
 }
 
-// StarterBases is ReadBases of the starter.ini in the folder dir; none when
-// it cannot be read.
-func StarterBases(dir string) (bases []NamedBase, last string) {
-	data, err := os.ReadFile(StarterINI(dir))
+// StarterBases is ReadBases of the StarterFile of the programs in programDir;
+// none when it cannot be read.
+func StarterBases(programDir string) (bases []NamedBase, last string) {
+	data, err := os.ReadFile(StarterFile(programDir))
 	if err != nil {
 		return nil, ""
 	}
@@ -297,21 +298,29 @@ func BaseOfGame(bases []NamedBase, last, lastOf string, of func(NamedBase) bool)
 	return NamedBase{}, false
 }
 
-// starterFolder is the folder of the starter.ini the starter beside the
-// programs in programDir writes: the profile's when that holds one.
-func starterFolder(programDir string) string {
+// StarterINIEnv is the full path of the settings file of the starter that runs;
+// the starter sets it for the programs it starts.
+const StarterINIEnv = "AGAINROM_STARTER_INI"
+
+// StarterFile is the settings file of the starter beside the programs in
+// programDir: the one the starter that started this program names, else the
+// profile's when that holds one, else the one in programDir.
+func StarterFile(programDir string) string {
+	if file := os.Getenv(StarterINIEnv); file != "" {
+		return file
+	}
 	if dir := os.Getenv(ProfileEnv); dir != "" {
 		if _, err := os.Stat(StarterINI(dir)); err == nil {
-			return dir
+			return StarterINI(dir)
 		}
 	}
-	return programDir
+	return StarterINI(programDir)
 }
 
 // StarterBaseOf is the root the starter beside the programs in programDir
 // starts game from, among the folders holds accepts.
 func StarterBaseOf(programDir, game string, holds func(path string) bool) (string, bool) {
-	data, err := os.ReadFile(StarterINI(starterFolder(programDir)))
+	data, err := os.ReadFile(StarterFile(programDir))
 	if err != nil {
 		return "", false
 	}
@@ -326,7 +335,7 @@ func StarterBaseOf(programDir, game string, holds func(path string) bool) (strin
 // beside the programs in programDir, as the starter itself records an added
 // folder. A folder listed already changes nothing, and no other key does.
 func KeepStarterBase(programDir, game, path string) error {
-	file := StarterINI(starterFolder(programDir))
+	file := StarterFile(programDir)
 	data, err := os.ReadFile(file)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err

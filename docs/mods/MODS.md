@@ -392,9 +392,12 @@ The starter, the game and the map editor use one mods folder. It is the folder
 the starter's **Modules** page names (`dir` of `[mods]` in `starter.ini`), else
 the folder `mods` beside the programs. The starter passes it to the game and to
 the map editor as `-mods-dir`. A game or an editor started without the starter
-and without `-mods-dir` reads the `starter.ini` beside it and resolves the same
-folder. A `starter.ini` kept elsewhere (`starter -ini <path>`) is known only to
-the starter and to the programs it starts.
+and without `-mods-dir` reads the `starter.ini` in the folder
+`AGAINROM_PROFILE` names when there is one there, else the `starter.ini` beside
+it, and resolves the same folder. A `starter.ini` kept elsewhere (`starter -ini <path>`, the macOS
+application, the Linux AppImage) is known to the starter and to the programs it
+starts: the map editor reads there the ticked mods, their settings, the mods
+folder and the game folders, and F5 plays with them.
 
 The starter reads the mods folder again when its window regains focus, and on
 **rescan**. A mod published or copied there while the starter was open is
@@ -7138,12 +7141,21 @@ of its own, it writes the same recovery copy first. The source-preserving manife
 comments, order, unedited fields and an existing `entry`. New packages and base
 dumps need no entry script.
 
-Enable required mods in the starter before opening the project. The editor
-and Publish look up direct and indirect `requires` among the enabled mods
-and use default settings. Publish packs only the project. Distribute its
-dependencies separately. F5 checks and starts just the test copy, so a
-required mod can be reported as disabled even when enabled in the starter.
-Use the starter to check and play the full set.
+The editor and Publish look up direct and indirect `requires` in the mods
+folder, ticked or not, and use default settings. Publish packs only the
+project. Distribute its dependencies separately. F5 loads the project with the
+mods it requires and no other, so tick them in the starter first. F5 starts
+nothing and names the mod when a required one is off, is not in the mods
+folder or has another version; with **Plain game, no modules** every mod is
+off. Use the starter to play the full set.
+
+F5 plays with the values the starter keeps for the mods ticked there; a mod
+that is not ticked keeps its defaults. The check before the start loads the
+same mods with the same values, so a value that breaks a script is refused with
+the script's file and line. A value kept for a setting that has become live
+(`scope`) is not passed. A refusal over a file of a needed mod names that mod.
+When the game still ends with an error, a message window of the editor says the
+error as the starter does, and names the crash report when there is one.
 
 Publish uses the same packer as `-pack-mod`. Mods live in the mods folder, so the
 Publish folder defaults to `<profile>/published`, outside it, shown in the
@@ -7178,6 +7190,9 @@ it stages a copy with the original ID inside the private test-play
 directory. The copy can omit invalid rows and show warnings for them.
 The editor passes the selected
 mission to `-mission` and leaves the working mod and unsaved edits alone.
+`-mods` names the project and the mods it requires. With any of those,
+`-mods-dir` is the mods folder and `-mod-folder` the test copy, which the game
+reads in place of the mod of that name in the mods folder.
 In the mission Ctrl+Shift+F9 shows each creature's way, order and goal; the
 box about the one under the pointer also names its script number, its group's
 order and why it stands. The mode also outlines the boxes and squares the
@@ -7202,10 +7217,10 @@ pages of the installed mission the map was opened from, or of its mod entry,
 including current text edits.
 Each F5 replaces the test mod's map and pages. A map the report finds an error
 in is not played; the report shows. The editor stays open, and nothing the
-author saved changes. The map may lie in any folder, the game folder
-included: F5 refuses only when the test folder is or contains the opened
+author saved changes, nor any mod or setting. The map may lie in any folder,
+the game folder included: F5 refuses only when the test folder is or contains the opened
 map's folder, or is, contains or lies inside the selected mod folder. A
-missing or failed game program is named on the message line.
+missing game program, or one that did not start, is named in a message window.
 
 On the second game F5 opens the same window with the hero card alone: the
 game's character registry holds no companion record, so there are no companion

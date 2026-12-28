@@ -3635,6 +3635,8 @@
 "editor.err.tp.partymatch" = "Test play: the party window does not match this map; press F5 again"
 "editor.err.tp.partynone" = "Test play: nobody is chosen to play the map"
 "editor.testplay.opened" = "Test play: %s opens mission %d"
+"editor.testplay.ended" = "Test play: the program ended with an error: %s"
+"editor.testplay.report" = "Crash report: %s"
 "editor.testplay.warn" = "Warning: %s"
 "editor.testplay.nocompanions" = "This game holds no companion list: the party window offers the hero alone."
 "editor.err.noinstall" = "no install is open"

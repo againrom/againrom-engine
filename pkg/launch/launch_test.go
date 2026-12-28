@@ -9,6 +9,8 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"againrom/pkg/crashreport"
 )
 
 // mainRecipe is the process the starter built before its launches went
@@ -76,8 +78,15 @@ func TestTheStarterLaunchesBuildTheRecordedProcess(t *testing.T) {
 
 // TestAFailedProgramLeavesItsLastErrorLine: a watched program that ends with an
 // error gives the head of its crash or its last line, one that ends well gives
-// nothing, and no error file stays behind.
+// nothing, and no error file stays behind. A program nobody watches does not
+// inherit the word that its starter is watched.
 func TestAFailedProgramLeavesItsLastErrorLine(t *testing.T) {
+	if out := os.Getenv("AGAINROM_LAUNCH_WATCHED"); out != "" {
+		if err := os.WriteFile(out, []byte("watched="+os.Getenv(crashreport.WatchedEnv)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
 	if said := os.Getenv("AGAINROM_LAUNCH_SAYS"); said != "" {
 		fmt.Fprint(os.Stderr, said)
 		if said != "fine\n" {
@@ -117,6 +126,21 @@ func TestAFailedProgramLeavesItsLastErrorLine(t *testing.T) {
 		if left, _ := filepath.Glob(filepath.Join(dir, errorFileName)); line != c.want || len(left) != 0 || len(got) != 0 {
 			t.Errorf("%q: line %q, want %q; files left %v", c.said, line, c.want, left)
 		}
+	}
+	t.Setenv("AGAINROM_LAUNCH_SAYS", "")
+	t.Setenv(crashreport.WatchedEnv, "1")
+	seen := filepath.Join(dir, "seen")
+	t.Setenv("AGAINROM_LAUNCH_WATCHED", seen)
+	if err := For(self, []string{"-test.run=^TestAFailedProgramLeavesItsLastErrorLine$"}).Start(); err != nil {
+		t.Fatal(err)
+	}
+	var said []byte
+	for n := 0; n < 1000 && len(said) == 0; n++ {
+		time.Sleep(10 * time.Millisecond)
+		said, _ = os.ReadFile(seen)
+	}
+	if string(said) != "watched=" {
+		t.Errorf("a program nobody watches read %q", said)
 	}
 }
 

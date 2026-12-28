@@ -15,7 +15,7 @@ func TestWindowFilterDefaultsToCatmullRomAndRoundTrips(t *testing.T) {
 	if s.WindowFilter != launch.FilterCatmullRom {
 		t.Fatalf("default window filter %q", s.WindowFilter)
 	}
-	args, err := s.launchArgs(gameLaunch{Root: "r", ModsDir: "m"})
+	args, err := s.launchArgs(gameLaunch{Root: "r"})
 	if err != nil || len(args) != 2 {
 		t.Fatalf("default launch %q (%v) passes more than the base", args, err)
 	}
@@ -34,7 +34,7 @@ func TestWindowFilterDefaultsToCatmullRomAndRoundTrips(t *testing.T) {
 	if again.WindowFilter != launch.FilterMitchell {
 		t.Fatalf("stored and loaded %q", again.WindowFilter)
 	}
-	args, err = again.launchArgs(gameLaunch{Root: "r", ModsDir: "m"})
+	args, err = again.launchArgs(gameLaunch{Root: "r"})
 	if err != nil || args[len(args)-1] != "-mitchell" {
 		t.Fatalf("launch %q (%v) lacks -mitchell", args, err)
 	}

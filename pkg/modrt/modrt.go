@@ -142,7 +142,7 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 		id := m.Manifest.ID
 		decl, err := mod.LoadSettings(m.Dir, m.Manifest.API)
 		if err != nil {
-			return Result{}, fmt.Errorf("mod %q: %w", id, err)
+			return Result{}, mod.InMod(id, err)
 		}
 		start := len(live)
 		var lookup func(string) (string, bool)
@@ -154,7 +154,7 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 			if len(s.Choices) > 0 && lookup == nil {
 				lookup, err = mod.TextLookup(m.Dir, sh.lang)
 				if err != nil {
-					return Result{}, fmt.Errorf("mod %q: %w", id, err)
+					return Result{}, mod.InMod(id, err)
 				}
 			}
 			live = append(live, liveField(id, sh.lang, s, lookup))
@@ -166,7 +166,7 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 		}
 		digest, err := mod.ContentDigest(m.Dir)
 		if err != nil {
-			return Result{}, fmt.Errorf("mod %q: %w", id, err)
+			return Result{}, mod.InMod(id, err)
 		}
 		files, err := mod.ReadInstallFiles(id, m.Dir, sh.lang)
 		if err != nil {
@@ -192,7 +192,7 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 		}
 		description, err := tree.Describe()
 		if err != nil {
-			return Result{}, fmt.Errorf("mod %q: %w", id, err)
+			return Result{}, mod.InMod(id, err)
 		}
 		for _, w := range description.Warnings {
 			warnings = append(warnings, fmt.Sprintf("mod %q: %s", id, w))
@@ -206,14 +206,14 @@ func Load(mods []mod.Entry, base string, given []mod.SettingFlag, opt Options) (
 		}
 		rest, materials, err := tree.Rest(id, sh.data)
 		if err != nil {
-			return Result{}, fmt.Errorf("mod %q: %w", id, err)
+			return Result{}, mod.InMod(id, err)
 		}
 		// A manifest naming the other game's folder keeps the digest that
 		// covered that line, so saves made under it still match.
 		withPath := ""
 		if m.Manifest.SecondGame != "" {
 			if v, err := tree.Draft().Digest(); err != nil {
-				return Result{}, fmt.Errorf("mod %q: %w", id, err)
+				return Result{}, mod.InMod(id, err)
 			} else if v != digest {
 				withPath = v
 			}
@@ -420,7 +420,7 @@ func runMod(m mod.Entry, values []mod.SettingValue, sh *shared, opt Options, dat
 	if entry == "" {
 		t, err := mod.OpenTree(m.Dir)
 		if err != nil {
-			return false, fmt.Errorf("mod %q: %w", id, err)
+			return false, mod.InMod(id, err)
 		}
 		if _, err := t.Stat(EntryName); err != nil {
 			return false, nil
@@ -431,9 +431,9 @@ func runMod(m mod.Entry, values []mod.SettingValue, sh *shared, opt Options, dat
 	src, rel, err := l.read(entry)
 	if err != nil {
 		if l.script != nil {
-			return false, fmt.Errorf("mod %q: %s:1: %w", id, entry, err)
+			return false, mod.InMod(id, fmt.Errorf("%s:1: %w", entry, err))
 		}
-		return false, fmt.Errorf("mod %q: entry %s: %w", id, entry, err)
+		return false, mod.InMod(id, fmt.Errorf("entry %s: %w", entry, err))
 	}
 	thread := l.newThread()
 	thread.SetLocal("pages", script)
@@ -443,7 +443,7 @@ func runMod(m mod.Entry, values []mod.SettingValue, sh *shared, opt Options, dat
 	}
 	initFn, ok := globals["init"].(starlark.Callable)
 	if l.script == nil && !ok {
-		return false, fmt.Errorf("mod %q: %s defines no init(game, settings)", id, rel)
+		return false, mod.InMod(id, fmt.Errorf("%s defines no init(game, settings)", rel))
 	}
 	dict := starlark.StringDict{}
 	for _, v := range values {
@@ -545,7 +545,7 @@ func (l *loader) load(thread *starlark.Thread, name string) (starlark.StringDict
 // describe turns an interpreter error into one that names the mod, the file and
 // the line of the failing statement.
 func describe(modID string, err error) error {
-	return mod.WithWords(fmt.Errorf("mod %q: %s", modID, where(err)), err)
+	return mod.WithWords(mod.InMod(modID, errors.New(where(err))), err)
 }
 
 // where renders an interpreter error as "file:line: message".

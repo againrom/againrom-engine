@@ -158,6 +158,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if *iniPath == "" {
 		*iniPath = settingsFile
 	}
+	if *shot == "" {
+		// The programs this one starts read the same settings file.
+		file, err := filepath.Abs(*iniPath)
+		if err == nil {
+			err = os.Setenv(launch.StarterINIEnv, file)
+		}
+		if err != nil {
+			return fail(err)
+		}
+	}
 	d := realDeps()
 	if *shot != "" {
 		d.async = func(f func()) { f() }

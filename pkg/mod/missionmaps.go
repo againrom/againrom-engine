@@ -176,7 +176,7 @@ func (d MissionData) ListedWarnings(held func(int) error, offer func(Mission, st
 			}
 		}
 		if m.err != nil {
-			return MissionData{}, warnings, WithWords(fmt.Errorf("mod %q: %w", m.Mod, m.err), m.err)
+			return MissionData{}, warnings, WithWords(InMod(m.Mod, m.err), m.err)
 		}
 		for _, other := range kept {
 			if other.Mod == m.Mod && other.Number == m.Number {

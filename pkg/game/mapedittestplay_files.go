@@ -44,7 +44,10 @@ type missionPackagePlan struct {
 	Receipt                    []byte
 	InPlace, Owned, ReplaceAll bool
 	Unchecked                  bool // a Save: the game's load of the package is not asked
-	Changed                    map[string][]byte
+	// Start names the mods and the settings the package loads with; nil loads
+	// it alone with the declared values.
+	Start   func(project mod.Entry, base string) ([]mod.Entry, []mod.SettingFlag, error)
+	Changed map[string][]byte
 }
 
 func testPlayRecordBytes(names []string) []byte {
@@ -284,9 +287,14 @@ func stageMissionPackage(profileDir, folder, root, id, record string, old []stri
 		return stage, nil
 	}
 	var result modrt.Result
+	var given []mod.SettingFlag
+	base := BaseID(InspectInstall(root))
 	entries, err := mod.Resolve(stage, []string{id})
+	if err == nil && len(plans) != 0 && plans[0].Start != nil {
+		entries, given, err = plans[0].Start(entries[0], base)
+	}
 	if err == nil {
-		result, err = modrt.Load(entries, BaseID(InspectInstall(root)), nil, modrt.Options{Authoring: len(plans) != 0 && plans[0].Authoring})
+		result, err = modrt.Load(entries, base, given, modrt.Options{Authoring: len(plans) != 0 && plans[0].Authoring})
 	}
 	if err == nil && len(plans) != 0 && plans[0].Expected != nil {
 		err = checkMissionProjection(plans[0].Word, plans[0].Expected, result.Missions)

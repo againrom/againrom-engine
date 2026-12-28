@@ -436,7 +436,7 @@ func (l *loader) register(rel string, g starlark.StringDict, settings *starlarks
 		}
 		fn, ok := g[name].(*starlark.Function)
 		if !ok {
-			return false, fmt.Errorf("mod %q: %s:%d: %s must be a function", l.id, rel, max(1, l.script.declarations[name]), name)
+			return false, mod.InMod(l.id, fmt.Errorf("%s:%d: %s must be a function", rel, max(1, l.script.declarations[name]), name))
 		}
 		pos := fn.Position()
 		at := mod.Source{Mod: l.id, File: pos.Filename(), Line: int(pos.Line)}
@@ -470,7 +470,7 @@ func (l *loader) register(rel string, g starlark.StringDict, settings *starlarks
 		return found, l.bindPages(sh, settings, press)
 	}
 	if !found && g["init"] == nil {
-		return false, fmt.Errorf("mod %q: %s:1: define an event or init", l.id, rel)
+		return false, mod.InMod(l.id, fmt.Errorf("%s:1: define an event or init", rel))
 	}
 	return found, nil
 }

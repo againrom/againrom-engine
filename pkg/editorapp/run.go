@@ -182,7 +182,10 @@ func runAs(self string, args []string, out io.Writer) error {
 		return err
 	}
 	userConfigDir, _ := os.UserConfigDir()
-	testPlay := func(root string) game.TestPlayHost { return testPlayHost(self, userConfigDir, root, *modsDir) }
+	ended := make(chan string, 1)
+	testPlay := func(root string) game.TestPlayHost {
+		return testPlayHost(self, userConfigDir, root, *modsDir, func(line string) { ended <- line })
+	}
 	x.SetTestPlay(testPlay(root))
 	// The window opens maps and mods of both games. A run that ends without it
 	// keeps the one install it was given.
@@ -302,6 +305,7 @@ func runAs(self string, args []string, out io.Writer) error {
 	}
 	e.SetPathDialog(pathdialog.Show, root)
 	e.SetMapsFolder(mapsFolder)
+	e.SetProgramFailures(ended)
 	host := &mcpHost{editor: e, address: *mcpAddress, pace: *mcpPace, self: self, config: userConfigDir, root: root, diagnostic: os.Stderr}
 	defer host.close()
 	e.SetMCPSwitch(host.switchTo, *mcp == "stdio")
@@ -371,9 +375,14 @@ func printFindings(out io.Writer, rows []ui.InspectionFinding) error {
 // testPlayHost is the test play of the editor at self over the install root:
 // the player profile that program resolves, and the game beside it started
 // through the one launch. Its mods folder is the one resolver's: the folder
-// modsDir names, as the starter passes it, else the one the starter.ini beside
-// the program names, else the mods folder beside the program.
-func testPlayHost(self, userConfigDir, root, modsDir string) game.TestPlayHost {
+// modsDir names, as the starter passes it, else the one the starter's settings
+// file names, else the mods folder beside the program. failed gets what a game
+// that ends with an error says; without it the game shows that itself.
+func testPlayHost(self, userConfigDir, root, modsDir string, failed ...func(line string)) game.TestPlayHost {
+	var tell func(line string)
+	if len(failed) != 0 {
+		tell = failed[0]
+	}
 	return game.TestPlayHost{
 		ModsFolder:  launch.ProgramModsFolder(modsDir, filepath.Dir(self)),
 		StarterMods: func(game string) launch.GameMods { return launch.StarterGameMods(filepath.Dir(self), game) },
@@ -389,6 +398,6 @@ func testPlayHost(self, userConfigDir, root, modsDir string) game.TestPlayHost {
 			return game.ResolveRuntimeProfile("", self, userConfigDir, root)
 		},
 		Game:  launch.Beside(self, "againrom", runtime.GOOS),
-		Start: func(program string, args []string) error { return launch.For(program, args).Start() },
+		Start: func(program string, args []string) error { return launch.For(program, args).StartWatched(tell) },
 	}
 }

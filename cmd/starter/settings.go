@@ -30,23 +30,6 @@ var lastOfKeys = [frontGameCount]string{launch.LastBaseKeyOf(gameKeys[0]), launc
 // gameKeys name each game in the folder games section and in [mods].
 var gameKeys = [frontGameCount]string{"rom1", "rom2"}
 
-// modList is what one game runs with.
-type modList struct {
-	On    []string // the ticked mods, a set; mod.Order decides their load order
-	Plain bool     // the game runs without them; the ticks stay
-	// shared is set for a list read from the common one of an older file: it
-	// may hold mods of the other game alone.
-	shared bool
-}
-
-// active is what the game starts with.
-func (l modList) active() []string {
-	if l.Plain {
-		return nil
-	}
-	return l.On
-}
-
 type modSetting = launch.ModSettingValue
 
 // base is one named game root.
@@ -60,11 +43,11 @@ type settings struct {
 	LastBase       string                 // key of the selected base
 	LastOf         [frontGameCount]string // key of each game's base used last, by frontGames
 	Bases          []base
-	BaseGames      map[string]int          // game of each base key the starter has seen, by frontGames
-	ModsDir        string                  // empty means the profile default
-	Mods           [frontGameCount]modList // by frontGames
-	Game           int                     // the game of the selected base, by frontGames; not kept
-	AcceptUnmarked bool                    // pass -mods-accept-unmarked: load saves written without a mod mark
+	BaseGames      map[string]int                  // game of each base key the starter has seen, by frontGames
+	ModsDir        string                          // empty means the profile default
+	Mods           [frontGameCount]launch.GameMods // by frontGames, their Settings in ModSettings
+	Game           int                             // the game of the selected base, by frontGames; not kept
+	AcceptUnmarked bool                            // pass -mods-accept-unmarked: load saves written without a mod mark
 	ModSettings    []modSetting
 
 	// The rows of launch.Settings, kept in [options]; optionViews binds each
@@ -124,8 +107,8 @@ func loadSettings(f *ini.File) settings {
 	}
 	s.ModsDir = get(secMods, launch.ModsDirKey)
 	for i := range s.Mods {
-		m := launch.ReadGameMods(f, gameKeys[i])
-		s.Mods[i] = modList{On: m.On, Plain: m.Plain, shared: m.Shared}
+		s.Mods[i] = launch.ReadGameMods(f, gameKeys[i])
+		s.Mods[i].Settings = nil // ModSettings holds those of every mod
 	}
 	s.AcceptUnmarked = launch.ParseBool(get(secMods, "accept-unmarked"), false)
 	s.ModSettings = launch.ReadModSettings(f)
@@ -196,7 +179,7 @@ func (s settings) store(f *ini.File) {
 }
 
 func (s settings) storeEnabled(f *ini.File) {
-	f.Set(secMods, launch.ModsEnabledKey, strings.Join(s.Mods[s.Game].active(), ","))
+	f.Set(secMods, launch.ModsEnabledKey, strings.Join(s.Mods[s.Game].Active(), ","))
 }
 
 // file is s alone as a settings file.
@@ -376,16 +359,14 @@ func (s *settings) resetMod(id string) {
 func (s settings) modEnabled(game int, id string) bool { return slices.Contains(s.Mods[game].On, id) }
 
 // gameLaunch is what one start of the game takes besides the settings: Base
-// is the detected profile id or empty, Mods the mods to load, ModSettings
-// mod.SettingFlag texts.
+// is the detected profile id or empty.
 type gameLaunch struct {
-	Root, Base, ModsDir string
-	Mods                []string
+	Root, Base string
+	launch.ModStart
 	// Mission, when not blank, is the mission Start names; it stands in for
 	// the mission setting.
-	Mission     string
-	ModSettings []string
-	Check       bool
+	Mission string
+	Check   bool
 }
 
 // launchArgs is the argument list that starts the game for g, built from the
@@ -396,17 +377,14 @@ func (s settings) launchArgs(g gameLaunch) ([]string, error) {
 		return nil, captionErr(cNoBaseSelected)
 	}
 	args, err := launch.Build(func(st launch.Setting) []string {
+		if values, ok := g.Row(st); ok {
+			return values
+		}
 		switch st.Key {
 		case launch.Assets.Key:
 			return []string{g.Root}
 		case launch.Base.Key:
 			return []string{g.Base}
-		case launch.Mods.Key:
-			return []string{strings.Join(g.Mods, ",")}
-		case launch.ModsDir.Key:
-			return []string{g.ModsDir}
-		case launch.ModSetting.Key:
-			return g.ModSettings
 		case launch.ModsAcceptUnmarked.Key:
 			return []string{launch.FormatBool(s.AcceptUnmarked)}
 		case launch.Check.Key:

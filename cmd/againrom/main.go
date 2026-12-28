@@ -93,6 +93,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -112,7 +113,7 @@ import (
 	"againrom/pkg/ui"
 )
 
-var usage = "usage: againrom [-assets <dir>] [-check | --headless <scenario.json> | -dump-base <dir> | -pack-mod <folder> -pack-out <dir> [-pack-replace]] [-markers] [-chicken] [-smooth-regen] [-net-map-debug] [-shop-stock-multiplier <" + launchRange(launchset.ShopStockMultiplier) + ">] [-window] [-seed <n>] [-original-random] [-picker | -mission <n> [-hero <kind>]] [-skill <name>] [-chargen] [-base <id>] [-sound] [-volume <n>] [-saves <dir>] [-mods <id,id,...>] [-mods-dir <dir>] [-mod-setting <mod>.<key>=<value>]... [-mods-accept-unmarked] [-trace-rules]\n       againrom --editor <map editor arguments>\n       with no -assets and no AGAINROM_ASSETS, the working directory and then this binary's own folder are searched for an install"
+var usage = "usage: againrom [-assets <dir>] [-check | --headless <scenario.json> | -dump-base <dir> | -pack-mod <folder> -pack-out <dir> [-pack-replace]] [-markers] [-chicken] [-smooth-regen] [-net-map-debug] [-shop-stock-multiplier <" + launchRange(launchset.ShopStockMultiplier) + ">] [-window] [-seed <n>] [-original-random] [-picker | -mission <n> [-hero <kind>]] [-skill <name>] [-chargen] [-base <id>] [-sound] [-volume <n>] [-saves <dir>] [-mods <id,id,...>] [-mods-dir <dir>] [-mod-folder <dir>] [-mod-setting <mod>.<key>=<value>]... [-mods-accept-unmarked] [-trace-rules]\n       againrom --editor <map editor arguments>\n       with no -assets and no AGAINROM_ASSETS, the working directory and then this binary's own folder are searched for an install"
 
 // chargenUsage is the -chargen flag's own help text, named because parse
 // discards the flag set's output, so a second copy of this string could drift
@@ -177,6 +178,12 @@ func resolveMods(o options, executable string) ([]mod.Entry, error) {
 			return nil, errors.New("no -mods-dir and the executable's folder is unknown")
 		}
 		dir = launchset.ProgramModsFolder("", filepath.Dir(executable))
+	}
+	if o.modFolder != "" {
+		if !slices.Contains(o.mods, filepath.Base(o.modFolder)) {
+			return nil, fmt.Errorf("-mod-folder %s is the folder of none of -mods", o.modFolder)
+		}
+		return mod.Resolve(dir, o.mods, o.modFolder)
 	}
 	return mod.Resolve(dir, o.mods)
 }
@@ -446,9 +453,11 @@ type options struct {
 	mitchell bool
 
 	// mods names the mods to load, in order; modsDir is the directory holding
-	// their folders, empty for the profile default.
-	mods    []string
-	modsDir string
+	// their folders, empty for the profile default; modFolder is the folder of
+	// one of them that is read in place of the one modsDir holds.
+	mods      []string
+	modsDir   string
+	modFolder string
 
 	// modSettings are the -mod-setting values in the order given;
 	// modsAcceptUnmarked is -mods-accept-unmarked.

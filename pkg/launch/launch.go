@@ -10,6 +10,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"againrom/pkg/crashreport"
@@ -56,16 +58,19 @@ func (p Program) Start() error { return p.StartWatched(nil) }
 
 // StartWatched is Start; failed, when given, gets the last error line of a
 // program that ends with an error while this one still runs, and on a second
-// line the crash report it left, when it left one.
+// line the crash report it left, when it left one. A program nobody watches is
+// not told it is watched, though this one may be, so it says itself why it
+// ends.
 func (p Program) StartWatched(failed func(line string)) error {
 	cmd := p.Command(context.Background())
+	cmd.Env = slices.DeleteFunc(os.Environ(), func(v string) bool { return strings.HasPrefix(v, crashreport.WatchedEnv+"=") })
 	var said *os.File
 	if failed != nil {
 		said = errorFile()
 	}
 	if said != nil {
 		cmd.Stderr = said
-		cmd.Env = append(os.Environ(), crashreport.WatchedEnv+"=1")
+		cmd.Env = append(cmd.Env, crashreport.WatchedEnv+"=1")
 	}
 	if err := cmd.Start(); err != nil {
 		dropErrorFile(said)

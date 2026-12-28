@@ -1,6 +1,7 @@
 package mod
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 )
@@ -37,6 +38,32 @@ type LayerError struct {
 
 func (e *LayerError) Error() string {
 	return fmt.Sprintf("mod %q: %s", e.Mod, (&ItemFileError{File: e.File, Line: e.Line, Msg: e.Msg}).Error())
+}
+
+// ModError is a refusal of one mod whose own error names no mod.
+type ModError struct {
+	Mod string
+	Err error
+}
+
+func (e *ModError) Error() string { return fmt.Sprintf("mod %q: %v", e.Mod, e.Err) }
+
+func (e *ModError) Unwrap() error { return e.Err }
+
+// InMod is err as a refusal of the mod id.
+func InMod(id string, err error) error { return &ModError{Mod: id, Err: err} }
+
+// RefusedMod is the mod the refusal err stands on, empty when it carries none.
+func RefusedMod(err error) string {
+	var layer *LayerError
+	if errors.As(err, &layer) {
+		return layer.Mod
+	}
+	var in *ModError
+	if errors.As(err, &in) {
+		return in.Mod
+	}
+	return ""
 }
 
 // PatchField is one field a layer record sets, with the line that sets it.

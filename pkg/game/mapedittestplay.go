@@ -22,6 +22,7 @@ import (
 	"againrom/pkg/mod"
 	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
+	"againrom/pkg/words"
 )
 
 // TestPlayModID is the id of the map editor's test mod. Its mods folder is
@@ -123,23 +124,21 @@ func (s *mapInspectionEdits) testPlayWith(party []mod.GuestMember, hero herokind
 	if err != nil {
 		return "", wordErr("editor.err.tp.noprofile", err)
 	}
-	id, modsDir := TestPlayModID, ""
+	start, modsDir := launch.ModStart{IDs: []string{TestPlayModID}}, ""
 	if c != nil {
-		id = c.ws.Package.ID
 		m, modsDir, err = c.write(profile)
+		start = c.start
 	} else {
 		modsDir, err = writeTestMod(profile, x.archives.Root, m, nil, s.packageProtected()...)
 	}
 	if err != nil {
 		return "", wordErr("editor.err.tp.prefix", err)
 	}
-	var modSettings []string
+	id := TestPlayModID
 	if c != nil {
-		if modSettings, err = x.testPlayModSettings(filepath.Join(modsDir, id)); err != nil {
-			return "", wordErr("editor.err.tp.prefix", err)
-		}
+		id = c.ws.Package.ID
 	}
-	args, err := testPlayArgs(x.archives.Root, modsDir, m.Number, word, id, modSettings)
+	args, err := testPlayArgs(x.archives.Root, start.From(filepath.Join(modsDir, id)), m.Number, word)
 	if err != nil {
 		var refused *launch.Refusal
 		if errors.As(err, &refused) {
@@ -256,11 +255,14 @@ func TestPlayArgs(root, modsDir string, n int, hero string, ids ...string) ([]st
 	if len(ids) != 0 {
 		id = ids[0]
 	}
-	return testPlayArgs(root, modsDir, n, hero, id, nil)
+	return testPlayArgs(root, launch.ModStart{IDs: []string{id}, Folder: modsDir}, n, hero)
 }
 
-func testPlayArgs(root, modsDir string, n int, hero, id string, modSettings []string) ([]string, error) {
+func testPlayArgs(root string, start launch.ModStart, n int, hero string) ([]string, error) {
 	return launch.Build(func(st launch.Setting) []string {
+		if values, ok := start.Row(st); ok {
+			return values
+		}
 		switch st.Key {
 		case launch.Assets.Key:
 			return []string{root}
@@ -269,12 +271,6 @@ func testPlayArgs(root, modsDir string, n int, hero, id string, modSettings []st
 				return []string{id}
 			}
 			return nil
-		case launch.Mods.Key:
-			return []string{id}
-		case launch.ModsDir.Key:
-			return []string{modsDir}
-		case launch.ModSetting.Key:
-			return modSettings
 		case launch.Mission.Key:
 			return []string{strconv.Itoa(n)}
 		case launch.Hero.Key:
@@ -286,15 +282,26 @@ func testPlayArgs(root, modsDir string, n int, hero, id string, modSettings []st
 	})
 }
 
-// testPlayModSettings is the player's values for the staged mod in dir.
-func (x *MapInspector) testPlayModSettings(dir string) ([]string, error) {
-	gm, _ := x.starterMods()
-	flags, err := settingFlagsFor([]mod.Entry{mod.Load(dir)}, gm.Settings)
-	var out []string
-	for _, f := range flags {
-		out = append(out, f.String())
+// testPlayStart is what a test play of the staged mod project starts with, and
+// the mods it loads, by the launch's one answer. A mod or a value that keeps
+// the game from starting is refused in the editor's language.
+func (x *MapInspector) testPlayStart(project mod.Entry, base string) (launch.ModStart, []mod.Entry, error) {
+	gm, known := x.starterMods()
+	start, entries, err := launch.ProjectStart(project, base, x.modsFolder(), gm, known)
+	if err == nil {
+		return start, entries, nil
 	}
-	return out, err
+	var why *words.Refusal
+	var order mod.Refusal
+	if errors.As(err, &order) {
+		why = order.Why()
+	} else {
+		errors.As(err, &why)
+	}
+	if why != nil {
+		err = &liftedLimit{text: x.contextError(why), cause: err}
+	}
+	return start, entries, err
 }
 
 // testPlayMission wraps the map and its shared page source in the mission the

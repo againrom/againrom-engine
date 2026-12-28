@@ -21,7 +21,7 @@ func TestLoadSettingsReadsEveryKey(t *testing.T) {
 	want := settings{
 		Againrom: `D:\game\againrom.exe`, CloseOnPlay: true, LastBase: "ru",
 		Bases:   []base{{Key: "en", Path: `C:\games\en`}, {Key: "ru", Path: `C:\games\ru`}},
-		ModsDir: `D:\mods`, Mods: [frontGameCount]modList{{On: []string{"b", "a"}, shared: true}, {On: []string{"b", "a"}, shared: true}},
+		ModsDir: `D:\mods`, Mods: [frontGameCount]launch.GameMods{{On: []string{"b", "a"}, Shared: true}, {On: []string{"b", "a"}, Shared: true}},
 		Sound: soundOff, Volume: "40", Movies: false, Video: video8x, WindowFilter: launch.FilterCatmullRom, Markers: true,
 		Saves: `D:\saves`, Mission: "12", Skill: "axe", ShopStockMultiplier: "1", Extra: `-foo "a b"`,
 	}
@@ -49,7 +49,7 @@ func TestStoreKeepsUnknownKeysCommentsAndMalformedLines(t *testing.T) {
 	s.Volume = "75"
 	s.removeBase("en")
 	s.toggleMod(0, "c")
-	s.Mods[1] = modList{On: []string{"d"}, Plain: true}
+	s.Mods[1] = launch.GameMods{On: []string{"d"}, Plain: true}
 	s.store(f)
 	out := string(f.Bytes())
 	for _, keep := range []string{"; my starter\r\n", "future-key = keep\r\n", "this line is malformed\r\n", "ru = C:\\games\\ru\r\n"} {
@@ -61,7 +61,7 @@ func TestStoreKeepsUnknownKeysCommentsAndMalformedLines(t *testing.T) {
 		t.Errorf("removed base survived:\n%s", out)
 	}
 	again := loadSettings(mustParse(t, out))
-	if again.Volume != "75" || !reflect.DeepEqual(again.Mods, [frontGameCount]modList{{On: []string{"b", "a", "c"}}, {On: []string{"d"}, Plain: true}}) || again.Sound != soundOff {
+	if again.Volume != "75" || !reflect.DeepEqual(again.Mods, [frontGameCount]launch.GameMods{{On: []string{"b", "a", "c"}}, {On: []string{"d"}, Plain: true}}) || again.Sound != soundOff {
 		t.Fatalf("%+v", again)
 	}
 	// storing the loaded settings of a stored file changes nothing
@@ -127,7 +127,7 @@ func TestLaunchArgsExactArgv(t *testing.T) {
 	for _, c := range cases {
 		s := defaultSettings()
 		c.mod(&s)
-		got, err := s.launchArgs(gameLaunch{Root: root, ModsDir: mods, Mods: s.Mods[0].active()})
+		got, err := s.launchArgs(gameLaunch{Root: root, ModStart: launch.ModStart{Folder: mods, IDs: s.Mods[0].Active()}})
 		if err != nil || !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: got %q (%v)\nwant %q", c.name, got, err, c.want)
 		}
@@ -146,11 +146,11 @@ func TestLaunchArgsRefusals(t *testing.T) {
 	} {
 		s := defaultSettings()
 		mod(&s)
-		if got, err := s.launchArgs(gameLaunch{Root: "r", ModsDir: "m"}); err == nil {
+		if got, err := s.launchArgs(gameLaunch{Root: "r"}); err == nil {
 			t.Errorf("%s accepted: %q", name, got)
 		}
 	}
-	if _, err := defaultSettings().launchArgs(gameLaunch{Root: "  ", ModsDir: "m"}); err == nil {
+	if _, err := defaultSettings().launchArgs(gameLaunch{Root: "  "}); err == nil {
 		t.Error("no base accepted")
 	}
 }

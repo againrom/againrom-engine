@@ -451,6 +451,7 @@ type MapEditor struct {
 	heroRoles                     map[int64]string // hero N's role in host text; empty: the label is a number
 	nativeInput                   func() editorNativeInput
 	pathDialog                    editorPathDialog
+	programEnded                  <-chan string
 	selected                      int
 	filter                        int
 	barSets                       map[string]barWindowSet
@@ -1001,6 +1002,7 @@ func (e *MapEditor) Update() error {
 
 func (e *MapEditor) updateFrame() error {
 	e.noteRecent()
+	e.showProgramFailure()
 	e.mcpWatch()
 	if e.updateMCP() {
 		e.mcpTrackNative()

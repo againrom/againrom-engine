@@ -204,6 +204,12 @@ func (r Refusal) Error() string { return r.err.Error() }
 // Unwrap is the reading error of an unreadable requirement, else nil.
 func (r Refusal) Unwrap() error { return errors.Unwrap(r.err) }
 
+// Why is the refusal as a window words it, nil when it has only its own text.
+func (r Refusal) Why() *WordRefusal {
+	why, _ := r.err.(*WordRefusal)
+	return why
+}
+
 // Names reports whether the refusal stands on mod id: the refused mod, or any
 // mod of a cycle.
 func (r Refusal) Names(id string) bool {
@@ -254,6 +260,37 @@ func Fit(m Manifest, base string) []Refusal {
 			err: fmt.Errorf("mod %q: %w", m.ID, reason)})
 	}
 	return out
+}
+
+// WithRequired is m followed by the mods its requires lines reach, directly or
+// through another, read from the mods folder dir; a blank dir holds none. A
+// mod that on does not admit is left out for Order to refuse as not enabled;
+// a nil on admits every one. A mod that is missing or cannot be read is an
+// error naming the mod that requires it.
+func WithRequired(m Entry, dir string, on func(id string) bool) ([]Entry, error) {
+	entries := []Entry{m}
+	if dir == "" {
+		return entries, nil
+	}
+	seen := map[string]bool{m.Manifest.ID: true}
+	for i := 0; i < len(entries); i++ {
+		id := entries[i].Manifest.ID
+		for _, r := range entries[i].Manifest.Requires {
+			d, err := ParseDep(r)
+			if err != nil || seen[d.ID] {
+				continue
+			}
+			seen[d.ID] = true
+			found, err := Resolve(dir, []string{d.ID})
+			if err != nil {
+				return nil, refuseIn("editor.mod.wrap.modrequires", fmt.Errorf("mod %q requires %q: %w", id, r, err), err, id, r)
+			}
+			if on == nil || on(d.ID) {
+				entries = append(entries, found...)
+			}
+		}
+	}
+	return entries, nil
 }
 
 // Order checks a set of resolved mods against the active base and puts it in

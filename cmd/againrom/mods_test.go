@@ -72,6 +72,19 @@ func TestCheckListsResolvedModsAndLeavesOtherOutputAlone(t *testing.T) {
 		!strings.HasPrefix(lines[2], "againrom: mod 2: beta ") || lines[3] != "againrom: rules skill_cap=100" {
 		t.Fatalf("mod lines %q", lines)
 	}
+
+	// One mod is read from its own folder, whatever the mods folder holds.
+	copies := t.TempDir()
+	writeMod(t, copies, "alpha", goodManifest("alpha"))
+	writeMod(t, copies, "beta", goodManifest("beta"))
+	args := []string{"-assets", root, "-check", "-picker", "-mods", "beta,alpha", "-mods-dir", mods, "-mod-folder"}
+	code, out, stderr := checkRun(t, append(args, filepath.Join(copies, "beta")), "")
+	if code != 0 || !strings.Contains(out, "dir="+filepath.Join(mods, "alpha")) || !strings.Contains(out, "dir="+filepath.Join(copies, "beta")) {
+		t.Fatalf("exit %d: %s%s", code, out, stderr)
+	}
+	if code, _, stderr = checkRun(t, append(args, filepath.Join(copies, "gamma")), ""); code == 0 || !strings.Contains(stderr, "none of -mods") {
+		t.Fatalf("a folder of no mod: exit %d: %s", code, stderr)
+	}
 }
 
 func TestModsDirDefaultsToTheFolderBesideTheBinary(t *testing.T) {

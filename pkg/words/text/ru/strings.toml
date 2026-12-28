@@ -3632,6 +3632,8 @@
 "editor.err.tp.partymatch" = "Проба: окно отряда не совпадает с этой картой; нажмите F5 снова"
 "editor.err.tp.partynone" = "Проба: никто не выбран играть на карте"
 "editor.testplay.opened" = "Проба: %s открывает задание %d"
+"editor.testplay.ended" = "Проба: программа закрылась с ошибкой: %s"
+"editor.testplay.report" = "Отчет о сбое: %s"
 "editor.testplay.warn" = "Предупреждение: %s"
 "editor.testplay.nocompanions" = "В этой игре нет списка спутников: окно отряда предлагает одного героя."
 "editor.err.noinstall" = "установка не открыта"

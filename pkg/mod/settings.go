@@ -361,11 +361,15 @@ type SettingFlag struct{ Mod, Key, Value string }
 func (f SettingFlag) String() string { return f.Mod + "." + f.Key + "=" + f.Value }
 
 // SettingFlags is the player's values of the settings modID declares, in
-// declaration order. A blank value and a key no longer declared are left out;
-// a value the declaration refuses is an error.
+// declaration order. A blank value, a key no longer declared and one that has
+// become a live setting are left out; a value the declaration refuses is an
+// error.
 func SettingFlags(modID string, decl []Setting, stored func(key string) (string, bool)) ([]SettingFlag, error) {
 	given := map[string]string{}
 	for _, s := range decl {
+		if s.Scope != "" {
+			continue
+		}
 		if v, ok := stored(s.Key); ok && strings.TrimSpace(v) != "" {
 			given[s.Key] = v
 		}

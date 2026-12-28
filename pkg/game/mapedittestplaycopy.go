@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"againrom/pkg/herokind"
+	"againrom/pkg/launch"
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
 	"againrom/pkg/namefold"
@@ -38,6 +39,8 @@ type testPlayCopy struct {
 	made  bool  // the map plays under a made row
 	plain bool  // the made row takes the map, the texts and the party alone
 	lost  error // what left the open map's own mission out
+
+	start launch.ModStart // what the game starts the copy with
 
 	checks *modMapChecks
 	warned []string
@@ -81,7 +84,8 @@ func (s *mapInspectionEdits) newTestPlayCopy(b []byte, party []mod.GuestMember, 
 // mission and its mods folder. The stage of writeTestMod reads each copy as
 // the game's launch does; a refusal of the test map itself, or one that names
 // nothing the copy can do without, is the answer.
-func (c *testPlayCopy) write(profile RuntimeProfile) (mod.Mission, string, error) {
+func (c *testPlayCopy) write(profile RuntimeProfile) (_ mod.Mission, _ string, said error) {
+	defer func() { said = c.naming(said) }()
 	x := c.s.inspector
 	for {
 		m, expected, err := c.settled()
@@ -92,7 +96,11 @@ func (c *testPlayCopy) write(profile RuntimeProfile) (mod.Mission, string, error
 			if err := x.admitPackage(r, c.checks); err != nil {
 				return err
 			}
-			return checkMissionProjection(x.word, expected, r.Missions)
+			return checkMissionProjection(x.word, expected, r.Missions, c.ws.Package.ID)
+		}, Start: func(project mod.Entry, base string) ([]mod.Entry, []mod.SettingFlag, error) {
+			start, loads, err := x.testPlayStart(project, base)
+			c.start = start
+			return loads, start.Settings, err
 		}}
 		if x.mod != nil {
 			plan.Source = x.mod.dir
@@ -213,7 +221,7 @@ func (c *testPlayCopy) placed(row *mod.Mission) bool {
 	if err != nil {
 		return false
 	}
-	d := mod.MissionData{Missions: append(slices.Clone(c.rows), *row)}
+	d := c.beside(mod.MissionData{Missions: append(slices.Clone(c.rows), *row)})
 	last := &d.Missions[len(d.Missions)-1]
 	for _, after := range append([]int{row.After}, camp.Main...) {
 		last.After = after
@@ -248,10 +256,63 @@ func (c *testPlayCopy) campaign() (Campaign, error) {
 	if err != nil || joined {
 		return camp, err
 	}
-	if with, err := camp.withModMissions(mod.MissionData{Missions: c.rows, HandedOut: c.handedOut()}); err == nil {
+	d := c.joined(mod.MissionData{Missions: c.rows})
+	d.HandedOut = c.handedOut()
+	if with, err := camp.withModMissions(d); err == nil {
 		return with, nil
 	}
 	return camp, nil
+}
+
+// joined is beside with the missions the map files of the required mods name.
+func (c *testPlayCopy) joined(d mod.MissionData) mod.MissionData {
+	d = c.beside(d)
+	if listed, _, err := d.Listed(c.s.inspector.missionAnswer()); err == nil {
+		return listed
+	}
+	return d
+}
+
+// beside is the copy's missions d in the set they load in: after those of the
+// mods the project requires.
+func (c *testPlayCopy) beside(d mod.MissionData) mod.MissionData {
+	m := c.s.inspector.mod
+	if m == nil || m.loaded == nil || len(m.loaded.Ordered) < 2 {
+		return d
+	}
+	all := m.loaded.Missions.WithProjectRows(c.ws.Package.ID, d.Missions)
+	all.Requires = mod.RequiresOf(m.loaded.Ordered)
+	return all
+}
+
+// required is the mod the refusal err stands on when it is not the project:
+// one the project requires, else empty. The copy holds none of its files, so
+// nothing of it can be left out.
+func (c *testPlayCopy) required(err error) string {
+	id, opened := mod.RefusedMod(err), c.s.inspector.mod
+	if id == c.ws.Package.ID || opened != nil && id == opened.id {
+		return ""
+	}
+	return id
+}
+
+// naming is err with the name of the required mod it stands on: a file of that
+// mod may have the name of a file of the author.
+func (c *testPlayCopy) naming(err error) error {
+	id := c.required(err)
+	if id == "" || worded(err) {
+		return err
+	}
+	x := c.s.inspector
+	if file := x.modFileRefusal(err); file != nil {
+		return wordCause(err, "editor.mod.wrap.mod", id, file.Error())
+	}
+	own := err
+	var in *mod.ModError
+	if errors.As(err, &in) {
+		own = in.Err
+	}
+	return wordCause(err, "editor.mod.wrap.mod", id, x.contextError(own))
 }
 
 // handedOut are the missions the mod's towns hand out, as opened and as
@@ -280,6 +341,7 @@ func (c *testPlayCopy) problem() error {
 			return err
 		}
 	}
+	d = c.joined(d)
 	d.HandedOut = c.handedOut()
 	if d, _, err = mod.MergeMissions(d); err == nil {
 		_, err = camp.withModMissions(d)
@@ -325,6 +387,9 @@ func refusedAt(err error) (file string, line int) {
 // leaveOut takes what err names out of the copy and reports whether the
 // changed copy is worth another load.
 func (c *testPlayCopy) leaveOut(err error) bool {
+	if c.required(err) != "" {
+		return false
+	}
 	file, line := refusedAt(err)
 	if file == mod.MissionsFile && line > 0 {
 		if c.made && line >= c.madeLine() {

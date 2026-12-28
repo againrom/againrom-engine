@@ -61,13 +61,13 @@ func (d ItemData) PositionTable() (map[string]WearPosition, []Override, error) {
 	for i, p := range l.Records {
 		p.Slot = 13 + i
 		if p.Slot > 255 {
-			return nil, nil, &ItemFileError{File: p.File, Line: p.Line, Msg: "too many wear positions"}
+			return nil, nil, p.Errorf("too many wear positions")
 		}
 		out[p.Key] = p
 	}
 	for _, r := range d.Rows {
 		if r.Position != "" && out[r.Position].Slot == 0 {
-			return nil, nil, &ItemFileError{File: r.File, Line: r.Line, Msg: "unknown wear position " + r.Position}
+			return nil, nil, Source{Mod: r.Mod, File: r.File, Line: r.Line}.Errorf("unknown wear position %s", r.Position)
 		}
 	}
 	return out, l.Overrides, nil

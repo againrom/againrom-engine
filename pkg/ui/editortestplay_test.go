@@ -42,6 +42,23 @@ func TestTheTestPlayKeyPlaysTheMapAndKeepsTheWindow(t *testing.T) {
 	if err := e.Key("testplay"); err == nil || e.message != edits.err.Error() {
 		t.Fatalf("failure: %v, message %q", err, e.message)
 	}
+	// A started game that ends with an error says why on the same line.
+	ended := make(chan string, 1)
+	e.SetProgramFailures(ended)
+	e.showProgramFailure()
+	if e.message != edits.err.Error() {
+		t.Fatalf("no game ended, message %q", e.message)
+	}
+	for said, want := range map[string]string{
+		"againrom: no sound": "Test play: the program ended with an error: againrom: no sound",
+		"panic: x\nc.txt":    "Test play: the program ended with an error: panic: x. Crash report: c.txt",
+	} {
+		ended <- said
+		e.showProgramFailure()
+		if e.message != want {
+			t.Fatalf("message %q, want %q", e.message, want)
+		}
+	}
 	if !containsString(EditorHelpLines(), "P: players / F5: test play") {
 		t.Fatal("the help does not name the test play key")
 	}

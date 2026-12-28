@@ -341,7 +341,7 @@ func (a *app) hint() (string, bool) {
 		return a.t(cClickTake), false
 	case !named:
 		return a.t(cNotGameDo), false
-	case len(a.s.Mods[hot.i].active()) == 0:
+	case len(a.s.Mods[hot.i].Active()) == 0:
 		return a.t(cHintPlain), false
 	default:
 		if a.infos[b.Path].Valid() {
@@ -351,7 +351,7 @@ func (a *app) hint() (string, bool) {
 				}
 			}
 		}
-		return a.t(cHintMods, len(a.s.Mods[hot.i].active())), false
+		return a.t(cHintMods, len(a.s.Mods[hot.i].Active())), false
 	}
 	switch {
 	case a.saveErr != nil && a.message() == nil:

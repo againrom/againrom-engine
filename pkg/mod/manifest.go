@@ -471,8 +471,9 @@ func twoForms(id, a, b string) error {
 // Resolve loads the named mods from modsDir in the order given. A name that is
 // not a valid id, is repeated, has neither a folder nor a packed file
 // mod-<id>.res, has both, or whose manifest cannot be used is an error naming
-// the mod.
-func Resolve(modsDir string, ids []string) ([]Entry, error) {
+// the mod. A mod named by one of the folders at is read from that folder,
+// whatever modsDir holds under its name.
+func Resolve(modsDir string, ids []string, at ...string) ([]Entry, error) {
 	seen := map[string]bool{}
 	var out []Entry
 	for _, id := range ids {
@@ -483,8 +484,12 @@ func Resolve(modsDir string, ids []string) ([]Entry, error) {
 			return nil, Refuse("editor.mod.why.man.listtwice", fmt.Errorf("mod %q: named twice", id), id)
 		}
 		seen[id] = true
-		dir := filepath.Join(modsDir, id)
-		packed := filepath.Join(modsDir, PackedName(id))
+		from := modsDir
+		if i := slices.IndexFunc(at, func(dir string) bool { return filepath.Base(dir) == id }); i >= 0 {
+			from = filepath.Dir(at[i])
+		}
+		dir := filepath.Join(from, id)
+		packed := filepath.Join(from, PackedName(id))
 		st, err := os.Stat(dir)
 		isDir := err == nil && st.IsDir()
 		st, err = os.Stat(packed)

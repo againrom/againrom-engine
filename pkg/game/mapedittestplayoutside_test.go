@@ -2,7 +2,9 @@ package game
 
 import (
 	"bytes"
+	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -78,4 +80,94 @@ func TestTestPlayPlaysAModMapNoMissionNames(t *testing.T) {
 		t.Fatalf("a mission that is off: %v", err)
 	}
 	t.Log(err)
+}
+
+// A test play starts the mod with the mods it requires and the values of the
+// starter, and refuses by name what would end the game at its start: a needed
+// mod that is off, missing or of another version, and a value the script or
+// its declaration refuses. The check before the start loads the same set and
+// names the needed mod whose own file or script is broken.
+func TestTestPlayStartsAsTheStarterWould(t *testing.T) {
+	f, _, s, dir := makeMapEditor(t, "ru")
+	mods := t.TempDir()
+	manifest := func(id, version string) string {
+		return "id = \"" + id + "\"\ntitle = \"" + id + "\"\nversion = \"" + version + "\"\n"
+	}
+	writeModText(t, filepath.Join(mods, "lib"), "mod.toml", manifest("lib", "1.0")+"requires = [\"base-art\"]\n")
+	writeModText(t, filepath.Join(mods, "lib"), "settings.toml", "[tone]\ntype = \"int\"\nmin = 0\nmax = 9\ndefault = 1\nlabel = \"Tone\"\n")
+	writeModText(t, filepath.Join(mods, "lib"), "main.star", "def init(game, settings):\n    if settings.tone == 5: fail(\"tone is five\")\n")
+	writeModText(t, filepath.Join(mods, "base-art"), "mod.toml", manifest("base-art", "2.0"))
+	// The broken file has the name of a file the author's mod has too.
+	writeModText(t, filepath.Join(mods, "broken"), "mod.toml", manifest("broken", "1.0"))
+	writeModText(t, filepath.Join(mods, "broken"), mod.MissionsFile, "[[mission]]\nkind = \"replace\"\nkey = \"gone\"\nnumber = 30\nmap = \"maps/{lang}/m30.alm\"\n")
+	// An older test play of the needed mod itself left its copy.
+	stale := filepath.Join(f.profile, TestPlayModID, "lib")
+	writeModText(t, stale, "mod.toml", manifest("lib", "0.1"))
+	var player launch.GameMods
+	host := *f.x.testPlay
+	host.ModsFolder, host.StarterMods = mods, func(string) launch.GameMods { return player }
+	f.x.SetTestPlay(host)
+	before, folder := tree(t, dir), tree(t, mods)
+	own := s.workspace.Package.ID
+	all := []string{own, "lib", "base-art"}
+	tone := func(v string) []launch.ModSettingValue {
+		return []launch.ModSettingValue{{Mod: "lib", Key: "tone", Value: v}}
+	}
+	for _, c := range []struct {
+		name     string
+		requires []string
+		player   launch.GameMods
+		refused  []string
+		values   []string
+	}{
+		{"nothing required", nil, launch.GameMods{On: all}, nil, nil},
+		{"required and on", []string{"lib >= 1.0"}, launch.GameMods{On: all, Settings: tone("4")}, nil, []string{"lib.tone=4"}},
+		{"off", []string{"lib"}, launch.GameMods{On: []string{own, "base-art"}}, []string{"\"lib\"", "не включен"}, nil},
+		{"off further on", []string{"lib"}, launch.GameMods{On: []string{own, "lib"}}, []string{"\"base-art\"", "не включен"}, nil},
+		{"plain game", []string{"lib"}, launch.GameMods{On: all, Plain: true}, []string{"\"lib\"", "не включен"}, nil},
+		{"missing", []string{"ghost"}, launch.GameMods{On: append(slices.Clone(all), "ghost")}, []string{own, "\"ghost\"", "нет ни папки"}, nil},
+		{"another version", []string{"lib >= 9.0"}, launch.GameMods{On: all}, []string{"lib >= 9.0", "версии 1.0"}, nil},
+		{"a value the script refuses", []string{"lib"}, launch.GameMods{On: all, Settings: tone("5")}, []string{"мод \"lib\": main.star:2", "tone is five"}, nil},
+		{"a value out of bounds", []string{"lib"}, launch.GameMods{On: all, Settings: tone("50")}, []string{"lib", "tone", "50"}, nil},
+		{"a broken file of the needed mod", []string{"broken"}, launch.GameMods{On: []string{own, "broken"}}, []string{"мод \"broken\": Файл мода " + mod.MissionsFile, "maps/en/m30.alm"}, nil},
+	} {
+		player = c.player
+		s.workspace.Package.Manifest.Requires = c.requires
+		n := len(f.started)
+		line, err := s.TestPlay()
+		if c.refused != nil {
+			if err == nil || len(f.started) != n {
+				t.Fatalf("%s: started, %q", c.name, line)
+			}
+			for _, word := range c.refused {
+				if !strings.Contains(err.Error(), word) {
+					t.Errorf("%s: %q does not say %q", c.name, err, word)
+				}
+			}
+			continue
+		}
+		if err != nil || len(f.started) != n+1 {
+			t.Fatalf("%s: %q, %v", c.name, line, err)
+		}
+		given := map[string][]string{}
+		for i, arg := range f.started[n][:len(f.started[n])-1] {
+			given[arg] = append(given[arg], f.started[n][i+1])
+		}
+		copied := filepath.Join(f.profile, TestPlayModID, own)
+		ids, folder, one := []string{own}, []string{filepath.Dir(copied)}, []string(nil)
+		if c.requires != nil {
+			ids, folder, one = all, []string{mods}, []string{copied}
+		}
+		if got := given["-mods"]; !slices.Equal(got, []string{strings.Join(ids, ",")}) || !slices.Equal(given["-mods-dir"], folder) ||
+			!slices.Equal(given["-mod-folder"], one) || !slices.Equal(given["-mod-setting"], c.values) {
+			t.Fatalf("%s: started %q", c.name, f.started[n])
+		}
+		entries, err := mod.Resolve(folder[0], ids, one...)
+		if err != nil || entries[0].Dir != copied || c.requires != nil && entries[1].Dir != filepath.Join(mods, "lib") {
+			t.Fatalf("%s: the game reads %+v, %v", c.name, entries, err)
+		}
+	}
+	if !maps.Equal(tree(t, dir), before) || !maps.Equal(tree(t, mods), folder) {
+		t.Fatal("test play wrote a mod of the author")
+	}
 }

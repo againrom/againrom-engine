@@ -462,7 +462,7 @@ func (a *app) rescan() {
 		b, _ := a.gameBase(a.tab)
 		cmd, err := a.command(b)
 		changed := err != nil || cmd != a.checkCmd
-		for _, id := range a.s.Mods[a.gameIndex(b)].active() {
+		for _, id := range a.s.Mods[a.gameIndex(b)].Active() {
 			match := func(e mod.Entry) bool { return e.Folder == id }
 			i, j := slices.IndexFunc(oldScan, match), slices.IndexFunc(a.scan, match)
 			if i < 0 || j < 0 || !reflect.DeepEqual(oldScan[i], a.scan[j]) || !reflect.DeepEqual(oldSettings[id], a.declared[id]) {
@@ -500,15 +500,14 @@ func (a *app) splitSharedMods(s *settings) {
 	scan, dir := a.scan, a.scanDir
 	all := basepkg.Games()
 	for i := range s.Mods {
-		if l := &s.Mods[i]; l.shared {
+		if l := &s.Mods[i]; l.Shared {
 			if root := s.modsDir(a.selfDir()); root != dir {
 				scan, _ = mod.Scan(root)
 				dir = root
 			}
-			m := launch.GameMods{On: l.On, Plain: l.Plain, Shared: true}.Split(func(id string) bool {
+			*l = l.Split(func(id string) bool {
 				return mod.ForeignIn(scan, id, basepkg.ModNamesOf(all[i]))
 			})
-			l.On, l.shared = m.On, m.Shared
 		}
 	}
 }
@@ -694,25 +693,16 @@ func (a *app) settingText(id string, st mod.Setting) string {
 	return st.Default.String()
 }
 
-// modSettings are the -mod-setting values for the mods.
-// A stored value for a key the mod no longer declares is left out. A value the
-// mod's declaration refuses is an error naming the mod and the setting.
-func (a *app) modSettings(mods []string) ([]string, error) {
-	var args []string
-	for _, id := range mods {
+// modStart is what the game starts with when mods are the enabled ones.
+func (a *app) modStart(mods []string) (launch.ModStart, error) {
+	flags, err := launch.SettingFlags(mods, func(id string) ([]mod.Setting, error) {
 		decl, err := a.settingsOf(id)
 		if err != nil {
 			return nil, captionErr(cModError, id, a.errText(err))
 		}
-		flags, err := mod.SettingFlags(id, decl, func(key string) (string, bool) { return a.s.modValue(id, key) })
-		if err != nil {
-			return nil, err
-		}
-		for _, f := range flags {
-			args = append(args, f.String())
-		}
-	}
-	return args, nil
+		return decl, nil
+	}, a.s.modValue)
+	return launch.ModStart{IDs: mods, Folder: starterPath(a.s.modsDir(a.selfDir())), Settings: flags}, err
 }
 
 func (a *app) selectedRoot() (string, bool) { return a.s.basePath(a.s.LastBase) }
@@ -1341,12 +1331,11 @@ func (a *app) launchPlan(b base, check bool, mission string) (string, []string, 
 
 // gameArgs is the game's argument list for b; mission as launchPlan takes it.
 func (a *app) gameArgs(b base, check bool, mission string) ([]string, error) {
-	mods := a.s.Mods[a.gameIndex(b)].active()
-	modSettings, err := a.modSettings(mods)
+	mods, err := a.modStart(a.s.Mods[a.gameIndex(b)].Active())
 	if err != nil {
 		return nil, err
 	}
-	g := gameLaunch{Root: starterPath(b.Path), Mods: mods, ModsDir: starterPath(a.s.modsDir(a.selfDir())), Mission: mission, ModSettings: modSettings, Check: check}
+	g := gameLaunch{Root: starterPath(b.Path), ModStart: mods, Mission: mission, Check: check}
 	if id := a.infos[b.Path].Base.ID(); basepkg.Nameable(id) {
 		g.Base = id
 	}

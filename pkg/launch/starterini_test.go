@@ -41,6 +41,8 @@ func TestSelectedKeyAndBase(t *testing.T) {
 // programs; a program the starter did not start reads the name from the
 // starter.ini beside it.
 func TestModsFolderHasOneResolver(t *testing.T) {
+	t.Setenv(ProfileEnv, "")
+	t.Setenv(StarterINIEnv, "")
 	dir := t.TempDir()
 	beside := filepath.Join(dir, "mods")
 	if got := ModsFolder("", dir); got != beside {
@@ -76,6 +78,31 @@ func TestModsFolderHasOneResolver(t *testing.T) {
 	if got := ProgramModsFolder(flag, dir); got != flag {
 		t.Errorf("ProgramModsFolder with a flag = %q, want %q", got, flag)
 	}
+	// A starter that keeps its settings in the profile, or in a file named at
+	// its start, is read there by the programs beside it: the mods folder, the
+	// enabled mods, their values and the game folders alike.
+	settingsOf := func(file, name string) {
+		t.Helper()
+		text := "[" + BasesSection + "]\n" + name + " = /g/" + name + "\n[" + ModsSection + "]\n" + ModsDirKey + " = /mods/" + name + "\n" +
+			ModsEnabledKeyOf("rom2") + " = " + name + "\n[" + ModSectionPrefix + name + "]\nknob = 4\n"
+		if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	profile, chosen := t.TempDir(), filepath.Join(t.TempDir(), "mine.ini")
+	settingsOf(StarterINI(profile), "profile")
+	settingsOf(chosen, "chosen")
+	for _, c := range []struct{ env, value, name string }{{ProfileEnv, profile, "profile"}, {StarterINIEnv, chosen, "chosen"}} {
+		t.Setenv(c.env, c.value)
+		mods, root := StarterGameMods(dir, "rom2"), ""
+		if base, ok := StarterBase(dir); ok {
+			root = base
+		}
+		if !slices.Equal(mods.Active(), []string{c.name}) || !slices.Equal(mods.Settings, []ModSettingValue{{Mod: c.name, Key: "knob", Value: "4"}}) ||
+			ProgramModsFolder("", dir) != "/mods/"+c.name || root != "/g/"+c.name {
+			t.Errorf("%s: mods %+v in %q, base %q", c.env, mods, ProgramModsFolder("", dir), root)
+		}
+	}
 	// A blank mods folder adds no argument to the editor's start.
 	args, err := Editor.Build(One(func(st Setting) string { return st.Load("") }))
 	if err != nil {
@@ -92,6 +119,7 @@ func TestModsFolderHasOneResolver(t *testing.T) {
 // nothing else in the file changes, and a second choice writes nothing.
 func TestKeepStarterBaseAddsOneFolderToTheStartersList(t *testing.T) {
 	t.Setenv(ProfileEnv, "")
+	t.Setenv(StarterINIEnv, "")
 	dir := t.TempDir()
 	first, second := filepath.Join(dir, "first"), filepath.Join(dir, "second")
 	rows := []string{"; the player's note", "[starter]", "last-base = en", "last-rom1 = en", "[bases]", "en = " + first,

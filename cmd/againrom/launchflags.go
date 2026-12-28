@@ -21,10 +21,11 @@ type launchFlag struct {
 // the -skill and -mods text parse resolves.
 func launchFlags(o *options, skill, mods *string) map[string]launchFlag {
 	return map[string]launchFlag{
-		"assets":   {target: &o.assets},
-		"base":     {target: &o.base, list: base.IDs()},
-		"mods":     {target: mods},
-		"mods-dir": {target: &o.modsDir},
+		"assets":     {target: &o.assets},
+		"base":       {target: &o.base, list: base.IDs()},
+		"mods":       {target: mods},
+		"mods-dir":   {target: &o.modsDir},
+		"mod-folder": {target: &o.modFolder},
 		"mod-setting": {target: func(v string) error {
 			f, err := mod.ParseSettingFlag(v)
 			if err != nil {

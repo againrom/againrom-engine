@@ -507,8 +507,9 @@ var allow = map[string][]string{
 	"cmd/starter": {"pkg/base", "pkg/crashreport", "pkg/campaignset", "pkg/installinfo", "pkg/hostfile", "pkg/ini", "pkg/launch", "pkg/mod", "pkg/locale", "pkg/namefold", "pkg/pathdialog", "pkg/installpath", "pkg/vfs", "pkg/starterart", "pkg/systemlang", "pkg/render/catmullrom", "pkg/render/textfit", "pkg/ui/widgetkit", "pkg/ui/heldkey", "pkg/audio", "pkg/ui/sounddevice", "internal/appicon", "internal/buildinfo", "internal/toolpic"},
 	// The one launch of a program by another (the starter's game and editor,
 	// the editor's test play) reads and writes the starter's settings file, so
-	// it takes the pkg/ini leaf and the one host file transaction.
-	"pkg/launch": {"pkg/ini", "pkg/crashreport", "pkg/hostfile", "pkg/namefold"},
+	// it takes the pkg/ini leaf and the one host file transaction. What a game
+	// starts with is its answer too, so it reads the mods through pkg/mod.
+	"pkg/launch": {"pkg/ini", "pkg/crashreport", "pkg/hostfile", "pkg/mod", "pkg/namefold"},
 }
 
 // Violation names one rejected edge.
