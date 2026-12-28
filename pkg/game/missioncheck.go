@@ -9,6 +9,7 @@ import (
 	"againrom/pkg/herokind"
 	"againrom/pkg/locale"
 	"againrom/pkg/mod"
+	"againrom/pkg/town"
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
 )
@@ -31,6 +32,10 @@ type missionWalk struct {
 	results map[missionResult]herokind.Set
 	order   []missionResult
 	reached map[int]herokind.Set
+	ways    map[int]herokind.Set
+	// conditional holds the live conditions of each offer, per mission and
+	// hero: offers of one mission are alternatives.
+	conditional map[int]map[herokind.Kind][][]town.OfferCondition
 }
 
 func (f *FrontEnd) MissionChecks() []ui.MissionCheck {
@@ -49,7 +54,8 @@ func (flow *campaignFlow) missionChecks(word func(string) string) []ui.MissionCh
 		assets.data = readWorldMapCatalog(flow.in.Archives.Containers).data
 	}
 	w := missionWalk{rows: d, points: worldMapEntryBuilder{assets: assets, rows: &d}, word: word,
-		results: map[missionResult]herokind.Set{}, reached: map[int]herokind.Set{}}
+		results: map[missionResult]herokind.Set{}, reached: map[int]herokind.Set{},
+		ways: map[int]herokind.Set{}, conditional: map[int]map[herokind.Kind][][]town.OfferCondition{}}
 	named := map[int]bool{}
 	for _, m := range d.Missions {
 		if m.Off {
@@ -71,7 +77,7 @@ func (flow *campaignFlow) missionChecks(word func(string) string) []ui.MissionCh
 			w.chapters(h, k, first)
 		}
 	}
-	return w.lines(named)
+	return w.lines(c, named)
 }
 
 func (w *missionWalk) add(r missionResult, k herokind.Kind) {
@@ -82,7 +88,69 @@ func (w *missionWalk) add(r missionResult, k herokind.Kind) {
 	w.reached[r.number] |= herokind.SetOf(k)
 }
 
+func (w *missionWalk) openWay(m int, k herokind.Kind) {
+	if m <= 0 {
+		return
+	}
+	w.ways[m] |= herokind.SetOf(k)
+}
+
+// offerWays records each handed-out mission: one whose offers here all
+// carry a live condition is conditional, every other is an open way.
+func (w *missionWalk) offerWays(handouts []graphHandout, offers []innOffer, k herokind.Kind) {
+	for _, h := range handouts {
+		m := h.mission
+		if m <= 0 {
+			continue
+		}
+		var live []*town.OfferRow
+		for i := range offers {
+			o := &offers[i]
+			if o.topic != m {
+				continue
+			}
+			if o.live == nil {
+				live = nil
+				break
+			}
+			live = append(live, o.live)
+		}
+		if len(live) == 0 {
+			w.openWay(m, k)
+			continue
+		}
+		byHero := w.conditional[m]
+		if byHero == nil {
+			byHero = map[herokind.Kind][][]town.OfferCondition{}
+			w.conditional[m] = byHero
+		}
+		for _, row := range live {
+			var when []town.OfferCondition
+			for _, c := range row.When {
+				if liveOfferCondition(c) {
+					when = append(when, c)
+				}
+			}
+			byHero[k] = append(byHero[k], when)
+		}
+	}
+}
+
+// globalName is the name the catalog's declarations give g, empty without
+// one.
+func (c Campaign) globalName(g town.OfferGlobal) string {
+	if c.Towns == nil {
+		return ""
+	}
+	i := slices.IndexFunc(c.Towns.globals.Globals, func(d mod.Global) bool { return d.Mod == g.Mod && d.ID == g.ID })
+	if i < 0 {
+		return ""
+	}
+	return c.Towns.globals.Globals[i].Name
+}
+
 func (w *missionWalk) chapters(c Campaign, k herokind.Kind, first int) {
+	w.openWay(first, k)
 	queue := []missionStop{{number: first, main: first}}
 	seen := map[missionStop]bool{}
 	for len(queue) != 0 {
@@ -126,13 +194,21 @@ func (w *missionWalk) chapters(c Campaign, k herokind.Kind, first int) {
 					queue = append(queue, missionStop{m, r.town, true})
 				}
 			}
-			for _, row := range graphHandouts(c.chapterFor(t.Chapter(), &offerAudience{hero: k})) {
+			handouts := graphHandouts(c.chapterFor(t.Chapter(), &offerAudience{hero: k}))
+			for _, row := range handouts {
 				offer(row.mission)
 			}
+			w.offerWays(handouts, c.chapterOffers(t.Chapter(), &offerAudience{hero: k}), k)
 			if _, layered := c.Towns.tavernRows(); !layered && c.offers(r.town) {
+				if r.town > 0 && r.town != n {
+					w.openWay(r.town, k)
+				}
 				offer(r.town)
 			}
 			for _, m := range t.Available() {
+				if m > 0 && m != n {
+					w.openWay(m, k)
+				}
 				offer(m)
 			}
 		case winMission, winTravel:
@@ -142,9 +218,15 @@ func (w *missionWalk) chapters(c Campaign, k herokind.Kind, first int) {
 				point := func(p partyPlace) bool { return w.points.placePoint(p).Enabled }
 				r.brief = passageOf(w.rows, c, t.Done, n, next, point, nil).missingPoint
 			}
+			if next > 0 && next != n {
+				w.openWay(next, k)
+			}
 			queue = append(queue, missionStop{next, t.currentMain(), t.Open()})
 		case winList:
 			r.next = s.Offered
+			if r.next > 0 && r.next != n {
+				w.openWay(r.next, k)
+			}
 			queue = append(queue, missionStop{r.next, t.currentMain(), false})
 		}
 		w.add(r, k)
@@ -188,7 +270,7 @@ func (w *missionWalk) bank(c Campaign, k herokind.Kind, named map[int]bool) {
 	}
 }
 
-func (w *missionWalk) lines(named map[int]bool) []ui.MissionCheck {
+func (w *missionWalk) lines(c Campaign, named map[int]bool) []ui.MissionCheck {
 	var out []ui.MissionCheck
 	format := func(key string, args ...any) string { return fmt.Sprintf(w.word(key), args...) }
 	issue := func(level string, m mod.Mission, line, related int, message string) {
@@ -232,6 +314,90 @@ func (w *missionWalk) lines(named map[int]bool) []ui.MissionCheck {
 				issue("error", *m, m.AutoLine, r.missed, format("editor.mod.chain.point", r.number, r.missed, heroes))
 			} else if target := w.points.missionRow(r.missed); target != nil {
 				issue("error", *target, 0, r.number, format("editor.mod.chain.point", r.number, r.missed, heroes))
+			}
+		}
+	}
+	condition := func(cn town.OfferCondition) string {
+		switch {
+		case cn.Companion != "":
+			key := "editor.mod.chain.companion.party"
+			if cn.In == town.CompanionMet {
+				key = "editor.mod.chain.companion.met"
+			}
+			return format(key, cn.Companion)
+		case cn.Global.Set():
+			g := cn.Global
+			head := format("editor.mod.chain.global", g.Mod, g.ID)
+			if name := c.globalName(g); name != "" {
+				head = format("editor.mod.chain.global.name", g.Mod, g.ID, name)
+			}
+			cmpWord := ""
+			if id, ok := ui.CmpWordID(int64(g.Cmp)); ok {
+				cmpWord = w.word(id)
+			}
+			if cmpWord == "" {
+				cmpWord = format("editor.cmp.never", g.Cmp)
+			}
+			return format("editor.mod.chain.global.compare", head, cmpWord, g.Value)
+		}
+		return ""
+	}
+	join := func(parts []string, key string) string {
+		seen := map[string]bool{}
+		var out []string
+		for _, s := range parts {
+			if s == "" || seen[s] {
+				continue
+			}
+			seen[s] = true
+			out = append(out, s)
+		}
+		return strings.Join(out, w.word(key))
+	}
+	gatedMissions := make([]int, 0, len(w.conditional))
+	for m := range w.conditional {
+		gatedMissions = append(gatedMissions, m)
+	}
+	slices.Sort(gatedMissions)
+	for _, m := range gatedMissions {
+		type group struct {
+			text   string
+			heroes herokind.Set
+		}
+		var groups []group
+		index := map[string]int{}
+		for _, k := range herokind.PictureOrder {
+			if len(w.conditional[m][k]) == 0 || w.ways[m].Holds(k) {
+				continue
+			}
+			var offers []string
+			for _, when := range w.conditional[m][k] {
+				var parts []string
+				for _, cn := range when {
+					parts = append(parts, condition(cn))
+				}
+				if text := join(parts, "editor.mod.chain.and"); text != "" {
+					offers = append(offers, text)
+				}
+			}
+			text := join(offers, "editor.mod.chain.or")
+			if text == "" {
+				continue
+			}
+			if i, ok := index[text]; ok {
+				groups[i].heroes |= herokind.SetOf(k)
+			} else {
+				index[text] = len(groups)
+				groups = append(groups, group{text: text, heroes: herokind.SetOf(k)})
+			}
+		}
+		for _, g := range groups {
+			heroes := ui.HeroNames(ui.HeroesOf(g.heroes), w.word)
+			message := format("editor.mod.chain.gated", m, heroes, g.text)
+			if row := newMissionIdentity(m, nil, w.rows).row(); row != nil {
+				issue("warning", *row, 0, 0, message)
+			} else {
+				out = append(out, ui.MissionCheck{Number: m, Level: "warning", Text: message})
 			}
 		}
 	}

@@ -3348,9 +3348,11 @@ hero reaching a guest mission can take its next link. A broken link fails the ch
 starting hero reaches gets a warning.
 
 The walk assumes successful wins and party transfers. It cannot tell whether a script ever wins,
-a companion survives, a dialogue happens or a condition on a global becomes true. In the second game
-it uses the same scenario stage and available places as the single-mission check. Play can change
-the scenario bank. The walk does not load a saved campaign or play the maps.
+a companion survives, a dialogue happens or a condition on a global becomes true. In the first game,
+when a tavern, shop or school gives a mission only under a companion or a global condition, the check
+warns and names the condition. In the second game it uses the same scenario stage and available
+places as the single-mission check. Play can change the scenario bank. The walk does not load a saved
+campaign or play the maps.
 
 ### The road to a mission
 

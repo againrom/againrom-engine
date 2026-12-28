@@ -9,6 +9,7 @@ import (
 
 	"againrom/pkg/herokind"
 	"againrom/pkg/mod"
+	"againrom/pkg/town"
 )
 
 func TestMissionCheckFollowsTheWaitingHero(t *testing.T) {
@@ -172,5 +173,67 @@ func TestMissionCheckAtModMissions(t *testing.T) {
 	}
 	if !bytes.Equal(before, workspaceBytes(s.workspace)) || steps != len(s.undoWorkspace) {
 		t.Fatal("check edited the project")
+	}
+}
+
+// A mission offered only under a companion or a global condition is walked
+// and warned about, not called unreachable; one unconditional offer opens it.
+func TestMissionCheckNamesConditionalOffers(t *testing.T) {
+	companion := town.OfferCondition{Companion: "npc22", In: town.CompanionMet}
+	global := town.OfferCondition{Global: town.OfferGlobal{Mod: "m", ID: 7, Cmp: 4, Value: 9}}
+	globals := mod.GlobalData{Globals: []mod.Global{{RowHead: mod.RowHead{Mod: "m"}, ID: 7, Name: "glory"}}}
+	row := func(topic int, when ...town.OfferCondition) town.OfferRow {
+		r := town.ChapterOffer(1, 30, 22, topic)
+		r.When = when
+		return r
+	}
+	src := func(n int) string {
+		return fmt.Sprintf(`[[mission]]
+kind = "campaign"
+key = "gate"
+number = %d
+`, n)
+	}
+	for _, tc := range []struct {
+		name    string
+		src     string
+		mission int
+		rows    []town.OfferRow
+		file    string
+		want    bool
+	}{
+		{"conditional offers", src(30), 30, []town.OfferRow{row(30, companion), row(30, global)}, "data/missions.toml:1", true},
+		{"unconditional offer", src(30), 30, []town.OfferRow{row(30, companion), row(30, global), town.ChapterOffer(1, 30, 24, 30)}, "data/missions.toml:1", false},
+		{"conditional side mission", src(30), 31, []town.OfferRow{row(31, companion), row(31, global)}, "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := passageFront(t, tc.src)
+			c := f.Campaign.Value()
+			c.Towns = &townBook{catalog: &town.Catalog{OfferTable: town.TavernTable, Offers: tc.rows}, globals: globals}
+			f.Campaign = resolved(c, nil)
+			found, unreachable := false, false
+			for _, line := range f.MissionChecks() {
+				if line.Number != tc.mission || line.Level != "warning" {
+					continue
+				}
+				if strings.Contains(line.Text, "No starting hero reaches") {
+					unreachable = true
+				}
+				position := !strings.Contains(line.Text, "data/missions.toml")
+				if tc.file != "" {
+					position = strings.Contains(line.Text, tc.file)
+				}
+				if strings.Contains(line.Text, "npc22") && strings.Contains(line.Text, "has been met") &&
+					strings.Contains(line.Text, "global m 7 (glory)") && strings.Contains(line.Text, "is at least 9") && position {
+					found = true
+				}
+			}
+			if unreachable {
+				t.Fatalf("mission %d is called unreachable: %v", tc.mission, f.MissionChecks())
+			}
+			if found != tc.want {
+				t.Fatalf("conditional warning %t, want %t: %v", found, tc.want, f.MissionChecks())
+			}
+		})
 	}
 }

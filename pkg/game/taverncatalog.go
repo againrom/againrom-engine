@@ -27,14 +27,11 @@ func (c Campaign) chapter(n int) Chapter {
 
 func (c Campaign) chapterFor(n int, audience *offerAudience) Chapter {
 	ch := c.Chapters[n]
-	rows, ok := c.Towns.tavernRows()
-	if !ok {
+	if _, ok := c.Towns.tavernRows(); !ok {
 		return ch
 	}
 	ch.InnNPC, ch.Inn, ch.Shop, ch.School = nil, nil, nil, nil
-	at := stageCensus(n)
-	at.audience = audience
-	for _, o := range innOffers(rows, at) {
+	for _, o := range c.chapterOffers(n, audience) {
 		switch o.place {
 		case town.PlaceShop:
 			ch.Shop = append(ch.Shop, o.topic)
@@ -46,6 +43,18 @@ func (c Campaign) chapterFor(n int, audience *offerAudience) Chapter {
 		}
 	}
 	return ch
+}
+
+// chapterOffers are chapter n's offers from the catalog's row book, none
+// when the book states no rows.
+func (c Campaign) chapterOffers(n int, audience *offerAudience) []innOffer {
+	rows, ok := c.Towns.tavernRows()
+	if !ok {
+		return nil
+	}
+	at := stageCensus(n)
+	at.audience = audience
+	return innOffers(rows, at)
 }
 
 // offerPlaces are the row places of the three buildings.

@@ -87,6 +87,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Check Map and the trigger panel no longer flag player references in constants or starting points. The panel shows the start cell the game reads or marks a random start.
 - [BASE] The editor opens empty. File lists recent maps and mods. Click a unit to select it, double-click or right-click to edit it, and hold Ctrl while clicking to turn it or the selected units.
 - [BASE] A published or packed mod no longer carries the path to the other game's folder on its author's computer. The author's own mod keeps that setting. A save made inside a mission before this change does not load with a copy packed after it; the author's folder and an earlier packed file load it.
+- [ROM1] The mod check now warns when a tavern, shop or school gives a mission only with a certain companion or global value, and names the condition. Before, it took such a mission as always offered.
 
 ## 0.182.0
 
