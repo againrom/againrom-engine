@@ -240,8 +240,9 @@ func (w *World) castByRule(ci int) bool {
 	if len(event.Spells) == 0 || w.restHealWaits(ci, event.Spells) {
 		return false
 	}
-	answer := w.askRule(ruleCasting, d, event)
+	answer, change := w.askRule(ruleCasting, d, event)
 	if answer == 0 {
+		w.applyRuleChange(e.ID, change)
 		return false
 	}
 	spell, target, led := rules.SplitCast(answer)
@@ -265,6 +266,7 @@ func (w *World) castByRule(ci int) bool {
 			return false
 		}
 	}
+	w.applyRuleChange(EntityID(event.Hero.ID), change)
 	if d.Trace != nil {
 		d.Trace(event, answer, 0)
 	}

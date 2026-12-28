@@ -727,7 +727,8 @@ func (w *World) handByRule(d rules.Decision, i int) {
 	}
 	event.Enemy, event.Distance = ruleUnit(&w.entities[enemy]), int32(distance)
 	event.Sets = w.HandSetFacts(hero.ID)
-	answer := w.askRule(ruleWeapon, d, event)
+	answer, change := w.askRule(ruleWeapon, d, event)
+	w.applyRuleChange(hero.ID, change)
 	if answer == 0 {
 		return
 	}

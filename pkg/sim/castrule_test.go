@@ -209,3 +209,39 @@ func TestCastRuleSparesFriendsAndHealsFirst(t *testing.T) {
 		t.Fatalf("spells %v, want the heal and then the attack", spells)
 	}
 }
+
+func castWithSetting(w *World, choose func(RuleEvent) int64) {
+	fields := slices.Grow(w.Rules().LiveFields(), 1)[:1]
+	fields[0].Mod, fields[0].Key = "rotation", "last"
+	fields[0].Hero, fields[0].RuleOnly, fields[0].Max = true, true, 31
+	r := w.Rules().WithLiveFields(fields, "rotation")
+	w.SetRules(r.WithDecision(ruleCasting, RuleDecision{Calls: 1, Decide: func(e RuleEvent, _ bool) int64 {
+		e.Change.Set, e.Change.Field, e.Change.Value = true, 0, 1
+		return choose(e)
+	}}))
+}
+
+func TestCastRuleRejectsUnlistedChange(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		answer int64
+		start  bool
+		want   int32
+	}{
+		{"unlisted target", castAnswer(2, 999), false, 0},
+		{"unavailable lead", castAnswer(2, 3) | 1<<48, false, 0},
+		{"listed", castAnswer(2, 3), true, 1},
+		{"pass", 0, false, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := safeAreaWorld(t, true)
+			w.SetMainHeroes([]EntityID{1})
+			w.entities[0].AutoSpell = 0
+			castWithSetting(w, func(RuleEvent) int64 { return tc.answer })
+			started := w.castByRule(0)
+			if started != tc.start || w.LiveValue(1, 0) != tc.want {
+				t.Fatalf("cast started %v, last %d, want %d", started, w.LiveValue(1, 0), tc.want)
+			}
+		})
+	}
+}

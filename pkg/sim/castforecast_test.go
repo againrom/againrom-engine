@@ -196,16 +196,19 @@ func TestForecastMatchesTheCastAtTheMiddleRolls(t *testing.T) {
 			t.Fatalf("the direct cast took %d from a walking enemy", got)
 		}
 		w := walk(30)
-		w.SetRules(w.Rules().WithDecision(ruleCasting, RuleDecision{Calls: 1, Decide: func(e RuleEvent, _ bool) int64 {
+		castWithSetting(w, func(e RuleEvent) int64 {
 			offers, ok := e.Attacks()
 			if !ok || len(offers) != 2 || !offers[1].Lead {
 				t.Fatalf("offers %+v", offers)
 			}
 			return int64(offers[1].Spell)<<32 | int64(offers[1].Target) | 1<<48
-		}}))
+		})
 		w.walk.mage, w.walk.mageTurn = w.castingMage()
 		if !w.castByRule(0) || len(w.bookCasts) != 1 || !w.bookCasts[0].AtCell || w.bookCasts[0].X != led.X || w.bookCasts[0].Y != led.Y {
 			t.Fatalf("led cast %+v, offer %+v", w.bookCasts, led)
+		}
+		if w.LiveValue(1, 0) != 1 {
+			t.Fatal("the accepted lead lost its setting change")
 		}
 		w.SetRules(w.Rules().WithDecision(ruleCasting, RuleDecision{}))
 		before := enemyHP(w)
