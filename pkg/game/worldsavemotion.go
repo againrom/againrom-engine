@@ -34,6 +34,7 @@ func projectMotion(state *SnapshotSAVDocument, world *sim.World) error {
 			continue
 		} else if world.NativeMovers() {
 			m.Mover = [180]byte(mover)
+			world.ApplyMover(a.EntityID, &m.Mover)
 		}
 		motions = append(motions, m)
 	}
