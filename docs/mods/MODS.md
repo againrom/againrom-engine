@@ -3304,6 +3304,10 @@ the passage.
 Set both keys on the mod window's World map page. In Test path, click the
 scroll or press Start to play the passage.
 
+The page follows the starting hero's class and sex, including where each
+companion last travelled. When routes differ, it names the heroes for each
+route. The map and Test path show the first route listed.
+
 ```toml
 [[mission]]
 key = "start"

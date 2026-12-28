@@ -1,15 +1,105 @@
 package game
 
 import (
+	"fmt"
 	"image"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
 
+	"againrom/pkg/herokind"
 	"againrom/pkg/mod"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
+
+func TestWorldMapPageFollowsTheStartingHero(t *testing.T) {
+	_, _, s, _ := graphEditFixture(t, "english")
+	x := s.inspector
+	x.worldArt = &worldMapAssets{
+		desc: &WorldMapDescription{Records: "registry", Page: WorldMapPagePolicy{WinTravel: true}},
+		data: &globalMapData{},
+	}
+	point := func(x int) *town.MapPoint {
+		return &town.MapPoint{Point: []int{x, 100}, Rect: []int{x - 10, 90, 20, 20}}
+	}
+	s.workspace.Project.TownRecords = append(s.workspace.Project.TownRecords, mod.TownRecord{
+		Entry: town.Entry{ID: chapterTown, MapPoint: *point(60)}, Fields: []mod.PatchField{{Name: "map-point"}}})
+	to12, to15, to16 := 12, 15, 16
+	d := mod.MissionData{Missions: []mod.Mission{
+		{Kind: mod.MissionCampaign, Number: 10, AutoGetMission: &to12},
+		{Kind: mod.MissionCampaign, Number: 12, Map: "12.alm", MapPoint: point(120), Links: []mod.AutoLink{{Mission: 13, Class: "fighter"}, {Mission: 14, Class: "mage"}}},
+		{Kind: mod.MissionCampaign, Number: 13, Map: "13.alm", MapPoint: point(150), Passage: mod.PassageMap, Party: []mod.GuestMember{{Character: "npc24"}}, AutoGetMission: &to15},
+		{Kind: mod.MissionCampaign, Number: 14, Map: "14.alm", MapPoint: point(180), Passage: mod.PassageMap, Party: []mod.GuestMember{{Character: "npc25"}}, AutoGetMission: &to15},
+		{Kind: mod.MissionCampaign, Number: 15, Map: "15.alm", MapPoint: point(210), AutoGetMission: &to16},
+		{Kind: mod.MissionCampaign, Number: 16, Map: "16.alm", MapPoint: point(240), Party: []mod.GuestMember{{Character: "npc24"}}, Links: []mod.AutoLink{{Mission: 17, Sex: "male"}, {Mission: 30, Sex: "female"}}},
+		{Kind: mod.MissionCampaign, Number: 17, Map: "17.alm"},
+		{Kind: mod.MissionReplace, Number: 30, Map: "30.alm", MapPoint: point(300)},
+		{Kind: mod.MissionCampaign, Number: 31, MapPoint: point(330)},
+		{Kind: mod.MissionGuest, Number: 33, After: 20, Class: "fighter"},
+		{Kind: mod.MissionGuest, Number: 34, After: 33, Class: "fighter", RoadFrom: 13, MapPoint: point(360)},
+	}}
+	stock := x.installFlow().campaign
+	stock.Chapters = map[int]Chapter{30: {Mission: 30, Shop: []int{30, 31}}}
+	c, err := stock.withModMissions(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	flow := newCampaignFlow(c, d)
+	s.draftFlow, s.flowImage = flow, s.workspaceImage
+	b := s.worldMapEntries(flow)
+	road := func(n int) worldMapTrip { return s.worldMapRoad(flow, b, n) }
+	preview := func(n int) *worldMapState {
+		t.Helper()
+		s.worldPlay, s.worldMission = nil, n
+		if err := s.toggleWorldPath(); err != nil {
+			t.Fatal(err)
+		}
+		return s.worldPlay
+	}
+	for _, k := range herokind.PictureOrder {
+		h := c.forHero(k)
+		n, ok := h.AutoAdvance(12)
+		if !ok || k.Mage() && n != 14 || !k.Mage() && n != 13 {
+			t.Fatalf("%v after 12 leads to %d", k, n)
+		}
+		want := passageOf(d, h, func(m int) bool { return m == 10 || m == 12 }, 12, n,
+			func(p partyPlace) bool { return b.placePoint(p).Enabled }, nil)
+		trip := road(n)
+		if !trip.chosen || !trip.cross || !reflect.DeepEqual(trip.passage, want) || trip.line != fmt.Sprintf(x.word("editor.worldmap.road.cross"), 12) {
+			t.Fatalf("%v mission %d got %+v, game passage %+v", k, n, trip, want)
+		}
+		if p := preview(n); p == nil || !p.crossOnly || len(p.route) != 0 || p.selected < 0 || p.missions[p.selected].Number != n {
+			t.Fatalf("mission %d preview %+v", n, p)
+		}
+	}
+	walk := func(won, from int) string { return fmt.Sprintf(x.word("editor.worldmap.road.map"), won, from) }
+	if got := road(15); got.line != "Fighter: "+walk(13, 12)+" Mage: "+walk(14, 12) {
+		t.Errorf("different wins into 15: %s", got.line)
+	}
+	if got := road(16); got.line != "Fighter: "+walk(15, 13)+" Mage: "+fmt.Sprintf(x.word("editor.worldmap.road.cross"), 15) {
+		t.Errorf("only the fighter has met npc24: %s", got.line)
+	}
+	if p := preview(16); p.current != image.Pt(150, 100) || len(p.route) == 0 {
+		t.Errorf("first route into 16 starts at %v", p.current)
+	}
+	townLine := x.word("editor.worldmap.road.town")
+	if got := road(30); !got.chosen || got.line != "Man: "+townLine+" Woman: "+walk(16, 15) {
+		t.Errorf("town and win into 30: %+v", got)
+	}
+	for _, n := range []int{30, 31} {
+		if p := preview(n); p.current != image.Pt(60, 100) || len(p.route) == 0 {
+			t.Errorf("mission %d has no road from town: %+v", n, p)
+		}
+	}
+	if got := road(31); got.chosen || got.line != townLine {
+		t.Errorf("town offer: %+v", got)
+	}
+	if got := road(34); got.line != walk(33, 13) {
+		t.Errorf("guest road override: %+v", got)
+	}
+}
 
 // A click on the World map page's map, with a mod mission chosen, writes that
 // mission's map-point as one edit and one undo step, in the form the reader

@@ -70,10 +70,6 @@ func (x *MapInspector) worldMapTakesRows() bool {
 	return d != nil && d.Records == "registry" && d.Page.WinTravel
 }
 
-// worldWon is every mission won: the page shows the passage along the line
-// of wins the campaign plays.
-func worldWon(int) bool { return true }
-
 // worldMapMissions are the numbers of the missions the campaign graph shows,
 // ascending, with their titles.
 func (s *mapInspectionEdits) worldMapMissions() ([]int, map[int]string) {
@@ -140,9 +136,6 @@ func (s *mapInspectionEdits) worldMapFields() []ui.InspectionField {
 	}
 	out = append(out, x.pageLine(ui.NoteInfo, "party", "", fmt.Sprintf(x.word("editor.worldmap.party"), walker)))
 	trip := s.worldMapRoad(flow, b, chosen)
-	// A mission a town offers has no passage to choose: the page states how it
-	// opens, once. The first mission and one a win opens show their choices,
-	// then what they give.
 	if trip.chosen {
 		out = append(out, x.passageFields(b, chosen, numbers, marks, trip)...)
 	}
@@ -271,20 +264,86 @@ type worldMapTrip struct {
 	line                       string
 }
 
-// worldMapRoad is the trip the game takes into n: the passage from the
-// mission whose win opens n (passageOf), or a new game's into the campaign's
-// first mission, the party at its town; else, for a mission a town offers,
-// the party's walk from the town's point (the opening position of the map
-// the town's scroll picks from, worldMapHome). A mission with no point has
-// only its briefing scroll to play; a passage that opens n at once or shows
-// its text alone draws neither road nor mark.
+type worldMapPath struct {
+	heroPlay
+	page     ui.CampaignGraphPage
+	missions mod.MissionData
+	reach    map[int]ui.HeroAudience
+}
+
+func (path worldMapPath) canWin(n int) bool {
+	// A mission standing alone on the graph has no incoming restriction.
+	return path.reach[n] == 0 || path.reach[n]&path.heroes != 0
+}
+
+// The graph keeps each destination's heroes even where an arrow has no
+// label. Preview the first distinct trip in hero picture order.
 func (s *mapInspectionEdits) worldMapRoad(flow *campaignFlow, b worldMapEntryBuilder, n int) worldMapTrip {
+	page := s.CampaignGraph()
+	reach := map[int]ui.HeroAudience{}
+	splitGuests := false
+	for _, node := range page.Nodes {
+		if node.Kind == ui.GraphMission {
+			reach[node.Number] = node.ReachedBy
+			if node.GuestAfter != 0 && node.ReachedBy != ui.EveryHero {
+				splitGuests = true
+			}
+		}
+	}
+	type route struct {
+		trip   worldMapTrip
+		heroes ui.HeroAudience
+	}
+	var routes []route
+	for _, play := range heroPlays(flow.campaign, splitGuests) {
+		path := worldMapPath{play, page, flow.missions, reach}
+		if !path.canWin(n) {
+			continue
+		}
+		t := s.worldMapTripFor(path, b, n)
+		i := slices.IndexFunc(routes, func(r route) bool {
+			p, q := r.trip.passage, t.passage
+			return p.won == q.won && p.kind == q.kind && p.crossOnly == q.crossOnly && p.scroll == q.scroll &&
+				(p.kind != passageMap || p.crossOnly || slices.Equal(p.origins, q.origins))
+		})
+		if i < 0 {
+			routes = append(routes, route{t, play.heroes})
+		} else {
+			routes[i].heroes |= play.heroes
+		}
+	}
+	// At least one of the graph's plays reaches n. The passage controls
+	// apply to a win even if the first hero gets the mission in town.
+	first := routes[0].trip
+	if len(routes) == 1 {
+		return first
+	}
+	word := s.inspector.word
+	placed := b.missionPoint(n).Enabled
+	var lines []string
+	for _, r := range routes {
+		first.chosen = first.chosen || r.trip.chosen
+		line := r.trip.line
+		if !placed && !r.trip.passage.scroll {
+			source := word("editor.mod.play.given")
+			if r.trip.chosen {
+				source = fmt.Sprintf("%s %d", word("editor.mod.play.after"), r.trip.passage.won)
+			}
+			line = source + ". " + line
+		}
+		lines = append(lines, ui.HeroNames(r.heroes, word)+": "+line)
+	}
+	first.line = strings.Join(lines, " ")
+	return first
+}
+
+func (s *mapInspectionEdits) worldMapTripFor(path worldMapPath, b worldMapEntryBuilder, n int) worldMapTrip {
 	x := s.inspector
 	point := func(p partyPlace) bool { return b.placePoint(p).Enabled }
 	placed := point(partyPlace{placeMission, n})
 	home := s.partyTownRecord()
-	won, ok := openedBy(flow.missions, flow.campaign, worldWon, n)
-	start := !ok && s.campaignStartsWith(n)
+	won, ok := openedBy(path.missions, path.c, path.canWin, n)
+	start := !ok && campaignStartsWith(path.page, n)
 	if !ok && !start {
 		if !placed {
 			return worldMapTrip{line: x.word("editor.worldmap.road.nopoint")}
@@ -292,11 +351,12 @@ func (s *mapInspectionEdits) worldMapRoad(flow *campaignFlow, b worldMapEntryBui
 		walks := b.record(home).Enabled
 		return worldMapTrip{play: true, cross: !walks, passage: passage{to: n, kind: passageMap, crossOnly: !walks}, from: home, line: x.word("editor.worldmap.road.town")}
 	}
-	var locations characterLocations
+	var wins []int
 	if !start {
-		locations = playedLocations(flow.missions, s.winsBefore(flow, n), func(m int) bool { return b.missionPoint(m).Enabled })
+		wins = path.winsBefore(n)
 	}
-	p := passageOf(flow.missions, flow.campaign, func(int) bool { return !start }, won, n, point, locations)
+	locations := playedLocations(path.missions, wins, func(m int) bool { return b.missionPoint(m).Enabled })
+	p := passageOf(path.missions, path.c, func(m int) bool { return slices.Contains(wins, m) }, won, n, point, locations)
 	p.scroll = p.scroll && p.kind != passageBrief
 	t := worldMapTrip{chosen: true, start: start, play: p.kind == passageMap || p.scroll}
 	line := func(word string, args ...any) string {
@@ -350,8 +410,8 @@ func (s *mapInspectionEdits) worldMapRoad(flow *campaignFlow, b worldMapEntryBui
 // play order: those whose arrows on the campaign graph lead to n and to which
 // none leads back from it, ascending, then the ones that open each other up
 // to n (openedBy).
-func (s *mapInspectionEdits) winsBefore(flow *campaignFlow, n int) []int {
-	page := s.CampaignGraph()
+func (path worldMapPath) winsBefore(n int) []int {
+	page := path.page
 	reached := func(ahead bool) map[int]bool {
 		out, seen, queue := map[int]bool{}, make([]bool, len(page.Nodes)), []int(nil)
 		for i, node := range page.Nodes {
@@ -363,6 +423,9 @@ func (s *mapInspectionEdits) winsBefore(flow *campaignFlow, n int) []int {
 			at := queue[0]
 			queue = queue[1:]
 			for _, e := range page.Routes {
+				if e.Heroes != 0 && e.Heroes&path.heroes == 0 {
+					continue
+				}
 				from, to := e.From, e.To
 				if !ahead {
 					from, to = to, from
@@ -370,17 +433,20 @@ func (s *mapInspectionEdits) winsBefore(flow *campaignFlow, n int) []int {
 				if from != at || to < 0 || to >= len(seen) || seen[to] {
 					continue
 				}
-				seen[to], queue = true, append(queue, to)
-				if page.Nodes[to].Kind == ui.GraphMission {
-					out[page.Nodes[to].Number] = true
+				if node := page.Nodes[to]; node.Kind == ui.GraphMission {
+					if !path.canWin(node.Number) {
+						continue
+					}
+					out[node.Number] = true
 				}
+				seen[to], queue = true, append(queue, to)
 			}
 		}
 		return out
 	}
 	var line []int
 	for x := n; ; {
-		prev, ok := openedBy(flow.missions, flow.campaign, worldWon, x)
+		prev, ok := openedBy(path.missions, path.c, path.canWin, x)
 		if !ok || prev == n || slices.Contains(line, prev) {
 			break
 		}
@@ -406,8 +472,7 @@ func (s *mapInspectionEdits) partyTownRecord() worldMapEntry {
 
 // campaignStartsWith reports that the graph's start node leads straight to
 // mission n.
-func (s *mapInspectionEdits) campaignStartsWith(n int) bool {
-	page := s.CampaignGraph()
+func campaignStartsWith(page ui.CampaignGraphPage, n int) bool {
 	for _, e := range page.Routes {
 		if e.From < 0 || e.From >= len(page.Nodes) || e.To < 0 || e.To >= len(page.Nodes) {
 			continue

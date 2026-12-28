@@ -57,6 +57,7 @@ type CampaignGraphNode struct {
 	Name        string
 	MissionKey  string
 	GuestAfter  int
+	ReachedBy   HeroAudience // union of incoming routes before shared labels are hidden
 	Column, Row int
 	// Dropped marks a film that stands a third of its own height below its
 	// row, so it reads as after the node of its row.

@@ -73,10 +73,9 @@ type heroPlay struct {
 // mission the campaign stands on and the chapter of the town n was taken in.
 type graphWalk struct{ play, n, stands, home int }
 
-// heroPlays is one play for every hero, or one a hero where a mission's list
-// leads them different ways.
-func heroPlays(c Campaign) []heroPlay {
-	if len(c.Links) == 0 {
+// The graph splits guests in toTown. The map needs their separate wins too.
+func heroPlays(c Campaign, splitGuests bool) []heroPlay {
+	if len(c.Links) == 0 && !splitGuests {
 		return []heroPlay{{c, ui.EveryHero}}
 	}
 	var out []heroPlay
@@ -109,7 +108,7 @@ func campaignGraphOf(stock, c Campaign, missions mod.MissionData, films filmShel
 	}
 	g.rows = base
 	g.row = graphRowOf(g.c)
-	g.plays = heroPlays(g.c)
+	g.plays = heroPlays(g.c, false)
 	for _, id := range g.row.catalog {
 		g.townNode(id)
 	}
@@ -150,6 +149,7 @@ func campaignGraphOf(stock, c Campaign, missions mod.MissionData, films filmShel
 	reach := map[int]ui.HeroAudience{}
 	for _, e := range g.page.Edges {
 		reach[e.From] |= e.Heroes
+		g.page.Nodes[e.To].ReachedBy |= e.Heroes
 	}
 	for i := range g.page.Edges {
 		if e := &g.page.Edges[i]; e.Heroes == reach[e.From] {

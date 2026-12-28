@@ -58,6 +58,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A weapon a mod adds can be held to the tiers and materials it names, so a named sword no longer turns up in shops and sacks as many swords.
 - [BASE] A mission can be run with mods without opening a window, so a mod's author can check it from a scenario file.
 - [BASE] An assistant can save with the cursor in an unchanged field, including after switching missions on the World map. A rejected edit leaves the previous text in place.
+- [BASE] The editor's World map now follows the starting hero's class and sex. When routes differ, it lists each route by hero and previews the first one.
 
 ## 0.182.0
 
